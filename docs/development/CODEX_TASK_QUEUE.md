@@ -1,5 +1,7 @@
 # EONSim Codex Task Queue
 
+外部 B20 的两个阻塞分别为第四次 FS 的残量超限，以及第四次 MS 在共享节点返回不一致。后续对照须验证两者及完整时间轨迹。[验证条件](../research/data/fsi-scalable-05/native-ms.md)
+
 C20 同配置 forcing 正式计时已验收，固定 1e-6 继续用于 C 长窗。粗层通信实验使用自己的固定精度对照。[正式性能](FSI_SCALABLE_05.md#合格窗口的正式性能)
 
 C20 的 32/64/128 纯 MPI 和 64×2 混合布局均已通过独立参考与完整场审核。实际使用的粗层通信域仍由单独的成对计时实验评价。[C20 强扩展](FSI_SCALABLE_05.md#c20-的纯-mpi-强扩展) · [同 128 核布局](FSI_SCALABLE_05.md#c20-的等核混合布局)

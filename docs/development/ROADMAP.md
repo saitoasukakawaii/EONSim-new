@@ -10,6 +10,8 @@ STRICT-v1 保留 B 返回 FP64 向量的严格原残量研究和失败记录。�
 
 ## 当前主线与优先级
 
+svFSI 的真实 B 配对仍需解决首步第四次 FS 和后续 MS 失败。第四次网格方程已经用相同原生 FSILS 和逐 rank 向量复现，1e-9 的 B4 实测已归档。[原生诊断与短窗](../research/data/fsi-scalable-05/native-ms.md)
+
 [FSI-SCALABLE-01](FSI_SCALABLE_SOLVER.md) 接续 #65 的网格与规模验收。近期优先用原始物理和完整接受条件完成单节点扩展矩阵，按实测权衡带有粗化缺陷的压力容量、平滑器成本和粗层重分布的通信开销。
 
 [当前能力矩阵](CURRENT_STATUS.md) 汇总主线实现、精确开关、源证据与建议优先级。PR #51–#59 已合入：FSI 固定图/COO、单元与运行优化、Block AMG、MPI overlap/SIMD、自适应 PC、HDF5、RCR 端口 Schur、物理粗空间及压力/界面 PC。PR #61–#65 已增加整体 MG、精确 matrix-free、reduced P、partial assembly、原生 FP32、鞍点层级增强与回收；网格迭代增长 ≤1.3 尚未达标。下一阶段应以网格增长、真实附加质量鲁棒性、端到端成本、多节点和生理验证为验收目标；实现并不等于性能目标关闭。原 P/B/G 记录是阶段证据，不是当前完整能力清单。

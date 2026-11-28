@@ -1,5 +1,7 @@
 # EONSim
 
+外部 svFSI B 对照已用原生矩阵和返回向量定位网格求解停滞。调整网格 CG 后，B4 在 780 s 内推进 3 步，仍有 FS 和 MS 校正超限，外部 B20 加速比尚缺合格样本。[原生 B 验证](docs/research/data/fsi-scalable-05/native-ms.md)
+
 真实管 B 的 20 步窗口经独立 LU 和 physics/FGMRES 校准。固定容差从 `1e-8` 调到 `1e-6`，三对正式样本的中位耗时从 67.377 s 降至 53.450 s；实测 inexact forcing 在同一窗口慢 20.47%。[第五阶段验证](docs/development/FSI_SCALABLE_05.md)
 
 同一固定精度下，将 physics 粗层缩至单 rank 使真实管 A20、B20 和 C20 的正式中位时间分别下降 22.20%、30.02% 和 4.26%。A20 的整体 pressure-MG 开启 Braess owner 本地读写后，耗时从 6.334 s 降至 2.974 s。[A/B/C 同精度通信样本](docs/development/FSI_SCALABLE_05.md#c20-的固定精度粗层通信)
