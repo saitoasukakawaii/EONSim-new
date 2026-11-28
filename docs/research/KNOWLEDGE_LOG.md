@@ -2,11 +2,15 @@
 
 2026-11-28，从已通信的 RHS、rank-local 稀疏贡献与原生 Dirichlet 权重重建 svFSI 第四次 MS，比较 owner 与真实副本向量的原方程残量，并用原 RCS 矩阵验证单副本 CG。[方法与数据](data/fsi-scalable-05/native-ms.md)
 
+C20 的[单节点纯 MPI 强扩展](../development/FSI_SCALABLE_05.md#c20-的纯-mpi-强扩展)给出重新分区后的参考面积核对、逐 rank 绑定及两种核时口径。
+
 2026-11-28，[单 owner GAMG 粗层的真实管配对](../../website/drafts/arterial-first-correction-and-coarse-communicator.md#真实管的四个粗求解器)补充 B20 的实际行所有权、粗层 GMRES 精度和独立等精度计时。
 
 [同一真实管上两条通信路径的限定比较](../../website/drafts/arterial-first-correction-and-coarse-communicator.md#同一真实管上的两种通信测量)记录 A20 的两组基线、实际调用次数和最快的合格配置。
 
 2026-11-28，[逐校正验证弹性管的线性容差](../../website/drafts/forcing-and-returned-tube-corrections.md)结合 production forcing、原 RHS 分母、物理特征尺度及实测 Newton 成本说明校准过程。[数值验证](../development/FSI_SCALABLE_05.md)
+
+两种算法各自继承 checkpoint，使长窗保留从初态传播的数值差。第 33–100 步的完整场和逐步历史验证了这条续算链。[分段续算的独立性](../../website/drafts/forcing-and-returned-tube-corrections.md#分段续算的独立性)
 
 2026-11-28，[Newton 校正写回 FP64 后的原方程残量](../../website/drafts/returned-fp64-newton-correction.md)记录临时累加、实际解精度与 PREONLY 选项的区别。[逐校正证据](../development/FSI_SCALABLE_04.md)
 
