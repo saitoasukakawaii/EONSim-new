@@ -1,5 +1,7 @@
 # EONSim Knowledge Log
 
+同一显式 GAMG 粗层配置在 A20、B20、C20 分别缩短 22.20%、30.02%、4.26% 的作业中位时间。单 owner 的实际局部行数与粗层通信域都可从归档逐步核对。[C20 实验证据](../development/FSI_SCALABLE_05.md#c20-的固定精度粗层通信)
+
 C20 的[单节点纯 MPI 强扩展](../development/FSI_SCALABLE_05.md#c20-的纯-mpi-强扩展)给出重新分区后的参考面积核对、逐 rank 绑定及两种核时口径。
 
 2026-11-28，[单 owner GAMG 粗层的真实管配对](../../website/drafts/arterial-first-correction-and-coarse-communicator.md#真实管的四个粗求解器)补充 B20 的实际行所有权、粗层 GMRES 精度和独立等精度计时。

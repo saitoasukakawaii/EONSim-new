@@ -77,7 +77,7 @@ C20 作业 532 使用同一套 forcing，独立 LU 仍为 525。20 步及五个�
 | 507 · A20 | 固定 1e-6 → inexact | 2.321 → 2.773 | +19.45% | 45 → 79 | 1434 → 1553 | 0.109 → 0.107 | 0.0825 → 0.0986 |
 | 503 · B20 | 固定 1e-6 → inexact | 53.349 → 64.271 | +20.47% | 40 → 80 | 2360 → 2578 | 1.941 → 1.923 | 1.897 → 2.285 |
 
-B20 的固定候选达到主要算例 15% 目标，A20 也满足代表算例退化不超过 5% 的要求。两组 inexact 计时支持在这两个窗口继续采用固定配置。上述降幅来自改变线性容差。通信收益的资格单独核验。B 的实际 RCR pressure-MG 作业 505 在第一步预算内原残量仍为 3.6762e-9，原 RHS 为 5.5265e-9，接受零步。A/B 正式样本采用 physics fieldsplit，无法据此计算 owner 或 Telescope 在真实管上的收益。第 4 阶段合成样本保留原基线和原结果。[作业与输出哈希](../research/data/fsi-scalable-05/log-index.json.gz)
+B20 的固定候选达到主要算例 15% 目标，A20 也满足代表算例退化不超过 5% 的要求。两组 inexact 计时支持在这两个窗口继续采用固定配置。上述降幅来自改变线性容差。B 的实际 RCR pressure-MG 作业 505 在第一步预算内原残量仍为 3.6762e-9，原 RHS 为 5.5265e-9，接受零步。后文的真实管通信比较在各自合格的固定精度基线上单独切换 owner 或 Telescope。第 4 阶段合成样本保留原基线和原结果。[作业与输出哈希](../research/data/fsi-scalable-05/log-index.json.gz)
 
 ## C 的首系统与独立窗口
 
@@ -271,3 +271,36 @@ python docs/research/data/fsi-scalable-05/summarize_scaling.py "$root/C20-lu-180
 | 64 MPI × 2 线程 | 541 | 432.632 | 40 / 6787 | 10.713 | 7.691 | 15.382 |
 
 这是同核数下每种布局一次冷启动诊断。混合布局在这两个样本中用时缩短 5.98%，两者时间比为 1.0636。它包含分区数和装配线程安排的共同变化。两侧均核验全部原校正、20 步历史和五个保存相位，混合布局的压力、流体速度、壁位移和网格位移最大差分别为 5.118e-9 Pa、3.065e-12 m/s、4.096e-17 m 和 1.413e-15 m。作业 541 的运行脚本提交为 `cdbe3e96d`，沿用作业 466 的二进制与编译源码。[混合布局原件索引](../research/data/fsi-scalable-05/c20-hybrid/log-index.json.gz)
+
+## C20 的固定精度粗层通信
+
+在同一 64-rank 原分区上，C 的 physics 速度、压力、结构和网格粗矩阵分别为 11、3、14、50 行，四者全部由 rank 0 持有。作业 539 先以 `single-rank-v1` 通过 C4 的独立 LU 与 4 步场/历史检查，8 次 Newton 校正共计 1519 次 KSP。作业 540 随后通过 C20 的独立 LU 作业 525、全部 20 步、五个保存相位及冻结物理预算。40 次校正的 KSP 总数为 6752，最大原式残量与当次允许值之比为 0.9995733。相对 LU，压力、流体速度、壁位移和网格位移的完整场最大差分别为 6.010e-9 Pa、2.923e-12 m/s、4.368e-17 m 和 1.720e-15 m。[诊断窗口收据](../research/data/fsi-scalable-05/c20-telescope/run-receipts.json.gz)
+
+每个粗矩阵保留相同的 GAMG 算子和 GMRES/Jacobi，原通信域有 64 个 rank，Telescope 包装后内层通信域只含 rank 0。作业 540 中逐步最后一次粗 GMRES 的速度、压力、结构和网格迭代数分别为 9–10、3、11–12、16–17。四个子 KSP 的已记录收敛原因为 2，使用未预条件范数、相对容差 1e-10、最多 200 次迭代。诊断窗口 T_job 分别为 135.782 s 和 608.106 s。[粗层与迭代收据](../research/data/fsi-scalable-05/c20-telescope/run-receipts.json.gz)
+
+作业 557 独占相同的 128 物理核节点，每次启用 64 个单线程 MPI 进程。两侧各做一次预热，排除预热后按交错顺序测量三对。每次都执行独立原式、完整场和历史审核。正式 T_job 包括启动、求解、常规每步 solver_report 和场输出。两端均关闭额外的逐迭代监视与分量诊断。作业 558 核对八个窗口的冷启动、协议、资源及收据，归档 11 份收据与 14,740 份原件的哈希。[全部样本](../research/data/fsi-scalable-05/c20-telescope/calibration.csv) · [原件索引](../research/data/fsi-scalable-05/c20-telescope/log-index.json.gz)
+
+| 64 MPI，粗层参与 rank 数 | 预热（s） | 三次正式 T_job（s） | 正式中位（s） | Newton / KSP 中位 | 进程树峰值中位（GiB） | 活跃 / 分配核时中位 |
+|---|---:|---|---:|---:|---:|---:|
+| 64 | 634.054 | 634.169、632.635、633.107 | 633.107 | 40 / 6787 | 10.648 | 11.255 / 22.510 |
+| 1 | 601.268 | 612.108、602.744、606.148 | 606.148 | 40 / 6788 | 10.639 | 10.776 / 21.552 |
+
+C20 的固定精度通信改动使中位 T_job 缩短 26.959 s，降幅 4.26%。B20 的 30.02% 达到主要算例 15% 门槛，A20 和 C20 均满足其他网格退化不超过 5% 的要求。若以 C20 自身作为主要算例，实测降幅低于 15%。此结果覆盖 C 的原 64-rank 分区和显式选项 `single-rank-v1`。B、C 的整体 pressure-MG 上的 Braess owner 性能仍开放。运行脚本提交为 `8fbc63546`，编译源码为 `d672e1ea9`。各窗口的二进制、分区、输入和协议 SHA 见收据。[同精度计时与收据](../research/data/fsi-scalable-05/c20-telescope/run-receipts.json.gz)
+
+在已配置的开发服务器上，分别于合格 C4、C20 参考和 C20 原分区基线就绪后执行以下命令。C20 候选取得独立资格后可提交最后的正式作业。输出路径必须是新的目录。
+
+```bash
+root="$HOME/workspace/fsi-scalable-05-runs"
+export FSI05_ROOT="$HOME/workspace/fsi-scalable-05-telescope/representative"
+data="$FSI05_ROOT/source/docs/research/data/fsi-scalable-05"
+exe="$root/build/eonsim"
+destination="$HOME/workspace/fsi-scalable-05-telescope"
+base="$root/C20-fixed-1e-6"
+c4=$(sbatch --parsable -n64 -t 00:12:00 "$data/run_case.sh" C 4 fixed-1e-6 "$exe" "$destination/recheck-C4-gamg" \
+  --limit 480 --reference "$root/C4-lu" --gamg-telescope single-rank-v1 --gamg-baseline "$base")
+c20=$(sbatch --parsable --dependency="afterok:$c4" -n64 -t 01:00:00 "$data/run_case.sh" \
+  C 20 fixed-1e-6 "$exe" "$destination/recheck-C20-gamg" --limit 3000 \
+  --reference "$root/C20-lu-180" --gamg-telescope single-rank-v1 --gamg-baseline "$base")
+sbatch --dependency="afterok:$c20" -n64 -t 02:15:00 "$data/run_case.sh" C --timing "$base" "$destination/recheck-C20-gamg" \
+  "$root/C20-lu-180" "$exe" "$destination/recheck-C-pairs" --change gamg_telescope
+```
