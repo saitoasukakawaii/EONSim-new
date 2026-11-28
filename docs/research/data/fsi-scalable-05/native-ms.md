@@ -29,13 +29,14 @@
 在开发节点用带 NumPy/SciPy 的 Python 复核，保留独占分配。第一条命令从同一服务器上归档的 467 输入重新采集。第二条命令可直接核验原始 527 分片的 SHA-256 并重算所有表中指标。
 
 ```bash
-tools=docs/research/data/fsi-scalable-05
+tools="$PWD/docs/research/data/fsi-scalable-05"
 root="$HOME/workspace/fsi-scalable-05-native-ms"
-py="$HOME/miniforge/envs/moose/bin/python"
 sbatch --exclusive -N1 -n32 -c1 -t 00:08:00 \
-  --wrap="exec '$py' '$tools/native_ms_snapshot.py' '$root/new-capture'"
+  --wrap="bash '$tools/run_native_ms.sh' native_ms_snapshot.py '$root/new-capture'"
 sbatch --exclusive -N1 -n1 -c1 -t 00:03:00 \
-  --wrap="OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 '$py' '$tools/native_ms_system.py' '$root/observe-527' '$root/recomputed.json'"
+  --wrap="bash '$tools/run_native_ms.sh' native_ms_system.py '$root/observe-527' '$root/recomputed.json'"
+sbatch --exclusive -N1 -n32 -c1 -t 00:04:00 \
+  --wrap="bash '$tools/run_native_ms.sh' native_ms_replay.py '$root/observe-527' '$root/new-ms4-replay'"
 ```
 
 采集提交 `13b7ea59d`，约束重读 `63563b92f`，单副本复算 `517abf84f`。内含 128 个分片 SHA-256、输入、运行命令、工具链来源和二进制 SHA-256 的原始收据以 gzip 存储，原文件 SHA-256 为 `0f4caae6a841c0df607cbef076111042029bfc3eed137da640c9f0fb4a0d8796`。[采集收据](native-ms-527.json.gz) [约束与原方程复核](native-ms-545.json) [单副本与分布式返回向量复核](native-ms-555.json)
