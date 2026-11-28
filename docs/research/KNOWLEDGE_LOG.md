@@ -2,6 +2,8 @@
 
 2026-11-28，从已通信的 RHS、rank-local 稀疏贡献与原生 Dirichlet 权重重建 svFSI 第四次 MS，比较 owner 与真实副本向量的原方程残量，并用原 RCS 矩阵验证单副本 CG。[方法与数据](data/fsi-scalable-05/native-ms.md)
 
+同一显式 GAMG 粗层配置在 A20、B20、C20 分别缩短 22.20%、30.02%、4.26% 的作业中位时间。单 owner 的实际局部行数与粗层通信域都可从归档逐步核对。[C20 实验证据](../development/FSI_SCALABLE_05.md#c20-的固定精度粗层通信)
+
 C20 的固定精度和自适应 forcing 配对同时记录 KSP、Newton、线性时间和端到端耗时，可以核查减少内层迭代后的实际工作量。[三对原始样本](data/fsi-scalable-05/C20-forcing/run-receipts.json.gz)
 
 C20 的[单节点纯 MPI 强扩展](../development/FSI_SCALABLE_05.md#c20-的纯-mpi-强扩展)给出重新分区后的参考面积核对、逐 rank 绑定及两种核时口径。

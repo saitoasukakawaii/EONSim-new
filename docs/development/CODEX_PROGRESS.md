@@ -2,6 +2,8 @@
 
 svFSI 作业 527/545/555 已重建第四次 MS 的原式、约束和实际返回向量，并用 797 次单副本 CG 核对相同 RCS 方程。外部配对仍缺少合格的 B20 轨迹。[原始收据](../research/data/fsi-scalable-05/native-ms.md)
 
+C20 固定精度的四个 GAMG 粗矩阵共有 11、3、14、50 行，每个矩阵仅 rank 0 持有行。把各粗层 Krylov 缩至单进程，正式中位耗时下降 4.26%。[逐步原式审核与三对样本](FSI_SCALABLE_05.md#c20-的固定精度粗层通信)
+
 C20 的正式 forcing 配对已完成。同一 LU 下的八个冷起窗口均通过逐步验收，三对结果保留固定 1e-6 作为长窗基线。[原始收据](../research/data/fsi-scalable-05/C20-forcing/run-receipts.json.gz)
 
 独立合格的 C20 在 32/64/128 纯 MPI 上分别用时 928.545、630.015、460.145 s，每档一次。64×2 混合诊断确认 128 个 OpenMP worker 使用不同物理核，同窗用时 432.632 s。[C20 强扩展](FSI_SCALABLE_05.md#c20-的纯-mpi-强扩展) · [同 128 核布局](FSI_SCALABLE_05.md#c20-的等核混合布局)

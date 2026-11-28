@@ -2,7 +2,7 @@
 
 真实管 B20 已完成三档线性容差标定，C 的直接法与 physics 已通过 CALIBRATED-v2 的 20、32 和 100 步独立验证。七周期窗口从各自已验收的第 100 步原生续算点推进至第 224 步，并单独核对末两周期稳态。整体 MG 和 svFSI 原版对照分别需要各自的数值资格。[第五阶段](FSI_SCALABLE_05.md)
 
-已验收 B32/A4 的 physics 粗层缩核和 A4 的 Braess owner 消融。B/C 的 owner 性能仍以合格整体 MG 窗口为前提。[真实管通信比较](FSI_SCALABLE_05.md#a20-的两种通信比较)
+已验收 A、B、C 原分区（4、32、64 MPI）的 physics 粗层缩核和 A 的 Braess owner 消融。B/C 的 owner 性能仍以合格整体 MG 窗口为前提。[真实管通信比较](FSI_SCALABLE_05.md#c20-的固定精度粗层通信)
 
 STRICT-v1 保留 B 返回 FP64 向量的严格原残量研究和失败记录。第五阶段的 C 入围依据相应 CALIBRATED-v2 窗口的独立校准。[第四阶段记录](FSI_SCALABLE_04.md)
 
