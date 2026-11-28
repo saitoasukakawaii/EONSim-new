@@ -76,6 +76,19 @@ C20 作业 532 使用同一套 forcing，独立 LU 仍为 525。20 步及五个�
 | 502 · B20 | 固定 1e-8 → 1e-6 | 67.377 → 53.450 | −20.67% | 40 → 40 | 3060 → 2360 | 1.961 → 1.929 | 2.396 → 1.900 |
 | 507 · A20 | 固定 1e-6 → inexact | 2.321 → 2.773 | +19.45% | 45 → 79 | 1434 → 1553 | 0.109 → 0.107 | 0.0825 → 0.0986 |
 | 503 · B20 | 固定 1e-6 → inexact | 53.349 → 64.271 | +20.47% | 40 → 80 | 2360 → 2578 | 1.941 → 1.923 | 1.897 → 2.285 |
+| 547 · C20 | 固定 1e-6 → inexact | 632.851 → 642.805 | +1.57% | 40 → 82 | 6777 → 6429 | 10.650 → 10.668 | 22.501 → 22.855 |
+
+作业 547 使用相同的 64 个单线程 MPI rank、同一 physics PC、冷起和稀疏诊断。两侧各预热一次。三对固定 / inexact 正式耗时分别为 632.851 / 647.390、632.476 / 642.805、636.630 / 642.460 s。全部八次运行均接受 20 步，通过独立 LU 525 的每步历史及五个保存相位上的流固完整场与物理比较。按每步 solver_report 累加的线性时间中位数从 611.862 s 降至 602.651 s，但 Newton 校正由 40 增至 82，总 T_job 增加 9.954 s。活跃 rank-hours 中位数分别为 11.251 与 11.428。C 长窗继续采用固定 1e-6。C20 通信配置另行配对。[八份窗口及计时收据](../research/data/fsi-scalable-05/C20-forcing/run-receipts.json.gz) [12,570 项归档索引](../research/data/fsi-scalable-05/C20-forcing/log-index.json.gz) [逐窗口校准表](../research/data/fsi-scalable-05/C20-forcing/calibration.csv)
+
+相同代码与二进制可用以下命令重新运行此组交错样本。窗口与参考目录沿用原始诊断，最后一个参数使用新目录。
+
+```bash
+D="$HOME/workspace/fsi-scalable-05-runs"
+sbatch --exclusive -N1 -n64 -c1 -t 02:20:00 \
+  "$D/source/docs/research/data/fsi-scalable-05/run_case.sh" C --timing \
+  "$D/C20-fixed-1e-6" "$D/C20-inexact-1e-6" "$D/C20-lu-180" \
+  "$D/build/eonsim" "$D/C-forcing-repeat"
+```
 
 B20 的固定候选达到主要算例 15% 目标，A20 也满足代表算例退化不超过 5% 的要求。两组 inexact 计时支持在这两个窗口继续采用固定配置。上述降幅来自改变线性容差。通信收益的资格单独核验。B 的实际 RCR pressure-MG 作业 505 在第一步预算内原残量仍为 3.6762e-9，原 RHS 为 5.5265e-9，接受零步。A/B 正式样本采用 physics fieldsplit，无法据此计算 owner 或 Telescope 在真实管上的收益。第 4 阶段合成样本保留原基线和原结果。[作业与输出哈希](../research/data/fsi-scalable-05/log-index.json.gz)
 
