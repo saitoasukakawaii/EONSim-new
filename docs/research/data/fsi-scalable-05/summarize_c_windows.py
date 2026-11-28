@@ -21,6 +21,25 @@ def physical_passed(gates):
     return set(gates)==GATES and all(0<=v<=1 for v in gates.values())
 
 
+def cycle_metrics(receipt, policy):
+    """Verify the cycle 6/7 decision and its dimensional interface displacement."""
+    changes = receipt['normalized_change']
+    names = ('flow_over_inlet', 'area_over_static', 'inlet_pressure_over_RQ',
+             'interface_displacement_over_static_radius_change')
+    strain = policy['document']['field_budgets']['area_strain']['scale']
+    # The frozen undeformed arterial radius is 0.01 m.
+    radius_change = 0.01*(math.sqrt(1+strain)-1)
+    distance = receipt['displacement_max_m']
+    if (receipt['cycles_completed']!=7 or receipt['samples_per_cycle']!=8 or receipt['limit']!=1e-3
+            or set(changes)!=set(names) or not all(math.isfinite(v) and v>=0 for v in changes.values())
+            or receipt['interface_nodes']<=0 or not math.isfinite(distance) or distance<0
+            or not math.isclose(receipt['displacement_scale_m'],radius_change,rel_tol=1e-13)
+            or changes[names[-1]]!=distance/receipt['displacement_scale_m']
+            or receipt['steady']!=all(v<receipt['limit'] for v in changes.values())):
+        raise ValueError('Inconsistent seventh-cycle diagnostic')
+    return {name:changes[name] for name in names}
+
+
 def checked_corrections(linear,policy,expected):
     rows=linear['rows']
     reports=linear['solver_reports']
@@ -94,7 +113,10 @@ def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument('--through', type=int, choices=(20,32,100,224), required=True)
     cli.add_argument('--root', type=Path, default=HERE)
+    cli.add_argument('--cycle-metrics', action='store_true', help='print cycle 6/7 comparisons for each algorithm')
     args = cli.parse_args()
+    if args.cycle_metrics and args.through!=224:
+        cli.error('--cycle-metrics requires the verified 224-step pair')
     spec_path = HERE/'output-fields-v2.1.json'
     spec_text = spec_path.read_text(encoding='utf-8')
     spec = json.loads(spec_text)
@@ -104,6 +126,7 @@ def main():
     seconds = dict.fromkeys(profiles,0.)
     corrections = ksp = start = 0
     rows = []
+    cycle_rows = []
     for end in (20,32,100,224):
         folder = args.root/f'c{end}'
         entries = [e for e in read_packed(folder/'run-receipts.json.gz') if e['receipt'].endswith('/window.json')]
@@ -141,14 +164,11 @@ def main():
         if end==224:
             for profile,r in windows.items():
                 periodic=r['periodic']
-                changes=periodic['normalized_change']
-                if (periodic['cycles_completed']!=7 or periodic['samples_per_cycle']!=8 or periodic['limit']!=1e-3
-                        or set(changes)!={'flow_over_inlet','area_over_static','inlet_pressure_over_RQ',
-                                          'interface_displacement_over_static_radius_change'}
-                        or not all(math.isfinite(v) and v>=0 for v in changes.values())
-                        or periodic['steady']!=all(v<1e-3 for v in changes.values())):
-                    raise ValueError(f'Inconsistent seventh-cycle diagnostic for {profile}')
+                changes=cycle_metrics(periodic,r['policy'])
                 steady[profile]=periodic['steady']
+                cycle_rows.extend(dict(profile=profile,quantity=quantity,normalized_change=value,
+                                       limit=periodic['limit'],passed=value<periodic['limit'])
+                                  for quantity,value in changes.items())
         rows.append(dict(steps=end,segment_start=start,lu_job=direct['job'],fixed_job=fixed['job'],
                          fixed_newton_total=corrections,fixed_ksp_total=ksp,lu_seconds_total=seconds['lu'],
                          fixed_seconds_total=seconds['fixed-1e-6'],saved_phases_total=end//4,
@@ -157,6 +177,8 @@ def main():
         if end==args.through:
             break
         start=end
+    if args.cycle_metrics:
+        rows=cycle_rows
     output=csv.DictWriter(sys.stdout,fieldnames=rows[0],lineterminator='\n')
     output.writeheader()
     output.writerows(rows)
