@@ -1,10 +1,13 @@
 """Exercise compact provenance checks using the archived independent C20 pair."""
 import gzip
 import json
+import math
 from pathlib import Path
 import unittest
 
 from c_archive_lineage import audit_archive_pair, verify_prefix
+from summarize_c_windows import cycle_metrics
+from tube_protocol import select
 
 
 class ArchiveChecks(unittest.TestCase):
@@ -16,6 +19,20 @@ class ArchiveChecks(unittest.TestCase):
         with gzip.open(folder/'log-index.json.gz','rt') as f:
             cls.index=json.load(f)
         cls.lineage=audit_archive_pair(cls.entries,cls.index,0,20)
+
+    def test_seven_cycles_can_complete_without_reaching_periodic_steady_state(self):
+        policy=select('CALIBRATED-v2','fixed-1e-6')
+        strain=policy['document']['field_budgets']['area_strain']['scale']
+        radius_change=0.01*(math.sqrt(1+strain)-1)
+        changes=dict(flow_over_inlet=0.,area_over_static=0.,inlet_pressure_over_RQ=1e-3,
+                     interface_displacement_over_static_radius_change=0.)
+        receipt=dict(cycles_completed=7,samples_per_cycle=8,limit=1e-3,steady=False,interface_nodes=12,
+                     normalized_change=changes,displacement_max_m=0.,displacement_scale_m=radius_change)
+        self.assertEqual(cycle_metrics(receipt,policy),changes)
+        for update in (dict(steady=True),dict(cycles_completed=6),dict(displacement_scale_m=1.),
+                       dict(displacement_max_m=radius_change)):
+            with self.subTest(update=update),self.assertRaises(ValueError):
+                cycle_metrics({**receipt,**update},policy)
 
     def test_modified_rank_state_field_or_history(self):
         fixed=self.lineage['fixed-1e-6'][-1]

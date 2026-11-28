@@ -1,5 +1,7 @@
 # EONSim Codex Development Progress
 
+2026-11-29，C224 的独立 LU 与固定迭代分别完成七周期并达到周期稳态。固定迭代累计 448 次校正、74105 次 KSP，独立核过 56 个全场相位。[C 的连续时间轨迹](FSI_SCALABLE_05.md#c-的连续时间轨迹)
+
 svFSI 作业 527/545/555 已重建第四次 MS 的原式、约束和实际返回向量，并用 797 次单副本 CG 核对相同 RCS 方程。外部配对仍缺少合格的 B20 轨迹。[原始收据](../research/data/fsi-scalable-05/native-ms.md)
 
 C20 固定精度的四个 GAMG 粗矩阵共有 11、3、14、50 行，每个矩阵仅 rank 0 持有行。把各粗层 Krylov 缩至单进程，正式中位耗时下降 4.26%。[逐步原式审核与三对样本](FSI_SCALABLE_05.md#c20-的固定精度粗层通信)
