@@ -2,7 +2,7 @@
 
 真实管 B 的 20 步窗口经独立 LU 和 physics/FGMRES 校准。固定容差从 `1e-8` 调到 `1e-6`，三对正式样本的中位耗时从 67.377 s 降至 53.450 s；实测 inexact forcing 在同一窗口慢 20.47%。[第五阶段验证](docs/development/FSI_SCALABLE_05.md)
 
-同一固定精度下，physics 粗层缩至单 rank 使真实管 B20 与 A20 的正式中位时间分别下降 30.02% 和 22.20%。A20 的整体 pressure-MG 也实测了 Braess owner 本地读写，耗时从 6.334 s 降至 2.974 s。[两组通信样本](docs/development/FSI_SCALABLE_05.md#a20-的两种通信比较)
+同一固定精度下，将 physics 粗层缩至单 rank 使真实管 A20、B20 和 C20 的正式中位时间分别下降 22.20%、30.02% 和 4.26%。A20 的整体 pressure-MG 开启 Braess owner 本地读写后，耗时从 6.334 s 降至 2.974 s。[A/B/C 同精度通信样本](docs/development/FSI_SCALABLE_05.md#c20-的固定精度粗层通信)
 
 真实管 C（924,953 DoF）在 64 MPI 上完成 100 步。独立 LU 与固定迭代的 25 个保存相位、完整历史、质量、界面和 RCR 检查均已通过。固定迭代累计用时 3108.29 秒。[C 管数值结果](docs/development/FSI_SCALABLE_05.md#c-的连续时间轨迹)
 
