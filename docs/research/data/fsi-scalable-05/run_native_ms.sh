@@ -4,8 +4,8 @@ set -eu
 here=$(cd -- "$(dirname -- "$0")" && pwd)
 data=$(dirname -- "$here")
 repo=$(cd -- "$data/../../.." && pwd)
-case "${1:?native_ms_snapshot.py, native_ms_system.py or native_ms_replay.py}" in
-    native_ms_snapshot.py|native_ms_replay.py) ranks=32 ;;
+case "${1:?expected a native MS diagnostic entry point}" in
+    native_ms_snapshot.py|native_ms_replay.py|native_ms_b4.py) ranks=32 ;;
     native_ms_system.py) ranks=1 ;;
     *) exit 2 ;;
 esac

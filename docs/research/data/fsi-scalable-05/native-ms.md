@@ -24,6 +24,14 @@
 
 原生稀疏乘使用本地副本，再通信求和。CG 的全局内积只累计 owner 分量，各 rank 则保留和更新本地的搜索方向、残量与解。作业 555 直接证实了第四次终端解的共享副本分歧，单副本 CG 时间没有计入任何配对样本。要让原生 B 获得配对资格，第四次 FS 和 MS 两个失败都要通过，并完成独立物理验收。[原生通信](https://github.com/SimVascular/svFSI/blob/7bdb74cdd517310d6bf32c0bb7d42072aeac8658/Code/Source/svFSILS/INCOMMU.f) [原生 CG](https://github.com/SimVascular/svFSI/blob/7bdb74cdd517310d6bf32c0bb7d42072aeac8658/Code/Source/svFSILS/CGRAD.f)
 
+## 原生单方程回放与一次容差对照
+
+作业 560 在导入阶段缺少隔离目录外的 `paired_tube`，未进入 Krylov 求解。作业 564 加入冻结 benchmark 的导入路径和 32 核绑定，在 2 s 内直接从 MS4 原始分片调用原生 FSILS。局部 LHS 排列、owner 和 RCS 后矩阵均逐项相同，2000 次迭代后，起始范数、最终范数和每个 rank 的每个返回分量与 527 的绝对差均为零。每次迭代只在 rank 24 和 21 记录结点 7591 的 z 分量。
+
+该点两个校正副本的原变量差首次非零出现在迭代 1，为 2.176e-21；首次超过 1e-15、1e-12、1e-9、1e-6、1e-3 的迭代依次为 1074、1158、1174、1222、1357。缩放递推残量的最低范数为 8.75537e-19，出现在迭代 803，相对原生初始范数为 1.706e-10。若将同一轨迹与 1e-9 判据对照，迭代 711、712 的缩放残量比分别为 1.03048e-9 和 8.93782e-10；712 对应的节点副本差只有 1.91700e-17。这些时刻只描述此次求解和记录的节点。[原生回放收据及两份原始轨迹 SHA-256](native-ms-564.json)
+
+据此预声明一次 32-rank 原生冷起 B4 对照。由 467 的原版二进制与输入出发，只将网格 RCS/CG 的相对容差从 1e-10 改为 1e-9，并将窗口延至 4 步。FS GMRES 子空间 850、其容差、网格 CG 的 2000 次上限与 1e-23 绝对容差、网格、RCR、输出频率均按 467 冻结。单次预算为 780 s 和进程树 8 GiB。必须通过两条方程的逐次收敛、4 步 RCR 历史、原 B4 直接参考及外部物理预算，才可推进 20 步。
+
 ## 复核
 
 在开发节点用带 NumPy/SciPy 的 Python 复核，保留独占分配。第一条命令从同一服务器上归档的 467 输入重新采集。第二条命令可直接核验原始 527 分片的 SHA-256 并重算所有表中指标。
@@ -37,6 +45,8 @@ sbatch --exclusive -N1 -n1 -c1 -t 00:03:00 \
   --wrap="bash '$tools/run_native_ms.sh' native_ms_system.py '$root/observe-527' '$root/recomputed.json'"
 sbatch --exclusive -N1 -n32 -c1 -t 00:04:00 \
   --wrap="bash '$tools/run_native_ms.sh' native_ms_replay.py '$root/observe-527' '$root/new-ms4-replay'"
+sbatch --exclusive -N1 -n32 -c1 -t 00:16:00 \
+  --wrap="bash '$tools/run_native_ms.sh' native_ms_b4.py '$root/new-ms-b4'"
 ```
 
 采集提交 `13b7ea59d`，约束重读 `63563b92f`，单副本复算 `517abf84f`。内含 128 个分片 SHA-256、输入、运行命令、工具链来源和二进制 SHA-256 的原始收据以 gzip 存储，原文件 SHA-256 为 `0f4caae6a841c0df607cbef076111042029bfc3eed137da640c9f0fb4a0d8796`。[采集收据](native-ms-527.json.gz) [约束与原方程复核](native-ms-545.json) [单副本与分布式返回向量复核](native-ms-555.json)

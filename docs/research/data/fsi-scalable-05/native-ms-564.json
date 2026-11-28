@@ -1,0 +1,106 @@
+{
+  "job": "564",
+  "capture": "0f4caae6a841c0df607cbef076111042029bfc3eed137da640c9f0fb4a0d8796",
+  "native_cg": "a2e29df50799bcdec162aa8778293aabb3aa10118000f2561c500cc71c3ce7cf",
+  "observed_cg": "568615962c535ca0258765cb9f37fd7ffc81ba2b845ff95e6be60085e7b539dc",
+  "driver": "e63b96ff9123405a8a3c3c95e086a8e14bad877402cbcee1ffc719ce915e370d",
+  "archive": "c31f311c8ecfe67893cc9134778742582e61dee3046c461c2bcea95fead70332",
+  "binary": "be08e7189fc0d3d9f3ebff11144a69e87a32495388ce7a61a93d235c81b8b6f2",
+  "command": [
+    "/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpiexec",
+    "--map-by",
+    "core",
+    "--bind-to",
+    "core",
+    "-n",
+    "32",
+    "/home/shuoxing/workspace/fsi-scalable-05-native-ms/replay-564/replay",
+    "/home/shuoxing/workspace/fsi-scalable-05-native-ms/observe-527"
+  ],
+  "trace": {
+    "global_node": 7591,
+    "axis": "z",
+    "owner_rank": 24,
+    "copy_rank": 21,
+    "initial": {
+      "iteration": 0,
+      "owner": 0.0,
+      "copy": 0.0,
+      "unscaled_x_gap": 0.0,
+      "scaled_r_gap": 3.696472732751719e-20,
+      "native_r_norm": 5.13112983784183e-09
+    },
+    "minimum_native_norm": {
+      "iteration": 803,
+      "owner": 8.306889868317702e-12,
+      "copy": 8.306911242581442e-12,
+      "unscaled_x_gap": 2.1374263740006722e-17,
+      "scaled_r_gap": 3.696472324066117e-20,
+      "native_r_norm": 8.755368305594232e-19
+    },
+    "final": {
+      "iteration": 2000,
+      "owner": -0.0015468864199799724,
+      "copy": 0.0008318659305417862,
+      "unscaled_x_gap": 0.002378752350521759,
+      "scaled_r_gap": 2.7232109254225756e-19,
+      "native_r_norm": 0.0007301147491007885
+    },
+    "first_unscaled_gap_exceeding": {
+      "0.0": {
+        "iteration": 1,
+        "owner": -8.940568993429353e-13,
+        "copy": -8.94056897167237e-13,
+        "unscaled_x_gap": 2.1756982685161366e-21,
+        "scaled_r_gap": 3.696472732751719e-20,
+        "native_r_norm": 2.5837496324515992e-09
+      },
+      "1e-15": {
+        "iteration": 1074,
+        "owner": 8.306250736540135e-12,
+        "copy": 8.307255249496995e-12,
+        "unscaled_x_gap": 1.004512956860047e-15,
+        "scaled_r_gap": 3.696472324062875e-20,
+        "native_r_norm": 1.0547158540155543e-16
+      },
+      "1e-12": {
+        "iteration": 1158,
+        "owner": 7.468920755018833e-12,
+        "copy": 8.75754470211589e-12,
+        "unscaled_x_gap": 1.2886239470970566e-12,
+        "scaled_r_gap": 3.6964723586344347e-20,
+        "native_r_norm": 3.9488573261682095e-13
+      },
+      "1e-09": {
+        "iteration": 1174,
+        "owner": -7.85921784062362e-10,
+        "copy": 4.354176266555735e-10,
+        "unscaled_x_gap": 1.2213394107179356e-09,
+        "scaled_r_gap": 3.69645144739123e-20,
+        "native_r_norm": 3.7486773859227067e-10
+      },
+      "1e-06": {
+        "iteration": 1222,
+        "owner": -6.911675631112443e-07,
+        "copy": 3.7170052814444785e-07,
+        "unscaled_x_gap": 1.0628680912556921e-06,
+        "scaled_r_gap": 3.706720401942e-20,
+        "native_r_norm": 3.26228021384182e-07
+      },
+      "0.001": {
+        "iteration": 1357,
+        "owner": -0.0006817990724151037,
+        "copy": 0.0003666496929200299,
+        "unscaled_x_gap": 0.0010484487653351336,
+        "scaled_r_gap": 7.369186641112413e-20,
+        "native_r_norm": 0.00032180227045542476
+      }
+    }
+  },
+  "files": {
+    "replay.log": "028661a048210913fa8ed05b64edffa489bb070cd734194de2916dfef4e6c5a0",
+    "trace-021.dat": "99f61a169e00607b2b68748867b4d30c2c99207b4eb1d0fa21403eafceedf202",
+    "trace-024.dat": "56930799d420e47204ada81fec09f617719f46ee7a893b148e144d24dd664926"
+  },
+  "status": "identical native matrix, initial/final norms and all returned components"
+}
