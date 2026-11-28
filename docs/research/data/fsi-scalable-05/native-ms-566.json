@@ -1,0 +1,383 @@
+{
+  "job": "566",
+  "scope": "native B4 against independently qualified B4 LU",
+  "reference_receipt": "35f706ecb70efe51fa9a76ea7468be2230ac9fc9aeeb49d43a3f7d769e2e258e",
+  "reference_review": "da0abc1c4f94965636775466b394d1dae7e867b73e0596625946c68800a3cb3f",
+  "control": "939adde84bfadb9e7bc513287f38ae689cb7e33a1c3a251797b24871b8ee265c",
+  "replay": {
+    "replay": "65f5edac74676e174c3d43279657e0ea7ba77548e16327ae0fdd61e06e13b4f4",
+    "iteration": 712,
+    "previous": 1.030476874569757e-09,
+    "ratio": 8.937819706298555e-10,
+    "residual_norm": 4.586111338023922e-18,
+    "x_gap": 1.916998159918896e-17
+  },
+  "ms": {
+    "ksp": "CG",
+    "pc": "RCS",
+    "rtol": 1e-09,
+    "atol": 1e-23,
+    "max_it": 2000
+  },
+  "limits": {
+    "seconds": 780,
+    "rss_bytes": 8589934592
+  },
+  "ranks": 32,
+  "affinity": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22,
+    23,
+    24,
+    25,
+    26,
+    27,
+    28,
+    29,
+    30,
+    31
+  ],
+  "inputs": {
+    "flow.fcs": "270072f77b00bd93b4a11b1de54188c4b46816902be6fa1f4a8fb3979d766e4a",
+    "fluid_in.vtp": "4c8f4b81c5445ba57b476f9a9c92de1eed7597931d6775014e3adbdac2181b96",
+    "fluid_out.vtp": "1aa7bcd427559c350184b147b881970ed75280b4c247b5b6cb0bb4ce0650abff",
+    "fluid_y.vtp": "828c32897120ca656ed4fa3fc7163c0d701cca8f5e896537cb06ea5b9331bc19",
+    "fluid_z.vtp": "3d8027f566f113dc0d1f3270bdfd24ad7b7c417d4d9b74e143e1341a1d1685c5",
+    "interface_fluid.vtp": "5e060e8b055697151d7064f1106b5d7ad0f6dba859aa4873e259f104090932fa",
+    "interface_solid.vtp": "672b38b5127d670d2740fd955d970e9693269557276f8565574e2fd4c03cc248",
+    "lumen.vtu": "b27f0940b59beea5ad233e4524245a9ae46d71e50a6f60d320bee84cb6ee684a",
+    "outer.vtp": "e018e6f8d07ff0e8f9af7feac12e19cf8f53e0b78ef0507a765abf8aada4330a",
+    "profile.dat": "96cff48f3fff6c9ccf2d961bee08a42da9c3dbf64d892cf5508916b179e28478",
+    "svFSI.inp": "f0c49ee4f0d8b9e55cd9aeb0f6ce131db8d516d290fe155e3b03fc2582c3dae0",
+    "wall.vtu": "5c4f5e17175ec94b7a22bdea98fd531198fa533bcfa46fa62fdca4cd47bac5fd",
+    "wall_in.vtp": "65d25eee6683896fa5517d53a01820e0b671f1bf5ef99ba1f741b915edba9dce",
+    "wall_out.vtp": "ffa295f06070bf72dbe66e47f6c33febd11b4a2a5f00881fa8c4adb3c091dec7",
+    "wall_y.vtp": "fcff85bb3a53ab1d233ef0dac133ffae7c81432a372ebe0824ab776cddd6084b",
+    "wall_z.vtp": "0892b158a49ba2921d552f45a0fc3e6ed285569f70048a7c86000120378806b9"
+  },
+  "binary": "0a141a59e1d284e689cca4d236f4e2c6d6d63492d6bf820112a4b78039605a60",
+  "command": [
+    "/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpiexec",
+    "--map-by",
+    "core",
+    "--bind-to",
+    "core",
+    "-n",
+    "32",
+    "/home/shuoxing/software/svFSI/svFSI/build/svFSI-build/bin/svFSI",
+    "svFSI.inp"
+  ],
+  "status": "TimeoutError",
+  "rss_peak": 1397739520,
+  "process_rss_peak": 46735360,
+  "error": "job time budget",
+  "T_job": 780.1931738150306,
+  "exit_code": -9,
+  "log_sha256": "773045498e11a698b3d122e64d5b23e65effad5ca0b945fd9cf9832206f1f5e1",
+  "qualification": "failed",
+  "diagnosis": "job time budget",
+  "history_sha256": "b0cf6e23107e16131989b987d15d6b9160eff3ff943404600a4ba00d343d0b61",
+  "native": {
+    "MS": [
+      {
+        "step": 1,
+        "number": 1,
+        "residual": 1.0,
+        "linear_failed": false,
+        "linear_iterations": 856,
+        "scaled_linear_ratio": 9.6e-10
+      },
+      {
+        "step": 1,
+        "number": 2,
+        "residual": 0.0446,
+        "linear_failed": false,
+        "linear_iterations": 814,
+        "scaled_linear_ratio": 9.4e-10
+      },
+      {
+        "step": 1,
+        "number": 3,
+        "residual": 0.000119,
+        "linear_failed": false,
+        "linear_iterations": 738,
+        "scaled_linear_ratio": 9.6e-10
+      },
+      {
+        "step": 1,
+        "number": 4,
+        "residual": 1.37e-07,
+        "linear_failed": false,
+        "linear_iterations": 738,
+        "scaled_linear_ratio": 9.6e-10
+      },
+      {
+        "step": 1,
+        "number": 5,
+        "residual": 2.6e-10,
+        "linear_failed": true,
+        "linear_iterations": 2000,
+        "scaled_linear_ratio": 7.39e-05
+      },
+      {
+        "step": 2,
+        "number": 1,
+        "residual": 0.628,
+        "linear_failed": false,
+        "linear_iterations": 807,
+        "scaled_linear_ratio": 9.9e-10
+      },
+      {
+        "step": 2,
+        "number": 2,
+        "residual": 0.191,
+        "linear_failed": false,
+        "linear_iterations": 849,
+        "scaled_linear_ratio": 9.8e-10
+      },
+      {
+        "step": 2,
+        "number": 3,
+        "residual": 0.0023,
+        "linear_failed": false,
+        "linear_iterations": 719,
+        "scaled_linear_ratio": 9.8e-10
+      },
+      {
+        "step": 2,
+        "number": 4,
+        "residual": 1.79e-06,
+        "linear_failed": false,
+        "linear_iterations": 694,
+        "scaled_linear_ratio": 9.2e-10
+      },
+      {
+        "step": 2,
+        "number": 5,
+        "residual": 8.11e-09,
+        "linear_failed": true,
+        "linear_iterations": 2000,
+        "scaled_linear_ratio": 1.45e-06
+      },
+      {
+        "step": 3,
+        "number": 1,
+        "residual": 0.438,
+        "linear_failed": false,
+        "linear_iterations": 814,
+        "scaled_linear_ratio": 9.9e-10
+      },
+      {
+        "step": 3,
+        "number": 2,
+        "residual": 0.211,
+        "linear_failed": false,
+        "linear_iterations": 850,
+        "scaled_linear_ratio": 9.9e-10
+      },
+      {
+        "step": 3,
+        "number": 3,
+        "residual": 0.00221,
+        "linear_failed": false,
+        "linear_iterations": 712,
+        "scaled_linear_ratio": 9.5e-10
+      },
+      {
+        "step": 3,
+        "number": 4,
+        "residual": 2.36e-06,
+        "linear_failed": false,
+        "linear_iterations": 733,
+        "scaled_linear_ratio": 9.9e-10
+      },
+      {
+        "step": 3,
+        "number": 5,
+        "residual": 1.09e-08,
+        "linear_failed": true,
+        "linear_iterations": 2000,
+        "scaled_linear_ratio": 1.61e-06
+      },
+      {
+        "step": 3,
+        "number": 6,
+        "residual": 2.4e-11,
+        "linear_failed": true,
+        "linear_iterations": 2000,
+        "scaled_linear_ratio": 0.00104
+      },
+      {
+        "step": 4,
+        "number": 1,
+        "residual": 0.194,
+        "linear_failed": false,
+        "linear_iterations": 837,
+        "scaled_linear_ratio": 9.5e-10
+      }
+    ],
+    "FS": [
+      {
+        "step": 1,
+        "number": 1,
+        "residual": 1.0,
+        "linear_failed": false,
+        "linear_iterations": 3718,
+        "scaled_linear_ratio": 0.000999
+      },
+      {
+        "step": 1,
+        "number": 2,
+        "residual": 0.00111,
+        "linear_failed": false,
+        "linear_iterations": 14678,
+        "scaled_linear_ratio": 0.000999
+      },
+      {
+        "step": 1,
+        "number": 3,
+        "residual": 1.26e-06,
+        "linear_failed": false,
+        "linear_iterations": 15284,
+        "scaled_linear_ratio": 0.000999
+      },
+      {
+        "step": 1,
+        "number": 4,
+        "residual": 1.7e-09,
+        "linear_failed": true,
+        "linear_iterations": 17020,
+        "scaled_linear_ratio": 0.00588
+      },
+      {
+        "step": 1,
+        "number": 5,
+        "residual": 1e-11,
+        "linear_failed": false,
+        "linear_iterations": 836,
+        "scaled_linear_ratio": 0.000718
+      },
+      {
+        "step": 2,
+        "number": 1,
+        "residual": 1.0,
+        "linear_failed": false,
+        "linear_iterations": 2125,
+        "scaled_linear_ratio": 0.000998
+      },
+      {
+        "step": 2,
+        "number": 2,
+        "residual": 0.001,
+        "linear_failed": false,
+        "linear_iterations": 9798,
+        "scaled_linear_ratio": 0.000999
+      },
+      {
+        "step": 2,
+        "number": 3,
+        "residual": 1.24e-06,
+        "linear_failed": false,
+        "linear_iterations": 16265,
+        "scaled_linear_ratio": 0.000999
+      },
+      {
+        "step": 2,
+        "number": 4,
+        "residual": 4.09e-09,
+        "linear_failed": false,
+        "linear_iterations": 11760,
+        "scaled_linear_ratio": 0.000998
+      },
+      {
+        "step": 2,
+        "number": 5,
+        "residual": 5.3e-12,
+        "linear_failed": true,
+        "linear_iterations": 17020,
+        "scaled_linear_ratio": 0.291
+      },
+      {
+        "step": 3,
+        "number": 1,
+        "residual": 1.0,
+        "linear_failed": false,
+        "linear_iterations": 2261,
+        "scaled_linear_ratio": 0.000998
+      },
+      {
+        "step": 3,
+        "number": 2,
+        "residual": 0.001,
+        "linear_failed": false,
+        "linear_iterations": 9578,
+        "scaled_linear_ratio": 0.000999
+      },
+      {
+        "step": 3,
+        "number": 3,
+        "residual": 1.73e-06,
+        "linear_failed": false,
+        "linear_iterations": 15660,
+        "scaled_linear_ratio": 0.000999
+      },
+      {
+        "step": 3,
+        "number": 4,
+        "residual": 7.09e-09,
+        "linear_failed": false,
+        "linear_iterations": 14227,
+        "scaled_linear_ratio": 0.000999
+      },
+      {
+        "step": 3,
+        "number": 5,
+        "residual": 1e-11,
+        "linear_failed": true,
+        "linear_iterations": 17020,
+        "scaled_linear_ratio": 0.0265
+      },
+      {
+        "step": 3,
+        "number": 6,
+        "residual": 4.9e-13,
+        "linear_failed": true,
+        "linear_iterations": 17020,
+        "scaled_linear_ratio": 0.107
+      },
+      {
+        "step": 4,
+        "number": 1,
+        "residual": 1.0,
+        "linear_failed": false,
+        "linear_iterations": 1694,
+        "scaled_linear_ratio": 0.000998
+      }
+    ],
+    "completed_rcr_steps": 3
+  },
+  "outputs": {
+    "32-procs/RCR.dat": "c508f20d9eebb11c9aea4262d63bde4c0ed2fc33080037d47fb75ddcc16cbbe8"
+  }
+}
