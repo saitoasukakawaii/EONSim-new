@@ -2,6 +2,8 @@
 
 同一显式 GAMG 粗层配置在 A20、B20、C20 分别缩短 22.20%、30.02%、4.26% 的作业中位时间。单 owner 的实际局部行数与粗层通信域都可从归档逐步核对。[C20 实验证据](../development/FSI_SCALABLE_05.md#c20-的固定精度粗层通信)
 
+C20 的固定精度和自适应 forcing 配对同时记录 KSP、Newton、线性时间和端到端耗时，可以核查减少内层迭代后的实际工作量。[三对原始样本](data/fsi-scalable-05/C20-forcing/run-receipts.json.gz)
+
 C20 的[单节点纯 MPI 强扩展](../development/FSI_SCALABLE_05.md#c20-的纯-mpi-强扩展)给出重新分区后的参考面积核对、逐 rank 绑定及两种核时口径。
 
 2026-11-28，[单 owner GAMG 粗层的真实管配对](../../website/drafts/arterial-first-correction-and-coarse-communicator.md#真实管的四个粗求解器)补充 B20 的实际行所有权、粗层 GMRES 精度和独立等精度计时。
@@ -9,6 +11,8 @@ C20 的[单节点纯 MPI 强扩展](../development/FSI_SCALABLE_05.md#c20-的纯
 [同一真实管上两条通信路径的限定比较](../../website/drafts/arterial-first-correction-and-coarse-communicator.md#同一真实管上的两种通信测量)记录 A20 的两组基线、实际调用次数和最快的合格配置。
 
 2026-11-28，[逐校正验证弹性管的线性容差](../../website/drafts/forcing-and-returned-tube-corrections.md)结合 production forcing、原 RHS 分母、物理特征尺度及实测 Newton 成本说明校准过程。[数值验证](../development/FSI_SCALABLE_05.md)
+
+两种算法各自继承 checkpoint，使长窗保留从初态传播的数值差。第 33–100 步的完整场和逐步历史验证了这条续算链。[分段续算的独立性](../../website/drafts/forcing-and-returned-tube-corrections.md#分段续算的独立性)
 
 2026-11-28，[Newton 校正写回 FP64 后的原方程残量](../../website/drafts/returned-fp64-newton-correction.md)记录临时累加、实际解精度与 PREONLY 选项的区别。[逐校正证据](../development/FSI_SCALABLE_04.md)
 
