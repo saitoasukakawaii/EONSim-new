@@ -1,0 +1,3 @@
+run,job,case,steps,profile,protocol,hash,start_step,accepted_in_segment,accepted,newton,ksp,max_ratio,seconds,cumulative_seconds,rss_bytes,active_ranks,allocated_cpus,active_rank_hours,allocated_core_hours,qualification,error
+C224-fixed-1e-6,563,C,224,fixed-1e-6,CALIBRATED-v2,59b169d5707a70285981a6f3f727616aca0974f8f9b23cdaa497935c734f26e8,100,124,224,248,40906,0.9995947084596204,3859.012008997146,6967.297361761332,11499024384,64,128,68.60465793772704,137.20931587545408,independent_pair_passed,
+C224-lu,562,C,224,lu,CALIBRATED-v2,96a405ec296bdba3374ddaae7a5b81a20a39be8e376727919285cc0c96399566,100,124,224,248,248,0.0014835717830024432,18476.719855641015,33741.36331451498,162753466368,64,128,328.47501965584024,656.9500393116805,awaiting_independent_crosscheck,
