@@ -129,12 +129,17 @@ PetscErrorCode describe_solver(KSP ksp,int rank,const std::string& path,
     }
     int comm_size=0;
     PetscCallMPI(MPI_Comm_size(PetscObjectComm(reinterpret_cast<PetscObject>(ksp)),&comm_size));
+    PetscReal rtol=0,atol=0,dtol=0;
+    PetscInt max_it=0,calls=-1;
+    PetscCall(KSPGetTolerances(ksp,&rtol,&atol,&dtol,&max_it));
+    PetscCall(measured_coarse_calls(ksp,&calls));
     out<<"solver_node rank="<<rank<<" path="<<path<<" prefix="<<(prefix&&*prefix?prefix:"-")
        <<" ksp="<<(kt?kt:"unset")<<" pc="<<(pt?pt:"unset")
        <<" ksp_reason="<<reason<<" ksp_reason_name="<<KSPConvergedReasons[reason]
        <<" pc_reason="<<failure<<" pc_reason_name="<<PCFailedReasons[failure]
        <<" comm_size="<<comm_size<<" operator_set="<<operator_set<<" operator_rows="<<rows<<" operator_columns="<<columns
        <<" operator_local_rows="<<local_rows<<" operator_local_columns="<<local_columns
+       <<" rtol="<<rtol<<" atol="<<atol<<" dtol="<<dtol<<" max_it="<<max_it<<" measured_calls="<<calls
        <<" last_iterations="<<iterations<<" reported_norm="<<norm<<" norm_type="<<norm_type<<'\n';
     if(!pt) return PETSC_SUCCESS;
     std::vector<std::pair<std::string,KSP>> children;

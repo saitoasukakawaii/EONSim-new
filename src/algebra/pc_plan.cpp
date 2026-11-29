@@ -400,6 +400,183 @@ bool diagonal_preconditioner(MPI_Comm comm,Mat matrix) {
         throw std::runtime_error("PC diagonal-block classification communication failed");
     return all!=0;
 }
+// The GAMG hierarchy can be replaced when a field block is set up again.
+// Query its live coarse KSP after setup and key the decision to that KSP's
+// operator, nonzero pattern and numeric generation on every owning rank.
+struct CoarseGeneration {
+    PetscObjectId matrix=0,pc_id=0,pmat=0;
+    PetscObjectState graph=-1,values=-1;
+    PetscInt calls=0,budget=-1;
+    bool wrapped=false;
+};
+constexpr auto generation_key="EONSimMeasuredCoarseGeneration";
+
+PetscErrorCode destroy_generation(void* ptr) {
+    return PetscFree(ptr);
+}
+PetscErrorCode generation(KSP ksp,CoarseGeneration** result) {
+    PetscFunctionBeginUser;
+    PetscObject object=reinterpret_cast<PetscObject>(ksp),existing=nullptr;
+    PetscCall(PetscObjectQuery(object,generation_key,&existing));
+    if(!existing) {
+        PetscContainer container=nullptr;
+        PetscCall(PetscContainerCreate(PetscObjectComm(object),&container));
+        PetscCall(PetscNew(result));
+        **result=CoarseGeneration{};
+        PetscCall(PetscContainerSetPointer(container,*result));
+        PetscCall(PetscContainerSetUserDestroy(container,destroy_generation));
+        PetscCall(PetscObjectCompose(object,generation_key,reinterpret_cast<PetscObject>(container)));
+        PetscCall(PetscContainerDestroy(&container));
+    } else {
+        void* ptr=nullptr;
+        PetscCall(PetscContainerGetPointer(reinterpret_cast<PetscContainer>(existing),&ptr));
+        *result=static_cast<CoarseGeneration*>(ptr);
+    }
+    PetscFunctionReturn(PETSC_SUCCESS);
+}
+PetscErrorCode record_coarse_call(KSP ksp,Vec,Vec,void* context) {
+    PetscFunctionBeginUser;
+    auto& state=*static_cast<CoarseGeneration*>(context);
+    ++state.calls;
+    if(state.wrapped) {
+        PC pc=nullptr;
+        KSP child=nullptr;
+        KSPConvergedReason reason=KSP_CONVERGED_ITERATING;
+        PetscCall(KSPGetPC(ksp,&pc));
+        PetscCall(PCTelescopeGetKSP(pc,&child));
+        PetscErrorCode error=child?KSPGetConvergedReason(child,&reason):PETSC_SUCCESS;
+        int failed=error||(child&&reason<=0),any=0;
+        MPI_Comm comm=PetscObjectComm(reinterpret_cast<PetscObject>(ksp));
+        PetscCallMPI(MPI_Allreduce(&failed,&any,1,MPI_INT,MPI_MAX,comm));
+        PetscCheck(!any,comm,PETSC_ERR_NOT_CONVERGED,"Measured GAMG coarse child failed");
+    }
+    PetscFunctionReturn(PETSC_SUCCESS);
+}
+PetscErrorCode coarse_gmres(KSP ksp) {
+    PetscFunctionBeginUser;
+    PC pc=nullptr;
+    PetscCall(KSPSetType(ksp,KSPGMRES));
+    PetscCall(KSPSetNormType(ksp,KSP_NORM_UNPRECONDITIONED));
+    PetscReal atol,dtol;
+    PetscCall(KSPGetTolerances(ksp,nullptr,&atol,&dtol,nullptr));
+    PetscCall(KSPSetTolerances(ksp,1e-10,atol,dtol,200));
+    PetscCall(KSPGetPC(ksp,&pc));
+    PetscCall(PCSetType(pc,PCJACOBI));
+    PetscFunctionReturn(PETSC_SUCCESS);
+}
+PetscErrorCode setup_child(KSP child,PetscReal atol,PetscReal dtol) {
+    PetscFunctionBeginUser;
+    PetscCall(coarse_gmres(child));
+    PetscCall(KSPSetTolerances(child,1e-10,atol,dtol,200));
+    PetscCall(KSPSetErrorIfNotConverged(child,PETSC_FALSE));
+    CoarseGeneration* state=nullptr;
+    PetscCall(generation(child,&state));
+    PetscCall(KSPSetPostSolve(child,record_coarse_call,state));
+    PetscFunctionReturn(PETSC_SUCCESS);
+}
+PetscErrorCode measure_coarse(KSP leaf,Vec,Vec,void*) {
+    PetscFunctionBeginUser;
+    PC gamg=nullptr;
+    PetscCall(KSPGetPC(leaf,&gamg));
+    PetscBool active=PETSC_FALSE;
+    PetscCall(PetscObjectTypeCompare(reinterpret_cast<PetscObject>(gamg),PCGAMG,&active));
+    if(!active) PetscFunctionReturn(PETSC_SUCCESS);
+    PetscCall(KSPSetUp(leaf));
+    KSP coarse=nullptr;
+    PetscCall(PCMGGetCoarseSolve(gamg,&coarse));
+    PetscCall(configure_measured_coarse(coarse));
+    PetscFunctionReturn(PETSC_SUCCESS);
+}
+} // namespace
+PetscErrorCode configure_measured_coarse(KSP coarse) {
+    PetscFunctionBeginUser;
+    MPI_Comm comm=PetscObjectComm(reinterpret_cast<PetscObject>(coarse));
+    Mat matrix=nullptr,preconditioner=nullptr;
+    PetscCall(KSPGetOperators(coarse,&matrix,&preconditioner));
+    CoarseGeneration* state=nullptr;
+    PetscCall(generation(coarse,&state));
+    PetscObjectId id,pid;
+    PetscObjectState graph,values;
+    PetscCall(PetscObjectGetId(reinterpret_cast<PetscObject>(matrix),&id));
+    PetscCall(PetscObjectGetId(reinterpret_cast<PetscObject>(preconditioner),&pid));
+    PetscCall(MatGetNonzeroState(matrix,&graph));
+    PetscCall(MatGetState(matrix,&values));
+    PetscInt budget=8*1024*1024;
+    PetscCall(PetscOptionsGetInt(nullptr,nullptr,"-pc_plan_coarse_budget_bytes",&budget,nullptr));
+    PC pc=nullptr;
+    PetscObjectId pc_id;
+    PetscBool expected=PETSC_FALSE;
+    PetscCall(KSPGetPC(coarse,&pc));
+    PetscCall(PetscObjectGetId(reinterpret_cast<PetscObject>(pc),&pc_id));
+    PetscCall(PetscObjectTypeCompare(reinterpret_cast<PetscObject>(pc),state->wrapped?PCTELESCOPE:PCJACOBI,&expected));
+    int changed=!expected||pc_id!=state->pc_id||pid!=state->pmat||budget!=state->budget||id!=state->matrix||
+        graph!=state->graph||values!=state->values,any=0;
+    PetscCallMPI(MPI_Allreduce(&changed,&any,1,MPI_INT,MPI_MAX,comm));
+    if(!any) PetscFunctionReturn(PETSC_SUCCESS);
+    PetscInt min_budget,max_budget;
+    PetscCallMPI(MPI_Allreduce(&budget,&min_budget,1,MPIU_INT,MPI_MIN,comm));
+    PetscCallMPI(MPI_Allreduce(&budget,&max_budget,1,MPIU_INT,MPI_MAX,comm));
+    PetscCheck(min_budget>=0&&min_budget==max_budget,comm,PETSC_ERR_ARG_INCOMP,
+               "Measured coarse workspace budget must be nonnegative and identical on all ranks");
+    PetscInt rows,cols;
+    const PetscInt* ranges=nullptr;
+    PetscCall(MatGetSize(matrix,&rows,&cols));
+    PetscCall(MatGetOwnershipRanges(matrix,&ranges));
+    int size=0,owners=0,owner=-1;
+    PetscCallMPI(MPI_Comm_size(comm,&size));
+    for(int rank=0;rank<size;++rank) if(ranges[rank+1]>ranges[rank]) {++owners;owner=rank;}
+    MatInfo info{};
+    PetscCall(MatGetInfo(matrix,MAT_GLOBAL_SUM,&info));
+    // Two sparse matrices and 40 full vectors cover the stored entries and
+    // restarted GMRES vectors in this small-matrix policy's workspace model.
+    const double bytes=2.*(info.nz_allocated*(sizeof(PetscScalar)+sizeof(PetscInt))+
+        (double(rows)+1)*sizeof(PetscInt))+40.*rows*sizeof(PetscScalar);
+    const char* reason=nullptr;
+    if(size==1) reason="serial";
+    else if(matrix!=preconditioner||rows!=cols) reason="distinct_or_nonsquare_operator";
+    else if(owners!=1) reason="owner_count";
+    else if(rows<=0||rows>256) reason="row_limit";
+    else if(bytes>budget) reason="workspace_budget";
+    state->wrapped=!reason;
+    if(reason) {
+        PetscCall(coarse_gmres(coarse));
+    } else {
+        PetscCall(KSPSetType(coarse,KSPPREONLY));
+        PetscCall(KSPSetNormType(coarse,KSP_NORM_NONE));
+        PetscCall(PCSetType(pc,PCTELESCOPE));
+        PetscCall(PCTelescopeSetReductionFactor(pc,size));
+        PetscCall(PCTelescopeSetIgnoreDM(pc,PETSC_TRUE));
+        PetscCall(KSPSetUp(coarse));
+        PetscCall(PCSetUp(pc));
+        KSP child=nullptr;
+        PetscCall(PCTelescopeGetKSP(pc,&child));
+        PetscReal atol,dtol;
+        PetscCall(KSPGetTolerances(coarse,nullptr,&atol,&dtol,nullptr));
+        int local=child?setup_child(child,atol,dtol):PETSC_SUCCESS,global=0;
+        int present=child!=nullptr,child_count=0;
+        PetscCallMPI(MPI_Allreduce(&present,&child_count,1,MPI_INT,MPI_SUM,comm));
+        PetscCheck(child_count==1,comm,PETSC_ERR_PLIB,"Measured coarse Telescope did not produce exactly one active child");
+        PetscCallMPI(MPI_Allreduce(&local,&global,1,MPI_INT,MPI_MAX,comm));
+        PetscCheck(!global,comm,PETSC_ERR_LIB,"Cannot configure measured GAMG coarse child (error %d)",global);
+    }
+    PetscCall(KSPSetPostSolve(coarse,record_coarse_call,state));
+    state->matrix=id;state->graph=graph;state->values=values;state->budget=budget;state->pc_id=pc_id;state->pmat=pid;
+    const char* prefix=nullptr;
+    PetscCall(KSPGetOptionsPrefix(coarse,&prefix));
+    PetscCall(PetscPrintf(comm,"physics_coarse prefix=%s policy=measured_single_owner"
+        " decision=%s reason=%s rows=%" PetscInt_FMT " nnz=%.0f parents=%d owners=%d owner=%d"
+        " workspace_estimate=%.0f budget=%" PetscInt_FMT "\n",prefix?prefix:"",
+        reason?"retain":"reduce",reason?reason:"eligible",rows,info.nz_used,size,owners,owner,bytes,budget));
+    PetscFunctionReturn(PETSC_SUCCESS);
+}
+namespace {
+// PETSc's options database is process-wide. A subsequent explicit SetValue
+// (even to the same text) or ClearValue invalidates our provenance record.
+std::set<std::string> coarse_defaults_inserted;
+PetscErrorCode coarse_option_changed(const char name[],const char[],PetscOptionSource,void*) {
+    coarse_defaults_inserted.erase(name);
+    return PETSC_SUCCESS;
+}
 void defaults(MPI_Comm comm,KSP ksp,bool structure_response=false) {
     PC pc; EONSIM_PETSC(KSPGetPC(ksp,&pc));
     Mat preconditioner=nullptr; EONSIM_PETSC(KSPGetOperators(ksp,nullptr,&preconditioner));
@@ -419,15 +596,54 @@ void defaults(MPI_Comm comm,KSP ksp,bool structure_response=false) {
     }
     const char* prefix=nullptr; EONSIM_PETSC(KSPGetOptionsPrefix(ksp,&prefix));
     const std::string base="-"+std::string(prefix?prefix:"");
+    // PETSc reads these options while GAMG builds the hierarchy, before the
+    // coarse KSP is available. Remember only defaults inserted by this code.
+    static bool monitoring_defaults=false;
+    if(!monitoring_defaults) {
+        EONSIM_PETSC(PetscOptionsMonitorSet(coarse_option_changed,nullptr,nullptr));
+        monitoring_defaults=true;
+    }
+    PetscBool measured=PETSC_FALSE;
+    PetscInt budget=8*1024*1024;
+    EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-pc_plan_measured_coarse",&measured,nullptr));
+    EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-pc_plan_coarse_budget_bytes",&budget,nullptr));
+    int enabled=measured,any=0;
+    MPI_Allreduce(&enabled,&any,1,MPI_INT,MPI_MAX,comm);
+    bool explicit_coarse=false;
+    if(any) {
+        common_check(comm,enabled,"measured coarse policy must be identical on all ranks");
+        PetscInt minimum=0,maximum=0;
+        MPI_Allreduce(&budget,&minimum,1,MPIU_INT,MPI_MIN,comm);
+        MPI_Allreduce(&budget,&maximum,1,MPIU_INT,MPI_MAX,comm);
+        common_check(comm,budget>=0&&minimum==maximum,"coarse workspace budget must be identical and nonnegative");
+        char* all=nullptr;
+        EONSIM_PETSC(PetscOptionsGetAll(nullptr,&all));
+        std::istringstream tokens(all?all:"");
+        EONSIM_PETSC(PetscFree(all));
+        std::string token;
+        while(tokens>>token) if(token.find(base+"mg_coarse_")==0) {
+            if(!coarse_defaults_inserted.count(token.substr(1))) explicit_coarse=true;
+        }
+        int local=explicit_coarse,all_explicit=0;
+        MPI_Allreduce(&local,&all_explicit,1,MPI_INT,MPI_MAX,comm);
+        common_check(comm,local==all_explicit,"coarse overrides differ across ranks");
+    }
     for(const auto& option:std::vector<std::pair<std::string,std::string>>{
         {"mg_coarse_ksp_type","gmres"},{"mg_coarse_pc_type","jacobi"},
         {"mg_coarse_ksp_rtol","1e-10"},{"mg_coarse_ksp_max_it","200"},
         {"mg_coarse_ksp_norm_type","unpreconditioned"}}) {
+        const auto name=base+option.first;
         PetscBool found=PETSC_FALSE;
-        EONSIM_PETSC(PetscOptionsHasName(nullptr,nullptr,(base+option.first).c_str(),&found));
-        if(!found) EONSIM_PETSC(PetscOptionsSetValue(nullptr,(base+option.first).c_str(),option.second.c_str()));
+        EONSIM_PETSC(PetscOptionsHasName(nullptr,nullptr,name.c_str(),&found));
+        if(!found) {
+            EONSIM_PETSC(PetscOptionsSetValue(nullptr,name.c_str(),option.second.c_str()));
+            coarse_defaults_inserted.insert(name.substr(1));
+        }
     }
     EONSIM_PETSC(KSPSetFromOptions(ksp));
+    if(measured&&!explicit_coarse) EONSIM_PETSC(KSPSetPreSolve(ksp,measure_coarse,nullptr));
+    if(measured&&explicit_coarse)
+        EONSIM_PETSC(PetscPrintf(comm,"physics_coarse prefix=%s decision=retain reason=explicit_coarse_options\n",base.c_str()));
 }
 struct SubSolvers { KSP* values=nullptr; ~SubSolvers(){ PetscFree(values); } };
 struct SchurCache {
@@ -827,6 +1043,18 @@ void validate_options(MPI_Comm comm,const PcBlock& node,const std::string& prefi
         if(auxiliary.upper) validate_options(comm,node.children.at(0),second+"_upper_",tokens);
     }
 }
+}
+PetscErrorCode measured_coarse_calls(KSP ksp,PetscInt* calls) {
+    PetscFunctionBeginUser;
+    PetscObject object=nullptr;
+    PetscCall(PetscObjectQuery(reinterpret_cast<PetscObject>(ksp),generation_key,&object));
+    *calls=-1;
+    if(object) {
+        void* ptr=nullptr;
+        PetscCall(PetscContainerGetPointer(reinterpret_cast<PetscContainer>(object),&ptr));
+        *calls=static_cast<CoarseGeneration*>(ptr)->calls;
+    }
+    PetscFunctionReturn(PETSC_SUCCESS);
 }
 void validate_pc_plan_options(MPI_Comm comm,KSP solver,const PcBlock& plan) {
     char* text=nullptr; EONSIM_PETSC(PetscOptionsGetAll(nullptr,&text));

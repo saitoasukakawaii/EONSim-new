@@ -65,6 +65,95 @@ void solve_exact(MPI_Comm comm,KSP solver,Mat matrix,const char* label) {
     check(comm,good,
           "Block solve changed the exact solution or failed the true residual check");
 }
+void verify_measured_coarse(MPI_Comm comm,int rank,int size) {
+    PetscOwner<KSP,KSPDestroy> solver;
+    EONSIM_PETSC(KSPCreate(comm,solver.put()));
+    // Repeat with the same KSP and different ownership, dimension and budget.
+    // Case 0 has all rows on the last rank, including when rank zero is empty.
+    for(int fixture=0;fixture<4;++fixture) {
+        const PetscInt rows=fixture==1?8:4;
+        const PetscInt local=fixture==2?rows/size:(rank==size-1?rows:0);
+        PetscOwner<Mat,MatDestroy> matrix;
+        EONSIM_PETSC(MatCreateAIJ(comm,local,local,rows,rows,1,nullptr,0,nullptr,matrix.put()));
+        PetscInt begin,end;
+        EONSIM_PETSC(MatGetOwnershipRange(matrix.get(),&begin,&end));
+        for(PetscInt row=begin;row<end;++row)
+            EONSIM_PETSC(MatSetValue(matrix.get(),row,row,row+1.,INSERT_VALUES));
+        EONSIM_PETSC(MatAssemblyBegin(matrix.get(),MAT_FINAL_ASSEMBLY));
+        EONSIM_PETSC(MatAssemblyEnd(matrix.get(),MAT_FINAL_ASSEMBLY));
+        ScopedOptions budget;
+        if(fixture==3) budget.set("-pc_plan_coarse_budget_bytes","0");
+        // PETSc requires a reset when the dimensions of an existing KSP change.
+        EONSIM_PETSC(KSPReset(solver.get()));
+        EONSIM_PETSC(KSPSetOperators(solver.get(),matrix.get(),matrix.get()));
+        EONSIM_PETSC(configure_measured_coarse(solver.get()));
+        PC pc;
+        PCType type;
+        EONSIM_PETSC(KSPGetPC(solver.get(),&pc));
+        EONSIM_PETSC(PCGetType(pc,&type));
+        const bool wrapped=size>1&&fixture<2;
+        check(comm,std::string(type)==(wrapped?PCTELESCOPE:PCJACOBI),"Incorrect measured coarse communicator decision");
+        solve_exact(comm,solver.get(),matrix.get(),"measured_coarse");
+        PetscInt calls=0;
+        EONSIM_PETSC(measured_coarse_calls(solver.get(),&calls));
+        check(comm,calls==fixture+1,"Missing measured parent coarse call");
+        if(wrapped) {
+            KSP child=nullptr;
+            EONSIM_PETSC(PCTelescopeGetKSP(pc,&child));
+            int count=child!=nullptr,total=0;
+            MPI_Allreduce(&count,&total,1,MPI_INT,MPI_SUM,comm);
+            check(comm,total==1,"Measured coarse child must use one rank");
+            PetscInt completed=0;
+            if(child) EONSIM_PETSC(measured_coarse_calls(child,&completed));
+            check(comm,!child||completed>=1,"Measured coarse child did not solve");
+            PetscOwner<Mat,MatDestroy> replacement;
+            EONSIM_PETSC(MatDuplicate(matrix.get(),MAT_COPY_VALUES,replacement.put()));
+            EONSIM_PETSC(KSPSetOperators(solver.get(),matrix.get(),replacement.get()));
+            EONSIM_PETSC(configure_measured_coarse(solver.get()));
+            EONSIM_PETSC(PCGetType(pc,&type));
+            check(comm,std::string(type)==PCJACOBI,"Distinct replacement P reused the previous coarse policy");
+
+        }
+    }
+}
+void verify_measured_options(MPI_Comm comm,int size) {
+    const PetscInt rows=128,local=rows/size;
+    PetscOwner<Mat,MatDestroy> matrix;
+    EONSIM_PETSC(MatCreateAIJ(comm,local,local,rows,rows,3,nullptr,2,nullptr,matrix.put()));
+    PetscInt begin,end;
+    EONSIM_PETSC(MatGetOwnershipRange(matrix.get(),&begin,&end));
+    for(PetscInt row=begin;row<end;++row) {
+        EONSIM_PETSC(MatSetValue(matrix.get(),row,row,4.,INSERT_VALUES));
+        if(row>0) EONSIM_PETSC(MatSetValue(matrix.get(),row,row-1,-1.,INSERT_VALUES));
+        if(row+1<rows) EONSIM_PETSC(MatSetValue(matrix.get(),row,row+1,-1.,INSERT_VALUES));
+    }
+    EONSIM_PETSC(MatAssemblyBegin(matrix.get(),MAT_FINAL_ASSEMBLY));
+    EONSIM_PETSC(MatAssemblyEnd(matrix.get(),MAT_FINAL_ASSEMBLY));
+    PcBlock leaf;
+    leaf.name="mesh";leaf.global=rows;leaf.begin=begin;
+    leaf.root_rows.resize(local);
+    std::iota(leaf.root_rows.begin(),leaf.root_rows.end(),begin);
+    ScopedOptions options;
+    options.set("-measure_test_ksp_type","fgmres");
+    options.set("-measure_test_ksp_rtol","1e-13");
+    for(int pass=0;pass<3;++pass) {
+        if(pass==1) options.set("-pc_plan_measured_coarse","true");
+        // The final explicit value equals the first program default. Retain
+        // the user's parent Jacobi solve even on the same prefix and mesh.
+        if(pass==2) options.set("-measure_test_mg_coarse_pc_type","jacobi");
+        PetscOwner<KSP,KSPDestroy> solver;
+        EONSIM_PETSC(KSPCreate(comm,solver.put()));
+        EONSIM_PETSC(KSPSetOptionsPrefix(solver.get(),"measure_test_"));
+        configure_pc_plan(comm,solver.get(),matrix.get(),leaf);
+        solve_exact(comm,solver.get(),matrix.get(),"measured_options");
+        PC gamg;KSP coarse;
+        EONSIM_PETSC(KSPGetPC(solver.get(),&gamg));
+        EONSIM_PETSC(PCMGGetCoarseSolve(gamg,&coarse));
+        PetscInt calls;
+        EONSIM_PETSC(measured_coarse_calls(coarse,&calls));
+        check(comm,pass==1?calls>0:calls==-1,"Explicit PETSc coarse option priority changed");
+    }
+}
 void verify_preonly_action(MPI_Comm comm,KSP solver) {
     KSPType type=nullptr; PC pc; Mat matrix=nullptr;
     EONSIM_PETSC(KSPGetType(solver,&type)); EONSIM_PETSC(KSPGetPC(solver,&pc));
@@ -1041,6 +1130,8 @@ void verify_coordinate_coarse_spaces(MPI_Comm comm) {
 void run(MPI_Comm comm) {
     int rank,size; MPI_Comm_rank(comm,&rank); MPI_Comm_size(comm,&size);
     check(comm,size==1||size==2||size==4,"Expected 1/2/4 ranks");
+    verify_measured_coarse(comm,rank,size);
+    verify_measured_options(comm,size);
     // G0A's nonsymmetric 5x5 oracle: W != K, nonzero lifting and shared alias.
     const double dense[5][5]={{2,1,-1,3,4},{5,6,2,0,1},{-2,4,7,1,-3},{9,8,6,5,2},{1,0,3,2,4}};
     const std::vector<ReducedSlot> mapping{{0,0,0,1,0},{1,1,1,1,0},{1,1,1,1,0},{1,1,-1,2,3},{-1,-1,-1,0,5}};
