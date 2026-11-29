@@ -85,3 +85,75 @@ def coarse_receipt(log, ranks, steps, wrapped, effective_options):
             field['last_reported_norms'].append(norm)
             field['last_ksp_reasons'].append(reason)
     return result
+
+def measured_receipt(log, ranks, steps):
+    """Verify actual operators and effective solver calls for this run's four field GAMGs."""
+    generations = {}
+    for report in records(log.splitlines(), 'physics_coarse '):
+        if report.get('policy') == 'measured_single_owner':
+            generations.setdefault(report['prefix'], []).append(report)
+    if set(generations) != set(COARSE_FIELDS):
+        raise ValueError('Missing or unexpected measured field GAMG decision')
+    reports = ('\n' + log).split('\nsolver_report ')
+    if len(reports) != steps + 1:
+        raise ValueError('Missing per-step solver tree')
+    result = {field: [] for field in COARSE_FIELDS}
+    latest = {}
+    for step, report in enumerate(reports[1:], 1):
+        # Setup decisions for step j precede its report header, possibly after
+        # the preceding step's tree. Unchanged hierarchies retain their decision.
+        new = {row['prefix']:row for row in records(reports[step-1].splitlines(),'physics_coarse ')
+               if row.get('policy') == 'measured_single_owner'}
+        latest.update(new)
+        header, _, body = report.partition('\n')
+        if int(records(['solver_report ' + header], 'solver_report ')[0]['step']) != step:
+            raise ValueError('Nonconsecutive measured solver reports')
+        nodes = records(body.splitlines(), 'solver_node ')
+        for field in COARSE_FIELDS:
+            parent = sorted((n for n in nodes if n['prefix'] == field), key=lambda n: int(n['rank']))
+            if [int(n['rank']) for n in parent] != list(range(ranks)):
+                raise ValueError('Incomplete parent communicator: ' + field)
+            rows = int(parent[0]['operator_rows'])
+            owned = [int(n['operator_local_rows']) for n in parent]
+            owners = [rank for rank,n in enumerate(owned) if n]
+            if rows <= 0 or any(n < 0 for n in owned) or sum(owned) != rows:
+                raise ValueError('Invalid actual coarse operator row layout: ' + field)
+            wrapped = parent[0]['pc'] == 'telescope'
+            parent_type = ('preonly', 'telescope') if wrapped else ('gmres', 'jacobi')
+            if any((n['ksp'], n['pc']) != parent_type or int(n['comm_size']) != ranks
+                   or int(n['operator_rows']) != rows or int(n['operator_columns']) != rows
+                   or int(n['ksp_reason']) <= 0 or int(n['pc_reason']) != 0
+                   or int(n['measured_calls']) <= 0 for n in parent):
+                raise ValueError('Parent solver or application count mismatch: ' + field)
+            decision = latest.get(field)
+            if (not decision or int(decision['rows']) != rows or int(decision['parents']) != ranks
+                    or int(decision['owners']) != len(owners) or int(decision['owner']) != owners[-1]
+                    or decision['decision'] != ('reduce' if wrapped else 'retain')
+                    or (decision['reason'] == 'eligible') != wrapped):
+                raise ValueError('Actual solver differs from the live coarse decision: ' + field)
+            calls = int(parent[0]['measured_calls'])
+            if (any(int(n['measured_calls']) != calls for n in parent)
+                    or (field not in new and result[field] and calls <= result[field][-1]['calls'])):
+                raise ValueError('Missing measured parent solve on this step: ' + field)
+            child = [n for n in nodes if n['prefix'] == field+'telescope_']
+            if wrapped:
+                if (len(owners) != 1 or len(child) != 1 or int(child[0]['comm_size']) != 1
+                        or int(child[0]['operator_local_rows']) != rows
+                        or int(child[0]['operator_rows']) != rows or int(child[0]['operator_columns']) != rows
+                        or int(child[0]['measured_calls']) != int(parent[0]['measured_calls'])):
+                    raise ValueError('Inconsistent parent and child solves: ' + field)
+            elif child:
+                raise ValueError('Unexpected reduced child: ' + field)
+            effective = child or parent
+            for n in effective:
+                if ((n['ksp'],n['pc']) != ('gmres','jacobi') or int(n['norm_type']) != 2
+                        or float(n['rtol']) != 1e-10 or int(n['max_it']) != 200
+                        or not 0 <= int(n['last_iterations']) <= 200 or int(n['ksp_reason']) not in (2,3)
+                        or int(n['pc_reason']) or not math.isfinite(float(n['reported_norm']))
+                        or float(n['reported_norm']) < 0
+                        or any(not math.isfinite(float(n[k])) or float(n[k]) <= 0
+                               or float(n[k]) != float(parent[0][k]) for k in ('atol','dtol'))):
+                    raise ValueError('Invalid effective coarse solve: ' + field)
+            result[field].append(dict(rows=rows,owned=owned,child_rank=int(child[0]['rank']) if child else None,
+                calls=int(parent[0]['measured_calls']),atol=float(effective[0]['atol']),dtol=float(effective[0]['dtol'])))
+    return dict(generations=generations,steps=result)

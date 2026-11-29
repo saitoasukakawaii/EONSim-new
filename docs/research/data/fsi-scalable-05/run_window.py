@@ -15,7 +15,7 @@ from paired_tube import compare, digest, physical, read_mesh, run, save
 from arterial_ksp import options
 from tube_checkpoint import checkpoint_receipt, last_two_cycles, verified_prefix
 from resource_accounting import direct_memory_budget, resource_hours
-from physics_telescope import EXPERIMENT, coarse_receipt, solver_flags as physics_telescope_flags
+from physics_telescope import EXPERIMENT, coarse_receipt, measured_receipt, solver_flags as physics_telescope_flags
 from scale_c import (HYBRID_SECONDS, SOLVE_SECONDS, equal_core_reference, hybrid_bindings,
                      prepare_partition, read_bindings, verify_baseline)
 from tube_protocol import archived_case, audit_corrections, compare_trajectories, output_manifest, select, solver_options
@@ -36,6 +36,7 @@ def main():
     cli.add_argument('--prefix-pair',type=Path,help='independent iterative partner required for a direct prefix')
     cli.add_argument('--formal', action='store_true', help='omit componentwise and line-search diagnostics')
     cli.add_argument('--pc', choices=('physics','pressure-mg'), default='physics')
+    cli.add_argument('--measured-coarse',action='store_true',help='inspect each actual physics GAMG coarse operator')
     cli.add_argument('--gamg-telescope',choices=(EXPERIMENT,))
     cli.add_argument('--gamg-baseline',type=Path,help='qualified cold 20-step physics window on the same case and partition')
     cli.add_argument('--owner', choices=('on','off'), default='on')
@@ -47,6 +48,9 @@ def main():
     args = cli.parse_args()
     if args.direct_rss_gib!=140 and (args.case!='C' or args.profile!='lu' or args.formal or args.steps<20):
         cli.error('the 180 GiB envelope is declared only for independent C20+ direct reference jobs')
+    if args.measured_coarse and (args.gamg_telescope or args.gamg_baseline or args.pc!='physics'
+            or args.profile!='fixed-1e-6' or args.resume_from or args.steps not in (1,4,20)):
+        cli.error('measured coarse uses a cold fixed-1e-6 physics window')
     if args.gamg_telescope or args.gamg_baseline:
         if (not args.gamg_baseline or not args.gamg_telescope or args.scaling_from or args.hybrid_from or args.steps not in (1,4,20)
                 or args.pc!='physics' or args.profile!='fixed-1e-6' or args.resume_from):
@@ -95,6 +99,8 @@ def main():
         row['reference_directory']=str(args.reference.resolve())
     if args.gamg_telescope:
         row['preconditioner']['gamg_telescope']=args.gamg_telescope
+    if args.measured_coarse:
+        row['preconditioner']['coarse_policy']='measured_single_owner'
     if args.pc=='pressure-mg':
         row['preconditioner'].update(owner=args.owner,coarse_rows=args.coarse_rows,mg_scale=args.mg_scale)
     try:
@@ -164,6 +170,8 @@ def main():
                 recipe = [v for v in recipe if v not in ('-pc_plan_report','-rcr_port_report')]
             else:
                 recipe += [prefix+'report','true']
+        if args.measured_coarse:
+            recipe.extend(['-pc_plan_measured_coarse','true'])
         policy_flags = solver_options(policy, diagnostics=not args.formal)
         # The same outer option must never appear twice in a campaign command.
         for key in ('-ksp_rtol', '-ksp_atol', '-ksp_type', '-ksp_norm_type', '-ksp_pc_side'):
@@ -195,6 +203,8 @@ def main():
         elif check_bindings:
             row['rank_bindings']=read_bindings((out/'solve.log').read_text(),ranks)
         row['linear'] = audit_corrections(out, args.steps, ranks, policy,start)
+        if args.measured_coarse:
+            row['measured_coarse']=measured_receipt((out/'solve.log').read_text(),ranks,args.steps)
         if args.gamg_telescope:
             row['gamg_coarse_fields']=coarse_receipt((out/'solve.log').read_text(),ranks,args.steps,True,
                 row['linear']['effective_options'])
