@@ -14,12 +14,17 @@ export PYTHONPATH="$src/tests:$src/scripts:$src/cases/fsi:$data/fsi-pressure-fac
 py="$HOME/miniforge/envs/moose/bin/python"
 case "$case_name" in A) cores=4;; B) cores=32;; C) cores=64;; *) exit 2;; esac
 if [ "$case_name" = C ]; then
+    if [ "${1:-}" = --formal-campaign ]; then cores=128; fi
     for arg in "$@"; do
         if [ "$arg" = --scaling-from ]; then cores="${SLURM_NTASKS:?}"; fi
-        if [ "$arg" = --hybrid-from ]; then cores=128; fi
+        case "$arg" in --hybrid-from|--c-layout|--c-layout=*) cores=128;; esac
     done
 fi
 cpus=$("$py" -c 'import os,sys; a=sorted(os.sched_getaffinity(0)); n=int(sys.argv[1]); assert len(a)>=n; print(",".join(map(str,a[:n])))' "$cores")
+if [ "$case_name" = C ] && [ "${1:-}" = --formal-campaign ]; then
+    shift
+    exec taskset -c "$cpus" "$py" "$data/fsi-scalable-06/formal_c20.py" "$@"
+fi
 if [ "${1:-}" = "--timing" ]; then
     shift
     exec taskset -c "$cpus" "$py" "$data/fsi-scalable-05/time_forcing.py" "$@"
