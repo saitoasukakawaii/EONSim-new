@@ -1511,11 +1511,21 @@ PetscErrorCode convergence(SNES snes,PetscInt iteration,PetscReal xnorm,PetscRea
         return PETSC_SUCCESS;
     } catch(const std::exception& e) { c.error=e.what(); return PETSC_ERR_LIB; }
 }
-std::string petsc_options_snapshot()
+struct PetscOptionsSnapshot {
+    std::string text;
+    std::uint64_t coarse_generation;
+    bool operator==(const PetscOptionsSnapshot& other) const {
+        return coarse_generation==other.coarse_generation&&text==other.text;
+    }
+    bool operator!=(const PetscOptionsSnapshot& other) const { return !(*this==other); }
+};
+PetscOptionsSnapshot petsc_options_snapshot()
 {
     char* text=nullptr;
     EONSIM_PETSC(PetscOptionsGetAll(nullptr,&text));
-    const std::string result=text?text:"";
+    // Two equal option strings can describe different policies after a caller
+    // explicitly writes the same value as an injected GAMG coarse default.
+    PetscOptionsSnapshot result{text?text:"",pc_plan_coarse_options_generation()};
     EONSIM_PETSC(PetscFree(text));
     return result;
 }
@@ -1557,7 +1567,7 @@ bool same_solver_config(const SolverConfig& a,const SolverConfig& b)
 struct NonlinearSystem::Workspace {
     SolverConfig config;
     std::vector<PetscInt> constraint_rows;
-    std::string options;
+    PetscOptionsSnapshot options{};
     FieldAcceptance acceptance;
     LinearDiagnostics diagnostics;
     AdaptivePcState adaptive_pc;
@@ -1817,7 +1827,7 @@ struct NonlinearSystem::Workspace {
         // Newton path reuses symbolic objects, never stale numerical factors.
         reusable=nonlinear_type&&std::strcmp(nonlinear_type,SNESNEWTONLS)==0&&
             jacobian_lag==1&&preconditioner_lag==1&&!reuse_preconditioner&&!eisenstat_walker&&!permutation&&
-            options.find("_reuse_preconditioner")==std::string::npos;
+            options.text.find("_reuse_preconditioner")==std::string::npos;
         adaptive_pc.initialize(comm,j,reusable&&!matrix_free,ksp);
         diagnostics.adaptive_pc=&adaptive_pc;
         linear_policy.initialize(comm,ksp,r,reusable);
@@ -2054,7 +2064,7 @@ NonlinearResult NonlinearSystem::solve(const SolverConfig& config,
             }
             workspace.options=petsc_options_snapshot();
             workspace.reusable=workspace.reusable&&options_unchanged&&
-                workspace.options.find("_reuse_preconditioner")==std::string::npos;
+                workspace.options.text.find("_reuse_preconditioner")==std::string::npos;
             workspace.pc_configured=true;
         } else if(semantic&&initial_jacobian_assembled&&!workspace.adaptive_pc.enabled) context.refresh_user_schur(j.get());
         if(semantic) context.pc_updates=&workspace.pc_updates;

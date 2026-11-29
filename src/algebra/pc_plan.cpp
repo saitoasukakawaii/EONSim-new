@@ -483,10 +483,14 @@ PetscErrorCode setup_child(KSP child,KSP parent,CoarseGeneration* parent_state,P
     PetscCall(KSPSetPostSolve(child,record_coarse_call,state));
     PetscFunctionReturn(PETSC_SUCCESS);
 }
+constexpr auto measured_leaf_key="EONSimMeasuredGAMGLeaf";
 PetscErrorCode measure_coarse(KSP leaf,Vec,Vec,void*) {
     PetscFunctionBeginUser;
     PC gamg=nullptr;
     PetscCall(KSPGetPC(leaf,&gamg));
+    PetscObject managed=nullptr;
+    PetscCall(PetscObjectQuery(reinterpret_cast<PetscObject>(leaf),measured_leaf_key,&managed));
+    if(managed!=reinterpret_cast<PetscObject>(gamg)) PetscFunctionReturn(PETSC_SUCCESS);
     PetscBool active=PETSC_FALSE;
     PetscCall(PetscObjectTypeCompare(reinterpret_cast<PetscObject>(gamg),PCGAMG,&active));
     if(!active) PetscFunctionReturn(PETSC_SUCCESS);
@@ -582,8 +586,9 @@ namespace {
 // PETSc's options database is process-wide. A subsequent explicit SetValue
 // (even to the same text) or ClearValue invalidates our provenance record.
 std::set<std::string> coarse_defaults_inserted;
+std::uint64_t coarse_options_generation=0;
 PetscErrorCode coarse_option_changed(const char name[],const char[],PetscOptionSource,void*) {
-    coarse_defaults_inserted.erase(name);
+    if(coarse_defaults_inserted.erase(name)) ++coarse_options_generation;
     return PETSC_SUCCESS;
 }
 void defaults(MPI_Comm comm,KSP ksp,bool structure_response=false) {
@@ -650,7 +655,10 @@ void defaults(MPI_Comm comm,KSP ksp,bool structure_response=false) {
         }
     }
     EONSIM_PETSC(KSPSetFromOptions(ksp));
-    if(measured&&!explicit_coarse) EONSIM_PETSC(KSPSetPreSolve(ksp,measure_coarse,nullptr));
+    if(measured&&!explicit_coarse) {
+        EONSIM_PETSC(PetscObjectCompose(reinterpret_cast<PetscObject>(ksp),measured_leaf_key,reinterpret_cast<PetscObject>(pc)));
+        EONSIM_PETSC(KSPSetPreSolve(ksp,measure_coarse,nullptr));
+    }
     if(measured&&explicit_coarse)
         EONSIM_PETSC(PetscPrintf(comm,"physics_coarse prefix=%s decision=retain reason=explicit_coarse_options\n",base.c_str()));
 }
@@ -670,6 +678,21 @@ InterfacePatchOptions patch_options(const PcBlock& node) {
 }
 void configure(MPI_Comm comm,KSP ksp,const PcBlock& node,Mat root_matrix,PcSchurUpdates* updates,
                SchurCache& schur_cache,bool root,bool schur_parent=false) {
+    // A public caller can configure the same KSP for a different recipe. Its
+    // previous coarse hierarchy may still contain Telescope. Deactivate our
+    // hook without overwriting a pre-solve callback installed by the caller.
+    PetscObject object=reinterpret_cast<PetscObject>(ksp),managed=nullptr;
+    EONSIM_PETSC(PetscObjectQuery(object,measured_leaf_key,&managed));
+    if(managed) {
+        PC pc=nullptr;
+        EONSIM_PETSC(KSPGetPC(ksp,&pc));
+        if(managed==reinterpret_cast<PetscObject>(pc)) {
+            PetscBool gamg=PETSC_FALSE;
+            EONSIM_PETSC(PetscObjectTypeCompare(managed,PCGAMG,&gamg));
+            if(gamg) EONSIM_PETSC(PCSetType(pc,PCNONE));
+        }
+        EONSIM_PETSC(PetscObjectCompose(object,measured_leaf_key,nullptr));
+    }
     Mat a=nullptr; EONSIM_PETSC(KSPGetOperators(ksp,&a,nullptr));
     PetscInt m=0,n=0,begin=0,end=0;
     EONSIM_PETSC(MatGetSize(a,&m,&n)); EONSIM_PETSC(MatGetOwnershipRange(a,&begin,&end));
@@ -1091,6 +1114,7 @@ void validate_pc_plan_options(MPI_Comm comm,KSP solver,const PcBlock& plan) {
     }
     validate_options(comm,plan,prefix?prefix:"",tokens);
 }
+std::uint64_t pc_plan_coarse_options_generation() { return coarse_options_generation; }
 void configure_pc_plan(MPI_Comm comm,KSP solver,Mat matrix,const PcBlock& plan,PcSchurUpdates* updates) {
     validate_pc_plan_options(comm,solver,plan);
     common_check(comm,!updates||updates->refreshers.empty(),"PC plan numeric state must be fresh");

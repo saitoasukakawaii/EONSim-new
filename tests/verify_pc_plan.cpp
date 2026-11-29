@@ -137,14 +137,18 @@ void verify_measured_options(MPI_Comm comm,int size) {
     ScopedOptions options;
     options.set("-measure_test_ksp_type","fgmres");
     options.set("-measure_test_ksp_rtol","1e-13");
+    PetscOwner<KSP,KSPDestroy> solver;
+    EONSIM_PETSC(KSPCreate(comm,solver.put()));
+    EONSIM_PETSC(KSPSetOptionsPrefix(solver.get(),"measure_test_"));
     for(int pass=0;pass<3;++pass) {
         if(pass==1) options.set("-pc_plan_measured_coarse","true");
         // The final explicit value equals the first program default. Retain
         // the user's parent Jacobi solve even on the same prefix and mesh.
-        if(pass==2) options.set("-measure_test_mg_coarse_pc_type","jacobi");
-        PetscOwner<KSP,KSPDestroy> solver;
-        EONSIM_PETSC(KSPCreate(comm,solver.put()));
-        EONSIM_PETSC(KSPSetOptionsPrefix(solver.get(),"measure_test_"));
+        if(pass==2) {
+            const auto before=pc_plan_coarse_options_generation();
+            options.set("-measure_test_mg_coarse_pc_type","jacobi");
+            check(comm,pc_plan_coarse_options_generation()!=before,"Same-value coarse override did not invalidate workspace reuse");
+        }
         configure_pc_plan(comm,solver.get(),matrix.get(),leaf);
         solve_exact(comm,solver.get(),matrix.get(),"measured_options");
         PC gamg;KSP coarse;
@@ -1189,6 +1193,19 @@ void run(MPI_Comm comm) {
         for(PetscInt i=0;i<l.owned;++i) good=good&&std::abs(solved.values[i]-(l.begin+i+1))<1e-10;
         for(const auto& f:solved.field_residuals) good=good&&f.rms<=f.limit;
         check(comm,good,"Recipe changed exact solution or physical acceptance");
+        if(recipe=="physics") {
+            ScopedOptions runtime;
+            runtime.set("-pc_plan_measured_coarse","true");
+            system.solve(config,initial,{}, {},assemble);
+            const auto prior=system.solve(config,initial,{}, {},assemble);
+            check(comm,prior.solver_reused,"Measured workspace was not reusable");
+            runtime.set("-fieldsplit_solid_mg_coarse_pc_type","jacobi");
+            const auto explicit_solve=system.solve(config,initial,{}, {},assemble);
+            check(comm,!explicit_solve.solver_reused&&explicit_solve.solver_generation==prior.solver_generation+1,
+                  "Workspace retained measured policy after a same-value explicit option");
+            check(comm,system.solve(config,initial,{}, {},assemble).solver_reused,
+                  "Unchanged explicit options repeatedly invalidated the workspace");
+        }
         for(int mode:{1,2}) {
             failure=mode;bool caught=false;
             try {system.solve(config,initial,{}, {},assemble);}

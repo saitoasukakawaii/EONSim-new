@@ -1,5 +1,6 @@
 #pragma once
 #include "eonsim/linear_system.hpp"
+#include <cstdint>
 #include <functional>
 namespace eonsim {
 /** Immutable owned-only indices. parent_rows address the immediate parent Mat;
@@ -49,6 +50,8 @@ PcBlock make_pc_plan(MPI_Comm comm,const AlgebraLayout& layout,const std::string
 /// Collective on a configured GAMG coarse KSP. Inspect the current assembled operator
 /// before each use. The caller has already resolved explicit coarse options.
 PetscErrorCode configure_measured_coarse(KSP coarse);
+/// Changes when a caller overwrites or clears a previously injected GAMG option.
+std::uint64_t pc_plan_coarse_options_generation();
 /// Completed solves on a measured coarse KSP, or -1 when uninstrumented.
 PetscErrorCode measured_coarse_calls(KSP ksp,PetscInt* calls,PetscInt* pairs=nullptr,PetscInt* retained=nullptr);
 /// Collective configuration-only validation, including an exactly converged initial state.
