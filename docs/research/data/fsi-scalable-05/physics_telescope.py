@@ -132,7 +132,8 @@ def measured_receipt(log, ranks, steps):
                     or (decision['reason'] == 'eligible') != wrapped):
                 raise ValueError('Actual solver differs from the live coarse decision: ' + field)
             calls = int(parent[0]['measured_calls'])
-            if (any(int(n['measured_calls']) != calls for n in parent)
+            if (any(int(n['measured_calls']) != calls or int(n['verified_child_calls'])+int(n['retained_coarse_calls'])!=calls
+                    or int(n['verified_child_calls'])!=int(parent[0]['verified_child_calls']) for n in parent)
                     or (field not in new and result[field] and calls <= result[field][-1]['calls'])):
                 raise ValueError('Missing measured parent solve on this step: ' + field)
             child = [n for n in nodes if n['prefix'] == field+'telescope_']
@@ -140,7 +141,8 @@ def measured_receipt(log, ranks, steps):
                 if (len(owners) != 1 or len(child) != 1 or int(child[0]['comm_size']) != 1
                         or int(child[0]['operator_local_rows']) != rows
                         or int(child[0]['operator_rows']) != rows or int(child[0]['operator_columns']) != rows
-                        or int(child[0]['measured_calls']) != int(parent[0]['measured_calls'])):
+                        or not 0 < int(child[0]['measured_calls']) <= int(parent[0]['verified_child_calls'])
+                        or any(int(n['verified_child_calls'])<=0 for n in parent)):
                     raise ValueError('Inconsistent parent and child solves: ' + field)
             elif child:
                 raise ValueError('Unexpected reduced child: ' + field)
@@ -155,5 +157,6 @@ def measured_receipt(log, ranks, steps):
                                or float(n[k]) != float(parent[0][k]) for k in ('atol','dtol'))):
                     raise ValueError('Invalid effective coarse solve: ' + field)
             result[field].append(dict(rows=rows,owned=owned,child_rank=int(child[0]['rank']) if child else None,
-                calls=int(parent[0]['measured_calls']),atol=float(effective[0]['atol']),dtol=float(effective[0]['dtol'])))
+                calls=calls,child_generation_calls=int(child[0]['measured_calls']) if wrapped else None,
+                verified_child_calls=int(parent[0]['verified_child_calls']),atol=float(effective[0]['atol']),dtol=float(effective[0]['dtol'])))
     return dict(generations=generations,steps=result)

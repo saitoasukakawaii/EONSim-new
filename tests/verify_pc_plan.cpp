@@ -94,8 +94,9 @@ void verify_measured_coarse(MPI_Comm comm,int rank,int size) {
         const bool wrapped=size>1&&fixture<2;
         check(comm,std::string(type)==(wrapped?PCTELESCOPE:PCJACOBI),"Incorrect measured coarse communicator decision");
         solve_exact(comm,solver.get(),matrix.get(),"measured_coarse");
-        PetscInt calls=0;
-        EONSIM_PETSC(measured_coarse_calls(solver.get(),&calls));
+        PetscInt calls=0,pairs=0,retained=0;
+        EONSIM_PETSC(measured_coarse_calls(solver.get(),&calls,&pairs,&retained));
+        check(comm,calls==pairs+retained&&pairs==(size>1?std::min(fixture+1,2):0),"Parent/child lifetime accounting changed");
         check(comm,calls==fixture+1,"Missing measured parent coarse call");
         if(wrapped) {
             KSP child=nullptr;

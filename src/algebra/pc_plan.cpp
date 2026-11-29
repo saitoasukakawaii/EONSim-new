@@ -406,7 +406,8 @@ bool diagonal_preconditioner(MPI_Comm comm,Mat matrix) {
 struct CoarseGeneration {
     PetscObjectId matrix=0,pc_id=0,pmat=0;
     PetscObjectState graph=-1,values=-1;
-    PetscInt calls=0,budget=-1;
+    PetscInt calls=0,budget=-1,verified_pairs=0,retained_calls=0,child_returns=0;
+    CoarseGeneration* reporting_parent=nullptr;
     bool wrapped=false;
 };
 constexpr auto generation_key="EONSimMeasuredCoarseGeneration";
@@ -438,6 +439,7 @@ PetscErrorCode record_coarse_call(KSP ksp,Vec,Vec,void* context) {
     PetscFunctionBeginUser;
     auto& state=*static_cast<CoarseGeneration*>(context);
     ++state.calls;
+    if(state.reporting_parent) ++state.reporting_parent->child_returns;
     if(state.wrapped) {
         PC pc=nullptr;
         KSP child=nullptr;
@@ -445,11 +447,14 @@ PetscErrorCode record_coarse_call(KSP ksp,Vec,Vec,void* context) {
         PetscCall(KSPGetPC(ksp,&pc));
         PetscCall(PCTelescopeGetKSP(pc,&child));
         PetscErrorCode error=child?KSPGetConvergedReason(child,&reason):PETSC_SUCCESS;
-        int failed=error||(child&&reason<=0),any=0;
+        const int local[]={error||(child&&reason<=0)||state.child_returns!=(child?1:0),child!=nullptr};
+        int total[2]{};
+        state.child_returns=0;
         MPI_Comm comm=PetscObjectComm(reinterpret_cast<PetscObject>(ksp));
-        PetscCallMPI(MPI_Allreduce(&failed,&any,1,MPI_INT,MPI_MAX,comm));
-        PetscCheck(!any,comm,PETSC_ERR_NOT_CONVERGED,"Measured GAMG coarse child failed");
-    }
+        PetscCallMPI(MPI_Allreduce(local,total,2,MPI_INT,MPI_SUM,comm));
+        PetscCheck(total[0]==0&&total[1]==1,comm,PETSC_ERR_NOT_CONVERGED,"Measured GAMG coarse child failed or returned an unexpected number of times");
+        ++state.verified_pairs;
+    } else if(!state.reporting_parent) ++state.retained_calls;
     PetscFunctionReturn(PETSC_SUCCESS);
 }
 PetscErrorCode coarse_gmres(KSP ksp) {
@@ -464,13 +469,17 @@ PetscErrorCode coarse_gmres(KSP ksp) {
     PetscCall(PCSetType(pc,PCJACOBI));
     PetscFunctionReturn(PETSC_SUCCESS);
 }
-PetscErrorCode setup_child(KSP child,PetscReal atol,PetscReal dtol) {
+PetscErrorCode setup_child(KSP child,KSP parent,CoarseGeneration* parent_state,PetscReal atol,PetscReal dtol) {
     PetscFunctionBeginUser;
     PetscCall(coarse_gmres(child));
     PetscCall(KSPSetTolerances(child,1e-10,atol,dtol,200));
     PetscCall(KSPSetErrorIfNotConverged(child,PETSC_FALSE));
     CoarseGeneration* state=nullptr;
     PetscCall(generation(child,&state));
+    PetscObject holder=nullptr;
+    PetscCall(PetscObjectQuery(reinterpret_cast<PetscObject>(parent),generation_key,&holder));
+    PetscCall(PetscObjectCompose(reinterpret_cast<PetscObject>(child),"EONSimCoarseParentCounters",holder));
+    state->reporting_parent=parent_state;
     PetscCall(KSPSetPostSolve(child,record_coarse_call,state));
     PetscFunctionReturn(PETSC_SUCCESS);
 }
@@ -552,7 +561,7 @@ PetscErrorCode configure_measured_coarse(KSP coarse) {
         PetscCall(PCTelescopeGetKSP(pc,&child));
         PetscReal atol,dtol;
         PetscCall(KSPGetTolerances(coarse,nullptr,&atol,&dtol,nullptr));
-        int local=child?setup_child(child,atol,dtol):PETSC_SUCCESS,global=0;
+        int local=child?setup_child(child,coarse,state,atol,dtol):PETSC_SUCCESS,global=0;
         int present=child!=nullptr,child_count=0;
         PetscCallMPI(MPI_Allreduce(&present,&child_count,1,MPI_INT,MPI_SUM,comm));
         PetscCheck(child_count==1,comm,PETSC_ERR_PLIB,"Measured coarse Telescope did not produce exactly one active child");
@@ -1044,15 +1053,19 @@ void validate_options(MPI_Comm comm,const PcBlock& node,const std::string& prefi
     }
 }
 }
-PetscErrorCode measured_coarse_calls(KSP ksp,PetscInt* calls) {
+PetscErrorCode measured_coarse_calls(KSP ksp,PetscInt* calls,PetscInt* pairs,PetscInt* retained) {
     PetscFunctionBeginUser;
     PetscObject object=nullptr;
     PetscCall(PetscObjectQuery(reinterpret_cast<PetscObject>(ksp),generation_key,&object));
     *calls=-1;
+    if(pairs) *pairs=-1;
+    if(retained) *retained=-1;
     if(object) {
         void* ptr=nullptr;
         PetscCall(PetscContainerGetPointer(reinterpret_cast<PetscContainer>(object),&ptr));
         *calls=static_cast<CoarseGeneration*>(ptr)->calls;
+        if(pairs) *pairs=static_cast<CoarseGeneration*>(ptr)->verified_pairs;
+        if(retained) *retained=static_cast<CoarseGeneration*>(ptr)->retained_calls;
     }
     PetscFunctionReturn(PETSC_SUCCESS);
 }

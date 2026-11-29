@@ -50,7 +50,7 @@ PcBlock make_pc_plan(MPI_Comm comm,const AlgebraLayout& layout,const std::string
 /// before each use. The caller has already resolved explicit coarse options.
 PetscErrorCode configure_measured_coarse(KSP coarse);
 /// Completed solves on a measured coarse KSP, or -1 when uninstrumented.
-PetscErrorCode measured_coarse_calls(KSP ksp,PetscInt* calls);
+PetscErrorCode measured_coarse_calls(KSP ksp,PetscInt* calls,PetscInt* pairs=nullptr,PetscInt* retained=nullptr);
 /// Collective configuration-only validation, including an exactly converged initial state.
 void validate_pc_plan_options(MPI_Comm comm,KSP solver,const PcBlock& plan);
 /** Numeric state for the user Schur matrices. The plan itself still owns no PETSc
