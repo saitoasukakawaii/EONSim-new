@@ -24,10 +24,11 @@ from tube_protocol import archived_case, audit_corrections, compare_trajectories
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument('case', choices=('A', 'B', 'C'))
-    cli.add_argument('steps', type=int, choices=(1, 4, 20, 32, 100, 224))
+    cli.add_argument('steps', type=int, choices=(1, 4, 20, 32, 64, 100, 128, 224))
     cli.add_argument('profile')
     cli.add_argument('binary', type=Path)
     cli.add_argument('output', type=Path)
+    cli.add_argument('--startup-period',action='store_true',help='B from the frozen zero-time initial condition to 1 s, eight equal phases')
     cli.add_argument('--reference', type=Path)
     cli.add_argument('--scaling-from',type=Path,help='32/128-rank cold C20 diagnostic anchored to a qualified C64 fixed window')
     cli.add_argument('--c-layout',choices=('128x1','64x2'),help='fresh equal-core C4/C20 window with measured preparation and binding')
@@ -47,6 +48,14 @@ def main():
     cli.add_argument('--direct-rss-gib',type=int,choices=(140,180),default=140,
                      help='Process-tree RSS limit for a diagnostic C LU trajectory')
     args = cli.parse_args()
+    if args.startup_period and (args.case!='B' or args.steps not in (32,64,128) or args.profile not in ('lu','fixed-1e-6')
+            or args.pc!='physics' or args.resume_from or args.save_checkpoint or args.formal or args.gamg_telescope
+            or args.measured_coarse or args.c_layout or args.scaling_from or args.hybrid_from):
+        cli.error('startup-period requires a cold B32/64/128 fixed or independent LU trajectory')
+    if args.steps in (64,128) and not args.startup_period:
+        cli.error('64 and 128 steps are declared for the one-second startup-period study')
+    dt=1/args.steps if args.startup_period else 1/32
+    interval=args.steps//8 if args.startup_period else 4
     if args.direct_rss_gib!=140 and (args.case!='C' or args.profile!='lu' or args.formal or args.steps<20):
         cli.error('the 180 GiB envelope is declared only for independent C20+ direct reference jobs')
     if args.measured_coarse and (args.gamg_telescope or args.gamg_baseline or args.pc!='physics'
@@ -125,7 +134,10 @@ def main():
             raise ValueError('Frozen partition differs from the archived receipt')
         row['partition'] = pieces
         config = json.loads((out/'case.json').read_text())
-        if args.steps != config['fsi']['steps']:
+        if args.startup_period:
+            row['study']='startup_0_to_1s'
+            config['fsi'].update(dt=dt,output_interval=interval)
+        if args.startup_period or args.steps != config['fsi']['steps']:
             config['fsi'].update(steps=args.steps, checkpoint_interval=args.steps)
             save(out/'case.json', config)
         row['inputs'] = {name: digest(out/name) for name in ('case.json', 'fluid.msh', 'solid.msh')}
@@ -237,11 +249,11 @@ def main():
                 row['linear']['effective_options'])
         if save_checkpoint:
             row['checkpoint'] = checkpoint_receipt(out/'checkpoint',args.steps,ranks)
-        row['outputs'] = output_manifest(out, args.steps, ranks,start)
+        row['outputs'] = output_manifest(out, args.steps, ranks,start,dt=dt,interval=interval)
         row['qualification'] = 'linear_window_only'
         if args.steps >= 4:
             meshes = [read_mesh(out/(name+'.msh')) for name in ('fluid','solid')]
-            state = physical(out, 'eon', meshes, args.steps, ranks,start_step=start)
+            state = physical(out, 'eon', meshes, args.steps, ranks,start_step=start,dt=dt,interval=interval)
             checks = compare(state, state)
             if not all(0 <= v <= 1 for v in checks.values()):
                 raise ValueError('Frozen per-run physical budget failed')
@@ -263,12 +275,12 @@ def main():
                 if start and prev['prefix_receipt']!=previous['reference_receipt']:
                     raise ValueError('Resumed algorithms do not extend the same independently qualified pair')
                 audit_corrections(ref, args.steps, ref_ranks, select('CALIBRATED-v2','lu'),start)
-                snapshot = output_manifest(ref,args.steps,ref_ranks,start)
+                snapshot = output_manifest(ref,args.steps,ref_ranks,start,dt=dt,interval=interval)
                 if 'outputs' in prev and snapshot!=prev['outputs']:
                     raise ValueError('Reference outputs changed since its run')
                 row['reference_outputs'] = snapshot
                 row['comparison'] = compare_trajectories(out, ref, args.steps, meshes,
-                                                          ranks=(ranks,ref_ranks), policy=policy, starts=(start,start))
+                                                          ranks=(ranks,ref_ranks), policy=policy, starts=(start,start),dt=dt,interval=interval)
                 row['reference_receipt'] = digest(ref/'window.json')
                 row['qualification'] = 'independent_pair_passed'
                 if args.scaling_from:
