@@ -2279,6 +2279,7 @@ struct Hierarchy {
         const bool sample=configuration.probe_first_cycle&&stats.applications==configuration.probe_application;
         if(sample) PetscCall(probe(index,"initial",rhs,solution));
         if(index+1==levels.size()) {
+            if(sample) PetscCall(MatViewFromOptions(level.matrix.get(),reinterpret_cast<PetscObject>(coarse.get()),"-probe_mat_view"));
             ++stats.coarse_solves;
             const auto error=profile_fsi_operation(level.coarse_event,[&]{return KSPSolve(coarse.get(),rhs,solution);});
             if(error) PetscFunctionReturn(error);

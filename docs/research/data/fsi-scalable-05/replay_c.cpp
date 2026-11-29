@@ -46,8 +46,10 @@ void replay(const char* snapshot, const char* partition, const std::string& reci
     const auto root = std::filesystem::path(snapshot);
     const auto cfg = read_config((root/"case.json").string());
     auto domains = cfg.fsi.domains;
-    if (size != 64 || !cfg.fsi.inlet || domains.rcr_outlets.size() != 1) {
-        throw std::runtime_error("Expected the captured 64-rank C problem");
+    PetscBool replay_b=PETSC_FALSE;
+    EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-snapshot_b416",&replay_b,nullptr));
+    if (size != (replay_b?32:64) || !cfg.fsi.inlet || domains.rcr_outlets.size() != 1) {
+        throw std::runtime_error("Wrong communicator or port configuration for frozen B416/C409 snapshot");
     }
     const int inlet = cfg.fsi.inlet->tag;
     domains.fluid_constraints.push_back({inlet,{0,1,2}});
@@ -66,7 +68,7 @@ void replay(const char* snapshot, const char* partition, const std::string& reci
     }
     PetscInt begin,end;
     EONSIM_PETSC(MatGetOwnershipRange(a.get(),&begin,&end));
-    if (layout.global!=924953 || begin!=layout.begin || end-begin!=layout.owned) {
+    if (layout.global!=(replay_b?101085:924953) || begin!=layout.begin || end-begin!=layout.owned) {
         throw std::runtime_error("Replayed ownership differs from semantic rows");
     }
     PetscOwner<Vec,VecDestroy> x,b,residual,solution_work;
