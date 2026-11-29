@@ -30,6 +30,7 @@ def main():
     cli.add_argument('output', type=Path)
     cli.add_argument('--reference', type=Path)
     cli.add_argument('--scaling-from',type=Path,help='32/128-rank cold C20 diagnostic anchored to a qualified C64 fixed window')
+    cli.add_argument('--c-layout',choices=('128x1','64x2'),help='fresh equal-core C4/C20 window with measured preparation and binding')
     cli.add_argument('--hybrid-from',type=Path,help='qualified 128-by-1 C20 comparator for the 64-by-2 worker diagnostic')
     cli.add_argument('--save-checkpoint', action='store_true', help='write a checked native HDF5 generation for continuation')
     cli.add_argument('--resume-from',type=Path,help='continue the selected profile from its own qualified window')
@@ -64,6 +65,13 @@ def main():
     archived,origin,origin_sha = archived_case(args.case)
     part = Path(origin['command'][origin['command'].index('-partition') + 1])
     ranks = {'A': 4, 'B': 32, 'C': 64}[args.case]
+    if args.c_layout:
+        ranks,threads=map(int,args.c_layout.split('x'))
+        if (args.case!='C' or args.steps not in (4,20) or args.profile!='fixed-1e-6' or args.pc!='physics'
+                or not args.reference or args.scaling_from or args.hybrid_from or args.resume_from or args.gamg_telescope
+                or resource_hours(ranks,os.getenv('SLURM_JOB_CPUS_PER_NODE'),None)['allocated_cpus']!=ranks*threads):
+            cli.error('equal-core screening requires cold C4/C20 physics, current C64 LU and 128 allocated cores')
+    hybrid=bool(args.hybrid_from) or args.c_layout=='64x2'
     if args.scaling_from:
         ranks=int(os.environ['SLURM_NTASKS'])
         if (args.case!='C' or args.steps!=20 or ranks not in SOLVE_SECONDS or not args.reference or args.formal
@@ -75,7 +83,7 @@ def main():
             or resource_hours(64,os.getenv('SLURM_JOB_CPUS_PER_NODE'),None)['allocated_cpus']!=128):
         cli.error('hybrid requires cold C20, a qualified C64 pair and the declared 64-by-2 diagnostic allocation')
     affinity = sorted(os.sched_getaffinity(0))
-    if not os.getenv('SLURM_JOB_ID') or len(affinity) != ranks*(2 if args.hybrid_from else 1) or os.getenv('PETSC_OPTIONS'):
+    if not os.getenv('SLURM_JOB_ID') or len(affinity) != ranks*(2 if hybrid else 1) or os.getenv('PETSC_OPTIONS'):
         cli.error('CPU allocation or PETSC_OPTIONS differs from the requested layout')
     binary = args.binary.resolve(strict=True)
     source = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=SOURCE, text=True).strip()
@@ -110,7 +118,7 @@ def main():
             if digest(archived/name) != origin['inputs'][name]:
                 raise ValueError('Frozen input changed: ' + name)
             shutil.copyfile(archived/name, out/name)
-        archive_ranks=64 if args.scaling_from else ranks
+        archive_ranks=64 if args.scaling_from or args.c_layout else ranks
         pieces = {name: digest(part/name) for name in
                   ['manifest.yaml', *(f'rank_{i}.h5' for i in range(archive_ranks))]}
         if any(origin['partition'].get(name) != sha for name, sha in pieces.items()):
@@ -129,8 +137,13 @@ def main():
         if scaling_base:
             row['scaling']=verify_baseline(scaling_base.resolve(strict=True),
                 args.reference.resolve(strict=True),row,pieces)
-        if args.scaling_from:
+        if args.c_layout:
+            prep_env=dict(OMP_NUM_THREADS='1',OPENBLAS_NUM_THREADS='1',MKL_NUM_THREADS='1',OMP_DYNAMIC='FALSE')
+            os.environ.update(prep_env)
+        if args.scaling_from or args.c_layout:
             part,row['partition']=prepare_partition(out,binary,ranks,row)
+        if args.c_layout:
+            row['partition_preparation']['thread_environment']=prep_env
         start=0
         generation=None
         if args.resume_from:
@@ -178,10 +191,10 @@ def main():
             if key in recipe and key in policy_flags:
                 pos = recipe.index(key)
                 del recipe[pos:pos+2]
-        check_bindings=args.case=='C' and args.steps==20 and not args.formal and not args.resume_from
-        cmd = ['/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpiexec', '--map-by', 'ppr:32:socket:PE=2' if args.hybrid_from else 'core',
+        check_bindings=bool(args.c_layout) or (args.case=='C' and args.steps==20 and not args.formal and not args.resume_from)
+        cmd = ['/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpiexec', '--map-by', 'ppr:32:socket:PE=2' if hybrid else 'core',
                '--bind-to', 'core', *(['--report-bindings'] if check_bindings else []),
-               '-n', str(ranks), *(['bash',str(HERE/'hybrid_rank.sh')] if args.hybrid_from else []), str(binary), '-case', 'case.json',
+               '-n', str(ranks), *(['bash',str(HERE/'hybrid_rank.sh')] if hybrid else []), str(binary), '-case', 'case.json',
                '-partition', str(part), *recipe, *policy_flags]
         save_checkpoint = args.save_checkpoint or (args.case=='C' and args.steps>=20 and not args.formal)
         if save_checkpoint:
@@ -191,17 +204,31 @@ def main():
         if not args.formal:
             cmd.extend(['-snes_monitor', '-snes_linesearch_monitor'])
         row['thread_environment'] = dict(OMP_NUM_THREADS='1', OPENBLAS_NUM_THREADS='1', MKL_NUM_THREADS='1')
-        if args.hybrid_from:
+        if args.c_layout=='128x1':
+            cmd.extend(['-fsi_threads','1'])
+        if hybrid:
             cmd.extend(['-fsi_threads','2'])
             row['thread_environment'].update(OMP_NUM_THREADS='2',OMP_DYNAMIC='FALSE',OMP_PLACES='cores',
                 OMP_PROC_BIND='close',OMP_DISPLAY_AFFINITY='TRUE')
         os.environ.update(row['thread_environment'])
         run(out, cmd, row, args.limit, row['rss_limit'],trace_rss=args.direct_rss_gib==180)
-        if args.hybrid_from:
+        if hybrid:
             topology=subprocess.check_output(['lscpu','-p=CPU,CORE,SOCKET'],text=True)
             row['hybrid_bindings']=hybrid_bindings((out/'solve.log').read_text(),topology)
         elif check_bindings:
             row['rank_bindings']=read_bindings((out/'solve.log').read_text(),ranks)
+        if args.c_layout:
+            topology=subprocess.check_output(['lscpu','-p=CPU,CORE,SOCKET,NODE'],text=True)
+            row['cpu_topology']=[list(map(int,line.split(','))) for line in topology.splitlines()
+                                 if line and not line.startswith('#')]
+            if hybrid:
+                by_cpu={cpu:node for cpu,core,socket,node in row['cpu_topology']}
+                row['numa_by_rank']={rank:sorted({by_cpu[cpu] for cpu in workers.values()})
+                                     for rank,workers in row['hybrid_bindings']['worker_cpu_by_rank'].items()}
+            else:
+                by_core={(socket,core):node for cpu,core,socket,node in row['cpu_topology']}
+                row['numa_by_rank']={rank:[by_core[socket,core]]
+                                     for rank,(socket,core,hwt) in row['rank_bindings'].items()}
         row['linear'] = audit_corrections(out, args.steps, ranks, policy,start)
         if args.measured_coarse:
             row['measured_coarse']=measured_receipt((out/'solve.log').read_text(),ranks,args.steps)
@@ -225,8 +252,8 @@ def main():
             if args.reference:
                 ref = args.reference.resolve(strict=True)
                 prev = json.loads((ref/'window.json').read_text())
-                ref_ranks=64 if args.scaling_from else ranks
-                expected_partition=pieces if args.scaling_from else row['partition']
+                ref_ranks=64 if args.scaling_from or args.c_layout else ranks
+                expected_partition=pieces if args.scaling_from or args.c_layout else row['partition']
                 if (prev['qualification'] != 'awaiting_independent_crosscheck' or prev.get('start_step',0)!=start or
                         prev['profile'] != 'lu' or args.profile == 'lu' or
                         prev['ranks']!=ref_ranks or prev['partition']!=expected_partition or
@@ -254,6 +281,11 @@ def main():
                     row['equal_core_result']=dict(diagnostic_samples=1,pure_128_seconds=pure_seconds,
                         hybrid_64_by_2_seconds=row['T_job'],relative_to_pure_128=pure_seconds/row['T_job'],
                         active_physical_core_hours=128*row['T_job']/3600)
+        if args.c_layout:
+            prep=row['partition_preparation']['T_job']
+            row.update(layout=args.c_layout,T_prepare=prep,T_total=prep+row['T_job'],
+                       total_allocated_core_hours=128*(prep+row['T_job'])/3600,
+                       total_active_rank_hours=(prep+ranks*row['T_job'])/3600)
         row['covered_steps']=args.steps
         row['cumulative_T_job']=row.get('prefix_T_job',0)+row['T_job']
     except Exception as error:
