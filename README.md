@@ -1,5 +1,7 @@
 # EONSim
 
+真实管 B、C 的固定 physics/FGMRES 可以按各场实际 GAMG 粗矩阵的行数、所有权与预算缩减通信域。终版在 B20 的 32×1、C20 的 128×1 上通过了同版独立 LU 配对；终版 C20 在相同 128 核分配上较最快未缩域基线缩短 10.01%（441.720 → 397.516 s）；B/C 整体 pressure-MG 的冻结首系统仍未通过原方程门槛。[第六阶段报告、配置与运行入口](docs/development/FSI_SCALABLE_06.md)
+
 外部 svFSI B 对照已用原生矩阵和返回向量定位网格求解停滞。调整网格 CG 后，B4 在 780 s 内推进 3 步，仍有 FS 和 MS 校正超限，外部 B20 加速比尚缺合格样本。[原生 B 验证](docs/research/data/fsi-scalable-05/native-ms.md)
 
 真实管 B 的 20 步窗口经独立 LU 和 physics/FGMRES 校准。固定容差从 `1e-8` 调到 `1e-6`，三对正式样本的中位耗时从 67.377 s 降至 53.450 s；实测 inexact forcing 在同一窗口慢 20.47%。[第五阶段验证](docs/development/FSI_SCALABLE_05.md)
@@ -16,7 +18,7 @@ C++17 / PETSc 多物理场求解器，包含独立流体、独立固体、单体
 有限变形固体支持可压缩 Neo-Hookean；耦合流体、结构/刚体和 ALE 同时收敛后提交状态。
 
 当前验证包括随仓库提供的立方体/旋转通道、弹性块和活塞算例；流体/固体支持区域材料与分量约束，弹性 FSI 支持独立共形双网格。尚不包含通用表达式、非匹配界面、重网格或大规模扩展性保证。
-**当前主线（2026-11-27，PR #65 已合并）**：固定 AIJ/可选 FSI Jacobian COO、默认残量 COO、合资格 SNES/KSP/PC 复用、可选 ghost overlap、SIMD、自适应 PC、collective HDF5/XDMF 输出；可选联合速度 field AMG/GAMG/BoomerAMG、LSC/BFBt/物理 PCD、RCR 端口 Schur、界面 mixed patch 及局部 FP32。后续 #61–#65 增加可选整体 FSI MG、精确 matrix-free、reduced P、partial assembly、native FP32、逐层鞍点/散度增强、colored Vanka 与 deflated FGMRES。默认求解配置不因新选项自动改变。
+**截至 PR #65 的功能（2026-11-27）**：固定 AIJ/可选 FSI Jacobian COO、默认残量 COO、合资格 SNES/KSP/PC 复用、可选 ghost overlap、SIMD、自适应 PC、collective HDF5/XDMF 输出；可选联合速度 field AMG/GAMG/BoomerAMG、LSC/BFBt/物理 PCD、RCR 端口 Schur、界面 mixed patch 及局部 FP32。后续 #61–#65 增加可选整体 FSI MG、精确 matrix-free、reduced P、partial assembly、native FP32、逐层鞍点/散度增强、colored Vanka 与 deflated FGMRES。默认求解配置不因新选项自动改变。
 
 各阶段的实际结果、使用入口、最新证据及未达目标见 [当前能力矩阵](docs/development/CURRENT_STATUS.md) 和 [开发路线](docs/development/ROADMAP.md)。尚未证明网格无关收敛、多节点生产扩展或全局混合精度收益。
 

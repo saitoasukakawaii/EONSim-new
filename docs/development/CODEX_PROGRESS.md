@@ -1,5 +1,9 @@
 # EONSim Codex Development Progress
 
+终版 2a1080607 修正长期复用工作区内显式同值 PETSc 选项的优先级，并通过 1/2/4 MPI，以及 B4/B20、C4/C20 的新构建独立 LU 对照。各轮正式样本与历史 C224 绑定其实际编译提交。[第六阶段报告](FSI_SCALABLE_06.md)
+
+2026-11-29，FSI-SCALABLE-06 从 #85 开始。B416 同一粗矩阵的精确子解未恢复外层收敛；新的 GAMG 实测 owner 路径已进行 1/2/4 MPI 定向验证。[第六阶段证据](FSI_SCALABLE_06.md)
+
 2026-11-29，C224 的独立 LU 与固定迭代分别完成七周期并达到周期稳态。固定迭代累计 448 次校正、74105 次 KSP，独立核过 56 个全场相位。[C 的连续时间轨迹](FSI_SCALABLE_05.md#c-的连续时间轨迹)
 
 svFSI 作业 527/545/555 已重建第四次 MS 的原式、约束和实际返回向量，并用 797 次单副本 CG 核对相同 RCS 方程。外部配对仍缺少合格的 B20 轨迹。[原始收据](../research/data/fsi-scalable-05/native-ms.md)

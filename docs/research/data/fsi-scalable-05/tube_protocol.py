@@ -352,15 +352,15 @@ def compare_face_history(candidate, reference, histories, policy, starts=(0,0)):
 
 
 
-def output_manifest(folder, steps, ranks, start_step=0):
+def output_manifest(folder, steps, ranks, start_step=0, *, dt=1/32, interval=4):
     """Verify the PVD → PVTU → physical VTU chain and bind all saved fields to the receipt."""
     import xml.etree.ElementTree as ET
     from paired_tube import digest
     cfg=json.loads((folder/'case.json').read_text())['fsi']
-    if cfg['steps']!=steps or cfg['output_interval']!=4 or cfg['dt']!=1/32:
+    if cfg['steps']!=steps or cfg['output_interval']!=interval or cfg['dt']!=dt:
         raise ValueError('Unexpected saved-field schedule')
     name=tube_stem(start_step)
-    phases=sorted(set(range(start_step//4*4+4,steps+1,4))|{steps})
+    phases=sorted(set(range(start_step//interval*interval+interval,steps+1,interval))|{steps})
     result={'phase_hashes':{},'indices':{},'history':{name+'.csv':digest(folder/(name+'.csv'))}}
     if cfg.get('pressure_face_history'):
         result['history'][name+'_pressure_faces.csv']=digest(folder/(name+'_pressure_faces.csv'))
@@ -373,7 +373,7 @@ def output_manifest(folder, steps, ranks, start_step=0):
         for step,entry in zip(phases,datasets):
             stem=f'{name}_step{step}'+suffix
             ext='.pvtu' if ranks>1 else '.vtu'
-            if entry.attrib['file']!=stem+ext or float(entry.attrib['timestep'])!=step/32:
+            if entry.attrib['file']!=stem+ext or float(entry.attrib['timestep'])!=step*dt:
                 raise ValueError(f'Incorrect {domain} output phase {step}')
             files=[stem+f'_rank{i}.vtu' for i in range(ranks)] if ranks>1 else [stem+ext]
             if ranks>1:
@@ -396,14 +396,14 @@ def output_manifest(folder, steps, ranks, start_step=0):
     return result
 
 
-def full_field_differences(candidate,reference,steps,ranks,policy,starts=(0,0)):
+def full_field_differences(candidate,reference,steps,ranks,policy,starts=(0,0),interval=4):
     import benchmark_fsi_assembly as assembly
     spec_file=HERE/'output-fields-v2.1.json'
     spec=json.loads(spec_file.read_text())
     omega=2*math.pi/spec['period_seconds']
     required={(domain,name) for domain,fields in spec['regions'].items() for name in fields}
     phases=[]
-    for step in range(max(starts)//4*4+4,steps+1,4):
+    for step in range(max(starts)//interval*interval+interval,steps+1,interval):
         fields=[assembly.physical_fields(d/f'{tube_stem(start)}_step{step}.vtu',n)
                 for d,n,start in zip((candidate,reference),ranks,starts)]
         if fields[0].keys()!=fields[1].keys():
@@ -435,23 +435,23 @@ def full_field_differences(candidate,reference,steps,ranks,policy,starts=(0,0)):
         phases.append(phase)
     return phases,hashlib.sha256(spec_file.read_bytes()).hexdigest()
 
-def compare_trajectories(candidate, reference, steps, meshes, ranks, policy, starts=(0,0)):
+def compare_trajectories(candidate, reference, steps, meshes, ranks, policy, starts=(0,0), *, dt=1/32, interval=4):
     """Complete physical comparison; correction audits and algorithm independence are separate prerequisites."""
     import sys
     sys.path.insert(0,str(HERE.parent/'fsi-scalable-02'))
-    from paired_tube import compare, digest, physical, DT
+    from paired_tube import compare, digest, physical
     from internal_tube import compare_states
     import benchmark_fsi_assembly as assembly
-    if steps <= 0 or steps % 4 or min(starts)<0 or max(starts)>=steps or any(s%4 for s in starts):
-        raise ValueError('Trajectory qualification requires complete four-step output phases')
+    if steps <= 0 or steps % interval or min(starts)<0 or max(starts)>=steps or any(s%interval for s in starts):
+        raise ValueError('Trajectory qualification requires complete saved output phases')
     for name in ('case.json','fluid.msh','solid.msh'):
         if digest(candidate/name) != digest(reference/name):
             raise ValueError(f'Different physical inputs: {name}')
     if any(starts) and policy['protocol_id']!='CALIBRATED-v2':
         raise ValueError('Segmented comparisons require the versioned field budgets')
-    histories = [assembly.history(d/(tube_stem(start)+'.csv'),steps,DT,start)
+    histories = [assembly.history(d/(tube_stem(start)+'.csv'),steps,dt,start)
                  for d,start in zip((candidate,reference),starts)]
-    observed = [physical(d,'eon',meshes,steps,n,write=False,start_step=start)
+    observed = [physical(d,'eon',meshes,steps,n,write=False,start_step=start,dt=dt,interval=interval)
                 for d,n,start in zip((candidate,reference),ranks,starts)]
     for state in observed:
         state['trace']=[r for r in state['trace'] if r['step']>max(starts)]
@@ -493,7 +493,7 @@ def compare_trajectories(candidate, reference, steps, meshes, ranks, policy, sta
             observable_max[key] = max(observable_max.get(key,0),delta)
             if delta > limit:
                 raise ValueError(f'Observable step {a["step"]}, {key}: {delta} > {limit}')
-    field_phases,field_spec_hash=full_field_differences(candidate,reference,steps,ranks,policy,starts)
+    field_phases,field_spec_hash=full_field_differences(candidate,reference,steps,ranks,policy,starts,interval)
     return dict(protocol_hash=policy['hash'], physical_gates=gates, physical=observed, pressure_face_differences=faces,
                 cross_rank_reference_area=geometry,
                 history_maximum_difference=history_max, observable_maximum_difference=observable_max,

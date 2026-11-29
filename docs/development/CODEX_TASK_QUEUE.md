@@ -1,5 +1,7 @@
 # EONSim Codex Task Queue
 
+后续 FSI 验证保留三项独立问题：在 B416 自由行上分解实际粗校正空间与平滑未消除量，固定原版 svFSI FS4 的逐 rank 算子及 RCR 动作做精确控制对，另建固定 MPI 布局的可比空间网格与稳态时间步序列。[冻结证据及范围](FSI_SCALABLE_06.md)
+
 C 的 20、32、100、224 步和末两周期的稳态核验已完成。B/C 仍缺少合格的整体 MG owner 和原版 svFSI 外部配对。[C 的连续时间轨迹](FSI_SCALABLE_05.md#c-的连续时间轨迹)
 
 外部 B20 的两个阻塞分别为第四次 FS 的残量超限，以及第四次 MS 在共享节点返回不一致。后续对照须验证两者及完整时间轨迹。[验证条件](../research/data/fsi-scalable-05/native-ms.md)

@@ -138,7 +138,7 @@ def run(folder, command, receipt, limit, rss_limit=8*2**30, *, trace_rss=False):
             stream.flush(); receipt['log_sha256']=digest(folder/'solve.log'); save(folder/'run.json',receipt)
 
 
-def physical(folder, solver, meshes, steps, ranks=1, *, write=True, start_step=0):
+def physical(folder, solver, meshes, steps, ranks=1, *, write=True, start_step=0, dt=DT, interval=4):
     if not 0 <= start_step < steps or (start_step and solver!='eon'):
         raise ValueError('Invalid physical observation window')
     stem='tube' if not start_step else f'tube_restart{start_step}'
@@ -159,14 +159,14 @@ def physical(folder, solver, meshes, steps, ranks=1, *, write=True, start_step=0
     terminal=0.; capacitor=0.; oldq=0.
     for step, row in enumerate(history,start_step+1):
         if solver=='eon':
-            if int(row['step'])!=step or abs(float(row['time'])-step*DT)>1e-10: raise ValueError('Time mismatch')
+            if int(row['step'])!=step or abs(float(row['time'])-step*dt)>1e-10: raise ValueError('Time mismatch')
             q,pc,pout,rate=[float(row['stage_'+name]) for name in ('rcr_flow','capacitor_pressure','rcr_pressure','capacitor_rate')]
             errors=[abs(6.25e-10*rate-q+pc/3.2e8)/(PEAK/4)]
         else:
             timestamp,pc,pout,q=row
-            if abs(timestamp-step*DT)>1e-6: raise ValueError('Incorrect native time')
-            decay=-math.expm1(-DT/.2)
-            capacitor=(1-decay)*capacitor+3.2e8*(oldq*decay+(q-oldq)*(1-.2*decay/DT))
+            if abs(timestamp-step*dt)>1e-6: raise ValueError('Incorrect native time')
+            decay=-math.expm1(-dt/.2)
+            capacitor=(1-decay)*capacitor+3.2e8*(oldq*decay+(q-oldq)*(1-.2*decay/dt))
             oldq=q; errors=[abs(pc-capacitor)/20]
         errors.append(abs(pout-pc-8e7*q)/20)
         if not all(map(math.isfinite,errors)): raise ValueError('Nonfinite circuit observation')
@@ -176,7 +176,7 @@ def physical(folder, solver, meshes, steps, ranks=1, *, write=True, start_step=0
     for mesh,tag in zip(meshes,(3,13)):
         interface.append({mesh[0][node]:node for face,triangle in mesh[2] if face==tag for node in triangle})
     if not interface[0] or interface[0].keys()!=interface[1].keys(): raise ValueError('Interface identity mismatch')
-    for step in range(start_step//4*4+4,steps+1,4):
+    for step in range(start_step//interval*interval+interval,steps+1,interval):
         if solver=='eon':
             states=[recovered_state(folder,f'{stem}_step{step}'+suffix,mesh,bool(i),ranks) for i,(suffix,mesh) in enumerate(zip(('','_solid'),meshes))]
         else: states=wall.external_fields(outputs/f'result_{step:03d}.vtu',meshes)
@@ -184,7 +184,7 @@ def physical(folder, solver, meshes, steps, ranks=1, *, write=True, start_step=0
         flow=[4*ports[tag]['outward_flow']/PEAK for tag in (1,2,3)]
         gap=max(math.dist(states[0][node].displacement,states[1][interface[1][coord]].displacement) for coord,node in interface[0].items())
         _,area=measured_ring_strains(meshes[1],states[1])
-        trace.append(dict(step=step, outlet=flow[1], inlet_error=abs(-flow[0]-math.sin(2*math.pi*DT*step)),
+        trace.append(dict(step=step, outlet=flow[1], inlet_error=abs(-flow[0]-math.sin(2*math.pi*dt*step)),
                           mass_error=abs(sum(flow)), interface_gap=gap, dp=ports[1]['mean_pressure']-ports[2]['mean_pressure'], area=list(area)))
     for phase in trace:
         if not phase['area'] or not all(math.isfinite(x) for x in

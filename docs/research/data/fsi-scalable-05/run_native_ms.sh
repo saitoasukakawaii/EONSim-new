@@ -5,7 +5,7 @@ here=$(cd -- "$(dirname -- "$0")" && pwd)
 data=$(dirname -- "$here")
 repo=$(cd -- "$data/../../.." && pwd)
 case "${1:?expected a native MS diagnostic entry point}" in
-    native_ms_snapshot.py|native_ms_replay.py|native_ms_b4.py) ranks=32 ;;
+    native_ms_snapshot.py|native_ms_replay.py|native_ms_b4.py|native_fs4_probe.py) ranks=32 ;;
     native_ms_system.py) ranks=1 ;;
     *) exit 2 ;;
 esac
@@ -14,6 +14,7 @@ if [ "${SLURM_NTASKS:?}" -ne "$ranks" ]; then
     exit 2
 fi
 entry="$here/$1"
+if [ "$1" = native_fs4_probe.py ]; then entry="$data/fsi-scalable-06/$1"; fi
 shift
 py=${FSI05_PY:-"$HOME/miniforge/envs/moose/bin/python"}
 export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1

@@ -1,5 +1,7 @@
 # EONSim Knowledge Log
 
+2026-11-29，在 B416 相同的 608 行 Galerkin 矩阵上，粗解精度提高约七个数量级，500 次 FGMRES 的原矩阵残量仍约 3.68e−9。[第六阶段证据](../development/FSI_SCALABLE_06.md) · [待审草稿](../../website/drafts/fsi-tube-coarse-solve-residual.md)
+
 2026-11-29，C 管第六、第七周期的基频响应与界面节点位移表明，独立直接法与固定 FGMRES 均在冻结的流量、面积、压力和界面位移尺度上达到 1e-3。界面位移另从有量纲最大差与静态半径变化复算。[双路线七周期测量](../development/FSI_SCALABLE_05.md#c-的连续时间轨迹)
 
 2026-11-28，从已通信的 RHS、rank-local 稀疏贡献与原生 Dirichlet 权重重建 svFSI 第四次 MS，比较 owner 与真实副本向量的原方程残量，并用原 RCS 矩阵验证单副本 CG。[方法与数据](data/fsi-scalable-05/native-ms.md)

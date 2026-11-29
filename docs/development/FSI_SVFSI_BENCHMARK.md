@@ -1,5 +1,7 @@
 # FSI-SCALABLE-02 配对协议
 
+第六阶段在保留原版的前提下，分别记录了 MS4 的六个原生矩阵动作采样与 FS4 的 20 个 GMRES 重启点。FS4 插桩轨迹耗尽 17,020 次，重算比超过 0.001；历史端点舍入区间的复现检验也未通过。外部合格窗口仍为 0。[外部对照状态与原件](FSI_SCALABLE_06.md#原版-svfsi)
+
 协议在首次运行前冻结。EONSim 基线是合入 #69 的 `4974cb603`，tree `2a753801c5742da987d44078deb4a9aae28c62bb`。外部对手是服务器原版 Fortran svFSI `7bdb74cdd517310d6bf32c0bb7d42072aeac8658`，FSILS GMRES，网格方程 CG，Trilinos 关闭。它与既有灌流研究采用的提交不同，需重新验收。
 
 ## 算例 A
