@@ -15,7 +15,7 @@ from paired_tube import compare, digest, physical, read_mesh, run, save
 from arterial_ksp import options
 from tube_checkpoint import checkpoint_receipt, last_two_cycles, verified_prefix
 from resource_accounting import direct_memory_budget, resource_hours
-from physics_telescope import EXPERIMENT, coarse_receipt, measured_receipt, solver_flags as physics_telescope_flags
+from physics_telescope import COARSE_FIELDS, EXPERIMENT, coarse_receipt, measured_receipt, solver_flags as physics_telescope_flags
 from scale_c import (HYBRID_SECONDS, SOLVE_SECONDS, equal_core_reference, hybrid_bindings,
                      prepare_partition, read_bindings, verify_baseline)
 from tube_protocol import archived_case, audit_corrections, compare_trajectories, output_manifest, select, solver_options
@@ -36,6 +36,8 @@ def main():
     cli.add_argument('--save-checkpoint', action='store_true', help='write a checked native HDF5 generation for continuation')
     cli.add_argument('--resume-from',type=Path,help='continue the selected profile from its own qualified window')
     cli.add_argument('--prefix-pair',type=Path,help='independent iterative partner required for a direct prefix')
+    cli.add_argument('--sample-rank-zero',action='store_true',help='sample user CPU stacks in rank zero at 49 Hz for the diagnostic')
+    cli.add_argument('--profile-events',action='store_true',help='separate qualified C20 diagnostic with rank-wise PETSc event counters')
     cli.add_argument('--formal', action='store_true', help='omit componentwise and line-search diagnostics')
     cli.add_argument('--pc', choices=('physics','pressure-mg'), default='physics')
     cli.add_argument('--measured-coarse',action='store_true',help='inspect each actual physics GAMG coarse operator')
@@ -48,6 +50,11 @@ def main():
     cli.add_argument('--direct-rss-gib',type=int,choices=(140,180),default=140,
                      help='Process-tree RSS limit for a diagnostic C LU trajectory')
     args = cli.parse_args()
+    if args.sample_rank_zero and not args.profile_events:
+        cli.error('rank-zero sampling requires the separate event profile')
+    if args.profile_events and (args.case!='C' or args.steps!=20 or args.profile!='fixed-1e-6'
+            or args.pc!='physics' or args.formal or args.resume_from or not args.reference):
+        cli.error('event profiling uses a separate cold C20 physics window and its existing independent reference')
     if args.startup_period and (args.case!='B' or args.steps not in (32,64,128) or args.profile not in ('lu','fixed-1e-6')
             or args.pc!='physics' or args.resume_from or args.save_checkpoint or args.formal or args.gamg_telescope
             or args.measured_coarse or args.c_layout or args.scaling_from or args.hybrid_from):
@@ -208,6 +215,13 @@ def main():
                '--bind-to', 'core', *(['--report-bindings'] if check_bindings else []),
                '-n', str(ranks), *(['bash',str(HERE/'hybrid_rank.sh')] if hybrid else []), str(binary), '-case', 'case.json',
                '-partition', str(part), *recipe, *policy_flags]
+        if args.profile_events:
+            if args.sample_rank_zero:
+                index=cmd.index(str(binary))
+                cmd[index:index]=['bash',str(HERE.parent/'fsi-scalable-06'/'sample_rank.sh'),str(out/'rank0.perf')]
+            cmd+=['-fsi_assembly_report','true','-log_view',':'+str(out/'events.csv')+':ascii_csv']
+            for coarse_prefix in COARSE_FIELDS:
+                cmd.extend(['-'+coarse_prefix.removesuffix('mg_coarse_')+'pc_mg_log','true'])
         save_checkpoint = args.save_checkpoint or (args.case=='C' and args.steps>=20 and not args.formal)
         if save_checkpoint:
             cmd += ['-checkpoint',str(out/'checkpoint')]
@@ -293,6 +307,20 @@ def main():
                     row['equal_core_result']=dict(diagnostic_samples=1,pure_128_seconds=pure_seconds,
                         hybrid_64_by_2_seconds=row['T_job'],relative_to_pure_128=pure_seconds/row['T_job'],
                         active_physical_core_hours=128*row['T_job']/3600)
+        if args.profile_events:
+            import csv
+            with (out/'events.csv').open() as f:
+                events=list(csv.DictReader(f))
+            if not events or {int(r['Rank']) for r in events if r.get('Rank','').isdigit()}!=set(range(ranks)):
+                raise ValueError('Incomplete rank-wise PETSc event data')
+            row['event_profile']=dict(file='events.csv',sha256=digest(out/'events.csv'),
+                interpretation='Inclusive per-event statistics. Times and reductions may be nested.')
+            if args.sample_rank_zero:
+                perf=out/'rank0.perf'
+                if not perf.is_file() or not perf.stat().st_size:
+                    raise ValueError('Missing rank-zero CPU samples')
+                row['event_profile']['rank0_cpu_samples']=dict(bytes=perf.stat().st_size,sha256=digest(perf),
+                    frequency_hz=49,event='cpu-clock:u',stack='fp')
         if args.c_layout:
             prep=row['partition_preparation']['T_job']
             row.update(layout=args.c_layout,T_prepare=prep,T_total=prep+row['T_job'],
