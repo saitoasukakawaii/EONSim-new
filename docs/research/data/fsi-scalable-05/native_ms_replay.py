@@ -11,7 +11,7 @@ import numpy as np
 from native_mesh import digest, save
 
 
-def observe_cg(original, target):
+def observe_cg(original, target, true_samples=False):
     if digest(original) != 'a2e29df50799bcdec162aa8778293aabb3aa10118000f2561c500cc71c3ce7cf':
         raise ValueError('Unexpected native CGRAD.f')
     header, body = original.read_text().split('      SUBROUTINE CGRADV(', 1)
@@ -27,6 +27,28 @@ def observe_cg(original, target):
         write = ('      IF (probe_local.GT.0) WRITE(trace_unit,*) ' + index
                  + ',\n     & X(3,probe_local),R(3,probe_local),P(3,probe_local),err')
         body = body.replace(anchor, write + '\n' + anchor if index == '0' else anchor + '\n' + write)
+    if true_samples:
+        body=body.replace(declarations,'''      REAL(KIND=LSRP), ALLOCATABLE :: probe_b(:,:), probe_r(:,:)
+      REAL(KIND=LSRP) probe_true, probe_diff
+''' + declarations)
+        body=body.replace(initial,'''      ALLOCATE(probe_b(dof,nNo),probe_r(dof,nNo))
+      probe_b=R
+''' + initial)
+        anchor='         !P = R + err/errO*P'
+        if body.count(anchor)!=1:
+            raise ValueError('Unrecognized end of native CG recurrence')
+        body=body.replace(anchor,anchor+'''
+         IF (i.EQ.1.OR.i.EQ.500.OR.i.EQ.800.OR.i.EQ.1000.OR.
+     &       i.EQ.1500.OR.i.EQ.2000) THEN
+            CALL FSILS_SPARMULVV(lhs,lhs%rowPtr,lhs%colPtr,dof,
+     &                           K,X,probe_r)
+            probe_r=probe_b-probe_r
+            probe_true=FSILS_NORMV(dof,mynNo,lhs%commu,probe_r)
+            probe_r=probe_r-R
+            probe_diff=FSILS_NORMV(dof,mynNo,lhs%commu,probe_r)
+            IF (lhs%commu%task.EQ.0) WRITE(*,*) 'true_sample',
+     &               i,SQRT(err),probe_true,probe_diff
+         END IF''')
     target.write_text(header + '      SUBROUTINE CGRADV(' + body)
 
 
@@ -67,6 +89,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('capture', type=Path)
     parser.add_argument('stage', type=Path)
+    parser.add_argument('--true-residual-samples',action='store_true')
     args = parser.parse_args()
     if not os.getenv('SLURM_JOB_ID') or len(os.sched_getaffinity(0)) != 32:
         parser.error('the original decomposition requires 32 Slurm cores')
@@ -85,7 +108,7 @@ def main():
     if digest(library) != 'c31f311c8ecfe67893cc9134778742582e61dee3046c461c2bcea95fead70332':
         raise ValueError('Native FSILS archive changed')
     src = source / 'Code/Source/svFSILS'
-    observe_cg(src / 'CGRAD.f', stage / 'CGRAD.f')
+    observe_cg(src / 'CGRAD.f', stage / 'CGRAD.f',args.true_residual_samples)
     app = build / 'Source/svFSI'
     flags_file, = (build / 'Source/svFSILS/CMakeFiles').glob('*.dir/flags.make')
     flags = [arg for line in flags_file.read_text().splitlines() if line.startswith('Fortran_')
@@ -113,6 +136,20 @@ def main():
         with log.open('w') as f:
             subprocess.run(command, cwd=stage, env=env, stdout=f, stderr=subprocess.STDOUT,
                            timeout=120, check=True)
+        if args.true_residual_samples:
+            samples=[]
+            for line in log.read_text().splitlines():
+                fields=line.split()
+                if fields and fields[0]=='true_sample':
+                    i=int(fields[1])
+                    values=np.array([float(value.replace('D','E')) for value in fields[2:]])
+                    if values.shape!=(3,) or not np.isfinite(values).all() or (values<0).any():
+                        raise ValueError('Invalid measured native residual')
+                    samples.append(dict(iteration=i,recursive=values[0],local_copy_action_true=values[1],
+                                        norm_of_difference=values[2]))
+            if [r['iteration'] for r in samples]!=[1,500,800,1000,1500,2000]:
+                raise ValueError('Missing native MS4 residual probe')
+            row['scaled_residual_samples']=samples
         row['trace'] = summarize(stage)
         row['files'] = {p.name:digest(p) for p in (log, *sorted(stage.glob('trace-*.dat')))}
         row['status'] = 'identical native matrix, initial/final norms and all returned components'
