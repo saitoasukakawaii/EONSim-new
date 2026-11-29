@@ -39,7 +39,7 @@ struct Options {
     bool pressure_supremizers=false,saddle_point=false,divergence_preserving=false,divergence_commuting=false;
     bool distributed_aggregation=false,adaptive_hierarchy=false,reuse_hierarchy=false;
     bool matrix_free_fine=false,communication_avoiding=false;
-    bool profile_levels=false,probe_first_cycle=false;
+    bool profile_levels=false,probe_first_cycle=false,minimize_prolongation=false;
     PetscInt probe_application=0;
     PetscInt hierarchy_max_age=8,adaptive_interval=16;
     double hierarchy_drift=.2,adaptive_threshold=.9,maximum_complexity=8.;
@@ -84,7 +84,7 @@ Options options(MPI_Comm comm,const std::string& prefix) {
         {"reuse_hierarchy",&o.reuse_hierarchy},{"matrix_free_fine",&o.matrix_free_fine},
         {"braess_local_fields",&o.smoother.braess_local_fields},
         {"communication_avoiding",&o.communication_avoiding},{"profile_levels",&o.profile_levels},
-        {"probe_first_cycle",&o.probe_first_cycle}}) {
+        {"probe_first_cycle",&o.probe_first_cycle},{"minimize_prolongation",&o.minimize_prolongation}}) {
         PetscBool value=PETSC_FALSE;
         EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,(base+entry.first).c_str(),&value,nullptr));
         *entry.second=value;
@@ -120,7 +120,7 @@ Options options(MPI_Comm comm,const std::string& prefix) {
         o.adaptive_hierarchy?1:0,o.reuse_hierarchy?1:0,o.matrix_free_fine?1:0,
         o.communication_avoiding?1:0,o.hierarchy_max_age,o.adaptive_interval,o.smoother.schur_iterations,
         o.divergence_commuting?1:0,o.pressure_image_modes,o.coarse_rows_per_rank,
-        o.smoother.braess_local_fields?1:0,o.profile_levels?1:0,o.probe_first_cycle?1:0,o.probe_application};
+        o.smoother.braess_local_fields?1:0,o.profile_levels?1:0,o.probe_first_cycle?1:0,o.probe_application,o.minimize_prolongation?1:0};
     constexpr int option_count=static_cast<int>(sizeof(values)/sizeof(values[0]));
     PetscInt minimum[option_count]{},maximum[option_count]{};
     MPI_Allreduce(values,minimum,option_count,MPIU_INT,MPI_MIN,comm);
@@ -1342,7 +1342,7 @@ struct Level {
     PetscOwner<Mat,MatDestroy> matrix,prolongation,restriction_form;
     LevelData data;
     std::shared_ptr<FsiLevelSmoother> smoother;
-    PetscOwner<Vec,VecDestroy> rhs,solution,residual,correction,second_rhs,second_solution,probe_residual;
+    PetscOwner<Vec,VecDestroy> rhs,solution,residual,correction,second_rhs,second_solution,probe_residual,prolongated_action;
     PetscOwner<Vec,VecDestroy> restriction_weights,restriction_input;
     PetscOwner<Vec,VecDestroy> krylov_scale,first_action,second_action,metric_residual;
     NativeFloatSparse float_matrix,float_transfer;
@@ -1479,6 +1479,8 @@ struct Hierarchy {
             }
             EONSIM_PETSC(MatCreateVecs(data.matrix.get(),data.solution.put(),data.rhs.put()));
             EONSIM_PETSC(VecDuplicate(data.rhs.get(),data.residual.put()));
+            if(configuration.minimize_prolongation&&level+1<levels.size())
+                EONSIM_PETSC(VecDuplicate(data.rhs.get(),data.prolongated_action.put()));
             if(configuration.probe_first_cycle) EONSIM_PETSC(VecDuplicate(data.rhs.get(),data.probe_residual.put()));
             EONSIM_PETSC(VecDuplicate(data.rhs.get(),data.correction.put()));
             if((configuration.w_cycle||configuration.k_cycle)&&level>0&&level+1<levels.size()) {
@@ -2320,7 +2322,24 @@ struct Hierarchy {
             if(configuration.single_precision) return level.float_transfer.multiply(coarse_level.solution.get(),level.correction.get(),false);
             return MatMult(level.prolongation.get(),coarse_level.solution.get(),level.correction.get());
         }));
-        PetscCall(VecAXPY(solution,1.,level.correction.get()));
+        PetscReal weight=1.;
+        if(configuration.minimize_prolongation) {
+            // Use the actual residual after presmoothing. Restriction and the
+            // recursive coarse cycle leave this level's residual untouched.
+            Vec action=level.prolongated_action.get();
+            PetscCall(multiply(index,level.correction.get(),action));
+            Vec vectors[]={level.residual.get(),action};
+            PetscScalar dots[2]{};
+            PetscCall(VecMDot(action,2,vectors,dots));
+            const auto cross=PetscRealPart(dots[0]),squared=PetscRealPart(dots[1]);
+            if(!std::isfinite(cross)||!std::isfinite(squared)||squared<0.) {
+                valid=false;
+                PetscFunctionReturn(PETSC_SUCCESS);
+            }
+            weight=squared>0.?std::clamp(cross/squared,PetscReal(0.),PetscReal(1.)):0.;
+            if(sample) PetscCall(PetscPrintf(comm,"mg_prolongation level=%zu weight=%.17g\n",index,double(weight)));
+        }
+        PetscCall(VecAXPY(solution,weight,level.correction.get()));
         if(sample) PetscCall(probe(index,"corrected",rhs,solution));
         for(PetscInt step=0;step<configuration.post_smooth;++step) PetscCall(smooth(index,rhs,solution,valid));
         // No coarse correction is allowed on exact constraint rows. Correct
