@@ -53,9 +53,12 @@ def main():
     cli.add_argument('binary',type=Path)
     cli.add_argument('reference',type=Path)
     cli.add_argument('output',type=Path)
-    cli.add_argument('qualified',type=Path,nargs=3,help='C20 pilot receipts in 128x1, 64x2, 64x2-measured order')
-    cli.add_argument('--followup',nargs=2,type=Path,metavar=('CORE_CAMPAIGN','PURE_MEASURED_PILOT'),
+    cli.add_argument('qualified',type=Path,nargs='+',help='C20 pilot directories in the campaign configuration order')
+    mode=cli.add_mutually_exclusive_group()
+    mode.add_argument('--followup',nargs=2,type=Path,metavar=('CORE_CAMPAIGN','PURE_MEASURED_PILOT'),
                      help='compare the qualified 128x1-measured pilot with the fastest formal core configuration')
+    mode.add_argument('--production-pair',nargs=2,type=Path,metavar=('CORE_598','FOLLOWUP_600'),
+                      help='compare final-build 64x2 baseline and 128x1-measured pilots selected by 598 and 600')
     args = cli.parse_args()
     binary=args.binary.resolve(strict=True)
     reference=args.reference.resolve(strict=True)
@@ -66,8 +69,11 @@ def main():
         cli.error('requires a single 128-core allocation')
     pilots={}
     pilot_dirs={}
-    candidates=list(zip(CONFIGS,args.qualified))
     extra='128x1-measured'
+    configs=('64x2',extra) if args.production_pair else CONFIGS
+    if len(args.qualified)!=len(configs):
+        cli.error('expected C20 pilots in this order: '+', '.join(configs))
+    candidates=list(zip(configs,args.qualified))
     if args.followup:
         candidates.append((extra,args.followup[1]))
     for config,path in candidates:
@@ -81,12 +87,32 @@ def main():
             cli.error('unqualified or mismatched C20 pilot '+config)
         pilots[config]=pilot
         pilot_dirs[config]=path
-    if not same_partition(pilot_dirs['64x2']/'partition',pilot_dirs['64x2-measured']/'partition',
+    if not args.production_pair and not same_partition(pilot_dirs['64x2']/'partition',pilot_dirs['64x2-measured']/'partition',
                           pilots['64x2']['partition'],pilots['64x2-measured']['partition']):
         raise ValueError('Measured and baseline 64-rank pilots use different partitions')
-    configs=CONFIGS
     orders=ORDER
     comparison={}
+    if args.production_pair:
+        if build['source']!='2a108060792d667a136c9190030dc8a7a3f2d055' or build['binary']!=digest(binary):
+            raise ValueError('Production timing requires the verified final compatibility build')
+        # Predeclared selectors from two independently audited prior campaigns.
+        # Their timings select configurations only. New measurements require
+        # new-build pilots and the same new-build C64 LU reference.
+        core_path,follow_path=[path.resolve(strict=True)/'campaign.json' for path in args.production_pair]
+        hashes=[digest(core_path),digest(follow_path)]
+        if hashes!=['b0d94144bd1834d7a24d772afcf6092db76e7ec18e6204d366054a74850b2ad7',
+                    'e7d75b5347782ff476197b02426ab16e291f8f325bfa99c99a1a99385a79194f']:
+            raise ValueError('Different selection campaigns than qualified 598 and 600')
+        core=json.loads(core_path.read_text())
+        follow=json.loads(follow_path.read_text())
+        baseline=min(('128x1','64x2'),key=lambda name:core['results'][name]['median'])
+        selected=min(follow['results'],key=lambda name:follow['results'][name]['median'])
+        if configs!=(baseline,selected) or follow['prior_campaign_sha256']!=hashes[0]:
+            raise ValueError('Final pair disagrees with the archived selector medians')
+        orders=(configs,configs,configs[::-1],configs)
+        comparison=dict(selection_campaigns=hashes,comparator=baseline,
+                        pilots={name:dict(window_sha256=digest(path/'window.json'),T_total=pilots[name]['T_total'])
+                                for name,path in pilot_dirs.items()})
     if args.followup:
         campaign_path=args.followup[0].resolve(strict=True)/'campaign.json'
         core=json.loads(campaign_path.read_text())
@@ -169,8 +195,8 @@ def main():
                 samples[config].append(stats['T_total'])
             save()
     medians={name:statistics.median(values) for name,values in samples.items()}
-    if args.followup:
-        receipt.update(qualification='three_followup_pairs',results={
+    if args.followup or args.production_pair:
+        receipt.update(qualification='three_production_pairs' if args.production_pair else 'three_followup_pairs',results={
             name:dict(samples=values,median=medians[name],minimum=min(values),maximum=max(values),
                       change_vs_comparator=medians[name]/medians[configs[0]]-1)
             for name,values in samples.items()})
