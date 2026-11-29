@@ -56,6 +56,39 @@ B416 的 grid complexity 为 131273/101084 ≈ 1.299，operator complexity 为 1
 
 ## 同核性能与启动时间细化
 
+作业 583 在 64 MPI × 1 线程的 C4 上建立独立 LU 参考（603.860 s，峰值 148,941,484,032 B）。原 physics 与实测粗层策略完成同样四步，四步均通过逐校正原方程和物理历史核验，并在唯一保存相位（第 4 步）完成全场对照。两个资格窗口各用 142.520 和 135.982 s，峰值 RSS 分别为 11,289,182,208 和 11,262,259,200 B。实测策略在速度、压力、固体和网格的粗矩阵上分别读到 11、3、14、50 行，四个实际子 KSP 都在 rank 0，窗口末累计核对 33,330、1,515、19,695、1,515 次父子返回。
+
+满核 C4 在两个布局上的四种配置均通过同一 LU 参考。64×2 的四场粗层分别有 11、3、14、50 行，128×1 为 13、3、16、50 行；两种实际分区的四个 owner 与活动子 rank 均为 0。以下每行只有一个资格窗口。[583–587 作业收据](../research/data/fsi-scalable-06/C4-583-587-evidence.tgz)
+
+| 作业 | MPI × FSI 线程 | 粗层策略 | T_prepare / s | T_job / s | T_total / s | Newton / KSP | 峰值 RSS / B |
+|---:|---|---|---:|---:|---:|---:|---:|
+| 584 | 128×1 | 原 physics | 6.224 | 101.859 | 108.083 | 8 / 1485 | 14,165,155,840 |
+| 585 | 64×2 | 原 physics | 6.137 | 98.356 | 104.493 | 8 / 1519 | 11,365,863,424 |
+| 586 | 64×2 | 实测粗层 | 6.136 | 92.822 | 98.958 | 8 / 1523 | 11,367,702,528 |
+| 587 | 128×1 | 实测粗层 | 6.339 | 84.855 | 91.194 | 8 / 1483 | 14,139,703,296 |
+
 C4/C20 入口为 `run_window.py C <4|20> fixed-1e-6 BINARY OUT --reference SAME_SOURCE_C64_LU --c-layout <128x1|64x2> --limit SECONDS`。末尾加 `--measured-coarse` 启用新策略。每个候选从相同物理网格用一个进程、单线程 BLAS 重新准备分区，记录 T_prepare。T_job 从求解进程启动计至退出；T_total 计入准备。核对全部 MPI 核绑定以及 64×2 的实际 OpenMP worker。正式入口按同一分配先预热三候选，再以 ABC、CAB、BCA 顺序交错，每个候选有三个冷启动。在新正式样本齐全前，历史 5.98% 混合诊断与 4.26% 单 rank 粗层收益仍分列。[正式收集脚本](../research/data/fsi-scalable-06/formal_c20.py)
 
 B 启动期每档从共同初态到 1 s，独立 LU 与固定 physics 均完成当档 32/64/128 步才可比较。每 1/8 秒保存同相位输出，流量归一化为 2e−7 m³/s，压差为 20 Pa，面积应变为 20 Pa 下的 Lamé 面积应变，位移为对应半径变化。对入口与出口流量、压差、各截面面积应变和同一组界面节点三维位移计算最大值和 RMS，独立显示同 dt 求解差异、相邻 dt 差异；只有 RMS 超过同 dt 差异和舍入参考值才报告观测阶。此窗口包含启动瞬态。[同相位指标](../research/data/fsi-scalable-06/startup_metrics.py)
+
+## 复核入口
+
+以下命令从包含本阶段脚本的隔离 checkout 启动；构建收据会逐项核对源码编译路径与可执行文件 SHA。将 OUT 指向一个新目录。运行证明以归档的原始作业号及 `run.json` 为准。
+
+```bash
+export FSI05_ROOT="$HOME/workspace/fsi-scalable-06-runs"
+BIN="$FSI05_ROOT/build/job-577/eonsim"
+RUN="$FSI05_ROOT/source/docs/research/data/fsi-scalable-05/run_case.sh"
+OUT="$FSI05_ROOT/new-B4"
+mkdir "$OUT"
+LU_JOB=$(sbatch --parsable --exclusive -N1 -n32 -c1 -t 00:10:00 "$RUN" B 4 lu "$BIN" "$OUT/lu" --limit 300)
+sbatch --dependency="afterok:$LU_JOB" --exclusive -N1 -n32 -c1 -t 00:10:00 \
+  "$RUN" B 4 fixed-1e-6 "$BIN" "$OUT/measured" --reference "$OUT/lu" --measured-coarse --limit 300
+```
+
+C 的 20 步 LU 参考单独使用 `--direct-rss-gib 180`，程序要求可用内存和各祖先 cgroup 至少再留 32 GiB。对应 C4 全核候选运行 128 个有效物理核，使用相同参考和上文的 `--c-layout`，每个输出目录唯一。下面的正式入口要求同一二进制三个完整的 C20 候选均已取得独立参考资格。给 `LU_C20`、`PURE`、`HYBRID`、`MEASURED` 分别指定合格的参考和三份预选输出目录。
+
+```bash
+sbatch --exclusive -N1 -n128 -c1 -t 05:00:00 "$RUN" C --formal-campaign \
+  "$BIN" "$LU_C20" "$FSI05_ROOT/new-formal" "$PURE" "$HYBRID" "$MEASURED"
+```
