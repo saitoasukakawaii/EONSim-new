@@ -54,6 +54,8 @@ def main():
     cli.add_argument('reference',type=Path)
     cli.add_argument('output',type=Path)
     cli.add_argument('qualified',type=Path,nargs=3,help='C20 pilot receipts in 128x1, 64x2, 64x2-measured order')
+    cli.add_argument('--followup',nargs=2,type=Path,metavar=('CORE_CAMPAIGN','PURE_MEASURED_PILOT'),
+                     help='compare the qualified 128x1-measured pilot with the fastest formal core configuration')
     args = cli.parse_args()
     binary=args.binary.resolve(strict=True)
     reference=args.reference.resolve(strict=True)
@@ -64,7 +66,11 @@ def main():
         cli.error('requires a single 128-core allocation')
     pilots={}
     pilot_dirs={}
-    for config,path in zip(CONFIGS,args.qualified):
+    candidates=list(zip(CONFIGS,args.qualified))
+    extra='128x1-measured'
+    if args.followup:
+        candidates.append((extra,args.followup[1]))
+    for config,path in candidates:
         path=path.resolve(strict=True)
         pilot=json.loads((path/'window.json').read_text())
         if (pilot['qualification']!='independent_pair_passed' or pilot['steps']!=20 or pilot['case']!='C'
@@ -78,15 +84,55 @@ def main():
     if not same_partition(pilot_dirs['64x2']/'partition',pilot_dirs['64x2-measured']/'partition',
                           pilots['64x2']['partition'],pilots['64x2-measured']['partition']):
         raise ValueError('Measured and baseline 64-rank pilots use different partitions')
+    configs=CONFIGS
+    orders=ORDER
+    comparison={}
+    if args.followup:
+        campaign_path=args.followup[0].resolve(strict=True)/'campaign.json'
+        core=json.loads(campaign_path.read_text())
+        if (core['qualification']!='three_interleaved_rounds' or set(core['results'])!=set(CONFIGS)
+                or core['binary']!=build['binary'] or core['source']!=build['source']
+                or core['reference']!=digest(reference/'window.json')):
+            raise ValueError('Mismatched original formal campaign')
+        if pilots[extra]['T_total']>=min(pilots[name]['T_total'] for name in CONFIGS):
+            raise ValueError('128x1-measured pilot did not improve on the three core pilots')
+        if not same_partition(pilot_dirs['128x1']/'partition',pilot_dirs[extra]/'partition',
+                              pilots['128x1']['partition'],pilots[extra]['partition']):
+            raise ValueError('Measured and baseline 128-rank pilots use different partitions')
+        original_samples={name:[] for name in CONFIGS}
+        for group,order in enumerate(ORDER):
+            for name in order:
+                records=[row for row in core['runs'] if row['group']==group and row['config']==name]
+                folder=campaign_path.parent/f'{group}-{name}'
+                if len(records)!=1 or records[0]['window_sha256']!=digest(folder/'window.json'):
+                    raise ValueError('Original campaign window identity mismatch')
+                row=json.loads((folder/'window.json').read_text())
+                if (row['T_total']!=records[0]['T_total'] or row['job']!=core['job'] or not row['formal']
+                        or row['qualification']!='independent_pair_passed' or row['binary']!=build['binary']
+                        or row['compiled_source']!=build['source'] or row['reference_receipt']!=core['reference']
+                        or row['layout']!=name.split('-')[0] or ('measured_coarse' in row)!=name.endswith('-measured')):
+                    raise ValueError('Original campaign window mismatch')
+                if group:
+                    original_samples[name].append(row['T_total'])
+        for name in CONFIGS:
+            values=original_samples[name]
+            if len(values)!=3 or statistics.median(values)!=core['results'][name]['median']:
+                raise ValueError('Original campaign median mismatch')
+        winner=min(CONFIGS,key=lambda name:statistics.median(original_samples[name]))
+        configs=(winner,extra)
+        orders=(configs,configs,configs[::-1],configs)
+        comparison=dict(prior_campaign_sha256=digest(campaign_path),comparator=winner,
+                        pilots={name:dict(window_sha256=digest(path/'window.json'),T_total=pilots[name]['T_total'])
+                                for name,path in pilot_dirs.items()})
     output.mkdir(parents=True,exist_ok=False)
-    samples={config:[] for config in CONFIGS}
+    samples={config:[] for config in configs}
     receipt=dict(job=job,source=build['source'],binary=build['binary'],reference=digest(reference/'window.json'),
-                 qualification='open',order=[list(row) for row in ORDER],runs=[])
+                 qualification='open',order=[list(row) for row in orders],runs=[],**comparison)
     receipt_path=output/'campaign.json'
     def save():
         receipt_path.write_text(json.dumps(receipt,indent=2,allow_nan=False)+'\n')
     save()
-    for group,order in enumerate(ORDER):
+    for group,order in enumerate(orders):
         for config in order:
             folder=output/f'{group}-{config}'
             cmd=[sys.executable,str(WINDOW),'C','20','fixed-1e-6',str(binary),str(folder),
@@ -107,6 +153,7 @@ def main():
                     or row['job']!=job or not row['formal'] or row['allocated_cpus']!=128
                     or row['reference_receipt']!=receipt['reference'] or row['log_sha256']!=digest(folder/'solve.log')
                     or any(row[k]!=pilot[k] for k in ('inputs','policy','preconditioner','layout'))
+                    or ('measured_coarse' in row)!=config.endswith('-measured')
                     or row['linear']['effective_options'].get('-linear_componentwise_error')!='false'):
                 raise ValueError('Ineligible formal window '+config)
             if not same_partition(pilot_dirs[config]/'partition',folder/'partition',
@@ -122,11 +169,17 @@ def main():
                 samples[config].append(stats['T_total'])
             save()
     medians={name:statistics.median(values) for name,values in samples.items()}
-    receipt.update(qualification='three_interleaved_rounds',results={
-        name:dict(samples=values,median=medians[name],minimum=min(values),maximum=max(values),
-                  change_vs_128x1=medians[name]/medians['128x1']-1,
-                  change_vs_best_baseline=medians[name]/min(medians['128x1'],medians['64x2'])-1)
-        for name,values in samples.items()})
+    if args.followup:
+        receipt.update(qualification='three_followup_pairs',results={
+            name:dict(samples=values,median=medians[name],minimum=min(values),maximum=max(values),
+                      change_vs_comparator=medians[name]/medians[configs[0]]-1)
+            for name,values in samples.items()})
+    else:
+        receipt.update(qualification='three_interleaved_rounds',results={
+            name:dict(samples=values,median=medians[name],minimum=min(values),maximum=max(values),
+                      change_vs_128x1=medians[name]/medians['128x1']-1,
+                      change_vs_best_baseline=medians[name]/min(medians['128x1'],medians['64x2'])-1)
+            for name,values in samples.items()})
     save()
 
 
