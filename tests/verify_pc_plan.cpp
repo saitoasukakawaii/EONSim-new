@@ -7,6 +7,7 @@
 #include "eonsim/time_step.hpp"
 #include "eonsim/reduced_layout.hpp"
 #include <cmath>
+#include <cstdio>
 #include <iostream>
 #include <filesystem>
 #include <limits>
@@ -65,6 +66,36 @@ void solve_exact(MPI_Comm comm,KSP solver,Mat matrix,const char* label) {
         static_cast<double>(error)));
     check(comm,good,
           "Block solve changed the exact solution or failed the true residual check");
+}
+void verify_profile_switch(MPI_Comm comm,int rank,int size,const std::string& mode) {
+    const bool mixed=mode=="last-on"||mode=="last-off";
+    check(comm,size>=2&&(mixed||mode=="on"||mode=="off"),"Invalid profile switch fixture");
+    const bool enabled=mode=="on"||(mode=="last-on"&&rank==size-1)||(mode=="last-off"&&rank!=size-1);
+    ScopedOptions options;
+    options.set("-pc_plan_coarse_cost_profile",enabled?"true":"false");
+    PetscOwner<Mat,MatDestroy> a;
+    PetscOwner<KSP,KSPDestroy> ksp;
+    EONSIM_PETSC(MatCreateAIJ(comm,1,1,size,size,1,nullptr,0,nullptr,a.put()));
+    EONSIM_PETSC(MatSetValue(a.get(),rank,rank,2.,INSERT_VALUES));
+    EONSIM_PETSC(MatAssemblyBegin(a.get(),MAT_FINAL_ASSEMBLY));
+    EONSIM_PETSC(MatAssemblyEnd(a.get(),MAT_FINAL_ASSEMBLY));
+    EONSIM_PETSC(KSPCreate(comm,ksp.put()));
+    EONSIM_PETSC(KSPSetOptionsPrefix(ksp.get(),"profile_switch_"));
+    EONSIM_PETSC(KSPSetOperators(ksp.get(),a.get(),a.get()));
+    EONSIM_PETSC(PetscPushErrorHandler(PetscReturnErrorHandler,nullptr));
+    std::fprintf(stderr,"profile_switch_enter rank=%d enabled=%d\n",rank,int(enabled));
+    auto status=configure_measured_coarse(ksp.get());
+    EONSIM_PETSC(PetscPopErrorHandler());
+    std::fprintf(stderr,"profile_switch_return rank=%d status=%d\n",rank,int(status));
+    check(comm,mixed?status==PETSC_ERR_ARG_INCOMP:status==PETSC_SUCCESS,"Unexpected profile switch result");
+    if(!mixed) {
+        EONSIM_PETSC(configure_measured_coarse(ksp.get()));
+        EONSIM_PETSC(MatScale(a.get(),2.));
+        EONSIM_PETSC(configure_measured_coarse(ksp.get()));
+    }
+    EONSIM_PETSC(KSPDestroy(ksp.put()));
+    const auto target="coarse-cost-rank"+std::to_string(rank)+".tsv";
+    check(comm,std::filesystem::exists(target)==(mode=="on"),"Unexpected profile output");
 }
 void verify_profile_write_failure(MPI_Comm comm,int rank,int size,bool final_write) {
     check(comm,size>=2,"Profile I/O test requires multiple ranks");
@@ -1177,6 +1208,12 @@ void verify_coordinate_coarse_spaces(MPI_Comm comm) {
 void run(MPI_Comm comm) {
     int rank,size; MPI_Comm_rank(comm,&rank); MPI_Comm_size(comm,&size);
     check(comm,size==1||size==2||size==4,"Expected 1/2/4 ranks");
+    char mode[32]{};
+    EONSIM_PETSC(PetscOptionsGetString(nullptr,nullptr,"-pc_test_profile_switch",mode,sizeof(mode),nullptr));
+    if(mode[0]) {
+        verify_profile_switch(comm,rank,size,mode);
+        return;
+    }
     PetscBool io_change=PETSC_FALSE,io_final=PETSC_FALSE;
     EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-pc_test_profile_io_change",&io_change,nullptr));
     EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-pc_test_profile_io_final",&io_final,nullptr));
