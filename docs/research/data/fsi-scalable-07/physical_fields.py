@@ -59,6 +59,7 @@ def main():
     stages=('presmoothed','corrected','postsmooth','returned')
     data={stage:objects(file(stage+'.bin'),'VV') for stage in stages}
     accum=np.zeros((len(stages),2,2,len(labels)),dtype=np.longdouble)
+    solid_left_min,solid_left_max=np.inf,0.
     begin=0
     for rank in range(cap['ranks']):
         name=file('rank'+str(rank)+'.tsv')
@@ -73,6 +74,10 @@ def main():
         sl=slice(begin,end)
         if np.any(left[sl]<=0) or np.any(right[sl]<=0):
             raise ValueError('Invalid physical scaling')
+        scales=left[sl][(active==1)&(fields==labels.index('solid'))]
+        if len(scales):
+            solid_left_min=min(solid_left_min,float(min(scales)))
+            solid_left_max=max(solid_left_max,float(max(scales)))
         for i,stage in enumerate(stages):
             x,r=data[stage]
             physical=(x[sl].astype(np.longdouble)*right[sl], r[sl].astype(np.longdouble)/left[sl])
@@ -94,6 +99,8 @@ def main():
     result=dict(capture_sha256=args.sha256,alternative=cap.get('alternative','actual'),
                 level=cap.get('alternative_level'),stage_norms=values,
                 scope='bulk response to first outer direction after live prolongations; physical x=D_R*x_scaled, r=r_scaled/D_L')
+    if solid_left_max>0:
+        result['free_solid_left_range']=[solid_left_min,solid_left_max]
     with args.output.open('x') as target:
         json.dump(result,target,indent=2,allow_nan=False)
         target.write('\n')

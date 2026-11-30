@@ -15,6 +15,8 @@ from refine_system import WIDE, audit, matrix, norm, read_layout, sha, vector
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument('capture', type=Path)
+    cli.add_argument('--solver', choices=('mumps','gmres_gamg'), required=True)
+    cli.add_argument('--build-receipt', type=Path, required=True)
     args = cli.parse_args()
     capfile = args.capture.resolve(strict=True)
     folder = capfile.parent
@@ -23,6 +25,30 @@ def main():
     ranks = {'B416':32,'C409':64}[case]
     if cap['ranks']!=ranks or cap['capture']!='complete' or not cap.get('solid_defect'):
         raise ValueError('Incomplete structure capture')
+    sys.path.insert(0,str(DATA/'fsi-scalable-07'))
+    from capture import recipe
+    from tube_protocol import select
+    launcher,_,snapshot,original_partition,pins = recipe(case)
+    build_file = args.build_receipt.resolve(strict=True)
+    build = json.loads(build_file.read_text())
+    command = cap['command']
+    solver_flag = '-rcr_bulk_monolithic_mg_solid_iterative'
+    solver_enabled = solver_flag in command and command[command.index(solver_flag)+1]=='true'
+    if (not cap['solid_blocks'] or any(b['solver']!=args.solver for b in cap['solid_blocks']) or
+            solver_enabled!=(args.solver=='gmres_gamg') or command.count(solver_flag)!=int(solver_enabled) or
+            command[:len(launcher)]!=launcher or Path(command[8])!=snapshot or Path(command[9])!=original_partition or
+            command[command.index('-rcr_bulk_monolithic_mg_solid_block_return')+1]!='true' or
+            sha(build_file)!=cap['build_receipt'] or build['source']!=cap['compiled_source'] or
+            build['archive']!=cap['library'] or sha(build_file.parent/'libeonsim_core.a')!=build['archive'] or
+            sha(Path(command[7]))!=cap['binary'] or any(cap[k]!=v for k,v in pins.items()) or
+            cap['policy']!=select('CALIBRATED-v2','fixed-1e-6')):
+        raise ValueError('Frozen solver, build, policy or partition identity mismatch')
+    defect = cap['solid_defect']
+    bnorm,rnorm = float(defect['rhs']),float(defect['residual'])
+    if not all(math.isfinite(v) and v>=0 for v in (rnorm,bnorm)):
+        raise ValueError('Invalid structure return norms')
+    inner_valid = int(defect['reason'])>0 and (args.solver=='mumps' or
+                              0<=int(defect['its'])<=200 and (bnorm==0 or int(defect['its'])>0))
     history = Path.home()/'workspace/fsi-scalable-03-runs'
     original = history/('B-system/lu-refined' if case=='B416' else 'C-first-64')
     partition = Path(cap['command'][9])
@@ -46,13 +72,21 @@ def main():
             not math.isclose(rhs,float(outer['rhs']),rel_tol=1e-12)):
         raise ValueError('Changed CALIBRATED-v2 frozen gate')
     errors = [float(outer['norm']),result['fp64_csr_norm'],result['wide_norm']]
-    eligible = int(outer['reason'])>0 and all(math.isfinite(v) and 0<=v<=limit for v in errors)
-    norms = json.loads(fields.read_text())['stage_norms']
-    receipt = dict(case=case,job=cap['job'],source=cap['compiled_source'],driver_commit=cap['source'],
+    eligible = inner_valid and int(outer['reason'])>0 and all(math.isfinite(v) and 0<=v<=limit for v in errors)
+    physical = json.loads(fields.read_text())
+    norms = physical['stage_norms']
+    left_min,left_max = physical['free_solid_left_range']
+    # Current equilibration is uniform per physical field on active rows.
+    if not 0<left_min==left_max or not math.isfinite(left_min):
+        raise ValueError('Physical solve-entry norm requires actual uniform structure row scaling')
+    receipt = dict(case=case,solver=args.solver,job=cap['job'],source=cap['compiled_source'],driver_commit=cap['source'],
                    capture_sha256=sha(capfile),binary=cap['binary'],build_receipt=cap['build_receipt'],
                    input_hashes=cap['inputs'],protocol=cap['policy'],outer=outer,original=result,
                    rhs_norm=rhs,limit=limit,physical_fields_sha256=sha(fields),scaled_subblock=cap['solid_defect'],
-                   physical_solid_before=norms['postsmooth']['physical_bulk_residual']['free']['solid'],
+                   inner_valid=inner_valid,measured_inner_relative=rnorm/bnorm if bnorm else None,
+                   inner_target_met=(rnorm<=1e-12*bnorm) if args.solver=='gmres_gamg' else None,
+                   physical_solid_solve_entry=bnorm/left_min,solid_left_scale=left_min,
+                   physical_solid_postsmooth_before_constraint_restore=norms['postsmooth']['physical_bulk_residual']['free']['solid'],
                    physical_solid_after=norms['returned']['physical_bulk_residual']['free']['solid'],
                    layout_hashes={p.name:sha(p) for p in sorted(layout.glob('*.csv'))},eligible=eligible)
     with (folder/'frozen-gate.json').open('x') as f:
