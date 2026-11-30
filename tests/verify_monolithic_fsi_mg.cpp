@@ -19,7 +19,8 @@ struct Problem {
     std::vector<DofKey> semantics;
     std::vector<std::array<double,3>> coordinates;
     std::vector<unsigned char> trace;
-    Problem(MPI_Comm communicator,bool empty_owner):comm(communicator) {
+    bool ragged_solid;
+    Problem(MPI_Comm communicator,bool empty_owner,bool ragged=false):comm(communicator),ragged_solid(ragged) {
         int rank=0,size=0; MPI_Comm_rank(comm,&rank); MPI_Comm_size(comm,&size);
         const int owners=empty_owner&&size>1?size-1:size;
         begin=fields*(nodes*std::min(rank,owners)/owners);
@@ -32,6 +33,8 @@ struct Problem {
             const auto domain=field==2?DofDomain::solid:field==3?DofDomain::mesh:DofDomain::fluid;
             const auto quantity=field==1?DofQuantity::pressure:field==3?DofQuantity::displacement:DofQuantity::velocity;
             semantics.push_back({node,domain,quantity,DofEntity::vertex,0,0,1});
+            if(ragged_solid&&node%2==0&&field==3)
+                semantics.back()={node,DofDomain::solid,DofQuantity::velocity,DofEntity::vertex,1,0,1};
             coordinates.push_back({static_cast<double>(node)/(nodes-1),0.,0.});
             trace.push_back(node==nodes/2||node==nodes/2-1);
         }
@@ -50,7 +53,10 @@ struct Problem {
                     if(field==0&&column_field==1&&adjacent!=node) value=.13*(adjacent-node);
                     if(field==1&&column_field==0&&adjacent!=node) value=-.13*(adjacent-node);
                     const auto column=fields*adjacent+column_field;
-                    if(row==0) value=column==0?1.:0.;
+                    if(ragged_solid&&field==2&&column_field==2&&adjacent!=node)
+                        value*=adjacent>node?.65:1.3;
+                    if(ragged_solid&&field==2&&column_field==0&&adjacent==node) value=-10.5;
+                    if(row==0||(ragged_solid&&row==2)) value=column==row?1.:0.;
                     EONSIM_PETSC(MatSetValue(matrix.get(),row,column,value,INSERT_VALUES));
                 }
         }
@@ -681,9 +687,11 @@ void verify_compressed_pressure_image(MPI_Comm comm,bool redistribute) {
                             stats.coarse_processes));
 }
 
-void verify_solid_return(MPI_Comm comm) {
-    Problem problem(comm,true);
+void verify_solid_return(MPI_Comm comm,bool iterative,bool scaling) {
+    Problem problem(comm,true,true);
     const std::string prefix="solid_return_test_";
+    EONSIM_PETSC(PetscOptionsSetValue(nullptr,"-solid_return_test_monolithic_mg_solid_iterative",iterative?"true":"false"));
+    EONSIM_PETSC(PetscOptionsSetValue(nullptr,"-solid_return_test_monolithic_mg_field_scaling",scaling?"true":"false"));
     EONSIM_PETSC(PetscOptionsSetValue(nullptr,"-solid_return_test_monolithic_mg_coarse_limit","8"));
     EONSIM_PETSC(PetscOptionsSetValue(nullptr,"-solid_return_test_monolithic_mg_aggregate_nodes","4"));
     EONSIM_PETSC(PetscOptionsSetValue(nullptr,"-solid_return_test_monolithic_mg_solid_block_return","true"));
@@ -707,7 +715,8 @@ void verify_solid_return(MPI_Comm comm) {
         EONSIM_PETSC(VecGetArrayRead(r.get(),&value));
         bool valid=true;
         for(PetscInt i=problem.begin;i<problem.end;++i)
-            if(i==0||i%Problem::fields==2) valid=valid&&std::abs(value[i-problem.begin])<1e-10;
+            if(i==0||problem.semantics[i-problem.begin].domain==DofDomain::solid)
+                valid=valid&&std::abs(value[i-problem.begin])<1e-10;
         EONSIM_PETSC(VecRestoreArrayRead(r.get(),&value));
         check(comm,valid,"Solid principal correction left a free structure or constraint residual");
     }
@@ -717,7 +726,12 @@ void run(MPI_Comm comm) {
     int size=0; MPI_Comm_size(comm,&size); check(comm,size==1||size==2||size==4,"Expected 1, 2 or 4 ranks");
     PetscBool solid_only=PETSC_FALSE;
     EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-mgverify_solid_return_only",&solid_only,nullptr));
-    if(solid_only) {verify_solid_return(comm);return;}
+    if(solid_only) {
+        verify_solid_return(comm,false,false);
+        verify_solid_return(comm,true,false);
+        verify_solid_return(comm,true,true);
+        return;
+    }
     PetscBool only=PETSC_FALSE,image_only=PETSC_FALSE;
     EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-mgverify_saddle_only",&only,nullptr));
     EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-mgverify_pressure_image_only",&image_only,nullptr));

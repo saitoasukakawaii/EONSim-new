@@ -61,13 +61,17 @@ def main():
                               f'profile_switch_enter rank={r} enabled={int(r==size-1)}' in
                               (work/f'rank-{r}.log').read_text() for r in range(size))
                 # Save evidence for inspection. An unrelated launcher or executable error is insufficient.
-                passed = entered and any(row.get('timeout') for row in ranks)
+                blocked = [r for r,row in enumerate(ranks) if row.get('timeout') and
+                           f'profile_switch_return rank={r} ' not in (work/f'rank-{r}.log').read_text()]
+                passed = entered and bool(blocked)
             else:
                 passed = launcher==0 and all(row.get('status')==0 for row in ranks)
                 if mode.startswith('io_'):
                     failed_ranks = [r for r in range(size) if 'coarse_profile_write_failed' in
                                     (work/f'rank-{r}.log').read_text()] if passed else []
-                    passed = passed and failed_ranks==[size-1]
+                    phase = 'generation' if mode=='io_change' else 'destruction'
+                    joined = f'profile_io_test phase={phase} ranks={size} joined=1'
+                    passed = passed and failed_ranks==[size-1] and joined in (work/'rank-0.log').read_text()
             results.append(dict(size=size,mode=mode,command=cmd,launcher_status=launcher,ranks=ranks,passed=passed))
             (args.output/'results.json').write_text(json.dumps(dict(binary=str(binary),
                 binary_sha256=hashlib.sha256(binary.read_bytes()).hexdigest(),results=results),indent=2)+'\n')

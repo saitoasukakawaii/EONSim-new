@@ -62,12 +62,15 @@ def main():
     cli.add_argument('--compare-to',type=Path,help='baseline capture.json (required for diagnostic substitution)')
     cli.add_argument('--baseline-sha256')
     cli.add_argument('--alternative-level',type=int)
+    cli.add_argument('--solid-iterative',action='store_true')
+    cli.add_argument('--solid-events',action='store_true',help='collect extraction, numeric update, setup and apply PETSc events')
     cli.add_argument('--solid-block-return',action='store_true')
     choice=cli.add_mutually_exclusive_group()
     choice.add_argument('--lsqr-receipt',type=Path)
     choice.add_argument('--direct-child',action='store_true')
     args=cli.parse_args()
     alternative=bool(args.lsqr_receipt or args.direct_child)
+    require(not (args.solid_iterative or args.solid_events) or args.solid_block_return,'Solid block required')
     require(not args.solid_block_return or (not alternative and 0 in args.levels),'Solid repair needs a separate fine-level run')
     require(alternative==(args.compare_to is not None)==(args.baseline_sha256 is not None)
             and alternative==(args.alternative_level is not None),'Incomplete diagnostic substitution declaration')
@@ -86,7 +89,8 @@ def main():
     require(int(launcher[-1])==ranks,'Incorrect replay layout')
     if args.solid_block_return:
         from resource_accounting import direct_memory_budget
-        row['solid_memory_preflight']=direct_memory_budget(140*2**30)
+        if not args.solid_iterative:
+            row['solid_memory_preflight']=direct_memory_budget(140*2**30)
         row['repair']='solid_block_return'
     if alternative:
         require(digest(args.compare_to)==args.baseline_sha256,'Changed baseline capture')
@@ -119,6 +123,10 @@ def main():
          str(sum(1<<i for i in args.levels))]
     if args.solid_block_return:
         cmd.extend(['-rcr_bulk_monolithic_mg_solid_block_return','true'])
+        if args.solid_iterative:
+            cmd.extend(['-rcr_bulk_monolithic_mg_solid_iterative','true'])
+        if args.solid_events:
+            cmd.extend(['-rcr_bulk_monolithic_mg_profile_levels','true','-log_view',':'+str(out/'solid-events.csv')+':ascii_csv'])
     if alternative:
         cmd.extend(['-rcr_bulk_monolithic_mg_alternative_level',str(args.alternative_level),
                     '-rcr_bulk_monolithic_mg_alternative_kind','1' if args.lsqr_receipt else '2'])
@@ -145,6 +153,15 @@ def main():
             probes=records(lines[first+1:end],'mg_cycle_probe ')
             require(any(p['level']=='0' and p['stage']=='solid_block_return' for p in probes),
                     'Missing selected first outer structural return')
+            if args.solid_iterative or args.solid_events:
+                solver='gmres_gamg' if args.solid_iterative else 'mumps'
+                require(all(v.get('solver')==solver for v in factors),'Unexpected structural block solver')
+                defect,=records(lines[first+1:end],'mg_solid_defect ')
+                require(all(math.isfinite(float(defect[k])) and float(defect[k])>=0 for k in ('rhs','residual')),
+                        'Invalid measured block equation')
+                row['solid_defect']=defect
+                if args.solid_events:
+                    row['solid_events_sha256']=digest(out/'solid-events.csv')
             row['solid_blocks']=factors
         levels={int(s.split(' level=')[1].split()[0]) for s in lines if s.startswith('mg_cycle_probe ')}
         require(set(args.levels)<=levels, 'Requested absent hierarchy level')

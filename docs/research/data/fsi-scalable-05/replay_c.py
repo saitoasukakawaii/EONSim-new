@@ -19,14 +19,20 @@ def build_replay(stage, library):
              if line.startswith('CXX_') for tok in shlex.split(line.split(' = ',1)[1])]
     flags += ['-isystem',str(Path.home()/'software/petsc-3.23.7/arch-linux-c-opt/include')]
     link = shlex.split((target/'link.txt').read_text())
-    compile_cmd = [link[0], *flags, '-c', str(Path(__file__).with_suffix('.cpp')), '-o', 'replay_c.o']
+    compile_cmd = [link[0], *flags, '-MD', '-MF', 'replay_c.d', '-c', str(Path(__file__).with_suffix('.cpp')), '-o', 'replay_c.o']
     if link.count('CMakeFiles/eonsim.dir/src/main.cpp.o')!=1 or link.count('libeonsim_core.a')!=1:
         raise ValueError('Unexpected Release link description')
     link[link.index('CMakeFiles/eonsim.dir/src/main.cpp.o')] = 'replay_c.o'
     link[link.index('libeonsim_core.a')] = str(library)
     link[link.index('-o')+1] = 'replay_c'
-    for cmd in (compile_cmd,link):
-        subprocess.run(cmd,cwd=stage,check=True)
+    subprocess.run(compile_cmd,cwd=stage,check=True)
+    # The inherited Release flags can name a stale checkout before the current
+    # include tree. Inspect the compiler's resolved dependencies before linking.
+    deps = shlex.split((stage/'replay_c.d').read_text().replace(chr(92)+'\n',' '))
+    headers = [Path(v).resolve() for v in deps if Path(v).parent.name=='eonsim']
+    if not headers or any(h.parent!=(ROOT/'include/eonsim').resolve() for h in headers):
+        raise ValueError('Frozen replay compiled against missing or foreign EONSim headers')
+    subprocess.run(link,cwd=stage,check=True)
     return [compile_cmd,link]
 
 

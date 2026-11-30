@@ -48,6 +48,7 @@ def main():
     cli.add_argument('--owner', choices=('on','off'), default='on')
     cli.add_argument('--coarse-rows', type=int, default=64)
     cli.add_argument('--mg-scale', action='store_true')
+    cli.add_argument('--solid-iterative',action='store_true',help='use GMRES(40)/GAMG for the free structure block')
     cli.add_argument('--solid-block-return',action='store_true',help='finest free structural block correction after ordinary smoothing')
     cli.add_argument('--limit', type=int, required=True, help='Process-tree wall budget in seconds')
     cli.add_argument('--direct-rss-gib',type=int,choices=(140,180),default=140,
@@ -81,6 +82,8 @@ def main():
             cli.error('single-rank GAMG Telescope requires the declared cold physics layout, fixed-1e-6 and its qualified baseline')
     if (args.prefix_pair and not args.resume_from) or (args.resume_from and args.formal):
         cli.error('a restart is a separately timed continuation; --prefix-pair requires --resume-from')
+    if args.solid_iterative and not args.solid_block_return:
+        cli.error('--solid-iterative requires --solid-block-return')
     if args.solid_block_return and not (args.pc=='pressure-mg' and args.case in ('B','C')
             and args.steps in (4,20) and args.profile=='fixed-1e-6' and args.reference
             and not args.formal and not args.resume_from and args.coarse_rows==64
@@ -141,7 +144,7 @@ def main():
     if args.pc=='pressure-mg':
         row['preconditioner'].update(owner=args.owner,coarse_rows=args.coarse_rows,mg_scale=args.mg_scale)
     try:
-        if args.case=='C' and (args.profile=='lu' or args.solid_block_return):
+        if args.case=='C' and (args.profile=='lu' or (args.solid_block_return and not args.solid_iterative)):
             row['memory_preflight']=direct_memory_budget(row['rss_limit'])
         for name in ('case.json', 'fluid.msh', 'solid.msh'):
             if digest(archived/name) != origin['inputs'][name]:
@@ -214,6 +217,9 @@ def main():
             if args.solid_block_return:
                 recipe+=[prefix+'solid_block_return','true']
                 row['preconditioner']['solid_block_return']=True
+                if args.solid_iterative:
+                    recipe += [prefix+'solid_iterative','true']
+                    row['preconditioner']['solid_solver']='gmres_gamg'
             recipe = [v for v in recipe if v not in ('-solver_report','-linear_report')]
             if args.formal:
                 recipe = [v for v in recipe if v not in ('-pc_plan_report','-rcr_port_report')]
@@ -282,6 +288,8 @@ def main():
             if (not setups or any(int(v['rows'])<=0 or int(v['nnz'])<=0 for v in setups)
                     or row['linear']['effective_options'].get('-rcr_bulk_monolithic_mg_solid_block_return')!='true'):
                 raise ValueError('Missing actual free structural block setup or effective option')
+            if any(v.get('solver','mumps')!=('gmres_gamg' if args.solid_iterative else 'mumps') for v in setups):
+                raise ValueError('Unexpected structural block solver')
             row['solid_blocks']=setups
         if args.measured_coarse:
             row['measured_coarse']=measured_receipt((out/'solve.log').read_text(),ranks,args.steps,'lu' if args.coarse_child_lu else 'jacobi')
