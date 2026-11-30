@@ -1,0 +1,181 @@
+{
+  "job": "679",
+  "campaign_sha256": "a056b40773a7f2fbaf4f96bdbd10eefd8a6aabe74861f5b16eaf882a037ef873",
+  "manifest_sha256": "c241e556dfc6dc408788a1f7b03726f1236ee70707b35403b627ab6fb1ef0eeb",
+  "solver_source": "216d21085359b0bbdfc6d514ab9496409e0b28ca",
+  "solver_binary": "155c8c66710765682a746030ebbebd3eb3e47c9783927bd5e188ba268721f1f2",
+  "runner_commit": "8e06249a49c42409e3d33c2855477c819f0cdd4a",
+  "reference_sha256": "45218e9d969a6893acb982b4211d0e9cde86c61b716a8d9641e8dc20cc820480",
+  "windows": [
+    {
+      "group": 0,
+      "child_pc": "jacobi",
+      "window_sha256": "07e440493bc9f38862d25aec6436a977a6811cb7eb250f08d3b0b73b34139886",
+      "T_prepare": 6.25563167501241,
+      "T_job": 390.9571851529181,
+      "T_total": 397.2128168279305,
+      "rss_peak": 14572122112,
+      "total_active_rank_hours": 13.90243759201348,
+      "total_allocated_core_hours": 14.123122376104195,
+      "newton": 40,
+      "ksp": 6832,
+      "max_original_ratio": 0.9972123607465623,
+      "prepare_rss_peak": 569475072,
+      "max_field_budget_ratio": 0.000183651196409657,
+      "qualification": "independent_pair_passed"
+    },
+    {
+      "group": 0,
+      "child_pc": "lu",
+      "window_sha256": "a725dfc6de4039d49764926d141a675c8d2adf24a9fa9b3c073f8054e87d2bbc",
+      "T_prepare": 6.33809994533658,
+      "T_job": 386.4470117846504,
+      "T_total": 392.78511172998697,
+      "rss_peak": 14532915200,
+      "total_active_rank_hours": 13.742098780105719,
+      "total_allocated_core_hours": 13.965692861510648,
+      "newton": 40,
+      "ksp": 6845,
+      "max_original_ratio": 0.9978104068288848,
+      "prepare_rss_peak": 570564608,
+      "max_field_budget_ratio": 0.00010919812258889087,
+      "qualification": "independent_pair_passed"
+    },
+    {
+      "group": 1,
+      "child_pc": "jacobi",
+      "window_sha256": "f0b2a306de2a1a3adba7cd7b41e60c6674e9bda50007e8ca3ef7e159f290174b",
+      "T_prepare": 6.337719641625881,
+      "T_job": 391.1486571179703,
+      "T_total": 397.48637675959617,
+      "rss_peak": 14517854208,
+      "total_active_rank_hours": 13.909268286317173,
+      "total_allocated_core_hours": 14.132848951452308,
+      "newton": 40,
+      "ksp": 6833,
+      "max_original_ratio": 0.9974575055401373,
+      "prepare_rss_peak": 569335808,
+      "max_field_budget_ratio": 8.79524426000518e-05,
+      "qualification": "independent_pair_passed"
+    },
+    {
+      "group": 1,
+      "child_pc": "lu",
+      "window_sha256": "6727c25a7190903cc85d94f6c27cca83ccc2c065b3b4880b7c04f4a7da2dfb2c",
+      "T_prepare": 6.2884237030521035,
+      "T_job": 386.57583991624415,
+      "T_total": 392.86426361929625,
+      "rss_peak": 14494617600,
+      "total_active_rank_hours": 13.74666553693953,
+      "total_allocated_core_hours": 13.96850715090831,
+      "newton": 40,
+      "ksp": 6848,
+      "max_original_ratio": 0.9985016035042161,
+      "prepare_rss_peak": 567410688,
+      "max_field_budget_ratio": 7.243486818346494e-05,
+      "qualification": "independent_pair_passed"
+    },
+    {
+      "group": 2,
+      "child_pc": "lu",
+      "window_sha256": "12291759224c0b7a2672a1471b69e8d74990fa1f4410eda69334ddaad8d3aa9c",
+      "T_prepare": 6.288555968552828,
+      "T_job": 385.6030473532155,
+      "T_total": 391.89160332176834,
+      "rss_peak": 14534066176,
+      "total_active_rank_hours": 13.712077393661149,
+      "total_allocated_core_hours": 13.933923673662875,
+      "newton": 40,
+      "ksp": 6826,
+      "max_original_ratio": 0.9997935978008959,
+      "prepare_rss_peak": 568737792,
+      "max_field_budget_ratio": 5.116156898209938e-05,
+      "qualification": "independent_pair_passed"
+    },
+    {
+      "group": 2,
+      "child_pc": "jacobi",
+      "window_sha256": "d29fb76e1537b97c5fc43fc653de9333ffee22c3cf48bf7ea6325d803ce41ac3",
+      "T_prepare": 6.222974335774779,
+      "T_job": 402.7265309449285,
+      "T_total": 408.9495052807033,
+      "rss_peak": 14529486848,
+      "total_active_rank_hours": 14.32089414869073,
+      "total_allocated_core_hours": 14.540426854425007,
+      "newton": 40,
+      "ksp": 6844,
+      "max_original_ratio": 0.9998616623757648,
+      "prepare_rss_peak": 572219392,
+      "max_field_budget_ratio": 5.1149106909905626e-05,
+      "qualification": "independent_pair_passed"
+    },
+    {
+      "group": 3,
+      "child_pc": "jacobi",
+      "window_sha256": "14065d429f87fdc8dab4bafd6097a31821f05a323c93a99b2b17831b98d51058",
+      "T_prepare": 6.238969009369612,
+      "T_job": 392.5844513857737,
+      "T_total": 398.82342039514333,
+      "rss_peak": 14496133120,
+      "total_active_rank_hours": 13.960291318441223,
+      "total_allocated_core_hours": 14.180388280716206,
+      "newton": 40,
+      "ksp": 6846,
+      "max_original_ratio": 0.9962480854759374,
+      "prepare_rss_peak": 572231680,
+      "max_field_budget_ratio": 6.203226069099149e-05,
+      "qualification": "independent_pair_passed"
+    },
+    {
+      "group": 3,
+      "child_pc": "lu",
+      "window_sha256": "b8284cbbae91a0ec78e645721c1ee9c7146c11596a2113ccc71ce80894b25405",
+      "T_prepare": 6.256410148926079,
+      "T_job": 387.61653209477663,
+      "T_total": 393.8729422437027,
+      "rss_peak": 14533382144,
+      "total_active_rank_hours": 13.783659032855649,
+      "total_allocated_core_hours": 14.004371279776096,
+      "newton": 40,
+      "ksp": 6841,
+      "max_original_ratio": 0.9990352827093214,
+      "prepare_rss_peak": 569384960,
+      "max_field_budget_ratio": 0.0001056671196359666,
+      "qualification": "independent_pair_passed"
+    }
+  ],
+  "stats": {
+    "recommended": {
+      "samples": [
+        397.48637675959617,
+        408.9495052807033,
+        398.82342039514333
+      ],
+      "median": 398.82342039514333,
+      "minimum": 397.48637675959617,
+      "maximum": 408.9495052807033
+    },
+    "optimized": {
+      "samples": [
+        392.86426361929625,
+        391.89160332176834,
+        393.8729422437027
+      ],
+      "median": 392.86426361929625,
+      "minimum": 391.89160332176834,
+      "maximum": 393.8729422437027
+    }
+  },
+  "paired_lu_minus_jacobi_seconds": [
+    -4.622113140299916,
+    -17.057901958934963,
+    -4.95047815144062
+  ],
+  "paired_median": -4.95047815144062,
+  "paired_range": [
+    -17.057901958934963,
+    -4.622113140299916
+  ],
+  "difference_of_medians": -5.959156775847077,
+  "reduction": 0.014941842607795963
+}

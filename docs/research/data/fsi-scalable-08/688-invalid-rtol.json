@@ -1,0 +1,31 @@
+{
+  "job": "688",
+  "source": "67f308a55ce713e0f38453d7dbeb6b7947b15c91",
+  "tree": "a56f3ef8cd26e43dd8be5e2db44fc63f3c86ab2c",
+  "base_job": "686",
+  "base_archive": "082a374b5d3c5249cd02dd9a9a8881c26d21c9bffd2113a8170788e5d650990e",
+  "archive": "c569e4ff77bebd877ce23451c98d94081a00f7446699f87def1768ace2602da5",
+  "binary": "4cfebb4659f84c566a186a960d2076ac3db9bfca3f1ed48b18df283189572325",
+  "changed_archive_member": "monolithic_fsi_mg.cpp.o",
+  "unchanged_members": 39,
+  "build_receipt_sha256": "c1d6b2c8c2d09be7b10ac14de6be40c0eb18020d8f4d160ad27e487faa46974d",
+  "actual_project_dependency_counts": [
+    12,
+    9
+  ],
+  "raw_tar_sha256": "8482add40765165387145d0edba6fe93e6d62519c04bc546d1fb84443086281c",
+  "slurm": "COMPLETED 0:0",
+  "args": "-mgverify_solid_invalid_rtol",
+  "ranks": {
+    "2": {
+      "exit_code": 0,
+      "stdout": "Invalid structural tolerance rejected on all 2 ranks",
+      "stderr": ""
+    },
+    "4": {
+      "exit_code": 0,
+      "stdout": "Invalid structural tolerance rejected on all 4 ranks",
+      "stderr": ""
+    }
+  }
+}
