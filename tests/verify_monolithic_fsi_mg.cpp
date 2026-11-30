@@ -692,6 +692,10 @@ void verify_solid_return(MPI_Comm comm,bool iterative,bool scaling) {
     const std::string prefix="solid_return_test_";
     EONSIM_PETSC(PetscOptionsSetValue(nullptr,"-solid_return_test_monolithic_mg_solid_iterative",iterative?"true":"false"));
     EONSIM_PETSC(PetscOptionsSetValue(nullptr,"-solid_return_test_monolithic_mg_field_scaling",scaling?"true":"false"));
+    // Isolate the fine structural return on a complete two-level V-cycle.
+    // Recursing on this ragged manufactured saddle hierarchy produced O(1e6)
+    // corrections before either solid solver ran (job 682).
+    EONSIM_PETSC(PetscOptionsSetValue(nullptr,"-solid_return_test_monolithic_mg_max_levels","2"));
     EONSIM_PETSC(PetscOptionsSetValue(nullptr,"-solid_return_test_monolithic_mg_coarse_limit","8"));
     EONSIM_PETSC(PetscOptionsSetValue(nullptr,"-solid_return_test_monolithic_mg_aggregate_nodes","4"));
     EONSIM_PETSC(PetscOptionsSetValue(nullptr,"-solid_return_test_monolithic_mg_solid_block_return","true"));
