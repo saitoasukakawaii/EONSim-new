@@ -3,6 +3,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 from pathlib import Path
 import statistics
 import subprocess
@@ -108,6 +109,47 @@ def arm(spec):
     return binary, runner, ref_file, pilot, part
 
 
+def slurm_fields(text):
+    return dict(token.split('=',1) for token in text.split() if '=' in token)
+
+
+def verify_full_node(job, allocation, partition, node, queue, privacy):
+    """Prove a full non-shared node when Slurm 20.02 reports NO for --exclusive."""
+    j,p,n=map(slurm_fields,(allocation,partition,node))
+    require(j.get('JobId')==job and j.get('JobState')=='RUNNING' and j.get('OverSubscribe')=='NO'
+            and j.get('NumCPUs')=='128' and j.get('NumNodes')=='1' and j.get('Partition')==p.get('PartitionName')
+            and p.get('OverSubscribe')=='NO' and j.get('NodeList')==n.get('NodeName')
+            and n.get('CPUAlloc')==n.get('CPUTot')=='128' and n.get('CPUEfctv','128')=='128',
+            'Full-node Slurm job, partition and allocated CPU proof differs')
+    tres=j.get('AllocTRES') or j.get('TRES','')
+    allocated=slurm_fields(tres.replace(',',' '))
+    require(allocated.get('cpu')=='128' and allocated.get('node')=='1','Missing full-node CPU TRES')
+    require(privacy.strip().lower()=='none','Cannot independently enumerate competing jobs')
+    active=[line.split('|') for line in queue.splitlines() if line.strip()]
+    require(active==[[job,'RUNNING',n['NodeName']]],'Node has another active allocation or queue record differs')
+
+
+def allocation_evidence(job, allocation):
+    data=dict(job=allocation)
+    j=slurm_fields(allocation)
+    if j.get('OverSubscribe')=='EXCLUSIVE':
+        return data
+    require(j.get('OverSubscribe')=='NO' and j.get('Partition') and j.get('NodeList'),
+            'Job is not exclusive')
+    def query(*cmd):
+        return subprocess.check_output(cmd,text=True).strip()
+    data['partition']=query('scontrol','show','partition','-o',j['Partition'])
+    data['node']=query('scontrol','show','node','-o',j['NodeList'])
+    data['queue']=query('squeue','-a','-h','-w',j['NodeList'],'-t','RUNNING,COMPLETING,SUSPENDED',
+                        '-o','%i|%T|%N')
+    config=query('scontrol','show','config')
+    private=re.findall(r'^\s*PrivateData\s*=\s*(\S+)\s*$',config,re.M)
+    require(len(private)==1,'Missing Slurm job-visibility setting')
+    data['privacy']=private[0]
+    verify_full_node(job,allocation,data['partition'],data['node'],data['queue'],data['privacy'])
+    return data
+
+
 def main():
     cli = argparse.ArgumentParser(description=__doc__, epilog='Each named arm pins binary, build, runner, '
         'reference and pilot using {path,sha256}, plus source, tree, script_commit, layout and measured. '
@@ -155,13 +197,13 @@ def main():
     physical = {(core,socket) for line in topology.splitlines() if line and not line.startswith('#')
                 for cpu,core,socket in [map(int,line.split(','))] if cpu in affinity}
     allocation = subprocess.check_output(['scontrol','show','job','-o',job],text=True)
-    require('OverSubscribe=EXCLUSIVE' in allocation.split(), 'Job is not exclusive')
+    exclusive=allocation_evidence(job,allocation)
     require(len(physical) == len(affinity) == 128 and os.environ.get('SLURM_JOB_NUM_NODES') == '1', 'Expected one 128-core node')
     args.output.mkdir(parents=True, exist_ok=False)
     order = [names, names, names[::-1], names] if len(names)==2 else [names,names,names[1:]+names[:1],names[2:]+names[:2]]
     receipt = dict(comparison_scope='declared arms only; fastest uncontracted selection requires independent evidence',
                    script_trees=dict(zip(dependencies,required_trees)),manifest=manifest, manifest_sha256=args.manifest_sha256, script_sha256=digest(Path(__file__)),
-                   job=job, affinity=affinity, allocation=allocation, qualification='open', runs=[], order=order,
+                   job=job, affinity=affinity, allocation=allocation, exclusive_evidence=exclusive, qualification='open', runs=[], order=order,
                    timing='T_prepare + T_job; excludes scheduling, postprocessing and pilot checkpoints')
     target = args.output / 'campaign.json'
     def save():

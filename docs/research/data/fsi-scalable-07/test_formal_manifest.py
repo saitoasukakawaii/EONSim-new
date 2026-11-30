@@ -4,7 +4,7 @@ import json
 import tempfile
 import unittest
 
-from formal_manifest import digest, partition, pinned, window, verify_direct_memory_receipt
+from formal_manifest import digest, partition, pinned, window, verify_direct_memory_receipt, verify_full_node
 
 
 class ManifestGuards(unittest.TestCase):
@@ -53,6 +53,18 @@ class ManifestGuards(unittest.TestCase):
         row['memory_preflight']['cgroups'][1]['usage']+=1
         with self.assertRaisesRegex(ValueError,'memory preflight'):
             verify_direct_memory_receipt(row)
+
+    def test_old_slurm_full_node(self):
+        j='JobId=10 JobState=RUNNING OverSubscribe=NO NumCPUs=128 NumNodes=1 Partition=p NodeList=host TRES=cpu=128,node=1'
+        p='PartitionName=p OverSubscribe=NO'
+        n='NodeName=host CPUAlloc=128 CPUTot=128'
+        queue='10|RUNNING|host'
+        verify_full_node('10',j,p,n,queue,'none')
+        for args in [(j,p,n,queue+'\n11|RUNNING|host','none'),(j,p,n,queue,'jobs'),
+                     (j,p,n.replace('CPUAlloc=128','CPUAlloc=64'),queue,'none'),
+                     (j,p.replace('=NO','=YES'),n,queue,'none'),(j.replace('cpu=128','cpu=64'),p,n,queue,'none')]:
+            with self.assertRaises(ValueError):
+                verify_full_node('10',*args)
 
     def test_unqualified_lu(self):
         log = self.root / 'solve.log'
