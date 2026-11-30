@@ -1,0 +1,319 @@
+{
+  "job": 681,
+  "source": "92999f88548ce85577f3b737b60c7f4304c27e34",
+  "source_tree": "33282a17f6e99c4ba74dd9fb778f06bd8e32846d",
+  "archive_sha256": "1690d5bcc635301dc9653f39896e58737a00ad01b4ca668c19349d2bdbfa36bf",
+  "eonsim_sha256": "de04b14be1e1595d46cb4061b140a6bf1086556227b55808615665d9305a50f4",
+  "fixture_sha256": "ed80124402911de5237549e51090948566669c7563e0a14e77def66645e62715",
+  "raw_tar_sha256": "9458234e26a500b6c5ca39d58d34d63c11ad413cbcb2408becd2f49e8ec1eba3",
+  "profile_regressions": [
+    {
+      "size": 2,
+      "mode": "last-on",
+      "ranks": [
+        {
+          "rank": 0,
+          "exit": 0,
+          "configure_status": 75
+        },
+        {
+          "rank": 1,
+          "exit": 0,
+          "configure_status": 75
+        }
+      ],
+      "launcher_exit": 0
+    },
+    {
+      "size": 2,
+      "mode": "last-off",
+      "ranks": [
+        {
+          "rank": 0,
+          "exit": 0,
+          "configure_status": 75
+        },
+        {
+          "rank": 1,
+          "exit": 0,
+          "configure_status": 75
+        }
+      ],
+      "launcher_exit": 0
+    },
+    {
+      "size": 2,
+      "mode": "on",
+      "ranks": [
+        {
+          "rank": 0,
+          "exit": 0,
+          "configure_status": 0,
+          "generations": [
+            1,
+            2
+          ]
+        },
+        {
+          "rank": 1,
+          "exit": 0,
+          "configure_status": 0,
+          "generations": [
+            1,
+            2
+          ]
+        }
+      ],
+      "launcher_exit": 0
+    },
+    {
+      "size": 2,
+      "mode": "off",
+      "ranks": [
+        {
+          "rank": 0,
+          "exit": 0,
+          "configure_status": 0
+        },
+        {
+          "rank": 1,
+          "exit": 0,
+          "configure_status": 0
+        }
+      ],
+      "launcher_exit": 0
+    },
+    {
+      "size": 2,
+      "mode": "io_change",
+      "ranks": [
+        {
+          "rank": 0,
+          "exit": 0,
+          "write_failure_marker": false
+        },
+        {
+          "rank": 1,
+          "exit": 0,
+          "write_failure_marker": true
+        }
+      ],
+      "launcher_exit": 0
+    },
+    {
+      "size": 2,
+      "mode": "io_final",
+      "ranks": [
+        {
+          "rank": 0,
+          "exit": 0,
+          "write_failure_marker": false
+        },
+        {
+          "rank": 1,
+          "exit": 0,
+          "write_failure_marker": true
+        }
+      ],
+      "launcher_exit": 0
+    },
+    {
+      "size": 4,
+      "mode": "last-on",
+      "ranks": [
+        {
+          "rank": 0,
+          "exit": 0,
+          "configure_status": 75
+        },
+        {
+          "rank": 1,
+          "exit": 0,
+          "configure_status": 75
+        },
+        {
+          "rank": 2,
+          "exit": 0,
+          "configure_status": 75
+        },
+        {
+          "rank": 3,
+          "exit": 0,
+          "configure_status": 75
+        }
+      ],
+      "launcher_exit": 0
+    },
+    {
+      "size": 4,
+      "mode": "last-off",
+      "ranks": [
+        {
+          "rank": 0,
+          "exit": 0,
+          "configure_status": 75
+        },
+        {
+          "rank": 1,
+          "exit": 0,
+          "configure_status": 75
+        },
+        {
+          "rank": 2,
+          "exit": 0,
+          "configure_status": 75
+        },
+        {
+          "rank": 3,
+          "exit": 0,
+          "configure_status": 75
+        }
+      ],
+      "launcher_exit": 0
+    },
+    {
+      "size": 4,
+      "mode": "on",
+      "ranks": [
+        {
+          "rank": 0,
+          "exit": 0,
+          "configure_status": 0,
+          "generations": [
+            1,
+            2
+          ]
+        },
+        {
+          "rank": 1,
+          "exit": 0,
+          "configure_status": 0,
+          "generations": [
+            1,
+            2
+          ]
+        },
+        {
+          "rank": 2,
+          "exit": 0,
+          "configure_status": 0,
+          "generations": [
+            1,
+            2
+          ]
+        },
+        {
+          "rank": 3,
+          "exit": 0,
+          "configure_status": 0,
+          "generations": [
+            1,
+            2
+          ]
+        }
+      ],
+      "launcher_exit": 0
+    },
+    {
+      "size": 4,
+      "mode": "off",
+      "ranks": [
+        {
+          "rank": 0,
+          "exit": 0,
+          "configure_status": 0
+        },
+        {
+          "rank": 1,
+          "exit": 0,
+          "configure_status": 0
+        },
+        {
+          "rank": 2,
+          "exit": 0,
+          "configure_status": 0
+        },
+        {
+          "rank": 3,
+          "exit": 0,
+          "configure_status": 0
+        }
+      ],
+      "launcher_exit": 0
+    },
+    {
+      "size": 4,
+      "mode": "io_change",
+      "ranks": [
+        {
+          "rank": 0,
+          "exit": 0,
+          "write_failure_marker": false
+        },
+        {
+          "rank": 1,
+          "exit": 0,
+          "write_failure_marker": false
+        },
+        {
+          "rank": 2,
+          "exit": 0,
+          "write_failure_marker": false
+        },
+        {
+          "rank": 3,
+          "exit": 0,
+          "write_failure_marker": true
+        }
+      ],
+      "launcher_exit": 0
+    },
+    {
+      "size": 4,
+      "mode": "io_final",
+      "ranks": [
+        {
+          "rank": 0,
+          "exit": 0,
+          "write_failure_marker": false
+        },
+        {
+          "rank": 1,
+          "exit": 0,
+          "write_failure_marker": false
+        },
+        {
+          "rank": 2,
+          "exit": 0,
+          "write_failure_marker": false
+        },
+        {
+          "rank": 3,
+          "exit": 0,
+          "write_failure_marker": true
+        }
+      ],
+      "launcher_exit": 0
+    }
+  ],
+  "mg_mumps_positive_exit_by_mpi_size": {
+    "1": 1,
+    "2": 1,
+    "4": 1
+  },
+  "slurm": "FAILED 1:0",
+  "release_build": {
+    "build_receipt_sha256": "3baad44f18a1061d8beb0b66f8c67845ed45f1cde7523d8128cb2967d77f4886",
+    "source": "92999f88548ce85577f3b737b60c7f4304c27e34",
+    "tree": "33282a17f6e99c4ba74dd9fb778f06bd8e32846d",
+    "job": "681",
+    "archive": "1690d5bcc635301dc9653f39896e58737a00ad01b4ca668c19349d2bdbfa36bf",
+    "binary": "de04b14be1e1595d46cb4061b140a6bf1086556227b55808615665d9305a50f4",
+    "verify_pc_plan": "ed80124402911de5237549e51090948566669c7563e0a14e77def66645e62715",
+    "verify_monolithic_fsi_mg": "82f9570fb344f4ae1b8c9959d4c5bce3a4660fb0e305bb1a54e77dd6121ce994",
+    "depfiles": "017ceb8ce6d9caf07c91d02237bbc2a529f0675b49dd0ce2ba9c9a1be559c97a",
+    "compile_commands": "f585cdeda4f50403499f2f7330315bb71ec33dd769291478913f55330f88710a",
+    "mode": "Release",
+    "petsc": "3.23.7"
+  }
+}

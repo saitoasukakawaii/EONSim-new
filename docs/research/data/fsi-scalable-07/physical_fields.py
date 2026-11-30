@@ -36,31 +36,15 @@ def objects(path,formats):
     return result
 
 
-def main():
-    cli=argparse.ArgumentParser(description=__doc__)
-    cli.add_argument('receipt',type=Path)
-    cli.add_argument('sha256')
-    cli.add_argument('output',type=Path)
-    args=cli.parse_args()
-    if digest(args.receipt)!=args.sha256:
-        raise ValueError('Changed capture receipt')
-    cap=json.loads(args.receipt.read_text())
-    if cap['capture']!='complete' or 0 not in cap['levels']:
-        raise ValueError('Complete fine-layer capture required')
-    folder=args.receipt.parent
-    def file(suffix):
-        name='rcr_bulk_mg-app1-level0-'+suffix
-        p=folder/name
-        if digest(p)!=cap['outputs'][name]:
-            raise ValueError('Changed physical fine layer '+name)
-        return p
+def stage_norms(file,ranks):
     _,_,left,right=objects(file('initial.bin'),'AAVVVV')
     labels=('velocity','pressure','solid','mesh','body','boundary','other')
     stages=('presmoothed','corrected','postsmooth','returned')
     data={stage:objects(file(stage+'.bin'),'VV') for stage in stages}
     accum=np.zeros((len(stages),2,2,len(labels)),dtype=np.longdouble)
+    solid_left_min,solid_left_max=np.inf,0.
     begin=0
-    for rank in range(cap['ranks']):
+    for rank in range(ranks):
         name=file('rank'+str(rank)+'.tsv')
         rows=np.loadtxt(name,dtype=np.int64,skiprows=1,usecols=(0,1,2,10),ndmin=2)
         end=begin+len(rows)
@@ -73,6 +57,10 @@ def main():
         sl=slice(begin,end)
         if np.any(left[sl]<=0) or np.any(right[sl]<=0):
             raise ValueError('Invalid physical scaling')
+        scales=left[sl][(active==1)&(fields==labels.index('solid'))]
+        if len(scales):
+            solid_left_min=min(solid_left_min,float(min(scales)))
+            solid_left_max=max(solid_left_max,float(max(scales)))
         for i,stage in enumerate(stages):
             x,r=data[stage]
             physical=(x[sl].astype(np.longdouble)*right[sl], r[sl].astype(np.longdouble)/left[sl])
@@ -91,9 +79,33 @@ def main():
         values[stage]={key:{kind:dict(zip(labels,map(float,np.sqrt(accum[i,j,k]))))
                             for k,kind in enumerate(('constrained','free'))}
                        for j,key in enumerate(('physical_solution','physical_bulk_residual'))}
+    return values,solid_left_min,solid_left_max
+
+
+def main():
+    cli=argparse.ArgumentParser(description=__doc__)
+    cli.add_argument('receipt',type=Path)
+    cli.add_argument('sha256')
+    cli.add_argument('output',type=Path)
+    args=cli.parse_args()
+    if digest(args.receipt)!=args.sha256:
+        raise ValueError('Changed capture receipt')
+    cap=json.loads(args.receipt.read_text())
+    if cap['capture']!='complete' or 0 not in cap['levels']:
+        raise ValueError('Complete fine-layer capture required')
+    folder=args.receipt.parent
+    def file(suffix):
+        name='rcr_bulk_mg-app1-level0-'+suffix
+        p=folder/name
+        if digest(p)!=cap['outputs'][name]:
+            raise ValueError('Changed physical fine layer '+name)
+        return p
+    values,solid_left_min,solid_left_max=stage_norms(file,cap['ranks'])
     result=dict(capture_sha256=args.sha256,alternative=cap.get('alternative','actual'),
                 level=cap.get('alternative_level'),stage_norms=values,
                 scope='bulk response to first outer direction after live prolongations; physical x=D_R*x_scaled, r=r_scaled/D_L')
+    if solid_left_max>0:
+        result['free_solid_left_range']=[solid_left_min,solid_left_max]
     with args.output.open('x') as target:
         json.dump(result,target,indent=2,allow_nan=False)
         target.write('\n')

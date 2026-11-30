@@ -1,0 +1,330 @@
+{
+  "build_686": {
+    "source": "fa16c0c2e506c5da180788867c03ff7903fcf888",
+    "tree": "e6c750dddfdf3de1567b486fb54de7873ab066e4",
+    "archive": "082a374b5d3c5249cd02dd9a9a8881c26d21c9bffd2113a8170788e5d650990e",
+    "binary": "5b39a43f21e2f259b36b4fec6535e0926ff48bdee36855e3a821eaeb24078de7",
+    "verify_monolithic_fsi_mg": "1ee315382b2b9e9c7a67c5692734d494f6b009ad532df22a5ff57dbb5aa46ada",
+    "mode": "Release",
+    "petsc": "3.23.7",
+    "receipt_sha256": "464dc6b12242b8eef65507da4dc8a3b3949c51008f0226b1c97988834b61b338",
+    "raw_tar_sha256": "ee74e0226b40da7f7820c0b941287c702a4189ea4869bf8dd9be6711f31a70d6",
+    "test_exits": {
+      "1": 0,
+      "2": 0,
+      "4": 0
+    }
+  },
+  "mumps": {
+    "case": "B416",
+    "solver": "mumps",
+    "job": "687",
+    "source": "fa16c0c2e506c5da180788867c03ff7903fcf888",
+    "driver_commit": "fa16c0c2e506c5da180788867c03ff7903fcf888",
+    "capture_sha256": "2586cdfca964c0dbf576f59fb63a33fdb19a51776766de5258d995bed2348552",
+    "binary": "57de23e152745c3f1ca5ef4a0a4569160049588a43330f106f693e1716a2dd36",
+    "build_receipt": "464dc6b12242b8eef65507da4dc8a3b3949c51008f0226b1c97988834b61b338",
+    "input_hashes": {
+      "operator.petsc": "55fdd9624f2bda091c5335be0a86fe87a8faa72e6ae851b0671942208c6f2867",
+      "rhs.petsc": "15ed3c6c35f779f0909aafdcf03fd3b9be282743518649c7aab3c9dfa762277c",
+      "case.json": "285a334707ca0068bd2fe5d518067e702efc7748fca61e84f3b5fe567774f4b6"
+    },
+    "protocol": {
+      "mode": "fixed",
+      "rtol": 1e-06,
+      "atol": 1e-23,
+      "protocol_id": "CALIBRATED-v2",
+      "profile": "fixed-1e-6",
+      "document": {
+        "protocol_id": "CALIBRATED-v2",
+        "norm": "Original assembled FP64 A and returned x: unpreconditioned Euclidean norm of b-Ax in original variables.",
+        "denominator": "Original RHS Euclidean norm, including for a nonzero KSP initial guess. A zero RHS uses the absolute tolerance alone.",
+        "comparison": "norm <= max(atol, eta * rhs_norm)",
+        "roundoff_slack": 0,
+        "nonlinear": "Unchanged case solver tolerances, accepted field/constraint checks, positive KSP and SNES reasons, complete fixed-step history and all expected outputs.",
+        "reference": "Audit both independent algorithms on identical original equations/window; compare complete fields/history and frozen physical checks. Self comparison is regression only.",
+        "status": "predeclared candidates; eligibility is specific to a verified case, window and profile",
+        "profiles": {
+          "lu": {
+            "mode": "lu",
+            "rtol": 1e-08,
+            "atol": 1e-23,
+            "refinements": 5
+          },
+          "fixed-1e-8": {
+            "mode": "fixed",
+            "rtol": 1e-08,
+            "atol": 1e-23
+          },
+          "inexact-1e-8": {
+            "mode": "inexact",
+            "rtol": 1e-08,
+            "atol": 1e-23
+          },
+          "fixed-1e-6": {
+            "mode": "fixed",
+            "rtol": 1e-06,
+            "atol": 1e-23
+          },
+          "inexact-1e-6": {
+            "mode": "inexact",
+            "rtol": 1e-06,
+            "atol": 1e-23
+          },
+          "fixed-1e-4": {
+            "mode": "fixed",
+            "rtol": 0.0001,
+            "atol": 1e-23
+          },
+          "inexact-1e-4": {
+            "mode": "inexact",
+            "rtol": 0.0001,
+            "atol": 1e-23
+          }
+        },
+        "forcing": {
+          "initial": 0.1,
+          "max": 0.5,
+          "gamma": 0.9,
+          "alpha": 1.5,
+          "floor": "profile rtol",
+          "safeguard": 0.1
+        },
+        "physical": "FSI_SVFSI_BENCHMARK.md; retain external inlet, outlet, mass, pressure, interface, area and RCR gates. Internal cross-tolerance differences use budgets below.",
+        "full_field_norms": "Unweighted nodal RMS of vector difference lengths and maximum vector difference length, on every saved phase in each active domain.",
+        "field_budgets": {
+          "pressure": {
+            "scale": 20,
+            "absolute": 0,
+            "relative": 0.008,
+            "unit": "Pa",
+            "basis": "10% of the 8% pressure-drop budget, also applied pointwise"
+          },
+          "flow": {
+            "scale": 5e-08,
+            "absolute": 0,
+            "relative": 0.005,
+            "unit": "m^3/s",
+            "basis": "10% of the 5% outlet-flow budget on quarter-domain peak flow"
+          },
+          "fluid_velocity": {
+            "scale": 0.0012732395447351624,
+            "absolute": 0,
+            "relative": 0.005,
+            "unit": "m/s",
+            "basis": "Peak Poiseuille centerline speed; same fractional allowance as flow"
+          },
+          "displacement": {
+            "scale": 2.5375000000000007e-06,
+            "absolute": 0,
+            "relative": 0.008,
+            "unit": "m",
+            "basis": "20 Pa Lame radial displacement, 0.5*radius*area strain"
+          },
+          "wall_velocity": {
+            "scale": 1.5943582716968204e-05,
+            "absolute": 0,
+            "relative": 0.008,
+            "unit": "m/s",
+            "basis": "Harmonic velocity scale from radial displacement at 1 Hz"
+          },
+          "area_strain": {
+            "scale": 0.0005075000000000001,
+            "absolute": 0,
+            "relative": 0.008,
+            "unit": "1",
+            "basis": "10% of the 8% Lame area-strain budget"
+          },
+          "area": {
+            "scale": 9.566149630180925e-07,
+            "absolute": 0,
+            "relative": 0.008,
+            "unit": "m^2",
+            "basis": "Quarter cylindrical interface area times Lame strain"
+          },
+          "volume": {
+            "scale": 4.783074815090462e-09,
+            "absolute": 0,
+            "relative": 0.008,
+            "unit": "m^3",
+            "basis": "Quarter cylinder volume times Lame strain"
+          },
+          "jacobian": {
+            "scale": 0.0005075000000000001,
+            "absolute": 0,
+            "relative": 0.008,
+            "unit": "1",
+            "basis": "Dimensionless change scaled by Lame area strain"
+          },
+          "force": {
+            "scale": 0.03769911184307752,
+            "absolute": 0,
+            "relative": 0.008,
+            "unit": "N",
+            "basis": "Interface area times 20 Pa"
+          },
+          "power": {
+            "scale": 6.010589080263421e-07,
+            "absolute": 0,
+            "relative": 0.008,
+            "unit": "W",
+            "basis": "Wall force times harmonic wall speed"
+          },
+          "pressure_rate": {
+            "scale": 125.66370614359172,
+            "absolute": 0,
+            "relative": 0.008,
+            "unit": "Pa/s",
+            "basis": "Harmonic pressure rate at 1 Hz"
+          }
+        },
+        "internal_observables": {
+          "outlet": 0.005,
+          "dp": 0.16,
+          "area": 4.060000000000001e-06
+        },
+        "diagnostic_history": [
+          "snes_iterations",
+          "residual"
+        ]
+      },
+      "hash": "59b169d5707a70285981a6f3f727616aca0974f8f9b23cdaa497935c734f26e8"
+    },
+    "outer": {
+      "reason": "2",
+      "iterations": "135",
+      "rhs": "5.5265209279905081e-09",
+      "norm": "5.4360131435779812e-15",
+      "rtol": "9.9999999999999995e-07",
+      "atol": "9.9999999999999996e-24"
+    },
+    "rhs_norm": 5.526520927990509e-09,
+    "limit": 5.526520927990509e-15,
+    "physical_fields_sha256": "26e171b676e9596a97bcf603bb840ee4aa59d8affcff6371ff32dfc9652739a4",
+    "scaled_subblock": {
+      "rhs": "2.5155187259873548",
+      "residual": "5.074918780282162e-13",
+      "its": "1",
+      "reason": "4",
+      "pc_failure": "0"
+    },
+    "inner_valid": true,
+    "measured_inner_relative": 2.0174442463314316e-13,
+    "inner_target_met": null,
+    "physical_solid_solve_entry": 751.7518108420542,
+    "solid_left_scale": 0.003346209067550719,
+    "physical_solid_postsmooth_before_constraint_restore": 751.7518108420543,
+    "physical_solid_after": 1.6004974025671277e-10,
+    "eligible": true,
+    "history_sha256": "e1b27aea67b346c6f20f73bdf4a3932534a04f8507105900b228a649545889fe",
+    "driver_sha256": "c51291daddb42c55f6d36621058894ff24594194557944c6c468940e2c03a6c0",
+    "library": "082a374b5d3c5249cd02dd9a9a8881c26d21c9bffd2113a8170788e5d650990e",
+    "solid_events_sha256": "728247a1cc951d7028485ff73af5970fa64ece2dee890cb4a1e37d0fa5811b80",
+    "solid_events": {
+      "Extract": {
+        "count": 1,
+        "min_rank_seconds": 0.0011426,
+        "median_rank_seconds": 0.0011452950000000002,
+        "max_rank_seconds": 0.00114908
+      },
+      "Update": {
+        "count": 0
+      },
+      "Setup": {
+        "count": 1,
+        "min_rank_seconds": 0.174425,
+        "median_rank_seconds": 0.174472,
+        "max_rank_seconds": 0.174515
+      },
+      "Apply": {
+        "count": 136,
+        "min_rank_seconds": 0.484611,
+        "median_rank_seconds": 0.484772,
+        "max_rank_seconds": 0.485046
+      }
+    },
+    "rss_peak": 2627973120,
+    "T_job": 4.280601652339101,
+    "exit_code": 0,
+    "solid_blocks": [
+      {
+        "rows": "22995",
+        "nnz": "888525",
+        "solver": "mumps"
+      }
+    ],
+    "log_sha256": "d6dbcc5812508e3d52a144981a4ea8296b74281a970ab0ff3f7895e2f59efcc6",
+    "gate_sha256": "811739892d304e286e1d3af8ee19ad5f4e70ce301c9dc66ca6ca13953bec4ad1",
+    "original": {
+      "fp64_csr_norm": 5.4360138169535145e-15,
+      "wide_norm": 5.436010220121653e-15
+    },
+    "inner_rtol": null,
+    "raw_tar_sha256": "8d15f3d33237d9b8d420fb9b270e4def2e1bfe69ae322fb34d5e2caba036305e"
+  },
+  "gmres": {
+    "case": "B416",
+    "ranks": 32,
+    "source": "fa16c0c2e506c5da180788867c03ff7903fcf888",
+    "compiled_source": "fa16c0c2e506c5da180788867c03ff7903fcf888",
+    "library": "082a374b5d3c5249cd02dd9a9a8881c26d21c9bffd2113a8170788e5d650990e",
+    "binary": "57de23e152745c3f1ca5ef4a0a4569160049588a43330f106f693e1716a2dd36",
+    "build_receipt": "464dc6b12242b8eef65507da4dc8a3b3949c51008f0226b1c97988834b61b338",
+    "history_sha256": "e1b27aea67b346c6f20f73bdf4a3932534a04f8507105900b228a649545889fe",
+    "inputs": {
+      "operator.petsc": "55fdd9624f2bda091c5335be0a86fe87a8faa72e6ae851b0671942208c6f2867",
+      "rhs.petsc": "15ed3c6c35f779f0909aafdcf03fd3b9be282743518649c7aab3c9dfa762277c",
+      "case.json": "285a334707ca0068bd2fe5d518067e702efc7748fca61e84f3b5fe567774f4b6"
+    },
+    "log_sha256": "8beeb5d3fd60e56983892ad4e6ff50d780ed4c78caa1273d08c585ef01b3ab44",
+    "solid_events_sha256": "6c8f8ea5fa84a6c1c4a3c67fc83c1eb5cba95c43159fafdda86203032019bce5",
+    "solid_events": {
+      "Extract": {
+        "count": 1,
+        "min_rank_seconds": 0.00113586,
+        "median_rank_seconds": 0.001140385,
+        "max_rank_seconds": 0.00114301
+      },
+      "Update": {
+        "count": 0
+      },
+      "Setup": {
+        "count": 1,
+        "min_rank_seconds": 0.0386523,
+        "median_rank_seconds": 0.0387069,
+        "max_rank_seconds": 0.0387642
+      },
+      "Apply": {
+        "count": 10,
+        "min_rank_seconds": 0.480051,
+        "median_rank_seconds": 0.4803015,
+        "max_rank_seconds": 0.480466
+      }
+    },
+    "solid_blocks": [
+      {
+        "rows": "22995",
+        "nnz": "888525",
+        "solver": "gmres_gamg",
+        "rtol": "0.001"
+      }
+    ],
+    "solid_defect": {
+      "rhs": "2.5155187259873548",
+      "residual": "0.0025005842416834121",
+      "its": "161",
+      "reason": "2",
+      "pc_failure": "0"
+    },
+    "rss_peak": 1967841280,
+    "T_job": 2.4684129739180207,
+    "exit_code": 0,
+    "capture": "failed",
+    "failure": "Invalid frozen residual or tolerances",
+    "capture_sha256": "7a52bd5717fade8a6cfdc7e186a51deaff174683dbbf9364bcc551097f1dd6ba",
+    "eligible": false,
+    "raw_solver_exit": 0,
+    "capture_driver_exit": 1,
+    "raw_tar_sha256": "eb748647475f59ffdd9a210f013ca8d40ee3131b0a09c9007fa47cb502ec1fde"
+  }
+}

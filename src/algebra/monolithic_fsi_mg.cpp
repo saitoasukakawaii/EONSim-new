@@ -35,12 +35,12 @@ struct Options {
     PetscInt aggregate_nodes=12,aggregate_rows=192,max_levels=8,coarse_limit=96;
     PetscInt energy_steps=1,spectral_modes=2,pre_smooth=1,post_smooth=1,coarse_processes=1;
     PetscInt spectral_refresh_period=0,coarse_patch_overlap=0,pressure_image_modes=0,coarse_rows_per_rank=0;
-    double spectral_tolerance=.1,max_coarse_ratio=1.;
+    double spectral_tolerance=.1,max_coarse_ratio=1.,solid_rtol=1e-12;
     bool single_precision=false,report=false,field_scaling=false,fsi_candidates=false,native_fp32=false,w_cycle=false,k_cycle=false;
     bool pressure_supremizers=false,saddle_point=false,divergence_preserving=false,divergence_commuting=false;
     bool distributed_aggregation=false,adaptive_hierarchy=false,reuse_hierarchy=false;
     bool matrix_free_fine=false,communication_avoiding=false;
-    bool profile_levels=false,probe_first_cycle=false,minimize_prolongation=false,solid_block_return=false;
+    bool profile_levels=false,probe_first_cycle=false,minimize_prolongation=false,solid_block_return=false,solid_iterative=false;
     PetscInt probe_application=0,export_level_mask=0,alternative_level=-1,alternative_kind=0;
     PetscInt hierarchy_max_age=8,adaptive_interval=16;
     double hierarchy_drift=.2,adaptive_threshold=.9,maximum_complexity=8.;
@@ -86,7 +86,8 @@ Options options(MPI_Comm comm,const std::string& prefix) {
         {"reuse_hierarchy",&o.reuse_hierarchy},{"matrix_free_fine",&o.matrix_free_fine},
         {"braess_local_fields",&o.smoother.braess_local_fields},
         {"communication_avoiding",&o.communication_avoiding},{"profile_levels",&o.profile_levels},
-        {"probe_first_cycle",&o.probe_first_cycle},{"minimize_prolongation",&o.minimize_prolongation},{"solid_block_return",&o.solid_block_return}}) {
+        {"probe_first_cycle",&o.probe_first_cycle},{"minimize_prolongation",&o.minimize_prolongation},{"solid_block_return",&o.solid_block_return},
+        {"solid_iterative",&o.solid_iterative}}) {
         PetscBool value=PETSC_FALSE;
         EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,(base+entry.first).c_str(),&value,nullptr));
         *entry.second=value;
@@ -95,6 +96,9 @@ Options options(MPI_Comm comm,const std::string& prefix) {
         {"braess_alpha",&o.smoother.braess_alpha},{"hierarchy_drift",&o.hierarchy_drift},
         {"adaptive_threshold",&o.adaptive_threshold},{"maximum_complexity",&o.maximum_complexity}})
         EONSIM_PETSC(PetscOptionsGetReal(nullptr,nullptr,(base+entry.first).c_str(),entry.second,nullptr));
+    // Preserve collective configuration when one process cannot parse its local option.
+    if(PetscOptionsGetReal(nullptr,nullptr,(base+"solid_rtol").c_str(),&o.solid_rtol,nullptr))
+        o.solid_rtol=-1.;
     PetscBool coarse_explicit=PETSC_FALSE;
     EONSIM_PETSC(PetscOptionsHasName(nullptr,nullptr,(base+"coarse_processes").c_str(),&coarse_explicit));
     if(!coarse_explicit&&(o.saddle_point||o.distributed_aggregation)) o.coarse_processes=0;
@@ -122,7 +126,7 @@ Options options(MPI_Comm comm,const std::string& prefix) {
         o.adaptive_hierarchy?1:0,o.reuse_hierarchy?1:0,o.matrix_free_fine?1:0,
         o.communication_avoiding?1:0,o.hierarchy_max_age,o.adaptive_interval,o.smoother.schur_iterations,
         o.divergence_commuting?1:0,o.pressure_image_modes,o.coarse_rows_per_rank,
-        o.smoother.braess_local_fields?1:0,o.profile_levels?1:0,o.probe_first_cycle?1:0,o.probe_application,o.minimize_prolongation?1:0,o.export_level_mask,o.alternative_level,o.alternative_kind,o.solid_block_return?1:0};
+        o.smoother.braess_local_fields?1:0,o.profile_levels?1:0,o.probe_first_cycle?1:0,o.probe_application,o.minimize_prolongation?1:0,o.export_level_mask,o.alternative_level,o.alternative_kind,o.solid_block_return?1:0,o.solid_iterative?1:0};
     constexpr int option_count=static_cast<int>(sizeof(values)/sizeof(values[0]));
     PetscInt minimum[option_count]{},maximum[option_count]{};
     MPI_Allreduce(values,minimum,option_count,MPIU_INT,MPI_MIN,comm);
@@ -136,6 +140,7 @@ Options options(MPI_Comm comm,const std::string& prefix) {
         o.spectral_refresh_period>=0&&o.spectral_refresh_period<=1000000&&
         o.coarse_patch_overlap>=0&&o.coarse_patch_overlap<=2&&values[21]!=0&&
         (!o.pressure_supremizers||(o.fsi_candidates&&o.spectral_modes>0))&&
+        (!o.solid_iterative||o.solid_block_return)&&
         (!o.solid_block_return||(!o.single_precision&&!o.matrix_free_fine&&!o.alternative_kind))&&
         o.alternative_level>=-1&&o.alternative_level<20&&o.alternative_kind>=0&&o.alternative_kind<=2&&
         ((o.alternative_kind==0&&o.alternative_level==-1)||(o.alternative_kind>0&&o.alternative_level>=0&&
@@ -155,16 +160,17 @@ Options options(MPI_Comm comm,const std::string& prefix) {
         o.adaptive_interval>=1&&o.adaptive_interval<=1000000&&
         o.smoother.schur_iterations>=1&&o.smoother.schur_iterations<=32;
     const double real[]={o.spectral_tolerance,o.smoother.eigenvalue_ratio,o.smoother.patches.damping,o.max_coarse_ratio,
-        o.smoother.braess_alpha,o.hierarchy_drift,o.adaptive_threshold,o.maximum_complexity};
-    double min_real[8]{},max_real[8]{};
-    MPI_Allreduce(real,min_real,8,MPI_DOUBLE,MPI_MIN,comm);
-    MPI_Allreduce(real,max_real,8,MPI_DOUBLE,MPI_MAX,comm);
-    for(int i=0;i<8;++i) valid=valid&&std::isfinite(real[i])&&min_real[i]==max_real[i];
+        o.smoother.braess_alpha,o.hierarchy_drift,o.adaptive_threshold,o.maximum_complexity,o.solid_rtol};
+    constexpr int real_count=sizeof(real)/sizeof(real[0]);
+    double min_real[real_count]{},max_real[real_count]{};
+    MPI_Allreduce(real,min_real,real_count,MPI_DOUBLE,MPI_MIN,comm);
+    MPI_Allreduce(real,max_real,real_count,MPI_DOUBLE,MPI_MAX,comm);
+    for(int i=0;i<real_count;++i) valid=valid&&std::isfinite(real[i])&&min_real[i]==max_real[i];
     valid=valid&&o.spectral_tolerance>=0&&o.spectral_tolerance<=1&&
         o.smoother.eigenvalue_ratio>0&&o.smoother.eigenvalue_ratio<1&&
         o.max_coarse_ratio>0&&o.max_coarse_ratio<=1&&o.smoother.braess_alpha>0&&
         o.hierarchy_drift>0&&o.hierarchy_drift<=1&&o.adaptive_threshold>0&&
-        o.maximum_complexity>=1.;
+        o.maximum_complexity>=1.&&o.solid_rtol>0.&&o.solid_rtol<1.;
     check(comm,valid,"inconsistent or out-of-range hierarchy options");
     return o;
 }
@@ -1350,6 +1356,7 @@ struct Level {
     PetscOwner<Mat,MatDestroy> solid_matrix;
     PetscOwner<KSP,KSPDestroy> solid_solver;
     PetscOwner<Vec,VecDestroy> solid_delta;
+    PetscLogEvent solid_extract_event=-1,solid_update_event=-1,solid_setup_event=-1,solid_apply_event=-1;
     PetscLogEvent smooth_event=-1,restrict_event=-1,prolong_event=-1,coarse_event=-1,schur_event=-1;
     PetscOwner<Mat,MatDestroy> matrix,prolongation,restriction_form;
     LevelData data;
@@ -1483,6 +1490,12 @@ struct Hierarchy {
                 };
                 if(level+1==levels.size()) register_event("Coarse",data.coarse_event);
                 else {
+                    if(level==0&&configuration.solid_block_return) {
+                        register_event("SolidExtract",data.solid_extract_event);
+                        register_event("SolidUpdate",data.solid_update_event);
+                        register_event("SolidSetup",data.solid_setup_event);
+                        register_event("SolidApply",data.solid_apply_event);
+                    }
                     register_event("Smooth",data.smooth_event);
                     register_event("Schur",data.schur_event);
                     register_event("Restrict",data.restrict_event);
@@ -1551,35 +1564,80 @@ struct Hierarchy {
         EONSIM_PETSC(ISGetSize(fine.solid_rows.get(),&rows));
         if(!rows) return;
         auto reuse=fine.solid_matrix.get()?MAT_REUSE_MATRIX:MAT_INITIAL_MATRIX;
-        EONSIM_PETSC(MatCreateSubMatrix(fine.matrix.get(),fine.solid_rows.get(),fine.solid_rows.get(),reuse,fine.solid_matrix.put()));
+        EONSIM_PETSC(profile_fsi_operation(reuse==MAT_INITIAL_MATRIX?fine.solid_extract_event:fine.solid_update_event,[&]{
+            return MatCreateSubMatrix(fine.matrix.get(),fine.solid_rows.get(),fine.solid_rows.get(),reuse,fine.solid_matrix.put());
+        }));
         if(!fine.solid_solver.get()) {
             EONSIM_PETSC(KSPCreate(comm,fine.solid_solver.put()));
-            EONSIM_PETSC(KSPSetType(fine.solid_solver.get(),KSPPREONLY));
             PC pc=nullptr;
             EONSIM_PETSC(KSPGetPC(fine.solid_solver.get(),&pc));
-            EONSIM_PETSC(PCSetType(pc,PCLU));
-            EONSIM_PETSC(PCFactorSetMatSolverType(pc,MATSOLVERMUMPS));
+            if(configuration.solid_iterative) {
+                // Component constraints leave a ragged principal IS. Use its scalar
+                // AIJ graph without declaring a uniform block size or rigid modes.
+                // Independent left/right scaling need not preserve symmetry.
+                KSP inner=fine.solid_solver.get();
+                EONSIM_PETSC(KSPSetType(inner,KSPGMRES));
+                EONSIM_PETSC(KSPSetPCSide(inner,PC_RIGHT));
+                EONSIM_PETSC(KSPSetNormType(inner,KSP_NORM_UNPRECONDITIONED));
+                EONSIM_PETSC(KSPGMRESSetRestart(inner,40));
+                EONSIM_PETSC(KSPSetTolerances(inner,configuration.solid_rtol,0.,PETSC_DEFAULT,200));
+                EONSIM_PETSC(PCSetType(pc,PCGAMG));
+                EONSIM_PETSC(PCGAMGSetType(pc,PCGAMGAGG));
+            } else {
+                EONSIM_PETSC(KSPSetType(fine.solid_solver.get(),KSPPREONLY));
+                EONSIM_PETSC(PCSetType(pc,PCLU));
+                EONSIM_PETSC(PCFactorSetMatSolverType(pc,MATSOLVERMUMPS));
+            }
             EONSIM_PETSC(MatCreateVecs(fine.solid_matrix.get(),fine.solid_delta.put(),nullptr));
         }
         EONSIM_PETSC(KSPSetOperators(fine.solid_solver.get(),fine.solid_matrix.get(),fine.solid_matrix.get()));
-        EONSIM_PETSC(KSPSetUp(fine.solid_solver.get()));
+        EONSIM_PETSC(profile_fsi_operation(fine.solid_setup_event,[&]{return KSPSetUp(fine.solid_solver.get());}));
         MatInfo info{};
         EONSIM_PETSC(MatGetInfo(fine.solid_matrix.get(),MAT_GLOBAL_SUM,&info));
-        EONSIM_PETSC(PetscPrintf(comm,"mg_solid_block rows=%" PetscInt_FMT " nnz=%.0f\n",rows,info.nz_used));
+        if(configuration.solid_iterative) {
+            PetscReal rtol=0.;
+            EONSIM_PETSC(KSPGetTolerances(fine.solid_solver.get(),&rtol,nullptr,nullptr,nullptr));
+            EONSIM_PETSC(PetscPrintf(comm,"mg_solid_block rows=%" PetscInt_FMT " nnz=%.0f solver=gmres_gamg rtol=%.17g\n",
+                rows,info.nz_used,double(rtol)));
+        } else {
+            EONSIM_PETSC(PetscPrintf(comm,"mg_solid_block rows=%" PetscInt_FMT " nnz=%.0f solver=mumps\n",rows,info.nz_used));
+        }
     }
-    PetscErrorCode solid_return(Vec rhs,Vec solution,bool& valid) {
+    PetscErrorCode solid_return(Vec rhs,Vec solution,bool& valid,bool capture) {
         PetscFunctionBeginUser;
         auto& fine=levels.front();
         if(!fine.solid_solver.get()) PetscFunctionReturn(PETSC_SUCCESS);
         PetscCall(residual(0,rhs,solution,false));
         Vec block=nullptr;
         PetscCall(VecGetSubVector(fine.residual.get(),fine.solid_rows.get(),&block));
-        const auto error=KSPSolve(fine.solid_solver.get(),block,fine.solid_delta.get());
+        const auto error=profile_fsi_operation(fine.solid_apply_event,[&]{
+            return KSPSolve(fine.solid_solver.get(),block,fine.solid_delta.get());
+        });
+        KSPConvergedReason reason=KSP_CONVERGED_ITERATING;
+        PCFailedReason failure=PC_NOERROR;
+        if(!error) {
+            PC pc=nullptr;
+            PetscCall(KSPGetConvergedReason(fine.solid_solver.get(),&reason));
+            PetscCall(KSPGetPC(fine.solid_solver.get(),&pc));
+            PetscCall(PCGetFailedReason(pc,&failure));
+        }
+        // Distributed defect measurements follow a uniform probe or the outer-visible KSP reason.
+        if(!error&&(capture||reason<=0)) {
+            PetscOwner<Vec,VecDestroy> defect;
+            PetscCall(VecDuplicate(block,defect.put()));
+            PetscCall(MatMult(fine.solid_matrix.get(),fine.solid_delta.get(),defect.get()));
+            PetscCall(VecAYPX(defect.get(),-1.,block));
+            PetscReal bnorm=0.,rnorm=0.;
+            PetscInt its=0;
+            PetscCall(VecNorm(block,NORM_2,&bnorm));
+            PetscCall(VecNorm(defect.get(),NORM_2,&rnorm));
+            PetscCall(KSPGetIterationNumber(fine.solid_solver.get(),&its));
+            PetscCall(PetscPrintf(comm,"%s rhs=%.17g residual=%.17g its=%" PetscInt_FMT
+                " reason=%d pc_failure=%d\n",capture?"mg_solid_defect":"mg_solid_failure",
+                double(bnorm),double(rnorm),its,int(reason),int(failure)));
+        }
         PetscCall(VecRestoreSubVector(fine.residual.get(),fine.solid_rows.get(),&block));
         PetscCall(error);
-        KSPConvergedReason reason; PC pc=nullptr; PCFailedReason failure;
-        PetscCall(KSPGetConvergedReason(fine.solid_solver.get(),&reason));
-        PetscCall(KSPGetPC(fine.solid_solver.get(),&pc)); PetscCall(PCGetFailedReason(pc,&failure));
         if(reason<=0||failure!=PC_NOERROR) {
             valid=false;
             PetscFunctionReturn(PETSC_SUCCESS);
@@ -2510,7 +2568,7 @@ struct Hierarchy {
             if(!level.data.active[row]) x[row]=b[row];
         PetscCall(VecRestoreArray(solution,&x)); PetscCall(VecRestoreArrayRead(rhs,&b));
         if(index==0&&configuration.solid_block_return) {
-            PetscCall(solid_return(rhs,solution,valid));
+            PetscCall(solid_return(rhs,solution,valid,capture));
             if(capture) {
                 PetscCall(probe(index,"solid_block_return",rhs,solution));
                 PetscCall(export_stage(index,"solid_block_return",rhs,solution));

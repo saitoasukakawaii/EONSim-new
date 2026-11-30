@@ -1,0 +1,38 @@
+{
+  "job": 678,
+  "scope": "two-rank last-on coarse profile, original implementation",
+  "script_source": "72960d1f788f2bf27efb2ccd58774c9dff21c312",
+  "tree": "f4bba1f65130b86da4eaacf270b1669f4d1735ec",
+  "production_base": "45e5f55f6a107245f3c5b30b1c934899ae8a9c07",
+  "release": "PETSc 3.23.7",
+  "executable_sha256": "66d204a8876326c7388b1d94d3e327fe7e2a9f92400f06c7bc9e8fe6e1ef4858",
+  "archive_sha256": "bf7e28c4705062afe363291682547d1fca1fc5c5819d75e5163c630de253e512",
+  "driver_sha256": "77a7be8d11e3279f3c9dff5db2f7b4934a018f9a50760dd7321ec8a0354b6049",
+  "ranks": [
+    {
+      "rank": 0,
+      "markers": [
+        "profile_switch_enter rank=0 enabled=0"
+      ],
+      "timeout": true,
+      "status": -9
+    },
+    {
+      "rank": 1,
+      "markers": [
+        "profile_switch_enter rank=1 enabled=1",
+        "profile_switch_return rank=1 status=98"
+      ],
+      "timeout": true,
+      "status": -9
+    }
+  ],
+  "launcher_status": 1,
+  "driver_exit": 0,
+  "accounting": [
+    "JobID|State|ExitCode|AllocCPUS|Elapsed|MaxRSS",
+    "678|COMPLETED|0:0|128|00:01:14|",
+    "678.batch|COMPLETED|0:0|128|00:01:14|564908K"
+  ],
+  "raw_tar_sha256": "840477d7799c3ea226f15ad46e81a0287108ae165e8c9d09404dae64a8dc6732"
+}

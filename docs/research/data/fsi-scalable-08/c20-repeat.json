@@ -1,0 +1,62 @@
+{
+  "recommended": "recommended",
+  "candidate": "optimized",
+  "arms": {
+    "recommended": {
+      "binary": {
+        "path": "/home/shuoxing/workspace/fsi-scalable-07-runs/build-opt/job-651/eonsim",
+        "sha256": "155c8c66710765682a746030ebbebd3eb3e47c9783927bd5e188ba268721f1f2"
+      },
+      "build": {
+        "path": "/home/shuoxing/workspace/fsi-scalable-07-runs/build-opt/job-651/build-receipt.json",
+        "sha256": "6a46280f83db41df4c98e1c1fc47c9688d15eb704725df5c2e62c1d3b99b6ae1"
+      },
+      "reference": {
+        "path": "/home/shuoxing/workspace/fsi-scalable-07-runs/C20-216d210-LU64/window.json",
+        "sha256": "45218e9d969a6893acb982b4211d0e9cde86c61b716a8d9641e8dc20cc820480"
+      },
+      "runner": {
+        "path": "/home/shuoxing/workspace/fsi-scalable-07-runs/source-formal-slurm/docs/research/data/fsi-scalable-05/run_window.py",
+        "sha256": "c938a359c3d28a5b044afd6a723d917e62d44657249389194e53aa8697ebd554"
+      },
+      "source": "216d21085359b0bbdfc6d514ab9496409e0b28ca",
+      "tree": "8181e91cdf8e5148d72453ca1b71fa9edd467e79",
+      "script_commit": "8e06249a49c42409e3d33c2855477c819f0cdd4a",
+      "pilot": {
+        "path": "/home/shuoxing/workspace/fsi-scalable-07-runs/C20-216d210-pilot-recommended/window.json",
+        "sha256": "d0a22f17c0a3f8e99df18d1cff7801a027fd87f1554a24992482c24894830727"
+      },
+      "layout": "128x1",
+      "measured": true,
+      "child_pc": "jacobi"
+    },
+    "optimized": {
+      "binary": {
+        "path": "/home/shuoxing/workspace/fsi-scalable-07-runs/build-opt/job-651/eonsim",
+        "sha256": "155c8c66710765682a746030ebbebd3eb3e47c9783927bd5e188ba268721f1f2"
+      },
+      "build": {
+        "path": "/home/shuoxing/workspace/fsi-scalable-07-runs/build-opt/job-651/build-receipt.json",
+        "sha256": "6a46280f83db41df4c98e1c1fc47c9688d15eb704725df5c2e62c1d3b99b6ae1"
+      },
+      "reference": {
+        "path": "/home/shuoxing/workspace/fsi-scalable-07-runs/C20-216d210-LU64/window.json",
+        "sha256": "45218e9d969a6893acb982b4211d0e9cde86c61b716a8d9641e8dc20cc820480"
+      },
+      "runner": {
+        "path": "/home/shuoxing/workspace/fsi-scalable-07-runs/source-formal-slurm/docs/research/data/fsi-scalable-05/run_window.py",
+        "sha256": "c938a359c3d28a5b044afd6a723d917e62d44657249389194e53aa8697ebd554"
+      },
+      "source": "216d21085359b0bbdfc6d514ab9496409e0b28ca",
+      "tree": "8181e91cdf8e5148d72453ca1b71fa9edd467e79",
+      "script_commit": "8e06249a49c42409e3d33c2855477c819f0cdd4a",
+      "pilot": {
+        "path": "/home/shuoxing/workspace/fsi-scalable-07-runs/C20-216d210-pilot-optimized/window.json",
+        "sha256": "1376d37594da50250cf2144c95fab352dc4b5892fd8f3eb199a91e131d32043d"
+      },
+      "layout": "128x1",
+      "measured": true,
+      "child_pc": "lu"
+    }
+  }
+}

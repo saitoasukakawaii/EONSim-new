@@ -1,0 +1,435 @@
+{
+  "job": "687",
+  "eligible": false,
+  "driver_sha256": "cf147db51842f723c048078071ac18469685660aeb27f85bc1e414d4de1f754e",
+  "compiled_source": "fa16c0c2e506c5da180788867c03ff7903fcf888",
+  "binary": "57de23e152745c3f1ca5ef4a0a4569160049588a43330f106f693e1716a2dd36",
+  "library": "082a374b5d3c5249cd02dd9a9a8881c26d21c9bffd2113a8170788e5d650990e",
+  "build_receipt": "464dc6b12242b8eef65507da4dc8a3b3949c51008f0226b1c97988834b61b338",
+  "inputs": {
+    "capture.json": "7a52bd5717fade8a6cfdc7e186a51deaff174683dbbf9364bcc551097f1dd6ba",
+    "iterate.petsc": "75a9bcf301ea769ebcbb0780b1d1a785d21ee31749a86e57acc92a4e2ec2ba8d",
+    "solid-events.csv": "6c8f8ea5fa84a6c1c4a3c67fc83c1eb5cba95c43159fafdda86203032019bce5",
+    "solve.log": "8beeb5d3fd60e56983892ad4e6ff50d780ed4c78caa1273d08c585ef01b3ab44"
+  },
+  "operator_inputs": {
+    "operator.petsc": "55fdd9624f2bda091c5335be0a86fe87a8faa72e6ae851b0671942208c6f2867",
+    "rhs.petsc": "15ed3c6c35f779f0909aafdcf03fd3b9be282743518649c7aab3c9dfa762277c",
+    "case.json": "285a334707ca0068bd2fe5d518067e702efc7748fca61e84f3b5fe567774f4b6"
+  },
+  "outer": {
+    "reason": "-11",
+    "iterations": "8",
+    "rhs": "5.5265209279905081e-09",
+    "norm": "-nan",
+    "rtol": "9.9999999999999995e-07",
+    "atol": "9.9999999999999996e-24"
+  },
+  "outer_limit": 5.526520927990509e-15,
+  "written_iterate": {
+    "rows": 101085,
+    "finite": 0,
+    "nan": 0,
+    "positive_inf": 101085,
+    "negative_inf": 0,
+    "norm": null
+  },
+  "original_fp64": {
+    "rows": 101085,
+    "finite": 0,
+    "nan": 101085,
+    "positive_inf": 0,
+    "negative_inf": 0,
+    "norm": null
+  },
+  "original_wide": {
+    "rows": 101085,
+    "finite": 0,
+    "nan": 101085,
+    "positive_inf": 0,
+    "negative_inf": 0,
+    "norm": null
+  },
+  "fields": {
+    "mesh": {
+      "iterate": {
+        "rows": 32256,
+        "finite": 0,
+        "nan": 0,
+        "positive_inf": 32256,
+        "negative_inf": 0,
+        "norm": null
+      },
+      "fp64": {
+        "rows": 32256,
+        "finite": 0,
+        "nan": 32256,
+        "positive_inf": 0,
+        "negative_inf": 0,
+        "norm": null
+      },
+      "wide": {
+        "rows": 32256,
+        "finite": 0,
+        "nan": 32256,
+        "positive_inf": 0,
+        "negative_inf": 0,
+        "norm": null
+      }
+    },
+    "velocity": {
+      "iterate": {
+        "rows": 32768,
+        "finite": 0,
+        "nan": 0,
+        "positive_inf": 32768,
+        "negative_inf": 0,
+        "norm": null
+      },
+      "fp64": {
+        "rows": 32768,
+        "finite": 0,
+        "nan": 32768,
+        "positive_inf": 0,
+        "negative_inf": 0,
+        "norm": null
+      },
+      "wide": {
+        "rows": 32768,
+        "finite": 0,
+        "nan": 32768,
+        "positive_inf": 0,
+        "negative_inf": 0,
+        "norm": null
+      }
+    },
+    "pressure": {
+      "iterate": {
+        "rows": 13065,
+        "finite": 0,
+        "nan": 0,
+        "positive_inf": 13065,
+        "negative_inf": 0,
+        "norm": null
+      },
+      "fp64": {
+        "rows": 13065,
+        "finite": 0,
+        "nan": 13065,
+        "positive_inf": 0,
+        "negative_inf": 0,
+        "norm": null
+      },
+      "wide": {
+        "rows": 13065,
+        "finite": 0,
+        "nan": 13065,
+        "positive_inf": 0,
+        "negative_inf": 0,
+        "norm": null
+      }
+    },
+    "structure": {
+      "iterate": {
+        "rows": 22995,
+        "finite": 0,
+        "nan": 0,
+        "positive_inf": 22995,
+        "negative_inf": 0,
+        "norm": null
+      },
+      "fp64": {
+        "rows": 22995,
+        "finite": 0,
+        "nan": 22995,
+        "positive_inf": 0,
+        "negative_inf": 0,
+        "norm": null
+      },
+      "wide": {
+        "rows": 22995,
+        "finite": 0,
+        "nan": 22995,
+        "positive_inf": 0,
+        "negative_inf": 0,
+        "norm": null
+      }
+    },
+    "RCR": {
+      "iterate": {
+        "rows": 1,
+        "finite": 0,
+        "nan": 0,
+        "positive_inf": 1,
+        "negative_inf": 0,
+        "norm": null
+      },
+      "fp64": {
+        "rows": 1,
+        "finite": 0,
+        "nan": 1,
+        "positive_inf": 0,
+        "negative_inf": 0,
+        "norm": null
+      },
+      "wide": {
+        "rows": 1,
+        "finite": 0,
+        "nan": 1,
+        "positive_inf": 0,
+        "negative_inf": 0,
+        "norm": null
+      }
+    }
+  },
+  "first_outer_defect": {
+    "rhs": "2.5155187259873548",
+    "residual": "0.0025005842416834121",
+    "its": "161",
+    "reason": "2",
+    "pc_failure": "0"
+  },
+  "later_failure": {
+    "rhs": "0.075860728144486453",
+    "residual": "7.8327636948327101e-05",
+    "its": "200",
+    "reason": "-3",
+    "pc_failure": "0"
+  },
+  "solid_left_scale": 0.003346209067550719,
+  "physical_solid_solve_entry": 751.7518108420542,
+  "stages": {
+    "presmoothed": {
+      "physical_solution": {
+        "constrained": {
+          "velocity": 0.0,
+          "pressure": 0.0,
+          "solid": 0.0,
+          "mesh": 0.0,
+          "body": 0.0,
+          "boundary": 0.0,
+          "other": 0.0
+        },
+        "free": {
+          "velocity": 19331.785460696996,
+          "pressure": 13096839.30301914,
+          "solid": 0.017245777934177746,
+          "mesh": 0.0,
+          "body": 0.0,
+          "boundary": 0.0,
+          "other": 0.0
+        }
+      },
+      "physical_bulk_residual": {
+        "constrained": {
+          "velocity": 0.0,
+          "pressure": 0.0,
+          "solid": 0.0,
+          "mesh": 0.0,
+          "body": 0.0,
+          "boundary": 0.0,
+          "other": 0.0
+        },
+        "free": {
+          "velocity": 1.8677424616699283,
+          "pressure": 0.0909492572554383,
+          "solid": 1.2682887624209125,
+          "mesh": 4.810525688658376e-07,
+          "body": 0.0,
+          "boundary": 0.0,
+          "other": 0.0
+        }
+      }
+    },
+    "corrected": {
+      "physical_solution": {
+        "constrained": {
+          "velocity": 0.0,
+          "pressure": 0.0,
+          "solid": 0.0,
+          "mesh": 0.0,
+          "body": 0.0,
+          "boundary": 0.0,
+          "other": 0.0
+        },
+        "free": {
+          "velocity": 1390399.8060860282,
+          "pressure": 1096816813.612175,
+          "solid": 260.936331485737,
+          "mesh": 83.9766539813141,
+          "body": 0.0,
+          "boundary": 0.0,
+          "other": 0.0
+        }
+      },
+      "physical_bulk_residual": {
+        "constrained": {
+          "velocity": 0.0,
+          "pressure": 0.0,
+          "solid": 0.0,
+          "mesh": 0.0,
+          "body": 0.0,
+          "boundary": 0.0,
+          "other": 0.0
+        },
+        "free": {
+          "velocity": 44.05916362753863,
+          "pressure": 0.8361234836378513,
+          "solid": 1809.0415109033722,
+          "mesh": 0.6459418605424043,
+          "body": 0.0,
+          "boundary": 0.0,
+          "other": 0.0
+        }
+      }
+    },
+    "postsmooth": {
+      "physical_solution": {
+        "constrained": {
+          "velocity": 0.0,
+          "pressure": 0.0,
+          "solid": 0.0,
+          "mesh": 0.0,
+          "body": 0.0,
+          "boundary": 0.0,
+          "other": 0.0
+        },
+        "free": {
+          "velocity": 1618647.3119058087,
+          "pressure": 1094831202.7689507,
+          "solid": 261.53771580120247,
+          "mesh": 72.57385634028876,
+          "body": 0.0,
+          "boundary": 0.0,
+          "other": 0.0
+        }
+      },
+      "physical_bulk_residual": {
+        "constrained": {
+          "velocity": 0.0,
+          "pressure": 0.0,
+          "solid": 0.0,
+          "mesh": 0.0,
+          "body": 0.0,
+          "boundary": 0.0,
+          "other": 0.0
+        },
+        "free": {
+          "velocity": 25.099928035116854,
+          "pressure": 0.4386816207736364,
+          "solid": 751.7518108420543,
+          "mesh": 0.2774247741346548,
+          "body": 0.0,
+          "boundary": 0.0,
+          "other": 0.0
+        }
+      }
+    },
+    "returned": {
+      "physical_solution": {
+        "constrained": {
+          "velocity": 0.0,
+          "pressure": 0.0,
+          "solid": 0.0,
+          "mesh": 0.0,
+          "body": 0.0,
+          "boundary": 0.0,
+          "other": 0.0
+        },
+        "free": {
+          "velocity": 1618647.3119058087,
+          "pressure": 1094831202.7689507,
+          "solid": 3089.4317291556426,
+          "mesh": 72.57385634028876,
+          "body": 0.0,
+          "boundary": 0.0,
+          "other": 0.0
+        }
+      },
+      "physical_bulk_residual": {
+        "constrained": {
+          "velocity": 0.0,
+          "pressure": 0.0,
+          "solid": 0.0,
+          "mesh": 0.0,
+          "body": 0.0,
+          "boundary": 0.0,
+          "other": 0.0
+        },
+        "free": {
+          "velocity": 25.09990474631657,
+          "pressure": 0.43869673939525294,
+          "solid": 0.7472887052784013,
+          "mesh": 0.2799369552495154,
+          "body": 0.0,
+          "boundary": 0.0,
+          "other": 0.0
+        }
+      }
+    }
+  },
+  "solid_events": {
+    "Extract": {
+      "count": 1,
+      "min_rank_seconds": 0.00113586,
+      "median_rank_seconds": 0.001140385,
+      "max_rank_seconds": 0.00114301
+    },
+    "Update": {
+      "count": 0
+    },
+    "Setup": {
+      "count": 1,
+      "min_rank_seconds": 0.0386523,
+      "median_rank_seconds": 0.0387069,
+      "max_rank_seconds": 0.0387642
+    },
+    "Apply": {
+      "count": 10,
+      "min_rank_seconds": 0.480051,
+      "median_rank_seconds": 0.4803015,
+      "max_rank_seconds": 0.480466
+    }
+  },
+  "rss_peak": 1967841280,
+  "T_job": 2.4684129739180207,
+  "fine_files": {
+    "rcr_bulk_mg-app1-level0-initial.bin": "2ffc9a5f0adc7938316e70e4d48b8b040d68afb827eb8b7b54a37fe621aacae5",
+    "rcr_bulk_mg-app1-level0-presmoothed.bin": "3a1c753c6dd6a86c2fc69d29aca58d2778a8ba33767b005a9a7de5f740bacf3c",
+    "rcr_bulk_mg-app1-level0-corrected.bin": "0fd1e009d168947d91bc58e58e9581488c77ba56f7d23ade72d052d066c3178e",
+    "rcr_bulk_mg-app1-level0-postsmooth.bin": "913e33a66a8ab381da555521c9c1449cd77a6dff3b94d35813d0c473e45ded53",
+    "rcr_bulk_mg-app1-level0-returned.bin": "e632b26d9d58efe37d96a190d69194baaf928eab8949918f0e8be37ca8ef3475",
+    "rcr_bulk_mg-app1-level0-rank0.tsv": "83e2d0715f8edd32b3cac5c7a2180265a7aa59ec0710786d896489fe60cc9d9f",
+    "rcr_bulk_mg-app1-level0-rank1.tsv": "a083b738a5e65f880f03a37453b6d99649ca37abe5ebbb4a37789f788613f740",
+    "rcr_bulk_mg-app1-level0-rank2.tsv": "2de21a9a5640a4d663aaf1b807bc28a6e92933f23d7a7ba4ecc413bcc7f1c472",
+    "rcr_bulk_mg-app1-level0-rank3.tsv": "f81b90444aaa253a7e7a541ca214344b825a66aa800452d216de05de4d19c1be",
+    "rcr_bulk_mg-app1-level0-rank4.tsv": "2f1672ecd860094b5bcc2a601ca783c7220dcda2e4d9ec28d8bf8fa013866638",
+    "rcr_bulk_mg-app1-level0-rank5.tsv": "ce4c0937ae8db2fc2a6d8d508e81e891210297231ec3188c3466fbce3096a803",
+    "rcr_bulk_mg-app1-level0-rank6.tsv": "c880b4f6ac89c3b7201630619c1105582b26872d56a38087382507bfbc78b2e7",
+    "rcr_bulk_mg-app1-level0-rank7.tsv": "8dffabe429c0ef14203d5bb2c7cd7d6306edb0f4dc3c6f38ba269067820176ed",
+    "rcr_bulk_mg-app1-level0-rank8.tsv": "10776b4c3c734f744d0b6fdb8769638d86b01b46c170c414dbd909a27c9ceef2",
+    "rcr_bulk_mg-app1-level0-rank9.tsv": "7940f68893c284e58ff0db91c85e65fe5f8c6a28beef7f1539e29d7dcf1dc920",
+    "rcr_bulk_mg-app1-level0-rank10.tsv": "c5579f6d547d270e5ff53cdf31d531cae91d4e212d51d6ac2ff65944b42b4dc8",
+    "rcr_bulk_mg-app1-level0-rank11.tsv": "dffbbdc760dec0e1a5da8ef06ac3053166af8d8c04bafc1738a1ce3bff52fec4",
+    "rcr_bulk_mg-app1-level0-rank12.tsv": "5501db143072d5e8d531191372fcff21ca88986ffaf64210eede0b0ec337ec4e",
+    "rcr_bulk_mg-app1-level0-rank13.tsv": "1fd4965ac3b5f077ed227beb59192d8df9038486471e0cc889dfe92f7dc17ca8",
+    "rcr_bulk_mg-app1-level0-rank14.tsv": "1535df5c0e6e3dc261d92f8e5996c6f0f3c549fba45057522560bf4686cdfa72",
+    "rcr_bulk_mg-app1-level0-rank15.tsv": "7fb49faeef8cbea6eba2d8c8e83af6c43dcf8659569df51c2f4752e037798ccf",
+    "rcr_bulk_mg-app1-level0-rank16.tsv": "8b9d89204d654be2a59f5480e39433badda2f99e39ac4ba0784562a047e56522",
+    "rcr_bulk_mg-app1-level0-rank17.tsv": "503a31a0fe823472164e9dea9cbe9c9c7d8431579dd7fdf015d6eb7b89d36b7e",
+    "rcr_bulk_mg-app1-level0-rank18.tsv": "f35cd85ff746fa6a567c55281657eed42a8771b0e969f51f13455811a763eb42",
+    "rcr_bulk_mg-app1-level0-rank19.tsv": "81325d8773637dd20bbcbe4c6fbf61ebde00337e71bcbc27cd11281a093dc238",
+    "rcr_bulk_mg-app1-level0-rank20.tsv": "e2606032e649bd3aaabfd41299da8bfe52e13b10a63662fd02f3322f707c00b4",
+    "rcr_bulk_mg-app1-level0-rank21.tsv": "94fb2dd0db6807a61b7c57748f37ce76623bc8769e45f668ab9ee465e8a767e5",
+    "rcr_bulk_mg-app1-level0-rank22.tsv": "fb84ac1171401313263c1f245116b0b5ce4b1b1d67335c03f85c887a9d001f27",
+    "rcr_bulk_mg-app1-level0-rank23.tsv": "e26230d3918d5f701c50805ebf92d2a09b3540d3d9eb421097d5039697acab63",
+    "rcr_bulk_mg-app1-level0-rank24.tsv": "48123a0c23f9f0cda6d86bac7cf26fe068e200c0044d4e4e182c5375c3a1a860",
+    "rcr_bulk_mg-app1-level0-rank25.tsv": "3f42033ebec715cec63536d58add9c08bb3c8ae6704aca7b3d3a83c84d7bb415",
+    "rcr_bulk_mg-app1-level0-rank26.tsv": "c3987bf2e485ca54ac1b9e7c59b7267864dcfc88af33c2a37c6204af89eca463",
+    "rcr_bulk_mg-app1-level0-rank27.tsv": "ec3b4ed82261eaf75dccd0b2f093432196b0d10188baab8d04cdd3442828ef4c",
+    "rcr_bulk_mg-app1-level0-rank28.tsv": "4bd9c3587f5890464c21401c241b6b7666b347c50024075d83bc89b7f60889ec",
+    "rcr_bulk_mg-app1-level0-rank29.tsv": "0a041f27ba151c41e4c8568f0124b1edcd5055a2a4ce3c6fff9b6bd9f17e4495",
+    "rcr_bulk_mg-app1-level0-rank30.tsv": "1b6910055cf96aee73ea55951a190309c637b7ecffa783f2c9a71318d4306a18",
+    "rcr_bulk_mg-app1-level0-rank31.tsv": "04425db16ce283af32f036a415fca7c4fa9b86f761027846a8cf531441c440d6"
+  }
+}

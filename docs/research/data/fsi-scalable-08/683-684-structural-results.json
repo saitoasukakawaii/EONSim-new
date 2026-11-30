@@ -1,0 +1,288 @@
+{
+  "683": {
+    "scope": "two-level ragged fixture",
+    "fixture": {
+      "source": "d90c1397d94bee60a3a63d0214077f0d1bb9ac24",
+      "tree": "3f59c4ee36bc8741e9e39edc3a509ffaa14bfa5d",
+      "binary": "8d1ea490fb56a1f3edc0c0ed4517c5a87e84f84e69b70fb9f0abceda886f2800",
+      "production_source": "92999f88548ce85577f3b737b60c7f4304c27e34",
+      "archive": "1690d5bcc635301dc9653f39896e58737a00ad01b4ca668c19349d2bdbfa36bf",
+      "production_build_job": "681",
+      "project_dependencies": 9
+    },
+    "fixture_receipt_sha256": "0110ed247301e73aeb5e728f0789159f0746ce07bc61434e8209d203b579078a",
+    "raw_tar_sha256": "45d4d3ab56de6d339a5545f29c5802b6677dc9552dcac24733cce10e522030ca",
+    "mpiexec_exit": {
+      "1": 0,
+      "2": 0,
+      "4": 0
+    },
+    "slurm": "COMPLETED 0:0"
+  },
+  "684": {
+    "compiled_source": "92999f88548ce85577f3b737b60c7f4304c27e34",
+    "source": "92999f88548ce85577f3b737b60c7f4304c27e34",
+    "library": "1690d5bcc635301dc9653f39896e58737a00ad01b4ca668c19349d2bdbfa36bf",
+    "binary": "60fe59f400fc8a8a28f1c79b1eeee59fa63c10d3a6f1b5ed270da12d86899c76",
+    "build_receipt": "3baad44f18a1061d8beb0b66f8c67845ed45f1cde7523d8128cb2967d77f4886",
+    "driver_sha256": "6d5fc868096e319a3954c8e606b37ab9f84793d3d15dbe06d765fbe9374c1aab",
+    "inputs": {
+      "operator.petsc": "55fdd9624f2bda091c5335be0a86fe87a8faa72e6ae851b0671942208c6f2867",
+      "rhs.petsc": "15ed3c6c35f779f0909aafdcf03fd3b9be282743518649c7aab3c9dfa762277c",
+      "case.json": "285a334707ca0068bd2fe5d518067e702efc7748fca61e84f3b5fe567774f4b6"
+    },
+    "partition": {
+      "rank_0.h5": "99e054a488b5a3ad61980c610d1c9ec7e4bdb695ec47a0402365c24828088db8",
+      "rank_1.h5": "f508994f46890fa861c21a8b43198f459d685ac8c9a267d4fed9df3de65e08eb",
+      "rank_2.h5": "7788062df3c0309fda288f08ba1e5e1774096e7ae56ba07781ec3bbe8f79fbed",
+      "rank_3.h5": "fa90b4fd13ef8d7c001e99e5499fc914c3e3617594c7a26bdf329cb9eed8baa2",
+      "rank_4.h5": "24f7bd1d315f78500a54c3cc9dc412ef842b11902d630f675555775042723604",
+      "rank_5.h5": "a869a85d731ba5e7c0adf639371f2c025b8c054fe91f0cc521a237383d14c21c",
+      "rank_6.h5": "db0e3bc9aad59ecf97e979995da24fe0f9aff977dcb9dd9ed857c49d28bf36f4",
+      "rank_7.h5": "e565292122205b4627c28f0cbeab3129e2f6cf6aa35617ed7d3861699a8033c3",
+      "rank_8.h5": "2a2dad242e1b492cd05f7bcdd60659c66fdd139abbf99088baa2872575c23fa7",
+      "rank_9.h5": "f538620827e3e8ac9f7e37b47baeff38aed1451490219f7d64b38761d6a7c9fb",
+      "rank_10.h5": "ad5031e010529b12ecfe929c0042d86f294096a2048f58e925fc249c56bb0bbb",
+      "rank_11.h5": "e6b43c7a43b2ebe5402413ed27756d9066e388291eef076d5948625d823e6da9",
+      "rank_12.h5": "de379aaeb18877c1f7537caa78f53a6eeca040250dc723f0629923eec9bc36d8",
+      "rank_13.h5": "4424b5d085165c90240fc78604ae1d9a8659af4c02f30ba75657a1b4cc699929",
+      "rank_14.h5": "8bdc80e73c2213e2c1142437b7581de23c5a47159413f1da99804471d1bf37cd",
+      "rank_15.h5": "4bc54b411a8a5aed26fbe6cccd71c630a5ede51d970bd2d0ff603d9fd2829ce4",
+      "rank_16.h5": "214b7481598833992ce3dfc1d99068bce1a5258f76922c2f298d8113ef95f577",
+      "rank_17.h5": "60831bbf9491a0e3eec6ea7796bf74ad8d7ad8c334414c3517bf92fc9cae5d1e",
+      "rank_18.h5": "210cc90e47aa5fb153dd2366d1ffcc974f490527f6622556ee99e10577ef9818",
+      "rank_19.h5": "0e1124e483bb475122055fc5f72716f8083a5f06fef54146f3545dc9955cac7d",
+      "rank_20.h5": "2a60a0012b3c80ab5727b21529ec8679ea46f0f1add909381114756ff48aa9e4",
+      "rank_21.h5": "336d9c4368e7bdbfef3d5eb1db8add3c3dbb06a7f94a77cbb23ccd849b13e8e5",
+      "rank_22.h5": "4a782e48131f441b0e21c71a837c3f41f71e4749758a340517d017eb1acfb74d",
+      "rank_23.h5": "d003975e597dfc84c5a5a1f23cdb6d089409b4264951b763cf4d444ec02147c1",
+      "rank_24.h5": "f44b60d669632c665de4d354ca7a108152e56fc8d58398c18aaa4ab73df77b9e",
+      "rank_25.h5": "4896473877f9b5c60b4f942af0705e3c767b66d09156cbf925ea33d61451fbf5",
+      "rank_26.h5": "4efd69bd84ab9d7340222f08cae22d81f0ac6d3ed4bf1bf60d239db33789968c",
+      "rank_27.h5": "bbd5d47117d05674c595c1aa5cd19252482be6bff692fafed6e73ecc5870bcd7",
+      "rank_28.h5": "b12817b996dc1fbbc556e09d6a7a6e143124e682a60a5253d731c1a691d52830",
+      "rank_29.h5": "f26b6fe395aaddb7ae27664239ac8b7cccea844dfa5948d593dd01950077e79c",
+      "rank_30.h5": "3b97cae7b0a00fda80a496a150006a24ebf1e7b6f5a033c5059355165c12b7ac",
+      "rank_31.h5": "36a198a0d137d7c5c3e6ed90c66174aba6b0810a1f7d88b5aca10bc2486f7194",
+      "manifest.yaml": "9dc3f45af0008d16a493107acbc018d526ee317a32168978447f67c87a5f1317"
+    },
+    "history_sha256": "e1b27aea67b346c6f20f73bdf4a3932534a04f8507105900b228a649545889fe",
+    "affinity": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31
+    ],
+    "threads": {
+      "OMP_NUM_THREADS": "1",
+      "MKL_NUM_THREADS": "1",
+      "OPENBLAS_NUM_THREADS": "1"
+    },
+    "policy": {
+      "mode": "fixed",
+      "rtol": 1e-06,
+      "atol": 1e-23,
+      "protocol_id": "CALIBRATED-v2",
+      "profile": "fixed-1e-6",
+      "document": {
+        "protocol_id": "CALIBRATED-v2",
+        "norm": "Original assembled FP64 A and returned x: unpreconditioned Euclidean norm of b-Ax in original variables.",
+        "denominator": "Original RHS Euclidean norm, including for a nonzero KSP initial guess. A zero RHS uses the absolute tolerance alone.",
+        "comparison": "norm <= max(atol, eta * rhs_norm)",
+        "roundoff_slack": 0,
+        "nonlinear": "Unchanged case solver tolerances, accepted field/constraint checks, positive KSP and SNES reasons, complete fixed-step history and all expected outputs.",
+        "reference": "Audit both independent algorithms on identical original equations/window; compare complete fields/history and frozen physical checks. Self comparison is regression only.",
+        "status": "predeclared candidates; eligibility is specific to a verified case, window and profile",
+        "profiles": {
+          "lu": {
+            "mode": "lu",
+            "rtol": 1e-08,
+            "atol": 1e-23,
+            "refinements": 5
+          },
+          "fixed-1e-8": {
+            "mode": "fixed",
+            "rtol": 1e-08,
+            "atol": 1e-23
+          },
+          "inexact-1e-8": {
+            "mode": "inexact",
+            "rtol": 1e-08,
+            "atol": 1e-23
+          },
+          "fixed-1e-6": {
+            "mode": "fixed",
+            "rtol": 1e-06,
+            "atol": 1e-23
+          },
+          "inexact-1e-6": {
+            "mode": "inexact",
+            "rtol": 1e-06,
+            "atol": 1e-23
+          },
+          "fixed-1e-4": {
+            "mode": "fixed",
+            "rtol": 0.0001,
+            "atol": 1e-23
+          },
+          "inexact-1e-4": {
+            "mode": "inexact",
+            "rtol": 0.0001,
+            "atol": 1e-23
+          }
+        },
+        "forcing": {
+          "initial": 0.1,
+          "max": 0.5,
+          "gamma": 0.9,
+          "alpha": 1.5,
+          "floor": "profile rtol",
+          "safeguard": 0.1
+        },
+        "physical": "FSI_SVFSI_BENCHMARK.md; retain external inlet, outlet, mass, pressure, interface, area and RCR gates. Internal cross-tolerance differences use budgets below.",
+        "full_field_norms": "Unweighted nodal RMS of vector difference lengths and maximum vector difference length, on every saved phase in each active domain.",
+        "field_budgets": {
+          "pressure": {
+            "scale": 20,
+            "absolute": 0,
+            "relative": 0.008,
+            "unit": "Pa",
+            "basis": "10% of the 8% pressure-drop budget, also applied pointwise"
+          },
+          "flow": {
+            "scale": 5e-08,
+            "absolute": 0,
+            "relative": 0.005,
+            "unit": "m^3/s",
+            "basis": "10% of the 5% outlet-flow budget on quarter-domain peak flow"
+          },
+          "fluid_velocity": {
+            "scale": 0.0012732395447351624,
+            "absolute": 0,
+            "relative": 0.005,
+            "unit": "m/s",
+            "basis": "Peak Poiseuille centerline speed; same fractional allowance as flow"
+          },
+          "displacement": {
+            "scale": 2.5375000000000007e-06,
+            "absolute": 0,
+            "relative": 0.008,
+            "unit": "m",
+            "basis": "20 Pa Lame radial displacement, 0.5*radius*area strain"
+          },
+          "wall_velocity": {
+            "scale": 1.5943582716968204e-05,
+            "absolute": 0,
+            "relative": 0.008,
+            "unit": "m/s",
+            "basis": "Harmonic velocity scale from radial displacement at 1 Hz"
+          },
+          "area_strain": {
+            "scale": 0.0005075000000000001,
+            "absolute": 0,
+            "relative": 0.008,
+            "unit": "1",
+            "basis": "10% of the 8% Lame area-strain budget"
+          },
+          "area": {
+            "scale": 9.566149630180925e-07,
+            "absolute": 0,
+            "relative": 0.008,
+            "unit": "m^2",
+            "basis": "Quarter cylindrical interface area times Lame strain"
+          },
+          "volume": {
+            "scale": 4.783074815090462e-09,
+            "absolute": 0,
+            "relative": 0.008,
+            "unit": "m^3",
+            "basis": "Quarter cylinder volume times Lame strain"
+          },
+          "jacobian": {
+            "scale": 0.0005075000000000001,
+            "absolute": 0,
+            "relative": 0.008,
+            "unit": "1",
+            "basis": "Dimensionless change scaled by Lame area strain"
+          },
+          "force": {
+            "scale": 0.03769911184307752,
+            "absolute": 0,
+            "relative": 0.008,
+            "unit": "N",
+            "basis": "Interface area times 20 Pa"
+          },
+          "power": {
+            "scale": 6.010589080263421e-07,
+            "absolute": 0,
+            "relative": 0.008,
+            "unit": "W",
+            "basis": "Wall force times harmonic wall speed"
+          },
+          "pressure_rate": {
+            "scale": 125.66370614359172,
+            "absolute": 0,
+            "relative": 0.008,
+            "unit": "Pa/s",
+            "basis": "Harmonic pressure rate at 1 Hz"
+          }
+        },
+        "internal_observables": {
+          "outlet": 0.005,
+          "dp": 0.16,
+          "area": 4.060000000000001e-06
+        },
+        "diagnostic_history": [
+          "snes_iterations",
+          "residual"
+        ]
+      },
+      "hash": "59b169d5707a70285981a6f3f727616aca0974f8f9b23cdaa497935c734f26e8"
+    },
+    "ranks": 32,
+    "capture": "failed",
+    "log_sha256": "114e308c451727e3c39849cb928bf3ce23f88df8f9d179e001a4dcfd7fccf151",
+    "rss_peak": 1929412608,
+    "T_job": 3.0508804945275187,
+    "exit_code": 1,
+    "capture_sha256": "f772cff1b333302b8593fdfc18bedacd06d1cb876c49643bcae95bcf1841083d",
+    "raw_tar_sha256": "23dcdb04fcb0d14b56fe3a222266b135abd1812152971a07ed639552e8efb94a",
+    "rows": 22995,
+    "nnz": 888525,
+    "first_error": "RCR port bulk response failed or produced nonfinite coefficients",
+    "last_role": "setup",
+    "port": 0,
+    "response": 0,
+    "first_outer_seen": false,
+    "mumps_launched": false,
+    "slurm": "FAILED 1:0"
+  }
+}

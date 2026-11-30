@@ -1,0 +1,21 @@
+{
+  "job": "680",
+  "budget_sha256": "29f91bcafd23fbdf217c1d7653ea294f7f582e4e9fd1b9e3aaecca5f3085eb38",
+  "pair_sha256": "1c9b25e1f95a9333cb2d76c1f4aa362c58de85f3ac1b7d53415a18516b5c1538",
+  "original_binary": "3a04b86faeb97291e560207314a87c83710bd4dd19a755dbdf6ba7592f6e4eb2",
+  "library": "c31f311c8ecfe67893cc9134778742582e61dee3046c461c2bcea95fead70332",
+  "capture_sha256": "9ec970623ba1a05407294d8b9c10699fa7dedfbd3ccd236b1288c24c764a5135",
+  "script_sha256": "5b8a3f88674b1169e6df8f33327c8d7a56aa25c799f7be6070138c5bd1835765",
+  "old_count": 17020,
+  "old_true_residual": 7.082926562740061e-17,
+  "new_count": 17611,
+  "budget": 20424,
+  "initial": 5.965302081415944e-14,
+  "reported": 5.96278523779681e-17,
+  "limit": 5.965302081415944e-17,
+  "true_owner_residual": 5.962771554751193e-17,
+  "rcr_owner_norm": 1.2748928330598185e-12,
+  "native_success": true,
+  "true_owner_passed": true,
+  "assessment": "fs4_linear_passed"
+}
