@@ -1,5 +1,7 @@
 # EONSim Knowledge Log
 
+2026-11-30，两个冻结 FSI 首校正的最细层物理自由结构余量均被粗回传放大。同后平滑后做自由结构主块补偿，将 B、C 该分量从 751.75、968.05 降至 1.60e−10、6.91e−10，并分别通过完整原方程首校正。C 最佳缩放余量尚未确定。[分布式诊断与复算](../development/FSI_SCALABLE_07.md)
+
 2026-11-30，FS4 595 历史打印区间与 20 点观测对照可独立复现。[原始收据与范围](../development/FSI_SCALABLE_07.md) · [待审技术草稿](../../website/drafts/fsi-fs4-restart-receipt.md)
 
 2026-11-29，在 B416 相同的 608 行 Galerkin 矩阵上，粗解精度提高约七个数量级，500 次 FGMRES 的原矩阵残量仍约 3.68e−9。[第六阶段证据](../development/FSI_SCALABLE_06.md) · [待审草稿](../../website/drafts/fsi-tube-coarse-solve-residual.md)
