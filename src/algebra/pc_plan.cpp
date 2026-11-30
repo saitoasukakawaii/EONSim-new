@@ -417,9 +417,24 @@ PetscErrorCode profile_outer_orthogonalization(KSP ksp,PetscInt iteration) {
     PetscCall(error);
     PetscFunctionReturn(PETSC_SUCCESS);
 }
+PetscErrorCode read_profile_switch(KSP solver,PetscBool* enabled) {
+    PetscFunctionBeginUser;
+    MPI_Comm comm=PetscObjectComm(reinterpret_cast<PetscObject>(solver));
+    PetscBool value=PETSC_FALSE;
+    const auto error=PetscOptionsGetBool(nullptr,nullptr,"-pc_plan_coarse_cost_profile",&value,nullptr);
+    // The options database is process-local. Include parse errors in the vote
+    // so every parent either installs its callbacks or returns the same error.
+    const int local=error?4:(value?2:1);
+    int flags=0;
+    PetscCallMPI(MPI_Allreduce(&local,&flags,1,MPI_INT,MPI_BOR,comm));
+    PetscCheck(flags==1||flags==2,comm,PETSC_ERR_ARG_INCOMP,
+               "Measured coarse cost profiling must be a valid, uniform boolean on the KSP communicator");
+    *enabled=flags==2?PETSC_TRUE:PETSC_FALSE;
+    PetscFunctionReturn(PETSC_SUCCESS);
+}
 void measure_outer_orthogonalization(KSP solver) {
     PetscBool enabled=PETSC_FALSE;
-    EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-pc_plan_coarse_cost_profile",&enabled,nullptr));
+    EONSIM_PETSC(read_profile_switch(solver,&enabled));
     if(!enabled) return;
     PetscBool fgmres=PETSC_FALSE;
     EONSIM_PETSC(PetscObjectTypeCompare(reinterpret_cast<PetscObject>(solver),KSPFGMRES,&fgmres));
@@ -616,7 +631,7 @@ PetscErrorCode configure_measured_coarse(KSP coarse) {
     PetscCall(generation(coarse,&state));
     auto& profile=state->profile;
     if(!profile.initialized) {
-        PetscCall(PetscOptionsGetBool(nullptr,nullptr,"-pc_plan_coarse_cost_profile",&profile.enabled,nullptr));
+        PetscCall(read_profile_switch(coarse,&profile.enabled));
         profile.initialized=true;
     }
     const double check_start=profile.enabled?MPI_Wtime():0.;

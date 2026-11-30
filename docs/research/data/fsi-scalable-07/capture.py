@@ -161,7 +161,10 @@ def main():
                         'Invalid measured block equation')
                 row['solid_defect']=defect
                 if args.solid_events:
+                    sys.path.insert(0,str(HERE.parent/'fsi-scalable-08'))
+                    from solid_events import audit_events
                     row['solid_events_sha256']=digest(out/'solid-events.csv')
+                    row['solid_events']=audit_events(out/'solid-events.csv',ranks)
             row['solid_blocks']=factors
         levels={int(s.split(' level=')[1].split()[0]) for s in lines if s.startswith('mg_cycle_probe ')}
         require(set(args.levels)<=levels, 'Requested absent hierarchy level')

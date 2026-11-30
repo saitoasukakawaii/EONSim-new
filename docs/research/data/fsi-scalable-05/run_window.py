@@ -48,6 +48,7 @@ def main():
     cli.add_argument('--owner', choices=('on','off'), default='on')
     cli.add_argument('--coarse-rows', type=int, default=64)
     cli.add_argument('--mg-scale', action='store_true')
+    cli.add_argument('--solid-events',action='store_true',help='collect structural extraction, refresh, setup and apply costs')
     cli.add_argument('--solid-iterative',action='store_true',help='use GMRES(40)/GAMG for the free structure block')
     cli.add_argument('--solid-block-return',action='store_true',help='finest free structural block correction after ordinary smoothing')
     cli.add_argument('--limit', type=int, required=True, help='Process-tree wall budget in seconds')
@@ -82,8 +83,8 @@ def main():
             cli.error('single-rank GAMG Telescope requires the declared cold physics layout, fixed-1e-6 and its qualified baseline')
     if (args.prefix_pair and not args.resume_from) or (args.resume_from and args.formal):
         cli.error('a restart is a separately timed continuation; --prefix-pair requires --resume-from')
-    if args.solid_iterative and not args.solid_block_return:
-        cli.error('--solid-iterative requires --solid-block-return')
+    if (args.solid_iterative or args.solid_events) and not args.solid_block_return:
+        cli.error('solid options require --solid-block-return')
     if args.solid_block_return and not (args.pc=='pressure-mg' and args.case in ('B','C')
             and args.steps in (4,20) and args.profile=='fixed-1e-6' and args.reference
             and not args.formal and not args.resume_from and args.coarse_rows==64
@@ -239,6 +240,8 @@ def main():
                '--bind-to', 'core', *(['--report-bindings'] if check_bindings else []),
                '-n', str(ranks), *(['bash',str(HERE/'hybrid_rank.sh')] if hybrid else []), str(binary), '-case', 'case.json',
                '-partition', str(part), *recipe, *policy_flags]
+        if args.solid_events:
+            cmd+=['-rcr_bulk_monolithic_mg_profile_levels','true','-log_view',':'+str(out/'solid-events.csv')+':ascii_csv']
         if args.profile_events:
             if args.coarse_cost_profile:
                 cmd+=['-pc_plan_coarse_cost_profile','true']
@@ -291,6 +294,11 @@ def main():
             if any(v.get('solver','mumps')!=('gmres_gamg' if args.solid_iterative else 'mumps') for v in setups):
                 raise ValueError('Unexpected structural block solver')
             row['solid_blocks']=setups
+            if args.solid_events:
+                sys.path.insert(0,str(HERE.parent/'fsi-scalable-08'))
+                from solid_events import audit_events
+                row['solid_events']=audit_events(out/'solid-events.csv',ranks)
+                row['solid_events_sha256']=digest(out/'solid-events.csv')
         if args.measured_coarse:
             row['measured_coarse']=measured_receipt((out/'solve.log').read_text(),ranks,args.steps,'lu' if args.coarse_child_lu else 'jacobi')
         if args.gamg_telescope:
