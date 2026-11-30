@@ -62,6 +62,7 @@ def main():
     cli.add_argument('--compare-to',type=Path,help='baseline capture.json (required for diagnostic substitution)')
     cli.add_argument('--baseline-sha256')
     cli.add_argument('--alternative-level',type=int)
+    cli.add_argument('--solid-rtol',type=float,help='predeclared GMRES relative tolerance on the structure subproblem')
     cli.add_argument('--solid-iterative',action='store_true')
     cli.add_argument('--solid-events',action='store_true',help='collect extraction, numeric update, setup and apply PETSc events')
     cli.add_argument('--solid-block-return',action='store_true')
@@ -74,6 +75,7 @@ def main():
     require(not args.solid_block_return or (not alternative and 0 in args.levels),'Solid repair needs a separate fine-level run')
     require(alternative==(args.compare_to is not None)==(args.baseline_sha256 is not None)
             and alternative==(args.alternative_level is not None),'Incomplete diagnostic substitution declaration')
+    require(args.solid_rtol is None or (args.solid_iterative and 0<args.solid_rtol<1),'Invalid structural tolerance')
     out=args.output.resolve()
     ranks=32 if args.case=='B416' else 64
     require(os.environ.get('SLURM_JOB_ID') and len(os.sched_getaffinity(0))==ranks
@@ -125,6 +127,8 @@ def main():
         cmd.extend(['-rcr_bulk_monolithic_mg_solid_block_return','true'])
         if args.solid_iterative:
             cmd.extend(['-rcr_bulk_monolithic_mg_solid_iterative','true'])
+            if args.solid_rtol is not None:
+                cmd.extend(['-rcr_bulk_monolithic_mg_solid_rtol',str(args.solid_rtol)])
         if args.solid_events:
             cmd.extend(['-rcr_bulk_monolithic_mg_profile_levels','true','-log_view',':'+str(out/'solid-events.csv')+':ascii_csv'])
     if alternative:
@@ -156,6 +160,8 @@ def main():
             if args.solid_iterative or args.solid_events:
                 solver='gmres_gamg' if args.solid_iterative else 'mumps'
                 require(all(v.get('solver')==solver for v in factors),'Unexpected structural block solver')
+                if args.solid_rtol is not None:
+                    require(all(float(v['rtol'])==args.solid_rtol for v in factors),'Unexpected actual structural tolerance')
                 defect,=records(lines[first+1:end],'mg_solid_defect ')
                 require(all(math.isfinite(float(defect[k])) and float(defect[k])>=0 for k in ('rhs','residual')),
                         'Invalid measured block equation')

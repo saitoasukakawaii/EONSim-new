@@ -49,6 +49,7 @@ def main():
     cli.add_argument('--coarse-rows', type=int, default=64)
     cli.add_argument('--mg-scale', action='store_true')
     cli.add_argument('--solid-events',action='store_true',help='collect structural extraction, refresh, setup and apply costs')
+    cli.add_argument('--solid-rtol',type=float,help='predeclared GMRES relative tolerance on the structure subproblem')
     cli.add_argument('--solid-iterative',action='store_true',help='use GMRES(40)/GAMG for the free structure block')
     cli.add_argument('--solid-block-return',action='store_true',help='finest free structural block correction after ordinary smoothing')
     cli.add_argument('--limit', type=int, required=True, help='Process-tree wall budget in seconds')
@@ -83,6 +84,8 @@ def main():
             cli.error('single-rank GAMG Telescope requires the declared cold physics layout, fixed-1e-6 and its qualified baseline')
     if (args.prefix_pair and not args.resume_from) or (args.resume_from and args.formal):
         cli.error('a restart is a separately timed continuation; --prefix-pair requires --resume-from')
+    if args.solid_rtol is not None and (not args.solid_iterative or not 0<args.solid_rtol<1):
+        cli.error('invalid iterative structural tolerance')
     if (args.solid_iterative or args.solid_events) and not args.solid_block_return:
         cli.error('solid options require --solid-block-return')
     if args.solid_block_return and not (args.pc=='pressure-mg' and args.case in ('B','C')
@@ -220,6 +223,8 @@ def main():
                 row['preconditioner']['solid_block_return']=True
                 if args.solid_iterative:
                     recipe += [prefix+'solid_iterative','true']
+                    if args.solid_rtol is not None:
+                        recipe += [prefix+'solid_rtol',str(args.solid_rtol)]
                     row['preconditioner']['solid_solver']='gmres_gamg'
             recipe = [v for v in recipe if v not in ('-solver_report','-linear_report')]
             if args.formal:
@@ -293,6 +298,8 @@ def main():
                 raise ValueError('Missing actual free structural block setup or effective option')
             if any(v.get('solver','mumps')!=('gmres_gamg' if args.solid_iterative else 'mumps') for v in setups):
                 raise ValueError('Unexpected structural block solver')
+            if args.solid_rtol is not None and any(float(v['rtol'])!=args.solid_rtol for v in setups):
+                raise ValueError('Actual structural tolerance differs from declaration')
             row['solid_blocks']=setups
             if args.solid_events:
                 sys.path.insert(0,str(HERE.parent/'fsi-scalable-08'))

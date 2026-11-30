@@ -15,6 +15,7 @@ from refine_system import WIDE, audit, matrix, norm, read_layout, sha, vector
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument('capture', type=Path)
+    cli.add_argument('--solid-rtol',type=float,help='predeclared GMRES relative tolerance on the structure subproblem')
     cli.add_argument('--solver', choices=('mumps','gmres_gamg'), required=True)
     cli.add_argument('--build-receipt', type=Path, required=True)
     args = cli.parse_args()
@@ -43,6 +44,15 @@ def main():
             sha(Path(command[7]))!=cap['binary'] or any(cap[k]!=v for k,v in pins.items()) or
             cap['policy']!=select('CALIBRATED-v2','fixed-1e-6')):
         raise ValueError('Frozen solver, build, policy or partition identity mismatch')
+    inner_rtol = 1e-12 if args.solid_rtol is None else args.solid_rtol
+    tolerance_flag = '-rcr_bulk_monolithic_mg_solid_rtol'
+    if args.solid_rtol is not None:
+        if (args.solver!='gmres_gamg' or not 0<inner_rtol<1 or command.count(tolerance_flag)!=1 or
+                float(command[command.index(tolerance_flag)+1])!=inner_rtol or
+                any(float(block['rtol'])!=inner_rtol for block in cap['solid_blocks'])):
+            raise ValueError('Requested, launched and measured inner tolerances differ')
+    elif tolerance_flag in command or any(float(b.get('rtol',1e-12))!=1e-12 for b in cap['solid_blocks']):
+        raise ValueError('Undeclared structural tolerance')
     defect = cap['solid_defect']
     bnorm,rnorm = float(defect['rhs']),float(defect['residual'])
     if not all(math.isfinite(v) and v>=0 for v in (rnorm,bnorm)):
@@ -84,7 +94,8 @@ def main():
                    input_hashes=cap['inputs'],protocol=cap['policy'],outer=outer,original=result,
                    rhs_norm=rhs,limit=limit,physical_fields_sha256=sha(fields),scaled_subblock=cap['solid_defect'],
                    inner_valid=inner_valid,measured_inner_relative=rnorm/bnorm if bnorm else None,
-                   inner_target_met=(rnorm<=1e-12*bnorm) if args.solver=='gmres_gamg' else None,
+                   inner_rtol=inner_rtol if args.solver=='gmres_gamg' else None,
+                   inner_target_met=(rnorm<=inner_rtol*bnorm) if args.solver=='gmres_gamg' else None,
                    physical_solid_solve_entry=bnorm/left_min,solid_left_scale=left_min,
                    physical_solid_postsmooth_before_constraint_restore=norms['postsmooth']['physical_bulk_residual']['free']['solid'],
                    physical_solid_after=norms['returned']['physical_bulk_residual']['free']['solid'],

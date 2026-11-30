@@ -35,7 +35,7 @@ struct Options {
     PetscInt aggregate_nodes=12,aggregate_rows=192,max_levels=8,coarse_limit=96;
     PetscInt energy_steps=1,spectral_modes=2,pre_smooth=1,post_smooth=1,coarse_processes=1;
     PetscInt spectral_refresh_period=0,coarse_patch_overlap=0,pressure_image_modes=0,coarse_rows_per_rank=0;
-    double spectral_tolerance=.1,max_coarse_ratio=1.;
+    double spectral_tolerance=.1,max_coarse_ratio=1.,solid_rtol=1e-12;
     bool single_precision=false,report=false,field_scaling=false,fsi_candidates=false,native_fp32=false,w_cycle=false,k_cycle=false;
     bool pressure_supremizers=false,saddle_point=false,divergence_preserving=false,divergence_commuting=false;
     bool distributed_aggregation=false,adaptive_hierarchy=false,reuse_hierarchy=false;
@@ -93,7 +93,7 @@ Options options(MPI_Comm comm,const std::string& prefix) {
         *entry.second=value;
     }
     for(const auto& entry:std::vector<std::pair<const char*,double*>>{
-        {"braess_alpha",&o.smoother.braess_alpha},{"hierarchy_drift",&o.hierarchy_drift},
+        {"braess_alpha",&o.smoother.braess_alpha},{"hierarchy_drift",&o.hierarchy_drift},{"solid_rtol",&o.solid_rtol},
         {"adaptive_threshold",&o.adaptive_threshold},{"maximum_complexity",&o.maximum_complexity}})
         EONSIM_PETSC(PetscOptionsGetReal(nullptr,nullptr,(base+entry.first).c_str(),entry.second,nullptr));
     PetscBool coarse_explicit=PETSC_FALSE;
@@ -157,16 +157,17 @@ Options options(MPI_Comm comm,const std::string& prefix) {
         o.adaptive_interval>=1&&o.adaptive_interval<=1000000&&
         o.smoother.schur_iterations>=1&&o.smoother.schur_iterations<=32;
     const double real[]={o.spectral_tolerance,o.smoother.eigenvalue_ratio,o.smoother.patches.damping,o.max_coarse_ratio,
-        o.smoother.braess_alpha,o.hierarchy_drift,o.adaptive_threshold,o.maximum_complexity};
-    double min_real[8]{},max_real[8]{};
-    MPI_Allreduce(real,min_real,8,MPI_DOUBLE,MPI_MIN,comm);
-    MPI_Allreduce(real,max_real,8,MPI_DOUBLE,MPI_MAX,comm);
-    for(int i=0;i<8;++i) valid=valid&&std::isfinite(real[i])&&min_real[i]==max_real[i];
+        o.smoother.braess_alpha,o.hierarchy_drift,o.adaptive_threshold,o.maximum_complexity,o.solid_rtol};
+    constexpr int real_count=sizeof(real)/sizeof(real[0]);
+    double min_real[real_count]{},max_real[real_count]{};
+    MPI_Allreduce(real,min_real,real_count,MPI_DOUBLE,MPI_MIN,comm);
+    MPI_Allreduce(real,max_real,real_count,MPI_DOUBLE,MPI_MAX,comm);
+    for(int i=0;i<real_count;++i) valid=valid&&std::isfinite(real[i])&&min_real[i]==max_real[i];
     valid=valid&&o.spectral_tolerance>=0&&o.spectral_tolerance<=1&&
         o.smoother.eigenvalue_ratio>0&&o.smoother.eigenvalue_ratio<1&&
         o.max_coarse_ratio>0&&o.max_coarse_ratio<=1&&o.smoother.braess_alpha>0&&
         o.hierarchy_drift>0&&o.hierarchy_drift<=1&&o.adaptive_threshold>0&&
-        o.maximum_complexity>=1.;
+        o.maximum_complexity>=1.&&o.solid_rtol>0.&&o.solid_rtol<1.;
     check(comm,valid,"inconsistent or out-of-range hierarchy options");
     return o;
 }
@@ -1576,7 +1577,7 @@ struct Hierarchy {
                 EONSIM_PETSC(KSPSetPCSide(inner,PC_RIGHT));
                 EONSIM_PETSC(KSPSetNormType(inner,KSP_NORM_UNPRECONDITIONED));
                 EONSIM_PETSC(KSPGMRESSetRestart(inner,40));
-                EONSIM_PETSC(KSPSetTolerances(inner,1e-12,0.,PETSC_DEFAULT,200));
+                EONSIM_PETSC(KSPSetTolerances(inner,configuration.solid_rtol,0.,PETSC_DEFAULT,200));
                 EONSIM_PETSC(PCSetType(pc,PCGAMG));
                 EONSIM_PETSC(PCGAMGSetType(pc,PCGAMGAGG));
             } else {
@@ -1590,8 +1591,14 @@ struct Hierarchy {
         EONSIM_PETSC(profile_fsi_operation(fine.solid_setup_event,[&]{return KSPSetUp(fine.solid_solver.get());}));
         MatInfo info{};
         EONSIM_PETSC(MatGetInfo(fine.solid_matrix.get(),MAT_GLOBAL_SUM,&info));
-        EONSIM_PETSC(PetscPrintf(comm,"mg_solid_block rows=%" PetscInt_FMT " nnz=%.0f solver=%s\n",
-            rows,info.nz_used,configuration.solid_iterative?"gmres_gamg":"mumps"));
+        if(configuration.solid_iterative) {
+            PetscReal rtol=0.;
+            EONSIM_PETSC(KSPGetTolerances(fine.solid_solver.get(),&rtol,nullptr,nullptr,nullptr));
+            EONSIM_PETSC(PetscPrintf(comm,"mg_solid_block rows=%" PetscInt_FMT " nnz=%.0f solver=gmres_gamg rtol=%.17g\n",
+                rows,info.nz_used,double(rtol)));
+        } else {
+            EONSIM_PETSC(PetscPrintf(comm,"mg_solid_block rows=%" PetscInt_FMT " nnz=%.0f solver=mumps\n",rows,info.nz_used));
+        }
     }
     PetscErrorCode solid_return(Vec rhs,Vec solution,bool& valid,bool capture) {
         PetscFunctionBeginUser;
@@ -1603,26 +1610,30 @@ struct Hierarchy {
         const auto error=profile_fsi_operation(fine.solid_apply_event,[&]{
             return KSPSolve(fine.solid_solver.get(),block,fine.solid_delta.get());
         });
-        if(!error&&capture) {
+        KSPConvergedReason reason=KSP_CONVERGED_ITERATING;
+        PCFailedReason failure=PC_NOERROR;
+        if(!error) {
+            PC pc=nullptr;
+            PetscCall(KSPGetConvergedReason(fine.solid_solver.get(),&reason));
+            PetscCall(KSPGetPC(fine.solid_solver.get(),&pc));
+            PetscCall(PCGetFailedReason(pc,&failure));
+        }
+        if(!error&&(capture||reason<=0||failure!=PC_NOERROR)) {
             PetscOwner<Vec,VecDestroy> defect;
             PetscCall(VecDuplicate(block,defect.put()));
             PetscCall(MatMult(fine.solid_matrix.get(),fine.solid_delta.get(),defect.get()));
             PetscCall(VecAYPX(defect.get(),-1.,block));
             PetscReal bnorm=0.,rnorm=0.;
             PetscInt its=0;
-            KSPConvergedReason inner_reason;
             PetscCall(VecNorm(block,NORM_2,&bnorm));
             PetscCall(VecNorm(defect.get(),NORM_2,&rnorm));
             PetscCall(KSPGetIterationNumber(fine.solid_solver.get(),&its));
-            PetscCall(KSPGetConvergedReason(fine.solid_solver.get(),&inner_reason));
-            PetscCall(PetscPrintf(comm,"mg_solid_defect rhs=%.17g residual=%.17g its=%" PetscInt_FMT
-                " reason=%d\n",double(bnorm),double(rnorm),its,int(inner_reason)));
+            PetscCall(PetscPrintf(comm,"%s rhs=%.17g residual=%.17g its=%" PetscInt_FMT
+                " reason=%d pc_failure=%d\n",capture?"mg_solid_defect":"mg_solid_failure",
+                double(bnorm),double(rnorm),its,int(reason),int(failure)));
         }
         PetscCall(VecRestoreSubVector(fine.residual.get(),fine.solid_rows.get(),&block));
         PetscCall(error);
-        KSPConvergedReason reason; PC pc=nullptr; PCFailedReason failure;
-        PetscCall(KSPGetConvergedReason(fine.solid_solver.get(),&reason));
-        PetscCall(KSPGetPC(fine.solid_solver.get(),&pc)); PetscCall(PCGetFailedReason(pc,&failure));
         if(reason<=0||failure!=PC_NOERROR) {
             valid=false;
             PetscFunctionReturn(PETSC_SUCCESS);

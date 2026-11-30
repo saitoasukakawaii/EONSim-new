@@ -64,21 +64,25 @@ def main():
     mode=cli.add_mutually_exclusive_group(required=True)
     mode.add_argument('--solver',choices=('mumps','gmres_gamg'))
     mode.add_argument('--setup-from',type=Path,help='failed capture.json from the same build and frozen layout')
+    cli.add_argument('--solid-rtol',type=float,help='predeclared GMRES relative tolerance on the structure subproblem')
     cli.add_argument('--capture-script',type=Path)
     cli.add_argument('--gate-script',type=Path)
     args=cli.parse_args()
+    if args.solid_rtol is not None and (args.solver!='gmres_gamg' or not 0<args.solid_rtol<1):
+        cli.error('a structural tolerance requires the iterative arm and a value between zero and one')
     if args.setup_from:
         diagnose(args)
         return
     if not args.capture_script or not args.gate_script:
         cli.error('the frozen arm requires both exact capture and analysis scripts')
     opts=['--levels','0','--solid-block-return','--solid-events']
+    tolerance=[] if args.solid_rtol is None else ['--solid-rtol',str(args.solid_rtol)]
     if args.solver=='gmres_gamg':
         opts.append('--solid-iterative')
     subprocess.run([sys.executable,'-B',str(args.capture_script),args.case,str(args.build_receipt),
-                    str(args.output),*opts],check=True)
+                    str(args.output),*opts,*tolerance],check=True)
     subprocess.run([sys.executable,'-B',str(args.gate_script),str(args.output/'capture.json'),
-                    '--solver',args.solver,'--build-receipt',str(args.build_receipt)],check=True)
+                    '--solver',args.solver,'--build-receipt',str(args.build_receipt),*tolerance],check=True)
 
 
 if __name__=='__main__':
