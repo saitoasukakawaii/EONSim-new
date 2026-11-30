@@ -728,6 +728,23 @@ void verify_solid_return(MPI_Comm comm,bool iterative,bool scaling) {
 
 void run(MPI_Comm comm) {
     int size=0; MPI_Comm_size(comm,&size); check(comm,size==1||size==2||size==4,"Expected 1, 2 or 4 ranks");
+    PetscBool invalid_rtol=PETSC_FALSE;
+    EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-mgverify_solid_invalid_rtol",&invalid_rtol,nullptr));
+    if(invalid_rtol) {
+        int rank=0; MPI_Comm_rank(comm,&rank);
+        EONSIM_PETSC(PetscOptionsSetValue(nullptr,"-solid_return_test_monolithic_mg_solid_rtol",
+            rank==size-1?"invalid_rtol":"0.001"));
+        EONSIM_PETSC(PetscPushErrorHandler(PetscReturnErrorHandler,nullptr));
+        bool rejected=false;
+        try {verify_solid_return(comm,true,false);}
+        catch(const std::runtime_error& error) {
+            rejected=std::string(error.what()).find("inconsistent or out-of-range hierarchy options")!=std::string::npos;
+        }
+        EONSIM_PETSC(PetscPopErrorHandler());
+        check(comm,rejected,"Invalid rank-local structural tolerance did not fail on every participant");
+        EONSIM_PETSC(PetscPrintf(comm,"Invalid structural tolerance rejected on all %d ranks\n",size));
+        return;
+    }
     PetscBool solid_only=PETSC_FALSE;
     EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-mgverify_solid_return_only",&solid_only,nullptr));
     if(solid_only) {

@@ -93,9 +93,12 @@ Options options(MPI_Comm comm,const std::string& prefix) {
         *entry.second=value;
     }
     for(const auto& entry:std::vector<std::pair<const char*,double*>>{
-        {"braess_alpha",&o.smoother.braess_alpha},{"hierarchy_drift",&o.hierarchy_drift},{"solid_rtol",&o.solid_rtol},
+        {"braess_alpha",&o.smoother.braess_alpha},{"hierarchy_drift",&o.hierarchy_drift},
         {"adaptive_threshold",&o.adaptive_threshold},{"maximum_complexity",&o.maximum_complexity}})
         EONSIM_PETSC(PetscOptionsGetReal(nullptr,nullptr,(base+entry.first).c_str(),entry.second,nullptr));
+    // Preserve collective configuration when one process cannot parse its local option.
+    if(PetscOptionsGetReal(nullptr,nullptr,(base+"solid_rtol").c_str(),&o.solid_rtol,nullptr))
+        o.solid_rtol=-1.;
     PetscBool coarse_explicit=PETSC_FALSE;
     EONSIM_PETSC(PetscOptionsHasName(nullptr,nullptr,(base+"coarse_processes").c_str(),&coarse_explicit));
     if(!coarse_explicit&&(o.saddle_point||o.distributed_aggregation)) o.coarse_processes=0;
@@ -1618,7 +1621,8 @@ struct Hierarchy {
             PetscCall(KSPGetPC(fine.solid_solver.get(),&pc));
             PetscCall(PCGetFailedReason(pc,&failure));
         }
-        if(!error&&(capture||reason<=0||failure!=PC_NOERROR)) {
+        // Distributed defect measurements follow a uniform probe or the outer-visible KSP reason.
+        if(!error&&(capture||reason<=0)) {
             PetscOwner<Vec,VecDestroy> defect;
             PetscCall(VecDuplicate(block,defect.put()));
             PetscCall(MatMult(fine.solid_matrix.get(),fine.solid_delta.get(),defect.get()));
