@@ -1,5 +1,7 @@
 # EONSim Codex Development Progress
 
+2026-11-30，FSI-SCALABLE-07 已修复 FS4 主收据的拒收路径，并实现新构建正式计时入口及原分区 MG 层级采样。[当前实测范围](FSI_SCALABLE_07.md)
+
 终版 2a1080607 修正长期复用工作区内显式同值 PETSc 选项的优先级，并通过 1/2/4 MPI，以及 B4/B20、C4/C20 的新构建独立 LU 对照。各轮正式样本与历史 C224 绑定其实际编译提交。[第六阶段报告](FSI_SCALABLE_06.md)
 
 2026-11-29，FSI-SCALABLE-06 从 #85 开始。B416 同一粗矩阵的精确子解未恢复外层收敛；新的 GAMG 实测 owner 路径已进行 1/2/4 MPI 定向验证。[第六阶段证据](FSI_SCALABLE_06.md)

@@ -1,5 +1,7 @@
 # EONSim Knowledge Log
 
+2026-11-30，FS4 595 历史打印区间与 20 点观测对照可独立复现。[原始收据与范围](../development/FSI_SCALABLE_07.md) · [待审技术草稿](../../website/drafts/fsi-fs4-restart-receipt.md)
+
 2026-11-29，在 B416 相同的 608 行 Galerkin 矩阵上，粗解精度提高约七个数量级，500 次 FGMRES 的原矩阵残量仍约 3.68e−9。[第六阶段证据](../development/FSI_SCALABLE_06.md) · [待审草稿](../../website/drafts/fsi-tube-coarse-solve-residual.md)
 
 2026-11-29，C 管第六、第七周期的基频响应与界面节点位移表明，独立直接法与固定 FGMRES 均在冻结的流量、面积、压力和界面位移尺度上达到 1e-3。界面位移另从有量纲最大差与静态半径变化复算。[双路线七周期测量](../development/FSI_SCALABLE_05.md#c-的连续时间轨迹)
