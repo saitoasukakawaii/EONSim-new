@@ -8,8 +8,11 @@ from statistics import median
 
 
 def digest(path):
+    h = hashlib.sha256()
     with path.open('rb') as stream:
-        return hashlib.file_digest(stream,'sha256').hexdigest()
+        for chunk in iter(lambda:stream.read(1024*1024),b''):
+            h.update(chunk)
+    return h.hexdigest()
 
 
 def main():
@@ -55,13 +58,15 @@ def main():
                 any(not 0<=item['rms']<=item['limit'] or not 0<=item['maximum']<=item['limit'] for item in gates)):
             raise ValueError('Incomplete five-phase eleven-field comparison')
         keys = ('T_prepare','T_job','T_total','rss_peak','total_active_rank_hours','total_allocated_core_hours')
-        if (any(x[k]!=run[k] or not math.isfinite(x[k]) or x[k]<=0 for k in keys) or
+        prepare_rss=x['partition_preparation']['rss_peak']
+        if (not math.isfinite(prepare_rss) or prepare_rss<=0 or prepare_rss!=run['prepare_rss_peak'] or
+                any(x[k]!=run[k] or not math.isfinite(x[k]) or x[k]<=0 for k in keys) or
                 x['T_total']!=x['T_job']+x['T_prepare'] or linear['corrections']!=run['newton'] or
                 linear['ksp_iterations']!=run['ksp']):
             raise ValueError('Raw time, memory or iterations differ from summary')
         rows.append(dict(group=group,child_pc=spec['child_pc'],window_sha256=run['window_sha256'],
                          **{k:x[k] for k in keys},newton=run['newton'],ksp=run['ksp'],
-                         max_original_ratio=linear['max_ratio'],prepare_rss_peak=run['prepare_rss_peak'],
+                         max_original_ratio=linear['max_ratio'],prepare_rss_peak=prepare_rss,
                          max_field_budget_ratio=max(i['maximum']/i['limit'] for i in gates),
                          qualification=x['qualification']))
         if group:
