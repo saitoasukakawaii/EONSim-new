@@ -39,7 +39,7 @@ def pinned(spec):
 
 
 def git(root, *args):
-    return subprocess.check_output(['git', '-C', str(root), *args], text=True).strip()
+    return subprocess.check_output(['git', *args], cwd=root, text=True).strip()
 
 
 def partition(folder, index):
