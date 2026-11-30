@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdio>
 #include <limits>
 #include <fstream>
 #include <iomanip>
@@ -452,19 +453,26 @@ struct CoarseGeneration {
 };
 constexpr auto generation_key="EONSimMeasuredCoarseGeneration";
 
-PetscErrorCode write_profile(const CoarseProfile& p) {
-    PetscFunctionBeginUser;
+bool write_profile(const CoarseProfile& p) {
     std::ofstream file("coarse-cost-rank"+std::to_string(p.rank)+".tsv",std::ios::app);
     file<<std::setprecision(17)<<p.field<<'\t'<<p.generation<<'\t'<<p.rank<<'\t'<<p.local_rows
         <<'\t'<<p.checks<<'\t'<<p.local_check<<'\t'<<p.check_mpi<<'\t'<<p.returns
         <<'\t'<<p.return_mpi<<'\t'<<p.parent_time<<'\t'<<p.child_calls<<'\t'<<p.child_time<<'\t'<<int(p.wrapped)<<'\n';
     file.close();
-    PetscCheck(file.good(),PETSC_COMM_SELF,PETSC_ERR_FILE_WRITE,"Cannot save coarse cost profile");
-    PetscFunctionReturn(PETSC_SUCCESS);
+    if(!file.good()) {
+        std::fprintf(stderr,"coarse_profile_write_failed field=%s generation=%d rank=%d\n",p.field,p.generation,p.rank);
+        return false;
+    }
+    return true;
 }
 PetscErrorCode begin_profile(KSP ksp,Mat matrix,CoarseProfile& p) {
     PetscFunctionBeginUser;
-    if(p.generation) PetscCall(write_profile(p));
+    MPI_Comm comm=PetscObjectComm(reinterpret_cast<PetscObject>(ksp));
+    const int failed=p.generation && !write_profile(p);
+    p.generation=0; // A partial append cannot be retried safely.
+    int any_failed=0;
+    PetscCallMPI(MPI_Allreduce(&failed,&any_failed,1,MPI_INT,MPI_MAX,comm));
+    PetscCheck(!any_failed,comm,PETSC_ERR_FILE_WRITE,"Cannot save the preceding coarse cost generation");
     p=CoarseProfile{};
     p.initialized=true; p.enabled=PETSC_TRUE;
     const char* prefix=nullptr;
@@ -491,7 +499,9 @@ PetscErrorCode start_profile(KSP,Vec,Vec,void* context) {
 PetscErrorCode destroy_generation(void* ptr) {
     auto& p=static_cast<CoarseGeneration*>(ptr)->profile;
     PetscFunctionBeginUser;
-    if(p.enabled&&p.generation) PetscCall(write_profile(p));
+    // Object destruction can occur at different points on participating ranks.
+    // Its rank-local marker and generation inventory are checked by audit_cost.
+    if(p.enabled&&p.generation) (void)write_profile(p);
     PetscCall(PetscFree(ptr));
     PetscFunctionReturn(PETSC_SUCCESS);
 }

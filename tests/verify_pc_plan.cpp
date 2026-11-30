@@ -8,6 +8,7 @@
 #include "eonsim/reduced_layout.hpp"
 #include <cmath>
 #include <iostream>
+#include <filesystem>
 #include <limits>
 #include <map>
 #include <numeric>
@@ -65,6 +66,38 @@ void solve_exact(MPI_Comm comm,KSP solver,Mat matrix,const char* label) {
     check(comm,good,
           "Block solve changed the exact solution or failed the true residual check");
 }
+void verify_profile_write_failure(MPI_Comm comm,int rank,int size,bool final_write) {
+    check(comm,size>=2,"Profile I/O test requires multiple ranks");
+    ScopedOptions options;
+    options.set("-pc_plan_coarse_cost_profile","true");
+    const std::filesystem::path target="coarse-cost-rank"+std::to_string(rank)+".tsv";
+    check(comm,!std::filesystem::exists(target),"Run the profile I/O fixture in a new directory");
+    std::error_code ec;
+    if(rank==size-1) std::filesystem::create_directory(target,ec);
+    check(comm,!ec,"Cannot prepare the single failing profile target");
+    PetscOwner<Mat,MatDestroy> a;
+    PetscOwner<KSP,KSPDestroy> ksp;
+    EONSIM_PETSC(MatCreateAIJ(comm,1,1,size,size,1,nullptr,0,nullptr,a.put()));
+    EONSIM_PETSC(MatSetValue(a.get(),rank,rank,2.,INSERT_VALUES));
+    EONSIM_PETSC(MatAssemblyBegin(a.get(),MAT_FINAL_ASSEMBLY));
+    EONSIM_PETSC(MatAssemblyEnd(a.get(),MAT_FINAL_ASSEMBLY));
+    EONSIM_PETSC(KSPCreate(comm,ksp.put()));
+    EONSIM_PETSC(KSPSetOptionsPrefix(ksp.get(),"profile_io_"));
+    EONSIM_PETSC(KSPSetOperators(ksp.get(),a.get(),a.get()));
+    EONSIM_PETSC(configure_measured_coarse(ksp.get()));
+    if(!final_write) {
+        EONSIM_PETSC(MatScale(a.get(),2.));
+        EONSIM_PETSC(PetscPushErrorHandler(PetscReturnErrorHandler,nullptr));
+        const auto status=configure_measured_coarse(ksp.get());
+        EONSIM_PETSC(PetscPopErrorHandler());
+        check(comm,status==PETSC_ERR_FILE_WRITE,"Profile generation write failure did not reach all parent ranks");
+    }
+    EONSIM_PETSC(KSPDestroy(ksp.put()));
+    check(comm,rank==size-1 ? std::filesystem::is_directory(target) : std::filesystem::is_regular_file(target),
+          "Expected exactly the last rank's write to fail");
+    EONSIM_PETSC(PetscPrintf(comm,"profile_io_test phase=%s ranks=%d joined=1\n",final_write?"destruction":"generation",size));
+}
+
 void verify_measured_coarse(MPI_Comm comm,int rank,int size) {
     PetscOwner<KSP,KSPDestroy> solver;
     EONSIM_PETSC(KSPCreate(comm,solver.put()));
@@ -1144,6 +1177,13 @@ void verify_coordinate_coarse_spaces(MPI_Comm comm) {
 void run(MPI_Comm comm) {
     int rank,size; MPI_Comm_rank(comm,&rank); MPI_Comm_size(comm,&size);
     check(comm,size==1||size==2||size==4,"Expected 1/2/4 ranks");
+    PetscBool io_change=PETSC_FALSE,io_final=PETSC_FALSE;
+    EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-pc_test_profile_io_change",&io_change,nullptr));
+    EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-pc_test_profile_io_final",&io_final,nullptr));
+    if(io_change||io_final) {
+        verify_profile_write_failure(comm,rank,size,io_final);
+        return;
+    }
     verify_measured_coarse(comm,rank,size);
     verify_measured_options(comm,size);
     // G0A's nonsymmetric 5x5 oracle: W != K, nonzero lifting and shared alias.

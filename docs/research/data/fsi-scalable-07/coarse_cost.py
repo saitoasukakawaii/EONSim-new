@@ -1,7 +1,7 @@
 """Audit the measured coarse profile. Durations may overlap and are reported separately."""
 import csv
 import math
-from collections import defaultdict
+from collections import Counter, defaultdict
 import statistics
 from pathlib import Path
 import sys
@@ -12,6 +12,12 @@ from physics_telescope import COARSE_FIELDS
 
 def audit_cost(folder,ranks,outer_iterations):
     from paired_tube import digest
+    from tube_protocol import records
+    log=(folder/'solve.log').read_text().splitlines()
+    if any('coarse_profile_write_failed ' in line for line in log):
+        raise ValueError('Rank-local coarse cost profile write failed')
+    generations=Counter(row['prefix'] for row in records(log,'physics_coarse ')
+                        if row.get('policy')=='measured_single_owner')
     keys=('checks','local_check','check_mpi','returns','return_mpi','parent_time','child_calls','child_time')
     data=defaultdict(dict)
     hashes={}
@@ -47,8 +53,9 @@ def audit_cost(folder,ranks,outer_iterations):
             for count,seconds in outer.values()):
         raise ValueError('True outer FGMRES orthogonalization events differ from the correction history')
     results={}
-    if {field for field,gen in data}!=set(COARSE_FIELDS):
-        raise ValueError('Missing coarse field')
+    expected={(field,gen) for field,count in generations.items() for gen in range(1,count+1)}
+    if set(generations)!=set(COARSE_FIELDS) or set(data)!=expected:
+        raise ValueError('Coarse cost generations differ from the live decisions')
     for (field,gen),by_rank in data.items():
         base='Measured-'+field+str(gen)
         if set(by_rank)!=set(range(ranks)) or events[base+'-parent']!=set(range(ranks)):
