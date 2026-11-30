@@ -1,0 +1,65 @@
+"""Audit the measured coarse profile. Durations may overlap and are reported separately."""
+import csv
+import math
+from collections import defaultdict
+import statistics
+from pathlib import Path
+import sys
+
+sys.path.insert(0,str(Path(__file__).resolve().parent.parent/'fsi-scalable-05'))
+from physics_telescope import COARSE_FIELDS
+
+
+def audit_cost(folder,ranks):
+    from paired_tube import digest
+    keys=('checks','local_check','check_mpi','returns','return_mpi','parent_time','child_calls','child_time')
+    data=defaultdict(dict)
+    hashes={}
+    for rank in range(ranks):
+        path=folder/f'coarse-cost-rank{rank}.tsv'
+        hashes[path.name]=digest(path)
+        for words in csv.reader(path.read_text().splitlines(),delimiter='\t'):
+            field,gen,owner,rows=words[:4]
+            if field not in COARSE_FIELDS or int(owner)!=rank or int(rows)<0 or len(words)!=13 or words[-1] not in ('0','1'):
+                raise ValueError('Unexpected coarse cost field/ownership')
+            key=(field,int(gen))
+            if rank in data[key]:
+                raise ValueError('Duplicate rank/generation record')
+            values=list(map(float,words[4:12]))
+            if any(not math.isfinite(v) or v<0 for v in values):
+                raise ValueError('Invalid coarse timer or call count')
+            data[key][rank]=dict(zip(keys,values),rows=int(rows),wrapped=int(words[-1]))
+    events=defaultdict(set)
+    child_work=defaultdict(set)
+    with (folder/'events.csv').open() as stream:
+        for row in csv.DictReader(stream):
+            name=row['Stage Name']
+            if name.startswith('Measured-') and row['Event Name']=='summary':
+                events[name].add(int(row['Rank']))
+            if name.startswith('Measured-') and name.endswith('-child') and row['Event Name']!='summary' and float(row['Count'])>0:
+                child_work[name].add(int(row['Rank']))
+    results={}
+    if {field for field,gen in data}!=set(COARSE_FIELDS):
+        raise ValueError('Missing coarse field')
+    for (field,gen),by_rank in data.items():
+        base='Measured-'+field+str(gen)
+        if set(by_rank)!=set(range(ranks)) or events[base+'-parent']!=set(range(ranks)):
+            raise ValueError('Missing rank-wise coarse timers or parent PETSc stage')
+        checks={r['checks'] for r in by_rank.values()}
+        returns={r['returns'] for r in by_rank.values()}
+        child=sum(r['child_calls'] for r in by_rank.values())
+        if len(checks)!=1 or len(returns)!=1 or min(checks)<1 :
+            raise ValueError('Inconsistent measured parent/child counts')
+        wrapped={r['wrapped'] for r in by_rank.values()}
+        owners={rank for rank,r in by_rank.items() if r['child_calls']}
+        if len(wrapped)!=1 or child!=(next(iter(returns)) if wrapped=={1} else 0):
+            raise ValueError('Coarse return counts disagree with retain/reduce decision')
+        if child and (len(owners)!=1 or owners!=child_work[base+'-child']):
+            raise ValueError('Missing active child PETSc stage')
+        results[base]={key:dict(minimum=min(vals),maximum=max(vals),median=statistics.median(vals))
+                       for key in keys for vals in [[r[key] for r in by_rank.values()]]}
+        results[base]['decision']='reduce' if wrapped=={1} else 'retain'
+        results[base]['owners']=[k for k,r in by_rank.items() if r['rows']]
+        results[base]['active_children']=[k for k,r in by_rank.items() if r['child_calls']]
+    return dict(raw_sha256=hashes,stages=results,
+                interpretation='MPI times include waiting. Parent/child PETSc events are not additive.')

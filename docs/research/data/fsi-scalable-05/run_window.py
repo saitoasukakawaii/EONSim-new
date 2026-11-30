@@ -37,6 +37,7 @@ def main():
     cli.add_argument('--resume-from',type=Path,help='continue the selected profile from its own qualified window')
     cli.add_argument('--prefix-pair',type=Path,help='independent iterative partner required for a direct prefix')
     cli.add_argument('--sample-rank-zero',action='store_true',help='sample user CPU stacks in rank zero at 49 Hz for the diagnostic')
+    cli.add_argument('--coarse-cost-profile',action='store_true',help='separate measured 128x1 per-rank/generation costs')
     cli.add_argument('--profile-events',action='store_true',help='separate qualified C20 diagnostic with rank-wise PETSc event counters')
     cli.add_argument('--formal', action='store_true', help='omit componentwise and line-search diagnostics')
     cli.add_argument('--pc', choices=('physics','pressure-mg'), default='physics')
@@ -52,7 +53,9 @@ def main():
     args = cli.parse_args()
     if args.sample_rank_zero and not args.profile_events:
         cli.error('rank-zero sampling requires the separate event profile')
-    if args.profile_events and (args.case!='C' or args.steps!=20 or args.profile!='fixed-1e-6'
+    if args.coarse_cost_profile and not (args.profile_events and args.measured_coarse and args.c_layout=='128x1'):
+        cli.error('coarse cost profiling requires measured-coarse, --profile-events and the 128x1 layout')
+    if args.profile_events and (args.case!='C' or args.steps not in ((4,20) if args.coarse_cost_profile else (20,)) or args.profile!='fixed-1e-6'
             or args.pc!='physics' or args.formal or args.resume_from or not args.reference):
         cli.error('event profiling uses a separate cold C20 physics window and its existing independent reference')
     if args.startup_period and (args.case!='B' or args.steps not in (32,64,128) or args.profile not in ('lu','fixed-1e-6')
@@ -216,6 +219,8 @@ def main():
                '-n', str(ranks), *(['bash',str(HERE/'hybrid_rank.sh')] if hybrid else []), str(binary), '-case', 'case.json',
                '-partition', str(part), *recipe, *policy_flags]
         if args.profile_events:
+            if args.coarse_cost_profile:
+                cmd+=['-pc_plan_coarse_cost_profile','true']
             if args.sample_rank_zero:
                 index=cmd.index(str(binary))
                 cmd[index:index]=['bash',str(HERE.parent/'fsi-scalable-06'/'sample_rank.sh'),str(out/'rank0.perf')]
@@ -310,11 +315,15 @@ def main():
         if args.profile_events:
             import csv
             with (out/'events.csv').open() as f:
-                events=list(csv.DictReader(f))
-            if not events or {int(r['Rank']) for r in events if r.get('Rank','').isdigit()}!=set(range(ranks)):
+                event_ranks={int(r['Rank']) for r in csv.DictReader(f) if r.get('Rank','').isdigit()}
+            if event_ranks!=set(range(ranks)):
                 raise ValueError('Incomplete rank-wise PETSc event data')
             row['event_profile']=dict(file='events.csv',sha256=digest(out/'events.csv'),
                 interpretation='Inclusive per-event statistics. Times and reductions may be nested.')
+            if args.coarse_cost_profile:
+                sys.path.insert(0,str(HERE.parent/'fsi-scalable-07'))
+                from coarse_cost import audit_cost
+                row['coarse_cost']=audit_cost(out,ranks)
             if args.sample_rank_zero:
                 perf=out/'rank0.perf'
                 if not perf.is_file() or not perf.stat().st_size:

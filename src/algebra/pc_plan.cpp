@@ -9,6 +9,9 @@
 #include <array>
 #include <cmath>
 #include <limits>
+#include <fstream>
+#include <iomanip>
+#include <map>
 #include <memory>
 #include <numeric>
 #include <set>
@@ -403,7 +406,17 @@ bool diagonal_preconditioner(MPI_Comm comm,Mat matrix) {
 // The GAMG hierarchy can be replaced when a field block is set up again.
 // Query its live coarse KSP after setup and key the decision to that KSP's
 // operator, nonzero pattern and numeric generation on every owning rank.
+struct CoarseProfile {
+    PetscBool enabled=PETSC_FALSE;
+    bool initialized=false,wrapped=false;
+    int generation=0,rank=-1;
+    char field[128]{};
+    PetscLogStage parent_stage=-1,child_stage=-1;
+    PetscInt checks=0,returns=0,child_calls=0,local_rows=0;
+    double local_check=0.,check_mpi=0.,return_mpi=0.,parent_time=0.,child_time=0.,start=0.;
+};
 struct CoarseGeneration {
+    CoarseProfile profile;
     PetscObjectId matrix=0,pc_id=0,pmat=0;
     PetscObjectState graph=-1,values=-1;
     PetscInt calls=0,budget=-1,verified_pairs=0,retained_calls=0,child_returns=0;
@@ -412,8 +425,48 @@ struct CoarseGeneration {
 };
 constexpr auto generation_key="EONSimMeasuredCoarseGeneration";
 
+PetscErrorCode write_profile(const CoarseProfile& p) {
+    PetscFunctionBeginUser;
+    std::ofstream file("coarse-cost-rank"+std::to_string(p.rank)+".tsv",std::ios::app);
+    file<<std::setprecision(17)<<p.field<<'\t'<<p.generation<<'\t'<<p.rank<<'\t'<<p.local_rows
+        <<'\t'<<p.checks<<'\t'<<p.local_check<<'\t'<<p.check_mpi<<'\t'<<p.returns
+        <<'\t'<<p.return_mpi<<'\t'<<p.parent_time<<'\t'<<p.child_calls<<'\t'<<p.child_time<<'\t'<<int(p.wrapped)<<'\n';
+    file.close();
+    PetscCheck(file.good(),PETSC_COMM_SELF,PETSC_ERR_FILE_WRITE,"Cannot save coarse cost profile");
+    PetscFunctionReturn(PETSC_SUCCESS);
+}
+PetscErrorCode begin_profile(KSP ksp,Mat matrix,CoarseProfile& p) {
+    PetscFunctionBeginUser;
+    if(p.generation) PetscCall(write_profile(p));
+    p=CoarseProfile{};
+    p.initialized=true; p.enabled=PETSC_TRUE;
+    const char* prefix=nullptr;
+    PetscCall(KSPGetOptionsPrefix(ksp,&prefix));
+    PetscCall(PetscStrncpy(p.field,prefix?prefix:"unnamed",sizeof(p.field)));
+    static std::map<std::string,int> generations;
+    p.generation=++generations[p.field];
+    PetscCallMPI(MPI_Comm_rank(PETSC_COMM_WORLD,&p.rank));
+    PetscCall(MatGetLocalSize(matrix,&p.local_rows,nullptr));
+    const auto base=std::string("Measured-")+p.field+std::to_string(p.generation);
+    PetscCall(PetscLogStageRegister((base+"-parent").c_str(),&p.parent_stage));
+    PetscCall(PetscLogStageRegister((base+"-child").c_str(),&p.child_stage));
+    PetscFunctionReturn(PETSC_SUCCESS);
+}
+PetscErrorCode start_profile(KSP,Vec,Vec,void* context) {
+    PetscFunctionBeginUser;
+    auto& state=*static_cast<CoarseGeneration*>(context);
+    auto* parent=state.reporting_parent;
+    auto& p=parent?parent->profile:state.profile;
+    PetscCall(PetscLogStagePush(parent?p.child_stage:p.parent_stage));
+    state.profile.start=MPI_Wtime();
+    PetscFunctionReturn(PETSC_SUCCESS);
+}
 PetscErrorCode destroy_generation(void* ptr) {
-    return PetscFree(ptr);
+    auto& p=static_cast<CoarseGeneration*>(ptr)->profile;
+    PetscFunctionBeginUser;
+    if(p.enabled&&p.generation) PetscCall(write_profile(p));
+    PetscCall(PetscFree(ptr));
+    PetscFunctionReturn(PETSC_SUCCESS);
 }
 PetscErrorCode generation(KSP ksp,CoarseGeneration** result) {
     PetscFunctionBeginUser;
@@ -439,6 +492,13 @@ PetscErrorCode record_coarse_call(KSP ksp,Vec,Vec,void* context) {
     PetscFunctionBeginUser;
     auto& state=*static_cast<CoarseGeneration*>(context);
     ++state.calls;
+    CoarseProfile& profile=state.reporting_parent?state.reporting_parent->profile:state.profile;
+    if(profile.enabled) {
+        const double elapsed=MPI_Wtime()-state.profile.start;
+        if(state.reporting_parent) { ++profile.child_calls; profile.child_time+=elapsed; }
+        else { ++profile.returns; profile.parent_time+=elapsed; }
+        PetscCall(PetscLogStagePop());
+    }
     if(state.reporting_parent) ++state.reporting_parent->child_returns;
     if(state.wrapped) {
         PC pc=nullptr;
@@ -451,7 +511,9 @@ PetscErrorCode record_coarse_call(KSP ksp,Vec,Vec,void* context) {
         int total[2]{};
         state.child_returns=0;
         MPI_Comm comm=PetscObjectComm(reinterpret_cast<PetscObject>(ksp));
+        const double start=profile.enabled?MPI_Wtime():0.;
         PetscCallMPI(MPI_Allreduce(local,total,2,MPI_INT,MPI_SUM,comm));
+        if(profile.enabled) profile.return_mpi+=MPI_Wtime()-start;
         PetscCheck(total[0]==0&&total[1]==1,comm,PETSC_ERR_NOT_CONVERGED,"Measured GAMG coarse child failed or returned an unexpected number of times");
         ++state.verified_pairs;
     } else if(!state.reporting_parent) ++state.retained_calls;
@@ -480,6 +542,7 @@ PetscErrorCode setup_child(KSP child,KSP parent,CoarseGeneration* parent_state,P
     PetscCall(PetscObjectQuery(reinterpret_cast<PetscObject>(parent),generation_key,&holder));
     PetscCall(PetscObjectCompose(reinterpret_cast<PetscObject>(child),"EONSimCoarseParentCounters",holder));
     state->reporting_parent=parent_state;
+    if(parent_state->profile.enabled) PetscCall(KSPSetPreSolve(child,start_profile,state));
     PetscCall(KSPSetPostSolve(child,record_coarse_call,state));
     PetscFunctionReturn(PETSC_SUCCESS);
 }
@@ -508,6 +571,12 @@ PetscErrorCode configure_measured_coarse(KSP coarse) {
     PetscCall(KSPGetOperators(coarse,&matrix,&preconditioner));
     CoarseGeneration* state=nullptr;
     PetscCall(generation(coarse,&state));
+    auto& profile=state->profile;
+    if(!profile.initialized) {
+        PetscCall(PetscOptionsGetBool(nullptr,nullptr,"-pc_plan_coarse_cost_profile",&profile.enabled,nullptr));
+        profile.initialized=true;
+    }
+    const double check_start=profile.enabled?MPI_Wtime():0.;
     PetscObjectId id,pid;
     PetscObjectState graph,values;
     PetscCall(PetscObjectGetId(reinterpret_cast<PetscObject>(matrix),&id));
@@ -524,7 +593,13 @@ PetscErrorCode configure_measured_coarse(KSP coarse) {
     PetscCall(PetscObjectTypeCompare(reinterpret_cast<PetscObject>(pc),state->wrapped?PCTELESCOPE:PCJACOBI,&expected));
     int changed=!expected||pc_id!=state->pc_id||pid!=state->pmat||budget!=state->budget||id!=state->matrix||
         graph!=state->graph||values!=state->values,any=0;
+    const double collective_start=profile.enabled?MPI_Wtime():0.;
     PetscCallMPI(MPI_Allreduce(&changed,&any,1,MPI_INT,MPI_MAX,comm));
+    if(profile.enabled) {
+        const double waited=MPI_Wtime()-collective_start;
+        if(any) PetscCall(begin_profile(coarse,matrix,profile));
+        ++profile.checks; profile.check_mpi+=waited; profile.local_check+=collective_start-check_start;
+    }
     if(!any) PetscFunctionReturn(PETSC_SUCCESS);
     PetscInt min_budget,max_budget;
     PetscCallMPI(MPI_Allreduce(&budget,&min_budget,1,MPIU_INT,MPI_MIN,comm));
@@ -551,6 +626,7 @@ PetscErrorCode configure_measured_coarse(KSP coarse) {
     else if(rows<=0||rows>256) reason="row_limit";
     else if(bytes>budget) reason="workspace_budget";
     state->wrapped=!reason;
+    if(profile.enabled) profile.wrapped=state->wrapped;
     if(reason) {
         PetscCall(coarse_gmres(coarse));
     } else {
@@ -572,6 +648,7 @@ PetscErrorCode configure_measured_coarse(KSP coarse) {
         PetscCallMPI(MPI_Allreduce(&local,&global,1,MPI_INT,MPI_MAX,comm));
         PetscCheck(!global,comm,PETSC_ERR_LIB,"Cannot configure measured GAMG coarse child (error %d)",global);
     }
+    if(profile.enabled) PetscCall(KSPSetPreSolve(coarse,start_profile,state));
     PetscCall(KSPSetPostSolve(coarse,record_coarse_call,state));
     state->matrix=id;state->graph=graph;state->values=values;state->budget=budget;state->pc_id=pc_id;state->pmat=pid;
     const char* prefix=nullptr;
