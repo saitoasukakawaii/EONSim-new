@@ -4,7 +4,7 @@ import json
 import tempfile
 import unittest
 
-from formal_manifest import digest, partition, pinned, window
+from formal_manifest import digest, partition, pinned, window, verify_direct_memory_receipt
 
 
 class ManifestGuards(unittest.TestCase):
@@ -40,6 +40,19 @@ class ManifestGuards(unittest.TestCase):
         (self.root/'window.json').write_text(json.dumps(row))
         with self.assertRaisesRegex(ValueError, 'Ineligible window'):
             window(self.root,'binary','source')
+
+    def test_direct_reference_memory(self):
+        budget,reserve=140*2**30,32*2**30
+        row=dict(rss_limit=budget)
+        with self.assertRaisesRegex(ValueError,'memory preflight'):
+            verify_direct_memory_receipt(row)
+        row['memory_preflight']=dict(process_tree_budget=budget,reserved_bytes=reserve,
+            host=dict(MemAvailable=budget+reserve),cgroups=[dict(path='/sys/fs/cgroup/memory/job',limit=None,usage=100),
+                dict(path='/sys/fs/cgroup/memory',limit=budget+reserve+10,usage=10)])
+        verify_direct_memory_receipt(row)
+        row['memory_preflight']['cgroups'][1]['usage']+=1
+        with self.assertRaisesRegex(ValueError,'memory preflight'):
+            verify_direct_memory_receipt(row)
 
     def test_unqualified_lu(self):
         log = self.root / 'solve.log'

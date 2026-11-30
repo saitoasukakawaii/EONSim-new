@@ -13,6 +13,7 @@ sys.path.insert(0, str(HERE.parent / 'fsi-scalable-06'))
 from formal_c20 import same_partition
 sys.path[:0] = [str(HERE.parent / 'fsi-scalable-05'), str(HERE.parent / 'fsi-scalable-02')]
 from tube_protocol import output_manifest, select
+from resource_accounting import verify_direct_memory_receipt
 
 
 def digest(path):
@@ -58,6 +59,8 @@ def window(folder, binary_hash, source, lu=False):
     require(row['profile'] == ('lu' if lu else 'fixed-1e-6') and row['qualification'] ==
             ('awaiting_independent_crosscheck' if lu else 'independent_pair_passed'),
             f'Missing independent qualification in {folder}')
+    if lu:
+        verify_direct_memory_receipt(row)
     require(row['policy'] == select('CALIBRATED-v2', 'lu' if lu else 'fixed-1e-6'),
             'Candidate tolerance differs')
     for name in ('case.json', 'fluid.msh', 'solid.msh'):
