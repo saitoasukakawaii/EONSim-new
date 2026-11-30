@@ -47,15 +47,18 @@ def main():
             itr=int(np.fromfile(f,'<i4',1)[0])
             norms=np.fromfile(f,'<f8',2)
             x=np.fromfile(f,'<f8',n*3).reshape(n,3)
-        copies[rank]=dict(local=local+1,permuted=int(perm[local]),owned=owned,is_owner=perm[local]<=owned,
+        copies[rank]=dict(local=local+1,permuted=int(perm[local]),owned=owned,is_owner=bool(perm[local]<=owned),
                           iterations=itr,native_initial=norms[0],native_final=norms[1],returned_z=x[local,2])
         identity[returned.name]=index[returned.name]
-    if set(copies)!={21,24} or not copies[24]['is_owner'] or copies[21]['is_owner']:
+    if (set(copies)!={21,23,24} or {rank for rank,c in copies.items() if c['is_owner']}!={24}
+            or [(copies[r]['local'],copies[r]['permuted'],copies[r]['owned']) for r in sorted(copies)]
+               !=[(813,773,674),(96,688,603),(87,15,706)]):
         raise ValueError('Original ownership or replica changed')
     expected={21:'99f61a169e00607b2b68748867b4d30c2c99207b4eb1d0fa21403eafceedf202',
               24:'56930799d420e47204ada81fec09f617719f46ee7a893b148e144d24dd664926'}
     traces={}
-    for rank,copy in copies.items():
+    for rank in expected:
+        copy=copies[rank]
         path=args.replay/f'trace-{rank:03}.dat'
         if sha(path)!=expected[rank]:
             raise ValueError('Changed native CG trace')
@@ -75,7 +78,8 @@ def main():
     crossing={str(v):int(np.flatnonzero(gap>v)[0]) for v in (0.,1e-15,1e-12,1e-9,1e-6,1e-3)}
     data=dict(scope='MS4 mesh correction 527 and original-library CG replay 564 only',node=7591,
               capture_sha256=sha(pre),replay_sha256=sha(past),sources=identity,
-              copies=copies,first_unscaled_gap_exceeding=crossing,
+              copies=copies,ranks_with_iteration_trace=sorted(expected),ranks_with_return_only=sorted(set(copies)-set(expected)),
+              first_unscaled_gap_exceeding=crossing,
               first_gap=float(gap[crossing['0.0']]),final_gap=float(gap[-1]),
               minimum_owner_norm_iteration=int(np.argmin(traces[24][1])))
     with args.output.open('x') as f:
