@@ -62,11 +62,13 @@ def main():
     cli.add_argument('--compare-to',type=Path,help='baseline capture.json (required for diagnostic substitution)')
     cli.add_argument('--baseline-sha256')
     cli.add_argument('--alternative-level',type=int)
+    cli.add_argument('--solid-block-return',action='store_true')
     choice=cli.add_mutually_exclusive_group()
     choice.add_argument('--lsqr-receipt',type=Path)
     choice.add_argument('--direct-child',action='store_true')
     args=cli.parse_args()
     alternative=bool(args.lsqr_receipt or args.direct_child)
+    require(not args.solid_block_return or (not alternative and 0 in args.levels),'Solid repair needs a separate fine-level run')
     require(alternative==(args.compare_to is not None)==(args.baseline_sha256 is not None)
             and alternative==(args.alternative_level is not None),'Incomplete diagnostic substitution declaration')
     out=args.output.resolve()
@@ -82,6 +84,10 @@ def main():
                    cwd=ROOT,check=True)
     launcher,flags,snap,part,row=recipe(args.case)
     require(int(launcher[-1])==ranks,'Incorrect replay layout')
+    if args.solid_block_return:
+        from resource_accounting import direct_memory_budget
+        row['solid_memory_preflight']=direct_memory_budget(140*2**30)
+        row['repair']='solid_block_return'
     if alternative:
         require(digest(args.compare_to)==args.baseline_sha256,'Changed baseline capture')
         baseline=json.loads(args.compare_to.read_text())
@@ -111,6 +117,8 @@ def main():
          '-rcr_trace_first_bulk','true','-rcr_bulk_monolithic_mg_probe_first_cycle','true',
          '-rcr_bulk_monolithic_mg_probe_application','1','-rcr_bulk_monolithic_mg_export_level_mask',
          str(sum(1<<i for i in args.levels))]
+    if args.solid_block_return:
+        cmd.extend(['-rcr_bulk_monolithic_mg_solid_block_return','true'])
     if alternative:
         cmd.extend(['-rcr_bulk_monolithic_mg_alternative_level',str(args.alternative_level),
                     '-rcr_bulk_monolithic_mg_alternative_kind','1' if args.lsqr_receipt else '2'])
@@ -130,6 +138,14 @@ def main():
         require(any('role=setup' in s for i,s in marks if i<first) and
                 all(first<i<end for i,s in enumerate(lines) if s.startswith('mg_cycle_probe ')),
                 'MG application is not the first real outer bulk direction')
+        if args.solid_block_return:
+            factors=records(lines,'mg_solid_block ')
+            if not factors or not all(int(f['rows'])>0 and int(f['nnz'])>0 for f in factors):
+                raise ValueError('Missing structural principal block setup evidence')
+            probes=records(lines[first+1:end],'mg_cycle_probe ')
+            require(any(p['level']=='0' and p['stage']=='solid_block_return' for p in probes),
+                    'Missing selected first outer structural return')
+            row['solid_blocks']=factors
         levels={int(s.split(' level=')[1].split()[0]) for s in lines if s.startswith('mg_cycle_probe ')}
         require(set(args.levels)<=levels, 'Requested absent hierarchy level')
         for i in args.levels:
