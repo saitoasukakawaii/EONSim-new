@@ -41,7 +41,7 @@ struct Options {
     bool distributed_aggregation=false,adaptive_hierarchy=false,reuse_hierarchy=false;
     bool matrix_free_fine=false,communication_avoiding=false;
     bool profile_levels=false,probe_first_cycle=false,minimize_prolongation=false;
-    PetscInt probe_application=0,export_level_mask=0;
+    PetscInt probe_application=0,export_level_mask=0,alternative_level=-1,alternative_kind=0;
     PetscInt hierarchy_max_age=8,adaptive_interval=16;
     double hierarchy_drift=.2,adaptive_threshold=.9,maximum_complexity=8.;
     FsiLevelSmootherOptions smoother;
@@ -60,7 +60,8 @@ Options options(MPI_Comm comm,const std::string& prefix) {
         {"polynomial_degree",&o.smoother.polynomial_degree},
         {"schur_iterations",&o.smoother.schur_iterations},{"hierarchy_max_age",&o.hierarchy_max_age},
         {"adaptive_interval",&o.adaptive_interval},{"pressure_image_modes",&o.pressure_image_modes},
-        {"coarse_rows_per_rank",&o.coarse_rows_per_rank},{"probe_application",&o.probe_application},{"export_level_mask",&o.export_level_mask}})
+        {"coarse_rows_per_rank",&o.coarse_rows_per_rank},{"probe_application",&o.probe_application},{"export_level_mask",&o.export_level_mask},
+        {"alternative_level",&o.alternative_level},{"alternative_kind",&o.alternative_kind}})
         EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,(base+entry.first).c_str(),entry.second,nullptr));
     EONSIM_PETSC(PetscOptionsGetReal(nullptr,nullptr,(base+"spectral_tolerance").c_str(),&o.spectral_tolerance,nullptr));
     EONSIM_PETSC(PetscOptionsGetReal(nullptr,nullptr,(base+"eigenvalue_ratio").c_str(),&o.smoother.eigenvalue_ratio,nullptr));
@@ -121,7 +122,7 @@ Options options(MPI_Comm comm,const std::string& prefix) {
         o.adaptive_hierarchy?1:0,o.reuse_hierarchy?1:0,o.matrix_free_fine?1:0,
         o.communication_avoiding?1:0,o.hierarchy_max_age,o.adaptive_interval,o.smoother.schur_iterations,
         o.divergence_commuting?1:0,o.pressure_image_modes,o.coarse_rows_per_rank,
-        o.smoother.braess_local_fields?1:0,o.profile_levels?1:0,o.probe_first_cycle?1:0,o.probe_application,o.minimize_prolongation?1:0,o.export_level_mask};
+        o.smoother.braess_local_fields?1:0,o.profile_levels?1:0,o.probe_first_cycle?1:0,o.probe_application,o.minimize_prolongation?1:0,o.export_level_mask,o.alternative_level,o.alternative_kind};
     constexpr int option_count=static_cast<int>(sizeof(values)/sizeof(values[0]));
     PetscInt minimum[option_count]{},maximum[option_count]{};
     MPI_Allreduce(values,minimum,option_count,MPIU_INT,MPI_MIN,comm);
@@ -135,6 +136,9 @@ Options options(MPI_Comm comm,const std::string& prefix) {
         o.spectral_refresh_period>=0&&o.spectral_refresh_period<=1000000&&
         o.coarse_patch_overlap>=0&&o.coarse_patch_overlap<=2&&values[21]!=0&&
         (!o.pressure_supremizers||(o.fsi_candidates&&o.spectral_modes>0))&&
+        o.alternative_level>=-1&&o.alternative_level<20&&o.alternative_kind>=0&&o.alternative_kind<=2&&
+        ((o.alternative_kind==0&&o.alternative_level==-1)||(o.alternative_kind>0&&o.alternative_level>=0&&
+         (o.export_level_mask&(1<<o.alternative_level))&&!o.minimize_prolongation))&&
         o.export_level_mask>=0&&o.export_level_mask<(1<<20)&&(!o.export_level_mask||o.probe_first_cycle)&&
         o.probe_application>=0&&(!o.probe_first_cycle||(!o.single_precision&&!o.matrix_free_fine))&&
         (!o.native_fp32||o.smoother.kind.find("vanka")==0)&&
@@ -2374,6 +2378,40 @@ struct Hierarchy {
             PetscCall(cycle(index+1,coarse_level.second_rhs.get(),coarse_level.second_solution.get(),valid));
             PetscCall(VecAXPY(coarse_level.solution.get(),1.,coarse_level.second_solution.get()));
             ++stats.coarse_revisits;
+        }
+        if(capture&&configuration.alternative_kind&&PetscInt(index)==configuration.alternative_level) {
+            if(configuration.alternative_kind==1) {
+                PetscOwner<PetscViewer,PetscViewerDestroy> input;
+                PetscCall(PetscViewerBinaryOpen(comm,"candidate.petsc",FILE_MODE_READ,input.put()));
+                PetscCall(VecLoad(coarse_level.solution.get(),input.get()));
+            } else {
+                // Direct solve of this *immediate* child equation on its parent communicator.
+                // This differs from switching only the terminal hierarchy factorization.
+                PetscOwner<KSP,KSPDestroy> direct;
+                PetscCall(KSPCreate(comm,direct.put()));
+                PetscCall(KSPSetType(direct.get(),KSPPREONLY));
+                PetscCall(KSPSetOperators(direct.get(),coarse_level.matrix.get(),coarse_level.matrix.get()));
+                PC factor=nullptr;
+                PetscCall(KSPGetPC(direct.get(),&factor));
+                PetscCall(PCSetType(factor,PCLU));
+                PetscCall(PCFactorSetMatSolverType(factor,MATSOLVERMUMPS));
+                PetscCall(KSPSolve(direct.get(),coarse_level.rhs.get(),coarse_level.solution.get()));
+                KSPConvergedReason reason;
+                PetscCall(KSPGetConvergedReason(direct.get(),&reason));
+                PetscOwner<Vec,VecDestroy> defect;
+                PetscCall(VecDuplicate(coarse_level.rhs.get(),defect.put()));
+                PetscCall(MatMult(coarse_level.matrix.get(),coarse_level.solution.get(),defect.get()));
+                PetscCall(VecAXPY(defect.get(),-1.,coarse_level.rhs.get()));
+                PetscReal norm=0.,bnorm=0.;
+                PetscCall(VecNorm(defect.get(),NORM_2,&norm));
+                PetscCall(VecNorm(coarse_level.rhs.get(),NORM_2,&bnorm));
+                PetscCall(PetscPrintf(comm,"mg_direct_child level=%zu reason=%d residual=%.17g rhs=%.17g\n",
+                                      index,int(reason),double(norm),double(bnorm)));
+                PetscCheck(reason>0&&std::isfinite(norm)&&norm<=1e-9*bnorm,comm,
+                           PETSC_ERR_NOT_CONVERGED,"Immediate child direct solve failed its residual check");
+            }
+            PetscCall(PetscPrintf(comm,"mg_alternative_applied level=%zu application=%" PetscInt_FMT
+                " kind=%" PetscInt_FMT "\n",index,configuration.probe_application,configuration.alternative_kind));
         }
         PetscCall(profile_fsi_operation(level.prolong_event,[&]{
             if(configuration.single_precision) return level.float_transfer.multiply(coarse_level.solution.get(),level.correction.get(),false);

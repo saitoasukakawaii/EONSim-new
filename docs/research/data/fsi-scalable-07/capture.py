@@ -4,6 +4,7 @@ import json
 import math
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 
@@ -58,7 +59,16 @@ def main():
     cli.add_argument('build_receipt',type=Path)
     cli.add_argument('output',type=Path)
     cli.add_argument('--levels',type=int,nargs='+',required=True)
+    cli.add_argument('--compare-to',type=Path,help='baseline capture.json (required for diagnostic substitution)')
+    cli.add_argument('--baseline-sha256')
+    cli.add_argument('--alternative-level',type=int)
+    choice=cli.add_mutually_exclusive_group()
+    choice.add_argument('--lsqr-receipt',type=Path)
+    choice.add_argument('--direct-child',action='store_true')
     args=cli.parse_args()
+    alternative=bool(args.lsqr_receipt or args.direct_child)
+    require(alternative==(args.compare_to is not None)==(args.baseline_sha256 is not None)
+            and alternative==(args.alternative_level is not None),'Incomplete diagnostic substitution declaration')
     out=args.output.resolve()
     ranks=32 if args.case=='B416' else 64
     require(os.environ.get('SLURM_JOB_ID') and len(os.sched_getaffinity(0))==ranks
@@ -72,13 +82,38 @@ def main():
                    cwd=ROOT,check=True)
     launcher,flags,snap,part,row=recipe(args.case)
     require(int(launcher[-1])==ranks,'Incorrect replay layout')
+    if alternative:
+        require(digest(args.compare_to)==args.baseline_sha256,'Changed baseline capture')
+        baseline=json.loads(args.compare_to.read_text())
+        require(baseline['capture']=='complete' and not baseline.get('alternative') and baseline['case']==args.case
+                and baseline['partition']==row['partition'] and baseline['inputs']==row['inputs']
+                and set(range(args.alternative_level+2))<=set(args.levels)<=set(baseline['levels']),
+                'Incompatible baseline, layer or physical prolongation chain')
+        row.update(alternative='lsqr' if args.lsqr_receipt else 'direct_child',alternative_level=args.alternative_level,
+                   baseline_sha256=args.baseline_sha256)
+        if args.lsqr_receipt:
+            prior=json.loads(args.lsqr_receipt.read_text())
+            candidate=args.lsqr_receipt.parent/'least-squares.bin'
+            require(prior['qualification']=='converged_and_stationary' and prior['capture_sha256']==args.baseline_sha256
+                    and prior['parent']==args.alternative_level and digest(candidate)==prior['solution_sha256'],
+                    'Ineligible least-squares substitution')
+            row.update(lsqr_receipt_sha256=digest(args.lsqr_receipt),candidate_sha256=digest(candidate))
+        else:
+            from resource_accounting import direct_memory_budget
+            row['direct_memory_preflight']=direct_memory_budget(140*2**30)
     out.mkdir(parents=True,exist_ok=False)
+    if args.lsqr_receipt:
+        shutil.copyfile(candidate,out/'candidate.petsc')
+        require(digest(out/'candidate.petsc')==row['candidate_sha256'],'Changed staged correction')
     compiled=build_replay(out,lib)
     exe=out/'replay_c'
     cmd=[*launcher,str(exe),str(snap),str(part),'monolithic_mg',str(out/'iterate.petsc'),*flags,
          '-rcr_trace_first_bulk','true','-rcr_bulk_monolithic_mg_probe_first_cycle','true',
          '-rcr_bulk_monolithic_mg_probe_application','1','-rcr_bulk_monolithic_mg_export_level_mask',
          str(sum(1<<i for i in args.levels))]
+    if alternative:
+        cmd.extend(['-rcr_bulk_monolithic_mg_alternative_level',str(args.alternative_level),
+                    '-rcr_bulk_monolithic_mg_alternative_kind','1' if args.lsqr_receipt else '2'])
     threads=dict(OMP_NUM_THREADS='1',MKL_NUM_THREADS='1',OPENBLAS_NUM_THREADS='1')
     os.environ.update(threads)
     row.update(compiled_source=build['source'],source=subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip(),
@@ -111,6 +146,28 @@ def main():
                    original_passed=int(event['reason'])>0 and norm<=max(atol,rtol*rhs),
                    outputs={f.name:digest(f) for f in out.iterdir() if f.is_file() and
                             (f.name.startswith('rcr_bulk_mg-app') or f.name in ('iterate.petsc','solve.log'))})
+        if alternative:
+            marker,=records(lines[first+1:end],'mg_alternative_applied ')
+            require(int(marker['level'])==args.alternative_level and int(marker['application'])==1
+                    and int(marker['kind'])==(1 if args.lsqr_receipt else 2),'Incorrect alternative application')
+            row['substitution_marker']=marker
+            if args.direct_child:
+                direct,=records(lines[first+1:end],'mg_direct_child ')
+                residual,rhs=map(float,[direct['residual'],direct['rhs']])
+                require(int(direct['level'])==args.alternative_level and int(direct['reason'])>0 and
+                        all(math.isfinite(x) and x>=0 for x in (residual,rhs)) and residual<=1e-9*rhs,
+                        'Direct child did not reproduce its equation')
+                row['direct_child']=direct
+            # The input, presmoothing, restriction and all row/scale maps must reproduce
+            # before comparing alternative prolongation and actual subsequent smoothing.
+            for name,sha in row['outputs'].items():
+                if name.endswith(('-initial.bin','-presmoothed.bin','.tsv')):
+                    require(sha==baseline['outputs'][name],'Changed hierarchy or prestate '+name)
+            row['substitution_comparable']=True
+            row['experimental_frozen_residual_passed']=row.pop('original_passed')
+    except Exception as error:
+        row.update(capture='failed',failure=str(error))
+        raise
     finally:
         (out/'capture.json').write_text(json.dumps(row,indent=2,allow_nan=False)+'\n')
 
