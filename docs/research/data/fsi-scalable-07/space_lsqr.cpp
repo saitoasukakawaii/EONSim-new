@@ -62,12 +62,13 @@ PetscErrorCode load_matrix(PetscViewer file,PetscInt m,PetscInt n,Matrix& matrix
 }
 struct Product {
     Mat a,p;
-    Vec mask,scratch,second;
+    Vec mask,scratch,second,scale,coarse_work;
 };
 PetscErrorCode forward(Mat op,Vec y,Vec q) {
     Product* c=nullptr; PetscFunctionBeginUser;
     PetscCall(MatShellGetContext(op,&c));
-    PetscCall(MatMult(c->p,y,c->scratch));
+    if(c->scale) PetscCall(VecPointwiseMult(c->coarse_work,c->scale,y));
+    PetscCall(MatMult(c->p,c->scale?c->coarse_work:y,c->scratch));
     PetscCall(MatMult(c->a,c->scratch,q));
     PetscCall(VecPointwiseMult(q,q,c->mask));
     PetscFunctionReturn(PETSC_SUCCESS);
@@ -78,9 +79,10 @@ PetscErrorCode transpose(Mat op,Vec q,Vec y) {
     PetscCall(VecPointwiseMult(c->second,q,c->mask));
     PetscCall(MatMultTranspose(c->a,c->second,c->scratch));
     PetscCall(MatMultTranspose(c->p,c->scratch,y));
+    if(c->scale) PetscCall(VecPointwiseMult(y,y,c->scale));
     PetscFunctionReturn(PETSC_SUCCESS);
 }
-PetscErrorCode solve(const std::string& directory,int parent,const std::string& output,int limit) {
+PetscErrorCode solve(const std::string& directory,int parent,const std::string& output,int limit,bool balance) {
     PetscFunctionBeginUser;
     MPI_Comm comm=PETSC_COMM_WORLD;
     const auto stem=directory+"/rcr_bulk_mg-app1-level";
@@ -108,7 +110,7 @@ PetscErrorCode solve(const std::string& directory,int parent,const std::string& 
     PetscCall(VecLoad(tmp.get(),pre.get())); // Presmoothed iterate.
     PetscCall(VecLoad(r.get(),pre.get()));
     PetscCall(VecPointwiseMult(r.get(),r.get(),mask.get()));
-    Product product{a.get(),p.get(),mask.get(),tmp.get(),other.get()};
+    Product product{a.get(),p.get(),mask.get(),tmp.get(),other.get(),nullptr,nullptr};
     PetscInt m=0,n=0;
     PetscCall(MatGetSize(p.get(),&m,&n));
     PetscCall(MatCreateShell(comm,fine.count,coarse.count,m,n,&product,t.put()));
@@ -130,6 +132,32 @@ PetscErrorCode solve(const std::string& directory,int parent,const std::string& 
         lower=std::max(lower,image);
         PetscCall(MatMultTranspose(t.get(),q.get(),z.get()));
     }
+    Vector scale,work;
+    if(balance) {
+        // Form the sparse product once to measure true column norms, then discard it.
+        // No Gram matrix is used. Each LSQR step still uses distributed A and P actions.
+        Matrix ap;
+        PetscCall(MatMatMult(a.get(),p.get(),MAT_INITIAL_MATRIX,PETSC_DEFAULT,ap.put()));
+        PetscCall(MatDiagonalScale(ap.get(),mask.get(),nullptr));
+        std::vector<PetscReal> norms(static_cast<std::size_t>(n));
+        PetscCall(MatGetColumnNorms(ap.get(),NORM_2,norms.data()));
+        PetscCall(VecDuplicate(y.get(),scale.put()));
+        PetscCall(VecDuplicate(y.get(),work.put()));
+        PetscScalar* d=nullptr;
+        PetscCall(VecGetArray(scale.get(),&d));
+        for(PetscInt i=0;i<coarse.count;++i) {
+            auto value=norms[coarse.begin+i];
+            d[i]=value==0.?1.:1./value;
+        }
+        PetscCall(VecRestoreArray(scale.get(),&d));
+        const bool finite=std::all_of(norms.begin(),norms.end(),[](double v){
+            return std::isfinite(v)&&v>=0.&&(v==0.||std::isfinite(1./v));});
+        PetscCheck(finite,comm,PETSC_ERR_FP,"Nonfinite column balance");
+        product.scale=scale.get(); product.coarse_work=work.get();
+        PetscReal lo=0.,hi=0.;
+        PetscCall(VecMin(scale.get(),nullptr,&lo)); PetscCall(VecMax(scale.get(),nullptr,&hi));
+        PetscCall(PetscPrintf(comm,"space_column_balance min=%.17g max=%.17g\n",double(lo),double(hi)));
+    }
     PetscReal rhs=0.;
     PetscCall(VecNorm(r.get(),NORM_2,&rhs));
     PetscCheck(rhs>0.&&lower>0.&&std::isfinite(rhs)&&std::isfinite(lower),comm,PETSC_ERR_FP,
@@ -144,6 +172,10 @@ PetscErrorCode solve(const std::string& directory,int parent,const std::string& 
     PetscCall(KSPSetTolerances(solver.get(),1e-12,1e-15,1e12,limit));
     PetscCall(VecSet(y.get(),0.));
     PetscCall(KSPSolve(solver.get(),q.get(),y.get()));
+    if(balance) {
+        PetscCall(VecPointwiseMult(y.get(),y.get(),scale.get()));
+        product.scale=nullptr;
+    }
     PetscCall(VecScale(y.get(),rhs));
     PetscCall(MatMult(t.get(),y.get(),q.get()));
     PetscCall(VecAYPX(q.get(),-1.,r.get()));
@@ -169,9 +201,10 @@ PetscErrorCode solve(const std::string& directory,int parent,const std::string& 
 } // namespace
 
 int main(int argc,char** argv) {
-    if(argc!=5) return 2;
+    if(argc!=5&&argc!=6) return 2;
+    if(argc==6&&std::string(argv[5])!="column-balance") return 2;
     PetscCall(PetscInitialize(&argc,&argv,nullptr,nullptr));
-    const auto status=solve(argv[1],std::stoi(argv[2]),argv[3],std::stoi(argv[4]));
+    const auto status=solve(argv[1],std::stoi(argv[2]),argv[3],std::stoi(argv[4]),argc==6);
     PetscCall(PetscFinalize());
     return status;
 }

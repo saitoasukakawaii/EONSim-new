@@ -16,6 +16,7 @@ def main():
     cli.add_argument('level',type=int)
     cli.add_argument('output',type=Path)
     cli.add_argument('--iterations',type=int,default=3000)
+    cli.add_argument('--column-balance',action='store_true')
     args=cli.parse_args()
     folder=args.capture.resolve(strict=True)
     src=HERE/'space_lsqr.cpp'
@@ -43,13 +44,15 @@ def main():
     binary=output/'space_lsqr'
     solution=output/'least-squares.bin'
     cmd=[*cap['command'][:7],str(binary),str(folder),str(args.level),str(solution),str(args.iterations)]
+    if args.column_balance:
+        cmd.append('column-balance')
     os.environ.update(cap['threads'])
     row=dict(job=os.environ['SLURM_JOB_ID'],capture_sha256=args.capture_sha256,
              source=subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip(),
              solver_sha256=digest(src),script_sha256=digest(Path(__file__)),parent=args.level,
              library_sha256=cap['library'],compile=[compile_cmd,link],binary_sha256=digest(binary),
              ranks=cap['ranks'],affinity=sorted(os.sched_getaffinity(0)),threads=cap['threads'],
-             qualification='undetermined')
+             column_balanced=args.column_balance,qualification='undetermined')
     try:
         run(output,cmd,row,1200,140*2**30,trace_rss=True)
         event,=records((output/'solve.log').read_text().splitlines(),'space_lsqr ')
