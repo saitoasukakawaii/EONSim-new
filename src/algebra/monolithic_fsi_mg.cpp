@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <fstream>
 #include <limits>
 #include <map>
 #include <memory>
@@ -39,8 +40,8 @@ struct Options {
     bool pressure_supremizers=false,saddle_point=false,divergence_preserving=false,divergence_commuting=false;
     bool distributed_aggregation=false,adaptive_hierarchy=false,reuse_hierarchy=false;
     bool matrix_free_fine=false,communication_avoiding=false;
-    bool profile_levels=false,probe_first_cycle=false,minimize_prolongation=false;
-    PetscInt probe_application=0;
+    bool profile_levels=false,probe_first_cycle=false,minimize_prolongation=false,solid_block_return=false;
+    PetscInt probe_application=0,export_level_mask=0,alternative_level=-1,alternative_kind=0;
     PetscInt hierarchy_max_age=8,adaptive_interval=16;
     double hierarchy_drift=.2,adaptive_threshold=.9,maximum_complexity=8.;
     FsiLevelSmootherOptions smoother;
@@ -59,7 +60,8 @@ Options options(MPI_Comm comm,const std::string& prefix) {
         {"polynomial_degree",&o.smoother.polynomial_degree},
         {"schur_iterations",&o.smoother.schur_iterations},{"hierarchy_max_age",&o.hierarchy_max_age},
         {"adaptive_interval",&o.adaptive_interval},{"pressure_image_modes",&o.pressure_image_modes},
-        {"coarse_rows_per_rank",&o.coarse_rows_per_rank},{"probe_application",&o.probe_application}})
+        {"coarse_rows_per_rank",&o.coarse_rows_per_rank},{"probe_application",&o.probe_application},{"export_level_mask",&o.export_level_mask},
+        {"alternative_level",&o.alternative_level},{"alternative_kind",&o.alternative_kind}})
         EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,(base+entry.first).c_str(),entry.second,nullptr));
     EONSIM_PETSC(PetscOptionsGetReal(nullptr,nullptr,(base+"spectral_tolerance").c_str(),&o.spectral_tolerance,nullptr));
     EONSIM_PETSC(PetscOptionsGetReal(nullptr,nullptr,(base+"eigenvalue_ratio").c_str(),&o.smoother.eigenvalue_ratio,nullptr));
@@ -84,7 +86,7 @@ Options options(MPI_Comm comm,const std::string& prefix) {
         {"reuse_hierarchy",&o.reuse_hierarchy},{"matrix_free_fine",&o.matrix_free_fine},
         {"braess_local_fields",&o.smoother.braess_local_fields},
         {"communication_avoiding",&o.communication_avoiding},{"profile_levels",&o.profile_levels},
-        {"probe_first_cycle",&o.probe_first_cycle},{"minimize_prolongation",&o.minimize_prolongation}}) {
+        {"probe_first_cycle",&o.probe_first_cycle},{"minimize_prolongation",&o.minimize_prolongation},{"solid_block_return",&o.solid_block_return}}) {
         PetscBool value=PETSC_FALSE;
         EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,(base+entry.first).c_str(),&value,nullptr));
         *entry.second=value;
@@ -120,7 +122,7 @@ Options options(MPI_Comm comm,const std::string& prefix) {
         o.adaptive_hierarchy?1:0,o.reuse_hierarchy?1:0,o.matrix_free_fine?1:0,
         o.communication_avoiding?1:0,o.hierarchy_max_age,o.adaptive_interval,o.smoother.schur_iterations,
         o.divergence_commuting?1:0,o.pressure_image_modes,o.coarse_rows_per_rank,
-        o.smoother.braess_local_fields?1:0,o.profile_levels?1:0,o.probe_first_cycle?1:0,o.probe_application,o.minimize_prolongation?1:0};
+        o.smoother.braess_local_fields?1:0,o.profile_levels?1:0,o.probe_first_cycle?1:0,o.probe_application,o.minimize_prolongation?1:0,o.export_level_mask,o.alternative_level,o.alternative_kind,o.solid_block_return?1:0};
     constexpr int option_count=static_cast<int>(sizeof(values)/sizeof(values[0]));
     PetscInt minimum[option_count]{},maximum[option_count]{};
     MPI_Allreduce(values,minimum,option_count,MPIU_INT,MPI_MIN,comm);
@@ -134,6 +136,11 @@ Options options(MPI_Comm comm,const std::string& prefix) {
         o.spectral_refresh_period>=0&&o.spectral_refresh_period<=1000000&&
         o.coarse_patch_overlap>=0&&o.coarse_patch_overlap<=2&&values[21]!=0&&
         (!o.pressure_supremizers||(o.fsi_candidates&&o.spectral_modes>0))&&
+        (!o.solid_block_return||(!o.single_precision&&!o.matrix_free_fine&&!o.alternative_kind))&&
+        o.alternative_level>=-1&&o.alternative_level<20&&o.alternative_kind>=0&&o.alternative_kind<=2&&
+        ((o.alternative_kind==0&&o.alternative_level==-1)||(o.alternative_kind>0&&o.alternative_level>=0&&
+         (o.export_level_mask&(1<<o.alternative_level))&&!o.minimize_prolongation))&&
+        o.export_level_mask>=0&&o.export_level_mask<(1<<20)&&(!o.export_level_mask||o.probe_first_cycle)&&
         o.probe_application>=0&&(!o.probe_first_cycle||(!o.single_precision&&!o.matrix_free_fine))&&
         (!o.native_fp32||o.smoother.kind.find("vanka")==0)&&
         (!o.smoother.patches.adaptive||o.smoother.kind.find("vanka")==0)&&
@@ -1338,6 +1345,11 @@ void audit_pressure_pairs(MPI_Comm comm,Mat coarse,Transfer& transfer) {
 
 
 struct Level {
+    bool exported=false;
+    PetscOwner<IS,ISDestroy> solid_rows;
+    PetscOwner<Mat,MatDestroy> solid_matrix;
+    PetscOwner<KSP,KSPDestroy> solid_solver;
+    PetscOwner<Vec,VecDestroy> solid_delta;
     PetscLogEvent smooth_event=-1,restrict_event=-1,prolong_event=-1,coarse_event=-1,schur_event=-1;
     PetscOwner<Mat,MatDestroy> matrix,prolongation,restriction_form;
     LevelData data;
@@ -1517,12 +1529,66 @@ struct Hierarchy {
             hierarchy_reference=numeric_signature(matrix);
             if(configuration.divergence_commuting) prepare_divergence_reference(matrix);
         }
+        if(configuration.solid_block_return&&levels.size()>1) setup_solid_return();
         configure_coarse();
         update_storage_stats();
         if(configuration.native_fp32) release_native_setup();
         EONSIM_PETSC(MatGetState(matrix,&numeric_state));
         ready=true; stats.refreshes=1; stats.hierarchy_rebuilds=1;
         if(emit_report) report();
+    }
+    void setup_solid_return() {
+        auto& fine=levels.front();
+        if(!fine.solid_rows.get()) {
+            PetscInt begin=0,end=0;
+            EONSIM_PETSC(MatGetOwnershipRange(fine.matrix.get(),&begin,&end));
+            std::vector<PetscInt> rows;
+            for(PetscInt i=begin;i<end;++i)
+                if(fine.data.active[i-begin]&&field(fine.data.semantics[i-begin])==2) rows.push_back(i);
+            EONSIM_PETSC(ISCreateGeneral(comm,static_cast<PetscInt>(rows.size()),rows.data(),PETSC_COPY_VALUES,fine.solid_rows.put()));
+        }
+        PetscInt rows=0;
+        EONSIM_PETSC(ISGetSize(fine.solid_rows.get(),&rows));
+        if(!rows) return;
+        auto reuse=fine.solid_matrix.get()?MAT_REUSE_MATRIX:MAT_INITIAL_MATRIX;
+        EONSIM_PETSC(MatCreateSubMatrix(fine.matrix.get(),fine.solid_rows.get(),fine.solid_rows.get(),reuse,fine.solid_matrix.put()));
+        if(!fine.solid_solver.get()) {
+            EONSIM_PETSC(KSPCreate(comm,fine.solid_solver.put()));
+            EONSIM_PETSC(KSPSetType(fine.solid_solver.get(),KSPPREONLY));
+            PC pc=nullptr;
+            EONSIM_PETSC(KSPGetPC(fine.solid_solver.get(),&pc));
+            EONSIM_PETSC(PCSetType(pc,PCLU));
+            EONSIM_PETSC(PCFactorSetMatSolverType(pc,MATSOLVERMUMPS));
+            EONSIM_PETSC(MatCreateVecs(fine.solid_matrix.get(),fine.solid_delta.put(),nullptr));
+        }
+        EONSIM_PETSC(KSPSetOperators(fine.solid_solver.get(),fine.solid_matrix.get(),fine.solid_matrix.get()));
+        EONSIM_PETSC(KSPSetUp(fine.solid_solver.get()));
+        MatInfo info{};
+        EONSIM_PETSC(MatGetInfo(fine.solid_matrix.get(),MAT_GLOBAL_SUM,&info));
+        EONSIM_PETSC(PetscPrintf(comm,"mg_solid_block rows=%" PetscInt_FMT " nnz=%.0f\n",rows,info.nz_used));
+    }
+    PetscErrorCode solid_return(Vec rhs,Vec solution,bool& valid) {
+        PetscFunctionBeginUser;
+        auto& fine=levels.front();
+        if(!fine.solid_solver.get()) PetscFunctionReturn(PETSC_SUCCESS);
+        PetscCall(residual(0,rhs,solution,false));
+        Vec block=nullptr;
+        PetscCall(VecGetSubVector(fine.residual.get(),fine.solid_rows.get(),&block));
+        const auto error=KSPSolve(fine.solid_solver.get(),block,fine.solid_delta.get());
+        PetscCall(VecRestoreSubVector(fine.residual.get(),fine.solid_rows.get(),&block));
+        PetscCall(error);
+        KSPConvergedReason reason; PC pc=nullptr; PCFailedReason failure;
+        PetscCall(KSPGetConvergedReason(fine.solid_solver.get(),&reason));
+        PetscCall(KSPGetPC(fine.solid_solver.get(),&pc)); PetscCall(PCGetFailedReason(pc,&failure));
+        if(reason<=0||failure!=PC_NOERROR) {
+            valid=false;
+            PetscFunctionReturn(PETSC_SUCCESS);
+        }
+        PetscCall(VecGetSubVector(solution,fine.solid_rows.get(),&block));
+        const auto update=VecAXPY(block,1.,fine.solid_delta.get());
+        PetscCall(VecRestoreSubVector(solution,fine.solid_rows.get(),&block));
+        PetscCall(update);
+        PetscFunctionReturn(PETSC_SUCCESS);
     }
     std::vector<std::array<double,2>> numeric_signature(Mat matrix) const {
         PetscInt begin=0,end=0;EONSIM_PETSC(MatGetOwnershipRange(matrix,&begin,&end));
@@ -2044,6 +2110,7 @@ struct Hierarchy {
                 levels[i].float_matrix.update(levels[i].matrix.get());
         }
         if(changed) {
+            if(configuration.solid_block_return&&levels.size()>1) setup_solid_return();
             EONSIM_PETSC(KSPSetOperators(coarse.get(),levels.back().matrix.get(),levels.back().matrix.get()));
             EONSIM_PETSC(KSPSetReusePreconditioner(coarse.get(),PETSC_FALSE));
             EONSIM_PETSC(KSPSetUp(coarse.get()));
@@ -2275,10 +2342,62 @@ struct Hierarchy {
             prefix.c_str(),configuration.probe_application,index,stage,global[0],global[1],global[2],global[3],global[4],global[5],global[6]));
         PetscFunctionReturn(PETSC_SUCCESS);
     }
+    // One archive per stage, written collectively on the original communicator.
+    // Its PETSc binary stream order is consumed by the frozen replay diagnostic.
+    PetscErrorCode export_stage(std::size_t index,const char* stage,Vec rhs,Vec solution) {
+        PetscFunctionBeginUser;
+        auto& level=levels[index];
+        const auto stem=prefix+"mg-app"+std::to_string(configuration.probe_application)
+            +"-level"+std::to_string(index);
+        PetscOwner<PetscViewer,PetscViewerDestroy> file;
+        PetscCall(PetscViewerCreate(comm,file.put()));
+        PetscCall(PetscViewerSetType(file.get(),PETSCVIEWERBINARY));
+        PetscCall(PetscViewerBinarySetUseMPIIO(file.get(),PETSC_TRUE));
+        PetscCall(PetscViewerFileSetMode(file.get(),FILE_MODE_WRITE));
+        PetscCall(PetscViewerFileSetName(file.get(),(stem+"-"+stage+".bin").c_str()));
+        if(std::strcmp(stage,"initial")==0) {
+            PetscCall(MatView(level.matrix.get(),file.get()));
+            if(level.prolongation.get()) PetscCall(MatView(level.prolongation.get(),file.get()));
+            PetscCall(VecView(rhs,file.get()));
+            PetscOwner<Vec,VecDestroy> ones;
+            PetscCall(VecDuplicate(rhs,ones.put()));
+            PetscCall(VecSet(ones.get(),1.));
+            PetscCall(VecView(level.restriction_weights.get()?level.restriction_weights.get():ones.get(),file.get()));
+            PetscCall(VecView(index==0&&configuration.field_scaling?left_scale.get():ones.get(),file.get()));
+            PetscCall(VecView(index==0&&configuration.field_scaling?right_scale.get():ones.get(),file.get()));
+            int rank=0;
+            PetscCallMPI(MPI_Comm_rank(comm,&rank));
+            PetscInt begin=0,end=0;
+            PetscCall(VecGetOwnershipRange(rhs,&begin,&end));
+            std::ofstream rows(stem+"-rank"+std::to_string(rank)+".tsv");
+            rows<<"row\towner\tactive\tdomain\tquantity\tkind\tentity\tcomponent\tmode\tspace\tfield\n";
+            for(PetscInt row=begin;row<end;++row) {
+                const auto i=static_cast<std::size_t>(row-begin);
+                const auto& key=level.data.semantics[i];
+                rows<<row<<'\t'<<rank<<'\t'<<int(level.data.active[i])<<'\t'<<int(key.domain)<<'\t'
+                    <<int(key.quantity)<<'\t'<<int(key.kind)<<'\t'<<key.entity<<'\t'<<key.component
+                    <<'\t'<<key.mode<<'\t'<<key.space<<'\t'<<field(key)<<'\n';
+            }
+            rows.close();
+            int local=rows.fail()?1:0,failed=0;
+            PetscCallMPI(MPI_Allreduce(&local,&failed,1,MPI_INT,MPI_MAX,comm));
+            PetscCheck(!failed,comm,PETSC_ERR_FILE_WRITE,"Cannot write MG row semantics");
+        } else {
+            PetscCall(VecView(solution,file.get()));
+            PetscCall(VecView(level.probe_residual.get(),file.get()));
+        }
+        PetscCall(PetscViewerDestroy(file.put()));
+        PetscFunctionReturn(PETSC_SUCCESS);
+    }
     PetscErrorCode cycle(std::size_t index,Vec rhs,Vec solution,bool& valid) {
         PetscFunctionBeginUser;
         auto& level=levels[index]; PetscCall(VecSet(solution,0.));
         const bool sample=configuration.probe_first_cycle&&stats.applications==configuration.probe_application;
+        const bool capture=sample&&!level.exported&&(configuration.export_level_mask&(1<<index));
+        if(capture) {
+            level.exported=true;
+            PetscCall(export_stage(index,"initial",rhs,solution));
+        }
         if(sample) PetscCall(probe(index,"initial",rhs,solution));
         if(index+1==levels.size()) {
             if(sample) PetscCall(MatViewFromOptions(level.matrix.get(),reinterpret_cast<PetscObject>(coarse.get()),"-probe_mat_view"));
@@ -2291,6 +2410,7 @@ struct Hierarchy {
             PetscCall(KSPGetConvergedReason(coarse.get(),&reason)); PetscCall(KSPGetPC(coarse.get(),&pc));
             PetscCall(PCGetFailedReason(pc,&failure));
             if(sample) PetscCall(probe(index,"coarse_return",rhs,solution));
+            if(capture) PetscCall(export_stage(index,"coarse_return",rhs,solution));
             if(reason<=0||failure!=PC_NOERROR) { valid=false; PetscCall(VecSet(solution,0.)); }
             PetscFunctionReturn(PETSC_SUCCESS);
         }
@@ -2298,6 +2418,7 @@ struct Hierarchy {
             PetscCall(smooth(index,rhs,solution,valid,step==0));
         PetscCall(residual(index,rhs,solution,configuration.pre_smooth==0));
         if(sample) PetscCall(probe(index,"presmoothed",rhs,solution));
+        if(capture) PetscCall(export_stage(index,"presmoothed",rhs,solution));
         auto& coarse_level=levels[index+1];
         Vec restriction_input=level.residual.get();
         if(level.restriction_weights.get()) {
@@ -2317,6 +2438,40 @@ struct Hierarchy {
             PetscCall(cycle(index+1,coarse_level.second_rhs.get(),coarse_level.second_solution.get(),valid));
             PetscCall(VecAXPY(coarse_level.solution.get(),1.,coarse_level.second_solution.get()));
             ++stats.coarse_revisits;
+        }
+        if(capture&&configuration.alternative_kind&&PetscInt(index)==configuration.alternative_level) {
+            if(configuration.alternative_kind==1) {
+                PetscOwner<PetscViewer,PetscViewerDestroy> input;
+                PetscCall(PetscViewerBinaryOpen(comm,"candidate.petsc",FILE_MODE_READ,input.put()));
+                PetscCall(VecLoad(coarse_level.solution.get(),input.get()));
+            } else {
+                // Direct solve of this *immediate* child equation on its parent communicator.
+                // This differs from switching only the terminal hierarchy factorization.
+                PetscOwner<KSP,KSPDestroy> direct;
+                PetscCall(KSPCreate(comm,direct.put()));
+                PetscCall(KSPSetType(direct.get(),KSPPREONLY));
+                PetscCall(KSPSetOperators(direct.get(),coarse_level.matrix.get(),coarse_level.matrix.get()));
+                PC factor=nullptr;
+                PetscCall(KSPGetPC(direct.get(),&factor));
+                PetscCall(PCSetType(factor,PCLU));
+                PetscCall(PCFactorSetMatSolverType(factor,MATSOLVERMUMPS));
+                PetscCall(KSPSolve(direct.get(),coarse_level.rhs.get(),coarse_level.solution.get()));
+                KSPConvergedReason reason;
+                PetscCall(KSPGetConvergedReason(direct.get(),&reason));
+                PetscOwner<Vec,VecDestroy> defect;
+                PetscCall(VecDuplicate(coarse_level.rhs.get(),defect.put()));
+                PetscCall(MatMult(coarse_level.matrix.get(),coarse_level.solution.get(),defect.get()));
+                PetscCall(VecAXPY(defect.get(),-1.,coarse_level.rhs.get()));
+                PetscReal norm=0.,bnorm=0.;
+                PetscCall(VecNorm(defect.get(),NORM_2,&norm));
+                PetscCall(VecNorm(coarse_level.rhs.get(),NORM_2,&bnorm));
+                PetscCall(PetscPrintf(comm,"mg_direct_child level=%zu reason=%d residual=%.17g rhs=%.17g\n",
+                                      index,int(reason),double(norm),double(bnorm)));
+                PetscCheck(reason>0&&std::isfinite(norm)&&norm<=1e-9*bnorm,comm,
+                           PETSC_ERR_NOT_CONVERGED,"Immediate child direct solve failed its residual check");
+            }
+            PetscCall(PetscPrintf(comm,"mg_alternative_applied level=%zu application=%" PetscInt_FMT
+                " kind=%" PetscInt_FMT "\n",index,configuration.probe_application,configuration.alternative_kind));
         }
         PetscCall(profile_fsi_operation(level.prolong_event,[&]{
             if(configuration.single_precision) return level.float_transfer.multiply(coarse_level.solution.get(),level.correction.get(),false);
@@ -2341,7 +2496,12 @@ struct Hierarchy {
         }
         PetscCall(VecAXPY(solution,weight,level.correction.get()));
         if(sample) PetscCall(probe(index,"corrected",rhs,solution));
+        if(capture) PetscCall(export_stage(index,"corrected",rhs,solution));
         for(PetscInt step=0;step<configuration.post_smooth;++step) PetscCall(smooth(index,rhs,solution,valid));
+        if(capture) {
+            PetscCall(probe(index,"postsmooth",rhs,solution));
+            PetscCall(export_stage(index,"postsmooth",rhs,solution));
+        }
         // No coarse correction is allowed on exact constraint rows. Correct
         // them directly even when a normal-equation smoother was selected.
         const PetscScalar* b=nullptr; PetscScalar* x=nullptr;
@@ -2349,7 +2509,15 @@ struct Hierarchy {
         for(std::size_t row=0;row<level.data.active.size();++row)
             if(!level.data.active[row]) x[row]=b[row];
         PetscCall(VecRestoreArray(solution,&x)); PetscCall(VecRestoreArrayRead(rhs,&b));
+        if(index==0&&configuration.solid_block_return) {
+            PetscCall(solid_return(rhs,solution,valid));
+            if(capture) {
+                PetscCall(probe(index,"solid_block_return",rhs,solution));
+                PetscCall(export_stage(index,"solid_block_return",rhs,solution));
+            }
+        }
         if(sample) PetscCall(probe(index,"returned",rhs,solution));
+        if(capture) PetscCall(export_stage(index,"returned",rhs,solution));
         PetscFunctionReturn(PETSC_SUCCESS);
     }
     PetscErrorCode apply(PC pc,Vec input,Vec output) {

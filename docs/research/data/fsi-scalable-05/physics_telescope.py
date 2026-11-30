@@ -86,7 +86,7 @@ def coarse_receipt(log, ranks, steps, wrapped, effective_options):
             field['last_ksp_reasons'].append(reason)
     return result
 
-def measured_receipt(log, ranks, steps):
+def measured_receipt(log, ranks, steps, child_pc='jacobi'):
     """Verify actual operators and effective solver calls for this run's four field GAMGs."""
     generations = {}
     for report in records(log.splitlines(), 'physics_coarse '):
@@ -146,9 +146,12 @@ def measured_receipt(log, ranks, steps):
                     raise ValueError('Inconsistent parent and child solves: ' + field)
             elif child:
                 raise ValueError('Unexpected reduced child: ' + field)
+            expected_pc = child_pc if wrapped else 'jacobi'
+            if decision.get('child_pc','jacobi') != expected_pc:
+                raise ValueError('Requested child preconditioner differs from the decision: ' + field)
             effective = child or parent
             for n in effective:
-                if ((n['ksp'],n['pc']) != ('gmres','jacobi') or int(n['norm_type']) != 2
+                if ((n['ksp'],n['pc']) != ('gmres',expected_pc) or int(n['norm_type']) != 2
                         or float(n['rtol']) != 1e-10 or int(n['max_it']) != 200
                         or not 0 <= int(n['last_iterations']) <= 200 or int(n['ksp_reason']) not in (2,3)
                         or int(n['pc_reason']) or not math.isfinite(float(n['reported_norm']))
@@ -156,7 +159,11 @@ def measured_receipt(log, ranks, steps):
                         or any(not math.isfinite(float(n[k])) or float(n[k]) <= 0
                                or float(n[k]) != float(parent[0][k]) for k in ('atol','dtol'))):
                     raise ValueError('Invalid effective coarse solve: ' + field)
-            result[field].append(dict(rows=rows,owned=owned,child_rank=int(child[0]['rank']) if child else None,
+            result[field].append(dict(rows=rows,owned=owned,effective_pc=effective[0]['pc'],last_iterations=int(effective[0]['last_iterations']),child_rank=int(child[0]['rank']) if child else None,
                 calls=calls,child_generation_calls=int(child[0]['measured_calls']) if wrapped else None,
                 verified_child_calls=int(parent[0]['verified_child_calls']),atol=float(effective[0]['atol']),dtol=float(effective[0]['dtol'])))
+    if child_pc == 'lu' and not any(
+            step['effective_pc']=='lu' and step['child_rank'] is not None and step['verified_child_calls']>0
+            for field in result.values() for step in field):
+        raise ValueError('Candidate had no actual serial LU child solves')
     return dict(generations=generations,steps=result)

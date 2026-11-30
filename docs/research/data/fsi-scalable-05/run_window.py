@@ -37,22 +37,29 @@ def main():
     cli.add_argument('--resume-from',type=Path,help='continue the selected profile from its own qualified window')
     cli.add_argument('--prefix-pair',type=Path,help='independent iterative partner required for a direct prefix')
     cli.add_argument('--sample-rank-zero',action='store_true',help='sample user CPU stacks in rank zero at 49 Hz for the diagnostic')
+    cli.add_argument('--coarse-cost-profile',action='store_true',help='separate measured 128x1 per-rank/generation costs')
     cli.add_argument('--profile-events',action='store_true',help='separate qualified C20 diagnostic with rank-wise PETSc event counters')
     cli.add_argument('--formal', action='store_true', help='omit componentwise and line-search diagnostics')
     cli.add_argument('--pc', choices=('physics','pressure-mg'), default='physics')
+    cli.add_argument('--coarse-child-lu',action='store_true')
     cli.add_argument('--measured-coarse',action='store_true',help='inspect each actual physics GAMG coarse operator')
     cli.add_argument('--gamg-telescope',choices=(EXPERIMENT,))
     cli.add_argument('--gamg-baseline',type=Path,help='qualified cold 20-step physics window on the same case and partition')
     cli.add_argument('--owner', choices=('on','off'), default='on')
     cli.add_argument('--coarse-rows', type=int, default=64)
     cli.add_argument('--mg-scale', action='store_true')
+    cli.add_argument('--solid-block-return',action='store_true',help='finest free structural block correction after ordinary smoothing')
     cli.add_argument('--limit', type=int, required=True, help='Process-tree wall budget in seconds')
     cli.add_argument('--direct-rss-gib',type=int,choices=(140,180),default=140,
                      help='Process-tree RSS limit for a diagnostic C LU trajectory')
     args = cli.parse_args()
     if args.sample_rank_zero and not args.profile_events:
         cli.error('rank-zero sampling requires the separate event profile')
-    if args.profile_events and (args.case!='C' or args.steps!=20 or args.profile!='fixed-1e-6'
+    if args.coarse_child_lu and not (args.measured_coarse and args.c_layout=='128x1'):
+        cli.error('serial child factors require measured coarse on the 128x1 layout')
+    if args.coarse_cost_profile and not (args.profile_events and args.measured_coarse and args.c_layout=='128x1'):
+        cli.error('coarse cost profiling requires measured-coarse, --profile-events and the 128x1 layout')
+    if args.profile_events and (args.case!='C' or args.steps not in ((4,20) if args.coarse_cost_profile else (20,)) or args.profile!='fixed-1e-6'
             or args.pc!='physics' or args.formal or args.resume_from or not args.reference):
         cli.error('event profiling uses a separate cold C20 physics window and its existing independent reference')
     if args.startup_period and (args.case!='B' or args.steps not in (32,64,128) or args.profile not in ('lu','fixed-1e-6')
@@ -74,6 +81,11 @@ def main():
             cli.error('single-rank GAMG Telescope requires the declared cold physics layout, fixed-1e-6 and its qualified baseline')
     if (args.prefix_pair and not args.resume_from) or (args.resume_from and args.formal):
         cli.error('a restart is a separately timed continuation; --prefix-pair requires --resume-from')
+    if args.solid_block_return and not (args.pc=='pressure-mg' and args.case in ('B','C')
+            and args.steps in (4,20) and args.profile=='fixed-1e-6' and args.reference
+            and not args.formal and not args.resume_from and args.coarse_rows==64
+            and args.owner==('on' if args.case=='B' else 'off') and args.mg_scale==(args.case=='B')):
+        cli.error('solid-block return requires the qualified frozen recipe: B --owner on --mg-scale, C --owner off')
     if args.coarse_rows<=0 or ((args.pc!='pressure-mg' or args.profile=='lu') and
             (args.mg_scale or args.owner!='on' or args.coarse_rows!=64 or
              (args.pc=='pressure-mg' and args.profile=='lu'))):
@@ -125,10 +137,11 @@ def main():
         row['preconditioner']['gamg_telescope']=args.gamg_telescope
     if args.measured_coarse:
         row['preconditioner']['coarse_policy']='measured_single_owner'
+        if args.coarse_child_lu: row['preconditioner']['child_pc']='lu'
     if args.pc=='pressure-mg':
         row['preconditioner'].update(owner=args.owner,coarse_rows=args.coarse_rows,mg_scale=args.mg_scale)
     try:
-        if args.direct_rss_gib==180:
+        if args.case=='C' and (args.profile=='lu' or args.solid_block_return):
             row['memory_preflight']=direct_memory_budget(row['rss_limit'])
         for name in ('case.json', 'fluid.msh', 'solid.msh'):
             if digest(archived/name) != origin['inputs'][name]:
@@ -191,12 +204,16 @@ def main():
                 fields=coarse_receipt((baseline/'solve.log').read_text(),ranks,20,False,base['linear']['effective_options']))
             recipe.extend(physics_telescope_flags(ranks))
         if args.pc=='pressure-mg':
+            sys.path.insert(0,str(SOURCE/'tests'))
             from verify_fsi_multigrid import flags
             recipe = flags('mono_pressure_auto',ports=True,coarse_rows_per_rank=args.coarse_rows)
             recipe[recipe.index('-ksp_max_it')+1] = '500'
             prefix = '-rcr_bulk_monolithic_mg_'
             recipe += [prefix+'braess_local_fields',str(args.owner=='on').lower(),
                        prefix+'field_scaling',str(args.mg_scale).lower()]
+            if args.solid_block_return:
+                recipe+=[prefix+'solid_block_return','true']
+                row['preconditioner']['solid_block_return']=True
             recipe = [v for v in recipe if v not in ('-solver_report','-linear_report')]
             if args.formal:
                 recipe = [v for v in recipe if v not in ('-pc_plan_report','-rcr_port_report')]
@@ -204,6 +221,7 @@ def main():
                 recipe += [prefix+'report','true']
         if args.measured_coarse:
             recipe.extend(['-pc_plan_measured_coarse','true'])
+            if args.coarse_child_lu: recipe.extend(['-pc_plan_coarse_child_lu','true'])
         policy_flags = solver_options(policy, diagnostics=not args.formal)
         # The same outer option must never appear twice in a campaign command.
         for key in ('-ksp_rtol', '-ksp_atol', '-ksp_type', '-ksp_norm_type', '-ksp_pc_side'):
@@ -216,6 +234,8 @@ def main():
                '-n', str(ranks), *(['bash',str(HERE/'hybrid_rank.sh')] if hybrid else []), str(binary), '-case', 'case.json',
                '-partition', str(part), *recipe, *policy_flags]
         if args.profile_events:
+            if args.coarse_cost_profile:
+                cmd+=['-pc_plan_coarse_cost_profile','true']
             if args.sample_rank_zero:
                 index=cmd.index(str(binary))
                 cmd[index:index]=['bash',str(HERE.parent/'fsi-scalable-06'/'sample_rank.sh'),str(out/'rank0.perf')]
@@ -256,8 +276,15 @@ def main():
                 row['numa_by_rank']={rank:[by_core[socket,core]]
                                      for rank,(socket,core,hwt) in row['rank_bindings'].items()}
         row['linear'] = audit_corrections(out, args.steps, ranks, policy,start)
+        if args.solid_block_return:
+            from tube_protocol import records
+            setups=records((out/'solve.log').read_text().splitlines(),'mg_solid_block ')
+            if (not setups or any(int(v['rows'])<=0 or int(v['nnz'])<=0 for v in setups)
+                    or row['linear']['effective_options'].get('-rcr_bulk_monolithic_mg_solid_block_return')!='true'):
+                raise ValueError('Missing actual free structural block setup or effective option')
+            row['solid_blocks']=setups
         if args.measured_coarse:
-            row['measured_coarse']=measured_receipt((out/'solve.log').read_text(),ranks,args.steps)
+            row['measured_coarse']=measured_receipt((out/'solve.log').read_text(),ranks,args.steps,'lu' if args.coarse_child_lu else 'jacobi')
         if args.gamg_telescope:
             row['gamg_coarse_fields']=coarse_receipt((out/'solve.log').read_text(),ranks,args.steps,True,
                 row['linear']['effective_options'])
@@ -278,6 +305,9 @@ def main():
             if args.reference:
                 ref = args.reference.resolve(strict=True)
                 prev = json.loads((ref/'window.json').read_text())
+                if args.case=='C':
+                    from resource_accounting import verify_direct_memory_receipt
+                    verify_direct_memory_receipt(prev)
                 ref_ranks=64 if args.scaling_from or args.c_layout else ranks
                 expected_partition=pieces if args.scaling_from or args.c_layout else row['partition']
                 if (prev['qualification'] != 'awaiting_independent_crosscheck' or prev.get('start_step',0)!=start or
@@ -310,11 +340,15 @@ def main():
         if args.profile_events:
             import csv
             with (out/'events.csv').open() as f:
-                events=list(csv.DictReader(f))
-            if not events or {int(r['Rank']) for r in events if r.get('Rank','').isdigit()}!=set(range(ranks)):
+                event_ranks={int(r['Rank']) for r in csv.DictReader(f) if r.get('Rank','').isdigit()}
+            if event_ranks!=set(range(ranks)):
                 raise ValueError('Incomplete rank-wise PETSc event data')
             row['event_profile']=dict(file='events.csv',sha256=digest(out/'events.csv'),
                 interpretation='Inclusive per-event statistics. Times and reductions may be nested.')
+            if args.coarse_cost_profile:
+                sys.path.insert(0,str(HERE.parent/'fsi-scalable-07'))
+                from coarse_cost import audit_cost
+                row['coarse_cost']=audit_cost(out,ranks,row['linear']['ksp_iterations'])
             if args.sample_rank_zero:
                 perf=out/'rank0.perf'
                 if not perf.is_file() or not perf.stat().st_size:

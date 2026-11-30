@@ -11,13 +11,97 @@ import sys
 
 HERE=Path(__file__).resolve().parent
 sys.path.insert(0,str(HERE.parent/'fsi-scalable-05'))
-from native_mesh import digest,run,save
+
+
+def assess(row,log_text,lines,old_ratio):
+    samples=row['restarts']
+    for line in log_text.splitlines():
+        tokens=line.split()
+        if tokens and tokens[0]=='fs4_probe':
+            if len(tokens)!=9 or tokens[-1]!='F':
+                raise ValueError('Unexpected GMRES preconditioning or probe fields')
+            restart,iterations=map(int,tokens[1:3])
+            initial,estimate,true,rtol,atol=[float(v.replace('D','E')) for v in tokens[3:8]]
+            if not all(math.isfinite(v) and v>=0 for v in (initial,estimate,true,rtol,atol)) or initial==0:
+                raise ValueError('Invalid native FS4 residual')
+            samples.append(dict(restart=restart,iterations=iterations,initial=initial,estimate=estimate,
+                                true_norm=true,relative_tolerance=rtol,absolute_tolerance=atol,limit=max(atol,rtol*initial)))
+    if [r['restart'] for r in samples]!=list(range(1,21)) or samples[-1]['iterations']!=17020:
+        raise ValueError('Native FS4 did not reproduce the original 20 restart cycles')
+    final=samples[-1]
+
+    if any(r['iterations']!=851*r['restart'] or r['initial']!=final['initial']
+           or r['limit']!=final['limit'] for r in samples):
+        raise ValueError('Changed native FS4 restart or tolerance')
+    # Original histor.dat gives 2-3 significant digits. Accept only the
+    # half-unit rounding interval of its actual printed mantissa.
+    import re
+
+    ratios=re.findall(r'^\s*FS\s+\d+-\d+s?\s+\S+\s+[!\[]\s*-?\d+\s+\S+\s+\S+\s+([^\s!\]]+)[!\]]',lines,re.M)
+    from decimal import Decimal
+    printed=Decimal(ratios[3])
+    half_unit=.5*10**printed.as_tuple().exponent
+    observed=final['estimate']/final['initial']
+    row.update(observed_estimate_ratio=observed, observed_true_ratio=final['true_norm']/final['initial'],
+               historical_printed=ratios[3], control_scaled_linear_ratio=old_ratio,
+               control_print_half_unit=half_unit,
+               rounding_interval=[float(printed)-half_unit,float(printed)+half_unit])
+    if float(printed)!=old_ratio or abs(final['estimate']/final['initial']-old_ratio)>half_unit:
+        raise ValueError('Observed FS4 endpoint differs from the native control')
+    row['qualification']='endpoint_reproduced'
+
+
+def replay_595(archive,stage):
+    """Replay the archived collector. A reproduced endpoint rejection exits nonzero."""
+    import csv
+    import hashlib
+    import tarfile
+    sha=hashlib.sha256(archive.read_bytes()).hexdigest()
+    if sha!='d60f179187e1cbc26243d430f7d1f434259572472ae67b8bdc7b7131921ed0a6':
+        raise ValueError('Changed archived job 595 evidence')
+    with tarfile.open(archive,'r:gz') as bundle:
+        def read(name):
+            return bundle.extractfile('svfsi-FS4-595/'+name).read()
+        run=json.loads(read('run.json'))
+        captured=json.loads(read('captured-endpoints-no-qualification.json'))
+        log=read('solve.log')
+        accounting=csv.DictReader(read('accounting.tsv').decode().splitlines(),delimiter='|')
+        account,=[r for r in accounting if r['JobID']=='595']
+    if hashlib.sha256(log).hexdigest()!=run['log_sha256']:
+        raise ValueError('Archived solve log identity mismatch')
+    stage.mkdir(parents=True,exist_ok=False)
+    row=dict(job='595',scope='archived endpoint observation',archive_sha256=sha,
+             log_sha256=run['log_sha256'],restarts=[],solver_exit_code=run['exit_code'],
+             slurm_state=account['State'],slurm_exit_code=account['ExitCode'],
+             historical_collector_exit_code=1)
+    try:
+        try:
+            assess(row,log.decode(),'\n'.join(captured['control_early_history']),
+                   float(captured['original_endpoint_printed']))
+        finally:
+            samples=captured['samples']
+            row['independent_samples_match']=(len(row['restarts'])==len(samples)==20 and
+                all(all(saved[k]==v for k,v in actual.items())
+                    for saved,actual in zip(samples,row['restarts'])))
+            if not row['independent_samples_match']:
+                raise ValueError('Archived independent restart samples differ')
+        row['collector_exit_code']=0
+    except Exception as error:
+        row.update(qualification='rejected',rejection_reason=str(error),collector_exit_code=1)
+        raise
+    finally:
+        (stage/'fs4-probe.json').write_text(json.dumps(row,indent=2,allow_nan=False)+'\n')
 
 
 def main():
     cli=argparse.ArgumentParser(description=__doc__)
     cli.add_argument('stage',type=Path)
+    cli.add_argument('--replay-595',type=Path,metavar='ARCHIVE')
     args=cli.parse_args()
+    if args.replay_595:
+        replay_595(args.replay_595,args.stage)
+        return
+    from native_mesh import digest,run,save
     if not os.getenv('SLURM_JOB_ID') or len(os.sched_getaffinity(0))!=32:
         cli.error('requires the original 32-rank Slurm layout')
     src=Path.home()/'software/svFSI/svFSI'
@@ -93,39 +177,17 @@ def main():
              original_binary=old['source_binary_sha256'],original_source=digest(original),original_library=digest(lib),
              observer_binary=digest(stage/'svFSI-observe'),observer_source=digest(modified),inputs=old['inputs'],
              compile=compile_cmd,link=link)
+    row.update(restarts=[],qualification='pending',slurm_state='pending_accounting',slurm_exit_code=None)
     try:
         run(stage,command,row,360,8*2**30)
-        samples=[]
-        for line in (stage/'solve.log').read_text().splitlines():
-            tokens=line.split()
-            if tokens and tokens[0]=='fs4_probe':
-                if len(tokens)!=9 or tokens[-1]!='F':
-                    raise ValueError('Unexpected GMRES preconditioning or probe fields')
-                restart,iterations=map(int,tokens[1:3])
-                initial,estimate,true,rtol,atol=[float(v.replace('D','E')) for v in tokens[3:8]]
-                if not all(math.isfinite(v) and v>=0 for v in (initial,estimate,true,rtol,atol)) or initial==0:
-                    raise ValueError('Invalid native FS4 residual')
-                samples.append(dict(restart=restart,iterations=iterations,initial=initial,estimate=estimate,
-                                    true_norm=true,limit=max(atol,rtol*initial)))
-        if [r['restart'] for r in samples]!=list(range(1,21)) or samples[-1]['iterations']!=17020:
-            raise ValueError('Native FS4 did not reproduce the original 20 restart cycles')
-        final=samples[-1]
-        old_ratio=old['native']['FS'][3]['scaled_linear_ratio']
-        if any(r['iterations']!=851*r['restart'] or r['initial']!=final['initial']
-               or r['limit']!=final['limit'] for r in samples):
-            raise ValueError('Changed native FS4 restart or tolerance')
-        # Original histor.dat gives 2-3 significant digits. Accept only the
-        # half-unit rounding interval of its actual printed mantissa.
-        import re
-        lines=(baseline/'32-procs/histor.dat').read_text()
-        ratios=re.findall(r'^\s*FS\s+\d+-\d+s?\s+\S+\s+[!\[]\s*-?\d+\s+\S+\s+\S+\s+([^\s!\]]+)[!\]]',lines,re.M)
-        from decimal import Decimal
-        printed=Decimal(ratios[3])
-        half_unit=.5*10**printed.as_tuple().exponent
-        if float(printed)!=old_ratio or abs(final['estimate']/final['initial']-old_ratio)>half_unit:
-            raise ValueError('Observed FS4 endpoint differs from the native control')
-        row.update(restarts=samples,control_scaled_linear_ratio=old_ratio,control_print_half_unit=half_unit)
+        assess(row,(stage/'solve.log').read_text(),(baseline/'32-procs/histor.dat').read_text(),
+               old['native']['FS'][3]['scaled_linear_ratio'])
+        row['collector_exit_code']=0
+    except Exception as error:
+        row.update(qualification='rejected',rejection_reason=str(error),collector_exit_code=1)
+        raise
     finally:
+        row['solver_exit_code']=row.get('exit_code')
         save(stage/'fs4-probe.json',row)
 
 

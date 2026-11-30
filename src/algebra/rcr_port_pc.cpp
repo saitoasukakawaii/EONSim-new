@@ -31,7 +31,7 @@ struct PortState {
     PetscObjectState graph=0;
     PetscInt begin=0,end=0,global=0,port_begin=0,count=0,bulk_local=0;
     bool ready=false;
-    PetscBool report=PETSC_FALSE;
+    PetscBool report=PETSC_FALSE,trace_first_bulk=PETSC_FALSE;
     std::vector<PetscInt> bulk_offsets,port_offsets;
     PetscOwner<IS,ISDestroy> bulk_is,port_is;
     PetscOwner<Mat,MatDestroy> a,u,v,d,vt;
@@ -133,6 +133,7 @@ struct PortState {
         PetscBool plan_report=PETSC_FALSE;
         EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-rcr_port_report",&report,nullptr));
         EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-pc_plan_report",&plan_report,nullptr));
+        EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-rcr_trace_first_bulk",&trace_first_bulk,nullptr));
         if(plan_report) report=PETSC_TRUE;
         const auto square=static_cast<std::size_t>(count)*count;
         local_gram.resize(2*square+1); global_gram.resize(2*square+1);
@@ -267,6 +268,9 @@ struct PortState {
         for(PetscInt i=0;i<count;++i) {
             EONSIM_PETSC(MatGetColumnVector(u.get(),columns[i].get(),i));
             EONSIM_PETSC(MatGetColumnVector(vt.get(),rows[i].get(),i));
+            if(trace_first_bulk&&!stats.applications)
+                EONSIM_PETSC(PetscPrintf(comm,"rcr_bulk_begin role=setup port=%" PetscInt_FMT
+                    " response=%" PetscInt_FMT "\n",i,stats.response_solves));
             const bool solved=solve_bulk(columns[i].get(),responses[i].get());
             ++stats.response_solves;
             valid=valid&&solved;
@@ -334,7 +338,11 @@ struct PortState {
         for(PetscInt i=0;i<bulk_local;++i) b[i]=in[bulk_offsets[i]];
         for(std::size_t i=0;i<port_offsets.size();++i) local_rhs[port_begin+i]=in[port_offsets[i]];
         PetscCall(VecRestoreArray(rhs.get(),&b)); PetscCall(VecRestoreArrayRead(input,&in));
+        if(trace_first_bulk&&!stats.applications)
+            PetscCall(PetscPrintf(comm,"rcr_bulk_begin role=first_outer prior_responses=%" PetscInt_FMT "\n",stats.response_solves));
         bool valid=solve_bulk(rhs.get(),solution.get());
+        if(trace_first_bulk&&!stats.applications)
+            PetscCall(PetscPrintf(comm,"rcr_bulk_end role=first_outer\n"));
         const PetscScalar* z=nullptr; PetscCall(VecGetArrayRead(solution.get(),&z));
         for(PetscInt i=0;i<count;++i) {
             const PetscScalar* row=nullptr; PetscCall(VecGetArrayRead(rows[i].get(),&row));

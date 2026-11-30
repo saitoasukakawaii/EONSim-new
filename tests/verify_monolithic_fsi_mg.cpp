@@ -681,8 +681,43 @@ void verify_compressed_pressure_image(MPI_Comm comm,bool redistribute) {
                             stats.coarse_processes));
 }
 
+void verify_solid_return(MPI_Comm comm) {
+    Problem problem(comm,true);
+    const std::string prefix="solid_return_test_";
+    EONSIM_PETSC(PetscOptionsSetValue(nullptr,"-solid_return_test_monolithic_mg_coarse_limit","8"));
+    EONSIM_PETSC(PetscOptionsSetValue(nullptr,"-solid_return_test_monolithic_mg_aggregate_nodes","4"));
+    EONSIM_PETSC(PetscOptionsSetValue(nullptr,"-solid_return_test_monolithic_mg_solid_block_return","true"));
+    PetscOwner<KSP,KSPDestroy> solver;
+    PcSchurUpdates updates;
+    EONSIM_PETSC(KSPCreate(comm,solver.put()));
+    EONSIM_PETSC(KSPSetOptionsPrefix(solver.get(),prefix.c_str()));
+    EONSIM_PETSC(KSPSetOperators(solver.get(),problem.matrix.get(),problem.matrix.get()));
+    configure_monolithic_fsi_mg(comm,solver.get(),problem.matrix.get(),problem.semantics,problem.coordinates,problem.trace,&updates);
+    PC pc=nullptr; EONSIM_PETSC(KSPGetPC(solver.get(),&pc));
+    PetscOwner<Vec,VecDestroy> x,b,r;
+    EONSIM_PETSC(MatCreateVecs(problem.matrix.get(),x.put(),b.put()));
+    EONSIM_PETSC(VecDuplicate(b.get(),r.put()));
+    for(int phase=0;phase<2;++phase) {
+        if(phase) {problem.fill(phase); updates.refresh(problem.matrix.get());}
+        EONSIM_PETSC(VecSet(b.get(),1.));
+        EONSIM_PETSC(PCApply(pc,b.get(),x.get()));
+        EONSIM_PETSC(MatMult(problem.matrix.get(),x.get(),r.get()));
+        EONSIM_PETSC(VecAXPY(r.get(),-1.,b.get()));
+        const PetscScalar* value=nullptr;
+        EONSIM_PETSC(VecGetArrayRead(r.get(),&value));
+        bool valid=true;
+        for(PetscInt i=problem.begin;i<problem.end;++i)
+            if(i==0||i%Problem::fields==2) valid=valid&&std::abs(value[i-problem.begin])<1e-10;
+        EONSIM_PETSC(VecRestoreArrayRead(r.get(),&value));
+        check(comm,valid,"Solid principal correction left a free structure or constraint residual");
+    }
+}
+
 void run(MPI_Comm comm) {
     int size=0; MPI_Comm_size(comm,&size); check(comm,size==1||size==2||size==4,"Expected 1, 2 or 4 ranks");
+    PetscBool solid_only=PETSC_FALSE;
+    EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-mgverify_solid_return_only",&solid_only,nullptr));
+    if(solid_only) {verify_solid_return(comm);return;}
     PetscBool only=PETSC_FALSE,image_only=PETSC_FALSE;
     EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-mgverify_saddle_only",&only,nullptr));
     EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-mgverify_pressure_image_only",&image_only,nullptr));
