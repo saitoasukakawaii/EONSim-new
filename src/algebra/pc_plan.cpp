@@ -406,6 +406,32 @@ bool diagonal_preconditioner(MPI_Comm comm,Mat matrix) {
 // The GAMG hierarchy can be replaced when a field block is set up again.
 // Query its live coarse KSP after setup and key the decision to that KSP's
 // operator, nonzero pattern and numeric generation on every owning rank.
+PetscLogEvent outer_orthogonalization=-1;
+template<PetscErrorCode (*Original)(KSP,PetscInt)>
+PetscErrorCode profile_outer_orthogonalization(KSP ksp,PetscInt iteration) {
+    PetscFunctionBeginUser;
+    PetscCall(PetscLogEventBegin(outer_orthogonalization,ksp,nullptr,nullptr,nullptr));
+    const auto error=Original(ksp,iteration);
+    PetscCall(PetscLogEventEnd(outer_orthogonalization,ksp,nullptr,nullptr,nullptr));
+    PetscCall(error);
+    PetscFunctionReturn(PETSC_SUCCESS);
+}
+void measure_outer_orthogonalization(KSP solver) {
+    PetscBool enabled=PETSC_FALSE;
+    EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-pc_plan_coarse_cost_profile",&enabled,nullptr));
+    if(!enabled) return;
+    PetscBool fgmres=PETSC_FALSE;
+    EONSIM_PETSC(PetscObjectTypeCompare(reinterpret_cast<PetscObject>(solver),KSPFGMRES,&fgmres));
+    if(!fgmres) return;
+    if(outer_orthogonalization<0)
+        EONSIM_PETSC(PetscLogEventRegister("EonOuterOrthog",KSP_CLASSID,&outer_orthogonalization));
+    PetscErrorCode (*method)(KSP,PetscInt)=nullptr;
+    EONSIM_PETSC(KSPGMRESGetOrthogonalization(solver,&method));
+    if(method==KSPGMRESClassicalGramSchmidtOrthogonalization)
+        EONSIM_PETSC(KSPGMRESSetOrthogonalization(solver,profile_outer_orthogonalization<KSPGMRESClassicalGramSchmidtOrthogonalization>));
+    else if(method==KSPGMRESModifiedGramSchmidtOrthogonalization)
+        EONSIM_PETSC(KSPGMRESSetOrthogonalization(solver,profile_outer_orthogonalization<KSPGMRESModifiedGramSchmidtOrthogonalization>));
+}
 struct CoarseProfile {
     PetscBool enabled=PETSC_FALSE;
     bool initialized=false,wrapped=false;
@@ -422,6 +448,7 @@ struct CoarseGeneration {
     PetscInt calls=0,budget=-1,verified_pairs=0,retained_calls=0,child_returns=0;
     CoarseGeneration* reporting_parent=nullptr;
     bool wrapped=false;
+    PetscBool child_lu=PETSC_FALSE;
 };
 constexpr auto generation_key="EONSimMeasuredCoarseGeneration";
 
@@ -534,6 +561,12 @@ PetscErrorCode coarse_gmres(KSP ksp) {
 PetscErrorCode setup_child(KSP child,KSP parent,CoarseGeneration* parent_state,PetscReal atol,PetscReal dtol) {
     PetscFunctionBeginUser;
     PetscCall(coarse_gmres(child));
+    if(parent_state->child_lu) {
+        PC child_pc=nullptr;
+        PetscCall(KSPGetPC(child,&child_pc));
+        PetscCall(PCSetType(child_pc,PCLU));
+        PetscCall(PCFactorSetMatSolverType(child_pc,MATSOLVERPETSC));
+    }
     PetscCall(KSPSetTolerances(child,1e-10,atol,dtol,200));
     PetscCall(KSPSetErrorIfNotConverged(child,PETSC_FALSE));
     CoarseGeneration* state=nullptr;
@@ -583,6 +616,8 @@ PetscErrorCode configure_measured_coarse(KSP coarse) {
     PetscCall(PetscObjectGetId(reinterpret_cast<PetscObject>(preconditioner),&pid));
     PetscCall(MatGetNonzeroState(matrix,&graph));
     PetscCall(MatGetState(matrix,&values));
+    PetscBool child_lu=PETSC_FALSE;
+    PetscCall(PetscOptionsGetBool(nullptr,nullptr,"-pc_plan_coarse_child_lu",&child_lu,nullptr));
     PetscInt budget=8*1024*1024;
     PetscCall(PetscOptionsGetInt(nullptr,nullptr,"-pc_plan_coarse_budget_bytes",&budget,nullptr));
     PC pc=nullptr;
@@ -591,7 +626,7 @@ PetscErrorCode configure_measured_coarse(KSP coarse) {
     PetscCall(KSPGetPC(coarse,&pc));
     PetscCall(PetscObjectGetId(reinterpret_cast<PetscObject>(pc),&pc_id));
     PetscCall(PetscObjectTypeCompare(reinterpret_cast<PetscObject>(pc),state->wrapped?PCTELESCOPE:PCJACOBI,&expected));
-    int changed=!expected||pc_id!=state->pc_id||pid!=state->pmat||budget!=state->budget||id!=state->matrix||
+    int changed=child_lu!=state->child_lu||!expected||pc_id!=state->pc_id||pid!=state->pmat||budget!=state->budget||id!=state->matrix||
         graph!=state->graph||values!=state->values,any=0;
     const double collective_start=profile.enabled?MPI_Wtime():0.;
     PetscCallMPI(MPI_Allreduce(&changed,&any,1,MPI_INT,MPI_MAX,comm));
@@ -601,11 +636,13 @@ PetscErrorCode configure_measured_coarse(KSP coarse) {
         ++profile.checks; profile.check_mpi+=waited; profile.local_check+=collective_start-check_start;
     }
     if(!any) PetscFunctionReturn(PETSC_SUCCESS);
-    PetscInt min_budget,max_budget;
-    PetscCallMPI(MPI_Allreduce(&budget,&min_budget,1,MPIU_INT,MPI_MIN,comm));
-    PetscCallMPI(MPI_Allreduce(&budget,&max_budget,1,MPIU_INT,MPI_MAX,comm));
-    PetscCheck(min_budget>=0&&min_budget==max_budget,comm,PETSC_ERR_ARG_INCOMP,
-               "Measured coarse workspace budget must be nonnegative and identical on all ranks");
+    const PetscInt controls[2]={budget,static_cast<PetscInt>(child_lu)};
+    PetscInt minima[2],maxima[2];
+    PetscCallMPI(MPI_Allreduce(controls,minima,2,MPIU_INT,MPI_MIN,comm));
+    PetscCallMPI(MPI_Allreduce(controls,maxima,2,MPIU_INT,MPI_MAX,comm));
+    PetscCheck(minima[0]>=0 && minima[0]==maxima[0] && minima[1]==maxima[1],comm,PETSC_ERR_ARG_INCOMP,
+               "Measured coarse budget and child factor selection must agree across ranks");
+    state->child_lu=child_lu;
     PetscInt rows,cols;
     const PetscInt* ranges=nullptr;
     PetscCall(MatGetSize(matrix,&rows,&cols));
@@ -618,7 +655,8 @@ PetscErrorCode configure_measured_coarse(KSP coarse) {
     // Two sparse matrices and 40 full vectors cover the stored entries and
     // restarted GMRES vectors in this small-matrix policy's workspace model.
     const double bytes=2.*(info.nz_allocated*(sizeof(PetscScalar)+sizeof(PetscInt))+
-        (double(rows)+1)*sizeof(PetscInt))+40.*rows*sizeof(PetscScalar);
+        (double(rows)+1)*sizeof(PetscInt))+40.*rows*sizeof(PetscScalar) +
+        (child_lu ? double(rows)*double(rows)*(sizeof(PetscScalar)+sizeof(PetscInt)) : 0.);
     const char* reason=nullptr;
     if(size==1) reason="serial";
     else if(matrix!=preconditioner||rows!=cols) reason="distinct_or_nonsquare_operator";
@@ -655,8 +693,8 @@ PetscErrorCode configure_measured_coarse(KSP coarse) {
     PetscCall(KSPGetOptionsPrefix(coarse,&prefix));
     PetscCall(PetscPrintf(comm,"physics_coarse prefix=%s policy=measured_single_owner"
         " decision=%s reason=%s rows=%" PetscInt_FMT " nnz=%.0f parents=%d owners=%d owner=%d"
-        " workspace_estimate=%.0f budget=%" PetscInt_FMT "\n",prefix?prefix:"",
-        reason?"retain":"reduce",reason?reason:"eligible",rows,info.nz_used,size,owners,owner,bytes,budget));
+        " child_pc=%s workspace_estimate=%.0f budget=%" PetscInt_FMT "\n",prefix?prefix:"",
+        reason?"retain":"reduce",reason?reason:"eligible",rows,info.nz_used,size,owners,owner,(!reason && child_lu)?"lu":"jacobi",bytes,budget));
     PetscFunctionReturn(PETSC_SUCCESS);
 }
 namespace {
@@ -1202,5 +1240,6 @@ void configure_pc_plan(MPI_Comm comm,KSP solver,Mat matrix,const PcBlock& plan,P
     EONSIM_PETSC(KSPSetOperators(solver,matrix,matrix));
     SchurCache schur_cache;
     configure(comm,solver,plan,matrix,updates,schur_cache,true);
+    measure_outer_orthogonalization(solver);
 }
 }

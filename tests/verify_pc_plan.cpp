@@ -82,6 +82,7 @@ void verify_measured_coarse(MPI_Comm comm,int rank,int size) {
         EONSIM_PETSC(MatAssemblyBegin(matrix.get(),MAT_FINAL_ASSEMBLY));
         EONSIM_PETSC(MatAssemblyEnd(matrix.get(),MAT_FINAL_ASSEMBLY));
         ScopedOptions budget;
+        if(fixture==1) budget.set("-pc_plan_coarse_child_lu","true");
         if(fixture==3) budget.set("-pc_plan_coarse_budget_bytes","0");
         // PETSc requires a reset when the dimensions of an existing KSP change.
         EONSIM_PETSC(KSPReset(solver.get()));
@@ -105,7 +106,15 @@ void verify_measured_coarse(MPI_Comm comm,int rank,int size) {
             MPI_Allreduce(&count,&total,1,MPI_INT,MPI_SUM,comm);
             check(comm,total==1,"Measured coarse child must use one rank");
             PetscInt completed=0;
-            if(child) EONSIM_PETSC(measured_coarse_calls(child,&completed));
+            PCType child_type=nullptr;
+            if(child) {
+                PC inner=nullptr;
+                EONSIM_PETSC(KSPGetPC(child,&inner));
+                EONSIM_PETSC(PCGetType(inner,&child_type));
+                EONSIM_PETSC(measured_coarse_calls(child,&completed));
+            }
+            check(comm,!child || std::string(child_type)==(fixture==1?PCLU:PCJACOBI),
+                  "Measured child preconditioner differed from the requested policy");
             check(comm,!child||completed>=1,"Measured coarse child did not solve");
             PetscOwner<Mat,MatDestroy> replacement;
             EONSIM_PETSC(MatDuplicate(matrix.get(),MAT_COPY_VALUES,replacement.put()));
