@@ -10,7 +10,7 @@ sys.path.insert(0,str(Path(__file__).resolve().parent.parent/'fsi-scalable-05'))
 from physics_telescope import COARSE_FIELDS
 
 
-def audit_cost(folder,ranks):
+def audit_cost(folder,ranks,outer_iterations):
     from paired_tube import digest
     keys=('checks','local_check','check_mpi','returns','return_mpi','parent_time','child_calls','child_time')
     data=defaultdict(dict)
@@ -31,13 +31,21 @@ def audit_cost(folder,ranks):
             data[key][rank]=dict(zip(keys,values),rows=int(rows),wrapped=int(words[-1]))
     events=defaultdict(set)
     child_work=defaultdict(set)
+    outer={}
     with (folder/'events.csv').open() as stream:
         for row in csv.DictReader(stream):
             name=row['Stage Name']
+            if row['Event Name']=='EonOuterOrthog' and float(row['Count'])>0:
+                rank=int(row['Rank'])
+                count,seconds=outer.get(rank,(0,0.))
+                outer[rank]=(count+int(row['Count']),seconds+float(row['Time']))
             if name.startswith('Measured-') and row['Event Name']=='summary':
                 events[name].add(int(row['Rank']))
             if name.startswith('Measured-') and name.endswith('-child') and row['Event Name']!='summary' and float(row['Count'])>0:
                 child_work[name].add(int(row['Rank']))
+    if set(outer)!=set(range(ranks)) or any(count!=outer_iterations or seconds<0 or not math.isfinite(seconds)
+            for count,seconds in outer.values()):
+        raise ValueError('True outer FGMRES orthogonalization events differ from the correction history')
     results={}
     if {field for field,gen in data}!=set(COARSE_FIELDS):
         raise ValueError('Missing coarse field')
@@ -61,5 +69,5 @@ def audit_cost(folder,ranks):
         results[base]['decision']='reduce' if wrapped=={1} else 'retain'
         results[base]['owners']=[k for k,r in by_rank.items() if r['rows']]
         results[base]['active_children']=[k for k,r in by_rank.items() if r['child_calls']]
-    return dict(raw_sha256=hashes,stages=results,
+    return dict(raw_sha256=hashes,stages=results,outer_orthogonalization=outer,
                 interpretation='MPI times include waiting. Parent/child PETSc events are not additive.')

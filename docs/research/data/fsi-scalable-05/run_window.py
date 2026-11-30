@@ -41,6 +41,7 @@ def main():
     cli.add_argument('--profile-events',action='store_true',help='separate qualified C20 diagnostic with rank-wise PETSc event counters')
     cli.add_argument('--formal', action='store_true', help='omit componentwise and line-search diagnostics')
     cli.add_argument('--pc', choices=('physics','pressure-mg'), default='physics')
+    cli.add_argument('--coarse-child-lu',action='store_true')
     cli.add_argument('--measured-coarse',action='store_true',help='inspect each actual physics GAMG coarse operator')
     cli.add_argument('--gamg-telescope',choices=(EXPERIMENT,))
     cli.add_argument('--gamg-baseline',type=Path,help='qualified cold 20-step physics window on the same case and partition')
@@ -54,6 +55,8 @@ def main():
     args = cli.parse_args()
     if args.sample_rank_zero and not args.profile_events:
         cli.error('rank-zero sampling requires the separate event profile')
+    if args.coarse_child_lu and not (args.measured_coarse and args.c_layout=='128x1'):
+        cli.error('serial child factors require measured coarse on the 128x1 layout')
     if args.coarse_cost_profile and not (args.profile_events and args.measured_coarse and args.c_layout=='128x1'):
         cli.error('coarse cost profiling requires measured-coarse, --profile-events and the 128x1 layout')
     if args.profile_events and (args.case!='C' or args.steps not in ((4,20) if args.coarse_cost_profile else (20,)) or args.profile!='fixed-1e-6'
@@ -134,6 +137,7 @@ def main():
         row['preconditioner']['gamg_telescope']=args.gamg_telescope
     if args.measured_coarse:
         row['preconditioner']['coarse_policy']='measured_single_owner'
+        if args.coarse_child_lu: row['preconditioner']['child_pc']='lu'
     if args.pc=='pressure-mg':
         row['preconditioner'].update(owner=args.owner,coarse_rows=args.coarse_rows,mg_scale=args.mg_scale)
     try:
@@ -200,6 +204,7 @@ def main():
                 fields=coarse_receipt((baseline/'solve.log').read_text(),ranks,20,False,base['linear']['effective_options']))
             recipe.extend(physics_telescope_flags(ranks))
         if args.pc=='pressure-mg':
+            sys.path.insert(0,str(SOURCE/'tests'))
             from verify_fsi_multigrid import flags
             recipe = flags('mono_pressure_auto',ports=True,coarse_rows_per_rank=args.coarse_rows)
             recipe[recipe.index('-ksp_max_it')+1] = '500'
@@ -216,6 +221,7 @@ def main():
                 recipe += [prefix+'report','true']
         if args.measured_coarse:
             recipe.extend(['-pc_plan_measured_coarse','true'])
+            if args.coarse_child_lu: recipe.extend(['-pc_plan_coarse_child_lu','true'])
         policy_flags = solver_options(policy, diagnostics=not args.formal)
         # The same outer option must never appear twice in a campaign command.
         for key in ('-ksp_rtol', '-ksp_atol', '-ksp_type', '-ksp_norm_type', '-ksp_pc_side'):
@@ -278,7 +284,7 @@ def main():
                 raise ValueError('Missing actual free structural block setup or effective option')
             row['solid_blocks']=setups
         if args.measured_coarse:
-            row['measured_coarse']=measured_receipt((out/'solve.log').read_text(),ranks,args.steps)
+            row['measured_coarse']=measured_receipt((out/'solve.log').read_text(),ranks,args.steps,'lu' if args.coarse_child_lu else 'jacobi')
         if args.gamg_telescope:
             row['gamg_coarse_fields']=coarse_receipt((out/'solve.log').read_text(),ranks,args.steps,True,
                 row['linear']['effective_options'])
@@ -342,7 +348,7 @@ def main():
             if args.coarse_cost_profile:
                 sys.path.insert(0,str(HERE.parent/'fsi-scalable-07'))
                 from coarse_cost import audit_cost
-                row['coarse_cost']=audit_cost(out,ranks)
+                row['coarse_cost']=audit_cost(out,ranks,row['linear']['ksp_iterations'])
             if args.sample_rank_zero:
                 perf=out/'rank0.perf'
                 if not perf.is_file() or not perf.stat().st_size:

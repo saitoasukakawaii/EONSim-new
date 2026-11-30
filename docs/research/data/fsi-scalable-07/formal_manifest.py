@@ -93,9 +93,18 @@ def arm(spec):
     require(ref['ranks'] == 64 and pilot['inputs'] == ref['inputs']
             and pilot['reference_outputs'] == ref['outputs']
             and pilot['reference_receipt'] == spec['reference']['sha256']
-            and pilot['layout'] == spec['layout'] and pilot['allocated_cpus'] == 128
-            and pilot['preconditioner'] == ({'pc':'physics','coarse_policy':'measured_single_owner'}
-                if spec['measured'] else {'pc':'physics'}), 'Pilot and reference mismatch')
+            and pilot['layout'] == spec['layout'] and pilot['allocated_cpus'] == 128, 'Pilot and reference mismatch')
+    expected = {'pc':'physics'}
+    child_pc = spec.get('child_pc','jacobi')
+    require(child_pc in ('jacobi','lu') and (child_pc=='jacobi' or spec['measured']), 'Invalid child solver')
+    if spec['measured']:
+        expected['coarse_policy']='measured_single_owner'
+        if child_pc=='lu': expected['child_pc']='lu'
+        from physics_telescope import measured_receipt
+        measured_receipt((pilot_file.parent/'solve.log').read_text(),pilot['ranks'],20,child_pc)
+        option = pilot['linear']['effective_options'].get('-pc_plan_coarse_child_lu','false')
+        require(option == ('true' if child_pc=='lu' else 'false'), 'Pilot command differs from effective controls')
+    require(pilot['preconditioner']==expected,'Pilot effective policy mismatch')
     return binary, runner, ref_file, pilot, part
 
 
@@ -121,7 +130,7 @@ def main():
             'Invalid experimental controls')
     arms = {n: arm(specs[n]) for n in names}
     first, second = arms[recommended], arms[candidate]
-    require(first[3]['binary'] != second[3]['binary'], 'Identical measured execution controls')
+    require((first[3]['binary'],first[3]['preconditioner']) != (second[3]['binary'],second[3]['preconditioner']), 'Identical measured execution controls')
     for key in ('thread_environment','rank_bindings','numa_by_rank','cpu_topology'):
         require(first[3][key] == second[3][key], 'Measured controls differ in '+key)
     dependencies = ('scripts','docs/research/data/fsi-scalable-02','docs/research/data/fsi-scalable-05')
@@ -174,6 +183,7 @@ def main():
                        '--reference',str(ref.parent),'--c-layout',specs[n]['layout'],'--limit','1500','--formal']
                 if specs[n]['measured']:
                     cmd.append('--measured-coarse')
+                    if specs[n].get('child_pc')=='lu': cmd.append('--coarse-child-lu')
                 sample = dict(group=group,arm=n,command=cmd,folder=str(folder))
                 receipt['runs'].append(sample)
                 save()
