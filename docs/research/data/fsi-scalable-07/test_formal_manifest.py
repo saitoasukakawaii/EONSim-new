@@ -17,7 +17,7 @@ class ManifestGuards(unittest.TestCase):
         path = self.root / 'binary'
         path.write_bytes(b'first')
         spec = dict(path=str(path), sha256=digest(path))
-        self.assertEqual(pinned(spec), path)
+        self.assertTrue(pinned(spec).samefile(path))
         path.write_bytes(b'second')
         with self.assertRaisesRegex(ValueError, 'Identity differs'):
             pinned(spec)
