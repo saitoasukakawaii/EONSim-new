@@ -1,0 +1,56 @@
+"""Focused negative guards for the C20 manifest, runnable without PETSc or Slurm."""
+from pathlib import Path
+import json
+import tempfile
+import unittest
+
+from formal_manifest import digest, partition, pinned, window
+
+
+class ManifestGuards(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(temporary.name)
+
+    def test_binary_identity(self):
+        path = self.root / 'binary'
+        path.write_bytes(b'first')
+        spec = dict(path=str(path), sha256=digest(path))
+        self.assertEqual(pinned(spec), path)
+        path.write_bytes(b'second')
+        with self.assertRaisesRegex(ValueError, 'Identity differs'):
+            pinned(spec)
+
+    def test_missing_reference(self):
+        with self.assertRaises(FileNotFoundError):
+            pinned(dict(path=str(self.root/'window.json'), sha256='0'*64))
+
+    def test_changed_partition_under_same_name(self):
+        file = self.root / 'rank_0.h5'
+        file.write_bytes(b'original')
+        index = {file.name:digest(file)}
+        partition(self.root, index)
+        file.write_bytes(b'reordered')
+        with self.assertRaisesRegex(ValueError, 'Changed partition shard'):
+            partition(self.root, index)
+
+    def test_failed_window(self):
+        row = dict(case='C',steps=20,accepted_steps=list(range(1,21)),exit_code=1)
+        (self.root/'window.json').write_text(json.dumps(row))
+        with self.assertRaisesRegex(ValueError, 'Ineligible window'):
+            window(self.root,'binary','source')
+
+    def test_unqualified_lu(self):
+        log = self.root / 'solve.log'
+        log.write_text('exit 0')
+        row = dict(case='C',steps=20,accepted_steps=list(range(1,21)),exit_code=0,
+                   compiled_source='source',binary='binary',log_sha256=digest(log),
+                   profile='lu',qualification='failed')
+        (self.root/'window.json').write_text(json.dumps(row))
+        with self.assertRaisesRegex(ValueError,'Missing independent qualification'):
+            window(self.root,'binary','source',lu=True)
+
+
+if __name__ == '__main__':
+    unittest.main()
