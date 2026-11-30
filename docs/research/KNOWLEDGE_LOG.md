@@ -1,5 +1,7 @@
 # EONSim Knowledge Log
 
+2026-11-30，C20 同一独占 128 核分配中的三臂正式比较，128×1 实测缩域的子 LU 比子 Jacobi 的中位总时长低 0.434%，相对最快合格未缩域 64×2 累计低 10.921%。结构主块补偿另在 668 通过同构建 C20。[全部正式样本和判据](../development/FSI_SCALABLE_07.md) · [待审算法草稿](../../website/drafts/fsi-free-solid-block-return.md)
+
 2026-11-30，两个冻结 FSI 首校正的最细层物理自由结构余量均被粗回传放大。同后平滑后做自由结构主块补偿，将 B、C 该分量从 751.75、968.05 降至 1.60e−10、6.91e−10，并分别通过完整原方程首校正。671 以原聚合小块可逆 SVD 右平衡将 C 的缩放自由行空间最佳余量确定为 54.90%。[分布式诊断与复算](../development/FSI_SCALABLE_07.md) · [待审算法草稿](../../website/drafts/fsi-free-solid-block-return.md)
 
 2026-11-30，FS4 595 历史打印区间与 20 点观测对照可独立复现。[原始收据与范围](../development/FSI_SCALABLE_07.md) · [待审技术草稿](../../website/drafts/fsi-fs4-restart-receipt.md)
