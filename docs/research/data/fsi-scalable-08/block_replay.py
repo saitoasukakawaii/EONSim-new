@@ -84,11 +84,18 @@ def main():
         opts.append('--solid-iterative')
         if args.solid_near_nullspace:
             opts.append('--solid-near-nullspace')
-    subprocess.run([sys.executable,'-B',str(args.capture_script),args.case,str(args.build_receipt),
-                    str(args.output),*opts,*tolerance],check=True)
-    subprocess.run([sys.executable,'-B',str(args.gate_script),str(args.output/'capture.json'),
-                    '--solver',args.solver,'--build-receipt',str(args.build_receipt),*tolerance,
-                    *( ['--solid-near-nullspace'] if args.solid_near_nullspace else [] )],check=True)
+    capture = subprocess.run([sys.executable,'-B',str(args.capture_script),args.case,str(args.build_receipt),
+                              str(args.output),*opts,*tolerance])
+    receipt = args.output/'capture.json'
+    if receipt.is_file():
+        gate = subprocess.run([sys.executable,'-B',str(args.gate_script),str(receipt),
+                               '--solver',args.solver,'--build-receipt',str(args.build_receipt),*tolerance,
+                               *( ['--solid-near-nullspace'] if args.solid_near_nullspace else [] )])
+        capture.check_returncode()
+        gate.check_returncode()
+    else:
+        capture.check_returncode()
+        raise ValueError('Frozen replay did not write a capture receipt')
 
 
 if __name__=='__main__':

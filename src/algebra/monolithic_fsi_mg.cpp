@@ -1715,6 +1715,51 @@ struct Hierarchy {
             EONSIM_PETSC(PetscPrintf(comm,"mg_solid_block rows=%" PetscInt_FMT " nnz=%.0f solver=mumps\n",rows,info.nz_used));
         }
     }
+    PetscErrorCode export_solid_failure(const Level& fine,Vec rhs) {
+        PetscFunctionBeginUser;
+        const auto name=prefix+"mg-app"+std::to_string(stats.applications)+"-level0-solid-failure.bin";
+        PetscOwner<PetscViewer,PetscViewerDestroy> file;
+        PetscCall(open_binary_archive(name,file.put()));
+        PetscCall(ISView(fine.solid_rows.get(),file.get()));
+        PetscCall(VecView(rhs,file.get()));
+        PetscCall(VecView(fine.solid_delta.get(),file.get()));
+        if(configuration.field_scaling) {
+            for(Vec scale:{left_scale.get(),right_scale.get()}) {
+                Vec solid_scale=nullptr;
+                PetscCall(VecGetSubVector(scale,fine.solid_rows.get(),&solid_scale));
+                const auto written=VecView(solid_scale,file.get());
+                PetscCall(VecRestoreSubVector(scale,fine.solid_rows.get(),&solid_scale));
+                PetscCall(written);
+            }
+        } else {
+            PetscOwner<Vec,VecDestroy> ones;
+            PetscCall(VecDuplicate(rhs,ones.put()));
+            PetscCall(VecSet(ones.get(),1.));
+            PetscCall(VecView(ones.get(),file.get()));
+            PetscCall(VecView(ones.get(),file.get()));
+        }
+        PetscCall(PetscViewerDestroy(file.put()));
+        PetscFunctionReturn(PETSC_SUCCESS);
+    }
+    PetscErrorCode report_solid_return(Level& fine,Vec rhs,bool capture,bool failed,
+                                      KSPConvergedReason reason,int failure) {
+        PetscFunctionBeginUser;
+        PetscOwner<Vec,VecDestroy> defect;
+        PetscCall(VecDuplicate(rhs,defect.put()));
+        PetscCall(MatMult(fine.solid_matrix.get(),fine.solid_delta.get(),defect.get()));
+        PetscCall(VecAYPX(defect.get(),-1.,rhs));
+        PetscReal bnorm=0.,rnorm=0.;
+        PetscInt its=0;
+        PetscCall(VecNorm(rhs,NORM_2,&bnorm));
+        PetscCall(VecNorm(defect.get(),NORM_2,&rnorm));
+        PetscCall(KSPGetIterationNumber(fine.solid_solver.get(),&its));
+        if(failed&&(configuration.export_level_mask&1)) PetscCall(export_solid_failure(fine,rhs));
+        PetscCall(PetscPrintf(comm,"%s rhs=%.17g residual=%.17g its=%" PetscInt_FMT
+            " reason=%d pc_failure=%d application=%" PetscInt_FMT "\n",
+            capture?"mg_solid_defect":"mg_solid_failure",
+            double(bnorm),double(rnorm),its,int(reason),failure,stats.applications));
+        PetscFunctionReturn(PETSC_SUCCESS);
+    }
     PetscErrorCode solid_return(Vec rhs,Vec solution,bool& valid,bool capture) {
         PetscFunctionBeginUser;
         auto& fine=levels.front();
@@ -1722,35 +1767,31 @@ struct Hierarchy {
         PetscCall(residual(0,rhs,solution,false));
         Vec block=nullptr;
         PetscCall(VecGetSubVector(fine.residual.get(),fine.solid_rows.get(),&block));
-        const auto error=profile_fsi_operation(fine.solid_apply_event,[&]{
-            return KSPSolve(fine.solid_solver.get(),block,fine.solid_delta.get());
+        KSP inner=fine.solid_solver.get();
+        auto local_error=profile_fsi_operation(fine.solid_apply_event,[&]{
+            return KSPSolve(inner,block,fine.solid_delta.get());
         });
-        KSPConvergedReason reason=KSP_CONVERGED_ITERATING;
-        PCFailedReason failure=PC_NOERROR;
-        if(!error) {
-            PC pc=nullptr;
-            PetscCall(KSPGetConvergedReason(fine.solid_solver.get(),&reason));
-            PetscCall(KSPGetPC(fine.solid_solver.get(),&pc));
-            PetscCall(PCGetFailedReason(pc,&failure));
-        }
-        // Distributed defect measurements follow a uniform probe or the outer-visible KSP reason.
-        if(!error&&(capture||reason<=0)) {
-            PetscOwner<Vec,VecDestroy> defect;
-            PetscCall(VecDuplicate(block,defect.put()));
-            PetscCall(MatMult(fine.solid_matrix.get(),fine.solid_delta.get(),defect.get()));
-            PetscCall(VecAYPX(defect.get(),-1.,block));
-            PetscReal bnorm=0.,rnorm=0.;
-            PetscInt its=0;
-            PetscCall(VecNorm(block,NORM_2,&bnorm));
-            PetscCall(VecNorm(defect.get(),NORM_2,&rnorm));
-            PetscCall(KSPGetIterationNumber(fine.solid_solver.get(),&its));
-            PetscCall(PetscPrintf(comm,"%s rhs=%.17g residual=%.17g its=%" PetscInt_FMT
-                " reason=%d pc_failure=%d\n",capture?"mg_solid_defect":"mg_solid_failure",
-                double(bnorm),double(rnorm),its,int(reason),int(failure)));
-        }
+        KSPConvergedReason local_reason=KSP_CONVERGED_ITERATING;
+        PCFailedReason local_failure=PC_NOERROR;
+        PC pc=nullptr;
+        if(!local_error) local_error=KSPGetConvergedReason(inner,&local_reason);
+        if(!local_error) local_error=KSPGetPC(inner,&pc);
+        if(!local_error) local_error=PCGetFailedReason(pc,&local_failure);
+        // PETSc can return a rank-local failure reason. Agree while the RHS
+        // subvector is borrowed, before any rank can skip a collective.
+        const int local_status[]={int(local_error),-int(local_reason),int(local_failure),-int(local_failure)};
+        int status[4]{};
+        PetscCallMPI(MPI_Allreduce(local_status,status,4,MPI_INT,MPI_MAX,comm));
+        const auto error=static_cast<PetscErrorCode>(status[0]);
+        const auto reason=static_cast<KSPConvergedReason>(-status[1]);
+        const int failure=status[3]>0?-status[3]:status[2];
+        const bool failed=reason<=0||failure!=PC_NOERROR;
+        PetscErrorCode diagnostic=PETSC_SUCCESS;
+        if(!error&&(capture||failed)) diagnostic=report_solid_return(fine,block,capture,failed,reason,failure);
         PetscCall(VecRestoreSubVector(fine.residual.get(),fine.solid_rows.get(),&block));
         PetscCall(error);
-        if(reason<=0||failure!=PC_NOERROR) {
+        PetscCall(diagnostic);
+        if(failed) {
             valid=false;
             PetscFunctionReturn(PETSC_SUCCESS);
         }
@@ -2512,6 +2553,15 @@ struct Hierarchy {
             prefix.c_str(),configuration.probe_application,index,stage,global[0],global[1],global[2],global[3],global[4],global[5],global[6]));
         PetscFunctionReturn(PETSC_SUCCESS);
     }
+    PetscErrorCode open_binary_archive(const std::string& name,PetscViewer* file) {
+        PetscFunctionBeginUser;
+        PetscCall(PetscViewerCreate(comm,file));
+        PetscCall(PetscViewerSetType(*file,PETSCVIEWERBINARY));
+        PetscCall(PetscViewerBinarySetUseMPIIO(*file,PETSC_TRUE));
+        PetscCall(PetscViewerFileSetMode(*file,FILE_MODE_WRITE));
+        PetscCall(PetscViewerFileSetName(*file,name.c_str()));
+        PetscFunctionReturn(PETSC_SUCCESS);
+    }
     // One archive per stage, written collectively on the original communicator.
     // Its PETSc binary stream order is consumed by the frozen replay diagnostic.
     PetscErrorCode export_stage(std::size_t index,const char* stage,Vec rhs,Vec solution) {
@@ -2520,11 +2570,7 @@ struct Hierarchy {
         const auto stem=prefix+"mg-app"+std::to_string(configuration.probe_application)
             +"-level"+std::to_string(index);
         PetscOwner<PetscViewer,PetscViewerDestroy> file;
-        PetscCall(PetscViewerCreate(comm,file.put()));
-        PetscCall(PetscViewerSetType(file.get(),PETSCVIEWERBINARY));
-        PetscCall(PetscViewerBinarySetUseMPIIO(file.get(),PETSC_TRUE));
-        PetscCall(PetscViewerFileSetMode(file.get(),FILE_MODE_WRITE));
-        PetscCall(PetscViewerFileSetName(file.get(),(stem+"-"+stage+".bin").c_str()));
+        PetscCall(open_binary_archive(stem+"-"+stage+".bin",file.put()));
         if(std::strcmp(stage,"initial")==0) {
             PetscCall(MatView(level.matrix.get(),file.get()));
             if(level.prolongation.get()) PetscCall(MatView(level.prolongation.get(),file.get()));

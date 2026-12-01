@@ -53,6 +53,24 @@ def recipe(case):
     return cmd[:7],flags,snap,part,dict(inputs=hashes,partition=pieces,history_sha256=digest(path))
 
 
+def stage_replay(out, library, build):
+    executable = out/'replay_c'
+    pinned = build.get('frozen_replay')
+    if pinned is None:
+        compiled = build_replay(out, library)
+    else:
+        shutil.copy2(library.with_name('replay_c'), executable)
+        compiled = pinned['compile']
+    binary = digest(executable)
+    require(pinned is None or binary == pinned['sha256'], 'Changed pinned replay executable')
+    return compiled, binary
+
+
+def capture_outputs(out):
+    return {f.name:digest(f) for f in out.iterdir() if f.is_file() and
+            (f.name.startswith('rcr_bulk_mg-app') or f.name in ('iterate.petsc','solve.log','solid-events.csv'))}
+
+
 def main():
     cli=argparse.ArgumentParser(description=__doc__)
     cli.add_argument('case',choices=['B416','C409'])
@@ -87,8 +105,10 @@ def main():
     build=json.loads(bpath.read_text())
     lib=bpath.parent/'libeonsim_core.a'
     require(digest(lib)==build['archive'], 'Changed production library')
-    subprocess.run(['git','diff','--exit-code',build['source'],'--','src','include','cmake','CMakeLists.txt'],
-                   cwd=ROOT,check=True)
+    source_paths = [] if 'frozen_replay' in build else ['src','include','cmake','CMakeLists.txt']
+    subprocess.run(['git','diff','--exit-code',build['source'],'--',*source_paths],cwd=ROOT,check=True)
+    source = build['source'] if 'frozen_replay' in build else subprocess.check_output(
+        ['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip()
     launcher,flags,snap,part,row=recipe(args.case)
     require(int(launcher[-1])==ranks,'Incorrect replay layout')
     if args.solid_block_return:
@@ -119,7 +139,7 @@ def main():
     if args.lsqr_receipt:
         shutil.copyfile(candidate,out/'candidate.petsc')
         require(digest(out/'candidate.petsc')==row['candidate_sha256'],'Changed staged correction')
-    compiled=build_replay(out,lib)
+    compiled,binary=stage_replay(out,lib,build)
     exe=out/'replay_c'
     cmd=[*launcher,str(exe),str(snap),str(part),'monolithic_mg',str(out/'iterate.petsc'),*flags,
          '-rcr_trace_first_bulk','true','-rcr_bulk_monolithic_mg_probe_first_cycle','true',
@@ -140,8 +160,8 @@ def main():
                     '-rcr_bulk_monolithic_mg_alternative_kind','1' if args.lsqr_receipt else '2'])
     threads=dict(OMP_NUM_THREADS='1',MKL_NUM_THREADS='1',OPENBLAS_NUM_THREADS='1')
     os.environ.update(threads)
-    row.update(compiled_source=build['source'],source=subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip(),
-               library=build['archive'],build_receipt=digest(bpath),build_job=build['job'],binary=digest(exe),
+    row.update(compiled_source=build['source'],source=source,
+               library=build['archive'],build_receipt=digest(bpath),build_job=build['job'],binary=binary,
                compile=compiled,driver_sha256=digest(Path(__file__)),job=os.environ['SLURM_JOB_ID'],case=args.case,
                affinity=sorted(os.sched_getaffinity(0)),ranks=ranks,threads=threads,levels=args.levels,
                solid_near_nullspace=args.solid_near_nullspace,
@@ -196,8 +216,7 @@ def main():
                 'Invalid frozen residual or tolerances')
         row.update(capture='complete',event=event,limit=max(atol,rtol*rhs),
                    original_passed=int(event['reason'])>0 and norm<=max(atol,rtol*rhs),
-                   outputs={f.name:digest(f) for f in out.iterdir() if f.is_file() and
-                            (f.name.startswith('rcr_bulk_mg-app') or f.name in ('iterate.petsc','solve.log'))})
+                   outputs=capture_outputs(out))
         if alternative:
             marker,=records(lines[first+1:end],'mg_alternative_applied ')
             require(int(marker['level'])==args.alternative_level and int(marker['application'])==1
@@ -221,6 +240,8 @@ def main():
         row.update(capture='failed',failure=str(error))
         raise
     finally:
+        if 'outputs' not in row:
+            row['outputs']=capture_outputs(out)
         (out/'capture.json').write_text(json.dumps(row,indent=2,allow_nan=False)+'\n')
 
 

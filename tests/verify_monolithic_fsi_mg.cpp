@@ -6,6 +6,9 @@
 #include <string>
 
 using namespace eonsim;
+#ifdef EONSIM_TEST_SOLID_STATUS
+bool verify_solid_status(MPI_Comm,PC,Vec,Vec,PetscInt);
+#endif
 namespace {
 void check(MPI_Comm comm,bool valid,const char* message) {
     int bad=!valid,any=0; MPI_Allreduce(&bad,&any,1,MPI_INT,MPI_MAX,comm);
@@ -687,7 +690,8 @@ void verify_compressed_pressure_image(MPI_Comm comm,bool redistribute) {
                             stats.coarse_processes));
 }
 
-void verify_solid_return(MPI_Comm comm,bool iterative,bool scaling,bool near_nullspace) {
+using SolidReturnProbe=bool (*)(MPI_Comm,PC,Vec,Vec,PetscInt);
+void verify_solid_return(MPI_Comm comm,bool iterative,bool scaling,bool near_nullspace,SolidReturnProbe probe=nullptr) {
     Problem problem(comm,true,true);
     const std::string prefix="solid_return_test_";
     EONSIM_PETSC(PetscOptionsSetValue(nullptr,"-solid_return_test_monolithic_mg_solid_iterative",iterative?"true":"false"));
@@ -717,6 +721,13 @@ void verify_solid_return(MPI_Comm comm,bool iterative,bool scaling,bool near_nul
     PetscOwner<Vec,VecDestroy> x,b,r;
     EONSIM_PETSC(MatCreateVecs(problem.matrix.get(),x.put(),b.put()));
     EONSIM_PETSC(VecDuplicate(b.get(),r.put()));
+    if(probe) {
+        // Every node has an x row, even nodes also have y, and row 2 is constrained.
+        const auto free_rows=Problem::nodes+Problem::nodes/2-1;
+        check(comm,probe(comm,pc,b.get(),x.get(),free_rows),
+              "Rank-local structural status was not propagated or a failed correction was applied");
+        return;
+    }
     for(int phase=0;phase<2;++phase) {
         if(phase) {problem.fill(phase); updates.refresh(problem.matrix.get());}
         MonolithicFsiMgStats refreshed;
@@ -740,6 +751,15 @@ void verify_solid_return(MPI_Comm comm,bool iterative,bool scaling,bool near_nul
 
 void run(MPI_Comm comm) {
     int size=0; MPI_Comm_size(comm,&size); check(comm,size==1||size==2||size==4,"Expected 1, 2 or 4 ranks");
+#ifdef EONSIM_TEST_SOLID_STATUS
+    PetscBool test_status=PETSC_FALSE;
+    EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-mgverify_solid_status_failure",&test_status,nullptr));
+    if(test_status) {
+        check(comm,size==2||size==4,"Structural status injection needs 2 or 4 ranks");
+        verify_solid_return(comm,true,false,true,verify_solid_status);
+        return;
+    }
+#endif
     PetscBool invalid_rtol=PETSC_FALSE;
     EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-mgverify_solid_invalid_rtol",&invalid_rtol,nullptr));
     if(invalid_rtol) {
