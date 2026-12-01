@@ -27,3 +27,9 @@
 独立源码审查核对了 PETSc 同分布 MPIAIJ 提取、远程列编号与空 rank 的参与顺序。四 rank 夹具在两个所有权边界带有结构远程列，最后一 rank 的结构子向量长度为零。2/4-rank 故障回归先调用真实 GMRES/GAMG，再验证两种 rank 局部失败状态均禁止应用结构增量。数值刷新先核对矩阵图、所有权和约束集合。它复用既有 L/R 和原插值时，近零空间仍处在同一坐标中。诊断以 reason 和 pc_failure 判读。被采样的失败可出现在 `mg_solid_defect` 行。
 
 作业 702 在服务器复用原 Release 目录。增量构建前后的 `eonsim` 和静态库 SHA-256 与 691 收据一致。六项 CTest 覆盖 1/2/4-rank MG、物理用例与 2/4-rank 故障回归，Python 冻结回放检查也通过。[完整 Release 日志](../research/data/fsi-scalable-09/release-check-702/)
+
+## GitHub 增量选测
+
+首轮 Core numerical validation 在选测时退出。MPI 故障注入文件缺少路径映射。[首次运行](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/46643384256)
+
+选测表登记了两项 2/4-rank CTest，并为独立 FP64 残量辅助脚本选用已存在的 Python 回放检查。服务器复现了 Actions 的增量选测，与启用锁版运行时检查的 133 项 CTest 清单逐项核对。该分支选中 78 项 Release 检查，其中包括两项秩局部故障回归。
