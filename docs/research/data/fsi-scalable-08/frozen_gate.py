@@ -42,9 +42,12 @@ def main():
             command.count(near_flag)!=int(near_enabled) or cap.get('solid_near_nullspace',False)!=args.solid_near_nullspace:
         raise ValueError('Requested and captured structural near-nullspace settings differ')
     if args.solver=='gmres_gamg':
-        modes=[int(b.get('near_null_modes','0')) for b in cap['solid_blocks']]
+        blocks=cap.get('solid_blocks',[])
+        modes=[int(b.get('near_null_modes','0')) for b in blocks]
         if (any(n<=0 for n in modes) if args.solid_near_nullspace else any(n!=0 for n in modes)):
             raise ValueError('Measured structural near-nullspace mode count differs from the declared arm')
+        if cap.get('solid_near_null_modes',[])!=modes:
+            raise ValueError('Structural near-nullspace mode count differs between capture summary and block logs')
     if (not cap['solid_blocks'] or any(b['solver']!=args.solver for b in cap['solid_blocks']) or
             solver_enabled!=(args.solver=='gmres_gamg') or command.count(solver_flag)!=int(solver_enabled) or
             command[:len(launcher)]!=launcher or Path(command[8])!=snapshot or Path(command[9])!=original_partition or
