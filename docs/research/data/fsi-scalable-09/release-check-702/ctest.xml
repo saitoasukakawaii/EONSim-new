@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="(empty)"
+	tests="6"
+	failures="0"
+	disabled="0"
+	skipped="0"
+	hostname=""
+	time="13"
+	timestamp="2026-12-01T19:55:12"
+	>
+	<testcase name="monolithic_fsi_mg_mpi1" classname="monolithic_fsi_mg_mpi1" time="0.483094" status="run">
+		<system-out>compressed_pressure_rows=8 fine_pressure_rows=24 projected_divergence_defect=0.195272123 coarse_processes=1
+compressed_pressure_rows=8 fine_pressure_rows=24 projected_divergence_defect=0.195272123 coarse_processes=1
+saddle_extension combined=0 levels=6 supremizer_modes=21 intermediate_supremizer_modes=10 cut_aggregates=0 closure_modes=0 fine_actions=0 hierarchy_reuses=0
+saddle_extension combined=1 levels=6 supremizer_modes=22 intermediate_supremizer_modes=10 cut_aggregates=0 closure_modes=64 fine_actions=12 hierarchy_reuses=1
+mg_solid_block rows=35 nnz=147 solver=mumps
+mg_solid_block rows=35 nnz=147 solver=mumps
+mg_solid_block rows=35 nnz=147 solver=gmres_gamg rtol=9.9999999999999998e-13 near_null_modes=0
+mg_solid_block rows=35 nnz=147 solver=gmres_gamg rtol=9.9999999999999998e-13 near_null_modes=0
+mg_solid_block rows=35 nnz=147 solver=gmres_gamg rtol=9.9999999999999998e-13 near_null_modes=3
+mg_solid_block rows=35 nnz=147 solver=gmres_gamg rtol=9.9999999999999998e-13 near_null_modes=3
+mg_solid_block rows=35 n...
+[This part of the test output was removed since it exceeds the threshold of 1024 bytes.]
+</system-out>
+	</testcase>
+	<testcase name="monolithic_fsi_mg_mpi2" classname="monolithic_fsi_mg_mpi2" time="0.527225" status="run">
+		<system-out>compressed_pressure_rows=8 fine_pressure_rows=24 projected_divergence_defect=0.195272123 coarse_processes=2
+compressed_pressure_rows=8 fine_pressure_rows=24 projected_divergence_defect=0.195272123 coarse_processes=2
+saddle_extension combined=0 levels=6 supremizer_modes=21 intermediate_supremizer_modes=10 cut_aggregates=0 closure_modes=0 fine_actions=0 hierarchy_reuses=0
+saddle_extension combined=1 levels=6 supremizer_modes=29 intermediate_supremizer_modes=17 cut_aggregates=2 closure_modes=74 fine_actions=12 hierarchy_reuses=1
+mg_solid_block rows=35 nnz=147 solver=mumps
+mg_solid_block rows=35 nnz=147 solver=mumps
+mg_solid_block rows=35 nnz=147 solver=gmres_gamg rtol=9.9999999999999998e-13 near_null_modes=0
+mg_solid_block rows=35 nnz=147 solver=gmres_gamg rtol=9.9999999999999998e-13 near_null_modes=0
+mg_solid_block rows=35 nnz=147 solver=gmres_gamg rtol=9.9999999999999998e-13 near_null_modes=3
+mg_solid_block rows=35 nnz=147 solver=gmres_gamg rtol=9.9999999999999998e-13 near_null_modes=3
+mg_solid_block rows=35 n...
+[This part of the test output was removed since it exceeds the threshold of 1024 bytes.]
+</system-out>
+	</testcase>
+	<testcase name="monolithic_fsi_mg_mpi4" classname="monolithic_fsi_mg_mpi4" time="0.698984" status="run">
+		<system-out>compressed_pressure_rows=8 fine_pressure_rows=24 projected_divergence_defect=0.195272123 coarse_processes=4
+compressed_pressure_rows=8 fine_pressure_rows=24 projected_divergence_defect=0.195272123 coarse_processes=2
+saddle_extension combined=0 levels=6 supremizer_modes=32 intermediate_supremizer_modes=21 cut_aggregates=0 closure_modes=0 fine_actions=0 hierarchy_reuses=0
+saddle_extension combined=1 levels=6 supremizer_modes=28 intermediate_supremizer_modes=16 cut_aggregates=4 closure_modes=71 fine_actions=12 hierarchy_reuses=1
+mg_solid_block rows=35 nnz=147 solver=mumps
+mg_solid_block rows=35 nnz=147 solver=mumps
+mg_solid_block rows=35 nnz=147 solver=gmres_gamg rtol=9.9999999999999998e-13 near_null_modes=0
+mg_solid_block rows=35 nnz=147 solver=gmres_gamg rtol=9.9999999999999998e-13 near_null_modes=0
+mg_solid_block rows=35 nnz=147 solver=gmres_gamg rtol=9.9999999999999998e-13 near_null_modes=3
+mg_solid_block rows=35 nnz=147 solver=gmres_gamg rtol=9.9999999999999998e-13 near_null_modes=3
+mg_solid_block rows=35 n...
+[This part of the test output was removed since it exceeds the threshold of 1024 bytes.]
+</system-out>
+	</testcase>
+	<testcase name="monolithic_fsi_solid_status_mpi2" classname="monolithic_fsi_solid_status_mpi2" time="0.190258" status="run">
+		<system-out>mg_solid_block rows=35 nnz=147 solver=gmres_gamg rtol=9.9999999999999998e-13 near_null_modes=3
+mg_solid_failure rhs=13.434974509514715 residual=1.2745323837126738e-11 its=10 reason=-3 pc_failure=0 application=1
+mg_solid_failure rhs=13.434974509514715 residual=1.2745323837126738e-11 its=10 reason=2 pc_failure=6 application=2
+WARNING! There are options you set that were not used!
+WARNING! could be spelling mistake, etc!
+There are 4 unused database options. They are:
+Option left: name:-solid_return_test_monolithic_mg_coarse_telescope_ksp_max_it value: 200 source: code
+Option left: name:-solid_return_test_monolithic_mg_coarse_telescope_ksp_rtol value: 1e-12 source: code
+Option left: name:-solid_return_test_monolithic_mg_coarse_telescope_sub_ksp_type value: preonly source: code
+Option left: name:-solid_return_test_monolithic_mg_coarse_telescope_sub_pc_type value: lu source: code
+</system-out>
+	</testcase>
+	<testcase name="monolithic_fsi_solid_status_mpi4" classname="monolithic_fsi_solid_status_mpi4" time="0.214813" status="run">
+		<system-out>mg_solid_block rows=35 nnz=147 solver=gmres_gamg rtol=9.9999999999999998e-13 near_null_modes=3
+mg_solid_failure rhs=13.434974509516136 residual=5.1901879541018537e-13 its=11 reason=-3 pc_failure=0 application=1
+mg_solid_failure rhs=13.434974509516136 residual=5.1901879541018537e-13 its=11 reason=2 pc_failure=6 application=2
+WARNING! There are options you set that were not used!
+WARNING! could be spelling mistake, etc!
+There are 4 unused database options. They are:
+Option left: name:-solid_return_test_monolithic_mg_coarse_telescope_ksp_max_it value: 200 source: code
+Option left: name:-solid_return_test_monolithic_mg_coarse_telescope_ksp_rtol value: 1e-12 source: code
+Option left: name:-solid_return_test_monolithic_mg_coarse_telescope_sub_ksp_type value: preonly source: code
+Option left: name:-solid_return_test_monolithic_mg_coarse_telescope_sub_pc_type value: lu source: code
+</system-out>
+	</testcase>
+	<testcase name="monolithic_fsi_physical" classname="monolithic_fsi_physical" time="11.1938" status="run">
+		<system-out>monolithic_fsi_receipt /home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release/monolithic_fsi_physical/1796126114913400464/results.json passed
+</system-out>
+	</testcase>
+</testsuite>

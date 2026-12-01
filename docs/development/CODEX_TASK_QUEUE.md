@@ -2,7 +2,7 @@
 
 ## FSI-SCALABLE-09 · 真实 B416 结构及完整 FSI 通过 · 2026-12-01
 
-689/691 完成 Release 与 MPI 回归。690 冻结近零空间候选通过，692 完整 B416 候选及 MUMPS 通过原方程和轨迹门槛。基线 GMRES/GAMG 在 app9 耗尽结构预算。693/696 完成 C409 冻结和原轨迹验收。698 已验证 B416 粗层 16→4 ranks 的有限收益，15% 目标继续开放。[冻结与完整轨迹](FSI_SCALABLE_09_B416_AB_REPORT.md) · [性能证据](FSI_SCALABLE_09_PERFORMANCE.md)
+689/691 完成 Release 与 MPI 回归。690 冻结近零空间候选通过，692 完整 B416 候选及 MUMPS 通过原方程和轨迹门槛。基线 GMRES/GAMG 在 app9 耗尽结构预算。693/696 完成 C409 冻结和原轨迹验收。700 已验证 B416 单 rank 粗层 MUMPS，三组同分配配对的中位耗时降幅为 22.2550%，达到该 32-rank 工况的 15% 目标。[冻结与完整轨迹](FSI_SCALABLE_09_B416_AB_REPORT.md) · [性能证据](FSI_SCALABLE_09_PERFORMANCE.md)
 
 08 已完成画像修复、跨分配 C20 增量复核、原生 FS4 单次预算诊断与 B416 结构候选的有界判定。后续结构工作先取 687 最后失败的 A_ss 右端，再以相同内层精度和预算比较实际自由行的结构平移空间。分层资格以[第八阶段](FSI_SCALABLE_08.md)为准。
 

@@ -1,6 +1,6 @@
 # EONSim Knowledge Log
 
-2026-12-01，FSI-SCALABLE-09 草稿解释 ragged 结构主块的刚体候选、原始物理残量门槛和 MPI 局部子解失败传播。源码由 689/691 定向验证，真实冻结作业 690 与原物理轨迹 692 分别记录。完整 C409 通过 64-rank 验收。698 的 B416 同分配粗层三对样本验证 12.8866% 中位耗时降幅，15% 目标开放。[知识草稿](../../website/drafts/fsi-structural-near-space-qualification.md) · [B416 证据](../development/FSI_SCALABLE_09_B416_AB_REPORT.md)
+2026-12-01，FSI-SCALABLE-09 草稿解释 ragged 结构主块的刚体候选、原始物理残量门槛和 MPI 局部子解失败传播。源码由 689/691 定向验证，真实冻结作业 690 与原物理轨迹 692 分别记录。完整 C409 通过 64-rank 验收。698 的 B416 同分配粗层三对样本验证 12.8866% 中位耗时降幅。700 验证单 rank 粗层 MUMPS 的三组同分配配对中位降幅 22.2550%，保留同一原方程与 SuperLU_DIST 物理验收标准。[知识草稿](../../website/drafts/fsi-structural-near-space-qualification.md) · [B416 证据](../development/FSI_SCALABLE_09_B416_AB_REPORT.md)
 
 2026-11-30，B416 对结构子方程的预声明容差 1e−3 有首外层成功、后续不同右端失败的实测对照。记录真实子残量、端口阶段与最终完整原式，才能区分单次内部校正与外层资格。[同构建双臂证据](../development/FSI_SCALABLE_08.md#687-在-b416-停止迭代候选)
 

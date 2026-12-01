@@ -1,0 +1,30 @@
+[ 97%] Built target eonsim_core
+[100%] Built target eonsim
+[ 92%] Built target eonsim_core
+[100%] Built target verify_monolithic_fsi_mg
+Internal ctest changing into directory: /home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release
+Test project /home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release
+    Start 10: monolithic_fsi_mg_mpi1
+1/6 Test #10: monolithic_fsi_mg_mpi1 .............   Passed    0.48 sec
+    Start 11: monolithic_fsi_mg_mpi2
+2/6 Test #11: monolithic_fsi_mg_mpi2 .............   Passed    0.53 sec
+    Start 12: monolithic_fsi_mg_mpi4
+3/6 Test #12: monolithic_fsi_mg_mpi4 .............   Passed    0.70 sec
+    Start 25: monolithic_fsi_solid_status_mpi2
+4/6 Test #25: monolithic_fsi_solid_status_mpi2 ...   Passed    0.19 sec
+    Start 26: monolithic_fsi_solid_status_mpi4
+5/6 Test #26: monolithic_fsi_solid_status_mpi4 ...   Passed    0.21 sec
+    Start 80: monolithic_fsi_physical
+6/6 Test #80: monolithic_fsi_physical ............   Passed   11.19 sec
+
+100% tests passed, 0 tests failed out of 6
+
+Label Time Summary:
+core           =  27.96 sec*proc (6 tests)
+mpi-failure    =   5.57 sec*proc (5 tests)
+rank-1         =  22.87 sec*proc (2 tests)
+rank-2         =  23.82 sec*proc (3 tests)
+rank-4         =   3.66 sec*proc (2 tests)
+
+Total Test time (real) =  13.32 sec
+FSI-SCALABLE-09 frozen near-nullspace driver checks passed

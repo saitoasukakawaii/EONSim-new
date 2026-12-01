@@ -1,0 +1,8 @@
+Traceback (most recent call last):
+  File "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/frozen-fp64-audit-701/audit-existing-frozen.py", line 132, in <module>
+    caps_match(*caps)
+  File "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/frozen-fp64-audit-701/audit-existing-frozen.py", line 123, in caps_match
+    need(a["command"][:10] == b["command"][:10], "Frozen launcher or input paths differ")
+  File "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/frozen-fp64-audit-701/audit-existing-frozen.py", line 22, in need
+    raise ValueError(message)
+ValueError: Frozen launcher or input paths differ

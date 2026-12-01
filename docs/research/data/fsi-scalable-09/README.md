@@ -17,3 +17,10 @@ The full B416 frozen receipt distinguishes the first structural direction, subse
 `B416-profile-694/`, `B416-profile-695/`, and `B416-profile-coarse128-697/` preserve the failed metadata attempt, qualified baseline profile and qualified coarse-rank pilot respectively.
 
 `B416-paired-698/` contains the four-coarse-rank pilot and all six production-tolerance arms of the AB, BA, AB comparison. The original PETSc CSV and solver logs are accompanied by receipts, the independently recalculated pair reductions, and the selected coarse communicator sizes.
+
+## 后续复验与粗层优化
+
+- [699](B416-coarse-ladder-699/) 保存脚本预检失败的原日志。[700](B416-coarse-ladder-700/) 保存 3 次试跑、3 组正式配对和实际粗层进程数。
+- [独立 FP64 复算](frozen-fp64-audit-703/) 读取历史冻结对象。[701](frozen-fp64-audit-701/) 保留对 replay 位置比较过严的预检失败。
+- [Release 复验](release-check-702/) 保存增量构建、六项 CTest、Python 检查与生产 ELF/静态库的前后哈希。
+- 700 的逐臂求解日志和逐 rank PETSc CSV 按原始字节压缩。[解压后 SHA-256](followup-uncompressed-sha256.json) · [Slurm 记账](followup-slurm-accounting.psv)

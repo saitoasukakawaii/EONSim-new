@@ -27,7 +27,7 @@ Release 作业 689 的 1/2/4-rank MG、物理、单 rank 故障注入和 Python 
 
 ## 性能
 
-在节点独占、32 MPI ranks × 1 线程、PETSc 3.23.7 Release 环境记录了 setup、apply、RSS 和 wall 时间。冻结两臂接受状态不同。另设同分配的三对粗层试验，在相同近零空间与原始精度门槛下将粗层从 16 减至 4 ranks，中位耗时降幅 12.8866%。[阶段计时](../../docs/development/FSI_SCALABLE_09_PERFORMANCE.md)
+在节点独占、32 MPI ranks × 1 线程、PETSc 3.23.7 Release 环境记录了 setup、apply、RSS 和 wall 时间。冻结两臂接受状态不同。另设同分配的三对粗层试验，在相同近零空间与原始精度门槛下将粗层从 16 减至 4 ranks，中位耗时降幅 12.8866%。 随后的三组同分配配对以同一 16-rank 粗层配置为基准，单粗层 rank MUMPS 的中位耗时降幅为 22.2550%。[阶段计时](../../docs/development/FSI_SCALABLE_09_PERFORMANCE.md)
 
 ## 进一步核验
 

@@ -1,0 +1,8 @@
+Traceback (most recent call last):
+  File "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/B416-coarse-ladder-699/coarse-ladder.py", line 40, in <module>
+    source = source_identity()
+  File "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/B416-coarse-ladder-699/coarse-ladder.py", line 31, in source_identity
+    native.require(all(path.startswith(allowed) for path in paths), "Production or validation inputs changed")
+  File "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/B416-native-692/native-b416.py", line 57, in require
+    raise ValueError(reason)
+ValueError: Production or validation inputs changed

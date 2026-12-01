@@ -8,7 +8,7 @@
 
 ## MPIAIJ 子矩阵顺序
 
-父矩阵是同一行列所有权的方形 AIJ。每 rank 的结构 IS 由本 rank 的父全局行升序构造，同一 IS 传给行和列。PETSc 3.23.7 的 `MatCreateSubMatrix_MPIAIJ_SameRowColDist` 路径使用 IS 局部长度的前缀分布分配子全局编号。PETSc `mpiaij.c` 3198–3209 按该编号打包本地列，3221–3228 以 IS 顺序映射行，3232–3253 通过远程列映射保留 ghost 耦合。顺序 AIJ 路径在 `aij.c` 2589–2602 使用 `irow[i]`。子矩阵兼容向量的本地槽因此对应 IS 的同序元素，父本地槽由 `selected[i] - parent_begin` 得到。这一检查基于 PETSc 的具体提取路径和构造条件。空 owner 参与全部 collective，局部 IS 和候选槽均为空。真实 B416 的 32 份行表与原始布局逐 rank 对齐，结构主块有 22,995 行、888,525 个非零元。
+父矩阵是同一行列所有权的方形 AIJ。每 rank 的结构 IS 由本 rank 的父全局行升序构造，同一 IS 传给行和列。PETSc 3.23.7 的 `MatCreateSubMatrix_MPIAIJ_SameRowColDist` 路径使用 IS 局部长度的前缀分布分配子全局编号。PETSc `mpiaij.c` 3198–3209 按该编号打包本地列，3221–3228 以 IS 顺序映射行，3232–3253 通过远程列映射保留 ghost 耦合。顺序 AIJ 路径在 `aij.c` 2589–2602 使用 `irow[i]`。子矩阵兼容向量的本地槽因此对应 IS 的同序元素，父本地槽由 `selected[i] - parent_begin` 得到。这一检查基于 PETSc 的具体提取路径和构造条件。空 owner 参与全部 collective，局部 IS 和候选槽均为空。真实 B416 的 32 份行表与原始布局逐 rank 对齐，结构主块有 22,995 行。PETSc 报告 888,525 个存储条目，原始 CSR 复核其中有 21 个显式零。
 
 ## GAMG 构建和数值刷新
 
@@ -21,3 +21,9 @@
 作业 689 的源码为 `96dad2fb20bb718a540cfb8d459663c8d42db939`。原 1/2/4-rank MG、物理 CTest 和 Python 回放测试全部通过。Linux 单 rank 故障 CTest 在 2/4 ranks 分别用 0.21/0.20 秒通过。故障注入在真正的结构 GMRES/GAMG 返回后进行，最后一个 rank 没有结构行。测试在健康对照观察到一次增量加回，在两种注入下观察到所有 rank 拒绝加回。证据保存在 [689 原始记录](../research/data/fsi-scalable-09/build-689/)。
 
 二维夹具仅有 x/y 平移和 z 轴旋转三个独立模态。将测试改为要求恰好 3，并用原有数值刷新断言维数持有。增量作业 691 以 `fea7e3e6792594c347278fd9fd031e59e22b4e41` 再次通过所选 6 项 CTest 和 Python 检查。实测生产静态库及 eonsim ELF 的 SHA-256 与 689 逐字节相同。冻结作业 690 的源码收据仍为其实际运行的 `96dad2f`。[691 原始记录](../research/data/fsi-scalable-09/build-691/)
+
+## PETSc 路径复核与 Release 增量回归
+
+独立源码审查核对了 PETSc 同分布 MPIAIJ 提取、远程列编号与空 rank 的参与顺序。四 rank 夹具在两个所有权边界带有结构远程列，最后一 rank 的结构子向量长度为零。2/4-rank 故障回归先调用真实 GMRES/GAMG，再验证两种 rank 局部失败状态均禁止应用结构增量。数值刷新先核对矩阵图、所有权和约束集合。它复用既有 L/R 和原插值时，近零空间仍处在同一坐标中。诊断以 reason 和 pc_failure 判读。被采样的失败可出现在 `mg_solid_defect` 行。
+
+作业 702 在服务器复用原 Release 目录。增量构建前后的 `eonsim` 和静态库 SHA-256 与 691 收据一致。六项 CTest 覆盖 1/2/4-rank MG、物理用例与 2/4-rank 故障回归，Python 冻结回放检查也通过。[完整 Release 日志](../research/data/fsi-scalable-09/release-check-702/)

@@ -1,0 +1,6 @@
+JobID|JobName|Partition|State|ExitCode|AllocCPUS|AllocNodes|ReqMem|Timelimit|Elapsed|NodeList
+699|fsi09-b416-coarse-ladder|debug|FAILED|1:0|128|1|0n|00:45:00|00:00:01|node01
+700|fsi09-b416-coarse-ladder|debug|COMPLETED|0:0|128|1|0n|00:45:00|00:19:27|node01
+701|fsi09-fp64-audit|debug|FAILED|1:0|128|1|0n|00:15:00|00:00:01|node01
+702|fsi09-release-check|debug|COMPLETED|0:0|128|1|0n|00:15:00|00:00:14|node01
+703|fsi09-fp64-audit|debug|COMPLETED|0:0|128|1|0n|00:15:00|00:00:07|node01
