@@ -32,4 +32,4 @@
 
 首轮 Core numerical validation 在选测时退出。MPI 故障注入文件缺少路径映射。[首次运行](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/46643384256)
 
-选测表登记了两项 2/4-rank CTest，并为独立 FP64 残量辅助脚本选用已存在的 Python 回放检查。服务器复现了 Actions 的增量选测，与启用锁版运行时检查的 133 项 CTest 清单逐项核对。该分支选中 78 项 Release 检查，其中包括两项秩局部故障回归。
+选测表登记了两项 2/4-rank CTest，并为独立 FP64 残量辅助脚本选用已存在的 Python 回放检查。服务器复现了 Actions 的增量选测，与启用锁版运行时检查的 133 项 CTest 清单逐项核对。最终选中 79 项 Release 检查，其中包括选测配置触发的 Poisson 冒烟用例和两项秩局部故障回归。GitHub Release 运行通过全部 79 项，网站检查也通过。[数值验证](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/46645364408) · [网站检查](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/46645364259)
