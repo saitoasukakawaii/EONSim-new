@@ -1,0 +1,22 @@
+{
+  "job": "750",
+  "attempts": [
+    {
+      "arm": "one-mumps",
+      "eligible": true,
+      "raw_runner_accepted": false,
+      "gate_sha256": "83e5eea5746f69a7fe1e14e48497a1120b5249c5e00c5d6ba376a681cae6490f",
+      "capture_sha256": "f340e982e3390b3f006ce33b6f0b4628e0311a554ddbdce9e958be222fde60d0",
+      "effective_argv_sha256": "874c3e8941d4d70980388eedfbbfaa5c262f5e9c550fbb2419582f2f79eb3026",
+      "terminal_event": {
+        "active_ranks": 64,
+        "max_rank_seconds": 0.42355,
+        "max_rank_count": 372,
+        "max_rank_reductions": 372.0,
+        "max_rank_messages": 46872.0
+      }
+    }
+  ],
+  "disposition": "selected eligible",
+  "current_arm": "one-mumps"
+}

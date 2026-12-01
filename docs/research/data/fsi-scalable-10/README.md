@@ -108,3 +108,15 @@ using the policy there. Job 707 was a single pilot per layout in one allocation.
 | 739 | `svfsi-ms4-rhs-tight-739-3avzmbc3` | [原式重算](svfsi-ms4-739-740/ms4-independent-739.json) · `af384052d978a4c6d5ba2736f03a0cca87a8e429257e6c4f4c0dd319bfa3f3f5` |
 | 740 | `svfsi-ms4-authority-740-uqr4dnz_` | [COMMU 加法重算](svfsi-ms4-739-740/commu-740-addition-recheck.json) · `bd9dfd70bbc8fb717a3c6082d5594b2d4053a8aaa785aa0611207eb5036cfca9` |
 | 741 | `c409-coarse-families-retry-730-20261201T185847Z-Y8Okh7` | [粗层家族验证](coarse-families-741/coarse-summary.json) · `70cc095a528c727ba7ede1a48023ef0829c63b7683028dc0bd885d9941599a56` |
+
+
+## 七周期、启动空间、稳定化和实际自适应回放
+
+| 作业 | node01 阶段目录 | 主收据 |
+|---:|---|---|
+| 744 | `c224-pipeline-20261201T150003Z-KH7OmT` | [终态链路](c224-from-new-checkpoint/c224-chain-terminal.json) · `75c45e823cea0be49d1859c839ee3ba1ed77c16f1b7ac722650523d40cedd325` |
+| 745 | `temporal-A-fixed-stabilization.5PH1XNQE/diag-745` | [物理诊断](temporal-stabilization-745/diagnostic-summary.json) · `7e41706b89818b487a3f78b471124be4f1e75e9166b28775c642c9d12ec5ad78` |
+| 747 | `startup-space.i7YyjzVy` | [独立探点场差](spatial-747/stage-747-probe-comparison.json) · `3f450db0213ddb8e5e37ec1c654a24992590785b49a4bd09a5632606aae197f7` |
+| 750 | `c409-calibrated-launch-Kvdwz2/run-750-5lk40eop` | [决策与原式复算](calibrated-launch-750/c409-calibrated-independent-750.json) · `f7a89c4f97a44276928168b416d9edbc069de574193e63b402700297123765a4` |
+
+744 的 [完整原式和末两周期独立复核](c224-from-new-checkpoint/through-224.json) SHA-256 为 `5177ebab69a7ed67de67429c56ef78974a82d85ab167b4880d7f977c74ab9b86`。新的 A/B/C 空间收据采用实际元数据，继承已由归档直接法校验的插值程序。748 的带诊断四步数据及与 654 的本阶段验收在 [legacy-restart-748](legacy-restart-748/)。

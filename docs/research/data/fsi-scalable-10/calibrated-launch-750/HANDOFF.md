@@ -1,0 +1,16 @@
+# Calibrated 707 C409 launch
+
+Use one fresh exclusive debug allocation on node01 with 64 MPI tasks and one CPU per task. Slurm should assign the full 128-CPU node. The 707 binding is CPUs 0 through 63. Run this once in the batch parent. Allow ample allocation time for two separately guarded 420-second solves and their independent gates. The original 707 time request was one hour.
+
+```bash
+cd /home/shuoxing/workspace/fsi-scalable-10-runs/c409-calibrated-launch-Kvdwz2
+bash run.sh --min-processes 1 --rss-cap-bytes 150323855360 --mumps-cap-mb 1024 --applications 372 --switch-margin 0.01
+```
+
+The launcher prints a fresh run directory. It consumes the actual decide() from PR 91 commit 8a244ba64b1d3f46d8cc871c101e07ecc6715bc2. The CLI accepts the selector's existing policy flags. The archived 140 GiB limit is fixed for this integration. A veto or abstention suppresses MPI. Alternate calibrated minima and switching margins are valid. Explicit caller PETSc options suppress the launch. The fixed command constructs no shell command from an arm label, options string or receipt.
+
+Each attempted arm goes through the original ladder.run_arm, block_replay, capture_override, capture and frozen_gate. Immediately before MPI, effective_capture.py checks the actual current context and normalized argv against the selector-qualified 707 receipt. The original runner receives the same list. Current operator, RHS, history, 65 partition pieces, field-layout hashes, build receipt, ELF, library archive, MPI/PETSc library hashes, loaded dependency paths, six-mode solver and actual bindings are checked. Live memory, disk and wall guards are inherited. For direct LU, mumps707.py reuses the memory proof body from 707 postflight.py (SHA in runner-modules.sha256), decoupled from the old numerical eligibility precondition. The parent separately checks the original frozen gate, rank count and observed whole-event application count. The 515 MB pilot observation is not the live memory limit.
+
+decision.json is the selector receipt. Each arm has its own effective-argv.json, original capture and frozen gate, bindings/resource logs, and tree/profile evidence. launch-summary.json records attempts in execution order. A selected numerical rejection (including a gate-verified rejected structural return) can trigger baseline once. A failed baseline is terminal. An infrastructure failure, missing proof or inconsistent receipt terminates the run. A fallback success preserves the rejected selected result. A partially captured rejected return supplies no accepted tree or timing claim. Exit 0 requires a current qualified result. Review the disposition to distinguish selected from fallback success.
+
+Offline checks are in test_launch.py. They intercept the MPI boundary and exercise the published selector, observed inputs and gates, including the two disjoint structural/outer rejections. No solver launch is needed. Captured results are in offline-tests.txt. This is a single calibrated decision between frozen experiments. It provides no KSP-internal switching or evidence on a new binary, partition, applied count or parent size. The matched 128-rank formal 727 performance result belongs to its own experiment.

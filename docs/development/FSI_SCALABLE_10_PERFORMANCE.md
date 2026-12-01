@@ -108,3 +108,12 @@ C409 冻结数字使用一个 64-rank 线性系统。C20 等 128 物理核计时
 ## 两 rank 粗层 solver family 筛选
 
 741 按 719 Release 的相同 C409 冻结方程和两 rank Telescope 比较。GMRES/ASM 的基线内部使用局部 LU，外层 371 次，reason +2，独立原式 FP64 为 1.8645960e−15。GMRES/Jacobi 用完 500 次外层预算，reason −3，原式 1.2287053e−14，高于 1.9084937e−15。其结构首方向原坐标相对残量 0.0009683 仍低于 0.001。SuperLU_DIST 探针解析到安装的 PETSc 和 SuperLU_DIST，但实际随探针加载的 BLAS 未达到锁定 OpenBLAS 身份，候选未启动。此筛选保留原失配，继续隔离修复链接后的冻结验证。[741 原始候选状态](../research/data/fsi-scalable-10/coarse-families-741/coarse-summary.json)
+
+
+## 实测自适应粗层启动
+
+750 首次启用锁定的 707 测量选型入口。64-rank 父域从合格历史候选中选择一 rank MUMPS，实际校验了同一启动参数、所有 rank 的绑核和 372 次粗层事件。独立从原始 FP64 回放重算残量 1.8645962411e−15，低于原门槛 1.9084936834e−15。进程实际使用的 MUMPS 上限为 1,024 MB，因子分配 515 MB。保留旧 PETSc ASCII 视图未显示此上限的告警，以及对已消费参数的独立证明。备用基线未触发。留在起跑前的 opt-in 实验入口，分析域约束保持为 707 观测算子和启动上下文。[现场决策及独立复算](../research/data/fsi-scalable-10/calibrated-launch-750/c409-calibrated-independent-750.json)
+
+## 128 rank legacy LU 的 restart 四步筛选
+
+748 在相同 1304419、128×1、legacy measured child LU、同一物理网格和缩域配置下只改 restart。两臂各完成八次合格校正及原 654 直接法的全场。由 r100 至 r180，外层迭代由 1,487 降至 1,099，降幅 26.09%。带诊断的单窗求解为 247.38 s 和 130.25 s。r100 的首步计时与历史同配置启动存在明显差异。正式判定需要两臂保留同一必要数值报告、去掉附加诊断埋点，并按完整协议采样。[748 资格与单窗收据](../research/data/fsi-scalable-10/legacy-restart-748/legacy-r180-pair-summary.json)

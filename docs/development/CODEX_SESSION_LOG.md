@@ -1864,3 +1864,8 @@ accepted tree `8ef42cd7e716aa995b03030fa7ed0617e7e2c449`. Core run
 and PROD-02 dimensionless-scale scoping (Re .006366, alpha 12.533 for current
 coarse case); no numerical rerun or new physical accuracy claim. PR remains
 unmerged and the knowledge article unpublished.
+
+
+## 2026-12-02 · 七周期及新实验
+
+744 从 733 生成的 64 份检查点完成 C224，重新计算八项末两周期判据和全轨迹原式。745 的两条直接法诊断隔离体积稳定化时间项。747 补齐固定 32 rank 的 A/B/C 启动场，独立用共同参考点复核。748 的 legacy 四步两臂通过，启动时间差异和诊断埋点由正式入场条件处理。750 完成实测启动前选型和 C409 原式回放。[验收明细](FSI_SCALABLE_10_VALIDATION.md)
