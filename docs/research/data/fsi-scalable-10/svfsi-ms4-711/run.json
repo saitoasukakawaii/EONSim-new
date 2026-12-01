@@ -1,0 +1,23 @@
+{
+  "job": "711",
+  "binary": "944164e072383b6d91d97fdc1e1003530324b758828560240dfc8cf1bd5ec5fa",
+  "seconds": 120,
+  "rss_bytes": 8589934592,
+  "command": [
+    "/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpiexec",
+    "--map-by",
+    "core",
+    "--bind-to",
+    "core",
+    "-n",
+    "32",
+    "/home/shuoxing/workspace/fsi-scalable-10-runs/svfsi-ms4-7591-k0X2qu/draft/replay",
+    "/home/shuoxing/workspace/fsi-scalable-05-native-ms/observe-527"
+  ],
+  "status": "exited",
+  "rss_peak": 382631936,
+  "process_rss_peak": 19210240,
+  "T_job": 0.47397088818252087,
+  "exit_code": 0,
+  "log_sha256": "028661a048210913fa8ed05b64edffa489bb070cd734194de2916dfef4e6c5a0"
+}

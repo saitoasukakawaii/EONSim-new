@@ -1,0 +1,154 @@
+{
+  "source": "1304419f35ae7e60286daea567f578ffd2c1879e",
+  "tree": "5149550b15d36df764b841a1e9edbff80b393034",
+  "branch": "codex/fsi-scalable-10",
+  "source_directory": "/home/shuoxing/workspace/fsi-scalable-10-code",
+  "source_origin": "Astra production candidate on codex/fsi-scalable-10",
+  "build_directory": "/home/shuoxing/workspace/fsi-scalable-10-runs/build-release-code",
+  "cmake_home_directory": "/home/shuoxing/workspace/fsi-scalable-10-code",
+  "job": "719",
+  "node": "node01",
+  "mode": "Release",
+  "archive": "df60a2393bb3b13ce6b9ac94156504b2baaf5962ccfcb992c806c4443f5dd480",
+  "binary": "3d8afa27561bbb051e720d1866ce118938b01e655ac0c579e24ce18d57e7d5ce",
+  "verify_fsi_level_smoother": "aa975e0145eda8b8009867acd0cf7c6ea11506dda89669aaeb0e9688d3d6fe1e",
+  "verify_monolithic_fsi_mg": "cddc89810bf9e3a638966593ac46f2175e69688c39e3f93914b8cddb31709978",
+  "compile_commands": "98b368301a2ceb514e0f5a277d55ee84e9343eb53512dfee8ba023a061bea4bd",
+  "cmake_cache": "bb174a6d068cdf736ec9c71aebd96b6c4ef74493fc739d354ec2e18d2bab3e12",
+  "petsc": "3.23.7",
+  "petsc_scalar": "real double",
+  "petsc_library": "/home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/lib/libpetsc.so.3.23.7",
+  "petsc_library_sha256": "ff79878660cf062231a82c0b289ce9ffe59d67234475b41068bebfe232f07613",
+  "mpi": "Open MPI 4.1.8",
+  "mpi_library": "/opt/software/openmpi-4.1.8-gcc-11.5.0/lib/libmpi.so.40.30.8",
+  "mpi_library_sha256": "169966c9823dc7826d0d0570132c6947ff0ff1d51962a895a9e79a4a5a428b41",
+  "openblas": "0.3.29",
+  "openblas_library": "/opt/software/openblas-0.3.29-gcc-11.5.0/lib/libopenblas_zenp-r0.3.29.so",
+  "openblas_library_sha256": "169eeb7b12651272de939aa51567288d273f67407883838688362794e766a102",
+  "gcc": "11.5.0",
+  "build_parallelism": 4,
+  "blas_threads": 1,
+  "cpu_list": "0,1,2,3",
+  "cpu_mask": "0x0000000f",
+  "ctest_exit_code": 0,
+  "ctest_counts": {
+    "passed": 9,
+    "failed": 0,
+    "skipped": 0
+  },
+  "ctest_tests": [
+    {
+      "name": "monolithic_fsi_mg_mpi1",
+      "result": "passed",
+      "seconds": 0.342793
+    },
+    {
+      "name": "monolithic_fsi_mg_mpi2",
+      "result": "passed",
+      "seconds": 0.491067
+    },
+    {
+      "name": "monolithic_fsi_mg_mpi4",
+      "result": "passed",
+      "seconds": 0.550115
+    },
+    {
+      "name": "fsi_level_smoother_mpi1",
+      "result": "passed",
+      "seconds": 0.146339
+    },
+    {
+      "name": "fsi_level_smoother_mpi2",
+      "result": "passed",
+      "seconds": 0.162193
+    },
+    {
+      "name": "fsi_level_smoother_mpi4",
+      "result": "passed",
+      "seconds": 0.16791
+    },
+    {
+      "name": "monolithic_fsi_solid_status_mpi2",
+      "result": "passed",
+      "seconds": 0.151059
+    },
+    {
+      "name": "monolithic_fsi_solid_status_mpi4",
+      "result": "passed",
+      "seconds": 0.153503
+    },
+    {
+      "name": "monolithic_fsi_physical",
+      "result": "passed",
+      "seconds": 10.7568
+    }
+  ],
+  "missing_ctest_tests": [],
+  "python_exit_code": 0,
+  "python_test": "tests/test_fsi_scalable_09_replay.py",
+  "replay_build_exit_code": 0,
+  "qualification": "passed",
+  "frozen_replay": {
+    "label": "Frozen replay_c translation unit rebuilt against the Astra candidate EONSim Release static archive",
+    "executed_as_solver": false,
+    "recipe_path": "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/B416-690/replay-build.log",
+    "recipe_sha256": "47b95af01f72b13548b6623d28f4a260bd1164e07c12436e9c07aac863eed9f7",
+    "historical_pinned_build_receipt": "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/B416-690/pinned-build/build-receipt.json",
+    "historical_pinned_build_receipt_sha256": "be39bd131f073da314afa5de3f061fb8413f17869dfb59eebdf54c76602130b8",
+    "historical_eonsim_source": "96dad2fb20bb718a540cfb8d459663c8d42db939",
+    "historical_eonsim_tree": "2e4b427fe61f38eb4d841ba89f8958b57bd04954",
+    "historical_archive_sha256": "36ef7aa01433be9269052efca00c13ed5c9b80a0417294a6aa9690f12d89eb57",
+    "historical_binary_sha256": "39de9ae4c4a089e4b196a724a56f1db8e788367c3d2fdc70ea7f0a2744ffd2dc",
+    "translation_unit": "/home/shuoxing/workspace/fsi-scalable-10-code/docs/research/data/fsi-scalable-05/replay_c.cpp",
+    "translation_unit_sha256": "ae09076cc3f68928e1703ec906b9be9b1dfe4a66b8d4880773145fe88a273be6",
+    "include_directory": "/home/shuoxing/workspace/fsi-scalable-10-code/include",
+    "archive_path": "/home/shuoxing/workspace/fsi-scalable-10-runs/build-release-code/libeonsim_core.a",
+    "archive_sha256": "df60a2393bb3b13ce6b9ac94156504b2baaf5962ccfcb992c806c4443f5dd480",
+    "work_directory": "/home/shuoxing/workspace/fsi-scalable-10-runs/candidate-release-20261201T133334Z-lckg6A/replay",
+    "binary_path": "/home/shuoxing/workspace/fsi-scalable-10-runs/build-release-code/replay_c",
+    "compile": [
+      [
+        "/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx",
+        "-DEONSIM_BUILD_TYPE=\"Release\"",
+        "-DEONSIM_ELEMENT_SIMD=1",
+        "-DMHPC_DEBUG=0",
+        "-I/home/shuoxing/workspace/fsi-scalable-10-code/include",
+        "-isystem",
+        "/home/shuoxing/software/petsc-3.23.7/include",
+        "-O3",
+        "-DNDEBUG",
+        "-std=c++17",
+        "-Wall",
+        "-Wextra",
+        "-Wpedantic",
+        "-fopenmp",
+        "-isystem",
+        "/home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/include",
+        "-MD",
+        "-MF",
+        "replay_c.d",
+        "-c",
+        "/home/shuoxing/workspace/fsi-scalable-10-code/docs/research/data/fsi-scalable-05/replay_c.cpp",
+        "-o",
+        "replay_c.o"
+      ],
+      [
+        "/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx",
+        "-O3",
+        "-DNDEBUG",
+        "replay_c.o",
+        "-o",
+        "replay_c",
+        "-Wl,-rpath,/home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/lib:/home/shuoxing/miniforge/pkgs/yaml-cpp-0.8.0-h59595ed_0/lib",
+        "/home/shuoxing/workspace/fsi-scalable-10-runs/build-release-code/libeonsim_core.a",
+        "/home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/lib/libpetsc.so",
+        "/opt/software/openblas-0.3.29-gcc-11.5.0/lib/libopenblas.so",
+        "/home/shuoxing/miniforge/pkgs/yaml-cpp-0.8.0-h59595ed_0/lib/libyaml-cpp.so.0.8.0",
+        "/home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/lib/libmetis.so",
+        "/home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/lib/libhdf5.so",
+        "/opt/software/gcc-11.5.0/lib64/libgomp.so"
+      ]
+    ],
+    "sha256": "3c88d99ea95f9890407cfc983c0b60f48132aefe1d7105a7f24627ba12a38469"
+  }
+}

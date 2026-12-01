@@ -1,0 +1,175 @@
+{
+  "job": "718",
+  "disposition": "finished bounded P0 restart screening",
+  "inputs": {
+    "operator.petsc": "d5f8c1f459d2fe6af89a35a3aff0c6cd7d4b45be466316a637d80cd5228b789d",
+    "rhs.petsc": "1852f4d4c77d05ae7b7a653023b1ea68b4842b02487d63aa9e309bb166b73195",
+    "case.json": "285a334707ca0068bd2fe5d518067e702efc7748fca61e84f3b5fe567774f4b6"
+  },
+  "history_receipt_sha256": "1ebc3411276341428e77064b5ba26cf4174dacc7fa19f6dbccd90041508f3318",
+  "partition_piece_count": 65,
+  "compiled_source": "96dad2fb20bb718a540cfb8d459663c8d42db939",
+  "replay_sha256": "39de9ae4c4a089e4b196a724a56f1db8e788367c3d2fdc70ea7f0a2744ffd2dc",
+  "arms": [
+    {
+      "arm": "restart100",
+      "accepted": true,
+      "active_coupled_ranks": 2,
+      "errors": [],
+      "effective_argv_verified": true,
+      "argv_sha256": "3133ba237ef65f560d42870e02bc08ea2410435d100b65a390c66ae39cc87bec",
+      "capture_receipt_sha256": "44b54f4c619013756b7f46bfe2712f24296690036ea9c4795905833f729f33b8",
+      "measured_finite_cgroup_headrooms": {},
+      "gate_receipt_sha256": "e9fd982c80c737051edf1a28c9c128c2053720c02e1c2c00c13927d0e2fcaf0b",
+      "maximum_outer_gate_fraction": 0.9769989698851622,
+      "solver_tree_sha256": "e8a8737e3aa6057b200a93465c24901392b69f370bc9626745e2fc7fc597764d",
+      "restart": 100,
+      "matched_baseline_wall_reduction_pct": 0.0
+    },
+    {
+      "arm": "restart140",
+      "accepted": true,
+      "active_coupled_ranks": 2,
+      "errors": [],
+      "effective_argv_verified": true,
+      "argv_sha256": "a7c4b5dccac0f4274fead3b1f42ed864c55f93f18aa75e4f7ff2e0ec759b6f23",
+      "capture_receipt_sha256": "9039b2328fe1f0a9adeba8c3ec28c7337a00538e2fcbbf7dcae808ef3e6259c6",
+      "measured_finite_cgroup_headrooms": {},
+      "gate_receipt_sha256": "242e1121bd17a74d648e8af48477d889ec923f1237f4cc26e1a6640df38b89db",
+      "maximum_outer_gate_fraction": 0.9758127796818433,
+      "solver_tree_sha256": "1b5f434ad765f00fa2b4051bafb24a86aa6df382f960301e90401726c5970f83",
+      "restart": 140,
+      "matched_baseline_wall_reduction_pct": 2.3361675562649675
+    },
+    {
+      "arm": "restart180",
+      "accepted": true,
+      "active_coupled_ranks": 2,
+      "errors": [],
+      "effective_argv_verified": true,
+      "argv_sha256": "0c611ad4776098bba306bd3b93dd49e2977ae47a32fab657c9313e1bab7eb6a7",
+      "capture_receipt_sha256": "be3b4ea473bc61940f78580df75a678808c6d6e2c38a926c1706f28ab4ff19a9",
+      "measured_finite_cgroup_headrooms": {},
+      "gate_receipt_sha256": "9118c5e0fe457cc60cf1dcc4a0872c3796f1701018bf86b3f62afa2bbe2c314c",
+      "maximum_outer_gate_fraction": 0.9901557605441682,
+      "solver_tree_sha256": "a2a03b560d8367c3e2f3531d30afa67e45b19a1d2ad02e8753d1a748cef760ef",
+      "restart": 180,
+      "matched_baseline_wall_reduction_pct": 7.614268405045643
+    }
+  ],
+  "events": {
+    "restart100": {
+      "summary": {
+        "active_ranks": 64,
+        "max_rank_seconds": 56.0793,
+        "max_rank_count": 1,
+        "max_rank_reductions": 186298.0,
+        "max_rank_messages": 4404750.0
+      },
+      "KSPSolve": {
+        "active_ranks": 64,
+        "max_rank_seconds": 52.0105,
+        "max_rank_count": 2,
+        "max_rank_reductions": 184108.0,
+        "max_rank_messages": 4394060.0
+      },
+      "KSPGMRESOrthog": {
+        "active_ranks": 64,
+        "max_rank_seconds": 12.5341,
+        "max_rank_count": 28702,
+        "max_rank_reductions": 46037.0,
+        "max_rank_messages": 0.0
+      },
+      "FSI_L0_SolidApply": {
+        "active_ranks": 64,
+        "max_rank_seconds": 23.726,
+        "max_rank_count": 372,
+        "max_rank_reductions": 28716.0,
+        "max_rank_messages": 3493930.0
+      },
+      "FSI_L6_Coarse": {
+        "active_ranks": 64,
+        "max_rank_seconds": 2.27157,
+        "max_rank_count": 372,
+        "max_rank_reductions": 11900.0,
+        "max_rank_messages": 46122.0
+      }
+    },
+    "restart140": {
+      "summary": {
+        "active_ranks": 64,
+        "max_rank_seconds": 54.7632,
+        "max_rank_count": 1,
+        "max_rank_reductions": 184514.0,
+        "max_rank_messages": 4222870.0
+      },
+      "KSPSolve": {
+        "active_ranks": 64,
+        "max_rank_seconds": 50.7522,
+        "max_rank_count": 2,
+        "max_rank_reductions": 182324.0,
+        "max_rank_messages": 4212190.0
+      },
+      "KSPGMRESOrthog": {
+        "active_ranks": 64,
+        "max_rank_seconds": 12.4053,
+        "max_rank_count": 27535,
+        "max_rank_reductions": 49845.0,
+        "max_rank_messages": 0.0
+      },
+      "FSI_L0_SolidApply": {
+        "active_ranks": 64,
+        "max_rank_seconds": 22.7743,
+        "max_rank_count": 357,
+        "max_rank_reductions": 27519.0,
+        "max_rank_messages": 3348340.0
+      },
+      "FSI_L6_Coarse": {
+        "active_ranks": 64,
+        "max_rank_seconds": 2.17301,
+        "max_rank_count": 357,
+        "max_rank_reductions": 11424.0,
+        "max_rank_messages": 44270.0
+      }
+    },
+    "restart180": {
+      "summary": {
+        "active_ranks": 64,
+        "max_rank_seconds": 51.7488,
+        "max_rank_count": 1,
+        "max_rank_reductions": 179706.0,
+        "max_rank_messages": 3961500.0
+      },
+      "KSPSolve": {
+        "active_ranks": 64,
+        "max_rank_seconds": 47.6825,
+        "max_rank_count": 2,
+        "max_rank_reductions": 177516.0,
+        "max_rank_messages": 3950810.0
+      },
+      "KSPGMRESOrthog": {
+        "active_ranks": 64,
+        "max_rank_seconds": 11.8833,
+        "max_rank_count": 25785,
+        "max_rank_reductions": 53523.0,
+        "max_rank_messages": 0.0
+      },
+      "FSI_L0_SolidApply": {
+        "active_ranks": 64,
+        "max_rank_seconds": 21.2871,
+        "max_rank_count": 334,
+        "max_rank_reductions": 25829.0,
+        "max_rank_messages": 3142600.0
+      },
+      "FSI_L6_Coarse": {
+        "active_ranks": 64,
+        "max_rank_seconds": 2.07394,
+        "max_rank_count": 334,
+        "max_rank_reductions": 10676.0,
+        "max_rank_messages": 41394.0
+      }
+    }
+  },
+  "validation_errors": [],
+  "note": "PETSc event timings are nonexclusive maxima across ranks and include nested KSPs."
+}

@@ -1,5 +1,9 @@
 # EONSim Codex Task Queue
 
+## FSI-SCALABLE-10 · C409 四步与 MPI 归约候选 · 2026-12-01
+
+保留 707 的冻结积分与终层证据、715–717 的四步同精度对照、718 的 restart 对照和 719 的测试收据。继续完成 720/721 的 20 步配对资格、候选 722 的 B416/C409 冻结验收、自适应粗层、128 核等资源和同网格扩展。新求解器的七周期、网格和稳态时间收敛及完整原生 B4 后续仍需独立资格。[阶段证据](FSI_SCALABLE_10_VALIDATION.md)
+
 ## FSI-SCALABLE-09 · 真实 B416 结构及完整 FSI 通过 · 2026-12-01
 
 689/691 完成 Release 与 MPI 回归。690 冻结近零空间候选通过，692 完整 B416 候选及 MUMPS 通过原方程和轨迹门槛。基线 GMRES/GAMG 在 app9 耗尽结构预算。693/696 完成 C409 冻结和原轨迹验收。700 已验证 B416 单 rank 粗层 MUMPS，三组同分配配对的中位耗时降幅为 22.2550%，达到该 32-rank 工况的 15% 目标。[冻结与完整轨迹](FSI_SCALABLE_09_B416_AB_REPORT.md) · [性能证据](FSI_SCALABLE_09_PERFORMANCE.md)
