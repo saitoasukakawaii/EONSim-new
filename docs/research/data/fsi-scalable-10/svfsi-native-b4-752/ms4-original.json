@@ -1,0 +1,9 @@
+{
+  "owner": 1.2523639402378375e-17,
+  "limit": 1.9707082754700506e-17,
+  "actual_copies": 1.2520827980362453e-17,
+  "iterations": 811,
+  "scaled_initial": 5.4708361756155085e-09,
+  "scaled_final": 1.0923214357774816e-19,
+  "original_pass": true
+}

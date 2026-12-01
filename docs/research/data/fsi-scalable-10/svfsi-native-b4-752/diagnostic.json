@@ -1,0 +1,249 @@
+{
+  "scope": "modified native B4 diagnostic",
+  "qualified_original_B4": false,
+  "full_field_coverage": "external 7 gate protocol; no authenticated native 11-field mapping",
+  "errors": {
+    "application": "job time budget",
+    "all_native_stops": "incomplete four-step return log",
+    "fsi_slot_4": "FS4 actual sparse + RCR owner endpoint",
+    "fsi_slot_5": "FS5 actual sparse + RCR owner endpoint",
+    "mesh_slot_7": "[Errno 2] No such file or directory: '/home/shuoxing/workspace/fsi-scalable-10-runs/native-b4-owner-diagnostic.cSCNhhy8/job-752-lN9TIE/application/ms-7-000.raw'",
+    "fsi_slot_7": "[Errno 2] No such file or directory: '/home/shuoxing/workspace/fsi-scalable-10-runs/native-b4-owner-diagnostic.cSCNhhy8/job-752-lN9TIE/application/fs7-000.returned'",
+    "external_physics": "four RCR rows"
+  },
+  "frozen_anchors": {
+    "frozen_739": {
+      "owner": 1.1975589367855872e-17,
+      "limit": 1.8475718568541273e-17,
+      "actual_copies": 1.1972473452566575e-17,
+      "iterations": 859,
+      "scaled_initial": 5.13112983784183e-09,
+      "scaled_final": 1.0125837374113633e-19,
+      "original_pass": true
+    },
+    "frozen_527_first": {
+      "owner": 4.053451542459931e-10,
+      "limit": 1.5077435278719136e-10,
+      "actual_copies": 4.05349971164459e-10,
+      "iterations": 922,
+      "scaled_initial": 0.03952555763183759,
+      "scaled_final": 3.8944278727756e-12,
+      "original_pass": false
+    },
+    "ms1_topology": {
+      "global_nodes": 19565,
+      "multiplicity_histogram": {
+        "1": 14768,
+        "2": 4100,
+        "3": 630,
+        "4": 56,
+        "5": 11
+      },
+      "ghost_copies": 5572,
+      "raw_bit_differences": [
+        347,
+        320,
+        263
+      ]
+    },
+    "ms4_topology": {
+      "global_nodes": 19565,
+      "multiplicity_histogram": {
+        "1": 14768,
+        "2": 4100,
+        "3": 630,
+        "4": 56,
+        "5": 11
+      },
+      "ghost_copies": 5572,
+      "raw_bit_differences": [
+        433,
+        542,
+        471
+      ]
+    },
+    "frozen_680": {
+      "owners": 5.962771554751193e-17,
+      "port": 1.2748928330598185e-12,
+      "limit": 5.965302081415944e-17
+    },
+    "copy_diagnostics": {
+      "raw": {
+        "bit_mismatches_xyz": [
+          433,
+          542,
+          471
+        ],
+        "max_gap_xyz": [
+          5.421010862427522e-19,
+          3.469446951953614e-18,
+          3.469446951953614e-18
+        ]
+      },
+      "rhs_used": {
+        "bit_mismatches_xyz": [
+          0,
+          0,
+          0
+        ],
+        "max_gap_xyz": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "row_scale": {
+        "bit_mismatches_xyz": [
+          65,
+          71,
+          43
+        ],
+        "max_gap_xyz": [
+          1.0408340855860843e-17,
+          6.938893903907228e-18,
+          6.938893903907228e-18
+        ]
+      },
+      "col_scale": {
+        "bit_mismatches_xyz": [
+          65,
+          71,
+          41
+        ],
+        "max_gap_xyz": [
+          6.938893903907228e-18,
+          6.938893903907228e-18,
+          6.938893903907228e-18
+        ]
+      },
+      "rhs_scaled": {
+        "bit_mismatches_xyz": [
+          63,
+          69,
+          43
+        ],
+        "max_gap_xyz": [
+          4.0389678347315804e-28,
+          6.462348535570529e-27,
+          1.2924697071141057e-26
+        ]
+      },
+      "returned": {
+        "bit_mismatches_xyz": [
+          393,
+          301,
+          303
+        ],
+        "max_gap_xyz": [
+          2.088146370556227e-24,
+          1.2152446421140379e-23,
+          1.0578864552728955e-23
+        ]
+      }
+    }
+  },
+  "frozen_FS4": {
+    "iterations": 17611,
+    "native_success": true,
+    "initial": 5.965302081415944e-14,
+    "reported": 5.96278523779681e-17,
+    "scaled_limit": 5.965302081415944e-17,
+    "coupled_face_rank_pairs": 4,
+    "raw_rhs_norm": 5.286368720281257e-14,
+    "raw_owner_free_norm": 3.6128635300247484e-15,
+    "unscaled_crosscheck": {
+      "via_scaled_endpoint": 7.287831619908711e-17,
+      "difference_norm": 3.6122196250885435e-15
+    },
+    "operator_diagnostics": {
+      "scaled_K_max": 0.0,
+      "scaled_b_max": 0.0,
+      "ghost_solution_gap": 3.6651287283015948e-09,
+      "row_scale_gap": 1.1641532182693481e-10,
+      "actual_local_copy_raw_norm": 7.287831622223973e-17,
+      "row_weighted_local_copy_norm": 7.287831622224018e-17
+    },
+    "raw_owner_free_relative": 0.06834301050859216,
+    "raw_port_owner_norm": 9.628221808481852e-16,
+    "scaled_true_owner_norm": 5.962771554751193e-17,
+    "passed_680_definition": true
+  },
+  "reference": {
+    "review": "da0abc1c4f94965636775466b394d1dae7e867b73e0596625946c68800a3cb3f",
+    "window": "35f706ecb70efe51fa9a76ea7468be2230ac9fc9aeeb49d43a3f7d769e2e258e"
+  },
+  "frozen_new_ms4": {
+    "owner": 1.1975589367855872e-17,
+    "limit": 1.8475718568541273e-17,
+    "actual_copies": 1.1972473452566575e-17,
+    "iterations": 859,
+    "scaled_initial": 5.13112983784183e-09,
+    "scaled_final": 1.0125837374113633e-19,
+    "original_pass": true
+  },
+  "frozen_new_ms1": {
+    "owner": 8.44675402915121e-11,
+    "limit": 1.5077435278719136e-10,
+    "actual_copies": 8.446636547313071e-11,
+    "iterations": 960,
+    "scaled_initial": 0.03952555763183759,
+    "scaled_final": 7.654939987773914e-13,
+    "original_pass": true
+  },
+  "case_sha256": "9b0de915d9d23b27980e0f737b3edcc89240578c6659023a6e862c9a686daa72",
+  "candidate_elf_sha256": "dd3d61d8b88ff06004b648d7fb5b210038e7c7ec2c3cf5ae1e14162ee62557a2",
+  "mesh_slot_1": {
+    "owner": 8.44675402915121e-11,
+    "limit": 1.5077435278719136e-10,
+    "actual_copies": 8.446636547313071e-11,
+    "iterations": 960,
+    "scaled_initial": 0.03952555763183759,
+    "scaled_final": 7.654939987773914e-13,
+    "original_pass": true
+  },
+  "fsi_slot_1": {
+    "iterations": 3718,
+    "native_success": true,
+    "initial": 3.505946071311546e-05,
+    "reported": 3.5044698620699494e-08,
+    "scaled_limit": 3.505946071311546e-08,
+    "coupled_face_rank_pairs": 4,
+    "raw_rhs_norm": 2.991256263553978e-09,
+    "raw_owner_free_norm": 3.176068968266438e-08,
+    "unscaled_crosscheck": {
+      "via_scaled_endpoint": 3.1760687808194725e-08,
+      "difference_norm": 2.1702990860989483e-12
+    },
+    "operator_diagnostics": {
+      "scaled_K_max": 0.0,
+      "scaled_b_max": 0.0,
+      "ghost_solution_gap": 2.1451818099649245e-08,
+      "row_scale_gap": 5.820766091346741e-11,
+      "actual_local_copy_raw_norm": 3.1760687808084035e-08,
+      "row_weighted_local_copy_norm": 3.176068780808404e-08
+    },
+    "raw_owner_free_relative": 10.617843101456243,
+    "raw_port_owner_norm": 1.3963506780780845e-06,
+    "scaled_true_owner_norm": 3.504469888113834e-08,
+    "passed_680_definition": true
+  },
+  "mesh_slot_4": {
+    "owner": 1.2523639402378375e-17,
+    "limit": 1.9707082754700506e-17,
+    "actual_copies": 1.2520827980362453e-17,
+    "iterations": 811,
+    "scaled_initial": 5.4708361756155085e-09,
+    "scaled_final": 1.0923214357774816e-19,
+    "original_pass": true
+  },
+  "mesh_slot_5": {
+    "owner": 1.178327120395623e-21,
+    "limit": 2.204482414731956e-21,
+    "actual_copies": 1.1780258005747263e-21,
+    "iterations": 970,
+    "scaled_initial": 5.807422882279606e-13,
+    "scaled_final": 1.0995948957456425e-23,
+    "original_pass": true
+  },
+  "diagnostic_gates_passed": false
+}

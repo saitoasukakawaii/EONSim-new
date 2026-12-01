@@ -120,3 +120,10 @@ using the policy there. Job 707 was a single pilot per layout in one allocation.
 | 750 | `c409-calibrated-launch-Kvdwz2/run-750-5lk40eop` | [决策与原式复算](calibrated-launch-750/c409-calibrated-independent-750.json) · `f7a89c4f97a44276928168b416d9edbc069de574193e63b402700297123765a4` |
 
 744 的 [完整原式和末两周期独立复核](c224-from-new-checkpoint/through-224.json) SHA-256 为 `5177ebab69a7ed67de67429c56ef78974a82d85ab167b4880d7f977c74ab9b86`。新的 A/B/C 空间收据采用实际元数据，继承已由归档直接法校验的插值程序。748 的带诊断四步数据及与 654 的本阶段验收在 [legacy-restart-748](legacy-restart-748/)。
+
+
+## 四档强扩展、原生 B4 与实际 SuperLU
+
+- 由 736、737、755、725 覆盖 16、32、64、128 rank。各原始阶段目录在[独立强扩展收据](strong-scaling/c20-strong-independent.json)，SHA-256 `7b52e7ef6d76dd33dee651fed23c777c4a3d4bd3d96275397b72f26682bbf47f`。
+- 752 的独立失败复核位于 `svfsi-native-b4-qualification-20261201T210235Z-JNmmUS/postflight-752-MUb6GU`。原始大文件由该目录服务器归档保存。[失败复核](svfsi-native-b4-752/failure-review.json) · `bb4d8f825eaba6c57ce7c921d19f94a8ff444d508fa90e731bc139a2f9b6b5d1`。
+- 758 位于 `c409-superlu-cli-retry-746-20261201T225925Z-AYh9dN`，候选为已实际执行的 GMRES+SuperLU_DIST。[冻结资格](coarse-superlu-758/superlu-only-summary.json) · `29df0a9601a870c58d23c7f401946ed07fd1ff3d335168291ccf356479df21d8`。

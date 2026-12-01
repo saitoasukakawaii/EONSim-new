@@ -1,0 +1,26 @@
+{
+  "iterations": 17020,
+  "native_success": false,
+  "initial": 1.0565614158089248e-16,
+  "reported": 3.813372075185244e-17,
+  "scaled_limit": 1.0565614158089248e-19,
+  "coupled_face_rank_pairs": 4,
+  "raw_rhs_norm": 2.985185859730801e-17,
+  "raw_owner_free_norm": 9.153235399725714e-17,
+  "unscaled_crosscheck": {
+    "via_scaled_endpoint": 2.7832240014024823e-17,
+    "difference_norm": 8.723627884929396e-17
+  },
+  "operator_diagnostics": {
+    "scaled_K_max": 0.0,
+    "scaled_b_max": 0.0,
+    "ghost_solution_gap": 8.932468595615894e-11,
+    "row_scale_gap": 5.820766091346741e-11,
+    "actual_local_copy_raw_norm": 2.783224001402424e-17,
+    "row_weighted_local_copy_norm": 2.7832240014024244e-17
+  },
+  "raw_owner_free_relative": 3.066219602336967,
+  "raw_port_owner_norm": 9.057649953888056e-18,
+  "scaled_true_owner_norm": 3.813372075197259e-17,
+  "passed_680_definition": false
+}
