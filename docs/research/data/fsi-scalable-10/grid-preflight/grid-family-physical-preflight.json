@@ -1,0 +1,147 @@
+{
+  "common_case": true,
+  "purpose": "physical geometry and archive identity preflight",
+  "grids": {
+    "A": {
+      "case_sha256": "285a334707ca0068bd2fe5d518067e702efc7748fca61e84f3b5fe567774f4b6",
+      "fluid": {
+        "sha256": "1fa0f0964747eb27afe2521c77705a426066e940e4c27048a230647befd88d16",
+        "nodes": 154,
+        "tets": 540,
+        "physical_boundary_tags": [
+          1,
+          2,
+          3,
+          5,
+          6
+        ],
+        "length_axis_range_m": [
+          0.0,
+          0.12
+        ],
+        "interface_radius_range_m": [
+          0.01,
+          0.01
+        ],
+        "interface_vertices": 49
+      },
+      "solid": {
+        "sha256": "abb75c9acbabb20976f5b1aec0c14330c4a9f6f8f7633bd62542dee4ab291db9",
+        "nodes": 147,
+        "tets": 432,
+        "physical_boundary_tags": [
+          11,
+          12,
+          13,
+          14,
+          15,
+          16
+        ],
+        "length_axis_range_m": [
+          0.0,
+          0.12
+        ],
+        "interface_radius_range_m": [
+          0.01,
+          0.01
+        ],
+        "interface_vertices": 49
+      },
+      "matching_fluid_solid_interface_vertices": true
+    },
+    "B": {
+      "case_sha256": "285a334707ca0068bd2fe5d518067e702efc7748fca61e84f3b5fe567774f4b6",
+      "fluid": {
+        "sha256": "f78ceba104936313b7c4318f179bfae584461a528455a004964da4df9fcbc0d5",
+        "nodes": 13065,
+        "tets": 69120,
+        "physical_boundary_tags": [
+          1,
+          2,
+          3,
+          5,
+          6
+        ],
+        "length_axis_range_m": [
+          0.0,
+          0.12
+        ],
+        "interface_radius_range_m": [
+          0.01,
+          0.010000000000000002
+        ],
+        "interface_vertices": 1625
+      },
+      "solid": {
+        "sha256": "1b210d1cf4dc9f1ee0ff2a98aee1e322acc9b4607970be35f5cf224daf249029",
+        "nodes": 8125,
+        "tets": 36864,
+        "physical_boundary_tags": [
+          11,
+          12,
+          13,
+          14,
+          15,
+          16
+        ],
+        "length_axis_range_m": [
+          0.0,
+          0.12
+        ],
+        "interface_radius_range_m": [
+          0.01,
+          0.010000000000000002
+        ],
+        "interface_vertices": 1625
+      },
+      "matching_fluid_solid_interface_vertices": true
+    },
+    "C": {
+      "case_sha256": "285a334707ca0068bd2fe5d518067e702efc7748fca61e84f3b5fe567774f4b6",
+      "fluid": {
+        "sha256": "38d055276967f7f22170b7c0c3e97278410f8d438a37a64868c5a7a302377674",
+        "nodes": 113825,
+        "tets": 642816,
+        "physical_boundary_tags": [
+          1,
+          2,
+          3,
+          5,
+          6
+        ],
+        "length_axis_range_m": [
+          0.0,
+          0.12
+        ],
+        "interface_radius_range_m": [
+          0.009999999999999998,
+          0.010000000000000002
+        ],
+        "interface_vertices": 7105
+      },
+      "solid": {
+        "sha256": "4d3644c1748dbf8d22341b6babfade35ed3b6694d9c140f64c74ed2835829cbb",
+        "nodes": 63945,
+        "tets": 331776,
+        "physical_boundary_tags": [
+          11,
+          12,
+          13,
+          14,
+          15,
+          16
+        ],
+        "length_axis_range_m": [
+          0.0,
+          0.12
+        ],
+        "interface_radius_range_m": [
+          0.009999999999999998,
+          0.010000000000000002
+        ],
+        "interface_vertices": 7105
+      },
+      "matching_fluid_solid_interface_vertices": true
+    }
+  }
+}

@@ -6,6 +6,8 @@
 
 在 924,953 DOF 的原始 C409 方程上，作业 707 验收了 64 MPI ranks 下终层的 32、16、8、4、2 和 1 rank 配置。六模态结构 GMRES/GAMG 保持原方程门槛。单 rank MUMPS 是该次筛选的最短样本，两 rank GMRES 是继续对照的迭代配置。作业 711 用独立诊断版 svFSI 回放 MS4，并与原版捕获的全部终值逐项相等。
 
+主 C409 的 20 步基线和单 rank MUMPS 均通过物理资格。新 MPI 归约代码在 722 对 B416/C409 的两套冻结方程独立通过。实测选择器支持在试验启动时按内存、进程下限、迟滞和收据选型。长周期使用本阶段新配置生成的检查点。
+
 模型分工由调度工具记录。生产修改和判据审计选用高推理强度的 `gpt-6.2-astra`。服务器回放、Release 构建、回归及收据采集选用 `gpt-6.2-sol`。主协调负责独立核对 Git 对象、关键收据及判据。
 
 [源码审计](FSI_SCALABLE_10_CODE_AUDIT.md) · [性能](FSI_SCALABLE_10_PERFORMANCE.md) · [验证](FSI_SCALABLE_10_VALIDATION.md) · [证据目录](../research/data/fsi-scalable-10/README.md)

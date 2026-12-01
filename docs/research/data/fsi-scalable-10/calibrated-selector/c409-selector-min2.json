@@ -1,0 +1,104 @@
+{
+  "baseline_capture_sha256": "fa6fe76dc5727e77cff24f92f1c43bdfe4004ee2244fdeb540247447b9953827",
+  "best_arm": "rows1024",
+  "candidates": {
+    "baseline": {
+      "capture_sha256": "fa6fe76dc5727e77cff24f92f1c43bdfe4004ee2244fdeb540247447b9953827",
+      "expected_seconds": 65.43121759127825,
+      "gate_sha256": "ab8b920e82c9b1ebe1243d2a2e48d2ee71920edacc514b3ddb0091f281ba6f89",
+      "maximum_residual_fraction": 0.9769990557879433,
+      "observed_peak_bytes": 14841212928,
+      "options": {
+        "-rcr_bulk_monolithic_mg_coarse_processes": "0",
+        "-rcr_bulk_monolithic_mg_coarse_rows_per_rank": "64"
+      },
+      "ranks": 32,
+      "terminal_parent_seconds": 10.6964
+    },
+    "rows1024": {
+      "capture_sha256": "cd7e3bfd7116048c99108d4788cd93f2d3916048de64cea57d5e411894212dee",
+      "expected_seconds": 57.1944455485791,
+      "gate_sha256": "b2dea5a43578d1a36fc88e07a399ccef5db8de29d79eef347056678977e1b36c",
+      "maximum_residual_fraction": 0.9769984999404695,
+      "observed_peak_bytes": 15355482112,
+      "options": {
+        "-rcr_bulk_monolithic_mg_coarse_processes": "0",
+        "-rcr_bulk_monolithic_mg_coarse_rows_per_rank": "1024"
+      },
+      "ranks": 2,
+      "terminal_parent_seconds": 2.22933
+    },
+    "rows128": {
+      "capture_sha256": "1362d62ebf53653e1b19826d155cfd0f966ca531a43872de959a3219a4c14836",
+      "expected_seconds": 61.33403655141592,
+      "gate_sha256": "9701ab0fcb26d37a2b5ed1feb8fd3bd85a3288a582ec36069af7a05aaca79e47",
+      "maximum_residual_fraction": 0.9769983743321419,
+      "observed_peak_bytes": 15472373760,
+      "options": {
+        "-rcr_bulk_monolithic_mg_coarse_processes": "0",
+        "-rcr_bulk_monolithic_mg_coarse_rows_per_rank": "128"
+      },
+      "ranks": 16,
+      "terminal_parent_seconds": 6.7437
+    },
+    "rows256": {
+      "capture_sha256": "7b8b64b25e3c897ce8dc2ee5ac224fde54d3b42aeb27fed1506f2a05c3b85430",
+      "expected_seconds": 59.98260453529656,
+      "gate_sha256": "bea580928fb8a635cf32e56b92b00cf9bc372c53dd98c759e83eaa5a1791457f",
+      "maximum_residual_fraction": 0.9769992669976497,
+      "observed_peak_bytes": 15620911104,
+      "options": {
+        "-rcr_bulk_monolithic_mg_coarse_processes": "0",
+        "-rcr_bulk_monolithic_mg_coarse_rows_per_rank": "256"
+      },
+      "ranks": 8,
+      "terminal_parent_seconds": 5.08504
+    },
+    "rows512": {
+      "capture_sha256": "3116b0b5099f1b2a839402f068efde230910d8196d9b226c656605e066238440",
+      "expected_seconds": 57.674345252104104,
+      "gate_sha256": "15fd601fcdfef5fe98a44192ca2e041cb01bf527b2a05c338581d75f70f8b9c8",
+      "maximum_residual_fraction": 0.976998852866388,
+      "observed_peak_bytes": 15607042048,
+      "options": {
+        "-rcr_bulk_monolithic_mg_coarse_processes": "0",
+        "-rcr_bulk_monolithic_mg_coarse_rows_per_rank": "512"
+      },
+      "ranks": 4,
+      "terminal_parent_seconds": 2.83798
+    }
+  },
+  "consensus": "archived single-launcher plan",
+  "controls": {
+    "applications": 372,
+    "explicit_coarse": false,
+    "incumbent": "baseline",
+    "min_processes": 2,
+    "mumps_cap_mb": 1024,
+    "rss_cap_bytes": 150323855360,
+    "switch_margin": 0.01
+  },
+  "cost_model": "inclusive replay wall for the measured application count",
+  "evidence": {
+    "allocation.txt": "d8d7ddb1acfef4ec1deec7f348ad95626fff097d2cba13ef87029609dad7e32e",
+    "ladder-summary.json": "e9ecc9420cdb6a68475ae3625015d788dcaec019ff04e9db6b48c964f400a9bc",
+    "postflight.json": "e8faf70373926607e990f122e85b96c81fde0e024576e33990978c9434467541",
+    "provenance.json": "3c4bc7f15a750ee4d0b909c72237901b832a8cebef58c7ef83ea7f4405eaaab7"
+  },
+  "exclusions": {
+    "cgs-refine-always": "outer orthogonalization differs",
+    "one-mumps": "coupled communicator outside allowed range"
+  },
+  "inputs": {
+    "case.json": "285a334707ca0068bd2fe5d518067e702efc7748fca61e84f3b5fe567774f4b6",
+    "operator.petsc": "d5f8c1f459d2fe6af89a35a3aff0c6cd7d4b45be466316a637d80cd5228b789d",
+    "rhs.petsc": "1852f4d4c77d05ae7b7a653023b1ea68b4842b02487d63aa9e309bb166b73195"
+  },
+  "proposal_sha256": "620c9f94014f102d0c6364a6e9a82a82b02e12df580e74d4c990087856100ab0",
+  "reason": "qualified improvement",
+  "relative_gain": 0.12588443782524214,
+  "replay_sha256": "39de9ae4c4a089e4b196a724a56f1db8e788367c3d2fdc70ea7f0a2744ffd2dc",
+  "runner_arm": "rows1024",
+  "schema": 1,
+  "scope": "offline frozen C409 / node01 / allocation 707"
+}

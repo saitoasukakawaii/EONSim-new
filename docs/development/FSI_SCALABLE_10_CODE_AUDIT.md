@@ -17,3 +17,21 @@
 当前 C409 用右预条件 FGMRES 和 MGS(100)。PETSc FGMRES 保存各步实际预条件向量。CGS2 通过根求解器的正交化选项更换投影，仍使用该柔性更新。MGS 的后续 dot 依赖已经扣除前一列投影的工作向量。见 [PETSc 3.23.7 FGMRES](https://github.com/petsc/petsc/blob/v3.23.7/src/ksp/ksp/impls/gmres/fgmres/fgmres.c) 和 [CGS](https://github.com/petsc/petsc/blob/v3.23.7/src/ksp/ksp/impls/gmres/borthog2.c)。
 
 696 的结构块 setup 日志有 40 条。该日志记录结构近零空间维数和求解器 setup 入口。GAMG interpolation、结构矩阵数值更新、粗因子和完整层级各有独立状态。该作业的整体 MG 启动报告含 `refreshes=1 hierarchy_rebuilds=1 reuse_hierarchy=0`，需要按各次构建及实际 PETSc 事件判定后续结构层级复用。
+
+## 校准选型的预处理入口
+
+`coupled_coarse_choice.py` 在试验启动前绑定原始输入、有效选项、二进制、分区、绑核和作业收据，给出一个粗层配置提案。按内存、最少进程数、收据资格和迟滞筛选。显式参数覆盖会令选择器退出自动选型。应用次数只接受当前校准记录实际覆盖的范围，使用包含通信和重分布的独占试验总时间，保留 PETSc 嵌套事件供审计。实际 707 收据的两个配置分别在最少 1 或 2 个进程时选择单 rank MUMPS 或两 rank GMRES。五项选择器验证包括错误收据、越界、内存、迟滞和父 rank 否决演练。KSP 内部在运行中切换通信域以及子求解失败后的现场回退仍需测量和验证。
+
+[实测选择器及复现命令](../research/data/fsi-scalable-10/README.md#实测粗层选择原型)
+
+## 首个外层方向的分块残量
+
+Braess–Sarazin 按量纲和字段 tag 分离 primal/pressure，使用局部网格实体块的缩放逆构造 $P_{pp} - B\widetilde F^{-1}G$。全局约束、压力可用性和 Jacobi 对角仍受一致性检查。RCR 层以整体 bulk 预条件器的响应构造端口小系统，外层作用时将端口 RHS 与失败标志一起归约。结构补偿在循环末端作用于实际自由结构子块。
+
+707 的首方向在三种可比粗层布局中有相同的分块残量演化。沿同一字段比较，mesh 自由行的残量范数从预平滑后的约 $1.9\times10^{-7}$ 增至粗校正后的 11.4653，再降到返回前的 4.7099。结构自由行从 0.5164 增至约 2,268，后平滑为 968.05，结构补偿后为 0.8187。外层原式仍达标。此记录定位的是第一次 bulk PC 作用的分量传播，更高 restart 的后续方向行为仍需要同样的按字段捕获。
+
+## 20 步结构复用
+
+720 的实际 64-rank CSV 在每个 rank 记录 1 次结构提取、40 次结构 setup。每层 `PCGAMG Gal` 有 40 次，`PCGAMG Opt` 每层一次，累计结构 setup 最大 rank 为 2.8294 秒。PETSc 3.23.7 的 `reuse_prol` 默认开启，记录支持结构数值 Galerkin 更新期间沿用插值。该窗的累计结构 apply 事件为 561.433 秒，`VecScatterEnd` 最大 rank 为 723.684 秒，两类事件按嵌套范围各自解读。预条件器复用需要评估 ALE/约束变更与结构子解迭代增长。优先剖析 apply 和通信，因为当次 setup 占时很小。
+
+[720 的结构和通信事件](../research/data/fsi-scalable-10/c409-native-twenty/720-gamg-events.json) · [PETSc 3.23.7 GAMG](https://github.com/petsc/petsc/blob/v3.23.7/src/ksp/pc/impls/gamg/gamg.c)

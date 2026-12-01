@@ -19,3 +19,60 @@
 | 717 | 283f23455bf948aaa911a17ca113c83814c22828cbe8da3d3cf8b996e3c630e8 |
 
 718 的原件位于 `c409-frozen-p0-restart-20261201T132740Z-2v8aYM`，`postflight.json` SHA-256 为 `cdf7685e23f1dc71323f5f1029cf601de3f1f8a442ef503d9d0582bbd41fa7ac`。719 的原件位于 `candidate-release-20261201T133334Z-lckg6A`，`build-receipt.json` SHA-256 为 `e6c91092cd62180fd3097eed5fd58886682c6db08439ce558fbdef527a1aae54`。
+
+## 实测粗层选择原型
+
+This offline extension consumes job 707's completed ladder and independent postflight.
+It emits one `runner_arm` label accepted by the archived `capture_override.py`
+(`C409_FROZEN_ARM`) and the effective coarse options for each admissible arm.
+A null label means no adaptive launch. It does not start a process or change PETSc options.
+
+On node01, from this directory, reproduce the pilot choice and run the receipt tests:
+
+```sh
+run=/home/shuoxing/workspace/fsi-scalable-10-runs/c409-frozen-20261201T130338Z-fWmVDX/retry-3
+python3 -B coupled_coarse_choice.py "$run" "$run/baseline/capture.json" \
+  --min-processes 1 --rss-cap-bytes 150323855360 --mumps-cap-mb 1024 \
+  --applications 372 --switch-margin 0.01
+python3 -B test_coupled_coarse_choice.py "$run" -v
+```
+
+The independent context argument must identify the exact profiled baseline capture for
+this experiment. Its digest binds the original operator, RHS, partition, binary, affinity,
+thread settings and command. The archive pins also bind the allocation and profiles.
+Passing the 707 capture for a different target would misdeclare the target.
+Additional explicit PETSc settings, including same-value overrides, belong to the caller:
+pass `--explicit-coarse` to abstain. Exit 0 denotes a decision or explicit opt-out;
+exit 2 denotes abstention for invalid controls, context, qualification or admission.
+
+The cost is the observed inclusive replay wall time for one setup and the specified
+application count. It includes the solve's communication and redistribution. The terminal
+parent event is logged separately and never added to that wall time. There are no
+independent coefficients for extrapolation to a different count. All six layout pilots
+used the six structural modes, the same MGS outer path and the original unscaled FP64
+gate. The CGS pilot is outside this comparison. One-rank direct admission uses the
+postflight's positive MUMPS capability evidence and the full configured ICNTL(23) cap.
+The allocation of 515 MB alone cannot establish a safe smaller cap. The maximum of
+the two sampled whole-tree RSS measurements is an admission filter; the runner's live
+node/cgroup headroom and RSS guards are still necessary for another experiment.
+
+Pass a previously qualified label with `--incumbent`. Switch only when the relative
+improvement strictly exceeds the specified margin. An inadmissible incumbent falls back
+to the verified baseline if it meets all limits. A missing or inadmissible baseline
+suppresses adaptation. A candidate with a missing or changed receipt is excluded.
+The pilot margin is a policy input, not a confidence interval.
+
+A single launcher consumes one decision. For a preflight consensus exercise, the
+initial JSON gives a `proposal_sha256` keyed to the pinned evidence and all decision
+controls. Supply `--rank-votes FILE` with one record per parent rank:
+`{"rank": 0, "proposal_sha256": "...", "approve": true}`. A rank with local options,
+capability or resource conflicts should veto. Missing, duplicated, dissenting or
+mismatched votes suppress adaptation. These records test agreement at the launcher
+boundary. A runtime implementation still needs collective status after the child
+solve, live memory/resource checks, and verified option ownership across KSP rebuilds.
+Requalify the unchanged control and all contenders on the actual new binary before
+using the policy there. Job 707 was a single pilot per layout in one allocation.
+
+20 步原件仍在同一 `c409-native-20261201T132253Z-uvz8jX` 下。720、721 完整资格的 SHA-256 分别为 `9e32ff883a3c252e37d690423619dab08acd5b9b8d8e617071350e3e0e2bdec5`、`e9077dfec5a09a0ecd199d231a506697ebc93cbe1102accaafcef272278bc880`。对照终态 SHA-256 为 `a45de52e188ed55091d345589e8d515392b31cc5925cbec020a19164bd29141a`。
+
+722 的运行目录为 `candidate-frozen-20261201T134239Z-SuXj85`，摘要 SHA-256 为 `972d36f3a64b223504b78e6ea388ba75c426f1a5cfb03c57ec494e5bb69ecf98`。[两个原方程的摘要](candidate-frozen-722/frozen-summary.json)
