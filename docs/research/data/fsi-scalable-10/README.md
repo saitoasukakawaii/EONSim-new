@@ -90,3 +90,11 @@ using the policy there. Job 707 was a single pilot per layout in one allocation.
 | 732 | `c20-128-newpath-20261201T140247Z-KwKexf/legacy-control/job-732` | [legacy-control-summary.json](c20-legacy-732/legacy-control-summary.json) · `cc8b8046e0924aff38d6c014b02a226cee8cfbde3373d59b04dcd6ff40f4fd20` |
 
 729 的 [独立复算](mpi-profile-729/mpi-profile-independent.json) SHA-256 为 `15249ce15f41b0fed094f2e2e9b03dd6958e8a0663705ecc0c7a475acac1eb21`。731 的新 16-rank 分区 manifest SHA-256 为 `3740f066b9726a4bc975da6ec4ff201a2a8d64326c8dccee427486921fb78353`。732 共用 727 的求解器 ELF，摘要为 `3d8afa27561bbb051e720d1866ce118938b01e655ac0c579e24ce18d57e7d5ce`。
+
+
+## 四周期、固定时间步和空间比较预检
+
+- 733 原件位于 `c224-pipeline-20261201T150003Z-KH7OmT/stage-64-128-733`。[qualification.json](c224-from-new-checkpoint/64-to-128-qualification-733.json) · `e72f5fac09c4a01c1056fe8adcdbe84d11bdcb2969e81e6d233cda44be4bd93f`。[四周期复核](c224-from-new-checkpoint/through-128.json) · `3bf777a956be7913dfdd49e5dbe33b49d4eb8b50170dd3a0911cd6f0eb803524`。
+- 734 原件位于 `temporal-A.5MewJgeT/temporal-734`。[三档时间步收据](temporal-A-734/temporal-summary.json) · `4efdf0d5521e64883c288da117e889c0fa5dbce6a21108963a936336bbe70d9e`。
+- 空间插值程序在 0.125 s 的三套归档直接解通过复核。流体和固体各有 245 个共同内部参考位置，程序从各自 Tet4 作形函数插值。归档 A/B/C 的 MPI 布局不同，此预检核对方法。固定布局的新求解器数据形成后使用同一程序。[归档探点比较](spatial-probe-preflight/archived-reference-probe-comparison.json) · `355003bbae8a7ccd841cc3f8160076e4d7f47f3a149a626b1a8a5dd2750ed152`。
+- 四套 C409 的 HDF5 分区复核了 170,665 个全局唯一网格 owner 节点。16、32、64、128 rank 的最大 owner 节点数与平均数之比分别为 1.0965、1.1449、1.1989 和 1.2630。[分区原件复算](strong-scaling-preflight/partition-nodal-load.json) · `96c04b228d19181709796c9c0fe76462fad6dbd2a9e2ee6238eeb06a726b6a5d`。

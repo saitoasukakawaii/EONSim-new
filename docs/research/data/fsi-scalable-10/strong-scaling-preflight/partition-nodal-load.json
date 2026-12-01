@@ -1,0 +1,1719 @@
+{
+  "job": 731,
+  "receipt_sha256": "a175178886f6c5cae781683aa9fd18efc6316e1db47ebc6e070c6c65f10d4abc",
+  "dof_scope": "Mean algebraic DOFs uses the same 924953-row C409 equation. Other counts are mesh-partition measurements.",
+  "layouts": {
+    "16": {
+      "ranks": 16,
+      "mean_algebraic_dofs": 57809.5625,
+      "owned_node_imbalance": 1.096510708112384,
+      "owned_nodes_global": 170665,
+      "by_rank": [
+        {
+          "owned_nodes": 11696,
+          "ghost_nodes": 0,
+          "stored_fluid_cells": 39928,
+          "stored_solid_cells": 22180,
+          "owned_node_graph_entries": 169267
+        },
+        {
+          "owned_nodes": 10660,
+          "ghost_nodes": 529,
+          "stored_fluid_cells": 46649,
+          "stored_solid_cells": 13458,
+          "owned_node_graph_entries": 157298
+        },
+        {
+          "owned_nodes": 11153,
+          "ghost_nodes": 397,
+          "stored_fluid_cells": 29526,
+          "stored_solid_cells": 31215,
+          "owned_node_graph_entries": 160047
+        },
+        {
+          "owned_nodes": 10261,
+          "ghost_nodes": 1368,
+          "stored_fluid_cells": 37249,
+          "stored_solid_cells": 23497,
+          "owned_node_graph_entries": 150129
+        },
+        {
+          "owned_nodes": 10829,
+          "ghost_nodes": 724,
+          "stored_fluid_cells": 44666,
+          "stored_solid_cells": 16812,
+          "owned_node_graph_entries": 160029
+        },
+        {
+          "owned_nodes": 10747,
+          "ghost_nodes": 585,
+          "stored_fluid_cells": 43451,
+          "stored_solid_cells": 17215,
+          "owned_node_graph_entries": 158269
+        },
+        {
+          "owned_nodes": 10927,
+          "ghost_nodes": 574,
+          "stored_fluid_cells": 36561,
+          "stored_solid_cells": 24307,
+          "owned_node_graph_entries": 159591
+        },
+        {
+          "owned_nodes": 9818,
+          "ghost_nodes": 1660,
+          "stored_fluid_cells": 36788,
+          "stored_solid_cells": 24035,
+          "owned_node_graph_entries": 143014
+        },
+        {
+          "owned_nodes": 11290,
+          "ghost_nodes": 0,
+          "stored_fluid_cells": 49047,
+          "stored_solid_cells": 11751,
+          "owned_node_graph_entries": 166079
+        },
+        {
+          "owned_nodes": 10768,
+          "ghost_nodes": 710,
+          "stored_fluid_cells": 41922,
+          "stored_solid_cells": 18904,
+          "owned_node_graph_entries": 159364
+        },
+        {
+          "owned_nodes": 10937,
+          "ghost_nodes": 584,
+          "stored_fluid_cells": 34315,
+          "stored_solid_cells": 26555,
+          "owned_node_graph_entries": 159243
+        },
+        {
+          "owned_nodes": 10428,
+          "ghost_nodes": 1011,
+          "stored_fluid_cells": 41838,
+          "stored_solid_cells": 19086,
+          "owned_node_graph_entries": 149586
+        },
+        {
+          "owned_nodes": 10806,
+          "ghost_nodes": 873,
+          "stored_fluid_cells": 36635,
+          "stored_solid_cells": 24664,
+          "owned_node_graph_entries": 158448
+        },
+        {
+          "owned_nodes": 10396,
+          "ghost_nodes": 1182,
+          "stored_fluid_cells": 34775,
+          "stored_solid_cells": 26077,
+          "owned_node_graph_entries": 151794
+        },
+        {
+          "owned_nodes": 10164,
+          "ghost_nodes": 1244,
+          "stored_fluid_cells": 45579,
+          "stored_solid_cells": 15241,
+          "owned_node_graph_entries": 148874
+        },
+        {
+          "owned_nodes": 9785,
+          "ghost_nodes": 1582,
+          "stored_fluid_cells": 43887,
+          "stored_solid_cells": 16779,
+          "owned_node_graph_entries": 142305
+        }
+      ]
+    },
+    "32": {
+      "ranks": 32,
+      "mean_algebraic_dofs": 28904.78125,
+      "owned_node_imbalance": 1.1448861805291066,
+      "owned_nodes_global": 170665,
+      "by_rank": [
+        {
+          "owned_nodes": 6106,
+          "ghost_nodes": 0,
+          "stored_fluid_cells": 18586,
+          "stored_solid_cells": 12244,
+          "owned_node_graph_entries": 90248
+        },
+        {
+          "owned_nodes": 5485,
+          "ghost_nodes": 532,
+          "stored_fluid_cells": 18752,
+          "stored_solid_cells": 11547,
+          "owned_node_graph_entries": 81259
+        },
+        {
+          "owned_nodes": 5634,
+          "ghost_nodes": 364,
+          "stored_fluid_cells": 13730,
+          "stored_solid_cells": 16454,
+          "owned_node_graph_entries": 81956
+        },
+        {
+          "owned_nodes": 5372,
+          "ghost_nodes": 624,
+          "stored_fluid_cells": 21962,
+          "stored_solid_cells": 8783,
+          "owned_node_graph_entries": 79274
+        },
+        {
+          "owned_nodes": 5778,
+          "ghost_nodes": 13,
+          "stored_fluid_cells": 24025,
+          "stored_solid_cells": 6053,
+          "owned_node_graph_entries": 84974
+        },
+        {
+          "owned_nodes": 5084,
+          "ghost_nodes": 998,
+          "stored_fluid_cells": 18992,
+          "stored_solid_cells": 11931,
+          "owned_node_graph_entries": 74928
+        },
+        {
+          "owned_nodes": 5316,
+          "ghost_nodes": 653,
+          "stored_fluid_cells": 17898,
+          "stored_solid_cells": 12255,
+          "owned_node_graph_entries": 78222
+        },
+        {
+          "owned_nodes": 4876,
+          "ghost_nodes": 997,
+          "stored_fluid_cells": 24362,
+          "stored_solid_cells": 5792,
+          "owned_node_graph_entries": 70576
+        },
+        {
+          "owned_nodes": 5330,
+          "ghost_nodes": 503,
+          "stored_fluid_cells": 22549,
+          "stored_solid_cells": 7490,
+          "owned_node_graph_entries": 77368
+        },
+        {
+          "owned_nodes": 5509,
+          "ghost_nodes": 437,
+          "stored_fluid_cells": 23577,
+          "stored_solid_cells": 7017,
+          "owned_node_graph_entries": 81355
+        },
+        {
+          "owned_nodes": 5724,
+          "ghost_nodes": 295,
+          "stored_fluid_cells": 23445,
+          "stored_solid_cells": 7413,
+          "owned_node_graph_entries": 82316
+        },
+        {
+          "owned_nodes": 5330,
+          "ghost_nodes": 739,
+          "stored_fluid_cells": 15101,
+          "stored_solid_cells": 15397,
+          "owned_node_graph_entries": 76920
+        },
+        {
+          "owned_nodes": 5923,
+          "ghost_nodes": 9,
+          "stored_fluid_cells": 14159,
+          "stored_solid_cells": 15752,
+          "owned_node_graph_entries": 84605
+        },
+        {
+          "owned_nodes": 4921,
+          "ghost_nodes": 975,
+          "stored_fluid_cells": 17415,
+          "stored_solid_cells": 12481,
+          "owned_node_graph_entries": 71484
+        },
+        {
+          "owned_nodes": 5118,
+          "ghost_nodes": 958,
+          "stored_fluid_cells": 19162,
+          "stored_solid_cells": 11731,
+          "owned_node_graph_entries": 74506
+        },
+        {
+          "owned_nodes": 4516,
+          "ghost_nodes": 1552,
+          "stored_fluid_cells": 19705,
+          "stored_solid_cells": 11131,
+          "owned_node_graph_entries": 66642
+        },
+        {
+          "owned_nodes": 6041,
+          "ghost_nodes": 0,
+          "stored_fluid_cells": 20742,
+          "stored_solid_cells": 10000,
+          "owned_node_graph_entries": 91165
+        },
+        {
+          "owned_nodes": 5474,
+          "ghost_nodes": 484,
+          "stored_fluid_cells": 24670,
+          "stored_solid_cells": 6072,
+          "owned_node_graph_entries": 79972
+        },
+        {
+          "owned_nodes": 5241,
+          "ghost_nodes": 718,
+          "stored_fluid_cells": 20816,
+          "stored_solid_cells": 9483,
+          "owned_node_graph_entries": 77837
+        },
+        {
+          "owned_nodes": 4843,
+          "ghost_nodes": 1112,
+          "stored_fluid_cells": 24072,
+          "stored_solid_cells": 6573,
+          "owned_node_graph_entries": 70027
+        },
+        {
+          "owned_nodes": 5970,
+          "ghost_nodes": 20,
+          "stored_fluid_cells": 17022,
+          "stored_solid_cells": 13284,
+          "owned_node_graph_entries": 86102
+        },
+        {
+          "owned_nodes": 5056,
+          "ghost_nodes": 882,
+          "stored_fluid_cells": 19723,
+          "stored_solid_cells": 10589,
+          "owned_node_graph_entries": 74588
+        },
+        {
+          "owned_nodes": 5350,
+          "ghost_nodes": 679,
+          "stored_fluid_cells": 16196,
+          "stored_solid_cells": 14115,
+          "owned_node_graph_entries": 76950
+        },
+        {
+          "owned_nodes": 4400,
+          "ghost_nodes": 1604,
+          "stored_fluid_cells": 19017,
+          "stored_solid_cells": 11294,
+          "owned_node_graph_entries": 64836
+        },
+        {
+          "owned_nodes": 5515,
+          "ghost_nodes": 465,
+          "stored_fluid_cells": 21851,
+          "stored_solid_cells": 8914,
+          "owned_node_graph_entries": 81161
+        },
+        {
+          "owned_nodes": 5296,
+          "ghost_nodes": 708,
+          "stored_fluid_cells": 21519,
+          "stored_solid_cells": 9226,
+          "owned_node_graph_entries": 78260
+        },
+        {
+          "owned_nodes": 5393,
+          "ghost_nodes": 397,
+          "stored_fluid_cells": 26376,
+          "stored_solid_cells": 3862,
+          "owned_node_graph_entries": 79104
+        },
+        {
+          "owned_nodes": 5074,
+          "ghost_nodes": 823,
+          "stored_fluid_cells": 22090,
+          "stored_solid_cells": 8090,
+          "owned_node_graph_entries": 74160
+        },
+        {
+          "owned_nodes": 5357,
+          "ghost_nodes": 529,
+          "stored_fluid_cells": 22305,
+          "stored_solid_cells": 7883,
+          "owned_node_graph_entries": 77913
+        },
+        {
+          "owned_nodes": 5704,
+          "ghost_nodes": 478,
+          "stored_fluid_cells": 19588,
+          "stored_solid_cells": 11781,
+          "owned_node_graph_entries": 80738
+        },
+        {
+          "owned_nodes": 5210,
+          "ghost_nodes": 771,
+          "stored_fluid_cells": 15732,
+          "stored_solid_cells": 14575,
+          "owned_node_graph_entries": 75396
+        },
+        {
+          "owned_nodes": 4719,
+          "ghost_nodes": 1240,
+          "stored_fluid_cells": 17677,
+          "stored_solid_cells": 12564,
+          "owned_node_graph_entries": 68495
+        }
+      ]
+    },
+    "64": {
+      "ranks": 64,
+      "mean_algebraic_dofs": 14452.390625,
+      "owned_node_imbalance": 1.1988867078780066,
+      "owned_nodes_global": 170665,
+      "by_rank": [
+        {
+          "owned_nodes": 3082,
+          "ghost_nodes": 0,
+          "stored_fluid_cells": 15208,
+          "stored_solid_cells": 0,
+          "owned_node_graph_entries": 47616
+        },
+        {
+          "owned_nodes": 2944,
+          "ghost_nodes": 212,
+          "stored_fluid_cells": 3228,
+          "stored_solid_cells": 11981,
+          "owned_node_graph_entries": 42972
+        },
+        {
+          "owned_nodes": 2774,
+          "ghost_nodes": 317,
+          "stored_fluid_cells": 13348,
+          "stored_solid_cells": 1858,
+          "owned_node_graph_entries": 40510
+        },
+        {
+          "owned_nodes": 2622,
+          "ghost_nodes": 497,
+          "stored_fluid_cells": 12376,
+          "stored_solid_cells": 2853,
+          "owned_node_graph_entries": 38622
+        },
+        {
+          "owned_nodes": 2939,
+          "ghost_nodes": 167,
+          "stored_fluid_cells": 11828,
+          "stored_solid_cells": 3225,
+          "owned_node_graph_entries": 44005
+        },
+        {
+          "owned_nodes": 2595,
+          "ghost_nodes": 513,
+          "stored_fluid_cells": 11024,
+          "stored_solid_cells": 4032,
+          "owned_node_graph_entries": 37959
+        },
+        {
+          "owned_nodes": 2883,
+          "ghost_nodes": 227,
+          "stored_fluid_cells": 11788,
+          "stored_solid_cells": 3383,
+          "owned_node_graph_entries": 42623
+        },
+        {
+          "owned_nodes": 2388,
+          "ghost_nodes": 777,
+          "stored_fluid_cells": 9517,
+          "stored_solid_cells": 5700,
+          "owned_node_graph_entries": 35174
+        },
+        {
+          "owned_nodes": 3173,
+          "ghost_nodes": 0,
+          "stored_fluid_cells": 6377,
+          "stored_solid_cells": 8832,
+          "owned_node_graph_entries": 45383
+        },
+        {
+          "owned_nodes": 2964,
+          "ghost_nodes": 236,
+          "stored_fluid_cells": 7301,
+          "stored_solid_cells": 7932,
+          "owned_node_graph_entries": 42568
+        },
+        {
+          "owned_nodes": 2587,
+          "ghost_nodes": 567,
+          "stored_fluid_cells": 5514,
+          "stored_solid_cells": 9700,
+          "owned_node_graph_entries": 38045
+        },
+        {
+          "owned_nodes": 2336,
+          "ghost_nodes": 770,
+          "stored_fluid_cells": 15217,
+          "stored_solid_cells": 7,
+          "owned_node_graph_entries": 34326
+        },
+        {
+          "owned_nodes": 2977,
+          "ghost_nodes": 228,
+          "stored_fluid_cells": 3661,
+          "stored_solid_cells": 11617,
+          "owned_node_graph_entries": 42631
+        },
+        {
+          "owned_nodes": 2640,
+          "ghost_nodes": 460,
+          "stored_fluid_cells": 15222,
+          "stored_solid_cells": 0,
+          "owned_node_graph_entries": 39508
+        },
+        {
+          "owned_nodes": 2493,
+          "ghost_nodes": 690,
+          "stored_fluid_cells": 4109,
+          "stored_solid_cells": 11113,
+          "owned_node_graph_entries": 36499
+        },
+        {
+          "owned_nodes": 2279,
+          "ghost_nodes": 802,
+          "stored_fluid_cells": 15207,
+          "stored_solid_cells": 14,
+          "owned_node_graph_entries": 33833
+        },
+        {
+          "owned_nodes": 2730,
+          "ghost_nodes": 259,
+          "stored_fluid_cells": 14771,
+          "stored_solid_cells": 192,
+          "owned_node_graph_entries": 39410
+        },
+        {
+          "owned_nodes": 2621,
+          "ghost_nodes": 541,
+          "stored_fluid_cells": 8699,
+          "stored_solid_cells": 6531,
+          "owned_node_graph_entries": 38483
+        },
+        {
+          "owned_nodes": 2867,
+          "ghost_nodes": 269,
+          "stored_fluid_cells": 7942,
+          "stored_solid_cells": 7169,
+          "owned_node_graph_entries": 42135
+        },
+        {
+          "owned_nodes": 2561,
+          "ghost_nodes": 496,
+          "stored_fluid_cells": 15041,
+          "stored_solid_cells": 95,
+          "owned_node_graph_entries": 37793
+        },
+        {
+          "owned_nodes": 3197,
+          "ghost_nodes": 0,
+          "stored_fluid_cells": 8417,
+          "stored_solid_cells": 6914,
+          "owned_node_graph_entries": 45215
+        },
+        {
+          "owned_nodes": 2525,
+          "ghost_nodes": 521,
+          "stored_fluid_cells": 13826,
+          "stored_solid_cells": 1146,
+          "owned_node_graph_entries": 36720
+        },
+        {
+          "owned_nodes": 2703,
+          "ghost_nodes": 543,
+          "stored_fluid_cells": 10969,
+          "stored_solid_cells": 4609,
+          "owned_node_graph_entries": 39636
+        },
+        {
+          "owned_nodes": 2593,
+          "ghost_nodes": 547,
+          "stored_fluid_cells": 5323,
+          "stored_solid_cells": 9799,
+          "owned_node_graph_entries": 37139
+        },
+        {
+          "owned_nodes": 2532,
+          "ghost_nodes": 543,
+          "stored_fluid_cells": 14797,
+          "stored_solid_cells": 291,
+          "owned_node_graph_entries": 37528
+        },
+        {
+          "owned_nodes": 2565,
+          "ghost_nodes": 612,
+          "stored_fluid_cells": 4869,
+          "stored_solid_cells": 10229,
+          "owned_node_graph_entries": 37591
+        },
+        {
+          "owned_nodes": 2601,
+          "ghost_nodes": 473,
+          "stored_fluid_cells": 14457,
+          "stored_solid_cells": 643,
+          "owned_node_graph_entries": 38289
+        },
+        {
+          "owned_nodes": 2527,
+          "ghost_nodes": 748,
+          "stored_fluid_cells": 3697,
+          "stored_solid_cells": 11720,
+          "owned_node_graph_entries": 36165
+        },
+        {
+          "owned_nodes": 3156,
+          "ghost_nodes": 74,
+          "stored_fluid_cells": 3362,
+          "stored_solid_cells": 12154,
+          "owned_node_graph_entries": 44310
+        },
+        {
+          "owned_nodes": 2400,
+          "ghost_nodes": 719,
+          "stored_fluid_cells": 11155,
+          "stored_solid_cells": 3883,
+          "owned_node_graph_entries": 34933
+        },
+        {
+          "owned_nodes": 2637,
+          "ghost_nodes": 576,
+          "stored_fluid_cells": 9043,
+          "stored_solid_cells": 6433,
+          "owned_node_graph_entries": 37733
+        },
+        {
+          "owned_nodes": 2178,
+          "ghost_nodes": 1048,
+          "stored_fluid_cells": 8067,
+          "stored_solid_cells": 7459,
+          "owned_node_graph_entries": 32056
+        },
+        {
+          "owned_nodes": 3174,
+          "ghost_nodes": 8,
+          "stored_fluid_cells": 9479,
+          "stored_solid_cells": 5842,
+          "owned_node_graph_entries": 46302
+        },
+        {
+          "owned_nodes": 2946,
+          "ghost_nodes": 236,
+          "stored_fluid_cells": 5539,
+          "stored_solid_cells": 9708,
+          "owned_node_graph_entries": 41950
+        },
+        {
+          "owned_nodes": 2775,
+          "ghost_nodes": 325,
+          "stored_fluid_cells": 12176,
+          "stored_solid_cells": 2940,
+          "owned_node_graph_entries": 42077
+        },
+        {
+          "owned_nodes": 2629,
+          "ghost_nodes": 559,
+          "stored_fluid_cells": 10199,
+          "stored_solid_cells": 4941,
+          "owned_node_graph_entries": 39057
+        },
+        {
+          "owned_nodes": 2895,
+          "ghost_nodes": 347,
+          "stored_fluid_cells": 8487,
+          "stored_solid_cells": 7029,
+          "owned_node_graph_entries": 42617
+        },
+        {
+          "owned_nodes": 2529,
+          "ghost_nodes": 641,
+          "stored_fluid_cells": 7265,
+          "stored_solid_cells": 7886,
+          "owned_node_graph_entries": 37185
+        },
+        {
+          "owned_nodes": 2352,
+          "ghost_nodes": 720,
+          "stored_fluid_cells": 14560,
+          "stored_solid_cells": 617,
+          "owned_node_graph_entries": 34596
+        },
+        {
+          "owned_nodes": 2443,
+          "ghost_nodes": 770,
+          "stored_fluid_cells": 2788,
+          "stored_solid_cells": 12465,
+          "owned_node_graph_entries": 34645
+        },
+        {
+          "owned_nodes": 2632,
+          "ghost_nodes": 408,
+          "stored_fluid_cells": 14995,
+          "stored_solid_cells": 0,
+          "owned_node_graph_entries": 39050
+        },
+        {
+          "owned_nodes": 2474,
+          "ghost_nodes": 646,
+          "stored_fluid_cells": 4215,
+          "stored_solid_cells": 10805,
+          "owned_node_graph_entries": 35992
+        },
+        {
+          "owned_nodes": 2557,
+          "ghost_nodes": 472,
+          "stored_fluid_cells": 15159,
+          "stored_solid_cells": 69,
+          "owned_node_graph_entries": 36867
+        },
+        {
+          "owned_nodes": 2676,
+          "ghost_nodes": 510,
+          "stored_fluid_cells": 11981,
+          "stored_solid_cells": 3515,
+          "owned_node_graph_entries": 38962
+        },
+        {
+          "owned_nodes": 2821,
+          "ghost_nodes": 346,
+          "stored_fluid_cells": 8457,
+          "stored_solid_cells": 6762,
+          "owned_node_graph_entries": 41613
+        },
+        {
+          "owned_nodes": 2332,
+          "ghost_nodes": 807,
+          "stored_fluid_cells": 9616,
+          "stored_solid_cells": 5508,
+          "owned_node_graph_entries": 34392
+        },
+        {
+          "owned_nodes": 2892,
+          "ghost_nodes": 227,
+          "stored_fluid_cells": 15380,
+          "stored_solid_cells": 108,
+          "owned_node_graph_entries": 42988
+        },
+        {
+          "owned_nodes": 2256,
+          "ghost_nodes": 888,
+          "stored_fluid_cells": 9205,
+          "stored_solid_cells": 5933,
+          "owned_node_graph_entries": 33014
+        },
+        {
+          "owned_nodes": 3174,
+          "ghost_nodes": 0,
+          "stored_fluid_cells": 7668,
+          "stored_solid_cells": 7681,
+          "owned_node_graph_entries": 47068
+        },
+        {
+          "owned_nodes": 2763,
+          "ghost_nodes": 234,
+          "stored_fluid_cells": 15060,
+          "stored_solid_cells": 72,
+          "owned_node_graph_entries": 41631
+        },
+        {
+          "owned_nodes": 3053,
+          "ghost_nodes": 149,
+          "stored_fluid_cells": 4443,
+          "stored_solid_cells": 11014,
+          "owned_node_graph_entries": 43051
+        },
+        {
+          "owned_nodes": 2548,
+          "ghost_nodes": 647,
+          "stored_fluid_cells": 14916,
+          "stored_solid_cells": 545,
+          "owned_node_graph_entries": 36224
+        },
+        {
+          "owned_nodes": 2965,
+          "ghost_nodes": 226,
+          "stored_fluid_cells": 9237,
+          "stored_solid_cells": 6080,
+          "owned_node_graph_entries": 44079
+        },
+        {
+          "owned_nodes": 2664,
+          "ghost_nodes": 570,
+          "stored_fluid_cells": 8951,
+          "stored_solid_cells": 6507,
+          "owned_node_graph_entries": 38096
+        },
+        {
+          "owned_nodes": 2615,
+          "ghost_nodes": 523,
+          "stored_fluid_cells": 4867,
+          "stored_solid_cells": 10130,
+          "owned_node_graph_entries": 37357
+        },
+        {
+          "owned_nodes": 2257,
+          "ghost_nodes": 833,
+          "stored_fluid_cells": 12630,
+          "stored_solid_cells": 2473,
+          "owned_node_graph_entries": 33317
+        },
+        {
+          "owned_nodes": 2973,
+          "ghost_nodes": 21,
+          "stored_fluid_cells": 15151,
+          "stored_solid_cells": 0,
+          "owned_node_graph_entries": 42417
+        },
+        {
+          "owned_nodes": 2890,
+          "ghost_nodes": 224,
+          "stored_fluid_cells": 7586,
+          "stored_solid_cells": 7558,
+          "owned_node_graph_entries": 41963
+        },
+        {
+          "owned_nodes": 2478,
+          "ghost_nodes": 592,
+          "stored_fluid_cells": 13571,
+          "stored_solid_cells": 1565,
+          "owned_node_graph_entries": 35988
+        },
+        {
+          "owned_nodes": 2377,
+          "ghost_nodes": 830,
+          "stored_fluid_cells": 10111,
+          "stored_solid_cells": 5215,
+          "owned_node_graph_entries": 34907
+        },
+        {
+          "owned_nodes": 2483,
+          "ghost_nodes": 691,
+          "stored_fluid_cells": 5176,
+          "stored_solid_cells": 10027,
+          "owned_node_graph_entries": 36481
+        },
+        {
+          "owned_nodes": 2251,
+          "ghost_nodes": 825,
+          "stored_fluid_cells": 15110,
+          "stored_solid_cells": 0,
+          "owned_node_graph_entries": 33373
+        },
+        {
+          "owned_nodes": 2428,
+          "ghost_nodes": 785,
+          "stored_fluid_cells": 8486,
+          "stored_solid_cells": 7065,
+          "owned_node_graph_entries": 35562
+        },
+        {
+          "owned_nodes": 2294,
+          "ghost_nodes": 751,
+          "stored_fluid_cells": 14992,
+          "stored_solid_cells": 202,
+          "owned_node_graph_entries": 33106
+        }
+      ]
+    },
+    "128": {
+      "ranks": 128,
+      "mean_algebraic_dofs": 7226.1953125,
+      "owned_node_imbalance": 1.2630123341048252,
+      "owned_nodes_global": 170665,
+      "by_rank": [
+        {
+          "owned_nodes": 1677,
+          "ghost_nodes": 0,
+          "stored_fluid_cells": 2975,
+          "stored_solid_cells": 4557,
+          "owned_node_graph_entries": 24703
+        },
+        {
+          "owned_nodes": 1501,
+          "ghost_nodes": 156,
+          "stored_fluid_cells": 2688,
+          "stored_solid_cells": 4882,
+          "owned_node_graph_entries": 22079
+        },
+        {
+          "owned_nodes": 1487,
+          "ghost_nodes": 127,
+          "stored_fluid_cells": 7563,
+          "stored_solid_cells": 0,
+          "owned_node_graph_entries": 22825
+        },
+        {
+          "owned_nodes": 1292,
+          "ghost_nodes": 320,
+          "stored_fluid_cells": 7580,
+          "stored_solid_cells": 0,
+          "owned_node_graph_entries": 19878
+        },
+        {
+          "owned_nodes": 1514,
+          "ghost_nodes": 159,
+          "stored_fluid_cells": 6377,
+          "stored_solid_cells": 1180,
+          "owned_node_graph_entries": 22568
+        },
+        {
+          "owned_nodes": 1523,
+          "ghost_nodes": 144,
+          "stored_fluid_cells": 1309,
+          "stored_solid_cells": 6216,
+          "owned_node_graph_entries": 21289
+        },
+        {
+          "owned_nodes": 1216,
+          "ghost_nodes": 473,
+          "stored_fluid_cells": 5627,
+          "stored_solid_cells": 1942,
+          "owned_node_graph_entries": 17778
+        },
+        {
+          "owned_nodes": 1372,
+          "ghost_nodes": 288,
+          "stored_fluid_cells": 2425,
+          "stored_solid_cells": 5152,
+          "owned_node_graph_entries": 19604
+        },
+        {
+          "owned_nodes": 1638,
+          "ghost_nodes": 0,
+          "stored_fluid_cells": 7608,
+          "stored_solid_cells": 5,
+          "owned_node_graph_entries": 25420
+        },
+        {
+          "owned_nodes": 1556,
+          "ghost_nodes": 118,
+          "stored_fluid_cells": 1370,
+          "stored_solid_cells": 6289,
+          "owned_node_graph_entries": 22764
+        },
+        {
+          "owned_nodes": 1378,
+          "ghost_nodes": 313,
+          "stored_fluid_cells": 3305,
+          "stored_solid_cells": 4338,
+          "owned_node_graph_entries": 20322
+        },
+        {
+          "owned_nodes": 1205,
+          "ghost_nodes": 407,
+          "stored_fluid_cells": 7585,
+          "stored_solid_cells": 0,
+          "owned_node_graph_entries": 18435
+        },
+        {
+          "owned_nodes": 1218,
+          "ghost_nodes": 501,
+          "stored_fluid_cells": 5244,
+          "stored_solid_cells": 2390,
+          "owned_node_graph_entries": 17894
+        },
+        {
+          "owned_nodes": 1302,
+          "ghost_nodes": 334,
+          "stored_fluid_cells": 7623,
+          "stored_solid_cells": 3,
+          "owned_node_graph_entries": 18948
+        },
+        {
+          "owned_nodes": 1507,
+          "ghost_nodes": 182,
+          "stored_fluid_cells": 1669,
+          "stored_solid_cells": 5931,
+          "owned_node_graph_entries": 21025
+        },
+        {
+          "owned_nodes": 1160,
+          "ghost_nodes": 514,
+          "stored_fluid_cells": 1386,
+          "stored_solid_cells": 6207,
+          "owned_node_graph_entries": 16816
+        },
+        {
+          "owned_nodes": 1634,
+          "ghost_nodes": 0,
+          "stored_fluid_cells": 7696,
+          "stored_solid_cells": 30,
+          "owned_node_graph_entries": 24748
+        },
+        {
+          "owned_nodes": 1471,
+          "ghost_nodes": 192,
+          "stored_fluid_cells": 7031,
+          "stored_solid_cells": 673,
+          "owned_node_graph_entries": 21751
+        },
+        {
+          "owned_nodes": 1489,
+          "ghost_nodes": 132,
+          "stored_fluid_cells": 7633,
+          "stored_solid_cells": 0,
+          "owned_node_graph_entries": 21461
+        },
+        {
+          "owned_nodes": 1339,
+          "ghost_nodes": 338,
+          "stored_fluid_cells": 5257,
+          "stored_solid_cells": 2332,
+          "owned_node_graph_entries": 19609
+        },
+        {
+          "owned_nodes": 1266,
+          "ghost_nodes": 374,
+          "stored_fluid_cells": 7703,
+          "stored_solid_cells": 0,
+          "owned_node_graph_entries": 18738
+        },
+        {
+          "owned_nodes": 1289,
+          "ghost_nodes": 327,
+          "stored_fluid_cells": 7608,
+          "stored_solid_cells": 0,
+          "owned_node_graph_entries": 19099
+        },
+        {
+          "owned_nodes": 1313,
+          "ghost_nodes": 370,
+          "stored_fluid_cells": 1874,
+          "stored_solid_cells": 5733,
+          "owned_node_graph_entries": 19087
+        },
+        {
+          "owned_nodes": 1111,
+          "ghost_nodes": 541,
+          "stored_fluid_cells": 2441,
+          "stored_solid_cells": 5160,
+          "owned_node_graph_entries": 16273
+        },
+        {
+          "owned_nodes": 1241,
+          "ghost_nodes": 399,
+          "stored_fluid_cells": 7552,
+          "stored_solid_cells": 71,
+          "owned_node_graph_entries": 18439
+        },
+        {
+          "owned_nodes": 1280,
+          "ghost_nodes": 388,
+          "stored_fluid_cells": 2414,
+          "stored_solid_cells": 5181,
+          "owned_node_graph_entries": 18638
+        },
+        {
+          "owned_nodes": 1323,
+          "ghost_nodes": 300,
+          "stored_fluid_cells": 7572,
+          "stored_solid_cells": 0,
+          "owned_node_graph_entries": 19619
+        },
+        {
+          "owned_nodes": 1263,
+          "ghost_nodes": 424,
+          "stored_fluid_cells": 3190,
+          "stored_solid_cells": 4354,
+          "owned_node_graph_entries": 18569
+        },
+        {
+          "owned_nodes": 1555,
+          "ghost_nodes": 165,
+          "stored_fluid_cells": 4837,
+          "stored_solid_cells": 2800,
+          "owned_node_graph_entries": 22733
+        },
+        {
+          "owned_nodes": 1239,
+          "ghost_nodes": 425,
+          "stored_fluid_cells": 3483,
+          "stored_solid_cells": 4162,
+          "owned_node_graph_entries": 17893
+        },
+        {
+          "owned_nodes": 1317,
+          "ghost_nodes": 284,
+          "stored_fluid_cells": 7646,
+          "stored_solid_cells": 0,
+          "owned_node_graph_entries": 18927
+        },
+        {
+          "owned_nodes": 1126,
+          "ghost_nodes": 477,
+          "stored_fluid_cells": 7641,
+          "stored_solid_cells": 0,
+          "owned_node_graph_entries": 16142
+        },
+        {
+          "owned_nodes": 1637,
+          "ghost_nodes": 54,
+          "stored_fluid_cells": 5819,
+          "stored_solid_cells": 1781,
+          "owned_node_graph_entries": 24301
+        },
+        {
+          "owned_nodes": 1299,
+          "ghost_nodes": 365,
+          "stored_fluid_cells": 1381,
+          "stored_solid_cells": 6147,
+          "owned_node_graph_entries": 18929
+        },
+        {
+          "owned_nodes": 1370,
+          "ghost_nodes": 294,
+          "stored_fluid_cells": 3256,
+          "stored_solid_cells": 4290,
+          "owned_node_graph_entries": 19634
+        },
+        {
+          "owned_nodes": 1115,
+          "ghost_nodes": 525,
+          "stored_fluid_cells": 7686,
+          "stored_solid_cells": 0,
+          "owned_node_graph_entries": 16353
+        },
+        {
+          "owned_nodes": 1647,
+          "ghost_nodes": 0,
+          "stored_fluid_cells": 2319,
+          "stored_solid_cells": 5201,
+          "owned_node_graph_entries": 23641
+        },
+        {
+          "owned_nodes": 1280,
+          "ghost_nodes": 371,
+          "stored_fluid_cells": 2411,
+          "stored_solid_cells": 5098,
+          "owned_node_graph_entries": 18144
+        },
+        {
+          "owned_nodes": 1339,
+          "ghost_nodes": 350,
+          "stored_fluid_cells": 3209,
+          "stored_solid_cells": 4462,
+          "owned_node_graph_entries": 19757
+        },
+        {
+          "owned_nodes": 1240,
+          "ghost_nodes": 385,
+          "stored_fluid_cells": 7673,
+          "stored_solid_cells": 0,
+          "owned_node_graph_entries": 18008
+        },
+        {
+          "owned_nodes": 1497,
+          "ghost_nodes": 153,
+          "stored_fluid_cells": 1944,
+          "stored_solid_cells": 5533,
+          "owned_node_graph_entries": 21909
+        },
+        {
+          "owned_nodes": 1495,
+          "ghost_nodes": 181,
+          "stored_fluid_cells": 4993,
+          "stored_solid_cells": 2664,
+          "owned_node_graph_entries": 21791
+        },
+        {
+          "owned_nodes": 1390,
+          "ghost_nodes": 218,
+          "stored_fluid_cells": 7550,
+          "stored_solid_cells": 0,
+          "owned_node_graph_entries": 21962
+        },
+        {
+          "owned_nodes": 1174,
+          "ghost_nodes": 442,
+          "stored_fluid_cells": 7524,
+          "stored_solid_cells": 0,
+          "owned_node_graph_entries": 17126
+        },
+        {
+          "owned_nodes": 1481,
+          "ghost_nodes": 223,
+          "stored_fluid_cells": 7419,
+          "stored_solid_cells": 377,
+          "owned_node_graph_entries": 21347
+        },
+        {
+          "owned_nodes": 1342,
+          "ghost_nodes": 308,
+          "stored_fluid_cells": 7790,
+          "stored_solid_cells": 0,
+          "owned_node_graph_entries": 19440
+        },
+        {
+          "owned_nodes": 1319,
+          "ghost_nodes": 340,
+          "stored_fluid_cells": 2343,
+          "stored_solid_cells": 5111,
+          "owned_node_graph_entries": 18597
+        },
+        {
+          "owned_nodes": 1258,
+          "ghost_nodes": 389,
+          "stored_fluid_cells": 2267,
+          "stored_solid_cells": 5156,
+          "owned_node_graph_entries": 17302
+        },
+        {
+          "owned_nodes": 1473,
+          "ghost_nodes": 187,
+          "stored_fluid_cells": 1644,
+          "stored_solid_cells": 5869,
+          "owned_node_graph_entries": 21459
+        },
+        {
+          "owned_nodes": 1268,
+          "ghost_nodes": 348,
+          "stored_fluid_cells": 7507,
+          "stored_solid_cells": 0,
+          "owned_node_graph_entries": 18860
+        },
+        {
+          "owned_nodes": 1398,
+          "ghost_nodes": 230,
+          "stored_fluid_cells": 7763,
+          "stored_solid_cells": 0,
+          "owned_node_graph_entries": 20076
+        },
+        {
+          "owned_nodes": 1126,
+          "ghost_nodes": 533,
+          "stored_fluid_cells": 6179,
+          "stored_solid_cells": 1350,
+          "owned_node_graph_entries": 16542
+        },
+        {
+          "owned_nodes": 1459,
+          "ghost_nodes": 174,
+          "stored_fluid_cells": 7773,
+          "stored_solid_cells": 0,
+          "owned_node_graph_entries": 20821
+        },
+        {
+          "owned_nodes": 1472,
+          "ghost_nodes": 163,
+          "stored_fluid_cells": 7833,
+          "stored_solid_cells": 0,
+          "owned_node_graph_entries": 20912
+        },
+        {
+          "owned_nodes": 1250,
+          "ghost_nodes": 351,
+          "stored_fluid_cells": 7272,
+          "stored_solid_cells": 225,
+          "owned_node_graph_entries": 18608
+        },
+        {
+          "owned_nodes": 1315,
+          "ghost_nodes": 393,
+          "stored_fluid_cells": 4023,
+          "stored_solid_cells": 3759,
+          "owned_node_graph_entries": 18744
+        },
+        {
+          "owned_nodes": 1345,
+          "ghost_nodes": 257,
+          "stored_fluid_cells": 7617,
+          "stored_solid_cells": 0,
+          "owned_node_graph_entries": 19839
+        },
+        {
+          "owned_nodes": 1226,
+          "ghost_nodes": 380,
+          "stored_fluid_cells": 7567,
+          "stored_solid_cells": 0,
+          "owned_node_graph_entries": 17494
+        },
+        {
+          "owned_nodes": 1344,
+          "ghost_nodes": 328,
+          "stored_fluid_cells": 2613,
+          "stored_solid_cells": 5080,
+          "owned_node_graph_entries": 19538
+        },
+        {
+          "owned_nodes": 1164,
+          "ghost_nodes": 513,
+          "stored_fluid_cells": 3849,
+          "stored_solid_cells": 3786,
+          "owned_node_graph_entries": 16986
+        },
+        {
+          "owned_nodes": 1325,
+          "ghost_nodes": 350,
+          "stored_fluid_cells": 1706,
+          "stored_solid_cells": 5917,
+          "owned_node_graph_entries": 19379
+        },
+        {
+          "owned_nodes": 1068,
+          "ghost_nodes": 661,
+          "stored_fluid_cells": 2638,
+          "stored_solid_cells": 5081,
+          "owned_node_graph_entries": 15632
+        },
+        {
+          "owned_nodes": 1047,
+          "ghost_nodes": 619,
+          "stored_fluid_cells": 7470,
+          "stored_solid_cells": 122,
+          "owned_node_graph_entries": 15599
+        },
+        {
+          "owned_nodes": 948,
+          "ghost_nodes": 669,
+          "stored_fluid_cells": 7522,
+          "stored_solid_cells": 0,
+          "owned_node_graph_entries": 13986
+        },
+        {
+          "owned_nodes": 1676,
+          "ghost_nodes": 0,
+          "stored_fluid_cells": 3875,
+          "stored_solid_cells": 3706,
+          "owned_node_graph_entries": 24308
+        },
+        {
+          "owned_nodes": 1577,
+          "ghost_nodes": 123,
+          "stored_fluid_cells": 1030,
+          "stored_solid_cells": 6519,
+          "owned_node_graph_entries": 21751
+        },
+        {
+          "owned_nodes": 1432,
+          "ghost_nodes": 182,
+          "stored_fluid_cells": 1227,
+          "stored_solid_cells": 6199,
+          "owned_node_graph_entries": 20940
+        },
+        {
+          "owned_nodes": 1382,
+          "ghost_nodes": 274,
+          "stored_fluid_cells": 7582,
+          "stored_solid_cells": 0,
+          "owned_node_graph_entries": 20954
+        },
+        {
+          "owned_nodes": 1462,
+          "ghost_nodes": 136,
+          "stored_fluid_cells": 7607,
+          "stored_solid_cells": 0,
+          "owned_node_graph_entries": 22234
+        },
+        {
+          "owned_nodes": 1419,
+          "ghost_nodes": 264,
+          "stored_fluid_cells": 2855,
+          "stored_solid_cells": 4791,
+          "owned_node_graph_entries": 20865
+        },
+        {
+          "owned_nodes": 1346,
+          "ghost_nodes": 236,
+          "stored_fluid_cells": 7544,
+          "stored_solid_cells": 0,
+          "owned_node_graph_entries": 20662
+        },
+        {
+          "owned_nodes": 1267,
+          "ghost_nodes": 406,
+          "stored_fluid_cells": 3694,
+          "stored_solid_cells": 3842,
+          "owned_node_graph_entries": 18689
+        },
+        {
+          "owned_nodes": 1589,
+          "ghost_nodes": 41,
+          "stored_fluid_cells": 7565,
+          "stored_solid_cells": 0,
+          "owned_node_graph_entries": 24157
+        },
+        {
+          "owned_nodes": 1234,
+          "ghost_nodes": 363,
+          "stored_fluid_cells": 7531,
+          "stored_solid_cells": 0,
+          "owned_node_graph_entries": 18518
+        },
+        {
+          "owned_nodes": 1456,
+          "ghost_nodes": 219,
+          "stored_fluid_cells": 1887,
+          "stored_solid_cells": 5771,
+          "owned_node_graph_entries": 21284
+        },
+        {
+          "owned_nodes": 1109,
+          "ghost_nodes": 513,
+          "stored_fluid_cells": 7367,
+          "stored_solid_cells": 165,
+          "owned_node_graph_entries": 16351
+        },
+        {
+          "owned_nodes": 1541,
+          "ghost_nodes": 140,
+          "stored_fluid_cells": 1041,
+          "stored_solid_cells": 6512,
+          "owned_node_graph_entries": 21503
+        },
+        {
+          "owned_nodes": 1140,
+          "ghost_nodes": 577,
+          "stored_fluid_cells": 3728,
+          "stored_solid_cells": 4015,
+          "owned_node_graph_entries": 16552
+        },
+        {
+          "owned_nodes": 1197,
+          "ghost_nodes": 479,
+          "stored_fluid_cells": 1709,
+          "stored_solid_cells": 5849,
+          "owned_node_graph_entries": 17467
+        },
+        {
+          "owned_nodes": 1004,
+          "ghost_nodes": 698,
+          "stored_fluid_cells": 4600,
+          "stored_solid_cells": 2981,
+          "owned_node_graph_entries": 14648
+        },
+        {
+          "owned_nodes": 1684,
+          "ghost_nodes": 0,
+          "stored_fluid_cells": 5038,
+          "stored_solid_cells": 2591,
+          "owned_node_graph_entries": 24632
+        },
+        {
+          "owned_nodes": 1499,
+          "ghost_nodes": 157,
+          "stored_fluid_cells": 4432,
+          "stored_solid_cells": 3192,
+          "owned_node_graph_entries": 21835
+        },
+        {
+          "owned_nodes": 1422,
+          "ghost_nodes": 191,
+          "stored_fluid_cells": 7647,
+          "stored_solid_cells": 0,
+          "owned_node_graph_entries": 20898
+        },
+        {
+          "owned_nodes": 1344,
+          "ghost_nodes": 272,
+          "stored_fluid_cells": 7644,
+          "stored_solid_cells": 0,
+          "owned_node_graph_entries": 19042
+        },
+        {
+          "owned_nodes": 1421,
+          "ghost_nodes": 251,
+          "stored_fluid_cells": 1463,
+          "stored_solid_cells": 6052,
+          "owned_node_graph_entries": 20799
+        },
+        {
+          "owned_nodes": 1293,
+          "ghost_nodes": 371,
+          "stored_fluid_cells": 1412,
+          "stored_solid_cells": 6165,
+          "owned_node_graph_entries": 18819
+        },
+        {
+          "owned_nodes": 1245,
+          "ghost_nodes": 390,
+          "stored_fluid_cells": 7655,
+          "stored_solid_cells": 0,
+          "owned_node_graph_entries": 18441
+        },
+        {
+          "owned_nodes": 1111,
+          "ghost_nodes": 505,
+          "stored_fluid_cells": 7505,
+          "stored_solid_cells": 0,
+          "owned_node_graph_entries": 16587
+        },
+        {
+          "owned_nodes": 1389,
+          "ghost_nodes": 252,
+          "stored_fluid_cells": 7665,
+          "stored_solid_cells": 0,
+          "owned_node_graph_entries": 20573
+        },
+        {
+          "owned_nodes": 1161,
+          "ghost_nodes": 538,
+          "stored_fluid_cells": 4333,
+          "stored_solid_cells": 3369,
+          "owned_node_graph_entries": 17211
+        },
+        {
+          "owned_nodes": 1347,
+          "ghost_nodes": 345,
+          "stored_fluid_cells": 1495,
+          "stored_solid_cells": 6197,
+          "owned_node_graph_entries": 19645
+        },
+        {
+          "owned_nodes": 910,
+          "ghost_nodes": 796,
+          "stored_fluid_cells": 6309,
+          "stored_solid_cells": 1314,
+          "owned_node_graph_entries": 13562
+        },
+        {
+          "owned_nodes": 1315,
+          "ghost_nodes": 397,
+          "stored_fluid_cells": 5275,
+          "stored_solid_cells": 2403,
+          "owned_node_graph_entries": 19219
+        },
+        {
+          "owned_nodes": 1114,
+          "ghost_nodes": 542,
+          "stored_fluid_cells": 2094,
+          "stored_solid_cells": 5514,
+          "owned_node_graph_entries": 16192
+        },
+        {
+          "owned_nodes": 1067,
+          "ghost_nodes": 536,
+          "stored_fluid_cells": 7549,
+          "stored_solid_cells": 0,
+          "owned_node_graph_entries": 15713
+        },
+        {
+          "owned_nodes": 1173,
+          "ghost_nodes": 439,
+          "stored_fluid_cells": 7691,
+          "stored_solid_cells": 0,
+          "owned_node_graph_entries": 16655
+        },
+        {
+          "owned_nodes": 1403,
+          "ghost_nodes": 182,
+          "stored_fluid_cells": 7442,
+          "stored_solid_cells": 7,
+          "owned_node_graph_entries": 21327
+        },
+        {
+          "owned_nodes": 1477,
+          "ghost_nodes": 145,
+          "stored_fluid_cells": 7462,
+          "stored_solid_cells": 87,
+          "owned_node_graph_entries": 22089
+        },
+        {
+          "owned_nodes": 1438,
+          "ghost_nodes": 238,
+          "stored_fluid_cells": 1012,
+          "stored_solid_cells": 6638,
+          "owned_node_graph_entries": 20162
+        },
+        {
+          "owned_nodes": 1373,
+          "ghost_nodes": 338,
+          "stored_fluid_cells": 1055,
+          "stored_solid_cells": 6695,
+          "owned_node_graph_entries": 19959
+        },
+        {
+          "owned_nodes": 1324,
+          "ghost_nodes": 324,
+          "stored_fluid_cells": 7540,
+          "stored_solid_cells": 0,
+          "owned_node_graph_entries": 19672
+        },
+        {
+          "owned_nodes": 1422,
+          "ghost_nodes": 247,
+          "stored_fluid_cells": 7588,
+          "stored_solid_cells": 0,
+          "owned_node_graph_entries": 21142
+        },
+        {
+          "owned_nodes": 1152,
+          "ghost_nodes": 513,
+          "stored_fluid_cells": 2485,
+          "stored_solid_cells": 5050,
+          "owned_node_graph_entries": 16900
+        },
+        {
+          "owned_nodes": 1303,
+          "ghost_nodes": 340,
+          "stored_fluid_cells": 1952,
+          "stored_solid_cells": 5583,
+          "owned_node_graph_entries": 19053
+        },
+        {
+          "owned_nodes": 1679,
+          "ghost_nodes": 0,
+          "stored_fluid_cells": 445,
+          "stored_solid_cells": 7194,
+          "owned_node_graph_entries": 23569
+        },
+        {
+          "owned_nodes": 1508,
+          "ghost_nodes": 142,
+          "stored_fluid_cells": 7111,
+          "stored_solid_cells": 450,
+          "owned_node_graph_entries": 22213
+        },
+        {
+          "owned_nodes": 1253,
+          "ghost_nodes": 371,
+          "stored_fluid_cells": 7575,
+          "stored_solid_cells": 22,
+          "owned_node_graph_entries": 18789
+        },
+        {
+          "owned_nodes": 1335,
+          "ghost_nodes": 340,
+          "stored_fluid_cells": 2282,
+          "stored_solid_cells": 5330,
+          "owned_node_graph_entries": 19557
+        },
+        {
+          "owned_nodes": 1214,
+          "ghost_nodes": 463,
+          "stored_fluid_cells": 2874,
+          "stored_solid_cells": 4825,
+          "owned_node_graph_entries": 17870
+        },
+        {
+          "owned_nodes": 1224,
+          "ghost_nodes": 405,
+          "stored_fluid_cells": 7677,
+          "stored_solid_cells": 0,
+          "owned_node_graph_entries": 17604
+        },
+        {
+          "owned_nodes": 1441,
+          "ghost_nodes": 287,
+          "stored_fluid_cells": 1066,
+          "stored_solid_cells": 6639,
+          "owned_node_graph_entries": 20089
+        },
+        {
+          "owned_nodes": 1188,
+          "ghost_nodes": 506,
+          "stored_fluid_cells": 2867,
+          "stored_solid_cells": 4803,
+          "owned_node_graph_entries": 16712
+        },
+        {
+          "owned_nodes": 1513,
+          "ghost_nodes": 205,
+          "stored_fluid_cells": 2977,
+          "stored_solid_cells": 4791,
+          "owned_node_graph_entries": 21579
+        },
+        {
+          "owned_nodes": 1548,
+          "ghost_nodes": 155,
+          "stored_fluid_cells": 1804,
+          "stored_solid_cells": 5976,
+          "owned_node_graph_entries": 21458
+        },
+        {
+          "owned_nodes": 1509,
+          "ghost_nodes": 101,
+          "stored_fluid_cells": 7541,
+          "stored_solid_cells": 0,
+          "owned_node_graph_entries": 21037
+        },
+        {
+          "owned_nodes": 1310,
+          "ghost_nodes": 362,
+          "stored_fluid_cells": 6691,
+          "stored_solid_cells": 1017,
+          "owned_node_graph_entries": 19167
+        },
+        {
+          "owned_nodes": 1342,
+          "ghost_nodes": 349,
+          "stored_fluid_cells": 1986,
+          "stored_solid_cells": 5711,
+          "owned_node_graph_entries": 19650
+        },
+        {
+          "owned_nodes": 1200,
+          "ghost_nodes": 504,
+          "stored_fluid_cells": 7763,
+          "stored_solid_cells": 0,
+          "owned_node_graph_entries": 17763
+        },
+        {
+          "owned_nodes": 1308,
+          "ghost_nodes": 334,
+          "stored_fluid_cells": 7728,
+          "stored_solid_cells": 0,
+          "owned_node_graph_entries": 18948
+        },
+        {
+          "owned_nodes": 1270,
+          "ghost_nodes": 417,
+          "stored_fluid_cells": 5733,
+          "stored_solid_cells": 1942,
+          "owned_node_graph_entries": 18310
+        },
+        {
+          "owned_nodes": 1393,
+          "ghost_nodes": 220,
+          "stored_fluid_cells": 7725,
+          "stored_solid_cells": 0,
+          "owned_node_graph_entries": 20583
+        },
+        {
+          "owned_nodes": 1340,
+          "ghost_nodes": 278,
+          "stored_fluid_cells": 7718,
+          "stored_solid_cells": 0,
+          "owned_node_graph_entries": 19096
+        },
+        {
+          "owned_nodes": 1356,
+          "ghost_nodes": 315,
+          "stored_fluid_cells": 2924,
+          "stored_solid_cells": 4665,
+          "owned_node_graph_entries": 19554
+        },
+        {
+          "owned_nodes": 1136,
+          "ghost_nodes": 541,
+          "stored_fluid_cells": 3902,
+          "stored_solid_cells": 3689,
+          "owned_node_graph_entries": 16800
+        },
+        {
+          "owned_nodes": 1185,
+          "ghost_nodes": 476,
+          "stored_fluid_cells": 1957,
+          "stored_solid_cells": 5583,
+          "owned_node_graph_entries": 17367
+        },
+        {
+          "owned_nodes": 1043,
+          "ghost_nodes": 594,
+          "stored_fluid_cells": 7586,
+          "stored_solid_cells": 0,
+          "owned_node_graph_entries": 15491
+        },
+        {
+          "owned_nodes": 1154,
+          "ghost_nodes": 522,
+          "stored_fluid_cells": 6232,
+          "stored_solid_cells": 1335,
+          "owned_node_graph_entries": 16896
+        },
+        {
+          "owned_nodes": 1085,
+          "ghost_nodes": 530,
+          "stored_fluid_cells": 7595,
+          "stored_solid_cells": 0,
+          "owned_node_graph_entries": 15435
+        }
+      ]
+    }
+  }
+}

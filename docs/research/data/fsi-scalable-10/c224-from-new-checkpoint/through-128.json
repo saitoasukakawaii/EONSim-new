@@ -1,0 +1,248 @@
+{
+  "end_step": 128,
+  "end_time_s": 4.0,
+  "accepted_steps": 128,
+  "segments": [
+    {
+      "job": "721",
+      "accepted": [
+        1,
+        20
+      ],
+      "time_s": [
+        0.0,
+        0.625
+      ],
+      "linear_corrections": 40,
+      "outer_iterations": 9059,
+      "max_original_fraction": 0.9995856307287939,
+      "quality_min": {
+        "stage_min_fluid_j": 1.0000018604182108,
+        "stage_min_solid_j": 0.9999491997463602,
+        "endpoint_min_fluid_j": 1.0000018604182108,
+        "endpoint_min_solid_j": 0.999949132013276
+      },
+      "qualification": {
+        "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/c409-native-20261201T132253Z-uvz8jX/20-mumps1-721/qualification.json",
+        "sha256": "e9077dfec5a09a0ecd199d231a506697ebc93cbe1102accaafcef272278bc880"
+      },
+      "history": {
+        "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/c409-native-20261201T132253Z-uvz8jX/20-mumps1-721/cold-start/tube.csv",
+        "sha256": "2a8351c066badd7238026604510763d7ff2b1e444efe0288ba75284601d3dd62"
+      },
+      "physical_comparison": {
+        "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/c409-native-20261201T132253Z-uvz8jX/20-mumps1-721/cold-start/physical-comparison.json",
+        "sha256": "7ddfbf9fd240762aa275e7d5966135a917f9b09d9066f040b121f104afef3109"
+      },
+      "field_and_history_proof": {
+        "phases": [
+          4,
+          8,
+          12,
+          16,
+          20
+        ],
+        "fields_per_phase": 11,
+        "history_columns": 49,
+        "physical_gates": {
+          "circuit": 2.9778502051908996e-10,
+          "inlet": 3.552713678800501e-09,
+          "mass": 3.0921872928857397e-06,
+          "interface": 0,
+          "outlet": 4.0250913713180125e-10,
+          "pressure": 2.533262488668697e-10,
+          "area": 2.1276099030068908e-10
+        }
+      },
+      "checkpoint_manifest_sha256": "f7673e08b078565ca19b009fadfdcf3b72e80e7156dd82bfead9fd3be11fd989",
+      "checkpoint_generation": "generation_1796135822785402728",
+      "checked_checkpoint_shards": 64
+    },
+    {
+      "job": "723",
+      "accepted": [
+        21,
+        32
+      ],
+      "time_s": [
+        0.625,
+        1.0
+      ],
+      "linear_corrections": 24,
+      "outer_iterations": 5716,
+      "max_original_fraction": 0.9953655825222282,
+      "quality_min": {
+        "stage_min_fluid_j": 0.9997248805237466,
+        "stage_min_solid_j": 0.9998879340426194,
+        "endpoint_min_fluid_j": 0.999724510679763,
+        "endpoint_min_solid_j": 0.9998877768280303
+      },
+      "qualification": {
+        "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/c224-native-20261201T140928Z-vj9a1b/20-to-32-723/qualification.json",
+        "sha256": "b21b1ac9856651acfeb06294ee63a053455613209c36e60c22974aa0d479dd41"
+      },
+      "history": {
+        "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/c224-native-20261201T140928Z-vj9a1b/20-to-32-723/continuation/tube_restart20.csv",
+        "sha256": "0cd83e8835dd99d89d0daa4df9d0c5b7d81b9f328f43daf5c92f33372a049b05"
+      },
+      "physical_comparison": {
+        "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/c224-native-20261201T140928Z-vj9a1b/20-to-32-723/continuation/physical-comparison.json",
+        "sha256": "3d84da3bb35ca29dc54eebdbfa8465b6a132365a4845bfaf470a71bf89f5953c"
+      },
+      "field_and_history_proof": {
+        "phases": [
+          24,
+          28,
+          32
+        ],
+        "fields_per_phase": 11,
+        "history_columns": 49,
+        "physical_gates": {
+          "circuit": 2.481541837659083e-10,
+          "inlet": 3.552713678800501e-09,
+          "mass": 3.1166223896095246e-06,
+          "interface": 0,
+          "outlet": 1.4419354599226608e-10,
+          "pressure": 7.024214543349672e-11,
+          "area": 6.984091248166629e-11
+        }
+      },
+      "checkpoint_manifest_sha256": "838af5fe9b9ede7906fb0552be584684d67989a52777d84e62f61872e9f05970",
+      "checkpoint_generation": "generation_1796136811053417239",
+      "checked_checkpoint_shards": 64
+    },
+    {
+      "job": "728",
+      "accepted": [
+        33,
+        64
+      ],
+      "time_s": [
+        1.0,
+        2.0
+      ],
+      "linear_corrections": 64,
+      "outer_iterations": 15111,
+      "max_original_fraction": 0.9996184810614757,
+      "quality_min": {
+        "stage_min_fluid_j": 0.9997164279179965,
+        "stage_min_solid_j": 0.9998844898944939,
+        "endpoint_min_fluid_j": 0.9997163818826316,
+        "endpoint_min_solid_j": 0.9998844646034285
+      },
+      "qualification": {
+        "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/c224-pipeline-20261201T150003Z-KH7OmT/stage-32-64-728/qualification.json",
+        "sha256": "51dbb580eede2d51d967efe434043c8e58888b62ccda4b4b3307a5cbbaaf2c7f"
+      },
+      "history": {
+        "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/c224-pipeline-20261201T150003Z-KH7OmT/stage-32-64-728/continuation/tube_restart32.csv",
+        "sha256": "7cfd676bf56c69b97a28096b855592f2a40e1d6bcef7168e909cc8fbbddaf7da"
+      },
+      "physical_comparison": {
+        "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/c224-pipeline-20261201T150003Z-KH7OmT/stage-32-64-728/continuation/physical-comparison.json",
+        "sha256": "baf5dc7d3379fd8449250cac01d2303c9796ec5dcc7b98e0b62c90b34b662192"
+      },
+      "field_and_history_proof": {
+        "phases": [
+          36,
+          40,
+          44,
+          48,
+          52,
+          56,
+          60,
+          64
+        ],
+        "fields_per_phase": 11,
+        "history_columns": 49,
+        "physical_gates": {
+          "circuit": 2.150669592637872e-10,
+          "inlet": 3.552713678800501e-09,
+          "mass": 2.9258602107784526e-06,
+          "interface": 0,
+          "outlet": 2.533340204280421e-10,
+          "pressure": 1.868799559545664e-10,
+          "area": 1.8679855422636487e-10
+        }
+      },
+      "checkpoint_manifest_sha256": "b0f9a477cbe650a5430570c1a8ef702552cf88c5202a7408d082e8bf15939683",
+      "checkpoint_generation": "generation_1796150138291291698",
+      "checked_checkpoint_shards": 64
+    },
+    {
+      "job": "733",
+      "accepted": [
+        65,
+        128
+      ],
+      "time_s": [
+        2.0,
+        4.0
+      ],
+      "linear_corrections": 128,
+      "outer_iterations": 30251,
+      "max_original_fraction": 0.9997557468940793,
+      "quality_min": {
+        "stage_min_fluid_j": 0.9997161946201802,
+        "stage_min_solid_j": 0.9998843945951279,
+        "endpoint_min_fluid_j": 0.9997161575572105,
+        "endpoint_min_solid_j": 0.9998843729622993
+      },
+      "qualification": {
+        "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/c224-pipeline-20261201T150003Z-KH7OmT/stage-64-128-733/qualification.json",
+        "sha256": "e72f5fac09c4a01c1056fe8adcdbe84d11bdcb2969e81e6d233cda44be4bd93f"
+      },
+      "history": {
+        "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/c224-pipeline-20261201T150003Z-KH7OmT/stage-64-128-733/continuation/tube_restart64.csv",
+        "sha256": "b07f528bdfb82eb9e64835e01be3f65e9dfc5d6de1d65c4b521e1447c503d68e"
+      },
+      "physical_comparison": {
+        "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/c224-pipeline-20261201T150003Z-KH7OmT/stage-64-128-733/continuation/physical-comparison.json",
+        "sha256": "0e19a19fcf3e2514abb62742942e23df4fab97898840405c93ab20406868de47"
+      },
+      "field_and_history_proof": {
+        "phases": [
+          68,
+          72,
+          76,
+          80,
+          84,
+          88,
+          92,
+          96,
+          100,
+          104,
+          108,
+          112,
+          116,
+          120,
+          124,
+          128
+        ],
+        "fields_per_phase": 11,
+        "history_columns": 49,
+        "physical_gates": {
+          "circuit": 2.6469779601696886e-10,
+          "inlet": 3.552713678800501e-09,
+          "mass": 2.921018429358213e-06,
+          "interface": 0,
+          "outlet": 3.206357401808191e-10,
+          "pressure": 2.8447133537667924e-10,
+          "area": 2.6414142472048163e-10
+        }
+      },
+      "checkpoint_manifest_sha256": "a7a0fe61446bb5b82eabe8a875c1b3f2d763e927d29af3c0bb280b61153f6eef",
+      "checkpoint_generation": "generation_1796155354166491599",
+      "checked_checkpoint_shards": 64
+    }
+  ],
+  "total_original_corrections": 256,
+  "total_outer_iterations": 60137,
+  "min_ALE_and_solid_J": {
+    "stage_min_fluid_j": 0.9997161946201802,
+    "stage_min_solid_j": 0.9998843945951279,
+    "endpoint_min_fluid_j": 0.9997161575572105,
+    "endpoint_min_solid_j": 0.9998843729622993
+  },
+  "final_two_cycle_checks": null
+}
