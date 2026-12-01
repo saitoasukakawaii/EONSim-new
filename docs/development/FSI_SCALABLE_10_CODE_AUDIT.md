@@ -35,3 +35,8 @@ Braess–Sarazin 按量纲和字段 tag 分离 primal/pressure，使用局部网
 720 的实际 64-rank CSV 在每个 rank 记录 1 次结构提取、40 次结构 setup。每层 `PCGAMG Gal` 有 40 次，`PCGAMG Opt` 每层一次，累计结构 setup 最大 rank 为 2.8294 秒。PETSc 3.23.7 的 `reuse_prol` 默认开启，记录支持结构数值 Galerkin 更新期间沿用插值。该窗的累计结构 apply 事件为 561.433 秒，`VecScatterEnd` 最大 rank 为 723.684 秒，两类事件按嵌套范围各自解读。预条件器复用需要评估 ALE/约束变更与结构子解迭代增长。优先剖析 apply 和通信，因为当次 setup 占时很小。
 
 [720 的结构和通信事件](../research/data/fsi-scalable-10/c409-native-twenty/720-gamg-events.json) · [PETSc 3.23.7 GAMG](https://github.com/petsc/petsc/blob/v3.23.7/src/ksp/pc/impls/gamg/gamg.c)
+
+
+## 自适应数值 PC 与当前 Jacobian
+
+现有 `AdaptivePcState` 逐次使用当前约束后的 Jacobian。以各行绝对和为尺度，同时监控对角和行绝对和漂移，并将漂移最大值、有界年龄及重建标志在父通信域归约。物理 FSI 的时间上下文包含步长和相关积分系数。域拒绝、时间上下文变化及迭代增长已有显式失效通路。策略通过 SNES 的 PC lag 控制数值因子复用。线性迭代耗尽会触发受限 stale-PC 重建，仍受原 Newton/function 预算限制。735 在单 rank MUMPS 的四步窗上核对原式、全场门槛、实际结构 setup 次数与策略报告。保留六模态结构的既有插值刷新机制。[性能与资格](FSI_SCALABLE_10_PERFORMANCE.md)

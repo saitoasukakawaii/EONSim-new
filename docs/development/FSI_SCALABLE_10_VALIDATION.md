@@ -59,3 +59,12 @@
 ## MS4 的 owner-copy 消融
 
 726 在隔离诊断程序中复用捕获 527。控制组与仅同步 KP 的组均耗尽 2,000 步。将原始 RHS 的 owner 值传给共享副本后，RHS-only 和 RHS+KP 两组均在 797 步达到原生缩放残量门槛。它们在原始 owner 方程上的相对残量分别为 3.2081095e−10 和 3.1510857e−10，高于独立 1e−10 门槛。初始 RHS 一致性具有可观察效应，后续须保留缩放和物理坐标两套验收。原始应用的 `MAIN.f` 在 `COMMU(R)` 后仍有条件更新，因而上游诊断分别采集通信前后和线性求解入口。[726 四臂结果](../research/data/fsi-scalable-10/svfsi-ms4-726/comparison.json) · [原始应用入口](https://github.com/SimVascular/svFSI/blob/7bdb74cdd517310d6bf32c0bb7d42072aeac8658/Code/Source/svFSI/MAIN.f#L132-L198)
+
+
+## 64 步第二周期
+
+728 从 723 的新轨迹第 32 步重启。第 33–64 步全部接受，完成 64 次校正和 15,111 次外层迭代。最大原坐标门槛占比为 0.9996184811，KSP/SNES reason 均为 +2。保留原 64-rank 分区、六模态结构和单 rank MUMPS。历史独立直接法投影覆盖八个相位的 11 项输出场、49 个历史列及压力面历史。最大物理预算占比为 2.925861e−6。二次校验确认第 64 步、物理时间 2 s、下一步 0.03125 s 以及 64 份 HDF5 和 manifest 的 SHA-256。接续 733 仅使用这份新检查点。[原始资格](../research/data/fsi-scalable-10/c224-from-new-checkpoint/32-to-64-qualification-728.json) · [终态](../research/data/fsi-scalable-10/c224-from-new-checkpoint/32-to-64-terminal-728.json)
+
+## 粗层求解器候选启动前中止
+
+730 的排程守卫把仍在等待 730 结束的 733 当作优先作业，在调用 MPI 前以状态 1 退出。保留启动队列和错误输出。相同候选的计算资格需要单独复跑。[原始退出记录](../research/data/fsi-scalable-10/coarse-730-preflight/slurm-730.stderr)

@@ -1,0 +1,41 @@
+{
+  "job": 732,
+  "correct_steps": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20
+  ],
+  "independently_checked_worker_threads": 128,
+  "log_sha256": "ab6b34db8a0ab2275626520b98c160cba6ae3ed6d802ca65fcab3853f62ce3be",
+  "binding_sha256": "516ffd0635137ea0987a669e602a8cca70f55b062629d507871370e5cb48053b",
+  "T_total_s": 436.2458167942241,
+  "linear_corrections": 40,
+  "outer_iterations": 6773,
+  "eleven_fields_phase_steps": [
+    4,
+    8,
+    12,
+    16,
+    20
+  ],
+  "max_physical_fraction": 3.352564987231376e-05,
+  "original_corrections_sha256": "dc74ae324ce1157147068daf761590173a31a09f24bb5655f1eec864c366994d",
+  "reference_comparison_sha256": "562fe3b9fdd0745865109e2ed684c45c7045968102b4edf71b1d27ae43e1b6ae"
+}

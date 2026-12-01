@@ -78,3 +78,15 @@ using the policy there. Job 707 was a single pilot per layout in one allocation.
 722 的运行目录为 `candidate-frozen-20261201T134239Z-SuXj85`，摘要 SHA-256 为 `972d36f3a64b223504b78e6ea388ba75c426f1a5cfb03c57ec494e5bb69ecf98`。[两个原方程的摘要](candidate-frozen-722/frozen-summary.json)
 
 128 核 727 原件位于 `c20-128-newpath-20261201T140247Z-KwKexf/formal-727`。正式汇总的 SHA-256 为 `e8e591e25adf36c11081eda6b504c7e50a69bcb2cc40a574129c9f3029a1869b`。原始窗口的输入、输出、日志和绑定校验值见各臂资格收据。32 步终态 723 的 SHA-256 为 `3eaa76abe81a6dfd7e8828505c4538e4bd22c68bf437c4bd493dd960fa953931`。726 的四臂原式与原生比较文件 SHA-256 为 `088849bd54e8a99867efcaceadb326be372a1994db20806ba7aa106f4ce05617`。
+
+
+## 第二周期、MPI 与同构建 legacy 收据
+
+| 作业 | node01 阶段运行目录下的原件位置 | 收据 SHA-256 |
+|---:|---|---|
+| 728 | `c224-pipeline-20261201T150003Z-KH7OmT/stage-32-64-728` | [qualification.json](c224-from-new-checkpoint/32-to-64-qualification-728.json) · `51dbb580eede2d51d967efe434043c8e58888b62ccda4b4b3307a5cbbaaf2c7f` |
+| 729 | `mpi-call-profile-run-20261201T141711Z-cO6FvA` | [mpi-profile-summary.json](mpi-profile-729/mpi-profile-summary.json) · `f264a826b0535182c5c7171b8dfb4fada2c9d7e9e194c6b28aa457a28a7bffeb` |
+| 731 | `c20-p1-partitions-20261201T142807Z-LqmqS8/partition-job-731` | [partition-receipt.json](strong-scaling-preflight/partition-receipt-731.json) · `a175178886f6c5cae781683aa9fd18efc6316e1db47ebc6e070c6c65f10d4abc` |
+| 732 | `c20-128-newpath-20261201T140247Z-KwKexf/legacy-control/job-732` | [legacy-control-summary.json](c20-legacy-732/legacy-control-summary.json) · `cc8b8046e0924aff38d6c014b02a226cee8cfbde3373d59b04dcd6ff40f4fd20` |
+
+729 的 [独立复算](mpi-profile-729/mpi-profile-independent.json) SHA-256 为 `15249ce15f41b0fed094f2e2e9b03dd6958e8a0663705ecc0c7a475acac1eb21`。731 的新 16-rank 分区 manifest SHA-256 为 `3740f066b9726a4bc975da6ec4ff201a2a8d64326c8dccee427486921fb78353`。732 共用 727 的求解器 ELF，摘要为 `3d8afa27561bbb051e720d1866ce118938b01e655ac0c579e24ce18d57e7d5ce`。

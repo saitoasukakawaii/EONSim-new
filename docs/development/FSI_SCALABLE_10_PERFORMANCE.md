@@ -81,3 +81,19 @@ C409 冻结数字使用一个 64-rank 线性系统。C20 等 128 物理核计时
 配对中位总时间降幅为 38.5312%，求解阶段中位降幅为 38.5304%。逐臂 `T_prepare`、`T_job`、`T_total`、原式门槛、内存和实际绑核均在资格收据中。该结论对应当前整体耦合 MG 路径的两种粗层配置。历史 64×2 physics/FGMRES 未缩域路线与当前构建的同资源对照另行测量。
 
 [正式收据及独立复算](../research/data/fsi-scalable-10/c20-128-formal-727/)
+
+
+## 相同冻结方程的 MPI 测量
+
+729 在 node01 用同一 64-rank 分区和 PMPI wrapper 顺序剖析 710 与 719 的 C409 回放。两臂各完成 371 次外层迭代，收敛 reason 为 +2。独立从原始 FP64 矩阵、RHS 和各自返回向量得到 1.864596084e−15 与 1.864595837e−15，均小于 1.908493683e−15。两个构建各有 64 份完整 PMPI 文件。
+
+| PMPI 入口 | 710 全 rank 次数 | 719 全 rank 次数 | 差值 |
+|---|---:|---:|---:|
+| MPI_Allreduce | 16,833,057 | 16,829,089 | −3,968 |
+| MPI_Waitall | 33,765,263 | 33,763,983 | −1,280 |
+
+计数是所有 rank 的 wrapper 调用合计。单 rank 的 Allreduce 差值为 −76 到 −48。此入口未观察到 MPI_Iallreduce、MPI_Alltoallv 和 MPI_Wait。插桩覆盖 PETSc/MPI 的可见调用边界。阻塞入口内跨 rank 累计时长带有等待和重计，端到端正式耗时遵循章首配对协议。[计数、原式与独立脚本](../research/data/fsi-scalable-10/mpi-profile-729/mpi-profile-independent.json)
+
+## 同构建 legacy 64×2 物理筛选
+
+732 在新构建 1304419 上复跑 legacy physics/FGMRES 64×2。64 个 MPI rank 分别绑定两个 OpenMP worker，共 128 个不同物理核，BLAS 单线程。20 步均通过，40 次 Newton 校正、6,773 次外层 KSP，最大原式占比为 0.9997448136。五个相位的 11 项物理场及完整历史均通过独立直接法参考 654。单窗 T_prepare 为 0.05889 s，T_job 为 436.18693 s，T_total 为 436.24582 s，进程树峰值 RSS 为 11,505,033,216 B。727 的当前整体耦合 MG 单 rank 候选正式三窗为 833.66 至 841.43 s。两条路径均与同一直接法参考通过物理比较。跨路径正式时比和 legacy 累计 15% 仍待验证。[legacy 单窗收据](../research/data/fsi-scalable-10/c20-legacy-732/legacy-control-summary.json) · [独立核对](../research/data/fsi-scalable-10/c20-legacy-732/independent-check.json)

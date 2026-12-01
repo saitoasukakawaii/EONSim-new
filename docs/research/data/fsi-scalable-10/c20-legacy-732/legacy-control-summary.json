@@ -1,0 +1,402 @@
+{
+  "job": "732",
+  "eligible": true,
+  "errors": [],
+  "scope": "one legacy same-build control; screening only; no formal cross-path speedup",
+  "T_prepare": 0.058890052139759064,
+  "T_job": 436.1869267420843,
+  "T_total": 436.2458167942241,
+  "rss_peak": 11505033216,
+  "exit_code": 0,
+  "guard_error": null,
+  "lowest": {
+    "host_available_bytes": 244472864768,
+    "effective_headroom_bytes": 244472864768,
+    "disk_available_bytes": 102527893504
+  },
+  "direct_reference": {
+    "physical_gates": {
+      "circuit": 3.352564987231376e-05,
+      "inlet": 3.552713678800501e-09,
+      "mass": 3.0924216237737667e-06,
+      "interface": 0,
+      "outlet": 7.233724730326685e-10,
+      "pressure": 5.2141069240008164e-11,
+      "area": 4.562528366368955e-11
+    },
+    "checked_history_columns": 49,
+    "checked_observables": 3,
+    "full_field_differences": [
+      {
+        "step": 4,
+        "fluid/velocity": {
+          "nodes": 113825,
+          "rms": 1.7619263131899545e-13,
+          "maximum": 2.1575475337479342e-12,
+          "limit": 6.366197723675812e-06
+        },
+        "fluid/pressure": {
+          "nodes": 113825,
+          "rms": 1.519090658805301e-10,
+          "maximum": 4.7884736176229126e-09,
+          "limit": 0.16
+        },
+        "fluid/mesh_displacement": {
+          "nodes": 113825,
+          "rms": 1.705510438449759e-16,
+          "maximum": 3.3837006066485075e-15,
+          "limit": 2.0300000000000006e-08
+        },
+        "fluid/mesh_velocity": {
+          "nodes": 113825,
+          "rms": 9.537034650556614e-15,
+          "maximum": 1.613113383154196e-13,
+          "limit": 1.2754866173574564e-07
+        },
+        "fluid/fluid_algorithmic_acceleration": {
+          "nodes": 113825,
+          "rms": 5.6938049842125987e-11,
+          "maximum": 1.5666836607431455e-09,
+          "limit": 3.999999999999999e-05
+        },
+        "fluid/mesh_algorithmic_acceleration": {
+          "nodes": 113825,
+          "rms": 4.5026281261377626e-13,
+          "maximum": 7.298441696953433e-12,
+          "limit": 8.014118773684561e-07
+        },
+        "fluid/coordinates": {
+          "nodes": 113825,
+          "rms": 1.7058225146024227e-16,
+          "maximum": 3.3866643757036652e-15,
+          "limit": 2.0300000000000006e-08
+        },
+        "solid/velocity": {
+          "nodes": 63945,
+          "rms": 2.2516839773660108e-15,
+          "maximum": 5.832281900860204e-15,
+          "limit": 1.2754866173574564e-07
+        },
+        "solid/displacement": {
+          "nodes": 63945,
+          "rms": 1.8556737088880907e-17,
+          "maximum": 4.602694022873455e-17,
+          "limit": 2.0300000000000006e-08
+        },
+        "solid/algorithmic_acceleration": {
+          "nodes": 63945,
+          "rms": 3.158684304650411e-13,
+          "maximum": 8.057967333494219e-13,
+          "limit": 8.014118773684561e-07
+        },
+        "solid/coordinates": {
+          "nodes": 63945,
+          "rms": 1.9100087719029737e-17,
+          "maximum": 4.734873626495502e-17,
+          "limit": 2.0300000000000006e-08
+        }
+      },
+      {
+        "step": 8,
+        "fluid/velocity": {
+          "nodes": 113825,
+          "rms": 1.0415298252803528e-13,
+          "maximum": 2.345655245560019e-12,
+          "limit": 6.366197723675812e-06
+        },
+        "fluid/pressure": {
+          "nodes": 113825,
+          "rms": 3.2965970951773197e-11,
+          "maximum": 5.06233277519641e-10,
+          "limit": 0.16
+        },
+        "fluid/mesh_displacement": {
+          "nodes": 113825,
+          "rms": 6.692167789532945e-17,
+          "maximum": 1.5625495393722417e-15,
+          "limit": 2.0300000000000006e-08
+        },
+        "fluid/mesh_velocity": {
+          "nodes": 113825,
+          "rms": 4.405112830360056e-14,
+          "maximum": 9.877255515866763e-13,
+          "limit": 1.2754866173574564e-07
+        },
+        "fluid/fluid_algorithmic_acceleration": {
+          "nodes": 113825,
+          "rms": 3.57396198438495e-11,
+          "maximum": 6.335612678630108e-10,
+          "limit": 3.999999999999999e-05
+        },
+        "fluid/mesh_algorithmic_acceleration": {
+          "nodes": 113825,
+          "rms": 4.405590191584419e-12,
+          "maximum": 9.474146972476869e-11,
+          "limit": 8.014118773684561e-07
+        },
+        "fluid/coordinates": {
+          "nodes": 113825,
+          "rms": 6.704234733197478e-17,
+          "maximum": 1.5682427398280689e-15,
+          "limit": 2.0300000000000006e-08
+        },
+        "solid/velocity": {
+          "nodes": 63945,
+          "rms": 5.1364008986043205e-16,
+          "maximum": 1.219118220962398e-15,
+          "limit": 1.2754866173574564e-07
+        },
+        "solid/displacement": {
+          "nodes": 63945,
+          "rms": 9.217748622891251e-18,
+          "maximum": 1.7643418150269128e-17,
+          "limit": 2.0300000000000006e-08
+        },
+        "solid/algorithmic_acceleration": {
+          "nodes": 63945,
+          "rms": 8.341097283981028e-14,
+          "maximum": 2.3040823845148173e-13,
+          "limit": 8.014118773684561e-07
+        },
+        "solid/coordinates": {
+          "nodes": 63945,
+          "rms": 1.0186401122898839e-17,
+          "maximum": 2.2224822298851462e-17,
+          "limit": 2.0300000000000006e-08
+        }
+      },
+      {
+        "step": 12,
+        "fluid/velocity": {
+          "nodes": 113825,
+          "rms": 6.707395792035186e-14,
+          "maximum": 7.683172491290499e-13,
+          "limit": 6.366197723675812e-06
+        },
+        "fluid/pressure": {
+          "nodes": 113825,
+          "rms": 3.432044456895014e-11,
+          "maximum": 4.812648057850311e-10,
+          "limit": 0.16
+        },
+        "fluid/mesh_displacement": {
+          "nodes": 113825,
+          "rms": 1.1840816945485955e-17,
+          "maximum": 1.4184416158002607e-16,
+          "limit": 2.0300000000000006e-08
+        },
+        "fluid/mesh_velocity": {
+          "nodes": 113825,
+          "rms": 1.2896098291689353e-14,
+          "maximum": 2.9143423092431023e-13,
+          "limit": 1.2754866173574564e-07
+        },
+        "fluid/fluid_algorithmic_acceleration": {
+          "nodes": 113825,
+          "rms": 1.1252839342960396e-11,
+          "maximum": 1.2290759859520661e-10,
+          "limit": 3.999999999999999e-05
+        },
+        "fluid/mesh_algorithmic_acceleration": {
+          "nodes": 113825,
+          "rms": 1.6797363193864252e-12,
+          "maximum": 3.866166982315233e-11,
+          "limit": 8.014118773684561e-07
+        },
+        "fluid/coordinates": {
+          "nodes": 113825,
+          "rms": 1.2492169862653298e-17,
+          "maximum": 1.5290195635120866e-16,
+          "limit": 2.0300000000000006e-08
+        },
+        "solid/velocity": {
+          "nodes": 63945,
+          "rms": 5.656157141169298e-16,
+          "maximum": 1.2532414485280821e-15,
+          "limit": 1.2754866173574564e-07
+        },
+        "solid/displacement": {
+          "nodes": 63945,
+          "rms": 3.13735181431439e-18,
+          "maximum": 5.267690626606751e-18,
+          "limit": 2.0300000000000006e-08
+        },
+        "solid/algorithmic_acceleration": {
+          "nodes": 63945,
+          "rms": 3.780649506354683e-14,
+          "maximum": 8.905830285529582e-14,
+          "limit": 8.014118773684561e-07
+        },
+        "solid/coordinates": {
+          "nodes": 63945,
+          "rms": 4.983978772108647e-18,
+          "maximum": 1.4846841437362876e-17,
+          "limit": 2.0300000000000006e-08
+        }
+      },
+      {
+        "step": 16,
+        "fluid/velocity": {
+          "nodes": 113825,
+          "rms": 6.418542308299698e-14,
+          "maximum": 5.153846172792755e-13,
+          "limit": 6.366197723675812e-06
+        },
+        "fluid/pressure": {
+          "nodes": 113825,
+          "rms": 2.0827565186048233e-11,
+          "maximum": 2.1896617852235067e-10,
+          "limit": 0.16
+        },
+        "fluid/mesh_displacement": {
+          "nodes": 113825,
+          "rms": 4.995897456503464e-17,
+          "maximum": 2.089656158807942e-16,
+          "limit": 2.0300000000000006e-08
+        },
+        "fluid/mesh_velocity": {
+          "nodes": 113825,
+          "rms": 9.415814191876686e-15,
+          "maximum": 1.0272118790893053e-13,
+          "limit": 1.2754866173574564e-07
+        },
+        "fluid/fluid_algorithmic_acceleration": {
+          "nodes": 113825,
+          "rms": 8.505222650556956e-12,
+          "maximum": 1.2310385340872495e-10,
+          "limit": 3.999999999999999e-05
+        },
+        "fluid/mesh_algorithmic_acceleration": {
+          "nodes": 113825,
+          "rms": 7.198727228799331e-13,
+          "maximum": 1.1444667577614615e-11,
+          "limit": 8.014118773684561e-07
+        },
+        "fluid/coordinates": {
+          "nodes": 113825,
+          "rms": 5.0113615022209114e-17,
+          "maximum": 2.0931294447361593e-16,
+          "limit": 2.0300000000000006e-08
+        },
+        "solid/velocity": {
+          "nodes": 63945,
+          "rms": 6.091963312505495e-16,
+          "maximum": 1.012473074509197e-15,
+          "limit": 1.2754866173574564e-07
+        },
+        "solid/displacement": {
+          "nodes": 63945,
+          "rms": 1.1697765307674682e-17,
+          "maximum": 2.2777357868800268e-17,
+          "limit": 2.0300000000000006e-08
+        },
+        "solid/algorithmic_acceleration": {
+          "nodes": 63945,
+          "rms": 3.83725287993474e-14,
+          "maximum": 8.005853308341287e-14,
+          "limit": 8.014118773684561e-07
+        },
+        "solid/coordinates": {
+          "nodes": 63945,
+          "rms": 1.2295500450366469e-17,
+          "maximum": 2.5022296277959446e-17,
+          "limit": 2.0300000000000006e-08
+        }
+      },
+      {
+        "step": 20,
+        "fluid/velocity": {
+          "nodes": 113825,
+          "rms": 2.194506435269927e-13,
+          "maximum": 2.8388025440476574e-12,
+          "limit": 6.366197723675812e-06
+        },
+        "fluid/pressure": {
+          "nodes": 113825,
+          "rms": 4.346976864932795e-11,
+          "maximum": 6.548326325628295e-10,
+          "limit": 0.16
+        },
+        "fluid/mesh_displacement": {
+          "nodes": 113825,
+          "rms": 2.0327549110883028e-16,
+          "maximum": 2.322688639899802e-15,
+          "limit": 2.0300000000000006e-08
+        },
+        "fluid/mesh_velocity": {
+          "nodes": 113825,
+          "rms": 7.766478095772015e-14,
+          "maximum": 1.158543282309297e-12,
+          "limit": 1.2754866173574564e-07
+        },
+        "fluid/fluid_algorithmic_acceleration": {
+          "nodes": 113825,
+          "rms": 1.5023670475479584e-11,
+          "maximum": 1.7517767378812678e-10,
+          "limit": 3.999999999999999e-05
+        },
+        "fluid/mesh_algorithmic_acceleration": {
+          "nodes": 113825,
+          "rms": 6.790740746401141e-12,
+          "maximum": 9.473210521613592e-11,
+          "limit": 8.014118773684561e-07
+        },
+        "fluid/coordinates": {
+          "nodes": 113825,
+          "rms": 2.0332405126339343e-16,
+          "maximum": 2.322686314115696e-15,
+          "limit": 2.0300000000000006e-08
+        },
+        "solid/velocity": {
+          "nodes": 63945,
+          "rms": 1.5383319452457749e-15,
+          "maximum": 3.36214366094735e-15,
+          "limit": 1.2754866173574564e-07
+        },
+        "solid/displacement": {
+          "nodes": 63945,
+          "rms": 1.3383403531644405e-17,
+          "maximum": 3.2560278402717944e-17,
+          "limit": 2.0300000000000006e-08
+        },
+        "solid/algorithmic_acceleration": {
+          "nodes": 63945,
+          "rms": 7.764441645133817e-14,
+          "maximum": 1.6455259370121295e-13,
+          "limit": 8.014118773684561e-07
+        },
+        "solid/coordinates": {
+          "nodes": 63945,
+          "rms": 1.3981685414547068e-17,
+          "maximum": 3.368851860548193e-17,
+          "limit": 2.0300000000000006e-08
+        }
+      }
+    ],
+    "cross_rank_reference_area": null,
+    "output_field_budget_sha256": "7c6c6d992d30d26d5a02defc0a667cf40ea46fb9b32174c074f60185171549b4"
+  },
+  "corrections": 40,
+  "iterations": 6773,
+  "max_original_fraction": 0.9997448136216347,
+  "binds": {
+    "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/c20-128-newpath-20261201T140247Z-KwKexf/legacy-control/job-732/cold-start/hybrid-bindings.json",
+    "sha256": "516ffd0635137ea0987a669e602a8cca70f55b062629d507871370e5cb48053b"
+  },
+  "cross_path_output_checks": {
+    "A": {
+      "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/c20-128-newpath-20261201T140247Z-KwKexf/legacy-control/job-732/cold-start/cross-path-output-A.json",
+      "sha256": "7d4a8117cf15334219e449567d9d646b2c5117a197edb41c1f4417919a74ccb9"
+    },
+    "B": {
+      "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/c20-128-newpath-20261201T140247Z-KwKexf/legacy-control/job-732/cold-start/cross-path-output-B.json",
+      "sha256": "7a3f9f00f8dd233610b8e12db79320f11c1c179b42827cf62b0a8e19655bc822"
+    }
+  },
+  "binary": "3d8afa27561bbb051e720d1866ce118938b01e655ac0c579e24ce18d57e7d5ce",
+  "original_654": {
+    "path": "/home/shuoxing/workspace/fsi-scalable-07-runs/C20-216d210-LU64/window.json",
+    "sha256": "45218e9d969a6893acb982b4211d0e9cde86c61b716a8d9641e8dc20cc820480"
+  },
+  "new_path_campaign": "7559a6d30ae21b11c4c44a73ee1e432e213c0f1e96154c46117629383bf491d2"
+}
