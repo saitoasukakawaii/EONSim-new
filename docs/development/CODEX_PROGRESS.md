@@ -1,5 +1,7 @@
 # EONSim Codex Development Progress
 
+2026-12-02，FSI-SCALABLE-10 作业 727 完成新构建的 128 核 C20 正式 AB/BA/AB。单 rank 终层 MUMPS 相对 64 粗层 ranks 的总耗时配对中位降幅为 38.5312%。723 验收新配置第一个物理周期。722 在生产提交 `1304419` 上通过 B416/C409 独立原式。[阶段报告](FSI_SCALABLE_10.md)
+
 2026-12-01，FSI-SCALABLE-10 复现了 64-rank 原始 C409，六个整体粗层布局和 CGS2 均通过冻结原式。715–717 三臂通过四步独立直接参考，718 的 restart 180 冻结迭代为 333。MPI setup 归约提交 `1304419` 通过 719 的九项 Release CTest。svFSI 711 定位了节点 7591 的三个副本、首次校正差异和首次组装 KP 差异。[阶段报告](FSI_SCALABLE_10.md)
 
 2026-12-01，FSI-SCALABLE-09 从合并后的 #89 归档 head `56c2150` 恢复指定分支。在 PETSc 3.23.7 Release 作业 689/691 通过 1/2/4 rank、物理、MPI 单 rank 故障回归和 Python 检查。真实 B416 作业 690 中 6 模态候选通过冻结外层，首个结构方向为 23 步，基线为 161 步且在 app9 被拒绝。692 的近零空间组与 MUMPS 各通过 20 个时间步和 40 次原方程修正。693 和 696 分别通过 64-rank C409 冻结和完整轨迹。698 同一 B416 六模态配置的粗层 16→4 ranks 配对中位耗时降幅 12.8866%。700 的 16→1 粗层 rank 三组配对均通过原门槛，中位耗时降幅 22.2550%。703 复算 B416/C409 的原始 FP64 方程，702 再通过六项 CTest 和 Python 回放。[源码审计](FSI_SCALABLE_09_CODE_AUDIT.md) · [真实系统报告](FSI_SCALABLE_09_B416_AB_REPORT.md)

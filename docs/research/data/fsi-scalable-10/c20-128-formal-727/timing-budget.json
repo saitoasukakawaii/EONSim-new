@@ -1,0 +1,40 @@
+{
+  "pilot_release_sha256": "9858a668285b0e5e1d8fcade321ce04f1545c0fab6d245a3c0cfeab5b440fb32",
+  "formal_plan_sha256": "b0c8f952c677622c0a929e50214d7eeb4184f6463144186392469c9afc945179",
+  "sizing_64_to_128": {
+    "A": {
+      "four": {
+        "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/c409-native-20261201T132253Z-uvz8jX/4-mgs32-715/qualification.json",
+        "sha256": "43cc072a3864a4b3baf4b61facb751bc9fb57b4b880a06ef301aead4fcf4fa27"
+      },
+      "twenty": {
+        "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/c409-native-20261201T132253Z-uvz8jX/20-mgs32-720/qualification.json",
+        "sha256": "9e32ff883a3c252e37d690423619dab08acd5b9b8d8e617071350e3e0e2bdec5"
+      },
+      "ratio": 4.758532383349428,
+      "historical_non_solver_seconds": 131.84808386676013,
+      "projected_formal_solve_seconds": 1967.147661686611
+    },
+    "B": {
+      "four": {
+        "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/c409-native-20261201T132253Z-uvz8jX/4-mumps1-716/qualification.json",
+        "sha256": "928877f1ddc61579942d17ad6cd5ab60435e4e01790eb9c3ff036f9c64e5049c"
+      },
+      "twenty": {
+        "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/c409-native-20261201T132253Z-uvz8jX/20-mumps1-721/qualification.json",
+        "sha256": "e9077dfec5a09a0ecd199d231a506697ebc93cbe1102accaafcef272278bc880"
+      },
+      "ratio": 4.732071614198332,
+      "historical_non_solver_seconds": 131.532668675296,
+      "projected_formal_solve_seconds": 889.1680603125184
+    }
+  },
+  "solve_watchdog_seconds": 2400,
+  "postprocess_seconds_each": 180,
+  "pair_comparison_seconds_each": 120,
+  "shared_preflight_and_archive_seconds": 300,
+  "estimated_budget_seconds": 21420,
+  "slurm_seconds": 21600,
+  "slurm_time_display": "06:00:00",
+  "output_scope": "Reviewed matched pilot argv including PETSc profiling and original VTK/history outputs. Four pair comparisons and eight per-arm physical audits have explicit budget; no extra checkpoint or RHS dump was added."
+}

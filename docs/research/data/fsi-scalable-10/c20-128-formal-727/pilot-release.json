@@ -1,0 +1,140 @@
+{
+  "accepted": true,
+  "admission_sha256": "0ab2b75ac5b64ea4861ae2b58cc94a84c2fcfe29d2d2fa846a598b38ae5e459e",
+  "pilots": {
+    "A": {
+      "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/c20-128-newpath-20261201T140247Z-KwKexf/pilot-A-724/pilot-summary.json",
+      "sha256": "4f611c9e2e25fb2fbcc9c97036b5cd6ae44e34d1807f3bd3f4663f1c4a1161d0"
+    },
+    "B": {
+      "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/c20-128-newpath-20261201T140247Z-KwKexf/pilot-B-725/pilot-summary.json",
+      "sha256": "ec1ca50edcaea7e3261e224f9021e7d89a69c5d449b3483185e83ac811904459"
+    }
+  },
+  "matched_pair": {
+    "comparison": {
+      "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/c20-128-newpath-20261201T140247Z-KwKexf/pilot-B-725/matched-pair-comparison.json",
+      "sha256": "67c568998273f3de398b3fac11da60f89f6aef4c90130997efc98a6ab2d82589"
+    },
+    "same_input_output_norms": {
+      "physical_gates": {
+        "circuit": 3.308722450212111e-11,
+        "inlet": 2.7755575615628914e-10,
+        "mass": 2.3324430092896975e-06,
+        "interface": 0,
+        "outlet": 3.1727953597737724e-11,
+        "pressure": 1.6275314429492482e-11,
+        "area": 3.1883488455958414e-11
+      },
+      "checked_history_columns": 49,
+      "checked_observables": 3,
+      "full_field_differences": [
+        {
+          "step": 4,
+          "fluid/velocity": {
+            "nodes": 113825,
+            "rms": 9.416891156716533e-15,
+            "maximum": 2.9159011060943326e-13,
+            "limit": 6.366197723675812e-06
+          },
+          "fluid/pressure": {
+            "nodes": 113825,
+            "rms": 2.813961427897958e-11,
+            "maximum": 5.2652104898243124e-11,
+            "limit": 0.16
+          },
+          "fluid/mesh_displacement": {
+            "nodes": 113825,
+            "rms": 6.717763153031891e-17,
+            "maximum": 6.93040807905375e-16,
+            "limit": 2.0300000000000006e-08
+          },
+          "fluid/mesh_velocity": {
+            "nodes": 113825,
+            "rms": 2.3099834991085577e-14,
+            "maximum": 3.56629020988566e-13,
+            "limit": 1.2754866173574564e-07
+          },
+          "fluid/fluid_algorithmic_acceleration": {
+            "nodes": 113825,
+            "rms": 1.4843216696144462e-12,
+            "maximum": 4.308597595035388e-11,
+            "limit": 3.999999999999999e-05
+          },
+          "fluid/mesh_algorithmic_acceleration": {
+            "nodes": 113825,
+            "rms": 1.941328371183567e-12,
+            "maximum": 3.878521603927696e-11,
+            "limit": 8.014118773684561e-07
+          },
+          "fluid/coordinates": {
+            "nodes": 113825,
+            "rms": 6.731143034930824e-17,
+            "maximum": 6.950326968282796e-16,
+            "limit": 2.0300000000000006e-08
+          },
+          "solid/velocity": {
+            "nodes": 63945,
+            "rms": 3.68970922461582e-16,
+            "maximum": 5.311142442454236e-16,
+            "limit": 1.2754866173574564e-07
+          },
+          "solid/displacement": {
+            "nodes": 63945,
+            "rms": 3.5614122982646926e-18,
+            "maximum": 6.54118182369593e-18,
+            "limit": 2.0300000000000006e-08
+          },
+          "solid/algorithmic_acceleration": {
+            "nodes": 63945,
+            "rms": 2.5620764217284217e-14,
+            "maximum": 4.10615365066485e-14,
+            "limit": 8.014118773684561e-07
+          },
+          "solid/coordinates": {
+            "nodes": 63945,
+            "rms": 4.5769233322945294e-18,
+            "maximum": 1.4409695421113136e-17,
+            "limit": 2.0300000000000006e-08
+          }
+        }
+      ],
+      "cross_rank_reference_area": null,
+      "output_field_budget_sha256": "7c6c6d992d30d26d5a02defc0a667cf40ea46fb9b32174c074f60185171549b4"
+    },
+    "A": {
+      "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/c20-128-newpath-20261201T140247Z-KwKexf/pilot-A-724/cold-start/qualification.json",
+      "sha256": "ffba27ff8d37ebed6d6c34113b97b160b7573a829ec418fdca0a3eb70ff1911c"
+    },
+    "B": {
+      "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/c20-128-newpath-20261201T140247Z-KwKexf/pilot-B-725/cold-start/qualification.json",
+      "sha256": "2b3d7dc6253c6d6c7dedf33606b4cddc27b01225c7b7bcb24ffd85218a1facb1"
+    },
+    "solver_seconds_A": 413.39377421699464,
+    "solver_seconds_B": 187.90249446872622,
+    "wall_reduction_percent": 54.54636567165758
+  },
+  "pair_fields_maximum_fraction": 4.839610833649414e-05,
+  "A": {
+    "job": "724",
+    "solve_seconds": 413.39377421699464,
+    "prepare_seconds": 0.06182068772614002,
+    "total_seconds": 413.4555949047208,
+    "solver_rss_peak": 21611999232,
+    "slurm_elapsed": 447,
+    "iteration_count": 1898,
+    "checked_history_columns": 49,
+    "reference_fields_maximum_fraction": 0.002242530047001152
+  },
+  "B": {
+    "job": "725",
+    "solve_seconds": 187.90249446872622,
+    "prepare_seconds": 0.06383232958614826,
+    "total_seconds": 187.96632679831237,
+    "solver_rss_peak": 21243252736,
+    "slurm_elapsed": 252,
+    "iteration_count": 1899,
+    "checked_history_columns": 49,
+    "reference_fields_maximum_fraction": 0.0022387297216706794
+  }
+}

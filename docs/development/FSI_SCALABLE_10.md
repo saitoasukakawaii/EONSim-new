@@ -1,5 +1,7 @@
 # FSI-SCALABLE-10 实现与验收
 
+同一 Release 的 128 核正式对照已通过。727 的三组 AB、BA、AB 中位总时间降幅为 38.5312%，候选和对照都通过完整 20 步物理验收。723 从新配置 721 的检查点完成第一个物理周期。
+
 本阶段从 [main@3d4bceb](https://github.com/saitoasukakawaii/EONSim-new/commit/3d4bceb377fce43540ed81ae0874b6f2fec990ef) 开始。服务器在与 #90 合并提交完全相同的归档 tree 上补入了经哈希核对的合并提交对象。新检出保留了原 Release cache 及其源码路径。
 
 作业 710 在最新 main 的独立 Release 目录通过六项 CTest 及冻结回放的 Python 检查。生产候选 [1304419](https://github.com/saitoasukakawaii/EONSim-new/commit/1304419f35ae7e60286daea567f578ffd2c1879e) 将多重网格转移构建的七项整数 SUM 合并为一次归约。Braess–Sarazin 直接复用已在全域一致的字段总数。回归夹具核对空 owner、字段缺失和转移计数。

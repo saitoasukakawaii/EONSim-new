@@ -76,3 +76,5 @@ using the policy there. Job 707 was a single pilot per layout in one allocation.
 20 步原件仍在同一 `c409-native-20261201T132253Z-uvz8jX` 下。720、721 完整资格的 SHA-256 分别为 `9e32ff883a3c252e37d690423619dab08acd5b9b8d8e617071350e3e0e2bdec5`、`e9077dfec5a09a0ecd199d231a506697ebc93cbe1102accaafcef272278bc880`。对照终态 SHA-256 为 `a45de52e188ed55091d345589e8d515392b31cc5925cbec020a19164bd29141a`。
 
 722 的运行目录为 `candidate-frozen-20261201T134239Z-SuXj85`，摘要 SHA-256 为 `972d36f3a64b223504b78e6ea388ba75c426f1a5cfb03c57ec494e5bb69ecf98`。[两个原方程的摘要](candidate-frozen-722/frozen-summary.json)
+
+128 核 727 原件位于 `c20-128-newpath-20261201T140247Z-KwKexf/formal-727`。正式汇总的 SHA-256 为 `e8e591e25adf36c11081eda6b504c7e50a69bcb2cc40a574129c9f3029a1869b`。原始窗口的输入、输出、日志和绑定校验值见各臂资格收据。32 步终态 723 的 SHA-256 为 `3eaa76abe81a6dfd7e8828505c4538e4bd22c68bf437c4bd493dd960fa953931`。726 的四臂原式与原生比较文件 SHA-256 为 `088849bd54e8a99867efcaceadb326be372a1994db20806ba7aa106f4ce05617`。

@@ -1,0 +1,39 @@
+{
+  "job": "727",
+  "status": "qualified",
+  "warmups_verified": 2,
+  "pairs": [
+    {
+      "round": 1,
+      "order": "AB",
+      "A_total_seconds": 1362.0508421165869,
+      "B_total_seconds": 841.42910140194,
+      "A_peak_rss_bytes": 21805514752,
+      "B_peak_rss_bytes": 21960105984,
+      "solve_reduction_percent": 38.22507511798503,
+      "end_to_end_reduction_percent": 38.22337056857702
+    },
+    {
+      "round": 2,
+      "order": "BA",
+      "A_total_seconds": 1356.2372670834884,
+      "B_total_seconds": 833.6623509246856,
+      "A_peak_rss_bytes": 21809598464,
+      "B_peak_rss_bytes": 21865086976,
+      "solve_reduction_percent": 38.530420593215446,
+      "end_to_end_reduction_percent": 38.53123113793876
+    },
+    {
+      "round": 3,
+      "order": "AB",
+      "A_total_seconds": 1371.209634498693,
+      "B_total_seconds": 838.3695722557604,
+      "A_peak_rss_bytes": 21796270080,
+      "B_peak_rss_bytes": 21945065472,
+      "solve_reduction_percent": 38.864658221142086,
+      "end_to_end_reduction_percent": 38.85912473461697
+    }
+  ],
+  "matched_median_solve_reduction_percent": 38.530420593215446,
+  "matched_median_end_to_end_reduction_percent": 38.53123113793876
+}
