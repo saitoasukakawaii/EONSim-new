@@ -64,6 +64,7 @@ def main():
     cli.add_argument('--alternative-level',type=int)
     cli.add_argument('--solid-rtol',type=float,help='predeclared GMRES relative tolerance on the structure subproblem')
     cli.add_argument('--solid-iterative',action='store_true')
+    cli.add_argument('--solid-near-nullspace',action='store_true',help='attach semantic rigid-body near modes to structural GAMG')
     cli.add_argument('--solid-events',action='store_true',help='collect extraction, numeric update, setup and apply PETSc events')
     cli.add_argument('--solid-block-return',action='store_true')
     choice=cli.add_mutually_exclusive_group()
@@ -71,7 +72,8 @@ def main():
     choice.add_argument('--direct-child',action='store_true')
     args=cli.parse_args()
     alternative=bool(args.lsqr_receipt or args.direct_child)
-    require(not (args.solid_iterative or args.solid_events) or args.solid_block_return,'Solid block required')
+    require(not (args.solid_iterative or args.solid_events or args.solid_near_nullspace) or args.solid_block_return,'Solid block required')
+    require(not args.solid_near_nullspace or args.solid_iterative,'Structural near-nullspace requires iterative GAMG')
     require(not args.solid_block_return or (not alternative and 0 in args.levels),'Solid repair needs a separate fine-level run')
     require(alternative==(args.compare_to is not None)==(args.baseline_sha256 is not None)
             and alternative==(args.alternative_level is not None),'Incomplete diagnostic substitution declaration')
@@ -129,6 +131,8 @@ def main():
             cmd.extend(['-rcr_bulk_monolithic_mg_solid_iterative','true'])
             if args.solid_rtol is not None:
                 cmd.extend(['-rcr_bulk_monolithic_mg_solid_rtol',str(args.solid_rtol)])
+            if args.solid_near_nullspace:
+                cmd.extend(['-rcr_bulk_monolithic_mg_solid_near_nullspace','true'])
         if args.solid_events:
             cmd.extend(['-rcr_bulk_monolithic_mg_profile_levels','true','-log_view',':'+str(out/'solid-events.csv')+':ascii_csv'])
     if alternative:
@@ -140,6 +144,7 @@ def main():
                library=build['archive'],build_receipt=digest(bpath),build_job=build['job'],binary=digest(exe),
                compile=compiled,driver_sha256=digest(Path(__file__)),job=os.environ['SLURM_JOB_ID'],case=args.case,
                affinity=sorted(os.sched_getaffinity(0)),ranks=ranks,threads=threads,levels=args.levels,
+               solid_near_nullspace=args.solid_near_nullspace,
                policy=select('CALIBRATED-v2','fixed-1e-6'),scope='frozen first correction',capture='open')
     try:
         run(out,cmd,row,420,140*2**30,trace_rss=True)
@@ -162,6 +167,11 @@ def main():
                 require(all(v.get('solver')==solver for v in factors),'Unexpected structural block solver')
                 if args.solid_rtol is not None:
                     require(all(float(v['rtol'])==args.solid_rtol for v in factors),'Unexpected actual structural tolerance')
+                if args.solid_iterative:
+                    near_modes=[int(v.get('near_null_modes','0')) for v in factors]
+                    require(all(n>0 for n in near_modes) if args.solid_near_nullspace else all(n==0 for n in near_modes),
+                            'Requested and measured structural near-nullspace mode counts differ')
+                    row['solid_near_null_modes']=near_modes
                 defect,=records(lines[first+1:end],'mg_solid_defect ')
                 require(all(math.isfinite(float(defect[k])) and float(defect[k])>=0 for k in ('rhs','residual')),
                         'Invalid measured block equation')
