@@ -1,0 +1,34 @@
+{
+  "reference_726": {
+    "iterations": 797,
+    "native_success": true,
+    "scaled_initial": 5.13112983784183e-09,
+    "scaled_final": 5.05299292030261e-19,
+    "scaled_relative": 9.847719858961734e-11,
+    "scaled_threshold": 5.13112983784183e-19,
+    "original_rhs_norm": 1.847571856854127e-07,
+    "original_threshold": 1.8475718568541273e-17,
+    "owner_norm": 5.927212893136457e-17,
+    "owner_relative": 3.2081095363883503e-10,
+    "actual_local_copy_norm": 5.926879336335869e-17,
+    "original_owner_pass": false,
+    "eligible_frozen_ms4": false
+  },
+  "tight_rhs": {
+    "iterations": 859,
+    "native_success": true,
+    "scaled_initial": 5.13112983784183e-09,
+    "scaled_final": 1.0125837374113633e-19,
+    "scaled_relative": 1.9734128143544682e-11,
+    "scaled_threshold": 1.026225967568366e-19,
+    "original_rhs_norm": 1.847571856854127e-07,
+    "original_threshold": 1.8475718568541273e-17,
+    "owner_norm": 1.1975589367855872e-17,
+    "owner_relative": 6.481798974924195e-11,
+    "actual_local_copy_norm": 1.1972473452566575e-17,
+    "original_owner_pass": true,
+    "eligible_frozen_ms4": true
+  },
+  "reference": "/home/shuoxing/workspace/fsi-scalable-10-runs/svfsi-ms4-ownercopy-4AeZVI/run-726-pgf8kt6u/rhs",
+  "same_recorded_recurrence_prefix": true
+}

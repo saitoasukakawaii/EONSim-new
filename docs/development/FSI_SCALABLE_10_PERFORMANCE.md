@@ -97,3 +97,14 @@ C409 冻结数字使用一个 64-rank 线性系统。C20 等 128 物理核计时
 ## 同构建 legacy 64×2 物理筛选
 
 732 在新构建 1304419 上复跑 legacy physics/FGMRES 64×2。64 个 MPI rank 分别绑定两个 OpenMP worker，共 128 个不同物理核，BLAS 单线程。20 步均通过，40 次 Newton 校正、6,773 次外层 KSP，最大原式占比为 0.9997448136。五个相位的 11 项物理场及完整历史均通过独立直接法参考 654。单窗 T_prepare 为 0.05889 s，T_job 为 436.18693 s，T_total 为 436.24582 s，进程树峰值 RSS 为 11,505,033,216 B。727 的当前整体耦合 MG 单 rank 候选正式三窗为 833.66 至 841.43 s。两条路径均与同一直接法参考通过物理比较。跨路径正式时比和 legacy 累计 15% 仍待验证。[legacy 单窗收据](../research/data/fsi-scalable-10/c20-legacy-732/legacy-control-summary.json) · [独立核对](../research/data/fsi-scalable-10/c20-legacy-732/independent-check.json)
+
+
+## restart 180 与自适应 PC 的四步对照
+
+735 同一独占分配内四臂均通过首原式 RHS、八次原坐标校正、独立直接法全场、MPI 绑定和资源验收。两 rank GMRES/ASM 的两臂只改外层 restart。从 100 增至 180，外层迭代由 1,898 降至 1,706，降幅 10.1159%。单窗求解由 264.5363 降至 243.5041 s，降幅 7.9506%。下一步使用同一独立参考和配置检查完整 20 步。
+
+单 rank MUMPS 的两臂分别采用每次刷新和现有自适应策略。两臂外层迭代均为 1,898，时间为 254.0282 和 255.0730 s。自适应臂的八次校正均刷新数值 PC，七次记录漂移触发，一次记录时间上下文触发，未执行复用。触发计数可以重叠。单窗数据保留在各臂收据。[单变量与原式独立核对](../research/data/fsi-scalable-10/c409-krylov-pc-735/c409-krylov-pc-independent-735.json)
+
+## 两 rank 粗层 solver family 筛选
+
+741 按 719 Release 的相同 C409 冻结方程和两 rank Telescope 比较。GMRES/ASM 的基线内部使用局部 LU，外层 371 次，reason +2，独立原式 FP64 为 1.8645960e−15。GMRES/Jacobi 用完 500 次外层预算，reason −3，原式 1.2287053e−14，高于 1.9084937e−15。其结构首方向原坐标相对残量 0.0009683 仍低于 0.001。SuperLU_DIST 探针解析到安装的 PETSc 和 SuperLU_DIST，但实际随探针加载的 BLAS 未达到锁定 OpenBLAS 身份，候选未启动。此筛选保留原失配，继续隔离修复链接后的冻结验证。[741 原始候选状态](../research/data/fsi-scalable-10/coarse-families-741/coarse-summary.json)

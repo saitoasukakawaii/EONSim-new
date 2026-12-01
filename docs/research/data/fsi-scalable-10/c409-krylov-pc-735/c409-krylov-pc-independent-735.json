@@ -1,0 +1,202 @@
+{
+  "job": 735,
+  "arms": {
+    "gmres2-r100": {
+      "qualification": {
+        "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/c409-four-krylov-pc.GwnLpVe8/job-735/gmres2-r100/qualification.json",
+        "sha256": "063ddc9edbf5aa0a0bd4163964ceb710bcfee6f4edbfe6836c2ebbd2b9f8e716"
+      },
+      "solve_s": 264.53626804519445,
+      "outer_iterations": 1898,
+      "original_fraction": 0.9996875376082716,
+      "setup_count": 8,
+      "first_rhs": {
+        "rows": 924953,
+        "sha256": "1852f4d4c77d05ae7b7a653023b1ea68b4842b02487d63aa9e309bb166b73195",
+        "archived_sha256": "1852f4d4c77d05ae7b7a653023b1ea68b4842b02487d63aa9e309bb166b73195",
+        "byte_identical": true,
+        "first_logged_correction": {
+          "solve": "1",
+          "norm": "1.8656218525176364e-15",
+          "rhs_norm": "1.9084936833830605e-09",
+          "protocol_hash": "59b169d5707a70285981a6f3f727616aca0974f8f9b23cdaa497935c734f26e8",
+          "step": "1",
+          "newton": "1",
+          "attempt": "1",
+          "pc_attempt": "1",
+          "requested_rtol": "9.9999999999999995e-07",
+          "requested_atol": "9.9999999999999996e-24",
+          "base_rtol": "9.9999999999999995e-07",
+          "forcing": "0",
+          "ksp_reason": "2",
+          "ksp_iterations": "371",
+          "linear_seconds": "48.967136248000003",
+          "nonzero_guess": "0",
+          "roundoff_slack": "0",
+          "limit": "1.9084936833830605e-15",
+          "wide_norm": "1.8656074509376677e-15",
+          "backward_error": "1.3116226606631566e-06"
+        },
+        "frozen_rhs_norm": 1.9084936833830605e-09
+      },
+      "pc": null,
+      "ssh_build": "56dfcf4c991fd33e2c09728dac9f5faa694187f340ec57a91ed8d41271c59e79",
+      "peak_process_tree_rss_bytes": 17405030400,
+      "physical": {
+        "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/c409-four-krylov-pc.GwnLpVe8/job-735/gmres2-r100/cold-start/physical-comparison.json",
+        "sha256": "660459a9728dc629cdd93a0a20dc40c7f80f07a1c433c9da1b341181b4d12e17"
+      }
+    },
+    "gmres2-r180": {
+      "qualification": {
+        "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/c409-four-krylov-pc.GwnLpVe8/job-735/gmres2-r180/qualification.json",
+        "sha256": "79986a94eedb69987b6d17d2734fa2d3b933fecd8a997ce8b7a8250ff692ca58"
+      },
+      "solve_s": 243.50408694148064,
+      "outer_iterations": 1706,
+      "original_fraction": 0.9995809883900819,
+      "setup_count": 8,
+      "first_rhs": {
+        "rows": 924953,
+        "sha256": "1852f4d4c77d05ae7b7a653023b1ea68b4842b02487d63aa9e309bb166b73195",
+        "archived_sha256": "1852f4d4c77d05ae7b7a653023b1ea68b4842b02487d63aa9e309bb166b73195",
+        "byte_identical": true,
+        "first_logged_correction": {
+          "solve": "1",
+          "norm": "1.8894661621240185e-15",
+          "rhs_norm": "1.9084936833830605e-09",
+          "protocol_hash": "59b169d5707a70285981a6f3f727616aca0974f8f9b23cdaa497935c734f26e8",
+          "step": "1",
+          "newton": "1",
+          "attempt": "1",
+          "pc_attempt": "1",
+          "requested_rtol": "9.9999999999999995e-07",
+          "requested_atol": "9.9999999999999996e-24",
+          "base_rtol": "9.9999999999999995e-07",
+          "forcing": "0",
+          "ksp_reason": "2",
+          "ksp_iterations": "333",
+          "linear_seconds": "44.853771266999999",
+          "nonzero_guess": "0",
+          "roundoff_slack": "0",
+          "limit": "1.9084936833830605e-15",
+          "wide_norm": "1.8894520811825447e-15",
+          "backward_error": "1.0809651597249277e-06"
+        },
+        "frozen_rhs_norm": 1.9084936833830605e-09
+      },
+      "pc": null,
+      "ssh_build": "56dfcf4c991fd33e2c09728dac9f5faa694187f340ec57a91ed8d41271c59e79",
+      "peak_process_tree_rss_bytes": 18537578496,
+      "physical": {
+        "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/c409-four-krylov-pc.GwnLpVe8/job-735/gmres2-r180/cold-start/physical-comparison.json",
+        "sha256": "8ddf58eb9f26c0faa0a869d4fee84b88db8a94ad432c88d48723df1307707c91"
+      }
+    },
+    "mumps1-fresh": {
+      "qualification": {
+        "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/c409-four-krylov-pc.GwnLpVe8/job-735/mumps1-fresh/qualification.json",
+        "sha256": "61ed44ba37d4198af76c83501f8f578cb7a881e21ff83de4a0b61cb6a80ceb34"
+      },
+      "solve_s": 254.02821472566575,
+      "outer_iterations": 1898,
+      "original_fraction": 0.9995902101381842,
+      "setup_count": 8,
+      "first_rhs": {
+        "rows": 924953,
+        "sha256": "1852f4d4c77d05ae7b7a653023b1ea68b4842b02487d63aa9e309bb166b73195",
+        "archived_sha256": "1852f4d4c77d05ae7b7a653023b1ea68b4842b02487d63aa9e309bb166b73195",
+        "byte_identical": true,
+        "first_logged_correction": {
+          "solve": "1",
+          "norm": "1.8642934934867509e-15",
+          "rhs_norm": "1.9084936833830605e-09",
+          "protocol_hash": "59b169d5707a70285981a6f3f727616aca0974f8f9b23cdaa497935c734f26e8",
+          "step": "1",
+          "newton": "1",
+          "attempt": "1",
+          "pc_attempt": "1",
+          "requested_rtol": "9.9999999999999995e-07",
+          "requested_atol": "9.9999999999999996e-24",
+          "base_rtol": "9.9999999999999995e-07",
+          "forcing": "0",
+          "ksp_reason": "2",
+          "ksp_iterations": "371",
+          "linear_seconds": "47.029445191999997",
+          "nonzero_guess": "0",
+          "roundoff_slack": "0",
+          "limit": "1.9084936833830605e-15",
+          "wide_norm": "1.8642790421004094e-15",
+          "backward_error": "1.3135689304887757e-06"
+        },
+        "frozen_rhs_norm": 1.9084936833830605e-09
+      },
+      "pc": null,
+      "ssh_build": "56dfcf4c991fd33e2c09728dac9f5faa694187f340ec57a91ed8d41271c59e79",
+      "peak_process_tree_rss_bytes": 17079300096,
+      "physical": {
+        "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/c409-four-krylov-pc.GwnLpVe8/job-735/mumps1-fresh/cold-start/physical-comparison.json",
+        "sha256": "45037916dafe9cea5c9b47a53e98f89c0e799d44ea2c53aa3e848c172afba594"
+      }
+    },
+    "mumps1-reuse": {
+      "qualification": {
+        "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/c409-four-krylov-pc.GwnLpVe8/job-735/mumps1-reuse/qualification.json",
+        "sha256": "91be322a1f4a63526cff30dc4dcafa85dc5ad416e4e36c1506a46a2428d3dafc"
+      },
+      "solve_s": 255.0729967681691,
+      "outer_iterations": 1898,
+      "original_fraction": 0.999590196611236,
+      "setup_count": 8,
+      "first_rhs": {
+        "rows": 924953,
+        "sha256": "1852f4d4c77d05ae7b7a653023b1ea68b4842b02487d63aa9e309bb166b73195",
+        "archived_sha256": "1852f4d4c77d05ae7b7a653023b1ea68b4842b02487d63aa9e309bb166b73195",
+        "byte_identical": true,
+        "first_logged_correction": {
+          "solve": "1",
+          "norm": "1.8641776751770609e-15",
+          "rhs_norm": "1.9084936833830605e-09",
+          "protocol_hash": "59b169d5707a70285981a6f3f727616aca0974f8f9b23cdaa497935c734f26e8",
+          "step": "1",
+          "newton": "1",
+          "attempt": "1",
+          "pc_attempt": "1",
+          "requested_rtol": "9.9999999999999995e-07",
+          "requested_atol": "9.9999999999999996e-24",
+          "base_rtol": "9.9999999999999995e-07",
+          "forcing": "0",
+          "ksp_reason": "2",
+          "ksp_iterations": "371",
+          "linear_seconds": "47.094346543999997",
+          "nonzero_guess": "0",
+          "roundoff_slack": "0",
+          "limit": "1.9084936833830605e-15",
+          "wide_norm": "1.8641633135813166e-15",
+          "backward_error": "1.3137513401253839e-06"
+        },
+        "frozen_rhs_norm": 1.9084936833830605e-09
+      },
+      "pc": {
+        "pc_refreshes": 8,
+        "pc_reuses": 0,
+        "pc_rebuild_retries": 0,
+        "pc_drift_refreshes": 7,
+        "pc_age_refreshes": 0,
+        "pc_iteration_refreshes": 0,
+        "pc_context_refreshes": 1,
+        "pc_monitor_seconds_rank0": 0.027588854999999995
+      },
+      "ssh_build": "56dfcf4c991fd33e2c09728dac9f5faa694187f340ec57a91ed8d41271c59e79",
+      "peak_process_tree_rss_bytes": 17124843520,
+      "physical": {
+        "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/c409-four-krylov-pc.GwnLpVe8/job-735/mumps1-reuse/cold-start/physical-comparison.json",
+        "sha256": "6864dcb1d4872d0d9ecff295fdbb4af2567c22e45220c7d4adbd8e1e7599f646"
+      }
+    }
+  },
+  "restart_iteration_reduction_percent": 10.1159114857745,
+  "restart_solve_reduction_percent": 7.950585097133293,
+  "numerical_pc_solve_reduction_percent": -0.4112858265101201,
+  "scope": "same exclusive allocation, one cold four-step sample per arm"
+}

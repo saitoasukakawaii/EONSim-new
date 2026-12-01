@@ -98,3 +98,13 @@ using the policy there. Job 707 was a single pilot per layout in one allocation.
 - 734 原件位于 `temporal-A.5MewJgeT/temporal-734`。[三档时间步收据](temporal-A-734/temporal-summary.json) · `4efdf0d5521e64883c288da117e889c0fa5dbce6a21108963a936336bbe70d9e`。
 - 空间插值程序在 0.125 s 的三套归档直接解通过复核。流体和固体各有 245 个共同内部参考位置，程序从各自 Tet4 作形函数插值。归档 A/B/C 的 MPI 布局不同，此预检核对方法。固定布局的新求解器数据形成后使用同一程序。[归档探点比较](spatial-probe-preflight/archived-reference-probe-comparison.json) · `355003bbae8a7ccd841cc3f8160076e4d7f47f3a149a626b1a8a5dd2750ed152`。
 - 四套 C409 的 HDF5 分区复核了 170,665 个全局唯一网格 owner 节点。16、32、64、128 rank 的最大 owner 节点数与平均数之比分别为 1.0965、1.1449、1.1989 和 1.2630。[分区原件复算](strong-scaling-preflight/partition-nodal-load.json) · `96c04b228d19181709796c9c0fe76462fad6dbd2a9e2ee6238eeb06a726b6a5d`。
+
+
+## Krylov 四步、粗解筛选和 svFSI 原始装配
+
+| 作业 | node01 阶段运行目录 | 收据 SHA-256 |
+|---:|---|---|
+| 735 | `c409-four-krylov-pc.GwnLpVe8/job-735` | [四臂独立验收](c409-krylov-pc-735/c409-krylov-pc-independent-735.json) · `2893aa297800ca9fbc7a62ad2924ffbde179b61a832ddf08281b844faba7a27f` |
+| 739 | `svfsi-ms4-rhs-tight-739-3avzmbc3` | [原式重算](svfsi-ms4-739-740/ms4-independent-739.json) · `af384052d978a4c6d5ba2736f03a0cca87a8e429257e6c4f4c0dd319bfa3f3f5` |
+| 740 | `svfsi-ms4-authority-740-uqr4dnz_` | [COMMU 加法重算](svfsi-ms4-739-740/commu-740-addition-recheck.json) · `bd9dfd70bbc8fb717a3c6082d5594b2d4053a8aaa785aa0611207eb5036cfca9` |
+| 741 | `c409-coarse-families-retry-730-20261201T185847Z-Y8Okh7` | [粗层家族验证](coarse-families-741/coarse-summary.json) · `70cc095a528c727ba7ede1a48023ef0829c63b7683028dc0bd885d9941599a56` |

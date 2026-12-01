@@ -1,0 +1,30 @@
+{
+  "label": "child-gmres-jacobi",
+  "status": "failed",
+  "errors": [
+    "Original driver exit 1",
+    "Solver tree/scope/convergence: A telescope child solve did not satisfy its original KSP rules or no status was recorded",
+    "Original gates/provenance: Original structural or outer gate failed"
+  ],
+  "driver_exit": 1,
+  "observed_live_rank_bindings": 64,
+  "full_arm_peak_rss_bytes": 14982565888,
+  "minimum_headroom_bytes": 240760688640,
+  "minimum_disk_bytes": 95067172864,
+  "capture": "complete",
+  "capture_failure": null,
+  "outer_reason": -3,
+  "outer_iterations": 500,
+  "structure_modes": [
+    6
+  ],
+  "structure_relative": 0.0009682550483932318,
+  "structure_limit": 0.001,
+  "original_gate_eligible": false,
+  "outer_passed": false,
+  "fp64_norm": 1.2287052714623679e-14,
+  "wide_norm": 1.2287050476213581e-14,
+  "outer_limit": 1.9084936833830605e-15,
+  "rejected_structure": [],
+  "solver_peak_rss_bytes": 14665883648
+}
