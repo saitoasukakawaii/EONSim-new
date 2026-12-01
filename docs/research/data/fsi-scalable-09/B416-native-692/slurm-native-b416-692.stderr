@@ -1,0 +1,40 @@
+Traceback (most recent call last):
+  File "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/B416-native-692/native-b416.py", line 133, in capture
+    result[key] = operation()
+  File "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/B416-native-692/native-b416.py", line 225, in <lambda>
+    capture(result, "launch", lambda: run(folder, command, row, TIME_LIMIT, RSS_LIMIT, trace_rss=True))
+  File "/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/docs/research/data/fsi-scalable-02/paired_tube.py", line 129, in run
+    if process.returncode: raise RuntimeError(f'exit {process.returncode}')
+RuntimeError: exit 1
+Traceback (most recent call last):
+  File "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/B416-native-692/native-b416.py", line 133, in capture
+    result[key] = operation()
+  File "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/B416-native-692/native-b416.py", line 241, in <lambda>
+    capture(result, "linear", lambda: audit_corrections(folder, STEPS, RANKS, policy))
+  File "/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/docs/research/data/fsi-scalable-05/tube_protocol.py", line 175, in audit_corrections
+    options, componentwise = verify_invocation(folder,lines,policy)
+  File "/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/docs/research/data/fsi-scalable-05/tube_protocol.py", line 85, in verify_invocation
+    raise ValueError('Unsuccessful invocation or changed log')
+ValueError: Unsuccessful invocation or changed log
+Traceback (most recent call last):
+  File "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/B416-native-692/native-b416.py", line 133, in capture
+    result[key] = operation()
+  File "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/B416-native-692/native-b416.py", line 242, in <lambda>
+    capture(result, "manifest", lambda: output_manifest(folder, STEPS, RANKS, dt=DT, interval=INTERVAL))
+  File "/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/docs/research/data/fsi-scalable-05/tube_protocol.py", line 369, in output_manifest
+    result['indices'][pvd.name]=digest(pvd)
+  File "/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/docs/research/data/fsi-scalable-02/paired_tube.py", line 37, in digest
+    with path.open('rb') as source:
+  File "/home/shuoxing/miniforge/envs/moose/lib/python3.10/pathlib.py", line 1119, in open
+    return self._accessor.open(self, mode, buffering, encoding, errors,
+FileNotFoundError: [Errno 2] No such file or directory: '/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/B416-native-692/gmres_gamg_baseline/tube.pvd'
+Traceback (most recent call last):
+  File "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/B416-native-692/native-b416.py", line 133, in capture
+    result[key] = operation()
+  File "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/B416-native-692/native-b416.py", line 243, in <lambda>
+    capture(result, "physical", lambda: physical_checks(folder, meshes))
+  File "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/B416-native-692/native-b416.py", line 185, in physical_checks
+    state = physical(folder, "eon", meshes, STEPS, RANKS, write=True, dt=DT, interval=INTERVAL)
+  File "/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/docs/research/data/fsi-scalable-02/paired_tube.py", line 149, in physical
+    raise ValueError('Missing EONSim accepted step or success marker')
+ValueError: Missing EONSim accepted step or success marker

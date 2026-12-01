@@ -1,6 +1,10 @@
 """Static regression checks for the frozen structural near-nullspace A/B driver."""
 import ast
 from pathlib import Path
+import hashlib
+import shutil
+import tempfile
+from unittest.mock import Mock
 
 ROOT = Path(__file__).resolve().parents[1]
 FILES = (
@@ -26,4 +30,40 @@ assert "args.solver!='gmres_gamg' or inner_target_met" in gate
 assert "opts.append('--solid-near-nullspace')" in replay
 assert "['--solid-near-nullspace'] if args.solid_near_nullspace else []" in replay
 
+def test_pinned_replay():
+    def digest(path):
+        return hashlib.sha256(path.read_bytes()).hexdigest()
+
+    compiler = Mock(side_effect=AssertionError("A pinned replay must not compile"))
+    scope = dict(shutil=shutil, digest=digest, build_replay=compiler)
+    tree = ast.parse(capture)
+    selected = {"require", "stage_replay"}
+    tree.body = [node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name in selected]
+    exec(compile(tree, str(FILES[0]), "exec"), scope)
+    with tempfile.TemporaryDirectory() as temporary:
+        root = Path(temporary)
+        binary = root / "replay_c"
+        binary.write_bytes(b"pinned replay")
+        binary.chmod(0o700)
+        expected = digest(binary)
+        build = {"frozen_replay": {"sha256": expected, "compile": [["compile"], ["link"]]}}
+        for name in ("baseline", "near_nullspace"):
+            out = root / name
+            out.mkdir()
+            compiled, actual = scope["stage_replay"](out, root / "libeonsim_core.a", build)
+            assert compiled == build["frozen_replay"]["compile"]
+            assert actual == digest(out / "replay_c") == expected
+        binary.write_bytes(b"changed replay")
+        rejected = root / "rejected"
+        rejected.mkdir()
+        try:
+            scope["stage_replay"](rejected, root / "libeonsim_core.a", build)
+        except ValueError as error:
+            assert str(error) == "Changed pinned replay executable"
+        else:
+            raise AssertionError("Changed replay was accepted")
+    compiler.assert_not_called()
+
+
+test_pinned_replay()
 print("FSI-SCALABLE-09 frozen near-nullspace driver checks passed")

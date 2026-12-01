@@ -1,0 +1,570 @@
+{
+  "events": {
+    "Main Stage/FSIFluidAleJac": {
+      "active_ranks": 32,
+      "max_count": 129320,
+      "max_rank_seconds": 0.812858,
+      "median_rank_seconds": 0.5419309999999999,
+      "max_rank_messages": 0.0,
+      "max_rank_reductions": 0.0
+    },
+    "Main Stage/FSIFluidRes": {
+      "active_ranks": 32,
+      "max_count": 255407,
+      "max_rank_seconds": 0.0888471,
+      "median_rank_seconds": 0.0594682,
+      "max_rank_messages": 0.0,
+      "max_rank_reductions": 0.0
+    },
+    "Main Stage/FSIInsert": {
+      "active_ranks": 32,
+      "max_count": 402101,
+      "max_rank_seconds": 1.24037,
+      "median_rank_seconds": 0.8715155,
+      "max_rank_messages": 0.0,
+      "max_rank_reductions": 0.0
+    },
+    "Main Stage/FSISolidJac": {
+      "active_ranks": 32,
+      "max_count": 98360,
+      "max_rank_seconds": 0.0549152,
+      "median_rank_seconds": 0.02591565,
+      "max_rank_messages": 0.0,
+      "max_rank_reductions": 0.0
+    },
+    "Main Stage/FSISolidRes": {
+      "active_ranks": 32,
+      "max_count": 194261,
+      "max_rank_seconds": 0.0690593,
+      "median_rank_seconds": 0.032141199999999995,
+      "max_rank_messages": 0.0,
+      "max_rank_reductions": 0.0
+    },
+    "Main Stage/FSI_L0_Prolong": {
+      "active_ranks": 32,
+      "max_count": 3877,
+      "max_rank_seconds": 0.231239,
+      "median_rank_seconds": 0.18283,
+      "max_rank_messages": 0.0,
+      "max_rank_reductions": 0.0
+    },
+    "Main Stage/FSI_L0_Restrict": {
+      "active_ranks": 32,
+      "max_count": 3877,
+      "max_rank_seconds": 0.252156,
+      "median_rank_seconds": 0.188329,
+      "max_rank_messages": 0.0,
+      "max_rank_reductions": 0.0
+    },
+    "Main Stage/FSI_L0_Schur": {
+      "active_ranks": 32,
+      "max_count": 7754,
+      "max_rank_seconds": 2.08877,
+      "median_rank_seconds": 1.893205,
+      "max_rank_messages": 511764.0,
+      "max_rank_reductions": 54278.0
+    },
+    "Main Stage/FSI_L0_Smooth": {
+      "active_ranks": 32,
+      "max_count": 7754,
+      "max_rank_seconds": 4.37608,
+      "median_rank_seconds": 4.0937149999999995,
+      "max_rank_messages": 775400.0,
+      "max_rank_reductions": 62032.0
+    },
+    "Main Stage/FSI_L0_SolidApply": {
+      "active_ranks": 32,
+      "max_count": 3877,
+      "max_rank_seconds": 40.5304,
+      "median_rank_seconds": 40.4216,
+      "max_rank_messages": 18319800.0,
+      "max_rank_reductions": 292229.0
+    },
+    "Main Stage/FSI_L0_SolidExtract": {
+      "active_ranks": 32,
+      "max_count": 40,
+      "max_rank_seconds": 0.0346929,
+      "median_rank_seconds": 0.03464105,
+      "max_rank_messages": 2560.0,
+      "max_rank_reductions": 360.0
+    },
+    "Main Stage/FSI_L0_SolidSetup": {
+      "active_ranks": 32,
+      "max_count": 40,
+      "max_rank_seconds": 2.22034,
+      "median_rank_seconds": 2.2201950000000004,
+      "max_rank_messages": 74880.0,
+      "max_rank_reductions": 19000.0
+    },
+    "Main Stage/FSI_L1_Prolong": {
+      "active_ranks": 32,
+      "max_count": 3877,
+      "max_rank_seconds": 0.112605,
+      "median_rank_seconds": 0.0838997,
+      "max_rank_messages": 0.0,
+      "max_rank_reductions": 0.0
+    },
+    "Main Stage/FSI_L1_Restrict": {
+      "active_ranks": 32,
+      "max_count": 3877,
+      "max_rank_seconds": 0.177355,
+      "median_rank_seconds": 0.1182995,
+      "max_rank_messages": 0.0,
+      "max_rank_reductions": 0.0
+    },
+    "Main Stage/FSI_L1_Schur": {
+      "active_ranks": 32,
+      "max_count": 7754,
+      "max_rank_seconds": 1.87448,
+      "median_rank_seconds": 1.66234,
+      "max_rank_messages": 558288.0,
+      "max_rank_reductions": 54278.0
+    },
+    "Main Stage/FSI_L1_Smooth": {
+      "active_ranks": 32,
+      "max_count": 7754,
+      "max_rank_seconds": 3.77195,
+      "median_rank_seconds": 3.1607250000000002,
+      "max_rank_messages": 821924.0,
+      "max_rank_reductions": 62032.0
+    },
+    "Main Stage/FSI_L2_Prolong": {
+      "active_ranks": 32,
+      "max_count": 3877,
+      "max_rank_seconds": 0.0244278,
+      "median_rank_seconds": 0.019193,
+      "max_rank_messages": 0.0,
+      "max_rank_reductions": 0.0
+    },
+    "Main Stage/FSI_L2_Restrict": {
+      "active_ranks": 32,
+      "max_count": 3877,
+      "max_rank_seconds": 0.0614129,
+      "median_rank_seconds": 0.03827755,
+      "max_rank_messages": 0.0,
+      "max_rank_reductions": 0.0
+    },
+    "Main Stage/FSI_L2_Schur": {
+      "active_ranks": 32,
+      "max_count": 7754,
+      "max_rank_seconds": 0.887389,
+      "median_rank_seconds": 0.8107405,
+      "max_rank_messages": 837432.0,
+      "max_rank_reductions": 54278.0
+    },
+    "Main Stage/FSI_L2_Smooth": {
+      "active_ranks": 32,
+      "max_count": 7754,
+      "max_rank_seconds": 1.62783,
+      "median_rank_seconds": 1.32327,
+      "max_rank_messages": 1101070.0,
+      "max_rank_reductions": 62032.0
+    },
+    "Main Stage/FSI_L3_Prolong": {
+      "active_ranks": 32,
+      "max_count": 3877,
+      "max_rank_seconds": 0.0133328,
+      "median_rank_seconds": 0.010328750000000001,
+      "max_rank_messages": 0.0,
+      "max_rank_reductions": 0.0
+    },
+    "Main Stage/FSI_L3_Restrict": {
+      "active_ranks": 32,
+      "max_count": 3877,
+      "max_rank_seconds": 0.0371718,
+      "median_rank_seconds": 0.02344265,
+      "max_rank_messages": 0.0,
+      "max_rank_reductions": 0.0
+    },
+    "Main Stage/FSI_L3_Schur": {
+      "active_ranks": 32,
+      "max_count": 7754,
+      "max_rank_seconds": 0.756566,
+      "median_rank_seconds": 0.7051715000000001,
+      "max_rank_messages": 883956.0,
+      "max_rank_reductions": 54278.0
+    },
+    "Main Stage/FSI_L3_Smooth": {
+      "active_ranks": 32,
+      "max_count": 7754,
+      "max_rank_seconds": 1.08921,
+      "median_rank_seconds": 1.0147050000000002,
+      "max_rank_messages": 1147590.0,
+      "max_rank_reductions": 62032.0
+    },
+    "Main Stage/FSI_L4_Prolong": {
+      "active_ranks": 32,
+      "max_count": 3877,
+      "max_rank_seconds": 0.015047,
+      "median_rank_seconds": 0.01013244,
+      "max_rank_messages": 0.0,
+      "max_rank_reductions": 0.0
+    },
+    "Main Stage/FSI_L4_Restrict": {
+      "active_ranks": 32,
+      "max_count": 3877,
+      "max_rank_seconds": 0.0331133,
+      "median_rank_seconds": 0.02301065,
+      "max_rank_messages": 0.0,
+      "max_rank_reductions": 0.0
+    },
+    "Main Stage/FSI_L4_Schur": {
+      "active_ranks": 32,
+      "max_count": 7754,
+      "max_rank_seconds": 0.704535,
+      "median_rank_seconds": 0.6608905,
+      "max_rank_messages": 883956.0,
+      "max_rank_reductions": 54278.0
+    },
+    "Main Stage/FSI_L4_Smooth": {
+      "active_ranks": 32,
+      "max_count": 7754,
+      "max_rank_seconds": 0.9429,
+      "median_rank_seconds": 0.9215675000000001,
+      "max_rank_messages": 1147590.0,
+      "max_rank_reductions": 62032.0
+    },
+    "Main Stage/FSI_L5_Coarse": {
+      "active_ranks": 32,
+      "max_count": 3877,
+      "max_rank_seconds": 28.6648,
+      "median_rank_seconds": 28.6426,
+      "max_rank_messages": 7061000.0,
+      "max_rank_reductions": 502578.0
+    },
+    "Main Stage/KSPGMRESOrthog": {
+      "active_ranks": 32,
+      "max_count": 460933,
+      "max_rank_seconds": 17.0364,
+      "median_rank_seconds": 8.191815,
+      "max_rank_messages": 0.0,
+      "max_rank_reductions": 602167.0
+    },
+    "Main Stage/KSPSolve": {
+      "active_ranks": 32,
+      "max_count": 80,
+      "max_rank_seconds": 96.0837,
+      "median_rank_seconds": 96.03465,
+      "max_rank_messages": 28700700.0,
+      "max_rank_reductions": 1304340.0
+    },
+    "Main Stage/MatAssemblyBegin": {
+      "active_ranks": 32,
+      "max_count": 13642,
+      "max_rank_seconds": 3.84705,
+      "median_rank_seconds": 2.89321,
+      "max_rank_messages": 9216.0,
+      "max_rank_reductions": 4958.0
+    },
+    "Main Stage/MatAssemblyEnd": {
+      "active_ranks": 32,
+      "max_count": 13642,
+      "max_rank_seconds": 2.25622,
+      "median_rank_seconds": 2.1136150000000002,
+      "max_rank_messages": 123640.0,
+      "max_rank_reductions": 20831.0
+    },
+    "Main Stage/MatMult": {
+      "active_ranks": 32,
+      "max_count": 1874871,
+      "max_rank_seconds": 48.1045,
+      "median_rank_seconds": 42.22005,
+      "max_rank_messages": 21037100.0,
+      "max_rank_reductions": 0.0
+    },
+    "Main Stage/PCApply": {
+      "active_ranks": 32,
+      "max_count": 3877,
+      "max_rank_seconds": 91.8117,
+      "median_rank_seconds": 91.75735,
+      "max_rank_messages": 28638300.0,
+      "max_rank_reductions": 1155290.0
+    },
+    "Main Stage/PCGAMG Gal l00": {
+      "active_ranks": 32,
+      "max_count": 40,
+      "max_rank_seconds": 0.429624,
+      "median_rank_seconds": 0.429504,
+      "max_rank_messages": 5760.0,
+      "max_rank_reductions": 520.0
+    },
+    "Main Stage/PCGAMG Gal l01": {
+      "active_ranks": 32,
+      "max_count": 40,
+      "max_rank_seconds": 0.256875,
+      "median_rank_seconds": 0.25677099999999997,
+      "max_rank_messages": 6120.0,
+      "max_rank_reductions": 520.0
+    },
+    "Main Stage/PCGAMG Gal l02": {
+      "active_ranks": 32,
+      "max_count": 40,
+      "max_rank_seconds": 0.0284257,
+      "median_rank_seconds": 0.028407750000000002,
+      "max_rank_messages": 1080.0,
+      "max_rank_reductions": 520.0
+    },
+    "Main Stage/PCGAMG Opt l00": {
+      "active_ranks": 32,
+      "max_count": 40,
+      "max_rank_seconds": 0.0846961,
+      "median_rank_seconds": 0.0835385,
+      "max_rank_messages": 3360.0,
+      "max_rank_reductions": 440.0
+    },
+    "Main Stage/PCGAMG Opt l01": {
+      "active_ranks": 32,
+      "max_count": 40,
+      "max_rank_seconds": 0.0284554,
+      "median_rank_seconds": 0.028231199999999998,
+      "max_rank_messages": 4400.0,
+      "max_rank_reductions": 440.0
+    },
+    "Main Stage/PCGAMG Opt l02": {
+      "active_ranks": 32,
+      "max_count": 40,
+      "max_rank_seconds": 0.0165655,
+      "median_rank_seconds": 0.01650085,
+      "max_rank_messages": 1360.0,
+      "max_rank_reductions": 440.0
+    },
+    "Main Stage/PCGAMG Squ l00": {
+      "active_ranks": 32,
+      "max_count": 40,
+      "max_rank_seconds": 0.853435,
+      "median_rank_seconds": 0.8509789999999999,
+      "max_rank_messages": 3920.0,
+      "max_rank_reductions": 520.0
+    },
+    "Main Stage/PCSetUp": {
+      "active_ranks": 32,
+      "max_count": 400,
+      "max_rank_seconds": 2.30569,
+      "median_rank_seconds": 2.2712450000000004,
+      "max_rank_messages": 79000.0,
+      "max_rank_reductions": 20000.0
+    },
+    "Main Stage/PCSetUp_GAMG+": {
+      "active_ranks": 32,
+      "max_count": 40,
+      "max_rank_seconds": 2.21934,
+      "median_rank_seconds": 2.218985,
+      "max_rank_messages": 74880.0,
+      "max_rank_reductions": 19000.0
+    },
+    "Main Stage/SNESJacobianEval": {
+      "active_ranks": 32,
+      "max_count": 40,
+      "max_rank_seconds": 29.5682,
+      "median_rank_seconds": 29.5675,
+      "max_rank_messages": 526556.0,
+      "max_rank_reductions": 74871.0
+    },
+    "Main Stage/SNESSolve": {
+      "active_ranks": 32,
+      "max_count": 20,
+      "max_rank_seconds": 124.763,
+      "median_rank_seconds": 124.763,
+      "max_rank_messages": 28946700.0,
+      "max_rank_reductions": 1368120.0
+    },
+    "Main Stage/VecMDot": {
+      "active_ranks": 32,
+      "max_count": 457096,
+      "max_rank_seconds": 14.7735,
+      "median_rank_seconds": 5.75613,
+      "max_rank_messages": 0.0,
+      "max_rank_reductions": 457096.0
+    },
+    "Main Stage/VecNorm": {
+      "active_ranks": 32,
+      "max_count": 513259,
+      "max_rank_seconds": 3.34084,
+      "median_rank_seconds": 2.3967,
+      "max_rank_messages": 0.0,
+      "max_rank_reductions": 513259.0
+    },
+    "Main Stage/VecScatterBegin": {
+      "active_ranks": 32,
+      "max_count": 3526641,
+      "max_rank_seconds": 7.24513,
+      "median_rank_seconds": 4.611115,
+      "max_rank_messages": 28711700.0,
+      "max_rank_reductions": 0.0
+    },
+    "Main Stage/VecScatterEnd": {
+      "active_ranks": 32,
+      "max_count": 3526641,
+      "max_rank_seconds": 57.7455,
+      "median_rank_seconds": 38.0138,
+      "max_rank_messages": 0.0,
+      "max_rank_reductions": 0.0
+    },
+    "Main Stage/summary": {
+      "active_ranks": 32,
+      "max_count": 1,
+      "max_rank_seconds": 126.038,
+      "median_rank_seconds": 126.037,
+      "max_rank_messages": 28961600.0,
+      "max_rank_reductions": 1370750.0
+    }
+  },
+  "native": {
+    "accepted_steps": 20,
+    "per_step_timing_sum": {
+      "solve_seconds": 125.60186567299999,
+      "assembly_seconds": 3.317050913000001,
+      "assembly_finalize_seconds": 1.100815417,
+      "schur_setup_seconds": 0.7299637220000001,
+      "linear_seconds": 94.83285395200002,
+      "ghost_seconds": 0.013457571000000002,
+      "failure_sync_seconds": 1.267950569,
+      "linear_diagnostic_seconds": 0.19169682000000005
+    },
+    "observed_coarse_processes": [
+      16
+    ],
+    "rcr_rank0_step_records": [
+      {
+        "rebuilds": 2,
+        "responses": 2,
+        "setup_reductions": 2,
+        "applications": 205,
+        "apply_reductions": 205
+      },
+      {
+        "rebuilds": 4,
+        "responses": 4,
+        "setup_reductions": 4,
+        "applications": 393,
+        "apply_reductions": 393
+      },
+      {
+        "rebuilds": 6,
+        "responses": 6,
+        "setup_reductions": 6,
+        "applications": 587,
+        "apply_reductions": 587
+      },
+      {
+        "rebuilds": 8,
+        "responses": 8,
+        "setup_reductions": 8,
+        "applications": 780,
+        "apply_reductions": 780
+      },
+      {
+        "rebuilds": 10,
+        "responses": 10,
+        "setup_reductions": 10,
+        "applications": 975,
+        "apply_reductions": 975
+      },
+      {
+        "rebuilds": 12,
+        "responses": 12,
+        "setup_reductions": 12,
+        "applications": 1169,
+        "apply_reductions": 1169
+      },
+      {
+        "rebuilds": 14,
+        "responses": 14,
+        "setup_reductions": 14,
+        "applications": 1362,
+        "apply_reductions": 1362
+      },
+      {
+        "rebuilds": 16,
+        "responses": 16,
+        "setup_reductions": 16,
+        "applications": 1555,
+        "apply_reductions": 1555
+      },
+      {
+        "rebuilds": 18,
+        "responses": 18,
+        "setup_reductions": 18,
+        "applications": 1747,
+        "apply_reductions": 1747
+      },
+      {
+        "rebuilds": 20,
+        "responses": 20,
+        "setup_reductions": 20,
+        "applications": 1931,
+        "apply_reductions": 1931
+      },
+      {
+        "rebuilds": 22,
+        "responses": 22,
+        "setup_reductions": 22,
+        "applications": 2117,
+        "apply_reductions": 2117
+      },
+      {
+        "rebuilds": 24,
+        "responses": 24,
+        "setup_reductions": 24,
+        "applications": 2305,
+        "apply_reductions": 2305
+      },
+      {
+        "rebuilds": 26,
+        "responses": 26,
+        "setup_reductions": 26,
+        "applications": 2496,
+        "apply_reductions": 2496
+      },
+      {
+        "rebuilds": 28,
+        "responses": 28,
+        "setup_reductions": 28,
+        "applications": 2685,
+        "apply_reductions": 2685
+      },
+      {
+        "rebuilds": 30,
+        "responses": 30,
+        "setup_reductions": 30,
+        "applications": 2873,
+        "apply_reductions": 2873
+      },
+      {
+        "rebuilds": 32,
+        "responses": 32,
+        "setup_reductions": 32,
+        "applications": 3062,
+        "apply_reductions": 3062
+      },
+      {
+        "rebuilds": 34,
+        "responses": 34,
+        "setup_reductions": 34,
+        "applications": 3254,
+        "apply_reductions": 3254
+      },
+      {
+        "rebuilds": 36,
+        "responses": 36,
+        "setup_reductions": 36,
+        "applications": 3447,
+        "apply_reductions": 3447
+      },
+      {
+        "rebuilds": 38,
+        "responses": 38,
+        "setup_reductions": 38,
+        "applications": 3643,
+        "apply_reductions": 3643
+      },
+      {
+        "rebuilds": 40,
+        "responses": 40,
+        "setup_reductions": 40,
+        "applications": 3837,
+        "apply_reductions": 3837
+      }
+    ]
+  }
+}

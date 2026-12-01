@@ -1,0 +1,55 @@
+/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/C409-693
+/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/docs/research/data/fsi-scalable-08/block_replay.py: 确定
+/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/docs/research/data/fsi-scalable-07/capture.py: 确定
+/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/docs/research/data/fsi-scalable-08/frozen_gate.py: 确定
+	libpetsc.so.3.23 => /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/lib/libpetsc.so.3.23 (0x00007f6e05973000)
+	libmpi.so.40 => /opt/software/openmpi-4.1.8-gcc-11.5.0/lib/libmpi.so.40 (0x00007f6e039ec000)
+/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/docs/research/data/fsi-scalable-08/block_replay.py: 确定
+/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/docs/research/data/fsi-scalable-07/capture.py: 确定
+/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/docs/research/data/fsi-scalable-08/frozen_gate.py: 确定
+C409_baseline exited 1
+/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/docs/research/data/fsi-scalable-08/block_replay.py: 确定
+/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/docs/research/data/fsi-scalable-07/capture.py: 确定
+/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/docs/research/data/fsi-scalable-08/frozen_gate.py: 确定
+C409_near_nullspace exited 0
+/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/docs/research/data/fsi-scalable-08/block_replay.py: 确定
+/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/docs/research/data/fsi-scalable-07/capture.py: 确定
+/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/docs/research/data/fsi-scalable-08/frozen_gate.py: 确定
+/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/C409-693/pinned-build/build-receipt.json: 确定
+/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/C409-693/pinned-build/libeonsim_core.a: 确定
+/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/C409-693/pinned-build/replay_c: 确定
+{
+  "identities_match": true,
+  "arms": {
+    "C409_baseline": {
+      "wrapper_exit": 1,
+      "capture": "failed",
+      "capture_failure": "exit 1",
+      "gate_eligible": false,
+      "near_null_modes": [
+        0
+      ],
+      "outer": null,
+      "rejected": null
+    },
+    "C409_near_nullspace": {
+      "wrapper_exit": 0,
+      "capture": "complete",
+      "capture_failure": null,
+      "gate_eligible": true,
+      "near_null_modes": [
+        6
+      ],
+      "outer": {
+        "reason": "2",
+        "iterations": "371",
+        "rhs": "1.9084936833830605e-09",
+        "norm": "1.8645920620960959e-15",
+        "rtol": "9.9999999999999995e-07",
+        "atol": "9.9999999999999996e-24"
+      },
+      "rejected": null
+    }
+  },
+  "normalization_errors": {}
+}

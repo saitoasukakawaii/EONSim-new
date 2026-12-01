@@ -1,0 +1,367 @@
+[
+{
+  "directory": "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release",
+  "command": "/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx -DEONSIM_BUILD_TYPE=\\\"Release\\\" -DEONSIM_ELEMENT_SIMD=1 -DMHPC_DEBUG=0 -I/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include -isystem /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/include -isystem /home/shuoxing/software/petsc-3.23.7/include -isystem /home/shuoxing/miniforge/pkgs/yaml-cpp-0.8.0-h59595ed_0/include -O3 -DNDEBUG -Wall -Wextra -Wpedantic -fopenmp -std=c++17 -o CMakeFiles/eonsim_core.dir/src/core/config.cpp.o -c /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/core/config.cpp",
+  "file": "/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/core/config.cpp"
+},
+{
+  "directory": "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release",
+  "command": "/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx -DEONSIM_BUILD_TYPE=\\\"Release\\\" -DEONSIM_ELEMENT_SIMD=1 -DMHPC_DEBUG=0 -I/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include -isystem /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/include -isystem /home/shuoxing/software/petsc-3.23.7/include -isystem /home/shuoxing/miniforge/pkgs/yaml-cpp-0.8.0-h59595ed_0/include -O3 -DNDEBUG -Wall -Wextra -Wpedantic -fopenmp -std=c++17 -o CMakeFiles/eonsim_core.dir/src/mesh/gmsh.cpp.o -c /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/mesh/gmsh.cpp",
+  "file": "/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/mesh/gmsh.cpp"
+},
+{
+  "directory": "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release",
+  "command": "/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx -DEONSIM_BUILD_TYPE=\\\"Release\\\" -DEONSIM_ELEMENT_SIMD=1 -DMHPC_DEBUG=0 -I/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include -isystem /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/include -isystem /home/shuoxing/software/petsc-3.23.7/include -isystem /home/shuoxing/miniforge/pkgs/yaml-cpp-0.8.0-h59595ed_0/include -O3 -DNDEBUG -Wall -Wextra -Wpedantic -fopenmp -std=c++17 -o CMakeFiles/eonsim_core.dir/src/mesh/mesh_import.cpp.o -c /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/mesh/mesh_import.cpp",
+  "file": "/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/mesh/mesh_import.cpp"
+},
+{
+  "directory": "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release",
+  "command": "/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx -DEONSIM_BUILD_TYPE=\\\"Release\\\" -DEONSIM_ELEMENT_SIMD=1 -DMHPC_DEBUG=0 -I/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include -isystem /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/include -isystem /home/shuoxing/software/petsc-3.23.7/include -isystem /home/shuoxing/miniforge/pkgs/yaml-cpp-0.8.0-h59595ed_0/include -O3 -DNDEBUG -Wall -Wextra -Wpedantic -fopenmp -std=c++17 -o CMakeFiles/eonsim_core.dir/src/mesh/fsi_domains.cpp.o -c /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/mesh/fsi_domains.cpp",
+  "file": "/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/mesh/fsi_domains.cpp"
+},
+{
+  "directory": "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release",
+  "command": "/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx -DEONSIM_BUILD_TYPE=\\\"Release\\\" -DEONSIM_ELEMENT_SIMD=1 -DMHPC_DEBUG=0 -I/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include -isystem /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/include -isystem /home/shuoxing/software/petsc-3.23.7/include -isystem /home/shuoxing/miniforge/pkgs/yaml-cpp-0.8.0-h59595ed_0/include -O3 -DNDEBUG -Wall -Wextra -Wpedantic -fopenmp -std=c++17 -o CMakeFiles/eonsim_core.dir/src/mesh/partition.cpp.o -c /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/mesh/partition.cpp",
+  "file": "/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/mesh/partition.cpp"
+},
+{
+  "directory": "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release",
+  "command": "/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx -DEONSIM_BUILD_TYPE=\\\"Release\\\" -DEONSIM_ELEMENT_SIMD=1 -DMHPC_DEBUG=0 -I/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include -isystem /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/include -isystem /home/shuoxing/software/petsc-3.23.7/include -isystem /home/shuoxing/miniforge/pkgs/yaml-cpp-0.8.0-h59595ed_0/include -O3 -DNDEBUG -Wall -Wextra -Wpedantic -fopenmp -std=c++17 -o CMakeFiles/eonsim_core.dir/src/fem/scalar_p2_space.cpp.o -c /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/fem/scalar_p2_space.cpp",
+  "file": "/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/fem/scalar_p2_space.cpp"
+},
+{
+  "directory": "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release",
+  "command": "/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx -DEONSIM_BUILD_TYPE=\\\"Release\\\" -DEONSIM_ELEMENT_SIMD=1 -DMHPC_DEBUG=0 -I/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include -isystem /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/include -isystem /home/shuoxing/software/petsc-3.23.7/include -isystem /home/shuoxing/miniforge/pkgs/yaml-cpp-0.8.0-h59595ed_0/include -O3 -DNDEBUG -Wall -Wextra -Wpedantic -fopenmp -std=c++17 -o CMakeFiles/eonsim_core.dir/src/fem/tet4.cpp.o -c /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/fem/tet4.cpp",
+  "file": "/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/fem/tet4.cpp"
+},
+{
+  "directory": "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release",
+  "command": "/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx -DEONSIM_BUILD_TYPE=\\\"Release\\\" -DEONSIM_ELEMENT_SIMD=1 -DMHPC_DEBUG=0 -I/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include -isystem /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/include -isystem /home/shuoxing/software/petsc-3.23.7/include -isystem /home/shuoxing/miniforge/pkgs/yaml-cpp-0.8.0-h59595ed_0/include -O3 -DNDEBUG -Wall -Wextra -Wpedantic -fopenmp -std=c++17 -o CMakeFiles/eonsim_core.dir/src/fem/boundary_geometry.cpp.o -c /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/fem/boundary_geometry.cpp",
+  "file": "/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/fem/boundary_geometry.cpp"
+},
+{
+  "directory": "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release",
+  "command": "/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx -DEONSIM_BUILD_TYPE=\\\"Release\\\" -DEONSIM_ELEMENT_SIMD=1 -DMHPC_DEBUG=0 -I/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include -isystem /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/include -isystem /home/shuoxing/software/petsc-3.23.7/include -isystem /home/shuoxing/miniforge/pkgs/yaml-cpp-0.8.0-h59595ed_0/include -O3 -DNDEBUG -Wall -Wextra -Wpedantic -fopenmp -std=c++17 -o CMakeFiles/eonsim_core.dir/src/fem/field_layout.cpp.o -c /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/fem/field_layout.cpp",
+  "file": "/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/fem/field_layout.cpp"
+},
+{
+  "directory": "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release",
+  "command": "/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx -DEONSIM_BUILD_TYPE=\\\"Release\\\" -DEONSIM_ELEMENT_SIMD=1 -DMHPC_DEBUG=0 -I/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include -isystem /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/include -isystem /home/shuoxing/software/petsc-3.23.7/include -isystem /home/shuoxing/miniforge/pkgs/yaml-cpp-0.8.0-h59595ed_0/include -O3 -DNDEBUG -Wall -Wextra -Wpedantic -fopenmp -std=c++17 -o CMakeFiles/eonsim_core.dir/src/algebra/linear_system.cpp.o -c /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/algebra/linear_system.cpp",
+  "file": "/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/algebra/linear_system.cpp"
+},
+{
+  "directory": "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release",
+  "command": "/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx -DEONSIM_BUILD_TYPE=\\\"Release\\\" -DEONSIM_ELEMENT_SIMD=1 -DMHPC_DEBUG=0 -I/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include -isystem /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/include -isystem /home/shuoxing/software/petsc-3.23.7/include -isystem /home/shuoxing/miniforge/pkgs/yaml-cpp-0.8.0-h59595ed_0/include -O3 -DNDEBUG -Wall -Wextra -Wpedantic -fopenmp -std=c++17 -o CMakeFiles/eonsim_core.dir/src/algebra/nonlinear_system.cpp.o -c /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/algebra/nonlinear_system.cpp",
+  "file": "/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/algebra/nonlinear_system.cpp"
+},
+{
+  "directory": "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release",
+  "command": "/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx -DEONSIM_BUILD_TYPE=\\\"Release\\\" -DEONSIM_ELEMENT_SIMD=1 -DMHPC_DEBUG=0 -I/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include -isystem /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/include -isystem /home/shuoxing/software/petsc-3.23.7/include -isystem /home/shuoxing/miniforge/pkgs/yaml-cpp-0.8.0-h59595ed_0/include -O3 -DNDEBUG -Wall -Wextra -Wpedantic -fopenmp -std=c++17 -o CMakeFiles/eonsim_core.dir/src/algebra/schur_solver.cpp.o -c /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/algebra/schur_solver.cpp",
+  "file": "/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/algebra/schur_solver.cpp"
+},
+{
+  "directory": "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release",
+  "command": "/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx -DEONSIM_BUILD_TYPE=\\\"Release\\\" -DEONSIM_ELEMENT_SIMD=1 -DMHPC_DEBUG=0 -I/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include -isystem /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/include -isystem /home/shuoxing/software/petsc-3.23.7/include -isystem /home/shuoxing/miniforge/pkgs/yaml-cpp-0.8.0-h59595ed_0/include -O3 -DNDEBUG -Wall -Wextra -Wpedantic -fopenmp -std=c++17 -o CMakeFiles/eonsim_core.dir/src/algebra/pc_plan.cpp.o -c /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/algebra/pc_plan.cpp",
+  "file": "/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/algebra/pc_plan.cpp"
+},
+{
+  "directory": "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release",
+  "command": "/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx -DEONSIM_BUILD_TYPE=\\\"Release\\\" -DEONSIM_ELEMENT_SIMD=1 -DMHPC_DEBUG=0 -I/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include -isystem /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/include -isystem /home/shuoxing/software/petsc-3.23.7/include -isystem /home/shuoxing/miniforge/pkgs/yaml-cpp-0.8.0-h59595ed_0/include -O3 -DNDEBUG -Wall -Wextra -Wpedantic -fopenmp -std=c++17 -o CMakeFiles/eonsim_core.dir/src/algebra/rcr_port_pc.cpp.o -c /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/algebra/rcr_port_pc.cpp",
+  "file": "/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/algebra/rcr_port_pc.cpp"
+},
+{
+  "directory": "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release",
+  "command": "/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx -DEONSIM_BUILD_TYPE=\\\"Release\\\" -DEONSIM_ELEMENT_SIMD=1 -DMHPC_DEBUG=0 -I/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include -isystem /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/include -isystem /home/shuoxing/software/petsc-3.23.7/include -isystem /home/shuoxing/miniforge/pkgs/yaml-cpp-0.8.0-h59595ed_0/include -O3 -DNDEBUG -Wall -Wextra -Wpedantic -fopenmp -std=c++17 -o CMakeFiles/eonsim_core.dir/src/algebra/coupled_velocity_pc.cpp.o -c /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/algebra/coupled_velocity_pc.cpp",
+  "file": "/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/algebra/coupled_velocity_pc.cpp"
+},
+{
+  "directory": "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release",
+  "command": "/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx -DEONSIM_BUILD_TYPE=\\\"Release\\\" -DEONSIM_ELEMENT_SIMD=1 -DMHPC_DEBUG=0 -I/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include -isystem /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/include -isystem /home/shuoxing/software/petsc-3.23.7/include -isystem /home/shuoxing/miniforge/pkgs/yaml-cpp-0.8.0-h59595ed_0/include -O3 -DNDEBUG -Wall -Wextra -Wpedantic -fopenmp -std=c++17 -o CMakeFiles/eonsim_core.dir/src/algebra/pressure_schur_pc.cpp.o -c /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/algebra/pressure_schur_pc.cpp",
+  "file": "/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/algebra/pressure_schur_pc.cpp"
+},
+{
+  "directory": "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release",
+  "command": "/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx -DEONSIM_BUILD_TYPE=\\\"Release\\\" -DEONSIM_ELEMENT_SIMD=1 -DMHPC_DEBUG=0 -I/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include -isystem /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/include -isystem /home/shuoxing/software/petsc-3.23.7/include -isystem /home/shuoxing/miniforge/pkgs/yaml-cpp-0.8.0-h59595ed_0/include -O3 -DNDEBUG -Wall -Wextra -Wpedantic -fopenmp -std=c++17 -o CMakeFiles/eonsim_core.dir/src/algebra/interface_patch_pc.cpp.o -c /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/algebra/interface_patch_pc.cpp",
+  "file": "/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/algebra/interface_patch_pc.cpp"
+},
+{
+  "directory": "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release",
+  "command": "/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx -DEONSIM_BUILD_TYPE=\\\"Release\\\" -DEONSIM_ELEMENT_SIMD=1 -DMHPC_DEBUG=0 -I/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include -isystem /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/include -isystem /home/shuoxing/software/petsc-3.23.7/include -isystem /home/shuoxing/miniforge/pkgs/yaml-cpp-0.8.0-h59595ed_0/include -O3 -DNDEBUG -Wall -Wextra -Wpedantic -fopenmp -std=c++17 -o CMakeFiles/eonsim_core.dir/src/algebra/monolithic_fsi_mg.cpp.o -c /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/algebra/monolithic_fsi_mg.cpp",
+  "file": "/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/algebra/monolithic_fsi_mg.cpp"
+},
+{
+  "directory": "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release",
+  "command": "/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx -DEONSIM_BUILD_TYPE=\\\"Release\\\" -DEONSIM_ELEMENT_SIMD=1 -DMHPC_DEBUG=0 -I/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include -isystem /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/include -isystem /home/shuoxing/software/petsc-3.23.7/include -isystem /home/shuoxing/miniforge/pkgs/yaml-cpp-0.8.0-h59595ed_0/include -O3 -DNDEBUG -Wall -Wextra -Wpedantic -fopenmp -std=c++17 -o CMakeFiles/eonsim_core.dir/src/algebra/distributed_mg_layout.cpp.o -c /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/algebra/distributed_mg_layout.cpp",
+  "file": "/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/algebra/distributed_mg_layout.cpp"
+},
+{
+  "directory": "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release",
+  "command": "/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx -DEONSIM_BUILD_TYPE=\\\"Release\\\" -DEONSIM_ELEMENT_SIMD=1 -DMHPC_DEBUG=0 -I/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include -isystem /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/include -isystem /home/shuoxing/software/petsc-3.23.7/include -isystem /home/shuoxing/miniforge/pkgs/yaml-cpp-0.8.0-h59595ed_0/include -O3 -DNDEBUG -Wall -Wextra -Wpedantic -fopenmp -std=c++17 -o CMakeFiles/eonsim_core.dir/src/algebra/deflated_fgmres.cpp.o -c /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/algebra/deflated_fgmres.cpp",
+  "file": "/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/algebra/deflated_fgmres.cpp"
+},
+{
+  "directory": "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release",
+  "command": "/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx -DEONSIM_BUILD_TYPE=\\\"Release\\\" -DEONSIM_ELEMENT_SIMD=1 -DMHPC_DEBUG=0 -I/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include -isystem /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/include -isystem /home/shuoxing/software/petsc-3.23.7/include -isystem /home/shuoxing/miniforge/pkgs/yaml-cpp-0.8.0-h59595ed_0/include -O3 -DNDEBUG -Wall -Wextra -Wpedantic -fopenmp -std=c++17 -o CMakeFiles/eonsim_core.dir/src/algebra/fsi_level_smoother.cpp.o -c /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/algebra/fsi_level_smoother.cpp",
+  "file": "/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/algebra/fsi_level_smoother.cpp"
+},
+{
+  "directory": "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release",
+  "command": "/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx -DEONSIM_BUILD_TYPE=\\\"Release\\\" -DEONSIM_ELEMENT_SIMD=1 -DMHPC_DEBUG=0 -I/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include -isystem /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/include -isystem /home/shuoxing/software/petsc-3.23.7/include -isystem /home/shuoxing/miniforge/pkgs/yaml-cpp-0.8.0-h59595ed_0/include -O3 -DNDEBUG -Wall -Wextra -Wpedantic -fopenmp -std=c++17 -o CMakeFiles/eonsim_core.dir/src/physics/fsi_pressure_operators.cpp.o -c /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/physics/fsi_pressure_operators.cpp",
+  "file": "/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/physics/fsi_pressure_operators.cpp"
+},
+{
+  "directory": "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release",
+  "command": "/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx -DEONSIM_BUILD_TYPE=\\\"Release\\\" -DEONSIM_ELEMENT_SIMD=1 -DMHPC_DEBUG=0 -I/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include -isystem /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/include -isystem /home/shuoxing/software/petsc-3.23.7/include -isystem /home/shuoxing/miniforge/pkgs/yaml-cpp-0.8.0-h59595ed_0/include -O3 -DNDEBUG -Wall -Wextra -Wpedantic -fopenmp -std=c++17 -o CMakeFiles/eonsim_core.dir/src/physics/fluid_element.cpp.o -c /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/physics/fluid_element.cpp",
+  "file": "/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/physics/fluid_element.cpp"
+},
+{
+  "directory": "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release",
+  "command": "/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx -DEONSIM_BUILD_TYPE=\\\"Release\\\" -DEONSIM_ELEMENT_SIMD=1 -DMHPC_DEBUG=0 -I/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include -isystem /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/include -isystem /home/shuoxing/software/petsc-3.23.7/include -isystem /home/shuoxing/miniforge/pkgs/yaml-cpp-0.8.0-h59595ed_0/include -O3 -DNDEBUG -Wall -Wextra -Wpedantic -fopenmp -std=c++17 -o CMakeFiles/eonsim_core.dir/src/fem/reduced_layout.cpp.o -c /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/fem/reduced_layout.cpp",
+  "file": "/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/fem/reduced_layout.cpp"
+},
+{
+  "directory": "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release",
+  "command": "/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx -DEONSIM_BUILD_TYPE=\\\"Release\\\" -DEONSIM_ELEMENT_SIMD=1 -DMHPC_DEBUG=0 -I/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include -isystem /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/include -isystem /home/shuoxing/software/petsc-3.23.7/include -isystem /home/shuoxing/miniforge/pkgs/yaml-cpp-0.8.0-h59595ed_0/include -O3 -DNDEBUG -Wall -Wextra -Wpedantic -fopenmp -std=c++17 -o CMakeFiles/eonsim_core.dir/src/physics/fsi_diagnostics.cpp.o -c /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/physics/fsi_diagnostics.cpp",
+  "file": "/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/physics/fsi_diagnostics.cpp"
+},
+{
+  "directory": "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release",
+  "command": "/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx -DEONSIM_BUILD_TYPE=\\\"Release\\\" -DEONSIM_ELEMENT_SIMD=1 -DMHPC_DEBUG=0 -I/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include -isystem /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/include -isystem /home/shuoxing/software/petsc-3.23.7/include -isystem /home/shuoxing/miniforge/pkgs/yaml-cpp-0.8.0-h59595ed_0/include -O3 -DNDEBUG -Wall -Wextra -Wpedantic -fopenmp -std=c++17 -o CMakeFiles/eonsim_core.dir/src/physics/fsi.cpp.o -c /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/physics/fsi.cpp",
+  "file": "/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/physics/fsi.cpp"
+},
+{
+  "directory": "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release",
+  "command": "/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx -DEONSIM_BUILD_TYPE=\\\"Release\\\" -DEONSIM_ELEMENT_SIMD=1 -DMHPC_DEBUG=0 -I/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include -isystem /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/include -isystem /home/shuoxing/software/petsc-3.23.7/include -isystem /home/shuoxing/miniforge/pkgs/yaml-cpp-0.8.0-h59595ed_0/include -O3 -DNDEBUG -Wall -Wextra -Wpedantic -fopenmp -std=c++17 -o CMakeFiles/eonsim_core.dir/src/physics/fsi_element.cpp.o -c /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/physics/fsi_element.cpp",
+  "file": "/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/physics/fsi_element.cpp"
+},
+{
+  "directory": "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release",
+  "command": "/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx -DEONSIM_BUILD_TYPE=\\\"Release\\\" -DEONSIM_ELEMENT_SIMD=1 -DMHPC_DEBUG=0 -I/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include -isystem /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/include -isystem /home/shuoxing/software/petsc-3.23.7/include -isystem /home/shuoxing/miniforge/pkgs/yaml-cpp-0.8.0-h59595ed_0/include -O3 -DNDEBUG -Wall -Wextra -Wpedantic -fopenmp -std=c++17 -o CMakeFiles/eonsim_core.dir/src/physics/motion.cpp.o -c /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/physics/motion.cpp",
+  "file": "/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/physics/motion.cpp"
+},
+{
+  "directory": "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release",
+  "command": "/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx -DEONSIM_BUILD_TYPE=\\\"Release\\\" -DEONSIM_ELEMENT_SIMD=1 -DMHPC_DEBUG=0 -I/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include -isystem /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/include -isystem /home/shuoxing/software/petsc-3.23.7/include -isystem /home/shuoxing/miniforge/pkgs/yaml-cpp-0.8.0-h59595ed_0/include -O3 -DNDEBUG -Wall -Wextra -Wpedantic -fopenmp -std=c++17 -o CMakeFiles/eonsim_core.dir/src/physics/ale.cpp.o -c /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/physics/ale.cpp",
+  "file": "/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/physics/ale.cpp"
+},
+{
+  "directory": "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release",
+  "command": "/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx -DEONSIM_BUILD_TYPE=\\\"Release\\\" -DEONSIM_ELEMENT_SIMD=1 -DMHPC_DEBUG=0 -I/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include -isystem /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/include -isystem /home/shuoxing/software/petsc-3.23.7/include -isystem /home/shuoxing/miniforge/pkgs/yaml-cpp-0.8.0-h59595ed_0/include -O3 -DNDEBUG -Wall -Wextra -Wpedantic -fopenmp -std=c++17 -o CMakeFiles/eonsim_core.dir/src/physics/solid.cpp.o -c /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/physics/solid.cpp",
+  "file": "/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/physics/solid.cpp"
+},
+{
+  "directory": "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release",
+  "command": "/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx -DEONSIM_BUILD_TYPE=\\\"Release\\\" -DEONSIM_ELEMENT_SIMD=1 -DMHPC_DEBUG=0 -I/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include -isystem /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/include -isystem /home/shuoxing/software/petsc-3.23.7/include -isystem /home/shuoxing/miniforge/pkgs/yaml-cpp-0.8.0-h59595ed_0/include -O3 -DNDEBUG -Wall -Wextra -Wpedantic -fopenmp -std=c++17 -o CMakeFiles/eonsim_core.dir/src/physics/hyperelastic.cpp.o -c /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/physics/hyperelastic.cpp",
+  "file": "/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/physics/hyperelastic.cpp"
+},
+{
+  "directory": "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release",
+  "command": "/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx -DEONSIM_BUILD_TYPE=\\\"Release\\\" -DEONSIM_ELEMENT_SIMD=1 -DMHPC_DEBUG=0 -I/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include -isystem /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/include -isystem /home/shuoxing/software/petsc-3.23.7/include -isystem /home/shuoxing/miniforge/pkgs/yaml-cpp-0.8.0-h59595ed_0/include -O3 -DNDEBUG -Wall -Wextra -Wpedantic -fopenmp -std=c++17 -o CMakeFiles/eonsim_core.dir/src/physics/solid_element.cpp.o -c /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/physics/solid_element.cpp",
+  "file": "/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/physics/solid_element.cpp"
+},
+{
+  "directory": "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release",
+  "command": "/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx -DEONSIM_BUILD_TYPE=\\\"Release\\\" -DEONSIM_ELEMENT_SIMD=1 -DMHPC_DEBUG=0 -I/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include -isystem /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/include -isystem /home/shuoxing/software/petsc-3.23.7/include -isystem /home/shuoxing/miniforge/pkgs/yaml-cpp-0.8.0-h59595ed_0/include -O3 -DNDEBUG -Wall -Wextra -Wpedantic -fopenmp -std=c++17 -o CMakeFiles/eonsim_core.dir/src/physics/fluid.cpp.o -c /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/physics/fluid.cpp",
+  "file": "/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/physics/fluid.cpp"
+},
+{
+  "directory": "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release",
+  "command": "/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx -DEONSIM_BUILD_TYPE=\\\"Release\\\" -DEONSIM_ELEMENT_SIMD=1 -DMHPC_DEBUG=0 -I/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include -isystem /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/include -isystem /home/shuoxing/software/petsc-3.23.7/include -isystem /home/shuoxing/miniforge/pkgs/yaml-cpp-0.8.0-h59595ed_0/include -O3 -DNDEBUG -Wall -Wextra -Wpedantic -fopenmp -std=c++17 -o CMakeFiles/eonsim_core.dir/src/physics/fluid_boundary.cpp.o -c /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/physics/fluid_boundary.cpp",
+  "file": "/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/physics/fluid_boundary.cpp"
+},
+{
+  "directory": "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release",
+  "command": "/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx -DEONSIM_BUILD_TYPE=\\\"Release\\\" -DEONSIM_ELEMENT_SIMD=1 -DMHPC_DEBUG=0 -I/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include -isystem /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/include -isystem /home/shuoxing/software/petsc-3.23.7/include -isystem /home/shuoxing/miniforge/pkgs/yaml-cpp-0.8.0-h59595ed_0/include -O3 -DNDEBUG -Wall -Wextra -Wpedantic -fopenmp -std=c++17 -o CMakeFiles/eonsim_core.dir/src/physics/poisson.cpp.o -c /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/physics/poisson.cpp",
+  "file": "/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/physics/poisson.cpp"
+},
+{
+  "directory": "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release",
+  "command": "/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx -DEONSIM_BUILD_TYPE=\\\"Release\\\" -DEONSIM_ELEMENT_SIMD=1 -DMHPC_DEBUG=0 -I/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include -isystem /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/include -isystem /home/shuoxing/software/petsc-3.23.7/include -isystem /home/shuoxing/miniforge/pkgs/yaml-cpp-0.8.0-h59595ed_0/include -O3 -DNDEBUG -Wall -Wextra -Wpedantic -fopenmp -std=c++17 -o CMakeFiles/eonsim_core.dir/src/physics/scalar_p2.cpp.o -c /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/physics/scalar_p2.cpp",
+  "file": "/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/physics/scalar_p2.cpp"
+},
+{
+  "directory": "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release",
+  "command": "/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx -DEONSIM_BUILD_TYPE=\\\"Release\\\" -DEONSIM_ELEMENT_SIMD=1 -DMHPC_DEBUG=0 -I/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include -isystem /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/include -isystem /home/shuoxing/software/petsc-3.23.7/include -isystem /home/shuoxing/miniforge/pkgs/yaml-cpp-0.8.0-h59595ed_0/include -O3 -DNDEBUG -Wall -Wextra -Wpedantic -fopenmp -std=c++17 -o CMakeFiles/eonsim_core.dir/src/physics/scalar2d.cpp.o -c /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/physics/scalar2d.cpp",
+  "file": "/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/physics/scalar2d.cpp"
+},
+{
+  "directory": "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release",
+  "command": "/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx -DEONSIM_BUILD_TYPE=\\\"Release\\\" -DEONSIM_ELEMENT_SIMD=1 -DMHPC_DEBUG=0 -I/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include -isystem /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/include -isystem /home/shuoxing/software/petsc-3.23.7/include -isystem /home/shuoxing/miniforge/pkgs/yaml-cpp-0.8.0-h59595ed_0/include -O3 -DNDEBUG -Wall -Wextra -Wpedantic -fopenmp -std=c++17 -o CMakeFiles/eonsim_core.dir/src/io/checkpoint.cpp.o -c /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/io/checkpoint.cpp",
+  "file": "/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/io/checkpoint.cpp"
+},
+{
+  "directory": "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release",
+  "command": "/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx -DEONSIM_BUILD_TYPE=\\\"Release\\\" -DEONSIM_ELEMENT_SIMD=1 -DMHPC_DEBUG=0 -I/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include -isystem /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/include -isystem /home/shuoxing/software/petsc-3.23.7/include -isystem /home/shuoxing/miniforge/pkgs/yaml-cpp-0.8.0-h59595ed_0/include -O3 -DNDEBUG -Wall -Wextra -Wpedantic -fopenmp -std=c++17 -o CMakeFiles/eonsim_core.dir/src/io/vtu.cpp.o -c /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/io/vtu.cpp",
+  "file": "/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/io/vtu.cpp"
+},
+{
+  "directory": "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release",
+  "command": "/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx -DEONSIM_BUILD_TYPE=\\\"Release\\\" -DEONSIM_ELEMENT_SIMD=1 -DMHPC_DEBUG=0 -I/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include -isystem /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/include -isystem /home/shuoxing/software/petsc-3.23.7/include -isystem /home/shuoxing/miniforge/pkgs/yaml-cpp-0.8.0-h59595ed_0/include -O3 -DNDEBUG -Wall -Wextra -Wpedantic -fopenmp -std=c++17 -o CMakeFiles/eonsim_core.dir/src/io/parallel_hdf5.cpp.o -c /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/io/parallel_hdf5.cpp",
+  "file": "/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/io/parallel_hdf5.cpp"
+},
+{
+  "directory": "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release",
+  "command": "/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx -DEONSIM_BUILD_TYPE=\\\"Release\\\" -DEONSIM_ELEMENT_SIMD=1 -DMHPC_DEBUG=0 -I/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include -isystem /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/include -isystem /home/shuoxing/software/petsc-3.23.7/include -O3 -DNDEBUG -Wall -Wextra -Wpedantic -fopenmp -std=c++17 -o CMakeFiles/eonsim.dir/src/main.cpp.o -c /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/main.cpp",
+  "file": "/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/main.cpp"
+},
+{
+  "directory": "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release",
+  "command": "/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx -DEONSIM_BUILD_TYPE=\\\"Release\\\" -DEONSIM_ELEMENT_SIMD=1 -DMHPC_DEBUG=0 -I/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include -isystem /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/include -isystem /home/shuoxing/software/petsc-3.23.7/include -O3 -DNDEBUG -fopenmp -std=c++17 -o CMakeFiles/verify_pc_plan.dir/tests/verify_pc_plan.cpp.o -c /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/tests/verify_pc_plan.cpp",
+  "file": "/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/tests/verify_pc_plan.cpp"
+},
+{
+  "directory": "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release",
+  "command": "/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx -DEONSIM_BUILD_TYPE=\\\"Release\\\" -DEONSIM_ELEMENT_SIMD=1 -DMHPC_DEBUG=0 -I/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include -isystem /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/include -isystem /home/shuoxing/software/petsc-3.23.7/include -O3 -DNDEBUG -fopenmp -std=c++17 -o CMakeFiles/verify_pressure_schur.dir/tests/verify_pressure_schur.cpp.o -c /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/tests/verify_pressure_schur.cpp",
+  "file": "/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/tests/verify_pressure_schur.cpp"
+},
+{
+  "directory": "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release",
+  "command": "/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx -DEONSIM_BUILD_TYPE=\\\"Release\\\" -DEONSIM_ELEMENT_SIMD=1 -DMHPC_DEBUG=0 -I/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include -isystem /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/include -isystem /home/shuoxing/software/petsc-3.23.7/include -O3 -DNDEBUG -fopenmp -std=c++17 -o CMakeFiles/verify_interface_patch.dir/tests/verify_interface_patch.cpp.o -c /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/tests/verify_interface_patch.cpp",
+  "file": "/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/tests/verify_interface_patch.cpp"
+},
+{
+  "directory": "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release",
+  "command": "/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx -DEONSIM_BUILD_TYPE=\\\"Release\\\" -DEONSIM_ELEMENT_SIMD=1 -DMHPC_DEBUG=0 -I/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include -isystem /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/include -isystem /home/shuoxing/software/petsc-3.23.7/include -O3 -DNDEBUG -fopenmp -std=c++17 -o CMakeFiles/verify_field_amg.dir/tests/verify_field_amg.cpp.o -c /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/tests/verify_field_amg.cpp",
+  "file": "/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/tests/verify_field_amg.cpp"
+},
+{
+  "directory": "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release",
+  "command": "/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx -DEONSIM_BUILD_TYPE=\\\"Release\\\" -DEONSIM_ELEMENT_SIMD=1 -DEONSIM_TEST_SOLID_STATUS -DMHPC_DEBUG=0 -I/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include -isystem /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/include -isystem /home/shuoxing/software/petsc-3.23.7/include -O3 -DNDEBUG -fopenmp -std=c++17 -o CMakeFiles/verify_monolithic_fsi_mg.dir/tests/verify_monolithic_fsi_mg.cpp.o -c /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/tests/verify_monolithic_fsi_mg.cpp",
+  "file": "/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/tests/verify_monolithic_fsi_mg.cpp"
+},
+{
+  "directory": "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release",
+  "command": "/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx -DEONSIM_BUILD_TYPE=\\\"Release\\\" -DEONSIM_ELEMENT_SIMD=1 -DEONSIM_TEST_SOLID_STATUS -DMHPC_DEBUG=0 -I/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include -isystem /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/include -isystem /home/shuoxing/software/petsc-3.23.7/include -O3 -DNDEBUG -fopenmp -std=c++17 -o CMakeFiles/verify_monolithic_fsi_mg.dir/tests/solid_return_status_fault.cpp.o -c /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/tests/solid_return_status_fault.cpp",
+  "file": "/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/tests/solid_return_status_fault.cpp"
+},
+{
+  "directory": "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release",
+  "command": "/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx -DEONSIM_BUILD_TYPE=\\\"Release\\\" -DEONSIM_ELEMENT_SIMD=1 -DMHPC_DEBUG=0 -I/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include -isystem /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/include -isystem /home/shuoxing/software/petsc-3.23.7/include -O3 -DNDEBUG -fopenmp -std=c++17 -o CMakeFiles/verify_matrix_free.dir/tests/verify_matrix_free.cpp.o -c /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/tests/verify_matrix_free.cpp",
+  "file": "/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/tests/verify_matrix_free.cpp"
+},
+{
+  "directory": "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release",
+  "command": "/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx -DEONSIM_BUILD_TYPE=\\\"Release\\\" -DEONSIM_ELEMENT_SIMD=1 -DMHPC_DEBUG=0 -I/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include -isystem /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/include -isystem /home/shuoxing/software/petsc-3.23.7/include -O3 -DNDEBUG -fopenmp -std=c++17 -o CMakeFiles/verify_added_mass_pressure.dir/tests/verify_added_mass_pressure.cpp.o -c /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/tests/verify_added_mass_pressure.cpp",
+  "file": "/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/tests/verify_added_mass_pressure.cpp"
+},
+{
+  "directory": "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release",
+  "command": "/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx -DEONSIM_BUILD_TYPE=\\\"Release\\\" -DEONSIM_ELEMENT_SIMD=1 -DMHPC_DEBUG=0 -I/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include -isystem /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/include -isystem /home/shuoxing/software/petsc-3.23.7/include -O3 -DNDEBUG -fopenmp -std=c++17 -o CMakeFiles/verify_fsi_level_smoother.dir/tests/verify_fsi_level_smoother.cpp.o -c /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/tests/verify_fsi_level_smoother.cpp",
+  "file": "/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/tests/verify_fsi_level_smoother.cpp"
+},
+{
+  "directory": "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release",
+  "command": "/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx -DEONSIM_BUILD_TYPE=\\\"Release\\\" -DEONSIM_ELEMENT_SIMD=1 -DMHPC_DEBUG=0 -I/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include -isystem /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/include -isystem /home/shuoxing/software/petsc-3.23.7/include -O3 -DNDEBUG -fopenmp -std=c++17 -o CMakeFiles/verify_distributed_mg_layout.dir/tests/verify_distributed_mg_layout.cpp.o -c /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/tests/verify_distributed_mg_layout.cpp",
+  "file": "/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/tests/verify_distributed_mg_layout.cpp"
+},
+{
+  "directory": "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release",
+  "command": "/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx -DEONSIM_BUILD_TYPE=\\\"Release\\\" -DEONSIM_ELEMENT_SIMD=1 -DMHPC_DEBUG=0 -I/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include -isystem /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/include -isystem /home/shuoxing/software/petsc-3.23.7/include -O3 -DNDEBUG -fopenmp -std=c++17 -o CMakeFiles/verify_fsi_pressure_operators.dir/tests/verify_fsi_pressure_operators.cpp.o -c /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/tests/verify_fsi_pressure_operators.cpp",
+  "file": "/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/tests/verify_fsi_pressure_operators.cpp"
+},
+{
+  "directory": "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release",
+  "command": "/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx -DEONSIM_BUILD_TYPE=\\\"Release\\\" -DEONSIM_ELEMENT_SIMD=1 -DMHPC_DEBUG=0 -I/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include -isystem /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/include -isystem /home/shuoxing/software/petsc-3.23.7/include -O3 -DNDEBUG -fopenmp -std=c++17 -o CMakeFiles/verify_rcr_port.dir/tests/verify_rcr_port.cpp.o -c /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/tests/verify_rcr_port.cpp",
+  "file": "/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/tests/verify_rcr_port.cpp"
+},
+{
+  "directory": "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release",
+  "command": "/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx -DEONSIM_BUILD_TYPE=\\\"Release\\\" -DEONSIM_ELEMENT_SIMD=1 -DMHPC_DEBUG=0 -I/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include -isystem /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/include -isystem /home/shuoxing/software/petsc-3.23.7/include -O3 -DNDEBUG -fopenmp -std=c++17 -o CMakeFiles/verify_coo_jacobian.dir/tests/verify_coo_jacobian.cpp.o -c /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/tests/verify_coo_jacobian.cpp",
+  "file": "/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/tests/verify_coo_jacobian.cpp"
+},
+{
+  "directory": "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release",
+  "command": "/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx -DEONSIM_BUILD_TYPE=\\\"Release\\\" -DEONSIM_ELEMENT_SIMD=1 -DMHPC_DEBUG=0 -I/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include -isystem /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/include -isystem /home/shuoxing/software/petsc-3.23.7/include -O3 -DNDEBUG -fopenmp -std=c++17 -o CMakeFiles/verify_linear_lifetime.dir/tests/verify_linear_lifetime.cpp.o -c /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/tests/verify_linear_lifetime.cpp",
+  "file": "/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/tests/verify_linear_lifetime.cpp"
+},
+{
+  "directory": "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release",
+  "command": "/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx -DEONSIM_BUILD_TYPE=\\\"Release\\\" -DEONSIM_ELEMENT_SIMD=1 -DMHPC_DEBUG=0 -I/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include -isystem /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/include -isystem /home/shuoxing/software/petsc-3.23.7/include -O3 -DNDEBUG -fopenmp -std=c++17 -o CMakeFiles/verify_solver_failures.dir/tests/verify_solver_failures.cpp.o -c /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/tests/verify_solver_failures.cpp",
+  "file": "/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/tests/verify_solver_failures.cpp"
+},
+{
+  "directory": "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release",
+  "command": "/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx -DEONSIM_BUILD_TYPE=\\\"Release\\\" -DEONSIM_ELEMENT_SIMD=1 -DMHPC_DEBUG=0 -I/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include -isystem /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/include -isystem /home/shuoxing/software/petsc-3.23.7/include -O3 -DNDEBUG -fopenmp -std=c++17 -o CMakeFiles/verify_checkpoint.dir/tests/verify_checkpoint.cpp.o -c /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/tests/verify_checkpoint.cpp",
+  "file": "/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/tests/verify_checkpoint.cpp"
+},
+{
+  "directory": "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release",
+  "command": "/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx -DEONSIM_BUILD_TYPE=\\\"Release\\\" -DEONSIM_ELEMENT_SIMD=1 -DMHPC_DEBUG=0 -I/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include -isystem /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/include -isystem /home/shuoxing/software/petsc-3.23.7/include -O3 -DNDEBUG -fopenmp -std=c++17 -o CMakeFiles/verify_nonlinear_acceptance.dir/tests/verify_nonlinear_acceptance.cpp.o -c /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/tests/verify_nonlinear_acceptance.cpp",
+  "file": "/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/tests/verify_nonlinear_acceptance.cpp"
+},
+{
+  "directory": "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release",
+  "command": "/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx -DEONSIM_BUILD_TYPE=\\\"Release\\\" -DEONSIM_ELEMENT_SIMD=1 -DMHPC_DEBUG=0 -I/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include -isystem /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/include -isystem /home/shuoxing/software/petsc-3.23.7/include -O3 -DNDEBUG -fopenmp -std=c++17 -o CMakeFiles/verify_ghost_overlap.dir/tests/verify_ghost_overlap.cpp.o -c /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/tests/verify_ghost_overlap.cpp",
+  "file": "/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/tests/verify_ghost_overlap.cpp"
+},
+{
+  "directory": "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release",
+  "command": "/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx -DEONSIM_BUILD_TYPE=\\\"Release\\\" -DEONSIM_ELEMENT_SIMD=1 -DMHPC_DEBUG=0 -I/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include -isystem /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/include -isystem /home/shuoxing/software/petsc-3.23.7/include -O3 -DNDEBUG -fopenmp -std=c++17 -o CMakeFiles/verify_adaptive_pc.dir/tests/verify_adaptive_pc.cpp.o -c /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/tests/verify_adaptive_pc.cpp",
+  "file": "/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/tests/verify_adaptive_pc.cpp"
+},
+{
+  "directory": "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release",
+  "command": "/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx -DEONSIM_BUILD_TYPE=\\\"Release\\\" -DEONSIM_ELEMENT_SIMD=1 -DMHPC_DEBUG=0 -I/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include -isystem /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/include -isystem /home/shuoxing/software/petsc-3.23.7/include -O3 -DNDEBUG -fopenmp -std=c++17 -o CMakeFiles/verify_parallel_hdf5.dir/tests/verify_parallel_hdf5.cpp.o -c /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/tests/verify_parallel_hdf5.cpp",
+  "file": "/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/tests/verify_parallel_hdf5.cpp"
+},
+{
+  "directory": "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release",
+  "command": "/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx -DEONSIM_BUILD_TYPE=\\\"Release\\\" -DEONSIM_ELEMENT_SIMD=1 -DMHPC_DEBUG=0 -I/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include -isystem /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/include -isystem /home/shuoxing/software/petsc-3.23.7/include -O3 -DNDEBUG -fopenmp -std=c++17 -o CMakeFiles/verify_boundary_geometry.dir/tests/verify_boundary_geometry.cpp.o -c /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/tests/verify_boundary_geometry.cpp",
+  "file": "/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/tests/verify_boundary_geometry.cpp"
+},
+{
+  "directory": "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release",
+  "command": "/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx  -I/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include -O3 -DNDEBUG -std=c++17 -o CMakeFiles/verify_p2_space.dir/tests/verify_p2_space.cpp.o -c /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/tests/verify_p2_space.cpp",
+  "file": "/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/tests/verify_p2_space.cpp"
+},
+{
+  "directory": "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release",
+  "command": "/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx  -I/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include -O3 -DNDEBUG -std=c++17 -o CMakeFiles/verify_p2_space.dir/src/fem/scalar_p2_space.cpp.o -c /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/fem/scalar_p2_space.cpp",
+  "file": "/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/fem/scalar_p2_space.cpp"
+},
+{
+  "directory": "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release",
+  "command": "/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx  -I/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include -O3 -DNDEBUG -std=c++17 -o CMakeFiles/verify_tri_p2.dir/tests/verify_tri_p2.cpp.o -c /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/tests/verify_tri_p2.cpp",
+  "file": "/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/tests/verify_tri_p2.cpp"
+},
+{
+  "directory": "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release",
+  "command": "/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx -DEONSIM_BUILD_TYPE=\\\"Release\\\" -DEONSIM_ELEMENT_SIMD=1 -DMHPC_DEBUG=0 -I/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include -isystem /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/include -isystem /home/shuoxing/software/petsc-3.23.7/include -O3 -DNDEBUG -fopenmp -std=c++17 -o CMakeFiles/verify_element2d.dir/tests/verify_element2d.cpp.o -c /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/tests/verify_element2d.cpp",
+  "file": "/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/tests/verify_element2d.cpp"
+},
+{
+  "directory": "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release",
+  "command": "/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx -DEONSIM_BUILD_TYPE=\\\"Release\\\" -DEONSIM_ELEMENT_SIMD=1 -DMHPC_DEBUG=0 -I/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include -isystem /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/include -isystem /home/shuoxing/software/petsc-3.23.7/include -O3 -DNDEBUG -fopenmp -std=c++17 -o CMakeFiles/verify_quadrature.dir/tests/verify_quadrature.cpp.o -c /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/tests/verify_quadrature.cpp",
+  "file": "/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/tests/verify_quadrature.cpp"
+},
+{
+  "directory": "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release",
+  "command": "/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx -DEONSIM_BUILD_TYPE=\\\"Release\\\" -DEONSIM_ELEMENT_SIMD=1 -DMHPC_DEBUG=0 -I/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include -isystem /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/include -isystem /home/shuoxing/software/petsc-3.23.7/include -O3 -DNDEBUG -fopenmp -std=c++17 -o CMakeFiles/verify_hyperelastic_element.dir/tests/verify_hyperelastic_element.cpp.o -c /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/tests/verify_hyperelastic_element.cpp",
+  "file": "/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/tests/verify_hyperelastic_element.cpp"
+},
+{
+  "directory": "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release",
+  "command": "/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx -DEONSIM_BUILD_TYPE=\\\"Release\\\" -DEONSIM_ELEMENT_SIMD=1 -DMHPC_DEBUG=0 -I/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include -isystem /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/include -isystem /home/shuoxing/software/petsc-3.23.7/include -O3 -DNDEBUG -fopenmp -std=c++17 -o CMakeFiles/verify_fsi_diagnostics.dir/tests/verify_fsi_diagnostics.cpp.o -c /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/tests/verify_fsi_diagnostics.cpp",
+  "file": "/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/tests/verify_fsi_diagnostics.cpp"
+},
+{
+  "directory": "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release",
+  "command": "/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx -DEONSIM_BUILD_TYPE=\\\"Release\\\" -DEONSIM_ELEMENT_SIMD=1 -DMHPC_DEBUG=0 -I/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include -isystem /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/include -isystem /home/shuoxing/software/petsc-3.23.7/include -O3 -DNDEBUG -fopenmp -std=c++17 -o CMakeFiles/verify_fsi_element.dir/tests/verify_fsi_element.cpp.o -c /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/tests/verify_fsi_element.cpp",
+  "file": "/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/tests/verify_fsi_element.cpp"
+},
+{
+  "directory": "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release",
+  "command": "/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx -DEONSIM_BUILD_TYPE=\\\"Release\\\" -DEONSIM_ELEMENT_SIMD=1 -DMHPC_DEBUG=0 -I/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include -isystem /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/include -isystem /home/shuoxing/software/petsc-3.23.7/include -O3 -DNDEBUG -fopenmp -std=c++17 -o CMakeFiles/verify_time_integration.dir/tests/verify_time_integration.cpp.o -c /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/tests/verify_time_integration.cpp",
+  "file": "/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/tests/verify_time_integration.cpp"
+},
+{
+  "directory": "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release",
+  "command": "/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx -DEONSIM_BUILD_TYPE=\\\"Release\\\" -DEONSIM_ELEMENT_SIMD=1 -DMHPC_DEBUG=0 -I/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include -isystem /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/include -isystem /home/shuoxing/software/petsc-3.23.7/include -O3 -DNDEBUG -fopenmp -std=c++17 -o CMakeFiles/verify_solid_element.dir/tests/verify_solid_element.cpp.o -c /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/tests/verify_solid_element.cpp",
+  "file": "/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/tests/verify_solid_element.cpp"
+},
+{
+  "directory": "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release",
+  "command": "/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx -DEONSIM_BUILD_TYPE=\\\"Release\\\" -DEONSIM_ELEMENT_SIMD=1 -DMHPC_DEBUG=0 -I/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include -isystem /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/include -isystem /home/shuoxing/software/petsc-3.23.7/include -O3 -DNDEBUG -fopenmp -std=c++17 -o CMakeFiles/verify_fluid_element.dir/tests/verify_fluid_element.cpp.o -c /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/tests/verify_fluid_element.cpp",
+  "file": "/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/tests/verify_fluid_element.cpp"
+}
+]

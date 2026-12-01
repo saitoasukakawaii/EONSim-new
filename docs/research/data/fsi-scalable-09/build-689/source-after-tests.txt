@@ -1,0 +1,6 @@
+host_branch=codex/fsi-scalable-09-solid-near-nullspace-review
+host_base=56c215030c16097ce01b048f3277ffcc1f935ab3
+candidate_ref=refs/eonsim/qualification/fsi-scalable-09
+source=96dad2fb20bb718a540cfb8d459663c8d42db939
+tree=2e4b427fe61f38eb4d841ba89f8958b57bd04954
+commit=96dad2fb20bb718a540cfb8d459663c8d42db939 Qualify the frozen FSI structural near-nullspace

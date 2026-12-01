@@ -1,0 +1,149 @@
+/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/B416-paired-698
+gmres_gamg_near_nullspace: 20/20 steps, process exit 0, individual gates True
+{"directory": "pilot-coarse256", "budget": 256, "eligible": true, "observed_coarse_processes": [4], "elapsed_seconds": 110.3741478100419, "rss_peak": 3887878144, "max_original_residual_fraction": 0.995477502706405, "corrections": 40, "accepted_steps": 20, "errors": {}}
+gmres_gamg_near_nullspace: 20/20 steps, process exit 0, individual gates True
+{"directory": "pair1-A", "budget": 64, "eligible": true, "observed_coarse_processes": [16], "elapsed_seconds": 127.29378713108599, "rss_peak": 3856617472, "max_original_residual_fraction": 0.9954774178335242, "corrections": 40, "accepted_steps": 20, "errors": {}}
+gmres_gamg_near_nullspace: 20/20 steps, process exit 0, individual gates True
+{"directory": "pair1-B", "budget": 256, "eligible": true, "observed_coarse_processes": [4], "elapsed_seconds": 110.29227621015161, "rss_peak": 3900497920, "max_original_residual_fraction": 0.9954774765180617, "corrections": 40, "accepted_steps": 20, "errors": {}}
+gmres_gamg_near_nullspace: 20/20 steps, process exit 0, individual gates True
+{"directory": "pair2-B", "budget": 256, "eligible": true, "observed_coarse_processes": [4], "elapsed_seconds": 110.60348765645176, "rss_peak": 3822247936, "max_original_residual_fraction": 0.9954774557164358, "corrections": 40, "accepted_steps": 20, "errors": {}}
+gmres_gamg_near_nullspace: 20/20 steps, process exit 0, individual gates True
+{"directory": "pair2-A", "budget": 64, "eligible": true, "observed_coarse_processes": [16], "elapsed_seconds": 126.79065135866404, "rss_peak": 3889971200, "max_original_residual_fraction": 0.9954774503388758, "corrections": 40, "accepted_steps": 20, "errors": {}}
+gmres_gamg_near_nullspace: 20/20 steps, process exit 0, individual gates True
+{"directory": "pair3-A", "budget": 64, "eligible": true, "observed_coarse_processes": [16], "elapsed_seconds": 126.64101227745414, "rss_peak": 3898089472, "max_original_residual_fraction": 0.9954774270049828, "corrections": 40, "accepted_steps": 20, "errors": {}}
+gmres_gamg_near_nullspace: 20/20 steps, process exit 0, individual gates True
+{"directory": "pair3-B", "budget": 256, "eligible": true, "observed_coarse_processes": [4], "elapsed_seconds": 110.3212997065857, "rss_peak": 3900030976, "max_original_residual_fraction": 0.9954774601972305, "corrections": 40, "accepted_steps": 20, "errors": {}}
+{
+  "source": {
+    "source": "fea7e3e6792594c347278fd9fd031e59e22b4e41",
+    "tree": "cd6f16e2196846259f7e7a0a480231c9a39fc832",
+    "host_branch": "codex/fsi-scalable-09-solid-near-nullspace-review",
+    "host_base": "56c215030c16097ce01b048f3277ffcc1f935ab3"
+  },
+  "job": "698",
+  "reference_job": "692",
+  "selected_coarse_rows_per_rank": 256,
+  "pilot": {
+    "directory": "pilot-coarse256",
+    "budget": 256,
+    "eligible": true,
+    "observed_coarse_processes": [
+      4
+    ],
+    "elapsed_seconds": 110.3741478100419,
+    "rss_peak": 3887878144,
+    "max_original_residual_fraction": 0.995477502706405,
+    "corrections": 40,
+    "accepted_steps": 20,
+    "errors": {}
+  },
+  "qualified_pairs": 3,
+  "pairs": [
+    {
+      "pair": 1,
+      "order": "AB",
+      "arms": {
+        "A": {
+          "directory": "pair1-A",
+          "budget": 64,
+          "eligible": true,
+          "observed_coarse_processes": [
+            16
+          ],
+          "elapsed_seconds": 127.29378713108599,
+          "rss_peak": 3856617472,
+          "max_original_residual_fraction": 0.9954774178335242,
+          "corrections": 40,
+          "accepted_steps": 20,
+          "errors": {}
+        },
+        "B": {
+          "directory": "pair1-B",
+          "budget": 256,
+          "eligible": true,
+          "observed_coarse_processes": [
+            4
+          ],
+          "elapsed_seconds": 110.29227621015161,
+          "rss_peak": 3900497920,
+          "max_original_residual_fraction": 0.9954774765180617,
+          "corrections": 40,
+          "accepted_steps": 20,
+          "errors": {}
+        }
+      },
+      "reduction_percent": 13.35611996791829
+    },
+    {
+      "pair": 2,
+      "order": "BA",
+      "arms": {
+        "B": {
+          "directory": "pair2-B",
+          "budget": 256,
+          "eligible": true,
+          "observed_coarse_processes": [
+            4
+          ],
+          "elapsed_seconds": 110.60348765645176,
+          "rss_peak": 3822247936,
+          "max_original_residual_fraction": 0.9954774557164358,
+          "corrections": 40,
+          "accepted_steps": 20,
+          "errors": {}
+        },
+        "A": {
+          "directory": "pair2-A",
+          "budget": 64,
+          "eligible": true,
+          "observed_coarse_processes": [
+            16
+          ],
+          "elapsed_seconds": 126.79065135866404,
+          "rss_peak": 3889971200,
+          "max_original_residual_fraction": 0.9954774503388758,
+          "corrections": 40,
+          "accepted_steps": 20,
+          "errors": {}
+        }
+      },
+      "reduction_percent": 12.76684324021824
+    },
+    {
+      "pair": 3,
+      "order": "AB",
+      "arms": {
+        "A": {
+          "directory": "pair3-A",
+          "budget": 64,
+          "eligible": true,
+          "observed_coarse_processes": [
+            16
+          ],
+          "elapsed_seconds": 126.64101227745414,
+          "rss_peak": 3898089472,
+          "max_original_residual_fraction": 0.9954774270049828,
+          "corrections": 40,
+          "accepted_steps": 20,
+          "errors": {}
+        },
+        "B": {
+          "directory": "pair3-B",
+          "budget": 256,
+          "eligible": true,
+          "observed_coarse_processes": [
+            4
+          ],
+          "elapsed_seconds": 110.3212997065857,
+          "rss_peak": 3900030976,
+          "max_original_residual_fraction": 0.9954774601972305,
+          "corrections": 40,
+          "accepted_steps": 20,
+          "errors": {}
+        }
+      },
+      "reduction_percent": 12.88659359032447
+    }
+  ],
+  "median_reduction_percent": 12.88659359032447
+}

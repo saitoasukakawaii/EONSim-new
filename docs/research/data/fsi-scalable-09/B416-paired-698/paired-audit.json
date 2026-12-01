@@ -1,0 +1,64 @@
+{
+  "job": 698,
+  "qualified_pairs": 3,
+  "coarse_ranks": [
+    16,
+    4
+  ],
+  "pairs": [
+    {
+      "pair": 1,
+      "order": "AB",
+      "elapsed_seconds": [
+        127.29378713108599,
+        110.29227621015161
+      ],
+      "reduction_percent": 13.35611996791829,
+      "slowest_rank_coarse_seconds": [
+        29.401,
+        13.2128
+      ],
+      "max_outer_threshold_fraction": [
+        0.9954774178335242,
+        0.9954774765180617
+      ]
+    },
+    {
+      "pair": 2,
+      "order": "BA",
+      "elapsed_seconds": [
+        126.79065135866404,
+        110.60348765645176
+      ],
+      "reduction_percent": 12.76684324021824,
+      "slowest_rank_coarse_seconds": [
+        29.1448,
+        13.4105
+      ],
+      "max_outer_threshold_fraction": [
+        0.9954774503388758,
+        0.9954774557164358
+      ]
+    },
+    {
+      "pair": 3,
+      "order": "AB",
+      "elapsed_seconds": [
+        126.64101227745414,
+        110.3212997065857
+      ],
+      "reduction_percent": 12.88659359032447,
+      "slowest_rank_coarse_seconds": [
+        28.7026,
+        13.2463
+      ],
+      "max_outer_threshold_fraction": [
+        0.9954774270049828,
+        0.9954774601972305
+      ]
+    }
+  ],
+  "median_reduction_percent": 12.88659359032447,
+  "target_percent": 15,
+  "target_met": false
+}

@@ -1,0 +1,123 @@
+{
+  "B416": {
+    "rows": 101085,
+    "ranks": 32,
+    "inputs": {
+      "operator.petsc": "55fdd9624f2bda091c5335be0a86fe87a8faa72e6ae851b0671942208c6f2867",
+      "rhs.petsc": "15ed3c6c35f779f0909aafdcf03fd3b9be282743518649c7aab3c9dfa762277c",
+      "case.json": "285a334707ca0068bd2fe5d518067e702efc7748fca61e84f3b5fe567774f4b6"
+    },
+    "source": "96dad2fb20bb718a540cfb8d459663c8d42db939",
+    "binary": "39de9ae4c4a089e4b196a724a56f1db8e788367c3d2fdc70ea7f0a2744ffd2dc",
+    "build_receipt": "be39bd131f073da314afa5de3f061fb8413f17869dfb59eebdf54c76602130b8",
+    "first_rhs_equal": true,
+    "arms": {
+      "A": {
+        "near_modes": [
+          0
+        ],
+        "structural_first": {
+          "rows": 22995,
+          "nonzeros": 888504,
+          "rhs_norm": 751.751810842054,
+          "residual_norm": 0.7472887052801918,
+          "relative_residual": 0.0009940630597791802,
+          "meets_1e_3": true
+        },
+        "rejected_steps": [
+          {
+            "application": 9,
+            "rows": 22995,
+            "rhs_norm": 22.67064852391897,
+            "residual_norm": 0.02340787327503345,
+            "relative_residual": 0.0010325189087703715,
+            "meets_1e_3": false
+          }
+        ],
+        "outer": {
+          "nonfinite": 101085,
+          "limit": 5.526520927990509e-15,
+          "passes": false
+        },
+        "passes": false
+      },
+      "B": {
+        "near_modes": [
+          6
+        ],
+        "structural_first": {
+          "rows": 22995,
+          "nonzeros": 888504,
+          "rhs_norm": 751.751810842054,
+          "residual_norm": 0.5976331503349658,
+          "relative_residual": 0.0007949873105932974,
+          "meets_1e_3": true
+        },
+        "rejected_steps": [],
+        "outer": {
+          "fp64_norm": 5.240430546490616e-15,
+          "wide_norm": 5.240428222117422e-15,
+          "rhs_norm": 5.526520927990509e-09,
+          "limit": 5.526520927990509e-15,
+          "passes": true
+        },
+        "passes": true
+      }
+    }
+  },
+  "C409": {
+    "rows": 924953,
+    "ranks": 64,
+    "inputs": {
+      "operator.petsc": "d5f8c1f459d2fe6af89a35a3aff0c6cd7d4b45be466316a637d80cd5228b789d",
+      "rhs.petsc": "1852f4d4c77d05ae7b7a653023b1ea68b4842b02487d63aa9e309bb166b73195",
+      "case.json": "285a334707ca0068bd2fe5d518067e702efc7748fca61e84f3b5fe567774f4b6"
+    },
+    "source": "fea7e3e6792594c347278fd9fd031e59e22b4e41",
+    "binary": "39de9ae4c4a089e4b196a724a56f1db8e788367c3d2fdc70ea7f0a2744ffd2dc",
+    "build_receipt": "855b4f5bdc571a29efffb072bc5ff56f4c0ecab2747cb817c38736e273614749",
+    "first_rhs_equal": null,
+    "arms": {
+      "A": {
+        "near_modes": [
+          0
+        ],
+        "structural_first": null,
+        "rejected_steps": [
+          {
+            "application": 0,
+            "rows": 186615,
+            "rhs_norm": 0.00015969199514509645,
+            "residual_norm": 8.19514511846662e-07,
+            "relative_residual": 0.005131844655720217,
+            "meets_1e_3": false
+          }
+        ],
+        "outer": null,
+        "passes": false
+      },
+      "B": {
+        "near_modes": [
+          6
+        ],
+        "structural_first": {
+          "rows": 186615,
+          "nonzeros": 7749564,
+          "rhs_norm": 968.0487573227396,
+          "residual_norm": 0.8186671382114059,
+          "relative_residual": 0.0008456879181122372,
+          "meets_1e_3": true
+        },
+        "rejected_steps": [],
+        "outer": {
+          "fp64_norm": 1.8645957283731637e-15,
+          "wide_norm": 1.8645777332891063e-15,
+          "rhs_norm": 1.9084936833830605e-09,
+          "limit": 1.9084936833830605e-15,
+          "passes": true
+        },
+        "passes": true
+      }
+    }
+  }
+}

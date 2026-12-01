@@ -1,0 +1,437 @@
+{
+  "case": "B416",
+  "solver": "gmres_gamg",
+  "job": "690",
+  "source": "96dad2fb20bb718a540cfb8d459663c8d42db939",
+  "driver_commit": "96dad2fb20bb718a540cfb8d459663c8d42db939",
+  "capture_sha256": "77087cb4393a0fe1f2324a74a0efb6dbafff2f5973082aa50023b22ccdd18297",
+  "binary": "39de9ae4c4a089e4b196a724a56f1db8e788367c3d2fdc70ea7f0a2744ffd2dc",
+  "build_receipt": "be39bd131f073da314afa5de3f061fb8413f17869dfb59eebdf54c76602130b8",
+  "capture": "complete",
+  "capture_failure": null,
+  "solid_near_nullspace": true,
+  "solid_near_null_modes": [
+    6
+  ],
+  "input_hashes": {
+    "operator.petsc": "55fdd9624f2bda091c5335be0a86fe87a8faa72e6ae851b0671942208c6f2867",
+    "rhs.petsc": "15ed3c6c35f779f0909aafdcf03fd3b9be282743518649c7aab3c9dfa762277c",
+    "case.json": "285a334707ca0068bd2fe5d518067e702efc7748fca61e84f3b5fe567774f4b6"
+  },
+  "protocol": {
+    "mode": "fixed",
+    "rtol": 1e-06,
+    "atol": 1e-23,
+    "protocol_id": "CALIBRATED-v2",
+    "profile": "fixed-1e-6",
+    "document": {
+      "protocol_id": "CALIBRATED-v2",
+      "norm": "Original assembled FP64 A and returned x: unpreconditioned Euclidean norm of b-Ax in original variables.",
+      "denominator": "Original RHS Euclidean norm, including for a nonzero KSP initial guess. A zero RHS uses the absolute tolerance alone.",
+      "comparison": "norm <= max(atol, eta * rhs_norm)",
+      "roundoff_slack": 0,
+      "nonlinear": "Unchanged case solver tolerances, accepted field/constraint checks, positive KSP and SNES reasons, complete fixed-step history and all expected outputs.",
+      "reference": "Audit both independent algorithms on identical original equations/window; compare complete fields/history and frozen physical checks. Self comparison is regression only.",
+      "status": "predeclared candidates; eligibility is specific to a verified case, window and profile",
+      "profiles": {
+        "lu": {
+          "mode": "lu",
+          "rtol": 1e-08,
+          "atol": 1e-23,
+          "refinements": 5
+        },
+        "fixed-1e-8": {
+          "mode": "fixed",
+          "rtol": 1e-08,
+          "atol": 1e-23
+        },
+        "inexact-1e-8": {
+          "mode": "inexact",
+          "rtol": 1e-08,
+          "atol": 1e-23
+        },
+        "fixed-1e-6": {
+          "mode": "fixed",
+          "rtol": 1e-06,
+          "atol": 1e-23
+        },
+        "inexact-1e-6": {
+          "mode": "inexact",
+          "rtol": 1e-06,
+          "atol": 1e-23
+        },
+        "fixed-1e-4": {
+          "mode": "fixed",
+          "rtol": 0.0001,
+          "atol": 1e-23
+        },
+        "inexact-1e-4": {
+          "mode": "inexact",
+          "rtol": 0.0001,
+          "atol": 1e-23
+        }
+      },
+      "forcing": {
+        "initial": 0.1,
+        "max": 0.5,
+        "gamma": 0.9,
+        "alpha": 1.5,
+        "floor": "profile rtol",
+        "safeguard": 0.1
+      },
+      "physical": "FSI_SVFSI_BENCHMARK.md; retain external inlet, outlet, mass, pressure, interface, area and RCR gates. Internal cross-tolerance differences use budgets below.",
+      "full_field_norms": "Unweighted nodal RMS of vector difference lengths and maximum vector difference length, on every saved phase in each active domain.",
+      "field_budgets": {
+        "pressure": {
+          "scale": 20,
+          "absolute": 0,
+          "relative": 0.008,
+          "unit": "Pa",
+          "basis": "10% of the 8% pressure-drop budget, also applied pointwise"
+        },
+        "flow": {
+          "scale": 5e-08,
+          "absolute": 0,
+          "relative": 0.005,
+          "unit": "m^3/s",
+          "basis": "10% of the 5% outlet-flow budget on quarter-domain peak flow"
+        },
+        "fluid_velocity": {
+          "scale": 0.0012732395447351624,
+          "absolute": 0,
+          "relative": 0.005,
+          "unit": "m/s",
+          "basis": "Peak Poiseuille centerline speed; same fractional allowance as flow"
+        },
+        "displacement": {
+          "scale": 2.5375000000000007e-06,
+          "absolute": 0,
+          "relative": 0.008,
+          "unit": "m",
+          "basis": "20 Pa Lame radial displacement, 0.5*radius*area strain"
+        },
+        "wall_velocity": {
+          "scale": 1.5943582716968204e-05,
+          "absolute": 0,
+          "relative": 0.008,
+          "unit": "m/s",
+          "basis": "Harmonic velocity scale from radial displacement at 1 Hz"
+        },
+        "area_strain": {
+          "scale": 0.0005075000000000001,
+          "absolute": 0,
+          "relative": 0.008,
+          "unit": "1",
+          "basis": "10% of the 8% Lame area-strain budget"
+        },
+        "area": {
+          "scale": 9.566149630180925e-07,
+          "absolute": 0,
+          "relative": 0.008,
+          "unit": "m^2",
+          "basis": "Quarter cylindrical interface area times Lame strain"
+        },
+        "volume": {
+          "scale": 4.783074815090462e-09,
+          "absolute": 0,
+          "relative": 0.008,
+          "unit": "m^3",
+          "basis": "Quarter cylinder volume times Lame strain"
+        },
+        "jacobian": {
+          "scale": 0.0005075000000000001,
+          "absolute": 0,
+          "relative": 0.008,
+          "unit": "1",
+          "basis": "Dimensionless change scaled by Lame area strain"
+        },
+        "force": {
+          "scale": 0.03769911184307752,
+          "absolute": 0,
+          "relative": 0.008,
+          "unit": "N",
+          "basis": "Interface area times 20 Pa"
+        },
+        "power": {
+          "scale": 6.010589080263421e-07,
+          "absolute": 0,
+          "relative": 0.008,
+          "unit": "W",
+          "basis": "Wall force times harmonic wall speed"
+        },
+        "pressure_rate": {
+          "scale": 125.66370614359172,
+          "absolute": 0,
+          "relative": 0.008,
+          "unit": "Pa/s",
+          "basis": "Harmonic pressure rate at 1 Hz"
+        }
+      },
+      "internal_observables": {
+        "outlet": 0.005,
+        "dp": 0.16,
+        "area": 4.060000000000001e-06
+      },
+      "diagnostic_history": [
+        "snes_iterations",
+        "residual"
+      ]
+    },
+    "hash": "59b169d5707a70285981a6f3f727616aca0974f8f9b23cdaa497935c734f26e8"
+  },
+  "outer": {
+    "reason": "2",
+    "iterations": "135",
+    "rhs": "5.5265209279905081e-09",
+    "norm": "5.2404310218261109e-15",
+    "rtol": "9.9999999999999995e-07",
+    "atol": "9.9999999999999996e-24"
+  },
+  "original": {
+    "fp64_csr_norm": 5.240430546490616e-15,
+    "wide_norm": 5.240428222117422e-15,
+    "eta_inf": 3.4184409941355357e-19,
+    "eta_component": 5.533112962486803e-06,
+    "fields": {
+      "mesh": {
+        "rows": 32256,
+        "wide_norm": 4.286852739227007e-15,
+        "fp64_norm": 4.286852739164571e-15
+      },
+      "velocity": {
+        "rows": 32768,
+        "wide_norm": 3.0109060090680162e-15,
+        "fp64_norm": 3.0109059422756604e-15
+      },
+      "pressure": {
+        "rows": 13065,
+        "wide_norm": 7.858891318245162e-17,
+        "fp64_norm": 7.858889015476806e-17
+      },
+      "structure": {
+        "rows": 22995,
+        "wide_norm": 1.1511008048637852e-16,
+        "fp64_norm": 1.152176133346837e-16
+      },
+      "RCR": {
+        "rows": 1,
+        "wide_norm": 2.548184806932154e-24,
+        "fp64_norm": 0.0
+      }
+    },
+    "worst_owner_rows": [
+      {
+        "row": 68372,
+        "owner": 20,
+        "field": "mesh",
+        "interface": false,
+        "identity_equation": false,
+        "row_abs_sum": 0.11538247182705048,
+        "rhs": 0.0,
+        "positive_products": 3.3783289041891054e-11,
+        "negative_products": -3.378366289746867e-11,
+        "exact_dyadic_residual": 3.738555776113941e-16,
+        "wide_residual": 3.7385557761139414e-16,
+        "fp64_residual": 3.73855577607377e-16
+      },
+      {
+        "row": 60020,
+        "owner": 18,
+        "field": "mesh",
+        "interface": false,
+        "identity_equation": false,
+        "row_abs_sum": 0.11538247182705035,
+        "rhs": 0.0,
+        "positive_products": 1.3488003416634456e-10,
+        "negative_products": -1.3488040769348784e-10,
+        "exact_dyadic_residual": 3.7352714329027356e-16,
+        "wide_residual": 3.735271432902735e-16,
+        "fp64_residual": 3.7352714327134085e-16
+      },
+      {
+        "row": 60027,
+        "owner": 18,
+        "field": "mesh",
+        "interface": false,
+        "identity_equation": false,
+        "row_abs_sum": 0.11538247182705054,
+        "rhs": 0.0,
+        "positive_products": 1.3486321230142312e-10,
+        "negative_products": -1.3486355664626548e-10,
+        "exact_dyadic_residual": 3.443448423439936e-16,
+        "wide_residual": 3.4434484234398925e-16,
+        "fp64_residual": 3.443448423525922e-16
+      },
+      {
+        "row": 63055,
+        "owner": 19,
+        "field": "mesh",
+        "interface": false,
+        "identity_equation": false,
+        "row_abs_sum": 0.11538247182705039,
+        "rhs": 0.0,
+        "positive_products": 2.9897410068525965e-10,
+        "negative_products": -2.989737693374721e-10,
+        "exact_dyadic_residual": -3.3134778753236445e-16,
+        "wide_residual": -3.3134778753234907e-16,
+        "fp64_residual": -3.313477875022433e-16
+      },
+      {
+        "row": 68365,
+        "owner": 20,
+        "field": "mesh",
+        "interface": false,
+        "identity_equation": false,
+        "row_abs_sum": 0.11538247182705048,
+        "rhs": 0.0,
+        "positive_products": 3.3806922482494986e-11,
+        "negative_products": -3.380725136844257e-11,
+        "exact_dyadic_residual": 3.2888594757932923e-16,
+        "wide_residual": 3.288859475793285e-16,
+        "fp64_residual": 3.2888594758136557e-16
+      },
+      {
+        "row": 81010,
+        "owner": 25,
+        "field": "mesh",
+        "interface": false,
+        "identity_equation": false,
+        "row_abs_sum": 0.11538247182705053,
+        "rhs": 0.0,
+        "positive_products": 1.35002165848237e-10,
+        "negative_products": -1.3500249351867126e-10,
+        "exact_dyadic_residual": 3.2767043425626177e-16,
+        "wide_residual": 3.2767043425626414e-16,
+        "fp64_residual": 3.276704342708217e-16
+      },
+      {
+        "row": 63915,
+        "owner": 19,
+        "field": "mesh",
+        "interface": false,
+        "identity_equation": false,
+        "row_abs_sum": 0.11538247182705064,
+        "rhs": 0.0,
+        "positive_products": 1.3489863752243802e-10,
+        "negative_products": -1.3489896219679353e-10,
+        "exact_dyadic_residual": 3.246743555220377e-16,
+        "wide_residual": 3.2467435552204213e-16,
+        "fp64_residual": 3.2467435551097894e-16
+      },
+      {
+        "row": 56123,
+        "owner": 16,
+        "field": "mesh",
+        "interface": false,
+        "identity_equation": false,
+        "row_abs_sum": 0.11538247182705078,
+        "rhs": 0.0,
+        "positive_products": 2.9904041656120727e-10,
+        "negative_products": -2.990400920165904e-10,
+        "exact_dyadic_residual": -3.245446168543577e-16,
+        "wide_residual": -3.245446168543708e-16,
+        "fp64_residual": -3.2454461688547085e-16
+      }
+    ]
+  },
+  "rhs_norm": 5.526520927990509e-09,
+  "limit": 5.526520927990509e-15,
+  "outer_passed": true,
+  "scaled_subblock": {
+    "rhs": "2.5155187259873548",
+    "residual": "0.0019998054667235772",
+    "its": "23",
+    "reason": "2",
+    "pc_failure": "0",
+    "application": "1"
+  },
+  "original_solid": {
+    "rows": 22995,
+    "rhs_norm": 751.751810842054,
+    "residual_norm": 0.5976331503349658,
+    "relative_residual": 0.0007949873105932974,
+    "scaled_rhs_norm": 2.515518725987354,
+    "scaled_residual_norm": 0.0019998054667197634,
+    "iterations": 23,
+    "reason": 2,
+    "pc_failure": 0
+  },
+  "rejected_original_solid": [],
+  "inner_valid": true,
+  "measured_inner_relative": 0.0007949873105932974,
+  "inner_rtol": 0.001,
+  "inner_target_met": true,
+  "physical_solid_solve_entry": 751.751810842054,
+  "layout_hashes": {
+    "port.csv": "aa33c182ac75c56b6552ecf87257e8dc3453fcdd277a13d54cdbe52b98f1bb9d",
+    "rows-0.csv": "f5133ae0791e0e9c92652ac9f317f53fde0b151ce260adc758c915eb075104f4",
+    "rows-1.csv": "9e0519678571100c71ba921cf7eaf02add7a31433e05be933e4c0df4383177c9",
+    "rows-10.csv": "1c965a2a4387f899b383249f9de29a9bceba66e580f969f01b243f20dc816351",
+    "rows-11.csv": "9eec0265a40933e2a5814477ae039ef9aa409fa3f5ca768b2fdec29bffee0a24",
+    "rows-12.csv": "678b41b1059220f3803c4c61b1b4af8cd9822dac99b0109c4b8da88b9748308c",
+    "rows-13.csv": "a2ee3acf6fadbf47601e3e051eaa1c83e465d8e2ff595a7db8c5fdde232546d4",
+    "rows-14.csv": "3bcf1436b16e08b11716f97f95c7e274a4e557eeade20c51d9cdb45019d9fb5d",
+    "rows-15.csv": "20adb930fb1331da75efa09e6ae9fecfb14a17992b159c8afd4485ba20d84301",
+    "rows-16.csv": "11111603855be190c2c50a5adc21399d8b8cd46675a6714aa52423cf9f44fc80",
+    "rows-17.csv": "8ff98939d8915e5116e215d8a74d336ee2e8faaef6ae9acf1b4ad516c0c41098",
+    "rows-18.csv": "336f329d7f9dfa539cfd856e0ca037f5f12c55e106043c39178e07e9503c2684",
+    "rows-19.csv": "2c7df593e7027812d65c21aec93bb47fbf31b4e818de5aad1005bd46676b5b21",
+    "rows-2.csv": "315da7391c6f1b50b91486f8348d75d7c481a3571e69ac084c99d8fa18553153",
+    "rows-20.csv": "0c58a21393efcd75ee03be6e60d3c2f8477329af9c348d24513e0e5410e2e4d2",
+    "rows-21.csv": "cff8f1c3e369373dfffa39346fa3bed62ce1dde15df5378908e44d6eb7853189",
+    "rows-22.csv": "f8ab1dc3cdb1245f427f94192a298bc30860efb1d86700e840266f2034efc9a7",
+    "rows-23.csv": "85cc067f06dd07f0838a05fbbd4a3ad809b7d1636f351c87580ca00959099547",
+    "rows-24.csv": "c272e7ec483849db15a9587cc8e2cda1a5b68c6511c6ff10e147f7f243b0cceb",
+    "rows-25.csv": "2a65fbc7d9ec825e33da181bbee0e4222869ba32d3b437e4775328132a0b1c2d",
+    "rows-26.csv": "ba819730d54aae66b5f8ad505e510959049c83d54736ef91d64c5b575ac6537d",
+    "rows-27.csv": "4637e04e5bb15abb77ed1ff505865cbd87d9464b8a9c0b42a896607be179b365",
+    "rows-28.csv": "4751d95fe75f3cbec3fff4e3af4837d1f9dbe961962d1c00b51cfed6c88c8b75",
+    "rows-29.csv": "e3d0bed124c4c4b4a23d6fd37c7af3ffaf6325940232ec1aceed12c2e05cc1ce",
+    "rows-3.csv": "711d42097134bcfa2783ff44a43a002f353900c6b60e3ffd074041ff76ddc71f",
+    "rows-30.csv": "88e25fc1e3bab5dad1b8623f00672a78f651ee31c61f97a1aab4303d37fe8cf5",
+    "rows-31.csv": "062bf10384db0f9473aded9896df0e83c6f86fde025b904d7fc10dbe905af7b8",
+    "rows-4.csv": "ec243c2b1a4daf05def3c4fe22f15e9e0c77c0f27b916da47803bcd56fe9a16b",
+    "rows-5.csv": "cca3255b0e023cc082ff7f31d7b96f528d4cfdbb030f4e726e35c6f021f85431",
+    "rows-6.csv": "eff94dc9524aed0aeb59b335f178d678a696334c8901ded84e0908e1cfdbfa82",
+    "rows-7.csv": "c634eec4ac351c36b859d2d39122816004d6ef96c3f8a674c74de380e99dd0aa",
+    "rows-8.csv": "6671bbfef292294cbd688ab6ff61725692df627ee80d46e969934fd17f79dcae",
+    "rows-9.csv": "9e7886ccc8d0d71fbe46f4159fbdf072b169dbb5e1b66f0233780d89cef6b51d",
+    "slots-0.csv": "3dd1823fcffe2c5bbd609dbc8cc3bf870d2bae66ed11fd168f8d12065cf49037",
+    "slots-1.csv": "7f02d5c0a7d576c30d94f4934247943f325f429d5374930c00d2ba9db01962ea",
+    "slots-10.csv": "2fa5bd46bb689a0cf772db26d4f450818ee43098db5334755791d04e07a09d5e",
+    "slots-11.csv": "ca2dd738e9f3780c9ab01b422ac9182cd17f7fcc524ec259aed02b01e56ff794",
+    "slots-12.csv": "5b9c92eefeb9af95bcfda7b52ede1fd3990453c72156785dc1d162f9b3516473",
+    "slots-13.csv": "491f2dd8996c7a1b28cefbb5558f94ca81f6c5455da0f92729b5c5e355d8b115",
+    "slots-14.csv": "b4583dbdfdd7f38b6a2cb0719f40a9adf3b3fca074e9a752dc9256d6ad322b6e",
+    "slots-15.csv": "b00f9f48cbb32c70fb4a36549b73321e483310a2f267965e404c742006b1325a",
+    "slots-16.csv": "3fa9c0a8365a20311fdc3546daa01f16433aef54adaa08b35ea2fe6ba2047fd6",
+    "slots-17.csv": "8ef23859836e7606c98c06b66bf986c49a77e1fa89625f5321daaf34d738b1f0",
+    "slots-18.csv": "266755664f86b1b32d0f9606d6bc6dc6102ce6e98fe6bce6fba7dd7e01ee35e2",
+    "slots-19.csv": "9b64a0203944b5f256fe003b820d6ddb237147b0024ab6e614d573b3c69845c7",
+    "slots-2.csv": "6c586dccf0ef5799fd4e85b7ee847d95b100a52640363c6c842fb4fdfd2c03c5",
+    "slots-20.csv": "048d477226598492d770b72bd39f4fec6c0e61e9c37ef0c4fe8d5e7dd9434920",
+    "slots-21.csv": "bd496dd49b8ed07ee7913dbac5ee1d5b02ba6053ff132528158eb34e3f766676",
+    "slots-22.csv": "2e5d991c8e4b25655268479a3d058d5fb767daeef69e2a9d51e7645316fa3253",
+    "slots-23.csv": "3fe129472bcc7f669f7bea1515d312e868a99dfaacf0d0f72d5fb0aa9ff210bb",
+    "slots-24.csv": "dd96c6d82c54d2366fc6ad384f1427836ff27e43f4f69cc90c5c4d4da13ceae4",
+    "slots-25.csv": "a86a6b7daf83f40eb9e7e4d11c4aa99a91cfdac08b3b252289855e68c64cfc44",
+    "slots-26.csv": "2374e4c40b00997bdccc4f04cd93b6959cfd2c2ce8ba1207262f7cc495b4455e",
+    "slots-27.csv": "47183d7104fe08e79319395301f87c70552ca3b63238e8126cdd7ff576763e7e",
+    "slots-28.csv": "a9d453e869544c03fc351929c723354bc3e19b35891697bd949569e7fbdfac20",
+    "slots-29.csv": "5d6639c27ea9e91cddb4f2a6e634b4da93e99d466b9a52ff32f38ed754b953f0",
+    "slots-3.csv": "134e69ff67267d2aefb5badfe8d06a5f1d032961539063bcbda6631b4ab1f1e3",
+    "slots-30.csv": "e45c2404fdc9dd2bc4c871971a4ca584644fa7db7210ac7686938b398bdda712",
+    "slots-31.csv": "e6f3d43269de0c7dad5b091e8885f5eff26b74619e25d83750949affb1fdae6a",
+    "slots-4.csv": "f886b50b84154c5759b7509033509ac052ba522c56d02d242d941dc9976ccc91",
+    "slots-5.csv": "a5de9380f417ec34662e10efb84607e0e7a545ab34069814d1e4882c0ce67544",
+    "slots-6.csv": "a99b09f69ee927e996c63f291a26940f763da79713ed495c4698dd2037d11bea",
+    "slots-7.csv": "0d32ec408f1d43233df01ebb3418b37ac68e2e747db2adde0581ade43ba5292b",
+    "slots-8.csv": "ca5d100b4239cd5a5940adcd6dfdbfafd7167ce9f973457b2c620f0f8204f59f",
+    "slots-9.csv": "375a4927ed660d1e2a119560e3fb844a5205ee462ebdb770237553f45ff2d6f6"
+  },
+  "eligible": true,
+  "physical_fields_sha256": "30ce29687cec1ec6c4e81ad7be4e14aa9407e93c3620853634ca9a3ef6c5e0d9",
+  "solid_left_scale": 0.003346209067550719,
+  "physical_solid_postsmooth_before_constraint_restore": 751.7518108420543,
+  "physical_solid_after": 0.5976331503353478
+}

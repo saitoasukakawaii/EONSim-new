@@ -1,0 +1,56 @@
+/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/C409-native-696
+Validated C409 archive and historical reference identities. Launching native candidate.
+{
+  "job": "696",
+  "source": "fea7e3e6792594c347278fd9fd031e59e22b4e41",
+  "eligible": true,
+  "accepted_steps": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20
+  ],
+  "process_exit_code": 0,
+  "first_rhs_byte_identical": true,
+  "structure": {
+    "first_setup": {
+      "rows": "186615",
+      "nnz": "7749633",
+      "solver": "gmres_gamg",
+      "rtol": "0.001",
+      "near_null_modes": "6"
+    },
+    "setups": 40,
+    "mode_counts": [
+      6
+    ],
+    "rejected_returns": [],
+    "passed": true
+  },
+  "dofs": 924953,
+  "corrections": 40,
+  "outer_ksp_iterations": 9060,
+  "max_outer_threshold_fraction": 0.9995929633348154,
+  "max_physical_fraction": 3.092210607569257e-06,
+  "historical_reference": "/home/shuoxing/workspace/fsi-scalable-06-runs/C20-LU-588",
+  "qualified_by": "/home/shuoxing/workspace/fsi-scalable-06-runs/C20-comm-593/baseline",
+  "elapsed_seconds": 1430.6585582429543,
+  "process_tree_rss_peak": 17352089600,
+  "errors": {}
+}

@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="(empty)"
+	tests="2"
+	failures="0"
+	disabled="0"
+	skipped="0"
+	hostname=""
+	time="0"
+	timestamp="2026-12-01T08:16:19"
+	>
+	<testcase name="monolithic_fsi_solid_status_mpi2" classname="monolithic_fsi_solid_status_mpi2" time="0.207851" status="run">
+		<system-out>mg_solid_block rows=35 nnz=147 solver=gmres_gamg rtol=9.9999999999999998e-13 near_null_modes=3
+mg_solid_failure rhs=13.434974509514715 residual=1.2745323837126738e-11 its=10 reason=-3 pc_failure=0 application=1
+mg_solid_failure rhs=13.434974509514715 residual=1.2745323837126738e-11 its=10 reason=2 pc_failure=6 application=2
+WARNING! There are options you set that were not used!
+WARNING! could be spelling mistake, etc!
+There are 4 unused database options. They are:
+Option left: name:-solid_return_test_monolithic_mg_coarse_telescope_ksp_max_it value: 200 source: code
+Option left: name:-solid_return_test_monolithic_mg_coarse_telescope_ksp_rtol value: 1e-12 source: code
+Option left: name:-solid_return_test_monolithic_mg_coarse_telescope_sub_ksp_type value: preonly source: code
+Option left: name:-solid_return_test_monolithic_mg_coarse_telescope_sub_pc_type value: lu source: code
+</system-out>
+	</testcase>
+	<testcase name="monolithic_fsi_solid_status_mpi4" classname="monolithic_fsi_solid_status_mpi4" time="0.19953" status="run">
+		<system-out>mg_solid_block rows=35 nnz=147 solver=gmres_gamg rtol=9.9999999999999998e-13 near_null_modes=3
+mg_solid_failure rhs=13.434974509516136 residual=5.1901879541018537e-13 its=11 reason=-3 pc_failure=0 application=1
+mg_solid_failure rhs=13.434974509516136 residual=5.1901879541018537e-13 its=11 reason=2 pc_failure=6 application=2
+WARNING! There are options you set that were not used!
+WARNING! could be spelling mistake, etc!
+There are 4 unused database options. They are:
+Option left: name:-solid_return_test_monolithic_mg_coarse_telescope_ksp_max_it value: 200 source: code
+Option left: name:-solid_return_test_monolithic_mg_coarse_telescope_ksp_rtol value: 1e-12 source: code
+Option left: name:-solid_return_test_monolithic_mg_coarse_telescope_sub_ksp_type value: preonly source: code
+Option left: name:-solid_return_test_monolithic_mg_coarse_telescope_sub_pc_type value: lu source: code
+</system-out>
+	</testcase>
+</testsuite>

@@ -1,0 +1,65 @@
+{
+  "archive": {
+    "operator.petsc": "55fdd9624f2bda091c5335be0a86fe87a8faa72e6ae851b0671942208c6f2867",
+    "rhs.petsc": "15ed3c6c35f779f0909aafdcf03fd3b9be282743518649c7aab3c9dfa762277c"
+  },
+  "logged": [
+    {
+      "solve": "1",
+      "norm": "5.1980646679076631e-15",
+      "rhs_norm": "5.5265209279905081e-09",
+      "protocol_hash": "59b169d5707a70285981a6f3f727616aca0974f8f9b23cdaa497935c734f26e8",
+      "step": "1",
+      "newton": "1",
+      "attempt": "1",
+      "pc_attempt": "1",
+      "requested_rtol": "9.9999999999999995e-07",
+      "requested_atol": "9.9999999999999996e-24",
+      "base_rtol": "9.9999999999999995e-07",
+      "forcing": "0",
+      "ksp_reason": "2",
+      "ksp_iterations": "135",
+      "linear_seconds": "2.334808588",
+      "nonzero_guess": "0",
+      "roundoff_slack": "0",
+      "limit": "5.5265209279905081e-15",
+      "wide_norm": "5.1980615859178669e-15",
+      "backward_error": "5.4921018490435525e-06"
+    }
+  ],
+  "root_operators": [
+    {
+      "rank": "0",
+      "path": "root",
+      "prefix": "-",
+      "ksp": "fgmres",
+      "pc": "shell",
+      "ksp_reason": "2",
+      "ksp_reason_name": "CONVERGED_RTOL",
+      "pc_reason": "0",
+      "pc_reason_name": "FACTOR_NOERROR",
+      "comm_size": "32",
+      "operator_set": "1",
+      "operator_rows": "101085",
+      "operator_columns": "101085",
+      "operator_local_rows": "3697",
+      "operator_local_columns": "3697",
+      "rtol": "1e-06",
+      "atol": "1e-23",
+      "dtol": "10000",
+      "max_it": "500",
+      "measured_calls": "-1",
+      "verified_child_calls": "-1",
+      "retained_coarse_calls": "-1",
+      "last_iterations": "70",
+      "reported_norm": "3.313988481471054e-16",
+      "norm_type": "2"
+    }
+  ],
+  "rows": 101085,
+  "vector_class": 1211214,
+  "rhs_sha256": "15ed3c6c35f779f0909aafdcf03fd3b9be282743518649c7aab3c9dfa762277c",
+  "rhs_byte_identical": true,
+  "rhs_norm_matches": true,
+  "operator_rows_match": true
+}

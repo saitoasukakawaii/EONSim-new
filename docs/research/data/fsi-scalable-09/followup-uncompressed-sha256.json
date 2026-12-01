@@ -1,0 +1,20 @@
+{
+  "B416-coarse-ladder-700/pair1-A/gmres_gamg_near_nullspace/petsc-profile.csv.gz": "6af94376719df07b4aedf642fafd8eb615af5558f3f581a220f93a8ad5ee4d62",
+  "B416-coarse-ladder-700/pair1-A/gmres_gamg_near_nullspace/solve.log.gz": "1d3ebbf91fac566e3d76e09fa567b0cc318041746e636f7e13df64137523f1a6",
+  "B416-coarse-ladder-700/pair1-B/gmres_gamg_near_nullspace/petsc-profile.csv.gz": "7271c908cdeda5f8c5d4f6de34531beab5b07457aae41895c156102b62542c6e",
+  "B416-coarse-ladder-700/pair1-B/gmres_gamg_near_nullspace/solve.log.gz": "4dcb4d6643261722e00f5bf45896d744f807dc6076690faf554bca85fb5ab2f8",
+  "B416-coarse-ladder-700/pair2-A/gmres_gamg_near_nullspace/petsc-profile.csv.gz": "20d542e3644e6b4bbca8e1c797a9211243232344ee450c4fcf047d457bbe516f",
+  "B416-coarse-ladder-700/pair2-A/gmres_gamg_near_nullspace/solve.log.gz": "f008efcbe9a39445a6ad13f599691a26220013864b5472ad3500e0fea29a9a57",
+  "B416-coarse-ladder-700/pair2-B/gmres_gamg_near_nullspace/petsc-profile.csv.gz": "f6a68d80a787b0a12b53d5b9483084ff1137c719a9a38b631493db6fd4c479ff",
+  "B416-coarse-ladder-700/pair2-B/gmres_gamg_near_nullspace/solve.log.gz": "4aaa287cd34e08548dab544a51af2f453114ffdc14170c06192caf10ff8329c5",
+  "B416-coarse-ladder-700/pair3-A/gmres_gamg_near_nullspace/petsc-profile.csv.gz": "d4df96ba3ede07e87b363e5ad218c43b50c15d355443e1a66c27f1fc94efd301",
+  "B416-coarse-ladder-700/pair3-A/gmres_gamg_near_nullspace/solve.log.gz": "598c727212768deb57915f38b7031c74158cabb5fa68dd5fe2a6f69165484edd",
+  "B416-coarse-ladder-700/pair3-B/gmres_gamg_near_nullspace/petsc-profile.csv.gz": "475bec8612bd33f88ee88e77d414cac0393553f996ef00dfa834533eea39d405",
+  "B416-coarse-ladder-700/pair3-B/gmres_gamg_near_nullspace/solve.log.gz": "91ea06f7a31367c3445b87445509cf9306188a6ada4ba639e156b2a2268180ce",
+  "B416-coarse-ladder-700/pilot-one_mumps/gmres_gamg_near_nullspace/petsc-profile.csv.gz": "fb3eb2a8e4447efb88229d7e732ad9c459382889be58fb91cc6ed40a2a626001",
+  "B416-coarse-ladder-700/pilot-one_mumps/gmres_gamg_near_nullspace/solve.log.gz": "3bdd89e360ddce435ac088c1999cc0e49c8562ace9936164ea5bde5ff0c5b542",
+  "B416-coarse-ladder-700/pilot-rows256/gmres_gamg_near_nullspace/petsc-profile.csv.gz": "0e5e14efc676b784d8a819eeadc2dd5328e8803cce929b0dd6be4cb1e119daba",
+  "B416-coarse-ladder-700/pilot-rows256/gmres_gamg_near_nullspace/solve.log.gz": "9cb5535ffa0acac4146e74d96df52cf5a5687315f2737cfc164fe27d17b3c12d",
+  "B416-coarse-ladder-700/pilot-rows512/gmres_gamg_near_nullspace/petsc-profile.csv.gz": "b6da1458411e67dcf6bf6aa7dbc7573de3cef54f0aeee800cbfb9cfdb67ae46f",
+  "B416-coarse-ladder-700/pilot-rows512/gmres_gamg_near_nullspace/solve.log.gz": "c8dc655e4a6284bf957b43380d79dece47849c8e0f317f7f77e7986714105b31"
+}

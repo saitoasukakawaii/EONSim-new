@@ -1,0 +1,273 @@
+/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-evidence-691
+host_branch=codex/fsi-scalable-09-solid-near-nullspace-review
+host_base=56c215030c16097ce01b048f3277ffcc1f935ab3
+candidate_ref=refs/eonsim/qualification/fsi-scalable-09
+source=fea7e3e6792594c347278fd9fd031e59e22b4e41
+tree=cd6f16e2196846259f7e7a0a480231c9a39fc832
+commit=fea7e3e6792594c347278fd9fd031e59e22b4e41 Require all three planar structural rigid modes
+#define PETSC_USE_REAL_DOUBLE 1
+PETSc 3.23.7
+Open MPI 4.1.8
+/opt/software/gcc-11.5.0/bin/g++ -I/opt/software/openmpi-4.1.8-gcc-11.5.0/include -pthread -L/opt/software/openmpi-4.1.8-gcc-11.5.0/lib -Wl,-rpath -Wl,/opt/software/openmpi-4.1.8-gcc-11.5.0/lib -Wl,--enable-new-dtags -lmpi
+mpiexec (OpenRTE) 4.1.8
+
+Report bugs to http://www.open-mpi.org/community/help/
+gcc (GCC) 11.5.0
+Copyright © 2021 Free Software Foundation, Inc.
+本程序是自由软件；请参看源代码的版权声明。本软件没有任何担保；
+包括没有适销性和某一专用目的下的适用性担保。
+cmake version 3.25.1
+
+CMake suite maintained and supported by Kitware (kitware.com/cmake).
+Python 3.10.8
+h5py 3.12.1: /home/shuoxing/workspace/fsi-scalable-06-runs/formal-python/site/h5py/__init__.py
+NumPy 1.26.4: /home/shuoxing/miniforge/envs/moose/lib/python3.10/site-packages/numpy/__init__.py
+SciPy 1.12.0: /home/shuoxing/miniforge/envs/moose/lib/python3.10/site-packages/scipy/__init__.py
+-- Performing Test EONSIM_SELECTED_CBLAS_WORKS
+-- Performing Test EONSIM_SELECTED_CBLAS_WORKS - Success
+-- EONSim BLAS/LAPACK provider: OPENBLAS
+-- EONSim Level-1 kernels: GENERIC_CBLAS
+-- EONSim PETSc runtime: ON (pkg-config); root='/home/shuoxing/software/petsc-3.23.7', arch='arch-linux-c-opt'
+-- Configuring done
+-- Generating done
+-- Build files have been written to: /home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release
+CMAKE_HOME_DIRECTORY:INTERNAL=/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6
+CMAKE_BUILD_TYPE:STRING=Release
+EONSIM_PETSC_VERSION:INTERNAL=3.23.7
+host_branch=codex/fsi-scalable-09-solid-near-nullspace-review
+host_base=56c215030c16097ce01b048f3277ffcc1f935ab3
+candidate_ref=refs/eonsim/qualification/fsi-scalable-09
+source=fea7e3e6792594c347278fd9fd031e59e22b4e41
+tree=cd6f16e2196846259f7e7a0a480231c9a39fc832
+commit=fea7e3e6792594c347278fd9fd031e59e22b4e41 Require all three planar structural rigid modes
+monolithic_fsi_mg_mpi1
+monolithic_fsi_mg_mpi2
+monolithic_fsi_mg_mpi4
+monolithic_fsi_physical
+monolithic_fsi_solid_status_mpi2
+monolithic_fsi_solid_status_mpi4
+/opt/software/cmake-3.25.1/bin/cmake -S/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6 -B/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release --check-build-system CMakeFiles/Makefile.cmake 0
+/usr/bin/gmake  -f CMakeFiles/Makefile2 verify_monolithic_fsi_mg
+gmake[1]: 进入目录“/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release”
+/opt/software/cmake-3.25.1/bin/cmake -S/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6 -B/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release --check-build-system CMakeFiles/Makefile.cmake 0
+/opt/software/cmake-3.25.1/bin/cmake -E cmake_progress_start /home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release/CMakeFiles 42
+/usr/bin/gmake  -f CMakeFiles/Makefile2 CMakeFiles/verify_monolithic_fsi_mg.dir/all
+gmake[2]: 进入目录“/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release”
+/usr/bin/gmake  -f CMakeFiles/eonsim_core.dir/build.make CMakeFiles/eonsim_core.dir/depend
+gmake[3]: 进入目录“/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release”
+cd /home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release && /opt/software/cmake-3.25.1/bin/cmake -E cmake_depends "Unix Makefiles" /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6 /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6 /home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release /home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release /home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release/CMakeFiles/eonsim_core.dir/DependInfo.cmake --color=
+Dependencies file "CMakeFiles/eonsim_core.dir/src/algebra/coupled_velocity_pc.cpp.o.d" is newer than depends file "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release/CMakeFiles/eonsim_core.dir/compiler_depend.internal".
+Dependencies file "CMakeFiles/eonsim_core.dir/src/algebra/deflated_fgmres.cpp.o.d" is newer than depends file "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release/CMakeFiles/eonsim_core.dir/compiler_depend.internal".
+Dependencies file "CMakeFiles/eonsim_core.dir/src/algebra/distributed_mg_layout.cpp.o.d" is newer than depends file "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release/CMakeFiles/eonsim_core.dir/compiler_depend.internal".
+Dependencies file "CMakeFiles/eonsim_core.dir/src/algebra/fsi_level_smoother.cpp.o.d" is newer than depends file "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release/CMakeFiles/eonsim_core.dir/compiler_depend.internal".
+Dependencies file "CMakeFiles/eonsim_core.dir/src/algebra/interface_patch_pc.cpp.o.d" is newer than depends file "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release/CMakeFiles/eonsim_core.dir/compiler_depend.internal".
+Dependencies file "CMakeFiles/eonsim_core.dir/src/algebra/linear_system.cpp.o.d" is newer than depends file "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release/CMakeFiles/eonsim_core.dir/compiler_depend.internal".
+Dependencies file "CMakeFiles/eonsim_core.dir/src/algebra/monolithic_fsi_mg.cpp.o.d" is newer than depends file "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release/CMakeFiles/eonsim_core.dir/compiler_depend.internal".
+Dependencies file "CMakeFiles/eonsim_core.dir/src/algebra/nonlinear_system.cpp.o.d" is newer than depends file "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release/CMakeFiles/eonsim_core.dir/compiler_depend.internal".
+Dependencies file "CMakeFiles/eonsim_core.dir/src/algebra/pc_plan.cpp.o.d" is newer than depends file "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release/CMakeFiles/eonsim_core.dir/compiler_depend.internal".
+Dependencies file "CMakeFiles/eonsim_core.dir/src/algebra/pressure_schur_pc.cpp.o.d" is newer than depends file "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release/CMakeFiles/eonsim_core.dir/compiler_depend.internal".
+Dependencies file "CMakeFiles/eonsim_core.dir/src/algebra/rcr_port_pc.cpp.o.d" is newer than depends file "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release/CMakeFiles/eonsim_core.dir/compiler_depend.internal".
+Dependencies file "CMakeFiles/eonsim_core.dir/src/algebra/schur_solver.cpp.o.d" is newer than depends file "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release/CMakeFiles/eonsim_core.dir/compiler_depend.internal".
+Dependencies file "CMakeFiles/eonsim_core.dir/src/core/config.cpp.o.d" is newer than depends file "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release/CMakeFiles/eonsim_core.dir/compiler_depend.internal".
+Dependencies file "CMakeFiles/eonsim_core.dir/src/fem/boundary_geometry.cpp.o.d" is newer than depends file "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release/CMakeFiles/eonsim_core.dir/compiler_depend.internal".
+Dependencies file "CMakeFiles/eonsim_core.dir/src/fem/field_layout.cpp.o.d" is newer than depends file "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release/CMakeFiles/eonsim_core.dir/compiler_depend.internal".
+Dependencies file "CMakeFiles/eonsim_core.dir/src/fem/reduced_layout.cpp.o.d" is newer than depends file "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release/CMakeFiles/eonsim_core.dir/compiler_depend.internal".
+Dependencies file "CMakeFiles/eonsim_core.dir/src/fem/scalar_p2_space.cpp.o.d" is newer than depends file "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release/CMakeFiles/eonsim_core.dir/compiler_depend.internal".
+Dependencies file "CMakeFiles/eonsim_core.dir/src/fem/tet4.cpp.o.d" is newer than depends file "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release/CMakeFiles/eonsim_core.dir/compiler_depend.internal".
+Dependencies file "CMakeFiles/eonsim_core.dir/src/io/checkpoint.cpp.o.d" is newer than depends file "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release/CMakeFiles/eonsim_core.dir/compiler_depend.internal".
+Dependencies file "CMakeFiles/eonsim_core.dir/src/io/parallel_hdf5.cpp.o.d" is newer than depends file "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release/CMakeFiles/eonsim_core.dir/compiler_depend.internal".
+Dependencies file "CMakeFiles/eonsim_core.dir/src/io/vtu.cpp.o.d" is newer than depends file "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release/CMakeFiles/eonsim_core.dir/compiler_depend.internal".
+Dependencies file "CMakeFiles/eonsim_core.dir/src/mesh/fsi_domains.cpp.o.d" is newer than depends file "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release/CMakeFiles/eonsim_core.dir/compiler_depend.internal".
+Dependencies file "CMakeFiles/eonsim_core.dir/src/mesh/gmsh.cpp.o.d" is newer than depends file "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release/CMakeFiles/eonsim_core.dir/compiler_depend.internal".
+Dependencies file "CMakeFiles/eonsim_core.dir/src/mesh/mesh_import.cpp.o.d" is newer than depends file "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release/CMakeFiles/eonsim_core.dir/compiler_depend.internal".
+Dependencies file "CMakeFiles/eonsim_core.dir/src/mesh/partition.cpp.o.d" is newer than depends file "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release/CMakeFiles/eonsim_core.dir/compiler_depend.internal".
+Dependencies file "CMakeFiles/eonsim_core.dir/src/physics/ale.cpp.o.d" is newer than depends file "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release/CMakeFiles/eonsim_core.dir/compiler_depend.internal".
+Dependencies file "CMakeFiles/eonsim_core.dir/src/physics/fluid.cpp.o.d" is newer than depends file "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release/CMakeFiles/eonsim_core.dir/compiler_depend.internal".
+Dependencies file "CMakeFiles/eonsim_core.dir/src/physics/fluid_boundary.cpp.o.d" is newer than depends file "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release/CMakeFiles/eonsim_core.dir/compiler_depend.internal".
+Dependencies file "CMakeFiles/eonsim_core.dir/src/physics/fluid_element.cpp.o.d" is newer than depends file "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release/CMakeFiles/eonsim_core.dir/compiler_depend.internal".
+Dependencies file "CMakeFiles/eonsim_core.dir/src/physics/fsi.cpp.o.d" is newer than depends file "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release/CMakeFiles/eonsim_core.dir/compiler_depend.internal".
+Dependencies file "CMakeFiles/eonsim_core.dir/src/physics/fsi_diagnostics.cpp.o.d" is newer than depends file "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release/CMakeFiles/eonsim_core.dir/compiler_depend.internal".
+Dependencies file "CMakeFiles/eonsim_core.dir/src/physics/fsi_element.cpp.o.d" is newer than depends file "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release/CMakeFiles/eonsim_core.dir/compiler_depend.internal".
+Dependencies file "CMakeFiles/eonsim_core.dir/src/physics/fsi_pressure_operators.cpp.o.d" is newer than depends file "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release/CMakeFiles/eonsim_core.dir/compiler_depend.internal".
+Dependencies file "CMakeFiles/eonsim_core.dir/src/physics/hyperelastic.cpp.o.d" is newer than depends file "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release/CMakeFiles/eonsim_core.dir/compiler_depend.internal".
+Dependencies file "CMakeFiles/eonsim_core.dir/src/physics/motion.cpp.o.d" is newer than depends file "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release/CMakeFiles/eonsim_core.dir/compiler_depend.internal".
+Dependencies file "CMakeFiles/eonsim_core.dir/src/physics/poisson.cpp.o.d" is newer than depends file "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release/CMakeFiles/eonsim_core.dir/compiler_depend.internal".
+Dependencies file "CMakeFiles/eonsim_core.dir/src/physics/scalar2d.cpp.o.d" is newer than depends file "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release/CMakeFiles/eonsim_core.dir/compiler_depend.internal".
+Dependencies file "CMakeFiles/eonsim_core.dir/src/physics/scalar_p2.cpp.o.d" is newer than depends file "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release/CMakeFiles/eonsim_core.dir/compiler_depend.internal".
+Dependencies file "CMakeFiles/eonsim_core.dir/src/physics/solid.cpp.o.d" is newer than depends file "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release/CMakeFiles/eonsim_core.dir/compiler_depend.internal".
+Dependencies file "CMakeFiles/eonsim_core.dir/src/physics/solid_element.cpp.o.d" is newer than depends file "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release/CMakeFiles/eonsim_core.dir/compiler_depend.internal".
+Consolidate compiler generated dependencies of target eonsim_core
+gmake[3]: 离开目录“/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release”
+/usr/bin/gmake  -f CMakeFiles/eonsim_core.dir/build.make CMakeFiles/eonsim_core.dir/build
+gmake[3]: 进入目录“/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release”
+gmake[3]: 对“CMakeFiles/eonsim_core.dir/build”无需做任何事。
+gmake[3]: 离开目录“/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release”
+[ 92%] Built target eonsim_core
+/usr/bin/gmake  -f CMakeFiles/verify_monolithic_fsi_mg.dir/build.make CMakeFiles/verify_monolithic_fsi_mg.dir/depend
+gmake[3]: 进入目录“/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release”
+cd /home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release && /opt/software/cmake-3.25.1/bin/cmake -E cmake_depends "Unix Makefiles" /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6 /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6 /home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release /home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release /home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release/CMakeFiles/verify_monolithic_fsi_mg.dir/DependInfo.cmake --color=
+Dependencies file "CMakeFiles/verify_monolithic_fsi_mg.dir/tests/solid_return_status_fault.cpp.o.d" is newer than depends file "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release/CMakeFiles/verify_monolithic_fsi_mg.dir/compiler_depend.internal".
+Dependencies file "CMakeFiles/verify_monolithic_fsi_mg.dir/tests/verify_monolithic_fsi_mg.cpp.o.d" is newer than depends file "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release/CMakeFiles/verify_monolithic_fsi_mg.dir/compiler_depend.internal".
+Consolidate compiler generated dependencies of target verify_monolithic_fsi_mg
+gmake[3]: 离开目录“/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release”
+/usr/bin/gmake  -f CMakeFiles/verify_monolithic_fsi_mg.dir/build.make CMakeFiles/verify_monolithic_fsi_mg.dir/build
+gmake[3]: 进入目录“/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release”
+[ 95%] Building CXX object CMakeFiles/verify_monolithic_fsi_mg.dir/tests/verify_monolithic_fsi_mg.cpp.o
+/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx -DEONSIM_BUILD_TYPE=\"Release\" -DEONSIM_ELEMENT_SIMD=1 -DEONSIM_TEST_SOLID_STATUS -DMHPC_DEBUG=0 -I/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include -isystem /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/include -isystem /home/shuoxing/software/petsc-3.23.7/include -O3 -DNDEBUG -fopenmp -std=c++17 -MD -MT CMakeFiles/verify_monolithic_fsi_mg.dir/tests/verify_monolithic_fsi_mg.cpp.o -MF CMakeFiles/verify_monolithic_fsi_mg.dir/tests/verify_monolithic_fsi_mg.cpp.o.d -o CMakeFiles/verify_monolithic_fsi_mg.dir/tests/verify_monolithic_fsi_mg.cpp.o -c /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/tests/verify_monolithic_fsi_mg.cpp
+[ 97%] Linking CXX executable verify_monolithic_fsi_mg
+/opt/software/cmake-3.25.1/bin/cmake -E cmake_link_script CMakeFiles/verify_monolithic_fsi_mg.dir/link.txt --verbose=1
+/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx -O3 -DNDEBUG -Wl,--wrap=KSPSolve -Wl,--wrap=KSPGetConvergedReason -Wl,--wrap=VecAXPY CMakeFiles/verify_monolithic_fsi_mg.dir/tests/verify_monolithic_fsi_mg.cpp.o CMakeFiles/verify_monolithic_fsi_mg.dir/tests/solid_return_status_fault.cpp.o -o verify_monolithic_fsi_mg  -Wl,-rpath,/home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/lib:/opt/software/openblas-0.3.29-gcc-11.5.0/lib:/home/shuoxing/miniforge/pkgs/yaml-cpp-0.8.0-h59595ed_0/lib libeonsim_core.a /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/lib/libpetsc.so /opt/software/openblas-0.3.29-gcc-11.5.0/lib/libopenblas.so /home/shuoxing/miniforge/pkgs/yaml-cpp-0.8.0-h59595ed_0/lib/libyaml-cpp.so.0.8.0 /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/lib/libmetis.so /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/lib/libhdf5.so /opt/software/gcc-11.3.0/lib64/libgomp.so 
+gmake[3]: 离开目录“/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release”
+[100%] Built target verify_monolithic_fsi_mg
+gmake[2]: 离开目录“/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release”
+/opt/software/cmake-3.25.1/bin/cmake -E cmake_progress_start /home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release/CMakeFiles 0
+gmake[1]: 离开目录“/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release”
+/usr/bin/gmake  -f CMakeFiles/Makefile2 eonsim
+gmake[1]: 进入目录“/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release”
+/opt/software/cmake-3.25.1/bin/cmake -S/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6 -B/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release --check-build-system CMakeFiles/Makefile.cmake 0
+/opt/software/cmake-3.25.1/bin/cmake -E cmake_progress_start /home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release/CMakeFiles 40
+/usr/bin/gmake  -f CMakeFiles/Makefile2 CMakeFiles/eonsim.dir/all
+gmake[2]: 进入目录“/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release”
+/usr/bin/gmake  -f CMakeFiles/eonsim_core.dir/build.make CMakeFiles/eonsim_core.dir/depend
+gmake[3]: 进入目录“/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release”
+cd /home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release && /opt/software/cmake-3.25.1/bin/cmake -E cmake_depends "Unix Makefiles" /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6 /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6 /home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release /home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release /home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release/CMakeFiles/eonsim_core.dir/DependInfo.cmake --color=
+gmake[3]: 离开目录“/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release”
+/usr/bin/gmake  -f CMakeFiles/eonsim_core.dir/build.make CMakeFiles/eonsim_core.dir/build
+gmake[3]: 进入目录“/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release”
+gmake[3]: 对“CMakeFiles/eonsim_core.dir/build”无需做任何事。
+gmake[3]: 离开目录“/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release”
+[ 97%] Built target eonsim_core
+/usr/bin/gmake  -f CMakeFiles/eonsim.dir/build.make CMakeFiles/eonsim.dir/depend
+gmake[3]: 进入目录“/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release”
+cd /home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release && /opt/software/cmake-3.25.1/bin/cmake -E cmake_depends "Unix Makefiles" /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6 /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6 /home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release /home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release /home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release/CMakeFiles/eonsim.dir/DependInfo.cmake --color=
+Dependencies file "CMakeFiles/eonsim.dir/src/main.cpp.o.d" is newer than depends file "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release/CMakeFiles/eonsim.dir/compiler_depend.internal".
+Consolidate compiler generated dependencies of target eonsim
+gmake[3]: 离开目录“/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release”
+/usr/bin/gmake  -f CMakeFiles/eonsim.dir/build.make CMakeFiles/eonsim.dir/build
+gmake[3]: 进入目录“/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release”
+gmake[3]: 对“CMakeFiles/eonsim.dir/build”无需做任何事。
+gmake[3]: 离开目录“/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release”
+[100%] Built target eonsim
+gmake[2]: 离开目录“/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release”
+/opt/software/cmake-3.25.1/bin/cmake -E cmake_progress_start /home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release/CMakeFiles 0
+gmake[1]: 离开目录“/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release”
+host_branch=codex/fsi-scalable-09-solid-near-nullspace-review
+host_base=56c215030c16097ce01b048f3277ffcc1f935ab3
+candidate_ref=refs/eonsim/qualification/fsi-scalable-09
+source=fea7e3e6792594c347278fd9fd031e59e22b4e41
+tree=cd6f16e2196846259f7e7a0a480231c9a39fc832
+commit=fea7e3e6792594c347278fd9fd031e59e22b4e41 Require all three planar structural rigid modes
+	linux-vdso.so.1 =>  (0x00007ffe17067000)
+	/usr/local/lib/libmount.so (0x00007f60ca5b9000)
+	libpetsc.so.3.23 => /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/lib/libpetsc.so.3.23 (0x00007f60c85da000)
+	libopenblas.so.0 => /opt/software/openblas-0.3.29-gcc-11.5.0/lib/libopenblas.so.0 (0x00007f60c74cc000)
+	libyaml-cpp.so.0.8 => /home/shuoxing/miniforge/pkgs/yaml-cpp-0.8.0-h59595ed_0/lib/libyaml-cpp.so.0.8 (0x00007f60ca961000)
+	libmetis.so => /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/lib/libmetis.so (0x00007f60c725c000)
+	libhdf5.so.310 => /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/lib/libhdf5.so.310 (0x00007f60c6bcc000)
+	libgomp.so.1 => /opt/software/gcc-11.5.0/lib64/libgomp.so.1 (0x00007f60c698b000)
+	libmpi.so.40 => /opt/software/openmpi-4.1.8-gcc-11.5.0/lib/libmpi.so.40 (0x00007f60c6653000)
+	libstdc++.so.6 => /opt/software/gcc-11.5.0/lib64/libstdc++.so.6 (0x00007f60c624b000)
+	libm.so.6 => /lib64/libm.so.6 (0x00007f60c5f49000)
+	libgcc_s.so.1 => /opt/software/gcc-11.5.0/lib64/libgcc_s.so.1 (0x00007f60c5d31000)
+	libpthread.so.0 => /lib64/libpthread.so.0 (0x00007f60c5b15000)
+	libc.so.6 => /lib64/libc.so.6 (0x00007f60c5747000)
+	libdl.so.2 => /lib64/libdl.so.2 (0x00007f60c5543000)
+	libHYPRE-2.32.0.so => /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/lib/libHYPRE-2.32.0.so (0x00007f60c4eca000)
+	libsuperlu_dist.so.9 => /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/lib/libsuperlu_dist.so.9 (0x00007f60c4acb000)
+	libscalapack.so.2.2 => /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/lib/libscalapack.so.2.2 (0x00007f60c431d000)
+	liblapack.so.3 => /lib64/liblapack.so.3 (0x00007f60c3bc0000)
+	libblas.so.3 => /lib64/libblas.so.3 (0x00007f60c3967000)
+	libparmetis.so => /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/lib/libparmetis.so (0x00007f60c371a000)
+	libhdf5_hl.so.310 => /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/lib/libhdf5_hl.so.310 (0x00007f60c34f6000)
+	libmpi_usempif08.so.40 => /opt/software/openmpi-4.1.8-gcc-11.5.0/lib/libmpi_usempif08.so.40 (0x00007f60c32b8000)
+	libmpi_usempi_ignore_tkr.so.40 => /opt/software/openmpi-4.1.8-gcc-11.5.0/lib/libmpi_usempi_ignore_tkr.so.40 (0x00007f60c30aa000)
+	libmpi_mpifh.so.40 => /opt/software/openmpi-4.1.8-gcc-11.5.0/lib/libmpi_mpifh.so.40 (0x00007f60c2e47000)
+	libgfortran.so.5 => /opt/software/gcc-11.5.0/lib64/libgfortran.so.5 (0x00007f60c29a0000)
+	libquadmath.so.0 => /opt/software/gcc-11.5.0/lib64/libquadmath.so.0 (0x00007f60c2759000)
+	/lib64/ld-linux-x86-64.so.2 (0x00007f60ca7bc000)
+	libopen-rte.so.40 => /opt/software/openmpi-4.1.8-gcc-11.5.0/lib/libopen-rte.so.40 (0x00007f60c24a0000)
+	libopen-pal.so.40 => /opt/software/openmpi-4.1.8-gcc-11.5.0/lib/libopen-pal.so.40 (0x00007f60c2196000)
+	librt.so.1 => /lib64/librt.so.1 (0x00007f60c1f8e000)
+	libutil.so.1 => /lib64/libutil.so.1 (0x00007f60c1d8b000)
+	libz.so.1 => /lib64/libz.so.1 (0x00007f60c1b75000)
+	libgfortran.so.3 => /lib64/libgfortran.so.3 (0x00007f60c1853000)
+	linux-vdso.so.1 =>  (0x00007fff1cb6b000)
+	/usr/local/lib/libmount.so (0x00007f3497e8e000)
+	libpetsc.so.3.23 => /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/lib/libpetsc.so.3.23 (0x00007f3495eaf000)
+	libopenblas.so.0 => /opt/software/openblas-0.3.29-gcc-11.5.0/lib/libopenblas.so.0 (0x00007f3494da1000)
+	libyaml-cpp.so.0.8 => /home/shuoxing/miniforge/pkgs/yaml-cpp-0.8.0-h59595ed_0/lib/libyaml-cpp.so.0.8 (0x00007f3498236000)
+	libmetis.so => /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/lib/libmetis.so (0x00007f3494b31000)
+	libhdf5.so.310 => /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/lib/libhdf5.so.310 (0x00007f34944a1000)
+	libgomp.so.1 => /opt/software/gcc-11.5.0/lib64/libgomp.so.1 (0x00007f3494260000)
+	libmpi.so.40 => /opt/software/openmpi-4.1.8-gcc-11.5.0/lib/libmpi.so.40 (0x00007f3493f28000)
+	libstdc++.so.6 => /opt/software/gcc-11.5.0/lib64/libstdc++.so.6 (0x00007f3493b20000)
+	libm.so.6 => /lib64/libm.so.6 (0x00007f349381e000)
+	libgcc_s.so.1 => /opt/software/gcc-11.5.0/lib64/libgcc_s.so.1 (0x00007f3493606000)
+	libpthread.so.0 => /lib64/libpthread.so.0 (0x00007f34933ea000)
+	libc.so.6 => /lib64/libc.so.6 (0x00007f349301c000)
+	libdl.so.2 => /lib64/libdl.so.2 (0x00007f3492e18000)
+	libHYPRE-2.32.0.so => /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/lib/libHYPRE-2.32.0.so (0x00007f349279f000)
+	libsuperlu_dist.so.9 => /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/lib/libsuperlu_dist.so.9 (0x00007f34923a0000)
+	libscalapack.so.2.2 => /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/lib/libscalapack.so.2.2 (0x00007f3491bf2000)
+	liblapack.so.3 => /lib64/liblapack.so.3 (0x00007f3491495000)
+	libblas.so.3 => /lib64/libblas.so.3 (0x00007f349123c000)
+	libparmetis.so => /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/lib/libparmetis.so (0x00007f3490fef000)
+	libhdf5_hl.so.310 => /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/lib/libhdf5_hl.so.310 (0x00007f3490dcb000)
+	libmpi_usempif08.so.40 => /opt/software/openmpi-4.1.8-gcc-11.5.0/lib/libmpi_usempif08.so.40 (0x00007f3490b8d000)
+	libmpi_usempi_ignore_tkr.so.40 => /opt/software/openmpi-4.1.8-gcc-11.5.0/lib/libmpi_usempi_ignore_tkr.so.40 (0x00007f349097f000)
+	libmpi_mpifh.so.40 => /opt/software/openmpi-4.1.8-gcc-11.5.0/lib/libmpi_mpifh.so.40 (0x00007f349071c000)
+	libgfortran.so.5 => /opt/software/gcc-11.5.0/lib64/libgfortran.so.5 (0x00007f3490275000)
+	libquadmath.so.0 => /opt/software/gcc-11.5.0/lib64/libquadmath.so.0 (0x00007f349002e000)
+	/lib64/ld-linux-x86-64.so.2 (0x00007f3498091000)
+	libopen-rte.so.40 => /opt/software/openmpi-4.1.8-gcc-11.5.0/lib/libopen-rte.so.40 (0x00007f348fd75000)
+	libopen-pal.so.40 => /opt/software/openmpi-4.1.8-gcc-11.5.0/lib/libopen-pal.so.40 (0x00007f348fa6b000)
+	librt.so.1 => /lib64/librt.so.1 (0x00007f348f863000)
+	libutil.so.1 => /lib64/libutil.so.1 (0x00007f348f660000)
+	libz.so.1 => /lib64/libz.so.1 (0x00007f348f44a000)
+	libgfortran.so.3 => /lib64/libgfortran.so.3 (0x00007f348f128000)
+PETSc 3.23.7 release: /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/lib/libpetsc.so.3.23.7
+Open MPI v4.1.8, package: Open MPI shuoxing@node01 Distribution, ident: 4.1.8, repo rev: v4.1.8, Feb 04, 2025: /opt/software/openmpi-4.1.8-gcc-11.5.0/lib/libmpi.so.40.30.8
+Internal ctest changing into directory: /home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release
+Test project /home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release
+    Start 10: monolithic_fsi_mg_mpi1
+1/4 Test #10: monolithic_fsi_mg_mpi1 ...........   Passed    0.49 sec
+    Start 11: monolithic_fsi_mg_mpi2
+2/4 Test #11: monolithic_fsi_mg_mpi2 ...........   Passed    0.56 sec
+    Start 12: monolithic_fsi_mg_mpi4
+3/4 Test #12: monolithic_fsi_mg_mpi4 ...........   Passed    0.57 sec
+    Start 80: monolithic_fsi_physical
+4/4 Test #80: monolithic_fsi_physical ..........   Passed   11.19 sec
+
+100% tests passed, 0 tests failed out of 4
+
+Label Time Summary:
+core           =  26.29 sec*proc (4 tests)
+mpi-failure    =   3.91 sec*proc (3 tests)
+rank-1         =  22.87 sec*proc (2 tests)
+rank-2         =  23.50 sec*proc (2 tests)
+rank-4         =   2.29 sec*proc (1 test)
+
+Total Test time (real) =  12.83 sec
+Internal ctest changing into directory: /home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release
+Test project /home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release
+    Start 25: monolithic_fsi_solid_status_mpi2
+1/2 Test #25: monolithic_fsi_solid_status_mpi2 ...   Passed    0.21 sec
+    Start 26: monolithic_fsi_solid_status_mpi4
+2/2 Test #26: monolithic_fsi_solid_status_mpi4 ...   Passed    0.20 sec
+
+100% tests passed, 0 tests failed out of 2
+
+Label Time Summary:
+core           =   1.21 sec*proc (2 tests)
+mpi-failure    =   1.21 sec*proc (2 tests)
+rank-2         =   0.42 sec*proc (1 test)
+rank-4         =   0.80 sec*proc (1 test)
+
+Total Test time (real) =   0.42 sec
+FSI-SCALABLE-09 frozen near-nullspace driver checks passed
+host_branch=codex/fsi-scalable-09-solid-near-nullspace-review
+host_base=56c215030c16097ce01b048f3277ffcc1f935ab3
+candidate_ref=refs/eonsim/qualification/fsi-scalable-09
+source=fea7e3e6792594c347278fd9fd031e59e22b4e41
+tree=cd6f16e2196846259f7e7a0a480231c9a39fc832
+commit=fea7e3e6792594c347278fd9fd031e59e22b4e41 Require all three planar structural rigid modes

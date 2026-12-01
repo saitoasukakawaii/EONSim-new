@@ -130,6 +130,19 @@ if(BUILD_TESTING)
                 LABELS "core;mpi-failure;rank-${ranks}" ENVIRONMENT "OMP_NUM_THREADS=1;OPENBLAS_NUM_THREADS=1;MKL_NUM_THREADS=1")
         endforeach()
     endforeach()
+    # Link wrapping intercepts calls from the static core only in this test executable.
+    if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT BUILD_SHARED_LIBS AND CMAKE_CXX_COMPILER_ID MATCHES "^(GNU|Clang)$")
+        target_sources(verify_monolithic_fsi_mg PRIVATE tests/solid_return_status_fault.cpp)
+        target_compile_definitions(verify_monolithic_fsi_mg PRIVATE EONSIM_TEST_SOLID_STATUS)
+        target_link_options(verify_monolithic_fsi_mg PRIVATE
+            "LINKER:--wrap=KSPSolve" "LINKER:--wrap=KSPGetConvergedReason" "LINKER:--wrap=VecAXPY")
+        foreach(ranks IN ITEMS 2 4)
+            add_test(NAME monolithic_fsi_solid_status_mpi${ranks} COMMAND "${MPIEXEC_EXECUTABLE}" "${MPIEXEC_NUMPROC_FLAG}" ${ranks}
+                ${MPIEXEC_PREFLAGS} $<TARGET_FILE:verify_monolithic_fsi_mg> ${MPIEXEC_POSTFLAGS} -mgverify_solid_status_failure)
+            set_tests_properties(monolithic_fsi_solid_status_mpi${ranks} PROPERTIES TIMEOUT 45 PROCESSORS ${ranks}
+                LABELS "core;mpi-failure;rank-${ranks}" ENVIRONMENT "OMP_NUM_THREADS=1;OPENBLAS_NUM_THREADS=1;MKL_NUM_THREADS=1")
+        endforeach()
+    endif()
     add_executable(verify_fsi_pressure_operators tests/verify_fsi_pressure_operators.cpp)
     target_link_libraries(verify_fsi_pressure_operators PRIVATE eonsim_core)
     add_test(NAME fsi_pressure_operators COMMAND $<TARGET_FILE:verify_fsi_pressure_operators>)
