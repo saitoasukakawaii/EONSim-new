@@ -687,10 +687,11 @@ void verify_compressed_pressure_image(MPI_Comm comm,bool redistribute) {
                             stats.coarse_processes));
 }
 
-void verify_solid_return(MPI_Comm comm,bool iterative,bool scaling) {
+void verify_solid_return(MPI_Comm comm,bool iterative,bool scaling,bool near_nullspace) {
     Problem problem(comm,true,true);
     const std::string prefix="solid_return_test_";
     EONSIM_PETSC(PetscOptionsSetValue(nullptr,"-solid_return_test_monolithic_mg_solid_iterative",iterative?"true":"false"));
+    EONSIM_PETSC(PetscOptionsSetValue(nullptr,"-solid_return_test_monolithic_mg_solid_near_nullspace",near_nullspace?"true":"false"));
     EONSIM_PETSC(PetscOptionsSetValue(nullptr,"-solid_return_test_monolithic_mg_field_scaling",scaling?"true":"false"));
     // Isolate the fine structural return on a complete two-level V-cycle.
     // Recursing on this ragged manufactured saddle hierarchy produced O(1e6)
@@ -706,11 +707,22 @@ void verify_solid_return(MPI_Comm comm,bool iterative,bool scaling) {
     EONSIM_PETSC(KSPSetOperators(solver.get(),problem.matrix.get(),problem.matrix.get()));
     configure_monolithic_fsi_mg(comm,solver.get(),problem.matrix.get(),problem.semantics,problem.coordinates,problem.trace,&updates);
     PC pc=nullptr; EONSIM_PETSC(KSPGetPC(solver.get(),&pc));
+    MonolithicFsiMgStats initial;
+    check(comm,query_monolithic_fsi_mg_stats(pc,initial),"Could not inspect structural near-nullspace setup");
+    if(iterative&&near_nullspace)
+        check(comm,initial.solid_near_null_modes>=2&&initial.solid_near_null_modes<=6,
+            "Iterative structural GAMG did not attach the independent rigid-body near modes");
+    else check(comm,initial.solid_near_null_modes==0,
+        "Structural near-nullspace was attached when disabled or when the direct solver was selected");
     PetscOwner<Vec,VecDestroy> x,b,r;
     EONSIM_PETSC(MatCreateVecs(problem.matrix.get(),x.put(),b.put()));
     EONSIM_PETSC(VecDuplicate(b.get(),r.put()));
     for(int phase=0;phase<2;++phase) {
         if(phase) {problem.fill(phase); updates.refresh(problem.matrix.get());}
+        MonolithicFsiMgStats refreshed;
+        check(comm,query_monolithic_fsi_mg_stats(pc,refreshed)&&
+            refreshed.solid_near_null_modes==initial.solid_near_null_modes,
+            "Structural near-nullspace was lost or changed during numeric refresh");
         EONSIM_PETSC(VecSet(b.get(),1.));
         EONSIM_PETSC(PCApply(pc,b.get(),x.get()));
         EONSIM_PETSC(MatMult(problem.matrix.get(),x.get(),r.get()));
@@ -736,7 +748,7 @@ void run(MPI_Comm comm) {
             rank==size-1?"invalid_rtol":"0.001"));
         EONSIM_PETSC(PetscPushErrorHandler(PetscReturnErrorHandler,nullptr));
         bool rejected=false;
-        try {verify_solid_return(comm,true,false);}
+        try {verify_solid_return(comm,true,false,false);}
         catch(const std::runtime_error& error) {
             rejected=std::string(error.what()).find("inconsistent or out-of-range hierarchy options")!=std::string::npos;
         }
@@ -748,9 +760,11 @@ void run(MPI_Comm comm) {
     PetscBool solid_only=PETSC_FALSE;
     EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-mgverify_solid_return_only",&solid_only,nullptr));
     if(solid_only) {
-        verify_solid_return(comm,false,false);
-        verify_solid_return(comm,true,false);
-        verify_solid_return(comm,true,true);
+        verify_solid_return(comm,false,false,false);
+        verify_solid_return(comm,true,false,false);
+        verify_solid_return(comm,true,false,true);
+        verify_solid_return(comm,true,true,false);
+        verify_solid_return(comm,true,true,true);
         return;
     }
     PetscBool only=PETSC_FALSE,image_only=PETSC_FALSE;
@@ -782,6 +796,11 @@ void run(MPI_Comm comm) {
     verify_pressure_supremizers(comm,false,false);
     verify_pressure_supremizers(comm,true,false);
     verify_pressure_supremizers(comm,true,true);
+    verify_solid_return(comm,false,false,false);
+    verify_solid_return(comm,true,false,false);
+    verify_solid_return(comm,true,false,true);
+    verify_solid_return(comm,true,true,false);
+    verify_solid_return(comm,true,true,true);
     EONSIM_PETSC(PetscPrintf(comm,
         "Monolithic FSI MG: full indefinite manufactured solutions, bounded whole-aggregate coarse Vanka/explicit oversize rejection, candidate preservation, energy descent, spectral/discrete-pressure enrichment with weighted-pair preservation, FP32 V/K-cycles with bounded coarse work, coarse MPI aggregation, native replacement failure recovery and polynomial smoothers passed\n"));
 }
