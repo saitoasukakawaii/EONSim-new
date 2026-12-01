@@ -1,0 +1,35 @@
+{
+  "pair": 2,
+  "order": "BA",
+  "arms": {
+    "B": {
+      "directory": "pair2-B",
+      "budget": 256,
+      "eligible": true,
+      "observed_coarse_processes": [
+        4
+      ],
+      "elapsed_seconds": 110.60348765645176,
+      "rss_peak": 3822247936,
+      "max_original_residual_fraction": 0.9954774557164358,
+      "corrections": 40,
+      "accepted_steps": 20,
+      "errors": {}
+    },
+    "A": {
+      "directory": "pair2-A",
+      "budget": 64,
+      "eligible": true,
+      "observed_coarse_processes": [
+        16
+      ],
+      "elapsed_seconds": 126.79065135866404,
+      "rss_peak": 3889971200,
+      "max_original_residual_fraction": 0.9954774503388758,
+      "corrections": 40,
+      "accepted_steps": 20,
+      "errors": {}
+    }
+  },
+  "reduction_percent": 12.76684324021824
+}

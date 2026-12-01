@@ -1,0 +1,394 @@
+/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-evidence-689
+host_branch=codex/fsi-scalable-09-solid-near-nullspace-review
+host_base=56c215030c16097ce01b048f3277ffcc1f935ab3
+candidate_ref=refs/eonsim/qualification/fsi-scalable-09
+source=96dad2fb20bb718a540cfb8d459663c8d42db939
+tree=2e4b427fe61f38eb4d841ba89f8958b57bd04954
+commit=96dad2fb20bb718a540cfb8d459663c8d42db939 Qualify the frozen FSI structural near-nullspace
+#define PETSC_USE_REAL_DOUBLE 1
+PETSc 3.23.7
+Open MPI 4.1.8
+/opt/software/gcc-11.5.0/bin/g++ -I/opt/software/openmpi-4.1.8-gcc-11.5.0/include -pthread -L/opt/software/openmpi-4.1.8-gcc-11.5.0/lib -Wl,-rpath -Wl,/opt/software/openmpi-4.1.8-gcc-11.5.0/lib -Wl,--enable-new-dtags -lmpi
+mpiexec (OpenRTE) 4.1.8
+
+Report bugs to http://www.open-mpi.org/community/help/
+gcc (GCC) 11.5.0
+Copyright © 2021 Free Software Foundation, Inc.
+本程序是自由软件；请参看源代码的版权声明。本软件没有任何担保；
+包括没有适销性和某一专用目的下的适用性担保。
+cmake version 3.25.1
+
+CMake suite maintained and supported by Kitware (kitware.com/cmake).
+Python 3.10.8
+h5py 3.12.1: /home/shuoxing/workspace/fsi-scalable-06-runs/formal-python/site/h5py/__init__.py
+NumPy 1.26.4: /home/shuoxing/miniforge/envs/moose/lib/python3.10/site-packages/numpy/__init__.py
+SciPy 1.12.0: /home/shuoxing/miniforge/envs/moose/lib/python3.10/site-packages/scipy/__init__.py
+-- Performing Test EONSIM_SELECTED_CBLAS_WORKS
+-- Performing Test EONSIM_SELECTED_CBLAS_WORKS - Success
+-- EONSim BLAS/LAPACK provider: OPENBLAS
+-- EONSim Level-1 kernels: GENERIC_CBLAS
+-- EONSim PETSc runtime: ON (pkg-config); root='/home/shuoxing/software/petsc-3.23.7', arch='arch-linux-c-opt'
+-- Configuring done
+-- Generating done
+-- Build files have been written to: /home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release
+CMAKE_HOME_DIRECTORY:INTERNAL=/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6
+CMAKE_BUILD_TYPE:STRING=Release
+EONSIM_PETSC_VERSION:INTERNAL=3.23.7
+host_branch=codex/fsi-scalable-09-solid-near-nullspace-review
+host_base=56c215030c16097ce01b048f3277ffcc1f935ab3
+candidate_ref=refs/eonsim/qualification/fsi-scalable-09
+source=96dad2fb20bb718a540cfb8d459663c8d42db939
+tree=2e4b427fe61f38eb4d841ba89f8958b57bd04954
+commit=96dad2fb20bb718a540cfb8d459663c8d42db939 Qualify the frozen FSI structural near-nullspace
+monolithic_fsi_mg_mpi1
+monolithic_fsi_mg_mpi2
+monolithic_fsi_mg_mpi4
+monolithic_fsi_physical
+monolithic_fsi_solid_status_mpi2
+monolithic_fsi_solid_status_mpi4
+/opt/software/cmake-3.25.1/bin/cmake -S/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6 -B/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release --check-build-system CMakeFiles/Makefile.cmake 0
+/usr/bin/gmake  -f CMakeFiles/Makefile2 verify_monolithic_fsi_mg
+gmake[1]: 进入目录“/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release”
+/opt/software/cmake-3.25.1/bin/cmake -S/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6 -B/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release --check-build-system CMakeFiles/Makefile.cmake 0
+/opt/software/cmake-3.25.1/bin/cmake -E cmake_progress_start /home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release/CMakeFiles 42
+/usr/bin/gmake  -f CMakeFiles/Makefile2 CMakeFiles/verify_monolithic_fsi_mg.dir/all
+gmake[2]: 进入目录“/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release”
+/usr/bin/gmake  -f CMakeFiles/eonsim_core.dir/build.make CMakeFiles/eonsim_core.dir/depend
+gmake[3]: 进入目录“/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release”
+cd /home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release && /opt/software/cmake-3.25.1/bin/cmake -E cmake_depends "Unix Makefiles" /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6 /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6 /home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release /home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release /home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release/CMakeFiles/eonsim_core.dir/DependInfo.cmake --color=
+gmake[3]: 离开目录“/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release”
+/usr/bin/gmake  -f CMakeFiles/eonsim_core.dir/build.make CMakeFiles/eonsim_core.dir/build
+gmake[3]: 进入目录“/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release”
+[  2%] Building CXX object CMakeFiles/eonsim_core.dir/src/core/config.cpp.o
+/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx -DEONSIM_BUILD_TYPE=\"Release\" -DEONSIM_ELEMENT_SIMD=1 -DMHPC_DEBUG=0 -I/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include -isystem /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/include -isystem /home/shuoxing/software/petsc-3.23.7/include -isystem /home/shuoxing/miniforge/pkgs/yaml-cpp-0.8.0-h59595ed_0/include -O3 -DNDEBUG -Wall -Wextra -Wpedantic -fopenmp -std=c++17 -MD -MT CMakeFiles/eonsim_core.dir/src/core/config.cpp.o -MF CMakeFiles/eonsim_core.dir/src/core/config.cpp.o.d -o CMakeFiles/eonsim_core.dir/src/core/config.cpp.o -c /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/core/config.cpp
+[  4%] Building CXX object CMakeFiles/eonsim_core.dir/src/mesh/gmsh.cpp.o
+[  7%] Building CXX object CMakeFiles/eonsim_core.dir/src/mesh/mesh_import.cpp.o
+/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx -DEONSIM_BUILD_TYPE=\"Release\" -DEONSIM_ELEMENT_SIMD=1 -DMHPC_DEBUG=0 -I/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include -isystem /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/include -isystem /home/shuoxing/software/petsc-3.23.7/include -isystem /home/shuoxing/miniforge/pkgs/yaml-cpp-0.8.0-h59595ed_0/include -O3 -DNDEBUG -Wall -Wextra -Wpedantic -fopenmp -std=c++17 -MD -MT CMakeFiles/eonsim_core.dir/src/mesh/gmsh.cpp.o -MF CMakeFiles/eonsim_core.dir/src/mesh/gmsh.cpp.o.d -o CMakeFiles/eonsim_core.dir/src/mesh/gmsh.cpp.o -c /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/mesh/gmsh.cpp
+[  9%] Building CXX object CMakeFiles/eonsim_core.dir/src/mesh/fsi_domains.cpp.o
+/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx -DEONSIM_BUILD_TYPE=\"Release\" -DEONSIM_ELEMENT_SIMD=1 -DMHPC_DEBUG=0 -I/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include -isystem /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/include -isystem /home/shuoxing/software/petsc-3.23.7/include -isystem /home/shuoxing/miniforge/pkgs/yaml-cpp-0.8.0-h59595ed_0/include -O3 -DNDEBUG -Wall -Wextra -Wpedantic -fopenmp -std=c++17 -MD -MT CMakeFiles/eonsim_core.dir/src/mesh/mesh_import.cpp.o -MF CMakeFiles/eonsim_core.dir/src/mesh/mesh_import.cpp.o.d -o CMakeFiles/eonsim_core.dir/src/mesh/mesh_import.cpp.o -c /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/mesh/mesh_import.cpp
+/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx -DEONSIM_BUILD_TYPE=\"Release\" -DEONSIM_ELEMENT_SIMD=1 -DMHPC_DEBUG=0 -I/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include -isystem /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/include -isystem /home/shuoxing/software/petsc-3.23.7/include -isystem /home/shuoxing/miniforge/pkgs/yaml-cpp-0.8.0-h59595ed_0/include -O3 -DNDEBUG -Wall -Wextra -Wpedantic -fopenmp -std=c++17 -MD -MT CMakeFiles/eonsim_core.dir/src/mesh/fsi_domains.cpp.o -MF CMakeFiles/eonsim_core.dir/src/mesh/fsi_domains.cpp.o.d -o CMakeFiles/eonsim_core.dir/src/mesh/fsi_domains.cpp.o -c /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/mesh/fsi_domains.cpp
+[ 11%] Building CXX object CMakeFiles/eonsim_core.dir/src/mesh/partition.cpp.o
+/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx -DEONSIM_BUILD_TYPE=\"Release\" -DEONSIM_ELEMENT_SIMD=1 -DMHPC_DEBUG=0 -I/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include -isystem /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/include -isystem /home/shuoxing/software/petsc-3.23.7/include -isystem /home/shuoxing/miniforge/pkgs/yaml-cpp-0.8.0-h59595ed_0/include -O3 -DNDEBUG -Wall -Wextra -Wpedantic -fopenmp -std=c++17 -MD -MT CMakeFiles/eonsim_core.dir/src/mesh/partition.cpp.o -MF CMakeFiles/eonsim_core.dir/src/mesh/partition.cpp.o.d -o CMakeFiles/eonsim_core.dir/src/mesh/partition.cpp.o -c /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/mesh/partition.cpp
+[ 14%] Building CXX object CMakeFiles/eonsim_core.dir/src/fem/scalar_p2_space.cpp.o
+/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx -DEONSIM_BUILD_TYPE=\"Release\" -DEONSIM_ELEMENT_SIMD=1 -DMHPC_DEBUG=0 -I/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include -isystem /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/include -isystem /home/shuoxing/software/petsc-3.23.7/include -isystem /home/shuoxing/miniforge/pkgs/yaml-cpp-0.8.0-h59595ed_0/include -O3 -DNDEBUG -Wall -Wextra -Wpedantic -fopenmp -std=c++17 -MD -MT CMakeFiles/eonsim_core.dir/src/fem/scalar_p2_space.cpp.o -MF CMakeFiles/eonsim_core.dir/src/fem/scalar_p2_space.cpp.o.d -o CMakeFiles/eonsim_core.dir/src/fem/scalar_p2_space.cpp.o -c /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/fem/scalar_p2_space.cpp
+[ 16%] Building CXX object CMakeFiles/eonsim_core.dir/src/fem/tet4.cpp.o
+/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx -DEONSIM_BUILD_TYPE=\"Release\" -DEONSIM_ELEMENT_SIMD=1 -DMHPC_DEBUG=0 -I/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include -isystem /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/include -isystem /home/shuoxing/software/petsc-3.23.7/include -isystem /home/shuoxing/miniforge/pkgs/yaml-cpp-0.8.0-h59595ed_0/include -O3 -DNDEBUG -Wall -Wextra -Wpedantic -fopenmp -std=c++17 -MD -MT CMakeFiles/eonsim_core.dir/src/fem/tet4.cpp.o -MF CMakeFiles/eonsim_core.dir/src/fem/tet4.cpp.o.d -o CMakeFiles/eonsim_core.dir/src/fem/tet4.cpp.o -c /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/fem/tet4.cpp
+[ 19%] Building CXX object CMakeFiles/eonsim_core.dir/src/fem/boundary_geometry.cpp.o
+/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx -DEONSIM_BUILD_TYPE=\"Release\" -DEONSIM_ELEMENT_SIMD=1 -DMHPC_DEBUG=0 -I/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include -isystem /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/include -isystem /home/shuoxing/software/petsc-3.23.7/include -isystem /home/shuoxing/miniforge/pkgs/yaml-cpp-0.8.0-h59595ed_0/include -O3 -DNDEBUG -Wall -Wextra -Wpedantic -fopenmp -std=c++17 -MD -MT CMakeFiles/eonsim_core.dir/src/fem/boundary_geometry.cpp.o -MF CMakeFiles/eonsim_core.dir/src/fem/boundary_geometry.cpp.o.d -o CMakeFiles/eonsim_core.dir/src/fem/boundary_geometry.cpp.o -c /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/fem/boundary_geometry.cpp
+[ 21%] Building CXX object CMakeFiles/eonsim_core.dir/src/fem/field_layout.cpp.o
+/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx -DEONSIM_BUILD_TYPE=\"Release\" -DEONSIM_ELEMENT_SIMD=1 -DMHPC_DEBUG=0 -I/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include -isystem /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/include -isystem /home/shuoxing/software/petsc-3.23.7/include -isystem /home/shuoxing/miniforge/pkgs/yaml-cpp-0.8.0-h59595ed_0/include -O3 -DNDEBUG -Wall -Wextra -Wpedantic -fopenmp -std=c++17 -MD -MT CMakeFiles/eonsim_core.dir/src/fem/field_layout.cpp.o -MF CMakeFiles/eonsim_core.dir/src/fem/field_layout.cpp.o.d -o CMakeFiles/eonsim_core.dir/src/fem/field_layout.cpp.o -c /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/fem/field_layout.cpp
+[ 23%] Building CXX object CMakeFiles/eonsim_core.dir/src/algebra/linear_system.cpp.o
+/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx -DEONSIM_BUILD_TYPE=\"Release\" -DEONSIM_ELEMENT_SIMD=1 -DMHPC_DEBUG=0 -I/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include -isystem /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/include -isystem /home/shuoxing/software/petsc-3.23.7/include -isystem /home/shuoxing/miniforge/pkgs/yaml-cpp-0.8.0-h59595ed_0/include -O3 -DNDEBUG -Wall -Wextra -Wpedantic -fopenmp -std=c++17 -MD -MT CMakeFiles/eonsim_core.dir/src/algebra/linear_system.cpp.o -MF CMakeFiles/eonsim_core.dir/src/algebra/linear_system.cpp.o.d -o CMakeFiles/eonsim_core.dir/src/algebra/linear_system.cpp.o -c /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/algebra/linear_system.cpp
+[ 26%] Building CXX object CMakeFiles/eonsim_core.dir/src/algebra/nonlinear_system.cpp.o
+/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx -DEONSIM_BUILD_TYPE=\"Release\" -DEONSIM_ELEMENT_SIMD=1 -DMHPC_DEBUG=0 -I/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include -isystem /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/include -isystem /home/shuoxing/software/petsc-3.23.7/include -isystem /home/shuoxing/miniforge/pkgs/yaml-cpp-0.8.0-h59595ed_0/include -O3 -DNDEBUG -Wall -Wextra -Wpedantic -fopenmp -std=c++17 -MD -MT CMakeFiles/eonsim_core.dir/src/algebra/nonlinear_system.cpp.o -MF CMakeFiles/eonsim_core.dir/src/algebra/nonlinear_system.cpp.o.d -o CMakeFiles/eonsim_core.dir/src/algebra/nonlinear_system.cpp.o -c /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/algebra/nonlinear_system.cpp
+In file included from /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/core/config.cpp:1:
+/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include/eonsim/config.hpp: 在函数‘std::_Require<std::__not_<std::__is_tuple_like<_Tp> >, std::is_move_constructible<_Tp>, std::is_move_assignable<_Tp> > std::swap(_Tp&, _Tp&) [with _Tp = eonsim::RcrOutlet]’中:
+/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include/eonsim/config.hpp:39:8: 警告：此函数中的‘*(eonsim::PressureTime*)((char*)&__tmp + offsetof(eonsim::RcrOutlet, eonsim::RcrOutlet::distal_pressure_time.std::optional<eonsim::PressureTime>::<无名>.std::_Optional_base<eonsim::PressureTime, false, false>::<无名>)).eonsim::PressureTime::ramp_time’在使用前可能未初始化 [-Wmaybe-uninitialized]
+   39 | struct PressureTime {
+      |        ^~~~~~~~~~~~
+In file included from /opt/software/gcc-11.5.0/include/c++/11.5.0/bits/stl_pair.h:59,
+                 from /opt/software/gcc-11.5.0/include/c++/11.5.0/utility:70,
+                 from /opt/software/gcc-11.5.0/include/c++/11.5.0/array:38,
+                 from /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include/eonsim/discretization.hpp:5,
+                 from /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include/eonsim/config.hpp:5,
+                 from /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/core/config.cpp:1:
+/opt/software/gcc-11.5.0/include/c++/11.5.0/bits/move.h:204:11: 附注：‘*(eonsim::PressureTime*)((char*)&__tmp + offsetof(eonsim::RcrOutlet, eonsim::RcrOutlet::distal_pressure_time.std::optional<eonsim::PressureTime>::<无名>.std::_Optional_base<eonsim::PressureTime, false, false>::<无名>)).eonsim::PressureTime::ramp_time’在此声明
+  204 |       _Tp __tmp = _GLIBCXX_MOVE(__a);
+      |           ^~~~~
+[ 28%] Building CXX object CMakeFiles/eonsim_core.dir/src/algebra/schur_solver.cpp.o
+/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx -DEONSIM_BUILD_TYPE=\"Release\" -DEONSIM_ELEMENT_SIMD=1 -DMHPC_DEBUG=0 -I/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include -isystem /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/include -isystem /home/shuoxing/software/petsc-3.23.7/include -isystem /home/shuoxing/miniforge/pkgs/yaml-cpp-0.8.0-h59595ed_0/include -O3 -DNDEBUG -Wall -Wextra -Wpedantic -fopenmp -std=c++17 -MD -MT CMakeFiles/eonsim_core.dir/src/algebra/schur_solver.cpp.o -MF CMakeFiles/eonsim_core.dir/src/algebra/schur_solver.cpp.o.d -o CMakeFiles/eonsim_core.dir/src/algebra/schur_solver.cpp.o -c /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/algebra/schur_solver.cpp
+[ 30%] Building CXX object CMakeFiles/eonsim_core.dir/src/algebra/pc_plan.cpp.o
+/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx -DEONSIM_BUILD_TYPE=\"Release\" -DEONSIM_ELEMENT_SIMD=1 -DMHPC_DEBUG=0 -I/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include -isystem /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/include -isystem /home/shuoxing/software/petsc-3.23.7/include -isystem /home/shuoxing/miniforge/pkgs/yaml-cpp-0.8.0-h59595ed_0/include -O3 -DNDEBUG -Wall -Wextra -Wpedantic -fopenmp -std=c++17 -MD -MT CMakeFiles/eonsim_core.dir/src/algebra/pc_plan.cpp.o -MF CMakeFiles/eonsim_core.dir/src/algebra/pc_plan.cpp.o.d -o CMakeFiles/eonsim_core.dir/src/algebra/pc_plan.cpp.o -c /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/algebra/pc_plan.cpp
+[ 33%] Building CXX object CMakeFiles/eonsim_core.dir/src/algebra/rcr_port_pc.cpp.o
+/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx -DEONSIM_BUILD_TYPE=\"Release\" -DEONSIM_ELEMENT_SIMD=1 -DMHPC_DEBUG=0 -I/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include -isystem /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/include -isystem /home/shuoxing/software/petsc-3.23.7/include -isystem /home/shuoxing/miniforge/pkgs/yaml-cpp-0.8.0-h59595ed_0/include -O3 -DNDEBUG -Wall -Wextra -Wpedantic -fopenmp -std=c++17 -MD -MT CMakeFiles/eonsim_core.dir/src/algebra/rcr_port_pc.cpp.o -MF CMakeFiles/eonsim_core.dir/src/algebra/rcr_port_pc.cpp.o.d -o CMakeFiles/eonsim_core.dir/src/algebra/rcr_port_pc.cpp.o -c /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/algebra/rcr_port_pc.cpp
+In file included from /home/shuoxing/software/petsc-3.23.7/include/petscsys.h:1278,
+                 from /home/shuoxing/software/petsc-3.23.7/include/petscvec.h:8,
+                 from /home/shuoxing/software/petsc-3.23.7/include/petscmat.h:6,
+                 from /home/shuoxing/software/petsc-3.23.7/include/petscpc.h:6,
+                 from /home/shuoxing/software/petsc-3.23.7/include/petscksp.h:6,
+                 from /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include/eonsim/linear_system.hpp:7,
+                 from /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include/eonsim/pc_plan.hpp:2,
+                 from /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/algebra/pc_plan.cpp:1:
+/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/algebra/pc_plan.cpp: 在函数‘PetscErrorCode eonsim::{anonymous}::generation(KSP, eonsim::{anonymous}::CoarseGeneration**)’中:
+/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/algebra/pc_plan.cpp:533:47: 警告：‘PetscErrorCode PetscContainerSetUserDestroy(PetscContainer, PetscErrorCode (*)(void*))’ is deprecated: Use "PetscContainerSetCtxDestroy()" (since version 3.23.0) instead. Silence this warning (as well as all others for this version) by defining PETSC_SILENCE_DEPRECATION_WARNINGS_3_23_0. [-Wdeprecated-declarations]
+  533 |         PetscCall(PetscContainerSetUserDestroy(container,destroy_generation));
+      |                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+In file included from /home/shuoxing/software/petsc-3.23.7/include/petscvec.h:8,
+                 from /home/shuoxing/software/petsc-3.23.7/include/petscmat.h:6,
+                 from /home/shuoxing/software/petsc-3.23.7/include/petscpc.h:6,
+                 from /home/shuoxing/software/petsc-3.23.7/include/petscksp.h:6,
+                 from /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include/eonsim/linear_system.hpp:7,
+                 from /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include/eonsim/pc_plan.hpp:2,
+                 from /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/algebra/pc_plan.cpp:1:
+/home/shuoxing/software/petsc-3.23.7/include/petscsys.h:1661:100: 附注：在此声明
+ 1661 | PETSC_EXTERN PETSC_DEPRECATED_FUNCTION(3, 23, 0, "PetscContainerSetCtxDestroy()", ) PetscErrorCode PetscContainerSetUserDestroy(PetscContainer, PetscErrorCode (*)(void *));
+      |                                                                                                    ^~~~~~~~~~~~~~~~~~~~~~~~~~~~
+[ 35%] Building CXX object CMakeFiles/eonsim_core.dir/src/algebra/coupled_velocity_pc.cpp.o
+/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx -DEONSIM_BUILD_TYPE=\"Release\" -DEONSIM_ELEMENT_SIMD=1 -DMHPC_DEBUG=0 -I/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include -isystem /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/include -isystem /home/shuoxing/software/petsc-3.23.7/include -isystem /home/shuoxing/miniforge/pkgs/yaml-cpp-0.8.0-h59595ed_0/include -O3 -DNDEBUG -Wall -Wextra -Wpedantic -fopenmp -std=c++17 -MD -MT CMakeFiles/eonsim_core.dir/src/algebra/coupled_velocity_pc.cpp.o -MF CMakeFiles/eonsim_core.dir/src/algebra/coupled_velocity_pc.cpp.o.d -o CMakeFiles/eonsim_core.dir/src/algebra/coupled_velocity_pc.cpp.o -c /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/algebra/coupled_velocity_pc.cpp
+[ 38%] Building CXX object CMakeFiles/eonsim_core.dir/src/algebra/pressure_schur_pc.cpp.o
+/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx -DEONSIM_BUILD_TYPE=\"Release\" -DEONSIM_ELEMENT_SIMD=1 -DMHPC_DEBUG=0 -I/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include -isystem /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/include -isystem /home/shuoxing/software/petsc-3.23.7/include -isystem /home/shuoxing/miniforge/pkgs/yaml-cpp-0.8.0-h59595ed_0/include -O3 -DNDEBUG -Wall -Wextra -Wpedantic -fopenmp -std=c++17 -MD -MT CMakeFiles/eonsim_core.dir/src/algebra/pressure_schur_pc.cpp.o -MF CMakeFiles/eonsim_core.dir/src/algebra/pressure_schur_pc.cpp.o.d -o CMakeFiles/eonsim_core.dir/src/algebra/pressure_schur_pc.cpp.o -c /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/algebra/pressure_schur_pc.cpp
+[ 40%] Building CXX object CMakeFiles/eonsim_core.dir/src/algebra/interface_patch_pc.cpp.o
+/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx -DEONSIM_BUILD_TYPE=\"Release\" -DEONSIM_ELEMENT_SIMD=1 -DMHPC_DEBUG=0 -I/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include -isystem /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/include -isystem /home/shuoxing/software/petsc-3.23.7/include -isystem /home/shuoxing/miniforge/pkgs/yaml-cpp-0.8.0-h59595ed_0/include -O3 -DNDEBUG -Wall -Wextra -Wpedantic -fopenmp -std=c++17 -MD -MT CMakeFiles/eonsim_core.dir/src/algebra/interface_patch_pc.cpp.o -MF CMakeFiles/eonsim_core.dir/src/algebra/interface_patch_pc.cpp.o.d -o CMakeFiles/eonsim_core.dir/src/algebra/interface_patch_pc.cpp.o -c /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/algebra/interface_patch_pc.cpp
+[ 42%] Building CXX object CMakeFiles/eonsim_core.dir/src/algebra/monolithic_fsi_mg.cpp.o
+/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx -DEONSIM_BUILD_TYPE=\"Release\" -DEONSIM_ELEMENT_SIMD=1 -DMHPC_DEBUG=0 -I/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include -isystem /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/include -isystem /home/shuoxing/software/petsc-3.23.7/include -isystem /home/shuoxing/miniforge/pkgs/yaml-cpp-0.8.0-h59595ed_0/include -O3 -DNDEBUG -Wall -Wextra -Wpedantic -fopenmp -std=c++17 -MD -MT CMakeFiles/eonsim_core.dir/src/algebra/monolithic_fsi_mg.cpp.o -MF CMakeFiles/eonsim_core.dir/src/algebra/monolithic_fsi_mg.cpp.o.d -o CMakeFiles/eonsim_core.dir/src/algebra/monolithic_fsi_mg.cpp.o -c /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/algebra/monolithic_fsi_mg.cpp
+[ 45%] Building CXX object CMakeFiles/eonsim_core.dir/src/algebra/distributed_mg_layout.cpp.o
+/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx -DEONSIM_BUILD_TYPE=\"Release\" -DEONSIM_ELEMENT_SIMD=1 -DMHPC_DEBUG=0 -I/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include -isystem /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/include -isystem /home/shuoxing/software/petsc-3.23.7/include -isystem /home/shuoxing/miniforge/pkgs/yaml-cpp-0.8.0-h59595ed_0/include -O3 -DNDEBUG -Wall -Wextra -Wpedantic -fopenmp -std=c++17 -MD -MT CMakeFiles/eonsim_core.dir/src/algebra/distributed_mg_layout.cpp.o -MF CMakeFiles/eonsim_core.dir/src/algebra/distributed_mg_layout.cpp.o.d -o CMakeFiles/eonsim_core.dir/src/algebra/distributed_mg_layout.cpp.o -c /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/algebra/distributed_mg_layout.cpp
+[ 45%] Building CXX object CMakeFiles/eonsim_core.dir/src/algebra/deflated_fgmres.cpp.o
+/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx -DEONSIM_BUILD_TYPE=\"Release\" -DEONSIM_ELEMENT_SIMD=1 -DMHPC_DEBUG=0 -I/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include -isystem /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/include -isystem /home/shuoxing/software/petsc-3.23.7/include -isystem /home/shuoxing/miniforge/pkgs/yaml-cpp-0.8.0-h59595ed_0/include -O3 -DNDEBUG -Wall -Wextra -Wpedantic -fopenmp -std=c++17 -MD -MT CMakeFiles/eonsim_core.dir/src/algebra/deflated_fgmres.cpp.o -MF CMakeFiles/eonsim_core.dir/src/algebra/deflated_fgmres.cpp.o.d -o CMakeFiles/eonsim_core.dir/src/algebra/deflated_fgmres.cpp.o -c /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/algebra/deflated_fgmres.cpp
+[ 47%] Building CXX object CMakeFiles/eonsim_core.dir/src/algebra/fsi_level_smoother.cpp.o
+/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx -DEONSIM_BUILD_TYPE=\"Release\" -DEONSIM_ELEMENT_SIMD=1 -DMHPC_DEBUG=0 -I/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include -isystem /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/include -isystem /home/shuoxing/software/petsc-3.23.7/include -isystem /home/shuoxing/miniforge/pkgs/yaml-cpp-0.8.0-h59595ed_0/include -O3 -DNDEBUG -Wall -Wextra -Wpedantic -fopenmp -std=c++17 -MD -MT CMakeFiles/eonsim_core.dir/src/algebra/fsi_level_smoother.cpp.o -MF CMakeFiles/eonsim_core.dir/src/algebra/fsi_level_smoother.cpp.o.d -o CMakeFiles/eonsim_core.dir/src/algebra/fsi_level_smoother.cpp.o -c /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/algebra/fsi_level_smoother.cpp
+[ 50%] Building CXX object CMakeFiles/eonsim_core.dir/src/physics/fsi_pressure_operators.cpp.o
+/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx -DEONSIM_BUILD_TYPE=\"Release\" -DEONSIM_ELEMENT_SIMD=1 -DMHPC_DEBUG=0 -I/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include -isystem /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/include -isystem /home/shuoxing/software/petsc-3.23.7/include -isystem /home/shuoxing/miniforge/pkgs/yaml-cpp-0.8.0-h59595ed_0/include -O3 -DNDEBUG -Wall -Wextra -Wpedantic -fopenmp -std=c++17 -MD -MT CMakeFiles/eonsim_core.dir/src/physics/fsi_pressure_operators.cpp.o -MF CMakeFiles/eonsim_core.dir/src/physics/fsi_pressure_operators.cpp.o.d -o CMakeFiles/eonsim_core.dir/src/physics/fsi_pressure_operators.cpp.o -c /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/physics/fsi_pressure_operators.cpp
+[ 52%] Building CXX object CMakeFiles/eonsim_core.dir/src/physics/fluid_element.cpp.o
+/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx -DEONSIM_BUILD_TYPE=\"Release\" -DEONSIM_ELEMENT_SIMD=1 -DMHPC_DEBUG=0 -I/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include -isystem /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/include -isystem /home/shuoxing/software/petsc-3.23.7/include -isystem /home/shuoxing/miniforge/pkgs/yaml-cpp-0.8.0-h59595ed_0/include -O3 -DNDEBUG -Wall -Wextra -Wpedantic -fopenmp -std=c++17 -MD -MT CMakeFiles/eonsim_core.dir/src/physics/fluid_element.cpp.o -MF CMakeFiles/eonsim_core.dir/src/physics/fluid_element.cpp.o.d -o CMakeFiles/eonsim_core.dir/src/physics/fluid_element.cpp.o -c /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/physics/fluid_element.cpp
+[ 54%] Building CXX object CMakeFiles/eonsim_core.dir/src/fem/reduced_layout.cpp.o
+/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx -DEONSIM_BUILD_TYPE=\"Release\" -DEONSIM_ELEMENT_SIMD=1 -DMHPC_DEBUG=0 -I/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include -isystem /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/include -isystem /home/shuoxing/software/petsc-3.23.7/include -isystem /home/shuoxing/miniforge/pkgs/yaml-cpp-0.8.0-h59595ed_0/include -O3 -DNDEBUG -Wall -Wextra -Wpedantic -fopenmp -std=c++17 -MD -MT CMakeFiles/eonsim_core.dir/src/fem/reduced_layout.cpp.o -MF CMakeFiles/eonsim_core.dir/src/fem/reduced_layout.cpp.o.d -o CMakeFiles/eonsim_core.dir/src/fem/reduced_layout.cpp.o -c /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/fem/reduced_layout.cpp
+[ 57%] Building CXX object CMakeFiles/eonsim_core.dir/src/physics/fsi_diagnostics.cpp.o
+/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx -DEONSIM_BUILD_TYPE=\"Release\" -DEONSIM_ELEMENT_SIMD=1 -DMHPC_DEBUG=0 -I/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include -isystem /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/include -isystem /home/shuoxing/software/petsc-3.23.7/include -isystem /home/shuoxing/miniforge/pkgs/yaml-cpp-0.8.0-h59595ed_0/include -O3 -DNDEBUG -Wall -Wextra -Wpedantic -fopenmp -std=c++17 -MD -MT CMakeFiles/eonsim_core.dir/src/physics/fsi_diagnostics.cpp.o -MF CMakeFiles/eonsim_core.dir/src/physics/fsi_diagnostics.cpp.o.d -o CMakeFiles/eonsim_core.dir/src/physics/fsi_diagnostics.cpp.o -c /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/physics/fsi_diagnostics.cpp
+[ 59%] Building CXX object CMakeFiles/eonsim_core.dir/src/physics/fsi.cpp.o
+/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx -DEONSIM_BUILD_TYPE=\"Release\" -DEONSIM_ELEMENT_SIMD=1 -DMHPC_DEBUG=0 -I/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include -isystem /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/include -isystem /home/shuoxing/software/petsc-3.23.7/include -isystem /home/shuoxing/miniforge/pkgs/yaml-cpp-0.8.0-h59595ed_0/include -O3 -DNDEBUG -Wall -Wextra -Wpedantic -fopenmp -std=c++17 -MD -MT CMakeFiles/eonsim_core.dir/src/physics/fsi.cpp.o -MF CMakeFiles/eonsim_core.dir/src/physics/fsi.cpp.o.d -o CMakeFiles/eonsim_core.dir/src/physics/fsi.cpp.o -c /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/physics/fsi.cpp
+[ 61%] Building CXX object CMakeFiles/eonsim_core.dir/src/physics/fsi_element.cpp.o
+/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx -DEONSIM_BUILD_TYPE=\"Release\" -DEONSIM_ELEMENT_SIMD=1 -DMHPC_DEBUG=0 -I/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include -isystem /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/include -isystem /home/shuoxing/software/petsc-3.23.7/include -isystem /home/shuoxing/miniforge/pkgs/yaml-cpp-0.8.0-h59595ed_0/include -O3 -DNDEBUG -Wall -Wextra -Wpedantic -fopenmp -std=c++17 -MD -MT CMakeFiles/eonsim_core.dir/src/physics/fsi_element.cpp.o -MF CMakeFiles/eonsim_core.dir/src/physics/fsi_element.cpp.o.d -o CMakeFiles/eonsim_core.dir/src/physics/fsi_element.cpp.o -c /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/physics/fsi_element.cpp
+[ 64%] Building CXX object CMakeFiles/eonsim_core.dir/src/physics/motion.cpp.o
+/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx -DEONSIM_BUILD_TYPE=\"Release\" -DEONSIM_ELEMENT_SIMD=1 -DMHPC_DEBUG=0 -I/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include -isystem /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/include -isystem /home/shuoxing/software/petsc-3.23.7/include -isystem /home/shuoxing/miniforge/pkgs/yaml-cpp-0.8.0-h59595ed_0/include -O3 -DNDEBUG -Wall -Wextra -Wpedantic -fopenmp -std=c++17 -MD -MT CMakeFiles/eonsim_core.dir/src/physics/motion.cpp.o -MF CMakeFiles/eonsim_core.dir/src/physics/motion.cpp.o.d -o CMakeFiles/eonsim_core.dir/src/physics/motion.cpp.o -c /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/physics/motion.cpp
+[ 66%] Building CXX object CMakeFiles/eonsim_core.dir/src/physics/ale.cpp.o
+/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx -DEONSIM_BUILD_TYPE=\"Release\" -DEONSIM_ELEMENT_SIMD=1 -DMHPC_DEBUG=0 -I/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include -isystem /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/include -isystem /home/shuoxing/software/petsc-3.23.7/include -isystem /home/shuoxing/miniforge/pkgs/yaml-cpp-0.8.0-h59595ed_0/include -O3 -DNDEBUG -Wall -Wextra -Wpedantic -fopenmp -std=c++17 -MD -MT CMakeFiles/eonsim_core.dir/src/physics/ale.cpp.o -MF CMakeFiles/eonsim_core.dir/src/physics/ale.cpp.o.d -o CMakeFiles/eonsim_core.dir/src/physics/ale.cpp.o -c /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/physics/ale.cpp
+[ 69%] Building CXX object CMakeFiles/eonsim_core.dir/src/physics/solid.cpp.o
+/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx -DEONSIM_BUILD_TYPE=\"Release\" -DEONSIM_ELEMENT_SIMD=1 -DMHPC_DEBUG=0 -I/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include -isystem /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/include -isystem /home/shuoxing/software/petsc-3.23.7/include -isystem /home/shuoxing/miniforge/pkgs/yaml-cpp-0.8.0-h59595ed_0/include -O3 -DNDEBUG -Wall -Wextra -Wpedantic -fopenmp -std=c++17 -MD -MT CMakeFiles/eonsim_core.dir/src/physics/solid.cpp.o -MF CMakeFiles/eonsim_core.dir/src/physics/solid.cpp.o.d -o CMakeFiles/eonsim_core.dir/src/physics/solid.cpp.o -c /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/physics/solid.cpp
+[ 71%] Building CXX object CMakeFiles/eonsim_core.dir/src/physics/hyperelastic.cpp.o
+/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx -DEONSIM_BUILD_TYPE=\"Release\" -DEONSIM_ELEMENT_SIMD=1 -DMHPC_DEBUG=0 -I/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include -isystem /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/include -isystem /home/shuoxing/software/petsc-3.23.7/include -isystem /home/shuoxing/miniforge/pkgs/yaml-cpp-0.8.0-h59595ed_0/include -O3 -DNDEBUG -Wall -Wextra -Wpedantic -fopenmp -std=c++17 -MD -MT CMakeFiles/eonsim_core.dir/src/physics/hyperelastic.cpp.o -MF CMakeFiles/eonsim_core.dir/src/physics/hyperelastic.cpp.o.d -o CMakeFiles/eonsim_core.dir/src/physics/hyperelastic.cpp.o -c /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/physics/hyperelastic.cpp
+[ 73%] Building CXX object CMakeFiles/eonsim_core.dir/src/physics/solid_element.cpp.o
+/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx -DEONSIM_BUILD_TYPE=\"Release\" -DEONSIM_ELEMENT_SIMD=1 -DMHPC_DEBUG=0 -I/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include -isystem /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/include -isystem /home/shuoxing/software/petsc-3.23.7/include -isystem /home/shuoxing/miniforge/pkgs/yaml-cpp-0.8.0-h59595ed_0/include -O3 -DNDEBUG -Wall -Wextra -Wpedantic -fopenmp -std=c++17 -MD -MT CMakeFiles/eonsim_core.dir/src/physics/solid_element.cpp.o -MF CMakeFiles/eonsim_core.dir/src/physics/solid_element.cpp.o.d -o CMakeFiles/eonsim_core.dir/src/physics/solid_element.cpp.o -c /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/physics/solid_element.cpp
+[ 76%] Building CXX object CMakeFiles/eonsim_core.dir/src/physics/fluid.cpp.o
+/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx -DEONSIM_BUILD_TYPE=\"Release\" -DEONSIM_ELEMENT_SIMD=1 -DMHPC_DEBUG=0 -I/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include -isystem /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/include -isystem /home/shuoxing/software/petsc-3.23.7/include -isystem /home/shuoxing/miniforge/pkgs/yaml-cpp-0.8.0-h59595ed_0/include -O3 -DNDEBUG -Wall -Wextra -Wpedantic -fopenmp -std=c++17 -MD -MT CMakeFiles/eonsim_core.dir/src/physics/fluid.cpp.o -MF CMakeFiles/eonsim_core.dir/src/physics/fluid.cpp.o.d -o CMakeFiles/eonsim_core.dir/src/physics/fluid.cpp.o -c /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/physics/fluid.cpp
+[ 78%] Building CXX object CMakeFiles/eonsim_core.dir/src/physics/fluid_boundary.cpp.o
+/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx -DEONSIM_BUILD_TYPE=\"Release\" -DEONSIM_ELEMENT_SIMD=1 -DMHPC_DEBUG=0 -I/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include -isystem /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/include -isystem /home/shuoxing/software/petsc-3.23.7/include -isystem /home/shuoxing/miniforge/pkgs/yaml-cpp-0.8.0-h59595ed_0/include -O3 -DNDEBUG -Wall -Wextra -Wpedantic -fopenmp -std=c++17 -MD -MT CMakeFiles/eonsim_core.dir/src/physics/fluid_boundary.cpp.o -MF CMakeFiles/eonsim_core.dir/src/physics/fluid_boundary.cpp.o.d -o CMakeFiles/eonsim_core.dir/src/physics/fluid_boundary.cpp.o -c /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/physics/fluid_boundary.cpp
+[ 80%] Building CXX object CMakeFiles/eonsim_core.dir/src/physics/poisson.cpp.o
+/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx -DEONSIM_BUILD_TYPE=\"Release\" -DEONSIM_ELEMENT_SIMD=1 -DMHPC_DEBUG=0 -I/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include -isystem /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/include -isystem /home/shuoxing/software/petsc-3.23.7/include -isystem /home/shuoxing/miniforge/pkgs/yaml-cpp-0.8.0-h59595ed_0/include -O3 -DNDEBUG -Wall -Wextra -Wpedantic -fopenmp -std=c++17 -MD -MT CMakeFiles/eonsim_core.dir/src/physics/poisson.cpp.o -MF CMakeFiles/eonsim_core.dir/src/physics/poisson.cpp.o.d -o CMakeFiles/eonsim_core.dir/src/physics/poisson.cpp.o -c /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/physics/poisson.cpp
+[ 83%] Building CXX object CMakeFiles/eonsim_core.dir/src/physics/scalar_p2.cpp.o
+/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx -DEONSIM_BUILD_TYPE=\"Release\" -DEONSIM_ELEMENT_SIMD=1 -DMHPC_DEBUG=0 -I/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include -isystem /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/include -isystem /home/shuoxing/software/petsc-3.23.7/include -isystem /home/shuoxing/miniforge/pkgs/yaml-cpp-0.8.0-h59595ed_0/include -O3 -DNDEBUG -Wall -Wextra -Wpedantic -fopenmp -std=c++17 -MD -MT CMakeFiles/eonsim_core.dir/src/physics/scalar_p2.cpp.o -MF CMakeFiles/eonsim_core.dir/src/physics/scalar_p2.cpp.o.d -o CMakeFiles/eonsim_core.dir/src/physics/scalar_p2.cpp.o -c /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/physics/scalar_p2.cpp
+[ 85%] Building CXX object CMakeFiles/eonsim_core.dir/src/physics/scalar2d.cpp.o
+/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx -DEONSIM_BUILD_TYPE=\"Release\" -DEONSIM_ELEMENT_SIMD=1 -DMHPC_DEBUG=0 -I/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include -isystem /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/include -isystem /home/shuoxing/software/petsc-3.23.7/include -isystem /home/shuoxing/miniforge/pkgs/yaml-cpp-0.8.0-h59595ed_0/include -O3 -DNDEBUG -Wall -Wextra -Wpedantic -fopenmp -std=c++17 -MD -MT CMakeFiles/eonsim_core.dir/src/physics/scalar2d.cpp.o -MF CMakeFiles/eonsim_core.dir/src/physics/scalar2d.cpp.o.d -o CMakeFiles/eonsim_core.dir/src/physics/scalar2d.cpp.o -c /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/physics/scalar2d.cpp
+[ 88%] Building CXX object CMakeFiles/eonsim_core.dir/src/io/checkpoint.cpp.o
+/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx -DEONSIM_BUILD_TYPE=\"Release\" -DEONSIM_ELEMENT_SIMD=1 -DMHPC_DEBUG=0 -I/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include -isystem /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/include -isystem /home/shuoxing/software/petsc-3.23.7/include -isystem /home/shuoxing/miniforge/pkgs/yaml-cpp-0.8.0-h59595ed_0/include -O3 -DNDEBUG -Wall -Wextra -Wpedantic -fopenmp -std=c++17 -MD -MT CMakeFiles/eonsim_core.dir/src/io/checkpoint.cpp.o -MF CMakeFiles/eonsim_core.dir/src/io/checkpoint.cpp.o.d -o CMakeFiles/eonsim_core.dir/src/io/checkpoint.cpp.o -c /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/io/checkpoint.cpp
+[ 90%] Building CXX object CMakeFiles/eonsim_core.dir/src/io/vtu.cpp.o
+/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx -DEONSIM_BUILD_TYPE=\"Release\" -DEONSIM_ELEMENT_SIMD=1 -DMHPC_DEBUG=0 -I/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include -isystem /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/include -isystem /home/shuoxing/software/petsc-3.23.7/include -isystem /home/shuoxing/miniforge/pkgs/yaml-cpp-0.8.0-h59595ed_0/include -O3 -DNDEBUG -Wall -Wextra -Wpedantic -fopenmp -std=c++17 -MD -MT CMakeFiles/eonsim_core.dir/src/io/vtu.cpp.o -MF CMakeFiles/eonsim_core.dir/src/io/vtu.cpp.o.d -o CMakeFiles/eonsim_core.dir/src/io/vtu.cpp.o -c /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/io/vtu.cpp
+[ 92%] Building CXX object CMakeFiles/eonsim_core.dir/src/io/parallel_hdf5.cpp.o
+/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx -DEONSIM_BUILD_TYPE=\"Release\" -DEONSIM_ELEMENT_SIMD=1 -DMHPC_DEBUG=0 -I/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include -isystem /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/include -isystem /home/shuoxing/software/petsc-3.23.7/include -isystem /home/shuoxing/miniforge/pkgs/yaml-cpp-0.8.0-h59595ed_0/include -O3 -DNDEBUG -Wall -Wextra -Wpedantic -fopenmp -std=c++17 -MD -MT CMakeFiles/eonsim_core.dir/src/io/parallel_hdf5.cpp.o -MF CMakeFiles/eonsim_core.dir/src/io/parallel_hdf5.cpp.o.d -o CMakeFiles/eonsim_core.dir/src/io/parallel_hdf5.cpp.o -c /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/io/parallel_hdf5.cpp
+[ 92%] Linking CXX static library libeonsim_core.a
+/opt/software/cmake-3.25.1/bin/cmake -P CMakeFiles/eonsim_core.dir/cmake_clean_target.cmake
+/opt/software/cmake-3.25.1/bin/cmake -E cmake_link_script CMakeFiles/eonsim_core.dir/link.txt --verbose=1
+/usr/bin/ar qc libeonsim_core.a CMakeFiles/eonsim_core.dir/src/core/config.cpp.o CMakeFiles/eonsim_core.dir/src/mesh/gmsh.cpp.o CMakeFiles/eonsim_core.dir/src/mesh/mesh_import.cpp.o CMakeFiles/eonsim_core.dir/src/mesh/fsi_domains.cpp.o CMakeFiles/eonsim_core.dir/src/mesh/partition.cpp.o CMakeFiles/eonsim_core.dir/src/fem/scalar_p2_space.cpp.o CMakeFiles/eonsim_core.dir/src/fem/tet4.cpp.o CMakeFiles/eonsim_core.dir/src/fem/boundary_geometry.cpp.o CMakeFiles/eonsim_core.dir/src/fem/field_layout.cpp.o CMakeFiles/eonsim_core.dir/src/algebra/linear_system.cpp.o CMakeFiles/eonsim_core.dir/src/algebra/nonlinear_system.cpp.o CMakeFiles/eonsim_core.dir/src/algebra/schur_solver.cpp.o CMakeFiles/eonsim_core.dir/src/algebra/pc_plan.cpp.o CMakeFiles/eonsim_core.dir/src/algebra/rcr_port_pc.cpp.o CMakeFiles/eonsim_core.dir/src/algebra/coupled_velocity_pc.cpp.o CMakeFiles/eonsim_core.dir/src/algebra/pressure_schur_pc.cpp.o CMakeFiles/eonsim_core.dir/src/algebra/interface_patch_pc.cpp.o CMakeFiles/eonsim_core.dir/src/algebra/monolithic_fsi_mg.cpp.o CMakeFiles/eonsim_core.dir/src/algebra/distributed_mg_layout.cpp.o CMakeFiles/eonsim_core.dir/src/algebra/deflated_fgmres.cpp.o CMakeFiles/eonsim_core.dir/src/algebra/fsi_level_smoother.cpp.o CMakeFiles/eonsim_core.dir/src/physics/fsi_pressure_operators.cpp.o CMakeFiles/eonsim_core.dir/src/physics/fluid_element.cpp.o CMakeFiles/eonsim_core.dir/src/fem/reduced_layout.cpp.o CMakeFiles/eonsim_core.dir/src/physics/fsi_diagnostics.cpp.o CMakeFiles/eonsim_core.dir/src/physics/fsi.cpp.o CMakeFiles/eonsim_core.dir/src/physics/fsi_element.cpp.o CMakeFiles/eonsim_core.dir/src/physics/motion.cpp.o CMakeFiles/eonsim_core.dir/src/physics/ale.cpp.o CMakeFiles/eonsim_core.dir/src/physics/solid.cpp.o CMakeFiles/eonsim_core.dir/src/physics/hyperelastic.cpp.o CMakeFiles/eonsim_core.dir/src/physics/solid_element.cpp.o CMakeFiles/eonsim_core.dir/src/physics/fluid.cpp.o CMakeFiles/eonsim_core.dir/src/physics/fluid_boundary.cpp.o CMakeFiles/eonsim_core.dir/src/physics/poisson.cpp.o CMakeFiles/eonsim_core.dir/src/physics/scalar_p2.cpp.o CMakeFiles/eonsim_core.dir/src/physics/scalar2d.cpp.o CMakeFiles/eonsim_core.dir/src/io/checkpoint.cpp.o CMakeFiles/eonsim_core.dir/src/io/vtu.cpp.o CMakeFiles/eonsim_core.dir/src/io/parallel_hdf5.cpp.o
+/usr/bin/ranlib libeonsim_core.a
+gmake[3]: 离开目录“/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release”
+[ 92%] Built target eonsim_core
+/usr/bin/gmake  -f CMakeFiles/verify_monolithic_fsi_mg.dir/build.make CMakeFiles/verify_monolithic_fsi_mg.dir/depend
+gmake[3]: 进入目录“/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release”
+cd /home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release && /opt/software/cmake-3.25.1/bin/cmake -E cmake_depends "Unix Makefiles" /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6 /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6 /home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release /home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release /home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release/CMakeFiles/verify_monolithic_fsi_mg.dir/DependInfo.cmake --color=
+gmake[3]: 离开目录“/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release”
+/usr/bin/gmake  -f CMakeFiles/verify_monolithic_fsi_mg.dir/build.make CMakeFiles/verify_monolithic_fsi_mg.dir/build
+gmake[3]: 进入目录“/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release”
+[ 95%] Building CXX object CMakeFiles/verify_monolithic_fsi_mg.dir/tests/verify_monolithic_fsi_mg.cpp.o
+/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx -DEONSIM_BUILD_TYPE=\"Release\" -DEONSIM_ELEMENT_SIMD=1 -DEONSIM_TEST_SOLID_STATUS -DMHPC_DEBUG=0 -I/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include -isystem /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/include -isystem /home/shuoxing/software/petsc-3.23.7/include -O3 -DNDEBUG -fopenmp -std=c++17 -MD -MT CMakeFiles/verify_monolithic_fsi_mg.dir/tests/verify_monolithic_fsi_mg.cpp.o -MF CMakeFiles/verify_monolithic_fsi_mg.dir/tests/verify_monolithic_fsi_mg.cpp.o.d -o CMakeFiles/verify_monolithic_fsi_mg.dir/tests/verify_monolithic_fsi_mg.cpp.o -c /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/tests/verify_monolithic_fsi_mg.cpp
+[ 97%] Building CXX object CMakeFiles/verify_monolithic_fsi_mg.dir/tests/solid_return_status_fault.cpp.o
+/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx -DEONSIM_BUILD_TYPE=\"Release\" -DEONSIM_ELEMENT_SIMD=1 -DEONSIM_TEST_SOLID_STATUS -DMHPC_DEBUG=0 -I/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include -isystem /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/include -isystem /home/shuoxing/software/petsc-3.23.7/include -O3 -DNDEBUG -fopenmp -std=c++17 -MD -MT CMakeFiles/verify_monolithic_fsi_mg.dir/tests/solid_return_status_fault.cpp.o -MF CMakeFiles/verify_monolithic_fsi_mg.dir/tests/solid_return_status_fault.cpp.o.d -o CMakeFiles/verify_monolithic_fsi_mg.dir/tests/solid_return_status_fault.cpp.o -c /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/tests/solid_return_status_fault.cpp
+[100%] Linking CXX executable verify_monolithic_fsi_mg
+/opt/software/cmake-3.25.1/bin/cmake -E cmake_link_script CMakeFiles/verify_monolithic_fsi_mg.dir/link.txt --verbose=1
+/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx -O3 -DNDEBUG -Wl,--wrap=KSPSolve -Wl,--wrap=KSPGetConvergedReason -Wl,--wrap=VecAXPY CMakeFiles/verify_monolithic_fsi_mg.dir/tests/verify_monolithic_fsi_mg.cpp.o CMakeFiles/verify_monolithic_fsi_mg.dir/tests/solid_return_status_fault.cpp.o -o verify_monolithic_fsi_mg  -Wl,-rpath,/home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/lib:/opt/software/openblas-0.3.29-gcc-11.5.0/lib:/home/shuoxing/miniforge/pkgs/yaml-cpp-0.8.0-h59595ed_0/lib libeonsim_core.a /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/lib/libpetsc.so /opt/software/openblas-0.3.29-gcc-11.5.0/lib/libopenblas.so /home/shuoxing/miniforge/pkgs/yaml-cpp-0.8.0-h59595ed_0/lib/libyaml-cpp.so.0.8.0 /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/lib/libmetis.so /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/lib/libhdf5.so /opt/software/gcc-11.3.0/lib64/libgomp.so 
+gmake[3]: 离开目录“/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release”
+[100%] Built target verify_monolithic_fsi_mg
+gmake[2]: 离开目录“/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release”
+/opt/software/cmake-3.25.1/bin/cmake -E cmake_progress_start /home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release/CMakeFiles 0
+gmake[1]: 离开目录“/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release”
+/usr/bin/gmake  -f CMakeFiles/Makefile2 eonsim
+gmake[1]: 进入目录“/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release”
+/opt/software/cmake-3.25.1/bin/cmake -S/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6 -B/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release --check-build-system CMakeFiles/Makefile.cmake 0
+/opt/software/cmake-3.25.1/bin/cmake -E cmake_progress_start /home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release/CMakeFiles 40
+/usr/bin/gmake  -f CMakeFiles/Makefile2 CMakeFiles/eonsim.dir/all
+gmake[2]: 进入目录“/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release”
+/usr/bin/gmake  -f CMakeFiles/eonsim_core.dir/build.make CMakeFiles/eonsim_core.dir/depend
+gmake[3]: 进入目录“/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release”
+cd /home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release && /opt/software/cmake-3.25.1/bin/cmake -E cmake_depends "Unix Makefiles" /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6 /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6 /home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release /home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release /home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release/CMakeFiles/eonsim_core.dir/DependInfo.cmake --color=
+Dependencies file "CMakeFiles/eonsim_core.dir/src/algebra/coupled_velocity_pc.cpp.o.d" is newer than depends file "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release/CMakeFiles/eonsim_core.dir/compiler_depend.internal".
+Dependencies file "CMakeFiles/eonsim_core.dir/src/algebra/deflated_fgmres.cpp.o.d" is newer than depends file "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release/CMakeFiles/eonsim_core.dir/compiler_depend.internal".
+Dependencies file "CMakeFiles/eonsim_core.dir/src/algebra/distributed_mg_layout.cpp.o.d" is newer than depends file "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release/CMakeFiles/eonsim_core.dir/compiler_depend.internal".
+Dependencies file "CMakeFiles/eonsim_core.dir/src/algebra/fsi_level_smoother.cpp.o.d" is newer than depends file "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release/CMakeFiles/eonsim_core.dir/compiler_depend.internal".
+Dependencies file "CMakeFiles/eonsim_core.dir/src/algebra/interface_patch_pc.cpp.o.d" is newer than depends file "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release/CMakeFiles/eonsim_core.dir/compiler_depend.internal".
+Dependencies file "CMakeFiles/eonsim_core.dir/src/algebra/linear_system.cpp.o.d" is newer than depends file "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release/CMakeFiles/eonsim_core.dir/compiler_depend.internal".
+Dependencies file "CMakeFiles/eonsim_core.dir/src/algebra/monolithic_fsi_mg.cpp.o.d" is newer than depends file "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release/CMakeFiles/eonsim_core.dir/compiler_depend.internal".
+Dependencies file "CMakeFiles/eonsim_core.dir/src/algebra/nonlinear_system.cpp.o.d" is newer than depends file "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release/CMakeFiles/eonsim_core.dir/compiler_depend.internal".
+Dependencies file "CMakeFiles/eonsim_core.dir/src/algebra/pc_plan.cpp.o.d" is newer than depends file "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release/CMakeFiles/eonsim_core.dir/compiler_depend.internal".
+Dependencies file "CMakeFiles/eonsim_core.dir/src/algebra/pressure_schur_pc.cpp.o.d" is newer than depends file "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release/CMakeFiles/eonsim_core.dir/compiler_depend.internal".
+Dependencies file "CMakeFiles/eonsim_core.dir/src/algebra/rcr_port_pc.cpp.o.d" is newer than depends file "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release/CMakeFiles/eonsim_core.dir/compiler_depend.internal".
+Dependencies file "CMakeFiles/eonsim_core.dir/src/algebra/schur_solver.cpp.o.d" is newer than depends file "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release/CMakeFiles/eonsim_core.dir/compiler_depend.internal".
+Dependencies file "CMakeFiles/eonsim_core.dir/src/core/config.cpp.o.d" is newer than depends file "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release/CMakeFiles/eonsim_core.dir/compiler_depend.internal".
+Dependencies file "CMakeFiles/eonsim_core.dir/src/fem/boundary_geometry.cpp.o.d" is newer than depends file "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release/CMakeFiles/eonsim_core.dir/compiler_depend.internal".
+Dependencies file "CMakeFiles/eonsim_core.dir/src/fem/field_layout.cpp.o.d" is newer than depends file "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release/CMakeFiles/eonsim_core.dir/compiler_depend.internal".
+Dependencies file "CMakeFiles/eonsim_core.dir/src/fem/reduced_layout.cpp.o.d" is newer than depends file "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release/CMakeFiles/eonsim_core.dir/compiler_depend.internal".
+Dependencies file "CMakeFiles/eonsim_core.dir/src/fem/scalar_p2_space.cpp.o.d" is newer than depends file "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release/CMakeFiles/eonsim_core.dir/compiler_depend.internal".
+Dependencies file "CMakeFiles/eonsim_core.dir/src/fem/tet4.cpp.o.d" is newer than depends file "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release/CMakeFiles/eonsim_core.dir/compiler_depend.internal".
+Dependencies file "CMakeFiles/eonsim_core.dir/src/io/checkpoint.cpp.o.d" is newer than depends file "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release/CMakeFiles/eonsim_core.dir/compiler_depend.internal".
+Dependencies file "CMakeFiles/eonsim_core.dir/src/io/parallel_hdf5.cpp.o.d" is newer than depends file "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release/CMakeFiles/eonsim_core.dir/compiler_depend.internal".
+Dependencies file "CMakeFiles/eonsim_core.dir/src/io/vtu.cpp.o.d" is newer than depends file "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release/CMakeFiles/eonsim_core.dir/compiler_depend.internal".
+Dependencies file "CMakeFiles/eonsim_core.dir/src/mesh/fsi_domains.cpp.o.d" is newer than depends file "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release/CMakeFiles/eonsim_core.dir/compiler_depend.internal".
+Dependencies file "CMakeFiles/eonsim_core.dir/src/mesh/gmsh.cpp.o.d" is newer than depends file "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release/CMakeFiles/eonsim_core.dir/compiler_depend.internal".
+Dependencies file "CMakeFiles/eonsim_core.dir/src/mesh/mesh_import.cpp.o.d" is newer than depends file "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release/CMakeFiles/eonsim_core.dir/compiler_depend.internal".
+Dependencies file "CMakeFiles/eonsim_core.dir/src/mesh/partition.cpp.o.d" is newer than depends file "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release/CMakeFiles/eonsim_core.dir/compiler_depend.internal".
+Dependencies file "CMakeFiles/eonsim_core.dir/src/physics/ale.cpp.o.d" is newer than depends file "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release/CMakeFiles/eonsim_core.dir/compiler_depend.internal".
+Dependencies file "CMakeFiles/eonsim_core.dir/src/physics/fluid.cpp.o.d" is newer than depends file "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release/CMakeFiles/eonsim_core.dir/compiler_depend.internal".
+Dependencies file "CMakeFiles/eonsim_core.dir/src/physics/fluid_boundary.cpp.o.d" is newer than depends file "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release/CMakeFiles/eonsim_core.dir/compiler_depend.internal".
+Dependencies file "CMakeFiles/eonsim_core.dir/src/physics/fluid_element.cpp.o.d" is newer than depends file "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release/CMakeFiles/eonsim_core.dir/compiler_depend.internal".
+Dependencies file "CMakeFiles/eonsim_core.dir/src/physics/fsi.cpp.o.d" is newer than depends file "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release/CMakeFiles/eonsim_core.dir/compiler_depend.internal".
+Dependencies file "CMakeFiles/eonsim_core.dir/src/physics/fsi_diagnostics.cpp.o.d" is newer than depends file "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release/CMakeFiles/eonsim_core.dir/compiler_depend.internal".
+Dependencies file "CMakeFiles/eonsim_core.dir/src/physics/fsi_element.cpp.o.d" is newer than depends file "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release/CMakeFiles/eonsim_core.dir/compiler_depend.internal".
+Dependencies file "CMakeFiles/eonsim_core.dir/src/physics/fsi_pressure_operators.cpp.o.d" is newer than depends file "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release/CMakeFiles/eonsim_core.dir/compiler_depend.internal".
+Dependencies file "CMakeFiles/eonsim_core.dir/src/physics/hyperelastic.cpp.o.d" is newer than depends file "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release/CMakeFiles/eonsim_core.dir/compiler_depend.internal".
+Dependencies file "CMakeFiles/eonsim_core.dir/src/physics/motion.cpp.o.d" is newer than depends file "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release/CMakeFiles/eonsim_core.dir/compiler_depend.internal".
+Dependencies file "CMakeFiles/eonsim_core.dir/src/physics/poisson.cpp.o.d" is newer than depends file "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release/CMakeFiles/eonsim_core.dir/compiler_depend.internal".
+Dependencies file "CMakeFiles/eonsim_core.dir/src/physics/scalar2d.cpp.o.d" is newer than depends file "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release/CMakeFiles/eonsim_core.dir/compiler_depend.internal".
+Dependencies file "CMakeFiles/eonsim_core.dir/src/physics/scalar_p2.cpp.o.d" is newer than depends file "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release/CMakeFiles/eonsim_core.dir/compiler_depend.internal".
+Dependencies file "CMakeFiles/eonsim_core.dir/src/physics/solid.cpp.o.d" is newer than depends file "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release/CMakeFiles/eonsim_core.dir/compiler_depend.internal".
+Dependencies file "CMakeFiles/eonsim_core.dir/src/physics/solid_element.cpp.o.d" is newer than depends file "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release/CMakeFiles/eonsim_core.dir/compiler_depend.internal".
+Consolidate compiler generated dependencies of target eonsim_core
+gmake[3]: 离开目录“/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release”
+/usr/bin/gmake  -f CMakeFiles/eonsim_core.dir/build.make CMakeFiles/eonsim_core.dir/build
+gmake[3]: 进入目录“/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release”
+gmake[3]: 对“CMakeFiles/eonsim_core.dir/build”无需做任何事。
+gmake[3]: 离开目录“/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release”
+[ 97%] Built target eonsim_core
+/usr/bin/gmake  -f CMakeFiles/eonsim.dir/build.make CMakeFiles/eonsim.dir/depend
+gmake[3]: 进入目录“/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release”
+cd /home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release && /opt/software/cmake-3.25.1/bin/cmake -E cmake_depends "Unix Makefiles" /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6 /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6 /home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release /home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release /home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release/CMakeFiles/eonsim.dir/DependInfo.cmake --color=
+gmake[3]: 离开目录“/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release”
+/usr/bin/gmake  -f CMakeFiles/eonsim.dir/build.make CMakeFiles/eonsim.dir/build
+gmake[3]: 进入目录“/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release”
+[ 97%] Building CXX object CMakeFiles/eonsim.dir/src/main.cpp.o
+/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx -DEONSIM_BUILD_TYPE=\"Release\" -DEONSIM_ELEMENT_SIMD=1 -DMHPC_DEBUG=0 -I/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include -isystem /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/include -isystem /home/shuoxing/software/petsc-3.23.7/include -O3 -DNDEBUG -Wall -Wextra -Wpedantic -fopenmp -std=c++17 -MD -MT CMakeFiles/eonsim.dir/src/main.cpp.o -MF CMakeFiles/eonsim.dir/src/main.cpp.o.d -o CMakeFiles/eonsim.dir/src/main.cpp.o -c /home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/src/main.cpp
+[100%] Linking CXX executable eonsim
+/opt/software/cmake-3.25.1/bin/cmake -E cmake_link_script CMakeFiles/eonsim.dir/link.txt --verbose=1
+/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx -O3 -DNDEBUG CMakeFiles/eonsim.dir/src/main.cpp.o -o eonsim  -Wl,-rpath,/home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/lib:/opt/software/openblas-0.3.29-gcc-11.5.0/lib:/home/shuoxing/miniforge/pkgs/yaml-cpp-0.8.0-h59595ed_0/lib libeonsim_core.a /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/lib/libpetsc.so /opt/software/openblas-0.3.29-gcc-11.5.0/lib/libopenblas.so /home/shuoxing/miniforge/pkgs/yaml-cpp-0.8.0-h59595ed_0/lib/libyaml-cpp.so.0.8.0 /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/lib/libmetis.so /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/lib/libhdf5.so /opt/software/gcc-11.3.0/lib64/libgomp.so 
+gmake[3]: 离开目录“/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release”
+[100%] Built target eonsim
+gmake[2]: 离开目录“/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release”
+/opt/software/cmake-3.25.1/bin/cmake -E cmake_progress_start /home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release/CMakeFiles 0
+gmake[1]: 离开目录“/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release”
+host_branch=codex/fsi-scalable-09-solid-near-nullspace-review
+host_base=56c215030c16097ce01b048f3277ffcc1f935ab3
+candidate_ref=refs/eonsim/qualification/fsi-scalable-09
+source=96dad2fb20bb718a540cfb8d459663c8d42db939
+tree=2e4b427fe61f38eb4d841ba89f8958b57bd04954
+commit=96dad2fb20bb718a540cfb8d459663c8d42db939 Qualify the frozen FSI structural near-nullspace
+	linux-vdso.so.1 =>  (0x00007ffcb79d1000)
+	/usr/local/lib/libmount.so (0x00007fe781de9000)
+	libpetsc.so.3.23 => /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/lib/libpetsc.so.3.23 (0x00007fe77fe0a000)
+	libopenblas.so.0 => /opt/software/openblas-0.3.29-gcc-11.5.0/lib/libopenblas.so.0 (0x00007fe77ecfc000)
+	libyaml-cpp.so.0.8 => /home/shuoxing/miniforge/pkgs/yaml-cpp-0.8.0-h59595ed_0/lib/libyaml-cpp.so.0.8 (0x00007fe782191000)
+	libmetis.so => /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/lib/libmetis.so (0x00007fe77ea8c000)
+	libhdf5.so.310 => /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/lib/libhdf5.so.310 (0x00007fe77e3fc000)
+	libgomp.so.1 => /opt/software/gcc-11.5.0/lib64/libgomp.so.1 (0x00007fe77e1bb000)
+	libmpi.so.40 => /opt/software/openmpi-4.1.8-gcc-11.5.0/lib/libmpi.so.40 (0x00007fe77de83000)
+	libstdc++.so.6 => /opt/software/gcc-11.5.0/lib64/libstdc++.so.6 (0x00007fe77da7b000)
+	libm.so.6 => /lib64/libm.so.6 (0x00007fe77d779000)
+	libgcc_s.so.1 => /opt/software/gcc-11.5.0/lib64/libgcc_s.so.1 (0x00007fe77d561000)
+	libpthread.so.0 => /lib64/libpthread.so.0 (0x00007fe77d345000)
+	libc.so.6 => /lib64/libc.so.6 (0x00007fe77cf77000)
+	libdl.so.2 => /lib64/libdl.so.2 (0x00007fe77cd73000)
+	libHYPRE-2.32.0.so => /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/lib/libHYPRE-2.32.0.so (0x00007fe77c6fa000)
+	libsuperlu_dist.so.9 => /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/lib/libsuperlu_dist.so.9 (0x00007fe77c2fb000)
+	libscalapack.so.2.2 => /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/lib/libscalapack.so.2.2 (0x00007fe77bb4d000)
+	liblapack.so.3 => /lib64/liblapack.so.3 (0x00007fe77b3f0000)
+	libblas.so.3 => /lib64/libblas.so.3 (0x00007fe77b197000)
+	libparmetis.so => /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/lib/libparmetis.so (0x00007fe77af4a000)
+	libhdf5_hl.so.310 => /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/lib/libhdf5_hl.so.310 (0x00007fe77ad26000)
+	libmpi_usempif08.so.40 => /opt/software/openmpi-4.1.8-gcc-11.5.0/lib/libmpi_usempif08.so.40 (0x00007fe77aae8000)
+	libmpi_usempi_ignore_tkr.so.40 => /opt/software/openmpi-4.1.8-gcc-11.5.0/lib/libmpi_usempi_ignore_tkr.so.40 (0x00007fe77a8da000)
+	libmpi_mpifh.so.40 => /opt/software/openmpi-4.1.8-gcc-11.5.0/lib/libmpi_mpifh.so.40 (0x00007fe77a677000)
+	libgfortran.so.5 => /opt/software/gcc-11.5.0/lib64/libgfortran.so.5 (0x00007fe77a1d0000)
+	libquadmath.so.0 => /opt/software/gcc-11.5.0/lib64/libquadmath.so.0 (0x00007fe779f89000)
+	/lib64/ld-linux-x86-64.so.2 (0x00007fe781fec000)
+	libopen-rte.so.40 => /opt/software/openmpi-4.1.8-gcc-11.5.0/lib/libopen-rte.so.40 (0x00007fe779cd0000)
+	libopen-pal.so.40 => /opt/software/openmpi-4.1.8-gcc-11.5.0/lib/libopen-pal.so.40 (0x00007fe7799c6000)
+	librt.so.1 => /lib64/librt.so.1 (0x00007fe7797be000)
+	libutil.so.1 => /lib64/libutil.so.1 (0x00007fe7795bb000)
+	libz.so.1 => /lib64/libz.so.1 (0x00007fe7793a5000)
+	libgfortran.so.3 => /lib64/libgfortran.so.3 (0x00007fe779083000)
+	linux-vdso.so.1 =>  (0x00007ffc6c3cc000)
+	/usr/local/lib/libmount.so (0x00007efe49762000)
+	libpetsc.so.3.23 => /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/lib/libpetsc.so.3.23 (0x00007efe47783000)
+	libopenblas.so.0 => /opt/software/openblas-0.3.29-gcc-11.5.0/lib/libopenblas.so.0 (0x00007efe46675000)
+	libyaml-cpp.so.0.8 => /home/shuoxing/miniforge/pkgs/yaml-cpp-0.8.0-h59595ed_0/lib/libyaml-cpp.so.0.8 (0x00007efe49b0a000)
+	libmetis.so => /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/lib/libmetis.so (0x00007efe46405000)
+	libhdf5.so.310 => /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/lib/libhdf5.so.310 (0x00007efe45d75000)
+	libgomp.so.1 => /opt/software/gcc-11.5.0/lib64/libgomp.so.1 (0x00007efe45b34000)
+	libmpi.so.40 => /opt/software/openmpi-4.1.8-gcc-11.5.0/lib/libmpi.so.40 (0x00007efe457fc000)
+	libstdc++.so.6 => /opt/software/gcc-11.5.0/lib64/libstdc++.so.6 (0x00007efe453f4000)
+	libm.so.6 => /lib64/libm.so.6 (0x00007efe450f2000)
+	libgcc_s.so.1 => /opt/software/gcc-11.5.0/lib64/libgcc_s.so.1 (0x00007efe44eda000)
+	libpthread.so.0 => /lib64/libpthread.so.0 (0x00007efe44cbe000)
+	libc.so.6 => /lib64/libc.so.6 (0x00007efe448f0000)
+	libdl.so.2 => /lib64/libdl.so.2 (0x00007efe446ec000)
+	libHYPRE-2.32.0.so => /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/lib/libHYPRE-2.32.0.so (0x00007efe44073000)
+	libsuperlu_dist.so.9 => /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/lib/libsuperlu_dist.so.9 (0x00007efe43c74000)
+	libscalapack.so.2.2 => /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/lib/libscalapack.so.2.2 (0x00007efe434c6000)
+	liblapack.so.3 => /lib64/liblapack.so.3 (0x00007efe42d69000)
+	libblas.so.3 => /lib64/libblas.so.3 (0x00007efe42b10000)
+	libparmetis.so => /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/lib/libparmetis.so (0x00007efe428c3000)
+	libhdf5_hl.so.310 => /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/lib/libhdf5_hl.so.310 (0x00007efe4269f000)
+	libmpi_usempif08.so.40 => /opt/software/openmpi-4.1.8-gcc-11.5.0/lib/libmpi_usempif08.so.40 (0x00007efe42461000)
+	libmpi_usempi_ignore_tkr.so.40 => /opt/software/openmpi-4.1.8-gcc-11.5.0/lib/libmpi_usempi_ignore_tkr.so.40 (0x00007efe42253000)
+	libmpi_mpifh.so.40 => /opt/software/openmpi-4.1.8-gcc-11.5.0/lib/libmpi_mpifh.so.40 (0x00007efe41ff0000)
+	libgfortran.so.5 => /opt/software/gcc-11.5.0/lib64/libgfortran.so.5 (0x00007efe41b49000)
+	libquadmath.so.0 => /opt/software/gcc-11.5.0/lib64/libquadmath.so.0 (0x00007efe41902000)
+	/lib64/ld-linux-x86-64.so.2 (0x00007efe49965000)
+	libopen-rte.so.40 => /opt/software/openmpi-4.1.8-gcc-11.5.0/lib/libopen-rte.so.40 (0x00007efe41649000)
+	libopen-pal.so.40 => /opt/software/openmpi-4.1.8-gcc-11.5.0/lib/libopen-pal.so.40 (0x00007efe4133f000)
+	librt.so.1 => /lib64/librt.so.1 (0x00007efe41137000)
+	libutil.so.1 => /lib64/libutil.so.1 (0x00007efe40f34000)
+	libz.so.1 => /lib64/libz.so.1 (0x00007efe40d1e000)
+	libgfortran.so.3 => /lib64/libgfortran.so.3 (0x00007efe409fc000)
+PETSc 3.23.7 release: /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/lib/libpetsc.so.3.23.7
+Open MPI v4.1.8, package: Open MPI shuoxing@node01 Distribution, ident: 4.1.8, repo rev: v4.1.8, Feb 04, 2025: /opt/software/openmpi-4.1.8-gcc-11.5.0/lib/libmpi.so.40.30.8
+Internal ctest changing into directory: /home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release
+Test project /home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release
+    Start 10: monolithic_fsi_mg_mpi1
+1/4 Test #10: monolithic_fsi_mg_mpi1 ...........   Passed    0.41 sec
+    Start 11: monolithic_fsi_mg_mpi2
+2/4 Test #11: monolithic_fsi_mg_mpi2 ...........   Passed    0.52 sec
+    Start 12: monolithic_fsi_mg_mpi4
+3/4 Test #12: monolithic_fsi_mg_mpi4 ...........   Passed    0.55 sec
+    Start 80: monolithic_fsi_physical
+4/4 Test #80: monolithic_fsi_physical ..........   Passed   10.90 sec
+
+100% tests passed, 0 tests failed out of 4
+
+Label Time Summary:
+core           =  25.43 sec*proc (4 tests)
+mpi-failure    =   3.64 sec*proc (3 tests)
+rank-1         =  22.20 sec*proc (2 tests)
+rank-2         =  22.84 sec*proc (2 tests)
+rank-4         =   2.19 sec*proc (1 test)
+
+Total Test time (real) =  12.38 sec
+Internal ctest changing into directory: /home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release
+Test project /home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release
+    Start 25: monolithic_fsi_solid_status_mpi2
+1/2 Test #25: monolithic_fsi_solid_status_mpi2 ...   Passed    0.21 sec
+    Start 26: monolithic_fsi_solid_status_mpi4
+2/2 Test #26: monolithic_fsi_solid_status_mpi4 ...   Passed    0.20 sec
+
+100% tests passed, 0 tests failed out of 2
+
+Label Time Summary:
+core           =   1.22 sec*proc (2 tests)
+mpi-failure    =   1.22 sec*proc (2 tests)
+rank-2         =   0.42 sec*proc (1 test)
+rank-4         =   0.80 sec*proc (1 test)
+
+Total Test time (real) =   0.42 sec
+FSI-SCALABLE-09 frozen near-nullspace driver checks passed
+host_branch=codex/fsi-scalable-09-solid-near-nullspace-review
+host_base=56c215030c16097ce01b048f3277ffcc1f935ab3
+candidate_ref=refs/eonsim/qualification/fsi-scalable-09
+source=96dad2fb20bb718a540cfb8d459663c8d42db939
+tree=2e4b427fe61f38eb4d841ba89f8958b57bd04954
+commit=96dad2fb20bb718a540cfb8d459663c8d42db939 Qualify the frozen FSI structural near-nullspace

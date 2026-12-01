@@ -1,0 +1,36 @@
+{
+  "job": "697",
+  "source": {
+    "source": "fea7e3e6792594c347278fd9fd031e59e22b4e41",
+    "tree": "cd6f16e2196846259f7e7a0a480231c9a39fc832",
+    "host_branch": "codex/fsi-scalable-09-solid-near-nullspace-review",
+    "host_base": "56c215030c16097ce01b048f3277ffcc1f935ab3"
+  },
+  "accepted_steps": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20
+  ],
+  "coarse_rows_per_rank": 128,
+  "complete_individual_gates": true,
+  "physical_reference_passed": true,
+  "errors": {},
+  "csv_sha256": "70187f0c281dc515df15d0213f2a7c1c4fcf695888f5b49ff893b5d704cd2591"
+}

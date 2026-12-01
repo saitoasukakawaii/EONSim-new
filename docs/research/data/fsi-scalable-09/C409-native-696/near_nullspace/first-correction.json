@@ -1,0 +1,59 @@
+{
+  "rows": 924953,
+  "rhs_sha256": "1852f4d4c77d05ae7b7a653023b1ea68b4842b02487d63aa9e309bb166b73195",
+  "archived_rhs_sha256": "1852f4d4c77d05ae7b7a653023b1ea68b4842b02487d63aa9e309bb166b73195",
+  "logged_first_correction": [
+    {
+      "solve": "1",
+      "norm": "1.8645408667125401e-15",
+      "rhs_norm": "1.9084936833830605e-09",
+      "protocol_hash": "59b169d5707a70285981a6f3f727616aca0974f8f9b23cdaa497935c734f26e8",
+      "step": "1",
+      "newton": "1",
+      "attempt": "1",
+      "pc_attempt": "1",
+      "requested_rtol": "9.9999999999999995e-07",
+      "requested_atol": "9.9999999999999996e-24",
+      "base_rtol": "9.9999999999999995e-07",
+      "forcing": "0",
+      "ksp_reason": "2",
+      "ksp_iterations": "371",
+      "linear_seconds": "55.155802637000001",
+      "nonzero_guess": "0",
+      "roundoff_slack": "0",
+      "limit": "1.9084936833830605e-15",
+      "wide_norm": "1.8645265843174367e-15",
+      "backward_error": "1.3131297199260242e-06"
+    }
+  ],
+  "logged_first_root": [
+    {
+      "rank": "0",
+      "path": "root",
+      "prefix": "-",
+      "ksp": "fgmres",
+      "pc": "shell",
+      "ksp_reason": "2",
+      "ksp_reason_name": "CONVERGED_RTOL",
+      "pc_reason": "0",
+      "pc_reason_name": "FACTOR_NOERROR",
+      "comm_size": "64",
+      "operator_set": "1",
+      "operator_rows": "924953",
+      "operator_columns": "924953",
+      "operator_local_rows": "21432",
+      "operator_local_columns": "21432",
+      "rtol": "1e-06",
+      "atol": "1e-23",
+      "dtol": "10000",
+      "max_it": "500",
+      "measured_calls": "-1",
+      "verified_child_calls": "-1",
+      "retained_coarse_calls": "-1",
+      "last_iterations": "182",
+      "reported_norm": "1.625209759284688e-16",
+      "norm_type": "2"
+    }
+  ],
+  "byte_identical": true
+}

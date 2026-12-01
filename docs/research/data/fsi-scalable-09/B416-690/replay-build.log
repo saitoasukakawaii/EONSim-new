@@ -1,0 +1,47 @@
+{
+  "sha256": "39de9ae4c4a089e4b196a724a56f1db8e788367c3d2fdc70ea7f0a2744ffd2dc",
+  "compile": [
+    [
+      "/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx",
+      "-DEONSIM_BUILD_TYPE=\"Release\"",
+      "-DEONSIM_ELEMENT_SIMD=1",
+      "-DMHPC_DEBUG=0",
+      "-I/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/include",
+      "-isystem",
+      "/home/shuoxing/software/petsc-3.23.7/include",
+      "-O3",
+      "-DNDEBUG",
+      "-std=c++17",
+      "-Wall",
+      "-Wextra",
+      "-Wpedantic",
+      "-fopenmp",
+      "-isystem",
+      "/home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/include",
+      "-MD",
+      "-MF",
+      "replay_c.d",
+      "-c",
+      "/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/docs/research/data/fsi-scalable-05/replay_c.cpp",
+      "-o",
+      "replay_c.o"
+    ],
+    [
+      "/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx",
+      "-O3",
+      "-DNDEBUG",
+      "replay_c.o",
+      "-o",
+      "replay_c",
+      "-Wl,-rpath,/home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/lib:/home/shuoxing/miniforge/pkgs/yaml-cpp-0.8.0-h59595ed_0/lib",
+      "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/B416-690/pinned-build/libeonsim_core.a",
+      "/home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/lib/libpetsc.so",
+      "/opt/software/openblas-0.3.29-gcc-11.5.0/lib/libopenblas.so",
+      "/home/shuoxing/miniforge/pkgs/yaml-cpp-0.8.0-h59595ed_0/lib/libyaml-cpp.so.0.8.0",
+      "/home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/lib/libmetis.so",
+      "/home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/lib/libhdf5.so",
+      "/opt/software/gcc-11.5.0/lib64/libgomp.so"
+    ]
+  ],
+  "translation_unit_sha256": "ae09076cc3f68928e1703ec906b9be9b1dfe4a66b8d4880773145fe88a273be6"
+}

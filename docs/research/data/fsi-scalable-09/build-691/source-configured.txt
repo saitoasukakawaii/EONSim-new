@@ -1,0 +1,6 @@
+host_branch=codex/fsi-scalable-09-solid-near-nullspace-review
+host_base=56c215030c16097ce01b048f3277ffcc1f935ab3
+candidate_ref=refs/eonsim/qualification/fsi-scalable-09
+source=fea7e3e6792594c347278fd9fd031e59e22b4e41
+tree=cd6f16e2196846259f7e7a0a480231c9a39fc832
+commit=fea7e3e6792594c347278fd9fd031e59e22b4e41 Require all three planar structural rigid modes

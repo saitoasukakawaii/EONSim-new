@@ -1,0 +1,172 @@
+{
+  "job": "692",
+  "source": {
+    "source": "fea7e3e6792594c347278fd9fd031e59e22b4e41",
+    "tree": "cd6f16e2196846259f7e7a0a480231c9a39fc832",
+    "host_branch": "codex/fsi-scalable-09-solid-near-nullspace-review",
+    "host_base": "56c215030c16097ce01b048f3277ffcc1f935ab3"
+  },
+  "arms": [
+    {
+      "arm": "mumps",
+      "accepted_steps": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20
+      ],
+      "eligible": true,
+      "performance_eligible": true,
+      "process_exit_code": 0,
+      "errors": {},
+      "near_null_modes": [
+        0
+      ],
+      "structural_failures": [],
+      "rhs_byte_identical": true,
+      "dofs": 101085,
+      "corrections": 40,
+      "ksp_iterations": 3831,
+      "max_outer_threshold_fraction": 0.9990727950699206,
+      "validated_references": [
+        "same_build_superlu",
+        "historical_608_superlu"
+      ],
+      "qualified_elapsed_seconds": 102.40232465788722
+    },
+    {
+      "arm": "gmres_gamg_baseline",
+      "accepted_steps": [],
+      "eligible": false,
+      "performance_eligible": false,
+      "process_exit_code": 1,
+      "errors": {
+        "launch": "RuntimeError: exit 1",
+        "structure": "Unexpected structural setup or a recorded structural return failure",
+        "linear": "ValueError: Unsuccessful invocation or changed log",
+        "manifest": "FileNotFoundError: [Errno 2] No such file or directory: '/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/B416-native-692/gmres_gamg_baseline/tube.pvd'",
+        "physical": "ValueError: Missing EONSim accepted step or success marker"
+      },
+      "near_null_modes": [
+        0
+      ],
+      "structural_failures": [
+        {
+          "rhs": "0.075861441834892865",
+          "residual": "7.8326275126733809e-05",
+          "its": "200",
+          "reason": "-3",
+          "pc_failure": "0",
+          "application": "9"
+        }
+      ],
+      "rhs_byte_identical": true,
+      "dofs": null,
+      "corrections": null,
+      "ksp_iterations": null,
+      "max_outer_threshold_fraction": null,
+      "validated_references": [],
+      "qualified_elapsed_seconds": null
+    },
+    {
+      "arm": "gmres_gamg_near_nullspace",
+      "accepted_steps": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20
+      ],
+      "eligible": true,
+      "performance_eligible": true,
+      "process_exit_code": 0,
+      "errors": {},
+      "near_null_modes": [
+        6
+      ],
+      "structural_failures": [],
+      "rhs_byte_identical": true,
+      "dofs": 101085,
+      "corrections": 40,
+      "ksp_iterations": 3837,
+      "max_outer_threshold_fraction": 0.9954774550412601,
+      "validated_references": [
+        "same_build_superlu",
+        "historical_608_superlu"
+      ],
+      "qualified_elapsed_seconds": 122.13153840135783
+    }
+  ],
+  "same_build_reference": {
+    "arm": "superlu_reference",
+    "accepted_steps": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20
+    ],
+    "eligible": false,
+    "performance_eligible": false,
+    "process_exit_code": 0,
+    "errors": {},
+    "near_null_modes": [],
+    "structural_failures": [],
+    "rhs_byte_identical": true,
+    "dofs": 101085,
+    "corrections": 40,
+    "ksp_iterations": 40,
+    "max_outer_threshold_fraction": 0.2842444877159955,
+    "validated_references": [],
+    "qualified_elapsed_seconds": null
+  },
+  "historical_reference": "/home/shuoxing/workspace/fsi-scalable-06-final/B20-pair-608/lu",
+  "historical_reference_errors": {},
+  "elapsed_scope": "Instrumented native qualification, including the same RHS viewer in all three arms"
+}

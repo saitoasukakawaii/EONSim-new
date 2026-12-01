@@ -1,0 +1,16 @@
+Internal ctest changing into directory: /home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release
+Test project /home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/build-release
+    Start 25: monolithic_fsi_solid_status_mpi2
+1/2 Test #25: monolithic_fsi_solid_status_mpi2 ...   Passed    0.21 sec
+    Start 26: monolithic_fsi_solid_status_mpi4
+2/2 Test #26: monolithic_fsi_solid_status_mpi4 ...   Passed    0.20 sec
+
+100% tests passed, 0 tests failed out of 2
+
+Label Time Summary:
+core           =   1.22 sec*proc (2 tests)
+mpi-failure    =   1.22 sec*proc (2 tests)
+rank-2         =   0.42 sec*proc (1 test)
+rank-4         =   0.80 sec*proc (1 test)
+
+Total Test time (real) =   0.42 sec

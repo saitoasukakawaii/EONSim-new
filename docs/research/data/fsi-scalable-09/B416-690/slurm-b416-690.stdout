@@ -1,0 +1,2 @@
+	libpetsc.so.3.23 => /home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/lib/libpetsc.so.3.23 (0x00007f06b873a000)
+	libmpi.so.40 => /opt/software/openmpi-4.1.8-gcc-11.5.0/lib/libmpi.so.40 (0x00007f06b67b3000)

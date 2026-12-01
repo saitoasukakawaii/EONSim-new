@@ -1,0 +1,180 @@
+{
+  "capture_sha256": "77087cb4393a0fe1f2324a74a0efb6dbafff2f5973082aa50023b22ccdd18297",
+  "alternative": "actual",
+  "level": null,
+  "stage_norms": {
+    "presmoothed": {
+      "physical_solution": {
+        "constrained": {
+          "velocity": 0.0,
+          "pressure": 0.0,
+          "solid": 0.0,
+          "mesh": 0.0,
+          "body": 0.0,
+          "boundary": 0.0,
+          "other": 0.0
+        },
+        "free": {
+          "velocity": 19331.785460696996,
+          "pressure": 13096839.30301914,
+          "solid": 0.017245777934177746,
+          "mesh": 0.0,
+          "body": 0.0,
+          "boundary": 0.0,
+          "other": 0.0
+        }
+      },
+      "physical_bulk_residual": {
+        "constrained": {
+          "velocity": 0.0,
+          "pressure": 0.0,
+          "solid": 0.0,
+          "mesh": 0.0,
+          "body": 0.0,
+          "boundary": 0.0,
+          "other": 0.0
+        },
+        "free": {
+          "velocity": 1.8677424616699283,
+          "pressure": 0.0909492572554383,
+          "solid": 1.2682887624209125,
+          "mesh": 4.810525688658376e-07,
+          "body": 0.0,
+          "boundary": 0.0,
+          "other": 0.0
+        }
+      }
+    },
+    "corrected": {
+      "physical_solution": {
+        "constrained": {
+          "velocity": 0.0,
+          "pressure": 0.0,
+          "solid": 0.0,
+          "mesh": 0.0,
+          "body": 0.0,
+          "boundary": 0.0,
+          "other": 0.0
+        },
+        "free": {
+          "velocity": 1390399.8060860282,
+          "pressure": 1096816813.612175,
+          "solid": 260.936331485737,
+          "mesh": 83.9766539813141,
+          "body": 0.0,
+          "boundary": 0.0,
+          "other": 0.0
+        }
+      },
+      "physical_bulk_residual": {
+        "constrained": {
+          "velocity": 0.0,
+          "pressure": 0.0,
+          "solid": 0.0,
+          "mesh": 0.0,
+          "body": 0.0,
+          "boundary": 0.0,
+          "other": 0.0
+        },
+        "free": {
+          "velocity": 44.05916362753863,
+          "pressure": 0.8361234836378513,
+          "solid": 1809.0415109033722,
+          "mesh": 0.6459418605424043,
+          "body": 0.0,
+          "boundary": 0.0,
+          "other": 0.0
+        }
+      }
+    },
+    "postsmooth": {
+      "physical_solution": {
+        "constrained": {
+          "velocity": 0.0,
+          "pressure": 0.0,
+          "solid": 0.0,
+          "mesh": 0.0,
+          "body": 0.0,
+          "boundary": 0.0,
+          "other": 0.0
+        },
+        "free": {
+          "velocity": 1618647.3119058087,
+          "pressure": 1094831202.7689507,
+          "solid": 261.53771580120247,
+          "mesh": 72.57385634028876,
+          "body": 0.0,
+          "boundary": 0.0,
+          "other": 0.0
+        }
+      },
+      "physical_bulk_residual": {
+        "constrained": {
+          "velocity": 0.0,
+          "pressure": 0.0,
+          "solid": 0.0,
+          "mesh": 0.0,
+          "body": 0.0,
+          "boundary": 0.0,
+          "other": 0.0
+        },
+        "free": {
+          "velocity": 25.099928035116854,
+          "pressure": 0.4386816207736364,
+          "solid": 751.7518108420543,
+          "mesh": 0.2774247741346548,
+          "body": 0.0,
+          "boundary": 0.0,
+          "other": 0.0
+        }
+      }
+    },
+    "returned": {
+      "physical_solution": {
+        "constrained": {
+          "velocity": 0.0,
+          "pressure": 0.0,
+          "solid": 0.0,
+          "mesh": 0.0,
+          "body": 0.0,
+          "boundary": 0.0,
+          "other": 0.0
+        },
+        "free": {
+          "velocity": 1618647.3119058087,
+          "pressure": 1094831202.7689507,
+          "solid": 3098.325739358992,
+          "mesh": 72.57385634028876,
+          "body": 0.0,
+          "boundary": 0.0,
+          "other": 0.0
+        }
+      },
+      "physical_bulk_residual": {
+        "constrained": {
+          "velocity": 0.0,
+          "pressure": 0.0,
+          "solid": 0.0,
+          "mesh": 0.0,
+          "body": 0.0,
+          "boundary": 0.0,
+          "other": 0.0
+        },
+        "free": {
+          "velocity": 25.09990396261467,
+          "pressure": 0.43869676063400226,
+          "solid": 0.5976331503353478,
+          "mesh": 0.2799612580896986,
+          "body": 0.0,
+          "boundary": 0.0,
+          "other": 0.0
+        }
+      }
+    }
+  },
+  "scope": "bulk response to first outer direction after live prolongations; physical x=D_R*x_scaled, r=r_scaled/D_L",
+  "free_solid_left_range": [
+    0.003346209067550719,
+    0.003346209067550719
+  ]
+}

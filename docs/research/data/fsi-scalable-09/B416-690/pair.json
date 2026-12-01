@@ -1,0 +1,22 @@
+{
+  "case": "B416",
+  "job": "690",
+  "identities_match": false,
+  "common_identities": null,
+  "gate_eligible": {
+    "B416_baseline": false,
+    "B416_near_nullspace": true
+  },
+  "near_null_modes": [
+    [
+      0
+    ],
+    [
+      6
+    ]
+  ],
+  "wrapper_exit": {
+    "B416_baseline": 1,
+    "B416_near_nullspace": 0
+  }
+}

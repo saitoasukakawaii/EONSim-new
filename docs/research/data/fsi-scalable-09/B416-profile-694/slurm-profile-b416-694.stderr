@@ -1,0 +1,10 @@
+Traceback (most recent call last):
+  File "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/B416-native-692/native-b416.py", line 133, in capture
+    result[key] = operation()
+  File "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/B416-native-692/native-b416.py", line 241, in <lambda>
+    capture(result, "linear", lambda: audit_corrections(folder, STEPS, RANKS, policy))
+  File "/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/docs/research/data/fsi-scalable-05/tube_protocol.py", line 175, in audit_corrections
+    options, componentwise = verify_invocation(folder,lines,policy)
+  File "/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/docs/research/data/fsi-scalable-05/tube_protocol.py", line 108, in verify_invocation
+    raise ValueError(f'PETSc options and command differ for {key}')
+ValueError: PETSc options and command differ for -rcr_port_report
