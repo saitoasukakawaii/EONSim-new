@@ -713,9 +713,11 @@ void verify_solid_return(MPI_Comm comm,bool iterative,bool scaling,bool near_nul
     PC pc=nullptr; EONSIM_PETSC(KSPGetPC(solver.get(),&pc));
     MonolithicFsiMgStats initial;
     check(comm,query_monolithic_fsi_mg_stats(pc,initial),"Could not inspect structural near-nullspace setup");
-    if(iterative&&near_nullspace)
-        check(comm,initial.solid_near_null_modes>=2&&initial.solid_near_null_modes<=6,
-            "Iterative structural GAMG did not attach the independent rigid-body near modes");
+    if(iterative&&near_nullspace) {
+        // The planar fixture has free x/y translations and rotation about z.
+        check(comm,initial.solid_near_null_modes==3,
+            "Planar structural GAMG requires two translations and one rotation");
+    }
     else check(comm,initial.solid_near_null_modes==0,
         "Structural near-nullspace was attached when disabled or when the direct solver was selected");
     PetscOwner<Vec,VecDestroy> x,b,r;
