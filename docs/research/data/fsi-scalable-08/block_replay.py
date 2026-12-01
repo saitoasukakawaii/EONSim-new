@@ -65,11 +65,14 @@ def main():
     mode.add_argument('--solver',choices=('mumps','gmres_gamg'))
     mode.add_argument('--setup-from',type=Path,help='failed capture.json from the same build and frozen layout')
     cli.add_argument('--solid-rtol',type=float,help='predeclared GMRES relative tolerance on the structure subproblem')
+    cli.add_argument('--solid-near-nullspace',action='store_true',help='enable the semantic structural near-nullspace arm')
     cli.add_argument('--capture-script',type=Path)
     cli.add_argument('--gate-script',type=Path)
     args=cli.parse_args()
     if args.solid_rtol is not None and (args.solver!='gmres_gamg' or not 0<args.solid_rtol<1):
         cli.error('a structural tolerance requires the iterative arm and a value between zero and one')
+    if args.solid_near_nullspace and args.solver!='gmres_gamg':
+        cli.error('the structural near-nullspace requires the iterative GAMG arm')
     if args.setup_from:
         diagnose(args)
         return
@@ -79,10 +82,13 @@ def main():
     tolerance=[] if args.solid_rtol is None else ['--solid-rtol',str(args.solid_rtol)]
     if args.solver=='gmres_gamg':
         opts.append('--solid-iterative')
+        if args.solid_near_nullspace:
+            opts.append('--solid-near-nullspace')
     subprocess.run([sys.executable,'-B',str(args.capture_script),args.case,str(args.build_receipt),
                     str(args.output),*opts,*tolerance],check=True)
     subprocess.run([sys.executable,'-B',str(args.gate_script),str(args.output/'capture.json'),
-                    '--solver',args.solver,'--build-receipt',str(args.build_receipt),*tolerance],check=True)
+                    '--solver',args.solver,'--build-receipt',str(args.build_receipt),*tolerance,
+                    *( ['--solid-near-nullspace'] if args.solid_near_nullspace else [] )],check=True)
 
 
 if __name__=='__main__':
