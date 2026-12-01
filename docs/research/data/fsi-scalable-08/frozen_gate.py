@@ -16,6 +16,7 @@ def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument('capture', type=Path)
     cli.add_argument('--solid-rtol',type=float,help='predeclared GMRES relative tolerance on the structure subproblem')
+    cli.add_argument('--solid-near-nullspace',action='store_true',help='require the semantic structural near-nullspace arm')
     cli.add_argument('--solver', choices=('mumps','gmres_gamg'), required=True)
     cli.add_argument('--build-receipt', type=Path, required=True)
     args = cli.parse_args()
@@ -35,6 +36,18 @@ def main():
     command = cap['command']
     solver_flag = '-rcr_bulk_monolithic_mg_solid_iterative'
     solver_enabled = solver_flag in command and command[command.index(solver_flag)+1]=='true'
+    near_flag = '-rcr_bulk_monolithic_mg_solid_near_nullspace'
+    near_enabled = near_flag in command and command[command.index(near_flag)+1]=='true'
+    if (args.solid_near_nullspace and args.solver!='gmres_gamg') or near_enabled!=args.solid_near_nullspace or \
+            command.count(near_flag)!=int(near_enabled) or cap.get('solid_near_nullspace',False)!=args.solid_near_nullspace:
+        raise ValueError('Requested and captured structural near-nullspace settings differ')
+    if args.solver=='gmres_gamg':
+        blocks=cap.get('solid_blocks',[])
+        modes=[int(b.get('near_null_modes','0')) for b in blocks]
+        if (any(n<=0 for n in modes) if args.solid_near_nullspace else any(n!=0 for n in modes)):
+            raise ValueError('Measured structural near-nullspace mode count differs from the declared arm')
+        if cap.get('solid_near_null_modes',[])!=modes:
+            raise ValueError('Structural near-nullspace mode count differs between capture summary and block logs')
     if (not cap['solid_blocks'] or any(b['solver']!=args.solver for b in cap['solid_blocks']) or
             solver_enabled!=(args.solver=='gmres_gamg') or command.count(solver_flag)!=int(solver_enabled) or
             command[:len(launcher)]!=launcher or Path(command[8])!=snapshot or Path(command[9])!=original_partition or
@@ -45,6 +58,7 @@ def main():
             cap['policy']!=select('CALIBRATED-v2','fixed-1e-6')):
         raise ValueError('Frozen solver, build, policy or partition identity mismatch')
     inner_rtol = 1e-12 if args.solid_rtol is None else args.solid_rtol
+    inner_target_met = None
     tolerance_flag = '-rcr_bulk_monolithic_mg_solid_rtol'
     if args.solid_rtol is not None:
         if (args.solver!='gmres_gamg' or not 0<inner_rtol<1 or command.count(tolerance_flag)!=1 or
@@ -59,6 +73,8 @@ def main():
         raise ValueError('Invalid structure return norms')
     inner_valid = int(defect['reason'])>0 and (args.solver=='mumps' or
                               0<=int(defect['its'])<=200 and (bnorm==0 or int(defect['its'])>0))
+    if args.solver=='gmres_gamg':
+        inner_target_met = rnorm<=inner_rtol*bnorm
     history = Path.home()/'workspace/fsi-scalable-03-runs'
     original = history/('B-system/lu-refined' if case=='B416' else 'C-first-64')
     partition = Path(cap['command'][9])
@@ -82,7 +98,7 @@ def main():
             not math.isclose(rhs,float(outer['rhs']),rel_tol=1e-12)):
         raise ValueError('Changed CALIBRATED-v2 frozen gate')
     errors = [float(outer['norm']),result['fp64_csr_norm'],result['wide_norm']]
-    eligible = inner_valid and int(outer['reason'])>0 and all(math.isfinite(v) and 0<=v<=limit for v in errors)
+    eligible = inner_valid and (args.solver!='gmres_gamg' or inner_target_met) and int(outer['reason'])>0 and all(math.isfinite(v) and 0<=v<=limit for v in errors)
     physical = json.loads(fields.read_text())
     norms = physical['stage_norms']
     left_min,left_max = physical['free_solid_left_range']
@@ -91,11 +107,13 @@ def main():
         raise ValueError('Physical solve-entry norm requires actual uniform structure row scaling')
     receipt = dict(case=case,solver=args.solver,job=cap['job'],source=cap['compiled_source'],driver_commit=cap['source'],
                    capture_sha256=sha(capfile),binary=cap['binary'],build_receipt=cap['build_receipt'],
+                   solid_near_nullspace=args.solid_near_nullspace,
+                   solid_near_null_modes=cap.get('solid_near_null_modes',[]),
                    input_hashes=cap['inputs'],protocol=cap['policy'],outer=outer,original=result,
                    rhs_norm=rhs,limit=limit,physical_fields_sha256=sha(fields),scaled_subblock=cap['solid_defect'],
                    inner_valid=inner_valid,measured_inner_relative=rnorm/bnorm if bnorm else None,
                    inner_rtol=inner_rtol if args.solver=='gmres_gamg' else None,
-                   inner_target_met=(rnorm<=inner_rtol*bnorm) if args.solver=='gmres_gamg' else None,
+                   inner_target_met=inner_target_met,
                    physical_solid_solve_entry=bnorm/left_min,solid_left_scale=left_min,
                    physical_solid_postsmooth_before_constraint_restore=norms['postsmooth']['physical_bulk_residual']['free']['solid'],
                    physical_solid_after=norms['returned']['physical_bulk_residual']['free']['solid'],

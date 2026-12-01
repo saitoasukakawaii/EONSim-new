@@ -40,7 +40,7 @@ struct Options {
     bool pressure_supremizers=false,saddle_point=false,divergence_preserving=false,divergence_commuting=false;
     bool distributed_aggregation=false,adaptive_hierarchy=false,reuse_hierarchy=false;
     bool matrix_free_fine=false,communication_avoiding=false;
-    bool profile_levels=false,probe_first_cycle=false,minimize_prolongation=false,solid_block_return=false,solid_iterative=false;
+    bool profile_levels=false,probe_first_cycle=false,minimize_prolongation=false,solid_block_return=false,solid_iterative=false,solid_near_nullspace=false;
     PetscInt probe_application=0,export_level_mask=0,alternative_level=-1,alternative_kind=0;
     PetscInt hierarchy_max_age=8,adaptive_interval=16;
     double hierarchy_drift=.2,adaptive_threshold=.9,maximum_complexity=8.;
@@ -87,7 +87,7 @@ Options options(MPI_Comm comm,const std::string& prefix) {
         {"braess_local_fields",&o.smoother.braess_local_fields},
         {"communication_avoiding",&o.communication_avoiding},{"profile_levels",&o.profile_levels},
         {"probe_first_cycle",&o.probe_first_cycle},{"minimize_prolongation",&o.minimize_prolongation},{"solid_block_return",&o.solid_block_return},
-        {"solid_iterative",&o.solid_iterative}}) {
+        {"solid_iterative",&o.solid_iterative},{"solid_near_nullspace",&o.solid_near_nullspace}}) {
         PetscBool value=PETSC_FALSE;
         EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,(base+entry.first).c_str(),&value,nullptr));
         *entry.second=value;
@@ -126,7 +126,7 @@ Options options(MPI_Comm comm,const std::string& prefix) {
         o.adaptive_hierarchy?1:0,o.reuse_hierarchy?1:0,o.matrix_free_fine?1:0,
         o.communication_avoiding?1:0,o.hierarchy_max_age,o.adaptive_interval,o.smoother.schur_iterations,
         o.divergence_commuting?1:0,o.pressure_image_modes,o.coarse_rows_per_rank,
-        o.smoother.braess_local_fields?1:0,o.profile_levels?1:0,o.probe_first_cycle?1:0,o.probe_application,o.minimize_prolongation?1:0,o.export_level_mask,o.alternative_level,o.alternative_kind,o.solid_block_return?1:0,o.solid_iterative?1:0};
+        o.smoother.braess_local_fields?1:0,o.profile_levels?1:0,o.probe_first_cycle?1:0,o.probe_application,o.minimize_prolongation?1:0,o.export_level_mask,o.alternative_level,o.alternative_kind,o.solid_block_return?1:0,o.solid_iterative?1:0,o.solid_near_nullspace?1:0};
     constexpr int option_count=static_cast<int>(sizeof(values)/sizeof(values[0]));
     PetscInt minimum[option_count]{},maximum[option_count]{};
     MPI_Allreduce(values,minimum,option_count,MPIU_INT,MPI_MIN,comm);
@@ -141,6 +141,7 @@ Options options(MPI_Comm comm,const std::string& prefix) {
         o.coarse_patch_overlap>=0&&o.coarse_patch_overlap<=2&&values[21]!=0&&
         (!o.pressure_supremizers||(o.fsi_candidates&&o.spectral_modes>0))&&
         (!o.solid_iterative||o.solid_block_return)&&
+        (!o.solid_near_nullspace||o.solid_iterative)&&
         (!o.solid_block_return||(!o.single_precision&&!o.matrix_free_fine&&!o.alternative_kind))&&
         o.alternative_level>=-1&&o.alternative_level<20&&o.alternative_kind>=0&&o.alternative_kind<=2&&
         ((o.alternative_kind==0&&o.alternative_level==-1)||(o.alternative_kind>0&&o.alternative_level>=0&&
@@ -1356,6 +1357,7 @@ struct Level {
     PetscOwner<Mat,MatDestroy> solid_matrix;
     PetscOwner<KSP,KSPDestroy> solid_solver;
     PetscOwner<Vec,VecDestroy> solid_delta;
+    PetscInt solid_near_null_modes=0;
     PetscLogEvent solid_extract_event=-1,solid_update_event=-1,solid_setup_event=-1,solid_apply_event=-1;
     PetscLogEvent smooth_event=-1,restrict_event=-1,prolong_event=-1,coarse_event=-1,schur_event=-1;
     PetscOwner<Mat,MatDestroy> matrix,prolongation,restriction_form;
@@ -1550,8 +1552,115 @@ struct Hierarchy {
         ready=true; stats.refreshes=1; stats.hierarchy_rebuilds=1;
         if(emit_report) report();
     }
+    void attach_solid_near_nullspace(Level& fine) {
+        PetscInt begin=0,end=0,selected_local=0,matrix_local=0;
+        EONSIM_PETSC(MatGetOwnershipRange(fine.matrix.get(),&begin,&end));
+        EONSIM_PETSC(ISGetLocalSize(fine.solid_rows.get(),&selected_local));
+        EONSIM_PETSC(MatGetLocalSize(fine.solid_matrix.get(),&matrix_local,nullptr));
+        check(comm,selected_local==matrix_local,
+            "structural submatrix ownership does not match its selected row ordering");
+        const PetscInt* selected=nullptr;
+        EONSIM_PETSC(ISGetIndices(fine.solid_rows.get(),&selected));
+        std::vector<PetscInt> selected_rows(static_cast<std::size_t>(selected_local));
+        for(PetscInt i=0;i<selected_local;++i) selected_rows[static_cast<std::size_t>(i)]=selected[i];
+        EONSIM_PETSC(ISRestoreIndices(fine.solid_rows.get(),&selected));
+
+        // fine_data() already constructs six physical rigid-body candidates:
+        // translations [3,4,5] and rotations [16,17,18]. In a field-scaled
+        // hierarchy equilibrate() has already transformed these right modes by
+        // R_s^{-1}, which is the correct basis for A_hat_ss=L_s*A_ss*R_s.
+        // Keep the submatrix scalar: the principal IS is ragged and cannot be
+        // assigned a false uniform block size or passed to the block rigid-body helper.
+        std::vector<PetscOwner<Vec,VecDestroy>> basis;
+        constexpr PetscInt candidate_modes[]={3,4,5,16,17,18};
+        for(const PetscInt candidate_index:candidate_modes) {
+            PetscOwner<Vec,VecDestroy> mode;
+            EONSIM_PETSC(MatCreateVecs(fine.solid_matrix.get(),mode.put(),nullptr));
+            PetscInt local_size=0;
+            EONSIM_PETSC(VecGetLocalSize(mode.get(),&local_size));
+            check(comm,local_size==selected_local,
+                "structural near-nullspace vector has incompatible local ownership");
+            EONSIM_PETSC(VecSet(mode.get(),0.));
+            PetscScalar* values=nullptr;
+            EONSIM_PETSC(VecGetArray(mode.get(),&values));
+            bool valid=true;
+            for(PetscInt i=0;i<selected_local;++i) {
+                const PetscInt local_row=selected_rows[static_cast<std::size_t>(i)]-begin;
+                if(local_row<0||local_row>=static_cast<PetscInt>(fine.data.candidates.size())) {
+                    valid=false;
+                    continue;
+                }
+                const double value=fine.data.candidates[static_cast<std::size_t>(local_row)][candidate_index];
+                valid=valid&&std::isfinite(value);
+                values[i]=value;
+            }
+            EONSIM_PETSC(VecRestoreArray(mode.get(),&values));
+            check(comm,valid,"structural near-nullspace row is outside the fine semantic layout");
+
+            PetscReal original_norm=0.;
+            EONSIM_PETSC(VecNorm(mode.get(),NORM_2,&original_norm));
+            check(comm,std::isfinite(original_norm),"nonfinite structural rigid-body candidate");
+            if(original_norm==0.) continue;
+
+            // Two-pass distributed modified Gram-Schmidt removes modes made
+            // dependent by ragged components, constraints, or degenerate geometry.
+            for(int pass=0;pass<2;++pass) for(const auto& q:basis) {
+                PetscScalar coefficient=0.;
+                EONSIM_PETSC(VecDot(q.get(),mode.get(),&coefficient));
+                EONSIM_PETSC(VecAXPY(mode.get(),-coefficient,q.get()));
+            }
+            PetscReal norm=0.;
+            EONSIM_PETSC(VecNorm(mode.get(),NORM_2,&norm));
+            check(comm,std::isfinite(norm),"nonfinite orthogonalized structural rigid-body candidate");
+            if(norm<=256.*std::numeric_limits<double>::epsilon()*original_norm) continue;
+            EONSIM_PETSC(VecScale(mode.get(),1./norm));
+            basis.push_back(std::move(mode));
+        }
+
+        fine.solid_near_null_modes=0;
+        stats.solid_near_null_modes=0;
+        if(basis.empty()) {
+            EONSIM_PETSC(MatSetNearNullSpace(fine.solid_matrix.get(),nullptr));
+            return;
+        }
+
+        bool orthonormal=true;
+        for(std::size_t i=0;i<basis.size();++i) {
+            PetscReal norm=0.;
+            EONSIM_PETSC(VecNorm(basis[i].get(),NORM_2,&norm));
+            orthonormal=orthonormal&&std::isfinite(norm)&&std::abs(norm-1.)<=1e-12;
+            for(std::size_t j=0;j<i;++j) {
+                PetscScalar product=0.;
+                EONSIM_PETSC(VecDot(basis[i].get(),basis[j].get(),&product));
+                orthonormal=orthonormal&&std::isfinite(PetscRealPart(product))&&
+                    std::abs(PetscRealPart(product))<=1e-12;
+            }
+        }
+        check(comm,orthonormal,"structural near-nullspace basis is not globally orthonormal");
+
+        std::vector<Vec> vectors;
+        vectors.reserve(basis.size());
+        for(const auto& mode:basis) vectors.push_back(mode.get());
+        PetscOwner<MatNullSpace,MatNullSpaceDestroy> near_nullspace;
+        EONSIM_PETSC(MatNullSpaceCreate(comm,PETSC_FALSE,static_cast<PetscInt>(vectors.size()),
+            vectors.data(),near_nullspace.put()));
+        // This is a near-nullspace for GAMG, not an assertion that the dynamic,
+        // constrained structural tangent has an exact rigid-body nullspace.
+        EONSIM_PETSC(MatSetNearNullSpace(fine.solid_matrix.get(),near_nullspace.get()));
+
+        MatNullSpace attached=nullptr;
+        EONSIM_PETSC(MatGetNearNullSpace(fine.solid_matrix.get(),&attached));
+        PetscInt attached_modes=0;
+        if(attached) EONSIM_PETSC(MatNullSpaceGetVecs(attached,nullptr,&attached_modes,nullptr));
+        check(comm,attached!=nullptr&&attached_modes==static_cast<PetscInt>(vectors.size()),
+            "PETSc did not retain the complete structural near-nullspace basis");
+        fine.solid_near_null_modes=attached_modes;
+        stats.solid_near_null_modes=attached_modes;
+    }
     void setup_solid_return() {
         auto& fine=levels.front();
+        fine.solid_near_null_modes=0;
+        stats.solid_near_null_modes=0;
         if(!fine.solid_rows.get()) {
             PetscInt begin=0,end=0;
             EONSIM_PETSC(MatGetOwnershipRange(fine.matrix.get(),&begin,&end));
@@ -1572,8 +1681,8 @@ struct Hierarchy {
             PC pc=nullptr;
             EONSIM_PETSC(KSPGetPC(fine.solid_solver.get(),&pc));
             if(configuration.solid_iterative) {
-                // Component constraints leave a ragged principal IS. Use its scalar
-                // AIJ graph without declaring a uniform block size or rigid modes.
+                // Component constraints leave a ragged principal IS. Keep its scalar
+                // AIJ graph; an optional semantic near-nullspace is attached below.
                 // Independent left/right scaling need not preserve symmetry.
                 KSP inner=fine.solid_solver.get();
                 EONSIM_PETSC(KSPSetType(inner,KSPGMRES));
@@ -1591,14 +1700,17 @@ struct Hierarchy {
             EONSIM_PETSC(MatCreateVecs(fine.solid_matrix.get(),fine.solid_delta.put(),nullptr));
         }
         EONSIM_PETSC(KSPSetOperators(fine.solid_solver.get(),fine.solid_matrix.get(),fine.solid_matrix.get()));
+        if(configuration.solid_iterative&&configuration.solid_near_nullspace)
+            attach_solid_near_nullspace(fine);
+        else EONSIM_PETSC(MatSetNearNullSpace(fine.solid_matrix.get(),nullptr));
         EONSIM_PETSC(profile_fsi_operation(fine.solid_setup_event,[&]{return KSPSetUp(fine.solid_solver.get());}));
         MatInfo info{};
         EONSIM_PETSC(MatGetInfo(fine.solid_matrix.get(),MAT_GLOBAL_SUM,&info));
         if(configuration.solid_iterative) {
             PetscReal rtol=0.;
             EONSIM_PETSC(KSPGetTolerances(fine.solid_solver.get(),&rtol,nullptr,nullptr,nullptr));
-            EONSIM_PETSC(PetscPrintf(comm,"mg_solid_block rows=%" PetscInt_FMT " nnz=%.0f solver=gmres_gamg rtol=%.17g\n",
-                rows,info.nz_used,double(rtol)));
+            EONSIM_PETSC(PetscPrintf(comm,"mg_solid_block rows=%" PetscInt_FMT " nnz=%.0f solver=gmres_gamg rtol=%.17g near_null_modes=%" PetscInt_FMT "\n",
+                rows,info.nz_used,double(rtol),fine.solid_near_null_modes));
         } else {
             EONSIM_PETSC(PetscPrintf(comm,"mg_solid_block rows=%" PetscInt_FMT " nnz=%.0f solver=mumps\n",rows,info.nz_used));
         }
