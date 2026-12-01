@@ -16,6 +16,7 @@ def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument('capture', type=Path)
     cli.add_argument('--solid-rtol',type=float,help='predeclared GMRES relative tolerance on the structure subproblem')
+    cli.add_argument('--solid-near-nullspace',action='store_true',help='require the semantic structural near-nullspace arm')
     cli.add_argument('--solver', choices=('mumps','gmres_gamg'), required=True)
     cli.add_argument('--build-receipt', type=Path, required=True)
     args = cli.parse_args()
@@ -35,6 +36,15 @@ def main():
     command = cap['command']
     solver_flag = '-rcr_bulk_monolithic_mg_solid_iterative'
     solver_enabled = solver_flag in command and command[command.index(solver_flag)+1]=='true'
+    near_flag = '-rcr_bulk_monolithic_mg_solid_near_nullspace'
+    near_enabled = near_flag in command and command[command.index(near_flag)+1]=='true'
+    if (args.solid_near_nullspace and args.solver!='gmres_gamg') or near_enabled!=args.solid_near_nullspace or \
+            command.count(near_flag)!=int(near_enabled) or cap.get('solid_near_nullspace',False)!=args.solid_near_nullspace:
+        raise ValueError('Requested and captured structural near-nullspace settings differ')
+    if args.solver=='gmres_gamg':
+        modes=[int(b.get('near_null_modes','0')) for b in cap['solid_blocks']]
+        if (any(n<=0 for n in modes) if args.solid_near_nullspace else any(n!=0 for n in modes)):
+            raise ValueError('Measured structural near-nullspace mode count differs from the declared arm')
     if (not cap['solid_blocks'] or any(b['solver']!=args.solver for b in cap['solid_blocks']) or
             solver_enabled!=(args.solver=='gmres_gamg') or command.count(solver_flag)!=int(solver_enabled) or
             command[:len(launcher)]!=launcher or Path(command[8])!=snapshot or Path(command[9])!=original_partition or
@@ -91,6 +101,8 @@ def main():
         raise ValueError('Physical solve-entry norm requires actual uniform structure row scaling')
     receipt = dict(case=case,solver=args.solver,job=cap['job'],source=cap['compiled_source'],driver_commit=cap['source'],
                    capture_sha256=sha(capfile),binary=cap['binary'],build_receipt=cap['build_receipt'],
+                   solid_near_nullspace=args.solid_near_nullspace,
+                   solid_near_null_modes=cap.get('solid_near_null_modes',[]),
                    input_hashes=cap['inputs'],protocol=cap['policy'],outer=outer,original=result,
                    rhs_norm=rhs,limit=limit,physical_fields_sha256=sha(fields),scaled_subblock=cap['solid_defect'],
                    inner_valid=inner_valid,measured_inner_relative=rnorm/bnorm if bnorm else None,
