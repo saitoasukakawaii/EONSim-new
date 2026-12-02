@@ -219,10 +219,14 @@ SolidElement solid_element(const Tet4Geometry& g,const SolidParameters& p,
     }
     HyperelasticResponse material;
     if(p.law!=SolidLaw::linear) {
-        Space3::Tensor<double> F;
-        for(int i=0;i<Space3::dimension;++i) for(int j=0;j<Space3::dimension;++j) F[Space3::index(i,j)]=grad[i][j]+(i==j?1:0);
-        material=p.law==SolidLaw::nhk_m94?nhk_m94(F,p.young,p.poisson,compute_tangent):
-            neo_hookean(F,p.young,p.poisson,compute_tangent);
+        Space3::Tensor<double> gradient;
+        for(int i=0;i<Space3::dimension;++i) for(int j=0;j<Space3::dimension;++j)
+            gradient[Space3::index(i,j)]=grad[i][j];
+        if(p.law==SolidLaw::nhk_m94) material=nhk_m94_from_displacement_gradient(gradient,p.young,p.poisson,compute_tangent);
+        else {
+            for(int i=0;i<Space3::dimension;++i) gradient[Space3::index(i,i)]+=1;
+            material=neo_hookean(gradient,p.young,p.poisson,compute_tangent);
+        }
         e.strain_energy=g.volume*material.energy;
         for(int i=0;i<Space3::dimension;++i) for(int j=0;j<Space3::dimension;++j) stress[i][j]=material.first_piola[Space3::index(i,j)];
     }

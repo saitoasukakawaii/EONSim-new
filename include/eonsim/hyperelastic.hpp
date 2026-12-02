@@ -23,4 +23,9 @@ HyperelasticResponse neo_hookean(const Space3::Tensor<double>& F,double young,do
  * + kappa*(J-1-ln(J)). Stress, tangent, and Jacobian follow the conventions above.
  */
 HyperelasticResponse nhk_m94(const Space3::Tensor<double>& F,double young,double poisson,bool compute_tangent=true);
+/** Evaluate the same law directly from H=grad(d), retaining strains below the
+ * unit-roundoff scale of F=I+H. Its tangent is dP/dH=dP/dF.
+ */
+HyperelasticResponse nhk_m94_from_displacement_gradient(const Space3::Tensor<double>& H,double young,
+    double poisson,bool compute_tangent=true);
 }

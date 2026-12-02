@@ -91,5 +91,14 @@ int main() {
        std::abs(material.cauchy[1]-mu*shear)>1e-8 ||
        std::abs(material.cauchy[0]+material.cauchy[4]+material.cauchy[8])>1e-8)
         throw std::runtime_error("nHK isochoric shear response mismatch");
+    // In a reference Tet4, grad(d) can be well resolved even when 1+grad(d) rounds to 1.
+    constexpr double epsilon=1e-18,lambda=bulk-2*mu/3,uniaxial=lambda+2*mu;
+    for(double strain:{epsilon,-epsilon}) {
+        const auto tiny=nhk_m94_from_displacement_gradient({strain,0,0,0,0,0,0,0,0},young,poisson);
+        if(std::abs(tiny.first_piola[0]/(uniaxial*strain)-1)>1e-14 ||
+           std::abs(tiny.first_piola[4]/(lambda*strain)-1)>1e-14 ||
+           std::abs(tiny.energy/(.5*uniaxial*strain*strain)-1)>1e-14)
+            throw std::runtime_error("nHK/M94 lost a resolved small strain");
+    }
     std::cout << "Neo-Hookean and nHK/M94 energy, stress, tangents and traction mapping passed\n";
 }
