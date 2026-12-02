@@ -148,3 +148,10 @@ using the policy there. Job 707 was a single pilot per layout in one allocation.
 ## 同一个 128 核分配的两种路径
 
 766 原件在 `cross-route-c20.hG1B0LYJ/job-766`，[正式汇总](c20-cross-766/run-status.json) SHA-256 为 `880493aa17230eceab104bd3da2fcdd88c923bd102ca2519a069a0c274495ceb`。767 独立复算目录为 `cross-route-c20.hG1B0LYJ/postflight-766-dp77_98s`，[复算收据](c20-cross-766/independent-result.json) SHA-256 为 `bddb67d72bf2e99c1b7783135c1a22635de79e4d621a854f69cf94c30932b0ae`。同目录保存共同分区及求解器计划、四个全场配对、独占分配与输入文件校验值。[Slurm 终态](c20-cross-766/slurm-terminal.psv)
+
+
+## B416 同网格四档强扩展
+
+769 原始目录为 `b416-startup-scaling-ldd-retry-768-20261202T043842Z-0x52NF/job-769-GCn8K4`。[各臂汇总](b416-strong-scaling-769/summary.json) SHA-256 为 `970f8813032798abd186480e4f1f82e38a9b138eb5c07056ed4a65b7828516f5`，[原始 manifest](b416-strong-scaling-769/raw.sha256) 为 `5b234af524bfb12e6c6c8efd3381c55ef18e1d130c753dee87d856a81c1e4b3b`，[精简时钟](b416-strong-scaling-769/profile-overview.json) 为 `41ab8a0ffbb45e36cccdfb873a811a2e8512c83b421d851aa5ae3b2cf5a92a9b`。逐档保存首 RHS、实际子解、PETSc 事件、绑核、物理参考与输入版本。768 的启动退出记录与恢复后的同一库映射检查保留在同一目录。[Slurm 终态](b416-strong-scaling-769/slurm-terminal.psv)
+
+769 独立复审位于同阶段的 `independent-769-nWR8fOxP`。[复审工件](b416-strong-scaling-769/independent-checked.json) SHA-256 为 `3254ee5ea013eaeab3b63d06c8c766a2bdfc0af3bff41bdfb63d4a8e74353136`。复审报告含 2,836 个验证文件、66 个引用及原始计时的复算范围。

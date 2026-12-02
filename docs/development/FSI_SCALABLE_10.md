@@ -13,3 +13,6 @@
 模型分工由调度工具记录。生产修改和判据审计选用高推理强度的 `gpt-6.2-astra`。服务器回放、Release 构建、回归及收据采集选用 `gpt-6.2-sol`。主协调负责独立核对 Git 对象、关键收据及判据。
 
 [源码审计](FSI_SCALABLE_10_CODE_AUDIT.md) · [性能](FSI_SCALABLE_10_PERFORMANCE.md) · [验证](FSI_SCALABLE_10_VALIDATION.md) · [证据目录](../research/data/fsi-scalable-10/README.md)
+
+
+固定网格的单节点强扩展覆盖 B416 与 C409 的 16、32、64、128 ranks。B416 的 32 与 64 rank 四步启动分别为 17.37 s 与 17.30 s，C409 的 128 rank 对应 3.43 倍四步加速。固定布局的空间检查使用启动探点，稳定周期的时间步比较另在同一 A 网格完成。[强扩展](FSI_SCALABLE_10_PERFORMANCE.md) · [网格与时间验证](FSI_SCALABLE_10_VALIDATION.md)

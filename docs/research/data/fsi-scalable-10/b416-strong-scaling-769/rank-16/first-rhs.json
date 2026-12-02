@@ -1,0 +1,18 @@
+{
+  "raw_rhs_sha256": "dc80e40025b2d9a42fe41100ec8465b35e22cf1f60e70d49887ebde69f5ceac8",
+  "raw_byte_identical": false,
+  "rows": 101085,
+  "storage_layout_matches_archive": false,
+  "canonical_comparable": true,
+  "canonical_order": "archived B416 PETSc rows via owner field/entity/kind/component",
+  "canonical_sha256": "8216aa4c47ecc2d8b9128c0fa481685c33096d251539e139189e12f01d044843",
+  "reference_l2": 5.526520927990509e-09,
+  "current_l2": 5.526520927990487e-09,
+  "difference_l2": 2.1327393030867525e-23,
+  "difference_inf": 2.274746684520826e-24,
+  "differing_entries": 971,
+  "rcr_archived_row": 101084,
+  "difference_relative_l2": 3.859099297507293e-15,
+  "logged_current_rhs_l2": 5.526520927990487e-09,
+  "stream_matches_current_first_correction": true
+}

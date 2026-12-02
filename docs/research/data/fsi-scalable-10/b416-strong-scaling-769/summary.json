@@ -1,0 +1,741 @@
+{
+  "job": "769",
+  "scope": "B416 fixed-mesh cold four-step startup",
+  "planned_ranks": [
+    16,
+    32,
+    64,
+    128
+  ],
+  "arms": [
+    {
+      "ranks": 16,
+      "allocated_cpus": 128,
+      "eligible": true,
+      "partition_prepare_s": 0.7234876742586493,
+      "process_exit": 0,
+      "T_job": 23.26010217703879,
+      "rss_peak": 2024546304,
+      "guard_error": null,
+      "rank_bindings_seen": 16,
+      "placement": {
+        "active_physical_cores": 16,
+        "cpu_list": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "socket_rank_counts": {
+          "0": 16
+        },
+        "numa_rank_counts": {
+          "0": 16
+        }
+      },
+      "first_rhs": {
+        "raw_rhs_sha256": "dc80e40025b2d9a42fe41100ec8465b35e22cf1f60e70d49887ebde69f5ceac8",
+        "raw_byte_identical": false,
+        "rows": 101085,
+        "storage_layout_matches_archive": false,
+        "canonical_comparable": true,
+        "canonical_order": "archived B416 PETSc rows via owner field/entity/kind/component",
+        "canonical_sha256": "8216aa4c47ecc2d8b9128c0fa481685c33096d251539e139189e12f01d044843",
+        "reference_l2": 5.526520927990509e-09,
+        "current_l2": 5.526520927990487e-09,
+        "difference_l2": 2.1327393030867525e-23,
+        "difference_inf": 2.274746684520826e-24,
+        "differing_entries": 971,
+        "rcr_archived_row": 101084,
+        "difference_relative_l2": 3.859099297507293e-15,
+        "logged_current_rhs_l2": 5.526520927990487e-09,
+        "stream_matches_current_first_correction": true
+      },
+      "tree": {
+        "coarse_rows": [
+          304
+        ],
+        "child_ranks": 1,
+        "structure_near_modes": 6,
+        "structure_rows": 22995,
+        "factor": "mumps",
+        "mumps_max_allocation_mb": 513,
+        "mumps_reported_allocations_mb": [
+          513,
+          513,
+          513,
+          513,
+          513,
+          513,
+          513,
+          513
+        ],
+        "step_trees": [
+          {
+            "step": 1,
+            "telescope": {
+              "observed_ranks": 16,
+              "operator_rows": 304
+            },
+            "lu": {
+              "observed_ranks": 1,
+              "operator_rows": 304
+            }
+          },
+          {
+            "step": 2,
+            "telescope": {
+              "observed_ranks": 16,
+              "operator_rows": 304
+            },
+            "lu": {
+              "observed_ranks": 1,
+              "operator_rows": 304
+            }
+          },
+          {
+            "step": 3,
+            "telescope": {
+              "observed_ranks": 16,
+              "operator_rows": 304
+            },
+            "lu": {
+              "observed_ranks": 1,
+              "operator_rows": 304
+            }
+          },
+          {
+            "step": 4,
+            "telescope": {
+              "observed_ranks": 16,
+              "operator_rows": 304
+            },
+            "lu": {
+              "observed_ranks": 1,
+              "operator_rows": 304
+            }
+          }
+        ]
+      },
+      "accepted_steps": 4,
+      "corrections": 8,
+      "ksp_iterations": 740,
+      "max_original_fraction": 0.9831899462122473,
+      "peak_physical_gate": 2.3927303927084864e-06,
+      "stage_communication_counts": {
+        "rank_sum_messages": 45843930.0,
+        "rank_sum_message_bytes": 33181800000.0,
+        "max_rank_reductions": 344091.0
+      }
+    },
+    {
+      "ranks": 32,
+      "allocated_cpus": 128,
+      "eligible": true,
+      "partition_prepare_s": 0,
+      "process_exit": 0,
+      "T_job": 17.37034561857581,
+      "rss_peak": 2746294272,
+      "guard_error": null,
+      "rank_bindings_seen": 32,
+      "placement": {
+        "active_physical_cores": 32,
+        "cpu_list": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19,
+          20,
+          21,
+          22,
+          23,
+          24,
+          25,
+          26,
+          27,
+          28,
+          29,
+          30,
+          31
+        ],
+        "socket_rank_counts": {
+          "0": 32
+        },
+        "numa_rank_counts": {
+          "0": 32
+        }
+      },
+      "first_rhs": {
+        "raw_rhs_sha256": "15ed3c6c35f779f0909aafdcf03fd3b9be282743518649c7aab3c9dfa762277c",
+        "raw_byte_identical": true,
+        "rows": 101085,
+        "storage_layout_matches_archive": true,
+        "canonical_comparable": true,
+        "canonical_order": "archived B416 PETSc rows via owner field/entity/kind/component",
+        "canonical_sha256": "3a442ceca902340d6ce352ced6be939f5be82fbe841b9a428056ef6fff695f21",
+        "reference_l2": 5.526520927990509e-09,
+        "current_l2": 5.526520927990509e-09,
+        "difference_l2": 0.0,
+        "difference_inf": 0.0,
+        "differing_entries": 0,
+        "rcr_archived_row": 101084,
+        "difference_relative_l2": 0.0,
+        "logged_current_rhs_l2": 5.526520927990508e-09,
+        "stream_matches_current_first_correction": true
+      },
+      "tree": {
+        "coarse_rows": [
+          608
+        ],
+        "child_ranks": 1,
+        "structure_near_modes": 6,
+        "structure_rows": 22995,
+        "factor": "mumps",
+        "mumps_max_allocation_mb": 513,
+        "mumps_reported_allocations_mb": [
+          513,
+          513,
+          513,
+          513,
+          513,
+          513,
+          513,
+          513
+        ],
+        "step_trees": [
+          {
+            "step": 1,
+            "telescope": {
+              "observed_ranks": 32,
+              "operator_rows": 608
+            },
+            "lu": {
+              "observed_ranks": 1,
+              "operator_rows": 608
+            }
+          },
+          {
+            "step": 2,
+            "telescope": {
+              "observed_ranks": 32,
+              "operator_rows": 608
+            },
+            "lu": {
+              "observed_ranks": 1,
+              "operator_rows": 608
+            }
+          },
+          {
+            "step": 3,
+            "telescope": {
+              "observed_ranks": 32,
+              "operator_rows": 608
+            },
+            "lu": {
+              "observed_ranks": 1,
+              "operator_rows": 608
+            }
+          },
+          {
+            "step": 4,
+            "telescope": {
+              "observed_ranks": 32,
+              "operator_rows": 608
+            },
+            "lu": {
+              "observed_ranks": 1,
+              "operator_rows": 608
+            }
+          }
+        ]
+      },
+      "accepted_steps": 4,
+      "corrections": 8,
+      "ksp_iterations": 739,
+      "max_original_fraction": 0.9962894633813346,
+      "peak_physical_gate": 2.392789301142173e-06,
+      "stage_communication_counts": {
+        "rank_sum_messages": 107832070.0,
+        "rank_sum_message_bytes": 48387256000.0,
+        "max_rank_reductions": 299157.0
+      }
+    },
+    {
+      "ranks": 64,
+      "allocated_cpus": 128,
+      "eligible": true,
+      "partition_prepare_s": 0.8092129267752171,
+      "process_exit": 0,
+      "T_job": 17.30174375511706,
+      "rss_peak": 4122546176,
+      "guard_error": null,
+      "rank_bindings_seen": 64,
+      "placement": {
+        "active_physical_cores": 64,
+        "cpu_list": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19,
+          20,
+          21,
+          22,
+          23,
+          24,
+          25,
+          26,
+          27,
+          28,
+          29,
+          30,
+          31,
+          32,
+          33,
+          34,
+          35,
+          36,
+          37,
+          38,
+          39,
+          40,
+          41,
+          42,
+          43,
+          44,
+          45,
+          46,
+          47,
+          48,
+          49,
+          50,
+          51,
+          52,
+          53,
+          54,
+          55,
+          56,
+          57,
+          58,
+          59,
+          60,
+          61,
+          62,
+          63
+        ],
+        "socket_rank_counts": {
+          "0": 64
+        },
+        "numa_rank_counts": {
+          "0": 64
+        }
+      },
+      "first_rhs": {
+        "raw_rhs_sha256": "a3e4128a2c3074434cd774e3c314e0052d86d47cbd888e82bcc29121dc25b073",
+        "raw_byte_identical": false,
+        "rows": 101085,
+        "storage_layout_matches_archive": false,
+        "canonical_comparable": true,
+        "canonical_order": "archived B416 PETSc rows via owner field/entity/kind/component",
+        "canonical_sha256": "a77e960a0b851ad14c7c70b90970f4727b7ed48e247488af07861e6587295384",
+        "reference_l2": 5.526520927990509e-09,
+        "current_l2": 5.526520927990505e-09,
+        "difference_l2": 4.310048918617975e-24,
+        "difference_inf": 6.203854594147708e-25,
+        "differing_entries": 951,
+        "rcr_archived_row": 101084,
+        "difference_relative_l2": 7.798846642900791e-16,
+        "logged_current_rhs_l2": 5.526520927990505e-09,
+        "stream_matches_current_first_correction": true
+      },
+      "tree": {
+        "coarse_rows": [
+          1163
+        ],
+        "child_ranks": 1,
+        "structure_near_modes": 6,
+        "structure_rows": 22995,
+        "factor": "mumps",
+        "mumps_max_allocation_mb": 515,
+        "mumps_reported_allocations_mb": [
+          515,
+          515,
+          515,
+          515,
+          515,
+          515,
+          515,
+          515
+        ],
+        "step_trees": [
+          {
+            "step": 1,
+            "telescope": {
+              "observed_ranks": 64,
+              "operator_rows": 1163
+            },
+            "lu": {
+              "observed_ranks": 1,
+              "operator_rows": 1163
+            }
+          },
+          {
+            "step": 2,
+            "telescope": {
+              "observed_ranks": 64,
+              "operator_rows": 1163
+            },
+            "lu": {
+              "observed_ranks": 1,
+              "operator_rows": 1163
+            }
+          },
+          {
+            "step": 3,
+            "telescope": {
+              "observed_ranks": 64,
+              "operator_rows": 1163
+            },
+            "lu": {
+              "observed_ranks": 1,
+              "operator_rows": 1163
+            }
+          },
+          {
+            "step": 4,
+            "telescope": {
+              "observed_ranks": 64,
+              "operator_rows": 1163
+            },
+            "lu": {
+              "observed_ranks": 1,
+              "operator_rows": 1163
+            }
+          }
+        ]
+      },
+      "accepted_steps": 4,
+      "corrections": 8,
+      "ksp_iterations": 741,
+      "max_original_fraction": 0.9608611315402972,
+      "peak_physical_gate": 2.3926782344307895e-06,
+      "stage_communication_counts": {
+        "rank_sum_messages": 235311600.0,
+        "rank_sum_message_bytes": 67808520000.0,
+        "max_rank_reductions": 302576.0
+      }
+    },
+    {
+      "ranks": 128,
+      "allocated_cpus": 128,
+      "eligible": true,
+      "partition_prepare_s": 0.9308745777234435,
+      "process_exit": 0,
+      "T_job": 28.042196623049676,
+      "rss_peak": 7300886528,
+      "guard_error": null,
+      "rank_bindings_seen": 128,
+      "placement": {
+        "active_physical_cores": 128,
+        "cpu_list": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19,
+          20,
+          21,
+          22,
+          23,
+          24,
+          25,
+          26,
+          27,
+          28,
+          29,
+          30,
+          31,
+          32,
+          33,
+          34,
+          35,
+          36,
+          37,
+          38,
+          39,
+          40,
+          41,
+          42,
+          43,
+          44,
+          45,
+          46,
+          47,
+          48,
+          49,
+          50,
+          51,
+          52,
+          53,
+          54,
+          55,
+          56,
+          57,
+          58,
+          59,
+          60,
+          61,
+          62,
+          63,
+          64,
+          65,
+          66,
+          67,
+          68,
+          69,
+          70,
+          71,
+          72,
+          73,
+          74,
+          75,
+          76,
+          77,
+          78,
+          79,
+          80,
+          81,
+          82,
+          83,
+          84,
+          85,
+          86,
+          87,
+          88,
+          89,
+          90,
+          91,
+          92,
+          93,
+          94,
+          95,
+          96,
+          97,
+          98,
+          99,
+          100,
+          101,
+          102,
+          103,
+          104,
+          105,
+          106,
+          107,
+          108,
+          109,
+          110,
+          111,
+          112,
+          113,
+          114,
+          115,
+          116,
+          117,
+          118,
+          119,
+          120,
+          121,
+          122,
+          123,
+          124,
+          125,
+          126,
+          127
+        ],
+        "socket_rank_counts": {
+          "0": 64,
+          "1": 64
+        },
+        "numa_rank_counts": {
+          "0": 64,
+          "1": 64
+        }
+      },
+      "first_rhs": {
+        "raw_rhs_sha256": "37316b458fd8337ec7f1d03acf670504e4a779ea678307f81e1048f1cb88dde7",
+        "raw_byte_identical": false,
+        "rows": 101085,
+        "storage_layout_matches_archive": false,
+        "canonical_comparable": true,
+        "canonical_order": "archived B416 PETSc rows via owner field/entity/kind/component",
+        "canonical_sha256": "c8cda11998b9a953fd2ce9b1d5c6a7bf23c97c8a11167bbfd61f750ad889d69f",
+        "reference_l2": 5.526520927990509e-09,
+        "current_l2": 5.526520927990506e-09,
+        "difference_l2": 2.654343219369851e-24,
+        "difference_inf": 5.169878828456423e-25,
+        "differing_entries": 935,
+        "rcr_archived_row": 101084,
+        "difference_relative_l2": 4.802918968290225e-16,
+        "logged_current_rhs_l2": 5.526520927990506e-09,
+        "stream_matches_current_first_correction": true
+      },
+      "tree": {
+        "coarse_rows": [
+          2154
+        ],
+        "child_ranks": 1,
+        "structure_near_modes": 6,
+        "structure_rows": 22995,
+        "factor": "mumps",
+        "mumps_max_allocation_mb": 519,
+        "mumps_reported_allocations_mb": [
+          519,
+          519,
+          519,
+          519,
+          519,
+          519,
+          519,
+          519
+        ],
+        "step_trees": [
+          {
+            "step": 1,
+            "telescope": {
+              "observed_ranks": 128,
+              "operator_rows": 2154
+            },
+            "lu": {
+              "observed_ranks": 1,
+              "operator_rows": 2154
+            }
+          },
+          {
+            "step": 2,
+            "telescope": {
+              "observed_ranks": 128,
+              "operator_rows": 2154
+            },
+            "lu": {
+              "observed_ranks": 1,
+              "operator_rows": 2154
+            }
+          },
+          {
+            "step": 3,
+            "telescope": {
+              "observed_ranks": 128,
+              "operator_rows": 2154
+            },
+            "lu": {
+              "observed_ranks": 1,
+              "operator_rows": 2154
+            }
+          },
+          {
+            "step": 4,
+            "telescope": {
+              "observed_ranks": 128,
+              "operator_rows": 2154
+            },
+            "lu": {
+              "observed_ranks": 1,
+              "operator_rows": 2154
+            }
+          }
+        ]
+      },
+      "accepted_steps": 4,
+      "corrections": 8,
+      "ksp_iterations": 727,
+      "max_original_fraction": 0.982647628759716,
+      "peak_physical_gate": 2.3924655601081923e-06,
+      "stage_communication_counts": {
+        "rank_sum_messages": 448205210.0,
+        "rank_sum_message_bytes": 89546920000.0,
+        "max_rank_reductions": 297926.0
+      }
+    }
+  ],
+  "scaling": {
+    "16": {
+      "T_job": 23.26010217703879,
+      "T32_over_Tp": 0.7467871588166517,
+      "efficiency_relative_32": 1.4935743176333034
+    },
+    "32": {
+      "T_job": 17.37034561857581,
+      "T32_over_Tp": 1.0,
+      "efficiency_relative_32": 1.0
+    },
+    "64": {
+      "T_job": 17.30174375511706,
+      "T32_over_Tp": 1.0039650259782897,
+      "efficiency_relative_32": 0.5019825129891449
+    },
+    "128": {
+      "T_job": 28.042196623049676,
+      "T32_over_Tp": 0.6194359825684274,
+      "efficiency_relative_32": 0.15485899564210684
+    }
+  },
+  "eligible_windows": 4
+}

@@ -1,0 +1,710 @@
+{
+  "active": 64,
+  "allocated": 128,
+  "ranks": {
+    "62": {
+      "cpu": 62,
+      "core": 62,
+      "socket": 0,
+      "numa": 0,
+      "openmpi_socket_core_hwthread": [
+        0,
+        62,
+        0
+      ]
+    },
+    "58": {
+      "cpu": 58,
+      "core": 58,
+      "socket": 0,
+      "numa": 0,
+      "openmpi_socket_core_hwthread": [
+        0,
+        58,
+        0
+      ]
+    },
+    "54": {
+      "cpu": 54,
+      "core": 54,
+      "socket": 0,
+      "numa": 0,
+      "openmpi_socket_core_hwthread": [
+        0,
+        54,
+        0
+      ]
+    },
+    "50": {
+      "cpu": 50,
+      "core": 50,
+      "socket": 0,
+      "numa": 0,
+      "openmpi_socket_core_hwthread": [
+        0,
+        50,
+        0
+      ]
+    },
+    "46": {
+      "cpu": 46,
+      "core": 46,
+      "socket": 0,
+      "numa": 0,
+      "openmpi_socket_core_hwthread": [
+        0,
+        46,
+        0
+      ]
+    },
+    "42": {
+      "cpu": 42,
+      "core": 42,
+      "socket": 0,
+      "numa": 0,
+      "openmpi_socket_core_hwthread": [
+        0,
+        42,
+        0
+      ]
+    },
+    "38": {
+      "cpu": 38,
+      "core": 38,
+      "socket": 0,
+      "numa": 0,
+      "openmpi_socket_core_hwthread": [
+        0,
+        38,
+        0
+      ]
+    },
+    "34": {
+      "cpu": 34,
+      "core": 34,
+      "socket": 0,
+      "numa": 0,
+      "openmpi_socket_core_hwthread": [
+        0,
+        34,
+        0
+      ]
+    },
+    "30": {
+      "cpu": 30,
+      "core": 30,
+      "socket": 0,
+      "numa": 0,
+      "openmpi_socket_core_hwthread": [
+        0,
+        30,
+        0
+      ]
+    },
+    "26": {
+      "cpu": 26,
+      "core": 26,
+      "socket": 0,
+      "numa": 0,
+      "openmpi_socket_core_hwthread": [
+        0,
+        26,
+        0
+      ]
+    },
+    "22": {
+      "cpu": 22,
+      "core": 22,
+      "socket": 0,
+      "numa": 0,
+      "openmpi_socket_core_hwthread": [
+        0,
+        22,
+        0
+      ]
+    },
+    "18": {
+      "cpu": 18,
+      "core": 18,
+      "socket": 0,
+      "numa": 0,
+      "openmpi_socket_core_hwthread": [
+        0,
+        18,
+        0
+      ]
+    },
+    "14": {
+      "cpu": 14,
+      "core": 14,
+      "socket": 0,
+      "numa": 0,
+      "openmpi_socket_core_hwthread": [
+        0,
+        14,
+        0
+      ]
+    },
+    "10": {
+      "cpu": 10,
+      "core": 10,
+      "socket": 0,
+      "numa": 0,
+      "openmpi_socket_core_hwthread": [
+        0,
+        10,
+        0
+      ]
+    },
+    "6": {
+      "cpu": 6,
+      "core": 6,
+      "socket": 0,
+      "numa": 0,
+      "openmpi_socket_core_hwthread": [
+        0,
+        6,
+        0
+      ]
+    },
+    "2": {
+      "cpu": 2,
+      "core": 2,
+      "socket": 0,
+      "numa": 0,
+      "openmpi_socket_core_hwthread": [
+        0,
+        2,
+        0
+      ]
+    },
+    "61": {
+      "cpu": 61,
+      "core": 61,
+      "socket": 0,
+      "numa": 0,
+      "openmpi_socket_core_hwthread": [
+        0,
+        61,
+        0
+      ]
+    },
+    "57": {
+      "cpu": 57,
+      "core": 57,
+      "socket": 0,
+      "numa": 0,
+      "openmpi_socket_core_hwthread": [
+        0,
+        57,
+        0
+      ]
+    },
+    "53": {
+      "cpu": 53,
+      "core": 53,
+      "socket": 0,
+      "numa": 0,
+      "openmpi_socket_core_hwthread": [
+        0,
+        53,
+        0
+      ]
+    },
+    "49": {
+      "cpu": 49,
+      "core": 49,
+      "socket": 0,
+      "numa": 0,
+      "openmpi_socket_core_hwthread": [
+        0,
+        49,
+        0
+      ]
+    },
+    "45": {
+      "cpu": 45,
+      "core": 45,
+      "socket": 0,
+      "numa": 0,
+      "openmpi_socket_core_hwthread": [
+        0,
+        45,
+        0
+      ]
+    },
+    "41": {
+      "cpu": 41,
+      "core": 41,
+      "socket": 0,
+      "numa": 0,
+      "openmpi_socket_core_hwthread": [
+        0,
+        41,
+        0
+      ]
+    },
+    "37": {
+      "cpu": 37,
+      "core": 37,
+      "socket": 0,
+      "numa": 0,
+      "openmpi_socket_core_hwthread": [
+        0,
+        37,
+        0
+      ]
+    },
+    "33": {
+      "cpu": 33,
+      "core": 33,
+      "socket": 0,
+      "numa": 0,
+      "openmpi_socket_core_hwthread": [
+        0,
+        33,
+        0
+      ]
+    },
+    "29": {
+      "cpu": 29,
+      "core": 29,
+      "socket": 0,
+      "numa": 0,
+      "openmpi_socket_core_hwthread": [
+        0,
+        29,
+        0
+      ]
+    },
+    "25": {
+      "cpu": 25,
+      "core": 25,
+      "socket": 0,
+      "numa": 0,
+      "openmpi_socket_core_hwthread": [
+        0,
+        25,
+        0
+      ]
+    },
+    "21": {
+      "cpu": 21,
+      "core": 21,
+      "socket": 0,
+      "numa": 0,
+      "openmpi_socket_core_hwthread": [
+        0,
+        21,
+        0
+      ]
+    },
+    "17": {
+      "cpu": 17,
+      "core": 17,
+      "socket": 0,
+      "numa": 0,
+      "openmpi_socket_core_hwthread": [
+        0,
+        17,
+        0
+      ]
+    },
+    "13": {
+      "cpu": 13,
+      "core": 13,
+      "socket": 0,
+      "numa": 0,
+      "openmpi_socket_core_hwthread": [
+        0,
+        13,
+        0
+      ]
+    },
+    "9": {
+      "cpu": 9,
+      "core": 9,
+      "socket": 0,
+      "numa": 0,
+      "openmpi_socket_core_hwthread": [
+        0,
+        9,
+        0
+      ]
+    },
+    "5": {
+      "cpu": 5,
+      "core": 5,
+      "socket": 0,
+      "numa": 0,
+      "openmpi_socket_core_hwthread": [
+        0,
+        5,
+        0
+      ]
+    },
+    "1": {
+      "cpu": 1,
+      "core": 1,
+      "socket": 0,
+      "numa": 0,
+      "openmpi_socket_core_hwthread": [
+        0,
+        1,
+        0
+      ]
+    },
+    "60": {
+      "cpu": 60,
+      "core": 60,
+      "socket": 0,
+      "numa": 0,
+      "openmpi_socket_core_hwthread": [
+        0,
+        60,
+        0
+      ]
+    },
+    "56": {
+      "cpu": 56,
+      "core": 56,
+      "socket": 0,
+      "numa": 0,
+      "openmpi_socket_core_hwthread": [
+        0,
+        56,
+        0
+      ]
+    },
+    "52": {
+      "cpu": 52,
+      "core": 52,
+      "socket": 0,
+      "numa": 0,
+      "openmpi_socket_core_hwthread": [
+        0,
+        52,
+        0
+      ]
+    },
+    "48": {
+      "cpu": 48,
+      "core": 48,
+      "socket": 0,
+      "numa": 0,
+      "openmpi_socket_core_hwthread": [
+        0,
+        48,
+        0
+      ]
+    },
+    "44": {
+      "cpu": 44,
+      "core": 44,
+      "socket": 0,
+      "numa": 0,
+      "openmpi_socket_core_hwthread": [
+        0,
+        44,
+        0
+      ]
+    },
+    "40": {
+      "cpu": 40,
+      "core": 40,
+      "socket": 0,
+      "numa": 0,
+      "openmpi_socket_core_hwthread": [
+        0,
+        40,
+        0
+      ]
+    },
+    "36": {
+      "cpu": 36,
+      "core": 36,
+      "socket": 0,
+      "numa": 0,
+      "openmpi_socket_core_hwthread": [
+        0,
+        36,
+        0
+      ]
+    },
+    "32": {
+      "cpu": 32,
+      "core": 32,
+      "socket": 0,
+      "numa": 0,
+      "openmpi_socket_core_hwthread": [
+        0,
+        32,
+        0
+      ]
+    },
+    "28": {
+      "cpu": 28,
+      "core": 28,
+      "socket": 0,
+      "numa": 0,
+      "openmpi_socket_core_hwthread": [
+        0,
+        28,
+        0
+      ]
+    },
+    "24": {
+      "cpu": 24,
+      "core": 24,
+      "socket": 0,
+      "numa": 0,
+      "openmpi_socket_core_hwthread": [
+        0,
+        24,
+        0
+      ]
+    },
+    "20": {
+      "cpu": 20,
+      "core": 20,
+      "socket": 0,
+      "numa": 0,
+      "openmpi_socket_core_hwthread": [
+        0,
+        20,
+        0
+      ]
+    },
+    "16": {
+      "cpu": 16,
+      "core": 16,
+      "socket": 0,
+      "numa": 0,
+      "openmpi_socket_core_hwthread": [
+        0,
+        16,
+        0
+      ]
+    },
+    "12": {
+      "cpu": 12,
+      "core": 12,
+      "socket": 0,
+      "numa": 0,
+      "openmpi_socket_core_hwthread": [
+        0,
+        12,
+        0
+      ]
+    },
+    "8": {
+      "cpu": 8,
+      "core": 8,
+      "socket": 0,
+      "numa": 0,
+      "openmpi_socket_core_hwthread": [
+        0,
+        8,
+        0
+      ]
+    },
+    "4": {
+      "cpu": 4,
+      "core": 4,
+      "socket": 0,
+      "numa": 0,
+      "openmpi_socket_core_hwthread": [
+        0,
+        4,
+        0
+      ]
+    },
+    "0": {
+      "cpu": 0,
+      "core": 0,
+      "socket": 0,
+      "numa": 0,
+      "openmpi_socket_core_hwthread": [
+        0,
+        0,
+        0
+      ]
+    },
+    "63": {
+      "cpu": 63,
+      "core": 63,
+      "socket": 0,
+      "numa": 0,
+      "openmpi_socket_core_hwthread": [
+        0,
+        63,
+        0
+      ]
+    },
+    "59": {
+      "cpu": 59,
+      "core": 59,
+      "socket": 0,
+      "numa": 0,
+      "openmpi_socket_core_hwthread": [
+        0,
+        59,
+        0
+      ]
+    },
+    "55": {
+      "cpu": 55,
+      "core": 55,
+      "socket": 0,
+      "numa": 0,
+      "openmpi_socket_core_hwthread": [
+        0,
+        55,
+        0
+      ]
+    },
+    "51": {
+      "cpu": 51,
+      "core": 51,
+      "socket": 0,
+      "numa": 0,
+      "openmpi_socket_core_hwthread": [
+        0,
+        51,
+        0
+      ]
+    },
+    "47": {
+      "cpu": 47,
+      "core": 47,
+      "socket": 0,
+      "numa": 0,
+      "openmpi_socket_core_hwthread": [
+        0,
+        47,
+        0
+      ]
+    },
+    "43": {
+      "cpu": 43,
+      "core": 43,
+      "socket": 0,
+      "numa": 0,
+      "openmpi_socket_core_hwthread": [
+        0,
+        43,
+        0
+      ]
+    },
+    "39": {
+      "cpu": 39,
+      "core": 39,
+      "socket": 0,
+      "numa": 0,
+      "openmpi_socket_core_hwthread": [
+        0,
+        39,
+        0
+      ]
+    },
+    "35": {
+      "cpu": 35,
+      "core": 35,
+      "socket": 0,
+      "numa": 0,
+      "openmpi_socket_core_hwthread": [
+        0,
+        35,
+        0
+      ]
+    },
+    "31": {
+      "cpu": 31,
+      "core": 31,
+      "socket": 0,
+      "numa": 0,
+      "openmpi_socket_core_hwthread": [
+        0,
+        31,
+        0
+      ]
+    },
+    "27": {
+      "cpu": 27,
+      "core": 27,
+      "socket": 0,
+      "numa": 0,
+      "openmpi_socket_core_hwthread": [
+        0,
+        27,
+        0
+      ]
+    },
+    "23": {
+      "cpu": 23,
+      "core": 23,
+      "socket": 0,
+      "numa": 0,
+      "openmpi_socket_core_hwthread": [
+        0,
+        23,
+        0
+      ]
+    },
+    "19": {
+      "cpu": 19,
+      "core": 19,
+      "socket": 0,
+      "numa": 0,
+      "openmpi_socket_core_hwthread": [
+        0,
+        19,
+        0
+      ]
+    },
+    "15": {
+      "cpu": 15,
+      "core": 15,
+      "socket": 0,
+      "numa": 0,
+      "openmpi_socket_core_hwthread": [
+        0,
+        15,
+        0
+      ]
+    },
+    "11": {
+      "cpu": 11,
+      "core": 11,
+      "socket": 0,
+      "numa": 0,
+      "openmpi_socket_core_hwthread": [
+        0,
+        11,
+        0
+      ]
+    },
+    "7": {
+      "cpu": 7,
+      "core": 7,
+      "socket": 0,
+      "numa": 0,
+      "openmpi_socket_core_hwthread": [
+        0,
+        7,
+        0
+      ]
+    },
+    "3": {
+      "cpu": 3,
+      "core": 3,
+      "socket": 0,
+      "numa": 0,
+      "openmpi_socket_core_hwthread": [
+        0,
+        3,
+        0
+      ]
+    }
+  }
+}

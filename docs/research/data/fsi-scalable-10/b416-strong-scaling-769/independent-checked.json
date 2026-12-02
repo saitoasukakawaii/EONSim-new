@@ -1,0 +1,278 @@
+{
+  "status": "independently_checked_four_eligible_startup_windows",
+  "source": "/home/shuoxing/workspace/fsi-scalable-10-runs/b416-startup-scaling-ldd-retry-768-20261202T043842Z-0x52NF/job-769-GCn8K4",
+  "terminal": "769|COMPLETED|0:0|2026-12-02T12:40:10|2026-12-02T12:42:00|128|node01",
+  "slurm_overlapping_allocations": [
+    "769|COMPLETED|2026-12-02T12:40:10|2026-12-02T12:42:00|128|node01"
+  ],
+  "source_summary": {
+    "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/b416-startup-scaling-ldd-retry-768-20261202T043842Z-0x52NF/job-769-GCn8K4/summary.json",
+    "sha256": "970f8813032798abd186480e4f1f82e38a9b138eb5c07056ed4a65b7828516f5"
+  },
+  "stage_manifest": {
+    "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/b416-startup-scaling-ldd-retry-768-20261202T043842Z-0x52NF/manifest.sha256",
+    "sha256": "a3b42344418a8e059e494885a086e5cc0577e57af904fed275ab9a608034c2f6"
+  },
+  "raw_manifest": {
+    "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/b416-startup-scaling-ldd-retry-768-20261202T043842Z-0x52NF/job-769-GCn8K4/raw.sha256",
+    "sha256": "5b234af524bfb12e6c6c8efd3381c55ef18e1d130c753dee87d856a81c1e4b3b"
+  },
+  "regular_files": 2836,
+  "links": 66,
+  "audit_script": {
+    "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/b416-startup-scaling-ldd-retry-768-20261202T043842Z-0x52NF/independent-769-nWR8fOxP/review.py",
+    "sha256": "756e4160faa2513f7c6fbe06d4ea2bac28293f5c54ca9afbc1655aeee3582aa1"
+  },
+  "original_RHS_sha256": "15ed3c6c35f779f0909aafdcf03fd3b9be282743518649c7aab3c9dfa762277c",
+  "ELF_sha256": "3d8afa27561bbb051e720d1866ce118938b01e655ac0c579e24ce18d57e7d5ce",
+  "LU608": {
+    "path": "/home/shuoxing/workspace/fsi-scalable-06-final/B20-pair-608/lu/window.json",
+    "sha256": "1bcceada1d7f3ac2dd62e6aec0b7b2ecf97a6a62692f3239f5809463d7747fe4"
+  },
+  "coverage": {
+    "steps": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "saved_step": 4,
+    "fields": 11,
+    "history_columns": 49,
+    "pressure_faces": true,
+    "physical_gates": 7,
+    "cold_runs_per_layout": 1
+  },
+  "scope": "Per-correction native FP64 reports, canonical first RHS, independent 608 field replay. No per-correction A,x archives available for separate matrix-vector recomputation. Inclusive instrumented cold four-step timings.",
+  "arms": [
+    {
+      "ranks": 16,
+      "T_job": 23.26010217703879,
+      "rss_peak_bytes": 2024546304,
+      "cpu_range": [
+        0,
+        15
+      ],
+      "numa": {
+        "0": 16
+      },
+      "iterations": 740,
+      "corrections": 8,
+      "KSP_reasons": [
+        2
+      ],
+      "SNES_reasons": [
+        2
+      ],
+      "max_original_fraction": 0.9831899462122473,
+      "max_wide_fraction": 0.9831899452260223,
+      "coarse_rows": [
+        304
+      ],
+      "mumps_mb": 513,
+      "first_rhs": {
+        "raw_sha256": "dc80e40025b2d9a42fe41100ec8465b35e22cf1f60e70d49887ebde69f5ceac8",
+        "canonical_payload_sha256": "8216aa4c47ecc2d8b9128c0fa481685c33096d251539e139189e12f01d044843",
+        "bitwise_raw": false,
+        "identical_row_order": false,
+        "numerical_differences": 971,
+        "payload_bit_differences_in_entries": 971,
+        "relative_l2": 3.859099297507293e-15,
+        "maximum_absolute": 2.274746684520826e-24
+      },
+      "first_original_norm": 5.2251385412546965e-15,
+      "first_original_limit": 5.526520927990487e-15,
+      "peak_point_field": "fluid/mesh_algorithmic_acceleration",
+      "maximum_field_budget_fraction": 0.0016495060396164367,
+      "physical_gates": {
+        "circuit": 9.926167350636332e-11,
+        "inlet": 1.0547118733938987e-09,
+        "mass": 2.3927303927084864e-06,
+        "interface": 0,
+        "outlet": 7.53996420854719e-09,
+        "pressure": 3.180248286938081e-09,
+        "area": 2.172735812763549e-09
+      },
+      "cross_rank_area": {
+        "triangles": 3072,
+        "area": 0.0018846191705343058,
+        "absolute_limit": 1.3123204120723428e-15
+      },
+      "summary_row_sha256": "5e3d208c5d3af3bd50279cc0ce984b1d6efc115875b10001ef92457b592e5088",
+      "speedup_relative_32": 0.7467871588166517,
+      "efficiency_relative_32": 1.4935743176333034,
+      "mean_dofs_per_rank": 6317.8125
+    },
+    {
+      "ranks": 32,
+      "T_job": 17.37034561857581,
+      "rss_peak_bytes": 2746294272,
+      "cpu_range": [
+        0,
+        31
+      ],
+      "numa": {
+        "0": 32
+      },
+      "iterations": 739,
+      "corrections": 8,
+      "KSP_reasons": [
+        2
+      ],
+      "SNES_reasons": [
+        2
+      ],
+      "max_original_fraction": 0.9962894633813346,
+      "max_wide_fraction": 0.9962894633929187,
+      "coarse_rows": [
+        608
+      ],
+      "mumps_mb": 513,
+      "first_rhs": {
+        "raw_sha256": "15ed3c6c35f779f0909aafdcf03fd3b9be282743518649c7aab3c9dfa762277c",
+        "canonical_payload_sha256": "3a442ceca902340d6ce352ced6be939f5be82fbe841b9a428056ef6fff695f21",
+        "bitwise_raw": true,
+        "identical_row_order": true,
+        "numerical_differences": 0,
+        "payload_bit_differences_in_entries": 0,
+        "relative_l2": 0.0,
+        "maximum_absolute": 0.0
+      },
+      "first_original_norm": 5.040171812033474e-15,
+      "first_original_limit": 5.526520927990508e-15,
+      "peak_point_field": "fluid/mesh_algorithmic_acceleration",
+      "maximum_field_budget_fraction": 0.001364017836126748,
+      "physical_gates": {
+        "circuit": 7.031035206700735e-11,
+        "inlet": 3.3306690738754696e-10,
+        "mass": 2.392789301142173e-06,
+        "interface": 0,
+        "outlet": 7.771434606951289e-09,
+        "pressure": 1.757916590072739e-09,
+        "area": 1.4287060775684228e-09
+      },
+      "cross_rank_area": null,
+      "summary_row_sha256": "c0180b0a7e5b07bae59fd2d2f9de992a40d1d96acad171127f103d856ac8d835",
+      "speedup_relative_32": 1.0,
+      "efficiency_relative_32": 1.0,
+      "mean_dofs_per_rank": 3158.90625
+    },
+    {
+      "ranks": 64,
+      "T_job": 17.30174375511706,
+      "rss_peak_bytes": 4122546176,
+      "cpu_range": [
+        0,
+        63
+      ],
+      "numa": {
+        "0": 64
+      },
+      "iterations": 741,
+      "corrections": 8,
+      "KSP_reasons": [
+        2
+      ],
+      "SNES_reasons": [
+        2
+      ],
+      "max_original_fraction": 0.9608611315402972,
+      "max_wide_fraction": 0.9608604454000732,
+      "coarse_rows": [
+        1163
+      ],
+      "mumps_mb": 515,
+      "first_rhs": {
+        "raw_sha256": "a3e4128a2c3074434cd774e3c314e0052d86d47cbd888e82bcc29121dc25b073",
+        "canonical_payload_sha256": "a77e960a0b851ad14c7c70b90970f4727b7ed48e247488af07861e6587295384",
+        "bitwise_raw": false,
+        "identical_row_order": false,
+        "numerical_differences": 951,
+        "payload_bit_differences_in_entries": 951,
+        "relative_l2": 7.798846642900792e-16,
+        "maximum_absolute": 6.203854594147708e-25
+      },
+      "first_original_norm": 5.310219152350089e-15,
+      "first_original_limit": 5.526520927990504e-15,
+      "peak_point_field": "fluid/mesh_algorithmic_acceleration",
+      "maximum_field_budget_fraction": 0.0011999046725645814,
+      "physical_gates": {
+        "circuit": 7.031035206700735e-11,
+        "inlet": 3.3306690738754696e-10,
+        "mass": 2.3926782344307895e-06,
+        "interface": 0,
+        "outlet": 1.0923195681300513e-09,
+        "pressure": 1.7225071369253442e-09,
+        "area": 1.8307778467106632e-09
+      },
+      "cross_rank_area": {
+        "triangles": 3072,
+        "area": 0.0018846191705343058,
+        "absolute_limit": 1.3257114366853352e-15
+      },
+      "summary_row_sha256": "27fd30c492659e02b1e3d6e42f5aa52c0a18bc17bb3ec96b5dbfa557a9cd1f9e",
+      "speedup_relative_32": 1.0039650259782897,
+      "efficiency_relative_32": 0.5019825129891449,
+      "mean_dofs_per_rank": 1579.453125
+    },
+    {
+      "ranks": 128,
+      "T_job": 28.042196623049676,
+      "rss_peak_bytes": 7300886528,
+      "cpu_range": [
+        0,
+        127
+      ],
+      "numa": {
+        "1": 64,
+        "0": 64
+      },
+      "iterations": 727,
+      "corrections": 8,
+      "KSP_reasons": [
+        2
+      ],
+      "SNES_reasons": [
+        2
+      ],
+      "max_original_fraction": 0.982647628759716,
+      "max_wide_fraction": 0.9826476287612125,
+      "coarse_rows": [
+        2154
+      ],
+      "mumps_mb": 519,
+      "first_rhs": {
+        "raw_sha256": "37316b458fd8337ec7f1d03acf670504e4a779ea678307f81e1048f1cb88dde7",
+        "canonical_payload_sha256": "c8cda11998b9a953fd2ce9b1d5c6a7bf23c97c8a11167bbfd61f750ad889d69f",
+        "bitwise_raw": false,
+        "identical_row_order": false,
+        "numerical_differences": 935,
+        "payload_bit_differences_in_entries": 935,
+        "relative_l2": 4.802918968290225e-16,
+        "maximum_absolute": 5.169878828456423e-25
+      },
+      "first_original_norm": 5.112530232447852e-15,
+      "first_original_limit": 5.526520927990505e-15,
+      "peak_point_field": "fluid/mesh_algorithmic_acceleration",
+      "maximum_field_budget_fraction": 0.0013514305694644468,
+      "physical_gates": {
+        "circuit": 7.031035206700735e-11,
+        "inlet": 3.3306690738754696e-10,
+        "mass": 2.3924655601081923e-06,
+        "interface": 0,
+        "outlet": 1.201780897019944e-09,
+        "pressure": 2.4239998897002124e-10,
+        "area": 5.274890585646793e-10
+      },
+      "cross_rank_area": {
+        "triangles": 3072,
+        "area": 0.0018846191705343058,
+        "absolute_limit": 1.3524934859113209e-15
+      },
+      "summary_row_sha256": "612c6bfb099408f2446f32741319775cdba0d38087c4a94c2424f86ef0b8d9d8",
+      "speedup_relative_32": 0.6194359825684274,
+      "efficiency_relative_32": 0.15485899564210684,
+      "mean_dofs_per_rank": 789.7265625
+    }
+  ]
+}

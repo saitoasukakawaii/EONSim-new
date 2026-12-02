@@ -1,0 +1,14 @@
+{
+  "available_bytes": 63937032192,
+  "examples": {
+    "747_B_four_step_apparent_bytes": 41522599,
+    "700_B_twenty_step_apparent_bytes": 148922799,
+    "B416_32_partition_apparent_bytes": 7902042,
+    "B416_32_layout_apparent_bytes": 3949665
+  },
+  "per_arm_write_allowance_bytes": 1073741824,
+  "all_arms_write_allowance_bytes": 4294967296,
+  "ongoing_disk_reserve_bytes": 12884901888,
+  "memory_headroom_bytes": 34359738368,
+  "memory_trip_bytes": 36507222016
+}

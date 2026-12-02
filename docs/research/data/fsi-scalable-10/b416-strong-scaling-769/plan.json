@@ -1,0 +1,953 @@
+{
+  "source": "1304419f35ae7e60286daea567f578ffd2c1879e",
+  "tree": "5149550b15d36df764b841a1e9edbff80b393034",
+  "elf_sha256": "3d8afa27561bbb051e720d1866ce118938b01e655ac0c579e24ce18d57e7d5ce",
+  "launcher_ranks": [
+    16,
+    32,
+    64,
+    128
+  ],
+  "options": [
+    "-ksp_gmres_restart",
+    "100",
+    "-pc_plan_report",
+    "-ksp_gmres_modifiedgramschmidt",
+    "-pc_plan_rcr_ports",
+    "true",
+    "-rcr_port_report",
+    "-pc_recipe",
+    "monolithic_mg",
+    "-rcr_bulk_monolithic_mg_coarse_limit",
+    "48",
+    "-rcr_bulk_monolithic_mg_coarse_processes",
+    "1",
+    "-rcr_bulk_monolithic_mg_saddle_point",
+    "true",
+    "-rcr_bulk_monolithic_mg_energy_steps",
+    "0",
+    "-rcr_bulk_monolithic_mg_pressure_image_modes",
+    "2",
+    "-rcr_bulk_monolithic_mg_coarse_rows_per_rank",
+    "0",
+    "-rcr_bulk_monolithic_mg_smoother",
+    "braess_sarazin",
+    "-rcr_bulk_ksp_converged_reason",
+    "-rcr_bulk_monolithic_mg_coarse_ksp_converged_reason",
+    "-ksp_max_it",
+    "500",
+    "-ksp_monitor",
+    "-ksp_converged_reason",
+    "-rcr_bulk_monolithic_mg_solid_block_return",
+    "true",
+    "-rcr_bulk_monolithic_mg_solid_iterative",
+    "true",
+    "-rcr_bulk_monolithic_mg_solid_near_nullspace",
+    "true",
+    "-rcr_bulk_monolithic_mg_solid_rtol",
+    "0.001",
+    "-skip_petscrc",
+    "-options_view",
+    "-linear_protocol_hash",
+    "59b169d5707a70285981a6f3f727616aca0974f8f9b23cdaa497935c734f26e8",
+    "-linear_report",
+    "-solver_report",
+    "-linear_componentwise_error",
+    "true",
+    "-ksp_type",
+    "fgmres",
+    "-ksp_norm_type",
+    "unpreconditioned",
+    "-ksp_pc_side",
+    "right",
+    "-ksp_rtol",
+    "1e-06",
+    "-ksp_atol",
+    "1e-23",
+    "-nonlinear_true_residual",
+    "true",
+    "-nonlinear_inexact_newton",
+    "false",
+    "-snes_monitor",
+    "-snes_linesearch_monitor",
+    "-fsi_threads",
+    "1",
+    "-rcr_bulk_monolithic_mg_profile_levels",
+    "true",
+    "-log_view",
+    ":petsc-events.csv:ascii_csv",
+    "-ksp_view",
+    "-options_left",
+    "true",
+    "-rcr_bulk_monolithic_mg_coarse_telescope_pc_factor_mat_solver_type",
+    "mumps",
+    "-rcr_bulk_monolithic_mg_coarse_telescope_mat_mumps_icntl_23",
+    "1024",
+    "-fsi_assembly_report",
+    "true",
+    "-solver_rank_report",
+    "true",
+    "-ksp_view_rhs",
+    "binary:outer-rhs.petsc::append"
+  ],
+  "inputs": {
+    "case.json": "953eb571d19016876c70edbd05b124e886dca2e4582aecffec1068e5a789402f",
+    "fluid.msh": "f78ceba104936313b7c4318f179bfae584461a528455a004964da4df9fcbc0d5",
+    "solid.msh": "1b210d1cf4dc9f1ee0ff2a98aee1e322acc9b4607970be35f5cf224daf249029"
+  },
+  "archived_692_inputs": {
+    "case.json": "285a334707ca0068bd2fe5d518067e702efc7748fca61e84f3b5fe567774f4b6",
+    "fluid.msh": "f78ceba104936313b7c4318f179bfae584461a528455a004964da4df9fcbc0d5",
+    "solid.msh": "1b210d1cf4dc9f1ee0ff2a98aee1e322acc9b4607970be35f5cf224daf249029"
+  },
+  "reference_existing_partition": {
+    "manifest.yaml": "9dc3f45af0008d16a493107acbc018d526ee317a32168978447f67c87a5f1317",
+    "rank_0.h5": "99e054a488b5a3ad61980c610d1c9ec7e4bdb695ec47a0402365c24828088db8",
+    "rank_1.h5": "f508994f46890fa861c21a8b43198f459d685ac8c9a267d4fed9df3de65e08eb",
+    "rank_10.h5": "ad5031e010529b12ecfe929c0042d86f294096a2048f58e925fc249c56bb0bbb",
+    "rank_11.h5": "e6b43c7a43b2ebe5402413ed27756d9066e388291eef076d5948625d823e6da9",
+    "rank_12.h5": "de379aaeb18877c1f7537caa78f53a6eeca040250dc723f0629923eec9bc36d8",
+    "rank_13.h5": "4424b5d085165c90240fc78604ae1d9a8659af4c02f30ba75657a1b4cc699929",
+    "rank_14.h5": "8bdc80e73c2213e2c1142437b7581de23c5a47159413f1da99804471d1bf37cd",
+    "rank_15.h5": "4bc54b411a8a5aed26fbe6cccd71c630a5ede51d970bd2d0ff603d9fd2829ce4",
+    "rank_16.h5": "214b7481598833992ce3dfc1d99068bce1a5258f76922c2f298d8113ef95f577",
+    "rank_17.h5": "60831bbf9491a0e3eec6ea7796bf74ad8d7ad8c334414c3517bf92fc9cae5d1e",
+    "rank_18.h5": "210cc90e47aa5fb153dd2366d1ffcc974f490527f6622556ee99e10577ef9818",
+    "rank_19.h5": "0e1124e483bb475122055fc5f72716f8083a5f06fef54146f3545dc9955cac7d",
+    "rank_2.h5": "7788062df3c0309fda288f08ba1e5e1774096e7ae56ba07781ec3bbe8f79fbed",
+    "rank_20.h5": "2a60a0012b3c80ab5727b21529ec8679ea46f0f1add909381114756ff48aa9e4",
+    "rank_21.h5": "336d9c4368e7bdbfef3d5eb1db8add3c3dbb06a7f94a77cbb23ccd849b13e8e5",
+    "rank_22.h5": "4a782e48131f441b0e21c71a837c3f41f71e4749758a340517d017eb1acfb74d",
+    "rank_23.h5": "d003975e597dfc84c5a5a1f23cdb6d089409b4264951b763cf4d444ec02147c1",
+    "rank_24.h5": "f44b60d669632c665de4d354ca7a108152e56fc8d58398c18aaa4ab73df77b9e",
+    "rank_25.h5": "4896473877f9b5c60b4f942af0705e3c767b66d09156cbf925ea33d61451fbf5",
+    "rank_26.h5": "4efd69bd84ab9d7340222f08cae22d81f0ac6d3ed4bf1bf60d239db33789968c",
+    "rank_27.h5": "bbd5d47117d05674c595c1aa5cd19252482be6bff692fafed6e73ecc5870bcd7",
+    "rank_28.h5": "b12817b996dc1fbbc556e09d6a7a6e143124e682a60a5253d731c1a691d52830",
+    "rank_29.h5": "f26b6fe395aaddb7ae27664239ac8b7cccea844dfa5948d593dd01950077e79c",
+    "rank_3.h5": "fa90b4fd13ef8d7c001e99e5499fc914c3e3617594c7a26bdf329cb9eed8baa2",
+    "rank_30.h5": "3b97cae7b0a00fda80a496a150006a24ebf1e7b6f5a033c5059355165c12b7ac",
+    "rank_31.h5": "36a198a0d137d7c5c3e6ed90c66174aba6b0810a1f7d88b5aca10bc2486f7194",
+    "rank_4.h5": "24f7bd1d315f78500a54c3cc9dc412ef842b11902d630f675555775042723604",
+    "rank_5.h5": "a869a85d731ba5e7c0adf639371f2c025b8c054fe91f0cc521a237383d14c21c",
+    "rank_6.h5": "db0e3bc9aad59ecf97e979995da24fe0f9aff977dcb9dd9ed857c49d28bf36f4",
+    "rank_7.h5": "e565292122205b4627c28f0cbeab3129e2f6cf6aa35617ed7d3861699a8033c3",
+    "rank_8.h5": "2a2dad242e1b492cd05f7bcdd60659c66fdd139abbf99088baa2872575c23fa7",
+    "rank_9.h5": "f538620827e3e8ac9f7e37b47baeff38aed1451490219f7d64b38761d6a7c9fb"
+  },
+  "topology": {
+    "0": {
+      "core": 0,
+      "socket": 0,
+      "numa": 0
+    },
+    "1": {
+      "core": 1,
+      "socket": 0,
+      "numa": 0
+    },
+    "2": {
+      "core": 2,
+      "socket": 0,
+      "numa": 0
+    },
+    "3": {
+      "core": 3,
+      "socket": 0,
+      "numa": 0
+    },
+    "4": {
+      "core": 4,
+      "socket": 0,
+      "numa": 0
+    },
+    "5": {
+      "core": 5,
+      "socket": 0,
+      "numa": 0
+    },
+    "6": {
+      "core": 6,
+      "socket": 0,
+      "numa": 0
+    },
+    "7": {
+      "core": 7,
+      "socket": 0,
+      "numa": 0
+    },
+    "8": {
+      "core": 8,
+      "socket": 0,
+      "numa": 0
+    },
+    "9": {
+      "core": 9,
+      "socket": 0,
+      "numa": 0
+    },
+    "10": {
+      "core": 10,
+      "socket": 0,
+      "numa": 0
+    },
+    "11": {
+      "core": 11,
+      "socket": 0,
+      "numa": 0
+    },
+    "12": {
+      "core": 12,
+      "socket": 0,
+      "numa": 0
+    },
+    "13": {
+      "core": 13,
+      "socket": 0,
+      "numa": 0
+    },
+    "14": {
+      "core": 14,
+      "socket": 0,
+      "numa": 0
+    },
+    "15": {
+      "core": 15,
+      "socket": 0,
+      "numa": 0
+    },
+    "16": {
+      "core": 16,
+      "socket": 0,
+      "numa": 0
+    },
+    "17": {
+      "core": 17,
+      "socket": 0,
+      "numa": 0
+    },
+    "18": {
+      "core": 18,
+      "socket": 0,
+      "numa": 0
+    },
+    "19": {
+      "core": 19,
+      "socket": 0,
+      "numa": 0
+    },
+    "20": {
+      "core": 20,
+      "socket": 0,
+      "numa": 0
+    },
+    "21": {
+      "core": 21,
+      "socket": 0,
+      "numa": 0
+    },
+    "22": {
+      "core": 22,
+      "socket": 0,
+      "numa": 0
+    },
+    "23": {
+      "core": 23,
+      "socket": 0,
+      "numa": 0
+    },
+    "24": {
+      "core": 24,
+      "socket": 0,
+      "numa": 0
+    },
+    "25": {
+      "core": 25,
+      "socket": 0,
+      "numa": 0
+    },
+    "26": {
+      "core": 26,
+      "socket": 0,
+      "numa": 0
+    },
+    "27": {
+      "core": 27,
+      "socket": 0,
+      "numa": 0
+    },
+    "28": {
+      "core": 28,
+      "socket": 0,
+      "numa": 0
+    },
+    "29": {
+      "core": 29,
+      "socket": 0,
+      "numa": 0
+    },
+    "30": {
+      "core": 30,
+      "socket": 0,
+      "numa": 0
+    },
+    "31": {
+      "core": 31,
+      "socket": 0,
+      "numa": 0
+    },
+    "32": {
+      "core": 32,
+      "socket": 0,
+      "numa": 0
+    },
+    "33": {
+      "core": 33,
+      "socket": 0,
+      "numa": 0
+    },
+    "34": {
+      "core": 34,
+      "socket": 0,
+      "numa": 0
+    },
+    "35": {
+      "core": 35,
+      "socket": 0,
+      "numa": 0
+    },
+    "36": {
+      "core": 36,
+      "socket": 0,
+      "numa": 0
+    },
+    "37": {
+      "core": 37,
+      "socket": 0,
+      "numa": 0
+    },
+    "38": {
+      "core": 38,
+      "socket": 0,
+      "numa": 0
+    },
+    "39": {
+      "core": 39,
+      "socket": 0,
+      "numa": 0
+    },
+    "40": {
+      "core": 40,
+      "socket": 0,
+      "numa": 0
+    },
+    "41": {
+      "core": 41,
+      "socket": 0,
+      "numa": 0
+    },
+    "42": {
+      "core": 42,
+      "socket": 0,
+      "numa": 0
+    },
+    "43": {
+      "core": 43,
+      "socket": 0,
+      "numa": 0
+    },
+    "44": {
+      "core": 44,
+      "socket": 0,
+      "numa": 0
+    },
+    "45": {
+      "core": 45,
+      "socket": 0,
+      "numa": 0
+    },
+    "46": {
+      "core": 46,
+      "socket": 0,
+      "numa": 0
+    },
+    "47": {
+      "core": 47,
+      "socket": 0,
+      "numa": 0
+    },
+    "48": {
+      "core": 48,
+      "socket": 0,
+      "numa": 0
+    },
+    "49": {
+      "core": 49,
+      "socket": 0,
+      "numa": 0
+    },
+    "50": {
+      "core": 50,
+      "socket": 0,
+      "numa": 0
+    },
+    "51": {
+      "core": 51,
+      "socket": 0,
+      "numa": 0
+    },
+    "52": {
+      "core": 52,
+      "socket": 0,
+      "numa": 0
+    },
+    "53": {
+      "core": 53,
+      "socket": 0,
+      "numa": 0
+    },
+    "54": {
+      "core": 54,
+      "socket": 0,
+      "numa": 0
+    },
+    "55": {
+      "core": 55,
+      "socket": 0,
+      "numa": 0
+    },
+    "56": {
+      "core": 56,
+      "socket": 0,
+      "numa": 0
+    },
+    "57": {
+      "core": 57,
+      "socket": 0,
+      "numa": 0
+    },
+    "58": {
+      "core": 58,
+      "socket": 0,
+      "numa": 0
+    },
+    "59": {
+      "core": 59,
+      "socket": 0,
+      "numa": 0
+    },
+    "60": {
+      "core": 60,
+      "socket": 0,
+      "numa": 0
+    },
+    "61": {
+      "core": 61,
+      "socket": 0,
+      "numa": 0
+    },
+    "62": {
+      "core": 62,
+      "socket": 0,
+      "numa": 0
+    },
+    "63": {
+      "core": 63,
+      "socket": 0,
+      "numa": 0
+    },
+    "64": {
+      "core": 64,
+      "socket": 1,
+      "numa": 1
+    },
+    "65": {
+      "core": 65,
+      "socket": 1,
+      "numa": 1
+    },
+    "66": {
+      "core": 66,
+      "socket": 1,
+      "numa": 1
+    },
+    "67": {
+      "core": 67,
+      "socket": 1,
+      "numa": 1
+    },
+    "68": {
+      "core": 68,
+      "socket": 1,
+      "numa": 1
+    },
+    "69": {
+      "core": 69,
+      "socket": 1,
+      "numa": 1
+    },
+    "70": {
+      "core": 70,
+      "socket": 1,
+      "numa": 1
+    },
+    "71": {
+      "core": 71,
+      "socket": 1,
+      "numa": 1
+    },
+    "72": {
+      "core": 72,
+      "socket": 1,
+      "numa": 1
+    },
+    "73": {
+      "core": 73,
+      "socket": 1,
+      "numa": 1
+    },
+    "74": {
+      "core": 74,
+      "socket": 1,
+      "numa": 1
+    },
+    "75": {
+      "core": 75,
+      "socket": 1,
+      "numa": 1
+    },
+    "76": {
+      "core": 76,
+      "socket": 1,
+      "numa": 1
+    },
+    "77": {
+      "core": 77,
+      "socket": 1,
+      "numa": 1
+    },
+    "78": {
+      "core": 78,
+      "socket": 1,
+      "numa": 1
+    },
+    "79": {
+      "core": 79,
+      "socket": 1,
+      "numa": 1
+    },
+    "80": {
+      "core": 80,
+      "socket": 1,
+      "numa": 1
+    },
+    "81": {
+      "core": 81,
+      "socket": 1,
+      "numa": 1
+    },
+    "82": {
+      "core": 82,
+      "socket": 1,
+      "numa": 1
+    },
+    "83": {
+      "core": 83,
+      "socket": 1,
+      "numa": 1
+    },
+    "84": {
+      "core": 84,
+      "socket": 1,
+      "numa": 1
+    },
+    "85": {
+      "core": 85,
+      "socket": 1,
+      "numa": 1
+    },
+    "86": {
+      "core": 86,
+      "socket": 1,
+      "numa": 1
+    },
+    "87": {
+      "core": 87,
+      "socket": 1,
+      "numa": 1
+    },
+    "88": {
+      "core": 88,
+      "socket": 1,
+      "numa": 1
+    },
+    "89": {
+      "core": 89,
+      "socket": 1,
+      "numa": 1
+    },
+    "90": {
+      "core": 90,
+      "socket": 1,
+      "numa": 1
+    },
+    "91": {
+      "core": 91,
+      "socket": 1,
+      "numa": 1
+    },
+    "92": {
+      "core": 92,
+      "socket": 1,
+      "numa": 1
+    },
+    "93": {
+      "core": 93,
+      "socket": 1,
+      "numa": 1
+    },
+    "94": {
+      "core": 94,
+      "socket": 1,
+      "numa": 1
+    },
+    "95": {
+      "core": 95,
+      "socket": 1,
+      "numa": 1
+    },
+    "96": {
+      "core": 96,
+      "socket": 1,
+      "numa": 1
+    },
+    "97": {
+      "core": 97,
+      "socket": 1,
+      "numa": 1
+    },
+    "98": {
+      "core": 98,
+      "socket": 1,
+      "numa": 1
+    },
+    "99": {
+      "core": 99,
+      "socket": 1,
+      "numa": 1
+    },
+    "100": {
+      "core": 100,
+      "socket": 1,
+      "numa": 1
+    },
+    "101": {
+      "core": 101,
+      "socket": 1,
+      "numa": 1
+    },
+    "102": {
+      "core": 102,
+      "socket": 1,
+      "numa": 1
+    },
+    "103": {
+      "core": 103,
+      "socket": 1,
+      "numa": 1
+    },
+    "104": {
+      "core": 104,
+      "socket": 1,
+      "numa": 1
+    },
+    "105": {
+      "core": 105,
+      "socket": 1,
+      "numa": 1
+    },
+    "106": {
+      "core": 106,
+      "socket": 1,
+      "numa": 1
+    },
+    "107": {
+      "core": 107,
+      "socket": 1,
+      "numa": 1
+    },
+    "108": {
+      "core": 108,
+      "socket": 1,
+      "numa": 1
+    },
+    "109": {
+      "core": 109,
+      "socket": 1,
+      "numa": 1
+    },
+    "110": {
+      "core": 110,
+      "socket": 1,
+      "numa": 1
+    },
+    "111": {
+      "core": 111,
+      "socket": 1,
+      "numa": 1
+    },
+    "112": {
+      "core": 112,
+      "socket": 1,
+      "numa": 1
+    },
+    "113": {
+      "core": 113,
+      "socket": 1,
+      "numa": 1
+    },
+    "114": {
+      "core": 114,
+      "socket": 1,
+      "numa": 1
+    },
+    "115": {
+      "core": 115,
+      "socket": 1,
+      "numa": 1
+    },
+    "116": {
+      "core": 116,
+      "socket": 1,
+      "numa": 1
+    },
+    "117": {
+      "core": 117,
+      "socket": 1,
+      "numa": 1
+    },
+    "118": {
+      "core": 118,
+      "socket": 1,
+      "numa": 1
+    },
+    "119": {
+      "core": 119,
+      "socket": 1,
+      "numa": 1
+    },
+    "120": {
+      "core": 120,
+      "socket": 1,
+      "numa": 1
+    },
+    "121": {
+      "core": 121,
+      "socket": 1,
+      "numa": 1
+    },
+    "122": {
+      "core": 122,
+      "socket": 1,
+      "numa": 1
+    },
+    "123": {
+      "core": 123,
+      "socket": 1,
+      "numa": 1
+    },
+    "124": {
+      "core": 124,
+      "socket": 1,
+      "numa": 1
+    },
+    "125": {
+      "core": 125,
+      "socket": 1,
+      "numa": 1
+    },
+    "126": {
+      "core": 126,
+      "socket": 1,
+      "numa": 1
+    },
+    "127": {
+      "core": 127,
+      "socket": 1,
+      "numa": 1
+    }
+  },
+  "option_source_747": {
+    "run.json": "e4f482cbd86009598ae5b6465e2fb7a185817a820e6814f69f80fece0d2132e1",
+    "startup-qualification.json": "349af115c8f15c5a2f26152ced3ae5065a8119c44362aea2e83f3dff9c907e5d"
+  },
+  "helper_sha256": {
+    "/home/shuoxing/workspace/fsi-scalable-10-code/docs/research/data/fsi-scalable-02/paired_tube.py": "e1e289fa682e6c682a0f50d53aef5669011d188a5767f01755f3569461564717",
+    "/home/shuoxing/workspace/fsi-scalable-10-code/docs/research/data/fsi-scalable-05/scale_c.py": "393abce156ca2aa579d6745e276cec1497f8b9018fed892c2868a24899891647",
+    "/home/shuoxing/workspace/fsi-scalable-10-code/docs/research/data/fsi-scalable-05/tube_protocol.py": "5adb7fe13ca3c6bf6bc760d0356904417fa023fd55605430582bf861bf1d1469",
+    "/home/shuoxing/workspace/fsi-scalable-10-runs/c20-p1-partitions-20261201T142807Z-LqmqS8/window_resources.py": "e85ae3047f76021e962be7bf88084d45c0d7715043b0189891d66bec11003380",
+    "/home/shuoxing/workspace/fsi-scalable-10-code/scripts/benchmark_fsi_assembly.py": "90aefd8d984cce6a95a23964ab6403b013a94a151617ce0c90c12f9c09034658"
+  },
+  "policy": {
+    "mode": "fixed",
+    "rtol": 1e-06,
+    "atol": 1e-23,
+    "protocol_id": "CALIBRATED-v2",
+    "profile": "fixed-1e-6",
+    "document": {
+      "protocol_id": "CALIBRATED-v2",
+      "norm": "Original assembled FP64 A and returned x: unpreconditioned Euclidean norm of b-Ax in original variables.",
+      "denominator": "Original RHS Euclidean norm, including for a nonzero KSP initial guess. A zero RHS uses the absolute tolerance alone.",
+      "comparison": "norm <= max(atol, eta * rhs_norm)",
+      "roundoff_slack": 0,
+      "nonlinear": "Unchanged case solver tolerances, accepted field/constraint checks, positive KSP and SNES reasons, complete fixed-step history and all expected outputs.",
+      "reference": "Audit both independent algorithms on identical original equations/window; compare complete fields/history and frozen physical checks. Self comparison is regression only.",
+      "status": "predeclared candidates; eligibility is specific to a verified case, window and profile",
+      "profiles": {
+        "lu": {
+          "mode": "lu",
+          "rtol": 1e-08,
+          "atol": 1e-23,
+          "refinements": 5
+        },
+        "fixed-1e-8": {
+          "mode": "fixed",
+          "rtol": 1e-08,
+          "atol": 1e-23
+        },
+        "inexact-1e-8": {
+          "mode": "inexact",
+          "rtol": 1e-08,
+          "atol": 1e-23
+        },
+        "fixed-1e-6": {
+          "mode": "fixed",
+          "rtol": 1e-06,
+          "atol": 1e-23
+        },
+        "inexact-1e-6": {
+          "mode": "inexact",
+          "rtol": 1e-06,
+          "atol": 1e-23
+        },
+        "fixed-1e-4": {
+          "mode": "fixed",
+          "rtol": 0.0001,
+          "atol": 1e-23
+        },
+        "inexact-1e-4": {
+          "mode": "inexact",
+          "rtol": 0.0001,
+          "atol": 1e-23
+        }
+      },
+      "forcing": {
+        "initial": 0.1,
+        "max": 0.5,
+        "gamma": 0.9,
+        "alpha": 1.5,
+        "floor": "profile rtol",
+        "safeguard": 0.1
+      },
+      "physical": "FSI_SVFSI_BENCHMARK.md; retain external inlet, outlet, mass, pressure, interface, area and RCR gates. Internal cross-tolerance differences use budgets below.",
+      "full_field_norms": "Unweighted nodal RMS of vector difference lengths and maximum vector difference length, on every saved phase in each active domain.",
+      "field_budgets": {
+        "pressure": {
+          "scale": 20,
+          "absolute": 0,
+          "relative": 0.008,
+          "unit": "Pa",
+          "basis": "10% of the 8% pressure-drop budget, also applied pointwise"
+        },
+        "flow": {
+          "scale": 5e-08,
+          "absolute": 0,
+          "relative": 0.005,
+          "unit": "m^3/s",
+          "basis": "10% of the 5% outlet-flow budget on quarter-domain peak flow"
+        },
+        "fluid_velocity": {
+          "scale": 0.0012732395447351624,
+          "absolute": 0,
+          "relative": 0.005,
+          "unit": "m/s",
+          "basis": "Peak Poiseuille centerline speed; same fractional allowance as flow"
+        },
+        "displacement": {
+          "scale": 2.5375000000000007e-06,
+          "absolute": 0,
+          "relative": 0.008,
+          "unit": "m",
+          "basis": "20 Pa Lame radial displacement, 0.5*radius*area strain"
+        },
+        "wall_velocity": {
+          "scale": 1.5943582716968204e-05,
+          "absolute": 0,
+          "relative": 0.008,
+          "unit": "m/s",
+          "basis": "Harmonic velocity scale from radial displacement at 1 Hz"
+        },
+        "area_strain": {
+          "scale": 0.0005075000000000001,
+          "absolute": 0,
+          "relative": 0.008,
+          "unit": "1",
+          "basis": "10% of the 8% Lame area-strain budget"
+        },
+        "area": {
+          "scale": 9.566149630180925e-07,
+          "absolute": 0,
+          "relative": 0.008,
+          "unit": "m^2",
+          "basis": "Quarter cylindrical interface area times Lame strain"
+        },
+        "volume": {
+          "scale": 4.783074815090462e-09,
+          "absolute": 0,
+          "relative": 0.008,
+          "unit": "m^3",
+          "basis": "Quarter cylinder volume times Lame strain"
+        },
+        "jacobian": {
+          "scale": 0.0005075000000000001,
+          "absolute": 0,
+          "relative": 0.008,
+          "unit": "1",
+          "basis": "Dimensionless change scaled by Lame area strain"
+        },
+        "force": {
+          "scale": 0.03769911184307752,
+          "absolute": 0,
+          "relative": 0.008,
+          "unit": "N",
+          "basis": "Interface area times 20 Pa"
+        },
+        "power": {
+          "scale": 6.010589080263421e-07,
+          "absolute": 0,
+          "relative": 0.008,
+          "unit": "W",
+          "basis": "Wall force times harmonic wall speed"
+        },
+        "pressure_rate": {
+          "scale": 125.66370614359172,
+          "absolute": 0,
+          "relative": 0.008,
+          "unit": "Pa/s",
+          "basis": "Harmonic pressure rate at 1 Hz"
+        }
+      },
+      "internal_observables": {
+        "outlet": 0.005,
+        "dp": 0.16,
+        "area": 4.060000000000001e-06
+      },
+      "diagnostic_history": [
+        "snes_iterations",
+        "residual"
+      ]
+    },
+    "hash": "59b169d5707a70285981a6f3f727616aca0974f8f9b23cdaa497935c734f26e8"
+  },
+  "wall_seconds_per_arm": 180
+}

@@ -1,0 +1,12 @@
+{
+  "scope": "read-only first four histories and step-4 fields",
+  "window_sha256": "1bcceada1d7f3ac2dd62e6aec0b7b2ecf97a6a62692f3239f5809463d7747fe4",
+  "archived": "/home/shuoxing/workspace/fsi-scalable-06-final/B20-pair-608/lu",
+  "archived_solve_log_sha256": "edcbefc37aefec2e01ade87c1ad0cd7ef64dca2032463aa27904bdd2d79e6cd3",
+  "projected_accepted_log_sha256": "ac203c405a05394d67543791cea6ea58e89418e7551591d5f320a6addf2394ed",
+  "candidate_deck_sha256": "953eb571d19016876c70edbd05b124e886dca2e4582aecffec1068e5a789402f",
+  "phase_hashes": {
+    "tube_step4": "47e571e5d4c9a00b12c51de0557aa926b36106aa64daf948981a4ed8beaeff44",
+    "tube_step4_solid": "33c4c209a2bea85b1d3ae8d1a2a2c16b87d82e9d21fb5bdf5d5e49ad2c9c063c"
+  }
+}
