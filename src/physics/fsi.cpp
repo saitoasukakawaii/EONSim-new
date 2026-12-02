@@ -218,7 +218,7 @@ struct FsiAssemblyPlan {
     std::size_t coo_entries=0,coo_contributions=0,residual_entries=0;
 
     FsiAssemblyPlan(const MeshPartition& mesh,const ReducedLayout& reduced,const FsiDomains* domains,
-                    bool coo,bool reduced_pc,std::vector<PetscInt>& coo_rows,std::vector<PetscInt>& coo_columns,
+                    bool coo,FsiCouplingPattern blocks,std::vector<PetscInt>& coo_rows,std::vector<PetscInt>& coo_columns,
                     std::vector<PetscInt>* residual_rows) {
         static_assert(Tet4Elastic::dofs*Tet4Elastic::dofs<=std::numeric_limits<std::uint16_t>::max());
         const int nc=reduced.components;
@@ -251,15 +251,15 @@ struct FsiAssemblyPlan {
                 const int nd=active.dofs();
                 for(int row=0;row<nd;++row) {
                     const int component=active.first+row%active.count;
-                    row_blocks[row]=fsi_coupling_blocks.size();
-                    for(std::size_t b=0;b<fsi_coupling_blocks.size();++b) {
-                        const auto& block=fsi_blocks(reduced_pc)[b];
+                    row_blocks[row]=blocks.count;
+                    for(std::size_t b=0;b<blocks.count;++b) {
+                        const auto& block=blocks.first[b];
                         if(component>=block.row_first&&component<block.row_first+block.row_count) {
                             row_blocks[row]=b; break;
                         }
                     }
                     if(rows[offset+row]<0) continue;
-                    if(row_blocks[row]==fsi_coupling_blocks.size()) entry.compact_aij=false;
+                    if(row_blocks[row]==blocks.count) entry.compact_aij=false;
                     for(int before=0;before<row;++before)
                         if(rows[offset+row]==rows[offset+before]&&row_blocks[before]>row_blocks[row])
                             entry.compact_aij=false;
@@ -282,7 +282,7 @@ struct FsiAssemblyPlan {
                 for(int row=0;row<nd;++row) {
                     if(rows[cell.offset+row]<0) continue;
                     for(int col=0;col<nd;++col) {
-                        if(columns[cell.offset+col]<0||!fsi_cell_coupling(active.first+row%active.count,active.first+col%active.count,reduced_pc)) continue;
+                        if(columns[cell.offset+col]<0||!fsi_cell_coupling(active.first+row%active.count,active.first+col%active.count,blocks)) continue;
                         visit(rows[cell.offset+row],columns[cell.offset+col],static_cast<std::uint16_t>(nd*row+col));
                     }
                 }
@@ -463,6 +463,7 @@ template<bool Elastic>
 FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& config)
 {
     const auto& f=config.fsi;
+    const bool coupled_mesh=f.mesh_elasticity_poisson.has_value();
     const auto& outlets=f.domains.rcr_outlets;
     const bool moving_port=std::any_of(outlets.begin(),outlets.end(),[](const auto& outlet){return outlet.moving_plane_axis>=0;});
     std::map<int,std::size_t> outlet_by_tag;
@@ -494,6 +495,16 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
     int action_bad=(matrix_free&&finite_difference)||(!matrix_free&&(reduced_pc||partial_assembly||action_simd||(action_overlap_set&&action_overlap)))||(action_simd&&!partial_assembly),any_action_bad=0;
     MPI_Allreduce(&action_bad,&any_action_bad,1,MPI_INT,MPI_MAX,comm);
     if(any_action_bad) throw std::runtime_error("FSI reduced PC/partial assembly/SIMD require exact matrix-free; SIMD requires partial assembly, and FD tangent is incompatible");
+    if(coupled_mesh) {
+        int unsupported=matrix_free,any_unsupported=0;
+        for(const char* option:{"-snes_mf","-snes_mf_operator","-monolithic_mg_matrix_free_fine"}) {
+            PetscBool enabled=PETSC_FALSE;
+            EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,option,&enabled,nullptr));
+            unsupported|=int(enabled);
+        }
+        MPI_Allreduce(&unsupported,&any_unsupported,1,MPI_INT,MPI_MAX,comm);
+        if(any_unsupported) throw std::runtime_error("fsi.mesh_elasticity_poisson requires an assembled operator; matrix-free execution is unsupported");
+    }
     if(matrix_free&&f.solid_law==SolidLaw::nhk_m94)
         throw std::runtime_error("FSI material nhk_m94 requires the assembled operator");
     EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-fsi_threads",&threads,nullptr));
@@ -523,7 +534,10 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
         domains.mesh_constraints.push_back({f.inlet->tag,{0,1,2}});
     }
     const double pattern_start=MPI_Wtime();
-    auto reduced=dual?make_dual_fsi_layout(comm,mesh,domains,!coo,reduced_pc):Elastic?make_elastic_fsi_layout(comm,mesh,!coo,reduced_pc):make_rigid_fsi_layout(comm,mesh,!coo,reduced_pc);
+    const auto cell_blocks=fsi_blocks(reduced_pc,coupled_mesh);
+    auto reduced=dual?make_dual_fsi_layout(comm,mesh,domains,!coo,reduced_pc,coupled_mesh):
+        Elastic?make_elastic_fsi_layout(comm,mesh,!coo,reduced_pc,coupled_mesh):
+        make_rigid_fsi_layout(comm,mesh,!coo,reduced_pc,coupled_mesh);
     if constexpr(Elastic) if(!dual) {
         // The legacy example shares a logical mesh, but its solid occupies
         // [1,1+thickness]. Coarse rotations use the same physical reference
@@ -713,6 +727,7 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
     if(f.stabilization_tau) signature_values.insert(signature_values.end(),{20503.,*f.stabilization_tau});
     if(f.stabilization_time_scale) signature_values.insert(signature_values.end(),{20512.,*f.stabilization_time_scale});
     if(f.regular_tet_stabilization) signature_values.insert(signature_values.end(),{20514.,1.});
+    if(coupled_mesh) signature_values.insert(signature_values.end(),{20518.,*f.mesh_elasticity_poisson});
     if(f.grad_div_viscosity>0) signature_values.insert(signature_values.end(),{20509.,f.grad_div_viscosity});
     for(const auto& outlet:outlets) signature_values.insert(signature_values.end(),{20511.,double(outlet.tag),outlet.proximal_resistance,
         outlet.distal_resistance,outlet.compliance,outlet.distal_pressure,outlet.initial_capacitor_pressure});
@@ -882,7 +897,7 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
     std::vector<PetscInt> coo_rows,coo_columns,residual_rows;
     std::optional<FsiAssemblyPlan> plan_storage;
     output_stage(comm,"assembly plan",[&] {
-        plan_storage.emplace(mesh,reduced,dual?&domains:nullptr,coo,reduced_pc,coo_rows,coo_columns,
+        plan_storage.emplace(mesh,reduced,dual?&domains:nullptr,coo,cell_blocks,coo_rows,coo_columns,
                              residual_coo?&residual_rows:nullptr);
     });
     const auto& assembly_plan=*plan_storage;
@@ -1006,6 +1021,8 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
     const bool time_rank_zero=step_timing&&mesh.rank==0;
     const double loop_start=time_rank_zero?MPI_Wtime():0.;
     double last_accept=loop_start;
+    std::vector<FsiStepMeshElasticity> step_mesh;
+    int prepared_mesh_step=0;
     while(clock.active(config.stop_after)) {
         if(bdf2&&physical_history.previous_dt>0) clock.next_dt=std::min(clock.next_dt,2*physical_history.previous_dt);
         const int step=clock.step+1; const double dt=clock.dt(),time=clock.time+dt;
@@ -1070,6 +1087,21 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
             return full;
         };
         try {
+        if(coupled_mesh&&prepared_mesh_step!=step) {
+            output_stage(comm,"accepted mesh elasticity setup",[&] {
+                if(step_mesh.empty()) step_mesh.reserve(std::count(fluid_cell.begin(),fluid_cell.end(),true));
+                step_mesh.clear();
+                for(std::size_t e=0;e<data.size();++e) {
+                    if(!fluid_cell[e]) continue;
+                    Tet4Vector::State<double> accepted_displacement;
+                    for(int a=0;a<Tet4Topology::nodes;++a) for(int c=0;c<Space3::dimension;++c)
+                        accepted_displacement[Tet4Vector::dof(a,c)]=physical[Layout::dof(mesh.cells[e].nodes[a],Layout::mesh_offset+c)];
+                    step_mesh.emplace_back(data[e].reference,accepted_displacement,*f.mesh_elasticity_poisson);
+                    data[e].step_mesh_elasticity=&step_mesh.back();
+                }
+            });
+            prepared_mesh_step=step;
+        }
         for(std::size_t e=0;e<data.size();++e) {
             if(!fluid_cell[e]) continue;
             for(int a=0;a<Tet4Topology::nodes;++a) {
@@ -1185,7 +1217,7 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
                             if(rows[row]<0) continue;
                             PetscInt count=0;
                             for(int col=0;col<nd;++col) if(cols[col]>=0&&fsi_cell_coupling(
-                                cell.active.first+row%cell.active.count,cell.active.first+col%cell.active.count,true)) {
+                                cell.active.first+row%cell.active.count,cell.active.first+col%cell.active.count,cell_blocks)) {
                                 retained_columns[count]=cols[col];
                                 retained_values[count++]=tangent[nd*row+col]*(trace[col]?mesh_dt:1.);
                             }
@@ -1206,7 +1238,7 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
                     std::array<double,Layout::dofs*Layout::dofs> values;
                     const auto active=cell.active;
                     const int end=active.first+active.count;
-                    for(const auto& block:fsi_blocks(reduced_pc)) {
+                    for(const auto& block:cell_blocks) {
                         const int row_begin=std::max(active.first,block.row_first),row_end=std::min(end,block.row_first+block.row_count);
                         const int col_begin=std::max(active.first,block.column_first),col_end=std::min(end,block.column_first+block.column_count);
                         if(row_begin>=row_end||col_begin>=col_end) continue;

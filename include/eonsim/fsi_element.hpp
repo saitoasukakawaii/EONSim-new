@@ -3,6 +3,13 @@
  * @brief 活塞 FSI 的局部流体/ALE 残量，参考网格扩展不产生物理界面力。 */
 #include "eonsim/fluid_element.hpp"
 namespace eonsim {
+/// Fixed during Newton: massless linear elasticity on X + accepted_displacement.
+struct FsiStepMeshElasticity {
+    FsiStepMeshElasticity(const Tet4Topology::Nodal<Point>& reference,
+                          const Tet4Vector::State<double>& accepted,double poisson);
+    Tet4Vector::State<double> accepted_displacement;
+    Tet4Vector::Matrix<double> stiffness{};
+};
 struct FsiElementData {
     /// 固定参考坐标、几何与 Laplace 矩阵一次构造；trial ALE 坐标不修改这些缓存。
     explicit FsiElementData(const Tet4Topology::Nodal<Point>& coordinates);
@@ -13,6 +20,8 @@ struct FsiElementData {
     /// previous_mesh使用同一映射，保证界面离散网格速度与结构速度一致。
     Tet4Flow::State<double> previous_fluid{};
     Tet4Topology::Nodal<Point> previous_mesh{};
+    /// Optional caller-owned step data. previous_mesh still defines ALE transport.
+    const FsiStepMeshElasticity* step_mesh_elasticity=nullptr;
     std::vector<Tri3Topology::Nodal<int>> inlet_faces;
     FluidParameters fluid;
     /// Positive time (s) selects current regular-Tet4 cell metric coefficients, differentiated in Newton.
@@ -26,7 +35,7 @@ struct FsiElementResult {
     Tet4Ale::State<double> residual{};
     Tet4Ale::Matrix<double> tangent{};
 };
-/// 一次当前几何求值返回完整残量/切线：速度/ALE保留24方向链式导数，四个压力列、参考网格和压力面积块解析计算。
+/// 一次当前几何求值返回完整残量/切线：速度/ALE保留24方向链式导数，四个压力列、网格方程和压力面积块解析计算。
 /// 无共享可写状态，可对不同单元并行求值；调用方独占各返回结果，材料/历史输入在求值期间只读。
 FsiElementResult fsi_element(const FsiElementData& data,const Tet4Ale::State<double>& state);
 /// Same physical residual; P freezes current geometry/ALE transport while

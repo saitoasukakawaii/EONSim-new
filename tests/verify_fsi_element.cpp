@@ -88,6 +88,96 @@ void verify_dual_lanes() {
     }
 }
 
+void verify_step_mesh_elasticity() {
+    const Tet4Topology::Nodal<Point> reference{{{0,0,0},{1,0,0},{0,1,0},{0,0,1}}};
+    const Point lengths{1.5,.75,1.25},translation{.25,-.125,.5};
+    // det(J) is 1.40625 here, so physical-volume weighting would fail this check.
+    constexpr double weight=4./24.;
+    const double shear=.12,dilation=.04;
+    for(double nu:{.3,0.}) {
+        FsiElementData data(reference);
+        data.fluid={1.3,.4,.06,.02,true};
+        data.mesh_dt=.032;
+        Tet4Vector::State<double> accepted{};
+        Tet4Ale::State<double> x{},increment{},direction{};
+        for(int a=0;a<Tet4Topology::nodes;++a) for(int c=0;c<Space3::dimension;++c) {
+            const int row=Tet4Ale::dof(a,Tet4Ale::mesh_offset+c);
+            const double coordinate=lengths[c]*reference[a][c]+translation[c];
+            accepted[Tet4Vector::dof(a,c)]=coordinate-reference[a][c];
+            x[row]=accepted[Tet4Vector::dof(a,c)];
+            data.previous_mesh[a][c]=x[row]-.02*(a+1)*(c+1);
+            // Superpose a uniform dilation and simple shear in accepted coordinates.
+            increment[row]=dilation*coordinate+(c==0?shear*lengths[1]*reference[a][1]:0);
+        }
+        const FsiStepMeshElasticity step(reference,accepted,nu);
+        data.step_mesh_elasticity=&step;
+        const auto at_accepted=fsi_element_residual(data,x);
+        for(int k=0;k<Tet4Ale::dofs;++k) {
+            if(Tet4Ale::is_mesh(Tet4Ale::component(k))&&at_accepted[k]!=0.)
+                throw std::runtime_error("Mesh elasticity must use displacement relative to the accepted endpoint");
+            x[k]+=increment[k];
+            if(!Tet4Ale::is_mesh(Tet4Ale::component(k))) x[k]=.03*std::cos(k+.2);
+            direction[k]=std::sin(k+.3);
+        }
+        const auto assembled=fsi_element(data,x);
+        const auto reduced=fsi_element_reduced_preconditioner(data,x);
+        const auto residual=fsi_element_residual(data,x);
+        const double mu=.5/(1+nu),lambda=nu/((1+nu)*(1-2*nu));
+        const double normal=(3*lambda+2*mu)*dilation,shear_stress=mu*shear;
+        double energy=0;
+        for(int a=0;a<Tet4Topology::nodes;++a) {
+            Point gradient{};
+            for(int c=0;c<Space3::dimension;++c) gradient[c]=(a==0?-1.:a==c+1?1.:0.)/lengths[c];
+            const Point expected{
+                weight*(normal*gradient[0]+shear_stress*gradient[1]),
+                weight*(normal*gradient[1]+shear_stress*gradient[0]),
+                weight*normal*gradient[2]
+            };
+            for(int c=0;c<Space3::dimension;++c) {
+                const int row=Tet4Ale::dof(a,Tet4Ale::mesh_offset+c);
+                if(!(std::abs(assembled.residual[row]-expected[c])<1e-14&&
+                     assembled.residual[row]==residual[row]&&assembled.residual[row]==reduced.residual[row]))
+                    throw std::runtime_error("Incorrect accepted-geometry mesh stress residual");
+                energy+=.5*increment[row]*residual[row];
+            }
+        }
+        const double expected_energy=.5*weight*(3*normal*dilation+shear_stress*shear);
+        if(!(std::abs(energy-expected_energy)<1e-14))
+            throw std::runtime_error("Incorrect step mesh elastic energy");
+        const int mesh_x=Tet4Ale::dof(0,Tet4Ale::mesh_offset);
+        const int mesh_y=Tet4Ale::dof(1,Tet4Ale::mesh_offset+1);
+        if(std::abs(assembled.tangent[Tet4Ale::matrix(mesh_x,mesh_y)])<1e-3)
+            throw std::runtime_error("Missing off-component mesh tangent");
+        const auto fd=fsi_element_tangent_fd(data,x);
+        double error2=0,norm2=0;
+        for(int i=0;i<Tet4Ale::dofs;++i) {
+            double action=0,fd_action=0;
+            for(int j=0;j<Tet4Ale::dofs;++j) {
+                const auto slot=Tet4Ale::matrix(i,j);
+                action+=assembled.tangent[slot]*direction[j];
+                fd_action+=fd[slot]*direction[j];
+                const int row=Tet4Ale::component(i),column=Tet4Ale::component(j);
+                for(bool pc:{false,true}) {
+                    const double value=(pc?reduced:assembled).tangent[slot];
+                    if(value!=0.&&!fsi_cell_coupling(row,column,pc,true))
+                        throw std::runtime_error("Mesh elasticity tangent entry is missing from the sparse graph");
+                    if(Tet4Ale::is_mesh(row)&&Tet4Ale::is_mesh(column)) {
+                        if(!fsi_cell_coupling(row,column,pc,true)||
+                           fsi_cell_coupling(row,column,pc)!=(row==column)||
+                           reduced.tangent[slot]!=assembled.tangent[slot])
+                            throw std::runtime_error("Incorrect exact or reduced mesh coupling block");
+                    }
+                }
+            }
+            error2+=(action-fd_action)*(action-fd_action);
+            norm2+=fd_action*fd_action;
+        }
+        const double relative=std::sqrt(error2/norm2);
+        if(!(relative<2e-8)) throw std::runtime_error("Step mesh elasticity assembled Jv mismatch");
+        std::cout<<"step_mesh_elasticity_poisson="<<nu<<" energy="<<energy<<" jv_relative_error="<<relative<<'\n';
+    }
+}
+
 void verify_planar_area_tangent() {
     // A translated, sheared cap with nonzero normal velocities. Differentiate the
     // signed current area on both outward orientations and all coordinate planes.
@@ -433,6 +523,7 @@ int main(int argc,char** argv) {
     verify_pressure_columns();
     verify_planar_area_tangent();
     verify_mesh_and_pressure_blocks();
+    verify_step_mesh_elasticity();
     {
         std::array<FsiElementLinearization,7> caches;
         std::array<Tet4Ale::State<double>,7> changes{},oracle{};

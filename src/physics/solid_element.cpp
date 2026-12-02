@@ -235,11 +235,10 @@ SolidElement solid_element(const Tet4Geometry& g,const SolidParameters& p,
                 e.kinetic_energy+=.5*mass*x[Tet4Vector::components*a+i]*x[Tet4Vector::components*b+i];
             }
             if(compute_tangent) for(int k=0;k<Space3::dimension;++k) {
-                double dot=0; for(int j=0;j<Space3::dimension;++j) dot+=g.gradients[a][j]*g.gradients[b][j];
-                double stiffness=lambda*g.gradients[a][i]*g.gradients[b][k]
-                    +mu*g.gradients[a][k]*g.gradients[b][i]+(i==k?mu*dot:0);
-                if(p.law!=SolidLaw::linear) {
-                    stiffness=0;
+                double stiffness=0;
+                if(p.law==SolidLaw::linear)
+                    stiffness=linear_elastic_stiffness(g.gradients[a],g.gradients[b],i,k,lambda,mu);
+                else {
                     for(int J=0;J<Space3::dimension;++J) for(int L=0;L<Space3::dimension;++L)
                         stiffness+=g.gradients[a][J]*material.tangent[Space3::derivative(i,J,k,L)]*g.gradients[b][L];
                 }

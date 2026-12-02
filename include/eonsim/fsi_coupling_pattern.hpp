@@ -35,15 +35,39 @@ inline constexpr std::array<FsiCouplingBlock,5> fsi_reduced_pc_blocks{{
      Tet4Ale::structure_offset,Tet4Vector::components}
 }};
 
-constexpr const std::array<FsiCouplingBlock,5>& fsi_blocks(bool reduced_pc) noexcept {
-    return reduced_pc?fsi_reduced_pc_blocks:fsi_coupling_blocks;
+inline constexpr FsiCouplingBlock fsi_mesh_elasticity_block{
+    Tet4Ale::mesh_offset,Tet4Vector::components,Tet4Ale::mesh_offset,Tet4Vector::components
+};
+inline constexpr std::array<FsiCouplingBlock,3> fsi_mesh_elasticity_blocks{{
+    fsi_coupling_blocks.front(),fsi_mesh_elasticity_block,fsi_coupling_blocks.back()
+}};
+inline constexpr std::array<FsiCouplingBlock,3> fsi_mesh_elasticity_pc_blocks{{
+    fsi_reduced_pc_blocks.front(),fsi_mesh_elasticity_block,fsi_reduced_pc_blocks.back()
+}};
+
+struct FsiCouplingPattern {
+    const FsiCouplingBlock* first;
+    std::size_t count;
+    constexpr const FsiCouplingBlock* begin() const noexcept {return first;}
+    constexpr const FsiCouplingBlock* end() const noexcept {return first+count;}
+};
+constexpr FsiCouplingPattern fsi_blocks(bool reduced_pc,bool coupled_mesh=false) noexcept {
+    if(coupled_mesh) {
+        const auto& blocks=reduced_pc?fsi_mesh_elasticity_pc_blocks:fsi_mesh_elasticity_blocks;
+        return {blocks.data(),blocks.size()};
+    }
+    const auto& blocks=reduced_pc?fsi_reduced_pc_blocks:fsi_coupling_blocks;
+    return {blocks.data(),blocks.size()};
 }
 
-constexpr bool fsi_cell_coupling(int row,int column,bool reduced_pc=false) noexcept {
-    for(const auto& block:fsi_blocks(reduced_pc))
+constexpr bool fsi_cell_coupling(int row,int column,FsiCouplingPattern blocks) noexcept {
+    for(const auto& block:blocks)
         if(row>=block.row_first&&row<block.row_first+block.row_count&&
            column>=block.column_first&&column<block.column_first+block.column_count)
             return true;
     return false;
+}
+constexpr bool fsi_cell_coupling(int row,int column,bool reduced_pc=false,bool coupled_mesh=false) noexcept {
+    return fsi_cell_coupling(row,column,fsi_blocks(reduced_pc,coupled_mesh));
 }
 } // namespace eonsim

@@ -17,6 +17,12 @@ template<class Element> struct SolidElementResult {
     double strain_energy=0,kinetic_energy=0;
 };
 using SolidElement=SolidElementResult<Tet4Topology>;
+/// One component of B(test)^T C B(trial) for 3D isotropic small-strain elasticity.
+inline double linear_elastic_stiffness(const Point& test,const Point& trial,int i,int j,double lambda,double mu) {
+    double dot=0;
+    for(int k=0;k<Space3::dimension;++k) dot+=test[k]*trial[k];
+    return lambda*test[i]*trial[j]+mu*test[j]*trial[i]+(i==j?mu*dot:0);
+}
 struct WallSupportBalance {
     double spring_energy=0, dissipation=0, power_on_wall=0;
 };
