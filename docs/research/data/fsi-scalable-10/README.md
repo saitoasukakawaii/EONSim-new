@@ -127,3 +127,14 @@ using the policy there. Job 707 was a single pilot per layout in one allocation.
 - 由 736、737、755、725 覆盖 16、32、64、128 rank。各原始阶段目录在[独立强扩展收据](strong-scaling/c20-strong-independent.json)，SHA-256 `7b52e7ef6d76dd33dee651fed23c777c4a3d4bd3d96275397b72f26682bbf47f`。
 - 752 的独立失败复核位于 `svfsi-native-b4-qualification-20261201T210235Z-JNmmUS/postflight-752-MUb6GU`。原始大文件由该目录服务器归档保存。[失败复核](svfsi-native-b4-752/failure-review.json) · `bb4d8f825eaba6c57ce7c921d19f94a8ff444d508fa90e731bc139a2f9b6b5d1`。
 - 758 位于 `c409-superlu-cli-retry-746-20261201T225925Z-AYh9dN`，候选为已实际执行的 GMRES+SuperLU_DIST。[冻结资格](coarse-superlu-758/superlu-only-summary.json) · `29df0a9601a870c58d23c7f401946ed07fd1ff3d335168291ccf356479df21d8`。
+
+
+## 完整 FGMRES 单配对与等核 legacy 正式对照
+
+| 作业 | node01 阶段运行目录 | 收据与 SHA-256 |
+|---:|---|---|
+| 760 | `c409-20step-753-retry-RELOEx/job-760-PofDmF` | [配对](c409-restart-760/pair-summary.json) · `ce3b9c1af2308aa9662c9a2857127051d477cf3fa432e91f505c6e410000be0b` |
+| 761 | `legacy-c20-clean.CXTeUufN/job-761` | [正式汇总](c20-legacy-formal-761/run-status.json) · `2ee315164a48024ae4691f9f8535eb63e826ecfc04439b2eb3a32fa3e5b405b0` |
+| 763 | `legacy-c20-clean.CXTeUufN/postflight-761-g1kq7x03` | [独立全场复审](c20-legacy-formal-761/independent-result.json) · `98d8cf659ee24a2ff199b4de6d19f832cde2619e02697cea13628e24c9b33db7` |
+
+760 的 [独立核查](c409-restart-760/c409-760-independent.json) SHA-256 为 `93ff6729a91b8019880df9cdee01f0a7a89552f90432117569f9c4d85bef9d8c`。761 的 [日志、绑核和计时核查](c20-legacy-formal-761/legacy-761-independent-lightweight.json) 为 `df4e5405f88fafd261c533e215e9c1c479114920f27362b8c91c49c05041ce20`，同目录保存八个窗口的资格和四批成对比较。两次完整复审输出一致。751、753、757 与 762 的启动和资格故障结合后续重试记录追踪。[终态](c20-legacy-formal-761/slurm-terminal.psv)

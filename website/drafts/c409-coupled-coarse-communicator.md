@@ -23,4 +23,4 @@ PETSc Telescope 将父通信域中的粗矩阵和残量映射到更小的通信�
 
 ## 证据范围与复核
 
-该样本是一条冻结线性系统。非线性物理窗口、独占性能配对和长周期分别需要独立资格。作为复核练习，从 `FSI_L6_Coarse` 的累计事件与同一 solve wall time 对照，再识别统计中哪些通信与正交化事件互相嵌套。各组的源构建、输入和原始收据见 [FSI-SCALABLE-10 性能记录](../../docs/development/FSI_SCALABLE_10_PERFORMANCE.md)。
+冻结方程先筛除未达到原式精度的配置。作业 727 在同一个 128 物理核 Release 和分区的完整 20 步轨迹上，以两次预热和 AB/BA/AB 正式配对复核了整体终层 64→1 rank 的方案，中位总耗时下降 38.53%。实际启动选择器以校准事件时间、可用粗层 rank 下限、父域整除、求解器能力、内存余量及候选收据作为入场条件。原式与独立直接法物理资格约束每个窗口。作为复核练习，从 `FSI_L6_Coarse` 的累计事件与同一 solve wall time 对照，再识别统计中哪些通信与正交化事件互相嵌套。各组的源构建、输入和原始收据见 [FSI-SCALABLE-10 性能记录](../../docs/development/FSI_SCALABLE_10_PERFORMANCE.md)。

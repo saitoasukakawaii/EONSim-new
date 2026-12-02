@@ -135,4 +135,11 @@
 
 完整轨迹的 FS4 使用 24 个 restart cycles 和既有 restart 850，实际在 20,424 次耗尽。缩放后从原稀疏块与 RCR 独立重算的 owner 残量为 6.78068173e−17，超过 5.94051032e−17。未缩放 owner 相对残量约 0.09478。FS5 也耗尽 17,020 次。780.012 s 有界运行留下三行接受 RCR，终态 VTU 不完整。759 保留了四次流体原生失败、原矩阵及实际返回、缺失的第四步和完整物理门槛未执行的记录。旧 680 的单方程通过按其原缩放口径保留，完整诊断的矩阵、端点和早期历史另有归属。完整原生 B4 仍无资格，故 B20/C4/C20 的跨软件序列和速度比较仍待原生可比窗口。[失败包与原式复核](../research/data/fsi-scalable-10/svfsi-native-b4-752/failure-review.json)
 
-757 的 NUMA1 启动实验中，两种共用启动尝试均未验证 64 个真实绑核 MPI rank，终止发生在求解前。753 的 20 步 restart 配对也在环境预检退出，760 以清洁进程环境重新执行。755 的同分区 64-rank 结果通过原式、物理与逐 rank 资源约束。[作业终态与失败原件](../research/data/fsi-scalable-10/setup-retries/post-744-accounting.psv)
+757 的 NUMA1 启动实验中，两种共用启动尝试均未验证 64 个真实绑核 MPI rank，终止发生在求解前。753 的 20 步 restart 配对在环境预检退出，清洁环境的 760 完成两个合格的 20 步窗口。755 的同分区 64-rank 结果通过原式、物理与逐 rank 资源约束。[作业终态与失败原件](../research/data/fsi-scalable-10/setup-retries/post-744-accounting.psv)
+
+
+## 完整 restart 与 legacy 正式窗口的独立复审
+
+760 在相同两 rank GMRES 粗层的 C409 配置上核对 restart 100 和 180。正式 761 则在同一新 Release 核对 64×2 未缩域与 128×1 实测缩域子 LU 两种完整 legacy 配置。两臂分别保留求解工件、原式日志及独立 LU 参考来源。逐窗保留接受步、线性比例、物理输出、约束历史、内存与绑定摘要。
+
+763 从 761 的原始输出重新读取八个窗。每窗 20 个接受步、40 次通过门槛的 Newton 校正、五个相位的 11 项全场以及 49 通道历史均通过；八窗共 320 次原式校正。复审重建对照的 64 个双 worker 绑核与候选的 128 个单 worker 绑核，校验实际候选子 LU、控制选项及独立参考输入，重算每组时间。两个复审工件字节相同。候选与对照均从统一初态开始。仓库保留各窗资格和配对比较，大型场量在 node01。[760 原式与物理核查](../research/data/fsi-scalable-10/c409-restart-760/c409-760-independent.json) · [761 独立复审](../research/data/fsi-scalable-10/c20-legacy-formal-761/independent-result.json)

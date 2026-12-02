@@ -1,5 +1,7 @@
 # EONSim Knowledge Log
 
+2026-12-02，固定 C409 网格的两条等资源证据回答不同问题。整体耦合 MG 在同一 128×1 构建和分区验证 64→1 粗层通信域的中位收益 38.5312%。legacy 的 64×2 未缩域与 128×1 实测缩域子 LU 加 restart 180 取得 30.5401% 累计收益，同时增加进程树峰值 RSS。两组分别用两次预热、AB/BA/AB 及独立直接法资格，配对统计以各自配置为分母。[正式性能和复查入口](../development/FSI_SCALABLE_10_PERFORMANCE.md)
+
 2026-12-02，C409 粗层观察已有 64 核完整非线性窗和 128 核正式配对证据。Telescope 目标行数作用于整体粗层，结构 GAMG 保留独立职责。正式样本的实测值和阶段草稿均使用固定原式门槛。[阶段性能](../development/FSI_SCALABLE_10_PERFORMANCE.md) · [待审草稿](../../website/drafts/c409-coupled-coarse-communicator.md)
 
 2026-12-01，C409 整体粗层通信域的知识草稿记录 1,190 行终层的 Telescope 整除布局、原始 FP64 真残量、GAMG 与耦合终层的不同作用域以及同一冻结方程的 PETSc 实测。单 rank 与两 rank 观察扩展到 C409 四步物理筛选。[知识草稿](../../website/drafts/c409-coupled-coarse-communicator.md) · [性能收据](../development/FSI_SCALABLE_10_PERFORMANCE.md)

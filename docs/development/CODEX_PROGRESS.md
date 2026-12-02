@@ -1,5 +1,7 @@
 # EONSim Codex Development Progress
 
+2026-12-02，FSI-SCALABLE-10 完成了同构建 128 物理核的 legacy 正式验收。761 从未缩域 64×2 到实测缩域的 128×1 子 LU 和 restart 180 的中位总耗时为 435.44→302.46 s，配对中位降幅 30.5401%。763 独立重读八个窗口的原始输出。744 完成由新配置冷起算的 C224 七周期。760 的两 rank GMRES 粗层完整 20 步 restart 单配对通过，外层迭代与 T_job 分别下降 9.97% 和 8.05%。[阶段性能](FSI_SCALABLE_10_PERFORMANCE.md) · [独立验证](FSI_SCALABLE_10_VALIDATION.md)
+
 2026-12-02，FSI-SCALABLE-10 作业 727 完成新构建的 128 核 C20 正式 AB/BA/AB。单 rank 终层 MUMPS 相对 64 粗层 ranks 的总耗时配对中位降幅为 38.5312%。723 验收新配置第一个物理周期。722 在生产提交 `1304419` 上通过 B416/C409 独立原式。[阶段报告](FSI_SCALABLE_10.md)
 
 2026-12-01，FSI-SCALABLE-10 复现了 64-rank 原始 C409，六个整体粗层布局和 CGS2 均通过冻结原式。715–717 三臂通过四步独立直接参考，718 的 restart 180 冻结迭代为 333。MPI setup 归约提交 `1304419` 通过 719 的九项 Release CTest。svFSI 711 定位了节点 7591 的三个副本、首次校正差异和首次组装 KP 差异。[阶段报告](FSI_SCALABLE_10.md)

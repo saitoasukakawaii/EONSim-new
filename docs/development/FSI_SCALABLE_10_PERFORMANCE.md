@@ -96,7 +96,7 @@ C409 冻结数字使用一个 64-rank 线性系统。C20 等 128 物理核计时
 
 ## 同构建 legacy 64×2 物理筛选
 
-732 在新构建 1304419 上复跑 legacy physics/FGMRES 64×2。64 个 MPI rank 分别绑定两个 OpenMP worker，共 128 个不同物理核，BLAS 单线程。20 步均通过，40 次 Newton 校正、6,773 次外层 KSP，最大原式占比为 0.9997448136。五个相位的 11 项物理场及完整历史均通过独立直接法参考 654。单窗 T_prepare 为 0.05889 s，T_job 为 436.18693 s，T_total 为 436.24582 s，进程树峰值 RSS 为 11,505,033,216 B。727 的当前整体耦合 MG 单 rank 候选正式三窗为 833.66 至 841.43 s。两条路径均与同一直接法参考通过物理比较。跨路径正式时比和 legacy 累计 15% 仍待验证。[legacy 单窗收据](../research/data/fsi-scalable-10/c20-legacy-732/legacy-control-summary.json) · [独立核对](../research/data/fsi-scalable-10/c20-legacy-732/independent-check.json)
+732 在新构建 1304419 上复跑 legacy physics/FGMRES 64×2。64 个 MPI rank 分别绑定两个 OpenMP worker，共 128 个不同物理核，BLAS 单线程。20 步均通过，40 次 Newton 校正、6,773 次外层 KSP，最大原式占比为 0.9997448136。五个相位的 11 项物理场及完整历史均通过独立直接法参考 654。单窗 T_prepare 为 0.05889 s，T_job 为 436.18693 s，T_total 为 436.24582 s，进程树峰值 RSS 为 11,505,033,216 B。727 的当前整体耦合 MG 单 rank 候选正式三窗为 833.66 至 841.43 s。两条路径均通过同一直接法参考的物理比较。其采样用途为筛选。作业 761 给出 legacy 路径内的 15% 目标正式判定。[legacy 单窗收据](../research/data/fsi-scalable-10/c20-legacy-732/legacy-control-summary.json) · [独立核对](../research/data/fsi-scalable-10/c20-legacy-732/independent-check.json)
 
 
 ## restart 180 与自适应 PC 的四步对照
@@ -135,3 +135,27 @@ C409 冻结数字使用一个 64-rank 线性系统。C20 等 128 物理核计时
 ## SuperLU_DIST 实际冻结验收
 
 758 完成真实 64-rank 父域 C409、两 rank Telescope、GMRES+SuperLU_DIST LU。实际子 KSP 372 次均通过，最长为 1 次迭代。741 的 GMRES/ASM 局部 LU 长则 16 次。两种策略的外层迭代均为 371。候选的原始 FP64 CSR 残量 1.8645968482e−15，门槛为 1.9084936834e−15。候选单窗 55.1367 s，741 同方程而独立分配的对照 56.6858 s，进程树峰值接近。分层筛选记录资格，按原先四步和正式配对继续采用已经验证的选定臂。[实际 SuperLU_DIST solver tree](../research/data/fsi-scalable-10/coarse-superlu-758/superlu-only-summary.json)
+
+
+## C409 完整 20 步的 FGMRES restart 单配对
+
+760 在同一独占分配及冻结归档 Release `56dfcf4` 上运行两 rank GMRES 粗层的两臂，使用相同物理输入、64 MPI rank 分区和原式门槛。共同 argv 的唯一参数差异为外层 FGMRES restart 100→180。两臂各有 20 个接受步、40 次校正和五个物理输出相位，均通过独立直接法参考。重新比对原始日志、资格文件和启动参数所得结果一致。
+
+| restart | 累计外层 KSP | T_job（s） | 进程树峰值 RSS（B） |
+|---:|---:|---:|---:|
+| 100 | 9,061 | 1,249.3415 | 17,162,199,040 |
+| 180 | 8,158 | 1,148.8112 | 18,608,619,520 |
+
+迭代下降 9.9658%，T_job 下降 8.0467%，RSS 增加 1,446,420,480 B。第 5–20 步合计少 711 次迭代。这是一组按 100→180 顺序运行的完整窗口，与冻结和四步结果方向一致。128 核正式统计另见作业 761。[作业汇总](../research/data/fsi-scalable-10/c409-restart-760/pair-summary.json) · [独立核查](../research/data/fsi-scalable-10/c409-restart-760/c409-760-independent.json)
+
+## 等 128 物理核的 legacy 端到端正式配对
+
+761 在独占 node01 的同一个 Release `1304419` 中运行。对照 A 为未缩域 legacy physics、64 MPI × 2 OMP、FGMRES restart 100。候选 B 为 128 MPI × 1 OMP、实测缩域 child LU、restart 180；这是整配置的累计对照。两臂各使用 128 个唯一物理核、单线程 BLAS、同一收敛与物理门槛。各完成一次预热，预热总时间 A 439.5668 s、B 304.5489 s。正式三组成对以 AB、BA、AB 运行。计时样本去除了额外 KSP/PC 画像埋点，并从正常输出复核实际子 LU。
+
+| 次序 | A T_total（s） | B T_total（s） | A/B 外层 KSP | 配对降幅 |
+|---|---:|---:|---:|---:|
+| AB | 435.4448 | 302.4597 | 6,781 / 4,990 | 30.5401% |
+| BA | 437.5546 | 301.2364 | 6,792 / 4,987 | 31.1546% |
+| AB | 435.0716 | 309.3189 | 6,793 / 4,983 | 28.9039% |
+
+配对 T_total 中位降幅 30.5401%，超过 15% 目标。两臂 T_total 中位分别为 435.4448 s 与 302.4597 s。配对 T_job 中位降幅 30.5455%，进程树 RSS 中位由 11.50 GB 增至 16.12 GB。八个窗逐一通过 20 步、40 次原式校正、五相位 11 个全场量及完整 49 通道历史的独立直接法资格。此累计收益归属于 legacy 整配置。作业 727 单独量化整体耦合 MG 的终层通信域。[正式汇总](../research/data/fsi-scalable-10/c20-legacy-formal-761/run-status.json) · [763 独立全场复审](../research/data/fsi-scalable-10/c20-legacy-formal-761/independent-result.json)
