@@ -494,6 +494,8 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
     int action_bad=(matrix_free&&finite_difference)||(!matrix_free&&(reduced_pc||partial_assembly||action_simd||(action_overlap_set&&action_overlap)))||(action_simd&&!partial_assembly),any_action_bad=0;
     MPI_Allreduce(&action_bad,&any_action_bad,1,MPI_INT,MPI_MAX,comm);
     if(any_action_bad) throw std::runtime_error("FSI reduced PC/partial assembly/SIMD require exact matrix-free; SIMD requires partial assembly, and FD tangent is incompatible");
+    if(matrix_free&&f.solid_law==SolidLaw::nhk_m94)
+        throw std::runtime_error("FSI material nhk_m94 requires the assembled operator");
     EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-fsi_threads",&threads,nullptr));
     if(threads<1||threads>256) throw std::runtime_error("-fsi_threads must be between 1 and 256");
     char batch_failure_name[32]{};
@@ -695,7 +697,7 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
     double body_acceleration=0;
     TimeHistory physical_history(bdf2?physical.size():0),displacement_history(bdf2?solid_d.size():0),body_history(bdf2?2:0);
     FsiResult result; result.current_mesh=mesh;
-    std::vector<double> signature_values{double(Elastic),double(f.neo_hookean),f.dt,f.mass,f.damping,
+    std::vector<double> signature_values{double(Elastic),double(f.solid_law),f.dt,f.mass,f.damping,
         f.stiffness,f.pressure,f.density,f.viscosity,f.young,f.poisson,f.solid_density,f.thickness};
     if(dual) {
         signature_values.insert(signature_values.end(),{double(f.domains.fluid_region),double(f.domains.solid_region)});
@@ -1128,7 +1130,7 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
                 }
             }
             if(solid_cell[e]) measured(tangent?log.solid_tangent:log.solid_residual,[&] {
-                auto sr=solid_element(solid_geometry[e],{f.young,f.poisson,f.solid_density,solid_dt,f.neo_hookean,mesh_dt},vs,dn,vn,tangent);
+                auto sr=solid_element(solid_geometry[e],{f.young,f.poisson,f.solid_density,solid_dt,f.solid_law,mesh_dt},vs,dn,vn,tangent);
                 if(!supports.empty())
                     for(std::size_t i=support_offsets[e];i<support_offsets[e+1];++i)
                         support_faces[i].face.evaluate(dn,vs,mesh_dt,&sr,tangent);
@@ -1403,7 +1405,7 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
                         dn[Tet4Vector::dof(a,c)]=reference_d[Tet4Vector::dof(node,c)];
                     }
                     solid_action_cache[solid_cache_slot[e]]=solid_prepare_action(solid_geometry[e],
-                        {f.young,f.poisson,f.solid_density,solid_dt,f.neo_hookean,mesh_dt},state,dn);
+                        {f.young,f.poisson,f.solid_density,solid_dt,f.solid_law,mesh_dt},state,dn);
                     ++prepared_action_cells;
                 }
             }
@@ -1460,7 +1462,7 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
                                 dn[Tet4Vector::dof(a,c)]=reference_d[Tet4Vector::dof(node,c)];
                             }
                             solid_responses[ns]=solid_element_action(solid_geometry[e],
-                                {f.young,f.poisson,f.solid_density,solid_dt,f.neo_hookean,mesh_dt},state,solid_directions[ns],dn);
+                                {f.young,f.poisson,f.solid_density,solid_dt,f.solid_law,mesh_dt},state,solid_directions[ns],dn);
                         }
                         ++ns;
                     }

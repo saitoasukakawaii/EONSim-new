@@ -62,7 +62,7 @@ void verify_direct_actions() {
     // The static map ignores both time-reference displacement and displacement_dt.
     // The last two dynamic maps distinguish inertia from the displacement chain.
     for(bool nonlinear:{false,true}) for(const auto time:std::array<std::array<double,2>,4>{{{0.,.017},{.03,0.},{.03,.017},{.08,.12}}}) {
-        SolidParameters p{120,.28,1.3,time[0],nonlinear,time[1]};
+        SolidParameters p{120,.28,1.3,time[0],nonlinear?SolidLaw::neo_hookean:SolidLaw::linear,time[1]};
         check_action(geometry,p,state,direction,dn,vn,audit);
     }
     const double c=std::cos(.7),s=std::sin(.7);
@@ -71,7 +71,7 @@ void verify_direct_actions() {
         Space3::Tensor<double>{c,-s,0.,s,c,0.,0.,0.,1.},
         Space3::Tensor<double>{.70,.17,-.05,.08,1.15,.12,.02,-.06,.85}};
     for(const auto& F:gradients) for(const auto time:std::array<std::array<double,2>,2>{{{0.,.2},{.03,.017}}}) {
-        const SolidParameters p{240,.32,2.1,time[0],true,time[1]};
+        const SolidParameters p{240,.32,2.1,time[0],SolidLaw::neo_hookean,time[1]};
         const double chain=p.dt>0?p.displacement_dt:1.;
         State affine{};
         for(int a=0;a<4;++a) for(int i=0;i<3;++i) {
@@ -81,7 +81,7 @@ void verify_direct_actions() {
         }
         check_action(geometry,p,affine,direction,dn,vn,audit);
     }
-    const SolidParameters nonlinear{120,.28,1.,0.,true};
+    const SolidParameters nonlinear{120,.28,1.,0.,SolidLaw::neo_hookean};
     State inverted{};
     for(int a=0;a<4;++a) inverted[3*a]=-2.*coordinates[a][0];
     bool old_rejected=false,new_rejected=false;
@@ -216,7 +216,7 @@ void benchmark_actions() {
     constexpr int samples=7,calls=20000;
     volatile double sink=0.;
     for(bool nonlinear:{false,true}) for(bool support:{false,true}) {
-        const SolidParameters p{120,.28,1.3,.03,nonlinear,.017};
+        const SolidParameters p{120,.28,1.3,.03,nonlinear?SolidLaw::neo_hookean:SolidLaw::linear,.017};
         const auto evaluate=[&](bool direct,std::size_t slot) {
             State result{};
             if(direct) {
@@ -277,7 +277,7 @@ int main(int argc,char** argv) {
         std::array<State,7> changes{},oracle{};
         const auto geometry=tet4_geometry(coordinates);
         for(std::size_t k=0;k<caches.size();++k) {
-            SolidParameters p{120.+k*17,.28,1.+.3*k,k%3==0?0.:.013+.001*k,bool(k%2),.023};
+            SolidParameters p{120.+k*17,.28,1.+.3*k,k%3==0?0.:.013+.001*k,k%2?SolidLaw::neo_hookean:SolidLaw::linear,.023};
             State state{},dn{};
             for(int i=0;i<12;++i) {state[i]=.02*std::sin(i+k);dn[i]=.003*std::cos(i-k*.2);changes[k][i]=std::cos(3*i+.3*k);}
             caches[k]=solid_prepare_action(geometry,p,state,dn);
@@ -298,7 +298,8 @@ int main(int argc,char** argv) {
     std::array<double,12> x{},dn{},vn{},direction{};
     for(int i=0;i<12;++i) { x[i]=.03*std::sin(i+1); dn[i]=.02*std::cos(i+1); vn[i]=.04*std::sin(2*i); direction[i]=std::sin(3*i+.7); }
     for(const auto p:{SolidParameters{120,.28,1.3,0},SolidParameters{120,.28,1.3,.03},
-                     SolidParameters{120,.28,1.3,.03,false,.017},SolidParameters{120,.28,1.3,.03,true,.017}}) {
+                     SolidParameters{120,.28,1.3,.03,SolidLaw::linear,.017},
+                     SolidParameters{120,.28,1.3,.03,SolidLaw::neo_hookean,.017}}) {
         const auto e=solid_element(g,p,x,dn,vn);
         const auto residual_only=solid_element(g,p,x,dn,vn,false);
         if(residual_only.residual!=e.residual || residual_only.strain_energy!=e.strain_energy || residual_only.kinetic_energy!=e.kinetic_energy)

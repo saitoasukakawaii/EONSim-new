@@ -118,7 +118,7 @@ SolidResult solve_solid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
         const auto& reference_d=(bdf2&&step)||alpha_step?effective_d:displacement;
         const auto& reference_v=(bdf2&&step)||alpha_step?effective_v:velocity;
         try {
-        const auto parameters=[&](std::size_t e) { const auto& m=materials[e]; return SolidParameters{m.young,m.poisson,m.density,integration_dt,m.neo_hookean,displacement_dt}; };
+        const auto parameters=[&](std::size_t e) { const auto& m=materials[e]; return SolidParameters{m.young,m.poisson,m.density,integration_dt,m.neo_hookean?SolidLaw::neo_hookean:SolidLaw::linear,displacement_dt}; };
         const auto assemble=[&](const std::vector<double>& x,Vec r,Mat j) {
             for(std::size_t e=0;e<mesh.cells.size();++e) {
                 Tet4Vector::State<double> state,dn,vn;
@@ -162,7 +162,7 @@ SolidResult solve_solid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
                 d[Tet4Vector::components*a+c]=next_d[n]; v[Tet4Vector::components*a+c]=next_v[n];
             }
             const auto& m=materials[e];
-            local[0]+=solid_element(geometry[e],{m.young,m.poisson,m.density,0,m.neo_hookean},d,{},{},false).strain_energy;
+            local[0]+=solid_element(geometry[e],{m.young,m.poisson,m.density,0,m.neo_hookean?SolidLaw::neo_hookean:SolidLaw::linear},d,{},{},false).strain_energy;
             // kinetic energy depends only on velocity; dt is irrelevant to that term.
             local[1]+=solid_element(geometry[e],{m.young,m.poisson,m.density,1},v,{},{},false).kinetic_energy;
         }
@@ -219,7 +219,7 @@ SolidResult solve_solid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
                     d[i]=displacement[n]; ids[i]=layout.local_to_global[n];
                 }
                 const auto& material=materials[e];
-                residual=solid_element(geometry[e],{material.young,material.poisson,material.density,0,material.neo_hookean},d,{},{},false).residual;
+                residual=solid_element(geometry[e],{material.young,material.poisson,material.density,0,material.neo_hookean?SolidLaw::neo_hookean:SolidLaw::linear},d,{},{},false).residual;
                 for(int a=0;a<Tet4Topology::nodes;++a) for(int b=0;b<Tet4Topology::nodes;++b) for(int c=0;c<Space3::dimension;++c) {
                     const double mass=material.density*geometry[e].volume*Tet4Topology::mass_weight(a,b);
                     const auto row=Tet4Vector::dof(a,c),col=Tet4Vector::dof(b,c);

@@ -3,6 +3,7 @@
  * @brief YAML 物理参数与命令行覆盖的运行控制；每个算例只选择一种入口。 */
 
 #include "eonsim/discretization.hpp"
+#include "eonsim/hyperelastic.hpp"
 #include <array>
 #include <cstdint>
 #include <optional>
@@ -143,7 +144,8 @@ struct FsiConfig {
     std::optional<double> stabilization_time_scale; ///< Fixed time in the cellwise model, in seconds.
     bool regular_tet_stabilization=false; ///< Current, permutation-invariant metric for SUPG/PSPG and grad-div.
     double grad_div_viscosity=0; ///< Optional spatially uniform grad-div coefficient, Pa s.
-    bool elastic=false, neo_hookean=false;
+    bool elastic=false;
+    SolidLaw solid_law=SolidLaw::linear;
     double young=100, poisson=.3, solid_density=1, thickness=.25;
     double dt=.02, mass=2, damping=.3, stiffness=5, pressure=1, density=1, viscosity=1;
     int steps=5;

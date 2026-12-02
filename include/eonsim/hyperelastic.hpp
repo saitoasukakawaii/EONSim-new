@@ -3,6 +3,8 @@
  * @brief 可压缩 Neo-Hookean 的参考构形应力与一致材料切线。 */
 #include "eonsim/discretization.hpp"
 namespace eonsim {
+enum class SolidLaw { linear=0, neo_hookean=1, nhk_m94=2 };
+
 template<int Dimension> struct HyperelasticResponseData {
     using Space=CartesianSpace<Dimension>;
     double energy=0,jacobian=1;
@@ -16,4 +18,9 @@ using HyperelasticResponse=HyperelasticResponseData<Space3::dimension>;
  * compute_tangent=false 跳过材料切线，返回的 tangent 保持为零；应力与能量不变。
  */
 HyperelasticResponse neo_hookean(const Space3::Tensor<double>& F,double young,double poisson,bool compute_tangent=true);
+
+/** svFSI nHK with M94 dilation, using W=mu/2*(J^(-2/3)*tr(F^T F)-3)
+ * + kappa*(J-1-ln(J)). Stress, tangent, and Jacobian follow the conventions above.
+ */
+HyperelasticResponse nhk_m94(const Space3::Tensor<double>& F,double young,double poisson,bool compute_tangent=true);
 }

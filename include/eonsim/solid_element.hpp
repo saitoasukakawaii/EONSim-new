@@ -3,9 +3,11 @@
  * @brief 参考构形 Tet4 线弹性/Neo-Hookean 与一致质量矩阵。 */
 #include "eonsim/tet4.hpp"
 #include "eonsim/boundary_geometry.hpp"
+#include "eonsim/hyperelastic.hpp"
 namespace eonsim {
 struct SolidParameters {
-    double young=100, poisson=.3, density=1, dt=0; bool neo_hookean=false;
+    double young=100, poisson=.3, density=1, dt=0;
+    SolidLaw law=SolidLaw::linear;
     double displacement_dt=0; ///< 正值单独指定位移对速度的链系数；0沿用dt（BE/BDF2）。
 };
 template<class Element> struct SolidElementResult {

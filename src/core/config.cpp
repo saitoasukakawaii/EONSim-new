@@ -419,8 +419,9 @@ Config read_config(const std::filesystem::path& path)
 
         if(f["material"]) {
             const auto material=f["material"].as<std::string>();
-            if(material!="linear" && material!="neo_hookean") throw std::runtime_error("Unknown FSI material");
-            v.neo_hookean=material=="neo_hookean";
+            if(material=="nhk_m94") v.solid_law=SolidLaw::nhk_m94;
+            else if(material=="neo_hookean") v.solid_law=SolidLaw::neo_hookean;
+            else if(material!="linear") throw std::runtime_error("Unknown FSI material");
         }
         if(f["body"]) {
             const auto body=f["body"].as<std::string>();
@@ -550,7 +551,7 @@ Config read_config(const std::filesystem::path& path)
                !std::isfinite(inlet.ramp_time)||inlet.ramp_time<0) throw std::runtime_error("Invalid FSI inlet");
             v.inlet=inlet;
         }
-        if(v.neo_hookean && !v.elastic) throw std::runtime_error("Neo-Hookean FSI requires an elastic body");
+        if(v.solid_law!=SolidLaw::linear && !v.elastic) throw std::runtime_error("Neo-Hookean FSI requires an elastic body");
         if(f["young"]) v.young=f["young"].as<double>();
         if(f["poisson"]) v.poisson=f["poisson"].as<double>();
         if(f["solid_density"]) v.solid_density=f["solid_density"].as<double>();
