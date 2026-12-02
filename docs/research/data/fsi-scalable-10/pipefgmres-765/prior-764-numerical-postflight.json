@@ -1,0 +1,41 @@
+{
+  "job": 764,
+  "scope": "salvaged independent FP64/wide and structure audit of the actual NUMA1 positive control",
+  "slurm": "FAILED 1:0",
+  "raw": "/home/shuoxing/workspace/fsi-scalable-10-runs/c409-pipe-rankfile-slots-retry-762-20261202T013314Z-2uDWhP/run-764-zPYovm",
+  "mpi_ranks_verified": 64,
+  "positive_control": {
+    "accepted": true,
+    "root": {
+      "reason": 2,
+      "iterations": 371,
+      "rhs_norm": 1.9084936833830605e-09,
+      "true_norm": 1.8645914479334557e-15,
+      "rtol": 1e-06,
+      "atol": 1e-23
+    },
+    "actual_structure_modes": [
+      6
+    ],
+    "outer": {
+      "fp64_norm": 1.864595435190038e-15,
+      "wide_norm": 1.8645772695285926e-15,
+      "rhs_norm": 1.9084936833830605e-09,
+      "limit": 1.9084936833830605e-15,
+      "passes": true
+    },
+    "original_structure": {
+      "rows": 186615,
+      "nonzeros": 7749564,
+      "rhs_norm": 968.0487594842564,
+      "residual_norm": 0.8186671374625031,
+      "relative_residual": 0.0008456879154503139,
+      "meets_1e_3": true
+    },
+    "rejected_structural_returns": []
+  },
+  "original_gate_receipt_present": false,
+  "pipe_launched": false,
+  "pair_comparison_eligible": false,
+  "failure": "The loader lacked the pinned frozen_gate.py directory for solid_equation import."
+}

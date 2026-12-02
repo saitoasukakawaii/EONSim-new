@@ -159,3 +159,19 @@ C409 冻结数字使用一个 64-rank 线性系统。C20 等 128 物理核计时
 | AB | 435.0716 | 309.3189 | 6,793 / 4,983 | 28.9039% |
 
 配对 T_total 中位降幅 30.5401%，超过 15% 目标。两臂 T_total 中位分别为 435.4448 s 与 302.4597 s。配对 T_job 中位降幅 30.5455%，进程树 RSS 中位由 11.50 GB 增至 16.12 GB。八个窗逐一通过 20 步、40 次原式校正、五相位 11 个全场量及完整 49 通道历史的独立直接法资格。此累计收益归属于 legacy 整配置。作业 727 单独量化整体耦合 MG 的终层通信域。[正式汇总](../research/data/fsi-scalable-10/c20-legacy-formal-761/run-status.json) · [763 独立全场复审](../research/data/fsi-scalable-10/c20-legacy-formal-761/independent-result.json)
+
+
+## PIPEFGMRES 通信重叠的冻结对照
+
+765 用归档 Release `96dad2f`，在同一独占节点、同一 NUMA1 的 64 个物理核、同一 924,953 行冻结方程和两 rank GMRES 粗层上完成两臂。求解器 argv 仅将外层类型由 `fgmres` 改成 `pipefgmres`。两臂的独立未缩放 FP64 和宽累加复算、结构子方程门槛以及六个真实 GAMG 近零模态均通过。
+
+| 项目 | FGMRES | PIPEFGMRES |
+|---|---:|---:|
+| 外层 KSP 迭代 | 371 | 378 |
+| 同口径冻结求解（s） | 57.6071 | 62.9063 |
+| PETSc 最大 rank 归约计数 | 186,300 | 173,119 |
+| 正交化事件最大 rank 归约计数 | 46,038 | 29,161 |
+| PCApply 画像最大 rank 累计时间（s） | 48.8617 | 54.1521 |
+| solver 进程树峰值 RSS（GB） | 13.97 | 15.46 |
+
+PETSc 记录的归约次数下降 7.08%，这次冻结求解耗时增加 9.20%，并有更多的外层迭代与 PC 应用。画像时间可以嵌套，最大 rank 计数与 729 的逐 rank PMPI 累加口径不同。此单次冻结对照将流水线路径保留在实验范围。[逐臂与原式收据](../research/data/fsi-scalable-10/pipefgmres-765/postflight.json)

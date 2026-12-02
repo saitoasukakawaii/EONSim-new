@@ -1,0 +1,67 @@
+{
+  "job": "765",
+  "historical_audit_script": "/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/frozen-fp64-audit-703/audit-existing-frozen.py",
+  "historical_audit_sha256": "a1fec62bed9493c8390e2b45082865442806c2b75cec041e61e52b022fd268d3",
+  "arms": {
+    "restart100": {
+      "accepted": true,
+      "root": {
+        "reason": 2,
+        "iterations": 371,
+        "rhs_norm": 1.9084936833830605e-09,
+        "true_norm": 1.864591759425704e-15,
+        "rtol": 1e-06,
+        "atol": 1e-23
+      },
+      "actual_structure_modes": [
+        6
+      ],
+      "outer": {
+        "fp64_norm": 1.8645954599597397e-15,
+        "wide_norm": 1.864577214535706e-15,
+        "rhs_norm": 1.9084936833830605e-09,
+        "limit": 1.9084936833830605e-15,
+        "passes": true
+      },
+      "original_structure": {
+        "rows": 186615,
+        "nonzeros": 7749564,
+        "rhs_norm": 968.0487594842564,
+        "residual_norm": 0.8186671374622216,
+        "relative_residual": 0.0008456879154500232,
+        "meets_1e_3": true
+      },
+      "rejected_structural_returns": []
+    },
+    "pipe100": {
+      "accepted": true,
+      "root": {
+        "reason": 2,
+        "iterations": 378,
+        "rhs_norm": 1.9084936833830605e-09,
+        "true_norm": 1.8720081820182164e-15,
+        "rtol": 1e-06,
+        "atol": 1e-23
+      },
+      "actual_structure_modes": [
+        6
+      ],
+      "outer": {
+        "fp64_norm": 1.8720120558908455e-15,
+        "wide_norm": 1.8719941364867747e-15,
+        "rhs_norm": 1.9084936833830605e-09,
+        "limit": 1.9084936833830605e-15,
+        "passes": true
+      },
+      "original_structure": {
+        "rows": 186615,
+        "nonzeros": 7749564,
+        "rhs_norm": 968.0487594842564,
+        "residual_norm": 0.8186671374621576,
+        "relative_residual": 0.000845687915449957,
+        "meets_1e_3": true
+      },
+      "rejected_structural_returns": []
+    }
+  }
+}

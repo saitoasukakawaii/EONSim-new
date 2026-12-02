@@ -138,3 +138,8 @@ using the policy there. Job 707 was a single pilot per layout in one allocation.
 | 763 | `legacy-c20-clean.CXTeUufN/postflight-761-g1kq7x03` | [独立全场复审](c20-legacy-formal-761/independent-result.json) · `98d8cf659ee24a2ff199b4de6d19f832cde2619e02697cea13628e24c9b33db7` |
 
 760 的 [独立核查](c409-restart-760/c409-760-independent.json) SHA-256 为 `93ff6729a91b8019880df9cdee01f0a7a89552f90432117569f9c4d85bef9d8c`。761 的 [日志、绑核和计时核查](c20-legacy-formal-761/legacy-761-independent-lightweight.json) 为 `df4e5405f88fafd261c533e215e9c1c479114920f27362b8c91c49c05041ce20`，同目录保存八个窗口的资格和四批成对比较。两次完整复审输出一致。751、753、757 与 762 的启动和资格故障结合后续重试记录追踪。[终态](c20-legacy-formal-761/slurm-terminal.psv)
+
+
+## 外层流水线冻结对照
+
+765 原始目录位于 `c409-pipe-gate-import-retry-764-20261202T020125Z-H3BQHZ/run-765-WliyxA`。同一归档构建和物理核上的 [对照汇总](pipefgmres-765/ladder-summary.json) SHA-256 为 `1ddf94a5b652fe7a951c5af129d6611ccf0ab357adbd905acc86fde9be24acf7`，[原式独立复算](pipefgmres-765/independent-fp64.json) 为 `8a31de07d609ee1800948a6e5af24180ae512cbf0be77f97517008b59843cff8`，[实测配置与事件](pipefgmres-765/postflight.json) 为 `482375a432d7d1fc3745d8620163a2df5a21695d9820268f29b0301cd103c820`。较早的运行目录、终态与原因均从 [验收记录](../../../development/FSI_SCALABLE_10_VALIDATION.md#pipefgmres-数值资格与启动故障) 追踪。

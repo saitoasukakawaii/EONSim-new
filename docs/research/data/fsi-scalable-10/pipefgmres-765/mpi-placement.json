@@ -1,0 +1,1012 @@
+{
+  "historical_mpi_launcher": [
+    "/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/orterun",
+    "--map-by",
+    "core",
+    "--bind-to",
+    "core",
+    "-n",
+    "64"
+  ],
+  "mpi_launcher": [
+    "/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/orterun",
+    "--host",
+    "node01:64",
+    "--rankfile",
+    "/home/shuoxing/workspace/fsi-scalable-10-runs/c409-pipe-gate-import-retry-764-20261202T020125Z-H3BQHZ/run-765-WliyxA/numa1.rankfile",
+    "-n",
+    "64"
+  ],
+  "numa_node": 1,
+  "cpu_list": "64-127",
+  "parent_affinity": [
+    64,
+    65,
+    66,
+    67,
+    68,
+    69,
+    70,
+    71,
+    72,
+    73,
+    74,
+    75,
+    76,
+    77,
+    78,
+    79,
+    80,
+    81,
+    82,
+    83,
+    84,
+    85,
+    86,
+    87,
+    88,
+    89,
+    90,
+    91,
+    92,
+    93,
+    94,
+    95,
+    96,
+    97,
+    98,
+    99,
+    100,
+    101,
+    102,
+    103,
+    104,
+    105,
+    106,
+    107,
+    108,
+    109,
+    110,
+    111,
+    112,
+    113,
+    114,
+    115,
+    116,
+    117,
+    118,
+    119,
+    120,
+    121,
+    122,
+    123,
+    124,
+    125,
+    126,
+    127
+  ],
+  "rankfile_sha256": "03b4a9dfaf86d1f201c56c7c676ae1b0dda119fcaa7e69fc0bc2cffb3bacc8b8",
+  "memory_policy": "same default first touch in both arms",
+  "smoke_argv": [
+    "/usr/bin/timeout",
+    "-k",
+    "3",
+    "25",
+    "/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/orterun",
+    "--host",
+    "node01:64",
+    "--rankfile",
+    "/home/shuoxing/workspace/fsi-scalable-10-runs/c409-pipe-gate-import-retry-764-20261202T020125Z-H3BQHZ/run-765-WliyxA/numa1.rankfile",
+    "-n",
+    "64",
+    "/home/shuoxing/miniforge/envs/moose/bin/python",
+    "-B",
+    "/home/shuoxing/workspace/fsi-scalable-10-runs/c409-pipe-gate-import-retry-764-20261202T020125Z-H3BQHZ/run-765-WliyxA/numa_placement.py",
+    "--rank"
+  ],
+  "rankfile_mca": {
+    "OMPI_MCA_rmaps_rank_file_physical": "1"
+  },
+  "exit_code": 0,
+  "mpi_init_verified": true,
+  "rank_bindings": {
+    "40": [
+      104
+    ],
+    "42": [
+      106
+    ],
+    "46": [
+      110
+    ],
+    "33": [
+      97
+    ],
+    "35": [
+      99
+    ],
+    "38": [
+      102
+    ],
+    "44": [
+      108
+    ],
+    "45": [
+      109
+    ],
+    "47": [
+      111
+    ],
+    "24": [
+      88
+    ],
+    "28": [
+      92
+    ],
+    "30": [
+      94
+    ],
+    "32": [
+      96
+    ],
+    "34": [
+      98
+    ],
+    "36": [
+      100
+    ],
+    "37": [
+      101
+    ],
+    "39": [
+      103
+    ],
+    "41": [
+      105
+    ],
+    "43": [
+      107
+    ],
+    "48": [
+      112
+    ],
+    "49": [
+      113
+    ],
+    "50": [
+      114
+    ],
+    "51": [
+      115
+    ],
+    "52": [
+      116
+    ],
+    "54": [
+      118
+    ],
+    "55": [
+      119
+    ],
+    "25": [
+      89
+    ],
+    "31": [
+      95
+    ],
+    "53": [
+      117
+    ],
+    "5": [
+      69
+    ],
+    "56": [
+      120
+    ],
+    "57": [
+      121
+    ],
+    "58": [
+      122
+    ],
+    "59": [
+      123
+    ],
+    "60": [
+      124
+    ],
+    "61": [
+      125
+    ],
+    "62": [
+      126
+    ],
+    "63": [
+      127
+    ],
+    "8": [
+      72
+    ],
+    "9": [
+      73
+    ],
+    "10": [
+      74
+    ],
+    "11": [
+      75
+    ],
+    "12": [
+      76
+    ],
+    "13": [
+      77
+    ],
+    "14": [
+      78
+    ],
+    "16": [
+      80
+    ],
+    "17": [
+      81
+    ],
+    "18": [
+      82
+    ],
+    "19": [
+      83
+    ],
+    "20": [
+      84
+    ],
+    "21": [
+      85
+    ],
+    "22": [
+      86
+    ],
+    "23": [
+      87
+    ],
+    "26": [
+      90
+    ],
+    "27": [
+      91
+    ],
+    "29": [
+      93
+    ],
+    "15": [
+      79
+    ],
+    "1": [
+      65
+    ],
+    "3": [
+      67
+    ],
+    "4": [
+      68
+    ],
+    "7": [
+      71
+    ],
+    "2": [
+      66
+    ],
+    "6": [
+      70
+    ],
+    "0": [
+      64
+    ]
+  },
+  "rank_rows": [
+    {
+      "rank": 40,
+      "size": 64,
+      "mpi_initialized": true,
+      "local_size": 64,
+      "cpus": [
+        104
+      ],
+      "cpus_allowed_list": "104",
+      "mems_allowed": "0-1"
+    },
+    {
+      "rank": 42,
+      "size": 64,
+      "mpi_initialized": true,
+      "local_size": 64,
+      "cpus": [
+        106
+      ],
+      "cpus_allowed_list": "106",
+      "mems_allowed": "0-1"
+    },
+    {
+      "rank": 46,
+      "size": 64,
+      "mpi_initialized": true,
+      "local_size": 64,
+      "cpus": [
+        110
+      ],
+      "cpus_allowed_list": "110",
+      "mems_allowed": "0-1"
+    },
+    {
+      "rank": 33,
+      "size": 64,
+      "mpi_initialized": true,
+      "local_size": 64,
+      "cpus": [
+        97
+      ],
+      "cpus_allowed_list": "97",
+      "mems_allowed": "0-1"
+    },
+    {
+      "rank": 35,
+      "size": 64,
+      "mpi_initialized": true,
+      "local_size": 64,
+      "cpus": [
+        99
+      ],
+      "cpus_allowed_list": "99",
+      "mems_allowed": "0-1"
+    },
+    {
+      "rank": 38,
+      "size": 64,
+      "mpi_initialized": true,
+      "local_size": 64,
+      "cpus": [
+        102
+      ],
+      "cpus_allowed_list": "102",
+      "mems_allowed": "0-1"
+    },
+    {
+      "rank": 44,
+      "size": 64,
+      "mpi_initialized": true,
+      "local_size": 64,
+      "cpus": [
+        108
+      ],
+      "cpus_allowed_list": "108",
+      "mems_allowed": "0-1"
+    },
+    {
+      "rank": 45,
+      "size": 64,
+      "mpi_initialized": true,
+      "local_size": 64,
+      "cpus": [
+        109
+      ],
+      "cpus_allowed_list": "109",
+      "mems_allowed": "0-1"
+    },
+    {
+      "rank": 47,
+      "size": 64,
+      "mpi_initialized": true,
+      "local_size": 64,
+      "cpus": [
+        111
+      ],
+      "cpus_allowed_list": "111",
+      "mems_allowed": "0-1"
+    },
+    {
+      "rank": 24,
+      "size": 64,
+      "mpi_initialized": true,
+      "local_size": 64,
+      "cpus": [
+        88
+      ],
+      "cpus_allowed_list": "88",
+      "mems_allowed": "0-1"
+    },
+    {
+      "rank": 28,
+      "size": 64,
+      "mpi_initialized": true,
+      "local_size": 64,
+      "cpus": [
+        92
+      ],
+      "cpus_allowed_list": "92",
+      "mems_allowed": "0-1"
+    },
+    {
+      "rank": 30,
+      "size": 64,
+      "mpi_initialized": true,
+      "local_size": 64,
+      "cpus": [
+        94
+      ],
+      "cpus_allowed_list": "94",
+      "mems_allowed": "0-1"
+    },
+    {
+      "rank": 32,
+      "size": 64,
+      "mpi_initialized": true,
+      "local_size": 64,
+      "cpus": [
+        96
+      ],
+      "cpus_allowed_list": "96",
+      "mems_allowed": "0-1"
+    },
+    {
+      "rank": 34,
+      "size": 64,
+      "mpi_initialized": true,
+      "local_size": 64,
+      "cpus": [
+        98
+      ],
+      "cpus_allowed_list": "98",
+      "mems_allowed": "0-1"
+    },
+    {
+      "rank": 36,
+      "size": 64,
+      "mpi_initialized": true,
+      "local_size": 64,
+      "cpus": [
+        100
+      ],
+      "cpus_allowed_list": "100",
+      "mems_allowed": "0-1"
+    },
+    {
+      "rank": 37,
+      "size": 64,
+      "mpi_initialized": true,
+      "local_size": 64,
+      "cpus": [
+        101
+      ],
+      "cpus_allowed_list": "101",
+      "mems_allowed": "0-1"
+    },
+    {
+      "rank": 39,
+      "size": 64,
+      "mpi_initialized": true,
+      "local_size": 64,
+      "cpus": [
+        103
+      ],
+      "cpus_allowed_list": "103",
+      "mems_allowed": "0-1"
+    },
+    {
+      "rank": 41,
+      "size": 64,
+      "mpi_initialized": true,
+      "local_size": 64,
+      "cpus": [
+        105
+      ],
+      "cpus_allowed_list": "105",
+      "mems_allowed": "0-1"
+    },
+    {
+      "rank": 43,
+      "size": 64,
+      "mpi_initialized": true,
+      "local_size": 64,
+      "cpus": [
+        107
+      ],
+      "cpus_allowed_list": "107",
+      "mems_allowed": "0-1"
+    },
+    {
+      "rank": 48,
+      "size": 64,
+      "mpi_initialized": true,
+      "local_size": 64,
+      "cpus": [
+        112
+      ],
+      "cpus_allowed_list": "112",
+      "mems_allowed": "0-1"
+    },
+    {
+      "rank": 49,
+      "size": 64,
+      "mpi_initialized": true,
+      "local_size": 64,
+      "cpus": [
+        113
+      ],
+      "cpus_allowed_list": "113",
+      "mems_allowed": "0-1"
+    },
+    {
+      "rank": 50,
+      "size": 64,
+      "mpi_initialized": true,
+      "local_size": 64,
+      "cpus": [
+        114
+      ],
+      "cpus_allowed_list": "114",
+      "mems_allowed": "0-1"
+    },
+    {
+      "rank": 51,
+      "size": 64,
+      "mpi_initialized": true,
+      "local_size": 64,
+      "cpus": [
+        115
+      ],
+      "cpus_allowed_list": "115",
+      "mems_allowed": "0-1"
+    },
+    {
+      "rank": 52,
+      "size": 64,
+      "mpi_initialized": true,
+      "local_size": 64,
+      "cpus": [
+        116
+      ],
+      "cpus_allowed_list": "116",
+      "mems_allowed": "0-1"
+    },
+    {
+      "rank": 54,
+      "size": 64,
+      "mpi_initialized": true,
+      "local_size": 64,
+      "cpus": [
+        118
+      ],
+      "cpus_allowed_list": "118",
+      "mems_allowed": "0-1"
+    },
+    {
+      "rank": 55,
+      "size": 64,
+      "mpi_initialized": true,
+      "local_size": 64,
+      "cpus": [
+        119
+      ],
+      "cpus_allowed_list": "119",
+      "mems_allowed": "0-1"
+    },
+    {
+      "rank": 25,
+      "size": 64,
+      "mpi_initialized": true,
+      "local_size": 64,
+      "cpus": [
+        89
+      ],
+      "cpus_allowed_list": "89",
+      "mems_allowed": "0-1"
+    },
+    {
+      "rank": 31,
+      "size": 64,
+      "mpi_initialized": true,
+      "local_size": 64,
+      "cpus": [
+        95
+      ],
+      "cpus_allowed_list": "95",
+      "mems_allowed": "0-1"
+    },
+    {
+      "rank": 53,
+      "size": 64,
+      "mpi_initialized": true,
+      "local_size": 64,
+      "cpus": [
+        117
+      ],
+      "cpus_allowed_list": "117",
+      "mems_allowed": "0-1"
+    },
+    {
+      "rank": 5,
+      "size": 64,
+      "mpi_initialized": true,
+      "local_size": 64,
+      "cpus": [
+        69
+      ],
+      "cpus_allowed_list": "69",
+      "mems_allowed": "0-1"
+    },
+    {
+      "rank": 56,
+      "size": 64,
+      "mpi_initialized": true,
+      "local_size": 64,
+      "cpus": [
+        120
+      ],
+      "cpus_allowed_list": "120",
+      "mems_allowed": "0-1"
+    },
+    {
+      "rank": 57,
+      "size": 64,
+      "mpi_initialized": true,
+      "local_size": 64,
+      "cpus": [
+        121
+      ],
+      "cpus_allowed_list": "121",
+      "mems_allowed": "0-1"
+    },
+    {
+      "rank": 58,
+      "size": 64,
+      "mpi_initialized": true,
+      "local_size": 64,
+      "cpus": [
+        122
+      ],
+      "cpus_allowed_list": "122",
+      "mems_allowed": "0-1"
+    },
+    {
+      "rank": 59,
+      "size": 64,
+      "mpi_initialized": true,
+      "local_size": 64,
+      "cpus": [
+        123
+      ],
+      "cpus_allowed_list": "123",
+      "mems_allowed": "0-1"
+    },
+    {
+      "rank": 60,
+      "size": 64,
+      "mpi_initialized": true,
+      "local_size": 64,
+      "cpus": [
+        124
+      ],
+      "cpus_allowed_list": "124",
+      "mems_allowed": "0-1"
+    },
+    {
+      "rank": 61,
+      "size": 64,
+      "mpi_initialized": true,
+      "local_size": 64,
+      "cpus": [
+        125
+      ],
+      "cpus_allowed_list": "125",
+      "mems_allowed": "0-1"
+    },
+    {
+      "rank": 62,
+      "size": 64,
+      "mpi_initialized": true,
+      "local_size": 64,
+      "cpus": [
+        126
+      ],
+      "cpus_allowed_list": "126",
+      "mems_allowed": "0-1"
+    },
+    {
+      "rank": 63,
+      "size": 64,
+      "mpi_initialized": true,
+      "local_size": 64,
+      "cpus": [
+        127
+      ],
+      "cpus_allowed_list": "127",
+      "mems_allowed": "0-1"
+    },
+    {
+      "rank": 8,
+      "size": 64,
+      "mpi_initialized": true,
+      "local_size": 64,
+      "cpus": [
+        72
+      ],
+      "cpus_allowed_list": "72",
+      "mems_allowed": "0-1"
+    },
+    {
+      "rank": 9,
+      "size": 64,
+      "mpi_initialized": true,
+      "local_size": 64,
+      "cpus": [
+        73
+      ],
+      "cpus_allowed_list": "73",
+      "mems_allowed": "0-1"
+    },
+    {
+      "rank": 10,
+      "size": 64,
+      "mpi_initialized": true,
+      "local_size": 64,
+      "cpus": [
+        74
+      ],
+      "cpus_allowed_list": "74",
+      "mems_allowed": "0-1"
+    },
+    {
+      "rank": 11,
+      "size": 64,
+      "mpi_initialized": true,
+      "local_size": 64,
+      "cpus": [
+        75
+      ],
+      "cpus_allowed_list": "75",
+      "mems_allowed": "0-1"
+    },
+    {
+      "rank": 12,
+      "size": 64,
+      "mpi_initialized": true,
+      "local_size": 64,
+      "cpus": [
+        76
+      ],
+      "cpus_allowed_list": "76",
+      "mems_allowed": "0-1"
+    },
+    {
+      "rank": 13,
+      "size": 64,
+      "mpi_initialized": true,
+      "local_size": 64,
+      "cpus": [
+        77
+      ],
+      "cpus_allowed_list": "77",
+      "mems_allowed": "0-1"
+    },
+    {
+      "rank": 14,
+      "size": 64,
+      "mpi_initialized": true,
+      "local_size": 64,
+      "cpus": [
+        78
+      ],
+      "cpus_allowed_list": "78",
+      "mems_allowed": "0-1"
+    },
+    {
+      "rank": 16,
+      "size": 64,
+      "mpi_initialized": true,
+      "local_size": 64,
+      "cpus": [
+        80
+      ],
+      "cpus_allowed_list": "80",
+      "mems_allowed": "0-1"
+    },
+    {
+      "rank": 17,
+      "size": 64,
+      "mpi_initialized": true,
+      "local_size": 64,
+      "cpus": [
+        81
+      ],
+      "cpus_allowed_list": "81",
+      "mems_allowed": "0-1"
+    },
+    {
+      "rank": 18,
+      "size": 64,
+      "mpi_initialized": true,
+      "local_size": 64,
+      "cpus": [
+        82
+      ],
+      "cpus_allowed_list": "82",
+      "mems_allowed": "0-1"
+    },
+    {
+      "rank": 19,
+      "size": 64,
+      "mpi_initialized": true,
+      "local_size": 64,
+      "cpus": [
+        83
+      ],
+      "cpus_allowed_list": "83",
+      "mems_allowed": "0-1"
+    },
+    {
+      "rank": 20,
+      "size": 64,
+      "mpi_initialized": true,
+      "local_size": 64,
+      "cpus": [
+        84
+      ],
+      "cpus_allowed_list": "84",
+      "mems_allowed": "0-1"
+    },
+    {
+      "rank": 21,
+      "size": 64,
+      "mpi_initialized": true,
+      "local_size": 64,
+      "cpus": [
+        85
+      ],
+      "cpus_allowed_list": "85",
+      "mems_allowed": "0-1"
+    },
+    {
+      "rank": 22,
+      "size": 64,
+      "mpi_initialized": true,
+      "local_size": 64,
+      "cpus": [
+        86
+      ],
+      "cpus_allowed_list": "86",
+      "mems_allowed": "0-1"
+    },
+    {
+      "rank": 23,
+      "size": 64,
+      "mpi_initialized": true,
+      "local_size": 64,
+      "cpus": [
+        87
+      ],
+      "cpus_allowed_list": "87",
+      "mems_allowed": "0-1"
+    },
+    {
+      "rank": 26,
+      "size": 64,
+      "mpi_initialized": true,
+      "local_size": 64,
+      "cpus": [
+        90
+      ],
+      "cpus_allowed_list": "90",
+      "mems_allowed": "0-1"
+    },
+    {
+      "rank": 27,
+      "size": 64,
+      "mpi_initialized": true,
+      "local_size": 64,
+      "cpus": [
+        91
+      ],
+      "cpus_allowed_list": "91",
+      "mems_allowed": "0-1"
+    },
+    {
+      "rank": 29,
+      "size": 64,
+      "mpi_initialized": true,
+      "local_size": 64,
+      "cpus": [
+        93
+      ],
+      "cpus_allowed_list": "93",
+      "mems_allowed": "0-1"
+    },
+    {
+      "rank": 15,
+      "size": 64,
+      "mpi_initialized": true,
+      "local_size": 64,
+      "cpus": [
+        79
+      ],
+      "cpus_allowed_list": "79",
+      "mems_allowed": "0-1"
+    },
+    {
+      "rank": 1,
+      "size": 64,
+      "mpi_initialized": true,
+      "local_size": 64,
+      "cpus": [
+        65
+      ],
+      "cpus_allowed_list": "65",
+      "mems_allowed": "0-1"
+    },
+    {
+      "rank": 3,
+      "size": 64,
+      "mpi_initialized": true,
+      "local_size": 64,
+      "cpus": [
+        67
+      ],
+      "cpus_allowed_list": "67",
+      "mems_allowed": "0-1"
+    },
+    {
+      "rank": 4,
+      "size": 64,
+      "mpi_initialized": true,
+      "local_size": 64,
+      "cpus": [
+        68
+      ],
+      "cpus_allowed_list": "68",
+      "mems_allowed": "0-1"
+    },
+    {
+      "rank": 7,
+      "size": 64,
+      "mpi_initialized": true,
+      "local_size": 64,
+      "cpus": [
+        71
+      ],
+      "cpus_allowed_list": "71",
+      "mems_allowed": "0-1"
+    },
+    {
+      "rank": 2,
+      "size": 64,
+      "mpi_initialized": true,
+      "local_size": 64,
+      "cpus": [
+        66
+      ],
+      "cpus_allowed_list": "66",
+      "mems_allowed": "0-1"
+    },
+    {
+      "rank": 6,
+      "size": 64,
+      "mpi_initialized": true,
+      "local_size": 64,
+      "cpus": [
+        70
+      ],
+      "cpus_allowed_list": "70",
+      "mems_allowed": "0-1"
+    },
+    {
+      "rank": 0,
+      "size": 64,
+      "mpi_initialized": true,
+      "local_size": 64,
+      "cpus": [
+        64
+      ],
+      "cpus_allowed_list": "64",
+      "mems_allowed": "0-1"
+    }
+  ]
+}

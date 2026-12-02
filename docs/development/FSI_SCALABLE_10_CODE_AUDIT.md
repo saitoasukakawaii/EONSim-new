@@ -40,3 +40,8 @@ Braess–Sarazin 按量纲和字段 tag 分离 primal/pressure，使用局部网
 ## 自适应数值 PC 与当前 Jacobian
 
 现有 `AdaptivePcState` 逐次使用当前约束后的 Jacobian。以各行绝对和为尺度，同时监控对角和行绝对和漂移，并将漂移最大值、有界年龄及重建标志在父通信域归约。物理 FSI 的时间上下文包含步长和相关积分系数。域拒绝、时间上下文变化及迭代增长已有显式失效通路。策略通过 SNES 的 PC lag 控制数值因子复用。线性迭代耗尽会触发受限 stale-PC 重建，仍受原 Newton/function 预算限制。735 在单 rank MUMPS 的四步窗上核对原式、全场门槛、实际结构 setup 次数与策略报告。保留六模态结构的既有插值刷新机制。[性能与资格](FSI_SCALABLE_10_PERFORMANCE.md)
+
+
+## PIPEFGMRES 独立运行验证
+
+PETSc 3.23.7 的右预条件流水线实现针对可变预条件器。以同一 C409 冻结方程切换外层类型的 765 实测保留了当前 PC，独立复算两臂的原始外层和结构方程。事件归约下降，求解时间和 PC 应用代价增加，因此保留现有外层配置。试验修复只补入诊断 Python 层的历史 gate 目录，既有外层与结构门槛按原值生效。[PETSc 3.23.7 实现](https://github.com/petsc/petsc/blob/v3.23.7/src/ksp/ksp/impls/gmres/pipefgmres/pipefgmres.c) · [实测](FSI_SCALABLE_10_PERFORMANCE.md#pipefgmres-通信重叠的冻结对照)

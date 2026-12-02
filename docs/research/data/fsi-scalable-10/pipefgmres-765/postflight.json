@@ -1,0 +1,124 @@
+{
+  "job": "765",
+  "disposition": "finished bounded outer-method pair",
+  "inputs": {
+    "operator.petsc": "d5f8c1f459d2fe6af89a35a3aff0c6cd7d4b45be466316a637d80cd5228b789d",
+    "rhs.petsc": "1852f4d4c77d05ae7b7a653023b1ea68b4842b02487d63aa9e309bb166b73195",
+    "case.json": "285a334707ca0068bd2fe5d518067e702efc7748fca61e84f3b5fe567774f4b6"
+  },
+  "history_receipt_sha256": "1ebc3411276341428e77064b5ba26cf4174dacc7fa19f6dbccd90041508f3318",
+  "partition_piece_count": 65,
+  "compiled_source": "96dad2fb20bb718a540cfb8d459663c8d42db939",
+  "replay_sha256": "39de9ae4c4a089e4b196a724a56f1db8e788367c3d2fdc70ea7f0a2744ffd2dc",
+  "arms": [
+    {
+      "arm": "restart100",
+      "accepted": true,
+      "active_coupled_ranks": 2,
+      "errors": [],
+      "effective_argv_verified": true,
+      "argv_sha256": "c51f8e73ed7e258d44e73e99b9d0e6f9e2125174990ae39e3af28d80a242319b",
+      "capture_receipt_sha256": "ed0768b5b05842f70f38da24fa96e550041d1ac623a94bdad6745f0bba190a19",
+      "measured_finite_cgroup_headrooms": {},
+      "gate_receipt_sha256": "e1780162b271191f4810b364e9393d4cfddb2ae726ec8449e088d8e9434aa959",
+      "maximum_outer_gate_fraction": 0.9769984968745061,
+      "solver_tree_sha256": "e8a8737e3aa6057b200a93465c24901392b69f370bc9626745e2fc7fc597764d",
+      "restart": 100,
+      "matched_baseline_wall_reduction_pct": 0.0
+    },
+    {
+      "arm": "pipe100",
+      "accepted": true,
+      "active_coupled_ranks": 2,
+      "errors": [],
+      "effective_argv_verified": true,
+      "argv_sha256": "6f4822ea4f969a16c2e970ff85b84f6f71db91fd688dc261d02031150735403d",
+      "capture_receipt_sha256": "f22afb7fcdbdf1db36ff9d66c3d58c4c0e91759a1ed2e29763faa6a212e1f4c2",
+      "measured_finite_cgroup_headrooms": {},
+      "gate_receipt_sha256": "d0531642d9d9bc6e685053165f33b8b918e714494ce8dfb6f5074956cbebdc5a",
+      "maximum_outer_gate_fraction": 0.9808845961556727,
+      "solver_tree_sha256": "430676017e428f4075302d0a5cc8abf0e19e45db7020421c63cfc1f8633ccebe",
+      "restart": 100,
+      "matched_baseline_wall_reduction_pct": -9.198847526994713
+    }
+  ],
+  "events": {
+    "restart100": {
+      "summary": {
+        "active_ranks": 64,
+        "max_rank_seconds": 56.6555,
+        "max_rank_count": 1,
+        "max_rank_reductions": 186300.0,
+        "max_rank_messages": 4404750.0
+      },
+      "KSPSolve": {
+        "active_ranks": 64,
+        "max_rank_seconds": 52.0924,
+        "max_rank_count": 2,
+        "max_rank_reductions": 184110.0,
+        "max_rank_messages": 4394060.0
+      },
+      "KSPGMRESOrthog": {
+        "active_ranks": 64,
+        "max_rank_seconds": 12.813,
+        "max_rank_count": 28703,
+        "max_rank_reductions": 46038.0,
+        "max_rank_messages": 0.0
+      },
+      "FSI_L0_SolidApply": {
+        "active_ranks": 64,
+        "max_rank_seconds": 24.1739,
+        "max_rank_count": 372,
+        "max_rank_reductions": 28716.0,
+        "max_rank_messages": 3493930.0
+      },
+      "FSI_L6_Coarse": {
+        "active_ranks": 64,
+        "max_rank_seconds": 2.1983,
+        "max_rank_count": 372,
+        "max_rank_reductions": 11902.0,
+        "max_rank_messages": 46126.0
+      }
+    },
+    "pipe100": {
+      "summary": {
+        "active_ranks": 64,
+        "max_rank_seconds": 61.8888,
+        "max_rank_count": 1,
+        "max_rank_reductions": 173119.0,
+        "max_rank_messages": 4535490.0
+      },
+      "KSPSolve": {
+        "active_ranks": 64,
+        "max_rank_seconds": 57.1939,
+        "max_rank_count": 2,
+        "max_rank_reductions": 170928.0,
+        "max_rank_messages": 4524800.0
+      },
+      "KSPGMRESOrthog": {
+        "active_ranks": 64,
+        "max_rank_seconds": 11.8945,
+        "max_rank_count": 29161,
+        "max_rank_reductions": 29161.0,
+        "max_rank_messages": 0.0
+      },
+      "FSI_L0_SolidApply": {
+        "active_ranks": 64,
+        "max_rank_seconds": 25.3262,
+        "max_rank_count": 383,
+        "max_rank_reductions": 29572.0,
+        "max_rank_messages": 3598070.0
+      },
+      "FSI_L6_Coarse": {
+        "active_ranks": 64,
+        "max_rank_seconds": 2.39319,
+        "max_rank_count": 383,
+        "max_rank_reductions": 12234.0,
+        "max_rank_messages": 47450.0
+      }
+    }
+  },
+  "validation_errors": [],
+  "comparison_scope": "same-job actual NUMA1 restart100 positive control",
+  "note": "PETSc event timings are nonexclusive maxima across ranks and include nested KSPs."
+}

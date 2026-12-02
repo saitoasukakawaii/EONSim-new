@@ -143,3 +143,10 @@
 760 在相同两 rank GMRES 粗层的 C409 配置上核对 restart 100 和 180。正式 761 则在同一新 Release 核对 64×2 未缩域与 128×1 实测缩域子 LU 两种完整 legacy 配置。两臂分别保留求解工件、原式日志及独立 LU 参考来源。逐窗保留接受步、线性比例、物理输出、约束历史、内存与绑定摘要。
 
 763 从 761 的原始输出重新读取八个窗。每窗 20 个接受步、40 次通过门槛的 Newton 校正、五个相位的 11 项全场以及 49 通道历史均通过；八窗共 320 次原式校正。复审重建对照的 64 个双 worker 绑核与候选的 128 个单 worker 绑核，校验实际候选子 LU、控制选项及独立参考输入，重算每组时间。两个复审工件字节相同。候选与对照均从统一初态开始。仓库保留各窗资格和配对比较，大型场量在 node01。[760 原式与物理核查](../research/data/fsi-scalable-10/c409-restart-760/c409-760-independent.json) · [761 独立复审](../research/data/fsi-scalable-10/c20-legacy-formal-761/independent-result.json)
+
+
+## PIPEFGMRES 数值资格与启动故障
+
+765 的 FGMRES、PIPEFGMRES 分别得到 1.8645954599597397e−15、1.8720120558908455e−15 的独立未缩放 FP64 残量，低于对应冻结上限 1.9084936833830605e−15，两臂实际 KSP reason 为 2。结构原式相对残量约 8.4569e−4，六个近零模态、64 个 MPI rank 和逐 rank 绑定均已查验。宽累加结论一致。该收据对应 C409 单个冻结首校正。
+
+743 的继承预加载变量使环境预检退出。751 的 NUMA0 未满足本地内存准入。757 未证实 64 个 rank 的实际绑核。762 的 Open MPI 主机参数仅声明了一个可用 slot。764 增加显式 64 slots 后通过实际绑核并求得合格对照向量，随后因诊断脚本加载已固定的 gate 时缺少其同目录模块而退出。765 预先验证 import 搜索路径后复跑两臂，保留原退出记录和 764 对照的独立复算。765 的主机与祖先可用内存余量均高于阶段门槛。[启动终态](../research/data/fsi-scalable-10/pipefgmres-765/slurm-terminal.psv) · [独立 FP64](../research/data/fsi-scalable-10/pipefgmres-765/independent-fp64.json)
