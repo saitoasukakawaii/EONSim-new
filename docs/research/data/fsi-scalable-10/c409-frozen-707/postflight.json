@@ -1,0 +1,392 @@
+{
+  "job": "707",
+  "disposition": "finished bounded screening",
+  "inputs": {
+    "operator.petsc": "d5f8c1f459d2fe6af89a35a3aff0c6cd7d4b45be466316a637d80cd5228b789d",
+    "rhs.petsc": "1852f4d4c77d05ae7b7a653023b1ea68b4842b02487d63aa9e309bb166b73195",
+    "case.json": "285a334707ca0068bd2fe5d518067e702efc7748fca61e84f3b5fe567774f4b6"
+  },
+  "history_receipt_sha256": "1ebc3411276341428e77064b5ba26cf4174dacc7fa19f6dbccd90041508f3318",
+  "partition_piece_count": 65,
+  "compiled_source": "96dad2fb20bb718a540cfb8d459663c8d42db939",
+  "replay_sha256": "39de9ae4c4a089e4b196a724a56f1db8e788367c3d2fdc70ea7f0a2744ffd2dc",
+  "arms": [
+    {
+      "arm": "baseline",
+      "accepted": true,
+      "active_coupled_ranks": 32,
+      "errors": [],
+      "effective_argv_verified": true,
+      "argv_sha256": "4573a675a5878964f58ac380e400ce1f685c0ab24bed4d918fa5166f15000a95",
+      "capture_receipt_sha256": "fa6fe76dc5727e77cff24f92f1c43bdfe4004ee2244fdeb540247447b9953827",
+      "measured_finite_cgroup_headrooms": {},
+      "gate_receipt_sha256": "ab8b920e82c9b1ebe1243d2a2e48d2ee71920edacc514b3ddb0091f281ba6f89",
+      "maximum_outer_gate_fraction": 0.9769990557879433,
+      "solver_tree_sha256": "2f614c97273eee05aba94d3cb9e6fe67b3b57806de7e67771d1e93b847aea736",
+      "matched_baseline_wall_reduction_pct": 0.0
+    },
+    {
+      "arm": "rows128",
+      "accepted": true,
+      "active_coupled_ranks": 16,
+      "errors": [],
+      "effective_argv_verified": true,
+      "argv_sha256": "aeb826e1365488399eff6e5464bbb6741bc41e5b0bf1cd53c5d46cc379729416",
+      "capture_receipt_sha256": "1362d62ebf53653e1b19826d155cfd0f966ca531a43872de959a3219a4c14836",
+      "measured_finite_cgroup_headrooms": {},
+      "gate_receipt_sha256": "9701ab0fcb26d37a2b5ed1feb8fd3bd85a3288a582ec36069af7a05aaca79e47",
+      "maximum_outer_gate_fraction": 0.9769983743321419,
+      "solver_tree_sha256": "3f15fec985163480cfeba9482b5394a06c2cd160b380ae3f2539e6a7cb769196",
+      "matched_baseline_wall_reduction_pct": 6.261813841606512
+    },
+    {
+      "arm": "rows256",
+      "accepted": true,
+      "active_coupled_ranks": 8,
+      "errors": [],
+      "effective_argv_verified": true,
+      "argv_sha256": "28e18e8d36ca9aac38ba7335f1ccde8e31f331c279a7098ab52932342efb9b3a",
+      "capture_receipt_sha256": "7b8b64b25e3c897ce8dc2ee5ac224fde54d3b42aeb27fed1506f2a05c3b85430",
+      "measured_finite_cgroup_headrooms": {},
+      "gate_receipt_sha256": "bea580928fb8a635cf32e56b92b00cf9bc372c53dd98c759e83eaa5a1791457f",
+      "maximum_outer_gate_fraction": 0.9769992669976497,
+      "solver_tree_sha256": "a2661651c98bb803d85ada9a483856f49fd6078c2ccbe6fb7f98dbfc0d4fa64f",
+      "matched_baseline_wall_reduction_pct": 8.327237756779837
+    },
+    {
+      "arm": "rows512",
+      "accepted": true,
+      "active_coupled_ranks": 4,
+      "errors": [],
+      "effective_argv_verified": true,
+      "argv_sha256": "ca37adc65be448f1ff3cad2eb9d5e7b5f6675f67837e82d10b04a8bc8b34fd71",
+      "capture_receipt_sha256": "3116b0b5099f1b2a839402f068efde230910d8196d9b226c656605e066238440",
+      "measured_finite_cgroup_headrooms": {},
+      "gate_receipt_sha256": "15fd601fcdfef5fe98a44192ca2e041cb01bf527b2a05c338581d75f70f8b9c8",
+      "maximum_outer_gate_fraction": 0.976998852866388,
+      "solver_tree_sha256": "5af6e77581e71c67143de1a4c28e5cd73beb53e67ef267a16867b9e2c67be607",
+      "matched_baseline_wall_reduction_pct": 11.85500228289824
+    },
+    {
+      "arm": "rows1024",
+      "accepted": true,
+      "active_coupled_ranks": 2,
+      "errors": [],
+      "effective_argv_verified": true,
+      "argv_sha256": "12dfb451ecc4f1b7f4098aa8cab83e1a29a7e343bc42b43b5a50263086dc24a5",
+      "capture_receipt_sha256": "cd7e3bfd7116048c99108d4788cd93f2d3916048de64cea57d5e411894212dee",
+      "measured_finite_cgroup_headrooms": {},
+      "gate_receipt_sha256": "b2dea5a43578d1a36fc88e07a399ccef5db8de29d79eef347056678977e1b36c",
+      "maximum_outer_gate_fraction": 0.9769984999404695,
+      "solver_tree_sha256": "e8a8737e3aa6057b200a93465c24901392b69f370bc9626745e2fc7fc597764d",
+      "matched_baseline_wall_reduction_pct": 12.588443782524216
+    },
+    {
+      "arm": "one-mumps",
+      "accepted": true,
+      "active_coupled_ranks": 1,
+      "errors": [
+        "solver tree: MUMPS working memory guard not reported"
+      ],
+      "effective_argv_verified": true,
+      "argv_sha256": "0eb635dffc2eb3870f984396f500878a34f31562f355f810a20a86345f3349cd",
+      "capture_receipt_sha256": "6a38d28120c566ef8536736adf2d7c078aca7b31caefb0b8bd98209688d6b47a",
+      "measured_finite_cgroup_headrooms": {},
+      "gate_receipt_sha256": "4786a46e7de53b8dcbee068336599129cdb00248f42f2a5753ee58853cb31387",
+      "maximum_outer_gate_fraction": 0.9769990450581371,
+      "automated_accepted": false,
+      "postflight_mumps_guard": {
+        "active_coupled_ranks": 1,
+        "parent_ranks": 64,
+        "factor": "MUMPS LU",
+        "matrix_rows": 1190,
+        "scoped_icntl23_option": "-rcr_bulk_monolithic_mg_coarse_telescope_mat_mumps_icntl_23",
+        "icntl23_mb": 1024,
+        "petsc_confirmed_option_used": true,
+        "mumps_factorization_allocation_mb": 515,
+        "mumps_setter_source": "/home/shuoxing/software/petsc-3.23.7/src/mat/impls/aij/mpi/mumps/mumps.c",
+        "mumps_setter_sha256": "f471f35719e5169e92704e64bd8ea2f21753829e082070f25ee26373537b8abd",
+        "petsc_runtime_sha256": "ff79878660cf062231a82c0b289ce9ffe59d67234475b41068bebfe232f07613",
+        "solve_log_sha256": "b3a9a2a34b5a2d3d4d9cf1001fbd1baab89e85ca1308da29c306116fb88651b9",
+        "reason": "The ordinary ASCII info view prints INFOG allocation. PETSc printed the cap in its options table and recorded it as used. The scoped MUMPS factor setter writes this option to ICNTL(23)."
+      },
+      "solver_tree_sha256": "cbf2e10172f6af65f630f71e3802d7b2aa23f60852e423ca52321ae963324d34"
+    },
+    {
+      "arm": "cgs-refine-always",
+      "accepted": true,
+      "active_coupled_ranks": 32,
+      "errors": [],
+      "effective_argv_verified": true,
+      "argv_sha256": "48ada09784cde71a9606264c8bcfe635f53c680aca8c3dd3477cefff1d430be3",
+      "capture_receipt_sha256": "e41606b332a4b969b580ad68824211dc94ec5ab9567142c61d794cc56a8c701b",
+      "measured_finite_cgroup_headrooms": {},
+      "gate_receipt_sha256": "5c840e51cb7e873e396d20e7521b58cd6323868ceee6a0436789a833bc249b01",
+      "maximum_outer_gate_fraction": 0.9769987959429682,
+      "solver_tree_sha256": "1201fa3fecf70cbb1382c5ee28b34e91e71338ca4ac2e79d1e01849ceeaf4af9"
+    }
+  ],
+  "events": {
+    "baseline": {
+      "summary": {
+        "active_ranks": 64,
+        "max_rank_seconds": 64.5735,
+        "max_rank_count": 1,
+        "max_rank_reductions": 280227.0,
+        "max_rank_messages": 6757510.0
+      },
+      "KSPSolve": {
+        "active_ranks": 64,
+        "max_rank_seconds": 60.5186,
+        "max_rank_count": 2,
+        "max_rank_reductions": 278037.0,
+        "max_rank_messages": 6746760.0
+      },
+      "KSPGMRESOrthog": {
+        "active_ranks": 64,
+        "max_rank_seconds": 14.8173,
+        "max_rank_count": 74942,
+        "max_rank_reductions": 92277.0,
+        "max_rank_messages": 0.0
+      },
+      "FSI_L0_SolidApply": {
+        "active_ranks": 64,
+        "max_rank_seconds": 23.6516,
+        "max_rank_count": 372,
+        "max_rank_reductions": 28716.0,
+        "max_rank_messages": 3493930.0
+      },
+      "FSI_L6_Coarse": {
+        "active_ranks": 64,
+        "max_rank_seconds": 10.6964,
+        "max_rank_count": 372,
+        "max_rank_reductions": 105829.0,
+        "max_rank_messages": 2995630.0
+      }
+    },
+    "rows128": {
+      "summary": {
+        "active_ranks": 64,
+        "max_rank_seconds": 60.4716,
+        "max_rank_count": 1,
+        "max_rank_reductions": 231893.0,
+        "max_rank_messages": 5332790.0
+      },
+      "KSPSolve": {
+        "active_ranks": 64,
+        "max_rank_seconds": 56.4365,
+        "max_rank_count": 2,
+        "max_rank_reductions": 229703.0,
+        "max_rank_messages": 5322040.0
+      },
+      "KSPGMRESOrthog": {
+        "active_ranks": 64,
+        "max_rank_seconds": 14.0413,
+        "max_rank_count": 51132,
+        "max_rank_reductions": 68467.0,
+        "max_rank_messages": 0.0
+      },
+      "FSI_L0_SolidApply": {
+        "active_ranks": 64,
+        "max_rank_seconds": 23.5382,
+        "max_rank_count": 372,
+        "max_rank_reductions": 28716.0,
+        "max_rank_messages": 3493930.0
+      },
+      "FSI_L6_Coarse": {
+        "active_ranks": 64,
+        "max_rank_seconds": 6.7437,
+        "max_rank_count": 372,
+        "max_rank_reductions": 57495.0,
+        "max_rank_messages": 1160900.0
+      }
+    },
+    "rows256": {
+      "summary": {
+        "active_ranks": 64,
+        "max_rank_seconds": 59.1188,
+        "max_rank_count": 1,
+        "max_rank_reductions": 209822.0,
+        "max_rank_messages": 4404750.0
+      },
+      "KSPSolve": {
+        "active_ranks": 64,
+        "max_rank_seconds": 55.0918,
+        "max_rank_count": 2,
+        "max_rank_reductions": 207632.0,
+        "max_rank_messages": 4394060.0
+      },
+      "KSPGMRESOrthog": {
+        "active_ranks": 64,
+        "max_rank_seconds": 14.147,
+        "max_rank_count": 40278,
+        "max_rank_reductions": 57613.0,
+        "max_rank_messages": 0.0
+      },
+      "FSI_L0_SolidApply": {
+        "active_ranks": 64,
+        "max_rank_seconds": 23.7573,
+        "max_rank_count": 372,
+        "max_rank_reductions": 28716.0,
+        "max_rank_messages": 3493930.0
+      },
+      "FSI_L6_Coarse": {
+        "active_ranks": 64,
+        "max_rank_seconds": 5.08504,
+        "max_rank_count": 372,
+        "max_rank_reductions": 35424.0,
+        "max_rank_messages": 431796.0
+      }
+    },
+    "rows512": {
+      "summary": {
+        "active_ranks": 64,
+        "max_rank_seconds": 56.8596,
+        "max_rank_count": 1,
+        "max_rank_reductions": 192660.0,
+        "max_rank_messages": 4404750.0
+      },
+      "KSPSolve": {
+        "active_ranks": 64,
+        "max_rank_seconds": 52.8381,
+        "max_rank_count": 2,
+        "max_rank_reductions": 190470.0,
+        "max_rank_messages": 4394060.0
+      },
+      "KSPGMRESOrthog": {
+        "active_ranks": 64,
+        "max_rank_seconds": 12.7873,
+        "max_rank_count": 31883,
+        "max_rank_reductions": 49218.0,
+        "max_rank_messages": 0.0
+      },
+      "FSI_L0_SolidApply": {
+        "active_ranks": 64,
+        "max_rank_seconds": 23.7468,
+        "max_rank_count": 372,
+        "max_rank_reductions": 28716.0,
+        "max_rank_messages": 3493930.0
+      },
+      "FSI_L6_Coarse": {
+        "active_ranks": 64,
+        "max_rank_seconds": 2.83798,
+        "max_rank_count": 372,
+        "max_rank_reductions": 18262.0,
+        "max_rank_messages": 119250.0
+      }
+    },
+    "rows1024": {
+      "summary": {
+        "active_ranks": 64,
+        "max_rank_seconds": 56.3622,
+        "max_rank_count": 1,
+        "max_rank_reductions": 186296.0,
+        "max_rank_messages": 4404750.0
+      },
+      "KSPSolve": {
+        "active_ranks": 64,
+        "max_rank_seconds": 52.3036,
+        "max_rank_count": 2,
+        "max_rank_reductions": 184106.0,
+        "max_rank_messages": 4394060.0
+      },
+      "KSPGMRESOrthog": {
+        "active_ranks": 64,
+        "max_rank_seconds": 12.9664,
+        "max_rank_count": 28701,
+        "max_rank_reductions": 46036.0,
+        "max_rank_messages": 0.0
+      },
+      "FSI_L0_SolidApply": {
+        "active_ranks": 64,
+        "max_rank_seconds": 23.7201,
+        "max_rank_count": 372,
+        "max_rank_reductions": 28716.0,
+        "max_rank_messages": 3493930.0
+      },
+      "FSI_L6_Coarse": {
+        "active_ranks": 64,
+        "max_rank_seconds": 2.22933,
+        "max_rank_count": 372,
+        "max_rank_reductions": 11898.0,
+        "max_rank_messages": 46118.0
+      }
+    },
+    "one-mumps": {
+      "summary": {
+        "active_ranks": 64,
+        "max_rank_seconds": 54.6382,
+        "max_rank_count": 1,
+        "max_rank_reductions": 174757.0,
+        "max_rank_messages": 4404750.0
+      },
+      "KSPSolve": {
+        "active_ranks": 64,
+        "max_rank_seconds": 50.6168,
+        "max_rank_count": 2,
+        "max_rank_reductions": 172580.0,
+        "max_rank_messages": 4394060.0
+      },
+      "KSPGMRESOrthog": {
+        "active_ranks": 64,
+        "max_rank_seconds": 12.8479,
+        "max_rank_count": 23127,
+        "max_rank_reductions": 40462.0,
+        "max_rank_messages": 0.0
+      },
+      "FSI_L0_SolidApply": {
+        "active_ranks": 64,
+        "max_rank_seconds": 24.0034,
+        "max_rank_count": 372,
+        "max_rank_reductions": 28716.0,
+        "max_rank_messages": 3493930.0
+      },
+      "FSI_L6_Coarse": {
+        "active_ranks": 64,
+        "max_rank_seconds": 0.433696,
+        "max_rank_count": 372,
+        "max_rank_reductions": 372.0,
+        "max_rank_messages": 46872.0
+      }
+    },
+    "cgs-refine-always": {
+      "summary": {
+        "active_ranks": 64,
+        "max_rank_seconds": 66.4705,
+        "max_rank_count": 1,
+        "max_rank_reductions": 263114.0,
+        "max_rank_messages": 6754170.0
+      },
+      "KSPSolve": {
+        "active_ranks": 64,
+        "max_rank_seconds": 62.445,
+        "max_rank_count": 2,
+        "max_rank_reductions": 260924.0,
+        "max_rank_messages": 6743420.0
+      },
+      "KSPGMRESOrthog": {
+        "active_ranks": 64,
+        "max_rank_seconds": 16.47,
+        "max_rank_count": 74869,
+        "max_rank_reductions": 75240.0,
+        "max_rank_messages": 0.0
+      },
+      "FSI_L0_SolidApply": {
+        "active_ranks": 64,
+        "max_rank_seconds": 23.7643,
+        "max_rank_count": 372,
+        "max_rank_reductions": 28716.0,
+        "max_rank_messages": 3493930.0
+      },
+      "FSI_L6_Coarse": {
+        "active_ranks": 64,
+        "max_rank_seconds": 10.9712,
+        "max_rank_count": 372,
+        "max_rank_reductions": 105680.0,
+        "max_rank_messages": 2991370.0
+      }
+    }
+  },
+  "validation_errors": [],
+  "note": "PETSc event timings are nonexclusive maxima across ranks and include nested KSPs."
+}

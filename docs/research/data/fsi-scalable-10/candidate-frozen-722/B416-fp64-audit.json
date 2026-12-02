@@ -1,0 +1,20 @@
+{
+  "structural_first": {
+    "rows": 22995,
+    "nonzeros": 888504,
+    "rhs_norm": 751.751810842054,
+    "residual_norm": 0.5976331503339993,
+    "relative_residual": 0.0007949873105920118,
+    "meets_1e_3": true
+  },
+  "rejected": [],
+  "outer": {
+    "fp64_norm": 5.240428911613109e-15,
+    "wide_norm": 5.240424932968948e-15,
+    "rhs_norm": 5.526520927990509e-09,
+    "limit": 5.526520927990509e-15,
+    "passes": true,
+    "wide_passes": true
+  },
+  "equations_pass": true
+}

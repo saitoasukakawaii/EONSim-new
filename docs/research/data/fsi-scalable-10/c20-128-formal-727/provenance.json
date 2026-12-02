@@ -1,0 +1,435 @@
+{
+  "release": {
+    "elf": {
+      "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/build-release-code/eonsim",
+      "sha256": "3d8afa27561bbb051e720d1866ce118938b01e655ac0c579e24ce18d57e7d5ce"
+    },
+    "receipt": {
+      "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/candidate-release-20261201T133334Z-lckg6A/build-receipt.json",
+      "sha256": "e6c91092cd62180fd3097eed5fd58886682c6db08439ce558fbdef527a1aae54"
+    },
+    "runtime": {
+      "petsc": {
+        "path": "/home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/lib/libpetsc.so.3.23.7",
+        "sha256": "ff79878660cf062231a82c0b289ce9ffe59d67234475b41068bebfe232f07613"
+      },
+      "mpi": {
+        "path": "/opt/software/openmpi-4.1.8-gcc-11.5.0/lib/libmpi.so.40.30.8",
+        "sha256": "169966c9823dc7826d0d0570132c6947ff0ff1d51962a895a9e79a4a5a428b41"
+      },
+      "openblas": {
+        "path": "/opt/software/openblas-0.3.29-gcc-11.5.0/lib/libopenblas_zenp-r0.3.29.so",
+        "sha256": "169eeb7b12651272de939aa51567288d273f67407883838688362794e766a102"
+      }
+    },
+    "source": "1304419f35ae7e60286daea567f578ffd2c1879e",
+    "exact_main": "3d4bceb377fce43540ed81ae0874b6f2fec990ef"
+  },
+  "admission": {
+    "jobs": {
+      "719": [
+        "COMPLETED",
+        "0:0",
+        "2026-12-01T13:48:30",
+        "2026-12-01T13:49:37",
+        "node01"
+      ],
+      "720": [
+        "COMPLETED",
+        "0:0",
+        "2026-12-01T13:49:37",
+        "2026-12-01T14:16:53",
+        "node01"
+      ],
+      "721": [
+        "COMPLETED",
+        "0:0",
+        "2026-12-01T14:16:53",
+        "2026-12-01T14:39:14",
+        "node01"
+      ],
+      "722": [
+        "COMPLETED",
+        "0:0",
+        "2026-12-01T14:39:14",
+        "2026-12-01T14:40:44",
+        "node01"
+      ]
+    },
+    "receipts": [
+      {
+        "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/c409-native-20261201T132253Z-uvz8jX/20-mgs32-720/qualification.json",
+        "sha256": "9e32ff883a3c252e37d690423619dab08acd5b9b8d8e617071350e3e0e2bdec5"
+      },
+      {
+        "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/c409-native-20261201T132253Z-uvz8jX/20-mumps1-721/qualification.json",
+        "sha256": "e9077dfec5a09a0ecd199d231a506697ebc93cbe1102accaafcef272278bc880"
+      },
+      {
+        "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/candidate-frozen-20261201T134239Z-SuXj85/frozen-summary.json",
+        "sha256": "972d36f3a64b223504b78e6ea388ba75c426f1a5cfb03c57ec494e5bb69ecf98"
+      }
+    ],
+    "release": {
+      "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/candidate-release-20261201T133334Z-lckg6A/build-receipt.json",
+      "sha256": "e6c91092cd62180fd3097eed5fd58886682c6db08439ce558fbdef527a1aae54"
+    },
+    "candidate": "1304419f35ae7e60286daea567f578ffd2c1879e"
+  },
+  "original_inputs": {
+    "case.json": "285a334707ca0068bd2fe5d518067e702efc7748fca61e84f3b5fe567774f4b6",
+    "fluid.msh": "38d055276967f7f22170b7c0c3e97278410f8d438a37a64868c5a7a302377674",
+    "solid.msh": "4d3644c1748dbf8d22341b6babfade35ed3b6694d9c140f64c74ed2835829cbb"
+  },
+  "partition": {
+    "manifest.yaml": "8d28137fc08ffa72987fa9b399659b0d3bcb800c3e5cc83b476a0ecbfd365c3c",
+    "rank_0.h5": "0286b145bd4193652d34963677d8f8b1d42f6eecd358d20e50a4fdcc59befbd6",
+    "rank_1.h5": "b26f61f5f6581f3a681cfb010674bda4f3f91b0dba5c9a8c61a60fe19bdacd72",
+    "rank_10.h5": "05fdb27e22820f2f131b1891a5bcd8062dbd24d981f58d580022af7105dd37ac",
+    "rank_100.h5": "8ca2b0fbd8fcd8a3731faf802f8032999ce0167084bdeee70a49517afe0a90bc",
+    "rank_101.h5": "6a0f57fc7c1798af03a02c5d8d8a01f3d3f7b3ebbbcc7c8a8adde5605b91722e",
+    "rank_102.h5": "69e7af766c2cbd79deb42c56b9f005b7b3b17107a6d7ce3ab8dfbfa1c79ac393",
+    "rank_103.h5": "3439a6d67b9952d06fa64cdc9f32292ecc362a6d4d7f255acc886adc34208d69",
+    "rank_104.h5": "19ee417c7d0d0efb48f8a1688b73904293866724e24507119d54533d9ba21f48",
+    "rank_105.h5": "af013166ee43e261d7b9a9a71199ddbfb047b0e4b896cc22c05f7e1ca483b33c",
+    "rank_106.h5": "8d4279f2215e8531f0f4fbfec640125bc772c59f8863590abb6d4342d4a44e19",
+    "rank_107.h5": "60e18b69dfec47ace6da1183d012983842d35da2c2b83a848b71c3d8c5141c85",
+    "rank_108.h5": "bb1c840ad9d6e95856b4eaecf254ef43e92e79b88b75b9b14fab57beac11e52c",
+    "rank_109.h5": "816e77a97fecd1b402df070c20240361b094374efa7a1dc0ce64a2b6ed9a86b0",
+    "rank_11.h5": "1b7b72c164c118457f70f85f405c7e34b6f38de873edb24e5f542a68926897bd",
+    "rank_110.h5": "b1f428a71db097931cf4884985ff949366d04203fa78b7816fbef53924761dd8",
+    "rank_111.h5": "f75944902e235254bdcadd106db186ee3398253e9b149a4226e92e56e871b1fb",
+    "rank_112.h5": "cca987098fe01da4dee0f108535928ccbfe7b3bfba734cdabdee3e700523725b",
+    "rank_113.h5": "112c7a2386d1c1c958f56be937ce06fa81a8d55fc0deaabccf8c307468823b7e",
+    "rank_114.h5": "653306d3d8ed5fc1e074001b7db1d924aea7277e97fd84dff73729bb92d7c807",
+    "rank_115.h5": "f5acf7a704b83824aa5b359ef12be7c023d05a1b54e1478a94351b8a06d39717",
+    "rank_116.h5": "2a907f4c0ee5074c94b72d0ee44053c8120aa60367256f36eb687f5aa44c954e",
+    "rank_117.h5": "0f7ded3d678d179a97d473fb96455cf0d156ddd6f37a55b4c1de0eb4ae0331a6",
+    "rank_118.h5": "c0bc805e5e61fb6b13108d63f693e82bbb3359af026f9e5b29a81238f2133c76",
+    "rank_119.h5": "58a8d06a7b1bfa35f5cc7471c654536977bddfcfb891c3057abc8699c91eb593",
+    "rank_12.h5": "351e4a6b6d120be78d3abf7e2a6f751865e23e8e6e7977a37f7887519b54e0c8",
+    "rank_120.h5": "d1b3f8e6c0460967a5f7aa8d8b345afd369d42cf8e9ab60d592cf2e0fc0f19b7",
+    "rank_121.h5": "7ba557f595cf4a7863417d75120897e8416cfd66d483d91186ea73e9d5e378bf",
+    "rank_122.h5": "131c73349f120041824ef08c03cdffdb3040a5008f5a2e9340b1e77ea9739664",
+    "rank_123.h5": "46c329efe7d24bbdfec31e3d85a6cb0413b48ae03f4489ee7e46df36e605b4b8",
+    "rank_124.h5": "8da4ef5f44d9c57dc6c22d15000f2ddfb84ca0bab2138ba9ce0cf6c78dd72083",
+    "rank_125.h5": "607ee071ddf19f1320772a33d1d60e6634cd0b3acec331c055ec53550983cd9a",
+    "rank_126.h5": "2eebc0eceb369418edcb5937f9570b9ceb829dd732af94320dfcaf6867da77e3",
+    "rank_127.h5": "60b05d6e10aebff4897b5d238a119b42a5074ab33a4660f3963d1379b820f2c5",
+    "rank_13.h5": "80ca5255fc267c575b11cd797d7ed2a9a7ed001d713435bf578414c82cbf30dd",
+    "rank_14.h5": "838792b43f46e41a8aa0de4a7620cce1f4cf0f89b38e9f98f78af769f9b012e2",
+    "rank_15.h5": "0bef83a68d4805406d6e01dc7ae02c692a058fd95433969e7a4010877d7acf95",
+    "rank_16.h5": "23631362a99b001de2b035679f8ead562b7bc4e982a820a78a2d9d8b1956f262",
+    "rank_17.h5": "01f17a8eea4f4d47982e1f8a46975826c76de40908d2ab88c48b43da1498579d",
+    "rank_18.h5": "1c74d696772d56d2fd2a58e9f2c2718ada1b8e854174a498c13737517275fb5b",
+    "rank_19.h5": "6776190b5beef5ea80556b8250fcd385c5392a88d25e1c18cfc0446d3ad88732",
+    "rank_2.h5": "51326e82e418e6094434378cfbecf804d5f8fd4758bdd7778a834704c56a3d01",
+    "rank_20.h5": "e810a4c21edf8fc9b5e8775109bbd0fb27cf3d8096a364c6a59281ed461016e3",
+    "rank_21.h5": "1c3108fdc83fa3a783e8b00ed72d2e6482130b90a11bd027ac988bc87f4dafac",
+    "rank_22.h5": "2333275e147491f7666e8d87941d5edf92200db369d82e573d4345a386bbd94c",
+    "rank_23.h5": "c6c3da8ac13b83f1c749dc79bc4ea6de43950605fccacff6c241a98af9bff2b3",
+    "rank_24.h5": "9f9b921487efaa40b5cdac9703d88d5ffa69e4520d1be430c6ba6fc5c5dcd97a",
+    "rank_25.h5": "1e3d569beba0a84dfca2f18fc754066ced5bed01ec8b53903546300943f0e479",
+    "rank_26.h5": "b2c9005a0c1d669000afd2b3b57ad0b4e1f42d28484bb4206e98478c5a597ada",
+    "rank_27.h5": "ce6eae4a569af7bda77140e617e9d2968fc59fb8a3ea17ffe5a08e1b192561d3",
+    "rank_28.h5": "daa763f27a04413088de424dab203a86a00d1dea9d9278554117dbff924b44ea",
+    "rank_29.h5": "c95ce5d8fb4d09100e90292fc57449799a3ebd67a7e26af9e378212697f05775",
+    "rank_3.h5": "eeb540a92b3c3f548f758de495c7909382e723005cade16ec33511e8ca567cf0",
+    "rank_30.h5": "d1f092a1beae577c4752c4b14089474c429622d0b21a4fbba06514ca6c1d9349",
+    "rank_31.h5": "3c62e325a2fd9b24a78c1843456de057540addf5884d80bf25fea6c7ba5d181a",
+    "rank_32.h5": "728b369b7e66463a4835b81f581c94344aadce85e0ec54c37aa73c910b08c404",
+    "rank_33.h5": "5a092f63f7ed6610822983f82c098eaa9d0ea3ae40aa70f38cb1b7b7b6a6db11",
+    "rank_34.h5": "79778d1d8fe4254fe33d1d9a069a1bea7751927fde6804eee3769772fff804b1",
+    "rank_35.h5": "49002de5bd67eedefa9d2f852bb6142553e5cfabe20889ef84131e58e12efb3d",
+    "rank_36.h5": "c481e6ae9f5fa2f4fb3499f7489c054256b9a217003a6f92342084ea07da86ac",
+    "rank_37.h5": "fb9e14b5e5d714ad17c28594a9f1cd39dcbb571096b9735413a0ffe332a8e7d8",
+    "rank_38.h5": "3212877f50171bc70948889cee1b5b428026957e578b1b5df4edf19904e7a1bb",
+    "rank_39.h5": "0ab294cd19015cb7a33b168e54fd95114f445c471e750aa7feb567d0b8d5d300",
+    "rank_4.h5": "71887c81bc96838d55ffe518404b3302711c20346b20cdbdffd0f9bf57064719",
+    "rank_40.h5": "f69f1cd16f2471449ddb9b26ad8da4587398ff24ddcff2b62500126047f0d263",
+    "rank_41.h5": "2acf2eb56298f1920fd460ac71b5b98e4e0b7fbe91e5c4c2270c265b9bc47452",
+    "rank_42.h5": "375f69a7651da8c95bc5223e6713e855dcc92d167791eafb2ad09ee1e9db7d82",
+    "rank_43.h5": "8c2c7a509ab61daa12cee53f4750e16354955ba038206ea0ac768295c45e2346",
+    "rank_44.h5": "7e14e92e23e7fa5db9480b20caf528326cf95b37542b3f3fd2ce8b14b5600c96",
+    "rank_45.h5": "3ed98cbeafb2c2ab838950d3152631918238c8122a44e1baee750db83fc93d45",
+    "rank_46.h5": "e1548b3c8a5fbd2a79f88a390ac404a0d328f7cb1f07ba7ba96ae081ee79d69d",
+    "rank_47.h5": "6ac38d71373fb028cc7b4a3d91d1e7f8fe650adec92d82cf47fd13d528daf64e",
+    "rank_48.h5": "4a22bf776bfe5d8525b56658c79a9e2ae2d538e5ad4b61ce03f7e66ca0a2c2cb",
+    "rank_49.h5": "0a5cde959b8990b48a82bb3b1336dfdd45d560d8b4bf54bed3ea14fea0eed19a",
+    "rank_5.h5": "2e1c4aaa40659dcb0e718c3527cbf3c45c6d8c43c8a0a7a1e893749db61f5efd",
+    "rank_50.h5": "32432536cd2556d868aadaef62093951e7e98a26f8afca3ce56b790af75ae9f0",
+    "rank_51.h5": "51e5f1cc8f82c005950871b76156c8e756424886f0a3ae2c53d28b224b3fc6bc",
+    "rank_52.h5": "4a62946db7f170b68605dff2c25d00600ceef0f94269bbd01b7c6db788e18465",
+    "rank_53.h5": "a894f045ddd393477bb295fe0aa4787326c7e1635b9502971779b974bec78c9c",
+    "rank_54.h5": "6792e869132e0229ac03281d822e9ece0b3770104ac982de3d13126735db975f",
+    "rank_55.h5": "f0e3d3397c464ab3a62e750ebff9ed58226792a8b6e71f723ff6c4e60deb5acd",
+    "rank_56.h5": "18091d809cb1a85c6a8167b41a8ee15e7b749f2547d60e0da0129e2608ec861d",
+    "rank_57.h5": "59b9dbca5b00de1092af345b5bda9a41dbea372f8929a3588b68daeadacf46cd",
+    "rank_58.h5": "0c7c26da20bcc51a05d604541f7e163068a76206e82e3d2ab968ecbebc163bbf",
+    "rank_59.h5": "4d1d79ac788900aeab44177f8b8bba590c00d02a726f173e3c29ed1bf9883a2e",
+    "rank_6.h5": "7ce491bb6ec568e4156d1a37c31d0499fc8497ed8e8d8ae409468002e68d9c74",
+    "rank_60.h5": "2857f8d7a55accf7e8510eb67709e63164080f55ec02456e0454e20a6868a293",
+    "rank_61.h5": "6216a83c64bb77f46d906288ed07b75ac018e9520618329d024a3dd4601e7aa1",
+    "rank_62.h5": "a7082e125bacda4e3b3db359bc9d34b9740cfd55280e13678aa58b7461fb5614",
+    "rank_63.h5": "f30977c9bd353431f5a2c0d6c133d9ff2e6022f3fe72e353c67ec0f3e65e16f3",
+    "rank_64.h5": "2a5ba096b56ee65914b2bc95b8c963567c34c2b0fac2caaccbfd9fcb0945ad55",
+    "rank_65.h5": "eeaa11f0268198f82827ed4f0fb1377a15d3725a5483cd225935a5bd93be5839",
+    "rank_66.h5": "3faf492e137d4f8300fdf60eb214afe4b1469bf5cda717ff5ad9f0f5e91988dc",
+    "rank_67.h5": "3fbc22c00f06004d2d63da97081ae18d13139da52b0cda91af1f805442a29ba8",
+    "rank_68.h5": "c9b86a0347ca06f3fc6dabc77c4c47e1c9539b3bf878fab4685dda0c7bc139f2",
+    "rank_69.h5": "d5a779b3f48edc0cfeb6b41da0ac96b6e5de654aadd4d39ef9c9ec8b6abaf144",
+    "rank_7.h5": "394230f105d4ad383481f42be279ed750aa25fc2e93619b96680bb97ef267353",
+    "rank_70.h5": "564900f9cb872988ba0dc5ee3d0ba83feba8e5cc13ee93e900329a1055cb1f16",
+    "rank_71.h5": "46a377669bbf6997f6b9a5f55286dc06d1a65f5ced8874da6db573cb094c9441",
+    "rank_72.h5": "147d9e5ad80e9ecb0fb54e40b40f7d95d6b82a008489efa538375a0fd374529a",
+    "rank_73.h5": "df71244d79391934127d03d43580c8f760e17945ac4c1ed69fee4a44ce9c8f7f",
+    "rank_74.h5": "9ca8383251ca108a44a30a2da9331890517f5af96525e3d51a6922ee95f06a01",
+    "rank_75.h5": "127b5c47dc2bad8d3cb8f0aa020e29f68e4170964b9916d8c634e3c70cfb2c3c",
+    "rank_76.h5": "941386c691baa7e4d2b8589e136f668ef1a34bfa86cbb968d16546ce6eddc2ef",
+    "rank_77.h5": "3507d426a7badd326fc3b12a053eaca39a1d16f9d47bf0b6f3526471a1539057",
+    "rank_78.h5": "b6ec43abf1cd740b54764e578ec90e784f42e94de6bd71c94a5177eb1bf768ca",
+    "rank_79.h5": "fe6029ebaf4f8d5c241dae0185fd5eb9301f9fa74893d6d7e1b9589126bb9c58",
+    "rank_8.h5": "8aa96907cfac24a57851088f4037a7a7e170da1ae0a8b6826d13e1f9fba465e8",
+    "rank_80.h5": "0e89871d0afba89b4a6cf45f4b66178a3c984765cf2eb47f4b8eaf626c745331",
+    "rank_81.h5": "41f35cf383223ece6749face054ede0ef316393c1ae9099cc36ef131c7ea4ac1",
+    "rank_82.h5": "bf220752ee4c45352674fd7c5748a71598d1cbaaae7ad7bb4d86ba1ab299b7e3",
+    "rank_83.h5": "5658554df6ddc44a6eafb16ca8231eb99ebe658fdce29919b17ac30ac4dce0e5",
+    "rank_84.h5": "080aabdd9c5e0948f2c084647b0c69602c913c33147d28b673d2b73543f8ee48",
+    "rank_85.h5": "e725dfd40cdec8aecd8b5ef9c37e7a001502fb295ca9ddaf91dd23bfe8561f07",
+    "rank_86.h5": "9acafdda84ea3293bd74b43cd602d72e0aec6a6abd80224ae377177104a50e86",
+    "rank_87.h5": "94a1f2c374fb3a17d79f00b44cd971be486e67cd559d75439cefa25efd37c98d",
+    "rank_88.h5": "92296db681888a47c02618f3c03fa13b3ef5f16f1a223b52d5d0e0042dac4547",
+    "rank_89.h5": "a3188be151c7883591a495b7a42bf941942fc14b15ddbbaf5b998e3796ea81a9",
+    "rank_9.h5": "9169d8a310b02af25a87b27167a6776392b96942b2e205b1d268fd94f83c3c04",
+    "rank_90.h5": "44399c550f1a37ef28c30121c0965b160aef12580ddea67845cb4e7cab5d20a0",
+    "rank_91.h5": "9055abe753addc469e82723787253a33effeb2b169777d3765481dae6f51a50c",
+    "rank_92.h5": "6d4b45264c48d0c087bd7e64eff4c8f769b86ec5d926c7674cbc22a77149494e",
+    "rank_93.h5": "0e449aed1988a71efcdb051edcffac5f02b2942f0ec56d5b643f97eddf2d3f76",
+    "rank_94.h5": "411372a2103f1c88c04e9a7bacebc335bf6cd71e9fe70db3fb2f1209798a35e9",
+    "rank_95.h5": "1b43a6535e942f10c19a3800c744d5a63ad4596856c3380d0c71158633631f06",
+    "rank_96.h5": "657566da136127fdc0b74193f4fd39b15fc1bddee8700ad6897dd41d3406f890",
+    "rank_97.h5": "1c7c13bb867dc6883006898df10fd4833504c0320accc60c7544ebfe7dea97bd",
+    "rank_98.h5": "47fe2437831326b6bff6d52f7e4bd2d8316ccb1316022069d8d39147d551e1b5",
+    "rank_99.h5": "d4c0e9857798e4f8616de3b7a2f0b50f22d7ac64a6a4b162b4fda32e8e1a1593"
+  },
+  "partition_path": "/home/shuoxing/workspace/fsi-scalable-07-runs/C20-216d210-formal-three-arm/0-0/partition",
+  "policy": {
+    "mode": "fixed",
+    "rtol": 1e-06,
+    "atol": 1e-23,
+    "protocol_id": "CALIBRATED-v2",
+    "profile": "fixed-1e-6",
+    "document": {
+      "protocol_id": "CALIBRATED-v2",
+      "norm": "Original assembled FP64 A and returned x: unpreconditioned Euclidean norm of b-Ax in original variables.",
+      "denominator": "Original RHS Euclidean norm, including for a nonzero KSP initial guess. A zero RHS uses the absolute tolerance alone.",
+      "comparison": "norm <= max(atol, eta * rhs_norm)",
+      "roundoff_slack": 0,
+      "nonlinear": "Unchanged case solver tolerances, accepted field/constraint checks, positive KSP and SNES reasons, complete fixed-step history and all expected outputs.",
+      "reference": "Audit both independent algorithms on identical original equations/window; compare complete fields/history and frozen physical checks. Self comparison is regression only.",
+      "status": "predeclared candidates; eligibility is specific to a verified case, window and profile",
+      "profiles": {
+        "lu": {
+          "mode": "lu",
+          "rtol": 1e-08,
+          "atol": 1e-23,
+          "refinements": 5
+        },
+        "fixed-1e-8": {
+          "mode": "fixed",
+          "rtol": 1e-08,
+          "atol": 1e-23
+        },
+        "inexact-1e-8": {
+          "mode": "inexact",
+          "rtol": 1e-08,
+          "atol": 1e-23
+        },
+        "fixed-1e-6": {
+          "mode": "fixed",
+          "rtol": 1e-06,
+          "atol": 1e-23
+        },
+        "inexact-1e-6": {
+          "mode": "inexact",
+          "rtol": 1e-06,
+          "atol": 1e-23
+        },
+        "fixed-1e-4": {
+          "mode": "fixed",
+          "rtol": 0.0001,
+          "atol": 1e-23
+        },
+        "inexact-1e-4": {
+          "mode": "inexact",
+          "rtol": 0.0001,
+          "atol": 1e-23
+        }
+      },
+      "forcing": {
+        "initial": 0.1,
+        "max": 0.5,
+        "gamma": 0.9,
+        "alpha": 1.5,
+        "floor": "profile rtol",
+        "safeguard": 0.1
+      },
+      "physical": "FSI_SVFSI_BENCHMARK.md; retain external inlet, outlet, mass, pressure, interface, area and RCR gates. Internal cross-tolerance differences use budgets below.",
+      "full_field_norms": "Unweighted nodal RMS of vector difference lengths and maximum vector difference length, on every saved phase in each active domain.",
+      "field_budgets": {
+        "pressure": {
+          "scale": 20,
+          "absolute": 0,
+          "relative": 0.008,
+          "unit": "Pa",
+          "basis": "10% of the 8% pressure-drop budget, also applied pointwise"
+        },
+        "flow": {
+          "scale": 5e-08,
+          "absolute": 0,
+          "relative": 0.005,
+          "unit": "m^3/s",
+          "basis": "10% of the 5% outlet-flow budget on quarter-domain peak flow"
+        },
+        "fluid_velocity": {
+          "scale": 0.0012732395447351624,
+          "absolute": 0,
+          "relative": 0.005,
+          "unit": "m/s",
+          "basis": "Peak Poiseuille centerline speed; same fractional allowance as flow"
+        },
+        "displacement": {
+          "scale": 2.5375000000000007e-06,
+          "absolute": 0,
+          "relative": 0.008,
+          "unit": "m",
+          "basis": "20 Pa Lame radial displacement, 0.5*radius*area strain"
+        },
+        "wall_velocity": {
+          "scale": 1.5943582716968204e-05,
+          "absolute": 0,
+          "relative": 0.008,
+          "unit": "m/s",
+          "basis": "Harmonic velocity scale from radial displacement at 1 Hz"
+        },
+        "area_strain": {
+          "scale": 0.0005075000000000001,
+          "absolute": 0,
+          "relative": 0.008,
+          "unit": "1",
+          "basis": "10% of the 8% Lame area-strain budget"
+        },
+        "area": {
+          "scale": 9.566149630180925e-07,
+          "absolute": 0,
+          "relative": 0.008,
+          "unit": "m^2",
+          "basis": "Quarter cylindrical interface area times Lame strain"
+        },
+        "volume": {
+          "scale": 4.783074815090462e-09,
+          "absolute": 0,
+          "relative": 0.008,
+          "unit": "m^3",
+          "basis": "Quarter cylinder volume times Lame strain"
+        },
+        "jacobian": {
+          "scale": 0.0005075000000000001,
+          "absolute": 0,
+          "relative": 0.008,
+          "unit": "1",
+          "basis": "Dimensionless change scaled by Lame area strain"
+        },
+        "force": {
+          "scale": 0.03769911184307752,
+          "absolute": 0,
+          "relative": 0.008,
+          "unit": "N",
+          "basis": "Interface area times 20 Pa"
+        },
+        "power": {
+          "scale": 6.010589080263421e-07,
+          "absolute": 0,
+          "relative": 0.008,
+          "unit": "W",
+          "basis": "Wall force times harmonic wall speed"
+        },
+        "pressure_rate": {
+          "scale": 125.66370614359172,
+          "absolute": 0,
+          "relative": 0.008,
+          "unit": "Pa/s",
+          "basis": "Harmonic pressure rate at 1 Hz"
+        }
+      },
+      "internal_observables": {
+        "outlet": 0.005,
+        "dp": 0.16,
+        "area": 4.060000000000001e-06
+      },
+      "diagnostic_history": [
+        "snes_iterations",
+        "residual"
+      ]
+    },
+    "hash": "59b169d5707a70285981a6f3f727616aca0974f8f9b23cdaa497935c734f26e8"
+  },
+  "resources_preflight": {
+    "host_available_bytes": 254939398144,
+    "effective_headroom_bytes": 254939398144,
+    "cgroup_ancestors": {
+      "/sys/fs/cgroup/memory/memory": {
+        "limit_bytes": null,
+        "usage_bytes": 157836267520,
+        "available_bytes": null
+      },
+      "/sys/fs/cgroup/memory/memory.memsw": {
+        "limit_bytes": null,
+        "usage_bytes": 157907243008,
+        "available_bytes": null
+      },
+      "/sys/fs/cgroup/memory/memory.kmem": {
+        "limit_bytes": null,
+        "usage_bytes": 0,
+        "available_bytes": null
+      },
+      "/sys/fs/cgroup/memory/system.slice/memory": {
+        "limit_bytes": null,
+        "usage_bytes": 134425755648,
+        "available_bytes": null
+      },
+      "/sys/fs/cgroup/memory/system.slice/memory.memsw": {
+        "limit_bytes": null,
+        "usage_bytes": 134496268288,
+        "available_bytes": null
+      },
+      "/sys/fs/cgroup/memory/system.slice/memory.kmem": {
+        "limit_bytes": null,
+        "usage_bytes": 0,
+        "available_bytes": null
+      },
+      "/sys/fs/cgroup/memory/system.slice/slurmd.service/memory": {
+        "limit_bytes": null,
+        "usage_bytes": 131640156160,
+        "available_bytes": null
+      },
+      "/sys/fs/cgroup/memory/system.slice/slurmd.service/memory.memsw": {
+        "limit_bytes": null,
+        "usage_bytes": 131655618560,
+        "available_bytes": null
+      },
+      "/sys/fs/cgroup/memory/system.slice/slurmd.service/memory.kmem": {
+        "limit_bytes": null,
+        "usage_bytes": 0,
+        "available_bytes": null
+      }
+    },
+    "disk_available_bytes": 114958274560,
+    "disk_inodes_available": 183611624,
+    "process_tree_rss_bytes": 0
+  },
+  "independent_reference": {
+    "path": "/home/shuoxing/workspace/fsi-scalable-07-runs/C20-216d210-LU64/window.json",
+    "sha256": "45218e9d969a6893acb982b4211d0e9cde86c61b716a8d9641e8dc20cc820480"
+  }
+}

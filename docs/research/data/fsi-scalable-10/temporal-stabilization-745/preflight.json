@@ -1,0 +1,16 @@
+{
+  "scope": "A mesh independent-LU stabilization sensitivity diagnostic",
+  "original_734_sha256": "4efdf0d5521e64883c288da117e889c0fa5dbce6a21108963a936336bbe70d9e",
+  "dt_seconds": [
+    0.015625,
+    0.0078125
+  ],
+  "fixed_stabilization_time_s": 0.008333333333333335,
+  "rho_infinity": 0.5,
+  "fixed_time_term_origin": "reported rho=0.5 and dt=1/64 generalized-alpha fluid effective step",
+  "binary": {
+    "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/build-release-code/eonsim",
+    "sha256": "3d8afa27561bbb051e720d1866ce118938b01e655ac0c579e24ce18d57e7d5ce"
+  },
+  "ranks": 4
+}

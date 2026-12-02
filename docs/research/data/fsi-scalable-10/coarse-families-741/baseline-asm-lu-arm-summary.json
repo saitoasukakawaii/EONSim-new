@@ -1,0 +1,41 @@
+{
+  "label": "baseline-asm-lu",
+  "status": "qualified",
+  "errors": [],
+  "driver_exit": 0,
+  "observed_live_rank_bindings": 64,
+  "full_arm_peak_rss_bytes": 15609057280,
+  "minimum_headroom_bytes": 240234135552,
+  "minimum_disk_bytes": 95860727808,
+  "capture": "complete",
+  "capture_failure": null,
+  "outer_reason": 2,
+  "outer_iterations": 371,
+  "structure_modes": [
+    6
+  ],
+  "structure_relative": 0.0008456879154500352,
+  "structure_limit": 0.001,
+  "original_gate_eligible": true,
+  "outer_passed": true,
+  "fp64_norm": 1.8645960187546954e-15,
+  "wide_norm": 1.8645777939995457e-15,
+  "outer_limit": 1.9084936833830605e-15,
+  "rejected_structure": [],
+  "solver_peak_rss_bytes": 15497216000,
+  "tree": {
+    "actual_parent_ranks": 64,
+    "actual_coarse_ranks": 2,
+    "coarse_rows": 1190,
+    "telescope_child_ksp": "gmres",
+    "telescope_child_pc": "asm",
+    "actual_factor": "mumps (two local pivoted LU factors)",
+    "scoped_options_consumed": {},
+    "child_ksp_events": 372,
+    "child_ksp_reasons": [
+      "CONVERGED_RTOL"
+    ],
+    "child_ksp_max_iterations": 16
+  },
+  "independent_equations_pass": true
+}

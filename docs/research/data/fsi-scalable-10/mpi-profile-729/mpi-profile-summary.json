@@ -1,0 +1,858 @@
+{
+  "job": "729",
+  "prior_unprofiled_job": "722",
+  "arms": [
+    {
+      "label": "baseline-710",
+      "accepted": true,
+      "errors": [],
+      "driver_exit": 0,
+      "observed_binding_count": 64,
+      "bindings": {
+        "62": [
+          62
+        ],
+        "58": [
+          58
+        ],
+        "54": [
+          54
+        ],
+        "50": [
+          50
+        ],
+        "46": [
+          46
+        ],
+        "42": [
+          42
+        ],
+        "38": [
+          38
+        ],
+        "34": [
+          34
+        ],
+        "30": [
+          30
+        ],
+        "26": [
+          26
+        ],
+        "22": [
+          22
+        ],
+        "18": [
+          18
+        ],
+        "14": [
+          14
+        ],
+        "10": [
+          10
+        ],
+        "6": [
+          6
+        ],
+        "2": [
+          2
+        ],
+        "61": [
+          61
+        ],
+        "57": [
+          57
+        ],
+        "53": [
+          53
+        ],
+        "49": [
+          49
+        ],
+        "45": [
+          45
+        ],
+        "41": [
+          41
+        ],
+        "37": [
+          37
+        ],
+        "33": [
+          33
+        ],
+        "29": [
+          29
+        ],
+        "25": [
+          25
+        ],
+        "21": [
+          21
+        ],
+        "17": [
+          17
+        ],
+        "13": [
+          13
+        ],
+        "9": [
+          9
+        ],
+        "5": [
+          5
+        ],
+        "1": [
+          1
+        ],
+        "60": [
+          60
+        ],
+        "56": [
+          56
+        ],
+        "52": [
+          52
+        ],
+        "48": [
+          48
+        ],
+        "44": [
+          44
+        ],
+        "40": [
+          40
+        ],
+        "36": [
+          36
+        ],
+        "32": [
+          32
+        ],
+        "28": [
+          28
+        ],
+        "24": [
+          24
+        ],
+        "20": [
+          20
+        ],
+        "16": [
+          16
+        ],
+        "12": [
+          12
+        ],
+        "8": [
+          8
+        ],
+        "4": [
+          4
+        ],
+        "0": [
+          0
+        ],
+        "63": [
+          63
+        ],
+        "59": [
+          59
+        ],
+        "55": [
+          55
+        ],
+        "51": [
+          51
+        ],
+        "47": [
+          47
+        ],
+        "43": [
+          43
+        ],
+        "39": [
+          39
+        ],
+        "35": [
+          35
+        ],
+        "31": [
+          31
+        ],
+        "27": [
+          27
+        ],
+        "23": [
+          23
+        ],
+        "19": [
+          19
+        ],
+        "15": [
+          15
+        ],
+        "11": [
+          11
+        ],
+        "7": [
+          7
+        ],
+        "3": [
+          3
+        ]
+      },
+      "profile": {
+        "unique_world_ranks": 64,
+        "totals": {
+          "MPI_Allreduce": {
+            "calls_sum": 16833057,
+            "wall_ns_sum": 937770469852,
+            "calls_min": 183469,
+            "calls_max": 342565,
+            "wall_ns_min": 9607866378,
+            "wall_ns_max": 20481356294
+          },
+          "MPI_Iallreduce_start": {
+            "calls_sum": 0,
+            "wall_ns_sum": 0,
+            "calls_min": 0,
+            "calls_max": 0,
+            "wall_ns_min": 0,
+            "wall_ns_max": 0
+          },
+          "MPI_Alltoallv": {
+            "calls_sum": 0,
+            "wall_ns_sum": 0,
+            "calls_min": 0,
+            "calls_max": 0,
+            "wall_ns_min": 0,
+            "wall_ns_max": 0
+          },
+          "MPI_Wait": {
+            "calls_sum": 0,
+            "wall_ns_sum": 0,
+            "calls_min": 0,
+            "calls_max": 0,
+            "wall_ns_min": 0,
+            "wall_ns_max": 0
+          },
+          "MPI_Waitall": {
+            "calls_sum": 33765263,
+            "wall_ns_sum": 1207994472937,
+            "calls_min": 190062,
+            "calls_max": 821473,
+            "wall_ns_min": 8917912291,
+            "wall_ns_max": 27744642419
+          }
+        },
+        "rank_file_sha256": {
+          "mpi-rank-0000.tsv": "95b283519f0c08d4f7776ab6b1dea9fd0271e944052c9eeb22a5a95e26dd8631",
+          "mpi-rank-0001.tsv": "fc6110f556e392a4d2956ffe305cc253edfa534b078d7aafdc48293f87cfab07",
+          "mpi-rank-0002.tsv": "d0aaba42ab9fd5b71d4ffbca54edf31d2c23c7ef798b0878ed79b6ec51b876aa",
+          "mpi-rank-0003.tsv": "8af5edabd468f4e7abc51e6b15143415f5e852606316fdcbfc6e258c22349aaf",
+          "mpi-rank-0004.tsv": "823a92328f5acfcb7637cc99204994553fe46b6975f5bc8571aa64f29a6d659d",
+          "mpi-rank-0005.tsv": "b579c4f9dd89c372956fee633822f9ac988bbe4b17ec74cecd6c2e8478a9c08c",
+          "mpi-rank-0006.tsv": "fa4d5f94b0f11510140ebecb6ca83bd2c88cbe8ad4d2d80d6ce3fca59f3f78a7",
+          "mpi-rank-0007.tsv": "ec099654bfd370445a038dc1169bec457df9e81613ef2c6617ed2efbdbc772f1",
+          "mpi-rank-0008.tsv": "52be73b2dd6b5630717ea15d5258cf37bc2f5e7996191bcfd03787ac6afbe7ab",
+          "mpi-rank-0009.tsv": "fa3baf5d4df1aea4efb58977f983dbe1fdcbc201c7e253e43e24491d196a9a17",
+          "mpi-rank-0010.tsv": "21c0f313993ac293ed2bd0ac9815f12758dbc87fbde466ea80652e3d224f157a",
+          "mpi-rank-0011.tsv": "86bd30f840363fdf67ee16c09a0f141d7a5534ccd748d25a93cabdf00da9d4e9",
+          "mpi-rank-0012.tsv": "1c7d55fead0f75c5f3f0d8e111b00efc6648bde57cabba3260fdb13249cd2480",
+          "mpi-rank-0013.tsv": "07076813fde52814f2cf668a77c18904821de31a6a25a8ae5dcc0c9678c9f3eb",
+          "mpi-rank-0014.tsv": "c802d40c472465cae26c89c30d60ece3d2dc0707fd5583995cc7a5bb2bf95748",
+          "mpi-rank-0015.tsv": "7e5bf4bcb645e5806404b3003f1ad4e9a6185b31234ca9ee9b426e2de62730cf",
+          "mpi-rank-0016.tsv": "8bbe923218f06e335113103f0efc47f152b8e2c775505f858e6e09777b856135",
+          "mpi-rank-0017.tsv": "7e2a12047062f86585bed6feec6bb67d9cc8169defefd06aef81d5332ad17cff",
+          "mpi-rank-0018.tsv": "22bdd4f61391eea10f4898003e8d53c12a5661cc0e8b6a22b8e9455ef65b48f6",
+          "mpi-rank-0019.tsv": "1d7cbcaf68c156b68cb34f759c7dc76339f8d6db8eb8701567dac7d8161db49f",
+          "mpi-rank-0020.tsv": "7992f96c05d9be5e00cf66a602bcedf06882cb6ee9dd02cfe3a6cfcf29047d39",
+          "mpi-rank-0021.tsv": "f3196676ed4a0a3e49865bcad3752325c5f83dee633b14701093b05b66bc7cb5",
+          "mpi-rank-0022.tsv": "42b53571fcc510850d82124cc9b03becca058211fdb58ea814cec85bc2b86986",
+          "mpi-rank-0023.tsv": "7122f074d77c97255d8e18d1342ed535dffa98ab434ece2a2b70e1c2163e9376",
+          "mpi-rank-0024.tsv": "32ea98cfcc1fffd1565e7438b8442c2759df74bde7a7051ffa92760ea2aefb14",
+          "mpi-rank-0025.tsv": "bd77c8c54f1e870964113ba81dc78ec7d09d894c129018a01ee0f7cf9a000a68",
+          "mpi-rank-0026.tsv": "82e5191660a45ab7386a7ef3bd3eba4ba7c1bb21b05e669b5f194014544bbb98",
+          "mpi-rank-0027.tsv": "ae72603a5c907ef89915d46efd93aa0220c521e294b8b547fd4b1cf684d8b805",
+          "mpi-rank-0028.tsv": "54df11e9b1e2da811631422da10b879814d90b192b2bb2a316f0266f07071936",
+          "mpi-rank-0029.tsv": "82a68c688cbcff45bd2e7a1f3d2c2bcc3e4661158fb35ddeea337f8f8b3fcf6b",
+          "mpi-rank-0030.tsv": "67a7821c8af26d8dc34e5492778793d868fb0f0b8685a4f5f8ac2a7399fda405",
+          "mpi-rank-0031.tsv": "293bf08009eadf86f9d9db229bacaa64c889e5fb3672a682069f0473d93589a4",
+          "mpi-rank-0032.tsv": "40ef1250f819ae8376c490a417fee0234028af9c7fce74f2eda80074e9630718",
+          "mpi-rank-0033.tsv": "af5583a2af12408291e5b260ffc027454b406108ca572c78c006f5a98692f573",
+          "mpi-rank-0034.tsv": "922a6b9f8e7949cae4fb22c83a6487e3a2c084cf678d3d20f4333b2cd304946a",
+          "mpi-rank-0035.tsv": "9ab6def5c98e0cdc8817c485e6c9692f23c9035099ec2fc4ed34524de0fe0051",
+          "mpi-rank-0036.tsv": "f6452b04db4dfb69e43c1c210aeba2edc6e5ca1e4c2088e0ec5dd7e1820c0026",
+          "mpi-rank-0037.tsv": "b63139af827fd48683a36b5f4f074b9d5787ce02a47298ced9595ac969059efd",
+          "mpi-rank-0038.tsv": "453317d5b6887fab7410d188b7997041ec4cd3e319e8c0174a5491d73a33751d",
+          "mpi-rank-0039.tsv": "8a59b3e40f95e66349279b55eae2e349ebc23cda4ee8677980a82bebde28d76f",
+          "mpi-rank-0040.tsv": "596b258fc150835ee0da11f7d35c8918c1c945c733e0b8f1c13c224905dfe502",
+          "mpi-rank-0041.tsv": "a631fd00775f28699f005f35f9efd718d1c2b3a6270ee2709a00cc634231086e",
+          "mpi-rank-0042.tsv": "33548d96ecd025fa7734bf2fab56fc23517fe20708bfd1ef80df5833210541b8",
+          "mpi-rank-0043.tsv": "50f849e4e21edf0b74de82e243229f887a9bb0987db076eddfbca599eee6782d",
+          "mpi-rank-0044.tsv": "ea15b834305525e95d055e273735059a4b593567d759e70e3c030d8c99d41cbe",
+          "mpi-rank-0045.tsv": "cdc39c2971365a5ca0c2887bff5fca0ab6d374829d9e3ece0b269ca5e262f7dc",
+          "mpi-rank-0046.tsv": "cf07b58faf0cf36e5662b178cd937c7df158ad86643459c3df1b56a032edf2aa",
+          "mpi-rank-0047.tsv": "4364e96d62c778962f487b5e8afc8697ce78b81a98541ec75b2c060b4aa52164",
+          "mpi-rank-0048.tsv": "f3fb61e7947155869e12f54bdc909fbe55e9f45198c8084aa5795e6974af993b",
+          "mpi-rank-0049.tsv": "30be5e78d05f5371b72be13cb41a584a3a0a14fef094c25eb675bcc0dfe66189",
+          "mpi-rank-0050.tsv": "bb47e7d43bd91383415089e0b6b33b6024c1d5978ff40ac48afdef3a611d8bcf",
+          "mpi-rank-0051.tsv": "aa2ade14cabbf25bfe1952081552380fc342c30e0c717e9a00509b62b716ae43",
+          "mpi-rank-0052.tsv": "0589ecb1fec08828a3646f2109e87733d55b900add924ee37e3c00ff72b9c6f8",
+          "mpi-rank-0053.tsv": "99705de221cad698253c41f795a52249014ee8612658dabe3bba69ffb0c46af8",
+          "mpi-rank-0054.tsv": "e2e8d8f384a48d945185eb252a396cc6185c5558041552a36b2f29d26c173b62",
+          "mpi-rank-0055.tsv": "efc421cca2b29eb54e0b1b52592f4c841ae48df21e9fc51e373320f0086bca60",
+          "mpi-rank-0056.tsv": "3284edc4a4c45606b91eaaaafb8fc331de2a8207cb8f18c013f7f5bf66ad1915",
+          "mpi-rank-0057.tsv": "341b385c608c95cfc2de90d5ff60df3a00c455cd93de6dc83001efe6db8ae335",
+          "mpi-rank-0058.tsv": "e892a547994debaa67adbc6e594db333820ed72e8b9d621aa314941f1163350b",
+          "mpi-rank-0059.tsv": "72ca97af0aa4d5264ea42375ad7bdc288e295483085a8996204dc84a71f00433",
+          "mpi-rank-0060.tsv": "287f6d855793fcede1ae77547d47667776d3ba105e2685926c34e7dbb155f82d",
+          "mpi-rank-0061.tsv": "2dfb17a2e8a3ad8d0aeb558f539ddf7393d2507d67a258d227d9d8d85fbf49ed",
+          "mpi-rank-0062.tsv": "117c10fbfef5fc6e865a269c3d3815129dd02ae983f81ff2bcdda49fd84706cc",
+          "mpi-rank-0063.tsv": "a941ed0f51305fd46f45a988b4cbe95afa912e59d19131273d165dd5b7e87b82"
+        }
+      },
+      "capture": "complete",
+      "capture_failure": null,
+      "reason": 2,
+      "iterations": 371,
+      "structure_reason": 2,
+      "structure_iterations": 25,
+      "structure_modes": [
+        6
+      ],
+      "structure_relative": 0.0008456879181131115,
+      "inner_limit": 0.001,
+      "outer_limit": 1.9084936833830605e-15,
+      "outer_passed": true,
+      "gate_eligible": true,
+      "fp64_norm": 1.8645960836898266e-15,
+      "wide_norm": 1.864578258792669e-15,
+      "normalized_argv": [
+        "/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/orterun",
+        "--map-by",
+        "core",
+        "--bind-to",
+        "core",
+        "-n",
+        "64",
+        "<replay_c>",
+        "/home/shuoxing/workspace/fsi-scalable-03-runs/C-first-64",
+        "/home/shuoxing/workspace/fsi-scalable-02-runs/C20-fixed/partition",
+        "monolithic_mg",
+        "<iterate.petsc>",
+        "-ksp_gmres_restart",
+        "100",
+        "-linear_report",
+        "-solver_report",
+        "-pc_plan_report",
+        "-ksp_gmres_modifiedgramschmidt",
+        "-pc_plan_rcr_ports",
+        "true",
+        "-rcr_port_report",
+        "-pc_recipe",
+        "monolithic_mg",
+        "-rcr_bulk_monolithic_mg_coarse_limit",
+        "48",
+        "-rcr_bulk_monolithic_mg_coarse_processes",
+        "0",
+        "-rcr_bulk_monolithic_mg_saddle_point",
+        "true",
+        "-rcr_bulk_monolithic_mg_energy_steps",
+        "0",
+        "-rcr_bulk_monolithic_mg_pressure_image_modes",
+        "2",
+        "-rcr_bulk_monolithic_mg_coarse_rows_per_rank",
+        "64",
+        "-rcr_bulk_monolithic_mg_smoother",
+        "braess_sarazin",
+        "-rcr_bulk_ksp_converged_reason",
+        "-rcr_bulk_monolithic_mg_coarse_ksp_converged_reason",
+        "-ksp_type",
+        "fgmres",
+        "-ksp_pc_side",
+        "right",
+        "-ksp_norm_type",
+        "unpreconditioned",
+        "-ksp_rtol",
+        "1e-6",
+        "-ksp_atol",
+        "1e-23",
+        "-ksp_max_it",
+        "500",
+        "-ksp_monitor",
+        "-ksp_converged_reason",
+        "-options_view",
+        "-rcr_trace_first_bulk",
+        "true",
+        "-rcr_bulk_monolithic_mg_probe_first_cycle",
+        "true",
+        "-rcr_bulk_monolithic_mg_probe_application",
+        "1",
+        "-rcr_bulk_monolithic_mg_export_level_mask",
+        "1",
+        "-rcr_bulk_monolithic_mg_solid_block_return",
+        "true",
+        "-rcr_bulk_monolithic_mg_solid_iterative",
+        "true",
+        "-rcr_bulk_monolithic_mg_solid_rtol",
+        "0.001",
+        "-rcr_bulk_monolithic_mg_solid_near_nullspace",
+        "true",
+        "-rcr_bulk_monolithic_mg_profile_levels",
+        "true",
+        "-log_view",
+        ":<solid-events.csv>:ascii_csv"
+      ]
+    },
+    {
+      "label": "candidate-719",
+      "accepted": true,
+      "errors": [],
+      "driver_exit": 0,
+      "observed_binding_count": 64,
+      "bindings": {
+        "26": [
+          26
+        ],
+        "22": [
+          22
+        ],
+        "18": [
+          18
+        ],
+        "14": [
+          14
+        ],
+        "10": [
+          10
+        ],
+        "6": [
+          6
+        ],
+        "2": [
+          2
+        ],
+        "25": [
+          25
+        ],
+        "21": [
+          21
+        ],
+        "17": [
+          17
+        ],
+        "13": [
+          13
+        ],
+        "9": [
+          9
+        ],
+        "5": [
+          5
+        ],
+        "1": [
+          1
+        ],
+        "24": [
+          24
+        ],
+        "20": [
+          20
+        ],
+        "16": [
+          16
+        ],
+        "12": [
+          12
+        ],
+        "8": [
+          8
+        ],
+        "4": [
+          4
+        ],
+        "0": [
+          0
+        ],
+        "27": [
+          27
+        ],
+        "23": [
+          23
+        ],
+        "19": [
+          19
+        ],
+        "15": [
+          15
+        ],
+        "11": [
+          11
+        ],
+        "7": [
+          7
+        ],
+        "3": [
+          3
+        ],
+        "62": [
+          62
+        ],
+        "58": [
+          58
+        ],
+        "54": [
+          54
+        ],
+        "50": [
+          50
+        ],
+        "46": [
+          46
+        ],
+        "42": [
+          42
+        ],
+        "38": [
+          38
+        ],
+        "34": [
+          34
+        ],
+        "30": [
+          30
+        ],
+        "61": [
+          61
+        ],
+        "57": [
+          57
+        ],
+        "53": [
+          53
+        ],
+        "49": [
+          49
+        ],
+        "45": [
+          45
+        ],
+        "41": [
+          41
+        ],
+        "37": [
+          37
+        ],
+        "33": [
+          33
+        ],
+        "29": [
+          29
+        ],
+        "60": [
+          60
+        ],
+        "56": [
+          56
+        ],
+        "52": [
+          52
+        ],
+        "48": [
+          48
+        ],
+        "44": [
+          44
+        ],
+        "40": [
+          40
+        ],
+        "36": [
+          36
+        ],
+        "32": [
+          32
+        ],
+        "28": [
+          28
+        ],
+        "63": [
+          63
+        ],
+        "59": [
+          59
+        ],
+        "55": [
+          55
+        ],
+        "51": [
+          51
+        ],
+        "47": [
+          47
+        ],
+        "43": [
+          43
+        ],
+        "39": [
+          39
+        ],
+        "35": [
+          35
+        ],
+        "31": [
+          31
+        ]
+      },
+      "profile": {
+        "unique_world_ranks": 64,
+        "totals": {
+          "MPI_Allreduce": {
+            "calls_sum": 16829089,
+            "wall_ns_sum": 910406574541,
+            "calls_min": 183421,
+            "calls_max": 342489,
+            "wall_ns_min": 9184768251,
+            "wall_ns_max": 20260412102
+          },
+          "MPI_Iallreduce_start": {
+            "calls_sum": 0,
+            "wall_ns_sum": 0,
+            "calls_min": 0,
+            "calls_max": 0,
+            "wall_ns_min": 0,
+            "wall_ns_max": 0
+          },
+          "MPI_Alltoallv": {
+            "calls_sum": 0,
+            "wall_ns_sum": 0,
+            "calls_min": 0,
+            "calls_max": 0,
+            "wall_ns_min": 0,
+            "wall_ns_max": 0
+          },
+          "MPI_Wait": {
+            "calls_sum": 0,
+            "wall_ns_sum": 0,
+            "calls_min": 0,
+            "calls_max": 0,
+            "wall_ns_min": 0,
+            "wall_ns_max": 0
+          },
+          "MPI_Waitall": {
+            "calls_sum": 33763983,
+            "wall_ns_sum": 1194012090737,
+            "calls_min": 190062,
+            "calls_max": 821433,
+            "wall_ns_min": 8758121093,
+            "wall_ns_max": 26931126089
+          }
+        },
+        "rank_file_sha256": {
+          "mpi-rank-0000.tsv": "a243615972ad30e5ebb9d80fc95d8e9e05560f7b4d945cf066772ccd3c59c5e8",
+          "mpi-rank-0001.tsv": "56b166c0cfb22b9f53aa171423860286d50251fe8d1ff83da10e4ed928db46ed",
+          "mpi-rank-0002.tsv": "2739325eed032bafd7719f85f9c8b305d4c942db12d419805e6d67cea96f14a9",
+          "mpi-rank-0003.tsv": "c59cf36bc19f02c7d993f9d562f383b394e2930e2116a39a583a9f3a8644e778",
+          "mpi-rank-0004.tsv": "5b5e2a9e883a298c98ecce1efc66f9cecbcd499c9b4783bf66fbbe18f076b3ff",
+          "mpi-rank-0005.tsv": "31f8daf1309308653bbc5cd0e9ff7b8bcb4d09e2ac66bf40b2eb6c2dfbd2a735",
+          "mpi-rank-0006.tsv": "92f1283e0b1629fdde01bd01e98f4f85462f0de85171ff8f195d47c7ab0d2097",
+          "mpi-rank-0007.tsv": "f92d072bdd276e452348b9cc8b296b1a4e63e42697dce0f1758c7ec337e105e4",
+          "mpi-rank-0008.tsv": "19945916151170bebbba508aadce7ed130cfaccfcafaa0248d4f3cd7132c4a57",
+          "mpi-rank-0009.tsv": "f2538c457949eed80121214bcfa1e92ff14ad7afbede69b3e8c0b31c1563436e",
+          "mpi-rank-0010.tsv": "eb31f5386569caf381424ef2aaaa69ef71df24c268ab8595205054a6b21dc7ea",
+          "mpi-rank-0011.tsv": "13a887cd0fce273577bdf09441b9dc4fefacadd5137145b08067b75065cb105d",
+          "mpi-rank-0012.tsv": "249dc7a06b69ab1da83f43a1e8a89a5ea593d76d6fcd5c716ce3d1aaf2841b5b",
+          "mpi-rank-0013.tsv": "35588a71e2fb405eb8104763e6934b08265087bd5d2c88d349487cf3e8208d14",
+          "mpi-rank-0014.tsv": "bf2e5daae516a0354c7a3f2359a5580ec7044005d5008621ee1a0ec0a2007089",
+          "mpi-rank-0015.tsv": "dbb9afbfead64a371557107eb3a5efc55aeb3790035616abd34fa19802290e8d",
+          "mpi-rank-0016.tsv": "567d8e50499ca97e0640f4f5814d69a940a269e3ca31ef9238cfc5a852a04bc8",
+          "mpi-rank-0017.tsv": "c3141834aa1f4e1c04645bab0d939453dc6d5b0638c38243294713d2e5389247",
+          "mpi-rank-0018.tsv": "3257a27ea386bf67dc7470fda8be614b37f5e61c9cfa1c3134754ef376423fe4",
+          "mpi-rank-0019.tsv": "cf86138ddf3f49367152b95ee08c643acc00f7be9b34db63479a7326e97b4a95",
+          "mpi-rank-0020.tsv": "6565e83ac6c31e5169693377d0b7f519234d04fcdee8307c0c556706e5abc7dd",
+          "mpi-rank-0021.tsv": "27f43d400f6a417e7df565917e59649b8739e6cc32b54e57799718f9503455a7",
+          "mpi-rank-0022.tsv": "34b6ae89c76434c4f9dd4dfaccc93c7b8f098955978624d19c060cc801a09b2b",
+          "mpi-rank-0023.tsv": "30ffd3a1af7cdd4b4fdfe062e9c541cb0ecd4104314273c2e268b6d3f42f244f",
+          "mpi-rank-0024.tsv": "41abbbc1311c0709f0757c9499897ae59b0445953120466cfadf0ba8b5e6c8a2",
+          "mpi-rank-0025.tsv": "6be7e2a1e55f88066bae7a917f1aa024cfe93687ef3de027318d988ea1f66e5b",
+          "mpi-rank-0026.tsv": "924b56db7ef98d019de4557b4c0ca350d0ea8bbb10e5a355d98f4ffad1c32a0b",
+          "mpi-rank-0027.tsv": "551692efc665011fcad4c754af15df0e0f22542df57cc696e5f05b0e82a6b072",
+          "mpi-rank-0028.tsv": "d408d8708c079f5a1ccc6dc707c5e482ce0495cda397b6d0002eeeed86264dad",
+          "mpi-rank-0029.tsv": "588080206b00188212ca4267f9f4653beb32e7069cf16288153d5cb91f2f5533",
+          "mpi-rank-0030.tsv": "b0c5aeba4f19d588d9079da90c85bd64c8df2c0e50f320e8755c24bbd4be9aeb",
+          "mpi-rank-0031.tsv": "7fc2391a04a6ecaf31a60945e2965fc0be183de4ed9a8ac7283a480718a1e577",
+          "mpi-rank-0032.tsv": "557539452051f4aa393118a78c3109486069beb7b8356baedbcae4b191df33d4",
+          "mpi-rank-0033.tsv": "0825b5e58bc8e42e626a2b2b465ca878064628273deaa4abda2ddb1a96d9d787",
+          "mpi-rank-0034.tsv": "95433ba264da595e1e5b83ce14d15163971c955b3c3e747296105e33fb0c4558",
+          "mpi-rank-0035.tsv": "536ba3a6a126639098ccb470dbd005b8de6fcc5435e1cc2777923913c23dbb54",
+          "mpi-rank-0036.tsv": "86f3bd9156e7fc54c102bf73e8d02b590b3c90198a3ac00156c19cc51c91ccd6",
+          "mpi-rank-0037.tsv": "8b319aae16acf5bc57183d5f7e7b08a53590d28490231c3f980910c9c3bb86cc",
+          "mpi-rank-0038.tsv": "6fd975b1431082effa8776c472b0e070ca6e423fef0a9ab13440fe05b9342fd8",
+          "mpi-rank-0039.tsv": "0d4be73305fc168d79bf07af14b44f5ac81d5f0d0f354298bd6bc62aa48b92d2",
+          "mpi-rank-0040.tsv": "ffe39178cf9133e972dd6c8b60f0bfec23823c3f864a30c752f6b5a90b4b0278",
+          "mpi-rank-0041.tsv": "9e1e0bcd44c678f715fead54a8b4829f8e01cc2da467038973330868b548b1a3",
+          "mpi-rank-0042.tsv": "5adb7321fa2bb67dd2795e91459bd334be2b25ac6b82814421c0f12b17d40bf9",
+          "mpi-rank-0043.tsv": "5a899a9873321404b8fa12cb8fd771a3e2346485c751d09abbb040a935620b95",
+          "mpi-rank-0044.tsv": "ad602b67849ab453b66b8792bc846e3ebc2f0c2b089901da85edc34d5bf90890",
+          "mpi-rank-0045.tsv": "a5e60ee070a686fdb2f4150d92721c25de383abb2a1768e1c3157e40410b91b1",
+          "mpi-rank-0046.tsv": "5df7e834c136d88c0f207233ce1972f5ffa7e0e0334feb4443b877408914db64",
+          "mpi-rank-0047.tsv": "01a9e80da0936f4f9863e62a213e6c0354046a6ee6751e214a5319060c40ea09",
+          "mpi-rank-0048.tsv": "80e9c928374f7cdda8fcf2512cab22495081502a627faab660cd7a64be2c5b0c",
+          "mpi-rank-0049.tsv": "4e21705bfde5588962f3f4c5acaba424b0a6cc82b83f4b99eb1cc425ae104627",
+          "mpi-rank-0050.tsv": "4c80610f191f9c377a0ff783c94a37cd6cd85c4bdd34c3ca7fca6e0d72bd878a",
+          "mpi-rank-0051.tsv": "10f9eb1fffdd23e6ca7109b42c0b6710d9b0bcd4c65e4c2b61129df7a88a524c",
+          "mpi-rank-0052.tsv": "304c3cf1d977c842139667e48aaf1b3f31c052bf351f0ace664696f3f092d9ed",
+          "mpi-rank-0053.tsv": "9e18effbe81b2bdb9a0ee5e6beb60b8c3ef7c2a21b98d95e97b45832933e1b68",
+          "mpi-rank-0054.tsv": "1772499a2e0305f90f821c8229eb7ab7c63f62aefe08c4bd8065e6f306c63967",
+          "mpi-rank-0055.tsv": "a1b68b2fc01233011756c7660a99fb05d7a56bcb0091fb06278c053cf668b239",
+          "mpi-rank-0056.tsv": "a3026d9aa72ce7294b7501ee5ed96b79cdf9bb3f374c7eb0e55351e96c21c130",
+          "mpi-rank-0057.tsv": "a77b2ab987e24c2b038e2e334190255b0709a5bea3654965a873ce4b9d810927",
+          "mpi-rank-0058.tsv": "0a372c1f01064ba265a89348b190e65ba46722260dc731c14873964c7781b8e1",
+          "mpi-rank-0059.tsv": "8a5258222ed5d7c9a4ae9ed791b2d04d7dc092745b080d2548dc92ce029189d1",
+          "mpi-rank-0060.tsv": "49e51267b960f184b95ac9ccd3ebcaacd8d8b88f0e4866cc721218734b2e93bc",
+          "mpi-rank-0061.tsv": "5b556480e2d269a2ee09d6a470467864750b47da0dec619125cece350f030d16",
+          "mpi-rank-0062.tsv": "bcbaf73355aec89d15b37dcc1b52797f3dada35a1a103ff7e341b8895175e85f",
+          "mpi-rank-0063.tsv": "fcfe95cc20e4a3228a7ee9e861828de8be6e53707e0c5bfd825997006287a621"
+        }
+      },
+      "capture": "complete",
+      "capture_failure": null,
+      "reason": 2,
+      "iterations": 371,
+      "structure_reason": 2,
+      "structure_iterations": 25,
+      "structure_modes": [
+        6
+      ],
+      "structure_relative": 0.0008456879181160084,
+      "inner_limit": 0.001,
+      "outer_limit": 1.9084936833830605e-15,
+      "outer_passed": true,
+      "gate_eligible": true,
+      "fp64_norm": 1.8645958367784904e-15,
+      "wide_norm": 1.8645778706767547e-15,
+      "normalized_argv": [
+        "/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/orterun",
+        "--map-by",
+        "core",
+        "--bind-to",
+        "core",
+        "-n",
+        "64",
+        "<replay_c>",
+        "/home/shuoxing/workspace/fsi-scalable-03-runs/C-first-64",
+        "/home/shuoxing/workspace/fsi-scalable-02-runs/C20-fixed/partition",
+        "monolithic_mg",
+        "<iterate.petsc>",
+        "-ksp_gmres_restart",
+        "100",
+        "-linear_report",
+        "-solver_report",
+        "-pc_plan_report",
+        "-ksp_gmres_modifiedgramschmidt",
+        "-pc_plan_rcr_ports",
+        "true",
+        "-rcr_port_report",
+        "-pc_recipe",
+        "monolithic_mg",
+        "-rcr_bulk_monolithic_mg_coarse_limit",
+        "48",
+        "-rcr_bulk_monolithic_mg_coarse_processes",
+        "0",
+        "-rcr_bulk_monolithic_mg_saddle_point",
+        "true",
+        "-rcr_bulk_monolithic_mg_energy_steps",
+        "0",
+        "-rcr_bulk_monolithic_mg_pressure_image_modes",
+        "2",
+        "-rcr_bulk_monolithic_mg_coarse_rows_per_rank",
+        "64",
+        "-rcr_bulk_monolithic_mg_smoother",
+        "braess_sarazin",
+        "-rcr_bulk_ksp_converged_reason",
+        "-rcr_bulk_monolithic_mg_coarse_ksp_converged_reason",
+        "-ksp_type",
+        "fgmres",
+        "-ksp_pc_side",
+        "right",
+        "-ksp_norm_type",
+        "unpreconditioned",
+        "-ksp_rtol",
+        "1e-6",
+        "-ksp_atol",
+        "1e-23",
+        "-ksp_max_it",
+        "500",
+        "-ksp_monitor",
+        "-ksp_converged_reason",
+        "-options_view",
+        "-rcr_trace_first_bulk",
+        "true",
+        "-rcr_bulk_monolithic_mg_probe_first_cycle",
+        "true",
+        "-rcr_bulk_monolithic_mg_probe_application",
+        "1",
+        "-rcr_bulk_monolithic_mg_export_level_mask",
+        "1",
+        "-rcr_bulk_monolithic_mg_solid_block_return",
+        "true",
+        "-rcr_bulk_monolithic_mg_solid_iterative",
+        "true",
+        "-rcr_bulk_monolithic_mg_solid_rtol",
+        "0.001",
+        "-rcr_bulk_monolithic_mg_solid_near_nullspace",
+        "true",
+        "-rcr_bulk_monolithic_mg_profile_levels",
+        "true",
+        "-log_view",
+        ":<solid-events.csv>:ascii_csv"
+      ]
+    }
+  ],
+  "disposition": "passed",
+  "comparison_errors": [],
+  "counter_comparison": {
+    "MPI_Allreduce": {
+      "baseline_calls": 16833057,
+      "candidate_calls": 16829089,
+      "candidate_minus_baseline_calls": -3968,
+      "baseline_wall_ns_summed_across_ranks": 937770469852,
+      "candidate_wall_ns_summed_across_ranks": 910406574541,
+      "interval": "inside wrapped blocking call"
+    },
+    "MPI_Iallreduce_start": {
+      "baseline_calls": 0,
+      "candidate_calls": 0,
+      "candidate_minus_baseline_calls": 0,
+      "baseline_wall_ns_summed_across_ranks": 0,
+      "candidate_wall_ns_summed_across_ranks": 0,
+      "interval": "initiation only"
+    },
+    "MPI_Alltoallv": {
+      "baseline_calls": 0,
+      "candidate_calls": 0,
+      "candidate_minus_baseline_calls": 0,
+      "baseline_wall_ns_summed_across_ranks": 0,
+      "candidate_wall_ns_summed_across_ranks": 0,
+      "interval": "inside wrapped blocking call"
+    },
+    "MPI_Wait": {
+      "baseline_calls": 0,
+      "candidate_calls": 0,
+      "candidate_minus_baseline_calls": 0,
+      "baseline_wall_ns_summed_across_ranks": 0,
+      "candidate_wall_ns_summed_across_ranks": 0,
+      "interval": "inside wrapped blocking call"
+    },
+    "MPI_Waitall": {
+      "baseline_calls": 33765263,
+      "candidate_calls": 33763983,
+      "candidate_minus_baseline_calls": -1280,
+      "baseline_wall_ns_summed_across_ranks": 1207994472937,
+      "candidate_wall_ns_summed_across_ranks": 1194012090737,
+      "interval": "inside wrapped blocking call"
+    }
+  }
+}

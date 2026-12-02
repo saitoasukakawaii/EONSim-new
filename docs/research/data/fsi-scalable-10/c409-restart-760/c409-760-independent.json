@@ -1,0 +1,22 @@
+{
+  "job": 760,
+  "control": {
+    "q_sha256": "16486c53acb31b902f47a023ad1bff1791e368ab8723326e3211cb1fa7a57762",
+    "physical_max_fraction": 3.092224047929193e-06,
+    "iterations": 9061,
+    "maximum_threshold_fraction": 0.9995940261833548,
+    "T_job": 1249.3415217343718,
+    "peak_RSS_bytes": 17162199040
+  },
+  "candidate": {
+    "q_sha256": "ab13f89f7bc7858decd141d86b05b8c3ee7ce8b65a192bea7e61544164f43b3e",
+    "physical_max_fraction": 3.0922643756703394e-06,
+    "iterations": 8158,
+    "maximum_threshold_fraction": 0.9995911945883752,
+    "T_job": 1148.8111737845466,
+    "peak_RSS_bytes": 18608619520
+  },
+  "iteration_reduction_percent": 9.96578744067984,
+  "solve_reduction_percent": 8.046666680081692,
+  "RSS_delta_bytes": 1446420480
+}

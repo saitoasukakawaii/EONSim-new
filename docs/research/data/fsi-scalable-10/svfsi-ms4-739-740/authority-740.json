@@ -1,0 +1,129 @@
+{
+  "observer_sha256": "0f2fb2be6bf9d86a2fb210bcd89fb4983cc0b4aa8b677c42b8e65bca40ec2ebd",
+  "control_sha256": "3f934d8d0e8f5b3fd12a48e5087ed9c4556881030cb1645c89c6d3be0a56bedd",
+  "same_archived_shards": 128,
+  "step_equation_iteration_mesh_call": [
+    1,
+    2,
+    4,
+    4
+  ],
+  "ranks": {
+    "21": {
+      "peer_order": [
+        23,
+        24
+      ],
+      "rounded_sum_matches_post_xyz": [
+        true,
+        true,
+        true
+      ],
+      "post_matches_entry_xyz": [
+        true,
+        true,
+        true
+      ],
+      "words": {
+        "pre": [
+          "3f5146cf0c3b0804",
+          "bf73aaa8ce06a942",
+          "3f6f56463e7d54de"
+        ],
+        "post": [
+          "3ddc5458e6000000",
+          "be3f7d661c600000",
+          "be087e4643000000"
+        ],
+        "entry": [
+          "3ddc5458e6000000",
+          "be3f7d661c600000",
+          "be087e4643000000"
+        ]
+      }
+    },
+    "23": {
+      "peer_order": [
+        21,
+        24
+      ],
+      "rounded_sum_matches_post_xyz": [
+        true,
+        true,
+        true
+      ],
+      "post_matches_entry_xyz": [
+        true,
+        true,
+        true
+      ],
+      "words": {
+        "pre": [
+          "3f52aafee1ac1f4b",
+          "3f8224d9070e707c",
+          "bf8b8be2ed93b102"
+        ],
+        "post": [
+          "3ddc5458e6000000",
+          "be3f7d661c600000",
+          "be087e4643000000"
+        ],
+        "entry": [
+          "3ddc5458e6000000",
+          "be3f7d661c600000",
+          "be087e4643000000"
+        ]
+      }
+    },
+    "24": {
+      "peer_order": [
+        21,
+        23
+      ],
+      "rounded_sum_matches_post_xyz": [
+        true,
+        true,
+        true
+      ],
+      "post_matches_entry_xyz": [
+        true,
+        true,
+        true
+      ],
+      "words": {
+        "pre": [
+          "bf61f8e6e8c96735",
+          "bf709f0b37ec997c",
+          "3f83b65145761587"
+        ],
+        "post": [
+          "3ddc5458e5000000",
+          "be3f7d661c600000",
+          "be087e4644000000"
+        ],
+        "entry": [
+          "3ddc5458e5000000",
+          "be3f7d661c600000",
+          "be087e4644000000"
+        ]
+      }
+    }
+  },
+  "cross_rank_bit_disagreement_xyz": {
+    "post": [
+      true,
+      false,
+      true
+    ],
+    "entry": [
+      true,
+      false,
+      true
+    ]
+  },
+  "first_observed_assembled_gap_xyz": [
+    "COMMU output",
+    "no assembled replica difference observed",
+    "COMMU output"
+  ]
+}

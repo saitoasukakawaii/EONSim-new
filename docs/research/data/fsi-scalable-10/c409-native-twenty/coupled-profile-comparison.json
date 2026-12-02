@@ -1,0 +1,120 @@
+{
+  "20-mgs32-720": {
+    "source_csv_sha256": "5a36e052530cfcbba21ed7fa2387ee890d5f3dcfb968f9817226581403b17837",
+    "inclusive_events": {
+      "summary": {
+        "max_rank_seconds": 1503.24,
+        "rank_at_maximum": 0,
+        "calls_at_maximum": 1,
+        "max_rank_reductions": 7156860.0
+      },
+      "VecScatterBegin": {
+        "max_rank_seconds": 55.7932,
+        "rank_at_maximum": 14,
+        "calls_at_maximum": 15047385,
+        "max_rank_reductions": 0
+      },
+      "VecScatterEnd": {
+        "max_rank_seconds": 723.684,
+        "rank_at_maximum": 7,
+        "calls_at_maximum": 7601884,
+        "max_rank_reductions": 0
+      },
+      "KSPSolve": {
+        "max_rank_seconds": 1462.15,
+        "rank_at_maximum": 0,
+        "calls_at_maximum": 80,
+        "max_rank_reductions": 7141970.0
+      },
+      "KSPGMRESOrthog": {
+        "max_rank_seconds": 358.61,
+        "rank_at_maximum": 56,
+        "calls_at_maximum": 2008152,
+        "max_rank_reductions": 2418640.0
+      },
+      "PCSetUp": {
+        "max_rank_seconds": 2.9428,
+        "rank_at_maximum": 34,
+        "calls_at_maximum": 440,
+        "max_rank_reductions": 4160.0
+      },
+      "FSI_L0_SolidSetup": {
+        "max_rank_seconds": 2.82938,
+        "rank_at_maximum": 10,
+        "calls_at_maximum": 40,
+        "max_rank_reductions": 4096.0
+      },
+      "FSI_L0_SolidApply": {
+        "max_rank_seconds": 561.433,
+        "rank_at_maximum": 1,
+        "calls_at_maximum": 9099,
+        "max_rank_reductions": 706308.0
+      },
+      "FSI_L6_Coarse": {
+        "max_rank_seconds": 297.792,
+        "rank_at_maximum": 0,
+        "calls_at_maximum": 9099,
+        "max_rank_reductions": 2940580.0
+      }
+    }
+  },
+  "20-mumps1-721": {
+    "source_csv_sha256": "36ff99d5b44febed534ab449a25acdd6e8ba404e5709baebd7b1791cff8d7a2b",
+    "inclusive_events": {
+      "summary": {
+        "max_rank_seconds": 1208.57,
+        "rank_at_maximum": 0,
+        "calls_at_maximum": 1,
+        "max_rank_reductions": 4225290.0
+      },
+      "VecScatterBegin": {
+        "max_rank_seconds": 39.3977,
+        "rank_at_maximum": 14,
+        "calls_at_maximum": 7601959,
+        "max_rank_reductions": 0
+      },
+      "VecScatterEnd": {
+        "max_rank_seconds": 564.276,
+        "rank_at_maximum": 24,
+        "calls_at_maximum": 7601959,
+        "max_rank_reductions": 0
+      },
+      "KSPSolve": {
+        "max_rank_seconds": 1165.97,
+        "rank_at_maximum": 4,
+        "calls_at_maximum": 80,
+        "max_rank_reductions": 4210450.0
+      },
+      "KSPGMRESOrthog": {
+        "max_rank_seconds": 298.865,
+        "rank_at_maximum": 56,
+        "calls_at_maximum": 567596,
+        "max_rank_reductions": 978046.0
+      },
+      "PCSetUp": {
+        "max_rank_seconds": 3.55851,
+        "rank_at_maximum": 0,
+        "calls_at_maximum": 440,
+        "max_rank_reductions": 4143.0
+      },
+      "FSI_L0_SolidSetup": {
+        "max_rank_seconds": 2.82331,
+        "rank_at_maximum": 14,
+        "calls_at_maximum": 40,
+        "max_rank_reductions": 4096.0
+      },
+      "FSI_L0_SolidApply": {
+        "max_rank_seconds": 564.192,
+        "rank_at_maximum": 14,
+        "calls_at_maximum": 9099,
+        "max_rank_reductions": 706317.0
+      },
+      "FSI_L6_Coarse": {
+        "max_rank_seconds": 10.2289,
+        "rank_at_maximum": 0,
+        "calls_at_maximum": 9099,
+        "max_rank_reductions": 9099.0
+      }
+    }
+  }
+}

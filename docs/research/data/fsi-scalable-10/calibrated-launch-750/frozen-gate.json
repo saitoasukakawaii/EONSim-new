@@ -1,0 +1,501 @@
+{
+  "case": "C409",
+  "solver": "gmres_gamg",
+  "job": "750",
+  "source": "fea7e3e6792594c347278fd9fd031e59e22b4e41",
+  "driver_commit": "fea7e3e6792594c347278fd9fd031e59e22b4e41",
+  "capture_sha256": "f340e982e3390b3f006ce33b6f0b4628e0311a554ddbdce9e958be222fde60d0",
+  "binary": "39de9ae4c4a089e4b196a724a56f1db8e788367c3d2fdc70ea7f0a2744ffd2dc",
+  "build_receipt": "855b4f5bdc571a29efffb072bc5ff56f4c0ecab2747cb817c38736e273614749",
+  "capture": "complete",
+  "capture_failure": null,
+  "solid_near_nullspace": true,
+  "solid_near_null_modes": [
+    6
+  ],
+  "input_hashes": {
+    "operator.petsc": "d5f8c1f459d2fe6af89a35a3aff0c6cd7d4b45be466316a637d80cd5228b789d",
+    "rhs.petsc": "1852f4d4c77d05ae7b7a653023b1ea68b4842b02487d63aa9e309bb166b73195",
+    "case.json": "285a334707ca0068bd2fe5d518067e702efc7748fca61e84f3b5fe567774f4b6"
+  },
+  "protocol": {
+    "mode": "fixed",
+    "rtol": 1e-06,
+    "atol": 1e-23,
+    "protocol_id": "CALIBRATED-v2",
+    "profile": "fixed-1e-6",
+    "document": {
+      "protocol_id": "CALIBRATED-v2",
+      "norm": "Original assembled FP64 A and returned x: unpreconditioned Euclidean norm of b-Ax in original variables.",
+      "denominator": "Original RHS Euclidean norm, including for a nonzero KSP initial guess. A zero RHS uses the absolute tolerance alone.",
+      "comparison": "norm <= max(atol, eta * rhs_norm)",
+      "roundoff_slack": 0,
+      "nonlinear": "Unchanged case solver tolerances, accepted field/constraint checks, positive KSP and SNES reasons, complete fixed-step history and all expected outputs.",
+      "reference": "Audit both independent algorithms on identical original equations/window; compare complete fields/history and frozen physical checks. Self comparison is regression only.",
+      "status": "predeclared candidates; eligibility is specific to a verified case, window and profile",
+      "profiles": {
+        "lu": {
+          "mode": "lu",
+          "rtol": 1e-08,
+          "atol": 1e-23,
+          "refinements": 5
+        },
+        "fixed-1e-8": {
+          "mode": "fixed",
+          "rtol": 1e-08,
+          "atol": 1e-23
+        },
+        "inexact-1e-8": {
+          "mode": "inexact",
+          "rtol": 1e-08,
+          "atol": 1e-23
+        },
+        "fixed-1e-6": {
+          "mode": "fixed",
+          "rtol": 1e-06,
+          "atol": 1e-23
+        },
+        "inexact-1e-6": {
+          "mode": "inexact",
+          "rtol": 1e-06,
+          "atol": 1e-23
+        },
+        "fixed-1e-4": {
+          "mode": "fixed",
+          "rtol": 0.0001,
+          "atol": 1e-23
+        },
+        "inexact-1e-4": {
+          "mode": "inexact",
+          "rtol": 0.0001,
+          "atol": 1e-23
+        }
+      },
+      "forcing": {
+        "initial": 0.1,
+        "max": 0.5,
+        "gamma": 0.9,
+        "alpha": 1.5,
+        "floor": "profile rtol",
+        "safeguard": 0.1
+      },
+      "physical": "FSI_SVFSI_BENCHMARK.md; retain external inlet, outlet, mass, pressure, interface, area and RCR gates. Internal cross-tolerance differences use budgets below.",
+      "full_field_norms": "Unweighted nodal RMS of vector difference lengths and maximum vector difference length, on every saved phase in each active domain.",
+      "field_budgets": {
+        "pressure": {
+          "scale": 20,
+          "absolute": 0,
+          "relative": 0.008,
+          "unit": "Pa",
+          "basis": "10% of the 8% pressure-drop budget, also applied pointwise"
+        },
+        "flow": {
+          "scale": 5e-08,
+          "absolute": 0,
+          "relative": 0.005,
+          "unit": "m^3/s",
+          "basis": "10% of the 5% outlet-flow budget on quarter-domain peak flow"
+        },
+        "fluid_velocity": {
+          "scale": 0.0012732395447351624,
+          "absolute": 0,
+          "relative": 0.005,
+          "unit": "m/s",
+          "basis": "Peak Poiseuille centerline speed; same fractional allowance as flow"
+        },
+        "displacement": {
+          "scale": 2.5375000000000007e-06,
+          "absolute": 0,
+          "relative": 0.008,
+          "unit": "m",
+          "basis": "20 Pa Lame radial displacement, 0.5*radius*area strain"
+        },
+        "wall_velocity": {
+          "scale": 1.5943582716968204e-05,
+          "absolute": 0,
+          "relative": 0.008,
+          "unit": "m/s",
+          "basis": "Harmonic velocity scale from radial displacement at 1 Hz"
+        },
+        "area_strain": {
+          "scale": 0.0005075000000000001,
+          "absolute": 0,
+          "relative": 0.008,
+          "unit": "1",
+          "basis": "10% of the 8% Lame area-strain budget"
+        },
+        "area": {
+          "scale": 9.566149630180925e-07,
+          "absolute": 0,
+          "relative": 0.008,
+          "unit": "m^2",
+          "basis": "Quarter cylindrical interface area times Lame strain"
+        },
+        "volume": {
+          "scale": 4.783074815090462e-09,
+          "absolute": 0,
+          "relative": 0.008,
+          "unit": "m^3",
+          "basis": "Quarter cylinder volume times Lame strain"
+        },
+        "jacobian": {
+          "scale": 0.0005075000000000001,
+          "absolute": 0,
+          "relative": 0.008,
+          "unit": "1",
+          "basis": "Dimensionless change scaled by Lame area strain"
+        },
+        "force": {
+          "scale": 0.03769911184307752,
+          "absolute": 0,
+          "relative": 0.008,
+          "unit": "N",
+          "basis": "Interface area times 20 Pa"
+        },
+        "power": {
+          "scale": 6.010589080263421e-07,
+          "absolute": 0,
+          "relative": 0.008,
+          "unit": "W",
+          "basis": "Wall force times harmonic wall speed"
+        },
+        "pressure_rate": {
+          "scale": 125.66370614359172,
+          "absolute": 0,
+          "relative": 0.008,
+          "unit": "Pa/s",
+          "basis": "Harmonic pressure rate at 1 Hz"
+        }
+      },
+      "internal_observables": {
+        "outlet": 0.005,
+        "dp": 0.16,
+        "area": 4.060000000000001e-06
+      },
+      "diagnostic_history": [
+        "snes_iterations",
+        "residual"
+      ]
+    },
+    "hash": "59b169d5707a70285981a6f3f727616aca0974f8f9b23cdaa497935c734f26e8"
+  },
+  "outer": {
+    "reason": "2",
+    "iterations": "371",
+    "rhs": "1.9084936833830605e-09",
+    "norm": "1.8645923992794187e-15",
+    "rtol": "9.9999999999999995e-07",
+    "atol": "9.9999999999999996e-24"
+  },
+  "original": {
+    "fp64_csr_norm": 1.8645962410914126e-15,
+    "wide_norm": 1.8645782379227963e-15,
+    "eta_inf": 1.5163833008234573e-19,
+    "eta_component": 1.3132446326358618e-06,
+    "fields": {
+      "mesh": {
+        "rows": 311168,
+        "wide_norm": 1.5062727265860023e-15,
+        "fp64_norm": 1.506272726572939e-15
+      },
+      "velocity": {
+        "rows": 313344,
+        "wide_norm": 1.098795948439708e-15,
+        "fp64_norm": 1.09879594310477e-15
+      },
+      "pressure": {
+        "rows": 113825,
+        "wide_norm": 1.6780882905385777e-17,
+        "fp64_norm": 1.678088126115277e-17
+      },
+      "structure": {
+        "rows": 186615,
+        "wide_norm": 1.2662706655702804e-17,
+        "fp64_norm": 1.5082868275602913e-17
+      },
+      "RCR": {
+        "rows": 1,
+        "wide_norm": 3.946071574532754e-24,
+        "fp64_norm": 5.790264287871194e-24
+      }
+    },
+    "worst_owner_rows": [
+      {
+        "row": 287381,
+        "owner": 19,
+        "field": "mesh",
+        "interface": false,
+        "identity_equation": false,
+        "row_abs_sum": 0.10204778745812401,
+        "rhs": 0.0,
+        "positive_products": 1.5526836313816022e-10,
+        "negative_products": -1.552682880788478e-10,
+        "exact_dyadic_residual": -7.505931240785901e-17,
+        "wide_residual": -7.505931240786179e-17,
+        "fp64_residual": -7.505931240342221e-17
+      },
+      {
+        "row": 361184,
+        "owner": 24,
+        "field": "mesh",
+        "interface": false,
+        "identity_equation": false,
+        "row_abs_sum": 0.1020477874581244,
+        "rhs": 0.0,
+        "positive_products": 1.5523257786116817e-10,
+        "negative_products": -1.552325039545999e-10,
+        "exact_dyadic_residual": -7.390656827552687e-17,
+        "wide_residual": -7.390656827552183e-17,
+        "fp64_residual": -7.390656826535235e-17
+      },
+      {
+        "row": 361219,
+        "owner": 24,
+        "field": "mesh",
+        "interface": false,
+        "identity_equation": false,
+        "row_abs_sum": 0.10204778745812415,
+        "rhs": 0.0,
+        "positive_products": 1.5523881244415986e-10,
+        "negative_products": -1.552387390984586e-10,
+        "exact_dyadic_residual": -7.334570125876392e-17,
+        "wide_residual": -7.334570125875893e-17,
+        "fp64_residual": -7.334570125487724e-17
+      },
+      {
+        "row": 287374,
+        "owner": 19,
+        "field": "mesh",
+        "interface": false,
+        "identity_equation": false,
+        "row_abs_sum": 0.10204778745812433,
+        "rhs": 0.0,
+        "positive_products": 1.552678900240235e-10,
+        "negative_products": -1.5526782025070178e-10,
+        "exact_dyadic_residual": -6.97733217245826e-17,
+        "wide_residual": -6.977332172458438e-17,
+        "fp64_residual": -6.977332171311611e-17
+      },
+      {
+        "row": 287388,
+        "owner": 19,
+        "field": "mesh",
+        "interface": false,
+        "identity_equation": false,
+        "row_abs_sum": 0.10204778745812439,
+        "rhs": 0.0,
+        "positive_products": 1.5526878583377628e-10,
+        "negative_products": -1.5526872065116602e-10,
+        "exact_dyadic_residual": -6.51826102350891e-17,
+        "wide_residual": -6.51826102350903e-17,
+        "fp64_residual": -6.518261024725549e-17
+      },
+      {
+        "row": 361191,
+        "owner": 24,
+        "field": "mesh",
+        "interface": false,
+        "identity_equation": false,
+        "row_abs_sum": 0.10204778745812433,
+        "rhs": 0.0,
+        "positive_products": 1.5523366144118118e-10,
+        "negative_products": -1.552335992536102e-10,
+        "exact_dyadic_residual": -6.218757099795672e-17,
+        "wide_residual": -6.218757099796096e-17,
+        "fp64_residual": -6.218757099642469e-17
+      },
+      {
+        "row": 361212,
+        "owner": 24,
+        "field": "mesh",
+        "interface": false,
+        "identity_equation": false,
+        "row_abs_sum": 0.10204778745812414,
+        "rhs": 0.0,
+        "positive_products": 1.5523741482375409e-10,
+        "negative_products": -1.5523735381304522e-10,
+        "exact_dyadic_residual": -6.101070886492361e-17,
+        "wide_residual": -6.101070886491943e-17,
+        "fp64_residual": -6.101070886637663e-17
+      },
+      {
+        "row": 287367,
+        "owner": 19,
+        "field": "mesh",
+        "interface": false,
+        "identity_equation": false,
+        "row_abs_sum": 0.10204778745812398,
+        "rhs": 0.0,
+        "positive_products": 1.5526736893393331e-10,
+        "negative_products": -1.5526730823620163e-10,
+        "exact_dyadic_residual": -6.069773170513851e-17,
+        "wide_residual": -6.069773170513206e-17,
+        "fp64_residual": -6.069773170640769e-17
+      }
+    ]
+  },
+  "rhs_norm": 1.9084936833830605e-09,
+  "limit": 1.9084936833830605e-15,
+  "outer_passed": true,
+  "scaled_subblock": {
+    "rhs": "968.04875940780664",
+    "residual": "0.81866713813399727",
+    "its": "25",
+    "reason": "2",
+    "pc_failure": "0",
+    "application": "1"
+  },
+  "original_solid": {
+    "rows": 186615,
+    "rhs_norm": 968.048759407807,
+    "residual_norm": 0.8186671381337066,
+    "relative_residual": 0.0008456879162104574,
+    "scaled_rhs_norm": 968.048759407807,
+    "scaled_residual_norm": 0.8186671381337066,
+    "iterations": 25,
+    "reason": 2,
+    "pc_failure": 0
+  },
+  "rejected_original_solid": [],
+  "inner_valid": true,
+  "measured_inner_relative": 0.0008456879162104574,
+  "inner_rtol": 0.001,
+  "inner_target_met": true,
+  "physical_solid_solve_entry": 968.048759407807,
+  "layout_hashes": {
+    "port.csv": "f701a20c22fd68af16c786ea6a27a3ba44a65b27902ffbbbbf1239a483d075eb",
+    "rows-0.csv": "54604c79ccaead8e0ab7379d0dc747b090ed0a1778472f2281a862d303b4a8ef",
+    "rows-1.csv": "0ef3d0252a144e3e195e7606e652892479b3d1a33c887e933b544cd2fff1d9c5",
+    "rows-10.csv": "eb0284281ac5502412f6071644da112af6716ab724f700cc30563c35740b1e17",
+    "rows-11.csv": "ff4fce74b058095d720a965bd8e32ab11e675fdb19534677975952844a182c23",
+    "rows-12.csv": "d5af6e7439a1ec5d1b49a0fe7198e338492922838e33839f887f5e1824915771",
+    "rows-13.csv": "e8eb8752a9f277f3d3a253f41b4b0733a62186e45fa32518e88bab686a895488",
+    "rows-14.csv": "29bba2f51339e5432d04ed970e76c7bc667d261c2f19ec3d8a44a506fa83495f",
+    "rows-15.csv": "9151e8f2cbb6dcca157a28cbfb36283406bf008b1cfb6acb8fba0b761aea5222",
+    "rows-16.csv": "534d4c2695b9b79a1f67819e7fa58af1cfe9abc716248643a9484f8fcae91b7a",
+    "rows-17.csv": "d46c5c6ca99ea1238b755bf0a392a15381f4fd90a6d172ab7ad2634ec805fc7c",
+    "rows-18.csv": "e9f96c11b6148a4bbd610b43686c45c4e052c3697e44820367b2e391cf03ff0b",
+    "rows-19.csv": "bee5b016c45eb0afa9dbd1c7b3916dd2ea45593957d8aa0c56592faefceee76d",
+    "rows-2.csv": "73d8abb3e032242736155e8835aa3a7798ea727f864b57ad326b649fc4cb084b",
+    "rows-20.csv": "814c8d899e3bb3e05840d2bcc1952cfb3a48129ccdc7b36a823dd8cc8ec0477f",
+    "rows-21.csv": "1b1a4a34bd1b640674d54674582e5af62e7bf8de22b0ed270686ef70f2b05cdd",
+    "rows-22.csv": "20305a39a50603293d84917ab419f4b8b18701ad301b7bee748a1c6baa8bb571",
+    "rows-23.csv": "a897dbd298392040d3ea7e4caacfaf77f5ad962bac95b7488246ae6dbd50ae88",
+    "rows-24.csv": "7b51aaf40938dd9f528a851b454a2ef5dc9dd0316ed8b304c1daedc8a8e4d731",
+    "rows-25.csv": "d577fc14cbd710c5e5fa08955bb8d872e7269a4aa8f4dc8b66411742ff7f5988",
+    "rows-26.csv": "d9054707dcbe2265bc3bd0455d5f65f92f8da832364a1afdb37e019dd30bdae3",
+    "rows-27.csv": "807aaa7a4fb22659aad5303c7e7e0f3397361b4db4eb25ec6aabf6ef089a50c6",
+    "rows-28.csv": "53242133dee073e923dfa32a0e63c336e7d7f3b2bbd62311dbf64513b09ff800",
+    "rows-29.csv": "abde74f031d6146c8d275cdebf35c8812855293c77333009a0352fa54e140d8a",
+    "rows-3.csv": "2df62b648dae79bc10ca90f431cebea9ed8f5db249ec1045c583d5c04454859e",
+    "rows-30.csv": "653e22e11c1c2a0a7fb64ba3d6b0c23635a1cfd0bd73a66a0840d96c82c52a34",
+    "rows-31.csv": "4855bb9daf5957a24bf8123b8504d6c5b628b743c4e9eab00546378138175193",
+    "rows-32.csv": "698c4bced4a871865d531fa920d6b0c84b5b95377b45ed7e22d9c2340b3637a0",
+    "rows-33.csv": "32b869495fb5f49fa29a7ed5aa85f7f90c806df2a0fe4966f3f0f83dfcd1b47f",
+    "rows-34.csv": "3745d76b0afc7ec806f07d918dbd7f7aebce0baa8a9ab86b8ea354d34333a4b3",
+    "rows-35.csv": "76976e8a39935331bd72933fa23b5939effd00036117129ac8239e8c278e74e9",
+    "rows-36.csv": "2d279a8a0d3770170a5c0cba83466d52f1d8165b3e1472b5a2521d9784b1c2a8",
+    "rows-37.csv": "9d6f632456937fdf99c67502a850d2099fbc055ec339a1bbb1eb53946a03ce38",
+    "rows-38.csv": "72b65182525e82accec104cb49201e915104a94c4784f3fbf3c7e99c0abfdbc6",
+    "rows-39.csv": "f949eba612d9a96a5af2f857577b488b6a845d92c1f5bb8304f6abebd27be510",
+    "rows-4.csv": "8074610e4106f3098ebc8d8b98aa014fdc32e9eb7afd2fd3353cfd83f2cf4dba",
+    "rows-40.csv": "d94364df8861e08678a331353011ebcc0945279598175badb66232d09055fcb5",
+    "rows-41.csv": "6ba0d8918dee9867766660f83d0135095b9389e618c27577a9975f9c0fd66dda",
+    "rows-42.csv": "ef39bedbfa93eae939da92a4435acab9761be3e744386a7f9057b1b0222f59d5",
+    "rows-43.csv": "5d66f7f9096225c94427b49c5ce9f2a7d913d9aa1bdef600a705192b8dc14199",
+    "rows-44.csv": "f74aea910e4a9e59ec130eb35b3c17427e9c06f2a7dd28582f646e79ca17611f",
+    "rows-45.csv": "d6a36498a2f9e76d57998da142fe432e15d308cdc5b6baed1dbd2529636172eb",
+    "rows-46.csv": "510c9c5caa59b2c3229b178020fb2e1dad206dc8ebd350d6391b9c0ed83af6ab",
+    "rows-47.csv": "13816d3ec1a57cd88034ca1690a04259edab53b2a97c7d2a51c9944a8749f0d1",
+    "rows-48.csv": "81beef7080272edcff89f190a181371ac1420552e3bab8ebc88d3cb1d0565c6f",
+    "rows-49.csv": "e3ccf3311a78a70521adc3414d7c066b3fe1837b8af3bfb682767b426abfd4e5",
+    "rows-5.csv": "8cf6a39e75c9a838ca31747b06c38b4361b2c7ae0fe6acfb4a4558664b5df3ec",
+    "rows-50.csv": "0e884751eb229b9ba6093cdd559bdb690f65de98c42347f0dfc51635b5ddc90d",
+    "rows-51.csv": "b06f46622b46d6b32064c8465170a639264e76507bcaa7a9e14e0aa638fd4853",
+    "rows-52.csv": "4ea06d7ec11ad418b7fa91617447a9ac25d9ca8ee184b47418106dd1ce8c2cc9",
+    "rows-53.csv": "c38108aa0b7bf10e483dad1372f10d96bea6de7a2947c77161c116e4f950cae7",
+    "rows-54.csv": "4709cf2f4b426c6805c2244bcb894f71d63a4bead496ffdf4ec75232d3c8d6dd",
+    "rows-55.csv": "5dd3b0a419c0c2019ad9a4adbe3b18c0f022702d8ff88254470838aea918e864",
+    "rows-56.csv": "313408514842da3e54900c1fa5eea4f061db6857bed777ada5c0ba3b212deeb8",
+    "rows-57.csv": "d390bea32e0b521aa16df767d5ebec13f7ce388cb0581811add8eb0216483154",
+    "rows-58.csv": "1ead47240e21d46fcb7378c467d474c7076efb8cb87baeb574a7d29aaa68145c",
+    "rows-59.csv": "99196e34b15ec0631db7638c6f275e1c4aa18727e46f1b121fe57a314ca8e170",
+    "rows-6.csv": "9c2f6f7d4baeeee730b80d9b554767111a8eaa42230f3a0f7635a468da01f92e",
+    "rows-60.csv": "f8bcdde668baede8cdfd0ed69aa14bb44f0f01ec37ff643d63e3290c1b028f8b",
+    "rows-61.csv": "400c14aa12f651a96bb339361025b804dd3129cbc227d64780eb6f9d9a0e480b",
+    "rows-62.csv": "df9e08248b4fe6c2ea8325c0677af38b34af868941971c05895d73dd0cee1698",
+    "rows-63.csv": "3551e19e518befa8312e206b7a2c584ff83d013d91e7660292baabe92f3a5b05",
+    "rows-7.csv": "dd59bcf7bc918fa631c8370b2e87f6e6ccb44c4c89d4fc205d8e79376673f1e2",
+    "rows-8.csv": "e6741e7c96848de4257004c8d4d407c593506548e55c698a848e03400fb54130",
+    "rows-9.csv": "e6cfd15df2e69db11bf097708eb008faa238a1215c1618c377434e68451b0677",
+    "slots-0.csv": "0fd647a93c4adfcb52eeb1f45370d3f5ef6b8f7a07c527c3a24c0dec3029b01c",
+    "slots-1.csv": "de2087103fdd400af25a5e85f76f86eecdd6328c8154f24135a63b4beb63201b",
+    "slots-10.csv": "16e2a6b0cb139ab23401f71b9a1a8aeab151a67ff75485baed85e267eede7775",
+    "slots-11.csv": "5349ff88929da9f87e535c13f5b8656dff965272bfb9c60579b0381e55b10c22",
+    "slots-12.csv": "67ce8e1e827698d4f2f1e1b59fdbf896f21a16ae176124344707bf4926ea2eeb",
+    "slots-13.csv": "1b611157211059eb4ea3e6c0dc7fe3e84a1ee88852765d78d90a67fa6a718d29",
+    "slots-14.csv": "e4f187487a53a7528f9314b8df491224307c80d2234c0c15947e00687a9a4687",
+    "slots-15.csv": "84f5d1d1554e5cb2ff4768a94000101a9d28f5fbcc5c18c7c79955bcfb771901",
+    "slots-16.csv": "264b800ee0138376c21f28d76f45dfa229423998495a81cc2d1ea7d10227fbaa",
+    "slots-17.csv": "8186653f0b880664084038114af3176011eeb8fc0e562ce17c6abae85f780009",
+    "slots-18.csv": "1e88ffada7bf7b79e61917027ac354fb27058c419fd1e5a490476f66f4399c41",
+    "slots-19.csv": "5fa4feb46ecb3f8ab50704c1acd6fc61b80b28afacbb1705f5b48bbf5c30b869",
+    "slots-2.csv": "23b020948c185c338de6afde1e6e06f805f11d3ed8955355f836531f8d6bd447",
+    "slots-20.csv": "2c9e8401d738081d7db9af38a4984ba468d9b46cc2203eeec6a5bbbd8d28a778",
+    "slots-21.csv": "a30ba44cfb6b54b31af24e37aad6e77fff0cc1f8dbfd8ec3767f211acdc6ce64",
+    "slots-22.csv": "970275f6932a1e67874c6ada36a4b1eff5a34b60edf6643bfc7e226eb384653c",
+    "slots-23.csv": "bf0c567a83aa7ab6828fecbf6370d7ce93547baf9b24dd7476831b9b4dd1f56b",
+    "slots-24.csv": "0b895eebb618bec8e3df08bf1ba2e2b7ed7c3047e6fd4a5164398bd724a5c396",
+    "slots-25.csv": "1d0a469ac3a334278f0df263c97807d6613595551406aceb2aed8c44405814f9",
+    "slots-26.csv": "2a2328f660ba041fb54c3d44acd6d0dc92bda030bd796680e27450e30bc9a9fd",
+    "slots-27.csv": "41e9b9f45b082390d52ecd6d13bc634b9243f92ccc98e8e9d15a074cdb5e7cd7",
+    "slots-28.csv": "6b9f3c31f16ccf131e237f91ee4196947161867a8ab0fc640338e0f75171f8b3",
+    "slots-29.csv": "5ffb5755ca2f6f4e3e43c011b12ead202e184ee70cb117d5bd43a6bf9519208c",
+    "slots-3.csv": "3296911eeaa0f5f40cc9f553ab3754aa83dbd3f59692d8f0aba3c9f3eda3b76c",
+    "slots-30.csv": "227960810ede035175f13ab9d49a11eb05e6679daf17c5c965a0391b0ac6dd0e",
+    "slots-31.csv": "ad43d0a949eb5bbba5536467f2975e8be8cebb4db7debe05b61ac75b78ccd52e",
+    "slots-32.csv": "ea06ecf8d61d775efcce9393806b4fc2617d80c6bfa02225395c0f9a4d29f402",
+    "slots-33.csv": "6c80255ab358b556ce4422191423ad5cba74756ed720139a714a02e511172fb3",
+    "slots-34.csv": "839e686d59d7f9fb63a97add354b2de74c8e43620f936adb15b108887c5de5dd",
+    "slots-35.csv": "6daf9a2079f1b6a7f06f79ccc94dcdf3e09ef3fd17000eba335091d14d0786d0",
+    "slots-36.csv": "38f7954af015ebfd5a201ef770ed15d158508cc3635edad21f49265ddcd4e0f3",
+    "slots-37.csv": "0b19bfdecd1901c1d58837b1b055db8de9cd8dbfdcab5e936eec393163318c44",
+    "slots-38.csv": "f5d933e71bba927a88b61ad3d0f0cdf612fb57bcfe19394f8f90b8649bdf7595",
+    "slots-39.csv": "401c631170d94e1e3fe4c280b0472c7caf1feb10e15f92ea46465a955dc0b9b3",
+    "slots-4.csv": "8baf8bc27432357ca45b2b9ee26803f8b39a6a42485542c57a91b2092f55a4d3",
+    "slots-40.csv": "42b46b7df49a5f3c3e82d06a3b387cd4ced85fb0a2269f1cc1458bfcab68b160",
+    "slots-41.csv": "7ed9b390389747c5ee093fb650fd4b5cdb2a446de31ff1dd7fe590ce581b3ccf",
+    "slots-42.csv": "312d3fef1689d84f69ea14193e53b910d1da34e265922c3c79e88bffa4d6c746",
+    "slots-43.csv": "ad58cff57d7de68e05217588b353d4b5228b087f214f39ea715e90e620f31c74",
+    "slots-44.csv": "a533a75e5c2f4b28094f1ac255f674b0a94005eb5f5bf4cb8fc43f2c8292212c",
+    "slots-45.csv": "b29cd4fe767bc7fbc9f2f9ca97eec86f0c553720fcc7076b75294aff2f218348",
+    "slots-46.csv": "7ae8779a3c10a94021f3e9da114447c80c4b32d835d9fd33f045392a0df6d355",
+    "slots-47.csv": "f5cedfe8bf19c7b382f34adf19f5da62cfd7ae81312a5ed2ff9c454396a51f41",
+    "slots-48.csv": "470849508a70308af64c1a7fc6edae53805ed946124e77bc36eaaac918510e6a",
+    "slots-49.csv": "39d561886dace04543241d31a998bcbcb76fdcbb9e5a6cefd379f3fb5c97284c",
+    "slots-5.csv": "ee104dac4ad02fd113fb568cdc44a87cb0f82b5b2eca8915b76c504bdd53ed0e",
+    "slots-50.csv": "820f6f05b7b9004ecbf99995a826117158adaf17613c8a44417fd66ffc381230",
+    "slots-51.csv": "b7b12853f158c2c835916e795772453275d74da0b844ce5c5e279d70371d3d1d",
+    "slots-52.csv": "73c5fcd2c8a94cafcc9f269815d63b3009c092ae7789ffdfe029d4ac507b41c9",
+    "slots-53.csv": "f4617ee5b524d7f56b43a438dcf97cff7a2c45f302e70b85e355aee02c6c222f",
+    "slots-54.csv": "0bb9c935c2cd28083503a741d339bd3c75b05d784cccb0b79540217f4a541ecc",
+    "slots-55.csv": "b04e21bf76245209ccb739ef73df87f82dbba638e3dae4fbd81aedcc84d8eecb",
+    "slots-56.csv": "29b06288747de2acf9891a947071690351bf5d1f2a3d9da2751f7aa7c528de93",
+    "slots-57.csv": "37ec50ae3d42605b2eb4879932bd483c0ad7199e3fd9b5f50a359fd93ea4e0fc",
+    "slots-58.csv": "667a07c9aa08efdbb0467c6933df7f6f65f52483d8dc3bd6036540150166d9f2",
+    "slots-59.csv": "03cf94a241c8c1ab2c3dd527c46ea6c1572abeb4786b628ba616338e34e9fdef",
+    "slots-6.csv": "b8dfd8c7143291e55c8be02e280997c31bf96cd77f0db046ba7237c5b76e1f57",
+    "slots-60.csv": "016b3509f1590cf344d04ca6da7285ab3c67a5fc89e12a926dcaf280779368cb",
+    "slots-61.csv": "b129b56ca4236438c5e3bcd2c726aa42fc4cca54b545be46f39b3e45da893661",
+    "slots-62.csv": "43d52d31c383594bb6d773e9dfead6ed3cabab3cdb240d77c75a3a24cc114cad",
+    "slots-63.csv": "f5312cb4f0fe4b4c0b085e7c81969abb7a297daad6866745173a21c0743ab242",
+    "slots-7.csv": "e7fd8c4fb6f2de8933529c31dcb4ea6112fd83b777ad7ca71d8a368ef004292b",
+    "slots-8.csv": "73833672ff6f9184832774cddf800ccfa8d4d7ec6e1128d76c4fcb42b18a9a1b",
+    "slots-9.csv": "340902780cc68c465acf0a1316c5479643dc3f7d493f34bf26f01eb96b29b0c0"
+  },
+  "eligible": true,
+  "physical_fields_sha256": "c87c7c4dcfbe968c95411cbe78eb9437de0aca944b2a41efcdb675c18cd0c8df",
+  "solid_left_scale": 1.0,
+  "physical_solid_postsmooth_before_constraint_restore": 968.0487594078065,
+  "physical_solid_after": 0.8186671381338638
+}

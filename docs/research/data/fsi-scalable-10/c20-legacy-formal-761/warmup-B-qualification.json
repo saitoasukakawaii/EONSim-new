@@ -1,0 +1,13 @@
+{
+  "job": "761",
+  "arm": "B",
+  "index": 0,
+  "eligible": true,
+  "T_prepare": 0.05909048765897751,
+  "T_job": 304.48979301564395,
+  "T_total": 304.54888350330293,
+  "iterations": 4996,
+  "first_iterations": 224,
+  "rss_peak": 16164122624,
+  "maximum_original_fraction": 0.9964168595550575
+}

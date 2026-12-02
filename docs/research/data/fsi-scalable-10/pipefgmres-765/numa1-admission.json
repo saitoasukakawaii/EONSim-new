@@ -1,0 +1,73 @@
+{
+  "resources": {
+    "host_available_bytes": 254798487552,
+    "effective_headroom_bytes": 254798487552,
+    "cgroup_ancestors": {
+      "/sys/fs/cgroup/memory/memory": {
+        "limit_bytes": null,
+        "usage_bytes": 197819330560,
+        "available_bytes": null
+      },
+      "/sys/fs/cgroup/memory/memory.memsw": {
+        "limit_bytes": null,
+        "usage_bytes": 197892435968,
+        "available_bytes": null
+      },
+      "/sys/fs/cgroup/memory/memory.kmem": {
+        "limit_bytes": null,
+        "usage_bytes": 0,
+        "available_bytes": null
+      },
+      "/sys/fs/cgroup/memory/system.slice/memory": {
+        "limit_bytes": null,
+        "usage_bytes": 174796820480,
+        "available_bytes": null
+      },
+      "/sys/fs/cgroup/memory/system.slice/memory.memsw": {
+        "limit_bytes": null,
+        "usage_bytes": 174869463040,
+        "available_bytes": null
+      },
+      "/sys/fs/cgroup/memory/system.slice/memory.kmem": {
+        "limit_bytes": null,
+        "usage_bytes": 0,
+        "available_bytes": null
+      },
+      "/sys/fs/cgroup/memory/system.slice/slurmd.service/memory": {
+        "limit_bytes": null,
+        "usage_bytes": 172012859392,
+        "available_bytes": null
+      },
+      "/sys/fs/cgroup/memory/system.slice/slurmd.service/memory.memsw": {
+        "limit_bytes": null,
+        "usage_bytes": 172028424192,
+        "available_bytes": null
+      },
+      "/sys/fs/cgroup/memory/system.slice/slurmd.service/memory.kmem": {
+        "limit_bytes": null,
+        "usage_bytes": 0,
+        "available_bytes": null
+      }
+    },
+    "host_cache": {
+      "MemAvailable": 254798487552,
+      "MemFree": 53758988288,
+      "Cached": 196554645504,
+      "SReclaimable": 6397411328,
+      "SwapFree": 32304001024
+    },
+    "numa_node1": {
+      "MemFree": 39493853184,
+      "FilePages": 84931686400,
+      "Inactive(file)": 21339926528,
+      "Dirty": 16384,
+      "Writeback": 0,
+      "SReclaimable": 3120537600,
+      "free_plus_clean_inactive_file_bytes": 60833763328
+    },
+    "disk_available_bytes": 73432494080,
+    "disk_inodes_available": 143422931,
+    "process_tree_rss_bytes": 0
+  },
+  "required_numa1_bytes": 52809856000
+}

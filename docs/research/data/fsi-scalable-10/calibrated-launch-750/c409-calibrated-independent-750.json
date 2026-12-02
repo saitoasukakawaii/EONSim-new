@@ -1,0 +1,35 @@
+{
+  "job": 750,
+  "disposition": "selected eligible",
+  "arm": "one-mumps",
+  "decision_sha256": "e30521405f706609e9295773da116e060a0ce98bd58af9000047e130d0076c84",
+  "launch_sha256": "b83e9555e1e3d966f9922e575c57ac64f2fdae2b3a96414a482185e48c3c3439",
+  "replay_sha256": "39de9ae4c4a089e4b196a724a56f1db8e788367c3d2fdc70ea7f0a2744ffd2dc",
+  "calibration": "offline frozen C409 / node01 / allocation 707",
+  "live_original_equation": {
+    "fp64_norm": 1.8645962410914126e-15,
+    "wide_norm": 1.8645782379227963e-15,
+    "rhs_norm": 1.9084936833830605e-09,
+    "limit": 1.9084936833830605e-15,
+    "passes": true
+  },
+  "old_view_warning": "solver tree: MUMPS working memory guard not reported",
+  "live_memory": {
+    "active_coupled_ranks": 1,
+    "parent_ranks": 64,
+    "factor": "MUMPS LU",
+    "matrix_rows": 1190,
+    "scoped_icntl23_option": "-rcr_bulk_monolithic_mg_coarse_telescope_mat_mumps_icntl_23",
+    "icntl23_mb": 1024,
+    "petsc_confirmed_option_used": true,
+    "mumps_factorization_allocation_mb": 515,
+    "mumps_setter_source": "/home/shuoxing/software/petsc-3.23.7/src/mat/impls/aij/mpi/mumps/mumps.c",
+    "mumps_setter_sha256": "f471f35719e5169e92704e64bd8ea2f21753829e082070f25ee26373537b8abd",
+    "petsc_runtime_sha256": "ff79878660cf062231a82c0b289ce9ffe59d67234475b41068bebfe232f07613",
+    "solve_log_sha256": "3df4e704e961b4fb974ad3ccf94b0ed7b374e716d9ad4a9ec71b03a34efe50ed",
+    "reason": "The ordinary ASCII info view prints INFOG allocation. PETSc printed the cap in its options table and recorded it as used. The scoped MUMPS factor setter writes this option to ICNTL(23)."
+  },
+  "coarse_applications": 372,
+  "live_rank_coverage": 64,
+  "fallback_used": false
+}

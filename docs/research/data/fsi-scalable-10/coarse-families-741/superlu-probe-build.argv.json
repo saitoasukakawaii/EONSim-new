@@ -1,0 +1,12 @@
+[
+  "/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicc",
+  "-O2",
+  "-I/home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/include",
+  "-I/home/shuoxing/software/petsc-3.23.7/include",
+  "/home/shuoxing/workspace/fsi-scalable-10-runs/c409-coarse-families-retry-730-20261201T185847Z-Y8Okh7/superlu_probe.c",
+  "-o",
+  "/home/shuoxing/workspace/fsi-scalable-10-runs/c409-coarse-families-retry-730-20261201T185847Z-Y8Okh7/superlu-probe",
+  "-Wl,-rpath,/home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/lib",
+  "-L/home/shuoxing/software/petsc-3.23.7/arch-linux-c-opt/lib",
+  "-lpetsc"
+]

@@ -1,0 +1,331 @@
+{
+  "job": "769",
+  "ranks": {
+    "128": {
+      "named_petsc_event_maxima_s": {
+        "PCApply": 24.2099,
+        "PCSetUp": 0.554184,
+        "VecScatterEnd": 9.27372
+      },
+      "parallel_efficiency_against_16": 0.10368348853741285,
+      "rank_metrics": {
+        "T_job": 28.042196623049676,
+        "corrections": 8,
+        "ksp_iterations": 727,
+        "rank_bindings_seen": 128,
+        "ranks": 128,
+        "rss_peak": 7300886528,
+        "stage_communication_counts": {
+          "max_rank_reductions": 297926.0,
+          "rank_sum_message_bytes": 89546920000.0,
+          "rank_sum_messages": 448205210.0
+        }
+      },
+      "raw_time_file": "/home/shuoxing/workspace/fsi-scalable-10-runs/b416-startup-scaling-ldd-retry-768-20261202T043842Z-0x52NF/job-769-GCn8K4/rank-128/metrics.json",
+      "raw_time_sha256": "ea066372deb99742b44cd401a8b64655505690ae66ef69b8b4369f3ebb6abf77",
+      "rows_per_rank_mean": 789.7265625,
+      "speedup_against_16": 0.8294679082993028,
+      "step_maxima_sums": {
+        "assembly_seconds": 0.297476049,
+        "failure_sync_seconds": 0.095860309,
+        "ghost_seconds": 0.003756002,
+        "linear_seconds": 24.432969605
+      },
+      "step_maximum_clocks": [
+        {
+          "assembly_finalize_seconds": 0.0361118,
+          "assembly_seconds": 0.0692805,
+          "callback_seconds": 0.0308131,
+          "failure_sync_seconds": 0.0225792,
+          "ghost_seconds": 0.00152849,
+          "linear_seconds": 9.02179,
+          "schur_setup_seconds": 0.603078,
+          "setup_seconds": 0.0297807,
+          "solve_seconds": 9.85182,
+          "step": 1
+        },
+        {
+          "assembly_finalize_seconds": 0.041726314,
+          "assembly_seconds": 0.073894311,
+          "callback_seconds": 0.03113031,
+          "failure_sync_seconds": 0.022864002,
+          "ghost_seconds": 0.000744136,
+          "linear_seconds": 4.698737901,
+          "schur_setup_seconds": 1.9431e-05,
+          "setup_seconds": 0.00105622,
+          "solve_seconds": 5.017211292,
+          "step": 2
+        },
+        {
+          "assembly_finalize_seconds": 0.042385780000000005,
+          "assembly_seconds": 0.07948785099999998,
+          "callback_seconds": 0.031068027,
+          "failure_sync_seconds": 0.027517853999999998,
+          "ghost_seconds": 0.000717326,
+          "linear_seconds": 5.991884451,
+          "schur_setup_seconds": 2.1761e-05,
+          "setup_seconds": 0.00026727,
+          "solve_seconds": 6.294310164,
+          "step": 3
+        },
+        {
+          "assembly_finalize_seconds": 0.042503264,
+          "assembly_seconds": 0.07481338700000001,
+          "callback_seconds": 0.031191843000000004,
+          "failure_sync_seconds": 0.022899252999999998,
+          "ghost_seconds": 0.0007660500000000001,
+          "linear_seconds": 4.720557253,
+          "schur_setup_seconds": 1.7911e-05,
+          "setup_seconds": 0.00025408,
+          "solve_seconds": 5.042790944,
+          "step": 4
+        }
+      ]
+    },
+    "16": {
+      "named_petsc_event_maxima_s": {
+        "PCApply": 18.7053,
+        "PCSetUp": 0.169563,
+        "VecScatterEnd": 5.60977
+      },
+      "parallel_efficiency_against_16": 1.0,
+      "rank_metrics": {
+        "T_job": 23.26010217703879,
+        "corrections": 8,
+        "ksp_iterations": 740,
+        "rank_bindings_seen": 16,
+        "ranks": 16,
+        "rss_peak": 2024546304,
+        "stage_communication_counts": {
+          "max_rank_reductions": 344091.0,
+          "rank_sum_message_bytes": 33181800000.0,
+          "rank_sum_messages": 45843930.0
+        }
+      },
+      "raw_time_file": "/home/shuoxing/workspace/fsi-scalable-10-runs/b416-startup-scaling-ldd-retry-768-20261202T043842Z-0x52NF/job-769-GCn8K4/rank-16/metrics.json",
+      "raw_time_sha256": "24ce79af5a373603eba14d8f94f9bdd0c909494c603d675683efd108f5264e75",
+      "rows_per_rank_mean": 6317.8125,
+      "speedup_against_16": 1.0,
+      "step_maxima_sums": {
+        "assembly_seconds": 1.083912857,
+        "failure_sync_seconds": 0.273719804,
+        "ghost_seconds": 0.004124873,
+        "linear_seconds": 19.66097415
+      },
+      "step_maximum_clocks": [
+        {
+          "assembly_finalize_seconds": 0.0669273,
+          "assembly_seconds": 0.250587,
+          "callback_seconds": 0.179052,
+          "failure_sync_seconds": 0.0614602,
+          "ghost_seconds": 0.00109465,
+          "linear_seconds": 5.44186,
+          "schur_setup_seconds": 1.01608,
+          "setup_seconds": 0.00489958,
+          "solve_seconds": 6.85407,
+          "step": 1
+        },
+        {
+          "assembly_finalize_seconds": 0.07619794799999999,
+          "assembly_seconds": 0.27837335799999996,
+          "callback_seconds": 0.198124238,
+          "failure_sync_seconds": 0.07070261400000001,
+          "ghost_seconds": 0.000878621,
+          "linear_seconds": 4.7798610319999995,
+          "schur_setup_seconds": 7.83e-06,
+          "setup_seconds": 0.000482768,
+          "solve_seconds": 5.294147875,
+          "step": 2
+        },
+        {
+          "assembly_finalize_seconds": 0.07504079599999999,
+          "assembly_seconds": 0.27786699,
+          "callback_seconds": 0.199476848,
+          "failure_sync_seconds": 0.072065183,
+          "ghost_seconds": 0.0013336910000000001,
+          "linear_seconds": 4.726513725,
+          "schur_setup_seconds": 1.145e-05,
+          "setup_seconds": 0.000398905,
+          "solve_seconds": 5.237275077,
+          "step": 3
+        },
+        {
+          "assembly_finalize_seconds": 0.076139135,
+          "assembly_seconds": 0.277085509,
+          "callback_seconds": 0.197726054,
+          "failure_sync_seconds": 0.069491807,
+          "ghost_seconds": 0.000817911,
+          "linear_seconds": 4.712739393,
+          "schur_setup_seconds": 8.19e-06,
+          "setup_seconds": 0.000372114,
+          "solve_seconds": 5.214329733,
+          "step": 4
+        }
+      ]
+    },
+    "32": {
+      "named_petsc_event_maxima_s": {
+        "PCApply": 14.1291,
+        "PCSetUp": 0.180008,
+        "VecScatterEnd": 5.70813
+      },
+      "parallel_efficiency_against_16": 0.6695348120236734,
+      "rank_metrics": {
+        "T_job": 17.37034561857581,
+        "corrections": 8,
+        "ksp_iterations": 739,
+        "rank_bindings_seen": 32,
+        "ranks": 32,
+        "rss_peak": 2746294272,
+        "stage_communication_counts": {
+          "max_rank_reductions": 299157.0,
+          "rank_sum_message_bytes": 48387256000.0,
+          "rank_sum_messages": 107832070.0
+        }
+      },
+      "raw_time_file": "/home/shuoxing/workspace/fsi-scalable-10-runs/b416-startup-scaling-ldd-retry-768-20261202T043842Z-0x52NF/job-769-GCn8K4/rank-32/metrics.json",
+      "raw_time_sha256": "beefc77866b4d398bdf7edd8bc6dcdccd0058f60af833871970b4a92c5a56af6",
+      "rows_per_rank_mean": 3158.90625,
+      "speedup_against_16": 1.3390696240473468,
+      "step_maxima_sums": {
+        "assembly_seconds": 0.663049175,
+        "failure_sync_seconds": 0.249338322,
+        "ghost_seconds": 0.00328626,
+        "linear_seconds": 14.682897085
+      },
+      "step_maximum_clocks": [
+        {
+          "assembly_finalize_seconds": 0.0505683,
+          "assembly_seconds": 0.154346,
+          "callback_seconds": 0.101419,
+          "failure_sync_seconds": 0.0573272,
+          "ghost_seconds": 0.000927804,
+          "linear_seconds": 3.99812,
+          "schur_setup_seconds": 0.70228,
+          "setup_seconds": 0.0055745,
+          "solve_seconds": 4.95387,
+          "step": 1
+        },
+        {
+          "assembly_finalize_seconds": 0.059180073,
+          "assembly_seconds": 0.171374642,
+          "callback_seconds": 0.110568387,
+          "failure_sync_seconds": 0.064014004,
+          "ghost_seconds": 0.0007556880000000001,
+          "linear_seconds": 3.522433694,
+          "schur_setup_seconds": 7.81e-06,
+          "setup_seconds": 0.000380054,
+          "solve_seconds": 3.868154588,
+          "step": 2
+        },
+        {
+          "assembly_finalize_seconds": 0.056685901000000004,
+          "assembly_seconds": 0.16969697,
+          "callback_seconds": 0.111388949,
+          "failure_sync_seconds": 0.064094837,
+          "ghost_seconds": 0.000736336,
+          "linear_seconds": 3.563814105,
+          "schur_setup_seconds": 7.511e-06,
+          "setup_seconds": 0.000258599,
+          "solve_seconds": 3.916208028,
+          "step": 3
+        },
+        {
+          "assembly_finalize_seconds": 0.055716754,
+          "assembly_seconds": 0.16763156299999998,
+          "callback_seconds": 0.10990738199999998,
+          "failure_sync_seconds": 0.063902281,
+          "ghost_seconds": 0.000866432,
+          "linear_seconds": 3.5985292859999998,
+          "schur_setup_seconds": 7.99e-06,
+          "setup_seconds": 0.000238129,
+          "solve_seconds": 3.977756191,
+          "step": 4
+        }
+      ]
+    },
+    "64": {
+      "named_petsc_event_maxima_s": {
+        "PCApply": 14.1869,
+        "PCSetUp": 0.280948,
+        "VecScatterEnd": 6.93608
+      },
+      "parallel_efficiency_against_16": 0.3360947674733583,
+      "rank_metrics": {
+        "T_job": 17.30174375511706,
+        "corrections": 8,
+        "ksp_iterations": 741,
+        "rank_bindings_seen": 64,
+        "ranks": 64,
+        "rss_peak": 4122546176,
+        "stage_communication_counts": {
+          "max_rank_reductions": 302576.0,
+          "rank_sum_message_bytes": 67808520000.0,
+          "rank_sum_messages": 235311600.0
+        }
+      },
+      "raw_time_file": "/home/shuoxing/workspace/fsi-scalable-10-runs/b416-startup-scaling-ldd-retry-768-20261202T043842Z-0x52NF/job-769-GCn8K4/rank-64/metrics.json",
+      "raw_time_sha256": "4cccfe216698993f0a8d6153711274243512ed8c2ff7ce20b45b69457d2e135e",
+      "rows_per_rank_mean": 1579.453125,
+      "speedup_against_16": 1.3443790698934333,
+      "step_maxima_sums": {
+        "assembly_seconds": 0.467845173,
+        "failure_sync_seconds": 0.157044577,
+        "ghost_seconds": 0.002474136,
+        "linear_seconds": 14.612961423
+      },
+      "step_maximum_clocks": [
+        {
+          "assembly_finalize_seconds": 0.0482963,
+          "assembly_seconds": 0.108951,
+          "callback_seconds": 0.0582035,
+          "failure_sync_seconds": 0.0370899,
+          "ghost_seconds": 0.00103282,
+          "linear_seconds": 3.96344,
+          "schur_setup_seconds": 0.580898,
+          "setup_seconds": 0.00983053,
+          "solve_seconds": 4.7576,
+          "step": 1
+        },
+        {
+          "assembly_finalize_seconds": 0.055768836,
+          "assembly_seconds": 0.120421173,
+          "callback_seconds": 0.063555718,
+          "failure_sync_seconds": 0.040461106,
+          "ghost_seconds": 0.0004901489999999999,
+          "linear_seconds": 3.485866212,
+          "schur_setup_seconds": 1.007e-05,
+          "setup_seconds": 0.000324832,
+          "solve_seconds": 3.784521373,
+          "step": 2
+        },
+        {
+          "assembly_finalize_seconds": 0.055098463,
+          "assembly_seconds": 0.119193919,
+          "callback_seconds": 0.063015818,
+          "failure_sync_seconds": 0.039789423,
+          "ghost_seconds": 0.00050374,
+          "linear_seconds": 3.597061993,
+          "schur_setup_seconds": 1.031e-05,
+          "setup_seconds": 0.000201507,
+          "solve_seconds": 3.929245493,
+          "step": 3
+        },
+        {
+          "assembly_finalize_seconds": 0.055612552,
+          "assembly_seconds": 0.11927908100000001,
+          "callback_seconds": 0.062547428,
+          "failure_sync_seconds": 0.039704148,
+          "ghost_seconds": 0.00044742699999999997,
+          "linear_seconds": 3.566593218,
+          "schur_setup_seconds": 1.143e-05,
+          "setup_seconds": 0.000212828,
+          "solve_seconds": 3.89773545,
+          "step": 4
+        }
+      ]
+    }
+  },
+  "reference_ranks": 16,
+  "time_scope": "Per-step maxima sum across steps. PETSc maxima are inclusive and nested."
+}

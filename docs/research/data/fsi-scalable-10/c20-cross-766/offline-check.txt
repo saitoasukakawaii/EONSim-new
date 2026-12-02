@@ -1,0 +1,5 @@
+A archive /home/shuoxing/workspace/fsi-scalable-10-runs/c20-128-newpath-20261201T140247Z-KwKexf/formal-727/round-1-B actual corrections 40 child gate and negative control passed
+B archive /home/shuoxing/workspace/fsi-scalable-10-runs/legacy-c20-clean.CXTeUufN/job-761/round-1-B actual corrections 40 child gate and negative control passed
+Partition datasets identical: 2944 across 128 rank files; using /home/shuoxing/workspace/fsi-scalable-07-runs/C20-216d210-formal-three-arm/0-0/partition
+Archived coupled root/factor views 40 1024 MB cap
+Release/library, exclusive allocation replay and archived 761 median arithmetic passed

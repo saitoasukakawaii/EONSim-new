@@ -1,0 +1,56 @@
+{
+  "job": 740,
+  "step": 1,
+  "equation": 2,
+  "mesh_call": 4,
+  "global_node": 7591,
+  "rank_sums": {
+    "21": {
+      "addition_order": [
+        21,
+        23,
+        24
+      ],
+      "assembled_bits": [
+        "3ddc5458e6000000",
+        "be3f7d661c600000",
+        "be087e4643000000"
+      ]
+    },
+    "23": {
+      "addition_order": [
+        23,
+        21,
+        24
+      ],
+      "assembled_bits": [
+        "3ddc5458e6000000",
+        "be3f7d661c600000",
+        "be087e4643000000"
+      ]
+    },
+    "24": {
+      "addition_order": [
+        24,
+        21,
+        23
+      ],
+      "assembled_bits": [
+        "3ddc5458e5000000",
+        "be3f7d661c600000",
+        "be087e4644000000"
+      ]
+    }
+  },
+  "trace_artifact_sha256": {
+    "ms4-7591-021-pre.txt": "58399d5826af851f0861cc8668bb5cc8ba3d2bd5354eb6d44964e2bf9cc0f42b",
+    "ms4-7591-023-pre.txt": "5bd3fe43186d85cad77ea72f6ac7a7687d69606190fff8516ea7668555b3c564",
+    "ms4-7591-024-pre.txt": "801446aee979cb055e859849ee9b124d6a0a133f62abb7c3e038a25844933f4f",
+    "ms4-7591-021-post.txt": "7d9ec4ff40084b36e37caf71ca80eca2596071ebb20ab6312c77eaba0f559834",
+    "ms4-7591-021-entry.txt": "7d9ec4ff40084b36e37caf71ca80eca2596071ebb20ab6312c77eaba0f559834",
+    "ms4-7591-023-post.txt": "6174351dd4cd68a7b6aae48eb1ac9e2ceca361c9a2f851c63c483284b7e96c54",
+    "ms4-7591-023-entry.txt": "6174351dd4cd68a7b6aae48eb1ac9e2ceca361c9a2f851c63c483284b7e96c54",
+    "ms4-7591-024-post.txt": "4090b457c869dbee5ad8dca978064b5e16667d1b714f4be7de409bc853362d5f",
+    "ms4-7591-024-entry.txt": "4090b457c869dbee5ad8dca978064b5e16667d1b714f4be7de409bc853362d5f"
+  }
+}

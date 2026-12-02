@@ -1,0 +1,344 @@
+{
+  "arm": "B",
+  "tag": "p1-16-B",
+  "job": "736",
+  "steps": 4,
+  "eligible": true,
+  "binary": "3d8afa27561bbb051e720d1866ce118938b01e655ac0c579e24ce18d57e7d5ce",
+  "source": "1304419f35ae7e60286daea567f578ffd2c1879e",
+  "ranks": 16,
+  "layout": "16x1",
+  "errors": [],
+  "T_prepare": 0.05869478452950716,
+  "T_job": 645.272625698708,
+  "T_total": 645.3313204832375,
+  "rss_peak": 15312834560,
+  "peak_process_rss": 1104429056,
+  "lowest": {
+    "host_available_bytes": 239507963904,
+    "effective_headroom_bytes": 239507963904,
+    "disk_available_bytes": 94713389056
+  },
+  "exit_code": 0,
+  "guard_error": null,
+  "solve_log": {
+    "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/c20-p1-partitions-20261201T142807Z-LqmqS8/scaling-16-4-B-736/cold-start/solve.log",
+    "sha256": "45398fefa2c2dbbec014d62aeb132679cc2a27909f99dad373186f44f2846f7b"
+  },
+  "bindings": {
+    "cpu_by_rank": {
+      "15": [
+        15
+      ],
+      "14": [
+        14
+      ],
+      "13": [
+        13
+      ],
+      "12": [
+        12
+      ],
+      "11": [
+        11
+      ],
+      "10": [
+        10
+      ],
+      "9": [
+        9
+      ],
+      "8": [
+        8
+      ],
+      "7": [
+        7
+      ],
+      "6": [
+        6
+      ],
+      "5": [
+        5
+      ],
+      "4": [
+        4
+      ],
+      "3": [
+        3
+      ],
+      "2": [
+        2
+      ],
+      "1": [
+        1
+      ],
+      "0": [
+        0
+      ]
+    },
+    "mpi_log": {
+      "0": [
+        0,
+        0,
+        0
+      ],
+      "1": [
+        0,
+        1,
+        0
+      ],
+      "2": [
+        0,
+        2,
+        0
+      ],
+      "3": [
+        0,
+        3,
+        0
+      ],
+      "4": [
+        0,
+        4,
+        0
+      ],
+      "5": [
+        0,
+        5,
+        0
+      ],
+      "6": [
+        0,
+        6,
+        0
+      ],
+      "7": [
+        0,
+        7,
+        0
+      ],
+      "8": [
+        0,
+        8,
+        0
+      ],
+      "9": [
+        0,
+        9,
+        0
+      ],
+      "10": [
+        0,
+        10,
+        0
+      ],
+      "11": [
+        0,
+        11,
+        0
+      ],
+      "12": [
+        0,
+        12,
+        0
+      ],
+      "13": [
+        0,
+        13,
+        0
+      ],
+      "14": [
+        0,
+        14,
+        0
+      ],
+      "15": [
+        0,
+        15,
+        0
+      ]
+    },
+    "numa_rank_counts": {
+      "0": 16,
+      "1": 0
+    },
+    "numa_by_rank": {
+      "15": 0,
+      "14": 0,
+      "13": 0,
+      "12": 0,
+      "11": 0,
+      "10": 0,
+      "9": 0,
+      "8": 0,
+      "7": 0,
+      "6": 0,
+      "5": 0,
+      "4": 0,
+      "3": 0,
+      "2": 0,
+      "1": 0,
+      "0": 0
+    }
+  },
+  "corrections": 8,
+  "iterations": 1859,
+  "maximum_original_fraction": 0.9984035433721218,
+  "structural_modes": [
+    6
+  ],
+  "accepted_steps": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "tree": {
+    "coupled_active_ranks": [
+      1
+    ],
+    "parent_ranks": 16,
+    "coarsest_rows": [
+      304
+    ],
+    "inner_ksp": "preonly",
+    "inner_pc": "lu",
+    "ksp_views": 8,
+    "first_tree": {
+      "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/c20-p1-partitions-20261201T142807Z-LqmqS8/scaling-16-4-B-736/cold-start/first-ksp-tree.txt",
+      "sha256": "d1f5db3052eab943beb11ea590bd1c978672b66bc46b0b91e63c3cf62c8cf6d7"
+    },
+    "mumps": {
+      "icntl23_mb": 1024,
+      "allocated_mb": [
+        513,
+        513,
+        513,
+        513,
+        513,
+        513,
+        513,
+        513
+      ],
+      "effective_mb": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ]
+    }
+  },
+  "output_manifest": {
+    "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/c20-p1-partitions-20261201T142807Z-LqmqS8/scaling-16-4-B-736/cold-start/output-manifest.json",
+    "sha256": "a465ea332030d40b68d964615aa75e809d1590d5b3714f1639d0c83642429f2f"
+  },
+  "qualification": {
+    "physical_gates": {
+      "circuit": 7.858215819253763e-11,
+      "inlet": 2.55351295663786e-09,
+      "mass": 2.3324506615018947e-06,
+      "interface": 0,
+      "outlet": 5.986366957699829e-10,
+      "pressure": 6.041095401698726e-10,
+      "area": 5.320061225419188e-10
+    },
+    "checked_history_columns": 49,
+    "checked_observables": 3,
+    "full_field_differences": [
+      {
+        "step": 4,
+        "fluid/velocity": {
+          "nodes": 113825,
+          "rms": 2.3690731984740383e-13,
+          "maximum": 2.8386627900708894e-12,
+          "limit": 6.366197723675812e-06
+        },
+        "fluid/pressure": {
+          "nodes": 113825,
+          "rms": 4.86688212279282e-10,
+          "maximum": 7.756844055961665e-10,
+          "limit": 0.16
+        },
+        "fluid/mesh_displacement": {
+          "nodes": 113825,
+          "rms": 1.1351010400060625e-15,
+          "maximum": 1.7028115557605147e-14,
+          "limit": 2.0300000000000006e-08
+        },
+        "fluid/mesh_velocity": {
+          "nodes": 113825,
+          "rms": 1.3477026250828866e-12,
+          "maximum": 1.4730613231214755e-11,
+          "limit": 1.2754866173574564e-07
+        },
+        "fluid/fluid_algorithmic_acceleration": {
+          "nodes": 113825,
+          "rms": 1.2487515685721282e-11,
+          "maximum": 1.2831552125425614e-10,
+          "limit": 3.999999999999999e-05
+        },
+        "fluid/mesh_algorithmic_acceleration": {
+          "nodes": 113825,
+          "rms": 1.372634819664456e-10,
+          "maximum": 1.5161558815885378e-09,
+          "limit": 8.014118773684561e-07
+        },
+        "fluid/coordinates": {
+          "nodes": 113825,
+          "rms": 1.1350994793808617e-15,
+          "maximum": 1.7028058765051992e-14,
+          "limit": 2.0300000000000006e-08
+        },
+        "solid/velocity": {
+          "nodes": 63945,
+          "rms": 2.4725281242374932e-14,
+          "maximum": 3.091599698939042e-14,
+          "limit": 1.2754866173574564e-07
+        },
+        "solid/displacement": {
+          "nodes": 63945,
+          "rms": 8.667253362376343e-17,
+          "maximum": 1.143407199000381e-16,
+          "limit": 2.0300000000000006e-08
+        },
+        "solid/algorithmic_acceleration": {
+          "nodes": 63945,
+          "rms": 2.449657678594668e-12,
+          "maximum": 2.9654489870040263e-12,
+          "limit": 8.014118773684561e-07
+        },
+        "solid/coordinates": {
+          "nodes": 63945,
+          "rms": 8.677584426677584e-17,
+          "maximum": 1.1813008345285155e-16,
+          "limit": 2.0300000000000006e-08
+        }
+      }
+    ],
+    "cross_rank_reference_area": {
+      "triangles": 13824,
+      "area": 0.0018848714833712772,
+      "absolute_limit": 5.8258755705440986e-15
+    },
+    "output_field_budget_sha256": "7c6c6d992d30d26d5a02defc0a667cf40ea46fb9b32174c074f60185171549b4"
+  },
+  "events": {
+    "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/c20-p1-partitions-20261201T142807Z-LqmqS8/scaling-16-4-B-736/cold-start/events.json",
+    "sha256": "87dbb013173ce99edc7250fc4ccd4d3d4f4a1cdc13232e6da7027697dd165570"
+  },
+  "inputs": {
+    "case.json": "953eb571d19016876c70edbd05b124e886dca2e4582aecffec1068e5a789402f",
+    "fluid.msh": "38d055276967f7f22170b7c0c3e97278410f8d438a37a64868c5a7a302377674",
+    "solid.msh": "4d3644c1748dbf8d22341b6babfade35ed3b6694d9c140f64c74ed2835829cbb"
+  },
+  "argv": {
+    "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/c20-p1-partitions-20261201T142807Z-LqmqS8/scaling-16-4-B-736/cold-start/argv-delta.json",
+    "sha256": "a422c1166dd122edf2f62c5021262a37c06439052d8dc3e188db4bc5729a0d2d"
+  },
+  "partition_receipt_sha256": "a175178886f6c5cae781683aa9fd18efc6316e1db47ebc6e070c6c65f10d4abc",
+  "solve_wall_limit_seconds": 1200
+}

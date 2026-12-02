@@ -1,0 +1,6 @@
+Traceback (most recent call last):
+  File "/home/shuoxing/workspace/fsi-scalable-10-runs/c409-pipefgmres718-PPqN9T/run-751-WO1mQi/ladder.py", line 188, in guarded_arm
+    require(start["numa_node0"]["free_plus_clean_inactive_file_bytes"] >= TRIP + prior_rss + additional_basis_bytes,
+  File "/home/shuoxing/workspace/fsi-scalable-10-runs/c409-pipefgmres718-PPqN9T/run-751-WO1mQi/ladder.py", line 41, in require
+    raise ValueError(message)
+ValueError: insufficient local NUMA headroom for the reference RSS and additional FGMRES basis

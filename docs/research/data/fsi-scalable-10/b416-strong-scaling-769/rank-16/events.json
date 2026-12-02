@@ -1,0 +1,5012 @@
+{
+  "Main Stage/summary": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 1.0,
+    "max_rank_time_s": 22.8995,
+    "median_rank_time_s": 22.8995,
+    "rank_sum_messages": 45843930.0,
+    "rank_sum_message_bytes": 33181800000.0,
+    "max_rank_reductions": 344091.0
+  },
+  "Main Stage/PetscBarrier": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/BuildTwoSided": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 35276.0,
+    "max_rank_time_s": 0.820071,
+    "median_rank_time_s": 0.6626035,
+    "rank_sum_messages": 20838.0,
+    "rank_sum_message_bytes": 83352.0,
+    "max_rank_reductions": 35276.0
+  },
+  "Main Stage/BuildTwoSidedF": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 719.0,
+    "max_rank_time_s": 0.44908,
+    "median_rank_time_s": 0.29580850000000003,
+    "rank_sum_messages": 5660.0,
+    "rank_sum_message_bytes": 284013500.0,
+    "max_rank_reductions": 719.0
+  },
+  "Main Stage/VecView": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 8.0,
+    "max_rank_time_s": 0.00486652,
+    "median_rank_time_s": 0.004856060000000001,
+    "rank_sum_messages": 240.0,
+    "rank_sum_message_bytes": 13698944.0,
+    "max_rank_reductions": 8.0
+  },
+  "Main Stage/VecMax": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/VecMin": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/VecDot": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 28390.0,
+    "max_rank_time_s": 0.523399,
+    "median_rank_time_s": 0.437702,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 28390.0
+  },
+  "Main Stage/VecDotNorm2": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/VecMDot": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 46132.0,
+    "max_rank_time_s": 1.46328,
+    "median_rank_time_s": 0.6739005,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 46132.0
+  },
+  "Main Stage/VecTDot": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/VecMTDot": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/VecNorm": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 56744.0,
+    "max_rank_time_s": 0.301743,
+    "median_rank_time_s": 0.2448475,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 56744.0
+  },
+  "Main Stage/VecScale": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 56680.0,
+    "max_rank_time_s": 0.0150794,
+    "median_rank_time_s": 0.0124487,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/VecShift": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/VecCopy": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 220848.0,
+    "max_rank_time_s": 0.114694,
+    "median_rank_time_s": 0.07810800000000001,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/VecSet": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 239886.0,
+    "max_rank_time_s": 0.0745195,
+    "median_rank_time_s": 0.0659501,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/VecAXPY": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 70106.0,
+    "max_rank_time_s": 0.0710624,
+    "median_rank_time_s": 0.057105050000000004,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/VecAYPX": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 382500.0,
+    "max_rank_time_s": 0.129193,
+    "median_rank_time_s": 0.10147035,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/VecAXPBYCZ": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 118272.0,
+    "max_rank_time_s": 0.0480051,
+    "median_rank_time_s": 0.0329879,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/VecWAXPY": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 12.0,
+    "max_rank_time_s": 0.000203724,
+    "median_rank_time_s": 0.00012508350000000002,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/VecMAXPY": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 56640.0,
+    "max_rank_time_s": 0.10547,
+    "median_rank_time_s": 0.0680994,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/VecSwap": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/VecOps": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/VecAssemblyBegin": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 93.0,
+    "max_rank_time_s": 0.00109089,
+    "median_rank_time_s": 0.000935739,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 91.0
+  },
+  "Main Stage/VecAssemblyEnd": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 93.0,
+    "max_rank_time_s": 3.9942e-05,
+    "median_rank_time_s": 3.7221e-05,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/VecPointwiseMult": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 272712.0,
+    "max_rank_time_s": 0.100148,
+    "median_rank_time_s": 0.0765884,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/VecPointwiseDiv": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/VecSetValues": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/VecSetPreallCOO": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 2.0,
+    "max_rank_time_s": 0.0161343,
+    "median_rank_time_s": 0.015316300000000001,
+    "rank_sum_messages": 1428.0,
+    "rank_sum_message_bytes": 6102768.0,
+    "max_rank_reductions": 4.0
+  },
+  "Main Stage/VecSetValuesCOO": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 16.0,
+    "max_rank_time_s": 0.0109362,
+    "median_rank_time_s": 0.009943750000000001,
+    "rank_sum_messages": 1632.0,
+    "rank_sum_message_bytes": 48789520.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/VecLoad": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/VecScatterBegin": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 509842.0,
+    "max_rank_time_s": 0.993804,
+    "median_rank_time_s": 0.7022155,
+    "rank_sum_messages": 42458560.0,
+    "rank_sum_message_bytes": 25595394000.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/VecScatterEnd": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 509842.0,
+    "max_rank_time_s": 5.60977,
+    "median_rank_time_s": 4.730755,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/VecSetRandom": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/VecReduceArith": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 16.0,
+    "max_rank_time_s": 0.000155357,
+    "median_rank_time_s": 0.00010445699999999999,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/VecReduceComm": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 8.0,
+    "max_rank_time_s": 0.0005267,
+    "median_rank_time_s": 0.0004889935,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 8.0
+  },
+  "Main Stage/VecReduceBegin": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/VecReduceEnd": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/VecNormalize": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 55880.0,
+    "max_rank_time_s": 0.333906,
+    "median_rank_time_s": 0.277046,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 55880.0
+  },
+  "Main Stage/ISView": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/ISLoad": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/SFSetGraph": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 34557.0,
+    "max_rank_time_s": 0.314951,
+    "median_rank_time_s": 0.253946,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/SFSetUp": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 34557.0,
+    "max_rank_time_s": 0.806181,
+    "median_rank_time_s": 0.7220230000000001,
+    "rank_sum_messages": 36016.0,
+    "rank_sum_message_bytes": 11399224.0,
+    "max_rank_reductions": 34557.0
+  },
+  "Main Stage/SFBcastBegin": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 16.0,
+    "max_rank_time_s": 3.8059e-05,
+    "median_rank_time_s": 2.9702e-05,
+    "rank_sum_messages": 1420.0,
+    "rank_sum_message_bytes": 664176.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/SFBcastEnd": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 16.0,
+    "max_rank_time_s": 0.000153726,
+    "median_rank_time_s": 9.5983e-05,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/SFReduceBegin": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 24.0,
+    "max_rank_time_s": 0.000202692,
+    "median_rank_time_s": 0.0001582705,
+    "rank_sum_messages": 2322.0,
+    "rank_sum_message_bytes": 52224370.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/SFReduceEnd": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 24.0,
+    "max_rank_time_s": 0.0064285,
+    "median_rank_time_s": 0.00288432,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/SFFetchOpBegin": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 2.0,
+    "max_rank_time_s": 3.9341e-05,
+    "median_rank_time_s": 2.2186e-05,
+    "rank_sum_messages": 204.0,
+    "rank_sum_message_bytes": 816.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/SFFetchOpEnd": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 2.0,
+    "max_rank_time_s": 0.000106264,
+    "median_rank_time_s": 9.77635e-05,
+    "rank_sum_messages": 204.0,
+    "rank_sum_message_bytes": 816.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/SFCreateEmbed": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/SFDistSection": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/SFSectionSF": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/SFRemoteOff": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/SFPack": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 509884.0,
+    "max_rank_time_s": 0.15795,
+    "median_rank_time_s": 0.1260385,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/SFUnpack": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 509886.0,
+    "max_rank_time_s": 0.0442014,
+    "median_rank_time_s": 0.038289000000000004,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/MatMult MF": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/MatMult": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 333776.0,
+    "max_rank_time_s": 12.6044,
+    "median_rank_time_s": 11.406849999999999,
+    "rank_sum_messages": 35141680.0,
+    "rank_sum_message_bytes": 23708311000.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/MatMultAdd": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 59136.0,
+    "max_rank_time_s": 1.02866,
+    "median_rank_time_s": 0.8601464999999999,
+    "rank_sum_messages": 3627008.0,
+    "rank_sum_message_bytes": 923467700.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/MatMultTranspose": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 63624.0,
+    "max_rank_time_s": 1.95457,
+    "median_rank_time_s": 1.1858849999999999,
+    "rank_sum_messages": 3627008.0,
+    "rank_sum_message_bytes": 923467700.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/MatMultHermitian": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/MatMultTrAdd": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/MatMultHTAdd": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/MatSolve": {
+    "active_ranks": 1,
+    "rank_records": 16,
+    "max_rank_count": 20460.0,
+    "max_rank_time_s": 0.166256,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/MatSolves": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/MatSolveAdd": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/MatSolveTranspos": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/MatSolveTrAdd": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/MatSOR": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/MatForwardSolve": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/MatBackwardSolve": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/MatLUFactor": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/MatLUFactorSym": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 2.0,
+    "max_rank_time_s": 0.00108313,
+    "median_rank_time_s": 8.0455e-06,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/MatLUFactorNum": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 16.0,
+    "max_rank_time_s": 0.0150286,
+    "median_rank_time_s": 1.94255e-05,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/MatQRFactor": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/MatQRFactorSym": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/MatQRFactorNum": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/MatCholeskyFctr": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/MatCholFctrSym": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/MatCholFctrNum": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/MatFctrFactSchur": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/MatFctrInvSchur": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/MatILUFactor": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/MatILUFactorSym": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/MatICCFactorSym": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/MatCopy": {
+    "active_ranks": 1,
+    "rank_records": 16,
+    "max_rank_count": 7.0,
+    "max_rank_time_s": 0.00022694,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/MatConvert": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 27.0,
+    "max_rank_time_s": 0.0117404,
+    "median_rank_time_s": 0.010428199999999999,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/MatScale": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 28.0,
+    "max_rank_time_s": 0.00587958,
+    "median_rank_time_s": 0.003260205,
+    "rank_sum_messages": 1368.0,
+    "rank_sum_message_bytes": 1360672.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/MatResidual": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 59136.0,
+    "max_rank_time_s": 1.44667,
+    "median_rank_time_s": 1.251375,
+    "rank_sum_messages": 5479936.0,
+    "rank_sum_message_bytes": 3768618000.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/MatAssemblyBegin": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 1427.0,
+    "max_rank_time_s": 0.545662,
+    "median_rank_time_s": 0.4367525,
+    "rank_sum_messages": 5660.0,
+    "rank_sum_message_bytes": 284013500.0,
+    "max_rank_reductions": 628.0
+  },
+  "Main Stage/MatAssemblyEnd": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 1427.0,
+    "max_rank_time_s": 0.144408,
+    "median_rank_time_s": 0.102243,
+    "rank_sum_messages": 30708.0,
+    "rank_sum_message_bytes": 4861208.0,
+    "max_rank_reductions": 616.0
+  },
+  "Main Stage/MatSetValues": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/MatGetValues": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/MatGetRow": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/MatGetRowIJ": {
+    "active_ranks": 1,
+    "rank_records": 16,
+    "max_rank_count": 1.0,
+    "max_rank_time_s": 4.33e-06,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/MatCreateSubMats": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 8.0,
+    "max_rank_time_s": 0.00419627,
+    "median_rank_time_s": 0.00239895,
+    "rank_sum_messages": 1200.0,
+    "rank_sum_message_bytes": 6281280.0,
+    "max_rank_reductions": 8.0
+  },
+  "Main Stage/MatCreateSubMat": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 234.0,
+    "max_rank_time_s": 0.142038,
+    "median_rank_time_s": 0.141978,
+    "rank_sum_messages": 17548.0,
+    "rank_sum_message_bytes": 17925474.0,
+    "max_rank_reductions": 465.0
+  },
+  "Main Stage/MatGetOrdering": {
+    "active_ranks": 1,
+    "rank_records": 16,
+    "max_rank_count": 1.0,
+    "max_rank_time_s": 4.1552e-05,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/MatIncreaseOvrlp": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/MatPartitioning": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/MatPartitioningND": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/MatCoarsen": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 3.0,
+    "max_rank_time_s": 0.00117599,
+    "median_rank_time_s": 0.0011579300000000002,
+    "rank_sum_messages": 2656.0,
+    "rank_sum_message_bytes": 808056.0,
+    "max_rank_reductions": 72.0
+  },
+  "Main Stage/MatZeroEntries": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 170.0,
+    "max_rank_time_s": 0.013712,
+    "median_rank_time_s": 0.01171815,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/MatLoad": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/MatView": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 40.0,
+    "max_rank_time_s": 0.0218538,
+    "median_rank_time_s": 0.005453425,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 24.0
+  },
+  "Main Stage/MatAXPY": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 102.0,
+    "max_rank_time_s": 0.104602,
+    "median_rank_time_s": 0.10422000000000001,
+    "rank_sum_messages": 5264.0,
+    "rank_sum_message_bytes": 565848.0,
+    "max_rank_reductions": 177.0
+  },
+  "Main Stage/MatFDColorCreate": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/MatFDColorSetUp": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/MatFDColorApply": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/MatFDColorFunc": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/MatTranspose": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 57.0,
+    "max_rank_time_s": 0.00619327,
+    "median_rank_time_s": 0.005759485,
+    "rank_sum_messages": 2842.0,
+    "rank_sum_message_bytes": 3371768.0,
+    "max_rank_reductions": 61.0
+  },
+  "Main Stage/MatMatSolve": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/MatMatTrSolve": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/MatMatMultSym": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 51.0,
+    "max_rank_time_s": 0.182463,
+    "median_rank_time_s": 0.179954,
+    "rank_sum_messages": 20134.0,
+    "rank_sum_message_bytes": 73914520.0,
+    "max_rank_reductions": 330.0
+  },
+  "Main Stage/MatMatMultNum": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 261.0,
+    "max_rank_time_s": 0.151182,
+    "median_rank_time_s": 0.139725,
+    "rank_sum_messages": 9638.0,
+    "rank_sum_message_bytes": 208302290.0,
+    "max_rank_reductions": 117.0
+  },
+  "Main Stage/MatMatMatMultSym": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/MatMatMatMultNum": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/MatPtAPSymbolic": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 9.0,
+    "max_rank_time_s": 0.0651816,
+    "median_rank_time_s": 0.06515965,
+    "rank_sum_messages": 4194.0,
+    "rank_sum_message_bytes": 26807330.0,
+    "max_rank_reductions": 63.0
+  },
+  "Main Stage/MatPtAPNumeric": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 72.0,
+    "max_rank_time_s": 0.275274,
+    "median_rank_time_s": 0.2747575,
+    "rank_sum_messages": 13618.0,
+    "rank_sum_message_bytes": 173405120.0,
+    "max_rank_reductions": 117.0
+  },
+  "Main Stage/MatRARtSym": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/MatRARtNum": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/MatMatTrnMultSym": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/MatMatTrnMultNum": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/MatTrnMatMultSym": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 7.0,
+    "max_rank_time_s": 0.0649302,
+    "median_rank_time_s": 0.06471725,
+    "rank_sum_messages": 2748.0,
+    "rank_sum_message_bytes": 22721904.0,
+    "max_rank_reductions": 91.0
+  },
+  "Main Stage/MatTrnMatMultNum": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 6.0,
+    "max_rank_time_s": 0.0196091,
+    "median_rank_time_s": 0.01960475,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 6.0
+  },
+  "Main Stage/MatTrnColorCreate": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/MatRedundantMat": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/MatGetSeqNZStrct": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/MatGetMultiProcB": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/MatSetRandom": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/MatMPISumSeqNumeric": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/MatMPISumSeqSymbolic": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/MatMPISumSeq": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/MatMPIConcateSeq": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/MatGetLocalMat": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 243.0,
+    "max_rank_time_s": 0.0394512,
+    "median_rank_time_s": 0.03591915,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/MatGetLocalMatCondensed": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/MatGetBrowsOfAcols": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/MatGetBrAoCol": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 222.0,
+    "max_rank_time_s": 0.0257715,
+    "median_rank_time_s": 0.02152365,
+    "rank_sum_messages": 31036.0,
+    "rank_sum_message_bytes": 418718200.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/MatGetSymTransR": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/MatCUSPARSCopyTo": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/MatCUSPARSCopyFr": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/MatCUSPARSSolAnl": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/MatCUSPARSGenT": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/MatHIPSPARSCopyTo": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/MatHIPSPARSCopyFr": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/MatHIPSPARSSolAnl": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/MatHIPSPARSGenT": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/MatVCLCopyTo": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/MatDenseCopyTo": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/MatDenseCopyFrom": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/MatSetValBatch": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/MatCreateGraph": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 3.0,
+    "max_rank_time_s": 0.00738151,
+    "median_rank_time_s": 0.007357315,
+    "rank_sum_messages": 3070.0,
+    "rank_sum_message_bytes": 2891064.0,
+    "max_rank_reductions": 65.0
+  },
+  "Main Stage/MatColoringApply": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/MatColoringComm": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/MatColoringLocal": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/MatColoringIS": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/MatColoringSetUp": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/MatColoringWeights": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/MatSetPreallCOO": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/MatSetValuesCOO": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/MatH2OpusBuild": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/MatH2OpusComp": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/MatH2OpusOrth": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/MatH2OpusLR": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/FSIFluidRes": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 83445.0,
+    "max_rank_time_s": 0.026059,
+    "median_rank_time_s": 0.023201649999999997,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/FSIFluidAleJac": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 44504.0,
+    "max_rank_time_s": 0.274937,
+    "median_rank_time_s": 0.2284765,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/FSISolidRes": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 55290.0,
+    "max_rank_time_s": 0.0194127,
+    "median_rank_time_s": 0.011116399999999999,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/FSISolidJac": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 29488.0,
+    "max_rank_time_s": 0.0167097,
+    "median_rank_time_s": 0.009697899999999999,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/FSIInsert": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 156446.0,
+    "max_rank_time_s": 0.433563,
+    "median_rank_time_s": 0.3614085,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/FSIElementBatch": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/FSIForceReplay": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 4.0,
+    "max_rank_time_s": 0.00210444,
+    "median_rank_time_s": 0.0016729050000000001,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/FSIMassObserve": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 4.0,
+    "max_rank_time_s": 0.0161466,
+    "median_rank_time_s": 0.016136249999999998,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 8.0
+  },
+  "Main Stage/KSPSetUp": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 88.0,
+    "max_rank_time_s": 0.000292897,
+    "median_rank_time_s": 0.00025656500000000005,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/KSPSolve": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 16.0,
+    "max_rank_time_s": 19.8859,
+    "median_rank_time_s": 19.8852,
+    "rank_sum_messages": 45719000.0,
+    "rank_sum_message_bytes": 32325210000.0,
+    "max_rank_reductions": 339986.0
+  },
+  "Main Stage/KSPGMRESOrthog": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 46872.0,
+    "max_rank_time_s": 2.03231,
+    "median_rank_time_s": 1.288255,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 74154.0
+  },
+  "Main Stage/KSPSolveTranspos": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/KSPMatSolve": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/KSPMatSolveTrans": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/DMConvert": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/DMGlobalToLocal": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/DMLocalToGlobal": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/DMLocatePoints": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/DMCoarsen": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/DMRefine": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/DMCreateInterp": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/DMCreateRestrict": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/DMCreateInject": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/DMCreateMat": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/DMCreateMassMat": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/DMLoad": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/DMView": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/DMAdaptInterp": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/DMProjectFunc": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/DMPlexBuFrCeLi": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/DMPlexBuCoFrCeLi": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/DMPlexCreateGmsh": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/DMPlexCrBoxSFC": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/DMPlexCrFromFile": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/DMPlexCrFromOpts": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/Mesh Partition": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/Mesh Migration": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/DMPlexPartSelf": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/DMPlexPartLblInv": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/DMPlexPartLblSF": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/DMPlexPartStrtSF": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/DMPlexPointSF": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/DMPlexInterp": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/DMPlexDistribute": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/DMPlexDistCones": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/DMPlexDistLabels": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/DMPlexDistSF": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/DMPlexDistOvrlp": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/DMPlexDistField": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/DMPlexDistData": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/DMPlexInterpSF": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/DMPlexGToNBegin": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/DMPlexGToNEnd": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/DMPlexNToGBegin": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/DMPlexNToGEnd": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/DMPlexStratify": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/DMPlexSymmetrize": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/DMPlexPrealloc": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/DMPlexResidualFE": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/DMPlexJacobianFE": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/DMPlexInterpFE": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/DMPlexInjectorFE": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/DMPlexIntegralFE": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/DMPlexRebalance": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/DMPlexLocatePoints": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/DMPlexTopologyView": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/DMPlexLabelsView": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/DMPlexCoordinatesView": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/DMPlexSectionView": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/DMPlexGlobalVectorView": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/DMPlexLocalVectorView": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/DMPlexTopologyLoad": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/DMPlexDistributionView": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/DMPlexDistributionLoad": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/DMPlexLabelsLoad": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/DMPlexCoordinatesLoad": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/DMPlexSectionLoad": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/DMPlexGlobalVectorLoad": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/DMPlexLocalVectorLoad": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/DMPlexMetricEnforceSPD": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/DMPlexMetricNormalize": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/DMPlexMetricAverage": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/DMPlexMetricIntersect": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/DMPlexGenerate": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/DMPlexTransform": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/DMPlexGetLocOff": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/RebalBuildGraph": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/RebalGatherGraph": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/RebalPartition": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/RebalScatterPart": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/RebalRewriteSF": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/DMPlexUninterp": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/DMSwarmMigrate": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/DMSwarmDETSetup": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/DMSwarmDExBegin": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/DMSwarmDExEnd": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/DMSwarmDESendCnt": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/DMSwarmDEPack": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/DMSwarmAddPnts": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/DMSwarmRmvPnts": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/DMSwarmSort": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/DMSwarmSetSizes": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/DMNtLayoutSetUp": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/DMNtSetUp": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/DMNtDistribute": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/SNESSolve": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 4.0,
+    "max_rank_time_s": 21.4666,
+    "median_rank_time_s": 21.4666,
+    "rank_sum_messages": 45708360.0,
+    "rank_sum_message_bytes": 32855750000.0,
+    "max_rank_reductions": 341612.0
+  },
+  "Main Stage/SNESSetUp": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 1.0,
+    "max_rank_time_s": 2.9371e-05,
+    "median_rank_time_s": 1.93055e-05,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/SNESFunctionEval": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 8.0,
+    "max_rank_time_s": 0.0502537,
+    "median_rank_time_s": 0.0497719,
+    "rank_sum_messages": 2346.0,
+    "rank_sum_message_bytes": 29634550.0,
+    "max_rank_reductions": 10.0
+  },
+  "Main Stage/SNESObjectiveEval": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/SNESNGSEval": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/SNESNGSFuncEval": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/SNESNewtonALEval": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/SNESJacobianEval": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 8.0,
+    "max_rank_time_s": 1.64183,
+    "median_rank_time_s": 1.64157,
+    "rank_sum_messages": 462756.0,
+    "rank_sum_message_bytes": 807183400.0,
+    "max_rank_reductions": 4796.0
+  },
+  "Main Stage/SNESNPCSolve": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/SNESLineSearch": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 8.0,
+    "max_rank_time_s": 0.0602383,
+    "median_rank_time_s": 0.059802049999999995,
+    "rank_sum_messages": 3594.0,
+    "rank_sum_message_bytes": 34730110.0,
+    "max_rank_reductions": 42.0
+  },
+  "Main Stage/PCSetUp_GAMG+": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 8.0,
+    "max_rank_time_s": 0.148037,
+    "median_rank_time_s": 0.148009,
+    "rank_sum_messages": 41408.0,
+    "rank_sum_message_bytes": 149123120.0,
+    "max_rank_reductions": 937.0
+  },
+  "Main Stage/ PCGAMGCreateG": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 3.0,
+    "max_rank_time_s": 0.00738762,
+    "median_rank_time_s": 0.00736359,
+    "rank_sum_messages": 3070.0,
+    "rank_sum_message_bytes": 2891064.0,
+    "max_rank_reductions": 65.0
+  },
+  "Main Stage/ GAMG Coarsen": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 6.0,
+    "max_rank_time_s": 0.0292659,
+    "median_rank_time_s": 0.0292245,
+    "rank_sum_messages": 4168.0,
+    "rank_sum_message_bytes": 24368232.0,
+    "max_rank_reductions": 89.0
+  },
+  "Main Stage/  GAMG MIS/Agg": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 3.0,
+    "max_rank_time_s": 0.0285893,
+    "median_rank_time_s": 0.028532000000000002,
+    "rank_sum_messages": 3532.0,
+    "rank_sum_message_bytes": 23230926.0,
+    "max_rank_reductions": 85.0
+  },
+  "Main Stage/ PCGAMGProl": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 3.0,
+    "max_rank_time_s": 0.00242585,
+    "median_rank_time_s": 0.0023935650000000003,
+    "rank_sum_messages": 3372.0,
+    "rank_sum_message_bytes": 2406304.0,
+    "max_rank_reductions": 111.0
+  },
+  "Main Stage/  GAMG Prol-col": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 3.0,
+    "max_rank_time_s": 0.00119145,
+    "median_rank_time_s": 0.00118402,
+    "rank_sum_messages": 2820.0,
+    "rank_sum_message_bytes": 1836640.0,
+    "max_rank_reductions": 81.0
+  },
+  "Main Stage/  GAMG Prol-lift": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 3.0,
+    "max_rank_time_s": 0.00102545,
+    "median_rank_time_s": 0.00102206,
+    "rank_sum_messages": 552.0,
+    "rank_sum_message_bytes": 569664.0,
+    "max_rank_reductions": 18.0
+  },
+  "Main Stage/ PCGAMGOptProl": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 3.0,
+    "max_rank_time_s": 0.00822125,
+    "median_rank_time_s": 0.008218635,
+    "rank_sum_messages": 4440.0,
+    "rank_sum_message_bytes": 4898944.0,
+    "max_rank_reductions": 99.0
+  },
+  "Main Stage/  GAMG smooth": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 3.0,
+    "max_rank_time_s": 0.00527283,
+    "median_rank_time_s": 0.005258965,
+    "rank_sum_messages": 1660.0,
+    "rank_sum_message_bytes": 2987104.0,
+    "max_rank_reductions": 36.0
+  },
+  "Main Stage/ PCGAMGCreateL": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 3.0,
+    "max_rank_time_s": 0.0215967,
+    "median_rank_time_s": 0.0215876,
+    "rank_sum_messages": 2376.0,
+    "rank_sum_message_bytes": 16507882.0,
+    "max_rank_reductions": 107.0
+  },
+  "Main Stage/  GAMG PtAP": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 3.0,
+    "max_rank_time_s": 0.0201764,
+    "median_rank_time_s": 0.02016865,
+    "rank_sum_messages": 2058.0,
+    "rank_sum_message_bytes": 16440906.0,
+    "max_rank_reductions": 39.0
+  },
+  "Main Stage/  GAMG Reduce": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 2.0,
+    "max_rank_time_s": 0.00831632,
+    "median_rank_time_s": 0.008313564999999998,
+    "rank_sum_messages": 1114.0,
+    "rank_sum_message_bytes": 6176936.0,
+    "max_rank_reductions": 94.0
+  },
+  "Main Stage/   GAMG Repart": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCGAMG Squ l00": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 1.0,
+    "max_rank_time_s": 0.0273225,
+    "median_rank_time_s": 0.02726915,
+    "rank_sum_messages": 876.0,
+    "rank_sum_message_bytes": 22422878.0,
+    "max_rank_reductions": 13.0
+  },
+  "Main Stage/PCGAMG Gal l00": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 8.0,
+    "max_rank_time_s": 0.0565705,
+    "median_rank_time_s": 0.05261935,
+    "rank_sum_messages": 3880.0,
+    "rank_sum_message_bytes": 63869980.0,
+    "max_rank_reductions": 20.0
+  },
+  "Main Stage/PCGAMG Opt l00": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 1.0,
+    "max_rank_time_s": 0.00297371,
+    "median_rank_time_s": 0.0029612700000000002,
+    "rank_sum_messages": 752.0,
+    "rank_sum_message_bytes": 1909048.0,
+    "max_rank_reductions": 11.0
+  },
+  "Main Stage/PCGAMG Squ l01": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCGAMG Gal l01": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 8.0,
+    "max_rank_time_s": 0.0335433,
+    "median_rank_time_s": 0.022302950000000002,
+    "rank_sum_messages": 2386.0,
+    "rank_sum_message_bytes": 36009570.0,
+    "max_rank_reductions": 20.0
+  },
+  "Main Stage/PCGAMG Opt l01": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 1.0,
+    "max_rank_time_s": 0.00131374,
+    "median_rank_time_s": 0.001307445,
+    "rank_sum_messages": 804.0,
+    "rank_sum_message_bytes": 970536.0,
+    "max_rank_reductions": 11.0
+  },
+  "Main Stage/PCGAMG Squ l02": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCGAMG Gal l02": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 8.0,
+    "max_rank_time_s": 0.012315,
+    "median_rank_time_s": 0.01196945,
+    "rank_sum_messages": 314.0,
+    "rank_sum_message_bytes": 1229088.0,
+    "max_rank_reductions": 20.0
+  },
+  "Main Stage/PCGAMG Opt l02": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 1.0,
+    "max_rank_time_s": 0.000378404,
+    "median_rank_time_s": 0.000371784,
+    "rank_sum_messages": 104.0,
+    "rank_sum_message_bytes": 107520.0,
+    "max_rank_reductions": 11.0
+  },
+  "Main Stage/PCGAMG Squ l03": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCGAMG Gal l03": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCGAMG Opt l03": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCGAMG Squ l04": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCGAMG Gal l04": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCGAMG Opt l04": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCGAMG Squ l05": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCGAMG Gal l05": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCGAMG Opt l05": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCGAMG Squ l06": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCGAMG Gal l06": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCGAMG Opt l06": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCGAMG Squ l07": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCGAMG Gal l07": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCGAMG Opt l07": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCGAMG Squ l08": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCGAMG Gal l08": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCGAMG Opt l08": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCGAMG Squ l09": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCGAMG Gal l09": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCGAMG Opt l09": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCGAMG Squ l10": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCGAMG Gal l10": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCGAMG Opt l10": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCGAMG Squ l11": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCGAMG Gal l11": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCGAMG Opt l11": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCGAMG Squ l12": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCGAMG Gal l12": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCGAMG Opt l12": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCGAMG Squ l13": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCGAMG Gal l13": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCGAMG Opt l13": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCGAMG Squ l14": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCGAMG Gal l14": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCGAMG Opt l14": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCBDDCTopo": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCBDDCLKSP": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCBDDCLWor": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCBDDCCorr": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCBDDCASet": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCBDDCAApp": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCBDDCCSet": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCBDDCCKSP": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCBDDCAdap": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCBDDCScal": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCBDDCSchr": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCBDDCDirS": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCBDDCNeuS": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCBDDCCoaS": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCBDDCTopo l01": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCBDDCLKSP l01": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCBDDCLWor l01": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCBDDCCorr l01": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCBDDCASet l01": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCBDDCAApp l01": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCBDDCCSet l01": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCBDDCCKSP l01": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCBDDCAdap l01": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCBDDCScal l01": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCBDDCSchr l01": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCBDDCDirS l01": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCBDDCNeuS l01": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCBDDCCoaS l01": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCBDDCTopo l02": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCBDDCLKSP l02": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCBDDCLWor l02": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCBDDCCorr l02": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCBDDCASet l02": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCBDDCAApp l02": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCBDDCCSet l02": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCBDDCCKSP l02": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCBDDCAdap l02": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCBDDCScal l02": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCBDDCSchr l02": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCBDDCDirS l02": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCBDDCNeuS l02": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCBDDCCoaS l02": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCBDDCTopo l03": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCBDDCLKSP l03": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCBDDCLWor l03": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCBDDCCorr l03": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCBDDCASet l03": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCBDDCAApp l03": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCBDDCCSet l03": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCBDDCCKSP l03": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCBDDCAdap l03": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCBDDCScal l03": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCBDDCSchr l03": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCBDDCDirS l03": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCBDDCNeuS l03": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCBDDCCoaS l03": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCBDDCTopo l04": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCBDDCLKSP l04": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCBDDCLWor l04": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCBDDCCorr l04": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCBDDCASet l04": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCBDDCAApp l04": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCBDDCCSet l04": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCBDDCCKSP l04": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCBDDCAdap l04": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCBDDCScal l04": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCBDDCSchr l04": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCBDDCDirS l04": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCBDDCNeuS l04": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCBDDCCoaS l04": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCBDDCTopo l05": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCBDDCLKSP l05": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCBDDCLWor l05": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCBDDCCorr l05": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCBDDCASet l05": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCBDDCAApp l05": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCBDDCCSet l05": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCBDDCCKSP l05": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCBDDCAdap l05": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCBDDCScal l05": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCBDDCSchr l05": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCBDDCDirS l05": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCBDDCNeuS l05": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCBDDCCoaS l05": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCBDDCTopo l06": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCBDDCLKSP l06": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCBDDCLWor l06": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCBDDCCorr l06": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCBDDCASet l06": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCBDDCAApp l06": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCBDDCCSet l06": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCBDDCCKSP l06": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCBDDCAdap l06": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCBDDCScal l06": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCBDDCSchr l06": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCBDDCDirS l06": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCBDDCNeuS l06": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCBDDCCoaS l06": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCBDDCTopo l07": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCBDDCLKSP l07": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCBDDCLWor l07": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCBDDCCorr l07": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCBDDCASet l07": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCBDDCAApp l07": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCBDDCCSet l07": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCBDDCCKSP l07": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCBDDCAdap l07": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCBDDCScal l07": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCBDDCSchr l07": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCBDDCDirS l07": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCBDDCNeuS l07": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCBDDCCoaS l07": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCSetUp": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 88.0,
+    "max_rank_time_s": 0.169563,
+    "median_rank_time_s": 0.151283,
+    "rank_sum_messages": 42674.0,
+    "rank_sum_message_bytes": 155411590.0,
+    "max_rank_reductions": 952.0
+  },
+  "Main Stage/PCSetUpOnBlocks": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 19712.0,
+    "max_rank_time_s": 0.0211022,
+    "median_rank_time_s": 0.019465549999999998,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCApply": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 748.0,
+    "max_rank_time_s": 18.7053,
+    "median_rank_time_s": 18.6168,
+    "rank_sum_messages": 45601670.0,
+    "rank_sum_message_bytes": 31846230000.0,
+    "max_rank_reductions": 311196.0
+  },
+  "Main Stage/PCMatApply": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCApplyOnBlocks": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 19712.0,
+    "max_rank_time_s": 0.0312619,
+    "median_rank_time_s": 0.01330475,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCApplyCoarse": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCApplyMultiple": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCApplySymmLeft": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCApplySymmRight": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCModifySubMatri": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCPATCHCreate": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCPATCHComputeOp": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCPATCHSolve": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCPATCHApply": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/PCPATCHPrealloc": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/KSPSolve_FS_0": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/KSPSolve_FS_1": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/KSPSolve_FS_2": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/KSPSolve_FS_3": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/KSPSolve_FS_4": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/KSPSolve_FS_Schu": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/KSPSolve_FS_Up": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/KSPSolve_FS_Low": {
+    "active_ranks": 0,
+    "rank_records": 16,
+    "max_rank_count": 0.0,
+    "max_rank_time_s": 0.0,
+    "median_rank_time_s": 0.0,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/FSI_L0_SolidExtract": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 1.0,
+    "max_rank_time_s": 0.00136113,
+    "median_rank_time_s": 0.00135946,
+    "rank_sum_messages": 564.0,
+    "rank_sum_message_bytes": 1335360.0,
+    "max_rank_reductions": 9.0
+  },
+  "Main Stage/FSI_L0_SolidUpdate": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 7.0,
+    "max_rank_time_s": 0.00567445,
+    "median_rank_time_s": 0.005662505,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 14.0
+  },
+  "Main Stage/FSI_L0_SolidSetup": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 8.0,
+    "max_rank_time_s": 0.148115,
+    "median_rank_time_s": 0.1480865,
+    "rank_sum_messages": 41408.0,
+    "rank_sum_message_bytes": 149123120.0,
+    "max_rank_reductions": 937.0
+  },
+  "Main Stage/FSI_L0_SolidApply": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 748.0,
+    "max_rank_time_s": 9.47213,
+    "median_rank_time_s": 9.463395,
+    "rank_sum_messages": 31563220.0,
+    "rank_sum_message_bytes": 19236232000.0,
+    "max_rank_reductions": 58388.0
+  },
+  "Main Stage/FSI_L0_Smooth": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 1496.0,
+    "max_rank_time_s": 2.64375,
+    "median_rank_time_s": 2.5541400000000003,
+    "rank_sum_messages": 1759296.0,
+    "rank_sum_message_bytes": 6681303000.0,
+    "max_rank_reductions": 41888.0
+  },
+  "Main Stage/FSI_L0_Schur": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 1496.0,
+    "max_rank_time_s": 0.530269,
+    "median_rank_time_s": 0.49532750000000003,
+    "rank_sum_messages": 718080.0,
+    "rank_sum_message_bytes": 888624000.0,
+    "max_rank_reductions": 10472.0
+  },
+  "Main Stage/FSI_L0_Restrict": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 748.0,
+    "max_rank_time_s": 0.0696024,
+    "median_rank_time_s": 0.037635,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/FSI_L0_Prolong": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 748.0,
+    "max_rank_time_s": 0.0805139,
+    "median_rank_time_s": 0.0690215,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/FSI_L1_Smooth": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 1496.0,
+    "max_rank_time_s": 1.40269,
+    "median_rank_time_s": 1.260515,
+    "rank_sum_messages": 1849056.0,
+    "rank_sum_message_bytes": 2354560000.0,
+    "max_rank_reductions": 41888.0
+  },
+  "Main Stage/FSI_L1_Schur": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 1496.0,
+    "max_rank_time_s": 0.383697,
+    "median_rank_time_s": 0.35499349999999996,
+    "rank_sum_messages": 807840.0,
+    "rank_sum_message_bytes": 632987600.0,
+    "max_rank_reductions": 10472.0
+  },
+  "Main Stage/FSI_L1_Restrict": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 748.0,
+    "max_rank_time_s": 0.0484569,
+    "median_rank_time_s": 0.03121695,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/FSI_L1_Prolong": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 748.0,
+    "max_rank_time_s": 0.0212775,
+    "median_rank_time_s": 0.01752315,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/FSI_L2_Smooth": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 1496.0,
+    "max_rank_time_s": 0.488477,
+    "median_rank_time_s": 0.4297515,
+    "rank_sum_messages": 2100384.0,
+    "rank_sum_message_bytes": 490831600.0,
+    "max_rank_reductions": 41888.0
+  },
+  "Main Stage/FSI_L2_Schur": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 1496.0,
+    "max_rank_time_s": 0.105008,
+    "median_rank_time_s": 0.09991175,
+    "rank_sum_messages": 1059168.0,
+    "rank_sum_message_bytes": 154889830.0,
+    "max_rank_reductions": 10472.0
+  },
+  "Main Stage/FSI_L2_Restrict": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 748.0,
+    "max_rank_time_s": 0.0136497,
+    "median_rank_time_s": 0.007675015,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/FSI_L2_Prolong": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 748.0,
+    "max_rank_time_s": 0.00478894,
+    "median_rank_time_s": 0.00296671,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/FSI_L3_Smooth": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 1496.0,
+    "max_rank_time_s": 0.318063,
+    "median_rank_time_s": 0.305371,
+    "rank_sum_messages": 2279904.0,
+    "rank_sum_message_bytes": 115467250.0,
+    "max_rank_reductions": 41888.0
+  },
+  "Main Stage/FSI_L3_Schur": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 1496.0,
+    "max_rank_time_s": 0.0897943,
+    "median_rank_time_s": 0.0867885,
+    "rank_sum_messages": 1238688.0,
+    "rank_sum_message_bytes": 34180620.0,
+    "max_rank_reductions": 10472.0
+  },
+  "Main Stage/FSI_L3_Restrict": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 748.0,
+    "max_rank_time_s": 0.0064992,
+    "median_rank_time_s": 0.004370644999999999,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/FSI_L3_Prolong": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 748.0,
+    "max_rank_time_s": 0.00261918,
+    "median_rank_time_s": 0.001568495,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/FSI_L4_Smooth": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 1496.0,
+    "max_rank_time_s": 0.288469,
+    "median_rank_time_s": 0.28391900000000003,
+    "rank_sum_messages": 2315808.0,
+    "rank_sum_message_bytes": 71784060.0,
+    "max_rank_reductions": 41888.0
+  },
+  "Main Stage/FSI_L4_Schur": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 1496.0,
+    "max_rank_time_s": 0.0876491,
+    "median_rank_time_s": 0.08459955,
+    "rank_sum_messages": 1274592.0,
+    "rank_sum_message_bytes": 15438708.0,
+    "max_rank_reductions": 10472.0
+  },
+  "Main Stage/FSI_L4_Restrict": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 748.0,
+    "max_rank_time_s": 0.00538936,
+    "median_rank_time_s": 0.003803415,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/FSI_L4_Prolong": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 748.0,
+    "max_rank_time_s": 0.00209107,
+    "median_rank_time_s": 0.00125354,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/FSI_L5_Smooth": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 1496.0,
+    "max_rank_time_s": 0.364287,
+    "median_rank_time_s": 0.36066299999999996,
+    "rank_sum_messages": 2028576.0,
+    "rank_sum_message_bytes": 61324040.0,
+    "max_rank_reductions": 32912.0
+  },
+  "Main Stage/FSI_L5_Schur": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 1496.0,
+    "max_rank_time_s": 0.0873477,
+    "median_rank_time_s": 0.08419475,
+    "rank_sum_messages": 1274592.0,
+    "rank_sum_message_bytes": 10196736.0,
+    "max_rank_reductions": 10472.0
+  },
+  "Main Stage/FSI_L5_Restrict": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 748.0,
+    "max_rank_time_s": 0.00539635,
+    "median_rank_time_s": 0.00387468,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/FSI_L5_Prolong": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 748.0,
+    "max_rank_time_s": 0.0024208,
+    "median_rank_time_s": 0.00122196,
+    "rank_sum_messages": 0.0,
+    "rank_sum_message_bytes": 0.0,
+    "max_rank_reductions": 0.0
+  },
+  "Main Stage/FSI_L6_Coarse": {
+    "active_ranks": 16,
+    "rank_records": 16,
+    "max_rank_count": 748.0,
+    "max_rank_time_s": 0.239497,
+    "median_rank_time_s": 0.192278,
+    "rank_sum_messages": 44880.0,
+    "rank_sum_message_bytes": 6821760.0,
+    "max_rank_reductions": 748.0
+  }
+}

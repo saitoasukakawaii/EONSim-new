@@ -1,0 +1,127 @@
+{
+  "restart": 180,
+  "job": "748",
+  "eligible": true,
+  "errors": [],
+  "T_prepare": 0.06050958763808012,
+  "T_job": 130.24760515335947,
+  "T_total": 130.30811474099755,
+  "rss_peak": 69271265280,
+  "minimum_headroom_bytes": 187010744320,
+  "exit_code": 0,
+  "guard_error": null,
+  "iterations": 1099,
+  "outer_iterations": [
+    221,
+    142,
+    99,
+    147,
+    84,
+    157,
+    89,
+    160
+  ],
+  "maximum_original_fraction": 0.9943928632276557,
+  "fields": {
+    "physical_gates": {
+      "circuit": 3.1873975950222734e-05,
+      "inlet": 2.55351295663786e-09,
+      "mass": 2.3324506615018947e-06,
+      "interface": 0,
+      "outlet": 2.4285018440650674e-10,
+      "pressure": 1.8813006708029434e-10,
+      "area": 2.880035528917028e-10
+    },
+    "checked_history_columns": 49,
+    "checked_observables": 3,
+    "full_field_differences": [
+      {
+        "step": 4,
+        "fluid/velocity": {
+          "nodes": 113825,
+          "rms": 1.1143304415913896e-12,
+          "maximum": 9.597038821192866e-12,
+          "limit": 6.366197723675812e-06
+        },
+        "fluid/pressure": {
+          "nodes": 113825,
+          "rms": 4.929764996655858e-10,
+          "maximum": 5.408491432490337e-09,
+          "limit": 0.16
+        },
+        "fluid/mesh_displacement": {
+          "nodes": 113825,
+          "rms": 6.442506208723572e-16,
+          "maximum": 8.134673547766621e-15,
+          "limit": 2.0300000000000006e-08
+        },
+        "fluid/mesh_velocity": {
+          "nodes": 113825,
+          "rms": 1.0167134584171673e-13,
+          "maximum": 9.446381148674854e-13,
+          "limit": 1.2754866173574564e-07
+        },
+        "fluid/fluid_algorithmic_acceleration": {
+          "nodes": 113825,
+          "rms": 1.845284055669626e-10,
+          "maximum": 1.8957494671290043e-09,
+          "limit": 3.999999999999999e-05
+        },
+        "fluid/mesh_algorithmic_acceleration": {
+          "nodes": 113825,
+          "rms": 7.28615204608662e-12,
+          "maximum": 6.751266070092229e-11,
+          "limit": 8.014118773684561e-07
+        },
+        "fluid/coordinates": {
+          "nodes": 113825,
+          "rms": 6.442585214190954e-16,
+          "maximum": 8.13482296117114e-15,
+          "limit": 2.0300000000000006e-08
+        },
+        "solid/velocity": {
+          "nodes": 63945,
+          "rms": 1.04805896640964e-14,
+          "maximum": 1.9549262284523533e-14,
+          "limit": 1.2754866173574564e-07
+        },
+        "solid/displacement": {
+          "nodes": 63945,
+          "rms": 5.849770431818037e-17,
+          "maximum": 9.09333289849817e-17,
+          "limit": 2.0300000000000006e-08
+        },
+        "solid/algorithmic_acceleration": {
+          "nodes": 63945,
+          "rms": 7.260300887550355e-13,
+          "maximum": 1.6927232290351796e-12,
+          "limit": 8.014118773684561e-07
+        },
+        "solid/coordinates": {
+          "nodes": 63945,
+          "rms": 5.864202399436554e-17,
+          "maximum": 9.473023758930096e-17,
+          "limit": 2.0300000000000006e-08
+        }
+      }
+    ],
+    "cross_rank_reference_area": {
+      "triangles": 13824,
+      "area": 0.0018848714833712772,
+      "absolute_limit": 5.85266120535128e-15
+    },
+    "output_field_budget_sha256": "7c6c6d992d30d26d5a02defc0a667cf40ea46fb9b32174c074f60185171549b4"
+  },
+  "binding": {
+    "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/c20-128-newpath-20261201T140247Z-KwKexf/legacy-control/r180-screen/job-748/restart-180/worker-bindings.json",
+    "sha256": "742fdc34ec16f1acd38dbd76d894314cb8421d9602362a68a3948ace37656257"
+  },
+  "events": {
+    "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/c20-128-newpath-20261201T140247Z-KwKexf/legacy-control/r180-screen/job-748/restart-180/matched-events.json",
+    "sha256": "eef12c66fcc3c74baccbf932ca8246aa94027b407be03b9b2827f7211f1b7664"
+  },
+  "original_corrections": {
+    "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/c20-128-newpath-20261201T140247Z-KwKexf/legacy-control/r180-screen/job-748/restart-180/original-corrections.json",
+    "sha256": "b9b0e3feaf55caba8615837259f366473d3fdc3fbd5339093ce8fccfc0e17d4e"
+  }
+}

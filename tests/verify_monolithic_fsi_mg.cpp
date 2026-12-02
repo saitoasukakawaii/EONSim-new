@@ -510,6 +510,13 @@ void verify_pressure_supremizers(MPI_Comm comm,bool scaled,bool native) {
         // at refresh, while another rank remains entirely empty. Both still
         // participate in fixed-column halo exchange and the global pair audit.
         const PetscInt pairs=phase?2:3;
+        // Three eight-node aggregates each have 3 fluid velocity, 2 pressure,
+        // 1 solid and 1 mesh basis column before the two enrichment slots.
+        check(comm,transfer.coarse_rows==3*7+2*pairs+transfer.spectral_modes&&
+            transfer.pressure_rows==Problem::nodes&&transfer.coarse_pressure_rows==0&&
+            transfer.distributed_aggregates==0&&transfer.compatible_pressure_modes==0&&
+            transfer.saturated_pressure_aggregates==0,
+            "Untyped transfer counts disagree with the manufactured aggregate bases");
         check(comm,transfer.pressure_paired_aggregates==pairs&&transfer.pressure_supremizer_modes==2*pairs&&
             transfer.spectral_modes<=2*(3-pairs)&&transfer.pressure_pair_min_singular>.99&&
             transfer.pressure_pair_relative_change<1e-10&&transfer.reproduction_error<1e-10,
@@ -679,7 +686,11 @@ void verify_compressed_pressure_image(MPI_Comm comm,bool redistribute) {
     check(comm,level.operator_nnz>0.&&level.coarse_operator_nnz>0.&&level.interpolation_nnz>0.&&
           std::abs(level.interpolation_nnz/level.operator_nnz-stats.interpolation_complexity)<1e-12,
           "Interpolation complexity disagrees with retained prolongation storage");
-    check(comm,level.compatible_pressure_modes>0&&level.coarse_pressure_rows<level.pressure_rows&&
+    // Four six-node aggregates each retain a constant pressure column and
+    // add one independent pressure image. The spectral columns are primal.
+    check(comm,level.pressure_rows==Problem::nodes&&level.compatible_pressure_modes==4&&
+          level.coarse_pressure_rows==8&&level.saturated_pressure_aggregates==0&&
+          level.distributed_aggregates==0&&level.coarse_rows==4*5+level.spectral_modes&&
           level.reproduction_error<1e-10&&std::isfinite(level.divergence_commuting_defect)&&
           level.divergence_commuting_defect>0.&&level.divergence_commuting_defect<1.,
           "Compressed pressure image lost its candidate span, enrichment or compression");

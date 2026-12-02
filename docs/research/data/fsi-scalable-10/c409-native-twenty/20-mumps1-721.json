@@ -1,0 +1,1062 @@
+{
+  "job": "721",
+  "arm": "mumps1",
+  "steps": 20,
+  "eligible": true,
+  "errors": {},
+  "artifact": "/home/shuoxing/workspace/fsi-scalable-10-runs/c409-native-20261201T132253Z-uvz8jX/20-mumps1-721/cold-start",
+  "four_step_release_sha256": "a84b8d14b78ac9c5c1382c98ab6e3782c80218d4c76d8226d34eec4141e9bf5c",
+  "binary": "56dfcf4c991fd33e2c09728dac9f5faa694187f340ec57a91ed8d41271c59e79",
+  "partition_piece_count": 65,
+  "common_profile_options": [
+    "-rcr_bulk_monolithic_mg_profile_levels",
+    "true",
+    "-log_view",
+    ":petsc-events.csv:ascii_csv",
+    "-ksp_view",
+    "-options_left",
+    "true"
+  ],
+  "solve_seconds": 1209.467331324704,
+  "rss_peak": 17165746176,
+  "minimum_headroom_bytes": 238888607744,
+  "minimum_host_bytes": 238888607744,
+  "cgroup_ancestor_minima_bytes": {
+    "/sys/fs/cgroup/memory/memory": null,
+    "/sys/fs/cgroup/memory/memory.memsw": null,
+    "/sys/fs/cgroup/memory/memory.kmem": null,
+    "/sys/fs/cgroup/memory/system.slice/memory": null,
+    "/sys/fs/cgroup/memory/system.slice/memory.memsw": null,
+    "/sys/fs/cgroup/memory/system.slice/memory.kmem": null,
+    "/sys/fs/cgroup/memory/system.slice/slurmd.service/memory": null,
+    "/sys/fs/cgroup/memory/system.slice/slurmd.service/memory.memsw": null,
+    "/sys/fs/cgroup/memory/system.slice/slurmd.service/memory.kmem": null
+  },
+  "accepted_steps": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20
+  ],
+  "solver_exit": 0,
+  "guard_error": null,
+  "log_sha256": "e50e342f953a37d5b8eb60225c34e17590d2a75c62a349bdad7072e47d73ab30",
+  "argv_sha256": "756c3c4abc90bfe9cc535b50cfef41a883fc67fec3439355969fe71bcd7a16cd",
+  "raw_failure": [],
+  "first_rhs": {
+    "rows": 924953,
+    "sha256": "1852f4d4c77d05ae7b7a653023b1ea68b4842b02487d63aa9e309bb166b73195",
+    "archived_sha256": "1852f4d4c77d05ae7b7a653023b1ea68b4842b02487d63aa9e309bb166b73195",
+    "byte_identical": true,
+    "first_logged_correction": {
+      "solve": "1",
+      "norm": "1.8644538032993731e-15",
+      "rhs_norm": "1.9084936833830605e-09",
+      "protocol_hash": "59b169d5707a70285981a6f3f727616aca0974f8f9b23cdaa497935c734f26e8",
+      "step": "1",
+      "newton": "1",
+      "attempt": "1",
+      "pc_attempt": "1",
+      "requested_rtol": "9.9999999999999995e-07",
+      "requested_atol": "9.9999999999999996e-24",
+      "base_rtol": "9.9999999999999995e-07",
+      "forcing": "0",
+      "ksp_reason": "2",
+      "ksp_iterations": "371",
+      "linear_seconds": "47.279293428999999",
+      "nonzero_guess": "0",
+      "roundoff_slack": "0",
+      "limit": "1.9084936833830605e-15",
+      "wide_norm": "1.8644394359686846e-15",
+      "backward_error": "1.3134530428646522e-06"
+    },
+    "frozen_rhs_norm": 1.9084936833830605e-09
+  },
+  "solver_tree": {
+    "active_coupled_ranks": 1,
+    "parent_ranks": 64,
+    "inner_ksp": "preonly",
+    "inner_pc": "lu",
+    "ksp_views": 40,
+    "coarse_rows": 1190,
+    "tree_sha256": "c0136ed3dad3ebf557e1a954117221cd14715b137c7aba9fdf1b6ea7ad64060a",
+    "mumps": {
+      "icntl23_mb": 1024,
+      "consumed": true,
+      "scoped_option": "-rcr_bulk_monolithic_mg_coarse_telescope_mat_mumps_icntl_23",
+      "allocation_mb": [
+        515,
+        515,
+        515,
+        515,
+        515,
+        515,
+        515,
+        515,
+        515,
+        515,
+        515,
+        515,
+        515,
+        515,
+        515,
+        515,
+        515,
+        515,
+        515,
+        515,
+        515,
+        515,
+        515,
+        515,
+        515,
+        515,
+        515,
+        515,
+        515,
+        515,
+        515,
+        515,
+        515,
+        515,
+        515,
+        515,
+        515,
+        515,
+        515,
+        515
+      ],
+      "effective_use_mb": [
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6
+      ],
+      "setter_sha256": "f471f35719e5169e92704e64bd8ea2f21753829e082070f25ee26373537b8abd",
+      "petsc_sha256": "ff79878660cf062231a82c0b289ce9ffe59d67234475b41068bebfe232f07613"
+    }
+  },
+  "original_corrections": {
+    "dofs": 924953,
+    "corrections": 40,
+    "outer_iterations": 9059,
+    "maximum_threshold_fraction": 0.9995856307287939,
+    "ksp_reasons": [
+      2
+    ],
+    "snes_reasons": [
+      2
+    ]
+  },
+  "structure": {
+    "setups": 40,
+    "mode_counts": [
+      6
+    ],
+    "rejected": []
+  },
+  "structure_gate": null,
+  "resources_gate": null,
+  "logged_bindings": {
+    "0": [
+      0,
+      0,
+      0
+    ],
+    "1": [
+      0,
+      1,
+      0
+    ],
+    "2": [
+      0,
+      2,
+      0
+    ],
+    "3": [
+      0,
+      3,
+      0
+    ],
+    "4": [
+      0,
+      4,
+      0
+    ],
+    "5": [
+      0,
+      5,
+      0
+    ],
+    "6": [
+      0,
+      6,
+      0
+    ],
+    "7": [
+      0,
+      7,
+      0
+    ],
+    "8": [
+      0,
+      8,
+      0
+    ],
+    "9": [
+      0,
+      9,
+      0
+    ],
+    "10": [
+      0,
+      10,
+      0
+    ],
+    "11": [
+      0,
+      11,
+      0
+    ],
+    "12": [
+      0,
+      12,
+      0
+    ],
+    "13": [
+      0,
+      13,
+      0
+    ],
+    "14": [
+      0,
+      14,
+      0
+    ],
+    "15": [
+      0,
+      15,
+      0
+    ],
+    "16": [
+      0,
+      16,
+      0
+    ],
+    "17": [
+      0,
+      17,
+      0
+    ],
+    "18": [
+      0,
+      18,
+      0
+    ],
+    "19": [
+      0,
+      19,
+      0
+    ],
+    "20": [
+      0,
+      20,
+      0
+    ],
+    "21": [
+      0,
+      21,
+      0
+    ],
+    "22": [
+      0,
+      22,
+      0
+    ],
+    "23": [
+      0,
+      23,
+      0
+    ],
+    "25": [
+      0,
+      25,
+      0
+    ],
+    "26": [
+      0,
+      26,
+      0
+    ],
+    "27": [
+      0,
+      27,
+      0
+    ],
+    "29": [
+      0,
+      29,
+      0
+    ],
+    "24": [
+      0,
+      24,
+      0
+    ],
+    "30": [
+      0,
+      30,
+      0
+    ],
+    "33": [
+      0,
+      33,
+      0
+    ],
+    "31": [
+      0,
+      31,
+      0
+    ],
+    "28": [
+      0,
+      28,
+      0
+    ],
+    "34": [
+      0,
+      34,
+      0
+    ],
+    "37": [
+      0,
+      37,
+      0
+    ],
+    "35": [
+      0,
+      35,
+      0
+    ],
+    "32": [
+      0,
+      32,
+      0
+    ],
+    "38": [
+      0,
+      38,
+      0
+    ],
+    "41": [
+      0,
+      41,
+      0
+    ],
+    "39": [
+      0,
+      39,
+      0
+    ],
+    "36": [
+      0,
+      36,
+      0
+    ],
+    "42": [
+      0,
+      42,
+      0
+    ],
+    "45": [
+      0,
+      45,
+      0
+    ],
+    "40": [
+      0,
+      40,
+      0
+    ],
+    "46": [
+      0,
+      46,
+      0
+    ],
+    "49": [
+      0,
+      49,
+      0
+    ],
+    "44": [
+      0,
+      44,
+      0
+    ],
+    "50": [
+      0,
+      50,
+      0
+    ],
+    "53": [
+      0,
+      53,
+      0
+    ],
+    "43": [
+      0,
+      43,
+      0
+    ],
+    "48": [
+      0,
+      48,
+      0
+    ],
+    "54": [
+      0,
+      54,
+      0
+    ],
+    "57": [
+      0,
+      57,
+      0
+    ],
+    "58": [
+      0,
+      58,
+      0
+    ],
+    "47": [
+      0,
+      47,
+      0
+    ],
+    "61": [
+      0,
+      61,
+      0
+    ],
+    "52": [
+      0,
+      52,
+      0
+    ],
+    "62": [
+      0,
+      62,
+      0
+    ],
+    "51": [
+      0,
+      51,
+      0
+    ],
+    "56": [
+      0,
+      56,
+      0
+    ],
+    "55": [
+      0,
+      55,
+      0
+    ],
+    "60": [
+      0,
+      60,
+      0
+    ],
+    "59": [
+      0,
+      59,
+      0
+    ],
+    "63": [
+      0,
+      63,
+      0
+    ]
+  },
+  "correction_gate": null,
+  "events": {
+    "sha256": "36ff99d5b44febed534ab449a25acdd6e8ba404e5709baebd7b1791cff8d7a2b",
+    "rank_count": 64,
+    "petsc_max_rank_seconds": 1208.57,
+    "event_maximum_rank_seconds": {
+      "KSPSolve": 1165.97,
+      "KSPGMRESOrthog": 298.865,
+      "FSI_L0_SolidExtract": 0.00609898,
+      "FSI_L0_SolidUpdate": 0.146737,
+      "FSI_L0_SolidSetup": 2.82331,
+      "FSI_L0_SolidApply": 564.192,
+      "FSI_L0_Smooth": 167.182,
+      "FSI_L0_Schur": 42.7298,
+      "FSI_L0_Restrict": 3.17138,
+      "FSI_L0_Prolong": 6.11978,
+      "FSI_L1_Smooth": 102.465,
+      "FSI_L1_Schur": 30.8769,
+      "FSI_L1_Restrict": 1.95881,
+      "FSI_L1_Prolong": 1.96918,
+      "FSI_L2_Smooth": 29.3318,
+      "FSI_L2_Schur": 4.96172,
+      "FSI_L2_Restrict": 0.533594,
+      "FSI_L2_Prolong": 0.143023,
+      "FSI_L3_Smooth": 10.4765,
+      "FSI_L3_Schur": 2.82733,
+      "FSI_L3_Restrict": 0.16603,
+      "FSI_L3_Prolong": 0.0478355,
+      "FSI_L4_Smooth": 8.70036,
+      "FSI_L4_Schur": 2.96579,
+      "FSI_L4_Restrict": 0.154526,
+      "FSI_L4_Prolong": 0.0324068,
+      "FSI_L5_Smooth": 9.74613,
+      "FSI_L5_Schur": 2.7993,
+      "FSI_L5_Restrict": 0.144368,
+      "FSI_L5_Prolong": 0.0423505,
+      "FSI_L6_Coarse": 10.2289
+    }
+  },
+  "manifest": {
+    "phase_hashes": {
+      "tube_step4": "198312bc0387433449fcbd76a6107c9073d215dd961a8ee146db92896414e167",
+      "tube_step8": "fa0d68e4d2b74b9648406f096991a8261dfd6f48e07be7a3fbde3f4a1145f62c",
+      "tube_step12": "eac0eccccbaabb9057898a43fb5ae5144c23022c77cc80ab686bf069b0ed7081",
+      "tube_step16": "9dd67a43457fa150fb94ea9f09921c317eb56613b8f180aaf7b1d7cfa28327b2",
+      "tube_step20": "b3031f351c8cafa3cc8d2a4cc7453db43b2633f2765dfbb3b500fda326499937",
+      "tube_step4_solid": "3c2855bc1426e05ee1a81b403451725d19e81909d15ee434567b54db63c46ba3",
+      "tube_step8_solid": "7073783cd2a8a46a9b9e629a7b25fa5178662b9b7c6cb073ace8e68ad3d03973",
+      "tube_step12_solid": "abeab3ab439f85488237a08ae642fb35a540e799d58e72cce15fcc58675480c4",
+      "tube_step16_solid": "433bda0136d053bfb1bc22565c293ac416d05f1f490cd3a6369afc51a9af949c",
+      "tube_step20_solid": "6a6066a33ccdb48a0d7d6f13bf22fc6e9f468ab3026a8b01e32fdeedb635b0d1"
+    },
+    "indices": {
+      "tube.pvd": "7ce96989b44db0a2887d6114ed7b6417123bc38fd1714522f2c9ca996b3b6393",
+      "tube_step4.pvtu": "904b77c055431d3aa012d8f26dbee4abff7d4e28aeb98eee386600db8bb27515",
+      "tube_step8.pvtu": "b9189711ba228f11091be5bfc850a5d9ba9d9737e01f85928e1a54d91a444bc0",
+      "tube_step12.pvtu": "8588158320fc628f5c90da9c3828412baf46bf39debc8e792b4530ed611c23af",
+      "tube_step16.pvtu": "07e09f1cc865b55b3d6cc0af15da667e256005ba4bac021aac8ce6326a7ac4b0",
+      "tube_step20.pvtu": "8be3a00d66b32fcb22dbfb647d9a75961b004b7b5a375db7488c6178abd48c36",
+      "tube.pvtu": "f54f1d9921ea2265cd8f90f57161e8c9f2ca9567142aaf8db7efaf203d30506a",
+      "tube_solid.pvd": "31869af1fb915bbc99881bd51c33a4c8a5880c8cbeb58623850c3fec04f985e6",
+      "tube_step4_solid.pvtu": "083479bd1fc7aafbc478f987f13ee18d713129dbbd8c7da66ccd15820bb88d14",
+      "tube_step8_solid.pvtu": "7ace539b35233b9236fd3a2623b980c70c93ba09c11f005a8cfb7b7d42c4013c",
+      "tube_step12_solid.pvtu": "b19de26994262f975f19cba8f308ab72e2adab554894ebda38bf5b2eedbf4dad",
+      "tube_step16_solid.pvtu": "38e81c6b8150b225605c442daf34f3ff0983f6804eddb2acf8f3c843100bcadd",
+      "tube_step20_solid.pvtu": "96483b3251018e1b75b5b0b2db305aadb45ac287ea8531429e2700fe721780b1",
+      "tube_solid.pvtu": "c304402e587325f8a6f35389c5dd3df52deab8a740c8fc7acdb548c71ae06425"
+    },
+    "history": {
+      "tube.csv": "2a8351c066badd7238026604510763d7ff2b1e444efe0288ba75284601d3dd62",
+      "tube_pressure_faces.csv": "f408c7c744f931b042e75376256d701a9a93216a03895897dc9fb23a6082562d"
+    }
+  },
+  "checkpoint": {
+    "generation": "generation_1796135822785402728",
+    "ranks": 64,
+    "step": 20,
+    "time": 0.625,
+    "next_dt": 0.03125,
+    "manifest_sha256": "f7673e08b078565ca19b009fadfdcf3b72e80e7156dd82bfead9fd3be11fd989",
+    "rank_files": {
+      "state_rank0.h5": "c7d745afacadf554fee7357517a8e1c0419f35b453ef8bfda78f49f8ff0336f0",
+      "state_rank1.h5": "300abab5c7a75aadd704c40bc158508eb03dbf7bb828649741d82c2af85a3551",
+      "state_rank2.h5": "492a379b4f0ff246450c7ced8a07e4a44bd6d36e063205934ed3712a71fc6d83",
+      "state_rank3.h5": "b7c9159b3d533862ee525b6e0b27d7473fac5c79adcc76fae2b52865d94fbef3",
+      "state_rank4.h5": "6903ac9c3ca313ab7c984e424e61f1c327d71e5f8818e302d5f2f118075d731c",
+      "state_rank5.h5": "d8ef7addbf5db2a06c33606946bbc69613e0f790a0b14176293cd9f4b7b92b6a",
+      "state_rank6.h5": "f6fa8bc6aba1b9b1842cd11998fb7035451fd77b1dbcec0152d00d2fbf4b9edb",
+      "state_rank7.h5": "37c5a76e7e9cb34cb1337f0cc26409eca2ea70440fe0feee744da8fb85911e96",
+      "state_rank8.h5": "4dae468152b00e0beb0fcb76f837f7d03ca6e7ce2576da5b540ae62fe870e752",
+      "state_rank9.h5": "4e36595b0b3f9102aaca175f5bb280caab3150e8e5dc4740acca5b2fcecd2899",
+      "state_rank10.h5": "f3a5bbb28202885f59546ff382390d929a41b7d3e3f90bff28b33ae8c96b237f",
+      "state_rank11.h5": "fc4a637713a6921a54e07ba7377c8c1a8ce36221f0a45741d1f8c6417bc9a673",
+      "state_rank12.h5": "42fefd9108620f901e291c57ee696871e256afcef0fb4e6f8f7dd99d2ce5e9a5",
+      "state_rank13.h5": "fa077bb56f24158fbf9cce40c173cbd17b56cb68e21f1f55f0d5ca66b314bef5",
+      "state_rank14.h5": "c2794579b830b25bb6841fa788034ebf821368ef2dd2e69d9fd15433f43a24df",
+      "state_rank15.h5": "b4612f6ef4f205a867dd50fc353b0c16341b56df5837d36dc358af8242b86da2",
+      "state_rank16.h5": "f3c4c8a6e34ef2f1d7121a5b292e76031d25c9ac9e058cd9275c18af796f5f40",
+      "state_rank17.h5": "efcc4ae050b428db61fa3ca5cbd2367d6d330933212412f823b123c2ec0cb8c3",
+      "state_rank18.h5": "0e74a9e56330b0bbe79e1791ea16db37823a9af473a3bb8ae352eeb6707fd741",
+      "state_rank19.h5": "0f75fed8dd47d20cede0e5ddb4b01c7081c21035d732ed5205e613a57f624ebf",
+      "state_rank20.h5": "a5d20f4cd3fec82eb054b6ae3e27a11714af407330b3f1075311a8861a830170",
+      "state_rank21.h5": "3776eac4f708058ff2a3ba093b02c5d3b44b825fb4d9bfee155f28611c284e42",
+      "state_rank22.h5": "3cbad8f3d1f47d5a3157811c339f24c73254b84572fef0d9b7c1559edb00560e",
+      "state_rank23.h5": "85d97259d8c4e53d1bdb9b243b4e021f55bfe3219c93fe8af608a4c04325da9d",
+      "state_rank24.h5": "5de8283d599b67fe9ac5bc95e4919542ffda555d976de993786c479025ccb144",
+      "state_rank25.h5": "c4099cadee51aaaeaf0a2dbc851bca1360ab22daa52617dd8e3814a5e9b54f91",
+      "state_rank26.h5": "940ecf45925dbe0b4072be7a6816ce1dc1510902d5f46749255d68102b142fd5",
+      "state_rank27.h5": "a8cf6726bdb0ff65e603cf8b7ad8e52594973d0856011cf53ca086337bea467c",
+      "state_rank28.h5": "d67f49e54e1baa966fda0a7d8be10a811405677157965692dd1f75679324b8d6",
+      "state_rank29.h5": "7e45ead135a3e7bbd510c3d8b596b714260d47b2751132bb1f535af9c4f56bc0",
+      "state_rank30.h5": "b22480f6ce4a41061f7f2648fe141dc019a5078355d54b26ffdefdb3da708a19",
+      "state_rank31.h5": "b4b04ca59c94c06b2833f0e762c5d13f721c9ad51c505cac557c450682ca8cd3",
+      "state_rank32.h5": "c843c701ef586fa10616114c92399500de20f563fb7a616622d1545b8622fd08",
+      "state_rank33.h5": "118a35a40b7a0cb0c14323c08f413dec9f921b85e5ddcf0e72eadf33d7621fcf",
+      "state_rank34.h5": "dd735035621a02f1f9445beb92c974ccd04b5bd8fd7869f9f7a9f2ff056f8c44",
+      "state_rank35.h5": "a239447e2f8f9537bdd2f51f0274b465d042b0652130dc4dd18e9a23d8306737",
+      "state_rank36.h5": "7083e34327e14ed4b808e2734f84a392f474eb0d2e91a3532e2b0cddc294d1c0",
+      "state_rank37.h5": "2b44887fbade8f7b3acb050cb268692a071d442d93559d89be00908185c0fa19",
+      "state_rank38.h5": "c75f109dd375cf00dd95792b03fc2a5d4f0d4a629264f3d77348b27fd286465b",
+      "state_rank39.h5": "f405d6eef613e7fcad394fcd9a68288625e5240e50e55606e602328b11c61987",
+      "state_rank40.h5": "8cd7c192f7a97b8d5ba24d61344db9bfccbc00bac330665b76ceab96c91660e5",
+      "state_rank41.h5": "8e9e646fcfad26e195f6b3088d3387cb372cf2cbe0bbb56389f69cf182db703e",
+      "state_rank42.h5": "819cd654c8b497e4d19af8c082b07734929738a67ceae532ab70399073b5af7c",
+      "state_rank43.h5": "3a08efe199c2fc3fa04ac565872929e1c5cea1ea336be84457344a046beb464d",
+      "state_rank44.h5": "8486bf342fe16cd51f047c69062f9594c608420fa324ee1b1ac44d80d2470cb9",
+      "state_rank45.h5": "5e0a8cdc6781780e254407e78bfb5b997808168c7d2456ac2dce9cdb984b2691",
+      "state_rank46.h5": "68314ab4335085d59aa3d36970b1bb97acee208561f889489bab075b28b55196",
+      "state_rank47.h5": "e1b1ed252bfe9258aeac1573bf9596bd33940933c2581eac23a3db9acef362fb",
+      "state_rank48.h5": "137bcad7aa4b87f70f463c68f492a503430c9841d475960e6fcf6b2b25f9d116",
+      "state_rank49.h5": "8953f681819ee6e39face09a13d56e256b4bb44d2848de51fb7bf0691e4e89e1",
+      "state_rank50.h5": "a6f364f40f2250b5a1367268bf9510ca5b9f33b01a961b4c847dc793ca80e1e0",
+      "state_rank51.h5": "2e1fb6db5818697c003a6fb033688428a8d6148b80eb2593441228b46dbd123e",
+      "state_rank52.h5": "a65f118b2a9004f11740accd48fd0fdda6b3001b7266438975f3b295ea66a171",
+      "state_rank53.h5": "36de4af65de7cad00e8723008dfbd528bfc6658d006266ec4ab284b0f189ca5f",
+      "state_rank54.h5": "9c5e67125bd79f6491b55cbff865d81b8edfba56fe2b92e45f57cd9359076c50",
+      "state_rank55.h5": "1be96e5c6cfa4ea497e75c4dea45ed375e2552a6c12cc6a8005ad0995275c83b",
+      "state_rank56.h5": "cc078d43b24a64dc9a07179a41c7f29205d5d07ee0824556a5a56553a97c462a",
+      "state_rank57.h5": "e70c7d4f6837b7ee5b2072274952b8e6032e68df6dc3e919f9b52a96e2532d62",
+      "state_rank58.h5": "edf5229add901111d0055331531515e4b360cff3f2d978c74e7e1209713214ac",
+      "state_rank59.h5": "4d441f491abaf3d05ad9cf10b63d9df049c0a10a132a5295c10d8a63933faf23",
+      "state_rank60.h5": "c7ed75d96fc9041c728220799beb8cfdd64d47df1bc3e3151a7d1143a8866afc",
+      "state_rank61.h5": "2440b8f22c3fc37b5a4fdfc854aed74f940eff41bf0aab7f7d709563502b0d48",
+      "state_rank62.h5": "1659791e7a760e739328b488b17e5a789dc978de5e0e201edd89a1fee5ad7ecf",
+      "state_rank63.h5": "7ec68c2057c06516c9f528f96bf04eaac49cb58da8f9fbdc24052726b8c36134"
+    }
+  },
+  "reference": {
+    "job": "588",
+    "sha256": "2cd7b1257f15b9037f63c69c3b0d46fc61fc0225bd9bd70324d8879d6e64174e",
+    "qualifier_job": "593",
+    "qualifier_sha256": "8a02b8359bb4412c9ba91b2f92432768745670433bdd43e5355ac23a656d3add"
+  },
+  "physical": {
+    "physical_gates": {
+      "circuit": 2.9778502051908996e-10,
+      "inlet": 3.552713678800501e-09,
+      "mass": 3.0921872928857397e-06,
+      "interface": 0,
+      "outlet": 4.0250913713180125e-10,
+      "pressure": 2.533262488668697e-10,
+      "area": 2.1276099030068908e-10
+    },
+    "checked_history_columns": 49,
+    "checked_pressure_faces": {
+      "stage_area": 0,
+      "stage_mean_pressure": 8.414646757159971e-11,
+      "stage_mean_normal_traction": 8.418776786811577e-11,
+      "stage_outward_flow": 1.0116220368176516e-18,
+      "stage_prescribed_pressure": 8.572254017735759e-11,
+      "stage_pressure_power": 7.50375900060744e-18,
+      "endpoint_area": 0,
+      "endpoint_mean_pressure": 1.1372591757208284e-10,
+      "endpoint_mean_normal_traction": 1.137858696154126e-10,
+      "endpoint_outward_flow": 1.3604474098537136e-18,
+      "endpoint_prescribed_pressure": 1.1250378406657546e-10,
+      "endpoint_pressure_power": 1.3100052743557399e-17
+    },
+    "full_field_differences": [
+      {
+        "step": 4,
+        "fluid/velocity": {
+          "nodes": 113825,
+          "rms": 1.4225591352420387e-13,
+          "maximum": 5.31183176044544e-12,
+          "limit": 6.366197723675812e-06
+        },
+        "fluid/pressure": {
+          "nodes": 113825,
+          "rms": 1.9085511518876032e-10,
+          "maximum": 6.054561296764405e-10,
+          "limit": 0.16
+        },
+        "fluid/mesh_displacement": {
+          "nodes": 113825,
+          "rms": 2.1730295992313247e-15,
+          "maximum": 1.61058174582738e-14,
+          "limit": 2.0300000000000006e-08
+        },
+        "fluid/mesh_velocity": {
+          "nodes": 113825,
+          "rms": 1.9373885641970693e-12,
+          "maximum": 1.5496314907019817e-11,
+          "limit": 1.2754866173574564e-07
+        },
+        "fluid/fluid_algorithmic_acceleration": {
+          "nodes": 113825,
+          "rms": 8.142512627227563e-12,
+          "maximum": 8.564584246557932e-11,
+          "limit": 3.999999999999999e-05
+        },
+        "fluid/mesh_algorithmic_acceleration": {
+          "nodes": 113825,
+          "rms": 2.0032277274709884e-10,
+          "maximum": 1.625026300070056e-09,
+          "limit": 8.014118773684561e-07
+        },
+        "fluid/coordinates": {
+          "nodes": 113825,
+          "rms": 2.173045612172517e-15,
+          "maximum": 1.6112142011965533e-14,
+          "limit": 2.0300000000000006e-08
+        },
+        "solid/velocity": {
+          "nodes": 63945,
+          "rms": 5.835632116741571e-15,
+          "maximum": 1.1065460008661477e-14,
+          "limit": 1.2754866173574564e-07
+        },
+        "solid/displacement": {
+          "nodes": 63945,
+          "rms": 2.910271292497576e-17,
+          "maximum": 4.674732408101239e-17,
+          "limit": 2.0300000000000006e-08
+        },
+        "solid/algorithmic_acceleration": {
+          "nodes": 63945,
+          "rms": 3.170913165892955e-13,
+          "maximum": 6.412275996644587e-13,
+          "limit": 8.014118773684561e-07
+        },
+        "solid/coordinates": {
+          "nodes": 63945,
+          "rms": 2.9311638129684284e-17,
+          "maximum": 4.798008062363347e-17,
+          "limit": 2.0300000000000006e-08
+        }
+      },
+      {
+        "step": 8,
+        "fluid/velocity": {
+          "nodes": 113825,
+          "rms": 2.959717947425156e-13,
+          "maximum": 9.247578658708191e-12,
+          "limit": 6.366197723675812e-06
+        },
+        "fluid/pressure": {
+          "nodes": 113825,
+          "rms": 3.575728367303548e-11,
+          "maximum": 1.2465228849123378e-10,
+          "limit": 0.16
+        },
+        "fluid/mesh_displacement": {
+          "nodes": 113825,
+          "rms": 2.769067438606132e-15,
+          "maximum": 1.970185005530203e-14,
+          "limit": 2.0300000000000006e-08
+        },
+        "fluid/mesh_velocity": {
+          "nodes": 113825,
+          "rms": 4.838977646591139e-13,
+          "maximum": 3.797679032710751e-12,
+          "limit": 1.2754866173574564e-07
+        },
+        "fluid/fluid_algorithmic_acceleration": {
+          "nodes": 113825,
+          "rms": 2.514564722116436e-12,
+          "maximum": 4.9025435046402725e-11,
+          "limit": 3.999999999999999e-05
+        },
+        "fluid/mesh_algorithmic_acceleration": {
+          "nodes": 113825,
+          "rms": 6.437223191776898e-11,
+          "maximum": 5.024038518222698e-10,
+          "limit": 8.014118773684561e-07
+        },
+        "fluid/coordinates": {
+          "nodes": 113825,
+          "rms": 2.7690856596004875e-15,
+          "maximum": 1.9699612357654563e-14,
+          "limit": 2.0300000000000006e-08
+        },
+        "solid/velocity": {
+          "nodes": 63945,
+          "rms": 2.3064937464018988e-15,
+          "maximum": 3.26672895844366e-15,
+          "limit": 1.2754866173574564e-07
+        },
+        "solid/displacement": {
+          "nodes": 63945,
+          "rms": 7.454197174647216e-18,
+          "maximum": 1.2140467398089578e-17,
+          "limit": 2.0300000000000006e-08
+        },
+        "solid/algorithmic_acceleration": {
+          "nodes": 63945,
+          "rms": 2.6666703401196906e-13,
+          "maximum": 3.9580654880317596e-13,
+          "limit": 8.014118773684561e-07
+        },
+        "solid/coordinates": {
+          "nodes": 63945,
+          "rms": 8.221531274134002e-18,
+          "maximum": 1.7413515519220043e-17,
+          "limit": 2.0300000000000006e-08
+        }
+      },
+      {
+        "step": 12,
+        "fluid/velocity": {
+          "nodes": 113825,
+          "rms": 1.9883912571746752e-13,
+          "maximum": 5.493823386666652e-12,
+          "limit": 6.366197723675812e-06
+        },
+        "fluid/pressure": {
+          "nodes": 113825,
+          "rms": 3.781111200122609e-11,
+          "maximum": 7.111644606538903e-11,
+          "limit": 0.16
+        },
+        "fluid/mesh_displacement": {
+          "nodes": 113825,
+          "rms": 6.656169038391847e-16,
+          "maximum": 7.526166629721028e-15,
+          "limit": 2.0300000000000006e-08
+        },
+        "fluid/mesh_velocity": {
+          "nodes": 113825,
+          "rms": 1.38762784247698e-13,
+          "maximum": 9.984957332236327e-13,
+          "limit": 1.2754866173574564e-07
+        },
+        "fluid/fluid_algorithmic_acceleration": {
+          "nodes": 113825,
+          "rms": 2.566624268552694e-12,
+          "maximum": 6.612273128146396e-11,
+          "limit": 3.999999999999999e-05
+        },
+        "fluid/mesh_algorithmic_acceleration": {
+          "nodes": 113825,
+          "rms": 1.2974469385179385e-11,
+          "maximum": 9.932191547218186e-11,
+          "limit": 8.014118773684561e-07
+        },
+        "fluid/coordinates": {
+          "nodes": 113825,
+          "rms": 6.656267718955779e-16,
+          "maximum": 7.537787990515062e-15,
+          "limit": 2.0300000000000006e-08
+        },
+        "solid/velocity": {
+          "nodes": 63945,
+          "rms": 3.947921981386351e-16,
+          "maximum": 7.356793114677863e-16,
+          "limit": 1.2754866173574564e-07
+        },
+        "solid/displacement": {
+          "nodes": 63945,
+          "rms": 8.21416327126719e-18,
+          "maximum": 9.710646855505551e-18,
+          "limit": 2.0300000000000006e-08
+        },
+        "solid/algorithmic_acceleration": {
+          "nodes": 63945,
+          "rms": 7.055596089805181e-14,
+          "maximum": 9.727800906456695e-14,
+          "limit": 8.014118773684561e-07
+        },
+        "solid/coordinates": {
+          "nodes": 63945,
+          "rms": 9.39298871507346e-18,
+          "maximum": 1.6930225707429498e-17,
+          "limit": 2.0300000000000006e-08
+        }
+      },
+      {
+        "step": 16,
+        "fluid/velocity": {
+          "nodes": 113825,
+          "rms": 1.9375016950818245e-13,
+          "maximum": 5.518308001688123e-12,
+          "limit": 6.366197723675812e-06
+        },
+        "fluid/pressure": {
+          "nodes": 113825,
+          "rms": 1.2239741336743206e-10,
+          "maximum": 2.7498003873915877e-10,
+          "limit": 0.16
+        },
+        "fluid/mesh_displacement": {
+          "nodes": 113825,
+          "rms": 3.983118308911992e-15,
+          "maximum": 2.851900211085648e-14,
+          "limit": 2.0300000000000006e-08
+        },
+        "fluid/mesh_velocity": {
+          "nodes": 113825,
+          "rms": 7.10983109741132e-14,
+          "maximum": 5.614412951792194e-13,
+          "limit": 1.2754866173574564e-07
+        },
+        "fluid/fluid_algorithmic_acceleration": {
+          "nodes": 113825,
+          "rms": 4.263910474337532e-12,
+          "maximum": 8.506221131847315e-11,
+          "limit": 3.999999999999999e-05
+        },
+        "fluid/mesh_algorithmic_acceleration": {
+          "nodes": 113825,
+          "rms": 8.32753838213735e-12,
+          "maximum": 6.024299326072439e-11,
+          "limit": 8.014118773684561e-07
+        },
+        "fluid/coordinates": {
+          "nodes": 113825,
+          "rms": 3.983133388358423e-15,
+          "maximum": 2.851887890346094e-14,
+          "limit": 2.0300000000000006e-08
+        },
+        "solid/velocity": {
+          "nodes": 63945,
+          "rms": 5.98363145301801e-15,
+          "maximum": 1.0270850272688438e-14,
+          "limit": 1.2754866173574564e-07
+        },
+        "solid/displacement": {
+          "nodes": 63945,
+          "rms": 1.6642067979283535e-17,
+          "maximum": 2.878260976736639e-17,
+          "limit": 2.0300000000000006e-08
+        },
+        "solid/algorithmic_acceleration": {
+          "nodes": 63945,
+          "rms": 5.204630450080804e-13,
+          "maximum": 8.72045123387763e-13,
+          "limit": 8.014118773684561e-07
+        },
+        "solid/coordinates": {
+          "nodes": 63945,
+          "rms": 1.7183289573713528e-17,
+          "maximum": 3.0345267417838767e-17,
+          "limit": 2.0300000000000006e-08
+        }
+      },
+      {
+        "step": 20,
+        "fluid/velocity": {
+          "nodes": 113825,
+          "rms": 4.354611031930906e-13,
+          "maximum": 1.1018556036498725e-11,
+          "limit": 6.366197723675812e-06
+        },
+        "fluid/pressure": {
+          "nodes": 113825,
+          "rms": 8.207620387704919e-11,
+          "maximum": 3.6668579284082625e-10,
+          "limit": 0.16
+        },
+        "fluid/mesh_displacement": {
+          "nodes": 113825,
+          "rms": 4.09195892693403e-15,
+          "maximum": 2.7401011313222372e-14,
+          "limit": 2.0300000000000006e-08
+        },
+        "fluid/mesh_velocity": {
+          "nodes": 113825,
+          "rms": 3.542474028555587e-14,
+          "maximum": 2.7583695267100025e-13,
+          "limit": 1.2754866173574564e-07
+        },
+        "fluid/fluid_algorithmic_acceleration": {
+          "nodes": 113825,
+          "rms": 4.631947574692772e-12,
+          "maximum": 1.573110046820003e-10,
+          "limit": 3.999999999999999e-05
+        },
+        "fluid/mesh_algorithmic_acceleration": {
+          "nodes": 113825,
+          "rms": 3.3173841633078256e-12,
+          "maximum": 2.5882047756986254e-11,
+          "limit": 8.014118773684561e-07
+        },
+        "fluid/coordinates": {
+          "nodes": 113825,
+          "rms": 4.091954449112597e-15,
+          "maximum": 2.7402538868147497e-14,
+          "limit": 2.0300000000000006e-08
+        },
+        "solid/velocity": {
+          "nodes": 63945,
+          "rms": 1.7035464720480337e-15,
+          "maximum": 2.3911268589830952e-15,
+          "limit": 1.2754866173574564e-07
+        },
+        "solid/displacement": {
+          "nodes": 63945,
+          "rms": 1.3307052827988338e-17,
+          "maximum": 2.7401364755160806e-17,
+          "limit": 2.0300000000000006e-08
+        },
+        "solid/algorithmic_acceleration": {
+          "nodes": 63945,
+          "rms": 1.5338880079457602e-13,
+          "maximum": 2.7788846903322663e-13,
+          "limit": 8.014118773684561e-07
+        },
+        "solid/coordinates": {
+          "nodes": 63945,
+          "rms": 1.3775228942511216e-17,
+          "maximum": 2.872787973076523e-17,
+          "limit": 2.0300000000000006e-08
+        }
+      }
+    ],
+    "outputs_budget_sha256": "7c6c6d992d30d26d5a02defc0a667cf40ea46fb9b32174c074f60185171549b4"
+  },
+  "final_identity": null
+}

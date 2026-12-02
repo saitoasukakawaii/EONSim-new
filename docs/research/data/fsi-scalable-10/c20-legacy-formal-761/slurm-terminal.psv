@@ -1,0 +1,4 @@
+JobID|JobName|State|ExitCode|Elapsed|AllocCPUS|NodeList
+760|c409-20-restart-retry|COMPLETED|0:0|00:44:22|128|node01
+761|legacy-c20-paired|COMPLETED|0:0|01:18:27|128|node01
+763|legacy-c20-raw-review|COMPLETED|0:0|00:26:14|128|node01

@@ -1,0 +1,66 @@
+{
+  "coarse_rows": [
+    1163
+  ],
+  "child_ranks": 1,
+  "structure_near_modes": 6,
+  "structure_rows": 22995,
+  "factor": "mumps",
+  "mumps_max_allocation_mb": 515,
+  "mumps_reported_allocations_mb": [
+    515,
+    515,
+    515,
+    515,
+    515,
+    515,
+    515,
+    515
+  ],
+  "step_trees": [
+    {
+      "step": 1,
+      "telescope": {
+        "observed_ranks": 64,
+        "operator_rows": 1163
+      },
+      "lu": {
+        "observed_ranks": 1,
+        "operator_rows": 1163
+      }
+    },
+    {
+      "step": 2,
+      "telescope": {
+        "observed_ranks": 64,
+        "operator_rows": 1163
+      },
+      "lu": {
+        "observed_ranks": 1,
+        "operator_rows": 1163
+      }
+    },
+    {
+      "step": 3,
+      "telescope": {
+        "observed_ranks": 64,
+        "operator_rows": 1163
+      },
+      "lu": {
+        "observed_ranks": 1,
+        "operator_rows": 1163
+      }
+    },
+    {
+      "step": 4,
+      "telescope": {
+        "observed_ranks": 64,
+        "operator_rows": 1163
+      },
+      "lu": {
+        "observed_ranks": 1,
+        "operator_rows": 1163
+      }
+    }
+  ]
+}

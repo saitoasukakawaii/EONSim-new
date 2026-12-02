@@ -1,0 +1,73 @@
+{
+  "job": "722",
+  "release_job": "719",
+  "source": "1304419f35ae7e60286daea567f578ffd2c1879e",
+  "tree": "5149550b15d36df764b841a1e9edbff80b393034",
+  "requested": [
+    "B416",
+    "C409"
+  ],
+  "cases": [
+    {
+      "case": "B416",
+      "accepted": true,
+      "errors": [],
+      "driver_exit": 0,
+      "ranks": 32,
+      "observed_mpi_bindings": 32,
+      "candidate_capture": "complete",
+      "capture_failure": null,
+      "historical_argv_match": true,
+      "structure_modes": [
+        6
+      ],
+      "structure_relative": 0.0007949873105920118,
+      "structure_limit": 0.001,
+      "rejected_original_solid": [],
+      "outer_passed": true,
+      "fp64_norm": 5.240428911613109e-15,
+      "wide_norm": 5.240424932968948e-15,
+      "outer_limit": 5.526520927990509e-15,
+      "iterations": 135,
+      "reason": 2,
+      "independent_equations_pass": true,
+      "solver_seconds": 5.288416178897023,
+      "driver_seconds": 7.53331044036895,
+      "solver_rss_bytes": 2127376384,
+      "full_arm_rss_bytes": 2244829184,
+      "minimum_headroom_bytes": 253324972032,
+      "minimum_disk_bytes": 117477310464
+    },
+    {
+      "case": "C409",
+      "accepted": true,
+      "errors": [],
+      "driver_exit": 0,
+      "ranks": 64,
+      "observed_mpi_bindings": 64,
+      "candidate_capture": "complete",
+      "capture_failure": null,
+      "historical_argv_match": true,
+      "structure_modes": [
+        6
+      ],
+      "structure_relative": 0.0008456879181137449,
+      "structure_limit": 0.001,
+      "rejected_original_solid": [],
+      "outer_passed": true,
+      "fp64_norm": 1.8645948506816304e-15,
+      "wide_norm": 1.8645770372663656e-15,
+      "outer_limit": 1.9084936833830605e-15,
+      "iterations": 371,
+      "reason": 2,
+      "independent_equations_pass": true,
+      "solver_seconds": 62.69750173110515,
+      "driver_seconds": 72.10650635603815,
+      "solver_rss_bytes": 15254380544,
+      "full_arm_rss_bytes": 15465086976,
+      "minimum_headroom_bytes": 240366952448,
+      "minimum_disk_bytes": 116634701824
+    }
+  ],
+  "disposition": "passed"
+}

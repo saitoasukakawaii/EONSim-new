@@ -238,8 +238,8 @@ struct FsiLevelSmoother {
         const PetscInt local[]={static_cast<PetscInt>(u.size()),static_cast<PetscInt>(p.size())};
         PetscInt totals[2]{};
         EONSIM_PETSC(MPI_Allreduce(local,totals,2,MPIU_INT,MPI_SUM,comm));
-        common_check(comm,totals[0]>0&&totals[1]>0,
-                     "Braess-Sarazin needs active pressure and primal rows with preserved quantity tags");
+        if(totals[0]<=0||totals[1]<=0)
+            throw std::runtime_error("FSI level smoother: Braess-Sarazin needs active pressure and primal rows with preserved quantity tags");
         stats.primal_rows=local[0];stats.pressure_rows=local[1];
         braess_identity_lift=totals[0]+totals[1]!=global;
         EONSIM_PETSC(ISCreateGeneral(comm,local[0],u.data(),PETSC_COPY_VALUES,primal_is.put()));

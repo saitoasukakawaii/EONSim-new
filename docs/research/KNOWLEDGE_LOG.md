@@ -1,5 +1,15 @@
 # EONSim Knowledge Log
 
+2026-12-02，B416 与 C409 在固定物理网格、相同四步资格下呈现不同的单节点性能边界。B416 的 32 与 64 rank 启动 wall 时间接近，128 rank 提高了 scatter 等待和 PC 累计时间。C409 在四档中继续受益至 128 rank。跨分区 RHS 需以物理自由行进行重排，保留 RCR 独立行并以每个实际 RHS 计算其残量门槛。[时间与原方程收据](../development/FSI_SCALABLE_10_PERFORMANCE.md)
+
+2026-12-02，比较粗层通信机制的局部收益与比较两条整配置的端到端时间，需要从两种对照各自读取结论。同一 128×1 的直接比较中，整体耦合 MG 与 legacy 的中位总耗时为 817.33 s 与 307.22 s。两臂通过同一独立原式和全场验收。[同分配测量及原件](../development/FSI_SCALABLE_10_PERFORMANCE.md)
+
+2026-12-02，固定 C409 网格的两条等资源证据回答不同问题。整体耦合 MG 在同一 128×1 构建和分区验证 64→1 粗层通信域的中位收益 38.5312%。legacy 的 64×2 未缩域与 128×1 实测缩域子 LU 加 restart 180 取得 30.5401% 累计收益，同时增加进程树峰值 RSS。两组分别用两次预热、AB/BA/AB 及独立直接法资格，配对统计以各自配置为分母。[正式性能和复查入口](../development/FSI_SCALABLE_10_PERFORMANCE.md)
+
+2026-12-02，C409 粗层观察已有 64 核完整非线性窗和 128 核正式配对证据。Telescope 目标行数作用于整体粗层，结构 GAMG 保留独立职责。正式样本的实测值和阶段草稿均使用固定原式门槛。[阶段性能](../development/FSI_SCALABLE_10_PERFORMANCE.md) · [待审草稿](../../website/drafts/c409-coupled-coarse-communicator.md)
+
+2026-12-01，C409 整体粗层通信域的知识草稿记录 1,190 行终层的 Telescope 整除布局、原始 FP64 真残量、GAMG 与耦合终层的不同作用域以及同一冻结方程的 PETSc 实测。单 rank 与两 rank 观察扩展到 C409 四步物理筛选。[知识草稿](../../website/drafts/c409-coupled-coarse-communicator.md) · [性能收据](../development/FSI_SCALABLE_10_PERFORMANCE.md)
+
 2026-12-01，FSI-SCALABLE-09 草稿解释 ragged 结构主块的刚体候选、原始物理残量门槛和 MPI 局部子解失败传播。源码由 689/691 定向验证，真实冻结作业 690 与原物理轨迹 692 分别记录。完整 C409 通过 64-rank 验收。698 的 B416 同分配粗层三对样本验证 12.8866% 中位耗时降幅。700 验证单 rank 粗层 MUMPS 的三组同分配配对中位降幅 22.2550%，保留同一原方程与 SuperLU_DIST 物理验收标准。[知识草稿](../../website/drafts/fsi-structural-near-space-qualification.md) · [B416 证据](../development/FSI_SCALABLE_09_B416_AB_REPORT.md)
 
 2026-11-30，B416 对结构子方程的预声明容差 1e−3 有首外层成功、后续不同右端失败的实测对照。记录真实子残量、端口阶段与最终完整原式，才能区分单次内部校正与外层资格。[同构建双臂证据](../development/FSI_SCALABLE_08.md#687-在-b416-停止迭代候选)

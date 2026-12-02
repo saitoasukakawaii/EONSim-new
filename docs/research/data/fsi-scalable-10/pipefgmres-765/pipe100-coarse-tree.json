@@ -1,0 +1,39 @@
+{
+  "configured": [
+    {
+      "prefix": "rcr_bulk_",
+      "levels": "7",
+      "coarse_processes": "2",
+      "single_precision": "0",
+      "refreshes": "1",
+      "hierarchy_rebuilds": "1",
+      "smoother": "braess_sarazin",
+      "field_scaling": "0",
+      "fsi_candidates": "0",
+      "native_fp32": "0",
+      "cycle": "v",
+      "max_coarse_ratio": "1",
+      "weak_coarsening_stop_rows": "0",
+      "weak_coarsening_proposed_rows": "0",
+      "pressure_supremizers": "0",
+      "saddle_point": "1",
+      "divergence_preserving": "0",
+      "divergence_commuting": "0",
+      "distributed_aggregation": "0",
+      "adaptive_hierarchy": "0",
+      "reuse_hierarchy": "0",
+      "matrix_free_fine": "0",
+      "communication_avoiding": "0",
+      "operator_complexity": "1.8635427398409663",
+      "interpolation_complexity": "0.13846309236284668",
+      "complexity_stop_rows": "0",
+      "transfer_setup_generation": "1",
+      "pressure_image_modes": "2",
+      "coarse_rows_per_rank": "1024",
+      "coarsest_rows": "1190"
+    }
+  ],
+  "telescope_parent_ranks": 64,
+  "actual_active_coupled_ranks": 2,
+  "telescope_reduction_factor": 32
+}

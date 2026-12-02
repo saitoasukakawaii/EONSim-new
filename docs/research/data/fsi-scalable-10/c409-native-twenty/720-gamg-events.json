@@ -1,0 +1,134 @@
+{
+  "job": 720,
+  "original_csv_sha256": "5a36e052530cfcbba21ed7fa2387ee890d5f3dcfb968f9817226581403b17837",
+  "description": "PETSc inclusive per-event maxima. Different events can share elapsed time.",
+  "events": {
+    "FSI_L0_SolidApply": {
+      "max_rank_seconds": 561.433,
+      "rank_at_maximum": 1,
+      "calls_on_maximum_rank": 9099,
+      "counts_among_active_ranks": [
+        9099
+      ],
+      "active_ranks": 64
+    },
+    "FSI_L0_SolidExtract": {
+      "max_rank_seconds": 0.00623937,
+      "rank_at_maximum": 61,
+      "calls_on_maximum_rank": 1,
+      "counts_among_active_ranks": [
+        1
+      ],
+      "active_ranks": 64
+    },
+    "FSI_L0_SolidSetup": {
+      "max_rank_seconds": 2.82938,
+      "rank_at_maximum": 10,
+      "calls_on_maximum_rank": 40,
+      "counts_among_active_ranks": [
+        40
+      ],
+      "active_ranks": 64
+    },
+    "FSI_L6_Coarse": {
+      "max_rank_seconds": 297.792,
+      "rank_at_maximum": 0,
+      "calls_on_maximum_rank": 9099,
+      "counts_among_active_ranks": [
+        9099
+      ],
+      "active_ranks": 64
+    },
+    "PCGAMG Gal l00": {
+      "max_rank_seconds": 1.44251,
+      "rank_at_maximum": 25,
+      "calls_on_maximum_rank": 40,
+      "counts_among_active_ranks": [
+        40
+      ],
+      "active_ranks": 64
+    },
+    "PCGAMG Gal l01": {
+      "max_rank_seconds": 0.843951,
+      "rank_at_maximum": 24,
+      "calls_on_maximum_rank": 40,
+      "counts_among_active_ranks": [
+        40
+      ],
+      "active_ranks": 64
+    },
+    "PCGAMG Gal l02": {
+      "max_rank_seconds": 0.25912,
+      "rank_at_maximum": 11,
+      "calls_on_maximum_rank": 40,
+      "counts_among_active_ranks": [
+        40
+      ],
+      "active_ranks": 64
+    },
+    "PCGAMG Gal l03": {
+      "max_rank_seconds": 0.111608,
+      "rank_at_maximum": 3,
+      "calls_on_maximum_rank": 40,
+      "counts_among_active_ranks": [
+        40
+      ],
+      "active_ranks": 64
+    },
+    "PCGAMG Opt l00": {
+      "max_rank_seconds": 0.0105591,
+      "rank_at_maximum": 46,
+      "calls_on_maximum_rank": 1,
+      "counts_among_active_ranks": [
+        1
+      ],
+      "active_ranks": 64
+    },
+    "PCGAMG Opt l01": {
+      "max_rank_seconds": 0.0140852,
+      "rank_at_maximum": 61,
+      "calls_on_maximum_rank": 1,
+      "counts_among_active_ranks": [
+        1
+      ],
+      "active_ranks": 64
+    },
+    "PCGAMG Opt l02": {
+      "max_rank_seconds": 0.00101361,
+      "rank_at_maximum": 41,
+      "calls_on_maximum_rank": 1,
+      "counts_among_active_ranks": [
+        1
+      ],
+      "active_ranks": 64
+    },
+    "PCGAMG Opt l03": {
+      "max_rank_seconds": 0.000310202,
+      "rank_at_maximum": 47,
+      "calls_on_maximum_rank": 1,
+      "counts_among_active_ranks": [
+        1
+      ],
+      "active_ranks": 64
+    },
+    "PCGAMG Squ l00": {
+      "max_rank_seconds": 0.145069,
+      "rank_at_maximum": 55,
+      "calls_on_maximum_rank": 1,
+      "counts_among_active_ranks": [
+        1
+      ],
+      "active_ranks": 64
+    },
+    "VecScatterEnd": {
+      "max_rank_seconds": 723.684,
+      "rank_at_maximum": 7,
+      "calls_on_maximum_rank": 7601884,
+      "counts_among_active_ranks": [
+        7601884,
+        15047385
+      ],
+      "active_ranks": 64
+    }
+  }
+}

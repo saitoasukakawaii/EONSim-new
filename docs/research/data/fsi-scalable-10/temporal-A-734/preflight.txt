@@ -1,0 +1,45 @@
+{
+  "binary": {
+    "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/build-release-code/eonsim",
+    "sha256": "3d8afa27561bbb051e720d1866ce118938b01e655ac0c579e24ce18d57e7d5ce"
+  },
+  "archived_input": {
+    "path": "/home/shuoxing/workspace/fsi-scalable-05-runs/A20-lu/window.json",
+    "sha256": "dd1cfbefc2ae53252ff64ec8cd67fd1f15a4f23edb3f3873846359f8819e2f55"
+  },
+  "partition": {
+    "path": "/home/shuoxing/workspace/fsi-scalable-03-runs/A4-432/partition",
+    "hashes": {
+      "manifest.yaml": "d5b10168a8bc067e5a5035c24fa4dcad71cd630db2918a6bab78681715ce0665",
+      "rank_0.h5": "66665d12e79285db2e5fe55350fd994b340e1df94555c3aaeca6c5ffa1fbf21c",
+      "rank_1.h5": "456ea7cb9943de99d5efad1d0299a2a24d460f4e4b7d1c041206bb4396993fea",
+      "rank_2.h5": "453e110826faa5a02ec315d59117e882ae69616b0495a676c2638e28f161a4f9",
+      "rank_3.h5": "7a976643ae606fe38677b0b9b385646c00adae7bc161187cda05f2676571bfa1"
+    }
+  },
+  "requested_levels": [
+    {
+      "dt": 0.03125,
+      "cycles": 7,
+      "steps": 224,
+      "output_every": 4,
+      "wall_s": 240
+    },
+    {
+      "dt": 0.015625,
+      "cycles": 7,
+      "steps": 448,
+      "output_every": 8,
+      "wall_s": 360
+    },
+    {
+      "dt": 0.0078125,
+      "cycles": 7,
+      "steps": 896,
+      "output_every": 16,
+      "wall_s": 660
+    }
+  ]
+}
+/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/orterun --map-by core --bind-to core --report-bindings -n 4 /home/shuoxing/workspace/fsi-scalable-10-runs/build-release-code/eonsim -case case.json -partition /home/shuoxing/workspace/fsi-scalable-03-runs/A4-432/partition -ksp_gmres_restart 100 -pc_plan_report -ksp_gmres_modifiedgramschmidt -pc_plan_rcr_ports true -rcr_port_report -pc_recipe monolithic_mg -rcr_bulk_monolithic_mg_coarse_limit 48 -rcr_bulk_monolithic_mg_coarse_processes 1 -rcr_bulk_monolithic_mg_saddle_point true -rcr_bulk_monolithic_mg_energy_steps 0 -rcr_bulk_monolithic_mg_pressure_image_modes 2 -rcr_bulk_monolithic_mg_coarse_rows_per_rank 0 -rcr_bulk_monolithic_mg_smoother braess_sarazin -rcr_bulk_ksp_converged_reason -rcr_bulk_monolithic_mg_coarse_ksp_converged_reason -ksp_max_it 500 -ksp_monitor -ksp_converged_reason -rcr_bulk_monolithic_mg_solid_block_return true -rcr_bulk_monolithic_mg_solid_iterative true -rcr_bulk_monolithic_mg_solid_near_nullspace true -rcr_bulk_monolithic_mg_solid_rtol 0.001 -skip_petscrc -options_view -linear_protocol_hash 59b169d5707a70285981a6f3f727616aca0974f8f9b23cdaa497935c734f26e8 -linear_report -solver_report -linear_componentwise_error true -ksp_type fgmres -ksp_norm_type unpreconditioned -ksp_pc_side right -ksp_rtol 1e-06 -ksp_atol 1e-23 -nonlinear_true_residual true -nonlinear_inexact_newton false -snes_monitor -snes_linesearch_monitor -fsi_threads 1 -rcr_bulk_monolithic_mg_profile_levels true -log_view :petsc-events.csv:ascii_csv -ksp_view -options_left true -rcr_bulk_monolithic_mg_coarse_telescope_pc_factor_mat_solver_type mumps -rcr_bulk_monolithic_mg_coarse_telescope_mat_mumps_icntl_23 1024
+/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/orterun --map-by core --bind-to core --report-bindings -n 4 /home/shuoxing/workspace/fsi-scalable-10-runs/build-release-code/eonsim -case case.json -partition /home/shuoxing/workspace/fsi-scalable-03-runs/A4-432/partition -fsi_threads 1 -skip_petscrc -options_view -linear_protocol_hash 96a405ec296bdba3374ddaae7a5b81a20a39be8e376727919285cc0c96399566 -linear_report -solver_report -linear_componentwise_error true -ksp_type preonly -pc_type lu -pc_factor_mat_solver_type superlu_dist -linear_lu_refinement_steps 5 -linear_lu_refinement_rtol 1e-08 -linear_lu_refinement_atol 1e-23 -snes_monitor -snes_linesearch_monitor

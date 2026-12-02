@@ -1,0 +1,18 @@
+Traceback (most recent call last):
+  File "/home/shuoxing/workspace/fsi-scalable-10-runs/c409-pipe-rankfile-slots-retry-762-20261202T013314Z-2uDWhP/run-764-zPYovm/rankfile_gate.py", line 38, in <module>
+    sys.exit(main())
+  File "/home/shuoxing/workspace/fsi-scalable-10-runs/c409-pipe-rankfile-slots-retry-762-20261202T013314Z-2uDWhP/run-764-zPYovm/rankfile_gate.py", line 25, in main
+    spec.loader.exec_module(gate)
+  File "<frozen importlib._bootstrap_external>", line 883, in exec_module
+  File "<frozen importlib._bootstrap>", line 241, in _call_with_frames_removed
+  File "/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/docs/research/data/fsi-scalable-08/frozen_gate.py", line 15, in <module>
+    from solid_equation import failed_return, first_return, verified
+ModuleNotFoundError: No module named 'solid_equation'
+Traceback (most recent call last):
+  File "/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/docs/research/data/fsi-scalable-08/block_replay.py", line 102, in <module>
+    main()
+  File "/home/shuoxing/workspace/fsi-scalable-08-runs/analysis-d5fdcb6/docs/research/data/fsi-scalable-08/block_replay.py", line 95, in main
+    gate.check_returncode()
+  File "/home/shuoxing/miniforge/envs/moose/lib/python3.10/subprocess.py", line 457, in check_returncode
+    raise CalledProcessError(self.returncode, self.args, self.stdout,
+subprocess.CalledProcessError: Command '['/home/shuoxing/miniforge/envs/moose/bin/python', '-B', '/home/shuoxing/workspace/fsi-scalable-10-runs/c409-pipe-rankfile-slots-retry-762-20261202T013314Z-2uDWhP/run-764-zPYovm/rankfile_gate.py', '/home/shuoxing/workspace/fsi-scalable-10-runs/c409-pipe-rankfile-slots-retry-762-20261202T013314Z-2uDWhP/run-764-zPYovm/restart100/capture.json', '--solver', 'gmres_gamg', '--build-receipt', '/home/shuoxing/fsi09-pr89-20261201-WSIDOkfv/C409-693/pinned-build/build-receipt.json', '--solid-rtol', '0.001', '--solid-near-nullspace']' returned non-zero exit status 1.

@@ -1,0 +1,91 @@
+{
+  "job": "765",
+  "requested": [
+    [
+      "restart100",
+      2
+    ],
+    [
+      "pipe100",
+      2
+    ]
+  ],
+  "arms": [
+    {
+      "arm": "restart100",
+      "target_coupled_ranks": 2,
+      "accepted": true,
+      "restart": 100,
+      "driver_exit": 0,
+      "actual_coupled_ranks": 2,
+      "structure_modes": [
+        6
+      ],
+      "structure_relative": 0.0008456879154500232,
+      "rejected_original_solid": [],
+      "original_outer_passed": true,
+      "original_gate_eligible": true,
+      "fp64_norm": 1.8645954599597397e-15,
+      "wide_norm": 1.864577214535706e-15,
+      "limit": 1.9084936833830605e-15,
+      "iterations": 371,
+      "reason": 2,
+      "solve_seconds": 57.607084449380636,
+      "driver_seconds": 69.10958289261907,
+      "solver_tree_rss_bytes": 13967470592,
+      "largest_solver_process_rss_bytes": 356118528,
+      "full_arm_rss_bytes": 14207598592,
+      "minimum_headroom_bytes": 241459802112,
+      "minimum_disk_bytes": 72544931840,
+      "minimum_node1_free_bytes": 26142949376,
+      "minimum_node1_free_plus_clean_inactive_bytes": 47481360384,
+      "binding_count": 64,
+      "errors": [],
+      "profile_csv_sha256": "c8b29d9ab75dc3930dc5a0a83d27fc223e10ab44c4011925d66f3f2b37f16ad2"
+    },
+    {
+      "arm": "pipe100",
+      "target_coupled_ranks": 2,
+      "accepted": true,
+      "restart": 100,
+      "driver_exit": 0,
+      "actual_coupled_ranks": 2,
+      "structure_modes": [
+        6
+      ],
+      "structure_relative": 0.000845687915449957,
+      "rejected_original_solid": [],
+      "original_outer_passed": true,
+      "original_gate_eligible": true,
+      "fp64_norm": 1.8720120558908455e-15,
+      "wide_norm": 1.8719941364867747e-15,
+      "limit": 1.9084936833830605e-15,
+      "iterations": 378,
+      "reason": 2,
+      "solve_seconds": 62.90627231262624,
+      "driver_seconds": 74.47974067088217,
+      "solver_tree_rss_bytes": 15456772096,
+      "largest_solver_process_rss_bytes": 381218816,
+      "full_arm_rss_bytes": 15586439168,
+      "minimum_headroom_bytes": 240176136192,
+      "minimum_disk_bytes": 71664615424,
+      "minimum_node1_free_bytes": 23956865024,
+      "minimum_node1_free_plus_clean_inactive_bytes": 45286117376,
+      "binding_count": 64,
+      "errors": [],
+      "profile_csv_sha256": "169696b7180d360e9bda2f3b77b37b843322b7a97fc777f54e693e22849627b8"
+    }
+  ],
+  "disposition": "finished bounded outer-method pair",
+  "audits": {
+    "postflight.py": {
+      "code": 0,
+      "error": null
+    },
+    "independent-fp64.py": {
+      "code": 0,
+      "error": null
+    }
+  },
+  "pair_eligible": true
+}

@@ -1,0 +1,488 @@
+{
+  "arm": "B",
+  "tag": "p1-32-B",
+  "job": "737",
+  "steps": 4,
+  "eligible": true,
+  "binary": "3d8afa27561bbb051e720d1866ce118938b01e655ac0c579e24ce18d57e7d5ce",
+  "source": "1304419f35ae7e60286daea567f578ffd2c1879e",
+  "ranks": 32,
+  "layout": "32x1",
+  "errors": [],
+  "T_prepare": 0.05541305709630251,
+  "T_job": 311.19237251672894,
+  "T_total": 311.24778557382524,
+  "rss_peak": 14799331328,
+  "peak_process_rss": 533139456,
+  "lowest": {
+    "host_available_bytes": 240077352960,
+    "effective_headroom_bytes": 240077352960,
+    "disk_available_bytes": 94377140224
+  },
+  "exit_code": 0,
+  "guard_error": null,
+  "solve_log": {
+    "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/c20-p1-partitions-20261201T142807Z-LqmqS8/scaling-32-4-B-737/cold-start/solve.log",
+    "sha256": "bdb4f5e967eb215daf4d15f02521d2d2fcc398e5bbe93a08e6a92633572d44f3"
+  },
+  "bindings": {
+    "cpu_by_rank": {
+      "30": [
+        30
+      ],
+      "26": [
+        26
+      ],
+      "22": [
+        22
+      ],
+      "18": [
+        18
+      ],
+      "14": [
+        14
+      ],
+      "10": [
+        10
+      ],
+      "6": [
+        6
+      ],
+      "2": [
+        2
+      ],
+      "29": [
+        29
+      ],
+      "25": [
+        25
+      ],
+      "21": [
+        21
+      ],
+      "17": [
+        17
+      ],
+      "13": [
+        13
+      ],
+      "9": [
+        9
+      ],
+      "5": [
+        5
+      ],
+      "1": [
+        1
+      ],
+      "28": [
+        28
+      ],
+      "24": [
+        24
+      ],
+      "20": [
+        20
+      ],
+      "16": [
+        16
+      ],
+      "12": [
+        12
+      ],
+      "8": [
+        8
+      ],
+      "4": [
+        4
+      ],
+      "0": [
+        0
+      ],
+      "31": [
+        31
+      ],
+      "27": [
+        27
+      ],
+      "23": [
+        23
+      ],
+      "19": [
+        19
+      ],
+      "15": [
+        15
+      ],
+      "11": [
+        11
+      ],
+      "7": [
+        7
+      ],
+      "3": [
+        3
+      ]
+    },
+    "mpi_log": {
+      "0": [
+        0,
+        0,
+        0
+      ],
+      "1": [
+        0,
+        1,
+        0
+      ],
+      "2": [
+        0,
+        2,
+        0
+      ],
+      "3": [
+        0,
+        3,
+        0
+      ],
+      "4": [
+        0,
+        4,
+        0
+      ],
+      "5": [
+        0,
+        5,
+        0
+      ],
+      "6": [
+        0,
+        6,
+        0
+      ],
+      "7": [
+        0,
+        7,
+        0
+      ],
+      "9": [
+        0,
+        9,
+        0
+      ],
+      "10": [
+        0,
+        10,
+        0
+      ],
+      "11": [
+        0,
+        11,
+        0
+      ],
+      "13": [
+        0,
+        13,
+        0
+      ],
+      "8": [
+        0,
+        8,
+        0
+      ],
+      "15": [
+        0,
+        15,
+        0
+      ],
+      "17": [
+        0,
+        17,
+        0
+      ],
+      "12": [
+        0,
+        12,
+        0
+      ],
+      "14": [
+        0,
+        14,
+        0
+      ],
+      "19": [
+        0,
+        19,
+        0
+      ],
+      "18": [
+        0,
+        18,
+        0
+      ],
+      "21": [
+        0,
+        21,
+        0
+      ],
+      "23": [
+        0,
+        23,
+        0
+      ],
+      "16": [
+        0,
+        16,
+        0
+      ],
+      "22": [
+        0,
+        22,
+        0
+      ],
+      "25": [
+        0,
+        25,
+        0
+      ],
+      "27": [
+        0,
+        27,
+        0
+      ],
+      "20": [
+        0,
+        20,
+        0
+      ],
+      "26": [
+        0,
+        26,
+        0
+      ],
+      "29": [
+        0,
+        29,
+        0
+      ],
+      "31": [
+        0,
+        31,
+        0
+      ],
+      "24": [
+        0,
+        24,
+        0
+      ],
+      "30": [
+        0,
+        30,
+        0
+      ],
+      "28": [
+        0,
+        28,
+        0
+      ]
+    },
+    "numa_rank_counts": {
+      "0": 32,
+      "1": 0
+    },
+    "numa_by_rank": {
+      "30": 0,
+      "26": 0,
+      "22": 0,
+      "18": 0,
+      "14": 0,
+      "10": 0,
+      "6": 0,
+      "2": 0,
+      "29": 0,
+      "25": 0,
+      "21": 0,
+      "17": 0,
+      "13": 0,
+      "9": 0,
+      "5": 0,
+      "1": 0,
+      "28": 0,
+      "24": 0,
+      "20": 0,
+      "16": 0,
+      "12": 0,
+      "8": 0,
+      "4": 0,
+      "0": 0,
+      "31": 0,
+      "27": 0,
+      "23": 0,
+      "19": 0,
+      "15": 0,
+      "11": 0,
+      "7": 0,
+      "3": 0
+    }
+  },
+  "corrections": 8,
+  "iterations": 1878,
+  "maximum_original_fraction": 0.9944123302983532,
+  "structural_modes": [
+    6
+  ],
+  "accepted_steps": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "tree": {
+    "coupled_active_ranks": [
+      1
+    ],
+    "parent_ranks": 32,
+    "coarsest_rows": [
+      608
+    ],
+    "inner_ksp": "preonly",
+    "inner_pc": "lu",
+    "ksp_views": 8,
+    "first_tree": {
+      "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/c20-p1-partitions-20261201T142807Z-LqmqS8/scaling-32-4-B-737/cold-start/first-ksp-tree.txt",
+      "sha256": "f70ead3a67ecf17c277e514d272f4c020f2ebe8d46dfe7d9e344d7468f1188b5"
+    },
+    "mumps": {
+      "icntl23_mb": 1024,
+      "allocated_mb": [
+        513,
+        513,
+        513,
+        513,
+        513,
+        513,
+        513,
+        513
+      ],
+      "effective_mb": [
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2
+      ]
+    }
+  },
+  "output_manifest": {
+    "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/c20-p1-partitions-20261201T142807Z-LqmqS8/scaling-32-4-B-737/cold-start/output-manifest.json",
+    "sha256": "f9b00cbf9d466821fb32a8064cb41ef676058823dd7a6676fd5def673f225dce"
+  },
+  "qualification": {
+    "physical_gates": {
+      "circuit": 5.790264287871194e-11,
+      "inlet": 2.831068712794149e-09,
+      "mass": 2.3325381942607137e-06,
+      "interface": 0,
+      "outlet": 3.49114070985479e-10,
+      "pressure": 1.7177537170454116e-10,
+      "area": 1.2290640003160257e-10
+    },
+    "checked_history_columns": 49,
+    "checked_observables": 3,
+    "full_field_differences": [
+      {
+        "step": 4,
+        "fluid/velocity": {
+          "nodes": 113825,
+          "rms": 1.0463342992901812e-13,
+          "maximum": 2.642447744924878e-12,
+          "limit": 6.366197723675812e-06
+        },
+        "fluid/pressure": {
+          "nodes": 113825,
+          "rms": 9.66664880279928e-11,
+          "maximum": 4.3146108907876624e-10,
+          "limit": 0.16
+        },
+        "fluid/mesh_displacement": {
+          "nodes": 113825,
+          "rms": 1.9564372546558823e-15,
+          "maximum": 2.0662134584482927e-14,
+          "limit": 2.0300000000000006e-08
+        },
+        "fluid/mesh_velocity": {
+          "nodes": 113825,
+          "rms": 1.3089005721765175e-12,
+          "maximum": 1.9044881790816302e-11,
+          "limit": 1.2754866173574564e-07
+        },
+        "fluid/fluid_algorithmic_acceleration": {
+          "nodes": 113825,
+          "rms": 6.413700414807154e-12,
+          "maximum": 9.64804787979159e-11,
+          "limit": 3.999999999999999e-05
+        },
+        "fluid/mesh_algorithmic_acceleration": {
+          "nodes": 113825,
+          "rms": 1.357573531903016e-10,
+          "maximum": 1.9709256922701707e-09,
+          "limit": 8.014118773684561e-07
+        },
+        "fluid/coordinates": {
+          "nodes": 113825,
+          "rms": 1.9564375672585777e-15,
+          "maximum": 2.0666536017300058e-14,
+          "limit": 2.0300000000000006e-08
+        },
+        "solid/velocity": {
+          "nodes": 63945,
+          "rms": 1.5389398762470894e-15,
+          "maximum": 3.477042385522865e-15,
+          "limit": 1.2754866173574564e-07
+        },
+        "solid/displacement": {
+          "nodes": 63945,
+          "rms": 1.2901811544356319e-17,
+          "maximum": 2.5271615366617748e-17,
+          "limit": 2.0300000000000006e-08
+        },
+        "solid/algorithmic_acceleration": {
+          "nodes": 63945,
+          "rms": 1.3064444717406972e-13,
+          "maximum": 2.8238680914369154e-13,
+          "limit": 8.014118773684561e-07
+        },
+        "solid/coordinates": {
+          "nodes": 63945,
+          "rms": 1.37510957343972e-17,
+          "maximum": 2.6681067798309297e-17,
+          "limit": 2.0300000000000006e-08
+        }
+      }
+    ],
+    "cross_rank_reference_area": {
+      "triangles": 13824,
+      "area": 0.0018848714833712772,
+      "absolute_limit": 5.8258755705440986e-15
+    },
+    "output_field_budget_sha256": "7c6c6d992d30d26d5a02defc0a667cf40ea46fb9b32174c074f60185171549b4"
+  },
+  "events": {
+    "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/c20-p1-partitions-20261201T142807Z-LqmqS8/scaling-32-4-B-737/cold-start/events.json",
+    "sha256": "125a4233c5fdc7411df4d5c0b2767db8ba00657e58bda5e4a3ea22be8473f20a"
+  },
+  "inputs": {
+    "case.json": "953eb571d19016876c70edbd05b124e886dca2e4582aecffec1068e5a789402f",
+    "fluid.msh": "38d055276967f7f22170b7c0c3e97278410f8d438a37a64868c5a7a302377674",
+    "solid.msh": "4d3644c1748dbf8d22341b6babfade35ed3b6694d9c140f64c74ed2835829cbb"
+  },
+  "argv": {
+    "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/c20-p1-partitions-20261201T142807Z-LqmqS8/scaling-32-4-B-737/cold-start/argv-delta.json",
+    "sha256": "35a51c5876543284706c99ed00cbdac48d7f1cf9acec23b202259292a1256b52"
+  },
+  "partition_receipt_sha256": "a175178886f6c5cae781683aa9fd18efc6316e1db47ebc6e070c6c65f10d4abc",
+  "solve_wall_limit_seconds": 900
+}

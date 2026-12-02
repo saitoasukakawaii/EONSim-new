@@ -1,0 +1,192 @@
+{
+  "job": "741",
+  "release_job": "719",
+  "arms": [
+    {
+      "label": "baseline-asm-lu",
+      "status": "qualified",
+      "errors": [],
+      "driver_exit": 0,
+      "observed_live_rank_bindings": 64,
+      "full_arm_peak_rss_bytes": 15609057280,
+      "minimum_headroom_bytes": 240234135552,
+      "minimum_disk_bytes": 95860727808,
+      "capture": "complete",
+      "capture_failure": null,
+      "outer_reason": 2,
+      "outer_iterations": 371,
+      "structure_modes": [
+        6
+      ],
+      "structure_relative": 0.0008456879154500352,
+      "structure_limit": 0.001,
+      "original_gate_eligible": true,
+      "outer_passed": true,
+      "fp64_norm": 1.8645960187546954e-15,
+      "wide_norm": 1.8645777939995457e-15,
+      "outer_limit": 1.9084936833830605e-15,
+      "rejected_structure": [],
+      "solver_peak_rss_bytes": 15497216000,
+      "tree": {
+        "actual_parent_ranks": 64,
+        "actual_coarse_ranks": 2,
+        "coarse_rows": 1190,
+        "telescope_child_ksp": "gmres",
+        "telescope_child_pc": "asm",
+        "actual_factor": "mumps (two local pivoted LU factors)",
+        "scoped_options_consumed": {},
+        "child_ksp_events": 372,
+        "child_ksp_reasons": [
+          "CONVERGED_RTOL"
+        ],
+        "child_ksp_max_iterations": 16
+      },
+      "independent_equations_pass": true
+    },
+    {
+      "label": "child-gmres-jacobi",
+      "status": "failed",
+      "errors": [
+        "Original driver exit 1",
+        "Solver tree/scope/convergence: A telescope child solve did not satisfy its original KSP rules or no status was recorded",
+        "Original gates/provenance: Original structural or outer gate failed"
+      ],
+      "driver_exit": 1,
+      "observed_live_rank_bindings": 64,
+      "full_arm_peak_rss_bytes": 14982565888,
+      "minimum_headroom_bytes": 240760688640,
+      "minimum_disk_bytes": 95067172864,
+      "capture": "complete",
+      "capture_failure": null,
+      "outer_reason": -3,
+      "outer_iterations": 500,
+      "structure_modes": [
+        6
+      ],
+      "structure_relative": 0.0009682550483932318,
+      "structure_limit": 0.001,
+      "original_gate_eligible": false,
+      "outer_passed": false,
+      "fp64_norm": 1.2287052714623679e-14,
+      "wide_norm": 1.2287050476213581e-14,
+      "outer_limit": 1.9084936833830605e-15,
+      "rejected_structure": [],
+      "solver_peak_rss_bytes": 14665883648
+    },
+    {
+      "label": "child-gmres-superlu-dist",
+      "status": "skipped",
+      "errors": [
+        "ValueError: Wrong linked openblas for superlu-probe"
+      ]
+    }
+  ],
+  "disposition": "screening completed with ineligible arms",
+  "mumps_reference": {
+    "reference_job": "721",
+    "scope": "separate qualified native job, same first RHS; screening",
+    "receipt": "/home/shuoxing/workspace/fsi-scalable-10-runs/c409-native-20261201T132253Z-uvz8jX/20-mumps1-721/qualification.json",
+    "receipt_sha256": "e9077dfec5a09a0ecd199d231a506697ebc93cbe1102accaafcef272278bc880",
+    "active_coarse_ranks": 1,
+    "binary": "56dfcf4c991fd33e2c09728dac9f5faa694187f340ec57a91ed8d41271c59e79",
+    "first_rhs": {
+      "rows": 924953,
+      "sha256": "1852f4d4c77d05ae7b7a653023b1ea68b4842b02487d63aa9e309bb166b73195",
+      "archived_sha256": "1852f4d4c77d05ae7b7a653023b1ea68b4842b02487d63aa9e309bb166b73195",
+      "byte_identical": true,
+      "first_logged_correction": {
+        "solve": "1",
+        "norm": "1.8644538032993731e-15",
+        "rhs_norm": "1.9084936833830605e-09",
+        "protocol_hash": "59b169d5707a70285981a6f3f727616aca0974f8f9b23cdaa497935c734f26e8",
+        "step": "1",
+        "newton": "1",
+        "attempt": "1",
+        "pc_attempt": "1",
+        "requested_rtol": "9.9999999999999995e-07",
+        "requested_atol": "9.9999999999999996e-24",
+        "base_rtol": "9.9999999999999995e-07",
+        "forcing": "0",
+        "ksp_reason": "2",
+        "ksp_iterations": "371",
+        "linear_seconds": "47.279293428999999",
+        "nonzero_guess": "0",
+        "roundoff_slack": "0",
+        "limit": "1.9084936833830605e-15",
+        "wide_norm": "1.8644394359686846e-15",
+        "backward_error": "1.3134530428646522e-06"
+      },
+      "frozen_rhs_norm": 1.9084936833830605e-09
+    },
+    "verified_mumps_cap_mb": 1024,
+    "maximum_factor_allocation_mb": 515,
+    "maximum_factor_effective_use_mb": 6,
+    "full_native_rss_peak": 17165746176,
+    "frozen_707_one_mumps_not_qualified": {
+      "arm": "one-mumps",
+      "target_coupled_ranks": 1,
+      "accepted": false,
+      "diagnostic": false,
+      "driver_exit": 0,
+      "actual_coupled_ranks": null,
+      "structure_modes": [
+        6
+      ],
+      "structure_relative": 0.0008456879162091262,
+      "rejected_original_solid": [],
+      "original_outer_passed": true,
+      "original_gate_eligible": true,
+      "fp64_norm": 1.8645965061647368e-15,
+      "wide_norm": 1.864578409598647e-15,
+      "limit": 1.9084936833830605e-15,
+      "iterations": 371,
+      "reason": 2,
+      "solve_seconds": 55.481944306753576,
+      "driver_seconds": 65.14971902221441,
+      "solver_tree_rss_bytes": 15459635200,
+      "largest_solver_process_rss_bytes": 385339392,
+      "full_arm_rss_bytes": 15618252800,
+      "minimum_headroom_bytes": 240336228352,
+      "minimum_disk_bytes": 127050596352,
+      "binding_count": 64,
+      "errors": [
+        "solver tree: MUMPS working memory guard not reported"
+      ],
+      "profile_csv_sha256": "14f5283ab978e74b5c5dc51c12426ce9e91e1a99761b182520fda51baeffee88"
+    }
+  },
+  "screening_first_correction": [
+    {
+      "label": "baseline-asm-lu",
+      "status": "qualified",
+      "reason": 2,
+      "iterations": 371,
+      "fp64_norm": 1.8645960187546954e-15,
+      "wide_norm": 1.8645777939995457e-15
+    },
+    {
+      "label": "child-gmres-jacobi",
+      "status": "failed",
+      "reason": -3,
+      "iterations": 500,
+      "fp64_norm": 1.2287052714623679e-14,
+      "wide_norm": 1.2287050476213581e-14
+    },
+    {
+      "label": "child-gmres-superlu-dist",
+      "status": "skipped",
+      "reason": null,
+      "iterations": null,
+      "fp64_norm": null,
+      "wide_norm": null
+    },
+    {
+      "label": "qualified separately in job 721",
+      "status": "qualified native reference; screening",
+      "reason": 2,
+      "iterations": 371,
+      "reported_norm": 1.864453803299373e-15,
+      "wide_norm": 1.8644394359686846e-15
+    }
+  ]
+}

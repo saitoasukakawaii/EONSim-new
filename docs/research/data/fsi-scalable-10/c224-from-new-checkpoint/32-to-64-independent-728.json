@@ -1,0 +1,13 @@
+{
+  "job": "728",
+  "eligible": true,
+  "terminal_sha256": "ee72bc2fe6c6bdc7d101f1617bb7b4643900f4d5d3e615dc56ecdbf7a938b0d2",
+  "qualification_sha256": "51dbb580eede2d51d967efe434043c8e58888b62ccda4b4b3307a5cbbaaf2c7f",
+  "source": {
+    "kind": "parent independent confirmation of the exact batch qualification and Slurm terminal",
+    "job": "728",
+    "qualification_sha256": "51dbb580eede2d51d967efe434043c8e58888b62ccda4b4b3307a5cbbaaf2c7f",
+    "reference_projection_sha256": "9ca9be6e6844bfc066f2c3d1231e4a87da1ac4c014c56b0dbe52dc4948b90aa9",
+    "original_raw_output_replay": "queued job exclusive preflight"
+  }
+}

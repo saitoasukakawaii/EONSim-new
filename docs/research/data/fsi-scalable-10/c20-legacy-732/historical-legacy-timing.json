@@ -1,0 +1,42 @@
+{
+  "separate": true,
+  "receipt": {
+    "path": "/home/shuoxing/workspace/fsi-scalable-07-runs/C20-216d210-formal-three-arm/0-2/window.json",
+    "sha256": "9a0c58083e2d076bfadbfa008ecf8c369fc2f90a663642c41172f12df3ba637a"
+  },
+  "T_prepare": 6.256069157272577,
+  "T_job": 438.1143659176305,
+  "T_total": 444.37043507490307,
+  "archived_campaign_results": {
+    "recommended": {
+      "samples": [
+        394.3854986289516,
+        399.28753591515124,
+        395.9253367204219
+      ],
+      "median": 395.9253367204219,
+      "minimum": 394.3854986289516,
+      "maximum": 399.28753591515124
+    },
+    "optimized": {
+      "samples": [
+        394.2072711093351,
+        394.6017669318244,
+        391.415010292083
+      ],
+      "median": 394.2072711093351,
+      "minimum": 391.415010292083,
+      "maximum": 394.6017669318244
+    },
+    "uncontracted": {
+      "samples": [
+        442.53913188073784,
+        442.7836427055299,
+        440.24143524840474
+      ],
+      "median": 442.53913188073784,
+      "minimum": 440.24143524840474,
+      "maximum": 442.7836427055299
+    }
+  }
+}

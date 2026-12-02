@@ -1,0 +1,308 @@
+{
+  "job": 752,
+  "scope": "isolated modified native B4 failure",
+  "raw": "/home/shuoxing/workspace/fsi-scalable-10-runs/native-b4-owner-diagnostic.cSCNhhy8/job-752-lN9TIE",
+  "qualified_original_B4": false,
+  "diagnostic_gates_passed": false,
+  "signed_artifacts": {
+    "control": "0a141a59e1d284e689cca4d236f4e2c6d6d63492d6bf820112a4b78039605a60",
+    "svFSI-diagnostic": "dd3d61d8b88ff06004b648d7fb5b210038e7c7ec2c3cf5ae1e14162ee62557a2",
+    "manifest.sha256": "b4bffb708cfc970f28f558952f563691ac9927f4600e871101db11c57c983a46",
+    "fs_endpoint.py": "7cff0f2854426a8b06fb15491008d4558c082d8d306237a157e2a580c4e4f2bc"
+  },
+  "independently_recomputed": {
+    "mesh_frozen": {
+      "4": {
+        "endpoint": {
+          "owner": 1.1975589367855872e-17,
+          "limit": 1.8475718568541273e-17,
+          "actual_copies": 1.1972473452566575e-17,
+          "iterations": 859,
+          "scaled_initial": 5.13112983784183e-09,
+          "scaled_final": 1.0125837374113633e-19,
+          "original_pass": true
+        },
+        "runtime": {
+          "command": [
+            "/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpiexec",
+            "--map-by",
+            "core",
+            "--bind-to",
+            "core",
+            "-n",
+            "32",
+            "/home/shuoxing/workspace/fsi-scalable-10-runs/native-b4-owner-diagnostic.cSCNhhy8/frozen_mesh",
+            "/home/shuoxing/workspace/fsi-scalable-05-native-ms/observe-527",
+            "4"
+          ],
+          "status": "exited",
+          "rss_peak": 368922624,
+          "process_rss_peak": 19189760,
+          "T_job": 0.36929534934461117,
+          "exit_code": 0,
+          "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      },
+      "1": {
+        "endpoint": {
+          "owner": 8.44675402915121e-11,
+          "limit": 1.5077435278719136e-10,
+          "actual_copies": 8.446636547313071e-11,
+          "iterations": 960,
+          "scaled_initial": 0.03952555763183759,
+          "scaled_final": 7.654939987773914e-13,
+          "original_pass": true
+        },
+        "runtime": {
+          "command": [
+            "/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpiexec",
+            "--map-by",
+            "core",
+            "--bind-to",
+            "core",
+            "-n",
+            "32",
+            "/home/shuoxing/workspace/fsi-scalable-10-runs/native-b4-owner-diagnostic.cSCNhhy8/frozen_mesh",
+            "/home/shuoxing/workspace/fsi-scalable-05-native-ms/observe-527",
+            "1"
+          ],
+          "status": "exited",
+          "rss_peak": 366817280,
+          "process_rss_peak": 19210240,
+          "T_job": 0.31852557230740786,
+          "exit_code": 0,
+          "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      }
+    },
+    "mesh_application": {
+      "1": {
+        "owner": 8.44675402915121e-11,
+        "limit": 1.5077435278719136e-10,
+        "actual_copies": 8.446636547313071e-11,
+        "iterations": 960,
+        "scaled_initial": 0.03952555763183759,
+        "scaled_final": 7.654939987773914e-13,
+        "original_pass": true
+      },
+      "4": {
+        "owner": 1.2523639402378375e-17,
+        "limit": 1.9707082754700506e-17,
+        "actual_copies": 1.2520827980362453e-17,
+        "iterations": 811,
+        "scaled_initial": 5.4708361756155085e-09,
+        "scaled_final": 1.0923214357774816e-19,
+        "original_pass": true
+      },
+      "5": {
+        "owner": 1.178327120395623e-21,
+        "limit": 2.204482414731956e-21,
+        "actual_copies": 1.1780258005747263e-21,
+        "iterations": 970,
+        "scaled_initial": 5.807422882279606e-13,
+        "scaled_final": 1.0995948957456425e-23,
+        "original_pass": true
+      }
+    },
+    "fsi_application": {
+      "1": {
+        "iterations": 3718,
+        "native_success": true,
+        "initial": 3.505946071311546e-05,
+        "reported": 3.5044698620699494e-08,
+        "scaled_limit": 3.505946071311546e-08,
+        "coupled_face_rank_pairs": 4,
+        "raw_rhs_norm": 2.991256263553978e-09,
+        "raw_owner_free_norm": 3.176068968266438e-08,
+        "unscaled_crosscheck": {
+          "via_scaled_endpoint": 3.1760687808194725e-08,
+          "difference_norm": 2.1702990860989483e-12
+        },
+        "operator_diagnostics": {
+          "scaled_K_max": 0.0,
+          "scaled_b_max": 0.0,
+          "ghost_solution_gap": 2.1451818099649245e-08,
+          "row_scale_gap": 5.820766091346741e-11,
+          "actual_local_copy_raw_norm": 3.1760687808084035e-08,
+          "row_weighted_local_copy_norm": 3.176068780808404e-08
+        },
+        "raw_owner_free_relative": 10.617843101456243,
+        "raw_port_owner_norm": 1.3963506780780845e-06,
+        "scaled_true_owner_norm": 3.504469888113834e-08,
+        "passed_680_definition": true
+      },
+      "4": {
+        "iterations": 20424,
+        "native_success": false,
+        "initial": 5.940510317435025e-14,
+        "reported": 6.780348066483841e-17,
+        "scaled_limit": 5.940510317435026e-17,
+        "coupled_face_rank_pairs": 4,
+        "raw_rhs_norm": 5.382184853034726e-14,
+        "raw_owner_free_norm": 5.100980261571565e-15,
+        "unscaled_crosscheck": {
+          "via_scaled_endpoint": 2.6517303589040712e-17,
+          "difference_norm": 5.100872065396114e-15
+        },
+        "operator_diagnostics": {
+          "scaled_K_max": 0.0,
+          "scaled_b_max": 0.0,
+          "ghost_solution_gap": 5.21765075975258e-09,
+          "row_scale_gap": 5.820766091346741e-11,
+          "actual_local_copy_raw_norm": 2.6517303572547948e-17,
+          "row_weighted_local_copy_norm": 2.6517303572547498e-17
+        },
+        "raw_owner_free_relative": 0.094775270654173,
+        "raw_port_owner_norm": 9.165409844292624e-16,
+        "scaled_true_owner_norm": 6.780681730017832e-17,
+        "passed_680_definition": false
+      },
+      "5": {
+        "iterations": 17020,
+        "native_success": false,
+        "initial": 1.0565614158089248e-16,
+        "reported": 3.813372075185244e-17,
+        "scaled_limit": 1.0565614158089248e-19,
+        "coupled_face_rank_pairs": 4,
+        "raw_rhs_norm": 2.985185859730801e-17,
+        "raw_owner_free_norm": 9.153235399725714e-17,
+        "unscaled_crosscheck": {
+          "via_scaled_endpoint": 2.7832240014024823e-17,
+          "difference_norm": 8.723627884929396e-17
+        },
+        "operator_diagnostics": {
+          "scaled_K_max": 0.0,
+          "scaled_b_max": 0.0,
+          "ghost_solution_gap": 8.932468595615894e-11,
+          "row_scale_gap": 5.820766091346741e-11,
+          "actual_local_copy_raw_norm": 2.783224001402424e-17,
+          "row_weighted_local_copy_norm": 2.7832240014024244e-17
+        },
+        "raw_owner_free_relative": 3.066219602336967,
+        "raw_port_owner_norm": 9.057649953888056e-18,
+        "scaled_true_owner_norm": 3.813372075197259e-17,
+        "passed_680_definition": false
+      }
+    },
+    "frozen_ms4_matches_739_shards": 32
+  },
+  "watchdog": {
+    "command": [
+      "/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpiexec",
+      "--map-by",
+      "core",
+      "--bind-to",
+      "core",
+      "-n",
+      "32",
+      "/home/shuoxing/workspace/fsi-scalable-10-runs/native-b4-owner-diagnostic.cSCNhhy8/svFSI-diagnostic",
+      "svFSI.inp"
+    ],
+    "status": "TimeoutError",
+    "rss_peak": 1435938816,
+    "process_rss_peak": 47955968,
+    "error": "job time budget",
+    "T_job": 780.0117937279865,
+    "exit_code": -9,
+    "log_sha256": "8b8db89bd5add19ad60136c42181ae9b8be206769e02028f64088ea1880bd934"
+  },
+  "native_fsi_failures": [
+    {
+      "step": 1,
+      "i_nonlin": 4,
+      "fsi_call": 4,
+      "iterations": 20424,
+      "initial": 5.940510317435025e-14,
+      "reported": 6.780348066483841e-17,
+      "cycles": 24,
+      "restart": 850
+    },
+    {
+      "step": 1,
+      "i_nonlin": 5,
+      "fsi_call": 5,
+      "iterations": 17020,
+      "initial": 1.0565614158089248e-16,
+      "reported": 3.813372075185244e-17,
+      "cycles": 20,
+      "restart": 850
+    },
+    {
+      "step": 2,
+      "i_nonlin": 5,
+      "fsi_call": 10,
+      "iterations": 17020,
+      "initial": 3.7041960351180685e-15,
+      "reported": 2.3138588312642355e-16,
+      "cycles": 20,
+      "restart": 850
+    },
+    {
+      "step": 3,
+      "i_nonlin": 5,
+      "fsi_call": 15,
+      "iterations": 17020,
+      "initial": 7.445202476574416e-15,
+      "reported": 2.0554270119023303e-15,
+      "cycles": 20,
+      "restart": 850
+    }
+  ],
+  "last_unreturned_capture": [
+    "4",
+    "1",
+    "1",
+    "16",
+    "17",
+    "0",
+    "7"
+  ],
+  "physics": {
+    "completed_rcr_steps": 3,
+    "rcr_times": [
+      0.03125,
+      0.0625,
+      0.09375
+    ],
+    "raw_rcr_rows": [
+      [
+        0.03125,
+        0.05212124,
+        0.227708,
+        2.194835e-09
+      ],
+      [
+        0.0625,
+        0.3172668,
+        1.069215,
+        9.399353e-09
+      ],
+      [
+        0.09375,
+        0.9212038,
+        2.396571,
+        1.844209e-08
+      ]
+    ],
+    "expected_rcr_steps": 4,
+    "terminal_vtu_present": false,
+    "four_step_gates_evaluated": false,
+    "partial_observations_sha256": {
+      "RCR.dat": "c508f20d9eebb11c9aea4262d63bde4c0ed2fc33080037d47fb75ddcc16cbbe8",
+      "histor.dat": "9e56633d74acbe3495370a9bc12515e5a05391cd0c56029c83237483c06edf79",
+      "B_FS_Velocity_flux.txt": "cc13f7d78f35a59f0a926387e269d6e4931c10db2f15ccc4412d863a3c15ecbc",
+      "B_FS_Pressure_average.txt": "13673606e4c031b805d8823a5d8858a14666f91cddd53a33a8f72d4c21e43d01"
+    }
+  },
+  "raw_diagnostic_sha256": "e048e7220f42fe47212705da777d9f3d6de273e68e4cf4ea08b60974eeded0c1",
+  "terminal_errors": {
+    "application": "job time budget",
+    "all_native_stops": "incomplete four-step return log",
+    "fsi_slot_4": "FS4 actual sparse + RCR owner endpoint",
+    "fsi_slot_5": "FS5 actual sparse + RCR owner endpoint",
+    "mesh_slot_7": "[Errno 2] No such file or directory: '/home/shuoxing/workspace/fsi-scalable-10-runs/native-b4-owner-diagnostic.cSCNhhy8/job-752-lN9TIE/application/ms-7-000.raw'",
+    "fsi_slot_7": "[Errno 2] No such file or directory: '/home/shuoxing/workspace/fsi-scalable-10-runs/native-b4-owner-diagnostic.cSCNhhy8/job-752-lN9TIE/application/fs7-000.returned'",
+    "external_physics": "four RCR rows"
+  },
+  "raw_retention": "The tar stores all diagnostic job files and symlinks. Historical 527 symlink targets remain at archive paths."
+}

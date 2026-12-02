@@ -1,0 +1,256 @@
+{
+  "scope": "actual four-step startup spatial study; no stable-wave or temporal convergence claim",
+  "job": "747",
+  "rank_threads": "32x1",
+  "prepared": {
+    "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/c20-p1-partitions-20261201T142807Z-LqmqS8/startup-spatial-737/startup-spatial-prepared.json",
+    "sha256": "8cf6047f9d2adbf9aeeb05153fd0e1593065e79bf705263bb545d407024d0d92"
+  },
+  "arms": {
+    "C": {
+      "grid": "C",
+      "reused": true,
+      "eligible": true,
+      "job": "737",
+      "T_job": 311.19237251672894,
+      "original_fraction": 0.9944123302983532,
+      "path": {
+        "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/c20-p1-partitions-20261201T142807Z-LqmqS8/scaling-32-4-B-737/cold-start/qualification.json",
+        "sha256": "d78e03f8bcbafc884ba0bbf0aacecfc3f2983999e4d23dfb29cd3bf8b440e12e"
+      }
+    },
+    "A": {
+      "grid": "A",
+      "job": "747",
+      "ranks": 32,
+      "steps": 4,
+      "eligible": true,
+      "errors": [],
+      "T_prepare": 0.010756337083876133,
+      "T_job": 2.030497681349516,
+      "T_total": 2.041254018433392,
+      "rss_peak": 1081372672,
+      "minimum_headroom_bytes": 253758676992,
+      "process_exit": 0,
+      "guard_error": null,
+      "original_fraction": 0.9342051550464088,
+      "iterations": 202,
+      "direct": {
+        "path": "/home/shuoxing/workspace/fsi-scalable-05-runs/A20-lu/window.json",
+        "sha256": "dd1cfbefc2ae53252ff64ec8cd67fd1f15a4f23edb3f3873846359f8819e2f55"
+      },
+      "expected_structure_rows": [
+        285
+      ],
+      "fields": {
+        "physical_gates": {
+          "circuit": 2.895132143935597e-11,
+          "inlet": 5.551115123125783e-11,
+          "mass": 2.153621385114768e-06,
+          "interface": 0,
+          "outlet": 2.266076215562407e-09,
+          "pressure": 5.607891928605113e-10,
+          "area": 4.803416191415889e-10
+        },
+        "checked_history_columns": 49,
+        "checked_observables": 3,
+        "full_field_differences": [
+          {
+            "step": 4,
+            "fluid/velocity": {
+              "nodes": 154,
+              "rms": 2.608584658539011e-13,
+              "maximum": 8.086844995730536e-13,
+              "limit": 6.366197723675812e-06
+            },
+            "fluid/pressure": {
+              "nodes": 154,
+              "rms": 1.004683657158825e-09,
+              "maximum": 1.6754064802171342e-09,
+              "limit": 0.16
+            },
+            "fluid/mesh_displacement": {
+              "nodes": 154,
+              "rms": 5.048389469114541e-15,
+              "maximum": 1.477070118616344e-14,
+              "limit": 2.0300000000000006e-08
+            },
+            "fluid/mesh_velocity": {
+              "nodes": 154,
+              "rms": 8.47292913347897e-13,
+              "maximum": 2.2822569835929035e-12,
+              "limit": 1.2754866173574564e-07
+            },
+            "fluid/fluid_algorithmic_acceleration": {
+              "nodes": 154,
+              "rms": 1.417927215175678e-11,
+              "maximum": 4.86227380028112e-11,
+              "limit": 3.999999999999999e-05
+            },
+            "fluid/mesh_algorithmic_acceleration": {
+              "nodes": 154,
+              "rms": 6.499385548921996e-11,
+              "maximum": 2.035197024630732e-10,
+              "limit": 8.014118773684561e-07
+            },
+            "fluid/coordinates": {
+              "nodes": 154,
+              "rms": 5.048027468654759e-15,
+              "maximum": 1.4778380384447102e-14,
+              "limit": 2.0300000000000006e-08
+            },
+            "solid/velocity": {
+              "nodes": 147,
+              "rms": 3.381280296889746e-14,
+              "maximum": 5.30956850669403e-14,
+              "limit": 1.2754866173574564e-07
+            },
+            "solid/displacement": {
+              "nodes": 147,
+              "rms": 5.304899951995436e-17,
+              "maximum": 9.878065040621804e-17,
+              "limit": 2.0300000000000006e-08
+            },
+            "solid/algorithmic_acceleration": {
+              "nodes": 147,
+              "rms": 2.864900226138011e-12,
+              "maximum": 4.828496354896171e-12,
+              "limit": 8.014118773684561e-07
+            },
+            "solid/coordinates": {
+              "nodes": 147,
+              "rms": 5.327618171619632e-17,
+              "maximum": 9.898949898072314e-17,
+              "limit": 2.0300000000000006e-08
+            }
+          }
+        ],
+        "cross_rank_reference_area": {
+          "triangles": 72,
+          "area": 0.001879577167968743,
+          "absolute_limit": 5.675959587753282e-17
+        },
+        "output_field_budget_sha256": "7c6c6d992d30d26d5a02defc0a667cf40ea46fb9b32174c074f60185171549b4"
+      },
+      "binding": {
+        "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/c20-p1-partitions-20261201T142807Z-LqmqS8/startup-execution/job-747/A/worker-bindings.json",
+        "sha256": "ea5dd57b0176ac9131d43dbc2cd6a1ed8a394c910b20375ef40fbb002dce3d23"
+      }
+    },
+    "B": {
+      "grid": "B",
+      "job": "747",
+      "ranks": 32,
+      "steps": 4,
+      "eligible": true,
+      "errors": [],
+      "T_prepare": 0.02361324243247509,
+      "T_job": 17.871082129888237,
+      "T_total": 17.89469537232071,
+      "rss_peak": 2734641152,
+      "minimum_headroom_bytes": 252029464576,
+      "process_exit": 0,
+      "guard_error": null,
+      "original_fraction": 0.9963210029213012,
+      "iterations": 739,
+      "direct": {
+        "path": "/home/shuoxing/workspace/fsi-scalable-07-runs/B20-202540b-LU/window.json",
+        "sha256": "db4ad8cb62459b3e82162f7eba0178c91f6f6a6320e9420157590530c0f42d32"
+      },
+      "expected_structure_rows": [
+        22995
+      ],
+      "fields": {
+        "physical_gates": {
+          "circuit": 1.5716431638507526e-10,
+          "inlet": 3.3306690738754696e-10,
+          "mass": 2.3927249881428025e-06,
+          "interface": 0,
+          "outlet": 7.765426079942017e-09,
+          "pressure": 1.7494700133013907e-09,
+          "area": 1.4295759762326769e-09
+        },
+        "checked_history_columns": 49,
+        "checked_observables": 3,
+        "full_field_differences": [
+          {
+            "step": 4,
+            "fluid/velocity": {
+              "nodes": 13065,
+              "rms": 4.1779188032600427e-13,
+              "maximum": 1.5571403628848363e-12,
+              "limit": 6.366197723675812e-06
+            },
+            "fluid/pressure": {
+              "nodes": 13065,
+              "rms": 1.372537029766606e-09,
+              "maximum": 2.3632820145280675e-09,
+              "limit": 0.16
+            },
+            "fluid/mesh_displacement": {
+              "nodes": 13065,
+              "rms": 2.213272924808062e-15,
+              "maximum": 1.3234657236010361e-14,
+              "limit": 2.0300000000000006e-08
+            },
+            "fluid/mesh_velocity": {
+              "nodes": 13065,
+              "rms": 1.3430044660132527e-12,
+              "maximum": 1.0657729892184138e-11,
+              "limit": 1.2754866173574564e-07
+            },
+            "fluid/fluid_algorithmic_acceleration": {
+              "nodes": 13065,
+              "rms": 3.041315450414737e-11,
+              "maximum": 1.6347155939121048e-10,
+              "limit": 3.999999999999999e-05
+            },
+            "fluid/mesh_algorithmic_acceleration": {
+              "nodes": 13065,
+              "rms": 1.3795680516811124e-10,
+              "maximum": 1.0924677780096063e-09,
+              "limit": 8.014118773684561e-07
+            },
+            "fluid/coordinates": {
+              "nodes": 13065,
+              "rms": 2.213237638735079e-15,
+              "maximum": 1.323178639301797e-14,
+              "limit": 2.0300000000000006e-08
+            },
+            "solid/velocity": {
+              "nodes": 8125,
+              "rms": 7.844453205827983e-14,
+              "maximum": 9.98958067566886e-14,
+              "limit": 1.2754866173574564e-07
+            },
+            "solid/displacement": {
+              "nodes": 8125,
+              "rms": 2.1809022478876257e-16,
+              "maximum": 3.416336799197966e-16,
+              "limit": 2.0300000000000006e-08
+            },
+            "solid/algorithmic_acceleration": {
+              "nodes": 8125,
+              "rms": 6.015219790729356e-12,
+              "maximum": 7.912759418505832e-12,
+              "limit": 8.014118773684561e-07
+            },
+            "solid/coordinates": {
+              "nodes": 8125,
+              "rms": 2.1812910231049036e-16,
+              "maximum": 3.433901066016859e-16,
+              "limit": 2.0300000000000006e-08
+            }
+          }
+        ],
+        "cross_rank_reference_area": null,
+        "output_field_budget_sha256": "7c6c6d992d30d26d5a02defc0a667cf40ea46fb9b32174c074f60185171549b4"
+      },
+      "binding": {
+        "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/c20-p1-partitions-20261201T142807Z-LqmqS8/startup-execution/job-747/B/worker-bindings.json",
+        "sha256": "a8e015b1ddb92927bf6814402e36905aec67bfdd620eee7f955d2fac7e0ec09a"
+      }
+    }
+  },
+  "binary": "3d8afa27561bbb051e720d1866ce118938b01e655ac0c579e24ce18d57e7d5ce"
+}

@@ -1,0 +1,45 @@
+{
+  "label": "child-gmres-superlu-dist",
+  "status": "qualified",
+  "errors": [],
+  "driver_exit": 0,
+  "observed_live_rank_bindings": 64,
+  "full_arm_peak_rss_bytes": 15605272576,
+  "minimum_headroom_bytes": 240147087360,
+  "minimum_disk_bytes": 84933861376,
+  "capture": "complete",
+  "capture_failure": null,
+  "outer_reason": 2,
+  "outer_iterations": 371,
+  "structure_modes": [
+    6
+  ],
+  "structure_relative": 0.0008456879162120046,
+  "structure_limit": 0.001,
+  "original_gate_eligible": true,
+  "outer_passed": true,
+  "fp64_norm": 1.864596848200213e-15,
+  "wide_norm": 1.8645787335610363e-15,
+  "outer_limit": 1.9084936833830605e-15,
+  "rejected_structure": [],
+  "solver_peak_rss_bytes": 15472582656,
+  "tree": {
+    "actual_parent_ranks": 64,
+    "actual_coarse_ranks": 2,
+    "coarse_rows": 1190,
+    "telescope_child_ksp": "gmres",
+    "telescope_child_pc": "lu",
+    "actual_factor": "superlu_dist",
+    "scoped_options_consumed": {
+      "-rcr_bulk_monolithic_mg_coarse_telescope_pc_type": "lu",
+      "-rcr_bulk_monolithic_mg_coarse_telescope_pc_factor_mat_solver_type": "superlu_dist",
+      "-rcr_bulk_monolithic_mg_coarse_telescope_mat_superlu_dist_printstat": "true"
+    },
+    "child_ksp_events": 372,
+    "child_ksp_reasons": [
+      "CONVERGED_RTOL"
+    ],
+    "child_ksp_max_iterations": 1
+  },
+  "independent_equations_pass": true
+}

@@ -289,8 +289,26 @@ void verify_braess(MPI_Comm comm,bool coarse,double alpha,bool use_default=false
                 "Braess-Sarazin did not recover after a failed numeric refresh");
     }
 }
+void verify_missing_braess_field(MPI_Comm comm) {
+    Example example(comm,false,false);
+    FsiLevelSmootherOptions options;
+    options.kind="braess_sarazin";
+    for(auto quantity:{DofQuantity::pressure,DofQuantity::velocity}) {
+        for(auto& key:example.keys) {
+            key.kind=DofEntity::vertex;
+            key.quantity=quantity;
+        }
+        bool rejected=false;
+        try {make_fsi_level_smoother(comm,example.matrix.get(),example.keys,example.trace,options);}
+        catch(const std::runtime_error& error) {
+            rejected=std::string(error.what()).find("needs active pressure and primal rows")!=std::string::npos;
+        }
+        require(comm,rejected,"Every rank must reject a globally empty Braess-Sarazin field");
+    }
+}
 void run(MPI_Comm comm) {
     int ranks=0;MPI_Comm_size(comm,&ranks);require(comm,ranks==1||ranks==2||ranks==4,"Expected 1, 2 or 4 ranks");
+    verify_missing_braess_field(comm);
     verify_braess(comm,false,1.,false,true,true);
     for(bool coarse:{false,true}) {
         verify(comm,"vanka",coarse,false);verify(comm,"vanka",coarse,true);
