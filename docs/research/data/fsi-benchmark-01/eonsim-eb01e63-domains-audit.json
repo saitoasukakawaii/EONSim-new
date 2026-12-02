@@ -1,0 +1,16 @@
+{
+  "status": "PASS",
+  "job_id": 778,
+  "commit": "eb01e63d352ac507ed50a957899ccf9e67a656db",
+  "ctest": "domains_verification",
+  "ctest_seconds": 7.59,
+  "archive_sha256": "32a231fa2c55684f09ae696a818129b6ec53be751104b8f6a3bed1281719ff9e",
+  "elf_sha256": "3726f6fe53d824c0d0e28dd99307815f860a5a67cc5af799ee6a69b2f851643d",
+  "sampled_data": {
+    "noninterface_cap_nodes": 6,
+    "interface_cap_nodes": 3,
+    "noninterface_cap_disp_max": 0.0,
+    "wall_rim_disp_max": 0.0024497381909939155,
+    "rim_disp_gap_max": 0.0
+  }
+}

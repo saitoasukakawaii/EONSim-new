@@ -90,6 +90,9 @@ def write_and_verify(output, repo, compiler, volumes, node_pairs, tri_pairs):
     repo = repo.resolve()
     output = output.resolve()
     output.mkdir(parents=True, exist_ok=True)
+    filenames = ("lumen.msh", "wall.msh", "official_mesh_maps.npz")
+    require(not any((output / name).exists() for name in filenames),
+            "Choose a new run directory for the Gmsh conversion")
     files = {}
     with tempfile.TemporaryDirectory(prefix="readback-", dir=output) as scratch:
         work = Path(scratch)
@@ -130,7 +133,7 @@ def write_and_verify(output, repo, compiler, volumes, node_pairs, tri_pairs):
                     compare_readback(stream, name, volume, saved)
             require(np.array_equal(saved["interface_element_ids_lumen_wall"], maps["interface_element_ids_lumen_wall"]),
                     "Changed interface triangle map")
-        for filename in ("lumen.msh", "wall.msh", map_path.name):
+        for filename in filenames:
             source = work / filename
             files[filename] = {"bytes": source.stat().st_size, "sha256": digest(source)}
             source.replace(output / filename)

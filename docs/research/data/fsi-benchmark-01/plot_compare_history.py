@@ -13,6 +13,8 @@ def main():
     parser.add_argument("report", type=Path)
     parser.add_argument("field")
     parser.add_argument("output", type=Path, help="new SVG, PDF, or PNG")
+    parser.add_argument("--reference-label", help="legend label, defaults to the reference run ID")
+    parser.add_argument("--candidate-label", help="legend label, defaults to the candidate run ID")
     args = parser.parse_args()
     if args.output.suffix.lower() not in {".svg", ".pdf", ".png"}:
         parser.error("output must end in .svg, .pdf, or .png")
@@ -24,6 +26,8 @@ def main():
     time_unit = report["registration"]["time_unit"]
     unit = field["unit"]
     probes = field.get("probes", [])
+    reference = args.reference_label or report["inputs"]["reference"]["run_id"]
+    candidate = args.candidate_label or report["inputs"]["candidate"]["run_id"]
     fig, axes = plt.subplots(2 + len(probes), 1, sharex=True,
                              figsize=(8, 2.35 * (2 + len(probes))), layout="constrained")
     fig.suptitle(args.field.replace("_", " ").capitalize())
@@ -36,7 +40,7 @@ def main():
     colors = ("tab:blue", "tab:orange", "tab:green")
     for ax, probe in zip(axes[2:], probes):
         for c, component in enumerate(field["components"]):
-            for role, label, style in (("reference", "svFSI", "-"), ("candidate", "EONSim", "--")):
+            for role, label, style in (("reference", reference, "-"), ("candidate", candidate, "--")):
                 ax.plot(time, [row[role][c] for row in probe["series"]], color=colors[c],
                         linestyle=style, label=f"{label} {component}")
         ax.set_title(probe["name"], loc="left")

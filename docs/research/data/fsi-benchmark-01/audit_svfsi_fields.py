@@ -135,6 +135,7 @@ def time_schedule(original_input, run_input):
             solver = config["LS type: GMRES" if equation == "FSI" else "LS type: CG"]
             solver.pop("Tolerance")
             solver.pop("Max iterations", None)
+            solver.pop("Absolute tolerance", None)
     require(run == original, "Case differs from the official model beyond time and solver controls")
     return total, dt
 

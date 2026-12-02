@@ -8,12 +8,24 @@ EONSim 基线 `22c7320`，svFSI Fortran 审计版本 `7bdb74c`。表中 PASS 针
 | nHK 固体 | `struct` 参考构形，`GETPK2CC` 的等容项 | 基线 `src/physics/hyperelastic.cpp` 为对数体积型。新增 `fsi.material: nhk_m94` 进入 assembled `solid_element` | PASS。本地能量与一致切线检查 |
 | M94 | `GETSVOLP` 用 κ(1−1/J) | 新增 κ(J−1−ln J) 并对一阶 Piola 应力求解析切线 | PASS。本地纯体积压缩和拉伸检查 |
 | ALE 流体 | 在 X+dₘ 计算梯度，以 u−w 传输 | `src/physics/fsi_element.cpp`、`src/physics/fsi.cpp` 有当前构形残量及 ALE 导数 | PASS。离散 GCL 与完整连续性待算例验证 |
-| 网格方程 | 在步首构形求位移增量的线弹性，`MESH.f:CONSTRUCT_MESH` | `FsiCellData` 构造固定参考构形的分量 Poisson 算子 | BLOCKED。需带 σₘ 交叉分量、步首构形和增量的一致线性化 |
+| 网格方程 | 在步首构形求位移增量的线弹性，`MESH.f:CONSTRUCT_MESH` | 默认固定参考构形的分量 Poisson。选择 `fsi.mesh_elasticity_poisson: 0.3` 使用官方步首几何、弹性和积分权重 | PASS。本地和 node01 Release 定向单元应力、能量及组装 Jv 通过 |
 | FSI 界面 | 面投影后共享速度，自然平衡由两个域的残量共同形成 | `src/mesh/fsi_domains.cpp` 验证双域坐标、三角面和法向，`src/fem/reduced_layout.cpp` 消元速度和网格约束 | PASS。原始 VTU 抽样确认交线运动。两侧原式作用反作用待验证 |
 | Generalized-alpha | FSI 共用一阶 αₘ，网格二阶 αₘ，首步执行 predictor/corrector | `include/eonsim/time_integration.hpp`、`src/physics/fsi.cpp` 分流体/固体权重，有 BE 冷启动与事件恢复 | BLOCKED。须明确固体映射和首步差异，对照独立时步收敛 |
-| 边界条件 | Neumann 压力、z 向固体约束、ALE 端面固定节点与交线投影优先级 | `src/core/config.cpp` 读取 `pressure_tags` 与分量约束。新增显式交线优先级 | NOT RUN。待 EONSim 端面优先级定向 Release 回归及原始同条件轨迹 |
+| 边界条件 | Neumann 压力、z 向固体约束、ALE 端面固定节点与交线投影优先级 | `src/core/config.cpp` 读取 `pressure_tags` 与分量约束。新增显式交线优先级 | PASS。交线语义通过 1、2 rank Release 定向验证，原始同条件轨迹仍待核验 |
 | VTU 网格 | 两个 VTU、七个 VTP，接口投影 | `src/mesh/fsi_domains.cpp` 读独立 Gmsh 网格，网格转换收据见数据目录 | PASS。仅针对原件和已检查的转换路径 |
-| 多物理场输出 | endpoint `Yn/Dn` 的空间点场 | `src/physics/fsi.cpp` 的流/固 VTU 和时间序列，`src/io/vtu.cpp` 的 ID、owner 和场 | BLOCKED。缺少真实运行上的原生序列适配验收和双侧力重建 |
+| 多物理场输出 | endpoint `Yn/Dn` 的空间点场 | `src/physics/fsi.cpp` 的流/固 VTU 和时间序列，`src/io/vtu.cpp` 的 ID、owner 和场 | PASS。原生对接通过排序、MPI 复制和失败注入夹具。生产轨迹和双侧离散力重建待验收 |
+
+## 流体与压力
+
+两套 Tet4 速度和压力均为 P1。两者使用当前 ALE 坐标求梯度，以物理速度 u 和网格速度 w 的差作为对流速度，质量项对应 ρ，黏性应力为 μ(∇u+∇uᵀ)。界面速度和自然牵引决定流固耦合。固体单元的压力不作流体压力比较。
+
+svFSI 在积分点从强动量残量构造细尺度速度 u′=−τM Rm。τM 使用 4(ctM/Δt)²、对流度量二次型及黏性度量二次型。细尺度速度还进入动量方程的附加应力和 τB 项。EONSim 的 `regular_tet` 版本在仿射单元上用基于四个形函数梯度的度量，并用单元平均相对二次速度计算 τ，残量含 SUPG、PSPG 和 grad-div。普通 `volume` 版本使用另一单元尺度。选择 `regular_tet` 可减少度量定义上的差异，剩余的积分点 VMS 差异必须进入空间误差分析。 [svFSI 体方程](https://github.com/SimVascular/svFSI/blob/7bdb74cdd517310d6bf32c0bb7d42072aeac8658/Code/Source/svFSI/FLUID.f#L370)
+
+Neumann 入口在官方 `BFLUID` 中还带回流应力 `ρβ min[(u−w)·n,0](u−w)`，β=0.2。EONSim 通过 `fsi.backflow_stabilization: 0.2` 在定压面装配这项。采用同种三点 Tri3 规则，经局部迎流/出流和含网格变量的切线测试。无压力 Dirichlet 节点，自然牵引条件给出物理压力基准。 [官方入口 Neumann 装配](https://github.com/SimVascular/svFSI/blob/7bdb74cdd517310d6bf32c0bb7d42072aeac8658/Code/Source/svFSI/EQASSEM.f#L90) · [官方回流项](https://github.com/SimVascular/svFSI/blob/7bdb74cdd517310d6bf32c0bb7d42072aeac8658/Code/Source/svFSI/FLUID.f#L1293)
+
+## 网格方程
+
+svFSI 在步首 X+dₘ,n 求物理梯度，取试探网格位移增量 dₘ,stage−dₘ,n。线弹性使用 E=1、ν=0.3、零惯性。网格方程把 Tet4 的四个参考积分权重 1/24 直接传入 `LELAS3D`，其离散权重合计为 1/6。结构单元线弹性使用的 Jac 因子出现在独立 `CONSTRUCT_LELAS`，网格方程此处省去 Jac，因此小网格单元相对更硬。EONSim 选项按步首几何缓存完整的三分量耦合刚度，并在拒步后重用相同已接受几何。AIJ、COO 和约化矩阵图都保留三个分量的交叉项。 [官方网格方程](https://github.com/SimVascular/svFSI/blob/7bdb74cdd517310d6bf32c0bb7d42072aeac8658/Code/Source/svFSI/MESH.f#L89) · [参考积分权重](https://github.com/SimVascular/svFSI/blob/7bdb74cdd517310d6bf32c0bb7d42072aeac8658/Code/Source/svFSI/NN.f#L269)
 
 ## 固体本构
 
@@ -39,6 +51,16 @@ svFSI 把二阶 Piola 应力及材料切线送入 `STRUCT3D`。EONSim 以 P 直�
 | 网格 | 1 · 5/6 · 4/9 | 1 · 5/6 · 4/9 |
 
 一阶速度积分的惯性映射用 αfγΔt/αm，二阶位移对于阶段速度的链系数为 βΔt/γ。svFSI 每步交替使用 FSI 和 mesh 块做校正，原始块迭代和停止逻辑见 `MAIN.f`。EONSim 求同一组残量内的主 Newton 修正。静态源码检查无法给出该非线性耦合问题的有效耗散或稳定裕度，需从一致初始状态比较首步、相位和衰减，逐次减半时间步至可确认的收敛区间。[时间参数](https://github.com/SimVascular/svFSI/blob/7bdb74cdd517310d6bf32c0bb7d42072aeac8658/Code/Source/svFSI/INITIALIZE.f#L75) · [时间循环](https://github.com/SimVascular/svFSI/blob/7bdb74cdd517310d6bf32c0bb7d42072aeac8658/Code/Source/svFSI/MAIN.f#L109)
+
+共享 αf 要求两套权重采用同一 ρ∞。此时二阶 αm 与一阶 αm 相差 (1−ρ∞)/[2(1+ρ∞)]。ρ∞=0.5 时差为 1/6，单独调 ρ∞ 无法同时匹配两个权重。
+
+用无阻尼线性弹性模态 d″+ω²d=0 隔离时间离散效应。令 z=ωΔt，状态为 (d,b,c)=(d,Δt v,Δt²a)，从阶段平衡和位移重建得到
+
+    c_new = −[z²(d + αf b) + (1−αm + αf z²(1/2−β)) c] / (αm + αf β z²)
+    d_new = d + b + (1/2−β)c + β c_new
+    b_new = b + (1−γ)c + γ c_new
+
+令 δ=αm−αf。z→∞ 时，一个放大因子为 −(1−αf)/αf，其余一对为 −(1−δ)/(1+δ)。代入官方 `struct` 在 FSI 中的系数得到高频谱半径 5/7，EONSim 二阶权重得到 1/2。用 NumPy 对上述三阶放大矩阵求特征值，z=1、10 时官方模态的谱半径约为 0.99644、0.81306，EONSim 约为 0.98931、0.68253。该计算检查孤立线性固体模态的耗散，耦合管道的误差仍须由实际时间步收敛定量。
 
 ## 边界与输出
 

@@ -537,13 +537,16 @@ def audit_perimeter(volumes, config, pairs):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--repo", type=Path, default=HERE.parent / "fsi-benchmark-01-svFSI-Tests")
-    parser.add_argument("--output", type=Path, default=HERE / "official_mesh_audit.json")
+    parser.add_argument("--repo", required=True, type=Path, help="pinned svFSI-Tests checkout")
+    parser.add_argument("--output", required=True, type=Path, help="new run's mesh-audit JSON")
     parser.add_argument("--reference-manifest", type=Path, help="Optional independent official-inputs.json")
     parser.add_argument("--vtk-crosscheck", action="store_true", help="Read the same arrays again with installed VTK")
     parser.add_argument("--eonsim", type=Path, help="Convert and verify using this EONSim source checkout")
     parser.add_argument("--compiler", default="g++", help="g++, clang++, or cl from a Visual Studio developer shell")
     args = parser.parse_args()
+    if args.output.exists():
+        parser.error("choose a new output path for this audit")
+    args.output.parent.mkdir(parents=True, exist_ok=True)
     report = {"schema_version": 1, "benchmark": "FSI-BENCHMARK-01", "case": CASE, "commit": COMMIT,
               "status": "FAIL", "numpy_version": np.__version__, "conversion": {"status": "NOT RUN"},
               "independent_source_readback": {"status": "NOT RUN"}}
@@ -583,7 +586,8 @@ def main():
         report["status"] = status(passed)
     except (OSError, ValueError, KeyError, ET.ParseError, zlib.error, subprocess.CalledProcessError) as error:
         report["error"] = str(error)
-    args.output.write_text(json.dumps(report, indent=2, allow_nan=False) + "\n", encoding="utf-8", newline="\n")
+    with args.output.open("x", encoding="utf-8", newline="\n") as stream:
+        stream.write(json.dumps(report, indent=2, allow_nan=False) + "\n")
     print(f"{report['status']} {args.output}")
     return int(report["status"] != "PASS")
 

@@ -78,6 +78,14 @@ Weights must be in `[0, 1]` and sum to one within `1e-12`. Accepted weights are 
 
 ## Verification and pending integration
 
-The manufactured suite verifies affine Tet4 pressure and wall fields, a Tri3 vector field on unequal areas, exact node and cell permutations, vertex and interior probes, both zero-reference cases, pressure offsets and tiny nonzero references, optional traction and supplied force, and refusal of malformed or inconsistent inputs. No solver outputs are used by the suite. Native VTK/solver mapping, official-run field comparison, and cross-grid projection or interpolation are pending. Accuracy acceptance requires the separate benchmark evidence and error budget.
+The manufactured suite verifies affine Tet4 pressure and wall fields, a Tri3 vector field on unequal areas, exact node and cell permutations, vertex and interior probes, both zero-reference cases, pressure offsets and tiny nonzero references, optional traction and supplied force, and refusal of malformed or inconsistent inputs. The official svFSI snapshots have also exercised the native path and both reference comparisons. Cross-grid projection and the EONSim production trajectory remain open. Accuracy acceptance requires the separate benchmark evidence and error budget.
 
 With Matplotlib installed, `python -B plot_compare_history.py comparison.json fluid_pressure pressure-history.svg` plots the RMS, maximum, relative L2 and pressure probe histories from a saved comparison report. Use a new output path for each experiment.
+
+## EONSim VTU/PVTU adapter
+
+```text
+python -B adapt_eonsim_fields.py --repo <svFSI-Tests> --mesh-maps <official_mesh_maps.npz> --mesh-audit <audit.json> --fluid-pvd <fluid.pvd> --solid-pvd <solid.pvd> --ranks 32 --normalized <eonsim.npz> --run-id <run> --audit-id <audit>
+```
+
+The adapter checks both endpoint series, reconstructs the joined EONSim ID map from the audited original domains, checks physical tags and Tet4 connectivity, and verifies deformed coordinates against the original positions and nodal displacement. It reads ASCII and uncompressed raw-appended VTU, including rank pieces listed through PVTU, and checks owner and ghost consistency. Five targeted native-writer fixture tests pass. The production pipe series requires an actual EONSim run and its audit ID.

@@ -1,0 +1,12 @@
+{
+  "status": "PASS",
+  "commit": "d3fc827af05eaf4a67ce73332bbf8bbeafac006e",
+  "release_job_id": 787,
+  "candidate_job_id": 788,
+  "elf_sha256": "71f6f6f8e19c0eef4074082cc093af6deff13ef1fb40f9a638ea314b53fa2068",
+  "receipt_archive_sha256": "0b86c009ee28cceb65202252593d726dd3d9dbd778bb855d1d7074babd84bc9e",
+  "receipt_members_verified": 32,
+  "partition_rank_count": 32,
+  "ctest": "fsi_element_jacobian",
+  "ctest_seconds": 0.01
+}

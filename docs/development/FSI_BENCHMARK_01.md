@@ -9,6 +9,7 @@
 | Fortran 源码审计与作业 772 的 svFSI | [7bdb74cdd517310d6bf32c0bb7d42072aeac8658](https://github.com/SimVascular/svFSI/tree/7bdb74cdd517310d6bf32c0bb7d42072aeac8658) |
 | EONSim 本构实现 | `44303022f25acec11efef46183c69d3e1b4d761c` |
 | EONSim 端面交线适配 | `eb01e63d352ac507ed50a957899ccf9e67a656db` |
+| EONSim 网格弹性与压力面适配 | `7bf56ded8379d9bf906eca1fe0fe797a9d034fcb`、`d3fc827af05eaf4a67ce73332bbf8bbeafac006e` |
 
 原始执行须记录实际 svFSI 源码和 ELF。源码审计 SHA 单独列出。二者的关系由构建收据核对。
 
@@ -41,7 +42,8 @@
 | 官方输入和源码追溯 | PASS | [原件指纹与网格审计](../research/data/fsi-benchmark-01/) |
 | EONSim 源码审计与 nHK/M94 | PASS | [兼容矩阵和差异](FSI_BENCHMARK_01_CODE_AUDIT.md)，本地和 PETSc Release 定向验证 |
 | 官方原始 80 步 | PASS | 作业 772 完整结束且留下 80 步输出。[运行与独立复核](FSI_BENCHMARK_01_VALIDATION.md#官方作业-772) |
-| EONSim 同条件对照与数值验收 | BLOCKED | VMS、内部网格方程和固体积分仍有差异 |
+| EONSim 原始网格候选准备 | PASS | 作业 787 通过 Release 定向测试和 32 rank 原始网格分区 |
+| EONSim 原始网格候选与数值验收 | NOT RUN | 候选作业 788 等待完整轨迹。剩余 VMS 和时间离散差异纳入误差预算 |
 | 性能与 MPI 强扩展 | NOT RUN | [P1 准入与协议](FSI_BENCHMARK_01_PERFORMANCE.md) |
 | CMM pipe_RCR 和 vein-graft | NOT RUN | ALE pipe_3D 验收后开始 |
 
