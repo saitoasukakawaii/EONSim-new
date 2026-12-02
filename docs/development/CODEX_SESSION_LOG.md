@@ -2,6 +2,8 @@
 
 ## 2026-12-02 · FSI-BENCHMARK-01
 
+794 从失败的候选 ELF 定位首步结构残量。用 `ad02a92` 的应变变量避免近单位变形的浮点消减，795 通过 Release 定向回归并提交 796。790 的前八个全局压力峰值提供第三档时间步观测。独立核对 794/795 收据和原生样本的界面合力与 ALE 体积重建。
+
 同步核查 GitHub PR #91、固定 svFSI-Tests `c38514f`。将等容应力及 M94 容积项接入 assembled FSI，材料提交 `4430302`，建立 [Draft PR #92](https://github.com/saitoasukakawaii/EONSim-new/pull/92)。本地 MinGW 8.1 在标准库 filesystem 头失败，改用 MSVC x64 优化编译通过本构验证。773、776 完成材料的 Release 定向选测。官方 770/771 发现 Intel MPI 初始化及绑核问题，重试 772 完成原始 80 步。独立核查 VTU 确认端面交线的实际位移优先级，补齐显式选项 `eb01e63`。场比较的九项制造测试与原始 VTU 转换通过。 [数值验证](FSI_BENCHMARK_01_VALIDATION.md)
 
 继续核对 772 的全部 80 个 VTU，验证所有界面字段和正 Jacobian。对照独立 `CONSTRUCT_LELAS` 查明 svFSI 网格积分用参考权重 1/6，步首物理梯度与试探增量由 `7bf56de` 实现。回流活跃值和切线由 `d3fc827` 实现并在 787 定向验证。779、780 和 784 显示步长敏感性大于固定步长的代数容差敏感性，785 确认降低绝对门槛使 CG 在八步窗达到报告的相对限。新增 EONSim VTU/PVTU 适配测试连同既有比较测试共 14 项通过。 [轮次与收据](FSI_BENCHMARK_01_VALIDATION.md)

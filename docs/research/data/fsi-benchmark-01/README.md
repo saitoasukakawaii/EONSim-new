@@ -15,7 +15,10 @@
 | [eonsim-4430302-release-receipt.json](eonsim-4430302-release-receipt.json) | nHK/M94 的三个定向 Release CTest 和 ELF 指纹 |
 | [eonsim-eb01e63-domains-audit.json](eonsim-eb01e63-domains-audit.json) | 端面交线优先级的 Release CTest 和独立原始场复核 |
 | [eonsim-d3fc827-release-audit.json](eonsim-d3fc827-release-audit.json) | 网格弹性和定压面回流的 Release 单元测试、实际 32 rank 分区与候选身份 |
+| [eonsim-d3fc827-candidate-failures.json](eonsim-d3fc827-candidate-failures.json) | 788、789、792 的原始失败日志复核 |
+| [eonsim-ad02a92-release-and-first-step-diagnostic.json](eonsim-ad02a92-release-and-first-step-diagnostic.json) | 794 字段拒收定位与 795 Release 收据 |
 | [audit_svfsi_fields.py](audit_svfsi_fields.py) | 复算上述原生 VTU 样本，也可核对完整 80 步 |
+| [audit_interface_balances.py](audit_interface_balances.py) | 在同拓扑上复算流固界面两侧合力、Jacobian 及输出区间 ALE 相对通量 |
 | [field-comparison.md](field-comparison.md) | 同拓扑字段注册、NPZ 交换定义、探针和比较命令 |
 | [pipe3d-probes.json](pipe3d-probes.json) | 入口、中点、出口中心线压力探针及中点速度、界面运动探针 |
 | [reference-A-779-audit.json](reference-A-779-audit.json) | 固定步长收紧容差的作业复核 |
@@ -24,6 +27,7 @@
 | [772-vs-A-fields.json](772-vs-A-fields.json) | 固定时间步的容差敏感性 |
 | [A-vs-B-fields.json](A-vs-B-fields.json) | 减半时间步的同端点全场及探针对照 |
 | [A-vs-B-pressure-history.svg](A-vs-B-pressure-history.svg) | 两个时间分辨率的压力历程和误差 |
+| [startup-pressure-A-B-C.json](startup-pressure-A-B-C.json) | 三个时间分辨率的八个启动期压力峰值 |
 
 | 原始域 | 节点 | Tet4 | 边界 Tri3 |
 |---|---:|---:|---:|
@@ -48,3 +52,9 @@ python -B docs/research/data/fsi-benchmark-01/audit_svfsi_fields.py --repo <svFS
 ```
 
 指定 `--normalized <new.npz> --run-id <run> --audit-id <audit>` 将已通过拓扑、原件指纹、字段检查的原生 svFSI 快照转为比较器输入。对物理配置相同的官方数值精度派生臂，用 `--run-input <实际 svFSI.inp>` 检查时间表。减半时间步后可用 `--stride 2` 和原始时刻对齐。
+
+```text
+python -B docs/research/data/fsi-benchmark-01/audit_interface_balances.py --repo <svFSI-Tests> --reference <svfsi.npz> --candidate <eonsim.npz>
+```
+
+工具取各域原始外法向，按当前流体面积积分 Cauchy 应力，按固体参考面积积分一阶 Piola 应力。区间通量与扫掠体积来自线性端点重建。离散反力和积分器阶段平衡需由求解器原式另行复算。工具通过表示读取与重建完成，物理误差准入由验证报告给出。

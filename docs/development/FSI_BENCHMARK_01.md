@@ -43,7 +43,9 @@
 | EONSim 源码审计与 nHK/M94 | PASS | [兼容矩阵和差异](FSI_BENCHMARK_01_CODE_AUDIT.md)，本地和 PETSc Release 定向验证 |
 | 官方原始 80 步 | PASS | 作业 772 完整结束且留下 80 步输出。[运行与独立复核](FSI_BENCHMARK_01_VALIDATION.md#官方作业-772) |
 | EONSim 原始网格候选准备 | PASS | 作业 787 通过 Release 定向测试和 32 rank 原始网格分区 |
-| EONSim 原始网格候选与数值验收 | NOT RUN | 候选作业 788 等待完整轨迹。剩余 VMS 和时间离散差异纳入误差预算 |
+| EONSim 原始网格候选 `d3fc827` | FAIL | 788、789、792 接受 0/80，首步到达 Newton 上限 |
+| EONSim 近零应变本构 Release 复核 | PASS | 794 定位首步结构残量，795 在 `ad02a92` 上通过定向 CTest |
+| EONSim 数值资格 | NOT RUN | 原输入和阈值的候选作业 796 已提交，剩余 VMS 和时间离散差异须纳入误差预算 |
 | 性能与 MPI 强扩展 | NOT RUN | [P1 准入与协议](FSI_BENCHMARK_01_PERFORMANCE.md) |
 | CMM pipe_RCR 和 vein-graft | NOT RUN | ALE pipe_3D 验收后开始 |
 

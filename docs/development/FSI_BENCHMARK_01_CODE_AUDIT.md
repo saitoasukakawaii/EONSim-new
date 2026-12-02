@@ -40,6 +40,8 @@ svFSI 在步首 X+dₘ,n 求物理梯度，取试探网格位移增量 dₘ,stag
 
 svFSI 把二阶 Piola 应力及材料切线送入 `STRUCT3D`。EONSim 以 P 直接装配参考构形虚功。Tet4 中 F 为常量，单元切线包含位移对求解速度的时间链系数和一致质量矩阵。J≤0 进入拒步路径。新增模型显式选用 assembled；旧 `linear` / `neo_hookean` 的 checkpoint 材料编号仍为 0 / 1。位移、速度、应力与能量都从同一试探状态计算。 [官方材料模型](https://github.com/SimVascular/svFSI/blob/7bdb74cdd517310d6bf32c0bb7d42072aeac8658/Code/Source/svFSI/MATMODELS.f#L136) · [M94](https://github.com/SimVascular/svFSI/blob/7bdb74cdd517310d6bf32c0bb7d42072aeac8658/Code/Source/svFSI/MATMODELS.f#L539)
 
+近单位变形时，直接求 P 会相减两个量级约为 μ 的项，同时 J−1 会消减单位项。`ad02a92` 从单元的 H=∇d 直接计算 J−1，使用恒等式 J−1=tr H+二阶主子式和+det H。等容应力改写为 aF⁻ᵀ dev(H+Hᵀ+HᵀH)，能量余项在 J→1 时用消去低阶项的等价表达计算。本地优化编译通过 ±1e−18 单轴应变、有限变形 Jv 和能量导数测试。候选输入与接受门槛保持原值，重新执行结果见[验证记录](FSI_BENCHMARK_01_VALIDATION.md)。
+
 ## 时间层和耦合
 
 两套代码均以 α 表示新时刻权重，αf=1/(1+ρ∞)，γ=1/2+αm−αf，位移映射的 β=(1+αm−αf)²/4。ρ∞=0.5 时，αf=2/3。

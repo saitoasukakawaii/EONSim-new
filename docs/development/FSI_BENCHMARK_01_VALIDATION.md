@@ -15,7 +15,8 @@
 | 双软件独立原式残量 | NOT RUN | 求解器报告的残量已核，无独立矩阵/RHS 重建 |
 | svFSI 收紧容差与减半步长序列 | PASS | 作业 779、780 完成，作业 784 完成两个六场比较 |
 | 独立时间误差上界及空间误差预算 | BLOCKED | 减半步长差异较大，需第三个时间层级和空间层级 |
-| EONSim 原始网格候选 80 步 | NOT RUN | 候选作业 788 的完整轨迹待验。精度资格依赖独立对比 |
+| EONSim 原始网格候选 `d3fc827` | FAIL | 788、789、792 在首步达到 Newton 上限，无接受步 |
+| EONSim 近零应变本构定向回归 | PASS | 795 验证 `ad02a92`，原始网格候选作业 796 已提交 |
 | 实际轨迹对照、守恒、误差预算与时间历程图 | NOT RUN | 待两个程序的完整原始轨迹与独立精度参考 |
 
 本地点测编译了 `tests/verify_hyperelastic_element.cpp`、`src/physics/hyperelastic.cpp`、`src/physics/solid_element.cpp`、`src/fem/tet4.cpp`，编译选项为 `/std:c++17 /O2 /DNDEBUG /EHsc /utf-8 /Iinclude`。MinGW 8.1 的标准库头文件先在 `std::filesystem::path` 编译失败，改用本机 MSVC x64 完成同一测试。Release 和 MPI 的结果由实际运行收据记录。比较器和复现步骤见[证据目录](../research/data/fsi-benchmark-01/README.md)。
@@ -26,6 +27,10 @@
 
 `d3fc827` 的作业 787 增量构建并通过 `fsi_element_jacobian`。实际原始网格分区有 289,925 个 Tet4 和 32 个 rank 分片。作业 788 使用同一 ELF，候选代数控制为 assembled SuperLU_DIST 直接解，保留原始物性及每步输出。 [Release 与分区收据](../research/data/fsi-benchmark-01/eonsim-d3fc827-release-audit.json)
 
+788 的 SuperLU_DIST、789 的基本线搜索与逐项加法、792 的 MUMPS/COO 均在首步第 20 次 Newton 校正退出。三个最终 SNES 范数分别为 5.08e−10、1.43e−9、7.43e−10。原始日志独立提取的线性修正最大相对原式残量低于 3.1e−15。 [失败收据](../research/data/fsi-benchmark-01/eonsim-d3fc827-candidate-failures.json)
+
+作业 794 在旧 ELF 上用五次迭代的 SNES 诊断配置进入步末字段检查，保留最终字段门槛。结构块 RMS 为 3.50e−12，其门槛为 1e−12。网格、压力和速度块均通过，结构块拒收，接受步为 0。修复后的作业 795 通过 Release `hyperelastic_element_jacobian`。独立核对两个收据的文件哈希、Git 树以及 203 个源文件 blob。稳定表达式和测试见[源码审计](FSI_BENCHMARK_01_CODE_AUDIT.md)。 [诊断及 Release 收据](../research/data/fsi-benchmark-01/eonsim-ad02a92-release-and-first-step-diagnostic.json)
+
 ## 官方作业 772
 
 node01 在 32 MPI ranks 上以原始输入完成 80 个端点，`sacct` 为 COMPLETED 和退出码 0。svFSI 的实际构建使用 Intel MPI 2021.5、Trilinos 13.0.1 和 GCC Fortran 11.3.0。采样到 32 个不同、单核绑定的 MPI 进程。第 1 步的 `Proc_ID` 在 32 个分区上覆盖全部原始体单元。启动器 elapsed 509.18 s，采样的全 rank RSS 和峰值为 10,749,252 KiB，最大的单 rank VmHWM 为 709,748 KiB。批作业 stderr 留有一条 srun 的 CPU 数提醒，核数以实际进程亲和与分区阵列交叉确认。该配置只用于官方原始复现。 [独立收据复核](../research/data/fsi-benchmark-01/baseline-772-receipt-audit.json)
@@ -35,6 +40,8 @@ FS 共 397 次校正，MS 共 317 次校正。重读原始日志记录，80 步�
 对第 1、40、80 步原始 VTU 重新计算 SHA-256，核对坐标、分域拓扑、流体和壁速度、压力、固体位移、网格位移与界面迹。抽样均有正网格和固体变形 Jacobian。ALE/固体位移在 7,294 对界面节点逐点相等，包括交线，共用速度也逐点相等。第 80 步流体/固体最小 J 分别为 0.9792252 和 1.0005497。全部 80 步原始输出的文件清单和指纹已保留。 [字段与 Jacobian](../research/data/fsi-benchmark-01/baseline-772-fields.json) · [原始输出 SHA-256](../research/data/fsi-benchmark-01/baseline-772-raw-outputs.sha256)
 
 样本同时报告三个流体边界的绝对外向通量，以及按流体当前面积重建的 Cauchy 牵引合力和按壁参考面积重建的 nHK/M94 一阶 Piola 牵引合力。两侧各用本域外法向。此统计用于核查方向和量级，离散界面反力、阶段质量预算和 GCL 仍需从原始方程与时间历史重建。原生样本到 NPZ 再到六个物理场的恒等比较已通过。
+
+从静止冷启动连接相邻输出端点，在区间内线性重建节点位置与速度。Tri3 有向面积关于时间二次变化，相对流量最多为三次，因此用 Simpson 公式积分。原件第 1、40、80 步做工具复核，四面体体积增量与边界扫掠体积之差的最大绝对值为 5.56e−15（原始体积单位），两份同源输入的流体和固体合力差均为零。这个检验覆盖输出构形与积分一致性，离散时间阶段的 GCL 和反力仍需独立重建。 [复算工具](../research/data/fsi-benchmark-01/audit_interface_balances.py)
 
 在 node01 已逐个读取所有 80 个原始 VTU，并复核清单中的逐文件 SHA-256。全部快照的坐标注册、Tet4 分域拓扑与原始数据一致。全程流体、固体的最小 J 分别为 0.95503345、0.99771761。全部快照的流固界面速度和网格–壁位移差为零，入口、出口交线的结构轴向位移为零。 [80 步原件审计](../research/data/fsi-benchmark-01/baseline-772-native-fields-all.json) · [官方轨迹图](../research/data/fsi-benchmark-01/baseline-772-history.svg)
 
@@ -54,6 +61,8 @@ FS 共 397 次校正，MS 共 317 次校正。重读原始日志记录，80 步�
 | 界面位移 | 1.58e−9 | 0.1194 | 0.01057 |
 
 时间步敏感性在初始压力扰动处最突出。压力在第一个共同终点 t=1e−4 的相对 L2 为 0.41835，全程峰值 RMS 为 4,551.4（原始压力单位）。固定步长收紧容差的观测差远小于减半步长的差。两个时间层级支持差值观测，时间收敛阶、渐近误差上界与求解器相当精度仍待验证。 [字段复核](../research/data/fsi-benchmark-01/svfsi-reference-sensitivity-audit.json) · [压力时间历程](../research/data/fsi-benchmark-01/A-vs-B-pressure-history.svg)
+
+作业 790 以 2.5e−5 完成第三个时间层级的前 32 步。八个共同物理时刻上，流体节点最高压力的相邻差均递减。在 t=1e−4，A–B 差为 35,366.16，B–C 差为 5,874.42，单位沿用输入。此检查覆盖初始峰压。完整终点全场的第三时间层级和空间参考仍待。 [三档起始峰压](../research/data/fsi-benchmark-01/startup-pressure-A-B-C.json)
 
 ## 轨迹比较与物理守恒
 
