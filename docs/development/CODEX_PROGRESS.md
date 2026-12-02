@@ -1,5 +1,7 @@
 # EONSim Codex Development Progress
 
+2026-12-02，766 和 767 完成两条求解路径的同分配直接配对及独立复审。整体耦合 MG 与 legacy 的 128×1 C20 端到端中位时间分别为 817.33 s 和 307.22 s。[正式证据](FSI_SCALABLE_10_PERFORMANCE.md#同一-1281-分配的双求解路径正式配对)
+
 2026-12-02，FSI-SCALABLE-10 完成了同构建 128 物理核的 legacy 正式验收。761 从未缩域 64×2 到实测缩域的 128×1 子 LU 和 restart 180 的中位总耗时为 435.44→302.46 s，配对中位降幅 30.5401%。763 独立重读八个窗口的原始输出。744 完成由新配置冷起算的 C224 七周期。760 的两 rank GMRES 粗层完整 20 步 restart 单配对通过，外层迭代与 T_job 分别下降 9.97% 和 8.05%。[阶段性能](FSI_SCALABLE_10_PERFORMANCE.md) · [独立验证](FSI_SCALABLE_10_VALIDATION.md)
 
 2026-12-02，FSI-SCALABLE-10 作业 727 完成新构建的 128 核 C20 正式 AB/BA/AB。单 rank 终层 MUMPS 相对 64 粗层 ranks 的总耗时配对中位降幅为 38.5312%。723 验收新配置第一个物理周期。722 在生产提交 `1304419` 上通过 B416/C409 独立原式。[阶段报告](FSI_SCALABLE_10.md)

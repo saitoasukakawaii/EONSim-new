@@ -150,3 +150,8 @@
 765 的 FGMRES、PIPEFGMRES 分别得到 1.8645954599597397e−15、1.8720120558908455e−15 的独立未缩放 FP64 残量，低于对应冻结上限 1.9084936833830605e−15，两臂实际 KSP reason 为 2。结构原式相对残量约 8.4569e−4，六个近零模态、64 个 MPI rank 和逐 rank 绑定均已查验。宽累加结论一致。该收据对应 C409 单个冻结首校正。
 
 743 的继承预加载变量使环境预检退出。751 的 NUMA0 未满足本地内存准入。757 未证实 64 个 rank 的实际绑核。762 的 Open MPI 主机参数仅声明了一个可用 slot。764 增加显式 64 slots 后通过实际绑核并求得合格对照向量，随后因诊断脚本加载已固定的 gate 时缺少其同目录模块而退出。765 预先验证 import 搜索路径后复跑两臂，保留原退出记录和 764 对照的独立复算。765 的主机与祖先可用内存余量均高于阶段门槛。[启动终态](../research/data/fsi-scalable-10/pipefgmres-765/slurm-terminal.psv) · [独立 FP64](../research/data/fsi-scalable-10/pipefgmres-765/independent-fp64.json)
+
+
+## 双路径直接配对复审
+
+766 的八个 20 步窗口共用真实 128-rank 分区及 654 的独立 SuperLU_DIST 参考。767 从 766 原件重新验证实际绑定、共用输入与 1304419 Release、原式修正、两路线实际 coarse 子解、末步可达性及资源守门。每窗的 11 个全场量覆盖五个输出相位，压力面与 49 项历史比较均合格。四组 A/B 全场对照和原始计时也经过独立复算。[独立原件清单](../research/data/fsi-scalable-10/c20-cross-766/independent-result.json)

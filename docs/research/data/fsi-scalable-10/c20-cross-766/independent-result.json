@@ -1,0 +1,570 @@
+{
+  "job": "766",
+  "status": "qualified_cross_route_measurement",
+  "rounds": [
+    {
+      "index": 0,
+      "order": [
+        "A",
+        "B"
+      ],
+      "arms": {
+        "A": {
+          "T_prepare": 0.06770413368940353,
+          "T_job": 822.2053080331534,
+          "T_total": 822.2730121668428,
+          "iterations": 9016,
+          "max_original_fraction": 0.9999303697375415,
+          "rss_peak": 21915336704
+        },
+        "B": {
+          "T_prepare": 0.058960276655852795,
+          "T_job": 310.33330870606005,
+          "T_total": 310.3922689827159,
+          "iterations": 4994,
+          "max_original_fraction": 0.9963944767922349,
+          "rss_peak": 16146718720
+        }
+      },
+      "evidence": {
+        "A": [
+          {
+            "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/cross-route-c20.hG1B0LYJ/job-766/warmup-A/run.json",
+            "sha256": "3b665af94164226137bc8bf12e1e141c7fb6189cf40212b014cf8081ec67fc5e"
+          },
+          {
+            "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/cross-route-c20.hG1B0LYJ/job-766/warmup-A/resources.json",
+            "sha256": "97b3222a42d8230e85e79b5dfdeb779c94cdf64821985dc68e1026a691672893"
+          },
+          {
+            "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/cross-route-c20.hG1B0LYJ/job-766/warmup-A/launch.command",
+            "sha256": "7931f2398fb5343adad0fadbb6346c924354481015ecd35c74f594d83b24de98"
+          },
+          {
+            "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/cross-route-c20.hG1B0LYJ/job-766/warmup-A/solve.log",
+            "sha256": "3ce1813c3d80a88bb8f687787a3d34beaa6e709e50aa9ee6537f054c6a034ec3"
+          },
+          {
+            "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/cross-route-c20.hG1B0LYJ/job-766/warmup-A/guard-clock.json",
+            "sha256": "55c16cb722635cfacce2ac750581b84c1ab4bc636dbae67b9bf99d70041bb45a"
+          },
+          {
+            "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/cross-route-c20.hG1B0LYJ/job-766/warmup-A/original-corrections.json",
+            "sha256": "3f29342338dd4d0c39633aa852945ac730276a0f48440cf1ae7c34de3f2d6edd"
+          },
+          {
+            "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/cross-route-c20.hG1B0LYJ/job-766/warmup-A/route-child.json",
+            "sha256": "16735945b88e3642524704a706a884533435281cace05d44cd5063f28c7f991a"
+          },
+          {
+            "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/cross-route-c20.hG1B0LYJ/job-766/warmup-A/worker-bindings.json",
+            "sha256": "9e44a44069fe45d002564c865f20e938260a63e04b3fee5842100bd5c9590ba8"
+          },
+          {
+            "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/cross-route-c20.hG1B0LYJ/job-766/warmup-A/output-manifest.json",
+            "sha256": "56f62066e02f9d3fc278e23128490b7138dce16c0a9041bf26fda2fbae3fe448"
+          },
+          {
+            "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/cross-route-c20.hG1B0LYJ/job-766/warmup-A/reference-comparison.json",
+            "sha256": "7be04b37b7d1b902dc57a02d22e18a405a97ce5141ae2f51ef28213c442c6ac4"
+          },
+          {
+            "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/cross-route-c20.hG1B0LYJ/job-766/warmup-A/step-and-correction-times.json",
+            "sha256": "4e9ba9950525953f3aa7a54315feb06776dbb0d67bf2a7b1a52eed011f4628ae"
+          }
+        ],
+        "B": [
+          {
+            "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/cross-route-c20.hG1B0LYJ/job-766/warmup-B/run.json",
+            "sha256": "c068e2c046fb91b22b73c9192aeda5ae7f9d072d57e8dea4a6ff5fb50a39fc0a"
+          },
+          {
+            "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/cross-route-c20.hG1B0LYJ/job-766/warmup-B/resources.json",
+            "sha256": "76bee1774d92dc5ff85cc7426d34a7b7a6a200d6e2e0304f8b4f9d9cf6197d93"
+          },
+          {
+            "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/cross-route-c20.hG1B0LYJ/job-766/warmup-B/launch.command",
+            "sha256": "f5499288a0d5cdbd55e2057d6c839ac02ce2e9eb79092c38275ee51598b8c050"
+          },
+          {
+            "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/cross-route-c20.hG1B0LYJ/job-766/warmup-B/solve.log",
+            "sha256": "82123cfe5acd54413b060d41802b6e31ec70c141fcf4d21fc2456a3333213fda"
+          },
+          {
+            "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/cross-route-c20.hG1B0LYJ/job-766/warmup-B/guard-clock.json",
+            "sha256": "46ea9c6e340f6ccfd2b785d9d694b16b4f9d0161809913ec33b7872e035ff4d2"
+          },
+          {
+            "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/cross-route-c20.hG1B0LYJ/job-766/warmup-B/original-corrections.json",
+            "sha256": "0a273c2b7f6155614420a5fcf8bb049c7c1339aa8e790dc1ba065fbf68886220"
+          },
+          {
+            "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/cross-route-c20.hG1B0LYJ/job-766/warmup-B/route-child.json",
+            "sha256": "7f90eaaceb0624efda4094cc9789a6ea9db89e5cb56c4089e67597f01d0b75dd"
+          },
+          {
+            "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/cross-route-c20.hG1B0LYJ/job-766/warmup-B/worker-bindings.json",
+            "sha256": "3173dc4a01b2edce2c8eeca4055e9c06e561fb37b42f60737b7b08cdb65dd2f8"
+          },
+          {
+            "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/cross-route-c20.hG1B0LYJ/job-766/warmup-B/output-manifest.json",
+            "sha256": "0a82e816589716992450cd6afa1ff7655fafa1a43c755f39c7510cd67874f7c2"
+          },
+          {
+            "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/cross-route-c20.hG1B0LYJ/job-766/warmup-B/reference-comparison.json",
+            "sha256": "d8c7f2929d397d0a893b1c2014d829052684eeb8f14cbbec745c810970d54d91"
+          },
+          {
+            "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/cross-route-c20.hG1B0LYJ/job-766/warmup-B/step-and-correction-times.json",
+            "sha256": "596eb2988764311e56de7489eb7165c9b77dd154502f15d40fe00f9a2db0887a"
+          }
+        ]
+      },
+      "comparison": {
+        "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/cross-route-c20.hG1B0LYJ/job-766/warmup-comparison.json",
+        "sha256": "62bf6d07f95b0ffa70745fce8e0edc35268166e36490565087cc2a0dba77311f"
+      }
+    },
+    {
+      "index": 1,
+      "order": [
+        "A",
+        "B"
+      ],
+      "arms": {
+        "A": {
+          "T_prepare": 0.060340818017721176,
+          "T_job": 819.5765041895211,
+          "T_total": 819.6368450075388,
+          "iterations": 9018,
+          "max_original_fraction": 0.9999721437457052,
+          "rss_peak": 21941334016
+        },
+        "B": {
+          "T_prepare": 0.08094293437898159,
+          "T_job": 306.0337455254048,
+          "T_total": 306.1146884597838,
+          "iterations": 4983,
+          "max_original_fraction": 0.9996733426414296,
+          "rss_peak": 16171642880
+        }
+      },
+      "evidence": {
+        "A": [
+          {
+            "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/cross-route-c20.hG1B0LYJ/job-766/round-1-A/run.json",
+            "sha256": "2cb0d0380dd59433c8b1b12552fba436bd6870bfe6737f04cbdf06ae73e51f3a"
+          },
+          {
+            "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/cross-route-c20.hG1B0LYJ/job-766/round-1-A/resources.json",
+            "sha256": "3e891760558630926ef89272a546f0fe6b07000b7080c8421f3a1e0f80cb56e3"
+          },
+          {
+            "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/cross-route-c20.hG1B0LYJ/job-766/round-1-A/launch.command",
+            "sha256": "50e3e01202d16c7b85a0f5a834197321465e2138c5d1b60bb89796b23af99d83"
+          },
+          {
+            "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/cross-route-c20.hG1B0LYJ/job-766/round-1-A/solve.log",
+            "sha256": "925559c053d050032397621dfa2e2acc9dfef6c2199dcd0f2c6bfedfc9d08b52"
+          },
+          {
+            "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/cross-route-c20.hG1B0LYJ/job-766/round-1-A/guard-clock.json",
+            "sha256": "4c180ec5c7e468353dc96ff719573471517b8ed0b9ff08b9e575e20ad6f5e3b5"
+          },
+          {
+            "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/cross-route-c20.hG1B0LYJ/job-766/round-1-A/original-corrections.json",
+            "sha256": "8f0bf411d8ba4d470c50b91aa14c3c5190103d05375c84f240b4b333b62d21bc"
+          },
+          {
+            "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/cross-route-c20.hG1B0LYJ/job-766/round-1-A/route-child.json",
+            "sha256": "d03f2a956b0ce8dcf438a75216a4d8ca493f1dcb3e6521774ef8dba15d39d249"
+          },
+          {
+            "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/cross-route-c20.hG1B0LYJ/job-766/round-1-A/worker-bindings.json",
+            "sha256": "5666347c90c764fc0654f8f9fcdf4d0f223bba1479698045bdc7de6e561fb189"
+          },
+          {
+            "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/cross-route-c20.hG1B0LYJ/job-766/round-1-A/output-manifest.json",
+            "sha256": "eba092c656a328799468cf29998f17112be5a7de7f44d2568be60aec721e3037"
+          },
+          {
+            "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/cross-route-c20.hG1B0LYJ/job-766/round-1-A/reference-comparison.json",
+            "sha256": "3a009dc2e23c4d96ec73f83df217193df024794b29637db932b66a04f1bf9952"
+          },
+          {
+            "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/cross-route-c20.hG1B0LYJ/job-766/round-1-A/step-and-correction-times.json",
+            "sha256": "b6e440301d795eb422b262b3ff9c36c97195d2fc2b06a73acc88cfcb4875b504"
+          }
+        ],
+        "B": [
+          {
+            "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/cross-route-c20.hG1B0LYJ/job-766/round-1-B/run.json",
+            "sha256": "63c3d97676dbfaae25a470a7ee8941f612ca9124e207b146b84fb44e12cb0ad2"
+          },
+          {
+            "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/cross-route-c20.hG1B0LYJ/job-766/round-1-B/resources.json",
+            "sha256": "c26b0da5da2cfee1c8bfc411577d1bdd58a1ff9757cf669dde8449ac3202d6de"
+          },
+          {
+            "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/cross-route-c20.hG1B0LYJ/job-766/round-1-B/launch.command",
+            "sha256": "287cd2f793b6148b33dc41337299d7a4796b4bad0292363a33050b34f3597c31"
+          },
+          {
+            "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/cross-route-c20.hG1B0LYJ/job-766/round-1-B/solve.log",
+            "sha256": "cb277349a82ac0edf9e9231343eb3c41be1dc38facfbf3227bcdfdf4bbe0a510"
+          },
+          {
+            "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/cross-route-c20.hG1B0LYJ/job-766/round-1-B/guard-clock.json",
+            "sha256": "b65b6c06b580b943edff9d498ef898da9ba5c4dfeacbcb5190a45d118960f7c4"
+          },
+          {
+            "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/cross-route-c20.hG1B0LYJ/job-766/round-1-B/original-corrections.json",
+            "sha256": "f7e5e99e5ae6a142a97f1175ebe24a4f4cafc5d31472126010c0512fff1fd95a"
+          },
+          {
+            "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/cross-route-c20.hG1B0LYJ/job-766/round-1-B/route-child.json",
+            "sha256": "2eec41a82974ff0a2b771c3d5e865a2acfb429f21ceebf83412403130317983e"
+          },
+          {
+            "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/cross-route-c20.hG1B0LYJ/job-766/round-1-B/worker-bindings.json",
+            "sha256": "e1290db54868f124ede8f11035bde565a31ed6e88f21225aa841f6e3921cec9b"
+          },
+          {
+            "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/cross-route-c20.hG1B0LYJ/job-766/round-1-B/output-manifest.json",
+            "sha256": "1215e0f7c51bf2e182c7f612a31a92cef0974d9f4502365a66f3924a03938aee"
+          },
+          {
+            "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/cross-route-c20.hG1B0LYJ/job-766/round-1-B/reference-comparison.json",
+            "sha256": "6602d6c5b9217114c1c52e4b320a83d04eac0509d0d913e1d8665556c034051e"
+          },
+          {
+            "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/cross-route-c20.hG1B0LYJ/job-766/round-1-B/step-and-correction-times.json",
+            "sha256": "4d3922f88d797cb9a2b5fb2656e21ca44c1fa949742b00e35e8f2feda94d9d38"
+          }
+        ]
+      },
+      "comparison": {
+        "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/cross-route-c20.hG1B0LYJ/job-766/round-1-comparison.json",
+        "sha256": "cc40935f104752fd654a7d7b4147bffa15ae1635956d28a57157b34c92a9e105"
+      }
+    },
+    {
+      "index": 2,
+      "order": [
+        "B",
+        "A"
+      ],
+      "arms": {
+        "B": {
+          "T_prepare": 0.06819544266909361,
+          "T_job": 311.0982169471681,
+          "T_total": 311.1664123898372,
+          "iterations": 4995,
+          "max_original_fraction": 0.996600578997938,
+          "rss_peak": 16171626496
+        },
+        "A": {
+          "T_prepare": 0.0666655134409666,
+          "T_job": 815.7895743129775,
+          "T_total": 815.8562398264185,
+          "iterations": 9016,
+          "max_original_fraction": 0.9977942868582104,
+          "rss_peak": 21943902208
+        }
+      },
+      "evidence": {
+        "B": [
+          {
+            "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/cross-route-c20.hG1B0LYJ/job-766/round-2-B/run.json",
+            "sha256": "e9ef05c4f658f0152b7726fb4588a7290a8b8763bef39c317e83691f5801d755"
+          },
+          {
+            "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/cross-route-c20.hG1B0LYJ/job-766/round-2-B/resources.json",
+            "sha256": "f9dd25570abf0358e18f38b076777ef8de8d94af497801e7d7798cf1906f8edf"
+          },
+          {
+            "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/cross-route-c20.hG1B0LYJ/job-766/round-2-B/launch.command",
+            "sha256": "e75ea67a177d326c5716810e1210ae54e7a0ff05a309460a59294469c241192c"
+          },
+          {
+            "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/cross-route-c20.hG1B0LYJ/job-766/round-2-B/solve.log",
+            "sha256": "9c1c53a64899f4136826df97c75c7b219d6ef2d886495129f5edbf27c3c28752"
+          },
+          {
+            "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/cross-route-c20.hG1B0LYJ/job-766/round-2-B/guard-clock.json",
+            "sha256": "e4456463b6cbb615f0cb9496263e8105256a2ff201477cd1b65a204d79d150a1"
+          },
+          {
+            "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/cross-route-c20.hG1B0LYJ/job-766/round-2-B/original-corrections.json",
+            "sha256": "502f29b0fd426fafa90352e47c69ed6f989c66ab3733922516c73b1193aef854"
+          },
+          {
+            "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/cross-route-c20.hG1B0LYJ/job-766/round-2-B/route-child.json",
+            "sha256": "509470e75aabc049d11719db8a9a40cd89f00e38ade5dca314dddb76aa378ab7"
+          },
+          {
+            "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/cross-route-c20.hG1B0LYJ/job-766/round-2-B/worker-bindings.json",
+            "sha256": "753a61596f94cc35af9bf0c3b33a2c1224fa13a1e04edc1967299c5a532b37d7"
+          },
+          {
+            "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/cross-route-c20.hG1B0LYJ/job-766/round-2-B/output-manifest.json",
+            "sha256": "4c58d0f1c0d81ddb048d7f27a17fe26d05a2b6311297f36dbec416ebf7461ceb"
+          },
+          {
+            "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/cross-route-c20.hG1B0LYJ/job-766/round-2-B/reference-comparison.json",
+            "sha256": "ed49674c075b126aef29efa7c6eaabfb5d3629c6493c209c47da483a2884b8de"
+          },
+          {
+            "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/cross-route-c20.hG1B0LYJ/job-766/round-2-B/step-and-correction-times.json",
+            "sha256": "f03f0e8bc5b717c3ccb079751e04411e99b9b8bd7080ca539262e147cef9f80f"
+          }
+        ],
+        "A": [
+          {
+            "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/cross-route-c20.hG1B0LYJ/job-766/round-2-A/run.json",
+            "sha256": "2b8207dd67ac3aac71e3c737cf18b5c3f196bf5a9502544db2c5b4dde5317739"
+          },
+          {
+            "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/cross-route-c20.hG1B0LYJ/job-766/round-2-A/resources.json",
+            "sha256": "a9b255831dd5e5543de2f5b6582127d538cd9ab7e9105899311c8b49b767f433"
+          },
+          {
+            "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/cross-route-c20.hG1B0LYJ/job-766/round-2-A/launch.command",
+            "sha256": "ef443b2c26e833c7a9e27bb9d2b9ebb0bedb9198080ce9bab9bbd3feee1e1ad8"
+          },
+          {
+            "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/cross-route-c20.hG1B0LYJ/job-766/round-2-A/solve.log",
+            "sha256": "85ddc9de8e0dc82f8673cd283285d47a6349af88b6b7e3ed36b6b0d10f02fcf0"
+          },
+          {
+            "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/cross-route-c20.hG1B0LYJ/job-766/round-2-A/guard-clock.json",
+            "sha256": "ef9e22960e5fdb08cd5a1e612c949e866c9127432547751fb56ab084a0ddb795"
+          },
+          {
+            "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/cross-route-c20.hG1B0LYJ/job-766/round-2-A/original-corrections.json",
+            "sha256": "301784cee5e89c1e0f7e9e4b77feb0a3e1c02cddd98bdd8974e80be03f6fb305"
+          },
+          {
+            "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/cross-route-c20.hG1B0LYJ/job-766/round-2-A/route-child.json",
+            "sha256": "d03f2a956b0ce8dcf438a75216a4d8ca493f1dcb3e6521774ef8dba15d39d249"
+          },
+          {
+            "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/cross-route-c20.hG1B0LYJ/job-766/round-2-A/worker-bindings.json",
+            "sha256": "384f038539ec96439b3d764a97720f22f68f78ac429895a561a7068c9613c504"
+          },
+          {
+            "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/cross-route-c20.hG1B0LYJ/job-766/round-2-A/output-manifest.json",
+            "sha256": "098b51528c01fef1e1439fc2ab54be93b908762f7e563e5f0292568278208164"
+          },
+          {
+            "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/cross-route-c20.hG1B0LYJ/job-766/round-2-A/reference-comparison.json",
+            "sha256": "434c2c992f43cf541ed9a5db94a3e895474a6c3d624395214448643aa05ee36a"
+          },
+          {
+            "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/cross-route-c20.hG1B0LYJ/job-766/round-2-A/step-and-correction-times.json",
+            "sha256": "eb0224274c4f068b1f3754c4fae4b5fc0336da18ad42ec9161a6f8d79e32778e"
+          }
+        ]
+      },
+      "comparison": {
+        "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/cross-route-c20.hG1B0LYJ/job-766/round-2-comparison.json",
+        "sha256": "bb2204b79abacd22828a73b5063516b5011a60cd2cc3adda95bafcf329d1d974"
+      }
+    },
+    {
+      "index": 3,
+      "order": [
+        "A",
+        "B"
+      ],
+      "arms": {
+        "A": {
+          "T_prepare": 0.0830238489434123,
+          "T_job": 817.248042197898,
+          "T_total": 817.3310660468414,
+          "iterations": 9016,
+          "max_original_fraction": 0.9996852130568309,
+          "rss_peak": 21935902720
+        },
+        "B": {
+          "T_prepare": 0.058735392056405544,
+          "T_job": 307.1584711149335,
+          "T_total": 307.2172065069899,
+          "iterations": 4986,
+          "max_original_fraction": 0.995377515959222,
+          "rss_peak": 16174288896
+        }
+      },
+      "evidence": {
+        "A": [
+          {
+            "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/cross-route-c20.hG1B0LYJ/job-766/round-3-A/run.json",
+            "sha256": "d00772c1da86fa8dd280aba990521659896c9e691ddb8a8e3e2244a4ccfa8dec"
+          },
+          {
+            "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/cross-route-c20.hG1B0LYJ/job-766/round-3-A/resources.json",
+            "sha256": "c0ebcf16709d7f07e5e559882294ceb8cf58fda603ea0a4671862386d45de215"
+          },
+          {
+            "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/cross-route-c20.hG1B0LYJ/job-766/round-3-A/launch.command",
+            "sha256": "d0c187328feab6bb6e5f1e8b997a614d0ee8581f904d0b13bf3659c0a7a29a10"
+          },
+          {
+            "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/cross-route-c20.hG1B0LYJ/job-766/round-3-A/solve.log",
+            "sha256": "b9ac2eed092c4cfcddecafa2ee08ade5e4591b22220412ec2efe9fd4d4903f43"
+          },
+          {
+            "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/cross-route-c20.hG1B0LYJ/job-766/round-3-A/guard-clock.json",
+            "sha256": "622105600ba77ba2d5e352fc294fe92577fe630618c5b3251beb943174738de0"
+          },
+          {
+            "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/cross-route-c20.hG1B0LYJ/job-766/round-3-A/original-corrections.json",
+            "sha256": "074e0ca0c27adfd8e1fb29710af78c004d8d969f96cfa8da466ed432073c8009"
+          },
+          {
+            "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/cross-route-c20.hG1B0LYJ/job-766/round-3-A/route-child.json",
+            "sha256": "d03f2a956b0ce8dcf438a75216a4d8ca493f1dcb3e6521774ef8dba15d39d249"
+          },
+          {
+            "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/cross-route-c20.hG1B0LYJ/job-766/round-3-A/worker-bindings.json",
+            "sha256": "c56f7a0fc20275dd2b2501cc5b5fd760a664fe5438228ac12cdc18b63749dd75"
+          },
+          {
+            "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/cross-route-c20.hG1B0LYJ/job-766/round-3-A/output-manifest.json",
+            "sha256": "ff6168694e0112b1304c63a8e7e9d9b9e89601d0673a6a82ef1757786eb4206b"
+          },
+          {
+            "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/cross-route-c20.hG1B0LYJ/job-766/round-3-A/reference-comparison.json",
+            "sha256": "c133974c0d3fc964cb776b4b91e8fd39e69d1634dc7e5c07c0f6601299f3d2e3"
+          },
+          {
+            "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/cross-route-c20.hG1B0LYJ/job-766/round-3-A/step-and-correction-times.json",
+            "sha256": "dac5c0d39c6b2fc8b3041356c31350077736330bc8e14ede6d0e1c94c6ecc01d"
+          }
+        ],
+        "B": [
+          {
+            "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/cross-route-c20.hG1B0LYJ/job-766/round-3-B/run.json",
+            "sha256": "935e97a477e2d2ff7feb4ca02269c5a77300df86094c36375fbc80660bbe5d0e"
+          },
+          {
+            "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/cross-route-c20.hG1B0LYJ/job-766/round-3-B/resources.json",
+            "sha256": "86ddb500e51860c8731507c62ef7c89b713825b49ae89851fef73c6c84c857e2"
+          },
+          {
+            "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/cross-route-c20.hG1B0LYJ/job-766/round-3-B/launch.command",
+            "sha256": "45ecd13f7c33d22a12d550c37499ab6c3270821c13dd74ea1ca79ad37d20db3e"
+          },
+          {
+            "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/cross-route-c20.hG1B0LYJ/job-766/round-3-B/solve.log",
+            "sha256": "6737935fb491e486e276c1e93b520f231894d4d597e69fd562a545963a284c21"
+          },
+          {
+            "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/cross-route-c20.hG1B0LYJ/job-766/round-3-B/guard-clock.json",
+            "sha256": "452ab2c853ff6110fbf29988203ad299a8bc71dbdc9fbd838282a4aea934b4bb"
+          },
+          {
+            "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/cross-route-c20.hG1B0LYJ/job-766/round-3-B/original-corrections.json",
+            "sha256": "9278f639ce14cc28749fe08330bf0ed5b61643fba1ac70b475f2cd6ffb56aeb8"
+          },
+          {
+            "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/cross-route-c20.hG1B0LYJ/job-766/round-3-B/route-child.json",
+            "sha256": "a17ee6fa9a333be867f8ff1c18dea06e23e0a147ec9f1dc14268d6b2312a98cf"
+          },
+          {
+            "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/cross-route-c20.hG1B0LYJ/job-766/round-3-B/worker-bindings.json",
+            "sha256": "fd0d2e4ed435654a6353d78f3d7b5d3ef9c9fdd80976192a5ca2ace8f3bb596e"
+          },
+          {
+            "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/cross-route-c20.hG1B0LYJ/job-766/round-3-B/output-manifest.json",
+            "sha256": "9e847cb94686d8876a290d7d78fc02538edf45e07d58e9d4d96dd1a6c37b7e4c"
+          },
+          {
+            "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/cross-route-c20.hG1B0LYJ/job-766/round-3-B/reference-comparison.json",
+            "sha256": "aae8888b1ac5379ad474375f13bb409e47862628a4ff1829d6896303bf2cda58"
+          },
+          {
+            "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/cross-route-c20.hG1B0LYJ/job-766/round-3-B/step-and-correction-times.json",
+            "sha256": "1cf5a942c4d01619e9b61aae07286ee74bf3e54cce071888a582eaa41f612326"
+          }
+        ]
+      },
+      "comparison": {
+        "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/cross-route-c20.hG1B0LYJ/job-766/round-3-comparison.json",
+        "sha256": "a07c4c4c1cb3cfce4293365aa38787bb9b8795f4562d75bbdea2f3d18854695f"
+      }
+    }
+  ],
+  "definition": "A coupled 727-B; B legacy 761-B",
+  "archive": [
+    {
+      "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/c20-128-newpath-20261201T140247Z-KwKexf/c20-128-formal-postflight.json",
+      "sha256": "7559a6d30ae21b11c4c44a73ee1e432e213c0f1e96154c46117629383bf491d2"
+    },
+    {
+      "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/legacy-c20-clean.CXTeUufN/postflight-761-n3sx5zl6/independent-result.json",
+      "sha256": "98d8cf659ee24a2ff199b4de6d19f832cde2619e02697cea13628e24c9b33db7"
+    }
+  ],
+  "reference": {
+    "path": "/home/shuoxing/workspace/fsi-scalable-07-runs/C20-216d210-LU64/window.json",
+    "sha256": "45218e9d969a6893acb982b4211d0e9cde86c61b716a8d9641e8dc20cc820480"
+  },
+  "release": {
+    "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/build-release-code/eonsim",
+    "sha256": "3d8afa27561bbb051e720d1866ce118938b01e655ac0c579e24ce18d57e7d5ce"
+  },
+  "allocation": {
+    "path": "/home/shuoxing/workspace/fsi-scalable-10-runs/cross-route-c20.hG1B0LYJ/job-766/allocation.json",
+    "sha256": "1117c5ed5e7d58fb2bee604c94f555ef7d0f7e9191a3258fcc1f536eeeaf0466"
+  },
+  "result": {
+    "T_total": {
+      "coupled": [
+        819.6368450075388,
+        815.8562398264185,
+        817.3310660468414
+      ],
+      "legacy": [
+        306.1146884597838,
+        311.1664123898372,
+        307.2172065069899
+      ],
+      "median_coupled": 817.3310660468414,
+      "median_legacy": 307.2172065069899,
+      "B_over_A": 0.3758785384151582,
+      "B_minus_A_seconds": -510.11385953985155,
+      "legacy_reduction_percent": 62.412146158484184,
+      "paired_ratios": [
+        0.3734759977230748,
+        0.38139858126971116,
+        0.3758785384151582
+      ],
+      "median_paired_ratio": 0.3758785384151582
+    },
+    "T_job": {
+      "coupled": [
+        819.5765041895211,
+        815.7895743129775,
+        817.248042197898
+      ],
+      "legacy": [
+        306.0337455254048,
+        311.0982169471681,
+        307.1584711149335
+      ],
+      "median_coupled": 817.248042197898,
+      "median_legacy": 307.1584711149335,
+      "B_over_A": 0.375844854016248,
+      "B_minus_A_seconds": -510.08957108296454,
+      "legacy_reduction_percent": 62.415514598375196,
+      "paired_ratios": [
+        0.37340473276261316,
+        0.3813461543795304,
+        0.375844854016248
+      ],
+      "median_paired_ratio": 0.375844854016248
+    }
+  },
+  "terminal": "766|COMPLETED|0:0|node01"
+}

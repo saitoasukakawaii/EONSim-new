@@ -143,3 +143,8 @@ using the policy there. Job 707 was a single pilot per layout in one allocation.
 ## 外层流水线冻结对照
 
 765 原始目录位于 `c409-pipe-gate-import-retry-764-20261202T020125Z-H3BQHZ/run-765-WliyxA`。同一归档构建和物理核上的 [对照汇总](pipefgmres-765/ladder-summary.json) SHA-256 为 `1ddf94a5b652fe7a951c5af129d6611ccf0ab357adbd905acc86fde9be24acf7`，[原式独立复算](pipefgmres-765/independent-fp64.json) 为 `8a31de07d609ee1800948a6e5af24180ae512cbf0be77f97517008b59843cff8`，[实测配置与事件](pipefgmres-765/postflight.json) 为 `482375a432d7d1fc3745d8620163a2df5a21695d9820268f29b0301cd103c820`。较早的运行目录、终态与原因均从 [验收记录](../../../development/FSI_SCALABLE_10_VALIDATION.md#pipefgmres-数值资格与启动故障) 追踪。
+
+
+## 同一个 128 核分配的两种路径
+
+766 原件在 `cross-route-c20.hG1B0LYJ/job-766`，[正式汇总](c20-cross-766/run-status.json) SHA-256 为 `880493aa17230eceab104bd3da2fcdd88c923bd102ca2519a069a0c274495ceb`。767 独立复算目录为 `cross-route-c20.hG1B0LYJ/postflight-766-dp77_98s`，[复算收据](c20-cross-766/independent-result.json) SHA-256 为 `bddb67d72bf2e99c1b7783135c1a22635de79e4d621a854f69cf94c30932b0ae`。同目录保存共同分区及求解器计划、四个全场配对、独占分配与输入文件校验值。[Slurm 终态](c20-cross-766/slurm-terminal.psv)

@@ -96,7 +96,7 @@ C409 冻结数字使用一个 64-rank 线性系统。C20 等 128 物理核计时
 
 ## 同构建 legacy 64×2 物理筛选
 
-732 在新构建 1304419 上复跑 legacy physics/FGMRES 64×2。64 个 MPI rank 分别绑定两个 OpenMP worker，共 128 个不同物理核，BLAS 单线程。20 步均通过，40 次 Newton 校正、6,773 次外层 KSP，最大原式占比为 0.9997448136。五个相位的 11 项物理场及完整历史均通过独立直接法参考 654。单窗 T_prepare 为 0.05889 s，T_job 为 436.18693 s，T_total 为 436.24582 s，进程树峰值 RSS 为 11,505,033,216 B。727 的当前整体耦合 MG 单 rank 候选正式三窗为 833.66 至 841.43 s。两条路径均通过同一直接法参考的物理比较。其采样用途为筛选。作业 761 给出 legacy 路径内的 15% 目标正式判定。[legacy 单窗收据](../research/data/fsi-scalable-10/c20-legacy-732/legacy-control-summary.json) · [独立核对](../research/data/fsi-scalable-10/c20-legacy-732/independent-check.json)
+732 在新构建 1304419 上复跑 legacy physics/FGMRES 64×2。64 个 MPI rank 分别绑定两个 OpenMP worker，共 128 个不同物理核，BLAS 单线程。20 步均通过，40 次 Newton 校正、6,773 次外层 KSP，最大原式占比为 0.9997448136。五个相位的 11 项物理场及完整历史均通过独立直接法参考 654。单窗 T_prepare 为 0.05889 s，T_job 为 436.18693 s，T_total 为 436.24582 s，进程树峰值 RSS 为 11,505,033,216 B。727 的当前整体耦合 MG 单 rank 候选正式三窗为 833.66 至 841.43 s。两条路径均通过同一直接法参考的物理比较。732 的采样用途为筛选。作业 761 给出 legacy 路径内的 15% 正式判定，766 给出两种配置在同一 128×1 分配的直接配对。[legacy 单窗收据](../research/data/fsi-scalable-10/c20-legacy-732/legacy-control-summary.json) · [独立核对](../research/data/fsi-scalable-10/c20-legacy-732/independent-check.json)
 
 
 ## restart 180 与自适应 PC 的四步对照
@@ -175,3 +175,16 @@ C409 冻结数字使用一个 64-rank 线性系统。C20 等 128 物理核计时
 | solver 进程树峰值 RSS（GB） | 13.97 | 15.46 |
 
 PETSc 记录的归约次数下降 7.08%，这次冻结求解耗时增加 9.20%，并有更多的外层迭代与 PC 应用。画像时间可以嵌套，最大 rank 计数与 729 的逐 rank PMPI 累加口径不同。此单次冻结对照将流水线路径保留在实验范围。[逐臂与原式收据](../research/data/fsi-scalable-10/pipefgmres-765/postflight.json)
+
+
+## 同一 128×1 分配的双求解路径正式配对
+
+766 在同一 1304419 Release、128 个物理核、C409 分区、物理输入、输出节奏及独立直接法参考下，直接配对已通过的两种整配置。A 为 727 的整体耦合 pressure-MG、六模态结构 GMRES/GAMG、单 rank MUMPS 和 restart 100。B 为 761 的 legacy physics、实测四个 field GAMG 缩域子 LU 和 restart 180。两臂共用同一分区文件树。原有两来源的 128 个 HDF5 容器校验值存在差异，内容核对确认全部 2,944 个数据集的形状、类型及值字节完全一致。两个预热各保留相同 KSP view，并分别核验实际子解。正式用同一必要报告记录求解时间，画像及物理读盘比较在计时边界之外。
+
+| 正式次序 | A 整体耦合 MG T_total（s） | B legacy T_total（s） | A/B 外层迭代 | B 相对 A 的降幅 |
+|---|---:|---:|---:|---:|
+| AB | 819.6368 | 306.1147 | 9,018 / 4,983 | 62.6524% |
+| BA | 815.8562 | 311.1664 | 9,016 / 4,995 | 61.8601% |
+| AB | 817.3311 | 307.2172 | 9,016 / 4,986 | 62.4121% |
+
+不计入正式统计的预热分别为 822.2730 s、310.3923 s。正式 T_total 中位数分别为 817.3311 s 与 307.2172 s，B/A 为 0.375879，legacy 整配置耗时降幅 62.4121%。两个路线的 T_job 中位数为 817.2480 s 和 307.1585 s，进程树峰值 RSS 中位数分别为 21.94 GB 和 16.17 GB。767 从原始输出重算两条路线全部八个窗口及各个配对。该结论适用于两条已验收的整配置。727 的 38.5312% 和 761 的 30.5401% 分别衡量各自路径内的改动。[正式记录](../research/data/fsi-scalable-10/c20-cross-766/run-status.json) · [独立复审](../research/data/fsi-scalable-10/c20-cross-766/independent-result.json)
