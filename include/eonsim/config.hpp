@@ -119,6 +119,7 @@ struct FsiDomains {
     std::vector<ComponentConstraint> fluid_constraints,mesh_constraints,solid_constraints;
     std::map<int,WallSupport> wall_supports; ///< Solid exterior physical tags.
     std::vector<RcrOutlet> rcr_outlets; ///< Sorted by boundary tag for stable layout and restart.
+    bool mesh_interface_overrides_constraints=false; ///< Preserve interface motion where a mesh Dirichlet face meets it.
 };
 using FsiPressureTime=PressureTime;
 struct FsiFlowRate {

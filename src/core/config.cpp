@@ -429,12 +429,14 @@ Config read_config(const std::filesystem::path& path)
             v.elastic=body=="elastic";
         }
         if(const auto d=f["domains"]) {
-            keys(d,{"solid_mesh","fluid_region","solid_region","fluid_interface","solid_interface","match_tolerance","pressure_tags","fluid_constraints","mesh_constraints","solid_constraints","wall_supports","rcr_outlet","rcr_outlets"},"fsi.domains");
+            keys(d,{"solid_mesh","fluid_region","solid_region","fluid_interface","solid_interface","match_tolerance","pressure_tags","fluid_constraints","mesh_constraints","mesh_interface_overrides_constraints","solid_constraints","wall_supports","rcr_outlet","rcr_outlets"},"fsi.domains");
             auto& domain=v.domains;
             domain.solid_mesh=(directory/d["solid_mesh"].as<std::string>()).lexically_normal();
             domain.fluid_region=d["fluid_region"].as<int>(); domain.solid_region=d["solid_region"].as<int>();
             domain.fluid_interface=d["fluid_interface"].as<int>(); domain.solid_interface=d["solid_interface"].as<int>();
             if(d["match_tolerance"]) domain.match_tolerance=d["match_tolerance"].as<double>();
+            if(d["mesh_interface_overrides_constraints"])
+                domain.mesh_interface_overrides_constraints=d["mesh_interface_overrides_constraints"].as<bool>();
             if(!v.elastic||domain.fluid_region<=0||domain.solid_region<=0||domain.fluid_region==domain.solid_region||domain.fluid_interface<=0||domain.solid_interface<=0||!(domain.match_tolerance>0)||!std::isfinite(domain.match_tolerance)) throw std::runtime_error("Invalid independent FSI domains");
             domain.pressure_tags=d["pressure_tags"].as<std::vector<int>>();
             std::set<int> pressure_seen;

@@ -131,7 +131,9 @@ ReducedLayout build_layout(MPI_Comm comm,const MeshPartition& mesh,const FsiDoma
             };
             if(fluid) {
                 constrain(domains->fluid_constraints,0,domains->fluid_interface);
-                constrain(domains->mesh_constraints,Layout::mesh_offset,domains->fluid_interface);
+                // The projected structural trace can supersede mesh-only data at cap intersections.
+                if(!interface_nodes[n]||!domains->mesh_interface_overrides_constraints)
+                    constrain(domains->mesh_constraints,Layout::mesh_offset,domains->fluid_interface);
             }
             if(solid) constrain(domains->solid_constraints,Layout::structure_offset,domains->solid_interface);
             if(fluid&&solid) for(int c=0;c<Space3::dimension;++c) {
