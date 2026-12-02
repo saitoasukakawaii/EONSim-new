@@ -388,13 +388,18 @@ Config read_config(const std::filesystem::path& path)
     }
     if(config.fsi_problem) {
         const auto f=root["fsi"];
-        keys(f,{"dt","steps","mass","damping","stiffness","pressure","density","viscosity","body","young","poisson","solid_density","thickness","material","domains","mesh_elasticity_poisson","stabilization_tau","stabilization_time_scale","stabilization_model","grad_div_viscosity","pressure_time","output_interval","pressure_face_history","checkpoint_interval","inlet"},"fsi");
+        keys(f,{"dt","steps","mass","damping","stiffness","pressure","density","viscosity","body","young","poisson","solid_density","thickness","material","domains","mesh_elasticity_poisson","backflow_stabilization","stabilization_tau","stabilization_time_scale","stabilization_model","grad_div_viscosity","pressure_time","output_interval","pressure_face_history","checkpoint_interval","inlet"},"fsi");
         if(f["stabilization_tau"]) {
             config.fsi.stabilization_tau=f["stabilization_tau"].as<double>();
             if(!(*config.fsi.stabilization_tau>0)||!std::isfinite(*config.fsi.stabilization_tau))
                 throw std::runtime_error("fsi.stabilization_tau must be finite and positive");
         }
         auto& v=config.fsi;
+        if(const auto value=f["backflow_stabilization"]) {
+            v.backflow_stabilization=value.as<double>();
+            if(!(v.backflow_stabilization>=0)||!std::isfinite(v.backflow_stabilization))
+                throw std::runtime_error("fsi.backflow_stabilization must be finite and nonnegative");
+        }
         if(const auto value=f["mesh_elasticity_poisson"]) {
             const double nu=value.as<double>();
             if(!(nu>-1&&nu<.5))

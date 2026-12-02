@@ -28,6 +28,7 @@ struct FsiElementData {
     double regular_metric_dt=0;
     double mesh_dt=0; ///< 正值指定网格位移到stage速度的链分母；0沿用fluid.dt（BE/BDF2）。
     double inlet_pressure=1;
+    double backflow_stabilization=0; ///< Relative normal backflow on faces with prescribed pressure.
 };
 /// 节点优先 [ux,uy,uz,p,dmx,dmy,dmz]，无约束投影，无通信或历史写入。
 Tet4Ale::State<double> fsi_element_residual(const FsiElementData& data,const Tet4Ale::State<double>& state);

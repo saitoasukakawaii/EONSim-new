@@ -88,6 +88,34 @@ void verify_dual_lanes() {
     }
 }
 
+void verify_pressure_face_backflow() {
+    const Tet4Topology::Nodal<Point> xyz{{{0,0,0},{1,0,0},{0,1,0},{0,0,1}}};
+    FsiElementData plain(xyz),corrected(xyz);
+    plain.fluid=corrected.fluid={1.,.04,.1,0.,true};
+    plain.inlet_faces=corrected.inlet_faces={{0,1,2}};
+    plain.inlet_pressure=corrected.inlet_pressure=0;
+    corrected.backflow_stabilization=.2;
+    for(double normal_speed:{2.,-2.}) {
+        Tet4Ale::State<double> state{};
+        for(int a=0;a<Tet4Topology::nodes;++a) state[Tet4Ale::dof(a,2)]=normal_speed;
+        const auto uncorrected=fsi_element_residual(plain,state);
+        const auto with_backflow=fsi_element(corrected,state);
+        for(int i=0;i<Tet4Ale::dofs;++i) {
+            const bool face_axial=Tet4Ale::node(i)<3&&Tet4Ale::component(i)==2;
+            const double expected=normal_speed>0&&face_axial?.2*normal_speed*normal_speed/6:0;
+            if(std::abs(with_backflow.residual[i]-uncorrected[i]-expected)>1e-13)
+                throw std::runtime_error("Pressure-face backflow sign or quadrature mismatch");
+        }
+        const auto finite_difference=fsi_element_tangent_fd(corrected,state);
+        double error=0,reference=0;
+        for(std::size_t i=0;i<finite_difference.size();++i) {
+            error=std::max(error,std::abs(finite_difference[i]-with_backflow.tangent[i]));
+            reference=std::max(reference,std::abs(with_backflow.tangent[i]));
+        }
+        if(error>1e-7*reference) throw std::runtime_error("Pressure-face backflow ALE tangent mismatch");
+    }
+}
+
 void verify_step_mesh_elasticity() {
     const Tet4Topology::Nodal<Point> reference{{{0,0,0},{1,0,0},{0,1,0},{0,0,1}}};
     const Point lengths{1.5,.75,1.25},translation{.25,-.125,.5};
@@ -523,6 +551,7 @@ int main(int argc,char** argv) {
     verify_pressure_columns();
     verify_planar_area_tangent();
     verify_mesh_and_pressure_blocks();
+    verify_pressure_face_backflow();
     verify_step_mesh_elasticity();
     {
         std::array<FsiElementLinearization,7> caches;

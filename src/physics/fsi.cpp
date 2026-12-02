@@ -495,7 +495,7 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
     int action_bad=(matrix_free&&finite_difference)||(!matrix_free&&(reduced_pc||partial_assembly||action_simd||(action_overlap_set&&action_overlap)))||(action_simd&&!partial_assembly),any_action_bad=0;
     MPI_Allreduce(&action_bad,&any_action_bad,1,MPI_INT,MPI_MAX,comm);
     if(any_action_bad) throw std::runtime_error("FSI reduced PC/partial assembly/SIMD require exact matrix-free; SIMD requires partial assembly, and FD tangent is incompatible");
-    if(coupled_mesh) {
+    if(coupled_mesh||f.backflow_stabilization>0) {
         int unsupported=matrix_free,any_unsupported=0;
         for(const char* option:{"-snes_mf","-snes_mf_operator","-monolithic_mg_matrix_free_fine"}) {
             PetscBool enabled=PETSC_FALSE;
@@ -503,7 +503,7 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
             unsupported|=int(enabled);
         }
         MPI_Allreduce(&unsupported,&any_unsupported,1,MPI_INT,MPI_MAX,comm);
-        if(any_unsupported) throw std::runtime_error("fsi.mesh_elasticity_poisson requires an assembled operator; matrix-free execution is unsupported");
+        if(any_unsupported) throw std::runtime_error("FSI mesh elasticity and pressure-face backflow require an assembled operator; matrix-free execution is unsupported");
     }
     if(matrix_free&&f.solid_law==SolidLaw::nhk_m94)
         throw std::runtime_error("FSI material nhk_m94 requires the assembled operator");
@@ -682,7 +682,9 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
             if(f.pressure_face_history)
                 pressure_faces.push_back({data.size(),static_cast<std::size_t>(tag-pressure_tags.begin()),skip});
         }
-        e.inlet_pressure=f.pressure; data.push_back(e);
+        e.inlet_pressure=f.pressure;
+        if(!e.inlet_faces.empty()) e.backflow_stabilization=f.backflow_stabilization;
+        data.push_back(e);
     }
     if(!supports.empty()) {
         support_offsets.push_back(support_faces.size());
@@ -728,6 +730,7 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
     if(f.stabilization_time_scale) signature_values.insert(signature_values.end(),{20512.,*f.stabilization_time_scale});
     if(f.regular_tet_stabilization) signature_values.insert(signature_values.end(),{20514.,1.});
     if(coupled_mesh) signature_values.insert(signature_values.end(),{20518.,*f.mesh_elasticity_poisson});
+    if(f.backflow_stabilization>0) signature_values.insert(signature_values.end(),{20519.,f.backflow_stabilization});
     if(f.grad_div_viscosity>0) signature_values.insert(signature_values.end(),{20509.,f.grad_div_viscosity});
     for(const auto& outlet:outlets) signature_values.insert(signature_values.end(),{20511.,double(outlet.tag),outlet.proximal_resistance,
         outlet.distal_resistance,outlet.compliance,outlet.distal_pressure,outlet.initial_capacitor_pressure});

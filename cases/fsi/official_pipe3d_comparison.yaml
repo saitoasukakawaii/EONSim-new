@@ -22,6 +22,7 @@ fsi:
   output_interval: 1
   checkpoint_interval: 1
   mesh_elasticity_poisson: 0.3
+  backflow_stabilization: 0.2
   stabilization_model: regular_tet
   domains:
     solid_mesh: wall.msh
