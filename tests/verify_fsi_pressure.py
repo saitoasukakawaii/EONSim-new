@@ -321,6 +321,17 @@ def main():
         cfg = copy.deepcopy(base)
         cfg['fsi']['pressure_time'][key] = value
         solve('invalid-'+key, cfg, fail='Invalid fsi.pressure_time')
+    # Exercise the official solid law through YAML and the assembled FSI residual.
+    cfg = copy.deepcopy(base)
+    cfg['time'] = dict(scheme='generalized_alpha', rho_infinity=.5)
+    cfg['fsi'].update(material='nhk_m94', pressure=20, output_interval=1)
+    m94, rows, _ = solve('nhk-m94', cfg, extra=['-stop_after', 2])
+    assert len(rows) == 2
+    solve('nhk-m94-matrix-free', cfg, extra=['-fsi_matrix_free'],
+          fail='FSI material nhk_m94 requires the assembled operator')
+    cfg['fsi']['material'] = 'neo_hookean'
+    logarithmic, _, _ = solve('nhk-logarithmic', cfg, extra=['-stop_after', 2])
+    assert error(m94, logarithmic) > 0
     # Real nonlinear retries, followed by replay of exactly the accepted dt.
     for scheme in ('bdf2', 'generalized_alpha'):
         cfg = copy.deepcopy(base)

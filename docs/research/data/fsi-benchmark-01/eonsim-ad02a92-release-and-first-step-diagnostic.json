@@ -1,0 +1,59 @@
+{
+  "first_step_diagnostic": {
+    "status": "FAIL",
+    "job_id": 794,
+    "core_pinned_mpi_ranks": 32,
+    "accepted_steps": 0,
+    "purpose": "d3fc827 failure localization; SNES skip for five iterations, with independent final field acceptance still enforced",
+    "source_commit": "d3fc827af05eaf4a67ce73332bbf8bbeafac006e",
+    "rejected_field": "structure",
+    "field_residuals": {
+      "mesh": {
+        "rms": 2.328747781611745e-18,
+        "limit": 1e-12,
+        "initial_rms": 0.0,
+        "equation_rows": 90666,
+        "accepted": true
+      },
+      "pressure": {
+        "rms": 1.099457187596263e-17,
+        "limit": 1e-12,
+        "initial_rms": 0.0,
+        "equation_rows": 38214,
+        "accepted": true
+      },
+      "structure": {
+        "rms": 3.499540638673299e-12,
+        "limit": 1e-12,
+        "initial_rms": 0.0,
+        "equation_rows": 66686,
+        "accepted": false
+      },
+      "velocity": {
+        "rms": 7.034587345813933e-15,
+        "limit": 2.550726228135585e-07,
+        "initial_rms": 25.50716228135585,
+        "equation_rows": 92760,
+        "accepted": true
+      }
+    },
+    "archive_sha256": "1105f142d81b5f2d2a80da65307a351855a7b2a1346d55967049001744c076ea",
+    "verified_members": 14
+  },
+  "release": {
+    "status": "PASS",
+    "job_id": 795,
+    "source_commit": "ad02a929e07374288fbfa9aae12a60c5b3471b32",
+    "git_tree": "a2548e7890c553478df73dc874cea5eb5a7ebe41",
+    "verified_source_blobs": 203,
+    "incremental_base": "d3fc827af05eaf4a67ce73332bbf8bbeafac006e",
+    "tracked_objects": 41,
+    "objects_rebuilt": 32,
+    "targeted_ctest": "hyperelastic_element_jacobian",
+    "eonsim_elf_sha256": "68101759b40244c511bc284c45dd8e43542354035f3a625fefdeb155b4589f41",
+    "hyperelastic_test_elf_sha256": "b5ecfb5c42d1633efc01158913b469eb2bca40470ce4084dd237ba5ca34fce5c",
+    "candidate_job_id": 796,
+    "archive_sha256": "6d093032dadecc109fe21bd857a7a45b71edc48bbd187305c020330b2994ef38",
+    "verified_members": 31
+  }
+}

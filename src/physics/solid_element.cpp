@@ -1,5 +1,4 @@
 #include "eonsim/solid_element.hpp"
-#include "eonsim/hyperelastic.hpp"
 #include "eonsim/time_step.hpp"
 #include "eonsim/action_lanes.hpp"
 #include <cmath>
@@ -61,6 +60,7 @@ Tet4Vector::State<double> solid_element_action(const Tet4Geometry& g,const Solid
     const Tet4Vector::State<double>& x,const Tet4Vector::State<double>& direction,
     const Tet4Vector::State<double>& dn)
 {
+    if(p.law==SolidLaw::nhk_m94) throw std::runtime_error("nhk_m94 requires the assembled solid tangent");
     if(!(p.young>0 && p.poisson>-1 && p.poisson<.5 && p.density>0 && p.dt>=0&&p.displacement_dt>=0) ||
         !std::isfinite(p.young+p.poisson+p.density+p.dt+p.displacement_dt)) throw std::runtime_error("Invalid solid material/time parameters");
     if(!(g.volume>0)||!std::isfinite(g.volume)) throw std::runtime_error("Invalid solid reference volume");
@@ -72,7 +72,7 @@ Tet4Vector::State<double> solid_element_action(const Tet4Geometry& g,const Solid
         for(int J=0;J<Space3::dimension;++J)
             change[Space3::index(i,J)]+=chain*direction[Tet4Vector::dof(a,i)]*g.gradients[a][J];
     Space3::Tensor<double> stress_change{};
-    if(p.neo_hookean) {
+    if(p.law==SolidLaw::neo_hookean) {
         Space3::Tensor<double> F{};
         for(int a=0;a<Tet4Topology::nodes;++a) for(int i=0;i<Space3::dimension;++i)
             for(int J=0;J<Space3::dimension;++J)
@@ -148,6 +148,7 @@ void validate_cached_solid_action(const Tet4Vector::State<double>& values) {
 
 SolidElementLinearization solid_prepare_action(const Tet4Geometry& g,const SolidParameters& p,
     const Tet4Vector::State<double>& x,const Tet4Vector::State<double>& dn) {
+    if(p.law==SolidLaw::nhk_m94) throw std::runtime_error("nhk_m94 requires the assembled solid tangent");
     if(!(p.young>0&&p.poisson>-1&&p.poisson<.5&&p.density>0&&p.dt>=0&&p.displacement_dt>=0)||
         !std::isfinite(p.young+p.poisson+p.density+p.dt+p.displacement_dt)) throw std::runtime_error("Invalid solid material/time parameters");
     if(!(g.volume>0)||!std::isfinite(g.volume)) throw std::runtime_error("Invalid solid reference volume");
@@ -158,7 +159,7 @@ SolidElementLinearization solid_prepare_action(const Tet4Geometry& g,const Solid
     c[16]=p.dt>0?p.density/p.dt:0.; c[26]=-c[13];
     for(int a=0;a<4;++a) for(int i=0;i<3;++i) c[1+3*a+i]=g.gradients[a][i];
     for(int i=0;i<3;++i) c[17+3*i+i]=1.;
-    if(p.neo_hookean) {
+    if(p.law==SolidLaw::neo_hookean) {
         Space3::Tensor<double> F{};
         for(int a=0;a<4;++a) for(int i=0;i<3;++i) for(int j=0;j<3;++j)
             F[3*i+j]+=(p.dt>0?dn[Tet4Vector::dof(a,i)]+c[15]*x[Tet4Vector::dof(a,i)]:x[Tet4Vector::dof(a,i)])*g.gradients[a][j];
@@ -217,10 +218,15 @@ SolidElement solid_element(const Tet4Geometry& g,const SolidParameters& p,
         e.strain_energy+=.5*g.volume*stress[i][j]*grad[i][j];
     }
     HyperelasticResponse material;
-    if(p.neo_hookean) {
-        Space3::Tensor<double> F;
-        for(int i=0;i<Space3::dimension;++i) for(int j=0;j<Space3::dimension;++j) F[Space3::index(i,j)]=grad[i][j]+(i==j?1:0);
-        material=neo_hookean(F,p.young,p.poisson,compute_tangent);
+    if(p.law!=SolidLaw::linear) {
+        Space3::Tensor<double> gradient;
+        for(int i=0;i<Space3::dimension;++i) for(int j=0;j<Space3::dimension;++j)
+            gradient[Space3::index(i,j)]=grad[i][j];
+        if(p.law==SolidLaw::nhk_m94) material=nhk_m94_from_displacement_gradient(gradient,p.young,p.poisson,compute_tangent);
+        else {
+            for(int i=0;i<Space3::dimension;++i) gradient[Space3::index(i,i)]+=1;
+            material=neo_hookean(gradient,p.young,p.poisson,compute_tangent);
+        }
         e.strain_energy=g.volume*material.energy;
         for(int i=0;i<Space3::dimension;++i) for(int j=0;j<Space3::dimension;++j) stress[i][j]=material.first_piola[Space3::index(i,j)];
     }
@@ -233,11 +239,10 @@ SolidElement solid_element(const Tet4Geometry& g,const SolidParameters& p,
                 e.kinetic_energy+=.5*mass*x[Tet4Vector::components*a+i]*x[Tet4Vector::components*b+i];
             }
             if(compute_tangent) for(int k=0;k<Space3::dimension;++k) {
-                double dot=0; for(int j=0;j<Space3::dimension;++j) dot+=g.gradients[a][j]*g.gradients[b][j];
-                double stiffness=lambda*g.gradients[a][i]*g.gradients[b][k]
-                    +mu*g.gradients[a][k]*g.gradients[b][i]+(i==k?mu*dot:0);
-                if(p.neo_hookean) {
-                    stiffness=0;
+                double stiffness=0;
+                if(p.law==SolidLaw::linear)
+                    stiffness=linear_elastic_stiffness(g.gradients[a],g.gradients[b],i,k,lambda,mu);
+                else {
                     for(int J=0;J<Space3::dimension;++J) for(int L=0;L<Space3::dimension;++L)
                         stiffness+=g.gradients[a][J]*material.tangent[Space3::derivative(i,J,k,L)]*g.gradients[b][L];
                 }

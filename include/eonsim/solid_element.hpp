@@ -3,9 +3,11 @@
  * @brief 参考构形 Tet4 线弹性/Neo-Hookean 与一致质量矩阵。 */
 #include "eonsim/tet4.hpp"
 #include "eonsim/boundary_geometry.hpp"
+#include "eonsim/hyperelastic.hpp"
 namespace eonsim {
 struct SolidParameters {
-    double young=100, poisson=.3, density=1, dt=0; bool neo_hookean=false;
+    double young=100, poisson=.3, density=1, dt=0;
+    SolidLaw law=SolidLaw::linear;
     double displacement_dt=0; ///< 正值单独指定位移对速度的链系数；0沿用dt（BE/BDF2）。
 };
 template<class Element> struct SolidElementResult {
@@ -15,6 +17,12 @@ template<class Element> struct SolidElementResult {
     double strain_energy=0,kinetic_energy=0;
 };
 using SolidElement=SolidElementResult<Tet4Topology>;
+/// One component of B(test)^T C B(trial) for 3D isotropic small-strain elasticity.
+inline double linear_elastic_stiffness(const Point& test,const Point& trial,int i,int j,double lambda,double mu) {
+    double dot=0;
+    for(int k=0;k<Space3::dimension;++k) dot+=test[k]*trial[k];
+    return lambda*test[i]*trial[j]+mu*test[j]*trial[i]+(i==j?mu*dot:0);
+}
 struct WallSupportBalance {
     double spring_energy=0, dissipation=0, power_on_wall=0;
 };

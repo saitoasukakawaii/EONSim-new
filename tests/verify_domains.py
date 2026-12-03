@@ -91,6 +91,26 @@ for y in pressures[1:]:
 for y in all_histories[1:]:
  x=all_histories[0];assert x.keys()==y.keys()
  assert max((abs(v-w) for n in x for v,w in zip(x[n],y[n])),default=0)<2e-9
+if a.scheme=='be':
+ cfg=json.loads(case.read_text())
+ domains=cfg['fsi']['domains']
+ cap=next(bc for bc in domains['mesh_constraints'] if bc['tag']==3)
+ cap['components'].append(0)
+ cap_case=a.work/'mesh-cap.yaml'
+ cap_case.write_text(json.dumps(cfg))
+ prefix=[a.mpiexec,'-n',2,a.executable,'-case',cap_case,'-partition',a.work/'part2']
+ run(prefix+['-output',a.work/'cap-conflict.vtu'],'Interface constraints conflict with free structure component')
+ domains['mesh_interface_overrides_constraints']=True
+ cap_case.write_text(json.dumps(cfg))
+ cap_path=a.work/'cap-projected.vtu'
+ run(prefix+['-output',cap_path])
+ fluid,fn,_=data(cap_path,2);wall,sn,_=data(cap_path,2,True)
+ cap_nodes={n for n in fn if abs(fluid[n][1]-fluid[n][7])<1e-12}
+ rim=cap_nodes&sn
+ assert rim and cap_nodes-rim
+ assert max(abs(fluid[n][6]) for n in cap_nodes-rim)==0
+ assert max(abs(wall[n][6]) for n in rim)>0
+ assert max(abs(fluid[n][6]-wall[n][6]) for n in rim)<2e-10
 # Field names and scales are input contracts; typos or incomplete declarations cannot fall back silently.
 original_case=case.read_text()
 for mode,error in (('scale','Invalid field tolerance or scale'),('missing','Missing solver field'),('unknown','Unknown solver field')):

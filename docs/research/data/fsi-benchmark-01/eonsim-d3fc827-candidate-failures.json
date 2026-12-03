@@ -1,0 +1,32 @@
+{
+  "status": "FAIL",
+  "commit": "d3fc827af05eaf4a67ce73332bbf8bbeafac006e",
+  "archive_sha256": "f49ad9045eab90daaa76c205e6ff7907a821fe4d6d8ded1d906fd0fbef9f82cd",
+  "members_verified": 42,
+  "candidate_runs": {
+    "788": {
+      "status": "FAIL",
+      "accepted_steps": 0,
+      "first_step_newton_iterations": 20,
+      "initial_nonlinear_norm": 7768.59561263,
+      "final_nonlinear_norm": 5.079915633257e-10,
+      "maximum_returned_relative_linear_residual": 3.0189217585824712e-15
+    },
+    "789": {
+      "status": "FAIL",
+      "accepted_steps": 0,
+      "first_step_newton_iterations": 20,
+      "initial_nonlinear_norm": 7768.59561263,
+      "final_nonlinear_norm": 1.432348195105e-09,
+      "maximum_returned_relative_linear_residual": 3.0097146445751658e-15
+    },
+    "792": {
+      "status": "FAIL",
+      "accepted_steps": 0,
+      "first_step_newton_iterations": 20,
+      "initial_nonlinear_norm": 7768.59561263,
+      "final_nonlinear_norm": 7.433442506214e-10,
+      "maximum_returned_relative_linear_residual": 2.4185861992342145e-15
+    }
+  }
+}
