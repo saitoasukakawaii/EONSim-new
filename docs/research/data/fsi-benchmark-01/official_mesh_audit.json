@@ -1,0 +1,645 @@
+{
+  "schema_version": 1,
+  "benchmark": "FSI-BENCHMARK-01",
+  "case": "07-fsi/ale/03-pipe_3D",
+  "commit": "c38514ff7d7128583ec530971080dd0fac8026bf",
+  "status": "PASS",
+  "numpy_version": "2.4.4",
+  "conversion": {
+    "status": "PASS",
+    "directory": "gmsh",
+    "format": "Gmsh 2.2 ASCII",
+    "files": {
+      "lumen.msh": {
+        "bytes": 11101666,
+        "sha256": "e38befa2d4016443d02191d56a91471c6ce249c24d477a324cad2a5171e78c7a"
+      },
+      "wall.msh": {
+        "bytes": 5747024,
+        "sha256": "cd56f7f26ace3fc7d95a0f056cc942a3e457a90ec3d95ec831ad91de17bb22a6"
+      },
+      "official_mesh_maps.npz": {
+        "bytes": 292118,
+        "sha256": "8790b1453cbfcb7bceb71d9e2f450b906ccbe1a7038ffdbf08218620db62d1e0"
+      }
+    },
+    "physical_tags": {
+      "lumen": 10,
+      "wall": 20,
+      "lumen_inlet": 1,
+      "lumen_wall": 2,
+      "lumen_outlet": 3,
+      "wall_inlet": 11,
+      "wall_inner": 12,
+      "wall_outlet": 13,
+      "wall_outer": 14
+    },
+    "official_to_gmsh_volume_tags": {
+      "0": 10,
+      "1": 20
+    },
+    "ids": "Gmsh node and Tet4 IDs are one-based source VTU rows within each domain. Triangle IDs follow Tet4 IDs, in input face-group and VTP row order. Both VTP interfaces are retained in their respective files.",
+    "sidecar": "The NPZ stores each face's VTP point-row to node ID map, polygon-row to Gmsh element ID and parent Tet4 ID maps, and paired interface node and element IDs with columns [lumen, wall].",
+    "readback": {
+      "status": "PASS",
+      "reader": "EONSim read_gmsh, tet4_geometry, build_boundary_facets, boundary_geometry",
+      "eonsim_checkout": "EONSim-new-current",
+      "eonsim_source_sha256": {
+        "src/mesh/mesh_import.cpp": "5c25ffe2da5a86353c059ea201d341ddc3ae993a320b7fc85f8ba102bb7fd773",
+        "src/fem/tet4.cpp": "3f7832113dffb709d7cc618b8f3ab746bd5e0e2278a48ff5c46ad24457fcd914",
+        "src/fem/boundary_geometry.cpp": "43cc8e41e715c7c3fea570e5346ff16108d30d355e96db33e6a1c5b6a6450aca"
+      },
+      "compiler": "Microsoft (R) C/C++ Optimizing Compiler Version 19.35.32215 for x64",
+      "exact_coordinates_and_ordered_connectivity": true,
+      "parent_ids_rebuilt_from_imported_tetrahedra": true
+    }
+  },
+  "independent_source_readback": {
+    "status": "PASS",
+    "vtk_version": "9.2.6",
+    "files": [
+      "mesh/lumen/mesh-complete.mesh.vtu",
+      "mesh/lumen/mesh-surfaces/lumen_inlet.vtp",
+      "mesh/lumen/mesh-surfaces/lumen_outlet.vtp",
+      "mesh/lumen/mesh-surfaces/lumen_wall.vtp",
+      "mesh/wall/mesh-complete.mesh.vtu",
+      "mesh/wall/mesh-surfaces/wall_inlet.vtp",
+      "mesh/wall/mesh-surfaces/wall_outlet.vtp",
+      "mesh/wall/mesh-surfaces/wall_inner.vtp",
+      "mesh/wall/mesh-surfaces/wall_outer.vtp"
+    ],
+    "compared": [
+      "bitwise coordinates",
+      "ordered connectivity",
+      "offsets",
+      "cell types",
+      "GlobalNodeID",
+      "GlobalElementID"
+    ]
+  },
+  "provenance": {
+    "status": "PASS",
+    "repository": "https://github.com/SimVascular/svFSI-Tests",
+    "expected_commit": "c38514ff7d7128583ec530971080dd0fac8026bf",
+    "checkout_head": "c38514ff7d7128583ec530971080dd0fac8026bf",
+    "case": "07-fsi/ale/03-pipe_3D",
+    "runtime_files_byte_identical": true,
+    "runtime_file_count": 10,
+    "stop_sentinel": {
+      "path": "STOP_SIM",
+      "exists": false
+    },
+    "checkout_byte_deviations": [
+      "README.md",
+      "mesh/wall/domains.vtu",
+      "mesh/wall/set_domains.py",
+      "mesh/wall/set_domains_py.txt"
+    ],
+    "reference_manifest": {
+      "status": "PASS",
+      "file": "official-inputs.json",
+      "sha256": "1e55bb932e974703467ebe8918a09d1654587d3dcc2c6df9ffa5dea6e7de0202",
+      "mismatches": []
+    },
+    "files": {
+      "README.md": {
+        "role": "readme",
+        "git_blob": "064be6274266180718bca4add87b4dafd2c66181",
+        "committed_bytes": 915,
+        "committed_sha256": "8145b3d1b3d5f1fbd65c5a18ed41e717560ab002bb23ab358052d1a8394c6ae2",
+        "checkout_comparison": "checkout_lf_to_crlf",
+        "checkout_bytes": 938,
+        "checkout_sha256": "15a84b90aa7b29aa7cece626a12d6b1a12102e779abef1fbdced718fe00f180c"
+      },
+      "configuration.png": {
+        "role": "supplemental",
+        "git_blob": "5a9a30c145a583a8ab6050d8748eb608f4e8987b",
+        "committed_bytes": 679523,
+        "committed_sha256": "0c6f4038337823c1c6ffca373eaeb737a9f7c74de3225b1021d7178608c63798",
+        "checkout_comparison": "identical",
+        "checkout_bytes": 679523,
+        "checkout_sha256": "0c6f4038337823c1c6ffca373eaeb737a9f7c74de3225b1021d7178608c63798"
+      },
+      "mesh/lumen/mesh-complete.mesh.vtu": {
+        "role": "runtime_input",
+        "git_blob": "444bfb6782417ce5acd409f621e69169f96ee6e5",
+        "committed_bytes": 1844266,
+        "committed_sha256": "b17ce54f45897364ffd47a674babdbb8c31a6fbee6f5ca8cd8f51d519bed0c0f",
+        "checkout_comparison": "identical",
+        "checkout_bytes": 1844266,
+        "checkout_sha256": "b17ce54f45897364ffd47a674babdbb8c31a6fbee6f5ca8cd8f51d519bed0c0f"
+      },
+      "mesh/lumen/mesh-surfaces/lumen_inlet.vtp": {
+        "role": "runtime_input",
+        "git_blob": "df4d35efa9b15788c5d51d1c3d6f9727c939a0a5",
+        "committed_bytes": 11337,
+        "committed_sha256": "7b9d5c89052c532707a46ee8f17c44f8e02c9f32027defcabdc94607f574f933",
+        "checkout_comparison": "identical",
+        "checkout_bytes": 11337,
+        "checkout_sha256": "7b9d5c89052c532707a46ee8f17c44f8e02c9f32027defcabdc94607f574f933"
+      },
+      "mesh/lumen/mesh-surfaces/lumen_outlet.vtp": {
+        "role": "runtime_input",
+        "git_blob": "29017fed6d330cfd9f35de46d6b2167931a13b68",
+        "committed_bytes": 11336,
+        "committed_sha256": "10a754666241edb2264c7a66629d9563a3ea59a623509f82433eeea8f9f35a17",
+        "checkout_comparison": "identical",
+        "checkout_bytes": 11336,
+        "checkout_sha256": "10a754666241edb2264c7a66629d9563a3ea59a623509f82433eeea8f9f35a17"
+      },
+      "mesh/lumen/mesh-surfaces/lumen_wall.vtp": {
+        "role": "runtime_input",
+        "git_blob": "57676598581188e07fa7350370d9740146b2172a",
+        "committed_bytes": 200638,
+        "committed_sha256": "cc8c27708bf6692084cf445f11c5fac2f8ee3fd5df1d92d73c9715e4b15aeee5",
+        "checkout_comparison": "identical",
+        "checkout_bytes": 200638,
+        "checkout_sha256": "cc8c27708bf6692084cf445f11c5fac2f8ee3fd5df1d92d73c9715e4b15aeee5"
+      },
+      "mesh/wall/domains.vtu": {
+        "role": "supplemental",
+        "git_blob": "a47cb5f67c05cae7e96dc006a440e5acf8d8b062",
+        "committed_bytes": 1097334,
+        "committed_sha256": "b98ce4f526113fc366c9dda18fecc1b079568da4c352139183a5c5ee20f9f357",
+        "checkout_comparison": "checkout_lf_to_crlf",
+        "checkout_bytes": 1097357,
+        "checkout_sha256": "6545770db6002781bc62d196b9ee2b256edd63fdc286f4b01c2807c6c3c6571a"
+      },
+      "mesh/wall/mesh-complete.mesh.vtu": {
+        "role": "runtime_input",
+        "git_blob": "2e6349efbe6e38ed0d8ce1a4a6ba7ffb74512390",
+        "committed_bytes": 815330,
+        "committed_sha256": "6d3bc04390b0cd0f5d30fb2b480540f97ff7552e50a53ca8b1b2fec3fc88596b",
+        "checkout_comparison": "identical",
+        "checkout_bytes": 815330,
+        "checkout_sha256": "6d3bc04390b0cd0f5d30fb2b480540f97ff7552e50a53ca8b1b2fec3fc88596b"
+      },
+      "mesh/wall/mesh-surfaces/wall_inlet.vtp": {
+        "role": "runtime_input",
+        "git_blob": "31ebbfa1b9f688d28a4503799f1a84dfc15cade1",
+        "committed_bytes": 5993,
+        "committed_sha256": "6e2c643068ed312f266010df0b7c8a61f8256d18b21e5a2e06977584757fcf2c",
+        "checkout_comparison": "identical",
+        "checkout_bytes": 5993,
+        "checkout_sha256": "6e2c643068ed312f266010df0b7c8a61f8256d18b21e5a2e06977584757fcf2c"
+      },
+      "mesh/wall/mesh-surfaces/wall_inner.vtp": {
+        "role": "runtime_input",
+        "git_blob": "56cab4f1b8f54737a68093821fbecf3450c3f7f7",
+        "committed_bytes": 201848,
+        "committed_sha256": "132e26fef1142c10e8bcca6b848e8fada56c84d2eb6f012e52f7abb2723a5cf0",
+        "checkout_comparison": "identical",
+        "checkout_bytes": 201848,
+        "checkout_sha256": "132e26fef1142c10e8bcca6b848e8fada56c84d2eb6f012e52f7abb2723a5cf0"
+      },
+      "mesh/wall/mesh-surfaces/wall_outer.vtp": {
+        "role": "runtime_input",
+        "git_blob": "960001bd4a2f22f70cd258a0ddca4602f2c441b1",
+        "committed_bytes": 232418,
+        "committed_sha256": "c49c012717c3667c9339cf35577c92c55704e7fa00d12f5d38bec9b832bd9a78",
+        "checkout_comparison": "identical",
+        "checkout_bytes": 232418,
+        "checkout_sha256": "c49c012717c3667c9339cf35577c92c55704e7fa00d12f5d38bec9b832bd9a78"
+      },
+      "mesh/wall/mesh-surfaces/wall_outlet.vtp": {
+        "role": "runtime_input",
+        "git_blob": "55ed767651e13e7bf3b1e09791efefa44e81f48a",
+        "committed_bytes": 6044,
+        "committed_sha256": "95125b6b85e47f84d7729407a5fdf0d2d4406aeb57215c9172ea4e1a7b1d84ac",
+        "checkout_comparison": "identical",
+        "checkout_bytes": 6044,
+        "checkout_sha256": "95125b6b85e47f84d7729407a5fdf0d2d4406aeb57215c9172ea4e1a7b1d84ac"
+      },
+      "mesh/wall/set_domains.py": {
+        "role": "supplemental",
+        "git_blob": "6726a4be8455ec6b65ed5ccf3f2acdde5d669d0c",
+        "committed_bytes": 4062,
+        "committed_sha256": "b7928dc919aca1b42bbdf62029622102e6c6a9a5af6b00ffaa1e28ebf8e40e24",
+        "checkout_comparison": "checkout_lf_to_crlf",
+        "checkout_bytes": 4210,
+        "checkout_sha256": "74b192b867f7f6609267e6f2e14415e63d795022cb04539487f9ddfe727eaf9d"
+      },
+      "mesh/wall/set_domains_py.txt": {
+        "role": "supplemental",
+        "git_blob": "6726a4be8455ec6b65ed5ccf3f2acdde5d669d0c",
+        "committed_bytes": 4062,
+        "committed_sha256": "b7928dc919aca1b42bbdf62029622102e6c6a9a5af6b00ffaa1e28ebf8e40e24",
+        "checkout_comparison": "checkout_lf_to_crlf",
+        "checkout_bytes": 4210,
+        "checkout_sha256": "74b192b867f7f6609267e6f2e14415e63d795022cb04539487f9ddfe727eaf9d"
+      },
+      "results.gif": {
+        "role": "supplemental",
+        "git_blob": "19d1878730e12a5ad4b98f8f0854753dcd41eaca",
+        "committed_bytes": 3051594,
+        "committed_sha256": "c1f98ef6a06de4f38d40481ea5feb61f0a453cfe134b9afd1f6b04ffd3f6652d",
+        "checkout_comparison": "identical",
+        "checkout_bytes": 3051594,
+        "checkout_sha256": "c1f98ef6a06de4f38d40481ea5feb61f0a453cfe134b9afd1f6b04ffd3f6652d"
+      },
+      "svFSI.inp": {
+        "role": "runtime_input",
+        "git_blob": "78ce47f09f82de37588cdeaf84f54e2f58a1bbff",
+        "committed_bytes": 3466,
+        "committed_sha256": "7020b3da010b238ee16dd8de0fa43fb513fd988b40727f47a83bd42f4ee96798",
+        "checkout_comparison": "identical",
+        "checkout_bytes": 3466,
+        "checkout_sha256": "7020b3da010b238ee16dd8de0fa43fb513fd988b40727f47a83bd42f4ee96798"
+      }
+    }
+  },
+  "volumes": {
+    "lumen": {
+      "status": "PASS",
+      "official_domain": 0,
+      "points": 38214,
+      "tet4": 204705,
+      "bounds_min": [
+        -1.0,
+        -1.0,
+        0.0
+      ],
+      "bounds_max": [
+        1.0,
+        1.0,
+        10.0
+      ],
+      "coordinates_sha256_float32le": "05f6c17ca02d14cf31fa4bdc7d6efdea4a48c2ff9e43ecde3eefb2b182fb8c5c",
+      "ordered_tet_node_ids_sha256_int64le": "4f7bd94990e6793382a7387240726a95d6bef3fe4df8318e42f22eb0ef5bdafb",
+      "signed_six_volume": {
+        "min": 0.00012814293202915923,
+        "max": 0.002549160349377906,
+        "positive": 204705,
+        "negative": 0,
+        "zero": 0,
+        "nonpositive_vtu_cell_rows_1based_sample": []
+      },
+      "tets_with_repeated_vertices": 0,
+      "duplicate_tets": 0,
+      "unused_points": 0,
+      "exterior_triangles": 15980,
+      "interior_triangles": 401420,
+      "nonmanifold_faces": 0,
+      "interior_winding_conflicts": 0,
+      "boundary_coverage": {
+        "missing": 0,
+        "extra": 0,
+        "first_missing": [],
+        "first_extra": [],
+        "multiply_tagged": 0
+      },
+      "faces": {
+        "lumen_inlet": {
+          "status": "PASS",
+          "points": 413,
+          "triangles": 760,
+          "exact_coordinate_rows": 413,
+          "bitwise_coordinate_rows": 413,
+          "max_abs_coordinate_delta": 0.0,
+          "coordinate_bit_mismatch_vtp_point_rows_1based_sample": [],
+          "duplicate_global_node_ids": 0,
+          "unused_vtp_points": 0,
+          "triangles_with_repeated_vertices": 0,
+          "duplicate_triangles": 0,
+          "triangles_not_on_unique_exterior_face": 0,
+          "correct_parent_ids": 760,
+          "incorrect_parent_vtp_rows_1based_sample": [],
+          "outward": 760,
+          "inward": 0,
+          "zero_normal_dot": 0,
+          "non_outward_vtp_rows_1based_sample": [],
+          "area_min": 0.0022618092524373523,
+          "area_max": 0.005548987062089505,
+          "area_total": 3.13654844148391,
+          "ordered_volume_node_ids_sha256_int64le": "f83fbba68613286d16f1d716bf51ed48a41ddaa9e6065ddde3b0d5a983e56e3d",
+          "parent_ids_sha256_int64le": "e5d393baf0f6d612753338075ed97c724ca7113ce9f44b437520c335fc5766e4",
+          "out_of_range_parent_ids": 0
+        },
+        "lumen_outlet": {
+          "status": "PASS",
+          "points": 413,
+          "triangles": 760,
+          "exact_coordinate_rows": 413,
+          "bitwise_coordinate_rows": 413,
+          "max_abs_coordinate_delta": 0.0,
+          "coordinate_bit_mismatch_vtp_point_rows_1based_sample": [],
+          "duplicate_global_node_ids": 0,
+          "unused_vtp_points": 0,
+          "triangles_with_repeated_vertices": 0,
+          "duplicate_triangles": 0,
+          "triangles_not_on_unique_exterior_face": 0,
+          "correct_parent_ids": 760,
+          "incorrect_parent_vtp_rows_1based_sample": [],
+          "outward": 760,
+          "inward": 0,
+          "zero_normal_dot": 0,
+          "non_outward_vtp_rows_1based_sample": [],
+          "area_min": 0.0022618092524373523,
+          "area_max": 0.005538851232209041,
+          "area_total": 3.13654844148391,
+          "ordered_volume_node_ids_sha256_int64le": "4240b4ff20a8df47fac85d2a89e4adf18ac1be329e54329fcba0e9f7e51e0f59",
+          "parent_ids_sha256_int64le": "5b4c7830a419852c885cabdeb68a81d98075c2d12b028a8bc0f4103dd9c3d520",
+          "out_of_range_parent_ids": 0
+        },
+        "lumen_wall": {
+          "status": "PASS",
+          "points": 7294,
+          "triangles": 14460,
+          "exact_coordinate_rows": 7294,
+          "bitwise_coordinate_rows": 7294,
+          "max_abs_coordinate_delta": 0.0,
+          "coordinate_bit_mismatch_vtp_point_rows_1based_sample": [],
+          "duplicate_global_node_ids": 0,
+          "unused_vtp_points": 0,
+          "triangles_with_repeated_vertices": 0,
+          "duplicate_triangles": 0,
+          "triangles_not_on_unique_exterior_face": 0,
+          "correct_parent_ids": 14460,
+          "incorrect_parent_vtp_rows_1based_sample": [],
+          "outward": 14460,
+          "inward": 0,
+          "zero_normal_dot": 0,
+          "non_outward_vtp_rows_1based_sample": [],
+          "area_min": 0.002544542457281992,
+          "area_max": 0.006168568710761444,
+          "area_total": 62.81184320927369,
+          "ordered_volume_node_ids_sha256_int64le": "a47eed7e283a447778e3f0684d83432f22ad4905e998439a24cccad5d3085b0e",
+          "parent_ids_sha256_int64le": "b51e9c4a40f3ad80a545a68a4723bf008689dd5c2f7fd803b4a4997655a2ab6a",
+          "out_of_range_parent_ids": 0
+        }
+      }
+    },
+    "wall": {
+      "status": "PASS",
+      "official_domain": 1,
+      "points": 22377,
+      "tet4": 85220,
+      "bounds_min": [
+        -1.2000000476837158,
+        -1.2000000476837158,
+        0.0
+      ],
+      "bounds_max": [
+        1.2000000476837158,
+        1.2000000476837158,
+        10.0
+      ],
+      "coordinates_sha256_float32le": "0f83a6f19807203f39536e5f86be80f820f94f2a8b5bcf4e015102b3233c9ba3",
+      "ordered_tet_node_ids_sha256_int64le": "602a9f1bcb696afe84190027c3165e612c1f0bda3cf2a60094f19ac9c17ebe96",
+      "signed_six_volume": {
+        "min": 0.00022817120860213683,
+        "max": 0.002187630414886389,
+        "positive": 85220,
+        "negative": 0,
+        "zero": 0,
+        "nonpositive_vtu_cell_rows_1based_sample": []
+      },
+      "tets_with_repeated_vertices": 0,
+      "duplicate_tets": 0,
+      "unused_points": 0,
+      "exterior_triangles": 32328,
+      "interior_triangles": 154276,
+      "nonmanifold_faces": 0,
+      "interior_winding_conflicts": 0,
+      "boundary_coverage": {
+        "missing": 0,
+        "extra": 0,
+        "first_missing": [],
+        "first_extra": [],
+        "multiply_tagged": 0
+      },
+      "faces": {
+        "wall_inlet": {
+          "status": "PASS",
+          "points": 223,
+          "triangles": 306,
+          "exact_coordinate_rows": 223,
+          "bitwise_coordinate_rows": 223,
+          "max_abs_coordinate_delta": 0.0,
+          "coordinate_bit_mismatch_vtp_point_rows_1based_sample": [],
+          "duplicate_global_node_ids": 0,
+          "unused_vtp_points": 0,
+          "triangles_with_repeated_vertices": 0,
+          "duplicate_triangles": 0,
+          "triangles_not_on_unique_exterior_face": 0,
+          "correct_parent_ids": 306,
+          "incorrect_parent_vtp_rows_1based_sample": [],
+          "outward": 306,
+          "inward": 0,
+          "zero_normal_dot": 0,
+          "non_outward_vtp_rows_1based_sample": [],
+          "area_min": 0.0022526632578676598,
+          "area_max": 0.005744694020277663,
+          "area_total": 1.382193447196748,
+          "ordered_volume_node_ids_sha256_int64le": "44021f85ffec84936922c3620b93c3f375c473a92576a96df57ec6bca2d3249f",
+          "parent_ids_sha256_int64le": "cf16a94874e50fcec201996d7fc61305d5d2b85f3adbf6990fcef878012e81fc",
+          "out_of_range_parent_ids": 0
+        },
+        "wall_outlet": {
+          "status": "PASS",
+          "points": 222,
+          "triangles": 304,
+          "exact_coordinate_rows": 222,
+          "bitwise_coordinate_rows": 222,
+          "max_abs_coordinate_delta": 0.0,
+          "coordinate_bit_mismatch_vtp_point_rows_1based_sample": [],
+          "duplicate_global_node_ids": 0,
+          "unused_vtp_points": 0,
+          "triangles_with_repeated_vertices": 0,
+          "duplicate_triangles": 0,
+          "triangles_not_on_unique_exterior_face": 0,
+          "correct_parent_ids": 304,
+          "incorrect_parent_vtp_rows_1based_sample": [],
+          "outward": 304,
+          "inward": 0,
+          "zero_normal_dot": 0,
+          "non_outward_vtp_rows_1based_sample": [],
+          "area_min": 0.0022621482448004215,
+          "area_max": 0.006021364303467891,
+          "area_total": 1.382193447196748,
+          "ordered_volume_node_ids_sha256_int64le": "ca2f3ef59f9fbcc5ee318a3d1a2437b24d5e9204ca08b9aabef69f43de2d0728",
+          "parent_ids_sha256_int64le": "b3b8c18e02f7235dbf2c1a2fe3a6354b0525a69bda56a5ef86681d9724c4db1d",
+          "out_of_range_parent_ids": 0
+        },
+        "wall_inner": {
+          "status": "PASS",
+          "points": 7294,
+          "triangles": 14460,
+          "exact_coordinate_rows": 7294,
+          "bitwise_coordinate_rows": 7294,
+          "max_abs_coordinate_delta": 0.0,
+          "coordinate_bit_mismatch_vtp_point_rows_1based_sample": [],
+          "duplicate_global_node_ids": 0,
+          "unused_vtp_points": 0,
+          "triangles_with_repeated_vertices": 0,
+          "duplicate_triangles": 0,
+          "triangles_not_on_unique_exterior_face": 0,
+          "correct_parent_ids": 14460,
+          "incorrect_parent_vtp_rows_1based_sample": [],
+          "outward": 14460,
+          "inward": 0,
+          "zero_normal_dot": 0,
+          "non_outward_vtp_rows_1based_sample": [],
+          "area_min": 0.002544542457281992,
+          "area_max": 0.006168568710761444,
+          "area_total": 62.81184320927369,
+          "ordered_volume_node_ids_sha256_int64le": "89d5e3375c04e57ece5a91c7572f1e990d055ab97ee07aed5cc09c1e78278ee9",
+          "parent_ids_sha256_int64le": "f07b9fcd9010186d345e6873d3953436d75631076f4eb3e645b4b2ab487d4aaf",
+          "out_of_range_parent_ids": 0
+        },
+        "wall_outer": {
+          "status": "PASS",
+          "points": 8705,
+          "triangles": 17258,
+          "exact_coordinate_rows": 8705,
+          "bitwise_coordinate_rows": 8705,
+          "max_abs_coordinate_delta": 0.0,
+          "coordinate_bit_mismatch_vtp_point_rows_1based_sample": [],
+          "duplicate_global_node_ids": 0,
+          "unused_vtp_points": 0,
+          "triangles_with_repeated_vertices": 0,
+          "duplicate_triangles": 0,
+          "triangles_not_on_unique_exterior_face": 0,
+          "correct_parent_ids": 17258,
+          "incorrect_parent_vtp_rows_1based_sample": [],
+          "outward": 17258,
+          "inward": 0,
+          "zero_normal_dot": 0,
+          "non_outward_vtp_rows_1based_sample": [],
+          "area_min": 0.0023783393336487637,
+          "area_max": 0.006211277283351856,
+          "area_total": 75.38149538877023,
+          "ordered_volume_node_ids_sha256_int64le": "f00658efdf081f103d74e642cfdf96c3c5c34493ee4a1d9107f1ed85f649d8a5",
+          "parent_ids_sha256_int64le": "a7a284aef2f0dcd9aa0806cc04c7e6748eb153c60481ce20e97e7e72dc7f2c64",
+          "out_of_range_parent_ids": 0
+        }
+      }
+    }
+  },
+  "interface": {
+    "status": "PASS",
+    "projection": {
+      "from": "lumen_wall",
+      "to": "wall_inner",
+      "matches_input": true
+    },
+    "node_pairs": 7294,
+    "lumen_unmatched_points": 0,
+    "wall_unmatched_points": 0,
+    "bitwise_coordinate_mismatch_pairs": 0,
+    "same_numeric_id_pairs": 4,
+    "triangle_pairs": 14460,
+    "triangle_set_delta": {
+      "missing": 0,
+      "extra": 0,
+      "first_missing": [],
+      "first_extra": []
+    },
+    "opposite_winding_pairs": 14460,
+    "normal_dot_min": -1.0000000000000004,
+    "normal_dot_max": -0.9999999999999996,
+    "max_abs_triangle_area_delta": 8.673617379884035e-19,
+    "node_pairs_sha256_int64le": "ad04aa82137e404b787e48868e1a66330b0d667679d525b5f70e464c9356a354",
+    "vtp_row_pairs_1based_sha256_int64le": "7ea097a9a4858876b68acddb69a59d3770ffb262ef8dcf0773e1bb294c9b5e95"
+  },
+  "perimeter_constraints": {
+    "status": "PASS",
+    "interface_rim_partitioned_by_caps": true,
+    "lumen_interface_perimeter_edges": 128,
+    "wall_interface_perimeter_edges": 128,
+    "svfsi_semantics": "The projection shares node IDs. Dirichlet enforcement visits every cap node. Zero out perimeter changes the spatial profile, whose prescribed value is already zero here.",
+    "ends": {
+      "inlet": {
+        "status": "PASS",
+        "lumen_shared_nodes": 64,
+        "wall_shared_nodes": 64,
+        "mapped_node_delta": {
+          "missing": 0,
+          "extra": 0,
+          "first_missing": [],
+          "first_extra": []
+        },
+        "lumen_shared_edges": 64,
+        "wall_shared_edges": 64,
+        "mapped_edge_delta": {
+          "missing": 0,
+          "extra": 0,
+          "first_missing": [],
+          "first_extra": []
+        },
+        "lumen_coordinates_z": [
+          0.0
+        ],
+        "ale_mesh_constraint": {
+          "type": "Dir",
+          "value": 0.0,
+          "components": [
+            "x",
+            "y",
+            "z"
+          ],
+          "state_variable_integral": true,
+          "zero_out_perimeter_profile": true
+        },
+        "fsi_solid_constraint": {
+          "type": "Dir",
+          "value": 0.0,
+          "components": [
+            "z"
+          ],
+          "state_variable_integral": true,
+          "zero_out_perimeter_profile": false
+        },
+        "shared_zero_displacement_components": [
+          "z"
+        ]
+      },
+      "outlet": {
+        "status": "PASS",
+        "lumen_shared_nodes": 64,
+        "wall_shared_nodes": 64,
+        "mapped_node_delta": {
+          "missing": 0,
+          "extra": 0,
+          "first_missing": [],
+          "first_extra": []
+        },
+        "lumen_shared_edges": 64,
+        "wall_shared_edges": 64,
+        "mapped_edge_delta": {
+          "missing": 0,
+          "extra": 0,
+          "first_missing": [],
+          "first_extra": []
+        },
+        "lumen_coordinates_z": [
+          10.0
+        ],
+        "ale_mesh_constraint": {
+          "type": "Dir",
+          "value": 0.0,
+          "components": [
+            "x",
+            "y",
+            "z"
+          ],
+          "state_variable_integral": true,
+          "zero_out_perimeter_profile": true
+        },
+        "fsi_solid_constraint": {
+          "type": "Dir",
+          "value": 0.0,
+          "components": [
+            "z"
+          ],
+          "state_variable_integral": true,
+          "zero_out_perimeter_profile": false
+        },
+        "shared_zero_displacement_components": [
+          "z"
+        ]
+      }
+    }
+  },
+  "source_mesh_status": "PASS"
+}

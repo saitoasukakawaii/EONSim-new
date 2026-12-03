@@ -1,5 +1,7 @@
 # EONSim Knowledge Log
 
+2026-12-02，官方 ALE pipe_3D 的 nHK/M94 用等容不变量和体积罚能分开控制剪切与体积响应。纯体积路径和等容剪切可独立核验两个系数。统一小应变材料常数后，有限变形响应仍依赖所选能量。 [源码审计](../development/FSI_BENCHMARK_01_CODE_AUDIT.md) · [本构说明草稿](../../website/drafts/svfsi-nhk-m94-consistent-tangent.md)
+
 2026-12-02，B416 与 C409 在固定物理网格、相同四步资格下呈现不同的单节点性能边界。B416 的 32 与 64 rank 启动 wall 时间接近，128 rank 提高了 scatter 等待和 PC 累计时间。C409 在四档中继续受益至 128 rank。跨分区 RHS 需以物理自由行进行重排，保留 RCR 独立行并以每个实际 RHS 计算其残量门槛。[时间与原方程收据](../development/FSI_SCALABLE_10_PERFORMANCE.md)
 
 2026-12-02，比较粗层通信机制的局部收益与比较两条整配置的端到端时间，需要从两种对照各自读取结论。同一 128×1 的直接比较中，整体耦合 MG 与 legacy 的中位总耗时为 817.33 s 与 307.22 s。两臂通过同一独立原式和全场验收。[同分配测量及原件](../development/FSI_SCALABLE_10_PERFORMANCE.md)

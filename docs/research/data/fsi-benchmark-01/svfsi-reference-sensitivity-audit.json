@@ -1,0 +1,130 @@
+{
+  "status": "PASS",
+  "post_process_job": 784,
+  "scope": "same-mesh svFSI equation and time-discretization sensitivity",
+  "comparison_archive_sha256": "ef567a37f67aff39b6d692e0c3abe8809cba12edffa62d7f7e656e16bdf56ebc",
+  "comparisons": {
+    "772-vs-A-fields": {
+      "status": "PASS",
+      "report_sha256": "733c2e5ad22c36e77ee006144b489b4734ca8d7b6788a5583039551add2c2f70",
+      "samples": 80,
+      "inputs": {
+        "reference": {
+          "run_id": "node01-slurm-772",
+          "audit_id": "node01-784-9d5c082-772",
+          "sha256": "50137433b946f33a3f6bc02c895b5bf849f6b04e86c8f4d8808dbd581999e1cb"
+        },
+        "candidate": {
+          "run_id": "node01-slurm-779",
+          "audit_id": "node01-784-9d5c082-A",
+          "sha256": "4c4b38966d6a7f4c15b8a5d297e9ed61e1c36e5f5ecd7302ef26299568bedd40"
+        }
+      },
+      "field_metrics": {
+        "fluid_velocity": {
+          "peak_relative_l2": 1.4444221056852196e-08,
+          "peak_relative_l2_time": 0.001,
+          "endpoint_relative_l2": 3.3289240983891218e-09,
+          "peak_rms": 2.489973396005962e-07,
+          "peak_absolute": 4.450478758358576e-05
+        },
+        "fluid_pressure": {
+          "peak_relative_l2": 4.551324428257607e-09,
+          "peak_relative_l2_time": 0.0009,
+          "endpoint_relative_l2": 4.721918591496343e-10,
+          "peak_rms": 4.810549105489721e-05,
+          "peak_absolute": 0.009526119414658751
+        },
+        "wall_velocity": {
+          "peak_relative_l2": 4.9039676717686715e-09,
+          "peak_relative_l2_time": 0.0047,
+          "endpoint_relative_l2": 4.262135555078609e-09,
+          "peak_rms": 4.302791682332881e-08,
+          "peak_absolute": 9.661202876758835e-07
+        },
+        "wall_displacement": {
+          "peak_relative_l2": 1.5618348798655445e-09,
+          "peak_relative_l2_time": 0.0012,
+          "endpoint_relative_l2": 8.200392105154495e-10,
+          "peak_rms": 2.2246283652092443e-11,
+          "peak_absolute": 1.594069248873208e-10
+        },
+        "ale_displacement": {
+          "peak_relative_l2": 3.765516252127082e-08,
+          "peak_relative_l2_time": 0.0003,
+          "endpoint_relative_l2": 1.5335565666956356e-08,
+          "peak_rms": 2.930258702586798e-10,
+          "peak_absolute": 5.748861897525681e-09
+        },
+        "interface_motion": {
+          "peak_relative_l2": 1.5802840371746108e-09,
+          "peak_relative_l2_time": 0.0013,
+          "endpoint_relative_l2": 8.162239527461039e-10,
+          "peak_rms": 2.3503192883029195e-11,
+          "peak_absolute": 1.593561729288331e-10
+        }
+      }
+    },
+    "A-vs-B-fields": {
+      "status": "PASS",
+      "report_sha256": "7f17ce76fdedb1942346d35e043d07ca951ed84deb1ce7933eaeecfb9d8283c9",
+      "samples": 80,
+      "inputs": {
+        "reference": {
+          "run_id": "node01-slurm-779",
+          "audit_id": "node01-784-9d5c082-A",
+          "sha256": "4c4b38966d6a7f4c15b8a5d297e9ed61e1c36e5f5ecd7302ef26299568bedd40"
+        },
+        "candidate": {
+          "run_id": "node01-slurm-780",
+          "audit_id": "node01-784-9d5c082-B",
+          "sha256": "2ccc649d7e5b06ef033f85325e2884247fdb9f39232fa0b7e3450e29b4004985"
+        }
+      },
+      "field_metrics": {
+        "fluid_velocity": {
+          "peak_relative_l2": 0.13161870042123286,
+          "peak_relative_l2_time": 0.0001,
+          "endpoint_relative_l2": 0.043155841586607194,
+          "peak_rms": 1.9050088952201492,
+          "peak_absolute": 18.2734839527698
+        },
+        "fluid_pressure": {
+          "peak_relative_l2": 0.41835116603443145,
+          "peak_relative_l2_time": 0.0001,
+          "endpoint_relative_l2": 0.008509555599890662,
+          "peak_rms": 4551.406196368637,
+          "peak_absolute": 42025.45153693063
+        },
+        "wall_velocity": {
+          "peak_relative_l2": 0.26115485157458906,
+          "peak_relative_l2_time": 0.0001,
+          "endpoint_relative_l2": 0.052325880804892616,
+          "peak_rms": 0.587680133148135,
+          "peak_absolute": 4.6314697454522005
+        },
+        "wall_displacement": {
+          "peak_relative_l2": 0.1112504440071312,
+          "peak_relative_l2_time": 0.0002,
+          "endpoint_relative_l2": 0.010637386880287918,
+          "peak_rms": 0.0003220308016364988,
+          "peak_absolute": 0.000656942033534208
+        },
+        "ale_displacement": {
+          "peak_relative_l2": 0.09051108726389247,
+          "peak_relative_l2_time": 0.0001,
+          "endpoint_relative_l2": 0.011651238807986115,
+          "peak_rms": 0.00030897876351358044,
+          "peak_absolute": 0.000656942033534208
+        },
+        "interface_motion": {
+          "peak_relative_l2": 0.11943517466747491,
+          "peak_relative_l2_time": 0.0001,
+          "endpoint_relative_l2": 0.010569537818341303,
+          "peak_rms": 0.0003272216019206417,
+          "peak_absolute": 0.000656942033534208
+        }
+      }
+    }
+  }
+}

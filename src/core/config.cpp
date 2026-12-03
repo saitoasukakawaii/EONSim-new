@@ -388,13 +388,24 @@ Config read_config(const std::filesystem::path& path)
     }
     if(config.fsi_problem) {
         const auto f=root["fsi"];
-        keys(f,{"dt","steps","mass","damping","stiffness","pressure","density","viscosity","body","young","poisson","solid_density","thickness","material","domains","stabilization_tau","stabilization_time_scale","stabilization_model","grad_div_viscosity","pressure_time","output_interval","pressure_face_history","checkpoint_interval","inlet"},"fsi");
+        keys(f,{"dt","steps","mass","damping","stiffness","pressure","density","viscosity","body","young","poisson","solid_density","thickness","material","domains","mesh_elasticity_poisson","backflow_stabilization","stabilization_tau","stabilization_time_scale","stabilization_model","grad_div_viscosity","pressure_time","output_interval","pressure_face_history","checkpoint_interval","inlet"},"fsi");
         if(f["stabilization_tau"]) {
             config.fsi.stabilization_tau=f["stabilization_tau"].as<double>();
             if(!(*config.fsi.stabilization_tau>0)||!std::isfinite(*config.fsi.stabilization_tau))
                 throw std::runtime_error("fsi.stabilization_tau must be finite and positive");
         }
         auto& v=config.fsi;
+        if(const auto value=f["backflow_stabilization"]) {
+            v.backflow_stabilization=value.as<double>();
+            if(!(v.backflow_stabilization>=0)||!std::isfinite(v.backflow_stabilization))
+                throw std::runtime_error("fsi.backflow_stabilization must be finite and nonnegative");
+        }
+        if(const auto value=f["mesh_elasticity_poisson"]) {
+            const double nu=value.as<double>();
+            if(!(nu>-1&&nu<.5))
+                throw std::runtime_error("fsi.mesh_elasticity_poisson must be in (-1, 0.5)");
+            v.mesh_elasticity_poisson=nu;
+        }
         if(const auto model=f["stabilization_model"]) {
             const auto name=model.as<std::string>();
             if(name!="volume"&&name!="regular_tet") throw std::runtime_error("FSI stabilization_model requires volume or regular_tet");
@@ -419,8 +430,9 @@ Config read_config(const std::filesystem::path& path)
 
         if(f["material"]) {
             const auto material=f["material"].as<std::string>();
-            if(material!="linear" && material!="neo_hookean") throw std::runtime_error("Unknown FSI material");
-            v.neo_hookean=material=="neo_hookean";
+            if(material=="nhk_m94") v.solid_law=SolidLaw::nhk_m94;
+            else if(material=="neo_hookean") v.solid_law=SolidLaw::neo_hookean;
+            else if(material!="linear") throw std::runtime_error("Unknown FSI material");
         }
         if(f["body"]) {
             const auto body=f["body"].as<std::string>();
@@ -428,12 +440,14 @@ Config read_config(const std::filesystem::path& path)
             v.elastic=body=="elastic";
         }
         if(const auto d=f["domains"]) {
-            keys(d,{"solid_mesh","fluid_region","solid_region","fluid_interface","solid_interface","match_tolerance","pressure_tags","fluid_constraints","mesh_constraints","solid_constraints","wall_supports","rcr_outlet","rcr_outlets"},"fsi.domains");
+            keys(d,{"solid_mesh","fluid_region","solid_region","fluid_interface","solid_interface","match_tolerance","pressure_tags","fluid_constraints","mesh_constraints","mesh_interface_overrides_constraints","solid_constraints","wall_supports","rcr_outlet","rcr_outlets"},"fsi.domains");
             auto& domain=v.domains;
             domain.solid_mesh=(directory/d["solid_mesh"].as<std::string>()).lexically_normal();
             domain.fluid_region=d["fluid_region"].as<int>(); domain.solid_region=d["solid_region"].as<int>();
             domain.fluid_interface=d["fluid_interface"].as<int>(); domain.solid_interface=d["solid_interface"].as<int>();
             if(d["match_tolerance"]) domain.match_tolerance=d["match_tolerance"].as<double>();
+            if(d["mesh_interface_overrides_constraints"])
+                domain.mesh_interface_overrides_constraints=d["mesh_interface_overrides_constraints"].as<bool>();
             if(!v.elastic||domain.fluid_region<=0||domain.solid_region<=0||domain.fluid_region==domain.solid_region||domain.fluid_interface<=0||domain.solid_interface<=0||!(domain.match_tolerance>0)||!std::isfinite(domain.match_tolerance)) throw std::runtime_error("Invalid independent FSI domains");
             domain.pressure_tags=d["pressure_tags"].as<std::vector<int>>();
             std::set<int> pressure_seen;
@@ -550,7 +564,7 @@ Config read_config(const std::filesystem::path& path)
                !std::isfinite(inlet.ramp_time)||inlet.ramp_time<0) throw std::runtime_error("Invalid FSI inlet");
             v.inlet=inlet;
         }
-        if(v.neo_hookean && !v.elastic) throw std::runtime_error("Neo-Hookean FSI requires an elastic body");
+        if(v.solid_law!=SolidLaw::linear && !v.elastic) throw std::runtime_error("Neo-Hookean FSI requires an elastic body");
         if(f["young"]) v.young=f["young"].as<double>();
         if(f["poisson"]) v.poisson=f["poisson"].as<double>();
         if(f["solid_density"]) v.solid_density=f["solid_density"].as<double>();

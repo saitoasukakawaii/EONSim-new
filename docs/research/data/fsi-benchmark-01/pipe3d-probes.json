@@ -1,0 +1,81 @@
+[
+  {
+    "name": "Pressure on the centerline at z=0",
+    "field": "fluid_pressure",
+    "cell_node_ids": [
+      9092,
+      8097,
+      209,
+      10
+    ],
+    "barycentric": [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  },
+  {
+    "name": "Pressure on the centerline at z=5",
+    "field": "fluid_pressure",
+    "cell_node_ids": [
+      33928,
+      8240,
+      11240,
+      258
+    ],
+    "barycentric": [
+      2.886579864025407e-15,
+      5.865327444700614e-16,
+      4.476019059289974e-16,
+      0.9999999999999961
+    ]
+  },
+  {
+    "name": "Pressure on the centerline at z=10",
+    "field": "fluid_pressure",
+    "cell_node_ids": [
+      5,
+      11092,
+      698,
+      530
+    ],
+    "barycentric": [
+      0.9999999999999939,
+      0.0,
+      5.439515643889666e-29,
+      6.12303167787153e-15
+    ]
+  },
+  {
+    "name": "Velocity on the centerline at z=5",
+    "field": "fluid_velocity",
+    "cell_node_ids": [
+      33928,
+      8240,
+      11240,
+      258
+    ],
+    "barycentric": [
+      2.886579864025407e-15,
+      5.865327444700614e-16,
+      4.476019059289974e-16,
+      0.9999999999999961
+    ]
+  },
+  {
+    "name": "Wall displacement at the mid-pipe interface",
+    "field": "wall_displacement",
+    "node_id": 157
+  },
+  {
+    "name": "Ale displacement at the mid-pipe interface",
+    "field": "ale_displacement",
+    "node_id": 159
+  },
+  {
+    "name": "Interface motion at the mid-pipe interface",
+    "field": "interface_motion",
+    "node_id": 159
+  }
+]

@@ -1,0 +1,141 @@
+{
+  "commit": "c38514ff7d7128583ec530971080dd0fac8026bf",
+  "case": "07-fsi/ale/03-pipe_3D/",
+  "input_dependencies": [
+    "07-fsi/ale/03-pipe_3D/mesh/lumen/mesh-complete.mesh.vtu",
+    "07-fsi/ale/03-pipe_3D/mesh/lumen/mesh-surfaces/lumen_inlet.vtp",
+    "07-fsi/ale/03-pipe_3D/mesh/lumen/mesh-surfaces/lumen_outlet.vtp",
+    "07-fsi/ale/03-pipe_3D/mesh/lumen/mesh-surfaces/lumen_wall.vtp",
+    "07-fsi/ale/03-pipe_3D/mesh/wall/mesh-complete.mesh.vtu",
+    "07-fsi/ale/03-pipe_3D/mesh/wall/mesh-surfaces/wall_inlet.vtp",
+    "07-fsi/ale/03-pipe_3D/mesh/wall/mesh-surfaces/wall_outlet.vtp",
+    "07-fsi/ale/03-pipe_3D/mesh/wall/mesh-surfaces/wall_inner.vtp",
+    "07-fsi/ale/03-pipe_3D/mesh/wall/mesh-surfaces/wall_outer.vtp"
+  ],
+  "files": {
+    "07-fsi/ale/03-pipe_3D/README.md": {
+      "bytes": 915,
+      "sha256": "8145b3d1b3d5f1fbd65c5a18ed41e717560ab002bb23ab358052d1a8394c6ae2"
+    },
+    "07-fsi/ale/03-pipe_3D/configuration.png": {
+      "bytes": 679523,
+      "sha256": "0c6f4038337823c1c6ffca373eaeb737a9f7c74de3225b1021d7178608c63798"
+    },
+    "07-fsi/ale/03-pipe_3D/mesh/lumen/mesh-complete.mesh.vtu": {
+      "bytes": 1844266,
+      "sha256": "b17ce54f45897364ffd47a674babdbb8c31a6fbee6f5ca8cd8f51d519bed0c0f",
+      "pieces": [
+        {
+          "NumberOfPoints": 38214,
+          "NumberOfCells": 204705
+        }
+      ]
+    },
+    "07-fsi/ale/03-pipe_3D/mesh/lumen/mesh-surfaces/lumen_inlet.vtp": {
+      "bytes": 11337,
+      "sha256": "7b9d5c89052c532707a46ee8f17c44f8e02c9f32027defcabdc94607f574f933",
+      "pieces": [
+        {
+          "NumberOfPoints": 413,
+          "NumberOfPolys": 760
+        }
+      ]
+    },
+    "07-fsi/ale/03-pipe_3D/mesh/lumen/mesh-surfaces/lumen_outlet.vtp": {
+      "bytes": 11336,
+      "sha256": "10a754666241edb2264c7a66629d9563a3ea59a623509f82433eeea8f9f35a17",
+      "pieces": [
+        {
+          "NumberOfPoints": 413,
+          "NumberOfPolys": 760
+        }
+      ]
+    },
+    "07-fsi/ale/03-pipe_3D/mesh/lumen/mesh-surfaces/lumen_wall.vtp": {
+      "bytes": 200638,
+      "sha256": "cc8c27708bf6692084cf445f11c5fac2f8ee3fd5df1d92d73c9715e4b15aeee5",
+      "pieces": [
+        {
+          "NumberOfPoints": 7294,
+          "NumberOfPolys": 14460
+        }
+      ]
+    },
+    "07-fsi/ale/03-pipe_3D/mesh/wall/domains.vtu": {
+      "bytes": 1097334,
+      "sha256": "b98ce4f526113fc366c9dda18fecc1b079568da4c352139183a5c5ee20f9f357",
+      "pieces": [
+        {
+          "NumberOfPoints": 22377,
+          "NumberOfCells": 85220
+        }
+      ]
+    },
+    "07-fsi/ale/03-pipe_3D/mesh/wall/mesh-complete.mesh.vtu": {
+      "bytes": 815330,
+      "sha256": "6d3bc04390b0cd0f5d30fb2b480540f97ff7552e50a53ca8b1b2fec3fc88596b",
+      "pieces": [
+        {
+          "NumberOfPoints": 22377,
+          "NumberOfCells": 85220
+        }
+      ]
+    },
+    "07-fsi/ale/03-pipe_3D/mesh/wall/mesh-surfaces/wall_inlet.vtp": {
+      "bytes": 5993,
+      "sha256": "6e2c643068ed312f266010df0b7c8a61f8256d18b21e5a2e06977584757fcf2c",
+      "pieces": [
+        {
+          "NumberOfPoints": 223,
+          "NumberOfPolys": 306
+        }
+      ]
+    },
+    "07-fsi/ale/03-pipe_3D/mesh/wall/mesh-surfaces/wall_inner.vtp": {
+      "bytes": 201848,
+      "sha256": "132e26fef1142c10e8bcca6b848e8fada56c84d2eb6f012e52f7abb2723a5cf0",
+      "pieces": [
+        {
+          "NumberOfPoints": 7294,
+          "NumberOfPolys": 14460
+        }
+      ]
+    },
+    "07-fsi/ale/03-pipe_3D/mesh/wall/mesh-surfaces/wall_outer.vtp": {
+      "bytes": 232418,
+      "sha256": "c49c012717c3667c9339cf35577c92c55704e7fa00d12f5d38bec9b832bd9a78",
+      "pieces": [
+        {
+          "NumberOfPoints": 8705,
+          "NumberOfPolys": 17258
+        }
+      ]
+    },
+    "07-fsi/ale/03-pipe_3D/mesh/wall/mesh-surfaces/wall_outlet.vtp": {
+      "bytes": 6044,
+      "sha256": "95125b6b85e47f84d7729407a5fdf0d2d4406aeb57215c9172ea4e1a7b1d84ac",
+      "pieces": [
+        {
+          "NumberOfPoints": 222,
+          "NumberOfPolys": 304
+        }
+      ]
+    },
+    "07-fsi/ale/03-pipe_3D/mesh/wall/set_domains.py": {
+      "bytes": 4062,
+      "sha256": "b7928dc919aca1b42bbdf62029622102e6c6a9a5af6b00ffaa1e28ebf8e40e24"
+    },
+    "07-fsi/ale/03-pipe_3D/mesh/wall/set_domains_py.txt": {
+      "bytes": 4062,
+      "sha256": "b7928dc919aca1b42bbdf62029622102e6c6a9a5af6b00ffaa1e28ebf8e40e24"
+    },
+    "07-fsi/ale/03-pipe_3D/results.gif": {
+      "bytes": 3051594,
+      "sha256": "c1f98ef6a06de4f38d40481ea5feb61f0a453cfe134b9afd1f6b04ffd3f6652d"
+    },
+    "07-fsi/ale/03-pipe_3D/svFSI.inp": {
+      "bytes": 3466,
+      "sha256": "7020b3da010b238ee16dd8de0fa43fb513fd988b40727f47a83bd42f4ee96798"
+    }
+  }
+}

@@ -1,0 +1,40 @@
+{
+  "status": "PASS",
+  "job_id": 785,
+  "steps": 8,
+  "scope": "eight-step mesh absolute-tolerance diagnostic",
+  "archive_sha256": "79857eecca34c91dc71880a239d269d97cd5436c814d0d85a91ed855581bdf9c",
+  "receipt_members_verified": 28,
+  "equations": {
+    "FS": {
+      "final_nonlinear_relative_target": 1e-08,
+      "steps_at_nonlinear_cap": [],
+      "steps_above_displayed_nonlinear_target": [],
+      "max_final_nonlinear_iterations": 7,
+      "worst_final_min_Ri_R1_Ri_R0": 9.91e-09,
+      "linear_relative_target": 1e-09,
+      "linear_calls": 46,
+      "linear_unsuccessful_steps": [],
+      "linear_reported_relative_target_misses": 0,
+      "linear_reported_relative_target_miss_steps": [],
+      "max_reported_linear_R_Ri": 9.9e-10,
+      "max_printed_linear_iterations": 29,
+      "linear_rows_at_configured_iteration_budget": []
+    },
+    "MS": {
+      "final_nonlinear_relative_target": 1e-06,
+      "steps_at_nonlinear_cap": [],
+      "steps_above_displayed_nonlinear_target": [],
+      "max_final_nonlinear_iterations": 6,
+      "worst_final_min_Ri_R1_Ri_R0": 7.15e-07,
+      "linear_relative_target": 1e-07,
+      "linear_calls": 38,
+      "linear_unsuccessful_steps": [],
+      "linear_reported_relative_target_misses": 0,
+      "linear_reported_relative_target_miss_steps": [],
+      "max_reported_linear_R_Ri": 9.89e-08,
+      "max_printed_linear_iterations": 161,
+      "linear_rows_at_configured_iteration_budget": []
+    }
+  }
+}

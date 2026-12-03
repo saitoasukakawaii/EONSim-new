@@ -1,5 +1,11 @@
 # EONSim Codex Development Progress
 
+2026-12-02，788、789、792 在首步超出 Newton 预算。794 定位结构块近零应变的拒收，795 测试稳定本构 `ad02a92` 通过，796 使用原物理参数和接受阈值重新计算。790 完成第三档时间步的初始八个共同端点。 [物理验证](FSI_BENCHMARK_01_VALIDATION.md)
+
+2026-12-02，FSI-BENCHMARK-01 的 779、780 和 784 完成原始 Tet4 网格的紧容差与减半步长对照。最大压力相对 L2 差在首个共同时间点达到 0.41835。量化了网格 CG 绝对容差的影响。EONSim 补齐网格弹性和入口回流项，787 完成 Release 选测和 32 rank 准备，788 进入候选运行。 [物理验证](FSI_BENCHMARK_01_VALIDATION.md)
+
+2026-12-02，FSI-BENCHMARK-01 固定 #91 与官方 pipe_3D 测试 SHA。原始作业 772 在 32 ranks 完成 80 步。原始 VTU/VTP 和 Gmsh 转换读回通过。assembled nHK/M94 本构通过本地校验与 773、776 的三项 Release 测试。原生 VTU 样本证实端面交线随管壁运动，EONSim 已加入显式交线优先级。阶段证据见 [FSI-BENCHMARK-01](FSI_BENCHMARK_01.md)。
+
 2026-12-02，769 在固定 B416 网格完成 16、32、64、128 ranks 的同构建四步序列。原式、独立直接法、首个原 RHS 重排和实际物理绑核均有可复查收据。B416 的最短两档为 32 和 64 ranks，C409 已有 128 rank 最短样本。[两套网格的强扩展](FSI_SCALABLE_10_PERFORMANCE.md)
 
 2026-12-02，766 和 767 完成两条求解路径的同分配直接配对及独立复审。整体耦合 MG 与 legacy 的 128×1 C20 端到端中位时间分别为 817.33 s 和 307.22 s。[正式证据](FSI_SCALABLE_10_PERFORMANCE.md#同一-1281-分配的双求解路径正式配对)
