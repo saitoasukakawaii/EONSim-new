@@ -1,4 +1,5 @@
 #include "eonsim/fsi.hpp"
+#include "fsi_output_stage.hpp"
 #include "eonsim/boundary_geometry.hpp"
 #include "eonsim/fsi_diagnostics.hpp"
 #include "eonsim/time_step.hpp"
@@ -28,18 +29,7 @@
 #endif
 namespace eonsim {
 namespace {
-// Each phase contains only local work; propagate its first failure before peers
-// enter another collective or publish an index. I/O is fatal, never StepRejected.
-template<class Work> void output_stage(MPI_Comm comm,const char* phase,const Work& work) {
-    int rank; MPI_Comm_rank(comm,&rank); std::string error;
-    try {work();} catch(const std::exception& e) {error=e.what();}
-    int failed=error.empty()?std::numeric_limits<int>::max():rank,first;
-    MPI_Allreduce(&failed,&first,1,MPI_INT,MPI_MIN,comm);
-    if(first==std::numeric_limits<int>::max()) return;
-    int length=static_cast<int>(error.size()); MPI_Bcast(&length,1,MPI_INT,first,comm);
-    error.resize(length); MPI_Bcast(error.data(),length,MPI_CHAR,first,comm);
-    throw std::runtime_error(std::string("FSI ")+phase+" failed on rank "+std::to_string(first)+": "+error);
-}
+using fsi_output_detail::output_stage;
 void publish_series(const std::filesystem::path& path,const std::vector<std::pair<double,std::string>>& entries) {
     write_output_time_series(path,entries);
 }
@@ -446,19 +436,6 @@ void write_pressure_faces(MPI_Comm comm,const MeshPartition& mesh,const std::vec
 double fsi_pressure(const FsiConfig& config,double time) {
     return config.pressure_time?config.pressure_time->value_at(config.pressure,time):config.pressure;
 }
-void write_fsi_fields(MPI_Comm comm,const std::filesystem::path& path,const FsiResult& result) {
-    const auto solid=path.parent_path()/(path.stem().string()+"_solid.vtu");
-    output_stage(comm,"piece write",[&] {
-        write_fields(path,result.current_mesh,result.fields);
-        if(!result.solid_fields.empty()) write_fields(solid,result.solid_mesh,result.solid_fields);
-    });
-    output_stage(comm,"index publication",[&] {
-        if(result.current_mesh.rank!=0) return;
-        write_field_index(path,result.current_mesh.ranks,result.fields);
-        if(!result.solid_fields.empty()) write_field_index(solid,result.current_mesh.ranks,result.solid_fields);
-    });
-}
-
 template<bool Elastic>
 FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& config)
 {
