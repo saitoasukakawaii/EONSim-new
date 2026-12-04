@@ -137,6 +137,7 @@
     "time_retry_verification": {"targets": ["eonsim"], "ranks": [1, 2]}
   },
   "rules": [
+    {"paths": ["scripts/benchmarks/*", "scripts/benchmark_nonlinear_setup.py", "scripts/benchmark_pc_recipes.py", "scripts/benchmark_foundations.py", "tests/test_benchmark_layout.py"], "tests": [], "python": ["tests/test_benchmark_layout.py"]},
     {"paths": ["src/algebra/fsi_profile.hpp"], "tests": ["monolithic_fsi_mg_mpi1", "monolithic_fsi_mg_mpi2", "monolithic_fsi_mg_mpi4", "fsi_level_smoother_mpi1", "fsi_level_smoother_mpi2", "fsi_level_smoother_mpi4", "monolithic_fsi_physical"], "python": []},
     {"paths": ["include/eonsim/distributed_mg_layout.hpp", "src/algebra/distributed_mg_layout.cpp", "tests/verify_distributed_mg_layout.cpp", "CMakeLists.txt", "cmake/EONSimSources.cmake", "cmake/EONSimTests.cmake", "cmake/EONSimTestLabels.cmake"], "tests": ["distributed_mg_layout_mpi1", "distributed_mg_layout_mpi2", "distributed_mg_layout_mpi4", "monolithic_fsi_mg_mpi1", "monolithic_fsi_mg_mpi2", "monolithic_fsi_mg_mpi4"], "python": []},
     {"paths": ["include/eonsim/deflated_fgmres.hpp", "src/algebra/deflated_fgmres.cpp"], "tests": ["matrix_free_mpi1", "matrix_free_mpi2", "matrix_free_mpi4", "monolithic_fsi_physical"], "python": []},
@@ -276,7 +277,7 @@
     {"paths": ["cases/motion/*"], "tests": ["motion_verification", "restart_block_verification"], "python": []},
     {"paths": ["cases/scalar2d/*"], "tests": ["element2d_oracles", "scalar2d_failure", "scalar2d_space", "scalar2d_time"], "python": []},
     {"paths": ["scripts/benchmark_fluid_coo.py"], "tests": ["fluid_coo_verification"], "python": []},
-    {"paths": ["scripts/benchmark_fluid_element_report.py", "scripts/profile_multistep_setup.py", "scripts/profile_schur_mesh.py", "scripts/benchmark_nonlinear_setup.py", "scripts/benchmark_pc_recipes.py", "scripts/benchmark_foundations.py", "scripts/benchmark_fsi.py", "scripts/benchmark_fsi_assembly.py"], "tests": [], "python": ["tests/test_profile_validation.py"]},
+    {"paths": ["scripts/benchmark_fluid_element_report.py", "scripts/profile_multistep_setup.py", "scripts/profile_schur_mesh.py", "scripts/benchmark_nonlinear_setup.py", "scripts/benchmarks/benchmark_nonlinear_setup.py", "scripts/benchmark_pc_recipes.py", "scripts/benchmarks/benchmark_pc_recipes.py", "scripts/benchmark_foundations.py", "scripts/benchmarks/benchmark_foundations.py", "scripts/benchmark_fsi.py", "scripts/benchmark_fsi_assembly.py"], "tests": [], "python": ["tests/test_profile_validation.py"]},
     {"paths": ["scripts/verify_newton_scaling.py"], "tests": [], "python": ["scripts/verify_newton_scaling.py"]},
     {"paths": ["docs/research/data/fsi-scalable-07/capture.py", "docs/research/data/fsi-scalable-08/frozen_gate.py", "docs/research/data/fsi-scalable-08/solid_equation.py", "docs/research/data/fsi-scalable-08/block_replay.py", "tests/test_fsi_scalable_09_replay.py"], "tests": [], "python": ["tests/test_fsi_scalable_09_replay.py"]},
     {"paths": ["docs/research/data/transient-assembly-2026-10-30/*.log", "docs/research/data/assembly-phase-2026-10-30/*.log"], "tests": [], "python": ["tests/test_profile_validation.py"]}

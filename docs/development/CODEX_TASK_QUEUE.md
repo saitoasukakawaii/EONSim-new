@@ -1,5 +1,9 @@
 # EONSim Codex Task Queue
 
+## ARCH-02–06 · bounded refactor · 2026-12-04
+
+Qualify ARCH-02–06 PR Release/CLI checks; finish remaining SNES workspace/callback and FSI state driver, MG hierarchy/cycle, narrower dependency targets and evidence-safe research separation as independent tasks. Official pipe_3D accuracy/performance remain open. [Scope](../architecture/ARCH_02_06_REFACTOR.md).
+
 ## FSI-BENCHMARK-01 · 官方 ALE pipe_3D · 2026-12-02
 
 官方数据来源、转换和 nHK/M94 局部验证 PASS。独立复核运行实际界面端点与 ALE/FSI 时间层，然后完善同条件离散。在实际原式和数值预算达标后再执行性能配对。参见 [验证清单](FSI_BENCHMARK_01_VALIDATION.md)。
