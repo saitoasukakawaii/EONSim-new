@@ -1,5 +1,9 @@
 # EONSim Codex Session Log
 
+## ARCH-02–06 · bounded refactor · 2026-12-04
+
+Static refactoring from #93 main 4d4fddd; implementation 6dd3666. Checked moved method bodies, COO assembly constructor, inherited CI rules and relocated benchmark bodies. Local clone blocked by DNS; no compiler, CTest or server run in this session. GitHub CI pending. [Scope and validation](../architecture/ARCH_02_06_REFACTOR.md).
+
 ## 2026-12-02 · FSI-BENCHMARK-01
 
 794 从失败的候选 ELF 定位首步结构残量。用 `ad02a92` 的应变变量避免近单位变形的浮点消减，795 通过 Release 定向回归并提交 796。790 的前八个全局压力峰值提供第三档时间步观测。独立核对 794/795 收据和原生样本的界面合力与 ALE 体积重建。
