@@ -49,52 +49,7 @@ target_compile_definitions(eonsim_build_options INTERFACE
     EONSIM_ELEMENT_SIMD=$<BOOL:${EONSIM_ENABLE_ELEMENT_SIMD}>
 )
 
-add_library(eonsim_core
-    src/core/config.cpp
-    src/core/boundary_waveforms.cpp
-    src/mesh/gmsh.cpp
-    src/mesh/mesh_import.cpp
-    src/mesh/fsi_domains.cpp
-    src/mesh/partition.cpp
-    src/fem/scalar_p2_space.cpp
-    src/fem/tet4.cpp
-    src/fem/boundary_geometry.cpp
-    src/fem/field_layout.cpp
-    src/algebra/linear_system.cpp
-    src/algebra/nonlinear_system.cpp
-    src/algebra/solver_diagnostics.cpp
-    src/algebra/schur_solver.cpp
-    src/algebra/pc_plan.cpp
-    src/algebra/rcr_port_pc.cpp
-    src/algebra/coupled_velocity_pc.cpp
-    src/algebra/pressure_schur_pc.cpp
-    src/algebra/interface_patch_pc.cpp
-    src/algebra/monolithic_fsi_mg.cpp
-    src/algebra/fsi_mg_options.cpp
-    src/algebra/distributed_mg_layout.cpp
-    src/algebra/deflated_fgmres.cpp
-    src/algebra/fsi_level_smoother.cpp
-    src/physics/fsi_pressure_operators.cpp
-    src/physics/fluid_element.cpp
-    src/fem/reduced_layout.cpp
-    src/physics/fsi_diagnostics.cpp
-    src/physics/fsi.cpp
-    src/physics/fsi_output.cpp
-    src/physics/fsi_element.cpp
-    src/physics/motion.cpp
-    src/physics/ale.cpp
-    src/physics/solid.cpp
-    src/physics/hyperelastic.cpp
-    src/physics/solid_element.cpp
-    src/physics/fluid.cpp
-    src/physics/fluid_boundary.cpp
-    src/physics/poisson.cpp
-    src/physics/scalar_p2.cpp
-    src/physics/scalar2d.cpp
-    src/io/checkpoint.cpp
-    src/io/vtu.cpp
-    src/io/parallel_hdf5.cpp
-)
+include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/EONSimSources.cmake")
 target_include_directories(eonsim_core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")
 target_link_libraries(eonsim_core
     PUBLIC eonsim_build_options PETSc::PETSc MPI::MPI_CXX
