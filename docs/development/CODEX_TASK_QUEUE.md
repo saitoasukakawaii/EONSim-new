@@ -1,5 +1,9 @@
 # EONSim Codex Task Queue
 
+## 官方管道候选的全窗与时间加密
+
+816 通过原始八步对照，822–825 完成默认时间路径的冻结 Schur 验证。827–829 扩展候选的官方全窗及同终点加密短窗。正式性能比较仍取决于同精度资格。[八端点对照](../research/data/fsi-benchmark-01/next-validation/926c8ba-eight-endpoint-comparison.md)
+
 ## FSI-BENCHMARK-01 · 下一项为启动时间层对照 · 2026-12-06
 
 796 全窗及 772–796 六场比较已归档。以首步壁节点 d 与 Δt v 的实测关系为小算例目标，查明两个程序的初始加速度和阶段权重，再在相同步长、边界及空间离散下逐项隔离影响。独立原式与误差预算通过后进入 P1。[实施顺序与验收](FSI_BENCHMARK_01_VALIDATION.md)

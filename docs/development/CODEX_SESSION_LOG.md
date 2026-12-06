@@ -1,5 +1,11 @@
 # EONSim Codex Session Log
 
+## 2026-12-06 · pipe_3D 启动积分和压力 Schur
+
+从 `8f994cf` 接续，主线为 `4d4fddd`，#94 为开放 PR。源码推导和原件拟合将壁的首步关系定位到端点时间积分。作业 815/816 的构建、CTests 和八步运行使用 `926c8ba`，819 用 `2bf8080` 的回归脚本验证缩步及重启。构建与复现命令、原输入和候选单项差异见[启动记录](../research/data/fsi-benchmark-01/next-run-receipts/startup-case.diff)。
+
+原型 807/813/814 可回放系统，但主程序与后处理尚未共同记录捕获输入的身份。正式实现为 assembled PREONLY/LU 增加仅记录身份的模式；原 true-residual 协议及 refinement 的条件保留。821 验证同 ELF 打开记录前后三流逐字节一致，822/823/824/825 完成捕获、回放和独立直接法复核。[运行收据](../research/data/fsi-benchmark-01/next-run-receipts/compact/821.out) · [分工](../research/data/fsi-benchmark-01/next-stage-execution.json)
+
 ## 2026-12-06 · pipe_3D 验收恢复
 
 基于 `4d4fddd` 读取 796（`ad02a929`）原输出。797 的硬编码步长判据拒收了正确的终点截步；803 重查输出，804 规范化、比较全场，805 重建通量与合力，三项 Slurm 作业均正常结束。独立实现的时钟复算首版在第 7 步发现输出端点与内部补偿时钟相差一个 ULP，核对 FSI 输出位置后改为分别计算。node01 对 796 运行 `python -B audit_eonsim_history.py <run-superlu-dist>`，全部 80 步通过。`python -B -W error -m unittest discover -s docs/research/data/fsi-benchmark-01 -v` 在开发机通过 17 项，服务器对新时钟运行 3 项。当前代码改动属于后处理。[数值结果与后续验收](FSI_BENCHMARK_01_VALIDATION.md)

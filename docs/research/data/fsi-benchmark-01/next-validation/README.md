@@ -1,5 +1,7 @@
 # 官方 ALE pipe_3D 启动独立核验
 
+候选 `926c8ba` 的同网格八端点结果包括 48 项绝对与相对误差、首步区域系数、界面运动及 Jacobian。[候选结果](926c8ba-eight-endpoint-comparison.md)
+
 原始轨迹为 svFSI 作业 **772**（求解器 `7bdb74cdd517310d6bf32c0bb7d42072aeac8658`，输入 `c38514ff7d7128583ec530971080dd0fac8026bf`）和 EONSim 作业 **796**（`ad02a929e07374288fbfa9aae12a60c5b3471b32`，32 rank，SuperLU_DIST）。本次用 GPT‑6.2 Sol 编写并运行独立后处理。当前会话没有可核验的推理档位元数据。[逐步收据与逐文件 SHA‑256](772-vs-796-endpoints.json)
 
 ## 首步拟合与时间语义

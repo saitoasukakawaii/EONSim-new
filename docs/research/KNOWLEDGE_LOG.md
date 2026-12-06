@@ -1,5 +1,7 @@
 # EONSim Knowledge Log
 
+2026-12-06，官方位移型 FSI 在壁和共享交线的首步端点满足 d₁=(49/96)Δt v₁，内部 ALE 满足 d₁=(8/15)Δt w₁。验证压力块近似时，配置的内层速度响应和独立直接速度响应需分别作为两种参照量。三流回放与独立显式矩阵重建已在同一真实系统核验。[启动推导](../development/PIPE3D_STARTUP.md) · [冻结核验](../development/PIPE3D_FROZEN_SCHUR.md)
+
 2026-12-06，FSI 原生日志的 `time` 写出步首内部时钟加实际步长，下一步起点使用补偿累加结果；终步还会受剩余时间裁剪。独立验收应分别重建这三个量。原管道首步的壁速度和壁位移映射提供了可复算的启动诊断。[实测数据](../development/FSI_BENCHMARK_01_VALIDATION.md)
 
 2026-12-02，官方 ALE pipe_3D 的 nHK/M94 用等容不变量和体积罚能分开控制剪切与体积响应。纯体积路径和等容剪切可独立核验两个系数。统一小应变材料常数后，有限变形响应仍依赖所选能量。 [源码审计](../development/FSI_BENCHMARK_01_CODE_AUDIT.md) · [本构说明草稿](../../website/drafts/svfsi-nhk-m94-consistent-tangent.md)

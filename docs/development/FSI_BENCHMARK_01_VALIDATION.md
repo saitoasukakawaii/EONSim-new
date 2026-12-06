@@ -1,5 +1,11 @@
 # FSI-BENCHMARK-01 · 数值验证
 
+## 2026-12-06 · 官方输入的独立启动与冻结验证
+
+作业 816 在作业 796 的输入上单独开启 `fsi.svfsi_time_integration`，完成 8 个接受端点。相对同一个 svFSI 772 参考，壁位移首步相对 L2 由 153.65% 降至 0.154%，第八步由 3.843% 降至 0.180%。源码、两个模型的阶段量以及六场数值分别见[时间积分](PIPE3D_STARTUP.md)和[独立端点比较](../research/data/fsi-benchmark-01/next-validation/README.md)。
+
+作业 822 在原始默认时间积分、直接解及 32 rank 分区上截取首个接受步的第一个 Newton 校正。823/824 在该矩阵上分别回放 diagonal 和 nodal，825 独立重建速度直接解、压力矩阵和完整原式残量。两臂均用 50 次 FGMRES 达到相对真残量门槛。数值比较适用于这个校正。[冻结算子与运行协议](PIPE3D_FROZEN_SCHUR.md) · [严格核验](../research/data/fsi-benchmark-01/next-schur-validation/schur-strict-audit.json)
+
 ## 当前验收记录
 
 | 检查 | 状态 | 证据 |
