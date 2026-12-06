@@ -3,6 +3,7 @@ import argparse
 import csv
 import json
 import math
+import re
 import subprocess
 import sys
 import xml.etree.ElementTree as ET
@@ -11,15 +12,20 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "cases/fsi"))
 from generate_domains import generate
 
+WALL = ("displacement", "velocity", "algorithmic_acceleration")
+GRID = ("mesh_displacement", "mesh_velocity", "mesh_algorithmic_acceleration")
+FLUID = ("velocity", "pressure", "fluid_algorithmic_acceleration")
+
 
 def read_states(path, fields):
     root = ET.parse(path)
-    arrays = {a.get("Name"): a.text.split() for a in root.findall(".//PointData/DataArray")}
+    arrays = {a.get("Name"): (a.text.split(), int(a.get("NumberOfComponents", 1)))
+              for a in root.findall(".//PointData/DataArray")}
     connectivity = root.find('.//Cells/DataArray[@Name="connectivity"]')
     states = {}
     for i in set(map(int, connectivity.text.split())):
-        states[int(arrays["mesh_node_id"][i])] = tuple(
-            tuple(map(float, arrays[name][3*i:3*i+3])) for name in fields
+        states[int(arrays["mesh_node_id"][0][i])] = tuple(
+            tuple(map(float, values[width*i:width*(i+1)])) for values, width in (arrays[name] for name in fields)
         )
     return states
 
@@ -27,6 +33,50 @@ def read_states(path, fields):
 def close(value, expected):
     if not math.isclose(value, expected, abs_tol=3e-13, rel_tol=2e-10):
         raise AssertionError(f"{value:.17g} differs from {expected:.17g}")
+
+
+def compare_endpoints(work, first, second):
+    for suffix, fields in ((".vtu", FLUID+GRID), ("_solid.vtu", WALL)):
+        left = read_states(work/(first+suffix), fields)
+        right = read_states(work/(second+suffix), fields)
+        assert left.keys() == right.keys()
+        for node in left:
+            for values, expected in zip(left[node], right[node]):
+                for x, y in zip(values, expected):
+                    close(x, y)
+
+
+def verify_cutback(prefix, case, cfg, work):
+    # A real Newton iteration limit causes the large loaded hyperelastic step to fail.
+    nominal = .04
+    cfg["fsi"].update(dt=nominal, steps=2, pressure=20., material="neo_hookean")
+    cfg["time_control"] = dict(max_retries=15, minimum_dt=1e-7, reduction=.5)
+    case.write_text(json.dumps(cfg))
+    limited = prefix+["-snes_max_it", "2", "-ksp_type", "preonly", "-pc_type", "lu"]
+    checkpoint = str(work/"cutback-checkpoint")
+
+    def run(name, *options):
+        result = subprocess.run(limited+list(options)+["-output", str(work/(name+".vtu"))],
+                                text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        (work/(name+".log")).write_text(result.stdout)
+        if result.returncode:
+            raise RuntimeError(result.stdout)
+        return result.stdout
+
+    first = run("cutback", "-stop_after", "1", "-checkpoint", checkpoint)
+    retries = re.findall(r"^step_retry=\d+ time=(\S+) next_dt=(\S+)", first, re.M)
+    assert retries and all(float(t) == 0. for t, _ in retries), first
+    second = run("cutback-resumed", "-restart", checkpoint, "-stop_after", "2")
+    # The accepted h includes any further cutback of the second step.
+    schedule = [float(h) for h in re.findall(r"^fsi_step=\d+ time=\S+ accepted_dt=(\S+)", first+"\n"+second, re.M)]
+    assert len(schedule) == 2 and 0 < schedule[0] < nominal and schedule[1] > 0, schedule
+    cfg["time_control"] = dict(step_sizes=schedule, max_retries=0)
+    case.write_text(json.dumps(cfg))
+    replay = run("cutback-replay", "-stop_after", "2")
+    replayed = [float(h) for h in re.findall(r"^fsi_step=\d+ time=\S+ accepted_dt=(\S+)", replay, re.M)]
+    assert replayed == schedule and "step_retry=" not in replay
+    compare_endpoints(work, "cutback", "cutback-replay_step1")
+    compare_endpoints(work, "cutback-resumed", "cutback-replay_step2")
 
 
 def verify_step(states, previous, mesh_interior, be, candidate, h):
@@ -60,10 +110,8 @@ def check_case(executable, work, candidate):
     subprocess.run(prefix+["-output", str(work/"full.vtu")], check=True)
     previous_wall, previous_grid = {}, {}
     for step in (1, 2):
-        wall = read_states(work/f"full_step{step}_solid.vtu",
-                           ("displacement", "velocity", "algorithmic_acceleration"))
-        grid = read_states(work/f"full_step{step}.vtu",
-                           ("mesh_displacement", "mesh_velocity", "mesh_algorithmic_acceleration"))
+        wall = read_states(work/f"full_step{step}_solid.vtu", WALL)
+        grid = read_states(work/f"full_step{step}.vtu", GRID)
         interface = grid.keys() & wall.keys()
         interior = grid.keys() - interface
         assert interface and interior
@@ -89,16 +137,8 @@ def check_case(executable, work, candidate):
         subprocess.run(prefix+["-stop_after", "1", "-checkpoint", restart,
                                "-output", str(work/"part1.vtu")], check=True)
         subprocess.run(prefix+["-restart", restart, "-output", str(work/"resumed.vtu")], check=True)
-        for filename, names, uninterrupted in (
-            ("resumed_solid.vtu", ("displacement", "velocity", "algorithmic_acceleration"), previous_wall),
-            ("resumed.vtu", ("mesh_displacement", "mesh_velocity", "mesh_algorithmic_acceleration"), previous_grid)
-        ):
-            resumed = read_states(work/filename, names)
-            assert resumed.keys() == uninterrupted.keys()
-            for node in resumed:
-                for values, expected in zip(resumed[node], uninterrupted[node]):
-                    for x, y in zip(values, expected):
-                        close(x, y)
+        compare_endpoints(work, "resumed", "full_step2")
+        verify_cutback(prefix, case, cfg, work)
 
 
 if __name__ == "__main__":
