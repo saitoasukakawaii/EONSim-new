@@ -2,7 +2,7 @@
 
 ## FEM-GEN-01 · 共用标量空间与局部算子 · 2026-12-06
 
-新增[开发记录草稿](../../website/drafts/shared-scalar-finite-element-operators.md)：区分几何顶点、场次数与整数实体身份，让现有 P1/Q1 和 P2 两条生产驱动共用基/trace、积分缓存与局部算子，同时保留各自时间和通信责任。理论以项目标量弱式及 L2 契约为依据，实际接口由源码确认；独立有理数矩阵、手写实体图与完整求解分别形成证据。13 项 Release CTest、35 项 Python 通过；三种空间四步及双向跨版本恢复零差，并独立重读 48 个接受步 VTU、18 份日志和 6 个 HDF5 检查点核验非空比较。未测性能、未扩展一般耦合或三维高阶，文章保留草稿。[验证记录](../development/FEM_GEN_01_VALIDATION.json)
+新增[开发记录草稿](../../website/drafts/shared-scalar-finite-element-operators.md)：区分几何顶点、场次数与整数实体身份，让现有 P1/Q1 和 P2 两条生产驱动共用基/trace、积分缓存与局部算子，同时保留各自时间和通信责任。理论以项目标量弱式及 L2 契约为依据，实际接口由源码确认；独立有理数矩阵、手写实体图与完整求解分别形成证据。13 项 Release CTest、35 项 Python 通过；三种空间四步及双向跨版本恢复零差，并独立重读 48 个接受步 VTU、18 份日志和 6 个 HDF5 检查点核验非空比较。实现提交 `063d2c5` 的[远端资格](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47660000661)实际通过 88/88 Release 与 57/57 Python，0 历史复用；源树、选测/收据/JUnit 和原始 artifact 摘要均已核实。未测性能、未扩展一般耦合或三维高阶，文章保留草稿。[验证记录](../development/FEM_GEN_01_VALIDATION.json)
 
 ## ARCH-02–ARCH-06 · 生命周期与模块边界 · 2026-12-06
 

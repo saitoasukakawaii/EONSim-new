@@ -3,9 +3,9 @@ title: "让 P1、Q1 与 P2 共用有限元空间和局部算子"
 description: "从两条已有二维标量求解路径抽取公共接口，并分别验证局部数学、分布式身份与时间历史。"
 contentStatus: draft
 taskId: "FEM-GEN-01"
-pullRequest: ""
+pullRequest: "https://github.com/saitoasukakawaii/EONSim-new/pull/95"
 baseCommit: "aa492c334b619259eec320a2801bbd6061f67f7f"
-resultCommit: ""
+resultCommit: "063d2c5fba38bff5255e37dfda5a14f920885c5f"
 date: "2026-12-06"
 ---
 
@@ -103,8 +103,15 @@ checkpoint 签名和二次三角形输出沿用原路径。共享数学不要求
 `5.2513549064769904e-11`，低于原 `2e-9` 门槛。这一兼容性追加探针仅为
 MPI 1；不将单 rank 的零差外推为任意平台逐位相同。
 
-远端 PR CI 尚待执行，本地证据不替代远端必需检查。Debug、PETSc 3.19.6、
-本地完整 CTest、性能和多节点实验均未运行。
+实现提交 `063d2c5fba38bff5255e37dfda5a14f920885c5f` 的[远端 CI](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47660000661)
+实际通过 **88/88 Release CTest、57/57 Python**，0 跳过、0 旧数值复用。
+GitHub checkout `904f9e0e88c81432710fc4e11e5b11ac3947a6fa` 的 tree 与实现
+提交一致；plan、receipt、汇总和 JUnit 的 88 项唯一名称一致，三份归档的实际
+SHA-256 与 API digest 一致。四项必需检查与网站构建成功。文档收尾继续引用
+这次实际执行来源，未把其他 PR 的绿色记录计入本轮结果。
+
+Debug、PETSc 3.19.6、本地完整 CTest、性能和多节点实验均未运行。
+本 PR 补充了 CI 选测映射，自动合并按仓库规则保留人工审查；知识文章仍为草稿。
 
 ## 结果、限制与后续任务
 

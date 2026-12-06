@@ -10,7 +10,7 @@
 
 三组 `n=3`、高整数 ID、非零 D/N/Robin 的四步 generalized-alpha 对照共 27 条命令成功，完整字段、每步历史与第 2 步检查点双向恢复零差。五个 v3 dataset 的 schema、manifest、整数签名和全部数值一致。该追加探针为单 rank 固定分区，MPI 1/2/4 的其他覆盖由既有测试提供；不据此声称跨分区恢复或性能资格。详细命令、摘要与软件身份见[验证记录](FEM_GEN_01_VALIDATION.json)。
 
-按 development-log 模板形成[空间与局部算子知识草稿](../../website/drafts/shared-scalar-finite-element-operators.md)，区分理论、实际接口、独立 oracle 与完整求解证据；未做性能测量，草稿未发布。远端 CI 和 PR 身份将在提交后按实际结果补齐。
+按 development-log 模板形成[空间与局部算子知识草稿](../../website/drafts/shared-scalar-finite-element-operators.md)，区分理论、实际接口、独立 oracle 与完整求解证据；未做性能测量，草稿未发布。以实现提交 `063d2c5fba38bff5255e37dfda5a14f920885c5f` 创建 [PR #95](https://github.com/saitoasukakawaii/EONSim-new/pull/95)，API tree 与本地 index 同为 `18d37d8c45cf3e6736d5133f8e5260a1023a8cf7`。本次[远端 CI](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47660000661)实际执行 88/88 Release CTest、57/57 Python，0 跳过、0 旧收据复用；独立核对 plan/receipt/summary/JUnit 的唯一测试集合及三份 ZIP 的 API digest。网站和四项必需检查成功。`Agent PR Auto Merge` 实际输出 CI 变更需人工审查，PR 保持 open/unmerged；文档收尾不改变已验证生产源码。
 
 ## 2026-12-06 · ARCH-02–ARCH-06 完整实现
 

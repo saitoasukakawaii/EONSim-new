@@ -1,6 +1,6 @@
 # 开发路线：独立求解器 → 单体刚体 FSI → 单体弹性体 FSI
 
-2026-12-06，用户要求接续已合入的 ARCH-02–06 进入下一阶段。**FEM-GEN-01** 已在 `codex/fem-g2-space-operators` 完成现有二维 H1 标量公共生产路径：Tri3/P1、直边 Tri3/P2、Quad4/Q1 共用空间视图、参考/物理积分和局部算子，两条实际求解器接入并通过定向本地验证；PR CI 与审查继续完成。该阶段属于 G2/G4 的有界子集，后续新空间或新物理应提供明确消费者与独立离散/守恒 oracle，不提前把 FSI 的特定试探/检验映射和状态提交变成任意耦合框架。[任务队列](CODEX_TASK_QUEUE.md) · [验证记录](FEM_GEN_01_VALIDATION.json)
+2026-12-06，用户要求接续已合入的 ARCH-02–06 进入下一阶段。**FEM-GEN-01** 已在 `codex/fem-g2-space-operators` 完成现有二维 H1 标量公共生产路径：Tri3/P1、直边 Tri3/P2、Quad4/Q1 共用空间视图、参考/物理积分和局部算子，两条实际求解器接入并通过定向本地验证；实现提交的远端 88/88 Release CTest、57/57 Python 与四项必需检查通过，[PR #95](https://github.com/saitoasukakawaii/EONSim-new/pull/95) 因 CI 路径映射补充保持人工审查。该阶段属于 G2/G4 的有界子集，后续新空间或新物理应提供明确消费者与独立离散/守恒 oracle，不提前把 FSI 的特定试探/检验映射和状态提交变成任意耦合框架。[任务队列](CODEX_TASK_QUEUE.md) · [验证记录](FEM_GEN_01_VALIDATION.json)
 
 第七阶段已分解 B/C 的粗校正空间、同后平滑和自由结构余量。精确结构主块补偿通过 B416/C409 与各自构建的独立物理窗。第八阶段在相同位置使用 GMRES/GAMG。687 的 B416 正对照通过，结构内精度 1e−3 候选在后续子方程耗尽 200 步。下一项是导出该失败右端，在实际自由行与右缩放上验证结构低频空间，随后才具备重试 B 冻结门的依据。[第七阶段](FSI_SCALABLE_07.md) · [第八阶段](FSI_SCALABLE_08.md)
 

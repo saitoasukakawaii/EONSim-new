@@ -2,9 +2,11 @@
 
 ## FEM-GEN-01 · 共用二维 H1 空间与局部算子 · 2026-12-06
 
-状态：review（本地实现与验证完成，PR 增量 CI 待执行）。从已合入 [PR #94](https://github.com/saitoasukakawaii/EONSim-new/pull/94) 的主线 `aa492c334b619259eec320a2801bbd6061f67f7f` 接续开发。Tri3/P1、直边 Tri3/P2、Quad4/Q1 统一 element spec、basis/trace、物理积分缓存和局部质量/扩散/载荷/Robin 算子；`ScalarSpace2D` 借用原实体与图，`make_scalar_layout` 保持原语义及所有权。`scalar2d` 与 `scalar_p2` 均使用共用生产实现；时间状态、MPI 集合顺序及分区/checkpoint/VTK 协议保留。
+状态：review（实现及本地/远端验证完成，[PR #95](https://github.com/saitoasukakawaii/EONSim-new/pull/95) 待人工审查）。从已合入 [PR #94](https://github.com/saitoasukakawaii/EONSim-new/pull/94) 的主线 `aa492c334b619259eec320a2801bbd6061f67f7f` 接续开发。Tri3/P1、直边 Tri3/P2、Quad4/Q1 统一 element spec、basis/trace、物理积分缓存和局部质量/扩散/载荷/Robin 算子；`ScalarSpace2D` 借用原实体与图，`make_scalar_layout` 保持原语义及所有权。`scalar2d` 与 `scalar_p2` 均使用共用生产实现；时间状态、MPI 集合顺序及分区/checkpoint/VTK 协议保留。
 
 PETSc 3.23.7 Release 的 13/13 定向 CTest 与 35/35 Python 通过，注册与选测目录同为 136 项。独立解析 oracle 检查局部矩阵与畸变几何，MPI 空间 oracle 检查反向边、高整数 ID、远程 owned-row 图和空 rank。三组四步新旧版本探针的 1,620 个快照字段标量对、340 个历史数值对及 15 个 checkpoint dataset 对均零差，双向恢复读取对方第 2 步检查点且不改动原文件。该兼容探针限于 MPI 1 固定分区，既有集成测试另覆盖 P1/Q1 1/2/4 与 P2 1/2 rank。
+
+实现提交 `063d2c5fba38bff5255e37dfda5a14f920885c5f` 的[远端增量 CI](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47660000661)实际通过 **88/88 Release CTest、57/57 Python**，0 跳过、0 旧收据复用；选测计划、receipt、汇总和 JUnit 的 88 项集合完全一致。实际 checkout `904f9e0` 的 tree 与实现提交一致。[网站构建](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47660000657)及四项必需检查成功。本次补充 CI 路径映射，自动合并工作流按 `AGENTS.md` 明确保留人工审查；文档收尾保留原数值执行来源。
 
 [任务队列](CODEX_TASK_QUEUE.md) · [本次验证证据](FEM_GEN_01_VALIDATION.json) · [实现契约](SCALAR_2D.md) · [知识草稿](../../website/drafts/shared-scalar-finite-element-operators.md)
 

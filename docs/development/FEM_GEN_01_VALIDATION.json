@@ -2,10 +2,10 @@
   "schema": 1,
   "task": "FEM-GEN-01",
   "date": "2026-12-06",
-  "status": "local_validation_passed_pending_pr_ci",
+  "status": "validated_pending_human_review",
   "base_commit": "aa492c334b619259eec320a2801bbd6061f67f7f",
   "branch": "codex/fem-g2-space-operators",
-  "implementation_commit": null,
+  "implementation_commit": "063d2c5fba38bff5255e37dfda5a14f920885c5f",
   "scope": [
     "Shared existing Tri3/P1, straight Tri3/P2 and Quad4/Q1 H1 scalar space, basis/trace, quadrature and local diffusion/mass/load/Robin operators",
     "Both scalar2d and scalar_p2 production drivers consume the shared APIs; existing time, MPI, integer identity and serialization contracts retained"
@@ -3693,7 +3693,9 @@
       "binary": "/workspace/scratch/0d5888815205/EONSim-new/build/arch-release/eonsim",
       "sha256": "c7bcc05514ab914e82d98aba099689310b3a1e727daa2dd0f987c64a7337791a",
       "source_commit": "aa492c334b619259eec320a2801bbd6061f67f7f",
-      "dirty": true
+      "dirty": true,
+      "validated_implementation_commit": "063d2c5fba38bff5255e37dfda5a14f920885c5f",
+      "source_identity_sha256": "bcd8b79bc483ee8786ceea3e316fa1cf06f7ef1acb40d22de1e9104fa3247f66"
     },
     "limits": "Three four-step MPI-1 scalar cases on fixed partitions; no new physical capability, performance claim, cross-partition restart or general-purpose coupling qualification."
   },
@@ -3758,11 +3760,382 @@
     "verify_cross_version.py": {
       "sha256": "ae2afdf80c0ce89b1e4834be761406aaa07417358445703a021b416dd7a3406e",
       "execution_path": "/workspace/scratch/0d5888815205/fem-gen-01-work/verify_cross_version.py"
+    },
+    "remote-verified-summary.json": {
+      "sha256": "a02b73a9e8a113474dc2fbd45755f6158038defb7e090e3f415538a9da461eda",
+      "execution_path": "/workspace/scratch/0d5888815205/fem-gen-01-ci/verified-summary.json"
     }
   },
   "remote_ci": {
-    "status": "pending_new_pr",
-    "reused_prior_pr_results": false
+    "status": "passed",
+    "reused_prior_pr_results": false,
+    "verified": true,
+    "source": {
+      "repository": "saitoasukakawaii/EONSim-new",
+      "pr": 95,
+      "head": "063d2c5fba38bff5255e37dfda5a14f920885c5f",
+      "base": "aa492c334b619259eec320a2801bbd6061f67f7f",
+      "commit": "904f9e0e88c81432710fc4e11e5b11ac3947a6fa",
+      "tree": "18d37d8c45cf3e6736d5133f8e5260a1023a8cf7",
+      "run_id": 47660000661,
+      "lock_sha256": "4b83ceb31a805aab979b5f14fd6cb22ccf777659767f27b44c08ed73ac186892",
+      "explanation": "PR merge-preview commit was actually tested; its tree matches the implementation head tree."
+    },
+    "urls": {
+      "pull_request": "https://github.com/saitoasukakawaii/EONSim-new/pull/95",
+      "core_run": "https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47660000661",
+      "website_run": "https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47660000657"
+    },
+    "run_ids": {
+      "core": 47660000661,
+      "website": 47660000657
+    },
+    "ctest": {
+      "executed": 88,
+      "passed": 88,
+      "failed": 0,
+      "skipped": 0,
+      "reused": 0,
+      "required": 88,
+      "catalog": 136,
+      "not_selected": 48,
+      "unselected_names": [
+        "ale_alpha_verification",
+        "ale_time_verification",
+        "boundary_geometry",
+        "checkpoint_publication",
+        "checkpoint_publication_mpi",
+        "coo_jacobian",
+        "coo_jacobian_mpi2",
+        "coo_jacobian_mpi4",
+        "domains_alpha_verification",
+        "domains_bdf2_verification",
+        "fluid_alpha_verification",
+        "fluid_coo_verification",
+        "fluid_element_jacobian",
+        "fluid_element_report",
+        "fluid_time_verification",
+        "fsi_alpha_verification",
+        "fsi_element_jacobian",
+        "fsi_time_verification",
+        "hyperelastic_element_jacobian",
+        "hyperelastic_verification",
+        "linear_lifetime",
+        "linear_lifetime_mpi",
+        "mesh_import_verification",
+        "motion_verification",
+        "nonlinear_acceptance",
+        "nonlinear_acceptance_mpi",
+        "pc_added_mass_nodal_retry",
+        "pc_added_mass_retry",
+        "pc_plan_mpi4",
+        "pc_recipe_hybrid",
+        "pc_recipe_physics",
+        "pc_recipe_quantity",
+        "pc_recipe_restart",
+        "pc_recipe_retry",
+        "pc_twolevel_retry",
+        "profile_log_validation",
+        "quadrature_moments",
+        "regions_verification",
+        "restart_block_verification",
+        "schur_verification",
+        "solid_alpha_verification",
+        "solid_element_jacobian",
+        "solid_time_verification",
+        "solver_failures",
+        "solver_failures_mpi",
+        "tagged_fluid_verification",
+        "time_integration",
+        "time_retry_verification"
+      ],
+      "plan_receipt_summary_junit_exact_set_equal": true,
+      "duplicate_names": false,
+      "names": [
+        "adaptive_pc_mpi1",
+        "adaptive_pc_mpi2",
+        "adaptive_pc_mpi4",
+        "added_mass_pressure_mpi1",
+        "added_mass_pressure_mpi2",
+        "added_mass_pressure_mpi4",
+        "advanced_fsi_pc",
+        "distributed_mg_layout_mpi1",
+        "distributed_mg_layout_mpi2",
+        "distributed_mg_layout_mpi4",
+        "domains_verification",
+        "elastic_fsi_verification",
+        "element2d_oracles",
+        "field_amg_mpi1",
+        "field_amg_mpi2",
+        "field_amg_mpi4",
+        "fluid_verification",
+        "fsi_block_efficiency",
+        "fsi_branched_rcr",
+        "fsi_coo_verification",
+        "fsi_curved_inlet",
+        "fsi_diagnostics",
+        "fsi_diagnostics_mpi",
+        "fsi_flow",
+        "fsi_inlet",
+        "fsi_level_smoother_mpi1",
+        "fsi_level_smoother_mpi2",
+        "fsi_level_smoother_mpi4",
+        "fsi_metric_stabilization",
+        "fsi_moving_plane_rcr",
+        "fsi_periodic",
+        "fsi_pressure_convergence",
+        "fsi_pressure_operators",
+        "fsi_pressure_operators_mpi2",
+        "fsi_pressure_state",
+        "fsi_reservoir_pressure",
+        "fsi_sampled_inlet",
+        "fsi_tube",
+        "fsi_tube_rcr",
+        "fsi_tube_rcr_response",
+        "fsi_tube_wall_support",
+        "ghost_overlap_mpi1",
+        "ghost_overlap_mpi2",
+        "ghost_overlap_mpi4",
+        "interface_patch_mpi1",
+        "interface_patch_mpi2",
+        "interface_patch_mpi4",
+        "lame_wall",
+        "layout_policy_verification",
+        "matrix_free_mpi1",
+        "matrix_free_mpi2",
+        "matrix_free_mpi4",
+        "monolithic_fsi_mg_mpi1",
+        "monolithic_fsi_mg_mpi2",
+        "monolithic_fsi_mg_mpi4",
+        "monolithic_fsi_physical",
+        "monolithic_fsi_solid_status_mpi2",
+        "monolithic_fsi_solid_status_mpi4",
+        "p2_space_oracles",
+        "parallel_hdf5",
+        "parallel_hdf5_mpi",
+        "pc_plan_mpi1",
+        "pc_plan_mpi2",
+        "pc_rcr_port_mpi1",
+        "pc_rcr_port_mpi2",
+        "pc_rcr_port_mpi4",
+        "poisson_parallel",
+        "poisson_verification",
+        "pressure_schur_mpi1",
+        "pressure_schur_mpi2",
+        "pressure_schur_mpi4",
+        "rcr_port_fsi",
+        "rigid_fsi_verification",
+        "rigid_tube_verification",
+        "runtime_mpi",
+        "scalar2d_failure",
+        "scalar2d_space",
+        "scalar2d_time",
+        "scalar_operator_oracles",
+        "scalar_p2_failure",
+        "scalar_p2_restart",
+        "scalar_p2_time",
+        "scalar_p2_verification",
+        "scalar_space_oracles",
+        "scalar_space_oracles_mpi2",
+        "solid_verification",
+        "tri_p2_oracles",
+        "womersley_flow"
+      ]
+    },
+    "python": {
+      "modules": [
+        {
+          "module": "tests/test_ci_selection.py",
+          "executed": 29,
+          "passed": 29,
+          "failed": 0,
+          "skipped": 0
+        },
+        {
+          "module": "tests/test_cloud_evidence.py",
+          "executed": 6,
+          "passed": 6,
+          "failed": 0,
+          "skipped": 0
+        },
+        {
+          "module": "tests/test_lame_wall.py",
+          "executed": 6,
+          "passed": 6,
+          "failed": 0,
+          "skipped": 0
+        },
+        {
+          "module": "tests/test_rigid_tube.py",
+          "executed": 3,
+          "passed": 3,
+          "failed": 0,
+          "skipped": 0
+        },
+        {
+          "module": "tests/test_womersley.py",
+          "executed": 13,
+          "passed": 13,
+          "failed": 0,
+          "skipped": 0
+        }
+      ],
+      "executed": 57,
+      "passed": 57,
+      "failed": 0,
+      "skipped": 0,
+      "reused": 0,
+      "evidence": "selection.log",
+      "explanation": "Five completed subprocess test runs in plan order, each with an OK result."
+    },
+    "unrun_jobs": [
+      {
+        "name": "PETSc 3.19.6 / release (manual compatibility)",
+        "conclusion": "skipped"
+      },
+      {
+        "name": "PETSc 3.23.7 / debug (manual diagnostics)",
+        "conclusion": "skipped"
+      }
+    ],
+    "required_checks": [
+      {
+        "name": "Select affected checks",
+        "job_id": 146115123060,
+        "status": "completed",
+        "conclusion": "success",
+        "url": "https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47660000661/job/146115123060"
+      },
+      {
+        "name": "PETSc 3.23.7 / release",
+        "job_id": 146115241881,
+        "status": "completed",
+        "conclusion": "success",
+        "url": "https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47660000661/job/146115241881"
+      },
+      {
+        "name": "Record incremental evidence",
+        "job_id": 146118703440,
+        "status": "completed",
+        "conclusion": "success",
+        "url": "https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47660000661/job/146118703440"
+      },
+      {
+        "name": "Build VitePress",
+        "job_id": 146115122909,
+        "status": "completed",
+        "conclusion": "success",
+        "url": "https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47660000657/job/146115122909"
+      }
+    ],
+    "manual_review_hold": {
+      "observed": true,
+      "run_id": 47660062932,
+      "job_id": 146115319983,
+      "url": "https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47660062932",
+      "log": "auto-merge-47660062932.log",
+      "exact_log_line": "2026-12-06T14:18:37.9867275Z PR #95: held: CI, permissions, or agent-policy change requires human review",
+      "triggering_path": "scripts/cloud/selection.json",
+      "policy": "AGENTS.md: CI/permissions/agent-policy changes require human review.",
+      "result": "Held for human review; a successful auto-merge job did not merge the PR."
+    },
+    "artifacts": [
+      {
+        "id": 15992207773,
+        "name": "incremental-plan",
+        "size_in_bytes": 2010,
+        "url": "https://api.github.com/repos/saitoasukakawaii/EONSim-new/actions/artifacts/15992207773",
+        "archive_download_url": "https://api.github.com/repos/saitoasukakawaii/EONSim-new/actions/artifacts/15992207773/zip",
+        "expired": false,
+        "created_at": "2026-12-06T14:18:16Z",
+        "expires_at": "2026-12-20T14:18:16Z",
+        "updated_at": "2026-12-06T14:18:16Z",
+        "digest": "sha256:4bdb5602d5c080787b406a4bce2330a157e769dc0ceced7c3b19cea697503e95",
+        "workflow_run": {
+          "id": 47660000661,
+          "repository_id": 1439324333,
+          "head_repository_id": 1439324333,
+          "head_branch": "codex/fem-g2-space-operators",
+          "head_sha": "063d2c5fba38bff5255e37dfda5a14f920885c5f"
+        },
+        "zip_path": "incremental-plan.zip",
+        "extracted_path": "plan.json"
+      },
+      {
+        "id": 15992083024,
+        "name": "numerics-3.23.7-release-904f9e0e88c81432710fc4e11e5b11ac3947a6fa",
+        "size_in_bytes": 3447329,
+        "url": "https://api.github.com/repos/saitoasukakawaii/EONSim-new/actions/artifacts/15992083024",
+        "archive_download_url": "https://api.github.com/repos/saitoasukakawaii/EONSim-new/actions/artifacts/15992083024/zip",
+        "expired": false,
+        "created_at": "2026-12-06T14:29:15Z",
+        "expires_at": "2026-12-20T14:29:14Z",
+        "updated_at": "2026-12-06T14:29:15Z",
+        "digest": "sha256:1148c49dfb2bc188843f211d4d9ef1f07b5e9a1658e1aa6a3747a0beca24b661",
+        "workflow_run": {
+          "id": 47660000661,
+          "repository_id": 1439324333,
+          "head_repository_id": 1439324333,
+          "head_branch": "codex/fem-g2-space-operators",
+          "head_sha": "063d2c5fba38bff5255e37dfda5a14f920885c5f"
+        },
+        "zip_path": "numerics-3.23.7-release-904f9e0e88c81432710fc4e11e5b11ac3947a6fa.zip",
+        "extracted_path": "numerics/"
+      },
+      {
+        "id": 15992019988,
+        "name": "incremental-receipt",
+        "size_in_bytes": 1553,
+        "url": "https://api.github.com/repos/saitoasukakawaii/EONSim-new/actions/artifacts/15992019988",
+        "archive_download_url": "https://api.github.com/repos/saitoasukakawaii/EONSim-new/actions/artifacts/15992019988/zip",
+        "expired": false,
+        "created_at": "2026-12-06T14:29:44Z",
+        "expires_at": "2026-12-20T14:29:43Z",
+        "updated_at": "2026-12-06T14:29:44Z",
+        "digest": "sha256:775f93a604b8325a7ad2976e83272aed1e3949b8244df6ac853319a0a2f2156d",
+        "workflow_run": {
+          "id": 47660000661,
+          "repository_id": 1439324333,
+          "head_repository_id": 1439324333,
+          "head_branch": "codex/fem-g2-space-operators",
+          "head_sha": "063d2c5fba38bff5255e37dfda5a14f920885c5f"
+        },
+        "zip_path": "incremental-receipt.zip",
+        "extracted_path": "receipt.json"
+      }
+    ],
+    "evidence_paths": {
+      "plan": "plan.json",
+      "receipt": "receipt.json",
+      "summary": "numerics/cloud-3.23.7-release/evidence/summary.json",
+      "junit": "numerics/cloud-3.23.7-release/evidence/junit.xml",
+      "selection_job_log": "selection.log",
+      "final_api": "final-api-evidence.json",
+      "website_job_log": "website.log",
+      "source_identity": "source-identity.json",
+      "source_api": "source-api-metadata.json"
+    },
+    "notes": [
+      "No PR 94 receipt or historical numerical result was reused.",
+      "Unselected catalog entries are not reported as skipped or passed.",
+      "Manual Debug and PETSc 3.19.6 jobs were skipped by the existing workflow conditions.",
+      "The selection log contains intentional negative-case error annotations from test_cloud_evidence; all five Python subprocesses exited successfully."
+    ],
+    "pr_observation": {
+      "number": 95,
+      "state": "open",
+      "merged": false,
+      "mergeable": true,
+      "head_sha": "063d2c5fba38bff5255e37dfda5a14f920885c5f",
+      "base_sha": "aa492c334b619259eec320a2801bbd6061f67f7f",
+      "merge_commit_sha": "904f9e0e88c81432710fc4e11e5b11ac3947a6fa",
+      "updated_at": "2026-12-06T14:18:42Z"
+    },
+    "root_independent_verification": {
+      "four_required_checks_queried": true,
+      "junit_unique_names_and_failure_nodes_checked": true,
+      "artifact_zip_digests_recomputed": true
+    }
   },
   "not_run": [
     "Debug",
@@ -3778,5 +4151,12 @@
     "No new high-order, GPU, nonmatching-interface or general constraint support",
     "No performance or memory-reduction claim",
     "Cross-version probe covers three four-step MPI-1 cases on fixed partitions; broader rank coverage is from existing integration tests"
-  ]
+  ],
+  "implementation_tree": "18d37d8c45cf3e6736d5133f8e5260a1023a8cf7",
+  "pull_request": "https://github.com/saitoasukakawaii/EONSim-new/pull/95",
+  "documentation_followup": {
+    "scope": "Evidence and PR metadata only; production, build, tests and selection source hashes remain identical to the implementation commit.",
+    "numerical_evidence_source_head": "063d2c5fba38bff5255e37dfda5a14f920885c5f",
+    "source_identity_unchanged": true
+  }
 }
