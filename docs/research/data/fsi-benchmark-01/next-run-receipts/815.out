@@ -1,0 +1,56 @@
+926c8bae0cb66c1130a8bd296fc998d366a83d05
+-- Performing Test EONSIM_SELECTED_CBLAS_WORKS
+-- Performing Test EONSIM_SELECTED_CBLAS_WORKS - Success
+-- EONSim BLAS/LAPACK provider: OPENBLAS
+-- EONSim Level-1 kernels: GENERIC_CBLAS
+-- EONSim PETSc runtime: ON (pkg-config); root='/home/shuoxing/software/petsc-3.23.7', arch='arch-linux-c-opt'
+-- Configuring done
+-- Generating done
+-- Build files have been written to: /home/shuoxing/workspace/EONSim-pipe3d-next-run.nqgwoIvH/build-startup-fixed
+[ 97%] Built target eonsim_core
+[100%] Built target eonsim
+[ 95%] Built target eonsim_core
+[100%] Built target verify_time_integration
+[ 95%] Built target eonsim_core
+[100%] Built target verify_fsi_element
+Internal ctest changing into directory: /home/shuoxing/workspace/EONSim-pipe3d-next-run.nqgwoIvH/build-startup-fixed
+Test project /home/shuoxing/workspace/EONSim-pipe3d-next-run.nqgwoIvH/build-startup-fixed
+    Start 83: fsi_element_jacobian
+1/4 Test #83: fsi_element_jacobian .............   Passed    0.01 sec
+    Start 84: time_integration
+2/4 Test #84: time_integration .................   Passed    0.01 sec
+    Start 98: fsi_svfsi_time_integration
+3/4 Test #98: fsi_svfsi_time_integration .......   Passed    1.15 sec
+    Start 99: fsi_alpha_verification
+4/4 Test #99: fsi_alpha_verification ...........   Passed   19.26 sec
+
+100% tests passed, 0 tests failed out of 4
+
+Label Time Summary:
+core      =  78.22 sec*proc (3 tests)
+rank-1    =  78.23 sec*proc (4 tests)
+rank-2    =  77.06 sec*proc (1 test)
+rank-4    =  77.06 sec*proc (1 test)
+
+Total Test time (real) =  20.45 sec
+ee24bf0c8929ea0d10e43b9838d76a8e2b40b4f53c71ce8f263a226df7bb869b  /home/shuoxing/workspace/EONSim-pipe3d-next-run.nqgwoIvH/build-startup-fixed/eonsim
+Internal ctest changing into directory: /home/shuoxing/workspace/EONSim-pipe3d-next-run.nqgwoIvH/build-startup-fixed
+Test project /home/shuoxing/workspace/EONSim-pipe3d-next-run.nqgwoIvH/build-startup-fixed
+    Start 83: fsi_element_jacobian
+1/4 Test #83: fsi_element_jacobian .............   Passed    0.01 sec
+    Start 84: time_integration
+2/4 Test #84: time_integration .................   Passed    0.01 sec
+    Start 98: fsi_svfsi_time_integration
+3/4 Test #98: fsi_svfsi_time_integration .......   Passed    1.24 sec
+    Start 99: fsi_alpha_verification
+4/4 Test #99: fsi_alpha_verification ...........   Passed   18.38 sec
+
+100% tests passed, 0 tests failed out of 4
+
+Label Time Summary:
+core      =  74.77 sec*proc (3 tests)
+rank-1    =  74.78 sec*proc (4 tests)
+rank-2    =  73.52 sec*proc (1 test)
+rank-4    =  73.52 sec*proc (1 test)
+
+Total Test time (real) =  19.64 sec

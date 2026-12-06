@@ -1,0 +1,871 @@
+{
+  "status": "PASS",
+  "mesh_commit": "c38514ff7d7128583ec530971080dd0fac8026bf",
+  "times": [
+    0.0001,
+    0.0002,
+    0.0003,
+    0.0004,
+    0.0005,
+    0.0006,
+    0.0007,
+    0.0008
+  ],
+  "scope": "recovered stresses and linear-in-time flux reconstruction from endpoints of the cold-start case",
+  "reference": {
+    "sha256": "24d7f622d37bb5bfb1362f940f8de6d4f92f152bf5fc0fc244d37a1d773164fd",
+    "source": {
+      "run_id": "node01-slurm-772",
+      "audit_id": "node01-784-9d5c082-772"
+    },
+    "series": [
+      {
+        "lumen_volume": 31.37740567882248,
+        "lumen_min_jacobian": 0.999155340421289,
+        "wall_min_jacobian": 0.9977176067541859,
+        "fluid_outward_absolute_flux": {
+          "lumen_inlet": -30.697729999974786,
+          "lumen_outlet": 4.2468250596287796e-08,
+          "lumen_wall": 30.6830101311584
+        },
+        "fluid_net_absolute_flux": -0.014719826348134832,
+        "fluid_outward_interface_force": [
+          67.21479549680119,
+          142.48816947298772,
+          -41.68863723081193
+        ],
+        "wall_outward_interface_force": [
+          -266.03995700214733,
+          114.2232547894971,
+          11378.500441433413
+        ],
+        "recovered_force_sum": [
+          -198.82516150534616,
+          256.7114242624848,
+          11336.8118042026
+        ],
+        "linear_endpoint_interval": {
+          "dt": 0.0001,
+          "lumen_volume_change": 0.0015658396128301888,
+          "outward_mesh_swept_volume": {
+            "lumen_inlet": 0.0,
+            "lumen_outlet": 0.0,
+            "lumen_wall": 0.0015658396128238534
+          },
+          "outward_relative_fluid_volume": {
+            "lumen_inlet": -0.0015339726739237991,
+            "lumen_outlet": 2.1234125298143555e-12,
+            "lumen_wall": -3.186697647013728e-05
+          },
+          "volume_change_minus_mesh_sweep": 6.335426974701797e-15,
+          "volume_change_plus_relative_fluid_volume": -3.544033512839495e-11
+        }
+      },
+      {
+        "lumen_volume": 31.381983045610585,
+        "lumen_min_jacobian": 0.997040976545246,
+        "wall_min_jacobian": 0.9980519052058815,
+        "fluid_outward_absolute_flux": {
+          "lumen_inlet": -61.21097338280623,
+          "lumen_outlet": 2.0232931972476507e-07,
+          "lumen_wall": 61.19297042108167
+        },
+        "fluid_net_absolute_flux": -0.018002759395242558,
+        "fluid_outward_interface_force": [
+          35.14723944899783,
+          -175.00766517976467,
+          -227.90647027828118
+        ],
+        "wall_outward_interface_force": [
+          -40.940329973053935,
+          321.98489139922685,
+          22364.097652571447
+        ],
+        "recovered_force_sum": [
+          -5.793090524056105,
+          146.97722621946218,
+          22136.191182293165
+        ],
+        "linear_endpoint_interval": {
+          "dt": 0.0001,
+          "lumen_volume_change": 0.004577366788105053,
+          "outward_mesh_swept_volume": {
+            "lumen_inlet": 0.0,
+            "lumen_outlet": 0.0,
+            "lumen_wall": 0.004577366788103929
+          },
+          "outward_relative_fluid_volume": {
+            "lumen_inlet": -0.004594017675336745,
+            "lumen_outlet": 1.223987851605166e-11,
+            "lumen_wall": 1.628270951339536e-05
+          },
+          "volume_change_minus_mesh_sweep": 1.124100812432971e-15,
+          "volume_change_plus_relative_fluid_volume": -3.6816547841801717e-07
+        }
+      },
+      {
+        "lumen_volume": 31.38966688120617,
+        "lumen_min_jacobian": 0.9936936305735349,
+        "wall_min_jacobian": 0.9990922964383884,
+        "fluid_outward_absolute_flux": {
+          "lumen_inlet": -92.34531047087461,
+          "lumen_outlet": 4.5992623223669775e-07,
+          "lumen_wall": 92.31325805184515
+        },
+        "fluid_net_absolute_flux": -0.032051959103222644,
+        "fluid_outward_interface_force": [
+          75.80397060648481,
+          -61.8706001817028,
+          -243.41807808998664
+        ],
+        "wall_outward_interface_force": [
+          258.8876034538639,
+          268.81432154975397,
+          22053.908097443167
+        ],
+        "recovered_force_sum": [
+          334.6915740603487,
+          206.94372136805117,
+          21810.49001935318
+        ],
+        "linear_endpoint_interval": {
+          "dt": 9.999999999999996e-05,
+          "lumen_volume_change": 0.00768383559558572,
+          "outward_mesh_swept_volume": {
+            "lumen_inlet": 0.0,
+            "lumen_outlet": 0.0,
+            "lumen_wall": 0.007683835595593565
+          },
+          "outward_relative_fluid_volume": {
+            "lumen_inlet": -0.007675630727561878,
+            "lumen_outlet": 3.3112777598068007e-11,
+            "lumen_wall": -8.655415706202308e-06
+          },
+          "volume_change_minus_mesh_sweep": -7.84528692010511e-15,
+          "volume_change_plus_relative_fluid_volume": -4.505145695830534e-07
+        }
+      },
+      {
+        "lumen_volume": 31.40041639237091,
+        "lumen_min_jacobian": 0.9895024051418605,
+        "wall_min_jacobian": 0.9979655676458228,
+        "fluid_outward_absolute_flux": {
+          "lumen_inlet": -122.81712111110085,
+          "lumen_outlet": 7.130776800592329e-07,
+          "lumen_wall": 122.79284827440192
+        },
+        "fluid_net_absolute_flux": -0.02427212362124682,
+        "fluid_outward_interface_force": [
+          98.26052595197,
+          -0.8489079903076072,
+          -627.9489226801597
+        ],
+        "wall_outward_interface_force": [
+          362.26047207059304,
+          252.8584808017439,
+          27974.71992496966
+        ],
+        "recovered_force_sum": [
+          460.52099802256305,
+          252.0095728114363,
+          27346.7710022895
+        ],
+        "linear_endpoint_interval": {
+          "dt": 0.00010000000000000005,
+          "lumen_volume_change": 0.010749511164739545,
+          "outward_mesh_swept_volume": {
+            "lumen_inlet": 0.0,
+            "lumen_outlet": 0.0,
+            "lumen_wall": 0.01074951116474089
+          },
+          "outward_relative_fluid_volume": {
+            "lumen_inlet": -0.010755633003617008,
+            "lumen_outlet": 5.865019561478713e-11,
+            "lumen_wall": 5.319910487222232e-06
+          },
+          "volume_change_minus_mesh_sweep": -1.3461454173580023e-15,
+          "volume_change_plus_relative_fluid_volume": -8.018697400455355e-07
+        }
+      },
+      {
+        "lumen_volume": 31.413806392965693,
+        "lumen_min_jacobian": 0.9851877281012393,
+        "wall_min_jacobian": 0.9978157996974613,
+        "fluid_outward_absolute_flux": {
+          "lumen_inlet": -145.14227910186997,
+          "lumen_outlet": 1.0783634015541974e-06,
+          "lumen_wall": 145.1342548985868
+        },
+        "fluid_net_absolute_flux": -0.008023124919783207,
+        "fluid_outward_interface_force": [
+          22.856933034431524,
+          -106.14019811927075,
+          -1276.152118426742
+        ],
+        "wall_outward_interface_force": [
+          731.8829346559106,
+          486.8438852560083,
+          40931.42416820977
+        ],
+        "recovered_force_sum": [
+          754.7398676903422,
+          380.7036871367376,
+          39655.27204978303
+        ],
+        "linear_endpoint_interval": {
+          "dt": 9.999999999999999e-05,
+          "lumen_volume_change": 0.013390000594782236,
+          "outward_mesh_swept_volume": {
+            "lumen_inlet": 0.0,
+            "lumen_outlet": 0.0,
+            "lumen_wall": 0.013390000594778073
+          },
+          "outward_relative_fluid_volume": {
+            "lumen_inlet": -0.013396740290533922,
+            "lumen_outlet": 8.957205408064792e-11,
+            "lumen_wall": 6.132465656164942e-06
+          },
+          "volume_change_minus_mesh_sweep": 4.163336342344337e-15,
+          "volume_change_plus_relative_fluid_volume": -6.071405234675531e-07
+        }
+      },
+      {
+        "lumen_volume": 31.429448884984993,
+        "lumen_min_jacobian": 0.9807041584819393,
+        "wall_min_jacobian": 0.9986962485261415,
+        "fluid_outward_absolute_flux": {
+          "lumen_inlet": -167.68431889338717,
+          "lumen_outlet": 1.8578172730939623e-06,
+          "lumen_wall": 167.6542635179456
+        },
+        "fluid_net_absolute_flux": -0.03005351762430423,
+        "fluid_outward_interface_force": [
+          33.421648160123844,
+          -112.7381654661591,
+          -1355.3168113390254
+        ],
+        "wall_outward_interface_force": [
+          762.6687056795433,
+          568.9496879406634,
+          44400.834705738176
+        ],
+        "recovered_force_sum": [
+          796.0903538396672,
+          456.21152247450425,
+          43045.51789439915
+        ],
+        "linear_endpoint_interval": {
+          "dt": 9.999999999999994e-05,
+          "lumen_volume_change": 0.01564249201929968,
+          "outward_mesh_swept_volume": {
+            "lumen_inlet": 0.0,
+            "lumen_outlet": 0.0,
+            "lumen_wall": 0.01564249201929731
+          },
+          "outward_relative_fluid_volume": {
+            "lumen_inlet": -0.015639558465920404,
+            "lumen_outlet": 1.4680903373231516e-10,
+            "lumen_wall": -3.1348464141381922e-06
+          },
+          "volume_change_minus_mesh_sweep": 2.3696322681843185e-15,
+          "volume_change_plus_relative_fluid_volume": -2.011462258283414e-07
+        }
+      },
+      {
+        "lumen_volume": 31.447251466566104,
+        "lumen_min_jacobian": 0.9762092107124832,
+        "wall_min_jacobian": 0.9985538844934783,
+        "fluid_outward_absolute_flux": {
+          "lumen_inlet": -188.48427432752143,
+          "lumen_outlet": 3.021500562728384e-06,
+          "lumen_wall": 188.47901158784993
+        },
+        "fluid_net_absolute_flux": -0.005259718170945415,
+        "fluid_outward_interface_force": [
+          71.85167148264912,
+          -56.2689948126954,
+          -1991.8272396361192
+        ],
+        "wall_outward_interface_force": [
+          648.5364761793362,
+          546.0530548630796,
+          44111.84575620539
+        ],
+        "recovered_force_sum": [
+          720.3881476619854,
+          489.78406005038426,
+          42120.01851656927
+        ],
+        "linear_endpoint_interval": {
+          "dt": 0.00010000000000000005,
+          "lumen_volume_change": 0.01780258158111181,
+          "outward_mesh_swept_volume": {
+            "lumen_inlet": 0.0,
+            "lumen_outlet": 0.0,
+            "lumen_wall": 0.017802581581115758
+          },
+          "outward_relative_fluid_volume": {
+            "lumen_inlet": -0.017806959839677634,
+            "lumen_outlet": 2.4396589179089103e-10,
+            "lumen_wall": 3.6263237251819964e-06
+          },
+          "volume_change_minus_mesh_sweep": -3.948230631323213e-15,
+          "volume_change_plus_relative_fluid_volume": -7.51690874749994e-07
+        }
+      },
+      {
+        "lumen_volume": 31.466802942079493,
+        "lumen_min_jacobian": 0.9720969728149884,
+        "wall_min_jacobian": 0.9985337643160316,
+        "fluid_outward_absolute_flux": {
+          "lumen_inlet": -202.66375338120173,
+          "lumen_outlet": 4.3974230102243806e-06,
+          "lumen_wall": 202.6668096097544
+        },
+        "fluid_net_absolute_flux": 0.0030606259756900647,
+        "fluid_outward_interface_force": [
+          14.212627889548543,
+          -165.16700366875557,
+          -3253.180597363782
+        ],
+        "wall_outward_interface_force": [
+          688.0908103851532,
+          729.1811330654069,
+          53971.79707494236
+        ],
+        "recovered_force_sum": [
+          702.3034382747018,
+          564.0141293966514,
+          50718.61647757858
+        ],
+        "linear_endpoint_interval": {
+          "dt": 0.00010000000000000005,
+          "lumen_volume_change": 0.01955147551338854,
+          "outward_mesh_swept_volume": {
+            "lumen_inlet": 0.0,
+            "lumen_outlet": 0.0,
+            "lumen_wall": 0.019551475513388296
+          },
+          "outward_relative_fluid_volume": {
+            "lumen_inlet": -0.019557086387796112,
+            "lumen_outlet": 3.709461786472453e-10,
+            "lumen_wall": 5.4790085086220495e-06
+          },
+          "volume_change_minus_mesh_sweep": 2.42861286636753e-16,
+          "volume_change_plus_relative_fluid_volume": -1.3149495277364753e-07
+        }
+      }
+    ]
+  },
+  "candidate": {
+    "sha256": "a15d585c53b036d9f8b79fbb25cdca5902e7e652443cedf76e343a0ae15307d1",
+    "source": {
+      "run_id": "node01-slurm-816",
+      "audit_id": "node01-820"
+    },
+    "series": [
+      {
+        "lumen_volume": 31.37740456567379,
+        "lumen_min_jacobian": 0.9991604501796943,
+        "wall_min_jacobian": 0.9977102179704519,
+        "fluid_outward_absolute_flux": {
+          "lumen_inlet": -30.67573566040878,
+          "lumen_outlet": 4.248001468309081e-08,
+          "lumen_wall": 30.661182686552454
+        },
+        "fluid_net_absolute_flux": -0.014552931376310797,
+        "fluid_outward_interface_force": [
+          78.89185761360382,
+          119.82107862140188,
+          -41.37300718115474
+        ],
+        "wall_outward_interface_force": [
+          -273.9899006304513,
+          121.33820429394463,
+          11342.290023144255
+        ],
+        "recovered_force_sum": [
+          -195.0980430168475,
+          241.15928291534652,
+          11300.9170159631
+        ],
+        "linear_endpoint_interval": {
+          "dt": 0.0001,
+          "lumen_volume_change": 0.0015647264641387437,
+          "outward_mesh_swept_volume": {
+            "lumen_inlet": 0.0,
+            "lumen_outlet": 0.0,
+            "lumen_wall": 0.0015647264641373297
+          },
+          "outward_relative_fluid_volume": {
+            "lumen_inlet": -0.0015328819285874002,
+            "lumen_outlet": 2.124000734154505e-12,
+            "lumen_wall": -3.184457274347409e-05
+          },
+          "volume_change_minus_mesh_sweep": 1.4140164733555949e-15,
+          "volume_change_plus_relative_fluid_volume": -3.5068129823623284e-11
+        }
+      },
+      {
+        "lumen_volume": 31.381981133349637,
+        "lumen_min_jacobian": 0.9970380910076109,
+        "wall_min_jacobian": 0.9980358677678908,
+        "fluid_outward_absolute_flux": {
+          "lumen_inlet": -61.21562926634482,
+          "lumen_outlet": 2.023831216520393e-07,
+          "lumen_wall": 61.1976065078384
+        },
+        "fluid_net_absolute_flux": -0.018022556123297114,
+        "fluid_outward_interface_force": [
+          39.69602118954355,
+          -197.0569874414781,
+          -227.73587730357136
+        ],
+        "wall_outward_interface_force": [
+          -56.388445170812254,
+          329.2441035169925,
+          22361.536645765773
+        ],
+        "recovered_force_sum": [
+          -16.692423981268703,
+          132.18711607551438,
+          22133.800768462203
+        ],
+        "linear_endpoint_interval": {
+          "dt": 0.0001,
+          "lumen_volume_change": 0.004576567675847798,
+          "outward_mesh_swept_volume": {
+            "lumen_inlet": 0.0,
+            "lumen_outlet": 0.0,
+            "lumen_wall": 0.004576567675851587
+          },
+          "outward_relative_fluid_volume": {
+            "lumen_inlet": -0.0045931530966964625,
+            "lumen_outlet": 1.2243156816755532e-11,
+            "lumen_wall": 1.6221416114625832e-05
+          },
+          "volume_change_minus_mesh_sweep": -3.788636071533347e-15,
+          "volume_change_plus_relative_fluid_volume": -3.6399249088176627e-07
+        }
+      },
+      {
+        "lumen_volume": 31.389667064829293,
+        "lumen_min_jacobian": 0.9936846952774883,
+        "wall_min_jacobian": 0.9991000076738735,
+        "fluid_outward_absolute_flux": {
+          "lumen_inlet": -92.3832778874814,
+          "lumen_outlet": 4.5993673771360096e-07,
+          "lumen_wall": 92.35104172777278
+        },
+        "fluid_net_absolute_flux": -0.032235699771879435,
+        "fluid_outward_interface_force": [
+          67.02523263091796,
+          -85.72226674164511,
+          -243.53589059122817
+        ],
+        "wall_outward_interface_force": [
+          257.7403147921546,
+          270.6003065373238,
+          22092.63330341592
+        ],
+        "recovered_force_sum": [
+          324.7655474230726,
+          184.87803979567866,
+          21849.097412824693
+        ],
+        "linear_endpoint_interval": {
+          "dt": 9.999999999999996e-05,
+          "lumen_volume_change": 0.00768593147965646,
+          "outward_mesh_swept_volume": {
+            "lumen_inlet": 0.0,
+            "lumen_outlet": 0.0,
+            "lumen_wall": 0.007685931479653174
+          },
+          "outward_relative_fluid_volume": {
+            "lumen_inlet": -0.007677751541212072,
+            "lumen_outlet": 3.3115992968276885e-11,
+            "lumen_wall": -8.630985037904609e-06
+          },
+          "volume_change_minus_mesh_sweep": 3.286433625238061e-15,
+          "volume_change_plus_relative_fluid_volume": -4.5101347752318777e-07
+        }
+      },
+      {
+        "lumen_volume": 31.400423423509793,
+        "lumen_min_jacobian": 0.9894836179994955,
+        "wall_min_jacobian": 0.9979736341522664,
+        "fluid_outward_absolute_flux": {
+          "lumen_inlet": -122.91602945623465,
+          "lumen_outlet": 7.128195440821634e-07,
+          "lumen_wall": 122.89120624302716
+        },
+        "fluid_net_absolute_flux": -0.024822500387953392,
+        "fluid_outward_interface_force": [
+          89.28048369726953,
+          -31.144036684352844,
+          -627.9298622208794
+        ],
+        "wall_outward_interface_force": [
+          359.98094908890727,
+          260.1384417298098,
+          28002.221651700766
+        ],
+        "recovered_force_sum": [
+          449.2614327861768,
+          228.99440504545697,
+          27374.291789479885
+        ],
+        "linear_endpoint_interval": {
+          "dt": 0.00010000000000000005,
+          "lumen_volume_change": 0.01075635868049929,
+          "outward_mesh_swept_volume": {
+            "lumen_inlet": 0.0,
+            "lumen_outlet": 0.0,
+            "lumen_wall": 0.010756358680500754
+          },
+          "outward_relative_fluid_volume": {
+            "lumen_inlet": -0.010762444584525896,
+            "lumen_outlet": 5.863781408977883e-11,
+            "lumen_wall": 5.279374759297485e-06
+          },
+          "volume_change_minus_mesh_sweep": -1.4641066137244252e-15,
+          "volume_change_plus_relative_fluid_volume": -8.06470629494474e-07
+        }
+      },
+      {
+        "lumen_volume": 31.41382766428404,
+        "lumen_min_jacobian": 0.9851528469886519,
+        "wall_min_jacobian": 0.9978119247070512,
+        "fluid_outward_absolute_flux": {
+          "lumen_inlet": -145.32939354598398,
+          "lumen_outlet": 1.0778894610669534e-06,
+          "lumen_wall": 145.3206157789302
+        },
+        "fluid_net_absolute_flux": -0.0087766891643108,
+        "fluid_outward_interface_force": [
+          14.658197061674446,
+          -138.33343629142257,
+          -1277.9820447137574
+        ],
+        "wall_outward_interface_force": [
+          722.9775179095874,
+          494.7221388246229,
+          41021.04783408383
+        ],
+        "recovered_force_sum": [
+          737.6357149712618,
+          356.38870253320033,
+          39743.06578937007
+        ],
+        "linear_endpoint_interval": {
+          "dt": 9.999999999999999e-05,
+          "lumen_volume_change": 0.01340424077424629,
+          "outward_mesh_swept_volume": {
+            "lumen_inlet": 0.0,
+            "lumen_outlet": 0.0,
+            "lumen_wall": 0.013404240774236645
+          },
+          "outward_relative_fluid_volume": {
+            "lumen_inlet": -0.013410987488508613,
+            "lumen_outlet": 8.953545025743227e-11,
+            "lumen_wall": 6.1257140548800935e-06
+          },
+          "volume_change_minus_mesh_sweep": 9.645062526431047e-15,
+          "volume_change_plus_relative_fluid_volume": -6.20910671992464e-07
+        }
+      },
+      {
+        "lumen_volume": 31.429491794431044,
+        "lumen_min_jacobian": 0.9806518998281192,
+        "wall_min_jacobian": 0.9986924922753257,
+        "fluid_outward_absolute_flux": {
+          "lumen_inlet": -167.93196246063542,
+          "lumen_outlet": 1.857478955228776e-06,
+          "lumen_wall": 167.90136145995024
+        },
+        "fluid_net_absolute_flux": -0.030599143206225452,
+        "fluid_outward_interface_force": [
+          22.43277718657907,
+          -144.9835308016433,
+          -1358.058903293221
+        ],
+        "wall_outward_interface_force": [
+          765.7646002143179,
+          572.4246091000842,
+          44583.63661121073
+        ],
+        "recovered_force_sum": [
+          788.1973774008969,
+          427.44107829844097,
+          43225.57770791751
+        ],
+        "linear_endpoint_interval": {
+          "dt": 9.999999999999994e-05,
+          "lumen_volume_change": 0.015664130147005295,
+          "outward_mesh_swept_volume": {
+            "lumen_inlet": 0.0,
+            "lumen_outlet": 0.0,
+            "lumen_wall": 0.015664130147007467
+          },
+          "outward_relative_fluid_volume": {
+            "lumen_inlet": -0.015661248973078575,
+            "lumen_outlet": 1.467684208146939e-10,
+            "lumen_wall": -3.101315113879363e-06
+          },
+          "volume_change_minus_mesh_sweep": -2.1718737919229625e-15,
+          "volume_change_plus_relative_fluid_volume": -2.1999441873754577e-07
+        }
+      },
+      {
+        "lumen_volume": 31.447322517933216,
+        "lumen_min_jacobian": 0.9761384123219925,
+        "wall_min_jacobian": 0.9985443167886772,
+        "fluid_outward_absolute_flux": {
+          "lumen_inlet": -188.80029203386124,
+          "lumen_outlet": 3.0208653545232017e-06,
+          "lumen_wall": 188.794328388747
+        },
+        "fluid_net_absolute_flux": -0.005960624248880782,
+        "fluid_outward_interface_force": [
+          61.17177935088876,
+          -94.58425885612345,
+          -1996.5203372421272
+        ],
+        "wall_outward_interface_force": [
+          649.5619723570828,
+          552.1980860119951,
+          44334.63954513671
+        ],
+        "recovered_force_sum": [
+          710.7337517079716,
+          457.6138271558716,
+          42338.11920789459
+        ],
+        "linear_endpoint_interval": {
+          "dt": 0.00010000000000000005,
+          "lumen_volume_change": 0.017830723502171963,
+          "outward_mesh_swept_volume": {
+            "lumen_inlet": 0.0,
+            "lumen_outlet": 0.0,
+            "lumen_wall": 0.01783072350216965
+          },
+          "outward_relative_fluid_volume": {
+            "lumen_inlet": -0.01783509237672515,
+            "lumen_outlet": 2.4391721548737344e-10,
+            "lumen_wall": 3.6032928962037004e-06
+          },
+          "volume_change_minus_mesh_sweep": 2.3141211169530607e-15,
+          "volume_change_plus_relative_fluid_volume": -7.653377397699723e-07
+        }
+      },
+      {
+        "lumen_volume": 31.466908587693215,
+        "lumen_min_jacobian": 0.972007576635574,
+        "wall_min_jacobian": 0.9985248924768584,
+        "fluid_outward_absolute_flux": {
+          "lumen_inlet": -203.0412655676289,
+          "lumen_outlet": 4.395292307725365e-06,
+          "lumen_wall": 203.0438463269541
+        },
+        "fluid_net_absolute_flux": 0.002585154617520237,
+        "fluid_outward_interface_force": [
+          2.1921237693311277,
+          -203.31175019489433,
+          -3263.1960324048755
+        ],
+        "wall_outward_interface_force": [
+          687.8272817595871,
+          734.8708456808491,
+          54227.592065943776
+        ],
+        "recovered_force_sum": [
+          690.0194055289182,
+          531.5590954859548,
+          50964.3960335389
+        ],
+        "linear_endpoint_interval": {
+          "dt": 0.00010000000000000005,
+          "lumen_volume_change": 0.019586069759998992,
+          "outward_mesh_swept_volume": {
+            "lumen_inlet": 0.0,
+            "lumen_outlet": 0.0,
+            "lumen_wall": 0.019586069760007357
+          },
+          "outward_relative_fluid_volume": {
+            "lumen_inlet": -0.01959171884272098,
+            "lumen_outlet": 3.70807883112037e-10,
+            "lumen_wall": 5.499694095320743e-06
+          },
+          "volume_change_minus_mesh_sweep": -8.364836601160164e-15,
+          "volume_change_plus_relative_fluid_volume": -1.490178187860125e-07
+        }
+      }
+    ]
+  },
+  "force_error": {
+    "fluid_outward_interface_force": [
+      {
+        "absolute_l2": 25.500008032978347,
+        "maximum_component_error": 22.66709085158584,
+        "relative_l2": 0.1564722480977702,
+        "difference": [
+          11.677062116802631,
+          -22.66709085158584,
+          0.31563004965718733
+        ]
+      },
+      {
+        "absolute_l2": 22.514287230268557,
+        "maximum_component_error": 22.049322261713428,
+        "relative_l2": 0.07777228665908908,
+        "difference": [
+          4.548781740545721,
+          -22.049322261713428,
+          0.1705929747098196
+        ]
+      },
+      {
+        "absolute_l2": 25.416178271246427,
+        "maximum_component_error": 23.851666559942316,
+        "relative_l2": 0.09687956327597466,
+        "difference": [
+          -8.778737975566855,
+          -23.851666559942316,
+          -0.11781250124153075
+        ]
+      },
+      {
+        "absolute_l2": 31.59804336958345,
+        "maximum_component_error": 30.295128694045236,
+        "relative_l2": 0.04971444199552298,
+        "difference": [
+          -8.980042254700464,
+          -30.295128694045236,
+          0.019060459280353825
+        ]
+      },
+      {
+        "absolute_l2": 33.27119603765071,
+        "maximum_component_error": 32.19323817215182,
+        "relative_l2": 0.025977648292957865,
+        "difference": [
+          -8.198735972757078,
+          -32.19323817215182,
+          -1.8299262870154962
+        ]
+      },
+      {
+        "absolute_l2": 34.176570032367565,
+        "maximum_component_error": 32.245365335484195,
+        "relative_l2": 0.02512228992055207,
+        "difference": [
+          -10.988870973544774,
+          -32.245365335484195,
+          -2.74209195419553
+        ]
+      },
+      {
+        "absolute_l2": 40.051775488774105,
+        "maximum_component_error": 38.31526404342806,
+        "relative_l2": 0.020086983280875277,
+        "difference": [
+          -10.679892131760361,
+          -38.31526404342806,
+          -4.693097606007996
+        ]
+      },
+      {
+        "absolute_l2": 41.228911529531096,
+        "maximum_component_error": 38.14474652613876,
+        "relative_l2": 0.012656993131428868,
+        "difference": [
+          -12.020504120217415,
+          -38.14474652613876,
+          -10.015435041093497
+        ]
+      }
+    ],
+    "wall_outward_interface_force": [
+      {
+        "absolute_l2": 37.749417251393965,
+        "maximum_component_error": 36.21041828915804,
+        "relative_l2": 0.0033165357015410442,
+        "difference": [
+          -7.94994362830397,
+          7.114949504447523,
+          -36.21041828915804
+        ]
+      },
+      {
+        "absolute_l2": 17.25975606990537,
+        "maximum_component_error": 15.44811519775832,
+        "relative_l2": 0.0007716805238015658,
+        "difference": [
+          -15.44811519775832,
+          7.259212117765628,
+          -2.561006805673969
+        ]
+      },
+      {
+        "absolute_l2": 38.783341672441786,
+        "maximum_component_error": 38.72520597275434,
+        "relative_l2": 0.0017583182749471237,
+        "difference": [
+          -1.1472886617092968,
+          1.7859849875698046,
+          38.72520597275434
+        ]
+      },
+      {
+        "absolute_l2": 28.540130156160394,
+        "maximum_component_error": 27.50172673110501,
+        "relative_l2": 0.0010200842784064607,
+        "difference": [
+          -2.2795229816857727,
+          7.279960928065918,
+          27.50172673110501
+        ]
+      },
+      {
+        "absolute_l2": 90.40893103793574,
+        "maximum_component_error": 89.62366587405995,
+        "relative_l2": 0.002208281100023978,
+        "difference": [
+          -8.905416746323226,
+          7.878253568614582,
+          89.62366587405995
+        ]
+      },
+      {
+        "absolute_l2": 182.86113935013756,
+        "maximum_component_error": 182.80190547255188,
+        "relative_l2": 0.004117471353191707,
+        "difference": [
+          3.0958945347745157,
+          3.4749211594208873,
+          182.80190547255188
+        ]
+      },
+      {
+        "absolute_l2": 222.88087723402296,
+        "maximum_component_error": 222.79378893132525,
+        "relative_l2": 0.005051698022750228,
+        "difference": [
+          1.0254961777466178,
+          6.14503114891545,
+          222.79378893132525
+        ]
+      },
+      {
+        "absolute_l2": 255.85839774843487,
+        "maximum_component_error": 255.79499100141402,
+        "relative_l2": 0.004739776669899859,
+        "difference": [
+          -0.2635286255660958,
+          5.689712615442204,
+          255.79499100141402
+        ]
+      }
+    ]
+  }
+}

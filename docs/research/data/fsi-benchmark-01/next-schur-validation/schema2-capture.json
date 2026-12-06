@@ -1,0 +1,82 @@
+{
+  "schema": 2,
+  "step": 1,
+  "attempt": 1,
+  "correction": 1,
+  "ordinal": 1,
+  "rows": 288326,
+  "total_corrections": 3,
+  "accepted_line": "fsi_step=1 time=0.0001 accepted_dt=0.0001 evaluation_time=0.0001 applied_pressure=50000 position=-2.2204221388486001e-07 velocity=-0.00222042213884872 stage_fluid_force=-97.067504468516319 stage_body_balance=6.1517419630563452e-11 snes_iterations=3 stage_interface_power=496921.77336083382 stage_body_power=496921.77336083434 stage_power_balance=5.2386894822120667e-10 area_displacement_x=-8.5580029832271865e-08 area_displacement_y=1.1314474587818394e-08 endpoint_min_fluid_j=0.99834893262319735 endpoint_min_solid_j=0.99843495799681559 residual=3.0496363671449967e-11 time_order=1",
+  "solver_line": "solver_report ranks=32 dofs=288326 nnz=2.01445e+07 nnz_allocated=2.01445e+07 nnz_unneeded=0 matrix_mallocs=0 protocol_hash=969c45701ae8ac05e0e30b6a90e231f7dafa2e4fc89eb71a6dd3d9dad91b5793 step=1 attempt=1 snes_atol=9.9999999999999998e-13 snes_rtol=1e-08 snes_stol=0 snes_max_it=20 linesearch=bt final_lambda=1 identity_mode=capture solver_reused=0 solver_generation=1 jacobian_assemblies=3 jacobian_callbacks=3 initial_jacobian_assemblies=0 initial_jacobian_reuses=0 initial_jacobian_deferred=0 user_schur_updates=0 matrix_free=0 matrix_free_actions=0 assembled_pc_reuses=0 matrix_free_seconds_rank0=0 matrix_free_preparations=0 matrix_free_overlapped_actions=0 matrix_free_overlap_seconds_rank0=0 matrix_free_ghost_seconds_rank0=0 true_residual_checks=0 true_residual_rejections=0 true_residual_seconds_rank0=0 inexact_linear_solves=0 recycle_projections=0 recycle_vectors=0 recycle_seconds_rank0=0 deflation_vectors=0 deflation_projections=0 deflation_applications=0 deflation_spectral_updates=0 deflation_operator_actions=0 pc_refreshes=0 pc_reuses=0 pc_rebuild_retries=0 pc_drift_refreshes=0 pc_age_refreshes=0 pc_iteration_refreshes=0 pc_context_refreshes=0 pc_monitor_seconds_rank0=0 ksp=preonly pc=lu linear_iterations=3 snes_reason=3 ksp_reason=4 domain_rejections=0 solve_seconds=38.6204 assembly_seconds=0.712326 ghost_seconds=0.00316716 setup_seconds=0.00350192 schur_setup_seconds=0 linear_seconds=37.502 linear_diagnostic_seconds=0.00836694 callback_seconds=0.468261 failure_sync_seconds=0.0737526 assembly_finalize_seconds=0.229887 constraint_seconds=5.52e-06 finalize_seconds=0.00715929 linear_started=3 linear_completed=3 rss_max_bytes=7.23636e+08 rss_sum_bytes=1.64228e+10 peak_rss_max_bytes=8.65534e+08 peak_rss_sum_bytes=2.56317e+10",
+  "linear_line": "linear_residual solve=1 norm=2.1169236730223737e-11 rhs_norm=7768.5956126300553 protocol_hash=969c45701ae8ac05e0e30b6a90e231f7dafa2e4fc89eb71a6dd3d9dad91b5793 step=1 newton=1 attempt=1 pc_attempt=1 identity_mode=capture ksp_reason=4 ksp_iterations=1",
+  "run": "/home/shuoxing/workspace/EONSim-pipe3d-next-run.nqgwoIvH/runs/freeze-schema2",
+  "case": "/home/shuoxing/workspace/fsi-benchmark-01-sol-evidence/d3fc827-candidate.LEbZsV8m/case/official_pipe3d_comparison.yaml",
+  "partition": "/home/shuoxing/workspace/fsi-benchmark-01-sol-evidence/d3fc827-candidate.LEbZsV8m/case/part32",
+  "job_id": "822",
+  "start_sha256": "969c45701ae8ac05e0e30b6a90e231f7dafa2e4fc89eb71a6dd3d9dad91b5793",
+  "finish_sha256": "faadb4aba7eafc0ea7ee2f3d445077b812555dcb8cc4741cbe89dd5161dac819",
+  "partition_sha256": {
+    "manifest.yaml": "5ae4c77643a0e2a60b9dfc5e2c7d81fb0625b8639fdefa252a9f5da5169344e4",
+    "rank_0.h5": "5fb6f6dc586d829b582e5b536f48eb94e7706357978f41369b690716c5e59a3d",
+    "rank_1.h5": "9df315e8e2202ae14f432389aa03568305081128783feda4a43fb6e271d8811c",
+    "rank_10.h5": "0b3652868ba0d4038e4881ed73db43b2295aedfc61482ae0259155d72d53adfa",
+    "rank_11.h5": "25a8f3004d30a0a1e50d40baf1b720808c8146dcd5ef4496baa08a411f6818b7",
+    "rank_12.h5": "980f66a27d0b8a58ba4e5c1adc46a24a1935e5f09612c4af3a51dfee6bc86140",
+    "rank_13.h5": "36540041986320c557482b586bca9056dfed6cc6f600f9ed58b3b8e6bd3796cd",
+    "rank_14.h5": "39dfd488e5ca745d1cc48ad1cd869b643615f8a430dc17e24f8cf1628f54816c",
+    "rank_15.h5": "6cbd4793733f4bfcc4406943603dd913498f09f1972a32060db5d2018ae6e1e8",
+    "rank_16.h5": "8a4ed53e8e14d171703513d987834353d35520d33a74bb52dd16efdaebac9b3b",
+    "rank_17.h5": "b8f7f26b0b44a4b392bb290594fa27afc05863a9558105a7fb277048124dac9f",
+    "rank_18.h5": "97c56c8866252b381e9998a580cc53d3b0926bbeeac84ad29b2175c5ae4eecb6",
+    "rank_19.h5": "95e5758a22b43b8d01677601f7dcfb4d391a65fcad0c4d4c486956173cdaa51e",
+    "rank_2.h5": "38f05331f8edb6b09fa79329be89c6bd04f40b953994a28636316e88bfd6fcd4",
+    "rank_20.h5": "a6f4230aeb6f0860b555e87bae3502f7580a2c060a74794916b5d9922c249f84",
+    "rank_21.h5": "95a0a3baf543dd149fdc977dd3a89027e3b542838995a2d5bb9f2afa33759d3c",
+    "rank_22.h5": "30fbb3f3dc4c79879bf12ce2f7786b63ccd7efe0a29de23d50d85906f9bfe9bb",
+    "rank_23.h5": "1f56a27092c8162c39ae17e91af5bccdcea6a62f2a6dc6fd1293d4d7b6781536",
+    "rank_24.h5": "f6a54b265100276a372c552babed7ea45cf9b714d8408ef6b4b97d361ef99612",
+    "rank_25.h5": "2d8d7dd09b6b36d4d29ad5a9836ad1c402e87f45b8be026dd8ce10ed3bf48675",
+    "rank_26.h5": "19c2b44a6dd93d53eb5443ff91cab0e820abefabaea92c438d2d370cdd8e441b",
+    "rank_27.h5": "1e180eae6c75a238c15c18cd757c4f9d4301b66ac75dc91efc91630d99b00af2",
+    "rank_28.h5": "423ca2ffb948c0b69fa9e08086df6aa4989dc1f424ca29f505d65507670c6cba",
+    "rank_29.h5": "36b924f25b19779e1e10bdebaa12251878ac947e358894a983bf15b9d6700d5e",
+    "rank_3.h5": "532ccd2539211b9684554c55be7da1d17ef159661c020673d52f8829c857f019",
+    "rank_30.h5": "eae34af4f99d44a3fcc5d40142049d969a10185f328200fc7d69f43ee11c55e2",
+    "rank_31.h5": "d4c78ddc672f4e44029bbaa95bc6dec71bb8debf2749abdaa6618d9cdd4dab88",
+    "rank_4.h5": "14497926379f83613a47ab104c0a84e46c2556939e6c0020d99957c117a55519",
+    "rank_5.h5": "5beaabe49e3b8e935b6630c4caffaede6c980ba1ec5af6ea96b3a2ac09ca2091",
+    "rank_6.h5": "159cb16503acb027db63b397e49faa51c23f910d3e693b4441655f59cf0a698c",
+    "rank_7.h5": "64352499d4205985a30aaebd2ea3e7d370b7c59e02c86c6a87588f58befab65c",
+    "rank_8.h5": "13fd8872714e30d15a8f9a1643c4328ea470386b7f5370d31acea6653a135005",
+    "rank_9.h5": "dc30e6ba4e4cc73c2b6fd7424620b741dfe399bd1647d92de9315e5312d3d16a"
+  },
+  "sha256": {
+    "operators.petsc": "29f0c3058c2759e2f9e8c94c4f87ee14464ba9f215bfeadc1459e2c440a928a7",
+    "rhs-stream.petsc": "cc3fc2175a70df14c9a3d99491f2a51cb67cfa3250b95cd6b95194b30d8cd95b",
+    "direct-stream.petsc": "48bde70e2bb6dc823283d17d2054f2ef8c97677b23cb600c8dc86f6a680fa6d0",
+    "solver.stdout": "9fa6d2bd5414782282cfcf85b0061bc2650bf664ee7e4c7ddddc58e0c6346ee0",
+    "solver.stderr": "686c678dd6f6ff011bb16da7c3e90347dfb7a489c5267fe8edb26f32a9c9100a",
+    "run.exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+    "official_pipe3d_comparison.yaml": "03dcf5f4bdc8c95c396a433bf9b59cb631c1ea9380e4f0255b50ba23e6676971",
+    "operator.petsc": "e474d230af7fca9689ee3be7075168703666bcbd03ec860da59aea857d26369e",
+    "rhs.petsc": "c084010ab66de7676dabe05d9914059e363a2b72a0e8fc506f8afd3c68bd7fa1",
+    "direct.petsc": "0061a167029c9d8ac6c8317cceef096782cdda049098aca8603bbdcc997cbfbd"
+  },
+  "objects": {
+    "operator.petsc": {
+      "stream": "operators.petsc",
+      "offset": 0,
+      "bytes": 242887872
+    },
+    "rhs.petsc": {
+      "stream": "rhs-stream.petsc",
+      "offset": 0,
+      "bytes": 2306616
+    },
+    "direct.petsc": {
+      "stream": "direct-stream.petsc",
+      "offset": 0,
+      "bytes": 2306616
+    }
+  }
+}
