@@ -2,7 +2,7 @@
 
 ## ARCH-02–ARCH-06 · 生命周期与模块边界 · 2026-12-06
 
-新增[开发记录草稿](../../website/drafts/solver-modules-and-state-lifetimes.md)：用显式 Workspace 所有权、每步借用的装配视图与统一接受/回退边界拆分求解器；以真实消费程序检查 CMake 使用要求，发现并修正 FEM→algebra 的错误运行时依赖。实现证据指向 PR #94；验证包括 23 项 Release CTest、脚本兼容检查、5 个模块消费者、四步字段/历史和双向 checkpoint 零差。源码搬迁与单 rank 重启资格不构成新的精度阶、性能或扩展结论。草稿未发布。[架构记录](../architecture/ARCH_02_06_REFACTOR.md) · [验证记录](../development/ARCH_02_06_VALIDATION.json)
+新增[开发记录草稿](../../website/drafts/solver-modules-and-state-lifetimes.md)：用显式 Workspace 所有权、每步借用的装配视图与统一接受/回退边界拆分求解器；以真实消费程序检查 CMake 使用要求，发现并修正 FEM→algebra 的错误运行时依赖。实现证据指向 PR #94；验证包括 23 项 Release CTest、脚本兼容检查、5 个模块消费者、四步字段/历史和双向 checkpoint 零差。实现提交 `49a1b29` 的[远端资格](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47650572680)实际通过 95/95 Release 与 124/124 Python，验证记录与网站检查成功。源码搬迁与单 rank 重启资格不构成新的精度阶、性能或扩展结论。草稿未发布。[架构记录](../architecture/ARCH_02_06_REFACTOR.md) · [验证记录](../development/ARCH_02_06_VALIDATION.json)
 
 ## ARCH-02–06 · bounded refactor · 2026-12-04
 

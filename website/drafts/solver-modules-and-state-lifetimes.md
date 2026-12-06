@@ -5,7 +5,7 @@ contentStatus: draft
 taskId: "ARCH-02–ARCH-06"
 pullRequest: "https://github.com/saitoasukakawaii/EONSim-new/pull/94"
 baseCommit: "4d4fddd2e047c997e2cee6a02a28467bc145e553"
-resultCommit: ""
+resultCommit: "49a1b29fdf528056c729482eb30afe5bb3c5ed93"
 date: "2026-12-06"
 ---
 
@@ -21,7 +21,7 @@ date: "2026-12-06"
 
 本次依据仓库的 [L1 模块依赖](../../docs/architecture/L1_LAYERS_AND_DEPENDENCIES.md)、[耦合状态](../../docs/architecture/L2_MULTIPHYSICS_AND_STATE.md)和[单体 FSI](../../docs/architecture/L2_MONOLITHIC_FSI.md)契约实施，不提出新离散方程或求解算法。
 
-- **实现证据**：PR #94 的 `refactor/eonsim-arch-02-06` 分支；提交后补固定源码 SHA。公共头文件及运行参数保持兼容，具体文件和职责见[架构记录](../../docs/architecture/ARCH_02_06_REFACTOR.md)。
+- **实现证据**：PR #94 的实现提交 [`49a1b29`](https://github.com/saitoasukakawaii/EONSim-new/tree/49a1b29fdf528056c729482eb30afe5bb3c5ed93)。公共头文件及运行参数保持兼容，具体文件和职责见[架构记录](../../docs/architecture/ARCH_02_06_REFACTOR.md)。
 - **验证证据**：实际构建、定向测试、独立模块消费程序及跨版本恢复，见[结构化记录](../../docs/development/ARCH_02_06_VALIDATION.json)。
 - **理论证据**：本次没有新增数学推导；已有数学和状态契约继续适用。
 - **性能证据**：本次未做成对性能测量。文件变短或模块数量增加不证明速度提升。
@@ -62,12 +62,16 @@ FSI 中，`FsiStepAssembly` 是一次尝试借用的视图，`FsiAssemblyWorkspa
 |---|---|---|
 | 锁定 PETSc 3.23.7 Release，分别构建基线与候选 | 两者构建成功 | 当前 Linux 主工具链可编译和链接 |
 | `ctest --test-dir build/arch-release -R <记录中的精确选择>` | 23/23 通过 | 覆盖受影响验收、失败传播、MG、装配、时间重试、MPI、HDF5 和重启路径 |
-| 脚本入口、旧 package 兼容及受影响解析/运行辅助测试 | 首轮 65/65 通过 | 44 次新旧 CLI help、导入和 provenance 等保持兼容 |
-| CI 选择与证据校验 | 34/34 通过 | 拆出文件和 canonical 脚本继承原测试集合；未知新脚本仍拒绝遗漏映射 |
+| 选中的 12 个 Python 模块 | 124/124 项唯一测试通过，另 19 项 FSI runner 通过 | 包括 44 次新旧 CLI help、导入、provenance、解析和 CI 证据检查；已有结果只计一次 |
+| 其中 CI 选择与证据校验 | 34/34 通过，已计入上一行 | 拆出文件和 canonical 脚本继承原测试集合；未知新脚本仍拒绝遗漏映射 |
 | 五个独立模块消费者 | 5/5 通过 | 使用要求与窄链接可用；不依赖总库掩盖符号缺失 |
 | 四步 FSI 基线/候选与双向 checkpoint 恢复 | 字段与历史最大绝对差 0 | 该小网格、单 rank、固定配置的轨迹和恢复兼容 |
 
 交叉恢复使用同一 45 节点、96 单元分区：generalized-alpha 的 `rho_infinity=0.5`，步长为 `0.002, 0.002, 0.0015, 0.0025`，壁面支撑刚度/阻尼为 `200/15`，RCR 的 `Rp/Rd/C=4/16/0.005`。非线性容差维持 `rtol=1e-11`、`atol=1e-13`；字段/历史比较使用已有 `2e-9` 门槛，独立 RCR 关系使用 `2e-10` 门槛。837 个字段标量及 4×40 列历史一致；第 2 步检查点在两个方向恢复至第 4 步均一致。RCR 关系最大缺陷为 `1.214306433183765e-17`，12 个 checkpoint dataset 的布局和值相同。
+
+### 远端实现资格
+
+实现提交 `49a1b29` 的[增量数值 CI](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47650572680)实际运行 95 项 Release CTest 和 124 项 Python 检查，全部通过，没有复用旧 head 的数值结果。[网站构建](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47650572683)和验证结果归档也通过。CI merge checkout 的 tree 与实现提交一致，精确 SHA、artifact ID 和测试计数见结构化记录。后续仅文档收尾使用这些已执行结果，保留原始来源。
 
 ## 结果、限制与审阅问题
 

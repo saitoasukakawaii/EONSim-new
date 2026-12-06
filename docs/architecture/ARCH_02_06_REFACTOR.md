@@ -1,6 +1,6 @@
 # ARCH-02–06：求解、FSI、MG 与构建边界
 
-基线为 `4d4fddd2e047c997e2cee6a02a28467bc145e553`（ARCH-01，PR #93）。2026-12-06 本地实现与下述定向验证已完成；继续通过 [PR #94](https://github.com/saitoasukakawaii/EONSim-new/pull/94) 交付，保留原分支提交历史。新 head 的远端 CI 和合并状态另行记录，不能把本地通过写成已合并。
+基线为 `4d4fddd2e047c997e2cee6a02a28467bc145e553`（ARCH-01，PR #93）。2026-12-06 本地实现与下述定向验证已完成；继续通过 [PR #94](https://github.com/saitoasukakawaii/EONSim-new/pull/94) 交付，保留原分支提交历史。实现提交 [`49a1b29`](https://github.com/saitoasukakawaii/EONSim-new/commit/49a1b29fdf528056c729482eb30afe5bb3c5ed93) 已推送。该实现的远端增量 CI 已通过，PR 仍待人工审查合并。
 
 本任务只改变职责、编译和脚本入口的归属。物理方程、离散格式、求解器默认选项、容差、DoF 排列和 checkpoint 协议保持原有约定；不以本次重构宣称性能提升或完成官方 pipe_3D 数值资格验证。
 
@@ -101,8 +101,8 @@ FEM 所需的 `check_petsc` 原样下移到 `src/core/petsc_runtime.cpp`，使�
 环境：Linux，锁定 PETSc **3.23.7**，实数双精度，Release。基线 main 和新实现均构建成功。精简结果及命令/二进制身份记录在 [ARCH-02–06 验证记录](../development/ARCH_02_06_VALIDATION.json)。
 
 - **静态搬迁审计：**54 个非线性函数体、62 个 MG 函数体保持原 C++ token；14 段 FSI 抽取体在局部名称/成员访问归一后保持相同运算；22 个 Python 实现的 AST 在去除入口引导、根路径/source provenance 调整及 `main` guard 包装后一致。这些检查辅助确认搬迁范围，不替代运行验收。
-- **定向 CTest：23/23 通过，0 failed、0 skipped。**覆盖见下表；含 MPI 1/2 rank，`fsi_coo_verification` 内部运行 4 rank。不把全部 CTest inventory 计为本次已运行。
-- **Python：65/65 通过。**包括 `test_script_entrypoints.py` 的 6 项、保留的 `test_benchmark_layout.py` 的 2 项，以及 runner、装配性能验证器和场指标等 57 项已有检查。入口检查在启动仿真前验证兼容性和源码哈希，不计作性能运行。
+- **定向 CTest：23/23 通过，0 failed、0 skipped。**覆盖见下表；含 MPI 1/2 rank，`domains_alpha_verification` 内部运行 4 rank。不把全部 CTest inventory 计为本次已运行。
+- **Python：实际选中的 12 个模块共 124/124 项唯一测试通过，另有 19 项 FSI runner 测试通过。**包含新入口检查 6 项、保留的 package 检查 2 项、CI 选择/证据检查 34 项，以及完整的既有解析、画像和场指标测试；之前运行的 profile 子类不重复计数。入口检查在启动仿真前验证兼容性和源码哈希，不计作性能运行。
 - **跨版本状态兼容：通过。**同一 MPI 1、45 节点/96 单元的四步 generalized-alpha＋壁面支撑＋RCR 算例，baseline/new 的 837 个场标量和 4×40 列历史差均为 0；第 2 步 checkpoint 两向恢复到第 4 步，场和历史差均为 0。12 个 dataset 的名称、形状、类型、整数 metadata、物理签名、manifest 和值一致。独立 RCR 缺陷最大值 `1.214306433183765e-17`，低于原检查阈值 `2e-10`。这是该算例的实测结果，不推广为所有配置逐位一致。
 - **模块消费者：**上表 5 个外部消费者全部编译、链接、运行通过，完整 core 对象集合核对通过。
 
@@ -115,4 +115,8 @@ FEM 所需的 `check_petsc` 原样下移到 `src/core/petsc_runtime.cpp`，使�
 | 几何、局部 FSI、时间映射 | `boundary_geometry`、`fsi_element_jacobian`、`time_integration` |
 | 耦合与装配 | `fsi_moving_plane_rcr`、`domains_alpha_verification`、`fsi_coo_verification`、`time_retry_verification` |
 
-本次未执行全量 CTest、Debug、PETSc 3.19.6 或性能 benchmark。新 head 的 CI 应依路径选择实际受影响项；选择清单不等于执行结果，旧 CI 不充当当前 head 的验收。
+### 本次实现提交的远端资格
+
+[数值 CI 47650572680](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47650572680) 对 `49a1b29` 的实现实际执行 **95/95 Release CTest**，0 failed、0 skipped、0 reused；selection 实际执行 **124/124 Python**。验证结果归档成功，[网站构建](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47650572683)通过。CI checkout 为 merge commit `005a62f40e7637673446fbf3febd930b9cd34a24`，tree `8c98b19587b2404baa74564e8f026e0e0e660595` 与实现提交完全一致。plan、numerics 与 receipt 的 artifact ID 记录在结构化证据中。
+
+后续文档提交只固定上述已执行证据，保留原始运行来源；最终 PR 检查与合并状态以 GitHub 为准。95 项属于改动路径选择的子集，本次未执行全量 CTest、Debug、PETSc 3.19.6 或性能 benchmark。CI 路径映射变更按 `AGENTS.md` 继续人工审查。

@@ -5,7 +5,7 @@
   "evidence_kind": "local executed checks against a working-tree source snapshot; separate from GitHub CI receipts",
   "baseline_commit": "4d4fddd2e047c997e2cee6a02a28467bc145e553",
   "prior_pr_head": "ee5ecea3027be76ea2bc15c727310389895729e6",
-  "implementation_commit": null,
+  "implementation_commit": "49a1b29fdf528056c729482eb30afe5bb3c5ed93",
   "pull_request": "https://github.com/saitoasukakawaii/EONSim-new/pull/94",
   "production_snapshot": {
     "file_count": 149,
@@ -251,19 +251,135 @@
     ]
   },
   "python": {
-    "entrypoint_and_affected_first_pass": {
-      "passed": 65,
-      "scope": "6 new entrypoint tests, 2 preserved benchmark layout tests, 57 existing affected parser/runner/analytic tests; 44 legacy/canonical --help invocations"
+    "selected_module_count": 12,
+    "selected_unique_passed": 124,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0,
+    "additional_fsi_runner_passed": 19,
+    "cli_help_invocations": 44,
+    "counting": "124 unique selected tests; prior 10 profile subclass tests are included in the full 30-test module, not counted twice. 19 FSI runner tests are separate. Current-session source-identical successes are reused, not represented as newly executed.",
+    "modules": [
+      {
+        "path": "tests/test_benchmark_layout.py",
+        "passed": 2,
+        "exit_code": 0,
+        "sha256": "05546ce69c609ed99e090b2827c1f585fc5d2e78dc76fa89118b49121d24319f",
+        "evidence": "reused_current_session_tool_output",
+        "command": "python3 tests/test_benchmark_layout.py -v"
+      },
+      {
+        "path": "tests/test_ci_selection.py",
+        "passed": 28,
+        "exit_code": 0,
+        "sha256": "902c760f57216dcabb78b252ae2d9b1121d09044f5af7ef08a251e9064b17fa6",
+        "evidence": "reused_current_session_tool_output",
+        "command": "source /workspace/scratch/0d5888815205/eonsim-env.sh; python3 -m unittest discover -s tests -p test_ci_selection.py -v"
+      },
+      {
+        "path": "tests/test_cloud_evidence.py",
+        "passed": 6,
+        "exit_code": 0,
+        "sha256": "c0f4206b23a496f6979274b33a8d8acd77e4acb0a7a6eca91c0aac03632b0d6a",
+        "evidence": "reused_current_session_tool_output",
+        "command": "source /workspace/scratch/0d5888815205/eonsim-env.sh; python3 -m unittest discover -s tests -p test_cloud_evidence.py -v"
+      },
+      {
+        "path": "tests/test_fsi_cycle_metrics.py",
+        "passed": 10,
+        "exit_code": 0,
+        "sha256": "c5900b5f0c5933b60189a1d46890f35a0c36ddf9a391fe30c7899d6bac9bb91c",
+        "evidence": "executed_now",
+        "command": [
+          "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/bin/python3",
+          "/workspace/scratch/0d5888815205/EONSim-new/tests/test_fsi_cycle_metrics.py",
+          "-v"
+        ]
+      },
+      {
+        "path": "tests/test_fsi_field_cycles.py",
+        "passed": 8,
+        "exit_code": 0,
+        "sha256": "b1135073020e65853f4e4405c5df6e838f189b84fbc8586c60115a9c9d20d9ad",
+        "evidence": "executed_now",
+        "command": [
+          "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/bin/python3",
+          "/workspace/scratch/0d5888815205/EONSim-new/tests/test_fsi_field_cycles.py",
+          "-v"
+        ]
+      },
+      {
+        "path": "tests/test_fsi_space_metrics.py",
+        "passed": 6,
+        "exit_code": 0,
+        "sha256": "37dbfc26693898a86ecbd7940ae108772c41171514023330f42a851bd6044d99",
+        "evidence": "reused_current_session_tool_output",
+        "command": "PYTHONPATH=tests python3 -m unittest -v test_profile_validation.FsiAssemblyValidation test_fsi_runner test_fsi_space_metrics test_lame_wall test_rigid_tube test_womersley"
+      },
+      {
+        "path": "tests/test_lame_wall.py",
+        "passed": 6,
+        "exit_code": 0,
+        "sha256": "ac0adf2d3c0417aa46ceae6e19f81d397352ff6a542c7da646da75c85f3ca2fa",
+        "evidence": "reused_current_session_tool_output",
+        "command": "PYTHONPATH=tests python3 -m unittest -v test_profile_validation.FsiAssemblyValidation test_fsi_runner test_fsi_space_metrics test_lame_wall test_rigid_tube test_womersley"
+      },
+      {
+        "path": "tests/test_profile_validation.py",
+        "passed": 30,
+        "exit_code": 0,
+        "sha256": "d7a98a4fefe8e5d12c8e19d8ba82d5e55a75d272f5c0ecb43e03be4b7d6ac74a",
+        "evidence": "executed_now",
+        "command": [
+          "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/bin/python3",
+          "/workspace/scratch/0d5888815205/EONSim-new/tests/test_profile_validation.py",
+          "-v"
+        ]
+      },
+      {
+        "path": "tests/test_rigid_tube.py",
+        "passed": 3,
+        "exit_code": 0,
+        "sha256": "ed715ddc0e6d36fdb99b159e97e2bde5060cbb01bd8ac56ce43ffc948f0c61f9",
+        "evidence": "reused_current_session_tool_output",
+        "command": "PYTHONPATH=tests python3 -m unittest -v test_profile_validation.FsiAssemblyValidation test_fsi_runner test_fsi_space_metrics test_lame_wall test_rigid_tube test_womersley"
+      },
+      {
+        "path": "tests/test_rigid_tube_fields.py",
+        "passed": 6,
+        "exit_code": 0,
+        "sha256": "66ce5f0cea6a40a4c6d6c9a9d965eba9c5d96e5cb846e249c9fd2efe37ccf16f",
+        "evidence": "executed_now",
+        "command": [
+          "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/bin/python3",
+          "/workspace/scratch/0d5888815205/EONSim-new/tests/test_rigid_tube_fields.py",
+          "-v"
+        ]
+      },
+      {
+        "path": "tests/test_script_entrypoints.py",
+        "passed": 6,
+        "exit_code": 0,
+        "sha256": "7a8a6f6af69decb89e1e0d402932a33b63f149251f3ff8377d5c5a2c4cecf461",
+        "evidence": "reused_current_session_tool_output",
+        "command": "python3 -m unittest discover -s tests -p test_script_entrypoints.py -v"
+      },
+      {
+        "path": "tests/test_womersley.py",
+        "passed": 13,
+        "exit_code": 0,
+        "sha256": "b199961fcbd1f1c2745b1d4d8ee04b576647346549fc7ef94347e19e691158e5",
+        "evidence": "reused_current_session_tool_output",
+        "command": "PYTHONPATH=tests python3 -m unittest -v test_profile_validation.FsiAssemblyValidation test_fsi_runner test_fsi_space_metrics test_lame_wall test_rigid_tube test_womersley"
+      }
+    ],
+    "fixtures": {
+      "source_commit": "4d4fddd2e047c997e2cee6a02a28467bc145e553",
+      "count": 72,
+      "bytes": 1215772,
+      "validation": "Each restored fixture matched its Git blob SHA at the fixed base commit."
     },
-    "ci_selection": {
-      "passed": 28,
-      "command": "python3 -m unittest discover -s tests -p test_ci_selection.py -v"
-    },
-    "ci_evidence": {
-      "passed": 6,
-      "command": "python3 -m unittest discover -s tests -p test_cloud_evidence.py -v"
-    },
-    "remaining_selected_modules": "qualification in progress"
+    "local_report_sha256": "0289c22f5dd8b292143db63b3d39fd7b6e65e70fc37cfda0599fb15b0581c9d7"
   },
   "module_consumers": [
     {
@@ -750,7 +866,168 @@
     "original_report_sha256": "5113733974a53d602439fbfc38b319a1cfe5248dea31d691713c196d00c37aa5"
   },
   "remote_ci": {
-    "status": "pending_new_head"
+    "status": "passed",
+    "head_sha": "49a1b29fdf528056c729482eb30afe5bb3c5ed93",
+    "checkout_commit": "005a62f40e7637673446fbf3febd930b9cd34a24",
+    "checkout_tree": "8c98b19587b2404baa74564e8f026e0e0e660595",
+    "head_tree_matches_checkout": true,
+    "numerical_run": "https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47650572680",
+    "website_run": "https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47650572683",
+    "release": {
+      "petsc": "3.23.7",
+      "mode": "release",
+      "selected": 95,
+      "executed": 95,
+      "passed": 95,
+      "failed": 0,
+      "skipped": 0,
+      "reused": 0,
+      "test_names": [
+        "runtime_mpi",
+        "pressure_schur_mpi1",
+        "pressure_schur_mpi2",
+        "pressure_schur_mpi4",
+        "interface_patch_mpi1",
+        "interface_patch_mpi2",
+        "interface_patch_mpi4",
+        "field_amg_mpi1",
+        "field_amg_mpi2",
+        "field_amg_mpi4",
+        "monolithic_fsi_mg_mpi1",
+        "monolithic_fsi_mg_mpi2",
+        "monolithic_fsi_mg_mpi4",
+        "matrix_free_mpi1",
+        "matrix_free_mpi2",
+        "matrix_free_mpi4",
+        "added_mass_pressure_mpi1",
+        "added_mass_pressure_mpi2",
+        "added_mass_pressure_mpi4",
+        "fsi_level_smoother_mpi1",
+        "fsi_level_smoother_mpi2",
+        "fsi_level_smoother_mpi4",
+        "distributed_mg_layout_mpi1",
+        "distributed_mg_layout_mpi2",
+        "distributed_mg_layout_mpi4",
+        "monolithic_fsi_solid_status_mpi2",
+        "monolithic_fsi_solid_status_mpi4",
+        "fsi_pressure_operators",
+        "fsi_pressure_operators_mpi2",
+        "pc_rcr_port_mpi1",
+        "pc_rcr_port_mpi2",
+        "pc_rcr_port_mpi4",
+        "linear_lifetime",
+        "linear_lifetime_mpi",
+        "solver_failures",
+        "solver_failures_mpi",
+        "nonlinear_acceptance",
+        "nonlinear_acceptance_mpi",
+        "ghost_overlap_mpi1",
+        "adaptive_pc_mpi1",
+        "ghost_overlap_mpi2",
+        "adaptive_pc_mpi2",
+        "ghost_overlap_mpi4",
+        "adaptive_pc_mpi4",
+        "parallel_hdf5",
+        "parallel_hdf5_mpi",
+        "scalar_p2_verification",
+        "scalar_p2_time",
+        "scalar_p2_restart",
+        "scalar_p2_failure",
+        "p2_space_oracles",
+        "tri_p2_oracles",
+        "fsi_diagnostics",
+        "fsi_diagnostics_mpi",
+        "fsi_periodic",
+        "fsi_tube",
+        "fsi_tube_wall_support",
+        "fsi_tube_rcr",
+        "fsi_tube_rcr_response",
+        "fsi_block_efficiency",
+        "fsi_flow",
+        "fsi_branched_rcr",
+        "fsi_curved_inlet",
+        "fsi_sampled_inlet",
+        "fsi_metric_stabilization",
+        "fsi_moving_plane_rcr",
+        "rcr_port_fsi",
+        "advanced_fsi_pc",
+        "monolithic_fsi_physical",
+        "fsi_reservoir_pressure",
+        "fsi_inlet",
+        "fsi_element_jacobian",
+        "scalar2d_space",
+        "scalar2d_failure",
+        "solid_alpha_verification",
+        "fsi_pressure_state",
+        "fsi_pressure_convergence",
+        "fsi_alpha_verification",
+        "fsi_time_verification",
+        "fluid_coo_verification",
+        "fsi_coo_verification",
+        "pc_recipe_retry",
+        "pc_recipe_restart",
+        "pc_recipe_hybrid",
+        "domains_verification",
+        "rigid_tube_verification",
+        "womersley_flow",
+        "hyperelastic_verification",
+        "elastic_fsi_verification",
+        "rigid_fsi_verification",
+        "solid_verification",
+        "lame_wall",
+        "fluid_verification",
+        "poisson_verification",
+        "poisson_parallel"
+      ]
+    },
+    "python": {
+      "modules": 12,
+      "executed_passed": 124
+    },
+    "required_checks": {
+      "Select affected checks": "success",
+      "PETSc 3.23.7 / release": "success",
+      "Record incremental evidence": "success",
+      "Build VitePress": "success"
+    },
+    "artifacts": {
+      "incremental_plan": 15987619542,
+      "numerics": 15988876050,
+      "incremental_receipt": 15987474723
+    },
+    "manual_diagnostics": "Debug and PETSc 3.19.6 were skipped according to the unchanged workflow.",
+    "artifact_verification": [
+      {
+        "id": 15988876050,
+        "name": "numerics-3.23.7-release-005a62f40e7637673446fbf3febd930b9cd34a24",
+        "digest": "sha256:b81ab2ebda83f132764ecb5f70df8e40be0a8f7b01f3f4ae0722d1e5f01c5465",
+        "expires_at": "2026-12-20T12:49:57Z",
+        "download_verified": true
+      },
+      {
+        "id": 15987619542,
+        "name": "incremental-plan",
+        "digest": "sha256:17792e0e582c0f083ec47c3f435a2c5b1c53f774f7afe2b6b2348aec1ec82814",
+        "expires_at": "2026-12-20T12:41:23Z",
+        "download_verified": true
+      },
+      {
+        "id": 15987474723,
+        "name": "incremental-receipt",
+        "digest": "sha256:6f919e27809913c5266f6f64865154b0b4f22494387017989af76b8b820f0921",
+        "expires_at": "2026-12-20T12:50:19Z",
+        "download_verified": true
+      }
+    ],
+    "receipt": {
+      "status": "passed",
+      "covered": 95,
+      "executed": 95,
+      "reused": 0,
+      "previous_run_id": null,
+      "artifact_id": 15987474723
+    },
+    "local_independent_audit_sha256": "a47cf5812b35e919216afc504dbac1e910343e13fe1058ffb93bfca1a051e0ff"
   },
   "not_executed": [
     "Debug",

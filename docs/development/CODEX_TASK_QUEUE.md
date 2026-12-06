@@ -12,7 +12,7 @@
 | ARCH-05 | runtime/config/geometry/mesh/fem/algebra/kernels/io/physics 模块及真实链接边界；保留完整 `eonsim_core` 归档 |
 | ARCH-06 | 10 个 benchmark/profile 与 12 个研究脚本归位；22 个原入口与 3 个历史 package 别名兼容；源码证据边界显式记录 |
 
-下一验收门：完成本次最终 head 的增量 CI 和人工代码审查后合并；合并前不标 `done`。此 PR 修改 CI 路径映射，遵循 `AGENTS.md` 的人工审查要求。已有数值、MPI、模块消费与双向重启证据见[验证记录](ARCH_02_06_VALIDATION.json)及[架构说明](../architecture/ARCH_02_06_REFACTOR.md)。官方 pipe_3D 精度/性能与大规模扩展仍按原独立任务追踪。
+实现提交 `49a1b29` 的[增量 CI](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47650572680)已实际通过 95/95 Release 与 124/124 Python，四项必需检查成功。下一验收门：人工代码审查后按 PR 最终 head 的检查状态合并；合并前不标 `done`。此 PR 修改 CI 路径映射，遵循 `AGENTS.md` 的人工审查要求。已有数值、MPI、模块消费与双向重启证据见[验证记录](ARCH_02_06_VALIDATION.json)及[架构说明](../architecture/ARCH_02_06_REFACTOR.md)。官方 pipe_3D 精度/性能与大规模扩展仍按原独立任务追踪。
 
 ## ARCH-02–06 · bounded refactor · 2026-12-04
 

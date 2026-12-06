@@ -4,7 +4,7 @@
 
 状态：review。[PR #94](https://github.com/saitoasukakawaii/EONSim-new/pull/94) 继续使用 `refactor/eonsim-arch-02-06`，保留 `6dd3666`、`ee5ecea` 的原始历史。已补齐非线性求解生命周期、FSI 装配与状态、MG 各层职责、真实模块构建目标以及 22 个性能/研究脚本的归属；3 个旧 package 入口继续兼容。
 
-锁定 PETSc 3.23.7 Release 基线和候选均构建成功，23/23 定向 CTest、65/65 首轮 Python 与 34/34 CI 选择/证据测试通过。独立模块消费程序 5/5 通过；同分区四步 FSI 的字段与历史、双向 checkpoint 恢复均为零差。受影响脚本的剩余门禁正在补齐，当前新 head 尚待远端 CI 与人工合并；既有 head 的绿色检查不作为本次资格。
+锁定 PETSc 3.23.7 Release 基线和候选均构建成功，23/23 定向 CTest、实际选择的 12 个 Python 模块共 124/124 项唯一测试及另 19 项 FSI runner 测试通过。独立模块消费程序 5/5 通过；同分区四步 FSI 的字段与历史、双向 checkpoint 恢复均为零差。实现提交 [`49a1b29`](https://github.com/saitoasukakawaii/EONSim-new/commit/49a1b29fdf528056c729482eb30afe5bb3c5ed93) 已推送，本次[增量 CI](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47650572680)实际执行 95/95 Release、124/124 Python，0 旧数值复用；四项必需检查成功，PR 待人工审查合并。既有旧 head 的绿色检查不作为本次资格。
 
 [架构记录](../architecture/ARCH_02_06_REFACTOR.md) · [本次验证证据](ARCH_02_06_VALIDATION.json) · [知识草稿](../../website/drafts/solver-modules-and-state-lifetimes.md)
 
