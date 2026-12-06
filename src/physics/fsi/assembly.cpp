@@ -1,0 +1,460 @@
+#include "assembly.hpp"
+#include "eonsim/time_step.hpp"
+#include <algorithm>
+#include <exception>
+#include <iostream>
+#ifdef _OPENMP
+#include <omp.h>
+#endif
+
+namespace eonsim::fsi_detail {
+template<bool Elastic>
+void FsiStepAssembly<Elastic>::expand_slot(const std::vector<double>& x,std::vector<double>& full,std::size_t i) const {
+    const auto n=i/nc,c=i%nc;
+    const double lifting=Layout::is_mesh(c)?
+        (Elastic?reference_d[Tet4Vector::components*n+c-Layout::mesh_offset]:
+         (c==Layout::mesh_offset?reference_body.position:0)):0;
+    full[i]=reduced.slot(i,mesh_dt,lifting).expand(x);
+    if(c<3&&inlet_nodes[n]) full[i]=stage_inlet_scale*inlet_values[n][c];
+}
+
+template<bool Elastic>
+void FsiStepAssembly<Elastic>::expand_into(const std::vector<double>& x,std::vector<double>& full,bool owned_only) const {
+    for(std::size_t i=0;i<full.size();++i)
+        if(!owned_only||reduced.local[i]<reduced.algebra.owned) expand_slot(x,full,i);
+}
+
+template<bool Elastic>
+std::vector<double> FsiStepAssembly<Elastic>::expand(const std::vector<double>& x) const {
+    std::vector<double> full(mesh.nodes.size()*nc);
+    expand_into(x,full);
+    return full;
+}
+
+template<bool Elastic>
+void FsiStepAssembly<Elastic>::local_residual(std::size_t e,const std::vector<double>& full,bool tangent,
+    FsiCellComponents active,std::vector<double>& r,std::vector<double>& j,const FsiAssemblyEvents& log) const {
+    Tet4Ale::State<double> state;
+    Tet4Vector::State<double> vs,dn,vn;
+    const int nd=active.dofs();
+    r.assign(nd,0); if(tangent) j.assign(nd*nd,0);
+    for(int a=0;a<Tet4Topology::nodes;++a) {
+        const auto n=mesh.cells[e].nodes[a];
+        if(fluid_cell[e]) for(int c=0;c<Tet4Ale::components;++c)
+            state[Tet4Ale::dof(a,c)]=full[Layout::dof(n,c)];
+        if(solid_cell[e]) for(int c=0;c<Space3::dimension;++c) {
+            vs[Tet4Vector::dof(a,c)]=full[Layout::dof(n,Layout::structure_offset+c)];
+            dn[Tet4Vector::dof(a,c)]=reference_d[Tet4Vector::dof(n,c)];
+            vn[Tet4Vector::dof(a,c)]=reference_physical[Layout::dof(n,Layout::structure_offset+c)];
+        }
+    }
+    if(fluid_cell[e]) {
+        const auto copy_residual=[&](const Tet4Ale::State<double>& fr) {
+            if(active.count==Tet4Ale::components) std::copy(fr.begin(),fr.end(),r.begin());
+            else for(int i=0;i<Tet4Ale::dofs;++i)
+                r[active.index(Tet4Ale::node(i),Tet4Ale::component(i))]=fr[i];
+        };
+        const auto copy_tangent=[&](const Tet4Ale::Matrix<double>& fj) {
+            if(active.count==Tet4Ale::components) std::copy(fj.begin(),fj.end(),j.begin());
+            else for(int i=0;i<Tet4Ale::dofs;++i) for(int k=0;k<Tet4Ale::dofs;++k)
+                j[active.index(Tet4Ale::node(i),Tet4Ale::component(i))*nd+active.index(Tet4Ale::node(k),Tet4Ale::component(k))]=fj[Tet4Ale::matrix(i,k)];
+        };
+        if(tangent&&!options.finite_difference) measured(log.fluid_ale_tangent,[&] {
+            const auto element=options.reduced_pc?fsi_element_reduced_preconditioner(data[e],state):fsi_element(data[e],state);
+            copy_residual(element.residual); copy_tangent(element.tangent);
+        });
+        else {
+            measured(log.fluid_residual,[&] {copy_residual(fsi_element_residual(data[e],state));});
+            if(tangent) measured(log.fluid_ale_tangent,[&] {copy_tangent(fsi_element_tangent_fd(data[e],state));});
+        }
+    }
+    if(solid_cell[e]) measured(tangent?log.solid_tangent:log.solid_residual,[&] {
+        auto sr=solid_element(solid_geometry[e],{f.young,f.poisson,f.solid_density,solid_dt,f.solid_law,mesh_dt},vs,dn,vn,tangent);
+        if(!f.domains.wall_supports.empty())
+            for(std::size_t i=support_offsets[e];i<support_offsets[e+1];++i)
+                support_faces[i].face.evaluate(dn,vs,mesh_dt,&sr,tangent);
+        if(active.count==Tet4Vector::components) {
+            std::copy(sr.residual.begin(),sr.residual.end(),r.begin());
+            if(tangent) std::copy(sr.tangent.begin(),sr.tangent.end(),j.begin());
+        } else {
+            const auto slot=[&](int i) { return active.index(Tet4Vector::node(i),Layout::structure_offset+Tet4Vector::component(i)); };
+            for(int i=0;i<Tet4Vector::dofs;++i) r[slot(i)]=sr.residual[i];
+            if(tangent) for(int i=0;i<Tet4Vector::dofs;++i) for(int k=0;k<Tet4Vector::dofs;++k)
+                j[slot(i)*nd+slot(k)]=sr.tangent[Tet4Vector::matrix(i,k)];
+        }
+    });
+}
+
+template<bool Elastic>
+void FsiStepAssembly<Elastic>::assemble_phase(const std::vector<double>& x,Vec r,Mat j,
+    const std::vector<std::size_t>* cells,bool owned_phase) {
+    if(cells&&!owned_phase) {
+        // The paired owned callback already expanded every owned or
+        // fixed slot with this trial and time map. Only remote aliases
+        // changed when the pending exchange completed; retain the
+        // owned entries and visit each halo slot exactly once.
+        for(const auto i:halo_slots) expand_slot(x,workspace.assembly_state,i);
+    } else expand_into(x,workspace.assembly_state,owned_phase);
+    const auto& full=workspace.assembly_state;
+    const auto count_cells=cells?cells->size():data.size();
+    const auto cell_index=[&](std::size_t item) {return cells?(*cells)[item]:item;};
+    const bool coo_jacobian=options.coo&&j;
+    auto* coo_values=j?system.jacobian_coo_values():nullptr;
+    auto* residual_values=system.residual_coo_values();
+    const auto pack_tangent=[&](const FsiCellAssembly& cell,const double* tangent) {
+        const int nd=cell.active.dofs();
+        const auto* trace=assembly_plan.mesh_trace.data()+cell.offset;
+        for(std::size_t k=cell.coo_begin;k<cell.coo_end;++k) {
+            const auto slot=assembly_plan.tangent_slots[k];
+            coo_values[assembly_plan.value_slots[k]]+=tangent[slot]*(trace[slot%nd]?mesh_dt:1.);
+        }
+    };
+    const auto insert_cell=[&](const FsiCellAssembly& cell,const double* residual,double* tangent) {
+        const int nd=cell.active.dofs();
+        const auto* rows=assembly_plan.rows.data()+cell.offset;
+        if(!options.residual_coo) EONSIM_PETSC(VecSetValues(r,nd,rows,residual,ADD_VALUES));
+        if(j&&!coo_jacobian) {
+            const auto* cols=assembly_plan.columns.data()+cell.offset;
+            const auto* trace=assembly_plan.mesh_trace.data()+cell.offset;
+            if(!cell.compact_aij&&options.reduced_pc) {
+                // Preserve original physical row/column addition order,
+                // but never allocate a dropped ALE entry through a dense insertion.
+                std::array<PetscInt,Layout::dofs> retained_columns;
+                std::array<double,Layout::dofs> retained_values;
+                for(int row=0;row<nd;++row) {
+                    if(rows[row]<0) continue;
+                    PetscInt count=0;
+                    for(int col=0;col<nd;++col) if(cols[col]>=0&&fsi_cell_coupling(
+                        cell.active.first+row%cell.active.count,cell.active.first+col%cell.active.count,cell_blocks)) {
+                        retained_columns[count]=cols[col];
+                        retained_values[count++]=tangent[nd*row+col]*(trace[col]?mesh_dt:1.);
+                    }
+                    EONSIM_PETSC(MatSetValues(j,1,rows+row,count,retained_columns.data(),retained_values.data(),ADD_VALUES));
+                }
+                return;
+            }
+            if(!cell.compact_aij) {
+                // An unusual cross-block alias must retain dense row
+                // order; do not sort or pre-sum its repeated entries.
+                for(int col=0;col<nd;++col) if(trace[col])
+                    for(int row=0;row<nd;++row) tangent[nd*row+col]*=mesh_dt;
+                EONSIM_PETSC(MatSetValues(j,nd,rows,nd,cols,tangent,ADD_VALUES));
+                return;
+            }
+            std::array<PetscInt,Layout::dofs> block_rows,block_columns;
+            std::array<int,Layout::dofs> row_slots,column_slots;
+            std::array<double,Layout::dofs*Layout::dofs> values;
+            const auto active=cell.active;
+            const int end=active.first+active.count;
+            for(const auto& block:cell_blocks) {
+                const int row_begin=std::max(active.first,block.row_first),row_end=std::min(end,block.row_first+block.row_count);
+                const int col_begin=std::max(active.first,block.column_first),col_end=std::min(end,block.column_first+block.column_count);
+                if(row_begin>=row_end||col_begin>=col_end) continue;
+                PetscInt nr=0,nc=0;
+                for(int a=0;a<Tet4Topology::nodes;++a) {
+                    for(int c=row_begin;c<row_end;++c) {
+                        const auto slot=active.index(a,c);
+                        if(rows[slot]>=0) {row_slots[nr]=slot; block_rows[nr++]=rows[slot];}
+                    }
+                    for(int c=col_begin;c<col_end;++c) {
+                        const auto slot=active.index(a,c);
+                        if(cols[slot]>=0) {column_slots[nc]=slot; block_columns[nc++]=cols[slot];}
+                    }
+                }
+                if(!nr||!nc) continue;
+                // Keep duplicate global columns and physical slot order.
+                // Only the packed entries receive the current trial-map
+                // weight; the full dense tangent is never rewritten.
+                for(PetscInt row=0;row<nr;++row) for(PetscInt col=0;col<nc;++col) {
+                    const auto slot=column_slots[col];
+                    auto value=tangent[nd*row_slots[row]+slot];
+                    if(trace[slot]) value*=mesh_dt;
+                    values[row*nc+col]=value;
+                }
+                EONSIM_PETSC(MatSetValues(j,nr,block_rows.data(),nc,block_columns.data(),values.data(),ADD_VALUES));
+            }
+        }
+    };
+    if(options.threads==1) {
+        for(std::size_t item=0;item<count_cells;++item) {
+            const auto e=cell_index(item);
+            const auto& cell=assembly_plan.cells[e];
+            local_residual(e,full,j!=nullptr,cell.active,workspace.element_residual,workspace.element_tangent,workspace.events);
+            measured(workspace.events.insert,[&] {
+                if(options.residual_coo) std::copy(workspace.element_residual.begin(),workspace.element_residual.end(),residual_values+cell.offset);
+                if(coo_jacobian) pack_tangent(cell,workspace.element_tangent.data());
+                insert_cell(cell,workspace.element_residual.data(),workspace.element_tangent.data());
+            });
+        }
+    } else if(count_cells) measured(workspace.events.batch,[&] {
+        std::exception_ptr error;
+        int error_severity=0;
+        std::size_t error_item=data.size();
+        bool stop=false;
+        // Exercise a completed batch before the fault whenever this
+        // verification partition has one. Its COO values or ordinary
+        // insertion stash must remain safe to discard/drain on failure.
+        const auto failure_begin=count_cells>batch_size?batch_size:std::size_t(0);
+        const auto record_failure=[&](std::size_t item) {
+            const auto failure=std::current_exception();
+            int severity=2;
+            try {std::rethrow_exception(failure);}
+            catch(const StepRejected&) {severity=1;}
+            catch(...) {}
+#ifdef _OPENMP
+#pragma omp critical(eonsim_fsi_batch_error)
+#endif
+            {
+                // Fatal errors outrank recoverable trials; equal
+                // severities use cell order, independent of scheduling.
+                if(severity>error_severity||(severity==error_severity&&item<error_item)) {
+                    error=failure; error_severity=severity; error_item=item;
+                }
+            }
+        };
+        // One team per callback, with bounded buffers reused by every
+        // batch. All threads take both barriers even after a failure.
+#ifdef _OPENMP
+#pragma omp parallel num_threads(options.threads)
+#endif
+        {
+            for(std::size_t begin=0;begin<count_cells;begin+=batch_size) {
+                const auto count=std::min(batch_size,count_cells-begin);
+#ifdef _OPENMP
+#pragma omp for schedule(static)
+#endif
+                for(std::ptrdiff_t item=0;item<static_cast<std::ptrdiff_t>(count);++item) {
+                    try {
+#ifdef _OPENMP
+                        const auto worker=omp_get_thread_num();
+#else
+                        const int worker=0;
+#endif
+                        auto& residual=workspace.worker_residual[worker]; auto& tangent=workspace.worker_tangent[worker];
+                        const auto e=cell_index(begin+item); const auto& cell=assembly_plan.cells[e];
+                        local_residual(e,full,j!=nullptr,cell.active,residual,tangent,workspace.unmeasured);
+                        if(options.residual_coo) std::copy(residual.begin(),residual.end(),residual_values+cell.offset);
+                        else std::copy(residual.begin(),residual.end(),workspace.batch_residual.data()+item*Layout::dofs);
+                        if(j) std::copy(tangent.begin(),tangent.end(),workspace.batch_tangent.data()+item*Layout::dofs*Layout::dofs);
+                        // The last item exercises a non-master worker
+                        // when the test partition has at least two cells.
+                        if(workspace.verify_worker_failure&&mesh.rank==0&&begin==failure_begin&&
+                           item+1==static_cast<std::ptrdiff_t>(count)&&j&&!workspace.batch_failure_injected)
+                            workspace.inject_batch_failure(options,begin);
+                    } catch(...) { record_failure(begin+item); }
+                }
+                // The omp-for barrier completes all kernel writes. Only
+                // thread zero (the MPI main thread) enters PETSc/logging.
+#ifdef _OPENMP
+#pragma omp master
+#endif
+                {
+                    if(!error) {
+                        try {
+                            measured(workspace.events.insert,[&] {
+                                for(std::size_t item=0;item<count;++item) {
+                                    const auto& cell=assembly_plan.cells[cell_index(begin+item)];
+                                    auto* tangent=j?workspace.batch_tangent.data()+item*Layout::dofs*Layout::dofs:nullptr;
+                                    if(coo_jacobian) pack_tangent(cell,tangent);
+                                    insert_cell(cell,options.residual_coo?nullptr:workspace.batch_residual.data()+item*Layout::dofs,tangent);
+                                    if(workspace.verify_insert_failure&&mesh.rank==0&&begin==failure_begin&&
+                                       item==0&&j&&!workspace.batch_failure_injected)
+                                        workspace.inject_batch_failure(options,begin);
+                                }
+                            });
+                        } catch(...) { record_failure(begin); }
+                    }
+                    stop=static_cast<bool>(error);
+                }
+#ifdef _OPENMP
+#pragma omp barrier
+#endif
+                // Workers may already report errors in the next batch
+                // while a slower thread leaves this barrier. Read only
+                // master's decision, never the mutable exception_ptr.
+                // Its next write follows the next omp-for barrier.
+                if(stop) break;
+            }
+        }
+        // Join precedes the rank-level error collective in Context.
+        if(error) {
+            if(mesh.rank==0&&workspace.batch_failure_injected&&!workspace.batch_failure_reported) {
+                // Publish before collective failure propagation lets another
+                // rank write its fatal diagnostic or abort the MPI job.
+                std::cout<<"fsi_batch_failure mode="<<options.failure_name<<" thread="<<workspace.batch_failure_thread
+                         <<" team="<<workspace.batch_failure_team<<" batch="<<workspace.batch_failure_batch<<'\n'<<std::flush;
+                workspace.batch_failure_reported=true;
+            }
+            std::rethrow_exception(error);
+        }
+    });
+    // Port and body scalars may be ghosts even when their adjacent
+    // cells are local; evaluate these exactly once after the exchange.
+    if(owned_phase) return;
+    std::size_t coo_cursor=assembly_plan.tangent_slots.size(),residual_cursor=assembly_plan.rows.size();
+    const auto add_entry=[&](PetscInt row,PetscInt col,double value) {
+        if(coo_jacobian) coo_values[assembly_plan.value_slots[coo_cursor++]]+=value;
+        else EONSIM_PETSC(MatSetValue(j,row,col,value,ADD_VALUES));
+    };
+    const auto add_residual=[&](PetscInt row,double value) {
+        if(options.residual_coo) residual_values[residual_cursor++]=value;
+        else EONSIM_PETSC(VecSetValue(r,row,value,ADD_VALUES));
+    };
+    for(std::size_t i=0;i<f.domains.rcr_outlets.size();++i) {
+        const auto& port=reduced.outlets[i];
+        const auto pressure=x[port.local];
+        const bool owns=mesh.rank==mesh.ranks-1;
+        outlet_residual_entries(reduced,port,&full,pressure,owns?outlet_stages[i].flow(pressure):0.,add_residual);
+        if(j) outlet_jacobian_entries(reduced,port,&full,mesh_dt,pressure,1/outlet_stages[i].total_impedance,owns,add_entry);
+    }
+    if(!Elastic && mesh.rank==mesh.ranks-1) {
+        const double v=x[reduced.body_local];
+        const double rbody=rigid_residual({f.mass,f.damping,f.stiffness},reference_body,solid_dt,v,0,mesh_dt);
+        add_residual(reduced.body,rbody);
+        if(j) add_entry(reduced.body,reduced.body,f.mass/solid_dt+f.damping+mesh_dt*f.stiffness);
+    }
+#ifndef NDEBUG
+    if(coo_jacobian&&coo_cursor!=assembly_plan.coo_contributions) throw std::logic_error("FSI COO contribution count changed");
+    if(options.residual_coo&&residual_cursor!=assembly_plan.residual_entries) throw std::logic_error("FSI residual COO contribution count changed");
+#endif
+}
+
+template<bool Elastic>
+void FsiStepAssembly<Elastic>::prepare_action(const std::vector<double>& x) {
+    workspace.action_ready=false;
+    expand_into(x,workspace.action_state);
+    if(options.partial_assembly) for(std::size_t e=0;e<mesh.cells.size();++e) {
+        if(fluid_cell[e]) {
+            Tet4Ale::State<double> state{};
+            for(int a=0;a<4;++a) for(int c=0;c<Tet4Ale::components;++c)
+                state[Tet4Ale::dof(a,c)]=workspace.action_state[Layout::dof(mesh.cells[e].nodes[a],c)];
+            workspace.fluid_action_cache[workspace.fluid_cache_slot[e]]=fsi_prepare_action(data[e],state);
+            ++workspace.prepared_action_cells;
+        }
+        if(solid_cell[e]) {
+            Tet4Vector::State<double> state{},dn{};
+            for(int a=0;a<4;++a) for(int c=0;c<3;++c) {
+                const auto node=mesh.cells[e].nodes[a];
+                state[Tet4Vector::dof(a,c)]=workspace.action_state[Layout::dof(node,Layout::structure_offset+c)];
+                dn[Tet4Vector::dof(a,c)]=reference_d[Tet4Vector::dof(node,c)];
+            }
+            workspace.solid_action_cache[workspace.solid_cache_slot[e]]=solid_prepare_action(solid_geometry[e],
+                {f.young,f.poisson,f.solid_density,solid_dt,f.solid_law,mesh_dt},state,dn);
+            ++workspace.prepared_action_cells;
+        }
+    }
+    workspace.action_ready=true;
+}
+
+template<bool Elastic>
+void FsiStepAssembly<Elastic>::action_phase(const std::vector<double>& x,const std::vector<double>& direction,
+    Vec output,const std::vector<std::size_t>* cells,bool owned_phase) {
+    if(!workspace.action_ready) throw std::logic_error("FSI action requires a current frozen Newton state");
+    const auto expand_direction=[&](std::size_t i) {
+        const auto map=reduced.slot(i,mesh_dt);
+        workspace.action_direction[i]=map.local<0?0.:map.trial_weight*direction.at(map.local);
+        if(i%nc<3&&inlet_nodes[i/nc]) workspace.action_direction[i]=0.;
+    };
+    if(cells&&!owned_phase) for(const auto i:halo_slots) expand_direction(i);
+    else for(std::size_t i=0;i<workspace.action_direction.size();++i)
+        if(!owned_phase||reduced.local[i]<reduced.algebra.owned) expand_direction(i);
+    const auto count=cells?cells->size():mesh.cells.size();
+    const auto index=[&](std::size_t i){return cells?(*cells)[i]:i;};
+    const std::size_t width=options.action_simd?4:1;
+    for(std::size_t begin=0;begin<count;begin+=width) {
+        const auto batch_count=std::min(width,count-begin);
+        std::array<std::array<double,Layout::dofs>,4> responses{};
+        std::array<Tet4Ale::State<double>,4> fluid_directions{},fluid_responses{};
+        std::array<Tet4Vector::State<double>,4> solid_directions{},solid_responses{};
+        std::array<const FsiElementLinearization*,4> fluid_caches{};
+        std::array<const SolidElementLinearization*,4> solid_caches{};
+        std::array<std::size_t,4> fluid_items{},solid_items{};
+        std::size_t nf=0,ns=0;
+        for(std::size_t item=0;item<batch_count;++item) {
+            const auto e=index(begin+item);
+            if(fluid_cell[e]) {
+                fluid_items[nf]=item;
+                for(int a=0;a<4;++a) for(int c=0;c<Tet4Ale::components;++c)
+                    fluid_directions[nf][Tet4Ale::dof(a,c)]=workspace.action_direction[Layout::dof(mesh.cells[e].nodes[a],c)];
+                if(options.partial_assembly) fluid_caches[nf]=&workspace.fluid_action_cache[workspace.fluid_cache_slot[e]];
+                else {
+                    Tet4Ale::State<double> state{};
+                    for(int a=0;a<4;++a) for(int c=0;c<Tet4Ale::components;++c)
+                        state[Tet4Ale::dof(a,c)]=workspace.action_state[Layout::dof(mesh.cells[e].nodes[a],c)];
+                    fluid_responses[nf]=fsi_element_action(data[e],state,fluid_directions[nf]);
+                }
+                ++nf;
+            }
+            if(solid_cell[e]) {
+                solid_items[ns]=item;
+                for(int a=0;a<4;++a) for(int c=0;c<3;++c)
+                    solid_directions[ns][Tet4Vector::dof(a,c)]=workspace.action_direction[Layout::dof(mesh.cells[e].nodes[a],Layout::structure_offset+c)];
+                if(options.partial_assembly) solid_caches[ns]=&workspace.solid_action_cache[workspace.solid_cache_slot[e]];
+                else {
+                    Tet4Vector::State<double> state{},dn{};
+                    for(int a=0;a<4;++a) for(int c=0;c<3;++c) {
+                        const auto node=mesh.cells[e].nodes[a];
+                        state[Tet4Vector::dof(a,c)]=workspace.action_state[Layout::dof(node,Layout::structure_offset+c)];
+                        dn[Tet4Vector::dof(a,c)]=reference_d[Tet4Vector::dof(node,c)];
+                    }
+                    solid_responses[ns]=solid_element_action(solid_geometry[e],
+                        {f.young,f.poisson,f.solid_density,solid_dt,f.solid_law,mesh_dt},state,solid_directions[ns],dn);
+                }
+                ++ns;
+            }
+        }
+        if(options.partial_assembly) {
+            if(options.action_simd) {
+                if(nf) {fsi_element_action_batch(fluid_caches.data(),fluid_directions.data(),fluid_responses.data(),nf);++workspace.simd_action_batches;}
+                if(ns) {solid_element_action_batch(solid_caches.data(),solid_directions.data(),solid_responses.data(),ns);++workspace.simd_action_batches;}
+            } else {
+                for(std::size_t lane=0;lane<nf;++lane) fluid_responses[lane]=fsi_element_action(*fluid_caches[lane],fluid_directions[lane]);
+                for(std::size_t lane=0;lane<ns;++lane) solid_responses[lane]=solid_element_action(*solid_caches[lane],solid_directions[lane]);
+            }
+            workspace.cached_action_cells+=nf+ns;
+        }
+        for(std::size_t lane=0;lane<nf;++lane) {
+            const auto item=fluid_items[lane],e=index(begin+item);
+            const auto& cell=assembly_plan.cells[e];
+            for(int i=0;i<Tet4Ale::dofs;++i)
+                responses[item][cell.active.index(Tet4Ale::node(i),Tet4Ale::component(i))]+=fluid_responses[lane][i];
+        }
+        for(std::size_t lane=0;lane<ns;++lane) {
+            const auto item=solid_items[lane],e=index(begin+item);
+            const auto& cell=assembly_plan.cells[e];
+            if(!f.domains.wall_supports.empty()) for(std::size_t k=support_offsets[e];k<support_offsets[e+1];++k) {
+                const auto support=support_faces[k].face.action(solid_directions[lane],mesh_dt);
+                for(int i=0;i<Tet4Vector::dofs;++i) solid_responses[lane][i]+=support[i];
+            }
+            for(int i=0;i<Tet4Vector::dofs;++i)
+                responses[item][cell.active.index(Tet4Vector::node(i),Layout::structure_offset+Tet4Vector::component(i))]+=solid_responses[lane][i];
+        }
+        // Ordered PETSc insertion stays on the main thread, after all
+        // independent lane arithmetic. No shared nodal scatter in SIMD.
+        for(std::size_t item=0;item<batch_count;++item) {
+            const auto& cell=assembly_plan.cells[index(begin+item)];
+            EONSIM_PETSC(VecSetValues(output,cell.active.dofs(),assembly_plan.rows.data()+cell.offset,responses[item].data(),ADD_VALUES));
+        }
+    }
+    // Port scalars/current face geometry may depend on ghosts even if
+    // their adjacent volume cells are owned. Contribute exactly once.
+    if(owned_phase) return;
+    const auto add_action=[&](PetscInt row,PetscInt column,double value) {
+        if(row<0||column<0) return;
+        const auto local=workspace.action_local_columns.find(column);
+        if(local==workspace.action_local_columns.end()) throw std::logic_error("FSI action is missing a port ghost column");
+        EONSIM_PETSC(VecSetValue(output,row,value*direction.at(local->second),ADD_VALUES));
+    };
+    for(std::size_t i=0;i<f.domains.rcr_outlets.size();++i) {
+        const auto& port=reduced.outlets[i];
+        outlet_jacobian_entries(reduced,port,&workspace.action_state,mesh_dt,x[port.local],
+            1/outlet_stages[i].total_impedance,mesh.rank==mesh.ranks-1,add_action);
+    }
+    if(!Elastic&&mesh.rank==mesh.ranks-1)
+        add_action(reduced.body,reduced.body,f.mass/solid_dt+f.damping+mesh_dt*f.stiffness);
+}
+
+template struct FsiStepAssembly<false>;
+template struct FsiStepAssembly<true>;
+
+} // namespace eonsim::fsi_detail

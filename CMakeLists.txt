@@ -38,9 +38,15 @@ find_path(EONSIM_METIS_INCLUDE_DIR metis.h HINTS "${EONSIM_PETSC_ROOT}/${EONSIM_
 find_library(EONSIM_METIS_LIBRARY metis HINTS ${EONSIM_PETSC_LIBRARY_DIRS} "${EONSIM_PETSC_ROOT}/${EONSIM_PETSC_ARCH}/lib" REQUIRED)
 find_path(EONSIM_HDF5_INCLUDE_DIR hdf5.h HINTS "${EONSIM_PETSC_ROOT}/${EONSIM_PETSC_ARCH}/include" PATH_SUFFIXES hdf5/serial hdf5/openmpi REQUIRED)
 find_library(EONSIM_HDF5_LIBRARY hdf5 HINTS ${EONSIM_PETSC_LIBRARY_DIRS} "${EONSIM_PETSC_ROOT}/${EONSIM_PETSC_ARCH}/lib" PATH_SUFFIXES hdf5/serial hdf5/openmpi REQUIRED)
+add_library(EONSimMetis INTERFACE)
+target_include_directories(EONSimMetis INTERFACE "${EONSIM_METIS_INCLUDE_DIR}")
+target_link_libraries(EONSimMetis INTERFACE "${EONSIM_METIS_LIBRARY}")
+add_library(EONSimHDF5 INTERFACE)
+target_include_directories(EONSimHDF5 INTERFACE "${EONSIM_HDF5_INCLUDE_DIR}")
+target_link_libraries(EONSimHDF5 INTERFACE "${EONSIM_HDF5_LIBRARY}" MPI::MPI_CXX)
+# Retained for existing consumers; production modules declare each dependency.
 add_library(EONSimPartitionDeps INTERFACE)
-target_include_directories(EONSimPartitionDeps INTERFACE "${EONSIM_METIS_INCLUDE_DIR}" "${EONSIM_HDF5_INCLUDE_DIR}")
-target_link_libraries(EONSimPartitionDeps INTERFACE "${EONSIM_METIS_LIBRARY}" "${EONSIM_HDF5_LIBRARY}")
+target_link_libraries(EONSimPartitionDeps INTERFACE EONSimMetis EONSimHDF5)
 
 add_library(eonsim_build_options INTERFACE)
 target_compile_definitions(eonsim_build_options INTERFACE
@@ -49,22 +55,15 @@ target_compile_definitions(eonsim_build_options INTERFACE
     EONSIM_ELEMENT_SIMD=$<BOOL:${EONSIM_ENABLE_ELEMENT_SIMD}>
 )
 
-include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/EONSimSources.cmake")
-target_include_directories(eonsim_core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")
-target_link_libraries(eonsim_core
-    PUBLIC eonsim_build_options PETSc::PETSc MPI::MPI_CXX
-    PRIVATE EONSimBLAS::BLASLAPACK yaml-cpp::yaml-cpp EONSimPartitionDeps
-)
-
 if(EONSIM_ENABLE_OPENMP AND OpenMP_CXX_FOUND)
-    target_link_libraries(eonsim_core PUBLIC OpenMP::OpenMP_CXX)
+    target_link_libraries(eonsim_build_options INTERFACE OpenMP::OpenMP_CXX)
 endif()
+include(EONSimModules)
 
 add_executable(eonsim src/main.cpp)
 target_link_libraries(eonsim PRIVATE eonsim_core)
 
 if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
-    target_compile_options(eonsim_core PRIVATE -Wall -Wextra -Wpedantic)
     target_compile_options(eonsim PRIVATE -Wall -Wextra -Wpedantic)
 endif()
 

@@ -7,14 +7,6 @@
 
 namespace eonsim {
 
-void check_petsc(PetscErrorCode error, const char* operation)
-{
-    if (!error) return;
-    const char* message = nullptr;
-    (void)PetscErrorMessage(error, &message, nullptr);
-    throw std::runtime_error(std::string(operation) + ": " + (message ? message : "PETSc failure"));
-}
-
 LinearSystem::LinearSystem(MPI_Comm communicator, const AlgebraLayout& layout)
     : communicator_(communicator), layout_(layout)
 {

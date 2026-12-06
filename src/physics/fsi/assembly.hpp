@@ -1,0 +1,87 @@
+#pragma once
+#include "assembly_events.hpp"
+#include "assembly_plan.hpp"
+#include "boundary.hpp"
+#include "rcr_coupling.hpp"
+#include "eonsim/fsi_element.hpp"
+#include "eonsim/motion.hpp"
+#include <map>
+
+namespace eonsim::fsi_detail {
+enum class FsiBatchFailure { none,worker,insert,worker_fatal,insert_fatal };
+struct FsiExecutionOptions {
+    PetscBool finite_difference,coo,residual_coo,matrix_free,reduced_pc,partial_assembly,action_simd;
+    PetscInt threads;
+    FsiBatchFailure batch_failure;
+    std::string failure_name;
+};
+
+/// Scratch and frozen action data live for the complete nonlinear time session.
+/// Worker buffers are private; all PETSc insertion remains on the main thread.
+struct FsiAssemblyWorkspace {
+    static constexpr std::size_t batch_size=64;
+    std::vector<double> assembly_state,element_residual,element_tangent,action_state,action_direction;
+    std::map<PetscInt,PetscInt> action_local_columns;
+    std::vector<FsiElementLinearization> fluid_action_cache;
+    std::vector<SolidElementLinearization> solid_action_cache;
+    std::vector<std::size_t> fluid_cache_slot,solid_cache_slot;
+    std::vector<std::vector<double>> worker_residual,worker_tangent;
+    std::vector<double> batch_residual,batch_tangent;
+    FsiAssemblyEvents events;
+    const FsiAssemblyEvents unmeasured;
+    bool batch_failure_injected=false,batch_failure_reported=false;
+    int batch_failure_thread=-1,batch_failure_team=0;
+    std::size_t batch_failure_batch=0;
+    bool verify_worker_failure,verify_insert_failure;
+    unsigned long long prepared_action_cells=0,cached_action_cells=0,simd_action_batches=0;
+    bool action_ready=false;
+    FsiAssemblyWorkspace(MPI_Comm comm,const MeshPartition& mesh,const ReducedLayout& reduced,
+        const std::vector<bool>& fluid_cell,const std::vector<bool>& solid_cell,
+        const FsiAssemblyPlan& assembly_plan,const FsiExecutionOptions& options,bool assembly_report);
+    void inject_batch_failure(const FsiExecutionOptions& options,std::size_t begin);
+};
+
+/// A concrete borrowed view of one trial time stage. No history is committed by
+/// residual, tangent or exact-action evaluation. Callbacks must not outlive it.
+template<bool Elastic> struct FsiStepAssembly {
+    using Layout=CoupledLayout<Tet4Topology,Elastic>;
+    static constexpr int nc=Layout::components;
+    static constexpr std::size_t batch_size=FsiAssemblyWorkspace::batch_size;
+    const MeshPartition& mesh;
+    const ReducedLayout& reduced;
+    const FsiConfig& f;
+    const std::vector<bool>& fluid_cell;
+    const std::vector<bool>& solid_cell;
+    const std::vector<FsiElementData>& data;
+    const std::vector<Tet4Geometry>& solid_geometry;
+    const std::vector<std::size_t>& support_offsets;
+    const std::vector<CellWallSupport>& support_faces;
+    const FsiAssemblyPlan& assembly_plan;
+    FsiCouplingPattern cell_blocks;
+    const std::vector<std::size_t>& halo_slots;
+    const std::vector<Point>& inlet_values;
+    const std::vector<bool>& inlet_nodes;
+    const std::vector<double>& reference_d;
+    const std::vector<double>& reference_physical;
+    const RigidState& reference_body;
+    const std::vector<RcrStage>& outlet_stages;
+    double stage_inlet_scale,mesh_dt,solid_dt;
+    const FsiExecutionOptions& options;
+    NonlinearSystem& system;
+    FsiAssemblyWorkspace& workspace;
+
+    void expand_slot(const std::vector<double>& x,std::vector<double>& full,std::size_t i) const;
+    void expand_into(const std::vector<double>& x,std::vector<double>& full,bool owned_only=false) const;
+    std::vector<double> expand(const std::vector<double>& x) const;
+    void local_residual(std::size_t e,const std::vector<double>& full,bool tangent,
+        FsiCellComponents active,std::vector<double>& r,std::vector<double>& j,const FsiAssemblyEvents& log) const;
+    void assemble_phase(const std::vector<double>& x,Vec r,Mat j,
+        const std::vector<std::size_t>* cells,bool owned_phase);
+    void prepare_action(const std::vector<double>& x);
+    void action_phase(const std::vector<double>& x,const std::vector<double>& direction,
+        Vec output,const std::vector<std::size_t>* cells,bool owned_phase);
+};
+extern template struct FsiStepAssembly<false>;
+extern template struct FsiStepAssembly<true>;
+
+} // namespace eonsim::fsi_detail

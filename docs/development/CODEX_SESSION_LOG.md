@@ -1,5 +1,15 @@
 # EONSim Codex Session Log
 
+## 2026-12-06 · ARCH-02–ARCH-06 完整实现
+
+读取用户分享的阶段计划、仓库契约和 PR #94 的实际差异，从 ARCH-01 主线 `4d4fddd` 完成剩余职责拆分，并保留既有 `6dd3666`/`ee5ecea` 历史、兼容脚本和测试。没有改变公共头文件、物理公式、默认配置、容差、DoF 编号、checkpoint 布局或集合通信顺序。
+
+用仓库锁文件恢复 PETSc 3.23.7、GCC 15.3.0、Open MPI 5.0.8，分别编译基线与候选 Release。首次整合暴露私有 boundary 头缺 MPI 声明和局部验证程序对 physics 符号的真实依赖；修正 include 与链接目标后完成构建。独立审查发现 FEM 的 `check_petsc` 定义原在 algebra，将原函数体下移 runtime 消除反向链接；HDF5 target 正确传递 MPI 使用要求。五个仓库外消费程序编译、链接、运行通过，完整归档与模块归档合计均为同一组 67 个对象。
+
+本次已执行 23 项定向 CTest，全部通过，包括失败传播、nonlinear acceptance、adaptive PC、matrix-free、MG、FSI COO、RCR、时间重试、HDF5 与 checkpoint。脚本迁移首轮 65 项 Python 和 CI 选择/证据 34 项通过。4 步 generalized-alpha 弹性壁+RCR 同分区对照中，837 个字段标量与 4×40 列历史零差；第 2 步 checkpoint 的双向跨版本恢复零差，12 个 dataset 的布局与值相同。详见[结构化证据](ARCH_02_06_VALIDATION.json)。没有运行 Debug、旧 PETSc、全量测试或性能实验。
+
+补齐源码移动的 CI 映射，逐个继承原文件的测试集合；保留旧 PR 被替代文件路径的增量分类。四份研发记录与架构契约一起更新。知识沉淀选择 development-log 模板，记录生命周期与编译依赖应分别验收的经验，文章保持在 [drafts](../../website/drafts/solver-modules-and-state-lifetimes.md)，待人工审阅。
+
 ## ARCH-02–06 · bounded refactor · 2026-12-04
 
 Static refactoring from #93 main 4d4fddd; implementation 6dd3666. Checked moved method bodies, COO assembly constructor, inherited CI rules and relocated benchmark bodies. Local clone blocked by DNS; no compiler, CTest or server run in this session. GitHub CI pending. [Scope and validation](../architecture/ARCH_02_06_REFACTOR.md).

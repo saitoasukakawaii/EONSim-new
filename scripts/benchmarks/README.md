@@ -1,14 +1,14 @@
-# Opt-in performance benchmarks
+# Compatibility benchmark entrypoints
 
-The independent drivers here are not linked into EONSim and are not run by routine builds. Historical `scripts/benchmark_*.py` entry points for the three moved drivers remain compatible, including imports. Example:
+The three first-stage modular benchmark paths remain valid CLI and import
+aliases. Their only implementations now live under
+[`benchmarks/solvers/`](../../benchmarks/solvers/).
 
-```sh
-python scripts/benchmarks/benchmark_nonlinear_setup.py --help
-python scripts/benchmark_nonlinear_setup.py --help
-```
+- `benchmark_foundations.py`
+- `benchmark_nonlinear_setup.py`
+- `benchmark_pc_recipes.py`
 
-- `benchmark_nonlinear_setup.py`: report overhead and fixed transient solver setup.
-- `benchmark_pc_recipes.py`: direct/physics/quantity/hybrid fixed-problem comparison.
-- `benchmark_foundations.py`: baseline serial/parallel measurements.
-
-Other benchmark and profiling scripts remain at their historical paths for now, especially drivers whose source hash is part of archived evidence. Do not treat historical speedup or experimental options as a production default. Qualification requires the actual source, binary, numerical gates, matched resources and measurements.
+The aliases preserve the historical top-level modules, including function
+identity and monkeypatched module globals. See the complete
+[entrypoint manifest](../../research/entrypoints.json) and
+[benchmark layout](../../benchmarks/README.md).

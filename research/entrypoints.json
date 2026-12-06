@@ -1,0 +1,295 @@
+{
+  "schema_version": 1,
+  "scope": "Script ownership and source provenance; this manifest does not enable or disable solver options.",
+  "production_sources": [
+    "src/",
+    "include/eonsim/"
+  ],
+  "validation_sources": [
+    "tests/"
+  ],
+  "automation_sources": [
+    "scripts/cloud/"
+  ],
+  "algorithm_boundaries": {
+    "production_default": {
+      "meaning": "Existing runtime defaults and case settings remain owned by production C++; a driver location does not change them.",
+      "evidence": [
+        "docs/development/CURRENT_STATUS.md",
+        "docs/architecture/L1_LAYERS_AND_DEPENDENCIES.md"
+      ]
+    },
+    "validated_optional": {
+      "meaning": "Explicit solver choices with existing, case-specific validation, including block PC, adaptive PC, RCR port PC, matrix-free and monolithic multigrid. Only documented compatible combinations and measured domains carry that evidence; optional does not mean default or universal qualification.",
+      "evidence": [
+        "docs/development/CURRENT_STATUS.md",
+        "docs/development/FSI_BLOCK_PRECONDITIONER.md",
+        "docs/development/RCR_PORT_PRECONDITIONER.md",
+        "docs/development/FSI_MONOLITHIC_MULTIGRID.md",
+        "docs/development/FSI_SADDLE_POINT_MULTIGRID.md"
+      ]
+    },
+    "experimental": {
+      "meaning": "Study orchestration, parameter sweeps and combinations outside an existing qualification remain research. Successful execution alone does not promote a solver setting or establish convergence, mesh independence or a speedup.",
+      "evidence": [
+        "docs/development/CURRENT_STATUS.md",
+        "docs/development/FSI_SCALABLE_10.md"
+      ]
+    },
+    "performance_evidence": {
+      "meaning": "Benchmark timings retain their original physical and true-residual gates, pinned source identity, resource scope and case-specific acceptance. No result here establishes general superiority over another solver or multi-node scalability.",
+      "evidence": [
+        "docs/development/BUILD_AND_VALIDATION.md",
+        "docs/development/FSI_SCALABLE_10.md"
+      ]
+    }
+  },
+  "compatibility": {
+    "legacy_cli": "All relocated scripts retain scripts/ forwarding entrypoints with unchanged argv and exception/exit propagation.",
+    "legacy_imports": "Forwarders execute canonical code in the importing module namespace, preserving function globals and monkeypatching. __name__ is preserved; __file__ names the canonical source.",
+    "provenance": "New artifacts hash canonical implementation sources, never forwarding stubs. Existing artifact receipts are not rewritten; existing source-identity checks still reject changed code on resume."
+  },
+  "relocations": [
+    {
+      "legacy": "scripts/benchmark_fluid_coo.py",
+      "canonical": "benchmarks/kernels/benchmark_fluid_coo.py",
+      "role": "performance_benchmark",
+      "purpose": "Paired fixed-topology fluid Jacobian assembly benchmark; no assumed speedup."
+    },
+    {
+      "legacy": "scripts/benchmark_fluid_element_report.py",
+      "canonical": "benchmarks/kernels/benchmark_fluid_element_report.py",
+      "role": "performance_benchmark",
+      "purpose": "Paired opt-in fluid element timing study; solver_report enabled in both modes."
+    },
+    {
+      "legacy": "scripts/benchmark_foundations.py",
+      "canonical": "benchmarks/solvers/benchmark_foundations.py",
+      "role": "performance_benchmark",
+      "purpose": "Reproducible B5 accuracy and CPU measurements; output JSON, logs and Markdown."
+    },
+    {
+      "legacy": "scripts/benchmark_fsi.py",
+      "canonical": "benchmarks/solvers/benchmark_fsi.py",
+      "role": "performance_benchmark",
+      "purpose": "Record modest CPU FSI baselines; intentionally not a scalability claim."
+    },
+    {
+      "legacy": "scripts/benchmark_fsi_assembly.py",
+      "canonical": "benchmarks/kernels/benchmark_fsi_assembly.py",
+      "role": "performance_benchmark",
+      "purpose": "Paired FSI assembly measurements with pinned binaries and physical output checks."
+    },
+    {
+      "legacy": "scripts/benchmark_fsi_block_scaling.py",
+      "canonical": "benchmarks/scaling/benchmark_fsi_block_scaling.py",
+      "role": "performance_benchmark",
+      "purpose": "Bounded coupled FSI mesh-refinement study with unchanged physical gates."
+    },
+    {
+      "legacy": "scripts/benchmark_nonlinear_setup.py",
+      "canonical": "benchmarks/solvers/benchmark_nonlinear_setup.py",
+      "role": "performance_benchmark",
+      "purpose": "Measure fixed transient solves; never infer SNES lifetime cost from nested timers."
+    },
+    {
+      "legacy": "scripts/benchmark_pc_recipes.py",
+      "canonical": "benchmarks/solvers/benchmark_pc_recipes.py",
+      "role": "performance_benchmark",
+      "purpose": "Small fixed-problem comparison of direct/physics/quantity/hybrid (not scaling)."
+    },
+    {
+      "legacy": "scripts/profile_multistep_setup.py",
+      "canonical": "benchmarks/solvers/profile_multistep_setup.py",
+      "role": "performance_profile",
+      "purpose": "SOLVER-02: fixed fluid/elastic FSI, solver_report only, first/later step statistics."
+    },
+    {
+      "legacy": "scripts/profile_schur_mesh.py",
+      "canonical": "benchmarks/solvers/profile_schur_mesh.py",
+      "role": "performance_profile",
+      "purpose": "Bounded SOLVER-04 study: steady flow, 3 meshes, 1/2 ranks, direct reference."
+    },
+    {
+      "legacy": "scripts/study_fsi_checkpoint_replay.py",
+      "canonical": "research/experiments/study_fsi_checkpoint_replay.py",
+      "role": "research_experiment",
+      "purpose": "Replay a stored complete cycle to verify field compatibility across builds."
+    },
+    {
+      "legacy": "scripts/study_fsi_flow.py",
+      "canonical": "research/experiments/study_fsi_flow.py",
+      "role": "research_experiment",
+      "purpose": "Bounded FSI-NEXT-02 temporal, spatial and multi-cycle mass study (not default CTest)."
+    },
+    {
+      "legacy": "scripts/study_fsi_next.py",
+      "canonical": "research/experiments/study_fsi_next.py",
+      "role": "research_experiment",
+      "purpose": "Bounded FSI accuracy and paired Release solver experiments; no speedup promise."
+    },
+    {
+      "legacy": "scripts/study_fsi_periodic.py",
+      "canonical": "research/experiments/study_fsi_periodic.py",
+      "role": "research_experiment",
+      "purpose": "Bounded full-field periodic study with physical checkpoint continuation."
+    },
+    {
+      "legacy": "scripts/study_fsi_phase_sampling.py",
+      "canonical": "research/experiments/study_fsi_phase_sampling.py",
+      "role": "research_experiment",
+      "purpose": "Check a 20-phase waveform against actual 100-phase solver output."
+    },
+    {
+      "legacy": "scripts/study_fsi_time_accuracy.py",
+      "canonical": "research/experiments/study_fsi_time_accuracy.py",
+      "role": "research_experiment",
+      "purpose": "Three-scheme temporal order on a complete driven cycle, fixed spatial operator."
+    },
+    {
+      "legacy": "scripts/study_fsi_transient_tail.py",
+      "canonical": "research/experiments/study_fsi_transient_tail.py",
+      "role": "research_experiment",
+      "purpose": "Extend a converged periodic state to estimate its remaining transient."
+    },
+    {
+      "legacy": "scripts/study_hydrostatic_fsi.py",
+      "canonical": "research/experiments/study_hydrostatic_fsi.py",
+      "role": "research_experiment",
+      "purpose": "Monolithic ALE/elastic equilibrium under a common pressure at both fluid ends."
+    },
+    {
+      "legacy": "scripts/study_lame_wall.py",
+      "canonical": "research/experiments/study_lame_wall.py",
+      "role": "research_experiment",
+      "purpose": "Small-strain Lam\u00e9 pressure\u2013area response of a plane-strain quarter annulus."
+    },
+    {
+      "legacy": "scripts/study_rigid_tube.py",
+      "canonical": "research/experiments/study_rigid_tube.py",
+      "role": "research_experiment",
+      "purpose": "Steady rigid-pipe qualification; no transient or elastic-wall claim."
+    },
+    {
+      "legacy": "scripts/study_rigid_tube_seed.py",
+      "canonical": "research/experiments/study_rigid_tube_seed.py",
+      "role": "research_experiment",
+      "purpose": "Compare circular-tube seed meshes without tuning equations or tolerances."
+    },
+    {
+      "legacy": "scripts/study_womersley.py",
+      "canonical": "research/experiments/study_womersley.py",
+      "role": "research_experiment",
+      "purpose": "Pressure-driven Womersley flow on a rigid polygonal tube, in synthetic SI units."
+    }
+  ],
+  "retained_scripts": [
+    {
+      "path": "scripts/analyze_fsi_error_budget.py",
+      "role": "analysis",
+      "purpose": "Audit the complete three-mesh periodic study against its error budget."
+    },
+    {
+      "path": "scripts/analyze_fsi_space.py",
+      "role": "analysis",
+      "purpose": "Compare complete periodic cycles on nested structured reference meshes."
+    },
+    {
+      "path": "scripts/archive_fsi_periodic.py",
+      "role": "archive",
+      "purpose": "Archive a complete-cycle restart and its accepted history, including partial studies."
+    },
+    {
+      "path": "scripts/audit_hydrostatic_mass.py",
+      "role": "validation_audit",
+      "purpose": "Boundary flux, ALE volume and bore-area history from coupled pressure-step VTUs."
+    },
+    {
+      "path": "scripts/audit_rigid_tube_fields.py",
+      "role": "validation_audit",
+      "purpose": "Audit pressure and elementwise incompressibility in existing Tet4 tube fields."
+    },
+    {
+      "path": "scripts/audit_womersley_fields.py",
+      "role": "validation_audit",
+      "purpose": "Compare a Womersley VTU endpoint with the circular velocity and pressure fields."
+    },
+    {
+      "path": "scripts/compare_svfsi_wall.py",
+      "role": "external_comparison",
+      "purpose": "Compare relaxed EONSim and svFSI ALE/linear-elastic quarter tubes on the same cells."
+    },
+    {
+      "path": "scripts/compare_svfsi_womersley.py",
+      "role": "external_comparison",
+      "purpose": "Export the EONSim rigid tube for svFSI 2022.09.26 on the same tetrahedra."
+    },
+    {
+      "path": "scripts/compare_svfsi_womersley_fields.py",
+      "role": "external_comparison",
+      "purpose": "Audit final EONSim/svFSI P1 fields on matched cells. Reading svFSI output requires VTK."
+    },
+    {
+      "path": "scripts/compare_womersley_runs.py",
+      "role": "external_comparison",
+      "purpose": "Compare temporal resolution or MPI decompositions of the same rigid tube."
+    },
+    {
+      "path": "scripts/fsi_cycle_metrics.py",
+      "role": "shared_metrics",
+      "purpose": "Phase-aligned scalar diagnostics; never a full-field convergence certificate."
+    },
+    {
+      "path": "scripts/fsi_field_cycles.py",
+      "role": "shared_metrics",
+      "purpose": "Offline reference-volume lumped field norms for conforming Tet4 FSI outputs."
+    },
+    {
+      "path": "scripts/fsi_space_metrics.py",
+      "role": "shared_metrics",
+      "purpose": "Cross-mesh P1 interpolation for the structured reference channel generator."
+    },
+    {
+      "path": "scripts/split_fsi_archive.py",
+      "role": "archive",
+      "purpose": "Lossless transport chunks for large numerical evidence archives."
+    },
+    {
+      "path": "scripts/svfsi_history.py",
+      "role": "external_format_adapter",
+      "purpose": "Validate complete per-equation iteration histories from svFSI 2022.09.26."
+    },
+    {
+      "path": "scripts/svfsi_mesh.py",
+      "role": "external_format_adapter",
+      "purpose": "Write a tagged Gmsh Tet4 domain and outward boundary triangles for svFSI."
+    },
+    {
+      "path": "scripts/verify_hdf5_outputs.py",
+      "role": "validation_audit",
+      "purpose": "Independently compare an ASCII VTU result with shared HDF5/XDMF output."
+    },
+    {
+      "path": "scripts/verify_newton_scaling.py",
+      "role": "validation_audit",
+      "purpose": "Exact-arithmetic checks for the proposed scaling contract, not a PETSc test."
+    }
+  ],
+  "additional_aliases": [
+    {
+      "legacy": "scripts/benchmarks/benchmark_nonlinear_setup.py",
+      "canonical": "benchmarks/solvers/benchmark_nonlinear_setup.py",
+      "role": "compatibility_alias"
+    },
+    {
+      "legacy": "scripts/benchmarks/benchmark_pc_recipes.py",
+      "canonical": "benchmarks/solvers/benchmark_pc_recipes.py",
+      "role": "compatibility_alias"
+    },
+    {
+      "legacy": "scripts/benchmarks/benchmark_foundations.py",
+      "canonical": "benchmarks/solvers/benchmark_foundations.py",
+      "role": "compatibility_alias"
+    }
+  ]
+}
