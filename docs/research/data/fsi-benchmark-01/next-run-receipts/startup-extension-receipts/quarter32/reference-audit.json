@@ -1,0 +1,1837 @@
+{
+  "mesh_commit": "c38514ff7d7128583ec530971080dd0fac8026bf",
+  "status": "PASS",
+  "checked_native_snapshots": 32,
+  "fields": [
+    {
+      "step": 1,
+      "time_from_input_dt": 2.5e-05,
+      "sha256": "222348c1b11765d36c30d630982987381a282b203de00d0a468335c600c1bc16",
+      "original_cell_order": false,
+      "fluid_velocity_max": 13.453255380842235,
+      "fluid_pressure_range": [
+        -2.82841440884299e-07,
+        79192.06822039618
+      ],
+      "solid_velocity_max": 7.6854904381259725,
+      "solid_displacement_max": 9.807006027816998e-05,
+      "ale_displacement_max": 9.807006027816998e-05,
+      "lumen_jacobian_min": 0.9998956651749905,
+      "wall_jacobian_min": 0.9990623279962946,
+      "interface_velocity_gap_max": 0.0,
+      "interior_interface_mesh_wall_gap_max": 0.0,
+      "lumen_volume": 31.375962965444213,
+      "fluid_absolute_outward_flux": {
+        "lumen_inlet": -9.649958097792164,
+        "lumen_outlet": 1.3985635364441255e-09,
+        "lumen_wall": 9.649357008171846
+      },
+      "fluid_net_absolute_outward_flux": -0.0006010882217543708,
+      "interface_integrated_cauchy_traction_fluid_outward": [
+        20.3210984203534,
+        141.38049129606688,
+        29.000070426044083
+      ],
+      "interface_integrated_piola_traction_wall_outward": [
+        -130.49752574939274,
+        33.7600394847417,
+        2090.4059652947444
+      ],
+      "interface_recovered_traction_resultant_sum": [
+        -110.17642732903934,
+        175.14053078080858,
+        2119.4060357207886
+      ],
+      "partition_ids": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31,
+        32
+      ],
+      "cells_per_partition_range": [
+        6164,
+        10496
+      ],
+      "inlet": {
+        "interface_mesh_wall_gap_max": 0.0,
+        "ale_displacement_max": 9.807006027816998e-05,
+        "ale_noninterface_nodes": 349,
+        "ale_noninterface_displacement_max": 0.0,
+        "wall_axial_displacement_max": 0.0,
+        "wall_transverse_displacement_max": 9.807006027816998e-05
+      },
+      "outlet": {
+        "interface_mesh_wall_gap_max": 0.0,
+        "ale_displacement_max": 2.6314123587530975e-16,
+        "ale_noninterface_nodes": 349,
+        "ale_noninterface_displacement_max": 0.0,
+        "wall_axial_displacement_max": 0.0,
+        "wall_transverse_displacement_max": 2.6314123587530975e-16
+      }
+    },
+    {
+      "step": 2,
+      "time_from_input_dt": 5e-05,
+      "sha256": "70ae02cb0f5f74683149450ab21aeb72783e4519f2436c8917013fa9e4961c3e",
+      "original_cell_order": false,
+      "fluid_velocity_max": 22.88974650743953,
+      "fluid_pressure_range": [
+        -4.4119311943277537e-07,
+        38105.485612548735
+      ],
+      "solid_velocity_max": 10.63336952384274,
+      "solid_displacement_max": 0.00032231444886314845,
+      "ale_displacement_max": 0.00032231444886314845,
+      "lumen_jacobian_min": 0.9996656949201351,
+      "wall_jacobian_min": 0.9976014476441805,
+      "interface_velocity_gap_max": 0.0,
+      "interior_interface_mesh_wall_gap_max": 0.0,
+      "lumen_volume": 31.37632794678703,
+      "fluid_absolute_outward_flux": {
+        "lumen_inlet": -19.643902469055412,
+        "lumen_outlet": 5.653371930158268e-09,
+        "lumen_wall": 19.64313601248332
+      },
+      "fluid_net_absolute_outward_flux": -0.0007664509187189154,
+      "interface_integrated_cauchy_traction_fluid_outward": [
+        -3.6143169822426287,
+        -15.594778522005095,
+        -6.560483445176066
+      ],
+      "interface_integrated_piola_traction_wall_outward": [
+        -316.00826160138695,
+        166.3701494517308,
+        6840.827115550994
+      ],
+      "interface_recovered_traction_resultant_sum": [
+        -319.6225785836296,
+        150.7753709297257,
+        6834.266632105818
+      ],
+      "inlet": {
+        "interface_mesh_wall_gap_max": 0.0,
+        "ale_displacement_max": 0.00032231444886314845,
+        "ale_noninterface_nodes": 349,
+        "ale_noninterface_displacement_max": 0.0,
+        "wall_axial_displacement_max": 0.0,
+        "wall_transverse_displacement_max": 0.00032231444886314845
+      },
+      "outlet": {
+        "interface_mesh_wall_gap_max": 0.0,
+        "ale_displacement_max": 2.2013156010339032e-15,
+        "ale_noninterface_nodes": 349,
+        "ale_noninterface_displacement_max": 0.0,
+        "wall_axial_displacement_max": 0.0,
+        "wall_transverse_displacement_max": 2.2013156010339032e-15
+      }
+    },
+    {
+      "step": 3,
+      "time_from_input_dt": 7.5e-05,
+      "sha256": "1675399766bc17af565af1ed5ec1c2e1284478b290f0bdcbc88b18027e28a2ee",
+      "original_cell_order": false,
+      "fluid_velocity_max": 25.625455913052225,
+      "fluid_pressure_range": [
+        -8.855769544097682e-07,
+        56986.59979762393
+      ],
+      "solid_velocity_max": 10.441777074110261,
+      "solid_displacement_max": 0.0005660465520726659,
+      "ale_displacement_max": 0.0005660465520726659,
+      "lumen_jacobian_min": 0.9993959029153684,
+      "wall_jacobian_min": 0.9972540943254103,
+      "interface_velocity_gap_max": 0.0,
+      "interior_interface_mesh_wall_gap_max": 0.0,
+      "lumen_volume": 31.376902392250443,
+      "fluid_absolute_outward_flux": {
+        "lumen_inlet": -26.334992079231878,
+        "lumen_outlet": 1.5572057703514018e-08,
+        "lumen_wall": 26.334937850209894
+      },
+      "fluid_net_absolute_outward_flux": -5.4213449926338934e-05,
+      "interface_integrated_cauchy_traction_fluid_outward": [
+        14.642342938965422,
+        -26.09792295195263,
+        -37.1599727672049
+      ],
+      "interface_integrated_piola_traction_wall_outward": [
+        -334.32036325436076,
+        327.5436092197899,
+        11829.83801500888
+      ],
+      "interface_recovered_traction_resultant_sum": [
+        -319.6780203153953,
+        301.4456862678373,
+        11792.678042241674
+      ],
+      "inlet": {
+        "interface_mesh_wall_gap_max": 0.0,
+        "ale_displacement_max": 0.0005660465520726659,
+        "ale_noninterface_nodes": 349,
+        "ale_noninterface_displacement_max": 0.0,
+        "wall_axial_displacement_max": 0.0,
+        "wall_transverse_displacement_max": 0.0005660465520726659
+      },
+      "outlet": {
+        "interface_mesh_wall_gap_max": 0.0,
+        "ale_displacement_max": 9.081347629174662e-15,
+        "ale_noninterface_nodes": 349,
+        "ale_noninterface_displacement_max": 0.0,
+        "wall_axial_displacement_max": 0.0,
+        "wall_transverse_displacement_max": 9.081347629174662e-15
+      }
+    },
+    {
+      "step": 4,
+      "time_from_input_dt": 0.0001,
+      "sha256": "44ffe82ba76aac82d03f10ad3070e197660c5e90dd2b6b2ab003f44954b40027",
+      "original_cell_order": false,
+      "fluid_velocity_max": 27.97477151462886,
+      "fluid_pressure_range": [
+        -1.3319204916362433e-06,
+        47245.74164735583
+      ],
+      "solid_velocity_max": 14.029626288067066,
+      "solid_displacement_max": 0.0007921315884051658,
+      "ale_displacement_max": 0.0007921315884051658,
+      "lumen_jacobian_min": 0.9991152922684824,
+      "wall_jacobian_min": 0.9975273370186796,
+      "interface_velocity_gap_max": 0.0,
+      "interior_interface_mesh_wall_gap_max": 0.0,
+      "lumen_volume": 31.377634340025207,
+      "fluid_absolute_outward_flux": {
+        "lumen_inlet": -32.227030375754296,
+        "lumen_outlet": 3.522763522510437e-08,
+        "lumen_wall": 32.2266314899396
+      },
+      "fluid_net_absolute_outward_flux": -0.0003988505870616004,
+      "interface_integrated_cauchy_traction_fluid_outward": [
+        25.949964768611704,
+        -162.99835228059763,
+        -76.84818530732485
+      ],
+      "interface_integrated_piola_traction_wall_outward": [
+        -223.35575031851985,
+        374.15823097150167,
+        15845.360562191785
+      ],
+      "interface_recovered_traction_resultant_sum": [
+        -197.40578554990816,
+        211.15987869090404,
+        15768.51237688446
+      ],
+      "inlet": {
+        "interface_mesh_wall_gap_max": 0.0,
+        "ale_displacement_max": 0.0007921315884051658,
+        "ale_noninterface_nodes": 349,
+        "ale_noninterface_displacement_max": 0.0,
+        "wall_axial_displacement_max": 0.0,
+        "wall_transverse_displacement_max": 0.0007921315884051658
+      },
+      "outlet": {
+        "interface_mesh_wall_gap_max": 0.0,
+        "ale_displacement_max": 2.6821789871366948e-14,
+        "ale_noninterface_nodes": 349,
+        "ale_noninterface_displacement_max": 0.0,
+        "wall_axial_displacement_max": 0.0,
+        "wall_transverse_displacement_max": 2.6821789871366948e-14
+      }
+    },
+    {
+      "step": 5,
+      "time_from_input_dt": 0.000125,
+      "sha256": "0252c535dedd0d06bdeed981a5f165466ceafc4f9b16dbe10cf913e488d7e029",
+      "original_cell_order": false,
+      "fluid_velocity_max": 32.209211047402555,
+      "fluid_pressure_range": [
+        -1.981005797449469e-06,
+        52198.573202097774
+      ],
+      "solid_velocity_max": 17.424825161350878,
+      "solid_displacement_max": 0.001069537068230158,
+      "ale_displacement_max": 0.001069537068230158,
+      "lumen_jacobian_min": 0.998740689154443,
+      "wall_jacobian_min": 0.9981920536394606,
+      "interface_velocity_gap_max": 0.0,
+      "interior_interface_mesh_wall_gap_max": 0.0,
+      "lumen_volume": 31.378520321231424,
+      "fluid_absolute_outward_flux": {
+        "lumen_inlet": -38.63892972070055,
+        "lumen_outlet": 6.914143435125732e-08,
+        "lumen_wall": 38.63819483277767
+      },
+      "fluid_net_absolute_outward_flux": -0.0007348187814471041,
+      "interface_integrated_cauchy_traction_fluid_outward": [
+        19.00062351537517,
+        -119.7535556467608,
+        -97.97500994343332
+      ],
+      "interface_integrated_piola_traction_wall_outward": [
+        -114.83343229016667,
+        325.3584955941696,
+        18758.818492077462
+      ],
+      "interface_recovered_traction_resultant_sum": [
+        -95.8328087747915,
+        205.6049399474088,
+        18660.843482134027
+      ],
+      "inlet": {
+        "interface_mesh_wall_gap_max": 0.0,
+        "ale_displacement_max": 0.001069537068230158,
+        "ale_noninterface_nodes": 349,
+        "ale_noninterface_displacement_max": 0.0,
+        "wall_axial_displacement_max": 0.0,
+        "wall_transverse_displacement_max": 0.001069537068230158
+      },
+      "outlet": {
+        "interface_mesh_wall_gap_max": 0.0,
+        "ale_displacement_max": 6.576765812628162e-14,
+        "ale_noninterface_nodes": 349,
+        "ale_noninterface_displacement_max": 0.0,
+        "wall_axial_displacement_max": 0.0,
+        "wall_transverse_displacement_max": 6.576765812628162e-14
+      }
+    },
+    {
+      "step": 6,
+      "time_from_input_dt": 0.00015,
+      "sha256": "5079cf65f5fd00258dfe604ba7f1d84caaeda5b317f910d78914bd6be325ec10",
+      "original_cell_order": false,
+      "fluid_velocity_max": 39.13774516402292,
+      "fluid_pressure_range": [
+        -2.880564445707628e-06,
+        50065.89658272039
+      ],
+      "solid_velocity_max": 18.17116752819637,
+      "solid_displacement_max": 0.001416286736645654,
+      "ale_displacement_max": 0.001416286736645654,
+      "lumen_jacobian_min": 0.998190829226446,
+      "wall_jacobian_min": 0.9989438294207983,
+      "interface_velocity_gap_max": 0.0,
+      "interior_interface_mesh_wall_gap_max": 0.0,
+      "lumen_volume": 31.379588130486653,
+      "fluid_absolute_outward_flux": {
+        "lumen_inlet": -46.75919614407324,
+        "lumen_outlet": 1.2063130264115042e-07,
+        "lumen_wall": 46.75746382108323
+      },
+      "fluid_net_absolute_outward_flux": -0.0017322023587130477,
+      "interface_integrated_cauchy_traction_fluid_outward": [
+        10.398722962861072,
+        -56.6367192341003,
+        -89.15190503272697
+      ],
+      "interface_integrated_piola_traction_wall_outward": [
+        -87.56381570324822,
+        281.27510132193447,
+        19818.308614862257
+      ],
+      "interface_recovered_traction_resultant_sum": [
+        -77.16509274038715,
+        224.63838208783417,
+        19729.15670982953
+      ],
+      "inlet": {
+        "interface_mesh_wall_gap_max": 0.0,
+        "ale_displacement_max": 0.001416286736645654,
+        "ale_noninterface_nodes": 349,
+        "ale_noninterface_displacement_max": 0.0,
+        "wall_axial_displacement_max": 0.0,
+        "wall_transverse_displacement_max": 0.001416286736645654
+      },
+      "outlet": {
+        "interface_mesh_wall_gap_max": 0.0,
+        "ale_displacement_max": 1.491421204689955e-13,
+        "ale_noninterface_nodes": 349,
+        "ale_noninterface_displacement_max": 0.0,
+        "wall_axial_displacement_max": 0.0,
+        "wall_transverse_displacement_max": 1.491421204689955e-13
+      }
+    },
+    {
+      "step": 7,
+      "time_from_input_dt": 0.000175,
+      "sha256": "8617f71c5580f77a295b3573d9aa67c110f4d8241599ba12c8224bd246d647b8",
+      "original_cell_order": false,
+      "fluid_velocity_max": 47.98007296940616,
+      "fluid_pressure_range": [
+        -806.1638994913026,
+        51446.6825991023
+      ],
+      "solid_velocity_max": 20.46833319408979,
+      "solid_displacement_max": 0.0018471544391103116,
+      "ale_displacement_max": 0.0018471544391103116,
+      "lumen_jacobian_min": 0.997460119987007,
+      "wall_jacobian_min": 0.9990956987250129,
+      "interface_velocity_gap_max": 0.0,
+      "interior_interface_mesh_wall_gap_max": 0.0,
+      "lumen_volume": 31.380879862725703,
+      "fluid_absolute_outward_flux": {
+        "lumen_inlet": -56.56246294268688,
+        "lumen_outlet": 1.8957808595730687e-07,
+        "lumen_wall": 56.56008946178386
+      },
+      "fluid_net_absolute_outward_flux": -0.002373291324931409,
+      "interface_integrated_cauchy_traction_fluid_outward": [
+        47.57055284111565,
+        50.11210024882627,
+        -60.07735840353059
+      ],
+      "interface_integrated_piola_traction_wall_outward": [
+        -151.27967969334617,
+        241.0964834623391,
+        18203.3907067038
+      ],
+      "interface_recovered_traction_resultant_sum": [
+        -103.70912685223053,
+        291.2085837111654,
+        18143.31334830027
+      ],
+      "inlet": {
+        "interface_mesh_wall_gap_max": 0.0,
+        "ale_displacement_max": 0.0018471544391103116,
+        "ale_noninterface_nodes": 349,
+        "ale_noninterface_displacement_max": 0.0,
+        "wall_axial_displacement_max": 0.0,
+        "wall_transverse_displacement_max": 0.0018471544391103116
+      },
+      "outlet": {
+        "interface_mesh_wall_gap_max": 0.0,
+        "ale_displacement_max": 3.034776922143627e-13,
+        "ale_noninterface_nodes": 349,
+        "ale_noninterface_displacement_max": 0.0,
+        "wall_axial_displacement_max": 0.0,
+        "wall_transverse_displacement_max": 3.034776922143627e-13
+      }
+    },
+    {
+      "step": 8,
+      "time_from_input_dt": 0.0002,
+      "sha256": "7155e6193b9364d3c5b244b3c2bd7923618bc852089520bdf6b1b55d3d578c9b",
+      "original_cell_order": false,
+      "fluid_velocity_max": 55.685185754202365,
+      "fluid_pressure_range": [
+        -3457.4500407581445,
+        50737.13085377156
+      ],
+      "solid_velocity_max": 22.779824534106755,
+      "solid_displacement_max": 0.002366597892437184,
+      "ale_displacement_max": 0.002366597892437184,
+      "lumen_jacobian_min": 0.9966426558508776,
+      "wall_jacobian_min": 0.9983840886229612,
+      "interface_velocity_gap_max": 0.0,
+      "interior_interface_mesh_wall_gap_max": 0.0,
+      "lumen_volume": 31.382416546983332,
+      "fluid_absolute_outward_flux": {
+        "lumen_inlet": -66.38664070487287,
+        "lumen_outlet": 2.707832200305655e-07,
+        "lumen_wall": 66.38518260529632
+      },
+      "fluid_net_absolute_outward_flux": -0.0014578287933327098,
+      "interface_integrated_cauchy_traction_fluid_outward": [
+        47.61520406258895,
+        126.16552359611778,
+        -74.19035845790543
+      ],
+      "interface_integrated_piola_traction_wall_outward": [
+        -180.90408894101034,
+        184.1718091606365,
+        14674.11732906056
+      ],
+      "interface_recovered_traction_resultant_sum": [
+        -133.28888487842138,
+        310.3373327567543,
+        14599.926970602655
+      ],
+      "inlet": {
+        "interface_mesh_wall_gap_max": 0.0,
+        "ale_displacement_max": 0.002366597892437184,
+        "ale_noninterface_nodes": 349,
+        "ale_noninterface_displacement_max": 0.0,
+        "wall_axial_displacement_max": 0.0,
+        "wall_transverse_displacement_max": 0.002366597892437184
+      },
+      "outlet": {
+        "interface_mesh_wall_gap_max": 0.0,
+        "ale_displacement_max": 5.639909637405877e-13,
+        "ale_noninterface_nodes": 349,
+        "ale_noninterface_displacement_max": 0.0,
+        "wall_axial_displacement_max": 0.0,
+        "wall_transverse_displacement_max": 5.639909637405877e-13
+      }
+    },
+    {
+      "step": 9,
+      "time_from_input_dt": 0.000225,
+      "sha256": "5e14257956cda8b89da093350b568f2e6f4d1f701c69aaa9a04647fbb87344b5",
+      "original_cell_order": false,
+      "fluid_velocity_max": 60.08044776557478,
+      "fluid_pressure_range": [
+        -1678.2381372902275,
+        50739.01119620704
+      ],
+      "solid_velocity_max": 23.578296004125935,
+      "solid_displacement_max": 0.0029258969532017084,
+      "ale_displacement_max": 0.0029258969532017084,
+      "lumen_jacobian_min": 0.995851008961758,
+      "wall_jacobian_min": 0.9975901918696439,
+      "interface_velocity_gap_max": 0.0,
+      "interior_interface_mesh_wall_gap_max": 0.0,
+      "lumen_volume": 31.384178914357648,
+      "fluid_absolute_outward_flux": {
+        "lumen_inlet": -74.63394941351098,
+        "lumen_outlet": 3.5315977786116533e-07,
+        "lumen_wall": 74.63397321549485
+      },
+      "fluid_net_absolute_outward_flux": 2.4155143649723998e-05,
+      "interface_integrated_cauchy_traction_fluid_outward": [
+        -40.74759546341477,
+        108.90641623900598,
+        -164.41967313895827
+      ],
+      "interface_integrated_piola_traction_wall_outward": [
+        -62.17255309066775,
+        172.62561093641273,
+        12087.859409244036
+      ],
+      "interface_recovered_traction_resultant_sum": [
+        -102.92014855408252,
+        281.5320271754187,
+        11923.439736105078
+      ],
+      "inlet": {
+        "interface_mesh_wall_gap_max": 0.0,
+        "ale_displacement_max": 0.0029258969532017084,
+        "ale_noninterface_nodes": 349,
+        "ale_noninterface_displacement_max": 0.0,
+        "wall_axial_displacement_max": 0.0,
+        "wall_transverse_displacement_max": 0.0029258969532017084
+      },
+      "outlet": {
+        "interface_mesh_wall_gap_max": 0.0,
+        "ale_displacement_max": 9.678347187948281e-13,
+        "ale_noninterface_nodes": 349,
+        "ale_noninterface_displacement_max": 0.0,
+        "wall_axial_displacement_max": 0.0,
+        "wall_transverse_displacement_max": 9.678347187948281e-13
+      }
+    },
+    {
+      "step": 10,
+      "time_from_input_dt": 0.00025,
+      "sha256": "a6470b934fd9a7944e190c540c1868a6da46984fe1c840e68b3e520f54893bc4",
+      "original_cell_order": false,
+      "fluid_velocity_max": 62.262475843344404,
+      "fluid_pressure_range": [
+        -135.56518541880342,
+        50510.79633509881
+      ],
+      "solid_velocity_max": 24.176954271410775,
+      "solid_displacement_max": 0.0035162088063181744,
+      "ale_displacement_max": 0.0035162088063181744,
+      "lumen_jacobian_min": 0.9951011818484352,
+      "wall_jacobian_min": 0.9974762993529959,
+      "interface_velocity_gap_max": 0.0,
+      "interior_interface_mesh_wall_gap_max": 0.0,
+      "lumen_volume": 31.38612813011562,
+      "fluid_absolute_outward_flux": {
+        "lumen_inlet": -81.32359661284531,
+        "lumen_outlet": 4.208418053012307e-07,
+        "lumen_wall": 81.3238499607883
+      },
+      "fluid_net_absolute_outward_flux": 0.00025376878479244894,
+      "interface_integrated_cauchy_traction_fluid_outward": [
+        -138.49072964351845,
+        -1.2811364227203696,
+        -288.8486444244033
+      ],
+      "interface_integrated_piola_traction_wall_outward": [
+        129.40618705162774,
+        233.68806686606587,
+        13302.827419969688
+      ],
+      "interface_recovered_traction_resultant_sum": [
+        -9.08454259189071,
+        232.4069304433455,
+        13013.978775545285
+      ],
+      "inlet": {
+        "interface_mesh_wall_gap_max": 0.0,
+        "ale_displacement_max": 0.0035162088063181744,
+        "ale_noninterface_nodes": 349,
+        "ale_noninterface_displacement_max": 0.0,
+        "wall_axial_displacement_max": 0.0,
+        "wall_transverse_displacement_max": 0.0035162088063181744
+      },
+      "outlet": {
+        "interface_mesh_wall_gap_max": 0.0,
+        "ale_displacement_max": 1.545293246881416e-12,
+        "ale_noninterface_nodes": 349,
+        "ale_noninterface_displacement_max": 0.0,
+        "wall_axial_displacement_max": 0.0,
+        "wall_transverse_displacement_max": 1.545293246881416e-12
+      }
+    },
+    {
+      "step": 11,
+      "time_from_input_dt": 0.000275,
+      "sha256": "bc63c21ab94a8dfc32c27c462f5fadc1240d6e20aedc8438568bdf2b55c87132",
+      "original_cell_order": false,
+      "fluid_velocity_max": 64.47968431492049,
+      "fluid_pressure_range": [
+        -40.063966381557734,
+        50559.27738015936
+      ],
+      "solid_velocity_max": 25.35932327653313,
+      "solid_displacement_max": 0.004128419311342881,
+      "ale_displacement_max": 0.004128419311342881,
+      "lumen_jacobian_min": 0.9943177597009247,
+      "wall_jacobian_min": 0.9978743555190955,
+      "interface_velocity_gap_max": 0.0,
+      "interior_interface_mesh_wall_gap_max": 0.0,
+      "lumen_volume": 31.388236137312266,
+      "fluid_absolute_outward_flux": {
+        "lumen_inlet": -87.32342474999965,
+        "lumen_outlet": 4.577107070893564e-07,
+        "lumen_wall": 87.32297973332933
+      },
+      "fluid_net_absolute_outward_flux": -0.0004445589596051811,
+      "interface_integrated_cauchy_traction_fluid_outward": [
+        -159.42559324374233,
+        -74.79968497830613,
+        -408.6709254731653
+      ],
+      "interface_integrated_piola_traction_wall_outward": [
+        255.90599309990918,
+        299.844986226011,
+        18603.980114164984
+      ],
+      "interface_recovered_traction_resultant_sum": [
+        96.48039985616685,
+        225.04530124770486,
+        18195.30918869182
+      ],
+      "inlet": {
+        "interface_mesh_wall_gap_max": 0.0,
+        "ale_displacement_max": 0.004128419311342881,
+        "ale_noninterface_nodes": 349,
+        "ale_noninterface_displacement_max": 0.0,
+        "wall_axial_displacement_max": 0.0,
+        "wall_transverse_displacement_max": 0.004128419311342881
+      },
+      "outlet": {
+        "interface_mesh_wall_gap_max": 0.0,
+        "ale_displacement_max": 2.308392887111377e-12,
+        "ale_noninterface_nodes": 349,
+        "ale_noninterface_displacement_max": 0.0,
+        "wall_axial_displacement_max": 0.0,
+        "wall_transverse_displacement_max": 2.308392887111377e-12
+      }
+    },
+    {
+      "step": 12,
+      "time_from_input_dt": 0.0003,
+      "sha256": "c47e6aaf4f5549c5c4d5ea6d8bdc3a703b1d74e465ea402596b9e79571a5911d",
+      "original_cell_order": false,
+      "fluid_velocity_max": 67.70180740053787,
+      "fluid_pressure_range": [
+        -4.538233719873292,
+        50516.421786133025
+      ],
+      "solid_velocity_max": 26.975407686994888,
+      "solid_displacement_max": 0.004761711596859907,
+      "ale_displacement_max": 0.004761711596859907,
+      "lumen_jacobian_min": 0.9934378929167382,
+      "wall_jacobian_min": 0.9983248896282533,
+      "interface_velocity_gap_max": 0.0,
+      "interior_interface_mesh_wall_gap_max": 0.0,
+      "lumen_volume": 31.390494618065627,
+      "fluid_absolute_outward_flux": {
+        "lumen_inlet": -93.35346574532497,
+        "lumen_outlet": 4.548397496430498e-07,
+        "lumen_wall": 93.35202542841297
+      },
+      "fluid_net_absolute_outward_flux": -0.0014398620722462217,
+      "interface_integrated_cauchy_traction_fluid_outward": [
+        -122.54886563060762,
+        -36.62436491670183,
+        -487.52760812783066
+      ],
+      "interface_integrated_piola_traction_wall_outward": [
+        295.3235058269662,
+        333.3448191678463,
+        25656.96649499826
+      ],
+      "interface_recovered_traction_resultant_sum": [
+        172.77464019635858,
+        296.7204542511445,
+        25169.43888687043
+      ],
+      "inlet": {
+        "interface_mesh_wall_gap_max": 0.0,
+        "ale_displacement_max": 0.004761711596859907,
+        "ale_noninterface_nodes": 349,
+        "ale_noninterface_displacement_max": 0.0,
+        "wall_axial_displacement_max": 0.0,
+        "wall_transverse_displacement_max": 0.004761711596859907
+      },
+      "outlet": {
+        "interface_mesh_wall_gap_max": 0.0,
+        "ale_displacement_max": 3.239976271152055e-12,
+        "ale_noninterface_nodes": 349,
+        "ale_noninterface_displacement_max": 0.0,
+        "wall_axial_displacement_max": 0.0,
+        "wall_transverse_displacement_max": 3.239976271152055e-12
+      }
+    },
+    {
+      "step": 13,
+      "time_from_input_dt": 0.000325,
+      "sha256": "ccdd2fb8ff31a6eaf3596cd4bc2ab342ddda460faaf705e1a978c3e217071d86",
+      "original_cell_order": false,
+      "fluid_velocity_max": 71.9885492860663,
+      "fluid_pressure_range": [
+        -0.35210580874406405,
+        50555.341010570024
+      ],
+      "solid_velocity_max": 28.16166669404516,
+      "solid_displacement_max": 0.005425721161488289,
+      "ale_displacement_max": 0.005425721161488289,
+      "lumen_jacobian_min": 0.9924647388495501,
+      "wall_jacobian_min": 0.998666932210401,
+      "interface_velocity_gap_max": 0.0,
+      "interior_interface_mesh_wall_gap_max": 0.0,
+      "lumen_volume": 31.39291202084328,
+      "fluid_absolute_outward_flux": {
+        "lumen_inlet": -100.02935762760632,
+        "lumen_outlet": 4.1806460159892184e-07,
+        "lumen_wall": 100.02706426685096
+      },
+      "fluid_net_absolute_outward_flux": -0.0022929426907580867,
+      "interface_integrated_cauchy_traction_fluid_outward": [
+        -47.3309147333474,
+        65.50831149983313,
+        -470.0878852609311
+      ],
+      "interface_integrated_piola_traction_wall_outward": [
+        278.20085002990356,
+        356.1817228957358,
+        31594.68743367026
+      ],
+      "interface_recovered_traction_resultant_sum": [
+        230.86993529655615,
+        421.6900343955689,
+        31124.59954840933
+      ],
+      "inlet": {
+        "interface_mesh_wall_gap_max": 0.0,
+        "ale_displacement_max": 0.005425721161488289,
+        "ale_noninterface_nodes": 349,
+        "ale_noninterface_displacement_max": 0.0,
+        "wall_axial_displacement_max": 0.0,
+        "wall_transverse_displacement_max": 0.005425721161488289
+      },
+      "outlet": {
+        "interface_mesh_wall_gap_max": 0.0,
+        "ale_displacement_max": 4.288672101199142e-12,
+        "ale_noninterface_nodes": 349,
+        "ale_noninterface_displacement_max": 0.0,
+        "wall_axial_displacement_max": 0.0,
+        "wall_transverse_displacement_max": 4.288672101199142e-12
+      }
+    },
+    {
+      "step": 14,
+      "time_from_input_dt": 0.00035,
+      "sha256": "a5aa784604b1b9074ab19d6cc11524c2fe3142d1f27f65fb09c85ddbff4a8925",
+      "original_cell_order": false,
+      "fluid_velocity_max": 77.15632634549816,
+      "fluid_pressure_range": [
+        -0.01597991358167316,
+        50560.80323006493
+      ],
+      "solid_velocity_max": 30.076628530331693,
+      "solid_displacement_max": 0.006133352982081395,
+      "ale_displacement_max": 0.006133352982081395,
+      "lumen_jacobian_min": 0.9914391495181742,
+      "wall_jacobian_min": 0.9987096791724598,
+      "interface_velocity_gap_max": 0.0,
+      "interior_interface_mesh_wall_gap_max": 0.0,
+      "lumen_volume": 31.395506498143433,
+      "fluid_absolute_outward_flux": {
+        "lumen_inlet": -107.52125402888353,
+        "lumen_outlet": 3.723984237475161e-07,
+        "lumen_wall": 107.51880717333933
+      },
+      "fluid_net_absolute_outward_flux": -0.0024464831457832355,
+      "interface_integrated_cauchy_traction_fluid_outward": [
+        45.647233076918525,
+        149.60230198698395,
+        -383.274035594767
+      ],
+      "interface_integrated_piola_traction_wall_outward": [
+        229.66305571906918,
+        354.00685223007827,
+        34682.52664876273
+      ],
+      "interface_recovered_traction_resultant_sum": [
+        275.31028879598773,
+        503.6091542170622,
+        34299.25261316796
+      ],
+      "inlet": {
+        "interface_mesh_wall_gap_max": 0.0,
+        "ale_displacement_max": 0.006133352982081395,
+        "ale_noninterface_nodes": 349,
+        "ale_noninterface_displacement_max": 0.0,
+        "wall_axial_displacement_max": 0.0,
+        "wall_transverse_displacement_max": 0.006133352982081395
+      },
+      "outlet": {
+        "interface_mesh_wall_gap_max": 0.0,
+        "ale_displacement_max": 5.375985834742384e-12,
+        "ale_noninterface_nodes": 349,
+        "ale_noninterface_displacement_max": 0.0,
+        "wall_axial_displacement_max": 0.0,
+        "wall_transverse_displacement_max": 5.375985834742384e-12
+      }
+    },
+    {
+      "step": 15,
+      "time_from_input_dt": 0.000375,
+      "sha256": "dd03166da977e846a07996e572fef5e707afe42937ae5504dcf4d43e14f5285f",
+      "original_cell_order": false,
+      "fluid_velocity_max": 81.95926128339146,
+      "fluid_pressure_range": [
+        -2623.798564142808,
+        50528.02175758462
+      ],
+      "solid_velocity_max": 31.053055160936218,
+      "solid_displacement_max": 0.006890041458344916,
+      "ale_displacement_max": 0.006890041458344916,
+      "lumen_jacobian_min": 0.9904030848469481,
+      "wall_jacobian_min": 0.998384215421056,
+      "interface_velocity_gap_max": 0.0,
+      "interior_interface_mesh_wall_gap_max": 0.0,
+      "lumen_volume": 31.39828947862355,
+      "fluid_absolute_outward_flux": {
+        "lumen_inlet": -115.12417305567212,
+        "lumen_outlet": 3.6007011269702066e-07,
+        "lumen_wall": 115.12267524381774
+      },
+      "fluid_net_absolute_outward_flux": -0.0014974517842653314,
+      "interface_integrated_cauchy_traction_fluid_outward": [
+        34.776541647138124,
+        165.73867862535184,
+        -354.763795736227
+      ],
+      "interface_integrated_piola_traction_wall_outward": [
+        238.58810243937066,
+        304.4497739103515,
+        34600.80987073504
+      ],
+      "interface_recovered_traction_resultant_sum": [
+        273.3646440865088,
+        470.18845253570333,
+        34246.04607499881
+      ],
+      "inlet": {
+        "interface_mesh_wall_gap_max": 0.0,
+        "ale_displacement_max": 0.006890041458344916,
+        "ale_noninterface_nodes": 349,
+        "ale_noninterface_displacement_max": 0.0,
+        "wall_axial_displacement_max": 0.0,
+        "wall_transverse_displacement_max": 0.006890041458344916
+      },
+      "outlet": {
+        "interface_mesh_wall_gap_max": 0.0,
+        "ale_displacement_max": 6.4194774586558184e-12,
+        "ale_noninterface_nodes": 349,
+        "ale_noninterface_displacement_max": 0.0,
+        "wall_axial_displacement_max": 0.0,
+        "wall_transverse_displacement_max": 6.4194774586558184e-12
+      }
+    },
+    {
+      "step": 16,
+      "time_from_input_dt": 0.0004,
+      "sha256": "94cc24dcd9ed3e2ad37fa2637b0b3631a00bfcf1011eea76a3cb8ecb2add7f4e",
+      "original_cell_order": false,
+      "fluid_velocity_max": 85.51524572718067,
+      "fluid_pressure_range": [
+        -3711.4931302247555,
+        50449.30366915328
+      ],
+      "solid_velocity_max": 31.579527714426494,
+      "solid_displacement_max": 0.007667106107666233,
+      "ale_displacement_max": 0.007667106107666233,
+      "lumen_jacobian_min": 0.9893800696130037,
+      "wall_jacobian_min": 0.998141855289053,
+      "interface_velocity_gap_max": 0.0,
+      "interior_interface_mesh_wall_gap_max": 0.0,
+      "lumen_volume": 31.40125408744403,
+      "fluid_absolute_outward_flux": {
+        "lumen_inlet": -122.05987608201391,
+        "lumen_outlet": 4.2950680597288155e-07,
+        "lumen_wall": 122.05957205756323
+      },
+      "fluid_net_absolute_outward_flux": -0.00030359494387891927,
+      "interface_integrated_cauchy_traction_fluid_outward": [
+        -148.4519507083817,
+        90.97457738754754,
+        -449.7546107004687
+      ],
+      "interface_integrated_piola_traction_wall_outward": [
+        382.35683422230625,
+        268.8685992910796,
+        32144.60737321713
+      ],
+      "interface_recovered_traction_resultant_sum": [
+        233.90488351392455,
+        359.8431766786271,
+        31694.852762516664
+      ],
+      "inlet": {
+        "interface_mesh_wall_gap_max": 0.0,
+        "ale_displacement_max": 0.007667106107666233,
+        "ale_noninterface_nodes": 349,
+        "ale_noninterface_displacement_max": 0.0,
+        "wall_axial_displacement_max": 0.0,
+        "wall_transverse_displacement_max": 0.007667106107666233
+      },
+      "outlet": {
+        "interface_mesh_wall_gap_max": 0.0,
+        "ale_displacement_max": 7.411395537877828e-12,
+        "ale_noninterface_nodes": 349,
+        "ale_noninterface_displacement_max": 0.0,
+        "wall_axial_displacement_max": 0.0,
+        "wall_transverse_displacement_max": 7.411395537877828e-12
+      }
+    },
+    {
+      "step": 17,
+      "time_from_input_dt": 0.000425,
+      "sha256": "f8997dd22e19d3162a6c5fedc5a068ee6bfdb0b7ea13e5c3b21318d755b89633",
+      "original_cell_order": false,
+      "fluid_velocity_max": 88.18013097846357,
+      "fluid_pressure_range": [
+        -2391.389945151985,
+        50383.13370829881
+      ],
+      "solid_velocity_max": 32.14088074884495,
+      "solid_displacement_max": 0.00845716453882314,
+      "ale_displacement_max": 0.00845716453882314,
+      "lumen_jacobian_min": 0.9883654554249603,
+      "wall_jacobian_min": 0.9981180153407755,
+      "interface_velocity_gap_max": 0.0,
+      "interior_interface_mesh_wall_gap_max": 0.0,
+      "lumen_volume": 31.40438348357738,
+      "fluid_absolute_outward_flux": {
+        "lumen_inlet": -128.30251706438716,
+        "lumen_outlet": 6.159187841460605e-07,
+        "lumen_wall": 128.3026846455692
+      },
+      "fluid_net_absolute_outward_flux": 0.00016819710082466757,
+      "interface_integrated_cauchy_traction_fluid_outward": [
+        -327.3463083729912,
+        -37.87993494637476,
+        -622.7753269248849
+      ],
+      "interface_integrated_piola_traction_wall_outward": [
+        575.327351933242,
+        313.62469644247057,
+        28954.960356238946
+      ],
+      "interface_recovered_traction_resultant_sum": [
+        247.98104356025078,
+        275.7447614960958,
+        28332.18502931406
+      ],
+      "inlet": {
+        "interface_mesh_wall_gap_max": 0.0,
+        "ale_displacement_max": 0.00845716453882314,
+        "ale_noninterface_nodes": 349,
+        "ale_noninterface_displacement_max": 0.0,
+        "wall_axial_displacement_max": 0.0,
+        "wall_transverse_displacement_max": 0.00845716453882314
+      },
+      "outlet": {
+        "interface_mesh_wall_gap_max": 0.0,
+        "ale_displacement_max": 8.485835612852853e-12,
+        "ale_noninterface_nodes": 349,
+        "ale_noninterface_displacement_max": 0.0,
+        "wall_axial_displacement_max": 0.0,
+        "wall_transverse_displacement_max": 8.485835612852853e-12
+      }
+    },
+    {
+      "step": 18,
+      "time_from_input_dt": 0.00045,
+      "sha256": "8efc62be3b93ce3efae54e1358cfe954d759927c49c6e4e77d75b654b4f45a31",
+      "original_cell_order": false,
+      "fluid_velocity_max": 90.60590196888879,
+      "fluid_pressure_range": [
+        -1758.7297266020246,
+        50332.033073770646
+      ],
+      "solid_velocity_max": 32.659126967000944,
+      "solid_displacement_max": 0.009265343102275655,
+      "ale_displacement_max": 0.009265343102275655,
+      "lumen_jacobian_min": 0.9873401984945085,
+      "wall_jacobian_min": 0.9982156435640501,
+      "interface_velocity_gap_max": 0.0,
+      "interior_interface_mesh_wall_gap_max": 0.0,
+      "lumen_volume": 31.407663974429273,
+      "fluid_absolute_outward_flux": {
+        "lumen_inlet": -134.143241983236,
+        "lumen_outlet": 9.196919216209729e-07,
+        "lumen_wall": 134.14322649886375
+      },
+      "fluid_net_absolute_outward_flux": -1.4564680333893273e-05,
+      "interface_integrated_cauchy_traction_fluid_outward": [
+        -331.5619760296016,
+        -107.35282893923444,
+        -831.1060434101092
+      ],
+      "interface_integrated_piola_traction_wall_outward": [
+        675.0566641679555,
+        398.61735463028964,
+        27126.483076269953
+      ],
+      "interface_recovered_traction_resultant_sum": [
+        343.4946881383539,
+        291.2645256910552,
+        26295.377032859844
+      ],
+      "inlet": {
+        "interface_mesh_wall_gap_max": 0.0,
+        "ale_displacement_max": 0.009265343102275655,
+        "ale_noninterface_nodes": 349,
+        "ale_noninterface_displacement_max": 0.0,
+        "wall_axial_displacement_max": 0.0,
+        "wall_transverse_displacement_max": 0.009265343102275655
+      },
+      "outlet": {
+        "interface_mesh_wall_gap_max": 0.0,
+        "ale_displacement_max": 9.592127480365378e-12,
+        "ale_noninterface_nodes": 349,
+        "ale_noninterface_displacement_max": 0.0,
+        "wall_axial_displacement_max": 0.0,
+        "wall_transverse_displacement_max": 9.592127480365378e-12
+      }
+    },
+    {
+      "step": 19,
+      "time_from_input_dt": 0.000475,
+      "sha256": "529d66898e82240aed448f4aeb96cce6d4ec46ce3426ae758b3cc40671680f95",
+      "original_cell_order": false,
+      "fluid_velocity_max": 93.06370521758333,
+      "fluid_pressure_range": [
+        -777.2919712345168,
+        50285.05048613663
+      ],
+      "solid_velocity_max": 33.59271077566571,
+      "solid_displacement_max": 0.01008562240854711,
+      "ale_displacement_max": 0.01008562240854711,
+      "lumen_jacobian_min": 0.9862949987681844,
+      "wall_jacobian_min": 0.9983357146393959,
+      "interface_velocity_gap_max": 0.0,
+      "interior_interface_mesh_wall_gap_max": 0.0,
+      "lumen_volume": 31.41108713593059,
+      "fluid_absolute_outward_flux": {
+        "lumen_inlet": -139.71531193442405,
+        "lumen_outlet": 1.2925667084988665e-06,
+        "lumen_wall": 139.71475281399373
+      },
+      "fluid_net_absolute_outward_flux": -0.0005578278636158569,
+      "interface_integrated_cauchy_traction_fluid_outward": [
+        -224.90280956746565,
+        -37.93842484965323,
+        -1028.6384197988596
+      ],
+      "interface_integrated_piola_traction_wall_outward": [
+        663.1640938236955,
+        453.3975023243611,
+        28370.73564539449
+      ],
+      "interface_recovered_traction_resultant_sum": [
+        438.2612842562298,
+        415.45907747470784,
+        27342.09722559563
+      ],
+      "inlet": {
+        "interface_mesh_wall_gap_max": 0.0,
+        "ale_displacement_max": 0.01008562240854711,
+        "ale_noninterface_nodes": 349,
+        "ale_noninterface_displacement_max": 0.0,
+        "wall_axial_displacement_max": 0.0,
+        "wall_transverse_displacement_max": 0.01008562240854711
+      },
+      "outlet": {
+        "interface_mesh_wall_gap_max": 0.0,
+        "ale_displacement_max": 1.0825661309659543e-11,
+        "ale_noninterface_nodes": 349,
+        "ale_noninterface_displacement_max": 0.0,
+        "wall_axial_displacement_max": 0.0,
+        "wall_transverse_displacement_max": 1.0825661309659543e-11
+      }
+    },
+    {
+      "step": 20,
+      "time_from_input_dt": 0.0005,
+      "sha256": "348429e3649fb38c1bfd35dd750427aff635ed09d09c47096911059e9cf4f6f1",
+      "original_cell_order": false,
+      "fluid_velocity_max": 95.74442514494763,
+      "fluid_pressure_range": [
+        -183.4211349099314,
+        50253.993126207875
+      ],
+      "solid_velocity_max": 34.236108340018816,
+      "solid_displacement_max": 0.010927171822003959,
+      "ale_displacement_max": 0.010927171822003959,
+      "lumen_jacobian_min": 0.9852310331979621,
+      "wall_jacobian_min": 0.9984252655850138,
+      "interface_velocity_gap_max": 0.0,
+      "interior_interface_mesh_wall_gap_max": 0.0,
+      "lumen_volume": 31.414648845994517,
+      "fluid_absolute_outward_flux": {
+        "lumen_inlet": -145.22314047963562,
+        "lumen_outlet": 1.6413808613791053e-06,
+        "lumen_wall": 145.2218287292772
+      },
+      "fluid_net_absolute_outward_flux": -0.0013101089775498665,
+      "interface_integrated_cauchy_traction_fluid_outward": [
+        -88.4789233414954,
+        98.75525685021987,
+        -1123.8276003041894
+      ],
+      "interface_integrated_piola_traction_wall_outward": [
+        595.2640149257915,
+        471.00709186348513,
+        32956.55483700329
+      ],
+      "interface_recovered_traction_resultant_sum": [
+        506.7850915842961,
+        569.762348713705,
+        31832.727236699102
+      ],
+      "inlet": {
+        "interface_mesh_wall_gap_max": 0.0,
+        "ale_displacement_max": 0.010927171822003959,
+        "ale_noninterface_nodes": 349,
+        "ale_noninterface_displacement_max": 0.0,
+        "wall_axial_displacement_max": 0.0,
+        "wall_transverse_displacement_max": 0.010927171822003959
+      },
+      "outlet": {
+        "interface_mesh_wall_gap_max": 0.0,
+        "ale_displacement_max": 1.2406989875409397e-11,
+        "ale_noninterface_nodes": 349,
+        "ale_noninterface_displacement_max": 0.0,
+        "wall_axial_displacement_max": 0.0,
+        "wall_transverse_displacement_max": 1.2406989875409397e-11
+      }
+    },
+    {
+      "step": 21,
+      "time_from_input_dt": 0.000525,
+      "sha256": "7ccc1be4bc48dd8e1dab03ff8fc9709a022aecaba26822a74098aaa211280deb",
+      "original_cell_order": false,
+      "fluid_velocity_max": 98.63173978993095,
+      "fluid_pressure_range": [
+        -45.28196798123662,
+        50235.24694748531
+      ],
+      "solid_velocity_max": 34.877823842931946,
+      "solid_displacement_max": 0.011788193122762221,
+      "ale_displacement_max": 0.011788193122762221,
+      "lumen_jacobian_min": 0.9841496787363293,
+      "wall_jacobian_min": 0.9984412995525698,
+      "interface_velocity_gap_max": 0.0,
+      "interior_interface_mesh_wall_gap_max": 0.0,
+      "lumen_volume": 31.418350006314427,
+      "fluid_absolute_outward_flux": {
+        "lumen_inlet": -150.86915647382625,
+        "lumen_outlet": 1.8549785651310827e-06,
+        "lumen_wall": 150.86735842282167
+      },
+      "fluid_net_absolute_outward_flux": -0.001796196026019391,
+      "interface_integrated_cauchy_traction_fluid_outward": [
+        47.82904743033796,
+        161.63285187452362,
+        -1102.6892693822094
+      ],
+      "interface_integrated_piola_traction_wall_outward": [
+        522.1551633952414,
+        451.39904545787135,
+        39339.37060348064
+      ],
+      "interface_recovered_traction_resultant_sum": [
+        569.9842108255793,
+        613.0318973323949,
+        38236.68133409843
+      ],
+      "inlet": {
+        "interface_mesh_wall_gap_max": 0.0,
+        "ale_displacement_max": 0.011788193122762221,
+        "ale_noninterface_nodes": 349,
+        "ale_noninterface_displacement_max": 0.0,
+        "wall_axial_displacement_max": 0.0,
+        "wall_transverse_displacement_max": 0.011788193122762221
+      },
+      "outlet": {
+        "interface_mesh_wall_gap_max": 0.0,
+        "ale_displacement_max": 1.5149615154723686e-11,
+        "ale_noninterface_nodes": 349,
+        "ale_noninterface_displacement_max": 0.0,
+        "wall_axial_displacement_max": 0.0,
+        "wall_transverse_displacement_max": 1.5149615154723686e-11
+      }
+    },
+    {
+      "step": 22,
+      "time_from_input_dt": 0.00055,
+      "sha256": "88029b460c074f9b9b545bab26140b5133d14eeab817cfd9a2f3374bb1029e2f",
+      "original_cell_order": false,
+      "fluid_velocity_max": 101.25101781370674,
+      "fluid_pressure_range": [
+        -8.312183199423202,
+        50201.83287438414
+      ],
+      "solid_velocity_max": 35.53749085804929,
+      "solid_displacement_max": 0.012664889166043632,
+      "ale_displacement_max": 0.012664889166043632,
+      "lumen_jacobian_min": 0.983057791110714,
+      "wall_jacobian_min": 0.9984108717368986,
+      "interface_velocity_gap_max": 0.0,
+      "interior_interface_mesh_wall_gap_max": 0.0,
+      "lumen_volume": 31.42219201480469,
+      "fluid_absolute_outward_flux": {
+        "lumen_inlet": -156.49543472987915,
+        "lumen_outlet": 1.8511082388688296e-06,
+        "lumen_wall": 156.49394485080526
+      },
+      "fluid_net_absolute_outward_flux": -0.0014880279656479996,
+      "interface_integrated_cauchy_traction_fluid_outward": [
+        48.06300307233165,
+        114.74388532359151,
+        -1081.217240715696
+      ],
+      "interface_integrated_piola_traction_wall_outward": [
+        514.9506149368542,
+        382.3402700636995,
+        45084.796382472465
+      ],
+      "interface_recovered_traction_resultant_sum": [
+        563.0136180091858,
+        497.08415538729105,
+        44003.57914175677
+      ],
+      "inlet": {
+        "interface_mesh_wall_gap_max": 0.0,
+        "ale_displacement_max": 0.012664889166043632,
+        "ale_noninterface_nodes": 349,
+        "ale_noninterface_displacement_max": 0.0,
+        "wall_axial_displacement_max": 0.0,
+        "wall_transverse_displacement_max": 0.012664889166043632
+      },
+      "outlet": {
+        "interface_mesh_wall_gap_max": 0.0,
+        "ale_displacement_max": 1.8881022204953493e-11,
+        "ale_noninterface_nodes": 349,
+        "ale_noninterface_displacement_max": 0.0,
+        "wall_axial_displacement_max": 0.0,
+        "wall_transverse_displacement_max": 1.8881022204953493e-11
+      }
+    },
+    {
+      "step": 23,
+      "time_from_input_dt": 0.000575,
+      "sha256": "7c3198595da2d686314f652a961e118eea0e35cd39218b49303f7df9dd4b5465",
+      "original_cell_order": false,
+      "fluid_velocity_max": 103.27747387911582,
+      "fluid_pressure_range": [
+        -967.4727310085588,
+        50152.38161238826
+      ],
+      "solid_velocity_max": 35.68066742309481,
+      "solid_displacement_max": 0.01355237363626407,
+      "ale_displacement_max": 0.01355237363626407,
+      "lumen_jacobian_min": 0.9819708952933061,
+      "wall_jacobian_min": 0.9984208658070659,
+      "interface_velocity_gap_max": 0.0,
+      "interior_interface_mesh_wall_gap_max": 0.0,
+      "lumen_volume": 31.42617117032123,
+      "fluid_absolute_outward_flux": {
+        "lumen_inlet": -161.84389461300015,
+        "lumen_outlet": 1.6279810817232346e-06,
+        "lumen_wall": 161.84318106726442
+      },
+      "fluid_net_absolute_outward_flux": -0.0007119177546390764,
+      "interface_integrated_cauchy_traction_fluid_outward": [
+        -144.75589157139095,
+        12.3250319810475,
+        -1144.792888805065
+      ],
+      "interface_integrated_piola_traction_wall_outward": [
+        603.7599448601671,
+        326.3065550444649,
+        48344.69828886864
+      ],
+      "interface_recovered_traction_resultant_sum": [
+        459.00405328877616,
+        338.63158702551243,
+        47199.90540006357
+      ],
+      "inlet": {
+        "interface_mesh_wall_gap_max": 0.0,
+        "ale_displacement_max": 0.01355237363626407,
+        "ale_noninterface_nodes": 349,
+        "ale_noninterface_displacement_max": 0.0,
+        "wall_axial_displacement_max": 0.0,
+        "wall_transverse_displacement_max": 0.01355237363626407
+      },
+      "outlet": {
+        "interface_mesh_wall_gap_max": 0.0,
+        "ale_displacement_max": 2.3405181727177478e-11,
+        "ale_noninterface_nodes": 349,
+        "ale_noninterface_displacement_max": 0.0,
+        "wall_axial_displacement_max": 0.0,
+        "wall_transverse_displacement_max": 2.3405181727177478e-11
+      }
+    },
+    {
+      "step": 24,
+      "time_from_input_dt": 0.0006,
+      "sha256": "970bd61b852b7db3a4d122fe8639ac0bf04b5bf7661e8d7aaea8280fb2520d92",
+      "original_cell_order": false,
+      "fluid_velocity_max": 104.95826598698936,
+      "fluid_pressure_range": [
+        -2523.858289374311,
+        50104.772679183356
+      ],
+      "solid_velocity_max": 35.93305382856156,
+      "solid_displacement_max": 0.014447515567909595,
+      "ale_displacement_max": 0.014447515567909595,
+      "lumen_jacobian_min": 0.9808978738689709,
+      "wall_jacobian_min": 0.9985079725911735,
+      "interface_velocity_gap_max": 0.0,
+      "interior_interface_mesh_wall_gap_max": 0.0,
+      "lumen_volume": 31.430280911178105,
+      "fluid_absolute_outward_flux": {
+        "lumen_inlet": -166.94009810499108,
+        "lumen_outlet": 1.2959268427402722e-06,
+        "lumen_wall": 166.93995195699816
+      },
+      "fluid_net_absolute_outward_flux": -0.00014485206607915647,
+      "interface_integrated_cauchy_traction_fluid_outward": [
+        -326.1948184414594,
+        -108.11819001175861,
+        -1283.5509876641947
+      ],
+      "interface_integrated_piola_traction_wall_outward": [
+        710.2942530028577,
+        374.0533318032286,
+        48605.23883599704
+      ],
+      "interface_recovered_traction_resultant_sum": [
+        384.09943456139825,
+        265.93514179147,
+        47321.68784833285
+      ],
+      "inlet": {
+        "interface_mesh_wall_gap_max": 0.0,
+        "ale_displacement_max": 0.014447515567909595,
+        "ale_noninterface_nodes": 349,
+        "ale_noninterface_displacement_max": 0.0,
+        "wall_axial_displacement_max": 0.0,
+        "wall_transverse_displacement_max": 0.014447515567909595
+      },
+      "outlet": {
+        "interface_mesh_wall_gap_max": 0.0,
+        "ale_displacement_max": 2.8269669969866217e-11,
+        "ale_noninterface_nodes": 349,
+        "ale_noninterface_displacement_max": 0.0,
+        "wall_axial_displacement_max": 0.0,
+        "wall_transverse_displacement_max": 2.8269669969866217e-11
+      }
+    },
+    {
+      "step": 25,
+      "time_from_input_dt": 0.000625,
+      "sha256": "4f395907b6b5f54ebbdcab1d5bac1af22fae02c355fd91ea4d13acd729012c03",
+      "original_cell_order": false,
+      "fluid_velocity_max": 106.56905359267904,
+      "fluid_pressure_range": [
+        -1163.4455708185899,
+        50067.63555185669
+      ],
+      "solid_velocity_max": 35.91319664151389,
+      "solid_displacement_max": 0.015345526777383807,
+      "ale_displacement_max": 0.015345526777383807,
+      "lumen_jacobian_min": 0.97983241854905,
+      "wall_jacobian_min": 0.9986362308707576,
+      "interface_velocity_gap_max": 0.0,
+      "interior_interface_mesh_wall_gap_max": 0.0,
+      "lumen_volume": 31.434515870163725,
+      "fluid_absolute_outward_flux": {
+        "lumen_inlet": -171.8608667607122,
+        "lumen_outlet": 1.0654104987075306e-06,
+        "lumen_wall": 171.86092667969552
+      },
+      "fluid_net_absolute_outward_flux": 6.098439380974338e-05,
+      "interface_integrated_cauchy_traction_fluid_outward": [
+        -342.72490156201167,
+        -188.51511400577058,
+        -1493.2511340294295
+      ],
+      "interface_integrated_piola_traction_wall_outward": [
+        758.5305592016337,
+        493.3466010531017,
+        46499.55628921512
+      ],
+      "interface_recovered_traction_resultant_sum": [
+        415.805657639622,
+        304.83148704733117,
+        45006.30515518569
+      ],
+      "inlet": {
+        "interface_mesh_wall_gap_max": 0.0,
+        "ale_displacement_max": 0.015345526777383807,
+        "ale_noninterface_nodes": 349,
+        "ale_noninterface_displacement_max": 0.0,
+        "wall_axial_displacement_max": 0.0,
+        "wall_transverse_displacement_max": 0.015345526777383807
+      },
+      "outlet": {
+        "interface_mesh_wall_gap_max": 0.0,
+        "ale_displacement_max": 3.2852696953980674e-11,
+        "ale_noninterface_nodes": 349,
+        "ale_noninterface_displacement_max": 0.0,
+        "wall_axial_displacement_max": 0.0,
+        "wall_transverse_displacement_max": 3.2852696953980674e-11
+      }
+    },
+    {
+      "step": 26,
+      "time_from_input_dt": 0.00065,
+      "sha256": "9e2d1a959456eb5647a2c7c54cdaa83061ff17f98a7dbc41fd1fb38a4262dece",
+      "original_cell_order": false,
+      "fluid_velocity_max": 108.08081205293703,
+      "fluid_pressure_range": [
+        -2574.876193674977,
+        50051.734456288585
+      ],
+      "solid_velocity_max": 36.01501713397794,
+      "solid_displacement_max": 0.016242397904819413,
+      "ale_displacement_max": 0.016242397904819413,
+      "lumen_jacobian_min": 0.9787666372665556,
+      "wall_jacobian_min": 0.9986563435291289,
+      "interface_velocity_gap_max": 0.0,
+      "interior_interface_mesh_wall_gap_max": 0.0,
+      "lumen_volume": 31.438870634992814,
+      "fluid_absolute_outward_flux": {
+        "lumen_inlet": -176.5263336032188,
+        "lumen_outlet": 1.1809283622347594e-06,
+        "lumen_wall": 176.52632327156724
+      },
+      "fluid_net_absolute_outward_flux": -9.15072320404071e-06,
+      "interface_integrated_cauchy_traction_fluid_outward": [
+        -279.83227853658354,
+        -140.30834495927937,
+        -1760.072333514668
+      ],
+      "interface_integrated_piola_traction_wall_outward": [
+        744.8827788333435,
+        566.6455829893509,
+        43418.269550940386
+      ],
+      "interface_recovered_traction_resultant_sum": [
+        465.05050029676,
+        426.3372380300716,
+        41658.19721742572
+      ],
+      "inlet": {
+        "interface_mesh_wall_gap_max": 0.0,
+        "ale_displacement_max": 0.016242397904819413,
+        "ale_noninterface_nodes": 349,
+        "ale_noninterface_displacement_max": 0.0,
+        "wall_axial_displacement_max": 0.0,
+        "wall_transverse_displacement_max": 0.016242397904819413
+      },
+      "outlet": {
+        "interface_mesh_wall_gap_max": 0.0,
+        "ale_displacement_max": 3.677954871253832e-11,
+        "ale_noninterface_nodes": 349,
+        "ale_noninterface_displacement_max": 0.0,
+        "wall_axial_displacement_max": 0.0,
+        "wall_transverse_displacement_max": 3.677954871253832e-11
+      }
+    },
+    {
+      "step": 27,
+      "time_from_input_dt": 0.000675,
+      "sha256": "32a77eab5fd1a8a8430f8e5efdb953eccc4a634896660944ef702ece43e127c8",
+      "original_cell_order": false,
+      "fluid_velocity_max": 109.47879226284587,
+      "fluid_pressure_range": [
+        -2420.045956247111,
+        50034.78039057573
+      ],
+      "solid_velocity_max": 36.15633546525693,
+      "solid_displacement_max": 0.017141127854633394,
+      "ale_displacement_max": 0.017141127854633394,
+      "lumen_jacobian_min": 0.9777040192593935,
+      "wall_jacobian_min": 0.9986119396843585,
+      "interface_velocity_gap_max": 0.0,
+      "interior_interface_mesh_wall_gap_max": 0.0,
+      "lumen_volume": 31.443338802815152,
+      "fluid_absolute_outward_flux": {
+        "lumen_inlet": -180.9319184870282,
+        "lumen_outlet": 1.8134777833452918e-06,
+        "lumen_wall": 180.93158659875516
+      },
+      "fluid_net_absolute_outward_flux": -0.00033007479526918213,
+      "interface_integrated_cauchy_traction_fluid_outward": [
+        -187.55049138024123,
+        13.147072645675882,
+        -1992.7237857534633
+      ],
+      "interface_integrated_piola_traction_wall_outward": [
+        648.6818367232112,
+        550.8072537088016,
+        41216.92878143333
+      ],
+      "interface_recovered_traction_resultant_sum": [
+        461.13134534296995,
+        563.9543263544774,
+        39224.204995679866
+      ],
+      "inlet": {
+        "interface_mesh_wall_gap_max": 0.0,
+        "ale_displacement_max": 0.017141127854633394,
+        "ale_noninterface_nodes": 349,
+        "ale_noninterface_displacement_max": 0.0,
+        "wall_axial_displacement_max": 0.0,
+        "wall_transverse_displacement_max": 0.017141127854633394
+      },
+      "outlet": {
+        "interface_mesh_wall_gap_max": 0.0,
+        "ale_displacement_max": 4.053074977126122e-11,
+        "ale_noninterface_nodes": 349,
+        "ale_noninterface_displacement_max": 0.0,
+        "wall_axial_displacement_max": 0.0,
+        "wall_transverse_displacement_max": 4.053074977126122e-11
+      }
+    },
+    {
+      "step": 28,
+      "time_from_input_dt": 0.0007,
+      "sha256": "9481d971ca90eb9dba7b0239f99b0e0d6cda18e966d3a3f13f17a77e31dfbb0d",
+      "original_cell_order": false,
+      "fluid_velocity_max": 110.79596399019414,
+      "fluid_pressure_range": [
+        -1274.980670254288,
+        50017.3911510669
+      ],
+      "solid_velocity_max": 36.355872785725566,
+      "solid_displacement_max": 0.018046261654147605,
+      "ale_displacement_max": 0.018046261654147605,
+      "lumen_jacobian_min": 0.976655396186809,
+      "wall_jacobian_min": 0.9985127645036593,
+      "interface_velocity_gap_max": 0.0,
+      "interior_interface_mesh_wall_gap_max": 0.0,
+      "lumen_volume": 31.447915172534945,
+      "fluid_absolute_outward_flux": {
+        "lumen_inlet": -185.18055084446547,
+        "lumen_outlet": 2.9505314902229963e-06,
+        "lumen_wall": 185.1798649027647
+      },
+      "fluid_net_absolute_outward_flux": -0.0006829911692758565,
+      "interface_integrated_cauchy_traction_fluid_outward": [
+        -37.98394047700997,
+        126.9093144165158,
+        -2129.006270247558
+      ],
+      "interface_integrated_piola_traction_wall_outward": [
+        463.9518227687518,
+        490.75586554311826,
+        41631.39982439006
+      ],
+      "interface_recovered_traction_resultant_sum": [
+        425.96788229174183,
+        617.6651799596341,
+        39502.3935541425
+      ],
+      "inlet": {
+        "interface_mesh_wall_gap_max": 0.0,
+        "ale_displacement_max": 0.018046261654147605,
+        "ale_noninterface_nodes": 349,
+        "ale_noninterface_displacement_max": 0.0,
+        "wall_axial_displacement_max": 0.0,
+        "wall_transverse_displacement_max": 0.018046261654147605
+      },
+      "outlet": {
+        "interface_mesh_wall_gap_max": 0.0,
+        "ale_displacement_max": 4.401848050677257e-11,
+        "ale_noninterface_nodes": 349,
+        "ale_noninterface_displacement_max": 0.0,
+        "wall_axial_displacement_max": 0.0,
+        "wall_transverse_displacement_max": 4.401848050677257e-11
+      }
+    },
+    {
+      "step": 29,
+      "time_from_input_dt": 0.000725,
+      "sha256": "f70a0fcc7327e8fb63e3b797b304aa8516205ca35d7c5dcdbb175e8f35877077",
+      "original_cell_order": false,
+      "fluid_velocity_max": 111.8962610609159,
+      "fluid_pressure_range": [
+        -450.60839821103104,
+        49999.59025429609
+      ],
+      "solid_velocity_max": 36.2753168695721,
+      "solid_displacement_max": 0.01895403480182544,
+      "ale_displacement_max": 0.01895403480182544,
+      "lumen_jacobian_min": 0.9756284184415721,
+      "wall_jacobian_min": 0.9985375524141202,
+      "interface_velocity_gap_max": 0.0,
+      "interior_interface_mesh_wall_gap_max": 0.0,
+      "lumen_volume": 31.4525955387756,
+      "fluid_absolute_outward_flux": {
+        "lumen_inlet": -189.25267807069588,
+        "lumen_outlet": 4.339162290781441e-06,
+        "lumen_wall": 189.2519113536473
+      },
+      "fluid_net_absolute_outward_flux": -0.0007623778862866663,
+      "interface_integrated_cauchy_traction_fluid_outward": [
+        43.82184796517199,
+        118.23830122503642,
+        -2223.6960900454924
+      ],
+      "interface_integrated_piola_traction_wall_outward": [
+        317.3602166007728,
+        449.0918502249691,
+        45308.31057328658
+      ],
+      "interface_recovered_traction_resultant_sum": [
+        361.18206456594476,
+        567.3301514500056,
+        43084.61448324109
+      ],
+      "inlet": {
+        "interface_mesh_wall_gap_max": 0.0,
+        "ale_displacement_max": 0.01895403480182544,
+        "ale_noninterface_nodes": 349,
+        "ale_noninterface_displacement_max": 0.0,
+        "wall_axial_displacement_max": 0.0,
+        "wall_transverse_displacement_max": 0.01895403480182544
+      },
+      "outlet": {
+        "interface_mesh_wall_gap_max": 0.0,
+        "ale_displacement_max": 4.7098245557187974e-11,
+        "ale_noninterface_nodes": 349,
+        "ale_noninterface_displacement_max": 0.0,
+        "wall_axial_displacement_max": 0.0,
+        "wall_transverse_displacement_max": 4.7098245557187974e-11
+      }
+    },
+    {
+      "step": 30,
+      "time_from_input_dt": 0.00075,
+      "sha256": "a1a73b5a3444f527f573be7a17c9cf3d96289fd737e96aae577c793332e5b84a",
+      "original_cell_order": false,
+      "fluid_velocity_max": 112.89236095649663,
+      "fluid_pressure_range": [
+        -124.39109464966606,
+        49980.76304839819
+      ],
+      "solid_velocity_max": 36.014040761826095,
+      "solid_displacement_max": 0.019856089031567926,
+      "ale_displacement_max": 0.019856089031567926,
+      "lumen_jacobian_min": 0.9746218894002199,
+      "wall_jacobian_min": 0.998638263095918,
+      "interface_velocity_gap_max": 0.0,
+      "interior_interface_mesh_wall_gap_max": 0.0,
+      "lumen_volume": 31.457374700446504,
+      "fluid_absolute_outward_flux": {
+        "lumen_inlet": -193.0846517280144,
+        "lumen_outlet": 5.531117490427105e-06,
+        "lumen_wall": 193.08405071180024
+      },
+      "fluid_net_absolute_outward_flux": -0.0005954850966574487,
+      "interface_integrated_cauchy_traction_fluid_outward": [
+        -56.71736797638249,
+        18.13811022153209,
+        -2336.5101430756386
+      ],
+      "interface_integrated_piola_traction_wall_outward": [
+        344.21569846953963,
+        491.15779809290126,
+        51159.07828594452
+      ],
+      "interface_recovered_traction_resultant_sum": [
+        287.49833049315714,
+        509.29590831443335,
+        48822.56814286888
+      ],
+      "inlet": {
+        "interface_mesh_wall_gap_max": 0.0,
+        "ale_displacement_max": 0.019856089031567926,
+        "ale_noninterface_nodes": 349,
+        "ale_noninterface_displacement_max": 0.0,
+        "wall_axial_displacement_max": 0.0,
+        "wall_transverse_displacement_max": 0.019856089031567926
+      },
+      "outlet": {
+        "interface_mesh_wall_gap_max": 0.0,
+        "ale_displacement_max": 5.0879832939865026e-11,
+        "ale_noninterface_nodes": 349,
+        "ale_noninterface_displacement_max": 0.0,
+        "wall_axial_displacement_max": 0.0,
+        "wall_transverse_displacement_max": 5.0879832939865026e-11
+      }
+    },
+    {
+      "step": 31,
+      "time_from_input_dt": 0.000775,
+      "sha256": "c818fb70fcb65a349533c0a877391e56e93c2d9d5c9abf24ffa34bc75dcc3a30",
+      "original_cell_order": false,
+      "fluid_velocity_max": 114.30877569428749,
+      "fluid_pressure_range": [
+        -32.73024414923473,
+        49960.45059357031
+      ],
+      "solid_velocity_max": 35.817235242322056,
+      "solid_displacement_max": 0.020749333551448076,
+      "ale_displacement_max": 0.020749333551448076,
+      "lumen_jacobian_min": 0.9736277777093787,
+      "wall_jacobian_min": 0.9987290518722652,
+      "interface_velocity_gap_max": 0.0,
+      "interior_interface_mesh_wall_gap_max": 0.0,
+      "lumen_volume": 31.462247643021385,
+      "fluid_absolute_outward_flux": {
+        "lumen_inlet": -196.75319044889602,
+        "lumen_outlet": 6.042984709805833e-06,
+        "lumen_wall": 196.7528268237308
+      },
+      "fluid_net_absolute_outward_flux": -0.0003575821805112318,
+      "interface_integrated_cauchy_traction_fluid_outward": [
+        -204.55549699218014,
+        -130.61467188823445,
+        -2465.752693701362
+      ],
+      "interface_integrated_piola_traction_wall_outward": [
+        506.9372362164423,
+        640.5312973943345,
+        56823.80505599975
+      ],
+      "interface_recovered_traction_resultant_sum": [
+        302.3817392242621,
+        509.91662550610005,
+        54358.05236229839
+      ],
+      "inlet": {
+        "interface_mesh_wall_gap_max": 0.0,
+        "ale_displacement_max": 0.020749333551448076,
+        "ale_noninterface_nodes": 349,
+        "ale_noninterface_displacement_max": 0.0,
+        "wall_axial_displacement_max": 0.0,
+        "wall_transverse_displacement_max": 0.020749333551448076
+      },
+      "outlet": {
+        "interface_mesh_wall_gap_max": 0.0,
+        "ale_displacement_max": 5.776640184756284e-11,
+        "ale_noninterface_nodes": 349,
+        "ale_noninterface_displacement_max": 0.0,
+        "wall_axial_displacement_max": 0.0,
+        "wall_transverse_displacement_max": 5.776640184756284e-11
+      }
+    },
+    {
+      "step": 32,
+      "time_from_input_dt": 0.0008,
+      "sha256": "38271b0cc86c6e37859ec6e64163ee7ceb6c545d0ac94f68078f344addad04d2",
+      "original_cell_order": false,
+      "fluid_velocity_max": 115.59854460348951,
+      "fluid_pressure_range": [
+        -594.0074674329699,
+        49938.673216985444
+      ],
+      "solid_velocity_max": 35.629289403277284,
+      "solid_displacement_max": 0.021635392166872002,
+      "ale_displacement_max": 0.021635392166872002,
+      "lumen_jacobian_min": 0.9726409132443258,
+      "wall_jacobian_min": 0.9987055138285499,
+      "interface_velocity_gap_max": 0.0,
+      "interior_interface_mesh_wall_gap_max": 0.0,
+      "lumen_volume": 31.467211091641005,
+      "fluid_absolute_outward_flux": {
+        "lumen_inlet": -200.32484528384592,
+        "lumen_outlet": 5.589507906942673e-06,
+        "lumen_wall": 200.3247555888678
+      },
+      "fluid_net_absolute_outward_flux": -8.410547022233062e-05,
+      "interface_integrated_cauchy_traction_fluid_outward": [
+        -268.8773850935961,
+        -263.22025996387435,
+        -2629.6413619406844
+      ],
+      "interface_integrated_piola_traction_wall_outward": [
+        683.5732432873987,
+        811.3568715383016,
+        60073.50606901031
+      ],
+      "interface_recovered_traction_resultant_sum": [
+        414.69585819380256,
+        548.1366115744272,
+        57443.86470706963
+      ],
+      "inlet": {
+        "interface_mesh_wall_gap_max": 0.0,
+        "ale_displacement_max": 0.021635392166872002,
+        "ale_noninterface_nodes": 349,
+        "ale_noninterface_displacement_max": 0.0,
+        "wall_axial_displacement_max": 0.0,
+        "wall_transverse_displacement_max": 0.021635392166872002
+      },
+      "outlet": {
+        "interface_mesh_wall_gap_max": 0.0,
+        "ale_displacement_max": 7.030456731780864e-11,
+        "ale_noninterface_nodes": 349,
+        "ale_noninterface_displacement_max": 0.0,
+        "wall_axial_displacement_max": 0.0,
+        "wall_transverse_displacement_max": 7.030456731780864e-11
+      }
+    }
+  ]
+}

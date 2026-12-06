@@ -2,6 +2,8 @@
 
 ## 2026-12-06 · 官方输入的独立启动与冻结验证
 
+在八步资格通过后，作业 827 完成 80 步，828 和 829 分别以半步与四分之一步长走到同一短窗终点。以官方 772 为参考，候选相对 796 的绝对 RMS 在 480 项对照中下降 8.60%–99.91%。时间加密比较选用 779、780、798 的相同容差时间系列，48 项跨程序 RMS 中有 0 项在两次加密中连续下降。各组端点的绝对量、相对量、分区指纹和复现方法见[正式报告](../research/data/fsi-benchmark-01/next-validation/926c8ba-full80-time-refinement.md)。
+
 作业 816 在作业 796 的输入上单独开启 `fsi.svfsi_time_integration`，完成 8 个接受端点。相对同一个 svFSI 772 参考，壁位移首步相对 L2 由 153.65% 降至 0.154%，第八步由 3.843% 降至 0.180%。源码、两个模型的阶段量以及六场数值分别见[时间积分](PIPE3D_STARTUP.md)和[独立端点比较](../research/data/fsi-benchmark-01/next-validation/README.md)。
 
 作业 822 在原始默认时间积分、直接解及 32 rank 分区上截取首个接受步的第一个 Newton 校正。823/824 在该矩阵上分别回放 diagonal 和 nodal，825 独立重建速度直接解、压力矩阵和完整原式残量。两臂均用 50 次 FGMRES 达到相对真残量门槛。数值比较适用于这个校正。[冻结算子与运行协议](PIPE3D_FROZEN_SCHUR.md) · [严格核验](../research/data/fsi-benchmark-01/next-schur-validation/schur-strict-audit.json)

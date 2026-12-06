@@ -2,6 +2,8 @@
 
 ## 2026-12-06 · pipe_3D 启动积分和压力 Schur
 
+全窗 827（80 步，54 分 12 秒）和加密 828/829（16/32 步）均完成。831 的初次后处理检测到参考与候选时刻数组不一致，改为抽取共同端点后完成对照。程序内层差和跨程序匹配误差分别记录。全窗的 320 条字段接受记录通过原始日志核对，首校正以外的原始矩阵和右端仍需单独重建。[最终收据](../research/data/fsi-benchmark-01/next-validation/pipe3d-full80-comparison.json)
+
 从 `8f994cf` 接续，主线为 `4d4fddd`，#94 为开放 PR。源码推导和原件拟合将壁的首步关系定位到端点时间积分。作业 815/816 的构建、CTests 和八步运行使用 `926c8ba`，819 用 `2bf8080` 的回归脚本验证缩步及重启。构建与复现命令、原输入和候选单项差异见[启动记录](../research/data/fsi-benchmark-01/next-run-receipts/startup-case.diff)。
 
 原型 807/813/814 可回放系统，但主程序与后处理尚未共同记录捕获输入的身份。正式实现为 assembled PREONLY/LU 增加仅记录身份的模式；原 true-residual 协议及 refinement 的条件保留。821 验证同 ELF 打开记录前后三流逐字节一致，822/823/824/825 完成捕获、回放和独立直接法复核。[运行收据](../research/data/fsi-benchmark-01/next-run-receipts/compact/821.out) · [分工](../research/data/fsi-benchmark-01/next-stage-execution.json)

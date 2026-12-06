@@ -1,0 +1,1 @@
+candidate h=816, h/2=828, h/4=829; svFSI h=779, h/2=780, h/4=798; fixed-h tolerance bridge 772 to 779
