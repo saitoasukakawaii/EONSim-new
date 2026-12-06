@@ -1,5 +1,9 @@
 # EONSim Codex Session Log
 
+## 2026-12-06 · pipe_3D 验收恢复
+
+基于 `4d4fddd` 读取 796（`ad02a929`）原输出。797 的硬编码步长判据拒收了正确的终点截步；803 重查输出，804 规范化、比较全场，805 重建通量与合力，三项 Slurm 作业均正常结束。独立实现的时钟复算首版在第 7 步发现输出端点与内部补偿时钟相差一个 ULP，核对 FSI 输出位置后改为分别计算。node01 对 796 运行 `python -B audit_eonsim_history.py <run-superlu-dist>`，全部 80 步通过。`python -B -W error -m unittest discover -s docs/research/data/fsi-benchmark-01 -v` 在开发机通过 17 项，服务器对新时钟运行 3 项。当前代码改动属于后处理。[数值结果与后续验收](FSI_BENCHMARK_01_VALIDATION.md)
+
 ## 2026-12-02 · FSI-BENCHMARK-01
 
 794 从失败的候选 ELF 定位首步结构残量。用 `ad02a92` 的应变变量避免近单位变形的浮点消减，795 通过 Release 定向回归并提交 796。790 的前八个全局压力峰值提供第三档时间步观测。独立核对 794/795 收据和原生样本的界面合力与 ALE 体积重建。

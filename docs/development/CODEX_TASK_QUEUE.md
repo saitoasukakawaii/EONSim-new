@@ -1,5 +1,9 @@
 # EONSim Codex Task Queue
 
+## FSI-BENCHMARK-01 · 下一项为启动时间层对照 · 2026-12-06
+
+796 全窗及 772–796 六场比较已归档。以首步壁节点 d 与 Δt v 的实测关系为小算例目标，查明两个程序的初始加速度和阶段权重，再在相同步长、边界及空间离散下逐项隔离影响。独立原式与误差预算通过后进入 P1。[实施顺序与验收](FSI_BENCHMARK_01_VALIDATION.md)
+
 ## FSI-BENCHMARK-01 · 官方 ALE pipe_3D · 2026-12-02
 
 官方数据来源、转换和 nHK/M94 局部验证 PASS。独立复核运行实际界面端点与 ALE/FSI 时间层，然后完善同条件离散。在实际原式和数值预算达标后再执行性能配对。参见 [验证清单](FSI_BENCHMARK_01_VALIDATION.md)。
