@@ -143,6 +143,7 @@ struct FsiConfig {
     FsiDomains domains;
     std::optional<double> stabilization_tau;
     std::optional<double> stabilization_time_scale; ///< Fixed time in the cellwise model, in seconds.
+    bool svfsi_grad_div=false; ///< Replace only the regular-Tet grad-div penalty with the mean svFSI Tet4 tauC.
     bool regular_tet_stabilization=false; ///< Current, permutation-invariant metric for SUPG/PSPG and grad-div.
     double grad_div_viscosity=0; ///< Optional spatially uniform grad-div coefficient, Pa s.
     std::optional<double> mesh_elasticity_poisson; ///< Enable step-increment ALE elasticity with E=1.

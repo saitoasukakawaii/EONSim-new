@@ -482,6 +482,8 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
         MPI_Allreduce(&unsupported,&any_unsupported,1,MPI_INT,MPI_MAX,comm);
         if(any_unsupported) throw std::runtime_error("FSI mesh elasticity and pressure-face backflow require an assembled operator; matrix-free execution is unsupported");
     }
+    if(partial_assembly&&f.svfsi_grad_div)
+        throw std::runtime_error("fsi.svfsi_grad_div does not support -fsi_partial_assembly");
     if(matrix_free&&f.solid_law==SolidLaw::nhk_m94)
         throw std::runtime_error("FSI material nhk_m94 requires the assembled operator");
     EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-fsi_threads",&threads,nullptr));
@@ -704,6 +706,7 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
     if(bdf2) signature_values.insert(signature_values.end(),{20501.,2.});
     if(alpha) signature_values.insert(signature_values.end(),{20501.,3.,config.time_integration.rho_infinity});
     if(f.svfsi_time_integration) signature_values.push_back(20520.);
+    if(f.svfsi_grad_div) signature_values.push_back(20521.);
     if(f.stabilization_tau) signature_values.insert(signature_values.end(),{20503.,*f.stabilization_tau});
     if(f.stabilization_time_scale) signature_values.insert(signature_values.end(),{20512.,*f.stabilization_time_scale});
     if(f.regular_tet_stabilization) signature_values.insert(signature_values.end(),{20514.,1.});
@@ -1098,6 +1101,7 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
             data[e].fluid={f.density,f.viscosity,integration_dt,0.,true,f.grad_div_viscosity};
             if(f.regular_tet_stabilization) {
                 data[e].regular_metric_dt=stabilization_dt;
+                data[e].svfsi_grad_div_dt=f.svfsi_grad_div?dt:0.;
             } else if(f.stabilization_tau) {
                 data[e].fluid.tau=*f.stabilization_tau;
             } else {

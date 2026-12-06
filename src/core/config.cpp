@@ -348,7 +348,7 @@ Config read_config(const std::filesystem::path& path)
     }
     if(config.fsi_problem) {
         const auto f=root["fsi"];
-        keys(f,{"dt","steps","mass","damping","stiffness","pressure","density","viscosity","body","young","poisson","solid_density","thickness","material","domains","mesh_elasticity_poisson","backflow_stabilization","stabilization_tau","stabilization_time_scale","stabilization_model","grad_div_viscosity","pressure_time","output_interval","pressure_face_history","checkpoint_interval","inlet","svfsi_time_integration"},"fsi");
+        keys(f,{"dt","steps","mass","damping","stiffness","pressure","density","viscosity","body","young","poisson","solid_density","thickness","material","domains","mesh_elasticity_poisson","backflow_stabilization","stabilization_tau","stabilization_time_scale","stabilization_model","grad_div_viscosity","pressure_time","output_interval","pressure_face_history","checkpoint_interval","inlet","svfsi_time_integration","svfsi_grad_div"},"fsi");
         if(f["stabilization_tau"]) {
             config.fsi.stabilization_tau=f["stabilization_tau"].as<double>();
             if(!(*config.fsi.stabilization_tau>0)||!std::isfinite(*config.fsi.stabilization_tau))
@@ -372,6 +372,11 @@ Config read_config(const std::filesystem::path& path)
             v.regular_tet_stabilization=name=="regular_tet";
             if(v.regular_tet_stabilization&&(v.stabilization_tau||f["grad_div_viscosity"]))
                 throw std::runtime_error("FSI regular_tet computes both stabilization_tau and grad_div_viscosity");
+        }
+        if(const auto value=f["svfsi_grad_div"]) {
+            v.svfsi_grad_div=value.as<bool>();
+            if(v.svfsi_grad_div&&!v.regular_tet_stabilization)
+                throw std::runtime_error("fsi.svfsi_grad_div requires stabilization_model: regular_tet");
         }
         if(const auto scale=f["stabilization_time_scale"]) {
             if(v.stabilization_tau) throw std::runtime_error("fsi.stabilization_time_scale excludes stabilization_tau");
