@@ -1,0 +1,120 @@
+#include "snes_callbacks.hpp"
+#include "eonsim/time_step.hpp"
+#include <algorithm>
+#include <chrono>
+#include <limits>
+#include <stdexcept>
+
+namespace eonsim::nonlinear_detail {
+void Context::prepare_direction() {
+    if(!phases||!phases->prepare_jacobian_action) return;
+    int failed=0,any_failed=0;
+    std::string detail;
+    try { phases->prepare_jacobian_action(operator_state); }
+    catch(const StepRejected& e) { failed=1; detail=e.what(); }
+    catch(const std::exception& e) { failed=2; detail=e.what(); }
+    catch(...) { failed=2; detail="Unknown frozen-state setup failure"; }
+    MPI_Allreduce(&failed,&any_failed,1,MPI_INT,MPI_MAX,comm);
+    if(any_failed) {
+        int rank=0,origin=0; MPI_Comm_rank(comm,&rank);
+        const int candidate=failed==any_failed?rank:std::numeric_limits<int>::max();
+        MPI_Allreduce(&candidate,&origin,1,MPI_INT,MPI_MIN,comm);
+        int length=static_cast<int>(detail.size()); MPI_Bcast(&length,1,MPI_INT,origin,comm);
+        detail.resize(length); MPI_Bcast(detail.data(),length,MPI_CHAR,origin,comm);
+        detail="Matrix-free setup origin_rank="+std::to_string(origin)+": "+detail;
+        if(any_failed==1) throw StepRejected(detail);
+        throw std::runtime_error(detail);
+    }
+    ++matrix_free_preparations;
+}
+
+void Context::apply_direction(Vec input,Vec output) {
+    if(!phases||!phases->jacobian_action||operator_state.size()!=layout.local_to_global.size())
+        throw std::runtime_error("Matrix-free operator has no current Newton state/action");
+    const auto begin=std::chrono::steady_clock::now();
+    EONSIM_PETSC(VecCopy(input,direction_ghost));
+    PetscScalar* entries=nullptr;
+    EONSIM_PETSC(VecGetArrayWrite(output,&entries));
+    std::fill_n(entries,layout.owned,0.);
+    EONSIM_PETSC(VecRestoreArrayWrite(output,&entries));
+    EONSIM_PETSC(VecSetOption(output,VEC_IGNORE_NEGATIVE_INDICES,PETSC_TRUE));
+    int failed=0,any_failed=0;
+    std::string detail;
+    const auto call=[&](const auto& action) {
+        try { action(operator_state,direction,output); }
+        catch(const std::exception& e) { failed=1; detail=e.what(); }
+        catch(...) { failed=1; detail="Unknown directional kernel failure"; }
+    };
+    const auto ghost_begin=std::chrono::steady_clock::now();
+    if(phases->jacobian_action_owned) {
+        direction.assign(layout.local_to_global.size(),0.);
+        const PetscScalar* owned=nullptr;
+        EONSIM_PETSC(VecGetArrayRead(direction_ghost,&owned));
+        std::copy_n(owned,layout.owned,direction.data());
+        EONSIM_PETSC(VecRestoreArrayRead(direction_ghost,&owned));
+        EONSIM_PETSC(VecGhostUpdateBegin(direction_ghost,INSERT_VALUES,SCATTER_FORWARD));
+        const auto work_begin=std::chrono::steady_clock::now();
+        matrix_free_ghost_seconds+=std::chrono::duration<double>(work_begin-ghost_begin).count();
+        call(phases->jacobian_action_owned);
+        const auto wait_begin=std::chrono::steady_clock::now();
+        matrix_free_overlap_seconds+=std::chrono::duration<double>(wait_begin-work_begin).count();
+        // An owned-phase exception cannot leave a forward exchange pending.
+        EONSIM_PETSC(VecGhostUpdateEnd(direction_ghost,INSERT_VALUES,SCATTER_FORWARD));
+        Vec local=nullptr; const PetscScalar* all=nullptr;
+        EONSIM_PETSC(VecGhostGetLocalForm(direction_ghost,&local));
+        EONSIM_PETSC(VecGetArrayRead(local,&all));
+        std::copy_n(all,direction.size(),direction.data());
+        EONSIM_PETSC(VecRestoreArrayRead(local,&all));
+        EONSIM_PETSC(VecGhostRestoreLocalForm(direction_ghost,&local));
+        matrix_free_ghost_seconds+=std::chrono::duration<double>(std::chrono::steady_clock::now()-wait_begin).count();
+        if(!failed) call(phases->jacobian_action_halo);
+        ++matrix_free_overlapped_actions;
+    } else {
+        local_values(direction_ghost,direction);
+        matrix_free_ghost_seconds+=std::chrono::duration<double>(std::chrono::steady_clock::now()-ghost_begin).count();
+        call(phases->jacobian_action);
+    }
+    MPI_Allreduce(&failed,&any_failed,1,MPI_INT,MPI_MAX,comm);
+    // Drain off-rank entries even after a local exception, exactly as for
+    // ordinary residual assembly. No pending operation outlives this call.
+    EONSIM_PETSC(VecAssemblyBegin(output)); EONSIM_PETSC(VecAssemblyEnd(output));
+    if(any_failed) {
+        int rank=0,origin=0; MPI_Comm_rank(comm,&rank);
+        const int candidate=failed?rank:std::numeric_limits<int>::max();
+        MPI_Allreduce(&candidate,&origin,1,MPI_INT,MPI_MIN,comm);
+        int length=static_cast<int>(detail.size()); MPI_Bcast(&length,1,MPI_INT,origin,comm);
+        detail.resize(length); MPI_Bcast(detail.data(),length,MPI_CHAR,origin,comm);
+        throw std::runtime_error("Matrix-free action origin_rank="+std::to_string(origin)+": "+detail);
+    }
+    if(!constraints.empty()) {
+        EONSIM_PETSC(VecGetArray(output,&entries));
+        for(const auto row:constraints) entries[row-layout.begin]=direction[row-layout.begin];
+        EONSIM_PETSC(VecRestoreArray(output,&entries));
+    }
+    ++matrix_free_actions;
+    matrix_free_seconds+=std::chrono::duration<double>(std::chrono::steady_clock::now()-begin).count();
+}
+
+PetscErrorCode matrix_free_multiply(Mat matrix,Vec input,Vec output) {
+    ActiveContext* active=nullptr;
+    PetscCall(MatShellGetContext(matrix,&active));
+    if(!active||!active->current) return PETSC_ERR_ARG_WRONGSTATE;
+    auto& c=*active->current;
+    if(c.action_error.empty()) {
+        try { c.apply_direction(input,output); return PETSC_SUCCESS; }
+        catch(const std::exception& e) {
+            c.action_error=e.what(); c.error=c.action_error; c.recoverable=false;
+        }
+    }
+    // PIPEFGMRES may have an outstanding VecMDotBegin around this action.
+    // Returning an error here would skip its VecMDotEnd and poison subsequent
+    // solves on the communicator. Supply finite temporary data so PETSc drains
+    // the reduction, then terminate at its convergence callback. The sticky
+    // error also prevents further physical kernels and any accepted result.
+    PetscScalar* entries=nullptr;
+    PetscCall(VecGetArrayWrite(output,&entries));
+    std::fill_n(entries,c.layout.owned,0.);
+    PetscCall(VecRestoreArrayWrite(output,&entries));
+    return PETSC_SUCCESS;
+}
+}

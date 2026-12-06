@@ -1,5 +1,21 @@
 # EONSim Codex Session Log
 
+## 2026-12-06 · ARCH-02–ARCH-06 完整实现
+
+读取用户分享的阶段计划、仓库契约和 PR #94 的实际差异，从 ARCH-01 主线 `4d4fddd` 完成剩余职责拆分，并保留既有 `6dd3666`/`ee5ecea` 历史、兼容脚本和测试。没有改变公共头文件、物理公式、默认配置、容差、DoF 编号、checkpoint 布局或集合通信顺序。
+
+用仓库锁文件恢复 PETSc 3.23.7、GCC 15.3.0、Open MPI 5.0.8，分别编译基线与候选 Release。首次整合暴露私有 boundary 头缺 MPI 声明和局部验证程序对 physics 符号的真实依赖；修正 include 与链接目标后完成构建。独立审查发现 FEM 的 `check_petsc` 定义原在 algebra，将原函数体下移 runtime 消除反向链接；HDF5 target 正确传递 MPI 使用要求。五个仓库外消费程序编译、链接、运行通过，完整归档与模块归档合计均为同一组 67 个对象。
+
+本次已执行 23 项定向 CTest，全部通过，包括失败传播、nonlinear acceptance、adaptive PC、matrix-free、MG、FSI COO、RCR、时间重试、HDF5 与 checkpoint。脚本与 CI 选测的 12 个 Python 模块共 124 项唯一测试通过，另有 19 项 FSI runner 测试；重复执行的 profile 子类只计一次。72 个所需历史日志按基线 blob SHA 原样恢复。4 步 generalized-alpha 弹性壁+RCR 同分区对照中，837 个字段标量与 4×40 列历史零差；第 2 步 checkpoint 的双向跨版本恢复零差，12 个 dataset 的布局与值相同。详见[结构化证据](ARCH_02_06_VALIDATION.json)。没有运行 Debug、旧 PETSc、全量测试或性能实验。
+
+本次远端[数值 CI](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47650572680)以 merge `005a62f` 检出与实现相同的 tree，实际通过 95/95 Release CTest、124/124 Python，0 skipped、0 reused；[网站构建](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47650572683)和验证记录归档通过。仅文档收尾继续保留原执行来源，未重跑已验证的生产代码。
+
+补齐源码移动的 CI 映射，逐个继承原文件的测试集合；保留旧 PR 被替代文件路径的增量分类。实现提交 `49a1b29fdf528056c729482eb30afe5bb3c5ed93` 的 GitHub tree 与本地 index 均为 `8c98b19587b2404baa74564e8f026e0e0e660595`，普通快进接续既有 PR，无强推。四份研发记录与架构契约一起更新。知识沉淀选择 development-log 模板，记录生命周期与编译依赖应分别验收的经验，文章保持在 [drafts](../../website/drafts/solver-modules-and-state-lifetimes.md)，待人工审阅。
+
+## ARCH-02–06 · bounded refactor · 2026-12-04
+
+Static refactoring from #93 main 4d4fddd; implementation 6dd3666. Checked moved method bodies, COO assembly constructor, inherited CI rules and relocated benchmark bodies. Local clone blocked by DNS; no compiler, CTest or server run in this session. GitHub CI pending. [Scope and validation](../architecture/ARCH_02_06_REFACTOR.md).
+
 ## 2026-12-02 · FSI-BENCHMARK-01
 
 794 从失败的候选 ELF 定位首步结构残量。用 `ad02a92` 的应变变量避免近单位变形的浮点消减，795 通过 Release 定向回归并提交 796。790 的前八个全局压力峰值提供第三档时间步观测。独立核对 794/795 收据和原生样本的界面合力与 ALE 体积重建。

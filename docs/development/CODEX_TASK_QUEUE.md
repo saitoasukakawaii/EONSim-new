@@ -1,5 +1,23 @@
 # EONSim Codex Task Queue
 
+## ARCH-02–ARCH-06 · 模块职责与构建边界 · 2026-12-06
+
+状态：review。基线 `4d4fddd2e047c997e2cee6a02a28467bc145e553`；接续既有 [PR #94](https://github.com/saitoasukakawaii/EONSim-new/pull/94)，分支 `refactor/eonsim-arch-02-06`。
+
+| 任务 | 实际完成 |
+|---|---|
+| ARCH-02 | 字段验收、Krylov 真残量、精化、PC 更新、SNES 回调与 Workspace 生命周期独立编译 |
+| ARCH-03 | FSI 边界、RCR、装配计划/工作区、已接受状态与统一时间驱动分离 |
+| ARCH-04 | 粗空间、传递、层级、循环、粗层求解、结构返回与诊断分离 |
+| ARCH-05 | runtime/config/geometry/mesh/fem/algebra/kernels/io/physics 模块及真实链接边界；保留完整 `eonsim_core` 归档 |
+| ARCH-06 | 10 个 benchmark/profile 与 12 个研究脚本归位；22 个原入口与 3 个历史 package 别名兼容；源码证据边界显式记录 |
+
+实现提交 `49a1b29` 的[增量 CI](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47650572680)已实际通过 95/95 Release 与 124/124 Python，四项必需检查成功。下一验收门：人工代码审查后按 PR 最终 head 的检查状态合并；合并前不标 `done`。此 PR 修改 CI 路径映射，遵循 `AGENTS.md` 的人工审查要求。已有数值、MPI、模块消费与双向重启证据见[验证记录](ARCH_02_06_VALIDATION.json)及[架构说明](../architecture/ARCH_02_06_REFACTOR.md)。官方 pipe_3D 精度/性能与大规模扩展仍按原独立任务追踪。
+
+## ARCH-02–06 · bounded refactor · 2026-12-04
+
+Qualify ARCH-02–06 PR Release/CLI checks; finish remaining SNES workspace/callback and FSI state driver, MG hierarchy/cycle, narrower dependency targets and evidence-safe research separation as independent tasks. Official pipe_3D accuracy/performance remain open. [Scope](../architecture/ARCH_02_06_REFACTOR.md).
+
 ## FSI-BENCHMARK-01 · 官方 ALE pipe_3D · 2026-12-02
 
 官方数据来源、转换和 nHK/M94 局部验证 PASS。独立复核运行实际界面端点与 ALE/FSI 时间层，然后完善同条件离散。在实际原式和数值预算达标后再执行性能配对。参见 [验证清单](FSI_BENCHMARK_01_VALIDATION.md)。

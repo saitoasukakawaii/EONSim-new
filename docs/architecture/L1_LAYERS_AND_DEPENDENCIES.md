@@ -1,6 +1,6 @@
 # L1：模块边界与依赖
 
-状态：采用。只规定职责和依赖方向，不要求立即建立全部目录、类或 library。
+状态：采用。ARCH-02–06 已按下述职责建立具体模块与独立编译目标；未实现的通用 FEM 扩展仍按实际需求推进，不预建全部目录或类。实现和验收范围见 [ARCH-02–06](ARCH_02_06_REFACTOR.md)。
 
 2026-10-30 扩展设计见 [通用 FEM 规划](GENERAL_FEM_ARCHITECTURE_PLAN.md)。新增职责明确拆分拓扑、几何、有限元空间、DoF/约束、时间映射与执行计划；物理语义、存储排列和预条件分组互相独立。现有 Tet4 路径继续保留；G0B/G0/G5/G1 已在 PR #23 交付，G2/G4 已有必需子集及 #27–#29 二维 P2 标量；完整通用目标仍为规划。#51–#59 的装配与求解实现状态见 [当前能力矩阵](../development/CURRENT_STATUS.md)。具体边界见 [集成验收](../development/FEM_INTEGRATION_VALIDATION.md)，不建立第二套后端或预建全部类。
 
@@ -25,39 +25,55 @@
 
 ### 目录与依赖
 
-```text
-src/main.cpp          # eonsim：配置、prepare/solve 与运行摘要
-include/eonsim/       # 具体公共类型与接口
-src/core/             # 索引、配置结构、计时、错误传播
-src/mesh/             # 输入、分区、局部网格、DoF、边界标签
-src/fem/              # 几何映射、形函数、积分、局部到全局装配
-src/algebra/          # PETSc 对象生命周期、稀疏图、线性/非线性求解
-src/physics/          # fluid、solid、rigid、mesh_motion；实际实现时再建子目录
-src/physics/fsi.cpp   # 当前单体 FSI 组合驱动；未单独建立 coupling 目录
-src/io/               # 分区包、结果、checkpoint
-cases/                # 可运行输入，同时承担最小回归
-cmake/                # 构建和依赖查找
-```
+| 路径 | 当前职责 |
+|---|---|
+| `src/main.cpp`、`include/eonsim/` | 应用入口与具体公共类型/接口 |
+| `src/core/` | 配置、波形和共享 PETSc 错误传播；分别属于 config/runtime 目标 |
+| `src/mesh/` | 输入、分区、局部网格和边界标签 |
+| `src/fem/` | 几何/空间与分布式 DoF/约束布局；分别属于 geometry/fem 目标 |
+| `src/algebra/nonlinear/`、`linear/`、`preconditioner/` | 非线性验收/回调/workspace、线性策略/迭代改进与 PC 生命周期 |
+| `src/algebra/multigrid/` | 粗空间、传递、层级、粗解、cycle 与诊断；public adapter 留在 algebra 根目录 |
+| `src/physics/`、`src/physics/fsi/` | 局部物理核、驱动与 FSI 装配/边界/RCR/接受状态；`fsi.cpp` 调度时间推进与提交 |
+| `src/io/` | 分区结果、checkpoint 与并行输出 |
+| `cases/`、`tests/` | 可运行输入与数值/兼容性验证 |
+| `benchmarks/`、`research/experiments/` | 显式执行的性能测量与研究驱动，旧脚本路径保留兼容入口 |
+| `cmake/`、`scripts/cloud/` | 依赖/目标声明与构建验证自动化 |
 
-下图箭头表示“调用或依赖”，不是执行先后；应用负责组合，底层不得反向依赖应用或某个物理场。
+下图是细分 CMake 目标之间的 PUBLIC 依赖；共同 headers/build-options 和外部库见后表。箭头表示依赖，不是执行顺序。应用通过 core 组合全部实现，底层不反向依赖驱动。
 
 ```mermaid
 flowchart TD
-  A[应用与配置] --> C[耦合驱动]
-  A --> P[物理模块]
-  A --> S[代数与求解器]
-  A --> IO[输入输出]
-  C --> P
-  C --> S
-  P --> F[有限元与装配]
-  F --> M[网格与 DoF]
-  F --> S
-  IO --> M
-  M --> B[核心类型与 MPI 上下文]
-  S --> B
+  P[physics] --> A[algebra]
+  P --> K[kernels]
+  P --> C[config]
+  P --> I[io]
+  A --> F[fem]
+  A --> R[runtime]
+  F --> R
+  F --> M[mesh]
+  M --> G[geometry]
+  K --> G
 ```
 
-实现上可先用一个核心 library、一个应用 target，依赖方向通过头文件组织保持；出现真实编译隔离需求后再拆 library。不以“一目录一库”增加首版构建成本。
+目标以 `EONSim::` 为公共别名，声明在 [EONSimModules.cmake](../../cmake/EONSimModules.cmake)。模块按可复用依赖边界划分，不要求一目录对应一库。
+
+| 目标 | PUBLIC 内部依赖 | 外部依赖与可见性 |
+|---|---|---|
+| `runtime` | — | PUBLIC PETSc、MPI；共享 `check_petsc` 实现 |
+| `geometry` | — | 无 PETSc/MPI/YAML/HDF5/METIS |
+| `config` | — | PRIVATE yaml-cpp |
+| `mesh` | geometry | PRIVATE METIS、HDF5 |
+| `fem` | runtime、mesh | 通过 runtime 使用 PETSc/MPI，不依赖 solver |
+| `algebra` | runtime、fem | PRIVATE BLAS/LAPACK |
+| `kernels` | geometry | 无 PETSc/MPI/YAML/HDF5/METIS |
+| `io` | — | PUBLIC MPI，PRIVATE HDF5 |
+| `physics` | algebra、kernels、config、io | 由明确依赖传递 |
+
+共同公开要求为 `EONSim::headers`、C++17 和 `eonsim_build_options`；后者保留原 Debug/Release、SIMD 与可选 OpenMP 编译约定。`EONSimHDF5` 显式携带 MPI 使用要求，适用于 parallel HDF5 的头文件和链接。静态模块的 PRIVATE 链接依赖由 CMake 传给最终链接，不要求调用方手写依赖列表。
+
+每个实现由所属 OBJECT target 编译一次，细分 STATIC target 服务独立消费者。`eonsim_core`/`EONSim::core` 继续聚合全部对象，`eonsim` 链接 core；默认静态构建的完整 `libeonsim_core.a` 保留旧 replay 工具的直接链接方式。公开头仍在 `include/eonsim/`，`src/` 中的具体 context、workspace 和实现头不导出。当前独立消费者和 67 个对象的归档兼容证据见 [ARCH-02–06](ARCH_02_06_REFACTOR.md)。
+
+研究/性能入口归属见 [entrypoints.json](../../research/entrypoints.json)。生产默认、经验证的可选算法、研究组合和性能证据各有明确范围；脚本所在目录不会改变算法默认值或验收等级。
 
 ### 首版核心职责
 
@@ -88,7 +104,7 @@ flowchart TD
 
 首版不建立通用后端基类；具体 PETSc wrapper 和函数即可。第二个后端真正进入实现时，才根据已有调用提炼接口。MFEM、deal.II、libCEED、Kokkos 是不同层级的可选工具，研究它们不等于全部链接。
 
-细化上图中的 `fem`：`fem/kernel` 仅提供基函数、几何和局部计算；`fem/assembly` 是局部贡献接入代数对象的桥接层。物理局部核依赖前者，不包含 PETSc/MPI 头文件；桥接层可同时依赖 mesh、kernel 和 algebra。algebra 通过回调获得算子作用，不能反向包含 thermal/fluid/solid 的实现。
+当前 `geometry` 提供基函数、几何和局部计算；`fem` 提供字段/约束布局、owned/ghost 映射与稀疏预分配，只依赖 mesh 和 PETSc runtime。物理局部 `kernels` 依赖 geometry，不包含 PETSc/MPI 头文件。FSI 装配桥接位于 `physics/fsi/`，可组合布局、局部核和 algebra；algebra 通过回调获得算子作用，不反向包含物理驱动。未来通用 assembly 抽象仍应遵守该方向，避免布局与求解器互相依赖。
 
 局部核以“几何视图、当前场视图、只读已接受材料历史、参数 → 残量/切线与临时材料结果”为边界。区域和边界使用标签或实体 ID 视图，共享同一 mesh 存储；不要为每种物理场复制整张网格。运行时字符串只在配置/选择阶段解析，积分点循环使用确定类型和连续数组。
 

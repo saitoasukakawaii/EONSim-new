@@ -21,9 +21,11 @@
 
 `-diagnostics basic|full` 是运行期开关，不改变编译模式。Release 开启详细日志不会自动变成 Debug；`RelWithDebInfo` 也不能代替 Debug。`NDEBUG` 与自定义宏统一由构建设置，禁止在不同源文件各自定义。
 
-实际CMake目标为 `eonsim_build_options`、`eonsim_core`、`eonsim` 和 `verify_*`；
-`BUILD_TESTING=ON` 才注册验证。Debug/Release presets分别使用Ninja独立目录，
-`MHPC_DEBUG` 由配置生成，不覆盖两种构建的数学模型。
+实际 CMake 目标包括 `eonsim_build_options`、`EONSim::runtime/geometry/config/mesh/fem/algebra/kernels/io/physics`、`eonsim_core`、`eonsim` 和 `verify_*`；模块声明在 `cmake/EONSimModules.cmake`，测试注册在 `cmake/EONSimTests.cmake`。每个实现由所属 OBJECT target 编译一次，细分静态库服务独立消费者，完整 core 聚合相同对象。默认静态构建保留原 `libeonsim_core.a`，应用仍链接 core，验证程序按实际使用链接细分目标。公开头为 `include/eonsim/`，私有 `src/` 实现头不导出；依赖方向见 [L1 模块边界](../architecture/L1_LAYERS_AND_DEPENDENCIES.md)。
+
+`BUILD_TESTING=ON` 才注册验证。Debug/Release presets 分别使用 Ninja 独立目录，`MHPC_DEBUG` 由配置生成，不覆盖两种构建的数学模型。
+
+`benchmarks/` 和 `research/experiments/` 分别持有显式执行的性能与研究驱动，不加入默认生产调用或 CTest。22 个旧 `scripts/` 入口和 3 个历史 `scripts/benchmarks/` 别名继续可用；完整归属与源码证据规则见 [入口清单](../../research/entrypoints.json)。入口兼容性测试不启动仿真，不将其通过数记为数值或性能验证。
 
 ```cpp
 // 只把无副作用的内部不变量放在 Debug 断言中。
@@ -126,7 +128,7 @@ GitHub Actions `core-numerics.yml` 仅在面向 main 的 PR 自动运行；分�
 scripts/cloud/run.sh 3.23.7 release explicit .cloud build/ci/plan.json
 ```
 
-执行器配置后读取真实 CTest inventory，核对映射完整性、名称唯一性及清单非空；只构建所选测试对应的目标和锁定运行时探针。`eonsim_core` 仍是一个库，构建 eonsim 会编译整个核心库，不声称已有逐源增量构建缓存。运行时探针按所选最大 rank 检查一次；若已选中 runtime_mpi，不额外执行同一探针。JUnit 必须与选择清单完全对应，缺失、重复、意外跳过或失败均拒绝通过。
+执行器配置后读取真实 CTest inventory，核对映射完整性、名称唯一性及清单非空；只构建所选测试对应的目标和锁定运行时探针。细分目标使只依赖 geometry、kernels、io 或 algebra 的验证入口具有各自依赖闭包；构建应用 `eonsim` 仍需要完整 core 的全部模块。OBJECT 目标只消除同一次构建中重复编译实现，不代表跨 CI run 复用编译缓存。运行时探针按所选最大 rank 检查一次；若已选中 runtime_mpi，不额外执行同一探针。JUnit 必须与选择清单完全对应，缺失、重复、意外跳过或失败均拒绝通过。
 
 `workflow_dispatch` 的 `selection` 提供 `incremental`（默认，比较 `base_ref`）、`explicit`（逗号/空白分隔的精确 `tests` 名称）、`all`（用户显式全量）。PR 不允许切换为 explicit/all。workflow_dispatch 的 mode 默认 release，针对故障可选择 debug 配合 selection=explicit 的精确测试名；Debug 只保存专项 evidence，不产生 PR receipt。手动全量仍经过精确 inventory 与结果核对；只有勾选 `run_legacy_petsc` 才运行 3.19.6 Release 的 mpi-failure 专项。手动运行不作为 PR 历史复用基线。
 

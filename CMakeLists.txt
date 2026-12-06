@@ -38,9 +38,15 @@ find_path(EONSIM_METIS_INCLUDE_DIR metis.h HINTS "${EONSIM_PETSC_ROOT}/${EONSIM_
 find_library(EONSIM_METIS_LIBRARY metis HINTS ${EONSIM_PETSC_LIBRARY_DIRS} "${EONSIM_PETSC_ROOT}/${EONSIM_PETSC_ARCH}/lib" REQUIRED)
 find_path(EONSIM_HDF5_INCLUDE_DIR hdf5.h HINTS "${EONSIM_PETSC_ROOT}/${EONSIM_PETSC_ARCH}/include" PATH_SUFFIXES hdf5/serial hdf5/openmpi REQUIRED)
 find_library(EONSIM_HDF5_LIBRARY hdf5 HINTS ${EONSIM_PETSC_LIBRARY_DIRS} "${EONSIM_PETSC_ROOT}/${EONSIM_PETSC_ARCH}/lib" PATH_SUFFIXES hdf5/serial hdf5/openmpi REQUIRED)
+add_library(EONSimMetis INTERFACE)
+target_include_directories(EONSimMetis INTERFACE "${EONSIM_METIS_INCLUDE_DIR}")
+target_link_libraries(EONSimMetis INTERFACE "${EONSIM_METIS_LIBRARY}")
+add_library(EONSimHDF5 INTERFACE)
+target_include_directories(EONSimHDF5 INTERFACE "${EONSIM_HDF5_INCLUDE_DIR}")
+target_link_libraries(EONSimHDF5 INTERFACE "${EONSIM_HDF5_LIBRARY}" MPI::MPI_CXX)
+# Retained for existing consumers; production modules declare each dependency.
 add_library(EONSimPartitionDeps INTERFACE)
-target_include_directories(EONSimPartitionDeps INTERFACE "${EONSIM_METIS_INCLUDE_DIR}" "${EONSIM_HDF5_INCLUDE_DIR}")
-target_link_libraries(EONSimPartitionDeps INTERFACE "${EONSIM_METIS_LIBRARY}" "${EONSIM_HDF5_LIBRARY}")
+target_link_libraries(EONSimPartitionDeps INTERFACE EONSimMetis EONSimHDF5)
 
 add_library(eonsim_build_options INTERFACE)
 target_compile_definitions(eonsim_build_options INTERFACE
@@ -49,67 +55,15 @@ target_compile_definitions(eonsim_build_options INTERFACE
     EONSIM_ELEMENT_SIMD=$<BOOL:${EONSIM_ENABLE_ELEMENT_SIMD}>
 )
 
-add_library(eonsim_core
-    src/core/config.cpp
-    src/core/boundary_waveforms.cpp
-    src/mesh/gmsh.cpp
-    src/mesh/mesh_import.cpp
-    src/mesh/fsi_domains.cpp
-    src/mesh/partition.cpp
-    src/fem/scalar_p2_space.cpp
-    src/fem/tet4.cpp
-    src/fem/boundary_geometry.cpp
-    src/fem/field_layout.cpp
-    src/algebra/linear_system.cpp
-    src/algebra/nonlinear_system.cpp
-    src/algebra/solver_diagnostics.cpp
-    src/algebra/schur_solver.cpp
-    src/algebra/pc_plan.cpp
-    src/algebra/rcr_port_pc.cpp
-    src/algebra/coupled_velocity_pc.cpp
-    src/algebra/pressure_schur_pc.cpp
-    src/algebra/interface_patch_pc.cpp
-    src/algebra/monolithic_fsi_mg.cpp
-    src/algebra/fsi_mg_options.cpp
-    src/algebra/distributed_mg_layout.cpp
-    src/algebra/deflated_fgmres.cpp
-    src/algebra/fsi_level_smoother.cpp
-    src/physics/fsi_pressure_operators.cpp
-    src/physics/fluid_element.cpp
-    src/fem/reduced_layout.cpp
-    src/physics/fsi_diagnostics.cpp
-    src/physics/fsi.cpp
-    src/physics/fsi_output.cpp
-    src/physics/fsi_element.cpp
-    src/physics/motion.cpp
-    src/physics/ale.cpp
-    src/physics/solid.cpp
-    src/physics/hyperelastic.cpp
-    src/physics/solid_element.cpp
-    src/physics/fluid.cpp
-    src/physics/fluid_boundary.cpp
-    src/physics/poisson.cpp
-    src/physics/scalar_p2.cpp
-    src/physics/scalar2d.cpp
-    src/io/checkpoint.cpp
-    src/io/vtu.cpp
-    src/io/parallel_hdf5.cpp
-)
-target_include_directories(eonsim_core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")
-target_link_libraries(eonsim_core
-    PUBLIC eonsim_build_options PETSc::PETSc MPI::MPI_CXX
-    PRIVATE EONSimBLAS::BLASLAPACK yaml-cpp::yaml-cpp EONSimPartitionDeps
-)
-
 if(EONSIM_ENABLE_OPENMP AND OpenMP_CXX_FOUND)
-    target_link_libraries(eonsim_core PUBLIC OpenMP::OpenMP_CXX)
+    target_link_libraries(eonsim_build_options INTERFACE OpenMP::OpenMP_CXX)
 endif()
+include(EONSimModules)
 
 add_executable(eonsim src/main.cpp)
 target_link_libraries(eonsim PRIVATE eonsim_core)
 
 if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
-    target_compile_options(eonsim_core PRIVATE -Wall -Wextra -Wpedantic)
     target_compile_options(eonsim PRIVATE -Wall -Wextra -Wpedantic)
 endif()
 

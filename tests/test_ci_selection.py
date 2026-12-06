@@ -60,13 +60,48 @@ class SelectionTests(unittest.TestCase):
                          ['fsi_alpha_verification','fsi_time_verification'])
 
     def test_unknown_never_falls_back_to_all(self):
-        for path in ('src/physics/new_model.cpp','tests/verify_new.py','scripts/cloud/new_runner.py'):
+        for path in ('src/physics/new_model.cpp','tests/verify_new.py','scripts/cloud/new_runner.py',
+                     'benchmarks/solvers/new_benchmark.py','research/experiments/new_study.py'):
             with self.subTest(path=path), self.assertRaisesRegex(ValueError,'Missing CI mapping'):
                 s.classify([path],POLICY)
 
     def test_existing_production_paths_have_mappings(self):
-        paths=subprocess.check_output(['git','ls-files','src','include','cases','cmake','scripts','tests','environments','.github'],cwd=ROOT,text=True).splitlines()
+        paths=subprocess.check_output(['git','ls-files','src','include','cases','cmake','scripts','tests','benchmarks','research','environments','.github'],cwd=ROOT,text=True).splitlines()
         s.classify(paths,POLICY)
+
+    def test_extracted_modules_keep_their_original_coverage(self):
+        owners={
+            'src/algebra/nonlinear': 'src/algebra/nonlinear_system.cpp',
+            'src/algebra/linear': 'src/algebra/nonlinear_system.cpp',
+            'src/algebra/preconditioner': 'src/algebra/nonlinear_system.cpp',
+            'src/algebra/multigrid': 'src/algebra/monolithic_fsi_mg.cpp',
+            'src/physics/fsi': 'src/physics/fsi.cpp',
+        }
+        pairs=[(path.relative_to(ROOT).as_posix(),owner)
+               for directory,owner in owners.items()
+               for path in sorted((ROOT/directory).iterdir()) if path.is_file()]
+        pairs += [('src/core/petsc_runtime.cpp','src/algebra/linear_system.cpp'),
+                  ('cmake/EONSimModules.cmake','CMakeLists.txt')]
+        for path,owner in pairs:
+            with self.subTest(path=path):
+                actual=s.classify([path],POLICY)
+                expected=s.classify([owner],POLICY)
+                for kind in ('tests','python'):
+                    self.assertEqual(actual[kind],expected[kind])
+
+    def test_script_relocations_keep_checks_and_add_entrypoint_regressions(self):
+        manifest=json.loads((ROOT/'research/entrypoints.json').read_text())
+        for entry in manifest['relocations']+manifest['additional_aliases']:
+            with self.subTest(path=entry['canonical']):
+                legacy=s.classify([entry['legacy']],POLICY)
+                canonical=s.classify([entry['canonical']],POLICY)
+                for kind in ('tests','python'):
+                    self.assertEqual(legacy[kind],canonical[kind])
+                self.assertTrue({'tests/test_script_entrypoints.py',
+                                 'tests/test_benchmark_layout.py'} <= set(canonical['python']))
+        got=s.classify(['research/entrypoints.json'],POLICY)
+        self.assertEqual(got['tests'],[])
+        self.assertEqual(got['python'],['tests/test_benchmark_layout.py','tests/test_script_entrypoints.py'])
 
     def test_declared_targets_and_ranks(self):
         self.assertEqual(s.targets_for(['poisson_verification'],POLICY['tests']),['eonsim'])

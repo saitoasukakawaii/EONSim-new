@@ -1,5 +1,17 @@
 # EONSim Codex Development Progress
 
+## ARCH-02–ARCH-06 · 完整实现与本地验收 · 2026-12-06
+
+状态：review。[PR #94](https://github.com/saitoasukakawaii/EONSim-new/pull/94) 继续使用 `refactor/eonsim-arch-02-06`，保留 `6dd3666`、`ee5ecea` 的原始历史。已补齐非线性求解生命周期、FSI 装配与状态、MG 各层职责、真实模块构建目标以及 22 个性能/研究脚本的归属；3 个旧 package 入口继续兼容。
+
+锁定 PETSc 3.23.7 Release 基线和候选均构建成功，23/23 定向 CTest、实际选择的 12 个 Python 模块共 124/124 项唯一测试及另 19 项 FSI runner 测试通过。独立模块消费程序 5/5 通过；同分区四步 FSI 的字段与历史、双向 checkpoint 恢复均为零差。实现提交 [`49a1b29`](https://github.com/saitoasukakawaii/EONSim-new/commit/49a1b29fdf528056c729482eb30afe5bb3c5ed93) 已推送，本次[增量 CI](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47650572680)实际执行 95/95 Release、124/124 Python，0 旧数值复用；四项必需检查成功，PR 待人工审查合并。既有旧 head 的绿色检查不作为本次资格。
+
+[架构记录](../architecture/ARCH_02_06_REFACTOR.md) · [本次验证证据](ARCH_02_06_VALIDATION.json) · [知识草稿](../../website/drafts/solver-modules-and-state-lifetimes.md)
+
+## ARCH-02–06 · bounded refactor · 2026-12-04
+
+ARCH-02–06 bounded source refactor pushed; nonlinear policies, FSI port/assembly plan, MG transfer, config object build and benchmark layout are implemented. Runtime CI pending; remaining callbacks, state driver, hierarchy and dependency splits OPEN. See [architecture note](../architecture/ARCH_02_06_REFACTOR.md).
+
 2026-12-02，788、789、792 在首步超出 Newton 预算。794 定位结构块近零应变的拒收，795 测试稳定本构 `ad02a92` 通过，796 使用原物理参数和接受阈值重新计算。790 完成第三档时间步的初始八个共同端点。 [物理验证](FSI_BENCHMARK_01_VALIDATION.md)
 
 2026-12-02，FSI-BENCHMARK-01 的 779、780 和 784 完成原始 Tet4 网格的紧容差与减半步长对照。最大压力相对 L2 差在首个共同时间点达到 0.41835。量化了网格 CG 绝对容差的影响。EONSim 补齐网格弹性和入口回流项，787 完成 Release 选测和 32 rank 准备，788 进入候选运行。 [物理验证](FSI_BENCHMARK_01_VALIDATION.md)
