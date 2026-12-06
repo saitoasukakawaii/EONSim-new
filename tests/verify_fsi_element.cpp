@@ -560,6 +560,7 @@ int main(int argc,char** argv) {
             auto cell=data;
             cell.fluid.convection=k%2; cell.fluid.viscosity+=.1*k;
             cell.regular_metric_dt=k%3==0?.019:0.; cell.mesh_dt=.021+.002*k;
+            cell.node_mesh_dt[1]=.031; cell.node_mesh_dt[3]=.027;
             cell.fluid.tau=k%3==1?0.:.02;
             cell.inlet_faces=k%2?std::vector<Tri3Topology::Nodal<int>>{{0,3,2}}:std::vector<Tri3Topology::Nodal<int>>{};
             auto state=x;

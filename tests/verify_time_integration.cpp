@@ -4,7 +4,34 @@
 #include "eonsim/fsi.hpp"
 #include <iostream>
 using namespace eonsim;
+
+// Prescribed endpoint accelerations isolate the kinematic map from the spatial system.
+static void verify_svfsi_wall_step() {
+    for(double rho:{0.,.5,1.}) {
+        const double af=1/(1+rho),am=(3-rho)/(2*(1+rho));
+        const double gamma=.5+am-af,beta=.25*std::pow(1+am-af,2);
+        double d=0,v=0,a=0;
+        for(double a_next:{2.,-3.}) {
+            const double h=a_next>0?.025:.017;
+            const double v_next=v+h*((1-gamma)*a+gamma*a_next);
+            const double d_next=d+h*v+h*h*((.5-beta)*a+beta*a_next);
+            const double stage_v=v+af*(v_next-v);
+            const auto map=AlphaStep::svfsi_wall(h,rho);
+            const double stage_d=map.displacement_reference(d,v,a)+map.displacement_dt()*stage_v;
+            if(std::abs(map.endpoint(d,stage_d)-d_next)>1e-15 ||
+               std::abs(map.endpoint(v,stage_v)-v_next)>1e-15 ||
+               std::abs(map.endpoint_rate(v,a,stage_v)-a_next)>1e-13 ||
+               std::abs((stage_v-map.reference(v,a))/map.effective_dt()-((1-am)*a+am*a_next))>1e-13)
+                throw std::runtime_error("svFSI wall stage/endpoint map disagrees with the Newmark recurrence");
+            if(rho==.5&&a==0&&std::abs(map.endpoint(d,stage_d)/(h*v_next)-49./96.)>1e-14)
+                throw std::runtime_error("Unexpected cold-start wall coefficient");
+            d=d_next; v=v_next; a=a_next;
+        }
+    }
+}
+
 int main() {
+    verify_svfsi_wall_step();
     // A short capacitor step on top of a large pressure offset still has a finite rate.
     const RcrOutlet outlet{2,4.,16.,.01,100000.,100000.};
     for(double dt:{1e-12,1e-6,.1,1e4}) for(double q:{-1.,0.,1.}) {

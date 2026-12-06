@@ -54,11 +54,15 @@ struct TimeHistory {
  * beta只供二阶位移重建。一阶与二阶共享alpha_f，但有各自的alpha_m/gamma及导数历史。
  */
 struct AlphaParameters { double alpha_m,alpha_f,gamma,beta; };
+inline double newmark_beta(double alpha_m,double alpha_f) {
+    const double weight=1+alpha_m-alpha_f;
+    return .25*weight*weight;
+}
 inline AlphaParameters alpha_parameters(double rho,bool second_order) {
     if(!std::isfinite(rho)||rho<0||rho>1) throw std::runtime_error("generalized-alpha rho_infinity must be in [0,1]");
     const double am=second_order?(2-rho)/(1+rho):(3-rho)/(2*(1+rho));
     const double af=1/(1+rho),gamma=.5+am-af;
-    const double beta=second_order?.25*(1+am-af)*(1+am-af):0;
+    const double beta=second_order?newmark_beta(am,af):0;
     return {am,af,gamma,beta};
 }
 /** stage速度（或一阶状态）为独立未知量。导数评价=(stage-reference)/effective_dt。
@@ -70,6 +74,12 @@ struct AlphaStep {
     double h;
     AlphaStep(double step,double rho,bool second_order):p(alpha_parameters(rho,second_order)),h(step) {
         if(!(h>0)||!std::isfinite(h)) throw std::runtime_error("Invalid generalized-alpha step");
+    }
+    /// svFSI phys_FSI uses the fluid alpha_m for both momentum and the wall Newmark update.
+    static AlphaStep svfsi_wall(double step,double rho) {
+        AlphaStep map(step,rho,false);
+        map.p.beta=newmark_beta(map.p.alpha_m,map.p.alpha_f);
+        return map;
     }
     double effective_dt() const { return p.alpha_f*p.gamma*h/p.alpha_m; }
     double reference(double accepted,double rate) const {

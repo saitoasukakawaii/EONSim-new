@@ -27,6 +27,12 @@ struct FsiElementData {
     /// Positive time (s) selects current regular-Tet4 cell metric coefficients, differentiated in Newton.
     double regular_metric_dt=0;
     double mesh_dt=0; ///< 正值指定网格位移到stage速度的链分母；0沿用fluid.dt（BE/BDF2）。
+    /// Optional nodal displacement-to-velocity denominators for mixed wall/interior ALE cells.
+    Tet4Topology::Nodal<double> node_mesh_dt{};
+    double mesh_velocity_dt(int a) const {
+        if(node_mesh_dt[a]>0) return node_mesh_dt[a];
+        return mesh_dt>0?mesh_dt:fluid.dt;
+    }
     double inlet_pressure=1;
     double backflow_stabilization=0; ///< Relative normal backflow on faces with prescribed pressure.
 };
@@ -56,7 +62,8 @@ Tet4Ale::State<double> fsi_element_action(const FsiElementData& data,
  * when the assembled preconditioner is reused. No history ownership or MPI.
  */
 struct FsiElementLinearization {
-    std::array<double,132> coefficients{};
+    static constexpr int coefficient_count=135;
+    std::array<double,coefficient_count> coefficients{};
     struct Face { Tri3Topology::Nodal<int> nodes; Point edge1,edge2; double factor; };
     std::vector<Face> faces;
 };

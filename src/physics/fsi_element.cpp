@@ -127,7 +127,7 @@ Tet4Flow::State<S> fluid_ale_residual(const FsiElementData& data,const Tet4Ale::
     Tet4Flow::State<S> fluid{};
     for(int a=0;a<Tet4Topology::nodes;++a) {
         if(data.fluid.convection||data.backflow_stabilization>0) for(int c=0;c<Space3::dimension;++c) {
-            velocity[a][c]=(x[Tet4Ale::dof(a,Tet4Ale::mesh_offset+c)]-data.previous_mesh[a][c])/(data.mesh_dt>0?data.mesh_dt:data.fluid.dt);
+            velocity[a][c]=(x[Tet4Ale::dof(a,Tet4Ale::mesh_offset+c)]-data.previous_mesh[a][c])/data.mesh_velocity_dt(a);
             if(pressure_columns&&data.fluid.convection) pressure_columns->mean_transport[c]+=Tet4Topology::mean_weight*data.fluid.density*
                 (primal(x[Tet4Ale::dof(a,c)])-primal(velocity[a][c]));
         }
@@ -377,12 +377,12 @@ enum ActionCoefficient : int {
     volume=0,gradient=1,fluid_value=13,velocity_gradient=29,pressure_gradient=38,
     transport=41,momentum=53,momentum_sum=65,strong=68,supg=71,mean_pressure=80,
     divergence=81,tau=82,grad_div=83,adv_density=84,viscosity=85,mass=86,
-    inverse_mesh_dt=87,metric=88,relative=97,relative_sum=109,metric_factor=112,
-    inverse_trace=113,trace_factor=114,viscous_metric_factor=115,mesh_stiffness=116
+    inverse_mesh_dt=87,metric=91,relative=100,relative_sum=112,metric_factor=115,
+    inverse_trace=116,trace_factor=117,viscous_metric_factor=118,mesh_stiffness=119
 };
 
 template<class S>
-Tet4Ale::State<S> cached_fluid_action(const std::array<S,132>& c,const Tet4Ale::State<S>& direction) {
+Tet4Ale::State<S> cached_fluid_action(const std::array<S,FsiElementLinearization::coefficient_count>& c,const Tet4Ale::State<S>& direction) {
     std::array<S,12> dg{},dt{},dm{};
     std::array<S,9> du{},dsupg{};
     Space3::Vector<S> dp{},dsum{},dstrong{},drsum{};
@@ -400,7 +400,7 @@ Tet4Ale::State<S> cached_fluid_action(const std::array<S,132>& c,const Tet4Ale::
             for(int i=0;i<3;++i)
                 du[3*i+j]+=direction[Tet4Ale::dof(a,i)]*c[gradient+3*a+j]+c[fluid_value+4*a+i]*dg[3*a+j];
             dt[3*a+j]=c[adv_density]*(direction[Tet4Ale::dof(a,j)]-
-                c[inverse_mesh_dt]*direction[Tet4Ale::dof(a,Tet4Ale::mesh_offset+j)]);
+                c[inverse_mesh_dt+a]*direction[Tet4Ale::dof(a,Tet4Ale::mesh_offset+j)]);
         }
     }
     for(int i=0;i<3;++i) ddiv+=du[3*i+i];
@@ -411,7 +411,7 @@ Tet4Ale::State<S> cached_fluid_action(const std::array<S,132>& c,const Tet4Ale::
         // For Stokes, all cached relative velocities are zero, so the
         // quadratic advection derivative below vanishes as required.
         dr[3*a+i]=direction[Tet4Ale::dof(a,i)]-
-            c[inverse_mesh_dt]*direction[Tet4Ale::dof(a,Tet4Ale::mesh_offset+i)];
+            c[inverse_mesh_dt+a]*direction[Tet4Ale::dof(a,Tet4Ale::mesh_offset+i)];
         drsum[i]+=dr[3*a+i];
     }
     S dadvection{},dsquare{},dtrace{};
@@ -510,9 +510,9 @@ FsiElementLinearization fsi_prepare_action(const FsiElementData& data,const Tet4
     auto& c=out.coefficients;
     const auto& p=data.fluid;
     c[volume]=g.volume; c[viscosity]=p.viscosity; c[mass]=p.dt>0?p.density/p.dt:0.;
-    c[inverse_mesh_dt]=1./(data.mesh_dt>0?data.mesh_dt:p.dt);
     c[adv_density]=p.convection?p.density:0.; c[tau]=p.tau; c[grad_div]=p.grad_div_viscosity;
     for(int a=0;a<4;++a) {
+        c[inverse_mesh_dt+a]=1./data.mesh_velocity_dt(a);
         c[mean_pressure]+=.25*x[Tet4Ale::dof(a,3)];
         for(int i=0;i<4;++i) c[fluid_value+4*a+i]=x[Tet4Ale::dof(a,i)];
         for(int j=0;j<3;++j) {
@@ -520,7 +520,7 @@ FsiElementLinearization fsi_prepare_action(const FsiElementData& data,const Tet4
             c[pressure_gradient+j]+=x[Tet4Ale::dof(a,3)]*g.gradients[a][j];
             for(int i=0;i<3;++i) c[velocity_gradient+3*i+j]+=x[Tet4Ale::dof(a,i)]*g.gradients[a][j];
             if(p.convection) c[relative+3*a+j]=x[Tet4Ale::dof(a,j)]-
-                (x[Tet4Ale::dof(a,Tet4Ale::mesh_offset+j)]-data.previous_mesh[a][j])*c[inverse_mesh_dt];
+                (x[Tet4Ale::dof(a,Tet4Ale::mesh_offset+j)]-data.previous_mesh[a][j])*c[inverse_mesh_dt+a];
             c[relative_sum+j]+=c[relative+3*a+j];
             c[transport+3*a+j]=p.density*c[relative+3*a+j];
         }
@@ -577,7 +577,7 @@ Tet4Ale::State<double> fsi_element_action(const FsiElementLinearization& cache,c
 void fsi_element_action_batch(const FsiElementLinearization* const* data,const Tet4Ale::State<double>* directions,
     Tet4Ale::State<double>* result,std::size_t count) {
     if(count==0||count>ActionLanes::width) throw std::runtime_error("FSI action batch needs 1..4 cells");
-    std::array<ActionLanes,132> coefficients;
+    std::array<ActionLanes,FsiElementLinearization::coefficient_count> coefficients;
     Tet4Ale::State<ActionLanes> direction;
     for(std::size_t lane=0;lane<ActionLanes::width;++lane) {
         const auto source=lane<count?lane:0;
