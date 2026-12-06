@@ -1,0 +1,83 @@
+{
+  "workspace_on_server": "/home/shuoxing/workspace",
+  "history_root": "fsi-benchmark-01-sol-evidence",
+  "next_root": "EONSim-pipe3d-next-run.nqgwoIvH",
+  "audit_root": "EONSim-pipe3d-audit.VrzutlyR",
+  "delivery": {
+    "path_under_next": "delivery",
+    "branch": "codex/pipe3d-startup-schur",
+    "head": "d4edddea5fce49a62dbc9fe1b81ff3360a88f6f6",
+    "git_status_short": "## codex/pipe3d-startup-schur",
+    "origin": "/home/shuoxing/workspace/EONSim-pipe3d-audit.VrzutlyR/checkout"
+  },
+  "execution": {
+    "actual_model": "gpt-6.2-sol",
+    "reasoning_effort_verified": false,
+    "run_mode": "read-only SSH inventory and SHA-256 verification",
+    "new_slurm_jobs": [],
+    "historical_slurm_status_for_all_listed_jobs": "COMPLETED 0:0",
+    "python": "/home/shuoxing/miniforge/bin/python3",
+    "python_version": "3.12.7",
+    "numpy_version": "2.1.3"
+  },
+  "official_pinned_repo_under_history": "772-independent-audit.Kngh5JId/pinned-tests",
+  "official_case_subdirectory": "07-fsi/ale/03-pipe_3D",
+  "official_output_subdirectory_under_case": "32-procs",
+  "verified_772_restart_samples": {
+    "stFile_001.bin": "7a55682bc16324f2fefaceb30ddaebfa6c3d10d289d5c4138dccfb6969f495f3",
+    "stFile_007.bin": "b8f10650fc3262735c1b10f04ac263c1e87f79ba03f95a6b340ddb78540b5ed5",
+    "stFile_008.bin": "68989c505e8c54a743faf6e24d12b1494838b7640f864f913bba49f615fe6b45",
+    "stFile_079.bin": "90de5ea47d350899cb1cee52dd0ad8da2d4458405da920470426a40fc4b23da4",
+    "stFile_080.bin": "524c2bc45c402a0ec4eeb26845d63fcc36ebc8a2e70ed47bfb95e10dcb4b578f"
+  },
+  "verified_816_normalized_receipt_under_next": "artifacts/startup-eight/sha256.txt",
+  "historical_796_test_under_history": "ad02a929-candidate.1pQFzsed/hyperelastic-ctest.log",
+  "official_deck_under_case": "svFSI.inp",
+  "official_mesh_under_case": "mesh",
+  "eonsim_mesh_and_partition_under_history": "ad02a929-candidate.1pQFzsed/case",
+  "eonsim_mesh_and_partition_verified_against_796_manifests": true,
+  "partition_manifest_under_case": "part32/manifest.yaml",
+  "elf": {
+    "svfsi": {
+      "path_under_history": "official-pipe3d.0vQLMgmB/build/bin/svFSI",
+      "source_commit": "7bdb74cdd517310d6bf32c0bb7d42072aeac8658",
+      "sha256": "cece46d013002e20e03b68db88a0d596a75d5568b0f62d30ec7c7d6ae1dcfa26"
+    },
+    "original_eonsim": {
+      "path_under_history": "ad02a929-candidate.1pQFzsed/build-release/eonsim",
+      "source_commit": "ad02a929e07374288fbfa9aae12a60c5b3471b32",
+      "sha256": "68101759b40244c511bc284c45dd8e43542354035f3a625fefdeb155b4589f41"
+    },
+    "startup_eonsim": {
+      "path_under_next": "build-startup-fixed/eonsim",
+      "source_commit": "926c8bae0cb66c1130a8bd296fc998d366a83d05",
+      "sha256": "ee24bf0c8929ea0d10e43b9838d76a8e2b40b4f53c71ce8f263a226df7bb869b"
+    }
+  },
+  "jobs": {
+    "772": {"root": "history", "directory": "official-pipe3d-bound.3ft7xbS0", "positive_endpoints": 80, "elf": "svfsi", "raw_manifest_verified": true},
+    "779": {"root": "history", "directory": "svfsi-772-reference-A.dHUMkysY", "positive_endpoints": 80, "elf": "svfsi", "raw_manifest_verified": true},
+    "780": {"root": "history", "directory": "svfsi-772-reference-B.4Dsd0oLS", "positive_endpoints": 160, "elf": "svfsi", "raw_manifest_verified": true},
+    "798": {"root": "history", "directory": "svfsi-772-reference-full-dt4.OMVDqn3p", "positive_endpoints": 320, "elf": "svfsi", "raw_manifest_verified": true},
+    "796": {"root": "history", "directory": "ad02a929-candidate.1pQFzsed/run-superlu-dist", "positive_endpoints": 80, "elf": "original_eonsim", "raw_manifest_verified": true, "config_sha256": "03dcf5f4bdc8c95c396a433bf9b59cb631c1ea9380e4f0255b50ba23e6676971"},
+    "816": {"root": "next", "directory": "runs/startup-svfsi8", "positive_endpoints": 8, "elf": "startup_eonsim", "raw_manifest_verified": null, "config_sha256": "cc089897ff256393edb0e09212be19a4e7b0b4050d4550c16b36d753455d966e"},
+    "827": {"root": "next", "directory": "runs/startup-full80", "positive_endpoints": 80, "elf": "startup_eonsim", "raw_manifest_verified": true, "config_sha256": "cc089897ff256393edb0e09212be19a4e7b0b4050d4550c16b36d753455d966e"},
+    "828": {"root": "next", "directory": "runs/startup-half16", "positive_endpoints": 16, "elf": "startup_eonsim", "raw_manifest_verified": true, "config_sha256": "470635246dd32d450f485d8a7044622d8ae1e8ff0905647224827b3188df11d6"},
+    "829": {"root": "next", "directory": "runs/startup-quarter32", "positive_endpoints": 32, "elf": "startup_eonsim", "raw_manifest_verified": true, "config_sha256": "d014aed27dbe6e4d4aa1e8a52bd5f04349be9cefa5c0412dcd1fa868d69b8bcf"}
+  },
+  "normalized_schema_version": 1,
+  "verified_against_historical_npz_manifest": {
+    "772": "50137433b946f33a3f6bc02c895b5bf849f6b04e86c8f4d8808dbd581999e1cb",
+    "796": "8fb93296272d93c21e6c7f5dfc4c3cb2c4505b51e2dda9dc70ac4a9ad577ce04",
+    "827": "8d707c4ebc24e7045273c4ef9e87aeb2f80186f18c59b0f00f47e0b31c34a107"
+  },
+  "refinement_slice_directory_under_next": "artifacts/startup-refinement-short",
+  "refinement_slice_sha256_measured_now": {
+    "candidate-h.npz": "a15d585c53b036d9f8b79fbb25cdca5902e7e652443cedf76e343a0ae15307d1",
+    "candidate-h2.npz": "3e53f546f39d96f6c4f05044fa4e1d933fbe805e1e7a9bf3a8dd0e2f321b8729",
+    "candidate-h4.npz": "702a5ef1479b406fafe066f9a853c57d18bfcc4c85f81fe6745397f939fdbea2",
+    "reference-h.npz": "b2db8db95be6fec9b29caccd2b54fd2a07750ea2adc1cbb02a7c44806c951908",
+    "reference-h2.npz": "0d27e8e8d37351fdd66d916b2c9cae846ad9160d910fe5611367764bb485c966",
+    "reference-h4.npz": "0f6d6c030c3da4e8251bc0a63caf8000f1bc8dea515e1b9f4781925d332ea702"
+  }
+}
