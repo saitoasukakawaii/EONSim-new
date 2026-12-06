@@ -492,6 +492,7 @@ struct LinearDiagnostics {
     PetscInt started=0,completed=0;
     bool enabled=false;
     std::string protocol_hash;
+    PetscBool capture_only=PETSC_FALSE;
     SNES snes=nullptr; // Borrowed from the enclosing workspace.
     PetscInt step=0,attempt=1,pc_attempt=1,newton=0;
     PetscReal actual_rtol=0,actual_atol=0;
@@ -711,7 +712,10 @@ PetscErrorCode linear_end(KSP ksp,Vec b,Vec x,void* pointer)
                 std::ostringstream out; out<<std::setprecision(17);
                 const char* prefix=iteration_limit?"linear_iteration_limit":"linear";
                 out<<prefix<<"_residual solve="<<d.completed<<" norm="<<norm<<" rhs_norm="<<rhs;
-                if(tagged) {
+                if(d.capture_only) {
+                    out<<identity.str()<<" identity_mode=capture ksp_reason="<<int(reason)
+                       <<" ksp_iterations="<<iterations;
+                } else if(tagged) {
                     out<<identity.str()<<" requested_rtol="<<d.actual_rtol<<" requested_atol="<<d.actual_atol
                        <<" base_rtol="<<(d.lu_refinement_steps?d.lu_rtol:d.policy->base_rtol)
                        <<" forcing="<<d.policy->inexact<<" ksp_reason="<<int(reason)<<" ksp_iterations="<<iterations
@@ -731,7 +735,7 @@ PetscErrorCode linear_end(KSP ksp,Vec b,Vec x,void* pointer)
                        <<" constraint_scale="<<f.tolerance.constraint_scale<<'\n';
                 std::cout<<out.str();
             }
-            if(tagged&&reason>0&&!d.lu_rejected&&(!std::isfinite(norm)||!std::isfinite(rhs)||!std::isfinite(limit)||
+            if(tagged&&!d.capture_only&&reason>0&&!d.lu_rejected&&(!std::isfinite(norm)||!std::isfinite(rhs)||!std::isfinite(limit)||
                norm>limit||(d.componentwise&&(!std::isfinite(wide)||!std::isfinite(backward)))))
                 throw std::runtime_error("Returned correction failed original-equation protocol");
         }
@@ -1441,17 +1445,20 @@ struct NonlinearSystem::Workspace {
         char hash[66]{},root_hash[66]{};
         PetscBool has_hash=PETSC_FALSE;
         EONSIM_PETSC(PetscOptionsGetString(nullptr,nullptr,"-linear_protocol_hash",hash,sizeof(hash),&has_hash));
+        EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-linear_capture_only",&diagnostics.capture_only,nullptr));
         EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-linear_componentwise_error",&diagnostics.componentwise,nullptr));
         std::copy(std::begin(hash),std::end(hash),root_hash);
         if(MPI_Bcast(root_hash,sizeof(root_hash),MPI_CHAR,0,comm)!=MPI_SUCCESS)
             throw std::runtime_error("Linear protocol broadcast failed");
         const bool malformed=has_hash&&(std::strlen(hash)!=64||std::strspn(hash,"0123456789abcdef")!=64);
         const int protocol_bad[]={int(malformed||std::strcmp(root_hash,hash)!=0||
-            (diagnostics.componentwise&&!has_hash)),int(diagnostics.componentwise),int(!diagnostics.componentwise)};
-        int protocol_flags[3]{};
-        if(MPI_Allreduce(protocol_bad,protocol_flags,3,MPI_INT,MPI_MAX,comm)!=MPI_SUCCESS)
+            (diagnostics.componentwise&&!has_hash)||(diagnostics.capture_only&&!has_hash)),
+            int(diagnostics.componentwise),int(!diagnostics.componentwise),
+            int(diagnostics.capture_only),int(!diagnostics.capture_only)};
+        int protocol_flags[5]{};
+        if(MPI_Allreduce(protocol_bad,protocol_flags,5,MPI_INT,MPI_MAX,comm)!=MPI_SUCCESS)
             throw std::runtime_error("Linear protocol check failed");
-        if(protocol_flags[0]||(protocol_flags[1]&&protocol_flags[2]))
+        if(protocol_flags[0]||(protocol_flags[1]&&protocol_flags[2])||(protocol_flags[3]&&protocol_flags[4]))
             throw std::runtime_error("Linear protocol requires a consistent lowercase SHA-256 and diagnostic options");
         diagnostics.protocol_hash=hash;
         diagnostics.snes=snes.get();
@@ -1509,11 +1516,17 @@ struct NonlinearSystem::Workspace {
         if(has_hash) {
             PetscBool scaled;
             EONSIM_PETSC(KSPGetDiagonalScale(ksp,&scaled));
-            const int bad=scaled||matrix_free||eisenstat_walker||(!true_residual&&!diagnostics.lu_refinement_steps);
+            const bool invalid_mode=diagnostics.capture_only
+                ? true_residual||diagnostics.lu_refinement_steps||diagnostics.componentwise||
+                    !method||std::strcmp(method,KSPPREONLY)||!type||std::strcmp(type,PCLU)
+                : !true_residual&&!diagnostics.lu_refinement_steps;
+            const int bad=scaled||matrix_free||eisenstat_walker||invalid_mode;
             int any=0;
             if(MPI_Allreduce(&bad,&any,1,MPI_INT,MPI_MAX,comm)!=MPI_SUCCESS)
                 throw std::runtime_error("Linear protocol solver check failed");
-            if(any) throw std::runtime_error("Linear protocol requires assembled unscaled equations, explicit LU refinement or original-residual verification");
+            if(any) throw std::runtime_error(diagnostics.capture_only?
+                "Capture-only identity requires assembled unscaled PREONLY/LU without refinement or a residual gate":
+                "Linear protocol requires assembled unscaled equations, explicit LU refinement or original-residual verification");
         }
         int invalid_refinement=0;
         if(diagnostics.lu_refinement_steps) {
@@ -2072,6 +2085,7 @@ NonlinearResult NonlinearSystem::solve(const SolverConfig& config,
                 <<" snes_atol="<<absolute<<" snes_rtol="<<relative<<" snes_stol="<<stol
                 <<" snes_max_it="<<max_it<<" linesearch="<<(ls_type?ls_type:"unset")
                 <<" final_lambda="<<lambda;
+            if(diagnostics.capture_only) effective<<" identity_mode=capture";
         }
         if(rank==0) std::cout << "solver_report ranks=" << ranks << " dofs=" << l.global << " nnz=" << info.nz_used
             << " nnz_allocated=" << info.nz_allocated << " nnz_unneeded=" << info.nz_unneeded

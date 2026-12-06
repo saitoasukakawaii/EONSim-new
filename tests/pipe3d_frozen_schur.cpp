@@ -2,6 +2,7 @@
 #include "eonsim/fsi_domains.hpp"
 #include "eonsim/pc_plan.hpp"
 #include "eonsim/reduced_layout.hpp"
+#include <petsclog.h>
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -107,7 +108,7 @@ void probe(const Path& out, const std::string& name, const AlgebraLayout& layout
     EONSIM_PETSC(VecGetArray(x.get(),&values));
     for(PetscInt i=begin; i<end; ++i) {
         auto offset = pressure.root_rows.at(i-begin)-layout.begin;
-        // Nonzero binary reciprocals and integer residues are independent of MPI ordering.
+        // Each value is exactly representable and reproducible for this ordering.
         const double pattern = 1.+(static_cast<std::int64_t>(i)*17 % 37)/64.;
         if(name=="dense1") values[i-begin]=pattern;
         else if(name=="dense2") values[i-begin]=(i%2 ? -1. : 1.)*(1.+(i%23)/32.);
@@ -132,6 +133,15 @@ void replay(const Path& snap, const Path& case_path, const Path& partition, cons
     int rank,size;
     MPI_Comm_rank(world(),&rank);
     MPI_Comm_size(world(),&size);
+    int fresh=0;
+    if(rank==0) {
+        std::error_code error;
+        fresh=std::filesystem::create_directory(out,error) && !error;
+    }
+    MPI_Bcast(&fresh,1,MPI_INT,0,world());
+    require(fresh,"replay requires an unused output directory name");
+    EONSIM_PETSC(PetscPrintf(world(),"frozen_inputs snapshot=%s case=%s partition=%s output=%s\n",
+        snap.string().c_str(),case_path.string().c_str(),partition.string().c_str(),out.string().c_str()));
     const auto cfg=read_config(case_path);
     auto domains=cfg.fsi.domains;
     require(!domains.solid_mesh.empty() && domains.rcr_outlets.empty(),"expected a dual-domain pipe without RCR");
