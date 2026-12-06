@@ -1,0 +1,27 @@
+{
+  "benchmark": "official ALE pipe_3D",
+  "base_commit": "8f994cf7e999c34b4e3ca11e439a14c9b3151d40",
+  "github_main_at_start": "4d4fddd2e047c997e2cee6a02a28467bc145e553",
+  "open_pull_requests_at_start": [94],
+  "solver_baselines": {
+    "svFSI": {
+      "job": 772,
+      "source": "7bdb74cdd517310d6bf32c0bb7d42072aeac8658",
+      "svFSI_Tests": "c38514ff7d7128583ec530971080dd0fac8026bf"
+    },
+    "EONSim": {
+      "job": 796,
+      "source": "ad02a929e07374288fbfa9aae12a60c5b3471b32",
+      "ranks": 32,
+      "linear_solver": "KSPPREONLY / PCLU / SuperLU_DIST",
+      "history_audit": "accepted-history-796.json"
+    }
+  },
+  "dispatch": [
+    {"work": "startup source audit, derivation, implementation, tests and code review", "model": "gpt-6.2-astra", "reasoning_effort": "ultra"},
+    {"work": "frozen Schur design, replay implementation, tests and code review", "model": "gpt-6.2-astra", "reasoning_effort": "ultra"},
+    {"work": "build, test execution, Slurm submission, monitoring and raw data collection", "model": "gpt-6.2-sol", "reasoning_effort": "low"},
+    {"work": "independent startup reconstruction and comparison", "model": "gpt-6.2-sol", "reasoning_effort": "ultra"},
+    {"work": "independent Schur reconstruction and comparison", "model": "gpt-6.2-sol", "reasoning_effort": "ultra"}
+  ]
+}
