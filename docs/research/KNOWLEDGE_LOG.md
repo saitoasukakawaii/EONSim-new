@@ -1,5 +1,7 @@
 # EONSim Knowledge Log
 
+2026-12-06，参考域逐单元平方积分能同时定位误差贡献和相对误差的分母效应。在选出的 ALE patch 上，要用相同阶段量和实际端点历史依次重放体核与面核，才能区分稳定化定义与入口面积法向的时间层。[审核草稿](../../website/drafts/pipe3d-common-state-residual.md) · [原始数据与受控试验](data/fsi-benchmark-01/residual-replay/README.md)
+
 2026-12-06，官方位移型 FSI 在壁和共享交线的首步端点满足 d₁=(49/96)Δt v₁，内部 ALE 满足 d₁=(8/15)Δt w₁。验证压力块近似时，配置的内层速度响应和独立直接速度响应需分别作为两种参照量。三流回放与独立显式矩阵重建已在同一真实系统核验。[启动推导](../development/PIPE3D_STARTUP.md) · [冻结核验](../development/PIPE3D_FROZEN_SCHUR.md)
 
 2026-12-06，FSI 原生日志的 `time` 写出步首内部时钟加实际步长，下一步起点使用补偿累加结果；终步还会受剩余时间裁剪。独立验收应分别重建这三个量。原管道首步的壁速度和壁位移映射提供了可复算的启动诊断。[实测数据](../development/FSI_BENCHMARK_01_VALIDATION.md)

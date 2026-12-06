@@ -1,5 +1,9 @@
 # EONSim Codex Task Queue
 
+## 官方 ALE pipe_3D 入口牵引几何
+
+839 的 grad-div 单因素实验只改善了前 3 步流速，其余五场各退化 8 步。保留 816/827 默认离散。下一项固定体积分，在首步入口面 52 对照步首和阶段面积法向，再决定是否支付新的轨迹成本。[同状态及轨迹证据](../research/data/fsi-benchmark-01/residual-replay/README.md)
+
 ## 官方管道候选的全窗与时间加密
 
 816 通过原始八步对照，822–825 完成默认时间路径的冻结 Schur 验证。827–829 完成官方全窗和两档加密短窗。下一项以剩余流速误差为对象，固定时间层和网格，分别对照稳定化、边界残量及界面功；结合可注册的空间序列建立独立误差预算。正式性能比较仍取决于同精度资格。[正式全窗与加密](../research/data/fsi-benchmark-01/next-validation/926c8ba-full80-time-refinement.md)

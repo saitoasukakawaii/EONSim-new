@@ -1,5 +1,7 @@
 # EONSim Codex Development Progress
 
+2026-12-06，772/827 的 80 步速度误差定位到首步入口，随后向管内传播。839 隔离 grad-div 系数，前八步中流速改善 3 项、退化 5 项，其余五场共退化 40 项。生产离散维持原实现。[流速、残量和六场配对](../research/data/fsi-benchmark-01/residual-replay/README.md)
+
 2026-12-06，`926c8ba` 的启动候选完成官方八个端点，`2bf8080` 的拒步、重启及实际步长重放测试在作业 819 通过。`7187d72` 的无干扰捕获 fixture 通过，822–825 完成同方程 Schur 回放及独立验收。[启动](PIPE3D_STARTUP.md) · [Schur](PIPE3D_FROZEN_SCHUR.md)
 
 2026-12-06，803 复核 796 的 80 个接受步及体分片，804 和 805 完成 772–796 全场与端点平衡对照。800 的第三档参考全窗已复核。六场差值均在首步达峰。[数值结果](FSI_BENCHMARK_01_VALIDATION.md)
