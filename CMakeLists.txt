@@ -116,3 +116,6 @@ endif()
 if(BUILD_TESTING)
     include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/EONSimTests.cmake")
 endif()
+
+add_executable(pipe3d_frozen_schur EXCLUDE_FROM_ALL tests/pipe3d_frozen_schur.cpp)
+target_link_libraries(pipe3d_frozen_schur PRIVATE eonsim_core)
