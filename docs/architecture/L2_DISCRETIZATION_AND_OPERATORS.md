@@ -27,6 +27,33 @@
 
 ## 离散表达与存储表示分开
 
+### FEM-GEN-01：现有二维 H1 标量的共用生产路径
+
+`ScalarElementSpec` 分别记录几何顶点数和场次数，当前只接受 Tri3/P1、直边
+Tri3/P2 和 Quad4/Q1。`scalar_element.hpp` 提供参考基、参考 trace、物理梯度及
+固定体/边积分数据；体积分沿用 Gauss-4 张量积或 Duffy 变换的 16 点，边积分
+沿用 4 点。Quad4 在四角验证映射，P2 的中点是场 DoF，不增加几何顶点。
+这些实现属于 `geometry`，没有 MPI/PETSc、文件读写或积分点动态分配。
+
+`ScalarSpace2D` 借用既有 `MeshPartition` 与可选 `ScalarP2Space`，提供原序
+cell/edge DoF、位置、边界标签和代数 ID。它不重新分区、重编号或复制全局场。
+`make_scalar_layout` 是 `fem` 层的通信/代数适配：P1/Q1 仍调用
+`make_field_layout`，P2 沿用原来的 owned-count Allgather、owner 校验和完整
+owned-row CSR；语义 space 分别保持 2 和 3。视图和源存储必须同寿命，源拓扑、
+分区及编号改变后须重新准备。
+
+`ScalarLocalSystem` 与 `add_scalar_volume_point` / `add_scalar_boundary_point`
+属于 `kernels`，只累加固定容量局部矩阵和 RHS。调用者提供积分点扩散系数、
+质量系数、源项与可选历史场；自然边界遵循 `k grad(u).n + alpha u = g`。
+kernel 不评价配置、不插入 PETSc、不通信、不提交历史。两条实际驱动
+`scalar2d.cpp` 和 `scalar_p2.cpp` 都使用这些接口；区域材料、非零 Dirichlet
+lifting、纯 Neumann 规范化、时间映射和 accepted/trial 仍由原驱动负责。
+
+该交付是 G2/G4 的二维标量子集，不包含一般混合空间、统一形式图、任意约束、
+三维高阶、设备后端或通用多物理端口。接口细节与运行边界见
+[二维标量契约](../development/SCALAR_2D.md)，执行证据见
+[FEM-GEN-01 验证记录](../development/FEM_GEN_01_VALIDATION.json)。
+
 借鉴 libCEED/MFEM，把算子理解为：全局分布式未知量 → 本地含 ghost 场 → 单元自由度 → 积分点值/梯度 → 物理响应 → 转置累加。对同一试探/检验空间的线性问题，可以用 `A = Pᵀ Eᵀ Bᵀ D B E P` 表示这一分解（此处暂不包含非零本质边界修正）：
 
 | 符号 | 本文语义 | 首版实现责任 |

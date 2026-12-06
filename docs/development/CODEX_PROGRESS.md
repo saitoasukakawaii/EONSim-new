@@ -1,8 +1,16 @@
 # EONSim Codex Development Progress
 
+## FEM-GEN-01 · 共用二维 H1 空间与局部算子 · 2026-12-06
+
+状态：review（本地实现与验证完成，PR 增量 CI 待执行）。从已合入 [PR #94](https://github.com/saitoasukakawaii/EONSim-new/pull/94) 的主线 `aa492c334b619259eec320a2801bbd6061f67f7f` 接续开发。Tri3/P1、直边 Tri3/P2、Quad4/Q1 统一 element spec、basis/trace、物理积分缓存和局部质量/扩散/载荷/Robin 算子；`ScalarSpace2D` 借用原实体与图，`make_scalar_layout` 保持原语义及所有权。`scalar2d` 与 `scalar_p2` 均使用共用生产实现；时间状态、MPI 集合顺序及分区/checkpoint/VTK 协议保留。
+
+PETSc 3.23.7 Release 的 13/13 定向 CTest 与 35/35 Python 通过，注册与选测目录同为 136 项。独立解析 oracle 检查局部矩阵与畸变几何，MPI 空间 oracle 检查反向边、高整数 ID、远程 owned-row 图和空 rank。三组四步新旧版本探针的 1,620 个快照字段标量对、340 个历史数值对及 15 个 checkpoint dataset 对均零差，双向恢复读取对方第 2 步检查点且不改动原文件。该兼容探针限于 MPI 1 固定分区，既有集成测试另覆盖 P1/Q1 1/2/4 与 P2 1/2 rank。
+
+[任务队列](CODEX_TASK_QUEUE.md) · [本次验证证据](FEM_GEN_01_VALIDATION.json) · [实现契约](SCALAR_2D.md) · [知识草稿](../../website/drafts/shared-scalar-finite-element-operators.md)
+
 ## ARCH-02–ARCH-06 · 完整实现与本地验收 · 2026-12-06
 
-状态：review。[PR #94](https://github.com/saitoasukakawaii/EONSim-new/pull/94) 继续使用 `refactor/eonsim-arch-02-06`，保留 `6dd3666`、`ee5ecea` 的原始历史。已补齐非线性求解生命周期、FSI 装配与状态、MG 各层职责、真实模块构建目标以及 22 个性能/研究脚本的归属；3 个旧 package 入口继续兼容。
+状态：done。2026-12-06 已由 PR #94 合入 main `aa492c334b619259eec320a2801bbd6061f67f7f`；以下保留该阶段提交前的验证与审查记录。[PR #94](https://github.com/saitoasukakawaii/EONSim-new/pull/94) 继续使用 `refactor/eonsim-arch-02-06`，保留 `6dd3666`、`ee5ecea` 的原始历史。已补齐非线性求解生命周期、FSI 装配与状态、MG 各层职责、真实模块构建目标以及 22 个性能/研究脚本的归属；3 个旧 package 入口继续兼容。
 
 锁定 PETSc 3.23.7 Release 基线和候选均构建成功，23/23 定向 CTest、实际选择的 12 个 Python 模块共 124/124 项唯一测试及另 19 项 FSI runner 测试通过。独立模块消费程序 5/5 通过；同分区四步 FSI 的字段与历史、双向 checkpoint 恢复均为零差。实现提交 [`49a1b29`](https://github.com/saitoasukakawaii/EONSim-new/commit/49a1b29fdf528056c729482eb30afe5bb3c5ed93) 已推送，本次[增量 CI](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47650572680)实际执行 95/95 Release、124/124 Python，0 旧数值复用；四项必需检查成功，PR 待人工审查合并。既有旧 head 的绿色检查不作为本次资格。
 

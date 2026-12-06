@@ -1,0 +1,81 @@
+#include "eonsim/scalar_operators.hpp"
+#include <cmath>
+#include <stdexcept>
+
+namespace eonsim {
+namespace {
+void finite(double value,const char* message) {
+    if(!std::isfinite(value))throw std::runtime_error(message);
+}
+
+template<int Dofs>
+void volume(ScalarLocalSystem& system,const ScalarVolumePoint& point,
+            double diffusivity,double mass_coefficient,double source,const double* reference) {
+    if(reference&&mass_coefficient!=0)for(int j=0;j<Dofs;++j) {
+        source+=mass_coefficient*point.value[j]*reference[j];
+    }
+    finite(source,"Non-finite scalar effective source");
+    for(int i=0;i<Dofs;++i) {
+        system.rhs[i]+=point.weight*point.value[i]*source;
+        for(int j=i;j<Dofs;++j) {
+            double mass=0;
+            if(mass_coefficient!=0) {
+                // Retain each existing path's multiplication association.
+                if constexpr(Dofs==6)mass=mass_coefficient*point.value[i]*point.value[j];
+                else mass=mass_coefficient*(point.value[i]*point.value[j]);
+            }
+            const double entry=point.weight*(diffusivity*(point.gradient[i][0]*point.gradient[j][0]+
+                                                        point.gradient[i][1]*point.gradient[j][1])+mass);
+            system.matrix[Dofs*i+j]+=entry;
+            if(i!=j)system.matrix[Dofs*j+i]+=entry;
+        }
+    }
+}
+
+template<int Dofs>
+void boundary(ScalarLocalSystem& system,const ScalarBoundaryPoint& point,double load,double robin) {
+    for(int i=0;i<Dofs;++i) {
+        system.rhs[i]+=point.weight*point.value[i]*load;
+        // P1/Q1 historically visits every entry; P2 generates symmetric pairs.
+        // Keep both orders to preserve the existing scalar solve arithmetic.
+        for(int j=(Dofs==2?0:i);j<Dofs;++j) {
+            const double entry=point.weight*robin*point.value[i]*point.value[j];
+            system.matrix[Dofs*i+j]+=entry;
+            if constexpr(Dofs==3)if(i!=j)system.matrix[Dofs*j+i]+=entry;
+        }
+    }
+}
+} // namespace
+
+ScalarLocalSystem::ScalarLocalSystem(int count):dofs(count) {
+    if(count!=2&&count!=3&&count!=4&&count!=6)throw std::runtime_error("Unsupported scalar local system size");
+}
+
+void add_scalar_volume_point(ScalarLocalSystem& system,const ScalarVolumePoint& point,
+                             double diffusivity,double mass_coefficient,double source,
+                             const double* reference) {
+    finite(diffusivity,"Non-finite scalar diffusivity");
+    finite(mass_coefficient,"Non-finite scalar mass coefficient");
+    finite(source,"Non-finite scalar source");
+    finite(point.weight,"Non-finite scalar operator weight");
+    switch(system.dofs) {
+    case 3:volume<3>(system,point,diffusivity,mass_coefficient,source,reference);break;
+    case 4:volume<4>(system,point,diffusivity,mass_coefficient,source,reference);break;
+    case 6:volume<6>(system,point,diffusivity,mass_coefficient,source,reference);break;
+    default:throw std::runtime_error("Unsupported scalar volume system size");
+    }
+}
+
+void add_scalar_boundary_point(ScalarLocalSystem& system,const ScalarBoundaryPoint& point,
+                               double load,double robin_coefficient) {
+    finite(load,"Non-finite scalar boundary load");
+    finite(robin_coefficient,"Non-finite scalar Robin coefficient");
+    finite(point.weight,"Non-finite scalar boundary operator weight");
+    switch(system.dofs) {
+    case 2:boundary<2>(system,point,load,robin_coefficient);break;
+    case 3:boundary<3>(system,point,load,robin_coefficient);break;
+    default:throw std::runtime_error("Unsupported scalar boundary system size");
+    }
+}
+
+} // namespace eonsim

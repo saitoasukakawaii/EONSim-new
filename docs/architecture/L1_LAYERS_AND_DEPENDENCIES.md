@@ -106,6 +106,12 @@ flowchart TD
 
 当前 `geometry` 提供基函数、几何和局部计算；`fem` 提供字段/约束布局、owned/ghost 映射与稀疏预分配，只依赖 mesh 和 PETSc runtime。物理局部 `kernels` 依赖 geometry，不包含 PETSc/MPI 头文件。FSI 装配桥接位于 `physics/fsi/`，可组合布局、局部核和 algebra；algebra 通过回调获得算子作用，不反向包含物理驱动。未来通用 assembly 抽象仍应遵守该方向，避免布局与求解器互相依赖。
 
+FEM-GEN-01 复用上述目标：`src/fem/scalar_element.cpp` 归 `geometry`，
+`src/fem/scalar_space.cpp` 归 `fem`，`src/physics/scalar_operators.cpp` 归
+`kernels`。`ScalarSpace2D` 是无通信的借用视图，`make_scalar_layout` 的 MPI/PETSc
+声明保留在 `field_layout.hpp`；局部基/积分及算子接口不引入这些依赖。
+`scalar2d.cpp` 与 `scalar_p2.cpp` 均在 `physics` 消费这些模块，依赖方向不变。
+
 局部核以“几何视图、当前场视图、只读已接受材料历史、参数 → 残量/切线与临时材料结果”为边界。区域和边界使用标签或实体 ID 视图，共享同一 mesh 存储；不要为每种物理场复制整张网格。运行时字符串只在配置/选择阶段解析，积分点循环使用确定类型和连续数组。
 
 保留 C++17 的条件是当前 PETSc/CPU 路线成立。研究快照中的 Kokkos 要求 C++20；若 GPU/Kokkos 已成为近期明确需求，在 P0 就统一升级 C++20 和编译器配置；否则接入时再升级，不能承诺 C++17 直接兼容当前 Kokkos。版本以选定发行版本的要求为准，研究 SHA 不充当依赖锁文件。

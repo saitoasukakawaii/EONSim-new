@@ -36,6 +36,7 @@ eonsim_module(runtime SOURCES
 
 # Local geometry and kernels do not acquire PETSc, MPI, YAML, HDF5 or METIS.
 eonsim_module(geometry SOURCES
+    src/fem/scalar_element.cpp
     src/fem/scalar_p2_space.cpp
     src/fem/tet4.cpp
     src/fem/boundary_geometry.cpp)
@@ -55,6 +56,7 @@ eonsim_module(mesh SOURCES
 
 eonsim_module(fem SOURCES
     src/fem/field_layout.cpp
+    src/fem/scalar_space.cpp
     src/fem/reduced_layout.cpp
     PUBLIC_DEPS eonsim_runtime eonsim_mesh)
 
@@ -93,6 +95,7 @@ eonsim_module(algebra SOURCES
     PRIVATE_DEPS EONSimBLAS::BLASLAPACK)
 
 eonsim_module(kernels SOURCES
+    src/physics/scalar_operators.cpp
     src/physics/fluid_element.cpp
     src/physics/fsi_element.cpp
     src/physics/hyperelastic.cpp
