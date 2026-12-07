@@ -120,10 +120,14 @@ void solve_scalar_p2(MPI_Comm comm,const MeshPartition& mesh,const ScalarP2Space
     // Uniform kI keeps the old P2 signature. Regional materials are a new P2
     // capability and, like non-isotropic K, receive a complete material domain.
     const bool material_signature=!materials.isotropic||!materials.regions.empty();
-    if(material_signature)scalar_detail::append_scalar_material_signature(parameters,c.diffusivity,materials);
+    const bool regional_capacity=!materials.capacity_regions.empty();
+    if(material_signature||regional_capacity)scalar_detail::append_scalar_material_signature(parameters,c.diffusivity,materials);
+    if(regional_capacity)scalar_detail::append_scalar_capacity_signature(parameters,c.capacity,materials);
     parameters.push_back(config.time_control.events.size());parameters.insert(parameters.end(),config.time_control.events.begin(),config.time_control.events.end());
     parameters.push_back(config.time_control.step_sizes.size());parameters.insert(parameters.end(),config.time_control.step_sizes.begin(),config.time_control.step_sizes.end());
-    const auto signature=space_signature(state_signature(mesh,(material_signature?"scalar-p2-material-v2-":"scalar-p2-v1-")+c.manufactured,parameters),s);
+    const std::string signature_domain=regional_capacity?"scalar-p2-capacity-v1-":
+        (material_signature?"scalar-p2-material-v2-":"scalar-p2-v1-");
+    const auto signature=space_signature(state_signature(mesh,signature_domain+c.manufactured,parameters),s);
     if(!config.restart.empty()) {
         Checkpoint saved;
         scalar_detail::local_stage(comm,"P2 restart",[&] {
@@ -160,11 +164,11 @@ void solve_scalar_p2(MPI_Comm comm,const MeshPartition& mesh,const ScalarP2Space
         auto reference=bdf?history.reference(accepted,derivative):accepted;
         if(stage)for(std::size_t i=0;i<reference.size();++i)reference[i]=alpha_map.reference(accepted[i],rate[i]);
         scalar_detail::evaluate_scalar_assembly(comm,space,plan,workspace,
-            c.transient?c.capacity/effective_dt:0,c.transient?&reference:nullptr,accepted,stage,af,
+            effective_dt,c.transient?&reference:nullptr,accepted,stage,af,
             [&](std::size_t ci,const ScalarVolumePoint& point) {
                 const auto e=exact_p2(c,point.position,evaluation_time);
                 return c.manufactured.empty()?evaluate(c.source,point.position,evaluation_time):
-                    (c.transient?c.capacity*c.manufactured_rate*e.u:0)-diffusion_divergence(materials.cells[ci],e);
+                    (c.transient?materials.cell_capacities[ci]*c.manufactured_rate*e.u:0)-diffusion_divergence(materials.cells[ci],e);
             },
             [&](std::size_t ei,const ScalarBoundaryPoint& point) {
                 const auto& trace=plan.traces[ei];const auto& data=bc.at(trace.tag);

@@ -183,6 +183,7 @@ struct Scalar2DConfig {
     ScalarFunction source,initial;
     std::vector<ScalarBoundary> boundaries;
     std::map<std::string,ScalarDiffusion2D> regions; ///< Physical XY diffusivity by dimension-2 name/tag.
+    std::map<std::string,double> capacity_regions; ///< Static positive capacity; unspecified tags use capacity.
 };
 
 struct Config {
