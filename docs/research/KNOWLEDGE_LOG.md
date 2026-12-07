@@ -1,5 +1,9 @@
 # EONSim Knowledge Log
 
+## FSI-VAL-01 · 官方 ALE pipe_3D 固定步长验证
+
+从静止启动的一步即可检验 generalized-alpha 的壁运动学。固定参考的 22,377 个壁节点给出 $d_1=(49/96)h v_1$，内部 ALE 节点对应 $8/15$。按这两个时间映射构造混合单元的速度导数后，首步壁位移的相对 L2 误差从 153.65% 降至 0.154%。历史近零应变结构拒步和本轮时间映射偏差分别由原方程、端点场和独立积分追溯。[双源码审计](../development/FSI_VALIDATION_01_CODE_AUDIT.md) · [独立结果](../development/FSI_VALIDATION_01_RESULTS.md) · [未发布草稿](../../website/drafts/pipe3d-startup-wall-kinematics.md)
+
 ## FEM-GEN-13 · 时变反应、共同 stage 与独立衰减 · 2026-12-07
 
 新增[算法草稿](../../website/drafts/time-dependent-reaction-stage-and-decay.md)，固定生产 `a19a2a576829cf93c729ac572ad7587c52280922` 与补充测试 `8be34057b8945bf4cdd4f828b8d2a09d2d7c992a`。说明反应矩阵和静态容量历史的分离、闭单元有限性、实际 t=0 零空间、未来表身份以及独立标量递推。3 场景/6 命令/27 步的均匀衰减补测首次通过；连续解与有限步递推分开比较，两套参考共享插值/事件辅助函数，独立性没有夸大。首轮 CI 111 Release/74 Python，补充 CI 新数值 gate 12场景/24命令与9 Python通过，110 CTest保留原 run 来源。[证据与统计边界](data/fem-gen-13/README.md)区分实际执行、复用和未验证内容；没有性能数据，草稿仍未发布。

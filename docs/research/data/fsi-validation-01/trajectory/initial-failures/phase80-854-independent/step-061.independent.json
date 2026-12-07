@@ -1,0 +1,51 @@
+{
+  "step": 61,
+  "decision": "FAIL",
+  "job": 854,
+  "source_sha": "a82ca9d839f7e8a780e71fabab9af6aae99dec7e",
+  "scope": {
+    "linear_original_equations": "Independent J*delta-b at every actual returned correction",
+    "nonlinear_stopping": "Native SNES vectors on mapped free owner rows, four field RMS tests",
+    "native_solution": "Registered stage and endpoint geometry, interface and checkpoint",
+    "full_domain_nonlinear_weak_form": "NOT RUN"
+  },
+  "verifier_cli": [
+    "C:\\Program Files\\Python313\\python.exe",
+    "-B",
+    "fsi-val01-independent/docs/research/data/fsi-validation-01/verify_stage.py",
+    "D:/EONSim-validation-data/FSI-VAL-01/independent-mirrors/a82ca9d839f7e8a780e71fabab9af6aae99dec7e/854/EONSim-fsi-val-01-production.DVN0v9sH/runs/a82ca9d839f7e8a780e71fabab9af6aae99dec7e/phase-80/stage-job-854",
+    "--through",
+    "80",
+    "--source-sha",
+    "a82ca9d839f7e8a780e71fabab9af6aae99dec7e",
+    "--binary-sha256",
+    "2589f97fbfe58ccb4bb32401854fc005f47fb2ce7262e3aa409b354f280819b2",
+    "--output-dir",
+    "FSI-VAL-01-evidence/phase80-854-independent",
+    "--archive-root",
+    "D:/EONSim-validation-data/FSI-VAL-01",
+    "--mirror-root",
+    "D:/EONSim-validation-data/FSI-VAL-01/independent-mirrors/a82ca9d839f7e8a780e71fabab9af6aae99dec7e/854",
+    "--remote-prefix",
+    "/home/shuoxing/workspace",
+    "--official",
+    "fsi-benchmark-01-svFSI-Tests/07-fsi/ale/03-pipe_3D",
+    "--partition",
+    "D:/EONSim-validation-data/FSI-VAL-01/independent-mirrors/a82ca9d839f7e8a780e71fabab9af6aae99dec7e/854/fsi-benchmark-01-sol-evidence/ad02a929-candidate.1pQFzsed/case/part32",
+    "--capture-receipt",
+    "D:/EONSim-validation-data/FSI-VAL-01/independent-mirrors/a82ca9d839f7e8a780e71fabab9af6aae99dec7e/854/EONSim-pipe3d-next-run.nqgwoIvH/artifacts/schema2-snapshot/capture.json",
+    "--row-map",
+    "D:/EONSim-validation-data/FSI-VAL-01/independent-mirrors/a82ca9d839f7e8a780e71fabab9af6aae99dec7e/854/EONSim-pipe3d-next-run.nqgwoIvH/runs/replay-schema2-diagonal",
+    "--follow"
+  ],
+  "verifier_runtime": {
+    "python": "3.13.15",
+    "numpy": "2.5.3",
+    "scipy": "1.18.1",
+    "optimization": 0
+  },
+  "producer_cli": "mpirun -n 32 --map-by core --bind-to core --report-bindings /home/shuoxing/workspace/EONSim-fsi-val-01-production.DVN0v9sH/build/eonsim -case official_pipe3d_comparison.yaml -partition /home/shuoxing/workspace/fsi-benchmark-01-sol-evidence/ad02a929-candidate.1pQFzsed/case/part32 -stop_after 61 -checkpoint checkpoint -ksp_type preonly -pc_type lu -pc_factor_mat_solver_type superlu_dist -snes_monitor -snes_converged_reason -snes_linesearch_monitor -ksp_converged_reason -ksp_monitor_true_residual -linear_report -solver_report -ksp_view_mat binary:/dev/shm/fsi-val01-1000-854-dIYIFiJM/operators.petsc::append -ksp_view_rhs binary:/dev/shm/fsi-val01-1000-854-dIYIFiJM/rhs-stream.petsc::append -ksp_view_solution binary:/dev/shm/fsi-val01-1000-854-dIYIFiJM/direct-stream.petsc::append -snes_monitor_solution binary:snes-state.petsc -snes_monitor_residual binary:snes-residual.petsc -snes_monitor_solution_update binary:snes-update.petsc -options_left -restart /home/shuoxing/workspace/EONSim-fsi-val-01-production.DVN0v9sH/runs/a82ca9d839f7e8a780e71fabab9af6aae99dec7e/phase-80/step-060-job-854/checkpoint \n",
+  "publication_sha256": "38d6db40f24f1a5b7436b07a7001420a8389e9fb3814ea5a5b4f46b3084c5b58",
+  "evidence_sha256": "a287dcf0c922a4c8627651f7e831aed9a37bbe6e6593308a2b6782eba094c16d",
+  "error": "velocity failed its reported stopping test"
+}

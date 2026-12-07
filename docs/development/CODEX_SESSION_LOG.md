@@ -1,5 +1,9 @@
 # EONSim Codex Session Log
 
+## FSI-VAL-01 · 官方 ALE pipe_3D 固定步长验证
+
+从已合入 FEM-GEN-13 的 `aadcccc8` 接续，生产代码 `21b749d8`、定向回归 `a82ca9d8` 依次推送。审计、Slurm 执行、原始方程与跨软件比较的实际人员分工、构建、失败和大文件位置见[执行记录](FSI_VALIDATION_01_SESSION.md)。
+
 ## 2026-12-07 · FEM-GEN-10 显式三次数据与兼容性验收
 
 核对最新 main 为 GEN09 的 `a53ecae`，无开放 PR；队列没有预设 GEN10。独立审查指出现有仿射反应/Robin 乘二次场产生三次已知载荷，而显式配置仅支持二次，因此领取这一有界缺口。生产、独立 GL5/Fraction/endpoint 参考和只读审查并行；先上传生产 `6ba2d85c`，最终源码/测试 `df3edcaa` 跟踪 [PR #105](https://github.com/saitoasukakawaii/EONSim-new/pull/105)。普通 Git push 因没有终端凭据失败，使用已授权 GitHub 连接创建同树提交和有 expected SHA 的非强制分支更新；没有改动权限或 main 保护。各次远端完整 tree 与本地相同。

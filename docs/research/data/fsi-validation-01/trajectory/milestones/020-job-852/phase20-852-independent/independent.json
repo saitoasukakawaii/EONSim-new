@@ -1,0 +1,164 @@
+{
+  "decision": "PASS",
+  "steps": [
+    {
+      "step": 5,
+      "decision": "PASS",
+      "file": "step-005.independent.json",
+      "sha256": "aec969f7ff2dc1d909007c8843d1deaaf7f669923b4b9ebd5837aa0d29af5afb",
+      "error": null
+    },
+    {
+      "step": 6,
+      "decision": "PASS",
+      "file": "step-006.independent.json",
+      "sha256": "36ff2569e2724c1461194bdda84a8320b1c6cbaeef9fb1c828c36fc043b5704d",
+      "error": null
+    },
+    {
+      "step": 7,
+      "decision": "PASS",
+      "file": "step-007.independent.json",
+      "sha256": "b46969ec2bbd09b95222fa4457dea28a1e2789cadc78db21e0e4822265ddc6ee",
+      "error": null
+    },
+    {
+      "step": 8,
+      "decision": "PASS",
+      "file": "step-008.independent.json",
+      "sha256": "4dca72038ddebb09fe048faf1ff8079bd37e52af6bb73ef64b99b895767ca15d",
+      "error": null
+    },
+    {
+      "step": 9,
+      "decision": "PASS",
+      "file": "step-009.independent.json",
+      "sha256": "dc3d16fdb8a3380d96aabd03e2ed98d3080fdc598bf0bab32d602d751eec911f",
+      "error": null
+    },
+    {
+      "step": 10,
+      "decision": "PASS",
+      "file": "step-010.independent.json",
+      "sha256": "2f6d7040e00e8974bc2188cdec1fd1f7b5e368bc2c58adf3b95bb92da26211d8",
+      "error": null
+    },
+    {
+      "step": 11,
+      "decision": "PASS",
+      "file": "step-011.independent.json",
+      "sha256": "7f49ec0be882d7f0fd5cee71655ea200fc1831d75a4b35ce80cfedab7fd56949",
+      "error": null
+    },
+    {
+      "step": 12,
+      "decision": "PASS",
+      "file": "step-012.independent.json",
+      "sha256": "edb118ce898efef789af39936f5317fb3209e6a1e8f1ff6f4678aeda8a44f5c8",
+      "error": null
+    },
+    {
+      "step": 13,
+      "decision": "PASS",
+      "file": "step-013.independent.json",
+      "sha256": "6047ff1930324a28a844b4d98d294edad62a51ab25e76abb909cc17991bae2f5",
+      "error": null
+    },
+    {
+      "step": 14,
+      "decision": "PASS",
+      "file": "step-014.independent.json",
+      "sha256": "09bca644d6a01bb330059f273c75774018fb7ec9b0ba1f08a7ffb441617763e2",
+      "error": null
+    },
+    {
+      "step": 15,
+      "decision": "PASS",
+      "file": "step-015.independent.json",
+      "sha256": "f7aba06884744c56a1f9d1130e2fd20d879ad622a57f75ede30c81107fa32cab",
+      "error": null
+    },
+    {
+      "step": 16,
+      "decision": "PASS",
+      "file": "step-016.independent.json",
+      "sha256": "8666cf2d309e63322efa2bf3294b83549c1098753e786c0613c8f3d2eca07aab",
+      "error": null
+    },
+    {
+      "step": 17,
+      "decision": "PASS",
+      "file": "step-017.independent.json",
+      "sha256": "2fa897ccc1c7a5115f0d900c068a5d1d107155cec9496e7fab36b46087409bfd",
+      "error": null
+    },
+    {
+      "step": 18,
+      "decision": "PASS",
+      "file": "step-018.independent.json",
+      "sha256": "a0fa9b9947f38681885b5605d1e9e849427b1ca763583c77e89a678b9319912e",
+      "error": null
+    },
+    {
+      "step": 19,
+      "decision": "PASS",
+      "file": "step-019.independent.json",
+      "sha256": "2a72f1471a05ce9008514a2556ab302763e2a62c8ec5b931aaa05b1623a5d564",
+      "error": null
+    },
+    {
+      "step": 20,
+      "decision": "PASS",
+      "file": "step-020.independent.json",
+      "sha256": "ba5e432af6a900d031c0f450692af70e13b533d9d14d1bb38ed4cc1b8212cdf1",
+      "error": null
+    }
+  ],
+  "verifier_cli": [
+    "C:\\Program Files\\Python313\\python.exe",
+    "-B",
+    "fsi-val01-independent/docs/research/data/fsi-validation-01/verify_stage.py",
+    "D:/EONSim-validation-data/FSI-VAL-01/independent-mirrors/a82ca9d839f7e8a780e71fabab9af6aae99dec7e/852/EONSim-fsi-val-01-production.DVN0v9sH/runs/a82ca9d839f7e8a780e71fabab9af6aae99dec7e/phase-20/stage-job-852",
+    "--through",
+    "20",
+    "--source-sha",
+    "a82ca9d839f7e8a780e71fabab9af6aae99dec7e",
+    "--binary-sha256",
+    "2589f97fbfe58ccb4bb32401854fc005f47fb2ce7262e3aa409b354f280819b2",
+    "--output-dir",
+    "FSI-VAL-01-evidence/phase20-852-independent",
+    "--archive-root",
+    "D:/EONSim-validation-data/FSI-VAL-01",
+    "--mirror-root",
+    "D:/EONSim-validation-data/FSI-VAL-01/independent-mirrors/a82ca9d839f7e8a780e71fabab9af6aae99dec7e/852",
+    "--remote-prefix",
+    "/home/shuoxing/workspace",
+    "--official",
+    "fsi-benchmark-01-svFSI-Tests/07-fsi/ale/03-pipe_3D",
+    "--partition",
+    "D:/EONSim-validation-data/FSI-VAL-01/independent-mirrors/a82ca9d839f7e8a780e71fabab9af6aae99dec7e/852/fsi-benchmark-01-sol-evidence/ad02a929-candidate.1pQFzsed/case/part32",
+    "--capture-receipt",
+    "D:/EONSim-validation-data/FSI-VAL-01/independent-mirrors/a82ca9d839f7e8a780e71fabab9af6aae99dec7e/852/EONSim-pipe3d-next-run.nqgwoIvH/artifacts/schema2-snapshot/capture.json",
+    "--row-map",
+    "D:/EONSim-validation-data/FSI-VAL-01/independent-mirrors/a82ca9d839f7e8a780e71fabab9af6aae99dec7e/852/EONSim-pipe3d-next-run.nqgwoIvH/runs/replay-schema2-diagonal",
+    "--follow"
+  ],
+  "verifier_runtime": {
+    "python": "3.13.15",
+    "numpy": "2.5.3",
+    "scipy": "1.18.1",
+    "optimization": 0
+  },
+  "verifier_sha256": {
+    "verify_stage.py": "81362692a916c118058a9436b6d9b93704addae0527fb958b4d375dc3d223af2",
+    "verify_direct_step.py": "c1e6597e3fea9109af810fe4207335eccbc49a44b8bcbf2c79341b1c255e49c8",
+    "verify_native_step.py": "45474242b67fb0dd729d5358a7920eba06268ef6b1137dd7d54ee3793975e133"
+  },
+  "job": 852,
+  "step": 20,
+  "from_step": 4,
+  "through_step": 20,
+  "source_sha": "a82ca9d839f7e8a780e71fabab9af6aae99dec7e",
+  "binary_sha256": "2589f97fbfe58ccb4bb32401854fc005f47fb2ce7262e3aa409b354f280819b2",
+  "publication_sha256": "2532b34e7c6c94cfa6983a0043e41d9180274b6f6c5ab9a28d8d4ef24988f6db"
+}

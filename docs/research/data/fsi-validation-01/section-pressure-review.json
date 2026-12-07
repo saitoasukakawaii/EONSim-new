@@ -1,0 +1,57 @@
+{
+  "normalized_sha256": "87af74819f00a119c69b117a7d151eaf75a470391cd335662013b1b96a97db10",
+  "source": {
+    "run_id": "svfsi-official-772",
+    "audit_id": "fsi-val-01-native-772"
+  },
+  "registration": {
+    "coordinate_frame": "official global x,y,z",
+    "coordinate_unit": "native length",
+    "reference_configuration": "svFSI-Tests c38514ff7d7128583ec530971080dd0fac8026bf 07-fsi/ale/03-pipe_3D",
+    "time_origin": "cold start 0",
+    "time_unit": "native time"
+  },
+  "pressure": {
+    "unit": "native force/area",
+    "definition": "lumen endpoint Cauchy pressure",
+    "gauge": "native pressure with zero prescribed outlet traction"
+  },
+  "section_measure": "reference area at fixed material coordinate Z",
+  "time": [
+    0.0001,
+    0.004,
+    0.008
+  ],
+  "sections": [
+    {
+      "axial_fraction": 0.1,
+      "Z": 1.0,
+      "reference_area": 3.137594370520854,
+      "mean_pressure": [
+        7909.254601260541,
+        49983.66306471586,
+        50518.094251321374
+      ]
+    },
+    {
+      "axial_fraction": 0.5,
+      "Z": 5.0,
+      "reference_area": 3.137600740644004,
+      "mean_pressure": [
+        1.9728414699243342,
+        5012.147335668928,
+        61193.56942955652
+      ]
+    },
+    {
+      "axial_fraction": 0.9,
+      "Z": 9.0,
+      "reference_area": 3.137594499250004,
+      "mean_pressure": [
+        0.0004869610707512868,
+        1697.4975945764263,
+        3311.4565308030183
+      ]
+    }
+  ]
+}

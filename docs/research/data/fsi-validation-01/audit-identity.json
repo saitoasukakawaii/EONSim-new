@@ -1,0 +1,34 @@
+{
+  "eonsim_parent": "aadcccc8a2ca415e7c3b23b6bab54e58d2612455",
+  "eonsim_production": "21b749d8b5b1b4e9544c09f7297befbda81d7801",
+  "eonsim_tests": "a82ca9d839f7e8a780e71fabab9af6aae99dec7e",
+  "svfsi": "7bdb74cdd517310d6bf32c0bb7d42072aeac8658",
+  "svfsi_tests": "c38514ff7d7128583ec530971080dd0fac8026bf",
+  "git_blobs_lf": {
+    "include/eonsim/config.hpp": "ba44d9748cdcfce70dd17fa38b8896cbbfe195e5",
+    "include/eonsim/fsi_element.hpp": "d3fb4d7b6eabcc6def3b82ecd598d0242da78197",
+    "include/eonsim/time_integration.hpp": "d26ce7a13b202e7b9a015b8142f8714a8faad23b",
+    "src/core/config.cpp": "373dccb9b3e03f10fcb739621dd1c14169f00ea7",
+    "src/physics/fsi.cpp": "c41212198e0faacd051292585d7912a7b91f0c23",
+    "src/physics/fsi/state.cpp": "393cd117b90c638437fe480bcda90f416fbbceec",
+    "src/physics/fsi_element.cpp": "d9c80a02144fd7b54b906cac5b323a951ea9e785",
+    "src/physics/fsi_pressure_operators.cpp": "b5f175ecebfd2c2abf66581e87f389b5378874e1",
+    "cases/fsi/official_pipe3d_validation_01.yaml": "9241fefce4d584776a09bb5aa15484f371c8fe05",
+    "tests/verify_fsi_element.cpp": "d80dda114cdac1157391b5ec350e663d16b9b4c1",
+    "tests/verify_fsi_svfsi_time.py": "cd999fac9f10a5c2c821308df80dbc48c3ae922e",
+    "tests/verify_time_integration.cpp": "1b2b472ed23546ebb9ed499479765b53cc9e5e02",
+    "src/physics/hyperelastic.cpp": "d2c78327d5b8c220141680ffcc270e7c7d13f9b5",
+    "src/physics/solid_element.cpp": "c340c35153f988ae5d2153a7c3eb9034f7ffac7d"
+  },
+  "artifact_sha256": {
+    "kernel_fd.cpp": "fab0ad45756d3bff6f67fb7a852dfe69112db6c7410fdc2ab36895ce56681bf2",
+    "kernel_fd.csv": "a1197103b5f02732ac437227fd6967861f9809f08d2ffa008c7718f37727e961",
+    "material_oracle.py": "b8b0ca9ac194f0a3fd467ad91ab39647babb85e9f72c9207c4b07c145e010225",
+    "material-samples.csv": "e7e4af3aa74dec200467830b24da83e8341f2082bf6b7ba044a38ca634d6dff6",
+    "material-oracle.json": "1110710f0adf45c3d236d78136da298b05de879bf846f1f07b69b99e4e7e4b4b",
+    "verify_772_kinematics.py": "aa3700816ccf3c4c350b9cebdb8502b44cf0a83b26cd54d0fd9938a9110826b8",
+    "772-kinematics.json": "9a97a0c356116f833a25e1e1b4d44b5d59341b6407543384f14862bfe702b807",
+    "win/fd/kernel_fd.exe": "ff1f2b268246ec617e2f9b29138c99993c569f8589c1cb19a45a4fd859b67dbc",
+    "win/eonsim.exe": "458e8422ec96a46e12ca6d681781e98c22c002e74d824434777df8bbd03d2c72"
+  }
+}

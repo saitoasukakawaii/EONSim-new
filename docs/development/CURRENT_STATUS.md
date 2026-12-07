@@ -1,5 +1,9 @@
 # EONSim-new 当前实现、验证与开发边界
 
+## FSI-VAL-01 · 官方 ALE pipe_3D 固定步长验证
+
+官方 ALE 管算例保留原始网格、材料、谱半径及时间步。新增的算例配置启用由 svFSI 源码和官方原生场确认的壁域启动映射。各里程碑及六场差值按实际可执行文件和作业记录。[阶段结果](FSI_VALIDATION_01_RESULTS.md) · [两套源码审计](FSI_VALIDATION_01_CODE_AUDIT.md)
+
 2026-12-07，FEM-GEN-13 已完成既有二维空间的规定时程非负反应实现与源码验证。矩阵、MMS 和诊断共用 stage 系数，质量历史保持静态容量语义；新表参与事件与完整恢复身份。原源码 CI 111 Release / 74 Python 通过；补充 CI 完整 12 场景反应 gate 与 9 Python 通过，其余 110 CTest 按原来源复用。最终文档及合并状态见 [PR #108](https://github.com/saitoasukakawaii/EONSim-new/pull/108)，[输入、证据和边界](FEM_GEN_13_TIME_REACTION.md)不扩大为时变容量、非线性反应或性能资格。
 
 2026-12-06，ARCH-02–06 已由 [PR #94](https://github.com/saitoasukakawaii/EONSim-new/pull/94) 合入 `aa492c3`。接续的 **FEM-GEN-01** 在开发分支完成共用二维 H1 空间、基/trace 与局部质量/扩散/边界算子，`scalar2d` 和 `scalar_p2` 两条生产路径均已接入。13 项本地 Release CTest 和 35 项 Python 通过，三种空间四步新旧版本及双向重启对照零差；实现提交 `063d2c5` 的[远端 CI](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47660000661)实际通过 88/88 Release CTest 和 57/57 Python，四项必需检查成功；[PR #95](https://github.com/saitoasukakawaii/EONSim-new/pull/95) 因选测映射变更保留人工审查，尚未计入下表的已合入能力。该阶段整合已有 P1/Q1/P2，不增加一般混合空间、通用多物理或三维高阶。见[实现契约](SCALAR_2D.md#共用空间与局部算子fem-gen-01)与[实际验证](FEM_GEN_01_VALIDATION.json)。

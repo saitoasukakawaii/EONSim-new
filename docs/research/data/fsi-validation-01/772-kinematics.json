@@ -1,0 +1,13 @@
+{
+  "step": 1,
+  "physical_dt": 0.0001,
+  "vtu_sha256": "a6f75fd587fb048230966626adf562044dec1cb42d6b5f3e6731ce007cbda32e",
+  "wall_nodes": 22377,
+  "fluid_nodes": 38214,
+  "interface_pairs": 7294,
+  "fitted_beta_over_gamma": 0.5104166666666669,
+  "max_abs_svfsi_displacement_error": 4.336808689942018e-19,
+  "max_abs_BE_displacement_error_on_same_velocity": 0.0006569689579913292,
+  "interface_displacement_gap": 0.0,
+  "interface_velocity_gap": 0.0
+}

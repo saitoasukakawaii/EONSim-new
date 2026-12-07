@@ -1,0 +1,17 @@
+{
+  "official": "/path/to/pinned/svFSI-Tests/07-fsi/ale/03-pipe_3D",
+  "sv_output": "/path/to/original/svFSI/job-772/32-procs",
+  "reference_history": true,
+  "runs": [
+    {
+      "label": "candidate",
+      "commit": "a82ca9d839f7e8a780e71fabab9af6aae99dec7e",
+      "production_source": "21b749d8b5b1b4e9544c09f7297befbda81d7801",
+      "segments": [
+        {"path": "/path/to/stage-1-848/step-001", "first": 1, "last": 1, "job": 848},
+        {"path": "/path/to/phase-4/step-002-job-850", "stem": "eonsim_pipe3d_restart1", "first": 2, "last": 2, "job": 850}
+      ],
+      "norm_steps": [1, 2]
+    }
+  ]
+}
