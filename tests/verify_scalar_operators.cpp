@@ -26,6 +26,29 @@ template<class Work> void rejects(const Work& work,const char* message) {
 static_assert(std::is_convertible_v<double,ScalarDiffusion2D>,"Scalar material assignment must remain convenient");
 static_assert(!std::is_convertible_v<ScalarDiffusion2D,double>,"A tensor must not silently lose its anisotropy");
 static_assert(!std::is_convertible_v<ScalarCapacity2D,double>,"A spatial capacity must not silently lose its gradient");
+static_assert(std::is_convertible_v<double,ScalarReaction2D>,"Scalar reaction assignment must remain convenient");
+static_assert(!std::is_convertible_v<ScalarReaction2D,double>,"A spatial reaction must not silently lose its gradient");
+
+void reaction_values_and_validation() {
+    ScalarReaction2D zero(-0.,-0.,0.);
+    require(zero.is_constant()&&zero.constant()==0&&zero.evaluate(3,-4)==0,"Zero reaction must remain constant");
+    require(!std::signbit(zero.constant())&&!std::signbit(zero.gradient()[0])&&!std::signbit(zero.gradient()[1]),
+            "Reaction signed zeros not canonical");
+    zero=2.5;
+    require(zero.is_constant()&&zero.evaluate(3,-4)==2.5,"Constant reaction arithmetic changed");
+    const ScalarReaction2D shifted(-7,1,2);
+    require(!shifted.is_constant(),"Nonzero reaction gradient lost");
+    near(shifted.evaluate(3,2),0,"Zero on affine reaction support is legal");
+    near(shifted.evaluate(4,3),3,"Affine reaction in physical coordinates");
+    const double nan=std::numeric_limits<double>::quiet_NaN(),inf=std::numeric_limits<double>::infinity();
+    for(double value:{-1.,nan,inf,-inf})
+        rejects([&]{(void)ScalarReaction2D(value);},"Invalid constant reaction accepted");
+    rejects([&]{(void)ScalarReaction2D(-1,-0.,0.);},"Negative zero-gradient reaction accepted");
+    for(const auto values:{std::array<double,3>{nan,1,2},{1,inf,2},{1,2,nan},{1,-inf,2}})
+        rejects([&]{(void)ScalarReaction2D(values[0],values[1],values[2]);},"Nonfinite affine reaction coefficient accepted");
+    rejects([&]{zero=-1;},"Invalid reaction assignment accepted");
+    require(zero.constant()==2.5&&zero.is_constant(),"Failed assignment changed the validated reaction");
+}
 
 void capacity_values_and_validation() {
     const ScalarCapacity2D constant(2.5,-0.,0.);
@@ -477,7 +500,7 @@ void invalid_inputs() {
 
 int main() {
     try {
-        material_values_and_validation();capacity_values_and_validation();basis_values_and_gradients();
+        material_values_and_validation();capacity_values_and_validation();reaction_values_and_validation();basis_values_and_gradients();
         exact_reference_matrices();tensor_reference_matrices();affine_capacity_reference_matrices();
         distorted_affine_capacity_matrix();
         physical_geometry();quadratic_trace();linear_trace();invalid_inputs();

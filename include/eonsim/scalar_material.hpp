@@ -1,5 +1,5 @@
 #pragma once
-/** @file Static diffusion and capacity coefficients in physical XY coordinates. */
+/** @file Static diffusion, capacity and reaction coefficients in physical XY coordinates. */
 #include <array>
 #include <cmath>
 #include <stdexcept>
@@ -75,6 +75,36 @@ public:
             throw std::runtime_error("Scalar capacity coefficients must be finite");
         if(is_constant()&&!(constant_>0))
             throw std::runtime_error("Scalar capacity must be positive and finite");
+    }
+
+    double constant() const noexcept { return constant_; }
+    const std::array<double,2>& gradient() const noexcept { return gradient_; }
+    bool is_constant() const noexcept { return gradient_[0]==0&&gradient_[1]==0; }
+    double evaluate(double x,double y) const noexcept {
+        if(is_constant())return constant_;
+        return constant_+gradient_[0]*x+gradient_[1]*y;
+    }
+private:
+    double constant_;
+    std::array<double,2> gradient_;
+};
+
+/** Static r(x,y)=constant+gradient[0]*x+gradient[1]*y.
+ * Construction checks finite coefficients and canonicalizes signed zeros. A
+ * zero-gradient law is the historical nonnegative constant, including zero.
+ * For nonconstant laws the intercept may be negative: nonnegativity is checked
+ * on actual geometry vertices and quadrature points during solve preparation.
+ * This coefficient contributes to the reaction matrix, never the history load.
+ */
+class ScalarReaction2D {
+public:
+    ScalarReaction2D(double constant=0) : ScalarReaction2D(constant,0,0) {}
+    ScalarReaction2D(double constant,double gx,double gy)
+        :constant_(constant==0?0:constant),gradient_{gx==0?0:gx,gy==0?0:gy} {
+        if(!std::isfinite(constant)||!std::isfinite(gx)||!std::isfinite(gy))
+            throw std::runtime_error("Scalar reaction coefficients must be finite");
+        if(is_constant()&&!(constant_>=0))
+            throw std::runtime_error("Scalar reaction must be nonnegative and finite");
     }
 
     double constant() const noexcept { return constant_; }

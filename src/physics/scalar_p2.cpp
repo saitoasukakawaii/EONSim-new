@@ -121,16 +121,18 @@ void solve_scalar_p2(MPI_Comm comm,const MeshPartition& mesh,const ScalarP2Space
     // capability and, like non-isotropic K, receive a complete material domain.
     const bool material_signature=!materials.isotropic||!materials.regions.empty();
     const bool regional_capacity=!materials.capacity_regions.empty();
-    const bool reaction_signature=c.reaction>0||!materials.reaction_regions.empty();
+    const bool reaction_signature=materials.affine_reaction||c.reaction.constant()>0||!materials.reaction_regions.empty();
     if(materials.affine_capacity||material_signature||regional_capacity||reaction_signature)scalar_detail::append_scalar_material_signature(parameters,c.diffusivity,materials);
-    if(materials.affine_capacity)scalar_detail::append_scalar_affine_capacity_signature(parameters,c.capacity,materials);
+    if(materials.affine_reaction||materials.affine_capacity)scalar_detail::append_scalar_affine_capacity_signature(parameters,c.capacity,materials);
     else if(regional_capacity||reaction_signature)scalar_detail::append_scalar_capacity_signature(parameters,c.capacity,materials);
-    if(materials.affine_capacity||reaction_signature)scalar_detail::append_scalar_reaction_signature(parameters,c.reaction,materials);
+    if(materials.affine_reaction)scalar_detail::append_scalar_affine_reaction_signature(parameters,c.reaction,materials);
+    else if(materials.affine_capacity||reaction_signature)scalar_detail::append_scalar_reaction_signature(parameters,c.reaction,materials);
     parameters.push_back(config.time_control.events.size());parameters.insert(parameters.end(),config.time_control.events.begin(),config.time_control.events.end());
     parameters.push_back(config.time_control.step_sizes.size());parameters.insert(parameters.end(),config.time_control.step_sizes.begin(),config.time_control.step_sizes.end());
-    const std::string signature_domain=materials.affine_capacity?"scalar-p2-affine-capacity-v1-":
+    const std::string signature_domain=materials.affine_reaction?"scalar-p2-affine-reaction-v1-":
+        (materials.affine_capacity?"scalar-p2-affine-capacity-v1-":
         (reaction_signature?"scalar-p2-reaction-v1-":
-        (regional_capacity?"scalar-p2-capacity-v1-":(material_signature?"scalar-p2-material-v2-":"scalar-p2-v1-")));
+        (regional_capacity?"scalar-p2-capacity-v1-":(material_signature?"scalar-p2-material-v2-":"scalar-p2-v1-"))));
     const auto signature=space_signature(state_signature(mesh,signature_domain+c.manufactured,parameters),s);
     if(!config.restart.empty()) {
         Checkpoint saved;
@@ -169,11 +171,11 @@ void solve_scalar_p2(MPI_Comm comm,const MeshPartition& mesh,const ScalarP2Space
         if(stage)for(std::size_t i=0;i<reference.size();++i)reference[i]=alpha_map.reference(accepted[i],rate[i]);
         scalar_detail::evaluate_scalar_assembly(comm,space,plan,workspace,
             effective_dt,c.transient?&reference:nullptr,accepted,stage,af,
-            [&](std::size_t ci,const ScalarVolumePoint& point,double capacity) {
+            [&](std::size_t ci,const ScalarVolumePoint& point,double capacity,double reaction) {
                 const auto e=exact_p2(c,point.position,evaluation_time);
                 if(c.manufactured.empty())return evaluate(c.source,point.position,evaluation_time);
                 double source=(c.transient?capacity*c.manufactured_rate*e.u:0)-diffusion_divergence(materials.cells[ci],e);
-                if(materials.cell_reactions[ci]!=0)source+=materials.cell_reactions[ci]*e.u;
+                if(reaction!=0)source+=reaction*e.u;
                 return source;
             },
             [&](std::size_t ei,const ScalarBoundaryPoint& point) {

@@ -1,5 +1,13 @@
 # EONSim Codex Task Queue
 
+## FEM-GEN-07 · 静态仿射空间反应 · 2026-12-07
+
+状态：review。实现、本地与远端源码验收、源码上传和 PR 创建已完成；以 [PR #102](https://github.com/saitoasukakawaii/EONSim-new/pull/102) 最终保护检查及 merged 状态确认主线交付。基线 `51e1916007040269653c1e560a30a94ee3b26769`，生产上传 `2ecfaec43ad14d0e794ff71c5d94362bef6244df`，完整源码/测试提交 `2a65ee6f806092f7306623921d86f12f79d5debc`。按用户要求先上传代码，随后验证归档，最后合并 PR。
+
+本增量交付静态仿射 `reaction` / `reaction_regions`、P1/Q1/P2 积分点反应矩阵/MMS/诊断、实际闭域非负性、全局 Neumann 定解、完整 K/c/r 重启身份与旧零梯度兼容。4 项本地 CTest、2 个直接新 gate 和 37 项 Python 通过；独立数值、单 rank 失败、18 次同版/跨版恢复及可运行混合网格示例的精确范围见[结构化证据](../research/data/fem-gen-07/validation.json)。新增依赖映射只增加检查，原 437 条映射覆盖保留。源码远端 [run 47759771619](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47759771619) 已通过 98 项本次实际执行的 Release（零失败、零跳过、零旧数值复用）与 65 项 Python；最终文档 head 仍须完成完整网站/草稿隔离及四项保护检查。
+
+[完整进度](CODEX_PROGRESS.md) · [会话记录](CODEX_SESSION_LOG.md) · [输入说明](SCALAR_2D.md#静态仿射反应fem-gen-07) · [未发布草稿](../../website/drafts/affine-reaction-and-nonnegative-cell-support.md)。本阶段完成前不领取下一功能；时变/非线性、更高次系数、新拓扑和性能研究不在本增量。
+
 ## FEM-GEN-06 · 静态仿射空间容量 · 2026-12-07
 
 状态：**done（实现及源码验收完成，PR #100 已合入 main）**。已核实 [PR #100](https://github.com/saitoasukakawaii/EONSim-new/pull/100) 于北京时间 2026-12-07 13:27:49 由账户 `saitoasukakawaii` 合并为 `9362bd2c2ab80f9400b73ad1d7a44b7afb69dd88`，四项必需检查成功。基线 `d8571036491501dc73b39cea4126320d5c1e6c3d`；原本地实现 `fdeef04685f63b743fa39c3450e2ad4eae7807da`、远端实现 `63cd861f73f98e9443d80d33f3537b45e81473f3` 与合并提交的完整 tree 均为 `c174320bbd45188854f826680511b5cbc6837d7d`。本次独立补充 PR 仅归档文档与证据，其最终检查和合并结果见对应 PR。

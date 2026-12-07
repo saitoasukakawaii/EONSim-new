@@ -34,13 +34,11 @@ ScalarMaterialPlan prepare_scalar_materials(const MeshPartition& mesh,const Scal
             throw std::runtime_error("Duplicate scalar capacity tag/name");
         plan.affine_capacity=plan.affine_capacity||!entry.second.is_constant();
     }
-    if(!(config.reaction>=0)||!std::isfinite(config.reaction))
-        throw std::runtime_error("Scalar reaction must be nonnegative and finite");
+    plan.affine_reaction=!config.reaction.is_constant();
     for(const auto& entry:config.reaction_regions) {
-        if(!(entry.second>=0)||!std::isfinite(entry.second))
-            throw std::runtime_error("Scalar regional reaction must be nonnegative and finite");
         if(!plan.reaction_regions.emplace(material_tag(mesh,entry.first),entry.second).second)
             throw std::runtime_error("Duplicate scalar reaction tag/name");
+        plan.affine_reaction=plan.affine_reaction||!entry.second.is_constant();
     }
     plan.cells.reserve(mesh.cells2.size());
     plan.cell_capacities.reserve(mesh.cells2.size());
@@ -105,12 +103,25 @@ void append_scalar_affine_capacity_signature(std::vector<double>& parameters,con
     }
 }
 
-void append_scalar_reaction_signature(std::vector<double>& parameters,double fallback,
+void append_scalar_reaction_signature(std::vector<double>& parameters,const ScalarReaction2D& fallback,
                                       const ScalarMaterialPlan& plan) {
-    parameters.push_back(fallback==0?0:fallback);
+    parameters.push_back(fallback.constant());
     parameters.push_back(static_cast<double>(plan.reaction_regions.size()));
     for(const auto& reaction:plan.reaction_regions)
-        parameters.insert(parameters.end(),{static_cast<double>(reaction.first),reaction.second==0?0:reaction.second});
+        parameters.insert(parameters.end(),{static_cast<double>(reaction.first),reaction.second.constant()});
+}
+
+void append_scalar_affine_reaction_signature(std::vector<double>& parameters,const ScalarReaction2D& fallback,
+                                             const ScalarMaterialPlan& plan) {
+    const auto append=[&](const ScalarReaction2D& reaction) {
+        parameters.insert(parameters.end(),{reaction.constant(),reaction.gradient()[0],reaction.gradient()[1]});
+    };
+    append(fallback);
+    parameters.push_back(static_cast<double>(plan.reaction_regions.size()));
+    for(const auto& reaction:plan.reaction_regions) {
+        parameters.push_back(static_cast<double>(reaction.first));
+        append(reaction.second);
+    }
 }
 
 } // namespace eonsim::scalar_detail

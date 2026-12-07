@@ -32,6 +32,7 @@ void local_stage(MPI_Comm comm,const std::string& phase,const Work& work) {
 struct ScalarAssemblyCell {
     ScalarCellQuadrature quadrature;
     std::array<double,16> capacities{}; ///< Positive static values in the unchanged quadrature order.
+    std::array<double,16> reactions{}; ///< Nonnegative stage coefficients, excluded from the history load.
     std::array<Point,4> xyz{};
     std::array<PetscInt,6> ids{};
 };
@@ -73,7 +74,7 @@ struct ScalarAssemblyWorkspace {
 
 /** Evaluate and validate all local trial data before any PETSc insertion.
  * Concrete driver callbacks retain their source/flux arithmetic and time layers:
- * source(ci,point,capacity)/natural use the stage time; essential uses the endpoint time. Templates
+ * source(ci,point,capacity,reaction)/natural use the stage time; essential uses the endpoint time. Templates
  * inline these two real callers without virtual/function-pointer qpoint dispatch.
  * reference is null for steady problems; otherwise effective_dt is the positive
  * time-mapping scale. Constant cells retain one capacity/effective_dt division;
@@ -105,11 +106,12 @@ void evaluate_scalar_assembly(MPI_Comm comm,const ScalarSpace2D& space,
             for(std::size_t qi=0;qi<data.quadrature.points.size();++qi) {
                 const auto& point=data.quadrature.points[qi];
                 const double point_capacity=data.capacities[qi];
+                const double point_reaction=data.reactions[qi];
                 const double mass_coefficient=constant_capacity?constant_mass:
                     (reference?point_capacity/effective_dt:0);
                 add_scalar_volume_point(element,point,plan.materials.cells[ci],mass_coefficient,
-                                        source(ci,point,point_capacity),reference?local_reference.data():nullptr,
-                                        plan.materials.cell_reactions[ci]);
+                                        source(ci,point,point_capacity,point_reaction),reference?local_reference.data():nullptr,
+                                        point_reaction);
             }
         }
         for(std::size_t ei=0;ei<plan.traces.size();++ei) {

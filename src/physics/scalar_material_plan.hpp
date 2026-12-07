@@ -13,10 +13,11 @@ struct ScalarMaterialPlan {
     std::vector<ScalarDiffusion2D> cells; ///< Existing local cell order; no field or mesh copies.
     std::map<int,ScalarCapacity2D> capacity_regions;
     std::vector<ScalarCapacity2D> cell_capacities; ///< Actual support is checked in geometry preparation.
-    std::map<int,double> reaction_regions;
-    std::vector<double> cell_reactions; ///< Same local cell order; finite, nonnegative, time-independent.
+    std::map<int,ScalarReaction2D> reaction_regions;
+    std::vector<ScalarReaction2D> cell_reactions; ///< Actual support is checked in geometry preparation.
     bool isotropic=true; ///< Includes the configured fallback, even if every cell overrides it.
     bool affine_capacity=false; ///< Any configured nonzero gradient, including unused fallbacks/regions.
+    bool affine_reaction=false; ///< Any configured nonzero gradient, including unused fallbacks/regions.
 };
 
 /// Local preparation only. Names resolve in dimension two; unlisted tags use
@@ -46,7 +47,12 @@ void append_scalar_affine_capacity_signature(std::vector<double>& parameters,con
 
 /// Records the reaction fallback and all sorted resolved overrides, even zero
 /// entries and defaults unused by actual cells. Signed zeros are equivalent.
-void append_scalar_reaction_signature(std::vector<double>& parameters,double fallback,
+void append_scalar_reaction_signature(std::vector<double>& parameters,const ScalarReaction2D& fallback,
                                       const ScalarMaterialPlan& plan);
+
+/// Complete reaction intercept/XY-gradient triples for the fallback and every
+/// sorted override; used only by the affine-reaction signature domain.
+void append_scalar_affine_reaction_signature(std::vector<double>& parameters,const ScalarReaction2D& fallback,
+                                             const ScalarMaterialPlan& plan);
 
 } // namespace eonsim::scalar_detail

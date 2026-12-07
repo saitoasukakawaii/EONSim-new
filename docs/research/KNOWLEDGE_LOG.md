@@ -1,5 +1,11 @@
 # EONSim Knowledge Log
 
+## FEM-GEN-07 · 仿射反应、非负支撑与实际全局定解 · 2026-12-07
+
+新增[仿射反应算法草稿](../../website/drafts/affine-reaction-and-nonnegative-cell-support.md)，按 algorithm-note 模板推导反应矩阵、容量历史分离和连通域能量定解，明确零角点与容量严格正性的不同、几何基与 P2 场基的不同，以及配置身份与实际求解定解的不同。源码固定于 [2a65ee6f](https://github.com/saitoasukakawaii/EONSim-new/commit/2a65ee6f806092f7306623921d86f12f79d5debc)；[证据](data/fem-gen-07/validation.json)关联命令、原始文件 SHA256、数值/恢复/示例及交付来源。
+
+本地 4 项 CTest、2 个直接执行的新 gate、37 项 Python 通过；独立 FE 误差最大 3.1664448840729165e-11，mixed 示例独立汇积分 1.0000000000000033，四次新域、十次旧域同版和四次跨版本恢复全零差。负角点而 Gauss 点仍正的反例、单 rank 几何拒绝和未使用默认配置身份有可复用价值。理论、源码实现、本地验证分别标注；远端资格跟踪 [PR #102](https://github.com/saitoasukakawaii/EONSim-new/pull/102)，没有性能或新收敛阶结论。草稿保留在 website/drafts/，尚未晋升到公开网站栏目。
+
 ## FEM-GEN-06 · 仿射容量、单元正性与完整配置身份 · 2026-12-07
 
 新增[仿射容量算法草稿](../../website/drafts/affine-capacity-and-positive-cell-support.md)，按 algorithm-note 模板从物理 XY 仿射函数与非负几何形函数推导角点正性的充分性，区分 P2 场基与直边几何基。记录实际单元支撑、负截距的平移域、未使用 fallback、积分点有限守卫和 prepare/solve 检查边界；解释质量矩阵/历史/MMS/阶段率共享缓存、静态 `integral(c*u)` 储量与零梯度恢复身份。远端实现 [63cd861f73f98e9443d80d33f3537b45e81473f3](https://github.com/saitoasukakawaii/EONSim-new/commit/63cd861f73f98e9443d80d33f3537b45e81473f3)、tree `c174320bbd45188854f826680511b5cbc6837d7d` 与原本地实现 `fdeef04685f63b743fa39c3450e2ad4eae7807da` 相同，基于 `main@d8571036491501dc73b39cea4126320d5c1e6c3d`；[验证记录](data/fem-gen-06/validation.json)关联命令、证据和交付状态。
