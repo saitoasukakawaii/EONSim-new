@@ -28,13 +28,11 @@ ScalarMaterialPlan prepare_scalar_materials(const MeshPartition& mesh,const Scal
             throw std::runtime_error("Duplicate scalar material tag/name");
         plan.isotropic=plan.isotropic&&entry.second.is_isotropic();
     }
-    if(!(config.capacity>0)||!std::isfinite(config.capacity))
-        throw std::runtime_error("Scalar capacity must be positive and finite");
+    plan.affine_capacity=!config.capacity.is_constant();
     for(const auto& entry:config.capacity_regions) {
-        if(!(entry.second>0)||!std::isfinite(entry.second))
-            throw std::runtime_error("Scalar regional capacity must be positive and finite");
         if(!plan.capacity_regions.emplace(material_tag(mesh,entry.first),entry.second).second)
             throw std::runtime_error("Duplicate scalar capacity tag/name");
+        plan.affine_capacity=plan.affine_capacity||!entry.second.is_constant();
     }
     if(!(config.reaction>=0)||!std::isfinite(config.reaction))
         throw std::runtime_error("Scalar reaction must be nonnegative and finite");
@@ -86,12 +84,25 @@ void append_scalar_material_signature(std::vector<double>& parameters,const Scal
     }
 }
 
-void append_scalar_capacity_signature(std::vector<double>& parameters,double fallback,
+void append_scalar_capacity_signature(std::vector<double>& parameters,const ScalarCapacity2D& fallback,
                                       const ScalarMaterialPlan& plan) {
-    parameters.push_back(fallback);
+    parameters.push_back(fallback.constant());
     parameters.push_back(static_cast<double>(plan.capacity_regions.size()));
     for(const auto& capacity:plan.capacity_regions)
-        parameters.insert(parameters.end(),{static_cast<double>(capacity.first),capacity.second});
+        parameters.insert(parameters.end(),{static_cast<double>(capacity.first),capacity.second.constant()});
+}
+
+void append_scalar_affine_capacity_signature(std::vector<double>& parameters,const ScalarCapacity2D& fallback,
+                                             const ScalarMaterialPlan& plan) {
+    const auto append=[&](const ScalarCapacity2D& capacity) {
+        parameters.insert(parameters.end(),{capacity.constant(),capacity.gradient()[0],capacity.gradient()[1]});
+    };
+    append(fallback);
+    parameters.push_back(static_cast<double>(plan.capacity_regions.size()));
+    for(const auto& capacity:plan.capacity_regions) {
+        parameters.push_back(static_cast<double>(capacity.first));
+        append(capacity.second);
+    }
 }
 
 void append_scalar_reaction_signature(std::vector<double>& parameters,double fallback,

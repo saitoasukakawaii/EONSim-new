@@ -31,6 +31,7 @@ void local_stage(MPI_Comm comm,const std::string& phase,const Work& work) {
 
 struct ScalarAssemblyCell {
     ScalarCellQuadrature quadrature;
+    std::array<double,16> capacities{}; ///< Positive static values in the unchanged quadrature order.
     std::array<Point,4> xyz{};
     std::array<PetscInt,6> ids{};
 };
@@ -72,11 +73,12 @@ struct ScalarAssemblyWorkspace {
 
 /** Evaluate and validate all local trial data before any PETSc insertion.
  * Concrete driver callbacks retain their source/flux arithmetic and time layers:
- * source/natural use the stage time; essential uses the endpoint time. Templates
+ * source(ci,point,capacity)/natural use the stage time; essential uses the endpoint time. Templates
  * inline these two real callers without virtual/function-pointer qpoint dispatch.
  * reference is null for steady problems; otherwise effective_dt is the positive
- * time-mapping scale and each cell uses capacity/effective_dt for both its mass
- * matrix and history load. Reaction contributes only to the matrix evaluated at
+ * time-mapping scale. Constant cells retain one capacity/effective_dt division;
+ * affine cells use the cached point capacity for both their mass matrix and
+ * history load. Reaction contributes only to the matrix evaluated at
  * the current solve's stage. Alpha lifting uses the accepted field.
  * A failed call leaves disposable workspace data and never publishes a system.
  */
@@ -93,14 +95,22 @@ void evaluate_scalar_assembly(MPI_Comm comm,const ScalarSpace2D& space,
         std::size_t slot=0;
         for(std::size_t ci=0;ci<plan.cells.size();++ci) {
             auto& element=workspace.contributions[slot++];
-            const double mass_coefficient=reference?plan.materials.cell_capacities[ci]/effective_dt:0;
+            const auto& capacity=plan.materials.cell_capacities[ci];
+            const bool constant_capacity=capacity.is_constant();
+            const double constant_mass=reference&&constant_capacity?capacity.constant()/effective_dt:0;
             const auto dofs=space.cell_dofs(ci);
             std::array<double,6> local_reference{};
             if(reference)for(std::size_t i=0;i<dofs.size();++i)local_reference[i]=(*reference)[dofs[i]];
-            for(const auto& point:plan.cells[ci].quadrature.points)
+            const auto& data=plan.cells[ci];
+            for(std::size_t qi=0;qi<data.quadrature.points.size();++qi) {
+                const auto& point=data.quadrature.points[qi];
+                const double point_capacity=data.capacities[qi];
+                const double mass_coefficient=constant_capacity?constant_mass:
+                    (reference?point_capacity/effective_dt:0);
                 add_scalar_volume_point(element,point,plan.materials.cells[ci],mass_coefficient,
-                                        source(ci,point),reference?local_reference.data():nullptr,
+                                        source(ci,point,point_capacity),reference?local_reference.data():nullptr,
                                         plan.materials.cell_reactions[ci]);
+            }
         }
         for(std::size_t ei=0;ei<plan.traces.size();++ei) {
             const auto& trace=plan.traces[ei];const auto& bc=plan.boundaries.at(trace.tag);

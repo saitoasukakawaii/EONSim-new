@@ -70,6 +70,25 @@ ScalarDiffusion2D scalar_diffusivity(const YAML::Node& node,const std::string& l
         throw std::runtime_error(location+": "+error.what());
     }
 }
+ScalarCapacity2D scalar_capacity(const YAML::Node& node,const std::string& location,
+                                 const std::string& input_error) {
+    try {
+        if(node.IsScalar())return ScalarCapacity2D(node.as<double>());
+        keys(node,{"constant","gradient"},location);
+        const auto constant=node["constant"],gradient=node["gradient"];
+        if(!constant||!gradient)
+            throw std::runtime_error("affine capacity requires constant and gradient");
+        if(!constant.IsScalar())
+            throw std::runtime_error("affine capacity constant must be a finite number");
+        if(!gradient.IsSequence()||gradient.size()!=2||
+           !gradient[0].IsScalar()||!gradient[1].IsScalar())
+            throw std::runtime_error("affine capacity gradient requires two finite numbers");
+        return ScalarCapacity2D(constant.as<double>(),gradient[0].as<double>(),gradient[1].as<double>());
+    } catch(const std::exception& error) {
+        // Retain the established constant-input diagnostics for old failure gates.
+        throw std::runtime_error(input_error+": "+location+": "+error.what());
+    }
+}
 // Store the closing knot explicitly so an omitted and a supplied periodic
 // endpoint produce identical interpolation and checkpoint identities.
 PeriodicSamples read_periodic_samples(const YAML::Node& input,double period,const std::string& location,
@@ -568,7 +587,7 @@ Config read_config(const std::filesystem::path& path)
         if(mode=="diffusion")c.transient=true;
         else if(mode!="poisson")throw std::runtime_error("scalar2d.mode must be poisson or diffusion");
         if(f["diffusivity"])c.diffusivity=scalar_diffusivity(f["diffusivity"],"scalar2d.diffusivity");
-        if(f["capacity"])c.capacity=f["capacity"].as<double>();
+        if(f["capacity"])c.capacity=scalar_capacity(f["capacity"],"scalar2d.capacity","Invalid scalar2d coefficients/time");
         if(const auto reaction=f["reaction"]) {
             if(!reaction.IsScalar())throw std::runtime_error("scalar2d.reaction must be a nonnegative finite number");
             c.reaction=reaction.as<double>();
@@ -576,9 +595,9 @@ Config read_config(const std::filesystem::path& path)
         }
         if(f["dt"])c.dt=f["dt"].as<double>();
         if(f["steps"])c.steps=f["steps"].as<int>();
-        const double coefficient_sum=c.diffusivity.is_isotropic()?
-            c.diffusivity.xx()+c.capacity+c.dt:c.capacity+c.dt;
-        if(!(c.capacity>0&&c.dt>0&&c.steps>0)||!std::isfinite(coefficient_sum))throw std::runtime_error("Invalid scalar2d coefficients/time");
+        const double coefficient_sum=c.capacity.is_constant()?(c.diffusivity.is_isotropic()?
+            c.diffusivity.xx()+c.capacity.constant()+c.dt:c.capacity.constant()+c.dt):c.dt;
+        if(!(c.dt>0&&c.steps>0)||!std::isfinite(coefficient_sum))throw std::runtime_error("Invalid scalar2d coefficients/time");
         if(f["manufactured"])c.manufactured=f["manufactured"].as<std::string>();
         if(!c.manufactured.empty()&&c.manufactured!="affine"&&c.manufactured!="quadratic"&&c.manufactured!="sine")throw std::runtime_error("Unknown scalar2d manufactured solution");
         if(f["manufactured_rate"])c.manufactured_rate=f["manufactured_rate"].as<double>();
@@ -598,9 +617,8 @@ Config read_config(const std::filesystem::path& path)
             if(!capacities.IsMap())throw std::runtime_error("scalar2d.capacity_regions must map tags/names to positive capacity");
             for(const auto& entry:capacities) {
                 const auto name=entry.first.as<std::string>();
-                if(!entry.second.IsScalar())throw std::runtime_error("scalar2d.capacity_regions values must be positive finite numbers");
-                const double capacity=entry.second.as<double>();
-                if(!(capacity>0)||!std::isfinite(capacity))throw std::runtime_error("scalar2d.capacity_regions values must be positive finite numbers");
+                const auto capacity=scalar_capacity(entry.second,"scalar2d.capacity_regions."+name,
+                    "scalar2d.capacity_regions values must be positive finite numbers or affine capacities");
                 if(!c.capacity_regions.emplace(name,capacity).second)throw std::runtime_error("Duplicate scalar2d capacity region");
             }
         }

@@ -1,5 +1,5 @@
 #pragma once
-/** @file Fixed, symmetric positive-definite material for two-dimensional diffusion. */
+/** @file Static diffusion and capacity coefficients in physical XY coordinates. */
 #include <array>
 #include <cmath>
 #include <stdexcept>
@@ -58,6 +58,35 @@ private:
         return std::fma(scaled_x,y,-diagonal)>std::fma(c,c,-off_diagonal);
     }
     double xx_,xy_,yy_;
+};
+
+/** Static c(x,y)=constant+gradient[0]*x+gradient[1]*y.
+ * Construction validates each coefficient and normalizes signed zeros. A zero
+ * gradient is the historical positive constant, including its evaluation order.
+ * Nonconstant laws may have a nonpositive intercept: positivity is checked on
+ * their actual cell support during assembly preparation, not at the XY origin.
+ */
+class ScalarCapacity2D {
+public:
+    ScalarCapacity2D(double constant=1) : ScalarCapacity2D(constant,0,0) {}
+    ScalarCapacity2D(double constant,double gx,double gy)
+        :constant_(constant==0?0:constant),gradient_{gx==0?0:gx,gy==0?0:gy} {
+        if(!std::isfinite(constant)||!std::isfinite(gx)||!std::isfinite(gy))
+            throw std::runtime_error("Scalar capacity coefficients must be finite");
+        if(is_constant()&&!(constant_>0))
+            throw std::runtime_error("Scalar capacity must be positive and finite");
+    }
+
+    double constant() const noexcept { return constant_; }
+    const std::array<double,2>& gradient() const noexcept { return gradient_; }
+    bool is_constant() const noexcept { return gradient_[0]==0&&gradient_[1]==0; }
+    double evaluate(double x,double y) const noexcept {
+        if(is_constant())return constant_;
+        return constant_+gradient_[0]*x+gradient_[1]*y;
+    }
+private:
+    double constant_;
+    std::array<double,2> gradient_;
 };
 
 } // namespace eonsim

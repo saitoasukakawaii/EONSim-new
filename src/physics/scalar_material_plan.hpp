@@ -11,11 +11,12 @@ namespace eonsim::scalar_detail {
 struct ScalarMaterialPlan {
     std::map<int,ScalarDiffusion2D> regions;
     std::vector<ScalarDiffusion2D> cells; ///< Existing local cell order; no field or mesh copies.
-    std::map<int,double> capacity_regions;
-    std::vector<double> cell_capacities; ///< Same local cell order; finite, positive, time-independent.
+    std::map<int,ScalarCapacity2D> capacity_regions;
+    std::vector<ScalarCapacity2D> cell_capacities; ///< Actual support is checked in geometry preparation.
     std::map<int,double> reaction_regions;
     std::vector<double> cell_reactions; ///< Same local cell order; finite, nonnegative, time-independent.
     bool isotropic=true; ///< Includes the configured fallback, even if every cell overrides it.
+    bool affine_capacity=false; ///< Any configured nonzero gradient, including unused fallbacks/regions.
 };
 
 /// Local preparation only. Names resolve in dimension two; unlisted tags use
@@ -33,10 +34,15 @@ void verify_scalar_material_regions(MPI_Comm comm,const MeshPartition& mesh,cons
 void append_scalar_material_signature(std::vector<double>& parameters,const ScalarDiffusion2D& fallback,
                                       const ScalarMaterialPlan& plan);
 
-/// Only called in the regional-capacity signature domain. Records the fallback
-/// and sorted resolved overrides, including ones absent from this rank's cells.
-void append_scalar_capacity_signature(std::vector<double>& parameters,double fallback,
+/// Historical constant-capacity parameter sequence for capacity/reaction domains.
+/// Records the fallback and sorted overrides, including ones absent from this rank.
+void append_scalar_capacity_signature(std::vector<double>& parameters,const ScalarCapacity2D& fallback,
                                       const ScalarMaterialPlan& plan);
+
+/// Affine-capacity domain: complete intercept/XY-gradient triples for the fallback
+/// and every sorted override. Zero gradients and signed zeros are canonical.
+void append_scalar_affine_capacity_signature(std::vector<double>& parameters,const ScalarCapacity2D& fallback,
+                                             const ScalarMaterialPlan& plan);
 
 /// Records the reaction fallback and all sorted resolved overrides, even zero
 /// entries and defaults unused by actual cells. Signed zeros are equivalent.
