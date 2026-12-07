@@ -48,7 +48,7 @@ P1/Q1 为先验证再插入增加了随本地单元/自然边界数增长的数�
 `tests/verify_scalar_assembly_compatibility.py` 接受基线和候选两个可执行程序，
 覆盖 P1/MPI1 区域 alpha、Q1/MPI2 张量 alpha、P2/MPI2 区域 BDF2 的四步轨迹和
 双向重启；它不将候选与自身比较。运行命令、二进制身份、实际结果及远端检查
-来源统一见 [FEM-GEN-03 验证记录](FEM_GEN_03_VALIDATION.json)。
+来源统一见 [FEM-GEN-03 验证记录](../research/data/fem-gen-03/validation.json)。
 
 ## 方程与局部离散
 

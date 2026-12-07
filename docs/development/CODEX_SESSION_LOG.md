@@ -12,11 +12,13 @@
 
 跨版本脚本显式使用基线 binary `49376483...` 和候选 `3fd906c8...`，本次新执行 31 条命令。基线构建来源为 `574ac73`，与 main `3304fc5` 的 src/include/cmake/tests/selection/cases 比较为空。三个四步场景分别为 P1 区域张量 generalized-alpha/MPI1、扭曲 Q1 张量 alpha/MPI2、P2 区域张量 BDF2/MPI2，包含 >2^53 的整数节点身份。30 对快照的 1,810 个字段标量、340 个历史值和 25 对 HDF5 dataset（350 个值）均零差；6 次双向恢复零差，原检查点、输出与分区不变。endpoint Dirichlet 最大误差 6.0393e-11，小于原 2e-9 门槛。区域场景是轨迹等价验证，不冒充区域 PDE 的完整解析真解。
 
-CLI 推送缺少凭据入口，改用 GitHub connector 上传完整文件树；本地临时提交 `2b6b770` 与远端实现 `2852a887437292fe0f7ff2ed11cbae0c2cab9b9b` 的 tree 同为 `ae7cd89b0e3396ba438afbb739e66b45fd78008d`，核对相同后接续远端提交。[PR #97](https://github.com/saitoasukakawaii/EONSim-new/pull/97) 已创建，源码远端检查已通过，随后只补文档记录。本地原命令、日志哈希、生产指纹及完整新故障记录归档在 [FEM_GEN_03_VALIDATION.json](FEM_GEN_03_VALIDATION.json)。未运行全量、Debug、旧版 PETSc 或性能实验。
+CLI 推送缺少凭据入口，改用 GitHub connector 上传完整文件树；本地临时提交 `2b6b770` 与远端实现 `2852a887437292fe0f7ff2ed11cbae0c2cab9b9b` 的 tree 同为 `ae7cd89b0e3396ba438afbb739e66b45fd78008d`，核对相同后接续远端提交。[PR #97](https://github.com/saitoasukakawaii/EONSim-new/pull/97) 已创建，源码远端检查已通过，随后只补文档记录。本地原命令、日志哈希、生产指纹及完整新故障记录归档在 [FEM-GEN-03 验证记录](../research/data/fem-gen-03/validation.json)。未运行全量、Debug、旧版 PETSc 或性能实验。
 
 按 eonsim-knowledge-capture skill 的 development-log 模板形成[共享装配草稿](../../website/drafts/shared-scalar-assembly-and-constraints.md)，区分弱式/非零消元理论、具体生产模块、独立解析 patch 与跨版本等价证据。草稿保持未发布，公开站点内容和工作流未修改。
 
 实现提交 `2852a887437292fe0f7ff2ed11cbae0c2cab9b9b` 的[远端增量 CI](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47735647385) 已实际通过 **89/89 Release CTest、58/58 Python**，0 数值跳过、0 历史复用。plan/summary/selected-inventory/JUnit/CTest dashboard/receipt 六路测试集合一致，三份 ZIP 字节数和 SHA256 与 API 元数据相符；实际 checkout `617c1fdd941983b6611a630357f292ef2f65aafb` 的 tree 与实现一致。新增 gate 在远端 JUnit 实际报告 12 场景/15 命令；精细误差继续标明来自本地证据。文档收尾不改变已验证生产代码，最终 head 的四项必需检查及锁定 SHA 合并状态以 PR #97 为准。
+
+文档 head `23e52c2` 的[检查 47737061760](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47737061760)在选测阶段失败：新增 `docs/development/FEM_GEN_03_VALIDATION.json` 未登记，未执行新的数值测试；网站构建已成功。将纯证据 JSON 归入仓库既有 `docs/research/data/fem-gen-03/validation.json` 数据目录并更新全部引用，保留失败记录。没有修改选测规则、生产代码或容差；再次按累计 PR 差异及成功实现 head 之后的文档差异验证选测与证据复用。
 
 ## 2026-12-07 · FEM-GEN-02 合并冲突处理
 

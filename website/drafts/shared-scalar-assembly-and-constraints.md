@@ -93,7 +93,7 @@ g_{n+\alpha_f}^{\rm solve}=(1-\alpha_f)u_n+\alpha_f g(t_{n+1}).
 ## 验证：独立场检查与跨版本检查分别作证
 
 实际使用锁定 PETSc 3.23.7 Release。全部命令参数、二进制摘要及原始结果汇总于
-[FEM-GEN-03 验证记录](../../docs/development/FEM_GEN_03_VALIDATION.json)。
+[FEM-GEN-03 验证记录](../../docs/research/data/fem-gen-03/validation.json)。
 以下计数来自新执行，未把历史成功收据计为本次运行。
 
 | 入口 | 实际结果 | 支持的结论 |

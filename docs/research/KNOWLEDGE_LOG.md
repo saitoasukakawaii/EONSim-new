@@ -2,7 +2,7 @@
 
 ## FEM-GEN-03 · 装配事务边界与非零约束 · 2026-12-07
 
-新增[共享装配开发草稿](../../website/drafts/shared-scalar-assembly-and-constraints.md)，固定实现 `2852a887437292fe0f7ff2ed11cbae0c2cab9b9b`、[PR #97](https://github.com/saitoasukakawaii/EONSim-new/pull/97)。说明静态计划、可复用试算贡献与已接受历史的分工，非零对称 lifting 和 alpha endpoint 约束，以及“外边 owner 与端点 owner 不必相同”对共同错误传播的影响。两条实际驱动保持具体通量浮点次序；独立三空间张量 patch 与新旧轨迹比较分别证明数学结果和兼容性。4 项 Release CTest、30 项 Python、新增 MPI2 的 12 场景通过，9 个局部故障未发布结果；三条四步跨版本轨迹和 6 次双向恢复的字段/历史/检查点零差。[验证记录](../development/FEM_GEN_03_VALIDATION.json)保留来源和命令。P1/Q1 新增局部暂存，无性能/内存测量；一般约束、材料扩展和高阶新拓扑不在本阶段，草稿未发布。
+新增[共享装配开发草稿](../../website/drafts/shared-scalar-assembly-and-constraints.md)，固定实现 `2852a887437292fe0f7ff2ed11cbae0c2cab9b9b`、[PR #97](https://github.com/saitoasukakawaii/EONSim-new/pull/97)。说明静态计划、可复用试算贡献与已接受历史的分工，非零对称 lifting 和 alpha endpoint 约束，以及“外边 owner 与端点 owner 不必相同”对共同错误传播的影响。两条实际驱动保持具体通量浮点次序；独立三空间张量 patch 与新旧轨迹比较分别证明数学结果和兼容性。4 项 Release CTest、30 项 Python、新增 MPI2 的 12 场景通过，9 个局部故障未发布结果；三条四步跨版本轨迹和 6 次双向恢复的字段/历史/检查点零差。[验证记录](data/fem-gen-03/validation.json)保留来源和命令。P1/Q1 新增局部暂存，无性能/内存测量；一般约束、材料扩展和高阶新拓扑不在本阶段，草稿未发布。
 
 实现提交的[远端 CI](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47735647385) 实际通过 89/89 Release 与 58/58 Python，0 旧数值复用；六路测试集合、三个 artifact 摘要和源码 tree 均已复核。文档记录保留原运行来源，草稿仍不进入公开栏目。
 

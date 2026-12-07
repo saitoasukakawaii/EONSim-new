@@ -10,7 +10,7 @@ P1/Q1 与 P2 共用 physics 私有 `ScalarAssemblyPlan`、`ScalarAssemblyWorkspa
 
 三个四步跨版本场景为 P1 区域张量 alpha/MPI1、Q1 张量 alpha/MPI2、P2 区域张量 BDF2/MPI2。本次新执行 31 条命令，**1,810 对快照字段值、340 对历史值、25 对 checkpoint dataset 均零差，6 次双向恢复成功**；原检查点、输出和分区不变。基线复用已构建的 FEM-GEN-02 二进制，未把旧测试算成本次新执行；候选 binary SHA256 `3fd906c842bed8f034dc6f8a69294d37678bfd2e6a711623c482b09a265cfb05`。
 
-[结构化证据](FEM_GEN_03_VALIDATION.json) · [共享装配契约](SCALAR_2D.md) · [未发布技术草稿](../../website/drafts/shared-scalar-assembly-and-constraints.md)。没有新增材料/空间/MPC；P1/Q1 增加 O(local cells) 暂存，未宣称性能或内存改善。用户已要求直接执行并沿用本会话合并授权，仍须通过当前 head 的四项必需检查；未修改保护、工作流或审批规则。
+[结构化证据](../research/data/fem-gen-03/validation.json) · [共享装配契约](SCALAR_2D.md) · [未发布技术草稿](../../website/drafts/shared-scalar-assembly-and-constraints.md)。没有新增材料/空间/MPC；P1/Q1 增加 O(local cells) 暂存，未宣称性能或内存改善。用户已要求直接执行并沿用本会话合并授权，仍须通过当前 head 的四项必需检查；未修改保护、工作流或审批规则。
 
 实现提交 `2852a887437292fe0f7ff2ed11cbae0c2cab9b9b` 的[远端增量 CI](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47735647385) 已实际通过 **89/89 Release CTest、58/58 Python**，0 数值跳过、0 历史复用。plan/summary/selected-inventory/JUnit/CTest dashboard/receipt 六路测试集合一致，三份 ZIP 字节数和 SHA256 与 API 元数据相符；实际 checkout `617c1fdd941983b6611a630357f292ef2f65aafb` 的 tree 与实现一致。新增 gate 在远端 JUnit 实际报告 12 场景/15 命令；精细误差继续标明来自本地证据。文档收尾不改变已验证生产代码，最终 head 的四项必需检查及锁定 SHA 合并状态以 PR #97 为准。
 

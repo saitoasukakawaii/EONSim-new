@@ -828,12 +828,23 @@
       "commands": 15,
       "evidence": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/scalar-assembly/evidence.json"
     },
-    "source_ci": "https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47735647385"
+    "source_ci": "https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47735647385",
+    "documentation_attempt": {
+      "head": "23e52c2e931b051cd42d338b4059c3bf3c002ae3",
+      "run": 47737061760,
+      "status": "failed_before_numerics",
+      "selection_job": 146359465458,
+      "reason": "Missing CI mapping (no full-suite fallback): docs/development/FEM_GEN_03_VALIDATION.json",
+      "website_run": 47737061692,
+      "website_status": "success",
+      "resolution": "Archive this non-executable evidence JSON in the existing docs/research/data/* evidence path; update links. No production/test/policy or tolerance changes."
+    }
   },
   "observations": [
     "Code review found that an edge endpoint owner may differ from the exterior edge owner. Owned constraint support is prepared only after geometry checks succeed collectively, so missing exterior data is reported by its actual owner before endpoint lookup.",
     "No numerical test failed. The first build was followed by an incremental rebuild after the preparation-stage ordering fix; numerical validation ran only against the final binary.",
-    "Git CLI push lacked credential access; GitHub connector created an identical tree. Local source was realigned to remote implementation commit without source changes."
+    "Git CLI push lacked credential access; GitHub connector created an identical tree. Local source was realigned to remote implementation commit without source changes.",
+    "Documentation-only head 23e52c2 failed selection because the new validation JSON in docs/development was not allowlisted. It was relocated to docs/research/data/fem-gen-03/validation.json, the existing evidence-data directory; the failed attempt remains recorded and the selection policy is unchanged."
   ],
   "limits": [
     "No all-tests, Debug or PETSc 3.19.6 validation",
