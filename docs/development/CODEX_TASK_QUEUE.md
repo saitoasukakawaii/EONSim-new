@@ -1,8 +1,20 @@
 # EONSim Codex Task Queue
 
+## FEM-GEN-04 · 分区域静态容量 · 2026-12-07
+
+状态：review。本地实现及验收完成，[PR #98](https://github.com/saitoasukakawaii/EONSim-new/pull/98) 源码远端增量验收已完成；最终文档 head 检查待完成。用户要求直接执行并沿用本会话直接合并授权；仍按最终 head 四项必需检查及锁定 SHA squash 交付，不绕过保护。基线 `c6a8d7ee4fa1fb99e04bfd834fc02b05673987f1`，分支 `codex/fem-gen-04-capacity`，实现 `b9d61323ab0f6f70799334d03979fd14d0541811`。
+
+交付：现有三种标量空间使用独立 capacity_regions，默认回退、正有限检查、dim=2 标签规范化、K/c 排序并集验证及单元容量缓存；质量/历史/MMS/既有诊断一致消费。完整配置进入新的恢复身份，旧无覆盖配置的算术、签名与数据集保留。
+
+验收：4 项唯一 Release CTest、31 Python 通过；独立稠密 FE gate 最终 6 场景/12 命令，包含非零边界、alpha/BDF2、区域 K/c 组合、MPI1/2 与储能守恒。恢复 gate 20 结果/29 命令通过，4 次恢复零差与 17 个预期拒绝不污染原文件。旧配置 31 新执行命令、6 次双向恢复零差；真实 mixed 分层示例 E=7+t 通过。各来源、容差、首次成功扩充覆盖及示例终时配置修正见 [FEM-GEN-04 证据](../research/data/fem-gen-04/validation.json)。
+
+后续候选：按一个明确方程与独立验收需求选择连续空间系数、反应项或新拓扑切片；静态分区容量不代表焓/相变、非线性材料或完整热输运产品。官方 FSI pipe_3D 精度/性能继续独立追踪，不以该标量切片替代。
+
+实现提交 `b9d61323ab0f6f70799334d03979fd14d0541811` 的[远端增量 CI](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47740298063) 已实际通过 **92/92 Release CTest、59/59 Python**，0 数值跳过、0 历史复用。plan/summary/selected-inventory/JUnit/CTest dashboard/receipt 六路 92 项集合一致，全部来源指向本 run 与 checkout `85d269d0934885284172256bb524dd8f8a5bacb6`，其 tree 与实现相同。三个 artifact ZIP 的字节数与 SHA256 已按 API 元数据核对；远端 JUnit 实际报告新增 capacity 6 场景/12 命令、restart 20 场景/29 命令。精细误差继续引用本地独立证据。文档收尾不改变已验证源码，最终 head 的四项必需检查及合并状态以 PR #98 为准。
+
 ## FEM-GEN-03 · 共享二维标量装配与约束 · 2026-12-07
 
-状态：review。本地实现与源码远端验收完成，[PR #97](https://github.com/saitoasukakawaii/EONSim-new/pull/97) 当前 head 的远端检查及锁定 SHA squash 待完成。用户要求直接执行下一阶段，并沿用本会话合并授权；从已合并 #96 的 `main@3304fc5898063237de5c33d4d745bd0cb09ad26f` 接续，分支 `codex/fem-gen-03-assembly`，实现 `2852a887437292fe0f7ff2ed11cbae0c2cab9b9b`。
+状态：done。已核实 [PR #97](https://github.com/saitoasukakawaii/EONSim-new/pull/97) 于北京时间 2026-12-07 10:47:41 合入 `c6a8d7ee4fa1fb99e04bfd834fc02b05673987f1`，四项必需检查成功；下文保留开发及原验收来源。用户要求直接执行下一阶段，并沿用本会话合并授权；从已合并 #96 的 `main@3304fc5898063237de5c33d4d745bd0cb09ad26f` 接续，分支 `codex/fem-gen-03-assembly`，实现 `2852a887437292fe0f7ff2ed11cbae0c2cab9b9b`。
 
 交付：P1/Q1/P2 两条驱动共用静态装配计划、可复用试算工作区、owned Dirichlet 约束和常数零空间提交，继续使用现有代数消元。局部几何/配置、owned 约束支撑、每步数值评价分别完成 rank 错误同步；PETSc 插入只在数据成功后进行。各自 source/flux 算术、stage/endpoint 时间语义、状态接受及签名输出保持。
 

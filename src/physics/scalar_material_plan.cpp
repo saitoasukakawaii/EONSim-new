@@ -1,5 +1,6 @@
 #include "scalar_material_plan.hpp"
 #include <limits>
+#include <set>
 #include <stdexcept>
 
 namespace eonsim::scalar_detail {
@@ -27,20 +28,34 @@ ScalarMaterialPlan prepare_scalar_materials(const MeshPartition& mesh,const Scal
             throw std::runtime_error("Duplicate scalar material tag/name");
         plan.isotropic=plan.isotropic&&entry.second.is_isotropic();
     }
+    if(!(config.capacity>0)||!std::isfinite(config.capacity))
+        throw std::runtime_error("Scalar capacity must be positive and finite");
+    for(const auto& entry:config.capacity_regions) {
+        if(!(entry.second>0)||!std::isfinite(entry.second))
+            throw std::runtime_error("Scalar regional capacity must be positive and finite");
+        if(!plan.capacity_regions.emplace(material_tag(mesh,entry.first),entry.second).second)
+            throw std::runtime_error("Duplicate scalar capacity tag/name");
+    }
     plan.cells.reserve(mesh.cells2.size());
+    plan.cell_capacities.reserve(mesh.cells2.size());
     for(const auto& cell:mesh.cells2) {
         const auto material=plan.regions.find(cell.physical_tag);
         plan.cells.push_back(material==plan.regions.end()?config.diffusivity:material->second);
+        const auto capacity=plan.capacity_regions.find(cell.physical_tag);
+        plan.cell_capacities.push_back(capacity==plan.capacity_regions.end()?config.capacity:capacity->second);
     }
     return plan;
 }
 
 void verify_scalar_material_regions(MPI_Comm comm,const MeshPartition& mesh,const ScalarMaterialPlan& plan) {
-    for(const auto& material:plan.regions) {
+    std::set<int> tags;
+    for(const auto& material:plan.regions)tags.insert(material.first);
+    for(const auto& capacity:plan.capacity_regions)tags.insert(capacity.first);
+    for(int tag:tags) {
         int local=0,global=0;
-        for(const auto& cell:mesh.cells2)if(cell.physical_tag==material.first)local=1;
+        for(const auto& cell:mesh.cells2)if(cell.physical_tag==tag)local=1;
         MPI_Allreduce(&local,&global,1,MPI_INT,MPI_MAX,comm);
-        if(!global)throw std::runtime_error("Scalar material tag absent from mesh");
+        if(!global)throw std::runtime_error(plan.regions.count(tag)?"Scalar material tag absent from mesh":"Scalar capacity tag absent from mesh");
     }
 }
 
@@ -56,6 +71,14 @@ void append_scalar_material_signature(std::vector<double>& parameters,const Scal
         parameters.push_back(static_cast<double>(material.first));
         append(material.second);
     }
+}
+
+void append_scalar_capacity_signature(std::vector<double>& parameters,double fallback,
+                                      const ScalarMaterialPlan& plan) {
+    parameters.push_back(fallback);
+    parameters.push_back(static_cast<double>(plan.capacity_regions.size()));
+    for(const auto& capacity:plan.capacity_regions)
+        parameters.insert(parameters.end(),{static_cast<double>(capacity.first),capacity.second});
 }
 
 } // namespace eonsim::scalar_detail

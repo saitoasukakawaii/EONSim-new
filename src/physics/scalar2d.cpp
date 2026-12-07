@@ -76,11 +76,17 @@ void solve_scalar2d(MPI_Comm comm,const MeshPartition& mesh,const Config& config
     for(const auto& p:boundaries) {signature_values.insert(signature_values.end(),{double(p.first),double(p.second.type),p.second.robin_coefficient});append_function(p.second.value);}
     // Scalar k and tensor kI retain the historical P1/Q1 signature, including
     // scalar region overrides. A tensor domain records every symmetric entry.
-    if(materials.isotropic)for(const auto& p:materials.regions)signature_values.insert(signature_values.end(),{double(p.first),p.second.xx()});
+    const bool regional_capacity=!materials.capacity_regions.empty();
+    if(regional_capacity) {
+        scalar_detail::append_scalar_material_signature(signature_values,c.diffusivity,materials);
+        scalar_detail::append_scalar_capacity_signature(signature_values,c.capacity,materials);
+    } else if(materials.isotropic)for(const auto& p:materials.regions)signature_values.insert(signature_values.end(),{double(p.first),p.second.xx()});
     else scalar_detail::append_scalar_material_signature(signature_values,c.diffusivity,materials);
     signature_values.push_back(config.time_control.events.size());signature_values.insert(signature_values.end(),config.time_control.events.begin(),config.time_control.events.end());
     signature_values.push_back(config.time_control.step_sizes.size());signature_values.insert(signature_values.end(),config.time_control.step_sizes.begin(),config.time_control.step_sizes.end());
-    const auto signature=state_signature(mesh,(materials.isotropic?"scalar2d-":"scalar2d-material-v2-")+c.manufactured,signature_values);
+    const std::string signature_domain=regional_capacity?"scalar2d-capacity-v1-":
+        (materials.isotropic?"scalar2d-":"scalar2d-material-v2-");
+    const auto signature=state_signature(mesh,signature_domain+c.manufactured,signature_values);
     if(!config.restart.empty()) {
         std::map<std::string,std::size_t> sizes{{"scalar",accepted.size()}};
         if(bdf)sizes.insert({{"previous",accepted.size()},{"time_metadata",1}});
@@ -105,11 +111,11 @@ void solve_scalar2d(MPI_Comm comm,const MeshPartition& mesh,const Config& config
         if(stage)for(std::size_t i=0;i<reference.size();++i)reference[i]=alpha_map.reference(accepted[i],rate[i]);
         try {
             scalar_detail::evaluate_scalar_assembly(comm,space,plan,workspace,
-                c.transient?c.capacity/q:0,c.transient?&reference:nullptr,accepted,stage,af,
+                q,c.transient?&reference:nullptr,accepted,stage,af,
                 [&](std::size_t ci,const ScalarVolumePoint& point) {
                     const auto e=exact(c,point.position,c.transient?t:0);
                     return c.manufactured.empty()?value(c.source,point.position,c.transient?t:0):
-                        ((c.transient?c.capacity*c.manufactured_rate*e.u:0)-diffusion_divergence(materials.cells[ci],e));
+                        ((c.transient?materials.cell_capacities[ci]*c.manufactured_rate*e.u:0)-diffusion_divergence(materials.cells[ci],e));
                 },
                 [&](std::size_t ei,const ScalarBoundaryPoint& point) {
                     const auto& data=plan.traces[ei];
@@ -150,11 +156,11 @@ void solve_scalar2d(MPI_Comm comm,const MeshPartition& mesh,const Config& config
             double balance[3]{},all_balance[3]{};
             for(std::size_t ci=0;ci<geometry.size();++ci)for(const auto& p:geometry[ci].quadrature.points) {
                 const auto e=exact(c,p.position,c.transient?t:0);
-                balance[1]+=p.weight*(c.manufactured.empty()?value(c.source,p.position,c.transient?t:0):((c.transient?c.capacity*c.manufactured_rate*e.u:0)-diffusion_divergence(materials.cells[ci],e)));
+                balance[1]+=p.weight*(c.manufactured.empty()?value(c.source,p.position,c.transient?t:0):((c.transient?materials.cell_capacities[ci]*c.manufactured_rate*e.u:0)-diffusion_divergence(materials.cells[ci],e)));
                 const auto dofs=space.cell_dofs(ci);
                 if(c.transient)for(std::size_t i=0;i<dofs.size();++i) {
                     const auto node=dofs[i];
-                    balance[0]+=p.weight*c.capacity*p.value[i]*(solved.values[node]-reference[node])/q;
+                    balance[0]+=p.weight*materials.cell_capacities[ci]*p.value[i]*(solved.values[node]-reference[node])/q;
                 }
             }
             for(std::size_t ei=0;ei<mesh.edges.size();++ei) {

@@ -1,5 +1,11 @@
 # EONSim Knowledge Log
 
+## FEM-GEN-04 · 区域容量、储能与独立时间轨迹 · 2026-12-07
+
+新增[区域容量开发草稿](../../website/drafts/regional-capacity-and-transient-conservation.md)，固定实现 `b9d61323ab0f6f70799334d03979fd14d0541811`、[PR #98](https://github.com/saitoasukakawaii/EONSim-new/pull/98)。区分 ∫u 与 ∫cu、静态系数与时间历史；说明材料标签并集的共同归约、旧签名兼容和新区域配置身份。独立 Gauss5 稠密 FE endpoint 轨迹及真实输出储能检验防止质量/MMS 同错的假通过；6 场景/12 命令通过，最大场/率差 7.423128778327737e-11，E=7+t 最大差 5.329070518200751e-15。恢复 gate 20 结果/29 命令通过，4 次恢复零差、17 个预期拒绝不污染原文件；旧配置跨版本 6 次双向恢复零差。保留首次成功后补齐 K/c 标签并集覆盖和示例 dt×steps 终时配置修正的过程。[验证证据](data/fem-gen-04/validation.json)记录实际命令及来源。没有性能或新收敛阶结论，草稿不发布。
+
+实现提交 `b9d61323ab0f6f70799334d03979fd14d0541811` 的[远端增量 CI](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47740298063) 已实际通过 **92/92 Release CTest、59/59 Python**，0 数值跳过、0 历史复用。plan/summary/selected-inventory/JUnit/CTest dashboard/receipt 六路 92 项集合一致，全部来源指向本 run 与 checkout `85d269d0934885284172256bb524dd8f8a5bacb6`，其 tree 与实现相同。三个 artifact ZIP 的字节数与 SHA256 已按 API 元数据核对；远端 JUnit 实际报告新增 capacity 6 场景/12 命令、restart 20 场景/29 命令。精细误差继续引用本地独立证据。文档收尾不改变已验证源码，最终 head 的四项必需检查及合并状态以 PR #98 为准。
+
 ## FEM-GEN-03 · 装配事务边界与非零约束 · 2026-12-07
 
 新增[共享装配开发草稿](../../website/drafts/shared-scalar-assembly-and-constraints.md)，固定实现 `2852a887437292fe0f7ff2ed11cbae0c2cab9b9b`、[PR #97](https://github.com/saitoasukakawaii/EONSim-new/pull/97)。说明静态计划、可复用试算贡献与已接受历史的分工，非零对称 lifting 和 alpha endpoint 约束，以及“外边 owner 与端点 owner 不必相同”对共同错误传播的影响。两条实际驱动保持具体通量浮点次序；独立三空间张量 patch 与新旧轨迹比较分别证明数学结果和兼容性。4 项 Release CTest、30 项 Python、新增 MPI2 的 12 场景通过，9 个局部故障未发布结果；三条四步跨版本轨迹和 6 次双向恢复的字段/历史/检查点零差。[验证记录](data/fem-gen-03/validation.json)保留来源和命令。P1/Q1 新增局部暂存，无性能/内存测量；一般约束、材料扩展和高阶新拓扑不在本阶段，草稿未发布。

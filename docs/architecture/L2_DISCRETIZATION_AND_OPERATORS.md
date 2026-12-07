@@ -103,6 +103,41 @@ owner 可以不同；缺失外边条件必须先在几何阶段共同报告，�
 不据此宣称加速或内存节省。本切片不提供一般 MPC、悬挂节点或通用形式引擎。
 源码与实际验收边界见 [FEM-GEN-03 证据](../research/data/fem-gen-03/validation.json)。
 
+### FEM-GEN-04：区域静态容量与瞬态质量项
+
+二维标量方程 `c*u_dot - div(K*grad(u)) = f` 中，`scalar2d.capacity` 是正有限
+默认标量，`capacity_regions` 独立覆盖 dimension=2 的材料 tag；`regions`
+继续只覆盖 K。容量是单元内常数，允许跨共形材料界面跳跃，不引入新的场或界面状态。
+名称解析到唯一整数 tag，同一系数映射内的名称/数字别名重复必须拒绝。
+两种系数各自回退默认值，配置 tag 的全局存在性按排序并集共同检查；本地空区域
+不得跳过 collective。名称/系数错误先沿既有准备阶段同步，再进入存在性检查。
+
+`ScalarMaterialPlan::cell_capacities` 与本地单元顺序一致，准备后静态只读。
+共享装配接收驱动的 `effective_dt` 与可选 reference；reference 非空时，
+每单元以 `c_cell/effective_dt` 同时形成一致质量矩阵和历史载荷，保留旧除法顺序。
+kernel 仍只消费数值，不解释标签、通信或提交历史。统一 K 的制造解源项允许
+使用区域 c，并在 stage 时刻取 `c_cell*rate*u-K:Hessian(u)`；原 K 区域与
+manufactured 禁止组合保持。P1/Q1 既有容量率诊断使用同一单元 c。
+
+静态 c 不改变时间未知量：接受历史保存 u，alpha rate 保存 u 的算法导数；
+没有容量加权历史或新增 checkpoint dataset。省略容量映射或空映射保留原签名
+域与参数序列；非空映射分别使用 `scalar2d-capacity-v1-`、
+`scalar-p2-capacity-v1-`，记录完整 K 和 c 的默认值及排序覆盖，包括本 rank
+没有的区域和未被单元使用的默认值。配置身份不能只由本地实际单元系数推断。
+
+现有输出 `integral` 仍为 `integral(u)`；静态热容量解释下的储量为
+`integral(c*u)`，全 Neumann 情形满足其时间导数等于体源与外向梯度通量积分之和。
+瞬态质量项约束常数模态；稳态纯 Neumann 继续按无容量权重的 FE 体积均值归一。
+连续/时变容量、非线性热容、焓及材料历史不在本切片；输入与可运行参照见
+[区域容量说明](../development/SCALAR_2D.md#分区域静态容量fem-gen-04)。
+实现固定于 [b9d61323](https://github.com/saitoasukakawaii/EONSim-new/commit/b9d61323ab0f6f70799334d03979fd14d0541811)。
+本地 Release 已检查独立离散轨迹、加权储量、完整历史恢复与配置拒绝，实际网格、
+1/2 rank 范围和原始身份见 [FEM-GEN-04 证据](../research/data/fem-gen-04/validation.json)；
+对应[远端源码 CI](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47740298063)
+已通过 92/92 Release CTest、59/59 Python，0 数值跳过与旧数值复用。
+最终文档 head 检查及合并状态以 [PR #98](https://github.com/saitoasukakawaii/EONSim-new/pull/98)
+为准。没有空间/时间阶加密或性能测量结论。
+
 借鉴 libCEED/MFEM，把算子理解为：全局分布式未知量 → 本地含 ghost 场 → 单元自由度 → 积分点值/梯度 → 物理响应 → 转置累加。对同一试探/检验空间的线性问题，可以用 `A = Pᵀ Eᵀ Bᵀ D B E P` 表示这一分解（此处暂不包含非零本质边界修正）：
 
 | 符号 | 本文语义 | 首版实现责任 |

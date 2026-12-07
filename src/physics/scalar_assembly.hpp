@@ -74,13 +74,15 @@ struct ScalarAssemblyWorkspace {
  * Concrete driver callbacks retain their source/flux arithmetic and time layers:
  * source/natural use the stage time; essential uses the endpoint time. Templates
  * inline these two real callers without virtual/function-pointer qpoint dispatch.
- * reference is null for steady problems; alpha lifting uses the accepted field.
+ * reference is null for steady problems; otherwise effective_dt is the positive
+ * time-mapping scale and each cell uses capacity/effective_dt for both its mass
+ * matrix and history load. Alpha lifting uses the accepted field.
  * A failed call leaves disposable workspace data and never publishes a system.
  */
 template<class Source,class Natural,class Essential>
 void evaluate_scalar_assembly(MPI_Comm comm,const ScalarSpace2D& space,
                               const ScalarAssemblyPlan& plan,ScalarAssemblyWorkspace& workspace,
-                              double mass_coefficient,const std::vector<double>* reference,
+                              double effective_dt,const std::vector<double>* reference,
                               const std::vector<double>& accepted,bool stage,double alpha_f,
                               const Source& source,const Natural& natural,const Essential& essential) {
     local_stage(comm,space.quadratic()?"P2 assembly data":"Scalar assembly data",[&] {
@@ -90,6 +92,7 @@ void evaluate_scalar_assembly(MPI_Comm comm,const ScalarSpace2D& space,
         std::size_t slot=0;
         for(std::size_t ci=0;ci<plan.cells.size();++ci) {
             auto& element=workspace.contributions[slot++];
+            const double mass_coefficient=reference?plan.materials.cell_capacities[ci]/effective_dt:0;
             const auto dofs=space.cell_dofs(ci);
             std::array<double,6> local_reference{};
             if(reference)for(std::size_t i=0;i<dofs.size();++i)local_reference[i]=(*reference)[dofs[i]];

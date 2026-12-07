@@ -54,7 +54,8 @@ P1/Q1 为先验证再插入增加了随本地单元/自然边界数增长的数�
 
 求解 `capacity*u_dot - div(K*grad(u)) = source`；Poisson 删除时间项。
 `K` 在物理 XY 坐标中给出，每个材料区域内为静态对称正定的 2×2 张量；
-正数 `k` 等价于 `K=k I`。capacity 仍是统一正标量。
+正数 `k` 等价于 `K=k I`。capacity 为静态正标量，FEM-GEN-04 支持按二维材料
+区域覆盖；未覆盖区域采用统一默认值。
 P1 使用参考三角形，Q1 使用参考正方形上的双线性几何和形函数；Quad4 不拆成三角形。
 梯度和 Jacobian 在积分点评价。体积分使用四点 Gauss 的二维张量积，
 Tri3 经过 Duffy 映射；边积分使用四点 Gauss。畸变 Q1 的刚度一般不是多项式，
@@ -99,10 +100,11 @@ Tri3/P2 只接受直边三角形。
 
 内置 affine/quadratic/sine 制造解支持统一张量 K，源项使用完整的
 `K:Hessian(u)`，包含 `2*Kxy*u_xy`。制造解仍禁止同时指定 regions；
-分段材料的解析界面条件应由用户显式给出 source 和边界数据。
-K 随空间连续变化、随时间变化、变容量、非线性和材料历史均未实现。
+分段扩散材料的解析界面条件应由用户显式给出 source 和边界数据。
+K 或 capacity 随空间连续变化、随时间变化，以及非线性和材料历史均未实现；
+分区域静态 capacity 的输入与制造源项规则见下文 FEM-GEN-04。
 
-旧各向同性配置继续走原标量局部算术及 checkpoint 签名；矩阵 `[[k,0],[0,k]]`
+未配置区域容量时，旧各向同性配置继续走原标量局部算术及 checkpoint 签名；矩阵 `[[k,0],[0,k]]`
 与正数 k 使用同一签名。P1/Q1 的旧标量区域签名也保留。
 新的非各向同性材料或 P2 区域配置使用包含默认材料、全部区域 tag 及每个张量
 独立分量的签名域；更改任何这些材料数据会拒绝重启。即使默认材料暂未被任何
@@ -128,6 +130,98 @@ mpiexec -n 2 build/release/eonsim -case build/scalar-anisotropic/case.yaml -part
 ```
 
 构建目录若不同，替换可执行文件路径。P2 分区准备与求解须使用同一份 degree=2 配置。
+
+## 分区域静态容量（FEM-GEN-04）
+
+P1/Q1、共形混合网格及直边 Tri3/P2 均可使用独立的 `scalar2d.capacity_regions`。
+它只覆盖方程时间项中的 capacity；`regions` 继续只表示扩散系数，不改变原输入含义。
+
+```yaml
+scalar2d:
+  mode: diffusion
+  diffusivity: [[3, 1], [1, 2]]
+  capacity: 2
+  capacity_regions:
+    right_material: 5
+```
+
+默认 capacity 和每个覆盖值都必须是正有限标量，不接受数组、函数或材料对象。
+键按 dimension=2 的唯一 physical name 或正整数 tag 解析；名称与数字解析到
+同一个 tag 时，在同一映射内重复指定会拒绝。扩散与容量两个映射可覆盖相同或
+不同的 tag，各自独立回退默认值。指定但全局没有单元的 tag 会拒绝；某 rank
+没有该区域单元是合法情况。名称解析后的规范整数 tag 用于签名，不依赖 YAML
+映射顺序或名称/数字的等价写法。
+
+`ScalarMaterialPlan` 在准备阶段按本地单元原序缓存 `cell_capacities`。
+名称、重复项与系数检查先完成本地错误同步，再对两种系数配置 tag 的排序并集
+逐项进行全局存在性检查；不能因本地没有该区域而跳过集合调用。每次试算用同一
+`c_cell/effective_dt` 构造一致质量矩阵和历史载荷，保留原除法顺序；容量不进入
+自然边界通量。试算产生的非有限局部矩阵或载荷沿 FEM-GEN-03 的装配数据阶段共同报告。
+
+内置 manufactured 可与 `capacity_regions` 同用，K 仍须统一；源项在 stage
+时刻按单元计算 `c_cell*manufactured_rate*u - K:Hessian(u)`。显式 `regions`
+与 manufactured 的原禁止规则保持。P1/Q1 的 `stage_flux_balance` 使用同一
+单元容量计算率项；P2 仍没有这项日志诊断。
+
+容量在一次运行中静态不变，BDF2 保存的仍是 u 的接受历史，alpha 保存的仍是
+u 的算法导数，不保存容量加权场。省略 `capacity_regions` 或写 `{}` 保留旧的
+checkpoint 签名域、参数序列及统一容量算术。有非空覆盖时，P1/Q1 使用
+`scalar2d-capacity-v1-`、P2 使用 `scalar-p2-capacity-v1-` 签名前缀；签名包含
+默认 K、扩散区域、默认 capacity 和全部规范化容量覆盖。即使默认值未被实际
+单元使用，或某个覆盖区域不在当前 rank 上，也记录其配置身份。修改这些系数
+会拒绝原 checkpoint；非空覆盖即使都等于默认值，也采用新签名域。
+checkpoint dataset、P2 整数空间身份、同分区恢复和 accepted/trial 协议沿用。
+
+### 可运行的分层容量示例
+
+[layered_capacity.yaml](../../cases/scalar2d/layered_capacity.yaml) 与
+[layered_capacity.msh](../../cases/scalar2d/layered_capacity.msh) 提供单位正方形
+4×4 网格上的共形 Tri3/Quad4 混合算例：左半区使用默认 c=2，右半区覆盖为 c=5，
+统一 K 为 `[[3,1],[1,2]]`。初值 u=2、source=1，四边零 Neumann。BDF2 从 BE
+启动，四个请求步长为 `[0.03,0.05,0.02,0.04]`。配置使用 `dt: 0.035`、
+`steps: 4`，终时由 `dt*steps=0.14` 决定；`time_control.step_sizes` 不延长终时，
+请求步长仍可能被终时或事件截短。
+在已构建的 Release 环境中，从仓库根目录运行：
+
+```sh
+mkdir -p build/scalar-capacity
+cp cases/scalar2d/layered_capacity.yaml cases/scalar2d/layered_capacity.msh build/scalar-capacity/
+build/release/eonsim -case build/scalar-capacity/layered_capacity.yaml -prepare build/scalar-capacity/part -parts 2
+mpiexec -n 2 build/release/eonsim -case build/scalar-capacity/layered_capacity.yaml -partition build/scalar-capacity/part
+```
+
+可执行文件路径按实际 Release 构建目录替换。此示例网格不能直接用于 P2；
+P2 需要全三角形网格并用 degree=2 重新 prepare。
+
+对全 Neumann 方程取常数检验函数，静态容量满足
+`d/dt integral(c*u) = integral(source) + integral(value)`。本例初始加权积分为
+`2*(2/2+5/2)=7`，因此 `E(t)=integral(c*u)=7+t`，最终目标为 7.14。
+这是方程给出的守恒参照，场 u 一般不再空间均匀。现有日志 `integral` 始终表示
+`integral(u)`，没有改名为 E，也不能用一个统一容量乘它得到本例 E；应从输出的
+有限元场和单元区域容量重新积分。纯 Neumann Poisson 的物理零均值仍不加容量权重。
+
+实现固定于 [b9d61323](https://github.com/saitoasukakawaii/EONSim-new/commit/b9d61323ab0f6f70799334d03979fd14d0541811)。
+本地 PETSc 3.23.7 Release 的四个不同 CTest 与 31 项 Python 选测检查通过。
+`scalar_capacity` 最终覆盖 6 场景、12 条命令、24 个接受步；416 对独立 FE 场值/
+算法率数值的最大差为 `7.423128778327737e-11`。P1 的 MPI1/2 对照有 36 对数值，
+最大差 `2.220446049250313e-15`；两份绝热轨迹的 8 个 E 检查点最大误差为
+`5.329070518200751e-15`。P2 BDF2 例同时配置 K 的 tag 10/20 与 c 的 tag 20，
+覆盖两映射的 tag 并集和交集；首次成功与扩充后的成功记录均保留。
+
+`scalar_capacity_restart` 的 20 项结果、29 条命令包含四次零差恢复、七个签名
+变更拒绝及十个非法输入拒绝。旧配置跨版本检查的 1,810 对快照数值、340 对
+历史数值及 25 对 HDF5 dataset 均零差，六次双向恢复成功。上述分层 mixed 示例
+也在 MPI2 实际运行：端点为 `[0.03,0.08,0.10,0.14]`，独立五点积分得到最终
+E=`7.140000000000011`，四个端点最大误差 `1.1546319456101628e-14`。
+命令、二进制身份、首次示例终时配置错误及适用范围见
+[FEM-GEN-04 验证记录](../research/data/fem-gen-04/validation.json)。
+本地结果只覆盖所列网格和 1/2 rank；本轮没有空间/时间阶加密或性能测量。
+实现提交的[远端源码 CI](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47740298063)
+已通过 92/92 Release CTest、59/59 Python，0 数值跳过、0 旧数值证据复用。
+远端 JUnit 实际报告容量 gate 的 6 场景/12 命令及重启 gate 的 20 项/29 命令；
+上述精细误差仍来自本地证据。最终文档 head 的检查及合并状态以
+[PR #98](https://github.com/saitoasukakawaii/EONSim-new/pull/98) 为准。
+连续/时变容量、非线性热容、焓或材料历史均不在本次支持范围。
 
 ## 运行一个混合网格算例
 
@@ -177,7 +271,8 @@ value:
 
 其含义为 `(c0+c1*x+c2*y+c3*x²+c4*x*y+c5*y²)*exp(rate*t)`。
 当前没有任意表达式解释器。区域系数可用 `regions: {domain: 1, '20': 2}` 指定；
-键为二维 physical name 或正整数 tag，未列出的区域采用 diffusivity。capacity 当前为统一常数。
+键为二维 physical name 或正整数 tag，未列出的区域采用 diffusivity。capacity 是容量默认值，
+可按上文用 `capacity_regions` 覆盖；两个映射独立。
 
 ## 边界与零空间
 
@@ -232,6 +327,7 @@ checkpoint 保存格式所需完整历史、步长/ready、参数及二维拓扑
 
 `stage_boundary_flux` 独立积分有限元梯度；`stage_flux_balance` 为
 `integral(capacity*u_dot)-integral(source)-integral(n·K·grad(u))`。
+其中 capacity 使用实际单元值；日志 `integral` 仍是未加权的 `integral(u)`。
 连续 Galerkin 单元梯度通量不保证有限网格上局部守恒，非仿射解的该差值应随加密收敛，
 不能把装配残量恒等式当独立通量证据。`l2_error/h1_error` 仅在 manufactured 模式输出。
 
@@ -268,7 +364,8 @@ Robin 使用同一约定 `n·K·grad(u) + coefficient*u = value`，coefficient �
 ### FEM-G2C：P2 瞬态扩散
 
 `degree: 2`、`mode: diffusion` 采用一致质量矩阵，支持 BE、变步 BDF2 和一阶 generalized-alpha。
-几何、分区和边空间沿用 G2A；capacity 为正的统一常数。FEM-GEN-02 中 diffusivity 采用上文静态区域材料契约。将上文绝热算例的
+几何、分区和边空间沿用 G2A；FEM-GEN-04 将 capacity 扩展为上文静态区域正标量，
+FEM-GEN-02 中 diffusivity 采用上文静态区域材料契约。将上文统一容量绝热算例的
 网格生成为 `--topology tri` 并添加 `degree: 2`，重新 prepare 后即可运行；边界、初态和源项
 继续使用现有 polynomial/rate 数据格式。
 

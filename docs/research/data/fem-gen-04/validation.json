@@ -1,0 +1,2129 @@
+{
+  "task": "FEM-GEN-04 regional static scalar capacity",
+  "date": "2026-12-07",
+  "timezone": "Asia/Shanghai",
+  "repository": "saitoasukakawaii/EONSim-new",
+  "pr": "https://github.com/saitoasukakawaii/EONSim-new/pull/98",
+  "base_commit": "c6a8d7ee4fa1fb99e04bfd834fc02b05673987f1",
+  "implementation_commit": "b9d61323ab0f6f70799334d03979fd14d0541811",
+  "implementation_tree": "1c625d8bbded884db36e1767608d342f97be3190",
+  "source_sha256": {
+    "cases/scalar2d/layered_capacity.msh": "c5db664894c85b374e42ac4995568d68ca41311e5eeb37fb97fc795a02226309",
+    "cases/scalar2d/layered_capacity.yaml": "a0ed1c637d4ba2c3396bdc670a8fbeea418b6056de68440516c7e832861f25de",
+    "cmake/EONSimTests.cmake": "ae3add1e03f77ec5e2ea199702b1439d1d06ddda8c0ac179f8c80cea277c0638",
+    "include/eonsim/config.hpp": "538c0791489d86b03bd1c211c88bf3d6699df8ec39ecc92b0fda3bfe0f773bf1",
+    "scripts/cloud/selection.json": "39375c4761a642476f23065413c5dcc08948211f13a59952050831c97c8ba417",
+    "src/core/config.cpp": "bd12caffd7d81216d40c86148fcb368a89c90846ce3341870908690a907beb7f",
+    "src/physics/scalar2d.cpp": "4ec17e0894a6b1e3607ee06bb885e3dd50a089413c2647e1a9a48c20d6edc0be",
+    "src/physics/scalar_assembly.hpp": "b7bf84ccdbe53a73cec21e16c4cf851974ac955d7e765bf2b9bf7ded6363640d",
+    "src/physics/scalar_material_plan.cpp": "315f659bfff5218ab257753eed4ebd2f306f10ab94a2b8eb12be503a3f657a20",
+    "src/physics/scalar_material_plan.hpp": "20786180de6b27cd9f7975a2a8b500e7a57c12c521e5973c2911ba15f33e59ab",
+    "src/physics/scalar_p2.cpp": "2069ece4272bcc7a98571019fd71c7db1d7b2fdf779f33c52cabd4a8c27ee5af",
+    "tests/test_ci_selection.py": "d3df37e0be636ba990bcf916aa973b671d1a074fcd1733df6ed5746268188708",
+    "tests/verify_scalar_capacity.py": "995b726218dff9bd8e4e647756e6518eb1d08c274c401da098b6fd52d42c467d",
+    "tests/verify_scalar_capacity_restart.py": "f092b9b24fd88fd7db34a646585ccff2c11254d0bd29105c558c1cfdbba7d339"
+  },
+  "environment": {
+    "build_type": "Release",
+    "petsc": "3.23.7",
+    "mpi": "Open MPI 5.0.8",
+    "compiler": "GCC 15.3.0",
+    "ctest_python": "3.15.2",
+    "threads_per_rank": 1,
+    "max_local_ranks": 2,
+    "binary_sha256": "61158692c2a5832fc4efd07336010320a7fedff238f7999a850f8743a2aefce7"
+  },
+  "local_status": "passed",
+  "local_ctest": {
+    "unique_tests": [
+      {
+        "name": "scalar_materials_failure",
+        "status": "passed",
+        "seconds": 3.48408
+      },
+      {
+        "name": "scalar_assembly",
+        "status": "passed",
+        "seconds": 2.9148
+      },
+      {
+        "name": "scalar_capacity",
+        "status": "passed",
+        "seconds": 1.73971
+      },
+      {
+        "name": "scalar_capacity_restart",
+        "status": "passed",
+        "seconds": 4.94923
+      }
+    ],
+    "capacity_additional_successful_initial_run": [
+      {
+        "name": "scalar_capacity",
+        "status": "passed",
+        "seconds": 1.67921
+      }
+    ],
+    "failures": 0,
+    "skipped": 0,
+    "note": "Final unique gate results exclude the first successful capacity run; that run was retained before adding K/c tag union coverage."
+  },
+  "selection": {
+    "unit_tests": 31,
+    "status": "passed",
+    "ctest_inventory": 142,
+    "catalog": 142,
+    "baseline_mapped_paths_preserved": 427,
+    "coverage_removed": 0,
+    "command": "python -m unittest discover -s tests -p test_ci_selection.py -v"
+  },
+  "capacity": {
+    "task": "FEM-GEN-04 independent regional capacity oracle",
+    "status": "passed",
+    "ctest": "scalar_capacity",
+    "ctest_passed": 1,
+    "run_index": 2,
+    "run_reason": "Added specific K/c tag union and intersection coverage in existing explicit P2 BDF2 scenario; first run passed, not a failure retry",
+    "scenarios": 6,
+    "commands": 12,
+    "commands_passed": 12,
+    "historical_reused": 0,
+    "initial_success_archive": "/workspace/scratch/758429c874c8/fem-gen-04-capacity-initial",
+    "binary": "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-04-release/eonsim",
+    "binary_sha256": "61158692c2a5832fc4efd07336010320a7fedff238f7999a850f8743a2aefce7",
+    "script": "/workspace/scratch/758429c874c8/EONSim-new/tests/verify_scalar_capacity.py",
+    "script_sha256": "995b726218dff9bd8e4e647756e6518eb1d08c274c401da098b6fd52d42c467d",
+    "raw_evidence": "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-04-release/scalar_capacity/evidence.json",
+    "raw_sha256": "c08f25ca3e3d77ec3d71c98a4c5a4f5548db1fd3447a803fccffb24514c1fb58",
+    "junit": "/workspace/scratch/758429c874c8/fem-gen-04-capacity-union.xml",
+    "junit_sha256": "31d0baa9301e4b0b4f8858774eb296a544dae118b62090d0a89043656b2e5914",
+    "ctest_log": "/workspace/scratch/758429c874c8/fem-gen-04-capacity-union.log",
+    "ctest_log_sha256": "f677b31afdaf73016b65ed2fb4673baebed88b9a287df4d4e9aff0afddd392eb",
+    "cases": [
+      {
+        "case": "p1-insulated-mpi1",
+        "ranks": 1,
+        "scheme": "bdf2",
+        "manufactured": false,
+        "capacity_regions": {
+          "20": 5
+        },
+        "diffusivity_regions": {},
+        "total_capacity": 3.5000000000000004,
+        "ignored_capacity_field_difference": 0.040910823147052966,
+        "accepted_snapshots": 4,
+        "field_scalar_pairs": 36,
+        "max_field_or_rate_difference": 2.6645352591003757e-15,
+        "tolerance": 2e-09,
+        "energy_points": 4,
+        "energy_max_abs": 8.881784197001252e-16,
+        "mpi_scalar_pairs": 0,
+        "mpi_max_abs": null,
+        "continuum_error": null
+      },
+      {
+        "case": "p1-insulated-mpi2",
+        "ranks": 2,
+        "scheme": "bdf2",
+        "manufactured": false,
+        "capacity_regions": {
+          "20": 5
+        },
+        "diffusivity_regions": {},
+        "total_capacity": 3.500000000000001,
+        "ignored_capacity_field_difference": 0.0409108231470543,
+        "accepted_snapshots": 4,
+        "field_scalar_pairs": 36,
+        "max_field_or_rate_difference": 2.6645352591003757e-15,
+        "tolerance": 2e-09,
+        "energy_points": 4,
+        "energy_max_abs": 5.329070518200751e-15,
+        "mpi_scalar_pairs": 36,
+        "mpi_max_abs": 2.220446049250313e-15,
+        "continuum_error": null
+      },
+      {
+        "case": "q1-alpha-mpi2",
+        "ranks": 2,
+        "scheme": "generalized_alpha",
+        "manufactured": false,
+        "capacity_regions": {
+          "20": 5
+        },
+        "diffusivity_regions": {},
+        "total_capacity": 3.500000000000001,
+        "ignored_capacity_field_difference": 2.383342626805373,
+        "accepted_snapshots": 4,
+        "field_scalar_pairs": 72,
+        "max_field_or_rate_difference": 5.475619957451272e-13,
+        "tolerance": 2e-09,
+        "energy_points": 0,
+        "energy_max_abs": null,
+        "mpi_scalar_pairs": 0,
+        "mpi_max_abs": null,
+        "continuum_error": null
+      },
+      {
+        "case": "p2-bdf2-mpi2",
+        "ranks": 2,
+        "scheme": "bdf2",
+        "manufactured": false,
+        "capacity_regions": {
+          "20": 5
+        },
+        "diffusivity_regions": {
+          "domain": [
+            [
+              1.0,
+              0.25
+            ],
+            [
+              0.25,
+              4.0
+            ]
+          ],
+          "20": [
+            [
+              2.0,
+              -0.25
+            ],
+            [
+              -0.25,
+              3.0
+            ]
+          ]
+        },
+        "total_capacity": 3.5,
+        "ignored_capacity_field_difference": 0.2015697057572421,
+        "accepted_snapshots": 4,
+        "field_scalar_pairs": 100,
+        "max_field_or_rate_difference": 4.505928963283168e-11,
+        "tolerance": 2e-08,
+        "energy_points": 0,
+        "energy_max_abs": null,
+        "mpi_scalar_pairs": 0,
+        "mpi_max_abs": null,
+        "continuum_error": null
+      },
+      {
+        "case": "q1-mms-alpha-mpi2",
+        "ranks": 2,
+        "scheme": "generalized_alpha",
+        "manufactured": true,
+        "capacity_regions": {
+          "20": 5
+        },
+        "diffusivity_regions": {},
+        "total_capacity": 3.500000000000001,
+        "ignored_capacity_field_difference": 6.879611457367959,
+        "accepted_snapshots": 4,
+        "field_scalar_pairs": 72,
+        "max_field_or_rate_difference": 4.1655567883935873e-13,
+        "tolerance": 2e-09,
+        "energy_points": 0,
+        "energy_max_abs": null,
+        "mpi_scalar_pairs": 0,
+        "mpi_max_abs": null,
+        "continuum_error": {
+          "l2_error": 0.12352195659061417,
+          "h1_error": 0.5627120850202618,
+          "area": 1.0000000000000007,
+          "integral": 3.1605495361994813
+        }
+      },
+      {
+        "case": "p2-mms-bdf2-mpi2",
+        "ranks": 2,
+        "scheme": "bdf2",
+        "manufactured": true,
+        "capacity_regions": {
+          "20": 5
+        },
+        "diffusivity_regions": {},
+        "total_capacity": 3.5,
+        "ignored_capacity_field_difference": 0.5683899888983275,
+        "accepted_snapshots": 4,
+        "field_scalar_pairs": 100,
+        "max_field_or_rate_difference": 7.423128778327737e-11,
+        "tolerance": 2e-08,
+        "energy_points": 0,
+        "energy_max_abs": null,
+        "mpi_scalar_pairs": 0,
+        "mpi_max_abs": null,
+        "continuum_error": {
+          "l2_error": 0.001575638202685379,
+          "h1_error": 0.0037026585730480562,
+          "area": 1.0000000000000002,
+          "integral": 3.0440567834309444
+        }
+      }
+    ],
+    "accepted_snapshots": 24,
+    "field_scalar_pairs": 416,
+    "mpi_scalar_pairs": 36,
+    "energy_points": 8,
+    "max_field_or_rate_difference": 7.423128778327737e-11,
+    "max_energy_error": 5.329070518200751e-15,
+    "max_mpi_difference": 2.220446049250313e-15,
+    "limits": "Fixed n=2 conforming meshes, capacities 2/5 with default fallback; P2 explicit scenario additionally has distinct K on tags10/20 and c only on20; four accepted steps; MPI1/2; dense temporal-discrete FE oracle, not a continuum convergence or performance study."
+  },
+  "capacity_initial_run": {
+    "status": "passed",
+    "scenarios": 6,
+    "commands": 12,
+    "script_sha256": "62f82279d619db9cef80284ed602185dc207682f84d88744b654ccdbbe261511",
+    "raw_sha256": "9d5cbc12b94497280f28196de94ea671ccce7ef7e760f4f0d340c094d216b72c",
+    "max_field_or_rate_difference": 1.099627056078134e-10,
+    "reason_for_additional_run": "Review identified actual K/c presence-union path not exercised by uniform-K examples; existing P2 BDF2 case updated without adding scenarios or changing tolerances.",
+    "archive_manifest_sha256": "193ed1a53cb6445f6a0895fa59f84935a924b376c798220b3131a856e51e7281"
+  },
+  "regional_restart": {
+    "status": "passed",
+    "results": [
+      {
+        "case": "q1-alpha",
+        "ranks": 2,
+        "scheme": "generalized_alpha",
+        "accepted_steps": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "partial_comparisons": [
+          {
+            "max_abs": 0.0,
+            "scalar_pairs": 18,
+            "tolerance": 2e-09
+          },
+          {
+            "max_abs": 0.0,
+            "scalar_pairs": 18,
+            "tolerance": 2e-09
+          }
+        ],
+        "restored_comparisons": [
+          {
+            "variant": "restored",
+            "fields": [
+              {
+                "max_abs": 0.0,
+                "scalar_pairs": 18,
+                "tolerance": 2e-09
+              },
+              {
+                "max_abs": 0.0,
+                "scalar_pairs": 18,
+                "tolerance": 2e-09
+              }
+            ],
+            "history": {
+              "max_abs": 0.0,
+              "scalar_pairs": 24,
+              "tolerance": 2e-09
+            }
+          },
+          {
+            "variant": "named-region",
+            "fields": [
+              {
+                "max_abs": 0.0,
+                "scalar_pairs": 18,
+                "tolerance": 2e-09
+              },
+              {
+                "max_abs": 0.0,
+                "scalar_pairs": 18,
+                "tolerance": 2e-09
+              }
+            ],
+            "history": {
+              "max_abs": 0.0,
+              "scalar_pairs": 24,
+              "tolerance": 2e-09
+            }
+          }
+        ],
+        "normalized_name_tag_equal": true,
+        "original_checkpoint_output_partition_unchanged": true
+      },
+      {
+        "case": "q1-alpha-changed-capacity",
+        "ranks": 2,
+        "rejected": true,
+        "expected_error": "Checkpoint mesh/partition/physics mismatch",
+        "original_checkpoint_output_partition_unchanged": true
+      },
+      {
+        "case": "q1-alpha-added-capacity",
+        "ranks": 2,
+        "rejected": true,
+        "expected_error": "Checkpoint mesh/partition/physics mismatch",
+        "original_checkpoint_output_partition_unchanged": true
+      },
+      {
+        "case": "q1-alpha-deleted-capacity",
+        "ranks": 2,
+        "rejected": true,
+        "expected_error": "Checkpoint mesh/partition/physics mismatch",
+        "original_checkpoint_output_partition_unchanged": true
+      },
+      {
+        "case": "p2-bdf2",
+        "ranks": 2,
+        "scheme": "bdf2",
+        "accepted_steps": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "partial_comparisons": [
+          {
+            "max_abs": 0.0,
+            "scalar_pairs": 25,
+            "tolerance": 2e-08
+          },
+          {
+            "max_abs": 0.0,
+            "scalar_pairs": 25,
+            "tolerance": 2e-08
+          }
+        ],
+        "restored_comparisons": [
+          {
+            "variant": "restored",
+            "fields": [
+              {
+                "max_abs": 0.0,
+                "scalar_pairs": 25,
+                "tolerance": 2e-08
+              },
+              {
+                "max_abs": 0.0,
+                "scalar_pairs": 25,
+                "tolerance": 2e-08
+              }
+            ],
+            "history": {
+              "max_abs": 0.0,
+              "scalar_pairs": 20,
+              "tolerance": 2e-09
+            }
+          },
+          {
+            "variant": "named-region",
+            "fields": [
+              {
+                "max_abs": 0.0,
+                "scalar_pairs": 25,
+                "tolerance": 2e-08
+              },
+              {
+                "max_abs": 0.0,
+                "scalar_pairs": 25,
+                "tolerance": 2e-08
+              }
+            ],
+            "history": {
+              "max_abs": 0.0,
+              "scalar_pairs": 20,
+              "tolerance": 2e-09
+            }
+          }
+        ],
+        "normalized_name_tag_equal": true,
+        "original_checkpoint_output_partition_unchanged": true
+      },
+      {
+        "case": "p2-bdf2-changed-capacity",
+        "ranks": 2,
+        "rejected": true,
+        "expected_error": "Checkpoint mesh/partition/physics mismatch",
+        "original_checkpoint_output_partition_unchanged": true
+      },
+      {
+        "case": "p2-bdf2-added-capacity",
+        "ranks": 2,
+        "rejected": true,
+        "expected_error": "Checkpoint mesh/partition/physics mismatch",
+        "original_checkpoint_output_partition_unchanged": true
+      },
+      {
+        "case": "p2-bdf2-deleted-capacity",
+        "ranks": 2,
+        "rejected": true,
+        "expected_error": "Checkpoint mesh/partition/physics mismatch",
+        "original_checkpoint_output_partition_unchanged": true
+      },
+      {
+        "case": "p2-bdf2-added-fallback-equal-capacity",
+        "ranks": 2,
+        "rejected": true,
+        "expected_error": "Checkpoint mesh/partition/physics mismatch",
+        "original_checkpoint_output_partition_unchanged": true
+      },
+      {
+        "case": "invalid-zero",
+        "ranks": 2,
+        "rejected": true,
+        "expected_error": "scalar2d.capacity_regions values must be positive finite numbers",
+        "fields_published": 0,
+        "checkpoint_files": 0,
+        "partition_unchanged": true
+      },
+      {
+        "case": "invalid-negative",
+        "ranks": 2,
+        "rejected": true,
+        "expected_error": "scalar2d.capacity_regions values must be positive finite numbers",
+        "fields_published": 0,
+        "checkpoint_files": 0,
+        "partition_unchanged": true
+      },
+      {
+        "case": "invalid-nan",
+        "ranks": 2,
+        "rejected": true,
+        "expected_error": "scalar2d.capacity_regions values must be positive finite numbers",
+        "fields_published": 0,
+        "checkpoint_files": 0,
+        "partition_unchanged": true
+      },
+      {
+        "case": "invalid-infinity",
+        "ranks": 2,
+        "rejected": true,
+        "expected_error": "scalar2d.capacity_regions values must be positive finite numbers",
+        "fields_published": 0,
+        "checkpoint_files": 0,
+        "partition_unchanged": true
+      },
+      {
+        "case": "invalid-non-scalar",
+        "ranks": 2,
+        "rejected": true,
+        "expected_error": "scalar2d.capacity_regions values must be positive finite numbers",
+        "fields_published": 0,
+        "checkpoint_files": 0,
+        "partition_unchanged": true
+      },
+      {
+        "case": "invalid-non-map",
+        "ranks": 2,
+        "rejected": true,
+        "expected_error": "scalar2d.capacity_regions must map tags/names to positive capacity",
+        "fields_published": 0,
+        "checkpoint_files": 0,
+        "partition_unchanged": true
+      },
+      {
+        "case": "invalid-absent-tag",
+        "ranks": 2,
+        "rejected": true,
+        "expected_error": "Scalar capacity tag absent from mesh",
+        "fields_published": 0,
+        "checkpoint_files": 0,
+        "partition_unchanged": true
+      },
+      {
+        "case": "invalid-unknown-name",
+        "ranks": 2,
+        "rejected": true,
+        "expected_error": "Unknown physical region",
+        "fields_published": 0,
+        "checkpoint_files": 0,
+        "partition_unchanged": true
+      },
+      {
+        "case": "invalid-wrong-dimension",
+        "ranks": 2,
+        "rejected": true,
+        "expected_error": "Unknown physical region",
+        "fields_published": 0,
+        "checkpoint_files": 0,
+        "partition_unchanged": true
+      },
+      {
+        "case": "invalid-duplicate-alias",
+        "ranks": 2,
+        "rejected": true,
+        "expected_error": "Duplicate scalar capacity tag/name",
+        "fields_published": 0,
+        "checkpoint_files": 0,
+        "partition_unchanged": true
+      },
+      {
+        "case": "singleton-capacity-p2",
+        "ranks": 2,
+        "independent_norms": {
+          "l2_error": 4.701115779201197e-16,
+          "h1_error": 1.5137883265446869e-15,
+          "area": 1.0000000000000002,
+          "integral": 1.0
+        },
+        "region_cells_by_rank": [
+          {
+            "10": 4,
+            "20": 0
+          },
+          {
+            "10": 3,
+            "20": 1
+          }
+        ],
+        "singleton_source_vertices": [
+          9007199254741037,
+          9007199254741058,
+          9007199254741065
+        ],
+        "empty_local_regions": [
+          {
+            "rank": 0,
+            "region": 20
+          }
+        ]
+      }
+    ],
+    "command_count": 29,
+    "commands": [
+      {
+        "argv": [
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-04-release/eonsim",
+          "-case",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-04-release/scalar_capacity_restart/q1-alpha/case.json",
+          "-prepare",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-04-release/scalar_capacity_restart/q1-alpha/part",
+          "-parts",
+          "2"
+        ],
+        "expected_error": null,
+        "returncode": 0,
+        "status": "passed"
+      },
+      {
+        "argv": [
+          "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/bin/mpiexec",
+          "-n",
+          "2",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-04-release/eonsim",
+          "-case",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-04-release/scalar_capacity_restart/q1-alpha/full/case.json",
+          "-partition",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-04-release/scalar_capacity_restart/q1-alpha/part"
+        ],
+        "expected_error": null,
+        "returncode": 0,
+        "status": "passed"
+      },
+      {
+        "argv": [
+          "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/bin/mpiexec",
+          "-n",
+          "2",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-04-release/eonsim",
+          "-case",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-04-release/scalar_capacity_restart/q1-alpha/partial/case.json",
+          "-partition",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-04-release/scalar_capacity_restart/q1-alpha/part",
+          "-stop_after",
+          "2",
+          "-checkpoint",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-04-release/scalar_capacity_restart/q1-alpha/checkpoint"
+        ],
+        "expected_error": null,
+        "returncode": 0,
+        "status": "passed"
+      },
+      {
+        "argv": [
+          "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/bin/mpiexec",
+          "-n",
+          "2",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-04-release/eonsim",
+          "-case",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-04-release/scalar_capacity_restart/q1-alpha/restored/case.json",
+          "-partition",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-04-release/scalar_capacity_restart/q1-alpha/part",
+          "-restart",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-04-release/scalar_capacity_restart/q1-alpha/checkpoint"
+        ],
+        "expected_error": null,
+        "returncode": 0,
+        "status": "passed"
+      },
+      {
+        "argv": [
+          "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/bin/mpiexec",
+          "-n",
+          "2",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-04-release/eonsim",
+          "-case",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-04-release/scalar_capacity_restart/q1-alpha/named-region/case.json",
+          "-partition",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-04-release/scalar_capacity_restart/q1-alpha/part",
+          "-restart",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-04-release/scalar_capacity_restart/q1-alpha/checkpoint"
+        ],
+        "expected_error": null,
+        "returncode": 0,
+        "status": "passed"
+      },
+      {
+        "argv": [
+          "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/bin/mpiexec",
+          "-n",
+          "2",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-04-release/eonsim",
+          "-case",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-04-release/scalar_capacity_restart/q1-alpha/changed-capacity/case.json",
+          "-partition",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-04-release/scalar_capacity_restart/q1-alpha/part",
+          "-restart",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-04-release/scalar_capacity_restart/q1-alpha/checkpoint",
+          "-checkpoint",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-04-release/scalar_capacity_restart/q1-alpha/checkpoint"
+        ],
+        "expected_error": "Checkpoint mesh/partition/physics mismatch",
+        "returncode": 1,
+        "status": "passed"
+      },
+      {
+        "argv": [
+          "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/bin/mpiexec",
+          "-n",
+          "2",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-04-release/eonsim",
+          "-case",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-04-release/scalar_capacity_restart/q1-alpha/added-capacity/case.json",
+          "-partition",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-04-release/scalar_capacity_restart/q1-alpha/part",
+          "-restart",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-04-release/scalar_capacity_restart/q1-alpha/checkpoint",
+          "-checkpoint",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-04-release/scalar_capacity_restart/q1-alpha/checkpoint"
+        ],
+        "expected_error": "Checkpoint mesh/partition/physics mismatch",
+        "returncode": 1,
+        "status": "passed"
+      },
+      {
+        "argv": [
+          "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/bin/mpiexec",
+          "-n",
+          "2",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-04-release/eonsim",
+          "-case",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-04-release/scalar_capacity_restart/q1-alpha/deleted-capacity/case.json",
+          "-partition",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-04-release/scalar_capacity_restart/q1-alpha/part",
+          "-restart",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-04-release/scalar_capacity_restart/q1-alpha/checkpoint",
+          "-checkpoint",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-04-release/scalar_capacity_restart/q1-alpha/checkpoint"
+        ],
+        "expected_error": "Checkpoint mesh/partition/physics mismatch",
+        "returncode": 1,
+        "status": "passed"
+      },
+      {
+        "argv": [
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-04-release/eonsim",
+          "-case",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-04-release/scalar_capacity_restart/p2-bdf2/case.json",
+          "-prepare",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-04-release/scalar_capacity_restart/p2-bdf2/part",
+          "-parts",
+          "2"
+        ],
+        "expected_error": null,
+        "returncode": 0,
+        "status": "passed"
+      },
+      {
+        "argv": [
+          "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/bin/mpiexec",
+          "-n",
+          "2",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-04-release/eonsim",
+          "-case",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-04-release/scalar_capacity_restart/p2-bdf2/full/case.json",
+          "-partition",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-04-release/scalar_capacity_restart/p2-bdf2/part"
+        ],
+        "expected_error": null,
+        "returncode": 0,
+        "status": "passed"
+      },
+      {
+        "argv": [
+          "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/bin/mpiexec",
+          "-n",
+          "2",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-04-release/eonsim",
+          "-case",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-04-release/scalar_capacity_restart/p2-bdf2/partial/case.json",
+          "-partition",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-04-release/scalar_capacity_restart/p2-bdf2/part",
+          "-stop_after",
+          "2",
+          "-checkpoint",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-04-release/scalar_capacity_restart/p2-bdf2/checkpoint"
+        ],
+        "expected_error": null,
+        "returncode": 0,
+        "status": "passed"
+      },
+      {
+        "argv": [
+          "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/bin/mpiexec",
+          "-n",
+          "2",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-04-release/eonsim",
+          "-case",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-04-release/scalar_capacity_restart/p2-bdf2/restored/case.json",
+          "-partition",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-04-release/scalar_capacity_restart/p2-bdf2/part",
+          "-restart",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-04-release/scalar_capacity_restart/p2-bdf2/checkpoint"
+        ],
+        "expected_error": null,
+        "returncode": 0,
+        "status": "passed"
+      },
+      {
+        "argv": [
+          "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/bin/mpiexec",
+          "-n",
+          "2",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-04-release/eonsim",
+          "-case",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-04-release/scalar_capacity_restart/p2-bdf2/named-region/case.json",
+          "-partition",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-04-release/scalar_capacity_restart/p2-bdf2/part",
+          "-restart",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-04-release/scalar_capacity_restart/p2-bdf2/checkpoint"
+        ],
+        "expected_error": null,
+        "returncode": 0,
+        "status": "passed"
+      },
+      {
+        "argv": [
+          "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/bin/mpiexec",
+          "-n",
+          "2",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-04-release/eonsim",
+          "-case",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-04-release/scalar_capacity_restart/p2-bdf2/changed-capacity/case.json",
+          "-partition",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-04-release/scalar_capacity_restart/p2-bdf2/part",
+          "-restart",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-04-release/scalar_capacity_restart/p2-bdf2/checkpoint",
+          "-checkpoint",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-04-release/scalar_capacity_restart/p2-bdf2/checkpoint"
+        ],
+        "expected_error": "Checkpoint mesh/partition/physics mismatch",
+        "returncode": 1,
+        "status": "passed"
+      },
+      {
+        "argv": [
+          "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/bin/mpiexec",
+          "-n",
+          "2",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-04-release/eonsim",
+          "-case",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-04-release/scalar_capacity_restart/p2-bdf2/added-capacity/case.json",
+          "-partition",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-04-release/scalar_capacity_restart/p2-bdf2/part",
+          "-restart",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-04-release/scalar_capacity_restart/p2-bdf2/checkpoint",
+          "-checkpoint",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-04-release/scalar_capacity_restart/p2-bdf2/checkpoint"
+        ],
+        "expected_error": "Checkpoint mesh/partition/physics mismatch",
+        "returncode": 1,
+        "status": "passed"
+      },
+      {
+        "argv": [
+          "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/bin/mpiexec",
+          "-n",
+          "2",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-04-release/eonsim",
+          "-case",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-04-release/scalar_capacity_restart/p2-bdf2/deleted-capacity/case.json",
+          "-partition",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-04-release/scalar_capacity_restart/p2-bdf2/part",
+          "-restart",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-04-release/scalar_capacity_restart/p2-bdf2/checkpoint",
+          "-checkpoint",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-04-release/scalar_capacity_restart/p2-bdf2/checkpoint"
+        ],
+        "expected_error": "Checkpoint mesh/partition/physics mismatch",
+        "returncode": 1,
+        "status": "passed"
+      },
+      {
+        "argv": [
+          "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/bin/mpiexec",
+          "-n",
+          "2",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-04-release/eonsim",
+          "-case",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-04-release/scalar_capacity_restart/p2-bdf2/added-fallback-equal-capacity/case.json",
+          "-partition",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-04-release/scalar_capacity_restart/p2-bdf2/part",
+          "-restart",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-04-release/scalar_capacity_restart/p2-bdf2/checkpoint",
+          "-checkpoint",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-04-release/scalar_capacity_restart/p2-bdf2/checkpoint"
+        ],
+        "expected_error": "Checkpoint mesh/partition/physics mismatch",
+        "returncode": 1,
+        "status": "passed"
+      },
+      {
+        "argv": [
+          "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/bin/mpiexec",
+          "-n",
+          "2",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-04-release/eonsim",
+          "-case",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-04-release/scalar_capacity_restart/q1-alpha/invalid-zero/case.json",
+          "-partition",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-04-release/scalar_capacity_restart/q1-alpha/part",
+          "-checkpoint",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-04-release/scalar_capacity_restart/q1-alpha/invalid-zero/checkpoint"
+        ],
+        "expected_error": "scalar2d.capacity_regions values must be positive finite numbers",
+        "returncode": 1,
+        "status": "passed"
+      },
+      {
+        "argv": [
+          "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/bin/mpiexec",
+          "-n",
+          "2",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-04-release/eonsim",
+          "-case",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-04-release/scalar_capacity_restart/q1-alpha/invalid-negative/case.json",
+          "-partition",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-04-release/scalar_capacity_restart/q1-alpha/part",
+          "-checkpoint",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-04-release/scalar_capacity_restart/q1-alpha/invalid-negative/checkpoint"
+        ],
+        "expected_error": "scalar2d.capacity_regions values must be positive finite numbers",
+        "returncode": 1,
+        "status": "passed"
+      },
+      {
+        "argv": [
+          "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/bin/mpiexec",
+          "-n",
+          "2",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-04-release/eonsim",
+          "-case",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-04-release/scalar_capacity_restart/q1-alpha/invalid-nan/case.json",
+          "-partition",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-04-release/scalar_capacity_restart/q1-alpha/part",
+          "-checkpoint",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-04-release/scalar_capacity_restart/q1-alpha/invalid-nan/checkpoint"
+        ],
+        "expected_error": "scalar2d.capacity_regions values must be positive finite numbers",
+        "returncode": 1,
+        "status": "passed"
+      },
+      {
+        "argv": [
+          "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/bin/mpiexec",
+          "-n",
+          "2",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-04-release/eonsim",
+          "-case",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-04-release/scalar_capacity_restart/q1-alpha/invalid-infinity/case.json",
+          "-partition",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-04-release/scalar_capacity_restart/q1-alpha/part",
+          "-checkpoint",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-04-release/scalar_capacity_restart/q1-alpha/invalid-infinity/checkpoint"
+        ],
+        "expected_error": "scalar2d.capacity_regions values must be positive finite numbers",
+        "returncode": 1,
+        "status": "passed"
+      },
+      {
+        "argv": [
+          "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/bin/mpiexec",
+          "-n",
+          "2",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-04-release/eonsim",
+          "-case",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-04-release/scalar_capacity_restart/q1-alpha/invalid-non-scalar/case.json",
+          "-partition",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-04-release/scalar_capacity_restart/q1-alpha/part",
+          "-checkpoint",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-04-release/scalar_capacity_restart/q1-alpha/invalid-non-scalar/checkpoint"
+        ],
+        "expected_error": "scalar2d.capacity_regions values must be positive finite numbers",
+        "returncode": 1,
+        "status": "passed"
+      },
+      {
+        "argv": [
+          "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/bin/mpiexec",
+          "-n",
+          "2",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-04-release/eonsim",
+          "-case",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-04-release/scalar_capacity_restart/q1-alpha/invalid-non-map/case.json",
+          "-partition",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-04-release/scalar_capacity_restart/q1-alpha/part",
+          "-checkpoint",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-04-release/scalar_capacity_restart/q1-alpha/invalid-non-map/checkpoint"
+        ],
+        "expected_error": "scalar2d.capacity_regions must map tags/names to positive capacity",
+        "returncode": 1,
+        "status": "passed"
+      },
+      {
+        "argv": [
+          "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/bin/mpiexec",
+          "-n",
+          "2",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-04-release/eonsim",
+          "-case",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-04-release/scalar_capacity_restart/q1-alpha/invalid-absent-tag/case.json",
+          "-partition",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-04-release/scalar_capacity_restart/q1-alpha/part",
+          "-checkpoint",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-04-release/scalar_capacity_restart/q1-alpha/invalid-absent-tag/checkpoint"
+        ],
+        "expected_error": "Scalar capacity tag absent from mesh",
+        "returncode": 1,
+        "status": "passed"
+      },
+      {
+        "argv": [
+          "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/bin/mpiexec",
+          "-n",
+          "2",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-04-release/eonsim",
+          "-case",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-04-release/scalar_capacity_restart/q1-alpha/invalid-unknown-name/case.json",
+          "-partition",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-04-release/scalar_capacity_restart/q1-alpha/part",
+          "-checkpoint",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-04-release/scalar_capacity_restart/q1-alpha/invalid-unknown-name/checkpoint"
+        ],
+        "expected_error": "Unknown physical region",
+        "returncode": 1,
+        "status": "passed"
+      },
+      {
+        "argv": [
+          "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/bin/mpiexec",
+          "-n",
+          "2",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-04-release/eonsim",
+          "-case",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-04-release/scalar_capacity_restart/q1-alpha/invalid-wrong-dimension/case.json",
+          "-partition",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-04-release/scalar_capacity_restart/q1-alpha/part",
+          "-checkpoint",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-04-release/scalar_capacity_restart/q1-alpha/invalid-wrong-dimension/checkpoint"
+        ],
+        "expected_error": "Unknown physical region",
+        "returncode": 1,
+        "status": "passed"
+      },
+      {
+        "argv": [
+          "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/bin/mpiexec",
+          "-n",
+          "2",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-04-release/eonsim",
+          "-case",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-04-release/scalar_capacity_restart/q1-alpha/invalid-duplicate-alias/case.json",
+          "-partition",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-04-release/scalar_capacity_restart/q1-alpha/part",
+          "-checkpoint",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-04-release/scalar_capacity_restart/q1-alpha/invalid-duplicate-alias/checkpoint"
+        ],
+        "expected_error": "Duplicate scalar capacity tag/name",
+        "returncode": 1,
+        "status": "passed"
+      },
+      {
+        "argv": [
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-04-release/eonsim",
+          "-case",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-04-release/scalar_capacity_restart/singleton-capacity-p2/case.json",
+          "-prepare",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-04-release/scalar_capacity_restart/singleton-capacity-p2/part",
+          "-parts",
+          "2"
+        ],
+        "expected_error": null,
+        "returncode": 0,
+        "status": "passed"
+      },
+      {
+        "argv": [
+          "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/bin/mpiexec",
+          "-n",
+          "2",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-04-release/eonsim",
+          "-case",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-04-release/scalar_capacity_restart/singleton-capacity-p2/solve/case.json",
+          "-partition",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-04-release/scalar_capacity_restart/singleton-capacity-p2/part"
+        ],
+        "expected_error": null,
+        "returncode": 0,
+        "status": "passed"
+      }
+    ],
+    "raw_sha256": "91d962f90cf8a5fc63eb5190a9a1cf66c8cdb4e6d3dca58da4d99dd71a0dbdc9",
+    "successful_restarts": 4,
+    "restored_field_pairs": 172,
+    "restored_history_pairs": 88,
+    "restored_field_max": 0.0,
+    "restored_history_max": 0.0
+  },
+  "legacy_compatibility": {
+    "status": "passed",
+    "cases": 3,
+    "commands": 31,
+    "snapshot_pairs": 30,
+    "field_scalar_pairs": 1810,
+    "field_max": 0.0,
+    "history_rows": 30,
+    "history_scalar_pairs": 340,
+    "history_max": 0.0,
+    "checkpoint_dataset_pairs": 25,
+    "checkpoint_scalar_pairs": 350,
+    "checkpoint_max": 0.0,
+    "bidirectional_restarts": 6,
+    "baseline": {
+      "path": "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-03-release/eonsim",
+      "sha256": "3fd906c842bed8f034dc6f8a69294d37678bfd2e6a711623c482b09a265cfb05",
+      "commit": "2852a887437292fe0f7ff2ed11cbae0c2cab9b9b"
+    },
+    "candidate": {
+      "binary_sha256": "61158692c2a5832fc4efd07336010320a7fedff238f7999a850f8743a2aefce7"
+    },
+    "baseline_production_equivalence": "The independently built baseline is implementation 2852a887437292fe0f7ff2ed11cbae0c2cab9b9b; source/build/test/selection files are identical to merged base c6a8d7ee4fa1fb99e04bfd834fc02b05673987f1.",
+    "raw_sha256": "b51db8097f84ffe988e987b0302ac826b469274bc480cf0c3bbcb5de46e43b88",
+    "scenarios": [
+      {
+        "case": "tri-p1-regions-alpha-mpi1",
+        "ranks": 1,
+        "scheme": "generalized_alpha",
+        "comparisons": {
+          "uninterrupted": {
+            "final_fields": {
+              "max_abs": 0.0,
+              "scalar_pairs": 50,
+              "tolerance": 2e-09
+            },
+            "history": {
+              "max_abs": 0.0,
+              "per_column_max_abs": {
+                "scalar_step": 0.0,
+                "time": 0.0,
+                "accepted_dt": 0.0,
+                "evaluation_time": 0.0,
+                "time_order": 0.0,
+                "area": 0.0,
+                "integral": 0.0,
+                "true_residual": 0.0,
+                "stage_rate_integral": 0.0,
+                "stage_source_integral": 0.0,
+                "stage_boundary_flux": 0.0,
+                "stage_flux_balance": 0.0
+              },
+              "rows": 4,
+              "scalar_pairs": 48,
+              "tolerance": 2e-09
+            },
+            "accepted_snapshots": [
+              {
+                "max_abs": 0.0,
+                "scalar_pairs": 50,
+                "tolerance": 2e-09
+              },
+              {
+                "max_abs": 0.0,
+                "scalar_pairs": 50,
+                "tolerance": 2e-09
+              },
+              {
+                "max_abs": 0.0,
+                "scalar_pairs": 50,
+                "tolerance": 2e-09
+              },
+              {
+                "max_abs": 0.0,
+                "scalar_pairs": 50,
+                "tolerance": 2e-09
+              }
+            ]
+          },
+          "partial": {
+            "final_fields": {
+              "max_abs": 0.0,
+              "scalar_pairs": 50,
+              "tolerance": 2e-09
+            },
+            "history": {
+              "max_abs": 0.0,
+              "per_column_max_abs": {
+                "scalar_step": 0.0,
+                "time": 0.0,
+                "accepted_dt": 0.0,
+                "evaluation_time": 0.0,
+                "time_order": 0.0,
+                "area": 0.0,
+                "integral": 0.0,
+                "true_residual": 0.0,
+                "stage_rate_integral": 0.0,
+                "stage_source_integral": 0.0,
+                "stage_boundary_flux": 0.0,
+                "stage_flux_balance": 0.0
+              },
+              "rows": 2,
+              "scalar_pairs": 24,
+              "tolerance": 2e-09
+            },
+            "accepted_snapshots": [
+              {
+                "max_abs": 0.0,
+                "scalar_pairs": 50,
+                "tolerance": 2e-09
+              },
+              {
+                "max_abs": 0.0,
+                "scalar_pairs": 50,
+                "tolerance": 2e-09
+              }
+            ]
+          },
+          "baseline-to-candidate": {
+            "final_fields": {
+              "max_abs": 0.0,
+              "scalar_pairs": 50,
+              "tolerance": 2e-09
+            },
+            "history": {
+              "max_abs": 0.0,
+              "per_column_max_abs": {
+                "scalar_step": 0.0,
+                "time": 0.0,
+                "accepted_dt": 0.0,
+                "evaluation_time": 0.0,
+                "time_order": 0.0,
+                "area": 0.0,
+                "integral": 0.0,
+                "true_residual": 0.0,
+                "stage_rate_integral": 0.0,
+                "stage_source_integral": 0.0,
+                "stage_boundary_flux": 0.0,
+                "stage_flux_balance": 0.0
+              },
+              "rows": 2,
+              "scalar_pairs": 24,
+              "tolerance": 2e-09
+            },
+            "accepted_snapshots": [
+              {
+                "max_abs": 0.0,
+                "scalar_pairs": 50,
+                "tolerance": 2e-09
+              },
+              {
+                "max_abs": 0.0,
+                "scalar_pairs": 50,
+                "tolerance": 2e-09
+              }
+            ],
+            "boundary_check": {
+              "owned_boundary_dof_samples": 18,
+              "max_abs": 2.6983748568909505e-11,
+              "tolerance": 2e-09
+            }
+          },
+          "candidate-to-baseline": {
+            "final_fields": {
+              "max_abs": 0.0,
+              "scalar_pairs": 50,
+              "tolerance": 2e-09
+            },
+            "history": {
+              "max_abs": 0.0,
+              "per_column_max_abs": {
+                "scalar_step": 0.0,
+                "time": 0.0,
+                "accepted_dt": 0.0,
+                "evaluation_time": 0.0,
+                "time_order": 0.0,
+                "area": 0.0,
+                "integral": 0.0,
+                "true_residual": 0.0,
+                "stage_rate_integral": 0.0,
+                "stage_source_integral": 0.0,
+                "stage_boundary_flux": 0.0,
+                "stage_flux_balance": 0.0
+              },
+              "rows": 2,
+              "scalar_pairs": 24,
+              "tolerance": 2e-09
+            },
+            "accepted_snapshots": [
+              {
+                "max_abs": 0.0,
+                "scalar_pairs": 50,
+                "tolerance": 2e-09
+              },
+              {
+                "max_abs": 0.0,
+                "scalar_pairs": 50,
+                "tolerance": 2e-09
+              }
+            ],
+            "boundary_check": {
+              "owned_boundary_dof_samples": 18,
+              "max_abs": 2.6983748568909505e-11,
+              "tolerance": 2e-09
+            }
+          }
+        },
+        "checkpoint_comparison": {
+          "schema_identical": true,
+          "manifest_identical": true,
+          "integer_metadata_identical": true,
+          "ranks": [
+            {
+              "rank": 0,
+              "dataset_max_abs": {
+                "clock": 0.0,
+                "metadata": 0,
+                "rate": 0.0,
+                "scalar": 0.0,
+                "time_metadata": 0.0
+              },
+              "scalar_pairs": 62
+            }
+          ],
+          "tolerance": 2e-09
+        }
+      },
+      {
+        "case": "quad-q1-tensor-alpha-mpi2",
+        "ranks": 2,
+        "scheme": "generalized_alpha",
+        "comparisons": {
+          "uninterrupted": {
+            "final_fields": {
+              "max_abs": 0.0,
+              "scalar_pairs": 50,
+              "tolerance": 2e-09
+            },
+            "history": {
+              "max_abs": 0.0,
+              "per_column_max_abs": {
+                "scalar_step": 0.0,
+                "time": 0.0,
+                "accepted_dt": 0.0,
+                "evaluation_time": 0.0,
+                "time_order": 0.0,
+                "area": 0.0,
+                "integral": 0.0,
+                "true_residual": 0.0,
+                "stage_rate_integral": 0.0,
+                "stage_source_integral": 0.0,
+                "stage_boundary_flux": 0.0,
+                "stage_flux_balance": 0.0
+              },
+              "rows": 4,
+              "scalar_pairs": 48,
+              "tolerance": 2e-09
+            },
+            "accepted_snapshots": [
+              {
+                "max_abs": 0.0,
+                "scalar_pairs": 50,
+                "tolerance": 2e-09
+              },
+              {
+                "max_abs": 0.0,
+                "scalar_pairs": 50,
+                "tolerance": 2e-09
+              },
+              {
+                "max_abs": 0.0,
+                "scalar_pairs": 50,
+                "tolerance": 2e-09
+              },
+              {
+                "max_abs": 0.0,
+                "scalar_pairs": 50,
+                "tolerance": 2e-09
+              }
+            ]
+          },
+          "partial": {
+            "final_fields": {
+              "max_abs": 0.0,
+              "scalar_pairs": 50,
+              "tolerance": 2e-09
+            },
+            "history": {
+              "max_abs": 0.0,
+              "per_column_max_abs": {
+                "scalar_step": 0.0,
+                "time": 0.0,
+                "accepted_dt": 0.0,
+                "evaluation_time": 0.0,
+                "time_order": 0.0,
+                "area": 0.0,
+                "integral": 0.0,
+                "true_residual": 0.0,
+                "stage_rate_integral": 0.0,
+                "stage_source_integral": 0.0,
+                "stage_boundary_flux": 0.0,
+                "stage_flux_balance": 0.0
+              },
+              "rows": 2,
+              "scalar_pairs": 24,
+              "tolerance": 2e-09
+            },
+            "accepted_snapshots": [
+              {
+                "max_abs": 0.0,
+                "scalar_pairs": 50,
+                "tolerance": 2e-09
+              },
+              {
+                "max_abs": 0.0,
+                "scalar_pairs": 50,
+                "tolerance": 2e-09
+              }
+            ]
+          },
+          "baseline-to-candidate": {
+            "final_fields": {
+              "max_abs": 0.0,
+              "scalar_pairs": 50,
+              "tolerance": 2e-09
+            },
+            "history": {
+              "max_abs": 0.0,
+              "per_column_max_abs": {
+                "scalar_step": 0.0,
+                "time": 0.0,
+                "accepted_dt": 0.0,
+                "evaluation_time": 0.0,
+                "time_order": 0.0,
+                "area": 0.0,
+                "integral": 0.0,
+                "true_residual": 0.0,
+                "stage_rate_integral": 0.0,
+                "stage_source_integral": 0.0,
+                "stage_boundary_flux": 0.0,
+                "stage_flux_balance": 0.0
+              },
+              "rows": 2,
+              "scalar_pairs": 24,
+              "tolerance": 2e-09
+            },
+            "accepted_snapshots": [
+              {
+                "max_abs": 0.0,
+                "scalar_pairs": 50,
+                "tolerance": 2e-09
+              },
+              {
+                "max_abs": 0.0,
+                "scalar_pairs": 50,
+                "tolerance": 2e-09
+              }
+            ],
+            "boundary_check": {
+              "owned_boundary_dof_samples": 18,
+              "max_abs": 6.039257982592972e-11,
+              "tolerance": 2e-09
+            }
+          },
+          "candidate-to-baseline": {
+            "final_fields": {
+              "max_abs": 0.0,
+              "scalar_pairs": 50,
+              "tolerance": 2e-09
+            },
+            "history": {
+              "max_abs": 0.0,
+              "per_column_max_abs": {
+                "scalar_step": 0.0,
+                "time": 0.0,
+                "accepted_dt": 0.0,
+                "evaluation_time": 0.0,
+                "time_order": 0.0,
+                "area": 0.0,
+                "integral": 0.0,
+                "true_residual": 0.0,
+                "stage_rate_integral": 0.0,
+                "stage_source_integral": 0.0,
+                "stage_boundary_flux": 0.0,
+                "stage_flux_balance": 0.0
+              },
+              "rows": 2,
+              "scalar_pairs": 24,
+              "tolerance": 2e-09
+            },
+            "accepted_snapshots": [
+              {
+                "max_abs": 0.0,
+                "scalar_pairs": 50,
+                "tolerance": 2e-09
+              },
+              {
+                "max_abs": 0.0,
+                "scalar_pairs": 50,
+                "tolerance": 2e-09
+              }
+            ],
+            "boundary_check": {
+              "owned_boundary_dof_samples": 18,
+              "max_abs": 6.039257982592972e-11,
+              "tolerance": 2e-09
+            }
+          }
+        },
+        "checkpoint_comparison": {
+          "schema_identical": true,
+          "manifest_identical": true,
+          "integer_metadata_identical": true,
+          "ranks": [
+            {
+              "rank": 0,
+              "dataset_max_abs": {
+                "clock": 0.0,
+                "metadata": 0,
+                "rate": 0.0,
+                "scalar": 0.0,
+                "time_metadata": 0.0
+              },
+              "scalar_pairs": 42
+            },
+            {
+              "rank": 1,
+              "dataset_max_abs": {
+                "clock": 0.0,
+                "metadata": 0,
+                "rate": 0.0,
+                "scalar": 0.0,
+                "time_metadata": 0.0
+              },
+              "scalar_pairs": 42
+            }
+          ],
+          "tolerance": 2e-09
+        }
+      },
+      {
+        "case": "tri-p2-regions-bdf2-mpi2",
+        "ranks": 2,
+        "scheme": "bdf2",
+        "comparisons": {
+          "uninterrupted": {
+            "final_fields": {
+              "max_abs": 0.0,
+              "scalar_pairs": 81,
+              "tolerance": 2e-08
+            },
+            "history": {
+              "max_abs": 0.0,
+              "per_column_max_abs": {
+                "degree": 0.0,
+                "dofs": 0.0,
+                "area": 0.0,
+                "integral": 0.0,
+                "true_residual": 0.0,
+                "scalar_step": 0.0,
+                "time": 0.0,
+                "accepted_dt": 0.0,
+                "evaluation_time": 0.0,
+                "time_order": 0.0
+              },
+              "rows": 4,
+              "scalar_pairs": 40,
+              "tolerance": 2e-09
+            },
+            "accepted_snapshots": [
+              {
+                "max_abs": 0.0,
+                "scalar_pairs": 81,
+                "tolerance": 2e-08
+              },
+              {
+                "max_abs": 0.0,
+                "scalar_pairs": 81,
+                "tolerance": 2e-08
+              },
+              {
+                "max_abs": 0.0,
+                "scalar_pairs": 81,
+                "tolerance": 2e-08
+              },
+              {
+                "max_abs": 0.0,
+                "scalar_pairs": 81,
+                "tolerance": 2e-08
+              }
+            ]
+          },
+          "partial": {
+            "final_fields": {
+              "max_abs": 0.0,
+              "scalar_pairs": 81,
+              "tolerance": 2e-08
+            },
+            "history": {
+              "max_abs": 0.0,
+              "per_column_max_abs": {
+                "degree": 0.0,
+                "dofs": 0.0,
+                "area": 0.0,
+                "integral": 0.0,
+                "true_residual": 0.0,
+                "scalar_step": 0.0,
+                "time": 0.0,
+                "accepted_dt": 0.0,
+                "evaluation_time": 0.0,
+                "time_order": 0.0
+              },
+              "rows": 2,
+              "scalar_pairs": 20,
+              "tolerance": 2e-09
+            },
+            "accepted_snapshots": [
+              {
+                "max_abs": 0.0,
+                "scalar_pairs": 81,
+                "tolerance": 2e-08
+              },
+              {
+                "max_abs": 0.0,
+                "scalar_pairs": 81,
+                "tolerance": 2e-08
+              }
+            ]
+          },
+          "baseline-to-candidate": {
+            "final_fields": {
+              "max_abs": 0.0,
+              "scalar_pairs": 81,
+              "tolerance": 2e-08
+            },
+            "history": {
+              "max_abs": 0.0,
+              "per_column_max_abs": {
+                "degree": 0.0,
+                "dofs": 0.0,
+                "area": 0.0,
+                "integral": 0.0,
+                "true_residual": 0.0,
+                "scalar_step": 0.0,
+                "time": 0.0,
+                "accepted_dt": 0.0,
+                "evaluation_time": 0.0,
+                "time_order": 0.0
+              },
+              "rows": 2,
+              "scalar_pairs": 20,
+              "tolerance": 2e-09
+            },
+            "accepted_snapshots": [
+              {
+                "max_abs": 0.0,
+                "scalar_pairs": 81,
+                "tolerance": 2e-08
+              },
+              {
+                "max_abs": 0.0,
+                "scalar_pairs": 81,
+                "tolerance": 2e-08
+              }
+            ],
+            "boundary_check": {
+              "owned_boundary_dof_samples": 34,
+              "max_abs": 1.2931877790833823e-12,
+              "tolerance": 2e-09
+            }
+          },
+          "candidate-to-baseline": {
+            "final_fields": {
+              "max_abs": 0.0,
+              "scalar_pairs": 81,
+              "tolerance": 2e-08
+            },
+            "history": {
+              "max_abs": 0.0,
+              "per_column_max_abs": {
+                "degree": 0.0,
+                "dofs": 0.0,
+                "area": 0.0,
+                "integral": 0.0,
+                "true_residual": 0.0,
+                "scalar_step": 0.0,
+                "time": 0.0,
+                "accepted_dt": 0.0,
+                "evaluation_time": 0.0,
+                "time_order": 0.0
+              },
+              "rows": 2,
+              "scalar_pairs": 20,
+              "tolerance": 2e-09
+            },
+            "accepted_snapshots": [
+              {
+                "max_abs": 0.0,
+                "scalar_pairs": 81,
+                "tolerance": 2e-08
+              },
+              {
+                "max_abs": 0.0,
+                "scalar_pairs": 81,
+                "tolerance": 2e-08
+              }
+            ],
+            "boundary_check": {
+              "owned_boundary_dof_samples": 34,
+              "max_abs": 1.2931877790833823e-12,
+              "tolerance": 2e-09
+            }
+          }
+        },
+        "checkpoint_comparison": {
+          "schema_identical": true,
+          "manifest_identical": true,
+          "integer_metadata_identical": true,
+          "ranks": [
+            {
+              "rank": 0,
+              "dataset_max_abs": {
+                "clock": 0.0,
+                "metadata": 0,
+                "previous": 0.0,
+                "scalar": 0.0,
+                "time_metadata": 0.0
+              },
+              "scalar_pairs": 102
+            },
+            {
+              "rank": 1,
+              "dataset_max_abs": {
+                "clock": 0.0,
+                "metadata": 0,
+                "previous": 0.0,
+                "scalar": 0.0,
+                "time_metadata": 0.0
+              },
+              "scalar_pairs": 102
+            }
+          ],
+          "tolerance": 2e-08
+        }
+      }
+    ]
+  },
+  "example": {
+    "status": "passed",
+    "ranks": 2,
+    "case": "layered_capacity.yaml",
+    "scheme": "bdf2",
+    "independent_quadrature": "Gauss5",
+    "energy_tolerance": 2e-09,
+    "results": [
+      {
+        "step": 1,
+        "time": 0.03,
+        "energy": 7.030000000000009,
+        "expected": 7.03,
+        "abs_error": 8.881784197001252e-15,
+        "field_span": 0.008449030420417003,
+        "cells": 24,
+        "vtk_types": [
+          5,
+          9
+        ]
+      },
+      {
+        "step": 2,
+        "time": 0.08,
+        "energy": 7.080000000000004,
+        "expected": 7.08,
+        "abs_error": 3.552713678800501e-15,
+        "field_span": 0.020726525462685608,
+        "cells": 24,
+        "vtk_types": [
+          5,
+          9
+        ]
+      },
+      {
+        "step": 3,
+        "time": 0.1,
+        "energy": 7.100000000000009,
+        "expected": 7.1,
+        "abs_error": 9.769962616701378e-15,
+        "field_span": 0.02484688121190093,
+        "cells": 24,
+        "vtk_types": [
+          5,
+          9
+        ]
+      },
+      {
+        "step": 4,
+        "time": 0.14,
+        "energy": 7.140000000000011,
+        "expected": 7.14,
+        "abs_error": 1.1546319456101628e-14,
+        "field_span": 0.03170671826995841,
+        "cells": 24,
+        "vtk_types": [
+          5,
+          9
+        ]
+      }
+    ]
+  },
+  "example_initial_check": {
+    "status": "failed",
+    "stage": "example expected-endpoint check",
+    "expected_times": [
+      0.03,
+      0.08,
+      0.1,
+      0.14
+    ],
+    "actual_times": [
+      0.03,
+      0.08,
+      0.1,
+      0.12
+    ],
+    "cause": "Example nominal dt=.03 times steps=4 limited the end time to .12; requested step_sizes were correctly clipped by TimeStepper.",
+    "correction": "Set example nominal dt=.035 so the intended end time is .14. Production solver unchanged.",
+    "energy_at_actual_times": "Maximum absolute error below 2.4e-14; the failed assertion compared the last field to the wrong requested endpoint."
+  },
+  "commands": [
+    "source /workspace/scratch/0d5888815205/eonsim-env.sh",
+    "cmake --preset release -B build/fem-gen-04-release -DBUILD_TESTING=ON -DEONSIM_VERIFY_LOCKED_RUNTIME=ON -DEONSIM_ENABLE_OPENMP=ON -DEONSIM_BLAS_LAPACK_PROVIDER=OPENBLAS -DCMAKE_PREFIX_PATH=\"$EONSIM_ARCH_DEPS\" -DEONSIM_PETSC_ROOT=\"$EONSIM_ARCH_DEPS\"",
+    "cmake --build build/fem-gen-04-release --target eonsim --parallel 4",
+    "ctest --test-dir build/fem-gen-04-release -R '^(scalar_assembly|scalar_materials_failure)$' --output-on-failure --output-junit /workspace/scratch/758429c874c8/fem-gen-04-regression.xml",
+    "ctest --test-dir build/fem-gen-04-release -R '^scalar_capacity$' --output-on-failure --output-junit /workspace/scratch/758429c874c8/fem-gen-04-capacity-union.xml",
+    "ctest --test-dir build/fem-gen-04-release -R '^scalar_capacity_restart$' --output-on-failure --output-junit /workspace/scratch/758429c874c8/fem-gen-04-capacity-restart.xml",
+    "python tests/verify_scalar_assembly_compatibility.py --baseline build/fem-gen-03-release/eonsim --baseline-commit 2852a887437292fe0f7ff2ed11cbae0c2cab9b9b --executable build/fem-gen-04-release/eonsim --mpiexec \"$EONSIM_ARCH_DEPS/bin/mpiexec\" --work /workspace/scratch/758429c874c8/fem-gen-04-compatibility",
+    "build/fem-gen-04-release/eonsim -case /workspace/scratch/758429c874c8/fem-gen-04-example-final/layered_capacity.yaml -prepare /workspace/scratch/758429c874c8/fem-gen-04-example-final/part -parts 2",
+    "mpiexec -n 2 build/fem-gen-04-release/eonsim -case /workspace/scratch/758429c874c8/fem-gen-04-example-final/layered_capacity.yaml -partition /workspace/scratch/758429c874c8/fem-gen-04-example-final/part"
+  ],
+  "remote": {
+    "schema": 1,
+    "task": "FEM-GEN-04 independent remote source CI verification",
+    "verified_at": "2026-12-07T03:22:41.809704+00:00",
+    "status": "passed",
+    "repository": "saitoasukakawaii/EONSim-new",
+    "pr": 98,
+    "run_id": 47740298063,
+    "run_url": "https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47740298063",
+    "run_attempt": 1,
+    "source": {
+      "base": "c6a8d7ee4fa1fb99e04bfd834fc02b05673987f1",
+      "head": "b9d61323ab0f6f70799334d03979fd14d0541811",
+      "checkout": "85d269d0934885284172256bb524dd8f8a5bacb6",
+      "tree": "1c625d8bbded884db36e1767608d342f97be3190",
+      "head_checkout_same_tree": true
+    },
+    "required_jobs": [
+      {
+        "id": 146369705908,
+        "name": "Select affected checks",
+        "conclusion": "success"
+      },
+      {
+        "id": 146369850487,
+        "name": "PETSc 3.23.7 / release",
+        "conclusion": "success"
+      },
+      {
+        "id": 146374086759,
+        "name": "Record incremental evidence",
+        "conclusion": "success"
+      }
+    ],
+    "manual_jobs": [
+      {
+        "id": 146369708432,
+        "name": "PETSc 3.19.6 / release (manual compatibility)",
+        "conclusion": "skipped"
+      },
+      {
+        "id": 146369852548,
+        "name": "PETSc 3.23.7 / debug (manual diagnostics)",
+        "conclusion": "skipped"
+      }
+    ],
+    "artifacts": [
+      {
+        "id": 16026545342,
+        "name": "incremental-receipt",
+        "file": "receipt.zip",
+        "bytes": 1600,
+        "sha256": "f11198bb3636acc055c926145ec58991ba361a477ae3f64732f28c97afe0a83d",
+        "api_digest_verified": true
+      },
+      {
+        "id": 16025249362,
+        "name": "numerics-3.23.7-release-85d269d0934885284172256bb524dd8f8a5bacb6",
+        "file": "numerics.zip",
+        "bytes": 3511913,
+        "sha256": "514c3b201921a4cf1f14ac39507e2906123ca8cef5b28ca7fa7fe109c1a9b2db",
+        "api_digest_verified": true
+      },
+      {
+        "id": 16024604417,
+        "name": "incremental-plan",
+        "file": "plan.zip",
+        "bytes": 1844,
+        "sha256": "a53d8c77afe1b377e61aae8239fe86bd24703a764e459e8bbd380abf49c55d59",
+        "api_digest_verified": true
+      }
+    ],
+    "members": {
+      "plan": {
+        "member": "plan.json",
+        "sha256": "ea1e7da6eb9361c56716750994956d7e31d050883315d70c34fdf43eac154a2d",
+        "bytes": 21334
+      },
+      "receipt": {
+        "member": "receipt.json",
+        "sha256": "6da0573208fcc84cb3a1c008c2cdce0acddb3f2cb09d50c2bb28106a52f8c7d6",
+        "bytes": 19723
+      },
+      "summary": {
+        "member": "cloud-3.23.7-release/evidence/summary.json",
+        "sha256": "501e9710ddefe609e99ed5cd9e6400615f050dcce7e3f453650d638f81dbc97b",
+        "bytes": 63774
+      },
+      "selected_inventory": {
+        "member": "cloud-3.23.7-release/evidence/selected-inventory.json",
+        "sha256": "d89ba2b761d887791355bfbadbafdf9fb5a52baf8606ef32ac5c0b8501036c0a",
+        "bytes": 90118
+      },
+      "junit": {
+        "member": "cloud-3.23.7-release/evidence/junit.xml",
+        "sha256": "3f58fc4c0e9cb55c482203e6ae59bfe6faf5176cdf9f75be8621604f328adba0",
+        "bytes": 65449
+      },
+      "ctest_xml": {
+        "member": "cloud-3.23.7-release/Testing/20261207-0310/Test.xml",
+        "sha256": "1cfb820603d1daf78f34a3616d5c390e5d03daa350f334ad304b50c4aa9df8a1",
+        "bytes": 193490
+      }
+    },
+    "tests": {
+      "required": 92,
+      "executed": 92,
+      "passed": 92,
+      "failed": 0,
+      "skipped": 0,
+      "reused": 0,
+      "six_sources_consistent": true,
+      "per_set_counts": {
+        "plan_required": 92,
+        "plan_tests": 92,
+        "summary_tests": 92,
+        "summary_selected": 92,
+        "selected_inventory": 92,
+        "junit": 92,
+        "ctest_xml": 92,
+        "receipt_covered": 92,
+        "receipt_executed": 92,
+        "receipt_origins": 92
+      },
+      "names_sha256": "0396243a4e72d0ea004c163013a32fae85aec6abf94224d2bce23fecc547535c",
+      "names": [
+        "adaptive_pc_mpi1",
+        "adaptive_pc_mpi2",
+        "adaptive_pc_mpi4",
+        "added_mass_pressure_mpi1",
+        "added_mass_pressure_mpi2",
+        "added_mass_pressure_mpi4",
+        "advanced_fsi_pc",
+        "distributed_mg_layout_mpi1",
+        "distributed_mg_layout_mpi2",
+        "distributed_mg_layout_mpi4",
+        "domains_verification",
+        "elastic_fsi_verification",
+        "element2d_oracles",
+        "field_amg_mpi1",
+        "field_amg_mpi2",
+        "field_amg_mpi4",
+        "fluid_verification",
+        "fsi_block_efficiency",
+        "fsi_branched_rcr",
+        "fsi_coo_verification",
+        "fsi_curved_inlet",
+        "fsi_diagnostics",
+        "fsi_diagnostics_mpi",
+        "fsi_flow",
+        "fsi_inlet",
+        "fsi_level_smoother_mpi1",
+        "fsi_level_smoother_mpi2",
+        "fsi_level_smoother_mpi4",
+        "fsi_metric_stabilization",
+        "fsi_moving_plane_rcr",
+        "fsi_periodic",
+        "fsi_pressure_convergence",
+        "fsi_pressure_operators",
+        "fsi_pressure_operators_mpi2",
+        "fsi_pressure_state",
+        "fsi_reservoir_pressure",
+        "fsi_sampled_inlet",
+        "fsi_tube",
+        "fsi_tube_rcr",
+        "fsi_tube_rcr_response",
+        "fsi_tube_wall_support",
+        "ghost_overlap_mpi1",
+        "ghost_overlap_mpi2",
+        "ghost_overlap_mpi4",
+        "interface_patch_mpi1",
+        "interface_patch_mpi2",
+        "interface_patch_mpi4",
+        "lame_wall",
+        "layout_policy_verification",
+        "matrix_free_mpi1",
+        "matrix_free_mpi2",
+        "matrix_free_mpi4",
+        "monolithic_fsi_mg_mpi1",
+        "monolithic_fsi_mg_mpi2",
+        "monolithic_fsi_mg_mpi4",
+        "monolithic_fsi_physical",
+        "monolithic_fsi_solid_status_mpi2",
+        "monolithic_fsi_solid_status_mpi4",
+        "p2_space_oracles",
+        "parallel_hdf5",
+        "parallel_hdf5_mpi",
+        "pc_rcr_port_mpi1",
+        "pc_rcr_port_mpi2",
+        "pc_rcr_port_mpi4",
+        "poisson_parallel",
+        "poisson_verification",
+        "pressure_schur_mpi1",
+        "pressure_schur_mpi2",
+        "pressure_schur_mpi4",
+        "rcr_port_fsi",
+        "rigid_fsi_verification",
+        "rigid_tube_verification",
+        "runtime_mpi",
+        "scalar2d_failure",
+        "scalar2d_space",
+        "scalar2d_time",
+        "scalar_assembly",
+        "scalar_capacity",
+        "scalar_capacity_restart",
+        "scalar_materials_failure",
+        "scalar_materials_restart",
+        "scalar_materials_space",
+        "scalar_operator_oracles",
+        "scalar_p2_failure",
+        "scalar_p2_restart",
+        "scalar_p2_time",
+        "scalar_p2_verification",
+        "scalar_space_oracles",
+        "scalar_space_oracles_mpi2",
+        "solid_verification",
+        "tri_p2_oracles",
+        "womersley_flow"
+      ]
+    },
+    "origins": {
+      "count": 92,
+      "all_run_id": 47740298063,
+      "all_checkout": "85d269d0934885284172256bb524dd8f8a5bacb6",
+      "mode": "release"
+    },
+    "new_gates": {
+      "scalar_capacity": {
+        "status": "passed",
+        "cases": 6,
+        "commands": 12,
+        "seconds": 1.671,
+        "source": "cloud-3.23.7-release/evidence/junit.xml#scalar_capacity",
+        "stdout": {
+          "status": "passed",
+          "cases": 6,
+          "commands": 12,
+          "evidence": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/scalar_capacity/evidence.json"
+        }
+      },
+      "scalar_capacity_restart": {
+        "status": "passed",
+        "cases": 20,
+        "commands": 29,
+        "seconds": 4.53897,
+        "source": "cloud-3.23.7-release/evidence/junit.xml#scalar_capacity_restart",
+        "stdout": {
+          "status": "passed",
+          "checks": "capacity-restart",
+          "cases": 20,
+          "commands": 29,
+          "evidence": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/scalar_capacity_restart/evidence.json"
+        }
+      }
+    },
+    "python": {
+      "groups": [
+        31,
+        6,
+        6,
+        3,
+        13
+      ],
+      "modules": [
+        "tests/test_ci_selection.py",
+        "tests/test_cloud_evidence.py",
+        "tests/test_lame_wall.py",
+        "tests/test_rigid_tube.py",
+        "tests/test_womersley.py"
+      ],
+      "passed": 59,
+      "log": "selection-job.log",
+      "sha256": "d3db0197c371e409a1142a082a56536300e0e75e6f6ebbd5e5b582f9bb36efa2",
+      "source_job": 146369705908
+    },
+    "runtime": {
+      "mode": "release",
+      "petsc": "3.23.7",
+      "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.39",
+      "lock_sha256": "4b83ceb31a805aab979b5f14fd6cb22ccf777659767f27b44c08ed73ac186892",
+      "lock_source_commit": "b9d61323ab0f6f70799334d03979fd14d0541811",
+      "lock_source_path": "environments/petsc-3.23.7-linux-64.lock",
+      "source_lock_matched": true
+    },
+    "local_numerical_tests_run": 0,
+    "zip_content_executed": false
+  },
+  "limits": [
+    "Static positive cellwise-constant capacity only; no continuous/time-varying coefficient or nonlinear material history.",
+    "Independent oracle qualifies fixed small conforming meshes and discrete trajectories, not a spatial/time convergence order or performance result.",
+    "BE is exercised as startup; no new multistep BE qualification.",
+    "Same-partition restart only; no repartition/multinode qualification.",
+    "New capacity override modifications/additions/deletions and aliases were tested; fallback value modification itself was not newly exercised.",
+    "No Debug, historical PETSc or full-suite run.",
+    "The ignored-capacity trajectory is an oracle sensitivity comparison, not fault injection into the production executable."
+  ]
+}

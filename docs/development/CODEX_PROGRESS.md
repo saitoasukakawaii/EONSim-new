@@ -1,8 +1,24 @@
 # EONSim Codex Development Progress
 
+## FEM-GEN-04 · 分区域静态容量 · 2026-12-07
+
+状态：review。本地实现及验收完成，[PR #98](https://github.com/saitoasukakawaii/EONSim-new/pull/98) 源码远端增量验收已完成；最终文档 head 检查待完成；最终 head 的四项必需检查和锁定 SHA squash 完成后才视为合入。基线为已合并 #97 的 `c6a8d7ee4fa1fb99e04bfd834fc02b05673987f1`，分支 `codex/fem-gen-04-capacity`，实现固定于 `b9d61323ab0f6f70799334d03979fd14d0541811`，tree `1c625d8bbded884db36e1767608d342f97be3190`。
+
+P1/Q1/P2 支持独立 `scalar2d.capacity_regions` 正有限映射，按 dimension=2 名称/标签解析，未覆盖单元回退统一 capacity。共享材料准备缓存单元容量，并对 K/c 标签并集按统一排序检查存在；空本地区域合法。质量矩阵、历史载荷、MMS 源项及既有容量率诊断使用同一单元系数。无覆盖时保留原算术和签名，新域记录完整 K/c 配置；accepted 历史与 checkpoint dataset 不变。
+
+锁定 PETSc 3.23.7 Release 的 **4 项唯一 CTest、31/31 Python** 通过；142 项 CTest inventory/catalog 一致，427 条完整基线已映射路径覆盖不减。最终独立稠密 FE gate 有 6 场景/12 命令/24 接受步，416 个场/率数值对最大差 `7.423128778327737e-11`；P1/Q1 原门槛 `2e-9`、P2 `2e-8` 不变。实际 FE 储能 E=∫cu 对 E=7+t 最大差 `5.329070518200751e-15`，MPI1/2 最大差 `2.220446049250313e-15`。首次 gate 同样成功，后仅为补齐 K/c 独有与交叠标签的具体路径更新现有 P2 例并重新执行，原证据保留。
+
+恢复 gate 20 结果/29 命令通过，Q1-alpha/P2-BDF2 的 4 次正常或名称别名恢复零差，7 个签名变更及 10 个非法输入拒绝，原 checkpoint/output/partition 不变。独立单例区域在一个 rank 上没有单元仍合法。旧配置跨版本 3 场景/31 新执行命令的 1,810 对字段、340 对历史和 25 对 checkpoint dataset 全部零差，6 次双向恢复成功。
+
+提供 mixed P1/Q1 分层容量示例，MPI2 四步终点 0.14 的储能为 `7.140000000000011`，最大 E 误差 `1.1546319456101628e-14`。初次示例 `dt*steps=.12` 与核验目标 .14 不一致，正常终时裁剪使最后一步缩短；只修正示例 dt=.035，在新目录重跑并保留原配置/日志，没有改求解算法。候选 binary SHA256 `61158692c2a5832fc4efd07336010320a7fedff238f7999a850f8743a2aefce7`。
+
+[结构化证据](../research/data/fem-gen-04/validation.json) · [容量输入与契约](SCALAR_2D.md#分区域静态容量fem-gen-04) · [可运行示例](../../cases/scalar2d/layered_capacity.yaml) · [未发布草稿](../../website/drafts/regional-capacity-and-transient-conservation.md)。连续/时变/非线性容量、材料历史、跨分区恢复、新拓扑和性能/收敛阶资格仍未包含；没有运行 Debug、旧 PETSc 或全量测试。
+
+实现提交 `b9d61323ab0f6f70799334d03979fd14d0541811` 的[远端增量 CI](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47740298063) 已实际通过 **92/92 Release CTest、59/59 Python**，0 数值跳过、0 历史复用。plan/summary/selected-inventory/JUnit/CTest dashboard/receipt 六路 92 项集合一致，全部来源指向本 run 与 checkout `85d269d0934885284172256bb524dd8f8a5bacb6`，其 tree 与实现相同。三个 artifact ZIP 的字节数与 SHA256 已按 API 元数据核对；远端 JUnit 实际报告新增 capacity 6 场景/12 命令、restart 20 场景/29 命令。精细误差继续引用本地独立证据。文档收尾不改变已验证源码，最终 head 的四项必需检查及合并状态以 PR #98 为准。
+
 ## FEM-GEN-03 · 共享标量装配与同步约束 · 2026-12-07
 
-状态：review（本地实现及源码远端验收完成，[PR #97](https://github.com/saitoasukakawaii/EONSim-new/pull/97) 的当前 head 必需检查及锁定 SHA 合并待完成）。从已合并 #96 的 `main@3304fc5898063237de5c33d4d745bd0cb09ad26f` 接续；生产实现固定于 `2852a887437292fe0f7ff2ed11cbae0c2cab9b9b`，tree 为 `ae7cd89b0e3396ba438afbb739e66b45fd78008d`。
+状态：done。已核实 [PR #97](https://github.com/saitoasukakawaii/EONSim-new/pull/97) 于北京时间 2026-12-07 10:47:41 合入 `c6a8d7ee4fa1fb99e04bfd834fc02b05673987f1`，四项必需检查成功；下文保留开发及原验收来源。从已合并 #96 的 `main@3304fc5898063237de5c33d4d745bd0cb09ad26f` 接续；生产实现固定于 `2852a887437292fe0f7ff2ed11cbae0c2cab9b9b`，tree 为 `ae7cd89b0e3396ba438afbb739e66b45fd78008d`。
 
 P1/Q1 与 P2 共用 physics 私有 `ScalarAssemblyPlan`、`ScalarAssemblyWorkspace` 和本地评价/统一提交。静态几何、trace、材料与 owned 约束准备一次；每步重用并清零局部贡献。全部 rank 完成本地数据评价和错误同步后才进入 PETSc，继续使用原 `LinearSystem` 对称 lifting 与常数零空间。源项/自然通量的浮点次序、非零 endpoint Dirichlet 的 alpha 映射、时间接受/重试、各自签名和输出保持。
 

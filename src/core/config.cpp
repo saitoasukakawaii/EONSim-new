@@ -560,7 +560,7 @@ Config read_config(const std::filesystem::path& path)
             throw std::runtime_error("Invalid FSI parameters");
     }
     if(const auto f=root["scalar2d"]) {
-        keys(f,{"degree","mode","diffusivity","capacity","dt","steps","manufactured","manufactured_rate","source","initial","boundaries","regions"},"scalar2d");
+        keys(f,{"degree","mode","diffusivity","capacity","dt","steps","manufactured","manufactured_rate","source","initial","boundaries","regions","capacity_regions"},"scalar2d");
         auto& c=config.scalar2d;
         if(f["degree"])c.degree=f["degree"].as<int>();
         if(c.degree!=1&&c.degree!=2)throw std::runtime_error("scalar2d.degree must be 1 or 2");
@@ -578,7 +578,7 @@ Config read_config(const std::filesystem::path& path)
         if(!c.manufactured.empty()&&c.manufactured!="affine"&&c.manufactured!="quadratic"&&c.manufactured!="sine")throw std::runtime_error("Unknown scalar2d manufactured solution");
         if(f["manufactured_rate"])c.manufactured_rate=f["manufactured_rate"].as<double>();
         if(!std::isfinite(c.manufactured_rate)||(!c.transient&&c.manufactured_rate!=0))throw std::runtime_error("Invalid manufactured time rate");
-        if(!c.manufactured.empty()&&(f["source"]||f["initial"]||f["regions"]))throw std::runtime_error("Manufactured scalar2d selects its own forcing/initial state and uniform material");
+        if(!c.manufactured.empty()&&(f["source"]||f["initial"]||f["regions"]))throw std::runtime_error("Manufactured scalar2d selects its own forcing/initial state and uniform diffusivity");
         if(f["source"])c.source=scalar_function(f["source"],"scalar2d.source");
         if(f["initial"])c.initial=scalar_function(f["initial"],"scalar2d.initial");
         if(f["regions"]) {
@@ -587,6 +587,16 @@ Config read_config(const std::filesystem::path& path)
                 const auto name=entry.first.as<std::string>();
                 const auto material=scalar_diffusivity(entry.second,"scalar2d.regions."+name);
                 if(!c.regions.emplace(name,material).second)throw std::runtime_error("Invalid scalar2d material region");
+            }
+        }
+        if(const auto capacities=f["capacity_regions"]) {
+            if(!capacities.IsMap())throw std::runtime_error("scalar2d.capacity_regions must map tags/names to positive capacity");
+            for(const auto& entry:capacities) {
+                const auto name=entry.first.as<std::string>();
+                if(!entry.second.IsScalar())throw std::runtime_error("scalar2d.capacity_regions values must be positive finite numbers");
+                const double capacity=entry.second.as<double>();
+                if(!(capacity>0)||!std::isfinite(capacity))throw std::runtime_error("scalar2d.capacity_regions values must be positive finite numbers");
+                if(!c.capacity_regions.emplace(name,capacity).second)throw std::runtime_error("Duplicate scalar2d capacity region");
             }
         }
         if(!f["boundaries"].IsSequence()||f["boundaries"].size()==0)throw std::runtime_error("scalar2d.boundaries must be nonempty");
