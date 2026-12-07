@@ -1,0 +1,793 @@
+{
+  "task": "FEM-GEN-10",
+  "title": "Explicit cubic scalar input data in existing two-dimensional spaces",
+  "task_date": "2026-12-07",
+  "status": "local_targeted_and_final_source_CI_passed; final_documentation_head_checks_and_merge_follow_PR_105",
+  "source": {
+    "baseline_main": "a53ecaea29a6812231101e552d14235c2f1d737f",
+    "production_commit": "6ba2d85c4ae385d8abeab9338df99f6dffe27240",
+    "original_local_production_commit": "02edd85d9bccaa1c9c64050974e177bbde92f1fe",
+    "both_production_trees": "74f9a58ea6cfb48e7308b8d3f4acbbc71a8d0edc",
+    "final_source_and_tests_head": "df3edcaaabc1b855ac7c7608d4c3ec0be725b811",
+    "final_source_tree": "a7fb017cc6436808cdff011040223a2c978b0ab0",
+    "candidate_binary": "/workspace/scratch/8ef7e52acc1f/EONSim-new/build/release/eonsim",
+    "candidate_binary_sha256": "65ee3848297ae640f86a393f7039059e85d74f2524d4c26ada496a1001bef725",
+    "baseline_binary": "/workspace/scratch/8ef7e52acc1f/EONSim-gen09/build/release/eonsim",
+    "baseline_binary_sha256": "4e2c56edb1dd3d070070ba04788a0eaf02bb55fc6ab156d1a5d0d83d7a05f722",
+    "production_code_unchanged_across_fixture_repairs": true,
+    "file_fingerprints": [
+      {
+        "path": "include/eonsim/config.hpp",
+        "sha256": "d715c96cd74ee87378c37b0780bd5cde5dfde679f381a764f719092494e9ae24",
+        "matches_final_source_head": true
+      },
+      {
+        "path": "src/core/config.cpp",
+        "sha256": "4332e018e0edaa4d8922479c2d71a0ff18dd43aa4c2befeb4d4fb9766fe5cef4",
+        "matches_final_source_head": true
+      },
+      {
+        "path": "src/physics/scalar2d.cpp",
+        "sha256": "a236745754385661b5230d7e1e6202f171393725698e4535606838e0c33dbe68",
+        "matches_final_source_head": true
+      },
+      {
+        "path": "src/physics/scalar_p2.cpp",
+        "sha256": "01f06e39ec9f0f2f46a6abc6bd515d96629f4cb3a6ee62599999b7e879f2fe59",
+        "matches_final_source_head": true
+      },
+      {
+        "path": "tests/verify_scalar_cubic_data.py",
+        "sha256": "ab986b6af4591af5772f05a45321f5bf81152b1dad2f07760479d8d4f56e26cf",
+        "matches_final_source_head": true
+      },
+      {
+        "path": "tests/verify_scalar_cubic_data_restart.py",
+        "sha256": "e8eb73ee89cdc82073366d63a07f814032eda2fa50b7eb566c150571f2ce493b",
+        "matches_final_source_head": true
+      },
+      {
+        "path": "tests/test_scalar_cubic_data_reference.py",
+        "sha256": "757529690e291cc48f572121a030015ed7d8ffe530d1300dbd5e5fc653efcca3",
+        "matches_final_source_head": true
+      },
+      {
+        "path": "cases/scalar2d/cubic_data.yaml",
+        "sha256": "b39ac27725ffc52f6c0f0062de05c6ba0cb3b81b316e0e8ae9007de5164520b5",
+        "matches_final_source_head": true
+      },
+      {
+        "path": "cmake/EONSimTests.cmake",
+        "sha256": "fb3ff19b955fa640770237903751d29a8c4d467bce49e649b34fc4bd8ebb991e",
+        "matches_final_source_head": true
+      },
+      {
+        "path": "scripts/cloud/selection.json",
+        "sha256": "f18512e12a71f53bc8be73d1bc2f0b7b1aaf2716cff2be7a3ca74db9e1c85f2a",
+        "matches_final_source_head": true
+      },
+      {
+        "revision_role": "initial_test_scripts",
+        "commit": "88b61aa024e1da512acf5ebf966f3b1982f25fd5",
+        "files": [
+          {
+            "path": "tests/verify_scalar_cubic_data.py",
+            "sha256": "896815f8e87151b582cd46e1f64f9f334ab69244c3c6015c7d1f86ab57236aa4"
+          },
+          {
+            "path": "tests/verify_scalar_cubic_data_restart.py",
+            "sha256": "2c2e61e4057a94cc0203ab19f8bd55510310dc024609d1ced43912369287fa33"
+          },
+          {
+            "path": "tests/test_scalar_cubic_data_reference.py",
+            "sha256": "757529690e291cc48f572121a030015ed7d8ffe530d1300dbd5e5fc653efcca3"
+          }
+        ]
+      },
+      {
+        "revision_role": "first_fixture_fix",
+        "commit": "5c61c2ba043cbc247bf82b0ac15a8db79a16e03f",
+        "files": [
+          {
+            "path": "tests/verify_scalar_cubic_data.py",
+            "sha256": "896815f8e87151b582cd46e1f64f9f334ab69244c3c6015c7d1f86ab57236aa4"
+          },
+          {
+            "path": "tests/verify_scalar_cubic_data_restart.py",
+            "sha256": "9671af5e50c8469c98798912e90fa90d8a7d8874d92039f7376a8877c918a593"
+          },
+          {
+            "path": "tests/test_scalar_cubic_data_reference.py",
+            "sha256": "757529690e291cc48f572121a030015ed7d8ffe530d1300dbd5e5fc653efcca3"
+          }
+        ]
+      },
+      {
+        "revision_role": "final_isolation_fix",
+        "commit": "df3edcaaabc1b855ac7c7608d4c3ec0be725b811",
+        "files": [
+          {
+            "path": "tests/verify_scalar_cubic_data.py",
+            "sha256": "ab986b6af4591af5772f05a45321f5bf81152b1dad2f07760479d8d4f56e26cf"
+          },
+          {
+            "path": "tests/verify_scalar_cubic_data_restart.py",
+            "sha256": "e8eb73ee89cdc82073366d63a07f814032eda2fa50b7eb566c150571f2ce493b"
+          },
+          {
+            "path": "tests/test_scalar_cubic_data_reference.py",
+            "sha256": "757529690e291cc48f572121a030015ed7d8ffe530d1300dbd5e5fc653efcca3"
+          }
+        ]
+      }
+    ]
+  },
+  "environment": {
+    "configuration": "Release",
+    "cxx_flags": "-O3 -DNDEBUG",
+    "compiler": "GNU 15.3.0",
+    "generator": "Ninja",
+    "petsc": "3.23.7",
+    "mpi": "Open MPI 5.0.8",
+    "scalar": "real double",
+    "petsc_int_bits": 32,
+    "blas": "OpenBLAS / GENERIC_CBLAS",
+    "python": {
+      "activated_gates_ctest_and_ci_selection": "3.15.2 (locked runtime)",
+      "independent_reference_unittest": "PATH python from a separate unactivated shell; exact executable/version not recorded at execution"
+    },
+    "ranks_exercised": [
+      1,
+      2
+    ],
+    "threads": {
+      "OMP_NUM_THREADS": "1",
+      "OPENBLAS_NUM_THREADS": "1",
+      "MKL_NUM_THREADS": "1"
+    },
+    "activation_script": "/workspace/scratch/0d5888815205/eonsim-env.sh",
+    "root_runtime": "runtime_mpi in gen10-regression-junit.xml",
+    "note": "Single execution environment only; no multi-node, scale, speed or memory qualification."
+  },
+  "executed_build_and_regression_commands": [
+    {
+      "cwd": "/workspace/scratch/8ef7e52acc1f/EONSim-gen09",
+      "after_source": "/workspace/scratch/0d5888815205/eonsim-env.sh",
+      "argv": [
+        "cmake",
+        "-S",
+        ".",
+        "-B",
+        "build/release",
+        "-G",
+        "Ninja",
+        "-DCMAKE_BUILD_TYPE=Release",
+        "-DBUILD_TESTING=OFF",
+        "-DEONSIM_VERIFY_LOCKED_RUNTIME=ON",
+        "-DEONSIM_ENABLE_PETSC=ON",
+        "-DEONSIM_BLAS_LAPACK_PROVIDER=OPENBLAS",
+        "-DCMAKE_PREFIX_PATH=/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7"
+      ],
+      "log": "gen09-configure.log",
+      "status": "passed"
+    },
+    {
+      "cwd": "/workspace/scratch/8ef7e52acc1f/EONSim-gen09",
+      "after_source": "/workspace/scratch/0d5888815205/eonsim-env.sh",
+      "argv": [
+        "cmake",
+        "--build",
+        "build/release",
+        "--target",
+        "eonsim",
+        "--parallel",
+        "3"
+      ],
+      "log": "gen09-build.log",
+      "status": "passed"
+    },
+    {
+      "cwd": "/workspace/scratch/8ef7e52acc1f/EONSim-new",
+      "after_source": "/workspace/scratch/0d5888815205/eonsim-env.sh",
+      "argv": [
+        "cmake",
+        "-S",
+        ".",
+        "-B",
+        "build/release",
+        "-G",
+        "Ninja",
+        "-DCMAKE_BUILD_TYPE=Release",
+        "-DBUILD_TESTING=ON",
+        "-DEONSIM_VERIFY_LOCKED_RUNTIME=ON",
+        "-DEONSIM_ENABLE_PETSC=ON",
+        "-DEONSIM_BLAS_LAPACK_PROVIDER=OPENBLAS",
+        "-DCMAKE_PREFIX_PATH=/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7"
+      ],
+      "log": "gen10-configure.log",
+      "status": "passed"
+    },
+    {
+      "cwd": "/workspace/scratch/8ef7e52acc1f/EONSim-new",
+      "after_source": "/workspace/scratch/0d5888815205/eonsim-env.sh",
+      "argv": [
+        "cmake",
+        "--build",
+        "build/release",
+        "--target",
+        "eonsim",
+        "verify_runtime",
+        "--parallel",
+        "3"
+      ],
+      "log": "gen10-build.log",
+      "status": "passed"
+    },
+    {
+      "cwd": "/workspace/scratch/8ef7e52acc1f/EONSim-new",
+      "after_source": "/workspace/scratch/0d5888815205/eonsim-env.sh",
+      "argv": [
+        "ctest",
+        "--test-dir",
+        "build/release",
+        "-N",
+        "-R",
+        "^(runtime_mpi|scalar_assembly)$"
+      ],
+      "status": "inventory_read_only"
+    },
+    {
+      "cwd": "/workspace/scratch/8ef7e52acc1f/EONSim-new",
+      "after_source": "/workspace/scratch/0d5888815205/eonsim-env.sh",
+      "argv": [
+        "ctest",
+        "--test-dir",
+        "build/release",
+        "-R",
+        "^(runtime_mpi|scalar_assembly)$",
+        "--output-on-failure",
+        "--output-junit",
+        "/workspace/scratch/8ef7e52acc1f/gen10-regression-junit.xml"
+      ],
+      "log": "gen10-regression-junit.xml",
+      "status": "passed",
+      "unique_tests": 2
+    },
+    {
+      "cwd": "/workspace/scratch/8ef7e52acc1f/EONSim-new",
+      "after_source": "/workspace/scratch/0d5888815205/eonsim-env.sh",
+      "argv": [
+        "python",
+        "tests/test_ci_selection.py"
+      ],
+      "log": "gen10-ci-selection.log",
+      "status": "passed",
+      "tests": 37,
+      "purpose": "Initial additive selection mapping"
+    },
+    {
+      "cwd": "/workspace/scratch/8ef7e52acc1f/EONSim-new",
+      "after_source": "/workspace/scratch/0d5888815205/eonsim-env.sh",
+      "argv": [
+        "python",
+        "tests/test_ci_selection.py"
+      ],
+      "log": "gen10-ci-selection-final.log",
+      "status": "passed",
+      "tests": 37,
+      "purpose": "Recheck after adding shared geometry/operator dependencies; same 37 tests, not 74 unique tests"
+    },
+    {
+      "cwd": "/workspace/scratch/8ef7e52acc1f/EONSim-new",
+      "after_source": null,
+      "argv": [
+        "python",
+        "tests/test_scalar_cubic_data_reference.py"
+      ],
+      "status": "passed",
+      "tests_per_execution": 4,
+      "executions": 2,
+      "unique_tests": 4,
+      "output_record": "Tool stdout observed by verification worker: 4 tests, OK on each execution; no separate log file was saved."
+    }
+  ],
+  "outer_gate_execution": {
+    "cwd": "/workspace/scratch/8ef7e52acc1f/EONSim-new",
+    "after_source": "/workspace/scratch/0d5888815205/eonsim-env.sh",
+    "all_application_argv_and_exit_checks": "Preserved verbatim in the six raw evidence JSON archives. Expected nonzero exits are rejection checks, not unexpected solver failures.",
+    "inline_supplements": [
+      {
+        "recorded_body": "run_zero_tail_supplement.py",
+        "actual_execution_form": "PYTHONPATH=tests python - <<'PY'\n<body>\nPY",
+        "pathname_itself_was_executed": false,
+        "reproduction_command": "PYTHONPATH=tests python docs/research/data/fem-gen-10/run_zero_tail_supplement.py"
+      },
+      {
+        "recorded_body": "run_isolated_identity_supplement.py",
+        "actual_execution_form": "PYTHONPATH=tests python - <<'PY'\n<body>\nPY",
+        "pathname_itself_was_executed": false,
+        "reproduction_command": "PYTHONPATH=tests python docs/research/data/fem-gen-10/run_isolated_identity_supplement.py"
+      },
+      {
+        "recorded_body": "run_example_check.py",
+        "actual_execution_form": "PYTHONPATH=tests python - <<'PY'\n<body>\nPY",
+        "pathname_itself_was_executed": false,
+        "reproduction_command": "PYTHONPATH=tests python docs/research/data/fem-gen-10/run_example_check.py"
+      }
+    ],
+    "main_gates": [
+      {
+        "argv": [
+          "python",
+          "tests/verify_scalar_cubic_data.py",
+          "--executable",
+          "/workspace/scratch/8ef7e52acc1f/EONSim-new/build/release/eonsim",
+          "--mpiexec",
+          "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/bin/mpiexec",
+          "--work",
+          "build/fem-gen-10/cubic-data"
+        ],
+        "status": "passed",
+        "outer_stdout": "Tool-captured output; no separate outer log file. Application logs and exit-code checks are preserved in the corresponding evidence archive."
+      },
+      {
+        "argv": [
+          "python",
+          "tests/verify_scalar_cubic_data_restart.py",
+          "--executable",
+          "/workspace/scratch/8ef7e52acc1f/EONSim-new/build/release/eonsim",
+          "--mpiexec",
+          "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/bin/mpiexec",
+          "--work",
+          "build/fem-gen-10/cubic-data-restart"
+        ],
+        "status": "failed_python_fixture_assertion_after_95_command_checks",
+        "outer_stdout": "Tool-captured output; no separate outer log file. Application logs and exit-code checks are preserved in the corresponding evidence archive."
+      },
+      {
+        "argv": [
+          "python",
+          "tests/verify_scalar_cubic_data_restart.py",
+          "--executable",
+          "/workspace/scratch/8ef7e52acc1f/EONSim-new/build/release/eonsim",
+          "--mpiexec",
+          "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/bin/mpiexec",
+          "--work",
+          "build/fem-gen-10/cubic-gen09-compatibility",
+          "--baseline-executable",
+          "/workspace/scratch/8ef7e52acc1f/EONSim-gen09/build/release/eonsim",
+          "--baseline-commit",
+          "a53ecaea29a6812231101e552d14235c2f1d737f"
+        ],
+        "status": "passed",
+        "outer_stdout": "Tool-captured output; no separate outer log file. Application logs and exit-code checks are preserved in the corresponding evidence archive."
+      }
+    ]
+  },
+  "local_numerical_gate": {
+    "status": "passed",
+    "cases": 7,
+    "application_commands": 14,
+    "transient_cases": 6,
+    "accepted_steps_per_transient_case": 4,
+    "trajectory_field_and_rate_scalar_pairs": 480,
+    "trajectory_max_abs": 1.976062646846799e-09,
+    "per_space_tolerance": {
+      "P1_Q1": 2e-09,
+      "P2": 2e-08
+    },
+    "diagnostic_scalar_pairs": 88,
+    "diagnostic_max_abs": 6.483702463810914e-13,
+    "diagnostic_tolerance": 2e-09,
+    "mpi_scalar_pairs": 36,
+    "mpi_max_abs": 8.881784197001252e-16,
+    "minimum_all_cubic_terms_removed_reference_sensitivity": 0.2937656893708378,
+    "exact_patch": {
+      "case": "p2-quadratic-explicit-cubic-patch",
+      "ranks": 2,
+      "manufactured": false,
+      "comparison": {
+        "max_abs": 4.440892098500626e-15,
+        "scalar_pairs": 25,
+        "tolerance": 2e-08
+      },
+      "independent_dense_comparison": {
+        "max_abs": 6.217248937900877e-15,
+        "scalar_pairs": 25,
+        "tolerance": 2e-08
+      },
+      "independent_norms": {
+        "l2_error": 1.6238910739425194e-15,
+        "h1_error": 8.661946687805205e-15,
+        "area": 1.0000000000000002,
+        "integral": 3.749999999999999
+      },
+      "integral": 3.7499999999999973,
+      "expected_integral": 3.75
+    },
+    "oracle": "Independent GL5 volume/edge assembly, dense endpoint-form BE/variable-step BDF2/generalized-alpha; explicit continuous quadratic patch is independently checked with exact polynomial identities.",
+    "coverage_limit": "Collective removal of cubic terms is explicitly sensitivity-tested. Individual data entries are present and checked against the independent trajectory, but no per-entry numerical ablation was executed."
+  },
+  "local_restart_checks": {
+    "stages": [
+      {
+        "label": "cubic-data-restart",
+        "status": "failed",
+        "result_records": 82,
+        "application_commands": 95,
+        "positive_trajectory_records": 2,
+        "successful_restore_operations": 4,
+        "expected_rejection_records": 80,
+        "command_checks_passed": 95
+      },
+      {
+        "label": "cubic-zero-tail",
+        "status": "passed",
+        "result_records": 22,
+        "application_commands": 52,
+        "positive_trajectory_records": 10,
+        "successful_restore_operations": 10,
+        "expected_rejection_records": 12,
+        "command_checks_passed": 52
+      },
+      {
+        "label": "cubic-identity-isolated",
+        "status": "passed",
+        "result_records": 16,
+        "application_commands": 16,
+        "positive_trajectory_records": 0,
+        "successful_restore_operations": 0,
+        "expected_rejection_records": 16,
+        "command_checks_passed": 16
+      }
+    ],
+    "raw_combined_result_records": 120,
+    "raw_combined_application_commands": 163,
+    "positive_trajectory_records": 12,
+    "successful_restore_operations": 14,
+    "actual_expected_rejection_records": 108,
+    "all_successful_restore_comparisons_max_abs": 0.0,
+    "initial_and_left_joint_mutations_retained_as_extra_checks": 16,
+    "isolated_mutation_supplement_records": 16,
+    "unique_intended_rejection_targets_qualified": 92,
+    "effective_target_result_records": 104,
+    "effective_target_record_definition": "12 positive trajectory records (containing 14 actual restores) plus 92 intended rejection targets. The 16 repaired isolated probes replace, rather than double-count, the original 16 joint initial/left mutation probes.",
+    "final_gate_expected_application_commands": 146,
+    "final_gate_expected_commands_are_not_reported_as_a_local_execution": true,
+    "complete_corrected_gate_local_run": "not_run; completed by first run plus targeted supplements; future source CI must execute the final script",
+    "old_domain_coverage": "Ten same-binary zero-tail trajectories cover each of the eight legacy domains at least once, alternating Q1/P2; uniform and affine-Robin additionally cover the other driver. This is not all sixteen domain/driver combinations.",
+    "publication_safety": "Expected rejection paths preserve original accepted output, checkpoint and partition. Rank-local polynomial overflow explicitly identifies rank 1 and synchronizes both ranks."
+  },
+  "local_cross_version": {
+    "status": "passed",
+    "cases": 2,
+    "bidirectional_restores": 4,
+    "representatives": [
+      "Q1 generalized-alpha / affine-Robin domain",
+      "P2 variable-step BDF2 / uniform domain"
+    ],
+    "accepted_snapshot_scalar_pairs": 430,
+    "additional_final_field_scalar_pairs": 172,
+    "final_fields_repeat_endpoint_data": true,
+    "history_scalar_pairs": 230,
+    "checkpoint_dataset_pairs": 20,
+    "checkpoint_dataset_scalar_pairs": 132,
+    "all_comparison_max_abs": 0.0,
+    "checkpoint_schema_manifest_integer_metadata_equal": true,
+    "original_checkpoint_output_partition_unchanged": true,
+    "scope": "Same rank count and same fixed partition; six-term GEN09 inputs versus equivalent ten-term zero-tail GEN10 inputs. No cross-partition or full legacy-domain cross-version claim.",
+    "recorded_commands": 22,
+    "solver_prepare_or_solve_commands": 14,
+    "h5dump_commands": 8
+  },
+  "local_example": {
+    "case": "real-cubic-data-yaml",
+    "ranks": 2,
+    "cells": 24,
+    "triangles": 16,
+    "quadrilaterals": 8,
+    "vertices": 25,
+    "input_sha256": "b39ac27725ffc52f6c0f0062de05c6ba0cb3b81b316e0e8ae9007de5164520b5",
+    "mesh_sha256": "c5db664894c85b374e42ac4995568d68ca41311e5eeb37fb97fc795a02226309",
+    "independent_dense_comparison": {
+      "max_abs": 7.210676500335467e-12,
+      "scalar_pairs": 25,
+      "tolerance": 2e-09
+    },
+    "integral": 3.777846512838877,
+    "continuum_integral": 3.75,
+    "integral_discretization_difference": 0.027846512838876958,
+    "boundary_integrals": {
+      "natural_load": 56.18750000000001,
+      "robin_exchange": 16.705379621572643
+    },
+    "output_hashes": {
+      "cubic_data_rank0_boundary.vtu": "655acce82ddf03b91634eff282771dcf02abda562d4b0eea81bf2c15b9ffb525",
+      "cubic_data_rank1.vtu": "d1b7ca7cdd12fa591291b86153ab33e65fc249dbd10821a12bb61b46bbac944f",
+      "cubic_data_rank0.vtu": "52d3bbdd400e70a637e5e37b8c792ef31fb75c3b737e7f7ec67412554bb342c9",
+      "cubic_data_rank1_boundary.vtu": "00c21e0df670ac59acacecd505f71440fd5572181322f94d051397ffe593d646"
+    }
+  },
+  "regression_and_inventory": {
+    "ctest_unique_passed": 2,
+    "ctest_names": [
+      "runtime_mpi",
+      "scalar_assembly"
+    ],
+    "scalar_assembly_subcases": 12,
+    "scalar_assembly_application_commands": 15,
+    "ci_selection_python_unique_passed": 37,
+    "ci_selection_python_executions": 2,
+    "reference_python_status": "passed",
+    "catalog_and_registered_tests": 154,
+    "baseline_catalog_entries_retained": 152,
+    "baseline_selection_rules_retained": 170,
+    "current_selection_rules": 174,
+    "selection_changes_additive_only": true,
+    "scope": "Incremental checks only. Registry inventory is not the number of tests executed. Selection-unit-test mock receipt messages are not remote CI evidence.",
+    "reference_python_unique_passed": 4,
+    "python_unique_total": 41,
+    "reference_python_executions": 2
+  },
+  "failures_and_repairs": [
+    {
+      "kind": "test_fixture_failure",
+      "source": "local-restart-initial.json",
+      "original_status": "failed",
+      "error": "Historical input must contain six terms",
+      "completed_before_failure": {
+        "records": 82,
+        "commands": 95
+      },
+      "root_cause": "A historical fixture aliases the same function dictionary in multiple data slots. zero-tail conversion appended in place twice, so its next visit observed ten rather than six terms. The first zero-tail preparation command had succeeded before the Python assertion.",
+      "repair": "Create an independent function dictionary at each data location before appending four zeros; validate each high-order activation changes only one slot.",
+      "new_execution": "local-zero-tail-supplement.json: 22 records / 52 commands",
+      "production_solver_fault": false,
+      "initial_failed_status_preserved": true
+    },
+    {
+      "kind": "coverage_aliasing_discovered_after_passing_checks",
+      "source": "local-restart-initial.json",
+      "affected_records": 16,
+      "root_cause": "Initial and left Dirichlet data shared PROFILE. Deep-copying the configuration preserved this alias, so in-place coefficient mutations changed both slots. Those original rejection checks passed but did not qualify isolated slot identity.",
+      "repair": "Copy PROFILE independently for the fixture and replace the selected coefficient list before each mutation.",
+      "new_execution": "local-isolated-identity-supplement.json: 16 isolated rejections / 16 commands, using already accepted original checkpoints",
+      "qualification": "Original joint probes remain archived as joint-mutation coverage; only the supplemented probes qualify independent initial/left slot changes.",
+      "production_solver_fault": false
+    }
+  ],
+  "archives": [
+    {
+      "label": "cubic-data",
+      "file": "local-numerics.json",
+      "original_path": "/workspace/scratch/8ef7e52acc1f/EONSim-new/build/fem-gen-10/cubic-data/evidence.json",
+      "original_bytes": 19849,
+      "original_sha256": "808c95ea48dd0e0a684cbf56dc8e58c1f65edf8780c112253c77145dbf360723",
+      "archive_bytes": 14376,
+      "archive_sha256": "9e1702f16ebe1cdd5877be9c3690b6877c22b9dd4c137cb62fa6e1dcc906a3b6",
+      "original_status": "passed",
+      "results": 7,
+      "commands": 14
+    },
+    {
+      "label": "cubic-data-restart",
+      "file": "local-restart-initial.json",
+      "original_path": "/workspace/scratch/8ef7e52acc1f/EONSim-new/build/fem-gen-10/cubic-data-restart/evidence.json",
+      "original_bytes": 116687,
+      "original_sha256": "3b3b4b3cd1fd9ff0be6a251fc40e468b69276f15eb5b913e479825f737f580b5",
+      "archive_bytes": 96772,
+      "archive_sha256": "20833b509872ba22dc9493ac7209a288499a539e46c126fd914f7bf3f2403e1b",
+      "original_status": "failed",
+      "results": 82,
+      "commands": 95
+    },
+    {
+      "label": "cubic-zero-tail",
+      "file": "local-zero-tail-supplement.json",
+      "original_path": "/workspace/scratch/8ef7e52acc1f/EONSim-new/build/fem-gen-10/cubic-zero-tail/evidence.json",
+      "original_bytes": 59213,
+      "original_sha256": "cc1f058415f18f303a0c63e5f25c0736fdb598671d6daf19c20d3b8f05610590",
+      "archive_bytes": 46323,
+      "archive_sha256": "0a9dbd2de266a246d705fa2ecb4e316cb7e16873fabc428a3463e17811d3992a",
+      "original_status": "passed",
+      "results": 22,
+      "commands": 52
+    },
+    {
+      "label": "cubic-identity-isolated",
+      "file": "local-isolated-identity-supplement.json",
+      "original_path": "/workspace/scratch/8ef7e52acc1f/EONSim-new/build/fem-gen-10/cubic-identity-isolated/evidence.json",
+      "original_bytes": 21093,
+      "original_sha256": "4e8fbf30719c91063034e2a6ab1202d70436154bfe96bf7169974d9ea2fbfc98",
+      "archive_bytes": 17813,
+      "archive_sha256": "0d101d4e5e9a256f8b5d275fb71b89e386fbbdeddb1028f33b7f35d38975556c",
+      "original_status": "passed",
+      "results": 16,
+      "commands": 16
+    },
+    {
+      "label": "cubic-gen09-compatibility",
+      "file": "local-gen09-cross-version.json",
+      "original_path": "/workspace/scratch/8ef7e52acc1f/EONSim-new/build/fem-gen-10/cubic-gen09-compatibility/evidence.json",
+      "original_bytes": 58487,
+      "original_sha256": "5307b155f965615be5243baaf4dac37e991246d10aa33a35a37523bc53468c05",
+      "archive_bytes": 32718,
+      "archive_sha256": "085a8b730db2134c592cebf759ef512682f62f5c12ac01d9cf9f380d4fa51e43",
+      "original_status": "passed",
+      "results": 2,
+      "commands": 22
+    },
+    {
+      "label": "cubic-example",
+      "file": "local-example.json",
+      "original_path": "/workspace/scratch/8ef7e52acc1f/EONSim-new/build/fem-gen-10/cubic-example/evidence.json",
+      "original_bytes": 2650,
+      "original_sha256": "5adc8b6c101cb3e7a59457485f657e7de6ba7fd5d17d83f49dea91c89b585f3f",
+      "archive_bytes": 2183,
+      "archive_sha256": "8e31463fdb6681df619c2831ae7cdb87470d8b1f6ab82c940cd9317d70ace990",
+      "original_status": "passed",
+      "results": 1,
+      "commands": 2
+    }
+  ],
+  "log_archives": [
+    {
+      "file": "gen09-configure.log",
+      "original_path": "/workspace/scratch/8ef7e52acc1f/gen09-configure.log",
+      "bytes": 1709,
+      "sha256": "1ca03695e8a083bba3af5a1231da1db05c95510706566555c49b6165f36281b6"
+    },
+    {
+      "file": "gen09-build.log",
+      "original_path": "/workspace/scratch/8ef7e52acc1f/gen09-build.log",
+      "bytes": 30217,
+      "sha256": "0bc949654ce1eda42fd4d765b29036364c08f46dc3e3c4487dce8498f684b05c"
+    },
+    {
+      "file": "gen10-configure.log",
+      "original_path": "/workspace/scratch/8ef7e52acc1f/gen10-configure.log",
+      "bytes": 1852,
+      "sha256": "3f2a7c6a1f6aeaa5268b67a02c3847316516d3c37622831493ec53bf2759c752"
+    },
+    {
+      "file": "gen10-build.log",
+      "original_path": "/workspace/scratch/8ef7e52acc1f/gen10-build.log",
+      "bytes": 30282,
+      "sha256": "aaa00307d905cfeffbedb442f9ba7e8e7b6344d3e1160547758b7b79e97662d4"
+    },
+    {
+      "file": "gen10-ci-selection.log",
+      "original_path": "/workspace/scratch/8ef7e52acc1f/gen10-ci-selection.log",
+      "bytes": 183,
+      "sha256": "e28ebe42831811c964a1e95070233ad5640f30ca5b02af148ec55366be6d7afa"
+    },
+    {
+      "file": "gen10-ci-selection-final.log",
+      "original_path": "/workspace/scratch/8ef7e52acc1f/gen10-ci-selection-final.log",
+      "bytes": 183,
+      "sha256": "d85135c2ecd5773dce93bfb6c89bede7cb2ccfacfe941ece1f19fb44ab10431d"
+    },
+    {
+      "file": "gen10-regression-junit.xml",
+      "original_path": "/workspace/scratch/8ef7e52acc1f/gen10-regression-junit.xml",
+      "bytes": 1128,
+      "sha256": "787a95dd3b48877b1aecebfaa442da45ecb09d5cb9419e2614d88f597c6144a2"
+    }
+  ],
+  "file_manifest": {
+    "file": "local-log-input-sha256.jsonl",
+    "sha256": "d0abd4143f542db1c140ceae1dc9c0cbd4e6bd00e694c5f3ccea743038767e40",
+    "records": 616,
+    "coverage": "Executed command logs, referenced case/mesh/partition/checkpoint inputs, recorded inline bodies, environment/cache and regression/build logs. Original absolute paths are provenance; file contents are fingerprinted after execution without rerunning commands."
+  },
+  "scope_limits": [
+    "Existing Tri3/P1, Quad4/Q1, conforming mixed P1/Q1 and straight Tri3/P2 only.",
+    "Ten polynomial coefficients extend explicit data, not the finite-element approximation order.",
+    "Static affine K/c/r/Robin laws and existing exponential time factor only; no generic expressions, time-dependent coefficients, nonlinear material histories, curved geometry or new topology.",
+    "Same fixed-partition restart semantics and old datasets; no cross-partition restart claim.",
+    "No convergence-order, performance, GPU, multi-node or full-suite qualification.",
+    "Debug and PETSc 3.19.6 were not run.",
+    "All local gate results retain their original source and status; the repaired final restart script was not rerun as a complete local gate."
+  ],
+  "remote_ci": {
+    "status": "passed",
+    "run_id": 47782258534,
+    "run_url": "https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47782258534",
+    "final_source_head": "df3edcaaabc1b855ac7c7608d4c3ec0be725b811",
+    "checkout": "aaa4288812783feb334baf3874a7b991353f0dbb",
+    "tree": "a7fb017cc6436808cdff011040223a2c978b0ab0",
+    "baseline": "a53ecaea29a6812231101e552d14235c2f1d737f",
+    "overall_conclusion": "success",
+    "required_core_jobs": [
+      "Select affected checks",
+      "PETSc 3.23.7 / release",
+      "Record incremental evidence"
+    ],
+    "release_counts": {
+      "passed": 104,
+      "failed": 0,
+      "skipped": 0,
+      "reused": 0
+    },
+    "timeout": 0,
+    "python_checks": {
+      "modules": [
+        "tests/test_ci_selection.py",
+        "tests/test_cloud_evidence.py",
+        "tests/test_lame_wall.py",
+        "tests/test_rigid_tube.py",
+        "tests/test_scalar_cubic_data_reference.py",
+        "tests/test_womersley.py"
+      ],
+      "per_module_counts": [
+        37,
+        6,
+        6,
+        3,
+        4,
+        13
+      ],
+      "total": 69,
+      "successful_modules": 6,
+      "log_sha256": "14e30bb284bb05215db4351bb9ee85bb0d1ed14bb2583deaf7534ae901a3a8c7"
+    },
+    "six_way_name_sets_identical": true,
+    "all_receipt_origins_this_run": true,
+    "gates": {
+      "scalar_cubic_data": {
+        "status": "passed",
+        "checks": "cubic-data",
+        "cases": 7,
+        "commands": 14,
+        "evidence": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/scalar_cubic_data/evidence.json",
+        "seconds": 1.67371,
+        "command": "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/python3.15 \"/home/runner/work/EONSim-new/EONSim-new/tests/verify_scalar_cubic_data.py\" \"--executable\" \"/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/eonsim\" \"--mpiexec\" \"/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/mpiexec\" \"--work\" \"/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/scalar_cubic_data\""
+      },
+      "scalar_cubic_data_restart": {
+        "status": "passed",
+        "checks": "cubic-data-restart",
+        "cases": 104,
+        "commands": 146,
+        "evidence": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/scalar_cubic_data_restart/evidence.json",
+        "seconds": 22.3365,
+        "command": "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/python3.15 \"/home/runner/work/EONSim-new/EONSim-new/tests/verify_scalar_cubic_data_restart.py\" \"--executable\" \"/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/eonsim\" \"--mpiexec\" \"/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/mpiexec\" \"--work\" \"/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/scalar_cubic_data_restart\""
+      }
+    },
+    "verified_locked_packages": 101,
+    "lock_sha256": "4b83ceb31a805aab979b5f14fd6cb22ccf777659767f27b44c08ed73ac186892",
+    "raw_evidence_directory": "ci-source/",
+    "audit": "ci-source/audit-summary.json",
+    "artifact_zip_metadata_verified": true,
+    "superseded_run": {
+      "run_id": 47781873001,
+      "head": "5c61c2ba043cbc247bf82b0ac15a8db79a16e03f",
+      "overall_conclusion": "cancelled",
+      "release_job_conclusion": "success",
+      "release_passed": 104,
+      "python_passed": 69,
+      "not_reused_by_final_source": true,
+      "evidence": "ci-initial-status.json"
+    },
+    "source_website": {
+      "run_id": 47782258553,
+      "status": "success",
+      "actual_build": "skipped by changed-path selection"
+    },
+    "final_documentation_head": "To be checked after this source-evidence documentation commit: four required checks, unchanged numerical-origin reuse, full website build and draft/template isolation. Exact final-head and locked-SHA merge facts are recorded on PR #105."
+  },
+  "local_document_review": {
+    "markdown_files_reviewed": 7,
+    "new_local_links_verified_on_disk": 18,
+    "new_local_anchors_verified": 4,
+    "format_and_diff_check": "passed",
+    "source_only_checker": {
+      "command": "\"$CODEX_PRIMARY_RUNTIME_NODE\" website/scripts/check-content.mjs --source-only",
+      "status": "failed_due_to_existing_sparse_checkout",
+      "missing_reference_occurrences": 169,
+      "unique_historical_targets": 79,
+      "all_targets_exist_in_HEAD_tree": true,
+      "scope": "Existing docs/research/data targets excluded by sparse checkout; no missing new link and no checker relaxation."
+    },
+    "production_build_and_draft_isolation": "Not run locally; final documentation-head CI with complete checkout and PR #105 record the outcome."
+  }
+}
