@@ -3,7 +3,8 @@
 本增量提供平面 Tri3/P1、Quad4/Q1 及共边相容混合网格上的 Poisson 与瞬态扩散，
 FEM-GEN-05 增加可选的静态非负反应项，FEM-GEN-06 接入静态仿射容量，
 FEM-GEN-07 将反应系数扩展为静态仿射函数，FEM-GEN-08 将扩散张量扩展为
-静态物理 XY 仿射函数，FEM-GEN-09 为 Robin 系数增加同类空间定律；验收状态见对应小节。
+静态物理 XY 仿射函数，FEM-GEN-09 为 Robin 系数增加同类空间定律，FEM-GEN-10
+将显式源项、初值与边界值扩展到三次多项式；验收状态见对应小节。
 它不是二维流体、曲面 PDE、非匹配接口或三维混合体网格支持。本二维标量路径的阶段验收最多 4 MPI rank；P2 支持限于下述直边三角形，不代表三维高阶或多节点资格认证。
 
 ## 共用空间与局部算子（FEM-GEN-01）
@@ -185,7 +186,8 @@ checkpoint dataset、P2 整数空间身份、同分区恢复和 accepted/trial �
 若同时启用下文的反应签名域，则在完整 K/c 身份之后继续记录反应配置；
 FEM-GEN-06 的非零容量梯度使用优先级更高的完整仿射容量域；FEM-GEN-07
 的非零反应梯度再优先于该域，GEN08 的非零扩散梯度优先于上述材料域，
-GEN09 的非零 Robin 梯度使用最高优先级域；具体参数内容见各节。
+GEN09 的非零 Robin 梯度优先于上述材料域；GEN10 的非零三次输入再优先于这些域，
+具体参数内容见各节。
 
 ### 可运行的分层容量示例
 
@@ -798,8 +800,9 @@ b_{R,i}=\int_{\Gamma_R}gN_i\,ds.
 `g=n·K·grad(u)+alpha*u`，不会再次乘 K 或 alpha。内置制造解在原 stage 时刻
 使用相同边点 K/alpha 计算 g；P1/Q1 的单位法向量算术和 P2 的边向量算术保留。
 上面的 value 对应 `K=[[3,1],[1,2]]`、`u=1+x+2*y`，此时右边外向 conormal 为 5。
-显式 value 仍限于现有二次 polynomial/rate 格式；仿射 alpha 与二次 u 的乘积
-可能为三次，GEN09 没有为此扩展输入多项式次数。
+GEN09 交付时显式 value 限于二次 polynomial/rate 格式；仿射 alpha 与二次 u 的乘积
+可能为三次。该输入缺口由下文 [FEM-GEN-10](#三次显式输入函数fem-gen-10) 补齐，
+不改变 GEN09 的 Robin 系数、场空间或历史验收范围。
 
 体 PDE 不变，不增加 `grad(alpha)`、Robin 历史载荷或新的时间状态。Robin
 矩阵作用于当前求解的 stage 未知量，历史载荷仍只由容量质量矩阵产生。
@@ -814,7 +817,7 @@ checkpoint dataset 沿用。P1/Q1 的已有 `stage_flux_balance` 仍使用场梯
 
 ### 完整边界身份与七类历史域
 
-任一配置 Robin 梯度非零时，最高优先级前缀为 `scalar2d-affine-robin-v1-` /
+未启用下文三次输入域且任一配置 Robin 梯度非零时，前缀为 `scalar2d-affine-robin-v1-` /
 `scalar-p2-affine-robin-v1-`，优先于仿射扩散及其他材料域。新域记录边界数量，
 按规范 tag 排序记录全部边界的 tag/type、alpha 截距/XY 梯度三元组以及完整
 value 多项式和 rate，非 Robin 保留零三元组。随后记录完整默认及区域材料：
@@ -822,7 +825,7 @@ K 的 K0/Gx/Gy 九系数，c/r 的截距与 XY 梯度三系数，各映射数量
 常量、未使用材料默认值和本 rank 没有的边界/区域均不省略。即使更改截距与
 法向梯度后在当前边上取值完全相同，完整 law 身份仍不同，须拒绝原 checkpoint。
 
-所有 Robin 梯度为零时保留原七类域和原参数次序：上节六类历史域，以及
+未启用三次输入域且所有 Robin 梯度为零时保留原七类域和原参数次序：上节六类历史域，以及
 `scalar2d-affine-diffusion-v1-` / `scalar-p2-affine-diffusion-v1-`。按原条件选择，
 旧边界序列不追加边界数或梯度；正标量与等价零梯度对象保持相同身份和常量算术。
 没有新增 DoF、稀疏图或恢复数据集，同 rank、同分区恢复要求不变。
@@ -876,6 +879,123 @@ mixed 网格不能用于 degree=2；P2 仍须全三角形网格及对应分区�
 范围限于现有二维空间的静态物理 XY 仿射 Robin；时变、非线性、更高次系数、
 曲边/新拓扑、新时间格式、性能与多节点资格未扩展。
 
+## 三次显式输入函数（FEM-GEN-10）
+
+`source`、`initial` 和 Dirichlet/Neumann/Robin 的 `value` 均接受有限标量，或
+`{polynomial: [...], rate: ...}`。polynomial 允许恰好 **6 项或 10 项**；rate 可省略，
+默认为 0。十项形式为
+
+\[
+f(x,y,t)=\left(c_0+c_1x+c_2y+c_3x^2+c_4xy+c_5y^2
++c_6x^3+c_7x^2y+c_8xy^2+c_9y^3\right)e^{\lambda t},
+\qquad \lambda=\texttt{rate}.
+\]
+
+| 输入位置 | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 对应单项式 | 1 | x | y | x² | xy | y² | x³ | x²y | xy² | y³ |
+
+坐标是网格物理 XY，截距相对于物理原点定义。原六项次序完全保留，等价于
+十项形式的最后四项为零。标量表示空间常量；不接受裸数组、7–9 项数组或
+超过 10 项的数组。全部系数及 rate 必须有限，未知键、重复键与缺少 polynomial
+均拒绝。载荷和初值允许正负系数，不套用 K/c/r/Robin 材料的正性约束。
+
+`exp(rate*t)` 仍乘整个空间多项式，不是加到它上面的线性时间项。瞬态源项及自然边界
+按已有 BE/BDF2/generalized-alpha 的共同 stage 时刻评价；Dirichlet 在端点评价后
+作原 stage lifting；初值在 t=0 评价。稳态源项和边界也使用 t=0。三次数据不增加
+时间状态，不改变接受/重试、历史恢复、输出或材料系数的静态性质。
+
+### 一个直接写入三次载荷的配置片段
+
+对单位方形的精确二次函数 `u=1+x²+y²`，取 `K=I`、`r=1+x+y`，稳态源项为
+`f=-4+(1+x+y)*(1+x²+y²)`。右边取 `alpha=1+x+y`，其完整自然载荷为
+`g=2+(2+y)*(2+y²)=6+2*y+2*y²+y³`。配置不依赖内置 manufactured 开关：
+
+```yaml
+scalar2d:
+  mode: poisson
+  degree: 2
+  diffusivity: 1
+  reaction: {constant: 1, gradient: [1, 1]}
+  source: {polynomial: [-3, 1, 1, 1, 0, 1, 1, 1, 1, 1]}
+  boundaries:
+    - region: left
+      type: dirichlet
+      value: {polynomial: [1, 0, 0, 0, 0, 1]}
+    - region: bottom
+      type: dirichlet
+      value: {polynomial: [1, 0, 0, 1, 0, 0]}
+    - {region: top, type: neumann, value: 2}
+    - region: right
+      type: robin
+      coefficient: {constant: 1, gradient: [1, 1]}
+      value: {polynomial: [6, 0, 2, 0, 0, 2, 0, 0, 0, 1]}
+```
+
+这是输入及方程示例，须配合具有上述边界名称的直边三角网格和既有 mesh/output
+顶层配置。三次项属于已知输入数据，`degree: 2` 仍只建立 P2 场；没有 P3 场、
+Q2 场或三次几何。P1/Q1 和相容混合网格同样可接收三次数据，但不会因此精确
+表示任意三次解。原 16 点体积分与 4 点直边积分不变；新增载荷的次数推导见
+[未发布算法说明](../../website/drafts/cubic-input-data-and-quadrature.md)。畸变 Q1
+扩散刚度仍含一般有理函数，本次没有提升其精确积分或收敛阶声明。
+
+### 求值与检查点兼容
+
+`ScalarFunction` 保留原六项 polynomial 与 rate，追加四项 cubic；两驱动共用
+其物理坐标求值。当某函数的四个三次系数全为零时，跳过全部三次运算，沿用
+原六项乘加次序。高阶 signed zero 在输入时规范化，原六项及 rate 的 signed-zero
+处理保持。有限系数在坐标或指数求值时溢出，仍由既有本地数据阶段共同报错，
+不发布失败试算的已接受状态。
+
+只要 source、initial 或任一配置边界值存在非零三次项，启用最高优先级域
+`scalar2d-cubic-data-v1-` / `scalar-p2-cubic-data-v1-`。该域记录：
+
+- 所有输入函数的十个系数及 rate，包括不进入稳态方程的初值；
+- 规范边界数量、排序 tag/type、每个 Robin 的完整截距/XY 梯度与边界函数；
+- 完整 K/c/r 默认和分区域定律、映射数量与排序区域 tag，包括未使用默认值；
+- 原时间参数、事件、步长序列、网格身份及 P2 的精确整数空间身份。
+
+新域没有以节点或边积分点的样本替代配置身份。即使两种函数在当前边上的
+取值相同，完整系数改变仍须拒绝重启。所有输入的三次项全零时，八类旧域
+继续按原条件及原参数次序选择；十项零高阶写法不会仅因输入长度改变旧身份。
+checkpoint dataset、同 rank/同分区限制和 BDF2/alpha 的历史语义保持。
+
+### 可运行示例与实际验证
+
+[cubic_data.yaml](../../cases/scalar2d/cubic_data.yaml) 复用已有混合网格，显式给出
+仿射 K/r/Robin 对应的三次体源和边界值。使用已恢复的 PETSc/MPI 环境：
+
+```sh
+mkdir -p build/scalar-cubic-data
+cp cases/scalar2d/cubic_data.yaml cases/scalar2d/layered_capacity.msh build/scalar-cubic-data/
+build/release/eonsim -case build/scalar-cubic-data/cubic_data.yaml -prepare build/scalar-cubic-data/part -parts 2
+mpiexec -n 2 build/release/eonsim -case build/scalar-cubic-data/cubic_data.yaml -partition build/scalar-cubic-data/part
+```
+
+按实际构建目录替换可执行文件。该例为 P1/Q1 混合空间，实际 16 Tri3、8 Quad4、
+25 点、MPI2；独立稠密 FE 对照最大差 `7.210676500335467e-12`。积分
+`3.777846512838877` 与连续二次解析解的 `3.75` 有空间离散差，不能称为精确 patch。
+另一个全 Tri3/P2 独立解析测试使用同类显式三次数据，节点误差
+`4.440892098500626e-15`，L2/H1 误差分别为 `1.6238910739425194e-15` /
+`8.661946687805205e-15`，积分为 `3.7499999999999973`。
+
+生产实现固定于 [6ba2d85c](https://github.com/saitoasukakawaii/EONSim-new/commit/6ba2d85c4ae385d8abeab9338df99f6dffe27240)。
+锁定 PETSc 3.23.7 Release 构建、2 项相关 CTest、37 项选测与 4 项有理参考 Python
+检查通过。新数值 gate 首次 7 场景/14 命令通过，独立 GL5/endpoint 参考检查
+BE、变步 BDF2 和 generalized-alpha；480 个瞬态场/率值最大差
+`1.976062646846799e-09`，处于该 P2 场景原有 `2e-8` 门槛内。
+
+恢复本地为原运行及两次定向补测共同覆盖，原始 120 条结果/163 条应用命令留档。
+有效目标包含 12 条正向轨迹记录（14 次恢复）与 92 个拒绝场景；八旧域各验证
+至少一个驱动，uniform 和 affine-robin 另覆盖另一驱动。两个 GEN09 代表族还完成
+4 次双向恢复，字段、历史和 checkpoint dataset 全零差。最终脚本的 [源码 run 47782258534](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47782258534)
+实际通过 104 项 Release 与 69 项 Python，数值失败/跳过/超时/历史复用均为零；
+其中恢复 gate 完整执行 104 场景/146 命令，数值 gate 执行 7 场景/14 命令。
+最终文档网站、证据复用与合并结果跟踪 [PR #105](https://github.com/saitoasukakawaii/EONSim-new/pull/105)，
+详细命令、原夹具失败与修正证据统一见
+[FEM-GEN-10 验证记录](../research/data/fem-gen-10/validation.json)。
+性能、多节点、新空间与新的收敛阶未在本增量验收。
+
 ## 运行一个混合网格算例
 
 在已恢复的 PETSc/MPI 环境中：
@@ -922,7 +1042,9 @@ value:
   rate: -1
 ```
 
-其含义为 `(c0+c1*x+c2*y+c3*x²+c4*x*y+c5*y²)*exp(rate*t)`。
+六项形式的含义为 `(c0+c1*x+c2*y+c3*x²+c4*x*y+c5*y²)*exp(rate*t)`；
+[FEM-GEN-10](#三次显式输入函数fem-gen-10) 另允许十项形式，顺次追加
+`x³、x²*y、x*y²、y³` 四个系数。六项或十项必须完整，rate 的含义保持。
 当前没有任意表达式解释器。区域系数可用 `regions: {domain: 1, '20': 2}` 指定；
 键为二维 physical name 或正整数 tag，未列出的区域采用 diffusivity。capacity 是容量默认值，
 可按上文用 `capacity_regions` 覆盖；两个映射独立。
