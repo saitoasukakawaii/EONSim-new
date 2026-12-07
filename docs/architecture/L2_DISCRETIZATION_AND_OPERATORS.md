@@ -96,7 +96,7 @@ owner 可以不同；缺失外边条件必须先在几何阶段共同报告，�
 相交条件按原标签次序合并，冲突门槛仍为 `1e-12*max(1,abs(g),abs(next))`。
 约束只作用于 owned 行；对称行列消元及非零 lifting 仍由 `LinearSystem` 完成。
 
-仅稳态且所有配置边界为 Neumann 时提交常数零空间，兼容性门槛保持 `1e-11`；
+仅稳态、所有配置边界为 Neumann 且实际反应全零时提交常数零空间，兼容性门槛保持 `1e-11`；
 物理体积零均值仍由驱动按 FE 积分计算。时间接受/重试、检查点签名、P2 整数
 空间身份和原输出协议不移入装配层。P1/Q1 的独立边界梯度通量诊断也保留。
 新增工作区使 P1/Q1 采用随本地单元/自然边界数增长的贡献暂存；未测量性能，
@@ -105,7 +105,7 @@ owner 可以不同；缺失外边条件必须先在几何阶段共同报告，�
 
 ### FEM-GEN-04：区域静态容量与瞬态质量项
 
-二维标量方程 `c*u_dot - div(K*grad(u)) = f` 中，`scalar2d.capacity` 是正有限
+FEM-GEN-04 的无反应方程 `c*u_dot - div(K*grad(u)) = f` 中，`scalar2d.capacity` 是正有限
 默认标量，`capacity_regions` 独立覆盖 dimension=2 的材料 tag；`regions`
 继续只覆盖 K。容量是单元内常数，允许跨共形材料界面跳跃，不引入新的场或界面状态。
 名称解析到唯一整数 tag，同一系数映射内的名称/数字别名重复必须拒绝。
@@ -120,14 +120,14 @@ kernel 仍只消费数值，不解释标签、通信或提交历史。统一 K �
 manufactured 禁止组合保持。P1/Q1 既有容量率诊断使用同一单元 c。
 
 静态 c 不改变时间未知量：接受历史保存 u，alpha rate 保存 u 的算法导数；
-没有容量加权历史或新增 checkpoint dataset。省略容量映射或空映射保留原签名
+没有容量加权历史或新增 checkpoint dataset。不启用下述反应签名扩展时，省略容量映射或空映射保留原签名
 域与参数序列；非空映射分别使用 `scalar2d-capacity-v1-`、
 `scalar-p2-capacity-v1-`，记录完整 K 和 c 的默认值及排序覆盖，包括本 rank
 没有的区域和未被单元使用的默认值。配置身份不能只由本地实际单元系数推断。
 
 现有输出 `integral` 仍为 `integral(u)`；静态热容量解释下的储量为
-`integral(c*u)`，全 Neumann 情形满足其时间导数等于体源与外向梯度通量积分之和。
-瞬态质量项约束常数模态；稳态纯 Neumann 继续按无容量权重的 FE 体积均值归一。
+`integral(c*u)`，无反应的全 Neumann 情形满足其时间导数等于体源与外向梯度通量积分之和。
+瞬态质量项约束常数模态；实际反应全零的稳态纯 Neumann 按无容量权重的 FE 体积均值归一。
 连续/时变容量、非线性热容、焓及材料历史不在本切片；输入与可运行参照见
 [区域容量说明](../development/SCALAR_2D.md#分区域静态容量fem-gen-04)。
 实现固定于 [b9d61323](https://github.com/saitoasukakawaii/EONSim-new/commit/b9d61323ab0f6f70799334d03979fd14d0541811)。
@@ -137,6 +137,51 @@ manufactured 禁止组合保持。P1/Q1 既有容量率诊断使用同一单元 
 已通过 92/92 Release CTest、59/59 Python，0 数值跳过与旧数值复用。
 最终文档 head 检查及合并状态以 [PR #98](https://github.com/saitoasukakawaii/EONSim-new/pull/98)
 为准。没有空间/时间阶加密或性能测量结论。
+
+### FEM-GEN-05：非负反应、零空间与历史载荷
+
+`c*u_dot-div(K*grad(u))+r*u=f` 中，`scalar2d.reaction` 是有限非负默认标量，
+省略时为零；`reaction_regions` 按 dimension=2 的唯一名称或正整数 tag 独立
+覆盖。零覆盖合法，局部无该区域合法，全局不存在的配置区域必须拒绝。
+`ScalarMaterialPlan::cell_reactions` 按本地单元原序缓存，K/c/r 三个配置映射
+的 tag 按排序并集共同检查；名称、别名与系数错误先在本地准备阶段同步。
+
+局部 kernel 的反应系数只增加 `integral(r*N_i*N_j)`，不进入 reference 历史
+载荷。瞬态质量系数仍为 `c_cell/effective_dt`，只有它乘历史场；把 r 合并进
+该系数会改变方程。alpha 的反应作用于 stage 未知量，时间层、端点恢复和
+非零 Dirichlet lifting 沿用。r 为零时跳过反应乘加，保留原扩散/质量算术。
+统一 K 的制造源项增加 `r_cell*u`，允许容量/反应区域；K 区域与 manufactured
+的原禁止组合保持。自然边界定义不变，反应不产生内部边界载荷或梯度系数项。
+
+现有连通域与 SPD 扩散下，任一实际单元 r>0 即约束常数模态。准备阶段仅对
+有反应配置的稳态全 Neumann 候选，在标签存在性检查后归约实际 `any(cell_r>0)`；
+不得把 collective 放入可能提前抛出的本地回调。正 fallback 可能被全部实际
+区域的零覆盖替代，正反应区域也可能仅在一个 rank 上，因此判定不能取自配置
+默认值或单 rank 结果。旧零反应配置不增加该归约。全局实际反应为零才执行原
+`1e-11` 相容性检查及 FE 体积零均值；有正反应时不投影载荷或减去解/制造解均值。
+
+反应默认值为正或映射非空时启用 `scalar2d-reaction-v1-` /
+`scalar-p2-reaction-v1-`，完整记录 K/c/r 默认值、映射数量及排序后的规范 tag
+与系数，包括全零覆盖、未使用默认值和本 rank 没有的区域；反应 `+0/-0` 规范
+为同一数值。默认 r=0 且映射为空时，沿用原 K/c 签名域与参数序列。
+静态反应不新增材料历史或 checkpoint dataset，P2 整数身份及接受/重试协议保留。
+
+P1/Q1 的反应积分独立使用求解所得 stage 场，已有率积分仍只含 c；有反应配置
+时追加日志列并在 `stage_flux_balance` 中增加该项，旧配置保留原三分量归约与
+日志列。P2 不新增这类诊断。全 Neumann 的储量关系为
+`d/dt integral(c*u)+integral(r*u)=integral(f)+integral(n·K·grad(u))`。
+日志中的边界通量由 FE 场梯度重建，不是施加的自然边界载荷积分；因此
+`stage_flux_balance` 与弱式源汇平衡、代数真残量应分别解释。有限网格上前者
+可以非零，而后两者仍满足各自容差。
+负反应、连续/时变反应与非线性反应不在本切片。输入和运行边界见
+[反应项说明](../development/SCALAR_2D.md#静态非负反应fem-gen-05)。
+
+固定实现为 [10bccaa4](https://github.com/saitoasukakawaii/EONSim-new/commit/10bccaa49642b9d48317e61ca80bbfdf9be4d396)，
+本地 PETSc 3.23.7 Release 六项不同 CTest、32 项 Python 选测检查通过。
+新增数值 gate 的 10 场景/22 命令、恢复 gate 的 26 项结果/37 命令，以及旧
+K/c 配置和 GEN04 区域容量域的跨版本零差结果，见
+[FEM-GEN-05 证据](../research/data/fem-gen-05/validation.json)。这些数值结论
+覆盖所列固定网格及 1/2 rank，不包含新的收敛阶或性能测量。源码[远端增量 CI](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47745259936) 已实际通过 **94/94 Release CTest、60/60 Python**，0 数值跳过、0 历史复用；源网站构建按改动范围跳过。最终文档检查与合并状态以 [PR #99](https://github.com/saitoasukakawaii/EONSim-new/pull/99) 为准。
 
 借鉴 libCEED/MFEM，把算子理解为：全局分布式未知量 → 本地含 ghost 场 → 单元自由度 → 积分点值/梯度 → 物理响应 → 转置累加。对同一试探/检验空间的线性问题，可以用 `A = Pᵀ Eᵀ Bᵀ D B E P` 表示这一分解（此处暂不包含非零本质边界修正）：
 

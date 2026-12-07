@@ -121,12 +121,14 @@ void solve_scalar_p2(MPI_Comm comm,const MeshPartition& mesh,const ScalarP2Space
     // capability and, like non-isotropic K, receive a complete material domain.
     const bool material_signature=!materials.isotropic||!materials.regions.empty();
     const bool regional_capacity=!materials.capacity_regions.empty();
-    if(material_signature||regional_capacity)scalar_detail::append_scalar_material_signature(parameters,c.diffusivity,materials);
-    if(regional_capacity)scalar_detail::append_scalar_capacity_signature(parameters,c.capacity,materials);
+    const bool reaction_signature=c.reaction>0||!materials.reaction_regions.empty();
+    if(material_signature||regional_capacity||reaction_signature)scalar_detail::append_scalar_material_signature(parameters,c.diffusivity,materials);
+    if(regional_capacity||reaction_signature)scalar_detail::append_scalar_capacity_signature(parameters,c.capacity,materials);
+    if(reaction_signature)scalar_detail::append_scalar_reaction_signature(parameters,c.reaction,materials);
     parameters.push_back(config.time_control.events.size());parameters.insert(parameters.end(),config.time_control.events.begin(),config.time_control.events.end());
     parameters.push_back(config.time_control.step_sizes.size());parameters.insert(parameters.end(),config.time_control.step_sizes.begin(),config.time_control.step_sizes.end());
-    const std::string signature_domain=regional_capacity?"scalar-p2-capacity-v1-":
-        (material_signature?"scalar-p2-material-v2-":"scalar-p2-v1-");
+    const std::string signature_domain=reaction_signature?"scalar-p2-reaction-v1-":
+        (regional_capacity?"scalar-p2-capacity-v1-":(material_signature?"scalar-p2-material-v2-":"scalar-p2-v1-"));
     const auto signature=space_signature(state_signature(mesh,signature_domain+c.manufactured,parameters),s);
     if(!config.restart.empty()) {
         Checkpoint saved;
@@ -167,8 +169,10 @@ void solve_scalar_p2(MPI_Comm comm,const MeshPartition& mesh,const ScalarP2Space
             effective_dt,c.transient?&reference:nullptr,accepted,stage,af,
             [&](std::size_t ci,const ScalarVolumePoint& point) {
                 const auto e=exact_p2(c,point.position,evaluation_time);
-                return c.manufactured.empty()?evaluate(c.source,point.position,evaluation_time):
-                    (c.transient?materials.cell_capacities[ci]*c.manufactured_rate*e.u:0)-diffusion_divergence(materials.cells[ci],e);
+                if(c.manufactured.empty())return evaluate(c.source,point.position,evaluation_time);
+                double source=(c.transient?materials.cell_capacities[ci]*c.manufactured_rate*e.u:0)-diffusion_divergence(materials.cells[ci],e);
+                if(materials.cell_reactions[ci]!=0)source+=materials.cell_reactions[ci]*e.u;
+                return source;
             },
             [&](std::size_t ei,const ScalarBoundaryPoint& point) {
                 const auto& trace=plan.traces[ei];const auto& data=bc.at(trace.tag);
@@ -213,8 +217,9 @@ void solve_scalar_p2(MPI_Comm comm,const MeshPartition& mesh,const ScalarP2Space
         }
         MPI_Allreduce(moments,total,3,MPI_DOUBLE,MPI_SUM,comm);
         if(!(total[0]>0))throw std::runtime_error("Empty P2 domain");
-        // The transient mass term anchors constants. Only steady Neumann
-        // solutions use a physical FE zero mean (never a nodal arithmetic mean).
+        // Transient mass or positive reaction on the connected domain anchors
+        // constants. Only unanchored steady Neumann solutions use a physical
+        // FE zero mean (never a nodal arithmetic mean).
         const double exact_shift=nullspace?total[2]/total[0]:0;
         if(nullspace)for(auto& u:next)u-=total[1]/total[0];
         double norms[2]{},all_norms[2]{};

@@ -560,7 +560,7 @@ Config read_config(const std::filesystem::path& path)
             throw std::runtime_error("Invalid FSI parameters");
     }
     if(const auto f=root["scalar2d"]) {
-        keys(f,{"degree","mode","diffusivity","capacity","dt","steps","manufactured","manufactured_rate","source","initial","boundaries","regions","capacity_regions"},"scalar2d");
+        keys(f,{"degree","mode","diffusivity","capacity","reaction","dt","steps","manufactured","manufactured_rate","source","initial","boundaries","regions","capacity_regions","reaction_regions"},"scalar2d");
         auto& c=config.scalar2d;
         if(f["degree"])c.degree=f["degree"].as<int>();
         if(c.degree!=1&&c.degree!=2)throw std::runtime_error("scalar2d.degree must be 1 or 2");
@@ -569,6 +569,11 @@ Config read_config(const std::filesystem::path& path)
         else if(mode!="poisson")throw std::runtime_error("scalar2d.mode must be poisson or diffusion");
         if(f["diffusivity"])c.diffusivity=scalar_diffusivity(f["diffusivity"],"scalar2d.diffusivity");
         if(f["capacity"])c.capacity=f["capacity"].as<double>();
+        if(const auto reaction=f["reaction"]) {
+            if(!reaction.IsScalar())throw std::runtime_error("scalar2d.reaction must be a nonnegative finite number");
+            c.reaction=reaction.as<double>();
+            if(!(c.reaction>=0)||!std::isfinite(c.reaction))throw std::runtime_error("scalar2d.reaction must be a nonnegative finite number");
+        }
         if(f["dt"])c.dt=f["dt"].as<double>();
         if(f["steps"])c.steps=f["steps"].as<int>();
         const double coefficient_sum=c.diffusivity.is_isotropic()?
@@ -597,6 +602,16 @@ Config read_config(const std::filesystem::path& path)
                 const double capacity=entry.second.as<double>();
                 if(!(capacity>0)||!std::isfinite(capacity))throw std::runtime_error("scalar2d.capacity_regions values must be positive finite numbers");
                 if(!c.capacity_regions.emplace(name,capacity).second)throw std::runtime_error("Duplicate scalar2d capacity region");
+            }
+        }
+        if(const auto reactions=f["reaction_regions"]) {
+            if(!reactions.IsMap())throw std::runtime_error("scalar2d.reaction_regions must map tags/names to nonnegative reaction");
+            for(const auto& entry:reactions) {
+                const auto name=entry.first.as<std::string>();
+                if(!entry.second.IsScalar())throw std::runtime_error("scalar2d.reaction_regions values must be nonnegative finite numbers");
+                const double reaction=entry.second.as<double>();
+                if(!(reaction>=0)||!std::isfinite(reaction))throw std::runtime_error("scalar2d.reaction_regions values must be nonnegative finite numbers");
+                if(!c.reaction_regions.emplace(name,reaction).second)throw std::runtime_error("Duplicate scalar2d reaction region");
             }
         }
         if(!f["boundaries"].IsSequence()||f["boundaries"].size()==0)throw std::runtime_error("scalar2d.boundaries must be nonempty");

@@ -1,6 +1,8 @@
 {
   "schema": 1,
   "tests": {
+    "scalar_reaction": {"targets": ["eonsim"], "ranks": [1, 2]},
+    "scalar_reaction_restart": {"targets": ["eonsim"], "ranks": [1, 2]},
     "scalar_capacity": {"targets": ["eonsim"], "ranks": [1, 2]},
     "scalar_capacity_restart": {"targets": ["eonsim"], "ranks": [1, 2]},
     "scalar_assembly": {"targets": ["eonsim"], "ranks": [2]},
@@ -146,6 +148,9 @@
     "time_retry_verification": {"targets": ["eonsim"], "ranks": [1, 2]}
   },
   "rules": [
+    {"paths": ["include/eonsim/config.hpp", "src/core/config.cpp", "src/physics/scalar_material_plan.hpp", "src/physics/scalar_material_plan.cpp", "src/physics/scalar_assembly.hpp", "src/physics/scalar_assembly.cpp", "src/physics/scalar2d.cpp", "src/physics/scalar_p2.cpp", "include/eonsim/scalar_operators.hpp", "src/physics/scalar_operators.cpp", "include/eonsim/scalar_space.hpp", "src/fem/scalar_space.cpp", "tests/verify_scalar_capacity.py", "tests/verify_scalar_materials.py", "cases/scalar2d/generate.py", "cases/scalar2d/layered_capacity.msh", "cmake/EONSimTests.cmake", "include/eonsim/scalar_material.hpp", "include/eonsim/scalar_element.hpp", "src/fem/scalar_element.cpp", "include/eonsim/time_integration.hpp", "include/eonsim/time_step.hpp", "include/eonsim/checkpoint.hpp", "src/io/checkpoint.cpp", "CMakeLists.txt", "cmake/EONSimModules.cmake", "cmake/EONSimSources.cmake", "cmake/EONSimTestLabels.cmake", "cases/scalar2d/layered_reaction.yaml"], "tests": ["scalar_reaction", "scalar_reaction_restart"], "python": []},
+    {"paths": ["tests/verify_scalar_reaction.py"], "tests": ["scalar_reaction"], "python": []},
+    {"paths": ["tests/verify_scalar_reaction_restart.py", "tests/verify_scalar_capacity_restart.py"], "tests": ["scalar_reaction_restart"], "python": []},
     {"paths": ["include/eonsim/config.hpp", "src/core/config.cpp", "src/physics/scalar_material_plan.hpp", "src/physics/scalar_material_plan.cpp", "src/physics/scalar_assembly.hpp", "src/physics/scalar_assembly.cpp", "src/physics/scalar2d.cpp", "src/physics/scalar_p2.cpp", "include/eonsim/scalar_operators.hpp", "src/physics/scalar_operators.cpp", "include/eonsim/scalar_space.hpp", "src/fem/scalar_space.cpp", "tests/verify_scalar_capacity.py", "tests/verify_scalar_materials.py", "cases/scalar2d/generate.py", "cases/scalar2d/layered_capacity.yaml", "cases/scalar2d/layered_capacity.msh", "cmake/EONSimTests.cmake", "include/eonsim/scalar_material.hpp", "include/eonsim/scalar_element.hpp", "src/fem/scalar_element.cpp", "include/eonsim/time_integration.hpp", "include/eonsim/time_step.hpp", "include/eonsim/checkpoint.hpp", "src/io/checkpoint.cpp", "CMakeLists.txt", "cmake/EONSimModules.cmake", "cmake/EONSimSources.cmake", "cmake/EONSimTestLabels.cmake"], "tests": ["scalar_capacity", "scalar_capacity_restart"], "python": []},
     {"paths": ["tests/verify_scalar_capacity_restart.py"], "tests": ["scalar_capacity_restart"], "python": []},
     {"paths": ["src/physics/scalar_assembly.hpp", "src/physics/scalar_assembly.cpp"], "tests": ["scalar2d_space", "scalar2d_time", "scalar2d_failure", "scalar_p2_verification", "scalar_p2_time", "scalar_p2_restart", "scalar_p2_failure", "scalar_materials_space", "scalar_materials_restart", "scalar_materials_failure"], "python": []},

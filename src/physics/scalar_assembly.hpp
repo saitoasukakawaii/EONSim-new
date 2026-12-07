@@ -56,7 +56,7 @@ struct ScalarAssemblyPlan {
     std::vector<ScalarAssemblyBoundary> traces; ///< Original exterior-edge order.
     std::vector<ScalarDirichletDof> dirichlet; ///< Owned DoFs only.
     std::vector<PetscInt> fixed;
-    bool nullspace=false; ///< Steady problem with exclusively Neumann boundaries.
+    bool nullspace=false; ///< Steady, exclusively Neumann, and zero reaction on every actual cell.
 };
 
 /// Collective preparation; layout construction remains outside the local stage.
@@ -76,7 +76,8 @@ struct ScalarAssemblyWorkspace {
  * inline these two real callers without virtual/function-pointer qpoint dispatch.
  * reference is null for steady problems; otherwise effective_dt is the positive
  * time-mapping scale and each cell uses capacity/effective_dt for both its mass
- * matrix and history load. Alpha lifting uses the accepted field.
+ * matrix and history load. Reaction contributes only to the matrix evaluated at
+ * the current solve's stage. Alpha lifting uses the accepted field.
  * A failed call leaves disposable workspace data and never publishes a system.
  */
 template<class Source,class Natural,class Essential>
@@ -98,7 +99,8 @@ void evaluate_scalar_assembly(MPI_Comm comm,const ScalarSpace2D& space,
             if(reference)for(std::size_t i=0;i<dofs.size();++i)local_reference[i]=(*reference)[dofs[i]];
             for(const auto& point:plan.cells[ci].quadrature.points)
                 add_scalar_volume_point(element,point,plan.materials.cells[ci],mass_coefficient,
-                                        source(ci,point),reference?local_reference.data():nullptr);
+                                        source(ci,point),reference?local_reference.data():nullptr,
+                                        plan.materials.cell_reactions[ci]);
         }
         for(std::size_t ei=0;ei<plan.traces.size();++ei) {
             const auto& trace=plan.traces[ei];const auto& bc=plan.boundaries.at(trace.tag);

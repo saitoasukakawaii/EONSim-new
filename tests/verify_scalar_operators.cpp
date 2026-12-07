@@ -99,12 +99,13 @@ void exact_cell_operators(ScalarElementSpec spec,const std::array<Point,4>& coor
                           int n,const double* mass,const double* stiffness,const double* load) {
     const auto q=make_scalar_cell_quadrature(coordinates,spec);
     require(q.dofs==n,"Cell quadrature DoF count mismatch");
-    ScalarLocalSystem m(n),k(n),combined(n);
+    ScalarLocalSystem m(n),k(n),combined(n),reactive(n);
     const double reference[6]={2,-3,5,7,-11,13};
     for(const auto& point:q.points) {
         add_scalar_volume_point(m,point,0,1,0);
         add_scalar_volume_point(k,point,1,0,1);
         add_scalar_volume_point(combined,point,2.5,1.75,-.6,reference);
+        add_scalar_volume_point(reactive,point,ScalarDiffusion2D(2.5),1.75,-.6,reference,.8);
     }
     for(int i=0;i<n;++i) {
         double expected_rhs=-.6*load[i];
@@ -112,11 +113,13 @@ void exact_cell_operators(ScalarElementSpec spec,const std::array<Point,4>& coor
             near(m.matrix[i*n+j],mass[i*n+j],"Exact consistent mass");
             near(k.matrix[i*n+j],stiffness[i*n+j],"Exact diffusion stiffness");
             near(combined.matrix[i*n+j],2.5*stiffness[i*n+j]+1.75*mass[i*n+j],"Combined local operator");
+            near(reactive.matrix[i*n+j],2.5*stiffness[i*n+j]+2.55*mass[i*n+j],"Reaction consistent-mass operator");
             expected_rhs+=1.75*mass[i*n+j]*reference[j];
         }
         near(m.rhs[i],0,"Mass without a reference has zero RHS");
         near(k.rhs[i],load[i],"Exact constant-source load");
         near(combined.rhs[i],expected_rhs,"Consistent-mass reference-field load");
+        near(reactive.rhs[i],expected_rhs,"Reaction must not enter the reference-field load");
     }
 }
 
@@ -375,11 +378,13 @@ void invalid_inputs() {
     rejects([&]{add_scalar_volume_point(local,q.points[0],nan,0,0);},"Non-finite diffusivity accepted");
     rejects([&]{add_scalar_volume_point(local,q.points[0],1,inf,0);},"Non-finite mass coefficient accepted");
     rejects([&]{add_scalar_volume_point(local,q.points[0],1,0,nan);},"Non-finite source accepted");
+    rejects([&]{add_scalar_volume_point(local,q.points[0],1,0,0,nullptr,nan);},"Non-finite scalar reaction accepted");
     auto bad_point=q.points[0];bad_point.weight=nan;
     rejects([&]{add_scalar_volume_point(local,bad_point,1,0,0);},"Non-finite volume weight accepted");
     const ScalarDiffusion2D tensor(3,1,2);
     rejects([&]{add_scalar_volume_point(local,q.points[0],tensor,inf,0);},"Non-finite tensor mass coefficient accepted");
     rejects([&]{add_scalar_volume_point(local,q.points[0],tensor,0,nan);},"Non-finite tensor source accepted");
+    rejects([&]{add_scalar_volume_point(local,q.points[0],tensor,0,0,nullptr,inf);},"Non-finite tensor reaction accepted");
     rejects([&]{add_scalar_volume_point(local,bad_point,tensor,0,0);},"Non-finite tensor volume weight accepted");
     const auto boundary=make_scalar_boundary_quadrature({Point{0,0,0},Point{1,0,0}},{3,1});
     ScalarLocalSystem edge(2);

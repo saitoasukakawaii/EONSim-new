@@ -1,5 +1,40 @@
 # EONSim Codex Session Log
 
+## 2026-12-07 · FEM-GEN-05 静态区域反应与实际 Neumann 定解
+
+用户要求直接进入下一阶段。核实 #98 于北京时间 11:30:13 合入 `c3007380e88b015986564b564fb23ad65e4ca314`，从干净主线领取队列中的反应项候选并创建 `codex/fem-gen-05-reaction`。实现提交 `10bccaa49642b9d48317e61ca80bbfdf9be4d396`、tree `61da93dfb104482273a2575b40e2553723e239e2` 已推送 [PR #99](https://github.com/saitoasukakawaii/EONSim-new/pull/99)。独立生产审查、离散参考、恢复/拒绝和跨版本兼容分别完成。
+
+方程为 `c*u_dot-div(K*grad(u))+r*u=f`。新增默认零、有限非负的 reaction 与独立 reaction_regions；K/c/r 各自默认回退，准备期缓存本地单元 r，按配置标签排序并集统一检查存在。关键约束是旧质量参数同时控制矩阵与 reference RHS，不能简单将 r 加到该参数；局部 kernel 使用独立反应系数，仅增加矩阵，旧 r=0 路径跳过新增乘加。制造源项增加 r*u，P1/Q1 的反应积分使用 solved stage 场，历史和 checkpoint dataset 不增加反应状态。
+
+稳态全 Neumann 的判断使用实际系数。正默认值可能被全部实际区域的零覆盖替代，另一个 rank 也可能独占所有正反应单元；因此在统一区域检查之后，仅对稳态全 Neumann 的反应声明归约实际 `any(cell_r>0)`。这个事实统一控制相容性检查、常数零空间及解/MMS 的减均值；原连通域范围保持。新反应签名域记录完整 K/c/r 默认与规范覆盖，包括冗余零声明和实际未使用的默认值。+0/-0 统一，默认零与空映射继续走 GEN04 身份序列。
+
+Release 新构建与 6 项唯一 CTest、32 Python 检查通过。局部算子的有理质量/刚度矩阵验证新增 r*M 且历史 RHS 不变。独立反应 gate 首次10场景/22命令通过，6条四步轨迹加4个稳态，共28个接受状态；484个字段/率对最大差5.761169319384862e-11、36个MPI对最大差1.5543122344752192e-15、88个诊断值最大差3.869793374633446e-12。两条绝热轨迹和两个稳态的实际输出重积分共10点，汇项平衡最大9.636735853746359e-14。参考独立组合M/K/R、端点alpha和标准变步BDF2，不调用生产装配/时间公式。去除参考R的对照只证明夹具灵敏度，不是生产故障注入；没有空间/时间收敛阶主张。
+
+单例P2反应区在rank0/1的实际计数为0/1，两者均有普通材料单元，证明全局定解不能依赖本地存在。P1/P2的默认r=7被两区零覆盖后，实际仿射解按FE体积零均值恢复，不相容source=1均被正确拒绝。恢复gate首次26场景/37命令通过：5次正常、别名或旧域显式零恢复的208个字段/率和116个历史值零差；10个签名拒绝保持原检查点/输出/分区不变；13个非法输入未发布字段或检查点。
+
+已有GEN04 binary保留不动，SHA256为61158692c2a5832fc4efd07336010320a7fedff238f7999a850f8743a2aefce7。其实际源码b9d61323与合并基线c3007380的相关实现/build/test/selection/环境文件经git diff确认相同。原GEN03命名的兼容探针本次新执行3场景/31命令；1,810个快照字段、340个历史值和25对HDF5 dataset共350值均零差，6次双向恢复成功。该历史任务名不代表引用旧运行。
+
+为覆盖GEN04新容量签名域，另以Q1-alpha/P2-BDF2两个MPI2场景新执行22命令（14准备/求解、8 h5dump），新版显式reaction=-0.0/空映射、旧版省略反应。602个快照字段、308个历史值及20对dataset共132值均零差，4次双向恢复成功，整数metadata/签名和manifest精确相同；临时探针全文、身份和命令收入结构化证据，不修改既有注册测试。
+
+新增可运行 mixed P1/Q1 分层稳态例，全Neumann、r左1右4、source=1。MPI2实际积分 ∫r*u=1.0000000000000044，与单位源项误差4.440892098500626e-15；∫u=.41016327065087216，场值范围.37351625673433947至.44752922308757104。实际FE边界梯度重构给出通量-.005595450885184511，因此stage_flux_balance=.0055954508851889795。它反映另一种离散通量重构，不能要求与弱式自然边界平衡或KSP残量相等；本次没有为让该诊断归零而修改通量定义或求解器。
+
+主要实际命令（每条数值gate只运行一次；Python选测在精化独立脚本依赖后重跑）：
+
+```sh
+source /workspace/scratch/0d5888815205/eonsim-env.sh
+cmake --preset release -B build/fem-gen-05-release -DBUILD_TESTING=ON -DEONSIM_VERIFY_LOCKED_RUNTIME=ON -DEONSIM_ENABLE_OPENMP=ON -DEONSIM_BLAS_LAPACK_PROVIDER=OPENBLAS -DCMAKE_PREFIX_PATH="$EONSIM_ARCH_DEPS" -DEONSIM_PETSC_ROOT="$EONSIM_ARCH_DEPS"
+cmake --build build/fem-gen-05-release --target eonsim verify_scalar_operators --parallel 4
+ctest --test-dir build/fem-gen-05-release -R '^(scalar_operator_oracles|scalar_assembly|scalar_capacity|scalar_materials_failure)$' --output-on-failure
+ctest --test-dir build/fem-gen-05-release -R '^scalar_reaction$' --output-on-failure
+ctest --test-dir build/fem-gen-05-release -R '^scalar_reaction_restart$' --output-on-failure
+python -m unittest discover -s tests -p test_ci_selection.py -v
+python tests/verify_scalar_assembly_compatibility.py --baseline build/fem-gen-04-release/eonsim --baseline-commit b9d61323ab0f6f70799334d03979fd14d0541811 --executable build/fem-gen-05-release/eonsim --mpiexec "$EONSIM_ARCH_DEPS/bin/mpiexec" --work /workspace/scratch/758429c874c8/fem-gen-05-compatibility
+```
+
+环境为PETSc3.23.7、OpenMPI5.0.8、GCC15.3.0、CTest Python3.15.2、每rank单线程；候选binary SHA256为292911bf54cbde2a5dd8e6bdba15b22e1e14f3dc1bc286e59597f75dca59d79a。144项CTest inventory/catalog精确一致，431条完整基线测试映射路径覆盖保留。普通独立Python选测使用执行器默认解释器，远端版本/分组另以实际CI日志记录。没有数值失败、容差调整、Debug/旧PETSc/全量或性能运行；首次读取inventory时未激活环境导致ctest不可定位，激活已有环境后仅重新读取inventory，没有重跑数值。
+
+按照仓库 eonsim-knowledge-capture Skill 的algorithm-note模板形成[未发布算法草稿](../../website/drafts/regional-reaction-and-neumann-anchoring.md)，区分弱式推导、源码、独立数值与未测性能。[结构化证据](../research/data/fem-gen-05/validation.json)保存原始测试结果、命令、SHA、跨版探针及示例差异。实现提交 `10bccaa49642b9d48317e61ca80bbfdf9be4d396` 的[远端增量 CI](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47745259936) 已实际通过 **94/94 Release CTest、60/60 Python**，0 数值跳过、0 历史复用。plan/summary/selected-inventory/JUnit/CTest dashboard/receipt 六路 94 项名称集合一致，全部来源指向本 run 与 checkout `e5724262ae88415455f3adaa3e2d363d484de945`，其 tree 与实现相同。三个 artifact ZIP 的字节数与 SHA256 已按 API 元数据核对；远端 JUnit 实际报告新增 reaction 10 场景/22 命令、restart 26 场景/37 命令。源码阶段网站任务仅执行改动判定，构建步骤跳过；最终文档 head 仍需完整网站检查。精细误差继续引用本地独立证据。文档收尾不改变已验证源码，最终 head 的四项必需检查及锁定 SHA 合并状态以 PR #99 为准。
+
 ## 2026-12-07 · FEM-GEN-04 区域容量与瞬态独立验收
 
 用户要求直接执行下一阶段。通过 GitHub 核实 #97 已于北京时间 10:47:41 合入 `c6a8d7ee4fa1fb99e04bfd834fc02b05673987f1`，在干净基线上创建 `codex/fem-gen-04-capacity`，领取区域静态容量这一具体切片。实现 `b9d61323ab0f6f70799334d03979fd14d0541811`、tree `1c625d8bbded884db36e1767608d342f97be3190` 已提交 [PR #98](https://github.com/saitoasukakawaii/EONSim-new/pull/98)。独立生产审查、稠密 FE oracle 和恢复/非法输入验证并行完成。

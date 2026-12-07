@@ -46,7 +46,7 @@ class SelectionTests(unittest.TestCase):
 
     def test_scalar_does_not_run_unrelated_fsi(self):
         got=s.classify(['src/physics/scalar2d.cpp'],POLICY)['tests']
-        self.assertEqual(set(got),{'scalar_capacity','scalar_capacity_restart','scalar_assembly','element2d_oracles','scalar2d_space','scalar2d_time','scalar2d_failure',
+        self.assertEqual(set(got),{'scalar_reaction','scalar_reaction_restart','scalar_capacity','scalar_capacity_restart','scalar_assembly','element2d_oracles','scalar2d_space','scalar2d_time','scalar2d_failure',
                                    'scalar_materials_space','scalar_materials_restart','scalar_materials_failure'})
 
     def test_shared_fluid_kernel_includes_coupled_users(self):
@@ -71,7 +71,7 @@ class SelectionTests(unittest.TestCase):
                 self.assertNotIn('fsi_tube',got)
 
     def test_scalar_assembly_maps_both_drivers_and_failure_fixture(self):
-        required={'scalar_capacity','scalar_capacity_restart','scalar_assembly','scalar2d_space','scalar2d_time','scalar2d_failure',
+        required={'scalar_reaction','scalar_reaction_restart','scalar_capacity','scalar_capacity_restart','scalar_assembly','scalar2d_space','scalar2d_time','scalar2d_failure',
                   'scalar_p2_verification','scalar_p2_time','scalar_p2_restart','scalar_p2_failure',
                   'scalar_materials_space','scalar_materials_restart','scalar_materials_failure'}
         for path in ('src/physics/scalar_assembly.cpp','src/physics/scalar_assembly.hpp'):
@@ -103,7 +103,26 @@ class SelectionTests(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertTrue(required <= set(s.classify([path],POLICY)['tests']))
         self.assertEqual(s.classify(['tests/verify_scalar_capacity_restart.py'],POLICY)['tests'],
-                         ['scalar_capacity_restart'])
+                         ['scalar_capacity_restart','scalar_reaction_restart'])
+
+    def test_reaction_covers_matrix_nullspace_and_restart_contracts(self):
+        required={'scalar_reaction','scalar_reaction_restart'}
+        for path in ('include/eonsim/config.hpp','src/core/config.cpp',
+                     'src/physics/scalar_material_plan.hpp','src/physics/scalar_material_plan.cpp',
+                     'src/physics/scalar_assembly.hpp','src/physics/scalar_assembly.cpp',
+                     'include/eonsim/scalar_operators.hpp','src/physics/scalar_operators.cpp',
+                     'src/physics/scalar2d.cpp','src/physics/scalar_p2.cpp',
+                     'include/eonsim/time_integration.hpp','include/eonsim/time_step.hpp',
+                     'include/eonsim/checkpoint.hpp','src/io/checkpoint.cpp',
+                     'tests/verify_scalar_capacity.py','tests/verify_scalar_materials.py',
+                     'cases/scalar2d/layered_reaction.yaml','cases/scalar2d/layered_capacity.msh',
+                     'cmake/EONSimTests.cmake'):
+            with self.subTest(path=path):
+                self.assertTrue(required <= set(s.classify([path],POLICY)['tests']))
+        self.assertEqual(s.classify(['tests/verify_scalar_reaction.py'],POLICY)['tests'],
+                         ['scalar_reaction'])
+        self.assertEqual(s.classify(['tests/verify_scalar_reaction_restart.py'],POLICY)['tests'],
+                         ['scalar_reaction_restart'])
 
     def test_unknown_never_falls_back_to_all(self):
         for path in ('src/physics/new_model.cpp','tests/verify_new.py','scripts/cloud/new_runner.py',
