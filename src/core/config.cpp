@@ -89,6 +89,25 @@ ScalarCapacity2D scalar_capacity(const YAML::Node& node,const std::string& locat
         throw std::runtime_error(input_error+": "+location+": "+error.what());
     }
 }
+ScalarReaction2D scalar_reaction(const YAML::Node& node,const std::string& location,
+                                 const std::string& input_error) {
+    try {
+        if(node.IsScalar())return ScalarReaction2D(node.as<double>());
+        keys(node,{"constant","gradient"},location);
+        const auto constant=node["constant"],gradient=node["gradient"];
+        if(!constant||!gradient)
+            throw std::runtime_error("affine reaction requires constant and gradient");
+        if(!constant.IsScalar())
+            throw std::runtime_error("affine reaction constant must be a finite number");
+        if(!gradient.IsSequence()||gradient.size()!=2||
+           !gradient[0].IsScalar()||!gradient[1].IsScalar())
+            throw std::runtime_error("affine reaction gradient requires two finite numbers");
+        return ScalarReaction2D(constant.as<double>(),gradient[0].as<double>(),gradient[1].as<double>());
+    } catch(const std::exception& error) {
+        // Preserve established scalar-input prefixes for callers and failure gates.
+        throw std::runtime_error(input_error+": "+location+": "+error.what());
+    }
+}
 // Store the closing knot explicitly so an omitted and a supplied periodic
 // endpoint produce identical interpolation and checkpoint identities.
 PeriodicSamples read_periodic_samples(const YAML::Node& input,double period,const std::string& location,
@@ -588,11 +607,8 @@ Config read_config(const std::filesystem::path& path)
         else if(mode!="poisson")throw std::runtime_error("scalar2d.mode must be poisson or diffusion");
         if(f["diffusivity"])c.diffusivity=scalar_diffusivity(f["diffusivity"],"scalar2d.diffusivity");
         if(f["capacity"])c.capacity=scalar_capacity(f["capacity"],"scalar2d.capacity","Invalid scalar2d coefficients/time");
-        if(const auto reaction=f["reaction"]) {
-            if(!reaction.IsScalar())throw std::runtime_error("scalar2d.reaction must be a nonnegative finite number");
-            c.reaction=reaction.as<double>();
-            if(!(c.reaction>=0)||!std::isfinite(c.reaction))throw std::runtime_error("scalar2d.reaction must be a nonnegative finite number");
-        }
+        if(f["reaction"])c.reaction=scalar_reaction(f["reaction"],"scalar2d.reaction",
+            "scalar2d.reaction must be a nonnegative finite number or an affine reaction");
         if(f["dt"])c.dt=f["dt"].as<double>();
         if(f["steps"])c.steps=f["steps"].as<int>();
         const double coefficient_sum=c.capacity.is_constant()?(c.diffusivity.is_isotropic()?
@@ -626,9 +642,8 @@ Config read_config(const std::filesystem::path& path)
             if(!reactions.IsMap())throw std::runtime_error("scalar2d.reaction_regions must map tags/names to nonnegative reaction");
             for(const auto& entry:reactions) {
                 const auto name=entry.first.as<std::string>();
-                if(!entry.second.IsScalar())throw std::runtime_error("scalar2d.reaction_regions values must be nonnegative finite numbers");
-                const double reaction=entry.second.as<double>();
-                if(!(reaction>=0)||!std::isfinite(reaction))throw std::runtime_error("scalar2d.reaction_regions values must be nonnegative finite numbers");
+                const auto reaction=scalar_reaction(entry.second,"scalar2d.reaction_regions."+name,
+                    "scalar2d.reaction_regions values must be nonnegative finite numbers or affine reactions");
                 if(!c.reaction_regions.emplace(name,reaction).second)throw std::runtime_error("Duplicate scalar2d reaction region");
             }
         }

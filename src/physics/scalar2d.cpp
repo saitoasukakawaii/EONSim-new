@@ -83,19 +83,21 @@ void solve_scalar2d(MPI_Comm comm,const MeshPartition& mesh,const Config& config
     // Scalar k and tensor kI retain the historical P1/Q1 signature, including
     // scalar region overrides. A tensor domain records every symmetric entry.
     const bool regional_capacity=!materials.capacity_regions.empty();
-    const bool reaction_signature=c.reaction>0||!materials.reaction_regions.empty();
+    const bool reaction_signature=materials.affine_reaction||c.reaction.constant()>0||!materials.reaction_regions.empty();
     if(materials.affine_capacity||regional_capacity||reaction_signature) {
         scalar_detail::append_scalar_material_signature(signature_values,c.diffusivity,materials);
-        if(materials.affine_capacity)scalar_detail::append_scalar_affine_capacity_signature(signature_values,c.capacity,materials);
+        if(materials.affine_reaction||materials.affine_capacity)scalar_detail::append_scalar_affine_capacity_signature(signature_values,c.capacity,materials);
         else scalar_detail::append_scalar_capacity_signature(signature_values,c.capacity,materials);
     } else if(materials.isotropic)for(const auto& p:materials.regions)signature_values.insert(signature_values.end(),{double(p.first),p.second.xx()});
     else scalar_detail::append_scalar_material_signature(signature_values,c.diffusivity,materials);
-    if(materials.affine_capacity||reaction_signature)scalar_detail::append_scalar_reaction_signature(signature_values,c.reaction,materials);
+    if(materials.affine_reaction)scalar_detail::append_scalar_affine_reaction_signature(signature_values,c.reaction,materials);
+    else if(materials.affine_capacity||reaction_signature)scalar_detail::append_scalar_reaction_signature(signature_values,c.reaction,materials);
     signature_values.push_back(config.time_control.events.size());signature_values.insert(signature_values.end(),config.time_control.events.begin(),config.time_control.events.end());
     signature_values.push_back(config.time_control.step_sizes.size());signature_values.insert(signature_values.end(),config.time_control.step_sizes.begin(),config.time_control.step_sizes.end());
-    const std::string signature_domain=materials.affine_capacity?"scalar2d-affine-capacity-v1-":
+    const std::string signature_domain=materials.affine_reaction?"scalar2d-affine-reaction-v1-":
+        (materials.affine_capacity?"scalar2d-affine-capacity-v1-":
         (reaction_signature?"scalar2d-reaction-v1-":
-        (regional_capacity?"scalar2d-capacity-v1-":(materials.isotropic?"scalar2d-":"scalar2d-material-v2-")));
+        (regional_capacity?"scalar2d-capacity-v1-":(materials.isotropic?"scalar2d-":"scalar2d-material-v2-"))));
     const auto signature=state_signature(mesh,signature_domain+c.manufactured,signature_values);
     if(!config.restart.empty()) {
         std::map<std::string,std::size_t> sizes{{"scalar",accepted.size()}};
@@ -122,10 +124,10 @@ void solve_scalar2d(MPI_Comm comm,const MeshPartition& mesh,const Config& config
         try {
             scalar_detail::evaluate_scalar_assembly(comm,space,plan,workspace,
                 q,c.transient?&reference:nullptr,accepted,stage,af,
-                [&](std::size_t ci,const ScalarVolumePoint& point,double capacity) {
+                [&](std::size_t ci,const ScalarVolumePoint& point,double capacity,double reaction) {
                     const auto e=exact(c,point.position,c.transient?t:0);
                     return c.manufactured.empty()?value(c.source,point.position,c.transient?t:0):
-                        manufactured_source(c,e,materials.cells[ci],capacity,materials.cell_reactions[ci]);
+                        manufactured_source(c,e,materials.cells[ci],capacity,reaction);
                 },
                 [&](std::size_t ei,const ScalarBoundaryPoint& point) {
                     const auto& data=plan.traces[ei];
@@ -166,16 +168,17 @@ void solve_scalar2d(MPI_Comm comm,const MeshPartition& mesh,const Config& config
             double balance[4]{},all_balance[4]{};
             for(std::size_t ci=0;ci<geometry.size();++ci)for(std::size_t qi=0;qi<geometry[ci].quadrature.points.size();++qi) {
                 const auto& p=geometry[ci].quadrature.points[qi];const double capacity=geometry[ci].capacities[qi];
+                const double reaction=geometry[ci].reactions[qi];
                 const auto e=exact(c,p.position,c.transient?t:0);
                 balance[1]+=p.weight*(c.manufactured.empty()?value(c.source,p.position,c.transient?t:0):
-                    manufactured_source(c,e,materials.cells[ci],capacity,materials.cell_reactions[ci]));
+                    manufactured_source(c,e,materials.cells[ci],capacity,reaction));
                 const auto dofs=space.cell_dofs(ci);
                 if(c.transient)for(std::size_t i=0;i<dofs.size();++i) {
                     const auto node=dofs[i];
                     balance[0]+=p.weight*capacity*p.value[i]*(solved.values[node]-reference[node])/q;
                 }
-                if(materials.cell_reactions[ci]!=0)for(std::size_t i=0;i<dofs.size();++i)
-                    balance[3]+=p.weight*materials.cell_reactions[ci]*p.value[i]*solved.values[dofs[i]];
+                if(reaction!=0)for(std::size_t i=0;i<dofs.size();++i)
+                    balance[3]+=p.weight*reaction*p.value[i]*solved.values[dofs[i]];
             }
             for(std::size_t ei=0;ei<mesh.edges.size();++ei) {
                 const auto& edge=mesh.edges[ei];const auto& trace=plan.traces[ei];

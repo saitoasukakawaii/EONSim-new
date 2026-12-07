@@ -1,5 +1,9 @@
 # EONSim Codex Development Progress
 
+## FEM-GEN-07 · 静态仿射空间反应 · 2026-12-07
+
+状态：in_progress。用户要求直接开发、优先上传代码、最后 PR 合并；基线为已完成 GEN06 的 `51e1916007040269653c1e560a30a94ee3b26769`，分支 `codex/fem-gen-07-affine-reaction`。本轮实现 P1/Q1/P2 的静态物理 XY 仿射反应、实际闭域非负检查、逐积分点矩阵/MMS/诊断、全局实际反应定解和完整重启身份。旧零梯度配置保留原签名与算术。锁定 PETSc 3.23.7 Release 构建已通过；独立数值、恢复及跨版本验证正在执行，尚未验收或合并。后续按真实结果补充会话记录及知识草稿。
+
 ## FEM-GEN-06 · 静态仿射空间容量 · 2026-12-07
 
 状态：**done（实现及源码验收完成，PR #100 已合入 main）**。已核实 [PR #100](https://github.com/saitoasukakawaii/EONSim-new/pull/100) 于北京时间 2026-12-07 13:27:49 由账户 `saitoasukakawaii` 合并为 `9362bd2c2ab80f9400b73ad1d7a44b7afb69dd88`；四项必需检查成功，合并 tree `c174320bbd45188854f826680511b5cbc6837d7d` 与已验证源码相同。开发基线为 GEN05 的 `d8571036491501dc73b39cea4126320d5c1e6c3d`，原本地实现 `fdeef04685f63b743fa39c3450e2ad4eae7807da`，远端实现 `63cd861f73f98e9443d80d33f3537b45e81473f3`。本次补充提交只归档文档与证据，最终文档检查及合并事实见对应补充 PR。

@@ -37,6 +37,7 @@ ScalarAssemblyPlan prepare_scalar_assembly(MPI_Comm comm,const ScalarSpace2D& sp
             for(int a=0;a<cell.vertices;++a)data.xyz[a]=mesh.nodes.at(cell.nodes[a]).position;
             data.quadrature=make_scalar_cell_quadrature(data.xyz,space.cell_spec(ci));
             const auto& capacity=plan.materials.cell_capacities[ci];
+            const auto& reaction=plan.materials.cell_reactions[ci];
             // Physical affine c reaches its extrema at these geometry vertices:
             // Tri3 is affine and valid Q1 uses nonnegative geometry shape values.
             // Checking only interior Gauss points would miss a nonpositive corner.
@@ -44,6 +45,11 @@ ScalarAssemblyPlan prepare_scalar_assembly(MPI_Comm comm,const ScalarSpace2D& sp
                 const double value=capacity.evaluate(data.xyz[a][0],data.xyz[a][1]);
                 if(!(value>0)||!std::isfinite(value))
                     throw std::runtime_error("Scalar capacity must be positive and finite at every cell vertex");
+                // The same closed-cell support argument applies to affine r,
+                // but zero is valid, including on an entire boundary edge.
+                const double sink=reaction.evaluate(data.xyz[a][0],data.xyz[a][1]);
+                if(!(sink>=0)||!std::isfinite(sink))
+                    throw std::runtime_error("Scalar reaction must be nonnegative and finite at every cell vertex");
             }
             for(std::size_t qi=0;qi<data.quadrature.points.size();++qi) {
                 const auto& point=data.quadrature.points[qi];
@@ -51,6 +57,10 @@ ScalarAssemblyPlan prepare_scalar_assembly(MPI_Comm comm,const ScalarSpace2D& sp
                 if(!(value>0)||!std::isfinite(value))
                     throw std::runtime_error("Scalar capacity must be positive and finite at quadrature points");
                 data.capacities[qi]=value;
+                const double sink=reaction.evaluate(point.position[0],point.position[1]);
+                if(!(sink>=0)||!std::isfinite(sink))
+                    throw std::runtime_error("Scalar reaction must be nonnegative and finite at quadrature points");
+                data.reactions[qi]=sink;
             }
             const auto dofs=space.cell_dofs(ci);
             for(std::size_t i=0;i<dofs.size();++i)data.ids[i]=space.algebra_id(dofs[i]);
@@ -84,12 +94,15 @@ ScalarAssemblyPlan prepare_scalar_assembly(MPI_Comm comm,const ScalarSpace2D& sp
         if(!all)throw std::runtime_error(space.quadratic()?"P2 boundary absent from mesh":"Scalar boundary tag absent from mesh");
     }
     verify_scalar_material_regions(comm,mesh,plan.materials);
-    if(plan.nullspace&&(config.reaction>0||!config.reaction_regions.empty())) {
+    if(plan.nullspace&&(plan.materials.affine_reaction||config.reaction.constant()>0||!config.reaction_regions.empty())) {
         // A positive fallback can be overridden by zero on every actual cell.
         // Conversely a reacting region may exist on only one rank. Decide from
         // the distributed physical coefficients, never the local configuration.
-        int local=std::any_of(plan.materials.cell_reactions.begin(),plan.materials.cell_reactions.end(),
-                              [](double reaction){return reaction>0;}),global=0;
+        // Inspect the validated values actually used by the operator. An affine
+        // law can anchor the interior even when its intercept or a vertex is zero.
+        int local=std::any_of(plan.cells.begin(),plan.cells.end(),[](const auto& cell) {
+            return std::any_of(cell.reactions.begin(),cell.reactions.end(),[](double reaction){return reaction>0;});
+        }),global=0;
         MPI_Allreduce(&local,&global,1,MPI_INT,MPI_MAX,comm);
         plan.nullspace=global==0;
     }

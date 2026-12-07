@@ -1,5 +1,9 @@
 # EONSim Codex Task Queue
 
+## FEM-GEN-07 · 静态仿射空间反应 · 2026-12-07
+
+状态：in_progress。从 `main@51e1916007040269653c1e560a30a94ee3b26769` 领取一个可独立验收的增量：在既有二维 P1/Q1/P2 上扩展 `reaction` / `reaction_regions` 为静态物理 XY 仿射定律。验收包括独立 FE/时间轨迹与汇项平衡、闭域非负性及单 rank 错误传播、全 Neumann 全局定解、完整 K/c/r 重启身份与旧零梯度跨版本恢复。优先推送实现，随后补齐选测/案例/文档并创建 PR；保护检查通过后按用户授权锁定 head 合并。时变/非线性反应、新拓扑和性能研究不在本增量。
+
 ## FEM-GEN-06 · 静态仿射空间容量 · 2026-12-07
 
 状态：**done（实现及源码验收完成，PR #100 已合入 main）**。已核实 [PR #100](https://github.com/saitoasukakawaii/EONSim-new/pull/100) 于北京时间 2026-12-07 13:27:49 由账户 `saitoasukakawaii` 合并为 `9362bd2c2ab80f9400b73ad1d7a44b7afb69dd88`，四项必需检查成功。基线 `d8571036491501dc73b39cea4126320d5c1e6c3d`；原本地实现 `fdeef04685f63b743fa39c3450e2ad4eae7807da`、远端实现 `63cd861f73f98e9443d80d33f3537b45e81473f3` 与合并提交的完整 tree 均为 `c174320bbd45188854f826680511b5cbc6837d7d`。本次独立补充 PR 仅归档文档与证据，其最终检查和合并结果见对应 PR。
