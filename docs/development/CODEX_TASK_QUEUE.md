@@ -2,9 +2,13 @@
 
 ## FEM-GEN-09 · 静态仿射 Robin 边界系数 · 2026-12-07
 
-状态：in_progress；依赖 GEN08 已合并，基线 `0986f25b1f36e8d3ddc1463c742cd972812a1af1`。按用户直接执行下一步的授权，领取 G2 边界的有界增量：既有 P1/Q1/P2 支持静态物理 XY 仿射 Robin 系数，实际闭边严格正且有限，旧正数输入继续有效。
+状态：**review（实现与源码验收完成；最终检查/合并事实见 PR #104）**。基线 `0986f25b1f36e8d3ddc1463c742cd972812a1af1`；分支 `codex/fem-gen-09-affine-robin`。按用户要求先上传生产实现 `f25ed2da38282a302aac3b7beb47345913dcfac9`，再上传测试/示例/选测 `208f302b33c5c9ed89401b045e737b44aa6fe71d`；两次完整 tree 均核对相等。对应 [PR #104](https://github.com/saitoasukakawaii/EONSim-new/pull/104)。
 
-验收包含独立加权边矩阵/载荷、有理参考、真实瞬态与 mixed 稳态、仅单 rank Robin 定解及坏端点共同失败、完整边界/K/c/r 重启身份、七类历史域零梯度兼容与选定 GEN08 双向探针。按顺序先上传生产代码、再补测试/示例/文档，最终四项必需检查成功后锁定 head 合并。零或负实际 Robin、时变/非线性边界、新拓扑和性能资格不在本增量范围，未执行项不计通过。
+已完成 P1/Q1/P2 的物理 XY 静态仿射 Robin、闭边端点/积分点严格正有限检查、MMS/边矩阵同点缓存、完整边界及 K/c/r 身份、七旧域零梯度兼容。锁定 Release 构建、3 项 CTest、40 项 Python、standalone 算子通过。新数值 12 场景由首轮 10 项与修复后 2 项共同覆盖，24 有效命令/26 实际命令；恢复首次 139 结果/193 命令、GEN08 两代表双向探针 2 场景/22 命令及实际 mixed 示例通过。夹具失败和示例读取器错误分别保留，未放宽容差或为归档重跑。
+
+远端[源码 run 47773363736](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47773363736)已实际通过 **102/102 项 Release 与 68 项 Python**，数值失败/跳过/旧复用均为零。选测、Release 和证据收据三个 job 均成功，102 个名称的计划与收据集合相同，所有来源指向本 run 的 Release。最终修正后的数值脚本由该次 CI 完整执行；本地分次覆盖和失败记录继续保留。 最终文档 head 只新增文档与证据，须核对已有数值来源复用和完整网站/草稿隔离，再按用户授权锁定 head SHA squash 合并；实际合并状态以 PR 元数据为准。
+
+[验收档案](../research/data/fem-gen-09/validation.json)、[输入契约](SCALAR_2D.md#静态仿射-robinfem-gen-09)、[未发布草稿](../../website/drafts/affine-robin-traces-and-boundary-heat-balance.md) 同步。当前仅验收既有二维空间的静态仿射 Robin，不把时变/非线性/曲边、新收敛阶或性能写为完成。后续继续沿通用 FEM 路线选择一个独立可验收的具体边界或材料增量；本轮不增加通用表达式框架、材料历史或新零空间策略。
 
 ## FEM-GEN-08 · 静态仿射空间扩散张量 · 2026-12-07
 

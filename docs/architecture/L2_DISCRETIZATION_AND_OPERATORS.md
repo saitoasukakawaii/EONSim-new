@@ -121,7 +121,7 @@ kernel 仍只消费数值，不解释标签、通信或提交历史。统一常 
 manufactured 禁止组合保持。P1/Q1 既有容量率诊断使用同一单元 c。
 
 静态 c 不改变时间未知量：接受历史保存 u，alpha rate 保存 u 的算法导数；
-没有容量加权历史或新增 checkpoint dataset。不启用下述反应或仿射容量签名扩展时，省略容量映射或空映射保留原签名
+没有容量加权历史或新增 checkpoint dataset。不启用下述反应、仿射容量/扩散或仿射 Robin 签名扩展时，省略容量映射或空映射保留原签名
 域与参数序列；非空映射分别使用 `scalar2d-capacity-v1-`、
 `scalar-p2-capacity-v1-`，记录完整 K 和 c 的默认值及排序覆盖，包括本 rank
 没有的区域和未被单元使用的默认值。配置身份不能只由本地实际单元系数推断。
@@ -161,7 +161,7 @@ FEM-GEN-04 不包含连续空间容量，仿射扩展见下文 FEM-GEN-06；时�
 默认值或单 rank 结果。旧零反应配置不增加该归约。全局实际反应为零才执行原
 `1e-11` 相容性检查及 FE 体积零均值；有正反应时不投影载荷或减去解/制造解均值。
 
-K 与反应的全部梯度为零且未启用下述仿射容量域时，反应默认值为正或映射非空则启用 `scalar2d-reaction-v1-` /
+K、反应与 Robin 的全部梯度为零且未启用下述仿射容量域时，反应默认值为正或映射非空则启用 `scalar2d-reaction-v1-` /
 `scalar-p2-reaction-v1-`，完整记录 K/c/r 默认值、映射数量及排序后的规范 tag
 与系数，包括全零覆盖、未使用默认值和本 rank 没有的区域；反应 `+0/-0` 规范
 为同一数值。默认 r=0 且映射为空时，沿用原 K/c 签名域与参数序列。
@@ -211,10 +211,10 @@ GEN06 的 `source(cell,point,c_q)`、局部质量/历史和 P1/Q1 的 stage 容�
 端点时间、lifting 和接受/重试规则均保留。统一常 K 的 MMS 使用积分点 c，原
 K 区域/MMS 禁止组合及自然通量定义不变。
 
-K 与反应的全部梯度为零时，任一配置容量梯度非零，包括未使用 fallback，启用
+K、反应与 Robin 的全部梯度为零时，任一配置容量梯度非零，包括未使用 fallback，启用
 `scalar2d-affine-capacity-v1-` / `scalar-p2-affine-capacity-v1-`。新域记录完整
 K/c/r 默认值、规范 tag 的排序映射和容量截距/梯度；当前单元取值不能替代完整
-配置身份。K、容量与反应的全部梯度为零时保留更早域与参数次序。日志 `integral` 仍为
+配置身份。K、容量、反应与 Robin 的全部梯度为零时保留更早域与参数次序。日志 `integral` 仍为
 `integral(u)`；静态容量储量为 `integral(c*u)`，全 Neumann 时满足 GEN05 的源汇关系。
 
 该缓存每本地单元增加 16 个 double，容量模型相较单值增加两个梯度分量；
@@ -269,10 +269,10 @@ checkpoint dataset 不变，不引入 `grad(r)`、材料历史或新的 DoF。
 不能用截距、配置默认值或单 rank 结果替代。全局实际全零时继续执行旧
 `1e-11` 相容性和 FE 零均值规范。仍限于现有连通域，不新增分连通分量零空间。
 
-当全部扩散梯度为零且任一配置反应梯度非零时，`scalar2d-affine-reaction-v1-` /
+当全部扩散与 Robin 梯度为零且任一配置反应梯度非零时，`scalar2d-affine-reaction-v1-` /
 `scalar-p2-affine-reaction-v1-` 优先于仿射容量域；记录完整 K、容量与反应的
 默认值和规范 tag 排序映射。容量和反应均以截距/XY 梯度三元组记录，即使
-容量恒定或默认值未被使用。K 与反应的全部梯度为零时保留原各域、参数次序和常量
+容量恒定或默认值未被使用。K、反应与 Robin 的全部梯度为零时保留原各域、参数次序和常量
 算术；signed zero 与数值等价的名称/标签写法规范一致。
 
 缓存每本地单元另占 16 个 double，反应定律比原单值多两个梯度分量；尚无
@@ -306,7 +306,8 @@ solve 几何准备的原 `local_stage` 检查实际角点、体积分点和外�
 
 `ScalarAssemblyCell::diffusivities` 缓存原 16 个体积分点张量，
 `ScalarAssemblyBoundary::diffusivities` 缓存原 4 个外边点的邻单元张量。
-`source(cell,point,K_q,c_q,r_q)` 与 `natural(edge,point,K_q)` 消费相同点值；
+`source(cell,point,K_q,c_q,r_q)` 与 GEN08 的 `natural(edge,point,K_q)` 消费相同点值；
+GEN09 为后者增加同一边点的 Robin 系数参数。
 局部 kernel 累加 `grad(N_i)^T K_q grad(N_j)`，弱式不另加 `grad(K)`。
 制造解按强式计算，必须使用
 
@@ -326,11 +327,11 @@ K 静态不变，不增加时间导数、材料历史或 checkpoint dataset；�
 仍只使用 c，alpha stage、lifting、接受与重试、P2 整数身份均沿用。
 SPD 扩散不改变现有连通域的常数模态及实际反应判定规则。
 
-任一配置 K 梯度非零，包括未使用默认值，选用最高优先级
+所有 Robin 梯度为零而任一配置 K 梯度非零时，包括未使用默认值，选用
 `scalar2d-affine-diffusion-v1-` / `scalar-p2-affine-diffusion-v1-`。
 记录默认及全部规范 tag 排序区域的 K0/Gx/Gy 九系数，以及完整 c/r
 截距/XY 梯度三元组和映射数量；常量、未使用默认值与非本地覆盖均不省略。
-所有 K 梯度为零时保持原六类签名：各向同性、张量/区域、区域容量、常反应、
+所有 K 与 Robin 梯度为零时保持原六类签名：各向同性、张量/区域、区域容量、常反应、
 仿射容量、仿射反应，参数次序和原常量算术保留。signed zero 与标量/矩阵
 等价写法在身份中规范一致；新签名不采用物理采样值代替配置。
 
@@ -344,6 +345,59 @@ b 分量以及 law 的常量点缓存。没有测量速度或总内存，不将�
 最终检查与合并状态以 [PR #103](https://github.com/saitoasukakawaii/EONSim-new/pull/103) 为准。
 支持范围限于既有二维空间、静态物理 XY 仿射 SPD K；时变、非线性、更高次 K、
 半正定或不定扩散、新拓扑、性能和多节点资格均未扩展。
+
+### FEM-GEN-09：仿射 Robin、闭边支撑与边界身份
+
+现有 Tri3/P1、Quad4/Q1、共形混合网格及直边 Tri3/P2 支持
+`n·K·grad(u)+alpha(x,y)*u=g`，其中 `alpha=a0+ax*x+ay*y` 静态定义于物理 XY。
+Robin 的 `coefficient` 接受原正有限标量或严格 `{constant, gradient: [ax, ay]}`；
+两键必填，三个数均有限，未知/重复键、错误形状及 NaN/Inf 拒绝。非 Robin
+条件不能填写 `coefficient`，其 `ScalarRobinCoefficient2D` 默认构造仅表示未使用的
+零 sentinel；显式零常量或零梯度零截距仍拒绝，不将 Robin 自动改成 Neumann。
+零梯度保持旧正数校验和常量直返，不执行坐标乘加；signed zero 统一规范化。
+
+非零梯度允许零或负截距，正性只要求在该标签实际施加 Robin 的闭直边上成立，
+不要求原点、相邻单元内部或其他边界上的延拓为正。对端点 x0、x1，
+`alpha((1-t)*x0+t*x1)=(1-t)*alpha(x0)+t*alpha(x1)`，`0<=t<=1`；
+两端严格正即可覆盖整条边。P2 场迹基函数的符号不影响此几何结论。
+零端点或负端点都拒绝，即使内部 Gauss 点全部为正；实际四个边积分点还须
+复验正有限，捕获有限系数在坐标求值时的溢出。检查只作用于 Robin 支撑，
+置于 solve 几何准备的原 `local_stage`，局部错误同步后才检查全局标签存在性。
+`-prepare` 验证语法/系数及既有网格条件，不证明实际 Robin 支撑正性。
+
+`ScalarAssemblyBoundary::robin_coefficients` 按原四点顺序缓存 alpha；非 Robin
+trace 保持零值。`natural(edge,point,K_q,alpha_q)` 与局部边矩阵使用同一缓存。
+边界弱式贡献为 `B_R,ij=integral_R(alpha*N_i*N_j)` 与 `b_R,i=integral_R(g*N_i)`；
+显式 g 已是完整 conormal 加 alpha*u，不再次乘 K 或 alpha。MMS 用同一边点 K
+和 alpha 构造 `g=n·K·grad(u_stage)+alpha_q*u_stage`，保留两驱动各自原通量算术。
+不产生 `grad(alpha)` 项，不改变体 PDE；Robin 作用于当前 stage 未知量，
+历史载荷仍只由容量质量矩阵产生。BE、变步 BDF2、generalized-alpha、端点恢复、
+Dirichlet lifting、接受/重试及 checkpoint dataset 均沿用。
+
+既有连通域上任一真实正 Robin 边通过 `integral_R(alpha*v^2)` 约束常数模态，
+故继续采用现有配置边界 anchoring，并验证配置标签确实全局存在；不新增
+零/负 Robin、多连通分量或纯 Neumann 规则。端点正性与场基函数正性无关。
+
+任一配置 Robin 梯度非零时，新最高优先级域为 `scalar2d-affine-robin-v1-` /
+`scalar-p2-affine-robin-v1-`。记录边界数量、按规范 tag 排序的全部边界 type、
+alpha 截距/XY 梯度三元组及完整 value/rate，再记录默认和全部区域的 K 九系数、
+c/r 三系数与映射数量，包括常量、非本地边界/区域和未使用材料默认值。
+即使不同定律在当前边上取值相同，也不能用边点采样值替代完整配置身份。
+全部 Robin 梯度为零时，七类旧域保持原参数序列：GEN08 的仿射扩散域和此前
+各向同性、张量/区域、区域容量、常反应、仿射容量、仿射反应六域；旧边界
+参数序列不追加梯度或数量，正标量与等价零梯度对象保留原身份及常量算术。
+
+缓存另增 4 double/外边，定律保存截距和两个梯度；没有速度或总内存测量。
+生产实现固定于 [f25ed2da](https://github.com/saitoasukakawaii/EONSim-new/commit/f25ed2da38282a302aac3b7beb47345913dcfac9)，
+[严格输入与 mixed 示例](../development/SCALAR_2D.md#静态仿射-robinfem-gen-09) 给出使用方式。
+本地 Release 构建、三个相关 CTest、40 项 Python 与 standalone 局部算子检查已通过。
+新数值 12 场景由首轮 10 项和夹具修复后 2 项补跑覆盖，恢复首次 139 结果/193 命令、
+GEN08 两代表族四次双向恢复与实际 mixed 示例通过；没有将分次覆盖写成单次绿跑。
+
+远端[源码 run 47773363736](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47773363736)实际通过 102/102 项 Release 与 68 项 Python，未复用旧数值来源。完整网站/草稿隔离和文档 head 的来源复用在最终 PR 检查中核实。
+
+统一入口为[GEN09 验证记录](../research/data/fem-gen-09/validation.json)。本增量不扩展时变、
+非线性或更高次 Robin、曲边/新拓扑、新时间格式、性能及多节点资格。
 
 借鉴 libCEED/MFEM，把算子理解为：全局分布式未知量 → 本地含 ghost 场 → 单元自由度 → 积分点值/梯度 → 物理响应 → 转置累加。对同一试探/检验空间的线性问题，可以用 `A = Pᵀ Eᵀ Bᵀ D B E P` 表示这一分解（此处暂不包含非零本质边界修正）：
 

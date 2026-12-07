@@ -2,7 +2,19 @@
 
 ## FEM-GEN-09 · 静态仿射 Robin 边界系数 · 2026-12-07
 
-状态：in_progress。用户再次要求直接推进下一增量、优先上传代码、最后 PR 合并。已核对 main 为 GEN08 合并提交 `0986f25b1f36e8d3ddc1463c742cd972812a1af1`，没有开放 PR；使用隔离分支 `codex/fem-gen-09-affine-robin`。本轮扩展现有 P1/Q1/P2 的 `n·K·grad(u)+alpha*u=g`，允许静态物理 XY `alpha=a0+ax*x+ay*y`；实际使用的闭外边上严格正有限。端点支撑检查、逐边积分点缓存、MMS/显式自然载荷、完整配置身份及七类历史零梯度域兼容共同验收，不改变已有时间历史或纯 Neumann 规则。生产实现已接线，锁定 PETSc 3.23.7 Release 的 eonsim/verify_runtime 构建通过，独立局部算子执行和配置语法编译通过；端到端独立验收进行中，未把待执行项计为通过。
+状态：**review（实现与源码验收完成，PR #104 合并前检查点）**。用户要求直接推进下一增量、优先上传代码、最后 PR 合并。已核对基线 main 为 GEN08 合并提交 `0986f25b1f36e8d3ddc1463c742cd972812a1af1`，起始无开放 PR；在隔离分支 `codex/fem-gen-09-affine-robin` 先上传生产实现 `f25ed2da38282a302aac3b7beb47345913dcfac9`，再上传测试/示例/选测 `208f302b33c5c9ed89401b045e737b44aa6fe71d`（tree `680c3f8377bfe43a246fa1574f5962c6c06d53e7`）。两次远端 tree 均与对应本地提交相同；交付跟踪 [PR #104](https://github.com/saitoasukakawaii/EONSim-new/pull/104)。
+
+P1/Q1/P2 的 `n·K·grad(u)+alpha*u=g` 接受静态物理 XY `alpha=a0+ax*x+ay*y`。实际施加 Robin 的闭直边端点和四个积分点必须严格正有限，允许实际边支撑合法的零/负截距；非 Robin 的内部零 sentinel 不等于合法零 Robin 输入。缓存 alpha 共用于边矩阵和 MMS，显式 g 保持完整自然载荷，Robin 不进入容量历史。新最高优先级签名保存全部边界及完整 K/c/r 配置；即使整条边的取值相同，配置定律改变仍拒绝重启。所有 Robin 梯度为零保留七类历史域和常量算术；不新增时间状态、DoF 或 checkpoint dataset。
+
+锁定 PETSc 3.23.7 Release 的 eonsim/verify_runtime 构建、**3 项 CTest、40 项 Python unittest** 通过；standalone C++ 算子执行与配置语法编译另计。新增数值 gate 的目标 12 场景由首轮 10 个通过场景和夹具修复后 2 个补跑场景共同覆盖：24 条有效覆盖命令，另保留首轮无效 singleton 夹具的 2 条成功求解命令，实际数值执行共 26 条，不能称为本地一次完整绿跑。724 个场/率比较最大差 `3.2473357336471054e-11`，144 个诊断值最大差 `1.6009416015094757e-12`，32 个边界交换比较最大差 `3.8898662069186685e-11`。独立 GL5 边矩阵/载荷、精确 Fraction 参考、MMS/显式轨迹、移位支撑与单 rank anchoring 均覆盖，原 P1/Q1 `2e-9`、P2 `2e-8` 门槛保持。
+
+恢复 gate 首次完整通过 139 项结果/193 命令：4 次新域与 14 次七类旧域同版恢复全零差；86 项身份变化、29 项非法输入、6 项单 rank 端点/溢出错误均预期拒绝，原 checkpoint、输出和分区不变。负/零端点但 Gauss4/5 全正的反例，以及仅实际 Robin 边为正的负截距对照均通过。GEN08 另有 2 代表场景/22 命令、4 次双向恢复，602 个场/率、230 个历史值和 20 对 HDF5 dataset 共 132 值全零差，metadata/schema 一致。既有 GEN08 binary 作为基线复用，跨版范围限于 Q1 仿射扩散和 P2 统一系数两族，不能扩大为七族跨版资格。
+
+真实 mixed 示例为 16 Tri3+8 Quad4、25 节点、MPI2，最大节点误差 `1.0191625321454012e-11`；实际输出 `integral(u)=2.5000000000003832`、`integral_R(alpha*u)=15.333333333326728`，分别对照 `2.5` 和 `46/3`。全自然 generalized-alpha 的弱式交换平衡最大差 `1.2878587085651816e-14`；既有梯度重构 `stage_flux_balance` 最大约 `1.076e-3`，二者定义不同，分别保留。首轮 singleton 网格过小、未使两 rank 均有单元；只修正该夹具并补测两场景。示例初次后处理误用要求高 ID 的测试读取器，改为按真实整数 ID 重读原输出，通过且输出哈希不变，没有重跑求解。
+
+远端[源码 run 47773363736](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47773363736)已实际通过 **102/102 项 Release 与 68 项 Python**，数值失败/跳过/旧复用均为零。选测、Release 和证据收据三个 job 均成功，102 个名称的计划与收据集合相同，所有来源指向本 run 的 Release。最终修正后的数值脚本由该次 CI 完整执行；本地分次覆盖和失败记录继续保留。 预览提交 `06fce52bdd1e5b6a5252baa875ba3273dcdd42a6` 的 tree 与源码 head 相同，父提交精确为基线和源码 head。源码网站检查按路径规则跳过实际构建；最终文档 head 另核对同 PR 数值证据复用、完整网站/草稿隔离和四项必需检查，合并事实以 PR 元数据为准。
+
+[结构化证据](../research/data/fem-gen-09/validation.json) · [输入与契约](SCALAR_2D.md#静态仿射-robinfem-gen-09) · [可运行示例](../../cases/scalar2d/affine_robin.yaml) · [未发布算法草稿](../../website/drafts/affine-robin-traces-and-boundary-heat-balance.md)。候选 binary SHA256 `406445d4108b081e005e7224d088e36a779b77d883c00e10883ce615df6dfb1c`。152 项 inventory/catalog 一致，166 条旧规则和 150 个旧 catalog 项保留，2781 个历史可分类路径的 CTest/Python 覆盖不减；4 个原有未映射研究源码路径单列。范围限于现有二维空间、静态物理 XY 仿射 Robin 与小网格 MPI1/2；时变/非线性/更高次系数、曲边/新拓扑、多连通分量、新收敛阶与性能资格未扩展。未运行 Debug、旧 PETSc 或本地全量。
 
 ## FEM-GEN-08 · 静态仿射空间扩散张量 · 2026-12-07
 

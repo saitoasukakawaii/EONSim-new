@@ -1,5 +1,41 @@
 # EONSim Codex Session Log
 
+## 2026-12-07 · FEM-GEN-09 仿射 Robin、优先上传与边界验收
+
+用户再次要求直接开发下一步、优先上传代码、最后 PR 合并。核对 GitHub main 已含 GEN08 合并 `0986f25b1f36e8d3ddc1463c742cd972812a1af1` 且没有开放 PR后，在隔离 worktree/分支 `codex/fem-gen-09-affine-robin` 领取静态仿射 Robin 增量。按当前 FEM 路线扩展既有边界定律，不增加通用表达式或材料框架。独立代理分别完成材料/解析/局部算子、数值参考和恢复验证；两次只读交叉审查覆盖生产集成、身份/拒绝测试和增量选测，没有发现阻塞问题。
+
+### 实现与数学边界
+
+`ScalarRobinCoefficient2D` 保存物理 XY 截距和两梯度；默认零构造仅供非 Robin sentinel，显式正标量或零梯度对象继续要求正有限。非零梯度允许非正截距，但实际闭 Robin 直边上必须严格正。端点凸组合论证依赖直边几何，不依赖可能为负的 P2 场迹基；四个实际边积分点仍复验有限性。检查位于原 geometry `local_stage`，没有新增可能与异常错序的 collective，标签存在性仍在同步之后检查。
+
+四点 alpha 缓存同供边矩阵和 MMS；显式 g 是完整 conormal 加 alpha*u。BE、变步 BDF2 与 generalized-alpha 保留原 stage/端点时刻、lifting、历史接受和恢复，Robin 没有历史项或 grad(alpha)。新最高优先级身份保存全部规范边界 tag/type/alpha/value/rate 和完整 K/c/r 配置，包含未使用材料默认值；即使 a0/ax 同时变化而 x=1 整条边的 alpha 不变，也必须拒绝旧 checkpoint。所有 Robin 梯度为零保留七类旧域的原参数次序及常量算术。
+
+### 本地真实验证
+
+锁定 PETSc 3.23.7、Open MPI 5.0.8、GNU 15.3.0、Release，构建 eonsim/verify_runtime 成功。实际 CTest 是 runtime_mpi、scalar_p2_verification、scalar_affine_diffusion 三项；新数值/恢复脚本直接执行，不另算 CTest。standalone C++ 算子编译/执行和配置语法编译通过；选测 36 项与精确 Fraction 参考 4 项 unittest 通过。命令、源码/helper/锁/二进制与原日志指纹见[validation.json](../research/data/fem-gen-09/validation.json)。
+
+独立数值使用 GL5 边积分加既有 volume/time oracle，不调用生产 kernel。724 个场/率对最大差 `3.2473357336471054e-11`，144 个必需诊断值最大差 `1.6009416015094757e-12`；32 个 Robin 交换比较最大差 `3.8898662069186685e-11`。8 个瞬态场景的中心采样错误参考均可被原容差区分。全自然 alpha 的实际输出弱式交换平衡最大差 `1.2878587085651816e-14`；梯度重构 flux_balance 最大约 `1.076e-3`，未将其替换为边界施加载荷或误报为弱式守恒误差。
+
+恢复 gate 首次完整 139 结果/193 命令：72 个 rc0、121 个预期 rc1（86 身份、29 输入、6 单 rank 几何）。4 次新域恢复比较 172 场/率和 92 历史值，14 次七域同版恢复比较 602 场/率和 316 历史值，均零差。唯一 Robin 边在 rank 1、两 rank 各有单元的实际断言成立；负/零端点但内部 Gauss4/5 正、有限系数求值溢出都共同拒绝，原 checkpoint/输出/分区不变。负截距仅实际边支撑正的对照成功。
+
+另以既有 GEN08 binary 做 Q1 仿射扩散与 P2 统一系数两场 MPI2 双向探针，22 命令全成功、4 次恢复；完整比较组 602 场/率、230 历史值和 20 对 HDF5 dataset 共 132 数值全零差，metadata/schema 一致。七域同版与两代表跨版范围分开，不重建旧基线。真实 mixed 示例 24 单元/25 节点，prepare 与 MPI2 两命令成功，最大节点误差 `1.0191625321454012e-11`；输出积分 u=`2.5000000000003832`、alpha*u=`15.333333333326728`，分别对应 2.5 和 46/3。
+
+### 保留的失败与修正范围
+
+- 数值主脚本首轮前 10 场景通过，随后 n=1 的 singleton 夹具虽然求解成功，却没有使两 rank 都持有单元，因此 owner 断言正确失败。保留原失败 receipt/日志和 22 个成功生产命令；仅将这两个目标场景改为 n=2 八三角、单独重标记一条左上外边为 Robin，补跑 2 场景/4 命令通过。目标 12 场景的有效覆盖是 24 命令，实际数值命令共 26；不是本地一次完整绿跑。前十个输入、积分、时间方程与容差未改，不为这次夹具修正重复运行。
+- 真实 YAML 示例的 prepare/solve 首次成功；初次后处理误用要求 ID 大于 2^53 的测试 helper，而示例网格使用普通整数 ID。保留该后处理失败，换用原整数 ID 读取已有 VTU/PVTU，输出六文件哈希前后相同；没有新增生产命令。
+- 初次全历史路径选测审计假定每个旧文件都已映射，在原有 docs/research/fem_g0a/check_artifacts.py 处停止。修正审计自身，明确报告四个既有未映射研究源码；2781 个原可分类路径覆盖均不减，166 条旧规则和 150 项旧 catalog 完整保留。生产选测策略未因此改变。
+
+MPI 本地运行按窗口串行，避免混入 GEN08 记录中尚未确证根因的并发运行环境问题。本轮没有该 OpenMP 中止。未运行 Debug、旧 PETSc、本地全量、性能、收敛阶或多节点验证。
+
+### 上传、远端证据与交付
+
+生产本地 `4b464ccb06294de6523726a472b4183fee77bbe6` 同树上传为 `f25ed2da38282a302aac3b7beb47345913dcfac9`，tree `3940905f2da2857b6b8f530129bc95cf03fbd25d`；测试本地 `1436cbb61938b443a4f9706300df7bdb8fcd64eb` 同树上传为 `208f302b33c5c9ed89401b045e737b44aa6fe71d`，tree `680c3f8377bfe43a246fa1574f5962c6c06d53e7`。GitHub API 构树均核对完整 tree，更新分支限制 expected SHA，随后 fetch 同树对齐；[PR #104](https://github.com/saitoasukakawaii/EONSim-new/pull/104) 非 draft。没有修改工作流、保护、审批规则或跳过 CI。
+
+远端[源码 run 47773363736](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47773363736)已实际通过 **102/102 项 Release 与 68 项 Python**，数值失败/跳过/旧复用均为零。选测、Release 和证据收据三个 job 均成功，102 个名称的计划与收据集合相同，所有来源指向本 run 的 Release。最终修正后的数值脚本由该次 CI 完整执行；本地分次覆盖和失败记录继续保留。 Python 实际分组为 36+6+6+3+4+13。根代理从原日志重新提取 receipt/Release notice，并从累计 diff 重算 102 项清单与策略指纹；每项 origin 均为 run47773363736 / preview `06fce52bdd1e5b6a5252baa875ba3273dcdd42a6`。该 preview 的 tree 为 `680c3f8377bfe43a246fa1574f5962c6c06d53e7`，与源码 head 相同，parents 为指定基线和源码 head。三份 artifact 的 ID/字节数/digest 与上传日志一致；未下载 ZIP，未声称独立读取 JUnit/Test.xml/summary 内容。源码网站 run47773363723 只完成范围判定，完整构建与草稿隔离按路径规则跳过；最终文档 head 单独验证。
+
+按 eonsim-knowledge-capture Skill 形成[未发布算法草稿](../../website/drafts/affine-robin-traces-and-boundary-heat-balance.md)，同步架构、输入、进度、任务和知识索引。草稿保持 website/drafts/，不进入公开栏目。本节是合并前检查点；最终 head 四项必需检查和锁定 SHA 的 squash 合并事实从 PR 元数据核实，未执行项不预报通过。
+
 ## 2026-12-07 · FEM-GEN-08 仿射扩散、优先上传与闭域正定
 
 用户再次要求直接执行下一步、优先上传代码、最后 PR 合并。核实 GEN07 已由 #102 合入 `main@f17d0f220a7c2092f3f501961d0264a1acd57b08` 且无开放 PR，从此建立隔离工作树 `codex/fem-gen-08-affine-diffusion`。材料/输入、独立 FE 参考、恢复/拒绝验证并行实现，装配和两个驱动由主任务集成；独立交叉审查未发现阻塞问题。生产代码先于测试和文档上传。
