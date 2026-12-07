@@ -171,7 +171,6 @@ struct TimeIntegration { TimeScheme scheme=TimeScheme::backward_euler; double rh
 /// time factor. The original six coefficients are ordered [1,x,y,x^2,xy,y^2];
 /// cubic adds [x^3,x^2*y,x*y^2,y^3]. Validated tables start at zero and hold
 /// their last value after the final sample; they are neither periodic nor steps.
-using ScalarTimeSeries=std::vector<std::array<double,2>>;
 struct ScalarFunction {
     std::array<double,6> polynomial{};
     double rate=0;
@@ -184,21 +183,7 @@ struct ScalarFunction {
     }
     double time_factor(double time) const {
         if(!time_series)return std::exp(rate*time);
-        if(!std::isfinite(time))throw std::runtime_error("Non-finite scalar time_series evaluation time");
-        const auto& samples=*time_series;
-        if(time<=samples.front()[0])return samples.front()[1];
-        if(time>=samples.back()[0])return samples.back()[1];
-        const auto right=std::lower_bound(samples.begin(),samples.end(),time,
-            [](const auto& sample,double t){return sample[0]<t;});
-        if(time==(*right)[0])return (*right)[1];
-        const auto& left=*(right-1);
-        const double theta=(time-left[0])/((*right)[0]-left[0]);
-        const double a=left[1],b=(*right)[1];
-        // Opposite-sign finite endpoints can overflow b-a. Same-sign endpoints
-        // use a bounded difference and clamp rounding to the endpoint range.
-        if((a<=0&&b>=0)||(a>=0&&b<=0))return (1-theta)*a+theta*b;
-        const double interpolated=a+theta*(b-a);
-        return b>a?std::min(b,interpolated):std::max(b,interpolated);
+        return evaluate_scalar_time_series(*time_series,time);
     }
     /// Preserve the historical six-term arithmetic when cubic is all zero.
     /// Callers validate the result in their existing synchronized input stage.
@@ -223,7 +208,7 @@ struct Scalar2DConfig {
     ScalarDiffusionLaw2D diffusivity;
     ScalarCapacity2D capacity;
     double dt=.01;
-    ScalarReaction2D reaction; ///< Static XY sink law, nonnegative on its actual cell support.
+    ScalarReaction2D reaction; ///< Nonnegative spatial sink law with an optional nonnegative time factor.
     int steps=10;
     std::string manufactured; ///< Empty: user forcing; affine/quadratic/sine: analytical oracle.
     double manufactured_rate=0;
@@ -231,7 +216,7 @@ struct Scalar2DConfig {
     std::vector<ScalarBoundary> boundaries;
     std::map<std::string,ScalarDiffusionLaw2D> regions; ///< Static XY diffusivity laws by dimension-2 name/tag.
     std::map<std::string,ScalarCapacity2D> capacity_regions; ///< Static XY capacity laws; unspecified tags use capacity.
-    std::map<std::string,ScalarReaction2D> reaction_regions; ///< Static XY reaction laws; unspecified tags use reaction.
+    std::map<std::string,ScalarReaction2D> reaction_regions; ///< Independent reaction laws/time factors; unspecified tags use reaction.
     std::map<std::string,ScalarFunction> source_regions; ///< Independent dimension-2 source overrides; unspecified tags use source.
 
     /// Configuration identity, including initial data unused by a steady solve.
@@ -245,6 +230,11 @@ struct Scalar2DConfig {
         if(source.time_series||initial.time_series)return true;
         for(const auto& region:source_regions)if(region.second.time_series)return true;
         for(const auto& boundary:boundaries)if(boundary.value.time_series)return true;
+        return false;
+    }
+    bool has_time_reaction() const {
+        if(reaction.time_series())return true;
+        for(const auto& region:reaction_regions)if(region.second.time_series())return true;
         return false;
     }
 };

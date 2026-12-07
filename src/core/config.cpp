@@ -40,6 +40,27 @@ Space3::Vector<double> vector3(const YAML::Node& node,const std::string& locatio
     }
     return v;
 }
+std::shared_ptr<const ScalarTimeSeries> read_scalar_time_series(const YAML::Node& samples,
+                                                              const std::string& location,bool nonnegative=false) {
+    if(!samples.IsSequence()||samples.size()<2)
+        throw std::runtime_error(location+" time_series requires at least two [time, factor] samples");
+    ScalarTimeSeries data;
+    data.reserve(samples.size());
+    for(const auto& sample:samples) {
+        if(!sample.IsSequence()||sample.size()!=2||!sample[0].IsScalar()||!sample[1].IsScalar())
+            throw std::runtime_error(location+" time_series samples require two finite numbers");
+        const double time=sample[0].as<double>(),factor=sample[1].as<double>();
+        if(!std::isfinite(time)||!std::isfinite(factor))
+            throw std::runtime_error(location+" time_series samples must be finite");
+        if(data.empty()?time!=0:time<=data.back()[0])
+            throw std::runtime_error(location+" time_series must start at zero with strictly increasing times");
+        if(nonnegative&&factor<0)
+            throw std::runtime_error(location+" time_series factors must be nonnegative");
+        data.push_back({time==0?0:time,factor==0?0:factor});
+    }
+    return std::make_shared<const ScalarTimeSeries>(std::move(data));
+}
+
 ScalarFunction scalar_function(const YAML::Node& node,const std::string& location) {
     ScalarFunction f;
     if(node.IsScalar()) f.polynomial[0]=node.as<double>();
@@ -56,21 +77,7 @@ ScalarFunction scalar_function(const YAML::Node& node,const std::string& locatio
         if(node["rate"])f.rate=node["rate"].as<double>();
         if(const auto samples=node["time_series"]) {
             if(node["rate"])throw std::runtime_error(location+" time_series and rate are mutually exclusive");
-            if(!samples.IsSequence()||samples.size()<2)
-                throw std::runtime_error(location+" time_series requires at least two [time, factor] samples");
-            ScalarTimeSeries data;
-            data.reserve(samples.size());
-            for(const auto& sample:samples) {
-                if(!sample.IsSequence()||sample.size()!=2||!sample[0].IsScalar()||!sample[1].IsScalar())
-                    throw std::runtime_error(location+" time_series samples require two finite numbers");
-                const double time=sample[0].as<double>(),factor=sample[1].as<double>();
-                if(!std::isfinite(time)||!std::isfinite(factor))
-                    throw std::runtime_error(location+" time_series samples must be finite");
-                if(data.empty()?time!=0:time<=data.back()[0])
-                    throw std::runtime_error(location+" time_series must start at zero with strictly increasing times");
-                data.push_back({time==0?0:time,factor==0?0:factor});
-            }
-            f.time_series=std::make_shared<const ScalarTimeSeries>(std::move(data));
+            f.time_series=read_scalar_time_series(samples,location);
         }
     }
     for(double c:f.polynomial)if(!std::isfinite(c))throw std::runtime_error(location+" must be finite");
@@ -143,16 +150,21 @@ ScalarReaction2D scalar_reaction(const YAML::Node& node,const std::string& locat
                                  const std::string& input_error) {
     try {
         if(node.IsScalar())return ScalarReaction2D(node.as<double>());
-        keys(node,{"constant","gradient"},location);
-        const auto constant=node["constant"],gradient=node["gradient"];
-        if(!constant||!gradient)
+        keys(node,{"constant","gradient","time_series"},location);
+        const auto constant=node["constant"],gradient=node["gradient"],samples=node["time_series"];
+        if(!constant||(!gradient&&!samples))
             throw std::runtime_error("affine reaction requires constant and gradient");
         if(!constant.IsScalar())
             throw std::runtime_error("affine reaction constant must be a finite number");
-        if(!gradient.IsSequence()||gradient.size()!=2||
-           !gradient[0].IsScalar()||!gradient[1].IsScalar())
-            throw std::runtime_error("affine reaction gradient requires two finite numbers");
-        return ScalarReaction2D(constant.as<double>(),gradient[0].as<double>(),gradient[1].as<double>());
+        std::array<double,2> derivative{};
+        if(gradient) {
+            if(!gradient.IsSequence()||gradient.size()!=2||
+               !gradient[0].IsScalar()||!gradient[1].IsScalar())
+                throw std::runtime_error("affine reaction gradient requires two finite numbers");
+            derivative={gradient[0].as<double>(),gradient[1].as<double>()};
+        }
+        return ScalarReaction2D(constant.as<double>(),derivative[0],derivative[1],
+                                samples?read_scalar_time_series(samples,location,true):nullptr);
     } catch(const std::exception& error) {
         // Preserve established scalar-input prefixes for callers and failure gates.
         throw std::runtime_error(input_error+": "+location+": "+error.what());
@@ -741,20 +753,22 @@ Config read_config(const std::filesystem::path& path)
             else if(b["value"])throw std::runtime_error("Manufactured boundary values are generated from the exact solution");
             c.boundaries.push_back(bc);
         }
-        if(c.transient&&c.has_time_series_data()) {
+        if(c.transient&&(c.has_time_series_data()||c.has_time_reaction())) {
             const double end=c.dt*c.steps;
             if(!std::isfinite(end))throw std::runtime_error("Invalid scalar2d final time");
             auto& events=config.time_control.events;
-            const auto add_events=[&](const ScalarFunction& function) {
-                if(!function.time_series)return;
-                for(const auto& sample:*function.time_series)
+            const auto add_events=[&](const std::shared_ptr<const ScalarTimeSeries>& samples) {
+                if(!samples)return;
+                for(const auto& sample:*samples)
                     if(sample[0]>0&&sample[0]<end)events.push_back(sample[0]);
             };
-            // All configured loads contribute, including an unused fallback.
+            // All configured loads/reactions contribute, including unused fallbacks.
             // Initial data is sampled only at t=0 and adds no future events.
-            add_events(c.source);
-            for(const auto& region:c.source_regions)add_events(region.second);
-            for(const auto& boundary:c.boundaries)add_events(boundary.value);
+            add_events(c.source.time_series);
+            for(const auto& region:c.source_regions)add_events(region.second.time_series);
+            for(const auto& boundary:c.boundaries)add_events(boundary.value.time_series);
+            add_events(c.reaction.time_series());
+            for(const auto& region:c.reaction_regions)add_events(region.second.time_series());
             std::sort(events.begin(),events.end());
             events.erase(std::unique(events.begin(),events.end()),events.end());
         }

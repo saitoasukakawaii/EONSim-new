@@ -37,6 +37,7 @@ ScalarMaterialPlan prepare_scalar_materials(const MeshPartition& mesh,const Scal
         plan.affine_capacity=plan.affine_capacity||!entry.second.is_constant();
     }
     plan.affine_reaction=!config.reaction.is_constant();
+    plan.time_reaction=config.has_time_reaction();
     for(const auto& entry:config.reaction_regions) {
         if(!plan.reaction_regions.emplace(material_tag(mesh,entry.first),entry.second).second)
             throw std::runtime_error("Duplicate scalar reaction tag/name");
@@ -151,6 +152,19 @@ void append_scalar_affine_reaction_signature(std::vector<double>& parameters,con
         parameters.push_back(static_cast<double>(reaction.first));
         append(reaction.second);
     }
+}
+
+void append_scalar_time_reaction_signature(std::vector<double>& parameters,const ScalarReaction2D& fallback,
+                                           const ScalarMaterialPlan& plan) {
+    append_scalar_affine_reaction_signature(parameters,fallback,plan);
+    const auto append=[&](const ScalarReaction2D& reaction) {
+        const auto& samples=reaction.time_series();
+        parameters.push_back(samples?samples->size():0);
+        if(samples)for(const auto& sample:*samples)
+            parameters.insert(parameters.end(),sample.begin(),sample.end());
+    };
+    append(fallback);
+    for(const auto& reaction:plan.reaction_regions)append(reaction.second);
 }
 
 } // namespace eonsim::scalar_detail

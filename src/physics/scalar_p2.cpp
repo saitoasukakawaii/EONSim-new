@@ -114,8 +114,9 @@ void solve_scalar_p2(MPI_Comm comm,const MeshPartition& mesh,const ScalarP2Space
     TimeHistory history(accepted.size());TimeStepper clock(c.dt,c.steps,config.time_control);bool ready=false;
     const bool cubic_data=c.has_cubic_data();
     const bool time_series_data=c.has_time_series_data();
+    const bool time_reaction=materials.time_reaction;
     const bool regional_source=!materials.source_regions.empty();
-    const bool complete_function_signature=time_series_data||regional_source||cubic_data;
+    const bool complete_function_signature=time_reaction||time_series_data||regional_source||cubic_data;
     const bool complete_boundary_signature=complete_function_signature||plan.affine_robin;
     std::vector<double> parameters{double(c.transient),c.diffusivity.constant()[0],c.capacity.constant(),c.dt,
         double(config.time_integration.scheme),config.time_integration.rho_infinity,c.manufactured_rate};
@@ -123,14 +124,14 @@ void solve_scalar_p2(MPI_Comm comm,const MeshPartition& mesh,const ScalarP2Space
         parameters.insert(parameters.end(),f.polynomial.begin(),f.polynomial.end());
         if(complete_function_signature)parameters.insert(parameters.end(),f.cubic.begin(),f.cubic.end());
         parameters.push_back(f.rate);
-        if(time_series_data) {
+        if(time_reaction||time_series_data) {
             parameters.push_back(f.time_series?f.time_series->size():0);
             if(f.time_series)for(const auto& sample:*f.time_series)
                     parameters.insert(parameters.end(),sample.begin(),sample.end());
         }
     };
     append(c.source);append(c.initial);
-    if(time_series_data||regional_source) {
+    if(time_reaction||time_series_data||regional_source) {
         parameters.push_back(materials.source_regions.size());
         for(const auto& entry:materials.source_regions) {
             parameters.push_back(entry.first);append(entry.second);
@@ -147,11 +148,12 @@ void solve_scalar_p2(MPI_Comm comm,const MeshPartition& mesh,const ScalarP2Space
     // capability and, like non-isotropic K, receive a complete material domain.
     const bool material_signature=!materials.isotropic||!materials.regions.empty();
     const bool regional_capacity=!materials.capacity_regions.empty();
-    const bool reaction_signature=materials.affine_reaction||c.reaction.constant()>0||!materials.reaction_regions.empty();
+    const bool reaction_signature=time_reaction||materials.affine_reaction||c.reaction.constant()>0||!materials.reaction_regions.empty();
     if(complete_function_signature||plan.affine_robin||materials.affine_diffusion) {
         scalar_detail::append_scalar_affine_diffusion_signature(parameters,c.diffusivity,materials);
         scalar_detail::append_scalar_affine_capacity_signature(parameters,c.capacity,materials);
-        scalar_detail::append_scalar_affine_reaction_signature(parameters,c.reaction,materials);
+        if(time_reaction)scalar_detail::append_scalar_time_reaction_signature(parameters,c.reaction,materials);
+        else scalar_detail::append_scalar_affine_reaction_signature(parameters,c.reaction,materials);
     } else {
         if(materials.affine_capacity||material_signature||regional_capacity||reaction_signature)scalar_detail::append_scalar_material_signature(parameters,c.diffusivity,materials);
         if(materials.affine_reaction||materials.affine_capacity)scalar_detail::append_scalar_affine_capacity_signature(parameters,c.capacity,materials);
@@ -161,7 +163,8 @@ void solve_scalar_p2(MPI_Comm comm,const MeshPartition& mesh,const ScalarP2Space
     }
     parameters.push_back(config.time_control.events.size());parameters.insert(parameters.end(),config.time_control.events.begin(),config.time_control.events.end());
     parameters.push_back(config.time_control.step_sizes.size());parameters.insert(parameters.end(),config.time_control.step_sizes.begin(),config.time_control.step_sizes.end());
-    const std::string signature_domain=time_series_data?"scalar-p2-time-series-v1-":
+    const std::string signature_domain=time_reaction?"scalar-p2-time-reaction-v1-":
+        time_series_data?"scalar-p2-time-series-v1-":
         (regional_source?"scalar-p2-source-regions-v1-":
         (cubic_data?"scalar-p2-cubic-data-v1-":
         (plan.affine_robin?"scalar-p2-affine-robin-v1-":
@@ -231,7 +234,7 @@ void solve_scalar_p2(MPI_Comm comm,const MeshPartition& mesh,const ScalarP2Space
             },
             [&](const ScalarBoundary& data,const Point& point) {
                 return c.manufactured.empty()?evaluate(data.value,point,end):exact_p2(c,point,end).u;
-            });
+            },evaluation_time);
         LinearResult solution;
         try {
             LinearSystem system(comm,layout);
