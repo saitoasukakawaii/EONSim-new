@@ -68,8 +68,9 @@ FEM-GEN-03 将装配与约束提交提取为 physics 的私有共享实现；纯
 再乘材料。连续场跨材料界面的系数跳跃由各侧体积分表达；没有额外界面状态。
 共享准备不新增时间状态，accepted/trial、P2 空间整数身份和原输出协议继续有效。
 旧 kI 输入保留原签名/算术；新张量及 P2 区域材料的全部系数和解析后的标签进入
-独立重启签名域。该契约只覆盖静态分区域常张量，运行输入见
-[二维标量材料](../development/SCALAR_2D.md#区域与各向异性材料fem-gen-02)。
+独立重启签名域。GEN02 的交付范围是静态分区域常张量，运行输入见
+[二维标量材料](../development/SCALAR_2D.md#区域与各向异性材料fem-gen-02)；
+静态仿射 K 及其点值生命周期由下文 GEN08 扩展。
 
 ### FEM-GEN-03：静态装配计划、试算工作区与约束提交
 
@@ -115,7 +116,7 @@ FEM-GEN-04 的无反应方程 `c*u_dot - div(K*grad(u)) = f` 中，`scalar2d.cap
 `ScalarMaterialPlan::cell_capacities` 与本地单元顺序一致，准备后静态只读。
 共享装配接收驱动的 `effective_dt` 与可选 reference；reference 非空时，
 每单元以 `c_cell/effective_dt` 同时形成一致质量矩阵和历史载荷，保留旧除法顺序。
-kernel 仍只消费数值，不解释标签、通信或提交历史。统一 K 的制造解源项允许
+kernel 仍只消费数值，不解释标签、通信或提交历史。统一常 K 的制造解源项允许
 使用区域 c，并在 stage 时刻取 `c_cell*rate*u-K:Hessian(u)`；原 K 区域与
 manufactured 禁止组合保持。P1/Q1 既有容量率诊断使用同一单元 c。
 
@@ -150,7 +151,7 @@ FEM-GEN-04 不包含连续空间容量，仿射扩展见下文 FEM-GEN-06；时�
 载荷。单元常容量的瞬态质量系数仍为 `c_cell/effective_dt`，只有它乘历史场；把 r 合并进
 该系数会改变方程。alpha 的反应作用于 stage 未知量，时间层、端点恢复和
 非零 Dirichlet lifting 沿用。r 为零时跳过反应乘加，保留原扩散/质量算术。
-统一 K 的制造源项增加 `r_cell*u`，允许容量/反应区域；K 区域与 manufactured
+统一常 K 的制造源项增加 `r_cell*u`，允许容量/反应区域；K 区域与 manufactured
 的原禁止组合保持。自然边界定义不变，反应不产生内部边界载荷或梯度系数项。
 
 现有连通域与 SPD 扩散下，任一实际单元 r>0 即约束常数模态。准备阶段仅对
@@ -160,7 +161,7 @@ FEM-GEN-04 不包含连续空间容量，仿射扩展见下文 FEM-GEN-06；时�
 默认值或单 rank 结果。旧零反应配置不增加该归约。全局实际反应为零才执行原
 `1e-11` 相容性检查及 FE 体积零均值；有正反应时不投影载荷或减去解/制造解均值。
 
-全部反应梯度为零且未启用下述仿射容量域时，反应默认值为正或映射非空则启用 `scalar2d-reaction-v1-` /
+K 与反应的全部梯度为零且未启用下述仿射容量域时，反应默认值为正或映射非空则启用 `scalar2d-reaction-v1-` /
 `scalar-p2-reaction-v1-`，完整记录 K/c/r 默认值、映射数量及排序后的规范 tag
 与系数，包括全零覆盖、未使用默认值和本 rank 没有的区域；反应 `+0/-0` 规范
 为同一数值。默认 r=0 且映射为空时，沿用原 K/c 签名域与参数序列。
@@ -207,13 +208,13 @@ GEN06 的 `source(cell,point,c_q)`、局部质量/历史和 P1/Q1 的 stage 容�
 `(M_c,e/effective_dt)*u_reference`；其中 `M_c,e=integral(c*N_i*N_j)`。
 常量单元保持原位置的一次除法与局部乘加次序，非恒定单元逐点相除。静态 c 不
 引入 `grad(c)`、材料历史或额外 checkpoint dataset；BDF2/alpha 历史、阶段与
-端点时间、lifting 和接受/重试规则均保留。统一 K 的 MMS 使用积分点 c，原
+端点时间、lifting 和接受/重试规则均保留。统一常 K 的 MMS 使用积分点 c，原
 K 区域/MMS 禁止组合及自然通量定义不变。
 
-全部反应梯度为零时，任一配置容量梯度非零，包括未使用 fallback，启用
+K 与反应的全部梯度为零时，任一配置容量梯度非零，包括未使用 fallback，启用
 `scalar2d-affine-capacity-v1-` / `scalar-p2-affine-capacity-v1-`。新域记录完整
 K/c/r 默认值、规范 tag 的排序映射和容量截距/梯度；当前单元取值不能替代完整
-配置身份。全部容量与反应梯度为零时保留更早域与参数次序。日志 `integral` 仍为
+配置身份。K、容量与反应的全部梯度为零时保留更早域与参数次序。日志 `integral` 仍为
 `integral(u)`；静态容量储量为 `integral(c*u)`，全 Neumann 时满足 GEN05 的源汇关系。
 
 该缓存每本地单元增加 16 个 double，容量模型相较单值增加两个梯度分量；
@@ -259,7 +260,7 @@ P2 仍使用三顶点几何。`-prepare` 只验证反应语法和系数，solve 
 标签存在性归约保留在所有本地错误同步之后，不在可抛错回调中增加 collective。
 
 `ScalarAssemblyCell::reactions` 按原 16 点顺序缓存 r，源项回调更新为
-`source(cell,point,c_q,r_q)`。矩阵、统一 K 的 MMS 和 P1/Q1 阶段反应诊断
+`source(cell,point,c_q,r_q)`。矩阵、统一常 K 的 MMS 和 P1/Q1 阶段反应诊断
 共用该缓存；局部 kernel 的反应项仍只进入 `R_e=integral(r*N_i*N_j)`，
 不进入质量历史载荷。自然通量、alpha stage、端点恢复、lifting、状态提交与
 checkpoint dataset 不变，不引入 `grad(r)`、材料历史或新的 DoF。
@@ -268,17 +269,81 @@ checkpoint dataset 不变，不引入 `grad(r)`、材料历史或新的 DoF。
 不能用截距、配置默认值或单 rank 结果替代。全局实际全零时继续执行旧
 `1e-11` 相容性和 FE 零均值规范。仍限于现有连通域，不新增分连通分量零空间。
 
-任一配置反应梯度非零时，`scalar2d-affine-reaction-v1-` /
+当全部扩散梯度为零且任一配置反应梯度非零时，`scalar2d-affine-reaction-v1-` /
 `scalar-p2-affine-reaction-v1-` 优先于仿射容量域；记录完整 K、容量与反应的
 默认值和规范 tag 排序映射。容量和反应均以截距/XY 梯度三元组记录，即使
-容量恒定或默认值未被使用。所有反应梯度为零时保留原各域、参数次序和常量
+容量恒定或默认值未被使用。K 与反应的全部梯度为零时保留原各域、参数次序和常量
 算术；signed zero 与数值等价的名称/标签写法规范一致。
 
 缓存每本地单元另占 16 个 double，反应定律比原单值多两个梯度分量；尚无
 速度或峰值内存测量。[输入与可运行 mixed 示例](../development/SCALAR_2D.md#静态仿射反应fem-gen-07)
 对应实现 [2ecfaec4](https://github.com/saitoasukakawaii/EONSim-new/commit/2ecfaec43ad14d0e794ff71c5d94362bef6244df)。
 新增独立数值、恢复/拒绝与 mixed 示例已在锁定 Release 下验证，实际范围见[验证收据](../research/data/fem-gen-07/validation.json)；远端资格与合并以 [PR #102](https://github.com/saitoasukakawaii/EONSim-new/pull/102) 为准。时变、非线性
-和更高次反应、连续 K、新拓扑、性能与多节点资格均未扩展。
+和更高次反应、连续 K、新拓扑、性能与多节点资格均未在 GEN07 扩展；静态仿射 K
+见下文 GEN08。
+
+### FEM-GEN-08：仿射 SPD 扩散、强弱式与边积分点值
+
+`ScalarDiffusionLaw2D` 表示静态物理 XY 定律 `K=K0+x*Gx+y*Gy`，
+与继续作为有限 SPD 点值的 `ScalarDiffusion2D` 分开。三个对称系数各存
+`(xx,xy,yy)`，不把不一定 SPD 的截距或导数伪装成已验证点值。原正标量和
+常矩阵仍有效；严格 `{constant, gradient: [Gx, Gy]}` 的三个系数均可使用
+有限标量或对称 2×2 数组。标量导数表示该数乘 I，允许零和负数。区域覆盖
+完整定律，三个材料映射仍独立解析 tag、独立回退；不引入表达式或通用材料接口。
+
+零梯度在配置阶段保持旧 SPD 校验，常量求值直接返回已验证点缓存。
+非零梯度只先要求全部系数有限；K0/Gx/Gy 无须 SPD，实际使用该 law 的几何
+闭域上 K 才必须严格 SPD。Tri3 与合法 Q1 的非负几何形函数使
+`K(x)=sum_a N_geometry,a(x)*K(x_a)` 成为角点矩阵的凸组合，故所有角点
+严格 SPD 足以覆盖单元。直边 P2 仍使用 Tri3 几何，场基函数的符号不参与该证明。
+零特征值的角点不合法，即使全部内部 Gauss 点仍为 SPD；不采用容差修正或裁剪。
+
+solve 几何准备的原 `local_stage` 检查实际角点、体积分点和外边积分点的
+有限性与 SPD，复用点类型的稳健行列式比较；有限输入在坐标求值时溢出同样拒绝。
+未使用默认值不在无支撑位置求值；`-prepare` 对 affine law 只做语法和系数
+验证，原网格有效性与分区检查保留。所有本地错误同步后才检查全局 tag 存在性。
+没有在可能抛错的局部回调里加入 collective。
+
+`ScalarAssemblyCell::diffusivities` 缓存原 16 个体积分点张量，
+`ScalarAssemblyBoundary::diffusivities` 缓存原 4 个外边点的邻单元张量。
+`source(cell,point,K_q,c_q,r_q)` 与 `natural(edge,point,K_q)` 消费相同点值；
+局部 kernel 累加 `grad(N_i)^T K_q grad(N_j)`，弱式不另加 `grad(K)`。
+制造解按强式计算，必须使用
+
+\[
+f=c\,\dot u-K:\nabla^2u-b\cdot\nabla u+r\,u,
+\qquad b=(G_{x,xx}+G_{y,xy},\ G_{x,xy}+G_{y,yy}).
+\]
+
+仅 MMS 在准备阶段计算并检查 b 的有限性；显式 forcing 不因未使用的导数和
+溢出而拒绝。内置 MMS 支持单一全域 K law，仍拒绝 K 的区域覆盖；分段 K 的
+源与边界由用户显式给出。边界 MMS 使用边积分点 K，显式 conormal/Robin
+数据仍是完整载荷，不能再次乘材料。
+
+P1/Q1 的重构梯度通量诊断也读取边点缓存。Gmsh 将外边端点重排成相邻单元
+CCW 边方向，partition 保留顺序；缓存与既有参考边积分点一一对应。
+K 静态不变，不增加时间导数、材料历史或 checkpoint dataset；质量历史项
+仍只使用 c，alpha stage、lifting、接受与重试、P2 整数身份均沿用。
+SPD 扩散不改变现有连通域的常数模态及实际反应判定规则。
+
+任一配置 K 梯度非零，包括未使用默认值，选用最高优先级
+`scalar2d-affine-diffusion-v1-` / `scalar-p2-affine-diffusion-v1-`。
+记录默认及全部规范 tag 排序区域的 K0/Gx/Gy 九系数，以及完整 c/r
+截距/XY 梯度三元组和映射数量；常量、未使用默认值与非本地覆盖均不省略。
+所有 K 梯度为零时保持原六类签名：各向同性、张量/区域、区域容量、常反应、
+仿射容量、仿射反应，参数次序和原常量算术保留。signed zero 与标量/矩阵
+等价写法在身份中规范一致；新签名不采用物理采样值代替配置。
+
+体/边扩散点缓存分别保存 48 double/单元和 12 double/外边；另有每单元两个
+b 分量以及 law 的常量点缓存。没有测量速度或总内存，不将缓存描述为已证实优化。
+实现固定于 [6b2f2296](https://github.com/saitoasukakawaii/EONSim-new/commit/6b2f2296b9539828f53a6f433576d7dd7d333ee2)，
+[输入与实际 mixed 示例](../development/SCALAR_2D.md#静态仿射扩散fem-gen-08) 及
+[本地验证收据](../research/data/fem-gen-08/validation.json) 给出独立数值、同版/
+跨版恢复、非法角点与单 rank 错误同步证据；远端源码资格跟踪
+[run 47765497815](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47765497815)，
+最终检查与合并状态以 [PR #103](https://github.com/saitoasukakawaii/EONSim-new/pull/103) 为准。
+支持范围限于既有二维空间、静态物理 XY 仿射 SPD K；时变、非线性、更高次 K、
+半正定或不定扩散、新拓扑、性能和多节点资格均未扩展。
 
 借鉴 libCEED/MFEM，把算子理解为：全局分布式未知量 → 本地含 ghost 场 → 单元自由度 → 积分点值/梯度 → 物理响应 → 转置累加。对同一试探/检验空间的线性问题，可以用 `A = Pᵀ Eᵀ Bᵀ D B E P` 表示这一分解（此处暂不包含非零本质边界修正）：
 

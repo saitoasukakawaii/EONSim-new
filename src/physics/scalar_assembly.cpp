@@ -36,12 +36,25 @@ ScalarAssemblyPlan prepare_scalar_assembly(MPI_Comm comm,const ScalarSpace2D& sp
             const auto& cell=mesh.cells2[ci];ScalarAssemblyCell data;
             for(int a=0;a<cell.vertices;++a)data.xyz[a]=mesh.nodes.at(cell.nodes[a]).position;
             data.quadrature=make_scalar_cell_quadrature(data.xyz,space.cell_spec(ci));
+            const auto& diffusivity=plan.materials.cells[ci];
             const auto& capacity=plan.materials.cell_capacities[ci];
             const auto& reaction=plan.materials.cell_reactions[ci];
+            if(!config.manufactured.empty()&&!diffusivity.is_constant()) {
+                data.diffusion_divergence=diffusivity.divergence();
+                for(double derivative:data.diffusion_divergence)if(!std::isfinite(derivative))
+                    throw std::runtime_error("Scalar diffusivity divergence must be finite for manufactured forcing");
+            }
             // Physical affine c reaches its extrema at these geometry vertices:
             // Tri3 is affine and valid Q1 uses nonnegative geometry shape values.
             // Checking only interior Gauss points would miss a nonpositive corner.
             for(int a=0;a<cell.vertices;++a) {
+                // The SPD cone is convex. An affine physical tensor is a convex
+                // combination of its vertex tensors on Tri3 and valid Q1 maps;
+                // P2 changes the field basis, not this three-vertex geometry.
+                try {(void)diffusivity.evaluate(data.xyz[a][0],data.xyz[a][1]);}
+                catch(const std::exception& error) {
+                    throw std::runtime_error(std::string("Scalar diffusivity must be positive definite and finite at every cell vertex: ")+error.what());
+                }
                 const double value=capacity.evaluate(data.xyz[a][0],data.xyz[a][1]);
                 if(!(value>0)||!std::isfinite(value))
                     throw std::runtime_error("Scalar capacity must be positive and finite at every cell vertex");
@@ -53,6 +66,10 @@ ScalarAssemblyPlan prepare_scalar_assembly(MPI_Comm comm,const ScalarSpace2D& sp
             }
             for(std::size_t qi=0;qi<data.quadrature.points.size();++qi) {
                 const auto& point=data.quadrature.points[qi];
+                try {data.diffusivities[qi]=diffusivity.evaluate(point.position[0],point.position[1]);}
+                catch(const std::exception& error) {
+                    throw std::runtime_error(std::string("Scalar diffusivity must be positive definite and finite at quadrature points: ")+error.what());
+                }
                 const double value=capacity.evaluate(point.position[0],point.position[1]);
                 if(!(value>0)||!std::isfinite(value))
                     throw std::runtime_error("Scalar capacity must be positive and finite at quadrature points");
@@ -79,6 +96,14 @@ ScalarAssemblyPlan prepare_scalar_assembly(MPI_Comm comm,const ScalarSpace2D& sp
             const auto adjacent=edge_cell.at(key);data.cell=adjacent.first;data.local_edge=adjacent.second;
             data.endpoints={mesh.nodes[edge.nodes[0]].position,mesh.nodes[edge.nodes[1]].position};
             data.quadrature=make_scalar_boundary_quadrature(data.endpoints,space.cell_spec(data.cell));
+            const auto& diffusivity=plan.materials.cells[data.cell];
+            for(std::size_t qi=0;qi<data.quadrature.points.size();++qi) {
+                const auto& point=data.quadrature.points[qi];
+                try {data.diffusivities[qi]=diffusivity.evaluate(point.position[0],point.position[1]);}
+                catch(const std::exception& error) {
+                    throw std::runtime_error(std::string("Scalar diffusivity must be positive definite and finite at boundary quadrature points: ")+error.what());
+                }
+            }
             const auto dofs=space.boundary_dofs(ei);
             for(std::size_t i=0;i<dofs.size();++i)data.ids[i]=space.algebra_id(dofs[i]);
             plan.traces.push_back(std::move(data));

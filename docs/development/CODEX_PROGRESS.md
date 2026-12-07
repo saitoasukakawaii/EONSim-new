@@ -1,8 +1,24 @@
 # EONSim Codex Development Progress
 
+## FEM-GEN-08 · 静态仿射空间扩散张量 · 2026-12-07
+
+状态：**review（实现、本地及远端源码验收完成，最终文档合并前检查点）**。用户要求直接推进下一增量、优先上传代码、最后 PR 合并。基线为 GEN07 合并提交 `f17d0f220a7c2092f3f501961d0264a1acd57b08`；隔离分支 `codex/fem-gen-08-affine-diffusion` 先上传生产代码 `6b2f2296b9539828f53a6f433576d7dd7d333ee2`，再上传测试/示例/选测 `f5514687500557061227dc81b49249959e449f2a`（tree `3c1f509fd82dc69053fbf50533e534c082137475`）。两次远端 tree 均与对应本地提交相同；交付跟踪 [PR #103](https://github.com/saitoasukakawaii/EONSim-new/pull/103)。
+
+现有 P1/Q1/P2 接受静态物理 XY 对称扩散定律 `K=K0+x*Gx+y*Gy`，默认及区域值支持原标量/矩阵和严格 `{constant, gradient}`。实际几何角点、体/边积分点严格 SPD 且有限；允许实际支撑合法的非 SPD 截距。逐点 K 共用于刚度、MMS、自然边界和已有通量诊断，MMS 强式包含 `div(K)·grad(u)`，弱式不重复加入该项。完整新身份保存默认与排序区域的九个 K 系数及完整 c/r，所有扩散梯度为零保留六类旧签名；没有新增时间状态、DoF 或 checkpoint dataset。
+
+锁定 PETSc 3.23.7 Release 的 eonsim/verify_runtime 构建、**3 项 CTest、2 个直接执行的新 gate、39 项 Python unittest** 通过；独立局部算子可执行文件和配置语法编译另计，不冒充 CTest。数值 gate 首次 13 场景/26 命令，681 个场/率对最大差 `2.141931076948822e-10`，112 个诊断值最大差 `7.918998790046317e-12`；36 个 MPI1/2 对最大差 `2.220446049250313e-15`。原 P1/Q1 `2e-9`、P2 `2e-8` 门槛保持。最终测试加强为缺少任一必需诊断列即失败，使用原日志核对全部 112 值存在，未为此重跑本地数值。四项精确有理参考及独立五点 FE oracle 覆盖 K 梯度、交叉项、强式散度、分层 conormal 和畸变 Q1；P1 仿射 K 的中心均值精确性单独说明。
+
+恢复 gate 最终 95 项结果/143 命令：4 次新域恢复及 12 次六类历史域零梯度恢复全零差，52 项身份变化、21 项非法输入、6 项单 rank 几何错误预期拒绝。角点行列式为负或角点奇异而内部 Gauss4/5 仍 SPD 的反例、实际支撑合法的非 SPD 截距正对照均覆盖。GEN07 双向兼容探针另有 2 场景/22 命令、4 次恢复：602 个场/率、230 个历史值、20 对 HDF5 dataset 共 132 值零差，完整 metadata/schema 一致。旧二进制明确标作基线复用，只探测所列两类跨版本签名，不扩大为全部六类跨版资格。
+
+mixed 示例使用 16 Tri3+8 Quad4、25 节点、MPI2；精确解 `u=1+x+2*y` 的最大节点误差 `2.7342572650468355e-12`，独立外向 conormal 积分 `3.50000000000089`。阶段平衡 `-8.899547765395255e-13` 与线性真残量 `1.0793897281415803e-11` 分别记录。首次恢复 gate 在任何结果前遇到 OpenMP Error #15，保留失败收据；同配置最小重放与随后顺序 gate 通过，没有修改源码、依赖、环境或门槛，根因仍未证实。初次选测 unittest 的旧精确集合遗漏两个新 gate，修正预期后 35 项通过，失败记录保留。
+
+远端源码 [run 47765497815](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47765497815) 已实际通过 **100/100 项 Release、67 项 Python**，数值失败/跳过/旧复用均为零。选测、Release 与增量收据三个 job 均成功；最终诊断必需列断言由该次 CI 完整执行。预览提交 `c7426000464dd09b9ad57520da9fae10a5627e34` 的 tree 与源码 head 相同，父提交为所列基线和源码 head。网站源阶段按路径规则跳过完整构建；最终文档 head 须核对同 PR 数值来源复用及完整网站/草稿隔离。四项必需检查与锁定 SHA 合并事实以 PR 元数据为准，未执行的检查不计通过。
+
+[结构化证据](../research/data/fem-gen-08/validation.json) · [输入与契约](SCALAR_2D.md#静态仿射扩散fem-gen-08) · [可运行示例](../../cases/scalar2d/affine_diffusion.yaml) · [未发布算法草稿](../../website/drafts/affine-diffusion-spd-support-and-conormal-flux.md)。候选 binary SHA256 `600c8ad1d039e6a3d9c205c824fc6ce43a18f06c99501ce81c35dd27b2e140ab`。150 项 inventory/catalog 一致，基线 442 条显式匹配路径（441 条有测试/Python 覆盖）不减。范围为既有二维空间、静态物理 XY 仿射 SPD K 与小网格 MPI1/2；时变/非线性/更高次系数、半正定或不定扩散、新拓扑、新收敛阶及性能资格仍开放。未运行 Debug、旧 PETSc 或本地全量。
+
 ## FEM-GEN-07 · 静态仿射空间反应 · 2026-12-07
 
-状态：review（实现、本地与远端源码验收完成；主线交付跟踪 [PR #102](https://github.com/saitoasukakawaii/EONSim-new/pull/102) 的最终保护检查与合并）。本记录在合并前固化，合并事实以该 PR 的 merged 状态为准。基线 `51e1916007040269653c1e560a30a94ee3b26769` 已含 GEN06；按用户“优先上传代码，最后 PR 合并”的指令，先上传生产实现 `2ecfaec43ad14d0e794ff71c5d94362bef6244df`，再上传测试/示例/选测 `2a65ee6f806092f7306623921d86f12f79d5debc`（tree `af326f60bf6731bdc345bc58c48a411ebf7b74be`）。两次上传均验证远端 tree 与对应本地提交相同。
+状态：**done（PR #102 已合入 main）**。已从 GitHub 核实 [PR #102](https://github.com/saitoasukakawaii/EONSim-new/pull/102) 于北京时间 2026-12-07 14:14:10 squash 合入 `f17d0f220a7c2092f3f501961d0264a1acd57b08`；合并 tree `d892d2f9c372a0b3c48c91d1636d242dd7211f8a` 与最终验收 head 相同。下文保留原开发与源码验收来源。基线 `51e1916007040269653c1e560a30a94ee3b26769` 已含 GEN06；按用户“优先上传代码，最后 PR 合并”的指令，先上传生产实现 `2ecfaec43ad14d0e794ff71c5d94362bef6244df`，再上传测试/示例/选测 `2a65ee6f806092f7306623921d86f12f79d5debc`（tree `af326f60bf6731bdc345bc58c48a411ebf7b74be`）。两次上传均验证远端 tree 与对应本地提交相同。
 
 P1/Q1/P2 支持静态物理 XY `r=r0+gx*x+gy*y`，默认及区域覆盖接受原非负标量或严格 `{constant, gradient}`。实际单元闭域与积分点检查非负有限，允许零角点、零边界和实际支撑合法的负截距。矩阵、MMS 及既有反应诊断共用积分点缓存；历史载荷仍只乘容量。稳态全 Neumann 以全局实际正反应定解；未使用默认值不能决定零空间。新仿射反应签名记录完整 K/c/r，零梯度保持五类旧域；没有新增时间状态或 checkpoint dataset。
 
@@ -10,7 +26,7 @@ P1/Q1/P2 支持静态物理 XY `r=r0+gx*x+gy*y`，默认及区域覆盖接受原
 
 恢复 gate 55 项结果/97 命令通过：新域 4 次恢复和五类历史域共 10 次零梯度恢复全零差；22 项签名改变、15 项非法输入、4 项单 rank 几何错误预期拒绝。GEN06 双向探针另有 2 场景/22 命令/4 次恢复，602 个场/率值、230 个历史值、20 对 HDF5 dataset 共 132 个值全零差。实际 mixed 示例 24 单元/25 节点、MPI2 的 `integral(r*u)=1.0000000000000033`，误差 `3.3306690738754696e-15`；重构梯度通量诊断与弱式源汇守恒分开解释。
 
-远端源码增量验收：[run 47759771619](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47759771619) 已通过 **98/98 项 Release 与 65 项 Python**。98 项全部本次实际执行，失败/跳过/旧数值复用均为零；已逐项核对选测清单、结果及收据来源。预览提交 `00838b63e8b15782849cf279ca17be369d2a76a8` 的 tree 与源码 head 相同，父提交对应所列基线和源码 head。源码网站 job 只通过范围检查，完整构建被路径规则跳过；最终文档 head 仍需通过完整网站/草稿隔离及四项保护检查后合并。
+远端源码增量验收：[run 47759771619](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47759771619) 已通过 **98/98 项 Release 与 65 项 Python**。98 项全部本次实际执行，失败/跳过/旧数值复用均为零；已逐项核对选测清单、结果及收据来源。预览提交 `00838b63e8b15782849cf279ca17be369d2a76a8` 的 tree 与源码 head 相同，父提交对应所列基线和源码 head。源码网站 job 按路径规则跳过完整构建；随后最终文档 head `c370124ffc712bb5b662d098b0e394b2b39fa183` 的 [run 47761883285](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47761883285) 核验并复用全部 98 项来源，新增数值执行为零；[网站 run 47761883438](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47761883438) 实际完整构建与草稿隔离通过，四项保护检查全部成功。
 
 [结构化证据](../research/data/fem-gen-07/validation.json) · [输入与契约](SCALAR_2D.md#静态仿射反应fem-gen-07) · [可运行示例](../../cases/scalar2d/affine_reaction.yaml) · [未发布算法草稿](../../website/drafts/affine-reaction-and-nonnegative-cell-support.md)。候选 binary SHA256 `0098438dde483e04b4072917073a74336617e4317ff681ff22c538e1fd71f102`。范围为既有连通二维空间、静态物理 XY 仿射反应与小网格 MPI1/2；时变/非线性反应、新拓扑、多连通分量零空间、新收敛阶及性能资格仍开放。未运行 Debug、旧 PETSc 或本地全量。
 

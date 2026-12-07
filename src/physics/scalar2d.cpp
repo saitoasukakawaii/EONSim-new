@@ -48,8 +48,12 @@ double diffusion_divergence(const ScalarDiffusion2D& material,const Exact& e) {
     return material.xx()*e.hessian[0]+2*material.xy()*e.hessian[1]+material.yy()*e.hessian[2];
 }
 double manufactured_source(const Scalar2DConfig& c,const Exact& e,const ScalarDiffusion2D& material,
-                           double capacity,double reaction) {
+                           const std::array<double,2>& divergence,double capacity,double reaction) {
     double source=(c.transient?capacity*c.manufactured_rate*e.u:0)-diffusion_divergence(material,e);
+    // div(K grad(u)) also differentiates a spatially varying K. Preserve the
+    // historical constant-tensor arithmetic when this derivative is zero.
+    if(divergence[0]!=0||divergence[1]!=0)
+        source-=divergence[0]*e.gradient[0]+divergence[1]*e.gradient[1];
     if(reaction!=0)source+=reaction*e.u;
     return source;
 }
@@ -76,7 +80,7 @@ void solve_scalar2d(MPI_Comm comm,const MeshPartition& mesh,const Config& config
     });
     const bool bdf=config.time_integration.scheme==TimeScheme::bdf2,alpha=config.time_integration.scheme==TimeScheme::generalized_alpha;
     bool ready=false;TimeHistory history(accepted.size());TimeStepper clock(c.dt,c.steps,config.time_control);
-    std::vector<double> signature_values{double(c.transient),c.diffusivity.xx(),c.capacity.constant(),c.dt,double(config.time_integration.scheme),config.time_integration.rho_infinity,c.manufactured_rate};
+    std::vector<double> signature_values{double(c.transient),c.diffusivity.constant()[0],c.capacity.constant(),c.dt,double(config.time_integration.scheme),config.time_integration.rho_infinity,c.manufactured_rate};
     auto append_function=[&](const ScalarFunction& f) { signature_values.insert(signature_values.end(),f.polynomial.begin(),f.polynomial.end());signature_values.push_back(f.rate); };
     append_function(c.source);append_function(c.initial);
     for(const auto& p:boundaries) {signature_values.insert(signature_values.end(),{double(p.first),double(p.second.type),p.second.robin_coefficient});append_function(p.second.value);}
@@ -84,20 +88,29 @@ void solve_scalar2d(MPI_Comm comm,const MeshPartition& mesh,const Config& config
     // scalar region overrides. A tensor domain records every symmetric entry.
     const bool regional_capacity=!materials.capacity_regions.empty();
     const bool reaction_signature=materials.affine_reaction||c.reaction.constant()>0||!materials.reaction_regions.empty();
-    if(materials.affine_capacity||regional_capacity||reaction_signature) {
-        scalar_detail::append_scalar_material_signature(signature_values,c.diffusivity,materials);
-        if(materials.affine_reaction||materials.affine_capacity)scalar_detail::append_scalar_affine_capacity_signature(signature_values,c.capacity,materials);
-        else scalar_detail::append_scalar_capacity_signature(signature_values,c.capacity,materials);
-    } else if(materials.isotropic)for(const auto& p:materials.regions)signature_values.insert(signature_values.end(),{double(p.first),p.second.xx()});
-    else scalar_detail::append_scalar_material_signature(signature_values,c.diffusivity,materials);
-    if(materials.affine_reaction)scalar_detail::append_scalar_affine_reaction_signature(signature_values,c.reaction,materials);
-    else if(materials.affine_capacity||reaction_signature)scalar_detail::append_scalar_reaction_signature(signature_values,c.reaction,materials);
+    if(materials.affine_diffusion) {
+        // A nonzero configured K gradient defines a distinct identity, including
+        // unused defaults. Record all K/c/r laws, not their current samples.
+        scalar_detail::append_scalar_affine_diffusion_signature(signature_values,c.diffusivity,materials);
+        scalar_detail::append_scalar_affine_capacity_signature(signature_values,c.capacity,materials);
+        scalar_detail::append_scalar_affine_reaction_signature(signature_values,c.reaction,materials);
+    } else {
+        if(materials.affine_capacity||regional_capacity||reaction_signature) {
+            scalar_detail::append_scalar_material_signature(signature_values,c.diffusivity,materials);
+            if(materials.affine_reaction||materials.affine_capacity)scalar_detail::append_scalar_affine_capacity_signature(signature_values,c.capacity,materials);
+            else scalar_detail::append_scalar_capacity_signature(signature_values,c.capacity,materials);
+        } else if(materials.isotropic)for(const auto& p:materials.regions)signature_values.insert(signature_values.end(),{double(p.first),p.second.constant()[0]});
+        else scalar_detail::append_scalar_material_signature(signature_values,c.diffusivity,materials);
+        if(materials.affine_reaction)scalar_detail::append_scalar_affine_reaction_signature(signature_values,c.reaction,materials);
+        else if(materials.affine_capacity||reaction_signature)scalar_detail::append_scalar_reaction_signature(signature_values,c.reaction,materials);
+    }
     signature_values.push_back(config.time_control.events.size());signature_values.insert(signature_values.end(),config.time_control.events.begin(),config.time_control.events.end());
     signature_values.push_back(config.time_control.step_sizes.size());signature_values.insert(signature_values.end(),config.time_control.step_sizes.begin(),config.time_control.step_sizes.end());
-    const std::string signature_domain=materials.affine_reaction?"scalar2d-affine-reaction-v1-":
+    const std::string signature_domain=materials.affine_diffusion?"scalar2d-affine-diffusion-v1-":
+        (materials.affine_reaction?"scalar2d-affine-reaction-v1-":
         (materials.affine_capacity?"scalar2d-affine-capacity-v1-":
         (reaction_signature?"scalar2d-reaction-v1-":
-        (regional_capacity?"scalar2d-capacity-v1-":(materials.isotropic?"scalar2d-":"scalar2d-material-v2-"))));
+        (regional_capacity?"scalar2d-capacity-v1-":(materials.isotropic?"scalar2d-":"scalar2d-material-v2-")))));
     const auto signature=state_signature(mesh,signature_domain+c.manufactured,signature_values);
     if(!config.restart.empty()) {
         std::map<std::string,std::size_t> sizes{{"scalar",accepted.size()}};
@@ -124,18 +137,18 @@ void solve_scalar2d(MPI_Comm comm,const MeshPartition& mesh,const Config& config
         try {
             scalar_detail::evaluate_scalar_assembly(comm,space,plan,workspace,
                 q,c.transient?&reference:nullptr,accepted,stage,af,
-                [&](std::size_t ci,const ScalarVolumePoint& point,double capacity,double reaction) {
+                [&](std::size_t ci,const ScalarVolumePoint& point,const ScalarDiffusion2D& material,double capacity,double reaction) {
                     const auto e=exact(c,point.position,c.transient?t:0);
                     return c.manufactured.empty()?value(c.source,point.position,c.transient?t:0):
-                        manufactured_source(c,e,materials.cells[ci],capacity,reaction);
+                        manufactured_source(c,e,material,geometry[ci].diffusion_divergence,capacity,reaction);
                 },
-                [&](std::size_t ei,const ScalarBoundaryPoint& point) {
+                [&](std::size_t ei,const ScalarBoundaryPoint& point,const ScalarDiffusion2D& material) {
                     const auto& data=plan.traces[ei];
                     return boundary_value(c,boundaries.at(data.tag),point.position,data.quadrature.normal,
-                                          materials.cells[data.cell],c.transient?t:0);
+                                          material,c.transient?t:0);
                 },
                 [&](const ScalarBoundary& bc,const Point& point) {
-                    return boundary_value(c,bc,point,{},c.diffusivity,end);
+                    return c.manufactured.empty()?value(bc.value,point,end):exact(c,point,end).u;
                 });
             LinearSystem system(comm,layout);
             scalar_detail::insert_scalar_assembly(system,plan,workspace);
@@ -171,7 +184,7 @@ void solve_scalar2d(MPI_Comm comm,const MeshPartition& mesh,const Config& config
                 const double reaction=geometry[ci].reactions[qi];
                 const auto e=exact(c,p.position,c.transient?t:0);
                 balance[1]+=p.weight*(c.manufactured.empty()?value(c.source,p.position,c.transient?t:0):
-                    manufactured_source(c,e,materials.cells[ci],capacity,reaction));
+                    manufactured_source(c,e,geometry[ci].diffusivities[qi],geometry[ci].diffusion_divergence,capacity,reaction));
                 const auto dofs=space.cell_dofs(ci);
                 if(c.transient)for(std::size_t i=0;i<dofs.size();++i) {
                     const auto node=dofs[i];
@@ -184,7 +197,6 @@ void solve_scalar2d(MPI_Comm comm,const MeshPartition& mesh,const Config& config
                 const auto& edge=mesh.edges[ei];const auto& trace=plan.traces[ei];
                 const std::pair<std::size_t,int> adjacent{trace.cell,trace.local_edge};
                 const auto& cell=mesh.cells2[adjacent.first];const auto& data=geometry[adjacent.first];
-                const auto& material=materials.cells[adjacent.first];
                 const auto& x=mesh.nodes[edge.nodes[0]].position;const auto& y=mesh.nodes[edge.nodes[1]].position;
                 const std::array<std::array<double,2>,4> vertices=cell.vertices==3?
                     std::array<std::array<double,2>,4>{{{0,0},{1,0},{0,1},{0,0}}}:
@@ -192,6 +204,9 @@ void solve_scalar2d(MPI_Comm comm,const MeshPartition& mesh,const Config& config
                 const auto a=vertices[adjacent.second],b=vertices[(adjacent.second+1)%cell.vertices];
                 for(int j=0;j<4;++j) {
                     const double s=GaussLegendre<4>::points[j];const auto m=map2d(data.xyz,cell.vertices,(1-s)*a[0]+s*b[0],(1-s)*a[1]+s*b[1]);
+                    // Mesh import orients exterior endpoints as the adjacent
+                    // CCW cell edge, matching this reference-edge point order.
+                    const auto& material=trace.diffusivities[j];
                     for(int i=0;i<cell.vertices;++i) {
                         if(material.is_isotropic())balance[2]+=GaussLegendre<4>::weights[j]*material.xx()*solved.values[cell.nodes[i]]*(m.gradient[i][0]*(y[1]-x[1])-m.gradient[i][1]*(y[0]-x[0]));
                         else {

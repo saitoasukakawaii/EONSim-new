@@ -31,6 +31,8 @@ void local_stage(MPI_Comm comm,const std::string& phase,const Work& work) {
 
 struct ScalarAssemblyCell {
     ScalarCellQuadrature quadrature;
+    std::array<ScalarDiffusion2D,16> diffusivities{}; ///< Validated physical-XY point tensors.
+    std::array<double,2> diffusion_divergence{}; ///< div(K), prepared only when manufactured forcing needs it.
     std::array<double,16> capacities{}; ///< Positive static values in the unchanged quadrature order.
     std::array<double,16> reactions{}; ///< Nonnegative stage coefficients, excluded from the history load.
     std::array<Point,4> xyz{};
@@ -39,6 +41,7 @@ struct ScalarAssemblyCell {
 
 struct ScalarAssemblyBoundary {
     ScalarBoundaryQuadrature quadrature;
+    std::array<ScalarDiffusion2D,4> diffusivities{}; ///< Adjacent-cell law at the oriented edge points.
     std::array<Point,2> endpoints{};
     std::array<PetscInt,6> ids{};
     std::size_t cell=0;
@@ -74,7 +77,8 @@ struct ScalarAssemblyWorkspace {
 
 /** Evaluate and validate all local trial data before any PETSc insertion.
  * Concrete driver callbacks retain their source/flux arithmetic and time layers:
- * source(ci,point,capacity,reaction)/natural use the stage time; essential uses the endpoint time. Templates
+ * source(ci,point,K,capacity,reaction)/natural(ei,point,K) use the stage time;
+ * essential uses the endpoint time. Templates
  * inline these two real callers without virtual/function-pointer qpoint dispatch.
  * reference is null for steady problems; otherwise effective_dt is the positive
  * time-mapping scale. Constant cells retain one capacity/effective_dt division;
@@ -109,8 +113,9 @@ void evaluate_scalar_assembly(MPI_Comm comm,const ScalarSpace2D& space,
                 const double point_reaction=data.reactions[qi];
                 const double mass_coefficient=constant_capacity?constant_mass:
                     (reference?point_capacity/effective_dt:0);
-                add_scalar_volume_point(element,point,plan.materials.cells[ci],mass_coefficient,
-                                        source(ci,point,point_capacity,point_reaction),reference?local_reference.data():nullptr,
+                const auto& point_diffusivity=data.diffusivities[qi];
+                add_scalar_volume_point(element,point,point_diffusivity,mass_coefficient,
+                                        source(ci,point,point_diffusivity,point_capacity,point_reaction),reference?local_reference.data():nullptr,
                                         point_reaction);
             }
         }
@@ -118,8 +123,10 @@ void evaluate_scalar_assembly(MPI_Comm comm,const ScalarSpace2D& space,
             const auto& trace=plan.traces[ei];const auto& bc=plan.boundaries.at(trace.tag);
             if(bc.type==ScalarBoundary::Type::dirichlet)continue;
             auto& element=workspace.contributions[slot++];
-            for(const auto& point:trace.quadrature.points)
-                add_scalar_boundary_point(element,point,natural(ei,point),bc.robin_coefficient);
+            for(std::size_t qi=0;qi<trace.quadrature.points.size();++qi) {
+                const auto& point=trace.quadrature.points[qi];
+                add_scalar_boundary_point(element,point,natural(ei,point,trace.diffusivities[qi]),bc.robin_coefficient);
+            }
         }
         for(std::size_t i=0;i<plan.dirichlet.size();++i) {
             const auto& dof=plan.dirichlet[i];bool prescribed=false;double value=0;
