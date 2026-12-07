@@ -248,6 +248,7 @@ struct Scalar2DConfig {
 };
 
 struct Config {
+    bool inspect=false; ///< Runtime preflight: validate the actual native plan without advancing or publishing.
     // Independent policy declarations. Only the current policies are supported;
     // neither option requests or implies a storage permutation.
     std::string semantic_order="entity_first",storage_order="owner_node";

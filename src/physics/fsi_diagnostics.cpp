@@ -7,9 +7,15 @@
 #include <stdexcept>
 namespace eonsim {
 std::vector<Tri3Topology::Nodal<LocalId>> fsi_interface_faces(MPI_Comm comm,
-    const MeshPartition& mesh,const std::vector<bool>& trace,int fluid_region)
+    const MeshPartition& mesh,const std::vector<bool>& trace,int fluid_region,int projected_fluid_tag)
 {
     using Face=Tri3Topology::Nodal<LocalId>;
+    if(mesh.reference_projection) {
+        if(projected_fluid_tag<=0)throw std::runtime_error("Projected FSI observations require the fluid trace tag");
+        std::vector<Face> faces;
+        for(const auto& face:mesh.boundary)if(face.physical_tag==projected_fluid_tag)faces.push_back(face.nodes);
+        return faces;
+    }
     using Key=Tri3Topology::Nodal<GlobalId>;
     std::vector<Face> candidates;
     std::vector<std::vector<GlobalId>> buckets(mesh.ranks);

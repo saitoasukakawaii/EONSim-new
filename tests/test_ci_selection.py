@@ -47,7 +47,8 @@ class SelectionTests(unittest.TestCase):
     def test_form_graph_selects_all_ownership_shapes(self):
         expected={"form_graph_mpi1","form_graph_mpi2","form_graph_mpi4"}
         for path in ("include/eonsim/form_graph.hpp","src/fem/form_graph.cpp","tests/verify_form_graph.cpp"):
-            self.assertEqual(set(s.classify([path],POLICY)["tests"]),expected)
+            self.assertEqual(set(s.classify([path],POLICY)["tests"]),
+                             expected if path.startswith("tests/") else expected|{"stokes2d_verification"})
 
     def test_scalar_does_not_run_unrelated_fsi(self):
         got=s.classify(['src/physics/scalar2d.cpp'],POLICY)['tests']
@@ -324,7 +325,7 @@ class SelectionTests(unittest.TestCase):
         # reaction material values; retain both pre-existing consumer sets.
         existing=s.classify(['include/eonsim/config.hpp','include/eonsim/scalar_material.hpp'],POLICY)
         shared=s.classify(['include/eonsim/scalar_time_series.hpp'],POLICY)
-        self.assertEqual(shared['tests'],existing['tests'])
+        self.assertEqual(set(shared['tests']),set(existing['tests'])-{'stokes2d_verification','scalar3d_verification'})
         self.assertIn('scalar_time_series_oracles',shared['tests'])
         self.assertEqual(s.classify(['tests/verify_scalar_time_reaction.py'],POLICY)['tests'],
                          ['scalar_time_reaction', 'scalar_time_robin'])

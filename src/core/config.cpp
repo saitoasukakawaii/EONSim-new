@@ -555,8 +555,15 @@ Config read_config(const std::filesystem::path& path)
             v.elastic=body=="elastic";
         }
         if(const auto d=f["domains"]) {
-            keys(d,{"solid_mesh","fluid_region","solid_region","fluid_interface","solid_interface","match_tolerance","pressure_tags","fluid_constraints","mesh_constraints","mesh_interface_overrides_constraints","solid_constraints","wall_supports","rcr_outlet","rcr_outlets"},"fsi.domains");
+            keys(d,{"solid_mesh","fluid_region","solid_region","fluid_interface","solid_interface","interface","match_tolerance","pressure_tags","fluid_constraints","mesh_constraints","mesh_interface_overrides_constraints","solid_constraints","wall_supports","rcr_outlet","rcr_outlets"},"fsi.domains");
             auto& domain=v.domains;
+            if(const auto interface=d["interface"]) {
+                const auto method=interface.as<std::string>();
+                if(method=="reference_projection")domain.reference_projection=true;
+                else if(method!="matching")throw std::runtime_error("fsi.domains.interface must be matching or reference_projection");
+                if(domain.reference_projection&&config.time_integration.scheme!=TimeScheme::backward_euler)
+                    throw std::runtime_error("Reference projection FSI currently requires backward Euler");
+            }
             domain.solid_mesh=(directory/d["solid_mesh"].as<std::string>()).lexically_normal();
             domain.fluid_region=d["fluid_region"].as<int>(); domain.solid_region=d["solid_region"].as<int>();
             domain.fluid_interface=d["fluid_interface"].as<int>(); domain.solid_interface=d["solid_interface"].as<int>();
@@ -701,6 +708,8 @@ Config read_config(const std::filesystem::path& path)
     if(config.stokes2d_problem||config.scalar3d_problem) {
         if(root["time"]||root["time_control"])throw std::runtime_error("stokes2d and scalar3d currently require static data without time/time_control");
     }
+    if(config.fsi_problem&&config.fsi.domains.reference_projection&&!config.fsi.domains.rcr_outlets.empty())
+        throw std::runtime_error("Reference projection FSI does not yet support RCR ports");
     if(const auto f=root["stokes2d"]) {
         keys(f,{"viscosity","velocity_basis","manufactured","source","boundaries"},"stokes2d");
         auto& c=config.stokes2d;

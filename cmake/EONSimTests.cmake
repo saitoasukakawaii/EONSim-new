@@ -10,9 +10,29 @@
     add_executable(verify_pc_plan tests/verify_pc_plan.cpp)
     target_link_libraries(verify_pc_plan PRIVATE EONSim::algebra)
     add_executable(verify_form_graph tests/verify_form_graph.cpp)
+    add_executable(verify_stokes2d_element tests/verify_stokes2d_element.cpp)
+    target_link_libraries(verify_stokes2d_element PRIVATE EONSim::kernels)
+    add_test(NAME stokes2d_element COMMAND verify_stokes2d_element)
+    set_tests_properties(stokes2d_element PROPERTIES TIMEOUT 30 LABELS "core;rank-1")
+    add_executable(verify_scalar3d_element tests/verify_scalar3d_element.cpp)
+    target_link_libraries(verify_scalar3d_element PRIVATE EONSim::geometry)
+    add_test(NAME scalar3d_element COMMAND verify_scalar3d_element)
+    set_tests_properties(scalar3d_element PROPERTIES TIMEOUT 30 LABELS "core;rank-1")
+    add_executable(verify_scalar3d_mesh tests/verify_scalar3d_mesh.cpp)
+    target_link_libraries(verify_scalar3d_mesh PRIVATE EONSim::mesh)
+    add_test(NAME scalar3d_mesh COMMAND verify_scalar3d_mesh
+        "${CMAKE_CURRENT_SOURCE_DIR}/cases/scalar3d/hex_prism.msh" "${CMAKE_CURRENT_BINARY_DIR}/scalar3d-mesh-parts")
+    set_tests_properties(scalar3d_mesh PROPERTIES TIMEOUT 30 LABELS "core;rank-1")
     add_executable(verify_sampled_output tests/verify_sampled_output.cpp)
     target_link_libraries(verify_sampled_output PRIVATE EONSim::io)
     find_package(Python3 REQUIRED COMPONENTS Interpreter)
+    foreach(model IN ITEMS stokes2d scalar3d)
+        add_test(NAME ${model}_verification COMMAND "${Python3_EXECUTABLE}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_${model}.py"
+            --exe $<TARGET_FILE:eonsim> --mpiexec "${MPIEXEC_EXECUTABLE}" --work "${CMAKE_CURRENT_BINARY_DIR}/${model}-verification")
+        set_tests_properties(${model}_verification PROPERTIES TIMEOUT 300 PROCESSORS 2
+            LABELS "core;rank-1;rank-2" ENVIRONMENT "OMP_NUM_THREADS=1;OPENBLAS_NUM_THREADS=1;MKL_NUM_THREADS=1")
+    endforeach()
     foreach(ranks IN ITEMS 1 2 4)
         foreach(format IN ITEMS ascii binary)
             add_test(NAME sampled_output_${format}_mpi${ranks} COMMAND "${Python3_EXECUTABLE}"

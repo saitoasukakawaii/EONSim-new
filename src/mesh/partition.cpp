@@ -1,6 +1,7 @@
 #include "eonsim/mesh.hpp"
 #include "eonsim/scalar_p2_space.hpp"
 #include "eonsim/scalar3d_element.hpp"
+#include "eonsim/reference_projection.hpp"
 #include <chrono>
 #include <cmath>
 #include <hdf5.h>
@@ -122,14 +123,30 @@ std::uint64_t fingerprint(const MeshPartition& mesh, int ranks,
             append(&rank,sizeof(rank));
         }
     }
+    if(mesh.reference_projection) {
+        constexpr char domain[]="EONSim reference projection v1";append(domain,sizeof(domain));
+        const auto count=static_cast<std::uint64_t>(mesh.trace_projection.size());append(&count,sizeof(count));
+        for(const auto& r:mesh.trace_projection) {
+            append(&r.slave,sizeof(r.slave));append(r.masters.data(),sizeof(r.masters));append(r.weights.data(),sizeof(r.weights));
+        }
+    }
     return hash;
 }
 void save(const MeshPartition& mesh, const std::filesystem::path& path) {
     H5Owner<H5Fclose> file(H5Fcreate(path.string().c_str(), H5F_ACC_TRUNC, H5P_DEFAULT, H5P_DEFAULT));
-    write<GlobalId>(file.id, "meta", {mesh.general3d?4:(mesh.topological_dimension==2?3:2), mesh.rank, mesh.ranks, static_cast<GlobalId>(mesh.owned_nodes), mesh.owned_begin, mesh.global_nodes, mesh.global_cells});
+    write<GlobalId>(file.id, "meta", {(mesh.general3d||mesh.reference_projection)?4:(mesh.topological_dimension==2?3:2), mesh.rank, mesh.ranks, static_cast<GlobalId>(mesh.owned_nodes), mesh.owned_begin, mesh.global_nodes, mesh.global_cells});
     if(mesh.general3d)write<int>(file.id,"general3d",{1});
     write<std::uint64_t>(file.id, "fingerprint", {mesh.fingerprint});
     write<int>(file.id,"topological_dimension",{mesh.topological_dimension});
+    if(mesh.reference_projection) {
+        write<int>(file.id,"reference_projection",{1});
+        std::vector<int> rows;std::vector<double> weights;
+        for(const auto& r:mesh.trace_projection) {
+            rows.push_back(r.slave);rows.insert(rows.end(),r.masters.begin(),r.masters.end());
+            weights.insert(weights.end(),r.weights.begin(),r.weights.end());
+        }
+        write(file.id,"projection_rows",rows);write(file.id,"projection_weights",weights);
+    }
     std::vector<int> name_keys,name_bytes,name_offsets{0};
     for(const auto& entry:mesh.physical_names) {
         name_keys.insert(name_keys.end(),{entry.first.first,entry.first.second});
@@ -187,6 +204,7 @@ void prepare_partitions(const MeshPartition& mesh, int ranks, const std::filesys
     const auto begin=report?Clock::now():Clock::time_point{};
     PartitionReport measured;
     if((scalar_degree!=1&&scalar_degree!=2)||(mesh.general3d&&scalar_degree!=1))throw std::runtime_error("Invalid scalar degree for partition topology");
+    if(mesh.reference_projection)validate_reference_projection(mesh,1e-8);
     const auto cells=cells_of(mesh),faces=faces_of(mesh);
     if (ranks < 1 || static_cast<std::size_t>(ranks) > cells.size()) throw std::runtime_error("Invalid partition count");
     const int maximum_vertices=mesh.general3d?8:Tet4Topology::nodes;
@@ -329,6 +347,11 @@ void prepare_partitions(const MeshPartition& mesh, int ranks, const std::filesys
         std::vector<LocalId> needed;
         needed.reserve(cells_by_rank[rank].size()*maximum_vertices);
         for (const auto c : cells_by_rank[rank]) needed.insert(needed.end(),cells[c].nodes.begin(),cells[c].nodes.end());
+        if(mesh.reference_projection) {
+            const std::set<LocalId> physical(needed.begin(),needed.end());
+            for(const auto& r:mesh.trace_projection)if(physical.count(r.slave))
+                needed.insert(needed.end(),r.masters.begin(),r.masters.end());
+        }
         std::sort(needed.begin(),needed.end());
         needed.erase(std::unique(needed.begin(),needed.end()),needed.end());
         std::vector<LocalId> order;
@@ -340,6 +363,12 @@ void prepare_partitions(const MeshPartition& mesh, int ranks, const std::filesys
         for (auto n : order) {
             lookup[n] = local.nodes.size(); local.nodes.push_back(mesh.nodes[n]);
             local.algebra_ids.push_back(algebra[n]); local.owners.push_back(owners[n]); local.node_boundary_tags.push_back(mesh.node_boundary_tags[n]); local.node_cell_tags.push_back(mesh.node_cell_tags[n]);
+        }
+        local.reference_projection=mesh.reference_projection;
+        for(const auto& r:mesh.trace_projection)if(lookup.count(r.slave)) {
+            TraceProjectionRow row=r;row.slave=lookup.at(r.slave);
+            for(auto& m:row.masters)m=lookup.at(m);
+            local.trace_projection.push_back(row);
         }
         for (const auto c : cells_by_rank[rank]) {
             auto cell = cells[c]; for (auto& node : cell.nodes) node = lookup.at(node); append_cell(local,cell);
@@ -431,6 +460,17 @@ MeshPartition read_partition(const std::filesystem::path& directory, int rank, i
         Point point{};
         std::copy_n(coordinates.begin()+Space3::dimension*i, point.size(), point.begin());
         mesh.nodes.push_back({ids[i], point});
+    }
+    if(H5Lexists(file.id,"reference_projection",H5P_DEFAULT)>0) {
+        const auto flag=read<int>(file.id,"reference_projection");
+        if(meta[0]!=4||flag!=std::vector<int>{1})throw std::runtime_error("Invalid reference projection flag/version");
+        mesh.reference_projection=true;
+        const auto rows=read<int>(file.id,"projection_rows");const auto weights=read<double>(file.id,"projection_weights");
+        if(rows.size()%4||weights.size()!=3*(rows.size()/4))throw std::runtime_error("Invalid reference projection arrays");
+        for(std::size_t i=0;i<rows.size()/4;++i)
+            mesh.trace_projection.push_back({rows[4*i],{rows[4*i+1],rows[4*i+2],rows[4*i+3]},
+                {weights[3*i],weights[3*i+1],weights[3*i+2]}});
+        validate_reference_projection(mesh,1e-8);
     }
     ids = read<GlobalId>(file.id, "cell_ids"); auto nodes = read<int>(file.id, "cell_nodes"); auto tags = read<int>(file.id, "cell_tags");
     const auto check_nodes = [&] { for (int n : nodes) if (n < 0 || static_cast<std::size_t>(n) >= mesh.nodes.size()) throw std::runtime_error("Invalid local connectivity"); };

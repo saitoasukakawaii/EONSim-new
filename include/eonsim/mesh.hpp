@@ -39,6 +39,16 @@ struct BoundaryFace3D {
     int physical_tag=0,vertices=3;
 };
 
+/** A material/reference trace row: slave value = sum(weights * master values).
+ * Donor nodes are locally present (owned or ghosts); no nested constraints.
+ * Separate trace nodes remain separate mesh entities, including coincident ones.
+ */
+struct TraceProjectionRow {
+    LocalId slave=-1;
+    std::array<LocalId,3> masters{{-1,-1,-1}};
+    std::array<double,3> weights{};
+};
+
 /** @brief 一个 rank 持有的单元与节点；节点按 owned 在前、ghost 在后存储。
  * @ingroup mhpc_parallel
  * 单元仅由一个 rank 积分；连通性为本地下标，algebra_ids 为按 owner 连续的全局节点编号。
@@ -54,6 +64,8 @@ struct MeshPartition {
     bool general3d=false; ///< New 3D storage, including a single topology and locally empty partitions.
     std::vector<Cell3D> cells3;
     std::vector<BoundaryFace3D> faces3;
+    bool reference_projection=false;
+    std::vector<TraceProjectionRow> trace_projection;
     std::map<std::pair<int, int>, std::string> physical_names;
     int rank = 0, ranks = 1;
     GlobalId global_nodes = 0, global_cells = 0, owned_begin = 0;

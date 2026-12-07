@@ -36,6 +36,8 @@ std::uint64_t fsi_state_signature(const MeshPartition& mesh,const Config& config
             for(const auto& bc:*list) { signature_values.push_back(bc.tag); signature_values.push_back(bc.components.size()); for(int c:bc.components) signature_values.push_back(c); }
         }
         if(f.domains.mesh_interface_overrides_constraints) signature_values.push_back(20517.);
+        if(f.domains.reference_projection)signature_values.insert(signature_values.end(),
+            {20520.,double(f.domains.fluid_interface),double(f.domains.solid_interface),f.domains.match_tolerance});
     }
     if(bdf2) signature_values.insert(signature_values.end(),{20501.,2.});
     if(alpha) signature_values.insert(signature_values.end(),{20501.,3.,config.time_integration.rho_infinity});
@@ -89,7 +91,7 @@ std::uint64_t fsi_state_signature(const MeshPartition& mesh,const Config& config
             signature_values.insert(signature_values.end(),q.center.begin(),q.center.end());
         }
     }
-    return state_signature(mesh,dual?"fsi_dual":"fsi",signature_values);
+    return state_signature(mesh,mesh.reference_projection?"fsi_reference_projection_v1":(dual?"fsi_dual":"fsi"),signature_values);
 }
 
 void FsiAcceptedState::restore(const Config& config,const MeshPartition& mesh,std::uint64_t signature,

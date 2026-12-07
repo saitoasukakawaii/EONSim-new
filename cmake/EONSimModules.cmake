@@ -52,6 +52,7 @@ eonsim_module(mesh SOURCES
     src/mesh/gmsh3d.cpp
     src/mesh/mesh_import.cpp
     src/mesh/fsi_domains.cpp
+    src/mesh/reference_projection.cpp
     src/mesh/partition.cpp
     PUBLIC_DEPS eonsim_geometry
     PRIVATE_DEPS EONSimMetis EONSimHDF5)
@@ -60,6 +61,8 @@ eonsim_module(fem SOURCES
     src/fem/field_layout.cpp
     src/fem/form_graph.cpp
     src/fem/taylor_hood_space.cpp
+    src/fem/trace_layout.cpp
+    src/fem/trace_search.cpp
     src/fem/scalar_space.cpp
     src/fem/reduced_layout.cpp
     PUBLIC_DEPS eonsim_runtime eonsim_mesh)
@@ -138,6 +141,7 @@ eonsim_module(physics SOURCES
     src/physics/scalar2d.cpp
     src/physics/stokes2d.cpp
     src/physics/scalar3d.cpp
+    src/physics/reference_interface.cpp
     PUBLIC_DEPS eonsim_algebra eonsim_kernels eonsim_config eonsim_io)
 
 get_property(_eonsim_objects GLOBAL PROPERTY EONSIM_MODULE_OBJECTS)

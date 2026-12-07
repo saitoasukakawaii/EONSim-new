@@ -191,6 +191,12 @@ int main(int argc, char* argv[])
             const auto mesh = partition ? eonsim::read_partition(*partition, rank, size) : read_mesh();
             if(mesh.topological_dimension!=((config.scalar2d_problem||config.stokes2d_problem)?2:3)||mesh.general3d!=config.scalar3d_problem)
                 throw std::runtime_error("Partition topology does not match selected physics");
+            if(mesh.general3d&&mesh.reference_projection)
+                throw std::runtime_error("Nonmatching interfaces currently require Tet4 domains");
+            if(mesh.reference_projection&&(!config.fsi_problem||!config.fsi.domains.reference_projection))
+                throw std::runtime_error("Projected partitions require the reference_projection FSI model");
+            if(config.fsi_problem&&mesh.reference_projection!=config.fsi.domains.reference_projection)
+                throw std::runtime_error("Partition interface method does not match the FSI configuration");
             std::vector<eonsim::GlobalId> counts(size);
             const eonsim::GlobalId owned = mesh.owned_nodes;
             MPI_Allgather(&owned, 1, MPI_INT64_T, counts.data(), 1, MPI_INT64_T, PETSC_COMM_WORLD);

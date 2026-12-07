@@ -143,9 +143,17 @@ std::vector<double> solve_system(MPI_Comm comm,const TaylorHoodSpace2D& space,
     EONSIM_PETSC(MatNullSpaceCreate(comm,PETSC_FALSE,1,&basis,nullspace.put()));
     PetscBool valid=PETSC_FALSE;EONSIM_PETSC(MatNullSpaceTest(nullspace.get(),matrix.get(),&valid));
     if(!valid)throw std::runtime_error("Stokes pressure constant is not a discrete nullspace");
-    PetscScalar compatibility=0.;PetscReal rhs_one=0.;
-    EONSIM_PETSC(VecDot(nullvector.get(),rhs.get(),&compatibility));EONSIM_PETSC(VecNorm(rhs.get(),NORM_1,&rhs_one));
-    if(std::abs(compatibility)>1e-11*std::max(1.,rhs_one))throw std::runtime_error("Incompatible Stokes velocity boundary flux");
+    // Compatibility belongs to continuity alone. Large body forces in the
+    // momentum rows must not hide a finite net prescribed boundary flux.
+    const PetscScalar* pressure_rhs=nullptr;double local_compatibility[2]{},compatibility[2]{};
+    EONSIM_PETSC(VecGetArrayRead(rhs.get(),&pressure_rhs));
+    for(auto row:pfield) {
+        const double value=pressure_rhs[row-layout.begin];
+        local_compatibility[0]+=value;local_compatibility[1]+=std::abs(value);
+    }
+    EONSIM_PETSC(VecRestoreArrayRead(rhs.get(),&pressure_rhs));
+    MPI_Allreduce(local_compatibility,compatibility,2,MPI_DOUBLE,MPI_SUM,comm);
+    if(std::abs(compatibility[0])>1e-11*std::max(1.,compatibility[1]))throw std::runtime_error("Incompatible Stokes velocity boundary flux");
     EONSIM_PETSC(MatSetNullSpace(matrix.get(),nullspace.get()));
     EONSIM_PETSC(MatSetTransposeNullSpace(matrix.get(),nullspace.get()));
     EONSIM_PETSC(MatNullSpaceRemove(nullspace.get(),rhs.get()));
