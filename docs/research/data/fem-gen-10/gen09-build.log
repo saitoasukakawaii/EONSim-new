@@ -1,0 +1,192 @@
+[1/75] Building CXX object CMakeFiles/eonsim_geometry_objects.dir/src/fem/scalar_element.cpp.o
+[2/75] Building CXX object CMakeFiles/eonsim_runtime_objects.dir/src/core/petsc_runtime.cpp.o
+[3/75] Building CXX object CMakeFiles/eonsim_geometry_objects.dir/src/fem/tet4.cpp.o
+[4/75] Building CXX object CMakeFiles/eonsim_geometry_objects.dir/src/fem/scalar_p2_space.cpp.o
+[5/75] Building CXX object CMakeFiles/eonsim_geometry_objects.dir/src/fem/boundary_geometry.cpp.o
+[6/75] Building CXX object CMakeFiles/eonsim_config_objects.dir/src/core/boundary_waveforms.cpp.o
+[7/75] Building CXX object CMakeFiles/eonsim_mesh_objects.dir/src/mesh/gmsh.cpp.o
+[8/75] Building CXX object CMakeFiles/eonsim_mesh_objects.dir/src/mesh/mesh_import.cpp.o
+[9/75] Building CXX object CMakeFiles/eonsim_mesh_objects.dir/src/mesh/fsi_domains.cpp.o
+[10/75] Building CXX object CMakeFiles/eonsim_fem_objects.dir/src/fem/field_layout.cpp.o
+[11/75] Building CXX object CMakeFiles/eonsim_fem_objects.dir/src/fem/scalar_space.cpp.o
+[12/75] Building CXX object CMakeFiles/eonsim_mesh_objects.dir/src/mesh/partition.cpp.o
+[13/75] Building CXX object CMakeFiles/eonsim_algebra_objects.dir/src/algebra/linear_system.cpp.o
+[14/75] Building CXX object CMakeFiles/eonsim_config_objects.dir/src/core/config.cpp.o
+[15/75] Building CXX object CMakeFiles/eonsim_fem_objects.dir/src/fem/reduced_layout.cpp.o
+In file included from /workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/lib/gcc/x86_64-conda-linux-gnu/15.3.0/include/c++/bits/stl_algobase.h:71,
+                 from /workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/lib/gcc/x86_64-conda-linux-gnu/15.3.0/include/c++/array:45,
+                 from /workspace/scratch/8ef7e52acc1f/EONSim-gen09/include/eonsim/discretization.hpp:5,
+                 from /workspace/scratch/8ef7e52acc1f/EONSim-gen09/include/eonsim/mesh.hpp:5,
+                 from /workspace/scratch/8ef7e52acc1f/EONSim-gen09/include/eonsim/reduced_layout.hpp:4,
+                 from /workspace/scratch/8ef7e52acc1f/EONSim-gen09/src/fem/reduced_layout.cpp:1:
+In member function 'constexpr bool __gnu_cxx::__ops::_Iter_less_iter::operator()(_Iterator1, _Iterator2) const [with _Iterator1 = int*; _Iterator2 = int*]',
+    inlined from 'void std::__move_median_to_first(_Iterator, _Iterator, _Iterator, _Iterator, _Compare) [with _Iterator = int*; _Compare = __gnu_cxx::__ops::_Iter_less_iter]' at /workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/lib/gcc/x86_64-conda-linux-gnu/15.3.0/include/c++/bits/stl_algo.h:91:17,
+    inlined from '_RandomAccessIterator std::__unguarded_partition_pivot(_RandomAccessIterator, _RandomAccessIterator, _Compare) [with _RandomAccessIterator = int*; _Compare = __gnu_cxx::__ops::_Iter_less_iter]' at /workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/lib/gcc/x86_64-conda-linux-gnu/15.3.0/include/c++/bits/stl_algo.h:1855:34,
+    inlined from 'void std::__introsort_loop(_RandomAccessIterator, _RandomAccessIterator, _Size, _Compare) [with _RandomAccessIterator = int*; _Size = long int; _Compare = __gnu_cxx::__ops::_Iter_less_iter]' at /workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/lib/gcc/x86_64-conda-linux-gnu/15.3.0/include/c++/bits/stl_algo.h:1889:38,
+    inlined from 'void std::__sort(_RandomAccessIterator, _RandomAccessIterator, _Compare) [with _RandomAccessIterator = int*; _Compare = __gnu_cxx::__ops::_Iter_less_iter]' at /workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/lib/gcc/x86_64-conda-linux-gnu/15.3.0/include/c++/bits/stl_algo.h:1905:25,
+    inlined from 'void std::sort(_RAIter, _RAIter) [with _RAIter = int*]' at /workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/lib/gcc/x86_64-conda-linux-gnu/15.3.0/include/c++/bits/stl_algo.h:4841:18,
+    inlined from 'eonsim::{anonymous}::build_layout<false>(MPI_Comm, const eonsim::MeshPartition&, const eonsim::FsiDomains*, bool, bool, bool)::<lambda(auto:2&, PetscInt)> [with auto:2 = std::array<int, 28>]' at /workspace/scratch/8ef7e52acc1f/EONSim-gen09/src/fem/reduced_layout.cpp:278:18,
+    inlined from 'eonsim::ReducedLayout eonsim::{anonymous}::build_layout(MPI_Comm, const eonsim::MeshPartition&, const eonsim::FsiDomains*, bool, bool, bool) [with bool Elastic = false]' at /workspace/scratch/8ef7e52acc1f/EONSim-gen09/src/fem/reduced_layout.cpp:325:29:
+/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/lib/gcc/x86_64-conda-linux-gnu/15.3.0/include/c++/bits/predefined_ops.h:45:23: warning: array subscript [8, 1152921504606846975] is outside array bounds of 'eonsim::Simplex<2>::Nodal<int> [1]' {aka 'std::array<int, 3> [1]'} [-Warray-bounds=]
+   45 |       { return *__it1 < *__it2; }
+      |                ~~~~~~~^~~~~~~~
+/workspace/scratch/8ef7e52acc1f/EONSim-gen09/src/fem/reduced_layout.cpp: In function 'eonsim::ReducedLayout eonsim::{anonymous}::build_layout(MPI_Comm, const eonsim::MeshPartition&, const eonsim::FsiDomains*, bool, bool, bool) [with bool Elastic = false]':
+/workspace/scratch/8ef7e52acc1f/EONSim-gen09/src/fem/reduced_layout.cpp:319:43: note: at offset [32, 4611686018427387900] into object 'velocity_rows' of size 12
+  319 |             Tri3Topology::Nodal<PetscInt> velocity_rows;
+      |                                           ^~~~~~~~~~~~~
+In file included from /workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/lib/gcc/x86_64-conda-linux-gnu/15.3.0/include/c++/bits/stl_pair.h:61,
+                 from /workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/lib/gcc/x86_64-conda-linux-gnu/15.3.0/include/c++/bits/stl_algobase.h:64:
+In function 'std::_Require<std::__not_<std::__is_tuple_like<_Tp> >, std::is_move_constructible<_Tp>, std::is_move_assignable<_Tp> > std::swap(_Tp&, _Tp&) [with _Tp = int]',
+    inlined from 'void std::iter_swap(_ForwardIterator1, _ForwardIterator2) [with _ForwardIterator1 = int*; _ForwardIterator2 = int*]' at /workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/lib/gcc/x86_64-conda-linux-gnu/15.3.0/include/c++/bits/stl_algobase.h:186:11,
+    inlined from 'void std::__move_median_to_first(_Iterator, _Iterator, _Iterator, _Iterator, _Compare) [with _Iterator = int*; _Compare = __gnu_cxx::__ops::_Iter_less_iter]' at /workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/lib/gcc/x86_64-conda-linux-gnu/15.3.0/include/c++/bits/stl_algo.h:105:16,
+    inlined from '_RandomAccessIterator std::__unguarded_partition_pivot(_RandomAccessIterator, _RandomAccessIterator, _Compare) [with _RandomAccessIterator = int*; _Compare = __gnu_cxx::__ops::_Iter_less_iter]' at /workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/lib/gcc/x86_64-conda-linux-gnu/15.3.0/include/c++/bits/stl_algo.h:1855:34,
+    inlined from 'void std::__introsort_loop(_RandomAccessIterator, _RandomAccessIterator, _Size, _Compare) [with _RandomAccessIterator = int*; _Size = long int; _Compare = __gnu_cxx::__ops::_Iter_less_iter]' at /workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/lib/gcc/x86_64-conda-linux-gnu/15.3.0/include/c++/bits/stl_algo.h:1889:38,
+    inlined from 'void std::__sort(_RandomAccessIterator, _RandomAccessIterator, _Compare) [with _RandomAccessIterator = int*; _Compare = __gnu_cxx::__ops::_Iter_less_iter]' at /workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/lib/gcc/x86_64-conda-linux-gnu/15.3.0/include/c++/bits/stl_algo.h:1905:25,
+    inlined from 'void std::sort(_RAIter, _RAIter) [with _RAIter = int*]' at /workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/lib/gcc/x86_64-conda-linux-gnu/15.3.0/include/c++/bits/stl_algo.h:4841:18,
+    inlined from 'eonsim::{anonymous}::build_layout<false>(MPI_Comm, const eonsim::MeshPartition&, const eonsim::FsiDomains*, bool, bool, bool)::<lambda(auto:2&, PetscInt)> [with auto:2 = std::array<int, 28>]' at /workspace/scratch/8ef7e52acc1f/EONSim-gen09/src/fem/reduced_layout.cpp:278:18,
+    inlined from 'eonsim::ReducedLayout eonsim::{anonymous}::build_layout(MPI_Comm, const eonsim::MeshPartition&, const eonsim::FsiDomains*, bool, bool, bool) [with bool Elastic = false]' at /workspace/scratch/8ef7e52acc1f/EONSim-gen09/src/fem/reduced_layout.cpp:325:29:
+/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/lib/gcc/x86_64-conda-linux-gnu/15.3.0/include/c++/bits/move.h:237:11: warning: array subscript [8, 1152921504606846975] is outside array bounds of 'eonsim::Simplex<2>::Nodal<int> [1]' {aka 'std::array<int, 3> [1]'} [-Warray-bounds=]
+  237 |       __b = _GLIBCXX_MOVE(__tmp);
+      |           ^
+/workspace/scratch/8ef7e52acc1f/EONSim-gen09/src/fem/reduced_layout.cpp: In function 'eonsim::ReducedLayout eonsim::{anonymous}::build_layout(MPI_Comm, const eonsim::MeshPartition&, const eonsim::FsiDomains*, bool, bool, bool) [with bool Elastic = false]':
+/workspace/scratch/8ef7e52acc1f/EONSim-gen09/src/fem/reduced_layout.cpp:319:43: note: at offset [32, 4611686018427387900] into object 'velocity_rows' of size 12
+  319 |             Tri3Topology::Nodal<PetscInt> velocity_rows;
+      |                                           ^~~~~~~~~~~~~
+In function 'std::_Require<std::__not_<std::__is_tuple_like<_Tp> >, std::is_move_constructible<_Tp>, std::is_move_assignable<_Tp> > std::swap(_Tp&, _Tp&) [with _Tp = int]',
+    inlined from 'void std::iter_swap(_ForwardIterator1, _ForwardIterator2) [with _ForwardIterator1 = int*; _ForwardIterator2 = int*]' at /workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/lib/gcc/x86_64-conda-linux-gnu/15.3.0/include/c++/bits/stl_algobase.h:186:11,
+    inlined from 'void std::__move_median_to_first(_Iterator, _Iterator, _Iterator, _Iterator, _Compare) [with _Iterator = int*; _Compare = __gnu_cxx::__ops::_Iter_less_iter]' at /workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/lib/gcc/x86_64-conda-linux-gnu/15.3.0/include/c++/bits/stl_algo.h:94:20,
+    inlined from '_RandomAccessIterator std::__unguarded_partition_pivot(_RandomAccessIterator, _RandomAccessIterator, _Compare) [with _RandomAccessIterator = int*; _Compare = __gnu_cxx::__ops::_Iter_less_iter]' at /workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/lib/gcc/x86_64-conda-linux-gnu/15.3.0/include/c++/bits/stl_algo.h:1855:34,
+    inlined from 'void std::__introsort_loop(_RandomAccessIterator, _RandomAccessIterator, _Size, _Compare) [with _RandomAccessIterator = int*; _Size = long int; _Compare = __gnu_cxx::__ops::_Iter_less_iter]' at /workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/lib/gcc/x86_64-conda-linux-gnu/15.3.0/include/c++/bits/stl_algo.h:1889:38,
+    inlined from 'void std::__sort(_RandomAccessIterator, _RandomAccessIterator, _Compare) [with _RandomAccessIterator = int*; _Compare = __gnu_cxx::__ops::_Iter_less_iter]' at /workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/lib/gcc/x86_64-conda-linux-gnu/15.3.0/include/c++/bits/stl_algo.h:1905:25,
+    inlined from 'void std::sort(_RAIter, _RAIter) [with _RAIter = int*]' at /workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/lib/gcc/x86_64-conda-linux-gnu/15.3.0/include/c++/bits/stl_algo.h:4841:18,
+    inlined from 'eonsim::{anonymous}::build_layout<false>(MPI_Comm, const eonsim::MeshPartition&, const eonsim::FsiDomains*, bool, bool, bool)::<lambda(auto:2&, PetscInt)> [with auto:2 = std::array<int, 28>]' at /workspace/scratch/8ef7e52acc1f/EONSim-gen09/src/fem/reduced_layout.cpp:278:18,
+    inlined from 'eonsim::ReducedLayout eonsim::{anonymous}::build_layout(MPI_Comm, const eonsim::MeshPartition&, const eonsim::FsiDomains*, bool, bool, bool) [with bool Elastic = false]' at /workspace/scratch/8ef7e52acc1f/EONSim-gen09/src/fem/reduced_layout.cpp:325:29:
+/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/lib/gcc/x86_64-conda-linux-gnu/15.3.0/include/c++/bits/move.h:237:11: warning: array subscript [8, 1152921504606846975] is outside array bounds of 'eonsim::Simplex<2>::Nodal<int> [1]' {aka 'std::array<int, 3> [1]'} [-Warray-bounds=]
+  237 |       __b = _GLIBCXX_MOVE(__tmp);
+      |           ^
+/workspace/scratch/8ef7e52acc1f/EONSim-gen09/src/fem/reduced_layout.cpp: In function 'eonsim::ReducedLayout eonsim::{anonymous}::build_layout(MPI_Comm, const eonsim::MeshPartition&, const eonsim::FsiDomains*, bool, bool, bool) [with bool Elastic = false]':
+/workspace/scratch/8ef7e52acc1f/EONSim-gen09/src/fem/reduced_layout.cpp:319:43: note: at offset [32, 4611686018427387900] into object 'velocity_rows' of size 12
+  319 |             Tri3Topology::Nodal<PetscInt> velocity_rows;
+      |                                           ^~~~~~~~~~~~~
+In member function 'constexpr bool __gnu_cxx::__ops::_Iter_less_iter::operator()(_Iterator1, _Iterator2) const [with _Iterator1 = int*; _Iterator2 = int*]',
+    inlined from 'void std::__move_median_to_first(_Iterator, _Iterator, _Iterator, _Iterator, _Compare) [with _Iterator = int*; _Compare = __gnu_cxx::__ops::_Iter_less_iter]' at /workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/lib/gcc/x86_64-conda-linux-gnu/15.3.0/include/c++/bits/stl_algo.h:91:17,
+    inlined from '_RandomAccessIterator std::__unguarded_partition_pivot(_RandomAccessIterator, _RandomAccessIterator, _Compare) [with _RandomAccessIterator = int*; _Compare = __gnu_cxx::__ops::_Iter_less_iter]' at /workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/lib/gcc/x86_64-conda-linux-gnu/15.3.0/include/c++/bits/stl_algo.h:1855:34,
+    inlined from 'void std::__introsort_loop(_RandomAccessIterator, _RandomAccessIterator, _Size, _Compare) [with _RandomAccessIterator = int*; _Size = long int; _Compare = __gnu_cxx::__ops::_Iter_less_iter]' at /workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/lib/gcc/x86_64-conda-linux-gnu/15.3.0/include/c++/bits/stl_algo.h:1889:38,
+    inlined from 'void std::__sort(_RandomAccessIterator, _RandomAccessIterator, _Compare) [with _RandomAccessIterator = int*; _Compare = __gnu_cxx::__ops::_Iter_less_iter]' at /workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/lib/gcc/x86_64-conda-linux-gnu/15.3.0/include/c++/bits/stl_algo.h:1905:25,
+    inlined from 'void std::sort(_RAIter, _RAIter) [with _RAIter = int*]' at /workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/lib/gcc/x86_64-conda-linux-gnu/15.3.0/include/c++/bits/stl_algo.h:4841:18,
+    inlined from 'eonsim::{anonymous}::build_layout<false>(MPI_Comm, const eonsim::MeshPartition&, const eonsim::FsiDomains*, bool, bool, bool)::<lambda(auto:2&, PetscInt)> [with auto:2 = std::array<int, 28>]' at /workspace/scratch/8ef7e52acc1f/EONSim-gen09/src/fem/reduced_layout.cpp:278:18,
+    inlined from 'eonsim::ReducedLayout eonsim::{anonymous}::build_layout(MPI_Comm, const eonsim::MeshPartition&, const eonsim::FsiDomains*, bool, bool, bool) [with bool Elastic = true]' at /workspace/scratch/8ef7e52acc1f/EONSim-gen09/src/fem/reduced_layout.cpp:325:29:
+/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/lib/gcc/x86_64-conda-linux-gnu/15.3.0/include/c++/bits/predefined_ops.h:45:23: warning: array subscript [8, 1152921504606846975] is outside array bounds of 'eonsim::Simplex<2>::Nodal<int> [1]' {aka 'std::array<int, 3> [1]'} [-Warray-bounds=]
+   45 |       { return *__it1 < *__it2; }
+      |                ~~~~~~~^~~~~~~~
+/workspace/scratch/8ef7e52acc1f/EONSim-gen09/src/fem/reduced_layout.cpp: In function 'eonsim::ReducedLayout eonsim::{anonymous}::build_layout(MPI_Comm, const eonsim::MeshPartition&, const eonsim::FsiDomains*, bool, bool, bool) [with bool Elastic = true]':
+/workspace/scratch/8ef7e52acc1f/EONSim-gen09/src/fem/reduced_layout.cpp:319:43: note: at offset [32, 4611686018427387900] into object 'velocity_rows' of size 12
+  319 |             Tri3Topology::Nodal<PetscInt> velocity_rows;
+      |                                           ^~~~~~~~~~~~~
+In function 'std::_Require<std::__not_<std::__is_tuple_like<_Tp> >, std::is_move_constructible<_Tp>, std::is_move_assignable<_Tp> > std::swap(_Tp&, _Tp&) [with _Tp = int]',
+    inlined from 'void std::iter_swap(_ForwardIterator1, _ForwardIterator2) [with _ForwardIterator1 = int*; _ForwardIterator2 = int*]' at /workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/lib/gcc/x86_64-conda-linux-gnu/15.3.0/include/c++/bits/stl_algobase.h:186:11,
+    inlined from 'void std::__move_median_to_first(_Iterator, _Iterator, _Iterator, _Iterator, _Compare) [with _Iterator = int*; _Compare = __gnu_cxx::__ops::_Iter_less_iter]' at /workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/lib/gcc/x86_64-conda-linux-gnu/15.3.0/include/c++/bits/stl_algo.h:105:16,
+    inlined from '_RandomAccessIterator std::__unguarded_partition_pivot(_RandomAccessIterator, _RandomAccessIterator, _Compare) [with _RandomAccessIterator = int*; _Compare = __gnu_cxx::__ops::_Iter_less_iter]' at /workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/lib/gcc/x86_64-conda-linux-gnu/15.3.0/include/c++/bits/stl_algo.h:1855:34,
+    inlined from 'void std::__introsort_loop(_RandomAccessIterator, _RandomAccessIterator, _Size, _Compare) [with _RandomAccessIterator = int*; _Size = long int; _Compare = __gnu_cxx::__ops::_Iter_less_iter]' at /workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/lib/gcc/x86_64-conda-linux-gnu/15.3.0/include/c++/bits/stl_algo.h:1889:38,
+    inlined from 'void std::__sort(_RandomAccessIterator, _RandomAccessIterator, _Compare) [with _RandomAccessIterator = int*; _Compare = __gnu_cxx::__ops::_Iter_less_iter]' at /workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/lib/gcc/x86_64-conda-linux-gnu/15.3.0/include/c++/bits/stl_algo.h:1905:25,
+    inlined from 'void std::sort(_RAIter, _RAIter) [with _RAIter = int*]' at /workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/lib/gcc/x86_64-conda-linux-gnu/15.3.0/include/c++/bits/stl_algo.h:4841:18,
+    inlined from 'eonsim::{anonymous}::build_layout<false>(MPI_Comm, const eonsim::MeshPartition&, const eonsim::FsiDomains*, bool, bool, bool)::<lambda(auto:2&, PetscInt)> [with auto:2 = std::array<int, 28>]' at /workspace/scratch/8ef7e52acc1f/EONSim-gen09/src/fem/reduced_layout.cpp:278:18,
+    inlined from 'eonsim::ReducedLayout eonsim::{anonymous}::build_layout(MPI_Comm, const eonsim::MeshPartition&, const eonsim::FsiDomains*, bool, bool, bool) [with bool Elastic = true]' at /workspace/scratch/8ef7e52acc1f/EONSim-gen09/src/fem/reduced_layout.cpp:325:29:
+/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/lib/gcc/x86_64-conda-linux-gnu/15.3.0/include/c++/bits/move.h:237:11: warning: array subscript [8, 1152921504606846975] is outside array bounds of 'eonsim::Simplex<2>::Nodal<int> [1]' {aka 'std::array<int, 3> [1]'} [-Warray-bounds=]
+  237 |       __b = _GLIBCXX_MOVE(__tmp);
+      |           ^
+/workspace/scratch/8ef7e52acc1f/EONSim-gen09/src/fem/reduced_layout.cpp: In function 'eonsim::ReducedLayout eonsim::{anonymous}::build_layout(MPI_Comm, const eonsim::MeshPartition&, const eonsim::FsiDomains*, bool, bool, bool) [with bool Elastic = true]':
+/workspace/scratch/8ef7e52acc1f/EONSim-gen09/src/fem/reduced_layout.cpp:319:43: note: at offset [32, 4611686018427387900] into object 'velocity_rows' of size 12
+  319 |             Tri3Topology::Nodal<PetscInt> velocity_rows;
+      |                                           ^~~~~~~~~~~~~
+In function 'std::_Require<std::__not_<std::__is_tuple_like<_Tp> >, std::is_move_constructible<_Tp>, std::is_move_assignable<_Tp> > std::swap(_Tp&, _Tp&) [with _Tp = int]',
+    inlined from 'void std::iter_swap(_ForwardIterator1, _ForwardIterator2) [with _ForwardIterator1 = int*; _ForwardIterator2 = int*]' at /workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/lib/gcc/x86_64-conda-linux-gnu/15.3.0/include/c++/bits/stl_algobase.h:186:11,
+    inlined from 'void std::__move_median_to_first(_Iterator, _Iterator, _Iterator, _Iterator, _Compare) [with _Iterator = int*; _Compare = __gnu_cxx::__ops::_Iter_less_iter]' at /workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/lib/gcc/x86_64-conda-linux-gnu/15.3.0/include/c++/bits/stl_algo.h:94:20,
+    inlined from '_RandomAccessIterator std::__unguarded_partition_pivot(_RandomAccessIterator, _RandomAccessIterator, _Compare) [with _RandomAccessIterator = int*; _Compare = __gnu_cxx::__ops::_Iter_less_iter]' at /workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/lib/gcc/x86_64-conda-linux-gnu/15.3.0/include/c++/bits/stl_algo.h:1855:34,
+    inlined from 'void std::__introsort_loop(_RandomAccessIterator, _RandomAccessIterator, _Size, _Compare) [with _RandomAccessIterator = int*; _Size = long int; _Compare = __gnu_cxx::__ops::_Iter_less_iter]' at /workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/lib/gcc/x86_64-conda-linux-gnu/15.3.0/include/c++/bits/stl_algo.h:1889:38,
+    inlined from 'void std::__sort(_RandomAccessIterator, _RandomAccessIterator, _Compare) [with _RandomAccessIterator = int*; _Compare = __gnu_cxx::__ops::_Iter_less_iter]' at /workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/lib/gcc/x86_64-conda-linux-gnu/15.3.0/include/c++/bits/stl_algo.h:1905:25,
+    inlined from 'void std::sort(_RAIter, _RAIter) [with _RAIter = int*]' at /workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/lib/gcc/x86_64-conda-linux-gnu/15.3.0/include/c++/bits/stl_algo.h:4841:18,
+    inlined from 'eonsim::{anonymous}::build_layout<false>(MPI_Comm, const eonsim::MeshPartition&, const eonsim::FsiDomains*, bool, bool, bool)::<lambda(auto:2&, PetscInt)> [with auto:2 = std::array<int, 28>]' at /workspace/scratch/8ef7e52acc1f/EONSim-gen09/src/fem/reduced_layout.cpp:278:18,
+    inlined from 'eonsim::ReducedLayout eonsim::{anonymous}::build_layout(MPI_Comm, const eonsim::MeshPartition&, const eonsim::FsiDomains*, bool, bool, bool) [with bool Elastic = true]' at /workspace/scratch/8ef7e52acc1f/EONSim-gen09/src/fem/reduced_layout.cpp:325:29:
+/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/lib/gcc/x86_64-conda-linux-gnu/15.3.0/include/c++/bits/move.h:237:11: warning: array subscript [8, 1152921504606846975] is outside array bounds of 'eonsim::Simplex<2>::Nodal<int> [1]' {aka 'std::array<int, 3> [1]'} [-Warray-bounds=]
+  237 |       __b = _GLIBCXX_MOVE(__tmp);
+      |           ^
+/workspace/scratch/8ef7e52acc1f/EONSim-gen09/src/fem/reduced_layout.cpp: In function 'eonsim::ReducedLayout eonsim::{anonymous}::build_layout(MPI_Comm, const eonsim::MeshPartition&, const eonsim::FsiDomains*, bool, bool, bool) [with bool Elastic = true]':
+/workspace/scratch/8ef7e52acc1f/EONSim-gen09/src/fem/reduced_layout.cpp:319:43: note: at offset [32, 4611686018427387900] into object 'velocity_rows' of size 12
+  319 |             Tri3Topology::Nodal<PetscInt> velocity_rows;
+      |                                           ^~~~~~~~~~~~~
+[16/75] Building CXX object CMakeFiles/eonsim_algebra_objects.dir/src/algebra/nonlinear_system.cpp.o
+[17/75] Building CXX object CMakeFiles/eonsim_algebra_objects.dir/src/algebra/nonlinear/field_acceptance.cpp.o
+[18/75] Building CXX object CMakeFiles/eonsim_algebra_objects.dir/src/algebra/nonlinear/snes_callbacks.cpp.o
+[19/75] Building CXX object CMakeFiles/eonsim_algebra_objects.dir/src/algebra/nonlinear/matrix_free_operator.cpp.o
+[20/75] Building CXX object CMakeFiles/eonsim_algebra_objects.dir/src/algebra/linear/krylov_convergence.cpp.o
+[21/75] Building CXX object CMakeFiles/eonsim_algebra_objects.dir/src/algebra/linear/iterative_refinement.cpp.o
+[22/75] Building CXX object CMakeFiles/eonsim_algebra_objects.dir/src/algebra/nonlinear/nonlinear_workspace.cpp.o
+[23/75] Building CXX object CMakeFiles/eonsim_algebra_objects.dir/src/algebra/linear/linear_policy.cpp.o
+[24/75] Building CXX object CMakeFiles/eonsim_algebra_objects.dir/src/algebra/linear/linear_callbacks.cpp.o
+[25/75] Building CXX object CMakeFiles/eonsim_algebra_objects.dir/src/algebra/preconditioner/adaptive_pc.cpp.o
+[26/75] Building CXX object CMakeFiles/eonsim_algebra_objects.dir/src/algebra/solver_diagnostics.cpp.o
+[27/75] Building CXX object CMakeFiles/eonsim_algebra_objects.dir/src/algebra/schur_solver.cpp.o
+[28/75] Building CXX object CMakeFiles/eonsim_algebra_objects.dir/src/algebra/rcr_port_pc.cpp.o
+[29/75] Building CXX object CMakeFiles/eonsim_algebra_objects.dir/src/algebra/pc_plan.cpp.o
+In file included from /workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/include/petscsys.h:1278,
+                 from /workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/include/petscvec.h:8,
+                 from /workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/include/petscmat.h:6,
+                 from /workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/include/petscpc.h:6,
+                 from /workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/include/petscksp.h:6,
+                 from /workspace/scratch/8ef7e52acc1f/EONSim-gen09/include/eonsim/linear_system.hpp:7,
+                 from /workspace/scratch/8ef7e52acc1f/EONSim-gen09/include/eonsim/pc_plan.hpp:2,
+                 from /workspace/scratch/8ef7e52acc1f/EONSim-gen09/src/algebra/pc_plan.cpp:1:
+/workspace/scratch/8ef7e52acc1f/EONSim-gen09/src/algebra/pc_plan.cpp: In function 'PetscErrorCode eonsim::{anonymous}::generation(KSP, CoarseGeneration**)':
+/workspace/scratch/8ef7e52acc1f/EONSim-gen09/src/algebra/pc_plan.cpp:533:47: warning: 'PetscErrorCode PetscContainerSetUserDestroy(PetscContainer, PetscErrorCode (*)(void*))' is deprecated: Use "PetscContainerSetCtxDestroy()" (since version 3.23.0) instead. Silence this warning (as well as all others for this version) by defining PETSC_SILENCE_DEPRECATION_WARNINGS_3_23_0. [-Wdeprecated-declarations]
+  533 |         PetscCall(PetscContainerSetUserDestroy(container,destroy_generation));
+      |                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/include/petscsys.h:1661:100: note: declared here
+ 1661 | PETSC_EXTERN PETSC_DEPRECATED_FUNCTION(3, 23, 0, "PetscContainerSetCtxDestroy()", ) PetscErrorCode PetscContainerSetUserDestroy(PetscContainer, PetscErrorCode (*)(void *));
+      |                                                                                                    ^~~~~~~~~~~~~~~~~~~~~~~~~~~~
+[30/75] Building CXX object CMakeFiles/eonsim_algebra_objects.dir/src/algebra/coupled_velocity_pc.cpp.o
+[31/75] Building CXX object CMakeFiles/eonsim_algebra_objects.dir/src/algebra/pressure_schur_pc.cpp.o
+[32/75] Building CXX object CMakeFiles/eonsim_algebra_objects.dir/src/algebra/fsi_mg_options.cpp.o
+[33/75] Building CXX object CMakeFiles/eonsim_algebra_objects.dir/src/algebra/monolithic_fsi_mg.cpp.o
+[34/75] Building CXX object CMakeFiles/eonsim_algebra_objects.dir/src/algebra/multigrid/coarse_space.cpp.o
+[35/75] Building CXX object CMakeFiles/eonsim_algebra_objects.dir/src/algebra/interface_patch_pc.cpp.o
+[36/75] Building CXX object CMakeFiles/eonsim_algebra_objects.dir/src/algebra/multigrid/coarse_solver.cpp.o
+[37/75] Building CXX object CMakeFiles/eonsim_algebra_objects.dir/src/algebra/multigrid/transfer.cpp.o
+[38/75] Building CXX object CMakeFiles/eonsim_algebra_objects.dir/src/algebra/multigrid/hierarchy.cpp.o
+[39/75] Building CXX object CMakeFiles/eonsim_algebra_objects.dir/src/algebra/multigrid/solid_return.cpp.o
+[40/75] Building CXX object CMakeFiles/eonsim_algebra_objects.dir/src/algebra/multigrid/cycle.cpp.o
+[41/75] Building CXX object CMakeFiles/eonsim_algebra_objects.dir/src/algebra/multigrid/diagnostics.cpp.o
+[42/75] Building CXX object CMakeFiles/eonsim_algebra_objects.dir/src/algebra/deflated_fgmres.cpp.o
+[43/75] Building CXX object CMakeFiles/eonsim_algebra_objects.dir/src/algebra/distributed_mg_layout.cpp.o
+[44/75] Building CXX object CMakeFiles/eonsim_kernels_objects.dir/src/physics/scalar_operators.cpp.o
+[45/75] Building CXX object CMakeFiles/eonsim_algebra_objects.dir/src/algebra/fsi_level_smoother.cpp.o
+[46/75] Building CXX object CMakeFiles/eonsim_kernels_objects.dir/src/physics/fluid_element.cpp.o
+[47/75] Building CXX object CMakeFiles/eonsim_kernels_objects.dir/src/physics/hyperelastic.cpp.o
+[48/75] Building CXX object CMakeFiles/eonsim_kernels_objects.dir/src/physics/solid_element.cpp.o
+[49/75] Building CXX object CMakeFiles/eonsim_io_objects.dir/src/io/checkpoint.cpp.o
+[50/75] Building CXX object CMakeFiles/eonsim_io_objects.dir/src/io/vtu.cpp.o
+[51/75] Building CXX object CMakeFiles/eonsim_physics_objects.dir/src/physics/fsi_pressure_operators.cpp.o
+[52/75] Building CXX object CMakeFiles/eonsim_io_objects.dir/src/io/parallel_hdf5.cpp.o
+[53/75] Building CXX object CMakeFiles/eonsim_physics_objects.dir/src/physics/fsi_diagnostics.cpp.o
+[54/75] Building CXX object CMakeFiles/eonsim_kernels_objects.dir/src/physics/fsi_element.cpp.o
+[55/75] Building CXX object CMakeFiles/eonsim_physics_objects.dir/src/physics/fsi_output.cpp.o
+[56/75] Building CXX object CMakeFiles/eonsim_physics_objects.dir/src/physics/fsi/assembly_workspace.cpp.o
+[57/75] Building CXX object CMakeFiles/eonsim_physics_objects.dir/src/physics/fsi/assembly_plan.cpp.o
+[58/75] Building CXX object CMakeFiles/eonsim_physics_objects.dir/src/physics/fsi/rcr_coupling.cpp.o
+[59/75] Building CXX object CMakeFiles/eonsim_physics_objects.dir/src/physics/fsi/boundary.cpp.o
+[60/75] Building CXX object CMakeFiles/eonsim_physics_objects.dir/src/physics/fsi/state.cpp.o
+[61/75] Building CXX object CMakeFiles/eonsim_physics_objects.dir/src/physics/motion.cpp.o
+[62/75] Building CXX object CMakeFiles/eonsim_physics_objects.dir/src/physics/fsi/assembly.cpp.o
+[63/75] Building CXX object CMakeFiles/eonsim_physics_objects.dir/src/physics/fsi.cpp.o
+[64/75] Building CXX object CMakeFiles/eonsim_physics_objects.dir/src/physics/ale.cpp.o
+[65/75] Building CXX object CMakeFiles/eonsim_physics_objects.dir/src/physics/solid.cpp.o
+[66/75] Building CXX object CMakeFiles/eonsim_physics_objects.dir/src/physics/fluid_boundary.cpp.o
+[67/75] Building CXX object CMakeFiles/eonsim_physics_objects.dir/src/physics/poisson.cpp.o
+[68/75] Building CXX object CMakeFiles/eonsim_physics_objects.dir/src/physics/fluid.cpp.o
+[69/75] Building CXX object CMakeFiles/eonsim_physics_objects.dir/src/physics/scalar_assembly.cpp.o
+[70/75] Building CXX object CMakeFiles/eonsim_physics_objects.dir/src/physics/scalar_material_plan.cpp.o
+[71/75] Building CXX object CMakeFiles/eonsim.dir/src/main.cpp.o
+[72/75] Building CXX object CMakeFiles/eonsim_physics_objects.dir/src/physics/scalar2d.cpp.o
+[73/75] Building CXX object CMakeFiles/eonsim_physics_objects.dir/src/physics/scalar_p2.cpp.o
+[74/75] Linking CXX static library libeonsim_core.a
+[75/75] Linking CXX executable eonsim
