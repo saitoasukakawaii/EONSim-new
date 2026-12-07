@@ -9,6 +9,15 @@
     endif()
     add_executable(verify_pc_plan tests/verify_pc_plan.cpp)
     target_link_libraries(verify_pc_plan PRIVATE EONSim::algebra)
+    add_executable(verify_form_graph tests/verify_form_graph.cpp)
+    target_link_libraries(verify_form_graph PRIVATE EONSim::algebra)
+    foreach(ranks IN ITEMS 1 2 4)
+        add_test(NAME form_graph_mpi${ranks} COMMAND "${MPIEXEC_EXECUTABLE}" "${MPIEXEC_NUMPROC_FLAG}" ${ranks}
+            ${MPIEXEC_PREFLAGS} $<TARGET_FILE:verify_form_graph> ${MPIEXEC_POSTFLAGS})
+        set_tests_properties(form_graph_mpi${ranks} PROPERTIES TIMEOUT 30 PROCESSORS ${ranks}
+            LABELS "core;mpi-failure;rank-${ranks}"
+            ENVIRONMENT "OMP_NUM_THREADS=1;OPENBLAS_NUM_THREADS=1;MKL_NUM_THREADS=1")
+    endforeach()
     foreach(verification IN ITEMS pressure_schur interface_patch field_amg monolithic_fsi_mg matrix_free added_mass_pressure fsi_level_smoother distributed_mg_layout)
         add_executable(verify_${verification} tests/verify_${verification}.cpp)
         target_link_libraries(verify_${verification} PRIVATE EONSim::algebra)

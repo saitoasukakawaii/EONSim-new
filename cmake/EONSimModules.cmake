@@ -56,6 +56,7 @@ eonsim_module(mesh SOURCES
 
 eonsim_module(fem SOURCES
     src/fem/field_layout.cpp
+    src/fem/form_graph.cpp
     src/fem/scalar_space.cpp
     src/fem/reduced_layout.cpp
     PUBLIC_DEPS eonsim_runtime eonsim_mesh)

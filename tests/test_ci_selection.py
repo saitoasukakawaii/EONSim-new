@@ -44,6 +44,11 @@ class SelectionTests(unittest.TestCase):
         self.assertEqual(got['tests'],['poisson_verification'])
         self.assertEqual(got['python'],['tests/test_ci_selection.py','tests/test_cloud_evidence.py'])
 
+    def test_form_graph_selects_all_ownership_shapes(self):
+        expected={"form_graph_mpi1","form_graph_mpi2","form_graph_mpi4"}
+        for path in ("include/eonsim/form_graph.hpp","src/fem/form_graph.cpp","tests/verify_form_graph.cpp"):
+            self.assertEqual(set(s.classify([path],POLICY)["tests"]),expected)
+
     def test_scalar_does_not_run_unrelated_fsi(self):
         got=s.classify(['src/physics/scalar2d.cpp'],POLICY)['tests']
         self.assertEqual(set(got),{'scalar_time_robin','scalar_time_robin_restart','scalar_time_reaction','scalar_time_reaction_restart','scalar_time_series','scalar_time_series_restart','scalar_source_regions','scalar_source_regions_restart','scalar_cubic_data','scalar_cubic_data_restart','scalar_affine_robin','scalar_affine_robin_restart','scalar_affine_diffusion','scalar_affine_diffusion_restart','scalar_affine_reaction','scalar_affine_reaction_restart','scalar_affine_capacity','scalar_affine_capacity_restart','scalar_reaction','scalar_reaction_restart','scalar_capacity','scalar_capacity_restart','scalar_assembly','element2d_oracles','scalar2d_space','scalar2d_time','scalar2d_failure',
