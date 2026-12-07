@@ -2,12 +2,17 @@
   "schema": 1,
   "task": "FEM-GEN-02",
   "date": "2026-12-07",
-  "status": "local_validated_remote_ci_pending",
+  "status": "validated_pending_human_review",
   "base_commit": "190ba7a2a0ce0f4351335a52b72b8bd06a58a44a",
   "main_at_start": "aa492c334b619259eec320a2801bbd6061f67f7f",
   "branch": "codex/fem-gen-02-materials",
-  "implementation_commit": null,
-  "pull_request": null,
+  "implementation_commit": "574ac739a787342b015dcd117d0542de90e5882a",
+  "pull_request": {
+    "number": 96,
+    "url": "https://github.com/saitoasukakawaii/EONSim-new/pull/96",
+    "state": "open",
+    "merged": false
+  },
   "depends_on": {
     "pr": 95,
     "url": "https://github.com/saitoasukakawaii/EONSim-new/pull/95",
@@ -7117,10 +7122,211 @@
       "Drivers reviewed for K:Hessian, explicit conormal load convention, material signature completeness and unchanged accepted-state/output tails",
       "External Gauss5 FE reconstruction, quartic forcing and interface flux checked independently"
     ],
-    "resolved": "Legacy scalar/kI finite(k+capacity+dt) acceptance boundary restored before tests; deterministic singleton fixture replaced an unproven METIS partition-direction assumption."
+    "resolved": "Legacy scalar/kI finite(k+capacity+dt) acceptance boundary restored before tests; deterministic singleton fixture replaced an unproven METIS partition-direction assumption.",
+    "auto_merge": {
+      "run_id": 47730879292,
+      "url": "https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47730879292",
+      "job_id": 146339719104,
+      "result": "held",
+      "reason": "CI, permissions, or agent-policy change requires human review",
+      "evidence": "Actual job log contains PR #96: held; repository AGENTS.md requires human review for CI changes. No workflow/permission/auto-merge implementation was changed."
+    }
   },
   "remote_ci": {
-    "status": "not_yet_submitted"
+    "status": "verified",
+    "verified_at_utc": "2026-12-07T01:45:49.868866+00:00",
+    "pr": 96,
+    "head": "574ac739a787342b015dcd117d0542de90e5882a",
+    "actual_checkout": "73c31d70a35fa03b61a8b488317e0a7ab60e9ff3",
+    "tree": "81e82154efa70991f12ca47e9c844fbe2ba0f8f5",
+    "head_tree_equals_checkout_tree": true,
+    "core": {
+      "run_id": 47729778434,
+      "attempt": 1,
+      "event": "pull_request",
+      "status": "success",
+      "url": "https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47729778434"
+    },
+    "website": {
+      "run_id": 47729778432,
+      "status": "success",
+      "url": "https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47729778432",
+      "markdown_files": 11
+    },
+    "environment": {
+      "petsc": "3.23.7",
+      "mode": "release",
+      "dirty": false,
+      "lock_sha256": "4b83ceb31a805aab979b5f14fd6cb22ccf777659767f27b44c08ed73ac186892"
+    },
+    "sets": {
+      "required": {
+        "count": 91,
+        "names_sha256": "014571c0b18e7ea3048ba454e8e52489e1b78bc2d0d9fdaeb553b27918c081ee"
+      },
+      "selected": {
+        "count": 91,
+        "names_sha256": "014571c0b18e7ea3048ba454e8e52489e1b78bc2d0d9fdaeb553b27918c081ee"
+      },
+      "executed": {
+        "count": 91,
+        "names_sha256": "014571c0b18e7ea3048ba454e8e52489e1b78bc2d0d9fdaeb553b27918c081ee"
+      },
+      "passed": {
+        "count": 91,
+        "names_sha256": "014571c0b18e7ea3048ba454e8e52489e1b78bc2d0d9fdaeb553b27918c081ee"
+      },
+      "reused": {
+        "count": 0,
+        "names_sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b"
+      },
+      "skipped": {
+        "count": 0,
+        "names_sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b"
+      }
+    },
+    "set_equality_sources": [
+      "plan required/tests",
+      "receipt covered/executed",
+      "summary selected_tests/tests",
+      "selected-inventory names",
+      "JUnit cases",
+      "CTest dashboard cases"
+    ],
+    "failures": 0,
+    "errors": 0,
+    "unexpected": [],
+    "missing": [],
+    "duplicates": [],
+    "origins": {
+      "current_run_tests": 91,
+      "historical_tests": 0,
+      "previous_run_id": null,
+      "commit": "73c31d70a35fa03b61a8b488317e0a7ab60e9ff3"
+    },
+    "python": {
+      "scripts": {
+        "tests/test_ci_selection.py": 29,
+        "tests/test_cloud_evidence.py": 6,
+        "tests/test_lame_wall.py": 6,
+        "tests/test_rigid_tube.py": 3,
+        "tests/test_womersley.py": 13
+      },
+      "executed": 57,
+      "passed": 57,
+      "source": "selector.log (plan-order subprocess loop; all five unittest OK records)"
+    },
+    "material_tests": [
+      {
+        "test": "scalar_materials_space",
+        "status": "passed",
+        "cases": 27,
+        "commands": 54,
+        "seconds": 6.40846,
+        "source": "JUnit system-out"
+      },
+      {
+        "test": "scalar_materials_restart",
+        "status": "passed",
+        "cases": 2,
+        "commands": 10,
+        "seconds": 1.56184,
+        "source": "JUnit system-out"
+      },
+      {
+        "test": "scalar_materials_failure",
+        "status": "passed",
+        "cases": 14,
+        "commands": 17,
+        "seconds": 1.97715,
+        "source": "JUnit system-out"
+      }
+    ],
+    "artifacts": [
+      {
+        "id": 16021640508,
+        "name": "incremental-plan",
+        "zip": "incremental-plan.zip",
+        "bytes": 2303,
+        "digest": "sha256:32b72c5c07b03c7c9eb833eb2eb8433701108eaffdf9e406b0210d5211f94bc0",
+        "api_digest_matches": true
+      },
+      {
+        "id": 16020869449,
+        "name": "incremental-receipt",
+        "zip": "receipt.zip",
+        "bytes": 1586,
+        "digest": "sha256:7acbf65d899fdf73d4906f6db7df9ab93a933e58cc489cc96bda6a643633d2eb",
+        "api_digest_matches": true
+      },
+      {
+        "id": 16020474670,
+        "name": "numerics-3.23.7-release-73c31d70a35fa03b61a8b488317e0a7ab60e9ff3",
+        "zip": "numerics.zip",
+        "bytes": 3486597,
+        "digest": "sha256:ab5328ab8617f49c8677193ba86b36bbf39dd3f911e41ba856b4475667b0dad5",
+        "api_digest_matches": true
+      }
+    ],
+    "manual_jobs_skipped": [
+      "PETSc 3.19.6 / release (manual compatibility)",
+      "PETSc 3.23.7 / debug (manual diagnostics)"
+    ],
+    "jobs": [
+      {
+        "id": 146336243964,
+        "name": "Select affected checks",
+        "status": "completed",
+        "conclusion": "success",
+        "started_at": "2026-12-07T01:33:22Z",
+        "completed_at": "2026-12-07T01:33:47Z"
+      },
+      {
+        "id": 146336245866,
+        "name": "PETSc 3.19.6 / release (manual compatibility)",
+        "status": "completed",
+        "conclusion": "skipped",
+        "started_at": "2026-12-07T01:33:20Z",
+        "completed_at": "2026-12-07T01:33:20Z"
+      },
+      {
+        "id": 146336398461,
+        "name": "PETSc 3.23.7 / release",
+        "status": "completed",
+        "conclusion": "success",
+        "started_at": "2026-12-07T01:33:49Z",
+        "completed_at": "2026-12-07T01:43:08Z"
+      },
+      {
+        "id": 146336399777,
+        "name": "PETSc 3.23.7 / debug (manual diagnostics)",
+        "status": "completed",
+        "conclusion": "skipped",
+        "started_at": "2026-12-07T01:33:47Z",
+        "completed_at": "2026-12-07T01:33:47Z"
+      },
+      {
+        "id": 146339563457,
+        "name": "Record incremental evidence",
+        "status": "completed",
+        "conclusion": "success",
+        "started_at": "2026-12-07T01:43:10Z",
+        "completed_at": "2026-12-07T01:43:32Z"
+      }
+    ],
+    "evidence_paths": {
+      "plan": "plan/plan.json",
+      "receipt": "receipt/receipt.json",
+      "summary": "numerics/cloud-3.23.7-release/evidence/summary.json",
+      "junit": "numerics/cloud-3.23.7-release/evidence/junit.xml",
+      "ctest_dashboard": "numerics/cloud-3.23.7-release/Testing/20261207-0135/Test.xml"
+    },
+    "limits": [
+      "The three material scripts report 27/2/14 cases and 54/10/17 commands in preserved JUnit output; their detailed evidence.json files are not included by the existing workflow artifact glob. Detailed error norms must be sourced from retained local evidence, not claimed as downloaded remote JSON.",
+      "Selector log includes a mocked run-10 reuse message and a deliberate failure annotation exercised by unit tests; actual plan and receipt show no reuse and all five Python scripts pass.",
+      "Manual Debug and PETSc 3.19.6 jobs were intentionally skipped; this is not numerical test skipping.",
+      "This audits PR96 implementation attempt 1 only and makes no merge, approval, performance, or future-head claim."
+    ]
   },
   "not_run": [
     "Debug",
@@ -7144,6 +7350,21 @@
     "unique_missing_paths": 72,
     "all_reported_targets_exist_in_git_index": true,
     "unexplained_errors": [],
-    "note": "Historical research/data files are intentionally omitted from this sparse working copy. No links or checker rules were weakened; full-checkout website CI remains the qualification gate."
+    "note": "Historical research/data files are intentionally omitted from this sparse working copy. No links or checker rules were weakened; full-checkout website CI remains the qualification gate.",
+    "resolved_by": {
+      "full_checkout_website_run": 47729778432,
+      "status": "success",
+      "markdown_files": 11,
+      "draft_template_isolation": "passed",
+      "note": "Local sparse-checkout failure remains recorded; the full remote checkout passed the original checks."
+    }
+  },
+  "implementation_tree": "81e82154efa70991f12ca47e9c844fbe2ba0f8f5",
+  "documentation_followup": {
+    "purpose": "Record actual implementation commit, PR and verified remote execution; source/build/test/selection files unchanged.",
+    "source_identity_sha256": "3a7b9ec9041528ad718e4bb53df4a254826cb0ed18a6ca038ad22729ebda80e3",
+    "numerical_origin_run": 47729778434,
+    "numerical_origin_commit": "73c31d70a35fa03b61a8b488317e0a7ab60e9ff3",
+    "note": "Documentation does not represent another execution of the 91 numerical tests. Any same-PR evidence reuse must retain the original source/run identity."
   }
 }

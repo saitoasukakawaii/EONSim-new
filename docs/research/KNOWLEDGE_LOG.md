@@ -2,7 +2,7 @@
 
 ## FEM-GEN-02 · 静态张量、界面通量与兼容性 · 2026-12-07
 
-新增[开发记录草稿](../../website/drafts/static-anisotropic-scalar-materials.md)：从物理 XY 张量的弱式与 conormal 约定说明区域材料如何贯通 P1/Q1/P2，记录归一化乘积/FMA 的严格 SPD 构造检查，以及 kI 的局部算术与旧 checkpoint 身份兼容。理论、生产实现、独立 Gauss5 场/通量验收分别列证据；27 个新空间正例和外部 quartic 加密验证两类预期阶，局部空区域由单例 cell owner 实证。11 项 Release CTest、35 项 Python、两种张量/区域瞬态重启通过；四组旧/新版本的 1,940 对快照标量与 20 对 checkpoint dataset 零差。首次 METIS 夹具覆盖缺口及其确定性修复保留在 [验证记录](../development/FEM_GEN_02_VALIDATION.json)。未测性能，未扩展连续/时变材料或一般多物理，文章保持草稿；提交和远端资格待记录。
+新增[开发记录草稿](../../website/drafts/static-anisotropic-scalar-materials.md)：从物理 XY 张量的弱式与 conormal 约定说明区域材料如何贯通 P1/Q1/P2，记录归一化乘积/FMA 的严格 SPD 构造检查，以及 kI 的局部算术与旧 checkpoint 身份兼容。理论、生产实现、独立 Gauss5 场/通量验收分别列证据；27 个新空间正例和外部 quartic 加密验证两类预期阶，局部空区域由单例 cell owner 实证。11 项 Release CTest、35 项 Python、两种张量/区域瞬态重启通过；四组旧/新版本的 1,940 对快照标量与 20 对 checkpoint dataset 零差。首次 METIS 夹具覆盖缺口及其确定性修复保留在 [验证记录](../development/FEM_GEN_02_VALIDATION.json)。未测性能，未扩展连续/时变材料或一般多物理，文章保持草稿。实现 `574ac73` 的[远端资格](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47729778434) 实际通过 91/91 Release、57/57 Python，0 旧结果复用；六路测试集合与 artifact 摘要一致。远端各材料 gate 的执行数量来自 JUnit，精细误差继续引用本地详细 JSON，未混淆两者来源。
 
 ## FEM-GEN-01 · 共用标量空间与局部算子 · 2026-12-06
 

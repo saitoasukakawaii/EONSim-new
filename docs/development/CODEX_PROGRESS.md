@@ -2,13 +2,15 @@
 
 ## FEM-GEN-02 · 二维异质与各向异性扩散 · 2026-12-07
 
-状态：review（实现与本地验收完成，独立 PR/远端 CI 待提交）。分支 `codex/fem-gen-02-materials` 从 FEM-GEN-01 的 `190ba7a2a0ce0f4351335a52b72b8bd06a58a44a` 接续；[PR #95](https://github.com/saitoasukakawaii/EONSim-new/pull/95) 仍待审，本阶段显式依赖它，已合入 main 仍为 `aa492c334b619259eec320a2801bbd6061f67f7f`。
+状态：review（实现与本地/远端验收完成，[PR #96](https://github.com/saitoasukakawaii/EONSim-new/pull/96) 待人工审查）。分支 `codex/fem-gen-02-materials` 从 FEM-GEN-01 的 `190ba7a2a0ce0f4351335a52b72b8bd06a58a44a` 接续；[PR #95](https://github.com/saitoasukakawaii/EONSim-new/pull/95) 仍待审，本阶段显式依赖它，已合入 main 仍为 `aa492c334b619259eec320a2801bbd6061f67f7f`。
 
 Tri3/P1、Quad4/Q1、直边 Tri3/P2 现共用静态分区域 SPD 扩散张量；P2 新增 regions。正数 k 与矩阵 kI 兼容，解析检查形状、对称性、有限性与严格正定性；体刚度、MMS 的完整 Hessian 收缩、自然边界和 P1/Q1 物理通量使用同一 K。新材料的全部系数/区域标签进入重启签名，原标量算术、签名、时间历史和分区/输出协议保留。
 
 锁定 PETSc 3.23.7 Release 本地 **11/11 唯一 CTest、35/35 Python** 通过，CTest 与 CI catalog 同为 139 项。新空间组有 27 个成功算例；独立 quartic 加密最细 L2/H1 阶为 P1 **1.98173/0.99059**、Q1 **2.02291/1.00703**、P2 **3.04389/2.04060**。界面通量两侧均为 1；单例区域夹具实证某 rank 无该区域。Q1 张量 alpha 和 P2 区域 BDF2 恢复零差，材料变更拒绝且不污染原 checkpoint/输出，14 个非法输入拒绝检查通过。
 
 四组 MPI1 新旧程序对照的 1,940 对快照字段标量、460 对历史值、20 对 checkpoint dataset 均零差，8 次双向恢复成功。包含旧 P1 区域材料和新 kI 输入写法；该探针不代表跨分区恢复或性能资格。新增可运行 [P2 张量示例](../../cases/scalar2d/anisotropic.yaml) 已在 2 rank 验证。
+
+实现提交 `574ac739a787342b015dcd117d0542de90e5882a` 的[远端增量 CI](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47729778434) 实际通过 **91/91 Release CTest、57/57 Python**，0 数值跳过、0 旧结果复用。plan/receipt/summary/JUnit 等六路测试集合一致，实际 checkout `73c31d7` 的 tree 与实现一致；三个 artifact ZIP 的 API 摘要核验通过。[网站构建](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47729778432)、11 份 Markdown 和草稿隔离检查通过，四项必需检查成功。自动合并工作流已实际因 CI 变更要求人工审查而 hold；文档收尾保留原数值执行来源。
 
 [验证证据](FEM_GEN_02_VALIDATION.json) · [材料输入与契约](SCALAR_2D.md) · [知识草稿](../../website/drafts/static-anisotropic-scalar-materials.md)。本次修改 CI 路径映射，依 `AGENTS.md` 保留人工审查；未宣布已合入或完整通用 FEM 完成。
 

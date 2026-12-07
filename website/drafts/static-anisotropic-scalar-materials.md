@@ -3,9 +3,9 @@ title: "让二维标量扩散正确使用跳跃材料与各向异性张量"
 description: "FEM-GEN-02：物理坐标下的正定材料、H1 界面、自然边界与原有数值和重启兼容。"
 contentStatus: draft
 taskId: "FEM-GEN-02"
-pullRequest: "待创建"
+pullRequest: "https://github.com/saitoasukakawaii/EONSim-new/pull/96"
 baseCommit: "190ba7a2a0ce0f4351335a52b72b8bd06a58a44a"
-resultCommit: "待提交"
+resultCommit: "574ac739a787342b015dcd117d0542de90e5882a"
 date: "2026-12-07"
 ---
 
@@ -18,8 +18,9 @@ date: "2026-12-07"
 
 本次任务为 FEM-GEN-02，基线是
 `190ba7a2a0ce0f4351335a52b72b8bd06a58a44a`，工作分支是
-`codex/fem-gen-02-materials`。实现提交与 PR 尚待创建；下文“实现”指该分支
-中已落盘的源码，提交后应以文首的实际 SHA 固定来源。
+`codex/fem-gen-02-materials`。实现固定于提交
+[`574ac73`](https://github.com/saitoasukakawaii/EONSim-new/commit/574ac739a787342b015dcd117d0542de90e5882a)，
+通过 [PR #96](https://github.com/saitoasukakawaii/EONSim-new/pull/96) 接续尚未合入的 PR #95；下文“实现”指该提交的源码。
 
 FEM-GEN-01 已让 Tri3/P1、直边 Tri3/P2、Quad4/Q1 共用局部标量算子。
 基线中的 P1/Q1 支持按区域设置正标量系数；P2 则明确拒绝区域覆盖，两条路径
@@ -240,8 +241,13 @@ TriP2 的 kI 输入及 P1 的 kI 区域输入。1,940 个快照字段标量对�
 
 原件为材料三个检查各自的 `evidence.json`，以及跨版本探针的 `summary.json`
 与 `report.json`；完整命令、源码身份和结果汇总到本次
-[FEM_GEN_02_VALIDATION.json](../../docs/development/FEM_GEN_02_VALIDATION.json)。当前实现尚待提交，PR 与远端 CI
-结果由最终提交后的证据补齐；文首的待定身份不代表已发布版本。
+[FEM_GEN_02_VALIDATION.json](../../docs/development/FEM_GEN_02_VALIDATION.json)。实现已提交为 `574ac739a787342b015dcd117d0542de90e5882a`。
+[PR #96 的远端 CI](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47729778434) 实际通过 **91/91 Release CTest、57/57 Python**，
+0 数值测试跳过、0 旧结果复用。plan、receipt、summary、JUnit、selected-inventory
+和 CTest dashboard 的名称集合一致；实际 checkout `73c31d70a35fa03b61a8b488317e0a7ab60e9ff3`
+与实现的 tree 相同，三份 ZIP 与 API digest 一致。远端材料 gate 的 case/command 数
+来自 JUnit 输出；详细误差 JSON 没有被现有 artifact glob 收录，前表的精细数值
+明确引用保留的本地原件。网站与草稿隔离检查通过，本文章仍是未发布草稿。
 
 <!-- FEM-GEN-02-RESULTS:END -->
 

@@ -2,13 +2,13 @@
 
 ## FEM-GEN-02 · 二维异质与各向异性扩散 · 2026-12-07
 
-状态：review（实现与本地验收完成，独立 PR/远端 CI 待提交）。用户授权直接接续开发；基线为 `190ba7a2a0ce0f4351335a52b72b8bd06a58a44a`，分支 `codex/fem-gen-02-materials`。依赖仍 open 的 [PR #95](https://github.com/saitoasukakawaii/EONSim-new/pull/95)，不把未合并分支写成 main。
+状态：review（实现与本地/远端验收完成，[PR #96](https://github.com/saitoasukakawaii/EONSim-new/pull/96) 待人工审查）。用户授权直接接续开发；基线为 `190ba7a2a0ce0f4351335a52b72b8bd06a58a44a`，分支 `codex/fem-gen-02-materials`。依赖仍 open 的 [PR #95](https://github.com/saitoasukakawaii/EONSim-new/pull/95)，不把未合并分支写成 main。
 
 交付：现有 P1/Q1/P2 支持统一/按区域静态 SPD 二维扩散张量，P2 增加区域材料。共享准备解析 dim=2 标签/名称、验证全局区域存在、允许局部空区域与默认材料 fallback；两驱动的体刚度、制造解、自然边界和签名一致消费。旧 k 与 kI 走原算术/签名，时间接受和 checkpoint 格式不变。
 
 本地验收完成：11/11 定向 Release CTest、35/35 Python；27 个新空间正例、两类变步瞬态恢复、14 个非法材料/区域拒绝例；三种空间的独立加密阶达到既有门槛，4 个旧/新版本场景双向恢复均零差。已保留初次 METIS 夹具未覆盖空本地区域的失败记录，确定性单例夹具修正后实际证明该条件。运行命令、源码/二进制身份、数值与限制见 [FEM-GEN-02 证据](FEM_GEN_02_VALIDATION.json)。
 
-下一验收门：提交独立非 Draft PR、核验该 head 的增量 CI 与网站检查，再按 `AGENTS.md` 对 CI 映射变更执行人工审查；依赖 PR 未处理前明确保留累积差异。分区域常张量之外的连续/时变材料、变容量、非线性材料、三维泛化、一般约束与新多物理模型继续开放，不作为本阶段已交付功能。
+实现提交 `574ac73` 的[远端 CI](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47729778434) 已实际通过 91/91 Release、57/57 Python，0 旧数值复用；网站及四项必需检查成功。下一验收门是按 `AGENTS.md` 对 CI 映射变更进行人工审查与合并，自动合并已有实际 hold 记录；依赖 PR 未处理前明确保留累积差异。分区域常张量之外的连续/时变材料、变容量、非线性材料、三维泛化、一般约束与新多物理模型继续开放，不作为本阶段已交付功能。
 
 ## FEM-GEN-01 · 共用二维 H1 空间与局部算子 · 2026-12-06
 

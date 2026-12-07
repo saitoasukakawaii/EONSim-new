@@ -14,7 +14,9 @@
 
 保留上一阶段二进制后，四组 MPI1 固定分区跨版本探针实际执行 24 次求解、8 次 HDF5 读取（另有此前 4 次 prepare）。40 对接受步快照中的 1,940 个字段标量对、460 个历史数值对、20 个 dataset 对均零差；8 次双向恢复没有改动输入检查点。基线/候选 binary SHA256 分别为 `c7bcc055...` / `49376483...`；完整身份和命令见 [版本化证据](FEM_GEN_02_VALIDATION.json)。未运行 Debug、旧 PETSc、全量或性能实验。
 
-按 eonsim-knowledge-capture 的 development-log 模板形成[静态张量材料草稿](../../website/drafts/static-anisotropic-scalar-materials.md)，分别说明弱式/通量理论、构造校验、真实生产消费和独立场证据。草稿未发布；代码提交与远端 CI 结果将在本条追加，不把本地结果当远端资格。
+按 eonsim-knowledge-capture 的 development-log 模板形成[静态张量材料草稿](../../website/drafts/static-anisotropic-scalar-materials.md)，分别说明弱式/通量理论、构造校验、真实生产消费和独立场证据。草稿未发布。实现以 `574ac739a787342b015dcd117d0542de90e5882a` 提交 [PR #96](https://github.com/saitoasukakawaii/EONSim-new/pull/96)，API tree 与本地 index 同为 `81e82154efa70991f12ca47e9c844fbe2ba0f8f5`。本次[远端 CI](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47729778434) 实际执行 91/91 Release CTest、57/57 Python，0 数值跳过、0 旧结果复用。独立核对 plan、receipt、summary、selected-inventory、JUnit 和 CTest dashboard 六路集合及三份 ZIP API digest；实际 checkout `73c31d7` 对应相同实现 tree。远端三材料 gate 的 27/2/14 case、54/10/17 command 数由 JUnit 原输出确认；详细误差 JSON 未被现有 artifact glob 收录，继续明确引用保留的本地数据。
+
+完整本地网站检查最初因稀疏检出缺少 72 个历史资料路径而阻塞，所有目标均证实存在 Git index，未改链接/检查器。随后完整 checkout 的[网站构建](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47729778432) 通过 11 份 Markdown 与草稿隔离检查。四项必需检查成功；[自动合并作业](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47730879292) 明确输出 PR #96 因 CI/权限/agent-policy 变更类别需人工审查，PR 保持 open/unmerged。此次只更新选测映射，未修改工作流或权限；文档收尾不改已验证生产源码。
 
 ## 2026-12-06 · FEM-GEN-01 共用二维 H1 空间与局部算子
 
