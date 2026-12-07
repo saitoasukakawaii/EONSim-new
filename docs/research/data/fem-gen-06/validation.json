@@ -7150,7 +7150,7 @@
     "MMS and translated cases compare independent discrete trajectories; no new continuum convergence-order or performance qualification.",
     "Center/intercept counterfactuals are reference sensitivity checks. The negative-intercept case does not solve an inadmissible nonpositive intercept-only reference.",
     "Actual stored quantity is integral(c*u); the existing history integral remains integral(u). Reconstructed physical boundary-gradient diagnostics are distinct from weak prescribed-flux balance.",
-    "No new Debug, old-PETSc, full-suite, scaling or multi-node execution. No new remote CI result is claimed."
+    "No new Debug, old-PETSc, full-suite, scaling or multi-node execution. Source remote CI is recorded separately in remote_ci; this pre-CI documentation snapshot does not claim follow-up CI results."
   ],
   "archive_builder": {
     "path": "/workspace/scratch/758429c874c8/archive_fem_gen_06.py",
