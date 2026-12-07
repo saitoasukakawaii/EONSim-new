@@ -144,7 +144,8 @@
                            scalar_cubic_data scalar_cubic_data_restart
                            scalar_source_regions scalar_source_regions_restart
                            scalar_time_series scalar_time_series_restart
-                           scalar_time_reaction scalar_time_reaction_restart)
+                           scalar_time_reaction scalar_time_reaction_restart
+                           scalar_time_robin scalar_time_robin_restart)
         add_test(NAME ${check} COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_${check}.py"
             --executable $<TARGET_FILE:eonsim> --mpiexec "${MPIEXEC_EXECUTABLE}" --work "${CMAKE_CURRENT_BINARY_DIR}/${check}")
         set_tests_properties(${check} PROPERTIES TIMEOUT 300 PROCESSORS 2 LABELS "core;rank-1;rank-2"

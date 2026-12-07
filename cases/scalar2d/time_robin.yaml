@@ -1,0 +1,49 @@
+# Copy this file and layered_capacity.msh into a writable run directory.
+# The right boundary closes on [0.09, 0.13], then reopens; the top has a
+# different clock. All coefficient knots automatically become time events.
+# A prescribed Robin value is the complete natural load g, independent of
+# the coefficient factor: n.K.grad(u) + a(x,y,t)*u = g(x,y,t).
+# Here g=0. At every accepted stage the discrete storage rate plus volume
+# reaction and Robin exchange equals source=1 on this unit-area mixed mesh.
+# The finite-diffusion solution is spatially nonuniform; no uniform-decay
+# exponential is assumed. K and c remain static.
+mesh: layered_capacity.msh
+output: time_robin.vtu
+scalar2d:
+  mode: diffusion
+  degree: 1
+  diffusivity: 1
+  regions:
+    right_material: 2
+  capacity: 2
+  capacity_regions:
+    right_material: 3
+  reaction: 0.5
+  dt: 0.04
+  steps: 8
+  initial: 2
+  source: 1
+  boundaries:
+    - {region: left, type: neumann, value: 0}
+    - {region: bottom, type: neumann, value: 0}
+    - region: right
+      type: robin
+      coefficient:
+        constant: 2
+        gradient: [0.5, 1.25]
+        time_series: [[0, 1.5], [0.09, 0], [0.13, 0], [0.25, 1.1]]
+      value: 0
+    - region: top
+      type: robin
+      coefficient:
+        constant: 1.5
+        gradient: [0.75, -0.25]
+        time_series: [[0, 0.4], [0.15, 1.8], [0.27, 0.6]]
+      value: 0
+time:
+  scheme: bdf2
+time_control:
+  step_sizes: [0.04, 0.06, 0.03, 0.05]
+solver:
+  relative_tolerance: 1.0e-11
+  absolute_tolerance: 1.0e-12
