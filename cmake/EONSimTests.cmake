@@ -138,7 +138,8 @@
         ENVIRONMENT "OMP_NUM_THREADS=1;OPENBLAS_NUM_THREADS=1;MKL_NUM_THREADS=1")
     foreach(check IN ITEMS scalar_capacity scalar_capacity_restart scalar_reaction scalar_reaction_restart
                            scalar_affine_capacity scalar_affine_capacity_restart
-                           scalar_affine_reaction scalar_affine_reaction_restart)
+                           scalar_affine_reaction scalar_affine_reaction_restart
+                           scalar_affine_diffusion scalar_affine_diffusion_restart)
         add_test(NAME ${check} COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_${check}.py"
             --executable $<TARGET_FILE:eonsim> --mpiexec "${MPIEXEC_EXECUTABLE}" --work "${CMAKE_CURRENT_BINARY_DIR}/${check}")
         set_tests_properties(${check} PROPERTIES TIMEOUT 300 PROCESSORS 2 LABELS "core;rank-1;rank-2"
