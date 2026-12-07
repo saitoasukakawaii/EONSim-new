@@ -34,7 +34,7 @@ struct ScalarAssemblyCell {
     std::array<ScalarDiffusion2D,16> diffusivities{}; ///< Validated physical-XY point tensors.
     std::array<double,2> diffusion_divergence{}; ///< div(K), prepared only when manufactured forcing needs it.
     std::array<double,16> capacities{}; ///< Positive static values in the unchanged quadrature order.
-    std::array<double,16> reactions{}; ///< Nonnegative stage coefficients, excluded from the history load.
+    std::array<double,16> reactions{}; ///< Nonnegative static spatial bases, excluded from the history load.
     std::array<Point,4> xyz{};
     std::array<PetscInt,6> ids{};
 };
@@ -75,6 +75,7 @@ struct ScalarAssemblyWorkspace {
     explicit ScalarAssemblyWorkspace(const ScalarAssemblyPlan& plan);
     std::vector<ScalarLocalSystem> contributions; ///< Cells, then natural traces.
     std::vector<double> values;
+    std::vector<std::array<double,16>> reactions; ///< Disposable stage values; empty on the historical no-table path.
 };
 
 /** Evaluate and validate all local trial data before any PETSc insertion.
@@ -86,7 +87,8 @@ struct ScalarAssemblyWorkspace {
  * time-mapping scale. Constant cells retain one capacity/effective_dt division;
  * affine cells use the cached point capacity for both their mass matrix and
  * history load. Reaction and Robin terms contribute only to the matrix evaluated at
- * the current solve's stage. Alpha lifting uses the accepted field.
+ * the current solve's stage. Reaction time factors use time and share cached
+ * values with manufactured forcing and diagnostics. Alpha lifting uses the accepted field.
  * A failed call leaves disposable workspace data and never publishes a system.
  */
 template<class Source,class Natural,class Essential>
@@ -94,7 +96,7 @@ void evaluate_scalar_assembly(MPI_Comm comm,const ScalarSpace2D& space,
                               const ScalarAssemblyPlan& plan,ScalarAssemblyWorkspace& workspace,
                               double effective_dt,const std::vector<double>* reference,
                               const std::vector<double>& accepted,bool stage,double alpha_f,
-                              const Source& source,const Natural& natural,const Essential& essential) {
+                              const Source& source,const Natural& natural,const Essential& essential,double time=0) {
     local_stage(comm,space.quadratic()?"P2 assembly data":"Scalar assembly data",[&] {
         for(auto& item:workspace.contributions) {
             item.matrix.fill(0);item.rhs.fill(0);
@@ -109,10 +111,26 @@ void evaluate_scalar_assembly(MPI_Comm comm,const ScalarSpace2D& space,
             std::array<double,6> local_reference{};
             if(reference)for(std::size_t i=0;i<dofs.size();++i)local_reference[i]=(*reference)[dofs[i]];
             const auto& data=plan.cells[ci];
+            const auto& reaction=plan.materials.cell_reactions[ci];
+            const bool timed_reaction=static_cast<bool>(reaction.time_series());
+            const double reaction_factor=timed_reaction?reaction.time_factor(time):1;
+            if(timed_reaction)for(int a=0;a<space.mesh().cells2[ci].vertices;++a) {
+                // Interior integration points cannot detect an overflow at a
+                // closed-cell extremum of the affine spatial base times T(t).
+                const double value=reaction.evaluate(data.xyz[a][0],data.xyz[a][1])*reaction_factor;
+                if(!(value>=0)||!std::isfinite(value))
+                    throw std::runtime_error("Scalar reaction must be nonnegative and finite at the solve stage");
+            }
             for(std::size_t qi=0;qi<data.quadrature.points.size();++qi) {
                 const auto& point=data.quadrature.points[qi];
                 const double point_capacity=data.capacities[qi];
-                const double point_reaction=data.reactions[qi];
+                double point_reaction=data.reactions[qi];
+                if(timed_reaction) {
+                    point_reaction*=reaction_factor;
+                    if(!(point_reaction>=0)||!std::isfinite(point_reaction))
+                        throw std::runtime_error("Scalar reaction must be nonnegative and finite at the solve stage");
+                }
+                if(!workspace.reactions.empty())workspace.reactions[ci][qi]=point_reaction;
                 const double mass_coefficient=constant_capacity?constant_mass:
                     (reference?point_capacity/effective_dt:0);
                 const auto& point_diffusivity=data.diffusivities[qi];

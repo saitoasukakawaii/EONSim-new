@@ -1,8 +1,18 @@
 # EONSim Codex Development Progress
 
+## FEM-GEN-13 · 规定时程的非负反应算子 · 2026-12-07
+
+状态：**review（实现及源码验证完成，最终文档检查和合并见 PR #108）**。从已合并 GEN12 的 `main@2057ba9ba775d8756970782d41e59980de8608b8` 接续；生产先上传 `a19a2a576829cf93c729ac572ad7587c52280922`，原测试为 `90365ad85baab0ebf9d0dd77221bd5356406906b`，独立衰减补充为 `8be34057b8945bf4cdd4f828b8d2a09d2d7c992a`。用户已授权先上传代码、最后合并，不增加确认步骤。
+
+`r(x,y,t)=(r0+gx*x+gy*y)*S(t)` 支持严格非负连续分段线性表、独立区域覆盖、内部节点事件及末值保持。矩阵/MMS/诊断使用共同 stage 有效系数，容量历史语义保持；稳态零空间依据实际 t=0 分布反应；闭单元乘积溢出共同失败；完整未来表和未使用默认进入新恢复域，无表旧路径保持。
+
+原 [source CI](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47832196145) 实跑 111 Release CTest 与 74 Python 全部通过，0 数值失败/跳过/超时/复用；恢复 gate 完整 79 记录/96 命令通过。独立补测 Q1/MPI2 的三格式均匀衰减 3 场景/6 命令/27 步首次通过，场/率对标量递推最大差 `2.3714363805993344e-13`。补充 [CI](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47835241332) 完整通过新版数值 gate 的 12 场景/24 命令和 9 项 Python，另 110 CTest 保留原 run 来源。原 159 catalog/183 rules 全部保留，现 161 catalog/188 rules；没有放宽容差或运行默认全量。
+
+[输入说明](FEM_GEN_13_TIME_REACTION.md) · [验证索引](../research/data/fem-gen-13/README.md) · [会话记录](FEM_GEN_13_SESSION.md) · [未发布草稿](../../website/drafts/time-dependent-reaction-stage-and-decay.md)。最终文档 head 独立检查网站和数值收据复用，再锁定 SHA squash；合并事实不提前回填。本阶段不扩展时变 K/c/Robin、非线性反应、新空间或性能资格。
+
 ## FEM-GEN-12 · 分段线性时序载荷 · 2026-12-07
 
-状态：**review（实现、本地验收与源码 CI 完成；合并前归档）**。基线为 GEN11 合并 `008b580de52b711be246fd3cde7d1e78743e5f8e`；分支 `codex/fem-gen-12-time-series`，交付跟踪 [PR #107](https://github.com/saitoasukakawaii/EONSim-new/pull/107)。按用户要求先上传生产 [e369ad53](https://github.com/saitoasukakawaii/EONSim-new/commit/e369ad53b25b17967d00f0a3b9ca6999e37da7ea)，再上传测试/示例/选测 [15dea3e9](https://github.com/saitoasukakawaii/EONSim-new/commit/15dea3e93bb9ab286ad62056c371a2c5521a52a3)；两个远端 tree 均与本地对应 tree 一致。
+状态：**done（PR #107 已合入 main）**。[PR #107](https://github.com/saitoasukakawaii/EONSim-new/pull/107) 已于北京时间 2026-12-07 20:57:57 合入 `2057ba9ba775d8756970782d41e59980de8608b8`，tree 为 `705a4fbb311e2be29e09e8fa9da8490242695167`。下文保留当时的开发与验收记录，本轮不重复执行。基线为 GEN11 合并 `008b580de52b711be246fd3cde7d1e78743e5f8e`；分支 `codex/fem-gen-12-time-series`，交付跟踪 [PR #107](https://github.com/saitoasukakawaii/EONSim-new/pull/107)。按用户要求先上传生产 [e369ad53](https://github.com/saitoasukakawaii/EONSim-new/commit/e369ad53b25b17967d00f0a3b9ca6999e37da7ea)，再上传测试/示例/选测 [15dea3e9](https://github.com/saitoasukakawaii/EONSim-new/commit/15dea3e93bb9ab286ad62056c371a2c5521a52a3)；两个远端 tree 均与本地对应 tree 一致。
 
 现有 P1/Q1、相容 mixed 和直边 P2 的 source、source_regions、initial 与 D/N/Robin value 支持 `P(x,y)*T(t)`，T 为从零开始的连续分段线性表，末节点之后保持末值；`rate` 与表互斥。配置载荷 knots 自动并入既有 events，初值只取 t=0；自然载荷 stage、Dirichlet endpoint、事件后 BE 历史重启沿用。表以不可变共享对象避免按 cell 深复制，新签名完整包含未来节点、未使用默认和所有材料/边界；无表保留历史算术和域。
 

@@ -21,6 +21,7 @@ struct ScalarMaterialPlan {
     bool affine_diffusion=false; ///< Any configured nonzero derivative, including unused fallbacks/regions.
     bool affine_capacity=false; ///< Any configured nonzero gradient, including unused fallbacks/regions.
     bool affine_reaction=false; ///< Any configured nonzero gradient, including unused fallbacks/regions.
+    bool time_reaction=false; ///< Any configured reaction table, including unused fallbacks and all-one factors.
 };
 
 /// Local preparation only. Names resolve in dimension two; unlisted tags use
@@ -63,5 +64,10 @@ void append_scalar_reaction_signature(std::vector<double>& parameters,const Scal
 /// sorted override; used only by the affine-reaction signature domain.
 void append_scalar_affine_reaction_signature(std::vector<double>& parameters,const ScalarReaction2D& fallback,
                                              const ScalarMaterialPlan& plan);
+
+/// Complete spatial reaction identity followed by fallback/region table sizes
+/// and every sample in the same sorted tag order. No table differs from all ones.
+void append_scalar_time_reaction_signature(std::vector<double>& parameters,const ScalarReaction2D& fallback,
+                                           const ScalarMaterialPlan& plan);
 
 } // namespace eonsim::scalar_detail

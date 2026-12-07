@@ -1,0 +1,43 @@
+# Copy this file and layered_capacity.msh into a writable run directory.
+# Two insulated material regions have different time-dependent linear sinks.
+# K and c stay static. Reaction is (constant + gx*x + gy*y)*T(t).
+# Reaction knots become events; BDF2 takes a BE startup after each knot.
+# The initial stored quantity is integral(c*u)=5. At every accepted stage,
+# the discrete storage rate plus integral(r(t_stage)*u_stage) equals source=1.
+# This balance is discrete; a continuous-time decay formula is not the oracle.
+mesh: layered_capacity.msh
+output: time_reaction.vtu
+scalar2d:
+  mode: diffusion
+  degree: 1
+  diffusivity: 1
+  regions:
+    right_material: 2
+  capacity: 2
+  capacity_regions:
+    right_material: 3
+  reaction:
+    constant: 0.5
+    gradient: [0.25, 0]
+    time_series: [[0, 0], [0.08, 1], [0.20, 0.25]]
+  reaction_regions:
+    right_material:
+      constant: 1
+      gradient: [-0.25, 0.25]
+      time_series: [[0, 1], [0.12, 0], [0.24, 0.5]]
+  dt: 0.04
+  steps: 8
+  initial: 2
+  source: 1
+  boundaries:
+    - {region: left, type: neumann, value: 0}
+    - {region: right, type: neumann, value: 0}
+    - {region: bottom, type: neumann, value: 0}
+    - {region: top, type: neumann, value: 0}
+time:
+  scheme: bdf2
+time_control:
+  step_sizes: [0.03, 0.05, 0.02, 0.04]
+solver:
+  relative_tolerance: 1.0e-11
+  absolute_tolerance: 1.0e-12

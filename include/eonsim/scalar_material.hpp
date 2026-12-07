@@ -1,8 +1,11 @@
 #pragma once
-/** @file Static diffusion, capacity, reaction and Robin coefficients in physical XY coordinates. */
+/** @file Physical-XY scalar coefficients; reaction may carry a known time factor. */
+#include "eonsim/scalar_time_series.hpp"
 #include <array>
 #include <cmath>
+#include <memory>
 #include <stdexcept>
+#include <utility>
 
 namespace eonsim {
 
@@ -146,18 +149,21 @@ private:
     std::array<double,2> gradient_;
 };
 
-/** Static r(x,y)=constant+gradient[0]*x+gradient[1]*y.
+/** Spatial base r(x,y)=constant+gradient[0]*x+gradient[1]*y.
  * Construction checks finite coefficients and canonicalizes signed zeros. A
  * zero-gradient law is the historical nonnegative constant, including zero.
  * For nonconstant laws the intercept may be negative: nonnegativity is checked
  * on actual geometry vertices and quadrature points during solve preparation.
+ * An optional validated, nonnegative time table scales this base at the solve
+ * stage. Shared immutable samples avoid deep copies in per-cell material data.
  * This coefficient contributes to the reaction matrix, never the history load.
  */
 class ScalarReaction2D {
 public:
     ScalarReaction2D(double constant=0) : ScalarReaction2D(constant,0,0) {}
-    ScalarReaction2D(double constant,double gx,double gy)
-        :constant_(constant==0?0:constant),gradient_{gx==0?0:gx,gy==0?0:gy} {
+    ScalarReaction2D(double constant,double gx,double gy,
+                     std::shared_ptr<const ScalarTimeSeries> time_series={})
+        :constant_(constant==0?0:constant),gradient_{gx==0?0:gx,gy==0?0:gy},time_series_(std::move(time_series)) {
         if(!std::isfinite(constant)||!std::isfinite(gx)||!std::isfinite(gy))
             throw std::runtime_error("Scalar reaction coefficients must be finite");
         if(is_constant()&&!(constant_>=0))
@@ -171,9 +177,14 @@ public:
         if(is_constant())return constant_;
         return constant_+gradient_[0]*x+gradient_[1]*y;
     }
+    const std::shared_ptr<const ScalarTimeSeries>& time_series() const noexcept { return time_series_; }
+    double time_factor(double time) const {
+        return time_series_?evaluate_scalar_time_series(*time_series_,time):1;
+    }
 private:
     double constant_;
     std::array<double,2> gradient_;
+    std::shared_ptr<const ScalarTimeSeries> time_series_;
 };
 
 /** Static alpha(x,y)=constant+gradient[0]*x+gradient[1]*y on Robin edges.

@@ -29,6 +29,8 @@ C++17 / PETSc 多物理场求解器，包含独立流体、独立固体、单体
 
 ## 新增能力与说明
 
+- [FEM-GEN-13：规定时程的非负反应](docs/development/FEM_GEN_13_TIME_REACTION.md)：既有 P1/Q1/mixed/P2 支持共同 stage 反应矩阵、区域时程、自动事件与完整恢复身份；[PR #108](https://github.com/saitoasukakawaii/EONSim-new/pull/108) 跟踪最终交付。
+
 - 20 mm 弹性直管提供两套可直接运行的网格、80 Pa 升压输入、PETSc 场分块选项和各步真实线性残量。[输入、运行命令与对照结果](docs/research/data/fsi-linear-transient-2026-11-24/arterial-solvers.md)
 - [2026-11-24 开源 HPC 调研与 EONSim 开发报告](docs/research/HPC_UPSTREAM_REVIEW_2026-11-24.md) 汇总 50 个项目、Tet4 黏性核配对测量与血管 FSI 后续验收。
 

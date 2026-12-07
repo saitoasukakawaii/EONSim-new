@@ -20,6 +20,7 @@ int boundary_tag(const MeshPartition& mesh,const std::string& name,bool quadrati
 ScalarAssemblyPlan prepare_scalar_assembly(MPI_Comm comm,const ScalarSpace2D& space,
                                             const Scalar2DConfig& config) {
     ScalarAssemblyPlan plan;const auto& mesh=space.mesh();
+    bool positive_reaction=false;
     local_stage(comm,space.quadratic()?"P2 geometry":"Scalar geometry",[&] {
         bool anchored=false;
         for(const auto& bc:config.boundaries) {
@@ -40,6 +41,8 @@ ScalarAssemblyPlan prepare_scalar_assembly(MPI_Comm comm,const ScalarSpace2D& sp
             const auto& diffusivity=plan.materials.cells[ci];
             const auto& capacity=plan.materials.cell_capacities[ci];
             const auto& reaction=plan.materials.cell_reactions[ci];
+            const bool timed_steady_reaction=!config.transient&&static_cast<bool>(reaction.time_series());
+            const double initial_reaction_factor=timed_steady_reaction?reaction.time_factor(0):1;
             if(!config.manufactured.empty()&&!diffusivity.is_constant()) {
                 data.diffusion_divergence=diffusivity.divergence();
                 for(double derivative:data.diffusion_divergence)if(!std::isfinite(derivative))
@@ -64,6 +67,11 @@ ScalarAssemblyPlan prepare_scalar_assembly(MPI_Comm comm,const ScalarSpace2D& sp
                 const double sink=reaction.evaluate(data.xyz[a][0],data.xyz[a][1]);
                 if(!(sink>=0)||!std::isfinite(sink))
                     throw std::runtime_error("Scalar reaction must be nonnegative and finite at every cell vertex");
+                if(timed_steady_reaction) {
+                    const double initial_sink=sink*initial_reaction_factor;
+                    if(!(initial_sink>=0)||!std::isfinite(initial_sink))
+                        throw std::runtime_error("Scalar reaction must be nonnegative and finite at time zero");
+                }
             }
             for(std::size_t qi=0;qi<data.quadrature.points.size();++qi) {
                 const auto& point=data.quadrature.points[qi];
@@ -79,6 +87,12 @@ ScalarAssemblyPlan prepare_scalar_assembly(MPI_Comm comm,const ScalarSpace2D& sp
                 if(!(sink>=0)||!std::isfinite(sink))
                     throw std::runtime_error("Scalar reaction must be nonnegative and finite at quadrature points");
                 data.reactions[qi]=sink;
+                if(!config.transient) {
+                    const double initial_sink=timed_steady_reaction?sink*initial_reaction_factor:sink;
+                    if(!(initial_sink>=0)||!std::isfinite(initial_sink))
+                        throw std::runtime_error("Scalar reaction must be nonnegative and finite at time zero");
+                    positive_reaction|=initial_sink>0;
+                }
             }
             const auto dofs=space.cell_dofs(ci);
             for(std::size_t i=0;i<dofs.size();++i)data.ids[i]=space.algebra_id(dofs[i]);
@@ -137,15 +151,14 @@ ScalarAssemblyPlan prepare_scalar_assembly(MPI_Comm comm,const ScalarSpace2D& sp
         if(!all)throw std::runtime_error(space.quadratic()?"P2 boundary absent from mesh":"Scalar boundary tag absent from mesh");
     }
     verify_scalar_material_regions(comm,mesh,plan.materials);
-    if(plan.nullspace&&(plan.materials.affine_reaction||config.reaction.constant()>0||!config.reaction_regions.empty())) {
+    if(plan.nullspace&&(plan.materials.time_reaction||plan.materials.affine_reaction||
+                       config.reaction.constant()>0||!config.reaction_regions.empty())) {
         // A positive fallback can be overridden by zero on every actual cell.
         // Conversely a reacting region may exist on only one rank. Decide from
         // the distributed physical coefficients, never the local configuration.
-        // Inspect the validated values actually used by the operator. An affine
-        // law can anchor the interior even when its intercept or a vertex is zero.
-        int local=std::any_of(plan.cells.begin(),plan.cells.end(),[](const auto& cell) {
-            return std::any_of(cell.reactions.begin(),cell.reactions.end(),[](double reaction){return reaction>0;});
-        }),global=0;
+        // Inspect validated t=0 operator values, not future table values or the
+        // unscaled spatial base. Transient mass already anchors the transient case.
+        int local=positive_reaction,global=0;
         MPI_Allreduce(&local,&global,1,MPI_INT,MPI_MAX,comm);
         plan.nullspace=global==0;
     }
@@ -166,6 +179,7 @@ ScalarAssemblyPlan prepare_scalar_assembly(MPI_Comm comm,const ScalarSpace2D& sp
 
 ScalarAssemblyWorkspace::ScalarAssemblyWorkspace(const ScalarAssemblyPlan& plan)
     :values(plan.fixed.size()) {
+    if(plan.materials.time_reaction)reactions.resize(plan.cells.size());
     contributions.reserve(plan.cells.size()+plan.traces.size());
     for(const auto& cell:plan.cells)contributions.emplace_back(cell.quadrature.dofs);
     for(const auto& trace:plan.traces)if(plan.boundaries.at(trace.tag).type!=ScalarBoundary::Type::dirichlet)

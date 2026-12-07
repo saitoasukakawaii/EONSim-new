@@ -1,0 +1,53 @@
+{
+  "schema": 1,
+  "task": "FEM-GEN-13",
+  "status": "source_and_test_validation_complete_final_documentation_checks_pending",
+  "repository": "saitoasukakawaii/EONSim-new",
+  "pull_request": 108,
+  "pull_request_url": "https://github.com/saitoasukakawaii/EONSim-new/pull/108",
+  "base_commit": "2057ba9ba775d8756970782d41e59980de8608b8",
+  "production_uploaded_first": "a19a2a576829cf93c729ac572ad7587c52280922",
+  "source_and_tests_commit": "90365ad85baab0ebf9d0dd77221bd5356406906b",
+  "uniform_tests_commit": "8be34057b8945bf4cdd4f828b8d2a09d2d7c992a",
+  "source_ci": {
+    "run_id": 47832196145,
+    "release_passed": 111,
+    "python_passed": 74,
+    "failed": 0,
+    "skipped": 0,
+    "reused": 0,
+    "audit": "ci-source/independent-audit.json"
+  },
+  "supplement_ci": {
+    "run_id": 47835241332,
+    "new_release_passed": 1,
+    "reused_release": 110,
+    "python_passed": 9,
+    "new_gate_scenarios": 12,
+    "new_gate_commands": 24,
+    "audit": "ci-supplement/audit-summary.json"
+  },
+  "local_supplement": {
+    "record": "uniform-decay-supplement.json",
+    "scenarios": 3,
+    "commands": 6,
+    "accepted_steps": 27,
+    "full_twelve_scenario_gate_run_locally": false,
+    "reference_tests_passed": 9
+  },
+  "evidence_boundaries": [
+    "Original gate-local evidence.json files are absent from the original source CI artifact; its audit verifies executed logs/status rather than inventing missing error arrays.",
+    "Actual GEN12 bidirectional compatibility was separately reported in the original PR; it is not inferred from the source CI audit.",
+    "Final documentation head requires its own four protected checks and actual website build/draft isolation before exact-head squash."
+  ],
+  "publication": {
+    "raw_environment_and_stdout_republished": false,
+    "algorithm_draft": "website/drafts/time-dependent-reaction-stage-and-decay.md",
+    "session_record": "docs/development/FEM_GEN_13_SESSION.md"
+  },
+  "limitations": [
+    "Existing 2D P1/Q1/mixed/P2 spaces only",
+    "Prescribed continuous nonnegative reaction factors; K/c/Robin coefficient remain static",
+    "No new convergence-order, performance or multi-node claims"
+  ]
+}
