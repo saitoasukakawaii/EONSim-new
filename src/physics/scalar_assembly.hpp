@@ -42,6 +42,7 @@ struct ScalarAssemblyCell {
 struct ScalarAssemblyBoundary {
     ScalarBoundaryQuadrature quadrature;
     std::array<ScalarDiffusion2D,4> diffusivities{}; ///< Adjacent-cell law at the oriented edge points.
+    std::array<double,4> robin_coefficients{}; ///< Positive Robin point values; zero for non-Robin traces.
     std::array<Point,2> endpoints{};
     std::array<PetscInt,6> ids{};
     std::size_t cell=0;
@@ -61,6 +62,7 @@ struct ScalarAssemblyPlan {
     std::vector<ScalarAssemblyBoundary> traces; ///< Original exterior-edge order.
     std::vector<ScalarDirichletDof> dirichlet; ///< Owned DoFs only.
     std::vector<PetscInt> fixed;
+    bool affine_robin=false; ///< Any configured Robin gradient; identity includes all resolved boundary laws.
     bool nullspace=false; ///< Steady, exclusively Neumann, and zero reaction on every actual cell.
 };
 
@@ -77,13 +79,13 @@ struct ScalarAssemblyWorkspace {
 
 /** Evaluate and validate all local trial data before any PETSc insertion.
  * Concrete driver callbacks retain their source/flux arithmetic and time layers:
- * source(ci,point,K,capacity,reaction)/natural(ei,point,K) use the stage time;
+ * source(ci,point,K,capacity,reaction)/natural(ei,point,K,robin) use the stage time;
  * essential uses the endpoint time. Templates
  * inline these two real callers without virtual/function-pointer qpoint dispatch.
  * reference is null for steady problems; otherwise effective_dt is the positive
  * time-mapping scale. Constant cells retain one capacity/effective_dt division;
  * affine cells use the cached point capacity for both their mass matrix and
- * history load. Reaction contributes only to the matrix evaluated at
+ * history load. Reaction and Robin terms contribute only to the matrix evaluated at
  * the current solve's stage. Alpha lifting uses the accepted field.
  * A failed call leaves disposable workspace data and never publishes a system.
  */
@@ -125,7 +127,8 @@ void evaluate_scalar_assembly(MPI_Comm comm,const ScalarSpace2D& space,
             auto& element=workspace.contributions[slot++];
             for(std::size_t qi=0;qi<trace.quadrature.points.size();++qi) {
                 const auto& point=trace.quadrature.points[qi];
-                add_scalar_boundary_point(element,point,natural(ei,point,trace.diffusivities[qi]),bc.robin_coefficient);
+                const double robin=trace.robin_coefficients[qi];
+                add_scalar_boundary_point(element,point,natural(ei,point,trace.diffusivities[qi],robin),robin);
             }
         }
         for(std::size_t i=0;i<plan.dirichlet.size();++i) {

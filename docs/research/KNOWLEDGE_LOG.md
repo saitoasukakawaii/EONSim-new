@@ -1,5 +1,15 @@
 # EONSim Knowledge Log
 
+## FEM-GEN-09 · 仿射 Robin、闭边正性与边界交换 · 2026-12-07
+
+新增[仿射 Robin 算法草稿](../../website/drafts/affine-robin-traces-and-boundary-heat-balance.md)，从弱式解释边矩阵与完整自然载荷，区分 Robin stage 贡献和容量历史；用直边端点凸组合证明实际支撑上的严格正性，并说明 P2 场基符号无关。草稿区分实际边支撑与全域延拓、完整配置身份与边上等价采样，以及弱式边界交换与梯度重构通量诊断。生产源码固定于 [f25ed2da](https://github.com/saitoasukakawaii/EONSim-new/commit/f25ed2da38282a302aac3b7beb47345913dcfac9)，测试/示例固定于 [208f302b](https://github.com/saitoasukakawaii/EONSim-new/commit/208f302b33c5c9ed89401b045e737b44aa6fe71d)，[证据](data/fem-gen-09/validation.json)保存实际命令、原日志及文件指纹。
+
+本地 3 项 CTest、40 项 Python 与 standalone 算子/语法检查通过；新数值目标 12 场景以首轮 10 项及修复后的 2 项补测覆盖，724 场/率比较最大差 `3.2473357336471054e-11`，全自然输出弱式交换平衡最大差 `1.2878587085651816e-14`。恢复首次 139 结果/193 命令：4 次新域、14 次七旧域恢复零差和 121 项预期拒绝；GEN08 两代表族另有 4 次双向恢复，602 场/率、230 历史与 132 个 checkpoint dataset 数值零差。singleton 小网格夹具失败和示例高 ID 读取器误用明确保留；只修正受影响检查，没有为文档重复运行数值。
+
+远端[源码 run 47773363736](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47773363736)已实际通过 **102/102 项 Release 与 68 项 Python**，数值失败/跳过/旧复用均为零。选测、Release 和证据收据三个 job 均成功，102 个名称的计划与收据集合相同，所有来源指向本 run 的 Release。最终修正后的数值脚本由该次 CI 完整执行；本地分次覆盖和失败记录继续保留。 远端修正后脚本的完整执行与本地夹具补测分别记录；源码网站未实际构建，最终文档检查与合并由 PR 元数据确认。
+
+理论、实现、本地覆盖与远端资格分列；最终交付跟踪 [PR #104](https://github.com/saitoasukakawaii/EONSim-new/pull/104)。草稿保持未发布，没有时变/非线性/曲边、新收敛阶、性能或多节点结论。
+
 ## FEM-GEN-08 · 仿射扩散、SPD 闭支撑与 conormal 通量 · 2026-12-07
 
 新增[仿射扩散算法草稿](../../website/drafts/affine-diffusion-spd-support-and-conormal-flux.md)，由强弱式分别解释积分点 K 与 MMS 的 `div(K)·grad(u)`，通过 SPD 锥凸性和非负几何基说明角点检查的充分性。直边 P2 使用 Tri3 几何；Q1 的仿射物理张量与畸变几何不能混为参考坐标仿射函数。草稿记录自然 conormal、分层界面连续迹与通量、P1 中心平均精确这一特例、配置身份和六类旧域兼容。源码固定于 [f5514687](https://github.com/saitoasukakawaii/EONSim-new/commit/f5514687500557061227dc81b49249959e449f2a)，[证据](data/fem-gen-08/validation.json)关联实际命令、源码/二进制/原始日志指纹。

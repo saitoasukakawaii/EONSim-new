@@ -1,0 +1,3863 @@
+{
+  "task": "FEM-GEN-09 static affine spatial Robin coefficient",
+  "date": "2026-12-07",
+  "timezone": "Asia/Shanghai",
+  "repository": "saitoasukakawaii/EONSim-new",
+  "pr": 104,
+  "status": "Implementation, local bounded validation and source CI passed. Final documentation-head checks and merge are verified separately through PR metadata.",
+  "base_commit": "0986f25b1f36e8d3ddc1463c742cd972812a1af1",
+  "implementation_commit": "208f302b33c5c9ed89401b045e737b44aa6fe71d",
+  "implementation_tree": "680c3f8377bfe43a246fa1574f5962c6c06d53e7",
+  "initial_production_commit": "f25ed2da38282a302aac3b7beb47345913dcfac9",
+  "initial_production_tree": "3940905f2da2857b6b8f530129bc95cf03fbd25d",
+  "local_commit_equivalents": {
+    "production": "4b464ccb06294de6523726a472b4183fee77bbe6",
+    "validation": "1436cbb61938b443a4f9706300df7bdb8fcd64eb"
+  },
+  "source_file_count": 15,
+  "source_sha256": [
+    {
+      "path": "include/eonsim/config.hpp",
+      "bytes": 10305,
+      "sha256": "81468c424ddbaf7afd11a67e2068aff6596100a1936c2304efeffad23041af8e",
+      "commit": "208f302b33c5c9ed89401b045e737b44aa6fe71d"
+    },
+    {
+      "path": "include/eonsim/scalar_material.hpp",
+      "bytes": 10286,
+      "sha256": "f8fa0d1b397e1a9562a4bce94302930d4dea78498b1c2fbbfbf008fd9f9f0800",
+      "commit": "208f302b33c5c9ed89401b045e737b44aa6fe71d"
+    },
+    {
+      "path": "src/core/config.cpp",
+      "bytes": 53884,
+      "sha256": "b67d2fdaccc727499bb8135cee46912ecc40e056c1d6d26163ab8e2c7198f8d4",
+      "commit": "208f302b33c5c9ed89401b045e737b44aa6fe71d"
+    },
+    {
+      "path": "src/physics/scalar_assembly.cpp",
+      "bytes": 11633,
+      "sha256": "a6e71e1406fc905fe9da84dfaf65b04506490a1974f38376cccef8c25da42b97",
+      "commit": "208f302b33c5c9ed89401b045e737b44aa6fe71d"
+    },
+    {
+      "path": "src/physics/scalar_assembly.hpp",
+      "bytes": 8664,
+      "sha256": "d6b59a3e0bde4a41a1afdcd99ab131d3b79b7b1f3e03417ab51783702d246141",
+      "commit": "208f302b33c5c9ed89401b045e737b44aa6fe71d"
+    },
+    {
+      "path": "src/physics/scalar2d.cpp",
+      "bytes": 19541,
+      "sha256": "fadb323d825901139413aaf157d7e5ae0a1bfe88e9215babf9adf1ee27e6d12b",
+      "commit": "208f302b33c5c9ed89401b045e737b44aa6fe71d"
+    },
+    {
+      "path": "src/physics/scalar_p2.cpp",
+      "bytes": 20719,
+      "sha256": "222b01d135d43df1b1e26a49b7011ce7af639b654b3af280e7afcd43763da791",
+      "commit": "208f302b33c5c9ed89401b045e737b44aa6fe71d"
+    },
+    {
+      "path": "tests/verify_scalar_operators.cpp",
+      "bytes": 40553,
+      "sha256": "5ee82c05f2d78a9002a1dc13727a5acd3cf8727a0e659751c353757a985c6064",
+      "commit": "208f302b33c5c9ed89401b045e737b44aa6fe71d"
+    },
+    {
+      "path": "cases/scalar2d/affine_robin.yaml",
+      "bytes": 976,
+      "sha256": "d2358adbc35c962bc6da9fefdba7bc51f793a17b4ea283c59faedd0c99e4c173",
+      "commit": "208f302b33c5c9ed89401b045e737b44aa6fe71d"
+    },
+    {
+      "path": "cmake/EONSimTests.cmake",
+      "bytes": 41354,
+      "sha256": "b1ea9a33d9eeed3c5cc4f9e601d6bd4b08db6ba37e5b4af132652681a85314c2",
+      "commit": "208f302b33c5c9ed89401b045e737b44aa6fe71d"
+    },
+    {
+      "path": "scripts/cloud/selection.json",
+      "bytes": 71999,
+      "sha256": "09273d7e3ca36d649b9ef90f4a16163e907823a2019626340ba209eaf02de4d2",
+      "commit": "208f302b33c5c9ed89401b045e737b44aa6fe71d"
+    },
+    {
+      "path": "tests/test_ci_selection.py",
+      "bytes": 29778,
+      "sha256": "c480ec39024792dbf53648b83b2f99a9747971240bec28cd38d81d010828d7f1",
+      "commit": "208f302b33c5c9ed89401b045e737b44aa6fe71d"
+    },
+    {
+      "path": "tests/test_scalar_affine_robin_reference.py",
+      "bytes": 4456,
+      "sha256": "174937c71bfd497da7400c78b57c3cc4df20092c45c9a443670cd6dbe1d76eef",
+      "commit": "208f302b33c5c9ed89401b045e737b44aa6fe71d"
+    },
+    {
+      "path": "tests/verify_scalar_affine_robin.py",
+      "bytes": 25530,
+      "sha256": "6d5dd9b4efc38978a4fca11d9aea3df3c89ef95b75f261823bef4547f1c72f67",
+      "commit": "208f302b33c5c9ed89401b045e737b44aa6fe71d"
+    },
+    {
+      "path": "tests/verify_scalar_affine_robin_restart.py",
+      "bytes": 27462,
+      "sha256": "adaea306d98f059ebbfcf60695c5c8351f92bb7540353f3a4a0a034c3ee2d050",
+      "commit": "208f302b33c5c9ed89401b045e737b44aa6fe71d"
+    }
+  ],
+  "separately_uploaded_progress_documents": [
+    {
+      "path": "docs/development/CODEX_PROGRESS.md",
+      "bytes": 119021,
+      "sha256": "8e46e90acb545fde0ff05a81fe8c27b32095d2380e836440d3c827ce1c787414",
+      "commit": "208f302b33c5c9ed89401b045e737b44aa6fe71d"
+    },
+    {
+      "path": "docs/development/CODEX_TASK_QUEUE.md",
+      "bytes": 97763,
+      "sha256": "6c9f82e9676578a0a84d9e26861f168677857c678848b2f49c045a0c21202d29",
+      "commit": "208f302b33c5c9ed89401b045e737b44aa6fe71d"
+    }
+  ],
+  "unchanged_helper_inputs_sha256": [
+    {
+      "path": "cases/scalar2d/generate.py",
+      "bytes": 3664,
+      "sha256": "49c80fb12f36f695ce8fd7b32671425b89e0df28e19aedaba37dfb0edb344a4e",
+      "commit": "208f302b33c5c9ed89401b045e737b44aa6fe71d"
+    },
+    {
+      "path": "cases/scalar2d/layered_capacity.msh",
+      "bytes": 1549,
+      "sha256": "c5db664894c85b374e42ac4995568d68ca41311e5eeb37fb97fc795a02226309",
+      "commit": "208f302b33c5c9ed89401b045e737b44aa6fe71d"
+    },
+    {
+      "path": "include/eonsim/scalar_operators.hpp",
+      "bytes": 1967,
+      "sha256": "e28c4db470fee4bfe68943a7e5cfbbfec821451cc45231adf6def888b6cd9a2e",
+      "commit": "208f302b33c5c9ed89401b045e737b44aa6fe71d"
+    },
+    {
+      "path": "src/fem/scalar_element.cpp",
+      "bytes": 5270,
+      "sha256": "21518564eae246eaf29040475fc89a82caf6b507d91d8849c4f6e35a93127197",
+      "commit": "208f302b33c5c9ed89401b045e737b44aa6fe71d"
+    },
+    {
+      "path": "src/physics/scalar_operators.cpp",
+      "bytes": 5734,
+      "sha256": "d9162241cadfc934205834705eb86fdec405fdb39904c611d657712301c57030",
+      "commit": "208f302b33c5c9ed89401b045e737b44aa6fe71d"
+    },
+    {
+      "path": "tests/verify_scalar_affine_capacity.py",
+      "bytes": 20503,
+      "sha256": "3e76e6ec24388fd011341e95decbe411817304d6a6228e0932a42ce5c4e798a5",
+      "commit": "208f302b33c5c9ed89401b045e737b44aa6fe71d"
+    },
+    {
+      "path": "tests/verify_scalar_affine_diffusion.py",
+      "bytes": 25406,
+      "sha256": "156d64f2c2be2d084246c60f552174546ace36dd8f61ef0981c3fe1efa29842e",
+      "commit": "208f302b33c5c9ed89401b045e737b44aa6fe71d"
+    },
+    {
+      "path": "tests/verify_scalar_affine_diffusion_restart.py",
+      "bytes": 23947,
+      "sha256": "8b3530d2b549496507e7a762b7dbc806506365db1cbd6ec95e5a78da16b1716a",
+      "commit": "208f302b33c5c9ed89401b045e737b44aa6fe71d"
+    },
+    {
+      "path": "tests/verify_scalar_affine_reaction_restart.py",
+      "bytes": 22720,
+      "sha256": "85f10b06f26dd0093a6045d753f880e31ad330df2366469de752068909fbd4a6",
+      "commit": "208f302b33c5c9ed89401b045e737b44aa6fe71d"
+    },
+    {
+      "path": "tests/verify_scalar_assembly_compatibility.py",
+      "bytes": 16513,
+      "sha256": "014781549ce073e0b2f9a8b0a5ed0a372e526813e0a94668d18ad63d999f666c",
+      "commit": "208f302b33c5c9ed89401b045e737b44aa6fe71d"
+    },
+    {
+      "path": "tests/verify_scalar_capacity.py",
+      "bytes": 19271,
+      "sha256": "995b726218dff9bd8e4e647756e6518eb1d08c274c401da098b6fd52d42c467d",
+      "commit": "208f302b33c5c9ed89401b045e737b44aa6fe71d"
+    },
+    {
+      "path": "tests/verify_scalar_capacity_restart.py",
+      "bytes": 11590,
+      "sha256": "f092b9b24fd88fd7db34a646585ccff2c11254d0bd29105c558c1cfdbba7d339",
+      "commit": "208f302b33c5c9ed89401b045e737b44aa6fe71d"
+    },
+    {
+      "path": "tests/verify_scalar_materials.py",
+      "bytes": 34004,
+      "sha256": "ceca08e61de07795a34dc61ef7527eb14cdd02349ba04d0d7a217696642e3540",
+      "commit": "208f302b33c5c9ed89401b045e737b44aa6fe71d"
+    },
+    {
+      "path": "tests/verify_scalar_reaction_restart.py",
+      "bytes": 12777,
+      "sha256": "5866a0dc83ea285b2fac411afd43b78aa1ebddf7adcb0dc259ceee2c5fd00aa4",
+      "commit": "208f302b33c5c9ed89401b045e737b44aa6fe71d"
+    }
+  ],
+  "source_binding": {
+    "note": "All 15 current core/test/CI/example files were byte-compared against the fixed validation commit. The eight production/operator files are identical in the initial production and validation trees. The production sources did not change after the Release build. The numerical singleton fixture was corrected after a retained assertion failure; only those two unfinished cases were run afterwards.",
+    "post_build_production_changes": false,
+    "post_run_test_change": "Numerical singleton setup changed from n=1 to n=2 and tagged one exterior edge; a case selector enabled the two-case supplement. No numerical oracle, time equation or tolerance changed.",
+    "upload_metadata": [
+      {
+        "path": "/workspace/scratch/5713e5315747/gen09-source-upload-meta.json",
+        "bytes": 1052,
+        "sha256": "2835891935009bce28cd1c20fbddaff7a8b46cea4e620db9f679556ec3171efe"
+      },
+      {
+        "path": "/workspace/scratch/5713e5315747/gen09-validation-upload-meta.json",
+        "bytes": 928,
+        "sha256": "706e75a79c5ec26890ee0a7f98880cc85ae031ca67aa87eb593daff524869165"
+      }
+    ],
+    "raw_receipt_policy": "Raw machine receipts and command logs remain at their recorded paths. This archive contains compact results and SHA256 bindings, without duplicating full success logs."
+  },
+  "environment": {
+    "version_verification_time_utc": "2026-12-07T07:40:31.017445+00:00",
+    "verification_only": true,
+    "numerical_jobs_started": 0,
+    "cwd": "/workspace/scratch/5713e5315747/EONSim-gen09",
+    "source_environment": "/workspace/scratch/0d5888815205/eonsim-env.sh",
+    "python": "3.15.2 | packaged by conda-forge | (main, Oct 26 2026, 11:39:52) [GCC 15.3.0]",
+    "python_executable": "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/bin/python",
+    "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+    "variables": {
+      "PETSC_DIR": "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7",
+      "PETSC_ARCH": null,
+      "EONSIM_ARCH_DEPS": "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7",
+      "OMP_NUM_THREADS": "1",
+      "OPENBLAS_NUM_THREADS": "1",
+      "MKL_NUM_THREADS": "1",
+      "CC": "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/bin/gcc",
+      "CXX": "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/bin/g++"
+    },
+    "receipt": {
+      "path": "/workspace/scratch/5713e5315747/gen09-environment.json",
+      "bytes": 12653,
+      "sha256": "50dc910987f9570eac154d94834408af59baf0a3bad1771b5beca561973b0f49"
+    },
+    "verification_script": {
+      "path": "/workspace/scratch/5713e5315747/gen09-read-environment.py",
+      "bytes": 1716,
+      "sha256": "4764dbffa3d337e1ad375f2787577f02346c8dc2848920f530fb6a7cde5a8c32"
+    },
+    "source_script": {
+      "path": "/workspace/scratch/0d5888815205/eonsim-env.sh",
+      "bytes": 777,
+      "sha256": "b199cd0612862667cc8514dc9b6926147ba975b99fdf146b2828925bd3f77487"
+    },
+    "dependency_lock": {
+      "path": "environments/petsc-3.23.7-linux-64.lock",
+      "bytes": 15026,
+      "sha256": "4b83ceb31a805aab979b5f14fd6cb22ccf777659767f27b44c08ed73ac186892",
+      "commit": "208f302b33c5c9ed89401b045e737b44aa6fe71d"
+    },
+    "version_checks": [
+      {
+        "argv": [
+          "mpiexec",
+          "--version"
+        ],
+        "resolved_executable": "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/bin/mpiexec",
+        "returncode": 0,
+        "version": "mpiexec (Open MPI) 5.0.8"
+      },
+      {
+        "argv": [
+          "g++",
+          "--version"
+        ],
+        "resolved_executable": "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/bin/g++",
+        "returncode": 0,
+        "version": "g++ (conda-forge gcc 15.3.0-7) 15.3.0"
+      },
+      {
+        "argv": [
+          "cmake",
+          "--version"
+        ],
+        "resolved_executable": "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/bin/cmake",
+        "returncode": 0,
+        "version": "cmake version 4.4.5"
+      },
+      {
+        "argv": [
+          "pkg-config",
+          "--modversion",
+          "PETSc"
+        ],
+        "resolved_executable": "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/bin/pkg-config",
+        "returncode": 0,
+        "version": "3.23.7"
+      },
+      {
+        "argv": [
+          "h5dump",
+          "-V"
+        ],
+        "resolved_executable": "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/bin/h5dump",
+        "returncode": 0,
+        "version": "h5dump: Version 1.14.6"
+      }
+    ],
+    "dynamic_dependencies": [
+      {
+        "library": "libgomp.so.1",
+        "path": "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/lib/libgomp.so.1"
+      },
+      {
+        "library": "libpetsc.so.3.23",
+        "path": "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/lib/libpetsc.so.3.23"
+      },
+      {
+        "library": "libopenblas.so.0",
+        "path": "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/lib/libopenblas.so.0"
+      },
+      {
+        "library": "libyaml-cpp.so.0.8",
+        "path": "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/lib/libyaml-cpp.so.0.8"
+      },
+      {
+        "library": "libmetis.so",
+        "path": "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/lib/libmetis.so"
+      },
+      {
+        "library": "libmpi.so.40",
+        "path": "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/lib/libmpi.so.40"
+      },
+      {
+        "library": "libhdf5.so.310",
+        "path": "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/lib/libhdf5.so.310"
+      },
+      {
+        "library": "libstdc++.so.6",
+        "path": "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/lib/libstdc++.so.6"
+      },
+      {
+        "library": "libm.so.6",
+        "path": "/lib/x86_64-linux-gnu/libm.so.6"
+      },
+      {
+        "library": "libgcc_s.so.1",
+        "path": "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/lib/libgcc_s.so.1"
+      },
+      {
+        "library": "libc.so.6",
+        "path": "/lib/x86_64-linux-gnu/libc.so.6"
+      },
+      {
+        "library": "libpthread.so.0",
+        "path": "/lib/x86_64-linux-gnu/libpthread.so.0"
+      },
+      {
+        "library": "librt.so.1",
+        "path": "/lib/x86_64-linux-gnu/librt.so.1"
+      },
+      {
+        "library": "libdl.so.2",
+        "path": "/lib/x86_64-linux-gnu/libdl.so.2"
+      },
+      {
+        "library": "libHYPRE.so",
+        "path": "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/lib/libHYPRE.so"
+      },
+      {
+        "library": "libspqr.so.4",
+        "path": "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/lib/libspqr.so.4"
+      },
+      {
+        "library": "libumfpack.so.6",
+        "path": "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/lib/libumfpack.so.6"
+      },
+      {
+        "library": "libklu.so.2",
+        "path": "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/lib/libklu.so.2"
+      },
+      {
+        "library": "libcholmod.so.5",
+        "path": "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/lib/libcholmod.so.5"
+      },
+      {
+        "library": "libamd.so.3",
+        "path": "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/lib/libamd.so.3"
+      },
+      {
+        "library": "libsuperlu_dist.so.9",
+        "path": "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/lib/libsuperlu_dist.so.9"
+      },
+      {
+        "library": "libdmumps.so",
+        "path": "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/lib/libdmumps.so"
+      },
+      {
+        "library": "libscalapack.so",
+        "path": "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/lib/libscalapack.so"
+      },
+      {
+        "library": "libsuperlu.so.7",
+        "path": "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/lib/libsuperlu.so.7"
+      },
+      {
+        "library": "libfftw3_mpi.so.3",
+        "path": "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/lib/libfftw3_mpi.so.3"
+      },
+      {
+        "library": "libfftw3.so.3",
+        "path": "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/lib/libfftw3.so.3"
+      },
+      {
+        "library": "libptscotchparmetisv3.so.7.0",
+        "path": "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/lib/libptscotchparmetisv3.so.7.0"
+      },
+      {
+        "library": "libptscotch.so.7.0",
+        "path": "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/lib/libptscotch.so.7.0"
+      },
+      {
+        "library": "libscotch.so.7.0",
+        "path": "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/lib/libscotch.so.7.0"
+      },
+      {
+        "library": "libparmetis.so",
+        "path": "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/lib/libparmetis.so"
+      },
+      {
+        "library": "libyaml-0.so.2",
+        "path": "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/lib/libyaml-0.so.2"
+      },
+      {
+        "library": "libhwloc.so.15",
+        "path": "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/lib/libhwloc.so.15"
+      },
+      {
+        "library": "libgfortran.so.5",
+        "path": "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/lib/libgfortran.so.5"
+      },
+      {
+        "library": "libucc.so.1",
+        "path": "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/lib/libucc.so.1"
+      },
+      {
+        "library": "libopen-pal.so.80",
+        "path": "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/lib/libopen-pal.so.80"
+      },
+      {
+        "library": "libfabric.so.1",
+        "path": "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/lib/libfabric.so.1"
+      },
+      {
+        "library": "libucp.so.0",
+        "path": "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/lib/libucp.so.0"
+      },
+      {
+        "library": "libucs.so.0",
+        "path": "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/lib/libucs.so.0"
+      },
+      {
+        "library": "libucm.so.0",
+        "path": "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/lib/libucm.so.0"
+      },
+      {
+        "library": "libuct.so.0",
+        "path": "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/lib/libuct.so.0"
+      },
+      {
+        "library": "libnl-route-3.so.200",
+        "path": "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/lib/libnl-route-3.so.200"
+      },
+      {
+        "library": "libnl-3.so.200",
+        "path": "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/lib/libnl-3.so.200"
+      },
+      {
+        "library": "libutil.so.1",
+        "path": "/lib/x86_64-linux-gnu/libutil.so.1"
+      },
+      {
+        "library": "libevent_core-2.1.so.7",
+        "path": "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/lib/libevent_core-2.1.so.7"
+      },
+      {
+        "library": "libevent_pthreads-2.1.so.7",
+        "path": "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/lib/libevent_pthreads-2.1.so.7"
+      },
+      {
+        "library": "libpmix.so.2",
+        "path": "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/lib/libpmix.so.2"
+      },
+      {
+        "library": "libcrypto.so.3",
+        "path": "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/lib/./libcrypto.so.3"
+      },
+      {
+        "library": "libcurl.so.4",
+        "path": "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/lib/./libcurl.so.4"
+      },
+      {
+        "library": "libsz.so.2",
+        "path": "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/lib/./libsz.so.2"
+      },
+      {
+        "library": "libz.so.1",
+        "path": "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/lib/./libz.so.1"
+      },
+      {
+        "library": "libsuitesparseconfig.so.7",
+        "path": "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/lib/libsuitesparseconfig.so.7"
+      },
+      {
+        "library": "libcolamd.so.3",
+        "path": "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/lib/libcolamd.so.3"
+      },
+      {
+        "library": "libbtf.so.2",
+        "path": "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/lib/libbtf.so.2"
+      },
+      {
+        "library": "libcamd.so.3",
+        "path": "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/lib/libcamd.so.3"
+      },
+      {
+        "library": "libccolamd.so.3",
+        "path": "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/lib/libccolamd.so.3"
+      },
+      {
+        "library": "libquadmath.so.0",
+        "path": "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/lib/libquadmath.so.0"
+      },
+      {
+        "library": "libmumps_common.so",
+        "path": "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/lib/libmumps_common.so"
+      },
+      {
+        "library": "libmpi_mpifh.so.40",
+        "path": "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/lib/libmpi_mpifh.so.40"
+      },
+      {
+        "library": "libptscotcherr.so.7.0",
+        "path": "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/lib/./libptscotcherr.so.7.0"
+      },
+      {
+        "library": "libscotcherr.so.7.0",
+        "path": "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/lib/./libscotcherr.so.7.0"
+      },
+      {
+        "library": "libbz2.so.1.0",
+        "path": "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/lib/./libbz2.so.1.0"
+      },
+      {
+        "library": "liblzma.so.5",
+        "path": "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/lib/./liblzma.so.5"
+      },
+      {
+        "library": "libxml2.so.16",
+        "path": "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/lib/./libxml2.so.16"
+      },
+      {
+        "library": "librdmacm.so.1",
+        "path": "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/lib/./librdmacm.so.1"
+      },
+      {
+        "library": "libefa.so.1",
+        "path": "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/lib/./libefa.so.1"
+      },
+      {
+        "library": "libibverbs.so.1",
+        "path": "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/lib/./libibverbs.so.1"
+      },
+      {
+        "library": "libatomic.so.1",
+        "path": "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/lib/./libatomic.so.1"
+      },
+      {
+        "library": "libnghttp2.so.14",
+        "path": "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/lib/././libnghttp2.so.14"
+      },
+      {
+        "library": "libssh2.so.1",
+        "path": "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/lib/././libssh2.so.1"
+      },
+      {
+        "library": "libpsl.so.5",
+        "path": "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/lib/././libpsl.so.5"
+      },
+      {
+        "library": "libssl.so.3",
+        "path": "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/lib/././libssl.so.3"
+      },
+      {
+        "library": "libgssapi_krb5.so.2",
+        "path": "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/lib/././libgssapi_krb5.so.2"
+      },
+      {
+        "library": "libzstd.so.1",
+        "path": "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/lib/././libzstd.so.1"
+      },
+      {
+        "library": "libpord.so",
+        "path": "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/lib/libpord.so"
+      },
+      {
+        "library": "libptesmumps.so.7.0",
+        "path": "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/lib/libptesmumps.so.7.0"
+      },
+      {
+        "library": "libiconv.so.2",
+        "path": "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/lib/././libiconv.so.2"
+      },
+      {
+        "library": "libicuuc.so.78",
+        "path": "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/lib/././libicuuc.so.78"
+      },
+      {
+        "library": "libkrb5.so.3",
+        "path": "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/lib/./././libkrb5.so.3"
+      },
+      {
+        "library": "libk5crypto.so.3",
+        "path": "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/lib/./././libk5crypto.so.3"
+      },
+      {
+        "library": "libcom_err.so.3",
+        "path": "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/lib/./././libcom_err.so.3"
+      },
+      {
+        "library": "libkrb5support.so.0",
+        "path": "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/lib/./././libkrb5support.so.0"
+      },
+      {
+        "library": "libkeyutils.so.1",
+        "path": "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/lib/./././libkeyutils.so.1"
+      },
+      {
+        "library": "libresolv.so.2",
+        "path": "/lib/x86_64-linux-gnu/libresolv.so.2"
+      },
+      {
+        "library": "libicudata.so.78",
+        "path": "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/lib/././libicudata.so.78"
+      }
+    ],
+    "cmake_cache": {
+      "path": "/workspace/scratch/5713e5315747/EONSim-gen09/build/fem-gen-09-release/CMakeCache.txt",
+      "bytes": 30842,
+      "sha256": "a9be4105b23a5f22633ee923d607d2277e8d662b381e9e5a76feaa41c966438a"
+    },
+    "selected_cache_values": {
+      "CMAKE_BUILD_TYPE": "Release",
+      "BUILD_TESTING": "ON",
+      "EONSIM_VERIFY_LOCKED_RUNTIME": "ON",
+      "BLA_VENDOR": "OpenBLAS"
+    }
+  },
+  "binary": {
+    "path": "/workspace/scratch/5713e5315747/EONSim-gen09/build/fem-gen-09-release/eonsim",
+    "bytes": 3538888,
+    "sha256": "406445d4108b081e005e7224d088e36a779b77d883c00e10883ce615df6dfb1c"
+  },
+  "binary_receipt": {
+    "path": "/workspace/scratch/5713e5315747/gen09-binary.json",
+    "bytes": 195,
+    "sha256": "a264ecbf0d65ec6e48ed23d2c5252e7335fc648b352e6a4576a17d440b647f04"
+  },
+  "build": {
+    "configure": {
+      "argv": [
+        "cmake",
+        "--preset",
+        "release",
+        "-B",
+        "build/fem-gen-09-release",
+        "-DCMAKE_PREFIX_PATH=/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7",
+        "-DBUILD_TESTING=ON",
+        "-DEONSIM_VERIFY_LOCKED_RUNTIME=ON",
+        "-DBLA_VENDOR=OpenBLAS"
+      ],
+      "cwd": "/workspace/scratch/5713e5315747/EONSim-gen09",
+      "source_environment": "/workspace/scratch/0d5888815205/eonsim-env.sh",
+      "returncode": 0,
+      "log": {
+        "path": "/workspace/scratch/5713e5315747/gen09-configure.log",
+        "bytes": 1501,
+        "sha256": "f481370556146abaa904efd5de11b2798a9198efff1e2b46fbf56bb2256aeefb"
+      }
+    },
+    "compile": {
+      "argv": [
+        "cmake",
+        "--build",
+        "build/fem-gen-09-release",
+        "--target",
+        "eonsim",
+        "verify_runtime",
+        "--parallel",
+        "4"
+      ],
+      "cwd": "/workspace/scratch/5713e5315747/EONSim-gen09",
+      "source_environment": "/workspace/scratch/0d5888815205/eonsim-env.sh",
+      "returncode": 0,
+      "log": {
+        "path": "/workspace/scratch/5713e5315747/gen09-build.log",
+        "bytes": 30348,
+        "sha256": "04fc7323f5b9cddf2ae1482376515cbd5fcc8c2e61aa7ca2e5df03379b898cb9"
+      }
+    },
+    "registration_reconfigure": {
+      "argv": [
+        "cmake",
+        "--preset",
+        "release",
+        "-B",
+        "build/fem-gen-09-release",
+        "-DCMAKE_PREFIX_PATH=/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7",
+        "-DBUILD_TESTING=ON",
+        "-DEONSIM_VERIFY_LOCKED_RUNTIME=ON",
+        "-DBLA_VENDOR=OpenBLAS"
+      ],
+      "cwd": "/workspace/scratch/5713e5315747/EONSim-gen09",
+      "source_environment": "/workspace/scratch/0d5888815205/eonsim-env.sh",
+      "returncode": 0,
+      "log": {
+        "path": "/workspace/scratch/5713e5315747/gen09-register.log",
+        "bytes": 461,
+        "sha256": "0880b6b2fecb26431faafb713fb0a708bc4472f52134fe6e98264d44a9c8bc0d"
+      }
+    },
+    "targets": [
+      "eonsim",
+      "verify_runtime"
+    ],
+    "parallel": 4,
+    "standalone_operator_not_a_cmake_target": true,
+    "warning_note": "The successful build log retains compiler array-bounds warnings in reduced_layout.cpp and a PETSc deprecated-API warning in pc_plan.cpp; no warning suppression or source change was introduced for this gate."
+  },
+  "validation_totals": {
+    "ctest_tests_executed": 3,
+    "ctest_passed": 3,
+    "python_unittests": 40,
+    "python_selection": 36,
+    "python_rational_reference": 4,
+    "new_registered_gates": 2,
+    "numerical_gate_cases": 12,
+    "numerical_gate_actual_commands": 26,
+    "numerical_gate_valid_commands": 24,
+    "restart_results": 139,
+    "restart_commands": 193,
+    "expected_rejections": 121,
+    "cross_version_representatives": 2,
+    "cross_version_commands": 22,
+    "bidirectional_cross_version_restores": 4,
+    "example_prepare_and_solver_commands": 2,
+    "example_postprocess_only_recovery_commands": 1,
+    "unexpected_production_process_failures": 0,
+    "retained_top_level_test_or_postprocess_failures": 2,
+    "note": "These categories are distinct. The 121 intentional nonzero rejection commands are expected successes. The two retained failures are a numerical fixture assertion and an example postprocessor assumption, after their solver commands returned zero. The earlier selection audit correction is an inspection finding, not an additional numerical run."
+  },
+  "ctest": {
+    "tests": 3,
+    "passed": 3,
+    "failures": 0,
+    "skipped": 0,
+    "names": [
+      "runtime_mpi",
+      "scalar_p2_verification",
+      "scalar_affine_diffusion"
+    ],
+    "invocation": {
+      "argv": [
+        "ctest",
+        "--test-dir",
+        "build/fem-gen-09-release",
+        "-R",
+        "^(runtime_mpi|scalar_p2_verification|scalar_affine_diffusion)$",
+        "--output-on-failure",
+        "--output-junit",
+        "/workspace/scratch/5713e5315747/gen09-regression.xml"
+      ],
+      "cwd": "/workspace/scratch/5713e5315747/EONSim-gen09",
+      "source_environment": "/workspace/scratch/0d5888815205/eonsim-env.sh",
+      "returncode": 0,
+      "log": {
+        "path": "/workspace/scratch/5713e5315747/gen09-regression.log",
+        "bytes": 651,
+        "sha256": "d55798e9a7561e05d25414d0ddd6252f7a792dd4b73f1ffdbca950fbc08e9179"
+      }
+    },
+    "selection_only": {
+      "argv": [
+        "ctest",
+        "--test-dir",
+        "build/fem-gen-09-release",
+        "-R",
+        "^(runtime_mpi|scalar_p2_verification|scalar_affine_diffusion)$",
+        "-N"
+      ],
+      "cwd": "/workspace/scratch/5713e5315747/EONSim-gen09",
+      "source_environment": "/workspace/scratch/0d5888815205/eonsim-env.sh",
+      "returncode": 0,
+      "log": {
+        "path": "/workspace/scratch/5713e5315747/gen09-regression-selection.log",
+        "bytes": 194,
+        "sha256": "f983cdc73f75949d97ec8eb7e04b9dde137425100bf2c850f92d6930dae15599"
+      },
+      "numerical_execution": false
+    },
+    "junit": {
+      "path": "/workspace/scratch/5713e5315747/gen09-regression.xml",
+      "bytes": 2487,
+      "sha256": "fe85158e01c293a1fed856e2715ace64457491f1b310fd6f3ae8fa0192a3f01e"
+    },
+    "full_ctest_log": {
+      "path": "/workspace/scratch/5713e5315747/EONSim-gen09/build/fem-gen-09-release/Testing/Temporary/LastTest.log",
+      "bytes": 121,
+      "sha256": "b508e583e6462d2bcdd8c0df9378c1b9dc31252d7a8024293c6aa6e10aa6fad0"
+    },
+    "cases": [
+      {
+        "name": "runtime_mpi",
+        "status": "run",
+        "seconds": 0.259907
+      },
+      {
+        "name": "scalar_p2_verification",
+        "status": "run",
+        "seconds": 3.72629
+      },
+      {
+        "name": "scalar_affine_diffusion",
+        "status": "run",
+        "seconds": 3.55041
+      }
+    ],
+    "registration_details": [
+      {
+        "name": "runtime_mpi",
+        "command": [
+          "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/bin/mpiexec",
+          "-n",
+          "2",
+          "/workspace/scratch/5713e5315747/EONSim-gen09/build/fem-gen-09-release/verify_runtime"
+        ]
+      },
+      {
+        "name": "scalar_p2_verification",
+        "command": [
+          "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/bin/python3.15",
+          "/workspace/scratch/5713e5315747/EONSim-gen09/tests/verify_scalar_p2.py",
+          "--executable",
+          "/workspace/scratch/5713e5315747/EONSim-gen09/build/fem-gen-09-release/eonsim",
+          "--mpiexec",
+          "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/bin/mpiexec",
+          "--work",
+          "/workspace/scratch/5713e5315747/EONSim-gen09/build/fem-gen-09-release/scalar-p2"
+        ]
+      },
+      {
+        "name": "scalar_affine_diffusion",
+        "command": [
+          "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/bin/python3.15",
+          "/workspace/scratch/5713e5315747/EONSim-gen09/tests/verify_scalar_affine_diffusion.py",
+          "--executable",
+          "/workspace/scratch/5713e5315747/EONSim-gen09/build/fem-gen-09-release/eonsim",
+          "--mpiexec",
+          "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/bin/mpiexec",
+          "--work",
+          "/workspace/scratch/5713e5315747/EONSim-gen09/build/fem-gen-09-release/scalar_affine_diffusion"
+        ]
+      }
+    ],
+    "nested_affine_diffusion_receipt": {
+      "path": "/workspace/scratch/5713e5315747/EONSim-gen09/build/fem-gen-09-release/scalar_affine_diffusion/evidence.json",
+      "bytes": 45917,
+      "sha256": "666d681afd14dd74dffe508da5707557f0573486d77c4045488cfec60bbc11f8"
+    },
+    "note": "Exactly these three local CTest tests ran. New GEN09 gates below were direct Python invocations and are not counted as additional CTest runs."
+  },
+  "python_unittests": [
+    {
+      "pattern": "test_ci_selection.py",
+      "tests": 36,
+      "passed": 36,
+      "failures": 0,
+      "names": [
+        "test_archive_is_read_without_extracting_paths (test_ci_selection.ReceiptTests.test_archive_is_read_without_extracting_paths)",
+        "test_cross_host_redirect_drops_token (test_ci_selection.ReceiptTests.test_cross_host_redirect_drops_token)",
+        "test_doc_only_receipt_does_not_claim_numerical_pass (test_ci_selection.ReceiptTests.test_doc_only_receipt_does_not_claim_numerical_pass)",
+        "test_finish_requires_release_only_and_exact_results (test_ci_selection.ReceiptTests.test_finish_requires_release_only_and_exact_results)",
+        "test_matching_receipt_is_reusable (test_ci_selection.ReceiptTests.test_matching_receipt_is_reusable)",
+        "test_missing_or_expired_artifacts_do_not_reuse (test_ci_selection.ReceiptTests.test_missing_or_expired_artifacts_do_not_reuse)",
+        "test_receipt_mismatch_or_incomplete_evidence_is_not_reusable (test_ci_selection.ReceiptTests.test_receipt_mismatch_or_incomplete_evidence_is_not_reusable)",
+        "test_reuse_preserves_original_provenance (test_ci_selection.ReceiptTests.test_reuse_preserves_original_provenance)",
+        "test_successful_run_and_receipt_identity_are_checked (test_ci_selection.ReceiptTests.test_successful_run_and_receipt_identity_are_checked)",
+        "test_affine_capacity_maps_point_values_and_identity_dependencies (test_ci_selection.SelectionTests.test_affine_capacity_maps_point_values_and_identity_dependencies)",
+        "test_affine_diffusion_covers_spd_points_mms_and_identity (test_ci_selection.SelectionTests.test_affine_diffusion_covers_spd_points_mms_and_identity)",
+        "test_affine_reaction_covers_point_values_identity_and_reference (test_ci_selection.SelectionTests.test_affine_reaction_covers_point_values_identity_and_reference)",
+        "test_affine_robin_covers_trace_values_identity_and_reference (test_ci_selection.SelectionTests.test_affine_robin_covers_trace_values_identity_and_reference)",
+        "test_changed_relevant_code_is_retested (test_ci_selection.SelectionTests.test_changed_relevant_code_is_retested)",
+        "test_ci_pipeline_uses_one_smoke_case_and_script_checks (test_ci_selection.SelectionTests.test_ci_pipeline_uses_one_smoke_case_and_script_checks)",
+        "test_cpp_and_python_test_files_select_all_registered_variants (test_ci_selection.SelectionTests.test_cpp_and_python_test_files_select_all_registered_variants)",
+        "test_declared_targets_and_ranks (test_ci_selection.SelectionTests.test_declared_targets_and_ranks)",
+        "test_docs_and_website_do_not_run_numerics (test_ci_selection.SelectionTests.test_docs_and_website_do_not_run_numerics)",
+        "test_docs_followup_reuses_prior_coverage (test_ci_selection.SelectionTests.test_docs_followup_reuses_prior_coverage)",
+        "test_exact_names_reject_empty_duplicate_and_unknown (test_ci_selection.SelectionTests.test_exact_names_reject_empty_duplicate_and_unknown)",
+        "test_existing_production_paths_have_mappings (test_ci_selection.SelectionTests.test_existing_production_paths_have_mappings)",
+        "test_extracted_modules_keep_their_original_coverage (test_ci_selection.SelectionTests.test_extracted_modules_keep_their_original_coverage)",
+        "test_inventory_drift_and_missing_selected_name (test_ci_selection.SelectionTests.test_inventory_drift_and_missing_selected_name)",
+        "test_manual_all_and_explicit_cli_only_plan_requested_names (test_ci_selection.SelectionTests.test_manual_all_and_explicit_cli_only_plan_requested_names)",
+        "test_new_coverage_and_reverted_paths (test_ci_selection.SelectionTests.test_new_coverage_and_reverted_paths)",
+        "test_no_receipt_selects_pr_subset_not_all (test_ci_selection.SelectionTests.test_no_receipt_selects_pr_subset_not_all)",
+        "test_pr_cannot_request_manual_full_suite (test_ci_selection.SelectionTests.test_pr_cannot_request_manual_full_suite)",
+        "test_reaction_covers_matrix_nullspace_and_restart_contracts (test_ci_selection.SelectionTests.test_reaction_covers_matrix_nullspace_and_restart_contracts)",
+        "test_regional_capacity_covers_numeric_and_identity_contracts (test_ci_selection.SelectionTests.test_regional_capacity_covers_numeric_and_identity_contracts)",
+        "test_rename_classifies_deleted_and_added_paths (test_ci_selection.SelectionTests.test_rename_classifies_deleted_and_added_paths)",
+        "test_scalar_assembly_maps_both_drivers_and_failure_fixture (test_ci_selection.SelectionTests.test_scalar_assembly_maps_both_drivers_and_failure_fixture)",
+        "test_scalar_does_not_run_unrelated_fsi (test_ci_selection.SelectionTests.test_scalar_does_not_run_unrelated_fsi)",
+        "test_script_relocations_keep_checks_and_add_entrypoint_regressions (test_ci_selection.SelectionTests.test_script_relocations_keep_checks_and_add_entrypoint_regressions)",
+        "test_shared_fluid_kernel_includes_coupled_users (test_ci_selection.SelectionTests.test_shared_fluid_kernel_includes_coupled_users)",
+        "test_shared_scalar_modules_cover_both_space_drivers (test_ci_selection.SelectionTests.test_shared_scalar_modules_cover_both_space_drivers)",
+        "test_unknown_never_falls_back_to_all (test_ci_selection.SelectionTests.test_unknown_never_falls_back_to_all)"
+      ],
+      "execution": {
+        "argv": [
+          "python",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests",
+          "-p",
+          "test_ci_selection.py",
+          "-v"
+        ],
+        "cwd": "/workspace/scratch/5713e5315747/EONSim-gen09",
+        "source_environment": "/workspace/scratch/0d5888815205/eonsim-env.sh",
+        "returncode": 0,
+        "log": {
+          "path": "/workspace/scratch/5713e5315747/gen09-selection-tests.log",
+          "bytes": 5212,
+          "sha256": "f78227d461bc271d964e7f8113de76998039ff1f9cbb060b47d492c1b4aa0d67"
+        }
+      }
+    },
+    {
+      "pattern": "test_scalar_affine_robin_reference.py",
+      "tests": 4,
+      "passed": 4,
+      "failures": 0,
+      "names": [
+        "test_affine_explicit_source_and_robin_data (test_scalar_affine_robin_reference.AffineRobinReferenceTests.test_affine_explicit_source_and_robin_data)",
+        "test_p1_edge_matrix_load_and_reversal (test_scalar_affine_robin_reference.AffineRobinReferenceTests.test_p1_edge_matrix_load_and_reversal)",
+        "test_p2_edge_matrix_load_and_reversal (test_scalar_affine_robin_reference.AffineRobinReferenceTests.test_p2_edge_matrix_load_and_reversal)",
+        "test_quadratic_mms_robin_load (test_scalar_affine_robin_reference.AffineRobinReferenceTests.test_quadratic_mms_robin_load)"
+      ],
+      "execution": {
+        "argv": [
+          "python",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests",
+          "-p",
+          "test_scalar_affine_robin_reference.py",
+          "-v"
+        ],
+        "cwd": "/workspace/scratch/5713e5315747/EONSim-gen09",
+        "source_environment": "/workspace/scratch/0d5888815205/eonsim-env.sh",
+        "returncode": 0,
+        "log": {
+          "path": "/workspace/scratch/5713e5315747/gen09-affine-robin-reference.log",
+          "bytes": 676,
+          "sha256": "ca673a1c7c81edb4e66eb55a18bafde69a1f2d1d8e1a9216d80c758c49cf0cba"
+        }
+      }
+    }
+  ],
+  "incremental_selection": {
+    "coverage": {
+      "baseline": "0986f25b1f36e8d3ddc1463c742cd972812a1af1",
+      "baseline_paths_inspected": 2785,
+      "baseline_classifiable_paths_checked": 2781,
+      "preexisting_unmapped_paths": [
+        "docs/research/fem_g0a/check_artifacts.py",
+        "docs/research/fem_g0a/reference_model.py",
+        "docs/research/fem_g0a/test_reference_model.py",
+        "docs/research/reproductions/petsc319-preonly.cpp"
+      ],
+      "old_rules_unchanged": 166,
+      "old_catalog_entries_unchanged": 150,
+      "new_catalog_entries": [
+        "scalar_affine_robin",
+        "scalar_affine_robin_restart"
+      ],
+      "no_baseline_ctest_or_python_selection_removed": true,
+      "audit_note": "Initial audit assumed every historical tracked path was classified and stopped at docs/research/fem_g0a/check_artifacts.py. Corrected audit preserves and reports preexisting unmapped paths; production policy unchanged."
+    },
+    "coverage_receipt": {
+      "path": "/workspace/scratch/5713e5315747/gen09-selection-coverage.json",
+      "bytes": 845,
+      "sha256": "13fff86e6f06eb3a77946a05d65929f9c224307edc53bfa1b4f619b502bfee8d"
+    },
+    "inventory_and_plan": {
+      "ctest_inventory_catalog_equal": 152,
+      "new_gates": [
+        "scalar_affine_robin",
+        "scalar_affine_robin_restart"
+      ],
+      "selected_count_static_only": 102,
+      "python_patterns_static_only": [
+        "tests/test_ci_selection.py",
+        "tests/test_cloud_evidence.py",
+        "tests/test_lame_wall.py",
+        "tests/test_rigid_tube.py",
+        "tests/test_scalar_affine_robin_reference.py",
+        "tests/test_womersley.py"
+      ],
+      "status": "selection/inventory inspection only, not a numerical run"
+    },
+    "inventory_and_plan_receipt": {
+      "path": "/workspace/scratch/5713e5315747/gen09-selection-inventory.json",
+      "bytes": 489,
+      "sha256": "bcf1da910079537362ae63730463add6b703490bc2004a81d3acc3b98e019098"
+    },
+    "ctest_inventory": {
+      "path": "/workspace/scratch/5713e5315747/gen09-ctest-inventory.json",
+      "bytes": 216199,
+      "sha256": "8472a56402ca6936b6d1d2bbe5eb032a741c81228fadbdf1213d34ce0fe3357e"
+    },
+    "static_subset_count_is_not_executed_coverage": true
+  },
+  "standalone_cpp_checks": [
+    {
+      "check": "compile",
+      "argv": [
+        "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/bin/g++",
+        "-std=c++17",
+        "-O3",
+        "-DNDEBUG",
+        "-Iinclude",
+        "tests/verify_scalar_operators.cpp",
+        "src/physics/scalar_operators.cpp",
+        "src/fem/scalar_element.cpp",
+        "-o",
+        "/workspace/scratch/5713e5315747/gen09-local-operators/verify_scalar_operators"
+      ],
+      "cwd": "/workspace/scratch/5713e5315747/EONSim-gen09",
+      "started_utc": "2026-12-07T07:25:41.671548+00:00",
+      "elapsed_seconds": 3.964324452001165,
+      "returncode": 0,
+      "status": "passed",
+      "log": "/workspace/scratch/5713e5315747/gen09-local-operators/compile.log",
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "execution": "Fresh focused check; no MPI; no CTest invocation",
+      "receipt": {
+        "path": "/workspace/scratch/5713e5315747/gen09-local-operators/compile.json",
+        "bytes": 821,
+        "sha256": "917589ee004e109e0e571868df3de3653b30512c33254efbfd24b69a566c5efe"
+      },
+      "log_record": {
+        "path": "/workspace/scratch/5713e5315747/gen09-local-operators/compile.log",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "counted_as_ctest": false
+    },
+    {
+      "check": "operators",
+      "argv": [
+        "/workspace/scratch/5713e5315747/gen09-local-operators/verify_scalar_operators"
+      ],
+      "cwd": "/workspace/scratch/5713e5315747/EONSim-gen09",
+      "started_utc": "2026-12-07T07:25:49.677246+00:00",
+      "elapsed_seconds": 0.003131638000922976,
+      "returncode": 0,
+      "status": "passed",
+      "log": "/workspace/scratch/5713e5315747/gen09-local-operators/operators.log",
+      "log_sha256": "7a5df584635b97b5ea30dd9b2a45cdf95abeb8cc80f8d0730f9cdd6e344c89b9",
+      "execution": "Fresh focused check; no MPI; no CTest invocation",
+      "binary_sha256": "279c761e811c811ebd438a5b94694fed5daa03f7b6e22ad454a7411cbd413ec3",
+      "receipt": {
+        "path": "/workspace/scratch/5713e5315747/gen09-local-operators/operators.json",
+        "bytes": 788,
+        "sha256": "24cefe8ef18428f50268dec6705ef653bac5af013c22cbaca8a0c36d4d23acb0"
+      },
+      "log_record": {
+        "path": "/workspace/scratch/5713e5315747/gen09-local-operators/operators.log",
+        "bytes": 131,
+        "sha256": "7a5df584635b97b5ea30dd9b2a45cdf95abeb8cc80f8d0730f9cdd6e344c89b9"
+      },
+      "counted_as_ctest": false
+    },
+    {
+      "check": "config_syntax",
+      "argv": [
+        "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/bin/g++",
+        "-std=c++17",
+        "-fsyntax-only",
+        "-Iinclude",
+        "-I/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/include",
+        "src/core/config.cpp"
+      ],
+      "cwd": "/workspace/scratch/5713e5315747/EONSim-gen09",
+      "started_utc": "2026-12-07T07:25:41.677112+00:00",
+      "elapsed_seconds": 1.4611823160012136,
+      "returncode": 0,
+      "status": "passed",
+      "log": "/workspace/scratch/5713e5315747/gen09-local-operators/config_syntax.log",
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "execution": "Fresh focused check; no MPI; no CTest invocation",
+      "receipt": {
+        "path": "/workspace/scratch/5713e5315747/gen09-local-operators/config_syntax.json",
+        "bytes": 719,
+        "sha256": "9b3e4b465f63b559b3f58a66e7dfb7dc11eb282fb7a9f7a2aa55cdc8e9bd1356"
+      },
+      "log_record": {
+        "path": "/workspace/scratch/5713e5315747/gen09-local-operators/config_syntax.log",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "counted_as_ctest": false
+    }
+  ],
+  "numerical_gate": {
+    "status": "passed_coverage_from_two_actual_invocations",
+    "counted_as_ctest": false,
+    "successful_cases": 12,
+    "valid_coverage_commands": 24,
+    "actual_commands": 26,
+    "returncodes": {
+      "0": 26
+    },
+    "logical_gate_count": 1,
+    "top_level_invocations": 2,
+    "original_full_invocation_returncode": 1,
+    "support_only_returncode": 0,
+    "single_complete_green_local_invocation": false,
+    "first_invocation": {
+      "receipt": {
+        "path": "/workspace/scratch/5713e5315747/EONSim-gen09/build/fem-gen-09-release/scalar_affine_robin/evidence.json",
+        "bytes": 49058,
+        "sha256": "324d2c26067df7f3ff23ee0a416ab40f2711de6a47065ab51a184248b8d5f5e2"
+      },
+      "log": {
+        "path": "/workspace/scratch/5713e5315747/gen09-affine-robin.log",
+        "bytes": 1033,
+        "sha256": "0fd7a11f0d5618ce40b2b921f6ab3d67c18e2a1f6c12a066d029024fae3876a2"
+      },
+      "status": "failed",
+      "error": "Robin must belong to exactly one active rank",
+      "retained_successful_cases": 10,
+      "valid_commands": 20,
+      "excluded_fixture_commands": 2,
+      "excluded_case": "single-rank-robin-p1",
+      "excluded_commands_returncodes": [
+        0,
+        0
+      ]
+    },
+    "targeted_retry": {
+      "receipt": {
+        "path": "/workspace/scratch/5713e5315747/EONSim-gen09/build/fem-gen-09-release/scalar_affine_robin_support_retry/evidence.json",
+        "bytes": 6645,
+        "sha256": "cccb867067cc91f03edf6caabb1c21f2275176a7e67c278926556815387a2560"
+      },
+      "log": {
+        "path": "/workspace/scratch/5713e5315747/gen09-affine-robin-support-retry.log",
+        "bytes": 181,
+        "sha256": "015bb6bfc9ae94eb05fe2f0cb6a7f7d67ee11b24f19fbdf26b80a4f7bb70e219"
+      },
+      "script": {
+        "path": "/workspace/scratch/5713e5315747/gen09-affine-robin-support-retry.py",
+        "bytes": 1685,
+        "sha256": "0ed064ac2012ce9f9d12cd96148ef29297be61f227c08722009c9f69ed1daf6d"
+      },
+      "successful_cases": 2,
+      "commands": 4,
+      "source_sha256": "6d5dd9b4efc38978a4fca11d9aea3df3c89ef95b75f261823bef4547f1c72f67",
+      "scope": "Only the two unfinished singleton fixtures. The first ten scenarios remain bound to the original run.",
+      "fixture_correction": "The n=1 two-triangle mesh placed both cells on rank 1. Use n=2 eight triangles and tag exactly one left-upper exterior edge as Robin; both active partitions and a unique edge owner are asserted from output."
+    },
+    "summary": {
+      "path": "/workspace/scratch/5713e5315747/gen09-numerical-summary.json",
+      "bytes": 9625,
+      "sha256": "776d0c4c4e86603f9ed6cbe8132c2610f83bb9632b3d472a61b9e178d3a6dc76"
+    },
+    "command_log_hashes": {
+      "path": "/workspace/scratch/5713e5315747/gen09-numerical-command-log-hashes.json",
+      "bytes": 7850,
+      "sha256": "58b1a3f227a913a17113db1a493270ecf751cc64ea7fdae6c16cb5890aa9ba9a"
+    },
+    "top_level_commands": [
+      {
+        "scope": "initial full numerical invocation, retained fixture assertion failure",
+        "cwd": "/workspace/scratch/5713e5315747/EONSim-gen09",
+        "environment_source": "/workspace/scratch/0d5888815205/eonsim-env.sh",
+        "argv": [
+          "python",
+          "tests/verify_scalar_affine_robin.py",
+          "--executable",
+          "/workspace/scratch/5713e5315747/EONSim-gen09/build/fem-gen-09-release/eonsim",
+          "--mpiexec",
+          "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/bin/mpiexec",
+          "--work",
+          "build/fem-gen-09-release/scalar_affine_robin"
+        ],
+        "returncode": 1,
+        "log": "/workspace/scratch/5713e5315747/gen09-affine-robin.log"
+      },
+      {
+        "scope": "only two corrected singleton scenarios",
+        "cwd": "/workspace/scratch/5713e5315747/EONSim-gen09",
+        "environment_source": "/workspace/scratch/0d5888815205/eonsim-env.sh",
+        "argv": [
+          "python",
+          "/workspace/scratch/5713e5315747/gen09-affine-robin-support-retry.py"
+        ],
+        "returncode": 0,
+        "log": "/workspace/scratch/5713e5315747/gen09-affine-robin-support-retry.log"
+      }
+    ],
+    "field_comparisons": {
+      "all_primary": {
+        "comparisons": 40,
+        "scalar_pairs": 724,
+        "max_abs": 3.2473357336471054e-11
+      },
+      "transient": {
+        "comparisons": 32,
+        "scalar_pairs": 588,
+        "max_abs": 3.2473357336471054e-11
+      },
+      "steady_exact": {
+        "comparisons": 4,
+        "scalar_pairs": 68,
+        "max_abs": 2.6763480320823874e-11
+      },
+      "steady_dense": {
+        "comparisons": 4,
+        "scalar_pairs": 68,
+        "max_abs": 2.6767921212922374e-11
+      },
+      "peer_comparisons": {
+        "comparisons": 12,
+        "scalar_pairs": 208,
+        "max_abs": 2.0961010704922955e-13
+      }
+    },
+    "diagnostics": {
+      "total_values": 144,
+      "transient_values": 132,
+      "steady_values": 12,
+      "max_abs": 1.6009416015094757e-12
+    },
+    "transient_robin_exchange": {
+      "values": 32,
+      "max_abs": 3.8898662069186685e-11
+    },
+    "source_change_scope": "Only singleton mesh construction changed (n1 could leave rank0 empty; n2 eight triangles and one tagged exterior edge). No volume/edge integration, time equations, tolerances or first ten inputs changed.",
+    "result_names": [
+      "p1-explicit-be-mpi1",
+      "p1-explicit-be-mpi2",
+      "q1-mms-alpha",
+      "q1-explicit-alpha",
+      "p2-mms-bdf2",
+      "p2-explicit-bdf2",
+      "p2-quadratic-mms-bdf2",
+      "q1-natural-alpha",
+      "mixed-affine-patch",
+      "translated-p2-boundary-support",
+      "single-rank-robin-p1",
+      "single-rank-robin-p2"
+    ],
+    "per_case": [
+      {
+        "case": "p1-explicit-be-mpi1",
+        "ranks": 1,
+        "scheme": "be",
+        "field_comparisons": {
+          "comparisons": 4,
+          "scalar_pairs": 36,
+          "max_abs": 2.6645352591003757e-15
+        },
+        "minimum_boundary_coefficient": 1.25
+      },
+      {
+        "case": "p1-explicit-be-mpi2",
+        "ranks": 2,
+        "scheme": "be",
+        "field_comparisons": {
+          "comparisons": 4,
+          "scalar_pairs": 36,
+          "max_abs": 1.7763568394002505e-15
+        },
+        "minimum_boundary_coefficient": 1.25
+      },
+      {
+        "case": "q1-mms-alpha",
+        "ranks": 2,
+        "scheme": "generalized_alpha",
+        "field_comparisons": {
+          "comparisons": 4,
+          "scalar_pairs": 72,
+          "max_abs": 2.4868995751603507e-13
+        },
+        "minimum_boundary_coefficient": 1.25
+      },
+      {
+        "case": "q1-explicit-alpha",
+        "ranks": 2,
+        "scheme": "generalized_alpha",
+        "field_comparisons": {
+          "comparisons": 4,
+          "scalar_pairs": 72,
+          "max_abs": 2.375877272697835e-13
+        },
+        "minimum_boundary_coefficient": 1.25
+      },
+      {
+        "case": "p2-mms-bdf2",
+        "ranks": 2,
+        "scheme": "bdf2",
+        "field_comparisons": {
+          "comparisons": 4,
+          "scalar_pairs": 100,
+          "max_abs": 3.2473357336471054e-11
+        },
+        "minimum_boundary_coefficient": 1.25
+      },
+      {
+        "case": "p2-explicit-bdf2",
+        "ranks": 2,
+        "scheme": "bdf2",
+        "field_comparisons": {
+          "comparisons": 4,
+          "scalar_pairs": 100,
+          "max_abs": 3.2472913247261204e-11
+        },
+        "minimum_boundary_coefficient": 1.25
+      },
+      {
+        "case": "p2-quadratic-mms-bdf2",
+        "ranks": 2,
+        "scheme": "bdf2",
+        "field_comparisons": {
+          "comparisons": 4,
+          "scalar_pairs": 100,
+          "max_abs": 3.0966340602844866e-11
+        },
+        "minimum_boundary_coefficient": 1.25
+      },
+      {
+        "case": "q1-natural-alpha",
+        "ranks": 2,
+        "scheme": "generalized_alpha",
+        "field_comparisons": {
+          "comparisons": 4,
+          "scalar_pairs": 72,
+          "max_abs": 1.0014211682118912e-13
+        },
+        "minimum_boundary_coefficient": 2.5
+      },
+      {
+        "case": "mixed-affine-patch",
+        "ranks": 2,
+        "scheme": null,
+        "field_comparisons": {
+          "comparisons": 2,
+          "scalar_pairs": 18,
+          "max_abs": 1.3322676295501878e-15
+        },
+        "minimum_boundary_coefficient": 1.25
+      },
+      {
+        "case": "translated-p2-boundary-support",
+        "ranks": 2,
+        "scheme": null,
+        "field_comparisons": {
+          "comparisons": 2,
+          "scalar_pairs": 50,
+          "max_abs": 2.6767921212922374e-11
+        },
+        "minimum_boundary_coefficient": 0.5
+      },
+      {
+        "case": "single-rank-robin-p1",
+        "ranks": 2,
+        "scheme": null,
+        "field_comparisons": {
+          "comparisons": 2,
+          "scalar_pairs": 18,
+          "max_abs": 4.6629367034256575e-15
+        },
+        "minimum_boundary_coefficient": 0.25
+      },
+      {
+        "case": "single-rank-robin-p2",
+        "ranks": 2,
+        "scheme": null,
+        "field_comparisons": {
+          "comparisons": 2,
+          "scalar_pairs": 50,
+          "max_abs": 1.1257661469699087e-13
+        },
+        "minimum_boundary_coefficient": 0.25
+      }
+    ],
+    "all_natural_balance": [
+      {
+        "time": 0.03,
+        "evaluation_time": 0.03,
+        "robin_exchange": 3.0337992032648233,
+        "natural_load": 3.032642292339088,
+        "reference_exchange": 3.033799203264822,
+        "absolute_error": 1.3322676295501878e-15,
+        "capacity_rate": -1.9422582741920513,
+        "reaction_sink": 0.4854330629435597,
+        "source_integral": -1.455668300322763,
+        "weak_exchange_balance": 6.661338147750939e-15,
+        "reconstructed_gradient_balance": -0.0007584532470696903
+      },
+      {
+        "time": 0.08,
+        "evaluation_time": 0.06333333333333332,
+        "robin_exchange": 2.9350689393028926,
+        "natural_load": 2.9332204521530247,
+        "reference_exchange": 2.93506893930289,
+        "absolute_error": 2.6645352591003757e-15,
+        "capacity_rate": -1.8794605331157748,
+        "reaction_sink": 0.46966622893246773,
+        "source_integral": -1.407945817033452,
+        "weak_exchange_balance": 1.2878587085651816e-14,
+        "reconstructed_gradient_balance": -0.00107646665313188
+      },
+      {
+        "time": 0.1,
+        "evaluation_time": 0.09333333333333334,
+        "robin_exchange": 2.8475611845090105,
+        "natural_load": 2.846530686705038,
+        "reference_exchange": 2.847561184509008,
+        "absolute_error": 2.6645352591003757e-15,
+        "capacity_rate": -1.8230419933770463,
+        "reaction_sink": 0.45567676595464934,
+        "source_integral": -1.3663347296184203,
+        "weak_exchange_balance": -4.440892098500626e-15,
+        "reconstructed_gradient_balance": -0.00026192209816700007
+      },
+      {
+        "time": 0.14,
+        "evaluation_time": 0.12666666666666668,
+        "robin_exchange": 2.754580780122042,
+        "natural_load": 2.7532103106972134,
+        "reference_exchange": 2.75458078012204,
+        "absolute_error": 1.7763568394002505e-15,
+        "capacity_rate": -1.7637096829587968,
+        "reaction_sink": 0.44079826439930303,
+        "source_integral": -1.321540949134663,
+        "weak_exchange_balance": -2.220446049250313e-15,
+        "reconstructed_gradient_balance": -0.0007460999365329068
+      }
+    ],
+    "singleton_cases": [
+      {
+        "case": "single-rank-robin-p1",
+        "ranks": 2,
+        "cell_types": [
+          5
+        ],
+        "physical_offset": [
+          0.0,
+          0.0
+        ],
+        "comparison": {
+          "max_abs": 1.3322676295501878e-15,
+          "scalar_pairs": 9,
+          "tolerance": 2e-09
+        },
+        "dense_comparison": {
+          "max_abs": 4.6629367034256575e-15,
+          "scalar_pairs": 9,
+          "tolerance": 2e-09
+        },
+        "independent_norms": {
+          "l2_error": 1.1463659903445808e-15,
+          "h1_error": 4.440892098500626e-16,
+          "area": 1.0000000000000002,
+          "integral": 1.0000000000000016
+        },
+        "diagnostics": {
+          "integral": 4.440892098500626e-16,
+          "stage_rate_integral": 0.0,
+          "stage_source_integral": 0.0,
+          "stage_boundary_flux": 1.1934897514720433e-15,
+          "stage_flux_balance": 1.1934897514720433e-15
+        },
+        "boundary_exchange": {
+          "robin_exchange": 0.25000000000000033,
+          "natural_load": 0.25000000000000006
+        },
+        "expected_exchange": 0.25,
+        "outward_gradient_flux": 8.881784197001252e-16,
+        "support": {
+          "minimum_boundary_coefficient": 0.25,
+          "edges_by_rank": [
+            {
+              "cells": 4,
+              "robin_edges": 0
+            },
+            {
+              "cells": 4,
+              "robin_edges": 1
+            }
+          ],
+          "weak_exchange_balance": 2.7755575615628914e-16,
+          "only_robin_rank": 1
+        }
+      },
+      {
+        "case": "single-rank-robin-p2",
+        "ranks": 2,
+        "cell_types": [
+          22
+        ],
+        "physical_offset": [
+          0.0,
+          0.0
+        ],
+        "comparison": {
+          "max_abs": 1.1257661469699087e-13,
+          "scalar_pairs": 25,
+          "tolerance": 2e-08
+        },
+        "dense_comparison": {
+          "max_abs": 9.114931032172535e-14,
+          "scalar_pairs": 25,
+          "tolerance": 2e-08
+        },
+        "independent_norms": {
+          "l2_error": 1.0977117797903908e-13,
+          "h1_error": 1.1766658994436556e-14,
+          "area": 1.0000000000000002,
+          "integral": 0.9999999999998909
+        },
+        "diagnostics": {
+          "integral": 4.440892098500626e-16
+        },
+        "boundary_exchange": {
+          "robin_exchange": 0.24999999999997488,
+          "natural_load": 0.25000000000000006
+        },
+        "expected_exchange": 0.25,
+        "outward_gradient_flux": 3.4003965143158684e-14,
+        "support": {
+          "minimum_boundary_coefficient": 0.25,
+          "edges_by_rank": [
+            {
+              "cells": 4,
+              "robin_edges": 0
+            },
+            {
+              "cells": 4,
+              "robin_edges": 1
+            }
+          ],
+          "weak_exchange_balance": -2.5174307083375425e-14,
+          "only_robin_rank": 1
+        }
+      }
+    ],
+    "translated_case": {
+      "case": "translated-p2-boundary-support",
+      "ranks": 2,
+      "cell_types": [
+        22
+      ],
+      "physical_offset": [
+        2.0,
+        1.0
+      ],
+      "comparison": {
+        "max_abs": 2.6763480320823874e-11,
+        "scalar_pairs": 25,
+        "tolerance": 2e-08
+      },
+      "dense_comparison": {
+        "max_abs": 2.6767921212922374e-11,
+        "scalar_pairs": 25,
+        "tolerance": 2e-08
+      },
+      "independent_norms": {
+        "l2_error": 8.070756717334201e-12,
+        "h1_error": 8.735456706859281e-11,
+        "area": 1.0000000000000002,
+        "integral": 6.500000000000473
+      },
+      "diagnostics": {
+        "integral": 6.217248937900877e-15
+      },
+      "boundary_exchange": {
+        "robin_exchange": 5.333333333335583,
+        "natural_load": 10.333333333333336
+      },
+      "expected_exchange": 5.333333333333333,
+      "outward_gradient_flux": 1.0112372050841145e-10,
+      "support": {
+        "minimum_boundary_coefficient": 0.5,
+        "nonpositive_intercept": -3.0,
+        "non_robin_corner": [
+          2.0,
+          1.0
+        ],
+        "non_robin_corner_value": -0.5
+      }
+    },
+    "center_matrix_sensitivity": {
+      "p1-explicit-be-mpi1": 0.04391664110162985,
+      "p1-explicit-be-mpi2": 0.04391664110162985,
+      "q1-mms-alpha": 1.1422429943596768,
+      "q1-explicit-alpha": 1.1422429943596475,
+      "p2-mms-bdf2": 0.07343257819227089,
+      "p2-explicit-bdf2": 0.07343257819227089,
+      "p2-quadratic-mms-bdf2": 0.12630739069363006,
+      "q1-natural-alpha": 0.24347070466495713
+    },
+    "note": "The first invocation failed its two-active-rank fixture assertion after ten successful scenarios. Only the two unfinished singleton scenarios were run after correction. All actual commands and the failed top-level invocation remain recorded; this is composed local coverage, not one clean full numerical-gate run."
+  },
+  "restart_gate": {
+    "status": "passed",
+    "direct_execution": true,
+    "counted_as_ctest": false,
+    "results": 139,
+    "commands": 193,
+    "returncodes": {
+      "0": 72,
+      "1": 121
+    },
+    "command_statuses": {
+      "passed": 193
+    },
+    "cwd": "/workspace/scratch/5713e5315747/EONSim-gen09",
+    "source_environment": "/workspace/scratch/0d5888815205/eonsim-env.sh",
+    "argv": [
+      "python",
+      "-B",
+      "tests/verify_scalar_affine_robin_restart.py",
+      "--executable",
+      "/workspace/scratch/5713e5315747/EONSim-gen09/build/fem-gen-09-release/eonsim",
+      "--mpiexec",
+      "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/bin/mpiexec",
+      "--work",
+      "build/fem-gen-09-release/scalar_affine_robin_restart"
+    ],
+    "top_level_returncode": 0,
+    "top_level_log": {
+      "path": "/workspace/scratch/5713e5315747/gen09-affine-robin-restart.log",
+      "bytes": 213,
+      "sha256": "d7b4a6118391e9fc11109f67781ffdf51566b3bd75ce6c0f6ed8cbfc0380fcbd"
+    },
+    "receipt": {
+      "path": "/workspace/scratch/5713e5315747/EONSim-gen09/build/fem-gen-09-release/scalar_affine_robin_restart/evidence.json",
+      "bytes": 256040,
+      "sha256": "b3840394c45ab9e26baf3d26cf25a897ac1afd60d4d9e6f1c62af6a65f1c2f51"
+    },
+    "unexpected_failed_attempts": [],
+    "reruns": 0,
+    "new_affine_robin_domain": {
+      "cases": 2,
+      "restore_count": 4,
+      "restored_fields": {
+        "comparisons": 8,
+        "scalar_pairs": 172,
+        "max_abs": 0.0
+      },
+      "restored_history": {
+        "comparisons": 4,
+        "scalar_pairs": 92,
+        "max_abs": 0.0
+      },
+      "partial_fields": {
+        "comparisons": 4,
+        "scalar_pairs": 86,
+        "max_abs": 0.0
+      },
+      "partial_history": {
+        "comparisons": 2,
+        "scalar_pairs": 46,
+        "max_abs": 0.0
+      },
+      "all_source_checkpoint_output_partition_unchanged": true,
+      "per_case": [
+        {
+          "case": "q1-alpha",
+          "scheme": "generalized_alpha",
+          "legacy_domain": null,
+          "restore_count": 2,
+          "restored_fields": {
+            "comparisons": 4,
+            "scalar_pairs": 72,
+            "max_abs": 0.0
+          },
+          "restored_history": {
+            "comparisons": 2,
+            "scalar_pairs": 52,
+            "max_abs": 0.0
+          }
+        },
+        {
+          "case": "p2-bdf2",
+          "scheme": "bdf2",
+          "legacy_domain": null,
+          "restore_count": 2,
+          "restored_fields": {
+            "comparisons": 4,
+            "scalar_pairs": 100,
+            "max_abs": 0.0
+          },
+          "restored_history": {
+            "comparisons": 2,
+            "scalar_pairs": 40,
+            "max_abs": 0.0
+          }
+        }
+      ]
+    },
+    "zero_gradient_historical_domains": {
+      "cases": 14,
+      "restore_count": 14,
+      "restored_fields": {
+        "comparisons": 28,
+        "scalar_pairs": 602,
+        "max_abs": 0.0
+      },
+      "restored_history": {
+        "comparisons": 14,
+        "scalar_pairs": 316,
+        "max_abs": 0.0
+      },
+      "partial_fields": {
+        "comparisons": 28,
+        "scalar_pairs": 602,
+        "max_abs": 0.0
+      },
+      "partial_history": {
+        "comparisons": 14,
+        "scalar_pairs": 316,
+        "max_abs": 0.0
+      },
+      "all_source_checkpoint_output_partition_unchanged": true,
+      "per_case": [
+        {
+          "case": "legacy-quad_q1-uniform",
+          "scheme": "generalized_alpha",
+          "legacy_domain": "uniform",
+          "restore_count": 1,
+          "restored_fields": {
+            "comparisons": 2,
+            "scalar_pairs": 36,
+            "max_abs": 0.0
+          },
+          "restored_history": {
+            "comparisons": 1,
+            "scalar_pairs": 24,
+            "max_abs": 0.0
+          }
+        },
+        {
+          "case": "legacy-quad_q1-material",
+          "scheme": "generalized_alpha",
+          "legacy_domain": "material",
+          "restore_count": 1,
+          "restored_fields": {
+            "comparisons": 2,
+            "scalar_pairs": 36,
+            "max_abs": 0.0
+          },
+          "restored_history": {
+            "comparisons": 1,
+            "scalar_pairs": 24,
+            "max_abs": 0.0
+          }
+        },
+        {
+          "case": "legacy-quad_q1-capacity",
+          "scheme": "generalized_alpha",
+          "legacy_domain": "capacity",
+          "restore_count": 1,
+          "restored_fields": {
+            "comparisons": 2,
+            "scalar_pairs": 36,
+            "max_abs": 0.0
+          },
+          "restored_history": {
+            "comparisons": 1,
+            "scalar_pairs": 24,
+            "max_abs": 0.0
+          }
+        },
+        {
+          "case": "legacy-quad_q1-reaction",
+          "scheme": "generalized_alpha",
+          "legacy_domain": "reaction",
+          "restore_count": 1,
+          "restored_fields": {
+            "comparisons": 2,
+            "scalar_pairs": 36,
+            "max_abs": 0.0
+          },
+          "restored_history": {
+            "comparisons": 1,
+            "scalar_pairs": 26,
+            "max_abs": 0.0
+          }
+        },
+        {
+          "case": "legacy-quad_q1-affine-capacity",
+          "scheme": "generalized_alpha",
+          "legacy_domain": "affine-capacity",
+          "restore_count": 1,
+          "restored_fields": {
+            "comparisons": 2,
+            "scalar_pairs": 36,
+            "max_abs": 0.0
+          },
+          "restored_history": {
+            "comparisons": 1,
+            "scalar_pairs": 26,
+            "max_abs": 0.0
+          }
+        },
+        {
+          "case": "legacy-quad_q1-affine-reaction",
+          "scheme": "generalized_alpha",
+          "legacy_domain": "affine-reaction",
+          "restore_count": 1,
+          "restored_fields": {
+            "comparisons": 2,
+            "scalar_pairs": 36,
+            "max_abs": 0.0
+          },
+          "restored_history": {
+            "comparisons": 1,
+            "scalar_pairs": 26,
+            "max_abs": 0.0
+          }
+        },
+        {
+          "case": "legacy-quad_q1-affine-diffusion",
+          "scheme": "generalized_alpha",
+          "legacy_domain": "affine-diffusion",
+          "restore_count": 1,
+          "restored_fields": {
+            "comparisons": 2,
+            "scalar_pairs": 36,
+            "max_abs": 0.0
+          },
+          "restored_history": {
+            "comparisons": 1,
+            "scalar_pairs": 26,
+            "max_abs": 0.0
+          }
+        },
+        {
+          "case": "legacy-tri_p2-uniform",
+          "scheme": "bdf2",
+          "legacy_domain": "uniform",
+          "restore_count": 1,
+          "restored_fields": {
+            "comparisons": 2,
+            "scalar_pairs": 50,
+            "max_abs": 0.0
+          },
+          "restored_history": {
+            "comparisons": 1,
+            "scalar_pairs": 20,
+            "max_abs": 0.0
+          }
+        },
+        {
+          "case": "legacy-tri_p2-material",
+          "scheme": "bdf2",
+          "legacy_domain": "material",
+          "restore_count": 1,
+          "restored_fields": {
+            "comparisons": 2,
+            "scalar_pairs": 50,
+            "max_abs": 0.0
+          },
+          "restored_history": {
+            "comparisons": 1,
+            "scalar_pairs": 20,
+            "max_abs": 0.0
+          }
+        },
+        {
+          "case": "legacy-tri_p2-capacity",
+          "scheme": "bdf2",
+          "legacy_domain": "capacity",
+          "restore_count": 1,
+          "restored_fields": {
+            "comparisons": 2,
+            "scalar_pairs": 50,
+            "max_abs": 0.0
+          },
+          "restored_history": {
+            "comparisons": 1,
+            "scalar_pairs": 20,
+            "max_abs": 0.0
+          }
+        },
+        {
+          "case": "legacy-tri_p2-reaction",
+          "scheme": "bdf2",
+          "legacy_domain": "reaction",
+          "restore_count": 1,
+          "restored_fields": {
+            "comparisons": 2,
+            "scalar_pairs": 50,
+            "max_abs": 0.0
+          },
+          "restored_history": {
+            "comparisons": 1,
+            "scalar_pairs": 20,
+            "max_abs": 0.0
+          }
+        },
+        {
+          "case": "legacy-tri_p2-affine-capacity",
+          "scheme": "bdf2",
+          "legacy_domain": "affine-capacity",
+          "restore_count": 1,
+          "restored_fields": {
+            "comparisons": 2,
+            "scalar_pairs": 50,
+            "max_abs": 0.0
+          },
+          "restored_history": {
+            "comparisons": 1,
+            "scalar_pairs": 20,
+            "max_abs": 0.0
+          }
+        },
+        {
+          "case": "legacy-tri_p2-affine-reaction",
+          "scheme": "bdf2",
+          "legacy_domain": "affine-reaction",
+          "restore_count": 1,
+          "restored_fields": {
+            "comparisons": 2,
+            "scalar_pairs": 50,
+            "max_abs": 0.0
+          },
+          "restored_history": {
+            "comparisons": 1,
+            "scalar_pairs": 20,
+            "max_abs": 0.0
+          }
+        },
+        {
+          "case": "legacy-tri_p2-affine-diffusion",
+          "scheme": "bdf2",
+          "legacy_domain": "affine-diffusion",
+          "restore_count": 1,
+          "restored_fields": {
+            "comparisons": 2,
+            "scalar_pairs": 50,
+            "max_abs": 0.0
+          },
+          "restored_history": {
+            "comparisons": 1,
+            "scalar_pairs": 20,
+            "max_abs": 0.0
+          }
+        }
+      ]
+    },
+    "historical_domains": [
+      "affine-capacity",
+      "affine-diffusion",
+      "affine-reaction",
+      "capacity",
+      "material",
+      "reaction",
+      "uniform"
+    ],
+    "expected_rejections": {
+      "total": 121,
+      "full_configured_identity": 86,
+      "strict_coefficient_and_boundary_input": 29,
+      "closed_robin_edge_geometry": 6,
+      "geometry_sole_failing_rank": 1,
+      "no_published_artifacts": true,
+      "accepted_checkpoint_output_partition_unchanged": true
+    },
+    "geometry_rejections": [
+      {
+        "case": "singleton-tri_p1-negative-endpoint",
+        "ranks": 2,
+        "rejected": true,
+        "expected_error": "Scalar Robin coefficient must be positive and finite at every boundary endpoint",
+        "failing_rank": 1,
+        "coefficient": {
+          "constant": -0.501,
+          "gradient": [
+            0.0,
+            1.0
+          ]
+        },
+        "endpoint_values": [
+          -0.0010000000000000009,
+          0.499
+        ],
+        "gauss4_min": 0.03371592210148677,
+        "gauss5_min": 0.022455038515334036,
+        "fields_published": 0,
+        "checkpoint_generations_added": 0,
+        "original_checkpoint_output_partition_unchanged": true
+      },
+      {
+        "case": "singleton-tri_p1-zero-endpoint",
+        "ranks": 2,
+        "rejected": true,
+        "expected_error": "Scalar Robin coefficient must be positive and finite at every boundary endpoint",
+        "failing_rank": 1,
+        "coefficient": {
+          "constant": -0.5,
+          "gradient": [
+            0.0,
+            1.0
+          ]
+        },
+        "endpoint_values": [
+          0.0,
+          0.5
+        ],
+        "gauss4_min": 0.034715922101486774,
+        "gauss5_min": 0.023455038515334037,
+        "fields_published": 0,
+        "checkpoint_generations_added": 0,
+        "original_checkpoint_output_partition_unchanged": true
+      },
+      {
+        "case": "singleton-tri_p1-finite-coefficient-overflow",
+        "ranks": 2,
+        "rejected": true,
+        "expected_error": "Scalar Robin coefficient must be positive and finite at every boundary endpoint",
+        "failing_rank": 1,
+        "coefficient": {
+          "constant": 1.4e+308,
+          "gradient": [
+            0.0,
+            1e+308
+          ]
+        },
+        "endpoint_values": null,
+        "gauss4_min": null,
+        "gauss5_min": null,
+        "fields_published": 0,
+        "checkpoint_generations_added": 0,
+        "original_checkpoint_output_partition_unchanged": true
+      },
+      {
+        "case": "singleton-tri_p2-negative-endpoint",
+        "ranks": 2,
+        "rejected": true,
+        "expected_error": "Scalar Robin coefficient must be positive and finite at every boundary endpoint",
+        "failing_rank": 1,
+        "coefficient": {
+          "constant": -0.501,
+          "gradient": [
+            0.0,
+            1.0
+          ]
+        },
+        "endpoint_values": [
+          -0.0010000000000000009,
+          0.499
+        ],
+        "gauss4_min": 0.03371592210148677,
+        "gauss5_min": 0.022455038515334036,
+        "fields_published": 0,
+        "checkpoint_generations_added": 0,
+        "original_checkpoint_output_partition_unchanged": true
+      },
+      {
+        "case": "singleton-tri_p2-zero-endpoint",
+        "ranks": 2,
+        "rejected": true,
+        "expected_error": "Scalar Robin coefficient must be positive and finite at every boundary endpoint",
+        "failing_rank": 1,
+        "coefficient": {
+          "constant": -0.5,
+          "gradient": [
+            0.0,
+            1.0
+          ]
+        },
+        "endpoint_values": [
+          0.0,
+          0.5
+        ],
+        "gauss4_min": 0.034715922101486774,
+        "gauss5_min": 0.023455038515334037,
+        "fields_published": 0,
+        "checkpoint_generations_added": 0,
+        "original_checkpoint_output_partition_unchanged": true
+      },
+      {
+        "case": "singleton-tri_p2-finite-coefficient-overflow",
+        "ranks": 2,
+        "rejected": true,
+        "expected_error": "Scalar Robin coefficient must be positive and finite at every boundary endpoint",
+        "failing_rank": 1,
+        "coefficient": {
+          "constant": 1.4e+308,
+          "gradient": [
+            0.0,
+            1e+308
+          ]
+        },
+        "endpoint_values": null,
+        "gauss4_min": null,
+        "gauss5_min": null,
+        "fields_published": 0,
+        "checkpoint_generations_added": 0,
+        "original_checkpoint_output_partition_unchanged": true
+      }
+    ],
+    "boundary_support_controls": {
+      "cases": 2,
+      "fields": {
+        "comparisons": 4,
+        "scalar_pairs": 68,
+        "max_abs": 5.551115123125783e-16
+      },
+      "results": [
+        {
+          "case": "singleton-tri_p1-controls",
+          "ranks": 2,
+          "comparison": {
+            "max_abs": 5.551115123125783e-16,
+            "scalar_pairs": 9,
+            "tolerance": 2e-09
+          },
+          "affine_comparison": {
+            "max_abs": 5.551115123125783e-16,
+            "scalar_pairs": 9,
+            "tolerance": 2e-09
+          },
+          "robin_edges_by_rank": [
+            0,
+            1
+          ],
+          "singleton_rank": 1,
+          "source_endpoints": [
+            9007199254741030,
+            9007199254741051
+          ],
+          "endpoint_positions": [
+            [
+              0.0,
+              0.5,
+              0.0
+            ],
+            [
+              0.0,
+              1.0,
+              0.0
+            ]
+          ],
+          "coefficient": {
+            "constant": -0.25,
+            "gradient": [
+              -2.0,
+              1.0
+            ]
+          },
+          "endpoint_values": [
+            0.25,
+            0.75
+          ],
+          "off_support_value": -0.5
+        },
+        {
+          "case": "singleton-tri_p2-controls",
+          "ranks": 2,
+          "comparison": {
+            "max_abs": 4.440892098500626e-16,
+            "scalar_pairs": 25,
+            "tolerance": 2e-09
+          },
+          "affine_comparison": {
+            "max_abs": 4.440892098500626e-16,
+            "scalar_pairs": 25,
+            "tolerance": 2e-09
+          },
+          "robin_edges_by_rank": [
+            0,
+            1
+          ],
+          "singleton_rank": 1,
+          "source_endpoints": [
+            9007199254741030,
+            9007199254741051
+          ],
+          "endpoint_positions": [
+            [
+              0.0,
+              0.5,
+              0.0
+            ],
+            [
+              0.0,
+              1.0,
+              0.0
+            ]
+          ],
+          "coefficient": {
+            "constant": -0.25,
+            "gradient": [
+              -2.0,
+              1.0
+            ]
+          },
+          "endpoint_values": [
+            0.25,
+            0.75
+          ],
+          "off_support_value": -0.5
+        }
+      ]
+    },
+    "same_trace_identity_rejections": [
+      {
+        "case": "q1-alpha-same-right-trace-different-configured-law",
+        "ranks": 2,
+        "rejected": true,
+        "expected_error": "Checkpoint mesh/partition/physics mismatch",
+        "original_checkpoint_output_partition_unchanged": true,
+        "same_trace": true,
+        "physical_edge": "x=1, 0<=y<=1",
+        "sampled_trace_max_abs": 0.0,
+        "changed_coefficient": {
+          "constant": 1.625,
+          "gradient": [
+            0.125,
+            0.5
+          ]
+        }
+      },
+      {
+        "case": "p2-bdf2-same-right-trace-different-configured-law",
+        "ranks": 2,
+        "rejected": true,
+        "expected_error": "Checkpoint mesh/partition/physics mismatch",
+        "original_checkpoint_output_partition_unchanged": true,
+        "same_trace": true,
+        "physical_edge": "x=1, 0<=y<=1",
+        "sampled_trace_max_abs": 0.0,
+        "changed_coefficient": {
+          "constant": 1.625,
+          "gradient": [
+            0.125,
+            0.5
+          ]
+        }
+      }
+    ],
+    "result_names": [
+      "q1-alpha",
+      "q1-alpha-changed-robin-a0",
+      "q1-alpha-changed-robin-ax",
+      "q1-alpha-changed-robin-ay",
+      "q1-alpha-same-right-trace-different-configured-law",
+      "q1-alpha-changed-robin-value-polynomial",
+      "q1-alpha-changed-robin-value-rate",
+      "q1-alpha-changed-other-robin-constant",
+      "q1-alpha-changed-boundary-type",
+      "q1-alpha-changed-boundary-tags",
+      "q1-alpha-removed-all-robin-gradients",
+      "q1-alpha-changed-fallback-K-constant-xx",
+      "q1-alpha-changed-fallback-K-constant-xy",
+      "q1-alpha-changed-fallback-K-constant-yy",
+      "q1-alpha-changed-regional-K-constant-xx",
+      "q1-alpha-changed-regional-K-constant-xy",
+      "q1-alpha-changed-regional-K-constant-yy",
+      "q1-alpha-changed-fallback-K-gx-xx",
+      "q1-alpha-changed-fallback-K-gx-xy",
+      "q1-alpha-changed-fallback-K-gx-yy",
+      "q1-alpha-changed-regional-K-gx-xx",
+      "q1-alpha-changed-regional-K-gx-xy",
+      "q1-alpha-changed-regional-K-gx-yy",
+      "q1-alpha-changed-fallback-K-gy-xx",
+      "q1-alpha-changed-fallback-K-gy-xy",
+      "q1-alpha-changed-fallback-K-gy-yy",
+      "q1-alpha-changed-regional-K-gy-xx",
+      "q1-alpha-changed-regional-K-gy-xy",
+      "q1-alpha-changed-regional-K-gy-yy",
+      "q1-alpha-changed-capacity-fallback-constant",
+      "q1-alpha-changed-capacity-fallback-gx",
+      "q1-alpha-changed-capacity-fallback-gy",
+      "q1-alpha-changed-capacity-regional-constant",
+      "q1-alpha-changed-capacity-regional-gx",
+      "q1-alpha-changed-capacity-regional-gy",
+      "q1-alpha-changed-reaction-fallback-constant",
+      "q1-alpha-changed-reaction-fallback-gx",
+      "q1-alpha-changed-reaction-fallback-gy",
+      "q1-alpha-changed-reaction-regional-constant",
+      "q1-alpha-changed-reaction-regional-gx",
+      "q1-alpha-changed-reaction-regional-gy",
+      "q1-alpha-deleted-regions",
+      "q1-alpha-deleted-capacity_regions",
+      "q1-alpha-deleted-reaction_regions",
+      "p2-bdf2",
+      "p2-bdf2-changed-robin-a0",
+      "p2-bdf2-changed-robin-ax",
+      "p2-bdf2-changed-robin-ay",
+      "p2-bdf2-same-right-trace-different-configured-law",
+      "p2-bdf2-changed-robin-value-polynomial",
+      "p2-bdf2-changed-robin-value-rate",
+      "p2-bdf2-changed-other-robin-constant",
+      "p2-bdf2-changed-boundary-type",
+      "p2-bdf2-changed-boundary-tags",
+      "p2-bdf2-removed-all-robin-gradients",
+      "p2-bdf2-changed-fallback-K-constant-xx",
+      "p2-bdf2-changed-fallback-K-constant-xy",
+      "p2-bdf2-changed-fallback-K-constant-yy",
+      "p2-bdf2-changed-regional-K-constant-xx",
+      "p2-bdf2-changed-regional-K-constant-xy",
+      "p2-bdf2-changed-regional-K-constant-yy",
+      "p2-bdf2-changed-fallback-K-gx-xx",
+      "p2-bdf2-changed-fallback-K-gx-xy",
+      "p2-bdf2-changed-fallback-K-gx-yy",
+      "p2-bdf2-changed-regional-K-gx-xx",
+      "p2-bdf2-changed-regional-K-gx-xy",
+      "p2-bdf2-changed-regional-K-gx-yy",
+      "p2-bdf2-changed-fallback-K-gy-xx",
+      "p2-bdf2-changed-fallback-K-gy-xy",
+      "p2-bdf2-changed-fallback-K-gy-yy",
+      "p2-bdf2-changed-regional-K-gy-xx",
+      "p2-bdf2-changed-regional-K-gy-xy",
+      "p2-bdf2-changed-regional-K-gy-yy",
+      "p2-bdf2-changed-capacity-fallback-constant",
+      "p2-bdf2-changed-capacity-fallback-gx",
+      "p2-bdf2-changed-capacity-fallback-gy",
+      "p2-bdf2-changed-capacity-regional-constant",
+      "p2-bdf2-changed-capacity-regional-gx",
+      "p2-bdf2-changed-capacity-regional-gy",
+      "p2-bdf2-changed-reaction-fallback-constant",
+      "p2-bdf2-changed-reaction-fallback-gx",
+      "p2-bdf2-changed-reaction-fallback-gy",
+      "p2-bdf2-changed-reaction-regional-constant",
+      "p2-bdf2-changed-reaction-regional-gx",
+      "p2-bdf2-changed-reaction-regional-gy",
+      "p2-bdf2-deleted-regions",
+      "p2-bdf2-deleted-capacity_regions",
+      "p2-bdf2-deleted-reaction_regions",
+      "invalid-missing",
+      "invalid-null",
+      "invalid-zero",
+      "invalid-negative",
+      "invalid-nan",
+      "invalid-infinite",
+      "invalid-sequence",
+      "invalid-empty-map",
+      "invalid-missing-constant",
+      "invalid-missing-gradient",
+      "invalid-unknown-key",
+      "invalid-constant-sequence",
+      "invalid-gradient-short",
+      "invalid-gradient-long",
+      "invalid-gradient-scalar",
+      "invalid-gradient-nested",
+      "invalid-constant-nan",
+      "invalid-ax-infinite",
+      "invalid-ay-infinite",
+      "invalid-zero-gradient-zero",
+      "invalid-zero-gradient-negative",
+      "invalid-duplicate-constant",
+      "invalid-duplicate-gradient",
+      "invalid-duplicate-coefficient",
+      "invalid-coefficient-on-dirichlet",
+      "invalid-coefficient-on-neumann",
+      "invalid-absent-tag",
+      "invalid-wrong-dimension",
+      "invalid-duplicate-boundary-alias",
+      "singleton-tri_p1-controls",
+      "singleton-tri_p1-negative-endpoint",
+      "singleton-tri_p1-zero-endpoint",
+      "singleton-tri_p1-finite-coefficient-overflow",
+      "singleton-tri_p2-controls",
+      "singleton-tri_p2-negative-endpoint",
+      "singleton-tri_p2-zero-endpoint",
+      "singleton-tri_p2-finite-coefficient-overflow",
+      "legacy-quad_q1-uniform",
+      "legacy-quad_q1-material",
+      "legacy-quad_q1-capacity",
+      "legacy-quad_q1-reaction",
+      "legacy-quad_q1-affine-capacity",
+      "legacy-quad_q1-affine-reaction",
+      "legacy-quad_q1-affine-diffusion",
+      "legacy-tri_p2-uniform",
+      "legacy-tri_p2-material",
+      "legacy-tri_p2-capacity",
+      "legacy-tri_p2-reaction",
+      "legacy-tri_p2-affine-capacity",
+      "legacy-tri_p2-affine-reaction",
+      "legacy-tri_p2-affine-diffusion"
+    ],
+    "complete_command_log_hashes": {
+      "path": "/workspace/scratch/5713e5315747/gen09-restart-compatibility-summary.json",
+      "bytes": 122317,
+      "sha256": "1528542fa5fd8ae9e98901eaa84989b77131bf3a2986c79745aadc1ca7ff3376"
+    },
+    "scope_note": "New affine Robin identity and all seven same-binary historical domains are separate from the focused two-domain cross-version probe."
+  },
+  "cross_version": {
+    "status": "passed",
+    "direct_execution": true,
+    "counted_as_ctest": false,
+    "results": 2,
+    "commands": 22,
+    "returncodes": {
+      "0": 22
+    },
+    "command_statuses": {
+      "passed": 22
+    },
+    "cwd": "/workspace/scratch/5713e5315747/EONSim-gen09",
+    "source_environment": "/workspace/scratch/0d5888815205/eonsim-env.sh",
+    "argv": [
+      "python",
+      "-B",
+      "tests/verify_scalar_affine_robin_restart.py",
+      "--executable",
+      "/workspace/scratch/5713e5315747/EONSim-gen09/build/fem-gen-09-release/eonsim",
+      "--mpiexec",
+      "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/bin/mpiexec",
+      "--work",
+      "/workspace/scratch/5713e5315747/gen09-compatibility",
+      "--baseline-executable",
+      "/workspace/scratch/5713e5315747/EONSim-gen08/build/fem-gen-08-release/eonsim",
+      "--baseline-commit",
+      "0986f25b1f36e8d3ddc1463c742cd972812a1af1"
+    ],
+    "top_level_returncode": 0,
+    "top_level_log": {
+      "path": "/workspace/scratch/5713e5315747/gen09-compatibility.log",
+      "bytes": 164,
+      "sha256": "7e8fccf2012a882ad031ba0da37111f79c6d1c778940ac4e564be8381ab522ff"
+    },
+    "receipt": {
+      "path": "/workspace/scratch/5713e5315747/gen09-compatibility/evidence.json",
+      "bytes": 56358,
+      "sha256": "a9eecc73b1655577cae017e291cbd0bfa02b3174e83ae94d1c694ed620320dda"
+    },
+    "unexpected_failed_attempts": [],
+    "reruns": 0,
+    "baseline": {
+      "path": "/workspace/scratch/5713e5315747/EONSim-gen08/build/fem-gen-08-release/eonsim",
+      "sha256": "600c8ad1d039e6a3d9c205c824fc6ce43a18f06c99501ce81c35dd27b2e140ab",
+      "commit": "0986f25b1f36e8d3ddc1463c742cd972812a1af1",
+      "existing_build_reused": true
+    },
+    "baseline_build_provenance": {
+      "existing_build_reused": true,
+      "newly_built": false,
+      "original_production_commit": "6b2f2296b9539828f53a6f433576d7dd7d333ee2",
+      "original_validation_source": "f5514687500557061227dc81b49249959e449f2a",
+      "merged_baseline": "0986f25b1f36e8d3ddc1463c742cd972812a1af1",
+      "archive_source": "0986f25:docs/research/data/fem-gen-08/validation.json",
+      "original_archive_notes": "No production source changes after the GEN08 Release build."
+    },
+    "bidirectional_restore_count": 4,
+    "all_comparisons": {
+      "groups": 8,
+      "fields_including_final_and_accepted_snapshots": {
+        "comparisons": 28,
+        "scalar_pairs": 602,
+        "max_abs": 0.0
+      },
+      "history": {
+        "comparisons": 8,
+        "scalar_pairs": 230,
+        "max_abs": 0.0
+      }
+    },
+    "restore_only_comparisons": {
+      "fields_including_final_and_accepted_snapshots": {
+        "comparisons": 12,
+        "scalar_pairs": 258,
+        "max_abs": 0.0
+      },
+      "history": {
+        "comparisons": 4,
+        "scalar_pairs": 92,
+        "max_abs": 0.0
+      }
+    },
+    "hdf5_checkpoint_comparisons": {
+      "rank_pairs": 4,
+      "dataset_pairs": 20,
+      "scalar_pairs": 132,
+      "max_abs": 0.0,
+      "schema_identical": true,
+      "manifest_identical": true,
+      "integer_metadata_identical": true
+    },
+    "source_checkpoint_output_partition_unchanged": true,
+    "cases": [
+      {
+        "case": "cross-version-quad_q1-affine-diffusion",
+        "scheme": "generalized_alpha",
+        "legacy_domain": "affine-diffusion",
+        "comparisons": {
+          "uninterrupted": {
+            "fields": {
+              "comparisons": 5,
+              "scalar_pairs": 90,
+              "max_abs": 0.0
+            },
+            "history": {
+              "rows": 4,
+              "scalar_pairs": 52,
+              "max_abs": 0.0,
+              "tolerance": 2e-09
+            }
+          },
+          "partial": {
+            "fields": {
+              "comparisons": 3,
+              "scalar_pairs": 54,
+              "max_abs": 0.0
+            },
+            "history": {
+              "rows": 2,
+              "scalar_pairs": 26,
+              "max_abs": 0.0,
+              "tolerance": 2e-09
+            }
+          },
+          "baseline-to-candidate": {
+            "fields": {
+              "comparisons": 3,
+              "scalar_pairs": 54,
+              "max_abs": 0.0
+            },
+            "history": {
+              "rows": 2,
+              "scalar_pairs": 26,
+              "max_abs": 0.0,
+              "tolerance": 2e-09
+            }
+          },
+          "candidate-to-baseline": {
+            "fields": {
+              "comparisons": 3,
+              "scalar_pairs": 54,
+              "max_abs": 0.0
+            },
+            "history": {
+              "rows": 2,
+              "scalar_pairs": 26,
+              "max_abs": 0.0,
+              "tolerance": 2e-09
+            }
+          }
+        },
+        "checkpoint_comparison": {
+          "schema_identical": true,
+          "manifest_identical": true,
+          "integer_metadata_identical": true,
+          "ranks": [
+            {
+              "rank": 0,
+              "dataset_max_abs": {
+                "clock": 0.0,
+                "metadata": 0,
+                "rate": 0.0,
+                "scalar": 0.0,
+                "time_metadata": 0.0
+              },
+              "scalar_pairs": 24
+            },
+            {
+              "rank": 1,
+              "dataset_max_abs": {
+                "clock": 0.0,
+                "metadata": 0,
+                "rate": 0.0,
+                "scalar": 0.0,
+                "time_metadata": 0.0
+              },
+              "scalar_pairs": 24
+            }
+          ],
+          "tolerance": 2e-09
+        }
+      },
+      {
+        "case": "cross-version-tri_p2-uniform",
+        "scheme": "bdf2",
+        "legacy_domain": "uniform",
+        "comparisons": {
+          "uninterrupted": {
+            "fields": {
+              "comparisons": 5,
+              "scalar_pairs": 125,
+              "max_abs": 0.0
+            },
+            "history": {
+              "rows": 4,
+              "scalar_pairs": 40,
+              "max_abs": 0.0,
+              "tolerance": 2e-09
+            }
+          },
+          "partial": {
+            "fields": {
+              "comparisons": 3,
+              "scalar_pairs": 75,
+              "max_abs": 0.0
+            },
+            "history": {
+              "rows": 2,
+              "scalar_pairs": 20,
+              "max_abs": 0.0,
+              "tolerance": 2e-09
+            }
+          },
+          "baseline-to-candidate": {
+            "fields": {
+              "comparisons": 3,
+              "scalar_pairs": 75,
+              "max_abs": 0.0
+            },
+            "history": {
+              "rows": 2,
+              "scalar_pairs": 20,
+              "max_abs": 0.0,
+              "tolerance": 2e-09
+            }
+          },
+          "candidate-to-baseline": {
+            "fields": {
+              "comparisons": 3,
+              "scalar_pairs": 75,
+              "max_abs": 0.0
+            },
+            "history": {
+              "rows": 2,
+              "scalar_pairs": 20,
+              "max_abs": 0.0,
+              "tolerance": 2e-09
+            }
+          }
+        },
+        "checkpoint_comparison": {
+          "schema_identical": true,
+          "manifest_identical": true,
+          "integer_metadata_identical": true,
+          "ranks": [
+            {
+              "rank": 0,
+              "dataset_max_abs": {
+                "clock": 0.0,
+                "metadata": 0,
+                "previous": 0.0,
+                "scalar": 0.0,
+                "time_metadata": 0.0
+              },
+              "scalar_pairs": 42
+            },
+            {
+              "rank": 1,
+              "dataset_max_abs": {
+                "clock": 0.0,
+                "metadata": 0,
+                "previous": 0.0,
+                "scalar": 0.0,
+                "time_metadata": 0.0
+              },
+              "scalar_pairs": 42
+            }
+          ],
+          "tolerance": 2e-08
+        }
+      }
+    ],
+    "complete_command_log_hashes": {
+      "path": "/workspace/scratch/5713e5315747/gen09-restart-compatibility-summary.json",
+      "bytes": 122317,
+      "sha256": "1528542fa5fd8ae9e98901eaa84989b77131bf3a2986c79745aadc1ca7ff3376"
+    },
+    "field_count_note": "602 pairs includes all full/partial/restore final fields and accepted snapshots. Restore-only comparisons are separately reported as 258 field/rate pairs and 92 history pairs; no count treats every full/partial comparison as a restore."
+  },
+  "example": {
+    "status": "passed",
+    "executable": "/workspace/scratch/5713e5315747/EONSim-gen09/build/fem-gen-09-release/eonsim",
+    "executable_sha256": "406445d4108b081e005e7224d088e36a779b77d883c00e10883ce615df6dfb1c",
+    "command": [
+      "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/bin/python",
+      "/workspace/scratch/5713e5315747/gen09-example/check_example.py"
+    ],
+    "build": "Release, locked PETSc 3.23.7",
+    "environment_source": "/workspace/scratch/0d5888815205/eonsim-env.sh",
+    "ranks": 2,
+    "inputs": {
+      "affine_robin.yaml": "d2358adbc35c962bc6da9fefdba7bc51f793a17b4ea283c59faedd0c99e4c173",
+      "layered_capacity.msh": "c5db664894c85b374e42ac4995568d68ca41311e5eeb37fb97fc795a02226309"
+    },
+    "commands": [
+      {
+        "argv": [
+          "/workspace/scratch/5713e5315747/EONSim-gen09/build/fem-gen-09-release/eonsim",
+          "-case",
+          "affine_robin.yaml",
+          "-prepare",
+          "part",
+          "-parts",
+          "2"
+        ],
+        "cwd": "/workspace/scratch/5713e5315747/gen09-example",
+        "returncode": 0,
+        "log": "prepare.log",
+        "log_sha256": "39aed69bf6fadb3f0568b5842d13e7b504fe281a7101f2a00b8b30b4f65c7881",
+        "log_record": {
+          "path": "/workspace/scratch/5713e5315747/gen09-example/prepare.log",
+          "bytes": 201,
+          "sha256": "39aed69bf6fadb3f0568b5842d13e7b504fe281a7101f2a00b8b30b4f65c7881"
+        }
+      },
+      {
+        "argv": [
+          "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/bin/mpiexec",
+          "-n",
+          "2",
+          "/workspace/scratch/5713e5315747/EONSim-gen09/build/fem-gen-09-release/eonsim",
+          "-case",
+          "affine_robin.yaml",
+          "-partition",
+          "part"
+        ],
+        "cwd": "/workspace/scratch/5713e5315747/gen09-example",
+        "returncode": 0,
+        "log": "run.log",
+        "log_sha256": "f2fc07828c1e648aece0da3ea36ac1db6af0c2a16e3c6bf89350851ce735a35c",
+        "log_record": {
+          "path": "/workspace/scratch/5713e5315747/gen09-example/run.log",
+          "bytes": 453,
+          "sha256": "f2fc07828c1e648aece0da3ea36ac1db6af0c2a16e3c6bf89350851ce735a35c"
+        }
+      }
+    ],
+    "postprocess_command": [
+      "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/bin/python",
+      "/workspace/scratch/5713e5315747/gen09-example/check_example.py",
+      "--existing"
+    ],
+    "postprocess_only": true,
+    "new_solver_commands": 0,
+    "initial_postprocess_failure": "The material-gate reader requires artificial IDs >2^53; the committed example uses ordinary integer IDs. Original failure and files preserved under initial-postprocess-failed.",
+    "cells": 24,
+    "owned_nodes": 25,
+    "cell_types": {
+      "Tri3": 16,
+      "Quad4": 8
+    },
+    "exact_solution": "1+x+2*y",
+    "nodal_comparison": {
+      "max_abs": 1.0191625321454012e-11,
+      "scalar_pairs": 25,
+      "tolerance": 2e-09
+    },
+    "independent_norms": {
+      "l2_error": 2.2138875130846933e-12,
+      "h1_error": 2.373222269969854e-11,
+      "area": 1.000000000000001,
+      "integral": 2.5000000000003832
+    },
+    "independent_boundary_integrals": {
+      "method": "GL5 on emitted FE traces and gradients",
+      "robin_exchange": {
+        "right": 9.583333333330001,
+        "top": 5.749999999996727
+      },
+      "expected_robin_exchange": {
+        "right": 9.583333333333334,
+        "top": 5.75
+      },
+      "total_robin_exchange": 15.333333333326728,
+      "expected_total_robin_exchange": 15.333333333333334,
+      "outward_conormal": {
+        "left": -4.999999999964059,
+        "right": 4.999999999991778,
+        "bottom": -4.9999999999667315,
+        "top": 4.99999999995401
+      },
+      "expected_outward_conormal": {
+        "left": -5.0,
+        "right": 5.0,
+        "bottom": -5.0,
+        "top": 5.0
+      },
+      "total_conormal": 1.4997780795056315e-11
+    },
+    "diagnostics": {
+      "scalar_step": 0.0,
+      "time": 0.0,
+      "accepted_dt": 0.0,
+      "evaluation_time": 0.0,
+      "time_order": 1.0,
+      "area": 1.0000000000000007,
+      "integral": 2.500000000000383,
+      "true_residual": 7.329336738082881e-11,
+      "stage_rate_integral": 0.0,
+      "stage_source_integral": 0.0,
+      "stage_boundary_flux": 1.5001333508735115e-11,
+      "stage_flux_balance": -1.5001333508735115e-11
+    },
+    "limits": "One static mixed patch at MPI2; no performance or new convergence claim.",
+    "original_output_files_unchanged": true,
+    "receipt": {
+      "path": "/workspace/scratch/5713e5315747/gen09-example/example.json",
+      "bytes": 3831,
+      "sha256": "d8e5b57fae363fbf9ae81fecc5a93d00db4229fe24287bded7fcbf111ddfea22"
+    },
+    "postprocessor": {
+      "path": "/workspace/scratch/5713e5315747/gen09-example/check_example.py",
+      "bytes": 8949,
+      "sha256": "c1d9190085d867d900fced2f000a9e5005bf0752bf2c79cc7d36850261d8a83f"
+    },
+    "initial_top_level_returncode": 1,
+    "postprocess_only_returncode": 0,
+    "initial_top_level_log": {
+      "path": "/workspace/scratch/5713e5315747/gen09-example.log",
+      "bytes": 937,
+      "sha256": "ef0a1aa22937966d14f74cbcdec6758828d2735d1975e21efc62e8960f2c542d"
+    },
+    "postprocess_only_log": {
+      "path": "/workspace/scratch/5713e5315747/gen09-example-existing.log",
+      "bytes": 3831,
+      "sha256": "d8e5b57fae363fbf9ae81fecc5a93d00db4229fe24287bded7fcbf111ddfea22"
+    },
+    "initial_failed_receipt": {
+      "path": "/workspace/scratch/5713e5315747/gen09-example/initial-postprocess-failed/example.json",
+      "bytes": 1724,
+      "sha256": "421fe4df82632f7157cf3b1550552a81656458932a295ae45c9c000417f5f5e3"
+    },
+    "initial_postprocessor": {
+      "path": "/workspace/scratch/5713e5315747/gen09-example/initial-postprocess-failed/check_example.py",
+      "bytes": 5708,
+      "sha256": "8a9e38576d48628b3cbd86a6ab950a9d3091da5ebf820000321d58750253a9ce"
+    },
+    "preserved_output_hashes_receipt": {
+      "path": "/workspace/scratch/5713e5315747/gen09-example/initial-postprocess-failed/output_hashes.json",
+      "bytes": 596,
+      "sha256": "1b1a7c07dfdde8fd3fa1689df4e85dd4baa0aa075af0ad420ab66f624d4423cc"
+    },
+    "preserved_output_hashes": {
+      "affine_robin_rank1.vtu": "51c8b90e6a9ea5124966e2c46410d1d3c1a649eb51446faf186596097d0b6166",
+      "affine_robin_rank1_boundary.vtu": "3f4238e810590b17bc73414fd3c0401c6d1a786e8e278463ae187db267daffb0",
+      "affine_robin_rank0_boundary.vtu": "b2a21794af1a4384db88149631bedf978585c26b96c6cb462005a1b86f189115",
+      "affine_robin_rank0.vtu": "9c53cf7b7bb49210493fbdf6d260d77b0364e36e477e778568524481a30c0d3a",
+      "affine_robin_boundary.pvtu": "663fa7c12748fb17ceb724b92b907f559936866a02cf841386aeadc8bea8fa12",
+      "affine_robin.pvtu": "347b3b69ec68ffc2d889785b706247b31c9ec82f79ff878c13149cb61cb8ca5f"
+    },
+    "input_files": [
+      {
+        "path": "/workspace/scratch/5713e5315747/gen09-example/affine_robin.yaml",
+        "bytes": 976,
+        "sha256": "d2358adbc35c962bc6da9fefdba7bc51f793a17b4ea283c59faedd0c99e4c173"
+      },
+      {
+        "path": "/workspace/scratch/5713e5315747/gen09-example/layered_capacity.msh",
+        "bytes": 1549,
+        "sha256": "c5db664894c85b374e42ac4995568d68ca41311e5eeb37fb97fc795a02226309"
+      }
+    ]
+  },
+  "development_findings": [
+    {
+      "kind": "numerical_fixture_assertion",
+      "error": "Robin must belong to exactly one active rank",
+      "production_exit_codes": [
+        0,
+        0
+      ],
+      "correction": "The n=1 two-triangle mesh placed both cells on rank 1. Use n=2 eight triangles and tag exactly one left-upper exterior edge as Robin; both active partitions and a unique edge owner are asserted from output.",
+      "retained_original_receipt": {
+        "path": "/workspace/scratch/5713e5315747/EONSim-gen09/build/fem-gen-09-release/scalar_affine_robin/evidence.json",
+        "bytes": 49058,
+        "sha256": "324d2c26067df7f3ff23ee0a416ab40f2711de6a47065ab51a184248b8d5f5e2"
+      },
+      "rerun_scope": "Only P1/P2 single-rank Robin support scenarios; first ten successful scenarios retained."
+    },
+    {
+      "kind": "example_postprocess_assumption",
+      "error": "Invalid/rounded entity IDs",
+      "cause": "A numerical-gate reader required artificial identifiers above 2^53, while the committed example uses ordinary imported integer node IDs.",
+      "correction": "The scratch postprocessor now checks exact imported integer IDs, unique ownership, topology and ghost agreement on the original files.",
+      "new_solver_commands": 0,
+      "original_output_files_unchanged": true,
+      "original_log": {
+        "path": "/workspace/scratch/5713e5315747/gen09-example.log",
+        "bytes": 937,
+        "sha256": "ef0a1aa22937966d14f74cbcdec6758828d2735d1975e21efc62e8960f2c542d"
+      }
+    },
+    {
+      "kind": "selection_audit_assumption",
+      "detail": "Initial audit assumed every historical tracked path was classified and stopped at docs/research/fem_g0a/check_artifacts.py. Corrected audit preserves and reports preexisting unmapped paths; production policy unchanged.",
+      "existing_unmapped_paths": [
+        "docs/research/fem_g0a/check_artifacts.py",
+        "docs/research/fem_g0a/reference_model.py",
+        "docs/research/fem_g0a/test_reference_model.py",
+        "docs/research/reproductions/petsc319-preonly.cpp"
+      ],
+      "production_policy_changed": false
+    }
+  ],
+  "cross_review": [
+    {
+      "reviewer": "material_laws agent",
+      "scope": "All 29 strict coefficient/boundary rejection diagnostics",
+      "result": "No blocking mismatch found; read-only review, no test execution."
+    },
+    {
+      "reviewer": "affine_tests agent",
+      "scope": "Complete restart K/c/r and boundary identity, same-trace mutation, rank-one edge support, seven historical domains and focused baseline probe",
+      "result": "No blocking logic defect found; read-only review, no test execution."
+    },
+    {
+      "mode": "root read-only inspection of actual receipts and fixed Git objects",
+      "numerical_runs": 0,
+      "source_files_verified": 15,
+      "unchanged_helpers_verified": 14,
+      "numerical_target_cases": 12,
+      "numerical_actual_commands": 26,
+      "numerical_initial_failure_preserved": true,
+      "restart_results": 139,
+      "restart_commands": 193,
+      "rejection_counts": {
+        "identity": 86,
+        "strict_input": 29,
+        "single_rank_geometry": 6
+      },
+      "cross_version_results": 2,
+      "cross_version_commands": 22,
+      "result": "passed"
+    }
+  ],
+  "tolerances": {
+    "p1_q1_field_absolute": 2e-09,
+    "p2_field_absolute": 2e-08,
+    "history_absolute": 2e-09,
+    "diagnostic_absolute": 2e-09,
+    "steady_l2": 2e-09,
+    "steady_h1": 2e-08,
+    "reference_only_center_matrix_sensitivity_minimum_multiple_of_field_tolerance": 100,
+    "changes_to_tolerances": false
+  },
+  "not_run": [
+    "Full local CTest suite",
+    "Debug or sanitizer builds",
+    "PETSc 3.19.6 legacy profile",
+    "A second complete local numerical-gate run after the singleton fixture correction",
+    "A new build of the GEN08 baseline",
+    "Performance/scaling or a new convergence campaign"
+  ],
+  "scope_limits": [
+    "Static affine XY coefficients on actual straight Robin edges; no curved-edge or time-dependent coefficient extension.",
+    "Same-binary zero-gradient normalization covers seven historical domains; cross-version execution covers two explicitly named representative domains.",
+    "P2 retains its existing emitted diagnostic set; no new P2 stage diagnostic schema is claimed.",
+    "Single-rank geometric failures are collective and reject before accepted output/checkpoint mutation.",
+    "The local numerical result combines ten retained successful cases with a two-case supplement; remote CI evidence is tracked separately."
+  ],
+  "remote_ci": {
+    "schema": 1,
+    "status": "verified",
+    "generated_utc": "2026-12-07T07:50:48.875667+00:00",
+    "repository": "saitoasukakawaii/EONSim-new",
+    "pr": 104,
+    "head": "208f302b33c5c9ed89401b045e737b44aa6fe71d",
+    "base": "0986f25b1f36e8d3ddc1463c742cd972812a1af1",
+    "tree": "680c3f8377bfe43a246fa1574f5962c6c06d53e7",
+    "merge_preview": "06fce52bdd1e5b6a5252baa875ba3273dcdd42a6",
+    "merge_preview_parents": [
+      "0986f25b1f36e8d3ddc1463c742cd972812a1af1",
+      "208f302b33c5c9ed89401b045e737b44aa6fe71d"
+    ],
+    "core_run": 47773363736,
+    "website_run": 47773363723,
+    "jobs": [
+      {
+        "id": 146474756171,
+        "name": "Select affected checks",
+        "status": "completed",
+        "conclusion": "success",
+        "run_id": 47773363736,
+        "logs_url": null,
+        "steps": [
+          {
+            "name": "Set up job",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 1
+          },
+          {
+            "name": "Run actions/checkout@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 2
+          },
+          {
+            "name": "Select tests and check changed CI scripts",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 3
+          },
+          {
+            "name": "Preserve selection evidence",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 4
+          },
+          {
+            "name": "Post Run actions/checkout@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 8
+          },
+          {
+            "name": "Complete job",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 9
+          }
+        ]
+      },
+      {
+        "id": 146474758663,
+        "name": "PETSc 3.19.6 / release (manual compatibility)",
+        "status": "completed",
+        "conclusion": "skipped",
+        "run_id": 47773363736,
+        "logs_url": null,
+        "steps": null
+      },
+      {
+        "id": 146474931737,
+        "name": "PETSc 3.23.7 / release",
+        "status": "completed",
+        "conclusion": "success",
+        "run_id": 47773363736,
+        "logs_url": null,
+        "steps": [
+          {
+            "name": "Set up job",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 1
+          },
+          {
+            "name": "Require successful selection",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 2
+          },
+          {
+            "name": "No new numerical tests required",
+            "status": "completed",
+            "conclusion": "skipped",
+            "number": 3
+          },
+          {
+            "name": "Run actions/checkout@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 4
+          },
+          {
+            "name": "Run actions/download-artifact@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 5
+          },
+          {
+            "name": "Dependency package cache",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 6
+          },
+          {
+            "name": "Restore locked environment",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 7
+          },
+          {
+            "name": "Build and verify selected numerical contracts",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 8
+          },
+          {
+            "name": "Preserve evidence even on failure",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 9
+          },
+          {
+            "name": "Post Dependency package cache",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 17
+          },
+          {
+            "name": "Post Run actions/checkout@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 18
+          },
+          {
+            "name": "Complete job",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 19
+          }
+        ]
+      },
+      {
+        "id": 146474933768,
+        "name": "PETSc 3.23.7 / debug (manual diagnostics)",
+        "status": "completed",
+        "conclusion": "skipped",
+        "run_id": 47773363736,
+        "logs_url": null,
+        "steps": null
+      },
+      {
+        "id": 146480078350,
+        "name": "Record incremental evidence",
+        "status": "completed",
+        "conclusion": "success",
+        "run_id": 47773363736,
+        "logs_url": null,
+        "steps": [
+          {
+            "name": "Set up job",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 1
+          },
+          {
+            "name": "Require successful selection and Release validation",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 2
+          },
+          {
+            "name": "Run actions/checkout@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 3
+          },
+          {
+            "name": "Run actions/download-artifact@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 4
+          },
+          {
+            "name": "Run actions/download-artifact@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 5
+          },
+          {
+            "name": "Verify results and record historical origins",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 6
+          },
+          {
+            "name": "Run actions/upload-artifact@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 7
+          },
+          {
+            "name": "Post Run actions/checkout@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 14
+          },
+          {
+            "name": "Complete job",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 15
+          }
+        ]
+      }
+    ],
+    "selection": {
+      "required": 102,
+      "selected": 102,
+      "reused": 0,
+      "test_names": [
+        "adaptive_pc_mpi1",
+        "adaptive_pc_mpi2",
+        "adaptive_pc_mpi4",
+        "added_mass_pressure_mpi1",
+        "added_mass_pressure_mpi2",
+        "added_mass_pressure_mpi4",
+        "advanced_fsi_pc",
+        "distributed_mg_layout_mpi1",
+        "distributed_mg_layout_mpi2",
+        "distributed_mg_layout_mpi4",
+        "domains_verification",
+        "elastic_fsi_verification",
+        "element2d_oracles",
+        "field_amg_mpi1",
+        "field_amg_mpi2",
+        "field_amg_mpi4",
+        "fluid_verification",
+        "fsi_block_efficiency",
+        "fsi_branched_rcr",
+        "fsi_coo_verification",
+        "fsi_curved_inlet",
+        "fsi_diagnostics",
+        "fsi_diagnostics_mpi",
+        "fsi_flow",
+        "fsi_inlet",
+        "fsi_level_smoother_mpi1",
+        "fsi_level_smoother_mpi2",
+        "fsi_level_smoother_mpi4",
+        "fsi_metric_stabilization",
+        "fsi_moving_plane_rcr",
+        "fsi_periodic",
+        "fsi_pressure_convergence",
+        "fsi_pressure_operators",
+        "fsi_pressure_operators_mpi2",
+        "fsi_pressure_state",
+        "fsi_reservoir_pressure",
+        "fsi_sampled_inlet",
+        "fsi_tube",
+        "fsi_tube_rcr",
+        "fsi_tube_rcr_response",
+        "fsi_tube_wall_support",
+        "ghost_overlap_mpi1",
+        "ghost_overlap_mpi2",
+        "ghost_overlap_mpi4",
+        "interface_patch_mpi1",
+        "interface_patch_mpi2",
+        "interface_patch_mpi4",
+        "lame_wall",
+        "layout_policy_verification",
+        "matrix_free_mpi1",
+        "matrix_free_mpi2",
+        "matrix_free_mpi4",
+        "monolithic_fsi_mg_mpi1",
+        "monolithic_fsi_mg_mpi2",
+        "monolithic_fsi_mg_mpi4",
+        "monolithic_fsi_physical",
+        "monolithic_fsi_solid_status_mpi2",
+        "monolithic_fsi_solid_status_mpi4",
+        "p2_space_oracles",
+        "parallel_hdf5",
+        "parallel_hdf5_mpi",
+        "pc_rcr_port_mpi1",
+        "pc_rcr_port_mpi2",
+        "pc_rcr_port_mpi4",
+        "poisson_parallel",
+        "poisson_verification",
+        "pressure_schur_mpi1",
+        "pressure_schur_mpi2",
+        "pressure_schur_mpi4",
+        "rcr_port_fsi",
+        "rigid_fsi_verification",
+        "rigid_tube_verification",
+        "runtime_mpi",
+        "scalar2d_failure",
+        "scalar2d_space",
+        "scalar2d_time",
+        "scalar_affine_capacity",
+        "scalar_affine_capacity_restart",
+        "scalar_affine_diffusion",
+        "scalar_affine_diffusion_restart",
+        "scalar_affine_reaction",
+        "scalar_affine_reaction_restart",
+        "scalar_affine_robin",
+        "scalar_affine_robin_restart",
+        "scalar_assembly",
+        "scalar_capacity",
+        "scalar_capacity_restart",
+        "scalar_materials_failure",
+        "scalar_materials_restart",
+        "scalar_materials_space",
+        "scalar_operator_oracles",
+        "scalar_p2_failure",
+        "scalar_p2_restart",
+        "scalar_p2_time",
+        "scalar_p2_verification",
+        "scalar_reaction",
+        "scalar_reaction_restart",
+        "scalar_space_oracles",
+        "scalar_space_oracles_mpi2",
+        "solid_verification",
+        "tri_p2_oracles",
+        "womersley_flow"
+      ],
+      "fingerprint": "12b648c890e5d8880e26c149dffb92a10c251365e773e036b16bd854474d0b69"
+    },
+    "release": {
+      "commit": "06fce52bdd1e5b6a5252baa875ba3273dcdd42a6",
+      "mode": "release",
+      "selection": "explicit",
+      "petsc": "3.23.7",
+      "status": "passed",
+      "resources": {
+        "cpu_budget": 4,
+        "memory_bytes": 16464273408,
+        "cgroup": {
+          "/sys/fs/cgroup": {},
+          "/sys/fs/cgroup/system.slice": {
+            "cpu.max": "max 100000",
+            "memory.max": "max"
+          },
+          "/sys/fs/cgroup/system.slice/hosted-compute-agent.service": {
+            "cpu.max": "max 100000",
+            "memory.max": "max"
+          }
+        },
+        "build_jobs": 4
+      },
+      "test_counts": {
+        "passed": 102,
+        "failed": 0,
+        "skipped": 0
+      }
+    },
+    "python": {
+      "required": 102,
+      "selected": 102,
+      "same_set": true,
+      "reused": [],
+      "origins": {},
+      "previous_run_id": null,
+      "python": [
+        {
+          "tests": 36,
+          "seconds": 0.246,
+          "ok": true,
+          "log_line": 1196,
+          "module": "tests/test_ci_selection.py"
+        },
+        {
+          "tests": 6,
+          "seconds": 0.002,
+          "ok": true,
+          "log_line": 1207,
+          "module": "tests/test_cloud_evidence.py"
+        },
+        {
+          "tests": 6,
+          "seconds": 0.043,
+          "ok": true,
+          "log_line": 1212,
+          "module": "tests/test_lame_wall.py"
+        },
+        {
+          "tests": 3,
+          "seconds": 0.184,
+          "ok": true,
+          "log_line": 1217,
+          "module": "tests/test_rigid_tube.py"
+        },
+        {
+          "tests": 4,
+          "seconds": 0.001,
+          "ok": true,
+          "log_line": 1222,
+          "module": "tests/test_scalar_affine_robin_reference.py"
+        },
+        {
+          "tests": 13,
+          "seconds": 0.027,
+          "ok": true,
+          "log_line": 1227,
+          "module": "tests/test_womersley.py"
+        }
+      ],
+      "python_total": 68,
+      "all_python_passed": true,
+      "plan_source_log": "job-146474756171-selection.log",
+      "plan_extraction": {
+        "start_line": 238,
+        "body_end_line": 1193,
+        "closing_brace_line": 1199,
+        "note": "stderr unittest output interleaved before the buffered closing brace; only observed JSON content reconstructed"
+      },
+      "fixture_output_note": "Reusing successful same-PR receipt from run 10 and testcase failure/error/skipped annotations are unit-test fixture output; actual plan reused=[], origins={}, previous_run_id=null."
+    },
+    "policy_fingerprint": {
+      "source_head": "208f302b33c5c9ed89401b045e737b44aa6fe71d",
+      "computed": "12b648c890e5d8880e26c149dffb92a10c251365e773e036b16bd854474d0b69",
+      "observed_plan": "12b648c890e5d8880e26c149dffb92a10c251365e773e036b16bd854474d0b69",
+      "matches": true,
+      "algorithm": "sha256 of ordered path + NUL + file bytes + NUL, as implemented in selection.fingerprint",
+      "files": [
+        {
+          "path": "scripts/cloud/selection.json",
+          "bytes": 71999,
+          "sha256": "09273d7e3ca36d649b9ef90f4a16163e907823a2019626340ba209eaf02de4d2"
+        },
+        {
+          "path": "scripts/cloud/selection.py",
+          "bytes": 9524,
+          "sha256": "0be534fb47b2eb50d938275bbf449b0c3a6424defd442b1dc0af5257a0647750"
+        },
+        {
+          "path": "scripts/cloud/receipt.py",
+          "bytes": 7498,
+          "sha256": "f58b3284e62003ccea5b8b4fd577b058c291baf94f0805730012ecc5d7c80cb8"
+        },
+        {
+          "path": "scripts/cloud/validate.py",
+          "bytes": 15157,
+          "sha256": "0d30fa0fee03a67637b7b3a9671ae7655550b61568ba580ac4ebb78613023c49"
+        },
+        {
+          "path": "scripts/cloud/run.sh",
+          "bytes": 2235,
+          "sha256": "02ef856fc16526759e6e3b3f20a1a70eb71b9fadfa6ae123f33d5e1aee4d4f09"
+        },
+        {
+          "path": "scripts/cloud/restore.sh",
+          "bytes": 1809,
+          "sha256": "cbd0ff0aa59ed1af148185947e02d2ffca5eb1cc03af190976fa9dfa00935b43"
+        },
+        {
+          "path": ".github/workflows/core-numerics.yml",
+          "bytes": 9669,
+          "sha256": "d7360fc66f2dec3c299c9d708804d1823f9e856e9c87d0ebd1b6826d8d7d691a"
+        },
+        {
+          "path": "CMakeLists.txt",
+          "bytes": 3443,
+          "sha256": "286e3f0df7c0faeef86b069106839dd682d5bee1f06114239a89271e50eb1adb"
+        },
+        {
+          "path": "CMakePresets.json",
+          "bytes": 979,
+          "sha256": "96ff8459f913b1f91722f750d53c52a9691bf2aac38b418df390553f9924ee37"
+        },
+        {
+          "path": "environments/petsc-3.23.7-linux-64.lock",
+          "bytes": 15026,
+          "sha256": "4b83ceb31a805aab979b5f14fd6cb22ccf777659767f27b44c08ed73ac186892"
+        },
+        {
+          "path": "cmake/EONSimBlasLapackProvider.cmake",
+          "bytes": 10055,
+          "sha256": "afbf71c2fb878fea357a83d146329903bc55221ddb04e2edcaff66bdf65c41bd"
+        },
+        {
+          "path": "cmake/EONSimModules.cmake",
+          "bytes": 5331,
+          "sha256": "d3c6d81d934bfcfb82c0b9617a0519836f4319f755b076888d80333b33306bd8"
+        },
+        {
+          "path": "cmake/EONSimPETScProvider.cmake",
+          "bytes": 16146,
+          "sha256": "a4616ae83a62a51b79dca5cbc7c4380d88943dafd79ce760652e842bedc3f1f4"
+        },
+        {
+          "path": "cmake/EONSimTestLabels.cmake",
+          "bytes": 1972,
+          "sha256": "3e4e22b644d4bd385d8c5692ded1bcf9e22dfd4cc64a6e222bf4742fb8da0e74"
+        },
+        {
+          "path": "cmake/EONSimTests.cmake",
+          "bytes": 41354,
+          "sha256": "b1ea9a33d9eeed3c5cc4f9e601d6bd4b08db6ba37e5b4af132652681a85314c2"
+        },
+        {
+          "path": "cmake/FindMPI.cmake",
+          "bytes": 5519,
+          "sha256": "d20c251830f7884c640cc00e5b85fc6d7a78537e6c0dc2fc20319d074cb3d6bb"
+        }
+      ]
+    },
+    "receipt": {
+      "status": "passed",
+      "covered": 102,
+      "executed": 102,
+      "reused": 0,
+      "origin_run_ids": [
+        47773363736
+      ],
+      "origin_commits": [
+        "06fce52bdd1e5b6a5252baa875ba3273dcdd42a6"
+      ],
+      "all_origins_release_only": true,
+      "source_log": "job-146480078350-receipt.log"
+    },
+    "website": {
+      "check_success": true,
+      "actual_build_executed": false,
+      "actual_isolation_check_executed": false,
+      "reason": "No website changes; source-stage path rule skipped build",
+      "jobs": [
+        {
+          "id": 146474755906,
+          "name": "Build VitePress",
+          "status": "completed",
+          "conclusion": "success",
+          "run_id": 47773363723,
+          "logs_url": null,
+          "steps": [
+            {
+              "name": "Set up job",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 1
+            },
+            {
+              "name": "Select website work",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 2
+            },
+            {
+              "name": "Checkout",
+              "status": "completed",
+              "conclusion": "skipped",
+              "number": 3
+            },
+            {
+              "name": "Setup Node.js",
+              "status": "completed",
+              "conclusion": "skipped",
+              "number": 4
+            },
+            {
+              "name": "Install website dependencies",
+              "status": "completed",
+              "conclusion": "skipped",
+              "number": 5
+            },
+            {
+              "name": "Add draft and template isolation sentinels",
+              "status": "completed",
+              "conclusion": "skipped",
+              "number": 6
+            },
+            {
+              "name": "Build public website",
+              "status": "completed",
+              "conclusion": "skipped",
+              "number": 7
+            },
+            {
+              "name": "Check Markdown and unpublished content isolation",
+              "status": "completed",
+              "conclusion": "skipped",
+              "number": 8
+            },
+            {
+              "name": "Complete job",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 9
+            }
+          ]
+        }
+      ]
+    },
+    "artifacts": [
+      {
+        "id": 16039951472,
+        "node_id": "MDg6QXJ0aWZhY3QxNjAzOTk1MTQ3Mg==",
+        "name": "incremental-receipt",
+        "size_in_bytes": 1682,
+        "url": "https://api.github.com/repos/saitoasukakawaii/EONSim-new/actions/artifacts/16039951472",
+        "archive_download_url": "https://api.github.com/repos/saitoasukakawaii/EONSim-new/actions/artifacts/16039951472/zip",
+        "expired": false,
+        "digest": "sha256:99c58ae344558c019fa0adcb7c6f028fc98b4095ebe76b5db837c043883a78cb",
+        "created_at": "2026-12-07T07:50:02Z",
+        "updated_at": "2026-12-07T07:50:02Z",
+        "expires_at": "2026-12-21T07:50:02Z",
+        "workflow_run": {
+          "id": 47773363736,
+          "repository_id": 1439324333,
+          "head_repository_id": 1439324333,
+          "head_branch": "codex/fem-gen-09-affine-robin",
+          "head_sha": "208f302b33c5c9ed89401b045e737b44aa6fe71d"
+        },
+        "upload_log": "job-146480078350-receipt.log",
+        "api_upload_log_match": true,
+        "zip_downloaded": false,
+        "zip_contents_independently_inspected": false
+      },
+      {
+        "id": 16039297850,
+        "node_id": "MDg6QXJ0aWZhY3QxNjAzOTI5Nzg1MA==",
+        "name": "numerics-3.23.7-release-06fce52bdd1e5b6a5252baa875ba3273dcdd42a6",
+        "size_in_bytes": 3906468,
+        "url": "https://api.github.com/repos/saitoasukakawaii/EONSim-new/actions/artifacts/16039297850",
+        "archive_download_url": "https://api.github.com/repos/saitoasukakawaii/EONSim-new/actions/artifacts/16039297850/zip",
+        "expired": false,
+        "digest": "sha256:60ba002e7e7b7c71e0be17077aed63b0a3f99d5fefbee1672bb7da3ee76d2121",
+        "created_at": "2026-12-07T07:49:32Z",
+        "updated_at": "2026-12-07T07:49:32Z",
+        "expires_at": "2026-12-21T07:49:30Z",
+        "workflow_run": {
+          "id": 47773363736,
+          "repository_id": 1439324333,
+          "head_repository_id": 1439324333,
+          "head_branch": "codex/fem-gen-09-affine-robin",
+          "head_sha": "208f302b33c5c9ed89401b045e737b44aa6fe71d"
+        },
+        "upload_log": "job-146474931737-release.log",
+        "api_upload_log_match": true,
+        "zip_downloaded": false,
+        "zip_contents_independently_inspected": false
+      },
+      {
+        "id": 16038263700,
+        "node_id": "MDg6QXJ0aWZhY3QxNjAzODI2MzcwMA==",
+        "name": "incremental-plan",
+        "size_in_bytes": 2057,
+        "url": "https://api.github.com/repos/saitoasukakawaii/EONSim-new/actions/artifacts/16038263700",
+        "archive_download_url": "https://api.github.com/repos/saitoasukakawaii/EONSim-new/actions/artifacts/16038263700/zip",
+        "expired": false,
+        "digest": "sha256:c8715c55d27e97540d5d807c7c2b9050184fe1040f5c06acf0e01d5944157d54",
+        "created_at": "2026-12-07T07:38:09Z",
+        "updated_at": "2026-12-07T07:38:09Z",
+        "expires_at": "2026-12-21T07:38:08Z",
+        "workflow_run": {
+          "id": 47773363736,
+          "repository_id": 1439324333,
+          "head_repository_id": 1439324333,
+          "head_branch": "codex/fem-gen-09-affine-robin",
+          "head_sha": "208f302b33c5c9ed89401b045e737b44aa6fe71d"
+        },
+        "upload_log": "job-146474756171-selection.log",
+        "api_upload_log_match": true,
+        "zip_downloaded": false,
+        "zip_contents_independently_inspected": false
+      }
+    ],
+    "files": {
+      "artifacts_core_final.json": {
+        "bytes": 2753,
+        "sha256": "0cae086f7228a093a9a87fbaac9502a86c4880391054fff0d802567147217ae9"
+      },
+      "artifacts_core_initial.json": {
+        "bytes": 856,
+        "sha256": "f3f1b5b7b53f74d3493e53327ae447e02bd7c89cb34a613dfcd5fcb36a9cb639"
+      },
+      "build_audit.py": {
+        "bytes": 9607,
+        "sha256": "0425252f81eecb054f8f7c748056ddeb6dadd36e53bcf86b9f36e58e0efee6bd"
+      },
+      "head_commit.json": {
+        "bytes": 1442,
+        "sha256": "b6812c203c858e7450a8f1294a9af3d6277f4a06da86c3cd4ebe9bcf0f038802"
+      },
+      "job-146474755906-website.log": {
+        "bytes": 4625,
+        "sha256": "b5e8373328eb2fe783e2491478ef19e1475622dca76096123a3d6a93137b865d"
+      },
+      "job-146474756171-selection.log": {
+        "bytes": 79554,
+        "sha256": "956d7bb125a9336f2c919c40274565a0f7afbea062ad59d25359824ef8efdd97"
+      },
+      "job-146474931737-release.log": {
+        "bytes": 59230,
+        "sha256": "699fd19360a94bb9a1c1a611589ba7e7f25ce09acd033934d5f7c5df7e5892c1"
+      },
+      "job-146480078350-receipt.log": {
+        "bytes": 70205,
+        "sha256": "c6626e336ba489d31f8763945a784ae543ef34395c0c3c54bbb8e783ac0a7eed"
+      },
+      "jobs_core_final.json": {
+        "bytes": 5458,
+        "sha256": "4268a4cb118d19d774166496022a5bd3310de90cbd37e03cf33b0a1cf38721ec"
+      },
+      "jobs_core_initial.json": {
+        "bytes": 3603,
+        "sha256": "4c337333e0bb45995d401434ce0f27a094b0cb4270c5339d039354a2245ee10a"
+      },
+      "jobs_core_poll1.json": {
+        "bytes": 3603,
+        "sha256": "4c337333e0bb45995d401434ce0f27a094b0cb4270c5339d039354a2245ee10a"
+      },
+      "jobs_core_poll10.json": {
+        "bytes": 5458,
+        "sha256": "4268a4cb118d19d774166496022a5bd3310de90cbd37e03cf33b0a1cf38721ec"
+      },
+      "jobs_core_poll2.json": {
+        "bytes": 3603,
+        "sha256": "4c337333e0bb45995d401434ce0f27a094b0cb4270c5339d039354a2245ee10a"
+      },
+      "jobs_core_poll3.json": {
+        "bytes": 3603,
+        "sha256": "4c337333e0bb45995d401434ce0f27a094b0cb4270c5339d039354a2245ee10a"
+      },
+      "jobs_core_poll4.json": {
+        "bytes": 3603,
+        "sha256": "4c337333e0bb45995d401434ce0f27a094b0cb4270c5339d039354a2245ee10a"
+      },
+      "jobs_core_poll5.json": {
+        "bytes": 3603,
+        "sha256": "4c337333e0bb45995d401434ce0f27a094b0cb4270c5339d039354a2245ee10a"
+      },
+      "jobs_core_poll6.json": {
+        "bytes": 3603,
+        "sha256": "4c337333e0bb45995d401434ce0f27a094b0cb4270c5339d039354a2245ee10a"
+      },
+      "jobs_core_poll7.json": {
+        "bytes": 3603,
+        "sha256": "4c337333e0bb45995d401434ce0f27a094b0cb4270c5339d039354a2245ee10a"
+      },
+      "jobs_core_poll8.json": {
+        "bytes": 3603,
+        "sha256": "4c337333e0bb45995d401434ce0f27a094b0cb4270c5339d039354a2245ee10a"
+      },
+      "jobs_core_poll9.json": {
+        "bytes": 3985,
+        "sha256": "3bb3024d9a2cea00f9b3d5460d28de9cc89354ffcf9836fded3225686fca6255"
+      },
+      "jobs_website.json": {
+        "bytes": 1625,
+        "sha256": "12c0786472f793e3c9133870107ea16b4a0fbcb74e3e1141fb551124c0d98618"
+      },
+      "merge_preview.json": {
+        "bytes": 2957,
+        "sha256": "f64d49eab75c0d772de03c693353e10f33ccef4847dca5a7791e6a4c0d04dabc"
+      },
+      "policy-fingerprint-audit.json": {
+        "bytes": 2955,
+        "sha256": "3b1d444a5a49294826e21f616019dfd7d2e16c4f5e58459e7a4e7ba611be5789"
+      },
+      "pr_initial.json": {
+        "bytes": 21885,
+        "sha256": "8eec166fd09328be6007cf543a190503b2d14a7fa74dc7b70daafd006e972a5c"
+      },
+      "receipt-from-job-log.json": {
+        "bytes": 21970,
+        "sha256": "f3b3bd21e0ec1703a3eff453c943f5fec3593c896c6c866778893642496ccf7e"
+      },
+      "release-notice-from-job-log.json": {
+        "bytes": 620,
+        "sha256": "7f65a835f19c43b4082eb392093fd41c157ad2077578518eaa0a2390184482b6"
+      },
+      "run_core_final.json": {
+        "bytes": 15288,
+        "sha256": "f121516ee13d02eedf99b87a3e58e39c610031500f65514369009cae392453c0"
+      },
+      "run_core_initial.json": {
+        "bytes": 15285,
+        "sha256": "b91f79bb7d026ef3a6b6f838bcf7ab63225b466f58ede0a9e5448bf37ef99e20"
+      },
+      "run_website.json": {
+        "bytes": 15282,
+        "sha256": "8576f5bd42c7d5c62c5ed9f85e6832730286213b7faa8e8fb83988cc30986c1d"
+      },
+      "runs_initial.json": {
+        "bytes": 845,
+        "sha256": "9c5d7c0a5aee9e47c53603d3945bc7cf675a02ada0976b75dab28b060cf5d280"
+      },
+      "selection-plan-from-job-log.json": {
+        "bytes": 27558,
+        "sha256": "fddb871b1e44f8826c923bb21c15f7aab1e8cb4488f14aea589abfd2c728c157"
+      },
+      "selection-python-audit.json": {
+        "bytes": 1554,
+        "sha256": "5afbc07d63a92c334885a6e79fa8a2fb70395cc889ad850f3c396a3facc8b2f2"
+      }
+    },
+    "limitations": [
+      "Artifact ZIPs were not downloaded or independently inspected.",
+      "The Release notice directly reports 102 passed, 0 failed, 0 skipped. Test-name equality with its summary is validated by the completed receipt job; this audit independently compares the printed plan and receipt and their origins.",
+      "Raw JUnit/Test.xml/summary.json contents are preserved in the remote numerics artifact, but were not individually retrieved by this connector-only audit.",
+      "This is the source head only; final documentation head and merge require separate verification."
+    ],
+    "root_crosscheck": {
+      "status": "passed",
+      "source_run": 47773363736,
+      "head": "208f302b33c5c9ed89401b045e737b44aa6fe71d",
+      "tree": "680c3f8377bfe43a246fa1574f5962c6c06d53e7",
+      "receipt_reparsed_from_original_log": true,
+      "cumulative_diff_selection_matches": 102,
+      "release_notice_passed": 102,
+      "failed": 0,
+      "skipped": 0,
+      "reused": 0,
+      "python_counts_from_original_log": [
+        36,
+        6,
+        6,
+        3,
+        4,
+        13
+      ],
+      "all_origin_records_match_source": true,
+      "fingerprint_recomputed": "12b648c890e5d8880e26c149dffb92a10c251365e773e036b16bd854474d0b69",
+      "merge_preview_tree_and_parents_match": true,
+      "artifact_metadata_upload_logs_match": 3,
+      "zip_downloaded": false,
+      "numerical_reruns": 0
+    },
+    "audit_file": {
+      "path": "/workspace/scratch/5713e5315747/gen09-source-ci/audit.json",
+      "bytes": 25457,
+      "sha256": "dabb4b8c8b9df4d771d70a266c05569e3b300b56fee3ff7304df4d73db219559"
+    }
+  },
+  "delivery_checkpoint": {
+    "pr_url": "https://github.com/saitoasukakawaii/EONSim-new/pull/104",
+    "phase": "source CI passed; final documentation head pending",
+    "required_checks": [
+      "Select affected checks",
+      "PETSc 3.23.7 / release",
+      "Record incremental evidence",
+      "Build VitePress"
+    ],
+    "merge_method": "squash with expected head SHA",
+    "status_authority": "GitHub PR and final-head workflow metadata; no future result is predeclared"
+  },
+  "documentation_preflight": {
+    "markdown_files": 7,
+    "relative_targets_checked": 657,
+    "source_sha256_matches": 15,
+    "sparse_tracked_paths_accepted": true,
+    "errors": [],
+    "numerical_runs": 0,
+    "website_build": "Remote final-head check required",
+    "checker_note": "Relative file/directory targets and fences checked; external URLs and fragments are not fetched.",
+    "receipt": {
+      "path": "/workspace/scratch/5713e5315747/gen09-document-check.json",
+      "sha256": "b097971dd2c4effff220a13e3b8ef8311f98b43b27266e84e803c11f6674691a"
+    },
+    "checker": {
+      "path": "/workspace/scratch/5713e5315747/gen09-document-check.py",
+      "sha256": "3a778df38f0b6b0fe6c203939d0fa6d41c074848c17cc9dbb5093c5ca143935c"
+    }
+  }
+}

@@ -170,7 +170,7 @@ struct ScalarBoundary {
     std::string region; ///< Numeric physical tag or unique physical name, dimension 1.
     Type type=Type::dirichlet;
     ScalarFunction value;
-    double robin_coefficient=0; ///< k grad(u).n + coefficient*u = value.
+    ScalarRobinCoefficient2D robin_coefficient; ///< n.K.grad(u)+coefficient*u=value; non-Robin uses the zero sentinel.
 };
 struct Scalar2DConfig {
     int degree=1;

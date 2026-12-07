@@ -27,6 +27,7 @@ ScalarAssemblyPlan prepare_scalar_assembly(MPI_Comm comm,const ScalarSpace2D& sp
             if(!plan.boundaries.emplace(tag,bc).second)
                 throw std::runtime_error(space.quadratic()?"Duplicate P2 boundary":"Duplicate scalar boundary tag/name");
             anchored|=bc.type!=ScalarBoundary::Type::neumann;
+            plan.affine_robin|=bc.type==ScalarBoundary::Type::robin&&!bc.robin_coefficient.is_constant();
         }
         plan.nullspace=!config.transient&&!anchored;
         plan.materials=prepare_scalar_materials(mesh,config);
@@ -97,11 +98,28 @@ ScalarAssemblyPlan prepare_scalar_assembly(MPI_Comm comm,const ScalarSpace2D& sp
             data.endpoints={mesh.nodes[edge.nodes[0]].position,mesh.nodes[edge.nodes[1]].position};
             data.quadrature=make_scalar_boundary_quadrature(data.endpoints,space.cell_spec(data.cell));
             const auto& diffusivity=plan.materials.cells[data.cell];
+            const auto& bc=plan.boundaries.at(data.tag);
+            if(bc.type==ScalarBoundary::Type::robin) {
+                // Physical affine alpha on a straight edge is a convex
+                // combination of its endpoint values, independent of the
+                // P1/P2 trace basis. Interior Gauss points alone miss a bad end.
+                for(const auto& endpoint:data.endpoints) {
+                    const double value=bc.robin_coefficient.evaluate(endpoint[0],endpoint[1]);
+                    if(!(value>0)||!std::isfinite(value))
+                        throw std::runtime_error("Scalar Robin coefficient must be positive and finite at every boundary endpoint");
+                }
+            }
             for(std::size_t qi=0;qi<data.quadrature.points.size();++qi) {
                 const auto& point=data.quadrature.points[qi];
                 try {data.diffusivities[qi]=diffusivity.evaluate(point.position[0],point.position[1]);}
                 catch(const std::exception& error) {
                     throw std::runtime_error(std::string("Scalar diffusivity must be positive definite and finite at boundary quadrature points: ")+error.what());
+                }
+                if(bc.type==ScalarBoundary::Type::robin) {
+                    const double value=bc.robin_coefficient.evaluate(point.position[0],point.position[1]);
+                    if(!(value>0)||!std::isfinite(value))
+                        throw std::runtime_error("Scalar Robin coefficient must be positive and finite at boundary quadrature points");
+                    data.robin_coefficients[qi]=value;
                 }
             }
             const auto dofs=space.boundary_dofs(ei);

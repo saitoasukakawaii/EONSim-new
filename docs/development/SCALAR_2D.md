@@ -3,7 +3,7 @@
 本增量提供平面 Tri3/P1、Quad4/Q1 及共边相容混合网格上的 Poisson 与瞬态扩散，
 FEM-GEN-05 增加可选的静态非负反应项，FEM-GEN-06 接入静态仿射容量，
 FEM-GEN-07 将反应系数扩展为静态仿射函数，FEM-GEN-08 将扩散张量扩展为
-静态物理 XY 仿射函数；验收状态见对应小节。
+静态物理 XY 仿射函数，FEM-GEN-09 为 Robin 系数增加同类空间定律；验收状态见对应小节。
 它不是二维流体、曲面 PDE、非匹配接口或三维混合体网格支持。本二维标量路径的阶段验收最多 4 MPI rank；P2 支持限于下述直边三角形，不代表三维高阶或多节点资格认证。
 
 ## 共用空间与局部算子（FEM-GEN-01）
@@ -112,7 +112,7 @@ GEN02 不包含 K 的连续空间变化，静态仿射 K 及其制造解散度�
 系数随时间变化、非线性和材料历史仍未实现；分区域常容量见 FEM-GEN-04，
 物理 XY 上的静态仿射容量见 FEM-GEN-06。
 
-当 K 与 capacity 为常量、reaction 为零且容量/反应区域映射均为空时，旧各向同性配置继续走原标量局部算术及 checkpoint 签名；矩阵 `[[k,0],[0,k]]`
+当 K 与 capacity 为常量、reaction 为零、容量/反应区域映射均为空且所有 Robin 梯度为零时，旧各向同性配置继续走原标量局部算术及 checkpoint 签名；矩阵 `[[k,0],[0,k]]`
 与正数 k 使用同一签名。P1/Q1 的旧标量区域签名也保留。
 新的非各向同性材料或 P2 区域配置使用包含默认材料、全部区域 tag 及每个张量
 独立分量的签名域；更改任何这些材料数据会拒绝重启。即使默认材料暂未被任何
@@ -174,7 +174,7 @@ P1/Q1 的 `stage_flux_balance` 使用同一
 单元容量计算率项；P2 仍没有这项日志诊断。
 
 容量在一次运行中静态不变，BDF2 保存的仍是 u 的接受历史，alpha 保存的仍是
-u 的算法导数，不保存容量加权场。在本节常量 K 路径中，所有容量梯度为零、reaction 为零且 `reaction_regions` 为空时，
+u 的算法导数，不保存容量加权场。在本节常量 K 路径中，所有容量/Robin 梯度为零、reaction 为零且 `reaction_regions` 为空时，
 省略 `capacity_regions` 或写 `{}` 保留旧的
 checkpoint 签名域、参数序列及统一容量算术。有非空覆盖时，P1/Q1 使用
 `scalar2d-capacity-v1-`、P2 使用 `scalar-p2-capacity-v1-` 签名前缀；签名包含
@@ -184,7 +184,8 @@ checkpoint 签名域、参数序列及统一容量算术。有非空覆盖时，
 checkpoint dataset、P2 整数空间身份、同分区恢复和 accepted/trial 协议沿用。
 若同时启用下文的反应签名域，则在完整 K/c 身份之后继续记录反应配置；
 FEM-GEN-06 的非零容量梯度使用优先级更高的完整仿射容量域；FEM-GEN-07
-的非零反应梯度再优先于该域，GEN08 的非零扩散梯度优先级最高，具体参数内容见各节。
+的非零反应梯度再优先于该域，GEN08 的非零扩散梯度优先于上述材料域，
+GEN09 的非零 Robin 梯度使用最高优先级域；具体参数内容见各节。
 
 ### 可运行的分层容量示例
 
@@ -299,10 +300,10 @@ Neumann 问题此时不检查旧的零总载荷条件，不设置常数零空间
 ### 零反应兼容与配置身份
 
 reaction 省略或为 0，且 `reaction_regions` 省略或为 `{}` 时，矩阵和制造源项
-跳过反应乘加，保留旧日志列。未启用下文仿射容量/扩散域时，继续使用原 K/c 决定的
+跳过反应乘加，保留旧日志列。未启用下文仿射容量/扩散/Robin 域时，继续使用原 K/c 决定的
 签名域和参数序列。`+0` 与 `-0` 采用同一反应签名数值。
 
-在 K、容量与反应的全部梯度为零时，默认 reaction>0 或反应映射非空则分别启用 `scalar2d-reaction-v1-` 和
+在 K、容量、反应与 Robin 的全部梯度为零时，默认 reaction>0 或反应映射非空则分别启用 `scalar2d-reaction-v1-` 和
 `scalar-p2-reaction-v1-`。新域记录完整 K/c/r 默认值及三个规范化映射的数量、
 排序 tag 与系数，包括本 rank 没有的区域和未被单元使用的默认值。非空全零
 覆盖仍属于新配置身份；改变默认值、增删或修改覆盖都须拒绝原 checkpoint。
@@ -424,7 +425,7 @@ P1/Q1 的 stage 容量率和制造源项诊断读取同一缓存，反应与边�
 容量静态不变，BDF2 继续保存 u，alpha 继续保存 u 的算法率；端点恢复、lifting、
 接受/重试协议和 checkpoint dataset 均沿用。
 
-K 与反应的全部梯度为零且任一配置容量梯度非零时，使用 `scalar2d-affine-capacity-v1-` /
+K、反应与 Robin 的全部梯度为零且任一配置容量梯度非零时，使用 `scalar2d-affine-capacity-v1-` /
 `scalar-p2-affine-capacity-v1-`。新域记录完整 K/c/r 默认值和排序后的规范映射，
 容量记录截距及 XY 梯度，包括未使用 fallback 和本 rank 没有的区域。所有配置
 梯度均为零时保留原各域与参数次序；`{constant: 2, gradient: [0, -0]}` 与 `2`
@@ -563,14 +564,14 @@ P1/Q1 的阶段反应积分读取相同缓存；日志 `integral` 仍为端点 `
 
 ### 配置身份与兼容范围
 
-当全部扩散梯度为零而任一配置反应梯度非零时，包括未使用默认值，使用
+当全部扩散与 Robin 梯度为零而任一配置反应梯度非零时，包括未使用默认值，使用
 `scalar2d-affine-reaction-v1-` / `scalar-p2-affine-reaction-v1-`。
 该域优先于仿射容量域，记录完整 K、完整容量截距/XY 梯度三元组、完整反应
 截距/XY 梯度三元组，以及各映射数量和排序后的规范 tag；容量为常量时也记录
 其两个零梯度。默认值未被实际单元使用、某区域不在当前 rank 上，仍保留全部
 配置身份。更改其中任一物理系数都必须拒绝原 checkpoint，不能以采样值代替配置。
 
-K 与反应的全部梯度为零时保留 GEN06 及更早版本的签名域、参数次序和常量算术；
+K、反应与 Robin 的全部梯度为零时保留 GEN06 及更早版本的签名域、参数次序和常量算术；
 `{constant: 2, gradient: [0, -0]}` 与 `2` 等价，所有带符号零规范化。
 没有增加 checkpoint dataset、时间状态、DoF 或稀疏图。新增缓存每本地单元
 占 16 个 double，反应定律比原单值多两个梯度分量；未测量速度或峰值内存。
@@ -674,13 +675,13 @@ BE、变步 BDF2、generalized-alpha、端点恢复和 Dirichlet lifting 沿用�
 
 ### 完整身份与六类历史域
 
-任一配置扩散梯度非零，包括未使用默认值，均选择最高优先级的
+所有 Robin 梯度为零而任一配置扩散梯度非零时，包括未使用默认值，选择
 `scalar2d-affine-diffusion-v1-` / `scalar-p2-affine-diffusion-v1-`。
 新域记录默认 K 和所有规范 tag 排序的区域 K，每个 K 按 K0/Gx/Gy 各自的
 `(xx,xy,yy)` 顺序写入九个系数；同时记录完整 c/r 截距与 XY 梯度三元组、
 各映射数量和全部区域，不因常量或本 rank 未使用而省略。签名不依赖当前采样值。
 
-当所有 K 梯度为零时，按原条件选择下面六类历史签名，参数次序和常量算术保留：
+当所有 K 与 Robin 梯度为零时，按原条件选择下面六类历史签名，参数次序和常量算术保留：
 
 | 历史族 | P1/Q1 前缀 | P2 前缀 |
 |---|---|---|
@@ -734,6 +735,146 @@ Q1 alpha、P2 BDF2、显式源与 MMS 对照、移位非 SPD 截距、四种分�
 远端源码资格跟踪 [run 47765497815](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47765497815)，
 最终检查与合并状态以 [PR #103](https://github.com/saitoasukakawaii/EONSim-new/pull/103) 为准。范围限于现有二维空间与静态仿射
 SPD K；时变/非线性/更高次 K、半正定或不定扩散、新拓扑、性能和多节点资格未扩展。
+
+## 静态仿射 Robin（FEM-GEN-09）
+
+Tri3/P1、Quad4/Q1、共形 P1/Q1 混合网格及直边 Tri3/P2 的 Robin 条件支持
+`n·K·grad(u)+alpha(x,y)*u=g`，其中 `alpha=a0+ax*x+ay*y`。坐标使用网格物理 XY，
+截距相对于原点定义，不随边中心平移。`coefficient` 可继续写正有限标量，或使用
+严格的仿射对象；以下为单位方形右边界的配置片段：
+
+```yaml
+scalar2d:
+  boundaries:
+    - region: right
+      type: robin
+      coefficient:
+        constant: 2
+        gradient: [0.5, 1.25]
+      value: {polynomial: [7, 2.5, 5.25, 0.5, 2.25, 2.5]}
+```
+
+`constant` 和 `gradient` 均必填，gradient 必须恰含两个有限数；截距也须有限。
+缺字段、未知/重复键、错误形状、NaN/Inf 均拒绝，不支持任意表达式、rate 或
+z 梯度。每个 Robin 条件必须明确填写 coefficient；Dirichlet/Neumann 不允许
+该字段。region 仍解析为 dimension=1 的规范 tag；名称/数字别名重复或全局
+不存在的标签均拒绝，某 rank 没有该标签的边是合法情况。
+
+`ScalarRobinCoefficient2D` 的默认构造仅给非 Robin 条件保存未使用的零 sentinel。
+这不允许用户写 `coefficient: 0`：显式常量及零梯度对象必须严格正有限；
+`{constant: 2, gradient: [0, -0]}` 与 `2` 等价，求值直接返回常量，不做坐标乘加。
+三个系数中的 signed zero 均规范化。非零梯度对象允许零或负截距，实际合法性
+由下面的边界支撑检查决定。
+
+### 只在实际闭直边上要求正性
+
+Robin 系数只作用于配置的外边，不要求它在原点、相邻单元内部或其他边界的
+延拓为正。例如单位方形右边 `x=1` 上 `alpha=-1+2*x` 恒为 1，虽然左边延拓为负，
+仍满足该 Robin 条件的支撑要求。对任意实际直边的端点 p0、p1，
+
+\[
+\alpha((1-s)p_0+s p_1)=(1-s)\alpha(p_0)+s\alpha(p_1),\qquad 0\le s\le1.
+\]
+
+因此两端严格正即可保证整个闭边为正。P2 的场迹基函数允许取负值，但几何仍是
+直线段，不影响上述凸组合证明。**零端点也拒绝**，不能只靠内部 Gauss 点判断。
+solve 的 geometry `local_stage` 检查 Robin 端点，并复验实际四个边积分点的
+正有限性，捕获有限输入在物理坐标求值时的溢出；不会对非 Robin 的零缓存做
+正性判断。局部错误同步后才进入全局标签存在性检查，不在可能抛错的本地
+回调里增加 collective。`-prepare` 仍负责语法/系数与原网格、分区准备，
+实际边支撑检查在 solve 时完成。
+
+### 边矩阵、显式载荷与制造解时间层
+
+Robin 的局部弱式项为
+
+\[
+B_{R,ij}=\int_{\Gamma_R}\alpha N_iN_j\,ds,\qquad
+b_{R,i}=\int_{\Gamma_R}gN_i\,ds.
+\]
+
+`ScalarAssemblyBoundary::robin_coefficients` 按原四点顺序缓存 alpha，
+`natural(edge,point,K_q,alpha_q)` 与边矩阵读取同一个点值。显式 value 已是完整
+`g=n·K·grad(u)+alpha*u`，不会再次乘 K 或 alpha。内置制造解在原 stage 时刻
+使用相同边点 K/alpha 计算 g；P1/Q1 的单位法向量算术和 P2 的边向量算术保留。
+上面的 value 对应 `K=[[3,1],[1,2]]`、`u=1+x+2*y`，此时右边外向 conormal 为 5。
+显式 value 仍限于现有二次 polynomial/rate 格式；仿射 alpha 与二次 u 的乘积
+可能为三次，GEN09 没有为此扩展输入多项式次数。
+
+体 PDE 不变，不增加 `grad(alpha)`、Robin 历史载荷或新的时间状态。Robin
+矩阵作用于当前求解的 stage 未知量，历史载荷仍只由容量质量矩阵产生。
+BE、变步 BDF2、generalized-alpha、端点恢复、Dirichlet lifting、接受/重试和
+checkpoint dataset 沿用。P1/Q1 的已有 `stage_flux_balance` 仍使用场梯度重构
+的 conormal，不改成施加的 Robin 载荷积分；P2 不因此新增该诊断。
+
+在现有连通域与 SPD 扩散下，任一实际正 Robin 边的能量项
+`integral_R(alpha*v^2)` 约束常数模态，继续采用已有 anchoring 规则。配置标签
+须全局实际存在，允许该边仅由一个 rank 持有。纯 Neumann、反应定解与体积
+零均值规则保持；不支持零/负 Robin 的新零空间语义或多连通分量。
+
+### 完整边界身份与七类历史域
+
+任一配置 Robin 梯度非零时，最高优先级前缀为 `scalar2d-affine-robin-v1-` /
+`scalar-p2-affine-robin-v1-`，优先于仿射扩散及其他材料域。新域记录边界数量，
+按规范 tag 排序记录全部边界的 tag/type、alpha 截距/XY 梯度三元组以及完整
+value 多项式和 rate，非 Robin 保留零三元组。随后记录完整默认及区域材料：
+K 的 K0/Gx/Gy 九系数，c/r 的截距与 XY 梯度三系数，各映射数量及排序 tag。
+常量、未使用材料默认值和本 rank 没有的边界/区域均不省略。即使更改截距与
+法向梯度后在当前边上取值完全相同，完整 law 身份仍不同，须拒绝原 checkpoint。
+
+所有 Robin 梯度为零时保留原七类域和原参数次序：上节六类历史域，以及
+`scalar2d-affine-diffusion-v1-` / `scalar-p2-affine-diffusion-v1-`。按原条件选择，
+旧边界序列不追加边界数或梯度；正标量与等价零梯度对象保持相同身份和常量算术。
+没有新增 DoF、稀疏图或恢复数据集，同 rank、同分区恢复要求不变。
+缓存增加 4 double/外边，法则保存截距和两个梯度；尚无速度或总内存测量。
+
+### 混合网格示例与验证状态
+
+[affine_robin.yaml](../../cases/scalar2d/affine_robin.yaml) 复用
+[layered_capacity.msh](../../cases/scalar2d/layered_capacity.msh)，取常张量
+`K=[[3,1],[1,2]]`、source=0、精确稳态 `u=1+x+2*y`。左边 Dirichlet、底边
+Neumann=-5，右边 `alpha=2+0.5*x+1.25*y`，顶边 `alpha=1.5+0.75*x-0.25*y`；
+两个 Robin value 均显式给出完整二次多项式。解析参照为 `integral(u)=2.5`、
+`integral_R(alpha*u)=46/3` 和全边界 conormal 积分为零。运行入口为：
+
+```sh
+mkdir -p build/scalar-affine-robin
+cp cases/scalar2d/affine_robin.yaml cases/scalar2d/layered_capacity.msh build/scalar-affine-robin/
+build/fem-gen-09-release/eonsim -case build/scalar-affine-robin/affine_robin.yaml -prepare build/scalar-affine-robin/part -parts 2
+mpiexec -n 2 build/fem-gen-09-release/eonsim -case build/scalar-affine-robin/affine_robin.yaml -partition build/scalar-affine-robin/part
+```
+
+从仓库根目录、已恢复的 PETSc/MPI 环境运行，按实际构建目录替换可执行文件。
+mixed 网格不能用于 degree=2；P2 仍须全三角形网格及对应分区。实际示例使用
+16 Tri3+8 Quad4、25 节点、MPI2，节点最大误差 `1.0191625321454012e-11`。
+独立读取原 FE 输出得到 `integral(u)=2.5000000000003832`、
+`integral_R(alpha*u)=15.333333333326728`，分别对应 2.5 与 46/3；总外向 conormal
+为 `1.4997780795056315e-11`，对照理论零。日志 `stage_flux_balance` 为
+`-1.5001333508735115e-11`，线性真残量为 `7.329336738082881e-11`，两者分别记录。
+示例 prepare/solve 首次成功；初次后处理误用高 ID 测试读取器，改用原整数 ID
+只重读已有输出后通过，六个 VTU/PVTU 文件哈希不变，没有重跑求解。
+
+生产实现固定于 [f25ed2da](https://github.com/saitoasukakawaii/EONSim-new/commit/f25ed2da38282a302aac3b7beb47345913dcfac9)。
+已完成本地锁定 PETSc 3.23.7 Release 的 eonsim/verify_runtime 构建、
+`runtime_mpi` / `scalar_p2_verification` / `scalar_affine_diffusion` 三个 CTest，
+以及 standalone 局部算子执行和配置语法编译；36 项选测与 4 项 Fraction unittest
+通过。数值目标 12 场景由首轮 10 项和 singleton 网格修复后 2 项补跑共同覆盖，
+有效覆盖 24 命令、实际执行 26 命令；未将首轮失败覆盖为一次完整绿跑。
+724 个场/率对最大差 `3.2473357336471054e-11`，144 个必需诊断值最大差
+`1.6009416015094757e-12`。全自然 alpha 的实际输出弱式交换平衡最大差
+`1.2878587085651816e-14`，既有梯度重构 flux_balance 最大约 `1.076e-3`；
+它们采用不同边界通量定义，不能混计。
+
+恢复 gate 首次通过 139 结果/193 命令：4 次新域和 14 次七旧域恢复全零差；
+86 身份变化、29 严格输入、6 单 rank 几何错误预期拒绝。与既有 GEN08 binary
+另做 Q1 仿射扩散、P2 统一系数两代表族的双向探针，2 场景/22 命令、4 次恢复，
+完整对照组的 602 场/率、230 历史值与 20 对 HDF5 dataset 共 132 值全零差；
+七域同版和两代表跨版范围分开。完整记录见
+[GEN09 验证记录](../research/data/fem-gen-09/validation.json)。
+
+远端[源码 run 47773363736](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47773363736)已实际通过 **102/102 项 Release 与 68 项 Python**，数值失败/跳过/旧复用均为零。选测、Release 和证据收据三个 job 均成功，102 个名称的计划与收据集合相同，所有来源指向本 run 的 Release。最终修正后的数值脚本由该次 CI 完整执行；本地分次覆盖和失败记录继续保留。 源码网站检查按路径规则跳过实际构建；最终文档 head 的网站/草稿隔离及数值来源复用、合并状态见 [PR #104](https://github.com/saitoasukakawaii/EONSim-new/pull/104)。
+范围限于现有二维空间的静态物理 XY 仿射 Robin；时变、非线性、更高次系数、
+曲边/新拓扑、新时间格式、性能与多节点资格未扩展。
 
 ## 运行一个混合网格算例
 
@@ -792,7 +933,7 @@ value:
 
 - `dirichlet`：`u=value`，支持非零消元；交角处冲突值明确拒绝。
 - `neumann`：`n·K·grad(u)=value`，n 为外法向。
-- `robin`：`n·K·grad(u)+coefficient*u=value`，coefficient 必须正且有限。
+- `robin`：`n·K·grad(u)+coefficient*u=value`，coefficient 为正有限常量或 GEN09 的静态仿射定律，实际闭边上必须严格正且有限。
 
 注意这里 Neumann 的 value 是扩散算子使用的外向梯度通量；若将物理扩散通量定义为
 `j=-K*grad(u)`，则 `j.n=-value`。
@@ -858,7 +999,7 @@ P1/Q1 的 `stage_reaction_integral` 按上文反应配置规则输出；无反�
 
 ## P2 稳态三角形增量（FEM-G2A）
 
-配置 `scalar2d.degree: 2` 选择直边 Tri3 上的二次 Lagrange 场；默认 1 保留 P1/Q1。当前支持稳态 Poisson 与瞬态扩散、Dirichlet、Neumann 与正系数 Robin。FEM-GEN-02 已将统一或按区域指定的标量/张量材料接入 P2，FEM-GEN-05 增加静态非负反应，FEM-GEN-07 支持上文静态仿射反应，FEM-GEN-08 支持静态仿射 SPD 扩散；Quad4/混合网格仍明确拒绝。几何仍为三顶点，场具有三个顶点和三个边中点 DoF，不支持高阶 Gmsh 几何输入。
+配置 `scalar2d.degree: 2` 选择直边 Tri3 上的二次 Lagrange 场；默认 1 保留 P1/Q1。当前支持稳态 Poisson 与瞬态扩散、Dirichlet、Neumann 与正系数 Robin。FEM-GEN-02 已将统一或按区域指定的标量/张量材料接入 P2，FEM-GEN-05 增加静态非负反应，FEM-GEN-07 支持上文静态仿射反应，FEM-GEN-08 支持静态仿射 SPD 扩散，FEM-GEN-09 支持静态仿射 Robin 系数；Quad4/混合网格仍明确拒绝。几何仍为三顶点，场具有三个顶点和三个边中点 DoF，不支持高阶 Gmsh 几何输入。
 
 沿用 `-prepare <目录> -parts 2` 和 `-partition <目录>`；准备时必须使用同一份 degree=2 配置。分区 HDF5 保留原几何格式，新增版本 1 的 scalar_p2 组；旧 P1 分区不能直接作 P2 求解，需重新 prepare。串行无 partition 入口使用同一空间构造。
 
@@ -868,7 +1009,7 @@ P1/Q1 的 `stage_reaction_integral` 按上文反应配置规则输出；无反�
 
 ### FEM-G2B 边界扩展
 
-Robin 使用同一约定 `n·K·grad(u) + coefficient*u = value`，coefficient 必须有限且正；三节点二次边迹同时生成载荷与对称边界矩阵。全 Robin 问题不要求额外 Dirichlet。
+Robin 使用同一约定 `n·K·grad(u) + coefficient*u = value`，coefficient 在实际闭边上必须有限且正；G2B 的常系数由 GEN09 扩展为上文静态物理 XY 仿射定律。三节点二次边迹同时生成载荷与对称边界矩阵。全 Robin 问题不要求额外 Dirichlet。
 
 所有边界均为 Neumann 且实际单元反应全零时，先检查离散载荷相容性，再复用 PETSc 常数零空间；不固定任意节点，不修补超出相容性容差的载荷。求解后按实际 FE 体积积分去除常数，制造解也使用相同的物理零均值规范进行误差比较。P2 三角形顶点形函数的积分为零，不能用节点算术平均代替体积平均。实际正反应按 FEM-GEN-05 规则保留真实均值。已有限制为单个连通域；不增加多分量零空间。
 

@@ -1,8 +1,18 @@
 # EONSim Codex Task Queue
 
+## FEM-GEN-09 · 静态仿射 Robin 边界系数 · 2026-12-07
+
+状态：**review（实现与源码验收完成；最终检查/合并事实见 PR #104）**。基线 `0986f25b1f36e8d3ddc1463c742cd972812a1af1`；分支 `codex/fem-gen-09-affine-robin`。按用户要求先上传生产实现 `f25ed2da38282a302aac3b7beb47345913dcfac9`，再上传测试/示例/选测 `208f302b33c5c9ed89401b045e737b44aa6fe71d`；两次完整 tree 均核对相等。对应 [PR #104](https://github.com/saitoasukakawaii/EONSim-new/pull/104)。
+
+已完成 P1/Q1/P2 的物理 XY 静态仿射 Robin、闭边端点/积分点严格正有限检查、MMS/边矩阵同点缓存、完整边界及 K/c/r 身份、七旧域零梯度兼容。锁定 Release 构建、3 项 CTest、40 项 Python、standalone 算子通过。新数值 12 场景由首轮 10 项与修复后 2 项共同覆盖，24 有效命令/26 实际命令；恢复首次 139 结果/193 命令、GEN08 两代表双向探针 2 场景/22 命令及实际 mixed 示例通过。夹具失败和示例读取器错误分别保留，未放宽容差或为归档重跑。
+
+远端[源码 run 47773363736](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47773363736)已实际通过 **102/102 项 Release 与 68 项 Python**，数值失败/跳过/旧复用均为零。选测、Release 和证据收据三个 job 均成功，102 个名称的计划与收据集合相同，所有来源指向本 run 的 Release。最终修正后的数值脚本由该次 CI 完整执行；本地分次覆盖和失败记录继续保留。 最终文档 head 只新增文档与证据，须核对已有数值来源复用和完整网站/草稿隔离，再按用户授权锁定 head SHA squash 合并；实际合并状态以 PR 元数据为准。
+
+[验收档案](../research/data/fem-gen-09/validation.json)、[输入契约](SCALAR_2D.md#静态仿射-robinfem-gen-09)、[未发布草稿](../../website/drafts/affine-robin-traces-and-boundary-heat-balance.md) 同步。当前仅验收既有二维空间的静态仿射 Robin，不把时变/非线性/曲边、新收敛阶或性能写为完成。后续继续沿通用 FEM 路线选择一个独立可验收的具体边界或材料增量；本轮不增加通用表达式框架、材料历史或新零空间策略。
+
 ## FEM-GEN-08 · 静态仿射空间扩散张量 · 2026-12-07
 
-状态：review（实现、本地及远端源码验收完成；[PR #103](https://github.com/saitoasukakawaii/EONSim-new/pull/103) 最终文档合并前检查点）。依赖 GEN07 已合并，基线 `f17d0f220a7c2092f3f501961d0264a1acd57b08`。先上传生产 `6b2f2296b9539828f53a6f433576d7dd7d333ee2`，再上传测试/示例 `f5514687500557061227dc81b49249959e449f2a`，均核对同树；文档在数值验收之后收尾。
+状态：done（PR #103 已合入 main）。已核实 [PR #103](https://github.com/saitoasukakawaii/EONSim-new/pull/103) 于北京时间 2026-12-07 15:01:00 squash 合入 `0986f25b1f36e8d3ddc1463c742cd972812a1af1`；合并 tree `3481a31ce5907b01f0d85c4645f05f1a55ce913f` 与最终验收 head 相同。最终 head `8af725c0a4e85b2543e843a4e22d4004ad27642a` 的 [Core run 47767976311](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47767976311) 核验并复用源码 run 的全部 100 项数值来源，新增数值/Python 执行为零；[网站 run 47767976326](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47767976326) 实际完整构建与草稿隔离通过，四项保护检查全部成功。下文保留原开发与源码验收来源。依赖 GEN07 已合并，基线 `f17d0f220a7c2092f3f501961d0264a1acd57b08`。先上传生产 `6b2f2296b9539828f53a6f433576d7dd7d333ee2`，再上传测试/示例 `f5514687500557061227dc81b49249959e449f2a`，均核对同树；文档在数值验收之后收尾。
 
 实际单元闭域 SPD、逐点刚度/MMS/自然边界与诊断、独立 FE/有理参考、MPI1/2、单 rank 无效材料共同失败、完整 K/c/r 身份和六类旧域零梯度兼容均已交付。锁定 Release 构建、3 项 CTest、2 个直接新 gate、39 项 Python 通过；数值 gate 13 场景/26 命令，恢复 gate 95 结果/143 命令，跨 GEN07 另 2 场景/22 命令及 mixed 示例均完成。OpenMP 首次启动失败与成功重放分别归档，根因未证实；最终诊断列断言由原日志核验，远端将执行最终脚本。[详细验证与边界](CODEX_PROGRESS.md#fem-gen-08--静态仿射空间扩散张量--2026-12-07) · [证据](../research/data/fem-gen-08/validation.json)。
 

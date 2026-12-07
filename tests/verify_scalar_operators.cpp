@@ -32,6 +32,49 @@ static_assert(!std::is_convertible_v<ScalarDiffusionLaw2D,double>,"A spatial ten
 static_assert(!std::is_convertible_v<ScalarCapacity2D,double>,"A spatial capacity must not silently lose its gradient");
 static_assert(std::is_convertible_v<double,ScalarReaction2D>,"Scalar reaction assignment must remain convenient");
 static_assert(!std::is_convertible_v<ScalarReaction2D,double>,"A spatial reaction must not silently lose its gradient");
+static_assert(std::is_convertible_v<double,ScalarRobinCoefficient2D>,"Constant Robin assignment must remain convenient");
+static_assert(!std::is_convertible_v<ScalarRobinCoefficient2D,double>,"A Robin law must not silently lose its gradient");
+
+void robin_values_and_validation() {
+    const double nan=std::numeric_limits<double>::quiet_NaN(),inf=std::numeric_limits<double>::infinity();
+    ScalarRobinCoefficient2D coefficient;
+    require(coefficient.is_constant()&&coefficient.constant()==0&&coefficient.evaluate(nan,inf)==0,
+            "Default non-Robin coefficient must retain its zero sentinel");
+    require(!std::signbit(coefficient.constant()),"Default Robin sentinel is not canonical zero");
+    coefficient=2.5;
+    require(coefficient.is_constant()&&coefficient.evaluate(nan,inf)==2.5,
+            "Constant Robin evaluation introduced coordinate arithmetic");
+    const ScalarRobinCoefficient2D constant(2.5,-0.,0.);
+    require(constant.is_constant()&&constant.evaluate(3,-4)==2.5,"Zero-gradient Robin constant changed");
+    require(!std::signbit(constant.gradient()[0])&&!std::signbit(constant.gradient()[1]),
+            "Robin derivative zeros not canonical");
+    const ScalarRobinCoefficient2D zero_intercept(-0.,1.,-0.);
+    require(!std::signbit(zero_intercept.constant())&&!std::signbit(zero_intercept.gradient()[1]),
+            "Affine Robin signed zeros not canonical");
+
+    // alpha=-2+2*x-y is positive on the edge (2,1)--(5,5), despite its
+    // negative intercept. Evaluation does not claim validity off that support.
+    const ScalarRobinCoefficient2D shifted(-2,2,-1);
+    require(!shifted.is_constant(),"Affine Robin gradient lost");
+    near(shifted.evaluate(2,1),1,"Robin value at shifted first endpoint");
+    near(shifted.evaluate(5,5),3,"Robin value at shifted second endpoint");
+    near(shifted.evaluate(3.5,3),2,"Robin value in physical XY");
+    near(shifted.evaluate(0,0),-2,"Robin law must defer actual-support validation");
+    for(double value:{0.,-0.,-1.,nan,inf,-inf})
+        rejects([&]{(void)ScalarRobinCoefficient2D(value);},"Invalid explicit constant Robin coefficient accepted");
+    rejects([]{(void)ScalarRobinCoefficient2D(0,-0.,0.);},"Explicit zero-gradient Robin zero accepted");
+    for(int i=0;i<3;++i)for(double invalid:{nan,inf,-inf}) {
+        std::array<double,3> values{1,2,3};values[i]=invalid;
+        rejects([&]{(void)ScalarRobinCoefficient2D(values[0],values[1],values[2]);},
+                "Nonfinite affine Robin coefficient accepted");
+    }
+    const double tiny=std::numeric_limits<double>::denorm_min();
+    require(ScalarRobinCoefficient2D(tiny).constant()==tiny,"Positive subnormal Robin coefficient rejected");
+    const ScalarRobinCoefficient2D overflow(1,std::numeric_limits<double>::max(),0);
+    require(std::isinf(overflow.evaluate(2,0)),"Robin overflow must remain detectable by geometry preparation");
+    rejects([&]{coefficient=0;},"Explicit zero assignment bypassed Robin validation");
+    require(coefficient.is_constant()&&coefficient.constant()==2.5,"Failed assignment changed the Robin coefficient");
+}
 
 void reaction_values_and_validation() {
     ScalarReaction2D zero(-0.,-0.,0.);
@@ -523,6 +566,49 @@ void linear_trace() {
     }
 }
 
+void affine_robin_trace_matrices() {
+    // Along this translated, rotated edge x=2+3t, y=1+4t and ds=5dt.
+    // alpha=-2+2x-y=1+2t. Integrating the explicit interval polynomials
+    // P1=(1-t,t), P2=(1-3t+2t^2,-t+2t^2,4t-4t^2) gives the
+    // independent rational matrices below; no production quadrature is used
+    // to construct the expected entries.
+    const std::array<Point,2> edge{{{2,1,3},{5,5,3}}};
+    const ScalarRobinCoefficient2D coefficient(-2,2,-1),constant(2,-0.,0.);
+    const int p1[4]={15,10,10,25};
+    const int p2[9]={5,-2,2,-2,11,6,2,6,32};
+    for(const auto spec:{ScalarElementSpec{3,1},ScalarElementSpec{4,1},ScalarElementSpec{3,2}}) {
+        const auto quadrature=make_scalar_boundary_quadrature(edge,spec);
+        const auto reversed=make_scalar_boundary_quadrature({edge[1],edge[0]},spec);
+        const int n=quadrature.dofs;const int* expected=n==2?p1:p2;
+        const int permutation[3]={1,0,2};
+        ScalarLocalSystem local(n),reverse(n),midpoint(n),zero_gradient(n),neumann(n);
+        for(const auto& point:quadrature.points) {
+            add_scalar_boundary_point(local,point,2,coefficient.evaluate(point.position[0],point.position[1]));
+            add_scalar_boundary_point(midpoint,point,2,2);
+            add_scalar_boundary_point(zero_gradient,point,2,constant.evaluate(point.position[0],point.position[1]));
+            add_scalar_boundary_point(neumann,point,2,0);
+        }
+        for(const auto& point:reversed.points)
+            add_scalar_boundary_point(reverse,point,2,coefficient.evaluate(point.position[0],point.position[1]));
+        require(midpoint.matrix==zero_gradient.matrix&&midpoint.rhs==zero_gradient.rhs,
+                "Zero-gradient Robin input changed historical boundary arithmetic");
+        double midpoint_gap=0;
+        for(int i=0;i<n;++i) {
+            const double expected_load=n==2?5.:(i==2?20./3:5./3);
+            near(local.rhs[i],expected_load,"Affine Robin must not multiply the prescribed load");
+            near(reverse.rhs[i],expected_load,"Reversed affine Robin load");
+            require(local.rhs[i]==neumann.rhs[i],"Robin coefficient entered the natural RHS");
+            for(int j=0;j<n;++j) {
+                near(local.matrix[n*i+j],expected[n*i+j]/6.,"Exact affine Robin trace matrix");
+                near(reverse.matrix[n*i+j],expected[n*permutation[i]+permutation[j]]/6.,
+                     "Reversed affine Robin trace permutation");
+                midpoint_gap=std::max(midpoint_gap,std::abs(local.matrix[n*i+j]-midpoint.matrix[n*i+j]));
+            }
+        }
+        require(midpoint_gap>.25,"Affine Robin oracle cannot distinguish midpoint coefficient substitution");
+    }
+}
+
 void invalid_inputs() {
     const double nan=std::numeric_limits<double>::quiet_NaN(),inf=std::numeric_limits<double>::infinity();
     for(const auto spec:{ScalarElementSpec{4,2},ScalarElementSpec{3,0},ScalarElementSpec{5,1}})
@@ -569,10 +655,10 @@ void invalid_inputs() {
 int main() {
     try {
         material_values_and_validation();diffusion_law_values_and_validation();
-        capacity_values_and_validation();reaction_values_and_validation();basis_values_and_gradients();
+        capacity_values_and_validation();reaction_values_and_validation();robin_values_and_validation();basis_values_and_gradients();
         exact_reference_matrices();tensor_reference_matrices();affine_capacity_reference_matrices();
         distorted_affine_capacity_matrix();
-        physical_geometry();quadratic_trace();linear_trace();invalid_inputs();
-        std::cout<<"Scalar P1/P2/Q1 basis, isotropic/tensor cell/trace operators, affine diffusion/capacity, geometry and rejected inputs passed\n";
+        physical_geometry();quadratic_trace();linear_trace();affine_robin_trace_matrices();invalid_inputs();
+        std::cout<<"Scalar P1/P2/Q1 basis, isotropic/tensor cell/trace operators, affine diffusion/capacity/Robin, geometry and rejected inputs passed\n";
     } catch(const std::exception& error) {std::cerr<<error.what()<<'\n';return 1;}
 }
