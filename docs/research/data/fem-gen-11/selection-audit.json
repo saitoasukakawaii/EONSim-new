@@ -1,0 +1,77 @@
+{
+  "schema": 1,
+  "old_catalog_entries": 154,
+  "new_catalog_entries": 156,
+  "actual_ctest_inventory": 156,
+  "old_rules_preserved": 174,
+  "new_rules": 4,
+  "historical_classified_paths_checked": 399,
+  "historical_coverage_reductions": 0,
+  "preexisting_unknown_paths": [],
+  "import_graphs": {
+    "tests/verify_scalar_source_regions.py": [
+      "cases/scalar2d/generate.py",
+      "tests/verify_scalar_affine_capacity.py",
+      "tests/verify_scalar_affine_diffusion.py",
+      "tests/verify_scalar_affine_robin.py",
+      "tests/verify_scalar_capacity.py",
+      "tests/verify_scalar_cubic_data.py",
+      "tests/verify_scalar_materials.py",
+      "tests/verify_scalar_source_regions.py"
+    ],
+    "tests/verify_scalar_source_regions_restart.py": [
+      "cases/scalar2d/generate.py",
+      "tests/verify_scalar_affine_capacity.py",
+      "tests/verify_scalar_affine_diffusion.py",
+      "tests/verify_scalar_assembly_compatibility.py",
+      "tests/verify_scalar_capacity.py",
+      "tests/verify_scalar_capacity_restart.py",
+      "tests/verify_scalar_cubic_data.py",
+      "tests/verify_scalar_materials.py",
+      "tests/verify_scalar_reaction_restart.py",
+      "tests/verify_scalar_source_regions_restart.py"
+    ],
+    "tests/test_scalar_source_regions_reference.py": [
+      "cases/scalar2d/generate.py",
+      "tests/test_scalar_source_regions_reference.py",
+      "tests/verify_scalar_affine_capacity.py",
+      "tests/verify_scalar_affine_diffusion.py",
+      "tests/verify_scalar_affine_robin.py",
+      "tests/verify_scalar_capacity.py",
+      "tests/verify_scalar_cubic_data.py",
+      "tests/verify_scalar_materials.py",
+      "tests/verify_scalar_source_regions.py"
+    ]
+  },
+  "all_recursive_helpers_select_consumers": true,
+  "planned_source_ctest_count": 106,
+  "planned_source_python_modules": [
+    "tests/test_ci_selection.py",
+    "tests/test_cloud_evidence.py",
+    "tests/test_lame_wall.py",
+    "tests/test_rigid_tube.py",
+    "tests/test_scalar_source_regions_reference.py",
+    "tests/test_womersley.py"
+  ],
+  "selection_unit_attempts": [
+    {
+      "status": "passed",
+      "tests": 38,
+      "log": "selection-tests.log",
+      "note": "Initial conservative mappings."
+    },
+    {
+      "status": "failed",
+      "tests": 38,
+      "failures": 1,
+      "log": "selection-tests-narrowed-failed.log",
+      "reason": "New example assertion overlooked the preserved historical cases/scalar2d/*.yaml mapping."
+    },
+    {
+      "status": "passed",
+      "tests": 38,
+      "log": "selection-tests-final.log",
+      "note": "Actual import dependencies; previous example checks remain covered."
+    }
+  ]
+}

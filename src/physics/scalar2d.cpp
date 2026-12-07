@@ -81,17 +81,23 @@ void solve_scalar2d(MPI_Comm comm,const MeshPartition& mesh,const Config& config
     const bool bdf=config.time_integration.scheme==TimeScheme::bdf2,alpha=config.time_integration.scheme==TimeScheme::generalized_alpha;
     bool ready=false;TimeHistory history(accepted.size());TimeStepper clock(c.dt,c.steps,config.time_control);
     const bool cubic_data=c.has_cubic_data();
+    const bool time_series_data=c.has_time_series_data();
     const bool regional_source=!materials.source_regions.empty();
-    const bool complete_function_signature=regional_source||cubic_data;
+    const bool complete_function_signature=time_series_data||regional_source||cubic_data;
     const bool complete_boundary_signature=complete_function_signature||plan.affine_robin;
     std::vector<double> signature_values{double(c.transient),c.diffusivity.constant()[0],c.capacity.constant(),c.dt,double(config.time_integration.scheme),config.time_integration.rho_infinity,c.manufactured_rate};
     auto append_function=[&](const ScalarFunction& f) {
         signature_values.insert(signature_values.end(),f.polynomial.begin(),f.polynomial.end());
         if(complete_function_signature)signature_values.insert(signature_values.end(),f.cubic.begin(),f.cubic.end());
         signature_values.push_back(f.rate);
+        if(time_series_data) {
+            signature_values.push_back(f.time_series?f.time_series->size():0);
+            if(f.time_series)for(const auto& sample:*f.time_series)
+                    signature_values.insert(signature_values.end(),sample.begin(),sample.end());
+        }
     };
     append_function(c.source);append_function(c.initial);
-    if(regional_source) {
+    if(time_series_data||regional_source) {
         signature_values.push_back(materials.source_regions.size());
         for(const auto& entry:materials.source_regions) {
             signature_values.push_back(entry.first);append_function(entry.second);
@@ -126,14 +132,15 @@ void solve_scalar2d(MPI_Comm comm,const MeshPartition& mesh,const Config& config
     }
     signature_values.push_back(config.time_control.events.size());signature_values.insert(signature_values.end(),config.time_control.events.begin(),config.time_control.events.end());
     signature_values.push_back(config.time_control.step_sizes.size());signature_values.insert(signature_values.end(),config.time_control.step_sizes.begin(),config.time_control.step_sizes.end());
-    const std::string signature_domain=regional_source?"scalar2d-source-regions-v1-":
+    const std::string signature_domain=time_series_data?"scalar2d-time-series-v1-":
+        (regional_source?"scalar2d-source-regions-v1-":
         (cubic_data?"scalar2d-cubic-data-v1-":
         (plan.affine_robin?"scalar2d-affine-robin-v1-":
         (materials.affine_diffusion?"scalar2d-affine-diffusion-v1-":
         (materials.affine_reaction?"scalar2d-affine-reaction-v1-":
         (materials.affine_capacity?"scalar2d-affine-capacity-v1-":
         (reaction_signature?"scalar2d-reaction-v1-":
-        (regional_capacity?"scalar2d-capacity-v1-":(materials.isotropic?"scalar2d-":"scalar2d-material-v2-"))))))));
+        (regional_capacity?"scalar2d-capacity-v1-":(materials.isotropic?"scalar2d-":"scalar2d-material-v2-")))))))));
     const auto signature=state_signature(mesh,signature_domain+c.manufactured,signature_values);
     if(!config.restart.empty()) {
         std::map<std::string,std::size_t> sizes{{"scalar",accepted.size()}};

@@ -1,12 +1,36 @@
 # EONSim Codex Task Queue
 
+## FEM-GEN-12 · 分段线性时序载荷 · 2026-12-07
+
+状态：**review（实现、本地及源码 CI 验收完成；合并前归档，最终交付见 PR #107）**。从 `main@008b580de52b711be246fd3cde7d1e78743e5f8e` 领取已有 G2 时间数据协议中的可验收增量；生产先上传 `e369ad53b25b17967d00f0a3b9ca6999e37da7ea`，源码/测试为 `15dea3e93bb9ab286ad62056c371a2c5521a52a3`。用户已授权上传并最终合并，不新增确认步骤。
+
+已交付严格时间表、稳定插值/末值保持、源与边界事件联集、stage/endpoint 保持、完整恢复身份与无表旧域兼容。Release 构建、2 项不同 CTest、45 项不同 Python、新数值 10 场景/20 命令、新恢复 106 记录/122 命令、GEN11 两族双向兼容 22 命令及真实 mixed 示例均通过；首次测试断言/选测集合修正保留在 [验证档案](../research/data/fem-gen-12/validation.json)。源码 CI 已实际通过 109/109 Release 和 73/73 Python，数值失败/跳过/超时/历史复用均为 0，六路测试集合和同源 tree 已核对。最终文档在 [PR #107](https://github.com/saitoasukakawaii/EONSim-new/pull/107) 独立完成四项必需检查、真实网站构建与草稿隔离，再锁定 head SHA squash 合并；此为合并前快照。
+
+本轮不推进下一功能。后续从实际算例选择时变线性反应算子或一个新的有限元空间独立切片；不要将 time_series 已知载荷解释为时变材料、一般表达式、跳跃载荷、周期数据或完整热输运。GEN11 原交付记录与证据已经补档，历史通过不计作本轮新运行。
+
+## FEM-GEN-11 · 分区域显式体源与分层发热 · 2026-12-07
+
+状态：**done（PR #106 源码已合入 main；本轮补档原文档与证据）**。[PR #106](https://github.com/saitoasukakawaii/EONSim-new/pull/106) 已于北京时间 2026-12-07 20:12:38 合入 `008b580de52b711be246fd3cde7d1e78743e5f8e`，合并 tree `77562c0d44d6ae5109869e72a135c3c464631e9c` 与源码/测试 head 相同。 原源码 CI 与本地失败/补测记录照实保留，本轮未重跑历史检查。基线 `9430d775ef4d498e978cc92cd995fdf26064b7fe` 已包含 GEN10/PR #105；本轮分支 `codex/fem-gen-11-regional-source`。生产已优先上传 [19b679f4](https://github.com/saitoasukakawaii/EONSim-new/commit/19b679f44976520397b4040b26775b02dfabd93f)，同树身份核对完成。101 项锁定环境包核验、候选 Release 编译、`runtime_mpi` 一项 CTest 和 42 项唯一 Python 检查通过；[数值脚本](../research/data/fem-gen-11/numeric.json)首次 10 场景/20 命令、[真实示例](../research/data/fem-gen-11/example.json)首次 1 场景/2 命令通过，不另计为本地 CTest。最终源码/测试已上传为 [4dabe326](https://github.com/saitoasukakawaii/EONSim-new/commit/4dabe326d902c11a42710c30e3f51e9f3773c862)，tree `77562c0d44d6ae5109869e72a135c3c464631e9c`；[PR #106](https://github.com/saitoasukakawaii/EONSim-new/pull/106) 已非 Draft 建立。本地恢复以原失败与定向补测完成有效 101 目标/127 命令，不称一次本地完整通过；最终源码 CI 已实际完整通过，原文档由 PR #107 补档并另验网站，不据此回填 #106 的网站构建结果。
+
+目标是让同一异质材料网格能直接指定局部发热：新增独立 `source_regions`，按 dimension-2 名称/tag 选择完整 ScalarFunction，未覆盖区域回退全域 source。复用既有函数和 cell-index 回调，不增加表达式框架、空间、几何、区域初值或材料历史。
+
+本地覆盖和最终脚本的源码 CI 已完成，以下保留本任务的验收契约；源码已完成交付，文档由 PR #107 补档：
+
+- 分层 P2 解析场与界面 conormal 对照，P1/Q1/mixed 独立 GL5 FE 对照；对齐分区界面，不将低阶空间误差当作精确 patch。
+- 每区不同空间函数/rate 的 BE、变步 BDF2、generalized-alpha 轨迹及 MPI1/2；P1/Q1 源积分和绝热离散储量一致。
+- 数值/name 别名重复、未知/错误维度、全局空区域、非法函数与单 rank 溢出共同失败；源项不改变纯 Neumann 零空间或相容性判定。
+- 新域恢复身份覆盖所有源与完整 K/c/r/Robin/其他函数，含未使用默认源；映射缺省或空时保持 GEN10 及历史域。MMS 对新键的 presence 拒绝包括 `{}`。
+- 真实可运行分层发热示例、必要增量选测、命令/错误/来源证据、未发布知识草稿；最新 head 必需检查通过后，最后锁定 SHA squash 合并。
+
+[输入说明](SCALAR_2D.md#独立区域源项fem-gen-11)、[算法草稿](../../website/drafts/regional-sources-and-interface-conservation.md)及[验证档案](../research/data/fem-gen-11/validation.json)保留三次夹具/断言失败、定向补测与实际 GEN10 两族 4 次双向恢复，生产和容差未变。有效恢复取 run2 前 81 条与 remaining 20 条不重叠结果；原始恢复 318 命令含跨版，数值/示例另 22 命令。原 154 catalog/174 rules 全部保留，当前 156 catalog、增加 4 rules，最终选测 38 项通过。源码 CI 的[公开核验摘要](../research/data/fem-gen-11/ci-source/review.json)确认实际通过 106/106 项 Release 与 70 项 Python，0 失败/禁用/跳过/历史复用；按原 Actions 的 JUnit 与收据核对，数值 gate 10 场景/20 命令、恢复 gate 101 场景/127 命令均完整通过，收据已成功记录。原文档未随 #106 提交；本次补档的真实网站构建与草稿隔离归 PR #107 验证。不扩大为时变材料、新空间、性能或多节点资格。
+
 ## FEM-GEN-10 · 显式三次源项、初值与边界数据 · 2026-12-07
 
-状态：**review（实现与源码 CI 验收完成，最终文档检查及合并见 PR #105）**。从 `main@a53ecaea29a6812231101e552d14235c2f1d737f` 接续；生产先上传为 `6ba2d85c4ae385d8abeab9338df99f6dffe27240`，最终源码/测试为 `df3edcaaabc1b855ac7c7608d4c3ec0be725b811`。用户授权先上传代码、最后合并；[PR #105](https://github.com/saitoasukakawaii/EONSim-new/pull/105) 跟踪最终资格。
+状态：**done（PR #105 已合入 main）**。本轮开始时已核实 [PR #105](https://github.com/saitoasukakawaii/EONSim-new/pull/105) 合入 `9430d775ef4d498e978cc92cd995fdf26064b7fe`，合并 tree `2502c7dfd46bf1de30a997fd0a17eadf71a2585e`。下文是保留的历史来源，本轮未重跑。原任务从 `main@a53ecaea29a6812231101e552d14235c2f1d737f` 接续；生产先上传为 `6ba2d85c4ae385d8abeab9338df99f6dffe27240`，最终源码/测试为 `df3edcaaabc1b855ac7c7608d4c3ec0be725b811`。
 
 已完成六/十项源项、初值与 D/N/Robin value，旧零高阶算术和恢复身份保留；新域保存完整函数/边界/材料身份。Release 构建、2 CTest、41 项唯一 Python 检查、7 场景独立数值、14 次同版/旧域恢复、4 次 GEN09 双向恢复和真实 mixed 示例通过。恢复以原失败及两次定向补测共同覆盖，不称本地一次完整绿跑；原始 120 records/163 命令与有效目标 104 records 的口径见[验证档案](../research/data/fem-gen-10/validation.json)。
 
-最终脚本的 [源码 run 47782258534](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47782258534) 已实际通过 104 项 Release 与 69 项 Python，0 数值失败/跳过/超时/旧复用；恢复 gate 完整通过 104 场景/146 命令。下一验收终点为最终文档 head 的证据复用、完整网站/草稿隔离和四项必需检查，随后锁定 SHA squash 合并。静态仿射 c/r/K/Robin 和本次三次显式载荷已经形成既有二维空间的可配置闭环；后续按真实算例选择区域源项、时变系数或新空间中的一个独立任务，不把输入三次误称为 P3 场完成。
+最终脚本的 [源码 run 47782258534](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47782258534) 已实际通过 104 项 Release 与 69 项 Python，0 数值失败/跳过/超时/旧复用；恢复 gate 完整通过 104 场景/146 命令。交付已由 PR #105 完成，原源码 CI 与最终文档的验证来源继续按提交区分。静态仿射 c/r/K/Robin 和本次三次显式载荷已经形成既有二维空间的可配置闭环；后续已领取上方 GEN11 区域源项，不把输入三次误称为 P3 场完成。
 
 ## FEM-GEN-09 · 静态仿射 Robin 边界系数 · 2026-12-07
 

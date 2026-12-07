@@ -378,7 +378,7 @@ Dirichlet lifting、接受/重试及 checkpoint dataset 均沿用。
 故继续采用现有配置边界 anchoring，并验证配置标签确实全局存在；不新增
 零/负 Robin、多连通分量或纯 Neumann 规则。端点正性与场基函数正性无关。
 
-未启用下述三次输入域且任一配置 Robin 梯度非零时，使用 `scalar2d-affine-robin-v1-` /
+未启用下述三次、区域源项或时序域且任一配置 Robin 梯度非零时，使用 `scalar2d-affine-robin-v1-` /
 `scalar-p2-affine-robin-v1-`。记录边界数量、按规范 tag 排序的全部边界 type、
 alpha 截距/XY 梯度三元组及完整 value/rate，再记录默认和全部区域的 K 九系数、
 c/r 三系数与映射数量，包括常量、非本地边界/区域和未使用材料默认值。
@@ -410,16 +410,70 @@ Dirichlet/Neumann/Robin 的 `value` 共用求值；这不改变 P1/Q1/P2 空间�
 
 初值在零时刻求值，源项与自然载荷在方法的共同 stage 求值，Dirichlet 在
 端点求值并经原 lifting 插值。有限性检查留在已有本地错误同步阶段，失败不
-提交 accepted/history。六项输入或四个三次项全零时跳过高次乘加，并保留全部
-旧 checkpoint 签名域和参数次序；只规范化新增四项的 signed zero。
+提交 accepted/history。六项输入或四个三次项全零时跳过高次乘加；未启用后述
+扩展时保留全部旧 checkpoint 签名域和参数次序，只规范化新增四项的 signed zero。
 
-任一配置函数的三次项非零时，最高优先级域为 `scalar2d-cubic-data-v1-` 或
+未启用后述区域源项或时序域且任一配置函数的三次项非零时，使用 `scalar2d-cubic-data-v1-` 或
 `scalar-p2-cubic-data-v1-`。身份包括 source/initial/全部边界函数的十项与 rate、
 边界数量和规范 tag/type、所有 Robin 截距/XY 梯度，以及完整默认和排序区域
 K/c/r；未使用配置同样保留。事件、步长、网格/P2 整数空间身份和 dataset 不变。
 新增实现固定于 [6ba2d85c](https://github.com/saitoasukakawaii/EONSim-new/commit/6ba2d85c4ae385d8abeab9338df99f6dffe27240)，
 实际验收范围见 [GEN10 验证记录](../research/data/fem-gen-10/validation.json)。
-不提供三次场空间、任意表达式、新时间函数或性能资格。
+本阶段未新增三次场空间、任意表达式、时间函数或性能资格。
+
+### FEM-GEN-11：独立区域体源与单元选择
+
+`source_regions` 按 dimension=2 的规范 physical tag 覆盖整个源函数；未覆盖单元
+回退全局 source。它与 K/c/r 的区域映射独立，支持原标量及六项/十项多项式，
+每项可有自己的时间因子。解析后的 `ScalarMaterialPlan::cell_sources` 按原单元
+顺序缓存选择结果，积分点不再查名称。映射缺省或为空时继续直接使用全局源，
+不改变旧算术。它表示区域体源，不创建内部界面载荷或区域初值。
+
+配置 tag 必须全局存在，本地没有该 tag 合法；材料与源标签的排序并集在局部
+错误同步后统一检查。manufactured 禁止该键，包含空映射。源值仍在共同 stage
+求值；P1/Q1 的 source 积分诊断采用同一单元选择，P2 未新增通量诊断。
+没有时序表时，非空映射启用 `scalar2d-source-regions-v1-` /
+`scalar-p2-source-regions-v1-`，记录全部默认和区域函数、规范映射数量/标签及
+初值、边界、材料，即使配置未使用也保留。空映射保留旧域；数值等于 fallback
+的非空映射仍属于新身份。该能力已由
+[PR #106](https://github.com/saitoasukakawaii/EONSim-new/pull/106) 合入；
+[输入契约与示例](../development/SCALAR_2D.md#独立区域源项fem-gen-11)给出完整用法。
+
+### FEM-GEN-12：时序表沿用原时间算子
+
+已知函数可写为 `P(x,y)*T(t)`，T 是从 t=0 开始、时间严格递增的至少两点
+`time_series`。区间内连续线性插值，末点以后保持末值；与显式 rate 键互斥。
+无表时保留原指数函数和旧空间乘加次序。源、每个区域源和全部边界 value 共用
+该函数；initial 也接受表，但只取 t=0。K/c/r 与 Robin coefficient 仍静态，
+不改变局部空间、质量历史、积分点或矩阵结构。
+
+配置阶段收集所有已配置体源及边界表的 `0<t<final_time` 样本时刻，与显式
+events 排序并精确去重；包括未使用默认源，排除 initial。实际时间推进沿用
+TimeStepper 的事件截断，接受到事件后清除 BDF2/alpha 的就绪标志，下一步
+BE 启动。体源与自然载荷在既有共同 stage 求值；Dirichlet 先取端点值再 lifting，
+初值和稳态输入取 t=0。试算不改变表；重试重新评价载荷，求值溢出经既有
+local_stage 同步报错，不当作可重试的线性失败。
+
+`ScalarFunction` 保存 `shared_ptr<const ScalarTimeSeries>`：配置、规范区域图及
+per-cell 副本共享只读样本，避免每个单元深复制整表。表内二分查找每次 O(log m)，
+没有缓存时间因子。异号端值使用加权和，避免直接相减溢出；同号分支保持
+区间界限，精确 knot 与尾段直接取样本值。有限表值不保证 `P*T` 有限，最终
+场数据仍由原求值检查保护。这里是内存结构与算术性质，未测量性能收益。
+
+任一配置函数含表时，最高优先级身份为 `scalar2d-time-series-v1-` /
+`scalar-p2-time-series-v1-`。全部函数写十项空间系数、rate、样本数与完整表，
+无表样本数为 0；源区域数量即使为 0 也写入，然后编码规范区域、边界及
+完整默认/分区域 K/c/r。未使用源、initial 的未来样本和终时之外的 knots
+不能丢弃。原有效 events、step_sizes 和网格/P2 精确整数身份继续参与；
+无表路径完全保留 GEN11 及更早域，没有新增 checkpoint dataset。
+
+事件命中采用既有 `32*epsilon*final_time` 容差，不保证任意接近的 knots
+分别命中。延长终时使未来 knot 加入有效事件时会改变签名；不承诺任意延时
+重启。表只表达连续载荷，不提供跳跃、周期或一般不可分离数据。
+实现固定于 [e369ad53](https://github.com/saitoasukakawaii/EONSim-new/commit/e369ad53b25b17967d00f0a3b9ca6999e37da7ea)，
+详见[输入与验证范围](../development/SCALAR_2D.md#连续分段线性时序载荷fem-gen-12)、
+[GEN12 证据](../research/data/fem-gen-12/validation.json)及
+[未发布算法说明](../../website/drafts/tabulated-loads-and-time-events.md)。
 
 借鉴 libCEED/MFEM，把算子理解为：全局分布式未知量 → 本地含 ghost 场 → 单元自由度 → 积分点值/梯度 → 物理响应 → 转置累加。对同一试探/检验空间的线性问题，可以用 `A = Pᵀ Eᵀ Bᵀ D B E P` 表示这一分解（此处暂不包含非零本质边界修正）：
 

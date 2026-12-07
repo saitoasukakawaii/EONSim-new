@@ -46,7 +46,7 @@ class SelectionTests(unittest.TestCase):
 
     def test_scalar_does_not_run_unrelated_fsi(self):
         got=s.classify(['src/physics/scalar2d.cpp'],POLICY)['tests']
-        self.assertEqual(set(got),{'scalar_source_regions','scalar_source_regions_restart','scalar_cubic_data','scalar_cubic_data_restart','scalar_affine_robin','scalar_affine_robin_restart','scalar_affine_diffusion','scalar_affine_diffusion_restart','scalar_affine_reaction','scalar_affine_reaction_restart','scalar_affine_capacity','scalar_affine_capacity_restart','scalar_reaction','scalar_reaction_restart','scalar_capacity','scalar_capacity_restart','scalar_assembly','element2d_oracles','scalar2d_space','scalar2d_time','scalar2d_failure',
+        self.assertEqual(set(got),{'scalar_time_series','scalar_time_series_restart','scalar_source_regions','scalar_source_regions_restart','scalar_cubic_data','scalar_cubic_data_restart','scalar_affine_robin','scalar_affine_robin_restart','scalar_affine_diffusion','scalar_affine_diffusion_restart','scalar_affine_reaction','scalar_affine_reaction_restart','scalar_affine_capacity','scalar_affine_capacity_restart','scalar_reaction','scalar_reaction_restart','scalar_capacity','scalar_capacity_restart','scalar_assembly','element2d_oracles','scalar2d_space','scalar2d_time','scalar2d_failure',
                                    'scalar_materials_space','scalar_materials_restart','scalar_materials_failure'})
 
     def test_shared_fluid_kernel_includes_coupled_users(self):
@@ -71,7 +71,7 @@ class SelectionTests(unittest.TestCase):
                 self.assertNotIn('fsi_tube',got)
 
     def test_scalar_assembly_maps_both_drivers_and_failure_fixture(self):
-        required={'scalar_source_regions','scalar_source_regions_restart','scalar_cubic_data','scalar_cubic_data_restart','scalar_affine_robin','scalar_affine_robin_restart','scalar_affine_diffusion','scalar_affine_diffusion_restart','scalar_affine_reaction','scalar_affine_reaction_restart','scalar_affine_capacity','scalar_affine_capacity_restart','scalar_reaction','scalar_reaction_restart','scalar_capacity','scalar_capacity_restart','scalar_assembly','scalar2d_space','scalar2d_time','scalar2d_failure',
+        required={'scalar_time_series','scalar_time_series_restart','scalar_source_regions','scalar_source_regions_restart','scalar_cubic_data','scalar_cubic_data_restart','scalar_affine_robin','scalar_affine_robin_restart','scalar_affine_diffusion','scalar_affine_diffusion_restart','scalar_affine_reaction','scalar_affine_reaction_restart','scalar_affine_capacity','scalar_affine_capacity_restart','scalar_reaction','scalar_reaction_restart','scalar_capacity','scalar_capacity_restart','scalar_assembly','scalar2d_space','scalar2d_time','scalar2d_failure',
                   'scalar_p2_verification','scalar_p2_time','scalar_p2_restart','scalar_p2_failure',
                   'scalar_materials_space','scalar_materials_restart','scalar_materials_failure'}
         for path in ('src/physics/scalar_assembly.cpp','src/physics/scalar_assembly.hpp'):
@@ -103,7 +103,7 @@ class SelectionTests(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertTrue(required <= set(s.classify([path],POLICY)['tests']))
         self.assertEqual(s.classify(['tests/verify_scalar_capacity_restart.py'],POLICY)['tests'],
-                         ['scalar_affine_capacity_restart','scalar_affine_diffusion_restart','scalar_affine_reaction_restart','scalar_affine_robin_restart','scalar_capacity_restart','scalar_cubic_data_restart','scalar_reaction_restart','scalar_source_regions_restart'])
+                         ['scalar_affine_capacity_restart', 'scalar_affine_diffusion_restart', 'scalar_affine_reaction_restart', 'scalar_affine_robin_restart', 'scalar_capacity_restart', 'scalar_cubic_data_restart', 'scalar_reaction_restart', 'scalar_source_regions_restart', 'scalar_time_series_restart'])
 
     def test_reaction_covers_matrix_nullspace_and_restart_contracts(self):
         required={'scalar_reaction','scalar_reaction_restart'}
@@ -122,7 +122,7 @@ class SelectionTests(unittest.TestCase):
         self.assertEqual(s.classify(['tests/verify_scalar_reaction.py'],POLICY)['tests'],
                          ['scalar_affine_reaction','scalar_reaction'])
         self.assertEqual(s.classify(['tests/verify_scalar_reaction_restart.py'],POLICY)['tests'],
-                         ['scalar_affine_capacity_restart','scalar_affine_diffusion_restart','scalar_affine_reaction_restart','scalar_affine_robin_restart','scalar_cubic_data_restart','scalar_reaction_restart','scalar_source_regions_restart'])
+                         ['scalar_affine_capacity_restart', 'scalar_affine_diffusion_restart', 'scalar_affine_reaction_restart', 'scalar_affine_robin_restart', 'scalar_cubic_data_restart', 'scalar_reaction_restart', 'scalar_source_regions_restart', 'scalar_time_series_restart'])
 
     def test_affine_capacity_maps_point_values_and_identity_dependencies(self):
         required={'scalar_affine_capacity','scalar_affine_capacity_restart'}
@@ -140,7 +140,7 @@ class SelectionTests(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertTrue(required <= set(s.classify([path],POLICY)['tests']))
         self.assertEqual(s.classify(['tests/verify_scalar_affine_capacity.py'],POLICY)['tests'],
-                         ['scalar_affine_capacity','scalar_affine_diffusion','scalar_affine_reaction','scalar_affine_robin','scalar_cubic_data','scalar_cubic_data_restart','scalar_source_regions','scalar_source_regions_restart'])
+                         ['scalar_affine_capacity', 'scalar_affine_diffusion', 'scalar_affine_reaction', 'scalar_affine_robin', 'scalar_cubic_data', 'scalar_cubic_data_restart', 'scalar_source_regions', 'scalar_source_regions_restart', 'scalar_time_series', 'scalar_time_series_restart'])
         self.assertEqual(s.classify(['tests/verify_scalar_affine_capacity_restart.py'],POLICY)['tests'],
                          ['scalar_affine_capacity_restart'])
         for path in ('tests/verify_scalar_capacity_restart.py','tests/verify_scalar_reaction_restart.py'):
@@ -190,7 +190,7 @@ class SelectionTests(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertTrue(required <= set(s.classify([path],POLICY)['tests']))
         self.assertEqual(s.classify(['tests/verify_scalar_affine_diffusion.py'],POLICY)['tests'],
-                         ['scalar_affine_diffusion','scalar_affine_robin','scalar_cubic_data','scalar_cubic_data_restart','scalar_source_regions','scalar_source_regions_restart'])
+                         ['scalar_affine_diffusion', 'scalar_affine_robin', 'scalar_cubic_data', 'scalar_cubic_data_restart', 'scalar_source_regions', 'scalar_source_regions_restart', 'scalar_time_series', 'scalar_time_series_restart'])
         self.assertEqual(s.classify(['tests/verify_scalar_affine_diffusion_restart.py'],POLICY)['tests'],
                          ['scalar_affine_diffusion_restart','scalar_affine_robin_restart','scalar_cubic_data_restart'])
         for path in ('tests/verify_scalar_affine_diffusion.py','tests/verify_scalar_affine_capacity.py',
@@ -217,7 +217,7 @@ class SelectionTests(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertTrue(required <= set(s.classify([path],POLICY)['tests']))
         self.assertEqual(s.classify(['tests/verify_scalar_affine_robin.py'],POLICY)['tests'],
-                         ['scalar_affine_robin','scalar_cubic_data','scalar_cubic_data_restart','scalar_source_regions'])
+                         ['scalar_affine_robin', 'scalar_cubic_data', 'scalar_cubic_data_restart', 'scalar_source_regions', 'scalar_time_series', 'scalar_time_series_restart'])
         self.assertEqual(s.classify(['tests/verify_scalar_affine_robin_restart.py'],POLICY)['tests'],
                          ['scalar_affine_robin_restart','scalar_cubic_data_restart'])
         for path in ('tests/verify_scalar_affine_robin.py','tests/verify_scalar_affine_diffusion.py',
@@ -267,7 +267,7 @@ class SelectionTests(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertTrue(required <= set(s.classify([path],POLICY)['tests']))
         self.assertEqual(s.classify(['tests/verify_scalar_source_regions.py'],POLICY)['tests'],
-                         ['scalar_source_regions'])
+                         ['scalar_source_regions', 'scalar_time_series', 'scalar_time_series_restart'])
         example_tests=s.classify(['cases/scalar2d/regional_source.yaml'],POLICY)['tests']
         self.assertIn('scalar_source_regions',example_tests)
         self.assertNotIn('scalar_source_regions_restart',example_tests)
@@ -281,6 +281,28 @@ class SelectionTests(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertIn('tests/test_scalar_source_regions_reference.py',
                               s.classify([path],POLICY)['python'])
+
+    def test_time_series_cover_events_loads_and_restart_identity(self):
+        required={'scalar_time_series','scalar_time_series_restart'}
+        for path in ('include/eonsim/config.hpp','src/core/config.cpp',
+                     'src/physics/scalar2d.cpp','src/physics/scalar_p2.cpp',
+                     'src/physics/scalar_assembly.hpp','src/physics/scalar_assembly.cpp',
+                     'include/eonsim/time_integration.hpp','include/eonsim/time_step.hpp',
+                     'include/eonsim/checkpoint.hpp','src/io/checkpoint.cpp',
+                     'cmake/EONSimTests.cmake'):
+            with self.subTest(path=path):
+                self.assertTrue(required <= set(s.classify([path],POLICY)['tests']))
+        self.assertEqual(s.classify(['tests/verify_scalar_time_series_restart.py'],POLICY)['tests'],
+                         ['scalar_time_series_restart'])
+        self.assertEqual(s.classify(['tests/verify_scalar_time_series.cpp'],POLICY)['tests'],
+                         ['scalar_time_series_oracles'])
+        self.assertIn('scalar_time_series_oracles',s.classify(['include/eonsim/config.hpp'],POLICY)['tests'])
+        for path in ('tests/verify_scalar_time_series.py','tests/test_scalar_time_series_reference.py',
+                     'tests/test_scalar_source_regions_reference.py',
+                     'cases/scalar2d/time_series.yaml'):
+            with self.subTest(path=path):
+                self.assertIn('tests/test_scalar_time_series_reference.py',s.classify([path],POLICY)['python'])
+        self.assertNotIn('fsi_tube',s.classify(['tests/verify_scalar_time_series.py'],POLICY)['tests'])
 
     def test_unknown_never_falls_back_to_all(self):
         for path in ('src/physics/new_model.cpp','tests/verify_new.py','scripts/cloud/new_runner.py',

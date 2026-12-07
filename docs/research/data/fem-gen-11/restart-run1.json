@@ -1,0 +1,1064 @@
+{
+  "checks": "source-regions-restart",
+  "status": "failed",
+  "binary": "<BUILD>/release/eonsim",
+  "binary_sha256": "878e5ffbf11cecd3590ec8603d569d026e1f8a897fa62acd6ada1285829da5a6",
+  "commands": [
+    {
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed"
+    },
+    {
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed"
+    },
+    {
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed"
+    },
+    {
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed"
+    },
+    {
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed"
+    },
+    {
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed"
+    },
+    {
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed"
+    },
+    {
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed"
+    },
+    {
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed"
+    },
+    {
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed"
+    },
+    {
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed"
+    },
+    {
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed"
+    },
+    {
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "expected_error": "scalar2d.source_regions must map tags/names to source functions",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "expected_error": "scalar2d.source_regions must map tags/names to source functions",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "expected_error": "scalar2d.source_regions must map tags/names to source functions",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "expected_error": "Unknown physical region",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "expected_error": "Unknown physical region",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "expected_error": "Scalar source tag absent from mesh",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "expected_error": "Scalar source tag absent from mesh",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "expected_error": "Duplicate scalar source tag/name",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "expected_error": "must be a YAML mapping",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "expected_error": "requires six or ten polynomial coefficients",
+      "returncode": 1,
+      "status": "failed"
+    }
+  ],
+  "results": [
+    {
+      "case": "quad_q1-source-regions-generalized_alpha",
+      "ranks": 2,
+      "scheme": "generalized_alpha",
+      "source_regions": {
+        "domain": {
+          "polynomial": [
+            0.8,
+            -0.4,
+            0.3,
+            -0.2,
+            0.15,
+            0.1
+          ],
+          "rate": -0.45
+        },
+        "20": {
+          "polynomial": [
+            2.0,
+            -0.2,
+            0.3,
+            0.15,
+            0.25,
+            -0.1,
+            0.45,
+            -0.35,
+            0.2,
+            -0.55
+          ],
+          "rate": -0.65
+        }
+      },
+      "unused_source_and_material_defaults": true,
+      "normalized_names_tags_order_and_zero_cubic_equal": true,
+      "partial_comparisons": [
+        {
+          "max_abs": 0.0,
+          "scalar_pairs": 18,
+          "tolerance": 2e-09
+        },
+        {
+          "max_abs": 0.0,
+          "scalar_pairs": 18,
+          "tolerance": 2e-09
+        }
+      ],
+      "partial_history": {
+        "max_abs": 0.0,
+        "scalar_pairs": 26,
+        "tolerance": 2e-09
+      },
+      "restored_comparisons": [
+        {
+          "variant": "restored",
+          "fields": [
+            {
+              "max_abs": 0.0,
+              "scalar_pairs": 18,
+              "tolerance": 2e-09
+            },
+            {
+              "max_abs": 0.0,
+              "scalar_pairs": 18,
+              "tolerance": 2e-09
+            }
+          ],
+          "history": {
+            "max_abs": 0.0,
+            "scalar_pairs": 26,
+            "tolerance": 2e-09
+          }
+        },
+        {
+          "variant": "normalized-names-tags-order",
+          "fields": [
+            {
+              "max_abs": 0.0,
+              "scalar_pairs": 18,
+              "tolerance": 2e-09
+            },
+            {
+              "max_abs": 0.0,
+              "scalar_pairs": 18,
+              "tolerance": 2e-09
+            }
+          ],
+          "history": {
+            "max_abs": 0.0,
+            "scalar_pairs": 26,
+            "tolerance": 2e-09
+          }
+        },
+        {
+          "variant": "regional-six-versus-ten-zero-tail",
+          "fields": [
+            {
+              "max_abs": 0.0,
+              "scalar_pairs": 18,
+              "tolerance": 2e-09
+            },
+            {
+              "max_abs": 0.0,
+              "scalar_pairs": 18,
+              "tolerance": 2e-09
+            }
+          ],
+          "history": {
+            "max_abs": 0.0,
+            "scalar_pairs": 26,
+            "tolerance": 2e-09
+          }
+        }
+      ],
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "quad_q1-source-regions-generalized_alpha-changed-region-term-0",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "quad_q1-source-regions-generalized_alpha-changed-region-term-1",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "quad_q1-source-regions-generalized_alpha-changed-region-term-2",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "quad_q1-source-regions-generalized_alpha-changed-region-term-3",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "quad_q1-source-regions-generalized_alpha-changed-region-term-4",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "quad_q1-source-regions-generalized_alpha-changed-region-term-5",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "quad_q1-source-regions-generalized_alpha-changed-region-term-6",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "quad_q1-source-regions-generalized_alpha-changed-region-term-7",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "quad_q1-source-regions-generalized_alpha-changed-region-term-8",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "quad_q1-source-regions-generalized_alpha-changed-region-term-9",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "quad_q1-source-regions-generalized_alpha-changed-region-rate",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "quad_q1-source-regions-generalized_alpha-changed-unused-source-cubic",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "quad_q1-source-regions-generalized_alpha-changed-unused-source-rate",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "quad_q1-source-regions-generalized_alpha-changed-initial-cubic",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "quad_q1-source-regions-generalized_alpha-changed-initial-rate",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "quad_q1-source-regions-generalized_alpha-changed-unused-k-gy-xx",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "quad_q1-source-regions-generalized_alpha-changed-regional-k-gx-yy",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "quad_q1-source-regions-generalized_alpha-changed-unused-capacity-gx",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "quad_q1-source-regions-generalized_alpha-changed-regional-capacity-gy",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "quad_q1-source-regions-generalized_alpha-changed-unused-reaction-gy",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "quad_q1-source-regions-generalized_alpha-changed-regional-reaction-constant",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "quad_q1-source-regions-generalized_alpha-changed-dirichlet-cubic",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "quad_q1-source-regions-generalized_alpha-changed-neumann-cubic",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "quad_q1-source-regions-generalized_alpha-changed-robin-cubic",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "quad_q1-source-regions-generalized_alpha-changed-other-robin-rate",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "quad_q1-source-regions-generalized_alpha-changed-robin-a0",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "quad_q1-source-regions-generalized_alpha-changed-robin-ax",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "quad_q1-source-regions-generalized_alpha-changed-robin-ay",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "quad_q1-source-regions-generalized_alpha-removed-one-source-region",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "quad_q1-source-regions-generalized_alpha-removed-source-map",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "quad_q1-source-regions-generalized_alpha-changed-boundary-type",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "tri_p2-source-regions-bdf2",
+      "ranks": 2,
+      "scheme": "bdf2",
+      "source_regions": {
+        "domain": {
+          "polynomial": [
+            0.8,
+            -0.4,
+            0.3,
+            -0.2,
+            0.15,
+            0.1
+          ],
+          "rate": -0.45
+        },
+        "20": {
+          "polynomial": [
+            2.0,
+            -0.2,
+            0.3,
+            0.15,
+            0.25,
+            -0.1,
+            0.45,
+            -0.35,
+            0.2,
+            -0.55
+          ],
+          "rate": -0.65
+        }
+      },
+      "unused_source_and_material_defaults": true,
+      "normalized_names_tags_order_and_zero_cubic_equal": true,
+      "partial_comparisons": [
+        {
+          "max_abs": 0.0,
+          "scalar_pairs": 25,
+          "tolerance": 2e-08
+        },
+        {
+          "max_abs": 0.0,
+          "scalar_pairs": 25,
+          "tolerance": 2e-08
+        }
+      ],
+      "partial_history": {
+        "max_abs": 0.0,
+        "scalar_pairs": 20,
+        "tolerance": 2e-09
+      },
+      "restored_comparisons": [
+        {
+          "variant": "restored",
+          "fields": [
+            {
+              "max_abs": 0.0,
+              "scalar_pairs": 25,
+              "tolerance": 2e-08
+            },
+            {
+              "max_abs": 0.0,
+              "scalar_pairs": 25,
+              "tolerance": 2e-08
+            }
+          ],
+          "history": {
+            "max_abs": 0.0,
+            "scalar_pairs": 20,
+            "tolerance": 2e-09
+          }
+        },
+        {
+          "variant": "normalized-names-tags-order",
+          "fields": [
+            {
+              "max_abs": 0.0,
+              "scalar_pairs": 25,
+              "tolerance": 2e-08
+            },
+            {
+              "max_abs": 0.0,
+              "scalar_pairs": 25,
+              "tolerance": 2e-08
+            }
+          ],
+          "history": {
+            "max_abs": 0.0,
+            "scalar_pairs": 20,
+            "tolerance": 2e-09
+          }
+        },
+        {
+          "variant": "regional-six-versus-ten-zero-tail",
+          "fields": [
+            {
+              "max_abs": 0.0,
+              "scalar_pairs": 25,
+              "tolerance": 2e-08
+            },
+            {
+              "max_abs": 0.0,
+              "scalar_pairs": 25,
+              "tolerance": 2e-08
+            }
+          ],
+          "history": {
+            "max_abs": 0.0,
+            "scalar_pairs": 20,
+            "tolerance": 2e-09
+          }
+        }
+      ],
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "tri_p2-source-regions-bdf2-changed-region-term-0",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "tri_p2-source-regions-bdf2-changed-region-term-1",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "tri_p2-source-regions-bdf2-changed-region-term-2",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "tri_p2-source-regions-bdf2-changed-region-term-3",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "tri_p2-source-regions-bdf2-changed-region-term-4",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "tri_p2-source-regions-bdf2-changed-region-term-5",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "tri_p2-source-regions-bdf2-changed-region-term-6",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "tri_p2-source-regions-bdf2-changed-region-term-7",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "tri_p2-source-regions-bdf2-changed-region-term-8",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "tri_p2-source-regions-bdf2-changed-region-term-9",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "tri_p2-source-regions-bdf2-changed-region-rate",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "tri_p2-source-regions-bdf2-changed-unused-source-cubic",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "tri_p2-source-regions-bdf2-changed-unused-source-rate",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "tri_p2-source-regions-bdf2-changed-initial-cubic",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "tri_p2-source-regions-bdf2-changed-initial-rate",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "tri_p2-source-regions-bdf2-changed-unused-k-gx-yy",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "tri_p2-source-regions-bdf2-changed-regional-capacity-constant",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "tri_p2-source-regions-bdf2-changed-unused-reaction-gx",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "tri_p2-source-regions-bdf2-changed-neumann-cubic",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "tri_p2-source-regions-bdf2-changed-robin-ax",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "tri_p2-source-regions-bdf2-removed-one-source-region",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "tri_p2-source-regions-bdf2-removed-source-map",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "tri_p2-source-regions-bdf2-changed-boundary-type",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "quad_q1-source-regions-generalized_alpha-invalid-sequence-map",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "scalar2d.source_regions must map tags/names to source functions",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "quad_q1-source-regions-generalized_alpha-invalid-null-map",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "scalar2d.source_regions must map tags/names to source functions",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "quad_q1-source-regions-generalized_alpha-invalid-scalar-map",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "scalar2d.source_regions must map tags/names to source functions",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "quad_q1-source-regions-generalized_alpha-invalid-unknown-name",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Unknown physical region",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "quad_q1-source-regions-generalized_alpha-invalid-wrong-dimension-name",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Unknown physical region",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "quad_q1-source-regions-generalized_alpha-invalid-wrong-dimension-tag",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Scalar source tag absent from mesh",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "quad_q1-source-regions-generalized_alpha-invalid-absent-tag",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Scalar source tag absent from mesh",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "quad_q1-source-regions-generalized_alpha-invalid-duplicate-alias",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Duplicate scalar source tag/name",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "quad_q1-source-regions-generalized_alpha-invalid-value-sequence",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "must be a YAML mapping",
+      "original_checkpoint_output_partition_unchanged": true
+    }
+  ],
+  "error": "Empty source-function object was correctly rejected, but the fixture expected the wrong YAML diagnostic.",
+  "public_copy_note": "The original failure status, results and command return codes are retained. Full stderr/traceback, command arguments and local log references are omitted from this public summary.",
+  "public_command_record_policy": "Command order, expected diagnostics, return codes and statuses are preserved. Full arguments and stdout/log references remain in the local originals."
+}

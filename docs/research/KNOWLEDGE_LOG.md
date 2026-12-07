@@ -1,6 +1,22 @@
 # EONSim Knowledge Log
 
+## FEM-GEN-12 · 时序载荷、拐点与时间历史 · 2026-12-07
+
+新增[时序载荷算法草稿](../../website/drafts/tabulated-loads-and-time-events.md)，固定生产 [e369ad53](https://github.com/saitoasukakawaii/EONSim-new/commit/e369ad53b25b17967d00f0a3b9ca6999e37da7ea)、源码/测试 [15dea3e9](https://github.com/saitoasukakawaii/EONSim-new/commit/15dea3e93bb9ab286ad62056c371a2c5521a52a3)。解释连续分段线性时间因子、事件后的 BE 重启、自然 stage 与 Dirichlet endpoint、有限极值稳定插值、不可变共享表及未来节点的检查点身份。理论推导、源码实现、本地独立验证分别标记；没有性能测量。
+
+Release 构建、2 项不同 CTest、45 项不同 Python、新数值 10 场景/20 命令、新恢复 106 记录/122 命令已完成。6 次同版恢复与 GEN11 两代表族的 4 次双向恢复全零差。真实 mixed 示例终储量 `2.1941111111111136`，独立离散值 `2.1941111111111105`，连续值 `2.165`；时间离散差没有包装成精确连续解。首次新 oracle 的过严等号和选测期望集合修正保留在[证据](data/fem-gen-12/validation.json)。[源码 CI](data/fem-gen-12/ci-source/audit-summary.json) 已实际通过 109/109 Release 与 73/73 Python，0 数值失败/跳过/超时/历史复用，六路集合和同源 tree 已核对；两个新 gate 远端完整通过。[PR #107](https://github.com/saitoasukakawaii/EONSim-new/pull/107) 跟踪最终文档检查和交付，本文为合并前记录；草稿未公开发布。原 GEN11 草稿、源 CI 和失败/补测记录在本轮补档，沿用原证据来源。
+
+## FEM-GEN-11 · 区域体源、连续场与界面通量 · 2026-12-07
+
+补档说明（FEM-GEN-12）：[PR #106](https://github.com/saitoasukakawaii/EONSim-new/pull/106) 已于北京时间 2026-12-07 20:12:38 合入 `008b580de52b711be246fd3cde7d1e78743e5f8e`，合并 tree `77562c0d44d6ae5109869e72a135c3c464631e9c` 与源码/测试 head 相同。 以下保留 GEN11 原开发记录及当时的待办描述；原文档/证据未随 #106 进入 main，现由 PR #107 补档，历史通过与失败结果没有重跑或改写。
+
+新增[区域源算法草稿](../../website/drafts/regional-sources-and-interface-conservation.md)，以分层发热为例解释分段已知载荷无需变成节点场、体源跳变与界面面源的区别，以及每区函数在共同时间 stage 的评价。文中直接推导两层解析场、同向 conormal 连续条件和绝热离散储量关系，区分 P2 精确空间重现与 P1/Q1 的空间误差。
+
+生产固定于 [19b679f4](https://github.com/saitoasukakawaii/EONSim-new/commit/19b679f44976520397b4040b26775b02dfabd93f)，基线为 GEN10 合并 `9430d775ef4d498e978cc92cd995fdf26064b7fe`。独立静态审查、Release 编译、runtime_mpi 一项 CTest 与 42 项唯一 Python 检查已完成。[数值记录](data/fem-gen-11/numeric.json)首次 10 场景/20 命令通过，280 个瞬态场/率值最大差 `4.3866688059779335e-11`，12 个离散储量平衡最大差 `2.32092123297889e-13`；P2 分层节点差 `1.6653345369377348e-16`。[真实 mixed 示例](data/fem-gen-11/example.json)首次 1 场景/2 命令通过，独立 FE 差 `4.440892098500626e-16`，连续积分与离散积分之差明确保留为空间误差。恢复有效 101 目标/127 命令取 run2 前 81 条与 remaining 20 条，不称一次完整本地通过；三次夹具/断言失败保留，生产未变。实际 GEN10 两族另 22 命令、4 次双向恢复及所有合格字段/历史/checkpoint 比较全零差。最终源码/测试 [4dabe326](https://github.com/saitoasukakawaii/EONSim-new/commit/4dabe326d902c11a42710c30e3f51e9f3773c862) 与 [PR #106](https://github.com/saitoasukakawaii/EONSim-new/pull/106) 已建立；[验证档案](data/fem-gen-11/validation.json)和[选测审计](data/fem-gen-11/selection-audit.json)分列失败、补测和源码 CI 实测。[源码 CI 公开核验摘要](data/fem-gen-11/ci-source/review.json)依据原 Actions 附件确认 106/106 项 Release CTest 和 70 项 Python 通过，0 失败/禁用/跳过/历史复用；最终数值与恢复脚本分别完整通过 10 场景/20 命令、101 场景/127 命令。本地原失败仍独立保留，最终文档 head 的真实网站构建、草稿隔离与最后合并待完成。未提供性能结论，草稿未发布。
+
 ## FEM-GEN-10 · 三次输入、载荷积分与场空间 · 2026-12-07
+
+交付续记：已核实 [PR #105](https://github.com/saitoasukakawaii/EONSim-new/pull/105) 合入 `9430d775ef4d498e978cc92cd995fdf26064b7fe`。下文保留原生产/测试提交及各阶段证据，本轮没有重跑这些历史检查。
 
 新增[三次输入算法草稿](../../website/drafts/cubic-input-data-and-quadrature.md)，从仿射 r/Robin 乘二次场解释显式三次载荷需求，推导边迹、Tri3 Duffy Jacobian 和 Q1 物理复合的积分次数；明确增加输入次数不改变有限元场空间。生产固定于 [6ba2d85c](https://github.com/saitoasukakawaii/EONSim-new/commit/6ba2d85c4ae385d8abeab9338df99f6dffe27240)，最终源码/测试为 `df3edcaaabc1b855ac7c7608d4c3ec0be725b811`。
 

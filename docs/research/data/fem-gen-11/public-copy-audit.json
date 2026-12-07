@@ -1,0 +1,741 @@
+{
+  "schema": 1,
+  "task": "FEM-GEN-11 archival during FEM-GEN-12",
+  "original_source_commit": "4dabe326d902c11a42710c30e3f51e9f3773c862",
+  "merged_source_commit": "008b580de52b711be246fd3cde7d1e78743e5f8e",
+  "original_records_preserved_locally": true,
+  "original_files": 58,
+  "public_original_files": 19,
+  "omitted_environment_files": 20,
+  "original_numerical_results_unchanged": true,
+  "original_commits_and_digests_unchanged": true,
+  "dependency_inventory_source": "environments/petsc-3.23.7-linux-64.lock",
+  "stable_placeholders": [
+    "<REPO>",
+    "<BUILD>",
+    "<BASELINE_REPO>",
+    "<BASELINE_BUILD>",
+    "<DEPS>",
+    "<DEPS_ROOT>",
+    "<PACKAGE_CACHE>",
+    "<WORKSPACE>",
+    "<USER_HOME>",
+    "<CI_REPO>",
+    "<CI_BUILD>"
+  ],
+  "note": "Per-file original hashes refer to unchanged local originals. Public hashes identify the sanitized files only; this new audit file does not hash itself. Historical raw-file and artifact hashes remain original provenance, not public-copy byte hashes.",
+  "files": [
+    {
+      "path": "docs/research/data/fem-gen-11/README.md",
+      "original_sha256": "eb562bd589199f59b99d241bf7ca7eb6af9bc6220b9870674e14993d2791f42a",
+      "original_bytes": 4191,
+      "action": "sanitized",
+      "public_sha256": "80cbe970a51ae6257b2e93b0572c73776f28f1ba7a4db7ca2fd3701d8f1f962e",
+      "public_bytes": 5950,
+      "fields_removed": [],
+      "path_redaction_applied": false,
+      "archival_public_copy_notes_added": true
+    },
+    {
+      "path": "docs/research/data/fem-gen-11/baseline-build.log",
+      "original_sha256": "6b20593db021d4c5f670a3e81c63a991e8f44a55abca2d13345fab5b291ca4ed",
+      "original_bytes": 30514,
+      "action": "omitted_nonessential_environment_log",
+      "public_sha256": null,
+      "public_bytes": null,
+      "fields_removed": [
+        "entire nonessential build/dependency/toolchain/linkage log; original retained locally"
+      ]
+    },
+    {
+      "path": "docs/research/data/fem-gen-11/baseline-configure.log",
+      "original_sha256": "bc6c6a3acae4821c20d737612e3ed69e76b1fd9d048ff2ec8edd208b2531314c",
+      "original_bytes": 1718,
+      "action": "omitted_nonessential_environment_log",
+      "public_sha256": null,
+      "public_bytes": null,
+      "fields_removed": [
+        "entire nonessential build/dependency/toolchain/linkage log; original retained locally"
+      ]
+    },
+    {
+      "path": "docs/research/data/fem-gen-11/build.log",
+      "original_sha256": "db721af613eceea3743c2ba0339fb4ee7e7783f8683057b2271b163bb8dec604",
+      "original_bytes": 30348,
+      "action": "omitted_nonessential_environment_log",
+      "public_sha256": null,
+      "public_bytes": null,
+      "fields_removed": [
+        "entire nonessential build/dependency/toolchain/linkage log; original retained locally"
+      ]
+    },
+    {
+      "path": "docs/research/data/fem-gen-11/ci-source/Test.xml",
+      "original_sha256": "0f58ca731ac96318b7d33e383f2acb4b2b142f2337a3018876ba8269bfb4ad39",
+      "original_bytes": 223228,
+      "action": "omitted_full_ci_document",
+      "public_sha256": null,
+      "public_bytes": null,
+      "fields_removed": [
+        "XML root attribute Name",
+        "XML root attribute CompilerName",
+        "XML root attribute CompilerVersion",
+        "XML root attribute OSName",
+        "XML root attribute Hostname",
+        "XML root attribute OSRelease",
+        "XML root attribute OSVersion",
+        "XML root attribute OSPlatform",
+        "XML root attribute Is64Bits",
+        "XML root attribute VendorString",
+        "XML root attribute VendorID",
+        "XML root attribute FamilyID",
+        "XML root attribute ModelID",
+        "XML root attribute ModelName",
+        "XML root attribute ProcessorCacheSize",
+        "XML root attribute NumberOfLogicalCPU",
+        "XML root attribute NumberOfPhysicalCPU",
+        "XML root attribute TotalVirtualMemory",
+        "XML root attribute TotalPhysicalMemory",
+        "XML root attribute LogicalProcessorsPerPhysical",
+        "XML root attribute ProcessorClockFrequency",
+        "Full CI inventory, command projection or log; compact review and original Actions link are public."
+      ],
+      "path_redaction_applied": true
+    },
+    {
+      "path": "docs/research/data/fem-gen-11/ci-source/cmake.log",
+      "original_sha256": "30d9c504b2b91d7683a1b8d25f9f987cb24ff9f35fd553950540cd847f8e23de",
+      "original_bytes": 90,
+      "action": "omitted_nonessential_environment_log",
+      "public_sha256": null,
+      "public_bytes": null,
+      "fields_removed": [
+        "entire nonessential build/dependency/toolchain/linkage log; original retained locally"
+      ]
+    },
+    {
+      "path": "docs/research/data/fem-gen-11/ci-source/compiler.log",
+      "original_sha256": "662c08500cca2e2a8040caecb843a82618c9e6d0cc7cb4cd96a66f764b85b040",
+      "original_bytes": 240,
+      "action": "omitted_nonessential_environment_log",
+      "public_sha256": null,
+      "public_bytes": null,
+      "fields_removed": [
+        "entire nonessential build/dependency/toolchain/linkage log; original retained locally"
+      ]
+    },
+    {
+      "path": "docs/research/data/fem-gen-11/ci-source/configure.log",
+      "original_sha256": "f6db024871ec2a6e4e3fc9f3f0f8d79ef029caf7c14fa9be272d9e2ad4bfcf2f",
+      "original_bytes": 1889,
+      "action": "omitted_nonessential_environment_log",
+      "public_sha256": null,
+      "public_bytes": null,
+      "fields_removed": [
+        "entire nonessential build/dependency/toolchain/linkage log; original retained locally"
+      ]
+    },
+    {
+      "path": "docs/research/data/fem-gen-11/ci-source/junit.xml",
+      "original_sha256": "ea41f886620517544dae8aca573b9589b023b4f1154f7c8670660ca9c43ab24e",
+      "original_bytes": 71574,
+      "action": "omitted_full_ci_document",
+      "public_sha256": null,
+      "public_bytes": null,
+      "fields_removed": [
+        "XML root attribute hostname",
+        "Full CI inventory, command projection or log; compact review and original Actions link are public."
+      ],
+      "path_redaction_applied": true
+    },
+    {
+      "path": "docs/research/data/fem-gen-11/ci-source/mpi-compiler.log",
+      "original_sha256": "dc2c2f17e6033f8043007846e8f9517f677434c3f11a8327e59a6219056f21ee",
+      "original_bytes": 285,
+      "action": "omitted_nonessential_environment_log",
+      "public_sha256": null,
+      "public_bytes": null,
+      "fields_removed": [
+        "entire nonessential build/dependency/toolchain/linkage log; original retained locally"
+      ]
+    },
+    {
+      "path": "docs/research/data/fem-gen-11/ci-source/mpi-runtime.log",
+      "original_sha256": "234eb22c5f64746577c7ec3cce5ed7a57a771e1389e52fd65c48b57ab5f1e338",
+      "original_bytes": 83,
+      "action": "omitted_nonessential_environment_log",
+      "public_sha256": null,
+      "public_bytes": null,
+      "fields_removed": [
+        "entire nonessential build/dependency/toolchain/linkage log; original retained locally"
+      ]
+    },
+    {
+      "path": "docs/research/data/fem-gen-11/ci-source/petscconf.h",
+      "original_sha256": "696ef1e7b8058fb0403743b8030be40b31138215623b3646deb0794d46c1a0eb",
+      "original_bytes": 8408,
+      "action": "omitted_nonessential_environment_log",
+      "public_sha256": null,
+      "public_bytes": null,
+      "fields_removed": [
+        "entire nonessential build/dependency/toolchain/linkage log; original retained locally"
+      ]
+    },
+    {
+      "path": "docs/research/data/fem-gen-11/ci-source/petscvariables",
+      "original_sha256": "549f7f13b561a89efa387b9b2662c97c837bfdf37d9d870dd444a5b9f64ee0a4",
+      "original_bytes": 15565,
+      "action": "omitted_nonessential_environment_log",
+      "public_sha256": null,
+      "public_bytes": null,
+      "fields_removed": [
+        "entire nonessential build/dependency/toolchain/linkage log; original retained locally"
+      ]
+    },
+    {
+      "path": "docs/research/data/fem-gen-11/ci-source/plan.json",
+      "original_sha256": "5bb1c03b01d1f09bc3d1bcc9af06bd14121be1e32e4191e3a5f8c8f1603eaad1",
+      "original_bytes": 27512,
+      "action": "omitted_full_ci_document",
+      "public_sha256": null,
+      "public_bytes": null,
+      "fields_removed": [
+        "Full CI inventory, command projection or log; compact review and original Actions link are public."
+      ],
+      "path_redaction_applied": false
+    },
+    {
+      "path": "docs/research/data/fem-gen-11/ci-source/receipt.json",
+      "original_sha256": "395e99081889b2f291d2c37352ad632ee90103918d6d93424c195bf3ba2545ab",
+      "original_bytes": 22854,
+      "action": "omitted_full_ci_document",
+      "public_sha256": null,
+      "public_bytes": null,
+      "fields_removed": [
+        "Full CI inventory, command projection or log; compact review and original Actions link are public."
+      ],
+      "path_redaction_applied": false
+    },
+    {
+      "path": "docs/research/data/fem-gen-11/ci-source/restore.log",
+      "original_sha256": "f848e4ca024d999dac74b0c7e1675c5ebea1e63f1ab259e4629b4f435795d85a",
+      "original_bytes": 20809,
+      "action": "omitted_nonessential_environment_log",
+      "public_sha256": null,
+      "public_bytes": null,
+      "fields_removed": [
+        "entire nonessential build/dependency/toolchain/linkage log; original retained locally"
+      ]
+    },
+    {
+      "path": "docs/research/data/fem-gen-11/ci-source/review.json",
+      "original_sha256": "fd9abcbd558abcff7ff7569d2733e9bff5c9ad677056aa0c10be8a01111acd9e",
+      "original_bytes": 4467,
+      "action": "sanitized",
+      "public_sha256": "f1a4ae906d8ae99abcf291b068772f3dbe211848cafb4db749a788fd3f20776d",
+      "public_bytes": 2902,
+      "fields_removed": [
+        "name_views: reduced to reconciled view count",
+        "raw_file_sha256: original hashes retained in this audit",
+        "new_gates[].evidence: runner artifact paths"
+      ],
+      "path_redaction_applied": true
+    },
+    {
+      "path": "docs/research/data/fem-gen-11/ci-source/runtime-linkage.log",
+      "original_sha256": "58a4330f9cf82c45a9fe31c4f657291c1ebd1b166b1f56f596b22b574c2c5e01",
+      "original_bytes": 9948,
+      "action": "omitted_nonessential_environment_log",
+      "public_sha256": null,
+      "public_bytes": null,
+      "fields_removed": [
+        "entire nonessential build/dependency/toolchain/linkage log; original retained locally"
+      ]
+    },
+    {
+      "path": "docs/research/data/fem-gen-11/ci-source/selected-inventory.json",
+      "original_sha256": "eedd804e4c1b267a434d027a0b531871e0ca12ee32ae9b5d3487efeca3a7a4e3",
+      "original_bytes": 106786,
+      "action": "omitted_full_ci_document",
+      "public_sha256": null,
+      "public_bytes": null,
+      "fields_removed": [
+        "Full CI inventory, command projection or log; compact review and original Actions link are public."
+      ],
+      "path_redaction_applied": true
+    },
+    {
+      "path": "docs/research/data/fem-gen-11/ci-source/selection-job.log",
+      "original_sha256": "d50aa972ba56ee098b50c2b954ca5af9d9e9021e0811d8a052dfe42bc2aa8c9f",
+      "original_bytes": 79266,
+      "action": "omitted_full_ci_document",
+      "public_sha256": null,
+      "public_bytes": null,
+      "fields_removed": [
+        "Full CI inventory, command projection or log; compact review and original Actions link are public."
+      ],
+      "path_redaction_applied": true
+    },
+    {
+      "path": "docs/research/data/fem-gen-11/ci-source/summary.json",
+      "original_sha256": "62db7d4a46eb492218098add1c53ca50cf195b9ece02477b733fb86086613e9c",
+      "original_bytes": 68691,
+      "action": "omitted_full_ci_document",
+      "public_sha256": null,
+      "public_bytes": null,
+      "fields_removed": [
+        "dependencies",
+        "platform",
+        "resources",
+        "Full CI inventory, command projection or log; compact review and original Actions link are public."
+      ],
+      "path_redaction_applied": true
+    },
+    {
+      "path": "docs/research/data/fem-gen-11/ci-source/workflow.json",
+      "original_sha256": "6d629fd167d7f132b97302e8424f2504f81ff11e03ee4b7877baf1ee7d416b96",
+      "original_bytes": 6618,
+      "action": "omitted_full_ci_document",
+      "public_sha256": null,
+      "public_bytes": null,
+      "fields_removed": [
+        "Full CI inventory, command projection or log; compact review and original Actions link are public."
+      ],
+      "path_redaction_applied": false
+    },
+    {
+      "path": "docs/research/data/fem-gen-11/cmake.log",
+      "original_sha256": "30d9c504b2b91d7683a1b8d25f9f987cb24ff9f35fd553950540cd847f8e23de",
+      "original_bytes": 90,
+      "action": "omitted_nonessential_environment_log",
+      "public_sha256": null,
+      "public_bytes": null,
+      "fields_removed": [
+        "entire nonessential build/dependency/toolchain/linkage log; original retained locally"
+      ]
+    },
+    {
+      "path": "docs/research/data/fem-gen-11/compiler.log",
+      "original_sha256": "662c08500cca2e2a8040caecb843a82618c9e6d0cc7cb4cd96a66f764b85b040",
+      "original_bytes": 240,
+      "action": "omitted_nonessential_environment_log",
+      "public_sha256": null,
+      "public_bytes": null,
+      "fields_removed": [
+        "entire nonessential build/dependency/toolchain/linkage log; original retained locally"
+      ]
+    },
+    {
+      "path": "docs/research/data/fem-gen-11/configure.log",
+      "original_sha256": "0b7e786eeea9ebcb7ce8d6dfddf2549bd57ac7b99df13d7b3c0ccc68cc51ea1e",
+      "original_bytes": 1854,
+      "action": "omitted_nonessential_environment_log",
+      "public_sha256": null,
+      "public_bytes": null,
+      "fields_removed": [
+        "entire nonessential build/dependency/toolchain/linkage log; original retained locally"
+      ]
+    },
+    {
+      "path": "docs/research/data/fem-gen-11/environment.json",
+      "original_sha256": "0168d78e3ae54d1853e2aff7d9698f14ff27923ae4d70db269ad2c8eb610fb1d",
+      "original_bytes": 30262,
+      "action": "sanitized",
+      "public_sha256": "c24bf40203ff91db7391b69d100f586f8f75a98ad3b86328e79bec64297dbbd1",
+      "public_bytes": 1830,
+      "fields_removed": [
+        "dependencies (complete package inventory)",
+        "commands.*.argv (toolchain/environment paths; command exit codes retained under command_outcomes)",
+        "resources (host/build resource metadata)"
+      ],
+      "path_redaction_applied": true
+    },
+    {
+      "path": "docs/research/data/fem-gen-11/example-command-logs.json",
+      "original_sha256": "c93cabd974700eedab4cf84bf39d3988af69a4a5f1e7c24cc86578873013af83",
+      "original_bytes": 1142,
+      "action": "omitted_local_stdout_or_command_log",
+      "public_sha256": null,
+      "public_bytes": null,
+      "fields_removed": [
+        "Complete local stdout or command-log file; unchanged original remains local."
+      ],
+      "path_redaction_applied": true
+    },
+    {
+      "path": "docs/research/data/fem-gen-11/example.json",
+      "original_sha256": "1744ee626fa22d2737eb0f38f24c859c7f7cd0e6315380cb712fb45f9ffb0d2b",
+      "original_bytes": 2881,
+      "action": "sanitized",
+      "public_sha256": "6c5db94d952abc108508a47e7b6d17e644c2499f11e824ff6702c90a806fc57d",
+      "public_bytes": 1945,
+      "fields_removed": [
+        "commands[].argv",
+        "commands[].log"
+      ],
+      "path_redaction_applied": true
+    },
+    {
+      "path": "docs/research/data/fem-gen-11/example.log",
+      "original_sha256": "3a8590c31c885c56fd1e553b5d09243ff0458754c9ebfac7a88914012f839f28",
+      "original_bytes": 1212,
+      "action": "omitted_local_stdout_or_command_log",
+      "public_sha256": null,
+      "public_bytes": null,
+      "fields_removed": [
+        "Complete local stdout or command-log file; unchanged original remains local."
+      ],
+      "path_redaction_applied": false
+    },
+    {
+      "path": "docs/research/data/fem-gen-11/input-manifest.json",
+      "original_sha256": "f2ec7d29df7a15147b52c6248b327f8ce6c707264a386fa3511248549bc82084",
+      "original_bytes": 5961,
+      "action": "unchanged",
+      "public_sha256": "f2ec7d29df7a15147b52c6248b327f8ce6c707264a386fa3511248549bc82084",
+      "public_bytes": 5961,
+      "fields_removed": [],
+      "path_redaction_applied": false
+    },
+    {
+      "path": "docs/research/data/fem-gen-11/local-source-selection.json",
+      "original_sha256": "f38723e9268ca7a1523bd00bcd3f305916fe15c24778a067f6f73e414323f8d2",
+      "original_bytes": 13879,
+      "action": "omitted_full_local_selection_inventory",
+      "public_sha256": null,
+      "public_bytes": null,
+      "fields_removed": [
+        "Detailed local selection list; count and coverage audit remain public."
+      ],
+      "path_redaction_applied": false
+    },
+    {
+      "path": "docs/research/data/fem-gen-11/mpi-compiler.log",
+      "original_sha256": "534838bf2f095eb6a50df9152755291c3e65a25b3925dacb31648ce722bf5e50",
+      "original_bytes": 276,
+      "action": "omitted_nonessential_environment_log",
+      "public_sha256": null,
+      "public_bytes": null,
+      "fields_removed": [
+        "entire nonessential build/dependency/toolchain/linkage log; original retained locally"
+      ]
+    },
+    {
+      "path": "docs/research/data/fem-gen-11/mpi-runtime.log",
+      "original_sha256": "234eb22c5f64746577c7ec3cce5ed7a57a771e1389e52fd65c48b57ab5f1e338",
+      "original_bytes": 83,
+      "action": "omitted_nonessential_environment_log",
+      "public_sha256": null,
+      "public_bytes": null,
+      "fields_removed": [
+        "entire nonessential build/dependency/toolchain/linkage log; original retained locally"
+      ]
+    },
+    {
+      "path": "docs/research/data/fem-gen-11/numeric-command-logs.json",
+      "original_sha256": "a03b85c34619f1eaf64e7353fcca2843212cfd4dac917df8d766e684c54cf1dd",
+      "original_bytes": 17024,
+      "action": "omitted_local_stdout_or_command_log",
+      "public_sha256": null,
+      "public_bytes": null,
+      "fields_removed": [
+        "Complete local stdout or command-log file; unchanged original remains local."
+      ],
+      "path_redaction_applied": true
+    },
+    {
+      "path": "docs/research/data/fem-gen-11/numeric.json",
+      "original_sha256": "237b2c75f3762edc6f8e93dc399e0fd946937f76ad91ca097734c2b5bb4c6313",
+      "original_bytes": 28983,
+      "action": "sanitized",
+      "public_sha256": "e5542fd676363313d9574df8bd05f5f4e94bde26d943f0c42921dac5e486b9f9",
+      "public_bytes": 19021,
+      "fields_removed": [
+        "commands[].argv",
+        "commands[].log"
+      ],
+      "path_redaction_applied": true
+    },
+    {
+      "path": "docs/research/data/fem-gen-11/numeric.log",
+      "original_sha256": "9eabc7777265311e6467586177dd345828fadb164ca03519d69aa2447fa9f2ac",
+      "original_bytes": 184,
+      "action": "omitted_local_stdout_or_command_log",
+      "public_sha256": null,
+      "public_bytes": null,
+      "fields_removed": [
+        "Complete local stdout or command-log file; unchanged original remains local."
+      ],
+      "path_redaction_applied": true
+    },
+    {
+      "path": "docs/research/data/fem-gen-11/original-environment.sh",
+      "original_sha256": "f8d70917a6e21159ccc4e367661053324ac7fdda71b1d12a73aca5818b22c5fa",
+      "original_bytes": 784,
+      "action": "omitted_nonessential_environment_log",
+      "public_sha256": null,
+      "public_bytes": null,
+      "fields_removed": [
+        "entire nonessential build/dependency/toolchain/linkage log; original retained locally"
+      ]
+    },
+    {
+      "path": "docs/research/data/fem-gen-11/reference-tests.log",
+      "original_sha256": "a99e0769027b17e7f1df8c8545f27b133946edc4367547a9cea15c3586074f65",
+      "original_bytes": 832,
+      "action": "omitted_local_stdout_or_command_log",
+      "public_sha256": null,
+      "public_bytes": null,
+      "fields_removed": [
+        "Complete local stdout or command-log file; unchanged original remains local."
+      ],
+      "path_redaction_applied": false
+    },
+    {
+      "path": "docs/research/data/fem-gen-11/restart-command-logs.json",
+      "original_sha256": "c30fee01bd62edddcab98a79882150724cebc7a869ce1f6bddbbc6976590d2e3",
+      "original_bytes": 545915,
+      "action": "omitted_local_stdout_or_command_log",
+      "public_sha256": null,
+      "public_bytes": null,
+      "fields_removed": [
+        "Complete local stdout or command-log file; unchanged original remains local."
+      ],
+      "path_redaction_applied": true
+    },
+    {
+      "path": "docs/research/data/fem-gen-11/restart-cross-version.json",
+      "original_sha256": "15b6ed178e3fda483f971dc58964cc3cbde14082e49de057f9bf20fa0c70d3ff",
+      "original_bytes": 59837,
+      "action": "sanitized",
+      "public_sha256": "5bd05d91a8244dae56052dd290cdf45fca767ad71fb500dc868e0f629ffd898a",
+      "public_bytes": 43269,
+      "fields_removed": [
+        "commands[].argv",
+        "commands[].log"
+      ],
+      "path_redaction_applied": true
+    },
+    {
+      "path": "docs/research/data/fem-gen-11/restart-fixture-audit.json",
+      "original_sha256": "bca51b4b12a497f3fd7ab7bba8fb631ff0fa067356f596e8e855d2e40556b4fd",
+      "original_bytes": 3630,
+      "action": "sanitized",
+      "public_sha256": "be1755897ccb61a14a1726b9217de34d47574b58d6f55206cabac2b9c386a077",
+      "public_bytes": 3508,
+      "fields_removed": [
+        "result.stdout: structured assertion counts and exit code retained"
+      ],
+      "path_redaction_applied": true
+    },
+    {
+      "path": "docs/research/data/fem-gen-11/restart-fixture-audit.py",
+      "original_sha256": "124d15c3ece445e578db8f6bd20125b44d34c513782e5f8e470271c079db7953",
+      "original_bytes": 1831,
+      "action": "unchanged",
+      "public_sha256": "124d15c3ece445e578db8f6bd20125b44d34c513782e5f8e470271c079db7953",
+      "public_bytes": 1831,
+      "fields_removed": [],
+      "path_redaction_applied": false
+    },
+    {
+      "path": "docs/research/data/fem-gen-11/restart-remaining-driver.py",
+      "original_sha256": "3535fe241e33e8061b8a9f0cd859a4b411b85aec8de86beb32f764be51157faf",
+      "original_bytes": 2582,
+      "action": "unchanged",
+      "public_sha256": "3535fe241e33e8061b8a9f0cd859a4b411b85aec8de86beb32f764be51157faf",
+      "public_bytes": 2582,
+      "fields_removed": [],
+      "path_redaction_applied": false
+    },
+    {
+      "path": "docs/research/data/fem-gen-11/restart-remaining.json",
+      "original_sha256": "d7db08b5e5a0e97fe137b19fb264aa8fc8ba1f089fe5c8c9f965ac87de2bf6a9",
+      "original_bytes": 55440,
+      "action": "sanitized",
+      "public_sha256": "bc3ed80697a3f496a6f334be8a41f8be0217e53ff5ebdd69b92517c77b9bc45d",
+      "public_bytes": 25202,
+      "fields_removed": [
+        "commands[].argv",
+        "commands[].log"
+      ],
+      "path_redaction_applied": true
+    },
+    {
+      "path": "docs/research/data/fem-gen-11/restart-run1.json",
+      "original_sha256": "b5ac795a274f4e21c58987ee57e28feeb5de908c78cb4033ffedb3eb186e73e1",
+      "original_bytes": 109357,
+      "action": "sanitized",
+      "public_sha256": "2c63d184c3ebe408b9e8bd223a87eaeaa91c8e462b58134826a5823209fce1a9",
+      "public_bytes": 31939,
+      "fields_removed": [
+        "error: full stderr replaced by previously recorded failure summary",
+        "traceback",
+        "commands[].argv",
+        "commands[].log"
+      ],
+      "path_redaction_applied": true
+    },
+    {
+      "path": "docs/research/data/fem-gen-11/restart-run2.json",
+      "original_sha256": "074df275df4b589f78b577855a15dcdabed3cbabf69b1d75aa0efd8f1bf0abc9",
+      "original_bytes": 129862,
+      "action": "sanitized",
+      "public_sha256": "592eabdb23186ee422a698ed91157a3722baeff01d15e98744083569224f279a",
+      "public_bytes": 37990,
+      "fields_removed": [
+        "error: full stderr replaced by previously recorded failure summary",
+        "traceback",
+        "commands[].argv",
+        "commands[].log"
+      ],
+      "path_redaction_applied": true
+    },
+    {
+      "path": "docs/research/data/fem-gen-11/restart-run3.json",
+      "original_sha256": "4a8254f4798b48a37af455e3ad83acea9323f4236bf32e97b9e909291b2e212f",
+      "original_bytes": 130038,
+      "action": "sanitized",
+      "public_sha256": "07a1841a6efc40d0946c6d3831e4838273c5f1d6f7d5b4b92facda6348283dfa",
+      "public_bytes": 37982,
+      "fields_removed": [
+        "error: full stderr replaced by previously recorded failure summary",
+        "traceback",
+        "commands[].argv",
+        "commands[].log"
+      ],
+      "path_redaction_applied": true
+    },
+    {
+      "path": "docs/research/data/fem-gen-11/restart-summary.json",
+      "original_sha256": "19cf0216547a09ecae357f074f2e6b6248c1c7a0369f28870b7ccbf61c05574b",
+      "original_bytes": 26587,
+      "action": "sanitized",
+      "public_sha256": "a9d2e8b5dd31249f6e5bd5eefa2d3f571f013ef39b23caf2590f370c74cb0869",
+      "public_bytes": 21471,
+      "fields_removed": [
+        "raw_runs[].error: full stderr replaced by recorded failure summary",
+        "raw_runs[].last_command_log",
+        "actual_outer_commands"
+      ],
+      "path_redaction_applied": true
+    },
+    {
+      "path": "docs/research/data/fem-gen-11/restore.log",
+      "original_sha256": "bf8e1ba5ac695c54da914648bb6507ab15fb70dfcb6205536e75884880cd65c2",
+      "original_bytes": 21663,
+      "action": "omitted_nonessential_environment_log",
+      "public_sha256": null,
+      "public_bytes": null,
+      "fields_removed": [
+        "entire nonessential build/dependency/toolchain/linkage log; original retained locally"
+      ]
+    },
+    {
+      "path": "docs/research/data/fem-gen-11/runtime-last-test.log",
+      "original_sha256": "941663c01b4519614181e33958a5537b83ed9d28cf198438ad721dd53773744f",
+      "original_bytes": 1153,
+      "action": "omitted_local_stdout_or_command_log",
+      "public_sha256": null,
+      "public_bytes": null,
+      "fields_removed": [
+        "Complete local stdout or command-log file; unchanged original remains local."
+      ],
+      "path_redaction_applied": true
+    },
+    {
+      "path": "docs/research/data/fem-gen-11/runtime-linkage.log",
+      "original_sha256": "2acb6095acccb5dfcfe34418c010f3e701e9bc8c143bf714f2ded6d59ae122c3",
+      "original_bytes": 9717,
+      "action": "omitted_nonessential_environment_log",
+      "public_sha256": null,
+      "public_bytes": null,
+      "fields_removed": [
+        "entire nonessential build/dependency/toolchain/linkage log; original retained locally"
+      ]
+    },
+    {
+      "path": "docs/research/data/fem-gen-11/selection-audit.json",
+      "original_sha256": "731b8490382163543242ee15ddfa0bd78e3861b6ea421cfe8184f046ee00cb02",
+      "original_bytes": 2646,
+      "action": "unchanged",
+      "public_sha256": "731b8490382163543242ee15ddfa0bd78e3861b6ea421cfe8184f046ee00cb02",
+      "public_bytes": 2646,
+      "fields_removed": [],
+      "path_redaction_applied": false
+    },
+    {
+      "path": "docs/research/data/fem-gen-11/selection-tests-final.log",
+      "original_sha256": "d828ff5f50011fa6c6fde49cfaa986f2b3283190cf388b5271ecab1db20005d0",
+      "original_bytes": 184,
+      "action": "omitted_local_stdout_or_command_log",
+      "public_sha256": null,
+      "public_bytes": null,
+      "fields_removed": [
+        "Complete local stdout or command-log file; unchanged original remains local."
+      ],
+      "path_redaction_applied": false
+    },
+    {
+      "path": "docs/research/data/fem-gen-11/selection-tests-narrowed-failed.log",
+      "original_sha256": "16eeb02bc00ac373956951cef2a2844558a8d71ad06873359250728d2836db26",
+      "original_bytes": 1316,
+      "action": "omitted_local_stdout_or_command_log",
+      "public_sha256": null,
+      "public_bytes": null,
+      "fields_removed": [
+        "Complete local stdout or command-log file; unchanged original remains local."
+      ],
+      "path_redaction_applied": true
+    },
+    {
+      "path": "docs/research/data/fem-gen-11/selection-tests.log",
+      "original_sha256": "502e1a3d39bf1e0293b7c36d8a59f7ab4746c5e0725d43ae4f6012b4108c3e4f",
+      "original_bytes": 184,
+      "action": "omitted_local_stdout_or_command_log",
+      "public_sha256": null,
+      "public_bytes": null,
+      "fields_removed": [
+        "Complete local stdout or command-log file; unchanged original remains local."
+      ],
+      "path_redaction_applied": false
+    },
+    {
+      "path": "docs/research/data/fem-gen-11/validation.json",
+      "original_sha256": "0b6d37e98679f1d80a178d2151b313e3658730438c0b008f2fed04066fb97638",
+      "original_bytes": 10528,
+      "action": "sanitized",
+      "public_sha256": "a6b4cd90d04f4b7ede63301c1e4c38447562bd77385f8c88c086c5635a664a07",
+      "public_bytes": 14332,
+      "fields_removed": [],
+      "path_redaction_applied": true,
+      "archival_public_copy_notes_added": true
+    },
+    {
+      "path": "docs/research/data/fem-gen-11/verify-example.py",
+      "original_sha256": "0321298d41671c141c4d38e17b94f66e94c82eecbfe44d2314e1a13e80b5c25e",
+      "original_bytes": 5248,
+      "action": "unchanged",
+      "public_sha256": "0321298d41671c141c4d38e17b94f66e94c82eecbfe44d2314e1a13e80b5c25e",
+      "public_bytes": 5248,
+      "fields_removed": [],
+      "path_redaction_applied": false
+    },
+    {
+      "path": "website/drafts/regional-sources-and-interface-conservation.md",
+      "original_sha256": "537f1b38fd82ef38606c61731320bde0504dfc05dc058aec63ba619b8916903d",
+      "original_bytes": 22246,
+      "action": "sanitized",
+      "public_sha256": "82dd15941af34f3c925d7b1930bc4764fef85924bbad3b7ad17f6d4501e05c30",
+      "public_bytes": 22756,
+      "fields_removed": [],
+      "path_redaction_applied": true,
+      "documentation_links_corrected": true,
+      "archival_public_copy_notes_added": true
+    }
+  ],
+  "omitted_local_stdout_files": 10,
+  "omitted_detailed_ci_files": 8,
+  "omitted_local_inventory_files": 1,
+  "public_copy_scope": "The public archive contains structured numerical, restart and acceptance summaries, source identities and a compact audit of the already-public GitHub Actions run. Full local stdout, command-log bundles, local logs, environment inventories and large CI inventories/command projections are omitted. Internal paths and host metadata are removed or replaced by stable placeholders. Original numerical values, exit codes, failure counts, commits and digests are retained. Unmodified originals remain in the local archive."
+}

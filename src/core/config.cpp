@@ -44,7 +44,7 @@ ScalarFunction scalar_function(const YAML::Node& node,const std::string& locatio
     ScalarFunction f;
     if(node.IsScalar()) f.polynomial[0]=node.as<double>();
     else {
-        keys(node,{"polynomial","rate"},location);
+        keys(node,{"polynomial","rate","time_series"},location);
         const auto p=node["polynomial"];
         if(!p.IsSequence()||(p.size()!=6&&p.size()!=10))
             throw std::runtime_error(location+" requires six or ten polynomial coefficients");
@@ -54,6 +54,24 @@ ScalarFunction scalar_function(const YAML::Node& node,const std::string& locatio
             f.cubic[i]=value==0?0:value;
         }
         if(node["rate"])f.rate=node["rate"].as<double>();
+        if(const auto samples=node["time_series"]) {
+            if(node["rate"])throw std::runtime_error(location+" time_series and rate are mutually exclusive");
+            if(!samples.IsSequence()||samples.size()<2)
+                throw std::runtime_error(location+" time_series requires at least two [time, factor] samples");
+            ScalarTimeSeries data;
+            data.reserve(samples.size());
+            for(const auto& sample:samples) {
+                if(!sample.IsSequence()||sample.size()!=2||!sample[0].IsScalar()||!sample[1].IsScalar())
+                    throw std::runtime_error(location+" time_series samples require two finite numbers");
+                const double time=sample[0].as<double>(),factor=sample[1].as<double>();
+                if(!std::isfinite(time)||!std::isfinite(factor))
+                    throw std::runtime_error(location+" time_series samples must be finite");
+                if(data.empty()?time!=0:time<=data.back()[0])
+                    throw std::runtime_error(location+" time_series must start at zero with strictly increasing times");
+                data.push_back({time==0?0:time,factor==0?0:factor});
+            }
+            f.time_series=std::make_shared<const ScalarTimeSeries>(std::move(data));
+        }
     }
     for(double c:f.polynomial)if(!std::isfinite(c))throw std::runtime_error(location+" must be finite");
     for(double c:f.cubic)if(!std::isfinite(c))throw std::runtime_error(location+" must be finite");
@@ -722,6 +740,23 @@ Config read_config(const std::filesystem::path& path)
             if(c.manufactured.empty())bc.value=scalar_function(b["value"],"scalar2d boundary value");
             else if(b["value"])throw std::runtime_error("Manufactured boundary values are generated from the exact solution");
             c.boundaries.push_back(bc);
+        }
+        if(c.transient&&c.has_time_series_data()) {
+            const double end=c.dt*c.steps;
+            if(!std::isfinite(end))throw std::runtime_error("Invalid scalar2d final time");
+            auto& events=config.time_control.events;
+            const auto add_events=[&](const ScalarFunction& function) {
+                if(!function.time_series)return;
+                for(const auto& sample:*function.time_series)
+                    if(sample[0]>0&&sample[0]<end)events.push_back(sample[0]);
+            };
+            // All configured loads contribute, including an unused fallback.
+            // Initial data is sampled only at t=0 and adds no future events.
+            add_events(c.source);
+            for(const auto& region:c.source_regions)add_events(region.second);
+            for(const auto& boundary:c.boundaries)add_events(boundary.value);
+            std::sort(events.begin(),events.end());
+            events.erase(std::unique(events.begin(),events.end()),events.end());
         }
     }
     if (const auto solver = root["solver"]) {

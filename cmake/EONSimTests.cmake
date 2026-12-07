@@ -142,12 +142,17 @@
                            scalar_affine_diffusion scalar_affine_diffusion_restart
                            scalar_affine_robin scalar_affine_robin_restart
                            scalar_cubic_data scalar_cubic_data_restart
-                           scalar_source_regions scalar_source_regions_restart)
+                           scalar_source_regions scalar_source_regions_restart
+                           scalar_time_series scalar_time_series_restart)
         add_test(NAME ${check} COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_${check}.py"
             --executable $<TARGET_FILE:eonsim> --mpiexec "${MPIEXEC_EXECUTABLE}" --work "${CMAKE_CURRENT_BINARY_DIR}/${check}")
         set_tests_properties(${check} PROPERTIES TIMEOUT 300 PROCESSORS 2 LABELS "core;rank-1;rank-2"
             ENVIRONMENT "OMP_NUM_THREADS=1;OPENBLAS_NUM_THREADS=1;MKL_NUM_THREADS=1")
     endforeach()
+    add_executable(verify_scalar_time_series tests/verify_scalar_time_series.cpp)
+    target_link_libraries(verify_scalar_time_series PRIVATE EONSim::config)
+    add_test(NAME scalar_time_series_oracles COMMAND verify_scalar_time_series)
+    set_tests_properties(scalar_time_series_oracles PROPERTIES TIMEOUT 30 LABELS "core;rank-1")
     add_executable(verify_p2_space tests/verify_p2_space.cpp)
     target_link_libraries(verify_p2_space PRIVATE EONSim::geometry)
     add_test(NAME p2_space_oracles COMMAND verify_p2_space)

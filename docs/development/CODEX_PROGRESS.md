@@ -1,8 +1,42 @@
 # EONSim Codex Development Progress
 
+## FEM-GEN-12 · 分段线性时序载荷 · 2026-12-07
+
+状态：**review（实现、本地验收与源码 CI 完成；合并前归档）**。基线为 GEN11 合并 `008b580de52b711be246fd3cde7d1e78743e5f8e`；分支 `codex/fem-gen-12-time-series`，交付跟踪 [PR #107](https://github.com/saitoasukakawaii/EONSim-new/pull/107)。按用户要求先上传生产 [e369ad53](https://github.com/saitoasukakawaii/EONSim-new/commit/e369ad53b25b17967d00f0a3b9ca6999e37da7ea)，再上传测试/示例/选测 [15dea3e9](https://github.com/saitoasukakawaii/EONSim-new/commit/15dea3e93bb9ab286ad62056c371a2c5521a52a3)；两个远端 tree 均与本地对应 tree 一致。
+
+现有 P1/Q1、相容 mixed 和直边 P2 的 source、source_regions、initial 与 D/N/Robin value 支持 `P(x,y)*T(t)`，T 为从零开始的连续分段线性表，末节点之后保持末值；`rate` 与表互斥。配置载荷 knots 自动并入既有 events，初值只取 t=0；自然载荷 stage、Dirichlet endpoint、事件后 BE 历史重启沿用。表以不可变共享对象避免按 cell 深复制，新签名完整包含未来节点、未使用默认和所有材料/边界；无表保留历史算术和域。
+
+锁定 PETSc 3.23.7 Release 构建、2 项不同 CTest、45 项不同 Python 检查通过。新数值首次完整通过 **10 场景/20 命令**：1,705 个主场/率比较最大差 `4.266740738501085e-09`（P2 原门槛 `2e-8`，P1/Q1 原门槛 `2e-9`），362 个诊断值最大差 `1.6358026044827056e-12`，99 个 MPI1/2 比较最大差 `1.1102230246251565e-15`。新增恢复 gate 首次完整通过 **106 记录/122 命令**，含 6 次恢复、100 次预期拒绝及 2 条单 rank 故障归因记录，所有恢复差为零。原检查点/输出/分区保持。
+
+实际 GEN11 两代表族 Q1/alpha 与 P2/BDF2 的无表双向兼容另有 22 命令（14 EONSim、8 h5dump）、4 次恢复；430 快照值、172 末场值、220 历史值与 20 对 HDF5 dataset 共 132 值全部零差。真实 mixed 示例为 16 Tri3+8 Quad4、25 点、MPI2，9 个接受步；225 个场值比较最大差 `3.0824232055692846e-11`。终时储量实测 `2.1941111111111136` 对独立离散 `2.1941111111111105`；连续积分 `2.165` 的差明确归时间离散，不称连续精确解。
+
+首次 C++ 极值断言过严和选测预期集合未扩展的失败已保留；修正测试后通过，生产实现及 FE 容差未变。159 项 inventory/catalog 一致，156 个旧 catalog 与 178 条旧规则全部保留。未运行 Debug、旧 PETSc、本地全量、性能或多节点验证。完整来源、实际命令、结构化结果和限制见 [验证档案](../research/data/fem-gen-12/validation.json)、[输入说明](SCALAR_2D.md#连续分段线性时序载荷fem-gen-12)和[未发布算法草稿](../../website/drafts/tabulated-loads-and-time-events.md)。源码 [run 47819882194](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47819882194) 实际通过 **109/109 项 Release CTest、73/73 项 Python**，0 数值失败/跳过/超时/历史复用。plan/summary/inventory/JUnit/dashboard/receipt 六路 109 项集合一致，实际 checkout `ea9c6c9b0d422a035d3b1928945d8faf80688bf7` 与源码/测试同树，三个 artifact ZIP 的大小/SHA256 均核对。新 gate 在远端完整通过 10 场景/20 命令与 106 记录/122 命令。最终文档的四项必需检查、真实网站构建/草稿隔离和锁定 SHA 合并，以 PR #107 实时状态为准；本段记录写于合并前。
+
+本轮同时补档 GEN11 原文档、必要数值证据与知识草稿，并依据真实 PR 状态将 GEN10/11 标为已合并。GEN11 历史失败、补测和源码 CI 保留原来源，没有计作本轮新执行。公开归档只含结构化本地结果和公开 CI 证据，移除私有根路径，完整本地 stdout 留存本地。GEN12 仅扩展已知连续载荷时程；时变材料、跳跃/周期表、新空间和通用表达式仍未实现。
+
+## FEM-GEN-11 · 分区域显式体源与分层发热 · 2026-12-07
+
+状态：**done（PR #106 源码已合入 main；本轮补档原文档与证据）**。[PR #106](https://github.com/saitoasukakawaii/EONSim-new/pull/106) 已于北京时间 2026-12-07 20:12:38 合入 `008b580de52b711be246fd3cde7d1e78743e5f8e`，合并 tree `77562c0d44d6ae5109869e72a135c3c464631e9c` 与源码/测试 head 相同。 原源码 CI 与本地失败/补测记录照实保留，本轮未重跑历史检查。本轮从已合并 GEN10 的 `main@9430d775ef4d498e978cc92cd995fdf26064b7fe` 接续，起始无开放 PR；分支为 `codex/fem-gen-11-regional-source`。按用户要求优先上传生产实现 [19b679f4](https://github.com/saitoasukakawaii/EONSim-new/commit/19b679f44976520397b4040b26775b02dfabd93f)，远端 tree `03430d704eff705d849edcee577183786c49db5c` 与本地生产 tree 相同。随后上传测试/示例/选测为 [4dabe326](https://github.com/saitoasukakawaii/EONSim-new/commit/4dabe326d902c11a42710c30e3f51e9f3773c862)，最终源码/测试 tree 为 `77562c0d44d6ae5109869e72a135c3c464631e9c`。原文档未进入 #106；本次 [PR #107](https://github.com/saitoasukakawaii/EONSim-new/pull/107) 补档，并独立执行文档网站检查。
+
+本切片为现有 P1/Q1、相容混合网格和直边 P2 增加 `source_regions`。每个二维物理区域可覆盖独立的有限常量或六/十项多项式与 rate，未覆盖单元回退 `source`；源映射与 K/c/r 映射独立。共同 stage、自然边界、矩阵、零空间和历史语义保持，P1/Q1 的源积分诊断也使用实际单元源。非空映射采用最高优先级完整配置身份，缺省或空映射保持 GEN10 及更早域；MMS 只要配置中出现该键就拒绝，包括空 map。
+
+六个生产文件的独立静态审查未发现阻塞问题，`git diff --check` 通过。101 项锁定环境包核验、PETSc 3.23.7 Release 候选编译、`runtime_mpi` 一项 CTest 与 38 项选测 Python 检查已成功。新参考 unittest 首次 4 项通过，与选测合为 42 项唯一 Python 检查；数值脚本直接执行，不另计为本地 CTest。
+
+[数值记录](../research/data/fem-gen-11/numeric.json)首次通过 10 场景/20 命令：4 个空间的分层稳态、1 个平衡纯 Neumann 与 5 条瞬态轨迹。280 个瞬态场/率值最大差 `4.3866688059779335e-11`，72 个输出诊断最大差 `1.1439738045737613e-12`，另检查 20 个闭式源积分；12 个重构储量平衡最大差 `2.32092123297889e-13`，36 个 MPI 对照最大差 `1.3322676295501878e-15`。P2 分层节点误差 `1.6653345369377348e-16`，L2/H1 分别为 `1.7003695267670228e-16` / `4.90152722742921e-16`，界面 conormal 最大差 `1.1657341758564144e-15`。原 P1/Q1 `2e-9`、P2 `2e-8` 门槛保持。
+
+[真实 mixed 示例](../research/data/fem-gen-11/example.json)首次 MPI2 的 1 场景/2 命令通过，16 Tri3+8 Quad4、25 点；独立 FE 最大差 `4.440892098500626e-16`，源积分约 4，实际场积分 `0.20595163051550014`，与连续 `7/32=0.21875` 的差 `0.01279836948449986` 为空间离散误差，不是精确 patch。数值、参考与示例均无首轮失败。未执行本地全量、Debug、旧 PETSc、性能或多节点验证。
+
+恢复覆盖取[第二次原始运行](../research/data/fem-gen-11/restart-run2.json)前 81 条已完成记录与[定向补测](../research/data/fem-gen-11/restart-remaining.json)的 20 条记录，两组不重叠，共 101 个有效目标、127 条有效命令；不是一次完整本地通过运行。原三次主运行分别 failed 65/76、81/92、81/92（结果/命令，符合预期的命令检查分别 75、91、91），remaining 为 passed 20/36。失败均为测试预期/夹具问题：缺 polynomial 的错误文案、稳态夹具残留 alpha 配置、稳态命令残留 checkpoint 选项；修正仅在测试，生产未变。主运行及补测原始共 296 命令，原失败状态保留。
+
+已验收恢复的字段、历史和 checkpoint 比较最大差均为零。[实际 GEN10 双向探针](../research/data/fem-gen-11/restart-cross-version.json)另含 2 族/22 命令、4 次恢复，全部零差；范围为 Q1/alpha 的 cubic-data 和 P2/BDF2 的 uniform。同版缺省/空 map 覆盖这两域的两个驱动，不扩大为九旧域全跨版资格。两个单 rank 源溢出均只在 rank 1，source cells 分布为 `[0,1]`，有限 rate=30000 在 t=0 源值为 1、t=0.03 溢出；共同拒绝且 accepted/检查点/分区哈希保持。恢复原始执行含跨版共 318 命令，数值/示例另有 22 命令。
+
+[选测审计](../research/data/fem-gen-11/selection-audit.json)保存 38 项 unittest 的初次通过、中间 1 项断言失败和最终 38 项通过；失败是新示例断言遗漏原有 cases glob，原映射没有删除。原 154 个 catalog 和 174 条规则全部保留，新增后 inventory/catalog 为 156，增加 4 条规则。两份无别名夹具的 48 个单 leaf 构造审计另计，不并入 4 项数值参考 unittest。
+
+[输入契约](SCALAR_2D.md#独立区域源项fem-gen-11)与[未发布算法草稿](../../website/drafts/regional-sources-and-interface-conservation.md)解释分段已知载荷、连续场与界面通量的区别。完整本地记录见[验证档案](../research/data/fem-gen-11/validation.json)。源码 [run 47813343767](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47813343767) 已实际通过 **106/106 项 PETSc 3.23.7 Release CTest 与 70 项 Python**。其[公开核验摘要](../research/data/fem-gen-11/ci-source/review.json)依据原 Actions 附件核对计划、JUnit 和收据，记录实际执行 106 项、历史复用 0 项，失败/禁用/跳过均为 0。新增数值 gate 完整通过 10 场景/20 命令，恢复 gate 完整通过 101 场景/127 命令；这些是此次 CI 的实际运行，本地三次夹具失败及分次覆盖仍独立保留。实际 checkout `d798046e258704cc33787550d7105f298bcc0d8d` 与最终源码/测试同树，选测、Release、记录增量证据均成功。源码网站 run 47813343997 在代码阶段跳过实际构建；原文档并未进入 #106；本次补档另在 PR #107 验证真实网站构建和草稿隔离，不将历史源码网站的跳过写成实际构建通过。
+
 ## FEM-GEN-10 · 显式三次源项、初值与边界数据 · 2026-12-07
 
-状态：**review（实现及本地/源码 CI 验收完成，最终文档检查与合并跟踪 PR #105）**。基线为 GEN09 合并提交 `a53ecaea29a6812231101e552d14235c2f1d737f`；分支 `codex/fem-gen-10-cubic-data`。按用户要求先上传生产 `6ba2d85c4ae385d8abeab9338df99f6dffe27240`，再上传测试/示例；最终源码与测试 head 为 `df3edcaaabc1b855ac7c7608d4c3ec0be725b811`，tree `a7fb017cc6436808cdff011040223a2c978b0ab0`。本地与各远端 tree 均一致，交付跟踪 [PR #105](https://github.com/saitoasukakawaii/EONSim-new/pull/105)。
+状态：**done（PR #105 已合入 main）**。本轮开始时已核实 [PR #105](https://github.com/saitoasukakawaii/EONSim-new/pull/105) 合入 `9430d775ef4d498e978cc92cd995fdf26064b7fe`，合并 tree 为 `2502c7dfd46bf1de30a997fd0a17eadf71a2585e`。下文保留原开发与验收来源，本轮未重跑这些历史检查。基线为 GEN09 合并提交 `a53ecaea29a6812231101e552d14235c2f1d737f`；分支 `codex/fem-gen-10-cubic-data`。按用户要求先上传生产 `6ba2d85c4ae385d8abeab9338df99f6dffe27240`，再上传测试/示例；最终源码与测试 head 为 `df3edcaaabc1b855ac7c7608d4c3ec0be725b811`，tree `a7fb017cc6436808cdff011040223a2c978b0ab0`。本地与各远端 tree 均一致。
 
 源项、初值、Dirichlet/Neumann/Robin value 均接受六项或十项 polynomial，新增顺序为 x³/x²y/xy²/y³，保留指数时间因子和 stage/endpoint 语义。两驱动共用求值，四个高阶项全零保持旧算术和八类旧恢复域；非零高阶采用完整函数/边界/K/c/r 身份。现有空间、积分规则、历史与 dataset 保持。
 
