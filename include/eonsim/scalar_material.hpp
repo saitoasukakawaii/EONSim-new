@@ -1,5 +1,5 @@
 #pragma once
-/** @file Static diffusion, capacity and reaction coefficients in physical XY coordinates. */
+/** @file Static diffusion, capacity, reaction and Robin coefficients in physical XY coordinates. */
 #include <array>
 #include <cmath>
 #include <stdexcept>
@@ -174,6 +174,37 @@ public:
 private:
     double constant_;
     std::array<double,2> gradient_;
+};
+
+/** Static alpha(x,y)=constant+gradient[0]*x+gradient[1]*y on Robin edges.
+ * The default constructor alone creates the unused zero sentinel for a
+ * non-Robin boundary. Explicit constant input must be positive and finite.
+ * Nonconstant laws may have a nonpositive intercept; their actual closed edge
+ * support is checked during geometry preparation, not at the physical origin.
+ * Signed zeros are canonical and constant evaluation preserves old arithmetic.
+ */
+class ScalarRobinCoefficient2D {
+public:
+    ScalarRobinCoefficient2D()=default;
+    ScalarRobinCoefficient2D(double constant) : ScalarRobinCoefficient2D(constant,0,0) {}
+    ScalarRobinCoefficient2D(double constant,double gx,double gy)
+        :constant_(constant==0?0:constant),gradient_{gx==0?0:gx,gy==0?0:gy} {
+        if(!std::isfinite(constant)||!std::isfinite(gx)||!std::isfinite(gy))
+            throw std::runtime_error("Scalar Robin coefficients must be finite");
+        if(is_constant()&&!(constant_>0))
+            throw std::runtime_error("Scalar Robin coefficient must be positive and finite");
+    }
+
+    double constant() const noexcept { return constant_; }
+    const std::array<double,2>& gradient() const noexcept { return gradient_; }
+    bool is_constant() const noexcept { return gradient_[0]==0&&gradient_[1]==0; }
+    double evaluate(double x,double y) const noexcept {
+        if(is_constant())return constant_;
+        return constant_+gradient_[0]*x+gradient_[1]*y;
+    }
+private:
+    double constant_=0;
+    std::array<double,2> gradient_{};
 };
 
 } // namespace eonsim

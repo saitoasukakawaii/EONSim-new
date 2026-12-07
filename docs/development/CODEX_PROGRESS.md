@@ -1,8 +1,12 @@
 # EONSim Codex Development Progress
 
+## FEM-GEN-09 · 静态仿射 Robin 边界系数 · 2026-12-07
+
+状态：in_progress。用户再次要求直接推进下一增量、优先上传代码、最后 PR 合并。已核对 main 为 GEN08 合并提交 `0986f25b1f36e8d3ddc1463c742cd972812a1af1`，没有开放 PR；使用隔离分支 `codex/fem-gen-09-affine-robin`。本轮扩展现有 P1/Q1/P2 的 `n·K·grad(u)+alpha*u=g`，允许静态物理 XY `alpha=a0+ax*x+ay*y`；实际使用的闭外边上严格正有限。端点支撑检查、逐边积分点缓存、MMS/显式自然载荷、完整配置身份及七类历史零梯度域兼容共同验收，不改变已有时间历史或纯 Neumann 规则。生产实现已接线，锁定 PETSc 3.23.7 Release 的 eonsim/verify_runtime 构建通过，独立局部算子执行和配置语法编译通过；端到端独立验收进行中，未把待执行项计为通过。
+
 ## FEM-GEN-08 · 静态仿射空间扩散张量 · 2026-12-07
 
-状态：**review（实现、本地及远端源码验收完成，最终文档合并前检查点）**。用户要求直接推进下一增量、优先上传代码、最后 PR 合并。基线为 GEN07 合并提交 `f17d0f220a7c2092f3f501961d0264a1acd57b08`；隔离分支 `codex/fem-gen-08-affine-diffusion` 先上传生产代码 `6b2f2296b9539828f53a6f433576d7dd7d333ee2`，再上传测试/示例/选测 `f5514687500557061227dc81b49249959e449f2a`（tree `3c1f509fd82dc69053fbf50533e534c082137475`）。两次远端 tree 均与对应本地提交相同；交付跟踪 [PR #103](https://github.com/saitoasukakawaii/EONSim-new/pull/103)。
+状态：**done（PR #103 已合入 main）**。已核实 [PR #103](https://github.com/saitoasukakawaii/EONSim-new/pull/103) 于北京时间 2026-12-07 15:01:00 squash 合入 `0986f25b1f36e8d3ddc1463c742cd972812a1af1`；合并 tree `3481a31ce5907b01f0d85c4645f05f1a55ce913f` 与最终验收 head 相同。最终 head `8af725c0a4e85b2543e843a4e22d4004ad27642a` 的 [Core run 47767976311](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47767976311) 核验并复用源码 run 的全部 100 项数值来源，新增数值/Python 执行为零；[网站 run 47767976326](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47767976326) 实际完整构建与草稿隔离通过，四项保护检查全部成功。下文保留原开发与源码验收来源。用户要求直接推进下一增量、优先上传代码、最后 PR 合并。基线为 GEN07 合并提交 `f17d0f220a7c2092f3f501961d0264a1acd57b08`；隔离分支 `codex/fem-gen-08-affine-diffusion` 先上传生产代码 `6b2f2296b9539828f53a6f433576d7dd7d333ee2`，再上传测试/示例/选测 `f5514687500557061227dc81b49249959e449f2a`（tree `3c1f509fd82dc69053fbf50533e534c082137475`）。两次远端 tree 均与对应本地提交相同；交付跟踪 [PR #103](https://github.com/saitoasukakawaii/EONSim-new/pull/103)。
 
 现有 P1/Q1/P2 接受静态物理 XY 对称扩散定律 `K=K0+x*Gx+y*Gy`，默认及区域值支持原标量/矩阵和严格 `{constant, gradient}`。实际几何角点、体/边积分点严格 SPD 且有限；允许实际支撑合法的非 SPD 截距。逐点 K 共用于刚度、MMS、自然边界和已有通量诊断，MMS 强式包含 `div(K)·grad(u)`，弱式不重复加入该项。完整新身份保存默认与排序区域的九个 K 系数及完整 c/r，所有扩散梯度为零保留六类旧签名；没有新增时间状态、DoF 或 checkpoint dataset。
 

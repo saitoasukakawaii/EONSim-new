@@ -134,6 +134,25 @@ ScalarReaction2D scalar_reaction(const YAML::Node& node,const std::string& locat
         throw std::runtime_error(input_error+": "+location+": "+error.what());
     }
 }
+ScalarRobinCoefficient2D scalar_robin_coefficient(const YAML::Node& node,const std::string& location) {
+    try {
+        if(!node)throw std::runtime_error("Robin boundary requires coefficient");
+        if(node.IsScalar())return ScalarRobinCoefficient2D(node.as<double>());
+        keys(node,{"constant","gradient"},location);
+        const auto constant=node["constant"],gradient=node["gradient"];
+        if(!constant||!gradient)
+            throw std::runtime_error("affine Robin coefficient requires constant and gradient");
+        if(!constant.IsScalar())
+            throw std::runtime_error("affine Robin constant must be a finite number");
+        if(!gradient.IsSequence()||gradient.size()!=2||
+           !gradient[0].IsScalar()||!gradient[1].IsScalar())
+            throw std::runtime_error("affine Robin gradient requires two finite numbers");
+        return ScalarRobinCoefficient2D(constant.as<double>(),gradient[0].as<double>(),gradient[1].as<double>());
+    } catch(const std::exception& error) {
+        // Keep the historical positive-constant diagnostic prefix for callers.
+        throw std::runtime_error("Robin coefficient must be positive: "+location+": "+error.what());
+    }
+}
 // Store the closing knot explicitly so an omitted and a supplied periodic
 // endpoint produce identical interpolation and checkpoint identities.
 PeriodicSamples read_periodic_samples(const YAML::Node& input,double period,const std::string& location,
@@ -682,8 +701,7 @@ Config read_config(const std::filesystem::path& path)
             else if(type=="robin")bc.type=ScalarBoundary::Type::robin;
             else if(type!="dirichlet")throw std::runtime_error("Unknown scalar2d boundary type");
             if(bc.type==ScalarBoundary::Type::robin) {
-                bc.robin_coefficient=b["coefficient"].as<double>();
-                if(!(bc.robin_coefficient>0)||!std::isfinite(bc.robin_coefficient))throw std::runtime_error("Robin coefficient must be positive");
+                bc.robin_coefficient=scalar_robin_coefficient(b["coefficient"],"scalar2d.boundaries.coefficient");
             } else if(b["coefficient"])throw std::runtime_error("coefficient requires Robin boundary");
             if(c.manufactured.empty())bc.value=scalar_function(b["value"],"scalar2d boundary value");
             else if(b["value"])throw std::runtime_error("Manufactured boundary values are generated from the exact solution");

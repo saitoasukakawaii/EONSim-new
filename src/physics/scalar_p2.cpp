@@ -116,13 +116,19 @@ void solve_scalar_p2(MPI_Comm comm,const MeshPartition& mesh,const ScalarP2Space
         double(config.time_integration.scheme),config.time_integration.rho_infinity,c.manufactured_rate};
     auto append=[&](const ScalarFunction& f){parameters.insert(parameters.end(),f.polynomial.begin(),f.polynomial.end());parameters.push_back(f.rate);};
     append(c.source);append(c.initial);
-    for(const auto& item:bc){parameters.insert(parameters.end(),{double(item.first),double(item.second.type),item.second.robin_coefficient});append(item.second.value);}
+    if(plan.affine_robin)parameters.push_back(bc.size());
+    for(const auto& item:bc) {
+        const auto& coefficient=item.second.robin_coefficient;
+        parameters.insert(parameters.end(),{double(item.first),double(item.second.type),coefficient.constant()});
+        if(plan.affine_robin)parameters.insert(parameters.end(),coefficient.gradient().begin(),coefficient.gradient().end());
+        append(item.second.value);
+    }
     // Uniform kI keeps the old P2 signature. Regional materials are a new P2
     // capability and, like non-isotropic K, receive a complete material domain.
     const bool material_signature=!materials.isotropic||!materials.regions.empty();
     const bool regional_capacity=!materials.capacity_regions.empty();
     const bool reaction_signature=materials.affine_reaction||c.reaction.constant()>0||!materials.reaction_regions.empty();
-    if(materials.affine_diffusion) {
+    if(plan.affine_robin||materials.affine_diffusion) {
         scalar_detail::append_scalar_affine_diffusion_signature(parameters,c.diffusivity,materials);
         scalar_detail::append_scalar_affine_capacity_signature(parameters,c.capacity,materials);
         scalar_detail::append_scalar_affine_reaction_signature(parameters,c.reaction,materials);
@@ -135,11 +141,12 @@ void solve_scalar_p2(MPI_Comm comm,const MeshPartition& mesh,const ScalarP2Space
     }
     parameters.push_back(config.time_control.events.size());parameters.insert(parameters.end(),config.time_control.events.begin(),config.time_control.events.end());
     parameters.push_back(config.time_control.step_sizes.size());parameters.insert(parameters.end(),config.time_control.step_sizes.begin(),config.time_control.step_sizes.end());
-    const std::string signature_domain=materials.affine_diffusion?"scalar-p2-affine-diffusion-v1-":
+    const std::string signature_domain=plan.affine_robin?"scalar-p2-affine-robin-v1-":
+        (materials.affine_diffusion?"scalar-p2-affine-diffusion-v1-":
         (materials.affine_reaction?"scalar-p2-affine-reaction-v1-":
         (materials.affine_capacity?"scalar-p2-affine-capacity-v1-":
         (reaction_signature?"scalar-p2-reaction-v1-":
-        (regional_capacity?"scalar-p2-capacity-v1-":(material_signature?"scalar-p2-material-v2-":"scalar-p2-v1-")))));
+        (regional_capacity?"scalar-p2-capacity-v1-":(material_signature?"scalar-p2-material-v2-":"scalar-p2-v1-"))))));
     const auto signature=space_signature(state_signature(mesh,signature_domain+c.manufactured,parameters),s);
     if(!config.restart.empty()) {
         Checkpoint saved;
@@ -187,7 +194,7 @@ void solve_scalar_p2(MPI_Comm comm,const MeshPartition& mesh,const ScalarP2Space
                 if(reaction!=0)source+=reaction*e.u;
                 return source;
             },
-            [&](std::size_t ei,const ScalarBoundaryPoint& point,const ScalarDiffusion2D& material) {
+            [&](std::size_t ei,const ScalarBoundaryPoint& point,const ScalarDiffusion2D& material,double robin) {
                 const auto& trace=plan.traces[ei];const auto& data=bc.at(trace.tag);
                 const auto& x=trace.endpoints[0];const auto& y=trace.endpoints[1];
                 const auto e=exact_p2(c,point.position,evaluation_time);
@@ -195,9 +202,9 @@ void solve_scalar_p2(MPI_Comm comm,const MeshPartition& mesh,const ScalarP2Space
                 // Keep P2's original edge-vector arithmetic; the P1/Q1 driver
                 // evaluates the equivalent unit-normal expression separately.
                 if(material.is_isotropic())
-                    return material.xx()*(e.dx*(y[1]-x[1])-e.dy*(y[0]-x[0]))/trace.quadrature.length+data.robin_coefficient*e.u;
+                    return material.xx()*(e.dx*(y[1]-x[1])-e.dy*(y[0]-x[0]))/trace.quadrature.length+robin*e.u;
                 const auto flux=material.flux({e.dx,e.dy});
-                return (flux[0]*(y[1]-x[1])-flux[1]*(y[0]-x[0]))/trace.quadrature.length+data.robin_coefficient*e.u;
+                return (flux[0]*(y[1]-x[1])-flux[1]*(y[0]-x[0]))/trace.quadrature.length+robin*e.u;
             },
             [&](const ScalarBoundary& data,const Point& point) {
                 return c.manufactured.empty()?evaluate(data.value,point,end):exact_p2(c,point,end).u;
