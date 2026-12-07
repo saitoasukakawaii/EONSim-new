@@ -85,12 +85,19 @@ def run_restart(runner):
 
 def zero_tail_configuration(problem):
     cfg = copy.deepcopy(problem['cfg'])
-    values = [value for _, value in data_entries(cfg['scalar2d']) if isinstance(value, dict)]
-    require(all(len(value['polynomial']) == 6 for value in values), 'Historical input must contain six terms')
-    for value in values:
-        # Some historical fixtures intentionally share a value dictionary.
-        # Replacing from its six-term prefix is idempotent under such aliases.
-        value['polynomial'] = value['polynomial'][:6]+[-0., 0., -0., 0.]
+    def expanded(data):
+        # Historical fixtures may share value dictionaries; give every data
+        # slot its own copy so later sole-slot mutations really are independent.
+        value = copy.deepcopy(data)
+        if isinstance(value, dict):
+            require(len(value['polynomial']) == 6, 'Historical input must contain six terms')
+            value['polynomial'] = value['polynomial']+[-0., 0., -0., 0.]
+        return value
+    scalar = cfg['scalar2d']
+    for key in ('source', 'initial'):
+        scalar[key] = expanded(scalar[key])
+    for bc in scalar['boundaries']:
+        bc['value'] = expanded(bc['value'])
     return cfg
 
 
