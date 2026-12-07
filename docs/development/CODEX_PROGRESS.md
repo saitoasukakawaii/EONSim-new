@@ -1,8 +1,22 @@
 # EONSim Codex Development Progress
 
+## FEM-GEN-02 · 二维异质与各向异性扩散 · 2026-12-07
+
+状态：实现与原本地/远端验收完成；[PR #96](https://github.com/saitoasukakawaii/EONSim-new/pull/96) 的最终合并状态以 GitHub 为准。用户于 2026-12-07 明确授权解决合并冲突并直接合并。分支 `codex/fem-gen-02-materials` 从 FEM-GEN-01 的 `190ba7a2a0ce0f4351335a52b72b8bd06a58a44a` 接续；依赖 [PR #95](https://github.com/saitoasukakawaii/EONSim-new/pull/95) 已 squash 合入 main `ee3f75561c73d2749d1555b0146fc9707197b102`，其完整 tree 与 #95 原 head 完全一致；本次通过双父提交接续最新 main，仅更新合并状态文档，不修改原生产/测试/CI 源码。主线更新后必须重新取得当前 head 四项必需检查，不绕过保护。
+
+Tri3/P1、Quad4/Q1、直边 Tri3/P2 现共用静态分区域 SPD 扩散张量；P2 新增 regions。正数 k 与矩阵 kI 兼容，解析检查形状、对称性、有限性与严格正定性；体刚度、MMS 的完整 Hessian 收缩、自然边界和 P1/Q1 物理通量使用同一 K。新材料的全部系数/区域标签进入重启签名，原标量算术、签名、时间历史和分区/输出协议保留。
+
+锁定 PETSc 3.23.7 Release 本地 **11/11 唯一 CTest、35/35 Python** 通过，CTest 与 CI catalog 同为 139 项。新空间组有 27 个成功算例；独立 quartic 加密最细 L2/H1 阶为 P1 **1.98173/0.99059**、Q1 **2.02291/1.00703**、P2 **3.04389/2.04060**。界面通量两侧均为 1；单例区域夹具实证某 rank 无该区域。Q1 张量 alpha 和 P2 区域 BDF2 恢复零差，材料变更拒绝且不污染原 checkpoint/输出，14 个非法输入拒绝检查通过。
+
+四组 MPI1 新旧程序对照的 1,940 对快照字段标量、460 对历史值、20 对 checkpoint dataset 均零差，8 次双向恢复成功。包含旧 P1 区域材料和新 kI 输入写法；该探针不代表跨分区恢复或性能资格。新增可运行 [P2 张量示例](../../cases/scalar2d/anisotropic.yaml) 已在 2 rank 验证。
+
+实现提交 `574ac739a787342b015dcd117d0542de90e5882a` 的[远端增量 CI](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47729778434) 实际通过 **91/91 Release CTest、57/57 Python**，0 数值跳过、0 旧结果复用。plan/receipt/summary/JUnit 等六路测试集合一致，实际 checkout `73c31d7` 的 tree 与实现一致；三个 artifact ZIP 的 API 摘要核验通过。[网站构建](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47729778432)、11 份 Markdown 和草稿隔离检查通过，四项必需检查成功。自动合并工作流已实际因 CI 变更要求人工审查而 hold；文档收尾保留原数值执行来源。
+
+[验证证据](FEM_GEN_02_VALIDATION.json) · [材料输入与契约](SCALAR_2D.md) · [知识草稿](../../website/drafts/static-anisotropic-scalar-materials.md)。此前因 CI 路径映射变更触发自动合并人工审查门槛；本次用户明确授权直接合并，仍须通过全部必需检查。未宣称完整通用 FEM 完成。
+
 ## FEM-GEN-01 · 共用二维 H1 空间与局部算子 · 2026-12-06
 
-状态：review（实现及本地/远端验证完成，[PR #95](https://github.com/saitoasukakawaii/EONSim-new/pull/95) 待人工审查）。从已合入 [PR #94](https://github.com/saitoasukakawaii/EONSim-new/pull/94) 的主线 `aa492c334b619259eec320a2801bbd6061f67f7f` 接续开发。Tri3/P1、直边 Tri3/P2、Quad4/Q1 统一 element spec、basis/trace、物理积分缓存和局部质量/扩散/载荷/Robin 算子；`ScalarSpace2D` 借用原实体与图，`make_scalar_layout` 保持原语义及所有权。`scalar2d` 与 `scalar_p2` 均使用共用生产实现；时间状态、MPI 集合顺序及分区/checkpoint/VTK 协议保留。
+状态：done（实现及本地/远端验证完成，[PR #95](https://github.com/saitoasukakawaii/EONSim-new/pull/95) 于 2026-12-07 已 squash 合入 main `ee3f75561c73d2749d1555b0146fc9707197b102`）。从已合入 [PR #94](https://github.com/saitoasukakawaii/EONSim-new/pull/94) 的主线 `aa492c334b619259eec320a2801bbd6061f67f7f` 接续开发。Tri3/P1、直边 Tri3/P2、Quad4/Q1 统一 element spec、basis/trace、物理积分缓存和局部质量/扩散/载荷/Robin 算子；`ScalarSpace2D` 借用原实体与图，`make_scalar_layout` 保持原语义及所有权。`scalar2d` 与 `scalar_p2` 均使用共用生产实现；时间状态、MPI 集合顺序及分区/checkpoint/VTK 协议保留。
 
 PETSc 3.23.7 Release 的 13/13 定向 CTest 与 35/35 Python 通过，注册与选测目录同为 136 项。独立解析 oracle 检查局部矩阵与畸变几何，MPI 空间 oracle 检查反向边、高整数 ID、远程 owned-row 图和空 rank。三组四步新旧版本探针的 1,620 个快照字段标量对、340 个历史数值对及 15 个 checkpoint dataset 对均零差，双向恢复读取对方第 2 步检查点且不改动原文件。该兼容探针限于 MPI 1 固定分区，既有集成测试另覆盖 P1/Q1 1/2/4 与 P2 1/2 rank。
 

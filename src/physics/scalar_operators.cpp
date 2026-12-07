@@ -8,9 +8,21 @@ void finite(double value,const char* message) {
     if(!std::isfinite(value))throw std::runtime_error(message);
 }
 
-template<int Dofs>
+double diffusion_product(double diffusivity,const std::array<double,2>& left,
+                         const std::array<double,2>& right) {
+    return diffusivity*(left[0]*right[0]+left[1]*right[1]);
+}
+
+double diffusion_product(const ScalarDiffusion2D& diffusivity,const std::array<double,2>& left,
+                         const std::array<double,2>& right) {
+    const double x=diffusivity.xx()*right[0]+diffusivity.xy()*right[1];
+    const double y=diffusivity.xy()*right[0]+diffusivity.yy()*right[1];
+    return left[0]*x+left[1]*y;
+}
+
+template<int Dofs,class Diffusivity>
 void volume(ScalarLocalSystem& system,const ScalarVolumePoint& point,
-            double diffusivity,double mass_coefficient,double source,const double* reference) {
+            const Diffusivity& diffusivity,double mass_coefficient,double source,const double* reference) {
     if(reference&&mass_coefficient!=0)for(int j=0;j<Dofs;++j) {
         source+=mass_coefficient*point.value[j]*reference[j];
     }
@@ -24,8 +36,7 @@ void volume(ScalarLocalSystem& system,const ScalarVolumePoint& point,
                 if constexpr(Dofs==6)mass=mass_coefficient*point.value[i]*point.value[j];
                 else mass=mass_coefficient*(point.value[i]*point.value[j]);
             }
-            const double entry=point.weight*(diffusivity*(point.gradient[i][0]*point.gradient[j][0]+
-                                                        point.gradient[i][1]*point.gradient[j][1])+mass);
+            const double entry=point.weight*(diffusion_product(diffusivity,point.gradient[i],point.gradient[j])+mass);
             system.matrix[Dofs*i+j]+=entry;
             if(i!=j)system.matrix[Dofs*j+i]+=entry;
         }
@@ -55,6 +66,24 @@ void add_scalar_volume_point(ScalarLocalSystem& system,const ScalarVolumePoint& 
                              double diffusivity,double mass_coefficient,double source,
                              const double* reference) {
     finite(diffusivity,"Non-finite scalar diffusivity");
+    finite(mass_coefficient,"Non-finite scalar mass coefficient");
+    finite(source,"Non-finite scalar source");
+    finite(point.weight,"Non-finite scalar operator weight");
+    switch(system.dofs) {
+    case 3:volume<3>(system,point,diffusivity,mass_coefficient,source,reference);break;
+    case 4:volume<4>(system,point,diffusivity,mass_coefficient,source,reference);break;
+    case 6:volume<6>(system,point,diffusivity,mass_coefficient,source,reference);break;
+    default:throw std::runtime_error("Unsupported scalar volume system size");
+    }
+}
+
+void add_scalar_volume_point(ScalarLocalSystem& system,const ScalarVolumePoint& point,
+                             const ScalarDiffusion2D& diffusivity,double mass_coefficient,
+                             double source,const double* reference) {
+    if(diffusivity.is_isotropic()) {
+        add_scalar_volume_point(system,point,diffusivity.xx(),mass_coefficient,source,reference);
+        return;
+    }
     finite(mass_coefficient,"Non-finite scalar mass coefficient");
     finite(source,"Non-finite scalar source");
     finite(point.weight,"Non-finite scalar operator weight");

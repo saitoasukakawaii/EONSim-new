@@ -7,6 +7,7 @@
 #include "eonsim/time_integration.hpp"
 #include "eonsim/time_step.hpp"
 #include "eonsim/checkpoint.hpp"
+#include "scalar_material_plan.hpp"
 #include <fstream>
 #include <cmath>
 #include <iomanip>
@@ -15,18 +16,28 @@
 #include <set>
 namespace eonsim {
 namespace {
-struct ExactP2 {double u,dx,dy,lap;};
-ExactP2 spatial_exact_p2(const std::string& kind,const Point& x) {
-    if(kind=="sine") {const double p=std::acos(-1.),u=std::sin(p*x[0])*std::sin(p*x[1]);return {u,p*std::cos(p*x[0])*std::sin(p*x[1]),p*std::sin(p*x[0])*std::cos(p*x[1]),-2*p*p*u};}
-    if(kind=="quadratic")return {1+x[0]+2*x[1]+x[0]*x[0]+2*x[1]*x[1],1+2*x[0],2+4*x[1],6};
+struct ExactP2 {double u,dx,dy,lap;std::array<double,3> hessian{};};
+ExactP2 spatial_exact_p2(const std::string& kind,const Point& x,bool tensor) {
+    if(kind=="sine") {
+        const double p=std::acos(-1.),u=std::sin(p*x[0])*std::sin(p*x[1]);
+        ExactP2 e{u,p*std::cos(p*x[0])*std::sin(p*x[1]),p*std::sin(p*x[0])*std::cos(p*x[1]),-2*p*p*u};
+        if(tensor)e.hessian={-p*p*u,p*p*std::cos(p*x[0])*std::cos(p*x[1]),-p*p*u};
+        return e;
+    }
+    if(kind=="quadratic")return {1+x[0]+2*x[1]+x[0]*x[0]+2*x[1]*x[1],1+2*x[0],2+4*x[1],6,{2,0,4}};
     return {1+x[0]+2*x[1],1,2,0};
 }
 ExactP2 exact_p2(const Scalar2DConfig& c,const Point& x,double time) {
-    auto e=spatial_exact_p2(c.manufactured,x);
+    auto e=spatial_exact_p2(c.manufactured,x,!c.diffusivity.is_isotropic());
     const double factor=std::exp(c.manufactured_rate*time);
     e.u*=factor;e.dx*=factor;e.dy*=factor;e.lap*=factor;
+    if(!c.diffusivity.is_isotropic())for(auto& h:e.hessian)h*=factor;
     if(!std::isfinite(e.u+e.dx+e.dy+e.lap))throw std::runtime_error("Non-finite P2 manufactured data");
     return e;
+}
+double diffusion_divergence(const ScalarDiffusion2D& material,const ExactP2& e) {
+    if(material.is_isotropic())return material.xx()*e.lap;
+    return material.xx()*e.hessian[0]+2*material.xy()*e.hessian[1]+material.yy()*e.hessian[2];
 }
 double evaluate(const ScalarFunction& f,const Point& x,double time) {
     const auto& c=f.polynomial;const double v=(c[0]+c[1]*x[0]+c[2]*x[1]+c[3]*x[0]*x[0]+c[4]*x[0]*x[1]+c[5]*x[1]*x[1])*std::exp(f.rate*time);
@@ -105,7 +116,7 @@ void write_p2(MPI_Comm comm,const MeshPartition& mesh,const ScalarP2Space& s,con
 }
 void solve_scalar_p2(MPI_Comm comm,const MeshPartition& mesh,const ScalarP2Space& s,const Config& config) {
     const auto& c=config.scalar2d;
-    if(!c.regions.empty()||mesh.topological_dimension!=2)throw std::runtime_error("P2 supports uniform-coefficient Tri3 scalar problems only");
+    if(mesh.topological_dimension!=2)throw std::runtime_error("P2 requires two-dimensional Tri3 scalar geometry");
     const ScalarSpace2D space(mesh,s);
     const auto layout=make_scalar_layout(comm,space);
     std::map<int,ScalarBoundary> bc;bool anchored=false;
@@ -114,7 +125,9 @@ void solve_scalar_p2(MPI_Comm comm,const MeshPartition& mesh,const ScalarP2Space
     for(const auto& b:bc){int found=0,all=0;for(const auto& e:mesh.edges)found|=e.physical_tag==b.first;MPI_Allreduce(&found,&all,1,MPI_INT,MPI_MAX,comm);if(!all)throw std::runtime_error("P2 boundary absent from mesh");}
     std::vector<ScalarCellQuadrature> points;
     std::vector<ScalarBoundaryQuadrature> boundary_points;
+    scalar_detail::ScalarMaterialPlan materials;
     local_stage(comm,"geometry",[&] {
+        materials=scalar_detail::prepare_scalar_materials(mesh,c);
         for(const auto& e:mesh.edges)if(!bc.count(e.physical_tag))throw std::runtime_error("Missing P2 boundary condition");
         for(std::size_t ci=0;ci<space.cell_count();++ci) {
             const auto& cell=mesh.cells2[ci];
@@ -127,6 +140,7 @@ void solve_scalar_p2(MPI_Comm comm,const MeshPartition& mesh,const ScalarP2Space
             boundary_points.push_back(make_scalar_boundary_quadrature(x,{3,2}));
         }
     });
+    scalar_detail::verify_scalar_material_regions(comm,mesh,materials);
     const bool bdf=config.time_integration.scheme==TimeScheme::bdf2;
     const bool alpha=config.time_integration.scheme==TimeScheme::generalized_alpha;
     std::vector<double> accepted(space.size()),rate(space.size());
@@ -135,14 +149,18 @@ void solve_scalar_p2(MPI_Comm comm,const MeshPartition& mesh,const ScalarP2Space
             accepted[i]=c.manufactured.empty()?evaluate(c.initial,space.point(i),0):exact_p2(c,space.point(i),0).u;
     });
     TimeHistory history(accepted.size());TimeStepper clock(c.dt,c.steps,config.time_control);bool ready=false;
-    std::vector<double> parameters{double(c.transient),c.diffusivity,c.capacity,c.dt,
+    std::vector<double> parameters{double(c.transient),c.diffusivity.xx(),c.capacity,c.dt,
         double(config.time_integration.scheme),config.time_integration.rho_infinity,c.manufactured_rate};
     auto append=[&](const ScalarFunction& f){parameters.insert(parameters.end(),f.polynomial.begin(),f.polynomial.end());parameters.push_back(f.rate);};
     append(c.source);append(c.initial);
     for(const auto& item:bc){parameters.insert(parameters.end(),{double(item.first),double(item.second.type),item.second.robin_coefficient});append(item.second.value);}
+    // Uniform kI keeps the old P2 signature. Regional materials are a new P2
+    // capability and, like non-isotropic K, receive a complete material domain.
+    const bool material_signature=!materials.isotropic||!materials.regions.empty();
+    if(material_signature)scalar_detail::append_scalar_material_signature(parameters,c.diffusivity,materials);
     parameters.push_back(config.time_control.events.size());parameters.insert(parameters.end(),config.time_control.events.begin(),config.time_control.events.end());
     parameters.push_back(config.time_control.step_sizes.size());parameters.insert(parameters.end(),config.time_control.step_sizes.begin(),config.time_control.step_sizes.end());
-    const auto signature=space_signature(state_signature(mesh,"scalar-p2-v1-"+c.manufactured,parameters),s);
+    const auto signature=space_signature(state_signature(mesh,(material_signature?"scalar-p2-material-v2-":"scalar-p2-v1-")+c.manufactured,parameters),s);
     if(!config.restart.empty()) {
         Checkpoint saved;
         local_stage(comm,"restart",[&] {
@@ -198,8 +216,8 @@ void solve_scalar_p2(MPI_Comm comm,const MeshPartition& mesh,const ScalarP2Space
                 for(const auto& q:points[ci].points) {
                     const auto e=exact_p2(c,q.position,evaluation_time);
                     const double f=c.manufactured.empty()?evaluate(c.source,q.position,evaluation_time):
-                        (c.transient?c.capacity*c.manufactured_rate*e.u:0)-c.diffusivity*e.lap;
-                    add_scalar_volume_point(item.element,q,c.diffusivity,c.transient?c.capacity/effective_dt:0,
+                        (c.transient?c.capacity*c.manufactured_rate*e.u:0)-diffusion_divergence(materials.cells[ci],e);
+                    add_scalar_volume_point(item.element,q,materials.cells[ci],c.transient?c.capacity/effective_dt:0,
                                             f,c.transient?local_reference.data():nullptr);
                 }
                 contributions.push_back(item);
@@ -213,8 +231,14 @@ void solve_scalar_p2(MPI_Comm comm,const MeshPartition& mesh,const ScalarP2Space
                 for(std::size_t i=0;i<dofs.size();++i)item.ids[i]=space.algebra_id(dofs[i]);
                 for(const auto& point:quadrature.points) {
                     const auto e=exact_p2(c,point.position,evaluation_time);
-                    const double g=c.manufactured.empty()?evaluate(data.value,point.position,evaluation_time):
-                        c.diffusivity*(e.dx*(y[1]-x[1])-e.dy*(y[0]-x[0]))/quadrature.length+data.robin_coefficient*e.u;
+                    double g;
+                    if(c.manufactured.empty())g=evaluate(data.value,point.position,evaluation_time);
+                    else if(c.diffusivity.is_isotropic())
+                        g=c.diffusivity.xx()*(e.dx*(y[1]-x[1])-e.dy*(y[0]-x[0]))/quadrature.length+data.robin_coefficient*e.u;
+                    else {
+                        const auto flux=c.diffusivity.flux({e.dx,e.dy});
+                        g=(flux[0]*(y[1]-x[1])-flux[1]*(y[0]-x[0]))/quadrature.length+data.robin_coefficient*e.u;
+                    }
                     add_scalar_boundary_point(item.element,point,g,data.robin_coefficient);
                 }
                 contributions.push_back(item);

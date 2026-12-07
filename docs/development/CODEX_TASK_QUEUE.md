@@ -1,14 +1,24 @@
 # EONSim Codex Task Queue
 
+## FEM-GEN-02 · 二维异质与各向异性扩散 · 2026-12-07
+
+状态：review（合并前记录；实现及原验收完成，[PR #96](https://github.com/saitoasukakawaii/EONSim-new/pull/96) 已获用户明确合并授权；GitHub 确认合入 main 后为 done）。开发基线 `190ba7a2a0ce0f4351335a52b72b8bd06a58a44a`，分支 `codex/fem-gen-02-materials`。依赖 [PR #95](https://github.com/saitoasukakawaii/EONSim-new/pull/95) 已合入 `ee3f75561c73d2749d1555b0146fc9707197b102`；文件树相同但 squash 后提交历史不同，通过双父提交接续主线并保留材料实现。
+
+交付：现有 P1/Q1/P2 支持统一/按区域静态 SPD 二维扩散张量，P2 增加区域材料。共享准备解析 dim=2 标签/名称、验证全局区域存在、允许局部空区域与默认材料 fallback；两驱动的体刚度、制造解、自然边界和签名一致消费。旧 k 与 kI 走原算术/签名，时间接受和 checkpoint 格式不变。
+
+本地验收完成：11/11 定向 Release CTest、35/35 Python；27 个新空间正例、两类变步瞬态恢复、14 个非法材料/区域拒绝例；三种空间的独立加密阶达到既有门槛，4 个旧/新版本场景双向恢复均零差。已保留初次 METIS 夹具未覆盖空本地区域的失败记录，确定性单例夹具修正后实际证明该条件。运行命令、源码/二进制身份、数值与限制见 [FEM-GEN-02 证据](FEM_GEN_02_VALIDATION.json)。
+
+实现提交 `574ac73` 的[远端 CI](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47729778434) 已实际通过 91/91 Release、57/57 Python，0 旧数值复用；网站及四项必需检查成功。此前自动合并有实际 hold 记录；本次用户明确授权直接合并，仍按最新 main 与当前 head 的四项必需检查执行锁定 SHA squash。分区域常张量之外的连续/时变材料、变容量、非线性材料、三维泛化、一般约束与新多物理模型继续开放，不作为本阶段已交付功能。
+
 ## FEM-GEN-01 · 共用二维 H1 空间与局部算子 · 2026-12-06
 
-状态：review（实现及本地/远端验证完成，[PR #95](https://github.com/saitoasukakawaii/EONSim-new/pull/95) 待人工审查）。用户要求直接进入下一阶段；基线为已合入 ARCH-02–06 的 `aa492c334b619259eec320a2801bbd6061f67f7f`，分支 `codex/fem-g2-space-operators`。
+状态：done（实现及本地/远端验证完成，[PR #95](https://github.com/saitoasukakawaii/EONSim-new/pull/95) 已于 2026-12-07 合入 main `ee3f75561c73d2749d1555b0146fc9707197b102`）。用户要求直接进入下一阶段；基线为已合入 ARCH-02–06 的 `aa492c334b619259eec320a2801bbd6061f67f7f`，分支 `codex/fem-g2-space-operators`。
 
 交付：统一 Tri3/P1、直边 Tri3/P2、Quad4/Q1 的空间描述、参考/物理 tabulation、trace 和质量/扩散/边界局部算子；以借用既有实体/owned-ghost/CSR 的空间视图同时接入 `scalar2d` 与 `scalar_p2` 的真实稳态和瞬态求解。保留现有配置、编号、分区/checkpoint 格式、时间接受与失败同步规则。
 
 本地验收：PETSc 3.23.7 Release 的 13/13 定向 CTest、35/35 Python 通过；CTest 与选测目录均为 136 项，无遗漏。三种空间四步 generalized-alpha 的新旧版本字段、历史、checkpoint 数据及双向恢复均观察到零差；跨版本探针为 MPI 1，原集成测试覆盖 P1/Q1 1/2/4 rank、P2 1/2 rank。原容差不变。完整命令与身份见 [FEM-GEN-01 验证记录](FEM_GEN_01_VALIDATION.json)。
 
-当前三种空间是本次共用基础实现的范围，不宣布完整 G2/G4、任意多物理、非匹配、Hex、GPU 或新的高阶模型已完成。实现提交 `063d2c5` 的[远端 CI](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47660000661)已实际通过 88/88 Release、57/57 Python，0 旧数值复用，四项必需检查成功。下一验收门是人工代码审查及基于最终 head 检查的合并；自动合并已因选测映射变更按既有规则明确 hold。后续扩展由具体新空间或物理问题及对应独立 oracle 驱动。
+当前三种空间是本次共用基础实现的范围，不宣布完整 G2/G4、任意多物理、非匹配、Hex、GPU 或新的高阶模型已完成。实现提交 `063d2c5` 的[远端 CI](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47660000661)已实际通过 88/88 Release、57/57 Python，0 旧数值复用，四项必需检查成功。此前自动合并因选测映射变更按既有规则 hold；现已核实 #95 合入。后续扩展由具体新空间或物理问题及对应独立 oracle 驱动。
 
 ## ARCH-02–ARCH-06 · 模块职责与构建边界 · 2026-12-06
 

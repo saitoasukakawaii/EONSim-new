@@ -47,7 +47,18 @@ for n in (4,8,16):
  previous=r;records.append(r)
 parallel,_=solve('sine-16-mpi2',n=16,ranks=2,kind='sine');assert parallel.keys()==values.keys() and max(abs(parallel[k]-values[k]) for k in values)<2e-9
 solve('quad',topology='quad',error='P2 requires Tri3')
-solve('regions',change=lambda cfg:(cfg['scalar2d'].pop('manufactured'),cfg['scalar2d'].update(regions={'domain':2}),[b.update(value=0) for b in cfg['scalar2d']['boundaries']]),error='P2 supports uniform-coefficient')
+def region_affine(cfg):
+ c=cfg['scalar2d'];c.pop('manufactured');c.update(regions={'domain':2},source=0)
+ for b in c['boundaries']:
+  b['value']={'polynomial':[1,1,2,0,0,0]} if b['type']=='dirichlet' else (2 if b['region']=='right' else 4)
+region_fields,region_report=solve('regions',ranks=2,kind='affine',change=region_affine)
+# The generated n=4 grid uses exact integer source tags 17+7*(5*j+i).
+# A P2 edge entity evaluates the affine field at the midpoint of its endpoints.
+for key,value in region_fields.items():
+ coordinates=[(((node-17)//7)%5/4,((node-17)//7)//5/4) for node in key]
+ expected=1+sum(p[0] for p in coordinates)/2+sum(p[1] for p in coordinates)
+ assert abs(value-expected)<2e-9,(key,value,expected)
+records.append(dict(case='regions',ranks=2,**region_report))
 
 
 # Robin can anchor the entire problem without any essential boundary.

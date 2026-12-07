@@ -1,5 +1,9 @@
 # EONSim Knowledge Log
 
+## FEM-GEN-02 · 静态张量、界面通量与兼容性 · 2026-12-07
+
+新增[开发记录草稿](../../website/drafts/static-anisotropic-scalar-materials.md)：从物理 XY 张量的弱式与 conormal 约定说明区域材料如何贯通 P1/Q1/P2，记录归一化乘积/FMA 的严格 SPD 构造检查，以及 kI 的局部算术与旧 checkpoint 身份兼容。理论、生产实现、独立 Gauss5 场/通量验收分别列证据；27 个新空间正例和外部 quartic 加密验证两类预期阶，局部空区域由单例 cell owner 实证。11 项 Release CTest、35 项 Python、两种张量/区域瞬态重启通过；四组旧/新版本的 1,940 对快照标量与 20 对 checkpoint dataset 零差。首次 METIS 夹具覆盖缺口及其确定性修复保留在 [验证记录](../development/FEM_GEN_02_VALIDATION.json)。未测性能，未扩展连续/时变材料或一般多物理，文章保持草稿。实现 `574ac73` 的[远端资格](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47729778434) 实际通过 91/91 Release、57/57 Python，0 旧结果复用；六路测试集合与 artifact 摘要一致。远端各材料 gate 的执行数量来自 JUnit，精细误差继续引用本地详细 JSON，未混淆两者来源。
+
 ## FEM-GEN-01 · 共用标量空间与局部算子 · 2026-12-06
 
 新增[开发记录草稿](../../website/drafts/shared-scalar-finite-element-operators.md)：区分几何顶点、场次数与整数实体身份，让现有 P1/Q1 和 P2 两条生产驱动共用基/trace、积分缓存与局部算子，同时保留各自时间和通信责任。理论以项目标量弱式及 L2 契约为依据，实际接口由源码确认；独立有理数矩阵、手写实体图与完整求解分别形成证据。13 项 Release CTest、35 项 Python 通过；三种空间四步及双向跨版本恢复零差，并独立重读 48 个接受步 VTU、18 份日志和 6 个 HDF5 检查点核验非空比较。实现提交 `063d2c5` 的[远端资格](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47660000661)实际通过 88/88 Release 与 57/57 Python，0 历史复用；源树、选测/收据/JUnit 和原始 artifact 摘要均已核实。未测性能、未扩展一般耦合或三维高阶，文章保留草稿。[验证记录](../development/FEM_GEN_01_VALIDATION.json)

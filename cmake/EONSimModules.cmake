@@ -126,6 +126,7 @@ eonsim_module(physics SOURCES
     src/physics/fluid.cpp
     src/physics/fluid_boundary.cpp
     src/physics/poisson.cpp
+    src/physics/scalar_material_plan.cpp
     src/physics/scalar_p2.cpp
     src/physics/scalar2d.cpp
     PUBLIC_DEPS eonsim_algebra eonsim_kernels eonsim_config eonsim_io)

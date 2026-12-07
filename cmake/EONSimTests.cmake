@@ -126,6 +126,12 @@
         set_tests_properties(scalar_p2_${check} PROPERTIES TIMEOUT 240 PROCESSORS 2 LABELS "core;rank-2"
             ENVIRONMENT "OMP_NUM_THREADS=1;OPENBLAS_NUM_THREADS=1;MKL_NUM_THREADS=1")
     endforeach()
+    foreach(check IN ITEMS space restart failure)
+        add_test(NAME scalar_materials_${check} COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_scalar_materials.py"
+            --executable $<TARGET_FILE:eonsim> --mpiexec "${MPIEXEC_EXECUTABLE}" --work "${CMAKE_CURRENT_BINARY_DIR}/scalar-materials-${check}" --checks ${check})
+        set_tests_properties(scalar_materials_${check} PROPERTIES TIMEOUT 300 PROCESSORS 2 LABELS "core;rank-1;rank-2"
+            ENVIRONMENT "OMP_NUM_THREADS=1;OPENBLAS_NUM_THREADS=1;MKL_NUM_THREADS=1")
+    endforeach()
     add_executable(verify_p2_space tests/verify_p2_space.cpp)
     target_link_libraries(verify_p2_space PRIVATE EONSim::geometry)
     add_test(NAME p2_space_oracles COMMAND verify_p2_space)
