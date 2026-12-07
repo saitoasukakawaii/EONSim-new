@@ -1,0 +1,1721 @@
+{
+  "task": "FEM-GEN-07 static physical-XY affine reaction",
+  "date": "2026-12-07",
+  "timezone": "Asia/Shanghai",
+  "repository": "saitoasukakawaii/EONSim-new",
+  "pr": 102,
+  "status": "local_and_source_ci_passed_final_documentation_checks_pending",
+  "base_commit": "51e1916007040269653c1e560a30a94ee3b26769",
+  "implementation_commit": "2a65ee6f806092f7306623921d86f12f79d5debc",
+  "implementation_tree": "af326f60bf6731bdc345bc58c48a411ebf7b74be",
+  "initial_production_commit": "2ecfaec43ad14d0e794ff71c5d94362bef6244df",
+  "initial_production_tree": "c3461e40003710f855d0e1e856a0949e996e575f",
+  "local_commit_equivalents": {
+    "production": "5a42b02804d4499658c79bd94e3664daf2deb191",
+    "validation": "dc4196a29b6834d961e10d5ad2bbdaa365018fd5",
+    "both_tree_equalities_verified": true
+  },
+  "source_sha256": {
+    "cases/scalar2d/affine_reaction.yaml": "fcbcffb95072154178b389081959765aa67da2e6000f1ffddfcf7da79864156b",
+    "cmake/EONSimTests.cmake": "1829436669a463490117aa9aa1e2ce80289afd00d9ae237b1161b0c19270c6e6",
+    "include/eonsim/config.hpp": "e5fa464eebe9148e3ae86d20c158ade7c45914b69efe430b1fae42901a7bc349",
+    "include/eonsim/scalar_material.hpp": "e48e3702a00c92ca7ebb16a3429d28abc828b724ebeb5e4afbc12fa8e6625e81",
+    "scripts/cloud/selection.json": "d0be1e4163319f2b8e7277091fd1cb840a19c26f20b4d09977fb7e899985469a",
+    "src/core/config.cpp": "beccd8293c8e36b5129bc0559c41a26bb7fbf0fd9780be59a4a6e16f1df1d2a3",
+    "src/physics/scalar2d.cpp": "b3ed70cb78b1acc23aa6fb236e6ed20aa79bef6bd55d9affc9000f78135a6f96",
+    "src/physics/scalar_assembly.cpp": "aff38b968261109e92f8aad514be93502e37353d703a67cdb58db0d851607ad7",
+    "src/physics/scalar_assembly.hpp": "7d3f2b31f987f14ba4b1cf3f6b4669f82322051cd6aa2efa97095bd2f635ef50",
+    "src/physics/scalar_material_plan.cpp": "f1f442a277f6a82146a6e9cd0ad5aafbc8b90ad478b61310359c5e8339f43fc5",
+    "src/physics/scalar_material_plan.hpp": "5e3e223c8e0c786a73e4ec2bdc8d92e2543d5e9d97dd678cee7fe782aad4f68a",
+    "src/physics/scalar_p2.cpp": "b3db324c262e93e166e9c9d07ae28645ad78b922d5b82d18e20914f91ad798ac",
+    "tests/test_ci_selection.py": "05b51cb1ac74e6c775028cbfab26a86151024ca6ec84f3a6289a9ba45bf54f6b",
+    "tests/test_scalar_affine_reaction_reference.py": "def55b42358a771a72cbca0a5841e271708734f89b67d82fbf1d0902094325bb",
+    "tests/verify_scalar_affine_reaction.py": "d63c13d30a6cd57400f2a042527b9d38c24d5e365a2cc7c8cab44222a2da0518",
+    "tests/verify_scalar_affine_reaction_restart.py": "85f10b06f26dd0093a6045d753f880e31ad330df2366469de752068909fbd4a6",
+    "tests/verify_scalar_operators.cpp": "314e5dfe97d5f626098d4a253b03bdb449ab1cb27dcb17d3ea3ef45f7cecb3fd"
+  },
+  "source_binding_note": "Local checks ran on working sources before commit/upload. Uploaded production and validation trees were compared to the corresponding local commits; all listed current source bytes equal the uploaded validation commit. The only post-build production edit was the documented comment below; no executable tokens changed.",
+  "post_build_comment_only_change": {
+    "path": "src/physics/scalar_assembly.hpp",
+    "before": "Nonnegative static values; only the current-stage matrix consumes them.",
+    "after": "Nonnegative stage coefficients, excluded from the history load.",
+    "no_executable_tokens_changed": true,
+    "provenance": "Reviewed by the parent implementation task; retained here rather than claiming a rebuild"
+  },
+  "environment": {
+    "build": "Release",
+    "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+    "architecture": "x86_64",
+    "petsc": "3.23.7",
+    "mpi": "Open MPI 5.0.8",
+    "compiler": "GNU g++ 15.3.0 (conda-forge gcc 15.3.0-7)",
+    "cmake": "4.4.5",
+    "python": "3.15.2",
+    "hdf5": "1.14.6",
+    "blas_lapack": "OpenBLAS",
+    "dependency_lock": {
+      "path": "/workspace/scratch/5713e5315747/EONSim-new/environments/petsc-3.23.7-linux-64.lock",
+      "sha256": "4b83ceb31a805aab979b5f14fd6cb22ccf777659767f27b44c08ed73ac186892",
+      "bytes": 15026
+    },
+    "environment_setup": "source /workspace/scratch/0d5888815205/eonsim-env.sh",
+    "runtime_threads": {
+      "OMP_NUM_THREADS": "1",
+      "OPENBLAS_NUM_THREADS": "1",
+      "MKL_NUM_THREADS": "1"
+    },
+    "mpi_transport": {
+      "OMPI_MCA_btl": "self,sm,tcp",
+      "OMPI_MCA_pml": "ob1"
+    },
+    "runtime_qualification": "runtime_mpi: real double PETSc, int32, MPI2; see CTest receipt"
+  },
+  "binary": {
+    "path": "/workspace/scratch/5713e5315747/EONSim-new/build/fem-gen-07-release/eonsim",
+    "sha256": "0098438dde483e04b4072917073a74336617e4317ff681ff22c538e1fd71f102",
+    "bytes": 3500776
+  },
+  "build": {
+    "configure_argv": [
+      "cmake",
+      "--preset",
+      "release",
+      "-B",
+      "build/fem-gen-07-release",
+      "-DCMAKE_PREFIX_PATH=/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7",
+      "-DBUILD_TESTING=ON",
+      "-DEONSIM_VERIFY_LOCKED_RUNTIME=ON",
+      "-DBLA_VENDOR=OpenBLAS"
+    ],
+    "build_argv": [
+      "cmake",
+      "--build",
+      "build/fem-gen-07-release",
+      "--target",
+      "eonsim",
+      "verify_scalar_operators",
+      "verify_runtime",
+      "--parallel",
+      "4"
+    ],
+    "configure_log": {
+      "path": "/workspace/scratch/5713e5315747/gen07-configure.log",
+      "sha256": "d15e82f8a0cbcd4a70a4a4e9179f2060281cf8970b5b5301bc3de693af4ddd3b",
+      "bytes": 1499
+    },
+    "build_log": {
+      "path": "/workspace/scratch/5713e5315747/gen07-build.log",
+      "sha256": "78bcd35362441e623793025e0cd930da9579317aa0e5cce9993481915ac47719",
+      "bytes": 30551
+    },
+    "registration_reconfigure": {
+      "argv": [
+        "cmake",
+        "--preset",
+        "release",
+        "-B",
+        "build/fem-gen-07-release",
+        "-DCMAKE_PREFIX_PATH=/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7",
+        "-DBUILD_TESTING=ON",
+        "-DEONSIM_VERIFY_LOCKED_RUNTIME=ON",
+        "-DBLA_VENDOR=OpenBLAS"
+      ],
+      "log": {
+        "path": "/workspace/scratch/5713e5315747/gen07-register.log",
+        "sha256": "e200e2dfeac75b05f0790d94799a2eee44e503cf8d6ec79d73e6ca76e353debf",
+        "bytes": 459
+      },
+      "note": "Same options used after adding CTest registrations; this did not rerun numerical tests"
+    }
+  },
+  "validation_totals": {
+    "ctest_unique_passed": 4,
+    "ctest_receipts": 2,
+    "direct_new_python_numerical_gates": 2,
+    "python_unittest_passed": 37,
+    "cross_version_scenarios": 2,
+    "example_mpi_runs": 1,
+    "note": "The two new numerical scripts were invoked directly, not by CTest; they must not be reported as additional local CTest executions. Cross-version and example runs are separate."
+  },
+  "ctest": [
+    {
+      "tests": [
+        {
+          "name": "runtime_mpi",
+          "seconds": 0.149052,
+          "status": "run"
+        },
+        {
+          "name": "scalar_operator_oracles",
+          "seconds": 0.00218045,
+          "status": "run"
+        }
+      ],
+      "xml": {
+        "path": "/workspace/scratch/5713e5315747/gen07-operator-runtime.xml",
+        "sha256": "281e490123b2d6159e88486ab677af53f5d6f80b5c47261bbfd3a1b4f87dd896",
+        "bytes": 1069
+      },
+      "log": {
+        "path": "/workspace/scratch/5713e5315747/gen07-operator-runtime.log",
+        "sha256": "4b85395cedfc967f38bcaa4b94159b40eb3a5ba755a1fc2bae4fa983a25feceb",
+        "bytes": 540
+      },
+      "argv": [
+        "ctest",
+        "--test-dir",
+        "build/fem-gen-07-release",
+        "-R",
+        "^(scalar_operator_oracles|runtime_mpi)$",
+        "--output-on-failure",
+        "--output-junit",
+        "/workspace/scratch/5713e5315747/gen07-operator-runtime.xml"
+      ]
+    },
+    {
+      "tests": [
+        {
+          "name": "scalar_reaction",
+          "seconds": 3.29149,
+          "status": "run"
+        },
+        {
+          "name": "scalar_affine_capacity_restart",
+          "seconds": 6.44631,
+          "status": "run"
+        }
+      ],
+      "xml": {
+        "path": "/workspace/scratch/5713e5315747/gen07-regression.xml",
+        "sha256": "d503091f2b19261f19eb6b8a4ba3a4f49a220e43d38233292e814ba3fa97b670",
+        "bytes": 1047
+      },
+      "log": {
+        "path": "/workspace/scratch/5713e5315747/gen07-regression.log",
+        "sha256": "a411f943b2c1618011fca2adeef070a548472c7fc4d37cad6e4dccd07b5c3922",
+        "bytes": 496
+      },
+      "argv": [
+        "ctest",
+        "--test-dir",
+        "build/fem-gen-07-release",
+        "-R",
+        "^(scalar_reaction|scalar_affine_capacity_restart)$",
+        "--output-on-failure",
+        "--output-junit",
+        "/workspace/scratch/5713e5315747/gen07-regression.xml"
+      ]
+    }
+  ],
+  "python_unittests": [
+    {
+      "tests": 3,
+      "seconds": 0.004,
+      "status": "passed",
+      "argv": [
+        "python",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "tests",
+        "-p",
+        "test_scalar_affine_reaction_reference.py",
+        "-v"
+      ],
+      "log": {
+        "path": "/workspace/scratch/5713e5315747/gen07-affine-reaction-reference.log",
+        "sha256": "d33f7b531657b773598d90a807e1a56e2f851c4277020e4b22877d4a93625bbd",
+        "bytes": 600
+      }
+    },
+    {
+      "tests": 34,
+      "seconds": 0.214,
+      "status": "passed",
+      "argv": [
+        "python",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "tests",
+        "-p",
+        "test_ci_selection.py",
+        "-v"
+      ],
+      "log": {
+        "path": "/workspace/scratch/5713e5315747/gen07-selection-tests.log",
+        "sha256": "5f5e43ee303e33ab7fa59c300d44b564e609288b2ace5a65cb7e31c49b079f12",
+        "bytes": 4892
+      }
+    }
+  ],
+  "incremental_selection": {
+    "evidence": {
+      "path": "/workspace/scratch/5713e5315747/gen07-selection-coverage.json",
+      "sha256": "26a6d4645b8a9eab1e6f8d348a7d5088594761169bf1871ca941e1b1a15d53dd",
+      "bytes": 194
+    },
+    "inventory_receipt": {
+      "path": "/workspace/scratch/5713e5315747/gen07-inventory.json",
+      "sha256": "8a4ce0a2a08c0fdd58d1f006ea07b037d902cea64d4dd59c3a5b865f89c30bc2",
+      "bytes": 208869
+    },
+    "inventory": 148,
+    "catalog": 148,
+    "baseline_mapped_paths": 437,
+    "coverage_reduced": false,
+    "added_ctests": [
+      "scalar_affine_reaction",
+      "scalar_affine_reaction_restart"
+    ]
+  },
+  "numerical_gate": {
+    "status": "passed",
+    "evidence": {
+      "path": "/workspace/scratch/5713e5315747/EONSim-new/build/fem-gen-07-release/scalar_affine_reaction/evidence.json",
+      "sha256": "1703ac358f01e1d89ee450f4e7a4238c19da053a5d933f99d807437326871d8e",
+      "bytes": 43681
+    },
+    "log": {
+      "path": "/workspace/scratch/5713e5315747/gen07-affine-reaction.log",
+      "sha256": "313dd1140ef9b17829ec1f698381c6446d8be6c989c93468aa931aec1598a4ee",
+      "bytes": 170
+    },
+    "invocation": [
+      "python",
+      "tests/verify_scalar_affine_reaction.py",
+      "--executable",
+      "build/fem-gen-07-release/eonsim",
+      "--mpiexec",
+      "mpiexec",
+      "--work",
+      "build/fem-gen-07-release/scalar_affine_reaction"
+    ],
+    "invocation_note": "Reproduction with the activated MPI launcher; individual actual command argv are recorded in the hashed evidence file.",
+    "cases": 11,
+    "commands": {
+      "total": 24,
+      "successful_exit": 22,
+      "expected_nonzero_exit": 2
+    },
+    "accepted_states": 32,
+    "field_comparisons": {
+      "scalar_pairs": 520,
+      "max_abs": 3.1664448840729165e-11
+    },
+    "diagnostics": {
+      "values": 108,
+      "max_abs": 1.142197447734361e-12
+    },
+    "independent_sink_balance": {
+      "points": 14,
+      "max_abs": 6.639133687258436e-14
+    },
+    "mpi_comparisons": {
+      "scalar_pairs": 36,
+      "max_abs": 1.5543122344752192e-15
+    },
+    "cases_summary": [
+      {
+        "case": "p1-sink-mpi1",
+        "ranks": 1,
+        "accepted_states": 4,
+        "fields": {
+          "scalar_pairs": 36,
+          "max_abs": 4.218847493575595e-15
+        },
+        "diagnostic_values": 20,
+        "diagnostic_max_abs": 5.5067062021407764e-14,
+        "independently_reintegrated_sink_points": 4,
+        "sink_balance_max_abs": 6.639133687258436e-14,
+        "scheme": "bdf2",
+        "manufactured": false,
+        "physical_offset": [
+          0.0,
+          0.0
+        ],
+        "reaction": {
+          "constant": 1.0,
+          "gradient": [
+            2.0,
+            1.0
+          ]
+        },
+        "reaction_regions": {},
+        "reaction_metadata": {
+          "corner_min": 1.0,
+          "corner_max": 4.0,
+          "minimum_intercept": 1.0,
+          "integral": 2.5000000000000004
+        },
+        "reference_only_fault_sensitivity": {
+          "center": 0.016091985044194068,
+          "omitted": 0.3261892506513311,
+          "constant": 0.19580152952764873,
+          "reaction_in_history": 99.32480506113768
+        }
+      },
+      {
+        "case": "p1-sink-mpi2",
+        "ranks": 2,
+        "accepted_states": 4,
+        "fields": {
+          "scalar_pairs": 36,
+          "max_abs": 2.4424906541753444e-15
+        },
+        "diagnostic_values": 20,
+        "diagnostic_max_abs": 2.042810365310288e-14,
+        "independently_reintegrated_sink_points": 4,
+        "sink_balance_max_abs": 6.017408793468348e-14,
+        "scheme": "bdf2",
+        "manufactured": false,
+        "physical_offset": [
+          0.0,
+          0.0
+        ],
+        "reaction": {
+          "constant": 1.0,
+          "gradient": [
+            2.0,
+            1.0
+          ]
+        },
+        "reaction_regions": {},
+        "reaction_metadata": {
+          "corner_min": 1.0,
+          "corner_max": 4.0,
+          "minimum_intercept": 1.0,
+          "integral": 2.5000000000000004
+        },
+        "reference_only_fault_sensitivity": {
+          "center": 0.016091985044194956,
+          "omitted": 0.3261892506513304,
+          "constant": 0.19580152952764784,
+          "reaction_in_history": 99.32480506113765
+        }
+      },
+      {
+        "case": "q1-alpha-mpi2",
+        "ranks": 2,
+        "accepted_states": 4,
+        "fields": {
+          "scalar_pairs": 72,
+          "max_abs": 4.409805853811122e-13
+        },
+        "diagnostic_values": 20,
+        "diagnostic_max_abs": 3.8902214782865485e-13,
+        "independently_reintegrated_sink_points": 0,
+        "sink_balance_max_abs": 0.0,
+        "scheme": "generalized_alpha",
+        "manufactured": false,
+        "physical_offset": [
+          0.0,
+          0.0
+        ],
+        "reaction": 0.75,
+        "reaction_regions": {
+          "domain": {
+            "constant": 2.25,
+            "gradient": [
+              -0.5,
+              0.75
+            ]
+          }
+        },
+        "reaction_metadata": {
+          "corner_min": 0.75,
+          "corner_max": 3.0,
+          "minimum_intercept": 0.75,
+          "integral": 1.6250000000000002
+        },
+        "reference_only_fault_sensitivity": {
+          "center": 0.03452179804942146,
+          "omitted": 2.932967910877517,
+          "constant": 0.42940989626343296,
+          "reaction_in_history": 397.5789634099406
+        }
+      },
+      {
+        "case": "p2-translated-bdf2-mpi2",
+        "ranks": 2,
+        "accepted_states": 4,
+        "fields": {
+          "scalar_pairs": 100,
+          "max_abs": 4.618527782440651e-14
+        },
+        "diagnostic_values": 4,
+        "diagnostic_max_abs": 2.4868995751603507e-14,
+        "independently_reintegrated_sink_points": 0,
+        "sink_balance_max_abs": 0.0,
+        "scheme": "bdf2",
+        "manufactured": false,
+        "physical_offset": [
+          2.0,
+          1.0
+        ],
+        "reaction": {
+          "constant": -2.5,
+          "gradient": [
+            1.0,
+            0.5
+          ]
+        },
+        "reaction_regions": {
+          "20": {
+            "constant": -3.0,
+            "gradient": [
+              1.0,
+              1.0
+            ]
+          }
+        },
+        "reaction_metadata": {
+          "corner_min": 0.0,
+          "corner_max": 2.0,
+          "minimum_intercept": -3.0,
+          "integral": 0.875
+        },
+        "reference_only_fault_sensitivity": {
+          "center": 0.15109455694151208,
+          "omitted": 1.621240010452297,
+          "reaction_in_history": 229.48815420201015
+        }
+      },
+      {
+        "case": "q1-mms-alpha-mpi2",
+        "ranks": 2,
+        "accepted_states": 4,
+        "fields": {
+          "scalar_pairs": 72,
+          "max_abs": 3.6859404417555197e-13
+        },
+        "diagnostic_values": 20,
+        "diagnostic_max_abs": 9.769962616701378e-14,
+        "independently_reintegrated_sink_points": 0,
+        "sink_balance_max_abs": 0.0,
+        "scheme": "generalized_alpha",
+        "manufactured": true,
+        "physical_offset": [
+          0.0,
+          0.0
+        ],
+        "reaction": 0.75,
+        "reaction_regions": {
+          "domain": {
+            "constant": 2.25,
+            "gradient": [
+              -0.5,
+              0.75
+            ]
+          }
+        },
+        "reaction_metadata": {
+          "corner_min": 0.75,
+          "corner_max": 3.0,
+          "minimum_intercept": 0.75,
+          "integral": 1.6250000000000002
+        },
+        "reference_only_fault_sensitivity": {
+          "center": 0.038887110123002167,
+          "omitted": 2.6148645592706465,
+          "constant": 0.4070705435491222,
+          "reaction_in_history": 337.24080709809397
+        }
+      },
+      {
+        "case": "p2-mms-bdf2-mpi2",
+        "ranks": 2,
+        "accepted_states": 4,
+        "fields": {
+          "scalar_pairs": 100,
+          "max_abs": 3.1664448840729165e-11
+        },
+        "diagnostic_values": 4,
+        "diagnostic_max_abs": 1.142197447734361e-12,
+        "independently_reintegrated_sink_points": 0,
+        "sink_balance_max_abs": 0.0,
+        "scheme": "bdf2",
+        "manufactured": true,
+        "physical_offset": [
+          0.0,
+          0.0
+        ],
+        "reaction": {
+          "constant": 0.75,
+          "gradient": [
+            0.8,
+            0.4
+          ]
+        },
+        "reaction_regions": {
+          "domain": 2.25
+        },
+        "reaction_metadata": {
+          "corner_min": 1.15,
+          "corner_max": 2.25,
+          "minimum_intercept": 0.75,
+          "integral": 1.9000000000000004
+        },
+        "reference_only_fault_sensitivity": {
+          "center": 0.014089510162614616,
+          "omitted": 0.28007794521044005,
+          "constant": 0.12638811533457517,
+          "reaction_in_history": 36.73987684374866
+        }
+      },
+      {
+        "case": "p1-be-mpi2",
+        "ranks": 2,
+        "accepted_states": 4,
+        "fields": {
+          "scalar_pairs": 36,
+          "max_abs": 2.220446049250313e-15
+        },
+        "diagnostic_values": 20,
+        "diagnostic_max_abs": 1.9539925233402755e-14,
+        "independently_reintegrated_sink_points": 4,
+        "sink_balance_max_abs": 1.709743457922741e-14,
+        "scheme": "be",
+        "manufactured": false,
+        "physical_offset": [
+          0.0,
+          0.0
+        ],
+        "reaction": {
+          "constant": 1.0,
+          "gradient": [
+            2.0,
+            1.0
+          ]
+        },
+        "reaction_regions": {},
+        "reaction_metadata": {
+          "corner_min": 1.0,
+          "corner_max": 4.0,
+          "minimum_intercept": 1.0,
+          "integral": 2.5000000000000004
+        },
+        "reference_only_fault_sensitivity": {
+          "center": 0.014949261529921154,
+          "omitted": 0.31948017037346643,
+          "constant": 0.19055924000854918,
+          "reaction_in_history": 41.728495216115675
+        }
+      },
+      {
+        "case": "q1-boundary-zero-anchor",
+        "ranks": 2,
+        "accepted_states": 1,
+        "fields": {
+          "scalar_pairs": 9,
+          "max_abs": 2.6645352591003757e-15
+        },
+        "diagnostic_values": 0,
+        "diagnostic_max_abs": 0.0,
+        "independently_reintegrated_sink_points": 1,
+        "sink_balance_max_abs": 8.881784197001252e-16,
+        "reaction": {
+          "constant": 0.0,
+          "gradient": [
+            1.0,
+            0.0
+          ]
+        }
+      },
+      {
+        "case": "p2-single-rank-affine-anchor",
+        "ranks": 2,
+        "accepted_states": 1,
+        "fields": {
+          "scalar_pairs": 25,
+          "max_abs": 1.7630341631047486e-13
+        },
+        "diagnostic_values": 0,
+        "diagnostic_max_abs": 0.0,
+        "independently_reintegrated_sink_points": 1,
+        "sink_balance_max_abs": 2.19824158875781e-14,
+        "region_cells_by_rank": [
+          {
+            "10": 4,
+            "20": 0
+          },
+          {
+            "10": 3,
+            "20": 1
+          }
+        ]
+      },
+      {
+        "case": "unused-affine-default-tri_p1",
+        "ranks": 2,
+        "accepted_states": 1,
+        "fields": {
+          "scalar_pairs": 9,
+          "max_abs": 4.440892098500626e-16
+        },
+        "diagnostic_values": 0,
+        "diagnostic_max_abs": 0.0,
+        "independently_reintegrated_sink_points": 0,
+        "sink_balance_max_abs": 0.0,
+        "configured_default_reaction": {
+          "constant": -10.0,
+          "gradient": [
+            1.0,
+            2.0
+          ]
+        },
+        "effective_reaction": 0,
+        "incompatible_load_rejected": true,
+        "accepted_output_unchanged": true,
+        "partition_unchanged": true
+      },
+      {
+        "case": "unused-affine-default-tri_p2",
+        "ranks": 2,
+        "accepted_states": 1,
+        "fields": {
+          "scalar_pairs": 25,
+          "max_abs": 6.661338147750939e-16
+        },
+        "diagnostic_values": 0,
+        "diagnostic_max_abs": 0.0,
+        "independently_reintegrated_sink_points": 0,
+        "sink_balance_max_abs": 0.0,
+        "configured_default_reaction": {
+          "constant": -10.0,
+          "gradient": [
+            1.0,
+            2.0
+          ]
+        },
+        "effective_reaction": 0,
+        "incompatible_load_rejected": true,
+        "accepted_output_unchanged": true,
+        "partition_unchanged": true
+      }
+    ],
+    "oracle_limits": "Reference-only fault sensitivities are checks of intentionally altered independent equations; no altered production binary was run. Five-point reference integration is independent of production four-point rules."
+  },
+  "restart_gate": {
+    "status": "passed",
+    "evidence": {
+      "path": "/workspace/scratch/5713e5315747/EONSim-new/build/fem-gen-07-release/scalar_affine_reaction_restart/evidence.json",
+      "sha256": "8eddbba79b9232aeda22cfd43f8952bd26f9743622732e80bfe4a02a9a1bdc45",
+      "bytes": 114361
+    },
+    "log": {
+      "path": "/workspace/scratch/5713e5315747/gen07-affine-reaction-restart.log",
+      "sha256": "047f8863225677f381df009692e5317da52c293d2c352bb18b2d971cc34a3283",
+      "bytes": 215
+    },
+    "invocation": [
+      "python",
+      "-B",
+      "tests/verify_scalar_affine_reaction_restart.py",
+      "--executable",
+      "build/fem-gen-07-release/eonsim",
+      "--mpiexec",
+      "mpiexec",
+      "--work",
+      "build/fem-gen-07-release/scalar_affine_reaction_restart"
+    ],
+    "cases": 55,
+    "commands": {
+      "total": 97,
+      "successful_exit": 56,
+      "expected_nonzero_exit": 41
+    },
+    "new_affine_restores": {
+      "restores": 4,
+      "fields": {
+        "scalar_pairs": 172,
+        "max_abs": 0.0
+      },
+      "histories": {
+        "scalar_pairs": 92,
+        "max_abs": 0.0
+      }
+    },
+    "legacy_zero_gradient_restores": {
+      "restores": 10,
+      "fields": {
+        "scalar_pairs": 430,
+        "max_abs": 0.0
+      },
+      "histories": {
+        "scalar_pairs": 224,
+        "max_abs": 0.0
+      }
+    },
+    "legacy_domains": [
+      {
+        "case": "legacy-quad_q1-uniform",
+        "domain": "uniform",
+        "scheme": "generalized_alpha"
+      },
+      {
+        "case": "legacy-quad_q1-material",
+        "domain": "material",
+        "scheme": "generalized_alpha"
+      },
+      {
+        "case": "legacy-quad_q1-capacity",
+        "domain": "capacity",
+        "scheme": "generalized_alpha"
+      },
+      {
+        "case": "legacy-quad_q1-reaction",
+        "domain": "reaction",
+        "scheme": "generalized_alpha"
+      },
+      {
+        "case": "legacy-quad_q1-affine-capacity",
+        "domain": "affine-capacity",
+        "scheme": "generalized_alpha"
+      },
+      {
+        "case": "legacy-tri_p2-uniform",
+        "domain": "uniform",
+        "scheme": "bdf2"
+      },
+      {
+        "case": "legacy-tri_p2-material",
+        "domain": "material",
+        "scheme": "bdf2"
+      },
+      {
+        "case": "legacy-tri_p2-capacity",
+        "domain": "capacity",
+        "scheme": "bdf2"
+      },
+      {
+        "case": "legacy-tri_p2-reaction",
+        "domain": "reaction",
+        "scheme": "bdf2"
+      },
+      {
+        "case": "legacy-tri_p2-affine-capacity",
+        "domain": "affine-capacity",
+        "scheme": "bdf2"
+      }
+    ],
+    "rejected_signature_cases": [
+      "q1-alpha-changed-reaction-fallback-constant",
+      "q1-alpha-changed-reaction-fallback-gradient",
+      "q1-alpha-changed-regional-reaction-constant",
+      "q1-alpha-changed-regional-reaction-gradient",
+      "q1-alpha-deleted-reaction-regions",
+      "q1-alpha-added-fallback-equal-reaction-region",
+      "q1-alpha-changed-capacity-default-constant",
+      "q1-alpha-changed-capacity-default-gradient",
+      "q1-alpha-changed-capacity-regional-gradient",
+      "q1-alpha-changed-unused-diffusivity-default",
+      "q1-alpha-changed-regional-diffusivity",
+      "p2-bdf2-changed-unused-reaction-fallback-constant",
+      "p2-bdf2-changed-unused-reaction-fallback-gradient",
+      "p2-bdf2-changed-regional-reaction-constant",
+      "p2-bdf2-changed-regional-reaction-gradient",
+      "p2-bdf2-deleted-reaction-regions",
+      "p2-bdf2-removed-all-reaction-gradients",
+      "p2-bdf2-changed-capacity-default-constant",
+      "p2-bdf2-changed-capacity-default-gradient",
+      "p2-bdf2-changed-capacity-regional-gradient",
+      "p2-bdf2-changed-unused-diffusivity-default",
+      "p2-bdf2-changed-regional-diffusivity"
+    ],
+    "rejected_input_cases": [
+      {
+        "case": "invalid-unsupported-sequence",
+        "expected_error": "scalar2d.reaction must be a nonnegative finite number"
+      },
+      {
+        "case": "invalid-gradient-length",
+        "expected_error": "scalar2d.reaction must be a nonnegative finite number"
+      },
+      {
+        "case": "invalid-missing-constant",
+        "expected_error": "scalar2d.reaction must be a nonnegative finite number"
+      },
+      {
+        "case": "invalid-missing-gradient",
+        "expected_error": "scalar2d.reaction must be a nonnegative finite number"
+      },
+      {
+        "case": "invalid-unknown-key",
+        "expected_error": "scalar2d.reaction must be a nonnegative finite number"
+      },
+      {
+        "case": "invalid-constant-type",
+        "expected_error": "scalar2d.reaction must be a nonnegative finite number"
+      },
+      {
+        "case": "invalid-nan-constant",
+        "expected_error": "scalar2d.reaction must be a nonnegative finite number"
+      },
+      {
+        "case": "invalid-infinite-gradient",
+        "expected_error": "scalar2d.reaction must be a nonnegative finite number"
+      },
+      {
+        "case": "invalid-constant-negative",
+        "expected_error": "scalar2d.reaction must be a nonnegative finite number"
+      },
+      {
+        "case": "invalid-constant-negative-region",
+        "expected_error": "scalar2d.reaction_regions values must be nonnegative finite numbers"
+      },
+      {
+        "case": "invalid-regional-gradient-length",
+        "expected_error": "scalar2d.reaction_regions values must be nonnegative finite numbers"
+      },
+      {
+        "case": "invalid-non-map",
+        "expected_error": "scalar2d.reaction_regions must map tags/names to nonnegative reaction"
+      },
+      {
+        "case": "invalid-absent-tag",
+        "expected_error": "Scalar reaction tag absent from mesh"
+      },
+      {
+        "case": "invalid-wrong-dimension",
+        "expected_error": "Unknown physical region"
+      },
+      {
+        "case": "invalid-duplicate-alias",
+        "expected_error": "Duplicate scalar reaction tag/name"
+      }
+    ],
+    "single_rank_cases": [
+      {
+        "case": "singleton-tri_p1-controls",
+        "ranks": 2,
+        "comparison": {
+          "max_abs": 5.551115123125783e-16,
+          "scalar_pairs": 9,
+          "tolerance": 2e-09
+        },
+        "region_cells_by_rank": [
+          {
+            "10": 4,
+            "20": 0
+          },
+          {
+            "10": 3,
+            "20": 1
+          }
+        ],
+        "singleton_rank": 1,
+        "singleton_source_vertices": [
+          9007199254741037,
+          9007199254741058,
+          9007199254741065
+        ],
+        "zero_corner_accepted": true,
+        "zero_corner_values": [
+          0.0,
+          1.0,
+          0.5
+        ]
+      },
+      {
+        "case": "singleton-tri_p1-negative-vertex",
+        "ranks": 2,
+        "rejected": true,
+        "expected_error": "Scalar reaction must be nonnegative and finite at every cell vertex",
+        "failing_rank": 1,
+        "reaction": {
+          "constant": -1.001,
+          "gradient": [
+            1.0,
+            1.0
+          ]
+        },
+        "vertex_values": [
+          -0.0009999999999998899,
+          0.9990000000000001,
+          0.4990000000000001
+        ],
+        "gauss4_min": 0.10073737580974751,
+        "gauss5_min": 0.06826483788249038,
+        "fields_published": 0,
+        "checkpoint_files": 0,
+        "partition_unchanged": true,
+        "accepted_output_unchanged": true
+      },
+      {
+        "case": "singleton-tri_p1-finite-coefficient-overflow",
+        "ranks": 2,
+        "rejected": true,
+        "expected_error": "Scalar reaction must be nonnegative and finite at every cell vertex",
+        "failing_rank": 1,
+        "reaction": {
+          "constant": 1.6e+308,
+          "gradient": [
+            8e+307,
+            0.0
+          ]
+        },
+        "vertex_values": [
+          "nonfinite",
+          "nonfinite",
+          "nonfinite"
+        ],
+        "gauss4_min": null,
+        "gauss5_min": null,
+        "fields_published": 0,
+        "checkpoint_files": 0,
+        "partition_unchanged": true,
+        "accepted_output_unchanged": true
+      },
+      {
+        "case": "singleton-tri_p2-controls",
+        "ranks": 2,
+        "comparison": {
+          "max_abs": 2.220446049250313e-16,
+          "scalar_pairs": 25,
+          "tolerance": 2e-09
+        },
+        "region_cells_by_rank": [
+          {
+            "10": 4,
+            "20": 0
+          },
+          {
+            "10": 3,
+            "20": 1
+          }
+        ],
+        "singleton_rank": 1,
+        "singleton_source_vertices": [
+          9007199254741037,
+          9007199254741058,
+          9007199254741065
+        ],
+        "zero_corner_accepted": true,
+        "zero_corner_values": [
+          0.0,
+          1.0,
+          0.5
+        ]
+      },
+      {
+        "case": "singleton-tri_p2-negative-vertex",
+        "ranks": 2,
+        "rejected": true,
+        "expected_error": "Scalar reaction must be nonnegative and finite at every cell vertex",
+        "failing_rank": 1,
+        "reaction": {
+          "constant": -1.001,
+          "gradient": [
+            1.0,
+            1.0
+          ]
+        },
+        "vertex_values": [
+          -0.0009999999999998899,
+          0.9990000000000001,
+          0.4990000000000001
+        ],
+        "gauss4_min": 0.10073737580974751,
+        "gauss5_min": 0.06826483788249038,
+        "fields_published": 0,
+        "checkpoint_files": 0,
+        "partition_unchanged": true,
+        "accepted_output_unchanged": true
+      },
+      {
+        "case": "singleton-tri_p2-finite-coefficient-overflow",
+        "ranks": 2,
+        "rejected": true,
+        "expected_error": "Scalar reaction must be nonnegative and finite at every cell vertex",
+        "failing_rank": 1,
+        "reaction": {
+          "constant": 1.6e+308,
+          "gradient": [
+            8e+307,
+            0.0
+          ]
+        },
+        "vertex_values": [
+          "nonfinite",
+          "nonfinite",
+          "nonfinite"
+        ],
+        "gauss4_min": null,
+        "gauss5_min": null,
+        "fields_published": 0,
+        "checkpoint_files": 0,
+        "partition_unchanged": true,
+        "accepted_output_unchanged": true
+      }
+    ],
+    "identity_contract": "Nonzero reaction gradients use a new domain containing complete configured K/c/r laws, including unused defaults, both gradients and declared overrides. Zero reaction gradients preserve existing domains. Rejections preserve checkpoint, partition and published outputs."
+  },
+  "cross_version": {
+    "status": "passed",
+    "evidence": {
+      "path": "/workspace/scratch/5713e5315747/gen07-compatibility/evidence.json",
+      "sha256": "9f9ca2a697e7694571acecfc0f8b4f72cafde041de824ee776923c900438ac24",
+      "bytes": 55503
+    },
+    "log": {
+      "path": "/workspace/scratch/5713e5315747/gen07-compatibility.log",
+      "sha256": "c31d71d0d7c036102539ad93417cde25e4e41c943a5d6588baff0ed8ff6077ab",
+      "bytes": 167
+    },
+    "baseline": {
+      "path": "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-06-release/eonsim",
+      "sha256": "73166911b873f6c07dc41c0227a0129446bbd263fc7faf26fe3419cd33f61989",
+      "commit": "63cd861f73f98e9443d80d33f3537b45e81473f3"
+    },
+    "candidate_sha256": "0098438dde483e04b4072917073a74336617e4317ff681ff22c538e1fd71f102",
+    "invocation": [
+      "python",
+      "-B",
+      "tests/verify_scalar_affine_reaction_restart.py",
+      "--executable",
+      "build/fem-gen-07-release/eonsim",
+      "--mpiexec",
+      "mpiexec",
+      "--work",
+      "/workspace/scratch/5713e5315747/gen07-compatibility",
+      "--baseline-executable",
+      "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-06-release/eonsim",
+      "--baseline-commit",
+      "63cd861f73f98e9443d80d33f3537b45e81473f3"
+    ],
+    "cases": 2,
+    "commands": {
+      "total": 22,
+      "successful_exit": 22,
+      "expected_nonzero_exit": 0
+    },
+    "bidirectional_restores": 4,
+    "fields": {
+      "scalar_pairs": 602,
+      "max_abs": 0.0
+    },
+    "histories": {
+      "scalar_pairs": 230,
+      "max_abs": 0.0
+    },
+    "checkpoints": {
+      "dataset_pairs": 20,
+      "scalar_pairs": 132,
+      "max_abs": 0.0,
+      "schema_manifest_integer_metadata_identical": true
+    },
+    "cases_summary": [
+      {
+        "case": "cross-version-quad_q1-affine-capacity",
+        "ranks": 2,
+        "scheme": "generalized_alpha",
+        "domain": "affine-capacity",
+        "comparisons": {
+          "uninterrupted": {
+            "fields": {
+              "scalar_pairs": 90,
+              "max_abs": 0.0
+            },
+            "history": {
+              "max_abs": 0.0,
+              "per_column_max_abs": {
+                "scalar_step": 0.0,
+                "time": 0.0,
+                "accepted_dt": 0.0,
+                "evaluation_time": 0.0,
+                "time_order": 0.0,
+                "area": 0.0,
+                "integral": 0.0,
+                "true_residual": 0.0,
+                "stage_rate_integral": 0.0,
+                "stage_source_integral": 0.0,
+                "stage_boundary_flux": 0.0,
+                "stage_reaction_integral": 0.0,
+                "stage_flux_balance": 0.0
+              },
+              "rows": 4,
+              "scalar_pairs": 52,
+              "tolerance": 2e-09
+            }
+          },
+          "partial": {
+            "fields": {
+              "scalar_pairs": 54,
+              "max_abs": 0.0
+            },
+            "history": {
+              "max_abs": 0.0,
+              "per_column_max_abs": {
+                "scalar_step": 0.0,
+                "time": 0.0,
+                "accepted_dt": 0.0,
+                "evaluation_time": 0.0,
+                "time_order": 0.0,
+                "area": 0.0,
+                "integral": 0.0,
+                "true_residual": 0.0,
+                "stage_rate_integral": 0.0,
+                "stage_source_integral": 0.0,
+                "stage_boundary_flux": 0.0,
+                "stage_reaction_integral": 0.0,
+                "stage_flux_balance": 0.0
+              },
+              "rows": 2,
+              "scalar_pairs": 26,
+              "tolerance": 2e-09
+            }
+          },
+          "baseline-to-candidate": {
+            "fields": {
+              "scalar_pairs": 54,
+              "max_abs": 0.0
+            },
+            "history": {
+              "max_abs": 0.0,
+              "per_column_max_abs": {
+                "scalar_step": 0.0,
+                "time": 0.0,
+                "accepted_dt": 0.0,
+                "evaluation_time": 0.0,
+                "time_order": 0.0,
+                "area": 0.0,
+                "integral": 0.0,
+                "true_residual": 0.0,
+                "stage_rate_integral": 0.0,
+                "stage_source_integral": 0.0,
+                "stage_boundary_flux": 0.0,
+                "stage_reaction_integral": 0.0,
+                "stage_flux_balance": 0.0
+              },
+              "rows": 2,
+              "scalar_pairs": 26,
+              "tolerance": 2e-09
+            }
+          },
+          "candidate-to-baseline": {
+            "fields": {
+              "scalar_pairs": 54,
+              "max_abs": 0.0
+            },
+            "history": {
+              "max_abs": 0.0,
+              "per_column_max_abs": {
+                "scalar_step": 0.0,
+                "time": 0.0,
+                "accepted_dt": 0.0,
+                "evaluation_time": 0.0,
+                "time_order": 0.0,
+                "area": 0.0,
+                "integral": 0.0,
+                "true_residual": 0.0,
+                "stage_rate_integral": 0.0,
+                "stage_source_integral": 0.0,
+                "stage_boundary_flux": 0.0,
+                "stage_reaction_integral": 0.0,
+                "stage_flux_balance": 0.0
+              },
+              "rows": 2,
+              "scalar_pairs": 26,
+              "tolerance": 2e-09
+            }
+          }
+        },
+        "checkpoint_comparison": {
+          "schema_identical": true,
+          "manifest_identical": true,
+          "integer_metadata_identical": true,
+          "ranks": [
+            {
+              "rank": 0,
+              "dataset_max_abs": {
+                "clock": 0.0,
+                "metadata": 0,
+                "rate": 0.0,
+                "scalar": 0.0,
+                "time_metadata": 0.0
+              },
+              "scalar_pairs": 24
+            },
+            {
+              "rank": 1,
+              "dataset_max_abs": {
+                "clock": 0.0,
+                "metadata": 0,
+                "rate": 0.0,
+                "scalar": 0.0,
+                "time_metadata": 0.0
+              },
+              "scalar_pairs": 24
+            }
+          ],
+          "tolerance": 2e-09
+        },
+        "source_checkpoint_output_partition_unchanged": true
+      },
+      {
+        "case": "cross-version-tri_p2-reaction",
+        "ranks": 2,
+        "scheme": "bdf2",
+        "domain": "reaction",
+        "comparisons": {
+          "uninterrupted": {
+            "fields": {
+              "scalar_pairs": 125,
+              "max_abs": 0.0
+            },
+            "history": {
+              "max_abs": 0.0,
+              "per_column_max_abs": {
+                "degree": 0.0,
+                "dofs": 0.0,
+                "area": 0.0,
+                "integral": 0.0,
+                "true_residual": 0.0,
+                "scalar_step": 0.0,
+                "time": 0.0,
+                "accepted_dt": 0.0,
+                "evaluation_time": 0.0,
+                "time_order": 0.0
+              },
+              "rows": 4,
+              "scalar_pairs": 40,
+              "tolerance": 2e-09
+            }
+          },
+          "partial": {
+            "fields": {
+              "scalar_pairs": 75,
+              "max_abs": 0.0
+            },
+            "history": {
+              "max_abs": 0.0,
+              "per_column_max_abs": {
+                "degree": 0.0,
+                "dofs": 0.0,
+                "area": 0.0,
+                "integral": 0.0,
+                "true_residual": 0.0,
+                "scalar_step": 0.0,
+                "time": 0.0,
+                "accepted_dt": 0.0,
+                "evaluation_time": 0.0,
+                "time_order": 0.0
+              },
+              "rows": 2,
+              "scalar_pairs": 20,
+              "tolerance": 2e-09
+            }
+          },
+          "baseline-to-candidate": {
+            "fields": {
+              "scalar_pairs": 75,
+              "max_abs": 0.0
+            },
+            "history": {
+              "max_abs": 0.0,
+              "per_column_max_abs": {
+                "degree": 0.0,
+                "dofs": 0.0,
+                "area": 0.0,
+                "integral": 0.0,
+                "true_residual": 0.0,
+                "scalar_step": 0.0,
+                "time": 0.0,
+                "accepted_dt": 0.0,
+                "evaluation_time": 0.0,
+                "time_order": 0.0
+              },
+              "rows": 2,
+              "scalar_pairs": 20,
+              "tolerance": 2e-09
+            }
+          },
+          "candidate-to-baseline": {
+            "fields": {
+              "scalar_pairs": 75,
+              "max_abs": 0.0
+            },
+            "history": {
+              "max_abs": 0.0,
+              "per_column_max_abs": {
+                "degree": 0.0,
+                "dofs": 0.0,
+                "area": 0.0,
+                "integral": 0.0,
+                "true_residual": 0.0,
+                "scalar_step": 0.0,
+                "time": 0.0,
+                "accepted_dt": 0.0,
+                "evaluation_time": 0.0,
+                "time_order": 0.0
+              },
+              "rows": 2,
+              "scalar_pairs": 20,
+              "tolerance": 2e-09
+            }
+          }
+        },
+        "checkpoint_comparison": {
+          "schema_identical": true,
+          "manifest_identical": true,
+          "integer_metadata_identical": true,
+          "ranks": [
+            {
+              "rank": 0,
+              "dataset_max_abs": {
+                "clock": 0.0,
+                "metadata": 0,
+                "previous": 0.0,
+                "scalar": 0.0,
+                "time_metadata": 0.0
+              },
+              "scalar_pairs": 42
+            },
+            {
+              "rank": 1,
+              "dataset_max_abs": {
+                "clock": 0.0,
+                "metadata": 0,
+                "previous": 0.0,
+                "scalar": 0.0,
+                "time_metadata": 0.0
+              },
+              "scalar_pairs": 42
+            }
+          ],
+          "tolerance": 2e-08
+        },
+        "source_checkpoint_output_partition_unchanged": true
+      }
+    ],
+    "scope": "Two MPI2 four-step trajectories, Q1 generalized-alpha in the affine-capacity domain and P2 BDF2 in the constant-reaction domain. Baseline uses numeric reaction; candidate uses zero-gradient map syntax. Both restore directions were newly executed."
+  },
+  "example": {
+    "evidence": {
+      "path": "/workspace/scratch/5713e5315747/gen07-example/example.json",
+      "sha256": "8648b372a55bb1b9cb013a7a312d1e5204c75cbe112bcebbdd7da35abce3c50d",
+      "bytes": 2508
+    },
+    "independent_checker": {
+      "path": "/workspace/scratch/5713e5315747/run_gen07_example.py",
+      "sha256": "7f0e0eb8cbaeb34a1185cfda0c077b108e2a174a72b27d27f248168dcaef08bd",
+      "bytes": 5489
+    },
+    "status": "passed",
+    "executable": "/workspace/scratch/5713e5315747/EONSim-new/build/fem-gen-07-release/eonsim",
+    "executable_sha256": "0098438dde483e04b4072917073a74336617e4317ff681ff22c538e1fd71f102",
+    "ranks": 2,
+    "commands": [
+      {
+        "argv": [
+          "/workspace/scratch/5713e5315747/EONSim-new/build/fem-gen-07-release/eonsim",
+          "-case",
+          "affine_reaction.yaml",
+          "-prepare",
+          "part",
+          "-parts",
+          "2"
+        ],
+        "cwd": "/workspace/scratch/5713e5315747/gen07-example",
+        "returncode": 0,
+        "log": "prepare.log",
+        "log_sha256": "39aed69bf6fadb3f0568b5842d13e7b504fe281a7101f2a00b8b30b4f65c7881"
+      },
+      {
+        "argv": [
+          "mpiexec",
+          "-n",
+          "2",
+          "/workspace/scratch/5713e5315747/EONSim-new/build/fem-gen-07-release/eonsim",
+          "-case",
+          "affine_reaction.yaml",
+          "-partition",
+          "part"
+        ],
+        "cwd": "/workspace/scratch/5713e5315747/gen07-example",
+        "returncode": 0,
+        "log": "run.log",
+        "log_sha256": "4d49c772c56401b00b8945fb3860ab823dc8c48b853f258aef3086070728ea9f"
+      }
+    ],
+    "inputs": {
+      "affine_reaction.yaml": "fcbcffb95072154178b389081959765aa67da2e6000f1ffddfcf7da79864156b",
+      "layered_capacity.msh": "c5db664894c85b374e42ac4995568d68ca41311e5eeb37fb97fc795a02226309"
+    },
+    "cells": 24,
+    "owned_nodes": 25,
+    "cell_types": {
+      "Tri3": 16,
+      "Quad4": 8
+    },
+    "independent_integration": {
+      "method": "Five-point tensor Gauss with Duffy map for triangles; physical FE field read from emitted owned cells",
+      "reaction": "x on left half; 2+0.5*y on right half",
+      "area": 1.000000000000001,
+      "solution_integral": 0.8194115250728053,
+      "reaction_sink": 1.0000000000000033,
+      "expected_sink": 1.0,
+      "sink_balance_abs": 3.3306690738754696e-15,
+      "tolerance": 2e-09
+    },
+    "diagnostics": {
+      "scalar_step": 0.0,
+      "time": 0.0,
+      "accepted_dt": 0.0,
+      "evaluation_time": 0.0,
+      "time_order": 1.0,
+      "area": 1.0000000000000007,
+      "integral": 0.8194115250728033,
+      "true_residual": 1.9505680073109146e-12,
+      "stage_rate_integral": 0.0,
+      "stage_source_integral": 1.0000000000000007,
+      "stage_boundary_flux": 0.007608626901330212,
+      "stage_reaction_integral": 1.0000000000000036,
+      "stage_flux_balance": -0.007608626901327353
+    },
+    "limits": "Small mixed mesh, static XY reaction, MPI2. Reconstructed-gradient boundary flux is a separate diagnostic from weak sink balance and linear residual."
+  },
+  "development_findings": [
+    {
+      "event": "Numerical-gate launcher path error",
+      "status": "corrected",
+      "evidence": {
+        "path": "/workspace/scratch/5713e5315747/gen07-affine-reaction-launch-failed.log",
+        "sha256": "961dcfc8b3f720560fc4d0f45297d50f98cfe18cae91667d8de5d980cabbd7ec",
+        "bytes": 2274
+      },
+      "cause": "An obsolete eonsim-cloud/envs/petsc-3.23.7/bin/mpiexec path did not exist.",
+      "effect": "FileNotFoundError occurred before the first MPI solve was launched; this attempt was not a numerical pass.",
+      "correction": "Use the activated locked MPI launcher. The first actual numerical-gate run then passed without source fixes or tolerance changes."
+    },
+    {
+      "event": "Git CLI credential fallback",
+      "status": "resolved",
+      "provenance": "Parent task execution report; GitHub commit/tree equality independently verified locally.",
+      "cause": "Git CLI upload lacked credentials.",
+      "correction": "Use the authorized GitHub connector to upload production first and validation second; no force push or protection bypass. Do not reproduce credential data."
+    }
+  ],
+  "tolerances": {
+    "P1_Q1_fields": 2e-09,
+    "P2_fields": 2e-08,
+    "restart_history": 2e-09,
+    "example_sink_balance": 2e-09,
+    "changed_from_baseline": false
+  },
+  "not_run": [
+    "Debug/sanitizers",
+    "PETSc 3.19.6",
+    "full repository numerical suite",
+    "performance benchmarks",
+    "new convergence-order study",
+    "multinode or production-scale qualification"
+  ],
+  "scope_limits": [
+    "Static physical XY affine nonnegative reaction on existing P1/Q1/P2 spaces.",
+    "Small conforming meshes; actual tests use MPI1/2.",
+    "No new topology, disconnected-component nullspaces, time-dependent/nonlinear reaction, or repartitioned restart.",
+    "Published-gradient flux diagnostics, weak sink balance and linear residual are different quantities."
+  ],
+  "remote_ci": {
+    "run_id": 47759771619,
+    "url": "https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47759771619",
+    "status": "passed",
+    "head": "2a65ee6f806092f7306623921d86f12f79d5debc",
+    "base": "51e1916007040269653c1e560a30a94ee3b26769",
+    "checkout": "00838b63e8b15782849cf279ca17be369d2a76a8",
+    "tree": "af326f60bf6731bdc345bc58c48a411ebf7b74be",
+    "parents": [
+      "51e1916007040269653c1e560a30a94ee3b26769",
+      "2a65ee6f806092f7306623921d86f12f79d5debc"
+    ],
+    "selected_names": [
+      "adaptive_pc_mpi1",
+      "adaptive_pc_mpi2",
+      "adaptive_pc_mpi4",
+      "added_mass_pressure_mpi1",
+      "added_mass_pressure_mpi2",
+      "added_mass_pressure_mpi4",
+      "advanced_fsi_pc",
+      "distributed_mg_layout_mpi1",
+      "distributed_mg_layout_mpi2",
+      "distributed_mg_layout_mpi4",
+      "domains_verification",
+      "elastic_fsi_verification",
+      "element2d_oracles",
+      "field_amg_mpi1",
+      "field_amg_mpi2",
+      "field_amg_mpi4",
+      "fluid_verification",
+      "fsi_block_efficiency",
+      "fsi_branched_rcr",
+      "fsi_coo_verification",
+      "fsi_curved_inlet",
+      "fsi_diagnostics",
+      "fsi_diagnostics_mpi",
+      "fsi_flow",
+      "fsi_inlet",
+      "fsi_level_smoother_mpi1",
+      "fsi_level_smoother_mpi2",
+      "fsi_level_smoother_mpi4",
+      "fsi_metric_stabilization",
+      "fsi_moving_plane_rcr",
+      "fsi_periodic",
+      "fsi_pressure_convergence",
+      "fsi_pressure_operators",
+      "fsi_pressure_operators_mpi2",
+      "fsi_pressure_state",
+      "fsi_reservoir_pressure",
+      "fsi_sampled_inlet",
+      "fsi_tube",
+      "fsi_tube_rcr",
+      "fsi_tube_rcr_response",
+      "fsi_tube_wall_support",
+      "ghost_overlap_mpi1",
+      "ghost_overlap_mpi2",
+      "ghost_overlap_mpi4",
+      "interface_patch_mpi1",
+      "interface_patch_mpi2",
+      "interface_patch_mpi4",
+      "lame_wall",
+      "layout_policy_verification",
+      "matrix_free_mpi1",
+      "matrix_free_mpi2",
+      "matrix_free_mpi4",
+      "monolithic_fsi_mg_mpi1",
+      "monolithic_fsi_mg_mpi2",
+      "monolithic_fsi_mg_mpi4",
+      "monolithic_fsi_physical",
+      "monolithic_fsi_solid_status_mpi2",
+      "monolithic_fsi_solid_status_mpi4",
+      "p2_space_oracles",
+      "parallel_hdf5",
+      "parallel_hdf5_mpi",
+      "pc_rcr_port_mpi1",
+      "pc_rcr_port_mpi2",
+      "pc_rcr_port_mpi4",
+      "poisson_parallel",
+      "poisson_verification",
+      "pressure_schur_mpi1",
+      "pressure_schur_mpi2",
+      "pressure_schur_mpi4",
+      "rcr_port_fsi",
+      "rigid_fsi_verification",
+      "rigid_tube_verification",
+      "runtime_mpi",
+      "scalar2d_failure",
+      "scalar2d_space",
+      "scalar2d_time",
+      "scalar_affine_capacity",
+      "scalar_affine_capacity_restart",
+      "scalar_affine_reaction",
+      "scalar_affine_reaction_restart",
+      "scalar_assembly",
+      "scalar_capacity",
+      "scalar_capacity_restart",
+      "scalar_materials_failure",
+      "scalar_materials_restart",
+      "scalar_materials_space",
+      "scalar_operator_oracles",
+      "scalar_p2_failure",
+      "scalar_p2_restart",
+      "scalar_p2_time",
+      "scalar_p2_verification",
+      "scalar_reaction",
+      "scalar_reaction_restart",
+      "scalar_space_oracles",
+      "scalar_space_oracles_mpi2",
+      "solid_verification",
+      "tri_p2_oracles",
+      "womersley_flow"
+    ],
+    "selected_count": 98,
+    "numerical_summary": {
+      "passed": 98,
+      "failed": 0,
+      "skipped": 0
+    },
+    "old_numerical_reused": 0,
+    "python_unittest_counts": [
+      34,
+      6,
+      6,
+      3,
+      3,
+      13
+    ],
+    "python_unittest_total": 65,
+    "all_98_origins": {
+      "run_id": 47759771619,
+      "commit": "00838b63e8b15782849cf279ca17be369d2a76a8"
+    },
+    "verification": "Selected name lists, successful workflow count notice, full receipt coverage and all origins were checked from the original job logs; checkout tree/parents and current run/job states were independently fetched.",
+    "artifacts": [
+      {
+        "id": 16034261056,
+        "name": "incremental-receipt",
+        "bytes": 1648,
+        "digest": "sha256:bd632cb161a7f40de89c4e600d5966e76eea2cf05693c847192b019858cd7b55",
+        "archive_downloaded": false
+      },
+      {
+        "id": 16033539045,
+        "name": "numerics-3.23.7-release-00838b63e8b15782849cf279ca17be369d2a76a8",
+        "bytes": 3659435,
+        "digest": "sha256:241482a20f745f4eb6765253a224c66bebe69d091f84843046cdd282c06b2169",
+        "archive_downloaded": false
+      },
+      {
+        "id": 16032469344,
+        "name": "incremental-plan",
+        "bytes": 2060,
+        "digest": "sha256:350f07fa70812aecd31072dd290ecd38725f42c1cbf9b041186764d51f2e4cfa",
+        "archive_downloaded": false
+      }
+    ],
+    "source_site": {
+      "run_id": 47759771596,
+      "status": "success",
+      "scope_check": "passed",
+      "full_build": "skipped by changed-file scope",
+      "draft_isolation": "not run in source workflow"
+    },
+    "original_log_fingerprints": {
+      "gen07-source-selection.log": {
+        "sha256": "b87439c067a6c6828da7941b676cd4e504e7e9a6106f9e8aeff83955c90635b8",
+        "bytes": 80241
+      },
+      "gen07-source-release.log": {
+        "sha256": "513f6285ff6f80fb716ec3e34265a47104a36d32ea5d5f3af78dcc8368230b05",
+        "bytes": 59221
+      },
+      "gen07-source-receipt.log": {
+        "sha256": "f2f4a3adeec55b8f1c2d1375b431985e2bd1f5295465bc24775d7f92c01a584b",
+        "bytes": 68369
+      }
+    },
+    "fingerprint": "9d264fbf5211b1c67ecb36e3de26076fca7e2868247870bd2564aef6be83d69b"
+  },
+  "delivery_checkpoint": {
+    "phase": "Before final documentation upload and merge",
+    "pr_url": "https://github.com/saitoasukakawaii/EONSim-new/pull/102",
+    "remaining": [
+      "Verify final-head required checks and full website/draft isolation",
+      "Squash merge with expected head SHA, then verify merged state and tree"
+    ],
+    "status_authority": "Final PR metadata and final-head workflow logs; this pre-merge archive does not claim those future outcomes."
+  },
+  "documentation_review": {
+    "static_check": {
+      "markdown_files": 7,
+      "relative_links_checked": 623,
+      "source_hashes_checked": 17,
+      "source_unchanged": true,
+      "status": "passed"
+    },
+    "independent_source_contract_review": "No blocking findings; CI state wording and input/assembly/linear-solve failure-history wording clarified before final upload."
+  }
+}

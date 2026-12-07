@@ -160,7 +160,7 @@ FEM-GEN-04 不包含连续空间容量，仿射扩展见下文 FEM-GEN-06；时�
 默认值或单 rank 结果。旧零反应配置不增加该归约。全局实际反应为零才执行原
 `1e-11` 相容性检查及 FE 体积零均值；有正反应时不投影载荷或减去解/制造解均值。
 
-未启用下述仿射容量域时，反应默认值为正或映射非空则启用 `scalar2d-reaction-v1-` /
+全部反应梯度为零且未启用下述仿射容量域时，反应默认值为正或映射非空则启用 `scalar2d-reaction-v1-` /
 `scalar-p2-reaction-v1-`，完整记录 K/c/r 默认值、映射数量及排序后的规范 tag
 与系数，包括全零覆盖、未使用默认值和本 rank 没有的区域；反应 `+0/-0` 规范
 为同一数值。默认 r=0 且映射为空时，沿用原 K/c 签名域与参数序列。
@@ -173,7 +173,8 @@ P1/Q1 的反应积分独立使用求解所得 stage 场，已有率积分仍只�
 日志中的边界通量由 FE 场梯度重建，不是施加的自然边界载荷积分；因此
 `stage_flux_balance` 与弱式源汇平衡、代数真残量应分别解释。有限网格上前者
 可以非零，而后两者仍满足各自容差。
-负反应、连续/时变反应与非线性反应不在本切片。输入和运行边界见
+GEN05 不包含连续空间反应，静态仿射扩展见 GEN07；实际支撑上的负反应、
+时变与非线性反应仍不支持。输入和运行边界见
 [反应项说明](../development/SCALAR_2D.md#静态非负反应fem-gen-05)。
 
 固定实现为 [10bccaa4](https://github.com/saitoasukakawaii/EONSim-new/commit/10bccaa49642b9d48317e61ca80bbfdf9be4d396)，
@@ -201,7 +202,7 @@ fallback 的无支撑位置求值。零梯度规范为旧正常量，所有 sign
 排序并集的存在性归约，不新增 collective，不把 MPI 放入可能抛错的本地回调。
 
 `ScalarAssemblyCell::capacities` 与原 16 个积分点一一对应，准备后只读。
-`source(cell,point,c_q)`、局部质量/历史和 P1/Q1 的 stage 容量率/MMS 诊断消费
+GEN06 的 `source(cell,point,c_q)`、局部质量/历史和 P1/Q1 的 stage 容量率/MMS 诊断消费
 同一缓存。瞬态矩阵为 `K_e+M_c,e/effective_dt+R_e`，历史载荷仅为
 `(M_c,e/effective_dt)*u_reference`；其中 `M_c,e=integral(c*N_i*N_j)`。
 常量单元保持原位置的一次除法与局部乘加次序，非恒定单元逐点相除。静态 c 不
@@ -209,10 +210,10 @@ fallback 的无支撑位置求值。零梯度规范为旧正常量，所有 sign
 端点时间、lifting 和接受/重试规则均保留。统一 K 的 MMS 使用积分点 c，原
 K 区域/MMS 禁止组合及自然通量定义不变。
 
-任一配置梯度非零，包括未使用 fallback，优先启用
+全部反应梯度为零时，任一配置容量梯度非零，包括未使用 fallback，启用
 `scalar2d-affine-capacity-v1-` / `scalar-p2-affine-capacity-v1-`。新域记录完整
 K/c/r 默认值、规范 tag 的排序映射和容量截距/梯度；当前单元取值不能替代完整
-配置身份。全部配置梯度为零时保留原域与参数次序。日志 `integral` 仍为
+配置身份。全部容量与反应梯度为零时保留更早域与参数次序。日志 `integral` 仍为
 `integral(u)`；静态容量储量为 `integral(c*u)`，全 Neumann 时满足 GEN05 的源汇关系。
 
 该缓存每本地单元增加 16 个 double，容量模型相较单值增加两个梯度分量；
@@ -243,6 +244,41 @@ CTest 与 33 项 Python 已通过；新数值 gate 首次覆盖 6 场景、12 �
 required/new numerical 均为 0，不把源码证据计作跨 PR 复用；该补充的完整网站
 构建、四项保护检查及合并结果在对应 PR 的实际记录中归档。
 这些结果没有新增性能或收敛阶结论。
+
+### FEM-GEN-07：仿射反应、积分点定解与重启身份
+
+`ScalarReaction2D` 表示物理 XY 上静态 `r0+gx*x+gy*y`；`reaction` 与
+`reaction_regions` 接受非负有限标量或严格 `{constant, gradient: [gx, gy]}`。
+区域覆盖完整定律，三个系数映射独立回退。所有系数有限，零梯度要求截距非负；
+非零梯度允许负截距，只在实际使用该定律的单元上检查非负有限。未使用默认值
+不在无支撑位置求值。与容量不同，反应为零的顶点、边及整个区域合法。
+
+原 geometry `local_stage` 同时检查每个实际几何角点和积分点的 r。
+Tri3/Q1 的非负几何形函数使仿射 r 为角点值的凸组合，角点检查覆盖整个单元；
+P2 仍使用三顶点几何。`-prepare` 只验证反应语法和系数，solve 才检查实际支撑。
+标签存在性归约保留在所有本地错误同步之后，不在可抛错回调中增加 collective。
+
+`ScalarAssemblyCell::reactions` 按原 16 点顺序缓存 r，源项回调更新为
+`source(cell,point,c_q,r_q)`。矩阵、统一 K 的 MMS 和 P1/Q1 阶段反应诊断
+共用该缓存；局部 kernel 的反应项仍只进入 `R_e=integral(r*N_i*N_j)`，
+不进入质量历史载荷。自然通量、alpha stage、端点恢复、lifting、状态提交与
+checkpoint dataset 不变，不引入 `grad(r)`、材料历史或新的 DoF。
+
+有反应配置的稳态全 Neumann 候选依据全局实际 `any(r_q>0)` 约束常数模态；
+不能用截距、配置默认值或单 rank 结果替代。全局实际全零时继续执行旧
+`1e-11` 相容性和 FE 零均值规范。仍限于现有连通域，不新增分连通分量零空间。
+
+任一配置反应梯度非零时，`scalar2d-affine-reaction-v1-` /
+`scalar-p2-affine-reaction-v1-` 优先于仿射容量域；记录完整 K、容量与反应的
+默认值和规范 tag 排序映射。容量和反应均以截距/XY 梯度三元组记录，即使
+容量恒定或默认值未被使用。所有反应梯度为零时保留原各域、参数次序和常量
+算术；signed zero 与数值等价的名称/标签写法规范一致。
+
+缓存每本地单元另占 16 个 double，反应定律比原单值多两个梯度分量；尚无
+速度或峰值内存测量。[输入与可运行 mixed 示例](../development/SCALAR_2D.md#静态仿射反应fem-gen-07)
+对应实现 [2ecfaec4](https://github.com/saitoasukakawaii/EONSim-new/commit/2ecfaec43ad14d0e794ff71c5d94362bef6244df)。
+新增独立数值、恢复/拒绝与 mixed 示例已在锁定 Release 下验证，实际范围见[验证收据](../research/data/fem-gen-07/validation.json)；远端资格与合并以 [PR #102](https://github.com/saitoasukakawaii/EONSim-new/pull/102) 为准。时变、非线性
+和更高次反应、连续 K、新拓扑、性能与多节点资格均未扩展。
 
 借鉴 libCEED/MFEM，把算子理解为：全局分布式未知量 → 本地含 ghost 场 → 单元自由度 → 积分点值/梯度 → 物理响应 → 转置累加。对同一试探/检验空间的线性问题，可以用 `A = Pᵀ Eᵀ Bᵀ D B E P` 表示这一分解（此处暂不包含非零本质边界修正）：
 

@@ -2,7 +2,11 @@
 
 ## FEM-GEN-07 · 静态仿射空间反应 · 2026-12-07
 
-状态：in_progress。从 `main@51e1916007040269653c1e560a30a94ee3b26769` 领取一个可独立验收的增量：在既有二维 P1/Q1/P2 上扩展 `reaction` / `reaction_regions` 为静态物理 XY 仿射定律。验收包括独立 FE/时间轨迹与汇项平衡、闭域非负性及单 rank 错误传播、全 Neumann 全局定解、完整 K/c/r 重启身份与旧零梯度跨版本恢复。优先推送实现，随后补齐选测/案例/文档并创建 PR；保护检查通过后按用户授权锁定 head 合并。时变/非线性反应、新拓扑和性能研究不在本增量。
+状态：review。实现、本地与远端源码验收、源码上传和 PR 创建已完成；以 [PR #102](https://github.com/saitoasukakawaii/EONSim-new/pull/102) 最终保护检查及 merged 状态确认主线交付。基线 `51e1916007040269653c1e560a30a94ee3b26769`，生产上传 `2ecfaec43ad14d0e794ff71c5d94362bef6244df`，完整源码/测试提交 `2a65ee6f806092f7306623921d86f12f79d5debc`。按用户要求先上传代码，随后验证归档，最后合并 PR。
+
+本增量交付静态仿射 `reaction` / `reaction_regions`、P1/Q1/P2 积分点反应矩阵/MMS/诊断、实际闭域非负性、全局 Neumann 定解、完整 K/c/r 重启身份与旧零梯度兼容。4 项本地 CTest、2 个直接新 gate 和 37 项 Python 通过；独立数值、单 rank 失败、18 次同版/跨版恢复及可运行混合网格示例的精确范围见[结构化证据](../research/data/fem-gen-07/validation.json)。新增依赖映射只增加检查，原 437 条映射覆盖保留。源码远端 [run 47759771619](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47759771619) 已通过 98 项本次实际执行的 Release（零失败、零跳过、零旧数值复用）与 65 项 Python；最终文档 head 仍须完成完整网站/草稿隔离及四项保护检查。
+
+[完整进度](CODEX_PROGRESS.md) · [会话记录](CODEX_SESSION_LOG.md) · [输入说明](SCALAR_2D.md#静态仿射反应fem-gen-07) · [未发布草稿](../../website/drafts/affine-reaction-and-nonnegative-cell-support.md)。本阶段完成前不领取下一功能；时变/非线性、更高次系数、新拓扑和性能研究不在本增量。
 
 ## FEM-GEN-06 · 静态仿射空间容量 · 2026-12-07
 

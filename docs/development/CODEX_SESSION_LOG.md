@@ -1,5 +1,36 @@
 # EONSim Codex Session Log
 
+## 2026-12-07 · FEM-GEN-07 仿射反应、优先上传与独立验收
+
+用户要求直接开发下一步并优先上传代码、最后 PR 合并。重新读取 GitHub main、任务队列和工作规范，确认 GEN06 及文档补充已由 #100/#101 合入 `51e1916007040269653c1e560a30a94ee3b26769`，无开放 PR；从该基线创建隔离工作树 `codex/fem-gen-07-affine-reaction`。材料/配置、独立数值、恢复/拒绝验证并行实现；两次只读交叉审查未发现阻塞问题。
+
+### 实现与决定
+
+`ScalarReaction2D` 与已有容量/扩散值类型并列，保留具体 API，不新增通用材料框架。零梯度必须非负；非零梯度允许负截距，实际反应支撑在 solve 的 geometry local_stage 检查。角点非负论证使用 Tri3/Q1 几何形函数，不误用可能为负的 P2 场基。16 个积分点的 r 缓存同时用于矩阵、MMS 和 P1/Q1 阶段诊断；反应不进入 reference 历史，也不生成 grad(r)。全 Neumann 在同步局部错误与标签存在性之后对实际正积分点反应归约。新身份优先于仿射容量，保存完整 K/c/r 默认及排序覆盖，包括未使用默认值；旧零梯度保留所有历史域。
+
+### 真实验证与归档
+
+锁定 PETSc 3.23.7、Open MPI 5.0.8、GNU 15.3.0、Release，构建 eonsim/verify_scalar_operators/verify_runtime 成功。实际 CTest 为 runtime_mpi、scalar_operator_oracles、scalar_reaction、scalar_affine_capacity_restart 四项；新 numerical/restart gate 各直接运行一次，不另计 CTest。精确有理矩阵参考 3 项、增量选测 34 项 unittest 通过。源码/命令/binary/锁/原始日志 SHA256 及各结果汇总见[validation.json](../research/data/fem-gen-07/validation.json)。
+
+新数值 gate 11 场景/24 命令：7 个瞬态场景有 28 个接受步，加 4 个稳态场景；520 对场/率最大差 3.1664448840729165e-11。显式载荷与 MMS 并用，独立五点 FE oracle 能区分单元中心取值、忽略梯度、省略反应及错误历史加权。负截距的平移域、零边界正内部、仅 rank 1 单例反应区和未使用默认被零覆盖均有实际场景。P1/P2 精确参考与畸变 Q1 的全部局部反应矩阵项由有理多项式积分另行校验。
+
+恢复 gate 的 55 项结果/97 命令包括新仿射域四次恢复、五类旧域的十次零梯度同版恢复，以及 41 条预期拒绝；跨 GEN06 两场景另执行 22 命令、四次双向恢复。后者 602 个场/率、230 个历史值、20 对 dataset 的 132 个值全零差；完整 metadata/schema 一致。未把同版归一化冒充跨版本范围。单 rank 负角点约 -0.001，但独立 Gauss4/5 最小值仍为 0.10073737580974751/0.06826483788249038，证明只检查内部积分点会漏错。失败无字段/checkpoint 发布，原接受结果及分区不变。未使用容量 fallback 的完整序列化经源码审查，本轮未另作该特定动态用例。
+
+mixed 示例复用原网格，16 Tri3+8 Quad4、25 节点、MPI2，独立输出积分 integral(r*u)=1.0000000000000033，真残量 1.9505680073109146e-12。stage_flux_balance=-0.007608626901327353 来自重构边界梯度，是独立诊断；没有将它误作弱式源汇误差。没有测试新收敛阶或性能，也没有扩展到时变、非线性反应与分连通分量零空间。
+
+### 过程中的错误与修正
+
+- 首次数值脚本启动误填不存在的 MPI 路径，在任何 MPI 求解前失败。按 CMakeCache 中实际锁定路径纠正，首次实际数值运行全部通过；启动失败记录单独保留，未计入成功命令。
+- 材料局部独立编译首次列入两个不存在的 .cpp（对应实现实际位于头文件），改用真实源码后通过；正式锁定 Release 构建首次成功。
+- Git 命令行推送因缺少 HTTPS 凭据失败，改用已授权 GitHub 连接器创建同树提交/分支。初次全文件读取超过输出预算，调整为有界分片后逐文件长度及完整 tree 核验；没有修改代码规避上传。
+- 构建完成后仅修正 reactions 字段的一条说明注释，没有改动可执行 token；原 binary 的证据对应同一实现，收据明确记录该差异。
+
+### 上传与 PR 接续
+
+先将本地 `5a42b02804d4499658c79bd94e3664daf2deb191` 的同树生产代码上传为 `2ecfaec43ad14d0e794ff71c5d94362bef6244df`（tree c3461e40003710f855d0e1e856a0949e996e575f），后将本地 `dc4196a29b6834d961e10d5ad2bbdaa365018fd5` 的同树测试/示例上传为 `2a65ee6f806092f7306623921d86f12f79d5debc`（tree af326f60bf6731bdc345bc58c48a411ebf7b74be），再创建 [PR #102](https://github.com/saitoasukakawaii/EONSim-new/pull/102)。实际源码选测 run 47759771619 的预览提交 00838b63e8b15782849cf279ca17be369d2a76a8 的 tree 与上传源码相同，父提交精确为基线和源码 head。已从原始 job 日志核实 65 项 Python 与 98/98 项 Release 全部通过，失败、跳过、旧数值复用均为零；98 个选测名称与结果/收据覆盖一致，全部 origin 指向本次 run 和预览提交。已读取三个 artifact 的 ID、大小和 digest，未声称下载 ZIP。源码网站 run 47759771596 只完成范围检查，按路径规则跳过完整构建；草稿提交后必须重新核对完整网站和隔离步骤。此文档为合并前检查点，最终 head 与合并事实跟踪 PR 元数据。
+
+按 eonsim-knowledge-capture Skill 形成[未发布草稿](../../website/drafts/affine-reaction-and-nonnegative-cell-support.md)，知识索引同步。选测文件仅增加依赖与新 gate，148 项 catalog/inventory 一致、437 条历史映射覆盖未减少；没有改变 workflow、保护、容差或跳过 CI。该 PR 最终 head 满足四项必需检查后，按用户已明确授权锁定 SHA 合并；合并事实由 GitHub 元数据确认。
+
 ## 2026-12-07 · FEM-GEN-06 工作区恢复、优先上传与 PR 接续
 
 用户已明确允许将本次改动公开上传至 `saitoasukakawaii/EONSim-new`，并要求重新接续 FEM-GEN-06、优先上传代码、最后完成 PR 合并。此前两次自动审批拒绝的原始记录保留在下节和验证归档的 `delivery_history`；该公开授权阻塞现已解除。
