@@ -18,8 +18,7 @@
 namespace eonsim {
 namespace {
 double value(const ScalarFunction& f,const Point& x,double t) {
-    const auto& c=f.polynomial;
-    const double v=(c[0]+c[1]*x[0]+c[2]*x[1]+c[3]*x[0]*x[0]+c[4]*x[0]*x[1]+c[5]*x[1]*x[1])*std::exp(f.rate*t);
+    const double v=f.evaluate(x[0],x[1],t);
     if(!std::isfinite(v))throw std::runtime_error("Non-finite scalar function");
     return v;
 }
@@ -81,22 +80,28 @@ void solve_scalar2d(MPI_Comm comm,const MeshPartition& mesh,const Config& config
     });
     const bool bdf=config.time_integration.scheme==TimeScheme::bdf2,alpha=config.time_integration.scheme==TimeScheme::generalized_alpha;
     bool ready=false;TimeHistory history(accepted.size());TimeStepper clock(c.dt,c.steps,config.time_control);
+    const bool cubic_data=c.has_cubic_data();
+    const bool complete_boundary_signature=cubic_data||plan.affine_robin;
     std::vector<double> signature_values{double(c.transient),c.diffusivity.constant()[0],c.capacity.constant(),c.dt,double(config.time_integration.scheme),config.time_integration.rho_infinity,c.manufactured_rate};
-    auto append_function=[&](const ScalarFunction& f) { signature_values.insert(signature_values.end(),f.polynomial.begin(),f.polynomial.end());signature_values.push_back(f.rate); };
+    auto append_function=[&](const ScalarFunction& f) {
+        signature_values.insert(signature_values.end(),f.polynomial.begin(),f.polynomial.end());
+        if(cubic_data)signature_values.insert(signature_values.end(),f.cubic.begin(),f.cubic.end());
+        signature_values.push_back(f.rate);
+    };
     append_function(c.source);append_function(c.initial);
-    if(plan.affine_robin)signature_values.push_back(boundaries.size());
+    if(complete_boundary_signature)signature_values.push_back(boundaries.size());
     for(const auto& p:boundaries) {
         const auto& coefficient=p.second.robin_coefficient;
         signature_values.insert(signature_values.end(),{double(p.first),double(p.second.type),coefficient.constant()});
-        if(plan.affine_robin)signature_values.insert(signature_values.end(),coefficient.gradient().begin(),coefficient.gradient().end());
+        if(complete_boundary_signature)signature_values.insert(signature_values.end(),coefficient.gradient().begin(),coefficient.gradient().end());
         append_function(p.second.value);
     }
     // Scalar k and tensor kI retain the historical P1/Q1 signature, including
     // scalar region overrides. A tensor domain records every symmetric entry.
     const bool regional_capacity=!materials.capacity_regions.empty();
     const bool reaction_signature=materials.affine_reaction||c.reaction.constant()>0||!materials.reaction_regions.empty();
-    if(plan.affine_robin||materials.affine_diffusion) {
-        // Either new domain records complete K/c/r laws, including unused
+    if(cubic_data||plan.affine_robin||materials.affine_diffusion) {
+        // Each complete domain records all K/c/r laws, including unused
         // defaults. A boundary trace's samples cannot replace its XY identity.
         scalar_detail::append_scalar_affine_diffusion_signature(signature_values,c.diffusivity,materials);
         scalar_detail::append_scalar_affine_capacity_signature(signature_values,c.capacity,materials);
@@ -113,12 +118,13 @@ void solve_scalar2d(MPI_Comm comm,const MeshPartition& mesh,const Config& config
     }
     signature_values.push_back(config.time_control.events.size());signature_values.insert(signature_values.end(),config.time_control.events.begin(),config.time_control.events.end());
     signature_values.push_back(config.time_control.step_sizes.size());signature_values.insert(signature_values.end(),config.time_control.step_sizes.begin(),config.time_control.step_sizes.end());
-    const std::string signature_domain=plan.affine_robin?"scalar2d-affine-robin-v1-":
+    const std::string signature_domain=cubic_data?"scalar2d-cubic-data-v1-":
+        (plan.affine_robin?"scalar2d-affine-robin-v1-":
         (materials.affine_diffusion?"scalar2d-affine-diffusion-v1-":
         (materials.affine_reaction?"scalar2d-affine-reaction-v1-":
         (materials.affine_capacity?"scalar2d-affine-capacity-v1-":
         (reaction_signature?"scalar2d-reaction-v1-":
-        (regional_capacity?"scalar2d-capacity-v1-":(materials.isotropic?"scalar2d-":"scalar2d-material-v2-"))))));
+        (regional_capacity?"scalar2d-capacity-v1-":(materials.isotropic?"scalar2d-":"scalar2d-material-v2-")))))));
     const auto signature=state_signature(mesh,signature_domain+c.manufactured,signature_values);
     if(!config.restart.empty()) {
         std::map<std::string,std::size_t> sizes{{"scalar",accepted.size()}};

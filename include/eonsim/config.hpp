@@ -6,6 +6,7 @@
 #include "eonsim/hyperelastic.hpp"
 #include "eonsim/scalar_material.hpp"
 #include <array>
+#include <cmath>
 #include <cstdint>
 #include <optional>
 #include <map>
@@ -163,8 +164,26 @@ struct TimeControl {
 enum class TimeScheme { backward_euler, bdf2, generalized_alpha };
 struct TimeIntegration { TimeScheme scheme=TimeScheme::backward_euler; double rho_infinity=.5; };
 
-/// (c0+c1*x+c2*y+c3*x*x+c4*x*y+c5*y*y)*exp(rate*t).
-struct ScalarFunction { std::array<double,6> polynomial{}; double rate=0; };
+/// Physical-XY polynomial times exp(rate*t). The original six coefficients are
+/// ordered [1,x,y,x^2,xy,y^2]; cubic adds [x^3,x^2*y,x*y^2,y^3].
+struct ScalarFunction {
+    std::array<double,6> polynomial{};
+    double rate=0;
+    std::array<double,4> cubic{};
+
+    bool has_cubic() const {
+        return cubic[0]!=0||cubic[1]!=0||cubic[2]!=0||cubic[3]!=0;
+    }
+    /// Preserve the historical six-term arithmetic when cubic is all zero.
+    /// Callers validate the result in their existing synchronized input stage.
+    double evaluate(double x,double y,double time) const {
+        const auto& c=polynomial;
+        double spatial=c[0]+c[1]*x+c[2]*y+c[3]*x*x+c[4]*x*y+c[5]*y*y;
+        if(has_cubic())
+            spatial+=cubic[0]*x*x*x+cubic[1]*x*x*y+cubic[2]*x*y*y+cubic[3]*y*y*y;
+        return spatial*std::exp(rate*time);
+    }
+};
 struct ScalarBoundary {
     enum class Type { dirichlet,neumann,robin };
     std::string region; ///< Numeric physical tag or unique physical name, dimension 1.
@@ -187,6 +206,13 @@ struct Scalar2DConfig {
     std::map<std::string,ScalarDiffusionLaw2D> regions; ///< Static XY diffusivity laws by dimension-2 name/tag.
     std::map<std::string,ScalarCapacity2D> capacity_regions; ///< Static XY capacity laws; unspecified tags use capacity.
     std::map<std::string,ScalarReaction2D> reaction_regions; ///< Static XY reaction laws; unspecified tags use reaction.
+
+    /// Configuration identity, including initial data unused by a steady solve.
+    bool has_cubic_data() const {
+        if(source.has_cubic()||initial.has_cubic())return true;
+        for(const auto& boundary:boundaries)if(boundary.value.has_cubic())return true;
+        return false;
+    }
 };
 
 struct Config {
