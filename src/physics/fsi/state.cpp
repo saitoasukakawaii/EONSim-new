@@ -7,7 +7,7 @@ FsiAcceptedState::FsiAcceptedState(const MeshPartition& mesh,const ReducedLayout
     : accepted(reduced.algebra.local_to_global.size(),0),physical(mesh.nodes.size()*reduced.components,0),
       solid_d(mesh.nodes.size()*Tet4Vector::components,0),
       fluid_rate(alpha?solid_d.size():0,0),mesh_velocity(fluid_rate),mesh_acceleration(fluid_rate),
-      solid_acceleration(alpha&&Elastic?solid_d.size():0,0),
+      solid_acceleration(alpha&&Elastic?solid_d.size():0,0),alpha_ready(f.svfsi_time_integration),
       physical_history(bdf2?physical.size():0),displacement_history(bdf2?solid_d.size():0),body_history(bdf2?2:0) {
     const auto& outlets=f.domains.rcr_outlets;
     for(std::size_t i=0;i<outlets.size();++i) {
@@ -39,6 +39,7 @@ std::uint64_t fsi_state_signature(const MeshPartition& mesh,const Config& config
     }
     if(bdf2) signature_values.insert(signature_values.end(),{20501.,2.});
     if(alpha) signature_values.insert(signature_values.end(),{20501.,3.,config.time_integration.rho_infinity});
+    if(f.svfsi_time_integration) signature_values.push_back(20520.);
     if(f.stabilization_tau) signature_values.insert(signature_values.end(),{20503.,*f.stabilization_tau});
     if(f.stabilization_time_scale) signature_values.insert(signature_values.end(),{20512.,*f.stabilization_time_scale});
     if(f.regular_tet_stabilization) signature_values.insert(signature_values.end(),{20514.,1.});

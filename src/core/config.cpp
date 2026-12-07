@@ -483,7 +483,7 @@ Config read_config(const std::filesystem::path& path)
     }
     if(config.fsi_problem) {
         const auto f=root["fsi"];
-        keys(f,{"dt","steps","mass","damping","stiffness","pressure","density","viscosity","body","young","poisson","solid_density","thickness","material","domains","mesh_elasticity_poisson","backflow_stabilization","stabilization_tau","stabilization_time_scale","stabilization_model","grad_div_viscosity","pressure_time","output_interval","pressure_face_history","checkpoint_interval","inlet"},"fsi");
+        keys(f,{"dt","steps","mass","damping","stiffness","pressure","density","viscosity","body","young","poisson","solid_density","thickness","material","domains","mesh_elasticity_poisson","backflow_stabilization","stabilization_tau","stabilization_time_scale","stabilization_model","grad_div_viscosity","pressure_time","output_interval","pressure_face_history","checkpoint_interval","inlet","svfsi_time_integration"},"fsi");
         if(f["stabilization_tau"]) {
             config.fsi.stabilization_tau=f["stabilization_tau"].as<double>();
             if(!(*config.fsi.stabilization_tau>0)||!std::isfinite(*config.fsi.stabilization_tau))
@@ -660,6 +660,11 @@ Config read_config(const std::filesystem::path& path)
             v.inlet=inlet;
         }
         if(v.solid_law!=SolidLaw::linear && !v.elastic) throw std::runtime_error("Neo-Hookean FSI requires an elastic body");
+        if(f["svfsi_time_integration"]) {
+            v.svfsi_time_integration=f["svfsi_time_integration"].as<bool>();
+            if(v.svfsi_time_integration&&(!v.elastic||config.time_integration.scheme!=TimeScheme::generalized_alpha))
+                throw std::runtime_error("fsi.svfsi_time_integration requires elastic FSI with generalized_alpha");
+        }
         if(f["young"]) v.young=f["young"].as<double>();
         if(f["poisson"]) v.poisson=f["poisson"].as<double>();
         if(f["solid_density"]) v.solid_density=f["solid_density"].as<double>();
