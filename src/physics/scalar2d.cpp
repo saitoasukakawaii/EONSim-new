@@ -47,6 +47,12 @@ double diffusion_divergence(const ScalarDiffusion2D& material,const Exact& e) {
     if(material.is_isotropic())return material.xx()*e.laplace;
     return material.xx()*e.hessian[0]+2*material.xy()*e.hessian[1]+material.yy()*e.hessian[2];
 }
+double manufactured_source(const Scalar2DConfig& c,const Exact& e,const ScalarDiffusion2D& material,
+                           double capacity,double reaction) {
+    double source=(c.transient?capacity*c.manufactured_rate*e.u:0)-diffusion_divergence(material,e);
+    if(reaction!=0)source+=reaction*e.u;
+    return source;
+}
 double boundary_value(const Scalar2DConfig& c,const ScalarBoundary& b,const Point& x,
                       const std::array<double,2>& normal,const ScalarDiffusion2D& material,double t) {
     if(c.manufactured.empty())return value(b.value,x,t);
@@ -77,15 +83,17 @@ void solve_scalar2d(MPI_Comm comm,const MeshPartition& mesh,const Config& config
     // Scalar k and tensor kI retain the historical P1/Q1 signature, including
     // scalar region overrides. A tensor domain records every symmetric entry.
     const bool regional_capacity=!materials.capacity_regions.empty();
-    if(regional_capacity) {
+    const bool reaction_signature=c.reaction>0||!materials.reaction_regions.empty();
+    if(regional_capacity||reaction_signature) {
         scalar_detail::append_scalar_material_signature(signature_values,c.diffusivity,materials);
         scalar_detail::append_scalar_capacity_signature(signature_values,c.capacity,materials);
     } else if(materials.isotropic)for(const auto& p:materials.regions)signature_values.insert(signature_values.end(),{double(p.first),p.second.xx()});
     else scalar_detail::append_scalar_material_signature(signature_values,c.diffusivity,materials);
+    if(reaction_signature)scalar_detail::append_scalar_reaction_signature(signature_values,c.reaction,materials);
     signature_values.push_back(config.time_control.events.size());signature_values.insert(signature_values.end(),config.time_control.events.begin(),config.time_control.events.end());
     signature_values.push_back(config.time_control.step_sizes.size());signature_values.insert(signature_values.end(),config.time_control.step_sizes.begin(),config.time_control.step_sizes.end());
-    const std::string signature_domain=regional_capacity?"scalar2d-capacity-v1-":
-        (materials.isotropic?"scalar2d-":"scalar2d-material-v2-");
+    const std::string signature_domain=reaction_signature?"scalar2d-reaction-v1-":
+        (regional_capacity?"scalar2d-capacity-v1-":(materials.isotropic?"scalar2d-":"scalar2d-material-v2-"));
     const auto signature=state_signature(mesh,signature_domain+c.manufactured,signature_values);
     if(!config.restart.empty()) {
         std::map<std::string,std::size_t> sizes{{"scalar",accepted.size()}};
@@ -115,7 +123,7 @@ void solve_scalar2d(MPI_Comm comm,const MeshPartition& mesh,const Config& config
                 [&](std::size_t ci,const ScalarVolumePoint& point) {
                     const auto e=exact(c,point.position,c.transient?t:0);
                     return c.manufactured.empty()?value(c.source,point.position,c.transient?t:0):
-                        ((c.transient?materials.cell_capacities[ci]*c.manufactured_rate*e.u:0)-diffusion_divergence(materials.cells[ci],e));
+                        manufactured_source(c,e,materials.cells[ci],materials.cell_capacities[ci],materials.cell_reactions[ci]);
                 },
                 [&](std::size_t ei,const ScalarBoundaryPoint& point) {
                     const auto& data=plan.traces[ei];
@@ -153,15 +161,18 @@ void solve_scalar2d(MPI_Comm comm,const MeshPartition& mesh,const Config& config
             MPI_Allreduce(norms,all_norms,2,MPI_DOUBLE,MPI_SUM,comm);
             // Independently integrate the FE boundary gradient, rather than
             // calling the assembled residual sum a flux-conservation oracle.
-            double balance[3]{},all_balance[3]{};
+            double balance[4]{},all_balance[4]{};
             for(std::size_t ci=0;ci<geometry.size();++ci)for(const auto& p:geometry[ci].quadrature.points) {
                 const auto e=exact(c,p.position,c.transient?t:0);
-                balance[1]+=p.weight*(c.manufactured.empty()?value(c.source,p.position,c.transient?t:0):((c.transient?materials.cell_capacities[ci]*c.manufactured_rate*e.u:0)-diffusion_divergence(materials.cells[ci],e)));
+                balance[1]+=p.weight*(c.manufactured.empty()?value(c.source,p.position,c.transient?t:0):
+                    manufactured_source(c,e,materials.cells[ci],materials.cell_capacities[ci],materials.cell_reactions[ci]));
                 const auto dofs=space.cell_dofs(ci);
                 if(c.transient)for(std::size_t i=0;i<dofs.size();++i) {
                     const auto node=dofs[i];
                     balance[0]+=p.weight*materials.cell_capacities[ci]*p.value[i]*(solved.values[node]-reference[node])/q;
                 }
+                if(materials.cell_reactions[ci]!=0)for(std::size_t i=0;i<dofs.size();++i)
+                    balance[3]+=p.weight*materials.cell_reactions[ci]*p.value[i]*solved.values[dofs[i]];
             }
             for(std::size_t ei=0;ei<mesh.edges.size();++ei) {
                 const auto& edge=mesh.edges[ei];const auto& trace=plan.traces[ei];
@@ -184,7 +195,7 @@ void solve_scalar2d(MPI_Comm comm,const MeshPartition& mesh,const Config& config
                     }
                 }
             }
-            MPI_Allreduce(balance,all_balance,3,MPI_DOUBLE,MPI_SUM,comm);
+            MPI_Allreduce(balance,all_balance,reaction_signature?4:3,MPI_DOUBLE,MPI_SUM,comm);
             if(c.transient) {if(bdf)history.commit(accepted,h);accepted=std::move(next);rate=std::move(next_rate);ready=true;clock.accept();if(clock.at_event()){history.previous_dt=0;ready=false;}}
             else {accepted=std::move(next);steady_done=true;}
             if(!config.checkpoint.empty()) {
@@ -209,8 +220,13 @@ void solve_scalar2d(MPI_Comm comm,const MeshPartition& mesh,const Config& config
             if(mesh.rank==0) {
                 std::cout << std::setprecision(17) << "scalar_step=" << clock.step << " time=" << end << " accepted_dt=" << (c.transient?h:0) << " evaluation_time=" << (c.transient?t:0) << " time_order=" << (stage?2:derivative.order)
                           << " area=" << global[0] << " integral=" << (nullspace?0:global[1]) << " true_residual=" << solved.true_residual
-                          << " stage_rate_integral=" << all_balance[0] << " stage_source_integral=" << all_balance[1] << " stage_boundary_flux=" << all_balance[2]
-                          << " stage_flux_balance=" << all_balance[0]-all_balance[1]-all_balance[2];
+                          << " stage_rate_integral=" << all_balance[0] << " stage_source_integral=" << all_balance[1] << " stage_boundary_flux=" << all_balance[2];
+                double flux_balance=all_balance[0]-all_balance[1]-all_balance[2];
+                if(reaction_signature) {
+                    std::cout << " stage_reaction_integral=" << all_balance[3];
+                    flux_balance+=all_balance[3];
+                }
+                std::cout << " stage_flux_balance=" << flux_balance;
                 if(!c.manufactured.empty())std::cout << " l2_error=" << std::sqrt(all_norms[0]) << " h1_error=" << std::sqrt(all_norms[1]);
                 std::cout << '\n';
             }

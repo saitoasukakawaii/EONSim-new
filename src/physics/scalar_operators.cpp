@@ -22,7 +22,8 @@ double diffusion_product(const ScalarDiffusion2D& diffusivity,const std::array<d
 
 template<int Dofs,class Diffusivity>
 void volume(ScalarLocalSystem& system,const ScalarVolumePoint& point,
-            const Diffusivity& diffusivity,double mass_coefficient,double source,const double* reference) {
+            const Diffusivity& diffusivity,double mass_coefficient,double source,const double* reference,
+            double reaction_coefficient) {
     if(reference&&mass_coefficient!=0)for(int j=0;j<Dofs;++j) {
         source+=mass_coefficient*point.value[j]*reference[j];
     }
@@ -36,6 +37,9 @@ void volume(ScalarLocalSystem& system,const ScalarVolumePoint& point,
                 if constexpr(Dofs==6)mass=mass_coefficient*point.value[i]*point.value[j];
                 else mass=mass_coefficient*(point.value[i]*point.value[j]);
             }
+            // Keep zero-reaction arithmetic identical to the historical path.
+            // The independent sink has no reference-field contribution.
+            if(reaction_coefficient!=0)mass+=reaction_coefficient*point.value[i]*point.value[j];
             const double entry=point.weight*(diffusion_product(diffusivity,point.gradient[i],point.gradient[j])+mass);
             system.matrix[Dofs*i+j]+=entry;
             if(i!=j)system.matrix[Dofs*j+i]+=entry;
@@ -64,33 +68,35 @@ ScalarLocalSystem::ScalarLocalSystem(int count):dofs(count) {
 
 void add_scalar_volume_point(ScalarLocalSystem& system,const ScalarVolumePoint& point,
                              double diffusivity,double mass_coefficient,double source,
-                             const double* reference) {
+                             const double* reference,double reaction_coefficient) {
     finite(diffusivity,"Non-finite scalar diffusivity");
     finite(mass_coefficient,"Non-finite scalar mass coefficient");
+    finite(reaction_coefficient,"Non-finite scalar reaction coefficient");
     finite(source,"Non-finite scalar source");
     finite(point.weight,"Non-finite scalar operator weight");
     switch(system.dofs) {
-    case 3:volume<3>(system,point,diffusivity,mass_coefficient,source,reference);break;
-    case 4:volume<4>(system,point,diffusivity,mass_coefficient,source,reference);break;
-    case 6:volume<6>(system,point,diffusivity,mass_coefficient,source,reference);break;
+    case 3:volume<3>(system,point,diffusivity,mass_coefficient,source,reference,reaction_coefficient);break;
+    case 4:volume<4>(system,point,diffusivity,mass_coefficient,source,reference,reaction_coefficient);break;
+    case 6:volume<6>(system,point,diffusivity,mass_coefficient,source,reference,reaction_coefficient);break;
     default:throw std::runtime_error("Unsupported scalar volume system size");
     }
 }
 
 void add_scalar_volume_point(ScalarLocalSystem& system,const ScalarVolumePoint& point,
                              const ScalarDiffusion2D& diffusivity,double mass_coefficient,
-                             double source,const double* reference) {
+                             double source,const double* reference,double reaction_coefficient) {
     if(diffusivity.is_isotropic()) {
-        add_scalar_volume_point(system,point,diffusivity.xx(),mass_coefficient,source,reference);
+        add_scalar_volume_point(system,point,diffusivity.xx(),mass_coefficient,source,reference,reaction_coefficient);
         return;
     }
     finite(mass_coefficient,"Non-finite scalar mass coefficient");
+    finite(reaction_coefficient,"Non-finite scalar reaction coefficient");
     finite(source,"Non-finite scalar source");
     finite(point.weight,"Non-finite scalar operator weight");
     switch(system.dofs) {
-    case 3:volume<3>(system,point,diffusivity,mass_coefficient,source,reference);break;
-    case 4:volume<4>(system,point,diffusivity,mass_coefficient,source,reference);break;
-    case 6:volume<6>(system,point,diffusivity,mass_coefficient,source,reference);break;
+    case 3:volume<3>(system,point,diffusivity,mass_coefficient,source,reference,reaction_coefficient);break;
+    case 4:volume<4>(system,point,diffusivity,mass_coefficient,source,reference,reaction_coefficient);break;
+    case 6:volume<6>(system,point,diffusivity,mass_coefficient,source,reference,reaction_coefficient);break;
     default:throw std::runtime_error("Unsupported scalar volume system size");
     }
 }

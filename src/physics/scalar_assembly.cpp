@@ -68,6 +68,15 @@ ScalarAssemblyPlan prepare_scalar_assembly(MPI_Comm comm,const ScalarSpace2D& sp
         if(!all)throw std::runtime_error(space.quadratic()?"P2 boundary absent from mesh":"Scalar boundary tag absent from mesh");
     }
     verify_scalar_material_regions(comm,mesh,plan.materials);
+    if(plan.nullspace&&(config.reaction>0||!config.reaction_regions.empty())) {
+        // A positive fallback can be overridden by zero on every actual cell.
+        // Conversely a reacting region may exist on only one rank. Decide from
+        // the distributed physical coefficients, never the local configuration.
+        int local=std::any_of(plan.materials.cell_reactions.begin(),plan.materials.cell_reactions.end(),
+                              [](double reaction){return reaction>0;}),global=0;
+        MPI_Allreduce(&local,&global,1,MPI_INT,MPI_MAX,comm);
+        plan.nullspace=global==0;
+    }
     // Validate local exterior geometry everywhere before consulting owned-node
     // tags: an endpoint may be owned by a rank without that exterior edge.
     local_stage(comm,space.quadratic()?"P2 constraints":"Scalar constraints",[&] {
