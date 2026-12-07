@@ -81,14 +81,22 @@ void solve_scalar2d(MPI_Comm comm,const MeshPartition& mesh,const Config& config
     const bool bdf=config.time_integration.scheme==TimeScheme::bdf2,alpha=config.time_integration.scheme==TimeScheme::generalized_alpha;
     bool ready=false;TimeHistory history(accepted.size());TimeStepper clock(c.dt,c.steps,config.time_control);
     const bool cubic_data=c.has_cubic_data();
-    const bool complete_boundary_signature=cubic_data||plan.affine_robin;
+    const bool regional_source=!materials.source_regions.empty();
+    const bool complete_function_signature=regional_source||cubic_data;
+    const bool complete_boundary_signature=complete_function_signature||plan.affine_robin;
     std::vector<double> signature_values{double(c.transient),c.diffusivity.constant()[0],c.capacity.constant(),c.dt,double(config.time_integration.scheme),config.time_integration.rho_infinity,c.manufactured_rate};
     auto append_function=[&](const ScalarFunction& f) {
         signature_values.insert(signature_values.end(),f.polynomial.begin(),f.polynomial.end());
-        if(cubic_data)signature_values.insert(signature_values.end(),f.cubic.begin(),f.cubic.end());
+        if(complete_function_signature)signature_values.insert(signature_values.end(),f.cubic.begin(),f.cubic.end());
         signature_values.push_back(f.rate);
     };
     append_function(c.source);append_function(c.initial);
+    if(regional_source) {
+        signature_values.push_back(materials.source_regions.size());
+        for(const auto& entry:materials.source_regions) {
+            signature_values.push_back(entry.first);append_function(entry.second);
+        }
+    }
     if(complete_boundary_signature)signature_values.push_back(boundaries.size());
     for(const auto& p:boundaries) {
         const auto& coefficient=p.second.robin_coefficient;
@@ -100,7 +108,7 @@ void solve_scalar2d(MPI_Comm comm,const MeshPartition& mesh,const Config& config
     // scalar region overrides. A tensor domain records every symmetric entry.
     const bool regional_capacity=!materials.capacity_regions.empty();
     const bool reaction_signature=materials.affine_reaction||c.reaction.constant()>0||!materials.reaction_regions.empty();
-    if(cubic_data||plan.affine_robin||materials.affine_diffusion) {
+    if(complete_function_signature||plan.affine_robin||materials.affine_diffusion) {
         // Each complete domain records all K/c/r laws, including unused
         // defaults. A boundary trace's samples cannot replace its XY identity.
         scalar_detail::append_scalar_affine_diffusion_signature(signature_values,c.diffusivity,materials);
@@ -118,13 +126,14 @@ void solve_scalar2d(MPI_Comm comm,const MeshPartition& mesh,const Config& config
     }
     signature_values.push_back(config.time_control.events.size());signature_values.insert(signature_values.end(),config.time_control.events.begin(),config.time_control.events.end());
     signature_values.push_back(config.time_control.step_sizes.size());signature_values.insert(signature_values.end(),config.time_control.step_sizes.begin(),config.time_control.step_sizes.end());
-    const std::string signature_domain=cubic_data?"scalar2d-cubic-data-v1-":
+    const std::string signature_domain=regional_source?"scalar2d-source-regions-v1-":
+        (cubic_data?"scalar2d-cubic-data-v1-":
         (plan.affine_robin?"scalar2d-affine-robin-v1-":
         (materials.affine_diffusion?"scalar2d-affine-diffusion-v1-":
         (materials.affine_reaction?"scalar2d-affine-reaction-v1-":
         (materials.affine_capacity?"scalar2d-affine-capacity-v1-":
         (reaction_signature?"scalar2d-reaction-v1-":
-        (regional_capacity?"scalar2d-capacity-v1-":(materials.isotropic?"scalar2d-":"scalar2d-material-v2-")))))));
+        (regional_capacity?"scalar2d-capacity-v1-":(materials.isotropic?"scalar2d-":"scalar2d-material-v2-"))))))));
     const auto signature=state_signature(mesh,signature_domain+c.manufactured,signature_values);
     if(!config.restart.empty()) {
         std::map<std::string,std::size_t> sizes{{"scalar",accepted.size()}};
@@ -153,7 +162,7 @@ void solve_scalar2d(MPI_Comm comm,const MeshPartition& mesh,const Config& config
                 q,c.transient?&reference:nullptr,accepted,stage,af,
                 [&](std::size_t ci,const ScalarVolumePoint& point,const ScalarDiffusion2D& material,double capacity,double reaction) {
                     const auto e=exact(c,point.position,c.transient?t:0);
-                    return c.manufactured.empty()?value(c.source,point.position,c.transient?t:0):
+                    return c.manufactured.empty()?value(materials.cell_sources.empty()?c.source:materials.cell_sources[ci],point.position,c.transient?t:0):
                         manufactured_source(c,e,material,geometry[ci].diffusion_divergence,capacity,reaction);
                 },
                 [&](std::size_t ei,const ScalarBoundaryPoint& point,const ScalarDiffusion2D& material,double robin) {
@@ -197,7 +206,7 @@ void solve_scalar2d(MPI_Comm comm,const MeshPartition& mesh,const Config& config
                 const auto& p=geometry[ci].quadrature.points[qi];const double capacity=geometry[ci].capacities[qi];
                 const double reaction=geometry[ci].reactions[qi];
                 const auto e=exact(c,p.position,c.transient?t:0);
-                balance[1]+=p.weight*(c.manufactured.empty()?value(c.source,p.position,c.transient?t:0):
+                balance[1]+=p.weight*(c.manufactured.empty()?value(materials.cell_sources.empty()?c.source:materials.cell_sources[ci],p.position,c.transient?t:0):
                     manufactured_source(c,e,geometry[ci].diffusivities[qi],geometry[ci].diffusion_divergence,capacity,reaction));
                 const auto dofs=space.cell_dofs(ci);
                 if(c.transient)for(std::size_t i=0;i<dofs.size();++i) {

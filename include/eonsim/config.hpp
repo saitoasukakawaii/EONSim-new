@@ -206,10 +206,12 @@ struct Scalar2DConfig {
     std::map<std::string,ScalarDiffusionLaw2D> regions; ///< Static XY diffusivity laws by dimension-2 name/tag.
     std::map<std::string,ScalarCapacity2D> capacity_regions; ///< Static XY capacity laws; unspecified tags use capacity.
     std::map<std::string,ScalarReaction2D> reaction_regions; ///< Static XY reaction laws; unspecified tags use reaction.
+    std::map<std::string,ScalarFunction> source_regions; ///< Independent dimension-2 source overrides; unspecified tags use source.
 
     /// Configuration identity, including initial data unused by a steady solve.
     bool has_cubic_data() const {
         if(source.has_cubic()||initial.has_cubic())return true;
+        for(const auto& region:source_regions)if(region.second.has_cubic())return true;
         for(const auto& boundary:boundaries)if(boundary.value.has_cubic())return true;
         return false;
     }

@@ -1,0 +1,24 @@
+# Copy this file and layered_capacity.msh into a writable run directory.
+# Unit square: left K=1, f=2; right K=2, f=6, with interface x=1/2.
+# Continuous solution: uL=7*x/6-x^2, uR=19*x/12-3*x^2/2-1/12.
+# Its integral is 7/32; interface u=1/3 and K*du/dx=1/6.
+# This mixed Tri3/Quad4 degree-1 mesh gives a discrete FE approximation.
+mesh: layered_capacity.msh
+output: regional_source.vtu
+scalar2d:
+  mode: poisson
+  degree: 1
+  diffusivity: 2
+  regions:
+    domain: 1
+  source: 2
+  source_regions:
+    right_material: 6
+  boundaries:
+    - {region: left, type: dirichlet, value: 0}
+    - {region: right, type: dirichlet, value: 0}
+    - {region: bottom, type: neumann, value: 0}
+    - {region: top, type: neumann, value: 0}
+solver:
+  relative_tolerance: 1.0e-11
+  absolute_tolerance: 1.0e-12
