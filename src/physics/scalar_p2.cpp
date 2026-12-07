@@ -7,7 +7,7 @@
 #include "eonsim/time_integration.hpp"
 #include "eonsim/time_step.hpp"
 #include "eonsim/checkpoint.hpp"
-#include "scalar_material_plan.hpp"
+#include "scalar_assembly.hpp"
 #include <fstream>
 #include <cmath>
 #include <iomanip>
@@ -44,25 +44,6 @@ double evaluate(const ScalarFunction& f,const Point& x,double time) {
     if(!std::isfinite(v))throw std::runtime_error("Non-finite P2 input function");
     return v;
 }
-int boundary_tag(const MeshPartition& mesh,const std::string& name) {
-    if(!name.empty()&&name.find_first_not_of("0123456789")==std::string::npos){auto n=std::stoll(name);if(n>0&&n<=std::numeric_limits<int>::max())return static_cast<int>(n);}
-    int found=0;for(const auto& p:mesh.physical_names)if(p.first.first==1&&p.second==name){if(found)throw std::runtime_error("Ambiguous P2 boundary");found=p.first.second;}
-    if(!found)throw std::runtime_error("Unknown P2 boundary");
-    return found;
-}
-// Only local work belongs in this stage. All ranks reach the same reduction
-// before any following collective, including after a local read/write failure.
-template<class Work> void local_stage(MPI_Comm comm,const char* phase,const Work& work) {
-    int rank;MPI_Comm_rank(comm,&rank);
-    std::string error;
-    try {work();}catch(const std::exception& e){error=e.what();}
-    int failed=error.empty()?std::numeric_limits<int>::max():rank,first;
-    MPI_Allreduce(&failed,&first,1,MPI_INT,MPI_MIN,comm);
-    if(first==std::numeric_limits<int>::max())return;
-    int length=static_cast<int>(error.size());MPI_Bcast(&length,1,MPI_INT,first,comm);
-    error.resize(length);MPI_Bcast(error.data(),length,MPI_CHAR,first,comm);
-    throw std::runtime_error(std::string("P2 ")+phase+" failed on rank "+std::to_string(first)+": "+error);
-}
 std::string xml(const std::string& text) {
     std::string result;
     for(char c:text)switch(c){case '&':result+="&amp;";break;case '<':result+="&lt;";break;
@@ -87,7 +68,7 @@ std::uint64_t space_signature(std::uint64_t hash,const ScalarP2Space& s) {
 }
 void write_p2(MPI_Comm comm,const MeshPartition& mesh,const ScalarP2Space& s,const Config& config,const std::vector<double>& u,const std::vector<double>* rate=nullptr) {
     const std::array<std::string,4> names{"u","entity_first","entity_second","owner"};
-    local_stage(comm,"piece write",[&] {
+    scalar_detail::local_stage(comm,"P2 piece write",[&] {
     auto path=config.output;if(mesh.ranks>1)path=path.parent_path()/(path.stem().string()+"_rank"+std::to_string(mesh.rank)+".vtu");
     const auto temporary=path.string()+".tmp";
     std::ofstream out;out.exceptions(std::ios::badbit|std::ios::failbit);out.open(temporary);out<<std::setprecision(17);
@@ -103,7 +84,7 @@ void write_p2(MPI_Comm comm,const MeshPartition& mesh,const ScalarP2Space& s,con
         out<<"</DataArray>\n";}
     out<<"</PointData></Piece></UnstructuredGrid></VTKFile>\n";out.close();std::filesystem::rename(temporary,path);
     });
-    local_stage(comm,"index publication",[&] {
+    scalar_detail::local_stage(comm,"P2 index publication",[&] {
     if(mesh.rank==0&&mesh.ranks>1){auto index=config.output;index.replace_extension(".pvtu");std::ofstream p;p.exceptions(std::ios::badbit|std::ios::failbit);p.open(index.string()+".tmp");
         p<<"<VTKFile type=\"PUnstructuredGrid\" version=\"0.1\" byte_order=\"LittleEndian\"><PUnstructuredGrid GhostLevel=\"0\"><PPoints><PDataArray type=\"Float64\" NumberOfComponents=\"3\"/></PPoints><PPointData>";
         for(int k=0;k<4;++k)p<<"<PDataArray type=\""<<(k==0?"Float64":"Int64")<<"\" Name=\""<<names[k]<<"\"/>";
@@ -119,32 +100,14 @@ void solve_scalar_p2(MPI_Comm comm,const MeshPartition& mesh,const ScalarP2Space
     if(mesh.topological_dimension!=2)throw std::runtime_error("P2 requires two-dimensional Tri3 scalar geometry");
     const ScalarSpace2D space(mesh,s);
     const auto layout=make_scalar_layout(comm,space);
-    std::map<int,ScalarBoundary> bc;bool anchored=false;
-    for(const auto& b:c.boundaries){anchored|=b.type!=ScalarBoundary::Type::neumann;if(!bc.emplace(boundary_tag(mesh,b.region),b).second)throw std::runtime_error("Duplicate P2 boundary");}
-    const bool nullspace=!c.transient&&!anchored;
-    for(const auto& b:bc){int found=0,all=0;for(const auto& e:mesh.edges)found|=e.physical_tag==b.first;MPI_Allreduce(&found,&all,1,MPI_INT,MPI_MAX,comm);if(!all)throw std::runtime_error("P2 boundary absent from mesh");}
-    std::vector<ScalarCellQuadrature> points;
-    std::vector<ScalarBoundaryQuadrature> boundary_points;
-    scalar_detail::ScalarMaterialPlan materials;
-    local_stage(comm,"geometry",[&] {
-        materials=scalar_detail::prepare_scalar_materials(mesh,c);
-        for(const auto& e:mesh.edges)if(!bc.count(e.physical_tag))throw std::runtime_error("Missing P2 boundary condition");
-        for(std::size_t ci=0;ci<space.cell_count();++ci) {
-            const auto& cell=mesh.cells2[ci];
-            if(cell.vertices!=3)throw std::runtime_error("P2 requires pure Tri3 geometry");
-            std::array<Point,4> x{};for(int a=0;a<3;++a)x[a]=mesh.nodes.at(cell.nodes[a]).position;
-            points.push_back(make_scalar_cell_quadrature(x,space.cell_spec(ci)));
-        }
-        for(const auto& edge:mesh.edges) {
-            const std::array<Point,2> x{mesh.nodes[edge.nodes[0]].position,mesh.nodes[edge.nodes[1]].position};
-            boundary_points.push_back(make_scalar_boundary_quadrature(x,{3,2}));
-        }
-    });
-    scalar_detail::verify_scalar_material_regions(comm,mesh,materials);
+    const auto plan=scalar_detail::prepare_scalar_assembly(comm,space,c);
+    const auto& bc=plan.boundaries;const auto& materials=plan.materials;
+    const bool nullspace=plan.nullspace;
+    scalar_detail::ScalarAssemblyWorkspace workspace(plan);
     const bool bdf=config.time_integration.scheme==TimeScheme::bdf2;
     const bool alpha=config.time_integration.scheme==TimeScheme::generalized_alpha;
     std::vector<double> accepted(space.size()),rate(space.size());
-    local_stage(comm,"initial state",[&] {
+    scalar_detail::local_stage(comm,"P2 initial state",[&] {
         for(std::size_t i=0;i<accepted.size();++i)
             accepted[i]=c.manufactured.empty()?evaluate(c.initial,space.point(i),0):exact_p2(c,space.point(i),0).u;
     });
@@ -163,7 +126,7 @@ void solve_scalar_p2(MPI_Comm comm,const MeshPartition& mesh,const ScalarP2Space
     const auto signature=space_signature(state_signature(mesh,(material_signature?"scalar-p2-material-v2-":"scalar-p2-v1-")+c.manufactured,parameters),s);
     if(!config.restart.empty()) {
         Checkpoint saved;
-        local_stage(comm,"restart",[&] {
+        scalar_detail::local_stage(comm,"P2 restart",[&] {
             if(!c.transient)throw std::runtime_error("P2 restart requires diffusion");
             std::map<std::string,std::size_t> sizes{{"scalar",accepted.size()}};
             if(bdf)sizes.insert({{"previous",accepted.size()},{"time_metadata",1}});
@@ -196,74 +159,32 @@ void solve_scalar_p2(MPI_Comm comm,const MeshPartition& mesh,const ScalarP2Space
         const double evaluation_time=c.transient?clock.time+af*h:0;
         auto reference=bdf?history.reference(accepted,derivative):accepted;
         if(stage)for(std::size_t i=0;i<reference.size();++i)reference[i]=alpha_map.reference(accepted[i],rate[i]);
-        // Evaluate all local data before entering PETSc insertion/collectives.
-        // A rank-local invalid function or corner value cannot strand its peers.
-        struct Contribution {
-            explicit Contribution(int count):element(count) {}
-            std::array<PetscInt,6> ids{};
-            ScalarLocalSystem element;
-        };
-        std::vector<Contribution> contributions;
-        std::vector<PetscInt> fixed;std::vector<double> values;
-        local_stage(comm,"assembly data",[&] {
-            for(std::size_t ci=0;ci<space.cell_count();++ci) {
-                const auto dofs=space.cell_dofs(ci);Contribution item(static_cast<int>(dofs.size()));
-                std::array<double,6> local_reference{};
-                for(std::size_t i=0;i<dofs.size();++i) {
-                    item.ids[i]=space.algebra_id(dofs[i]);
-                    if(c.transient)local_reference[i]=reference[dofs[i]];
-                }
-                for(const auto& q:points[ci].points) {
-                    const auto e=exact_p2(c,q.position,evaluation_time);
-                    const double f=c.manufactured.empty()?evaluate(c.source,q.position,evaluation_time):
-                        (c.transient?c.capacity*c.manufactured_rate*e.u:0)-diffusion_divergence(materials.cells[ci],e);
-                    add_scalar_volume_point(item.element,q,materials.cells[ci],c.transient?c.capacity/effective_dt:0,
-                                            f,c.transient?local_reference.data():nullptr);
-                }
-                contributions.push_back(item);
-            }
-            for(std::size_t ei=0;ei<space.boundary_count();++ei) {
-                const auto& edge=mesh.edges[ei];const auto& data=bc.at(edge.physical_tag);
-                if(data.type==ScalarBoundary::Type::dirichlet)continue;
-                const auto& x=mesh.nodes[edge.nodes[0]].position;const auto& y=mesh.nodes[edge.nodes[1]].position;
-                const auto& quadrature=boundary_points[ei];const auto dofs=space.boundary_dofs(ei);
-                Contribution item(static_cast<int>(dofs.size()));
-                for(std::size_t i=0;i<dofs.size();++i)item.ids[i]=space.algebra_id(dofs[i]);
-                for(const auto& point:quadrature.points) {
-                    const auto e=exact_p2(c,point.position,evaluation_time);
-                    double g;
-                    if(c.manufactured.empty())g=evaluate(data.value,point.position,evaluation_time);
-                    else if(c.diffusivity.is_isotropic())
-                        g=c.diffusivity.xx()*(e.dx*(y[1]-x[1])-e.dy*(y[0]-x[0]))/quadrature.length+data.robin_coefficient*e.u;
-                    else {
-                        const auto flux=c.diffusivity.flux({e.dx,e.dy});
-                        g=(flux[0]*(y[1]-x[1])-flux[1]*(y[0]-x[0]))/quadrature.length+data.robin_coefficient*e.u;
-                    }
-                    add_scalar_boundary_point(item.element,point,g,data.robin_coefficient);
-                }
-                contributions.push_back(item);
-            }
-            for(std::size_t i=0;i<space.owned_size();++i) {
-                bool set=false;double v=0;
-                for(int tag:space.boundary_tags(i)) {
-                    const auto& b=bc.at(tag);if(b.type!=ScalarBoundary::Type::dirichlet)continue;
-                    const double next=c.manufactured.empty()?evaluate(b.value,space.point(i),end):exact_p2(c,space.point(i),end).u;
-                    if(set&&std::abs(v-next)>1e-12*std::max({1.,std::abs(v),std::abs(next)}))throw std::runtime_error("Conflicting P2 Dirichlet data");
-                    v=next;set=true;
-                }
-                if(set){fixed.push_back(space.algebra_id(i));values.push_back(stage?(1-af)*accepted[i]+af*v:v);}
-            }
-            for(const auto& item:contributions) {
-                for(double x:item.element.matrix)if(!std::isfinite(x))throw std::runtime_error("Non-finite P2 matrix");
-                for(double x:item.element.rhs)if(!std::isfinite(x))throw std::runtime_error("Non-finite P2 load");
-            }
-        });
+        scalar_detail::evaluate_scalar_assembly(comm,space,plan,workspace,
+            c.transient?c.capacity/effective_dt:0,c.transient?&reference:nullptr,accepted,stage,af,
+            [&](std::size_t ci,const ScalarVolumePoint& point) {
+                const auto e=exact_p2(c,point.position,evaluation_time);
+                return c.manufactured.empty()?evaluate(c.source,point.position,evaluation_time):
+                    (c.transient?c.capacity*c.manufactured_rate*e.u:0)-diffusion_divergence(materials.cells[ci],e);
+            },
+            [&](std::size_t ei,const ScalarBoundaryPoint& point) {
+                const auto& trace=plan.traces[ei];const auto& data=bc.at(trace.tag);
+                const auto& x=trace.endpoints[0];const auto& y=trace.endpoints[1];
+                const auto e=exact_p2(c,point.position,evaluation_time);
+                if(c.manufactured.empty())return evaluate(data.value,point.position,evaluation_time);
+                // Keep P2's original edge-vector arithmetic; the P1/Q1 driver
+                // evaluates the equivalent unit-normal expression separately.
+                if(c.diffusivity.is_isotropic())
+                    return c.diffusivity.xx()*(e.dx*(y[1]-x[1])-e.dy*(y[0]-x[0]))/trace.quadrature.length+data.robin_coefficient*e.u;
+                const auto flux=c.diffusivity.flux({e.dx,e.dy});
+                return (flux[0]*(y[1]-x[1])-flux[1]*(y[0]-x[0]))/trace.quadrature.length+data.robin_coefficient*e.u;
+            },
+            [&](const ScalarBoundary& data,const Point& point) {
+                return c.manufactured.empty()?evaluate(data.value,point,end):exact_p2(c,point,end).u;
+            });
         LinearResult solution;
         try {
             LinearSystem system(comm,layout);
-            for(const auto& item:contributions)system.add(item.element.dofs,item.ids.data(),item.element.matrix.data(),item.element.rhs.data());
-            system.constrain(fixed,values);
-            if(nullspace)system.constant_nullspace(1e-11);
+            scalar_detail::insert_scalar_assembly(system,plan,workspace);
             solution=system.solve(config.solver,true);
         }catch(const LinearSolveFailure& error) {
             if(!c.transient)throw;
@@ -276,12 +197,12 @@ void solve_scalar_p2(MPI_Comm comm,const MeshPartition& mesh,const ScalarP2Space
             next_rate[i]=stage?alpha_map.endpoint_rate(accepted[i],rate[i],next[i]):(next[i]-accepted[i])/h;
             if(stage)next[i]=alpha_map.endpoint(accepted[i],next[i]);
         }
-        local_stage(comm,"endpoint",[&] {
+        scalar_detail::local_stage(comm,"P2 endpoint",[&] {
             for(double x:next)if(!std::isfinite(x))throw std::runtime_error("Non-finite P2 endpoint");
             for(double x:next_rate)if(!std::isfinite(x))throw std::runtime_error("Non-finite P2 rate");
         });
         double moments[3]{},total[3]{};
-        for(std::size_t ci=0;ci<space.cell_count();++ci)for(const auto& q:points[ci].points) {
+        for(std::size_t ci=0;ci<space.cell_count();++ci)for(const auto& q:plan.cells[ci].quadrature.points) {
             moments[0]+=q.weight;moments[2]+=q.weight*exact_p2(c,q.position,end).u;
             const auto dofs=space.cell_dofs(ci);
             for(std::size_t i=0;i<dofs.size();++i)moments[1]+=q.weight*q.value[i]*next[dofs[i]];
@@ -293,7 +214,7 @@ void solve_scalar_p2(MPI_Comm comm,const MeshPartition& mesh,const ScalarP2Space
         const double exact_shift=nullspace?total[2]/total[0]:0;
         if(nullspace)for(auto& u:next)u-=total[1]/total[0];
         double norms[2]{},all_norms[2]{};
-        for(std::size_t ci=0;ci<space.cell_count();++ci)for(const auto& q:points[ci].points) {
+        for(std::size_t ci=0;ci<space.cell_count();++ci)for(const auto& q:plan.cells[ci].quadrature.points) {
             const auto dofs=space.cell_dofs(ci);
             double u=0,dx=0,dy=0;for(std::size_t i=0;i<dofs.size();++i){const double v=next[dofs[i]];u+=v*q.value[i];dx+=v*q.gradient[i][0];dy+=v*q.gradient[i][1];}
             const auto e=exact_p2(c,q.position,end);norms[0]+=q.weight*std::pow(u-e.u+exact_shift,2);norms[1]+=q.weight*(std::pow(dx-e.dx,2)+std::pow(dy-e.dy,2));
@@ -314,7 +235,7 @@ void solve_scalar_p2(MPI_Comm comm,const MeshPartition& mesh,const ScalarP2Space
         if(c.transient) {
             auto output=config;output.output=config.output.parent_path()/(series_path.stem().string()+"_step"+std::to_string(clock.step)+".vtu");
             write_p2(comm,mesh,s,output,accepted,alpha?&rate:nullptr);
-            local_stage(comm,"series publication",[&] {
+            scalar_detail::local_stage(comm,"P2 series publication",[&] {
                 if(mesh.rank!=0)return;
                 auto index=output.output;if(mesh.ranks>1)index.replace_extension(".pvtu");
                 series.push_back({clock.time,index.filename().string()});

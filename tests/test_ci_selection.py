@@ -46,7 +46,7 @@ class SelectionTests(unittest.TestCase):
 
     def test_scalar_does_not_run_unrelated_fsi(self):
         got=s.classify(['src/physics/scalar2d.cpp'],POLICY)['tests']
-        self.assertEqual(set(got),{'element2d_oracles','scalar2d_space','scalar2d_time','scalar2d_failure',
+        self.assertEqual(set(got),{'scalar_assembly','element2d_oracles','scalar2d_space','scalar2d_time','scalar2d_failure',
                                    'scalar_materials_space','scalar_materials_restart','scalar_materials_failure'})
 
     def test_shared_fluid_kernel_includes_coupled_users(self):
@@ -69,6 +69,19 @@ class SelectionTests(unittest.TestCase):
                 got=set(s.classify([path],POLICY)['tests'])
                 self.assertTrue(required | {oracle} <= got)
                 self.assertNotIn('fsi_tube',got)
+
+    def test_scalar_assembly_maps_both_drivers_and_failure_fixture(self):
+        required={'scalar_assembly','scalar2d_space','scalar2d_time','scalar2d_failure',
+                  'scalar_p2_verification','scalar_p2_time','scalar_p2_restart','scalar_p2_failure',
+                  'scalar_materials_space','scalar_materials_restart','scalar_materials_failure'}
+        for path in ('src/physics/scalar_assembly.cpp','src/physics/scalar_assembly.hpp'):
+            with self.subTest(path=path):
+                got=set(s.classify([path],POLICY)['tests'])
+                self.assertEqual(got,required)
+        for path in ('src/physics/scalar2d.cpp','src/physics/scalar_p2.cpp',
+                     'tests/verify_scalar_materials.py','cases/scalar2d/generate.py',
+                     'tests/verify_scalar_assembly.py','tests/verify_scalar_assembly_compatibility.py'):
+            self.assertIn('scalar_assembly',s.classify([path],POLICY)['tests'])
 
     def test_cpp_and_python_test_files_select_all_registered_variants(self):
         self.assertEqual(s.classify(['tests/verify_pc_plan.cpp'],POLICY)['tests'],

@@ -1,8 +1,14 @@
 # EONSim Codex Task Queue
 
+## FEM-GEN-03 · 共享二维标量装配与约束 · 2026-12-07
+
+状态：in progress。用户明确要求直接执行下一阶段；从已合并 #96 的 `main@3304fc5898063237de5c33d4d745bd0cb09ad26f` 接续，分支 `codex/fem-gen-03-assembly`。
+
+本阶段提取 P1/Q1/P2 两条真实驱动的静态装配计划、可复用试算工作区、owned Dirichlet 约束与常数零空间提交。沿用现有 `LinearSystem` 的对称 lifting；全部本地数值评价和错误同步完成后再进入 PETSc。时间映射、已接受历史、签名及各自输出继续由原驱动负责。验收限定为受影响 Release 算例、MPI 局部失败传播和新旧版本重启对照；结果待实际执行后记录。
+
 ## FEM-GEN-02 · 二维异质与各向异性扩散 · 2026-12-07
 
-状态：review（合并前记录；实现及原验收完成，[PR #96](https://github.com/saitoasukakawaii/EONSim-new/pull/96) 已获用户明确合并授权；GitHub 确认合入 main 后为 done）。开发基线 `190ba7a2a0ce0f4351335a52b72b8bd06a58a44a`，分支 `codex/fem-gen-02-materials`。依赖 [PR #95](https://github.com/saitoasukakawaii/EONSim-new/pull/95) 已合入 `ee3f75561c73d2749d1555b0146fc9707197b102`；文件树相同但 squash 后提交历史不同，通过双父提交接续主线并保留材料实现。
+状态：done。已从 GitHub 核实 [PR #96](https://github.com/saitoasukakawaii/EONSim-new/pull/96) 于北京时间 2026-12-07 10:10 合入 `3304fc5898063237de5c33d4d745bd0cb09ad26f`；以下保留开发和原验收来源。开发基线 `190ba7a2a0ce0f4351335a52b72b8bd06a58a44a`，分支 `codex/fem-gen-02-materials`。依赖 [PR #95](https://github.com/saitoasukakawaii/EONSim-new/pull/95) 已合入 `ee3f75561c73d2749d1555b0146fc9707197b102`；文件树相同但 squash 后提交历史不同，通过双父提交接续主线并保留材料实现。
 
 交付：现有 P1/Q1/P2 支持统一/按区域静态 SPD 二维扩散张量，P2 增加区域材料。共享准备解析 dim=2 标签/名称、验证全局区域存在、允许局部空区域与默认材料 fallback；两驱动的体刚度、制造解、自然边界和签名一致消费。旧 k 与 kI 走原算术/签名，时间接受和 checkpoint 格式不变。
 
