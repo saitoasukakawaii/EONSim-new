@@ -5,12 +5,15 @@
 #include "eonsim/discretization.hpp"
 #include "eonsim/hyperelastic.hpp"
 #include "eonsim/scalar_material.hpp"
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstdint>
 #include <optional>
 #include <map>
+#include <memory>
 #include <string>
+#include <stdexcept>
 #include <filesystem>
 #include <vector>
 
@@ -164,15 +167,38 @@ struct TimeControl {
 enum class TimeScheme { backward_euler, bdf2, generalized_alpha };
 struct TimeIntegration { TimeScheme scheme=TimeScheme::backward_euler; double rho_infinity=.5; };
 
-/// Physical-XY polynomial times exp(rate*t). The original six coefficients are
-/// ordered [1,x,y,x^2,xy,y^2]; cubic adds [x^3,x^2*y,x*y^2,y^3].
+/// Physical-XY polynomial times exp(rate*t), or a continuous piecewise-linear
+/// time factor. The original six coefficients are ordered [1,x,y,x^2,xy,y^2];
+/// cubic adds [x^3,x^2*y,x*y^2,y^3]. Validated tables start at zero and hold
+/// their last value after the final sample; they are neither periodic nor steps.
+using ScalarTimeSeries=std::vector<std::array<double,2>>;
 struct ScalarFunction {
     std::array<double,6> polynomial{};
     double rate=0;
     std::array<double,4> cubic{};
+    /// Immutable samples shared by prepared per-cell copies. Null selects exp(rate*t).
+    std::shared_ptr<const ScalarTimeSeries> time_series;
 
     bool has_cubic() const {
         return cubic[0]!=0||cubic[1]!=0||cubic[2]!=0||cubic[3]!=0;
+    }
+    double time_factor(double time) const {
+        if(!time_series)return std::exp(rate*time);
+        if(!std::isfinite(time))throw std::runtime_error("Non-finite scalar time_series evaluation time");
+        const auto& samples=*time_series;
+        if(time<=samples.front()[0])return samples.front()[1];
+        if(time>=samples.back()[0])return samples.back()[1];
+        const auto right=std::lower_bound(samples.begin(),samples.end(),time,
+            [](const auto& sample,double t){return sample[0]<t;});
+        if(time==(*right)[0])return (*right)[1];
+        const auto& left=*(right-1);
+        const double theta=(time-left[0])/((*right)[0]-left[0]);
+        const double a=left[1],b=(*right)[1];
+        // Opposite-sign finite endpoints can overflow b-a. Same-sign endpoints
+        // use a bounded difference and clamp rounding to the endpoint range.
+        if((a<=0&&b>=0)||(a>=0&&b<=0))return (1-theta)*a+theta*b;
+        const double interpolated=a+theta*(b-a);
+        return b>a?std::min(b,interpolated):std::max(b,interpolated);
     }
     /// Preserve the historical six-term arithmetic when cubic is all zero.
     /// Callers validate the result in their existing synchronized input stage.
@@ -181,7 +207,7 @@ struct ScalarFunction {
         double spatial=c[0]+c[1]*x+c[2]*y+c[3]*x*x+c[4]*x*y+c[5]*y*y;
         if(has_cubic())
             spatial+=cubic[0]*x*x*x+cubic[1]*x*x*y+cubic[2]*x*y*y+cubic[3]*y*y*y;
-        return spatial*std::exp(rate*time);
+        return spatial*time_factor(time);
     }
 };
 struct ScalarBoundary {
@@ -213,6 +239,12 @@ struct Scalar2DConfig {
         if(source.has_cubic()||initial.has_cubic())return true;
         for(const auto& region:source_regions)if(region.second.has_cubic())return true;
         for(const auto& boundary:boundaries)if(boundary.value.has_cubic())return true;
+        return false;
+    }
+    bool has_time_series_data() const {
+        if(source.time_series||initial.time_series)return true;
+        for(const auto& region:source_regions)if(region.second.time_series)return true;
+        for(const auto& boundary:boundaries)if(boundary.value.time_series)return true;
         return false;
     }
 };
