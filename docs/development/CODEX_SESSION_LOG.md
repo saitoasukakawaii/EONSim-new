@@ -1,5 +1,23 @@
 # EONSim Codex Session Log
 
+## 2026-12-07 · FEM-GEN-10 显式三次数据与兼容性验收
+
+核对最新 main 为 GEN09 的 `a53ecae`，无开放 PR；队列没有预设 GEN10。独立审查指出现有仿射反应/Robin 乘二次场产生三次已知载荷，而显式配置仅支持二次，因此领取这一有界缺口。生产、独立 GL5/Fraction/endpoint 参考和只读审查并行；先上传生产 `6ba2d85c`，最终源码/测试 `df3edcaa` 跟踪 [PR #105](https://github.com/saitoasukakawaii/EONSim-new/pull/105)。普通 Git push 因没有终端凭据失败，使用已授权 GitHub 连接创建同树提交和有 expected SHA 的非强制分支更新；没有改动权限或 main 保护。各次远端完整 tree 与本地相同。
+
+### 实现、检查与实际失败
+
+只扩展 ScalarFunction 的已知数据：原六项后增加四个三次单项式，两驱动共享求值；不改变空间、积分、阶段时间和材料。新签名完整记录所有函数/边界/K/c/r，零高阶分支保持旧参数次序及旧算术。静态审查核查了 Duffy Jacobian、Q1 载荷次数、完整恢复身份和 stage/endpoint 语义；不把载荷积分结论推广到畸变 Q1 刚度。
+
+锁定 PETSc 3.23.7 Release 的基线和候选构建成功，候选 `runtime_mpi`、`scalar_assembly` 两项 CTest 通过；37 个选测 unittest 和 4 个精确有理参考通过。新数值首次 7 场景/14 命令通过：480 场/率值最大差 `1.976062646846799e-09`，P2 二次 patch 节点误差 `4.440892098500626e-15`。独立数值参考不是生产装配或内部 MMS 的自比较。
+
+首次恢复运行完成 82 条结果后，在 zero-tail 夹具构造失败：旧夹具共享 Python 字典，原地扩充系数导致其他槽也被改变。逐槽复制后仅补尚未覆盖的 22 条结果；收尾发现 initial/left 的 PROFILE 列表别名让 16 条变更同时改两槽，再以独立列表构造补 16 条单槽拒绝。原失败状态、原耦合变更记录和补测均留档，生产程序没有为这些夹具错误修改，容差未调整。原始 120 条结果/163 应用命令；有效目标 104 条结果内含 12 条轨迹记录（14 次恢复）和 92 个拒绝，不把轨迹条数与恢复次数混加。最终脚本的完整运行留给当前源码 CI。
+
+两代表族 GEN09 双向探针另有 4 次恢复，快照、末场、历史及检查点 dataset 全零差。真实 mixed YAML 已用独立 VTU 读取和稠密 FE 复查，误差 `7.210676500335467e-12`；其积分 `3.777846512838877` 与连续解 `3.75` 的差属于现有 P1/Q1 空间的离散误差，未写成精确解。精确命令、二进制/输入/日志指纹、适用驱动/历史域及未执行范围见[证据](../research/data/fem-gen-10/validation.json)。本地没有为提交号变化或文档收尾重复数值。
+
+### 知识沉淀与交付
+
+使用 `eonsim-knowledge-capture` 与 algorithm-note 模板，新增[输入次数与积分草稿](../../website/drafts/cubic-input-data-and-quadrature.md)，更新输入说明、离散契约、进度、队列和知识索引。文章说明高次已知载荷与场次数的区别，以及完整配置身份和输入样本等价的区别，保留未发布。最终源码 [源码 run 47782258534](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47782258534) 已实际通过 **104/104 项 Release CTest 与 69 项 Python**，数值失败、跳过、超时和历史复用均为零。plan、summary、selected inventory、JUnit、CTest dashboard 与 receipt 六路名称集合完全一致；全部来源指向该 run 的实际 checkout `aaa4288812783feb334baf3874a7b991353f0dbb`，其 tree 与源码 head 相同。最终恢复脚本在该次 CI 完整通过 **104 场景/146 命令**，数值脚本通过 7 场景/14 命令；本地分次覆盖及原失败记录继续独立保留。旧 head 的 run 47781873001 虽完成 104 项数值检查，整体被后续提交取消，最终选测没有复用它。最终文档 head 的数值来源复用、完整网站/草稿隔离与合并事实以 PR #105 为准。 原本地网站 source-only 检查因 sparse checkout 未物化历史证据链接而失败；169 处引用的 79 个唯一目标均在 Git 树中，新 18 处链接和 4 个锚点实际存在。没有修改 checker 或历史链接；最终完整 checkout 的网站 CI 负责真实构建与隔离。
+
 ## 2026-12-07 · FEM-GEN-09 仿射 Robin、优先上传与边界验收
 
 用户再次要求直接开发下一步、优先上传代码、最后 PR 合并。核对 GitHub main 已含 GEN08 合并 `0986f25b1f36e8d3ddc1463c742cd972812a1af1` 且没有开放 PR后，在隔离 worktree/分支 `codex/fem-gen-09-affine-robin` 领取静态仿射 Robin 增量。按当前 FEM 路线扩展既有边界定律，不增加通用表达式或材料框架。独立代理分别完成材料/解析/局部算子、数值参考和恢复验证；两次只读交叉审查覆盖生产集成、身份/拒绝测试和增量选测，没有发现阻塞问题。
