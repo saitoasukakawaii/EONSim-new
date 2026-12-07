@@ -157,6 +157,11 @@ void solve_scalar3d(MPI_Comm comm,const MeshPartition& mesh,const Scalar3DConfig
         MPI_Allreduce(&local,&global,1,MPI_INT,MPI_MAX,comm);
         if(!global)throw std::runtime_error("Scalar 3D configured boundary is absent from the mesh");
     }
+    const std::array<double,2> local_totals{{local_volume,local_source}};
+    std::array<double,2> totals{};
+    MPI_Allreduce(local_totals.data(),totals.data(),totals.size(),MPI_DOUBLE,MPI_SUM,comm);
+    for(double value:totals)finite(value,"Non-finite global scalar 3D volume or source integral");
+    if(!(totals[0]>0))throw std::runtime_error("Scalar 3D total volume must be positive");
     LinearSystem system(comm,layout);
     for(const auto& contribution:contributions)
         system.add(contribution.dofs,contribution.ids.data(),contribution.matrix.data(),contribution.rhs.data());
@@ -177,6 +182,7 @@ void solve_scalar3d(MPI_Comm comm,const MeshPartition& mesh,const Scalar3DConfig
         for(double value:local_moments)finite(value,"Non-finite scalar 3D mean integral");
     });
     MPI_Allreduce(local_moments.data(),moments.data(),moments.size(),MPI_DOUBLE,MPI_SUM,comm);
+    for(double value:moments)finite(value,"Non-finite global scalar 3D mean integral");
     if(!(moments[0]>0)||!std::isfinite(moments[0]))throw std::runtime_error("Scalar 3D total volume must be positive and finite");
     const double shift=nullspace?moments[1]/moments[0]:0,exact_shift=nullspace?moments[2]/moments[0]:0;
     if(nullspace)for(auto& value:solved.values)value-=shift;
@@ -215,6 +221,7 @@ void solve_scalar3d(MPI_Comm comm,const MeshPartition& mesh,const Scalar3DConfig
         for(double value:local_metrics)finite(value,"Non-finite scalar 3D diagnostic");
     });
     MPI_Allreduce(local_metrics.data(),metrics.data(),metrics.size(),MPI_DOUBLE,MPI_SUM,comm);
+    for(double value:metrics)finite(value,"Non-finite global scalar 3D diagnostic");
     MPI_Allreduce(&local_max_error,&max_error,1,MPI_DOUBLE,MPI_MAX,comm);
     if(!output.empty()) {
         std::vector<PointField> fields{{"u",1,solved.values}};

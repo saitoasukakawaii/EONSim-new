@@ -36,7 +36,7 @@ void expect(std::istream& in,const std::string& marker) {
 CellType topology(int code) {
     switch(code) { case 15:return CellType::point1; case 1:return CellType::line2;
         case 2:return CellType::tri3; case 3:return CellType::quad4; case 4:return CellType::tet4;
-        case 5:return CellType::hex8; }
+        case 5:return CellType::hex8; case 6:return CellType::prism6; }
     throw std::runtime_error("Unsupported Gmsh topology/order: element type "+std::to_string(code));
 }
 }

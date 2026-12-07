@@ -57,7 +57,8 @@ int boundary_tag(const MeshPartition& mesh,const std::string& name) {
     }
     int tag=0;
     for(const auto& item:mesh.physical_names)if(item.first.first==1&&item.second==name) {
-        if(tag)throw std::runtime_error("Ambiguous Stokes boundary name");tag=item.first.second;
+        if(tag)throw std::runtime_error("Ambiguous Stokes boundary name");
+        tag=item.first.second;
     }
     if(!tag)throw std::runtime_error("Unknown Stokes boundary: "+name);
     return tag;
@@ -151,6 +152,10 @@ std::vector<double> solve_system(MPI_Comm comm,const TaylorHoodSpace2D& space,
     PetscOwner<KSP,KSPDestroy> solver;EONSIM_PETSC(KSPCreate(comm,solver.put()));
     EONSIM_PETSC(KSPSetOptionsPrefix(solver.get(),"stokes_"));
     EONSIM_PETSC(KSPSetType(solver.get(),KSPFGMRES));EONSIM_PETSC(KSPGMRESSetRestart(solver.get(),100));
+    // Accurate block solves approach a small invariant Krylov subspace. MGS
+    // avoids the observed classical-Gram-Schmidt residual drift near its end;
+    // acceptance still uses the independently recomputed physical residual.
+    EONSIM_PETSC(KSPGMRESSetOrthogonalization(solver.get(),KSPGMRESModifiedGramSchmidtOrthogonalization));
     EONSIM_PETSC(KSPSetNormType(solver.get(),KSP_NORM_UNPRECONDITIONED));
     EONSIM_PETSC(KSPSetOperators(solver.get(),matrix.get(),pcmatrix.get()));
     EONSIM_PETSC(KSPSetTolerances(solver.get(),options.relative_tolerance,options.absolute_tolerance,PETSC_DEFAULT,options.maximum_iterations));
@@ -235,7 +240,8 @@ void solve_stokes2d(MPI_Comm comm,const MeshPartition& mesh,const ScalarP2Space&
                     auto physical=[&](const Point& point) {
                         const double v=c.manufactured.empty()?boundary.at(tag).value[component].evaluate(point[0],point[1]):
                             exact(c.manufactured,point[0],point[1],c.viscosity).u[component];
-                        if(!std::isfinite(v))throw std::runtime_error("Non-finite Stokes boundary velocity");return v;
+                        if(!std::isfinite(v))throw std::runtime_error("Non-finite Stokes boundary velocity");
+                        return v;
                     };
                     double next=physical(s.points[i]);
                     if(c.velocity_basis==StokesVelocityBasis::hierarchical&&s.entities[i][0]!=s.entities[i][1])
@@ -289,6 +295,6 @@ void solve_stokes2d(MPI_Comm comm,const MeshPartition& mesh,const ScalarP2Space&
         <<" weak_divergence_residual="<<weak_divergence<<" velocity_l2_error="<<std::sqrt(total[0])
         <<" velocity_h1_error="<<std::sqrt(total[1])<<" pressure_l2_error="<<std::sqrt(total[2])
         <<" divergence_l2="<<std::sqrt(total[3])<<" pressure_integral="<<total[4]<<" area="<<global[1]
-        <<" nnz="<<nonzeros<<"\n";
+        <<" nnz="<<nonzeros<<"\nstatus=success\n";
 }
 } // namespace eonsim
