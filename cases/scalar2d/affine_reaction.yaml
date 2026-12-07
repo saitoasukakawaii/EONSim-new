@@ -1,0 +1,22 @@
+# Copy this file and layered_capacity.msh into a writable run directory.
+# Unit square: r=x on the left, r=2+0.5*y on the right, in physical XY.
+# Zero reaction on the left boundary is legal; positive interior values anchor u.
+# Steady insulated balance: integral(r*u)=1. The solution is generally nonuniform.
+mesh: layered_capacity.msh
+output: affine_reaction.vtu
+scalar2d:
+  mode: poisson
+  degree: 1
+  diffusivity: [[3, 1], [1, 2]]
+  reaction: {constant: 0, gradient: [1, 0]}
+  reaction_regions:
+    right_material: {constant: 2, gradient: [0, 0.5]}
+  source: 1
+  boundaries:
+    - {region: left, type: neumann, value: 0}
+    - {region: right, type: neumann, value: 0}
+    - {region: bottom, type: neumann, value: 0}
+    - {region: top, type: neumann, value: 0}
+solver:
+  relative_tolerance: 1.0e-11
+  absolute_tolerance: 1.0e-12
