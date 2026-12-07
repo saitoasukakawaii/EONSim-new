@@ -1,5 +1,9 @@
 # EONSim Codex Session Log
 
+## 2026-12-07 · FEM-GEN-02 合并冲突处理
+
+用户明确要求解决合并冲突并直接合并。GitHub 核实 #95 已 squash 合入 `ee3f75561c73d2749d1555b0146fc9707197b102`，其完整 tree `a60d7ab9fd1c05a4f05cbe196f3c6c8918ab9a52` 与原 #95 head `190ba7a2a0ce0f4351335a52b72b8bd06a58a44a` 相同；#96 原 head `e1f010f3f0336622a5c52bf417e3c74872023ca8` 仍沿旧历史，导致 GitHub 判定冲突。采用双父提交接续 main，不强推、不覆盖任何主线独有内容，保留已验收的材料源码、测试及 CI 配置；仅补记依赖合并状态。main 变更后须按当前 head 的四项必需检查验证并以锁定 SHA squash 合并；实际合并状态及新验证来源以 [PR #96](https://github.com/saitoasukakawaii/EONSim-new/pull/96) 为准。不伪造批准、不更改保护规则。
+
 ## 2026-12-07 · FEM-GEN-02 静态区域张量与 P2 材料
 
 从 PR #95 已验证的 `190ba7a2a0ce0f4351335a52b72b8bd06a58a44a` 创建 `codex/fem-gen-02-materials`；核实该 PR 未合入，main 仍 `aa492c334b619259eec320a2801bbd6061f67f7f`。下一纵向增量选择现有三个二维标量空间的真实材料能力：P1/Q1 原有标量 regions，P2 原来只接受均匀系数，统一扩展为静态 SPD 张量。没有把 3D 已共用的 Tet4 Poisson kernel 重复包装，也没有给 FSI 强加未实际需要的一般约束框架。

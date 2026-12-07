@@ -20,7 +20,7 @@ date: "2026-12-07"
 `190ba7a2a0ce0f4351335a52b72b8bd06a58a44a`，工作分支是
 `codex/fem-gen-02-materials`。实现固定于提交
 [`574ac73`](https://github.com/saitoasukakawaii/EONSim-new/commit/574ac739a787342b015dcd117d0542de90e5882a)，
-通过 [PR #96](https://github.com/saitoasukakawaii/EONSim-new/pull/96) 接续尚未合入的 PR #95；下文“实现”指该提交的源码。
+通过 [PR #96](https://github.com/saitoasukakawaii/EONSim-new/pull/96) 接续开发时尚未合入的 PR #95（现已 squash 合入 main `ee3f75561c73d2749d1555b0146fc9707197b102`）；下文“实现”指该提交的源码。
 
 FEM-GEN-01 已让 Tri3/P1、直边 Tri3/P2、Quad4/Q1 共用局部标量算子。
 基线中的 P1/Q1 支持按区域设置正标量系数；P2 则明确拒绝区域覆盖，两条路径
