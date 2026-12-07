@@ -1,8 +1,24 @@
 # EONSim Codex Development Progress
 
+## FEM-GEN-10 · 显式三次源项、初值与边界数据 · 2026-12-07
+
+状态：**review（实现及本地/源码 CI 验收完成，最终文档检查与合并跟踪 PR #105）**。基线为 GEN09 合并提交 `a53ecaea29a6812231101e552d14235c2f1d737f`；分支 `codex/fem-gen-10-cubic-data`。按用户要求先上传生产 `6ba2d85c4ae385d8abeab9338df99f6dffe27240`，再上传测试/示例；最终源码与测试 head 为 `df3edcaaabc1b855ac7c7608d4c3ec0be725b811`，tree `a7fb017cc6436808cdff011040223a2c978b0ab0`。本地与各远端 tree 均一致，交付跟踪 [PR #105](https://github.com/saitoasukakawaii/EONSim-new/pull/105)。
+
+源项、初值、Dirichlet/Neumann/Robin value 均接受六项或十项 polynomial，新增顺序为 x³/x²y/xy²/y³，保留指数时间因子和 stage/endpoint 语义。两驱动共用求值，四个高阶项全零保持旧算术和八类旧恢复域；非零高阶采用完整函数/边界/K/c/r 身份。现有空间、积分规则、历史与 dataset 保持。
+
+锁定 PETSc 3.23.7 Release 构建、2 项相关 CTest、37 项选测与 4 项有理参考 Python 检查通过。独立 GL5/endpoint 数值 gate 首次 7 场景/14 命令通过：480 个瞬态场/率对最大差 `1.976062646846799e-09`，88 个诊断值最大差 `6.483702463810914e-13`；P2 显式三次载荷的二次 patch 节点误差 `4.440892098500626e-15`，原门槛未改变。
+
+恢复本地分次覆盖：原 82 records/95 命令、zero-tail 补测 22/52、独立单槽身份补测 16/16，原始共 120 records/163 应用命令。有效目标为 12 条正向轨迹记录（共 14 次恢复）与 92 个拒绝场景；16 个原耦合参数变更保留为额外记录，不计为单槽资格。所有恢复差为零。八旧域各覆盖至少一个驱动，仅 uniform/affine-robin 双驱动；两个 GEN09 代表族另有 4 次双向恢复，430 个快照值、172 个末场值、230 个历史值和 20 个 dataset 共 132 值全零差。Python 夹具共享字典/列表造成的首次构造失败与资格修正如实保留；最终完整 gate 由远端 CI 执行。
+
+真实 mixed 示例在 MPI2 的 16 Tri3+8 Quad4、25 点上，与独立 FE 最大差 `7.210676500335467e-12`。实际积分 `3.777846512838877`，连续解析积分 `3.75`；其空间离散差不解释为精确 patch。原有 152 个选测条目、170 条规则全部保留，新增后 inventory/catalog 同为 154。未执行 Debug、旧 PETSc、本地全量、性能或多节点验证。
+
+最终源码 [源码 run 47782258534](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47782258534) 已实际通过 **104/104 项 Release CTest 与 69 项 Python**，数值失败、跳过、超时和历史复用均为零。plan、summary、selected inventory、JUnit、CTest dashboard 与 receipt 六路名称集合完全一致；全部来源指向该 run 的实际 checkout `aaa4288812783feb334baf3874a7b991353f0dbb`，其 tree 与源码 head 相同。最终恢复脚本在该次 CI 完整通过 **104 场景/146 命令**，数值脚本通过 7 场景/14 命令；本地分次覆盖及原失败记录继续独立保留。旧 head 的 run 47781873001 虽完成 104 项数值检查，整体被后续提交取消，最终选测没有复用它。最终文档 head 的数值来源复用、完整网站/草稿隔离与合并事实以 PR #105 为准。
+
+[结构化证据](../research/data/fem-gen-10/validation.json) · [输入说明](SCALAR_2D.md#三次显式输入函数fem-gen-10) · [可运行 mixed 示例](../../cases/scalar2d/cubic_data.yaml) · [未发布算法草稿](../../website/drafts/cubic-input-data-and-quadrature.md)。此增量补齐显式载荷次数，不是 P3/Q2 场、曲边、任意表达式、时变材料或新的收敛阶资格。
+
 ## FEM-GEN-09 · 静态仿射 Robin 边界系数 · 2026-12-07
 
-状态：**review（实现与源码验收完成，PR #104 合并前检查点）**。用户要求直接推进下一增量、优先上传代码、最后 PR 合并。已核对基线 main 为 GEN08 合并提交 `0986f25b1f36e8d3ddc1463c742cd972812a1af1`，起始无开放 PR；在隔离分支 `codex/fem-gen-09-affine-robin` 先上传生产实现 `f25ed2da38282a302aac3b7beb47345913dcfac9`，再上传测试/示例/选测 `208f302b33c5c9ed89401b045e737b44aa6fe71d`（tree `680c3f8377bfe43a246fa1574f5962c6c06d53e7`）。两次远端 tree 均与对应本地提交相同；交付跟踪 [PR #104](https://github.com/saitoasukakawaii/EONSim-new/pull/104)。
+状态：**done（PR #104 已合入 main）**。已核实 [PR #104](https://github.com/saitoasukakawaii/EONSim-new/pull/104) 于北京时间 2026-12-07 15:59:24 squash 合入 `a53ecaea29a6812231101e552d14235c2f1d737f`；合并 tree `fb82e82aed7e2a89fc4057b1e45f188bf1b5f8b2` 与最终验收 head 相同。以下保留原开发及源码验收记录。用户要求直接推进下一增量、优先上传代码、最后 PR 合并。已核对基线 main 为 GEN08 合并提交 `0986f25b1f36e8d3ddc1463c742cd972812a1af1`，起始无开放 PR；在隔离分支 `codex/fem-gen-09-affine-robin` 先上传生产实现 `f25ed2da38282a302aac3b7beb47345913dcfac9`，再上传测试/示例/选测 `208f302b33c5c9ed89401b045e737b44aa6fe71d`（tree `680c3f8377bfe43a246fa1574f5962c6c06d53e7`）。两次远端 tree 均与对应本地提交相同；交付跟踪 PR #104。
 
 P1/Q1/P2 的 `n·K·grad(u)+alpha*u=g` 接受静态物理 XY `alpha=a0+ax*x+ay*y`。实际施加 Robin 的闭直边端点和四个积分点必须严格正有限，允许实际边支撑合法的零/负截距；非 Robin 的内部零 sentinel 不等于合法零 Robin 输入。缓存 alpha 共用于边矩阵和 MMS，显式 g 保持完整自然载荷，Robin 不进入容量历史。新最高优先级签名保存全部边界及完整 K/c/r 配置；即使整条边的取值相同，配置定律改变仍拒绝重启。所有 Robin 梯度为零保留七类历史域和常量算术；不新增时间状态、DoF 或 checkpoint dataset。
 

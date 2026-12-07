@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="(empty)"
+	tests="2"
+	failures="0"
+	disabled="0"
+	skipped="0"
+	hostname=""
+	time="3"
+	timestamp="2026-12-07T00:31:38"
+	>
+	<testcase name="runtime_mpi" classname="runtime_mpi" time="0.235456" status="run">
+		<properties>
+			<property name="cmake_labels" value="core;mpi-failure;rank-2"/>
+		</properties>
+		<system-out>hwloc/linux: failed to find sysfs cpu topology directory, aborting linux discovery.
+runtime scalar=real precision=double int_bits=32 ranks=2 valid=1
+PETSc Release Version 3.23.7, Sep 29, 2025
+Open MPI v5.0.8, package: Open MPI conda@e2c916615969 Distribution, ident: 5.0.8, repo rev: v5.0.8, May 30, 2025
+</system-out>
+	</testcase>
+	<testcase name="scalar_assembly" classname="scalar_assembly" time="2.91039" status="run">
+		<properties>
+			<property name="cmake_labels" value="core;mpi-failure;rank-1;rank-2"/>
+		</properties>
+		<system-out>{"status": "passed", "checks": "assembly", "cases": 12, "commands": 15, "evidence": "/workspace/scratch/8ef7e52acc1f/EONSim-new/build/release/scalar-assembly/evidence.json"}
+</system-out>
+	</testcase>
+</testsuite>

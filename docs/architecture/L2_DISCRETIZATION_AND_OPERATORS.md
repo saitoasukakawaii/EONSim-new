@@ -378,7 +378,7 @@ Dirichlet lifting、接受/重试及 checkpoint dataset 均沿用。
 故继续采用现有配置边界 anchoring，并验证配置标签确实全局存在；不新增
 零/负 Robin、多连通分量或纯 Neumann 规则。端点正性与场基函数正性无关。
 
-任一配置 Robin 梯度非零时，新最高优先级域为 `scalar2d-affine-robin-v1-` /
+未启用下述三次输入域且任一配置 Robin 梯度非零时，使用 `scalar2d-affine-robin-v1-` /
 `scalar-p2-affine-robin-v1-`。记录边界数量、按规范 tag 排序的全部边界 type、
 alpha 截距/XY 梯度三元组及完整 value/rate，再记录默认和全部区域的 K 九系数、
 c/r 三系数与映射数量，包括常量、非本地边界/区域和未使用材料默认值。
@@ -398,6 +398,28 @@ GEN08 两代表族四次双向恢复与实际 mixed 示例通过；没有将分�
 
 统一入口为[GEN09 验证记录](../research/data/fem-gen-09/validation.json)。本增量不扩展时变、
 非线性或更高次 Robin、曲边/新拓扑、新时间格式、性能及多节点资格。
+
+### FEM-GEN-10：显式三次输入与有限元场次数
+
+`ScalarFunction` 的 `polynomial` 接受六项或十项，物理 XY 单项式顺序为
+`[1,x,y,x²,xy,y²,x³,x²y,xy²,y³]`，继续乘以 `exp(rate*t)`。源项、初值与
+Dirichlet/Neumann/Robin 的 `value` 共用求值；这不改变 P1/Q1/P2 空间、DoF、
+几何、积分规则或材料定律。仿射反应乘二次场、仿射 Robin 乘二次迹所产生的
+三次数据可以直接配置。现有 Gauss4 对新增多项式载荷的体/边积分次数足够；
+这一结论不扩大畸变 Q1 扩散刚度的精确性声明。
+
+初值在零时刻求值，源项与自然载荷在方法的共同 stage 求值，Dirichlet 在
+端点求值并经原 lifting 插值。有限性检查留在已有本地错误同步阶段，失败不
+提交 accepted/history。六项输入或四个三次项全零时跳过高次乘加，并保留全部
+旧 checkpoint 签名域和参数次序；只规范化新增四项的 signed zero。
+
+任一配置函数的三次项非零时，最高优先级域为 `scalar2d-cubic-data-v1-` 或
+`scalar-p2-cubic-data-v1-`。身份包括 source/initial/全部边界函数的十项与 rate、
+边界数量和规范 tag/type、所有 Robin 截距/XY 梯度，以及完整默认和排序区域
+K/c/r；未使用配置同样保留。事件、步长、网格/P2 整数空间身份和 dataset 不变。
+新增实现固定于 [6ba2d85c](https://github.com/saitoasukakawaii/EONSim-new/commit/6ba2d85c4ae385d8abeab9338df99f6dffe27240)，
+实际验收范围见 [GEN10 验证记录](../research/data/fem-gen-10/validation.json)。
+不提供三次场空间、任意表达式、新时间函数或性能资格。
 
 借鉴 libCEED/MFEM，把算子理解为：全局分布式未知量 → 本地含 ghost 场 → 单元自由度 → 积分点值/梯度 → 物理响应 → 转置累加。对同一试探/检验空间的线性问题，可以用 `A = Pᵀ Eᵀ Bᵀ D B E P` 表示这一分解（此处暂不包含非零本质边界修正）：
 

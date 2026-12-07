@@ -1,8 +1,16 @@
 # EONSim Codex Task Queue
 
+## FEM-GEN-10 · 显式三次源项、初值与边界数据 · 2026-12-07
+
+状态：**review（实现与源码 CI 验收完成，最终文档检查及合并见 PR #105）**。从 `main@a53ecaea29a6812231101e552d14235c2f1d737f` 接续；生产先上传为 `6ba2d85c4ae385d8abeab9338df99f6dffe27240`，最终源码/测试为 `df3edcaaabc1b855ac7c7608d4c3ec0be725b811`。用户授权先上传代码、最后合并；[PR #105](https://github.com/saitoasukakawaii/EONSim-new/pull/105) 跟踪最终资格。
+
+已完成六/十项源项、初值与 D/N/Robin value，旧零高阶算术和恢复身份保留；新域保存完整函数/边界/材料身份。Release 构建、2 CTest、41 项唯一 Python 检查、7 场景独立数值、14 次同版/旧域恢复、4 次 GEN09 双向恢复和真实 mixed 示例通过。恢复以原失败及两次定向补测共同覆盖，不称本地一次完整绿跑；原始 120 records/163 命令与有效目标 104 records 的口径见[验证档案](../research/data/fem-gen-10/validation.json)。
+
+最终脚本的 [源码 run 47782258534](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47782258534) 已实际通过 104 项 Release 与 69 项 Python，0 数值失败/跳过/超时/旧复用；恢复 gate 完整通过 104 场景/146 命令。下一验收终点为最终文档 head 的证据复用、完整网站/草稿隔离和四项必需检查，随后锁定 SHA squash 合并。静态仿射 c/r/K/Robin 和本次三次显式载荷已经形成既有二维空间的可配置闭环；后续按真实算例选择区域源项、时变系数或新空间中的一个独立任务，不把输入三次误称为 P3 场完成。
+
 ## FEM-GEN-09 · 静态仿射 Robin 边界系数 · 2026-12-07
 
-状态：**review（实现与源码验收完成；最终检查/合并事实见 PR #104）**。基线 `0986f25b1f36e8d3ddc1463c742cd972812a1af1`；分支 `codex/fem-gen-09-affine-robin`。按用户要求先上传生产实现 `f25ed2da38282a302aac3b7beb47345913dcfac9`，再上传测试/示例/选测 `208f302b33c5c9ed89401b045e737b44aa6fe71d`；两次完整 tree 均核对相等。对应 [PR #104](https://github.com/saitoasukakawaii/EONSim-new/pull/104)。
+状态：**done（PR #104 已合入 main）**。已核实 [PR #104](https://github.com/saitoasukakawaii/EONSim-new/pull/104) 于北京时间 2026-12-07 15:59:24 squash 合入 `a53ecaea29a6812231101e552d14235c2f1d737f`，合并 tree 与最终验收 head 相同。下文保留原开发与源码验收来源。基线 `0986f25b1f36e8d3ddc1463c742cd972812a1af1`；分支 `codex/fem-gen-09-affine-robin`。按用户要求先上传生产实现 `f25ed2da38282a302aac3b7beb47345913dcfac9`，再上传测试/示例/选测 `208f302b33c5c9ed89401b045e737b44aa6fe71d`；两次完整 tree 均核对相等。
 
 已完成 P1/Q1/P2 的物理 XY 静态仿射 Robin、闭边端点/积分点严格正有限检查、MMS/边矩阵同点缓存、完整边界及 K/c/r 身份、七旧域零梯度兼容。锁定 Release 构建、3 项 CTest、40 项 Python、standalone 算子通过。新数值 12 场景由首轮 10 项与修复后 2 项共同覆盖，24 有效命令/26 实际命令；恢复首次 139 结果/193 命令、GEN08 两代表双向探针 2 场景/22 命令及实际 mixed 示例通过。夹具失败和示例读取器错误分别保留，未放宽容差或为归档重跑。
 

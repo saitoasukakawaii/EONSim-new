@@ -1,0 +1,1119 @@
+﻿2026-12-07T08:48:43.5714377Z Current runner version: '2.338.2'
+2026-12-07T08:48:43.5738775Z ##[group]Runner Image Provisioner
+2026-12-07T08:48:43.5739616Z Hosted Compute Agent
+2026-12-07T08:48:43.5740227Z Version: 20261111.635
+2026-12-07T08:48:43.5740829Z Commit: b8a594ea514ff44cadb5342986c68b1eac6e22ed
+2026-12-07T08:48:43.5741530Z Build Date: 2026-11-11T01:49:01Z
+2026-12-07T08:48:43.5742243Z Worker ID: {93e7ac88-d2d8-4263-8097-5da93eb5baa2}
+2026-12-07T08:48:43.5742944Z Region: us-east-1
+2026-12-07T08:48:43.5743494Z Cloud: AWS
+2026-12-07T08:48:43.5743994Z ##[endgroup]
+2026-12-07T08:48:43.5745781Z ##[group]Operating System
+2026-12-07T08:48:43.5746378Z Ubuntu
+2026-12-07T08:48:43.5746856Z 24.04.5
+2026-12-07T08:48:43.5747351Z LTS
+2026-12-07T08:48:43.5747828Z ##[endgroup]
+2026-12-07T08:48:43.5748319Z ##[group]Runner Image
+2026-12-07T08:48:43.5749236Z Image: ubuntu-24.04
+2026-12-07T08:48:43.5749854Z Version: 20261129.29.1
+2026-12-07T08:48:43.5751059Z Included Software: https://github.com/actions/runner-images/blob/ubuntu24/20261129.29/images/ubuntu/Ubuntu2404-Readme.md
+2026-12-07T08:48:43.5752567Z Image Release: https://github.com/actions/runner-images/releases/tag/ubuntu24%2F20261129.29
+2026-12-07T08:48:43.5753480Z ##[endgroup]
+2026-12-07T08:48:43.5754650Z ##[group]GITHUB_TOKEN Permissions
+2026-12-07T08:48:43.5757033Z Actions: read
+2026-12-07T08:48:43.5757624Z Contents: read
+2026-12-07T08:48:43.5758156Z Metadata: read
+2026-12-07T08:48:43.5758982Z ##[endgroup]
+2026-12-07T08:48:43.5761236Z Secret source: Actions
+2026-12-07T08:48:43.5762088Z Cache mode: write
+2026-12-07T08:48:43.5763203Z Prepare workflow directory
+2026-12-07T08:48:43.6093364Z Prepare all required actions
+2026-12-07T08:48:43.6166076Z Getting action download info
+2026-12-07T08:48:43.7855589Z Download action repository 'actions/checkout@v4' (SHA:11d5960a326750d5838078e36cf38b85af677262)
+2026-12-07T08:48:45.3065890Z Download action repository 'actions/upload-artifact@v4' (SHA:ea165f8d65b6e75b540449e92b4886f43607fa02)
+2026-12-07T08:48:45.5863138Z Complete job name: Select affected checks
+2026-12-07T08:48:45.6627197Z ##[group]Run actions/checkout@v4
+2026-12-07T08:48:45.6628299Z with:
+2026-12-07T08:48:45.6629344Z   fetch-depth: 0
+2026-12-07T08:48:45.6630129Z   persist-credentials: false
+2026-12-07T08:48:45.6631046Z   repository: saitoasukakawaii/EONSim-new
+2026-12-07T08:48:45.6638022Z   token: ***
+2026-12-07T08:48:45.6638913Z   ssh-strict: true
+2026-12-07T08:48:45.6639677Z   ssh-user: git
+2026-12-07T08:48:45.6640400Z   clean: true
+2026-12-07T08:48:45.6641170Z   sparse-checkout-cone-mode: true
+2026-12-07T08:48:45.6642088Z   fetch-tags: false
+2026-12-07T08:48:45.6642971Z   show-progress: true
+2026-12-07T08:48:45.6643731Z   lfs: false
+2026-12-07T08:48:45.6644565Z   submodules: false
+2026-12-07T08:48:45.6645339Z   set-safe-directory: true
+2026-12-07T08:48:45.6646236Z   allow-unsafe-pr-checkout: false
+2026-12-07T08:48:45.6647397Z ##[endgroup]
+2026-12-07T08:48:48.3042383Z Syncing repository: saitoasukakawaii/EONSim-new
+2026-12-07T08:48:48.3043815Z ##[group]Getting Git version info
+2026-12-07T08:48:48.3044398Z Working directory is '/home/runner/work/EONSim-new/EONSim-new'
+2026-12-07T08:48:48.3044963Z [command]/usr/bin/git version
+2026-12-07T08:48:48.5266915Z git version 2.56.1
+2026-12-07T08:48:48.5285504Z ##[endgroup]
+2026-12-07T08:48:48.5297951Z Temporarily overriding HOME='/home/runner/work/_temp/44dd568c-8a81-4980-a23c-2bafc347db9a' before making global git config changes
+2026-12-07T08:48:48.5298950Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-07T08:48:48.5302330Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/EONSim-new/EONSim-new
+2026-12-07T08:48:48.5355957Z Deleting the contents of '/home/runner/work/EONSim-new/EONSim-new'
+2026-12-07T08:48:48.5360815Z ##[group]Initializing the repository
+2026-12-07T08:48:48.5362148Z [command]/usr/bin/git init /home/runner/work/EONSim-new/EONSim-new
+2026-12-07T08:48:48.6636191Z hint: Using 'master' as the name for the initial branch. This default branch name
+2026-12-07T08:48:48.6636921Z hint: will change to "main" in Git 3.0. To configure the initial branch name
+2026-12-07T08:48:48.6637780Z hint: to use in all of your new repositories, which will suppress this warning,
+2026-12-07T08:48:48.6638190Z hint: call:
+2026-12-07T08:48:48.6638601Z hint:
+2026-12-07T08:48:48.6638957Z hint: 	git config --global init.defaultBranch <name>
+2026-12-07T08:48:48.6639313Z hint:
+2026-12-07T08:48:48.6639631Z hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+2026-12-07T08:48:48.6640079Z hint: 'development'. The just-created branch can be renamed via this command:
+2026-12-07T08:48:48.6640447Z hint:
+2026-12-07T08:48:48.6640738Z hint: 	git branch -m <name>
+2026-12-07T08:48:48.6640994Z hint:
+2026-12-07T08:48:48.6641328Z hint: Disable this message with "git config set advice.defaultBranchName false"
+2026-12-07T08:48:48.6645236Z Initialized empty Git repository in /home/runner/work/EONSim-new/EONSim-new/.git/
+2026-12-07T08:48:48.6652952Z [command]/usr/bin/git remote add origin https://github.com/saitoasukakawaii/EONSim-new
+2026-12-07T08:48:48.6717913Z ##[endgroup]
+2026-12-07T08:48:48.6718821Z ##[group]Disabling automatic garbage collection
+2026-12-07T08:48:48.6721558Z [command]/usr/bin/git config --local gc.auto 0
+2026-12-07T08:48:48.6745808Z ##[endgroup]
+2026-12-07T08:48:48.6746393Z ##[group]Setting up auth
+2026-12-07T08:48:48.6750879Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-07T08:48:48.6777201Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-07T08:48:49.0025655Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-07T08:48:49.0050089Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-07T08:48:49.0199503Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-07T08:48:49.0222305Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-12-07T08:48:49.0365492Z [command]/usr/bin/git config --local http.https://github.com/.extraheader AUTHORIZATION: basic ***
+2026-12-07T08:48:49.0389995Z ##[endgroup]
+2026-12-07T08:48:49.0390422Z ##[group]Fetching the repository
+2026-12-07T08:48:49.0404795Z [command]/usr/bin/git -c protocol.version=2 fetch --prune --no-recurse-submodules origin +refs/heads/*:refs/remotes/origin/* +refs/tags/*:refs/tags/* +aaa4288812783feb334baf3874a7b991353f0dbb:refs/remotes/pull/105/merge
+2026-12-07T08:48:58.0789381Z From https://github.com/saitoasukakawaii/EONSim-new
+2026-12-07T08:48:58.0790151Z  * [new branch]      codex/fem-gen-06-documentation           -> origin/codex/fem-gen-06-documentation
+2026-12-07T08:48:58.0791135Z  * [new branch]      codex/fem-gen-10-cubic-data              -> origin/codex/fem-gen-10-cubic-data
+2026-12-07T08:48:58.0791970Z  * [new branch]      codex/fsi-progress-snapshot-20261110     -> origin/codex/fsi-progress-snapshot-20261110
+2026-12-07T08:48:58.0792635Z  * [new branch]      codex/fsi-scalable-03-large-tube         -> origin/codex/fsi-scalable-03-large-tube
+2026-12-07T08:48:58.0793297Z  * [new branch]      codex/fsi-scalable-04-strict-residual    -> origin/codex/fsi-scalable-04-strict-residual
+2026-12-07T08:48:58.0793988Z  * [new branch]      codex/fsi-scalable-05                    -> origin/codex/fsi-scalable-05
+2026-12-07T08:48:58.0794683Z  * [new branch]      codex/fsi-scalable-05-c20-forcing-results -> origin/codex/fsi-scalable-05-c20-forcing-results
+2026-12-07T08:48:58.0795519Z  * [new branch]      codex/fsi-scalable-05-forcing-retry      -> origin/codex/fsi-scalable-05-forcing-retry
+2026-12-07T08:48:58.0796406Z  * [new branch]      codex/fsi-scalable-05-native-ms          -> origin/codex/fsi-scalable-05-native-ms
+2026-12-07T08:48:58.0797369Z  * [new branch]      codex/fsi-scalable-05-rcr-options        -> origin/codex/fsi-scalable-05-rcr-options
+2026-12-07T08:48:58.0798064Z  * [new branch]      codex/fsi-scalable-07                    -> origin/codex/fsi-scalable-07
+2026-12-07T08:48:58.0799055Z  * [new branch]      codex/fsi-scalable-09-solid-near-nullspace -> origin/codex/fsi-scalable-09-solid-near-nullspace
+2026-12-07T08:48:58.0799813Z  * [new branch]      codex/fsi05-c-trajectories               -> origin/codex/fsi05-c-trajectories
+2026-12-07T08:48:58.0800581Z  * [new branch]      codex/fsi05-communication-results        -> origin/codex/fsi05-communication-results
+2026-12-07T08:48:58.0801227Z  * [new branch]      codex/fsi05-extended-trajectory          -> origin/codex/fsi05-extended-trajectory
+2026-12-07T08:48:58.0801856Z  * [new branch]      codex/fsi05-long-windows                 -> origin/codex/fsi05-long-windows
+2026-12-07T08:48:58.0802600Z  * [new branch]      codex/fsi05-physics-telescope            -> origin/codex/fsi05-physics-telescope
+2026-12-07T08:48:58.0803305Z  * [new branch]      codex/fsi05-physics-telescope-delivery   -> origin/codex/fsi05-physics-telescope-delivery
+2026-12-07T08:48:58.0804100Z  * [new branch]      codex/fsi05-seven-cycles                 -> origin/codex/fsi05-seven-cycles
+2026-12-07T08:48:58.0804661Z  * [new branch]      main                                     -> origin/main
+2026-12-07T08:48:58.0805221Z  * [new ref]         aaa4288812783feb334baf3874a7b991353f0dbb -> pull/105/merge
+2026-12-07T08:48:58.0811769Z ##[endgroup]
+2026-12-07T08:48:58.0812516Z ##[group]Determining the checkout info
+2026-12-07T08:48:58.0813318Z ##[endgroup]
+2026-12-07T08:48:58.0813865Z [command]/usr/bin/git sparse-checkout disable
+2026-12-07T08:48:58.0888641Z [command]/usr/bin/git config --local --unset-all extensions.worktreeConfig
+2026-12-07T08:48:58.0909658Z ##[group]Checking out the ref
+2026-12-07T08:48:58.0913143Z [command]/usr/bin/git checkout --progress --force refs/remotes/pull/105/merge
+2026-12-07T08:48:59.1559207Z Updating files:  27% (766/2795)
+2026-12-07T08:48:59.2236980Z Updating files:  28% (783/2795)
+2026-12-07T08:48:59.2458823Z Updating files:  29% (811/2795)
+2026-12-07T08:48:59.2838966Z Updating files:  30% (839/2795)
+2026-12-07T08:48:59.2918978Z Updating files:  31% (867/2795)
+2026-12-07T08:48:59.3102863Z Updating files:  32% (895/2795)
+2026-12-07T08:48:59.3118180Z Updating files:  33% (923/2795)
+2026-12-07T08:48:59.3144238Z Updating files:  34% (951/2795)
+2026-12-07T08:48:59.3369770Z Updating files:  35% (979/2795)
+2026-12-07T08:48:59.3498355Z Updating files:  36% (1007/2795)
+2026-12-07T08:48:59.3531737Z Updating files:  37% (1035/2795)
+2026-12-07T08:48:59.3573840Z Updating files:  38% (1063/2795)
+2026-12-07T08:48:59.3629000Z Updating files:  39% (1091/2795)
+2026-12-07T08:48:59.3714979Z Updating files:  40% (1118/2795)
+2026-12-07T08:48:59.3759472Z Updating files:  41% (1146/2795)
+2026-12-07T08:48:59.4647489Z Updating files:  42% (1174/2795)
+2026-12-07T08:48:59.4922004Z Updating files:  43% (1202/2795)
+2026-12-07T08:48:59.5239630Z Updating files:  44% (1230/2795)
+2026-12-07T08:48:59.5489306Z Updating files:  45% (1258/2795)
+2026-12-07T08:48:59.5514219Z Updating files:  46% (1286/2795)
+2026-12-07T08:48:59.5593224Z Updating files:  47% (1314/2795)
+2026-12-07T08:48:59.5661776Z Updating files:  48% (1342/2795)
+2026-12-07T08:48:59.5734308Z Updating files:  49% (1370/2795)
+2026-12-07T08:48:59.5794637Z Updating files:  50% (1398/2795)
+2026-12-07T08:48:59.5847780Z Updating files:  51% (1426/2795)
+2026-12-07T08:48:59.6070604Z Updating files:  52% (1454/2795)
+2026-12-07T08:48:59.6197179Z Updating files:  53% (1482/2795)
+2026-12-07T08:48:59.6337596Z Updating files:  54% (1510/2795)
+2026-12-07T08:48:59.6596775Z Updating files:  55% (1538/2795)
+2026-12-07T08:48:59.6848701Z Updating files:  56% (1566/2795)
+2026-12-07T08:48:59.6896189Z Updating files:  57% (1594/2795)
+2026-12-07T08:48:59.6903051Z Updating files:  58% (1622/2795)
+2026-12-07T08:48:59.6911572Z Updating files:  59% (1650/2795)
+2026-12-07T08:48:59.6925407Z Updating files:  60% (1677/2795)
+2026-12-07T08:48:59.6957858Z Updating files:  61% (1705/2795)
+2026-12-07T08:48:59.6980579Z Updating files:  62% (1733/2795)
+2026-12-07T08:48:59.7009901Z Updating files:  63% (1761/2795)
+2026-12-07T08:48:59.7035989Z Updating files:  64% (1789/2795)
+2026-12-07T08:48:59.7047207Z Updating files:  65% (1817/2795)
+2026-12-07T08:48:59.7054394Z Updating files:  66% (1845/2795)
+2026-12-07T08:48:59.7060767Z Updating files:  67% (1873/2795)
+2026-12-07T08:48:59.7071345Z Updating files:  68% (1901/2795)
+2026-12-07T08:48:59.7084964Z Updating files:  69% (1929/2795)
+2026-12-07T08:48:59.7247206Z Updating files:  70% (1957/2795)
+2026-12-07T08:48:59.7302900Z Updating files:  71% (1985/2795)
+2026-12-07T08:48:59.7313698Z Updating files:  72% (2013/2795)
+2026-12-07T08:48:59.7321755Z Updating files:  73% (2041/2795)
+2026-12-07T08:48:59.7563075Z Updating files:  74% (2069/2795)
+2026-12-07T08:48:59.7733671Z Updating files:  75% (2097/2795)
+2026-12-07T08:48:59.7948258Z Updating files:  76% (2125/2795)
+2026-12-07T08:48:59.7953932Z Updating files:  77% (2153/2795)
+2026-12-07T08:48:59.7975040Z Updating files:  78% (2181/2795)
+2026-12-07T08:48:59.7993660Z Updating files:  79% (2209/2795)
+2026-12-07T08:48:59.9881628Z Updating files:  80% (2236/2795)
+2026-12-07T08:48:59.9965521Z Updating files:  81% (2264/2795)
+2026-12-07T08:48:59.9974614Z Updating files:  82% (2292/2795)
+2026-12-07T08:48:59.9987516Z Updating files:  83% (2320/2795)
+2026-12-07T08:49:00.0060956Z Updating files:  84% (2348/2795)
+2026-12-07T08:49:00.0069844Z Updating files:  85% (2376/2795)
+2026-12-07T08:49:00.0080741Z Updating files:  86% (2404/2795)
+2026-12-07T08:49:00.0088963Z Updating files:  87% (2432/2795)
+2026-12-07T08:49:00.0097775Z Updating files:  88% (2460/2795)
+2026-12-07T08:49:00.0112012Z Updating files:  89% (2488/2795)
+2026-12-07T08:49:00.0130171Z Updating files:  90% (2516/2795)
+2026-12-07T08:49:00.0148123Z Updating files:  91% (2544/2795)
+2026-12-07T08:49:00.0159994Z Updating files:  92% (2572/2795)
+2026-12-07T08:49:00.0175780Z Updating files:  93% (2600/2795)
+2026-12-07T08:49:00.0195658Z Updating files:  94% (2628/2795)
+2026-12-07T08:49:00.0217226Z Updating files:  95% (2656/2795)
+2026-12-07T08:49:00.0231911Z Updating files:  96% (2684/2795)
+2026-12-07T08:49:00.0248897Z Updating files:  97% (2712/2795)
+2026-12-07T08:49:00.0262378Z Updating files:  98% (2740/2795)
+2026-12-07T08:49:00.0270916Z Updating files:  99% (2768/2795)
+2026-12-07T08:49:00.0271349Z Updating files: 100% (2795/2795)
+2026-12-07T08:49:00.0271730Z Updating files: 100% (2795/2795), done.
+2026-12-07T08:49:00.0302315Z Note: switching to 'refs/remotes/pull/105/merge'.
+2026-12-07T08:49:00.0302556Z 
+2026-12-07T08:49:00.0302778Z You are in 'detached HEAD' state. You can look around, make experimental
+2026-12-07T08:49:00.0303230Z changes and commit them, and you can discard any commits you make in this
+2026-12-07T08:49:00.0303635Z state without impacting any branches by switching back to a branch.
+2026-12-07T08:49:00.0303909Z 
+2026-12-07T08:49:00.0304288Z If you want to create a new branch to retain commits you create, you may
+2026-12-07T08:49:00.0304850Z do so (now or later) by using -c with the switch command. Example:
+2026-12-07T08:49:00.0305072Z 
+2026-12-07T08:49:00.0305341Z   git switch -c <new-branch-name>
+2026-12-07T08:49:00.0305531Z 
+2026-12-07T08:49:00.0305649Z Or undo this operation with:
+2026-12-07T08:49:00.0305768Z 
+2026-12-07T08:49:00.0305900Z   git switch -
+2026-12-07T08:49:00.0306009Z 
+2026-12-07T08:49:00.0306269Z Turn off this advice by setting config variable advice.detachedHead to false
+2026-12-07T08:49:00.0306517Z 
+2026-12-07T08:49:00.0306821Z HEAD is now at aaa4288 Merge df3edcaaabc1b855ac7c7608d4c3ec0be725b811 into a53ecaea29a6812231101e552d14235c2f1d737f
+2026-12-07T08:49:00.0385264Z ##[endgroup]
+2026-12-07T08:49:00.0419320Z [command]/usr/bin/git log -1 --format=%H
+2026-12-07T08:49:00.0441346Z aaa4288812783feb334baf3874a7b991353f0dbb
+2026-12-07T08:49:00.0450225Z ##[group]Removing auth
+2026-12-07T08:49:00.0453123Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-07T08:49:00.0476008Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-07T08:49:00.0631765Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-07T08:49:00.0649083Z http.https://github.com/.extraheader
+2026-12-07T08:49:00.0653368Z [command]/usr/bin/git config --local --unset-all http.https://github.com/.extraheader
+2026-12-07T08:49:00.0677438Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-07T08:49:00.0823260Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-07T08:49:00.0845705Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-12-07T08:49:00.0989252Z ##[endgroup]
+2026-12-07T08:49:00.1164170Z ##[group]Run python3 scripts/cloud/selection.py --output build/ci/plan.json --selection "$CI_SELECTION" --tests "$CI_TESTS" --base "$CI_BASE"
+2026-12-07T08:49:00.1165006Z [36;1mpython3 scripts/cloud/selection.py --output build/ci/plan.json --selection "$CI_SELECTION" --tests "$CI_TESTS" --base "$CI_BASE"[0m
+2026-12-07T08:49:00.6345279Z shell: /usr/bin/bash -e {0}
+2026-12-07T08:49:00.6345624Z env:
+2026-12-07T08:49:00.6347998Z   GH_TOKEN: ***
+2026-12-07T08:49:00.6348263Z   CI_SELECTION: incremental
+2026-12-07T08:49:00.6348770Z   CI_TESTS: 
+2026-12-07T08:49:00.6349043Z   CI_BASE: origin/main
+2026-12-07T08:49:00.6349264Z ##[endgroup]
+2026-12-07T08:49:03.4480890Z {
+2026-12-07T08:49:03.4481520Z   "schema": 1,
+2026-12-07T08:49:03.4481972Z   "repository": "saitoasukakawaii/EONSim-new",
+2026-12-07T08:49:03.4482347Z   "pr": 105,
+2026-12-07T08:49:03.4482904Z   "base": "a53ecaea29a6812231101e552d14235c2f1d737f",
+2026-12-07T08:49:03.4483547Z   "head": "df3edcaaabc1b855ac7c7608d4c3ec0be725b811",
+2026-12-07T08:49:03.4483954Z   "commit": "aaa4288812783feb334baf3874a7b991353f0dbb",
+2026-12-07T08:49:03.4484396Z   "tree": "a7fb017cc6436808cdff011040223a2c978b0ab0",
+2026-12-07T08:49:03.4484904Z   "fingerprint": "311103395894bfe6da1cb51398f6d79d5590f8902cc41d0fe678cc5ad8dcdd3b",
+2026-12-07T08:49:03.4485384Z   "run_id": 47782258534,
+2026-12-07T08:49:03.4485680Z   "selection": "explicit",
+2026-12-07T08:49:03.4485996Z   "requested": "incremental",
+2026-12-07T08:49:03.4486282Z   "required": [
+2026-12-07T08:49:03.4486537Z     "adaptive_pc_mpi1",
+2026-12-07T08:49:03.4486867Z     "adaptive_pc_mpi2",
+2026-12-07T08:49:03.4487137Z     "adaptive_pc_mpi4",
+2026-12-07T08:49:03.4487424Z     "added_mass_pressure_mpi1",
+2026-12-07T08:49:03.4487775Z     "added_mass_pressure_mpi2",
+2026-12-07T08:49:03.4488059Z     "added_mass_pressure_mpi4",
+2026-12-07T08:49:03.4488377Z     "advanced_fsi_pc",
+2026-12-07T08:49:03.4488858Z     "distributed_mg_layout_mpi1",
+2026-12-07T08:49:03.4489125Z     "distributed_mg_layout_mpi2",
+2026-12-07T08:49:03.4489378Z     "distributed_mg_layout_mpi4",
+2026-12-07T08:49:03.4489617Z     "domains_verification",
+2026-12-07T08:49:03.4489883Z     "elastic_fsi_verification",
+2026-12-07T08:49:03.4490113Z     "element2d_oracles",
+2026-12-07T08:49:03.4490361Z     "field_amg_mpi1",
+2026-12-07T08:49:03.4490583Z     "field_amg_mpi2",
+2026-12-07T08:49:03.4490792Z     "field_amg_mpi4",
+2026-12-07T08:49:03.4491032Z     "fluid_verification",
+2026-12-07T08:49:03.4491262Z     "fsi_block_efficiency",
+2026-12-07T08:49:03.4491482Z     "fsi_branched_rcr",
+2026-12-07T08:49:03.4491728Z     "fsi_coo_verification",
+2026-12-07T08:49:03.4491953Z     "fsi_curved_inlet",
+2026-12-07T08:49:03.4492190Z     "fsi_diagnostics",
+2026-12-07T08:49:03.4492422Z     "fsi_diagnostics_mpi",
+2026-12-07T08:49:03.4492644Z     "fsi_flow",
+2026-12-07T08:49:03.4492960Z     "fsi_inlet",
+2026-12-07T08:49:03.4493173Z     "fsi_level_smoother_mpi1",
+2026-12-07T08:49:03.4493641Z     "fsi_level_smoother_mpi2",
+2026-12-07T08:49:03.4493886Z     "fsi_level_smoother_mpi4",
+2026-12-07T08:49:03.4494124Z     "fsi_metric_stabilization",
+2026-12-07T08:49:03.4494370Z     "fsi_moving_plane_rcr",
+2026-12-07T08:49:03.4494586Z     "fsi_periodic",
+2026-12-07T08:49:03.4495146Z     "fsi_pressure_convergence",
+2026-12-07T08:49:03.4495417Z     "fsi_pressure_operators",
+2026-12-07T08:49:03.4495688Z     "fsi_pressure_operators_mpi2",
+2026-12-07T08:49:03.4496094Z     "fsi_pressure_state",
+2026-12-07T08:49:03.4496317Z     "fsi_reservoir_pressure",
+2026-12-07T08:49:03.4496550Z     "fsi_sampled_inlet",
+2026-12-07T08:49:03.4496791Z     "fsi_tube",
+2026-12-07T08:49:03.4496994Z     "fsi_tube_rcr",
+2026-12-07T08:49:03.4497207Z     "fsi_tube_rcr_response",
+2026-12-07T08:49:03.4497445Z     "fsi_tube_wall_support",
+2026-12-07T08:49:03.4497689Z     "ghost_overlap_mpi1",
+2026-12-07T08:49:03.4497947Z     "ghost_overlap_mpi2",
+2026-12-07T08:49:03.4498192Z     "ghost_overlap_mpi4",
+2026-12-07T08:49:03.4498612Z     "interface_patch_mpi1",
+2026-12-07T08:49:03.4498894Z     "interface_patch_mpi2",
+2026-12-07T08:49:03.4499271Z     "interface_patch_mpi4",
+2026-12-07T08:49:03.4499507Z     "lame_wall",
+2026-12-07T08:49:03.4499725Z     "layout_policy_verification",
+2026-12-07T08:49:03.4499950Z     "matrix_free_mpi1",
+2026-12-07T08:49:03.4500186Z     "matrix_free_mpi2",
+2026-12-07T08:49:03.4500416Z     "matrix_free_mpi4",
+2026-12-07T08:49:03.4500741Z     "monolithic_fsi_mg_mpi1",
+2026-12-07T08:49:03.4500976Z     "monolithic_fsi_mg_mpi2",
+2026-12-07T08:49:03.4501419Z     "monolithic_fsi_mg_mpi4",
+2026-12-07T08:49:03.4501690Z     "monolithic_fsi_physical",
+2026-12-07T08:49:03.4501929Z     "monolithic_fsi_solid_status_mpi2",
+2026-12-07T08:49:03.4502188Z     "monolithic_fsi_solid_status_mpi4",
+2026-12-07T08:49:03.4502437Z     "p2_space_oracles",
+2026-12-07T08:49:03.4502653Z     "parallel_hdf5",
+2026-12-07T08:49:03.4502937Z     "parallel_hdf5_mpi",
+2026-12-07T08:49:03.4503164Z     "pc_rcr_port_mpi1",
+2026-12-07T08:49:03.4503380Z     "pc_rcr_port_mpi2",
+2026-12-07T08:49:03.4503603Z     "pc_rcr_port_mpi4",
+2026-12-07T08:49:03.4503816Z     "poisson_parallel",
+2026-12-07T08:49:03.4504068Z     "poisson_verification",
+2026-12-07T08:49:03.4504292Z     "pressure_schur_mpi1",
+2026-12-07T08:49:03.4504505Z     "pressure_schur_mpi2",
+2026-12-07T08:49:03.4504741Z     "pressure_schur_mpi4",
+2026-12-07T08:49:03.4504958Z     "rcr_port_fsi",
+2026-12-07T08:49:03.4505215Z     "rigid_fsi_verification",
+2026-12-07T08:49:03.4505444Z     "rigid_tube_verification",
+2026-12-07T08:49:03.4505653Z     "runtime_mpi",
+2026-12-07T08:49:03.4505877Z     "scalar2d_failure",
+2026-12-07T08:49:03.4506093Z     "scalar2d_space",
+2026-12-07T08:49:03.4506304Z     "scalar2d_time",
+2026-12-07T08:49:03.4506548Z     "scalar_affine_capacity",
+2026-12-07T08:49:03.4506786Z     "scalar_affine_capacity_restart",
+2026-12-07T08:49:03.4507044Z     "scalar_affine_diffusion",
+2026-12-07T08:49:03.4507279Z     "scalar_affine_diffusion_restart",
+2026-12-07T08:49:03.4507569Z     "scalar_affine_reaction",
+2026-12-07T08:49:03.4507818Z     "scalar_affine_reaction_restart",
+2026-12-07T08:49:03.4508061Z     "scalar_affine_robin",
+2026-12-07T08:49:03.4508301Z     "scalar_affine_robin_restart",
+2026-12-07T08:49:03.4508712Z     "scalar_assembly",
+2026-12-07T08:49:03.4508919Z     "scalar_capacity",
+2026-12-07T08:49:03.4509186Z     "scalar_capacity_restart",
+2026-12-07T08:49:03.4509421Z     "scalar_cubic_data",
+2026-12-07T08:49:03.4509650Z     "scalar_cubic_data_restart",
+2026-12-07T08:49:03.4509895Z     "scalar_materials_failure",
+2026-12-07T08:49:03.4510165Z     "scalar_materials_restart",
+2026-12-07T08:49:03.4510421Z     "scalar_materials_space",
+2026-12-07T08:49:03.4510653Z     "scalar_operator_oracles",
+2026-12-07T08:49:03.4510878Z     "scalar_p2_failure",
+2026-12-07T08:49:03.4511153Z     "scalar_p2_restart",
+2026-12-07T08:49:03.4511952Z     "scalar_p2_time",
+2026-12-07T08:49:03.4512177Z     "scalar_p2_verification",
+2026-12-07T08:49:03.4512406Z     "scalar_reaction",
+2026-12-07T08:49:03.4512715Z     "scalar_reaction_restart",
+2026-12-07T08:49:03.4512967Z     "scalar_space_oracles",
+2026-12-07T08:49:03.4513246Z     "scalar_space_oracles_mpi2",
+2026-12-07T08:49:03.4513486Z     "solid_verification",
+2026-12-07T08:49:03.4513707Z     "tri_p2_oracles",
+2026-12-07T08:49:03.4513902Z     "womersley_flow"
+2026-12-07T08:49:03.4514130Z   ],
+2026-12-07T08:49:03.4514338Z   "tests": [
+2026-12-07T08:49:03.4514536Z     "adaptive_pc_mpi1",
+2026-12-07T08:49:03.4514759Z     "adaptive_pc_mpi2",
+2026-12-07T08:49:03.4514972Z     "adaptive_pc_mpi4",
+2026-12-07T08:49:03.4515198Z     "added_mass_pressure_mpi1",
+2026-12-07T08:49:03.4515479Z     "added_mass_pressure_mpi2",
+2026-12-07T08:49:03.4515714Z     "added_mass_pressure_mpi4",
+2026-12-07T08:49:03.4515948Z     "advanced_fsi_pc",
+2026-12-07T08:49:03.4516171Z     "distributed_mg_layout_mpi1",
+2026-12-07T08:49:03.4516427Z     "distributed_mg_layout_mpi2",
+2026-12-07T08:49:03.4516680Z     "distributed_mg_layout_mpi4",
+2026-12-07T08:49:03.4516899Z     "domains_verification",
+2026-12-07T08:49:03.4517151Z     "elastic_fsi_verification",
+2026-12-07T08:49:03.4517442Z     "element2d_oracles",
+2026-12-07T08:49:03.4517663Z     "field_amg_mpi1",
+2026-12-07T08:49:03.4517929Z     "field_amg_mpi2",
+2026-12-07T08:49:03.4518127Z     "field_amg_mpi4",
+2026-12-07T08:49:03.4518358Z     "fluid_verification",
+2026-12-07T08:49:03.4518755Z     "fsi_block_efficiency",
+2026-12-07T08:49:03.4518993Z     "fsi_branched_rcr",
+2026-12-07T08:49:03.4519243Z     "fsi_coo_verification",
+2026-12-07T08:49:03.4519466Z     "fsi_curved_inlet",
+2026-12-07T08:49:03.4519692Z     "fsi_diagnostics",
+2026-12-07T08:49:03.4519914Z     "fsi_diagnostics_mpi",
+2026-12-07T08:49:03.4520121Z     "fsi_flow",
+2026-12-07T08:49:03.4520386Z     "fsi_inlet",
+2026-12-07T08:49:03.4520598Z     "fsi_level_smoother_mpi1",
+2026-12-07T08:49:03.4520839Z     "fsi_level_smoother_mpi2",
+2026-12-07T08:49:03.4521066Z     "fsi_level_smoother_mpi4",
+2026-12-07T08:49:03.4521284Z     "fsi_metric_stabilization",
+2026-12-07T08:49:03.4521597Z     "fsi_moving_plane_rcr",
+2026-12-07T08:49:03.4521818Z     "fsi_periodic",
+2026-12-07T08:49:03.4522030Z     "fsi_pressure_convergence",
+2026-12-07T08:49:03.4522282Z     "fsi_pressure_operators",
+2026-12-07T08:49:03.4522605Z     "fsi_pressure_operators_mpi2",
+2026-12-07T08:49:03.4522937Z     "fsi_pressure_state",
+2026-12-07T08:49:03.4523160Z     "fsi_reservoir_pressure",
+2026-12-07T08:49:03.4523388Z     "fsi_sampled_inlet",
+2026-12-07T08:49:03.4523615Z     "fsi_tube",
+2026-12-07T08:49:03.4523813Z     "fsi_tube_rcr",
+2026-12-07T08:49:03.4524061Z     "fsi_tube_rcr_response",
+2026-12-07T08:49:03.4524290Z     "fsi_tube_wall_support",
+2026-12-07T08:49:03.4524507Z     "ghost_overlap_mpi1",
+2026-12-07T08:49:03.4524754Z     "ghost_overlap_mpi2",
+2026-12-07T08:49:03.4524977Z     "ghost_overlap_mpi4",
+2026-12-07T08:49:03.4525251Z     "interface_patch_mpi1",
+2026-12-07T08:49:03.4525481Z     "interface_patch_mpi2",
+2026-12-07T08:49:03.4525695Z     "interface_patch_mpi4",
+2026-12-07T08:49:03.4525935Z     "lame_wall",
+2026-12-07T08:49:03.4526155Z     "layout_policy_verification",
+2026-12-07T08:49:03.4526414Z     "matrix_free_mpi1",
+2026-12-07T08:49:03.4526638Z     "matrix_free_mpi2",
+2026-12-07T08:49:03.4526855Z     "matrix_free_mpi4",
+2026-12-07T08:49:03.4527086Z     "monolithic_fsi_mg_mpi1",
+2026-12-07T08:49:03.4527318Z     "monolithic_fsi_mg_mpi2",
+2026-12-07T08:49:03.4527588Z     "monolithic_fsi_mg_mpi4",
+2026-12-07T08:49:03.4527827Z     "monolithic_fsi_physical",
+2026-12-07T08:49:03.4528069Z     "monolithic_fsi_solid_status_mpi2",
+2026-12-07T08:49:03.4528338Z     "monolithic_fsi_solid_status_mpi4",
+2026-12-07T08:49:03.4528762Z     "p2_space_oracles",
+2026-12-07T08:49:03.4528993Z     "parallel_hdf5",
+2026-12-07T08:49:03.4529240Z     "parallel_hdf5_mpi",
+2026-12-07T08:49:03.4529466Z     "pc_rcr_port_mpi1",
+2026-12-07T08:49:03.4529682Z     "pc_rcr_port_mpi2",
+2026-12-07T08:49:03.4529902Z     "pc_rcr_port_mpi4",
+2026-12-07T08:49:03.4530149Z     "poisson_parallel",
+2026-12-07T08:49:03.4530388Z     "poisson_verification",
+2026-12-07T08:49:03.4530714Z     "pressure_schur_mpi1",
+2026-12-07T08:49:03.4530951Z     "pressure_schur_mpi2",
+2026-12-07T08:49:03.4531207Z     "pressure_schur_mpi4",
+2026-12-07T08:49:03.4531998Z     "rcr_port_fsi",
+2026-12-07T08:49:03.4532223Z     "rigid_fsi_verification",
+2026-12-07T08:49:03.4532449Z     "rigid_tube_verification",
+2026-12-07T08:49:03.4532707Z     "runtime_mpi",
+2026-12-07T08:49:03.4532938Z     "scalar2d_failure",
+2026-12-07T08:49:03.4533210Z     "scalar2d_space",
+2026-12-07T08:49:03.4533430Z     "scalar2d_time",
+2026-12-07T08:49:03.4533645Z     "scalar_affine_capacity",
+2026-12-07T08:49:03.4533866Z     "scalar_affine_capacity_restart",
+2026-12-07T08:49:03.4534151Z     "scalar_affine_diffusion",
+2026-12-07T08:49:03.4534419Z     "scalar_affine_diffusion_restart",
+2026-12-07T08:49:03.4534668Z     "scalar_affine_reaction",
+2026-12-07T08:49:03.4534902Z     "scalar_affine_reaction_restart",
+2026-12-07T08:49:03.4535133Z     "scalar_affine_robin",
+2026-12-07T08:49:03.4535399Z     "scalar_affine_robin_restart",
+2026-12-07T08:49:03.4535636Z     "scalar_assembly",
+2026-12-07T08:49:03.4535897Z     "scalar_capacity",
+2026-12-07T08:49:03.4536125Z     "scalar_capacity_restart",
+2026-12-07T08:49:03.4536358Z     "scalar_cubic_data",
+2026-12-07T08:49:03.4536642Z     "scalar_cubic_data_restart",
+2026-12-07T08:49:03.4536878Z     "scalar_materials_failure",
+2026-12-07T08:49:03.4537186Z     "scalar_materials_restart",
+2026-12-07T08:49:03.4537431Z     "scalar_materials_space",
+2026-12-07T08:49:03.4537663Z     "scalar_operator_oracles",
+2026-12-07T08:49:03.4537915Z     "scalar_p2_failure",
+2026-12-07T08:49:03.4538130Z     "scalar_p2_restart",
+2026-12-07T08:49:03.4538331Z     "scalar_p2_time",
+2026-12-07T08:49:03.4538769Z     "scalar_p2_verification",
+2026-12-07T08:49:03.4539009Z     "scalar_reaction",
+2026-12-07T08:49:03.4539293Z     "scalar_reaction_restart",
+2026-12-07T08:49:03.4539524Z     "scalar_space_oracles",
+2026-12-07T08:49:03.4539741Z     "scalar_space_oracles_mpi2",
+2026-12-07T08:49:03.4539992Z     "solid_verification",
+2026-12-07T08:49:03.4540219Z     "tri_p2_oracles",
+2026-12-07T08:49:03.4540634Z     "womersley_flow"
+2026-12-07T08:49:03.4540839Z   ],
+2026-12-07T08:49:03.4541032Z   "reused": [],
+2026-12-07T08:49:03.4541247Z   "origins": {},
+2026-12-07T08:49:03.4541473Z   "previous_run_id": null,
+2026-12-07T08:49:03.4541728Z   "python": [
+2026-12-07T08:49:03.4541939Z     "tests/test_ci_selection.py",
+2026-12-07T08:49:03.4542191Z     "tests/test_cloud_evidence.py",
+2026-12-07T08:49:03.4542447Z     "tests/test_lame_wall.py",
+2026-12-07T08:49:03.4542703Z     "tests/test_rigid_tube.py",
+2026-12-07T08:49:03.4542970Z     "tests/test_scalar_cubic_data_reference.py",
+2026-12-07T08:49:03.4543291Z     "tests/test_womersley.py"
+2026-12-07T08:49:03.4543502Z   ],
+2026-12-07T08:49:03.4543709Z   "changes": {
+2026-12-07T08:49:03.4543939Z     "cases/scalar2d/cubic_data.yaml": [
+2026-12-07T08:49:03.4544221Z       "element2d_oracles",
+2026-12-07T08:49:03.4544442Z       "scalar2d_failure",
+2026-12-07T08:49:03.4544654Z       "scalar2d_space",
+2026-12-07T08:49:03.4544894Z       "scalar2d_time",
+2026-12-07T08:49:03.4545126Z       "scalar_cubic_data",
+2026-12-07T08:49:03.4545350Z       "scalar_cubic_data_restart",
+2026-12-07T08:49:03.4545602Z       "scalar_materials_failure",
+2026-12-07T08:49:03.4545840Z       "scalar_materials_restart",
+2026-12-07T08:49:03.4546085Z       "scalar_materials_space"
+2026-12-07T08:49:03.4546324Z     ],
+2026-12-07T08:49:03.4546560Z     "cmake/EONSimTests.cmake": [
+2026-12-07T08:49:03.4546807Z       "adaptive_pc_mpi1",
+2026-12-07T08:49:03.4547031Z       "adaptive_pc_mpi2",
+2026-12-07T08:49:03.4547264Z       "adaptive_pc_mpi4",
+2026-12-07T08:49:03.4547504Z       "added_mass_pressure_mpi1",
+2026-12-07T08:49:03.4547734Z       "added_mass_pressure_mpi2",
+2026-12-07T08:49:03.4547991Z       "added_mass_pressure_mpi4",
+2026-12-07T08:49:03.4548223Z       "advanced_fsi_pc",
+2026-12-07T08:49:03.4548633Z       "distributed_mg_layout_mpi1",
+2026-12-07T08:49:03.4548918Z       "distributed_mg_layout_mpi2",
+2026-12-07T08:49:03.4549181Z       "distributed_mg_layout_mpi4",
+2026-12-07T08:49:03.4549540Z       "domains_verification",
+2026-12-07T08:49:03.4549779Z       "elastic_fsi_verification",
+2026-12-07T08:49:03.4550018Z       "element2d_oracles",
+2026-12-07T08:49:03.4550269Z       "field_amg_mpi1",
+2026-12-07T08:49:03.4550488Z       "field_amg_mpi2",
+2026-12-07T08:49:03.4550712Z       "field_amg_mpi4",
+2026-12-07T08:49:03.4550927Z       "fluid_verification",
+2026-12-07T08:49:03.4551146Z       "fsi_block_efficiency",
+2026-12-07T08:49:03.4551437Z       "fsi_branched_rcr",
+2026-12-07T08:49:03.4551658Z       "fsi_coo_verification",
+2026-12-07T08:49:03.4551891Z       "fsi_curved_inlet",
+2026-12-07T08:49:03.4552105Z       "fsi_diagnostics",
+2026-12-07T08:49:03.4552317Z       "fsi_diagnostics_mpi",
+2026-12-07T08:49:03.4552577Z       "fsi_flow",
+2026-12-07T08:49:03.4552778Z       "fsi_inlet",
+2026-12-07T08:49:03.4552990Z       "fsi_level_smoother_mpi1",
+2026-12-07T08:49:03.4553230Z       "fsi_level_smoother_mpi2",
+2026-12-07T08:49:03.4553464Z       "fsi_level_smoother_mpi4",
+2026-12-07T08:49:03.4553802Z       "fsi_metric_stabilization",
+2026-12-07T08:49:03.4554095Z       "fsi_moving_plane_rcr",
+2026-12-07T08:49:03.4554320Z       "fsi_periodic",
+2026-12-07T08:49:03.4554552Z       "fsi_pressure_convergence",
+2026-12-07T08:49:03.4554807Z       "fsi_pressure_operators",
+2026-12-07T08:49:03.4555059Z       "fsi_pressure_operators_mpi2",
+2026-12-07T08:49:03.4555304Z       "fsi_pressure_state",
+2026-12-07T08:49:03.4555521Z       "fsi_reservoir_pressure",
+2026-12-07T08:49:03.4555770Z       "fsi_sampled_inlet",
+2026-12-07T08:49:03.4556005Z       "fsi_tube",
+2026-12-07T08:49:03.4556252Z       "fsi_tube_rcr",
+2026-12-07T08:49:03.4556464Z       "fsi_tube_rcr_response",
+2026-12-07T08:49:03.4556681Z       "fsi_tube_wall_support",
+2026-12-07T08:49:03.4556932Z       "ghost_overlap_mpi1",
+2026-12-07T08:49:03.4557180Z       "ghost_overlap_mpi2",
+2026-12-07T08:49:03.4557414Z       "ghost_overlap_mpi4",
+2026-12-07T08:49:03.4557653Z       "interface_patch_mpi1",
+2026-12-07T08:49:03.4557882Z       "interface_patch_mpi2",
+2026-12-07T08:49:03.4558122Z       "interface_patch_mpi4",
+2026-12-07T08:49:03.4558359Z       "lame_wall",
+2026-12-07T08:49:03.4558763Z       "matrix_free_mpi1",
+2026-12-07T08:49:03.4558995Z       "matrix_free_mpi2",
+2026-12-07T08:49:03.4559215Z       "matrix_free_mpi4",
+2026-12-07T08:49:03.4559447Z       "monolithic_fsi_mg_mpi1",
+2026-12-07T08:49:03.4559701Z       "monolithic_fsi_mg_mpi2",
+2026-12-07T08:49:03.4559923Z       "monolithic_fsi_mg_mpi4",
+2026-12-07T08:49:03.4560178Z       "monolithic_fsi_physical",
+2026-12-07T08:49:03.4560426Z       "monolithic_fsi_solid_status_mpi2",
+2026-12-07T08:49:03.4560685Z       "monolithic_fsi_solid_status_mpi4",
+2026-12-07T08:49:03.4560957Z       "p2_space_oracles",
+2026-12-07T08:49:03.4561198Z       "parallel_hdf5",
+2026-12-07T08:49:03.4561442Z       "parallel_hdf5_mpi",
+2026-12-07T08:49:03.4561663Z       "pc_rcr_port_mpi1",
+2026-12-07T08:49:03.4561878Z       "pc_rcr_port_mpi2",
+2026-12-07T08:49:03.4562124Z       "pc_rcr_port_mpi4",
+2026-12-07T08:49:03.4562344Z       "poisson_parallel",
+2026-12-07T08:49:03.4562677Z       "pressure_schur_mpi1",
+2026-12-07T08:49:03.4562921Z       "pressure_schur_mpi2",
+2026-12-07T08:49:03.4563137Z       "pressure_schur_mpi4",
+2026-12-07T08:49:03.4563413Z       "rcr_port_fsi",
+2026-12-07T08:49:03.4563657Z       "rigid_fsi_verification",
+2026-12-07T08:49:03.4563900Z       "rigid_tube_verification",
+2026-12-07T08:49:03.4564175Z       "runtime_mpi",
+2026-12-07T08:49:03.4564373Z       "scalar2d_failure",
+2026-12-07T08:49:03.4564627Z       "scalar2d_space",
+2026-12-07T08:49:03.4564843Z       "scalar2d_time",
+2026-12-07T08:49:03.4565063Z       "scalar_affine_capacity",
+2026-12-07T08:49:03.4565310Z       "scalar_affine_capacity_restart",
+2026-12-07T08:49:03.4565560Z       "scalar_affine_diffusion",
+2026-12-07T08:49:03.4565860Z       "scalar_affine_diffusion_restart",
+2026-12-07T08:49:03.4566113Z       "scalar_affine_reaction",
+2026-12-07T08:49:03.4566347Z       "scalar_affine_reaction_restart",
+2026-12-07T08:49:03.4566681Z       "scalar_affine_robin",
+2026-12-07T08:49:03.4566918Z       "scalar_affine_robin_restart",
+2026-12-07T08:49:03.4567187Z       "scalar_assembly",
+2026-12-07T08:49:03.4567408Z       "scalar_capacity",
+2026-12-07T08:49:03.4567617Z       "scalar_capacity_restart",
+2026-12-07T08:49:03.4567869Z       "scalar_cubic_data",
+2026-12-07T08:49:03.4568103Z       "scalar_cubic_data_restart",
+2026-12-07T08:49:03.4568537Z       "scalar_materials_failure",
+2026-12-07T08:49:03.4568785Z       "scalar_materials_restart",
+2026-12-07T08:49:03.4569004Z       "scalar_materials_space",
+2026-12-07T08:49:03.4569263Z       "scalar_operator_oracles",
+2026-12-07T08:49:03.4569495Z       "scalar_p2_failure",
+2026-12-07T08:49:03.4569736Z       "scalar_p2_restart",
+2026-12-07T08:49:03.4569963Z       "scalar_p2_time",
+2026-12-07T08:49:03.4570183Z       "scalar_p2_verification",
+2026-12-07T08:49:03.4570420Z       "scalar_reaction",
+2026-12-07T08:49:03.4570646Z       "scalar_reaction_restart",
+2026-12-07T08:49:03.4570929Z       "scalar_space_oracles",
+2026-12-07T08:49:03.4571174Z       "scalar_space_oracles_mpi2",
+2026-12-07T08:49:03.4571469Z       "solid_verification",
+2026-12-07T08:49:03.4572441Z       "tri_p2_oracles",
+2026-12-07T08:49:03.4572653Z       "womersley_flow"
+2026-12-07T08:49:03.4572872Z     ],
+2026-12-07T08:49:03.4573098Z     "include/eonsim/config.hpp": [
+2026-12-07T08:49:03.4573341Z       "domains_verification",
+2026-12-07T08:49:03.4573569Z       "elastic_fsi_verification",
+2026-12-07T08:49:03.4573810Z       "fluid_verification",
+2026-12-07T08:49:03.4574063Z       "fsi_branched_rcr",
+2026-12-07T08:49:03.4574296Z       "fsi_curved_inlet",
+2026-12-07T08:49:03.4574514Z       "fsi_diagnostics",
+2026-12-07T08:49:03.4574785Z       "fsi_diagnostics_mpi",
+2026-12-07T08:49:03.4575020Z       "fsi_flow",
+2026-12-07T08:49:03.4575235Z       "fsi_inlet",
+2026-12-07T08:49:03.4575455Z       "fsi_metric_stabilization",
+2026-12-07T08:49:03.4575683Z       "fsi_moving_plane_rcr",
+2026-12-07T08:49:03.4575896Z       "fsi_periodic",
+2026-12-07T08:49:03.4576140Z       "fsi_pressure_convergence",
+2026-12-07T08:49:03.4576421Z       "fsi_pressure_state",
+2026-12-07T08:49:03.4576653Z       "fsi_reservoir_pressure",
+2026-12-07T08:49:03.4576877Z       "fsi_sampled_inlet",
+2026-12-07T08:49:03.4577080Z       "fsi_tube",
+2026-12-07T08:49:03.4577303Z       "fsi_tube_rcr",
+2026-12-07T08:49:03.4577533Z       "fsi_tube_rcr_response",
+2026-12-07T08:49:03.4577769Z       "fsi_tube_wall_support",
+2026-12-07T08:49:03.4578013Z       "layout_policy_verification",
+2026-12-07T08:49:03.4578257Z       "p2_space_oracles",
+2026-12-07T08:49:03.4578776Z       "poisson_parallel",
+2026-12-07T08:49:03.4579008Z       "rigid_fsi_verification",
+2026-12-07T08:49:03.4579247Z       "rigid_tube_verification",
+2026-12-07T08:49:03.4579491Z       "scalar2d_space",
+2026-12-07T08:49:03.4579712Z       "scalar_affine_capacity",
+2026-12-07T08:49:03.4579961Z       "scalar_affine_capacity_restart",
+2026-12-07T08:49:03.4580230Z       "scalar_affine_diffusion",
+2026-12-07T08:49:03.4580468Z       "scalar_affine_diffusion_restart",
+2026-12-07T08:49:03.4580736Z       "scalar_affine_reaction",
+2026-12-07T08:49:03.4580973Z       "scalar_affine_reaction_restart",
+2026-12-07T08:49:03.4581270Z       "scalar_affine_robin",
+2026-12-07T08:49:03.4581497Z       "scalar_affine_robin_restart",
+2026-12-07T08:49:03.4581724Z       "scalar_capacity",
+2026-12-07T08:49:03.4581970Z       "scalar_capacity_restart",
+2026-12-07T08:49:03.4582209Z       "scalar_cubic_data",
+2026-12-07T08:49:03.4582435Z       "scalar_cubic_data_restart",
+2026-12-07T08:49:03.4582709Z       "scalar_materials_failure",
+2026-12-07T08:49:03.4582946Z       "scalar_materials_restart",
+2026-12-07T08:49:03.4583190Z       "scalar_materials_space",
+2026-12-07T08:49:03.4583420Z       "scalar_p2_failure",
+2026-12-07T08:49:03.4583673Z       "scalar_p2_restart",
+2026-12-07T08:49:03.4583918Z       "scalar_p2_time",
+2026-12-07T08:49:03.4584133Z       "scalar_p2_verification",
+2026-12-07T08:49:03.4584373Z       "scalar_reaction",
+2026-12-07T08:49:03.4584695Z       "scalar_reaction_restart",
+2026-12-07T08:49:03.4584942Z       "solid_verification",
+2026-12-07T08:49:03.4585235Z       "tri_p2_oracles",
+2026-12-07T08:49:03.4585451Z       "womersley_flow"
+2026-12-07T08:49:03.4585664Z     ],
+2026-12-07T08:49:03.4585881Z     "scripts/cloud/selection.json": [
+2026-12-07T08:49:03.4586166Z       "poisson_verification"
+2026-12-07T08:49:03.4586411Z     ],
+2026-12-07T08:49:03.4586609Z     "src/core/config.cpp": [
+2026-12-07T08:49:03.4586839Z       "domains_verification",
+2026-12-07T08:49:03.4587085Z       "elastic_fsi_verification",
+2026-12-07T08:49:03.4587339Z       "fluid_verification",
+2026-12-07T08:49:03.4587570Z       "fsi_branched_rcr",
+2026-12-07T08:49:03.4587783Z       "fsi_curved_inlet",
+2026-12-07T08:49:03.4587988Z       "fsi_diagnostics",
+2026-12-07T08:49:03.4588229Z       "fsi_diagnostics_mpi",
+2026-12-07T08:49:03.4588698Z       "fsi_flow",
+2026-12-07T08:49:03.4588922Z       "fsi_inlet",
+2026-12-07T08:49:03.4589134Z       "fsi_metric_stabilization",
+2026-12-07T08:49:03.4589366Z       "fsi_moving_plane_rcr",
+2026-12-07T08:49:03.4589683Z       "fsi_periodic",
+2026-12-07T08:49:03.4589930Z       "fsi_pressure_convergence",
+2026-12-07T08:49:03.4590172Z       "fsi_pressure_state",
+2026-12-07T08:49:03.4590413Z       "fsi_reservoir_pressure",
+2026-12-07T08:49:03.4590645Z       "fsi_sampled_inlet",
+2026-12-07T08:49:03.4590874Z       "fsi_tube",
+2026-12-07T08:49:03.4591122Z       "fsi_tube_rcr",
+2026-12-07T08:49:03.4591344Z       "fsi_tube_rcr_response",
+2026-12-07T08:49:03.4591584Z       "fsi_tube_wall_support",
+2026-12-07T08:49:03.4591808Z       "lame_wall",
+2026-12-07T08:49:03.4592036Z       "layout_policy_verification",
+2026-12-07T08:49:03.4592296Z       "p2_space_oracles",
+2026-12-07T08:49:03.4592507Z       "poisson_parallel",
+2026-12-07T08:49:03.4592748Z       "rigid_fsi_verification",
+2026-12-07T08:49:03.4592984Z       "rigid_tube_verification",
+2026-12-07T08:49:03.4593219Z       "scalar2d_space",
+2026-12-07T08:49:03.4593498Z       "scalar_affine_capacity",
+2026-12-07T08:49:03.4593730Z       "scalar_affine_capacity_restart",
+2026-12-07T08:49:03.4594013Z       "scalar_affine_diffusion",
+2026-12-07T08:49:03.4594256Z       "scalar_affine_diffusion_restart",
+2026-12-07T08:49:03.4594504Z       "scalar_affine_reaction",
+2026-12-07T08:49:03.4594767Z       "scalar_affine_reaction_restart",
+2026-12-07T08:49:03.4595012Z       "scalar_affine_robin",
+2026-12-07T08:49:03.4595253Z       "scalar_affine_robin_restart",
+2026-12-07T08:49:03.4595496Z       "scalar_capacity",
+2026-12-07T08:49:03.4595797Z       "scalar_capacity_restart",
+2026-12-07T08:49:03.4596058Z       "scalar_cubic_data",
+2026-12-07T08:49:03.4596291Z       "scalar_cubic_data_restart",
+2026-12-07T08:49:03.4596541Z       "scalar_materials_failure",
+2026-12-07T08:49:03.4596779Z       "scalar_materials_restart",
+2026-12-07T08:49:03.4597006Z       "scalar_materials_space",
+2026-12-07T08:49:03.4597325Z       "scalar_p2_failure",
+2026-12-07T08:49:03.4597545Z       "scalar_p2_restart",
+2026-12-07T08:49:03.4597776Z       "scalar_p2_time",
+2026-12-07T08:49:03.4597997Z       "scalar_p2_verification",
+2026-12-07T08:49:03.4598258Z       "scalar_reaction",
+2026-12-07T08:49:03.4598675Z       "scalar_reaction_restart",
+2026-12-07T08:49:03.4598915Z       "solid_verification",
+2026-12-07T08:49:03.4599163Z       "tri_p2_oracles",
+2026-12-07T08:49:03.4599380Z       "womersley_flow"
+2026-12-07T08:49:03.4599573Z     ],
+2026-12-07T08:49:03.4599824Z     "src/physics/scalar2d.cpp": [
+2026-12-07T08:49:03.4600061Z       "element2d_oracles",
+2026-12-07T08:49:03.4600285Z       "scalar2d_failure",
+2026-12-07T08:49:03.4600515Z       "scalar2d_space",
+2026-12-07T08:49:03.4600745Z       "scalar2d_time",
+2026-12-07T08:49:03.4601006Z       "scalar_affine_capacity",
+2026-12-07T08:49:03.4601244Z       "scalar_affine_capacity_restart",
+2026-12-07T08:49:03.4601498Z       "scalar_affine_diffusion",
+2026-12-07T08:49:03.4601752Z       "scalar_affine_diffusion_restart",
+2026-12-07T08:49:03.4601999Z       "scalar_affine_reaction",
+2026-12-07T08:49:03.4602264Z       "scalar_affine_reaction_restart",
+2026-12-07T08:49:03.4602684Z       "scalar_affine_robin",
+2026-12-07T08:49:03.4602916Z       "scalar_affine_robin_restart",
+2026-12-07T08:49:03.4603211Z       "scalar_assembly",
+2026-12-07T08:49:03.4603456Z       "scalar_capacity",
+2026-12-07T08:49:03.4603689Z       "scalar_capacity_restart",
+2026-12-07T08:49:03.4603923Z       "scalar_cubic_data",
+2026-12-07T08:49:03.4604141Z       "scalar_cubic_data_restart",
+2026-12-07T08:49:03.4604401Z       "scalar_materials_failure",
+2026-12-07T08:49:03.4604658Z       "scalar_materials_restart",
+2026-12-07T08:49:03.4604896Z       "scalar_materials_space",
+2026-12-07T08:49:03.4605131Z       "scalar_reaction",
+2026-12-07T08:49:03.4605354Z       "scalar_reaction_restart"
+2026-12-07T08:49:03.4605608Z     ],
+2026-12-07T08:49:03.4605828Z     "src/physics/scalar_p2.cpp": [
+2026-12-07T08:49:03.4606069Z       "p2_space_oracles",
+2026-12-07T08:49:03.4606306Z       "scalar_affine_capacity",
+2026-12-07T08:49:03.4606590Z       "scalar_affine_capacity_restart",
+2026-12-07T08:49:03.4606847Z       "scalar_affine_diffusion",
+2026-12-07T08:49:03.4607166Z       "scalar_affine_diffusion_restart",
+2026-12-07T08:49:03.4607406Z       "scalar_affine_reaction",
+2026-12-07T08:49:03.4607666Z       "scalar_affine_reaction_restart",
+2026-12-07T08:49:03.4607911Z       "scalar_affine_robin",
+2026-12-07T08:49:03.4608182Z       "scalar_affine_robin_restart",
+2026-12-07T08:49:03.4608588Z       "scalar_assembly",
+2026-12-07T08:49:03.4608805Z       "scalar_capacity",
+2026-12-07T08:49:03.4609055Z       "scalar_capacity_restart",
+2026-12-07T08:49:03.4609286Z       "scalar_cubic_data",
+2026-12-07T08:49:03.4609508Z       "scalar_cubic_data_restart",
+2026-12-07T08:49:03.4609776Z       "scalar_materials_failure",
+2026-12-07T08:49:03.4610012Z       "scalar_materials_restart",
+2026-12-07T08:49:03.4610258Z       "scalar_materials_space",
+2026-12-07T08:49:03.4610512Z       "scalar_p2_failure",
+2026-12-07T08:49:03.4610731Z       "scalar_p2_restart",
+2026-12-07T08:49:03.4610973Z       "scalar_p2_time",
+2026-12-07T08:49:03.4611195Z       "scalar_p2_verification",
+2026-12-07T08:49:03.4611431Z       "scalar_reaction",
+2026-12-07T08:49:03.4611650Z       "scalar_reaction_restart",
+2026-12-07T08:49:03.4611864Z       "tri_p2_oracles"
+2026-12-07T08:49:03.4612107Z     ],
+2026-12-07T08:49:03.4612314Z     "tests/test_ci_selection.py": [],
+2026-12-07T08:49:03.4612589Z     "tests/test_scalar_cubic_data_reference.py": [],
+2026-12-07T08:49:03.4612916Z     "tests/verify_scalar_cubic_data.py": [
+2026-12-07T08:49:03.4613153Z       "scalar_cubic_data",
+2026-12-07T08:49:03.4613414Z       "scalar_cubic_data_restart"
+2026-12-07T08:49:03.4613636Z     ],
+2026-12-07T08:49:03.4613855Z     "tests/verify_scalar_cubic_data_restart.py": [
+2026-12-07T08:49:03.4614129Z       "scalar_cubic_data_restart"
+2026-12-07T08:49:03.4614350Z     ]
+2026-12-07T08:49:03.4614556Z   },
+2026-12-07T08:49:03.4614741Z   "delta": {
+2026-12-07T08:49:03.4614938Z     "cases/scalar2d/cubic_data.yaml": [
+2026-12-07T08:49:03.4615227Z       "element2d_oracles",
+2026-12-07T08:49:03.4615449Z       "scalar2d_failure",
+2026-12-07T08:49:03.4615695Z       "scalar2d_space",
+2026-12-07T08:49:03.4615909Z       "scalar2d_time",
+2026-12-07T08:49:03.4616112Z       "scalar_cubic_data",
+2026-12-07T08:49:03.4616363Z       "scalar_cubic_data_restart",
+2026-12-07T08:49:03.4616601Z       "scalar_materials_failure",
+2026-12-07T08:49:03.4616901Z       "scalar_materials_restart",
+2026-12-07T08:49:03.4617144Z       "scalar_materials_space"
+2026-12-07T08:49:03.4617368Z     ],
+2026-12-07T08:49:03.4617604Z     "cmake/EONSimTests.cmake": [
+2026-12-07T08:49:03.4617837Z       "adaptive_pc_mpi1",
+2026-12-07T08:49:03.4618073Z       "adaptive_pc_mpi2",
+2026-12-07T08:49:03.4618301Z       "adaptive_pc_mpi4",
+2026-12-07T08:49:03.4618728Z       "added_mass_pressure_mpi1",
+2026-12-07T08:49:03.4618995Z       "added_mass_pressure_mpi2",
+2026-12-07T08:49:03.4619234Z       "added_mass_pressure_mpi4",
+2026-12-07T08:49:03.4619533Z       "advanced_fsi_pc",
+2026-12-07T08:49:03.4619787Z       "distributed_mg_layout_mpi1",
+2026-12-07T08:49:03.4620130Z       "distributed_mg_layout_mpi2",
+2026-12-07T08:49:03.4620421Z       "distributed_mg_layout_mpi4",
+2026-12-07T08:49:03.4620680Z       "domains_verification",
+2026-12-07T08:49:03.4620908Z       "elastic_fsi_verification",
+2026-12-07T08:49:03.4621166Z       "element2d_oracles",
+2026-12-07T08:49:03.4621383Z       "field_amg_mpi1",
+2026-12-07T08:49:03.4621597Z       "field_amg_mpi2",
+2026-12-07T08:49:03.4621835Z       "field_amg_mpi4",
+2026-12-07T08:49:03.4622049Z       "fluid_verification",
+2026-12-07T08:49:03.4622316Z       "fsi_block_efficiency",
+2026-12-07T08:49:03.4622546Z       "fsi_branched_rcr",
+2026-12-07T08:49:03.4622788Z       "fsi_coo_verification",
+2026-12-07T08:49:03.4623039Z       "fsi_curved_inlet",
+2026-12-07T08:49:03.4623256Z       "fsi_diagnostics",
+2026-12-07T08:49:03.4623487Z       "fsi_diagnostics_mpi",
+2026-12-07T08:49:03.4623705Z       "fsi_flow",
+2026-12-07T08:49:03.4623890Z       "fsi_inlet",
+2026-12-07T08:49:03.4624142Z       "fsi_level_smoother_mpi1",
+2026-12-07T08:49:03.4624382Z       "fsi_level_smoother_mpi2",
+2026-12-07T08:49:03.4624661Z       "fsi_level_smoother_mpi4",
+2026-12-07T08:49:03.4624906Z       "fsi_metric_stabilization",
+2026-12-07T08:49:03.4625158Z       "fsi_moving_plane_rcr",
+2026-12-07T08:49:03.4625420Z       "fsi_periodic",
+2026-12-07T08:49:03.4625640Z       "fsi_pressure_convergence",
+2026-12-07T08:49:03.4625883Z       "fsi_pressure_operators",
+2026-12-07T08:49:03.4626133Z       "fsi_pressure_operators_mpi2",
+2026-12-07T08:49:03.4626374Z       "fsi_pressure_state",
+2026-12-07T08:49:03.4626626Z       "fsi_reservoir_pressure",
+2026-12-07T08:49:03.4626857Z       "fsi_sampled_inlet",
+2026-12-07T08:49:03.4627057Z       "fsi_tube",
+2026-12-07T08:49:03.4627309Z       "fsi_tube_rcr",
+2026-12-07T08:49:03.4627574Z       "fsi_tube_rcr_response",
+2026-12-07T08:49:03.4627832Z       "fsi_tube_wall_support",
+2026-12-07T08:49:03.4628057Z       "ghost_overlap_mpi1",
+2026-12-07T08:49:03.4628276Z       "ghost_overlap_mpi2",
+2026-12-07T08:49:03.4628710Z       "ghost_overlap_mpi4",
+2026-12-07T08:49:03.4628940Z       "interface_patch_mpi1",
+2026-12-07T08:49:03.4629191Z       "interface_patch_mpi2",
+2026-12-07T08:49:03.4629426Z       "interface_patch_mpi4",
+2026-12-07T08:49:03.4629648Z       "lame_wall",
+2026-12-07T08:49:03.4629894Z       "matrix_free_mpi1",
+2026-12-07T08:49:03.4630109Z       "matrix_free_mpi2",
+2026-12-07T08:49:03.4630340Z       "matrix_free_mpi4",
+2026-12-07T08:49:03.4630569Z       "monolithic_fsi_mg_mpi1",
+2026-12-07T08:49:03.4630805Z       "monolithic_fsi_mg_mpi2",
+2026-12-07T08:49:03.4631042Z       "monolithic_fsi_mg_mpi4",
+2026-12-07T08:49:03.4631273Z       "monolithic_fsi_physical",
+2026-12-07T08:49:03.4631521Z       "monolithic_fsi_solid_status_mpi2",
+2026-12-07T08:49:03.4631801Z       "monolithic_fsi_solid_status_mpi4",
+2026-12-07T08:49:03.4632049Z       "p2_space_oracles",
+2026-12-07T08:49:03.4632303Z       "parallel_hdf5",
+2026-12-07T08:49:03.4632520Z       "parallel_hdf5_mpi",
+2026-12-07T08:49:03.4632743Z       "pc_rcr_port_mpi1",
+2026-12-07T08:49:03.4632981Z       "pc_rcr_port_mpi2",
+2026-12-07T08:49:03.4633202Z       "pc_rcr_port_mpi4",
+2026-12-07T08:49:03.4633417Z       "poisson_parallel",
+2026-12-07T08:49:03.4633644Z       "pressure_schur_mpi1",
+2026-12-07T08:49:03.4633913Z       "pressure_schur_mpi2",
+2026-12-07T08:49:03.4634143Z       "pressure_schur_mpi4",
+2026-12-07T08:49:03.4634365Z       "rcr_port_fsi",
+2026-12-07T08:49:03.4634607Z       "rigid_fsi_verification",
+2026-12-07T08:49:03.4634847Z       "rigid_tube_verification",
+2026-12-07T08:49:03.4635092Z       "runtime_mpi",
+2026-12-07T08:49:03.4635312Z       "scalar2d_failure",
+2026-12-07T08:49:03.4635528Z       "scalar2d_space",
+2026-12-07T08:49:03.4635726Z       "scalar2d_time",
+2026-12-07T08:49:03.4635959Z       "scalar_affine_capacity",
+2026-12-07T08:49:03.4636216Z       "scalar_affine_capacity_restart",
+2026-12-07T08:49:03.4636462Z       "scalar_affine_diffusion",
+2026-12-07T08:49:03.4636708Z       "scalar_affine_diffusion_restart",
+2026-12-07T08:49:03.4637043Z       "scalar_affine_reaction",
+2026-12-07T08:49:03.4637299Z       "scalar_affine_reaction_restart",
+2026-12-07T08:49:03.4637557Z       "scalar_affine_robin",
+2026-12-07T08:49:03.4637792Z       "scalar_affine_robin_restart",
+2026-12-07T08:49:03.4638099Z       "scalar_assembly",
+2026-12-07T08:49:03.4638319Z       "scalar_capacity",
+2026-12-07T08:49:03.4638719Z       "scalar_capacity_restart",
+2026-12-07T08:49:03.4638971Z       "scalar_cubic_data",
+2026-12-07T08:49:03.4639193Z       "scalar_cubic_data_restart",
+2026-12-07T08:49:03.4639488Z       "scalar_materials_failure",
+2026-12-07T08:49:03.4639730Z       "scalar_materials_restart",
+2026-12-07T08:49:03.4639981Z       "scalar_materials_space",
+2026-12-07T08:49:03.4640229Z       "scalar_operator_oracles",
+2026-12-07T08:49:03.4640452Z       "scalar_p2_failure",
+2026-12-07T08:49:03.4640695Z       "scalar_p2_restart",
+2026-12-07T08:49:03.4640914Z       "scalar_p2_time",
+2026-12-07T08:49:03.4641132Z       "scalar_p2_verification",
+2026-12-07T08:49:03.4641385Z       "scalar_reaction",
+2026-12-07T08:49:03.4641609Z       "scalar_reaction_restart",
+2026-12-07T08:49:03.4641932Z       "scalar_space_oracles",
+2026-12-07T08:49:03.4642170Z       "scalar_space_oracles_mpi2",
+2026-12-07T08:49:03.4642432Z       "solid_verification",
+2026-12-07T08:49:03.4642768Z       "tri_p2_oracles",
+2026-12-07T08:49:03.4642990Z       "womersley_flow"
+2026-12-07T08:49:03.4643215Z     ],
+2026-12-07T08:49:03.4643420Z     "include/eonsim/config.hpp": [
+2026-12-07T08:49:03.4643655Z       "domains_verification",
+2026-12-07T08:49:03.4643924Z       "elastic_fsi_verification",
+2026-12-07T08:49:03.4644160Z       "fluid_verification",
+2026-12-07T08:49:03.4644426Z       "fsi_branched_rcr",
+2026-12-07T08:49:03.4644642Z       "fsi_curved_inlet",
+2026-12-07T08:49:03.4644859Z       "fsi_diagnostics",
+2026-12-07T08:49:03.4645104Z       "fsi_diagnostics_mpi",
+2026-12-07T08:49:03.4645325Z       "fsi_flow",
+2026-12-07T08:49:03.4645526Z       "fsi_inlet",
+2026-12-07T08:49:03.4645744Z       "fsi_metric_stabilization",
+2026-12-07T08:49:03.4646004Z       "fsi_moving_plane_rcr",
+2026-12-07T08:49:03.4646246Z       "fsi_periodic",
+2026-12-07T08:49:03.4646464Z       "fsi_pressure_convergence",
+2026-12-07T08:49:03.4646721Z       "fsi_pressure_state",
+2026-12-07T08:49:03.4646951Z       "fsi_reservoir_pressure",
+2026-12-07T08:49:03.4647194Z       "fsi_sampled_inlet",
+2026-12-07T08:49:03.4647419Z       "fsi_tube",
+2026-12-07T08:49:03.4647622Z       "fsi_tube_rcr",
+2026-12-07T08:49:03.4647822Z       "fsi_tube_rcr_response",
+2026-12-07T08:49:03.4648073Z       "fsi_tube_wall_support",
+2026-12-07T08:49:03.4648367Z       "layout_policy_verification",
+2026-12-07T08:49:03.4648775Z       "p2_space_oracles",
+2026-12-07T08:49:03.4649005Z       "poisson_parallel",
+2026-12-07T08:49:03.4649245Z       "rigid_fsi_verification",
+2026-12-07T08:49:03.4649498Z       "rigid_tube_verification",
+2026-12-07T08:49:03.4649740Z       "scalar2d_space",
+2026-12-07T08:49:03.4649956Z       "scalar_affine_capacity",
+2026-12-07T08:49:03.4650204Z       "scalar_affine_capacity_restart",
+2026-12-07T08:49:03.4650453Z       "scalar_affine_diffusion",
+2026-12-07T08:49:03.4650713Z       "scalar_affine_diffusion_restart",
+2026-12-07T08:49:03.4650979Z       "scalar_affine_reaction",
+2026-12-07T08:49:03.4651201Z       "scalar_affine_reaction_restart",
+2026-12-07T08:49:03.4651489Z       "scalar_affine_robin",
+2026-12-07T08:49:03.4651719Z       "scalar_affine_robin_restart",
+2026-12-07T08:49:03.4652488Z       "scalar_capacity",
+2026-12-07T08:49:03.4652730Z       "scalar_capacity_restart",
+2026-12-07T08:49:03.4652952Z       "scalar_cubic_data",
+2026-12-07T08:49:03.4653202Z       "scalar_cubic_data_restart",
+2026-12-07T08:49:03.4653441Z       "scalar_materials_failure",
+2026-12-07T08:49:03.4653675Z       "scalar_materials_restart",
+2026-12-07T08:49:03.4653929Z       "scalar_materials_space",
+2026-12-07T08:49:03.4654158Z       "scalar_p2_failure",
+2026-12-07T08:49:03.4654410Z       "scalar_p2_restart",
+2026-12-07T08:49:03.4654625Z       "scalar_p2_time",
+2026-12-07T08:49:03.4654928Z       "scalar_p2_verification",
+2026-12-07T08:49:03.4655191Z       "scalar_reaction",
+2026-12-07T08:49:03.4655413Z       "scalar_reaction_restart",
+2026-12-07T08:49:03.4655655Z       "solid_verification",
+2026-12-07T08:49:03.4655874Z       "tri_p2_oracles",
+2026-12-07T08:49:03.4656074Z       "womersley_flow"
+2026-12-07T08:49:03.4656320Z     ],
+2026-12-07T08:49:03.4656528Z     "scripts/cloud/selection.json": [
+2026-12-07T08:49:03.4656817Z       "poisson_verification"
+2026-12-07T08:49:03.4657035Z     ],
+2026-12-07T08:49:03.4657220Z     "src/core/config.cpp": [
+2026-12-07T08:49:03.4657484Z       "domains_verification",
+2026-12-07T08:49:03.4657718Z       "elastic_fsi_verification",
+2026-12-07T08:49:03.4657951Z       "fluid_verification",
+2026-12-07T08:49:03.4658178Z       "fsi_branched_rcr",
+2026-12-07T08:49:03.4658541Z       "fsi_curved_inlet",
+2026-12-07T08:49:03.4658845Z       "fsi_diagnostics",
+2026-12-07T08:49:03.4659119Z       "fsi_diagnostics_mpi",
+2026-12-07T08:49:03.4659369Z       "fsi_flow",
+2026-12-07T08:49:03.4659582Z       "fsi_inlet",
+2026-12-07T08:49:03.4659852Z       "fsi_metric_stabilization",
+2026-12-07T08:49:03.4660116Z       "fsi_moving_plane_rcr",
+2026-12-07T08:49:03.4660341Z       "fsi_periodic",
+2026-12-07T08:49:03.4660587Z       "fsi_pressure_convergence",
+2026-12-07T08:49:03.4660854Z       "fsi_pressure_state",
+2026-12-07T08:49:03.4661082Z       "fsi_reservoir_pressure",
+2026-12-07T08:49:03.4661328Z       "fsi_sampled_inlet",
+2026-12-07T08:49:03.4661553Z       "fsi_tube",
+2026-12-07T08:49:03.4661771Z       "fsi_tube_rcr",
+2026-12-07T08:49:03.4662006Z       "fsi_tube_rcr_response",
+2026-12-07T08:49:03.4662234Z       "fsi_tube_wall_support",
+2026-12-07T08:49:03.4662471Z       "lame_wall",
+2026-12-07T08:49:03.4662698Z       "layout_policy_verification",
+2026-12-07T08:49:03.4662940Z       "p2_space_oracles",
+2026-12-07T08:49:03.4663169Z       "poisson_parallel",
+2026-12-07T08:49:03.4663392Z       "rigid_fsi_verification",
+2026-12-07T08:49:03.4663631Z       "rigid_tube_verification",
+2026-12-07T08:49:03.4663884Z       "scalar2d_space",
+2026-12-07T08:49:03.4664133Z       "scalar_affine_capacity",
+2026-12-07T08:49:03.4664382Z       "scalar_affine_capacity_restart",
+2026-12-07T08:49:03.4664630Z       "scalar_affine_diffusion",
+2026-12-07T08:49:03.4664877Z       "scalar_affine_diffusion_restart",
+2026-12-07T08:49:03.4665145Z       "scalar_affine_reaction",
+2026-12-07T08:49:03.4665384Z       "scalar_affine_reaction_restart",
+2026-12-07T08:49:03.4665626Z       "scalar_affine_robin",
+2026-12-07T08:49:03.4665863Z       "scalar_affine_robin_restart",
+2026-12-07T08:49:03.4666119Z       "scalar_capacity",
+2026-12-07T08:49:03.4666379Z       "scalar_capacity_restart",
+2026-12-07T08:49:03.4666616Z       "scalar_cubic_data",
+2026-12-07T08:49:03.4666841Z       "scalar_cubic_data_restart",
+2026-12-07T08:49:03.4667089Z       "scalar_materials_failure",
+2026-12-07T08:49:03.4667339Z       "scalar_materials_restart",
+2026-12-07T08:49:03.4667583Z       "scalar_materials_space",
+2026-12-07T08:49:03.4667807Z       "scalar_p2_failure",
+2026-12-07T08:49:03.4668022Z       "scalar_p2_restart",
+2026-12-07T08:49:03.4668262Z       "scalar_p2_time",
+2026-12-07T08:49:03.4668677Z       "scalar_p2_verification",
+2026-12-07T08:49:03.4668956Z       "scalar_reaction",
+2026-12-07T08:49:03.4669185Z       "scalar_reaction_restart",
+2026-12-07T08:49:03.4669407Z       "solid_verification",
+2026-12-07T08:49:03.4669700Z       "tri_p2_oracles",
+2026-12-07T08:49:03.4669931Z       "womersley_flow"
+2026-12-07T08:49:03.4670135Z     ],
+2026-12-07T08:49:03.4670346Z     "src/physics/scalar2d.cpp": [
+2026-12-07T08:49:03.4670580Z       "element2d_oracles",
+2026-12-07T08:49:03.4670812Z       "scalar2d_failure",
+2026-12-07T08:49:03.4671042Z       "scalar2d_space",
+2026-12-07T08:49:03.4671284Z       "scalar2d_time",
+2026-12-07T08:49:03.4671510Z       "scalar_affine_capacity",
+2026-12-07T08:49:03.4671750Z       "scalar_affine_capacity_restart",
+2026-12-07T08:49:03.4672005Z       "scalar_affine_diffusion",
+2026-12-07T08:49:03.4672267Z       "scalar_affine_diffusion_restart",
+2026-12-07T08:49:03.4672576Z       "scalar_affine_reaction",
+2026-12-07T08:49:03.4672838Z       "scalar_affine_reaction_restart",
+2026-12-07T08:49:03.4673080Z       "scalar_affine_robin",
+2026-12-07T08:49:03.4673307Z       "scalar_affine_robin_restart",
+2026-12-07T08:49:03.4673578Z       "scalar_assembly",
+2026-12-07T08:49:03.4673814Z       "scalar_capacity",
+2026-12-07T08:49:03.4674056Z       "scalar_capacity_restart",
+2026-12-07T08:49:03.4674283Z       "scalar_cubic_data",
+2026-12-07T08:49:03.4674520Z       "scalar_cubic_data_restart",
+2026-12-07T08:49:03.4674766Z       "scalar_materials_failure",
+2026-12-07T08:49:03.4675000Z       "scalar_materials_restart",
+2026-12-07T08:49:03.4675242Z       "scalar_materials_space",
+2026-12-07T08:49:03.4675466Z       "scalar_reaction",
+2026-12-07T08:49:03.4675678Z       "scalar_reaction_restart"
+2026-12-07T08:49:03.4675933Z     ],
+2026-12-07T08:49:03.4676162Z     "src/physics/scalar_p2.cpp": [
+2026-12-07T08:49:03.4676408Z       "p2_space_oracles",
+2026-12-07T08:49:03.4676630Z       "scalar_affine_capacity",
+2026-12-07T08:49:03.4676929Z       "scalar_affine_capacity_restart",
+2026-12-07T08:49:03.4677202Z       "scalar_affine_diffusion",
+2026-12-07T08:49:03.4677449Z       "scalar_affine_diffusion_restart",
+2026-12-07T08:49:03.4677694Z       "scalar_affine_reaction",
+2026-12-07T08:49:03.4677937Z       "scalar_affine_reaction_restart",
+2026-12-07T08:49:03.4678195Z       "scalar_affine_robin",
+2026-12-07T08:49:03.4678623Z       "scalar_affine_robin_restart",
+2026-12-07T08:49:03.4678870Z       "scalar_assembly",
+2026-12-07T08:49:03.4679095Z       "scalar_capacity",
+2026-12-07T08:49:03.4679328Z       "scalar_capacity_restart",
+2026-12-07T08:49:03.4679573Z       "scalar_cubic_data",
+2026-12-07T08:49:03.4679811Z       "scalar_cubic_data_restart",
+2026-12-07T08:49:03.4680046Z       "scalar_materials_failure",
+2026-12-07T08:49:03.4680314Z       "scalar_materials_restart",
+2026-12-07T08:49:03.4680565Z       "scalar_materials_space",
+2026-12-07T08:49:03.4680809Z       "scalar_p2_failure",
+2026-12-07T08:49:03.4681081Z       "scalar_p2_restart",
+2026-12-07T08:49:03.4681301Z       "scalar_p2_time",
+2026-12-07T08:49:03.4681506Z       "scalar_p2_verification",
+2026-12-07T08:49:03.4681754Z       "scalar_reaction",
+2026-12-07T08:49:03.4681998Z       "scalar_reaction_restart",
+2026-12-07T08:49:03.4682228Z       "tri_p2_oracles"
+2026-12-07T08:49:03.4682442Z     ],
+2026-12-07T08:49:03.4682751Z     "tests/test_ci_selection.py": [],
+2026-12-07T08:49:03.4683056Z     "tests/test_scalar_cubic_data_reference.py": [],
+2026-12-07T08:49:03.4683361Z     "tests/verify_scalar_cubic_data.py": [
+2026-12-07T08:49:03.4683642Z       "scalar_cubic_data",
+2026-12-07T08:49:03.4683877Z       "scalar_cubic_data_restart"
+2026-12-07T08:49:03.4684095Z     ],
+2026-12-07T08:49:03.4684322Z     "tests/verify_scalar_cubic_data_restart.py": [
+2026-12-07T08:49:03.4684609Z       "scalar_cubic_data_restart"
+2026-12-07T08:49:03.4684823Z     ]
+2026-12-07T08:49:03.4685027Z   },
+2026-12-07T08:49:03.4685213Z   "ignored": [],
+2026-12-07T08:49:03.4685427Z   "disposition": "run"
+2026-12-07T08:49:04.0497547Z .....................................
+2026-12-07T08:49:04.0497938Z ----------------------------------------------------------------------
+2026-12-07T08:49:04.0498308Z Ran 37 tests in 0.259s
+2026-12-07T08:49:04.0498602Z 
+2026-12-07T08:49:04.0498685Z OK
+2026-12-07T08:49:04.0498938Z }Reusing successful same-PR receipt from run 10
+2026-12-07T08:49:04.1096730Z ##[error]<testcase name="a"><failure /></testcase>
+2026-12-07T08:49:04.1105575Z ......
+2026-12-07T08:49:04.1105993Z ----------------------------------------------------------------------
+2026-12-07T08:49:04.1106511Z Ran 6 tests in 0.002s
+2026-12-07T08:49:04.1106677Z 
+2026-12-07T08:49:04.1106805Z OK
+2026-12-07T08:49:04.1108028Z ##[error]<testcase name="a"><error /></testcase>
+2026-12-07T08:49:04.1110063Z ##[error]<testcase name="a"><skipped /></testcase>
+2026-12-07T08:49:04.1111728Z ##[error]<testcase name="a" status="disabled" />
+2026-12-07T08:49:04.1113189Z ##[error]<testcase name="a" status="notrun" />
+2026-12-07T08:49:04.2151067Z ......
+2026-12-07T08:49:04.2151765Z ----------------------------------------------------------------------
+2026-12-07T08:49:04.2152409Z Ran 6 tests in 0.043s
+2026-12-07T08:49:04.2152676Z 
+2026-12-07T08:49:04.2152849Z OK
+2026-12-07T08:49:04.4480906Z ...
+2026-12-07T08:49:04.4481504Z ----------------------------------------------------------------------
+2026-12-07T08:49:04.4482021Z Ran 3 tests in 0.187s
+2026-12-07T08:49:04.4482312Z 
+2026-12-07T08:49:04.4482412Z OK
+2026-12-07T08:49:04.5398713Z ....
+2026-12-07T08:49:04.5399322Z ----------------------------------------------------------------------
+2026-12-07T08:49:04.5399672Z Ran 4 tests in 0.001s
+2026-12-07T08:49:04.5399831Z 
+2026-12-07T08:49:04.5399896Z OK
+2026-12-07T08:49:04.6304120Z .............
+2026-12-07T08:49:04.6304864Z ----------------------------------------------------------------------
+2026-12-07T08:49:04.6305585Z Ran 13 tests in 0.028s
+2026-12-07T08:49:04.6305816Z 
+2026-12-07T08:49:04.6305993Z OK
+2026-12-07T08:49:04.6382623Z 
+2026-12-07T08:49:04.6639053Z ##[group]Run actions/upload-artifact@v4
+2026-12-07T08:49:04.6639343Z with:
+2026-12-07T08:49:04.6639536Z   name: incremental-plan
+2026-12-07T08:49:04.6639792Z   path: build/ci/plan.json
+2026-12-07T08:49:04.6640020Z   if-no-files-found: warn
+2026-12-07T08:49:04.6640275Z   retention-days: 14
+2026-12-07T08:49:04.6640500Z   compression-level: 6
+2026-12-07T08:49:04.6640700Z   overwrite: false
+2026-12-07T08:49:04.6640941Z   include-hidden-files: false
+2026-12-07T08:49:04.6641181Z ##[endgroup]
+2026-12-07T08:49:04.7893140Z (node:2255) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+2026-12-07T08:49:04.7893985Z (Use `node --trace-deprecation ...` to show where the warning was created)
+2026-12-07T08:49:04.7926715Z With the provided path, there will be 1 file uploaded
+2026-12-07T08:49:04.7944389Z Artifact name is valid!
+2026-12-07T08:49:04.7947411Z Root directory input is valid!
+2026-12-07T08:49:05.1408552Z Beginning upload of artifact content to blob storage
+2026-12-07T08:49:05.1553411Z (node:2255) [DEP0169] DeprecationWarning: `url.parse()` behavior is not standardized and prone to errors that have security implications. Use the WHATWG URL API instead. CVEs are not issued for `url.parse()` vulnerabilities.
+2026-12-07T08:49:05.2033570Z Uploaded bytes 1919
+2026-12-07T08:49:05.2222689Z Finished uploading artifact content to blob storage!
+2026-12-07T08:49:05.2223382Z SHA256 digest of uploaded artifact zip is 75dc8d84d7d1f0bc4bd363f5b943fc7f5797c5242924d5d4d2922a16172e32cd
+2026-12-07T08:49:05.2224086Z Finalizing artifact upload
+2026-12-07T08:49:05.5571344Z Artifact incremental-plan.zip successfully finalized. Artifact ID 16043162182
+2026-12-07T08:49:05.5572234Z Artifact incremental-plan has been successfully uploaded! Final size is 1919 bytes. Artifact ID is 16043162182
+2026-12-07T08:49:05.5572947Z Artifact download URL: https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47782258534/artifacts/16043162182
+2026-12-07T08:49:05.5740639Z Post job cleanup.
+2026-12-07T08:49:05.6370991Z [command]/usr/bin/git version
+2026-12-07T08:49:05.6399583Z git version 2.56.1
+2026-12-07T08:49:05.6424433Z Temporarily overriding HOME='/home/runner/work/_temp/5c9d16ad-0abb-4a35-87c0-1e2e0a7790f8' before making global git config changes
+2026-12-07T08:49:05.6425587Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-07T08:49:05.6427513Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/EONSim-new/EONSim-new
+2026-12-07T08:49:05.6454981Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-07T08:49:05.6489413Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-07T08:49:05.6682778Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-07T08:49:05.6686070Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-07T08:49:05.6869397Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-07T08:49:05.6899461Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-12-07T08:49:05.7183432Z Evaluate and set job outputs
+2026-12-07T08:49:05.7190521Z Set output 'run_numerics'
+2026-12-07T08:49:05.7192695Z Cleaning up orphan processes
+2026-12-07T08:49:05.7453526Z ##[warning]Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/upload-artifact@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/

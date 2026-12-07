@@ -46,11 +46,17 @@ ScalarFunction scalar_function(const YAML::Node& node,const std::string& locatio
     else {
         keys(node,{"polynomial","rate"},location);
         const auto p=node["polynomial"];
-        if(!p.IsSequence()||p.size()!=6) throw std::runtime_error(location+" requires six polynomial coefficients");
+        if(!p.IsSequence()||(p.size()!=6&&p.size()!=10))
+            throw std::runtime_error(location+" requires six or ten polynomial coefficients");
         for(int i=0;i<6;++i) f.polynomial[i]=p[i].as<double>();
+        if(p.size()==10)for(int i=0;i<4;++i) {
+            const double value=p[i+6].as<double>();
+            f.cubic[i]=value==0?0:value;
+        }
         if(node["rate"])f.rate=node["rate"].as<double>();
     }
     for(double c:f.polynomial)if(!std::isfinite(c))throw std::runtime_error(location+" must be finite");
+    for(double c:f.cubic)if(!std::isfinite(c))throw std::runtime_error(location+" must be finite");
     if(!std::isfinite(f.rate))throw std::runtime_error(location+" rate must be finite");
     return f;
 }
