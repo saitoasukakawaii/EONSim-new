@@ -1,0 +1,2569 @@
+{
+  "task": "FEM-GEN-08",
+  "date": "2026-12-07",
+  "timezone": "Asia/Shanghai",
+  "repository": "https://github.com/saitoasukakawaii/EONSim-new",
+  "pr": 103,
+  "status": "Implementation, selected local validation and source CI passed. Preserved failed attempts and test-predicate follow-up remain separate. Final documentation-head checks and merge are not predeclared.",
+  "base_commit": "f17d0f220a7c2092f3f501961d0264a1acd57b08",
+  "implementation_commit": "f5514687500557061227dc81b49249959e449f2a",
+  "implementation_tree": "3c1f509fd82dc69053fbf50533e534c082137475",
+  "initial_production_commit": "6b2f2296b9539828f53a6f433576d7dd7d333ee2",
+  "initial_production_tree": "99248bd647722010aca85908567f9a568832e01c",
+  "local_commit_equivalents": {
+    "production": "94bd56931f0767dd6113e5a1bdeb7da7fd3d6401",
+    "validation": "7020545eb98c4d82ea03fd137c14122fca12d780",
+    "both_tree_equalities_verified": true
+  },
+  "source_sha256": {
+    "include/eonsim/config.hpp": {
+      "sha256": "c1dfb8baaf445a51a91b4e4543bc165b2cc6e25e4583cf7cef3cf149ecefcc63",
+      "bytes": 10259
+    },
+    "include/eonsim/scalar_material.hpp": {
+      "sha256": "e9b6d738a282e8c19cbfbe786d6ffda7b4071ad022b70bbd7bb745149754a798",
+      "bytes": 8739
+    },
+    "src/core/config.cpp": {
+      "sha256": "899dbb282c35cb5719940fbd9283324f8281b76f2afff57f8925495efe650fa4",
+      "bytes": 52780
+    },
+    "src/physics/scalar2d.cpp": {
+      "sha256": "a8bde86bbdd083fc50d92ed34107e0bbf83eaafc3da19a240c98c76c7425df20",
+      "bytes": 19116
+    },
+    "src/physics/scalar_assembly.cpp": {
+      "sha256": "9bbf7f93a1acccdcd3f0d9e91c3c836cb318ce9b174a1fdb68c661f9bc46288c",
+      "bytes": 10377
+    },
+    "src/physics/scalar_assembly.hpp": {
+      "sha256": "b5fad8b515eec85f4269011c13873ff5f03288da3777d5f34af7ff166bb8a382",
+      "bytes": 8368
+    },
+    "src/physics/scalar_material_plan.cpp": {
+      "sha256": "9a8a837490faa002129671d43d2c2b8a0b818a949250720e0c7be25292f6c3af",
+      "bytes": 7306
+    },
+    "src/physics/scalar_material_plan.hpp": {
+      "sha256": "988b5e92e3221cd319c216e694fbd81359eb3d0e9c55f487252c4f0e41ef084e",
+      "bytes": 3975
+    },
+    "src/physics/scalar_p2.cpp": {
+      "sha256": "3676d9d7377fc8bb31881dfad7cb5aa5af9b2c53a96064a4e55b5a5edcc1f81b",
+      "bytes": 20399
+    },
+    "tests/verify_scalar_operators.cpp": {
+      "sha256": "37c0a633197c9ed24ae8629ac35a0c4debbc80c26d3d3bea469d96ef61839189",
+      "bytes": 34685
+    },
+    "cmake/EONSimTests.cmake": {
+      "sha256": "56132f7667285b8d2d90b942e10b30322b9ae93e9207f793d294c10f3ac96e4a",
+      "bytes": 41279
+    },
+    "scripts/cloud/selection.json": {
+      "sha256": "b7f28e0537eb37059ab2e7ce61e1e325c042119057c0d8a18671f5c850e487cc",
+      "bytes": 69894
+    },
+    "tests/test_ci_selection.py": {
+      "sha256": "e105f4a0e4595cddfd0640939d9825c674645fb662ab0e2f6f99993560b48ca5",
+      "bytes": 27366
+    },
+    "tests/verify_scalar_affine_diffusion.py": {
+      "sha256": "156d64f2c2be2d084246c60f552174546ace36dd8f61ef0981c3fe1efa29842e",
+      "bytes": 25406
+    },
+    "tests/test_scalar_affine_diffusion_reference.py": {
+      "sha256": "2200f9b4562918fa42b19267c664dd6d277a0b17d2abf1c6c7488f1d3d131557",
+      "bytes": 6063
+    },
+    "tests/verify_scalar_affine_diffusion_restart.py": {
+      "sha256": "8b3530d2b549496507e7a762b7dbc806506365db1cbd6ec95e5a78da16b1716a",
+      "bytes": 23947
+    },
+    "cases/scalar2d/affine_diffusion.yaml": {
+      "sha256": "4afc013eb87e264c3d14fbe1cd50984efb31fd9a4eea06f839e8006886239a96",
+      "bytes": 1029
+    }
+  },
+  "source_file_count": 17,
+  "unchanged_helper_inputs_sha256": {
+    "tests/verify_scalar_affine_capacity.py": {
+      "sha256": "3e76e6ec24388fd011341e95decbe411817304d6a6228e0932a42ce5c4e798a5",
+      "bytes": 20503
+    },
+    "tests/verify_scalar_affine_reaction_restart.py": {
+      "sha256": "85f10b06f26dd0093a6045d753f880e31ad330df2366469de752068909fbd4a6",
+      "bytes": 22720
+    },
+    "tests/verify_scalar_assembly_compatibility.py": {
+      "sha256": "014781549ce073e0b2f9a8b0a5ed0a372e526813e0a94668d18ad63d999f666c",
+      "bytes": 16513
+    },
+    "tests/verify_scalar_capacity.py": {
+      "sha256": "995b726218dff9bd8e4e647756e6518eb1d08c274c401da098b6fd52d42c467d",
+      "bytes": 19271
+    },
+    "tests/verify_scalar_capacity_restart.py": {
+      "sha256": "f092b9b24fd88fd7db34a646585ccff2c11254d0bd29105c558c1cfdbba7d339",
+      "bytes": 11590
+    },
+    "tests/verify_scalar_materials.py": {
+      "sha256": "ceca08e61de07795a34dc61ef7527eb14cdd02349ba04d0d7a217696642e3540",
+      "bytes": 34004
+    },
+    "tests/verify_scalar_reaction_restart.py": {
+      "sha256": "5866a0dc83ea285b2fac411afd43b78aa1ebddf7adcb0dc259ceee2c5fd00aa4",
+      "bytes": 12777
+    },
+    "cases/scalar2d/generate.py": {
+      "sha256": "49c80fb12f36f695ce8fd7b32671425b89e0df28e19aedaba37dfb0edb344a4e",
+      "bytes": 3664
+    },
+    "cases/scalar2d/layered_capacity.msh": {
+      "sha256": "c5db664894c85b374e42ac4995568d68ca41311e5eeb37fb97fc795a02226309",
+      "bytes": 1549
+    }
+  },
+  "source_binding": {
+    "note": "Local checks ran on working sources before commit/upload. All 17 current core/test/CI/example files were byte-compared with the uploaded validation commit; the 10 production/C++ test files are identical in the initial production and full validation trees. GEN08 production sources were not changed after the Release build. The numerical test gained only required diagnostic-key assertions after its successful run; the additional predicate was verified on the unchanged original logs, as detailed below.",
+    "post_build_production_changes": false,
+    "post_run_test_change": "Required diagnostic-key assertion in tests/verify_scalar_affine_diffusion.py; no numerical formula, tolerance, fixture or solver change.",
+    "upload_metadata": [
+      {
+        "path": "/workspace/scratch/5713e5315747/gen08-source-upload-meta.json",
+        "sha256": "d73a243696d0cfa661261dcd59fb6a5fd3d911a6e0753a474b77a240a92c65d4",
+        "bytes": 1491
+      },
+      {
+        "path": "/workspace/scratch/5713e5315747/gen08-validation-upload-meta.json",
+        "sha256": "31424477d1e40baa30b68d565a314bc57bd4b95a7eee02e7197a33fc88e6fd2d",
+        "bytes": 1007
+      }
+    ],
+    "raw_receipt_policy": "Full machine receipts and individual command logs remain at their original paths; this archive stores SHA256 bindings and compact results instead of duplicating large logs."
+  },
+  "environment": {
+    "build": "Release",
+    "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+    "architecture": "x86_64",
+    "petsc": "3.23.7",
+    "mpi": "Open MPI 5.0.8",
+    "compiler": "GNU g++ 15.3.0 (conda-forge gcc 15.3.0-7)",
+    "cmake": "4.4.5",
+    "python": "3.15.2",
+    "hdf5": "1.14.6",
+    "blas_lapack": "OpenBLAS",
+    "version_receipt": {
+      "path": "/workspace/scratch/5713e5315747/gen08-environment.json",
+      "sha256": "1de378713f850927710521d2ab6f9269974966434f5c40f4ce66382b1ce6f293",
+      "bytes": 395
+    },
+    "dependency_prefix": "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7",
+    "dependency_lock": {
+      "path": "/workspace/scratch/5713e5315747/EONSim-gen08/environments/petsc-3.23.7-linux-64.lock",
+      "sha256": "4b83ceb31a805aab979b5f14fd6cb22ccf777659767f27b44c08ed73ac186892",
+      "bytes": 15026
+    },
+    "environment_setup": {
+      "path": "/workspace/scratch/0d5888815205/eonsim-env.sh",
+      "sha256": "b199cd0612862667cc8514dc9b6926147ba975b99fdf146b2828925bd3f77487",
+      "bytes": 777
+    },
+    "runtime_threads": {
+      "OMP_NUM_THREADS": "1",
+      "OPENBLAS_NUM_THREADS": "1",
+      "MKL_NUM_THREADS": "1"
+    },
+    "mpi_transport": {
+      "OMPI_MCA_btl": "self,sm,tcp",
+      "OMPI_MCA_pml": "ob1"
+    },
+    "runtime_qualification": "runtime_mpi reported real double PETSc, int32, MPI2, valid=1; full record in CTest JUnit.",
+    "version_verification": "Versions were read from the same sourced environment; HDF5 version was additionally checked in installed H5public.h. No solver was rerun for archival."
+  },
+  "binary": {
+    "path": "/workspace/scratch/5713e5315747/EONSim-gen08/build/fem-gen-08-release/eonsim",
+    "sha256": "600c8ad1d039e6a3d9c205c824fc6ce43a18f06c99501ce81c35dd27b2e140ab",
+    "bytes": 3526368
+  },
+  "build": {
+    "configure": {
+      "cwd": "/workspace/scratch/5713e5315747/EONSim-gen08",
+      "environment_setup": "source /workspace/scratch/0d5888815205/eonsim-env.sh",
+      "argv": [
+        "cmake",
+        "--preset",
+        "release",
+        "-B",
+        "build/fem-gen-08-release",
+        "-DCMAKE_PREFIX_PATH=/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7",
+        "-DBUILD_TESTING=ON",
+        "-DEONSIM_VERIFY_LOCKED_RUNTIME=ON",
+        "-DBLA_VENDOR=OpenBLAS"
+      ],
+      "returncode": 0,
+      "log": {
+        "path": "/workspace/scratch/5713e5315747/gen08-configure.log",
+        "sha256": "6c2595b6e28a67b09ce4411262036b457ebc083b62b3dab9881fe7c9ed912f8b",
+        "bytes": 1501
+      }
+    },
+    "compile": {
+      "cwd": "/workspace/scratch/5713e5315747/EONSim-gen08",
+      "environment_setup": "source /workspace/scratch/0d5888815205/eonsim-env.sh",
+      "argv": [
+        "cmake",
+        "--build",
+        "build/fem-gen-08-release",
+        "--target",
+        "eonsim",
+        "verify_runtime",
+        "--parallel",
+        "4"
+      ],
+      "returncode": 0,
+      "log": {
+        "path": "/workspace/scratch/5713e5315747/gen08-build.log",
+        "sha256": "970a981c632de306ecd19b5ad31dab30f2de8761cf4e060fde29ca8ffd5c8a34",
+        "bytes": 30348
+      }
+    },
+    "registration_reconfigure": {
+      "cwd": "/workspace/scratch/5713e5315747/EONSim-gen08",
+      "environment_setup": "source /workspace/scratch/0d5888815205/eonsim-env.sh",
+      "argv": [
+        "cmake",
+        "--preset",
+        "release",
+        "-B",
+        "build/fem-gen-08-release",
+        "-DCMAKE_PREFIX_PATH=/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7",
+        "-DBUILD_TESTING=ON",
+        "-DEONSIM_VERIFY_LOCKED_RUNTIME=ON",
+        "-DBLA_VENDOR=OpenBLAS"
+      ],
+      "returncode": 0,
+      "log": {
+        "path": "/workspace/scratch/5713e5315747/gen08-register.log",
+        "sha256": "6300de7586219fe2ca910be30e639aef91d87427738657e37fbf301896fe1a91",
+        "bytes": 461
+      }
+    },
+    "cache": {
+      "path": "/workspace/scratch/5713e5315747/EONSim-gen08/build/fem-gen-08-release/CMakeCache.txt",
+      "sha256": "2258f4e29872c8ed5a90219b22ae6194b44b24f925f970c74a38d52f3b7d686d",
+      "bytes": 30842
+    },
+    "note": "Registration reconfiguration did not rerun numerical tests. The standalone scalar operator check below was compiled directly with g++; it was not built or executed as a CMake/CTest target in this local validation."
+  },
+  "validation_totals": {
+    "ctest_invocations": 1,
+    "ctest_passed": 3,
+    "direct_new_gate_scripts_passed": 2,
+    "direct_new_gate_script_names": [
+      "scalar_affine_diffusion",
+      "scalar_affine_diffusion_restart"
+    ],
+    "direct_new_gate_successful_attempts": {
+      "numerical": {
+        "results": 13,
+        "commands": 26
+      },
+      "restart": {
+        "results": 95,
+        "commands": 143,
+        "expected_rejections": 79
+      }
+    },
+    "separate_cross_version_probe": {
+      "results": 2,
+      "commands": 22,
+      "bidirectional_restores": 4
+    },
+    "python_unittest_passed": 39,
+    "python_unittest_breakdown": {
+      "selection": 35,
+      "exact_reference": 4
+    },
+    "standalone_cpp_operator_runs": 1,
+    "standalone_cpp_compile_commands": 1,
+    "config_syntax_only_commands": 1,
+    "example_prepare_and_mpi_commands": 2,
+    "additional_diagnostic_predicate_solver_commands": 0,
+    "preserved_nonpassing_attempts": [
+      "First restart prepare: OpenMP Error #15, child returncode -6 before numerical results.",
+      "Initial selection unittest run: two failing subtests because expected exact sets omitted the two new gates."
+    ],
+    "counting_note": "The two new gate scripts and separate cross-version probe were executed directly, not through CTest. Their successful executions are not added to the count of three local CTests. Predicate replay is neither a numerical rerun nor an extra unittest."
+  },
+  "ctest": {
+    "invocation": {
+      "cwd": "/workspace/scratch/5713e5315747/EONSim-gen08",
+      "environment_setup": "source /workspace/scratch/0d5888815205/eonsim-env.sh",
+      "argv": [
+        "ctest",
+        "--test-dir",
+        "build/fem-gen-08-release",
+        "-R",
+        "^(runtime_mpi|scalar_materials_space|scalar_affine_reaction)$",
+        "--output-on-failure",
+        "--output-junit",
+        "/workspace/scratch/5713e5315747/gen08-regression.xml"
+      ],
+      "returncode": 0,
+      "log": {
+        "path": "/workspace/scratch/5713e5315747/gen08-regression.log",
+        "sha256": "550a8cf9367e3391131250a650f801b28925da05d89932719b4f5c8315133526",
+        "bytes": 650
+      }
+    },
+    "junit": {
+      "path": "/workspace/scratch/5713e5315747/gen08-regression.xml",
+      "sha256": "aba86d39296546ace40759a0ddd17af23b27f1f42fca890c3e16ba1506ae85a5",
+      "bytes": 1559
+    },
+    "tests": [
+      {
+        "name": "runtime_mpi",
+        "seconds": 0.154842,
+        "status": "passed"
+      },
+      {
+        "name": "scalar_materials_space",
+        "seconds": 6.61438,
+        "status": "passed"
+      },
+      {
+        "name": "scalar_affine_reaction",
+        "seconds": 3.35811,
+        "status": "passed"
+      }
+    ],
+    "regression_receipts": {
+      "scalar-materials-space": {
+        "receipt": {
+          "path": "/workspace/scratch/5713e5315747/EONSim-gen08/build/fem-gen-08-release/scalar-materials-space/evidence.json",
+          "sha256": "74479a62ee7ebdebf01f7d012f0f86cff8cd34536dbdfe269eced78899c1f4ef",
+          "bytes": 52506
+        },
+        "results": 27,
+        "commands": 54,
+        "returncodes": {
+          "0": 54
+        },
+        "command_status": {
+          "passed": 54
+        }
+      },
+      "scalar_affine_reaction": {
+        "receipt": {
+          "path": "/workspace/scratch/5713e5315747/EONSim-gen08/build/fem-gen-08-release/scalar_affine_reaction/evidence.json",
+          "sha256": "25559d191b7a1d8dc313bfdf52032f0f8ad1a62c3981d02a0a62d339f1836ff9",
+          "bytes": 43875
+        },
+        "results": 11,
+        "commands": 24,
+        "returncodes": {
+          "0": 22,
+          "1": 2
+        },
+        "command_status": {
+          "passed": 24
+        }
+      }
+    }
+  },
+  "python_unittests": {
+    "selection": {
+      "invocation": {
+        "cwd": "/workspace/scratch/5713e5315747/EONSim-gen08",
+        "environment_setup": "source /workspace/scratch/0d5888815205/eonsim-env.sh",
+        "argv": [
+          "python",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests",
+          "-p",
+          "test_ci_selection.py",
+          "-v"
+        ],
+        "returncode": 0,
+        "log": {
+          "path": "/workspace/scratch/5713e5315747/gen08-selection-tests.log",
+          "sha256": "cca89427ebeab0f84910a7ca1fe835180a76145fe6f6abd9ea20ca6232240d79",
+          "bytes": 5048
+        }
+      },
+      "passed": 35
+    },
+    "exact_reference": {
+      "invocation": {
+        "cwd": "/workspace/scratch/5713e5315747/EONSim-gen08",
+        "environment_setup": "source /workspace/scratch/0d5888815205/eonsim-env.sh",
+        "argv": [
+          "python",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests",
+          "-p",
+          "test_scalar_affine_diffusion_reference.py",
+          "-v"
+        ],
+        "returncode": 0,
+        "log": {
+          "path": "/workspace/scratch/5713e5315747/gen08-affine-diffusion-reference.log",
+          "sha256": "d92c5cf9dcaa0597bfe3a008dfc72a8014697357f3cf4b658faad41d9bfd3c15",
+          "bytes": 1009
+        }
+      },
+      "passed": 4,
+      "log_provenance": "Transcript archived from actual captured execution output; the four tests were not rerun to create the log."
+    }
+  },
+  "incremental_selection": {
+    "coverage": {
+      "baseline": "f17d0f220a7c2092f3f501961d0264a1acd57b08",
+      "baseline_mapped_paths": 442,
+      "baseline_scanned_paths": 2779,
+      "coverage_reduced": false,
+      "inventory": 150,
+      "catalog": 150,
+      "new_ctests": [
+        "scalar_affine_diffusion",
+        "scalar_affine_diffusion_restart"
+      ],
+      "baseline_all_tracked_paths": 2779,
+      "original_rules_unchanged": true,
+      "coverage_definition": "Every tracked baseline path matched by any old rule, including empty test lists; both test and Python coverage retained.",
+      "baseline_explicitly_mapped_paths": 442,
+      "baseline_nonempty_mapped_paths": 441
+    },
+    "coverage_receipt": {
+      "path": "/workspace/scratch/5713e5315747/gen08-selection-coverage.json",
+      "sha256": "cf14ed4072bd6443112e6780a2f0b02fa2054de0eed12653d84d525d93f623c7",
+      "bytes": 593
+    },
+    "inventory_receipt": {
+      "path": "/workspace/scratch/5713e5315747/gen08-inventory.json",
+      "sha256": "28f6af28b6a4b9f10e3c11bfb5f2cc615a696e46c5418caba41b8808902d8031",
+      "bytes": 212921
+    },
+    "dependency_receipt": {
+      "path": "/workspace/scratch/5713e5315747/gen08-test-dependencies.json",
+      "sha256": "2013db4279f73170d1ff6b9315f74b1480423c603b8d298fe63177e530ebc98e",
+      "bytes": 888
+    },
+    "catalog_and_inventory_names_identical": true,
+    "note": "442 explicit old rule matches include one path with empty test lists; 441 matches have nonempty coverage. Existing test and Python coverage is preserved; inventory and policy catalogue each contain 150 CTests."
+  },
+  "standalone_cpp_checks": {
+    "receipt": {
+      "path": "/workspace/scratch/5713e5315747/gen08-example/prior-local-checks.json",
+      "sha256": "eab6cbc0b4e8c39b90d46596c522aa485aac14325bfdb50e70afd8636a385e7e",
+      "bytes": 2244
+    },
+    "results": {
+      "status": "passed",
+      "provenance": "Archived from retained tool outputs after execution; these commands were not rerun for archival. Empty compiler logs are their actual combined output.",
+      "commands": [
+        {
+          "name": "standalone_operators_compile",
+          "argv": [
+            "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/bin/g++",
+            "-std=c++17",
+            "-O3",
+            "-DNDEBUG",
+            "-Iinclude",
+            "tests/verify_scalar_operators.cpp",
+            "src/physics/scalar_operators.cpp",
+            "src/fem/scalar_element.cpp",
+            "-o",
+            "/workspace/scratch/5713e5315747/gen08-scalar-operators"
+          ],
+          "tool_chunk_id": "b8ba9a",
+          "wall_time_seconds": 3.386221735,
+          "log": "standalone_operators_compile.log",
+          "cwd": "/workspace/scratch/5713e5315747/EONSim-gen08",
+          "returncode": 0,
+          "status": "passed",
+          "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "log_receipt": {
+            "path": "/workspace/scratch/5713e5315747/gen08-example/standalone_operators_compile.log",
+            "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "bytes": 0
+          }
+        },
+        {
+          "name": "config_syntax_only",
+          "argv": [
+            "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/bin/g++",
+            "-std=c++17",
+            "-fsyntax-only",
+            "-Iinclude",
+            "-I/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/include",
+            "src/core/config.cpp"
+          ],
+          "tool_chunk_id": "9d851a",
+          "wall_time_seconds": 1.1427086100000001,
+          "log": "config_syntax_only.log",
+          "cwd": "/workspace/scratch/5713e5315747/EONSim-gen08",
+          "returncode": 0,
+          "status": "passed",
+          "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "log_receipt": {
+            "path": "/workspace/scratch/5713e5315747/gen08-example/config_syntax_only.log",
+            "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "bytes": 0
+          }
+        },
+        {
+          "name": "standalone_operators_run",
+          "argv": [
+            "/workspace/scratch/5713e5315747/gen08-scalar-operators"
+          ],
+          "tool_chunk_id": "6cd177",
+          "wall_time_seconds": 2.4536e-05,
+          "log": "standalone_operators_run.log",
+          "cwd": "/workspace/scratch/5713e5315747/EONSim-gen08",
+          "returncode": 0,
+          "status": "passed",
+          "log_sha256": "ed79909f250b8bc893ca7375084f4dfb8a9d97a73c386bb0464baf05e013e169",
+          "log_receipt": {
+            "path": "/workspace/scratch/5713e5315747/gen08-example/standalone_operators_run.log",
+            "sha256": "ed79909f250b8bc893ca7375084f4dfb8a9d97a73c386bb0464baf05e013e169",
+            "bytes": 125
+          }
+        }
+      ],
+      "executable": "/workspace/scratch/5713e5315747/gen08-scalar-operators",
+      "executable_sha256": "6f52dd0be676e9211677492c0e3d930b9fcf78f18853f33b4e6af0d469b69506"
+    },
+    "counting_note": "One direct optimized operator executable run plus direct compilation and config syntax-only validation; not counted as CTest."
+  },
+  "numerical_gate": {
+    "invocation": {
+      "cwd": "/workspace/scratch/5713e5315747/EONSim-gen08",
+      "environment_setup": "source /workspace/scratch/0d5888815205/eonsim-env.sh",
+      "argv": [
+        "python",
+        "tests/verify_scalar_affine_diffusion.py",
+        "--executable",
+        "/workspace/scratch/5713e5315747/EONSim-gen08/build/fem-gen-08-release/eonsim",
+        "--mpiexec",
+        "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/bin/mpiexec",
+        "--work",
+        "build/fem-gen-08-release/scalar_affine_diffusion"
+      ],
+      "returncode": 0,
+      "log": {
+        "path": "/workspace/scratch/5713e5315747/gen08-affine-diffusion.log",
+        "sha256": "c026e693be2eb2e066765a65b01cc10f0b76b4c4d0b3d0a13804aa97dbe0711f",
+        "bytes": 173
+      }
+    },
+    "receipt": {
+      "path": "/workspace/scratch/5713e5315747/EONSim-gen08/build/fem-gen-08-release/scalar_affine_diffusion/evidence.json",
+      "sha256": "1d7fe10a6d0f8c32035806eac59e9bc5f2bc7f85203d55ea8dd97ab2cf0bb220",
+      "bytes": 45917
+    },
+    "summary_receipt": {
+      "path": "/workspace/scratch/5713e5315747/gen08-numerical-summary.json",
+      "sha256": "e24a39d16f2720960749366cc03d65816e1fe7820b035b85c58210a568a58b63",
+      "bytes": 2541
+    },
+    "results": 13,
+    "commands": 26,
+    "returncodes": {
+      "0": 26
+    },
+    "command_status": {
+      "passed": 26
+    },
+    "status": "passed_on_first_attempt",
+    "field_comparisons": {
+      "all": {
+        "scalar_pairs": 681,
+        "max_abs": 2.141931076948822e-10
+      },
+      "transient": {
+        "scalar_pairs": 552,
+        "max_abs": 2.141931076948822e-10
+      },
+      "steady_exact_patch": {
+        "scalar_pairs": 77,
+        "max_abs": 1.098676705169055e-12
+      },
+      "steady_dense": {
+        "scalar_pairs": 52,
+        "max_abs": 1.7763568394002505e-15
+      },
+      "counting_note": "681 scalar comparison pairs comprise 552 transient field/rate, 77 steady exact-patch and 52 steady dense-reference pairs; MPI/MMS peer comparisons are additional and reported separately."
+    },
+    "diagnostic_values": 112,
+    "diagnostic_max_abs": 7.918998790046317e-12,
+    "cases": [
+      {
+        "case": "p1-explicit-mpi1",
+        "ranks": 1,
+        "scheme": "bdf2",
+        "manufactured": false,
+        "physical_offset": [
+          0.0,
+          0.0
+        ],
+        "minimum_corner_kxx": 2.75,
+        "minimum_corner_determinant": 5.875,
+        "reference_only_fault_sensitivity": {
+          "center": 5.329070518200751e-15,
+          "constant": 0.38210659516991896
+        },
+        "field_comparison": {
+          "scalar_pairs": 36,
+          "max_abs": 4.440892098500626e-15
+        },
+        "diagnostics": {
+          "values": 20,
+          "max_abs": 5.773159728050814e-14
+        }
+      },
+      {
+        "case": "p1-explicit-mpi2",
+        "ranks": 2,
+        "scheme": "bdf2",
+        "manufactured": false,
+        "physical_offset": [
+          0.0,
+          0.0
+        ],
+        "minimum_corner_kxx": 2.75,
+        "minimum_corner_determinant": 5.875,
+        "reference_only_fault_sensitivity": {
+          "center": 2.6645352591003757e-15,
+          "constant": 0.38210659516991985
+        },
+        "field_comparison": {
+          "scalar_pairs": 36,
+          "max_abs": 2.6645352591003757e-15
+        },
+        "diagnostics": {
+          "values": 20,
+          "max_abs": 8.171241461241152e-14
+        },
+        "peer_comparisons": {
+          "p1-explicit-mpi1": {
+            "scalar_pairs": 36,
+            "max_abs": 2.220446049250313e-15
+          }
+        }
+      },
+      {
+        "case": "q1-mms-alpha",
+        "ranks": 2,
+        "scheme": "generalized_alpha",
+        "manufactured": true,
+        "physical_offset": [
+          0.0,
+          0.0
+        ],
+        "minimum_corner_kxx": 2.75,
+        "minimum_corner_determinant": 5.875,
+        "reference_only_fault_sensitivity": {
+          "center": 0.09829283312194903,
+          "constant": 7.035035011830597,
+          "omitted_divK": 2.7085888867808565
+        },
+        "field_comparison": {
+          "scalar_pairs": 72,
+          "max_abs": 1.8118839761882555e-13
+        },
+        "diagnostics": {
+          "values": 20,
+          "max_abs": 7.460698725481052e-14
+        }
+      },
+      {
+        "case": "q1-explicit-alpha",
+        "ranks": 2,
+        "scheme": "generalized_alpha",
+        "manufactured": false,
+        "physical_offset": [
+          0.0,
+          0.0
+        ],
+        "minimum_corner_kxx": 2.75,
+        "minimum_corner_determinant": 5.875,
+        "reference_only_fault_sensitivity": {
+          "center": 0.09829283312194903,
+          "constant": 7.035035011830597
+        },
+        "field_comparison": {
+          "scalar_pairs": 72,
+          "max_abs": 2.469136006766348e-13
+        },
+        "diagnostics": {
+          "values": 20,
+          "max_abs": 6.661338147750939e-14
+        },
+        "peer_comparisons": {
+          "q1-mms-alpha": {
+            "scalar_pairs": 72,
+            "max_abs": 2.4868995751603507e-14
+          }
+        }
+      },
+      {
+        "case": "p2-mms-bdf2",
+        "ranks": 2,
+        "scheme": "bdf2",
+        "manufactured": true,
+        "physical_offset": [
+          0.0,
+          0.0
+        ],
+        "minimum_corner_kxx": 2.75,
+        "minimum_corner_determinant": 5.875,
+        "reference_only_fault_sensitivity": {
+          "center": 0.05623672108993727,
+          "constant": 0.5175905880332001,
+          "omitted_divK": 0.27113236739705204
+        },
+        "field_comparison": {
+          "scalar_pairs": 100,
+          "max_abs": 4.333955416768731e-11
+        },
+        "diagnostics": {
+          "values": 4,
+          "max_abs": 2.035704937952687e-12
+        }
+      },
+      {
+        "case": "p2-explicit-bdf2",
+        "ranks": 2,
+        "scheme": "bdf2",
+        "manufactured": false,
+        "physical_offset": [
+          0.0,
+          0.0
+        ],
+        "minimum_corner_kxx": 2.75,
+        "minimum_corner_determinant": 5.875,
+        "reference_only_fault_sensitivity": {
+          "center": 0.05623672108993727,
+          "constant": 0.5175905880331975
+        },
+        "field_comparison": {
+          "scalar_pairs": 100,
+          "max_abs": 4.334133052452671e-11
+        },
+        "diagnostics": {
+          "values": 4,
+          "max_abs": 2.035704937952687e-12
+        },
+        "peer_comparisons": {
+          "p2-mms-bdf2": {
+            "scalar_pairs": 100,
+            "max_abs": 3.552713678800501e-15
+          }
+        }
+      },
+      {
+        "case": "p2-translated-bdf2",
+        "ranks": 2,
+        "scheme": "bdf2",
+        "manufactured": false,
+        "physical_offset": [
+          2.0,
+          1.0
+        ],
+        "minimum_corner_kxx": 0.5,
+        "minimum_corner_determinant": 0.359375,
+        "reference_only_fault_sensitivity": {
+          "center": 0.2105363832334337
+        },
+        "field_comparison": {
+          "scalar_pairs": 100,
+          "max_abs": 2.141931076948822e-10
+        },
+        "diagnostics": {
+          "values": 4,
+          "max_abs": 7.918998790046317e-12
+        }
+      },
+      {
+        "case": "p1-isotropic-mms-be",
+        "ranks": 2,
+        "scheme": "be",
+        "manufactured": true,
+        "physical_offset": [
+          0.0,
+          0.0
+        ],
+        "minimum_corner_kxx": 1.0,
+        "minimum_corner_determinant": 1.0,
+        "reference_only_fault_sensitivity": {
+          "center": 1.7763568394002505e-15,
+          "constant": 0.5996433667306054,
+          "omitted_divK": 0.1152932996491387
+        },
+        "field_comparison": {
+          "scalar_pairs": 36,
+          "max_abs": 2.6645352591003757e-15
+        },
+        "diagnostics": {
+          "values": 20,
+          "max_abs": 3.8191672047105385e-14
+        }
+      },
+      {
+        "case": "layered-tri_p1",
+        "ranks": 2,
+        "cell_types": [
+          5
+        ],
+        "independent_norms": {
+          "l2_error": 1.817836209442936e-16,
+          "h1_error": 3.845925372767129e-16,
+          "area": 1.0000000000000002,
+          "integral": 0.4375000000000005
+        },
+        "interface_conormal": {
+          "samples": 20,
+          "max_abs": 1.7763568394002505e-15,
+          "side_integrals": {
+            "10": 1.5000000000000004,
+            "20": 1.500000000000001
+          },
+          "expected_integral": 1.5
+        },
+        "outward_flux": -1.5265566588595902e-15,
+        "field_comparison": {
+          "scalar_pairs": 18,
+          "max_abs": 3.3306690738754696e-16
+        }
+      },
+      {
+        "case": "layered-quad_q1",
+        "ranks": 2,
+        "cell_types": [
+          9
+        ],
+        "independent_norms": {
+          "l2_error": 1.0669055717765911e-16,
+          "h1_error": 2.7577266428100383e-16,
+          "area": 1.0000000000000007,
+          "integral": 0.4375000000000001
+        },
+        "interface_conormal": {
+          "samples": 20,
+          "max_abs": 1.3322676295501878e-15,
+          "side_integrals": {
+            "10": 1.5000000000000004,
+            "20": 1.5000000000000004
+          },
+          "expected_integral": 1.5
+        },
+        "outward_flux": -7.91033905045424e-16,
+        "field_comparison": {
+          "scalar_pairs": 18,
+          "max_abs": 3.885780586188048e-16
+        }
+      },
+      {
+        "case": "layered-tri_p2",
+        "ranks": 2,
+        "cell_types": [
+          22
+        ],
+        "independent_norms": {
+          "l2_error": 4.837313496471386e-16,
+          "h1_error": 2.84029411090192e-15,
+          "area": 1.0000000000000002,
+          "integral": 0.4375000000000007
+        },
+        "interface_conormal": {
+          "samples": 20,
+          "max_abs": 1.5765166949677223e-14,
+          "side_integrals": {
+            "10": 1.5000000000000018,
+            "20": 1.5000000000000047
+          },
+          "expected_integral": 1.5
+        },
+        "outward_flux": -1.0547118733938987e-14,
+        "field_comparison": {
+          "scalar_pairs": 50,
+          "max_abs": 1.7763568394002505e-15
+        }
+      },
+      {
+        "case": "layered-mixed_p1_q1",
+        "ranks": 2,
+        "cell_types": [
+          5,
+          9
+        ],
+        "independent_norms": {
+          "l2_error": 1.3490074147923953e-16,
+          "h1_error": 2.118469758818373e-16,
+          "area": 1.0000000000000004,
+          "integral": 0.4375000000000002
+        },
+        "interface_conormal": {
+          "samples": 20,
+          "max_abs": 8.881784197001252e-16,
+          "side_integrals": {
+            "10": 1.5000000000000002,
+            "20": 1.5000000000000009
+          },
+          "expected_integral": 1.5
+        },
+        "outward_flux": 3.469446951953614e-16,
+        "field_comparison": {
+          "scalar_pairs": 18,
+          "max_abs": 2.220446049250313e-16
+        }
+      },
+      {
+        "case": "distorted-q1-affine-patch",
+        "ranks": 2,
+        "independent_norms": {
+          "l2_error": 2.475190025226456e-13,
+          "h1_error": 3.650650516077125e-12,
+          "area": 1.0000000000000007,
+          "integral": 2.5000000000000075
+        },
+        "outward_flux": 2.624999999995493,
+        "geometry_cross_term_max": 0.027613402542968152,
+        "expected_flux": 2.625,
+        "flux_abs_error": 4.5070613907682855e-12,
+        "field_comparison": {
+          "scalar_pairs": 25,
+          "max_abs": 1.098676705169055e-12
+        }
+      }
+    ],
+    "oracle_independence": "Five-point physical-XY quadrature, independent Python FE basis/dense solve and endpoint time equations; exact Fraction polynomial stiffness/source/conormal qualification. Production uses four-point quadrature. Distorted Q1 uses an exact affine patch rather than equating distinct quadrature approximations to rational stiffness.",
+    "required_diagnostic_predicate_followup": {
+      "script": {
+        "path": "/workspace/scratch/5713e5315747/gen08-diagnostic-predicate-check.py",
+        "sha256": "7a86f3653bb5be28270fe91e9525e2e96e9e7a62466fadf16bbd728f5224b3dd",
+        "bytes": 2619
+      },
+      "invocation": {
+        "cwd": "/workspace/scratch/5713e5315747/EONSim-gen08",
+        "environment_setup": "source /workspace/scratch/0d5888815205/eonsim-env.sh",
+        "argv": [
+          "python",
+          "/workspace/scratch/5713e5315747/gen08-diagnostic-predicate-check.py"
+        ],
+        "returncode": 0,
+        "log": {
+          "path": "/workspace/scratch/5713e5315747/gen08-diagnostic-predicate-check.log",
+          "sha256": "713fe221fa6fa3792f286f4536464b759c761ad77b15200d20a969d0d46c33e1",
+          "bytes": 4177
+        }
+      },
+      "result": {
+        "status": "passed",
+        "binary_sha256": "600c8ad1d039e6a3d9c205c824fc6ce43a18f06c99501ce81c35dd27b2e140ab",
+        "solver_commands_run": 0,
+        "diagnostic_values": 112,
+        "p1_q1_steps": 20,
+        "p1_q1_values": 100,
+        "p2_steps": 12,
+        "p2_values": 12,
+        "original_logs_unchanged": true,
+        "logs": [
+          {
+            "case": "p1-explicit-mpi1",
+            "degree": 1,
+            "accepted_steps": 4,
+            "checked_keys": [
+              "integral",
+              "stage_rate_integral",
+              "stage_source_integral",
+              "stage_reaction_integral",
+              "stage_flux_balance"
+            ],
+            "log": "/workspace/scratch/5713e5315747/EONSim-gen08/build/fem-gen-08-release/scalar_affine_diffusion/p1-explicit-mpi1/solve/run.log",
+            "sha256": "6deef2a9b3306cfe0476ab3fb5acf27599eaf0fd1d148152c5c7379e9ddd7060"
+          },
+          {
+            "case": "p1-explicit-mpi2",
+            "degree": 1,
+            "accepted_steps": 4,
+            "checked_keys": [
+              "integral",
+              "stage_rate_integral",
+              "stage_source_integral",
+              "stage_reaction_integral",
+              "stage_flux_balance"
+            ],
+            "log": "/workspace/scratch/5713e5315747/EONSim-gen08/build/fem-gen-08-release/scalar_affine_diffusion/p1-explicit-mpi2/solve/run.log",
+            "sha256": "cf55b9e15ba5cbf27d6558a16c6dc9f9e1f216dda1684b0dbe6a274debbea6ed"
+          },
+          {
+            "case": "q1-mms-alpha",
+            "degree": 1,
+            "accepted_steps": 4,
+            "checked_keys": [
+              "integral",
+              "stage_rate_integral",
+              "stage_source_integral",
+              "stage_reaction_integral",
+              "stage_flux_balance"
+            ],
+            "log": "/workspace/scratch/5713e5315747/EONSim-gen08/build/fem-gen-08-release/scalar_affine_diffusion/q1-mms-alpha/solve/run.log",
+            "sha256": "c1e67e6541f13e0d2324d80f267d2650788131d3b0b1c527981f255731d4d370"
+          },
+          {
+            "case": "q1-explicit-alpha",
+            "degree": 1,
+            "accepted_steps": 4,
+            "checked_keys": [
+              "integral",
+              "stage_rate_integral",
+              "stage_source_integral",
+              "stage_reaction_integral",
+              "stage_flux_balance"
+            ],
+            "log": "/workspace/scratch/5713e5315747/EONSim-gen08/build/fem-gen-08-release/scalar_affine_diffusion/q1-explicit-alpha/solve/run.log",
+            "sha256": "1f33a6330b1c9f5fc28c37b3a89582cb70dfbc4fdfc2f11401194bd9deab38fe"
+          },
+          {
+            "case": "p2-mms-bdf2",
+            "degree": 2,
+            "accepted_steps": 4,
+            "checked_keys": [
+              "integral"
+            ],
+            "log": "/workspace/scratch/5713e5315747/EONSim-gen08/build/fem-gen-08-release/scalar_affine_diffusion/p2-mms-bdf2/solve/run.log",
+            "sha256": "98a1e71e165bdc34b0e634cd4ddac65342d6472c2504cae9c9ca1364528e38f2"
+          },
+          {
+            "case": "p2-explicit-bdf2",
+            "degree": 2,
+            "accepted_steps": 4,
+            "checked_keys": [
+              "integral"
+            ],
+            "log": "/workspace/scratch/5713e5315747/EONSim-gen08/build/fem-gen-08-release/scalar_affine_diffusion/p2-explicit-bdf2/solve/run.log",
+            "sha256": "40c5da869fb28c50b49e2254ca09f137d1fbd3dba39a392d025aa356a8aa7b7a"
+          },
+          {
+            "case": "p2-translated-bdf2",
+            "degree": 2,
+            "accepted_steps": 4,
+            "checked_keys": [
+              "integral"
+            ],
+            "log": "/workspace/scratch/5713e5315747/EONSim-gen08/build/fem-gen-08-release/scalar_affine_diffusion/p2-translated-bdf2/solve/run.log",
+            "sha256": "ece7ecdb7c4b1fff278b6e97738be388317e89e4a0edc5d02a835737fc0ea028"
+          },
+          {
+            "case": "p1-isotropic-mms-be",
+            "degree": 1,
+            "accepted_steps": 4,
+            "checked_keys": [
+              "integral",
+              "stage_rate_integral",
+              "stage_source_integral",
+              "stage_reaction_integral",
+              "stage_flux_balance"
+            ],
+            "log": "/workspace/scratch/5713e5315747/EONSim-gen08/build/fem-gen-08-release/scalar_affine_diffusion/p1-isotropic-mms-be/solve/run.log",
+            "sha256": "25d20cee6945867e192c93e1a0051b4b7e887380c52e336e9011e7ee355983be"
+          }
+        ]
+      },
+      "scope": "Only the newly added required-key predicate was evaluated against the original eight successful case logs. No solver, entire gate or rational reference test was rerun. Final remote CI is expected to run the complete final script; this local archive does not claim that future result."
+    }
+  },
+  "restart_gate": {
+    "invocation": {
+      "cwd": "/workspace/scratch/5713e5315747/EONSim-gen08",
+      "environment_setup": "source /workspace/scratch/0d5888815205/eonsim-env.sh",
+      "argv": [
+        "python",
+        "-B",
+        "tests/verify_scalar_affine_diffusion_restart.py",
+        "--executable",
+        "build/fem-gen-08-release/eonsim",
+        "--mpiexec",
+        "mpiexec",
+        "--work",
+        "build/fem-gen-08-release/scalar_affine_diffusion_restart"
+      ],
+      "returncode": 0,
+      "log": {
+        "path": "/workspace/scratch/5713e5315747/gen08-affine-diffusion-restart.log",
+        "sha256": "5f74859cbd2bca5770bb36acb1961c0494ddbffd3144fb5eab99e6ae70c58deb",
+        "bytes": 220
+      }
+    },
+    "summary_receipt": {
+      "path": "/workspace/scratch/5713e5315747/gen08-restart-summary.json",
+      "sha256": "2b44c76ac28a7462dece3d1fd9740caad664f4ad083c0029338897714b41471f",
+      "bytes": 13110
+    },
+    "evidence": {
+      "path": "/workspace/scratch/5713e5315747/EONSim-gen08/build/fem-gen-08-release/scalar_affine_diffusion_restart/evidence.json",
+      "sha256": "3cbac0c17946cda0e6c6a930452df7df8e8e2c4bf8e1f306a1de2c1a4225a537",
+      "bytes": 176931
+    },
+    "log": {
+      "path": "/workspace/scratch/5713e5315747/gen08-affine-diffusion-restart.log",
+      "sha256": "5f74859cbd2bca5770bb36acb1961c0494ddbffd3144fb5eab99e6ae70c58deb",
+      "bytes": 220
+    },
+    "results": 95,
+    "commands": 143,
+    "returncodes": {
+      "0": 64,
+      "1": 79
+    },
+    "new_affine": {
+      "restores": 4,
+      "fields": {
+        "scalar_pairs": 172,
+        "max_abs": 0.0
+      },
+      "histories": {
+        "scalar_pairs": 92,
+        "max_abs": 0.0
+      }
+    },
+    "legacy": {
+      "restores": 12,
+      "fields": {
+        "scalar_pairs": 516,
+        "max_abs": 0.0
+      },
+      "histories": {
+        "scalar_pairs": 270,
+        "max_abs": 0.0
+      }
+    },
+    "signature_rejections": 52,
+    "input_rejections": 21,
+    "geometry_rejections": 6,
+    "geometry_cases": [
+      {
+        "case": "singleton-tri_p1-controls",
+        "ranks": 2,
+        "comparison": {
+          "max_abs": 5.551115123125783e-16,
+          "scalar_pairs": 9,
+          "tolerance": 2e-09
+        },
+        "affine_comparison": {
+          "max_abs": 3.3306690738754696e-16,
+          "scalar_pairs": 9,
+          "tolerance": 2e-09
+        },
+        "region_cells_by_rank": [
+          {
+            "10": 4,
+            "20": 0
+          },
+          {
+            "10": 3,
+            "20": 1
+          }
+        ],
+        "singleton_rank": 1,
+        "singleton_source_vertices": [
+          9007199254741037,
+          9007199254741058,
+          9007199254741065
+        ],
+        "non_spd_intercept_accepted": true,
+        "coefficient": {
+          "constant": [
+            [
+              1.0,
+              1.45
+            ],
+            [
+              1.45,
+              1.0
+            ]
+          ],
+          "gradient": [
+            [
+              [
+                0.0,
+                -0.5
+              ],
+              [
+                -0.5,
+                0.0
+              ]
+            ],
+            [
+              [
+                0.0,
+                -0.5
+              ],
+              [
+                -0.5,
+                0.0
+              ]
+            ]
+          ]
+        },
+        "vertex_determinants": [
+          0.09750000000000003,
+          0.7975000000000001,
+          0.51
+        ]
+      },
+      {
+        "case": "singleton-tri_p1-negative-corner-determinant",
+        "ranks": 2,
+        "rejected": true,
+        "expected_error": "Scalar diffusivity must be positive definite and finite at every cell vertex",
+        "failing_rank": 1,
+        "diffusivity": {
+          "constant": [
+            [
+              1.0,
+              1.501
+            ],
+            [
+              1.501,
+              1.0
+            ]
+          ],
+          "gradient": [
+            [
+              [
+                0.0,
+                -0.5
+              ],
+              [
+                -0.5,
+                0.0
+              ]
+            ],
+            [
+              [
+                0.0,
+                -0.5
+              ],
+              [
+                -0.5,
+                0.0
+              ]
+            ]
+          ]
+        },
+        "vertex_determinants": [
+          -0.0020009999999996975,
+          0.7489990000000002,
+          0.43599900000000014
+        ],
+        "gauss4_min_determinant": 0.09725048977639428,
+        "gauss5_min_determinant": 0.0661336982786509,
+        "fields_published": 0,
+        "checkpoint_files": 0,
+        "partition_unchanged": true,
+        "accepted_output_unchanged": true
+      },
+      {
+        "case": "singleton-tri_p1-singular-corner",
+        "ranks": 2,
+        "rejected": true,
+        "expected_error": "Scalar diffusivity must be positive definite and finite at every cell vertex",
+        "failing_rank": 1,
+        "diffusivity": {
+          "constant": [
+            [
+              1.0,
+              1.5
+            ],
+            [
+              1.5,
+              1.0
+            ]
+          ],
+          "gradient": [
+            [
+              [
+                0.0,
+                -0.5
+              ],
+              [
+                -0.5,
+                0.0
+              ]
+            ],
+            [
+              [
+                0.0,
+                -0.5
+              ],
+              [
+                -0.5,
+                0.0
+              ]
+            ]
+          ]
+        },
+        "vertex_determinants": [
+          0.0,
+          0.75,
+          0.4375
+        ],
+        "gauss4_min_determinant": 0.09914975240058432,
+        "gauss5_min_determinant": 0.0680654334407681,
+        "fields_published": 0,
+        "checkpoint_files": 0,
+        "partition_unchanged": true,
+        "accepted_output_unchanged": true
+      },
+      {
+        "case": "singleton-tri_p1-finite-coefficient-overflow",
+        "ranks": 2,
+        "rejected": true,
+        "expected_error": "Scalar diffusivity must be positive definite and finite at every cell vertex",
+        "failing_rank": 1,
+        "diffusivity": {
+          "constant": 1.6e+308,
+          "gradient": [
+            8e+307,
+            0.0
+          ]
+        },
+        "vertex_determinants": null,
+        "gauss4_min_determinant": null,
+        "gauss5_min_determinant": null,
+        "fields_published": 0,
+        "checkpoint_files": 0,
+        "partition_unchanged": true,
+        "accepted_output_unchanged": true
+      },
+      {
+        "case": "singleton-tri_p2-controls",
+        "ranks": 2,
+        "comparison": {
+          "max_abs": 2.220446049250313e-16,
+          "scalar_pairs": 25,
+          "tolerance": 2e-09
+        },
+        "affine_comparison": {
+          "max_abs": 4.440892098500626e-16,
+          "scalar_pairs": 25,
+          "tolerance": 2e-09
+        },
+        "region_cells_by_rank": [
+          {
+            "10": 4,
+            "20": 0
+          },
+          {
+            "10": 3,
+            "20": 1
+          }
+        ],
+        "singleton_rank": 1,
+        "singleton_source_vertices": [
+          9007199254741037,
+          9007199254741058,
+          9007199254741065
+        ],
+        "non_spd_intercept_accepted": true,
+        "coefficient": {
+          "constant": [
+            [
+              1.0,
+              1.45
+            ],
+            [
+              1.45,
+              1.0
+            ]
+          ],
+          "gradient": [
+            [
+              [
+                0.0,
+                -0.5
+              ],
+              [
+                -0.5,
+                0.0
+              ]
+            ],
+            [
+              [
+                0.0,
+                -0.5
+              ],
+              [
+                -0.5,
+                0.0
+              ]
+            ]
+          ]
+        },
+        "vertex_determinants": [
+          0.09750000000000003,
+          0.7975000000000001,
+          0.51
+        ]
+      },
+      {
+        "case": "singleton-tri_p2-negative-corner-determinant",
+        "ranks": 2,
+        "rejected": true,
+        "expected_error": "Scalar diffusivity must be positive definite and finite at every cell vertex",
+        "failing_rank": 1,
+        "diffusivity": {
+          "constant": [
+            [
+              1.0,
+              1.501
+            ],
+            [
+              1.501,
+              1.0
+            ]
+          ],
+          "gradient": [
+            [
+              [
+                0.0,
+                -0.5
+              ],
+              [
+                -0.5,
+                0.0
+              ]
+            ],
+            [
+              [
+                0.0,
+                -0.5
+              ],
+              [
+                -0.5,
+                0.0
+              ]
+            ]
+          ]
+        },
+        "vertex_determinants": [
+          -0.0020009999999996975,
+          0.7489990000000002,
+          0.43599900000000014
+        ],
+        "gauss4_min_determinant": 0.09725048977639428,
+        "gauss5_min_determinant": 0.0661336982786509,
+        "fields_published": 0,
+        "checkpoint_files": 0,
+        "partition_unchanged": true,
+        "accepted_output_unchanged": true
+      },
+      {
+        "case": "singleton-tri_p2-singular-corner",
+        "ranks": 2,
+        "rejected": true,
+        "expected_error": "Scalar diffusivity must be positive definite and finite at every cell vertex",
+        "failing_rank": 1,
+        "diffusivity": {
+          "constant": [
+            [
+              1.0,
+              1.5
+            ],
+            [
+              1.5,
+              1.0
+            ]
+          ],
+          "gradient": [
+            [
+              [
+                0.0,
+                -0.5
+              ],
+              [
+                -0.5,
+                0.0
+              ]
+            ],
+            [
+              [
+                0.0,
+                -0.5
+              ],
+              [
+                -0.5,
+                0.0
+              ]
+            ]
+          ]
+        },
+        "vertex_determinants": [
+          0.0,
+          0.75,
+          0.4375
+        ],
+        "gauss4_min_determinant": 0.09914975240058432,
+        "gauss5_min_determinant": 0.0680654334407681,
+        "fields_published": 0,
+        "checkpoint_files": 0,
+        "partition_unchanged": true,
+        "accepted_output_unchanged": true
+      },
+      {
+        "case": "singleton-tri_p2-finite-coefficient-overflow",
+        "ranks": 2,
+        "rejected": true,
+        "expected_error": "Scalar diffusivity must be positive definite and finite at every cell vertex",
+        "failing_rank": 1,
+        "diffusivity": {
+          "constant": 1.6e+308,
+          "gradient": [
+            8e+307,
+            0.0
+          ]
+        },
+        "vertex_determinants": null,
+        "gauss4_min_determinant": null,
+        "gauss5_min_determinant": null,
+        "fields_published": 0,
+        "checkpoint_files": 0,
+        "partition_unchanged": true,
+        "accepted_output_unchanged": true
+      }
+    ],
+    "coverage": {
+      "new_domains": [
+        "scalar2d-affine-diffusion-v1-",
+        "scalar-p2-affine-diffusion-v1-"
+      ],
+      "new_domain_priority": "affine diffusion > affine reaction > affine capacity > constant reaction > regional capacity > historical material/uniform",
+      "complete_identity": "Default and sorted regional K0/Gx/Gy xx/xy/yy entries, capacity constant/gx/gy and reaction constant/gx/gy, including unused defaults and declared region sets.",
+      "historical_domains": [
+        "affine-capacity",
+        "affine-reaction",
+        "capacity",
+        "material",
+        "reaction",
+        "uniform"
+      ],
+      "legacy_cases": [
+        {
+          "case": "legacy-quad_q1-uniform",
+          "scheme": "generalized_alpha",
+          "legacy_domain": "uniform",
+          "zero_gradient_restore_equal": true
+        },
+        {
+          "case": "legacy-quad_q1-material",
+          "scheme": "generalized_alpha",
+          "legacy_domain": "material",
+          "zero_gradient_restore_equal": true
+        },
+        {
+          "case": "legacy-quad_q1-capacity",
+          "scheme": "generalized_alpha",
+          "legacy_domain": "capacity",
+          "zero_gradient_restore_equal": true
+        },
+        {
+          "case": "legacy-quad_q1-reaction",
+          "scheme": "generalized_alpha",
+          "legacy_domain": "reaction",
+          "zero_gradient_restore_equal": true
+        },
+        {
+          "case": "legacy-quad_q1-affine-capacity",
+          "scheme": "generalized_alpha",
+          "legacy_domain": "affine-capacity",
+          "zero_gradient_restore_equal": true
+        },
+        {
+          "case": "legacy-quad_q1-affine-reaction",
+          "scheme": "generalized_alpha",
+          "legacy_domain": "affine-reaction",
+          "zero_gradient_restore_equal": true
+        },
+        {
+          "case": "legacy-tri_p2-uniform",
+          "scheme": "bdf2",
+          "legacy_domain": "uniform",
+          "zero_gradient_restore_equal": true
+        },
+        {
+          "case": "legacy-tri_p2-material",
+          "scheme": "bdf2",
+          "legacy_domain": "material",
+          "zero_gradient_restore_equal": true
+        },
+        {
+          "case": "legacy-tri_p2-capacity",
+          "scheme": "bdf2",
+          "legacy_domain": "capacity",
+          "zero_gradient_restore_equal": true
+        },
+        {
+          "case": "legacy-tri_p2-reaction",
+          "scheme": "bdf2",
+          "legacy_domain": "reaction",
+          "zero_gradient_restore_equal": true
+        },
+        {
+          "case": "legacy-tri_p2-affine-capacity",
+          "scheme": "bdf2",
+          "legacy_domain": "affine-capacity",
+          "zero_gradient_restore_equal": true
+        },
+        {
+          "case": "legacy-tri_p2-affine-reaction",
+          "scheme": "bdf2",
+          "legacy_domain": "affine-reaction",
+          "zero_gradient_restore_equal": true
+        }
+      ],
+      "signature_rejection_cases": [
+        "q1-alpha-changed-fallback-K-constant-xx",
+        "q1-alpha-changed-fallback-K-constant-xy",
+        "q1-alpha-changed-fallback-K-constant-yy",
+        "q1-alpha-changed-regional-K-constant-xx",
+        "q1-alpha-changed-regional-K-constant-xy",
+        "q1-alpha-changed-regional-K-constant-yy",
+        "q1-alpha-changed-fallback-K-gx-xx",
+        "q1-alpha-changed-fallback-K-gx-xy",
+        "q1-alpha-changed-fallback-K-gx-yy",
+        "q1-alpha-changed-regional-K-gx-xx",
+        "q1-alpha-changed-regional-K-gx-xy",
+        "q1-alpha-changed-regional-K-gx-yy",
+        "q1-alpha-changed-fallback-K-gy-xx",
+        "q1-alpha-changed-fallback-K-gy-xy",
+        "q1-alpha-changed-fallback-K-gy-yy",
+        "q1-alpha-changed-regional-K-gy-xx",
+        "q1-alpha-changed-regional-K-gy-xy",
+        "q1-alpha-changed-regional-K-gy-yy",
+        "q1-alpha-deleted-diffusion-regions",
+        "q1-alpha-added-fallback-equal-diffusion-region",
+        "q1-alpha-changed-capacity-fallback-constant",
+        "q1-alpha-changed-capacity-fallback-gradient",
+        "q1-alpha-changed-capacity-regional-gradient",
+        "q1-alpha-changed-reaction-fallback-constant",
+        "q1-alpha-changed-reaction-fallback-gradient",
+        "q1-alpha-changed-reaction-regional-gradient",
+        "p2-bdf2-changed-fallback-K-constant-xx",
+        "p2-bdf2-changed-fallback-K-constant-xy",
+        "p2-bdf2-changed-fallback-K-constant-yy",
+        "p2-bdf2-changed-regional-K-constant-xx",
+        "p2-bdf2-changed-regional-K-constant-xy",
+        "p2-bdf2-changed-regional-K-constant-yy",
+        "p2-bdf2-changed-fallback-K-gx-xx",
+        "p2-bdf2-changed-fallback-K-gx-xy",
+        "p2-bdf2-changed-fallback-K-gx-yy",
+        "p2-bdf2-changed-regional-K-gx-xx",
+        "p2-bdf2-changed-regional-K-gx-xy",
+        "p2-bdf2-changed-regional-K-gx-yy",
+        "p2-bdf2-changed-fallback-K-gy-xx",
+        "p2-bdf2-changed-fallback-K-gy-xy",
+        "p2-bdf2-changed-fallback-K-gy-yy",
+        "p2-bdf2-changed-regional-K-gy-xx",
+        "p2-bdf2-changed-regional-K-gy-xy",
+        "p2-bdf2-changed-regional-K-gy-yy",
+        "p2-bdf2-deleted-diffusion-regions",
+        "p2-bdf2-removed-all-diffusion-gradients",
+        "p2-bdf2-changed-capacity-fallback-constant",
+        "p2-bdf2-changed-capacity-fallback-gradient",
+        "p2-bdf2-changed-capacity-regional-gradient",
+        "p2-bdf2-changed-reaction-fallback-constant",
+        "p2-bdf2-changed-reaction-fallback-gradient",
+        "p2-bdf2-changed-reaction-regional-gradient"
+      ],
+      "strict_input_rejections": [
+        {
+          "case": "invalid-unsupported-sequence",
+          "expected_error": "scalar2d.diffusivity"
+        },
+        {
+          "case": "invalid-empty-map",
+          "expected_error": "scalar2d.diffusivity"
+        },
+        {
+          "case": "invalid-missing-constant",
+          "expected_error": "scalar2d.diffusivity"
+        },
+        {
+          "case": "invalid-missing-gradient",
+          "expected_error": "scalar2d.diffusivity"
+        },
+        {
+          "case": "invalid-unknown-key",
+          "expected_error": "scalar2d.diffusivity"
+        },
+        {
+          "case": "invalid-gradient-length",
+          "expected_error": "scalar2d.diffusivity"
+        },
+        {
+          "case": "invalid-gradient-non-sequence",
+          "expected_error": "scalar2d.diffusivity"
+        },
+        {
+          "case": "invalid-constant-shape",
+          "expected_error": "scalar2d.diffusivity"
+        },
+        {
+          "case": "invalid-constant-asymmetric",
+          "expected_error": "symmetric"
+        },
+        {
+          "case": "invalid-gradient-asymmetric",
+          "expected_error": "symmetric"
+        },
+        {
+          "case": "invalid-constant-nan",
+          "expected_error": "finite"
+        },
+        {
+          "case": "invalid-gradient-infinite",
+          "expected_error": "finite"
+        },
+        {
+          "case": "invalid-constant-singular-zero-gradient",
+          "expected_error": "positive definite"
+        },
+        {
+          "case": "invalid-constant-indefinite-zero-gradient",
+          "expected_error": "positive definite"
+        },
+        {
+          "case": "invalid-constant-negative-zero-gradient",
+          "expected_error": "positive definite"
+        },
+        {
+          "case": "invalid-regional-gradient-length",
+          "expected_error": "scalar2d.regions.20"
+        },
+        {
+          "case": "invalid-regional-zero-gradient-singular",
+          "expected_error": "positive definite"
+        },
+        {
+          "case": "invalid-non-map",
+          "expected_error": "scalar2d.regions must map tags/names to diffusivity"
+        },
+        {
+          "case": "invalid-absent-tag",
+          "expected_error": "Scalar material tag absent from mesh"
+        },
+        {
+          "case": "invalid-wrong-dimension",
+          "expected_error": "Unknown physical region"
+        },
+        {
+          "case": "invalid-duplicate-alias",
+          "expected_error": "Duplicate scalar material tag/name"
+        }
+      ],
+      "all_79_rejections_preserved_checkpoint_output_partition": true,
+      "closed_support_requirement": "Two rank-local P1/P2 fixtures reject a negative or exactly singular corner despite positive determinants at every internal Gauss4/Gauss5 point; overflow is also rejected. Valid controls accept non-SPD raw affine coefficients on actual SPD support."
+    }
+  },
+  "cross_version": {
+    "invocation": {
+      "cwd": "/workspace/scratch/5713e5315747/EONSim-gen08",
+      "environment_setup": "source /workspace/scratch/0d5888815205/eonsim-env.sh",
+      "argv": [
+        "python",
+        "-B",
+        "tests/verify_scalar_affine_diffusion_restart.py",
+        "--executable",
+        "build/fem-gen-08-release/eonsim",
+        "--mpiexec",
+        "mpiexec",
+        "--work",
+        "/workspace/scratch/5713e5315747/gen08-compatibility",
+        "--baseline-executable",
+        "/workspace/scratch/5713e5315747/EONSim-new/build/fem-gen-07-release/eonsim",
+        "--baseline-commit",
+        "f17d0f220a7c2092f3f501961d0264a1acd57b08"
+      ],
+      "returncode": 0,
+      "log": {
+        "path": "/workspace/scratch/5713e5315747/gen08-compatibility.log",
+        "sha256": "1f06566ce56934f80bd9e70e1862a16664603d4a765efe1817cb2f6053d47ab5",
+        "bytes": 168
+      }
+    },
+    "evidence": {
+      "path": "/workspace/scratch/5713e5315747/gen08-compatibility/evidence.json",
+      "sha256": "37bea188d44e86bb69c52b5bdfce815563fae122d8030cc1ae4928060baee684",
+      "bytes": 55785
+    },
+    "log": {
+      "path": "/workspace/scratch/5713e5315747/gen08-compatibility.log",
+      "sha256": "1f06566ce56934f80bd9e70e1862a16664603d4a765efe1817cb2f6053d47ab5",
+      "bytes": 168
+    },
+    "results": 2,
+    "commands": 22,
+    "returncodes": {
+      "0": 22
+    },
+    "baseline": {
+      "path": "/workspace/scratch/5713e5315747/EONSim-new/build/fem-gen-07-release/eonsim",
+      "sha256": "0098438dde483e04b4072917073a74336617e4317ff681ff22c538e1fd71f102",
+      "commit": "f17d0f220a7c2092f3f501961d0264a1acd57b08"
+    },
+    "bidirectional_restores": 4,
+    "fields": {
+      "scalar_pairs": 602,
+      "max_abs": 0.0
+    },
+    "histories": {
+      "scalar_pairs": 230,
+      "max_abs": 0.0
+    },
+    "dataset_pairs": 20,
+    "checkpoint_scalar_pairs": 132,
+    "checkpoint_max_abs": 0.0,
+    "schema_manifest_integer_metadata_identical": true,
+    "candidate": {
+      "path": "/workspace/scratch/5713e5315747/EONSim-gen08/build/fem-gen-08-release/eonsim",
+      "sha256": "600c8ad1d039e6a3d9c205c824fc6ce43a18f06c99501ce81c35dd27b2e140ab",
+      "bytes": 3526368
+    },
+    "cases": [
+      {
+        "case": "cross-version-quad_q1-affine-reaction",
+        "scheme": "generalized_alpha",
+        "ranks": 2,
+        "legacy_domain": "affine-reaction",
+        "directions": [
+          "baseline-to-candidate",
+          "candidate-to-baseline"
+        ],
+        "checkpoint_comparison": {
+          "schema_identical": true,
+          "manifest_identical": true,
+          "integer_metadata_identical": true,
+          "ranks": [
+            {
+              "rank": 0,
+              "dataset_max_abs": {
+                "clock": 0.0,
+                "metadata": 0,
+                "rate": 0.0,
+                "scalar": 0.0,
+                "time_metadata": 0.0
+              },
+              "scalar_pairs": 24
+            },
+            {
+              "rank": 1,
+              "dataset_max_abs": {
+                "clock": 0.0,
+                "metadata": 0,
+                "rate": 0.0,
+                "scalar": 0.0,
+                "time_metadata": 0.0
+              },
+              "scalar_pairs": 24
+            }
+          ],
+          "tolerance": 2e-09
+        },
+        "source_checkpoint_output_partition_unchanged": true
+      },
+      {
+        "case": "cross-version-tri_p2-affine-capacity",
+        "scheme": "bdf2",
+        "ranks": 2,
+        "legacy_domain": "affine-capacity",
+        "directions": [
+          "baseline-to-candidate",
+          "candidate-to-baseline"
+        ],
+        "checkpoint_comparison": {
+          "schema_identical": true,
+          "manifest_identical": true,
+          "integer_metadata_identical": true,
+          "ranks": [
+            {
+              "rank": 0,
+              "dataset_max_abs": {
+                "clock": 0.0,
+                "metadata": 0,
+                "previous": 0.0,
+                "scalar": 0.0,
+                "time_metadata": 0.0
+              },
+              "scalar_pairs": 42
+            },
+            {
+              "rank": 1,
+              "dataset_max_abs": {
+                "clock": 0.0,
+                "metadata": 0,
+                "previous": 0.0,
+                "scalar": 0.0,
+                "time_metadata": 0.0
+              },
+              "scalar_pairs": 42
+            }
+          ],
+          "tolerance": 2e-08
+        },
+        "source_checkpoint_output_partition_unchanged": true
+      }
+    ],
+    "baseline_provenance": {
+      "binary": {
+        "path": "/workspace/scratch/5713e5315747/EONSim-new/build/fem-gen-07-release/eonsim",
+        "sha256": "0098438dde483e04b4072917073a74336617e4317ff681ff22c538e1fd71f102",
+        "bytes": 3500776
+      },
+      "corresponding_main_commit": "f17d0f220a7c2092f3f501961d0264a1acd57b08",
+      "reused_existing_gen07_binary": true,
+      "rebuilt_for_gen08": false,
+      "gen07_validation_receipt": {
+        "path": "/workspace/scratch/5713e5315747/EONSim-new/docs/research/data/fem-gen-07/validation.json",
+        "sha256": "1f857f075f2f92363cdfa24ef1ba94fd0c547bd856002d139572123235dc55d9",
+        "bytes": 54742
+      },
+      "gen07_recorded_build_source": {
+        "initial_production_commit": "2ecfaec43ad14d0e794ff71c5d94362bef6244df",
+        "implementation_commit": "2a65ee6f806092f7306623921d86f12f79d5debc"
+      },
+      "gen07_post_build_comment_only_change": {
+        "path": "src/physics/scalar_assembly.hpp",
+        "before": "Nonnegative static values; only the current-stage matrix consumes them.",
+        "after": "Nonnegative stage coefficients, excluded from the history load.",
+        "no_executable_tokens_changed": true,
+        "provenance": "Reviewed by the parent implementation task; retained here rather than claiming a rebuild"
+      },
+      "source_equivalence_note": "Parent task verified the existing GEN07 executable sources are code-equivalent to the GEN08 base commit f17d0f2. The GEN07 archive records one post-build documentation comment change in scalar_assembly.hpp; this is retained as provenance, not described as a new build."
+    },
+    "comparison_scope": "Existing affine-reaction Q1 generalized-alpha and affine-capacity P2 BDF2 domains: GEN07 numeric/tensor K input versus GEN08 zero-gradient K maps, uninterrupted/partial solutions, both restore directions, HDF5 datasets and schema/manifest/integer metadata."
+  },
+  "example": {
+    "receipt": {
+      "path": "/workspace/scratch/5713e5315747/gen08-example/example.json",
+      "sha256": "c023a518f3b01e0e2b8e5cd3f771e94f8dfca3110771d88979a05e47c45adce5",
+      "bytes": 3610
+    },
+    "checker": {
+      "path": "/workspace/scratch/5713e5315747/gen08-example/check_example.py",
+      "sha256": "a043638c30f6b7c05a807692661e801ad1dfa38b56ddab9d24b7bfdd0e567bd1",
+      "bytes": 8078
+    },
+    "results": {
+      "status": "passed",
+      "executable": "/workspace/scratch/5713e5315747/EONSim-gen08/build/fem-gen-08-release/eonsim",
+      "executable_sha256": "600c8ad1d039e6a3d9c205c824fc6ce43a18f06c99501ce81c35dd27b2e140ab",
+      "build": "Release, locked PETSc 3.23.7",
+      "ranks": 2,
+      "commands": [
+        {
+          "argv": [
+            "/workspace/scratch/5713e5315747/EONSim-gen08/build/fem-gen-08-release/eonsim",
+            "-case",
+            "affine_diffusion.yaml",
+            "-prepare",
+            "part",
+            "-parts",
+            "2"
+          ],
+          "cwd": "/workspace/scratch/5713e5315747/gen08-example",
+          "returncode": 0,
+          "log": "prepare.log",
+          "log_sha256": "34aa0963c83cec128930753011f30518fd987f427166d969f3a4ecbcffe787b2",
+          "log_receipt": {
+            "path": "/workspace/scratch/5713e5315747/gen08-example/prepare.log",
+            "sha256": "34aa0963c83cec128930753011f30518fd987f427166d969f3a4ecbcffe787b2",
+            "bytes": 420
+          }
+        },
+        {
+          "argv": [
+            "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/bin/mpiexec",
+            "-n",
+            "2",
+            "/workspace/scratch/5713e5315747/EONSim-gen08/build/fem-gen-08-release/eonsim",
+            "-case",
+            "affine_diffusion.yaml",
+            "-partition",
+            "part"
+          ],
+          "cwd": "/workspace/scratch/5713e5315747/gen08-example",
+          "returncode": 0,
+          "log": "run.log",
+          "log_sha256": "e68c77e810a9f47e09323a7fea6d1c7e8255f537fca1f0ceeb08208ca05df56b",
+          "log_receipt": {
+            "path": "/workspace/scratch/5713e5315747/gen08-example/run.log",
+            "sha256": "e68c77e810a9f47e09323a7fea6d1c7e8255f537fca1f0ceeb08208ca05df56b",
+            "bytes": 737
+          }
+        }
+      ],
+      "environment": {
+        "prefix": "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7",
+        "OMP_NUM_THREADS": "1"
+      },
+      "inputs": {
+        "affine_diffusion.yaml": "4afc013eb87e264c3d14fbe1cd50984efb31fd9a4eea06f839e8006886239a96",
+        "layered_capacity.msh": "c5db664894c85b374e42ac4995568d68ca41311e5eeb37fb97fc795a02226309"
+      },
+      "reproduction_argv": [
+        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python",
+        "/workspace/scratch/5713e5315747/gen08-example/check_example.py",
+        "--repo",
+        "/workspace/scratch/5713e5315747/EONSim-gen08",
+        "--executable",
+        "/workspace/scratch/5713e5315747/EONSim-gen08/build/fem-gen-08-release/eonsim",
+        "--prefix",
+        "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7",
+        "--work",
+        "/workspace/scratch/5713e5315747/gen08-example"
+      ],
+      "cells": 24,
+      "owned_nodes": 25,
+      "cell_types": {
+        "Tri3": 16,
+        "Quad4": 8
+      },
+      "exact_solution": "1+x+2*y",
+      "nodal_comparison": {
+        "scalar_pairs": 25,
+        "max_abs": 2.7342572650468355e-12,
+        "tolerance": 2e-09
+      },
+      "independent_norms": {
+        "l2_error": 2.508957544811488e-13,
+        "h1_error": 3.2183165487003094e-12,
+        "area": 1.000000000000001,
+        "integral": 2.5000000000000133
+      },
+      "independent_integration": {
+        "method": "Five-point Gauss; FE gradients reconstructed from emitted cells",
+        "area": 1.000000000000001,
+        "solution_integral": 2.5000000000000133,
+        "expected_solution_integral": 2.5,
+        "side_conormal": {
+          "left": -5.3499999999984595,
+          "right": 6.749999999997858,
+          "bottom": -5.600000000002816,
+          "top": 7.700000000004308
+        },
+        "expected_side_conormal": {
+          "left": -5.35,
+          "right": 6.75,
+          "bottom": -5.6,
+          "top": 7.7
+        },
+        "outward_conormal": 3.50000000000089,
+        "expected_outward_conormal": 3.5
+      },
+      "diagnostics": {
+        "scalar_step": 0.0,
+        "time": 0.0,
+        "accepted_dt": 0.0,
+        "evaluation_time": 0.0,
+        "time_order": 1.0,
+        "area": 1.0000000000000007,
+        "integral": 2.5000000000000124,
+        "true_residual": 1.0793897281415803e-11,
+        "stage_rate_integral": 0.0,
+        "stage_source_integral": -3.4999999999999964,
+        "stage_boundary_flux": 3.5000000000008864,
+        "stage_flux_balance": -8.899547765395255e-13
+      },
+      "limits": "One static affine patch on a 24-cell mixed mesh, MPI2; no performance claim."
+    },
+    "independent_outward_conormal_abs_error": 8.899547765395255e-13,
+    "source_and_mesh_match_uploaded_inputs": true
+  },
+  "development_findings": {
+    "initial_restart_openmp_failure": {
+      "evidence": {
+        "path": "/workspace/scratch/5713e5315747/gen08-affine-diffusion-restart-openmp-failed/evidence.json",
+        "sha256": "dda38692f075cd61955b4343b18009f1c50084855ecc1709921f675c86c7bd3c",
+        "bytes": 4695
+      },
+      "log": {
+        "path": "/workspace/scratch/5713e5315747/gen08-affine-diffusion-restart-openmp-failed.log",
+        "sha256": "6a58216ffaac65f6ca427e36e4bd5598c3dd65e8a1a7c7492d8cdd26b524d9ff",
+        "bytes": 2835
+      },
+      "result": "First prepare aborted with returncode -6 before any gate results, due OpenMP Error #15.",
+      "known_linkage": "Locked libgomp.so.1 resolves to locked libomp.so; LD_DEBUG observed one such initialization in successful minimal replay.",
+      "debuggers": "gdb and lldb unavailable",
+      "confirmed_root_cause": null,
+      "inference": "Two independent exec calls began prepare concurrently; a connection to concurrent startup is suspected, not proved.",
+      "minimal_replay": {
+        "path": "/workspace/scratch/5713e5315747/gen08-openmp-prepare-replay.log",
+        "sha256": "4e4e6976391d6316416c13862d4258ee388b257adf0b9b69e2093bf2a6fd3e2f",
+        "bytes": 68963
+      },
+      "minimal_replay_returncode": 0,
+      "changes_for_retry": "None to source, tolerances, dependencies or environment; only normal gate run serially after compatibility completed.",
+      "unsupported_runtime_override_used": false,
+      "initial_top_level_argv": [
+        "python",
+        "-B",
+        "tests/verify_scalar_affine_diffusion_restart.py",
+        "--executable",
+        "build/fem-gen-08-release/eonsim",
+        "--mpiexec",
+        "mpiexec",
+        "--work",
+        "build/fem-gen-08-release/scalar_affine_diffusion_restart"
+      ],
+      "original_failed_child_argv": [
+        "build/fem-gen-08-release/eonsim",
+        "-case",
+        "/workspace/scratch/5713e5315747/EONSim-gen08/build/fem-gen-08-release/scalar_affine_diffusion_restart/q1-alpha/case.json",
+        "-prepare",
+        "/workspace/scratch/5713e5315747/EONSim-gen08/build/fem-gen-08-release/scalar_affine_diffusion_restart/q1-alpha/part",
+        "-parts",
+        "2"
+      ],
+      "child_returncode": -6,
+      "completed_results_before_abort": 0,
+      "preserved_prepare_log": {
+        "path": "/workspace/scratch/5713e5315747/gen08-affine-diffusion-restart-openmp-failed/q1-alpha/prepare.log",
+        "sha256": "7b38b8f2e0fde2438b21795a7f53f80b052fc06a038710abbfc6ea942075d036",
+        "bytes": 714
+      },
+      "path_note": "The failed work directory was moved to its preserved path before retry. Original argv/log strings in the failed machine receipt retain the initial work path; use preserved_prepare_log for the failed output.",
+      "minimal_replay_argv": [
+        "build/fem-gen-08-release/eonsim",
+        "-case",
+        "/workspace/scratch/5713e5315747/gen08-affine-diffusion-restart-openmp-failed/q1-alpha/case.json",
+        "-prepare",
+        "/workspace/scratch/5713e5315747/gen08-openmp-prepare-replay",
+        "-parts",
+        "2"
+      ],
+      "minimal_replay_environment_addition": {
+        "LD_DEBUG": "libs"
+      },
+      "KMP_DUPLICATE_LIB_OK_used": false,
+      "resolution_statement": "The minimal serial prepare and subsequent serial full gate passed without code, dependency, tolerance or environment workarounds. The initial runtime failure remains unexplained; serial success is not evidence of a diagnosed root cause."
+    },
+    "selection_expected_set_failure": {
+      "invocation": {
+        "cwd": "/workspace/scratch/5713e5315747/EONSim-gen08",
+        "environment_setup": "source /workspace/scratch/0d5888815205/eonsim-env.sh",
+        "argv": [
+          "python",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests",
+          "-p",
+          "test_ci_selection.py",
+          "-v"
+        ],
+        "returncode": 1,
+        "log": {
+          "path": "/workspace/scratch/5713e5315747/gen08-selection-tests-initial-failed.log",
+          "sha256": "18d7ed5b3e359cf46fcdd5fee85beff3dcbafae81feb73542bb05a7afd76499f",
+          "bytes": 6913
+        }
+      },
+      "tests_run": 35,
+      "failing_subtests": 2,
+      "test": "test_scalar_assembly_maps_both_drivers_and_failure_fixture",
+      "paths": [
+        "src/physics/scalar_assembly.cpp",
+        "src/physics/scalar_assembly.hpp"
+      ],
+      "cause": "Expected exact test sets omitted scalar_affine_diffusion and scalar_affine_diffusion_restart after those gates were correctly added to selection.",
+      "correction": "Updated expected sets to include both new gates while retaining strict assertEqual; the subsequent run passed all 35 tests.",
+      "selection_coverage_reduced": false
+    },
+    "post_numerical_run_predicate_change": "See numerical_gate.required_diagnostic_predicate_followup. 112 already validated numeric diagnostic values were additionally checked for mandatory key presence on unchanged logs without solver reruns."
+  },
+  "cross_review": {
+    "mode": "Read-only review; no new tests run",
+    "status": "No blocking findings",
+    "checks": [
+      "Independent FE/quadrature/dense endpoint oracle and exact rational qualification.",
+      "Explicit/MMS same equation, nonzero div(K), and reference-fault distinguishability.",
+      "Physical boundary/interface/conormal sampling and shared CCW point order in production diagnostics.",
+      "Distorted-Q1 exact patch and unchanged tolerances.",
+      "CTest/CI source and helper dependency wiring."
+    ]
+  },
+  "tolerances": {
+    "p1_q1_fields": 2e-09,
+    "p2_fields": 2e-08,
+    "diagnostic_integrals": 2e-09,
+    "l2_patch": 2e-09,
+    "h1_patch": 2e-08,
+    "interface_point_flux": 2e-08,
+    "interface_integrated_flux": 2e-09,
+    "exact_rational_stiffness_abs": 5e-14,
+    "fault_sensitivity_minimum_multiple_of_field_tolerance": 100,
+    "relaxed_for_this_change": false
+  },
+  "not_run": [
+    "No full CTest suite; only the three named selected tests were invoked through CTest.",
+    "No Debug build or Debug suite. gdb/lldb were unavailable; runtime startup diagnosis used one minimal LD_DEBUG prepare replay.",
+    "No alternate or legacy PETSc toolchain.",
+    "No performance, timing scaling, memory, or general convergence campaign.",
+    "No additional local solver rerun after the diagnostic-key predicate was added.",
+    "No newly built GEN07 baseline; the previously qualified executable was reused.",
+    "Remote final-head CI and merge verification are outside this local archive and remain unclaimed until remote_ci is filled."
+  ],
+  "scope_limits": [
+    "Static affine physical XY symmetric diffusion on current straight Tri3/P2 geometry and valid Q1 mappings; arbitrary spatial functions, time-varying K, curved P2 geometry and nonlinear diffusion are outside this increment.",
+    "Raw affine coefficient tensors may be indefinite, but physical K must be finite and strictly SPD on closed cell support; zero gradients retain historical input constraints and signatures.",
+    "Tests cover P1/Q1/P2, mixed Tri3/Q1, MPI1/MPI2, explicit/MMS forcing, conormal/Robin flux, selected time schemes and restart identity; this is selected correctness evidence, not a universal numerical proof."
+  ],
+  "remote_ci": {
+    "run_id": 47765497815,
+    "url": "https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47765497815",
+    "status": "passed",
+    "head": "f5514687500557061227dc81b49249959e449f2a",
+    "base": "f17d0f220a7c2092f3f501961d0264a1acd57b08",
+    "checkout": "c7426000464dd09b9ad57520da9fae10a5627e34",
+    "tree": "3c1f509fd82dc69053fbf50533e534c082137475",
+    "parents": [
+      "f17d0f220a7c2092f3f501961d0264a1acd57b08",
+      "f5514687500557061227dc81b49249959e449f2a"
+    ],
+    "fingerprint": "1f22567f78d3471712b9399b6aa142e6925391d789f6afd59bd47c0ac1002d9e",
+    "selected_names": [
+      "adaptive_pc_mpi1",
+      "adaptive_pc_mpi2",
+      "adaptive_pc_mpi4",
+      "added_mass_pressure_mpi1",
+      "added_mass_pressure_mpi2",
+      "added_mass_pressure_mpi4",
+      "advanced_fsi_pc",
+      "distributed_mg_layout_mpi1",
+      "distributed_mg_layout_mpi2",
+      "distributed_mg_layout_mpi4",
+      "domains_verification",
+      "elastic_fsi_verification",
+      "element2d_oracles",
+      "field_amg_mpi1",
+      "field_amg_mpi2",
+      "field_amg_mpi4",
+      "fluid_verification",
+      "fsi_block_efficiency",
+      "fsi_branched_rcr",
+      "fsi_coo_verification",
+      "fsi_curved_inlet",
+      "fsi_diagnostics",
+      "fsi_diagnostics_mpi",
+      "fsi_flow",
+      "fsi_inlet",
+      "fsi_level_smoother_mpi1",
+      "fsi_level_smoother_mpi2",
+      "fsi_level_smoother_mpi4",
+      "fsi_metric_stabilization",
+      "fsi_moving_plane_rcr",
+      "fsi_periodic",
+      "fsi_pressure_convergence",
+      "fsi_pressure_operators",
+      "fsi_pressure_operators_mpi2",
+      "fsi_pressure_state",
+      "fsi_reservoir_pressure",
+      "fsi_sampled_inlet",
+      "fsi_tube",
+      "fsi_tube_rcr",
+      "fsi_tube_rcr_response",
+      "fsi_tube_wall_support",
+      "ghost_overlap_mpi1",
+      "ghost_overlap_mpi2",
+      "ghost_overlap_mpi4",
+      "interface_patch_mpi1",
+      "interface_patch_mpi2",
+      "interface_patch_mpi4",
+      "lame_wall",
+      "layout_policy_verification",
+      "matrix_free_mpi1",
+      "matrix_free_mpi2",
+      "matrix_free_mpi4",
+      "monolithic_fsi_mg_mpi1",
+      "monolithic_fsi_mg_mpi2",
+      "monolithic_fsi_mg_mpi4",
+      "monolithic_fsi_physical",
+      "monolithic_fsi_solid_status_mpi2",
+      "monolithic_fsi_solid_status_mpi4",
+      "p2_space_oracles",
+      "parallel_hdf5",
+      "parallel_hdf5_mpi",
+      "pc_rcr_port_mpi1",
+      "pc_rcr_port_mpi2",
+      "pc_rcr_port_mpi4",
+      "poisson_parallel",
+      "poisson_verification",
+      "pressure_schur_mpi1",
+      "pressure_schur_mpi2",
+      "pressure_schur_mpi4",
+      "rcr_port_fsi",
+      "rigid_fsi_verification",
+      "rigid_tube_verification",
+      "runtime_mpi",
+      "scalar2d_failure",
+      "scalar2d_space",
+      "scalar2d_time",
+      "scalar_affine_capacity",
+      "scalar_affine_capacity_restart",
+      "scalar_affine_diffusion",
+      "scalar_affine_diffusion_restart",
+      "scalar_affine_reaction",
+      "scalar_affine_reaction_restart",
+      "scalar_assembly",
+      "scalar_capacity",
+      "scalar_capacity_restart",
+      "scalar_materials_failure",
+      "scalar_materials_restart",
+      "scalar_materials_space",
+      "scalar_operator_oracles",
+      "scalar_p2_failure",
+      "scalar_p2_restart",
+      "scalar_p2_time",
+      "scalar_p2_verification",
+      "scalar_reaction",
+      "scalar_reaction_restart",
+      "scalar_space_oracles",
+      "scalar_space_oracles_mpi2",
+      "solid_verification",
+      "tri_p2_oracles",
+      "womersley_flow"
+    ],
+    "selected_count": 100,
+    "numerical_summary": {
+      "passed": 100,
+      "failed": 0,
+      "skipped": 0
+    },
+    "old_numerical_reused": 0,
+    "python_unittest_total": 67,
+    "python_unittest_groups": [
+      {
+        "file": "tests/test_ci_selection.py",
+        "tests": 35,
+        "status": "passed"
+      },
+      {
+        "file": "tests/test_cloud_evidence.py",
+        "tests": 6,
+        "status": "passed"
+      },
+      {
+        "file": "tests/test_lame_wall.py",
+        "tests": 6,
+        "status": "passed"
+      },
+      {
+        "file": "tests/test_rigid_tube.py",
+        "tests": 3,
+        "status": "passed"
+      },
+      {
+        "file": "tests/test_scalar_affine_diffusion_reference.py",
+        "tests": 4,
+        "status": "passed"
+      },
+      {
+        "file": "tests/test_womersley.py",
+        "tests": 13,
+        "status": "passed"
+      }
+    ],
+    "all_100_origins": {
+      "run_id": 47765497815,
+      "commit": "c7426000464dd09b9ad57520da9fae10a5627e34"
+    },
+    "sets_equal": [
+      "plan.tests",
+      "plan.required",
+      "receipt.covered",
+      "receipt.executed",
+      "receipt.origins.keys"
+    ],
+    "verification": "Selection plan tests/required, receipt covered/executed/origin keys are identical sets of 100 unique names. Release notice reports 100 passed, zero failed/skipped; ctest exit=0. The successful Record incremental evidence job validates the complete selected Release summary and rejects missing, duplicate, failed, skipped, timed-out or nonzero-exit tests before publishing the observed receipt. Per-test JUnit bytes were not independently downloaded.",
+    "root_crosscheck": "Root also read the source plan, Release notice, current run/job states, preview tree/parents and all receipt sets/origins; all match the independent verification.",
+    "jobs": [
+      {
+        "id": 146449613317,
+        "name": "Select affected checks",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 146449615598,
+        "name": "PETSc 3.19.6 / release (manual compatibility)",
+        "status": "completed",
+        "conclusion": "skipped"
+      },
+      {
+        "id": 146449886010,
+        "name": "PETSc 3.23.7 / release",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 146449887638,
+        "name": "PETSc 3.23.7 / debug (manual diagnostics)",
+        "status": "completed",
+        "conclusion": "skipped"
+      },
+      {
+        "id": 146455603119,
+        "name": "Record incremental evidence",
+        "status": "completed",
+        "conclusion": "success"
+      }
+    ],
+    "release_commands": [
+      {
+        "name": "compiler",
+        "exit_code": 0,
+        "log": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/evidence/compiler.log"
+      },
+      {
+        "name": "mpi-compiler",
+        "exit_code": 0,
+        "log": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/evidence/mpi-compiler.log"
+      },
+      {
+        "name": "mpi-runtime",
+        "exit_code": 0,
+        "log": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/evidence/mpi-runtime.log"
+      },
+      {
+        "name": "cmake",
+        "exit_code": 0,
+        "log": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/evidence/cmake.log"
+      },
+      {
+        "name": "configure",
+        "exit_code": 0,
+        "log": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/evidence/configure.log"
+      },
+      {
+        "name": "full-test-inventory",
+        "exit_code": 0,
+        "log": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/evidence/full-test-inventory.log"
+      },
+      {
+        "name": "build",
+        "exit_code": 0,
+        "log": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/evidence/build.log"
+      },
+      {
+        "name": "runtime-linkage",
+        "exit_code": 0,
+        "log": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/evidence/runtime-linkage.log"
+      },
+      {
+        "name": "ctest",
+        "exit_code": 0,
+        "log": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/evidence/ctest.log"
+      }
+    ],
+    "artifacts": [
+      {
+        "id": 16036208374,
+        "name": "numerics-3.23.7-release-c7426000464dd09b9ad57520da9fae10a5627e34",
+        "size_in_bytes": 3766124,
+        "digest": "sha256:e59523d9bfcc752ada91b3209e9895c643c80cb745bd6066b43901a016defaba",
+        "expires_at": "2026-12-21T06:53:17Z",
+        "archive_downloaded": false
+      },
+      {
+        "id": 16036117763,
+        "name": "incremental-receipt",
+        "size_in_bytes": 1667,
+        "digest": "sha256:a2730290a4002df687f99f3cc6c030a50e3c75bd1a2983222be9cd54c9525599",
+        "expires_at": "2026-12-21T06:54:00Z",
+        "archive_downloaded": false
+      },
+      {
+        "id": 16035622335,
+        "name": "incremental-plan",
+        "size_in_bytes": 2087,
+        "digest": "sha256:399699635a80b343d51157b9af1a6c330383e4081dd714364087df620a391390",
+        "expires_at": "2026-12-21T06:40:04Z",
+        "archive_downloaded": false
+      }
+    ],
+    "artifact_access": {
+      "archive_downloaded": false,
+      "download_attempted": false,
+      "reason": "The parent task confirmed this connector cannot retrieve artifact ZIP bytes; no repeated download attempt was made. Artifact IDs, sizes and digests were read from GitHub metadata and cross-checked against successful upload records in the corresponding job logs.",
+      "full_summary_json_downloaded": false,
+      "selected_inventory_json_downloaded": false,
+      "junit_xml_downloaded": false,
+      "full_summary_json": null,
+      "selected_inventory_json": null,
+      "junit_xml": null,
+      "evidence_available": "Raw decoded job logs, parsed selection plan and incremental receipt, compact validation notice, successful run/job statuses, artifact metadata and upload digests."
+    },
+    "source_site": {
+      "run_id": 47765497842,
+      "status": "success",
+      "scope_check": "passed",
+      "full_build": "skipped by changed-file scope",
+      "draft_isolation": "not run in source workflow"
+    },
+    "original_log_fingerprints": {
+      "selection_log": {
+        "path": "/workspace/scratch/5713e5315747/gen08-source-selection.log",
+        "bytes": 83155,
+        "sha256": "66dcac1e9fcb14467141832abbd71701bb3123e850d45ea64f7ae72f92d49f41"
+      },
+      "release_log": {
+        "path": "/workspace/scratch/5713e5315747/gen08-source-release.log",
+        "bytes": 59415,
+        "sha256": "2a7c8c537573accb04e3a48e48507a3f9cb61e3ccbaee8e364e27301dcbe7ffd"
+      },
+      "record_incremental_evidence_log": {
+        "path": "/workspace/scratch/5713e5315747/gen08-source-evidence.log",
+        "bytes": 69301,
+        "sha256": "913c78eb31a51cf69879a2691b32ffc530beb84380f920bf92b4d066146e375e"
+      }
+    },
+    "independent_verification_receipt": {
+      "path": "/workspace/scratch/5713e5315747/gen08-source-ci-summary.json",
+      "bytes": 56896,
+      "sha256": "d37ff7c3c81fc0286c7e934ba75edae11f690e2429f92c416b20dbe9e44aa900"
+    },
+    "scope": {
+      "configuration": "Release / locked PETSc 3.23.7",
+      "selection": "explicit incremental plan; 100 selected from the 150-test policy catalog",
+      "manual_debug_job": "skipped",
+      "manual_legacy_petsc_job": "skipped",
+      "note": "Skipped optional manual jobs are separate from the selected CTest set, whose notice reports zero skips. No numerical tests were rerun locally during this verification. Website validation is handled separately by the parent task."
+    }
+  },
+  "delivery_checkpoint": {
+    "pr_url": "https://github.com/saitoasukakawaii/EONSim-new/pull/103",
+    "phase": "Production uploaded first, then validation/example; source CI passed 100 fresh Release and 67 Python tests. This documentation/evidence commit is a pre-merge checkpoint; its final-head reuse, website and merge outcomes are checked against PR metadata.",
+    "status_authority": "Final PR metadata and workflow receipts; this file does not predeclare CI or merge outcomes."
+  },
+  "documentation_preflight": {
+    "markdown_files": 7,
+    "relative_links_checked": 639,
+    "source_sha256_matches": 17,
+    "sparse_tracked_paths_accepted": true,
+    "errors": [],
+    "website_build": "deferred to final-head required CI",
+    "checker_note": "Initial metadata check compared a digest string to the whole {sha256,bytes} receipt. Corrected to check both fields; no source or receipt changed."
+  }
+}

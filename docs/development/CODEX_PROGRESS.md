@@ -2,7 +2,19 @@
 
 ## FEM-GEN-08 · 静态仿射空间扩散张量 · 2026-12-07
 
-状态：in_progress。用户再次要求直接推进下一增量、优先上传代码、最后 PR 合并。已核对 main 为 GEN07 合并提交 `f17d0f220a7c2092f3f501961d0264a1acd57b08` 且无开放 PR，使用隔离分支 `codex/fem-gen-08-affine-diffusion`。本轮让既有 P1/Q1/P2 接受物理 XY 的静态对称 `K=K0+x*Gx+y*Gy`，完整覆盖实际支撑正定检查、逐体/边积分点 K、制造解的 `div(K)·grad(u)` 与旧常量配置重启身份。生产实现完成，锁定 PETSc 3.23.7 Release 的 eonsim/verify_runtime 构建通过，独立局部算子验证通过；端到端数值/恢复验收进行中，尚未声明阶段完成。
+状态：**review（实现、本地及远端源码验收完成，最终文档合并前检查点）**。用户要求直接推进下一增量、优先上传代码、最后 PR 合并。基线为 GEN07 合并提交 `f17d0f220a7c2092f3f501961d0264a1acd57b08`；隔离分支 `codex/fem-gen-08-affine-diffusion` 先上传生产代码 `6b2f2296b9539828f53a6f433576d7dd7d333ee2`，再上传测试/示例/选测 `f5514687500557061227dc81b49249959e449f2a`（tree `3c1f509fd82dc69053fbf50533e534c082137475`）。两次远端 tree 均与对应本地提交相同；交付跟踪 [PR #103](https://github.com/saitoasukakawaii/EONSim-new/pull/103)。
+
+现有 P1/Q1/P2 接受静态物理 XY 对称扩散定律 `K=K0+x*Gx+y*Gy`，默认及区域值支持原标量/矩阵和严格 `{constant, gradient}`。实际几何角点、体/边积分点严格 SPD 且有限；允许实际支撑合法的非 SPD 截距。逐点 K 共用于刚度、MMS、自然边界和已有通量诊断，MMS 强式包含 `div(K)·grad(u)`，弱式不重复加入该项。完整新身份保存默认与排序区域的九个 K 系数及完整 c/r，所有扩散梯度为零保留六类旧签名；没有新增时间状态、DoF 或 checkpoint dataset。
+
+锁定 PETSc 3.23.7 Release 的 eonsim/verify_runtime 构建、**3 项 CTest、2 个直接执行的新 gate、39 项 Python unittest** 通过；独立局部算子可执行文件和配置语法编译另计，不冒充 CTest。数值 gate 首次 13 场景/26 命令，681 个场/率对最大差 `2.141931076948822e-10`，112 个诊断值最大差 `7.918998790046317e-12`；36 个 MPI1/2 对最大差 `2.220446049250313e-15`。原 P1/Q1 `2e-9`、P2 `2e-8` 门槛保持。最终测试加强为缺少任一必需诊断列即失败，使用原日志核对全部 112 值存在，未为此重跑本地数值。四项精确有理参考及独立五点 FE oracle 覆盖 K 梯度、交叉项、强式散度、分层 conormal 和畸变 Q1；P1 仿射 K 的中心均值精确性单独说明。
+
+恢复 gate 最终 95 项结果/143 命令：4 次新域恢复及 12 次六类历史域零梯度恢复全零差，52 项身份变化、21 项非法输入、6 项单 rank 几何错误预期拒绝。角点行列式为负或角点奇异而内部 Gauss4/5 仍 SPD 的反例、实际支撑合法的非 SPD 截距正对照均覆盖。GEN07 双向兼容探针另有 2 场景/22 命令、4 次恢复：602 个场/率、230 个历史值、20 对 HDF5 dataset 共 132 值零差，完整 metadata/schema 一致。旧二进制明确标作基线复用，只探测所列两类跨版本签名，不扩大为全部六类跨版资格。
+
+mixed 示例使用 16 Tri3+8 Quad4、25 节点、MPI2；精确解 `u=1+x+2*y` 的最大节点误差 `2.7342572650468355e-12`，独立外向 conormal 积分 `3.50000000000089`。阶段平衡 `-8.899547765395255e-13` 与线性真残量 `1.0793897281415803e-11` 分别记录。首次恢复 gate 在任何结果前遇到 OpenMP Error #15，保留失败收据；同配置最小重放与随后顺序 gate 通过，没有修改源码、依赖、环境或门槛，根因仍未证实。初次选测 unittest 的旧精确集合遗漏两个新 gate，修正预期后 35 项通过，失败记录保留。
+
+远端源码 [run 47765497815](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47765497815) 已实际通过 **100/100 项 Release、67 项 Python**，数值失败/跳过/旧复用均为零。选测、Release 与增量收据三个 job 均成功；最终诊断必需列断言由该次 CI 完整执行。预览提交 `c7426000464dd09b9ad57520da9fae10a5627e34` 的 tree 与源码 head 相同，父提交为所列基线和源码 head。网站源阶段按路径规则跳过完整构建；最终文档 head 须核对同 PR 数值来源复用及完整网站/草稿隔离。四项必需检查与锁定 SHA 合并事实以 PR 元数据为准，未执行的检查不计通过。
+
+[结构化证据](../research/data/fem-gen-08/validation.json) · [输入与契约](SCALAR_2D.md#静态仿射扩散fem-gen-08) · [可运行示例](../../cases/scalar2d/affine_diffusion.yaml) · [未发布算法草稿](../../website/drafts/affine-diffusion-spd-support-and-conormal-flux.md)。候选 binary SHA256 `600c8ad1d039e6a3d9c205c824fc6ce43a18f06c99501ce81c35dd27b2e140ab`。150 项 inventory/catalog 一致，基线 442 条显式匹配路径（441 条有测试/Python 覆盖）不减。范围为既有二维空间、静态物理 XY 仿射 SPD K 与小网格 MPI1/2；时变/非线性/更高次系数、半正定或不定扩散、新拓扑、新收敛阶及性能资格仍开放。未运行 Debug、旧 PETSc 或本地全量。
 
 ## FEM-GEN-07 · 静态仿射空间反应 · 2026-12-07
 

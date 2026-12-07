@@ -1,5 +1,13 @@
 # EONSim Knowledge Log
 
+## FEM-GEN-08 · 仿射扩散、SPD 闭支撑与 conormal 通量 · 2026-12-07
+
+新增[仿射扩散算法草稿](../../website/drafts/affine-diffusion-spd-support-and-conormal-flux.md)，由强弱式分别解释积分点 K 与 MMS 的 `div(K)·grad(u)`，通过 SPD 锥凸性和非负几何基说明角点检查的充分性。直边 P2 使用 Tri3 几何；Q1 的仿射物理张量与畸变几何不能混为参考坐标仿射函数。草稿记录自然 conormal、分层界面连续迹与通量、P1 中心平均精确这一特例、配置身份和六类旧域兼容。源码固定于 [f5514687](https://github.com/saitoasukakawaii/EONSim-new/commit/f5514687500557061227dc81b49249959e449f2a)，[证据](data/fem-gen-08/validation.json)关联实际命令、源码/二进制/原始日志指纹。
+
+本地 3 项 CTest、2 个直接新 gate、39 项 Python 与独立算子验证通过；13 数值场景/26 命令的 681 个场/率对最大差 `2.141931076948822e-10`，112 个诊断值最大差 `7.918998790046317e-12`。恢复 gate 95 结果/143 命令，4 次新域、12 次旧域同版恢复零差；另有 4 次 GEN07 双向恢复，602 个场/率、230 个历史及 132 个 checkpoint dataset 值全零差。负或零角点行列式而内部 Gauss 点仍 SPD 的反例和单 rank 共同拒绝说明为什么只检查积分点不充分。mixed 示例独立外向通量 `3.50000000000089`。原失败与成功重放分列，OpenMP 初始化失败根因未证实。
+
+理论、生产实现、本地证据与远端资格分别标注，最终交付跟踪 [PR #103](https://github.com/saitoasukakawaii/EONSim-new/pull/103)。源码 [run 47765497815](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47765497815) 实际通过 100/100 项 Release 与六组共 67 项 Python，失败/跳过/旧数值复用均为零；最终文档的网站与来源复用仍按最终 head 核对。草稿保持在 website/drafts/，没有发布到公开栏目；没有新的收敛阶、性能或多节点结论。
+
 ## FEM-GEN-07 · 仿射反应、非负支撑与实际全局定解 · 2026-12-07
 
 新增[仿射反应算法草稿](../../website/drafts/affine-reaction-and-nonnegative-cell-support.md)，按 algorithm-note 模板推导反应矩阵、容量历史分离和连通域能量定解，明确零角点与容量严格正性的不同、几何基与 P2 场基的不同，以及配置身份与实际求解定解的不同。源码固定于 [2a65ee6f](https://github.com/saitoasukakawaii/EONSim-new/commit/2a65ee6f806092f7306623921d86f12f79d5debc)；[证据](data/fem-gen-07/validation.json)关联命令、原始文件 SHA256、数值/恢复/示例及交付来源。
