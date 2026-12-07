@@ -23,7 +23,9 @@ VTK 二次三角形类型不变。该共享实现不增加新的单元种类、�
 
 ## 方程与局部离散
 
-求解 `capacity*u_dot - div(k*grad(u)) = source`；Poisson 删除时间项。
+求解 `capacity*u_dot - div(K*grad(u)) = source`；Poisson 删除时间项。
+`K` 在物理 XY 坐标中给出，每个材料区域内为静态对称正定的 2×2 张量；
+正数 `k` 等价于 `K=k I`。capacity 仍是统一正标量。
 P1 使用参考三角形，Q1 使用参考正方形上的双线性几何和形函数；Quad4 不拆成三角形。
 梯度和 Jacobian 在积分点评价。体积分使用四点 Gauss 的二维张量积，
 Tri3 经过 Duffy 映射；边积分使用四点 Gauss。畸变 Q1 的刚度一般不是多项式，
@@ -33,6 +35,70 @@ Tri3 经过 Duffy 映射；边积分使用四点 Gauss。畸变 Q1 的刚度一�
 共享顶点只有一个 H1 标量 DoF；语义 space=2 表示该相容 P1/Q1 空间，
 局部基函数由单元类型决定。owned/ghost、完整稀疏行图、AIJ 装配和约束消元复用既有代数层。
 默认节点存储仍为 owner 连续、rank 内节点交错，没有实现新的全局内存排列。
+
+## 区域与各向异性材料（FEM-GEN-02）
+
+`scalar2d.diffusivity` 和 `scalar2d.regions` 的每个值支持两种等价形式：
+
+```yaml
+scalar2d:
+  mode: poisson
+  degree: 2
+  diffusivity: [[3, 1], [1, 2]]
+  regions:
+    coating: 0.5
+    "20": [[2, -0.25], [-0.25, 1]]
+  # source、initial、boundaries 继续使用原来的输入格式。
+```
+
+这是材料字段示例，区域名称及标签必须与实际网格匹配。矩阵必须是 2×2 数组，
+两个非对角项数值相同，全部元素有限且正定。解析器不自动对称化、不裁剪负特征值。
+正定检查比较归一化乘积，避免直接 `Kxx*Kyy-Kxy*Kxy` 的溢出/下溢；
+近奇异材料仍可能产生病态线性系统，输入正定不保证给定求解预算足够。
+
+区域通过 dimension=2 的唯一 physical name 或正整数 tag 解析。同一个 tag 的
+名称/数字重复指定会报错；指定但全局不存在的区域也会报错。某 rank 没有该区域的
+单元是合法情况。未在 regions 中指定的单元使用 diffusivity，允许部分覆盖。
+三种空间使用同一材料准备代码，按既有本地单元次序缓存系数；材料检查和名称查询
+在准备阶段完成，积分点只读取数值。Tri3/P1 与 Quad4/Q1 仍允许共形混合网格；
+Tri3/P2 只接受直边三角形。
+
+局部扩散刚度为 `integral(grad(Ni)^T K grad(Nj))`。Neumann 的 value 已是
+`n·K·grad(u)`；Robin 的 value 已是 `n·K·grad(u)+coefficient*u`，不会再次乘 K。
+材料界面采用共形 H1 场的连续迹和分区域体积分；不额外添加内部边界载荷。
+不存在接触热阻、跳跃未知量或非匹配界面模型。
+
+内置 affine/quadratic/sine 制造解支持统一张量 K，源项使用完整的
+`K:Hessian(u)`，包含 `2*Kxy*u_xy`。制造解仍禁止同时指定 regions；
+分段材料的解析界面条件应由用户显式给出 source 和边界数据。
+K 随空间连续变化、随时间变化、变容量、非线性和材料历史均未实现。
+
+旧各向同性配置继续走原标量局部算术及 checkpoint 签名；矩阵 `[[k,0],[0,k]]`
+与正数 k 使用同一签名。P1/Q1 的旧标量区域签名也保留。
+新的非各向同性材料或 P2 区域配置使用包含默认材料、全部区域 tag 及每个张量
+独立分量的签名域；更改任何这些材料数据会拒绝重启。即使默认材料暂未被任何
+单元使用，它仍是配置身份的一部分。分区、VTU、HDF5 dataset 和 accepted 历史协议不变。
+
+`scalar_materials_space` 使用显式外部解析数据检查三种空间的 patch、分段材料
+界面通量与真实空间加密；`scalar_materials_restart` 检查张量/区域瞬态历史及
+材料变更拒绝；`scalar_materials_failure` 检查非法张量和区域配置。
+执行结果及跨版本边界见 [FEM-GEN-02 验证记录](FEM_GEN_02_VALIDATION.json)。
+
+### 可运行的各向异性 P2 示例
+
+仓库提供 [anisotropic.yaml](../../cases/scalar2d/anisotropic.yaml)，对应单位正方形
+上的精确二次场 `u=1+x+2y+x²+xy+2y²`、`K=[[3,1],[1,2]]` 和 `source=-16`。
+边界显式给出 Dirichlet、Neumann 和 Robin 数据，不使用内置 manufactured 开关。
+在已构建的 Release 环境中运行：
+
+```sh
+python cases/scalar2d/generate.py build/scalar-anisotropic --n 8 --topology tri
+cp cases/scalar2d/anisotropic.yaml build/scalar-anisotropic/case.yaml
+build/release/eonsim -case build/scalar-anisotropic/case.yaml -prepare build/scalar-anisotropic/part -parts 2
+mpiexec -n 2 build/release/eonsim -case build/scalar-anisotropic/case.yaml -partition build/scalar-anisotropic/part
+```
+
+构建目录若不同，替换可执行文件路径。P2 分区准备与求解须使用同一份 degree=2 配置。
 
 ## 运行一个混合网格算例
 
@@ -89,11 +155,11 @@ value:
 `region` 是一维 physical name 或正整数 tag。每个外边必须显式配置：
 
 - `dirichlet`：`u=value`，支持非零消元；交角处冲突值明确拒绝。
-- `neumann`：`k*grad(u).n=value`，n 为外法向。
-- `robin`：`k*grad(u).n+coefficient*u=value`，coefficient 必须正且有限。
+- `neumann`：`n·K·grad(u)=value`，n 为外法向。
+- `robin`：`n·K·grad(u)+coefficient*u=value`，coefficient 必须正且有限。
 
 注意这里 Neumann 的 value 是扩散算子使用的外向梯度通量；若将物理扩散通量定义为
-`j=-k*grad(u)`，则 `j.n=-value`。
+`j=-K*grad(u)`，则 `j.n=-value`。
 纯 Neumann Poisson 检查离散 `integral(source)+integral(value)=0`，
 相容性门槛为 `1e-11*max(1,||assembled_rhs||_1)`；不相容载荷报错。
 随后设置 PETSc 常数零空间，仅去除门槛内舍入分量，并将最终解归一为物理体积零均值。
@@ -136,7 +202,7 @@ checkpoint 保存格式所需完整历史、步长/ready、参数及二维拓扑
 使用不同 `-output` 前缀。PVD 仅列本运行接受的步，不虚构未写出的初态/拒绝步。
 
 `stage_boundary_flux` 独立积分有限元梯度；`stage_flux_balance` 为
-`integral(capacity*u_dot)-integral(source)-integral(k*grad(u).n)`。
+`integral(capacity*u_dot)-integral(source)-integral(n·K·grad(u))`。
 连续 Galerkin 单元梯度通量不保证有限网格上局部守恒，非仿射解的该差值应随加密收敛，
 不能把装配残量恒等式当独立通量证据。`l2_error/h1_error` 仅在 manufactured 模式输出。
 
@@ -153,7 +219,7 @@ checkpoint 保存格式所需完整历史、步长/ready、参数及二维拓扑
 
 ## P2 稳态三角形增量（FEM-G2A）
 
-配置 `scalar2d.degree: 2` 选择直边 Tri3 上的二次 Lagrange 场；默认 1 保留 P1/Q1。当前支持统一扩散系数的稳态 Poisson 与瞬态扩散、Dirichlet、Neumann 与正系数 Robin。regions 及 Quad4/混合网格明确拒绝。几何仍为三顶点，场具有三个顶点和三个边中点 DoF，不支持高阶 Gmsh 几何输入。
+配置 `scalar2d.degree: 2` 选择直边 Tri3 上的二次 Lagrange 场；默认 1 保留 P1/Q1。当前支持稳态 Poisson 与瞬态扩散、Dirichlet、Neumann 与正系数 Robin。FEM-GEN-02 已将统一或按区域指定的标量/张量材料接入 P2；Quad4/混合网格仍明确拒绝。几何仍为三顶点，场具有三个顶点和三个边中点 DoF，不支持高阶 Gmsh 几何输入。
 
 沿用 `-prepare <目录> -parts 2` 和 `-partition <目录>`；准备时必须使用同一份 degree=2 配置。分区 HDF5 保留原几何格式，新增版本 1 的 scalar_p2 组；旧 P1 分区不能直接作 P2 求解，需重新 prepare。串行无 partition 入口使用同一空间构造。
 
@@ -163,7 +229,7 @@ checkpoint 保存格式所需完整历史、步长/ready、参数及二维拓扑
 
 ### FEM-G2B 边界扩展
 
-Robin 使用同一约定 `k grad(u).n + coefficient*u = value`，coefficient 必须有限且正；三节点二次边迹同时生成载荷与对称边界矩阵。全 Robin 问题不要求额外 Dirichlet。
+Robin 使用同一约定 `n·K·grad(u) + coefficient*u = value`，coefficient 必须有限且正；三节点二次边迹同时生成载荷与对称边界矩阵。全 Robin 问题不要求额外 Dirichlet。
 
 所有边界均为 Neumann 时，先检查离散载荷相容性，再复用 PETSc 常数零空间；不固定任意节点，不修补超出相容性容差的载荷。求解后按实际 FE 体积积分去除常数，制造解也使用相同的物理零均值规范进行误差比较。P2 三角形顶点形函数的积分为零，不能用节点算术平均代替体积平均。已有限制为单个连通域；不增加多分量零空间。
 
@@ -173,7 +239,7 @@ Robin 使用同一约定 `k grad(u).n + coefficient*u = value`，coefficient 必
 ### FEM-G2C：P2 瞬态扩散
 
 `degree: 2`、`mode: diffusion` 采用一致质量矩阵，支持 BE、变步 BDF2 和一阶 generalized-alpha。
-几何、分区和边空间沿用 G2A；capacity 与 diffusivity 为正的统一常数。将上文绝热算例的
+几何、分区和边空间沿用 G2A；capacity 为正的统一常数。FEM-GEN-02 中 diffusivity 采用上文静态区域材料契约。将上文绝热算例的
 网格生成为 `--topology tri` 并添加 `degree: 2`，重新 prepare 后即可运行；边界、初态和源项
 继续使用现有 polynomial/rate 数据格式。
 

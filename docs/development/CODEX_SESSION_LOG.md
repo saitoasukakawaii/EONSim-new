@@ -1,5 +1,21 @@
 # EONSim Codex Session Log
 
+## 2026-12-07 · FEM-GEN-02 静态区域张量与 P2 材料
+
+从 PR #95 已验证的 `190ba7a2a0ce0f4351335a52b72b8bd06a58a44a` 创建 `codex/fem-gen-02-materials`；核实该 PR 未合入，main 仍 `aa492c334b619259eec320a2801bbd6061f67f7f`。下一纵向增量选择现有三个二维标量空间的真实材料能力：P1/Q1 原有标量 regions，P2 原来只接受均匀系数，统一扩展为静态 SPD 张量。没有把 3D 已共用的 Tet4 Poisson kernel 重复包装，也没有给 FSI 强加未实际需要的一般约束框架。
+
+新增无 MPI/PETSc 的 `ScalarDiffusion2D` 值类型和 physics 私有材料计划；默认与覆盖值同型，按已有本地单元缓存。frexp/FMA 乘积比较避免正定校验溢出、下溢或将舍入相同的正/零行列式混淆。独立源码复审发现 parser 曾改变极大旧标量的接受边界，恢复原 `finite(k+capacity+dt)` 后增量重编 config/link，再开始全部数值验收。两个驱动保留原 state commit、重试和输出尾段；新签名域包含完整 K 与区域身份，kI 保留原路径。
+
+实际执行锁定 PETSc 3.23.7 Release 构建与 11 项唯一 CTest，35 项选测/收据 Python；原有 364 条被跟踪路径的选测覆盖无删除，139 项 CTest 与 catalog 完全一致。新 27 个空间正例由独立 Gauss5 后处理从实际 VTU 恢复场和梯度，包含非零张量 D/N/Robin、二次 patch、双材料界面、P2 部分覆盖、quartic 加密和两驱动的 sine Hessian 交叉项。Int64 身份未经过 float，包含 >2^53 的输入 ID。
+
+首次 `scalar_materials_space` 在 13 个成功求解后因夹具覆盖断言失败：METIS 将左/右材料均分给两个 rank，无法证明局部空区域。保留该失败证据，新增一个仅单个三角形属于 region20 的 P2/MPI2 常数解；实际 rank 区域计数为 [4,0]/[3,1]，不依赖分割方向。修后空间组通过；因共用 fixture helper 返回接口变化，仅补跑另外两个材料模式。没有改生产分区、阈值或把未覆盖写成通过。
+
+新材料 MPI2 的 Q1 generalized-alpha 与 P2 BDF2 四步完整轨迹/第 2 步恢复零差；改变 Kxy 或区域系数被拒绝且原 checkpoint/输出不变。14 个 malformed、非对称、非正定、非有限及无效区域输入拒绝例通过。用户示例 `anisotropic.yaml` 原样在 2 rank 跑通，独立 L2/H1 半范数误差约 1.02e-12/2.31e-11。
+
+保留上一阶段二进制后，四组 MPI1 固定分区跨版本探针实际执行 24 次求解、8 次 HDF5 读取（另有此前 4 次 prepare）。40 对接受步快照中的 1,940 个字段标量对、460 个历史数值对、20 个 dataset 对均零差；8 次双向恢复没有改动输入检查点。基线/候选 binary SHA256 分别为 `c7bcc055...` / `49376483...`；完整身份和命令见 [版本化证据](FEM_GEN_02_VALIDATION.json)。未运行 Debug、旧 PETSc、全量或性能实验。
+
+按 eonsim-knowledge-capture 的 development-log 模板形成[静态张量材料草稿](../../website/drafts/static-anisotropic-scalar-materials.md)，分别说明弱式/通量理论、构造校验、真实生产消费和独立场证据。草稿未发布；代码提交与远端 CI 结果将在本条追加，不把本地结果当远端资格。
+
 ## 2026-12-06 · FEM-GEN-01 共用二维 H1 空间与局部算子
 
 确认 PR #94 已合入 `aa492c334b619259eec320a2801bbd6061f67f7f`，从最新主线建立 `codex/fem-g2-space-operators`。现有 G2A/B/C 已提供二维 P2，所以下一增量聚焦两个真实驱动中的重复空间访问与积分装配，不把已有 P2 重新当成新增功能。

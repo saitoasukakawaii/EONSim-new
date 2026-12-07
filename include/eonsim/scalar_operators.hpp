@@ -4,6 +4,7 @@
  * These routines never allocate, communicate or commit an accepted state.
  */
 #include "eonsim/scalar_element.hpp"
+#include "eonsim/scalar_material.hpp"
 #include <array>
 
 namespace eonsim {
@@ -23,6 +24,12 @@ struct ScalarLocalSystem {
 void add_scalar_volume_point(ScalarLocalSystem& system,const ScalarVolumePoint& point,
                              double diffusivity,double mass_coefficient,double source,
                              const double* reference=nullptr);
+
+/// Add w[grad(N_i).K.grad(N_j)+m N_i N_j] with a prepared SPD material.
+/// Isotropic K dispatches to the scalar overload, preserving its arithmetic.
+void add_scalar_volume_point(ScalarLocalSystem& system,const ScalarVolumePoint& point,
+                             const ScalarDiffusion2D& diffusivity,double mass_coefficient,
+                             double source,const double* reference=nullptr);
 
 /// Add w alpha N_i N_j and w N_i g for k grad(u).n + alpha u = g.
 void add_scalar_boundary_point(ScalarLocalSystem& system,const ScalarBoundaryPoint& point,

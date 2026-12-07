@@ -5,6 +5,7 @@
 #include <limits>
 #include <stdexcept>
 #include <string>
+#include <type_traits>
 
 namespace {
 using namespace eonsim;
@@ -20,6 +21,47 @@ template<class Work> void rejects(const Work& work,const char* message) {
     bool rejected=false;
     try {work();} catch(const std::exception&) {rejected=true;}
     require(rejected,message);
+}
+
+static_assert(std::is_convertible_v<double,ScalarDiffusion2D>,"Scalar material assignment must remain convenient");
+static_assert(!std::is_convertible_v<ScalarDiffusion2D,double>,"A tensor must not silently lose its anisotropy");
+
+void material_values_and_validation() {
+    ScalarDiffusion2D scalar;
+    require(scalar.is_isotropic()&&scalar.xx()==1&&scalar.xy()==0&&scalar.yy()==1,"Default unit material");
+    scalar=2.5;
+    require(scalar.is_isotropic()&&scalar.xx()==2.5&&scalar.yy()==2.5,"Scalar-to-material assignment");
+    const ScalarDiffusion2D tensor(3,1,2);
+    require(!tensor.is_isotropic()&&tensor.xx()==3&&tensor.xy()==1&&tensor.yy()==2,"Physical tensor coefficients");
+    const auto flux=tensor.flux({2,-1});
+    near(flux[0],5,"Tensor conormal vector x");near(flux[1],0,"Tensor conormal vector y");
+    near(tensor.normal_flux({2,-1},{.6,.8}),3,"Tensor outward conormal");
+    require(scalar.normal_flux({.7,-1.3},{.6,.8})==2.5*(.7*.6-1.3*.8),"Isotropic conormal arithmetic");
+
+    const double nan=std::numeric_limits<double>::quiet_NaN(),inf=std::numeric_limits<double>::infinity();
+    for(double value:{0.,-1.,nan,inf})
+        rejects([&]{(void)ScalarDiffusion2D(value);},"Nonpositive/nonfinite scalar material accepted");
+    for(const auto entries:{std::array<double,3>{0,0,1},{1,0,0},{-1,0,1},{1,0,-1},
+                           {1,1,1},{2,4,8},{1,2,1},{1,-2,1},{nan,0,1},{1,nan,1},{1,0,inf}})
+        rejects([&]{(void)ScalarDiffusion2D(entries[0],entries[1],entries[2]);},"Non-SPD/nonfinite tensor accepted");
+    rejects([&]{scalar=0;},"Invalid scalar assignment accepted");
+    require(scalar.xx()==2.5&&scalar.yy()==2.5,"Failed assignment changed the validated material");
+
+    // These are SPD although products of the unscaled entries overflow or
+    // underflow. Extremely unequal axes must not be normalized to singularity.
+    for(const auto entries:{std::array<double,3>{1e300,5e299,1e300},
+                           {1e-300,5e-301,1e-300},{1e300,.5,1e-300}}) {
+        const ScalarDiffusion2D valid(entries[0],entries[1],entries[2]);
+        require(valid.xx()==entries[0]&&valid.xy()==entries[1]&&valid.yy()==entries[2],"Extreme SPD coefficients changed");
+    }
+    const double tiny=std::numeric_limits<double>::denorm_min();
+    require(ScalarDiffusion2D(tiny).xx()==tiny,"Positive subnormal isotropic material rejected");
+    // (1+2^-52)*(1-2^-53)-1 = 2^-53-2^-105 > 0, although the
+    // rounded product equals one. The negative counterpart is -2^-104.
+    const double above=std::nextafter(1.,2.),below=std::nextafter(1.,0.);
+    const ScalarDiffusion2D close_spd(above,1,below);
+    require(close_spd.xx()==above,"Strictly SPD near-singular material rejected");
+    rejects([&]{(void)ScalarDiffusion2D(above,1,std::nextafter(below,0.));},"Tiny negative determinant accepted");
 }
 
 void basis_values_and_gradients() {
@@ -121,6 +163,88 @@ void exact_reference_matrices() {
         near(moved.points[i].position[1],original.points[i].position[1]-4,"Translated quadrature y");
         near(moved.points[i].position[2],3,"Translated XY-plane position");
     }
+}
+
+void tensor_reference_matrices() {
+    const ScalarDiffusion2D material(3,1,2);
+    // Direct integration of the nodal interpolation polynomial derivatives:
+    // integral (3 Nx_i Nx_j + Nx_i Ny_j + Ny_i Nx_j + 2 Ny_i Ny_j).
+    // Triangle moments are a! b!/(a+b+2)!; square moments are 1/((a+1)(b+1)).
+    const int p1[]={7,-4,-3,-4,3,1,-3,1,2};
+    const int p2[]={21,4,3,-16,0,-12, 4,9,-1,-16,4,0, 3,-1,6,0,4,-12,
+                    -16,-16,0,48,-24,8, 0,4,4,-24,48,-32, -12,0,-12,8,-32,48};
+    const int q1[]={13,-4,-8,-1, -4,7,-1,-2, -8,-1,13,-4, -1,-2,-4,7};
+    const ScalarElementSpec specs[]={{3,1},{3,2},{4,1}};
+    const int* matrices[]={p1,p2,q1};const double denominators[]={2,6,6};
+    const double values[3][6]={{2,5,0},{2,5,0,3.5,2.5,1},{2,5,3,0}};
+    const double loads[3][6]={{1./6,1./6,1./6},{0,0,0,1./6,1./6,1./6},{.25,.25,.25,.25}};
+    for(int kind=0;kind<3;++kind) {
+        const auto spec=specs[kind];
+        const std::array<Point,4> coordinates=kind==2?
+            std::array<Point,4>{{{0,0,0},{1,0,0},{1,1,0},{0,1,0}}}:
+            std::array<Point,4>{{{0,0,0},{1,0,0},{0,1,0},{}}};
+        const auto quadrature=make_scalar_cell_quadrature(coordinates,spec);
+        const int n=quadrature.dofs;ScalarLocalSystem local(n),legacy(n),isotropic(n);
+        const double reference[]={2,-3,5,7,-11,13};
+        for(const auto& point:quadrature.points) {
+            add_scalar_volume_point(local,point,material,0,1);
+            add_scalar_volume_point(legacy,point,2.5,1.75,-.6,reference);
+            add_scalar_volume_point(isotropic,point,ScalarDiffusion2D(2.5,0,2.5),1.75,-.6,reference);
+        }
+        require(legacy.matrix==isotropic.matrix&&legacy.rhs==isotropic.rhs,"kI must retain scalar matrix/RHS arithmetic");
+        double energy=0;
+        for(int i=0;i<n;++i) {
+            near(local.rhs[i],loads[kind][i],"Tensor operator constant-source load");
+            double row_sum=0;
+            for(int j=0;j<n;++j) {
+                near(local.matrix[n*i+j],matrices[kind][n*i+j]/denominators[kind],"Analytical anisotropic matrix");
+                row_sum+=local.matrix[n*i+j];
+                energy+=values[kind][i]*local.matrix[n*i+j]*values[kind][j];
+            }
+            near(row_sum,0,"Tensor constant nullspace");
+        }
+        // u=2+3x-2y: grad(u).K.grad(u)=23, independent of interpolation order.
+        near(energy,kind==2?23:11.5,"Analytical anisotropic affine energy");
+        if(kind==1) {
+            // P2 exactly represents u=x^2+xy+2y^2. The energy density is
+            // 18x^2+46xy+43y^2, whose triangle integral is exactly seven.
+            const double quadratic[]={0,1,2,.25,1,.5};double quadratic_energy=0;
+            for(int i=0;i<n;++i)for(int j=0;j<n;++j)
+                quadratic_energy+=quadratic[i]*local.matrix[n*i+j]*quadratic[j];
+            near(quadratic_energy,7,"Analytical anisotropic quadratic energy");
+        }
+        auto rotated=coordinates;
+        for(auto& point:rotated) {
+            const double x=point[0],y=point[1];
+            point[0]=.6*x-.8*y+2;point[1]=.8*x+.6*y-3;
+        }
+        // R=[[3/5,-4/5],[4/5,3/5]]; R K R^T=[[7/5,1/5],[1/5,18/5]].
+        const ScalarDiffusion2D rotated_material(7./5,1./5,18./5);
+        const auto rotated_quadrature=make_scalar_cell_quadrature(rotated,spec);
+        ScalarLocalSystem rotated_local(n);
+        for(const auto& point:rotated_quadrature.points)
+            add_scalar_volume_point(rotated_local,point,rotated_material,0,1);
+        for(int i=0;i<n;++i) {
+            near(rotated_local.rhs[i],loads[kind][i],"Rotated constant-source load");
+            for(int j=0;j<n;++j)
+                near(rotated_local.matrix[n*i+j],matrices[kind][n*i+j]/denominators[kind],"Jointly rotated geometry and material");
+        }
+    }
+
+    // On x=r(2+s), y=s, Q1 still exactly represents each physical coordinate.
+    // Anisotropic coordinate energies are area times Kxx, Kyy and Kxy.
+    const std::array<Point,4> trapezoid{{{0,0,0},{2,0,0},{3,1,0},{0,1,0}}};
+    const auto quadrature=make_scalar_cell_quadrature(trapezoid,{4,1});
+    ScalarLocalSystem local(4);
+    for(const auto& point:quadrature.points)add_scalar_volume_point(local,point,material,0,0);
+    double xx=0,yy=0,xy=0;
+    for(int i=0;i<4;++i)for(int j=0;j<4;++j) {
+        xx+=trapezoid[i][0]*local.matrix[4*i+j]*trapezoid[j][0];
+        yy+=trapezoid[i][1]*local.matrix[4*i+j]*trapezoid[j][1];
+        xy+=trapezoid[i][0]*local.matrix[4*i+j]*trapezoid[j][1];
+    }
+    near(xx,7.5,"Distorted Q1 anisotropic x energy");near(yy,5,"Distorted Q1 anisotropic y energy");
+    near(xy,2.5,"Distorted Q1 off-diagonal energy");
 }
 
 void physical_geometry() {
@@ -253,6 +377,10 @@ void invalid_inputs() {
     rejects([&]{add_scalar_volume_point(local,q.points[0],1,0,nan);},"Non-finite source accepted");
     auto bad_point=q.points[0];bad_point.weight=nan;
     rejects([&]{add_scalar_volume_point(local,bad_point,1,0,0);},"Non-finite volume weight accepted");
+    const ScalarDiffusion2D tensor(3,1,2);
+    rejects([&]{add_scalar_volume_point(local,q.points[0],tensor,inf,0);},"Non-finite tensor mass coefficient accepted");
+    rejects([&]{add_scalar_volume_point(local,q.points[0],tensor,0,nan);},"Non-finite tensor source accepted");
+    rejects([&]{add_scalar_volume_point(local,bad_point,tensor,0,0);},"Non-finite tensor volume weight accepted");
     const auto boundary=make_scalar_boundary_quadrature({Point{0,0,0},Point{1,0,0}},{3,1});
     ScalarLocalSystem edge(2);
     rejects([&]{add_scalar_boundary_point(edge,boundary.points[0],nan,0);},"Non-finite boundary load accepted");
@@ -264,7 +392,8 @@ void invalid_inputs() {
 
 int main() {
     try {
-        basis_values_and_gradients();exact_reference_matrices();physical_geometry();quadratic_trace();linear_trace();invalid_inputs();
-        std::cout<<"Scalar P1/P2/Q1 basis, exact cell/trace operators, geometry and rejected inputs passed\n";
+        material_values_and_validation();basis_values_and_gradients();exact_reference_matrices();tensor_reference_matrices();
+        physical_geometry();quadratic_trace();linear_trace();invalid_inputs();
+        std::cout<<"Scalar P1/P2/Q1 basis, isotropic/tensor cell/trace operators, geometry and rejected inputs passed\n";
     } catch(const std::exception& error) {std::cerr<<error.what()<<'\n';return 1;}
 }

@@ -46,7 +46,8 @@ class SelectionTests(unittest.TestCase):
 
     def test_scalar_does_not_run_unrelated_fsi(self):
         got=s.classify(['src/physics/scalar2d.cpp'],POLICY)['tests']
-        self.assertEqual(set(got),{'element2d_oracles','scalar2d_space','scalar2d_time','scalar2d_failure'})
+        self.assertEqual(set(got),{'element2d_oracles','scalar2d_space','scalar2d_time','scalar2d_failure',
+                                   'scalar_materials_space','scalar_materials_restart','scalar_materials_failure'})
 
     def test_shared_fluid_kernel_includes_coupled_users(self):
         got=s.classify(['src/physics/fluid_element.cpp'],POLICY)['tests']
@@ -55,11 +56,14 @@ class SelectionTests(unittest.TestCase):
 
     def test_shared_scalar_modules_cover_both_space_drivers(self):
         required={'scalar2d_space','scalar2d_time','scalar2d_failure',
-                  'scalar_p2_verification','scalar_p2_time','scalar_p2_restart','scalar_p2_failure'}
+                  'scalar_p2_verification','scalar_p2_time','scalar_p2_restart','scalar_p2_failure',
+                  'scalar_materials_space','scalar_materials_restart','scalar_materials_failure'}
         for path,oracle in (
             ('src/fem/scalar_element.cpp','scalar_operator_oracles'),
             ('src/physics/scalar_operators.cpp','scalar_operator_oracles'),
             ('src/fem/scalar_space.cpp','scalar_space_oracles_mpi2'),
+            ('include/eonsim/scalar_material.hpp','scalar_operator_oracles'),
+            ('src/physics/scalar_material_plan.cpp','scalar_operator_oracles'),
         ):
             with self.subTest(path=path):
                 got=set(s.classify([path],POLICY)['tests'])

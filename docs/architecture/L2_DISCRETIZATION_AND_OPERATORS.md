@@ -54,6 +54,22 @@ lifting、纯 Neumann 规范化、时间映射和 accepted/trial 仍由原驱动
 [二维标量契约](../development/SCALAR_2D.md)，执行证据见
 [FEM-GEN-01 验证记录](../development/FEM_GEN_01_VALIDATION.json)。
 
+### FEM-GEN-02：静态二维扩散材料的坐标与生命周期
+
+`ScalarDiffusion2D` 是无 MPI/PETSc 依赖的有限、对称正定 XY 张量值类型；
+正数 k 解释为 kI。构造完成后只读，积分循环不重复正定检查。
+`ScalarMaterialPlan` 属于 physics 的私有准备层，由 P1/Q1 与 P2 两个实际
+驱动消费；它解析 dimension=2 的区域、检查全局存在性并按本地单元顺序缓存材料。
+部分区域覆盖使用默认值，不借用三维材料的全覆盖语义。
+
+局部 kernel 累加 `grad(Ni)^T K grad(Nj)`，没有标签查询或集合通信。
+自然边界始终使用 `n·K·grad(u)+alpha*u=g`；显式输入 g 已是通量，不能
+再乘材料。连续场跨材料界面的系数跳跃由各侧体积分表达；没有额外界面状态。
+共享准备不新增时间状态，accepted/trial、P2 空间整数身份和原输出协议继续有效。
+旧 kI 输入保留原签名/算术；新张量及 P2 区域材料的全部系数和解析后的标签进入
+独立重启签名域。该契约只覆盖静态分区域常张量，运行输入见
+[二维标量材料](../development/SCALAR_2D.md#区域与各向异性材料fem-gen-02)。
+
 借鉴 libCEED/MFEM，把算子理解为：全局分布式未知量 → 本地含 ghost 场 → 单元自由度 → 积分点值/梯度 → 物理响应 → 转置累加。对同一试探/检验空间的线性问题，可以用 `A = Pᵀ Eᵀ Bᵀ D B E P` 表示这一分解（此处暂不包含非零本质边界修正）：
 
 | 符号 | 本文语义 | 首版实现责任 |

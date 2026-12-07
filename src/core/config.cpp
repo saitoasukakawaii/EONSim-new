@@ -54,6 +54,22 @@ ScalarFunction scalar_function(const YAML::Node& node,const std::string& locatio
     if(!std::isfinite(f.rate))throw std::runtime_error(location+" rate must be finite");
     return f;
 }
+ScalarDiffusion2D scalar_diffusivity(const YAML::Node& node,const std::string& location) {
+    try {
+        if(node.IsScalar())return ScalarDiffusion2D(node.as<double>());
+        if(!node.IsSequence()||node.size()!=2||!node[0].IsSequence()||node[0].size()!=2||
+           !node[1].IsSequence()||node[1].size()!=2)
+            throw std::runtime_error("expected a positive number or a symmetric 2x2 array");
+        const double xx=node[0][0].as<double>(),xy=node[0][1].as<double>();
+        const double yx=node[1][0].as<double>(),yy=node[1][1].as<double>();
+        if(!std::isfinite(xx)||!std::isfinite(xy)||!std::isfinite(yx)||!std::isfinite(yy))
+            throw std::runtime_error("diffusivity tensor entries must be finite");
+        if(xy!=yx)throw std::runtime_error("diffusivity tensor must be symmetric");
+        return ScalarDiffusion2D(xx,xy,yy);
+    } catch(const std::exception& error) {
+        throw std::runtime_error(location+": "+error.what());
+    }
+}
 // Store the closing knot explicitly so an omitted and a supplied periodic
 // endpoint produce identical interpolation and checkpoint identities.
 PeriodicSamples read_periodic_samples(const YAML::Node& input,double period,const std::string& location,
@@ -551,11 +567,13 @@ Config read_config(const std::filesystem::path& path)
         const auto mode=f["mode"].as<std::string>();
         if(mode=="diffusion")c.transient=true;
         else if(mode!="poisson")throw std::runtime_error("scalar2d.mode must be poisson or diffusion");
-        if(f["diffusivity"])c.diffusivity=f["diffusivity"].as<double>();
+        if(f["diffusivity"])c.diffusivity=scalar_diffusivity(f["diffusivity"],"scalar2d.diffusivity");
         if(f["capacity"])c.capacity=f["capacity"].as<double>();
         if(f["dt"])c.dt=f["dt"].as<double>();
         if(f["steps"])c.steps=f["steps"].as<int>();
-        if(!(c.diffusivity>0&&c.capacity>0&&c.dt>0&&c.steps>0)||!std::isfinite(c.diffusivity+c.capacity+c.dt))throw std::runtime_error("Invalid scalar2d coefficients/time");
+        const double coefficient_sum=c.diffusivity.is_isotropic()?
+            c.diffusivity.xx()+c.capacity+c.dt:c.capacity+c.dt;
+        if(!(c.capacity>0&&c.dt>0&&c.steps>0)||!std::isfinite(coefficient_sum))throw std::runtime_error("Invalid scalar2d coefficients/time");
         if(f["manufactured"])c.manufactured=f["manufactured"].as<std::string>();
         if(!c.manufactured.empty()&&c.manufactured!="affine"&&c.manufactured!="quadratic"&&c.manufactured!="sine")throw std::runtime_error("Unknown scalar2d manufactured solution");
         if(f["manufactured_rate"])c.manufactured_rate=f["manufactured_rate"].as<double>();
@@ -566,8 +584,9 @@ Config read_config(const std::filesystem::path& path)
         if(f["regions"]) {
             if(!f["regions"].IsMap())throw std::runtime_error("scalar2d.regions must map tags/names to diffusivity");
             for(const auto& entry:f["regions"]) {
-                const auto name=entry.first.as<std::string>();const double k=entry.second.as<double>();
-                if(!(k>0)||!std::isfinite(k)||!c.regions.emplace(name,k).second)throw std::runtime_error("Invalid scalar2d material region");
+                const auto name=entry.first.as<std::string>();
+                const auto material=scalar_diffusivity(entry.second,"scalar2d.regions."+name);
+                if(!c.regions.emplace(name,material).second)throw std::runtime_error("Invalid scalar2d material region");
             }
         }
         if(!f["boundaries"].IsSequence()||f["boundaries"].size()==0)throw std::runtime_error("scalar2d.boundaries must be nonempty");
@@ -586,10 +605,6 @@ Config read_config(const std::filesystem::path& path)
             else if(b["value"])throw std::runtime_error("Manufactured boundary values are generated from the exact solution");
             c.boundaries.push_back(bc);
         }
-    }
-    if(config.scalar2d_problem&&config.scalar2d.degree==2) {
-        const auto& c=config.scalar2d;
-        if(!c.regions.empty())throw std::runtime_error("P2 supports uniform-coefficient scalar problems only");
     }
     if (const auto solver = root["solver"]) {
         keys(solver, {"relative_tolerance", "absolute_tolerance", "maximum_iterations", "fields", "pc_recipe"}, "solver");

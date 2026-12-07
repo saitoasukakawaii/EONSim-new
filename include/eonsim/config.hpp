@@ -4,6 +4,7 @@
 
 #include "eonsim/discretization.hpp"
 #include "eonsim/hyperelastic.hpp"
+#include "eonsim/scalar_material.hpp"
 #include <array>
 #include <cstdint>
 #include <optional>
@@ -174,13 +175,14 @@ struct ScalarBoundary {
 struct Scalar2DConfig {
     int degree=1;
     bool transient=false;
-    double diffusivity=1,capacity=1,dt=.01;
+    ScalarDiffusion2D diffusivity;
+    double capacity=1,dt=.01;
     int steps=10;
     std::string manufactured; ///< Empty: user forcing; affine/quadratic/sine: analytical oracle.
     double manufactured_rate=0;
     ScalarFunction source,initial;
     std::vector<ScalarBoundary> boundaries;
-    std::map<std::string,double> regions; ///< Diffusivity by dimension-2 name/tag.
+    std::map<std::string,ScalarDiffusion2D> regions; ///< Physical XY diffusivity by dimension-2 name/tag.
 };
 
 struct Config {
