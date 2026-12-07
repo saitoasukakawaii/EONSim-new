@@ -237,6 +237,11 @@ struct Scalar2DConfig {
         for(const auto& region:reaction_regions)if(region.second.time_series())return true;
         return false;
     }
+    bool has_time_robin() const {
+        for(const auto& boundary:boundaries)
+            if(boundary.type==ScalarBoundary::Type::robin&&boundary.robin_coefficient.time_series())return true;
+        return false;
+    }
 };
 
 struct Config {

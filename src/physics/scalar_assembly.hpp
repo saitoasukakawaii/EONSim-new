@@ -42,7 +42,7 @@ struct ScalarAssemblyCell {
 struct ScalarAssemblyBoundary {
     ScalarBoundaryQuadrature quadrature;
     std::array<ScalarDiffusion2D,4> diffusivities{}; ///< Adjacent-cell law at the oriented edge points.
-    std::array<double,4> robin_coefficients{}; ///< Positive Robin point values; zero for non-Robin traces.
+    std::array<double,4> robin_coefficients{}; ///< Positive spatial Robin bases; zero for non-Robin traces.
     std::array<Point,2> endpoints{};
     std::array<PetscInt,6> ids{};
     std::size_t cell=0;
@@ -63,7 +63,8 @@ struct ScalarAssemblyPlan {
     std::vector<ScalarDirichletDof> dirichlet; ///< Owned DoFs only.
     std::vector<PetscInt> fixed;
     bool affine_robin=false; ///< Any configured Robin gradient; identity includes all resolved boundary laws.
-    bool nullspace=false; ///< Steady, exclusively Neumann, and zero reaction on every actual cell.
+    bool time_robin=false; ///< Any configured Robin time table, including zero/one tables.
+    bool nullspace=false; ///< Steady, no Dirichlet, and zero effective t=0 reaction/Robin on actual support.
 };
 
 /// Collective preparation; layout construction remains outside the local stage.
@@ -88,7 +89,9 @@ struct ScalarAssemblyWorkspace {
  * affine cells use the cached point capacity for both their mass matrix and
  * history load. Reaction and Robin terms contribute only to the matrix evaluated at
  * the current solve's stage. Reaction time factors use time and share cached
- * values with manufactured forcing and diagnostics. Alpha lifting uses the accepted field.
+ * values with manufactured forcing and diagnostics. Robin factors are evaluated
+ * once per trace, with the same point value used by its matrix and natural/MMS
+ * callback. Alpha lifting uses the accepted field.
  * A failed call leaves disposable workspace data and never publishes a system.
  */
 template<class Source,class Natural,class Essential>
@@ -143,9 +146,23 @@ void evaluate_scalar_assembly(MPI_Comm comm,const ScalarSpace2D& space,
             const auto& trace=plan.traces[ei];const auto& bc=plan.boundaries.at(trace.tag);
             if(bc.type==ScalarBoundary::Type::dirichlet)continue;
             auto& element=workspace.contributions[slot++];
+            const bool timed_robin=bc.type==ScalarBoundary::Type::robin&&static_cast<bool>(bc.robin_coefficient.time_series());
+            const double robin_factor=timed_robin?bc.robin_coefficient.time_factor(time):1;
+            if(timed_robin)for(const auto& endpoint:trace.endpoints) {
+                // A finite interior trace value cannot rule out overflow at a
+                // closed-edge extremum. Zero factors do not skip base validation.
+                const double value=bc.robin_coefficient.evaluate(endpoint[0],endpoint[1])*robin_factor;
+                if(!(value>=0)||!std::isfinite(value))
+                    throw std::runtime_error("Scalar Robin coefficient must be nonnegative and finite at the solve stage");
+            }
             for(std::size_t qi=0;qi<trace.quadrature.points.size();++qi) {
                 const auto& point=trace.quadrature.points[qi];
-                const double robin=trace.robin_coefficients[qi];
+                double robin=trace.robin_coefficients[qi];
+                if(timed_robin) {
+                    robin*=robin_factor;
+                    if(!(robin>=0)||!std::isfinite(robin))
+                        throw std::runtime_error("Scalar Robin coefficient must be nonnegative and finite at the solve stage");
+                }
                 add_scalar_boundary_point(element,point,natural(ei,point,trace.diffusivities[qi],robin),robin);
             }
         }

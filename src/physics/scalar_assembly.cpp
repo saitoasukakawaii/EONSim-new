@@ -20,15 +20,20 @@ int boundary_tag(const MeshPartition& mesh,const std::string& name,bool quadrati
 ScalarAssemblyPlan prepare_scalar_assembly(MPI_Comm comm,const ScalarSpace2D& space,
                                             const Scalar2DConfig& config) {
     ScalarAssemblyPlan plan;const auto& mesh=space.mesh();
-    bool positive_reaction=false;
+    bool positive_reaction=false,positive_robin=false;
     local_stage(comm,space.quadratic()?"P2 geometry":"Scalar geometry",[&] {
         bool anchored=false;
         for(const auto& bc:config.boundaries) {
             const int tag=boundary_tag(mesh,bc.region,space.quadratic());
             if(!plan.boundaries.emplace(tag,bc).second)
                 throw std::runtime_error(space.quadratic()?"Duplicate P2 boundary":"Duplicate scalar boundary tag/name");
-            anchored|=bc.type!=ScalarBoundary::Type::neumann;
+            // A prescribed Robin table may disable the sink at t=0. Only the
+            // actual validated initial trace values may then anchor a steady solve.
+            const bool timed_robin=bc.type==ScalarBoundary::Type::robin&&static_cast<bool>(bc.robin_coefficient.time_series());
+            anchored|=bc.type==ScalarBoundary::Type::dirichlet||
+                      (bc.type==ScalarBoundary::Type::robin&&!timed_robin);
             plan.affine_robin|=bc.type==ScalarBoundary::Type::robin&&!bc.robin_coefficient.is_constant();
+            plan.time_robin|=timed_robin;
         }
         plan.nullspace=!config.transient&&!anchored;
         plan.materials=prepare_scalar_materials(mesh,config);
@@ -113,6 +118,9 @@ ScalarAssemblyPlan prepare_scalar_assembly(MPI_Comm comm,const ScalarSpace2D& sp
             data.quadrature=make_scalar_boundary_quadrature(data.endpoints,space.cell_spec(data.cell));
             const auto& diffusivity=plan.materials.cells[data.cell];
             const auto& bc=plan.boundaries.at(data.tag);
+            const bool timed_steady_robin=!config.transient&&bc.type==ScalarBoundary::Type::robin&&
+                                          static_cast<bool>(bc.robin_coefficient.time_series());
+            const double initial_robin_factor=timed_steady_robin?bc.robin_coefficient.time_factor(0):1;
             if(bc.type==ScalarBoundary::Type::robin) {
                 // Physical affine alpha on a straight edge is a convex
                 // combination of its endpoint values, independent of the
@@ -121,6 +129,11 @@ ScalarAssemblyPlan prepare_scalar_assembly(MPI_Comm comm,const ScalarSpace2D& sp
                     const double value=bc.robin_coefficient.evaluate(endpoint[0],endpoint[1]);
                     if(!(value>0)||!std::isfinite(value))
                         throw std::runtime_error("Scalar Robin coefficient must be positive and finite at every boundary endpoint");
+                    if(timed_steady_robin) {
+                        const double initial_value=value*initial_robin_factor;
+                        if(!(initial_value>=0)||!std::isfinite(initial_value))
+                            throw std::runtime_error("Scalar Robin coefficient must be nonnegative and finite at time zero");
+                    }
                 }
             }
             for(std::size_t qi=0;qi<data.quadrature.points.size();++qi) {
@@ -134,6 +147,12 @@ ScalarAssemblyPlan prepare_scalar_assembly(MPI_Comm comm,const ScalarSpace2D& sp
                     if(!(value>0)||!std::isfinite(value))
                         throw std::runtime_error("Scalar Robin coefficient must be positive and finite at boundary quadrature points");
                     data.robin_coefficients[qi]=value;
+                    if(!config.transient) {
+                        const double initial_value=timed_steady_robin?value*initial_robin_factor:value;
+                        if(!(initial_value>=0)||!std::isfinite(initial_value))
+                            throw std::runtime_error("Scalar Robin coefficient must be nonnegative and finite at time zero");
+                        positive_robin|=initial_value>0;
+                    }
                 }
             }
             const auto dofs=space.boundary_dofs(ei);
@@ -151,14 +170,14 @@ ScalarAssemblyPlan prepare_scalar_assembly(MPI_Comm comm,const ScalarSpace2D& sp
         if(!all)throw std::runtime_error(space.quadratic()?"P2 boundary absent from mesh":"Scalar boundary tag absent from mesh");
     }
     verify_scalar_material_regions(comm,mesh,plan.materials);
-    if(plan.nullspace&&(plan.materials.time_reaction||plan.materials.affine_reaction||
+    if(plan.nullspace&&(plan.time_robin||plan.materials.time_reaction||plan.materials.affine_reaction||
                        config.reaction.constant()>0||!config.reaction_regions.empty())) {
         // A positive fallback can be overridden by zero on every actual cell.
         // Conversely a reacting region may exist on only one rank. Decide from
         // the distributed physical coefficients, never the local configuration.
         // Inspect validated t=0 operator values, not future table values or the
         // unscaled spatial base. Transient mass already anchors the transient case.
-        int local=positive_reaction,global=0;
+        int local=positive_reaction||positive_robin,global=0;
         MPI_Allreduce(&local,&global,1,MPI_INT,MPI_MAX,comm);
         plan.nullspace=global==0;
     }

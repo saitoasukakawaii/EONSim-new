@@ -174,16 +174,21 @@ ScalarRobinCoefficient2D scalar_robin_coefficient(const YAML::Node& node,const s
     try {
         if(!node)throw std::runtime_error("Robin boundary requires coefficient");
         if(node.IsScalar())return ScalarRobinCoefficient2D(node.as<double>());
-        keys(node,{"constant","gradient"},location);
-        const auto constant=node["constant"],gradient=node["gradient"];
-        if(!constant||!gradient)
+        keys(node,{"constant","gradient","time_series"},location);
+        const auto constant=node["constant"],gradient=node["gradient"],samples=node["time_series"];
+        if(!constant||(!gradient&&!samples))
             throw std::runtime_error("affine Robin coefficient requires constant and gradient");
         if(!constant.IsScalar())
             throw std::runtime_error("affine Robin constant must be a finite number");
-        if(!gradient.IsSequence()||gradient.size()!=2||
-           !gradient[0].IsScalar()||!gradient[1].IsScalar())
-            throw std::runtime_error("affine Robin gradient requires two finite numbers");
-        return ScalarRobinCoefficient2D(constant.as<double>(),gradient[0].as<double>(),gradient[1].as<double>());
+        std::array<double,2> derivative{};
+        if(gradient) {
+            if(!gradient.IsSequence()||gradient.size()!=2||
+               !gradient[0].IsScalar()||!gradient[1].IsScalar())
+                throw std::runtime_error("affine Robin gradient requires two finite numbers");
+            derivative={gradient[0].as<double>(),gradient[1].as<double>()};
+        }
+        return ScalarRobinCoefficient2D(constant.as<double>(),derivative[0],derivative[1],
+                                        samples?read_scalar_time_series(samples,location,true):nullptr);
     } catch(const std::exception& error) {
         // Keep the historical positive-constant diagnostic prefix for callers.
         throw std::runtime_error("Robin coefficient must be positive: "+location+": "+error.what());
@@ -753,7 +758,7 @@ Config read_config(const std::filesystem::path& path)
             else if(b["value"])throw std::runtime_error("Manufactured boundary values are generated from the exact solution");
             c.boundaries.push_back(bc);
         }
-        if(c.transient&&(c.has_time_series_data()||c.has_time_reaction())) {
+        if(c.transient&&(c.has_time_series_data()||c.has_time_reaction()||c.has_time_robin())) {
             const double end=c.dt*c.steps;
             if(!std::isfinite(end))throw std::runtime_error("Invalid scalar2d final time");
             auto& events=config.time_control.events;
@@ -762,11 +767,14 @@ Config read_config(const std::filesystem::path& path)
                 for(const auto& sample:*samples)
                     if(sample[0]>0&&sample[0]<end)events.push_back(sample[0]);
             };
-            // All configured loads/reactions contribute, including unused fallbacks.
+            // All configured loads and operator tables contribute, including unused fallbacks.
             // Initial data is sampled only at t=0 and adds no future events.
             add_events(c.source.time_series);
             for(const auto& region:c.source_regions)add_events(region.second.time_series);
-            for(const auto& boundary:c.boundaries)add_events(boundary.value.time_series);
+            for(const auto& boundary:c.boundaries) {
+                add_events(boundary.value.time_series);
+                if(boundary.type==ScalarBoundary::Type::robin)add_events(boundary.robin_coefficient.time_series());
+            }
             add_events(c.reaction.time_series());
             for(const auto& region:c.reaction_regions)add_events(region.second.time_series());
             std::sort(events.begin(),events.end());
