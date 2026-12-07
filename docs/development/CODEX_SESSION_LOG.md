@@ -1,5 +1,23 @@
 # EONSim Codex Session Log
 
+## 2026-12-07 · FEM-GEN-03 共享装配与约束
+
+用户要求直接执行下一阶段。先通过 GitHub 核实 #96 已合入 `3304fc5898063237de5c33d4d745bd0cb09ad26f`，创建独立 `codex/fem-gen-03-assembly` worktree，并复用锁定依赖；旧 FEM-GEN-02 已构建二进制保持不动。代码审查确认 `LinearSystem` 已提供对称非零 lifting 与零空间，不再引入新的代数策略类。独立审查、MPI 故障测试和跨版本验证分别并行完成。
+
+新增 physics 私有装配计划与工作区，两条真实驱动保留具体 source/flux evaluator，避免改变 P2 边向量表达与 P1/Q1 单位法向表达的浮点次序。缓存原序几何/trace/代数编号和 owned 约束来源；每次尝试完整清零贡献，源项/自然边界用 stage 时间，Dirichlet 仍从 endpoint 映射，试算缓冲不提交时间历史。P1/Q1 从即时插入变为 O(local cells) 暂存，获得与 P2 一致的数据错误同步边界；没有实测加速或内存收益。
+
+审查发现一处非显然的准备次序问题：外边 owner 不一定拥有它的端点。若在同一个本地阶段同时检查缺外边 BC 与查询 owned 端点标签，另一个 rank 的 `map::at` 可能抢先成为首错误。已把 owned 约束支撑放在全部 rank 完成几何检查后的独立阶段；没有依赖 METIS 固定分配，也没有修改分区文件。该问题在数值验证前修正，只重编受影响目标。
+
+实际执行 PETSc 3.23.7 Release 构建，4 项唯一 CTest（scalar_assembly、scalar2d_space、scalar_p2_verification、scalar_p2_failure）和 30 项 Python 选测/收据测试全部通过。没有数值失败或失败后重试。140 项 CTest inventory 与选测 catalog 一致，423 条完整基线已映射路径覆盖不减。新增测试通过真实输出确定单边与单角点 owner：三空间 MPI2 的非零 D/N/Robin 张量仿射解通过独立五点积分，9 个局部自然数据溢出、角点冲突和缺外边条件拒绝例均在预期 rank/phase 报错，0 输出/0 checkpoint，输入分区不变。
+
+跨版本脚本显式使用基线 binary `49376483...` 和候选 `3fd906c8...`，本次新执行 31 条命令。基线构建来源为 `574ac73`，与 main `3304fc5` 的 src/include/cmake/tests/selection/cases 比较为空。三个四步场景分别为 P1 区域张量 generalized-alpha/MPI1、扭曲 Q1 张量 alpha/MPI2、P2 区域张量 BDF2/MPI2，包含 >2^53 的整数节点身份。30 对快照的 1,810 个字段标量、340 个历史值和 25 对 HDF5 dataset（350 个值）均零差；6 次双向恢复零差，原检查点、输出与分区不变。endpoint Dirichlet 最大误差 6.0393e-11，小于原 2e-9 门槛。区域场景是轨迹等价验证，不冒充区域 PDE 的完整解析真解。
+
+CLI 推送缺少凭据入口，改用 GitHub connector 上传完整文件树；本地临时提交 `2b6b770` 与远端实现 `2852a887437292fe0f7ff2ed11cbae0c2cab9b9b` 的 tree 同为 `ae7cd89b0e3396ba438afbb739e66b45fd78008d`，核对相同后接续远端提交。[PR #97](https://github.com/saitoasukakawaii/EONSim-new/pull/97) 已创建，源码远端检查已通过，随后只补文档记录。本地原命令、日志哈希、生产指纹及完整新故障记录归档在 [FEM_GEN_03_VALIDATION.json](FEM_GEN_03_VALIDATION.json)。未运行全量、Debug、旧版 PETSc 或性能实验。
+
+按 eonsim-knowledge-capture skill 的 development-log 模板形成[共享装配草稿](../../website/drafts/shared-scalar-assembly-and-constraints.md)，区分弱式/非零消元理论、具体生产模块、独立解析 patch 与跨版本等价证据。草稿保持未发布，公开站点内容和工作流未修改。
+
+实现提交 `2852a887437292fe0f7ff2ed11cbae0c2cab9b9b` 的[远端增量 CI](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47735647385) 已实际通过 **89/89 Release CTest、58/58 Python**，0 数值跳过、0 历史复用。plan/summary/selected-inventory/JUnit/CTest dashboard/receipt 六路测试集合一致，三份 ZIP 字节数和 SHA256 与 API 元数据相符；实际 checkout `617c1fdd941983b6611a630357f292ef2f65aafb` 的 tree 与实现一致。新增 gate 在远端 JUnit 实际报告 12 场景/15 命令；精细误差继续标明来自本地证据。文档收尾不改变已验证生产代码，最终 head 的四项必需检查及锁定 SHA 合并状态以 PR #97 为准。
+
 ## 2026-12-07 · FEM-GEN-02 合并冲突处理
 
 用户明确要求解决合并冲突并直接合并。GitHub 核实 #95 已 squash 合入 `ee3f75561c73d2749d1555b0146fc9707197b102`，其完整 tree `a60d7ab9fd1c05a4f05cbe196f3c6c8918ab9a52` 与原 #95 head `190ba7a2a0ce0f4351335a52b72b8bd06a58a44a` 相同；#96 原 head `e1f010f3f0336622a5c52bf417e3c74872023ca8` 仍沿旧历史，导致 GitHub 判定冲突。采用双父提交接续 main，不强推、不覆盖任何主线独有内容，保留已验收的材料源码、测试及 CI 配置；仅补记依赖合并状态。main 变更后须按当前 head 的四项必需检查验证并以锁定 SHA squash 合并；实际合并状态及新验证来源以 [PR #96](https://github.com/saitoasukakawaii/EONSim-new/pull/96) 为准。不伪造批准、不更改保护规则。

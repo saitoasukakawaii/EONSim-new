@@ -2,9 +2,15 @@
 
 ## FEM-GEN-03 · 共享二维标量装配与约束 · 2026-12-07
 
-状态：in progress。用户明确要求直接执行下一阶段；从已合并 #96 的 `main@3304fc5898063237de5c33d4d745bd0cb09ad26f` 接续，分支 `codex/fem-gen-03-assembly`。
+状态：review。本地实现与源码远端验收完成，[PR #97](https://github.com/saitoasukakawaii/EONSim-new/pull/97) 当前 head 的远端检查及锁定 SHA squash 待完成。用户要求直接执行下一阶段，并沿用本会话合并授权；从已合并 #96 的 `main@3304fc5898063237de5c33d4d745bd0cb09ad26f` 接续，分支 `codex/fem-gen-03-assembly`，实现 `2852a887437292fe0f7ff2ed11cbae0c2cab9b9b`。
 
-本阶段提取 P1/Q1/P2 两条真实驱动的静态装配计划、可复用试算工作区、owned Dirichlet 约束与常数零空间提交。沿用现有 `LinearSystem` 的对称 lifting；全部本地数值评价和错误同步完成后再进入 PETSc。时间映射、已接受历史、签名及各自输出继续由原驱动负责。验收限定为受影响 Release 算例、MPI 局部失败传播和新旧版本重启对照；结果待实际执行后记录。
+交付：P1/Q1/P2 两条驱动共用静态装配计划、可复用试算工作区、owned Dirichlet 约束和常数零空间提交，继续使用现有代数消元。局部几何/配置、owned 约束支撑、每步数值评价分别完成 rank 错误同步；PETSc 插入只在数据成功后进行。各自 source/flux 算术、stage/endpoint 时间语义、状态接受及签名输出保持。
+
+验收：4/4 本地定向 Release CTest、30/30 Python；新增 MPI2 的 12 场景/15 命令及 9 个局部拒绝例通过。三个固定分区四步跨版本场景的 31 条命令全部通过，1,810 对快照字段值、340 对历史值与 25 对 checkpoint dataset 零差，6 次双向恢复成功。详细命令、原始身份和适用范围见 [FEM-GEN-03 证据](FEM_GEN_03_VALIDATION.json)。源码远端验证已完成；合并状态以 PR 实时记录为准，未合入前不标 done。
+
+后续候选：沿现有材料与局部算子加入一个真实所需的材料/系数扩展，按具体方程另定独立验收；连续/时变系数、空间相关 capacity、非线性历史和新拓扑均未包含在本阶段。官方 FSI pipe_3D 精度/性能仍按独立任务追踪。
+
+实现提交 `2852a887437292fe0f7ff2ed11cbae0c2cab9b9b` 的[远端增量 CI](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47735647385) 已实际通过 **89/89 Release CTest、58/58 Python**，0 数值跳过、0 历史复用。plan/summary/selected-inventory/JUnit/CTest dashboard/receipt 六路测试集合一致，三份 ZIP 字节数和 SHA256 与 API 元数据相符；实际 checkout `617c1fdd941983b6611a630357f292ef2f65aafb` 的 tree 与实现一致。新增 gate 在远端 JUnit 实际报告 12 场景/15 命令；精细误差继续标明来自本地证据。文档收尾不改变已验证生产代码，最终 head 的四项必需检查及锁定 SHA 合并状态以 PR #97 为准。
 
 ## FEM-GEN-02 · 二维异质与各向异性扩散 · 2026-12-07
 

@@ -17,9 +17,38 @@ P1/Q1 与 P2 的两条生产求解路径共用下列接口，运行配置和文�
 
 空间视图只在原分区与 P2 存储保持有效且不变时有效。几何和边界积分在准备阶段
 缓存；时间相关源项、自然载荷和非零 Dirichlet 仍在当前方法要求的阶段评价。
-两条驱动保留各自的失败汇总、历史接受和检查点签名，P2 的整数 entity 身份与
-VTK 二次三角形类型不变。该共享实现不增加新的单元种类、一般约束或物理模型。
+装配准备与试算错误汇总现由下述 FEM-GEN-03 实现共用；历史接受、检查点签名和
+各自输出继续留在驱动，P2 的整数 entity 身份与 VTK 二次三角形类型不变。
+该共享实现不增加新的单元种类、一般约束或物理模型。
 验收方法及实际结果见 [FEM-GEN-01 验证记录](FEM_GEN_01_VALIDATION.json)。
+
+## 共用装配与错误同步（FEM-GEN-03）
+
+已有输入无需新增开关。P1/Q1 与 P2 均使用 `ScalarAssemblyPlan` 准备本地几何、
+材料、边界和 owned 约束，使用 `ScalarAssemblyWorkspace` 重用当前试算的局部
+贡献缓冲。每步保持体单元先、自然边界后的原插入顺序；非零 Dirichlet 由原
+`LinearSystem` 作对称行列消元，纯 Neumann 继续使用下述相容性与物理均值规则。
+固定计划不重新编号或复制全局场，几何、空间或配置改变后须重新准备。
+
+局部输入评价在 PETSc 插入前完成。某 rank 的函数溢出、Dirichlet 角点冲突或
+缺失外边条件会经共同错误同步报告阶段、首个出错 rank 和具体原因，例如
+`Scalar assembly data failed on rank 1` 或 `P2 geometry failed on rank 1`。
+几何/外边检查先于 owned 端点约束支撑准备，因为两者的 owner 不一定相同。
+局部回调内不进行集合通信；所有 rank 均通过本地阶段后，才进入后续集合操作。
+这些输入错误直接终止，不作为可缩步重试的 `LinearSolveFailure`。
+
+源项与自然边界按时间方法的 stage 时刻评价，Dirichlet 按端点值插值到 stage。
+工作区不保存已接受历史，试算失败不推进 accepted/history。两个驱动的检查点
+签名和输出实现保留；本次没有将所有 I/O 的错误处理合并为一套新协议。
+P1/Q1 为先验证再插入增加了随本地单元/自然边界数增长的数值暂存，未测量速度
+或峰值内存。P2 原有逐步贡献暂存改为复用工作区。
+
+`scalar_assembly` 用 MPI2 的 P1/Q1/P2 显式仿射张量 patch 及九个拒绝例检查
+真实边/角点 owner、错误原因、无接受步和无字段/检查点发布。独立跨版本入口
+`tests/verify_scalar_assembly_compatibility.py` 接受基线和候选两个可执行程序，
+覆盖 P1/MPI1 区域 alpha、Q1/MPI2 张量 alpha、P2/MPI2 区域 BDF2 的四步轨迹和
+双向重启；它不将候选与自身比较。运行命令、二进制身份、实际结果及远端检查
+来源统一见 [FEM-GEN-03 验证记录](FEM_GEN_03_VALIDATION.json)。
 
 ## 方程与局部离散
 

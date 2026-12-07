@@ -1,0 +1,852 @@
+{
+  "task": "FEM-GEN-03",
+  "status": "implementation_and_local_remote_validation_passed_final_merge_pending",
+  "base_commit": "3304fc5898063237de5c33d4d745bd0cb09ad26f",
+  "implementation_commit": "2852a887437292fe0f7ff2ed11cbae0c2cab9b9b",
+  "implementation_tree": "ae7cd89b0e3396ba438afbb739e66b45fd78008d",
+  "pull_request": "https://github.com/saitoasukakawaii/EONSim-new/pull/97",
+  "environment": {
+    "build": "Release",
+    "PETSc": "3.23.7",
+    "OpenMPI": "5.0.8",
+    "GCC": "15.3.0",
+    "OMP_NUM_THREADS": 1,
+    "OPENBLAS_NUM_THREADS": 1,
+    "MKL_NUM_THREADS": 1,
+    "environment_script": "/workspace/scratch/0d5888815205/eonsim-env.sh"
+  },
+  "source_sha256": {
+    "cmake/EONSimModules.cmake": "d3c6d81d934bfcfb82c0b9617a0519836f4319f755b076888d80333b33306bd8",
+    "cmake/EONSimTests.cmake": "b074198b95c7470843b9dd51fa6b71405c9bfc73cab125eae5b853281c372aed",
+    "scripts/cloud/selection.json": "126581fd8001f94d872662ba7848e867b5c723d03c5ed8618e2fe2e535816fb2",
+    "src/physics/scalar2d.cpp": "4da498a62aa50f0b749b5c2a953f73464f256852000e47017037a6f93319bd6a",
+    "src/physics/scalar_assembly.cpp": "f0e8e743f6323132c09194eed890f082e0eee1a7cc618aa9f2dd5fe33503d140",
+    "src/physics/scalar_assembly.hpp": "6423586cc1c742a88c571425646fbadb49107f4cd4afd772367046aa493186cf",
+    "src/physics/scalar_p2.cpp": "99982997b4f4143105f53f82ef24a6f03ae674378e99fff343f5e7a15bbc253f",
+    "tests/test_ci_selection.py": "064be2a83a734895e51320235b26e20a8d7fd8d2dd93974077f93fdc44ae08c9",
+    "tests/verify_scalar_assembly.py": "b5dd98d635b5a45e5935816a56a3d9deda65b0d0ac4332d44688e38ebd24e3a1",
+    "tests/verify_scalar_assembly_compatibility.py": "014781549ce073e0b2f9a8b0a5ed0a372e526813e0a94668d18ad63d999f666c"
+  },
+  "binary_sha256": "3fd906c842bed8f034dc6f8a69294d37678bfd2e6a711623c482b09a265cfb05",
+  "build_commands": [
+    "source /workspace/scratch/0d5888815205/eonsim-env.sh",
+    "cmake --preset release -B build/fem-gen-03-release -DBUILD_TESTING=ON -DEONSIM_VERIFY_LOCKED_RUNTIME=ON -DEONSIM_ENABLE_OPENMP=ON -DEONSIM_BLAS_LAPACK_PROVIDER=OPENBLAS -DCMAKE_PREFIX_PATH=\"$EONSIM_ARCH_DEPS\" -DEONSIM_PETSC_ROOT=\"$EONSIM_ARCH_DEPS\"",
+    "cmake --build build/fem-gen-03-release --target eonsim --parallel 4"
+  ],
+  "build_logs": {
+    "fem-gen-03-configure.log": "49bbd378c3837401e69f43e418ded6c3f2575a62ca1db1d25207bf778f3114a6",
+    "fem-gen-03-build.log": "33928815ccf7ca7923d47efa23415fb26991008f63a79d3508d6457cdaa1431c",
+    "fem-gen-03-build-final.log": "b6969d9de999ee1d0fd3f7f96a3db984eff22be89c557b667dea62dacc94ada7"
+  },
+  "ctest": {
+    "passed": 4,
+    "tests": [
+      {
+        "name": "scalar_p2_verification",
+        "status": "passed",
+        "seconds": 3.57821,
+        "junit_sha256": "edc02797035d18d4f4b5de0f00baa8fb8576be2475c61ddc69b09e33d58585c6"
+      },
+      {
+        "name": "scalar_p2_failure",
+        "status": "passed",
+        "seconds": 4.99034,
+        "junit_sha256": "edc02797035d18d4f4b5de0f00baa8fb8576be2475c61ddc69b09e33d58585c6"
+      },
+      {
+        "name": "scalar2d_space",
+        "status": "passed",
+        "seconds": 7.72064,
+        "junit_sha256": "edc02797035d18d4f4b5de0f00baa8fb8576be2475c61ddc69b09e33d58585c6"
+      },
+      {
+        "name": "scalar_assembly",
+        "status": "passed",
+        "seconds": 2.75859,
+        "junit_sha256": "60d926869f7dab6819345149947afdf0b1d3175d21455b49dc94bd306eef196c"
+      }
+    ],
+    "commands": [
+      "ctest --test-dir build/fem-gen-03-release -R '^(scalar2d_space|scalar_p2_verification|scalar_p2_failure)$' --output-on-failure --output-junit /workspace/scratch/758429c874c8/fem-gen-03-core.xml",
+      "ctest --test-dir build/fem-gen-03-release -R '^scalar_assembly$' --output-on-failure --output-junit /workspace/scratch/758429c874c8/fem-gen-03-assembly.xml"
+    ]
+  },
+  "python": {
+    "passed": 30,
+    "command": "python -m unittest discover -s tests -p 'test_ci_selection.py' -v",
+    "log_sha256": "154f8bfc580b00527133e9240062821abc090aeccdc6170b662c67c0bcc4b71a"
+  },
+  "selection": {
+    "inventory": 140,
+    "catalog": 140,
+    "existing_paths": 423,
+    "coverage_reduced": false,
+    "path_scope": "All paths in baseline 3304fc5 with a nonempty CTest or Python selection (not only sparse-checkout paths)"
+  },
+  "assembly": {
+    "checks": "assembly",
+    "status": "passed",
+    "binary": "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-03-release/eonsim",
+    "binary_sha256": "3fd906c842bed8f034dc6f8a69294d37678bfd2e6a711623c482b09a265cfb05",
+    "commands": [
+      {
+        "argv": [
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-03-release/eonsim",
+          "-case",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-03-release/scalar-assembly/tri_p1/case.json",
+          "-prepare",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-03-release/scalar-assembly/tri_p1/part",
+          "-parts",
+          "2"
+        ],
+        "log": "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-03-release/scalar-assembly/tri_p1/prepare.log",
+        "expected_error": null,
+        "returncode": 0,
+        "status": "passed"
+      },
+      {
+        "argv": [
+          "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/bin/mpiexec",
+          "-n",
+          "2",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-03-release/eonsim",
+          "-case",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-03-release/scalar-assembly/tri_p1/explicit-boundaries/case.json",
+          "-partition",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-03-release/scalar-assembly/tri_p1/part"
+        ],
+        "log": "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-03-release/scalar-assembly/tri_p1/explicit-boundaries/run.log",
+        "expected_error": null,
+        "returncode": 0,
+        "status": "passed"
+      },
+      {
+        "argv": [
+          "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/bin/mpiexec",
+          "-n",
+          "2",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-03-release/eonsim",
+          "-case",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-03-release/scalar-assembly/tri_p1/edge-overflow/case.json",
+          "-partition",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-03-release/scalar-assembly/tri_p1/part",
+          "-checkpoint",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-03-release/scalar-assembly/tri_p1/edge-overflow/checkpoint"
+        ],
+        "log": "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-03-release/scalar-assembly/tri_p1/edge-overflow/run.log",
+        "expected_error": "Scalar assembly data failed on rank 1",
+        "returncode": 1,
+        "status": "passed"
+      },
+      {
+        "argv": [
+          "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/bin/mpiexec",
+          "-n",
+          "2",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-03-release/eonsim",
+          "-case",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-03-release/scalar-assembly/tri_p1/corner-conflict/case.json",
+          "-partition",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-03-release/scalar-assembly/tri_p1/part",
+          "-checkpoint",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-03-release/scalar-assembly/tri_p1/corner-conflict/checkpoint"
+        ],
+        "log": "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-03-release/scalar-assembly/tri_p1/corner-conflict/run.log",
+        "expected_error": "Scalar assembly data failed on rank 0",
+        "returncode": 1,
+        "status": "passed"
+      },
+      {
+        "argv": [
+          "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/bin/mpiexec",
+          "-n",
+          "2",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-03-release/eonsim",
+          "-case",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-03-release/scalar-assembly/tri_p1/missing-edge/case.json",
+          "-partition",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-03-release/scalar-assembly/tri_p1/part",
+          "-checkpoint",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-03-release/scalar-assembly/tri_p1/missing-edge/checkpoint"
+        ],
+        "log": "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-03-release/scalar-assembly/tri_p1/missing-edge/run.log",
+        "expected_error": "Scalar geometry failed on rank 1",
+        "returncode": 1,
+        "status": "passed"
+      },
+      {
+        "argv": [
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-03-release/eonsim",
+          "-case",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-03-release/scalar-assembly/quad_q1/case.json",
+          "-prepare",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-03-release/scalar-assembly/quad_q1/part",
+          "-parts",
+          "2"
+        ],
+        "log": "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-03-release/scalar-assembly/quad_q1/prepare.log",
+        "expected_error": null,
+        "returncode": 0,
+        "status": "passed"
+      },
+      {
+        "argv": [
+          "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/bin/mpiexec",
+          "-n",
+          "2",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-03-release/eonsim",
+          "-case",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-03-release/scalar-assembly/quad_q1/explicit-boundaries/case.json",
+          "-partition",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-03-release/scalar-assembly/quad_q1/part"
+        ],
+        "log": "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-03-release/scalar-assembly/quad_q1/explicit-boundaries/run.log",
+        "expected_error": null,
+        "returncode": 0,
+        "status": "passed"
+      },
+      {
+        "argv": [
+          "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/bin/mpiexec",
+          "-n",
+          "2",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-03-release/eonsim",
+          "-case",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-03-release/scalar-assembly/quad_q1/edge-overflow/case.json",
+          "-partition",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-03-release/scalar-assembly/quad_q1/part",
+          "-checkpoint",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-03-release/scalar-assembly/quad_q1/edge-overflow/checkpoint"
+        ],
+        "log": "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-03-release/scalar-assembly/quad_q1/edge-overflow/run.log",
+        "expected_error": "Scalar assembly data failed on rank 0",
+        "returncode": 1,
+        "status": "passed"
+      },
+      {
+        "argv": [
+          "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/bin/mpiexec",
+          "-n",
+          "2",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-03-release/eonsim",
+          "-case",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-03-release/scalar-assembly/quad_q1/corner-conflict/case.json",
+          "-partition",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-03-release/scalar-assembly/quad_q1/part",
+          "-checkpoint",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-03-release/scalar-assembly/quad_q1/corner-conflict/checkpoint"
+        ],
+        "log": "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-03-release/scalar-assembly/quad_q1/corner-conflict/run.log",
+        "expected_error": "Scalar assembly data failed on rank 1",
+        "returncode": 1,
+        "status": "passed"
+      },
+      {
+        "argv": [
+          "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/bin/mpiexec",
+          "-n",
+          "2",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-03-release/eonsim",
+          "-case",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-03-release/scalar-assembly/quad_q1/missing-edge/case.json",
+          "-partition",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-03-release/scalar-assembly/quad_q1/part",
+          "-checkpoint",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-03-release/scalar-assembly/quad_q1/missing-edge/checkpoint"
+        ],
+        "log": "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-03-release/scalar-assembly/quad_q1/missing-edge/run.log",
+        "expected_error": "Scalar geometry failed on rank 0",
+        "returncode": 1,
+        "status": "passed"
+      },
+      {
+        "argv": [
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-03-release/eonsim",
+          "-case",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-03-release/scalar-assembly/tri_p2/case.json",
+          "-prepare",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-03-release/scalar-assembly/tri_p2/part",
+          "-parts",
+          "2"
+        ],
+        "log": "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-03-release/scalar-assembly/tri_p2/prepare.log",
+        "expected_error": null,
+        "returncode": 0,
+        "status": "passed"
+      },
+      {
+        "argv": [
+          "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/bin/mpiexec",
+          "-n",
+          "2",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-03-release/eonsim",
+          "-case",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-03-release/scalar-assembly/tri_p2/explicit-boundaries/case.json",
+          "-partition",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-03-release/scalar-assembly/tri_p2/part"
+        ],
+        "log": "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-03-release/scalar-assembly/tri_p2/explicit-boundaries/run.log",
+        "expected_error": null,
+        "returncode": 0,
+        "status": "passed"
+      },
+      {
+        "argv": [
+          "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/bin/mpiexec",
+          "-n",
+          "2",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-03-release/eonsim",
+          "-case",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-03-release/scalar-assembly/tri_p2/edge-overflow/case.json",
+          "-partition",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-03-release/scalar-assembly/tri_p2/part",
+          "-checkpoint",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-03-release/scalar-assembly/tri_p2/edge-overflow/checkpoint"
+        ],
+        "log": "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-03-release/scalar-assembly/tri_p2/edge-overflow/run.log",
+        "expected_error": "P2 assembly data failed on rank 1",
+        "returncode": 1,
+        "status": "passed"
+      },
+      {
+        "argv": [
+          "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/bin/mpiexec",
+          "-n",
+          "2",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-03-release/eonsim",
+          "-case",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-03-release/scalar-assembly/tri_p2/corner-conflict/case.json",
+          "-partition",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-03-release/scalar-assembly/tri_p2/part",
+          "-checkpoint",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-03-release/scalar-assembly/tri_p2/corner-conflict/checkpoint"
+        ],
+        "log": "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-03-release/scalar-assembly/tri_p2/corner-conflict/run.log",
+        "expected_error": "P2 assembly data failed on rank 0",
+        "returncode": 1,
+        "status": "passed"
+      },
+      {
+        "argv": [
+          "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/bin/mpiexec",
+          "-n",
+          "2",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-03-release/eonsim",
+          "-case",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-03-release/scalar-assembly/tri_p2/missing-edge/case.json",
+          "-partition",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-03-release/scalar-assembly/tri_p2/part",
+          "-checkpoint",
+          "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-03-release/scalar-assembly/tri_p2/missing-edge/checkpoint"
+        ],
+        "log": "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-03-release/scalar-assembly/tri_p2/missing-edge/run.log",
+        "expected_error": "P2 geometry failed on rank 1",
+        "returncode": 1,
+        "status": "passed"
+      }
+    ],
+    "results": [
+      {
+        "case": "tri_p1-explicit-boundaries",
+        "ranks": 2,
+        "edge_owner": 1,
+        "corner_owner": 0,
+        "l2_error": 7.464580716314329e-16,
+        "h1_error": 4.66825843662848e-15,
+        "area": 1.0000000000000004,
+        "integral": 2.5000000000000036
+      },
+      {
+        "case": "tri_p1-edge-overflow",
+        "ranks": 2,
+        "rejected": true,
+        "failing_rank": 1,
+        "expected_error": "Scalar assembly data failed on rank 1",
+        "reason": "Non-finite scalar function",
+        "fields_published": 0,
+        "checkpoint_files": 0,
+        "partition_unchanged": true
+      },
+      {
+        "case": "tri_p1-corner-conflict",
+        "ranks": 2,
+        "rejected": true,
+        "failing_rank": 0,
+        "expected_error": "Scalar assembly data failed on rank 0",
+        "reason": "Conflicting Dirichlet corner values",
+        "fields_published": 0,
+        "checkpoint_files": 0,
+        "partition_unchanged": true
+      },
+      {
+        "case": "tri_p1-missing-edge",
+        "ranks": 2,
+        "rejected": true,
+        "failing_rank": 1,
+        "expected_error": "Scalar geometry failed on rank 1",
+        "reason": "Every scalar exterior edge requires a boundary condition",
+        "fields_published": 0,
+        "checkpoint_files": 0,
+        "partition_unchanged": true
+      },
+      {
+        "case": "quad_q1-explicit-boundaries",
+        "ranks": 2,
+        "edge_owner": 0,
+        "corner_owner": 1,
+        "l2_error": 3.0926933193070774e-12,
+        "h1_error": 4.32024224511254e-11,
+        "area": 1.0000000000000007,
+        "integral": 2.500000000000255
+      },
+      {
+        "case": "quad_q1-edge-overflow",
+        "ranks": 2,
+        "rejected": true,
+        "failing_rank": 0,
+        "expected_error": "Scalar assembly data failed on rank 0",
+        "reason": "Non-finite scalar function",
+        "fields_published": 0,
+        "checkpoint_files": 0,
+        "partition_unchanged": true
+      },
+      {
+        "case": "quad_q1-corner-conflict",
+        "ranks": 2,
+        "rejected": true,
+        "failing_rank": 1,
+        "expected_error": "Scalar assembly data failed on rank 1",
+        "reason": "Conflicting Dirichlet corner values",
+        "fields_published": 0,
+        "checkpoint_files": 0,
+        "partition_unchanged": true
+      },
+      {
+        "case": "quad_q1-missing-edge",
+        "ranks": 2,
+        "rejected": true,
+        "failing_rank": 0,
+        "expected_error": "Scalar geometry failed on rank 0",
+        "reason": "Every scalar exterior edge requires a boundary condition",
+        "fields_published": 0,
+        "checkpoint_files": 0,
+        "partition_unchanged": true
+      },
+      {
+        "case": "tri_p2-explicit-boundaries",
+        "ranks": 2,
+        "edge_owner": 1,
+        "corner_owner": 0,
+        "l2_error": 2.7625567595087336e-12,
+        "h1_error": 5.311897634170203e-11,
+        "area": 1.0000000000000004,
+        "integral": 2.499999999999999
+      },
+      {
+        "case": "tri_p2-edge-overflow",
+        "ranks": 2,
+        "rejected": true,
+        "failing_rank": 1,
+        "expected_error": "P2 assembly data failed on rank 1",
+        "reason": "Non-finite P2 input function",
+        "fields_published": 0,
+        "checkpoint_files": 0,
+        "partition_unchanged": true
+      },
+      {
+        "case": "tri_p2-corner-conflict",
+        "ranks": 2,
+        "rejected": true,
+        "failing_rank": 0,
+        "expected_error": "P2 assembly data failed on rank 0",
+        "reason": "Conflicting P2 Dirichlet data",
+        "fields_published": 0,
+        "checkpoint_files": 0,
+        "partition_unchanged": true
+      },
+      {
+        "case": "tri_p2-missing-edge",
+        "ranks": 2,
+        "rejected": true,
+        "failing_rank": 1,
+        "expected_error": "P2 geometry failed on rank 1",
+        "reason": "Missing P2 boundary condition",
+        "fields_published": 0,
+        "checkpoint_files": 0,
+        "partition_unchanged": true
+      }
+    ]
+  },
+  "compatibility": {
+    "task": "FEM-GEN-03 cross-version assembly compatibility",
+    "status": "passed",
+    "timestamp_utc": "2026-12-07T02:23:25.877071+00:00",
+    "environment": {
+      "build": "Release",
+      "PETSc": "3.23.7",
+      "OpenMPI": "5.0.8",
+      "GCC": "15.3.0",
+      "OMP_NUM_THREADS": 1,
+      "OPENBLAS_NUM_THREADS": 1,
+      "MKL_NUM_THREADS": 1,
+      "environment_script": "/workspace/scratch/0d5888815205/eonsim-env.sh"
+    },
+    "invocation": [
+      "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3",
+      "tests/verify_scalar_assembly_compatibility.py",
+      "--baseline",
+      "/workspace/scratch/0d5888815205/EONSim-new/build/arch-release/eonsim",
+      "--baseline-commit",
+      "574ac739a787342b015dcd117d0542de90e5882a",
+      "--executable",
+      "build/fem-gen-03-release/eonsim",
+      "--mpiexec",
+      "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/bin/mpiexec",
+      "--work",
+      "/workspace/scratch/758429c874c8/fem-gen-03-compatibility"
+    ],
+    "execution": "All commands in this report are newly executed; no historical test reuse",
+    "baseline": {
+      "path": "/workspace/scratch/0d5888815205/EONSim-new/build/arch-release/eonsim",
+      "sha256": "49376483ab3777c45eb7ba96fea8757c97cde77aaf9d291b2c38e58ef99be1e9",
+      "commit": "574ac739a787342b015dcd117d0542de90e5882a"
+    },
+    "candidate": {
+      "path": "/workspace/scratch/758429c874c8/EONSim-new/build/fem-gen-03-release/eonsim",
+      "sha256": "3fd906c842bed8f034dc6f8a69294d37678bfd2e6a711623c482b09a265cfb05",
+      "source": {
+        "commit": "3304fc5898063237de5c33d4d745bd0cb09ad26f",
+        "status": [
+          " M cmake/EONSimModules.cmake",
+          " M cmake/EONSimTests.cmake",
+          " M docs/development/CODEX_TASK_QUEUE.md",
+          " M scripts/cloud/selection.json",
+          " M src/physics/scalar2d.cpp",
+          " M src/physics/scalar_p2.cpp",
+          " M tests/test_ci_selection.py",
+          "?? src/physics/scalar_assembly.cpp",
+          "?? src/physics/scalar_assembly.hpp",
+          "?? tests/verify_scalar_assembly.py",
+          "?? tests/verify_scalar_assembly_compatibility.py"
+        ],
+        "files": {
+          "cmake/EONSimModules.cmake": "d3c6d81d934bfcfb82c0b9617a0519836f4319f755b076888d80333b33306bd8",
+          "include/eonsim/scalar2d.hpp": "10396d50d1a22fc865e2926514ca4bf8c99ff0d4f7823f173669ace21faa377d",
+          "include/eonsim/scalar_element.hpp": "2ab5f6b74489e4294a3e76148f977e02eb213afecf34ea4a6829490a25bea163",
+          "include/eonsim/scalar_material.hpp": "1a43eb2dbc6dec265196664e11cf1b5a7bcbdc59f08bac4573726dbd817f5748",
+          "include/eonsim/scalar_operators.hpp": "947d89c31a312632765fbaa40484e209625bfbf39618b856d748119ce08b0747",
+          "include/eonsim/scalar_p2_space.hpp": "85c0a6bee4ef954fe190232e229972b443593d0cc5691b4d094cd7ca127c0f67",
+          "include/eonsim/scalar_space.hpp": "352d142dd9486bd73a42619c20f1845aa4885c958bbd431a1114e52de53f2e3a",
+          "src/fem/scalar_element.cpp": "21518564eae246eaf29040475fc89a82caf6b507d91d8849c4f6e35a93127197",
+          "src/fem/scalar_p2_space.cpp": "07bfcf7ae64d70d7b230b49c74bdc84f345404c5c5225a319c07a3ab6115e4d2",
+          "src/fem/scalar_space.cpp": "11901effec8524fe9e268cd0bba1f06d2df40a5ea250c9ca6bc70c27cae24b83",
+          "src/physics/scalar2d.cpp": "4da498a62aa50f0b749b5c2a953f73464f256852000e47017037a6f93319bd6a",
+          "src/physics/scalar_assembly.cpp": "f0e8e743f6323132c09194eed890f082e0eee1a7cc618aa9f2dd5fe33503d140",
+          "src/physics/scalar_assembly.hpp": "6423586cc1c742a88c571425646fbadb49107f4cd4afd772367046aa493186cf",
+          "src/physics/scalar_material_plan.cpp": "b8d2a18e6203cbf5efdf9b13c9282ec335effd3562fd0dfd77cae1d7bc21f378",
+          "src/physics/scalar_material_plan.hpp": "a1c48569c0ecd0c0528d490c778711c2a29a540e9823b3d38fecf0257794d931",
+          "src/physics/scalar_operators.cpp": "7feef400eae1f1de44e851d058090914cf552ad120c00762a875bf0f9836e5bf",
+          "src/physics/scalar_p2.cpp": "99982997b4f4143105f53f82ef24a6f03ae674378e99fff343f5e7a15bbc253f",
+          "tests/verify_scalar_assembly_compatibility.py": "014781549ce073e0b2f9a8b0a5ed0a372e526813e0a94668d18ad63d999f666c"
+        }
+      }
+    },
+    "baseline_merged_as": "3304fc5898063237de5c33d4d745bd0cb09ad26f",
+    "baseline_equivalence": "git diff --name-only 574ac739a787342b015dcd117d0542de90e5882a 3304fc5898063237de5c33d4d745bd0cb09ad26f -- src include cmake tests scripts/cloud/selection.json cases returned no differences",
+    "evidence_file": "/workspace/scratch/758429c874c8/fem-gen-03-compatibility/evidence.json",
+    "evidence_sha256": "5f994bb2c6ebe2aff79e8bd92eb87a85fd252d67a2ea49146550c1248aa436f0",
+    "commands": {
+      "executed": 31,
+      "passed": 31,
+      "failed": 0,
+      "historical_reused": 0
+    },
+    "tolerances": {
+      "P1_Q1_fields": 2e-09,
+      "P2_fields": 2e-08,
+      "histories": 2e-09,
+      "endpoint_boundary": 2e-09
+    },
+    "scenarios": [
+      {
+        "case": "tri-p1-regions-alpha-mpi1",
+        "ranks": 1,
+        "scheme": "generalized_alpha",
+        "material": "region tensors",
+        "status": "passed",
+        "snapshot_pairs": 10,
+        "snapshot_scalar_pairs": 500,
+        "snapshot_max_abs": 0.0,
+        "final_field_max_abs": 0.0,
+        "history_rows": 10,
+        "history_scalar_pairs": 120,
+        "history_max_abs": 0.0,
+        "bidirectional_restarts": 2,
+        "restart_max_abs": 0.0,
+        "endpoint_Dirichlet_max_abs": 2.6983748568909505e-11,
+        "checkpoint_dataset_pairs": 5,
+        "checkpoint_scalar_pairs": 62,
+        "checkpoint_max_abs": 0.0,
+        "checkpoint_schema_identical": true,
+        "integer_metadata_identical": true,
+        "input_checkpoint_unchanged": true,
+        "original_output_unchanged": true
+      },
+      {
+        "case": "quad-q1-tensor-alpha-mpi2",
+        "ranks": 2,
+        "scheme": "generalized_alpha",
+        "material": "uniform tensor",
+        "status": "passed",
+        "snapshot_pairs": 10,
+        "snapshot_scalar_pairs": 500,
+        "snapshot_max_abs": 0.0,
+        "final_field_max_abs": 0.0,
+        "history_rows": 10,
+        "history_scalar_pairs": 120,
+        "history_max_abs": 0.0,
+        "bidirectional_restarts": 2,
+        "restart_max_abs": 0.0,
+        "endpoint_Dirichlet_max_abs": 6.039257982592972e-11,
+        "checkpoint_dataset_pairs": 10,
+        "checkpoint_scalar_pairs": 84,
+        "checkpoint_max_abs": 0.0,
+        "checkpoint_schema_identical": true,
+        "integer_metadata_identical": true,
+        "input_checkpoint_unchanged": true,
+        "original_output_unchanged": true
+      },
+      {
+        "case": "tri-p2-regions-bdf2-mpi2",
+        "ranks": 2,
+        "scheme": "bdf2",
+        "material": "region tensors",
+        "status": "passed",
+        "snapshot_pairs": 10,
+        "snapshot_scalar_pairs": 810,
+        "snapshot_max_abs": 0.0,
+        "final_field_max_abs": 0.0,
+        "history_rows": 10,
+        "history_scalar_pairs": 100,
+        "history_max_abs": 0.0,
+        "bidirectional_restarts": 2,
+        "restart_max_abs": 0.0,
+        "endpoint_Dirichlet_max_abs": 1.2931877790833823e-12,
+        "checkpoint_dataset_pairs": 10,
+        "checkpoint_scalar_pairs": 204,
+        "checkpoint_max_abs": 0.0,
+        "checkpoint_schema_identical": true,
+        "integer_metadata_identical": true,
+        "input_checkpoint_unchanged": true,
+        "original_output_unchanged": true
+      }
+    ],
+    "limits": "Three four-step fixed-partition scalar problems; MPI1/2. No performance, repartition restart, spatial/time-order study, general constraint, or new material capability qualification.",
+    "totals": {
+      "snapshot_pairs": 30,
+      "snapshot_scalar_pairs": 1810,
+      "history_rows": 30,
+      "history_scalar_pairs": 340,
+      "bidirectional_restarts": 6,
+      "checkpoint_dataset_pairs": 25,
+      "checkpoint_scalar_pairs": 350
+    },
+    "maxima": {
+      "snapshot_max_abs": 0.0,
+      "final_field_max_abs": 0.0,
+      "history_max_abs": 0.0,
+      "restart_max_abs": 0.0,
+      "endpoint_Dirichlet_max_abs": 6.039257982592972e-11,
+      "checkpoint_max_abs": 0.0
+    }
+  },
+  "remote": {
+    "status": "implementation_ci_passed_final_documentation_head_pending",
+    "implementation_head": "2852a887437292fe0f7ff2ed11cbae0c2cab9b9b",
+    "numerics_run": 47735647385,
+    "website_initial_run": 47735647307,
+    "website_initial_status": "success",
+    "note": "Initial implementation PR has no website change; website required check succeeded without a build. Draft build will run on documentation head.",
+    "merge_preview": "617c1fdd941983b6611a630357f292ef2f65aafb",
+    "merge_preview_tree": "ae7cd89b0e3396ba438afbb739e66b45fd78008d",
+    "preview_equals_implementation_tree": true,
+    "selection": {
+      "job_id": 146354942345,
+      "status": "success",
+      "required_release_count": 89,
+      "selected_release_count": 89,
+      "reused": [],
+      "executed_python_count": 58,
+      "python_groups": [
+        30,
+        6,
+        6,
+        3,
+        13
+      ],
+      "python_files": [
+        "tests/test_ci_selection.py",
+        "tests/test_cloud_evidence.py",
+        "tests/test_lame_wall.py",
+        "tests/test_rigid_tube.py",
+        "tests/test_womersley.py"
+      ]
+    },
+    "numerics_run_conclusion": "success",
+    "executed_release_count": 89,
+    "executed_python_count": 58,
+    "numerical_reused_count": 0,
+    "numerical_skipped_count": 0,
+    "receipt_job_id": 146358408637,
+    "receipt_status": "success",
+    "test_sets_equal": [
+      "plan",
+      "summary",
+      "selected-inventory",
+      "JUnit",
+      "CTest dashboard",
+      "receipt"
+    ],
+    "tests": [
+      "adaptive_pc_mpi1",
+      "adaptive_pc_mpi2",
+      "adaptive_pc_mpi4",
+      "added_mass_pressure_mpi1",
+      "added_mass_pressure_mpi2",
+      "added_mass_pressure_mpi4",
+      "advanced_fsi_pc",
+      "distributed_mg_layout_mpi1",
+      "distributed_mg_layout_mpi2",
+      "distributed_mg_layout_mpi4",
+      "domains_verification",
+      "elastic_fsi_verification",
+      "element2d_oracles",
+      "field_amg_mpi1",
+      "field_amg_mpi2",
+      "field_amg_mpi4",
+      "fluid_verification",
+      "fsi_block_efficiency",
+      "fsi_branched_rcr",
+      "fsi_coo_verification",
+      "fsi_curved_inlet",
+      "fsi_diagnostics",
+      "fsi_diagnostics_mpi",
+      "fsi_flow",
+      "fsi_inlet",
+      "fsi_level_smoother_mpi1",
+      "fsi_level_smoother_mpi2",
+      "fsi_level_smoother_mpi4",
+      "fsi_metric_stabilization",
+      "fsi_moving_plane_rcr",
+      "fsi_periodic",
+      "fsi_pressure_convergence",
+      "fsi_pressure_operators",
+      "fsi_pressure_operators_mpi2",
+      "fsi_pressure_state",
+      "fsi_reservoir_pressure",
+      "fsi_sampled_inlet",
+      "fsi_tube",
+      "fsi_tube_rcr",
+      "fsi_tube_rcr_response",
+      "fsi_tube_wall_support",
+      "ghost_overlap_mpi1",
+      "ghost_overlap_mpi2",
+      "ghost_overlap_mpi4",
+      "interface_patch_mpi1",
+      "interface_patch_mpi2",
+      "interface_patch_mpi4",
+      "lame_wall",
+      "matrix_free_mpi1",
+      "matrix_free_mpi2",
+      "matrix_free_mpi4",
+      "monolithic_fsi_mg_mpi1",
+      "monolithic_fsi_mg_mpi2",
+      "monolithic_fsi_mg_mpi4",
+      "monolithic_fsi_physical",
+      "monolithic_fsi_solid_status_mpi2",
+      "monolithic_fsi_solid_status_mpi4",
+      "p2_space_oracles",
+      "parallel_hdf5",
+      "parallel_hdf5_mpi",
+      "pc_rcr_port_mpi1",
+      "pc_rcr_port_mpi2",
+      "pc_rcr_port_mpi4",
+      "poisson_parallel",
+      "poisson_verification",
+      "pressure_schur_mpi1",
+      "pressure_schur_mpi2",
+      "pressure_schur_mpi4",
+      "rcr_port_fsi",
+      "rigid_fsi_verification",
+      "rigid_tube_verification",
+      "runtime_mpi",
+      "scalar2d_failure",
+      "scalar2d_space",
+      "scalar2d_time",
+      "scalar_assembly",
+      "scalar_materials_failure",
+      "scalar_materials_restart",
+      "scalar_materials_space",
+      "scalar_operator_oracles",
+      "scalar_p2_failure",
+      "scalar_p2_restart",
+      "scalar_p2_time",
+      "scalar_p2_verification",
+      "scalar_space_oracles",
+      "scalar_space_oracles_mpi2",
+      "solid_verification",
+      "tri_p2_oracles",
+      "womersley_flow"
+    ],
+    "artifacts": [
+      {
+        "name": "plan",
+        "id": 16022854862,
+        "bytes": 1718,
+        "sha256": "541a988cef376b9a64be8907b23f61de6745ca11d1a5608871e90e20bb9d3537",
+        "verified_against_api": true
+      },
+      {
+        "name": "numerics",
+        "id": 16023836787,
+        "bytes": 3487135,
+        "sha256": "1d7a3d1984f3110757fba0196e4d68273763e4679483152802e2990045e51f75",
+        "verified_against_api": true
+      },
+      {
+        "name": "receipt",
+        "id": 16023414300,
+        "bytes": 1569,
+        "sha256": "efcc078c0d36abfd681eee1bd721426323b0106873d64a06a0bea68455de72d5",
+        "verified_against_api": true
+      }
+    ],
+    "new_gate": {
+      "status": "passed",
+      "checks": "assembly",
+      "cases": 12,
+      "commands": 15,
+      "evidence": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/scalar-assembly/evidence.json"
+    },
+    "source_ci": "https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47735647385"
+  },
+  "observations": [
+    "Code review found that an edge endpoint owner may differ from the exterior edge owner. Owned constraint support is prepared only after geometry checks succeed collectively, so missing exterior data is reported by its actual owner before endpoint lookup.",
+    "No numerical test failed. The first build was followed by an incremental rebuild after the preparation-stage ordering fix; numerical validation ran only against the final binary.",
+    "Git CLI push lacked credential access; GitHub connector created an identical tree. Local source was realigned to remote implementation commit without source changes."
+  ],
+  "limits": [
+    "No all-tests, Debug or PETSc 3.19.6 validation",
+    "No performance, memory or multi-node claims",
+    "No new material model, element topology, arbitrary constraints or repartition restart",
+    "Compatibility cases are numerical equivalence checks; regional cases are not full-field exact-solution oracles",
+    "P1/Q1 uses additional O(local cells) trial contribution storage"
+  ],
+  "local_equivalent_commit": "2b6b7701372710935d9a0f10851dd6cad27ace44",
+  "documentation": {
+    "modified_markdown_checked": 7,
+    "missing_repository_targets": 0,
+    "sparse_checkout_omitted_historical_link_occurrences": 197,
+    "method": "Check changed Markdown formatting and local link targets against both the worktree and the full Git index, including directory prefixes. Complete website build/isolation remains a remote required check."
+  }
+}
