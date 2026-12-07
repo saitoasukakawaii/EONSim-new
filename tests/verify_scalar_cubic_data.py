@@ -41,10 +41,10 @@ def function(data, x, y, time=0.):
 def transient_scalar(degree):
     return dict(degree=degree, mode='diffusion', diffusivity=copy.deepcopy(K),
                 capacity=affine(2., .25, .5), reaction=affine(.5, .75, .25),
-                dt=.035, steps=4, initial=polynomial(PROFILE),
+                dt=.035, steps=4, initial=polynomial(list(PROFILE)),
                 source=polynomial([1.2, .3, -.6, .25, .15, -.1, .7, -.5, .8, -.4], -.9),
                 boundaries=[
-                    dict(region='left', type='dirichlet', value=polynomial(PROFILE, -.7)),
+                    dict(region='left', type='dirichlet', value=polynomial(list(PROFILE), -.7)),
                     dict(region='bottom', type='neumann',
                          value=polynomial([-.5, .2, .1, .3, -.2, .15, -.4, .3, -.2, .5], -.4)),
                     dict(region='right', type='robin', coefficient=affine(2., .5, 1.25),

@@ -55,7 +55,8 @@ def run_restart(runner):
         for name, _ in data_entries(problem['cfg']['scalar2d']):
             for term in range(6, 10):
                 cfg = copy.deepcopy(problem['cfg']); entries = dict(data_entries(cfg['scalar2d']))
-                entries[name]['polynomial'][term] += .125
+                coefficients = list(entries[name]['polynomial']); coefficients[term] += .125
+                entries[name]['polynomial'] = coefficients
                 rejected_restart(runner, problem, f'changed-{name}-term-{term}', cfg, state)
         # The complete physical configuration is serialized even when the
         # new domain is selected by explicit cubic data alone.
