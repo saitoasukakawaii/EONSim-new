@@ -1,0 +1,143 @@
+{
+  "status": "passed",
+  "scope": "Evidence consistency audit only; no numerical reruns",
+  "run_id": 47819882194,
+  "workflow_url": "https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47819882194",
+  "base": "008b580de52b711be246fd3cde7d1e78743e5f8e",
+  "source_head": "15dea3e93bb9ab286ad62056c371a2c5521a52a3",
+  "checkout": "ea9c6c9b0d422a035d3b1928945d8faf80688bf7",
+  "source_tree": "5be33491884d656fbe3e5888e36bf2a821cf191c",
+  "exact_six_way_names": true,
+  "test_count": 109,
+  "passed": 109,
+  "failed": 0,
+  "skipped": 0,
+  "timeouts": 0,
+  "reused": 0,
+  "names_sha256": "7ae632b43474144a9a14bc3169b5e08037b90156ec5adb61818b042479327103",
+  "lock_sha256": "4b83ceb31a805aab979b5f14fd6cb22ccf777659767f27b44c08ed73ac186892",
+  "verified_locked_packages": 101,
+  "fingerprint": "ded53dd0f53d0073acdbbb69cf9655b57d5e0625c3f6a3609b1d8a5984f5925b",
+  "origins_all_this_run": true,
+  "gates": {
+    "scalar_time_series_oracles": {
+      "status": "passed",
+      "seconds": 0.00281919,
+      "output": "scalar_time_series_oracles=pass\n"
+    },
+    "scalar_time_series": {
+      "status": "passed",
+      "seconds": 2.92925,
+      "output": "{\"status\": \"passed\", \"checks\": \"time-series\", \"cases\": 10, \"commands\": 20, \"evidence\": \"{REPO}/build/cloud-3.23.7-release/scalar_time_series/evidence.json\"}\n",
+      "summary": {
+        "status": "passed",
+        "checks": "time-series",
+        "cases": 10,
+        "commands": 20,
+        "evidence": "{REPO}/build/cloud-3.23.7-release/scalar_time_series/evidence.json"
+      }
+    },
+    "scalar_time_series_restart": {
+      "status": "passed",
+      "seconds": 18.3854,
+      "output": "{\"status\": \"passed\", \"checks\": \"all\", \"cases\": 106, \"commands\": 122, \"evidence\": \"{REPO}/build/cloud-3.23.7-release/scalar_time_series_restart/evidence.json\"}\n",
+      "summary": {
+        "status": "passed",
+        "checks": "all",
+        "cases": 106,
+        "commands": 122,
+        "evidence": "{REPO}/build/cloud-3.23.7-release/scalar_time_series_restart/evidence.json"
+      }
+    }
+  },
+  "python_verification": {
+    "modules": [
+      "tests/test_ci_selection.py",
+      "tests/test_cloud_evidence.py",
+      "tests/test_lame_wall.py",
+      "tests/test_rigid_tube.py",
+      "tests/test_scalar_time_series_reference.py",
+      "tests/test_womersley.py"
+    ],
+    "per_module_counts": [
+      39,
+      6,
+      6,
+      3,
+      6,
+      13
+    ],
+    "total": 73,
+    "successful_modules": 6,
+    "raw_log_sha256": "d8bee1aac072380bc2158370bd87faab148be8a81059449e5979d935a7e2c7ea"
+  },
+  "metadata_checks": {
+    "workflow_success": true,
+    "preview_tree_and_parents": true
+  },
+  "api_snapshot_sha256": {
+    "workflow.json": "1944fa085130431f532e35c9d70ad8cddb34ea0a8c9e49e1b58536fe3cfd269a",
+    "checkout.json": "384342e61d7a5de919297e04008585bdb11c9963f6223261d66b3833d005a083",
+    "artifacts.json": "ab86d62c8df6f63e032c11eb2ff2f85997b1fdb810f5285ceb8c5f7efd42746c"
+  },
+  "zip_artifacts": {
+    "numerics": {
+      "id": 16061930104,
+      "name": "numerics-3.23.7-release-ea9c6c9b0d422a035d3b1928945d8faf80688bf7",
+      "bytes": 4209612,
+      "sha256": "2eab9bf6516fdb7e66bb1728f1723cbf0ce6372d0d1465c9ff07835bbd0ba6f5",
+      "api_metadata_verified": true
+    },
+    "receipt": {
+      "id": 16061670336,
+      "name": "incremental-receipt",
+      "bytes": 1758,
+      "sha256": "84dc16c600ffb2bb57edcc2028e7d4e0f83d4b9b0295a963016f87ced3f13789",
+      "api_metadata_verified": true
+    },
+    "plan": {
+      "id": 16059672125,
+      "name": "incremental-plan",
+      "bytes": 1985,
+      "sha256": "990cd59f7125aff749babea48e052d80e10087ec4b7240fefada6ff1911eca92",
+      "api_metadata_verified": true
+    }
+  },
+  "raw_members": {
+    "plan.json": {
+      "member": "plan.json",
+      "bytes": 25055,
+      "sha256": "09dcfed583be8262f69f5bfa83e7b517b48381ece478cabd197dd5882bfbad28"
+    },
+    "receipt.json": {
+      "member": "receipt.json",
+      "bytes": 23520,
+      "sha256": "4d7edd0caaa700a8756e14c82405acf3cda00ffbfd50a5c973fa24aa8f94f3c2"
+    },
+    "/evidence/summary.json": {
+      "member": "cloud-3.23.7-release/evidence/summary.json",
+      "bytes": 69801,
+      "sha256": "b9b0d86c1230ba5c5eb039c849353888af2dfb4d45be35af9daf0f5c13010ff8"
+    },
+    "/evidence/selected-inventory.json": {
+      "member": "cloud-3.23.7-release/evidence/selected-inventory.json",
+      "bytes": 109569,
+      "sha256": "f73e5d9951a7165e69a76c89b2e15534bcfe73b61fb69409e84e886ddde9265d"
+    },
+    "/evidence/junit.xml": {
+      "member": "cloud-3.23.7-release/evidence/junit.xml",
+      "bytes": 72711,
+      "sha256": "22ff996ceeab7307f33b264658c4507781cca9f0508ba7c6842ab09620369caa"
+    },
+    "/Test.xml": {
+      "member": "cloud-3.23.7-release/Testing/20261207-1228/Test.xml",
+      "bytes": 228693,
+      "sha256": "72898ecfe67ed2505d6fd69fac7124bddea0e3321a4ef83ed412773281b5cabe"
+    }
+  },
+  "redaction": {
+    "policy": "Replace absolute host paths; omit hostnames and unrelated environment inventories. Preserve result values, counters, exit codes and origin SHA.",
+    "raw_artifacts_published": false,
+    "dashboard": "Only per-test name, status and measurements projected from raw Test.xml; host metadata omitted."
+  }
+}

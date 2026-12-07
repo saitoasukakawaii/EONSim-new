@@ -1,0 +1,255 @@
+{
+  "schema": 1,
+  "purpose": "Public structured evidence with private roots redacted; full local execution logs omitted.",
+  "originals": "Original execution files are retained locally; they were not uploaded by this archive.",
+  "integrity": "For retained structured evidence, numerical values, command return codes, failure/pass results, source identities and binary hashes are preserved. Full local stdout is not part of this public archive.",
+  "placeholders": {
+    "<REPO>": "GEN12 checkout root",
+    "<GEN11_REPO>": "preserved GEN11 checkout used for the actual compatibility comparison",
+    "<LOCKED_PREFIX>": "installation of the public PETSc 3.23.7 dependency lock",
+    "<DEPS>": "local dependency installation parent",
+    "<GEN11_WORKSPACE>": "earlier local scratch root",
+    "<WORKSPACE>": "current local scratch root"
+  },
+  "files": [
+    {
+      "path": "README.md",
+      "original_sha256": "840a178a6d72f6d2041c558155eec503c33ee161099e2d04d7e416ad6c046508",
+      "published_sha256": "e5b541d8168d82b57e2a3353491eccd125a5f168baab2df746d44ea82ea6bbc2",
+      "changes": [],
+      "publication": "structured evidence or reproduction/documentation material"
+    },
+    {
+      "path": "baseline-audit.json",
+      "original_sha256": "340ec10194d0f6fac5ec7e4234036c5e56d4ffd8761f436e5b2595102c494509",
+      "published_sha256": "f77aee85ff2852c2d3540dbf71b7a95c0f14047f59b17ff86f0397e9f022d149",
+      "changes": [
+        {
+          "action": "replace_private_root",
+          "placeholder": "<GEN11_REPO>",
+          "occurrences": 4
+        }
+      ],
+      "publication": "structured evidence or reproduction/documentation material"
+    },
+    {
+      "path": "build.log",
+      "publication": "not published; full local output retained only locally"
+    },
+    {
+      "path": "compatibility-command-logs.json",
+      "publication": "not published; full local output retained only locally"
+    },
+    {
+      "path": "compatibility-summary.json",
+      "original_sha256": "9a76c4d264ceedba32458c909f4baa1d1aa292faf98e61e94750a1e592d5f504",
+      "published_sha256": "9a76c4d264ceedba32458c909f4baa1d1aa292faf98e61e94750a1e592d5f504",
+      "changes": [],
+      "publication": "structured evidence or reproduction/documentation material"
+    },
+    {
+      "path": "compatibility.json",
+      "original_sha256": "c1237a37ed10865f5921c5d3f5534f1936db178abc3490b92063ecb0b3095018",
+      "published_sha256": "f15c49e22c851632d04f819f2ce57741396178b638f2f01613909b0ffa2407d4",
+      "changes": [
+        {
+          "action": "replace_private_root",
+          "placeholder": "<REPO>",
+          "occurrences": 82
+        },
+        {
+          "action": "replace_private_root",
+          "placeholder": "<GEN11_REPO>",
+          "occurrences": 7
+        },
+        {
+          "action": "replace_private_root",
+          "placeholder": "<LOCKED_PREFIX>",
+          "occurrences": 20
+        }
+      ],
+      "publication": "structured evidence or reproduction/documentation material"
+    },
+    {
+      "path": "compatibility.log",
+      "publication": "not published; full local output retained only locally"
+    },
+    {
+      "path": "configure.log",
+      "publication": "not published; full local output retained only locally"
+    },
+    {
+      "path": "environment.json",
+      "original_sha256": "99b035ef47e9d85dbaca6ced287144ea7774e1e6cb665f95464d1c3758211c37",
+      "published_sha256": "64784a762b4e84462a7900237b626e6baee8ac9184c3b18b34a14943bd22a657",
+      "changes": [
+        {
+          "action": "replace_private_root",
+          "placeholder": "<LOCKED_PREFIX>",
+          "occurrences": 1
+        },
+        {
+          "action": "remove_nonessential_environment_field",
+          "field": "host"
+        },
+        {
+          "action": "remove_nonessential_environment_field",
+          "field": "dependency_prefix"
+        },
+        {
+          "action": "remove_nonessential_environment_field",
+          "field": "packages"
+        }
+      ],
+      "publication": "structured evidence or reproduction/documentation material"
+    },
+    {
+      "path": "example-prepare.log",
+      "publication": "not published; full local output retained only locally"
+    },
+    {
+      "path": "example-solve.log",
+      "publication": "not published; full local output retained only locally"
+    },
+    {
+      "path": "example.json",
+      "original_sha256": "b27477fea5e7146a9c29dcd8d4730e2fcf5b55940b97e8c25f4d8efd5065444a",
+      "published_sha256": "500b3a813c27c272526df751d7b4762bf8b7e1bc528902a3307d0320ca247069",
+      "changes": [
+        {
+          "action": "replace_private_root",
+          "placeholder": "<REPO>",
+          "occurrences": 4
+        },
+        {
+          "action": "replace_private_root",
+          "placeholder": "<LOCKED_PREFIX>",
+          "occurrences": 1
+        }
+      ],
+      "publication": "structured evidence or reproduction/documentation material"
+    },
+    {
+      "path": "input-manifest.json",
+      "original_sha256": "c8bf2898a832afd835054dc97cee66dc1dff87027a73c096fb1014d7a2ce56e4",
+      "published_sha256": "c8bf2898a832afd835054dc97cee66dc1dff87027a73c096fb1014d7a2ce56e4",
+      "changes": [],
+      "publication": "structured evidence or reproduction/documentation material"
+    },
+    {
+      "path": "numeric-command-logs.json",
+      "publication": "not published; full local output retained only locally"
+    },
+    {
+      "path": "numeric.json",
+      "original_sha256": "0d217e4c3164192b9ad98e5c8815ea51afa9556366d306f512d8824516c39864",
+      "published_sha256": "4a2fe88d587be6da96441ee99410482b1eb6fcee172feaea4b32b74f2204b337",
+      "changes": [
+        {
+          "action": "replace_private_root",
+          "placeholder": "<REPO>",
+          "occurrences": 61
+        },
+        {
+          "action": "replace_private_root",
+          "placeholder": "<LOCKED_PREFIX>",
+          "occurrences": 10
+        }
+      ],
+      "publication": "structured evidence or reproduction/documentation material"
+    },
+    {
+      "path": "numeric.log",
+      "publication": "not published; full local output retained only locally"
+    },
+    {
+      "path": "oracle-build.log",
+      "publication": "not published; full local output retained only locally"
+    },
+    {
+      "path": "oracle-corrected.log",
+      "publication": "not published; full local output retained only locally"
+    },
+    {
+      "path": "original-environment.sh",
+      "original_sha256": "472def6eb6cb4b83c214dd03146a72cc28f714b4b1c0668fe46bb4e400176f91",
+      "published_sha256": "65d2380de561448338bd060ea4d335a0fa25d66cabdb7a310e2d734651e58164",
+      "changes": [
+        {
+          "action": "replace_private_root",
+          "placeholder": "<DEPS>",
+          "occurrences": 1
+        },
+        {
+          "action": "parameterize_dependency_root_for_reproduction"
+        }
+      ],
+      "publication": "structured evidence or reproduction/documentation material"
+    },
+    {
+      "path": "restart-command-logs.json",
+      "publication": "not published; full local output retained only locally"
+    },
+    {
+      "path": "restart.json",
+      "original_sha256": "82262b383812e0d19fbcfe186530efddb3bd42bfed5a7a71f011785783103e98",
+      "published_sha256": "879749f0716bd8ffa97ed542176517be12a2cca84ede22afd8c9a6265fe116c9",
+      "changes": [
+        {
+          "action": "replace_private_root",
+          "placeholder": "<REPO>",
+          "occurrences": 543
+        },
+        {
+          "action": "replace_private_root",
+          "placeholder": "<LOCKED_PREFIX>",
+          "occurrences": 116
+        }
+      ],
+      "publication": "structured evidence or reproduction/documentation material"
+    },
+    {
+      "path": "restart.log",
+      "publication": "not published; full local output retained only locally"
+    },
+    {
+      "path": "runtime-and-oracle-first.log",
+      "publication": "not published; full local output retained only locally"
+    },
+    {
+      "path": "selection-final.log",
+      "publication": "not published; full local output retained only locally"
+    },
+    {
+      "path": "selection-first.log",
+      "publication": "not published; full local output retained only locally"
+    },
+    {
+      "path": "validation.json",
+      "original_sha256": "ee6f3ac6c5cf144f31fb0ea10ac605639fee0d483a27e8b876a6a7685cb8cb73",
+      "published_sha256": "b6d824d5d011afaa41b9466022b518aa3dc6f6384c9855282879be050322d5ba",
+      "changes": [
+        {
+          "action": "replace_private_root",
+          "placeholder": "<GEN11_REPO>",
+          "occurrences": 1
+        }
+      ],
+      "publication": "structured evidence or reproduction/documentation material"
+    },
+    {
+      "path": "verify-example.py",
+      "original_sha256": "6dfdf8db4d0d1c956f45576080546d9d333fcd38b4d03425dfced34bd9f50ce7",
+      "published_sha256": "6a93966af928165973fb851be7c01e8f8439f5c2f94ec7919906ff87c2077c8b",
+      "changes": [
+        {
+          "action": "replace_private_root",
+          "placeholder": "<LOCKED_PREFIX>",
+          "occurrences": 1
+        }
+      ],
+      "publication": "structured evidence or reproduction/documentation material"
+    }
+  ],
+  "ci_publication": "Only ci-source/audit-summary.json is republished; detailed artifacts are not added to the repository."
+}

@@ -4,7 +4,8 @@
 FEM-GEN-05 增加可选的静态非负反应项，FEM-GEN-06 接入静态仿射容量，
 FEM-GEN-07 将反应系数扩展为静态仿射函数，FEM-GEN-08 将扩散张量扩展为
 静态物理 XY 仿射函数，FEM-GEN-09 为 Robin 系数增加同类空间定律，FEM-GEN-10
-将显式源项、初值与边界值扩展到三次多项式；验收状态见对应小节。
+将显式源项、初值与边界值扩展到三次多项式，FEM-GEN-11 增加独立区域源项，
+FEM-GEN-12 增加连续分段线性时序载荷；验收状态见对应小节。
 它不是二维流体、曲面 PDE、非匹配接口或三维混合体网格支持。本二维标量路径的阶段验收最多 4 MPI rank；P2 支持限于下述直边三角形，不代表三维高阶或多节点资格认证。
 
 ## 共用空间与局部算子（FEM-GEN-01）
@@ -947,7 +948,8 @@ Q2 场或三次几何。P1/Q1 和相容混合网格同样可接收三次数据�
 处理保持。有限系数在坐标或指数求值时溢出，仍由既有本地数据阶段共同报错，
 不发布失败试算的已接受状态。
 
-只要 source、initial 或任一配置边界值存在非零三次项，启用最高优先级域
+未启用下述区域源项或时序输入域时，只要 source、initial 或任一配置边界值
+存在非零三次项，启用
 `scalar2d-cubic-data-v1-` / `scalar-p2-cubic-data-v1-`。该域记录：
 
 - 所有输入函数的十个系数及 rate，包括不进入稳态方程的初值；
@@ -956,7 +958,7 @@ Q2 场或三次几何。P1/Q1 和相容混合网格同样可接收三次数据�
 - 原时间参数、事件、步长序列、网格身份及 P2 的精确整数空间身份。
 
 新域没有以节点或边积分点的样本替代配置身份。即使两种函数在当前边上的
-取值相同，完整系数改变仍须拒绝重启。所有输入的三次项全零时，八类旧域
+取值相同，完整系数改变仍须拒绝重启。未启用后述扩展且所有三次项全零时，八类旧域
 继续按原条件及原参数次序选择；十项零高阶写法不会仅因输入长度改变旧身份。
 checkpoint dataset、同 rank/同分区限制和 BDF2/alpha 的历史语义保持。
 
@@ -995,6 +997,182 @@ BE、变步 BDF2 和 generalized-alpha；480 个瞬态场/率值最大差
 详细命令、原夹具失败与修正证据统一见
 [FEM-GEN-10 验证记录](../research/data/fem-gen-10/validation.json)。
 性能、多节点、新空间与新的收敛阶未在本增量验收。
+
+## 独立区域源项（FEM-GEN-11）
+
+`scalar2d.source_regions` 为现有 P1/Q1/共形混合/P2 空间提供独立体源覆盖。
+键是 dimension=2 的唯一 physical name 或正整数 tag；值与 `source` 使用相同的
+标量、六项/十项 polynomial 和时间函数格式。未列出的单元采用全局 `source`，
+省略全局 source 时其默认值为 0。
+源项映射与 `regions`、`capacity_regions`、`reaction_regions` 独立，不要求覆盖
+相同区域，也不将源项再次乘 K、c 或 r。例如：
+
+```yaml
+scalar2d:
+  source: 2
+  source_regions:
+    right_material: 6
+```
+
+此片段可替换完整案例中的对应字段；区域必须存在于实际网格。
+[regional_source.yaml](../../cases/scalar2d/regional_source.yaml) 是完整的分层混合网格
+稳态例，左/右 K 为 1/2、f 为 2/6，左右零 Dirichlet、上下零 Neumann。
+其连续分段二次解与混合 P1/Q1 的离散近似不同，不能把该例称为二次精确 patch。
+
+未知/歧义名称、名称与数字别名重复、非法函数以及全局不存在的配置 tag 均拒绝；
+单 rank 没有该区域的单元是合法情况。材料和源项标签按排序并集做全局存在性检查，
+本地解析错误先同步。manufactured 模式禁止 `source_regions` 键，包括空映射，
+避免同时指定内置制造源和用户源。显式模式中省略或空映射沿用全局源路径。
+源项在单元的共同 stage 时刻评价，P1/Q1 的 `stage_source_integral` 使用同一选择；
+本阶段没有给 P2 添加 P1/Q1 的通量诊断。
+源可以在与网格对齐的区域界面两侧跳变；这仍是单元体源，不创建界面、点或
+节点载荷，也不提供区域 initial。
+
+没有时序表时，任何非空源映射使用 `scalar2d-source-regions-v1-` /
+`scalar-p2-source-regions-v1-`，优先于三次输入域。它记录全部源函数、区域数量和
+排序规范 tag、完整初值/边界/K/c/r，包括未使用的默认值和本 rank 没有的区域。
+空映射保持旧身份，非空但数值等于默认源的映射仍有自己的身份。
+[PR #106](https://github.com/saitoasukakawaii/EONSim-new/pull/106) 已合入
+[`008b580d`](https://github.com/saitoasukakawaii/EONSim-new/commit/008b580de52b711be246fd3cde7d1e78743e5f8e)；
+以上是该提交已有输入契约，时序表属于下面 GEN12 的增量。
+
+## 连续分段线性时序载荷（FEM-GEN-12）
+
+`source`、每个 `source_regions` 值以及 Dirichlet/Neumann/Robin 的 `value` 可以
+将原 `exp(rate*t)` 替换为 `time_series`。函数仍可分离为 `P(x,y)*T(t)`，
+P 保留原六项/十项 polynomial，T 由至少两个 `[time, factor]` 样本定义。
+time 与 dt 使用相同时间单位；factor 是乘在整个 P 上的时间因子，可取正、零、负。
+首个时间必须为 0，后续时间严格递增，全部时间和值必须有限。区间内线性插值，
+精确采样时刻直接取该值，最后样本之后保持末值，不外推斜率。
+
+`polynomial` 仍必填，不能只写裸时序表。`time_series` 与 `rate` 键互斥，
+即使显式 `rate: 0` 也拒绝；未知/重复键、空表、单点表、错误行长度和 NaN/Inf
+均拒绝。没有表时直接保留原指数求值和空间乘加次序。
+
+### 完整算例与不同输入的时间层
+
+下面是随仓库提供的 [time_series.yaml](../../cases/scalar2d/time_series.yaml)。
+将其与 [layered_capacity.msh](../../cases/scalar2d/layered_capacity.msh) 置于同一运行目录：
+
+```yaml
+mesh: layered_capacity.msh
+output: time_series.vtu
+scalar2d:
+  mode: diffusion
+  degree: 1
+  diffusivity: 1
+  capacity: 1
+  dt: 0.04
+  steps: 8
+  initial: 2
+  source:
+    polynomial: [1, 0, 0, 0, 0, 0]
+    time_series: [[0, 0], [0.07, 2], [0.19, -1], [0.23, 0.5]]
+  boundaries:
+    - {region: left, type: neumann, value: 0}
+    - {region: right, type: neumann, value: 0}
+    - {region: bottom, type: neumann, value: 0}
+    - {region: top, type: neumann, value: 0}
+time:
+  scheme: bdf2
+solver:
+  relative_tolerance: 1.0e-11
+  absolute_tolerance: 1.0e-12
+```
+
+终时为 `dt*steps=0.32`，自动插入的事件可使接受步数超过 steps。
+这条均匀绝热问题满足连续关系 `u(t)=2+integral_0^t T(s) ds`，故连续终值
+为 2.165；有限步长的 BDF2/BE 轨迹含时间离散误差，不应直接要求该终值精确成立。
+从仓库根目录运行：
+
+```sh
+mkdir -p build/scalar-time-series
+cp cases/scalar2d/time_series.yaml cases/scalar2d/layered_capacity.msh build/scalar-time-series/
+build/gen12-release/eonsim -case build/scalar-time-series/time_series.yaml -prepare build/scalar-time-series/part -parts 2
+mpiexec -n 2 build/gen12-release/eonsim -case build/scalar-time-series/time_series.yaml -partition build/scalar-time-series/part
+```
+
+按实际 Release 目录替换 binary。该 mixed 示例已在 MPI2 上实际运行，包含
+16 Tri3、8 Quad4 和 25 点，共接受 9 步。225 个输出场值与独立离散递推的最大
+差为 `3.0824232055692846e-11`；末步日志积分为 `2.1941111111111136`，独立
+离散参照为 `2.1941111111111105`。它与连续值 2.165 的差是时间离散误差；
+逐步独立 FE 重积分的储量平衡误差最大为 `2.1760371282653068e-14`。
+
+| 输入位置 | 求值时间 | 事件来源 |
+|---|---|---|
+| source、source_regions | BE/BDF2 的端点，或 generalized-alpha 的共同 stage | 表中位于运行区间内部的所有 knots |
+| Neumann/Robin value | 与体源相同的 stage | 同上；Robin value 已是完整自然载荷，不再乘 coefficient |
+| Dirichlet value | 端点评价，再作原 alpha lifting | 同上 |
+| initial | 只在 t=0 评价首个值 | 未来 knots 不加入事件 |
+| 稳态 source/边界 | t=0 | 不自动加入事件 |
+
+`initial` 接受相同函数格式以保持输入与身份一致，但其未来表内容不驱动演化。
+Robin 的 coefficient 与 K/c/r 仍是既有静态定律；时变 value 不代表时变 Robin 系数。
+
+### 事件、失败与完整检查点身份
+
+配置读取时，把所有配置的 source、source_regions 和边界表中满足
+`0<t<dt*steps` 的 knots 加入显式 `time_control.events`，排序并精确去重。
+未被实际单元使用的默认 source 也参与。表的最后 knot 若小于终时，同样是
+进入常值尾段的事件；终时之后的样本合法，只是不加入本次时钟。
+现有 TimeStepper 使步长命中事件，接受到事件后将 BDF2/alpha 历史置为未就绪，
+下一步以 BE 启动。显式重复声明同一自动事件不改变有效时钟或身份。
+
+表评价无可变游标和历史。拒绝后沿既有重试机制以新的 stage/endpoint 时间重新
+评价；输入求值溢出仍是同步报告的输入错误，不转换为可重试线性失败。
+只有成功接受的步才提交字段、历史及检查点，数据集和同 rank/同分区要求不变。
+
+任一输入函数有表时，最高优先级域是 `scalar2d-time-series-v1-` /
+`scalar-p2-time-series-v1-`。每个函数记录十个空间系数、rate 和表长度，
+无表函数的长度为 0，有表函数记录全部时间/因子对；随后记录区域源数量
+（包括 0）、排序 tag、完整边界及默认/分区域 K/c/r。initial 的未来内容、
+未使用默认源和终时之后的 knots 均参与身份，不能用实际采样值替代完整配置。
+时间参数、有效事件、步长序列和网格/P2 整数身份沿用原编码。
+没有表时原 GEN11 及更早域不追加这些参数。
+
+表以 `shared_ptr<const ScalarTimeSeries>` 保存；配置、已解析区域图与 per-cell
+函数副本共享不可变样本，不为每个单元复制整张表。内点查找为每次 O(log m)，
+m 为该表的样本数；没有时序因子预计算或性能测量结论。
+
+边界：表连续，不能用重复时刻表达跳跃；不提供周期、任意表达式、时变材料或
+空间与时间不可分离的一般数据。TimeStepper 采用 `32*epsilon*final_time` 的
+事件容差，任意接近的不同 knots 不保证分别命中。增大 steps 后，若未来 knot
+进入有效事件集合，签名随之变化并拒绝原 checkpoint；本增量不保证任意延长
+终时的恢复兼容，也不新增时间收敛阶或多节点资格。
+
+### 实现与实际验证
+
+生产实现固定于
+[`e369ad53`](https://github.com/saitoasukakawaii/EONSim-new/commit/e369ad53b25b17967d00f0a3b9ca6999e37da7ea)。
+锁定 PETSc 3.23.7 Release 的独立数值 gate 首次通过 **10 场景/20 条应用命令**：
+P1/Q1/混合/P2、MPI1/2、BE/变步 BDF2/alpha、区域表与指数函数混用、稳态 t=0、
+绝热储量和尾值保持均纳入。独立 GL5 与端点时间方程的 1,680 个瞬态场/率值
+最大差为 `4.266740738501085e-9`，发生在原门槛 `2e-8` 的 P2 场景；362 个诊断值
+最大差为 `1.6358026044827056e-12`。参考端还故意改变 stage/endpoint 或省略
+事件历史重启，确认夹具对这些错误敏感。
+
+恢复 gate 首次完整通过 **106 条结果/122 条应用命令**。Q1/alpha 与 P2/BDF2
+各验证原写法及规范等价写法的恢复，加上两次 initial-only 恢复，共 6 次恢复的
+字段和历史全零差。另有 100 次非法输入、身份变化及有限系数乘积溢出的预期
+拒绝；其中两次单 rank 溢出还单独记录区域分布与 collective 错误核验。
+initial-only 表不生成未来事件，未使用默认源的 knot 生成事件，均有实际轨迹对照。
+
+与 GEN11 binary 的两代表族跨版本 gate 首次通过 22 条命令（14 次 EONSim、
+8 次 h5dump）。四次双向恢复比较 430 个快照值、172 个末场值、220 个历史值，
+以及 20 对 checkpoint dataset 的 132 个值，均零差；这验证无表旧路径，
+不将两代表族扩大为全部旧域的跨版本覆盖。
+
+复现入口（从已恢复的依赖环境、仓库根目录运行，按实际位置替换 binary）：
+
+```sh
+python tests/verify_scalar_time_series.py --executable build/gen12-release/eonsim --mpiexec mpiexec --work build/gen12-validation/time-series
+python tests/verify_scalar_time_series_restart.py --executable build/gen12-release/eonsim --mpiexec mpiexec --work build/gen12-validation/time-series-restart
+```
+
+实际命令、构建/二进制身份、恢复/拒绝/跨版本及示例结果、原失败记录和远端 CI
+均分别归档于 [GEN12 验证记录](../research/data/fem-gen-12/validation.json)。
+上述数值属于本地已执行来源；未把后续远端检查或未完成项目提前记为通过。
+算法推导及证据分级见[未发布草稿](../../website/drafts/tabulated-loads-and-time-events.md)。
 
 ## 运行一个混合网格算例
 
@@ -1048,6 +1226,8 @@ value:
 当前没有任意表达式解释器。区域系数可用 `regions: {domain: 1, '20': 2}` 指定；
 键为二维 physical name 或正整数 tag，未列出的区域采用 diffusivity。capacity 是容量默认值，
 可按上文用 `capacity_regions` 覆盖；两个映射独立。
+独立源项使用 `source_regions`；连续分段线性时间因子使用上述 `time_series`，
+与单个函数的 rate 互斥。
 
 ## 边界与零空间
 

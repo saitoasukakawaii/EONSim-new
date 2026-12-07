@@ -1,0 +1,74 @@
+[
+  {
+    "path": "cases/scalar2d/time_series.yaml",
+    "sha256": "0b6236ab0d83388c751c87e5a353eb53009450c9b1ff224396d4be594b094bab",
+    "bytes": 1049,
+    "source_commit": "15dea3e93bb9ab286ad62056c371a2c5521a52a3"
+  },
+  {
+    "path": "cmake/EONSimTests.cmake",
+    "sha256": "6c3c42f664d43f3e21ad4a56b835cfeb54e56450760dd1b0aaef020b5738a2c9",
+    "bytes": 41911,
+    "source_commit": "15dea3e93bb9ab286ad62056c371a2c5521a52a3"
+  },
+  {
+    "path": "include/eonsim/config.hpp",
+    "sha256": "916df977c586c6bf1e1ec24bf3e9ec02b196f61f8ba0577c9e6ac0c79aabff6b",
+    "bytes": 13351,
+    "source_commit": "15dea3e93bb9ab286ad62056c371a2c5521a52a3"
+  },
+  {
+    "path": "scripts/cloud/selection.json",
+    "sha256": "1bc390b2c7432229cd5ff390554aa891aa55e8373a9a9e59b9ac2beed2037ec3",
+    "bytes": 78218,
+    "source_commit": "15dea3e93bb9ab286ad62056c371a2c5521a52a3"
+  },
+  {
+    "path": "src/core/config.cpp",
+    "sha256": "1af457d3bbe9fcef5d5121b82db5052da6128da06e184e1c5707bfe168c79c0b",
+    "bytes": 57161,
+    "source_commit": "15dea3e93bb9ab286ad62056c371a2c5521a52a3"
+  },
+  {
+    "path": "src/physics/scalar2d.cpp",
+    "sha256": "6d801c73ea2f3a7fdfb5c72efa3272be06b39a3c81fd44d1c85d7732e7dc3d23",
+    "bytes": 20810,
+    "source_commit": "15dea3e93bb9ab286ad62056c371a2c5521a52a3"
+  },
+  {
+    "path": "src/physics/scalar_p2.cpp",
+    "sha256": "0ccba6eaaff503fee965c1595dc5a0f87711ec4f5baf955a98af7fbfffa4e271",
+    "bytes": 21892,
+    "source_commit": "15dea3e93bb9ab286ad62056c371a2c5521a52a3"
+  },
+  {
+    "path": "tests/test_ci_selection.py",
+    "sha256": "d8bd85b37a7096ea8848c02aab0fcca0b9ed60b968c8267c2b058bb6383f26cd",
+    "bytes": 36278,
+    "source_commit": "15dea3e93bb9ab286ad62056c371a2c5521a52a3"
+  },
+  {
+    "path": "tests/test_scalar_time_series_reference.py",
+    "sha256": "18dba5efdfa1e374927e94db15ca3ae238729af30657679b4db82625c403f457",
+    "bytes": 5853,
+    "source_commit": "15dea3e93bb9ab286ad62056c371a2c5521a52a3"
+  },
+  {
+    "path": "tests/verify_scalar_time_series.cpp",
+    "sha256": "038f480ae22ccb3a937d69009736ae703e695fbec641afe6c219e46a6530eb65",
+    "bytes": 2207,
+    "source_commit": "15dea3e93bb9ab286ad62056c371a2c5521a52a3"
+  },
+  {
+    "path": "tests/verify_scalar_time_series.py",
+    "sha256": "fc2aa14bc494f7974f0d883d109c1151f0518475ac7988ce0db6174b4322235b",
+    "bytes": 22098,
+    "source_commit": "15dea3e93bb9ab286ad62056c371a2c5521a52a3"
+  },
+  {
+    "path": "tests/verify_scalar_time_series_restart.py",
+    "sha256": "e9e53ddbbf986779038269292bc4e243ff6757e758d1fe6a110926f46f688d6d",
+    "bytes": 24093,
+    "source_commit": "15dea3e93bb9ab286ad62056c371a2c5521a52a3"
+  }
+]

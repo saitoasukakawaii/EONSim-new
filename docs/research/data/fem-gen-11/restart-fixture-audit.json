@@ -1,0 +1,34 @@
+{
+  "schema": "eonsim-fem-gen-11-readonly-restart-fixture-audit-v1",
+  "status": "passed",
+  "evidence_kind": "already-executed inline Python fixture-construction audit",
+  "recorded_from": "The actual functions.exec/exec_command invocation and output in this task; the audit was not rerun for archival.",
+  "working_directory": "<REPO>",
+  "command": "PYTHONPATH=tests python3 - <<'PY'\nfrom unittest.mock import patch\nimport verify_scalar_source_regions_restart as gate\n\nclass Recorder:\n    def record(self,*args,**kwargs):\n        pass\n\ndef fake_problem(runner,label,space,scalar,*args,**kwargs):\n    return dict(label=label,degree=space[2],cfg=dict(scalar2d=scalar))\n\nchanges=[]\ndef capture(runner,problem,label,cfg,state):\n    changes.append((label,problem['cfg'],cfg))\n\ndef leaf_diff(a,b,path=()):\n    if isinstance(a,dict) and isinstance(b,dict):\n        return [path+(key,) for key in a.keys()^b.keys()]+[p for key in a.keys()&b.keys() for p in leaf_diff(a[key],b[key],path+(key,))]\n    if isinstance(a,list) and isinstance(b,list) and len(a)==len(b):\n        return [p for i,(x,y) in enumerate(zip(a,b)) for p in leaf_diff(x,y,path+(i,))]\n    return [] if a==b else [path]\n\nwith patch.object(gate,'make_problem',side_effect=fake_problem), patch.object(gate,'run_trajectory',return_value=dict(checks={})), patch.object(gate,'rejected_restart',side_effect=capture):\n    problems=gate.run_restart(Recorder())\n\nsingle=[(label,leaf_diff(a,b)) for label,a,b in changes if label.startswith('changed-') and label!='changed-boundary-type']\nassert len(single)==48 and all(len(paths)==1 for _,paths in single)\nfor problem,_ in problems:\n    seen={}; aliases=[]\n    def walk(value,path=()):\n        if not isinstance(value,(dict,list)):return\n        if id(value) in seen:aliases.append((seen[id(value)],path))\n        seen[id(value)]=path\n        for key,child in (value.items() if isinstance(value,dict) else enumerate(value)):walk(child,path+(key,))\n    walk(problem['cfg']);assert not aliases,aliases\nprint('Read-only fixture audit: 2 independent fixture graphs; 48 one-leaf signature mutations; 4 deliberate map removals; 2 deliberate boundary-type transitions. No mutable aliases; no executable or MPI invocation.')\nPY",
+  "inline_script_copy": "restart-fixture-audit.py",
+  "script_copy_was_executed_by_path": false,
+  "source_module": "tests/verify_scalar_source_regions_restart.py",
+  "mocked_functions": [
+    "make_problem",
+    "run_trajectory",
+    "rejected_restart"
+  ],
+  "result": {
+    "exit_code": 0,
+    "independent_fixture_graphs": 2,
+    "mutable_aliases_found": 0,
+    "one_leaf_parameter_mutations": 48,
+    "deliberate_source_map_removals": 4,
+    "deliberate_boundary_type_transitions": 2,
+    "solver_invocations": 0,
+    "mpi_invocations": 0,
+    "production_or_test_source_modified": false
+  },
+  "counting": {
+    "included_in_four_reference_unittests": false,
+    "included_in_numerical_application_command_count": false,
+    "included_in_restart_gate_application_command_count": false
+  },
+  "scope": "The actual Python assertions check 48 one-leaf changes and no dictionary/list aliases in both constructed fixtures. Counts of four map removals and two boundary-type transitions are the reviewed gate structure, as stated by the original stdout; this audit does not run their rejection commands.",
+  "public_copy_note": "The original zero exit code and structured assertion counts are retained; the redundant stdout transcript is omitted."
+}
