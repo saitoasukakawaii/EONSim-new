@@ -5,7 +5,8 @@ import unittest
 
 from test_scalar_source_regions_reference import two_quads
 from verify_scalar_time_reaction import (advance, dense_system, effective_events,
-    reaction_at, reaction_law, step_schedule)
+    reaction_at, reaction_law, step_schedule, uniform_reference)
+from verify_scalar_time_series import trajectory_gap
 
 
 def scalar_config():
@@ -106,6 +107,39 @@ class TimeReactionReferenceTest(unittest.TestCase):
         # p=1+x+2y+x^2+2y^2: integral(p)=7/2, laplacian=6,
         # integral((1/2+3x/4+y/4)*p)=89/24. T(1/8)=1/2.
         self.assertAlmostEqual(source, float(F(-367, 48))*math.exp(-.125), delta=2e-14)
+
+    def test_uniform_closed_recurrences_and_continuous_decay(self):
+        for scheme, exact in (('be', F(5000, 5151)), ('bdf2', F(7475, 7676)),
+                              ('generalized_alpha', F(22355, 22927))):
+            result = uniform_reference(ode_config(scheme))
+            self.assertAlmostEqual(result[0]['value'], float(F(100, 101)), delta=3e-15)
+            self.assertAlmostEqual(result[-1]['value'], float(exact), delta=3e-15)
+            self.assertAlmostEqual(result[-1]['exact_continuous'], math.exp(-.02), delta=3e-15)
+            if scheme == 'generalized_alpha':
+                self.assertAlmostEqual(result[-1]['rate'], float(F(-4040, 22927)), delta=5e-15)
+
+    def test_variable_step_scalar_recurrence(self):
+        cfg = ode_config('bdf2'); cfg['scalar2d'].update(dt=.125, initial=2.,
+            reaction=reaction_law(1., None, ((0., 1.), (1., 2.))))
+        cfg['time_control'] = dict(step_sizes=[.1, .15])
+        result = uniform_reference(cfg)
+        # For u'+(1+t)u=0, h1=1/10, h2=3/20: a0=32/3, a1=-50/3, a2=6.
+        self.assertAlmostEqual(result[0]['value'], float(F(200, 111)), delta=3e-15)
+        self.assertAlmostEqual(result[-1]['value'], float(F(24016, 15873)), delta=3e-15)
+        self.assertAlmostEqual(result[-1]['rate'], float(F(-30560, 15873)), delta=4e-15)
+        self.assertAlmostEqual(result[-1]['exact_continuous'], 2*math.exp(-F(9, 32)), delta=3e-15)
+
+    def test_previous_reaction_and_history_fault_exact_separation(self):
+        cfg = ode_config('generalized_alpha'); cfg['scalar2d'].update(initial=2.,
+            reaction=reaction_law(1., None, ((0., 1.), (1., 2.))))
+        system = ode_system(); system.update(initial=[2.], reaction=lambda t: [[1+t]],
+                                              reaction_integral=lambda values, t: (1+t)*values[0])
+        expected = advance(cfg, system)
+        for options, exact in ((dict(reaction_at_previous=True), F(7130, 4367)),
+                               (dict(reaction_in_history=True), F(73705, 8843))):
+            wrong = advance(cfg, system, **options)
+            self.assertAlmostEqual(wrong[-1]['fields'][(0,)][0], float(exact), delta=5e-15)
+            self.assertGreater(trajectory_gap(expected, wrong), 1e-3)
 
 
 if __name__ == '__main__':
