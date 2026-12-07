@@ -23,10 +23,12 @@ int material_tag(const MeshPartition& mesh,const std::string& name) {
 ScalarMaterialPlan prepare_scalar_materials(const MeshPartition& mesh,const Scalar2DConfig& config) {
     ScalarMaterialPlan plan;
     plan.isotropic=config.diffusivity.is_isotropic();
+    plan.affine_diffusion=!config.diffusivity.is_constant();
     for(const auto& entry:config.regions) {
         if(!plan.regions.emplace(material_tag(mesh,entry.first),entry.second).second)
             throw std::runtime_error("Duplicate scalar material tag/name");
         plan.isotropic=plan.isotropic&&entry.second.is_isotropic();
+        plan.affine_diffusion=plan.affine_diffusion||!entry.second.is_constant();
     }
     plan.affine_capacity=!config.capacity.is_constant();
     for(const auto& entry:config.capacity_regions) {
@@ -68,11 +70,26 @@ void verify_scalar_material_regions(MPI_Comm comm,const MeshPartition& mesh,cons
     }
 }
 
-void append_scalar_material_signature(std::vector<double>& parameters,const ScalarDiffusion2D& fallback,
+void append_scalar_material_signature(std::vector<double>& parameters,const ScalarDiffusionLaw2D& fallback,
                                       const ScalarMaterialPlan& plan) {
-    const auto append=[&](const ScalarDiffusion2D& material) {
-        // +0 and -0 represent the same symmetric tensor, including a scalar kI.
-        parameters.insert(parameters.end(),{material.xx(),material.xy()==0?0:material.xy(),material.yy()});
+    const auto append=[&](const ScalarDiffusionLaw2D& material) {
+        // Construction canonicalizes signed zeros without altering the old order.
+        parameters.insert(parameters.end(),material.constant().begin(),material.constant().end());
+    };
+    append(fallback);
+    parameters.push_back(static_cast<double>(plan.regions.size()));
+    for(const auto& material:plan.regions) {
+        parameters.push_back(static_cast<double>(material.first));
+        append(material.second);
+    }
+}
+
+void append_scalar_affine_diffusion_signature(std::vector<double>& parameters,const ScalarDiffusionLaw2D& fallback,
+                                              const ScalarMaterialPlan& plan) {
+    const auto append=[&](const ScalarDiffusionLaw2D& material) {
+        parameters.insert(parameters.end(),material.constant().begin(),material.constant().end());
+        for(const auto& derivative:material.gradient())
+            parameters.insert(parameters.end(),derivative.begin(),derivative.end());
     };
     append(fallback);
     parameters.push_back(static_cast<double>(plan.regions.size()));

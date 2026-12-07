@@ -25,6 +25,10 @@ template<class Work> void rejects(const Work& work,const char* message) {
 
 static_assert(std::is_convertible_v<double,ScalarDiffusion2D>,"Scalar material assignment must remain convenient");
 static_assert(!std::is_convertible_v<ScalarDiffusion2D,double>,"A tensor must not silently lose its anisotropy");
+static_assert(std::is_convertible_v<double,ScalarDiffusionLaw2D>,"Scalar diffusion-law assignment must remain convenient");
+static_assert(std::is_convertible_v<ScalarDiffusion2D,ScalarDiffusionLaw2D>,"A validated point must define a constant law");
+static_assert(!std::is_convertible_v<ScalarDiffusionLaw2D,ScalarDiffusion2D>,"A spatial diffusion law requires a physical position");
+static_assert(!std::is_convertible_v<ScalarDiffusionLaw2D,double>,"A spatial tensor must not silently lose its coefficients");
 static_assert(!std::is_convertible_v<ScalarCapacity2D,double>,"A spatial capacity must not silently lose its gradient");
 static_assert(std::is_convertible_v<double,ScalarReaction2D>,"Scalar reaction assignment must remain convenient");
 static_assert(!std::is_convertible_v<ScalarReaction2D,double>,"A spatial reaction must not silently lose its gradient");
@@ -102,6 +106,70 @@ void material_values_and_validation() {
     const ScalarDiffusion2D close_spd(above,1,below);
     require(close_spd.xx()==above,"Strictly SPD near-singular material rejected");
     rejects([&]{(void)ScalarDiffusion2D(above,1,std::nextafter(below,0.));},"Tiny negative determinant accepted");
+}
+
+void diffusion_law_values_and_validation() {
+    using Coefficients=ScalarDiffusionLaw2D::Coefficients;
+    using Gradient=ScalarDiffusionLaw2D::Gradient;
+    const double nan=std::numeric_limits<double>::quiet_NaN(),inf=std::numeric_limits<double>::infinity();
+    ScalarDiffusionLaw2D law;
+    require(law.is_constant()&&law.is_isotropic()&&law.evaluate(2,-3).xx()==1,"Default diffusion law");
+    law=2.5;
+    const auto point=law.evaluate(nan,inf);
+    require(point.xx()==2.5&&point.xy()==0&&point.yy()==2.5,"Constant law introduced coordinate arithmetic");
+    require(point.normal_flux({.7,-1.3},{.6,.8})==2.5*(.7*.6-1.3*.8),"Constant law changed scalar conormal arithmetic");
+    const ScalarDiffusion2D tensor(3,1,2);
+    law=tensor;
+    require(law.is_constant()&&!law.is_isotropic(),"Constant tensor law lost anisotropy");
+    require(law.evaluate(nan,inf).flux({2,-1})==tensor.flux({2,-1}),"Constant law changed tensor flux arithmetic");
+
+    const ScalarDiffusionLaw2D zeros({3,-0.,2},Gradient{{{-0.,0.,-0.},{0.,-0.,0.}}});
+    require(zeros.is_constant(),"Signed-zero diffusion derivatives are not constant");
+    require(!std::signbit(zeros.constant()[1]),"Diffusion intercept zero not canonical");
+    for(const auto& derivative:zeros.gradient())for(double value:derivative)
+        require(value==0&&!std::signbit(value),"Diffusion derivative zero not canonical");
+    const ScalarDiffusionLaw2D isotropic({2,0,2},Gradient{{{1,0,1},{-.5,0,-.5}}});
+    require(!isotropic.is_constant()&&isotropic.is_isotropic(),"Affine isotropic law misclassified");
+    near(isotropic.evaluate(2,-1).xx(),4.5,"Affine isotropic diffusion evaluation");
+    require(!ScalarDiffusionLaw2D({2,0,2},Gradient{{{1,.25,1},{0,0,0}}}).is_isotropic(),
+            "An isotropic intercept hid an anisotropic derivative");
+    const ScalarDiffusionLaw2D affine({3,1,2},Gradient{{{1,.5,-.25},{-.5,.25,.75}}});
+    const auto value=affine.evaluate(2,-1);
+    near(value.xx(),5.5,"Affine tensor xx in physical XY");
+    near(value.xy(),1.75,"Affine tensor xy in physical XY");
+    near(value.yy(),.75,"Affine tensor yy in physical XY");
+    near(affine.divergence()[0],1.25,"Affine tensor divergence x");
+    near(affine.divergence()[1],1.25,"Affine tensor divergence y");
+
+    // Neither an intercept outside the support nor a derivative is an SPD
+    // material value. The evaluated tensor must still pass the point boundary.
+    const ScalarDiffusionLaw2D shifted({-3,0,-2},Gradient{{{2,.25,2},{0,0,0}}});
+    near(shifted.evaluate(2,0).xx(),1,"Valid shifted affine support rejected");
+    near(shifted.evaluate(2,0).xy(),.5,"Valid shifted affine off-diagonal");
+    rejects([&]{(void)shifted.evaluate(1,0);},"Non-SPD evaluated tensor accepted");
+    const ScalarDiffusionLaw2D singular_corner({0,0,0},Gradient{{{1,0,1},{0,0,0}}});
+    near(singular_corner.evaluate(.5,0).xx(),.5,"Positive affine interior rejected");
+    rejects([&]{(void)singular_corner.evaluate(0,0);},"Singular affine support accepted");
+    for(const auto entries:{Coefficients{0,0,1},{-1,0,1},{1,1,1},{1,2,1}})
+        rejects([&]{(void)ScalarDiffusionLaw2D(entries,Gradient{});},"Zero-gradient non-SPD tensor accepted");
+    for(int coefficient=0;coefficient<9;++coefficient)for(double invalid:{nan,inf,-inf}) {
+        Coefficients intercept{3,1,2};Gradient derivatives{{{1,0,0},{0,0,1}}};
+        if(coefficient<3)intercept[coefficient]=invalid;
+        else derivatives[(coefficient-3)/3][(coefficient-3)%3]=invalid;
+        rejects([&]{(void)ScalarDiffusionLaw2D(intercept,derivatives);},"Nonfinite diffusion-law coefficient accepted");
+    }
+    const double maximum=std::numeric_limits<double>::max();
+    const ScalarDiffusionLaw2D overflow({1,0,1},Gradient{{{maximum,0,0},{0,maximum,0}}});
+    require(overflow.evaluate(0,0).xx()==1&&std::isinf(overflow.divergence()[0]),
+            "Unused derived divergence must not reject finite coefficients");
+    rejects([&]{(void)overflow.evaluate(2,0);},"Overflowed tensor evaluation accepted");
+    for(const auto entries:{Coefficients{1e300,5e299,1e300},{1e-300,5e-301,1e-300},{1e300,.5,1e-300}}) {
+        const auto evaluated=ScalarDiffusionLaw2D(entries,Gradient{}).evaluate(nan,inf);
+        require(evaluated.xx()==entries[0]&&evaluated.xy()==entries[1]&&evaluated.yy()==entries[2],
+                "Zero-gradient extreme SPD tensor changed");
+    }
+    rejects([&]{law=0;},"Invalid diffusion-law assignment accepted");
+    require(law.constant()==Coefficients{3,1,2}&&law.is_constant(),"Failed assignment changed the diffusion law");
 }
 
 void basis_values_and_gradients() {
@@ -500,10 +568,11 @@ void invalid_inputs() {
 
 int main() {
     try {
-        material_values_and_validation();capacity_values_and_validation();reaction_values_and_validation();basis_values_and_gradients();
+        material_values_and_validation();diffusion_law_values_and_validation();
+        capacity_values_and_validation();reaction_values_and_validation();basis_values_and_gradients();
         exact_reference_matrices();tensor_reference_matrices();affine_capacity_reference_matrices();
         distorted_affine_capacity_matrix();
         physical_geometry();quadratic_trace();linear_trace();invalid_inputs();
-        std::cout<<"Scalar P1/P2/Q1 basis, isotropic/tensor cell/trace operators, affine capacity, geometry and rejected inputs passed\n";
+        std::cout<<"Scalar P1/P2/Q1 basis, isotropic/tensor cell/trace operators, affine diffusion/capacity, geometry and rejected inputs passed\n";
     } catch(const std::exception& error) {std::cerr<<error.what()<<'\n';return 1;}
 }

@@ -60,6 +60,63 @@ private:
     double xx_,xy_,yy_;
 };
 
+/** Static K(x,y)=K0+x*Gx+y*Gy in physical XY coordinates.
+ * Each symmetric coefficient is stored as (xx,xy,yy). Construction checks
+ * finite coefficients and normalizes signed zeros for material identity. Only
+ * a zero-gradient law must be SPD at construction: an affine intercept or
+ * derivative need not be SPD. Actual cell vertices and integration points are
+ * evaluated and validated during assembly preparation before collectives.
+ * The constant branch returns its validated point value without coordinate
+ * arithmetic or repeated SPD checks, preserving the historical kernel input.
+ */
+class ScalarDiffusionLaw2D {
+public:
+    using Coefficients=std::array<double,3>;
+    using Gradient=std::array<Coefficients,2>;
+
+    ScalarDiffusionLaw2D(double isotropic=1) : ScalarDiffusionLaw2D(ScalarDiffusion2D(isotropic)) {}
+    ScalarDiffusionLaw2D(const ScalarDiffusion2D& constant)
+        :constant_(canonical({constant.xx(),constant.xy(),constant.yy()})),constant_value_(constant) {}
+    ScalarDiffusionLaw2D(Coefficients constant,Gradient gradient)
+        :constant_(canonical(constant)),gradient_{canonical(gradient[0]),canonical(gradient[1])} {
+        if(is_constant())constant_value_=ScalarDiffusion2D(constant[0],constant[1],constant[2]);
+    }
+
+    const Coefficients& constant() const noexcept { return constant_; }
+    const Gradient& gradient() const noexcept { return gradient_; }
+    bool is_constant() const noexcept {
+        for(const auto& derivative:gradient_)for(double value:derivative)if(value!=0)return false;
+        return true;
+    }
+    /// Whether the complete law is k(x,y)I, not merely its intercept.
+    bool is_isotropic() const noexcept {
+        const auto isotropic=[](const Coefficients& value) {return value[1]==0&&value[0]==value[2];};
+        return isotropic(constant_)&&isotropic(gradient_[0])&&isotropic(gradient_[1]);
+    }
+    ScalarDiffusion2D evaluate(double x,double y) const {
+        if(is_constant())return constant_value_;
+        Coefficients value{};
+        for(int i=0;i<3;++i)value[i]=constant_[i]+gradient_[0][i]*x+gradient_[1][i]*y;
+        return ScalarDiffusion2D(value[0],value[1],value[2]);
+    }
+    /// div(K) used only by manufactured forcing. Finite inputs can overflow
+    /// these sums; its consumer must check the result in a local error stage.
+    std::array<double,2> divergence() const noexcept {
+        return {gradient_[0][0]+gradient_[1][1],gradient_[0][1]+gradient_[1][2]};
+    }
+private:
+    static Coefficients canonical(Coefficients values) {
+        for(double& value:values) {
+            if(!std::isfinite(value))throw std::runtime_error("Scalar diffusivity coefficients must be finite");
+            if(value==0)value=0;
+        }
+        return values;
+    }
+    Coefficients constant_;
+    Gradient gradient_{};
+    ScalarDiffusion2D constant_value_; ///< Used only when both derivatives vanish.
+};
+
 /** Static c(x,y)=constant+gradient[0]*x+gradient[1]*y.
  * Construction validates each coefficient and normalizes signed zeros. A zero
  * gradient is the historical positive constant, including its evaluation order.

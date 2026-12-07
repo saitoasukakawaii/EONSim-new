@@ -175,7 +175,7 @@ struct ScalarBoundary {
 struct Scalar2DConfig {
     int degree=1;
     bool transient=false;
-    ScalarDiffusion2D diffusivity;
+    ScalarDiffusionLaw2D diffusivity;
     ScalarCapacity2D capacity;
     double dt=.01;
     ScalarReaction2D reaction; ///< Static XY sink law, nonnegative on its actual cell support.
@@ -184,7 +184,7 @@ struct Scalar2DConfig {
     double manufactured_rate=0;
     ScalarFunction source,initial;
     std::vector<ScalarBoundary> boundaries;
-    std::map<std::string,ScalarDiffusion2D> regions; ///< Physical XY diffusivity by dimension-2 name/tag.
+    std::map<std::string,ScalarDiffusionLaw2D> regions; ///< Static XY diffusivity laws by dimension-2 name/tag.
     std::map<std::string,ScalarCapacity2D> capacity_regions; ///< Static XY capacity laws; unspecified tags use capacity.
     std::map<std::string,ScalarReaction2D> reaction_regions; ///< Static XY reaction laws; unspecified tags use reaction.
 };

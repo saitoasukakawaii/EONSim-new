@@ -9,13 +9,14 @@
 namespace eonsim::scalar_detail {
 
 struct ScalarMaterialPlan {
-    std::map<int,ScalarDiffusion2D> regions;
-    std::vector<ScalarDiffusion2D> cells; ///< Existing local cell order; no field or mesh copies.
+    std::map<int,ScalarDiffusionLaw2D> regions;
+    std::vector<ScalarDiffusionLaw2D> cells; ///< Existing local cell order; actual support is checked during preparation.
     std::map<int,ScalarCapacity2D> capacity_regions;
     std::vector<ScalarCapacity2D> cell_capacities; ///< Actual support is checked in geometry preparation.
     std::map<int,ScalarReaction2D> reaction_regions;
     std::vector<ScalarReaction2D> cell_reactions; ///< Actual support is checked in geometry preparation.
     bool isotropic=true; ///< Includes the configured fallback, even if every cell overrides it.
+    bool affine_diffusion=false; ///< Any configured nonzero derivative, including unused fallbacks/regions.
     bool affine_capacity=false; ///< Any configured nonzero gradient, including unused fallbacks/regions.
     bool affine_reaction=false; ///< Any configured nonzero gradient, including unused fallbacks/regions.
 };
@@ -30,10 +31,15 @@ ScalarMaterialPlan prepare_scalar_materials(const MeshPartition& mesh,const Scal
 /// have been handled by the driver's existing preparation protocol.
 void verify_scalar_material_regions(MPI_Comm comm,const MeshPartition& mesh,const ScalarMaterialPlan& plan);
 
-/// Canonical tensor coefficients and resolved region identities for the new
-/// material signature domains. Legacy isotropic signatures bypass this helper.
-void append_scalar_material_signature(std::vector<double>& parameters,const ScalarDiffusion2D& fallback,
+/// Historical constant-tensor coefficients and resolved region identities.
+/// Legacy isotropic signatures bypass this helper; callers ensure constant laws.
+void append_scalar_material_signature(std::vector<double>& parameters,const ScalarDiffusionLaw2D& fallback,
                                       const ScalarMaterialPlan& plan);
+
+/// Complete symmetric K0/Gx/Gy triples, followed by each sorted resolved tag and
+/// its nine coefficients. Includes configured fallbacks unused by actual cells.
+void append_scalar_affine_diffusion_signature(std::vector<double>& parameters,const ScalarDiffusionLaw2D& fallback,
+                                              const ScalarMaterialPlan& plan);
 
 /// Historical constant-capacity parameter sequence for capacity/reaction domains.
 /// Records the fallback and sorted overrides, including ones absent from this rank.

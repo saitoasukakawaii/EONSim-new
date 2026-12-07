@@ -1,10 +1,16 @@
 # EONSim Codex Task Queue
 
+## FEM-GEN-08 · 静态仿射空间扩散张量 · 2026-12-07
+
+状态：in_progress；依赖 GEN07 已合并，基线 `f17d0f220a7c2092f3f501961d0264a1acd57b08`。按用户直接执行下一步的授权，选择一个有界增量：静态物理 XY 仿射 SPD 扩散张量，复用现有 P1/Q1/P2、时间格式和共同装配。
+
+验收覆盖实际单元闭域正定、积分点刚度/MMS/自然边界与诊断一致、独立 FE 和有理局部参考、MPI1/2、仅单 rank 无效材料共同失败、完整 K/c/r 签名和六类历史零梯度域兼容，以及可运行示例。按顺序先上传生产代码、再上传验证/文档，最终四项必需检查成功后锁定 head 合并。时变/非线性扩散、更高次系数、新拓扑、性能优化不属于本增量；未执行的验证不计通过。
+
 ## FEM-GEN-07 · 静态仿射空间反应 · 2026-12-07
 
-状态：review。实现、本地与远端源码验收、源码上传和 PR 创建已完成；以 [PR #102](https://github.com/saitoasukakawaii/EONSim-new/pull/102) 最终保护检查及 merged 状态确认主线交付。基线 `51e1916007040269653c1e560a30a94ee3b26769`，生产上传 `2ecfaec43ad14d0e794ff71c5d94362bef6244df`，完整源码/测试提交 `2a65ee6f806092f7306623921d86f12f79d5debc`。按用户要求先上传代码，随后验证归档，最后合并 PR。
+状态：**done（PR #102 已合入 main）**。已核实 [PR #102](https://github.com/saitoasukakawaii/EONSim-new/pull/102) 于北京时间 2026-12-07 14:14:10 合入 `f17d0f220a7c2092f3f501961d0264a1acd57b08`，最终四项必需检查成功。下文保留原开发与源码验收来源。基线 `51e1916007040269653c1e560a30a94ee3b26769`，生产上传 `2ecfaec43ad14d0e794ff71c5d94362bef6244df`，完整源码/测试提交 `2a65ee6f806092f7306623921d86f12f79d5debc`。按用户要求先上传代码，随后验证归档，最后合并 PR。
 
-本增量交付静态仿射 `reaction` / `reaction_regions`、P1/Q1/P2 积分点反应矩阵/MMS/诊断、实际闭域非负性、全局 Neumann 定解、完整 K/c/r 重启身份与旧零梯度兼容。4 项本地 CTest、2 个直接新 gate 和 37 项 Python 通过；独立数值、单 rank 失败、18 次同版/跨版恢复及可运行混合网格示例的精确范围见[结构化证据](../research/data/fem-gen-07/validation.json)。新增依赖映射只增加检查，原 437 条映射覆盖保留。源码远端 [run 47759771619](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47759771619) 已通过 98 项本次实际执行的 Release（零失败、零跳过、零旧数值复用）与 65 项 Python；最终文档 head 仍须完成完整网站/草稿隔离及四项保护检查。
+本增量交付静态仿射 `reaction` / `reaction_regions`、P1/Q1/P2 积分点反应矩阵/MMS/诊断、实际闭域非负性、全局 Neumann 定解、完整 K/c/r 重启身份与旧零梯度兼容。4 项本地 CTest、2 个直接新 gate 和 37 项 Python 通过；独立数值、单 rank 失败、18 次同版/跨版恢复及可运行混合网格示例的精确范围见[结构化证据](../research/data/fem-gen-07/validation.json)。新增依赖映射只增加检查，原 437 条映射覆盖保留。源码远端 [run 47759771619](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47759771619) 已通过 98 项本次实际执行的 Release（零失败、零跳过、零旧数值复用）与 65 项 Python；最终文档 head 的 run 47761883285 复用全部 98 项原始数值来源，run 47761883438 实际完整网站构建和草稿隔离通过，四项保护检查均成功。
 
 [完整进度](CODEX_PROGRESS.md) · [会话记录](CODEX_SESSION_LOG.md) · [输入说明](SCALAR_2D.md#静态仿射反应fem-gen-07) · [未发布草稿](../../website/drafts/affine-reaction-and-nonnegative-cell-support.md)。本阶段完成前不领取下一功能；时变/非线性、更高次系数、新拓扑和性能研究不在本增量。
 

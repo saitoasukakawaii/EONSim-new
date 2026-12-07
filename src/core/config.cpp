@@ -54,9 +54,35 @@ ScalarFunction scalar_function(const YAML::Node& node,const std::string& locatio
     if(!std::isfinite(f.rate))throw std::runtime_error(location+" rate must be finite");
     return f;
 }
-ScalarDiffusion2D scalar_diffusivity(const YAML::Node& node,const std::string& location) {
+ScalarDiffusionLaw2D::Coefficients affine_diffusivity_coefficient(const YAML::Node& node) {
+    if(node.IsScalar()) {
+        const double value=node.as<double>();
+        if(!std::isfinite(value))throw std::runtime_error("diffusivity coefficients must be finite");
+        return {value,0,value};
+    }
+    if(!node.IsSequence()||node.size()!=2||!node[0].IsSequence()||node[0].size()!=2||
+       !node[1].IsSequence()||node[1].size()!=2)
+        throw std::runtime_error("expected a finite number or a symmetric 2x2 array");
+    const double xx=node[0][0].as<double>(),xy=node[0][1].as<double>();
+    const double yx=node[1][0].as<double>(),yy=node[1][1].as<double>();
+    if(!std::isfinite(xx)||!std::isfinite(xy)||!std::isfinite(yx)||!std::isfinite(yy))
+        throw std::runtime_error("diffusivity tensor entries must be finite");
+    if(xy!=yx)throw std::runtime_error("diffusivity tensor must be symmetric");
+    return {xx,xy,yy};
+}
+ScalarDiffusionLaw2D scalar_diffusivity(const YAML::Node& node,const std::string& location) {
     try {
         if(node.IsScalar())return ScalarDiffusion2D(node.as<double>());
+        if(node.IsMap()) {
+            keys(node,{"constant","gradient"},location);
+            const auto constant=node["constant"],gradient=node["gradient"];
+            if(!constant||!gradient)
+                throw std::runtime_error("affine diffusivity requires constant and gradient");
+            if(!gradient.IsSequence()||gradient.size()!=2)
+                throw std::runtime_error("affine diffusivity gradient requires two scalar or symmetric 2x2 coefficients");
+            return ScalarDiffusionLaw2D(affine_diffusivity_coefficient(constant),
+                {affine_diffusivity_coefficient(gradient[0]),affine_diffusivity_coefficient(gradient[1])});
+        }
         if(!node.IsSequence()||node.size()!=2||!node[0].IsSequence()||node[0].size()!=2||
            !node[1].IsSequence()||node[1].size()!=2)
             throw std::runtime_error("expected a positive number or a symmetric 2x2 array");
@@ -611,14 +637,14 @@ Config read_config(const std::filesystem::path& path)
             "scalar2d.reaction must be a nonnegative finite number or an affine reaction");
         if(f["dt"])c.dt=f["dt"].as<double>();
         if(f["steps"])c.steps=f["steps"].as<int>();
-        const double coefficient_sum=c.capacity.is_constant()?(c.diffusivity.is_isotropic()?
-            c.diffusivity.xx()+c.capacity.constant()+c.dt:c.capacity.constant()+c.dt):c.dt;
+        const double coefficient_sum=c.capacity.is_constant()?(c.diffusivity.is_constant()&&c.diffusivity.is_isotropic()?
+            c.diffusivity.constant()[0]+c.capacity.constant()+c.dt:c.capacity.constant()+c.dt):c.dt;
         if(!(c.dt>0&&c.steps>0)||!std::isfinite(coefficient_sum))throw std::runtime_error("Invalid scalar2d coefficients/time");
         if(f["manufactured"])c.manufactured=f["manufactured"].as<std::string>();
         if(!c.manufactured.empty()&&c.manufactured!="affine"&&c.manufactured!="quadratic"&&c.manufactured!="sine")throw std::runtime_error("Unknown scalar2d manufactured solution");
         if(f["manufactured_rate"])c.manufactured_rate=f["manufactured_rate"].as<double>();
         if(!std::isfinite(c.manufactured_rate)||(!c.transient&&c.manufactured_rate!=0))throw std::runtime_error("Invalid manufactured time rate");
-        if(!c.manufactured.empty()&&(f["source"]||f["initial"]||f["regions"]))throw std::runtime_error("Manufactured scalar2d selects its own forcing/initial state and uniform diffusivity");
+        if(!c.manufactured.empty()&&(f["source"]||f["initial"]||f["regions"]))throw std::runtime_error("Manufactured scalar2d selects its own forcing/initial state and one diffusivity law");
         if(f["source"])c.source=scalar_function(f["source"],"scalar2d.source");
         if(f["initial"])c.initial=scalar_function(f["initial"],"scalar2d.initial");
         if(f["regions"]) {
