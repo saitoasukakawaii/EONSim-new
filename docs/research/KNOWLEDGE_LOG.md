@@ -1,5 +1,9 @@
 # EONSim Knowledge Log
 
+## FEM-GEN-13 · 时变反应、共同 stage 与独立衰减 · 2026-12-07
+
+新增[算法草稿](../../website/drafts/time-dependent-reaction-stage-and-decay.md)，固定生产 `a19a2a576829cf93c729ac572ad7587c52280922` 与补充测试 `8be34057b8945bf4cdd4f828b8d2a09d2d7c992a`。说明反应矩阵和静态容量历史的分离、闭单元有限性、实际 t=0 零空间、未来表身份以及独立标量递推。3 场景/6 命令/27 步的均匀衰减补测首次通过；连续解与有限步递推分开比较，两套参考共享插值/事件辅助函数，独立性没有夸大。首轮 CI 111 Release/74 Python，补充 CI 新数值 gate 12场景/24命令与9 Python通过，110 CTest保留原 run 来源。[证据与统计边界](data/fem-gen-13/README.md)区分实际执行、复用和未验证内容；没有性能数据，草稿仍未发布。
+
 ## FEM-GEN-12 · 时序载荷、拐点与时间历史 · 2026-12-07
 
 新增[时序载荷算法草稿](../../website/drafts/tabulated-loads-and-time-events.md)，固定生产 [e369ad53](https://github.com/saitoasukakawaii/EONSim-new/commit/e369ad53b25b17967d00f0a3b9ca6999e37da7ea)、源码/测试 [15dea3e9](https://github.com/saitoasukakawaii/EONSim-new/commit/15dea3e93bb9ab286ad62056c371a2c5521a52a3)。解释连续分段线性时间因子、事件后的 BE 重启、自然 stage 与 Dirichlet endpoint、有限极值稳定插值、不可变共享表及未来节点的检查点身份。理论推导、源码实现、本地独立验证分别标记；没有性能测量。

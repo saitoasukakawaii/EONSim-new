@@ -1,0 +1,195 @@
+{
+  "schema": 1,
+  "task": "FEM-GEN-13 source CI audit",
+  "status": "passed",
+  "method": "Read-only reconciliation of original GitHub Actions artifacts, job output and exact historical source; no numerical rerun.",
+  "run_id": 47832196145,
+  "run_url": "https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47832196145",
+  "run_attempt": 1,
+  "head": "90365ad85baab0ebf9d0dd77221bd5356406906b",
+  "base": "2057ba9ba775d8756970782d41e59980de8608b8",
+  "actual_checkout": "c8ad6dcba06199cfe9664734e9707963194d967c",
+  "tree": "be6e6accc700300c54724341faac124653afd5be",
+  "checkout_tree_equals_head_tree": true,
+  "checkout_parents_match_base_and_head": true,
+  "fingerprint": "2b37ff9723f607498b6d0e1cd514afa42311cfdeffbd4f688d9ffd154510ad05",
+  "required_jobs": [
+    {
+      "id": 146673691961,
+      "name": "Select affected checks",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 146674166026,
+      "name": "PETSc 3.23.7 / release",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 146683623430,
+      "name": "Record incremental evidence",
+      "status": "completed",
+      "conclusion": "success"
+    }
+  ],
+  "ctest": {
+    "required": 111,
+    "executed": 111,
+    "passed": 111,
+    "failed": 0,
+    "skipped": 0,
+    "disabled": 0,
+    "timed_out": 0,
+    "reused": 0,
+    "name_views_reconciled": 11,
+    "all_names_identical_and_unique": true,
+    "name_set_sha256": "39db38798959a543fe2c77c55edb2347b33462d3ee177cf966f1ab14d77c0ebd",
+    "junit_total_seconds": 703.0
+  },
+  "origins": {
+    "tests": 111,
+    "mode": "release",
+    "run_id": 47832196145,
+    "commit": "c8ad6dcba06199cfe9664734e9707963194d967c",
+    "all_identical": true,
+    "note": "Origins identify the actual merge-preview checkout; its tree equals the PR head tree."
+  },
+  "python": {
+    "modules": [
+      {
+        "module": "tests/test_ci_selection.py",
+        "checks": 40,
+        "seconds": 0.312,
+        "status": "passed"
+      },
+      {
+        "module": "tests/test_cloud_evidence.py",
+        "checks": 6,
+        "seconds": 0.002,
+        "status": "passed"
+      },
+      {
+        "module": "tests/test_lame_wall.py",
+        "checks": 6,
+        "seconds": 0.043,
+        "status": "passed"
+      },
+      {
+        "module": "tests/test_rigid_tube.py",
+        "checks": 3,
+        "seconds": 0.192,
+        "status": "passed"
+      },
+      {
+        "module": "tests/test_scalar_time_reaction_reference.py",
+        "checks": 6,
+        "seconds": 0.003,
+        "status": "passed"
+      },
+      {
+        "module": "tests/test_womersley.py",
+        "checks": 13,
+        "seconds": 0.027,
+        "status": "passed"
+      }
+    ],
+    "total_checks": 74,
+    "all_modules_passed": true,
+    "method": "Six actual unittest summaries matched in order to the exact historical selector loop and plan module list."
+  },
+  "new_gates": {
+    "scalar_time_reaction": {
+      "status": "passed",
+      "records": 9,
+      "commands": 18,
+      "seconds": 2.41259,
+      "junit_dashboard_reports_equal": true,
+      "archived_command_logs": 18,
+      "structured_gate_evidence_in_archive": false
+    },
+    "scalar_time_reaction_restart": {
+      "status": "passed",
+      "records": 79,
+      "commands": 96,
+      "seconds": 14.6465,
+      "junit_dashboard_reports_equal": true,
+      "archived_command_logs": 96,
+      "structured_gate_evidence_in_archive": false
+    }
+  },
+  "singleton_overflow": [
+    {
+      "space": "tri_p1",
+      "case": "finite-stage-product-overflow",
+      "sole_failing_rank": 1,
+      "expected_stage_error": true,
+      "success_marker_absent": true,
+      "original_log_sha256": "5ca5a9ddae6feee8e673b99a63af09559356e1b6bc4e8f19cb4ed57e05645c05"
+    },
+    {
+      "space": "tri_p2",
+      "case": "finite-stage-product-overflow",
+      "sole_failing_rank": 1,
+      "expected_stage_error": true,
+      "success_marker_absent": true,
+      "original_log_sha256": "013f0cd200eb9ef179ff58ba3902f31e45a9b8cb16ea87e256dcf88106613c47"
+    },
+    {
+      "space": "tri_p1",
+      "case": "corner-only-stage-product-overflow",
+      "sole_failing_rank": 1,
+      "expected_stage_error": true,
+      "success_marker_absent": true,
+      "original_log_sha256": "f0dd6ef872e29a6470f8d5450925e5c9f264f043c081c512e174a2fa7ef81b93"
+    }
+  ],
+  "vertex_only_overflow": {
+    "space": "tri_p1",
+    "sole_failing_rank": 1,
+    "gate_asserted_finite_spatial_vertices_and_quadrature_stage_products": true,
+    "gate_asserted_overflowing_closed_vertex_product": true,
+    "evidence_basis": "Exact source assertions before the archived failing command, expected stage diagnostic, and successful complete restart gate.",
+    "numeric_proof_values_available_in_archive": false
+  },
+  "steady_neumann": {
+    "spaces": [
+      "tri_p1",
+      "tri_p2"
+    ],
+    "positive_at_time_zero_passed": true,
+    "zero_at_time_zero_passed": true,
+    "incompatible_load_rejected": true,
+    "accepted_file_preservation_assertions_passed": true,
+    "anchor_rank_number_available_in_archive": false
+  },
+  "artifact_archives": [
+    {
+      "id": 16066561259,
+      "name": "numerics-3.23.7-release-c8ad6dcba06199cfe9664734e9707963194d967c",
+      "bytes": 4297127,
+      "sha256": "92c98ea2513c41068d4890640b489bc721269e49af39c6bf28c3f1d1f6d26901",
+      "size_and_sha256_match_api": true
+    },
+    {
+      "id": 16065382964,
+      "name": "incremental-plan",
+      "bytes": 2181,
+      "sha256": "b5c32725441626de81d24a73e3a11b29fbf5c568cd16a40d886daaa13f6278dd",
+      "size_and_sha256_match_api": true
+    },
+    {
+      "id": 16065914700,
+      "name": "incremental-receipt",
+      "bytes": 1775,
+      "sha256": "c0ba757d2db82775a4863150b3cbb4c2d05a6575fac27515e5271088994e7bd9",
+      "size_and_sha256_match_api": true
+    }
+  ],
+  "limitations": [
+    "The two per-gate evidence.json files are not included in the numerical artifact. This audit verifies reported counts and archived command outcomes, not unavailable per-comparison maxima or checkpoint/file-hash arrays.",
+    "Actual GEN12 cross-binary compatibility is not executed by these two automatic gates; this source-CI audit does not authenticate separate manual cross-version claims.",
+    "Manual Debug and PETSc 3.19.6 jobs were not selected and are outside the 111 required Release tests."
+  ],
+  "publication_scope": "Compact acceptance counts and source/artifact identities only. ZIP archives, full logs, commands, host and environment records remain local."
+}

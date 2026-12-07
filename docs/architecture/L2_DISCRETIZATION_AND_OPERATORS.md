@@ -444,7 +444,7 @@ K/c/r；未使用配置同样保留。事件、步长、网格/P2 整数空间�
 已知函数可写为 `P(x,y)*T(t)`，T 是从 t=0 开始、时间严格递增的至少两点
 `time_series`。区间内连续线性插值，末点以后保持末值；与显式 rate 键互斥。
 无表时保留原指数函数和旧空间乘加次序。源、每个区域源和全部边界 value 共用
-该函数；initial 也接受表，但只取 t=0。K/c/r 与 Robin coefficient 仍静态，
+该函数；initial 也接受表，但只取 t=0。GEN12 本身保持 K/c/r 与 Robin coefficient 静态，
 不改变局部空间、质量历史、积分点或矩阵结构。
 
 配置阶段收集所有已配置体源及边界表的 `0<t<final_time` 样本时刻，与显式
@@ -460,7 +460,7 @@ per-cell 副本共享只读样本，避免每个单元深复制整表。表内�
 区间界限，精确 knot 与尾段直接取样本值。有限表值不保证 `P*T` 有限，最终
 场数据仍由原求值检查保护。这里是内存结构与算术性质，未测量性能收益。
 
-任一配置函数含表时，最高优先级身份为 `scalar2d-time-series-v1-` /
+未配置下述 GEN13 反应时序表时，任一配置函数含表的最高优先级身份为 `scalar2d-time-series-v1-` /
 `scalar-p2-time-series-v1-`。全部函数写十项空间系数、rate、样本数与完整表，
 无表样本数为 0；源区域数量即使为 0 也写入，然后编码规范区域、边界及
 完整默认/分区域 K/c/r。未使用源、initial 的未来样本和终时之外的 knots
@@ -474,6 +474,33 @@ per-cell 副本共享只读样本，避免每个单元深复制整表。表内�
 详见[输入与验证范围](../development/SCALAR_2D.md#连续分段线性时序载荷fem-gen-12)、
 [GEN12 证据](../research/data/fem-gen-12/validation.json)及
 [未发布算法说明](../../website/drafts/tabulated-loads-and-time-events.md)。
+
+### FEM-GEN-13：已知时变反应与固定空间计划
+
+`ScalarReaction2D` 将已验证的静态空间基底 `r0(x,y)` 乘以已知非负时序因子 `S(t)`，
+`reaction` 和 `reaction_regions` 独立选择完整空间/时间定律。含 `time_series`
+的对象必须给出 `constant`，`gradient` 可省略为零；无表的静态对象仍要求
+`constant` 与 `gradient`。parser 验证全部样本后创建共享不可变表，原生 C++
+调用者承担相同的已验证表前置条件；这不增加表达式或通用材料状态接口。
+
+准备后的空间计划保持只读，`ScalarAssemblyCell::reactions` 缓存空间基底。
+配置含任一反应表时才分配 `ScalarAssemblyWorkspace::reactions`，保存本次试算
+有效积分点值；每个使用表的单元每次试算只求一个时间因子。矩阵、MMS 源项和
+P1/Q1 反应积分诊断共用相同的 `r0*S(t_stage)`，P2 不新增该诊断。反应只进入
+当前反应矩阵，容量质量及其历史载荷仍只含 c，不引入 `r_dot*u`。
+
+几何准备独立检查实际单元所有顶点和积分点的空间基底非负有限，零时间因子
+不能掩盖非法支撑。每次 stage 还检查闭单元顶点及积分点的有效乘积非负有限，
+避免漏掉内部积分点尚有限、角点已经溢出的情形。错误在 `local_stage` 中
+共同传播后、任何 PETSc 插入之前终止，不作为可缩步重试的线性收敛失败。
+稳态纯 Neumann 的常数零空间按分布式实际 `r0*S(0)` 归约决定；未来正值、
+未使用默认或单 rank 结果都不能代替 t=0 的全局有效算子。
+
+任一配置反应表启用最高优先级 `scalar2d-time-reaction-v1-` /
+`scalar-p2-time-reaction-v1-`，完整身份包含所有默认/区域定律、未来样本及
+原载荷、边界和时间控制；无反应表时保留 GEN12 及更早域的次序和静态算术。
+试算工作区不提交材料历史，也不增加 checkpoint dataset。输入、共同 stage、
+事件恢复与实际验证范围见 [GEN13 契约](../development/FEM_GEN_13_TIME_REACTION.md)。
 
 借鉴 libCEED/MFEM，把算子理解为：全局分布式未知量 → 本地含 ghost 场 → 单元自由度 → 积分点值/梯度 → 物理响应 → 转置累加。对同一试探/检验空间的线性问题，可以用 `A = Pᵀ Eᵀ Bᵀ D B E P` 表示这一分解（此处暂不包含非零本质边界修正）：
 

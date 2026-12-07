@@ -83,5 +83,6 @@
         "reaction_in_capacity_history": 3411.966684748758
       }
     }
-  ]
+  ],
+  "command_note": "The commands are equivalent reproduction templates with environment-specific paths removed, not a verbatim historical argv log. The local reference unittest was invoked as python tests/test_scalar_time_reaction_reference.py -v; the recorded discover form selects the same nine tests."
 }
