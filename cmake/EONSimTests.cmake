@@ -308,6 +308,11 @@
         set_tests_properties(fsi_pressure_${check} PROPERTIES TIMEOUT 1200 PROCESSORS 2
             LABELS "core;rank-1;rank-2" ENVIRONMENT "OMP_NUM_THREADS=1;OPENBLAS_NUM_THREADS=1;MKL_NUM_THREADS=1")
     endforeach()
+    add_test(NAME fsi_svfsi_time_integration
+        COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_fsi_svfsi_time.py"
+        --executable $<TARGET_FILE:eonsim> --work "${CMAKE_CURRENT_BINARY_DIR}/fsi_svfsi_time_integration")
+    set_tests_properties(fsi_svfsi_time_integration PROPERTIES TIMEOUT 180 LABELS "core;rank-1"
+        ENVIRONMENT "OMP_NUM_THREADS=1;OPENBLAS_NUM_THREADS=1;MKL_NUM_THREADS=1")
     add_test(NAME fsi_alpha_verification
         COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_fsi_time.py"
         --executable $<TARGET_FILE:eonsim> --mpiexec "${MPIEXEC_EXECUTABLE}" --alpha
