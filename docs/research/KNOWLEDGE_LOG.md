@@ -1,5 +1,11 @@
 # EONSim Knowledge Log
 
+## FEM-GEN-03 · 装配事务边界与非零约束 · 2026-12-07
+
+新增[共享装配开发草稿](../../website/drafts/shared-scalar-assembly-and-constraints.md)，固定实现 `2852a887437292fe0f7ff2ed11cbae0c2cab9b9b`、[PR #97](https://github.com/saitoasukakawaii/EONSim-new/pull/97)。说明静态计划、可复用试算贡献与已接受历史的分工，非零对称 lifting 和 alpha endpoint 约束，以及“外边 owner 与端点 owner 不必相同”对共同错误传播的影响。两条实际驱动保持具体通量浮点次序；独立三空间张量 patch 与新旧轨迹比较分别证明数学结果和兼容性。4 项 Release CTest、30 项 Python、新增 MPI2 的 12 场景通过，9 个局部故障未发布结果；三条四步跨版本轨迹和 6 次双向恢复的字段/历史/检查点零差。[验证记录](data/fem-gen-03/validation.json)保留来源和命令。P1/Q1 新增局部暂存，无性能/内存测量；一般约束、材料扩展和高阶新拓扑不在本阶段，草稿未发布。
+
+实现提交的[远端 CI](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47735647385) 实际通过 89/89 Release 与 58/58 Python，0 旧数值复用；六路测试集合、三个 artifact 摘要和源码 tree 均已复核。文档记录保留原运行来源，草稿仍不进入公开栏目。
+
 ## FEM-GEN-02 · 静态张量、界面通量与兼容性 · 2026-12-07
 
 新增[开发记录草稿](../../website/drafts/static-anisotropic-scalar-materials.md)：从物理 XY 张量的弱式与 conormal 约定说明区域材料如何贯通 P1/Q1/P2，记录归一化乘积/FMA 的严格 SPD 构造检查，以及 kI 的局部算术与旧 checkpoint 身份兼容。理论、生产实现、独立 Gauss5 场/通量验收分别列证据；27 个新空间正例和外部 quartic 加密验证两类预期阶，局部空区域由单例 cell owner 实证。11 项 Release CTest、35 项 Python、两种张量/区域瞬态重启通过；四组旧/新版本的 1,940 对快照标量与 20 对 checkpoint dataset 零差。首次 METIS 夹具覆盖缺口及其确定性修复保留在 [验证记录](../development/FEM_GEN_02_VALIDATION.json)。未测性能，未扩展连续/时变材料或一般多物理，文章保持草稿。实现 `574ac73` 的[远端资格](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47729778434) 实际通过 91/91 Release、57/57 Python，0 旧结果复用；六路测试集合与 artifact 摘要一致。远端各材料 gate 的执行数量来自 JUnit，精细误差继续引用本地详细 JSON，未混淆两者来源。

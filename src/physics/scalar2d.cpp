@@ -9,7 +9,7 @@
 #include "eonsim/time_step.hpp"
 #include "eonsim/checkpoint.hpp"
 #include "eonsim/vtu.hpp"
-#include "scalar_material_plan.hpp"
+#include "scalar_assembly.hpp"
 #include <algorithm>
 #include <fstream>
 #include <iomanip>
@@ -47,20 +47,6 @@ double diffusion_divergence(const ScalarDiffusion2D& material,const Exact& e) {
     if(material.is_isotropic())return material.xx()*e.laplace;
     return material.xx()*e.hessian[0]+2*material.xy()*e.hessian[1]+material.yy()*e.hessian[2];
 }
-int tag(const MeshPartition& m,const std::string& name,int dim) {
-    if(!name.empty()&&name.find_first_not_of("0123456789")==std::string::npos) {
-        const auto n=std::stoll(name);if(n>0&&n<=std::numeric_limits<int>::max())return static_cast<int>(n);
-    }
-    int found=0;
-    for(const auto& p:m.physical_names)if(p.first.first==dim&&p.second==name) {
-        if(found)throw std::runtime_error("Ambiguous physical name: "+name);
-        found=p.first.second;
-    }
-    if(!found)throw std::runtime_error("Unknown physical region: "+name);
-    return found;
-}
-struct CellData { ScalarCellQuadrature quadrature; std::array<Point,4> xyz{}; };
-struct BoundaryData { ScalarBoundaryQuadrature quadrature;std::size_t cell; };
 double boundary_value(const Scalar2DConfig& c,const ScalarBoundary& b,const Point& x,
                       const std::array<double,2>& normal,const ScalarDiffusion2D& material,double t) {
     if(c.manufactured.empty())return value(b.value,x,t);
@@ -73,38 +59,15 @@ void solve_scalar2d(MPI_Comm comm,const MeshPartition& mesh,const Config& config
     if(mesh.topological_dimension!=2)throw std::runtime_error("scalar2d requires a two-dimensional partition");
     const auto& c=config.scalar2d;
     const ScalarSpace2D space(mesh);
-    std::map<int,ScalarBoundary> boundaries;
-    for(const auto& b:c.boundaries)if(!boundaries.emplace(tag(mesh,b.region,1),b).second)throw std::runtime_error("Duplicate scalar boundary tag/name");
-    const auto materials=scalar_detail::prepare_scalar_materials(mesh,c);
-    // Every requested region must exist globally; empty local regions are valid.
-    for(const auto& p:boundaries) {
-        int local=0,global=0;for(const auto& e:mesh.edges)if(e.physical_tag==p.first)local=1;
-        MPI_Allreduce(&local,&global,1,MPI_INT,MPI_MAX,comm);if(!global)throw std::runtime_error("Scalar boundary tag absent from mesh");
-    }
-    scalar_detail::verify_scalar_material_regions(comm,mesh,materials);
-    std::vector<CellData> geometry;
-    std::map<std::array<LocalId,2>,std::pair<std::size_t,int>> edge_cell;
-    for(std::size_t ci=0;ci<space.cell_count();++ci) {
-        const auto& cell=mesh.cells2[ci]; CellData data;
-        for(int a=0;a<cell.vertices;++a)data.xyz[a]=mesh.nodes[cell.nodes[a]].position;
-        data.quadrature=make_scalar_cell_quadrature(data.xyz,space.cell_spec(ci));
-        for(int a=0;a<cell.vertices;++a) {
-            std::array<LocalId,2> e{cell.nodes[a],cell.nodes[(a+1)%cell.vertices]};std::sort(e.begin(),e.end());edge_cell[e]={ci,a};
-        }
-        geometry.push_back(std::move(data));
-    }
-    for(const auto& e:mesh.edges)if(!boundaries.count(e.physical_tag))throw std::runtime_error("Every scalar exterior edge requires a boundary condition");
-    std::vector<BoundaryData> boundary_geometry;
-    for(const auto& edge:mesh.edges) {
-        auto key=edge.nodes;std::sort(key.begin(),key.end());const auto ci=edge_cell.at(key).first;
-        const std::array<Point,2> points{mesh.nodes[edge.nodes[0]].position,mesh.nodes[edge.nodes[1]].position};
-        boundary_geometry.push_back({make_scalar_boundary_quadrature(points,space.cell_spec(ci)),ci});
-    }
-    bool anchored=false;for(const auto& p:boundaries)anchored|=p.second.type!=ScalarBoundary::Type::neumann;
-    const bool nullspace=!c.transient&&!anchored;
+    const auto plan=scalar_detail::prepare_scalar_assembly(comm,space,c);
+    const auto& boundaries=plan.boundaries;const auto& materials=plan.materials;
+    const auto& geometry=plan.cells;const bool nullspace=plan.nullspace;
     const auto layout=make_scalar_layout(comm,space);
+    scalar_detail::ScalarAssemblyWorkspace workspace(plan);
     std::vector<double> accepted(space.size()),rate(space.size());
-    for(std::size_t n=0;n<accepted.size();++n)accepted[n]=c.manufactured.empty()?value(c.initial,space.point(n),0):exact(c,space.point(n),0).u;
+    scalar_detail::local_stage(comm,"Scalar initial state",[&] {
+        for(std::size_t n=0;n<accepted.size();++n)accepted[n]=c.manufactured.empty()?value(c.initial,space.point(n),0):exact(c,space.point(n),0).u;
+    });
     const bool bdf=config.time_integration.scheme==TimeScheme::bdf2,alpha=config.time_integration.scheme==TimeScheme::generalized_alpha;
     bool ready=false;TimeHistory history(accepted.size());TimeStepper clock(c.dt,c.steps,config.time_control);
     std::vector<double> signature_values{double(c.transient),c.diffusivity.xx(),c.capacity,c.dt,double(config.time_integration.scheme),config.time_integration.rho_infinity,c.manufactured_rate};
@@ -141,44 +104,23 @@ void solve_scalar2d(MPI_Comm comm,const MeshPartition& mesh,const Config& config
         auto reference=bdf?history.reference(accepted,derivative):accepted;
         if(stage)for(std::size_t i=0;i<reference.size();++i)reference[i]=alpha_map.reference(accepted[i],rate[i]);
         try {
-            LinearSystem system(comm,layout);
-            for(std::size_t ci=0;ci<space.cell_count();++ci) {
-                const auto dofs=space.cell_dofs(ci);ScalarLocalSystem element(static_cast<int>(dofs.size()));
-                std::array<PetscInt,6> ids{};std::array<double,6> local_reference{};
-                for(std::size_t i=0;i<dofs.size();++i) {ids[i]=space.algebra_id(dofs[i]);if(c.transient)local_reference[i]=reference[dofs[i]];}
-                for(const auto& point:geometry[ci].quadrature.points) {
-                    const auto& material=materials.cells[ci];
+            scalar_detail::evaluate_scalar_assembly(comm,space,plan,workspace,
+                c.transient?c.capacity/q:0,c.transient?&reference:nullptr,accepted,stage,af,
+                [&](std::size_t ci,const ScalarVolumePoint& point) {
                     const auto e=exact(c,point.position,c.transient?t:0);
-                    const double source=c.manufactured.empty()?value(c.source,point.position,c.transient?t:0):((c.transient?c.capacity*c.manufactured_rate*e.u:0)-diffusion_divergence(material,e));
-                    add_scalar_volume_point(element,point,material,c.transient?c.capacity/q:0,source,c.transient?local_reference.data():nullptr);
-                }
-                system.add(element.dofs,ids.data(),element.matrix.data(),element.rhs.data());
-            }
-            for(std::size_t ei=0;ei<space.boundary_count();++ei) {
-                const auto& edge=mesh.edges[ei];
-                const auto& bc=boundaries.at(edge.physical_tag);if(bc.type==ScalarBoundary::Type::dirichlet)continue;
-                const auto& data=boundary_geometry[ei];const auto dofs=space.boundary_dofs(ei);
-                ScalarLocalSystem element(static_cast<int>(dofs.size()));std::array<PetscInt,3> ids{};
-                for(std::size_t i=0;i<dofs.size();++i)ids[i]=space.algebra_id(dofs[i]);
-                for(const auto& point:data.quadrature.points) {
-                    const double g=boundary_value(c,bc,point.position,data.quadrature.normal,materials.cells[data.cell],c.transient?t:0);
-                    add_scalar_boundary_point(element,point,g,bc.robin_coefficient);
-                }
-                system.add(element.dofs,ids.data(),element.matrix.data(),element.rhs.data());
-            }
-            std::vector<PetscInt> constraints;std::vector<double> values;
-            for(std::size_t i=0;i<space.owned_size();++i) {
-                bool prescribed=false;double g=0;
-                for(int boundary:space.boundary_tags(i)) {
-                    const auto& bc=boundaries.at(boundary);if(bc.type!=ScalarBoundary::Type::dirichlet)continue;
-                    double next=boundary_value(c,bc,space.point(i),{},c.diffusivity,end);
-                    if(prescribed&&std::abs(g-next)>1e-12*std::max({1.,std::abs(g),std::abs(next)}))throw std::runtime_error("Conflicting Dirichlet corner values");
-                    prescribed=true;g=next;
-                }
-                if(prescribed) {constraints.push_back(space.algebra_id(i));values.push_back(stage?(1-af)*accepted[i]+af*g:g);}
-            }
-            system.constrain(constraints,values);
-            if(nullspace)system.constant_nullspace(1e-11);
+                    return c.manufactured.empty()?value(c.source,point.position,c.transient?t:0):
+                        ((c.transient?c.capacity*c.manufactured_rate*e.u:0)-diffusion_divergence(materials.cells[ci],e));
+                },
+                [&](std::size_t ei,const ScalarBoundaryPoint& point) {
+                    const auto& data=plan.traces[ei];
+                    return boundary_value(c,boundaries.at(data.tag),point.position,data.quadrature.normal,
+                                          materials.cells[data.cell],c.transient?t:0);
+                },
+                [&](const ScalarBoundary& bc,const Point& point) {
+                    return boundary_value(c,bc,point,{},c.diffusivity,end);
+                });
+            LinearSystem system(comm,layout);
+            scalar_detail::insert_scalar_assembly(system,plan,workspace);
             auto solved=system.solve(config.solver,true);
             auto next=solved.values,next_rate=rate;
             if(alpha&&c.transient)for(std::size_t i=0;i<next.size();++i) {
@@ -215,8 +157,9 @@ void solve_scalar2d(MPI_Comm comm,const MeshPartition& mesh,const Config& config
                     balance[0]+=p.weight*c.capacity*p.value[i]*(solved.values[node]-reference[node])/q;
                 }
             }
-            for(const auto& edge:mesh.edges) {
-                auto key=edge.nodes;std::sort(key.begin(),key.end());const auto adjacent=edge_cell.at(key);
+            for(std::size_t ei=0;ei<mesh.edges.size();++ei) {
+                const auto& edge=mesh.edges[ei];const auto& trace=plan.traces[ei];
+                const std::pair<std::size_t,int> adjacent{trace.cell,trace.local_edge};
                 const auto& cell=mesh.cells2[adjacent.first];const auto& data=geometry[adjacent.first];
                 const auto& material=materials.cells[adjacent.first];
                 const auto& x=mesh.nodes[edge.nodes[0]].position;const auto& y=mesh.nodes[edge.nodes[1]].position;

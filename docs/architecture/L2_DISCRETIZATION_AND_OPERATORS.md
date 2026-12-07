@@ -46,8 +46,9 @@ owned-row CSR；语义 space 分别保持 2 和 3。视图和源存储必须同�
 属于 `kernels`，只累加固定容量局部矩阵和 RHS。调用者提供积分点扩散系数、
 质量系数、源项与可选历史场；自然边界遵循 `k grad(u).n + alpha u = g`。
 kernel 不评价配置、不插入 PETSc、不通信、不提交历史。两条实际驱动
-`scalar2d.cpp` 和 `scalar_p2.cpp` 都使用这些接口；区域材料、非零 Dirichlet
-lifting、纯 Neumann 规范化、时间映射和 accepted/trial 仍由原驱动负责。
+`scalar2d.cpp` 和 `scalar_p2.cpp` 都使用这些接口。后续 FEM-GEN-02 将材料准备、
+FEM-GEN-03 将装配与约束提交提取为 physics 的私有共享实现；纯 Neumann 的
+物理均值归一化、时间映射和 accepted/trial 提交继续由原驱动负责。
 
 该交付是 G2/G4 的二维标量子集，不包含一般混合空间、统一形式图、任意约束、
 三维高阶、设备后端或通用多物理端口。接口细节与运行边界见
@@ -69,6 +70,38 @@ lifting、纯 Neumann 规范化、时间映射和 accepted/trial 仍由原驱动
 旧 kI 输入保留原签名/算术；新张量及 P2 区域材料的全部系数和解析后的标签进入
 独立重启签名域。该契约只覆盖静态分区域常张量，运行输入见
 [二维标量材料](../development/SCALAR_2D.md#区域与各向异性材料fem-gen-02)。
+
+### FEM-GEN-03：静态装配计划、试算工作区与约束提交
+
+`src/physics/scalar_assembly.hpp/.cpp` 是 P1/Q1 与 P2 的私有装配桥接，属于
+`physics`，消费既有空间、材料、局部 kernel 和 `LinearSystem`；不向 `fem` 或
+`algebra` 引入物理驱动依赖。`ScalarAssemblyPlan` 拥有固定体/边积分数据、原序
+代数行号、解析后的边界条件、相邻几何单元及 owned Dirichlet 支撑；仅保存值与
+索引，不保存指向自身成员的借用指针。空间、几何、分区或配置改变后重新准备。
+
+准备阶段先在 `local_stage` 完成本地几何、材料与外边条件校验，再共同检查配置
+标签的全局存在性，最后在独立的本地阶段准备 owned 约束。外边 owner 和其端点
+owner 可以不同；缺失外边条件必须先在几何阶段共同报告，不能让另一 rank 的
+端点标签查询先抛异常。布局构建及其 P2 Allgather 在这些本地回调之外。
+
+`ScalarAssemblyWorkspace` 只保存可覆盖的局部矩阵/RHS 和约束值，不拥有已接受
+时间历史。每次尝试先清零并完成全部本地数值评价，检查矩阵、载荷、Dirichlet
+值和 lifting 的有限性；全部 rank 完成错误归约后，才创建 PETSc 系统并按
+原序体单元、原序自然边界插入。`local_stage` 回调不含 MPI/PETSc collective，
+失败时广播首个出错 rank 的原因并共同退出，不发布部分装配系统。
+
+两个具体驱动通过模板参数提供源项、自然载荷与本质边界评价，保留原积分次序和
+各自的浮点乘法结合。源项/自然边界在 stage 时刻评价；Dirichlet 先计算端点
+值，再以 `(1-alpha_f)*accepted + alpha_f*g_endpoint` 映射到 alpha stage。
+相交条件按原标签次序合并，冲突门槛仍为 `1e-12*max(1,abs(g),abs(next))`。
+约束只作用于 owned 行；对称行列消元及非零 lifting 仍由 `LinearSystem` 完成。
+
+仅稳态且所有配置边界为 Neumann 时提交常数零空间，兼容性门槛保持 `1e-11`；
+物理体积零均值仍由驱动按 FE 积分计算。时间接受/重试、检查点签名、P2 整数
+空间身份和原输出协议不移入装配层。P1/Q1 的独立边界梯度通量诊断也保留。
+新增工作区使 P1/Q1 采用随本地单元/自然边界数增长的贡献暂存；未测量性能，
+不据此宣称加速或内存节省。本切片不提供一般 MPC、悬挂节点或通用形式引擎。
+源码与实际验收边界见 [FEM-GEN-03 证据](../research/data/fem-gen-03/validation.json)。
 
 借鉴 libCEED/MFEM，把算子理解为：全局分布式未知量 → 本地含 ghost 场 → 单元自由度 → 积分点值/梯度 → 物理响应 → 转置累加。对同一试探/检验空间的线性问题，可以用 `A = Pᵀ Eᵀ Bᵀ D B E P` 表示这一分解（此处暂不包含非零本质边界修正）：
 

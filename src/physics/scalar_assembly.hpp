@@ -1,0 +1,131 @@
+#pragma once
+/** Private assembly bridge for the existing P1/Q1 and Tri3/P2 drivers.
+ * The plan owns fixed geometry, resolved boundary data and algebra indices.
+ * The workspace owns only disposable trial contributions, never time history.
+ */
+#include "eonsim/scalar_space.hpp"
+#include "eonsim/scalar_operators.hpp"
+#include "eonsim/linear_system.hpp"
+#include "scalar_material_plan.hpp"
+#include <algorithm>
+#include <cmath>
+#include <limits>
+#include <string>
+
+namespace eonsim::scalar_detail {
+
+/// Work must be local: no MPI/PETSc collectives inside the callback. All ranks
+/// finish the same error reduction before proceeding to collective operations.
+template<class Work>
+void local_stage(MPI_Comm comm,const std::string& phase,const Work& work) {
+    int rank;MPI_Comm_rank(comm,&rank);
+    std::string error;
+    try {work();}catch(const std::exception& e){error=e.what();}
+    int failed=error.empty()?std::numeric_limits<int>::max():rank,first;
+    MPI_Allreduce(&failed,&first,1,MPI_INT,MPI_MIN,comm);
+    if(first==std::numeric_limits<int>::max())return;
+    int length=static_cast<int>(error.size());MPI_Bcast(&length,1,MPI_INT,first,comm);
+    error.resize(length);MPI_Bcast(error.data(),length,MPI_CHAR,first,comm);
+    throw std::runtime_error(phase+" failed on rank "+std::to_string(first)+": "+error);
+}
+
+struct ScalarAssemblyCell {
+    ScalarCellQuadrature quadrature;
+    std::array<Point,4> xyz{};
+    std::array<PetscInt,6> ids{};
+};
+
+struct ScalarAssemblyBoundary {
+    ScalarBoundaryQuadrature quadrature;
+    std::array<Point,2> endpoints{};
+    std::array<PetscInt,6> ids{};
+    std::size_t cell=0;
+    int local_edge=0;
+    int tag=0;
+};
+
+struct ScalarDirichletDof {
+    std::size_t local=0;
+    std::vector<int> tags; ///< Original boundary-tag order, Dirichlet only.
+};
+
+struct ScalarAssemblyPlan {
+    std::map<int,ScalarBoundary> boundaries;
+    ScalarMaterialPlan materials;
+    std::vector<ScalarAssemblyCell> cells;
+    std::vector<ScalarAssemblyBoundary> traces; ///< Original exterior-edge order.
+    std::vector<ScalarDirichletDof> dirichlet; ///< Owned DoFs only.
+    std::vector<PetscInt> fixed;
+    bool nullspace=false; ///< Steady problem with exclusively Neumann boundaries.
+};
+
+/// Collective preparation; layout construction remains outside the local stage.
+/// No repartitioning/renumbering. Rebuild when geometry, space or config changes.
+ScalarAssemblyPlan prepare_scalar_assembly(MPI_Comm comm,const ScalarSpace2D& space,
+                                            const Scalar2DConfig& config);
+
+struct ScalarAssemblyWorkspace {
+    explicit ScalarAssemblyWorkspace(const ScalarAssemblyPlan& plan);
+    std::vector<ScalarLocalSystem> contributions; ///< Cells, then natural traces.
+    std::vector<double> values;
+};
+
+/** Evaluate and validate all local trial data before any PETSc insertion.
+ * Concrete driver callbacks retain their source/flux arithmetic and time layers:
+ * source/natural use the stage time; essential uses the endpoint time. Templates
+ * inline these two real callers without virtual/function-pointer qpoint dispatch.
+ * reference is null for steady problems; alpha lifting uses the accepted field.
+ * A failed call leaves disposable workspace data and never publishes a system.
+ */
+template<class Source,class Natural,class Essential>
+void evaluate_scalar_assembly(MPI_Comm comm,const ScalarSpace2D& space,
+                              const ScalarAssemblyPlan& plan,ScalarAssemblyWorkspace& workspace,
+                              double mass_coefficient,const std::vector<double>* reference,
+                              const std::vector<double>& accepted,bool stage,double alpha_f,
+                              const Source& source,const Natural& natural,const Essential& essential) {
+    local_stage(comm,space.quadratic()?"P2 assembly data":"Scalar assembly data",[&] {
+        for(auto& item:workspace.contributions) {
+            item.matrix.fill(0);item.rhs.fill(0);
+        }
+        std::size_t slot=0;
+        for(std::size_t ci=0;ci<plan.cells.size();++ci) {
+            auto& element=workspace.contributions[slot++];
+            const auto dofs=space.cell_dofs(ci);
+            std::array<double,6> local_reference{};
+            if(reference)for(std::size_t i=0;i<dofs.size();++i)local_reference[i]=(*reference)[dofs[i]];
+            for(const auto& point:plan.cells[ci].quadrature.points)
+                add_scalar_volume_point(element,point,plan.materials.cells[ci],mass_coefficient,
+                                        source(ci,point),reference?local_reference.data():nullptr);
+        }
+        for(std::size_t ei=0;ei<plan.traces.size();++ei) {
+            const auto& trace=plan.traces[ei];const auto& bc=plan.boundaries.at(trace.tag);
+            if(bc.type==ScalarBoundary::Type::dirichlet)continue;
+            auto& element=workspace.contributions[slot++];
+            for(const auto& point:trace.quadrature.points)
+                add_scalar_boundary_point(element,point,natural(ei,point),bc.robin_coefficient);
+        }
+        for(std::size_t i=0;i<plan.dirichlet.size();++i) {
+            const auto& dof=plan.dirichlet[i];bool prescribed=false;double value=0;
+            for(int tag:dof.tags) {
+                const double next=essential(plan.boundaries.at(tag),space.point(dof.local));
+                if(!std::isfinite(next))throw std::runtime_error("Non-finite scalar Dirichlet value");
+                if(prescribed&&std::abs(value-next)>1e-12*std::max({1.,std::abs(value),std::abs(next)}))
+                    throw std::runtime_error(space.quadratic()?"Conflicting P2 Dirichlet data":"Conflicting Dirichlet corner values");
+                prescribed=true;value=next;
+            }
+            workspace.values[i]=stage?(1-alpha_f)*accepted[dof.local]+alpha_f*value:value;
+            if(!std::isfinite(workspace.values[i]))throw std::runtime_error("Non-finite scalar Dirichlet lifting");
+        }
+        for(const auto& item:workspace.contributions) {
+            for(double x:item.matrix)if(!std::isfinite(x))throw std::runtime_error("Non-finite scalar matrix");
+            for(double x:item.rhs)if(!std::isfinite(x))throw std::runtime_error("Non-finite scalar load");
+        }
+    });
+}
+
+/// Call only after evaluate_scalar_assembly succeeds on every rank. Preserve
+/// cell/trace insertion order; LinearSystem owns symmetric lifting/nullspace.
+void insert_scalar_assembly(LinearSystem& system,const ScalarAssemblyPlan& plan,
+                            const ScalarAssemblyWorkspace& workspace);
+
+} // namespace eonsim::scalar_detail
