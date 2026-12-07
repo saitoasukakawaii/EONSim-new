@@ -25,6 +25,23 @@ template<class Work> void rejects(const Work& work,const char* message) {
 
 static_assert(std::is_convertible_v<double,ScalarDiffusion2D>,"Scalar material assignment must remain convenient");
 static_assert(!std::is_convertible_v<ScalarDiffusion2D,double>,"A tensor must not silently lose its anisotropy");
+static_assert(!std::is_convertible_v<ScalarCapacity2D,double>,"A spatial capacity must not silently lose its gradient");
+
+void capacity_values_and_validation() {
+    const ScalarCapacity2D constant(2.5,-0.,0.);
+    require(constant.is_constant()&&constant.constant()==2.5,"Zero-gradient capacity must remain constant");
+    require(constant.evaluate(3,-4)==2.5,"Constant capacity arithmetic changed");
+    require(!std::signbit(constant.gradient()[0])&&!std::signbit(constant.gradient()[1]),"Capacity signed zeros not canonical");
+    const ScalarCapacity2D shifted(-6,1,2);
+    require(!shifted.is_constant(),"Nonzero capacity gradient lost");
+    near(shifted.evaluate(3,2),1,"Affine capacity in physical coordinates");
+    near(shifted.evaluate(4,3),4,"Affine capacity in physical coordinates");
+    const double nan=std::numeric_limits<double>::quiet_NaN(),inf=std::numeric_limits<double>::infinity();
+    for(double value:{0.,-1.,nan,inf})
+        rejects([&]{(void)ScalarCapacity2D(value);},"Invalid constant capacity accepted");
+    for(const auto values:{std::array<double,3>{nan,1,2},{1,inf,2},{1,2,nan},{1,-inf,2}})
+        rejects([&]{(void)ScalarCapacity2D(values[0],values[1],values[2]);},"Nonfinite affine capacity coefficient accepted");
+}
 
 void material_values_and_validation() {
     ScalarDiffusion2D scalar;
@@ -250,6 +267,69 @@ void tensor_reference_matrices() {
     near(xy,2.5,"Distorted Q1 off-diagonal energy");
 }
 
+void affine_capacity_reference_matrices() {
+    // Exact polynomial moments for c=1+x+2y: triangle moment
+    // integral x^a y^b = a! b!/(a+b+2)!, square moment = 1/((a+1)(b+1)).
+    // These nonuniform matrices distinguish pointwise weighting from evaluating
+    // c at a cell center. The same weighted matrix must multiply history.
+    const int p1[]={16,9,10,9,20,11,10,11,24};
+    const int p2[]={60,-9,-14,-16,-64,-20, -9,84,-19,4,-4,-56,
+                    -14,-19,108,-48,16,20, -16,4,-48,384,224,208,
+                    -64,-4,16,224,512,240, -20,-56,20,208,240,448};
+    const int q1[]={14,8,5,9,8,18,11,5,5,11,26,12,9,5,12,22};
+    const int* matrices[]={p1,p2,q1};
+    const double denominators[]={120,2520,72};
+    const ScalarElementSpec specs[]={{3,1},{3,2},{4,1}};
+    const double reference[]={2,-3,5,7,-11,13};
+    for(int kind=0;kind<3;++kind)for(bool translated:{false,true}) {
+        auto coordinates=kind==2?
+            std::array<Point,4>{{{0,0,0},{1,0,0},{1,1,0},{0,1,0}}}:
+            std::array<Point,4>{{{0,0,0},{1,0,0},{0,1,0},{}}};
+        if(translated)for(auto& point:coordinates){point[0]+=3;point[1]+=2;}
+        // A negative intercept is valid on the translated domain. Capacity
+        // positivity is a mesh-domain condition, not positivity at the origin.
+        const ScalarCapacity2D capacity(translated?-6:1,1,2);
+        const auto quadrature=make_scalar_cell_quadrature(coordinates,specs[kind]);
+        const int n=quadrature.dofs;ScalarLocalSystem local(n);
+        for(const auto& point:quadrature.points)
+            add_scalar_volume_point(local,point,0,capacity.evaluate(point.position[0],point.position[1]),0,reference);
+        for(int i=0;i<n;++i) {
+            double load=0;
+            for(int j=0;j<n;++j) {
+                const double expected=matrices[kind][n*i+j]/denominators[kind];
+                near(local.matrix[n*i+j],expected,"Exact affine capacity mass matrix");
+                load+=expected*reference[j];
+            }
+            near(local.rhs[i],load,"Exact affine capacity history load");
+        }
+    }
+}
+
+void distorted_affine_capacity_matrix() {
+    // Trapezoid x=2r-rs/2, y=s, det(J)=2-s/2. Integrate the
+    // polynomial c(x,y) Ni Nj det(J) on [0,1]^2 exactly; no diffusion
+    // stiffness is compared here because its mapped integrand is rational.
+    const std::array<Point,4> coordinates{{{0,0,0},{2,0,0},{1.5,1,0},{0,1,0}}};
+    const auto quadrature=make_scalar_cell_quadrature(coordinates,{4,1});
+    const ScalarCapacity2D capacity(1,1,2);ScalarLocalSystem local(4);
+    const double reference[]={2,-3,5,7};
+    for(const auto& point:quadrature.points)
+        add_scalar_volume_point(local,point,0,capacity.evaluate(point.position[0],point.position[1]),0,reference);
+    // Filled from rational monomial integration, independent of production
+    // basis tabulation and quadrature implementation.
+    const int numerator[]={1170,726,399,675, 726,1734,921,399,
+                           399,921,1924,856, 675,399,856,1500};
+    for(int i=0;i<4;++i) {
+        double load=0;
+        for(int j=0;j<4;++j) {
+            const double expected=numerator[4*i+j]/2880.;
+            near(local.matrix[4*i+j],expected,"Distorted Q1 affine capacity mass");
+            load+=expected*reference[j];
+        }
+        near(local.rhs[i],load,"Distorted Q1 affine capacity history");
+    }
+}
+
 void physical_geometry() {
     const std::array<Point,4> triangle{{{1,-2,0},{3,-1,0},{0,1,0},{}}};
     const auto t=make_scalar_cell_quadrature(triangle,{3,1});
@@ -397,8 +477,10 @@ void invalid_inputs() {
 
 int main() {
     try {
-        material_values_and_validation();basis_values_and_gradients();exact_reference_matrices();tensor_reference_matrices();
+        material_values_and_validation();capacity_values_and_validation();basis_values_and_gradients();
+        exact_reference_matrices();tensor_reference_matrices();affine_capacity_reference_matrices();
+        distorted_affine_capacity_matrix();
         physical_geometry();quadratic_trace();linear_trace();invalid_inputs();
-        std::cout<<"Scalar P1/P2/Q1 basis, isotropic/tensor cell/trace operators, geometry and rejected inputs passed\n";
+        std::cout<<"Scalar P1/P2/Q1 basis, isotropic/tensor cell/trace operators, affine capacity, geometry and rejected inputs passed\n";
     } catch(const std::exception& error) {std::cerr<<error.what()<<'\n';return 1;}
 }

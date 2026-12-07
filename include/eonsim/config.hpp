@@ -176,7 +176,8 @@ struct Scalar2DConfig {
     int degree=1;
     bool transient=false;
     ScalarDiffusion2D diffusivity;
-    double capacity=1,dt=.01;
+    ScalarCapacity2D capacity;
+    double dt=.01;
     double reaction=0; ///< Static nonnegative sink coefficient in c*u_dot-div(K*grad(u))+reaction*u=f.
     int steps=10;
     std::string manufactured; ///< Empty: user forcing; affine/quadratic/sine: analytical oracle.
@@ -184,7 +185,7 @@ struct Scalar2DConfig {
     ScalarFunction source,initial;
     std::vector<ScalarBoundary> boundaries;
     std::map<std::string,ScalarDiffusion2D> regions; ///< Physical XY diffusivity by dimension-2 name/tag.
-    std::map<std::string,double> capacity_regions; ///< Static positive capacity; unspecified tags use capacity.
+    std::map<std::string,ScalarCapacity2D> capacity_regions; ///< Static XY capacity laws; unspecified tags use capacity.
     std::map<std::string,double> reaction_regions; ///< Static nonnegative reaction; unspecified tags use reaction.
 };
 

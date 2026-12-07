@@ -36,6 +36,22 @@ ScalarAssemblyPlan prepare_scalar_assembly(MPI_Comm comm,const ScalarSpace2D& sp
             const auto& cell=mesh.cells2[ci];ScalarAssemblyCell data;
             for(int a=0;a<cell.vertices;++a)data.xyz[a]=mesh.nodes.at(cell.nodes[a]).position;
             data.quadrature=make_scalar_cell_quadrature(data.xyz,space.cell_spec(ci));
+            const auto& capacity=plan.materials.cell_capacities[ci];
+            // Physical affine c reaches its extrema at these geometry vertices:
+            // Tri3 is affine and valid Q1 uses nonnegative geometry shape values.
+            // Checking only interior Gauss points would miss a nonpositive corner.
+            for(int a=0;a<cell.vertices;++a) {
+                const double value=capacity.evaluate(data.xyz[a][0],data.xyz[a][1]);
+                if(!(value>0)||!std::isfinite(value))
+                    throw std::runtime_error("Scalar capacity must be positive and finite at every cell vertex");
+            }
+            for(std::size_t qi=0;qi<data.quadrature.points.size();++qi) {
+                const auto& point=data.quadrature.points[qi];
+                const double value=capacity.evaluate(point.position[0],point.position[1]);
+                if(!(value>0)||!std::isfinite(value))
+                    throw std::runtime_error("Scalar capacity must be positive and finite at quadrature points");
+                data.capacities[qi]=value;
+            }
             const auto dofs=space.cell_dofs(ci);
             for(std::size_t i=0;i<dofs.size();++i)data.ids[i]=space.algebra_id(dofs[i]);
             for(int a=0;a<cell.vertices;++a) {
