@@ -1,5 +1,11 @@
 # EONSim Knowledge Log
 
+## FEM-GEN-10 · 三次输入、载荷积分与场空间 · 2026-12-07
+
+新增[三次输入算法草稿](../../website/drafts/cubic-input-data-and-quadrature.md)，从仿射 r/Robin 乘二次场解释显式三次载荷需求，推导边迹、Tri3 Duffy Jacobian 和 Q1 物理复合的积分次数；明确增加输入次数不改变有限元场空间。生产固定于 [6ba2d85c](https://github.com/saitoasukakawaii/EONSim-new/commit/6ba2d85c4ae385d8abeab9338df99f6dffe27240)，最终源码/测试为 `df3edcaaabc1b855ac7c7608d4c3ec0be725b811`。
+
+[验证档案](data/fem-gen-10/validation.json)记录锁定 Release、2 CTest、41 唯一 Python 检查和7场景独立数值；P2二次patch节点差 `4.440892098500626e-15`。同版/旧域14次恢复、GEN09两族4次双向恢复全零差，mixed示例对独立FE差 `7.210676500335467e-12`。恢复夹具的共享字典/列表问题、原始120 records与有效104目标的不同口径均保留；最终源码 [源码 run 47782258534](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47782258534) 实际通过104项Release、69项Python（无数值失败/跳过/超时/复用），恢复gate一次完整通过104场景/146命令。最终文档检查和合并跟踪 [PR #105](https://github.com/saitoasukakawaii/EONSim-new/pull/105)。理论、源码、本地实际覆盖与远端检查分列；草稿未发布，没有新场空间、收敛阶或性能结论。
+
 ## FEM-GEN-09 · 仿射 Robin、闭边正性与边界交换 · 2026-12-07
 
 新增[仿射 Robin 算法草稿](../../website/drafts/affine-robin-traces-and-boundary-heat-balance.md)，从弱式解释边矩阵与完整自然载荷，区分 Robin stage 贡献和容量历史；用直边端点凸组合证明实际支撑上的严格正性，并说明 P2 场基符号无关。草稿区分实际边支撑与全域延拓、完整配置身份与边上等价采样，以及弱式边界交换与梯度重构通量诊断。生产源码固定于 [f25ed2da](https://github.com/saitoasukakawaii/EONSim-new/commit/f25ed2da38282a302aac3b7beb47345913dcfac9)，测试/示例固定于 [208f302b](https://github.com/saitoasukakawaii/EONSim-new/commit/208f302b33c5c9ed89401b045e737b44aa6fe71d)，[证据](data/fem-gen-09/validation.json)保存实际命令、原日志及文件指纹。
