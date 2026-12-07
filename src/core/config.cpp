@@ -649,7 +649,7 @@ Config read_config(const std::filesystem::path& path)
             throw std::runtime_error("Invalid FSI parameters");
     }
     if(const auto f=root["scalar2d"]) {
-        keys(f,{"degree","mode","diffusivity","capacity","reaction","dt","steps","manufactured","manufactured_rate","source","initial","boundaries","regions","capacity_regions","reaction_regions"},"scalar2d");
+        keys(f,{"degree","mode","diffusivity","capacity","reaction","dt","steps","manufactured","manufactured_rate","source","initial","boundaries","regions","capacity_regions","reaction_regions","source_regions"},"scalar2d");
         auto& c=config.scalar2d;
         if(f["degree"])c.degree=f["degree"].as<int>();
         if(c.degree!=1&&c.degree!=2)throw std::runtime_error("scalar2d.degree must be 1 or 2");
@@ -669,9 +669,19 @@ Config read_config(const std::filesystem::path& path)
         if(!c.manufactured.empty()&&c.manufactured!="affine"&&c.manufactured!="quadratic"&&c.manufactured!="sine")throw std::runtime_error("Unknown scalar2d manufactured solution");
         if(f["manufactured_rate"])c.manufactured_rate=f["manufactured_rate"].as<double>();
         if(!std::isfinite(c.manufactured_rate)||(!c.transient&&c.manufactured_rate!=0))throw std::runtime_error("Invalid manufactured time rate");
+        if(!c.manufactured.empty()&&f["source_regions"])
+            throw std::runtime_error("Manufactured scalar2d cannot use source_regions");
         if(!c.manufactured.empty()&&(f["source"]||f["initial"]||f["regions"]))throw std::runtime_error("Manufactured scalar2d selects its own forcing/initial state and one diffusivity law");
         if(f["source"])c.source=scalar_function(f["source"],"scalar2d.source");
         if(f["initial"])c.initial=scalar_function(f["initial"],"scalar2d.initial");
+        if(const auto sources=f["source_regions"]) {
+            if(!sources.IsMap())throw std::runtime_error("scalar2d.source_regions must map tags/names to source functions");
+            for(const auto& entry:sources) {
+                const auto name=entry.first.as<std::string>();
+                const auto source=scalar_function(entry.second,"scalar2d.source_regions."+name);
+                if(!c.source_regions.emplace(name,source).second)throw std::runtime_error("Duplicate scalar2d source region");
+            }
+        }
         if(f["regions"]) {
             if(!f["regions"].IsMap())throw std::runtime_error("scalar2d.regions must map tags/names to diffusivity");
             for(const auto& entry:f["regions"]) {

@@ -42,9 +42,15 @@ ScalarMaterialPlan prepare_scalar_materials(const MeshPartition& mesh,const Scal
             throw std::runtime_error("Duplicate scalar reaction tag/name");
         plan.affine_reaction=plan.affine_reaction||!entry.second.is_constant();
     }
+    for(const auto& entry:config.source_regions) {
+        if(!plan.source_regions.emplace(material_tag(mesh,entry.first),entry.second).second)
+            throw std::runtime_error("Duplicate scalar source tag/name");
+    }
     plan.cells.reserve(mesh.cells2.size());
     plan.cell_capacities.reserve(mesh.cells2.size());
     plan.cell_reactions.reserve(mesh.cells2.size());
+    // Preserve the uniform-source path without per-cell function storage.
+    if(!plan.source_regions.empty())plan.cell_sources.reserve(mesh.cells2.size());
     for(const auto& cell:mesh.cells2) {
         const auto material=plan.regions.find(cell.physical_tag);
         plan.cells.push_back(material==plan.regions.end()?config.diffusivity:material->second);
@@ -52,6 +58,10 @@ ScalarMaterialPlan prepare_scalar_materials(const MeshPartition& mesh,const Scal
         plan.cell_capacities.push_back(capacity==plan.capacity_regions.end()?config.capacity:capacity->second);
         const auto reaction=plan.reaction_regions.find(cell.physical_tag);
         plan.cell_reactions.push_back(reaction==plan.reaction_regions.end()?config.reaction:reaction->second);
+        if(!plan.source_regions.empty()) {
+            const auto source=plan.source_regions.find(cell.physical_tag);
+            plan.cell_sources.push_back(source==plan.source_regions.end()?config.source:source->second);
+        }
     }
     return plan;
 }
@@ -61,12 +71,14 @@ void verify_scalar_material_regions(MPI_Comm comm,const MeshPartition& mesh,cons
     for(const auto& material:plan.regions)tags.insert(material.first);
     for(const auto& capacity:plan.capacity_regions)tags.insert(capacity.first);
     for(const auto& reaction:plan.reaction_regions)tags.insert(reaction.first);
+    for(const auto& source:plan.source_regions)tags.insert(source.first);
     for(int tag:tags) {
         int local=0,global=0;
         for(const auto& cell:mesh.cells2)if(cell.physical_tag==tag)local=1;
         MPI_Allreduce(&local,&global,1,MPI_INT,MPI_MAX,comm);
         if(!global)throw std::runtime_error(plan.regions.count(tag)?"Scalar material tag absent from mesh":
-            (plan.capacity_regions.count(tag)?"Scalar capacity tag absent from mesh":"Scalar reaction tag absent from mesh"));
+            (plan.capacity_regions.count(tag)?"Scalar capacity tag absent from mesh":
+            (plan.reaction_regions.count(tag)?"Scalar reaction tag absent from mesh":"Scalar source tag absent from mesh")));
     }
 }
 

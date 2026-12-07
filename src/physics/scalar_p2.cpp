@@ -113,15 +113,23 @@ void solve_scalar_p2(MPI_Comm comm,const MeshPartition& mesh,const ScalarP2Space
     });
     TimeHistory history(accepted.size());TimeStepper clock(c.dt,c.steps,config.time_control);bool ready=false;
     const bool cubic_data=c.has_cubic_data();
-    const bool complete_boundary_signature=cubic_data||plan.affine_robin;
+    const bool regional_source=!materials.source_regions.empty();
+    const bool complete_function_signature=regional_source||cubic_data;
+    const bool complete_boundary_signature=complete_function_signature||plan.affine_robin;
     std::vector<double> parameters{double(c.transient),c.diffusivity.constant()[0],c.capacity.constant(),c.dt,
         double(config.time_integration.scheme),config.time_integration.rho_infinity,c.manufactured_rate};
     auto append=[&](const ScalarFunction& f) {
         parameters.insert(parameters.end(),f.polynomial.begin(),f.polynomial.end());
-        if(cubic_data)parameters.insert(parameters.end(),f.cubic.begin(),f.cubic.end());
+        if(complete_function_signature)parameters.insert(parameters.end(),f.cubic.begin(),f.cubic.end());
         parameters.push_back(f.rate);
     };
     append(c.source);append(c.initial);
+    if(regional_source) {
+        parameters.push_back(materials.source_regions.size());
+        for(const auto& entry:materials.source_regions) {
+            parameters.push_back(entry.first);append(entry.second);
+        }
+    }
     if(complete_boundary_signature)parameters.push_back(bc.size());
     for(const auto& item:bc) {
         const auto& coefficient=item.second.robin_coefficient;
@@ -134,7 +142,7 @@ void solve_scalar_p2(MPI_Comm comm,const MeshPartition& mesh,const ScalarP2Space
     const bool material_signature=!materials.isotropic||!materials.regions.empty();
     const bool regional_capacity=!materials.capacity_regions.empty();
     const bool reaction_signature=materials.affine_reaction||c.reaction.constant()>0||!materials.reaction_regions.empty();
-    if(cubic_data||plan.affine_robin||materials.affine_diffusion) {
+    if(complete_function_signature||plan.affine_robin||materials.affine_diffusion) {
         scalar_detail::append_scalar_affine_diffusion_signature(parameters,c.diffusivity,materials);
         scalar_detail::append_scalar_affine_capacity_signature(parameters,c.capacity,materials);
         scalar_detail::append_scalar_affine_reaction_signature(parameters,c.reaction,materials);
@@ -147,13 +155,14 @@ void solve_scalar_p2(MPI_Comm comm,const MeshPartition& mesh,const ScalarP2Space
     }
     parameters.push_back(config.time_control.events.size());parameters.insert(parameters.end(),config.time_control.events.begin(),config.time_control.events.end());
     parameters.push_back(config.time_control.step_sizes.size());parameters.insert(parameters.end(),config.time_control.step_sizes.begin(),config.time_control.step_sizes.end());
-    const std::string signature_domain=cubic_data?"scalar-p2-cubic-data-v1-":
+    const std::string signature_domain=regional_source?"scalar-p2-source-regions-v1-":
+        (cubic_data?"scalar-p2-cubic-data-v1-":
         (plan.affine_robin?"scalar-p2-affine-robin-v1-":
         (materials.affine_diffusion?"scalar-p2-affine-diffusion-v1-":
         (materials.affine_reaction?"scalar-p2-affine-reaction-v1-":
         (materials.affine_capacity?"scalar-p2-affine-capacity-v1-":
         (reaction_signature?"scalar-p2-reaction-v1-":
-        (regional_capacity?"scalar-p2-capacity-v1-":(material_signature?"scalar-p2-material-v2-":"scalar-p2-v1-")))))));
+        (regional_capacity?"scalar-p2-capacity-v1-":(material_signature?"scalar-p2-material-v2-":"scalar-p2-v1-"))))))));
     const auto signature=space_signature(state_signature(mesh,signature_domain+c.manufactured,parameters),s);
     if(!config.restart.empty()) {
         Checkpoint saved;
@@ -194,7 +203,7 @@ void solve_scalar_p2(MPI_Comm comm,const MeshPartition& mesh,const ScalarP2Space
             effective_dt,c.transient?&reference:nullptr,accepted,stage,af,
             [&](std::size_t ci,const ScalarVolumePoint& point,const ScalarDiffusion2D& material,double capacity,double reaction) {
                 const auto e=exact_p2(c,point.position,evaluation_time);
-                if(c.manufactured.empty())return evaluate(c.source,point.position,evaluation_time);
+                if(c.manufactured.empty())return evaluate(materials.cell_sources.empty()?c.source:materials.cell_sources[ci],point.position,evaluation_time);
                 double source=(c.transient?capacity*c.manufactured_rate*e.u:0)-diffusion_divergence(material,e);
                 const auto& divergence=plan.cells[ci].diffusion_divergence;
                 if(divergence[0]!=0||divergence[1]!=0)source-=divergence[0]*e.dx+divergence[1]*e.dy;

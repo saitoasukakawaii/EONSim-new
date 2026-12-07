@@ -15,6 +15,8 @@ struct ScalarMaterialPlan {
     std::vector<ScalarCapacity2D> cell_capacities; ///< Actual support is checked in geometry preparation.
     std::map<int,ScalarReaction2D> reaction_regions;
     std::vector<ScalarReaction2D> cell_reactions; ///< Actual support is checked in geometry preparation.
+    std::map<int,ScalarFunction> source_regions; ///< Known volume loads, independent of all material maps.
+    std::vector<ScalarFunction> cell_sources; ///< Owned copies in local cell order; empty when no overrides are configured.
     bool isotropic=true; ///< Includes the configured fallback, even if every cell overrides it.
     bool affine_diffusion=false; ///< Any configured nonzero derivative, including unused fallbacks/regions.
     bool affine_capacity=false; ///< Any configured nonzero gradient, including unused fallbacks/regions.
@@ -23,11 +25,12 @@ struct ScalarMaterialPlan {
 
 /// Local preparation only. Names resolve in dimension two; unlisted tags use
 /// each coefficient's configured fallback. Distinct names for the same tag
-/// within one coefficient map are rejected; diffusion, capacity and reaction may overlap.
+/// within one map are rejected; diffusion, capacity, reaction and source may overlap.
+/// Sources are selected here, but evaluated only at the solve's stage time.
 ScalarMaterialPlan prepare_scalar_materials(const MeshPartition& mesh,const Scalar2DConfig& config);
 
 /// One presence reduction per sorted union of configured tags. Empty local regions are
-/// valid; three empty coefficient maps perform no collective. Call after local errors
+/// valid; all four empty maps perform no collective. Call after local errors
 /// have been handled by the driver's existing preparation protocol.
 void verify_scalar_material_regions(MPI_Comm comm,const MeshPartition& mesh,const ScalarMaterialPlan& plan);
 
