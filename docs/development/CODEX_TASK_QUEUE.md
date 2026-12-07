@@ -1,8 +1,18 @@
 # EONSim Codex Task Queue
 
+## FEM-GEN-01 · 共用二维 H1 空间与局部算子 · 2026-12-06
+
+状态：review（实现及本地/远端验证完成，[PR #95](https://github.com/saitoasukakawaii/EONSim-new/pull/95) 待人工审查）。用户要求直接进入下一阶段；基线为已合入 ARCH-02–06 的 `aa492c334b619259eec320a2801bbd6061f67f7f`，分支 `codex/fem-g2-space-operators`。
+
+交付：统一 Tri3/P1、直边 Tri3/P2、Quad4/Q1 的空间描述、参考/物理 tabulation、trace 和质量/扩散/边界局部算子；以借用既有实体/owned-ghost/CSR 的空间视图同时接入 `scalar2d` 与 `scalar_p2` 的真实稳态和瞬态求解。保留现有配置、编号、分区/checkpoint 格式、时间接受与失败同步规则。
+
+本地验收：PETSc 3.23.7 Release 的 13/13 定向 CTest、35/35 Python 通过；CTest 与选测目录均为 136 项，无遗漏。三种空间四步 generalized-alpha 的新旧版本字段、历史、checkpoint 数据及双向恢复均观察到零差；跨版本探针为 MPI 1，原集成测试覆盖 P1/Q1 1/2/4 rank、P2 1/2 rank。原容差不变。完整命令与身份见 [FEM-GEN-01 验证记录](FEM_GEN_01_VALIDATION.json)。
+
+当前三种空间是本次共用基础实现的范围，不宣布完整 G2/G4、任意多物理、非匹配、Hex、GPU 或新的高阶模型已完成。实现提交 `063d2c5` 的[远端 CI](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47660000661)已实际通过 88/88 Release、57/57 Python，0 旧数值复用，四项必需检查成功。下一验收门是人工代码审查及基于最终 head 检查的合并；自动合并已因选测映射变更按既有规则明确 hold。后续扩展由具体新空间或物理问题及对应独立 oracle 驱动。
+
 ## ARCH-02–ARCH-06 · 模块职责与构建边界 · 2026-12-06
 
-状态：review。基线 `4d4fddd2e047c997e2cee6a02a28467bc145e553`；接续既有 [PR #94](https://github.com/saitoasukakawaii/EONSim-new/pull/94)，分支 `refactor/eonsim-arch-02-06`。
+状态：done。2026-12-06 已由 PR #94 合入 main `aa492c334b619259eec320a2801bbd6061f67f7f`；以下保留该阶段提交前的验证与审查记录。基线 `4d4fddd2e047c997e2cee6a02a28467bc145e553`；接续既有 [PR #94](https://github.com/saitoasukakawaii/EONSim-new/pull/94)，分支 `refactor/eonsim-arch-02-06`。
 
 | 任务 | 实际完成 |
 |---|---|

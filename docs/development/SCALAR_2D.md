@@ -3,6 +3,24 @@
 本增量提供平面 Tri3/P1、Quad4/Q1 及共边相容混合网格上的 Poisson 与瞬态扩散。
 它不是二维流体、曲面 PDE、非匹配接口或三维混合体网格支持。本二维标量路径的阶段验收最多 4 MPI rank；P2 支持限于下述直边三角形，不代表三维高阶或多节点资格认证。
 
+## 共用空间与局部算子（FEM-GEN-01）
+
+P1/Q1 与 P2 的两条生产求解路径共用下列接口，运行配置和文件格式保持原样：
+
+| 接口 | 职责 | 支持边界 |
+|---|---|---|
+| `ScalarElementSpec`、`ScalarBasis2D` | 将几何顶点数与场次数分开，评价参考值和梯度 | Tri3/P1、直边 Tri3/P2、Quad4/Q1；其他组合明确拒绝 |
+| `ScalarCellQuadrature`、`ScalarBoundaryQuadrature` | 固定体积分、物理梯度、直边 trace 及外法向 | 保留 16 个体积分点和 4 个边积分点，不改变积分精度声明 |
+| `ScalarSpace2D` | 借用已有单元/边 DoF、坐标、边界标签及代数编号 | 不复制或重编号；P2 中点由既有 entity space 提供 |
+| `make_scalar_layout` | 将上述空间适配为原有 `AlgebraLayout` | P1/Q1 的 space=2、P2 的 space=3，owned/ghost 和 CSR 保留 |
+| `ScalarLocalSystem` | 累加扩散、质量、源项与 Neumann/Robin 局部贡献 | 固定容量数组，无 MPI/PETSc；历史值及系数由驱动提供 |
+
+空间视图只在原分区与 P2 存储保持有效且不变时有效。几何和边界积分在准备阶段
+缓存；时间相关源项、自然载荷和非零 Dirichlet 仍在当前方法要求的阶段评价。
+两条驱动保留各自的失败汇总、历史接受和检查点签名，P2 的整数 entity 身份与
+VTK 二次三角形类型不变。该共享实现不增加新的单元种类、一般约束或物理模型。
+验收方法及实际结果见 [FEM-GEN-01 验证记录](FEM_GEN_01_VALIDATION.json)。
+
 ## 方程与局部离散
 
 求解 `capacity*u_dot - div(k*grad(u)) = source`；Poisson 删除时间项。

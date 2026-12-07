@@ -1,5 +1,17 @@
 # EONSim Codex Session Log
 
+## 2026-12-06 · FEM-GEN-01 共用二维 H1 空间与局部算子
+
+确认 PR #94 已合入 `aa492c334b619259eec320a2801bbd6061f67f7f`，从最新主线建立 `codex/fem-g2-space-operators`。现有 G2A/B/C 已提供二维 P2，所以下一增量聚焦两个真实驱动中的重复空间访问与积分装配，不把已有 P2 重新当成新增功能。
+
+新增纯本地 `ScalarElementSpec`、参考/物理 basis 与 trace、固定积分缓存和 `ScalarLocalSystem`；以 `ScalarSpace2D` 借用原网格/P2 实体，通过 `make_scalar_layout` 复用原所有权、语义与完整 CSR。`scalar2d` 和 `scalar_p2` 均接入共用体/边局部算子。三种支持组合、原质量乘法结合和边界累加次序、P2 局部失败汇总、时间接受/回滚、整数签名及输出格式保留。
+
+在已锁定 PETSc 3.23.7 的 Release 目录增量构建，先保留源码等同当前 main 的旧版二进制作为对照。13 项唯一 CTest 全通过，覆盖新解析算子、MPI 空间 oracle 与原 scalar2d/P2 空间、时间、失败和重启脚本；35 项选测/收据 Python 通过。早期选测检查曾在空间测试文件未落盘时报告目标缺失，完成文件后原检查通过。最终注册与选测目录均为 136 项，没有降低阈值或替换原回归。
+
+三组 `n=3`、高整数 ID、非零 D/N/Robin 的四步 generalized-alpha 对照共 27 条命令成功，完整字段、每步历史与第 2 步检查点双向恢复零差。五个 v3 dataset 的 schema、manifest、整数签名和全部数值一致。该追加探针为单 rank 固定分区，MPI 1/2/4 的其他覆盖由既有测试提供；不据此声称跨分区恢复或性能资格。详细命令、摘要与软件身份见[验证记录](FEM_GEN_01_VALIDATION.json)。
+
+按 development-log 模板形成[空间与局部算子知识草稿](../../website/drafts/shared-scalar-finite-element-operators.md)，区分理论、实际接口、独立 oracle 与完整求解证据；未做性能测量，草稿未发布。以实现提交 `063d2c5fba38bff5255e37dfda5a14f920885c5f` 创建 [PR #95](https://github.com/saitoasukakawaii/EONSim-new/pull/95)，API tree 与本地 index 同为 `18d37d8c45cf3e6736d5133f8e5260a1023a8cf7`。本次[远端 CI](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47660000661)实际执行 88/88 Release CTest、57/57 Python，0 跳过、0 旧收据复用；独立核对 plan/receipt/summary/JUnit 的唯一测试集合及三份 ZIP 的 API digest。网站和四项必需检查成功。`Agent PR Auto Merge` 实际输出 CI 变更需人工审查，PR 保持 open/unmerged；文档收尾不改变已验证生产源码。
+
 ## 2026-12-06 · ARCH-02–ARCH-06 完整实现
 
 读取用户分享的阶段计划、仓库契约和 PR #94 的实际差异，从 ARCH-01 主线 `4d4fddd` 完成剩余职责拆分，并保留既有 `6dd3666`/`ee5ecea` 历史、兼容脚本和测试。没有改变公共头文件、物理公式、默认配置、容差、DoF 编号、checkpoint 布局或集合通信顺序。

@@ -53,6 +53,19 @@ class SelectionTests(unittest.TestCase):
         self.assertTrue({'fluid_element_jacobian','domains_verification','fsi_element_jacobian','ale_time_verification'} <= set(got))
         self.assertNotIn('scalar2d_space',got)
 
+    def test_shared_scalar_modules_cover_both_space_drivers(self):
+        required={'scalar2d_space','scalar2d_time','scalar2d_failure',
+                  'scalar_p2_verification','scalar_p2_time','scalar_p2_restart','scalar_p2_failure'}
+        for path,oracle in (
+            ('src/fem/scalar_element.cpp','scalar_operator_oracles'),
+            ('src/physics/scalar_operators.cpp','scalar_operator_oracles'),
+            ('src/fem/scalar_space.cpp','scalar_space_oracles_mpi2'),
+        ):
+            with self.subTest(path=path):
+                got=set(s.classify([path],POLICY)['tests'])
+                self.assertTrue(required | {oracle} <= got)
+                self.assertNotIn('fsi_tube',got)
+
     def test_cpp_and_python_test_files_select_all_registered_variants(self):
         self.assertEqual(s.classify(['tests/verify_pc_plan.cpp'],POLICY)['tests'],
                          ['pc_plan_mpi1','pc_plan_mpi2','pc_plan_mpi4'])
