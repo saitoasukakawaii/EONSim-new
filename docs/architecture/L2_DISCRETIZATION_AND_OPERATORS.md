@@ -120,7 +120,7 @@ kernel 仍只消费数值，不解释标签、通信或提交历史。统一 K �
 manufactured 禁止组合保持。P1/Q1 既有容量率诊断使用同一单元 c。
 
 静态 c 不改变时间未知量：接受历史保存 u，alpha rate 保存 u 的算法导数；
-没有容量加权历史或新增 checkpoint dataset。不启用下述反应签名扩展时，省略容量映射或空映射保留原签名
+没有容量加权历史或新增 checkpoint dataset。不启用下述反应或仿射容量签名扩展时，省略容量映射或空映射保留原签名
 域与参数序列；非空映射分别使用 `scalar2d-capacity-v1-`、
 `scalar-p2-capacity-v1-`，记录完整 K 和 c 的默认值及排序覆盖，包括本 rank
 没有的区域和未被单元使用的默认值。配置身份不能只由本地实际单元系数推断。
@@ -128,7 +128,7 @@ manufactured 禁止组合保持。P1/Q1 既有容量率诊断使用同一单元 
 现有输出 `integral` 仍为 `integral(u)`；静态热容量解释下的储量为
 `integral(c*u)`，无反应的全 Neumann 情形满足其时间导数等于体源与外向梯度通量积分之和。
 瞬态质量项约束常数模态；实际反应全零的稳态纯 Neumann 按无容量权重的 FE 体积均值归一。
-连续/时变容量、非线性热容、焓及材料历史不在本切片；输入与可运行参照见
+FEM-GEN-04 不包含连续空间容量，仿射扩展见下文 FEM-GEN-06；时变容量、非线性热容、焓及材料历史仍未实现。输入与可运行参照见
 [区域容量说明](../development/SCALAR_2D.md#分区域静态容量fem-gen-04)。
 实现固定于 [b9d61323](https://github.com/saitoasukakawaii/EONSim-new/commit/b9d61323ab0f6f70799334d03979fd14d0541811)。
 本地 Release 已检查独立离散轨迹、加权储量、完整历史恢复与配置拒绝，实际网格、
@@ -147,7 +147,7 @@ manufactured 禁止组合保持。P1/Q1 既有容量率诊断使用同一单元 
 的 tag 按排序并集共同检查；名称、别名与系数错误先在本地准备阶段同步。
 
 局部 kernel 的反应系数只增加 `integral(r*N_i*N_j)`，不进入 reference 历史
-载荷。瞬态质量系数仍为 `c_cell/effective_dt`，只有它乘历史场；把 r 合并进
+载荷。单元常容量的瞬态质量系数仍为 `c_cell/effective_dt`，只有它乘历史场；把 r 合并进
 该系数会改变方程。alpha 的反应作用于 stage 未知量，时间层、端点恢复和
 非零 Dirichlet lifting 沿用。r 为零时跳过反应乘加，保留原扩散/质量算术。
 统一 K 的制造源项增加 `r_cell*u`，允许容量/反应区域；K 区域与 manufactured
@@ -160,7 +160,7 @@ manufactured 禁止组合保持。P1/Q1 既有容量率诊断使用同一单元 
 默认值或单 rank 结果。旧零反应配置不增加该归约。全局实际反应为零才执行原
 `1e-11` 相容性检查及 FE 体积零均值；有正反应时不投影载荷或减去解/制造解均值。
 
-反应默认值为正或映射非空时启用 `scalar2d-reaction-v1-` /
+未启用下述仿射容量域时，反应默认值为正或映射非空则启用 `scalar2d-reaction-v1-` /
 `scalar-p2-reaction-v1-`，完整记录 K/c/r 默认值、映射数量及排序后的规范 tag
 与系数，包括全零覆盖、未使用默认值和本 rank 没有的区域；反应 `+0/-0` 规范
 为同一数值。默认 r=0 且映射为空时，沿用原 K/c 签名域与参数序列。
@@ -182,6 +182,67 @@ P1/Q1 的反应积分独立使用求解所得 stage 场，已有率积分仍只�
 K/c 配置和 GEN04 区域容量域的跨版本零差结果，见
 [FEM-GEN-05 证据](../research/data/fem-gen-05/validation.json)。这些数值结论
 覆盖所列固定网格及 1/2 rank，不包含新的收敛阶或性能测量。源码[远端增量 CI](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47745259936) 已实际通过 **94/94 Release CTest、60/60 Python**，0 数值跳过、0 历史复用；源网站构建按改动范围跳过。最终文档检查与合并状态以 [PR #99](https://github.com/saitoasukakawaii/EONSim-new/pull/99) 为准。
+
+### FEM-GEN-06：仿射容量与实际单元支撑
+
+`capacity` 和 `capacity_regions` 统一接受旧正常量或严格的
+`{constant: c0, gradient: [gx, gy]}`；两键均必填，系数分别有限。
+`ScalarCapacity2D` 表示物理 XY 上静态 `c0+gx*x+gy*y`，区域覆盖整套函数。
+非零梯度允许负截距；只在实际使用该函数的单元上要求正有限，不对未使用
+fallback 的无支撑位置求值。零梯度规范为旧正常量，所有 signed zero 统一。
+
+实际单元的每个几何角点都必须 c>0 且有限。Tri3/P1、直边 Tri3/P2 的三顶点
+几何及 Q1 的四顶点几何形函数非负且和为 1，因此仿射 c 的单元内取值为角点
+值的凸组合，角点检查覆盖整个单元。该论证依赖几何形函数，不依赖 P2 场基
+函数的符号；不推广到任意高阶几何或非仿射系数。实际积分点仍执行正有限守卫。
+
+容量的支撑检查位于 solve 准备的既有 geometry `local_stage`；`-prepare` 对
+容量只验证语法/系数，不证明实际域正性。所有局部错误同步后才进入 K/c/r 标签
+排序并集的存在性归约，不新增 collective，不把 MPI 放入可能抛错的本地回调。
+
+`ScalarAssemblyCell::capacities` 与原 16 个积分点一一对应，准备后只读。
+`source(cell,point,c_q)`、局部质量/历史和 P1/Q1 的 stage 容量率/MMS 诊断消费
+同一缓存。瞬态矩阵为 `K_e+M_c,e/effective_dt+R_e`，历史载荷仅为
+`(M_c,e/effective_dt)*u_reference`；其中 `M_c,e=integral(c*N_i*N_j)`。
+常量单元保持原位置的一次除法与局部乘加次序，非恒定单元逐点相除。静态 c 不
+引入 `grad(c)`、材料历史或额外 checkpoint dataset；BDF2/alpha 历史、阶段与
+端点时间、lifting 和接受/重试规则均保留。统一 K 的 MMS 使用积分点 c，原
+K 区域/MMS 禁止组合及自然通量定义不变。
+
+任一配置梯度非零，包括未使用 fallback，优先启用
+`scalar2d-affine-capacity-v1-` / `scalar-p2-affine-capacity-v1-`。新域记录完整
+K/c/r 默认值、规范 tag 的排序映射和容量截距/梯度；当前单元取值不能替代完整
+配置身份。全部配置梯度为零时保留原域与参数次序。日志 `integral` 仍为
+`integral(u)`；静态容量储量为 `integral(c*u)`，全 Neumann 时满足 GEN05 的源汇关系。
+
+该缓存每本地单元增加 16 个 double，容量模型相较单值增加两个梯度分量；
+没有性能或峰值内存测量。实现与输入见
+[仿射容量说明](../development/SCALAR_2D.md#静态仿射容量fem-gen-06)。远端实现固定于
+[63cd861f73f98e9443d80d33f3537b45e81473f3](https://github.com/saitoasukakawaii/EONSim-new/commit/63cd861f73f98e9443d80d33f3537b45e81473f3)，
+其 tree `c174320bbd45188854f826680511b5cbc6837d7d` 与原本地实现
+`fdeef04685f63b743fa39c3450e2ad4eae7807da` 相同，基于
+`d8571036491501dc73b39cea4126320d5c1e6c3d`。Release 构建、六项不同
+CTest 与 33 项 Python 已通过；新数值 gate 首次覆盖 6 场景、12 命令、
+24 个接受步，GEN05 零梯度两场景/四次双向恢复均零差，mixed 示例实际满足
+`E=5+t` 的已记录误差范围。新增恢复 gate 的 33 项结果/43 命令包含四次零差
+恢复、十二项签名拒绝、十三项非法配置拒绝和四项单 rank 几何拒绝；后者覆盖
+内部 Gauss 点为正却角点非正及有限系数求值溢出。实际来源与范围见
+[FEM-GEN-06 验证记录](../research/data/fem-gen-06/validation.json)。本轮恢复后核对
+源码与原证据指纹一致，复用原本地通过证据，未重跑本地数值项。此前公开上传被自动审批
+阻止，用户随后明确批准。[PR #100](https://github.com/saitoasukakawaii/EONSim-new/pull/100) 已由账户 `saitoasukakawaii` 于北京时间 2026-12-07 13:27:49 合并为 [9362bd2c2ab80f9400b73ad1d7a44b7afb69dd88](https://github.com/saitoasukakawaii/EONSim-new/commit/9362bd2c2ab80f9400b73ad1d7a44b7afb69dd88)，
+其 tree 与已验证实现相同，父提交为 `d8571036491501dc73b39cea4126320d5c1e6c3d`；
+源码分支已删除。
+源码[远端增量 CI](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47754037574) 已实际通过
+**96/96 Release CTest、61/61 Python**，0 数值跳过、0 历史复用；六路测试名称
+集合一致，所有 receipt 来源指向本 run 与同树 checkout
+`70f53398abcbd68acfac6c892d1640a69656fad5`，三份 artifact ZIP 的字节数与摘要
+均已按 API 核对。精细误差仍来自原本地证据，不作为远端新增测量。
+源码[网站任务](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47754037486) 仅执行改动判定，构建及隔离检查步骤跳过；
+源码 96 项 CTest、61 项 Python 的证明冻结于 PR #100。后续记录基于
+`main@9362bd2c2ab80f9400b73ad1d7a44b7afb69dd88` 通过独立纯文档补充 PR 交付，
+required/new numerical 均为 0，不把源码证据计作跨 PR 复用；该补充的完整网站
+构建、四项保护检查及合并结果在对应 PR 的实际记录中归档。
+这些结果没有新增性能或收敛阶结论。
 
 借鉴 libCEED/MFEM，把算子理解为：全局分布式未知量 → 本地含 ghost 场 → 单元自由度 → 积分点值/梯度 → 物理响应 → 转置累加。对同一试探/检验空间的线性问题，可以用 `A = Pᵀ Eᵀ Bᵀ D B E P` 表示这一分解（此处暂不包含非零本质边界修正）：
 

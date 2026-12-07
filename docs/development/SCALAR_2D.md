@@ -1,7 +1,7 @@
 # 二维标量有限元
 
 本增量提供平面 Tri3/P1、Quad4/Q1 及共边相容混合网格上的 Poisson 与瞬态扩散，
-FEM-GEN-05 增加可选的静态非负反应项。
+FEM-GEN-05 增加可选的静态非负反应项，FEM-GEN-06 接入静态仿射容量，验收状态见对应小节。
 它不是二维流体、曲面 PDE、非匹配接口或三维混合体网格支持。本二维标量路径的阶段验收最多 4 MPI rank；P2 支持限于下述直边三角形，不代表三维高阶或多节点资格认证。
 
 ## 共用空间与局部算子（FEM-GEN-01）
@@ -56,8 +56,8 @@ P1/Q1 为先验证再插入增加了随本地单元/自然边界数增长的数�
 求解 `capacity*u_dot - div(K*grad(u)) + reaction*u = source`；
 `mode: poisson` 删除时间项，保留配置的反应项；reaction 默认为零。
 `K` 在物理 XY 坐标中给出，每个材料区域内为静态对称正定的 2×2 张量；
-正数 `k` 等价于 `K=k I`。capacity 为静态正标量，FEM-GEN-04 支持按二维材料
-区域覆盖；未覆盖区域采用统一默认值。
+正数 `k` 等价于 `K=k I`。capacity 为静态正系数，可按二维材料区域指定常数或
+物理 XY 上的仿射函数；未覆盖区域采用默认容量函数。
 P1 使用参考三角形，Q1 使用参考正方形上的双线性几何和形函数；Quad4 不拆成三角形。
 梯度和 Jacobian 在积分点评价。体积分使用四点 Gauss 的二维张量积，
 Tri3 经过 Duffy 映射；边积分使用四点 Gauss。畸变 Q1 的刚度一般不是多项式，
@@ -103,10 +103,10 @@ Tri3/P2 只接受直边三角形。
 内置 affine/quadratic/sine 制造解支持统一张量 K，源项使用完整的
 `K:Hessian(u)`，包含 `2*Kxy*u_xy`。制造解仍禁止同时指定 regions；
 分段扩散材料的解析界面条件应由用户显式给出 source 和边界数据。
-K 或 capacity 随空间连续变化、随时间变化，以及非线性和材料历史均未实现；
-分区域静态 capacity 的输入与制造源项规则见下文 FEM-GEN-04。
+K 的连续空间变化、系数随时间变化、非线性和材料历史均未实现；分区域常容量
+见下文 FEM-GEN-04，物理 XY 上的静态仿射容量见 FEM-GEN-06。
 
-当 reaction 为零且容量/反应区域映射均为空时，旧各向同性配置继续走原标量局部算术及 checkpoint 签名；矩阵 `[[k,0],[0,k]]`
+当 capacity 为常量、reaction 为零且容量/反应区域映射均为空时，旧各向同性配置继续走原标量局部算术及 checkpoint 签名；矩阵 `[[k,0],[0,k]]`
 与正数 k 使用同一签名。P1/Q1 的旧标量区域签名也保留。
 新的非各向同性材料或 P2 区域配置使用包含默认材料、全部区域 tag 及每个张量
 独立分量的签名域；更改任何这些材料数据会拒绝重启。即使默认材料暂未被任何
@@ -147,16 +147,17 @@ scalar2d:
     right_material: 5
 ```
 
-默认 capacity 和每个覆盖值都必须是正有限标量，不接受数组、函数或材料对象。
+本节常量形式的默认 capacity 和每个覆盖值都必须是正有限标量，不接受数组。
+严格的静态仿射对象是 FEM-GEN-06 新增形式，规则见下文；不支持任意表达式或函数。
 键按 dimension=2 的唯一 physical name 或正整数 tag 解析；名称与数字解析到
 同一个 tag 时，在同一映射内重复指定会拒绝。扩散与容量两个映射可覆盖相同或
 不同的 tag，各自独立回退默认值。指定但全局没有单元的 tag 会拒绝；某 rank
 没有该区域单元是合法情况。名称解析后的规范整数 tag 用于签名，不依赖 YAML
 映射顺序或名称/数字的等价写法。
 
-`ScalarMaterialPlan` 在准备阶段按本地单元原序缓存 `cell_capacities`。
+`ScalarMaterialPlan` 在准备阶段按本地单元原序保存 `cell_capacities`。
 名称、重复项与系数检查先完成本地错误同步，再对两种系数配置 tag 的排序并集
-逐项进行全局存在性检查；不能因本地没有该区域而跳过集合调用。每次试算用同一
+逐项进行全局存在性检查；不能因本地没有该区域而跳过集合调用。本节常量路径每次试算用同一
 `c_cell/effective_dt` 构造一致质量矩阵和历史载荷，保留原除法顺序；容量不进入
 自然边界通量。试算产生的非有限局部矩阵或载荷沿 FEM-GEN-03 的装配数据阶段共同报告。
 
@@ -166,7 +167,7 @@ scalar2d:
 单元容量计算率项；P2 仍没有这项日志诊断。
 
 容量在一次运行中静态不变，BDF2 保存的仍是 u 的接受历史，alpha 保存的仍是
-u 的算法导数，不保存容量加权场。reaction 为零且 `reaction_regions` 为空时，
+u 的算法导数，不保存容量加权场。所有容量梯度为零、reaction 为零且 `reaction_regions` 为空时，
 省略 `capacity_regions` 或写 `{}` 保留旧的
 checkpoint 签名域、参数序列及统一容量算术。有非空覆盖时，P1/Q1 使用
 `scalar2d-capacity-v1-`、P2 使用 `scalar-p2-capacity-v1-` 签名前缀；签名包含
@@ -174,7 +175,8 @@ checkpoint 签名域、参数序列及统一容量算术。有非空覆盖时，
 单元使用，或某个覆盖区域不在当前 rank 上，也记录其配置身份。修改这些系数
 会拒绝原 checkpoint；非空覆盖即使都等于默认值，也采用新签名域。
 checkpoint dataset、P2 整数空间身份、同分区恢复和 accepted/trial 协议沿用。
-若同时启用下文的反应签名域，则在完整 K/c 身份之后继续记录反应配置。
+若同时启用下文的反应签名域，则在完整 K/c 身份之后继续记录反应配置；
+FEM-GEN-06 的非零容量梯度使用优先级更高的完整仿射容量域。
 
 ### 可运行的分层容量示例
 
@@ -225,7 +227,8 @@ E=`7.140000000000011`，四个端点最大误差 `1.1546319456101628e-14`。
 远端 JUnit 实际报告容量 gate 的 6 场景/12 命令及重启 gate 的 20 项/29 命令；
 上述精细误差仍来自本地证据。最终文档 head 的检查及合并状态以
 [PR #98](https://github.com/saitoasukakawaii/EONSim-new/pull/98) 为准。
-连续/时变容量、非线性热容、焓或材料历史均不在本次支持范围。
+FEM-GEN-04 的上述验收仅覆盖静态区域常容量；仿射扩展另见 FEM-GEN-06。
+时变容量、非线性热容、焓或材料历史仍未实现。
 
 ## 静态非负反应（FEM-GEN-05）
 
@@ -252,7 +255,8 @@ scalar2d:
 
 ### 质量与反应有不同的历史语义
 
-令 `M_e` 为未加容量权重的一致质量矩阵，`K_e` 为扩散刚度，`q=effective_dt`。
+本节容量在单元内为常数时，令 `M_e` 为未加容量权重的一致质量矩阵，
+`K_e` 为扩散刚度，`q=effective_dt`。
 省略边界项时，瞬态局部系统为
 
 \[
@@ -265,8 +269,8 @@ b_e=f_e+(c_e/q)M_eu_{\mathrm{reference}}.
 非零 Dirichlet 的端点到 stage 映射沿用。BDF2 历史仍保存 u，alpha 历史仍保存
 u 的算法导数；没有反应材料历史或新增 checkpoint dataset。
 
-统一 K 的内置 manufactured 允许同时使用容量与反应区域，源项按单元在 stage
-时刻取 `c_cell*manufactured_rate*u - K:Hessian(u) + r_cell*u`。
+统一 K 的内置 manufactured 允许同时使用容量与反应区域；单元常容量时，源项
+在 stage 时刻取 `c_cell*manufactured_rate*u - K:Hessian(u) + r_cell*u`。
 `regions` 与 manufactured 的原禁止组合保持。反应是体内零阶项，不改变
 Neumann/Robin 的外向梯度通量定义，不引入内部边界载荷或 `grad(r)` 项。
 
@@ -286,16 +290,16 @@ Neumann 问题此时不检查旧的零总载荷条件，不设置常数零空间
 ### 零反应兼容与配置身份
 
 reaction 省略或为 0，且 `reaction_regions` 省略或为 `{}` 时，矩阵和制造源项
-跳过反应乘加，继续使用原 K/c 决定的签名域、参数序列与日志列。`+0` 与 `-0`
-采用同一反应签名数值。
+跳过反应乘加，保留旧日志列。未启用下文仿射容量域时，继续使用原 K/c 决定的
+签名域和参数序列。`+0` 与 `-0` 采用同一反应签名数值。
 
-默认 reaction>0 或反应映射非空时，分别启用 `scalar2d-reaction-v1-` 和
+在所有容量梯度为零的前提下，默认 reaction>0 或反应映射非空时，分别启用 `scalar2d-reaction-v1-` 和
 `scalar-p2-reaction-v1-`。新域记录完整 K/c/r 默认值及三个规范化映射的数量、
 排序 tag 与系数，包括本 rank 没有的区域和未被单元使用的默认值。非空全零
 覆盖仍属于新配置身份；改变默认值、增删或修改覆盖都须拒绝原 checkpoint。
 数值相同的名称/数字区域写法以及反应的两种带符号零保持同一规范身份。
 
-P1/Q1 仅在上述反应签名配置下追加 `stage_reaction_integral=integral(r*u_stage)`，
+P1/Q1 仅在默认 reaction>0 或反应映射非空时追加 `stage_reaction_integral=integral(r*u_stage)`，
 已有 `stage_rate_integral` 仍仅表示容量率项，`integral` 仍为端点 `integral(u)`。
 `stage_flux_balance` 增加反应积分；P2 没有新增这些 stage 积分日志。
 对全 Neumann 问题，静态容量储量 `E=integral(c*u)` 满足
@@ -349,6 +353,157 @@ mpiexec -n 2 build/release/eonsim -case build/scalar-reaction/layered_reaction.y
 源码[远端增量 CI](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47745259936) 已实际通过 **94/94 Release CTest、60/60 Python**，0 数值跳过、0 历史复用；源网站构建按改动范围跳过。最终文档检查与合并状态以
 [PR #99](https://github.com/saitoasukakawaii/EONSim-new/pull/99) 为准。
 当前不支持负反应、连续或时变反应、非线性反应和材料历史；没有新增拓扑。
+
+## 静态仿射容量（FEM-GEN-06）
+
+现有 P1/Q1、共形混合网格和直边 Tri3/P2 可在物理 XY 坐标上使用
+`c(x,y)=c0+gx*x+gy*y`。`capacity` 与 `capacity_regions` 使用同一种输入：
+
+```yaml
+scalar2d:
+  mode: diffusion
+  diffusivity: [[3, 1], [1, 2]]
+  capacity: {constant: 1, gradient: [1, 2]}
+  capacity_regions:
+    right_material: {constant: 4, gradient: [-0.5, 1]}
+```
+
+仿射对象严格要求 `constant` 和长度为 2 的 `gradient`，两键均必填；未知键、
+重复键、数组长度错误、非标量分量和非有限系数均拒绝。没有表达式、时间 rate、
+z 分量或参考单元坐标含义。原正有限数值仍是合法容量。区域条目覆盖整套容量
+函数，例如把 `right_material` 改为 `2` 就在该区域使用常量 2，不叠加默认梯度。
+不同区域可连续，也可在共形界面跳跃；没有新增界面状态或通量项。
+
+梯度非零时，截距可以为零或负数，只要实际支撑单元上的容量为正有限。例如
+`{constant: -1, gradient: [1, 0]}` 在 `2<=x<=3` 的网格上取值为 1 到 2。
+全部实际区域都有覆盖时，未使用的仿射 fallback 只检查系数合法性，不在无支撑
+位置求值。名称、二维 tag、别名重复及全局区域存在性沿用；本地无区域仍合法。
+梯度全零时规范为旧正常量，constant 必须为正有限；带符号零采用同一身份。
+
+### 单元支撑正性与准备边界
+
+求解准备检查每个实际单元的全部几何角点。Tri3 的三个重心形函数和 Q1 的
+四个几何形函数在参考域内均非负且和为 1，物理坐标由它们插值得到；对仿射 c，
+因此有 `c(x(xi))=sum_a N_geometry_a(xi)*c(x_a)`。所有角点严格为正即可保证
+整个单元为正。P2 仍是三顶点直边几何，不能用其可能为负的二次场形函数替代
+这个几何论证。角点为零也必须拒绝，不能仅因内部 Gauss 点为正而接受。
+
+实现仍逐一验证实际积分点求值为正有限，防止浮点溢出或消减后的非法值进入
+质量项。`-prepare` 对容量执行语法与系数合法性检查，不证明实际网格上的正性；
+这项检查在 solve 的 `Scalar geometry` / `P2 geometry` 的 `local_stage` 中执行。
+单 rank 出错先同步首个失败 rank 和原因，再终止；没有新增 collective。
+K/c/r 标签存在性归约仍位于本地错误同步之后。
+
+### 积分点容量、时间历史与配置身份
+
+`ScalarCapacity2D` 保存一个截距和两个梯度分量；`ScalarAssemblyCell::capacities`
+按原 16 个积分点的顺序缓存静态 c。令 `M_c,e=integral(c*N_i*N_j)`，
+`R_e=integral(r*N_i*N_j)`，省略边界项的瞬态系统为
+
+\[
+A_e=K_e+M_{c,e}/q+R_e,\qquad
+b_e=f_e+(M_{c,e}/q)u_{\mathrm{reference}},\quad q=\mathrm{effective\_dt}.
+\]
+
+每个积分点以同一 `c_q/q` 累加质量矩阵和历史载荷。常量单元仍在原单元循环位置
+只做一次除法；仿射单元逐点除，保留既有局部乘加次序。两驱动通过
+`source(cell,point,c_q)` 使用同一缓存，统一 K 的 MMS 为
+`c_q*manufactured_rate*u-K:Hessian(u)+r_cell*u`；不新增 `grad(c)` 或 `partial_t(c)` 项。
+P1/Q1 的 stage 容量率和制造源项诊断读取同一缓存，反应与边界通量定义不变。
+容量静态不变，BDF2 继续保存 u，alpha 继续保存 u 的算法率；端点恢复、lifting、
+接受/重试协议和 checkpoint dataset 均沿用。
+
+任一配置容量梯度非零时，优先使用 `scalar2d-affine-capacity-v1-` /
+`scalar-p2-affine-capacity-v1-`。新域记录完整 K/c/r 默认值和排序后的规范映射，
+容量记录截距及 XY 梯度，包括未使用 fallback 和本 rank 没有的区域。所有配置
+梯度均为零时保留原各域与参数次序；`{constant: 2, gradient: [0, -0]}` 与 `2`
+规范等价。新域不使用当前单元采样值代替完整配置身份。
+
+缓存每本地单元增加 16 个 double，容量模型相较原单值增加两个梯度分量。
+没有增加 DoF、稀疏图或时间历史；尚无速度、峰值内存或扩展性测量。
+
+### 仿射容量示例与验证状态
+
+[affine_capacity.yaml](../../cases/scalar2d/affine_capacity.yaml) 复用
+[layered_capacity.msh](../../cases/scalar2d/layered_capacity.msh)：单位方形 mixed
+P1/Q1、`c=1+x+2y`、K=`[[3,1],[1,2]]`、u0=2、source=1、reaction=0，四边零 Neumann。
+配置 BDF2、`dt: 0.035`、`steps: 4` 和请求步长 `[0.03,0.05,0.02,0.04]`，
+目标端点为 `[0.03,0.08,0.10,0.14]`；`dt*steps` 决定终时，请求步长不延长终时。
+
+```sh
+mkdir -p build/scalar-affine-capacity
+cp cases/scalar2d/affine_capacity.yaml cases/scalar2d/layered_capacity.msh build/scalar-affine-capacity/
+build/release/eonsim -case build/scalar-affine-capacity/affine_capacity.yaml -prepare build/scalar-affine-capacity/part -parts 2
+mpiexec -n 2 build/release/eonsim -case build/scalar-affine-capacity/affine_capacity.yaml -partition build/scalar-affine-capacity/part
+```
+
+可执行文件路径按实际构建目录替换。静态 c 的全 Neumann 储量满足
+`d/dt integral(c*u)+integral(r*u)=integral(source)+integral(value)`。
+本例 `E(0)=2*(1+1/2+1)=5`，因此理论目标 `E(t)=5+t`，终值为 5.14；
+场 u 一般不均匀，日志 `integral` 仍为 `integral(u)`。应重积分输出 FE 场检查 E，
+不能把源项装配和作为独立守恒证据。
+
+本例实际 MPI2 运行已完成四步，输出为 24 个单元、25 个 owned 节点；独立五点
+积分得到最终 `E=5.139999999999994`，四端点最大储量误差为
+`6.217248937900877e-15`，相应离散 BDF 储量率对 1 的最大差为
+`4.598543767997398e-13`。末步日志的重建梯度 `stage_flux_balance` 为
+`-0.002256073797067215`；它与给定自然载荷的弱式储量关系及代数残量含义不同。
+
+本地 Release 构建及六项不同 CTest（`scalar_operator_oracles`、`scalar_capacity`、
+`scalar_capacity_restart`、`scalar_reaction`、`scalar_affine_capacity`、
+`scalar_affine_capacity_restart`）已通过，33 项 Python 选测检查通过。
+新增数值 gate 首次执行 6 场景、12 条命令、24 个
+接受步：416 对场/算法率数值最大差 `3.185229857649574e-11`，80 个诊断值最大差
+`1.1022294188478554e-12`，8 个实际储量点最大误差 `1.7763568394002505e-15`，
+36 对 MPI1/2 数值最大差 `3.1086244689504383e-15`。平移 P2 例的实际输出域为
+`x=[2,3]`、`y=[1,2]`，负截距容量在有效角点上取值范围为 0.5 到 2.5。
+
+对独立参考轨迹改用质心容量，六例的最大场差范围为
+`[0.0037064997491391694,0.24470943483490615]`；忽略梯度的五例范围为
+`[0.031773335369612354,1.22620230370908]`。这是独立参考的灵敏度检查，
+没有修改生产可执行程序注入故障；负截距例不执行不合法的负常容量参照。
+GEN05 零梯度跨版本对照的两场景、22 条新命令已通过：602 对快照、308 对历史、
+20 对 HDF5 dataset 的 132 对数值均零差，四次双向恢复成功。
+
+新增 `scalar_affine_capacity_restart` 有 33 项结果、43 条命令，其中 14 条
+成功命令、29 条预期拒绝。Q1 alpha 与 P2 BDF2 的四次恢复比较 172 对场/率及
+92 对历史数值，全部零差；断点前的 86 对场/率与 46 对历史数值也全部零差。
+十二项签名变更拒绝覆盖完整 K/c/r 身份，包括未使用 fallback；十三项非法
+配置拒绝覆盖格式、系数和区域身份。另有两个单例区域正对照及四项单 rank
+几何拒绝：P1 零角点、P2 负角点和两空间的有限系数求值溢出均准确报告 rank 1。
+零/负角点例的内部 Gauss4/Gauss5 采样仍为正，证明只查内部点会漏掉这些配置。
+原检查点、输出和分区的保护检查通过，非法求解没有发布字段或新检查点。
+
+远端实现固定于 [63cd861f73f98e9443d80d33f3537b45e81473f3](https://github.com/saitoasukakawaii/EONSim-new/commit/63cd861f73f98e9443d80d33f3537b45e81473f3)，
+其 tree `c174320bbd45188854f826680511b5cbc6837d7d` 与原本地实现
+`fdeef04685f63b743fa39c3450e2ad4eae7807da` 完全相同，基线为
+`d8571036491501dc73b39cea4126320d5c1e6c3d`。已测二进制 SHA256 为
+`73166911b873f6c07dc41c0227a0129446bbd263fc7faf26fe3419cd33f61989`。
+本轮恢复工作区后核对源码与证据指纹一致，复用上述原本地通过证据，未重跑本地数值项。
+此前自动审批曾阻止公开上传；用户随后明确批准将本次改动公开到
+`saitoasukakawaii/EONSim-new`。[PR #100](https://github.com/saitoasukakawaii/EONSim-new/pull/100) 已由账户 `saitoasukakawaii` 于北京时间 2026-12-07 13:27:49 合并为 [9362bd2c2ab80f9400b73ad1d7a44b7afb69dd88](https://github.com/saitoasukakawaii/EONSim-new/commit/9362bd2c2ab80f9400b73ad1d7a44b7afb69dd88)，
+合并 tree 仍为 `c174320bbd45188854f826680511b5cbc6837d7d`，父提交为上述开发基线；
+源码分支已删除。
+源码[远端增量 CI](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47754037574) 已实际通过
+**96/96 Release CTest、61/61 Python**，0 数值跳过、0 历史复用。plan、summary、
+selected-inventory、JUnit、CTest dashboard 和 receipt 六路 96 项名称集合一致，
+全部来源指向本 run 与 checkout `70f53398abcbd68acfac6c892d1640a69656fad5`，
+其 tree 与实现相同；三个 artifact ZIP 的字节数和 SHA256 已按 API 元数据核对。
+远端 JUnit 报告新增数值 gate 为 6 场景/12 命令，恢复 gate 为 33 场景/43 命令；
+上文精细误差继续引用原本地证据，不计为远端新增测量。
+
+源码阶段的[网站任务](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47754037486) 仅执行改动判定，
+网站构建和 Markdown/草稿隔离步骤按范围跳过。源码的 96 项 CTest、61 项 Python
+及其来源已随 PR #100 冻结。后续记录基于 `main@9362bd2c2ab80f9400b73ad1d7a44b7afb69dd88`
+通过独立纯文档补充 PR 交付；纯文档范围的 required/new numerical 均为 0，
+不把源码的 96 项证据计作跨 PR 复用。完整网站构建、四项保护检查和文档合并结果
+在对应补充 PR 的实际记录中归档。
+
+原始新数值和恢复证据分别为 `build/fem-gen-06-release/scalar_affine_capacity/evidence.json`
+和 `build/fem-gen-06-release/scalar_affine_capacity_restart/evidence.json`；源码身份、
+命令、摘要与交付状态见 [FEM-GEN-06 验证记录](../research/data/fem-gen-06/validation.json)。已知数值范围是所列
+固定小网格和 1/2 rank，没有新的空间/时间加密阶。时变/非线性容量、更高次空间
+系数、连续 K/r、新拓扑及性能资格均未扩展。
 
 ## 运行一个混合网格算例
 
@@ -455,7 +610,7 @@ checkpoint 保存格式所需完整历史、步长/ready、参数及二维拓扑
 
 `stage_boundary_flux` 独立积分有限元梯度；`stage_flux_balance` 为
 `integral(capacity*u_dot)+integral(reaction*u_stage)-integral(source)-integral(n·K·grad(u))`。
-其中 capacity 使用实际单元值；日志 `integral` 仍是未加权的 `integral(u)`。
+其中 capacity 使用实际积分点值；日志 `integral` 仍是未加权的 `integral(u)`。
 P1/Q1 的 `stage_reaction_integral` 按上文反应配置规则输出；无反应时保留旧日志列。
 连续 Galerkin 单元梯度通量不保证有限网格上局部守恒，非仿射解的该差值应随加密收敛，
 不能把装配残量恒等式当独立通量证据。`l2_error/h1_error` 仅在 manufactured 模式输出。
@@ -493,7 +648,8 @@ Robin 使用同一约定 `n·K·grad(u) + coefficient*u = value`，coefficient �
 ### FEM-G2C：P2 瞬态扩散
 
 `degree: 2`、`mode: diffusion` 采用一致质量矩阵，支持 BE、变步 BDF2 和一阶 generalized-alpha。
-几何、分区和边空间沿用 G2A；FEM-GEN-04 将 capacity 扩展为上文静态区域正标量，
+几何、分区和边空间沿用 G2A；FEM-GEN-04 支持静态区域正常量，FEM-GEN-06
+将 capacity 扩展为上文静态仿射函数，其新增验收范围以对应小节为准；
 FEM-GEN-02 中 diffusivity 采用上文静态区域材料契约。将上文统一容量绝热算例的
 网格生成为 `--topology tri` 并添加 `degree: 2`，重新 prepare 后即可运行；边界、初态和源项
 继续使用现有 polynomial/rate 数据格式。

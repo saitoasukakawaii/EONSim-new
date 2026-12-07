@@ -1,8 +1,20 @@
 # EONSim Codex Task Queue
 
+## FEM-GEN-06 · 静态仿射空间容量 · 2026-12-07
+
+状态：**done（实现及源码验收完成，PR #100 已合入 main）**。已核实 [PR #100](https://github.com/saitoasukakawaii/EONSim-new/pull/100) 于北京时间 2026-12-07 13:27:49 由账户 `saitoasukakawaii` 合并为 `9362bd2c2ab80f9400b73ad1d7a44b7afb69dd88`，四项必需检查成功。基线 `d8571036491501dc73b39cea4126320d5c1e6c3d`；原本地实现 `fdeef04685f63b743fa39c3450e2ad4eae7807da`、远端实现 `63cd861f73f98e9443d80d33f3537b45e81473f3` 与合并提交的完整 tree 均为 `c174320bbd45188854f826680511b5cbc6837d7d`。本次独立补充 PR 仅归档文档与证据，其最终检查和合并结果见对应 PR。
+
+已完成 P1/Q1/P2 静态物理 XY 仿射容量、逐积分点质量/历史/MMS/诊断、实际单元闭域正性、严格配置与完整新签名、零梯度旧域兼容及可运行 mixed 示例。原 Release 构建、6 项唯一 CTest、33 Python 通过；本轮源码与证据指纹复核一致，复用历史通过证据，本轮未运行这些本地测试；146 项 catalog/inventory、434 条原映射覆盖不减。独立 6 场景有 416 个场/率对，最大差 `3.185229857649574e-11`；恢复 gate 4 次恢复零差、29 预期拒绝及 2 个正对照；GEN05 双向跨版本 4 次恢复、602 字段/308 历史/20 dataset 对全零差。mixed 示例的实际储量 `E=5+t` 最大差 `6.217248937900877e-15`。
+
+此前自动审批的公开上传阻塞已由用户对指定仓库的显式授权解除。本轮原工作区恢复后，先上传同树源码再创建 PR #100；[源码 CI](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47754037574) 已实际通过 96 Release 与 61 Python，测试清单及证据来源已核对。源码已合并，文档补充 PR 从新 main 接续；它独立执行文档检查，不将 PR #100 的 96 项报告为本 PR 的跨 PR 复用。原有数值容差、保护和公开网站发布规则保持。
+
+[完整进度](CODEX_PROGRESS.md) · [会话日志](CODEX_SESSION_LOG.md) · [结构化证据](../research/data/fem-gen-06/validation.json) · [输入说明](SCALAR_2D.md) · [未发布草稿](../../website/drafts/affine-capacity-and-positive-cell-support.md)。容量时变/非线性、新拓扑、新收敛阶和性能资格继续开放；本阶段远端交付完成前不领取下一阶段。
+
+实现提交 `63cd861f73f98e9443d80d33f3537b45e81473f3` 的[源码增量 CI](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47754037574) 已实际通过 **96/96 Release CTest、61/61 Python**，0 数值跳过、0 历史复用。plan/summary/selected-inventory/JUnit/CTest dashboard/receipt 六路 96 项名称集合相同，全部来源指向本 run 与 checkout `70f53398abcbd68acfac6c892d1640a69656fad5`，其 tree 与源码相同；合并预览的父提交精确为基线与源码 head。三个 artifact ZIP 的字节数和 SHA256 与 API 元数据相符，运行时锁一致。远端 JUnit 实际记录新增 affine gate 的 6 场景/12 命令（1.41102 秒）、restart 的 33 项结果/43 命令（6.45282 秒）；精细误差仍引用原本地独立证据。源码阶段网站任务只执行范围判定，完整构建与隔离步骤跳过。[PR #100](https://github.com/saitoasukakawaii/EONSim-new/pull/100) 已合并，其 96 项数值与 61 项 Python 资格固定于上述源码 run。后续文档独立成 PR，不改变已验证源码，按纯文档范围预期 required/new numerical 均为 0；不将源码资格计作跨 PR 复用。完整网站、Markdown、草稿隔离、最终 head 四项保护检查及合并事实见该文档补充 PR 的记录。
+
 ## FEM-GEN-05 · 静态区域反应扩散 · 2026-12-07
 
-状态：review。本地实现及源码远端增量 CI 验收完成，[PR #99](https://github.com/saitoasukakawaii/EONSim-new/pull/99) 文档收尾待最终检查。用户要求直接执行并沿用本会话直接合并授权；仍按最终 head 四项必需检查及锁定 SHA squash 交付，不绕过保护。基线 `c3007380e88b015986564b564fb23ad65e4ca314`，分支 `codex/fem-gen-05-reaction`，实现 `10bccaa49642b9d48317e61ca80bbfdf9be4d396`。
+状态：done。已核实 [PR #99](https://github.com/saitoasukakawaii/EONSim-new/pull/99) 于北京时间 2026-12-07 12:11:03 合入 `d8571036491501dc73b39cea4126320d5c1e6c3d`；最终四项保护检查成功，文档 CI 复用源码 run 47745259936 的 94 项数值证据，网站完整构建及草稿隔离通过。以下保留开发与源码验收来源。实现 `10bccaa49642b9d48317e61ca80bbfdf9be4d396`，基线 `c3007380e88b015986564b564fb23ad65e4ca314`。
 
 交付：现有 P1/Q1/P2 加入有限非负 `reaction` 和独立 `reaction_regions`，局部反应矩阵与容量历史载荷分离；全局实际单元 r 决定稳态全 Neumann 的定解/零空间。MMS、阶段反应积分、完整 K/c/r 恢复身份和 signed zero 规范化同步实现，旧零反应路径保持。
 

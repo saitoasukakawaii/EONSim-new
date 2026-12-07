@@ -1,5 +1,65 @@
 # EONSim Codex Session Log
 
+## 2026-12-07 · FEM-GEN-06 工作区恢复、优先上传与 PR 接续
+
+用户已明确允许将本次改动公开上传至 `saitoasukakawaii/EONSim-new`，并要求重新接续 FEM-GEN-06、优先上传代码、最后完成 PR 合并。此前两次自动审批拒绝的原始记录保留在下节和验证归档的 `delivery_history`；该公开授权阻塞现已解除。
+
+中间会话无法访问上一轮的开发目录，因而只做只读恢复检查并报告源码尚未在远端。本轮实际工作区重新可读，确认原实现 `fdeef04685f63b743fa39c3450e2ad4eae7807da`、原文档 `0dfcfdb67a2a9354b40b4c546afc52a5d2d31686`、完整 patch 和原始数值证据均保留。根代理与独立代理逐字节核实 16 源码文件、33 条/31 个独立证据文件指纹、新数值/恢复/跨版本 commands/results、两个完整探针及 GEN05/06 双二进制身份。所有内容与原归档一致；直接接续已有真实实现，没有根据摘要另写替代实现。复用原 6 项唯一 CTest 和 33 项 Python 通过证据，本轮未重新运行本地数值或 Python。
+
+先通过 GitHub connector 上传源码树，远端得到实现 `63cd861f73f98e9443d80d33f3537b45e81473f3`，tree `c174320bbd45188854f826680511b5cbc6837d7d`，唯一父提交仍为 `d8571036491501dc73b39cea4126320d5c1e6c3d`。随后 fetch 该远端提交，本地 Git 确认它与原实现完整 diff 为空。再创建 [PR #100](https://github.com/saitoasukakawaii/EONSim-new/pull/100)，包含 16 文件、922 行新增、54 行删除。未修改源码、容差、分支保护或工作流。源码远端 CI 已完成并核验，随后只补文档。
+
+实现提交 `63cd861f73f98e9443d80d33f3537b45e81473f3` 的[源码增量 CI](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47754037574) 已实际通过 **96/96 Release CTest、61/61 Python**，0 数值跳过、0 历史复用。plan/summary/selected-inventory/JUnit/CTest dashboard/receipt 六路 96 项名称集合相同，全部来源指向本 run 与 checkout `70f53398abcbd68acfac6c892d1640a69656fad5`，其 tree 与源码相同；合并预览的父提交精确为基线与源码 head。三个 artifact ZIP 的字节数和 SHA256 与 API 元数据相符，运行时锁一致。远端 JUnit 实际记录新增 affine gate 的 6 场景/12 命令（1.41102 秒）、restart 的 33 项结果/43 命令（6.45282 秒）；精细误差仍引用原本地独立证据。源码阶段网站任务只执行范围判定，完整构建与隔离步骤跳过。[PR #100](https://github.com/saitoasukakawaii/EONSim-new/pull/100) 已合并，其 96 项数值与 61 项 Python 资格固定于上述源码 run。后续文档独立成 PR，不改变已验证源码，按纯文档范围预期 required/new numerical 均为 0；不将源码资格计作跨 PR 复用。完整网站、Markdown、草稿隔离、最终 head 四项保护检查及合并事实见该文档补充 PR 的记录。
+
+只读审查现有自动合并控制器确认，源码 PR 中的 `scripts/cloud/selection.json` 命中 `scripts/cloud/` 路径人工审查 hold。这只是控制器的静态规则审查，不能据此推断其他授权账户不会合并。远端 API 实际记录 PR #100 于 2026-12-07T05:27:49Z（北京时间 13:27:49）由账户 `saitoasukakawaii` 合并为 `9362bd2c2ab80f9400b73ad1d7a44b7afb69dd88`，随后源码分支被删除；本轮代理没有发起该源码 PR 的合并。合并提交唯一父为原基线 `d8571036491501dc73b39cea4126320d5c1e6c3d`，完整 tree 与已验证源码相同，main 四项保护及 everyone enforcement 未变。
+
+文档树上传后更新旧分支时收到 GitHub 查询错误；立即只读复核，确认此时源码 PR 已合并且分支已删除，没有强制更新或重建旧分支。此前创建的文档 commit `5297b9d555266accfd343cd6ab7b0d170621d2a5` 未绑定分支。改为从最新 main `9362bd2c2ab80f9400b73ad1d7a44b7afb69dd88` 创建独立纯文档补充 PR，只提交 8 份文档与证据文件；源码 16 文件保持不变。新 PR 的 required/new numerical 应为 0，既有 96 项保留为 PR #100 的独立源码资格，不冒充跨 PR 复用。最终完整网站、Markdown、草稿隔离和四项必需检查，以及锁定 head 的合并结果，记录在对应补充 PR；不改变保护或控制器。
+
+## 2026-12-07 · FEM-GEN-06 静态物理坐标仿射容量
+
+用户要求直接进入下一阶段。先核实 GEN05 的 PR #99 于北京时间 12:11:03 合入 `d8571036491501dc73b39cea4126320d5c1e6c3d`，从该基线建立 `codex/fem-gen-06-affine-capacity`。本地实现提交 `fdeef04685f63b743fa39c3450e2ad4eae7807da`，tree `c174320bbd45188854f826680511b5cbc6837d7d`；16 个实现/测试/示例文件，共 922 行新增、54 行删除。本节只记录本地新执行证据；本次公开上传被自动审批阻止，PR、远端 CI 和合并尚未执行。
+
+### 实现与审查决策
+
+在现有 `ScalarDiffusion2D` 同一头文件加入具体容量值类型 `ScalarCapacity2D`。旧正数与严格的 `{constant, gradient: [gx, gy]}` 映射并存；所有系数有限，零梯度规范化后要求正数。非零梯度允许负截距，由实际单元支撑决定有效性；地区覆盖完整替换容量定律。没有添加通用材料框架、时变回调或隐式向 double 的转换。
+
+物理坐标容量为 `c0+gx*x+gy*y`。Tri3/P2 使用直边三角形的几何重心坐标，Q1 使用非负几何形函数，仿射 c 因此也是角点值的凸组合；只要有效几何的所有角点严格正有限，数学上的整个闭单元为正。P2 场基函数可能为负，不参与这个几何论证。生产准备先检查实际角点，再在既有积分顺序缓存每个 `c_q`；后者也显式检查正有限以捕获实际浮点求值溢出。检查放在原 geometry local_stage 内，在既有 MPI 标签集合操作前共同拒绝，不新增 collective。未使用 fallback 不在虚构区域上求值，但仍属于完整配置身份。`-prepare` 对容量仅做语法/系数检查，solve 才验证容量的实际网格支撑；既有网格有效性检查和分区行为不变。
+
+共享装配向 source evaluator 传递同一缓存 c_q。矩阵、历史质量载荷、MMS 源项和既有 P1/Q1 stage rate 诊断统一使用 c_q；r 仍只进入反应矩阵，时间状态接受/重试协议不变。零梯度走原单元容量除 effective_dt 的位置和旧签名序列；任一配置含非零梯度则进入 `scalar2d-affine-capacity-v1-` 或 `scalar-p2-affine-capacity-v1-`，记录完整 K/c/r 默认及区域声明，包括未使用 fallback 与冗余覆盖。+0/-0 规范化，checkpoint dataset 不变。每单元容量缓存增加 16 个 double，容量描述符增加两个梯度 double；没有性能或内存收益实测。
+
+### 实际构建和数值验证
+
+锁定 PETSc 3.23.7 Release 构建成功；6 项不同 CTest 均只运行一次并通过：`scalar_operator_oracles`、`scalar_capacity`、`scalar_capacity_restart`、`scalar_reaction`、`scalar_affine_capacity`、`scalar_affine_capacity_restart`。新增两个 gate 的 JUnit 时间为 1.5915 秒和 8.15738 秒。33 项 Python 选测测试通过；146 项 CTest inventory/catalog 一致，434 条原测试映射路径覆盖不减。没有调整门槛或重新运行已经通过的数值项。
+
+独立解析 oracle 给出 c=1+x+2y 的 P1/P2/Q1 有理质量/历史矩阵，并在物理平移后改用负截距检查相同结果；畸变 Q1 梯形单独用精确多项式积分验证加权质量，未把其一般映射刚度误当多项式积分。独立稠密轨迹 gate 的 6 场景、12 prepare/solve 命令、24 接受步覆盖 BDF2/alpha、非零 D/N/Robin、MMS、区域标量/仿射混合及 K/c/r 组合。416 个字段/率对最大差 3.185229857649574e-11，80 个诊断值最大差 1.1022294188478554e-12；8 个实际输出储量点对 E=5+t 最大差 1.7763568394002505e-15，36 个 MPI1/2 对最大差 3.1086244689504383e-15。P1/Q1 2e-9、P2 2e-8 门槛不变，整数身份保留到超过 2^53 的节点。
+
+六场景的参考中心采样误差范围为 0.0037064997491391694 至 0.24470943483490615；五个合法场景忽略梯度误差范围为 0.031773335369612354 至 1.22620230370908。这些是只修改独立参考质量矩阵的灵敏度检查，不能称作生产故障注入。负截距场景不求解非正常数容量反例。MMS 为离散/源项一致性证据，不构成空间或时间收敛阶研究。
+
+恢复 gate 首次 33 项结果、43 命令通过，其中 14 命令成功、29 命令按预期以非零码拒绝。Q1-alpha/P2-BDF2 的 4 次正常/名称别名恢复在 172 个场/率值和 92 个历史值上零差，断点前 86 个场/率与 46 个历史也零差。12 项签名变化拒绝覆盖未使用默认值、区域定律及既有 K/r；13 项无效配置拒绝；4 项实际单 rank 几何拒绝覆盖 P1 零角点、P2 负角点和两空间有限系数求值溢出。实际 singleton 区域只在 rank 1 有一个单元，rank 0 没有；角点非法时 Gauss4/5 内部仍为正，证明仅检查内部积分点不足。两项合法对照成功，拒绝不发布字段或检查点；签名拒绝复用原输出目录并核对保护文件，其他非法配置/几何例使用新目的目录，二者没有混淆。
+
+保留 GEN05 二进制 SHA256 `292911bf54cbde2a5dd8e6bdba15b22e1e14f3dc1bc286e59597f75dca59d79a`，其构建源码与 main 基线的相关实现/build/test/config 文件一致。新零梯度跨版本探针覆盖 Q1-alpha 旧容量域与 P2-BDF2 旧反应域，均为 MPI2、固定旧版准备的分区。两个场景新执行 22 命令：GEN05 2 prepare+6 solve、GEN06 6 solve、8 h5dump。602 个字段/率、308 个历史及 20 对 dataset 共 132 值全零差；4 次双向恢复、manifest、签名和整数元数据精确相同，原文件与双方二进制保持不变。探针完整源码及原始当时 dirty/source 元数据收入归档，未追改运行历史。
+
+新增 mixed P1/Q1 可运行示例使用 c=1+x+2y、初值 2、单位源项、全 Neumann 零通量，24 单元/25 节点，MPI2 四个接受端点为 .03/.08/.10/.14。实际 VTU/PVD 读取后独立 Gauss5 积分得到 ∫c=2.5、E0=5、E(t)=5+t；终值 5.139999999999994，四点最大误差 6.217248937900877e-15，BE/变步 BDF2 储量率误差最大 4.598543767997398e-13。最终日志的物理 FE 边界梯度通量约 .002256073796911784、stage_flux_balance 约 -.002256073797067215、true_residual 约 1.8588248594322246e-10，是不同定义的量。独立 checker 验证体积储量、BDF 储量率、身份及场积分；它只保存边界梯度通量日志，没有独立重积分该边界通量。求解器使用原相对收敛准则，不能把 true_residual 报成低于绝对 1e-12。
+
+主要实际构建/验收命令如下；原日志、JUnit、source/binary SHA、完整恢复和跨版 argv 见[结构化归档](../research/data/fem-gen-06/validation.json)。普通 Python 选测使用执行器默认解释器，CTest 使用锁定环境的 Python 3.15.2。
+
+```sh
+source /workspace/scratch/0d5888815205/eonsim-env.sh
+cmake --preset release -B build/fem-gen-06-release -DBUILD_TESTING=ON -DEONSIM_VERIFY_LOCKED_RUNTIME=ON -DEONSIM_ENABLE_OPENMP=ON -DEONSIM_BLAS_LAPACK_PROVIDER=OPENBLAS -DCMAKE_PREFIX_PATH="$EONSIM_ARCH_DEPS" -DEONSIM_PETSC_ROOT="$EONSIM_ARCH_DEPS"
+cmake --build build/fem-gen-06-release --target eonsim verify_scalar_operators --parallel 4
+ctest --test-dir build/fem-gen-06-release -R '^(scalar_operator_oracles|scalar_capacity|scalar_capacity_restart|scalar_reaction)$' --output-on-failure --output-junit /workspace/scratch/758429c874c8/fem-gen-06-regression.xml
+ctest --test-dir build/fem-gen-06-release -R '^scalar_affine_capacity$' --output-on-failure --output-junit /workspace/scratch/758429c874c8/fem-gen-06-affine-capacity.xml
+ctest --test-dir build/fem-gen-06-release -R '^scalar_affine_capacity_restart$' --output-on-failure --output-junit /workspace/scratch/758429c874c8/fem-gen-06-affine-capacity-restart.xml
+python -m unittest discover -s tests -p test_ci_selection.py -v
+```
+
+### 提交整理与交付阻塞
+
+源码提交前发现用通用 JSON pretty-printer 写选测策略导致无关格式变化。按基线单行对象风格恢复，仅保留两个测试定义和三个映射规则，共 5 条新增行；解析后的 JSON 与已通过测试的策略严格相同，144 个旧测试定义和 155 个旧规则完整保留。格式前 SHA256 d6a70418a9dbec0239d7b1e440831cd5b22c31b56e790973584bfc2ada41f6e7，最终为 5a6073daa940581a0afb7b713a8cd1784d07391e1cf47f9463acca0e75da3439。保留原覆盖证明并追加语义等价记录；没有为纯格式或提交号变化重跑数值。只 amend 本次未发布源码提交。
+
+GitHub connector 的 create_tree 上传遭自动审批拒绝，理由是未有显式授权将本次新增源码公开到指定仓库。随后只读核实该目的地为配置中的公开 origin `saitoasukakawaii/EONSim-new`，当前连接有 push/admin 权限，上一阶段 #99 已在同一仓库合并，受保护 main 未改变，16 个源文件新增行未命中凭据格式。按审批提示完成这些核实后正常重试，仍被拒绝，审核明确不接受一般开发授权或 AGENTS 派生授权替代针对该公开目的地的分享确认。因此停止上传，未创建远端分支/PR、未运行远端 CI、未合并、未变更保护规则；没有换通道绕过拒绝。待用户明确同意公开上传后接续当前同树源码，再按最新 head 四项保护门槛及锁定 SHA 合并流程完成。
+
+遵循 eonsim-knowledge-capture Skill 的 algorithm-note 模板完成[未发布草稿](../../website/drafts/affine-capacity-and-positive-cell-support.md)，同步输入文档、离散契约、知识索引、进度和队列。独立代理交叉审查新数值参考与恢复/拒绝脚本，主代理复审生产 diff；未发现阻断项。环境为 PETSc3.23.7/OpenMPI5.0.8/GCC15.3.0，每 rank 单线程，候选 binary SHA256 `73166911b873f6c07dc41c0227a0129446bbd263fc7faf26fe3419cd33f61989`。未运行 Debug、旧 PETSc、全量、性能或新收敛阶研究。
+
 ## 2026-12-07 · FEM-GEN-05 静态区域反应与实际 Neumann 定解
 
 用户要求直接进入下一阶段。核实 #98 于北京时间 11:30:13 合入 `c3007380e88b015986564b564fb23ad65e4ca314`，从干净主线领取队列中的反应项候选并创建 `codex/fem-gen-05-reaction`。实现提交 `10bccaa49642b9d48317e61ca80bbfdf9be4d396`、tree `61da93dfb104482273a2575b40e2553723e239e2` 已推送 [PR #99](https://github.com/saitoasukakawaii/EONSim-new/pull/99)。独立生产审查、离散参考、恢复/拒绝和跨版本兼容分别完成。

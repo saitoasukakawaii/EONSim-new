@@ -1,8 +1,26 @@
 # EONSim Codex Development Progress
 
+## FEM-GEN-06 · 静态仿射空间容量 · 2026-12-07
+
+状态：**done（实现及源码验收完成，PR #100 已合入 main）**。已核实 [PR #100](https://github.com/saitoasukakawaii/EONSim-new/pull/100) 于北京时间 2026-12-07 13:27:49 由账户 `saitoasukakawaii` 合并为 `9362bd2c2ab80f9400b73ad1d7a44b7afb69dd88`；四项必需检查成功，合并 tree `c174320bbd45188854f826680511b5cbc6837d7d` 与已验证源码相同。开发基线为 GEN05 的 `d8571036491501dc73b39cea4126320d5c1e6c3d`，原本地实现 `fdeef04685f63b743fa39c3450e2ad4eae7807da`，远端实现 `63cd861f73f98e9443d80d33f3537b45e81473f3`。本次补充提交只归档文档与证据，最终文档检查及合并事实见对应补充 PR。
+
+现有 P1/Q1/P2 的 `capacity` 与 `capacity_regions` 接受旧正数或 `{constant: c0, gradient: [gx, gy]}`，以物理 XY 定义静态 `c=c0+gx*x+gy*y`。区域声明完整替换该容量定律，独立于 K/r。实际单元几何角点及积分点必须正有限；非零梯度允许实际支撑上为正的负截距。检查位于 solve 几何准备的既有 MPI 错误同步边界，`-prepare` 对容量仅做语法/系数检查，既有网格有效性检查和分区行为不变。质量、历史、MMS 和既有容量率诊断共用逐积分点缓存；零梯度保留旧算术与恢复身份，非零梯度签名保存完整 K/c/r，包括未使用默认值。
+
+原开发执行的锁定 PETSc 3.23.7 Release 构建、**6 项唯一 CTest、33/33 Python** 全部首次通过。本轮恢复后核对源码、原始证据和二进制指纹一致，复用这些历史通过证据，本轮未重新运行本地数值或 Python；新远端结果独立记录。146 项 inventory/catalog 一致，434 条完整基线已映射路径覆盖不减。新增数值 gate 有 6 场景/12 命令/24 接受步：416 个场/率对最大差 `3.185229857649574e-11`，80 个诊断值最大差 `1.1022294188478554e-12`；实际输出积分的 8 个储量点对 `E=5+t` 最大误差 `1.7763568394002505e-15`，36 个 MPI1/2 对最大差 `3.1086244689504383e-15`。原 P1/Q1 `2e-9`、P2 `2e-8` 门槛不变。另有 P1/P2/Q1 有理加权质量/历史矩阵、平移物理坐标与畸变 Q1 解析 oracle。
+
+恢复 gate 有 33 项结果/43 命令：14 命令成功、29 命令预期拒绝。4 次正常/名称别名恢复的 172 个场/率值及 92 个历史值全零差；12 个签名变化、13 个非法配置和 4 个单 rank 几何错误均被拒绝，两个正对照通过。几何拒绝覆盖内部 Gauss 点仍正但角点非正，以及有限系数在实际坐标求值溢出；只 rank 1 拥有单例区域，失败不发布字段或检查点。
+
+原开发阶段的 GEN05→GEN06 两场 MPI2 零梯度跨版本探针执行 22 命令、4 次双向恢复，本轮复用其证据；602 个字段/率值、308 个历史值和 20 对 HDF5 dataset 共 132 值全部零差，签名/manifest/整数元数据精确相同。复用旧 binary 作为基线，没有把历史运行算作本次新证据。新增 mixed P1/Q1 [可运行示例](../../cases/scalar2d/affine_capacity.yaml) 的 24 单元/25 节点在四个实际接受端点验证 `E=5+t`；终点 `E=5.139999999999994`，最大储量误差 `6.217248937900877e-15`。重构边界梯度诊断与弱式储量守恒、线性残量分别记录。
+
+[结构化证据](../research/data/fem-gen-06/validation.json) · [输入与契约](SCALAR_2D.md) · [未发布算法草稿](../../website/drafts/affine-capacity-and-positive-cell-support.md)。候选 binary SHA256 `73166911b873f6c07dc41c0227a0129446bbd263fc7faf26fe3419cd33f61989`。范围限于静态仿射物理 XY、既有二维空间及小网格 MPI1/2；未运行 Debug、旧 PETSc、全量、性能或新收敛阶研究。
+
+此前公开上传被自动审批两次拒绝。用户随后明确允许将本次改动公开上传至 `saitoasukakawaii/EONSim-new`，并要求优先上传代码、最后 PR 合并；该阻塞现已解除。中间会话未挂载原工作区，本轮实际恢复后确认全部源码、完整补丁及证据仍在，没有凭摘要重建或改写旧验证。先上传同树源码，再创建 PR #100；源码远端增量验收完成后已由远端账户合并。本轮核实该事实，未把它归因为代理发起的合并。随后从合并后的 main 建立独立文档补充 PR，按其最终 head 的四项保护检查完成交付。
+
+实现提交 `63cd861f73f98e9443d80d33f3537b45e81473f3` 的[源码增量 CI](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47754037574) 已实际通过 **96/96 Release CTest、61/61 Python**，0 数值跳过、0 历史复用。plan/summary/selected-inventory/JUnit/CTest dashboard/receipt 六路 96 项名称集合相同，全部来源指向本 run 与 checkout `70f53398abcbd68acfac6c892d1640a69656fad5`，其 tree 与源码相同；合并预览的父提交精确为基线与源码 head。三个 artifact ZIP 的字节数和 SHA256 与 API 元数据相符，运行时锁一致。远端 JUnit 实际记录新增 affine gate 的 6 场景/12 命令（1.41102 秒）、restart 的 33 项结果/43 命令（6.45282 秒）；精细误差仍引用原本地独立证据。源码阶段网站任务只执行范围判定，完整构建与隔离步骤跳过。[PR #100](https://github.com/saitoasukakawaii/EONSim-new/pull/100) 已合并，其 96 项数值与 61 项 Python 资格固定于上述源码 run。后续文档独立成 PR，不改变已验证源码，按纯文档范围预期 required/new numerical 均为 0；不将源码资格计作跨 PR 复用。完整网站、Markdown、草稿隔离、最终 head 四项保护检查及合并事实见该文档补充 PR 的记录。
+
 ## FEM-GEN-05 · 静态区域反应扩散 · 2026-12-07
 
-状态：review。本地实现及源码远端增量 CI 验收完成，[PR #99](https://github.com/saitoasukakawaii/EONSim-new/pull/99) 文档收尾待最终检查；最终文档 head 的四项必需检查及锁定 SHA squash 完成后才视为合入。基线为已合并 GEN04 的 `c3007380e88b015986564b564fb23ad65e4ca314`，分支 `codex/fem-gen-05-reaction`，实现固定于 `10bccaa49642b9d48317e61ca80bbfdf9be4d396`、tree `61da93dfb104482273a2575b40e2553723e239e2`。
+状态：done。已核实 [PR #99](https://github.com/saitoasukakawaii/EONSim-new/pull/99) 于北京时间 2026-12-07 12:11:03 合入 `d8571036491501dc73b39cea4126320d5c1e6c3d`；最终四项保护检查成功，文档 CI 复用源码 run 47745259936 的 94 项数值证据，网站完整构建及草稿隔离通过。以下保留开发与源码验收来源。实现 `10bccaa49642b9d48317e61ca80bbfdf9be4d396`，基线 `c3007380e88b015986564b564fb23ad65e4ca314`。
 
 P1/Q1/P2 支持 `c*u_dot-div(K*grad(u))+r*u=f`，新增默认 `reaction=0` 与独立非负 `reaction_regions`。反应只进入一致矩阵，时间历史载荷继续只乘容量。K/c/r 标签并集按统一顺序检查；稳态全 Neumann 从全局实际单元的 r>0 决定是否保留常数零空间，不按配置默认值或本地 rank 推断。MMS 与 P1/Q1 阶段反应积分同步更新；新域保存完整 K/c/r 配置和规范零，旧无反应算术、签名、历史及 checkpoint dataset 保留。
 
