@@ -1,8 +1,20 @@
 # EONSim Codex Task Queue
 
+## FEM-GEN-05 · 静态区域反应扩散 · 2026-12-07
+
+状态：review。本地实现及源码远端增量 CI 验收完成，[PR #99](https://github.com/saitoasukakawaii/EONSim-new/pull/99) 文档收尾待最终检查。用户要求直接执行并沿用本会话直接合并授权；仍按最终 head 四项必需检查及锁定 SHA squash 交付，不绕过保护。基线 `c3007380e88b015986564b564fb23ad65e4ca314`，分支 `codex/fem-gen-05-reaction`，实现 `10bccaa49642b9d48317e61ca80bbfdf9be4d396`。
+
+交付：现有 P1/Q1/P2 加入有限非负 `reaction` 和独立 `reaction_regions`，局部反应矩阵与容量历史载荷分离；全局实际单元 r 决定稳态全 Neumann 的定解/零空间。MMS、阶段反应积分、完整 K/c/r 恢复身份和 signed zero 规范化同步实现，旧零反应路径保持。
+
+验收：6 项唯一 Release CTest、32 Python 通过；反应 gate 首次 10 场景/22 命令、恢复 gate 首次 26 场景/37 命令。独立 FE 场/率、MPI、实际输出汇项积分、单 rank 正反应和全零覆盖均通过；5 次恢复零差，10 个签名与 13 个非法输入拒绝。旧配置及 GEN04 区域容量两组跨版共 5 场景/53 新命令、10 次双向恢复均通过。真实 mixed 稳态例 `integral(r*u)=1` 通过。来源、精确误差、命令、探针和范围见 [FEM-GEN-05 证据](../research/data/fem-gen-05/validation.json)。
+
+后续候选：按一个明确方程与独立验收需求选择连续空间系数或新拓扑切片；静态非负反应不代表非线性反应、化学动力学或完整热输运产品。官方 FSI pipe_3D 精度/性能仍独立追踪，不以本标量切片替代。
+
+实现提交 `10bccaa49642b9d48317e61ca80bbfdf9be4d396` 的[远端增量 CI](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47745259936) 已实际通过 **94/94 Release CTest、60/60 Python**，0 数值跳过、0 历史复用。plan/summary/selected-inventory/JUnit/CTest dashboard/receipt 六路 94 项名称集合一致，全部来源指向本 run 与 checkout `e5724262ae88415455f3adaa3e2d363d484de945`，其 tree 与实现相同。三个 artifact ZIP 的字节数与 SHA256 已按 API 元数据核对；远端 JUnit 实际报告新增 reaction 10 场景/22 命令、restart 26 场景/37 命令。源码阶段网站任务仅执行改动判定，构建步骤跳过；最终文档 head 仍需完整网站检查。精细误差继续引用本地独立证据。文档收尾不改变已验证源码，最终 head 的四项必需检查及锁定 SHA 合并状态以 PR #99 为准。
+
 ## FEM-GEN-04 · 分区域静态容量 · 2026-12-07
 
-状态：review。本地实现及验收完成，[PR #98](https://github.com/saitoasukakawaii/EONSim-new/pull/98) 源码远端增量验收已完成；最终文档 head 检查待完成。用户要求直接执行并沿用本会话直接合并授权；仍按最终 head 四项必需检查及锁定 SHA squash 交付，不绕过保护。基线 `c6a8d7ee4fa1fb99e04bfd834fc02b05673987f1`，分支 `codex/fem-gen-04-capacity`，实现 `b9d61323ab0f6f70799334d03979fd14d0541811`。
+状态：done。已核实 [PR #98](https://github.com/saitoasukakawaii/EONSim-new/pull/98) 于北京时间 2026-12-07 11:30:13 合入 `c3007380e88b015986564b564fb23ad65e4ca314`，最终四项必需检查成功；最终文档 CI 复用源码 run 47740298063 的 92 项数值证据，网站完整构建通过。下文保留开发及原验收来源。基线 `c6a8d7ee4fa1fb99e04bfd834fc02b05673987f1`，分支 `codex/fem-gen-04-capacity`，实现 `b9d61323ab0f6f70799334d03979fd14d0541811`。
 
 交付：现有三种标量空间使用独立 capacity_regions，默认回退、正有限检查、dim=2 标签规范化、K/c 排序并集验证及单元容量缓存；质量/历史/MMS/既有诊断一致消费。完整配置进入新的恢复身份，旧无覆盖配置的算术、签名与数据集保留。
 

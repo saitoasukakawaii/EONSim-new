@@ -1,5 +1,11 @@
 # EONSim Knowledge Log
 
+## FEM-GEN-05 · 区域反应、Neumann 常数模态与历史载荷 · 2026-12-07
+
+新增[区域反应算法草稿](../../website/drafts/regional-reaction-and-neumann-anchoring.md)，按 algorithm-note 模板从弱式推导实际正反应对常数模态的约束、质量历史与反应矩阵的区别，以及 `d/dt integral(c*u)+integral(r*u)=integral(f)+integral(g)`。说明配置身份与实际零空间判定分别采用完整 K/c/r 映射和全局实际单元值，覆盖未使用正默认值、全零覆盖及只在一个 rank 上的反应区域。固定实现 [10bccaa49642b9d48317e61ca80bbfdf9be4d396](https://github.com/saitoasukakawaii/EONSim-new/commit/10bccaa49642b9d48317e61ca80bbfdf9be4d396)，[PR #99](https://github.com/saitoasukakawaii/EONSim-new/pull/99)；命令、源码与二进制身份及原始证据摘要见[验证记录](data/fem-gen-05/validation.json)。
+
+本地六项不同 Release CTest、32 项 Python 检查通过；新数值 gate 10 场景/22 命令，484 对场/算法率数值最大差 `5.761169319384862e-11`，10 个输出源汇平衡点最大差 `9.636735853746359e-14`。恢复 gate 26 项/37 命令，五次恢复零差、十个签名与十三个非法输入拒绝；旧配置跨版本三场景、六次双向恢复零差。额外 GEN04 容量签名域两场景/22 新命令的 602 对快照、308 对历史、20 对 HDF5 dataset 的 132 对数值均零差，四次双向恢复成功。分层 mixed 示例独立源汇差 `4.440892098500626e-15`，同时保留实际非零的 FE 梯度通量诊断 `stage_flux_balance=0.0055954508851889795`，区分弱式自然载荷、梯度重建和代数残量。源码[远端增量 CI](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47745259936) 已实际通过 **94/94 Release CTest、60/60 Python**，0 数值跳过、0 历史复用；源网站构建按改动范围跳过，最终文档检查与合并状态以 PR #99 为准。没有性能或新收敛阶结论，草稿保持未发布。
+
 ## FEM-GEN-04 · 区域容量、储能与独立时间轨迹 · 2026-12-07
 
 新增[区域容量开发草稿](../../website/drafts/regional-capacity-and-transient-conservation.md)，固定实现 `b9d61323ab0f6f70799334d03979fd14d0541811`、[PR #98](https://github.com/saitoasukakawaii/EONSim-new/pull/98)。区分 ∫u 与 ∫cu、静态系数与时间历史；说明材料标签并集的共同归约、旧签名兼容和新区域配置身份。独立 Gauss5 稠密 FE endpoint 轨迹及真实输出储能检验防止质量/MMS 同错的假通过；6 场景/12 命令通过，最大场/率差 7.423128778327737e-11，E=7+t 最大差 5.329070518200751e-15。恢复 gate 20 结果/29 命令通过，4 次恢复零差、17 个预期拒绝不污染原文件；旧配置跨版本 6 次双向恢复零差。保留首次成功后补齐 K/c 标签并集覆盖和示例 dt×steps 终时配置修正的过程。[验证证据](data/fem-gen-04/validation.json)记录实际命令及来源。没有性能或新收敛阶结论，草稿不发布。
