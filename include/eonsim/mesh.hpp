@@ -25,6 +25,19 @@ struct Cell2D {
     int physical_tag=0,vertices=3; ///< Tri3=3 or Quad4=4; no subdivision.
 };
 struct BoundaryEdge { GlobalId global_id; std::array<LocalId,2> nodes; int physical_tag; };
+/** First-order three-dimensional cells in Gmsh reference ordering. Geometry is
+ * retained as Tet4, Prism6 or Hex8; these cells are never subdivided implicitly.
+ */
+struct Cell3D {
+    GlobalId global_id=0;
+    std::array<LocalId,8> nodes{};
+    int physical_tag=0,vertices=4;
+};
+struct BoundaryFace3D {
+    GlobalId global_id=0;
+    std::array<LocalId,4> nodes{};
+    int physical_tag=0,vertices=3;
+};
 
 /** @brief 一个 rank 持有的单元与节点；节点按 owned 在前、ghost 在后存储。
  * @ingroup mhpc_parallel
@@ -38,6 +51,9 @@ struct MeshPartition {
     int topological_dimension=3; ///< Coordinates remain 3D; scalar 2D uses an XY plane.
     std::vector<Cell2D> cells2;
     std::vector<BoundaryEdge> edges;
+    bool general3d=false; ///< New 3D storage, including a single topology and locally empty partitions.
+    std::vector<Cell3D> cells3;
+    std::vector<BoundaryFace3D> faces3;
     std::map<std::pair<int, int>, std::string> physical_names;
     int rank = 0, ranks = 1;
     GlobalId global_nodes = 0, global_cells = 0, owned_begin = 0;
@@ -52,6 +68,8 @@ struct MeshPartition {
 MeshPartition read_gmsh22(const std::filesystem::path& path);
 /// Gmsh 2.2/4.1 normalized first-order XY scalar mesh; validates conforming edges.
 MeshPartition read_gmsh2d(const std::filesystem::path& path);
+/// Conforming Tet4/Prism6/Hex8 volumes with oriented Tri3/Quad4 exterior faces.
+MeshPartition read_gmsh3d(const std::filesystem::path& path);
 
 /// 为已读入的完整串行网格建立单 rank 所有权、边界节点标签和精确稀疏邻接。
 void initialize_serial_partition(MeshPartition& mesh);

@@ -10,6 +10,19 @@
     add_executable(verify_pc_plan tests/verify_pc_plan.cpp)
     target_link_libraries(verify_pc_plan PRIVATE EONSim::algebra)
     add_executable(verify_form_graph tests/verify_form_graph.cpp)
+    add_executable(verify_sampled_output tests/verify_sampled_output.cpp)
+    target_link_libraries(verify_sampled_output PRIVATE EONSim::io)
+    find_package(Python3 REQUIRED COMPONENTS Interpreter)
+    foreach(ranks IN ITEMS 1 2 4)
+        foreach(format IN ITEMS ascii binary)
+            add_test(NAME sampled_output_${format}_mpi${ranks} COMMAND "${Python3_EXECUTABLE}"
+                "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_sampled_output.py"
+                --executable $<TARGET_FILE:verify_sampled_output> --mpiexec "${MPIEXEC_EXECUTABLE}"
+                --ranks ${ranks} --format ${format} --work "${CMAKE_CURRENT_BINARY_DIR}/sampled_output_${format}_mpi${ranks}")
+            set_tests_properties(sampled_output_${format}_mpi${ranks} PROPERTIES TIMEOUT 30 PROCESSORS ${ranks}
+                LABELS "core;mpi-failure;rank-${ranks}")
+        endforeach()
+    endforeach()
     target_link_libraries(verify_form_graph PRIVATE EONSim::algebra)
     foreach(ranks IN ITEMS 1 2 4)
         add_test(NAME form_graph_mpi${ranks} COMMAND "${MPIEXEC_EXECUTABLE}" "${MPIEXEC_NUMPROC_FLAG}" ${ranks}

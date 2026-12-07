@@ -2,6 +2,8 @@
 #include "eonsim/time_step.hpp"
 #include "eonsim/poisson.hpp"
 #include "eonsim/scalar2d.hpp"
+#include "eonsim/stokes2d.hpp"
+#include "eonsim/scalar3d.hpp"
 #include "eonsim/scalar_p2_space.hpp"
 #include "eonsim/fluid.hpp"
 #include "eonsim/solid.hpp"
@@ -112,6 +114,8 @@ int main(int argc, char* argv[])
             vtu_options.hdf5=vtu_format=="hdf5";
             if(vtu_options.hdf5&&config.scalar2d_problem&&config.scalar2d.degree!=1)
                 throw std::runtime_error("Parallel HDF5 output currently requires a P1 scalar space");
+            if(vtu_options.hdf5&&(config.stokes2d_problem||config.scalar3d_problem))
+                throw std::runtime_error("stokes2d and scalar3d sampled fields require ASCII or binary VTU output");
             PetscBool vtu_boundary=PETSC_TRUE,vtu_compact=PETSC_TRUE;
             EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-vtu_boundary",&vtu_boundary,nullptr));
             EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-vtu_compact_boundary",&vtu_compact,nullptr));
@@ -156,14 +160,18 @@ int main(int argc, char* argv[])
                 throw std::runtime_error("output must have a .vtu extension (also .h5/.xdmf with -vtu_format hdf5)");
             const auto diagnostics = option("-diagnostics").value_or("basic");
             if (diagnostics != "basic" && diagnostics != "full") throw std::runtime_error("diagnostics must be basic or full");
-            const auto read_mesh=[&] { if(config.scalar2d_problem)return eonsim::read_gmsh2d(config.mesh);return config.fsi_problem&&!config.fsi.domains.solid_mesh.empty()?eonsim::read_fsi_domains(config.mesh,config.fsi.domains):eonsim::read_gmsh22(config.mesh); };
+            const auto read_mesh=[&] {
+                if(config.scalar2d_problem||config.stokes2d_problem)return eonsim::read_gmsh2d(config.mesh);
+                if(config.scalar3d_problem)return eonsim::read_gmsh3d(config.mesh);
+                return config.fsi_problem&&!config.fsi.domains.solid_mesh.empty()?eonsim::read_fsi_domains(config.mesh,config.fsi.domains):eonsim::read_gmsh22(config.mesh);
+            };
             if (prepare) {
                 PetscInt parts = 1;
                 EONSIM_PETSC(PetscOptionsGetInt(nullptr, nullptr, "-parts", &parts, nullptr));
                 if (parts < 1 || parts > 1000000) throw std::runtime_error("Invalid -parts");
                 eonsim::PartitionReport report;
                 eonsim::prepare_partitions(read_mesh(), static_cast<int>(parts), *prepare,
-                    config.scalar2d_problem?config.scalar2d.degree:1,weights,partition_report?&report:nullptr);
+                    config.stokes2d_problem?2:(config.scalar2d_problem?config.scalar2d.degree:1),weights,partition_report?&report:nullptr);
                 if(partition_report) {
                     std::cout << std::setprecision(16) << "partition_report ranks=" << parts
                         << " weighted=" << report.weighted << " total_weighted_cost=" << report.total_weighted_cost
@@ -181,14 +189,15 @@ int main(int argc, char* argv[])
                 std::cout << "Prepared " << parts << " HDF5 partitions in " << *prepare << "\nstatus=success\n";
             } else {
             const auto mesh = partition ? eonsim::read_partition(*partition, rank, size) : read_mesh();
-            if(mesh.topological_dimension!=(config.scalar2d_problem?2:3))throw std::runtime_error("Partition topology does not match selected physics");
+            if(mesh.topological_dimension!=((config.scalar2d_problem||config.stokes2d_problem)?2:3)||mesh.general3d!=config.scalar3d_problem)
+                throw std::runtime_error("Partition topology does not match selected physics");
             std::vector<eonsim::GlobalId> counts(size);
             const eonsim::GlobalId owned = mesh.owned_nodes;
             MPI_Allgather(&owned, 1, MPI_INT64_T, counts.data(), 1, MPI_INT64_T, PETSC_COMM_WORLD);
             std::vector<eonsim::GlobalId> owner_offsets(size+1,0);
             for (int r = 0; r < size; ++r) owner_offsets[r+1]=owner_offsets[r]+counts[r];
             const eonsim::GlobalId owned_start=owner_offsets[rank],total=owner_offsets.back();
-            const eonsim::GlobalId local_cells = mesh.topological_dimension==2?mesh.cells2.size():mesh.cells.size();
+            const eonsim::GlobalId local_cells = mesh.topological_dimension==2?mesh.cells2.size():(mesh.general3d?mesh.cells3.size():mesh.cells.size());
             eonsim::GlobalId total_cells = 0;
             MPI_Allreduce(&local_cells, &total_cells, 1, MPI_INT64_T, MPI_SUM, PETSC_COMM_WORLD);
             if (total_cells != mesh.global_cells) throw std::runtime_error("Incomplete cell partition");
@@ -205,7 +214,12 @@ int main(int argc, char* argv[])
                     throw std::runtime_error("Ghost ID does not belong to its declared owner");
             }
             const double input_seconds = std::chrono::duration<double>(Clock::now()-begin).count();
-            if(config.scalar2d_problem) {
+            if(config.stokes2d_problem) {
+                const auto space=partition?eonsim::read_scalar_p2_space(*partition,mesh):eonsim::prepare_scalar_p2_space(mesh,std::vector<int>(mesh.cells2.size(),0),mesh);
+                eonsim::solve_stokes2d(PETSC_COMM_WORLD,mesh,space,config);
+            } else if(config.scalar3d_problem) {
+                eonsim::solve_scalar3d(PETSC_COMM_WORLD,mesh,config.scalar3d,config.solver,config.output);
+            } else if(config.scalar2d_problem) {
                 if(config.scalar2d.degree==2) {
                     const auto space=partition?eonsim::read_scalar_p2_space(*partition,mesh):eonsim::prepare_scalar_p2_space(mesh,std::vector<int>(mesh.cells2.size(),0),mesh);
                     eonsim::solve_scalar_p2(PETSC_COMM_WORLD,mesh,space,config);

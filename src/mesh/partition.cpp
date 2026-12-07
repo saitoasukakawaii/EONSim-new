@@ -1,5 +1,6 @@
 #include "eonsim/mesh.hpp"
 #include "eonsim/scalar_p2_space.hpp"
+#include "eonsim/scalar3d_element.hpp"
 #include <chrono>
 #include <cmath>
 #include <hdf5.h>
@@ -51,25 +52,36 @@ std::filesystem::path filename(const std::filesystem::path& directory, int rank)
 struct PartitionCell { GlobalId global_id; std::vector<LocalId> nodes; int physical_tag; };
 std::vector<PartitionCell> cells_of(const MeshPartition& mesh) {
     std::vector<PartitionCell> result;
-    if(mesh.topological_dimension==2) for(const auto& c:mesh.cells2)
+    if(mesh.general3d)for(const auto& c:mesh.cells3)
+        result.push_back({c.global_id,{c.nodes.begin(),c.nodes.begin()+c.vertices},c.physical_tag});
+    else if(mesh.topological_dimension==2) for(const auto& c:mesh.cells2)
         result.push_back({c.global_id,{c.nodes.begin(),c.nodes.begin()+c.vertices},c.physical_tag});
     else for(const auto& c:mesh.cells) result.push_back({c.global_id,{c.nodes.begin(),c.nodes.end()},c.physical_tag});
     return result;
 }
 std::vector<PartitionCell> faces_of(const MeshPartition& mesh) {
     std::vector<PartitionCell> result;
-    if(mesh.topological_dimension==2) for(const auto& c:mesh.edges)
+    if(mesh.general3d)for(const auto& c:mesh.faces3)
+        result.push_back({c.global_id,{c.nodes.begin(),c.nodes.begin()+c.vertices},c.physical_tag});
+    else if(mesh.topological_dimension==2) for(const auto& c:mesh.edges)
         result.push_back({c.global_id,{c.nodes.begin(),c.nodes.end()},c.physical_tag});
     else for(const auto& c:mesh.boundary) result.push_back({c.global_id,{c.nodes.begin(),c.nodes.end()},c.physical_tag});
     return result;
 }
 void append_cell(MeshPartition& mesh,const PartitionCell& c) {
+    if(mesh.general3d) {
+        Cell3D cell;cell.global_id=c.global_id;cell.physical_tag=c.physical_tag;cell.vertices=c.nodes.size();
+        std::copy(c.nodes.begin(),c.nodes.end(),cell.nodes.begin());mesh.cells3.push_back(cell);return;
+    }
     std::array<LocalId,4> nodes{}; std::copy(c.nodes.begin(),c.nodes.end(),nodes.begin());
     if(mesh.topological_dimension==2) mesh.cells2.push_back({c.global_id,nodes,c.physical_tag,static_cast<int>(c.nodes.size())});
     else mesh.cells.push_back({c.global_id,nodes,c.physical_tag});
 }
 void append_face(MeshPartition& mesh,const PartitionCell& c) {
-    if(mesh.topological_dimension==2) mesh.edges.push_back({c.global_id,{c.nodes[0],c.nodes[1]},c.physical_tag});
+    if(mesh.general3d) {
+        BoundaryFace3D face;face.global_id=c.global_id;face.physical_tag=c.physical_tag;face.vertices=c.nodes.size();
+        std::copy(c.nodes.begin(),c.nodes.end(),face.nodes.begin());mesh.faces3.push_back(face);
+    } else if(mesh.topological_dimension==2) mesh.edges.push_back({c.global_id,{c.nodes[0],c.nodes[1]},c.physical_tag});
     else mesh.boundary.push_back({c.global_id,{c.nodes[0],c.nodes[1],c.nodes[2]},c.physical_tag});
 }
 std::vector<std::set<GlobalId>> adjacency(const MeshPartition& mesh) {
@@ -86,13 +98,20 @@ std::uint64_t fingerprint(const MeshPartition& mesh, int ranks,
         for (std::size_t i = 0; i < n; ++i) { hash ^= data[i]; hash *= 1099511628211ULL; }
     };
     append(&ranks, sizeof(ranks));
+    if(mesh.general3d) {
+        constexpr char domain[]="EONSim conforming mixed 3D partition v1";
+        append(domain,sizeof(domain));
+    }
     if(mesh.topological_dimension==2) append(&mesh.topological_dimension,sizeof(int));
     for (const auto& node : mesh.nodes) { append(&node.global_id, sizeof(node.global_id)); append(node.position.data(), sizeof(Point)); }
     for (const auto& cell : cells_of(mesh)) {
-        if(mesh.topological_dimension==2) {const int n=cell.nodes.size();append(&n,sizeof(n));}
+        if(mesh.general3d||mesh.topological_dimension==2) {const int n=cell.nodes.size();append(&n,sizeof(n));}
         append(&cell.global_id, sizeof(cell.global_id)); append(cell.nodes.data(), cell.nodes.size()*sizeof(LocalId)); append(&cell.physical_tag, sizeof(int));
     }
-    for (const auto& face : faces_of(mesh)) { append(face.nodes.data(), face.nodes.size()*sizeof(LocalId)); append(&face.physical_tag, sizeof(int)); }
+    for (const auto& face : faces_of(mesh)) {
+        if(mesh.general3d) {const int n=face.nodes.size();append(&n,sizeof(n));}
+        append(face.nodes.data(), face.nodes.size()*sizeof(LocalId)); append(&face.physical_tag, sizeof(int));
+    }
     if(cell_partition) {
         // Preserve the legacy byte stream for unweighted preparation. Weighted
         // layouts need an identity even when their owned row counts coincide.
@@ -107,7 +126,8 @@ std::uint64_t fingerprint(const MeshPartition& mesh, int ranks,
 }
 void save(const MeshPartition& mesh, const std::filesystem::path& path) {
     H5Owner<H5Fclose> file(H5Fcreate(path.string().c_str(), H5F_ACC_TRUNC, H5P_DEFAULT, H5P_DEFAULT));
-    write<GlobalId>(file.id, "meta", {mesh.topological_dimension==2?3:2, mesh.rank, mesh.ranks, static_cast<GlobalId>(mesh.owned_nodes), mesh.owned_begin, mesh.global_nodes, mesh.global_cells});
+    write<GlobalId>(file.id, "meta", {mesh.general3d?4:(mesh.topological_dimension==2?3:2), mesh.rank, mesh.ranks, static_cast<GlobalId>(mesh.owned_nodes), mesh.owned_begin, mesh.global_nodes, mesh.global_cells});
+    if(mesh.general3d)write<int>(file.id,"general3d",{1});
     write<std::uint64_t>(file.id, "fingerprint", {mesh.fingerprint});
     write<int>(file.id,"topological_dimension",{mesh.topological_dimension});
     std::vector<int> name_keys,name_bytes,name_offsets{0};
@@ -129,7 +149,9 @@ void save(const MeshPartition& mesh, const std::filesystem::path& path) {
     write(file.id,"cell_offsets",cell_offsets);
     write(file.id, "cell_ids", ids); write(file.id, "cell_nodes", nodes); write(file.id, "cell_tags", tags);
     ids.clear(); nodes.clear(); tags.clear();
-    for (const auto& face : faces_of(mesh)) { ids.push_back(face.global_id); nodes.insert(nodes.end(), face.nodes.begin(), face.nodes.end()); tags.push_back(face.physical_tag); }
+    std::vector<int> face_offsets{0};
+    for (const auto& face : faces_of(mesh)) { ids.push_back(face.global_id); nodes.insert(nodes.end(), face.nodes.begin(), face.nodes.end()); tags.push_back(face.physical_tag);face_offsets.push_back(nodes.size()); }
+    if(mesh.general3d)write(file.id,"face_offsets",face_offsets);
     write(file.id, "face_ids", ids); write(file.id, "face_nodes", nodes); write(file.id, "face_tags", tags);
     std::vector<GlobalId> offsets{0}; tags.clear();
     for (const auto& list : mesh.node_boundary_tags) { tags.insert(tags.end(), list.begin(), list.end()); offsets.push_back(tags.size()); }
@@ -164,10 +186,11 @@ void prepare_partitions(const MeshPartition& mesh, int ranks, const std::filesys
     using Clock=std::chrono::steady_clock;
     const auto begin=report?Clock::now():Clock::time_point{};
     PartitionReport measured;
-    if(scalar_degree!=1&&scalar_degree!=2)throw std::runtime_error("Invalid scalar degree");
+    if((scalar_degree!=1&&scalar_degree!=2)||(mesh.general3d&&scalar_degree!=1))throw std::runtime_error("Invalid scalar degree for partition topology");
     const auto cells=cells_of(mesh),faces=faces_of(mesh);
     if (ranks < 1 || static_cast<std::size_t>(ranks) > cells.size()) throw std::runtime_error("Invalid partition count");
-    if (cells.size() > static_cast<std::size_t>(std::numeric_limits<idx_t>::max()/Tet4Topology::nodes) ||
+    const int maximum_vertices=mesh.general3d?8:Tet4Topology::nodes;
+    if (cells.size() > static_cast<std::size_t>(std::numeric_limits<idx_t>::max()/maximum_vertices) ||
         mesh.nodes.size() > static_cast<std::size_t>(std::numeric_limits<idx_t>::max())) throw std::runtime_error("Mesh exceeds METIS index range");
     idx_t ne = cells.size(), nn = mesh.nodes.size(), parts = ranks, common = mesh.topological_dimension==2?2:Tet4Topology::face_nodes, objective = 0;
     std::vector<idx_t> weights;
@@ -202,7 +225,38 @@ void prepare_partitions(const MeshPartition& mesh, int ranks, const std::filesys
         measured.ranks.reserve(ranks);
     }
     std::vector<idx_t> cell_part(ne, 0);
-    if (ranks > 1) {
+    if(ranks>1&&mesh.general3d) {
+        // Use actual complete facets. A shared set of three vertices does not
+        // define the dual graph of a mixed Hex/Prism mesh.
+        std::map<std::vector<LocalId>,std::vector<idx_t>> incident;
+        for(idx_t c=0;c<ne;++c) {
+            const auto& topology=cell_topology3d(cells[c].nodes.size());
+            for(int f=0;f<topology.faces;++f) {
+                std::vector<LocalId> key;
+                for(int a=0;a<topology.face_vertices[f];++a)key.push_back(cells[c].nodes[topology.face_nodes[f][a]]);
+                std::sort(key.begin(),key.end());incident[key].push_back(c);
+            }
+        }
+        std::vector<std::set<idx_t>> adjacent(ne);
+        for(const auto& face:incident) {
+            if(face.second.size()>2)throw std::runtime_error("Non-manifold 3D partition face");
+            if(face.second.size()==2) {
+                adjacent[face.second[0]].insert(face.second[1]);adjacent[face.second[1]].insert(face.second[0]);
+            }
+        }
+        std::vector<idx_t> offsets{0},columns;
+        for(const auto& row:adjacent) {
+            if(row.size()>static_cast<std::size_t>(std::numeric_limits<idx_t>::max())-columns.size())
+                throw std::runtime_error("3D partition graph exceeds METIS index range");
+            columns.insert(columns.end(),row.begin(),row.end());offsets.push_back(columns.size());
+        }
+        idx_t constraints=1,options[METIS_NOPTIONS];METIS_SetDefaultOptions(options);options[METIS_OPTION_SEED]=0;
+        const auto metis_begin=report?Clock::now():Clock::time_point{};
+        if(METIS_PartGraphKway(&ne,&constraints,offsets.data(),columns.data(),weights.empty()?nullptr:weights.data(),
+                               nullptr,nullptr,&parts,nullptr,nullptr,options,&objective,cell_part.data())!=METIS_OK)
+            throw std::runtime_error("METIS_PartGraphKway failed for mixed 3D mesh");
+        if(report)measured.metis_seconds=std::chrono::duration<double>(Clock::now()-metis_begin).count();
+    } else if (ranks > 1) {
         std::vector<idx_t> pointer(ne+1), connectivity, node_part(nn);
         connectivity.reserve(cells.size()*Tet4Topology::nodes);
         for (idx_t i = 0; i < ne; ++i) {
@@ -235,7 +289,14 @@ void prepare_partitions(const MeshPartition& mesh, int ranks, const std::filesys
     {
         std::map<std::vector<LocalId>,int> face_owner;
         for(idx_t c=0;c<ne;++c) {
-            if(mesh.topological_dimension==2) {
+            if(mesh.general3d) {
+                const auto& topology=cell_topology3d(cells[c].nodes.size());
+                for(int f=0;f<topology.faces;++f) {
+                    std::vector<LocalId> key;
+                    for(int a=0;a<topology.face_vertices[f];++a)key.push_back(cells[c].nodes[topology.face_nodes[f][a]]);
+                    std::sort(key.begin(),key.end());face_owner[key]=cell_part[c];
+                }
+            } else if(mesh.topological_dimension==2) {
                 for(std::size_t i=0;i<cells[c].nodes.size();++i) {
                     std::vector<LocalId> key{cells[c].nodes[i],cells[c].nodes[(i+1)%cells[c].nodes.size()]};
                     std::sort(key.begin(),key.end()); face_owner[key]=cell_part[c];
@@ -260,13 +321,13 @@ void prepare_partitions(const MeshPartition& mesh, int ranks, const std::filesys
     std::filesystem::remove(directory / "manifest.yaml");
     if(report) measured.write_seconds+=std::chrono::duration<double>(Clock::now()-directory_begin).count();
     for (int rank = 0; rank < ranks; ++rank) {
-        MeshPartition local; local.topological_dimension=mesh.topological_dimension; local.physical_names=mesh.physical_names;
+        MeshPartition local;local.general3d=mesh.general3d; local.topological_dimension=mesh.topological_dimension; local.physical_names=mesh.physical_names;
         local.rank = rank; local.ranks = ranks; local.global_nodes = nn; local.global_cells = ne;
         local.owned_begin = begins[rank]; local.owned_nodes = begins[rank+1]-begins[rank]; local.fingerprint = mesh_fingerprint;
         // Buckets keep input cell/face order. Sorting only the rank's vertex
         // references reproduces the former set order with contiguous storage.
         std::vector<LocalId> needed;
-        needed.reserve(cells_by_rank[rank].size()*Tet4Topology::nodes);
+        needed.reserve(cells_by_rank[rank].size()*maximum_vertices);
         for (const auto c : cells_by_rank[rank]) needed.insert(needed.end(),cells[c].nodes.begin(),cells[c].nodes.end());
         std::sort(needed.begin(),needed.end());
         needed.erase(std::unique(needed.begin(),needed.end()),needed.end());
@@ -331,7 +392,7 @@ MeshPartition read_partition(const std::filesystem::path& directory, int rank, i
     if (!std::filesystem::exists(directory / "manifest.yaml")) throw std::runtime_error("Incomplete partition directory: no manifest");
     H5Owner<H5Fclose> file(H5Fopen(filename(directory, rank).string().c_str(), H5F_ACC_RDONLY, H5P_DEFAULT));
     const auto meta = read<GlobalId>(file.id, "meta");
-    if (meta.size() != 7 || (meta[0] != 2&&meta[0]!=3) || meta[1] != rank || meta[2] != ranks || meta[3] < 0 || meta[4] < 0 || meta[5] < 1 || meta[6] < 1)
+    if (meta.size() != 7 || (meta[0] != 2&&meta[0]!=3&&meta[0]!=4) || meta[1] != rank || meta[2] != ranks || meta[3] < 0 || meta[4] < 0 || meta[5] < 1 || meta[6] < 1)
         throw std::runtime_error("Partition metadata does not match this MPI job");
     MeshPartition mesh;
     mesh.rank = rank; mesh.ranks = ranks; mesh.owned_nodes = meta[3]; mesh.owned_begin = meta[4]; mesh.global_nodes = meta[5]; mesh.global_cells = meta[6];
@@ -341,6 +402,12 @@ MeshPartition read_partition(const std::filesystem::path& directory, int rank, i
         mesh.topological_dimension=dim[0];
     }
     if((meta[0]==3)!=(mesh.topological_dimension==2))throw std::runtime_error("Partition version/topology mismatch");
+    if(H5Lexists(file.id,"general3d",H5P_DEFAULT)>0) {
+        const auto flag=read<int>(file.id,"general3d");
+        if(meta[0]!=4||flag.size()!=1||flag[0]!=1||mesh.topological_dimension!=3)
+            throw std::runtime_error("Invalid general 3D partition metadata");
+        mesh.general3d=true;
+    }
     if(H5Lexists(file.id,"name_keys",H5P_DEFAULT)>0) {
         const auto keys=read<int>(file.id,"name_keys"),bytes=read<int>(file.id,"name_bytes"),offsets=read<int>(file.id,"name_offsets");
         if(keys.size()%2||offsets.size()!=keys.size()/2+1||offsets.front()!=0||offsets.back()!=static_cast<int>(bytes.size())||!std::is_sorted(offsets.begin(),offsets.end())) throw std::runtime_error("Invalid physical names");
@@ -374,14 +441,27 @@ MeshPartition read_partition(const std::filesystem::path& directory, int rank, i
     check_nodes();
     for(std::size_t i=0;i<ids.size();++i) {
         const int n=cell_offsets[i+1]-cell_offsets[i];
-        if((mesh.topological_dimension==3&&n!=4)||(mesh.topological_dimension==2&&n!=3&&n!=4)) throw std::runtime_error("Invalid partition cell topology");
+        if((mesh.general3d&&n!=4&&n!=6&&n!=8)||(!mesh.general3d&&mesh.topological_dimension==3&&n!=4)||(mesh.topological_dimension==2&&n!=3&&n!=4)) throw std::runtime_error("Invalid partition cell topology");
         append_cell(mesh,{ids[i],{nodes.begin()+cell_offsets[i],nodes.begin()+cell_offsets[i+1]},tags[i]});
     }
     ids=read<GlobalId>(file.id,"face_ids"); nodes=read<int>(file.id,"face_nodes"); tags=read<int>(file.id,"face_tags");
-    const int arity=mesh.topological_dimension==2?2:3;
-    if(nodes.size()!=arity*ids.size()||tags.size()!=ids.size()) throw std::runtime_error("Invalid boundary arrays");
-    check_nodes();
-    for(std::size_t i=0;i<ids.size();++i) append_face(mesh,{ids[i],{nodes.begin()+arity*i,nodes.begin()+arity*(i+1)},tags[i]});
+    if(mesh.general3d) {
+        const auto face_offsets=read<int>(file.id,"face_offsets");
+        if(face_offsets.size()!=ids.size()+1||face_offsets.front()!=0||face_offsets.back()!=static_cast<int>(nodes.size())||
+           !std::is_sorted(face_offsets.begin(),face_offsets.end())||tags.size()!=ids.size())
+            throw std::runtime_error("Invalid general 3D boundary arrays");
+        check_nodes();
+        for(std::size_t i=0;i<ids.size();++i) {
+            const int n=face_offsets[i+1]-face_offsets[i];
+            if(n!=3&&n!=4)throw std::runtime_error("Invalid general 3D boundary topology");
+            append_face(mesh,{ids[i],{nodes.begin()+face_offsets[i],nodes.begin()+face_offsets[i+1]},tags[i]});
+        }
+    } else {
+        const int arity=mesh.topological_dimension==2?2:3;
+        if(nodes.size()!=arity*ids.size()||tags.size()!=ids.size()) throw std::runtime_error("Invalid boundary arrays");
+        check_nodes();
+        for(std::size_t i=0;i<ids.size();++i) append_face(mesh,{ids[i],{nodes.begin()+arity*i,nodes.begin()+arity*(i+1)},tags[i]});
+    }
     const auto offsets = read<GlobalId>(file.id, "boundary_offsets"); tags = read<int>(file.id, "boundary_tags");
     const auto valid_csr = [](const std::vector<GlobalId>& ptr, std::size_t rows, std::size_t entries) {
         return ptr.size() == rows+1 && ptr.front() == 0 && ptr.back() == static_cast<GlobalId>(entries) && std::is_sorted(ptr.begin(),ptr.end());
