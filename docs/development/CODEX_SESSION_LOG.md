@@ -1,5 +1,38 @@
 # EONSim Codex Session Log
 
+## 2026-12-07 · FEM-GEN-04 区域容量与瞬态独立验收
+
+用户要求直接执行下一阶段。通过 GitHub 核实 #97 已于北京时间 10:47:41 合入 `c6a8d7ee4fa1fb99e04bfd834fc02b05673987f1`，在干净基线上创建 `codex/fem-gen-04-capacity`，领取区域静态容量这一具体切片。实现 `b9d61323ab0f6f70799334d03979fd14d0541811`、tree `1c625d8bbded884db36e1767608d342f97be3190` 已提交 [PR #98](https://github.com/saitoasukakawaii/EONSim-new/pull/98)。独立生产审查、稠密 FE oracle 和恢复/非法输入验证并行完成。
+
+容量只改变 `c(x)*u_dot`。新增独立 capacity_regions，保留原扩散 regions 格式；每单元缓存 c，排序 K/c 标签并集统一做存在性归约，不按本地是否含该区域决定 collective。质量矩阵与历史载荷继续使用同一个 c/effective_dt，避免改写为 c*(1/effective_dt) 造成旧路径舍入变化。MMS 和 P1/Q1 阶段容量率/源积分同步改用单元 c。历史仍是 u/du_dt，原 integral 仍是 ∫u；储能量 ∫cu 由独立外部积分检查。新容量域同时记录完整 K/c 配置，旧无覆盖域保持逐字参数序列和前缀。
+
+最重要的验证设计是防止自洽假通过：若生产质量矩阵与 MMS 同时误用 fallback c，简单解析 patch 可能看似正确。因此独立代码用 Gauss5 重组一致 M/K/Robin/载荷，自由子矩阵 lifting、普通稠密消元及 endpoint 形式 alpha/标准变步 BDF2 计算参考轨迹；实际输出场另核对绝热 E=7+t，并要求故意忽略区域质量的参考轨迹显著不同。该反例是 oracle 灵敏度检查，不是生产二进制故障注入。
+
+实际构建采用 PETSc 3.23.7 / Release / Open MPI 5.0.8 / GCC 15.3.0，每 rank 单线程，最多 MPI2。4 项唯一 CTest、31 Python 通过，142 项 inventory/catalog 一致，427 条基线已映射路径覆盖不减。既有装配与材料非法输入两项通过；capacity 最终 6 场景/12 命令/24 步中 416 场/率数值对最大差 7.423128778327737e-11，MPI 对照最大 2.220446049250313e-15，储能最大 5.329070518200751e-15。
+
+第一次 capacity gate 已成功。复核发现本次新增的 K/c 标签并集只被单独系数场景间接覆盖，于是在既有 P2 BDF2 例中加入 K 独有 tag10 和 K/c 交叠 tag20，独立 dense oracle 按单元解析 K。场景总数与门槛均不变；保留第一次 184 个原始文件、脚本、stdout/JUnit 及逐文件 SHA 清单，再次执行该唯一 gate 通过。公共 make_problem AST 不变，不重复运行已不受影响的恢复 gate。
+
+恢复 gate 的 20 个结果、29 条命令一次通过。Q1-alpha/P2-BDF2 共 4 次正常与名称别名恢复零差；7 个配置身份变更、10 个非法容量/区域拒绝均验证原 checkpoint、已接受输出和输入分区不变。P2 单例材料区域实证两个 rank 的 tag20 单元数分别为 0 和 1。旧已构建 FEM-GEN-03 二进制保持不动；3 个四步跨版本场景的 31 条新命令通过，1,810 对快照字段、340 对历史、25 对 checkpoint dataset 全部零差，6 次双向读取对方检查点恢复成功。基线实际实现 2852a887 的相关源码与合并 c6a8d7e 经 git diff 确认相同。
+
+新增可运行 mixed P1/Q1 分层示例。初次示例使用 nominal dt=.03、steps=4，TimeStepper 正确将终时定为 .12，故第四步被截短；外部检查误按 .14 比较，产生 0.02 的储能目标差。实际四个时刻的储能都守恒。只把示例 nominal dt 修正为 .035（目标终时 .14），保留原输入/日志/失败记录，复制到新目录重新准备与求解；最终四步 E=7+t 最大误差 1.1546319456101628e-14。没有修改求解算法或放宽数值阈值。
+
+本地验收命令与完整指纹见 [结构化记录](../research/data/fem-gen-04/validation.json)。主要命令：
+
+```sh
+source /workspace/scratch/0d5888815205/eonsim-env.sh
+cmake --preset release -B build/fem-gen-04-release -DBUILD_TESTING=ON -DEONSIM_VERIFY_LOCKED_RUNTIME=ON -DEONSIM_ENABLE_OPENMP=ON -DEONSIM_BLAS_LAPACK_PROVIDER=OPENBLAS -DCMAKE_PREFIX_PATH="$EONSIM_ARCH_DEPS" -DEONSIM_PETSC_ROOT="$EONSIM_ARCH_DEPS"
+cmake --build build/fem-gen-04-release --target eonsim --parallel 4
+ctest --test-dir build/fem-gen-04-release -R '^(scalar_assembly|scalar_materials_failure)$' --output-on-failure
+ctest --test-dir build/fem-gen-04-release -R '^scalar_capacity$' --output-on-failure
+ctest --test-dir build/fem-gen-04-release -R '^scalar_capacity_restart$' --output-on-failure
+python -m unittest discover -s tests -p test_ci_selection.py -v
+python tests/verify_scalar_assembly_compatibility.py --baseline build/fem-gen-03-release/eonsim --baseline-commit 2852a887437292fe0f7ff2ed11cbae0c2cab9b9b --executable build/fem-gen-04-release/eonsim --mpiexec "$EONSIM_ARCH_DEPS/bin/mpiexec" --work /workspace/scratch/758429c874c8/fem-gen-04-compatibility
+```
+
+按照仓库 eonsim-knowledge-capture Skill 新增[未发布草稿](../../website/drafts/regional-capacity-and-transient-conservation.md)，说明储能、时间层、签名及独立验证的区别。未新增一般材料框架、时变容量或材料历史；未运行 Debug、旧 PETSc 或全量检查，未测性能、未验证新收敛阶。源码远端资格见下段；四项最终门槛与合并状态以 PR 实时记录为准。
+
+实现提交 `b9d61323ab0f6f70799334d03979fd14d0541811` 的[远端增量 CI](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47740298063) 已实际通过 **92/92 Release CTest、59/59 Python**，0 数值跳过、0 历史复用。plan/summary/selected-inventory/JUnit/CTest dashboard/receipt 六路 92 项集合一致，全部来源指向本 run 与 checkout `85d269d0934885284172256bb524dd8f8a5bacb6`，其 tree 与实现相同。三个 artifact ZIP 的字节数与 SHA256 已按 API 元数据核对；远端 JUnit 实际报告新增 capacity 6 场景/12 命令、restart 20 场景/29 命令。精细误差继续引用本地独立证据。文档收尾不改变已验证源码，最终 head 的四项必需检查及合并状态以 PR #98 为准。
+
 ## 2026-12-07 · FEM-GEN-03 共享装配与约束
 
 用户要求直接执行下一阶段。先通过 GitHub 核实 #96 已合入 `3304fc5898063237de5c33d4d745bd0cb09ad26f`，创建独立 `codex/fem-gen-03-assembly` worktree，并复用锁定依赖；旧 FEM-GEN-02 已构建二进制保持不动。代码审查确认 `LinearSystem` 已提供对称非零 lifting 与零空间，不再引入新的代数策略类。独立审查、MPI 故障测试和跨版本验证分别并行完成。
