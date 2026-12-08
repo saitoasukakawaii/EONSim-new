@@ -317,8 +317,10 @@ void verify_nodal_schur(MPI_Comm comm,const AlgebraLayout& original,Mat matrix) 
         if(row==7) key.kind=DofEntity::boundary;
     }
     const std::vector<PetscInt> pressure{3,7};
-    EONSIM_PETSC(PetscOptionsSetValue(nullptr,"-pc_plan_schur_approx","nodal"));
-    for(const std::string recipe:{"physics","hybrid"}) {
+    for(const auto& [recipe,approximation]:std::vector<std::pair<std::string,std::string>>{
+            {"physics","nodal"},{"physics","nodal_local_velocity"},{"hybrid","nodal"}}) {
+        const bool local_velocity=approximation=="nodal_local_velocity";
+        EONSIM_PETSC(PetscOptionsSetValue(nullptr,"-pc_plan_schur_approx",approximation.c_str()));
         if(recipe=="hybrid")
             EONSIM_PETSC(PetscOptionsSetValue(nullptr,"-pc_plan_velocity_solver","coupled"));
         auto plan=make_pc_plan(comm,layout,recipe);
@@ -341,6 +343,7 @@ void verify_nodal_schur(MPI_Comm comm,const AlgebraLayout& original,Mat matrix) 
         EONSIM_PETSC(KSPGetPC(sub[0],&dynamics_pc));
         EONSIM_PETSC(PCFieldSplitGetSubKSP(dynamics_pc,&inner_count,&inner));
         check(comm,inner_count==2,"Missing pressure Schur block");
+        KSP velocity_ksp=inner[0]; // Borrowed from the Schur PC.
         Mat approx=nullptr;
         EONSIM_PETSC(KSPGetOperators(inner[1],nullptr,&approx));
         EONSIM_PETSC(PetscFree(inner));
@@ -380,6 +383,28 @@ void verify_nodal_schur(MPI_Comm comm,const AlgebraLayout& original,Mat matrix) 
                 correct=correct&&std::abs(v-expected)<1e-11*(1+std::abs(expected));
             }
             check(comm,correct,"Nodal Schur cofactor oracle or numeric refresh failed");
+            if(local_velocity) {
+                Mat a00=nullptr;
+                EONSIM_PETSC(KSPGetOperators(velocity_ksp,&a00,nullptr));
+                PetscOwner<Vec,VecDestroy> load,response;
+                EONSIM_PETSC(MatCreateVecs(a00,response.put(),load.put()));
+                EONSIM_PETSC(VecGetOwnershipRange(load.get(),&first,&last));
+                for(PetscInt i=first;i<last;++i)
+                    EONSIM_PETSC(VecSetValue(load.get(),i,i+1.,INSERT_VALUES));
+                EONSIM_PETSC(VecAssemblyBegin(load.get())); EONSIM_PETSC(VecAssemblyEnd(load.get()));
+                EONSIM_PETSC(KSPSolve(velocity_ksp,load.get(),response.get()));
+                const PetscScalar* values=nullptr;
+                EONSIM_PETSC(VecGetArrayRead(response.get(),&values));
+                for(const auto& g:groups) for(std::size_t i=0;i<g.size();++i) {
+                    if(g[i]<first||g[i]>=last) continue;
+                    double expected=0;
+                    for(std::size_t j=0;j<g.size();++j)
+                        expected+=(g[j]+1.)*(diagonal?(i==j?1./entry(g[i],g[i]):0.):inverse_entry(g,i,j));
+                    correct=correct&&std::abs(values[g[i]-first]-expected/factor)<1e-12;
+                }
+                EONSIM_PETSC(VecRestoreArrayRead(response.get(),&values));
+                check(comm,correct,"Velocity PC disagrees with the refreshed semantic block inverse");
+            }
             EONSIM_PETSC(MatMult(matrix,exact.get(),rhs.get()));
             EONSIM_PETSC(VecSet(sol.get(),0.));
             EONSIM_PETSC(KSPSolve(outer.get(),rhs.get(),sol.get()));

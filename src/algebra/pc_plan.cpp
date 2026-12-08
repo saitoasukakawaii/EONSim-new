@@ -103,10 +103,10 @@ int pressure_schur_requested(MPI_Comm comm) {
     char value[32]{}; PetscBool set=PETSC_FALSE;
     EONSIM_PETSC(PetscOptionsGetString(nullptr,nullptr,"-pc_plan_schur_approx",value,sizeof(value),&set));
     const std::string name=set?value:"diagonal";
-    int local=name=="diagonal"?1:name=="nodal"?2:name=="lsc"?3:name=="bfbt"?4:name=="pcd"?5:name=="added_mass"?6:0,lo=0,hi=0;
+    int local=name=="diagonal"?1:name=="nodal"?2:name=="lsc"?3:name=="bfbt"?4:name=="pcd"?5:name=="added_mass"?6:name=="nodal_local_velocity"?7:0,lo=0,hi=0;
     MPI_Allreduce(&local,&lo,1,MPI_INT,MPI_MIN,comm);
     MPI_Allreduce(&local,&hi,1,MPI_INT,MPI_MAX,comm);
-    common_check(comm,lo==hi&&lo!=0,"Schur approximation must be diagonal, nodal, lsc, bfbt, pcd or added_mass and identical on every rank");
+    common_check(comm,lo==hi&&lo!=0,"Schur approximation must be diagonal, nodal, lsc, bfbt, pcd, added_mass or nodal_local_velocity and identical on every rank");
     return local;
 }
 bool nodal_structure_requested(MPI_Comm comm,bool added_mass) {
@@ -363,6 +363,30 @@ struct NodalSchur {
         }
     }
 };
+PetscErrorCode apply_nodal_velocity(PC pc,Vec rhs,Vec solution) {
+    Mat inverse=nullptr;
+    PetscCall(PCShellGetContext(pc,&inverse));
+    return MatMult(inverse,rhs,solution);
+}
+void configure_nodal_velocity(MPI_Comm comm,KSP solver,Mat inverse) {
+    PC pc=nullptr;
+    EONSIM_PETSC(KSPGetPC(solver,&pc));
+    EONSIM_PETSC(KSPSetType(solver,KSPPREONLY));
+    EONSIM_PETSC(PCSetType(pc,PCSHELL));
+    EONSIM_PETSC(KSPSetFromOptions(solver));
+    PetscBool single=PETSC_FALSE,shell=PETSC_FALSE,scaled=PETSC_FALSE;
+    EONSIM_PETSC(PetscObjectTypeCompare(reinterpret_cast<PetscObject>(solver),KSPPREONLY,&single));
+    EONSIM_PETSC(PetscObjectTypeCompare(reinterpret_cast<PetscObject>(pc),PCSHELL,&shell));
+    EONSIM_PETSC(KSPGetDiagonalScale(solver,&scaled));
+    common_check(comm,single&&shell&&!scaled,"nodal_local_velocity requires unscaled PREONLY/SHELL velocity subsolvers");
+    // The fieldsplit may rebind A/P during setup. Keep H separately; its
+    // COO entries are refreshed in place together with the USER Schur matrix.
+    EONSIM_PETSC(PetscObjectCompose(reinterpret_cast<PetscObject>(pc),"EONSimNodalVelocityH",
+        reinterpret_cast<PetscObject>(inverse)));
+    EONSIM_PETSC(PCShellSetContext(pc,inverse));
+    EONSIM_PETSC(PCShellSetApply(pc,apply_nodal_velocity));
+    EONSIM_PETSC(PCShellSetName(pc,"nodal_local_velocity"));
+}
 // Keep the full fluid/solid momentum block, including off-diagonal interface terms.
 // Flexible outer GMRES accommodates an inexact inner GMRES with bounded work.
 void coupled_velocity_defaults(KSP ksp) {
@@ -964,7 +988,11 @@ void configure(MPI_Comm comm,KSP ksp,const PcBlock& node,Mat root_matrix,PcSchur
     EONSIM_PETSC(PCSetUp(pc));
     if(node.schur) {
         configure_schur_subsolvers(comm,pc,
-            [&](KSP sub){configure(comm,sub,node.children.at(0),root_matrix,updates,schur_cache,false,true);},
+            [&](KSP sub){
+                if(node.apply_nodal_velocity_inverse)
+                    configure_nodal_velocity(comm,sub,schur_cache.nodal.at(&node)->h.get());
+                else configure(comm,sub,node.children.at(0),root_matrix,updates,schur_cache,false,true);
+            },
             [&](KSP sub){
                 if(node.pressure_schur) configure_pressure_schur_pc(comm,sub,schur_cache.pressure.at(&node));
                 else configure(comm,sub,node.children.at(1),root_matrix,updates,schur_cache,false,true);
@@ -1110,7 +1138,10 @@ PcBlock make_pc_plan_impl(MPI_Comm comm,const AlgebraLayout& layout,const std::s
     common_check(comm,global[0]>0&&(!coupled||(global[1]>0&&global[2]>0)),"recipes require independent fluid or complete FSI layout");
     const int velocity_solver=velocity_solver_requested(comm);
     const bool rigid_modes=rigid_velocity_modes_requested(comm,velocity_solver);
-    const int pressure_approx=pressure_schur_requested(comm);
+    const int requested_pressure=pressure_schur_requested(comm);
+    const bool local_velocity=requested_pressure==7;
+    if(local_velocity) common_check(comm,coupled&&choice==1,"nodal_local_velocity requires the coupled physics recipe");
+    const int pressure_approx=local_velocity?2:requested_pressure;
     bool pcd_option=false;
     for(const char* option:{"-pc_plan_pcd_robin","-pc_plan_pcd_velocity_mass","-pc_plan_pcd_velocity_mass_weight"}) {
         PetscBool found=PETSC_FALSE; EONSIM_PETSC(PetscOptionsHasName(nullptr,nullptr,option,&found)); pcd_option=pcd_option||found;
@@ -1139,6 +1170,7 @@ PcBlock make_pc_plan_impl(MPI_Comm comm,const AlgebraLayout& layout,const std::s
     std::vector<PetscInt> rows(layout.owned); std::iota(rows.begin(),rows.end(),layout.begin);
     auto plan=build(comm,layout,root,rows,rows);
     decorate(comm,layout,plan,velocity_solver,pressure_approx,nodal_structure,rigid_modes);
+    if(local_velocity) plan.children.at(0).apply_nodal_velocity_inverse=true;
     if(choice==4) {
         auto& dynamics=plan.children.at(0);
         dynamics.added_mass_schur=true;

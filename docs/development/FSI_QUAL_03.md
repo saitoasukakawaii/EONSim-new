@@ -15,6 +15,12 @@ Use the assembled physics Block PC and nodal Schur with right FGMRES as the `pip
 
 The [interleaved pipe driver](../research/data/fsi-qual-03/run_pipe_screen.py) runs one short pair per candidate as a screen or three or five pairs for repeated trials. Run the selected configurations over the fixed full window before reporting a performance result. Treat run order, settings, working-directory identity and exit code as part of the result. Check every accepted endpoint and its native fields before bringing its timings into a paired comparison.
 
+## Local velocity inverse candidate
+
+The candidate `-pc_plan_schur_approx nodal_local_velocity` uses the current nodal velocity inverse `H` already formed for the physics fluid Schur matrix `D − C H B`. It applies `H` as one PREONLY/SHELL subsolve and shares the updated matrix with the pressure approximation. The velocity subsolve, including explicit inner and upper Schur subsolves, must remain unscaled. The outer operator and original-equation gate continue to apply. The existing `nodal` option remains the control.
+
+The algebraic regression checks the local inverse against a cofactor calculation before and after numerical refresh while requiring the outer solution to satisfy the original assembled equations. A local MPI fixture exercised one, two and four ranks, as well as explicit inner and upper subsolvers and validation of conflicting overrides. Use the locked Release and the actual full-window test to assess convergence and net cost on the original grid.
+
 ## Timing
 
 Measure launcher-to-exit time and report the accepted-step loop separately. Retain PETSc events for residual and Jacobian assembly, operator application, PC setup and apply, outer orthogonalization and reductions, output and checkpoint work. Preserve event nesting. Maximal per-rank events and the process RSS maxima can occur on different ranks and at different times. Report each matched time pair and iteration count, the median paired ratio and the range. Use whole-window comparisons when deciding whether an option should become the default.
