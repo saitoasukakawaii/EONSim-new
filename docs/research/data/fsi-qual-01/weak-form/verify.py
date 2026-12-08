@@ -242,12 +242,16 @@ def check_equations(data, counts, vectors, physics, protocol, batch_size, assemb
     dut_error = float(norm(action - dut_action))
     worst_linear = int(np.argmax(abs(action - b)))
     linear_node, linear_slot = data["representative"][worst_linear]
+    worst_dut = int(np.argmax(abs(action - dut_action)))
+    dut_node, dut_slot = data["representative"][worst_dut]
     result = dict(coverage=counts, residual=dict(l2_error=float(norm(error)), max_row_ratio=float(ratios[worst]),
                   worst=describe(worst), first_failed=describe(int(failing[0])) if len(failing) else None),
                   independent_linear=dict(l2_true_residual=delta_error, limit=float(linear_limit), passed=delta_error <= linear_limit,
                                           worst=dict(row=worst_linear,node=int(linear_node),component=SLOTS[linear_slot],
                                                      signed_error=float(action[worst_linear]-b[worst_linear]))),
-                  dut_cross_check=dict(difference_l2=dut_error, limit=float(action_limit), agrees=dut_error <= action_limit))
+                  dut_cross_check=dict(difference_l2=dut_error, limit=float(action_limit), agrees=dut_error <= action_limit,
+                                       worst=dict(row=worst_dut, node=int(dut_node), component=SLOTS[dut_slot],
+                                                  signed_error=float(action[worst_dut]-dut_action[worst_dut]))))
     accepted = not len(failing) and delta_error <= linear_limit
     if assemble:
         matrix = sum(sparse_levels.values())
@@ -258,7 +262,8 @@ def check_equations(data, counts, vectors, physics, protocol, batch_size, assemb
                                          difference_from_direction_l2=difference,
                                          passed=true_residual <= linear_limit and difference <= action_limit)
         accepted = accepted and result["independent_csr"]["passed"]
-    result["passed"] = accepted
+    result["independent_passed"] = accepted
+    result["passed"] = accepted and result["dut_cross_check"]["agrees"]
     return result
 
 
