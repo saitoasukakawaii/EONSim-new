@@ -231,6 +231,34 @@ void verify_planar_area_tangent() {
     if(worst>2e-10) throw std::runtime_error("Moving port geometry tangent differs from finite differences");
 }
 
+void verify_mixed_mesh_transport() {
+    const Tet4Topology::Nodal<Point> xyz{{{0,0,0},{1,0,0},{0,1,0},{0,0,1}}};
+    FsiElementData cell(xyz);
+    cell.fluid={1.7,.14,.053,0.,true,0.};
+    constexpr double h=.013;
+    cell.mesh_dt=(8./15)*h;
+    cell.node_mesh_dt[0]=cell.node_mesh_dt[2]=(49./96)*h;
+    Tet4Ale::State<double> state{};
+    state[Tet4Ale::dof(1,0)]=1.; // u=(x,0,0) on the unit tetrahedron.
+    const auto stationary=fsi_element_residual(cell,state);
+    const std::array<double,4> speed{.4,-.3,.7,.2};
+    for(int b=0;b<4;++b) {
+        const double q=(b==0||b==2)?49./96:8./15;
+        cell.previous_mesh[b][0]=-h*q*speed[b];
+    }
+    const auto moving=fsi_element_residual(cell,state);
+    // Difference of weak x momentum is -rho * integral N_a w_x.
+    // For this tetrahedron integral N_a N_b = (1 + delta_ab)/120.
+    for(int a=0;a<4;++a) for(int c=0;c<Tet4Ale::components;++c) {
+        double expected=0.;
+        if(c==0) for(int b=0;b<4;++b)
+            expected-=cell.fluid.density*(1.+(a==b))*speed[b]/120.;
+        const auto row=Tet4Ale::dof(a,c);
+        if(std::abs(moving[row]-stationary[row]-expected)>2e-14)
+            throw std::runtime_error("Mixed interface/interior ALE transport moment mismatch");
+    }
+}
+
 void verify_regular_metric() {
     const Tet4Topology::Nodal<Point> xyz{{{0,0,0},{1,0,0},{0,1,0},{0,0,1}}};
     FsiElementData cell(xyz);
@@ -548,6 +576,7 @@ int main(int argc,char** argv) {
     verify_dual_lanes<24>();
     verify_dual_lanes<28>();
     verify_regular_metric();
+    verify_mixed_mesh_transport();
     verify_pressure_columns();
     verify_planar_area_tangent();
     verify_mesh_and_pressure_blocks();
@@ -560,6 +589,7 @@ int main(int argc,char** argv) {
             auto cell=data;
             cell.fluid.convection=k%2; cell.fluid.viscosity+=.1*k;
             cell.regular_metric_dt=k%3==0?.019:0.; cell.mesh_dt=.021+.002*k;
+            cell.node_mesh_dt[1]=.031; cell.node_mesh_dt[3]=.027;
             cell.fluid.tau=k%3==1?0.:.02;
             cell.inlet_faces=k%2?std::vector<Tri3Topology::Nodal<int>>{{0,3,2}}:std::vector<Tri3Topology::Nodal<int>>{};
             auto state=x;

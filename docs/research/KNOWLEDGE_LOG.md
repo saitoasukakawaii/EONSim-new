@@ -1,5 +1,9 @@
 # EONSim Knowledge Log
 
+## FSI-VAL-01 · 官方 ALE pipe_3D 固定步长验证
+
+从静止启动的一步即可检验 generalized-alpha 的壁运动学。固定参考的 22,377 个壁节点给出 $d_1=(49/96)h v_1$，内部 ALE 节点对应 $8/15$。按这两个时间映射构造混合单元的速度导数后，首步壁位移的相对 L2 误差从 153.65% 降至 0.154%。历史近零应变结构拒步和本轮时间映射偏差分别由原方程、端点场和独立积分追溯。[双源码审计](../development/FSI_VALIDATION_01_CODE_AUDIT.md) · [独立结果](../development/FSI_VALIDATION_01_RESULTS.md) · [未发布草稿](../../website/drafts/pipe3d-startup-wall-kinematics.md)
+
 ## FEM-GEN-14 至 22 · 离散表示、界面和求解成本 · 2026-12-08
 
 本轮未发布草稿分别记录[速度边模式与物理采样](../../website/drafts/taylor-hood-hierarchical-sampling.md)、[Hex/Prism 映射与独立诊断](../../website/drafts/hex-prism-mapped-geometry-and-independent-diagnostics.md)、[参考界面与单体 FSI](../../website/drafts/fixed-reference-traces-and-monolithic-fsi.md)及[Q2/Q3 部分组装](../../website/drafts/hex-q2-q3-partial-assembly.md)。实现、测试、测量库和支持范围见[阶段索引](../development/FEM_GEN_14_22.md)。

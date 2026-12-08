@@ -1,0 +1,38 @@
+[
+  {
+    "pr": 91,
+    "title": "FSI-SCALABLE-10：减少 MG setup 归约并验证 C409 粗层布局",
+    "head": "1cc13a9193798638cb77b7b02ad980d163f2fab0",
+    "base": "3d4bceb377fce43540ed81ae0874b6f2fec990ef",
+    "merged": true,
+    "merge": "22c732039e16cc8ba6000b8262e6345537a32cd3",
+    "url": "https://github.com/saitoasukakawaii/EONSim-new/pull/91"
+  },
+  {
+    "pr": 92,
+    "title": "FSI-BENCHMARK-01：官方 ALE pipe_3D 基准与 nHK/M94 材料适配",
+    "head": "922ff05e5177e2a5729ef43769d77f0d14b216ea",
+    "base": "22c732039e16cc8ba6000b8262e6345537a32cd3",
+    "merged": true,
+    "merge": "81954438b33376b9dd080334b4d2dd733d889a27",
+    "url": "https://github.com/saitoasukakawaii/EONSim-new/pull/92"
+  },
+  {
+    "pr": 93,
+    "title": "ARCH-01: separate solver diagnostics, MG options, FSI output and build tests",
+    "head": "0ad891a5a31aed5a547b42ae7e32ff9eb962d993",
+    "base": "81954438b33376b9dd080334b4d2dd733d889a27",
+    "merged": true,
+    "merge": "4d4fddd2e047c997e2cee6a02a28467bc145e553",
+    "url": "https://github.com/saitoasukakawaii/EONSim-new/pull/93"
+  },
+  {
+    "pr": 94,
+    "title": "ARCH-02–06: complete solver lifetimes, FSI/MG modules and build boundaries",
+    "head": "d585e1cad0384040f53b76aa1b2dd082b02dbce1",
+    "base": "4d4fddd2e047c997e2cee6a02a28467bc145e553",
+    "merged": true,
+    "merge": "aa492c334b619259eec320a2801bbd6061f67f7f",
+    "url": "https://github.com/saitoasukakawaii/EONSim-new/pull/94"
+  }
+]

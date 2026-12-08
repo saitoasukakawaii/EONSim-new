@@ -115,7 +115,7 @@ void FsiPressureOperators::update(const std::vector<double>& full,
                 for(int c=0;c<3;++c) {
                     const double displacement=full[nc*n+Tet4Ale::mesh_offset+c];
                     xyz[a][c]=coefficients.reference[a][c]+displacement;
-                    relative[a][c]=full[nc*n+c]-(displacement-coefficients.previous_mesh[a][c])/mesh_dt;
+                    relative[a][c]=full[nc*n+c]-(displacement-coefficients.previous_mesh[a][c])/coefficients.mesh_velocity_dt(a);
                 }
             }
             const auto geometry=tet4_geometry(xyz);
@@ -158,14 +158,13 @@ void FsiPressureOperators::update(const std::vector<double>& full,
             const auto& cell=mesh_.cells[face.cell]; const auto& coefficients=data[face.cell];
             if(!coefficients.fluid.convection) continue;
             const double rho=coefficients.fluid.density;
-            const double mesh_dt=coefficients.mesh_dt>0?coefficients.mesh_dt:coefficients.fluid.dt;
             Tet4Topology::Nodal<Point> xyz{},relative{};
             for(int a=0;a<4;++a) for(int component=0;component<3;++component) {
                 const auto node=cell.nodes[a];
                 const double displacement=full[nc*node+Tet4Ale::mesh_offset+component];
                 xyz[a][component]=coefficients.reference[a][component]+displacement;
                 relative[a][component]=full[nc*node+component]-
-                    (displacement-coefficients.previous_mesh[a][component])/mesh_dt;
+                    (displacement-coefficients.previous_mesh[a][component])/coefficients.mesh_velocity_dt(a);
             }
             Tri3Topology::Nodal<Point> points{};
             std::array<PetscInt,3> rows{};

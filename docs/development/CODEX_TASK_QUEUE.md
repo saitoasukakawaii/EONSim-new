@@ -1,5 +1,9 @@
 # EONSim Codex Task Queue
 
+## FSI-VAL-01 · 官方 ALE pipe_3D 固定步长验证
+
+阶段验收按 1、4、20、80 个固定步推进。数值验收、Windows 与 Linux 回归和仓库合并各自保留实际状态。FSI 后续的空间、时间与投影误差预算独立排期。[阶段验收记录](FSI_VALIDATION_01_RESULTS.md)
+
 ## FEM-GEN-14 至 22 · 2026-12-08
 
 本轮 GEN14–22 的有限交付与源码入口已落实。G2/G4 的混合空间、G3 的相容 Hex8/Prism6、G6 的两类固定场及 BE 移动单体 FSI、G7 的 Hex Q2/Q3 与匹配 PC、G8 的八个原生配方均有[验收与适用范围](FEM_GEN_14_22.md)。合并和当前 head 的检查以 [PR #109](https://github.com/saitoasukakawaii/EONSim-new/pull/109) 为准。任意非相容滑移、hp、GPU 和多节点扩展仍属于原架构规划中的独立扩展。

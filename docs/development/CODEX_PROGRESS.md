@@ -1,5 +1,9 @@
 # EONSim Codex Development Progress
 
+## FSI-VAL-01 · 官方 ALE pipe_3D 固定步长验证
+
+历史作业 796 的 80 步终点已由原件确认。本轮在独立算例中加入官方壁域与内部网格的 generalized-alpha 时间映射。比较从首步的壁位移与速度关系出发，延伸到六个物理场的共同时间端点。[本轮数值结果](FSI_VALIDATION_01_RESULTS.md)
+
 ## FEM-GEN-14 至 22 · 2026-12-08
 
 接续 GEN13 的 PR #109 已上传时变 Robin、不同阶 Stokes、通用支撑图与采样、Hex/Prism、固定及移动非匹配界面、高阶张量求解和 schema/inspect。PETSc 3.23.7 Release 的 25 项新增路径集成检查通过，增量选测执行 10 组 Python 共 107 项。G2、G3、G4、G6、G7、G8 的输入与实测范围见[逐项验收](FEM_GEN_14_22.md)，每次运行均区分本地证据和 Actions 收据。远端最终状态见 [PR #109](https://github.com/saitoasukakawaii/EONSim-new/pull/109)。

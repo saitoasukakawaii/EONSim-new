@@ -1,0 +1,1005 @@
+{
+  "source_sha": "d3fc827af05eaf4a67ce73332bbf8bbeafac006e",
+  "scope": "Native solver text logs. Intermediate nonlinear field vectors, updates, element geometry and interface histories were absent from these archived logs.",
+  "runs": [
+    {
+      "job": 788,
+      "archive": "d3fc827-candidate-run-evidence.tar.gz",
+      "archive_sha256": "f49ad9045eab90daaa76c205e6ff7907a821fe4d6d8ded1d906fd0fbef9f82cd",
+      "verified_manifest_entries": 42,
+      "source_output": "run-superlu-dist/solver.stdout",
+      "stdout_sha256": "99df81b8811b54b012332be2864928fce3ea8c19c4f2b36b0c75a4e17f1e1863",
+      "exit_code": 1,
+      "launch_command": "mpirun -n 32 --map-by core --bind-to core --report-bindings /home/shuoxing/workspace/fsi-benchmark-01-sol-evidence/d3fc827-candidate.LEbZsV8m/build-release/eonsim -case official_pipe3d_comparison.yaml -partition /home/shuoxing/workspace/fsi-benchmark-01-sol-evidence/d3fc827-candidate.LEbZsV8m/case/part32 -ksp_type preonly -pc_type lu -pc_factor_mat_solver_type superlu_dist -solver_report -linear_report -snes_monitor -snes_converged_reason -ksp_converged_reason",
+      "accepted_steps": 0,
+      "snes_terminal": "Nonlinear solve did not converge due to DIVERGED_MAX_IT iterations 20",
+      "nonlinear_fields_at_final_gate": {},
+      "corrections": [
+        {
+          "newton": 1,
+          "nonlinear_l2_before": 7768.59561263,
+          "nonlinear_l2_after": 24.86823840166,
+          "logged_line_search_factor": null,
+          "rhs_l2": 7768.595612630055,
+          "linear_residual_l2": 2.1265091946235857e-11,
+          "linear_equation_field_rms": {
+            "mesh": 1.0075658252412751e-17,
+            "pressure": 6.722011640445285e-17,
+            "structure": 8.08361236968221e-14,
+            "velocity": 1.3315139885884628e-14
+          }
+        },
+        {
+          "newton": 2,
+          "nonlinear_l2_before": 24.86823840166,
+          "nonlinear_l2_after": 0.002692543109851,
+          "logged_line_search_factor": null,
+          "rhs_l2": 24.86823840165925,
+          "linear_residual_l2": 7.507526600838529e-14,
+          "linear_equation_field_rms": {
+            "mesh": 2.898709327268584e-20,
+            "pressure": 9.466102857058925e-20,
+            "structure": 2.8742934909423867e-16,
+            "velocity": 3.7000110336867336e-17
+          }
+        },
+        {
+          "newton": 3,
+          "nonlinear_l2_before": 0.002692543109851,
+          "nonlinear_l2_after": 1.692562379361e-09,
+          "logged_line_search_factor": null,
+          "rhs_l2": 0.0026925431098506415,
+          "linear_residual_l2": 5.781719281987346e-18,
+          "linear_equation_field_rms": {
+            "mesh": 3.253671835706451e-24,
+            "pressure": 1.144597293928704e-23,
+            "structure": 2.1777579826449225e-20,
+            "velocity": 4.407022550923465e-21
+          }
+        },
+        {
+          "newton": 4,
+          "nonlinear_l2_before": 1.692562379361e-09,
+          "nonlinear_l2_after": 1.375109182891e-09,
+          "logged_line_search_factor": null,
+          "rhs_l2": 1.69256237936092e-09,
+          "linear_residual_l2": 6.59688887444816e-25,
+          "linear_equation_field_rms": {
+            "mesh": 1.0630322128325576e-31,
+            "pressure": 1.5831187895331672e-31,
+            "structure": 2.5532652498483305e-27,
+            "velocity": 6.984345654507699e-29
+          }
+        },
+        {
+          "newton": 5,
+          "nonlinear_l2_before": 1.375109182891e-09,
+          "nonlinear_l2_after": 9.046064788265e-10,
+          "logged_line_search_factor": null,
+          "rhs_l2": 1.3751091828909248e-09,
+          "linear_residual_l2": 5.395996797272196e-25,
+          "linear_equation_field_rms": {
+            "mesh": 7.975235141511211e-32,
+            "pressure": 4.674094204605181e-32,
+            "structure": 2.0892957231129002e-27,
+            "velocity": 2.804916070375169e-29
+          }
+        },
+        {
+          "newton": 6,
+          "nonlinear_l2_before": 9.046064788265e-10,
+          "nonlinear_l2_after": 7.510631785323e-10,
+          "logged_line_search_factor": null,
+          "rhs_l2": 9.046064788265422e-10,
+          "linear_residual_l2": 3.613022460209977e-25,
+          "linear_equation_field_rms": {
+            "mesh": 5.297045078202892e-32,
+            "pressure": 2.948597975172798e-32,
+            "structure": 1.3989433753663677e-27,
+            "velocity": 1.8565420245684889e-29
+          }
+        },
+        {
+          "newton": 7,
+          "nonlinear_l2_before": 7.510631785323e-10,
+          "nonlinear_l2_after": 6.952948881791e-10,
+          "logged_line_search_factor": null,
+          "rhs_l2": 7.510631785323198e-10,
+          "linear_residual_l2": 2.9678285736401082e-25,
+          "linear_equation_field_rms": {
+            "mesh": 4.3479330526068075e-32,
+            "pressure": 2.486392328976815e-32,
+            "structure": 1.1491201887252422e-27,
+            "velocity": 1.5650729223911002e-29
+          }
+        },
+        {
+          "newton": 8,
+          "nonlinear_l2_before": 6.952948881791e-10,
+          "nonlinear_l2_after": 6.130577660789e-10,
+          "logged_line_search_factor": null,
+          "rhs_l2": 6.952948881790979e-10,
+          "linear_residual_l2": 2.776765813774438e-25,
+          "linear_equation_field_rms": {
+            "mesh": 4.0652494764190376e-32,
+            "pressure": 2.2609275942718814e-32,
+            "structure": 1.0751417326578308e-27,
+            "velocity": 1.4666289657004567e-29
+          }
+        },
+        {
+          "newton": 9,
+          "nonlinear_l2_before": 6.130577660789e-10,
+          "nonlinear_l2_after": 5.617693255482e-10,
+          "logged_line_search_factor": null,
+          "rhs_l2": 6.130577660789309e-10,
+          "linear_residual_l2": 2.4221901359701966e-25,
+          "linear_equation_field_rms": {
+            "mesh": 3.6045682665395207e-32,
+            "pressure": 1.9849458203646468e-32,
+            "structure": 9.378538780048615e-28,
+            "velocity": 1.2738580358897744e-29
+          }
+        },
+        {
+          "newton": 10,
+          "nonlinear_l2_before": 5.617693255482e-10,
+          "nonlinear_l2_after": 5.454134369416e-10,
+          "logged_line_search_factor": null,
+          "rhs_l2": 5.617693255481726e-10,
+          "linear_residual_l2": 2.2515266009847187e-25,
+          "linear_equation_field_rms": {
+            "mesh": 3.31742637669721e-32,
+            "pressure": 1.9355320418057513e-32,
+            "structure": 8.717704077607656e-28,
+            "velocity": 1.2041935545379855e-29
+          }
+        },
+        {
+          "newton": 11,
+          "nonlinear_l2_before": 5.454134369416e-10,
+          "nonlinear_l2_after": 5.390014322184e-10,
+          "logged_line_search_factor": null,
+          "rhs_l2": 5.45413436941626e-10,
+          "linear_residual_l2": 2.169263928119959e-25,
+          "linear_equation_field_rms": {
+            "mesh": 3.2634421322314377e-32,
+            "pressure": 1.8761462348964352e-32,
+            "structure": 8.399194653360564e-28,
+            "velocity": 1.1580685148472162e-29
+          }
+        },
+        {
+          "newton": 12,
+          "nonlinear_l2_before": 5.390014322184e-10,
+          "nonlinear_l2_after": 5.213292856595e-10,
+          "logged_line_search_factor": null,
+          "rhs_l2": 5.390014322183901e-10,
+          "linear_residual_l2": 2.1823492952013315e-25,
+          "linear_equation_field_rms": {
+            "mesh": 3.203816070555674e-32,
+            "pressure": 1.8573332809728132e-32,
+            "structure": 8.449898055273351e-28,
+            "velocity": 1.1450490489357065e-29
+          }
+        },
+        {
+          "newton": 13,
+          "nonlinear_l2_before": 5.213292856595e-10,
+          "nonlinear_l2_after": 5.164808546126e-10,
+          "logged_line_search_factor": null,
+          "rhs_l2": 5.213292856595384e-10,
+          "linear_residual_l2": 2.092874265419584e-25,
+          "linear_equation_field_rms": {
+            "mesh": 3.1449210017820254e-32,
+            "pressure": 1.8247004229139245e-32,
+            "structure": 8.103398313494718e-28,
+            "velocity": 1.1289286556989255e-29
+          }
+        },
+        {
+          "newton": 14,
+          "nonlinear_l2_before": 5.164808546126e-10,
+          "nonlinear_l2_after": 5.103296175926e-10,
+          "logged_line_search_factor": null,
+          "rhs_l2": 5.164808546125651e-10,
+          "linear_residual_l2": 2.089996397104821e-25,
+          "linear_equation_field_rms": {
+            "mesh": 3.1227962758449864e-32,
+            "pressure": 1.8365463369377247e-32,
+            "structure": 8.092279960549265e-28,
+            "velocity": 1.1146810709087523e-29
+          }
+        },
+        {
+          "newton": 15,
+          "nonlinear_l2_before": 5.103296175926e-10,
+          "nonlinear_l2_after": 5.08773653276e-10,
+          "logged_line_search_factor": null,
+          "rhs_l2": 5.103296175925793e-10,
+          "linear_residual_l2": 2.059346789301576e-25,
+          "linear_equation_field_rms": {
+            "mesh": 3.0885050631592196e-32,
+            "pressure": 1.7591747045474848e-32,
+            "structure": 7.973599601583247e-28,
+            "velocity": 1.1024011384484708e-29
+          }
+        },
+        {
+          "newton": 16,
+          "nonlinear_l2_before": 5.08773653276e-10,
+          "nonlinear_l2_after": 5.08513982651e-10,
+          "logged_line_search_factor": null,
+          "rhs_l2": 5.087736532759567e-10,
+          "linear_residual_l2": 2.0666237792536598e-25,
+          "linear_equation_field_rms": {
+            "mesh": 3.0858562496555214e-32,
+            "pressure": 1.8020684680981017e-32,
+            "structure": 8.001779851822268e-28,
+            "velocity": 1.1039955812284567e-29
+          }
+        },
+        {
+          "newton": 17,
+          "nonlinear_l2_before": 5.08513982651e-10,
+          "nonlinear_l2_after": 5.08164180738e-10,
+          "logged_line_search_factor": null,
+          "rhs_l2": 5.085139826509952e-10,
+          "linear_residual_l2": 2.0582295889655243e-25,
+          "linear_equation_field_rms": {
+            "mesh": 3.0615413542976277e-32,
+            "pressure": 1.7950818159062853e-32,
+            "structure": 7.96927870078988e-28,
+            "velocity": 1.0993068797250586e-29
+          }
+        },
+        {
+          "newton": 18,
+          "nonlinear_l2_before": 5.08164180738e-10,
+          "nonlinear_l2_after": 5.080506074129e-10,
+          "logged_line_search_factor": null,
+          "rhs_l2": 5.081641807380428e-10,
+          "linear_residual_l2": 2.0600307293619654e-25,
+          "linear_equation_field_rms": {
+            "mesh": 3.0781134239057223e-32,
+            "pressure": 1.7681498796060748e-32,
+            "structure": 7.9762639959101375e-28,
+            "velocity": 1.09428918536905e-29
+          }
+        },
+        {
+          "newton": 19,
+          "nonlinear_l2_before": 5.080506074129e-10,
+          "nonlinear_l2_after": 5.080078991746e-10,
+          "logged_line_search_factor": null,
+          "rhs_l2": 5.080506074128714e-10,
+          "linear_residual_l2": 2.0530843252480754e-25,
+          "linear_equation_field_rms": {
+            "mesh": 3.109251997160227e-32,
+            "pressure": 1.7768236175778536e-32,
+            "structure": 7.949360962070812e-28,
+            "velocity": 1.0943379211344249e-29
+          }
+        },
+        {
+          "newton": 20,
+          "nonlinear_l2_before": 5.080078991746e-10,
+          "nonlinear_l2_after": 5.079915633257e-10,
+          "logged_line_search_factor": null,
+          "rhs_l2": 5.080078991745787e-10,
+          "linear_residual_l2": 2.0599679141337044e-25,
+          "linear_equation_field_rms": {
+            "mesh": 3.0258026836554383e-32,
+            "pressure": 1.775385623598493e-32,
+            "structure": 7.976003085904234e-28,
+            "velocity": 1.1034892669274781e-29
+          }
+        }
+      ]
+    },
+    {
+      "job": 789,
+      "archive": "d3fc827-candidate-run-evidence.tar.gz",
+      "archive_sha256": "f49ad9045eab90daaa76c205e6ff7907a821fe4d6d8ded1d906fd0fbef9f82cd",
+      "verified_manifest_entries": 42,
+      "source_output": "run-superlu-dist-basic-additive/solver.stdout",
+      "stdout_sha256": "df490160b2a7278462b9611a97d7b40069fe2c5af8b769f70c87de7fafcf5257",
+      "exit_code": 1,
+      "launch_command": "mpirun -n 32 --map-by core --bind-to core --report-bindings /home/shuoxing/workspace/fsi-benchmark-01-sol-evidence/d3fc827-candidate.LEbZsV8m/build-release/eonsim -case official_pipe3d_comparison.yaml -partition /home/shuoxing/workspace/fsi-benchmark-01-sol-evidence/d3fc827-candidate.LEbZsV8m/case/part32 -ksp_type preonly -pc_type lu -pc_factor_mat_solver_type superlu_dist -fsi_residual_coo false -snes_linesearch_type basic -solver_report -linear_report -snes_monitor -snes_converged_reason -ksp_converged_reason",
+      "accepted_steps": 0,
+      "snes_terminal": "Nonlinear solve did not converge due to DIVERGED_MAX_IT iterations 20",
+      "nonlinear_fields_at_final_gate": {},
+      "corrections": [
+        {
+          "newton": 1,
+          "nonlinear_l2_before": 7768.59561263,
+          "nonlinear_l2_after": 24.86823840166,
+          "logged_line_search_factor": null,
+          "rhs_l2": 7768.595612630055,
+          "linear_residual_l2": 2.1387883093368063e-11,
+          "linear_equation_field_rms": {
+            "mesh": 1.0197143114700259e-17,
+            "pressure": 6.74596648902995e-17,
+            "structure": 8.128023119853898e-14,
+            "velocity": 1.3490570723265786e-14
+          }
+        },
+        {
+          "newton": 2,
+          "nonlinear_l2_before": 24.86823840166,
+          "nonlinear_l2_after": 0.002692543109369,
+          "logged_line_search_factor": null,
+          "rhs_l2": 24.86823840165903,
+          "linear_residual_l2": 7.48463013022597e-14,
+          "linear_equation_field_rms": {
+            "mesh": 2.923824712182089e-20,
+            "pressure": 9.642328278213382e-20,
+            "structure": 2.863984167905325e-16,
+            "velocity": 3.7739086637833384e-17
+          }
+        },
+        {
+          "newton": 3,
+          "nonlinear_l2_before": 0.002692543109369,
+          "nonlinear_l2_after": 1.691833966196e-09,
+          "logged_line_search_factor": null,
+          "rhs_l2": 0.0026925431093688976,
+          "linear_residual_l2": 6.230212640610653e-18,
+          "linear_equation_field_rms": {
+            "mesh": 3.327628143898345e-24,
+            "pressure": 1.2124378807104726e-23,
+            "structure": 2.3625377903969474e-20,
+            "velocity": 4.145617103470588e-21
+          }
+        },
+        {
+          "newton": 4,
+          "nonlinear_l2_before": 1.691833966196e-09,
+          "nonlinear_l2_after": 1.374106425753e-09,
+          "logged_line_search_factor": null,
+          "rhs_l2": 1.6918339661962522e-09,
+          "linear_residual_l2": 6.6087762549452735e-25,
+          "linear_equation_field_rms": {
+            "mesh": 1.0331622248876004e-31,
+            "pressure": 1.542414711974612e-31,
+            "structure": 2.558049631618757e-27,
+            "velocity": 6.49683584957051e-29
+          }
+        },
+        {
+          "newton": 5,
+          "nonlinear_l2_before": 1.374106425753e-09,
+          "nonlinear_l2_after": 1.396990339186e-09,
+          "logged_line_search_factor": null,
+          "rhs_l2": 1.3741064257532692e-09,
+          "linear_residual_l2": 5.400905571991065e-25,
+          "linear_equation_field_rms": {
+            "mesh": 7.966716617721277e-32,
+            "pressure": 4.626376636311983e-32,
+            "structure": 2.091190262479082e-27,
+            "velocity": 2.8399823585455943e-29
+          }
+        },
+        {
+          "newton": 6,
+          "nonlinear_l2_before": 1.396990339186e-09,
+          "nonlinear_l2_after": 1.416961487506e-09,
+          "logged_line_search_factor": null,
+          "rhs_l2": 1.396990339185897e-09,
+          "linear_residual_l2": 5.45526185329262e-25,
+          "linear_equation_field_rms": {
+            "mesh": 7.995621527615566e-32,
+            "pressure": 4.515012435991338e-32,
+            "structure": 2.1122416037276673e-27,
+            "velocity": 2.8419978690682516e-29
+          }
+        },
+        {
+          "newton": 7,
+          "nonlinear_l2_before": 1.416961487506e-09,
+          "nonlinear_l2_after": 1.430389561471e-09,
+          "logged_line_search_factor": null,
+          "rhs_l2": 1.4169614875063611e-09,
+          "linear_residual_l2": 5.525661775776394e-25,
+          "linear_equation_field_rms": {
+            "mesh": 7.889907354014021e-32,
+            "pressure": 4.596942461963182e-32,
+            "structure": 2.1395019469229585e-27,
+            "velocity": 2.868209354219317e-29
+          }
+        },
+        {
+          "newton": 8,
+          "nonlinear_l2_before": 1.430389561471e-09,
+          "nonlinear_l2_after": 1.436104897197e-09,
+          "logged_line_search_factor": null,
+          "rhs_l2": 1.4303895614711564e-09,
+          "linear_residual_l2": 5.528174300653602e-25,
+          "linear_equation_field_rms": {
+            "mesh": 8.083587603075658e-32,
+            "pressure": 4.35607480077991e-32,
+            "structure": 2.140479464669547e-27,
+            "velocity": 2.844285375136732e-29
+          }
+        },
+        {
+          "newton": 9,
+          "nonlinear_l2_before": 1.436104897197e-09,
+          "nonlinear_l2_after": 1.423186793453e-09,
+          "logged_line_search_factor": null,
+          "rhs_l2": 1.436104897197031e-09,
+          "linear_residual_l2": 5.549738577151534e-25,
+          "linear_equation_field_rms": {
+            "mesh": 8.059512407866886e-32,
+            "pressure": 4.2708213774442725e-32,
+            "structure": 2.1488329724335134e-27,
+            "velocity": 2.834009000564727e-29
+          }
+        },
+        {
+          "newton": 10,
+          "nonlinear_l2_before": 1.423186793453e-09,
+          "nonlinear_l2_after": 1.428313093781e-09,
+          "logged_line_search_factor": null,
+          "rhs_l2": 1.423186793453001e-09,
+          "linear_residual_l2": 5.566258380977876e-25,
+          "linear_equation_field_rms": {
+            "mesh": 7.964181472809871e-32,
+            "pressure": 4.1983367605914834e-32,
+            "structure": 2.1552414272798725e-27,
+            "velocity": 2.77590772151639e-29
+          }
+        },
+        {
+          "newton": 11,
+          "nonlinear_l2_before": 1.428313093781e-09,
+          "nonlinear_l2_after": 1.42994799366e-09,
+          "logged_line_search_factor": null,
+          "rhs_l2": 1.4283130937809283e-09,
+          "linear_residual_l2": 5.651514359034613e-25,
+          "linear_equation_field_rms": {
+            "mesh": 8.01393039425516e-32,
+            "pressure": 4.288720909180376e-32,
+            "structure": 2.1882531285896624e-27,
+            "velocity": 2.813966195837179e-29
+          }
+        },
+        {
+          "newton": 12,
+          "nonlinear_l2_before": 1.42994799366e-09,
+          "nonlinear_l2_after": 1.431864993122e-09,
+          "logged_line_search_factor": null,
+          "rhs_l2": 1.429947993659999e-09,
+          "linear_residual_l2": 5.699153561028864e-25,
+          "linear_equation_field_rms": {
+            "mesh": 8.074738946872163e-32,
+            "pressure": 4.437422288081111e-32,
+            "structure": 2.2066921754292494e-27,
+            "velocity": 2.8751230707111354e-29
+          }
+        },
+        {
+          "newton": 13,
+          "nonlinear_l2_before": 1.431864993122e-09,
+          "nonlinear_l2_after": 1.428453299771e-09,
+          "logged_line_search_factor": null,
+          "rhs_l2": 1.43186499312166e-09,
+          "linear_residual_l2": 5.557446475568968e-25,
+          "linear_equation_field_rms": {
+            "mesh": 7.890481524984474e-32,
+            "pressure": 4.5397683548745955e-32,
+            "structure": 2.151818421259734e-27,
+            "velocity": 2.832563462998305e-29
+          }
+        },
+        {
+          "newton": 14,
+          "nonlinear_l2_before": 1.428453299771e-09,
+          "nonlinear_l2_after": 1.434775551284e-09,
+          "logged_line_search_factor": null,
+          "rhs_l2": 1.4284532997711282e-09,
+          "linear_residual_l2": 5.611044356037668e-25,
+          "linear_equation_field_rms": {
+            "mesh": 7.891361720833509e-32,
+            "pressure": 4.3589754790009147e-32,
+            "structure": 2.1725746627224283e-27,
+            "velocity": 2.841352523844883e-29
+          }
+        },
+        {
+          "newton": 15,
+          "nonlinear_l2_before": 1.434775551284e-09,
+          "nonlinear_l2_after": 1.441379310289e-09,
+          "logged_line_search_factor": null,
+          "rhs_l2": 1.4347755512843422e-09,
+          "linear_residual_l2": 5.593005754552108e-25,
+          "linear_equation_field_rms": {
+            "mesh": 8.130157286754315e-32,
+            "pressure": 4.3278033557104525e-32,
+            "structure": 2.1655872973673938e-27,
+            "velocity": 2.8480519286258924e-29
+          }
+        },
+        {
+          "newton": 16,
+          "nonlinear_l2_before": 1.441379310289e-09,
+          "nonlinear_l2_after": 1.440464757909e-09,
+          "logged_line_search_factor": null,
+          "rhs_l2": 1.4413793102892804e-09,
+          "linear_residual_l2": 5.624385738187904e-25,
+          "linear_equation_field_rms": {
+            "mesh": 7.954594369863203e-32,
+            "pressure": 4.305333670887889e-32,
+            "structure": 2.1777444082678815e-27,
+            "velocity": 2.825957314940039e-29
+          }
+        },
+        {
+          "newton": 17,
+          "nonlinear_l2_before": 1.440464757909e-09,
+          "nonlinear_l2_after": 1.432170155348e-09,
+          "logged_line_search_factor": null,
+          "rhs_l2": 1.4404647579093332e-09,
+          "linear_residual_l2": 5.670105871152102e-25,
+          "linear_equation_field_rms": {
+            "mesh": 8.062159709357033e-32,
+            "pressure": 4.3023166886960987e-32,
+            "structure": 2.1954561058715807e-27,
+            "velocity": 2.798588196681796e-29
+          }
+        },
+        {
+          "newton": 18,
+          "nonlinear_l2_before": 1.432170155348e-09,
+          "nonlinear_l2_after": 1.431153078924e-09,
+          "logged_line_search_factor": null,
+          "rhs_l2": 1.4321701553483495e-09,
+          "linear_residual_l2": 5.645863616315235e-25,
+          "linear_equation_field_rms": {
+            "mesh": 7.979251757762189e-32,
+            "pressure": 4.335819345904155e-32,
+            "structure": 2.1860623158583894e-27,
+            "velocity": 2.8270873270116107e-29
+          }
+        },
+        {
+          "newton": 19,
+          "nonlinear_l2_before": 1.431153078924e-09,
+          "nonlinear_l2_after": 1.426967336051e-09,
+          "logged_line_search_factor": null,
+          "rhs_l2": 1.4311530789239214e-09,
+          "linear_residual_l2": 5.6235703216728645e-25,
+          "linear_equation_field_rms": {
+            "mesh": 7.895239852385572e-32,
+            "pressure": 4.313857266575641e-32,
+            "structure": 2.1774251598124767e-27,
+            "velocity": 2.8449916107555137e-29
+          }
+        },
+        {
+          "newton": 20,
+          "nonlinear_l2_before": 1.426967336051e-09,
+          "nonlinear_l2_after": 1.432348195105e-09,
+          "logged_line_search_factor": null,
+          "rhs_l2": 1.4269673360511105e-09,
+          "linear_residual_l2": 5.576655215339518e-25,
+          "linear_equation_field_rms": {
+            "mesh": 8.059195559448908e-32,
+            "pressure": 4.2534894191502796e-32,
+            "structure": 2.1592593788567854e-27,
+            "velocity": 2.823617076632275e-29
+          }
+        }
+      ]
+    },
+    {
+      "job": 792,
+      "archive": "d3fc827-candidate-run-evidence.tar.gz",
+      "archive_sha256": "f49ad9045eab90daaa76c205e6ff7907a821fe4d6d8ded1d906fd0fbef9f82cd",
+      "verified_manifest_entries": 42,
+      "source_output": "run-mumps-l2-coo/solver.stdout",
+      "stdout_sha256": "fb19c146c68ad99b69cdf66ecceb9edcf2a4b6e95036a9fbe3b5c1ceed9ac2b1",
+      "exit_code": 1,
+      "launch_command": "mpirun -n 32 --map-by core --bind-to core --report-bindings /home/shuoxing/workspace/fsi-benchmark-01-sol-evidence/d3fc827-candidate.LEbZsV8m/build-release/eonsim -case official_pipe3d_comparison.yaml -partition /home/shuoxing/workspace/fsi-benchmark-01-sol-evidence/d3fc827-candidate.LEbZsV8m/case/part32 -ksp_type preonly -pc_type lu -pc_factor_mat_solver_type mumps -fsi_coo true -snes_linesearch_type l2 -snes_linesearch_monitor -solver_report -linear_report -snes_monitor -snes_converged_reason -ksp_converged_reason",
+      "accepted_steps": 0,
+      "snes_terminal": "Nonlinear solve did not converge due to DIVERGED_MAX_IT iterations 20",
+      "nonlinear_fields_at_final_gate": {},
+      "corrections": [
+        {
+          "newton": 1,
+          "nonlinear_l2_before": 7768.59561263,
+          "nonlinear_l2_after": 23.14684977421,
+          "logged_line_search_factor": 0.999323,
+          "rhs_l2": 7768.595612630055,
+          "linear_residual_l2": 1.7117347896789698e-11,
+          "linear_equation_field_rms": {
+            "mesh": 7.60917887331963e-18,
+            "pressure": 4.674539698037178e-17,
+            "structure": 6.495616554610875e-14,
+            "velocity": 1.1199627731346579e-14
+          }
+        },
+        {
+          "newton": 2,
+          "nonlinear_l2_before": 23.14684977421,
+          "nonlinear_l2_after": 0.002243862864811,
+          "logged_line_search_factor": 1.00002,
+          "rhs_l2": 23.1468497742104,
+          "linear_residual_l2": 5.254071597775583e-14,
+          "linear_equation_field_rms": {
+            "mesh": 1.7291503650953725e-20,
+            "pressure": 8.006812519500842e-20,
+            "structure": 1.9974623990181448e-16,
+            "velocity": 3.280924251287684e-17
+          }
+        },
+        {
+          "newton": 3,
+          "nonlinear_l2_before": 0.002243862864811,
+          "nonlinear_l2_after": 1.657444589235e-09,
+          "logged_line_search_factor": 1.0,
+          "rhs_l2": 0.0022438628648107904,
+          "linear_residual_l2": 5.4269757578055256e-18,
+          "linear_equation_field_rms": {
+            "mesh": 2.3926925135645824e-24,
+            "pressure": 8.937515500088683e-24,
+            "structure": 2.0670561647797922e-20,
+            "velocity": 3.2153446167709645e-21
+          }
+        },
+        {
+          "newton": 4,
+          "nonlinear_l2_before": 1.657444589235e-09,
+          "nonlinear_l2_after": 1.066801200165e-09,
+          "logged_line_search_factor": 0.591945,
+          "rhs_l2": 1.6574445892349367e-09,
+          "linear_residual_l2": 5.570002722809349e-25,
+          "linear_equation_field_rms": {
+            "mesh": 7.082771611570796e-32,
+            "pressure": 8.314044973998561e-32,
+            "structure": 2.1563072989184815e-27,
+            "velocity": 4.4294819027266644e-29
+          }
+        },
+        {
+          "newton": 5,
+          "nonlinear_l2_before": 1.066801200165e-09,
+          "nonlinear_l2_after": 8.381191148674e-10,
+          "logged_line_search_factor": 0.365287,
+          "rhs_l2": 1.0668012001647463e-09,
+          "linear_residual_l2": 3.628630925758614e-25,
+          "linear_equation_field_rms": {
+            "mesh": 4.5563161004652976e-32,
+            "pressure": 3.851520380341232e-32,
+            "structure": 1.4048817672649605e-27,
+            "velocity": 2.3664633958477443e-29
+          }
+        },
+        {
+          "newton": 6,
+          "nonlinear_l2_before": 8.381191148674e-10,
+          "nonlinear_l2_after": 7.10038052401e-10,
+          "logged_line_search_factor": 0.139355,
+          "rhs_l2": 8.381191148673602e-10,
+          "linear_residual_l2": 2.8720806318526784e-25,
+          "linear_equation_field_rms": {
+            "mesh": 3.698810398052243e-32,
+            "pressure": 2.746473306759794e-32,
+            "structure": 1.112014230068869e-27,
+            "velocity": 1.6802300046732882e-29
+          }
+        },
+        {
+          "newton": 7,
+          "nonlinear_l2_before": 7.10038052401e-10,
+          "nonlinear_l2_after": 9.434179769573e-10,
+          "logged_line_search_factor": 0.5,
+          "rhs_l2": 7.100380524010331e-10,
+          "linear_residual_l2": 2.4495581970236227e-25,
+          "linear_equation_field_rms": {
+            "mesh": 3.159399107353371e-32,
+            "pressure": 2.3978518121833476e-32,
+            "structure": 9.484252126067365e-28,
+            "velocity": 1.4161953767586394e-29
+          }
+        },
+        {
+          "newton": 8,
+          "nonlinear_l2_before": 9.434179769573e-10,
+          "nonlinear_l2_after": 7.154229147715e-10,
+          "logged_line_search_factor": 0.240771,
+          "rhs_l2": 9.434179769572855e-10,
+          "linear_residual_l2": 3.2506007314221656e-25,
+          "linear_equation_field_rms": {
+            "mesh": 4.141804286875859e-32,
+            "pressure": 2.36761977125835e-32,
+            "structure": 1.258631181807782e-27,
+            "velocity": 1.583542879260512e-29
+          }
+        },
+        {
+          "newton": 9,
+          "nonlinear_l2_before": 7.154229147715e-10,
+          "nonlinear_l2_after": 9.909422449637e-10,
+          "logged_line_search_factor": 0.5,
+          "rhs_l2": 7.154229147715283e-10,
+          "linear_residual_l2": 2.470231601278512e-25,
+          "linear_equation_field_rms": {
+            "mesh": 3.127189025715464e-32,
+            "pressure": 1.9332662151152052e-32,
+            "structure": 9.564688733587032e-28,
+            "velocity": 1.2244686265975937e-29
+          }
+        },
+        {
+          "newton": 10,
+          "nonlinear_l2_before": 9.909422449637e-10,
+          "nonlinear_l2_after": 7.285674181148e-10,
+          "logged_line_search_factor": 0.268431,
+          "rhs_l2": 9.909422449637352e-10,
+          "linear_residual_l2": 3.3995816921023794e-25,
+          "linear_equation_field_rms": {
+            "mesh": 4.244049373904546e-32,
+            "pressure": 2.409865185292719e-32,
+            "structure": 1.3163252725705617e-27,
+            "velocity": 1.6054735514941053e-29
+          }
+        },
+        {
+          "newton": 11,
+          "nonlinear_l2_before": 7.285674181148e-10,
+          "nonlinear_l2_after": 1.014020869243e-09,
+          "logged_line_search_factor": 0.5,
+          "rhs_l2": 7.285674181147604e-10,
+          "linear_residual_l2": 2.5345557892276947e-25,
+          "linear_equation_field_rms": {
+            "mesh": 3.258434419747365e-32,
+            "pressure": 1.8331423932954507e-32,
+            "structure": 9.813858031543201e-28,
+            "velocity": 1.1945831133332109e-29
+          }
+        },
+        {
+          "newton": 12,
+          "nonlinear_l2_before": 1.014020869243e-09,
+          "nonlinear_l2_after": 7.367538832365e-10,
+          "logged_line_search_factor": 0.281732,
+          "rhs_l2": 1.0140208692430323e-09,
+          "linear_residual_l2": 3.4373297029854816e-25,
+          "linear_equation_field_rms": {
+            "mesh": 4.331309913610265e-32,
+            "pressure": 2.406292914872598e-32,
+            "structure": 1.3309437394295998e-27,
+            "velocity": 1.609349446610627e-29
+          }
+        },
+        {
+          "newton": 13,
+          "nonlinear_l2_before": 7.367538832365e-10,
+          "nonlinear_l2_after": 1.015565301829e-09,
+          "logged_line_search_factor": 0.5,
+          "rhs_l2": 7.367538832365272e-10,
+          "linear_residual_l2": 2.521924460146716e-25,
+          "linear_equation_field_rms": {
+            "mesh": 3.218099597942579e-32,
+            "pressure": 1.7898816434919826e-32,
+            "structure": 9.76494209492816e-28,
+            "velocity": 1.1928400409854729e-29
+          }
+        },
+        {
+          "newton": 14,
+          "nonlinear_l2_before": 1.015565301829e-09,
+          "nonlinear_l2_after": 7.383042378733e-10,
+          "logged_line_search_factor": 0.273632,
+          "rhs_l2": 1.0155653018289625e-09,
+          "linear_residual_l2": 3.479740751720384e-25,
+          "linear_equation_field_rms": {
+            "mesh": 4.386414415128309e-32,
+            "pressure": 2.3096699448585627e-32,
+            "structure": 1.347368389520187e-27,
+            "velocity": 1.6114359248806513e-29
+          }
+        },
+        {
+          "newton": 15,
+          "nonlinear_l2_before": 7.383042378733e-10,
+          "nonlinear_l2_after": 1.030743343695e-09,
+          "logged_line_search_factor": 0.5,
+          "rhs_l2": 7.383042378732894e-10,
+          "linear_residual_l2": 2.5323116343659125e-25,
+          "linear_equation_field_rms": {
+            "mesh": 3.2298504942510065e-32,
+            "pressure": 1.7947323710791543e-32,
+            "structure": 9.805186472102638e-28,
+            "velocity": 1.1829305117856982e-29
+          }
+        },
+        {
+          "newton": 16,
+          "nonlinear_l2_before": 1.030743343695e-09,
+          "nonlinear_l2_after": 7.479058024458e-10,
+          "logged_line_search_factor": 0.284526,
+          "rhs_l2": 1.0307433436947096e-09,
+          "linear_residual_l2": 3.482342130192037e-25,
+          "linear_equation_field_rms": {
+            "mesh": 4.3854986526892743e-32,
+            "pressure": 2.3468837834264615e-32,
+            "structure": 1.3483765872014755e-27,
+            "velocity": 1.607014146325159e-29
+          }
+        },
+        {
+          "newton": 17,
+          "nonlinear_l2_before": 7.479058024458e-10,
+          "nonlinear_l2_after": 1.032493639872e-09,
+          "logged_line_search_factor": 0.5,
+          "rhs_l2": 7.479058024457562e-10,
+          "linear_residual_l2": 2.5547560726524215e-25,
+          "linear_equation_field_rms": {
+            "mesh": 3.1432744453713077e-32,
+            "pressure": 1.808073813159047e-32,
+            "structure": 9.89212732138166e-28,
+            "velocity": 1.1721841051392678e-29
+          }
+        },
+        {
+          "newton": 18,
+          "nonlinear_l2_before": 1.032493639872e-09,
+          "nonlinear_l2_after": 7.456029892804e-10,
+          "logged_line_search_factor": 0.282856,
+          "rhs_l2": 1.032493639872348e-09,
+          "linear_residual_l2": 3.522337195461245e-25,
+          "linear_equation_field_rms": {
+            "mesh": 4.3308594630083165e-32,
+            "pressure": 2.4033933990674703e-32,
+            "structure": 1.3638670920943346e-27,
+            "velocity": 1.5995797309933335e-29
+          }
+        },
+        {
+          "newton": 19,
+          "nonlinear_l2_before": 7.456029892804e-10,
+          "nonlinear_l2_after": 1.028609193995e-09,
+          "logged_line_search_factor": 0.5,
+          "rhs_l2": 7.456029892803735e-10,
+          "linear_residual_l2": 2.5506512651912316e-25,
+          "linear_equation_field_rms": {
+            "mesh": 3.234373582706101e-32,
+            "pressure": 1.7926655796356893e-32,
+            "structure": 9.876164622011963e-28,
+            "velocity": 1.2112662146456624e-29
+          }
+        },
+        {
+          "newton": 20,
+          "nonlinear_l2_before": 1.028609193995e-09,
+          "nonlinear_l2_after": 7.433442506214e-10,
+          "logged_line_search_factor": 0.286617,
+          "rhs_l2": 1.0286091939950412e-09,
+          "linear_residual_l2": 3.5073736635888774e-25,
+          "linear_equation_field_rms": {
+            "mesh": 4.3865327708489355e-32,
+            "pressure": 2.332852507555107e-32,
+            "structure": 1.3580697277458161e-27,
+            "velocity": 1.6135377922379838e-29
+          }
+        }
+      ]
+    },
+    {
+      "job": 794,
+      "archive": "diagnostic-794-evidence.tar.gz",
+      "archive_sha256": "1105f142d81b5f2d2a80da65307a351855a7b2a1346d55967049001744c076ea",
+      "verified_manifest_entries": 14,
+      "source_output": "solver.stdout",
+      "stdout_sha256": "e5b364caa9a86264414dce707048ff1d6a13953f938ecae71b63b9f2671cf035",
+      "exit_code": 1,
+      "launch_command": "mpirun -n 32 --map-by core --bind-to core --report-bindings /home/shuoxing/workspace/fsi-benchmark-01-sol-evidence/d3fc827-candidate.LEbZsV8m/build-release/eonsim -case official_pipe3d_comparison.yaml -partition /home/shuoxing/workspace/fsi-benchmark-01-sol-evidence/d3fc827-candidate.LEbZsV8m/case/part32 -ksp_type preonly -pc_type lu -pc_factor_mat_solver_type superlu_dist -stop_after 1 -snes_convergence_test skip -snes_max_it 5 -solver_report -linear_report -snes_monitor -snes_converged_reason -ksp_converged_reason",
+      "accepted_steps": 0,
+      "snes_terminal": "Nonlinear solve converged due to CONVERGED_ITS iterations 5",
+      "nonlinear_fields_at_final_gate": {
+        "mesh": {
+          "rms": 2.328747781611745e-18,
+          "limit": 1e-12,
+          "initial_rms": 0.0,
+          "constraint_max": 0.0,
+          "accepted": true
+        },
+        "pressure": {
+          "rms": 1.099457187596263e-17,
+          "limit": 1e-12,
+          "initial_rms": 0.0,
+          "constraint_max": 0.0,
+          "accepted": true
+        },
+        "structure": {
+          "rms": 3.499540638673299e-12,
+          "limit": 1e-12,
+          "initial_rms": 0.0,
+          "constraint_max": 0.0,
+          "accepted": false
+        },
+        "velocity": {
+          "rms": 7.034587345813933e-15,
+          "limit": 2.550726228135585e-07,
+          "initial_rms": 25.50716228135585,
+          "constraint_max": 0.0,
+          "accepted": true
+        }
+      },
+      "corrections": [
+        {
+          "newton": 1,
+          "nonlinear_l2_before": 7768.59561263,
+          "nonlinear_l2_after": 24.86823840166,
+          "logged_line_search_factor": null,
+          "rhs_l2": 7768.595612630055,
+          "linear_residual_l2": 2.1431022048161666e-11,
+          "linear_equation_field_rms": {
+            "mesh": 1.0098119668254901e-17,
+            "pressure": 6.814157603469833e-17,
+            "structure": 8.147767168371004e-14,
+            "velocity": 1.3371861378495142e-14
+          }
+        },
+        {
+          "newton": 2,
+          "nonlinear_l2_before": 24.86823840166,
+          "nonlinear_l2_after": 0.002692543109787,
+          "logged_line_search_factor": null,
+          "rhs_l2": 24.868238401659237,
+          "linear_residual_l2": 7.624212942068314e-14,
+          "linear_equation_field_rms": {
+            "mesh": 2.8914524804947397e-20,
+            "pressure": 9.606099816972401e-20,
+            "structure": 2.9146446038996244e-16,
+            "velocity": 3.991474706397696e-17
+          }
+        },
+        {
+          "newton": 3,
+          "nonlinear_l2_before": 0.002692543109787,
+          "nonlinear_l2_after": 1.692878690563e-09,
+          "logged_line_search_factor": null,
+          "rhs_l2": 0.002692543109787101,
+          "linear_residual_l2": 6.35063055581637e-18,
+          "linear_equation_field_rms": {
+            "mesh": 3.330921362631655e-24,
+            "pressure": 1.2304748681911743e-23,
+            "structure": 2.4066811641289774e-20,
+            "velocity": 4.287542172544362e-21
+          }
+        },
+        {
+          "newton": 4,
+          "nonlinear_l2_before": 1.692878690563e-09,
+          "nonlinear_l2_after": 1.375376259097e-09,
+          "logged_line_search_factor": null,
+          "rhs_l2": 1.692878690562507e-09,
+          "linear_residual_l2": 6.590916181351746e-25,
+          "linear_equation_field_rms": {
+            "mesh": 1.0567224258239327e-31,
+            "pressure": 1.5698710613215868e-31,
+            "structure": 2.5509554717137805e-27,
+            "velocity": 6.973032745204672e-29
+          }
+        },
+        {
+          "newton": 5,
+          "nonlinear_l2_before": 1.375376259097e-09,
+          "nonlinear_l2_after": 9.037110564545e-10,
+          "logged_line_search_factor": null,
+          "rhs_l2": 1.3753762590971091e-09,
+          "linear_residual_l2": 5.396974427534315e-25,
+          "linear_equation_field_rms": {
+            "mesh": 7.868926554700183e-32,
+            "pressure": 4.67506916378718e-32,
+            "structure": 2.0896780613602177e-27,
+            "velocity": 2.784969022523661e-29
+          }
+        }
+      ]
+    }
+  ]
+}

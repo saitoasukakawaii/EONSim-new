@@ -403,6 +403,52 @@
           }
         ]
       }
+    },
+    {
+      "if": {
+        "required": [
+          "fsi"
+        ],
+        "properties": {
+          "fsi": {
+            "required": [
+              "svfsi_time_integration"
+            ],
+            "properties": {
+              "svfsi_time_integration": {
+                "const": true
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "time"
+        ],
+        "properties": {
+          "fsi": {
+            "required": [
+              "body"
+            ],
+            "properties": {
+              "body": {
+                "const": "elastic"
+              }
+            }
+          },
+          "time": {
+            "required": [
+              "scheme"
+            ],
+            "properties": {
+              "scheme": {
+                "const": "generalized_alpha"
+              }
+            }
+          }
+        }
+      }
     }
   ],
   "$defs": {
@@ -2629,6 +2675,10 @@
         },
         "inlet": {
           "$ref": "#/$defs/fsiInlet"
+        },
+        "svfsi_time_integration": {
+          "type": "boolean",
+          "default": false
         }
       },
       "additionalProperties": false,

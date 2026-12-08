@@ -522,7 +522,9 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
         const int step=clock.step+1; const double dt=clock.dt(),time=clock.time+dt;
         const auto derivative=time_derivative(alpha?TimeScheme::backward_euler:config.time_integration.scheme,dt,physical_history.previous_dt);
         const bool alpha_step=alpha&&alpha_ready;
-        const AlphaStep fluid_map(dt,config.time_integration.rho_infinity,false),solid_map(dt,config.time_integration.rho_infinity,true);
+        const double rho=config.time_integration.rho_infinity;
+        const AlphaStep fluid_map(dt,rho,false),interior_mesh_map(dt,rho,true);
+        const auto solid_map=f.svfsi_time_integration?AlphaStep::svfsi_wall(dt,rho):interior_mesh_map;
         const double af=alpha_step?fluid_map.p.alpha_f:1;
         const double evaluation_time=clock.time+af*dt;
         const double endpoint_inlet_scale=inlet_scale(time);
@@ -532,6 +534,7 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
         const double stabilization_dt=f.stabilization_time_scale.value_or(f.regular_tet_stabilization?dt:integration_dt);
         const double solid_dt=alpha_step?solid_map.effective_dt():derivative.effective_dt;
         const double mesh_dt=alpha_step?solid_map.displacement_dt():derivative.effective_dt;
+        const double interior_mesh_dt=alpha_step?interior_mesh_map.displacement_dt():derivative.effective_dt;
         const auto outlet_stages=rcr_stages(outlets,outlet_state,alpha_step,fluid_map,derivative,integration_dt,evaluation_time);
         auto effective_physical=bdf2?physical_history.reference(physical,derivative):std::vector<double>{};
         auto effective_d=bdf2?displacement_history.reference(solid_d,derivative):std::vector<double>{};
@@ -540,7 +543,8 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
             for(std::size_t n=0;n<mesh.nodes.size();++n) for(int c=0;c<Space3::dimension;++c) {
                 const auto vector=Tet4Vector::dof(n,c),flow=Layout::dof(n,c),grid=Layout::dof(n,Layout::mesh_offset+c);
                 effective_physical[flow]=fluid_map.reference(physical[flow],fluid_rate[vector]);
-                effective_physical[grid]=solid_map.displacement_reference(physical[grid],mesh_velocity[vector],mesh_acceleration[vector]);
+                const auto& grid_map=interface[n]?solid_map:interior_mesh_map;
+                effective_physical[grid]=grid_map.displacement_reference(physical[grid],mesh_velocity[vector],mesh_acceleration[vector]);
                 if(Elastic) {
                     const auto structure=Layout::dof(n,Layout::structure_offset+c);
                     effective_physical[structure]=solid_map.reference(physical[structure],solid_acceleration[vector]);
@@ -580,6 +584,7 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
             if(!fluid_cell[e]) continue;
             for(int a=0;a<Tet4Topology::nodes;++a) {
                 const auto n=mesh.cells[e].nodes[a];
+                data[e].node_mesh_dt[a]=interface[n]?mesh_dt:interior_mesh_dt;
                 for(int c=0;c<Tet4Flow::components;++c) data[e].previous_fluid[Tet4Flow::components*a+c]=reference_physical[nc*n+c];
                 for(int c=0;c<Space3::dimension;++c) data[e].previous_mesh[a][c]=reference_physical[Layout::dof(n,Layout::mesh_offset+c)];
             }
@@ -724,9 +729,10 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
                 // by subtracting two displacements loses digits on small retries.
                 const double stage_w=interface[n]?
                     (Elastic?next[Layout::dof(n,Layout::structure_offset+c)]:(c==0?solved.values[reduced.body_local]:0)):
-                    (next[grid]-reference_physical[grid])/mesh_dt;
-                next_mesh_velocity[vector]=alpha_step?solid_map.endpoint(mesh_velocity[vector],stage_w):stage_w;
-                next_mesh_acceleration[vector]=alpha_step?solid_map.endpoint_rate(mesh_velocity[vector],mesh_acceleration[vector],stage_w):(stage_w-mesh_velocity[vector])/dt;
+                    (next[grid]-reference_physical[grid])/interior_mesh_dt;
+                const auto& grid_map=interface[n]?solid_map:interior_mesh_map;
+                next_mesh_velocity[vector]=alpha_step?grid_map.endpoint(mesh_velocity[vector],stage_w):stage_w;
+                next_mesh_acceleration[vector]=alpha_step?grid_map.endpoint_rate(mesh_velocity[vector],mesh_acceleration[vector],stage_w):(stage_w-mesh_velocity[vector])/dt;
             }
         }
         if(!Elastic) {

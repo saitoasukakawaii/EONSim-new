@@ -1,0 +1,401 @@
+{
+  "job_id": 845,
+  "verdict": "PASS",
+  "scope": "One accepted fixed-step default Backward Euler control at t=1e-4, not the later startup configuration",
+  "source_commit": "aadcccc8a2ca415e7c3b23b6bab54e58d2612455",
+  "executable_sha256": "2730d52288214a4fbacec387cea0a342f6030276141faf59035d38ed3b4e546d",
+  "run": "/home/shuoxing/workspace/EONSim-fsi-val-01-aadcccc8.F3PhGvvX/runs/direct-1-845",
+  "mpi_ranks": 32,
+  "solver": "PETSc PREONLY / LU / SuperLU_DIST",
+  "raw_manifest_members_verified": 326,
+  "accepted_steps": 1,
+  "step_size": 0.0001,
+  "terminal_time": 0.0001,
+  "snes_reason": "CONVERGED_FNORM_RELATIVE",
+  "line_search_factors": [
+    1,
+    1,
+    1
+  ],
+  "field_limit_formula": "atol + rtol * initial_rms",
+  "fields": {
+    "jacobian": {
+      "lumen": {
+        "min": 0.9983489326231976,
+        "max": 1.0198732866455325,
+        "nonpositive": 0,
+        "argmin_official_cell_1based": 167393
+      },
+      "wall": {
+        "min": 0.9984349579968147,
+        "max": 1.0007899471501387,
+        "nonpositive": 0,
+        "argmin_official_cell_1based": 22127
+      }
+    },
+    "native_rank_pieces": 64,
+    "domains": {
+      "lumen": [
+        38214,
+        204705
+      ],
+      "wall": [
+        22377,
+        85220
+      ]
+    },
+    "interface": {
+      "interface_all": {
+        "nodes": 7294,
+        "wall_displacement_max": 0.00124040039077217,
+        "ale_displacement_max": 0.00124040039077217,
+        "wall_speed_max": 12.4040039077217,
+        "ale_wall_displacement_jump_max": 0,
+        "fluid_wall_velocity_jump_max": 0,
+        "wall_axial_displacement_max": 0.00008527259079581321,
+        "ale_wall_velocity_jump_max": 0
+      },
+      "interface_without_rims": {
+        "nodes": 7166,
+        "wall_displacement_max": 0.0011513523323398581,
+        "ale_displacement_max": 0.0011513523323398581,
+        "wall_speed_max": 11.513523323398582,
+        "ale_wall_displacement_jump_max": 0,
+        "fluid_wall_velocity_jump_max": 0,
+        "wall_axial_displacement_max": 0.00008527259079581321,
+        "ale_wall_velocity_jump_max": 0
+      },
+      "inlet_rim": {
+        "nodes": 64,
+        "wall_displacement_max": 0.00124040039077217,
+        "ale_displacement_max": 0.00124040039077217,
+        "wall_speed_max": 12.4040039077217,
+        "ale_wall_displacement_jump_max": 0,
+        "fluid_wall_velocity_jump_max": 0,
+        "wall_axial_displacement_max": 0,
+        "ale_wall_velocity_jump_max": 0
+      },
+      "outlet_rim": {
+        "nodes": 64,
+        "wall_displacement_max": 6.788815584702544e-13,
+        "ale_displacement_max": 6.788815584702544e-13,
+        "wall_speed_max": 6.788815584702542e-9,
+        "ale_wall_displacement_jump_max": 0,
+        "fluid_wall_velocity_jump_max": 0,
+        "wall_axial_displacement_max": 0,
+        "ale_wall_velocity_jump_max": 0
+      }
+    },
+    "wall_fit": {
+      "nodes": 22377,
+      "components": 67131,
+      "nonzero_velocity_nodes": 22377,
+      "c": 1,
+      "normalized_remainder": 0,
+      "displacement_l2_nodes": 0.028343225740156155,
+      "dt_times_velocity_l2_nodes": 0.028343225740156155
+    }
+  },
+  "checkpoint": {
+    "current": "generation_1796654770683688455",
+    "ranks": 32,
+    "reduced_owner_rows": 288326,
+    "partition_sha256": "5ae4c77643a0e2a60b9dfc5e2c7d81fb0625b8639fdefa252a9f5da5169344e4",
+    "checkpoint_field_max_difference": {
+      "velocity": 0,
+      "pressure": 0,
+      "ale_displacement": 0,
+      "wall_velocity": 0,
+      "wall_displacement": 0,
+      "ale_velocity": 0
+    },
+    "rank_signatures": [
+      10633365197197105000,
+      14882304398031682000,
+      1821739082976424000,
+      3676543919395947500,
+      9511799068048962000,
+      15829188476061776000,
+      9361959909625950000,
+      11501939520550588000,
+      7667658867083826000,
+      4385624517787075000,
+      5093837160562740000,
+      4690762225522754000,
+      3163223299044499500,
+      4119947488452606000,
+      1809128415539925000,
+      6690864284673059000,
+      1186821877210504000,
+      12803467427603487000,
+      7115345304940341000,
+      12165261638745334000,
+      12335951813382138000,
+      13378044467472880000,
+      5845098595803034000,
+      8294394437290709000,
+      16460712679800304000,
+      8014292989267289000,
+      11183062705133634000,
+      13790850445812472000,
+      10152405224527583000,
+      3036355468976816000,
+      17334537220227242000,
+      3609841850140340000
+    ],
+    "field_residuals": {
+      "mesh": {
+        "initial_rms": 0,
+        "final_rms": 2.3433285657357034e-18,
+        "limit": 1e-12,
+        "fraction_of_gate": 0.0000023433285657357034,
+        "rows": 90666
+      },
+      "pressure": {
+        "initial_rms": 0,
+        "final_rms": 1.3616805908072937e-16,
+        "limit": 1e-12,
+        "fraction_of_gate": 0.00013616805908072936,
+        "rows": 38214
+      },
+      "structure": {
+        "initial_rms": 0,
+        "final_rms": 3.446451410874493e-14,
+        "limit": 1e-12,
+        "fraction_of_gate": 0.03446451410874493,
+        "rows": 66686
+      },
+      "velocity": {
+        "initial_rms": 25.507162281355853,
+        "final_rms": 9.555628443578167e-14,
+        "limit": 2.550726228135585e-7,
+        "fraction_of_gate": 3.746238360736467e-7,
+        "rows": 92760
+      }
+    },
+    "largest_linear_defect_rows": {
+      "104145": {
+        "rank": 10,
+        "field": "structure",
+        "node": 50526,
+        "component": 0,
+        "interface": 0
+      },
+      "112860": {
+        "rank": 11,
+        "field": "structure",
+        "node": 49519,
+        "component": 1,
+        "interface": 0
+      },
+      "112928": {
+        "rank": 11,
+        "field": "structure",
+        "node": 49736,
+        "component": 0,
+        "interface": 0
+      }
+    },
+    "checkpoint_datasets_per_rank": 11
+  },
+  "linear_and_snes": {
+    "n": 288326,
+    "newton_residual_l2": [
+      7768.595612630055,
+      24.86823840165907,
+      0.002692543106154436,
+      3.043357366955707e-11
+    ],
+    "time": {
+      "fsi_step": "1",
+      "time": "0.0001",
+      "accepted_dt": "0.0001",
+      "evaluation_time": "0.0001",
+      "applied_pressure": "50000",
+      "position": "-2.2204221388486012e-07",
+      "velocity": "-0.0022204221388487221",
+      "stage_fluid_force": "-97.067504468519957",
+      "stage_body_balance": "6.2885190110772982e-11",
+      "snes_iterations": "3",
+      "stage_interface_power": "496921.77336083387",
+      "stage_body_power": "496921.7733608344",
+      "stage_power_balance": "5.2386894822120667e-10",
+      "area_displacement_x": "-8.5580029832273599e-08",
+      "area_displacement_y": "1.1314474587816656e-08",
+      "endpoint_min_fluid_j": "0.99834893262319735",
+      "endpoint_min_solid_j": "0.99843495799681559",
+      "residual": "3.0433573669557366e-11",
+      "time_order": "1"
+    },
+    "field_stop": {
+      "mesh": {
+        "row_count": 90666,
+        "rms": 2.343328565735705e-18,
+        "initial_rms": 0,
+        "limit": 1e-12,
+        "constraint_max": 0,
+        "constraint_limit": 1e-12,
+        "accepted": 1
+      },
+      "pressure": {
+        "row_count": 38214,
+        "rms": 1.361680590807294e-16,
+        "initial_rms": 0,
+        "limit": 1e-12,
+        "constraint_max": 0,
+        "constraint_limit": 1e-12,
+        "accepted": 1
+      },
+      "structure": {
+        "row_count": 66686,
+        "rms": 3.446451410874494e-14,
+        "initial_rms": 0,
+        "limit": 1e-12,
+        "constraint_max": 0,
+        "constraint_limit": 1e-12,
+        "accepted": 1
+      },
+      "velocity": {
+        "row_count": 92760,
+        "rms": 9.55562844357818e-14,
+        "initial_rms": 25.50716228135585,
+        "limit": 2.550726228135585e-7,
+        "constraint_max": 0,
+        "constraint_limit": 1e-12,
+        "accepted": 1
+      }
+    },
+    "field_relative_threshold": 0.00007768595612630056,
+    "corrections": [
+      {
+        "step": 1,
+        "attempt": 1,
+        "newton": 1,
+        "nnz": 20144546,
+        "ranges": [
+          [
+            0,
+            242887872
+          ],
+          [
+            0,
+            2306616
+          ],
+          [
+            0,
+            2306616
+          ]
+        ],
+        "rhs_l2": 7768.595612630055,
+        "logged_l2": 2.138918485658934e-11,
+        "fp64_l2": 2.26931101408897e-11,
+        "wide_l2": 1.9079306334659773e-11,
+        "fp64_relative": 2.9211341756540413e-15,
+        "wide_relative": 2.4559530816150285e-15,
+        "max_componentwise_backward_error": 1.2148178052345324e-15,
+        "top_row": 112860,
+        "top_signed_wide_residual": -2.901776475355833e-12,
+        "state_linf": 0,
+        "rhs_equal": true,
+        "update_equal": true,
+        "accumulation_allowance": 1.443681357172132e-8
+      },
+      {
+        "step": 1,
+        "attempt": 1,
+        "newton": 2,
+        "nnz": 20144546,
+        "ranges": [
+          [
+            242887872,
+            485775744
+          ],
+          [
+            2306616,
+            4613232
+          ],
+          [
+            2306616,
+            4613232
+          ]
+        ],
+        "rhs_l2": 24.86823840165907,
+        "logged_l2": 7.171627026356902e-14,
+        "fp64_l2": 7.681612794622725e-14,
+        "wide_l2": 6.66896484342673e-14,
+        "fp64_relative": 3.088925186638974e-15,
+        "wide_relative": 2.681719845094381e-15,
+        "max_componentwise_backward_error": 1.6822685205667245e-15,
+        "top_row": 104145,
+        "top_signed_wide_residual": -9.556564524101918e-15,
+        "state_linf": 0,
+        "rhs_equal": true,
+        "update_equal": true,
+        "accumulation_allowance": 4.965044080069652e-11
+      },
+      {
+        "step": 1,
+        "attempt": 1,
+        "newton": 3,
+        "nnz": 20144546,
+        "ranges": [
+          [
+            485775744,
+            728663616
+          ],
+          [
+            4613232,
+            6919848
+          ],
+          [
+            4613232,
+            6919848
+          ]
+        ],
+        "rhs_l2": 0.002692543106154436,
+        "logged_l2": 6.253528878873955e-18,
+        "fp64_l2": 6.489739825937821e-18,
+        "wide_l2": 5.636481724344673e-18,
+        "fp64_relative": 2.4102640403802656e-15,
+        "wide_relative": 2.0933673119145903e-15,
+        "max_componentwise_backward_error": 1.353493057638402e-15,
+        "top_row": 112928,
+        "top_signed_wide_residual": 1.265708553141637e-18,
+        "state_linf": 0,
+        "rhs_equal": true,
+        "update_equal": true,
+        "accumulation_allowance": 3.9764112959291425e-15
+      }
+    ],
+    "sha256": {
+      "correction-matrix.dat": "62b45fbe941389b57a4e7b5742d61cd85a8b066f014f42bee164524125dd2bbe",
+      "correction-rhs.dat": "f8d39519fb970bfab03fe483c52869c9be3e23484a31c4496449a1facd631689",
+      "correction-solution.dat": "953ed002e0a6d6d9f9e8e027646ed4545c742bb64052ba3e823270fb7bccaf37",
+      "snes-residual.dat": "263483e636cd259e87a8702edf8cef3ee4ca7a34a0a1ae8417eb1d8d2e57a849",
+      "snes-state.dat": "bcf2b54adf85d9c9f33aeb70797c59957a4503f880611cf221dec599db28faf3",
+      "snes-update.dat": "9c44fbe56ffac6816d0418a6cd52cc3a0b9a80db658f2ec442d0d034083dad96",
+      "solver.stdout": "e9c5ad455ef2a873f5f4520981e97ea07b74c844797033a354be52831530eb87",
+      "solver.stderr": "6ca734165535419cdac0282b07be1750f38650ec1b4193e72704f2591bc2e9a0",
+      "run.exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "launch-command.txt": "07cffb8bec89829de3ba2fabb2753f613f8bb85e82f54d1430349ddda3184430",
+      "official_pipe3d_comparison.yaml": "03dcf5f4bdc8c95c396a433bf9b59cb631c1ea9380e4f0255b50ba23e6676971",
+      "eonsim_pipe3d.csv": "aee6cd5c86b0d11ea23a39824a856f0c81268615924bad52771afeb56fe8bdfa",
+      "raw-outputs.sha256": "b0a7b0157c8bb5325d295da5f895ef8c18dd487d7e3f145d9a73bd547bd7438a"
+    },
+    "manifest_matches": {
+      "correction-matrix.dat": true,
+      "correction-rhs.dat": true,
+      "correction-solution.dat": true,
+      "snes-residual.dat": true,
+      "snes-state.dat": true,
+      "snes-update.dat": true,
+      "solver.stdout": true,
+      "solver.stderr": true,
+      "run.exit": null,
+      "launch-command.txt": true,
+      "official_pipe3d_comparison.yaml": true,
+      "eonsim_pipe3d.csv": true,
+      "raw-outputs.sha256": null
+    }
+  }
+}

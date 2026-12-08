@@ -1,0 +1,50 @@
+# FSI-VAL-01: official pipe_3D, generalized-alpha from the first step.
+# Place beside the audited lumen.msh and wall.msh files.
+mesh: lumen.msh
+output: eonsim_pipe3d.vtu
+time:
+  scheme: generalized_alpha
+  rho_infinity: 0.5
+time_control:
+  max_retries: 0
+fsi:
+  body: elastic
+  svfsi_time_integration: true
+  material: nhk_m94
+  young: 1.0e7
+  poisson: 0.3
+  solid_density: 1.0
+  density: 1.0
+  viscosity: 0.04
+  pressure: 5.0e4
+  dt: 1.0e-4
+  steps: 80
+  output_interval: 1
+  checkpoint_interval: 1
+  mesh_elasticity_poisson: 0.3
+  backflow_stabilization: 0.2
+  stabilization_model: regular_tet
+  domains:
+    solid_mesh: wall.msh
+    fluid_region: 10
+    solid_region: 20
+    fluid_interface: 2
+    solid_interface: 12
+    pressure_tags: [1]
+    fluid_constraints: []
+    mesh_interface_overrides_constraints: true
+    mesh_constraints:
+      - {tag: 1, components: [0, 1, 2]}
+      - {tag: 3, components: [0, 1, 2]}
+    solid_constraints:
+      - {tag: 11, components: [2]}
+      - {tag: 13, components: [2]}
+solver:
+  relative_tolerance: 1.0e-8
+  absolute_tolerance: 1.0e-12
+  maximum_iterations: 20
+  fields:
+    velocity: {residual_scale: 1.0}
+    pressure: {residual_scale: 1.0}
+    mesh: {residual_scale: 1.0}
+    structure: {residual_scale: 1.0}

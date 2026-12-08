@@ -1,5 +1,9 @@
 # EONSim-new 当前实现、验证与开发边界
 
+## FSI-VAL-01 · 官方 ALE pipe_3D 固定步长验证
+
+官方 ALE 管算例保留原始网格、材料、谱半径及时间步。新增的算例配置启用由 svFSI 源码和官方原生场确认的壁域启动映射。各里程碑及六场差值按实际可执行文件和作业记录。[阶段结果](FSI_VALIDATION_01_RESULTS.md) · [两套源码审计](FSI_VALIDATION_01_CODE_AUDIT.md)
+
 2026-12-08，GEN14–22 已具备时变 Robin、混合阶二维 Stokes、混合三维扩散、兼容细分的固定和移动界面、高阶 Hex 求解与原生预检。具体拓扑、时间格式、MPI 范围和可复现输入见[阶段验收](FEM_GEN_14_22.md)。
 
 2026-12-07，FEM-GEN-13 已完成既有二维空间的规定时程非负反应实现与源码验证。矩阵、MMS 和诊断共用 stage 系数，质量历史保持静态容量语义；新表参与事件与完整恢复身份。原源码 CI 111 Release / 74 Python 通过；补充 CI 完整 12 场景反应 gate 与 9 Python 通过，其余 110 CTest 按原来源复用。最终文档及合并状态见 [PR #108](https://github.com/saitoasukakawaii/EONSim-new/pull/108)，[输入、证据和边界](FEM_GEN_13_TIME_REACTION.md)不扩大为时变容量、非线性反应或性能资格。
