@@ -157,7 +157,7 @@ void solve_scalar2d(MPI_Comm comm,const MeshPartition& mesh,const Config& config
         std::map<std::string,std::size_t> sizes{{"scalar",accepted.size()}};
         if(bdf)sizes.insert({{"previous",accepted.size()},{"time_metadata",1}});
         if(alpha)sizes.insert({{"rate",rate.size()},{"time_metadata",1}});
-        const auto saved=read_checkpoint(config.restart,mesh,signature,sizes);accepted=saved.fields.at("scalar");clock.restore(saved.step,saved.time,saved.next_dt);
+        const auto saved=read_checkpoint(config.restart,mesh,signature,sizes);accepted=saved.fields.at("scalar");clock.restore(saved.step,saved.time,saved.next_dt,config.inspect);
         if(bdf) {history.previous=saved.fields.at("previous");history.previous_dt=saved.fields.at("time_metadata")[0];if(history.previous_dt<0||history.previous_dt>saved.time||(history.previous_dt==0&&!clock.at_event()))throw std::runtime_error("Invalid scalar BDF2 history");}
         if(alpha) {rate=saved.fields.at("rate");const double r=saved.fields.at("time_metadata")[0];if((r!=0&&r!=1)||(r==0&&!clock.at_event()))throw std::runtime_error("Invalid scalar alpha history");ready=r==1;}
     }

@@ -94,8 +94,11 @@ class Runner:
             log.with_suffix('.stdout').write_text(result.stdout)
             log.with_suffix('.stderr').write_text(result.stderr)
         passed = result.returncode == 0 if error is None else result.returncode != 0 and re.search(error, combined) is not None
-        self.commands.append(dict(name=name, exit_code=result.returncode, expected_rejection=error is not None,
-                                  passed=passed, seconds=time.monotonic()-started, log=log.name))
+        paths = {str(self.exe): '${EXE}', str(self.args.mpiexec): '${MPIEXEC}'}
+        argv = [paths.get(str(item), str(item).replace(str(self.work) + '/', '${WORK}/')) for item in command]
+        self.commands.append(dict(name=name, argv=argv, exit_code=result.returncode, expected_rejection=error is not None,
+                                  passed=passed, seconds=time.monotonic()-started, log=log.name,
+                                  log_sha256=hashlib.sha256(log.read_bytes()).hexdigest()))
         self.save('running' if passed else 'failed')
         print(name + ': ' + ('pass' if passed else 'FAIL'), flush=True)
         require(passed, f'{name} failed; see {log.name}')
@@ -127,7 +130,7 @@ class Runner:
         self.run('prepare-' + name, self.prefix(case) + ['-prepare', part, '-parts', 2])
         return part
 
-    def inspect(self, name, case, model, ranks=1, partition=None, alias=False, restart=None, checkpoint=None, output=None):
+    def inspect(self, name, case, model, ranks=1, partition=None, alias=False, restart=None, checkpoint=None, output=None, options=()):
         output = output or self.work / 'publications' / name / 'solution.vtu'
         protected = self.work / 'publications'
         before = snapshot(protected)
@@ -140,7 +143,7 @@ class Runner:
             command += ['-restart', restart]
         if checkpoint:
             command += ['-checkpoint', checkpoint]
-        text = self.run(name, command)
+        text = self.run(name, [*command, *options])
         lines = [line[len('problem_plan='):] for line in text.splitlines() if line.startswith('problem_plan=')]
         require(len(lines) == 1 and text.splitlines().count('status=validated') == 1, 'Expected exactly one validated plan')
         plan = load_json(lines[0])
@@ -294,6 +297,11 @@ def run_high_order(runner):
             require(plan['operator'] == assembly, 'Plan misreports actual operator representation')
             require(plan['stages_evaluated'] == 1, 'Prepared static Hex operator was not reported as an evaluated stage')
             require(not plan['restart_supported'], 'High-order scalar falsely advertises checkpoint support')
+            if degree == 2 and assembly == 'assembled':
+                override = runner.inspect('hex-outer-pc-override', path, 'scalar3d', options=('-hex_pc_type', 'none'))
+                require(override['preconditioner'] == 'none', 'Inspect ignored the active outer Hex preconditioner')
+                coarse = runner.inspect('hex-coarse-pc-override', path, 'scalar3d', options=('-hex_coarse_pc_type', 'jacobi'))
+                require(coarse['preconditioner'] == 'Q1 coarse jacobi plus Qp Jacobi', 'Inspect ignored the active Q1 preconditioner')
             if assembly == 'partial_assembly':
                 part = runner.prepare(name, path)
                 parallel = runner.inspect(name + '-mpi2', path, 'scalar3d', 2, part)
@@ -359,6 +367,7 @@ def run_restart(runner, cases, parts):
                   ['-restart', checkpoint, '-checkpoint', checkpoint])
     require(snapshot(checkpoint) == saved, 'Failed identity inspection mutated accepted state')
     runner.run('complete-checkpoint-fixture', command + ['-restart', checkpoint, '-checkpoint', checkpoint, '-output', output])
+    runner.run('reject-solve-after-final-time', command + ['-restart', checkpoint, '-output', output], 'final time already reached')
     completed = runner.inspect('inspect-completed-restart', case, 'scalar2d', 2, part, restart=checkpoint, checkpoint=checkpoint)
     require(completed['stages_evaluated'] == 0 and abs(completed['evaluation_time']-.24) < 2e-15, 'Completed restart falsely advertises a newly evaluated stage')
 

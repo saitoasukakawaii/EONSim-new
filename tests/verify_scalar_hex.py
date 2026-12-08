@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 from collections import Counter, defaultdict
+import csv
 from functools import lru_cache
 import hashlib
 import itertools
@@ -18,6 +19,7 @@ import math
 from pathlib import Path
 import re
 import subprocess
+import tempfile
 import traceback
 import xml.etree.ElementTree as ET
 
@@ -242,7 +244,10 @@ def dense_reference(p,shape,config):
         shift=sum(m*v for m,v in zip(mean,values))/sum(mean);values=[v-shift for v in values]
     residual=math.sqrt(sum((sum(a*v for a,v in zip(matrix[i],values))-rhs[i])**2 for i in range(len(keys)) if i not in fixed))
     require(residual<2e-10,'Independent dense residual failed')
-    return dict(zip(keys,values)),dict(residual=residual,volume=sum(mean),integral=sum(m*v for m,v in zip(mean,values)))
+    lifted=[fixed[i] if i in fixed else b-sum(matrix[i][j]*value for j,value in fixed.items())
+            for i,b in enumerate(rhs)]
+    return dict(zip(keys,values)),dict(residual=residual,lifted_rhs_norm=math.sqrt(sum(b*b for b in lifted)),
+        volume=sum(mean),integral=sum(m*v for m,v in zip(mean,values)))
 
 
 def read_output(path,p,shape,warped=False):
@@ -321,11 +326,13 @@ class Runner:
         self.command([self.args.executable,'-case',case,'-prepare',partition,'-parts',ranks],folder/'prepare.log')
         return dict(label=label,p=p,assembly=assembly,shape=shape,ranks=ranks,mode=mode,kind=kind,warped=warped,folder=folder,config=config,partition=partition)
 
-    def solve(self,problem,iteration=0,inspect=False):
+    def solve(self,problem,iteration=0,inspect=False,profile=False):
         folder=problem['folder']/f'run-{iteration}';folder.mkdir();config=dict(problem['config']);config['output']=str(folder/'solution.vtu')
         case=folder/'case.json';case.write_text(json.dumps(config,indent=2)+'\n')
         argv=[self.args.mpiexec,'-n',problem['ranks'],self.args.executable,'-case',case,'-partition',problem['partition']]
         if inspect:argv+=['-inspect']
+        profile_path=folder/'petsc-events.csv'
+        if profile:argv+=['-log_view',f':{profile_path}:ascii_csv']
         text=self.command(argv,folder/'solve.log')
         if inspect:
             require(not list(folder.glob('solution*')),'Inspect published a physical field');return text
@@ -341,6 +348,7 @@ class Runner:
         require(metrics['true_residual']<=max(1e-12,2e-12*metrics['rhs_norm']),'True residual exceeds public acceptance')
         if problem['assembly']=='partial_assembly':require(metrics['high_matrix_nonzeros']==0,'Partial assembly materialized a high-order sparse matrix')
         else:require(metrics['high_matrix_nonzeros']>metrics['dofs'],'Assembled path lacks its matrix')
+        if profile:metrics['petsc_events_by_rank']=read_profile(profile_path,problem['ranks'])
         data=read_output(folder/('solution.pvtu' if problem['ranks']>1 else 'solution.vtu'),problem['p'],problem['shape'],problem['warped'])
         return data,metrics
 
@@ -362,9 +370,11 @@ def run_numerical(runner):
                 if not runner.selected(label):continue
                 problem=runner.prepare(label,p,assembly,(2,1,1),ranks,'mixed')
                 data,metrics=runner.solve(problem);error=gap(data['values'],expected);require(error<TOLERANCE,'Qp solve differs from independent dense GL5 D/N/Robin solve')
+                rhs_error=abs(metrics['rhs_norm']-ref['lifted_rhs_norm'])
+                require(rhs_error<2e-12*max(1.,ref['lifted_rhs_norm']),'Constrained high-order RHS differs from independent lifting')
                 peers[p,assembly,ranks]=data
                 if p==3 and assembly=='partial_assembly' and ranks==2:contract_problem=problem
-                runner.record(label,dense_max_abs=error,independent_reference=ref,diagnostics=metrics,duplicate_max_abs=data['duplicate_max_abs'])
+                runner.record(label,dense_max_abs=error,lifted_rhs_norm_error=rhs_error,independent_reference=ref,diagnostics=metrics,duplicate_max_abs=data['duplicate_max_abs'])
         for mode,warped in (('dirichlet',True),('neumann',False)):
             kind='quadratic' if p==2 else 'cubic'
             for assembly in ('assembled','partial_assembly'):
@@ -436,6 +446,24 @@ def run_contracts(runner,problem):
     runner.record('global-integral-overflow-rejected',expected_rejection='Nonfinite global high-order Hex diagnostic integral',ranks=2,source=1e308,volume=2.)
 
 
+def read_profile(path, ranks):
+    # PETSc event times are inclusive. Coarse and fine MatMult both contribute.
+    events={'KSPSolve','MatMult','PCApply','VecScatterBegin','VecScatterEnd'}
+    profile={event:{} for event in events}
+    with path.open(newline='') as stream:
+        for row in csv.DictReader(stream):
+            name=row['Event Name']
+            if row['Stage Name']=='Main Stage' and name in events:
+                profile[name][int(row['Rank'])]={
+                    key:float(row[key]) for key in ('Count','Time','Num Messages','Message Length','Num Reductions')}
+    for name,records in profile.items():
+        require(set(records)==set(range(ranks)),f'Missing PETSc rank/event data for {name}')
+        for record in records.values():
+            require(record['Count']>0 and all(math.isfinite(x) and x>=0 for x in record.values()),
+                    f'Invalid PETSc event data for {name}')
+    return profile
+
+
 def run_measurements(runner):
     groups={};peers={}
     for p in (2,3):
@@ -444,11 +472,11 @@ def run_measurements(runner):
             if not runner.selected(label):continue
             problem=runner.prepare(label,p,assembly,(4,4,4),2,'dirichlet','sine');measurements=[];first=None
             for repeat in range(3):
-                data,metrics=runner.solve(problem,repeat)
+                data,metrics=runner.solve(problem,repeat,profile=True)
                 if first is not None:require(gap(first,data['values'])<TOLERANCE,'Repeated solve changed the result')
                 else:first=data['values']
-                require(all(math.isfinite(metrics[name]) and metrics[name]>=0 for name in ('setup_seconds_max','solve_seconds_max','output_seconds_max','total_seconds_max','max_rank_peak_rss_bytes')),'Invalid observed measurement')
-                measurements.append({name:metrics[name] for name in ('setup_seconds_max','solve_seconds_max','output_seconds_max','total_seconds_max','iterations','max_rank_peak_rss_bytes',
+                require(all(math.isfinite(metrics[name]) and metrics[name]>=0 for name in ('setup_seconds_max','solve_seconds_max','output_seconds_max','total_seconds_max','geometry_qdata_seconds_max','graph_operator_seconds_max','pc_ksp_setup_seconds_max','residual_matmult_seconds_max','field_write_seconds_max','max_rank_peak_rss_bytes')),'Invalid observed measurement')
+                measurements.append({name:metrics[name] for name in ('setup_seconds_max','solve_seconds_max','output_seconds_max','total_seconds_max','geometry_qdata_seconds_max','graph_operator_seconds_max','pc_ksp_setup_seconds_max','residual_matmult_seconds_max','field_write_seconds_max','petsc_events_by_rank','iterations','max_rank_peak_rss_bytes',
                     'qdata_and_cell_storage_bytes_estimate','high_matrix_nonzeros','coarse_matrix_nonzeros','interpolation_nonzeros','true_residual','rhs_norm')})
                 runner.record(f'{label}-repeat{repeat+1}',diagnostics=metrics)
             groups[label]=measurements;peers[p,assembly]=first
@@ -459,10 +487,16 @@ def run_measurements(runner):
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--executable','--exe',dest='executable',required=True)
-    parser.add_argument('--mpiexec',required=True);parser.add_argument('--work',type=Path,required=True)
+    parser.add_argument('--mpiexec',required=True);work=parser.add_mutually_exclusive_group(required=True)
+    work.add_argument('--work',type=Path)
+    work.add_argument('--work-parent',type=Path,help='Create a fresh result directory for each CTest invocation')
     parser.add_argument('--checks',choices=('numerical','measurements','all'),default='all')
     parser.add_argument('--case-pattern',default='.*',help='Explicit diagnostic subset regex; default runs the full qualification')
-    args=parser.parse_args();runner=Runner(args)
+    args=parser.parse_args()
+    if args.work_parent is not None:
+        args.work_parent.mkdir(parents=True,exist_ok=True)
+        args.work=Path(tempfile.mkdtemp(prefix='run-',dir=args.work_parent))
+    runner=Runner(args)
     try:
         if args.checks in ('numerical','all'):run_numerical(runner)
         if args.checks in ('measurements','all'):run_measurements(runner)

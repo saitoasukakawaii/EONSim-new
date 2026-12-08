@@ -95,7 +95,7 @@ u_Q=u_L+x^2+y^2+z^2.
 
 ## 本轮验证和复现
 
-[精简证据](../research/data/fem-gen-17-18/validation.json) 固定 production source `b47db77bb458d3838530de78ae14d804b0bf8c66`、tree `4ae873e90ca24dc7671f420d5fd64ef647d067a0` 和可执行文件 SHA-256。首次完整数值运行是 `15` records／`44` commands；随后新增拒绝路径用定向 `7` records／`10` commands 首次通过。最终默认门控的 `22` records／`54` commands 由这两次覆盖联合支持，普通数值场景没有因测试文件追加而重跑。
+[精简证据](../research/data/fem-gen-17-18/validation.json) 固定 production source `b47db77bb458d3838530de78ae14d804b0bf8c66`、tree `4ae873e90ca24dc7671f420d5fd64ef647d067a0` 和可执行文件 SHA-256。两份可下载的收据保留每次实际进程参数、退出码、日志散列与数值指标。[数值运行](../research/data/fem-gen-17-18/native-first/evidence.json) 和[定向拒绝](../research/data/fem-gen-17-18/invalid-first/evidence.json) 的 `EXE`、`MPIEXEC`、`WORK` 分别表示记录所对应的可执行文件、MPI 启动器和各自的工作目录。首次完整数值运行是 `15` records／`44` commands；随后新增拒绝路径用定向 `7` records／`10` commands 首次通过。最终默认门控的 `22` records／`54` commands 由这两次覆盖联合支持，普通数值场景没有因测试文件追加而重跑。
 
 | 独立核对 | 实际结果 |
 |---|---:|

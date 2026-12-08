@@ -190,7 +190,7 @@ void solve_scalar_p2(MPI_Comm comm,const MeshPartition& mesh,const ScalarP2Space
             if(bdf)sizes.insert({{"previous",accepted.size()},{"time_metadata",1}});
             if(alpha)sizes.insert({{"rate",accepted.size()},{"time_metadata",1}});
             saved=read_checkpoint(config.restart,mesh,signature,sizes);
-            accepted=saved.fields.at("scalar");clock.restore(saved.step,saved.time,saved.next_dt);
+            accepted=saved.fields.at("scalar");clock.restore(saved.step,saved.time,saved.next_dt,config.inspect);
             if(bdf){history.previous=saved.fields.at("previous");history.previous_dt=saved.fields.at("time_metadata")[0];
                 if(history.previous_dt<0||history.previous_dt>saved.time||(history.previous_dt==0&&!clock.at_event()))throw std::runtime_error("Invalid P2 BDF2 history");}
             if(alpha){rate=saved.fields.at("rate");const double r=saved.fields.at("time_metadata")[0];

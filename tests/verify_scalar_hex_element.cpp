@@ -51,12 +51,35 @@ int main() {
                         const double target=1.7*(stiffness[i][a]*mass[j][b]*mass[k][c]+mass[i][a]*stiffness[j][b]*mass[k][c]+mass[i][a]*mass[j][b]*stiffness[k][c]);
                         matrix_error=std::max(matrix_error,std::abs(matrix[(i+n*(j+n*k))*count+a+n*(b+n*c)]-target));
                     }
+                if(!warped) {
+                    std::array<double,64> source{};
+                    for(int q=0;q<64;++q) {
+                        const auto& x=data.position[q];
+                        source[q]=(1+x[0])*(2+x[1])*(3+x[2]);
+                    }
+                    const auto load=hex_load(basis,data,source);
+                    for(int k=0;k<n;++k)for(int j=0;j<n;++j)for(int i=0;i<n;++i) {
+                        const double expected=integral(polynomial(p,i),{1.,1.})*
+                            integral(polynomial(p,j),{2.,1.})*integral(polynomial(p,k),{3.,1.});
+                        require(std::abs(load[i+n*(j+n*k)]-expected)<2e-13,
+                                "Volume load differs from exact tensor moments");
+                    }
+                }
                 for(int face=0;face<6;++face) {
                     const auto trace=make_hex_trace_data(geometry,face,2.3);const auto matrix_trace=hex_trace_matrix(basis,trace);
                     std::array<double,16> x{},y{};for(int i=0;i<n*n;++i)x[i]=std::cos(.23*i);hex_trace_apply(basis,trace,x,y);
                     for(int row=0;row<n*n;++row) {
                         double target=0;for(int col=0;col<n*n;++col)target+=matrix_trace[row*n*n+col]*x[col];
                         trace_error=std::max(trace_error,std::abs(target-y[row]));
+                    }
+                    if(!warped) {
+                        std::array<double,16> constant_source{};constant_source.fill(1.);
+                        const auto load=hex_trace_load(basis,trace,constant_source);
+                        for(int j=0;j<n;++j)for(int i=0;i<n;++i) {
+                            double expected=integral(polynomial(p,i),{1.})*integral(polynomial(p,j),{1.});
+                            require(std::abs(load[i+n*j]-expected)<1e-13,
+                                    "Face load differs from exact basis moments");
+                        }
                     }
                     if(!warped)for(int j=0;j<n;++j)for(int i=0;i<n;++i)for(int b=0;b<n;++b)for(int a=0;a<n;++a)
                         trace_error=std::max(trace_error,std::abs(matrix_trace[(i+n*j)*n*n+a+n*b]-2.3*mass[i][a]*mass[j][b]));

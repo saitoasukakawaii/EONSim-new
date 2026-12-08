@@ -46,6 +46,8 @@ double fsi_pressure(const FsiConfig& config,double time) {
 template<bool Elastic>
 FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& config)
 {
+    if(config.inspect && !mesh.reference_projection)
+        throw std::runtime_error("FSI inspect requires the reference_projection interface");
     const auto& f=config.fsi;
     const bool coupled_mesh=f.mesh_elasticity_poisson.has_value();
     const auto& outlets=f.domains.rcr_outlets;
@@ -434,7 +436,7 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
     MPI_Allreduce(&pcd_local,&pcd_max,1,MPI_INT,MPI_MAX,comm);
     if(pcd_min!=pcd_max) throw std::runtime_error("PCD auxiliary assembly selection differs between ranks");
     if(pcd_local&&mesh.reference_projection)throw std::runtime_error("Reference projection FSI does not yet support PCD pressure auxiliary operators");
-    if(config.inspect&&mesh.reference_projection) {
+    if(config.inspect) {
         std::uint64_t counts[3]{};
         for(const auto& row:mesh.trace_projection) {
             counts[0]+=static_cast<std::size_t>(row.slave)<mesh.owned_nodes;

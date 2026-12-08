@@ -231,6 +231,7 @@ void solve_scalar_hex(MPI_Comm comm,const MeshPartition& mesh,const ScalarHexSpa
     const int n=space.degree+1;std::map<int,ScalarBoundary3D> boundaries;
     std::vector<PetscInt> fixed;std::vector<double> prescribed;double local_volume=0,local_source=0,local_exact=0;
     int local_robin=0;const bool partial=config.assembly==Scalar3DAssembly::partial_assembly;
+    const double geometry_started=MPI_Wtime();
     stage(comm,"High-order Hex geometry, coefficients and traces",[&] {
         if(config.degree!=space.degree||(config.assembly!=Scalar3DAssembly::assembled&&!partial))throw std::runtime_error("Hex field degree or execution mode disagrees with configuration");
         if(hdf5_output_enabled())throw std::runtime_error("High-order Hex requires VTU output");
@@ -299,6 +300,7 @@ void solve_scalar_hex(MPI_Comm comm,const MeshPartition& mesh,const ScalarHexSpa
         }
         finite(local_volume,"Nonfinite Hex volume");finite(local_source,"Nonfinite Hex source integral");finite(local_exact,"Nonfinite Hex exact integral");
     });
+    const double geometry_done=MPI_Wtime();
     // These integrals are already known before algebra or inspect. A reduction
     // can overflow even when every rank's integral is finite.
     double local_known[3]{local_volume,local_source,local_exact},known[3]{};
@@ -322,6 +324,7 @@ void solve_scalar_hex(MPI_Comm comm,const MeshPartition& mesh,const ScalarHexSpa
     double minimum=0,maximum_diagonal=0;EONSIM_PETSC(VecMin(diagonal.get(),nullptr,&minimum));
     EONSIM_PETSC(VecNorm(diagonal.get(),NORM_INFINITY,&maximum_diagonal));
     if(!(minimum>0)||!std::isfinite(minimum)||!std::isfinite(maximum_diagonal))throw std::runtime_error("High-order Hex diagonal is not positive and finite");
+    const double operator_started=MPI_Wtime();
     PetscOwner<Mat,MatDestroy> matrix;FormGraph graph;
     if(partial) {
         EONSIM_PETSC(MatCreateShell(comm,layout.owned,layout.owned,layout.global,layout.global,&op,matrix.put()));
@@ -353,6 +356,7 @@ void solve_scalar_hex(MPI_Comm comm,const MeshPartition& mesh,const ScalarHexSpa
         EONSIM_PETSC(MatSetNullSpace(matrix.get(),null.get()));EONSIM_PETSC(MatSetTransposeNullSpace(matrix.get(),null.get()));
         EONSIM_PETSC(MatNullSpaceRemove(null.get(),rhs.get()));
     }
+    const double pc_started=MPI_Wtime();
     Preconditioner pc;prepare_pc(comm,mesh,space,op,boundaries,nullspace,diagonal.get(),pc);
     PetscOwner<KSP,KSPDestroy> solver;EONSIM_PETSC(KSPCreate(comm,solver.put()));EONSIM_PETSC(KSPSetOptionsPrefix(solver.get(),"hex_"));
     EONSIM_PETSC(KSPSetType(solver.get(),KSPFGMRES));EONSIM_PETSC(KSPGMRESSetRestart(solver.get(),100));
@@ -360,13 +364,24 @@ void solve_scalar_hex(MPI_Comm comm,const MeshPartition& mesh,const ScalarHexSpa
     EONSIM_PETSC(KSPSetNormType(solver.get(),KSP_NORM_UNPRECONDITIONED));EONSIM_PETSC(KSPSetOperators(solver.get(),matrix.get(),matrix.get()));
     EONSIM_PETSC(KSPSetTolerances(solver.get(),.1*options.relative_tolerance,.1*options.absolute_tolerance,PETSC_DEFAULT,options.maximum_iterations));
     PC shell=nullptr;EONSIM_PETSC(KSPGetPC(solver.get(),&shell));EONSIM_PETSC(PCSetType(shell,PCSHELL));
-    const std::string pc_name=!pc.active?"Qp Jacobi; empty free Q1 space":pc.diagonal_coarse?"Q1 diagonal inverse plus Qp Jacobi":"Q1 coarse GAMG plus Qp Jacobi";
+    std::string pc_name="Qp Jacobi; empty free Q1 space";
+    if(pc.active) {
+        PC coarse_pc=nullptr;
+        PCType coarse_type=nullptr;
+        EONSIM_PETSC(KSPGetPC(pc.solver.get(),&coarse_pc));
+        EONSIM_PETSC(PCGetType(coarse_pc,&coarse_type));
+        pc_name=std::string("Q1 coarse ")+coarse_type+" plus Qp Jacobi";
+    }
     EONSIM_PETSC(PCShellSetName(shell,pc_name.c_str()));EONSIM_PETSC(PCShellSetContext(shell,&pc));
     EONSIM_PETSC(PCShellSetApply(shell,precondition));EONSIM_PETSC(KSPSetFromOptions(solver.get()));EONSIM_PETSC(KSPSetUp(solver.get()));
     const double prepared=MPI_Wtime();
     if(inspect) {
         ProblemPlan plan;plan.model="scalar3d";plan.native_entry="solve_scalar_hex";plan.operator_kind=partial?"partial_assembly":"assembled";
-        plan.preconditioner=pc_name;plan.gauge=nullspace?"physical_volume_mean":"none";
+        PCType outer_type=nullptr;
+        EONSIM_PETSC(PCGetType(shell,&outer_type));
+        plan.preconditioner=std::string(outer_type)==PCSHELL ? pc_name : outer_type;
+        plan.gauge=nullspace?"physical_volume_mean":"none";
+        plan.stages_evaluated=1;
         plan.fields.push_back({"scalar","Hex Q"+std::to_string(space.degree)+" equispaced nodal",1,static_cast<GlobalId>(space.owned)});
         plan.owned_constraints=fixed.size();plan.owned_graph_entries=graph.row_columns.size();plan.output=output;
         plan.relative_tolerance=options.relative_tolerance;plan.absolute_tolerance=options.absolute_tolerance;
@@ -375,7 +390,10 @@ void solve_scalar_hex(MPI_Comm comm,const MeshPartition& mesh,const ScalarHexSpa
     EONSIM_PETSC(VecSet(solution.get(),0.));EONSIM_PETSC(KSPSolve(solver.get(),rhs.get(),solution.get()));
     PetscInt iterations=0;KSPConvergedReason reason;EONSIM_PETSC(KSPGetIterationNumber(solver.get(),&iterations));EONSIM_PETSC(KSPGetConvergedReason(solver.get(),&reason));
     double rhs_norm=0,residual=0;EONSIM_PETSC(VecNorm(rhs.get(),NORM_2,&rhs_norm));
-    EONSIM_PETSC(MatMult(matrix.get(),solution.get(),work.get()));EONSIM_PETSC(VecAXPY(work.get(),-1.,rhs.get()));EONSIM_PETSC(VecNorm(work.get(),NORM_2,&residual));
+    const double apply_started=MPI_Wtime();
+    EONSIM_PETSC(MatMult(matrix.get(),solution.get(),work.get()));
+    const double apply_done=MPI_Wtime();
+    EONSIM_PETSC(VecAXPY(work.get(),-1.,rhs.get()));EONSIM_PETSC(VecNorm(work.get(),NORM_2,&residual));
     if(reason<0||!std::isfinite(residual)||residual>std::max(options.absolute_tolerance,options.relative_tolerance*rhs_norm))
         throw LinearSolveFailure("High-order Hex true residual exceeds tolerance or KSP failed");
     const double solved=MPI_Wtime();EONSIM_PETSC(VecGhostUpdateBegin(solution.get(),INSERT_VALUES,SCATTER_FORWARD));
@@ -432,9 +450,12 @@ void solve_scalar_hex(MPI_Comm comm,const MeshPartition& mesh,const ScalarHexSpa
         grid.integer_fields={std::move(dimension),std::move(cell_id),std::move(algebra)};fields.push_back(std::move(scalar));
         if(!config.manufactured.empty()){fields.push_back(std::move(reference));fields.push_back(std::move(error));}
     });
+    const double io_started=MPI_Wtime();
     write_sampled_fields(comm,output,grid,fields);const double ended=MPI_Wtime();
-    double local_times[4]{prepared-started,solved-prepared,ended-solved,ended-started},times[4]{};
-    MPI_Allreduce(local_times,times,4,MPI_DOUBLE,MPI_MAX,comm);
+    double local_times[]{prepared-started,solved-prepared,ended-solved,ended-started,
+        geometry_done-geometry_started,pc_started-operator_started,prepared-pc_started,
+        apply_done-apply_started,ended-io_started},times[9]{};
+    MPI_Allreduce(local_times,times,9,MPI_DOUBLE,MPI_MAX,comm);
     MatInfo matrix_info{},coarse_info{},interpolation_info{};
     if(!partial)EONSIM_PETSC(MatGetInfo(matrix.get(),MAT_GLOBAL_SUM,&matrix_info));
     EONSIM_PETSC(MatGetInfo(pc.coarse.get(),MAT_GLOBAL_SUM,&coarse_info));EONSIM_PETSC(MatGetInfo(pc.interpolation.get(),MAT_GLOBAL_SUM,&interpolation_info));
@@ -451,6 +472,8 @@ void solve_scalar_hex(MPI_Comm comm,const MeshPartition& mesh,const ScalarHexSpa
         <<" coarse_pin="<<nullspace<<" coarse_active="<<pc.active<<" free_coarse_dofs="<<pc.free_coarse_dofs
         <<" high_matrix_nonzeros="<<matrix_info.nz_used<<" coarse_matrix_nonzeros="<<coarse_info.nz_used<<" interpolation_nonzeros="<<interpolation_info.nz_used
         <<" qdata_and_cell_storage_bytes_estimate="<<storage<<" max_rank_peak_rss_bytes="<<rss
-        <<" setup_seconds_max="<<times[0]<<" solve_seconds_max="<<times[1]<<" output_seconds_max="<<times[2]<<" total_seconds_max="<<times[3]<<" status=success\n";
+        <<" setup_seconds_max="<<times[0]<<" solve_seconds_max="<<times[1]<<" output_seconds_max="<<times[2]<<" total_seconds_max="<<times[3]
+        <<" geometry_qdata_seconds_max="<<times[4]<<" graph_operator_seconds_max="<<times[5]<<" pc_ksp_setup_seconds_max="<<times[6]
+        <<" residual_matmult_seconds_max="<<times[7]<<" field_write_seconds_max="<<times[8]<<" status=success\n";
 }
 } // namespace eonsim

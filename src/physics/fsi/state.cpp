@@ -113,7 +113,7 @@ void FsiAcceptedState::restore(const Config& config,const MeshPartition& mesh,st
         const auto& values=saved.fields.at("rcr_capacitor");
         for(std::size_t i=0;i<outlets.size();++i) outlet_state[i]={values[3*i],values[3*i+1],values[3*i+2]};
     }
-    body={saved.fields.at("rigid")[0],saved.fields.at("rigid")[1]}; clock.restore(saved.step,saved.time,saved.next_dt);
+    body={saved.fields.at("rigid")[0],saved.fields.at("rigid")[1]}; clock.restore(saved.step,saved.time,saved.next_dt,config.inspect);
     if(bdf2) {
         physical_history.previous=saved.fields.at("previous_physical");
         displacement_history.previous=saved.fields.at("previous_displacement");

@@ -32,6 +32,22 @@
     add_executable(verify_sampled_output tests/verify_sampled_output.cpp)
     target_link_libraries(verify_sampled_output PRIVATE EONSim::io)
     find_package(Python3 REQUIRED COMPONENTS Interpreter)
+    add_executable(verify_scalar_hex_element tests/verify_scalar_hex_element.cpp)
+    target_link_libraries(verify_scalar_hex_element PRIVATE EONSim::kernels)
+    add_test(NAME scalar_hex_element COMMAND verify_scalar_hex_element)
+    set_tests_properties(scalar_hex_element PROPERTIES TIMEOUT 30 LABELS "core;rank-1")
+    add_executable(verify_scalar_hex_layout tests/verify_scalar_hex_layout.cpp)
+    target_link_libraries(verify_scalar_hex_layout PRIVATE EONSim::core)
+    foreach(ranks IN ITEMS 1 2)
+        add_test(NAME scalar_hex_layout_mpi${ranks} COMMAND "${MPIEXEC_EXECUTABLE}" "${MPIEXEC_NUMPROC_FLAG}" ${ranks}
+            ${MPIEXEC_PREFLAGS} $<TARGET_FILE:verify_scalar_hex_layout> ${MPIEXEC_POSTFLAGS})
+        set_tests_properties(scalar_hex_layout_mpi${ranks} PROPERTIES TIMEOUT 30 PROCESSORS ${ranks} LABELS "core;rank-${ranks}")
+    endforeach()
+    add_test(NAME scalar_hex_verification COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_scalar_hex.py"
+        --exe $<TARGET_FILE:eonsim> --mpiexec "${MPIEXEC_EXECUTABLE}" --checks numerical
+        --work-parent "${CMAKE_CURRENT_BINARY_DIR}/scalar-hex-verification")
+    set_tests_properties(scalar_hex_verification PROPERTIES TIMEOUT 600 PROCESSORS 2 LABELS "core;rank-1;rank-2"
+        ENVIRONMENT "OMP_NUM_THREADS=1;OPENBLAS_NUM_THREADS=1;MKL_NUM_THREADS=1")
     add_test(NAME case_schema COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_case_schema.py"
         --exe $<TARGET_FILE:eonsim> --mpiexec "${MPIEXEC_EXECUTABLE}" --work "${CMAKE_CURRENT_BINARY_DIR}/case-schema")
     set_tests_properties(case_schema PROPERTIES TIMEOUT 300 PROCESSORS 2 LABELS "core;rank-1;rank-2")

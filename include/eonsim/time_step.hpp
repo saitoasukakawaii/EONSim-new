@@ -28,8 +28,11 @@ public:
         return false;
     }
     bool active(int stop_after=0) const { return time<end_-32*std::numeric_limits<double>::epsilon()*end_ && (!stop_after||step<stop_after); }
-    void restore(int accepted_step,double accepted_time,double saved_dt) {
-        if(accepted_step<0||accepted_time<0||accepted_time>=end_||!(saved_dt>0)||!std::isfinite(accepted_time+saved_dt)) throw std::runtime_error("Invalid restart time or final time already reached");
+    /// Inspection may read the final accepted checkpoint without scheduling a step.
+    void restore(int accepted_step,double accepted_time,double saved_dt,bool allow_completed=false) {
+        if(accepted_step<0 || accepted_time<0 || accepted_time>end_ || (accepted_time==end_ && !allow_completed) ||
+           !(saved_dt>0) || !std::isfinite(accepted_time+saved_dt))
+            throw std::runtime_error("Invalid restart time or final time already reached");
         step=accepted_step; time=accepted_time; next_dt=saved_dt; time_correction_=0;
     }
     void accept() {
