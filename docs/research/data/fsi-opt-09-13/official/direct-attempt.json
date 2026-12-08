@@ -1,0 +1,26 @@
+{
+  "exit_code": -15,
+  "memory_guard_stopped": true,
+  "wall_seconds": 9.821010233001289,
+  "min_host_mem_available_bytes": 1283731456,
+  "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "scope": "One attempted matched 8-rank SuperLU_DIST / FGMRES profile window. SuperLU_DIST stopped before accepting the first step. The second arm of this pair was not launched.",
+  "host_memory_kib": 10206448,
+  "reserve_bytes": 1503238553,
+  "ranks": 8,
+  "step": 1,
+  "accepted_steps": 0,
+  "binary_sha256": "1a850f6d66785120c83576cdb30d7130ffddd708052aed03a24665a35ce72e72",
+  "case_sha256": "ea4b3625b427c1f6c47c1721cbf89e68d524b9e34a55758495f3451fe485b728",
+  "partition_manifest_sha256": "c759d9d4a6000155d1ee52a65c17fca444bd508e45f129a397b79f0edb33046e",
+  "solver_log_sha256": "d7d3672d36a7bebdced235eefd6f8ccbd8fecdf06b45bb2f2193b95b739db934",
+  "options": [
+    "-ksp_type",
+    "preonly",
+    "-pc_type",
+    "lu",
+    "-pc_factor_mat_solver_type",
+    "superlu_dist"
+  ],
+  "workload": "profile/run.py pair --steps 1, with checkpoint and PETSc ASCII CSV log enabled"
+}

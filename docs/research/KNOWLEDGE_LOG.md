@@ -1,5 +1,9 @@
 # EONSim Knowledge Log
 
+## FSI OPT-09～13 · 2026-12-08
+
+批量投影时对当前 Jacobian 重新评价旧方向；用独立局部能量检验富集方向，再以耦合轨迹检验外层迭代行为。[未发布草稿](../../website/drafts/fsi-physical-residual-and-recycled-directions.md) · [研究记录](../development/FSI_OPT_09_13.md)
+
 ## FSI OPT-01～08 · 2026-12-08
 
 层级的参考坐标与右缩放、冻结的移动面导数、固定分区的拓扑有不同的有效期。通过 PETSc 建基计数、RCR 轨迹与跨版本输出逐值对照验证这些边界。[未发布草稿](../../website/drafts/fsi-cache-scope-and-numerical-replay.md) · [实验记录](../development/FSI_OPT_01_08.md)

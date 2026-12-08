@@ -1,6 +1,7 @@
 """Run one assembled official pipe trajectory, capturing original-operator and per-field checks."""
 import argparse
 import hashlib
+import importlib.util
 import json
 import math
 import os
@@ -67,6 +68,28 @@ def run(command, log, reserve):
             "min_host_mem_available_bytes": minimum, "stdout_sha256": sha(log)}
 
 
+def compare_reference(work, reference, count, result):
+    prior = json.loads((reference/"result.json").read_text())
+    for key in ("binary_sha256", "ranks", "input_sha256", "partition_sha256"):
+        if prior[key] != result[key]:
+            raise ValueError(f"Reference {key} differs")
+    if prior["options"] != FLAGS or prior["trajectory"]["exit_code"] != 0 or prior["requested_steps"] < count:
+        raise ValueError("Reference must be a successful baseline trajectory covering the selected prefix")
+    path = Path(__file__).resolve().parents[2]/"fsi-opt-01-08/trajectory/run.py"
+    spec = importlib.util.spec_from_file_location("trajectory", path)
+    trajectory = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(trajectory)
+    endpoints = {}
+    for step in range(1,count+1):
+        endpoints[step] = trajectory.endpoint_metrics((reference,"pipe"),(work,"pipe"),step,result["ranks"])
+    passed = all(field["passed"] for metrics in endpoints.values() for field in metrics.values())
+    (work/"field-comparison.json").write_text(json.dumps({"mixed_absolute":trajectory.ATOL,
+        "mixed_relative":trajectory.RTOL, "reference_stdout_sha256":prior["trajectory"]["stdout_sha256"],
+        "passed":passed, "endpoints":endpoints},indent=2)+"\n")
+    if not passed:
+        raise ValueError("A field exceeded the screening tolerance; see field-comparison.json")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--exe", type=Path, required=True)
@@ -77,6 +100,7 @@ def main():
     parser.add_argument("--steps", type=int, default=1)
     parser.add_argument("--partition", type=Path, help="Reuse the named partitions, e.g. for a same-partition comparison")
     parser.add_argument("--tuned", action="store_true", help="Use four retained corrections and probe PC drift every fourth opportunity")
+    parser.add_argument("--reference", type=Path, help="Compare all nine native fields to a matched baseline run directory")
     parser.add_argument("--reserve-gib", type=float, help="Optional local Linux MemAvailable guard in GiB")
     args = parser.parse_args()
     if not __debug__:
@@ -119,6 +143,8 @@ def main():
     if result.get("trajectory",{}).get("exit_code") != 0:
         raise SystemExit("Official trajectory failed; see result.json and logs")
     summary = audit(work,work/"audit",args.steps,True,args.tuned)
+    if args.reference:
+        compare_reference(work, args.reference.resolve(), args.steps, result)
     print(json.dumps(summary),flush=True)
 
 

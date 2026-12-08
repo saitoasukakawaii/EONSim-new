@@ -51,7 +51,11 @@ def audit(work, output, count, require_success, tuned=False):
         step = i+1
         row, report, timing = accepted[i], reports[i], timings[i]
         assert step == int(row["step"]) == int(report["step"]) == int(timing["step"])
-        assert int(row["time_order"]) == 2 and float(row["accepted_dt"]) == 1.e-4
+        # The final endpoint clips the prescribed dt to the exact remaining
+        # horizon. Verify that actual binary64 increment, including its roundoff.
+        previous_time = 0. if i == 0 else float(accepted[i-1]["time"])
+        expected_dt = min(1.e-4, 0.008 - previous_time)
+        assert int(row["time_order"]) == 2 and float(row["accepted_dt"]) == expected_dt
         assert math.isclose(float(row["time"]),step*1e-4,rel_tol=1e-13)
         assert math.isclose(float(row["evaluation_time"]),(i+2/3)*1e-4,rel_tol=1e-13)
         jacobians = {k: float(v) for k,v in row.items() if k.endswith("_j")}
@@ -85,7 +89,8 @@ def audit(work, output, count, require_success, tuned=False):
             gate = max(1e-12,1e-8*float(r["rhs_norm"]))
             assert float(r["limit"]) == gate
             if int(r["ksp_reason"]) > 0:
-                assert int(r["ksp_iterations"]) <= 100 and 0 <= float(r["norm"]) <= gate
+                assert int(r["ksp_reason"]) != 4  # KSP_CONVERGED_ITS is a user-selected count stop.
+                assert 0 <= int(r["ksp_iterations"]) <= 100 and 0 <= float(r["norm"]) <= gate
                 newton += 1
             else:
                 # Only a recorded iteration-limit failure may be retried once

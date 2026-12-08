@@ -1,0 +1,30 @@
+{
+  "scope": "Outer vector capacities of fluid/ALE and structure frozen Tet4 caches; excludes faces, mesh stiffness and process RSS.",
+  "ranks": 8,
+  "mesh": "Official pipe_3D from FSI-VAL-01, region tags 10 (fluid) and 20 (solid).",
+  "fluid_cells": [
+    25476,
+    25676,
+    25594,
+    25329,
+    25699,
+    25491,
+    25948,
+    25492
+  ],
+  "solid_cells": [
+    10808,
+    10608,
+    10742,
+    10850,
+    10537,
+    10743,
+    10286,
+    10646
+  ],
+  "sizeof_fluid": 1112,
+  "sizeof_solid": 296,
+  "previous_emplace_capacity_bytes": 330301440,
+  "exact_resize_capacity_bytes": 252857080,
+  "saved_bytes": 77444360
+}

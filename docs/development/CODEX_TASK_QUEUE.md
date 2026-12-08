@@ -1,5 +1,9 @@
 # EONSim Codex Task Queue
 
+## FSI OPT-09～13 · 2026-12-08
+
+OPT-09～13 的代码、覆盖范围和复现入口见[本批开发记录](FSI_OPT_09_13.md)。非默认粗空间的外层迭代增长、官方跨节点扩展以及时空误差预算仍独立跟踪。[PR #112](https://github.com/saitoasukakawaii/EONSim-new/pull/112)
+
 ## FSI OPT-01～08 · 2026-12-08
 
 OPT-01～08 本批实现及本地验收已完成，[PR #111](https://github.com/saitoasukakawaii/EONSim-new/pull/111) 跟踪最终 CI 和锁定 head 的合并。官方原尺寸 32-rank 迭代轨迹和多节点 scaling 独立保留。[本批交付与适用范围](FSI_OPT_01_08.md)

@@ -29,10 +29,13 @@ FsiAssemblyWorkspace::FsiAssemblyWorkspace(MPI_Comm comm,const MeshPartition& me
     if(options.partial_assembly) {
         fluid_cache_slot.resize(mesh.cells.size());
         solid_cache_slot.resize(mesh.cells.size());
+        std::size_t fluid_count=0, solid_count=0;
         for(std::size_t e=0;e<mesh.cells.size();++e) {
-            if(fluid_cell[e]) {fluid_cache_slot[e]=fluid_action_cache.size();fluid_action_cache.emplace_back();}
-            if(solid_cell[e]) {solid_cache_slot[e]=solid_action_cache.size();solid_action_cache.emplace_back();}
+            if(fluid_cell[e]) fluid_cache_slot[e]=fluid_count++;
+            if(solid_cell[e]) solid_cache_slot[e]=solid_count++;
         }
+        fluid_action_cache.resize(fluid_count);
+        solid_action_cache.resize(solid_count);
     }
     element_residual.reserve(dofs); element_tangent.reserve(dofs*dofs);
     // A bounded batch avoids storing one dense tangent for every local element.
