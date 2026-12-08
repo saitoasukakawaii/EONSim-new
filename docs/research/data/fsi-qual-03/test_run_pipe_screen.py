@@ -2,7 +2,18 @@
 
 import unittest
 
-from run_pipe_screen import argv, effective_error, parse_options
+from run_pipe_screen import argv, effective_error, outer_ksp_error, parse_options
+
+
+KSP_VIEW = """KSP Object: 32 MPI processes
+  type: fgmres
+    restart=30, using Classical Gram-Schmidt
+  maximum iterations=100, initial guess is zero
+  tolerances: relative=1e-08, absolute=1e-12, divergence=10000.
+  right preconditioning
+  using UNPRECONDITIONED norm type for convergence test
+PC Object: 32 MPI processes
+"""
 
 
 class PairOptions(unittest.TestCase):
@@ -13,7 +24,24 @@ class PairOptions(unittest.TestCase):
 
     def test_repeated_option_is_rejected(self):
         with self.assertRaisesRegex(ValueError, "repeated"):
-            parse_options(["-ksp_rtol", "1e-8", "-ksp_rtol", "1e-5"])
+            parse_options(["-ksp_rtol", "1e-8", "-KSP_RTOL", "1e-2"])
+
+    def test_explicit_options_sources_and_prefixes_are_rejected(self):
+        for name in ("-options_file", "-options_file_yaml", "-options_string_yaml", "-prefix_push", "-prefix_pop"):
+            with self.subTest(name=name), self.assertRaisesRegex(ValueError, "flat solver option table"):
+                parse_options([name, "external-settings"])
+
+    def test_runtime_view_detects_changed_tolerance(self):
+        control = {"-ksp_type": "fgmres"}
+        self.assertIsNone(outer_ksp_error(KSP_VIEW, control))
+        self.assertIn("fixed protocol", outer_ksp_error(KSP_VIEW.replace("1e-08", "1e-02"), control))
+
+    def test_runtime_view_detects_trivial_restart_pair(self):
+        control = {"-ksp_type": "fgmres"}
+        candidate = {**control, "-ksp_gmres_restart": "60"}
+        probe = KSP_VIEW.replace("restart=30", "restart=60")
+        self.assertIsNone(outer_ksp_error(probe, candidate))
+        self.assertIn("fixed protocol", outer_ksp_error(probe, control))
 
     def test_negative_numeric_argument_is_preserved(self):
         self.assertEqual(parse_options(["-fsi_power_audit_step", "-1"]), {"-fsi_power_audit_step": "-1"})

@@ -297,6 +297,75 @@ void verify(MPI_Comm comm) {
     if(rank==0) std::cout<<"adaptive_pc verified real setup counts, fresh operators, age/drift/time/iteration invalidation and rollback on "<<size<<" ranks\n";
 }
 
+// Use the two-row public review reproducer and the caller's private options DB.
+void verify_prediction_jacobian(MPI_Comm comm,const AlgebraLayout& layout,const SolverConfig& config) {
+    NonlinearSystem system(comm,layout);
+    NonlinearAssemblyPhases phases;
+    phases.preconditioner_context={1.};
+    phases.prediction_context=std::array<double,5>{};
+    const std::vector<double> initial(layout.owned,0.);
+    int evaluations=0,analytic=0;
+    const auto assemble=[&](const std::vector<double>& x,Vec r,Mat j) {
+        ++evaluations;
+        if(j) ++analytic;
+        for(PetscInt i=0;i<layout.owned;++i) {
+            const auto row=layout.begin+i;
+            EONSIM_PETSC(VecSetValue(r,row,(row+1)*(x[i]-1.),ADD_VALUES));
+            if(j) EONSIM_PETSC(MatSetValue(j,row,row,row+1,ADD_VALUES));
+        }
+    };
+    const auto solve=[&](PetscInt step) {
+        phases.step=step;
+        return system.solve(config,initial,{},{},assemble,phases);
+    };
+    const auto trajectory=[&](bool predict) {
+        for(PetscInt step=1;step<=2;++step) {
+            analytic=0;
+            const auto result=solve(step);
+            bool valid=(predict?analytic>0:analytic==0)&&result.residual_norm<1e-10&&
+                result.recycle_projections==(predict&&step==2);
+            for(double value:result.values) valid=valid&&std::abs(value-1.)<1e-10;
+            check(comm,valid,"Two-step analytic/FD trajectory, callback count or prediction changed");
+        }
+    };
+    const auto expect_rejection=[&]() {
+        evaluations=0;
+        bool rejected=false;
+        try { (void)solve(1); } catch(const std::runtime_error& e) {
+            rejected=std::string(e.what()).find("requires the registered analytic Jacobian")!=std::string::npos;
+        }
+        // Every production solve assembles its initial residual before it can enter KSP.
+        check(comm,rejected&&evaluations==0,"Jacobian replacement reached assembly or escaped prediction preflight");
+    };
+
+    option("-nonlinear_step_predict_newton","1");
+    trajectory(true);
+    for(const char* key:{"-snes_fd","-snes_fd_color","-snes_mf_operator","-snes_mf"}) {
+        option(key,"true");
+        expect_rejection();
+        EONSIM_PETSC(PetscOptionsClearValue(nullptr,key));
+    }
+    int rank=0,size=0;
+    MPI_Comm_rank(comm,&rank); MPI_Comm_size(comm,&size);
+    if(size>1) {
+        // MF is deferred until setup; only the last rank (empty for size 4) requests it.
+        if(rank==size-1) option("-snes_mf_operator","true");
+        expect_rejection();
+        if(rank==size-1) EONSIM_PETSC(PetscOptionsClearValue(nullptr,"-snes_mf_operator"));
+    }
+    // A left nonlinear PC installs an MFFD operator during SNESSetUp.
+    option("-npc_snes_type","newtonls");
+    option("-snes_npc_side","left");
+    expect_rejection();
+    EONSIM_PETSC(PetscOptionsClearValue(nullptr,"-npc_snes_type"));
+    EONSIM_PETSC(PetscOptionsClearValue(nullptr,"-snes_npc_side"));
+    EONSIM_PETSC(PetscOptionsClearValue(nullptr,"-nonlinear_step_predict_newton"));
+    option("-snes_fd","true");
+    trajectory(false);
+    EONSIM_PETSC(PetscOptionsClearValue(nullptr,"-snes_fd"));
+    if(!rank) std::cout<<"prediction Jacobian provenance and ordinary FD passed on "<<size<<" ranks\n";
+}
+
 void verify_step_prediction(MPI_Comm comm) {
     // Start from an empty default database. Unwind solver objects, then pop,
     // then destroy the private database, including when the fixture throws.
@@ -322,6 +391,7 @@ void verify_step_prediction(MPI_Comm comm) {
     EONSIM_PETSC(PetscOptionsSetValue(nullptr,"-ksp_rtol","1e-12"));
     EONSIM_PETSC(PetscOptionsSetValue(nullptr,"-ksp_atol","1e-14"));
     EONSIM_PETSC(PetscOptionsSetValue(nullptr,"-nonlinear_true_residual","true"));
+    verify_prediction_jacobian(comm,layout,config);
     NonlinearAssemblyPhases phases;
     phases.preconditioner_context={.125};
     phases.prediction_context=std::array<double,5>{};

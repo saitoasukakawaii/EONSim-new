@@ -306,36 +306,63 @@ double schur_entry(PetscInt i,PetscInt j,const std::vector<std::vector<PetscInt>
         }
     return v;
 }
-void verify_nodal_a00(MPI_Comm comm,KSP velocity_ksp,const std::vector<std::vector<PetscInt>>& groups,
-                      double factor,bool diagonal) {
+struct VelocityOracle {
+    // Both maps are indexed by compact velocity row. Groups use only root rows.
+    const std::vector<PetscInt> roots{2,4,6,8,10},fluid_rows{1,2,3,5,6};
+    const std::vector<std::vector<PetscInt>> groups{{2,6},{4},{8,10}};
+    PetscInt begin,end;
+    explicit VelocityOracle(const AlgebraLayout& layout) {
+        const auto first=std::lower_bound(roots.begin(),roots.end(),layout.begin);
+        const auto last=std::lower_bound(first,roots.end(),layout.begin+layout.owned);
+        begin=static_cast<PetscInt>(first-roots.begin());
+        end=static_cast<PetscInt>(last-roots.begin());
+    }
+    double inverse(PetscInt row,PetscInt col,bool diagonal) const {
+        if(diagonal) return row==col?1./entry(roots[row],roots[col]):0.;
+        for(const auto& group:groups) {
+            const auto i=std::find(group.begin(),group.end(),roots[row]);
+            const auto j=std::find(group.begin(),group.end(),roots[col]);
+            if(i!=group.end()&&j!=group.end())
+                return inverse_entry(group,static_cast<int>(i-group.begin()),static_cast<int>(j-group.begin()));
+        }
+        return 0.;
+    }
+};
+void verify_nodal_a00(MPI_Comm comm,KSP velocity_ksp,const VelocityOracle& oracle,double factor,bool diagonal) {
     Mat a00=nullptr;
     EONSIM_PETSC(KSPGetOperators(velocity_ksp,&a00,nullptr));
     PetscOwner<Vec,VecDestroy> load,response;
-    PetscInt first,last;
+    PetscInt first,last,response_first,response_last,n;
     EONSIM_PETSC(MatCreateVecs(a00,response.put(),load.put()));
+    EONSIM_PETSC(VecGetSize(load.get(),&n));
     EONSIM_PETSC(VecGetOwnershipRange(load.get(),&first,&last));
-    for(PetscInt i=first;i<last;++i)
-        EONSIM_PETSC(VecSetValue(load.get(),i,i+1.,INSERT_VALUES));
-    EONSIM_PETSC(VecAssemblyBegin(load.get())); EONSIM_PETSC(VecAssemblyEnd(load.get()));
-    EONSIM_PETSC(KSPSolve(velocity_ksp,load.get(),response.get()));
-    const PetscScalar* values=nullptr;
-    EONSIM_PETSC(VecGetArrayRead(response.get(),&values));
+    EONSIM_PETSC(VecGetOwnershipRange(response.get(),&response_first,&response_last));
+    check(comm,n==static_cast<PetscInt>(oracle.roots.size())&&first==oracle.begin&&last==oracle.end&&
+               response_first==first&&response_last==last,"Unexpected A00 compact ownership");
     bool correct=true;
-    for(const auto& g:groups) for(std::size_t i=0;i<g.size();++i) {
-        if(g[i]<first||g[i]>=last) continue;
-        double expected=0;
-        for(std::size_t j=0;j<g.size();++j)
-            expected+=(g[j]+1.)*(diagonal?(i==j?1./entry(g[i],g[i]):0.):inverse_entry(g,i,j));
-        correct=correct&&std::abs(values[g[i]-first]-expected/factor)<1e-12;
+    for(PetscInt col=0;col<n;++col) {
+        EONSIM_PETSC(VecSet(load.get(),0.));
+        if(first<=col&&col<last) EONSIM_PETSC(VecSetValue(load.get(),col,1.,INSERT_VALUES));
+        EONSIM_PETSC(VecAssemblyBegin(load.get())); EONSIM_PETSC(VecAssemblyEnd(load.get()));
+        EONSIM_PETSC(KSPSolve(velocity_ksp,load.get(),response.get()));
+        KSPConvergedReason reason;
+        EONSIM_PETSC(KSPGetConvergedReason(velocity_ksp,&reason));
+        correct=correct&&reason>0;
+        const PetscScalar* values=nullptr;
+        EONSIM_PETSC(VecGetArrayRead(response.get(),&values));
+        for(PetscInt row=first;row<last;++row) {
+            const auto expected=oracle.inverse(row,col,diagonal);
+            correct=correct&&std::abs(values[row-first]-expected/factor)<1e-12;
+        }
+        EONSIM_PETSC(VecRestoreArrayRead(response.get(),&values));
     }
-    EONSIM_PETSC(VecRestoreArrayRead(response.get(),&values));
     check(comm,correct,"Velocity PC disagrees with the refreshed semantic block inverse");
 }
 
 // All three KSPs are distinct in this fixture. Reacquire them after setup,
 // and compare both columns of the implicit Schur matrix with the root-row oracle.
 void verify_nodal_schur_hooks(MPI_Comm comm,PC fluid,const std::vector<PetscInt>& pressure,
-                             const std::vector<std::vector<PetscInt>>& groups,double factor,bool diagonal) {
+                             const VelocityOracle& oracle,double factor,bool diagonal) {
     PetscInt count=0;
     KSP *sub=nullptr,inner=nullptr;
     EONSIM_PETSC(PCFieldSplitSchurGetSubKSP(fluid,&count,&sub));
@@ -346,7 +373,7 @@ void verify_nodal_schur_hooks(MPI_Comm comm,PC fluid,const std::vector<PetscInt>
     EONSIM_PETSC(PCFieldSplitSchurGetS(fluid,&schur));
     EONSIM_PETSC(MatSchurComplementGetKSP(schur,&inner));
     check(comm,inner!=main&&inner!=upper&&main!=upper,"Expected three distinct A00 handles");
-    for(KSP solver:{main,inner,upper}) verify_nodal_a00(comm,solver,groups,factor,diagonal);
+    for(KSP solver:{main,inner,upper}) verify_nodal_a00(comm,solver,oracle,factor,diagonal);
 
     PetscOwner<Vec,VecDestroy> q,response;
     EONSIM_PETSC(MatCreateVecs(schur,q.put(),response.put()));
@@ -361,7 +388,7 @@ void verify_nodal_schur_hooks(MPI_Comm comm,PC fluid,const std::vector<PetscInt>
         const PetscScalar* values=nullptr;
         EONSIM_PETSC(VecGetArrayRead(response.get(),&values));
         for(PetscInt i=begin;i<end;++i) {
-            const double expected=factor*schur_entry(pressure.at(i),pressure.at(j),groups,diagonal);
+            const double expected=factor*schur_entry(pressure.at(i),pressure.at(j),oracle.groups,diagonal);
             correct=correct&&std::abs(values[i-begin]-expected)<1e-11*(1+std::abs(expected));
         }
         EONSIM_PETSC(VecRestoreArrayRead(response.get(),&values));
@@ -398,17 +425,34 @@ void verify_nodal_parent_scaling(MPI_Comm comm,const PcBlock& plan,Mat matrix,bo
               "Parent scaling selection changed legacy validation or configured a rejected candidate");
     }
 }
-void verify_nodal_schur(MPI_Comm comm,const AlgebraLayout& original,Mat matrix) {
-    auto layout=original;
-    // Nonconsecutive active components, an independent mode, and a boundary
-    // pressure (as used by RCR) exercise semantic groups and the complete D.
+void set_test_fields(AlgebraLayout& layout) {
+    for(const char* name:{"velocity","pressure","mesh","structure"}) layout.fields[name].clear();
     for(PetscInt k=0;k<layout.owned;++k) {
-        const auto row=layout.begin+k;
-        auto& key=layout.owned_semantics[k];
-        if(row==1||row==13) key.mode=1;
-        if(row==7) key.kind=DofEntity::boundary;
+        const auto& key=layout.owned_semantics[k];
+        const char* field=key.domain==DofDomain::solid?"structure":key.domain==DofDomain::mesh?"mesh":
+                          key.quantity==DofQuantity::pressure?"pressure":"velocity";
+        layout.fields[field].push_back(layout.begin+k);
     }
-    const std::vector<PetscInt> pressure{3,7};
+}
+void verify_nodal_schur(MPI_Comm comm,AlgebraLayout layout,Mat matrix) {
+    using D=DofDomain; using Q=DofQuantity; using E=DofEntity;
+    // Each row is a root equation. Node 10 has two nonconsecutive velocity
+    // components and a separate mode. Node 20 belongs to the second owner.
+    const std::array<DofKey,14> keys{{
+        {10,D::mesh,Q::displacement}, {10,D::fluid,Q::pressure},
+        {10,D::fluid,Q::velocity,E::vertex,2}, {11,D::solid,Q::velocity},
+        {10,D::fluid,Q::velocity,E::vertex,1,1}, {11,D::solid,Q::velocity,E::vertex,2},
+        {10,D::fluid,Q::velocity}, {20,D::fluid,Q::pressure,E::boundary},
+        {20,D::fluid,Q::velocity,E::vertex,1}, {20,D::mesh,Q::displacement},
+        {20,D::fluid,Q::velocity}, {30,D::solid,Q::velocity},
+        {30,D::solid,Q::velocity,E::vertex,1}, {30,D::solid,Q::velocity,E::vertex,2}
+    }};
+    layout.owned_semantics.assign(keys.begin()+layout.begin,keys.begin()+layout.begin+layout.owned);
+    set_test_fields(layout);
+    const VelocityOracle oracle(layout);
+    const std::vector<PetscInt> pressure{1,7};
+    int size=0;
+    MPI_Comm_size(comm,&size);
     struct Case { std::string recipe,approximation; bool separate; };
     for(const auto& [recipe,approximation,separate]:std::array<Case,4>{{
             {"physics","nodal",false},{"physics","nodal_local_velocity",false},
@@ -420,6 +464,19 @@ void verify_nodal_schur(MPI_Comm comm,const AlgebraLayout& original,Mat matrix) 
         auto plan=make_pc_plan(comm,layout,recipe);
         const auto& dynamics=plan.children.front();
         const auto& velocity=dynamics.children.front();
+        if(local_velocity) {
+            check(comm,velocity.begin==oracle.begin&&velocity.global==static_cast<PetscInt>(oracle.roots.size())&&
+                      std::equal(oracle.roots.begin()+oracle.begin,oracle.roots.begin()+oracle.end,
+                                 velocity.root_rows.begin(),velocity.root_rows.end())&&
+                      std::equal(oracle.fluid_rows.begin()+oracle.begin,oracle.fluid_rows.begin()+oracle.end,
+                                 velocity.parent_rows.begin(),velocity.parent_rows.end()),
+                  "Velocity root, fluid-parent or compact ownership map differs");
+            const int local[]={!velocity.root_rows.empty(),layout.owned==0};
+            int counts[2]{};
+            MPI_Allreduce(local,counts,2,MPI_INT,MPI_SUM,comm);
+            check(comm,counts[0]==std::min(size,2)&&counts[1]==(size==4?1:0),
+                  "Expected two velocity owners in parallel and one empty root owner on four ranks");
+        }
         check(comm,dynamics.nodal_schur&&(recipe!="hybrid"||
               (velocity.coupled_velocity&&velocity.children.empty())),"New PC topology was not selected");
         PcSchurUpdates updates;
@@ -438,12 +495,13 @@ void verify_nodal_schur(MPI_Comm comm,const AlgebraLayout& original,Mat matrix) 
         }
         configure_pc_plan(comm,outer.get(),matrix,plan,&updates);
         PC root_pc,dynamics_pc;
-        KSP *sub=nullptr,*inner=nullptr;
-        PetscInt count=0,inner_count=0;
+        KSP *sub=nullptr;
+        PetscInt count=0;
         EONSIM_PETSC(KSPGetPC(outer.get(),&root_pc));
         EONSIM_PETSC(PCFieldSplitGetSubKSP(root_pc,&count,&sub));
         check(comm,count==static_cast<PetscInt>(plan.children.size()),"Wrong root block count");
-        const KSP fluid=sub[0];
+        KSP fluid=sub[0];
+        EONSIM_PETSC(PetscFree(sub));
         EONSIM_PETSC(KSPGetPC(fluid,&dynamics_pc));
         if(separate) for(KSP parent:{outer.get(),fluid}) {
             PetscBool scaled=PETSC_FALSE,fix=PETSC_FALSE;
@@ -451,15 +509,8 @@ void verify_nodal_schur(MPI_Comm comm,const AlgebraLayout& original,Mat matrix) 
             EONSIM_PETSC(KSPGetDiagonalScaleFix(parent,&fix));
             check(comm,!scaled&&fix,"Restore-only option unexpectedly enabled parent scaling");
         }
-        EONSIM_PETSC(PCFieldSplitGetSubKSP(dynamics_pc,&inner_count,&inner));
-        check(comm,inner_count==2,"Missing pressure Schur block");
-        KSP velocity_ksp=inner[0]; // Borrowed from the Schur PC.
-        Mat approx=nullptr;
-        EONSIM_PETSC(KSPGetOperators(inner[1],nullptr,&approx));
-        EONSIM_PETSC(PetscFree(inner));
-        EONSIM_PETSC(PetscFree(sub));
-        std::vector<std::vector<PetscInt>> groups{{0,2},{1}};
-        if(recipe=="hybrid") groups.insert(groups.end(),{{8,9,10},{11,12},{13}});
+        auto groups=oracle.groups;
+        if(recipe=="hybrid") groups.insert(groups.end(),{{3,5},{11,12,13}});
         PetscOwner<Vec,VecDestroy> rhs,sol,exact,defect;
         EONSIM_PETSC(MatCreateVecs(matrix,sol.put(),rhs.put()));
         EONSIM_PETSC(VecDuplicate(sol.get(),exact.put()));
@@ -487,9 +538,19 @@ void verify_nodal_schur(MPI_Comm comm,const AlgebraLayout& original,Mat matrix) 
             if(separate) {
                 EONSIM_PETSC(KSPSetOperators(outer.get(),matrix,matrix));
                 EONSIM_PETSC(KSPSetUp(outer.get()));
+                fluid=child_solver(comm,outer.get(),0);
                 EONSIM_PETSC(KSPSetUp(fluid));
                 EONSIM_PETSC(KSPSetUpOnBlocks(fluid));
+                EONSIM_PETSC(KSPGetPC(fluid,&dynamics_pc));
             }
+            PetscInt inner_count=0;
+            KSP *inner=nullptr;
+            EONSIM_PETSC(PCFieldSplitGetSubKSP(dynamics_pc,&inner_count,&inner));
+            check(comm,inner_count==2,"Missing pressure Schur block");
+            KSP velocity_ksp=inner[0];
+            Mat approx=nullptr;
+            EONSIM_PETSC(KSPGetOperators(inner[1],nullptr,&approx));
+            EONSIM_PETSC(PetscFree(inner));
             PetscInt first,last; EONSIM_PETSC(MatGetOwnershipRange(approx,&first,&last));
             bool correct=true;
             for(PetscInt i=first;i<last;++i) for(PetscInt j=0;j<2;++j) {
@@ -499,8 +560,8 @@ void verify_nodal_schur(MPI_Comm comm,const AlgebraLayout& original,Mat matrix) 
                 correct=correct&&std::abs(v-expected)<1e-11*(1+std::abs(expected));
             }
             check(comm,correct,"Nodal Schur cofactor oracle or numeric refresh failed");
-            if(separate) verify_nodal_schur_hooks(comm,dynamics_pc,pressure,groups,factor,diagonal);
-            else if(local_velocity) verify_nodal_a00(comm,velocity_ksp,groups,factor,diagonal);
+            if(separate) verify_nodal_schur_hooks(comm,dynamics_pc,pressure,oracle,factor,diagonal);
+            else if(local_velocity) verify_nodal_a00(comm,velocity_ksp,oracle,factor,diagonal);
             EONSIM_PETSC(MatMult(matrix,exact.get(),rhs.get()));
             EONSIM_PETSC(VecSet(sol.get(),0.));
             EONSIM_PETSC(KSPSolve(outer.get(),rhs.get(),sol.get()));
@@ -1339,11 +1400,7 @@ AlgebraLayout pc_test_layout(int rank,int size) {
         key.component=row<3?row:row>=4&&row<=6?row-4:row>=8&&row<=10?row-8:row>=11?row-11:0;
         l.owned_semantics.push_back(key);
     }
-    for(const char* name:{"velocity","pressure","mesh","structure"}) l.fields[name];
-    for(PetscInt i=0;i<l.owned;++i) {
-        const auto& key=l.owned_semantics[i];
-        l.fields[key.domain==DofDomain::solid?"structure":key.domain==DofDomain::mesh?"mesh":key.quantity==DofQuantity::pressure?"pressure":"velocity"].push_back(l.begin+i);
-    }
+    set_test_fields(l);
     l.diagonal.assign(l.owned,l.owned); l.off_diagonal.assign(l.owned,14-l.owned);
     return l;
 }

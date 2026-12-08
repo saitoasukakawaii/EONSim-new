@@ -25,6 +25,22 @@ using namespace nonlinear_detail;
 using solver_diagnostics::verify_operator_permutation;
 using solver_diagnostics::local_solver_report;
 
+namespace {
+void require_prediction_jacobian(MPI_Comm comm,SNES snes,Mat assembled,const ActiveContext& callbacks) {
+    Mat a=nullptr,p=nullptr;
+    decltype(&jacobian) effective=nullptr;
+    void* context=nullptr;
+    PetscBool mf_operator=PETSC_FALSE,mf=PETSC_FALSE;
+    EONSIM_PETSC(SNESGetJacobian(snes,&a,&p,&effective,&context));
+    EONSIM_PETSC(SNESGetUseMatrixFree(snes,&mf_operator,&mf));
+    const int invalid=effective!=jacobian||context!=&callbacks||a!=assembled||p!=assembled||mf_operator||mf;
+    int any=0;
+    if(MPI_Allreduce(&invalid,&any,1,MPI_INT,MPI_MAX,comm)!=MPI_SUCCESS)
+        throw std::runtime_error("Step prediction Jacobian provenance check failed");
+    if(any) throw std::runtime_error("Step prediction requires the registered analytic Jacobian and current assembled A/P");
+}
+}
+
 NonlinearSystem::NonlinearSystem(MPI_Comm comm,const AlgebraLayout& l,PetscOwner<Mat,MatDestroy> pattern)
     :communicator_(comm),layout_(l),matrix_(std::move(pattern)),local_trial_(l.local_to_global.size())
 {
@@ -211,6 +227,16 @@ NonlinearResult NonlinearSystem::solve(const SolverConfig& config,
         CallbackScope(ActiveContext& target,Context& value):callbacks(target) { callbacks.current=&value; }
         ~CallbackScope() { callbacks.current=nullptr; }
     } callback_scope{workspace.callbacks,context};
+    if(workspace.linear_policy.predict_newton) {
+        require_prediction_jacobian(comm,snes.get(),j.get(),workspace.callbacks);
+        if(!solver_reused) {
+            // SNES setup can still install MFFD or change the Jacobian on the shared DM.
+            // Bind this solve's solution before setup, as SNESSolve normally does.
+            EONSIM_PETSC(SNESSetSolution(snes.get(),x.get()));
+            EONSIM_PETSC(SNESSetUp(snes.get()));
+            require_prediction_jacobian(comm,snes.get(),j.get(),workspace.callbacks);
+        }
+    }
     if(workspace.pc_configured&&semantic) context.pc_updates=&workspace.pc_updates;
     const auto solve_begin=std::chrono::steady_clock::now();
     const double setup_seconds=std::chrono::duration<double>(solve_begin-setup_begin).count();
