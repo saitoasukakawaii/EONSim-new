@@ -2,8 +2,82 @@
 #include "eonsim/vtu.hpp"
 #include "eonsim/sampled_output.hpp"
 #include "fsi_output_stage.hpp"
+#include "fsi/snapshot.hpp"
+#include "fsi/state.hpp"
+#include "eonsim/fsi_domains.hpp"
+#include <algorithm>
 
 namespace eonsim {
+namespace fsi_detail {
+namespace {
+void filter_snapshot_region(MeshPartition& mesh,int region) {
+    const auto outside=[&](const BoundaryTriangle& face) {
+        return std::any_of(face.nodes.begin(),face.nodes.end(),
+            [&](LocalId node){return !node_in_region(mesh,node,region);});
+    };
+    mesh.cells.erase(std::remove_if(mesh.cells.begin(),mesh.cells.end(),
+        [&](const Tet4& cell){return cell.physical_tag!=region;}),mesh.cells.end());
+    mesh.boundary.erase(std::remove_if(mesh.boundary.begin(),mesh.boundary.end(),outside),mesh.boundary.end());
+}
+}
+
+template<bool Elastic>
+void extract_snapshot(const MeshPartition& mesh,const FsiConfig& config,bool alpha,
+                      const FsiAcceptedState& state,FsiResult& result) {
+    using Layout=CoupledLayout<Tet4Topology,Elastic>;
+    const bool dual=!config.domains.solid_mesh.empty();
+    const auto nodes=mesh.nodes.size();
+    if(result.fields.empty()) {
+        result.current_mesh=mesh;
+        if(dual) filter_snapshot_region(result.current_mesh,config.domains.fluid_region);
+        auto add_field=[&](std::vector<PointField>& fields,const char* name,int components) {
+            fields.push_back({name,components,std::vector<double>(nodes*components)});
+        };
+        add_field(result.fields,"velocity",3);
+        add_field(result.fields,"pressure",1);
+        add_field(result.fields,"mesh_displacement",3);
+        if(alpha) {
+            add_field(result.fields,"mesh_velocity",3);
+            add_field(result.fields,"fluid_algorithmic_acceleration",3);
+            add_field(result.fields,"mesh_algorithmic_acceleration",3);
+        }
+        if constexpr(Elastic) {
+            result.solid_mesh=mesh;
+            if(dual) filter_snapshot_region(result.solid_mesh,config.domains.solid_region);
+            else for(auto& cell:result.solid_mesh.cells) std::swap(cell.nodes[1],cell.nodes[2]);
+            add_field(result.solid_fields,"velocity",3);
+            add_field(result.solid_fields,"displacement",3);
+            if(alpha) add_field(result.solid_fields,"algorithmic_acceleration",3);
+        }
+    }
+    for(std::size_t n=0;n<nodes;++n) {
+        const auto& reference=mesh.nodes[n].position;
+        result.fields[1].values[n]=state.physical[Layout::dof(n,Layout::pressure)];
+        for(int c=0;c<3;++c) {
+            const auto i=Tet4Vector::dof(n,c);
+            const auto displacement=state.physical[Layout::dof(n,Layout::mesh_offset+c)];
+            result.fields[0].values[i]=state.physical[Layout::dof(n,c)];
+            result.fields[2].values[i]=displacement;
+            result.current_mesh.nodes[n].position[c]=reference[c]+displacement;
+            if constexpr(Elastic) {
+                result.solid_fields[0].values[i]=state.physical[Layout::dof(n,Layout::structure_offset+c)];
+                const auto solid_reference=(!dual&&c==0)?1+config.thickness*(1-reference[0]):reference[c];
+                result.solid_mesh.nodes[n].position[c]=solid_reference+state.solid_d[i];
+            }
+        }
+    }
+    if constexpr(Elastic) result.solid_fields[1].values=state.solid_d;
+    if(alpha) {
+        result.fields[3].values=state.mesh_velocity;
+        result.fields[4].values=state.fluid_rate;
+        result.fields[5].values=state.mesh_acceleration;
+        if constexpr(Elastic) result.solid_fields[2].values=state.solid_acceleration;
+    }
+}
+template void extract_snapshot<true>(const MeshPartition&,const FsiConfig&,bool,const FsiAcceptedState&,FsiResult&);
+template void extract_snapshot<false>(const MeshPartition&,const FsiConfig&,bool,const FsiAcceptedState&,FsiResult&);
+} // namespace fsi_detail
+
 using fsi_output_detail::output_stage;
 void write_fsi_fields(MPI_Comm comm,const std::filesystem::path& path,const FsiResult& result) {
     const auto solid=path.parent_path()/(path.stem().string()+"_solid.vtu");
