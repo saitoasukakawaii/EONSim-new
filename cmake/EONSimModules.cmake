@@ -38,6 +38,8 @@ eonsim_module(runtime SOURCES
 eonsim_module(geometry SOURCES
     src/fem/scalar_element.cpp
     src/fem/scalar_p2_space.cpp
+    src/fem/scalar3d_element.cpp
+    src/fem/scalar_hex_space.cpp
     src/fem/tet4.cpp
     src/fem/boundary_geometry.cpp)
 
@@ -48,14 +50,23 @@ eonsim_module(config SOURCES
 
 eonsim_module(mesh SOURCES
     src/mesh/gmsh.cpp
+    src/mesh/gmsh3d.cpp
     src/mesh/mesh_import.cpp
     src/mesh/fsi_domains.cpp
+    src/mesh/reference_projection.cpp
     src/mesh/partition.cpp
+    src/mesh/scalar_hex_space_io.cpp
     PUBLIC_DEPS eonsim_geometry
     PRIVATE_DEPS EONSimMetis EONSimHDF5)
 
 eonsim_module(fem SOURCES
     src/fem/field_layout.cpp
+    src/fem/form_graph.cpp
+    src/fem/problem_plan.cpp
+    src/fem/scalar_hex_layout.cpp
+    src/fem/taylor_hood_space.cpp
+    src/fem/trace_layout.cpp
+    src/fem/trace_search.cpp
     src/fem/scalar_space.cpp
     src/fem/reduced_layout.cpp
     PUBLIC_DEPS eonsim_runtime eonsim_mesh)
@@ -96,6 +107,8 @@ eonsim_module(algebra SOURCES
 
 eonsim_module(kernels SOURCES
     src/physics/scalar_operators.cpp
+    src/physics/stokes2d_element.cpp
+    src/physics/scalar_hex_element.cpp
     src/physics/fluid_element.cpp
     src/physics/fsi_element.cpp
     src/physics/hyperelastic.cpp
@@ -105,6 +118,7 @@ eonsim_module(kernels SOURCES
 eonsim_module(io SOURCES
     src/io/checkpoint.cpp
     src/io/vtu.cpp
+    src/io/sampled_output.cpp
     src/io/parallel_hdf5.cpp
     PUBLIC_DEPS MPI::MPI_CXX
     PRIVATE_DEPS EONSimHDF5)
@@ -130,6 +144,10 @@ eonsim_module(physics SOURCES
     src/physics/scalar_material_plan.cpp
     src/physics/scalar_p2.cpp
     src/physics/scalar2d.cpp
+    src/physics/stokes2d.cpp
+    src/physics/scalar3d.cpp
+    src/physics/scalar_hex.cpp
+    src/physics/reference_interface.cpp
     PUBLIC_DEPS eonsim_algebra eonsim_kernels eonsim_config eonsim_io)
 
 get_property(_eonsim_objects GLOBAL PROPERTY EONSIM_MODULE_OBJECTS)

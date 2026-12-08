@@ -1,5 +1,5 @@
 #pragma once
-/** @file Physical-XY scalar coefficients; reaction may carry a known time factor. */
+/** @file Physical-XY scalar coefficients; reaction and Robin may carry known time factors. */
 #include "eonsim/scalar_time_series.hpp"
 #include <array>
 #include <cmath>
@@ -187,19 +187,23 @@ private:
     std::shared_ptr<const ScalarTimeSeries> time_series_;
 };
 
-/** Static alpha(x,y)=constant+gradient[0]*x+gradient[1]*y on Robin edges.
+/** Spatial base alpha(x,y)=constant+gradient[0]*x+gradient[1]*y on Robin edges.
  * The default constructor alone creates the unused zero sentinel for a
  * non-Robin boundary. Explicit constant input must be positive and finite.
  * Nonconstant laws may have a nonpositive intercept; their actual closed edge
  * support is checked during geometry preparation, not at the physical origin.
  * Signed zeros are canonical and constant evaluation preserves old arithmetic.
+ * An optional validated nonnegative time table scales the positive base at the
+ * solve stage. A zero factor disables the Robin sink, retaining its prescribed
+ * natural load. Immutable samples have no trial or accepted state of their own.
  */
 class ScalarRobinCoefficient2D {
 public:
     ScalarRobinCoefficient2D()=default;
     ScalarRobinCoefficient2D(double constant) : ScalarRobinCoefficient2D(constant,0,0) {}
-    ScalarRobinCoefficient2D(double constant,double gx,double gy)
-        :constant_(constant==0?0:constant),gradient_{gx==0?0:gx,gy==0?0:gy} {
+    ScalarRobinCoefficient2D(double constant,double gx,double gy,
+                             std::shared_ptr<const ScalarTimeSeries> time_series={})
+        :constant_(constant==0?0:constant),gradient_{gx==0?0:gx,gy==0?0:gy},time_series_(std::move(time_series)) {
         if(!std::isfinite(constant)||!std::isfinite(gx)||!std::isfinite(gy))
             throw std::runtime_error("Scalar Robin coefficients must be finite");
         if(is_constant()&&!(constant_>0))
@@ -213,9 +217,14 @@ public:
         if(is_constant())return constant_;
         return constant_+gradient_[0]*x+gradient_[1]*y;
     }
+    const std::shared_ptr<const ScalarTimeSeries>& time_series() const noexcept { return time_series_; }
+    double time_factor(double time) const {
+        return time_series_?evaluate_scalar_time_series(*time_series_,time):1;
+    }
 private:
     double constant_=0;
     std::array<double,2> gradient_{};
+    std::shared_ptr<const ScalarTimeSeries> time_series_;
 };
 
 } // namespace eonsim

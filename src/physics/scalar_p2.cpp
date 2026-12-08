@@ -115,8 +115,9 @@ void solve_scalar_p2(MPI_Comm comm,const MeshPartition& mesh,const ScalarP2Space
     const bool cubic_data=c.has_cubic_data();
     const bool time_series_data=c.has_time_series_data();
     const bool time_reaction=materials.time_reaction;
+    const bool time_robin=plan.time_robin;
     const bool regional_source=!materials.source_regions.empty();
-    const bool complete_function_signature=time_reaction||time_series_data||regional_source||cubic_data;
+    const bool complete_function_signature=time_robin||time_reaction||time_series_data||regional_source||cubic_data;
     const bool complete_boundary_signature=complete_function_signature||plan.affine_robin;
     std::vector<double> parameters{double(c.transient),c.diffusivity.constant()[0],c.capacity.constant(),c.dt,
         double(config.time_integration.scheme),config.time_integration.rho_infinity,c.manufactured_rate};
@@ -124,14 +125,14 @@ void solve_scalar_p2(MPI_Comm comm,const MeshPartition& mesh,const ScalarP2Space
         parameters.insert(parameters.end(),f.polynomial.begin(),f.polynomial.end());
         if(complete_function_signature)parameters.insert(parameters.end(),f.cubic.begin(),f.cubic.end());
         parameters.push_back(f.rate);
-        if(time_reaction||time_series_data) {
+        if(time_robin||time_reaction||time_series_data) {
             parameters.push_back(f.time_series?f.time_series->size():0);
             if(f.time_series)for(const auto& sample:*f.time_series)
                     parameters.insert(parameters.end(),sample.begin(),sample.end());
         }
     };
     append(c.source);append(c.initial);
-    if(time_reaction||time_series_data||regional_source) {
+    if(time_robin||time_reaction||time_series_data||regional_source) {
         parameters.push_back(materials.source_regions.size());
         for(const auto& entry:materials.source_regions) {
             parameters.push_back(entry.first);append(entry.second);
@@ -142,6 +143,12 @@ void solve_scalar_p2(MPI_Comm comm,const MeshPartition& mesh,const ScalarP2Space
         const auto& coefficient=item.second.robin_coefficient;
         parameters.insert(parameters.end(),{double(item.first),double(item.second.type),coefficient.constant()});
         if(complete_boundary_signature)parameters.insert(parameters.end(),coefficient.gradient().begin(),coefficient.gradient().end());
+        if(time_robin) {
+            const auto& samples=coefficient.time_series();
+            parameters.push_back(samples?samples->size():0);
+            if(samples)for(const auto& sample:*samples)
+                parameters.insert(parameters.end(),sample.begin(),sample.end());
+        }
         append(item.second.value);
     }
     // Uniform kI keeps the old P2 signature. Regional materials are a new P2
@@ -152,7 +159,7 @@ void solve_scalar_p2(MPI_Comm comm,const MeshPartition& mesh,const ScalarP2Space
     if(complete_function_signature||plan.affine_robin||materials.affine_diffusion) {
         scalar_detail::append_scalar_affine_diffusion_signature(parameters,c.diffusivity,materials);
         scalar_detail::append_scalar_affine_capacity_signature(parameters,c.capacity,materials);
-        if(time_reaction)scalar_detail::append_scalar_time_reaction_signature(parameters,c.reaction,materials);
+        if(time_robin||time_reaction)scalar_detail::append_scalar_time_reaction_signature(parameters,c.reaction,materials);
         else scalar_detail::append_scalar_affine_reaction_signature(parameters,c.reaction,materials);
     } else {
         if(materials.affine_capacity||material_signature||regional_capacity||reaction_signature)scalar_detail::append_scalar_material_signature(parameters,c.diffusivity,materials);
@@ -163,7 +170,8 @@ void solve_scalar_p2(MPI_Comm comm,const MeshPartition& mesh,const ScalarP2Space
     }
     parameters.push_back(config.time_control.events.size());parameters.insert(parameters.end(),config.time_control.events.begin(),config.time_control.events.end());
     parameters.push_back(config.time_control.step_sizes.size());parameters.insert(parameters.end(),config.time_control.step_sizes.begin(),config.time_control.step_sizes.end());
-    const std::string signature_domain=time_reaction?"scalar-p2-time-reaction-v1-":
+    const std::string signature_domain=time_robin?"scalar-p2-time-robin-v1-":
+        time_reaction?"scalar-p2-time-reaction-v1-":
         time_series_data?"scalar-p2-time-series-v1-":
         (regional_source?"scalar-p2-source-regions-v1-":
         (cubic_data?"scalar-p2-cubic-data-v1-":
@@ -182,7 +190,7 @@ void solve_scalar_p2(MPI_Comm comm,const MeshPartition& mesh,const ScalarP2Space
             if(bdf)sizes.insert({{"previous",accepted.size()},{"time_metadata",1}});
             if(alpha)sizes.insert({{"rate",accepted.size()},{"time_metadata",1}});
             saved=read_checkpoint(config.restart,mesh,signature,sizes);
-            accepted=saved.fields.at("scalar");clock.restore(saved.step,saved.time,saved.next_dt);
+            accepted=saved.fields.at("scalar");clock.restore(saved.step,saved.time,saved.next_dt,config.inspect);
             if(bdf){history.previous=saved.fields.at("previous");history.previous_dt=saved.fields.at("time_metadata")[0];
                 if(history.previous_dt<0||history.previous_dt>saved.time||(history.previous_dt==0&&!clock.at_event()))throw std::runtime_error("Invalid P2 BDF2 history");}
             if(alpha){rate=saved.fields.at("rate");const double r=saved.fields.at("time_metadata")[0];
@@ -239,6 +247,7 @@ void solve_scalar_p2(MPI_Comm comm,const MeshPartition& mesh,const ScalarP2Space
         try {
             LinearSystem system(comm,layout);
             scalar_detail::insert_scalar_assembly(system,plan,workspace);
+            if(config.inspect) {scalar_detail::emit_scalar_plan(comm,space,config,plan,layout,evaluation_time,signature);return;}
             solution=system.solve(config.solver,true);
         }catch(const LinearSolveFailure& error) {
             if(!c.transient)throw;
@@ -307,6 +316,7 @@ void solve_scalar_p2(MPI_Comm comm,const MeshPartition& mesh,const ScalarP2Space
             std::cout<<'\n';
         }
     }
+    if(config.inspect) {scalar_detail::emit_scalar_plan(comm,space,config,plan,layout,clock.time,signature,false);return;}
     if(mesh.rank==0)std::cout<<"status=success\n";
 }
 }

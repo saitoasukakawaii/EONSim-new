@@ -1,0 +1,311 @@
+{
+  "status": "passed",
+  "executable_sha256": "f974797747f13b95b7ac75dfd58247bc58ad87bb6e7723f8e95e22f844f7876d",
+  "checks": "reordered-patch-and-rejections",
+  "cases": [
+    {
+      "case": "mixed-reordered-patch",
+      "topology": "mixed",
+      "mode": "patch",
+      "subdivisions": 2,
+      "version": "2.2",
+      "warp": 0.0,
+      "nodes": 45,
+      "cells": 24,
+      "max_mpi_error": 3.552713678800501e-15,
+      "solves": [
+        {
+          "ranks": 1,
+          "max_reference_error": 2.497557716196752e-12,
+          "metrics": {
+            "cells": 24.0,
+            "dofs": 45.0,
+            "volume": 2.000000000000006,
+            "integral": 8.999999999999941,
+            "boundary_flux": 2.9273111712413424e-12,
+            "source_integral": 0.0,
+            "flux_balance": 2.9273111712413424e-12,
+            "true_residual": 4.441951796364512e-12,
+            "nullspace": 0.0,
+            "faces": 4,
+            "max_flux_imbalance": 8.064104939364825e-13
+          }
+        },
+        {
+          "ranks": 2,
+          "max_reference_error": 2.497113626986902e-12,
+          "metrics": {
+            "cells": 24.0,
+            "dofs": 45.0,
+            "volume": 1.9999999999999947,
+            "integral": 8.999999999999943,
+            "boundary_flux": 2.937082001219782e-12,
+            "source_integral": 0.0,
+            "flux_balance": 2.937082001219782e-12,
+            "true_residual": 4.445053097668507e-12,
+            "nullspace": 0.0,
+            "faces": 4,
+            "max_flux_imbalance": 8.046896482483135e-13
+          }
+        }
+      ]
+    },
+    {
+      "case": "reject-closed-corner",
+      "expected_rejection": true,
+      "ranks": 1,
+      "diagnostic": "Jacobian"
+    },
+    {
+      "case": "reject-quad-two-tri",
+      "expected_rejection": true,
+      "ranks": 1,
+      "diagnostic": "Nonconforming quadrilateral-versus-triangle"
+    },
+    {
+      "case": "reject-nonmanifold",
+      "expected_rejection": true,
+      "ranks": 1,
+      "diagnostic": "Non-manifold"
+    },
+    {
+      "case": "reject-duplicate-cell",
+      "expected_rejection": true,
+      "ranks": 1,
+      "diagnostic": "Duplicate scalar 3D volume cell"
+    },
+    {
+      "case": "reject-crossing-boundary-quad",
+      "expected_rejection": true,
+      "ranks": 1,
+      "diagnostic": "invalid cyclic connectivity"
+    },
+    {
+      "case": "reject-boundary-alias",
+      "expected_rejection": true,
+      "ranks": 2,
+      "diagnostic": "Duplicate scalar 3D boundary tag/name"
+    },
+    {
+      "case": "reject-corner-conflict",
+      "expected_rejection": true,
+      "ranks": 2,
+      "diagnostic": "Conflicting scalar 3D Dirichlet corner values"
+    },
+    {
+      "case": "reject-local-overflow",
+      "expected_rejection": true,
+      "ranks": 2,
+      "diagnostic": "Non-finite scalar 3D source value"
+    }
+  ],
+  "commands": [
+    {
+      "argv": [
+        "${EXE}",
+        "-case",
+        "${WORK}/mixed-reordered-patch/case.yaml",
+        "-output",
+        "${WORK}/mixed-reordered-patch/rank1.vtu"
+      ],
+      "log": "mixed-reordered-patch/rank1.log",
+      "returncode": 0,
+      "expected": "success",
+      "log_sha256": "3fbe38a4562540f0ab8310fef4e0413d26a827e4ef624b04122ba628424f6564"
+    },
+    {
+      "argv": [
+        "${EXE}",
+        "-case",
+        "${WORK}/mixed-reordered-patch/case.yaml",
+        "-prepare",
+        "${WORK}/mixed-reordered-patch/parts",
+        "-parts",
+        "2"
+      ],
+      "log": "mixed-reordered-patch/prepare.log",
+      "returncode": 0,
+      "expected": "success",
+      "log_sha256": "9e4cf6d603fa050f0ecfc8c1fdba5110e3a4a4ea13ea9e4669e5fea57c8a5fd2"
+    },
+    {
+      "argv": [
+        "${MPIEXEC}",
+        "-n",
+        "2",
+        "${EXE}",
+        "-case",
+        "${WORK}/mixed-reordered-patch/case.yaml",
+        "-output",
+        "${WORK}/mixed-reordered-patch/rank2.vtu",
+        "-partition",
+        "${WORK}/mixed-reordered-patch/parts"
+      ],
+      "log": "mixed-reordered-patch/rank2.log",
+      "returncode": 0,
+      "expected": "success",
+      "log_sha256": "8f48ccda7828b64dd1f069c4bb2eced1d36562d1cdf40b56a19b28f1adbc74c9"
+    },
+    {
+      "argv": [
+        "${EXE}",
+        "-case",
+        "${WORK}/reject-closed-corner/case.yaml"
+      ],
+      "log": "reject-closed-corner/reject.log",
+      "returncode": 1,
+      "expected": "reject",
+      "log_sha256": "b80c91d339fdcbf8c58b07c03b181b7649e26e8fdfb33fd58edd9edc0e652fed"
+    },
+    {
+      "argv": [
+        "${EXE}",
+        "-case",
+        "${WORK}/reject-quad-two-tri/case.yaml"
+      ],
+      "log": "reject-quad-two-tri/reject.log",
+      "returncode": 1,
+      "expected": "reject",
+      "log_sha256": "b9acb2c349660b0fd32918e994e14e960f8feb067f6da1e8fa3695e310c9eca9"
+    },
+    {
+      "argv": [
+        "${EXE}",
+        "-case",
+        "${WORK}/reject-nonmanifold/case.yaml"
+      ],
+      "log": "reject-nonmanifold/reject.log",
+      "returncode": 1,
+      "expected": "reject",
+      "log_sha256": "96e8dd1f7b65749a92a1a887011adcbbd9780416cdc011afaa3e59af62085e12"
+    },
+    {
+      "argv": [
+        "${EXE}",
+        "-case",
+        "${WORK}/reject-duplicate-cell/case.yaml"
+      ],
+      "log": "reject-duplicate-cell/reject.log",
+      "returncode": 1,
+      "expected": "reject",
+      "log_sha256": "5f6c77e293557a93ec0b8b04e6764834d485cae1323bb1a591ff60eb4882cdc3"
+    },
+    {
+      "argv": [
+        "${EXE}",
+        "-case",
+        "${WORK}/reject-crossing-boundary-quad/case.yaml"
+      ],
+      "log": "reject-crossing-boundary-quad/reject.log",
+      "returncode": 1,
+      "expected": "reject",
+      "log_sha256": "8e155a722edee2461cea97938853611d35b366de1cefb5d4c826f28c7cc9e022"
+    },
+    {
+      "argv": [
+        "${EXE}",
+        "-case",
+        "${WORK}/reject-boundary-alias/case.yaml",
+        "-prepare",
+        "${WORK}/reject-boundary-alias/parts",
+        "-parts",
+        "2"
+      ],
+      "log": "reject-boundary-alias/prepare.log",
+      "returncode": 0,
+      "expected": "success",
+      "log_sha256": "f788c5b209b3ee9dedb8caa5cc70fd2cc8d75c2934ad80dc62eebb95b924f003"
+    },
+    {
+      "argv": [
+        "${MPIEXEC}",
+        "-n",
+        "2",
+        "${EXE}",
+        "-case",
+        "${WORK}/reject-boundary-alias/case.yaml",
+        "-partition",
+        "${WORK}/reject-boundary-alias/parts"
+      ],
+      "log": "reject-boundary-alias/reject.log",
+      "returncode": 1,
+      "expected": "reject",
+      "log_sha256": "c5d6c78a677722448e69dc2fbbd673dccaa1f020b72e4dc11119239da686985c"
+    },
+    {
+      "argv": [
+        "${EXE}",
+        "-case",
+        "${WORK}/reject-corner-conflict/case.yaml",
+        "-prepare",
+        "${WORK}/reject-corner-conflict/parts",
+        "-parts",
+        "2"
+      ],
+      "log": "reject-corner-conflict/prepare.log",
+      "returncode": 0,
+      "expected": "success",
+      "log_sha256": "d40f72f9a6ef9db53d624a41d20c6d9247542861fe3969ac83e1bf3118874bed"
+    },
+    {
+      "argv": [
+        "${MPIEXEC}",
+        "-n",
+        "2",
+        "${EXE}",
+        "-case",
+        "${WORK}/reject-corner-conflict/case.yaml",
+        "-partition",
+        "${WORK}/reject-corner-conflict/parts"
+      ],
+      "log": "reject-corner-conflict/reject.log",
+      "returncode": 1,
+      "expected": "reject",
+      "log_sha256": "5d2766a3957d3e9ca147d78d6022df12b01ede5014634dd4202f89e6b53a2053"
+    },
+    {
+      "argv": [
+        "${EXE}",
+        "-case",
+        "${WORK}/reject-local-overflow/case.yaml",
+        "-prepare",
+        "${WORK}/reject-local-overflow/parts",
+        "-parts",
+        "2"
+      ],
+      "log": "reject-local-overflow/prepare.log",
+      "returncode": 0,
+      "expected": "success",
+      "log_sha256": "09c45b672c697a16933779cb1380bf3ca915af31a963aa516bb7ac416cc32d97"
+    },
+    {
+      "argv": [
+        "${MPIEXEC}",
+        "-n",
+        "2",
+        "${EXE}",
+        "-case",
+        "${WORK}/reject-local-overflow/case.yaml",
+        "-partition",
+        "${WORK}/reject-local-overflow/parts"
+      ],
+      "log": "reject-local-overflow/reject.log",
+      "returncode": 1,
+      "expected": "reject",
+      "log_sha256": "5fc20096005366f71a82cf7cd0a0ed259abc724f8f5a1997cab2b47c8cfb987a"
+    }
+  ],
+  "error": null,
+  "production_commit": "af4eeec940d757ec02dc54d3927132ed223e1de0",
+  "test_commit": "1c53edaa17f11764a18767e259fb8526620fe448",
+  "dependency_lock": "environments/petsc-3.23.7-linux-64.lock",
+  "build": "Release",
+  "before_fix": {
+    "source": "69ed5e7",
+    "executable_sha256": "cf47e637b486107133b0049357047cefbcf8201d67d2cc1f622396cd9c458c01",
+    "input": "reject-crossing-boundary-quad/case.yaml",
+    "returncode": 0,
+    "result": "status=success",
+    "log_sha256": "578412ba07f231c0a3e26c9ce4cf07e575d18886146edfc52347c06a9b2f9700"
+  }
+}

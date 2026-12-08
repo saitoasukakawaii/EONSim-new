@@ -1,0 +1,14 @@
+diff --git a/src/physics/scalar3d.cpp b/src/physics/scalar3d.cpp
+index 2c65f9d9fd6fbfc697399d368d01944782b01b07..9e05d7dd8de9a768697243048a4d6910b7f8de7a 100644
+--- a/src/physics/scalar3d.cpp
++++ b/src/physics/scalar3d.cpp
+@@ -160,5 +159,0 @@ void solve_scalar3d(MPI_Comm comm,const MeshPartition& mesh,const Scalar3DConfig
+-    const std::array<double,2> local_totals{{local_volume,local_source}};
+-    std::array<double,2> totals{};
+-    MPI_Allreduce(local_totals.data(),totals.data(),totals.size(),MPI_DOUBLE,MPI_SUM,comm);
+-    for(double value:totals)finite(value,"Non-finite global scalar 3D volume or source integral");
+-    if(!(totals[0]>0))throw std::runtime_error("Scalar 3D total volume must be positive");
+@@ -185 +179,0 @@ void solve_scalar3d(MPI_Comm comm,const MeshPartition& mesh,const Scalar3DConfig
+-    for(double value:moments)finite(value,"Non-finite global scalar 3D mean integral");
+@@ -224 +217,0 @@ void solve_scalar3d(MPI_Comm comm,const MeshPartition& mesh,const Scalar3DConfig
+-    for(double value:metrics)finite(value,"Non-finite global scalar 3D diagnostic");

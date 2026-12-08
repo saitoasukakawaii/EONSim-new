@@ -1,0 +1,53 @@
+diff --git a/tests/verify_case_schema.py b/tests/verify_case_schema.py
+index cb12f635fa62b45432a9a46ab7353cb542eb1e4a..c9f2eed84cd25be03ccecbc5fdf6b4f35561e64d 100644
+--- a/tests/verify_case_schema.py
++++ b/tests/verify_case_schema.py
+@@ -86 +86 @@ class Runner:
+-    def run(self, name, command, error=None, stdout_only=False):
++    def run(self, name, command, error=None):
+@@ -88 +88 @@ class Runner:
+-        result = subprocess.run(list(map(str, command)), stdout=subprocess.PIPE, stderr=subprocess.PIPE,
++        result = subprocess.run(list(map(str, command)), stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+@@ -91,6 +91,2 @@ class Runner:
+-        combined = result.stdout + result.stderr
+-        log.write_text(combined)
+-        if stdout_only:
+-            log.with_suffix('.stdout').write_text(result.stdout)
+-            log.with_suffix('.stderr').write_text(result.stderr)
+-        passed = result.returncode == 0 if error is None else result.returncode != 0 and re.search(error, combined) is not None
++        log.write_text(result.stdout)
++        passed = result.returncode == 0 if error is None else result.returncode != 0 and re.search(error, result.stdout) is not None
+@@ -102 +98 @@ class Runner:
+-        return result.stdout if stdout_only else combined
++        return result.stdout
+@@ -137,2 +132,0 @@ class Runner:
+-        if model == 'scalar3d':
+-            command += ['-hex_ksp_max_it', 0]
+@@ -150,5 +144 @@ class Runner:
+-        require(plan['constraints'] >= 0 and plan['boundary_facets'] > 0, 'Missing prepared constraint/boundary counts')
+-        if plan['operator'] == 'partial_assembly':
+-            require(plan['graph_entries'] == 0, 'Partial assembly unexpectedly reports a retained fine AIJ graph')
+-        else:
+-            require(plan['graph_entries'] > 0, 'Missing retained native graph count')
++        require(plan['constraints'] >= 0 and plan['graph_entries'] > 0 and plan['boundary_facets'] > 0, 'Missing prepared graph/boundary counts')
+@@ -225,3 +214,0 @@ def basic_cases(runner):
+-        if kind == 'nonmatching':
+-            # Exercise the history-open guard, not only final field publication.
+-            data['fsi'].update(output_interval=1, pressure_face_history=True)
+@@ -249,5 +235,0 @@ def run_basic(runner, cases):
+-        if name == 'fsi_matching':
+-            # The legacy solve remains available, but G8's new FSI preflight is
+-            # bounded to the projected reference interface. It must not advance.
+-            runner.reject('inspect-unsupported-fsi-matching', case, 'inspect.*reference_projection|reference_projection.*inspect')
+-            continue
+@@ -257,4 +239 @@ def run_basic(runner, cases):
+-        # Projected FSI stops before NonlinearSystem and full residual/tangent
+-        # evaluation; geometry, constraints, graph and restored state are ready.
+-        expected_stages = 0 if model == 'fsi' else 1
+-        require(plan['stages_evaluated'] == expected_stages, 'Plan misstates setup-only versus evaluated-stage scope')
++        require(plan['stages_evaluated'] == 1, 'Fresh plan did not evaluate its advertised stage')
+@@ -295 +273,0 @@ def run_high_order(runner):
+-            require(plan['stages_evaluated'] == 1, 'Prepared static Hex operator was not reported as an evaluated stage')
+@@ -377 +355 @@ def main():
+-        raw = runner.run('schema-export', [runner.exe, '-schema'], stdout_only=True)
++        raw = runner.run('schema-export', [runner.exe, '-schema'])

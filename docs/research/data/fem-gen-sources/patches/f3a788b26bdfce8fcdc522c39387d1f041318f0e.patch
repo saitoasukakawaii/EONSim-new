@@ -1,0 +1,59 @@
+diff --git a/src/physics/scalar_hex.cpp b/src/physics/scalar_hex.cpp
+index 412ecc7f6fc871098f26e8f2274005656f0f11fe..f3a788b26bdfce8fcdc522c39387d1f041318f0e 100644
+--- a/src/physics/scalar_hex.cpp
++++ b/src/physics/scalar_hex.cpp
+@@ -118,2 +117,0 @@ struct Preconditioner {
+-    bool active=false,diagonal_coarse=false;
+-    GlobalId free_coarse_dofs=0;
+@@ -127 +124,0 @@ PetscErrorCode precondition(PC pc,Vec x,Vec y) {
+-    if(!p->active)PetscFunctionReturn(0);
+@@ -206,12 +203 @@ void prepare_pc(MPI_Comm comm,const MeshPartition& mesh,const ScalarHexSpace& sp
+-    EONSIM_PETSC(VecReciprocal(pc.inverse_diagonal.get()));
+-    GlobalId local_free=mesh.owned_nodes-rows.size(),local_entries=0,entries=0;
+-    for(std::size_t i=0;i<space.owned;++i)local_entries+=d[i]+o[i];
+-    MPI_Allreduce(&local_free,&pc.free_coarse_dofs,1,MPI_INT64_T,MPI_SUM,comm);
+-    MPI_Allreduce(&local_entries,&entries,1,MPI_INT64_T,MPI_SUM,comm);pc.active=entries>0;
+-    // With no free coarse support P is zero, so the additive coarse term is
+-    // exactly zero. One free Q1 row leaves a diagonal constrained operator;
+-    // Jacobi is then its exact inverse. Do not ask AMG to aggregate either
+-    // degenerate graph (the deployed PETSc GAMG crashed on the all-fixed one).
+-    if(!pc.active)return;
+-    pc.diagonal_coarse=pc.free_coarse_dofs<=1;
+-    EONSIM_PETSC(VecDuplicate(diagonal,pc.work.put()));
++    EONSIM_PETSC(VecReciprocal(pc.inverse_diagonal.get()));EONSIM_PETSC(VecDuplicate(diagonal,pc.work.put()));
+@@ -220 +206 @@ void prepare_pc(MPI_Comm comm,const MeshPartition& mesh,const ScalarHexSpace& sp
+-    EONSIM_PETSC(KSPSetType(pc.solver.get(),pc.diagonal_coarse?KSPPREONLY:KSPCG));EONSIM_PETSC(KSPSetOperators(pc.solver.get(),pc.coarse.get(),pc.coarse.get()));
++    EONSIM_PETSC(KSPSetType(pc.solver.get(),KSPCG));EONSIM_PETSC(KSPSetOperators(pc.solver.get(),pc.coarse.get(),pc.coarse.get()));
+@@ -222 +208 @@ void prepare_pc(MPI_Comm comm,const MeshPartition& mesh,const ScalarHexSpace& sp
+-    PC coarse_pc=nullptr;EONSIM_PETSC(KSPGetPC(pc.solver.get(),&coarse_pc));EONSIM_PETSC(PCSetType(coarse_pc,pc.diagonal_coarse?PCJACOBI:PCGAMG));
++    PC coarse_pc=nullptr;EONSIM_PETSC(KSPGetPC(pc.solver.get(),&coarse_pc));EONSIM_PETSC(PCSetType(coarse_pc,PCGAMG));
+@@ -302,6 +287,0 @@ void solve_scalar_hex(MPI_Comm comm,const MeshPartition& mesh,const ScalarHexSpa
+-    // These integrals are already known before algebra or inspect. A reduction
+-    // can overflow even when every rank's integral is finite.
+-    double local_known[3]{local_volume,local_source,local_exact},known[3]{};
+-    MPI_Allreduce(local_known,known,3,MPI_DOUBLE,MPI_SUM,comm);
+-    for(double value:known)finite(value,"Nonfinite global high-order Hex diagnostic integral");
+-    if(!(known[0]>0))throw std::runtime_error("Global high-order Hex volume must be positive");
+@@ -363,2 +343 @@ void solve_scalar_hex(MPI_Comm comm,const MeshPartition& mesh,const ScalarHexSpa
+-    const std::string pc_name=!pc.active?"Qp Jacobi; empty free Q1 space":pc.diagonal_coarse?"Q1 diagonal inverse plus Qp Jacobi":"Q1 coarse GAMG plus Qp Jacobi";
+-    EONSIM_PETSC(PCShellSetName(shell,pc_name.c_str()));EONSIM_PETSC(PCShellSetContext(shell,&pc));
++    EONSIM_PETSC(PCShellSetName(shell,"Q1 coarse GAMG plus Qp Jacobi"));EONSIM_PETSC(PCShellSetContext(shell,&pc));
+@@ -369 +348 @@ void solve_scalar_hex(MPI_Comm comm,const MeshPartition& mesh,const ScalarHexSpa
+-        plan.preconditioner=pc_name;plan.gauge=nullspace?"physical_volume_mean":"none";
++        plan.preconditioner="Q1 coarse GAMG plus Qp Jacobi";plan.gauge=nullspace?"physical_volume_mean":"none";
+@@ -391,4 +370,2 @@ void solve_scalar_hex(MPI_Comm comm,const MeshPartition& mesh,const ScalarHexSpa
+-    double totals[4]{known[0],known[1],0.,known[2]};
+-    MPI_Allreduce(&local_integral,&totals[2],1,MPI_DOUBLE,MPI_SUM,comm);
+-    for(double value:totals)finite(value,"Nonfinite global high-order Hex diagnostic integral");
+-    if(!(totals[0]>0))throw std::runtime_error("Global high-order Hex volume must be positive");
++    double local_totals[4]{local_volume,local_source,local_integral,local_exact},totals[4]{};
++    MPI_Allreduce(local_totals,totals,4,MPI_DOUBLE,MPI_SUM,comm);
+@@ -396 +372,0 @@ void solve_scalar_hex(MPI_Comm comm,const MeshPartition& mesh,const ScalarHexSpa
+-    finite(shift,"Nonfinite high-order Hex mean shift");finite(exact_shift,"Nonfinite high-order Hex exact mean shift");
+@@ -416,2 +391,0 @@ void solve_scalar_hex(MPI_Comm comm,const MeshPartition& mesh,const ScalarHexSpa
+-    for(double value:errors)if(value<0||!std::isfinite(value))throw std::runtime_error("Nonfinite global high-order Hex error integral");
+-    finite(global_maximum,"Nonfinite global high-order Hex nodal error");
+@@ -450,2 +424 @@ void solve_scalar_hex(MPI_Comm comm,const MeshPartition& mesh,const ScalarHexSpa
+-        <<" nullspace="<<nullspace<<" pc="<<(!pc.active?"jacobi_empty_q1":pc.diagonal_coarse?"q1_diagonal_plus_jacobi":"q1_gamg_plus_jacobi")
+-        <<" coarse_pin="<<nullspace<<" coarse_active="<<pc.active<<" free_coarse_dofs="<<pc.free_coarse_dofs
++        <<" nullspace="<<nullspace<<" pc=q1_gamg_plus_jacobi coarse_pin="<<nullspace

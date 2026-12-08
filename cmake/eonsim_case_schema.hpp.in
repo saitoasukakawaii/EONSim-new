@@ -1,0 +1,4 @@
+#pragma once
+namespace eonsim {
+inline constexpr char case_schema[] = R"EONSIM_SCHEMA(@EONSIM_CASE_SCHEMA@)EONSIM_SCHEMA";
+} // namespace eonsim

@@ -5,6 +5,8 @@
 #include "eonsim/discretization.hpp"
 #include "eonsim/hyperelastic.hpp"
 #include "eonsim/scalar_material.hpp"
+#include "eonsim/stokes2d_config.hpp"
+#include "eonsim/scalar3d_config.hpp"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -125,6 +127,15 @@ struct FsiDomains {
     std::map<int,WallSupport> wall_supports; ///< Solid exterior physical tags.
     std::vector<RcrOutlet> rcr_outlets; ///< Sorted by boundary tag for stable layout and restart.
     bool mesh_interface_overrides_constraints=false; ///< Preserve interface motion where a mesh Dirichlet face meets it.
+    bool reference_projection=false; ///< Fixed reference Tri3 interpolation for geometrically compatible nonmatching traces.
+};
+/// Two compatible Tet4 traces. The top-level mesh is the slave; master_mesh supplies the donor mesh.
+struct FixedInterfaceConfig {
+    FsiDomains domains;
+    bool elastic=false;
+    std::map<int,double> diffusivity;
+    std::map<int,SolidMaterial> materials;
+    std::map<int,Space3::Vector<double>> volume_load,dirichlet,natural;
 };
 using FsiPressureTime=PressureTime;
 struct FsiFlowRate {
@@ -238,18 +249,28 @@ struct Scalar2DConfig {
         for(const auto& region:reaction_regions)if(region.second.time_series())return true;
         return false;
     }
+    bool has_time_robin() const {
+        for(const auto& boundary:boundaries)
+            if(boundary.type==ScalarBoundary::Type::robin&&boundary.robin_coefficient.time_series())return true;
+        return false;
+    }
 };
 
 struct Config {
+    bool inspect=false; ///< Runtime preflight: validate the actual native plan without advancing or publishing.
     // Independent policy declarations. Only the current policies are supported;
     // neither option requests or implies a storage permutation.
     std::string semantic_order="entity_first",storage_order="owner_node";
     bool scalar2d_problem=false;
     Scalar2DConfig scalar2d;
+    bool stokes2d_problem=false,scalar3d_problem=false;
+    Stokes2DConfig stokes2d;
+    Scalar3DConfig scalar3d;
     TimeIntegration time_integration;
     TimeControl time_control;
     std::filesystem::path checkpoint, restart;
     int stop_after=0;
+    std::optional<FixedInterfaceConfig> fixed_interface;
     bool fsi_problem=false;
     FsiConfig fsi;
     bool motion_problem=false;

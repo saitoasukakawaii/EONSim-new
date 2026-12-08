@@ -1,0 +1,282 @@
+{
+  "schema": 1,
+  "scope": "GEN19 fixed reference interface and GEN20 compatible-subdivision moving monolithic FSI",
+  "status": "passed_with_preserved_initial_failures_and_focused_rechecks",
+  "source": {
+    "initial_uploaded": "e6a4464d3d0f1513d181622aa6a8485701085869",
+    "numerical_validated_commit": "5e0de28b882dce0a91ebeb41e9cd116d1af00760",
+    "numerical_validated_tree": "9d07c22966b72ef99e38387594336e4f18598269",
+    "atomic_output_commit": "b79bd00e275c31cd0d7e96fa259aaf21a3332374",
+    "atomic_output_tree": "5054b4e0303982429434eb13ac68dd928e17274a",
+    "input_guards_commit": "7588d6fbc9d39a29efef31b45011f5c8bcc0c1b9",
+    "inspect_adapter_commit": "84a00b93408910c74f7e1e96ff9b0ebb08ca4112",
+    "test_commits": [
+      "c179beb58b2e72a7b81b35ab4aa4225922f0ba00",
+      "cf2f128f01ecbf29560cc8639bd8e02c0411be67"
+    ],
+    "numerical_binary_retention": "The numerical executable was later rebuilt for output-only changes; its original binary digest was not captured. The numerical source commit and all local command records are retained."
+  },
+  "frozen_output_binary": {
+    "sha256": "6f2d62838ee4502fff2a834ceec659f752df2f7159de3aa1ae4d0e7fd370d233",
+    "bytes": 4044304,
+    "source_commit": "b79bd00e275c31cd0d7e96fa259aaf21a3332374"
+  },
+  "reference_geometry": {
+    "fluid_cells": 386,
+    "solid_cells": 48,
+    "global_nodes": 153,
+    "slave_rows": 26,
+    "three_nonzero_donor_rows": 1,
+    "method": "Fixed reference P1 nodal interpolation; every slave Tri3 lies within one master Tri3; H transpose transfers integrated nodal duals."
+  },
+  "fixed": {
+    "passed_prefix_commands": 7,
+    "failed_prefix_command": 8,
+    "ranks": {
+      "1": {
+        "layered_scalar": {
+          "max_error": 2.1893598045608087e-13,
+          "jump": 0.0,
+          "equilibrium": 5.9396931817445875e-15,
+          "work_error": 0.0,
+          "energy": 7.181250000000014,
+          "residual": 1.7420385234259551e-12,
+          "remote_requests": 0.0,
+          "remote_donors": 0.0
+        },
+        "loaded_scalar": {
+          "l2": 0.01268590085120922,
+          "h1": 0.14845987647909617,
+          "jump": 0.0,
+          "equilibrium": 4.821924109998932e-14,
+          "work_error": 6.661338147750939e-16,
+          "volume": 1.2499999999999971
+        },
+        "affine_elastic": {
+          "max_error": 1.6336324654142587e-14,
+          "jump": 0.0,
+          "equilibrium": 5.885847365050267e-13,
+          "work_error": 0.0,
+          "energy": 0.03239583333333324,
+          "residual": 5.168859728260654e-12,
+          "remote_requests": 0.0,
+          "remote_donors": 0.0
+        }
+      },
+      "2": {
+        "layered_scalar": {
+          "max_error": 2.1893598045608087e-13,
+          "jump": 0.0,
+          "equilibrium": 9.006684287271582e-15,
+          "work_error": 0.0,
+          "energy": 7.181250000000015,
+          "residual": 1.7423353012674943e-12,
+          "remote_requests": 15.0,
+          "remote_donors": 15.0
+        },
+        "loaded_scalar": {
+          "l2": 0.012685900851209258,
+          "h1": 0.14845987647909578,
+          "jump": 0.0,
+          "equilibrium": 4.808740211581508e-14,
+          "work_error": 1.1102230246251565e-16,
+          "volume": 1.2500000000000013
+        },
+        "affine_elastic": {
+          "max_error": 1.6336975175446078e-14,
+          "jump": 0.0,
+          "equilibrium": 5.883826412200754e-13,
+          "work_error": 0.0,
+          "energy": 0.032395833333333304,
+          "residual": 5.16848159705989e-12,
+          "remote_requests": 15.0,
+          "remote_donors": 15.0
+        }
+      },
+      "4": {
+        "layered_scalar": {
+          "max_error": 2.184918912462308e-13,
+          "jump": 0.0,
+          "equilibrium": 4.371503159461554e-15,
+          "work_error": 0.0,
+          "energy": 7.181250000000005,
+          "residual": 1.7423360612663552e-12,
+          "remote_requests": 40.0,
+          "remote_donors": 35.0
+        },
+        "loaded_scalar": {
+          "l2": 0.012685900851208727,
+          "h1": 0.14845987647909578,
+          "jump": 0.0,
+          "equilibrium": 4.8216639014775353e-14,
+          "work_error": 4.996003610813204e-16,
+          "volume": 1.2499999999999996
+        },
+        "affine_elastic": {
+          "max_error": 1.6337192015880575e-14,
+          "jump": 0.0,
+          "equilibrium": 5.888414755794713e-13,
+          "work_error": 0.0,
+          "energy": 0.032395833333333304,
+          "residual": 5.168809263222931e-12,
+          "remote_requests": 40.0,
+          "remote_donors": 35.0
+        }
+      }
+    },
+    "focused_tail_commands": 3,
+    "refinement": {
+      "l2_ratio": 3.882474642927593,
+      "h1_ratio": 1.9680809003196773,
+      "refined": {
+        "name": "loaded_scalar",
+        "l2": "0.0032674780952705491",
+        "h1": "0.075433828180021104",
+        "jump": "0",
+        "equilibrium": "6.161943785082391e-14",
+        "work_error": "2.2204460492503131e-15",
+        "volume": "1.2499999999999969"
+      }
+    },
+    "collective_rejection": [
+      "missing donor",
+      "inconsistent prescribed data"
+    ],
+    "geometric_rejection": [
+      "crossing refinement",
+      "open gap"
+    ],
+    "inspect_api": "prepared graph and fields validated without solve in focused refined executable"
+  },
+  "moving": {
+    "status": "passed",
+    "reports": {
+      "1": {
+        "trace_jump": 2.220446049250313e-16,
+        "body_balance": 4.502261194069823e-13,
+        "power_balance": 3.4937330806172895e-15,
+        "position": 0.001707536173475838,
+        "velocity": 0.029289854144695624
+      },
+      "2": {
+        "trace_jump": 2.220446049250313e-16,
+        "body_balance": 4.502162531672127e-13,
+        "power_balance": 3.493841500834538e-15,
+        "position": 0.0017075361734758378,
+        "velocity": 0.029289854144695628
+      },
+      "restored": {
+        "trace_jump": 2.220446049250313e-16,
+        "body_balance": 4.163336342344337e-16,
+        "power_balance": 6.938893903907228e-18,
+        "position": 0.0017075361734758378,
+        "velocity": 0.029289854144695624
+      },
+      "matrix_free": {
+        "trace_jump": 2.220446049250313e-16,
+        "body_balance": 4.5027870321234786e-13,
+        "power_balance": 3.4941667614862837e-15,
+        "position": 0.0017075361734758378,
+        "velocity": 0.029289854144695628
+      },
+      "time_level_1": {
+        "trace_jump": 2.220446049250313e-16,
+        "body_balance": 1.556788552237176e-13,
+        "power_balance": 8.268125767374457e-16,
+        "position": 0.0016249834923434132,
+        "velocity": 0.03437741520078832
+      },
+      "time_level_2": {
+        "trace_jump": 1.1102230246251565e-16,
+        "body_balance": 8.5316985681122e-13,
+        "power_balance": 6.351798427506328e-15,
+        "position": 0.0015449058176040928,
+        "velocity": 0.03708043030714862
+      }
+    },
+    "mpi_max_abs": 2.220446049250313e-16,
+    "restart_max_abs": 2.220446049250313e-16,
+    "matrix_free_max_abs": 2.220446049250313e-16,
+    "action": {
+      "assembled_relative": 2.606605697885096e-16,
+      "central_relative": 1.7337854454046108e-11
+    },
+    "time_refinement": {
+      "coarse_difference": 0.001967768871468593,
+      "fine_difference": 0.0010446274852342501,
+      "ratio": 1.8837039033367335,
+      "order": 0.9135722076472789
+    }
+  },
+  "moving_commands": 14,
+  "atomic_output": {
+    "status": "passed",
+    "ranks": 2,
+    "formats": [
+      "ascii",
+      "appended_binary"
+    ],
+    "cells": [
+      386,
+      48
+    ],
+    "physical_format_difference": 0.0,
+    "actual_rank_local_io_failures": 2,
+    "old_artifacts_preserved": true,
+    "recovered_generations": true
+  },
+  "atomic_output_commands": 3,
+  "output_restart": {
+    "physical_max_difference": 0.0,
+    "pvd_entries": 2,
+    "checkpoint_unchanged": true
+  },
+  "output_restart_commands": 2,
+  "previous_checkpoint_on_new_output": {
+    "status": "passed",
+    "physical_max_difference": 2.220446049250313e-16,
+    "pvd_entries": 4,
+    "checkpoint_unchanged": true,
+    "format": "appended_binary",
+    "ranks": 2
+  },
+  "input_guard_probe": {
+    "ranks": 2,
+    "communicator_mismatch": "rejected_collectively",
+    "general3d_projection": "rejected_collectively",
+    "source_commit": "7588d6fbc9d39a29efef31b45011f5c8bcc0c1b9"
+  },
+  "initial_failures": [
+    {
+      "attempt": "fixed-run1",
+      "kind": "production",
+      "cause": "static solid kernel requires positive density even at dt=0; caller supplied zero",
+      "fix": "5e0de28 changes unused static density to 1; static mass remains absent"
+    },
+    {
+      "attempt": "fixed-run2",
+      "kind": "harness",
+      "cause": "refined partition legitimately had no remote interface donors; coarse MPI2/4 already explicitly exercised remote donors",
+      "fix": "require remote donors only for the coarse parallel probes; reran the refined and invalid-geometry tail"
+    },
+    {
+      "attempt": "moving-run1",
+      "kind": "harness",
+      "cause": "empty optional physical-name HDF5 datasets have no DataFromFile XML element",
+      "fix": "handle validated zero-extent arrays; no numerical solve had run before this failure"
+    },
+    {
+      "attempt": "output-restore-run1",
+      "kind": "harness",
+      "cause": "PVD expectation without enabling output_interval",
+      "fix": "enable output_interval=1 in a new scoped input; restored physical fields already matched"
+    }
+  ],
+  "limits": [
+    "Reference-fixed compatible Tri3 subdivision only; no general sliding/contact/remeshing or L2 mortar claim",
+    "Moving projected FSI is elastic backward Euler; RCR ports and PCD auxiliary operators explicitly reject",
+    "No multi-node or large-scale claim; local MPI ranks at most 4",
+    "Inspect adapter syntax passed; final shared ProblemPlan integration is delegated to the G8 native-inspect gate"
+  ],
+  "evidence_policy": "This public artifact contains compact numeric results, source identities and explicit validation limits. Complete stdout, host/runtime diagnostics, environment details and original artifacts remain local."
+}

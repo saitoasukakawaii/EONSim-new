@@ -1,0 +1,24 @@
+# Generate straight triangles first:
+# python3 ../scalar2d/generate.py run --n 4 --topology tri --version 2.2
+# Copy this YAML into run; prepare partitions as for the scalar P2 examples.
+# u=(1+x^2+2xy, 2-2xy-y^2), p=x+2y-1.5 and f=(-1,4).
+# All velocity traces are nonzero Dirichlet. Pressure has physical zero mean.
+mesh: mesh.msh
+output: stokes_patch.vtu
+stokes2d:
+  viscosity: 1
+  velocity_basis: hierarchical
+  source: [-1, 4]
+  boundaries:
+    - region: left
+      type: velocity
+      value: &velocity
+        - {polynomial: [1, 0, 0, 1, 2, 0]}
+        - {polynomial: [2, 0, 0, 0, -2, -1]}
+    - {region: right, type: velocity, value: *velocity}
+    - {region: bottom, type: velocity, value: *velocity}
+    - {region: top, type: velocity, value: *velocity}
+solver:
+  relative_tolerance: 2.0e-12
+  absolute_tolerance: 1.0e-12
+  maximum_iterations: 1000

@@ -1,0 +1,4477 @@
+{
+  "status": "passed",
+  "production_commit": "69ed5e7060022765bcbda01880ae9b0d7b3c6d36",
+  "production_tree": "466ab11e23f5e259255e0bb33ed12f4c3604ef8f",
+  "test_commit": "c1869f4e677a9ddeedb39cd8a72497e95384ee6e",
+  "binary_sha256": "cf47e637b486107133b0049357047cefbcf8201d67d2cc1f622396cd9c458c01",
+  "schema_sha256": "4ba6f561555408cc24c7ceb634025346f731cb91d3d8bb86c1d8cab439f8f477",
+  "runtime": {
+    "build": "Release",
+    "petsc": "3.23.7",
+    "dependency_lock": "environments/petsc-3.23.7-linux-64.lock",
+    "lock_sha256": "4b83ceb31a805aab979b5f14fd6cb22ccf777659767f27b44c08ed73ac186892",
+    "python": "3.13.5",
+    "jsonschema": "4.19.2",
+    "mpi_ranks": [
+      1,
+      2
+    ]
+  },
+  "gate": [
+    "python3",
+    "tests/verify_case_schema.py",
+    "--exe",
+    "${EXE}",
+    "--mpiexec",
+    "${MPIEXEC}",
+    "--work",
+    "${WORK}",
+    "--qualify-jsonschema"
+  ],
+  "checks": {
+    "commands": 71,
+    "expected_command_rejections": 25,
+    "native_records": 58,
+    "draft_2020_12_classifications": 41,
+    "draft_2020_12_rejections": 14
+  },
+  "scope": "Version 1 schema export and native preflight. Model solve accuracy is covered by the individual numerical gates. All process arguments below preserve the executed order. EXE, MPIEXEC, and WORK denote the binary, MPI launcher, and fresh run directory.",
+  "development": [
+    {
+      "production": "1a7645f",
+      "case": "inspect-unsupported-fsi-matching",
+      "observed": "Time integration ran during preflight.",
+      "fix": "0a13a18"
+    },
+    {
+      "production": "0a13a18",
+      "case": "inspect-completed-restart",
+      "observed": "Final-time checkpoint inspection failed before reporting the prepared state.",
+      "fix": "2d1deb9"
+    }
+  ],
+  "independent_expected": {
+    "Poisson": "27 Tet4/P1 nodes from 48 tetrahedra",
+    "Taylor-Hood": "50 velocity + 9 pressure DoFs",
+    "Hex/Prism": "8 Hex8 and 16 Prism6, 45 vertices",
+    "fixed_interface": "153 vertices; 25 clamped + 26 projected slave nodes removed. 102 scalar or 306 elastic unknowns retained on 434 tetrahedra.",
+    "Hex Qp": "(4p+1)(2p+1)^2 DoFs, 225 at p=2 and 637 at p=3, same on MPI1/2.",
+    "time": "next stage at 0.03; after first checkpoint at 0.05; final time 0.24 has zero pending stages."
+  },
+  "records": [
+    {
+      "name": "schema-export",
+      "passed": true
+    },
+    {
+      "name": "poisson",
+      "passed": true,
+      "plan": {
+        "schema_version": 1,
+        "mode": "inspect",
+        "model": "poisson",
+        "native_entry": "solve_poisson",
+        "ranks": 1,
+        "mesh": {
+          "dimension": 3,
+          "nodes": 27,
+          "cells": 48,
+          "fingerprint": "4234318002213515766",
+          "cell_types": {
+            "Tet4": 48
+          }
+        },
+        "fields": [
+          {
+            "name": "scalar",
+            "basis": "Tet4/P1",
+            "components": 1,
+            "dofs": 27
+          }
+        ],
+        "constraints": 26,
+        "graph_entries": 223,
+        "boundary_facets": 48,
+        "interface": "matching",
+        "physical_names": [
+          {
+            "dimension": 2,
+            "tag": 1,
+            "name": "x_min"
+          },
+          {
+            "dimension": 2,
+            "tag": 2,
+            "name": "x_max"
+          },
+          {
+            "dimension": 2,
+            "tag": 3,
+            "name": "y_min"
+          },
+          {
+            "dimension": 2,
+            "tag": 4,
+            "name": "y_max"
+          },
+          {
+            "dimension": 2,
+            "tag": 5,
+            "name": "z_min"
+          },
+          {
+            "dimension": 2,
+            "tag": 6,
+            "name": "z_max"
+          },
+          {
+            "dimension": 3,
+            "tag": 10,
+            "name": "domain"
+          }
+        ],
+        "operator": "assembled",
+        "preconditioner": "Jacobi default; native PETSc options apply at solve",
+        "gauge": "none",
+        "time_scheme": "steady",
+        "evaluation_time": 0,
+        "events": [],
+        "solver_tolerances": {
+          "relative": 1e-10,
+          "absolute": 1e-12
+        },
+        "output": "publications/poisson/solution.vtu",
+        "restart_supported": false,
+        "restart_signature": "",
+        "stages_evaluated": 1,
+        "validation_scope": "native setup and reported stages; no solve or time advance; future stage data are checked when evaluated"
+      }
+    },
+    {
+      "name": "poisson-mpi2",
+      "passed": true,
+      "plan": {
+        "schema_version": 1,
+        "mode": "inspect",
+        "model": "poisson",
+        "native_entry": "solve_poisson",
+        "ranks": 2,
+        "mesh": {
+          "dimension": 3,
+          "nodes": 27,
+          "cells": 48,
+          "fingerprint": "2089127625364880829",
+          "cell_types": {
+            "Tet4": 48
+          }
+        },
+        "fields": [
+          {
+            "name": "scalar",
+            "basis": "Tet4/P1",
+            "components": 1,
+            "dofs": 27
+          }
+        ],
+        "constraints": 26,
+        "graph_entries": 223,
+        "boundary_facets": 48,
+        "interface": "matching",
+        "physical_names": [
+          {
+            "dimension": 2,
+            "tag": 1,
+            "name": "x_min"
+          },
+          {
+            "dimension": 2,
+            "tag": 2,
+            "name": "x_max"
+          },
+          {
+            "dimension": 2,
+            "tag": 3,
+            "name": "y_min"
+          },
+          {
+            "dimension": 2,
+            "tag": 4,
+            "name": "y_max"
+          },
+          {
+            "dimension": 2,
+            "tag": 5,
+            "name": "z_min"
+          },
+          {
+            "dimension": 2,
+            "tag": 6,
+            "name": "z_max"
+          },
+          {
+            "dimension": 3,
+            "tag": 10,
+            "name": "domain"
+          }
+        ],
+        "operator": "assembled",
+        "preconditioner": "Jacobi default; native PETSc options apply at solve",
+        "gauge": "none",
+        "time_scheme": "steady",
+        "evaluation_time": 0,
+        "events": [],
+        "solver_tolerances": {
+          "relative": 1e-10,
+          "absolute": 1e-12
+        },
+        "output": "publications/poisson-mpi2/solution.vtu",
+        "restart_supported": false,
+        "restart_signature": "",
+        "stages_evaluated": 1,
+        "validation_scope": "native setup and reported stages; no solve or time advance; future stage data are checked when evaluated"
+      }
+    },
+    {
+      "name": "scalar2d_p1",
+      "passed": true,
+      "plan": {
+        "schema_version": 1,
+        "mode": "inspect",
+        "model": "scalar2d",
+        "native_entry": "solve_scalar2d",
+        "ranks": 1,
+        "mesh": {
+          "dimension": 2,
+          "nodes": 9,
+          "cells": 8,
+          "fingerprint": "2736987513778670022",
+          "cell_types": {
+            "Tri3": 8
+          }
+        },
+        "fields": [
+          {
+            "name": "scalar",
+            "basis": "Tri3/P1 and Quad4/Q1",
+            "components": 1,
+            "dofs": 9
+          }
+        ],
+        "constraints": 5,
+        "graph_entries": 41,
+        "boundary_facets": 8,
+        "interface": "matching",
+        "physical_names": [
+          {
+            "dimension": 1,
+            "tag": 1,
+            "name": "left"
+          },
+          {
+            "dimension": 1,
+            "tag": 2,
+            "name": "right"
+          },
+          {
+            "dimension": 1,
+            "tag": 3,
+            "name": "bottom"
+          },
+          {
+            "dimension": 1,
+            "tag": 4,
+            "name": "top"
+          },
+          {
+            "dimension": 2,
+            "tag": 10,
+            "name": "domain"
+          },
+          {
+            "dimension": 3,
+            "tag": 99,
+            "name": "unused_volume"
+          }
+        ],
+        "operator": "assembled",
+        "preconditioner": "Jacobi default; native PETSc options apply at solve",
+        "gauge": "none",
+        "time_scheme": "steady",
+        "evaluation_time": 0,
+        "events": [],
+        "solver_tolerances": {
+          "relative": 1e-11,
+          "absolute": 1e-12
+        },
+        "output": "publications/scalar2d_p1/solution.vtu",
+        "restart_supported": false,
+        "restart_signature": "8371884395367264632",
+        "stages_evaluated": 1,
+        "validation_scope": "native setup and reported stages; no solve or time advance; future stage data are checked when evaluated"
+      }
+    },
+    {
+      "name": "scalar2d_q1",
+      "passed": true,
+      "plan": {
+        "schema_version": 1,
+        "mode": "inspect",
+        "model": "scalar2d",
+        "native_entry": "solve_scalar2d",
+        "ranks": 1,
+        "mesh": {
+          "dimension": 2,
+          "nodes": 9,
+          "cells": 4,
+          "fingerprint": "9723258024531022253",
+          "cell_types": {
+            "Quad4": 4
+          }
+        },
+        "fields": [
+          {
+            "name": "scalar",
+            "basis": "Tri3/P1 and Quad4/Q1",
+            "components": 1,
+            "dofs": 9
+          }
+        ],
+        "constraints": 5,
+        "graph_entries": 49,
+        "boundary_facets": 8,
+        "interface": "matching",
+        "physical_names": [
+          {
+            "dimension": 1,
+            "tag": 1,
+            "name": "left"
+          },
+          {
+            "dimension": 1,
+            "tag": 2,
+            "name": "right"
+          },
+          {
+            "dimension": 1,
+            "tag": 3,
+            "name": "bottom"
+          },
+          {
+            "dimension": 1,
+            "tag": 4,
+            "name": "top"
+          },
+          {
+            "dimension": 2,
+            "tag": 10,
+            "name": "domain"
+          },
+          {
+            "dimension": 3,
+            "tag": 99,
+            "name": "unused_volume"
+          }
+        ],
+        "operator": "assembled",
+        "preconditioner": "Jacobi default; native PETSc options apply at solve",
+        "gauge": "none",
+        "time_scheme": "steady",
+        "evaluation_time": 0,
+        "events": [],
+        "solver_tolerances": {
+          "relative": 1e-11,
+          "absolute": 1e-12
+        },
+        "output": "publications/scalar2d_q1/solution.vtu",
+        "restart_supported": false,
+        "restart_signature": "16986299296885522311",
+        "stages_evaluated": 1,
+        "validation_scope": "native setup and reported stages; no solve or time advance; future stage data are checked when evaluated"
+      }
+    },
+    {
+      "name": "scalar2d_p2",
+      "passed": true,
+      "plan": {
+        "schema_version": 1,
+        "mode": "inspect",
+        "model": "scalar2d",
+        "native_entry": "solve_scalar_p2",
+        "ranks": 1,
+        "mesh": {
+          "dimension": 2,
+          "nodes": 9,
+          "cells": 8,
+          "fingerprint": "2736987513778670022",
+          "cell_types": {
+            "Tri3": 8
+          }
+        },
+        "fields": [
+          {
+            "name": "scalar",
+            "basis": "Tri3/P2 nodal",
+            "components": 1,
+            "dofs": 25
+          }
+        ],
+        "constraints": 9,
+        "graph_entries": 217,
+        "boundary_facets": 8,
+        "interface": "matching",
+        "physical_names": [
+          {
+            "dimension": 1,
+            "tag": 1,
+            "name": "left"
+          },
+          {
+            "dimension": 1,
+            "tag": 2,
+            "name": "right"
+          },
+          {
+            "dimension": 1,
+            "tag": 3,
+            "name": "bottom"
+          },
+          {
+            "dimension": 1,
+            "tag": 4,
+            "name": "top"
+          },
+          {
+            "dimension": 2,
+            "tag": 10,
+            "name": "domain"
+          },
+          {
+            "dimension": 3,
+            "tag": 99,
+            "name": "unused_volume"
+          }
+        ],
+        "operator": "assembled",
+        "preconditioner": "Jacobi default; native PETSc options apply at solve",
+        "gauge": "none",
+        "time_scheme": "steady",
+        "evaluation_time": 0,
+        "events": [],
+        "solver_tolerances": {
+          "relative": 1e-11,
+          "absolute": 1e-12
+        },
+        "output": "publications/scalar2d_p2/solution.vtu",
+        "restart_supported": false,
+        "restart_signature": "3660696602300160498",
+        "stages_evaluated": 1,
+        "validation_scope": "native setup and reported stages; no solve or time advance; future stage data are checked when evaluated"
+      }
+    },
+    {
+      "name": "scalar2d_p2-mpi2",
+      "passed": true,
+      "plan": {
+        "schema_version": 1,
+        "mode": "inspect",
+        "model": "scalar2d",
+        "native_entry": "solve_scalar_p2",
+        "ranks": 2,
+        "mesh": {
+          "dimension": 2,
+          "nodes": 9,
+          "cells": 8,
+          "fingerprint": "1540206905546489293",
+          "cell_types": {
+            "Tri3": 8
+          }
+        },
+        "fields": [
+          {
+            "name": "scalar",
+            "basis": "Tri3/P2 nodal",
+            "components": 1,
+            "dofs": 25
+          }
+        ],
+        "constraints": 9,
+        "graph_entries": 217,
+        "boundary_facets": 8,
+        "interface": "matching",
+        "physical_names": [
+          {
+            "dimension": 1,
+            "tag": 1,
+            "name": "left"
+          },
+          {
+            "dimension": 1,
+            "tag": 2,
+            "name": "right"
+          },
+          {
+            "dimension": 1,
+            "tag": 3,
+            "name": "bottom"
+          },
+          {
+            "dimension": 1,
+            "tag": 4,
+            "name": "top"
+          },
+          {
+            "dimension": 2,
+            "tag": 10,
+            "name": "domain"
+          },
+          {
+            "dimension": 3,
+            "tag": 99,
+            "name": "unused_volume"
+          }
+        ],
+        "operator": "assembled",
+        "preconditioner": "Jacobi default; native PETSc options apply at solve",
+        "gauge": "none",
+        "time_scheme": "steady",
+        "evaluation_time": 0,
+        "events": [],
+        "solver_tolerances": {
+          "relative": 1e-11,
+          "absolute": 1e-12
+        },
+        "output": "publications/scalar2d_p2-mpi2/solution.vtu",
+        "restart_supported": false,
+        "restart_signature": "1977704860904743203",
+        "stages_evaluated": 1,
+        "validation_scope": "native setup and reported stages; no solve or time advance; future stage data are checked when evaluated"
+      }
+    },
+    {
+      "name": "scalar2d_tables",
+      "passed": true,
+      "plan": {
+        "schema_version": 1,
+        "mode": "inspect",
+        "model": "scalar2d",
+        "native_entry": "solve_scalar2d",
+        "ranks": 1,
+        "mesh": {
+          "dimension": 2,
+          "nodes": 9,
+          "cells": 6,
+          "fingerprint": "14242808889156795136",
+          "cell_types": {
+            "Tri3": 4,
+            "Quad4": 2
+          }
+        },
+        "fields": [
+          {
+            "name": "scalar",
+            "basis": "Tri3/P1 and Quad4/Q1",
+            "components": 1,
+            "dofs": 9
+          }
+        ],
+        "constraints": 0,
+        "graph_entries": 45,
+        "boundary_facets": 8,
+        "interface": "matching",
+        "physical_names": [
+          {
+            "dimension": 1,
+            "tag": 1,
+            "name": "left"
+          },
+          {
+            "dimension": 1,
+            "tag": 2,
+            "name": "right"
+          },
+          {
+            "dimension": 1,
+            "tag": 3,
+            "name": "bottom"
+          },
+          {
+            "dimension": 1,
+            "tag": 4,
+            "name": "top"
+          },
+          {
+            "dimension": 2,
+            "tag": 10,
+            "name": "domain"
+          },
+          {
+            "dimension": 3,
+            "tag": 99,
+            "name": "unused_volume"
+          }
+        ],
+        "operator": "assembled",
+        "preconditioner": "Jacobi default; native PETSc options apply at solve",
+        "gauge": "none",
+        "time_scheme": "bdf2",
+        "evaluation_time": 0.03,
+        "events": [
+          0.03,
+          0.05,
+          0.12
+        ],
+        "solver_tolerances": {
+          "relative": 2e-11,
+          "absolute": 1e-12
+        },
+        "output": "publications/scalar2d_tables/solution.vtu",
+        "restart_supported": true,
+        "restart_signature": "7539765907057612017",
+        "stages_evaluated": 1,
+        "validation_scope": "native setup and reported stages; no solve or time advance; future stage data are checked when evaluated"
+      }
+    },
+    {
+      "name": "scalar2d_tables-mpi2",
+      "passed": true,
+      "plan": {
+        "schema_version": 1,
+        "mode": "inspect",
+        "model": "scalar2d",
+        "native_entry": "solve_scalar2d",
+        "ranks": 2,
+        "mesh": {
+          "dimension": 2,
+          "nodes": 9,
+          "cells": 6,
+          "fingerprint": "381724584733120075",
+          "cell_types": {
+            "Tri3": 4,
+            "Quad4": 2
+          }
+        },
+        "fields": [
+          {
+            "name": "scalar",
+            "basis": "Tri3/P1 and Quad4/Q1",
+            "components": 1,
+            "dofs": 9
+          }
+        ],
+        "constraints": 0,
+        "graph_entries": 45,
+        "boundary_facets": 8,
+        "interface": "matching",
+        "physical_names": [
+          {
+            "dimension": 1,
+            "tag": 1,
+            "name": "left"
+          },
+          {
+            "dimension": 1,
+            "tag": 2,
+            "name": "right"
+          },
+          {
+            "dimension": 1,
+            "tag": 3,
+            "name": "bottom"
+          },
+          {
+            "dimension": 1,
+            "tag": 4,
+            "name": "top"
+          },
+          {
+            "dimension": 2,
+            "tag": 10,
+            "name": "domain"
+          },
+          {
+            "dimension": 3,
+            "tag": 99,
+            "name": "unused_volume"
+          }
+        ],
+        "operator": "assembled",
+        "preconditioner": "Jacobi default; native PETSc options apply at solve",
+        "gauge": "none",
+        "time_scheme": "bdf2",
+        "evaluation_time": 0.03,
+        "events": [
+          0.03,
+          0.05,
+          0.12
+        ],
+        "solver_tolerances": {
+          "relative": 2e-11,
+          "absolute": 1e-12
+        },
+        "output": "publications/scalar2d_tables-mpi2/solution.vtu",
+        "restart_supported": true,
+        "restart_signature": "7573351482295123489",
+        "stages_evaluated": 1,
+        "validation_scope": "native setup and reported stages; no solve or time advance; future stage data are checked when evaluated"
+      }
+    },
+    {
+      "name": "stokes_nodal",
+      "passed": true,
+      "plan": {
+        "schema_version": 1,
+        "mode": "inspect",
+        "model": "stokes2d",
+        "native_entry": "solve_stokes2d",
+        "ranks": 1,
+        "mesh": {
+          "dimension": 2,
+          "nodes": 9,
+          "cells": 8,
+          "fingerprint": "2736987513778670022",
+          "cell_types": {
+            "Tri3": 8
+          }
+        },
+        "fields": [
+          {
+            "name": "velocity",
+            "basis": "Tri3/P2 nodal",
+            "components": 2,
+            "dofs": 50
+          },
+          {
+            "name": "pressure",
+            "basis": "Tri3/P1",
+            "components": 1,
+            "dofs": 9
+          }
+        ],
+        "constraints": 32,
+        "graph_entries": 1265,
+        "boundary_facets": 8,
+        "interface": "matching",
+        "physical_names": [
+          {
+            "dimension": 1,
+            "tag": 1,
+            "name": "left"
+          },
+          {
+            "dimension": 1,
+            "tag": 2,
+            "name": "right"
+          },
+          {
+            "dimension": 1,
+            "tag": 3,
+            "name": "bottom"
+          },
+          {
+            "dimension": 1,
+            "tag": 4,
+            "name": "top"
+          },
+          {
+            "dimension": 2,
+            "tag": 10,
+            "name": "domain"
+          },
+          {
+            "dimension": 3,
+            "tag": 99,
+            "name": "unused_volume"
+          }
+        ],
+        "operator": "assembled",
+        "preconditioner": "fieldsplit",
+        "gauge": "physical pressure integral zero",
+        "time_scheme": "steady",
+        "evaluation_time": 0,
+        "events": [],
+        "solver_tolerances": {
+          "relative": 2e-11,
+          "absolute": 1e-12
+        },
+        "output": "publications/stokes_nodal/solution.vtu",
+        "restart_supported": false,
+        "restart_signature": "",
+        "stages_evaluated": 1,
+        "validation_scope": "native setup and reported stages; no solve or time advance; future stage data are checked when evaluated"
+      }
+    },
+    {
+      "name": "stokes_hierarchical",
+      "passed": true,
+      "plan": {
+        "schema_version": 1,
+        "mode": "inspect",
+        "model": "stokes2d",
+        "native_entry": "solve_stokes2d",
+        "ranks": 1,
+        "mesh": {
+          "dimension": 2,
+          "nodes": 9,
+          "cells": 8,
+          "fingerprint": "2736987513778670022",
+          "cell_types": {
+            "Tri3": 8
+          }
+        },
+        "fields": [
+          {
+            "name": "velocity",
+            "basis": "Tri3/P2 hierarchical",
+            "components": 2,
+            "dofs": 50
+          },
+          {
+            "name": "pressure",
+            "basis": "Tri3/P1",
+            "components": 1,
+            "dofs": 9
+          }
+        ],
+        "constraints": 32,
+        "graph_entries": 1265,
+        "boundary_facets": 8,
+        "interface": "matching",
+        "physical_names": [
+          {
+            "dimension": 1,
+            "tag": 1,
+            "name": "left"
+          },
+          {
+            "dimension": 1,
+            "tag": 2,
+            "name": "right"
+          },
+          {
+            "dimension": 1,
+            "tag": 3,
+            "name": "bottom"
+          },
+          {
+            "dimension": 1,
+            "tag": 4,
+            "name": "top"
+          },
+          {
+            "dimension": 2,
+            "tag": 10,
+            "name": "domain"
+          },
+          {
+            "dimension": 3,
+            "tag": 99,
+            "name": "unused_volume"
+          }
+        ],
+        "operator": "assembled",
+        "preconditioner": "fieldsplit",
+        "gauge": "physical pressure integral zero",
+        "time_scheme": "steady",
+        "evaluation_time": 0,
+        "events": [],
+        "solver_tolerances": {
+          "relative": 2e-11,
+          "absolute": 1e-12
+        },
+        "output": "publications/stokes_hierarchical/solution.vtu",
+        "restart_supported": false,
+        "restart_signature": "",
+        "stages_evaluated": 1,
+        "validation_scope": "native setup and reported stages; no solve or time advance; future stage data are checked when evaluated"
+      }
+    },
+    {
+      "name": "stokes_hierarchical-mpi2",
+      "passed": true,
+      "plan": {
+        "schema_version": 1,
+        "mode": "inspect",
+        "model": "stokes2d",
+        "native_entry": "solve_stokes2d",
+        "ranks": 2,
+        "mesh": {
+          "dimension": 2,
+          "nodes": 9,
+          "cells": 8,
+          "fingerprint": "1540206905546489293",
+          "cell_types": {
+            "Tri3": 8
+          }
+        },
+        "fields": [
+          {
+            "name": "velocity",
+            "basis": "Tri3/P2 hierarchical",
+            "components": 2,
+            "dofs": 50
+          },
+          {
+            "name": "pressure",
+            "basis": "Tri3/P1",
+            "components": 1,
+            "dofs": 9
+          }
+        ],
+        "constraints": 32,
+        "graph_entries": 1265,
+        "boundary_facets": 8,
+        "interface": "matching",
+        "physical_names": [
+          {
+            "dimension": 1,
+            "tag": 1,
+            "name": "left"
+          },
+          {
+            "dimension": 1,
+            "tag": 2,
+            "name": "right"
+          },
+          {
+            "dimension": 1,
+            "tag": 3,
+            "name": "bottom"
+          },
+          {
+            "dimension": 1,
+            "tag": 4,
+            "name": "top"
+          },
+          {
+            "dimension": 2,
+            "tag": 10,
+            "name": "domain"
+          },
+          {
+            "dimension": 3,
+            "tag": 99,
+            "name": "unused_volume"
+          }
+        ],
+        "operator": "assembled",
+        "preconditioner": "fieldsplit",
+        "gauge": "physical pressure integral zero",
+        "time_scheme": "steady",
+        "evaluation_time": 0,
+        "events": [],
+        "solver_tolerances": {
+          "relative": 2e-11,
+          "absolute": 1e-12
+        },
+        "output": "publications/stokes_hierarchical-mpi2/solution.vtu",
+        "restart_supported": false,
+        "restart_signature": "",
+        "stages_evaluated": 1,
+        "validation_scope": "native setup and reported stages; no solve or time advance; future stage data are checked when evaluated"
+      }
+    },
+    {
+      "name": "scalar3d_tet",
+      "passed": true,
+      "plan": {
+        "schema_version": 1,
+        "mode": "inspect",
+        "model": "scalar3d",
+        "native_entry": "solve_scalar3d",
+        "ranks": 1,
+        "mesh": {
+          "dimension": 3,
+          "nodes": 27,
+          "cells": 48,
+          "fingerprint": "5611538634498687914",
+          "cell_types": {
+            "Tet4": 48
+          }
+        },
+        "fields": [
+          {
+            "name": "scalar",
+            "basis": "Tet4/P1, Hex8/Q1, Prism6/P1",
+            "components": 1,
+            "dofs": 27
+          }
+        ],
+        "constraints": 26,
+        "graph_entries": 223,
+        "boundary_facets": 48,
+        "interface": "matching",
+        "physical_names": [
+          {
+            "dimension": 2,
+            "tag": 1,
+            "name": "x_min"
+          },
+          {
+            "dimension": 2,
+            "tag": 2,
+            "name": "x_max"
+          },
+          {
+            "dimension": 2,
+            "tag": 3,
+            "name": "y_min"
+          },
+          {
+            "dimension": 2,
+            "tag": 4,
+            "name": "y_max"
+          },
+          {
+            "dimension": 2,
+            "tag": 5,
+            "name": "z_min"
+          },
+          {
+            "dimension": 2,
+            "tag": 6,
+            "name": "z_max"
+          },
+          {
+            "dimension": 3,
+            "tag": 10,
+            "name": "domain"
+          }
+        ],
+        "operator": "assembled",
+        "preconditioner": "Jacobi default; native PETSc options apply at solve",
+        "gauge": "none",
+        "time_scheme": "steady",
+        "evaluation_time": 0,
+        "events": [],
+        "solver_tolerances": {
+          "relative": 1e-10,
+          "absolute": 1e-12
+        },
+        "output": "publications/scalar3d_tet/solution.vtu",
+        "restart_supported": false,
+        "restart_signature": "",
+        "stages_evaluated": 1,
+        "validation_scope": "native setup and reported stages; no solve or time advance; future stage data are checked when evaluated"
+      }
+    },
+    {
+      "name": "scalar3d_hex",
+      "passed": true,
+      "plan": {
+        "schema_version": 1,
+        "mode": "inspect",
+        "model": "scalar3d",
+        "native_entry": "solve_scalar3d",
+        "ranks": 1,
+        "mesh": {
+          "dimension": 3,
+          "nodes": 45,
+          "cells": 16,
+          "fingerprint": "9366905974887852942",
+          "cell_types": {
+            "Hex8": 16
+          }
+        },
+        "fields": [
+          {
+            "name": "scalar",
+            "basis": "Tet4/P1, Hex8/Q1, Prism6/P1",
+            "components": 1,
+            "dofs": 45
+          }
+        ],
+        "constraints": 42,
+        "graph_entries": 637,
+        "boundary_facets": 40,
+        "interface": "matching",
+        "physical_names": [
+          {
+            "dimension": 2,
+            "tag": 1,
+            "name": "x_min"
+          },
+          {
+            "dimension": 2,
+            "tag": 2,
+            "name": "x_max"
+          },
+          {
+            "dimension": 2,
+            "tag": 3,
+            "name": "y_min"
+          },
+          {
+            "dimension": 2,
+            "tag": 4,
+            "name": "y_max"
+          },
+          {
+            "dimension": 2,
+            "tag": 5,
+            "name": "z_min"
+          },
+          {
+            "dimension": 2,
+            "tag": 6,
+            "name": "z_max"
+          },
+          {
+            "dimension": 3,
+            "tag": 11,
+            "name": "hex"
+          }
+        ],
+        "operator": "assembled",
+        "preconditioner": "Jacobi default; native PETSc options apply at solve",
+        "gauge": "none",
+        "time_scheme": "steady",
+        "evaluation_time": 0,
+        "events": [],
+        "solver_tolerances": {
+          "relative": 1e-10,
+          "absolute": 1e-12
+        },
+        "output": "publications/scalar3d_hex/solution.vtu",
+        "restart_supported": false,
+        "restart_signature": "",
+        "stages_evaluated": 1,
+        "validation_scope": "native setup and reported stages; no solve or time advance; future stage data are checked when evaluated"
+      }
+    },
+    {
+      "name": "scalar3d_mixed",
+      "passed": true,
+      "plan": {
+        "schema_version": 1,
+        "mode": "inspect",
+        "model": "scalar3d",
+        "native_entry": "solve_scalar3d",
+        "ranks": 1,
+        "mesh": {
+          "dimension": 3,
+          "nodes": 45,
+          "cells": 24,
+          "fingerprint": "6511698329295600166",
+          "cell_types": {
+            "Hex8": 8,
+            "Prism6": 16
+          }
+        },
+        "fields": [
+          {
+            "name": "scalar",
+            "basis": "Tet4/P1, Hex8/Q1, Prism6/P1",
+            "components": 1,
+            "dofs": 45
+          }
+        ],
+        "constraints": 42,
+        "graph_entries": 581,
+        "boundary_facets": 48,
+        "interface": "matching",
+        "physical_names": [
+          {
+            "dimension": 2,
+            "tag": 1,
+            "name": "x_min"
+          },
+          {
+            "dimension": 2,
+            "tag": 2,
+            "name": "x_max"
+          },
+          {
+            "dimension": 2,
+            "tag": 3,
+            "name": "y_min"
+          },
+          {
+            "dimension": 2,
+            "tag": 4,
+            "name": "y_max"
+          },
+          {
+            "dimension": 2,
+            "tag": 5,
+            "name": "z_min"
+          },
+          {
+            "dimension": 2,
+            "tag": 6,
+            "name": "z_max"
+          },
+          {
+            "dimension": 3,
+            "tag": 11,
+            "name": "hex"
+          },
+          {
+            "dimension": 3,
+            "tag": 12,
+            "name": "prism"
+          }
+        ],
+        "operator": "assembled",
+        "preconditioner": "Jacobi default; native PETSc options apply at solve",
+        "gauge": "none",
+        "time_scheme": "steady",
+        "evaluation_time": 0,
+        "events": [],
+        "solver_tolerances": {
+          "relative": 1e-10,
+          "absolute": 1e-12
+        },
+        "output": "publications/scalar3d_mixed/solution.vtu",
+        "restart_supported": false,
+        "restart_signature": "",
+        "stages_evaluated": 1,
+        "validation_scope": "native setup and reported stages; no solve or time advance; future stage data are checked when evaluated"
+      }
+    },
+    {
+      "name": "scalar3d_mixed-mpi2",
+      "passed": true,
+      "plan": {
+        "schema_version": 1,
+        "mode": "inspect",
+        "model": "scalar3d",
+        "native_entry": "solve_scalar3d",
+        "ranks": 2,
+        "mesh": {
+          "dimension": 3,
+          "nodes": 45,
+          "cells": 24,
+          "fingerprint": "7740879646369250093",
+          "cell_types": {
+            "Hex8": 8,
+            "Prism6": 16
+          }
+        },
+        "fields": [
+          {
+            "name": "scalar",
+            "basis": "Tet4/P1, Hex8/Q1, Prism6/P1",
+            "components": 1,
+            "dofs": 45
+          }
+        ],
+        "constraints": 42,
+        "graph_entries": 581,
+        "boundary_facets": 48,
+        "interface": "matching",
+        "physical_names": [
+          {
+            "dimension": 2,
+            "tag": 1,
+            "name": "x_min"
+          },
+          {
+            "dimension": 2,
+            "tag": 2,
+            "name": "x_max"
+          },
+          {
+            "dimension": 2,
+            "tag": 3,
+            "name": "y_min"
+          },
+          {
+            "dimension": 2,
+            "tag": 4,
+            "name": "y_max"
+          },
+          {
+            "dimension": 2,
+            "tag": 5,
+            "name": "z_min"
+          },
+          {
+            "dimension": 2,
+            "tag": 6,
+            "name": "z_max"
+          },
+          {
+            "dimension": 3,
+            "tag": 11,
+            "name": "hex"
+          },
+          {
+            "dimension": 3,
+            "tag": 12,
+            "name": "prism"
+          }
+        ],
+        "operator": "assembled",
+        "preconditioner": "Jacobi default; native PETSc options apply at solve",
+        "gauge": "none",
+        "time_scheme": "steady",
+        "evaluation_time": 0,
+        "events": [],
+        "solver_tolerances": {
+          "relative": 1e-10,
+          "absolute": 1e-12
+        },
+        "output": "publications/scalar3d_mixed-mpi2/solution.vtu",
+        "restart_supported": false,
+        "restart_signature": "",
+        "stages_evaluated": 1,
+        "validation_scope": "native setup and reported stages; no solve or time advance; future stage data are checked when evaluated"
+      }
+    },
+    {
+      "name": "fixed_scalar",
+      "passed": true,
+      "plan": {
+        "schema_version": 1,
+        "mode": "inspect",
+        "model": "fixed_interface",
+        "native_entry": "solve_reference_scalar",
+        "ranks": 1,
+        "mesh": {
+          "dimension": 3,
+          "nodes": 153,
+          "cells": 434,
+          "fingerprint": "13334161326355410397",
+          "cell_types": {
+            "Tet4": 434
+          }
+        },
+        "fields": [
+          {
+            "name": "scalar",
+            "basis": "Tet4/P1 weighted trace",
+            "components": 1,
+            "dofs": 102
+          }
+        ],
+        "constraints": 51,
+        "graph_entries": 1104,
+        "boundary_facets": 242,
+        "interface": "reference_projection",
+        "physical_names": [],
+        "operator": "assembled",
+        "preconditioner": "Jacobi default; native PETSc options apply at solve",
+        "gauge": "none",
+        "time_scheme": "steady",
+        "evaluation_time": 0,
+        "events": [],
+        "solver_tolerances": {
+          "relative": 2e-11,
+          "absolute": 1e-12
+        },
+        "output": "publications/fixed_scalar/solution.vtu",
+        "restart_supported": false,
+        "restart_signature": "",
+        "stages_evaluated": 1,
+        "validation_scope": "native setup and reported stages; no solve or time advance; future stage data are checked when evaluated"
+      }
+    },
+    {
+      "name": "fixed_scalar-mpi2",
+      "passed": true,
+      "plan": {
+        "schema_version": 1,
+        "mode": "inspect",
+        "model": "fixed_interface",
+        "native_entry": "solve_reference_scalar",
+        "ranks": 2,
+        "mesh": {
+          "dimension": 3,
+          "nodes": 153,
+          "cells": 434,
+          "fingerprint": "897472185844266632",
+          "cell_types": {
+            "Tet4": 434
+          }
+        },
+        "fields": [
+          {
+            "name": "scalar",
+            "basis": "Tet4/P1 weighted trace",
+            "components": 1,
+            "dofs": 102
+          }
+        ],
+        "constraints": 51,
+        "graph_entries": 1104,
+        "boundary_facets": 242,
+        "interface": "reference_projection",
+        "physical_names": [],
+        "operator": "assembled",
+        "preconditioner": "Jacobi default; native PETSc options apply at solve",
+        "gauge": "none",
+        "time_scheme": "steady",
+        "evaluation_time": 0,
+        "events": [],
+        "solver_tolerances": {
+          "relative": 2e-11,
+          "absolute": 1e-12
+        },
+        "output": "publications/fixed_scalar-mpi2/solution.vtu",
+        "restart_supported": false,
+        "restart_signature": "",
+        "stages_evaluated": 1,
+        "validation_scope": "native setup and reported stages; no solve or time advance; future stage data are checked when evaluated"
+      }
+    },
+    {
+      "name": "fixed_elastic",
+      "passed": true,
+      "plan": {
+        "schema_version": 1,
+        "mode": "inspect",
+        "model": "fixed_interface",
+        "native_entry": "solve_reference_elastic",
+        "ranks": 1,
+        "mesh": {
+          "dimension": 3,
+          "nodes": 153,
+          "cells": 434,
+          "fingerprint": "13334161326355410397",
+          "cell_types": {
+            "Tet4": 434
+          }
+        },
+        "fields": [
+          {
+            "name": "displacement",
+            "basis": "Tet4/P1 weighted trace",
+            "components": 3,
+            "dofs": 306
+          }
+        ],
+        "constraints": 153,
+        "graph_entries": 9936,
+        "boundary_facets": 242,
+        "interface": "reference_projection",
+        "physical_names": [],
+        "operator": "assembled",
+        "preconditioner": "Jacobi default; native PETSc options apply at solve",
+        "gauge": "none",
+        "time_scheme": "steady",
+        "evaluation_time": 0,
+        "events": [],
+        "solver_tolerances": {
+          "relative": 2e-11,
+          "absolute": 1e-12
+        },
+        "output": "publications/fixed_elastic/solution.vtu",
+        "restart_supported": false,
+        "restart_signature": "",
+        "stages_evaluated": 1,
+        "validation_scope": "native setup and reported stages; no solve or time advance; future stage data are checked when evaluated"
+      }
+    },
+    {
+      "name": "fixed_elastic-mpi2",
+      "passed": true,
+      "plan": {
+        "schema_version": 1,
+        "mode": "inspect",
+        "model": "fixed_interface",
+        "native_entry": "solve_reference_elastic",
+        "ranks": 2,
+        "mesh": {
+          "dimension": 3,
+          "nodes": 153,
+          "cells": 434,
+          "fingerprint": "897472185844266632",
+          "cell_types": {
+            "Tet4": 434
+          }
+        },
+        "fields": [
+          {
+            "name": "displacement",
+            "basis": "Tet4/P1 weighted trace",
+            "components": 3,
+            "dofs": 306
+          }
+        ],
+        "constraints": 153,
+        "graph_entries": 9936,
+        "boundary_facets": 242,
+        "interface": "reference_projection",
+        "physical_names": [],
+        "operator": "assembled",
+        "preconditioner": "Jacobi default; native PETSc options apply at solve",
+        "gauge": "none",
+        "time_scheme": "steady",
+        "evaluation_time": 0,
+        "events": [],
+        "solver_tolerances": {
+          "relative": 2e-11,
+          "absolute": 1e-12
+        },
+        "output": "publications/fixed_elastic-mpi2/solution.vtu",
+        "restart_supported": false,
+        "restart_signature": "",
+        "stages_evaluated": 1,
+        "validation_scope": "native setup and reported stages; no solve or time advance; future stage data are checked when evaluated"
+      }
+    },
+    {
+      "name": "inspect-unsupported-fsi-matching",
+      "passed": true,
+      "rejection": true
+    },
+    {
+      "name": "fsi_nonmatching",
+      "passed": true,
+      "plan": {
+        "schema_version": 1,
+        "mode": "inspect",
+        "model": "fsi",
+        "native_entry": "solve_fsi",
+        "ranks": 1,
+        "mesh": {
+          "dimension": 3,
+          "nodes": 153,
+          "cells": 434,
+          "fingerprint": "13334161326355410397",
+          "cell_types": {
+            "Tet4": 434
+          }
+        },
+        "fields": [
+          {
+            "name": "mesh",
+            "basis": "P1_with_weighted_trace",
+            "components": 3,
+            "dofs": 165
+          },
+          {
+            "name": "pressure",
+            "basis": "P1",
+            "components": 1,
+            "dofs": 126
+          },
+          {
+            "name": "structure",
+            "basis": "P1_with_weighted_trace",
+            "components": 3,
+            "dofs": 30
+          },
+          {
+            "name": "velocity",
+            "basis": "P1_with_weighted_trace",
+            "components": 3,
+            "dofs": 190
+          }
+        ],
+        "constraints": 452,
+        "graph_entries": 20911,
+        "boundary_facets": 242,
+        "interface": "reference_projection",
+        "physical_names": [],
+        "operator": "assembled",
+        "preconditioner": "native_default",
+        "gauge": "none",
+        "time_scheme": "backward_euler",
+        "evaluation_time": 0,
+        "events": [],
+        "solver_tolerances": {
+          "relative": 1e-10,
+          "absolute": 1e-12
+        },
+        "output": "publications/fsi_nonmatching/solution.vtu",
+        "restart_supported": true,
+        "restart_signature": "17396424629911720814",
+        "stages_evaluated": 0,
+        "validation_scope": "native setup and reported stages; no solve or time advance; future stage data are checked when evaluated"
+      }
+    },
+    {
+      "name": "fsi_nonmatching-mpi2",
+      "passed": true,
+      "plan": {
+        "schema_version": 1,
+        "mode": "inspect",
+        "model": "fsi",
+        "native_entry": "solve_fsi",
+        "ranks": 2,
+        "mesh": {
+          "dimension": 3,
+          "nodes": 153,
+          "cells": 434,
+          "fingerprint": "897472185844266632",
+          "cell_types": {
+            "Tet4": 434
+          }
+        },
+        "fields": [
+          {
+            "name": "mesh",
+            "basis": "P1_with_weighted_trace",
+            "components": 3,
+            "dofs": 165
+          },
+          {
+            "name": "pressure",
+            "basis": "P1",
+            "components": 1,
+            "dofs": 126
+          },
+          {
+            "name": "structure",
+            "basis": "P1_with_weighted_trace",
+            "components": 3,
+            "dofs": 30
+          },
+          {
+            "name": "velocity",
+            "basis": "P1_with_weighted_trace",
+            "components": 3,
+            "dofs": 190
+          }
+        ],
+        "constraints": 452,
+        "graph_entries": 20911,
+        "boundary_facets": 242,
+        "interface": "reference_projection",
+        "physical_names": [],
+        "operator": "assembled",
+        "preconditioner": "native_default",
+        "gauge": "none",
+        "time_scheme": "backward_euler",
+        "evaluation_time": 0,
+        "events": [],
+        "solver_tolerances": {
+          "relative": 1e-10,
+          "absolute": 1e-12
+        },
+        "output": "publications/fsi_nonmatching-mpi2/solution.vtu",
+        "restart_supported": true,
+        "restart_signature": "13990218736585015564",
+        "stages_evaluated": 0,
+        "validation_scope": "native setup and reported stages; no solve or time advance; future stage data are checked when evaluated"
+      }
+    },
+    {
+      "name": "dry-run-alias",
+      "passed": true,
+      "plan": {
+        "schema_version": 1,
+        "mode": "inspect",
+        "model": "scalar2d",
+        "native_entry": "solve_scalar2d",
+        "ranks": 1,
+        "mesh": {
+          "dimension": 2,
+          "nodes": 9,
+          "cells": 6,
+          "fingerprint": "14242808889156795136",
+          "cell_types": {
+            "Tri3": 4,
+            "Quad4": 2
+          }
+        },
+        "fields": [
+          {
+            "name": "scalar",
+            "basis": "Tri3/P1 and Quad4/Q1",
+            "components": 1,
+            "dofs": 9
+          }
+        ],
+        "constraints": 0,
+        "graph_entries": 45,
+        "boundary_facets": 8,
+        "interface": "matching",
+        "physical_names": [
+          {
+            "dimension": 1,
+            "tag": 1,
+            "name": "left"
+          },
+          {
+            "dimension": 1,
+            "tag": 2,
+            "name": "right"
+          },
+          {
+            "dimension": 1,
+            "tag": 3,
+            "name": "bottom"
+          },
+          {
+            "dimension": 1,
+            "tag": 4,
+            "name": "top"
+          },
+          {
+            "dimension": 2,
+            "tag": 10,
+            "name": "domain"
+          },
+          {
+            "dimension": 3,
+            "tag": 99,
+            "name": "unused_volume"
+          }
+        ],
+        "operator": "assembled",
+        "preconditioner": "Jacobi default; native PETSc options apply at solve",
+        "gauge": "none",
+        "time_scheme": "bdf2",
+        "evaluation_time": 0.03,
+        "events": [
+          0.03,
+          0.05,
+          0.12
+        ],
+        "solver_tolerances": {
+          "relative": 2e-11,
+          "absolute": 1e-12
+        },
+        "output": "publications/scalar2d_tables/solution.vtu",
+        "restart_supported": true,
+        "restart_signature": "7539765907057612017",
+        "stages_evaluated": 1,
+        "validation_scope": "native setup and reported stages; no solve or time advance; future stage data are checked when evaluated"
+      }
+    },
+    {
+      "name": "future-scope",
+      "passed": true,
+      "plan": {
+        "schema_version": 1,
+        "mode": "inspect",
+        "model": "scalar2d",
+        "native_entry": "solve_scalar2d",
+        "ranks": 1,
+        "mesh": {
+          "dimension": 2,
+          "nodes": 9,
+          "cells": 6,
+          "fingerprint": "14242808889156795136",
+          "cell_types": {
+            "Tri3": 4,
+            "Quad4": 2
+          }
+        },
+        "fields": [
+          {
+            "name": "scalar",
+            "basis": "Tri3/P1 and Quad4/Q1",
+            "components": 1,
+            "dofs": 9
+          }
+        ],
+        "constraints": 0,
+        "graph_entries": 45,
+        "boundary_facets": 8,
+        "interface": "matching",
+        "physical_names": [
+          {
+            "dimension": 1,
+            "tag": 1,
+            "name": "left"
+          },
+          {
+            "dimension": 1,
+            "tag": 2,
+            "name": "right"
+          },
+          {
+            "dimension": 1,
+            "tag": 3,
+            "name": "bottom"
+          },
+          {
+            "dimension": 1,
+            "tag": 4,
+            "name": "top"
+          },
+          {
+            "dimension": 2,
+            "tag": 10,
+            "name": "domain"
+          },
+          {
+            "dimension": 3,
+            "tag": 99,
+            "name": "unused_volume"
+          }
+        ],
+        "operator": "assembled",
+        "preconditioner": "Jacobi default; native PETSc options apply at solve",
+        "gauge": "none",
+        "time_scheme": "bdf2",
+        "evaluation_time": 0.03,
+        "events": [
+          0.03,
+          0.05,
+          0.12
+        ],
+        "solver_tolerances": {
+          "relative": 2e-11,
+          "absolute": 1e-12
+        },
+        "output": "publications/future-scope/solution.vtu",
+        "restart_supported": true,
+        "restart_signature": "4225149331521623570",
+        "stages_evaluated": 1,
+        "validation_scope": "native setup and reported stages; no solve or time advance; future stage data are checked when evaluated"
+      }
+    },
+    {
+      "name": "reject-version",
+      "passed": true,
+      "rejection": true
+    },
+    {
+      "name": "reject-unknown-root",
+      "passed": true,
+      "rejection": true
+    },
+    {
+      "name": "reject-multiple-physics",
+      "passed": true,
+      "rejection": true
+    },
+    {
+      "name": "reject-stokes-basis",
+      "passed": true,
+      "rejection": true
+    },
+    {
+      "name": "reject-stokes-time",
+      "passed": true,
+      "rejection": true
+    },
+    {
+      "name": "reject-stokes-mms-source",
+      "passed": true,
+      "rejection": true
+    },
+    {
+      "name": "reject-stokes-vector-width",
+      "passed": true,
+      "rejection": true
+    },
+    {
+      "name": "reject-scalar3d-basis",
+      "passed": true,
+      "rejection": true
+    },
+    {
+      "name": "reject-degree1-pa",
+      "passed": true,
+      "rejection": true
+    },
+    {
+      "name": "reject-degree1-cubic",
+      "passed": true,
+      "rejection": true
+    },
+    {
+      "name": "reject-high-order-mixed",
+      "passed": true,
+      "rejection": true
+    },
+    {
+      "name": "reject-scalar3d-mms-value",
+      "passed": true,
+      "rejection": true
+    },
+    {
+      "name": "reject-unknown-region",
+      "passed": true,
+      "rejection": true
+    },
+    {
+      "name": "reject-new-model-pc-recipe",
+      "passed": true,
+      "rejection": true
+    },
+    {
+      "name": "reject-table-order",
+      "passed": true,
+      "rejection": true
+    },
+    {
+      "name": "reject-nonmatching-bdf2",
+      "passed": true,
+      "rejection": true
+    },
+    {
+      "name": "reject-nonmatching-rcr",
+      "passed": true,
+      "rejection": true
+    },
+    {
+      "name": "reject-stokes-quad",
+      "passed": true,
+      "rejection": true
+    },
+    {
+      "name": "inspect-unsupported-fluid",
+      "passed": true,
+      "rejection": true
+    },
+    {
+      "name": "inspect-unsupported-solid",
+      "passed": true,
+      "rejection": true
+    },
+    {
+      "name": "inspect-unsupported-motion",
+      "passed": true,
+      "rejection": true
+    },
+    {
+      "name": "reject-inspect-prepare",
+      "passed": true,
+      "rejection": true
+    },
+    {
+      "name": "inspect-restored-stage",
+      "passed": true,
+      "plan": {
+        "schema_version": 1,
+        "mode": "inspect",
+        "model": "scalar2d",
+        "native_entry": "solve_scalar2d",
+        "ranks": 2,
+        "mesh": {
+          "dimension": 2,
+          "nodes": 9,
+          "cells": 6,
+          "fingerprint": "381724584733120075",
+          "cell_types": {
+            "Tri3": 4,
+            "Quad4": 2
+          }
+        },
+        "fields": [
+          {
+            "name": "scalar",
+            "basis": "Tri3/P1 and Quad4/Q1",
+            "components": 1,
+            "dofs": 9
+          }
+        ],
+        "constraints": 0,
+        "graph_entries": 45,
+        "boundary_facets": 8,
+        "interface": "matching",
+        "physical_names": [
+          {
+            "dimension": 1,
+            "tag": 1,
+            "name": "left"
+          },
+          {
+            "dimension": 1,
+            "tag": 2,
+            "name": "right"
+          },
+          {
+            "dimension": 1,
+            "tag": 3,
+            "name": "bottom"
+          },
+          {
+            "dimension": 1,
+            "tag": 4,
+            "name": "top"
+          },
+          {
+            "dimension": 2,
+            "tag": 10,
+            "name": "domain"
+          },
+          {
+            "dimension": 3,
+            "tag": 99,
+            "name": "unused_volume"
+          }
+        ],
+        "operator": "assembled",
+        "preconditioner": "Jacobi default; native PETSc options apply at solve",
+        "gauge": "none",
+        "time_scheme": "bdf2",
+        "evaluation_time": 0.05,
+        "events": [
+          0.03,
+          0.05,
+          0.12
+        ],
+        "solver_tolerances": {
+          "relative": 2e-11,
+          "absolute": 1e-12
+        },
+        "output": "publications/inspect-restored-stage/solution.vtu",
+        "restart_supported": true,
+        "restart_signature": "7573351482295123489",
+        "stages_evaluated": 1,
+        "validation_scope": "native setup and reported stages; no solve or time advance; future stage data are checked when evaluated"
+      }
+    },
+    {
+      "name": "reject-future-initial-identity",
+      "passed": true,
+      "rejection": true
+    },
+    {
+      "name": "inspect-completed-restart",
+      "passed": true,
+      "plan": {
+        "schema_version": 1,
+        "mode": "inspect",
+        "model": "scalar2d",
+        "native_entry": "solve_scalar2d",
+        "ranks": 2,
+        "mesh": {
+          "dimension": 2,
+          "nodes": 9,
+          "cells": 6,
+          "fingerprint": "381724584733120075",
+          "cell_types": {
+            "Tri3": 4,
+            "Quad4": 2
+          }
+        },
+        "fields": [
+          {
+            "name": "scalar",
+            "basis": "Tri3/P1 and Quad4/Q1",
+            "components": 1,
+            "dofs": 9
+          }
+        ],
+        "constraints": 0,
+        "graph_entries": 45,
+        "boundary_facets": 8,
+        "interface": "matching",
+        "physical_names": [
+          {
+            "dimension": 1,
+            "tag": 1,
+            "name": "left"
+          },
+          {
+            "dimension": 1,
+            "tag": 2,
+            "name": "right"
+          },
+          {
+            "dimension": 1,
+            "tag": 3,
+            "name": "bottom"
+          },
+          {
+            "dimension": 1,
+            "tag": 4,
+            "name": "top"
+          },
+          {
+            "dimension": 2,
+            "tag": 10,
+            "name": "domain"
+          },
+          {
+            "dimension": 3,
+            "tag": 99,
+            "name": "unused_volume"
+          }
+        ],
+        "operator": "assembled",
+        "preconditioner": "Jacobi default; native PETSc options apply at solve",
+        "gauge": "none",
+        "time_scheme": "bdf2",
+        "evaluation_time": 0.24,
+        "events": [
+          0.03,
+          0.05,
+          0.12
+        ],
+        "solver_tolerances": {
+          "relative": 2e-11,
+          "absolute": 1e-12
+        },
+        "output": "publications/inspect-completed-restart/solution.vtu",
+        "restart_supported": true,
+        "restart_signature": "7573351482295123489",
+        "stages_evaluated": 0,
+        "validation_scope": "native setup and reported stages; no solve or time advance; future stage data are checked when evaluated"
+      }
+    },
+    {
+      "name": "hex-q2-assembled",
+      "passed": true,
+      "plan": {
+        "schema_version": 1,
+        "mode": "inspect",
+        "model": "scalar3d",
+        "native_entry": "solve_scalar_hex",
+        "ranks": 1,
+        "mesh": {
+          "dimension": 3,
+          "nodes": 45,
+          "cells": 16,
+          "fingerprint": "9366905974887852942",
+          "cell_types": {
+            "Hex8": 16
+          }
+        },
+        "fields": [
+          {
+            "name": "scalar",
+            "basis": "Hex Q2 equispaced nodal",
+            "components": 1,
+            "dofs": 225
+          }
+        ],
+        "constraints": 153,
+        "graph_entries": 9537,
+        "boundary_facets": 40,
+        "interface": "matching",
+        "physical_names": [
+          {
+            "dimension": 2,
+            "tag": 1,
+            "name": "x_min"
+          },
+          {
+            "dimension": 2,
+            "tag": 2,
+            "name": "x_max"
+          },
+          {
+            "dimension": 2,
+            "tag": 3,
+            "name": "y_min"
+          },
+          {
+            "dimension": 2,
+            "tag": 4,
+            "name": "y_max"
+          },
+          {
+            "dimension": 2,
+            "tag": 5,
+            "name": "z_min"
+          },
+          {
+            "dimension": 2,
+            "tag": 6,
+            "name": "z_max"
+          },
+          {
+            "dimension": 3,
+            "tag": 11,
+            "name": "hex"
+          }
+        ],
+        "operator": "assembled",
+        "preconditioner": "Q1 coarse gamg plus Qp Jacobi",
+        "gauge": "none",
+        "time_scheme": "steady",
+        "evaluation_time": 0,
+        "events": [],
+        "solver_tolerances": {
+          "relative": 2e-11,
+          "absolute": 1e-12
+        },
+        "output": "publications/hex-q2-assembled/solution.vtu",
+        "restart_supported": false,
+        "restart_signature": "",
+        "stages_evaluated": 1,
+        "validation_scope": "native setup and reported stages; no solve or time advance; future stage data are checked when evaluated"
+      }
+    },
+    {
+      "name": "hex-outer-pc-override",
+      "passed": true,
+      "plan": {
+        "schema_version": 1,
+        "mode": "inspect",
+        "model": "scalar3d",
+        "native_entry": "solve_scalar_hex",
+        "ranks": 1,
+        "mesh": {
+          "dimension": 3,
+          "nodes": 45,
+          "cells": 16,
+          "fingerprint": "9366905974887852942",
+          "cell_types": {
+            "Hex8": 16
+          }
+        },
+        "fields": [
+          {
+            "name": "scalar",
+            "basis": "Hex Q2 equispaced nodal",
+            "components": 1,
+            "dofs": 225
+          }
+        ],
+        "constraints": 153,
+        "graph_entries": 9537,
+        "boundary_facets": 40,
+        "interface": "matching",
+        "physical_names": [
+          {
+            "dimension": 2,
+            "tag": 1,
+            "name": "x_min"
+          },
+          {
+            "dimension": 2,
+            "tag": 2,
+            "name": "x_max"
+          },
+          {
+            "dimension": 2,
+            "tag": 3,
+            "name": "y_min"
+          },
+          {
+            "dimension": 2,
+            "tag": 4,
+            "name": "y_max"
+          },
+          {
+            "dimension": 2,
+            "tag": 5,
+            "name": "z_min"
+          },
+          {
+            "dimension": 2,
+            "tag": 6,
+            "name": "z_max"
+          },
+          {
+            "dimension": 3,
+            "tag": 11,
+            "name": "hex"
+          }
+        ],
+        "operator": "assembled",
+        "preconditioner": "none",
+        "gauge": "none",
+        "time_scheme": "steady",
+        "evaluation_time": 0,
+        "events": [],
+        "solver_tolerances": {
+          "relative": 2e-11,
+          "absolute": 1e-12
+        },
+        "output": "publications/hex-outer-pc-override/solution.vtu",
+        "restart_supported": false,
+        "restart_signature": "",
+        "stages_evaluated": 1,
+        "validation_scope": "native setup and reported stages; no solve or time advance; future stage data are checked when evaluated"
+      }
+    },
+    {
+      "name": "hex-coarse-pc-override",
+      "passed": true,
+      "plan": {
+        "schema_version": 1,
+        "mode": "inspect",
+        "model": "scalar3d",
+        "native_entry": "solve_scalar_hex",
+        "ranks": 1,
+        "mesh": {
+          "dimension": 3,
+          "nodes": 45,
+          "cells": 16,
+          "fingerprint": "9366905974887852942",
+          "cell_types": {
+            "Hex8": 16
+          }
+        },
+        "fields": [
+          {
+            "name": "scalar",
+            "basis": "Hex Q2 equispaced nodal",
+            "components": 1,
+            "dofs": 225
+          }
+        ],
+        "constraints": 153,
+        "graph_entries": 9537,
+        "boundary_facets": 40,
+        "interface": "matching",
+        "physical_names": [
+          {
+            "dimension": 2,
+            "tag": 1,
+            "name": "x_min"
+          },
+          {
+            "dimension": 2,
+            "tag": 2,
+            "name": "x_max"
+          },
+          {
+            "dimension": 2,
+            "tag": 3,
+            "name": "y_min"
+          },
+          {
+            "dimension": 2,
+            "tag": 4,
+            "name": "y_max"
+          },
+          {
+            "dimension": 2,
+            "tag": 5,
+            "name": "z_min"
+          },
+          {
+            "dimension": 2,
+            "tag": 6,
+            "name": "z_max"
+          },
+          {
+            "dimension": 3,
+            "tag": 11,
+            "name": "hex"
+          }
+        ],
+        "operator": "assembled",
+        "preconditioner": "Q1 coarse jacobi plus Qp Jacobi",
+        "gauge": "none",
+        "time_scheme": "steady",
+        "evaluation_time": 0,
+        "events": [],
+        "solver_tolerances": {
+          "relative": 2e-11,
+          "absolute": 1e-12
+        },
+        "output": "publications/hex-coarse-pc-override/solution.vtu",
+        "restart_supported": false,
+        "restart_signature": "",
+        "stages_evaluated": 1,
+        "validation_scope": "native setup and reported stages; no solve or time advance; future stage data are checked when evaluated"
+      }
+    },
+    {
+      "name": "hex-q2-partial_assembly",
+      "passed": true,
+      "plan": {
+        "schema_version": 1,
+        "mode": "inspect",
+        "model": "scalar3d",
+        "native_entry": "solve_scalar_hex",
+        "ranks": 1,
+        "mesh": {
+          "dimension": 3,
+          "nodes": 45,
+          "cells": 16,
+          "fingerprint": "9366905974887852942",
+          "cell_types": {
+            "Hex8": 16
+          }
+        },
+        "fields": [
+          {
+            "name": "scalar",
+            "basis": "Hex Q2 equispaced nodal",
+            "components": 1,
+            "dofs": 225
+          }
+        ],
+        "constraints": 153,
+        "graph_entries": 0,
+        "boundary_facets": 40,
+        "interface": "matching",
+        "physical_names": [
+          {
+            "dimension": 2,
+            "tag": 1,
+            "name": "x_min"
+          },
+          {
+            "dimension": 2,
+            "tag": 2,
+            "name": "x_max"
+          },
+          {
+            "dimension": 2,
+            "tag": 3,
+            "name": "y_min"
+          },
+          {
+            "dimension": 2,
+            "tag": 4,
+            "name": "y_max"
+          },
+          {
+            "dimension": 2,
+            "tag": 5,
+            "name": "z_min"
+          },
+          {
+            "dimension": 2,
+            "tag": 6,
+            "name": "z_max"
+          },
+          {
+            "dimension": 3,
+            "tag": 11,
+            "name": "hex"
+          }
+        ],
+        "operator": "partial_assembly",
+        "preconditioner": "Q1 coarse gamg plus Qp Jacobi",
+        "gauge": "none",
+        "time_scheme": "steady",
+        "evaluation_time": 0,
+        "events": [],
+        "solver_tolerances": {
+          "relative": 2e-11,
+          "absolute": 1e-12
+        },
+        "output": "publications/hex-q2-partial_assembly/solution.vtu",
+        "restart_supported": false,
+        "restart_signature": "",
+        "stages_evaluated": 1,
+        "validation_scope": "native setup and reported stages; no solve or time advance; future stage data are checked when evaluated"
+      }
+    },
+    {
+      "name": "hex-q2-partial_assembly-mpi2",
+      "passed": true,
+      "plan": {
+        "schema_version": 1,
+        "mode": "inspect",
+        "model": "scalar3d",
+        "native_entry": "solve_scalar_hex",
+        "ranks": 2,
+        "mesh": {
+          "dimension": 3,
+          "nodes": 45,
+          "cells": 16,
+          "fingerprint": "17163596138840185285",
+          "cell_types": {
+            "Hex8": 16
+          }
+        },
+        "fields": [
+          {
+            "name": "scalar",
+            "basis": "Hex Q2 equispaced nodal",
+            "components": 1,
+            "dofs": 225
+          }
+        ],
+        "constraints": 153,
+        "graph_entries": 0,
+        "boundary_facets": 40,
+        "interface": "matching",
+        "physical_names": [
+          {
+            "dimension": 2,
+            "tag": 1,
+            "name": "x_min"
+          },
+          {
+            "dimension": 2,
+            "tag": 2,
+            "name": "x_max"
+          },
+          {
+            "dimension": 2,
+            "tag": 3,
+            "name": "y_min"
+          },
+          {
+            "dimension": 2,
+            "tag": 4,
+            "name": "y_max"
+          },
+          {
+            "dimension": 2,
+            "tag": 5,
+            "name": "z_min"
+          },
+          {
+            "dimension": 2,
+            "tag": 6,
+            "name": "z_max"
+          },
+          {
+            "dimension": 3,
+            "tag": 11,
+            "name": "hex"
+          }
+        ],
+        "operator": "partial_assembly",
+        "preconditioner": "Q1 coarse gamg plus Qp Jacobi",
+        "gauge": "none",
+        "time_scheme": "steady",
+        "evaluation_time": 0,
+        "events": [],
+        "solver_tolerances": {
+          "relative": 2e-11,
+          "absolute": 1e-12
+        },
+        "output": "publications/hex-q2-partial_assembly-mpi2/solution.vtu",
+        "restart_supported": false,
+        "restart_signature": "",
+        "stages_evaluated": 1,
+        "validation_scope": "native setup and reported stages; no solve or time advance; future stage data are checked when evaluated"
+      }
+    },
+    {
+      "name": "hex-q3-assembled",
+      "passed": true,
+      "plan": {
+        "schema_version": 1,
+        "mode": "inspect",
+        "model": "scalar3d",
+        "native_entry": "solve_scalar_hex",
+        "ranks": 1,
+        "mesh": {
+          "dimension": 3,
+          "nodes": 45,
+          "cells": 16,
+          "fingerprint": "9366905974887852942",
+          "cell_types": {
+            "Hex8": 16
+          }
+        },
+        "fields": [
+          {
+            "name": "scalar",
+            "basis": "Hex Q3 equispaced nodal",
+            "components": 1,
+            "dofs": 637
+          }
+        ],
+        "constraints": 337,
+        "graph_entries": 58621,
+        "boundary_facets": 40,
+        "interface": "matching",
+        "physical_names": [
+          {
+            "dimension": 2,
+            "tag": 1,
+            "name": "x_min"
+          },
+          {
+            "dimension": 2,
+            "tag": 2,
+            "name": "x_max"
+          },
+          {
+            "dimension": 2,
+            "tag": 3,
+            "name": "y_min"
+          },
+          {
+            "dimension": 2,
+            "tag": 4,
+            "name": "y_max"
+          },
+          {
+            "dimension": 2,
+            "tag": 5,
+            "name": "z_min"
+          },
+          {
+            "dimension": 2,
+            "tag": 6,
+            "name": "z_max"
+          },
+          {
+            "dimension": 3,
+            "tag": 11,
+            "name": "hex"
+          }
+        ],
+        "operator": "assembled",
+        "preconditioner": "Q1 coarse gamg plus Qp Jacobi",
+        "gauge": "none",
+        "time_scheme": "steady",
+        "evaluation_time": 0,
+        "events": [],
+        "solver_tolerances": {
+          "relative": 2e-11,
+          "absolute": 1e-12
+        },
+        "output": "publications/hex-q3-assembled/solution.vtu",
+        "restart_supported": false,
+        "restart_signature": "",
+        "stages_evaluated": 1,
+        "validation_scope": "native setup and reported stages; no solve or time advance; future stage data are checked when evaluated"
+      }
+    },
+    {
+      "name": "hex-q3-partial_assembly",
+      "passed": true,
+      "plan": {
+        "schema_version": 1,
+        "mode": "inspect",
+        "model": "scalar3d",
+        "native_entry": "solve_scalar_hex",
+        "ranks": 1,
+        "mesh": {
+          "dimension": 3,
+          "nodes": 45,
+          "cells": 16,
+          "fingerprint": "9366905974887852942",
+          "cell_types": {
+            "Hex8": 16
+          }
+        },
+        "fields": [
+          {
+            "name": "scalar",
+            "basis": "Hex Q3 equispaced nodal",
+            "components": 1,
+            "dofs": 637
+          }
+        ],
+        "constraints": 337,
+        "graph_entries": 0,
+        "boundary_facets": 40,
+        "interface": "matching",
+        "physical_names": [
+          {
+            "dimension": 2,
+            "tag": 1,
+            "name": "x_min"
+          },
+          {
+            "dimension": 2,
+            "tag": 2,
+            "name": "x_max"
+          },
+          {
+            "dimension": 2,
+            "tag": 3,
+            "name": "y_min"
+          },
+          {
+            "dimension": 2,
+            "tag": 4,
+            "name": "y_max"
+          },
+          {
+            "dimension": 2,
+            "tag": 5,
+            "name": "z_min"
+          },
+          {
+            "dimension": 2,
+            "tag": 6,
+            "name": "z_max"
+          },
+          {
+            "dimension": 3,
+            "tag": 11,
+            "name": "hex"
+          }
+        ],
+        "operator": "partial_assembly",
+        "preconditioner": "Q1 coarse gamg plus Qp Jacobi",
+        "gauge": "none",
+        "time_scheme": "steady",
+        "evaluation_time": 0,
+        "events": [],
+        "solver_tolerances": {
+          "relative": 2e-11,
+          "absolute": 1e-12
+        },
+        "output": "publications/hex-q3-partial_assembly/solution.vtu",
+        "restart_supported": false,
+        "restart_signature": "",
+        "stages_evaluated": 1,
+        "validation_scope": "native setup and reported stages; no solve or time advance; future stage data are checked when evaluated"
+      }
+    },
+    {
+      "name": "hex-q3-partial_assembly-mpi2",
+      "passed": true,
+      "plan": {
+        "schema_version": 1,
+        "mode": "inspect",
+        "model": "scalar3d",
+        "native_entry": "solve_scalar_hex",
+        "ranks": 2,
+        "mesh": {
+          "dimension": 3,
+          "nodes": 45,
+          "cells": 16,
+          "fingerprint": "17163596138840185285",
+          "cell_types": {
+            "Hex8": 16
+          }
+        },
+        "fields": [
+          {
+            "name": "scalar",
+            "basis": "Hex Q3 equispaced nodal",
+            "components": 1,
+            "dofs": 637
+          }
+        ],
+        "constraints": 337,
+        "graph_entries": 0,
+        "boundary_facets": 40,
+        "interface": "matching",
+        "physical_names": [
+          {
+            "dimension": 2,
+            "tag": 1,
+            "name": "x_min"
+          },
+          {
+            "dimension": 2,
+            "tag": 2,
+            "name": "x_max"
+          },
+          {
+            "dimension": 2,
+            "tag": 3,
+            "name": "y_min"
+          },
+          {
+            "dimension": 2,
+            "tag": 4,
+            "name": "y_max"
+          },
+          {
+            "dimension": 2,
+            "tag": 5,
+            "name": "z_min"
+          },
+          {
+            "dimension": 2,
+            "tag": 6,
+            "name": "z_max"
+          },
+          {
+            "dimension": 3,
+            "tag": 11,
+            "name": "hex"
+          }
+        ],
+        "operator": "partial_assembly",
+        "preconditioner": "Q1 coarse gamg plus Qp Jacobi",
+        "gauge": "none",
+        "time_scheme": "steady",
+        "evaluation_time": 0,
+        "events": [],
+        "solver_tolerances": {
+          "relative": 2e-11,
+          "absolute": 1e-12
+        },
+        "output": "publications/hex-q3-partial_assembly-mpi2/solution.vtu",
+        "restart_supported": false,
+        "restart_signature": "",
+        "stages_evaluated": 1,
+        "validation_scope": "native setup and reported stages; no solve or time advance; future stage data are checked when evaluated"
+      }
+    }
+  ],
+  "classifications": [
+    {
+      "name": "case",
+      "expected_valid": true,
+      "actual_valid": true
+    },
+    {
+      "name": "versioned",
+      "expected_valid": true,
+      "actual_valid": true
+    },
+    {
+      "name": "versioned",
+      "expected_valid": true,
+      "actual_valid": true
+    },
+    {
+      "name": "versioned",
+      "expected_valid": true,
+      "actual_valid": true
+    },
+    {
+      "name": "initial-table",
+      "expected_valid": true,
+      "actual_valid": true
+    },
+    {
+      "name": "basis",
+      "expected_valid": true,
+      "actual_valid": true
+    },
+    {
+      "name": "basis",
+      "expected_valid": true,
+      "actual_valid": true
+    },
+    {
+      "name": "scalar3d",
+      "expected_valid": true,
+      "actual_valid": true
+    },
+    {
+      "name": "case",
+      "expected_valid": true,
+      "actual_valid": true
+    },
+    {
+      "name": "case",
+      "expected_valid": true,
+      "actual_valid": true
+    },
+    {
+      "name": "fixed_scalar",
+      "expected_valid": true,
+      "actual_valid": true
+    },
+    {
+      "name": "fixed_elastic",
+      "expected_valid": true,
+      "actual_valid": true
+    },
+    {
+      "name": "versioned",
+      "expected_valid": true,
+      "actual_valid": true
+    },
+    {
+      "name": "versioned",
+      "expected_valid": true,
+      "actual_valid": true
+    },
+    {
+      "name": "future-overflow",
+      "expected_valid": true,
+      "actual_valid": true
+    },
+    {
+      "name": "reject-version",
+      "expected_valid": false,
+      "actual_valid": false
+    },
+    {
+      "name": "reject-unknown-root",
+      "expected_valid": false,
+      "actual_valid": false
+    },
+    {
+      "name": "reject-multiple-physics",
+      "expected_valid": false,
+      "actual_valid": false
+    },
+    {
+      "name": "reject-stokes-basis",
+      "expected_valid": false,
+      "actual_valid": false
+    },
+    {
+      "name": "reject-stokes-time",
+      "expected_valid": false,
+      "actual_valid": false
+    },
+    {
+      "name": "reject-stokes-mms-source",
+      "expected_valid": false,
+      "actual_valid": false
+    },
+    {
+      "name": "reject-stokes-vector-width",
+      "expected_valid": false,
+      "actual_valid": false
+    },
+    {
+      "name": "reject-scalar3d-basis",
+      "expected_valid": false,
+      "actual_valid": false
+    },
+    {
+      "name": "reject-degree1-pa",
+      "expected_valid": false,
+      "actual_valid": false
+    },
+    {
+      "name": "reject-degree1-cubic",
+      "expected_valid": false,
+      "actual_valid": false
+    },
+    {
+      "name": "reject-high-order-mixed",
+      "expected_valid": true,
+      "actual_valid": true
+    },
+    {
+      "name": "reject-scalar3d-mms-value",
+      "expected_valid": false,
+      "actual_valid": false
+    },
+    {
+      "name": "reject-unknown-region",
+      "expected_valid": true,
+      "actual_valid": true
+    },
+    {
+      "name": "reject-new-model-pc-recipe",
+      "expected_valid": false,
+      "actual_valid": false
+    },
+    {
+      "name": "reject-table-order",
+      "expected_valid": true,
+      "actual_valid": true
+    },
+    {
+      "name": "reject-nonmatching-bdf2",
+      "expected_valid": false,
+      "actual_valid": false
+    },
+    {
+      "name": "reject-nonmatching-rcr",
+      "expected_valid": false,
+      "actual_valid": false
+    },
+    {
+      "name": "reject-stokes-quad",
+      "expected_valid": true,
+      "actual_valid": true
+    },
+    {
+      "name": "legacy-fluid",
+      "expected_valid": true,
+      "actual_valid": true
+    },
+    {
+      "name": "legacy-solid",
+      "expected_valid": true,
+      "actual_valid": true
+    },
+    {
+      "name": "legacy-motion",
+      "expected_valid": true,
+      "actual_valid": true
+    },
+    {
+      "name": "changed-future-initial",
+      "expected_valid": true,
+      "actual_valid": true
+    },
+    {
+      "name": "assembled",
+      "expected_valid": true,
+      "actual_valid": true
+    },
+    {
+      "name": "partial_assembly",
+      "expected_valid": true,
+      "actual_valid": true
+    },
+    {
+      "name": "assembled",
+      "expected_valid": true,
+      "actual_valid": true
+    },
+    {
+      "name": "partial_assembly",
+      "expected_valid": true,
+      "actual_valid": true
+    }
+  ],
+  "commands": [
+    {
+      "name": "schema-export",
+      "argv": [
+        "${EXE}",
+        "-schema"
+      ],
+      "exit_code": 0,
+      "expected_rejection": false,
+      "passed": true,
+      "seconds": 0.08305546500014316,
+      "log": "command-001.log",
+      "log_sha256": "a3c6508dd6f1808e202c57a13f7dfae49bd2c96f10d308bfbead8be89c8db263"
+    },
+    {
+      "name": "poisson",
+      "argv": [
+        "${EXE}",
+        "-case",
+        "${WORK}/tet/case.json",
+        "-inspect",
+        "-output",
+        "${WORK}/publications/poisson/solution.vtu",
+        "-ksp_max_it",
+        "0",
+        "-snes_max_it",
+        "0"
+      ],
+      "exit_code": 0,
+      "expected_rejection": false,
+      "passed": true,
+      "seconds": 0.0789997609999773,
+      "log": "command-002.log",
+      "log_sha256": "1d80ed70edda49360ab9da378a412ffd61e01ed68a06def5ad135bd60d4d9404"
+    },
+    {
+      "name": "prepare-poisson",
+      "argv": [
+        "${EXE}",
+        "-case",
+        "${WORK}/tet/case.json",
+        "-prepare",
+        "${WORK}/parts-poisson",
+        "-parts",
+        "2"
+      ],
+      "exit_code": 0,
+      "expected_rejection": false,
+      "passed": true,
+      "seconds": 0.08201669000027323,
+      "log": "command-003.log",
+      "log_sha256": "100ed60f60b0205c1d8ff03d640220dee0a7af5cc43bb495c64a582211671a5d"
+    },
+    {
+      "name": "poisson-mpi2",
+      "argv": [
+        "${MPIEXEC}",
+        "-n",
+        "2",
+        "${EXE}",
+        "-case",
+        "${WORK}/tet/case.json",
+        "-partition",
+        "${WORK}/parts-poisson",
+        "-inspect",
+        "-output",
+        "${WORK}/publications/poisson-mpi2/solution.vtu",
+        "-ksp_max_it",
+        "0",
+        "-snes_max_it",
+        "0"
+      ],
+      "exit_code": 0,
+      "expected_rejection": false,
+      "passed": true,
+      "seconds": 0.15775140799996734,
+      "log": "command-004.log",
+      "log_sha256": "2d503ead0fafa3774f1a26e24756efbb10fee2c42c47af6b222b81b3cf51c9b6"
+    },
+    {
+      "name": "scalar2d_p1",
+      "argv": [
+        "${EXE}",
+        "-case",
+        "${WORK}/scalar2d_p1/versioned.json",
+        "-inspect",
+        "-output",
+        "${WORK}/publications/scalar2d_p1/solution.vtu",
+        "-ksp_max_it",
+        "0",
+        "-snes_max_it",
+        "0"
+      ],
+      "exit_code": 0,
+      "expected_rejection": false,
+      "passed": true,
+      "seconds": 0.07536405899918464,
+      "log": "command-005.log",
+      "log_sha256": "982c319806a6fc0df1e15e09adbc97752244f04b2b86d00305d5db55f5b01f43"
+    },
+    {
+      "name": "scalar2d_q1",
+      "argv": [
+        "${EXE}",
+        "-case",
+        "${WORK}/scalar2d_q1/versioned.json",
+        "-inspect",
+        "-output",
+        "${WORK}/publications/scalar2d_q1/solution.vtu",
+        "-ksp_max_it",
+        "0",
+        "-snes_max_it",
+        "0"
+      ],
+      "exit_code": 0,
+      "expected_rejection": false,
+      "passed": true,
+      "seconds": 0.07582155799991597,
+      "log": "command-006.log",
+      "log_sha256": "0a6c22776ea83e985bfea466d9c5916ea1f51da6ac08e96ed809c30ca4ef995e"
+    },
+    {
+      "name": "scalar2d_p2",
+      "argv": [
+        "${EXE}",
+        "-case",
+        "${WORK}/scalar2d_p2/versioned.json",
+        "-inspect",
+        "-output",
+        "${WORK}/publications/scalar2d_p2/solution.vtu",
+        "-ksp_max_it",
+        "0",
+        "-snes_max_it",
+        "0"
+      ],
+      "exit_code": 0,
+      "expected_rejection": false,
+      "passed": true,
+      "seconds": 0.07433182900058455,
+      "log": "command-007.log",
+      "log_sha256": "6ec76e68ec13f3a814818298332d4baf8a83b685c6e1de8e1683d747f9af91fc"
+    },
+    {
+      "name": "prepare-scalar2d_p2",
+      "argv": [
+        "${EXE}",
+        "-case",
+        "${WORK}/scalar2d_p2/versioned.json",
+        "-prepare",
+        "${WORK}/parts-scalar2d_p2",
+        "-parts",
+        "2"
+      ],
+      "exit_code": 0,
+      "expected_rejection": false,
+      "passed": true,
+      "seconds": 0.1558401390002473,
+      "log": "command-008.log",
+      "log_sha256": "02579146953c8a68809f65d5b308d0af792ec73582cbf5b0dde61fc7b7a6ac2a"
+    },
+    {
+      "name": "scalar2d_p2-mpi2",
+      "argv": [
+        "${MPIEXEC}",
+        "-n",
+        "2",
+        "${EXE}",
+        "-case",
+        "${WORK}/scalar2d_p2/versioned.json",
+        "-partition",
+        "${WORK}/parts-scalar2d_p2",
+        "-inspect",
+        "-output",
+        "${WORK}/publications/scalar2d_p2-mpi2/solution.vtu",
+        "-ksp_max_it",
+        "0",
+        "-snes_max_it",
+        "0"
+      ],
+      "exit_code": 0,
+      "expected_rejection": false,
+      "passed": true,
+      "seconds": 0.1502444160005325,
+      "log": "command-009.log",
+      "log_sha256": "5646ccdf7053a6246951bac9d7502d6ba27a7a585d62f5bec6bb3e5ace6603f9"
+    },
+    {
+      "name": "scalar2d_tables",
+      "argv": [
+        "${EXE}",
+        "-case",
+        "${WORK}/scalar2d_tables/initial-table.json",
+        "-inspect",
+        "-output",
+        "${WORK}/publications/scalar2d_tables/solution.vtu",
+        "-ksp_max_it",
+        "0",
+        "-snes_max_it",
+        "0",
+        "-checkpoint",
+        "${WORK}/inspection-checkpoints/scalar2d_tables"
+      ],
+      "exit_code": 0,
+      "expected_rejection": false,
+      "passed": true,
+      "seconds": 0.0821653500006505,
+      "log": "command-010.log",
+      "log_sha256": "d104c4fd380eca934c1ef0e460b24a147a4052ec0f9560bb5540bc06a6dd49bd"
+    },
+    {
+      "name": "prepare-scalar2d_tables",
+      "argv": [
+        "${EXE}",
+        "-case",
+        "${WORK}/scalar2d_tables/initial-table.json",
+        "-prepare",
+        "${WORK}/parts-scalar2d_tables",
+        "-parts",
+        "2"
+      ],
+      "exit_code": 0,
+      "expected_rejection": false,
+      "passed": true,
+      "seconds": 0.0762864879998233,
+      "log": "command-011.log",
+      "log_sha256": "9c833097b2b1cb9d193c2c750669cfc602694360d846a9359e0cdea54d3a0484"
+    },
+    {
+      "name": "scalar2d_tables-mpi2",
+      "argv": [
+        "${MPIEXEC}",
+        "-n",
+        "2",
+        "${EXE}",
+        "-case",
+        "${WORK}/scalar2d_tables/initial-table.json",
+        "-partition",
+        "${WORK}/parts-scalar2d_tables",
+        "-inspect",
+        "-output",
+        "${WORK}/publications/scalar2d_tables-mpi2/solution.vtu",
+        "-ksp_max_it",
+        "0",
+        "-snes_max_it",
+        "0",
+        "-checkpoint",
+        "${WORK}/inspection-checkpoints/scalar2d_tables"
+      ],
+      "exit_code": 0,
+      "expected_rejection": false,
+      "passed": true,
+      "seconds": 0.1406504690003203,
+      "log": "command-012.log",
+      "log_sha256": "637eed7fab02bc4768e57a8be00a529da60e5bf4f9d49694c92cd301e7fd0bbe"
+    },
+    {
+      "name": "stokes_nodal",
+      "argv": [
+        "${EXE}",
+        "-case",
+        "${WORK}/stokes_nodal/basis.json",
+        "-inspect",
+        "-output",
+        "${WORK}/publications/stokes_nodal/solution.vtu",
+        "-ksp_max_it",
+        "0",
+        "-snes_max_it",
+        "0"
+      ],
+      "exit_code": 0,
+      "expected_rejection": false,
+      "passed": true,
+      "seconds": 0.07866431000002194,
+      "log": "command-013.log",
+      "log_sha256": "c14482f2e18fa8744d499a17fbba42e9f36655b0b4511ba90a1795a3e8ee829a"
+    },
+    {
+      "name": "stokes_hierarchical",
+      "argv": [
+        "${EXE}",
+        "-case",
+        "${WORK}/stokes_hierarchical/basis.json",
+        "-inspect",
+        "-output",
+        "${WORK}/publications/stokes_hierarchical/solution.vtu",
+        "-ksp_max_it",
+        "0",
+        "-snes_max_it",
+        "0"
+      ],
+      "exit_code": 0,
+      "expected_rejection": false,
+      "passed": true,
+      "seconds": 0.07796809199953714,
+      "log": "command-014.log",
+      "log_sha256": "a3435f442174b7680c7ef4741bd1bed3b8b7fcaa4b428ff5648bf4b20f3634f8"
+    },
+    {
+      "name": "prepare-stokes_hierarchical",
+      "argv": [
+        "${EXE}",
+        "-case",
+        "${WORK}/stokes_hierarchical/basis.json",
+        "-prepare",
+        "${WORK}/parts-stokes_hierarchical",
+        "-parts",
+        "2"
+      ],
+      "exit_code": 0,
+      "expected_rejection": false,
+      "passed": true,
+      "seconds": 0.08021465099955094,
+      "log": "command-015.log",
+      "log_sha256": "f83617914cb518feea229b704c7ae8f4aeca687c5bd25c76a0994dd95b5d7cae"
+    },
+    {
+      "name": "stokes_hierarchical-mpi2",
+      "argv": [
+        "${MPIEXEC}",
+        "-n",
+        "2",
+        "${EXE}",
+        "-case",
+        "${WORK}/stokes_hierarchical/basis.json",
+        "-partition",
+        "${WORK}/parts-stokes_hierarchical",
+        "-inspect",
+        "-output",
+        "${WORK}/publications/stokes_hierarchical-mpi2/solution.vtu",
+        "-ksp_max_it",
+        "0",
+        "-snes_max_it",
+        "0"
+      ],
+      "exit_code": 0,
+      "expected_rejection": false,
+      "passed": true,
+      "seconds": 0.14861258800010546,
+      "log": "command-016.log",
+      "log_sha256": "4358ec31d9e0a879d2c22584a5b525e0f8ebd21705fcc05186b4db1a7114e4f9"
+    },
+    {
+      "name": "scalar3d_tet",
+      "argv": [
+        "${EXE}",
+        "-case",
+        "${WORK}/tet/scalar3d.json",
+        "-inspect",
+        "-output",
+        "${WORK}/publications/scalar3d_tet/solution.vtu",
+        "-ksp_max_it",
+        "0",
+        "-snes_max_it",
+        "0",
+        "-hex_ksp_max_it",
+        "0"
+      ],
+      "exit_code": 0,
+      "expected_rejection": false,
+      "passed": true,
+      "seconds": 0.07449874599933537,
+      "log": "command-017.log",
+      "log_sha256": "a00f30bb2d8debee7b8afc9a3990054dc463f6bcea8a11b185c887309be4e1dd"
+    },
+    {
+      "name": "scalar3d_hex",
+      "argv": [
+        "${EXE}",
+        "-case",
+        "${WORK}/scalar3d_hex/case.json",
+        "-inspect",
+        "-output",
+        "${WORK}/publications/scalar3d_hex/solution.vtu",
+        "-ksp_max_it",
+        "0",
+        "-snes_max_it",
+        "0",
+        "-hex_ksp_max_it",
+        "0"
+      ],
+      "exit_code": 0,
+      "expected_rejection": false,
+      "passed": true,
+      "seconds": 0.07563563900021109,
+      "log": "command-018.log",
+      "log_sha256": "bbd8cf96e5e0a26a622636c8ba58ea1a98d25f694143004c233054662403ae7d"
+    },
+    {
+      "name": "scalar3d_mixed",
+      "argv": [
+        "${EXE}",
+        "-case",
+        "${WORK}/scalar3d_mixed/case.json",
+        "-inspect",
+        "-output",
+        "${WORK}/publications/scalar3d_mixed/solution.vtu",
+        "-ksp_max_it",
+        "0",
+        "-snes_max_it",
+        "0",
+        "-hex_ksp_max_it",
+        "0"
+      ],
+      "exit_code": 0,
+      "expected_rejection": false,
+      "passed": true,
+      "seconds": 0.07682405899959122,
+      "log": "command-019.log",
+      "log_sha256": "256c53ec1950eed1336ba0ae2307eb47c047e88aa691a831c923ffb9d3717932"
+    },
+    {
+      "name": "prepare-scalar3d_mixed",
+      "argv": [
+        "${EXE}",
+        "-case",
+        "${WORK}/scalar3d_mixed/case.json",
+        "-prepare",
+        "${WORK}/parts-scalar3d_mixed",
+        "-parts",
+        "2"
+      ],
+      "exit_code": 0,
+      "expected_rejection": false,
+      "passed": true,
+      "seconds": 0.08162261699999362,
+      "log": "command-020.log",
+      "log_sha256": "245038932ceaec58f716341aaebb35400f68ad00b3dee85faa00ee780517c4a9"
+    },
+    {
+      "name": "scalar3d_mixed-mpi2",
+      "argv": [
+        "${MPIEXEC}",
+        "-n",
+        "2",
+        "${EXE}",
+        "-case",
+        "${WORK}/scalar3d_mixed/case.json",
+        "-partition",
+        "${WORK}/parts-scalar3d_mixed",
+        "-inspect",
+        "-output",
+        "${WORK}/publications/scalar3d_mixed-mpi2/solution.vtu",
+        "-ksp_max_it",
+        "0",
+        "-snes_max_it",
+        "0",
+        "-hex_ksp_max_it",
+        "0"
+      ],
+      "exit_code": 0,
+      "expected_rejection": false,
+      "passed": true,
+      "seconds": 0.1411288199997216,
+      "log": "command-021.log",
+      "log_sha256": "30667bf528811eb8daf8816f94bc2576597efa4dcaa30563cc63a3859580c1c6"
+    },
+    {
+      "name": "fixed_scalar",
+      "argv": [
+        "${EXE}",
+        "-case",
+        "${WORK}/fixed_scalar/case.json",
+        "-inspect",
+        "-output",
+        "${WORK}/publications/fixed_scalar/solution.vtu",
+        "-ksp_max_it",
+        "0",
+        "-snes_max_it",
+        "0"
+      ],
+      "exit_code": 0,
+      "expected_rejection": false,
+      "passed": true,
+      "seconds": 0.0805292590002864,
+      "log": "command-022.log",
+      "log_sha256": "0afc726e55eb39fa4ec02bd32c0f140ab07760a0a95454d3387a64cf90b0aacc"
+    },
+    {
+      "name": "prepare-fixed_scalar",
+      "argv": [
+        "${EXE}",
+        "-case",
+        "${WORK}/fixed_scalar/case.json",
+        "-prepare",
+        "${WORK}/parts-fixed_scalar",
+        "-parts",
+        "2"
+      ],
+      "exit_code": 0,
+      "expected_rejection": false,
+      "passed": true,
+      "seconds": 0.07652158400014741,
+      "log": "command-023.log",
+      "log_sha256": "270d2478af7ce4702014dc68528344c932d4c3fa329c46bd04c03712816bc0d4"
+    },
+    {
+      "name": "fixed_scalar-mpi2",
+      "argv": [
+        "${MPIEXEC}",
+        "-n",
+        "2",
+        "${EXE}",
+        "-case",
+        "${WORK}/fixed_scalar/case.json",
+        "-partition",
+        "${WORK}/parts-fixed_scalar",
+        "-inspect",
+        "-output",
+        "${WORK}/publications/fixed_scalar-mpi2/solution.vtu",
+        "-ksp_max_it",
+        "0",
+        "-snes_max_it",
+        "0"
+      ],
+      "exit_code": 0,
+      "expected_rejection": false,
+      "passed": true,
+      "seconds": 0.1496176700002252,
+      "log": "command-024.log",
+      "log_sha256": "9ac64e0fb35606d225ed88d32f2310314c308d6f5d473586548d88e7013bfa78"
+    },
+    {
+      "name": "fixed_elastic",
+      "argv": [
+        "${EXE}",
+        "-case",
+        "${WORK}/fixed_elastic/case.json",
+        "-inspect",
+        "-output",
+        "${WORK}/publications/fixed_elastic/solution.vtu",
+        "-ksp_max_it",
+        "0",
+        "-snes_max_it",
+        "0"
+      ],
+      "exit_code": 0,
+      "expected_rejection": false,
+      "passed": true,
+      "seconds": 0.07944472999952268,
+      "log": "command-025.log",
+      "log_sha256": "c034d0b065c1feea58a0517a391f8bf4e4a2caa6bf46271cfcb561d202142a3d"
+    },
+    {
+      "name": "prepare-fixed_elastic",
+      "argv": [
+        "${EXE}",
+        "-case",
+        "${WORK}/fixed_elastic/case.json",
+        "-prepare",
+        "${WORK}/parts-fixed_elastic",
+        "-parts",
+        "2"
+      ],
+      "exit_code": 0,
+      "expected_rejection": false,
+      "passed": true,
+      "seconds": 0.07880602299974271,
+      "log": "command-026.log",
+      "log_sha256": "dc3f834345109e0896238ba52e49774ffb58b4275b961ad224f98381b31423bb"
+    },
+    {
+      "name": "fixed_elastic-mpi2",
+      "argv": [
+        "${MPIEXEC}",
+        "-n",
+        "2",
+        "${EXE}",
+        "-case",
+        "${WORK}/fixed_elastic/case.json",
+        "-partition",
+        "${WORK}/parts-fixed_elastic",
+        "-inspect",
+        "-output",
+        "${WORK}/publications/fixed_elastic-mpi2/solution.vtu",
+        "-ksp_max_it",
+        "0",
+        "-snes_max_it",
+        "0"
+      ],
+      "exit_code": 0,
+      "expected_rejection": false,
+      "passed": true,
+      "seconds": 0.16933106299984502,
+      "log": "command-027.log",
+      "log_sha256": "038c8e7c3529a71b8ab7e49d59152fbdcb6b513dd1a0967f55f38edcb51b2909"
+    },
+    {
+      "name": "inspect-unsupported-fsi-matching",
+      "argv": [
+        "${EXE}",
+        "-case",
+        "${WORK}/fsi_matching/versioned.json",
+        "-inspect",
+        "-output",
+        "${WORK}/publications/inspect-unsupported-fsi-matching/solution.vtu"
+      ],
+      "exit_code": 1,
+      "expected_rejection": true,
+      "passed": true,
+      "seconds": 0.08447132099990995,
+      "log": "command-028.log",
+      "log_sha256": "2e07e4b1e0d80e80100e16d61412e7ac80950a48783092f7e1a56182604eaddf"
+    },
+    {
+      "name": "fsi_nonmatching",
+      "argv": [
+        "${EXE}",
+        "-case",
+        "${WORK}/fsi_nonmatching/versioned.json",
+        "-inspect",
+        "-output",
+        "${WORK}/publications/fsi_nonmatching/solution.vtu",
+        "-ksp_max_it",
+        "0",
+        "-snes_max_it",
+        "0",
+        "-checkpoint",
+        "${WORK}/inspection-checkpoints/fsi_nonmatching"
+      ],
+      "exit_code": 0,
+      "expected_rejection": false,
+      "passed": true,
+      "seconds": 0.08848364000004949,
+      "log": "command-029.log",
+      "log_sha256": "aa16434e777c1a4303c2c535296e0eb587ce6bbebbf78912c90fd5193bd557df"
+    },
+    {
+      "name": "prepare-fsi_nonmatching",
+      "argv": [
+        "${EXE}",
+        "-case",
+        "${WORK}/fsi_nonmatching/versioned.json",
+        "-prepare",
+        "${WORK}/parts-fsi_nonmatching",
+        "-parts",
+        "2"
+      ],
+      "exit_code": 0,
+      "expected_rejection": false,
+      "passed": true,
+      "seconds": 0.0875429379993875,
+      "log": "command-030.log",
+      "log_sha256": "120dd4c08774aa01040b025a788d13069c2525f556868ed5ca9c5910744a00dc"
+    },
+    {
+      "name": "fsi_nonmatching-mpi2",
+      "argv": [
+        "${MPIEXEC}",
+        "-n",
+        "2",
+        "${EXE}",
+        "-case",
+        "${WORK}/fsi_nonmatching/versioned.json",
+        "-partition",
+        "${WORK}/parts-fsi_nonmatching",
+        "-inspect",
+        "-output",
+        "${WORK}/publications/fsi_nonmatching-mpi2/solution.vtu",
+        "-ksp_max_it",
+        "0",
+        "-snes_max_it",
+        "0",
+        "-checkpoint",
+        "${WORK}/inspection-checkpoints/fsi_nonmatching"
+      ],
+      "exit_code": 0,
+      "expected_rejection": false,
+      "passed": true,
+      "seconds": 0.15775361600026372,
+      "log": "command-031.log",
+      "log_sha256": "30dbef754a2ffa65402f11b580e878cecd8d9b5e7ba72b115e4ebc06ca792f0f"
+    },
+    {
+      "name": "dry-run-alias",
+      "argv": [
+        "${EXE}",
+        "-case",
+        "${WORK}/scalar2d_tables/initial-table.json",
+        "-dry_run",
+        "-output",
+        "${WORK}/publications/scalar2d_tables/solution.vtu",
+        "-ksp_max_it",
+        "0",
+        "-snes_max_it",
+        "0"
+      ],
+      "exit_code": 0,
+      "expected_rejection": false,
+      "passed": true,
+      "seconds": 0.07894294499965326,
+      "log": "command-032.log",
+      "log_sha256": "d104c4fd380eca934c1ef0e460b24a147a4052ec0f9560bb5540bc06a6dd49bd"
+    },
+    {
+      "name": "future-scope",
+      "argv": [
+        "${EXE}",
+        "-case",
+        "${WORK}/scalar2d_tables/future-overflow.json",
+        "-inspect",
+        "-output",
+        "${WORK}/publications/future-scope/solution.vtu",
+        "-ksp_max_it",
+        "0",
+        "-snes_max_it",
+        "0"
+      ],
+      "exit_code": 0,
+      "expected_rejection": false,
+      "passed": true,
+      "seconds": 0.08116393999989668,
+      "log": "command-033.log",
+      "log_sha256": "8bfc182b84ae7b8626cae6458a0099b1f761e76630826dd2f23d2634dd09e32c"
+    },
+    {
+      "name": "reject-version",
+      "argv": [
+        "${EXE}",
+        "-case",
+        "${WORK}/tet/reject-version.json",
+        "-inspect",
+        "-output",
+        "${WORK}/publications/reject-version/solution.vtu"
+      ],
+      "exit_code": 1,
+      "expected_rejection": true,
+      "passed": true,
+      "seconds": 0.07630403399980423,
+      "log": "command-034.log",
+      "log_sha256": "ab6d8c39eeb8832c3dd0e2031b7ec5a5c0627dcdd1b096af1a60f1b8a77f8c4b"
+    },
+    {
+      "name": "reject-unknown-root",
+      "argv": [
+        "${EXE}",
+        "-case",
+        "${WORK}/tet/reject-unknown-root.json",
+        "-inspect",
+        "-output",
+        "${WORK}/publications/reject-unknown-root/solution.vtu"
+      ],
+      "exit_code": 1,
+      "expected_rejection": true,
+      "passed": true,
+      "seconds": 0.0743477329997404,
+      "log": "command-035.log",
+      "log_sha256": "95efc2a387a8b4d902b6c1504a790a9760d6c57268f4a3745a279b49bda5f88f"
+    },
+    {
+      "name": "reject-multiple-physics",
+      "argv": [
+        "${EXE}",
+        "-case",
+        "${WORK}/tet/reject-multiple-physics.json",
+        "-inspect",
+        "-output",
+        "${WORK}/publications/reject-multiple-physics/solution.vtu"
+      ],
+      "exit_code": 1,
+      "expected_rejection": true,
+      "passed": true,
+      "seconds": 0.07458384400069917,
+      "log": "command-036.log",
+      "log_sha256": "696463c7ae22e2b0a6ca14dea320a934860b565f38aea6924237a2791e5ab5dd"
+    },
+    {
+      "name": "reject-stokes-basis",
+      "argv": [
+        "${EXE}",
+        "-case",
+        "${WORK}/stokes_hierarchical/reject-stokes-basis.json",
+        "-inspect",
+        "-output",
+        "${WORK}/publications/reject-stokes-basis/solution.vtu"
+      ],
+      "exit_code": 1,
+      "expected_rejection": true,
+      "passed": true,
+      "seconds": 0.07533999800034508,
+      "log": "command-037.log",
+      "log_sha256": "bf2ef89ab26aa1a3ec5477c4314915e555d1f9972c07453eb6bb87291de6c4da"
+    },
+    {
+      "name": "reject-stokes-time",
+      "argv": [
+        "${EXE}",
+        "-case",
+        "${WORK}/stokes_hierarchical/reject-stokes-time.json",
+        "-inspect",
+        "-output",
+        "${WORK}/publications/reject-stokes-time/solution.vtu"
+      ],
+      "exit_code": 1,
+      "expected_rejection": true,
+      "passed": true,
+      "seconds": 0.07500975600032689,
+      "log": "command-038.log",
+      "log_sha256": "2d6126850a3083292f27c757f6620a03266810a9566aaa5bb2ab3eb371695ee9"
+    },
+    {
+      "name": "reject-stokes-mms-source",
+      "argv": [
+        "${EXE}",
+        "-case",
+        "${WORK}/stokes_hierarchical/reject-stokes-mms-source.json",
+        "-inspect",
+        "-output",
+        "${WORK}/publications/reject-stokes-mms-source/solution.vtu"
+      ],
+      "exit_code": 1,
+      "expected_rejection": true,
+      "passed": true,
+      "seconds": 0.07304617400041025,
+      "log": "command-039.log",
+      "log_sha256": "7011182d9a23f48089f2a65b6602e6838eae4ec0b80b18e9b5af69881b1e2b6e"
+    },
+    {
+      "name": "reject-stokes-vector-width",
+      "argv": [
+        "${EXE}",
+        "-case",
+        "${WORK}/stokes_hierarchical/reject-stokes-vector-width.json",
+        "-inspect",
+        "-output",
+        "${WORK}/publications/reject-stokes-vector-width/solution.vtu"
+      ],
+      "exit_code": 1,
+      "expected_rejection": true,
+      "passed": true,
+      "seconds": 0.07291383299980225,
+      "log": "command-040.log",
+      "log_sha256": "c37ffcfc6c7389230f9067d2e4f2d43d2a56a7cdc110a453a116e2113f6bca9c"
+    },
+    {
+      "name": "reject-scalar3d-basis",
+      "argv": [
+        "${EXE}",
+        "-case",
+        "${WORK}/scalar3d_mixed/reject-scalar3d-basis.json",
+        "-inspect",
+        "-output",
+        "${WORK}/publications/reject-scalar3d-basis/solution.vtu"
+      ],
+      "exit_code": 1,
+      "expected_rejection": true,
+      "passed": true,
+      "seconds": 0.07647333000022627,
+      "log": "command-041.log",
+      "log_sha256": "082c62112b353a1c7827a22375e6fa2c229bc319e6b94f84fb03657ba7567324"
+    },
+    {
+      "name": "reject-degree1-pa",
+      "argv": [
+        "${EXE}",
+        "-case",
+        "${WORK}/scalar3d_mixed/reject-degree1-pa.json",
+        "-inspect",
+        "-output",
+        "${WORK}/publications/reject-degree1-pa/solution.vtu"
+      ],
+      "exit_code": 1,
+      "expected_rejection": true,
+      "passed": true,
+      "seconds": 0.07363568099935947,
+      "log": "command-042.log",
+      "log_sha256": "bc21df436c58df90efa6733ae5d4c49315e99a1847cb426b602fc4176e6c3eb2"
+    },
+    {
+      "name": "reject-degree1-cubic",
+      "argv": [
+        "${EXE}",
+        "-case",
+        "${WORK}/scalar3d_mixed/reject-degree1-cubic.json",
+        "-inspect",
+        "-output",
+        "${WORK}/publications/reject-degree1-cubic/solution.vtu"
+      ],
+      "exit_code": 1,
+      "expected_rejection": true,
+      "passed": true,
+      "seconds": 0.0742368160008482,
+      "log": "command-043.log",
+      "log_sha256": "73805750d5bbd14c6f35564f866169b4aa32d8e6e316554f1fee72a80883e075"
+    },
+    {
+      "name": "reject-high-order-mixed",
+      "argv": [
+        "${MPIEXEC}",
+        "-n",
+        "2",
+        "${EXE}",
+        "-case",
+        "${WORK}/scalar3d_mixed/reject-high-order-mixed.json",
+        "-partition",
+        "${WORK}/parts-scalar3d_mixed",
+        "-inspect",
+        "-output",
+        "${WORK}/publications/reject-high-order-mixed/solution.vtu"
+      ],
+      "exit_code": 1,
+      "expected_rejection": true,
+      "passed": true,
+      "seconds": 0.3640488450000703,
+      "log": "command-044.log",
+      "log_sha256": "cb6044855673b942468e03ea96ad68a5204ac460f6dd176ed8c8b277f320c22d"
+    },
+    {
+      "name": "reject-scalar3d-mms-value",
+      "argv": [
+        "${EXE}",
+        "-case",
+        "${WORK}/scalar3d_mixed/reject-scalar3d-mms-value.json",
+        "-inspect",
+        "-output",
+        "${WORK}/publications/reject-scalar3d-mms-value/solution.vtu"
+      ],
+      "exit_code": 1,
+      "expected_rejection": true,
+      "passed": true,
+      "seconds": 0.07742576700002246,
+      "log": "command-045.log",
+      "log_sha256": "402777a1198e6bd3d617c4f65ae8e00e6b152b1f1639aa2f762be502da8d33fe"
+    },
+    {
+      "name": "reject-unknown-region",
+      "argv": [
+        "${MPIEXEC}",
+        "-n",
+        "2",
+        "${EXE}",
+        "-case",
+        "${WORK}/scalar3d_mixed/reject-unknown-region.json",
+        "-partition",
+        "${WORK}/parts-scalar3d_mixed",
+        "-inspect",
+        "-output",
+        "${WORK}/publications/reject-unknown-region/solution.vtu"
+      ],
+      "exit_code": 1,
+      "expected_rejection": true,
+      "passed": true,
+      "seconds": 0.3774332940001841,
+      "log": "command-046.log",
+      "log_sha256": "8a2e1800de71d8e0e2ca30393503840c82d9de4efd4d2d151b08e5f17eeac228"
+    },
+    {
+      "name": "reject-new-model-pc-recipe",
+      "argv": [
+        "${EXE}",
+        "-case",
+        "${WORK}/scalar3d_mixed/reject-new-model-pc-recipe.json",
+        "-inspect",
+        "-output",
+        "${WORK}/publications/reject-new-model-pc-recipe/solution.vtu"
+      ],
+      "exit_code": 1,
+      "expected_rejection": true,
+      "passed": true,
+      "seconds": 0.08156279699960578,
+      "log": "command-047.log",
+      "log_sha256": "be1d0c540270c3283979a6d78088654cb6c30adb413a54a3fbe83885cb5d0e2d"
+    },
+    {
+      "name": "reject-table-order",
+      "argv": [
+        "${EXE}",
+        "-case",
+        "${WORK}/scalar2d_tables/reject-table-order.json",
+        "-inspect",
+        "-output",
+        "${WORK}/publications/reject-table-order/solution.vtu"
+      ],
+      "exit_code": 1,
+      "expected_rejection": true,
+      "passed": true,
+      "seconds": 0.07667993500035664,
+      "log": "command-048.log",
+      "log_sha256": "f295112925aa9ac04206832673153ee4f80f953118f0b7c4e14ff5956a0e51dc"
+    },
+    {
+      "name": "reject-nonmatching-bdf2",
+      "argv": [
+        "${EXE}",
+        "-case",
+        "${WORK}/fsi_nonmatching/reject-nonmatching-bdf2.json",
+        "-inspect",
+        "-output",
+        "${WORK}/publications/reject-nonmatching-bdf2/solution.vtu"
+      ],
+      "exit_code": 1,
+      "expected_rejection": true,
+      "passed": true,
+      "seconds": 0.07777861100021255,
+      "log": "command-049.log",
+      "log_sha256": "1ed7c37c7dce4d678179f8afb8e9362638c4315c3f887adc3be7149db5dd3179"
+    },
+    {
+      "name": "reject-nonmatching-rcr",
+      "argv": [
+        "${EXE}",
+        "-case",
+        "${WORK}/fsi_nonmatching/reject-nonmatching-rcr.json",
+        "-inspect",
+        "-output",
+        "${WORK}/publications/reject-nonmatching-rcr/solution.vtu"
+      ],
+      "exit_code": 1,
+      "expected_rejection": true,
+      "passed": true,
+      "seconds": 0.07500992000041151,
+      "log": "command-050.log",
+      "log_sha256": "a187bbda589b58cac9dece217e48eca7227e4e653d594f6e87758680df2376af"
+    },
+    {
+      "name": "reject-stokes-quad",
+      "argv": [
+        "${EXE}",
+        "-case",
+        "${WORK}/stokes_hierarchical/reject-stokes-quad.json",
+        "-inspect",
+        "-output",
+        "${WORK}/publications/reject-stokes-quad/solution.vtu"
+      ],
+      "exit_code": 1,
+      "expected_rejection": true,
+      "passed": true,
+      "seconds": 0.07332530800067616,
+      "log": "command-051.log",
+      "log_sha256": "5d82227adaab1ee51f07e96c120d70fbfdd60da31378f95ccd8712099ec9efd4"
+    },
+    {
+      "name": "inspect-unsupported-fluid",
+      "argv": [
+        "${EXE}",
+        "-case",
+        "${WORK}/legacy-fluid.json",
+        "-inspect",
+        "-output",
+        "${WORK}/publications/inspect-unsupported-fluid/solution.vtu"
+      ],
+      "exit_code": 1,
+      "expected_rejection": true,
+      "passed": true,
+      "seconds": 0.07777513499968336,
+      "log": "command-052.log",
+      "log_sha256": "be2e637716cd3f897a6a7068bbb8cc7f3a00f55c7489ae8f0843a2868261a7a8"
+    },
+    {
+      "name": "inspect-unsupported-solid",
+      "argv": [
+        "${EXE}",
+        "-case",
+        "${WORK}/legacy-solid.json",
+        "-inspect",
+        "-output",
+        "${WORK}/publications/inspect-unsupported-solid/solution.vtu"
+      ],
+      "exit_code": 1,
+      "expected_rejection": true,
+      "passed": true,
+      "seconds": 0.08827637299964408,
+      "log": "command-053.log",
+      "log_sha256": "4583ad673f0f6711c30eaeeb9562e2c192fce76b3521238c6370089a6f3216f9"
+    },
+    {
+      "name": "inspect-unsupported-motion",
+      "argv": [
+        "${EXE}",
+        "-case",
+        "${WORK}/legacy-motion.json",
+        "-inspect",
+        "-output",
+        "${WORK}/publications/inspect-unsupported-motion/solution.vtu"
+      ],
+      "exit_code": 1,
+      "expected_rejection": true,
+      "passed": true,
+      "seconds": 0.0780327929996929,
+      "log": "command-054.log",
+      "log_sha256": "77aeb2f789937af6c048d0ec2ae68ee5fc1ed883838b97fa3ac2eb3faba131d8"
+    },
+    {
+      "name": "reject-inspect-prepare",
+      "argv": [
+        "${EXE}",
+        "-case",
+        "${WORK}/tet/case.json",
+        "-inspect",
+        "-output",
+        "${WORK}/publications/reject-inspect-prepare/solution.vtu",
+        "-prepare",
+        "${WORK}/forbidden-prepare",
+        "-parts",
+        "2"
+      ],
+      "exit_code": 1,
+      "expected_rejection": true,
+      "passed": true,
+      "seconds": 0.074785423999856,
+      "log": "command-055.log",
+      "log_sha256": "293bf810a49ed9c6a27a8a4f158d97cf64bd349d740ca945dcfb5be27fbe10ea"
+    },
+    {
+      "name": "create-partial-checkpoint",
+      "argv": [
+        "${MPIEXEC}",
+        "-n",
+        "2",
+        "${EXE}",
+        "-case",
+        "${WORK}/scalar2d_tables/initial-table.json",
+        "-partition",
+        "${WORK}/parts-scalar2d_tables",
+        "-checkpoint",
+        "${WORK}/checkpoint-fixture",
+        "-stop_after",
+        "1",
+        "-output",
+        "${WORK}/solve-fixture/solution.vtu"
+      ],
+      "exit_code": 0,
+      "expected_rejection": false,
+      "passed": true,
+      "seconds": 0.17632444100036082,
+      "log": "command-056.log",
+      "log_sha256": "b1643d1c2492bb12bb04d96e17fe0bb13e4c348fff4faa5a3451980871feeab8"
+    },
+    {
+      "name": "inspect-restored-stage",
+      "argv": [
+        "${MPIEXEC}",
+        "-n",
+        "2",
+        "${EXE}",
+        "-case",
+        "${WORK}/scalar2d_tables/initial-table.json",
+        "-partition",
+        "${WORK}/parts-scalar2d_tables",
+        "-inspect",
+        "-output",
+        "${WORK}/publications/inspect-restored-stage/solution.vtu",
+        "-ksp_max_it",
+        "0",
+        "-snes_max_it",
+        "0",
+        "-restart",
+        "${WORK}/checkpoint-fixture",
+        "-checkpoint",
+        "${WORK}/checkpoint-fixture"
+      ],
+      "exit_code": 0,
+      "expected_rejection": false,
+      "passed": true,
+      "seconds": 0.14581431599981443,
+      "log": "command-057.log",
+      "log_sha256": "46af4950b81da3ccf30ca66a047d916b1e4b04ec07a1910f9d6a128c0c20908e"
+    },
+    {
+      "name": "reject-future-initial-identity",
+      "argv": [
+        "${MPIEXEC}",
+        "-n",
+        "2",
+        "${EXE}",
+        "-case",
+        "${WORK}/scalar2d_tables/changed-future-initial.json",
+        "-partition",
+        "${WORK}/parts-scalar2d_tables",
+        "-inspect",
+        "-output",
+        "${WORK}/publications/reject-future-initial-identity/solution.vtu",
+        "-restart",
+        "${WORK}/checkpoint-fixture",
+        "-checkpoint",
+        "${WORK}/checkpoint-fixture"
+      ],
+      "exit_code": 1,
+      "expected_rejection": true,
+      "passed": true,
+      "seconds": 0.10136207300001843,
+      "log": "command-058.log",
+      "log_sha256": "d97def9eb21e114ba7cb6d8e3a617e74a17a0fae056b5d56a942a82a1359c868"
+    },
+    {
+      "name": "complete-checkpoint-fixture",
+      "argv": [
+        "${MPIEXEC}",
+        "-n",
+        "2",
+        "${EXE}",
+        "-case",
+        "${WORK}/scalar2d_tables/initial-table.json",
+        "-partition",
+        "${WORK}/parts-scalar2d_tables",
+        "-restart",
+        "${WORK}/checkpoint-fixture",
+        "-checkpoint",
+        "${WORK}/checkpoint-fixture",
+        "-output",
+        "${WORK}/solve-fixture/solution.vtu"
+      ],
+      "exit_code": 0,
+      "expected_rejection": false,
+      "passed": true,
+      "seconds": 0.15652595199935604,
+      "log": "command-059.log",
+      "log_sha256": "e6a6bce2240b8d416fc9ff86b82010e8f18139ae858ac2bf3b658d0d801955bc"
+    },
+    {
+      "name": "reject-solve-after-final-time",
+      "argv": [
+        "${MPIEXEC}",
+        "-n",
+        "2",
+        "${EXE}",
+        "-case",
+        "${WORK}/scalar2d_tables/initial-table.json",
+        "-partition",
+        "${WORK}/parts-scalar2d_tables",
+        "-restart",
+        "${WORK}/checkpoint-fixture",
+        "-output",
+        "${WORK}/solve-fixture/solution.vtu"
+      ],
+      "exit_code": 1,
+      "expected_rejection": true,
+      "passed": true,
+      "seconds": 0.09802615699936723,
+      "log": "command-060.log",
+      "log_sha256": "3ea4c6517004812de929a63f379a955885906e964e98d49b20792ce7b1df6b39"
+    },
+    {
+      "name": "inspect-completed-restart",
+      "argv": [
+        "${MPIEXEC}",
+        "-n",
+        "2",
+        "${EXE}",
+        "-case",
+        "${WORK}/scalar2d_tables/initial-table.json",
+        "-partition",
+        "${WORK}/parts-scalar2d_tables",
+        "-inspect",
+        "-output",
+        "${WORK}/publications/inspect-completed-restart/solution.vtu",
+        "-ksp_max_it",
+        "0",
+        "-snes_max_it",
+        "0",
+        "-restart",
+        "${WORK}/checkpoint-fixture",
+        "-checkpoint",
+        "${WORK}/checkpoint-fixture"
+      ],
+      "exit_code": 0,
+      "expected_rejection": false,
+      "passed": true,
+      "seconds": 0.14572826899984648,
+      "log": "command-061.log",
+      "log_sha256": "939d763ccd86ae649c128d2b6ea7e33f7c361bda702f5f423a4a7643a4bf4bc1"
+    },
+    {
+      "name": "hex-q2-assembled",
+      "argv": [
+        "${EXE}",
+        "-case",
+        "${WORK}/hex-q2/assembled.json",
+        "-inspect",
+        "-output",
+        "${WORK}/publications/hex-q2-assembled/solution.vtu",
+        "-ksp_max_it",
+        "0",
+        "-snes_max_it",
+        "0",
+        "-hex_ksp_max_it",
+        "0"
+      ],
+      "exit_code": 0,
+      "expected_rejection": false,
+      "passed": true,
+      "seconds": 0.08164515299995401,
+      "log": "command-062.log",
+      "log_sha256": "7d8137ee05df28ea813ee8ae2018b8fe897e6d17ecd34c3024d32402087c9ffb"
+    },
+    {
+      "name": "hex-outer-pc-override",
+      "argv": [
+        "${EXE}",
+        "-case",
+        "${WORK}/hex-q2/assembled.json",
+        "-inspect",
+        "-output",
+        "${WORK}/publications/hex-outer-pc-override/solution.vtu",
+        "-ksp_max_it",
+        "0",
+        "-snes_max_it",
+        "0",
+        "-hex_ksp_max_it",
+        "0",
+        "-hex_pc_type",
+        "none"
+      ],
+      "exit_code": 0,
+      "expected_rejection": false,
+      "passed": true,
+      "seconds": 0.08608751500014478,
+      "log": "command-063.log",
+      "log_sha256": "f1087f78fb9f3357ea05b3d09129c0d462df005fccde2e8d23720edeaaef1ba9"
+    },
+    {
+      "name": "hex-coarse-pc-override",
+      "argv": [
+        "${EXE}",
+        "-case",
+        "${WORK}/hex-q2/assembled.json",
+        "-inspect",
+        "-output",
+        "${WORK}/publications/hex-coarse-pc-override/solution.vtu",
+        "-ksp_max_it",
+        "0",
+        "-snes_max_it",
+        "0",
+        "-hex_ksp_max_it",
+        "0",
+        "-hex_coarse_pc_type",
+        "jacobi"
+      ],
+      "exit_code": 0,
+      "expected_rejection": false,
+      "passed": true,
+      "seconds": 0.13790465300007781,
+      "log": "command-064.log",
+      "log_sha256": "3ff8f5480cc56ec739071b7c5779fdae6c75ea5956ca03ac8e95d74dfde059f1"
+    },
+    {
+      "name": "hex-q2-partial_assembly",
+      "argv": [
+        "${EXE}",
+        "-case",
+        "${WORK}/hex-q2/partial_assembly.json",
+        "-inspect",
+        "-output",
+        "${WORK}/publications/hex-q2-partial_assembly/solution.vtu",
+        "-ksp_max_it",
+        "0",
+        "-snes_max_it",
+        "0",
+        "-hex_ksp_max_it",
+        "0"
+      ],
+      "exit_code": 0,
+      "expected_rejection": false,
+      "passed": true,
+      "seconds": 0.08589017800022702,
+      "log": "command-065.log",
+      "log_sha256": "c198e787eafcec717f143902eb90af4ff3b4c6d8155641d7e613bb21d770dee3"
+    },
+    {
+      "name": "prepare-hex-q2-partial_assembly",
+      "argv": [
+        "${EXE}",
+        "-case",
+        "${WORK}/hex-q2/partial_assembly.json",
+        "-prepare",
+        "${WORK}/parts-hex-q2-partial_assembly",
+        "-parts",
+        "2"
+      ],
+      "exit_code": 0,
+      "expected_rejection": false,
+      "passed": true,
+      "seconds": 0.07762281600025744,
+      "log": "command-066.log",
+      "log_sha256": "f42ffad56504171082c791f3a4f4bdf875bdaef25a7a6003f4a832364c596aff"
+    },
+    {
+      "name": "hex-q2-partial_assembly-mpi2",
+      "argv": [
+        "${MPIEXEC}",
+        "-n",
+        "2",
+        "${EXE}",
+        "-case",
+        "${WORK}/hex-q2/partial_assembly.json",
+        "-partition",
+        "${WORK}/parts-hex-q2-partial_assembly",
+        "-inspect",
+        "-output",
+        "${WORK}/publications/hex-q2-partial_assembly-mpi2/solution.vtu",
+        "-ksp_max_it",
+        "0",
+        "-snes_max_it",
+        "0",
+        "-hex_ksp_max_it",
+        "0"
+      ],
+      "exit_code": 0,
+      "expected_rejection": false,
+      "passed": true,
+      "seconds": 0.15940034100003686,
+      "log": "command-067.log",
+      "log_sha256": "2b43e6857810755bc1356b7fa26ae85a1379b2566aeb07c4cfe619bf29fa359a"
+    },
+    {
+      "name": "hex-q3-assembled",
+      "argv": [
+        "${EXE}",
+        "-case",
+        "${WORK}/hex-q3/assembled.json",
+        "-inspect",
+        "-output",
+        "${WORK}/publications/hex-q3-assembled/solution.vtu",
+        "-ksp_max_it",
+        "0",
+        "-snes_max_it",
+        "0",
+        "-hex_ksp_max_it",
+        "0"
+      ],
+      "exit_code": 0,
+      "expected_rejection": false,
+      "passed": true,
+      "seconds": 0.09296222000011767,
+      "log": "command-068.log",
+      "log_sha256": "e2fd7fcae8ad7baab5957a7b0755fd65ce2ce847ed2c50ecb4aa08d6bed97326"
+    },
+    {
+      "name": "hex-q3-partial_assembly",
+      "argv": [
+        "${EXE}",
+        "-case",
+        "${WORK}/hex-q3/partial_assembly.json",
+        "-inspect",
+        "-output",
+        "${WORK}/publications/hex-q3-partial_assembly/solution.vtu",
+        "-ksp_max_it",
+        "0",
+        "-snes_max_it",
+        "0",
+        "-hex_ksp_max_it",
+        "0"
+      ],
+      "exit_code": 0,
+      "expected_rejection": false,
+      "passed": true,
+      "seconds": 0.08337008299986337,
+      "log": "command-069.log",
+      "log_sha256": "e74e1ee0bfc569b19e6c20b9ce39cbfada40231fd7f4e5f02783c290d84f1f66"
+    },
+    {
+      "name": "prepare-hex-q3-partial_assembly",
+      "argv": [
+        "${EXE}",
+        "-case",
+        "${WORK}/hex-q3/partial_assembly.json",
+        "-prepare",
+        "${WORK}/parts-hex-q3-partial_assembly",
+        "-parts",
+        "2"
+      ],
+      "exit_code": 0,
+      "expected_rejection": false,
+      "passed": true,
+      "seconds": 0.09100300900081493,
+      "log": "command-070.log",
+      "log_sha256": "0e99ecf60ecc6b05c8fa3f246f2988f942a402f4083023e1fd83489636677a82"
+    },
+    {
+      "name": "hex-q3-partial_assembly-mpi2",
+      "argv": [
+        "${MPIEXEC}",
+        "-n",
+        "2",
+        "${EXE}",
+        "-case",
+        "${WORK}/hex-q3/partial_assembly.json",
+        "-partition",
+        "${WORK}/parts-hex-q3-partial_assembly",
+        "-inspect",
+        "-output",
+        "${WORK}/publications/hex-q3-partial_assembly-mpi2/solution.vtu",
+        "-ksp_max_it",
+        "0",
+        "-snes_max_it",
+        "0",
+        "-hex_ksp_max_it",
+        "0"
+      ],
+      "exit_code": 0,
+      "expected_rejection": false,
+      "passed": true,
+      "seconds": 0.15081655100038915,
+      "log": "command-071.log",
+      "log_sha256": "a18faa5d681768c658852e3e441259f6acc3473bbe6ecaad2d73d1ec4e75e378"
+    }
+  ]
+}

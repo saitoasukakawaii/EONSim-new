@@ -12,6 +12,8 @@
 #include "eonsim/fsi_pressure_operators.hpp"
 #include "eonsim/fsi_coupling_pattern.hpp"
 #include "eonsim/reduced_layout.hpp"
+#include "eonsim/form_graph.hpp"
+#include "eonsim/problem_plan.hpp"
 #include "eonsim/motion.hpp"
 #include "eonsim/solid_element.hpp"
 #include <algorithm>
@@ -44,6 +46,8 @@ double fsi_pressure(const FsiConfig& config,double time) {
 template<bool Elastic>
 FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& config)
 {
+    if(config.inspect && !mesh.reference_projection)
+        throw std::runtime_error("FSI inspect requires the reference_projection interface");
     const auto& f=config.fsi;
     const bool coupled_mesh=f.mesh_elasticity_poisson.has_value();
     const auto& outlets=f.domains.rcr_outlets;
@@ -52,9 +56,11 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
     for(std::size_t i=0;i<outlets.size();++i) outlet_by_tag.emplace(outlets[i].tag,i);
     const bool bdf2=config.time_integration.scheme==TimeScheme::bdf2;
     const bool alpha=config.time_integration.scheme==TimeScheme::generalized_alpha;
+    if(mesh.reference_projection&&(!Elastic||bdf2||alpha))throw std::runtime_error("Reference projection FSI requires elastic backward Euler");
     PetscBool finite_difference=PETSC_FALSE,coo=PETSC_FALSE,assembly_report=PETSC_FALSE,residual_coo=PETSC_TRUE;
     PetscBool overlap=PETSC_FALSE,matrix_free=PETSC_FALSE,reduced_pc=PETSC_FALSE;
     PetscBool partial_assembly=PETSC_FALSE,action_simd=PETSC_FALSE,action_overlap=PETSC_FALSE;
+    PetscBool verify_projection_action=PETSC_FALSE;
     PetscInt threads=1;
     EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-fsi_fd_tangent",&finite_difference,nullptr));
     EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-fsi_coo",&coo,nullptr));
@@ -64,6 +70,8 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
     EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-fsi_matrix_free",&matrix_free,nullptr));
     EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-fsi_reduced_pc",&reduced_pc,nullptr));
     EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-fsi_partial_assembly",&partial_assembly,nullptr));
+    EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-verify_reference_projection_action",&verify_projection_action,nullptr));
+    if(verify_projection_action&&(!matrix_free||!mesh.reference_projection))throw std::runtime_error("Projected action verification requires projected exact matrix-free FSI");
     EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-fsi_matrix_free_simd",&action_simd,nullptr));
     action_overlap=overlap;
     PetscBool action_overlap_set=PETSC_FALSE;
@@ -197,7 +205,8 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
         if(!std::isfinite(scale)) throw std::runtime_error("Nonfinite FSI inlet waveform");
         return scale;
     };
-    const auto interface_faces=fsi_interface_faces(comm,mesh,interface,dual?f.domains.fluid_region:0);
+    const auto interface_faces=fsi_interface_faces(comm,mesh,interface,dual?f.domains.fluid_region:0,
+        mesh.reference_projection?f.domains.fluid_interface:0);
     const bool mass_history=f.inlet_flow&&f.output_interval>0;
     enum MassFace : unsigned char { interior=0, inward_inlet=1, outward_outlet=2, outward_wall=3 };
     std::vector<std::array<MassFace,4>> mass_faces(mass_history?mesh.cells.size():0);
@@ -321,6 +330,19 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
     const auto signature=fsi_state_signature(mesh,config,Elastic);
     TimeStepper clock(f.dt,f.steps,config.time_control);
     if(!config.restart.empty()) accepted_state.restore(config,mesh,signature,clock,Elastic);
+    if(mesh.reference_projection&&!config.restart.empty())output_stage(comm,"reference projection restart trace",[&] {
+        for(const auto& row:mesh.trace_projection)for(int c=0;c<3;++c) {
+            double displacement=0,velocity=0;
+            for(int a=0;a<3;++a) {
+                displacement+=row.weights[a]*solid_d[3*row.masters[a]+c];
+                velocity+=row.weights[a]*physical[nc*row.masters[a]+Layout::structure_offset+c];
+            }
+            const auto close=[](double a,double b){return std::isfinite(a)&&std::isfinite(b)&&std::abs(a-b)<=1e-10*std::max({1.,std::abs(a),std::abs(b)});};
+            if(!close(displacement,solid_d[3*row.slave+c])||!close(displacement,physical[nc*row.slave+Layout::mesh_offset+c])||
+               !close(velocity,physical[nc*row.slave+c])||!close(velocity,physical[nc*row.slave+Layout::structure_offset+c]))
+                throw std::runtime_error("Checkpoint violates reference projection kinematics");
+        }
+    });
     const auto snapshot=[&] {
         result.current_mesh=mesh;
         result.fields={{"velocity",Space3::dimension,{}},{"pressure",1,{}},{"mesh_displacement",Space3::dimension,{}}};
@@ -356,7 +378,7 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
     std::ofstream history;
     std::ofstream pressure_history;
     std::vector<std::pair<double,std::string>> fluid_series,solid_series;
-    if(f.output_interval>0||f.pressure_face_history) output_stage(comm,"history open",[&] {
+    if(!config.inspect&&(f.output_interval>0||f.pressure_face_history)) output_stage(comm,"history open",[&] {
         if(mesh.rank!=0) return;
         if(!config.output.parent_path().empty()) std::filesystem::create_directories(config.output.parent_path());
         if(f.pressure_face_history) {
@@ -394,7 +416,7 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
     const auto& assembly_plan=*plan_storage;
     std::vector<std::size_t> owned_cells,halo_cells,halo_slots;
     if(overlap||(matrix_free&&action_overlap)) for(std::size_t i=0;i<reduced.local.size();++i)
-        if(reduced.local[i]>=layout.owned) halo_slots.push_back(i);
+        if(reduced.needs_ghost(i)) halo_slots.push_back(i);
     if(overlap||(matrix_free&&action_overlap)) for(std::size_t e=0;e<mesh.cells.size();++e) {
         // Classification follows reduced trial aliases, not mesh-node owners:
         // interface and rigid-body slots can depend on a different rank.
@@ -402,7 +424,7 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
         bool owned=true;
         for(auto node:mesh.cells[e].nodes)
             for(int c=active.first;c<active.first+active.count;++c)
-                if(reduced.local[Layout::dof(node,c)]>=layout.owned) owned=false;
+                if(reduced.needs_ghost(Layout::dof(node,c))) owned=false;
         (owned?owned_cells:halo_cells).push_back(e);
     }
     const double plan_seconds=MPI_Wtime()-plan_start;
@@ -413,6 +435,47 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
     MPI_Allreduce(&pcd_local,&pcd_min,1,MPI_INT,MPI_MIN,comm);
     MPI_Allreduce(&pcd_local,&pcd_max,1,MPI_INT,MPI_MAX,comm);
     if(pcd_min!=pcd_max) throw std::runtime_error("PCD auxiliary assembly selection differs between ranks");
+    if(pcd_local&&mesh.reference_projection)throw std::runtime_error("Reference projection FSI does not yet support PCD pressure auxiliary operators");
+    if(config.inspect) {
+        std::uint64_t counts[3]{};
+        for(const auto& row:mesh.trace_projection) {
+            counts[0]+=static_cast<std::size_t>(row.slave)<mesh.owned_nodes;
+            for(int a=0;a<3;++a)counts[1]+=row.weights[a]!=0&&mesh.owners[row.masters[a]]!=mesh.rank;
+        }
+        if(coo)counts[2]=assembly_plan.coo_entries;
+        else for(std::size_t i=0;i<layout.diagonal.size();++i)counts[2]+=layout.diagonal[i]+layout.off_diagonal[i];
+        MPI_Allreduce(MPI_IN_PLACE,counts,3,MPI_UINT64_T,MPI_SUM,comm);
+        EONSIM_PETSC(PetscPrintf(comm,"reference_projection_plan independent_dofs=%lld owned_trace_rows=%llu remote_stencil_entries=%llu graph_entries=%llu graph_representation=%s state_advanced=0\n",
+            static_cast<long long>(layout.global),static_cast<unsigned long long>(counts[0]),static_cast<unsigned long long>(counts[1]),
+            static_cast<unsigned long long>(counts[2]),coo?"local_coo_coordinates":"owned_aij_nonzeros"));
+        ProblemPlan plan;plan.model="fsi";plan.native_entry="solve_fsi";
+        plan.operator_kind=matrix_free?(reduced_pc?"exact_matrix_free_with_reduced_preconditioner":"exact_matrix_free"):"assembled";
+        plan.preconditioner=config.solver.pc_recipe.empty()?"native_default":config.solver.pc_recipe;
+        plan.time_scheme="backward_euler";plan.restart_supported=true;plan.restart_signature=std::to_string(signature);
+        plan.evaluation_time=clock.time;plan.events=config.time_control.events;plan.output=config.output;
+        plan.relative_tolerance=config.solver.relative_tolerance;plan.absolute_tolerance=config.solver.absolute_tolerance;
+        for(const auto& field:layout.fields)
+            plan.fields.push_back({field.first,field.first=="pressure"?"P1":"P1_with_weighted_trace",field.first=="pressure"?1:3,static_cast<GlobalId>(field.second.size())});
+        for(std::size_t n=0;n<mesh.owned_nodes;++n) {
+            const bool fluid=node_in_region(mesh,n,domains.fluid_region),solid=node_in_region(mesh,n,domains.solid_region);
+            for(int c=0;c<nc;++c)if((fluid&&c<Layout::structure_offset)||(solid&&c>=Layout::structure_offset)) {
+                const auto slot=nc*n+c;
+                plan.owned_constraints+=reduced.weighted_slots[slot]||reduced.global[slot]<0;
+            }
+        }
+        if(coo) {
+            std::vector<FormSupport> forms;
+            for(std::size_t i=0;i<coo_rows.size();++i) {
+                if(forms.empty()||forms.back().rows.front()!=coo_rows[i])forms.push_back({{coo_rows[i]}, {}});
+                forms.back().columns.push_back(coo_columns[i]);
+            }
+            const auto graph=build_form_graph(comm,layout,forms);
+            for(std::size_t i=0;i<graph.diagonal.size();++i)plan.owned_graph_entries+=graph.diagonal[i]+graph.off_diagonal[i];
+        } else for(std::size_t i=0;i<layout.diagonal.size();++i)plan.owned_graph_entries+=layout.diagonal[i]+layout.off_diagonal[i];
+        (void)fsi_pressure(f,clock.time);
+        emit_problem_plan(comm,mesh,plan);
+        return result;
+    }
     std::unique_ptr<FsiPressureOperators> pressure_operators;
     if(pcd_local) pressure_operators=std::make_unique<FsiPressureOperators>(comm,mesh,reduced,fluid_cell,pressure_tags,
         f.inlet?std::vector<int>{f.inlet->tag}:std::vector<int>{});
@@ -583,6 +646,13 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
             };
         }
         const auto solved=system.solve(config.solver,accepted,{}, {},assemble,phases);
+        if(verify_projection_action) {
+            for(const std::string field:{"all","velocity","pressure","mesh","structure","interface"}) {
+                const auto errors=assembly.verify_projected_action(comm,solved.values,field);
+                EONSIM_PETSC(PetscPrintf(comm,"reference_projection_action field=%s norm=%.17g assembled_relative=%.17g central_relative=%.17g\n",
+                    field.c_str(),errors[0],errors[1],errors[2]));
+            }
+        }
         if(matrix_free&&assembly_report) {
             unsigned long long cache_bytes=workspace.fluid_action_cache.size()*sizeof(FsiElementLinearization)+workspace.solid_action_cache.size()*sizeof(SolidElementLinearization);
             for(const auto& cache:workspace.fluid_action_cache) cache_bytes+=cache.faces.capacity()*sizeof(FsiElementLinearization::Face);
@@ -600,6 +670,21 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
             r.reserve(Layout::dofs);
             for(const auto e:assembly_plan.interface_cells) {
                 assembly.local_residual(e,next,false,{0,nc},r,j,workspace.unmeasured);
+                if(mesh.reference_projection) {
+                    for(int a=0;a<Tet4Topology::nodes;++a) {
+                        const auto n=mesh.cells[e].nodes[a];if(!interface[n])continue;
+                        if(fluid_cell[e]) {
+                            local[0]-=r[nc*a];
+                            reduced.slot(nc*n,1.).test([&](PetscInt,double w){local[1]+=w*r[nc*a];});
+                            for(int c=0;c<3;++c)local[2]-=r[nc*a+c]*next[nc*n+c];
+                        }
+                        if(solid_cell[e]) {
+                            reduced.slot(nc*n+Layout::structure_offset,1.).test([&](PetscInt,double w){local[1]+=w*r[nc*a+Layout::structure_offset];});
+                            for(int c=0;c<3;++c)local[3]+=r[nc*a+Layout::structure_offset+c]*next[nc*n+Layout::structure_offset+c];
+                        }
+                    }
+                    continue;
+                }
                 for(int a=0;a<Tet4Topology::nodes;++a) if(interface[mesh.cells[e].nodes[a]]) {
                     local[0]-=r[nc*a];
                     if(Elastic&&reduced.global[Layout::dof(mesh.cells[e].nodes[a],Layout::structure_offset)]>=0)
@@ -716,6 +801,7 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
             }
             MPI_Allreduce(average,sum,3,MPI_DOUBLE,MPI_SUM,comm);
             result.position=sum[0]/sum[2]; result.velocity=sum[1]/sum[2]; result.balance=global[1];
+            if(mesh.reference_projection){result.position=surface[2];result.velocity=surface[5];}
         } else {
             result.position=next_body.position; result.velocity=next_body.velocity;
         }

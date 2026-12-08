@@ -1,0 +1,12 @@
+diff --git a/src/physics/stokes2d.cpp b/src/physics/stokes2d.cpp
+index 4bd478f0ab11fa85017d0602658c21654f98b096..19fca5616843817e97e2f0382287b26d07ad0072 100644
+--- a/src/physics/stokes2d.cpp
++++ b/src/physics/stokes2d.cpp
+@@ -265,0 +266,7 @@ void solve_stokes2d(MPI_Comm comm,const MeshPartition& mesh,const ScalarP2Space&
++    const PetscInt local_fixed=fixed.size();PetscInt global_fixed=0;
++    MPI_Allreduce(&local_fixed,&global_fixed,1,MPIU_INT,MPI_SUM,comm);
++    // Necessary dimension condition, not a claimed inf-sup proof for arbitrary
++    // meshes. For example two fully clamped triangles have too few free
++    // velocities to determine all mean-free P1 pressure coefficients.
++    if(2*s.global-global_fixed<mesh.global_nodes-1)
++        throw std::runtime_error("Taylor-Hood has insufficient free velocity DoFs for mean-free pressure");

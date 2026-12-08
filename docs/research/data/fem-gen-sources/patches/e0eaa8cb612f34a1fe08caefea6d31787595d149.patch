@@ -1,0 +1,26 @@
+diff --git a/tests/verify_scalar3d.py b/tests/verify_scalar3d.py
+index cc0b39d2d226f0f54d6660cfb632d02dc409701b..e0eaa8cb612f34a1fe08caefea6d31787595d149 100644
+--- a/tests/verify_scalar3d.py
++++ b/tests/verify_scalar3d.py
+@@ -42,0 +43,18 @@ def polynomial(a, x):
++def check_quadratic_diagnostics(metrics, subdivisions, diffusivity):
++    """Closed box formulas, independent of production error/flux integration.
++
++    For u=1+x+2y+3z+x²+y²+z² on [0,2]x[0,1]² the nodal interpolant
++    error is the sum of three h²*xi*(1-xi) terms. The chosen diagonal
++    Prism splits preserve this separable interpolant. Its reconstructed
++    boundary gradient has flux k*(12-10*h), which is not the weak balance.
++    """
++    h = 1/subdivisions
++    exact = dict(integral=13+h*h, l2_error=math.sqrt(8/15)*h*h,
++                 h1_error=math.sqrt(2)*h, source_integral=-12*diffusivity,
++                 boundary_flux=diffusivity*(12-10*h), flux_balance=-10*diffusivity*h)
++    for name, expected in exact.items():
++        require(abs(metrics[name]-expected) <= 2e-9*max(1., abs(expected)),
++                f"independent quadratic {name}: {metrics[name]} vs {expected}")
++    return max(abs(metrics[name]-expected) for name, expected in exact.items())
++
++
+@@ -218,0 +237,2 @@ class Runner:
++            if mode == "mms":
++                check_quadratic_diagnostics(metrics, n, kappa)

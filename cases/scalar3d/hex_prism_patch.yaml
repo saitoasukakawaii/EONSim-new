@@ -1,0 +1,23 @@
+# Native Hex8/Prism6 cells on [0,2]x[0,1]x[0,1], without subdivision.
+# u=1+x+2*y+3*z; k=2; volume=2; integral(u)=9; total conormal=0.
+# Robin value is the complete n.k.grad(u)+alpha*u load.
+mesh: hex_prism.msh
+output: hex_prism_patch.vtu
+scalar3d:
+  diffusivity: 2
+  source: 0
+  boundaries:
+    - region: x_min
+      type: dirichlet
+      value: {polynomial: [1, 1, 2, 3, 0, 0, 0, 0, 0, 0]}
+    - region: x_max
+      type: robin
+      coefficient: 1.5
+      value: {polynomial: [3.5, 1.5, 3, 4.5, 0, 0, 0, 0, 0, 0]}
+    - {region: y_min, type: neumann, value: -4}
+    - {region: y_max, type: neumann, value: 4}
+    - {region: z_min, type: neumann, value: -6}
+    - {region: z_max, type: neumann, value: 6}
+solver:
+  relative_tolerance: 1.0e-12
+  absolute_tolerance: 1.0e-13

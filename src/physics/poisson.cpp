@@ -2,6 +2,7 @@
 #include "eonsim/quadrature.hpp"
 #include "eonsim/tet4.hpp"
 #include "eonsim/field_layout.hpp"
+#include "eonsim/problem_plan.hpp"
 
 #include <algorithm>
 #include <cassert>
@@ -139,6 +140,16 @@ PoissonResult solve_poisson(MPI_Comm communicator, const MeshPartition& mesh,
     std::vector<PetscInt> boundary_ids;
     for (auto local : dofs.dirichlet_nodes) boundary_ids.push_back(static_cast<PetscInt>(dofs.local_to_algebra[local]));
     system.constrain(boundary_ids, dofs.dirichlet_values);
+    if(config.inspect) {
+        ProblemPlan plan;plan.model="poisson";plan.native_entry="solve_poisson";
+        plan.fields={{"scalar","Tet4/P1",1,static_cast<GlobalId>(mesh.owned_nodes)}};
+        plan.owned_constraints=boundary_ids.size();
+        for(std::size_t i=0;i<layout.diagonal.size();++i)plan.owned_graph_entries+=layout.diagonal[i]+layout.off_diagonal[i];
+        plan.preconditioner="Jacobi default; native PETSc options apply at solve";
+        plan.stages_evaluated=1;
+        plan.output=config.output;plan.relative_tolerance=config.solver.relative_tolerance;plan.absolute_tolerance=config.solver.absolute_tolerance;
+        emit_problem_plan(communicator,mesh,plan);return result;
+    }
     result.assembly_seconds = seconds(start);
     start = Clock::now();
     result.linear = system.solve(config.solver, full_diagnostics);
