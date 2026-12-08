@@ -5,12 +5,18 @@
 #include <cmath>
 #include <stdexcept>
 namespace eonsim {
+inline void validate_fluid_coefficients(const FluidParameters& p,double tau,double grad_div) {
+    if(!(p.density>0&&p.viscosity>0&&p.dt>=0&&tau>=0&&grad_div>=0)||
+       !std::isfinite(p.density+p.viscosity+p.dt+tau+grad_div))
+        throw std::runtime_error("Invalid fluid material/time/stabilization");
+}
+
 template<class Scalar,class Coefficient>
 Tet4Flow::State<Scalar> fluid_residual(const SimplexGeometry<Tet4Topology,Scalar>& g,const FluidParameters& p,
     const Tet4Flow::State<Scalar>& x,const Tet4Flow::State<double>& old,
     const Tet4Topology::Nodal<Space3::Vector<Scalar>>& w,const Coefficient& tau,const Coefficient& grad_div)
 {
-    if(!(p.density>0&&p.viscosity>0&&p.dt>=0&&primal(tau)>=0&&primal(grad_div)>=0)||!std::isfinite(p.density+p.viscosity+p.dt+primal(tau)+primal(grad_div))) throw std::runtime_error("Invalid fluid material/time/stabilization");
+    validate_fluid_coefficients(p,primal(tau),primal(grad_div));
     Tet4Flow::State<Scalar> result{};
     Scalar grad[Space3::dimension][Space3::dimension]{},gradp[Space3::dimension]{},divergence{};
     for(int a=0;a<Tet4Topology::nodes;++a) for(int j=0;j<Space3::dimension;++j) {
