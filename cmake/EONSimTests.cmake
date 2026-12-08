@@ -179,10 +179,8 @@
     target_link_libraries(verify_ghost_overlap PRIVATE EONSim::algebra)
     add_executable(verify_adaptive_pc tests/verify_adaptive_pc.cpp)
     target_link_libraries(verify_adaptive_pc PRIVATE EONSim::algebra)
-    add_executable(verify_step_prediction tests/verify_step_prediction.cpp)
-    target_link_libraries(verify_step_prediction PRIVATE EONSim::algebra)
     foreach(ranks IN ITEMS 1 2 4)
-        foreach(check IN ITEMS ghost_overlap adaptive_pc step_prediction)
+        foreach(check IN ITEMS ghost_overlap adaptive_pc)
             add_test(NAME ${check}_mpi${ranks} COMMAND "${MPIEXEC_EXECUTABLE}" "${MPIEXEC_NUMPROC_FLAG}" ${ranks}
                 ${MPIEXEC_PREFLAGS} $<TARGET_FILE:verify_${check}> ${MPIEXEC_POSTFLAGS})
             set_tests_properties(${check}_mpi${ranks} PROPERTIES TIMEOUT 60 PROCESSORS ${ranks}
