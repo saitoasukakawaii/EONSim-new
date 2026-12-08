@@ -331,7 +331,9 @@ void fluid_boundaries(const YAML::Node& f,FluidConfig& config,bool solid=false)
 Config read_config(const std::filesystem::path& path)
 {
     const auto root = YAML::LoadFile(path.string());
-    keys(root, {"mesh", "output", "poisson", "fluid", "solid", "motion", "fsi", "solver", "time_control", "time", "scalar2d", "stokes2d", "scalar3d", "layout"}, "case");
+    keys(root, {"schema_version", "mesh", "output", "poisson", "fluid", "solid", "motion", "fsi", "solver", "time_control", "time", "scalar2d", "stokes2d", "scalar3d", "layout"}, "case");
+    if(root["schema_version"]&&root["schema_version"].as<int>()!=1)
+        throw std::runtime_error("Unsupported case.schema_version; this executable supports version 1");
     const auto physics = root["poisson"];
 
     Config config;
@@ -744,12 +746,23 @@ Config read_config(const std::filesystem::path& path)
         }
     }
     if(const auto f=root["scalar3d"]) {
-        keys(f,{"diffusivity","manufactured","source","boundaries"},"scalar3d");
+        keys(f,{"degree","assembly","diffusivity","manufactured","source","boundaries"},"scalar3d");
         auto& c=config.scalar3d;
+        if(f["degree"])c.degree=f["degree"].as<int>();
+        if(c.degree<1||c.degree>3)throw std::runtime_error("scalar3d.degree must be 1, 2 or 3");
+        if(f["assembly"]) {
+            const auto assembly=f["assembly"].as<std::string>();
+            if(assembly=="partial_assembly")c.assembly=Scalar3DAssembly::partial_assembly;
+            else if(assembly!="assembled")throw std::runtime_error("Unknown scalar3d assembly mode");
+        }
+        if(c.degree==1&&c.assembly!=Scalar3DAssembly::assembled)
+            throw std::runtime_error("scalar3d partial_assembly requires Hex degree 2 or 3");
         if(f["diffusivity"])c.diffusivity=f["diffusivity"].as<double>();
         if(!(c.diffusivity>0)||!std::isfinite(c.diffusivity))throw std::runtime_error("scalar3d.diffusivity must be positive and finite");
         if(f["manufactured"])c.manufactured=f["manufactured"].as<std::string>();
-        if(!c.manufactured.empty()&&c.manufactured!="linear"&&c.manufactured!="quadratic")throw std::runtime_error("Unknown scalar3d manufactured solution");
+        if(!c.manufactured.empty()&&c.manufactured!="linear"&&c.manufactured!="quadratic"&&
+           !(c.degree>1&&(c.manufactured=="cubic"||c.manufactured=="sine")))
+            throw std::runtime_error("Unknown or unsupported scalar3d manufactured solution for the selected degree");
         if(!c.manufactured.empty()&&f["source"])throw std::runtime_error("Manufactured scalar3d supplies its own source");
         if(f["source"])c.source.polynomial=static_polynomial<10>(f["source"],"scalar3d.source");
         if(!f["boundaries"].IsSequence()||!f["boundaries"].size())throw std::runtime_error("scalar3d.boundaries must be nonempty");

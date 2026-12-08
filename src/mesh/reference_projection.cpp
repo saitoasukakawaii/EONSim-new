@@ -74,7 +74,7 @@ double reference_overlap_area(const ReferenceTriangle& a,const ReferenceTriangle
 }
 void validate_reference_projection(const MeshPartition& mesh,double tolerance) {
     if(!mesh.reference_projection) {if(!mesh.trace_projection.empty())throw std::runtime_error("Projection rows without reference_projection flag");return;}
-    if(mesh.topological_dimension!=3)throw std::runtime_error("Reference projection requires Tri3 traces of Tet4 domains");
+    if(mesh.topological_dimension!=3||mesh.general3d)throw std::runtime_error("Reference projection requires Tri3 traces of Tet4 domains");
     std::set<LocalId> slaves;
     for(const auto& r:mesh.trace_projection) {
         if(r.slave<0||static_cast<std::size_t>(r.slave)>=mesh.nodes.size()||!slaves.insert(r.slave).second)

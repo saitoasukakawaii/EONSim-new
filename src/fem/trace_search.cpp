@@ -38,7 +38,8 @@ struct Query { int kind=0;ReferenceTriangle triangle{}; }; // kind 0 point, 1 fa
 struct Reply { int kind=0;GlobalId id=0;ReferenceTriangle master{};std::array<double,3> weights{}; };
 }
 TraceSearchReport validate_distributed_trace(MPI_Comm comm,const MeshPartition& mesh,int slave_tag,int master_tag,double tolerance) {
-    TraceSearchReport report;bool valid=mesh.reference_projection&&mesh.ranks>0;
+    int rank=0,ranks=0;MPI_Comm_rank(comm,&rank);MPI_Comm_size(comm,&ranks);
+    TraceSearchReport report;bool valid=mesh.reference_projection&&mesh.ranks==ranks&&mesh.rank==rank;
     std::vector<ReferenceTriangle> master,slave;
     try {validate_reference_projection(mesh,tolerance);master=reference_triangles(mesh,master_tag);slave=reference_triangles(mesh,slave_tag);}
     catch(const std::exception&){valid=false;}

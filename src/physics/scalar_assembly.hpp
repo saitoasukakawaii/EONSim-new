@@ -6,6 +6,7 @@
 #include "eonsim/scalar_space.hpp"
 #include "eonsim/scalar_operators.hpp"
 #include "eonsim/linear_system.hpp"
+#include "eonsim/problem_plan.hpp"
 #include "scalar_material_plan.hpp"
 #include <algorithm>
 #include <cmath>
@@ -78,6 +79,24 @@ struct ScalarAssemblyWorkspace {
     std::vector<double> values;
     std::vector<std::array<double,16>> reactions; ///< Disposable stage values; empty on the historical no-table path.
 };
+
+inline void emit_scalar_plan(MPI_Comm comm,const ScalarSpace2D& space,const Config& config,
+                             const ScalarAssemblyPlan& prepared,const AlgebraLayout& layout,
+                             double time,std::uint64_t signature,bool evaluated=true) {
+    ProblemPlan plan;plan.model="scalar2d";plan.native_entry=space.quadratic()?"solve_scalar_p2":"solve_scalar2d";
+    plan.fields={{"scalar",space.quadratic()?"Tri3/P2 nodal":"Tri3/P1 and Quad4/Q1",1,static_cast<GlobalId>(space.owned_size())}};
+    plan.owned_constraints=prepared.fixed.size();
+    for(std::size_t i=0;i<layout.diagonal.size();++i)plan.owned_graph_entries+=layout.diagonal[i]+layout.off_diagonal[i];
+    plan.preconditioner="Jacobi default; native PETSc options apply at solve";
+    plan.gauge=prepared.nullspace?"physical scalar integral zero":"none";
+    const auto scheme=config.time_integration.scheme;
+    plan.time_scheme=!config.scalar2d.transient?"steady":(scheme==TimeScheme::backward_euler?"be":(scheme==TimeScheme::bdf2?"bdf2":"generalized_alpha"));
+    plan.evaluation_time=time;plan.events=config.time_control.events;plan.restart_supported=config.scalar2d.transient;
+    plan.stages_evaluated=evaluated?1:0;
+    plan.restart_signature=std::to_string(signature);plan.output=config.output;
+    plan.relative_tolerance=config.solver.relative_tolerance;plan.absolute_tolerance=config.solver.absolute_tolerance;
+    emit_problem_plan(comm,space.mesh(),plan);
+}
 
 /** Evaluate and validate all local trial data before any PETSc insertion.
  * Concrete driver callbacks retain their source/flux arithmetic and time layers:

@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <exception>
 #include <iostream>
+#include <cmath>
 #ifdef _OPENMP
 #include <omp.h>
 #endif
@@ -475,6 +476,46 @@ void FsiStepAssembly<Elastic>::action_phase(const std::vector<double>& x,const s
     }
     if(!Elastic&&mesh.rank==mesh.ranks-1)
         add_action(reduced.body,reduced.body,f.mass/solid_dt+f.damping+mesh_dt*f.stiffness);
+}
+
+template<bool Elastic>
+std::array<double,3> FsiStepAssembly<Elastic>::verify_projected_action(MPI_Comm comm,const std::vector<double>& x) {
+    if(!mesh.reference_projection||!options.matrix_free)throw std::runtime_error("Projected action verification requires reference projection and exact matrix-free mode");
+    const auto& l=reduced.algebra;constexpr double epsilon=1e-6;
+    std::vector<double> direction(x.size()),plus=x,minus=x;
+    for(std::size_t i=0;i<x.size();++i){direction[i]=std::sin(.37*(l.local_to_global[i]+1));plus[i]+=epsilon*direction[i];minus[i]-=epsilon*direction[i];}
+    const auto state=expand(x),p=expand(plus),m=expand(minus);
+    std::vector<double> physical_direction(state.size());
+    for(std::size_t i=0;i<state.size();++i)physical_direction[i]=reduced.slot(i,mesh_dt).expand(direction);
+    PetscOwner<Vec,VecDestroy> action,assembled,finite_difference;
+    EONSIM_PETSC(VecCreateMPI(comm,l.owned,l.global,action.put()));EONSIM_PETSC(VecDuplicate(action.get(),assembled.put()));EONSIM_PETSC(VecDuplicate(action.get(),finite_difference.put()));
+    EONSIM_PETSC(VecSet(action.get(),0.));EONSIM_PETSC(VecSet(assembled.get(),0.));EONSIM_PETSC(VecSet(finite_difference.get(),0.));
+    int bad=0,any=0;
+    try {
+        prepare_action(x);action_phase(x,direction,action.get(),nullptr,false);
+        std::vector<double> r,j,rp,rm,unused;
+        for(std::size_t e=0;e<mesh.cells.size();++e) {
+            const auto& cell=assembly_plan.cells[e];const auto active=cell.active;const int nd=active.dofs();
+            local_residual(e,state,true,active,r,j,workspace.unmeasured);
+            local_residual(e,p,false,active,rp,unused,workspace.unmeasured);local_residual(e,m,false,active,rm,unused,workspace.unmeasured);
+            for(int row=0;row<nd;++row) {
+                double product=0;
+                for(int col=0;col<nd;++col)product+=j[nd*row+col]*physical_direction[nc*mesh.cells[e].nodes[col/active.count]+active.first+col%active.count];
+                assembly_plan.maps[cell.offset+row].test([&](PetscInt id,double weight) {
+                    EONSIM_PETSC(VecSetValue(assembled.get(),id,weight*product,ADD_VALUES));
+                    EONSIM_PETSC(VecSetValue(finite_difference.get(),id,weight*(rp[row]-rm[row])/(2*epsilon),ADD_VALUES));
+                });
+            }
+        }
+    } catch(const std::exception&){bad=1;}
+    MPI_Allreduce(&bad,&any,1,MPI_INT,MPI_MAX,comm);if(any)throw std::runtime_error("Projected action verification local evaluation failed");
+    for(Vec v:{action.get(),assembled.get(),finite_difference.get()}){EONSIM_PETSC(VecAssemblyBegin(v));EONSIM_PETSC(VecAssemblyEnd(v));}
+    double norm=0,dense=0,fd=0;EONSIM_PETSC(VecNorm(action.get(),NORM_2,&norm));
+    EONSIM_PETSC(VecAXPY(assembled.get(),-1.,action.get()));EONSIM_PETSC(VecNorm(assembled.get(),NORM_2,&dense));
+    EONSIM_PETSC(VecAXPY(finite_difference.get(),-1.,action.get()));EONSIM_PETSC(VecNorm(finite_difference.get(),NORM_2,&fd));
+    dense/=std::max(norm,1e-30);fd/=std::max(norm,1e-30);
+    if(!std::isfinite(norm)||norm<=0||dense>1e-11||fd>5e-7)throw std::runtime_error("Projected global action differs from assembled tangent or central residual difference");
+    return {norm,dense,fd};
 }
 
 template struct FsiStepAssembly<false>;

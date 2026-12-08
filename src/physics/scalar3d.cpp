@@ -1,4 +1,5 @@
 #include "eonsim/scalar3d.hpp"
+#include "eonsim/problem_plan.hpp"
 #include "eonsim/scalar3d_element.hpp"
 #include "eonsim/field_layout.hpp"
 #include "eonsim/vtu.hpp"
@@ -48,7 +49,7 @@ struct Trace {std::size_t cell=0;int face=0,tag=0;};
 } // namespace
 
 void solve_scalar3d(MPI_Comm comm,const MeshPartition& mesh,const Scalar3DConfig& config,
-                    const SolverConfig& solver,const std::filesystem::path& output) {
+                    const SolverConfig& solver,const std::filesystem::path& output,bool inspect) {
     std::map<int,ScalarBoundary3D> boundaries;
     std::vector<std::array<Point,8>> coordinates;
     std::vector<Contribution> contributions;
@@ -60,6 +61,8 @@ void solve_scalar3d(MPI_Comm comm,const MeshPartition& mesh,const Scalar3DConfig
     double local_volume=0,local_source=0;
     AlgebraLayout layout;
     local_stage(comm,"Scalar 3D geometry and data",[&] {
+        if(config.degree!=1||config.assembly!=Scalar3DAssembly::assembled)
+            throw std::runtime_error("Mixed-cell scalar3d requires degree one assembled execution; use solve_scalar_hex for Q2/Q3");
         if(!mesh.general3d||mesh.topological_dimension!=3)throw std::runtime_error("Scalar 3D requires its general3d mesh/partition");
         if(hdf5_output_enabled())throw std::runtime_error("Scalar 3D currently requires VTU output");
         if(!(config.diffusivity>0)||!std::isfinite(config.diffusivity))throw std::runtime_error("Scalar 3D diffusivity must be positive and finite");
@@ -167,6 +170,17 @@ void solve_scalar3d(MPI_Comm comm,const MeshPartition& mesh,const Scalar3DConfig
         system.add(contribution.dofs,contribution.ids.data(),contribution.matrix.data(),contribution.rhs.data());
     system.constrain(fixed,prescribed);
     if(nullspace)system.constant_nullspace(1e-11);
+    if(inspect) {
+        ProblemPlan plan;plan.model="scalar3d";plan.native_entry="solve_scalar3d";
+        plan.fields={{"scalar","Tet4/P1, Hex8/Q1, Prism6/P1",1,static_cast<GlobalId>(mesh.owned_nodes)}};
+        plan.owned_constraints=fixed.size();
+        for(std::size_t i=0;i<layout.diagonal.size();++i)plan.owned_graph_entries+=layout.diagonal[i]+layout.off_diagonal[i];
+        plan.preconditioner="Jacobi default; native PETSc options apply at solve";
+        plan.gauge=nullspace?"physical scalar integral zero":"none";plan.output=output;
+        plan.stages_evaluated=1;
+        plan.relative_tolerance=solver.relative_tolerance;plan.absolute_tolerance=solver.absolute_tolerance;
+        emit_problem_plan(comm,mesh,plan);return;
+    }
     auto solved=system.solve(solver,true);
     // Physical means use the same volume measure, not algebra-node averages.
     std::array<double,3> local_moments{{local_volume,0,0}},moments{};

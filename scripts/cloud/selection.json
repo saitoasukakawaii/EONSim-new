@@ -1,6 +1,9 @@
 {
   "schema": 1,
   "tests": {
+    "stokes2d_layout": {"targets": ["eonsim", "verify_stokes2d_layout"], "ranks": [1, 2]},
+    "reference_interface": {"targets": ["eonsim", "verify_reference_interface"], "ranks": [1, 2, 4]},
+    "nonmatching_fsi": {"targets": ["eonsim"], "ranks": [1, 2]},
     "stokes2d_element": {"targets": ["verify_stokes2d_element"], "ranks": [1]},
     "stokes2d_verification": {"targets": ["eonsim"], "ranks": [1, 2]},
     "scalar3d_element": {"targets": ["verify_scalar3d_element"], "ranks": [1]},
@@ -109,7 +112,6 @@
     "scalar_p2_time": {"targets": ["eonsim"], "ranks": [1, 2]},
     "scalar_p2_restart": {"targets": ["eonsim"], "ranks": [1, 2]},
     "scalar_p2_failure": {"targets": ["eonsim"], "ranks": [1, 2]},
-
     "scalar_p2_verification": {"targets": ["eonsim"], "ranks": [1, 2]},
     "p2_space_oracles": {"targets": ["verify_p2_space"], "ranks": [1]},
     "tri_p2_oracles": {"targets": ["verify_tri_p2"], "ranks": [1]},
@@ -178,10 +180,17 @@
     "solver_failures_mpi": {"targets": ["verify_solver_failures"], "ranks": [2]},
     "tagged_fluid_verification": {"targets": ["eonsim"], "ranks": [1, 2]},
     "time_integration": {"targets": ["verify_time_integration"], "ranks": [1]},
-    "time_retry_verification": {"targets": ["eonsim"], "ranks": [1, 2]}
+    "time_retry_verification": {"targets": ["eonsim"], "ranks": [1, 2]},
+    "case_schema": {"targets": ["eonsim"], "ranks": [1, 2]},
+    "nonmatching_output": {"targets": ["eonsim", "verify_nonmatching_output"], "ranks": [1, 2]}
   },
   "rules": [
-    {"paths": ["src/core/config.cpp", "include/eonsim/config.hpp", "src/main.cpp", "src/mesh/partition.cpp", "include/eonsim/mesh.hpp", "include/eonsim/form_graph.hpp", "src/fem/form_graph.cpp", "include/eonsim/sampled_output.hpp", "src/io/sampled_output.cpp", "src/io/vtu_arrays.hpp", "include/eonsim/linear_system.hpp", "CMakeLists.txt", "cmake/EONSimModules.cmake", "cmake/EONSimTests.cmake", "include/eonsim/stokes2d.hpp", "include/eonsim/stokes2d_config.hpp", "include/eonsim/stokes2d_element.hpp", "include/eonsim/taylor_hood_space.hpp", "src/fem/taylor_hood_space.cpp", "src/physics/stokes2d.cpp", "src/physics/stokes2d_element.cpp", "src/fem/scalar_p2_space.cpp", "include/eonsim/scalar_p2_space.hpp", "include/eonsim/scalar_element.hpp", "src/fem/scalar_element.cpp", "tests/verify_stokes2d.py", "cases/stokes2d/*", "tests/verify_scalar_capacity.py", "tests/verify_scalar_materials.py", "cases/scalar2d/generate.py"], "tests": ["stokes2d_verification"], "python": []},
+    {"paths": ["src/core/config.cpp", "include/eonsim/config.hpp", "src/main.cpp", "src/mesh/partition.cpp", "include/eonsim/mesh.hpp", "CMakeLists.txt", "cmake/EONSimModules.cmake", "cmake/EONSimTests.cmake", "include/eonsim/scalar_hex.hpp", "include/eonsim/scalar_hex_element.hpp", "include/eonsim/scalar_hex_layout.hpp", "include/eonsim/scalar_hex_space.hpp", "src/fem/scalar_hex_space.cpp", "src/fem/scalar_hex_layout.cpp", "src/mesh/scalar_hex_space_io.cpp", "src/physics/scalar_hex.cpp", "src/physics/scalar_hex_element.cpp", "cmake/eonsim_case_schema.hpp.in", "docs/schema/eonsim-case-v1.schema.json", "tests/test_case_schema.py", "tests/verify_case_schema.py", "cases/recipes/generate.py", "cases/poisson/generate_mesh.py", "cases/scalar2d/generate.py", "cases/scalar3d/generate.py", "cases/fsi/generate_nonmatching.py", "include/eonsim/problem_plan.hpp", "src/fem/problem_plan.cpp", "src/physics/poisson.cpp", "src/physics/scalar2d.cpp", "src/physics/scalar_p2.cpp", "src/physics/scalar_assembly.hpp", "src/physics/scalar_assembly.cpp", "src/physics/stokes2d.cpp", "src/physics/scalar3d.cpp", "src/physics/fsi.cpp", "include/eonsim/scalar3d_config.hpp", "src/physics/fsi/*"], "tests": ["case_schema"], "python": ["tests/test_case_schema.py"]},
+    {"paths": ["src/core/config.cpp", "include/eonsim/config.hpp", "src/main.cpp", "src/mesh/partition.cpp", "include/eonsim/mesh.hpp", "CMakeLists.txt", "cmake/EONSimModules.cmake", "cmake/EONSimTests.cmake", "src/physics/fsi_output.cpp", "src/physics/fsi_output_stage.hpp", "include/eonsim/sampled_output.hpp", "src/io/sampled_output.cpp", "src/io/vtu_arrays.hpp", "tests/verify_nonmatching_output.cpp", "tests/verify_nonmatching_output.py", "tests/verify_nonmatching_fsi.py", "tests/verify_sampled_output.py", "cases/fsi/generate_nonmatching.py"], "tests": ["nonmatching_output"], "python": []},
+    {"paths": ["src/core/config.cpp", "include/eonsim/config.hpp", "src/main.cpp", "src/mesh/partition.cpp", "include/eonsim/mesh.hpp", "include/eonsim/form_graph.hpp", "src/fem/form_graph.cpp", "include/eonsim/reduced_layout.hpp", "src/fem/reduced_layout.cpp", "include/eonsim/weighted_constraint.hpp", "CMakeLists.txt", "cmake/EONSimModules.cmake", "cmake/EONSimTests.cmake", "cases/fsi/generate_nonmatching.py", "cases/poisson/generate_mesh.py", "src/mesh/reference_projection.cpp", "include/eonsim/reference_projection.hpp", "include/eonsim/trace_search.hpp", "src/fem/trace_search.cpp", "src/mesh/fsi_domains.cpp", "include/eonsim/trace_layout.hpp", "src/fem/trace_layout.cpp", "src/physics/reference_interface.cpp", "include/eonsim/reference_interface.hpp", "tests/verify_reference_interface.cpp", "tests/verify_reference_interface.py", "src/physics/solid_element.cpp", "include/eonsim/solid_element.hpp"], "tests": ["reference_interface"], "python": []},
+    {"paths": ["src/core/config.cpp", "include/eonsim/config.hpp", "src/main.cpp", "src/mesh/partition.cpp", "include/eonsim/mesh.hpp", "include/eonsim/form_graph.hpp", "src/fem/form_graph.cpp", "include/eonsim/reduced_layout.hpp", "src/fem/reduced_layout.cpp", "include/eonsim/weighted_constraint.hpp", "CMakeLists.txt", "cmake/EONSimModules.cmake", "cmake/EONSimTests.cmake", "cases/fsi/generate_nonmatching.py", "cases/poisson/generate_mesh.py", "src/mesh/reference_projection.cpp", "include/eonsim/reference_projection.hpp", "include/eonsim/trace_search.hpp", "src/fem/trace_search.cpp", "src/mesh/fsi_domains.cpp", "include/eonsim/trace_layout.hpp", "src/fem/trace_layout.cpp", "src/physics/fsi.cpp", "src/physics/fsi_diagnostics.cpp", "src/physics/fsi_output.cpp", "src/physics/fsi/assembly.cpp", "src/physics/fsi/assembly_plan.cpp", "src/physics/fsi/assembly_workspace.cpp", "src/physics/fsi/assembly_plan.hpp", "src/physics/fsi/assembly_workspace.hpp", "src/physics/fsi/state.cpp", "src/physics/fsi/state.hpp", "include/eonsim/fsi_coupling_pattern.hpp", "src/physics/fsi_element.cpp", "src/physics/fluid_element.cpp", "src/physics/solid_element.cpp", "include/eonsim/checkpoint.hpp", "src/io/checkpoint.cpp", "include/eonsim/time_step.hpp", "include/eonsim/time_integration.hpp", "src/io/sampled_output.cpp", "src/io/vtu_arrays.hpp", "include/eonsim/sampled_output.hpp", "tests/verify_nonmatching_fsi.py", "tests/verify_sampled_output.py", "tests/verify_domains.py", "src/physics/fsi/*"], "tests": ["nonmatching_fsi"], "python": []},
+    {"paths": ["include/eonsim/problem_plan.hpp", "src/fem/problem_plan.cpp"], "tests": ["stokes2d_verification", "scalar3d_verification", "scalar_time_robin", "scalar_time_robin_restart"], "python": []},
+    {"paths": ["src/core/config.cpp", "include/eonsim/config.hpp", "src/main.cpp", "src/mesh/partition.cpp", "include/eonsim/mesh.hpp", "include/eonsim/form_graph.hpp", "src/fem/form_graph.cpp", "include/eonsim/sampled_output.hpp", "src/io/sampled_output.cpp", "src/io/vtu_arrays.hpp", "include/eonsim/linear_system.hpp", "CMakeLists.txt", "cmake/EONSimModules.cmake", "cmake/EONSimTests.cmake", "include/eonsim/stokes2d.hpp", "include/eonsim/stokes2d_config.hpp", "include/eonsim/stokes2d_element.hpp", "include/eonsim/taylor_hood_space.hpp", "src/fem/taylor_hood_space.cpp", "src/physics/stokes2d.cpp", "src/physics/stokes2d_element.cpp", "src/fem/scalar_p2_space.cpp", "include/eonsim/scalar_p2_space.hpp", "include/eonsim/scalar_element.hpp", "src/fem/scalar_element.cpp", "tests/verify_stokes2d.py", "cases/stokes2d/*", "tests/verify_scalar_capacity.py", "tests/verify_scalar_materials.py", "cases/scalar2d/generate.py", "tests/verify_stokes2d_layout.cpp"], "tests": ["stokes2d_verification", "stokes2d_layout"], "python": []},
     {"paths": ["include/eonsim/stokes2d_element.hpp", "src/physics/stokes2d_element.cpp", "src/fem/scalar_element.cpp", "tests/verify_stokes2d_element.cpp", "CMakeLists.txt", "cmake/EONSimModules.cmake", "cmake/EONSimTests.cmake"], "tests": ["stokes2d_element"], "python": []},
     {"paths": ["include/eonsim/stokes2d.hpp", "include/eonsim/stokes2d_config.hpp", "include/eonsim/stokes2d_element.hpp", "include/eonsim/taylor_hood_space.hpp", "src/fem/taylor_hood_space.cpp", "src/physics/stokes2d.cpp", "src/physics/stokes2d_element.cpp", "src/fem/scalar_p2_space.cpp", "include/eonsim/scalar_p2_space.hpp", "include/eonsim/scalar_element.hpp", "src/fem/scalar_element.cpp", "tests/verify_stokes2d.py", "cases/stokes2d/*", "tests/verify_scalar_capacity.py", "tests/verify_scalar_materials.py", "cases/scalar2d/generate.py", "tests/test_stokes2d_reference.py"], "tests": [], "python": ["tests/test_stokes2d_reference.py"]},
     {"paths": ["src/core/config.cpp", "include/eonsim/config.hpp", "src/main.cpp", "src/mesh/partition.cpp", "include/eonsim/mesh.hpp", "include/eonsim/sampled_output.hpp", "src/io/sampled_output.cpp", "src/io/vtu_arrays.hpp", "include/eonsim/linear_system.hpp", "CMakeLists.txt", "cmake/EONSimModules.cmake", "cmake/EONSimTests.cmake", "include/eonsim/scalar3d.hpp", "include/eonsim/scalar3d_config.hpp", "include/eonsim/scalar3d_element.hpp", "src/fem/scalar3d_element.cpp", "src/mesh/gmsh3d.cpp", "include/eonsim/mesh_import.hpp", "src/mesh/mesh_import.cpp", "src/physics/scalar3d.cpp", "tests/verify_scalar3d.py", "cases/scalar3d/*", "tests/verify_scalar_capacity.py", "tests/verify_scalar_materials.py"], "tests": ["scalar3d_verification"], "python": []},
@@ -194,11 +203,10 @@
     {"paths": ["include/eonsim/sampled_output.hpp", "src/io/sampled_output.cpp", "src/io/vtu_arrays.hpp", "src/io/vtu.cpp", "include/eonsim/vtu.hpp", "tests/verify_sampled_output.cpp", "tests/verify_sampled_output.py", "CMakeLists.txt", "cmake/EONSimModules.cmake", "cmake/EONSimTests.cmake"], "tests": ["sampled_output_ascii_mpi1", "sampled_output_binary_mpi1", "sampled_output_ascii_mpi2", "sampled_output_binary_mpi2", "sampled_output_ascii_mpi4", "sampled_output_binary_mpi4"], "python": []},
     {"paths": ["include/eonsim/form_graph.hpp", "src/fem/form_graph.cpp", "include/eonsim/linear_system.hpp", "tests/verify_form_graph.cpp", "CMakeLists.txt", "cmake/EONSimModules.cmake", "cmake/EONSimTests.cmake"], "tests": ["form_graph_mpi1", "form_graph_mpi2", "form_graph_mpi4"], "python": []},
     {"paths": ["include/eonsim/config.hpp", "include/eonsim/scalar_material.hpp", "include/eonsim/scalar_time_series.hpp", "src/core/config.cpp", "src/physics/scalar2d.cpp", "src/physics/scalar_p2.cpp", "src/physics/scalar_assembly.hpp", "src/physics/scalar_assembly.cpp", "src/physics/scalar_material_plan.hpp", "src/physics/scalar_material_plan.cpp", "include/eonsim/scalar_operators.hpp", "src/physics/scalar_operators.cpp", "include/eonsim/scalar_space.hpp", "src/fem/scalar_space.cpp", "include/eonsim/scalar_element.hpp", "src/fem/scalar_element.cpp", "include/eonsim/time_integration.hpp", "include/eonsim/time_step.hpp", "include/eonsim/checkpoint.hpp", "src/io/checkpoint.cpp", "cmake/EONSimTests.cmake", "CMakeLists.txt", "cmake/EONSimModules.cmake", "cmake/EONSimSources.cmake", "cmake/EONSimTestLabels.cmake"], "tests": ["scalar_time_reaction", "scalar_time_reaction_restart"], "python": []},
-    {"paths": ["include/eonsim/scalar_time_series.hpp"], "tests": ["domains_verification", "elastic_fsi_verification", "fluid_verification", "fsi_branched_rcr", "fsi_curved_inlet", "fsi_diagnostics", "fsi_diagnostics_mpi", "fsi_flow", "fsi_inlet", "fsi_metric_stabilization", "fsi_moving_plane_rcr", "fsi_periodic", "fsi_pressure_convergence", "fsi_pressure_state", "fsi_reservoir_pressure", "fsi_sampled_inlet", "fsi_tube", "fsi_tube_rcr", "fsi_tube_rcr_response", "fsi_tube_wall_support", "layout_policy_verification", "p2_space_oracles", "poisson_parallel", "rigid_fsi_verification", "rigid_tube_verification", "scalar2d_failure", "scalar2d_space", "scalar2d_time", "scalar_affine_capacity", "scalar_affine_capacity_restart", "scalar_affine_diffusion", "scalar_affine_diffusion_restart", "scalar_affine_reaction", "scalar_affine_reaction_restart", "scalar_affine_robin", "scalar_affine_robin_restart", "scalar_capacity", "scalar_capacity_restart", "scalar_cubic_data", "scalar_cubic_data_restart", "scalar_materials_failure", "scalar_materials_restart", "scalar_materials_space", "scalar_operator_oracles", "scalar_p2_failure", "scalar_p2_restart", "scalar_p2_time", "scalar_p2_verification", "scalar_reaction", "scalar_reaction_restart", "scalar_source_regions", "scalar_source_regions_restart", "scalar_time_series", "scalar_time_series_oracles", "scalar_time_series_restart", "solid_verification", "tri_p2_oracles", "womersley_flow"], "python": ["tests/test_rigid_tube.py", "tests/test_womersley.py"]},
+    {"paths": ["include/eonsim/scalar_time_series.hpp"], "tests": ["case_schema", "domains_verification", "elastic_fsi_verification", "fluid_verification", "fsi_branched_rcr", "fsi_curved_inlet", "fsi_diagnostics", "fsi_diagnostics_mpi", "fsi_flow", "fsi_inlet", "fsi_metric_stabilization", "fsi_moving_plane_rcr", "fsi_periodic", "fsi_pressure_convergence", "fsi_pressure_state", "fsi_reservoir_pressure", "fsi_sampled_inlet", "fsi_tube", "fsi_tube_rcr", "fsi_tube_rcr_response", "fsi_tube_wall_support", "layout_policy_verification", "nonmatching_fsi", "p2_space_oracles", "poisson_parallel", "rigid_fsi_verification", "rigid_tube_verification", "scalar2d_failure", "scalar2d_space", "scalar2d_time", "scalar_affine_capacity", "scalar_affine_capacity_restart", "scalar_affine_diffusion", "scalar_affine_diffusion_restart", "scalar_affine_reaction", "scalar_affine_reaction_restart", "scalar_affine_robin", "scalar_affine_robin_restart", "scalar_capacity", "scalar_capacity_restart", "scalar_cubic_data", "scalar_cubic_data_restart", "scalar_materials_failure", "scalar_materials_restart", "scalar_materials_space", "scalar_operator_oracles", "scalar_p2_failure", "scalar_p2_restart", "scalar_p2_time", "scalar_p2_verification", "scalar_reaction", "scalar_reaction_restart", "scalar_source_regions", "scalar_source_regions_restart", "scalar_time_series", "scalar_time_series_oracles", "scalar_time_series_restart", "solid_verification", "tri_p2_oracles", "womersley_flow"], "python": ["tests/test_rigid_tube.py", "tests/test_womersley.py"]},
     {"paths": ["tests/verify_scalar_affine_capacity.py", "tests/verify_scalar_affine_diffusion.py", "tests/verify_scalar_capacity.py", "tests/verify_scalar_cubic_data.py", "tests/verify_scalar_materials.py", "tests/verify_scalar_time_reaction.py", "tests/verify_scalar_time_series.py", "cases/scalar2d/generate.py", "cases/scalar2d/layered_capacity.msh", "cases/scalar2d/time_reaction.yaml"], "tests": ["scalar_time_reaction"], "python": []},
     {"paths": ["tests/verify_scalar_affine_capacity.py", "tests/verify_scalar_affine_diffusion.py", "tests/verify_scalar_affine_reaction_restart.py", "tests/verify_scalar_assembly_compatibility.py", "tests/verify_scalar_capacity.py", "tests/verify_scalar_capacity_restart.py", "tests/verify_scalar_cubic_data.py", "tests/verify_scalar_materials.py", "tests/verify_scalar_reaction.py", "tests/verify_scalar_reaction_restart.py", "tests/verify_scalar_time_reaction_restart.py", "tests/verify_scalar_time_series_restart.py", "cases/scalar2d/generate.py"], "tests": ["scalar_time_reaction_restart"], "python": []},
     {"paths": ["tests/test_scalar_source_regions_reference.py", "tests/test_scalar_time_reaction_reference.py", "tests/verify_scalar_affine_capacity.py", "tests/verify_scalar_affine_diffusion.py", "tests/verify_scalar_affine_robin.py", "tests/verify_scalar_capacity.py", "tests/verify_scalar_cubic_data.py", "tests/verify_scalar_materials.py", "tests/verify_scalar_source_regions.py", "tests/verify_scalar_time_reaction.py", "tests/verify_scalar_time_series.py"], "tests": [], "python": ["tests/test_scalar_time_reaction_reference.py"]},
-
     {"paths": ["include/eonsim/config.hpp", "src/core/config.cpp", "src/physics/scalar2d.cpp", "src/physics/scalar_p2.cpp", "src/physics/scalar_assembly.hpp", "src/physics/scalar_assembly.cpp", "src/physics/scalar_material_plan.hpp", "src/physics/scalar_material_plan.cpp", "include/eonsim/time_integration.hpp", "include/eonsim/time_step.hpp", "include/eonsim/checkpoint.hpp", "src/io/checkpoint.cpp", "cmake/EONSimTests.cmake", "CMakeLists.txt", "cmake/EONSimModules.cmake", "cmake/EONSimSources.cmake", "cmake/EONSimTestLabels.cmake"], "tests": ["scalar_time_series", "scalar_time_series_restart"], "python": []},
     {"paths": ["tests/verify_scalar_time_series.py", "cases/scalar2d/time_series.yaml", "tests/verify_scalar_source_regions.py", "tests/verify_scalar_cubic_data.py", "tests/verify_scalar_affine_robin.py", "tests/verify_scalar_affine_diffusion.py", "tests/verify_scalar_affine_capacity.py", "tests/verify_scalar_capacity.py", "tests/verify_scalar_materials.py", "cases/scalar2d/generate.py", "cases/scalar2d/layered_capacity.msh"], "tests": ["scalar_time_series", "scalar_time_series_restart"], "python": ["tests/test_scalar_time_series_reference.py"]},
     {"paths": ["tests/verify_scalar_time_series_restart.py", "tests/verify_scalar_capacity_restart.py", "tests/verify_scalar_reaction_restart.py", "tests/verify_scalar_assembly_compatibility.py"], "tests": ["scalar_time_series_restart"], "python": []},
@@ -216,84 +224,10 @@
     {"paths": ["tests/verify_scalar_affine_robin.py", "tests/verify_scalar_affine_diffusion.py", "tests/verify_scalar_affine_capacity.py"], "tests": ["scalar_affine_robin"], "python": ["tests/test_scalar_affine_robin_reference.py"]},
     {"paths": ["tests/verify_scalar_affine_robin_restart.py", "tests/verify_scalar_affine_diffusion_restart.py", "tests/verify_scalar_affine_reaction_restart.py", "tests/verify_scalar_capacity_restart.py", "tests/verify_scalar_reaction_restart.py", "tests/verify_scalar_assembly_compatibility.py"], "tests": ["scalar_affine_robin_restart"], "python": []},
     {"paths": ["tests/test_scalar_affine_robin_reference.py", "tests/verify_scalar_affine_robin.py", "tests/verify_scalar_affine_diffusion.py", "tests/verify_scalar_affine_capacity.py", "tests/verify_scalar_capacity.py", "tests/verify_scalar_materials.py"], "tests": [], "python": ["tests/test_scalar_affine_robin_reference.py"]},
-    {
-      "paths": [
-        "include/eonsim/config.hpp",
-        "src/core/config.cpp",
-        "src/physics/scalar_material_plan.hpp",
-        "src/physics/scalar_material_plan.cpp",
-        "src/physics/scalar_assembly.hpp",
-        "src/physics/scalar_assembly.cpp",
-        "src/physics/scalar2d.cpp",
-        "src/physics/scalar_p2.cpp",
-        "include/eonsim/scalar_operators.hpp",
-        "src/physics/scalar_operators.cpp",
-        "include/eonsim/scalar_space.hpp",
-        "src/fem/scalar_space.cpp",
-        "tests/verify_scalar_capacity.py",
-        "tests/verify_scalar_materials.py",
-        "cases/scalar2d/generate.py",
-        "cases/scalar2d/layered_capacity.msh",
-        "cmake/EONSimTests.cmake",
-        "include/eonsim/scalar_material.hpp",
-        "include/eonsim/scalar_element.hpp",
-        "src/fem/scalar_element.cpp",
-        "include/eonsim/time_integration.hpp",
-        "include/eonsim/time_step.hpp",
-        "include/eonsim/checkpoint.hpp",
-        "src/io/checkpoint.cpp",
-        "CMakeLists.txt",
-        "cmake/EONSimModules.cmake",
-        "cmake/EONSimSources.cmake",
-        "cmake/EONSimTestLabels.cmake",
-        "cases/scalar2d/affine_diffusion.yaml"
-      ],
-      "tests": [
-        "scalar_affine_diffusion",
-        "scalar_affine_diffusion_restart"
-      ],
-      "python": []
-    },
-    {
-      "paths": [
-        "tests/verify_scalar_affine_capacity.py",
-        "tests/verify_scalar_affine_diffusion.py",
-        "tests/verify_scalar_capacity.py",
-        "tests/verify_scalar_materials.py"
-      ],
-      "tests": [
-        "scalar_affine_diffusion"
-      ],
-      "python": []
-    },
-    {
-      "paths": [
-        "tests/verify_scalar_affine_diffusion_restart.py",
-        "tests/verify_scalar_affine_reaction_restart.py",
-        "tests/verify_scalar_assembly_compatibility.py",
-        "tests/verify_scalar_capacity.py",
-        "tests/verify_scalar_capacity_restart.py",
-        "tests/verify_scalar_materials.py",
-        "tests/verify_scalar_reaction_restart.py"
-      ],
-      "tests": [
-        "scalar_affine_diffusion_restart"
-      ],
-      "python": []
-    },
-    {
-      "paths": [
-        "tests/test_scalar_affine_diffusion_reference.py",
-        "tests/verify_scalar_affine_capacity.py",
-        "tests/verify_scalar_affine_diffusion.py",
-        "tests/verify_scalar_capacity.py",
-        "tests/verify_scalar_materials.py"
-      ],
-      "tests": [],
-      "python": [
-        "tests/test_scalar_affine_diffusion_reference.py"
-      ]
-    },
+    {"paths": ["include/eonsim/config.hpp", "src/core/config.cpp", "src/physics/scalar_material_plan.hpp", "src/physics/scalar_material_plan.cpp", "src/physics/scalar_assembly.hpp", "src/physics/scalar_assembly.cpp", "src/physics/scalar2d.cpp", "src/physics/scalar_p2.cpp", "include/eonsim/scalar_operators.hpp", "src/physics/scalar_operators.cpp", "include/eonsim/scalar_space.hpp", "src/fem/scalar_space.cpp", "tests/verify_scalar_capacity.py", "tests/verify_scalar_materials.py", "cases/scalar2d/generate.py", "cases/scalar2d/layered_capacity.msh", "cmake/EONSimTests.cmake", "include/eonsim/scalar_material.hpp", "include/eonsim/scalar_element.hpp", "src/fem/scalar_element.cpp", "include/eonsim/time_integration.hpp", "include/eonsim/time_step.hpp", "include/eonsim/checkpoint.hpp", "src/io/checkpoint.cpp", "CMakeLists.txt", "cmake/EONSimModules.cmake", "cmake/EONSimSources.cmake", "cmake/EONSimTestLabels.cmake", "cases/scalar2d/affine_diffusion.yaml"], "tests": ["scalar_affine_diffusion", "scalar_affine_diffusion_restart"], "python": []},
+    {"paths": ["tests/verify_scalar_affine_capacity.py", "tests/verify_scalar_affine_diffusion.py", "tests/verify_scalar_capacity.py", "tests/verify_scalar_materials.py"], "tests": ["scalar_affine_diffusion"], "python": []},
+    {"paths": ["tests/verify_scalar_affine_diffusion_restart.py", "tests/verify_scalar_affine_reaction_restart.py", "tests/verify_scalar_assembly_compatibility.py", "tests/verify_scalar_capacity.py", "tests/verify_scalar_capacity_restart.py", "tests/verify_scalar_materials.py", "tests/verify_scalar_reaction_restart.py"], "tests": ["scalar_affine_diffusion_restart"], "python": []},
+    {"paths": ["tests/test_scalar_affine_diffusion_reference.py", "tests/verify_scalar_affine_capacity.py", "tests/verify_scalar_affine_diffusion.py", "tests/verify_scalar_capacity.py", "tests/verify_scalar_materials.py"], "tests": [], "python": ["tests/test_scalar_affine_diffusion_reference.py"]},
     {"paths": ["include/eonsim/config.hpp", "src/core/config.cpp", "src/physics/scalar_material_plan.hpp", "src/physics/scalar_material_plan.cpp", "src/physics/scalar_assembly.hpp", "src/physics/scalar_assembly.cpp", "src/physics/scalar2d.cpp", "src/physics/scalar_p2.cpp", "include/eonsim/scalar_operators.hpp", "src/physics/scalar_operators.cpp", "include/eonsim/scalar_space.hpp", "src/fem/scalar_space.cpp", "tests/verify_scalar_capacity.py", "tests/verify_scalar_materials.py", "cases/scalar2d/generate.py", "cases/scalar2d/layered_capacity.msh", "cmake/EONSimTests.cmake", "include/eonsim/scalar_material.hpp", "include/eonsim/scalar_element.hpp", "src/fem/scalar_element.cpp", "include/eonsim/time_integration.hpp", "include/eonsim/time_step.hpp", "include/eonsim/checkpoint.hpp", "src/io/checkpoint.cpp", "CMakeLists.txt", "cmake/EONSimModules.cmake", "cmake/EONSimSources.cmake", "cmake/EONSimTestLabels.cmake", "cases/scalar2d/affine_reaction.yaml"], "tests": ["scalar_affine_reaction", "scalar_affine_reaction_restart"], "python": []},
     {"paths": ["tests/verify_scalar_affine_reaction.py", "tests/verify_scalar_affine_capacity.py", "tests/verify_scalar_reaction.py"], "tests": ["scalar_affine_reaction"], "python": ["tests/test_scalar_affine_reaction_reference.py"]},
     {"paths": ["tests/verify_scalar_affine_reaction_restart.py", "tests/verify_scalar_capacity_restart.py", "tests/verify_scalar_reaction_restart.py", "tests/verify_scalar_assembly_compatibility.py"], "tests": ["scalar_affine_reaction_restart"], "python": []},
@@ -308,7 +242,6 @@
     {"paths": ["tests/verify_scalar_capacity_restart.py"], "tests": ["scalar_capacity_restart"], "python": []},
     {"paths": ["src/physics/scalar_assembly.hpp", "src/physics/scalar_assembly.cpp"], "tests": ["scalar2d_space", "scalar2d_time", "scalar2d_failure", "scalar_p2_verification", "scalar_p2_time", "scalar_p2_restart", "scalar_p2_failure", "scalar_materials_space", "scalar_materials_restart", "scalar_materials_failure"], "python": []},
     {"paths": ["src/physics/scalar_assembly.hpp", "src/physics/scalar_assembly.cpp", "src/physics/scalar2d.cpp", "src/physics/scalar_p2.cpp", "src/physics/scalar_material_plan.hpp", "src/physics/scalar_material_plan.cpp", "include/eonsim/scalar_space.hpp", "src/fem/scalar_space.cpp", "include/eonsim/scalar_operators.hpp", "src/physics/scalar_operators.cpp", "tests/verify_scalar_assembly.py", "tests/verify_scalar_assembly_compatibility.py", "tests/verify_scalar_materials.py", "cases/scalar2d/generate.py", "cmake/EONSimModules.cmake", "cmake/EONSimTests.cmake", "CMakeLists.txt"], "tests": ["scalar_assembly"], "python": []},
-
     {"paths": ["include/eonsim/scalar_material.hpp", "src/physics/scalar_material_plan.hpp", "src/physics/scalar_material_plan.cpp"], "tests": ["scalar_operator_oracles", "scalar2d_space", "scalar2d_time", "scalar2d_failure", "scalar_p2_verification", "scalar_p2_time", "scalar_p2_restart", "scalar_p2_failure", "scalar_materials_space", "scalar_materials_restart", "scalar_materials_failure"], "python": []},
     {"paths": ["include/eonsim/config.hpp", "src/core/config.cpp", "include/eonsim/scalar_operators.hpp", "src/physics/scalar_operators.cpp", "include/eonsim/scalar_element.hpp", "src/fem/scalar_element.cpp", "include/eonsim/scalar_space.hpp", "src/fem/scalar_space.cpp", "src/physics/scalar2d.cpp", "src/physics/scalar_p2.cpp", "tests/verify_scalar_materials.py", "cases/scalar2d/*", "CMakeLists.txt", "cmake/EONSimModules.cmake", "cmake/EONSimSources.cmake", "cmake/EONSimTests.cmake", "cmake/EONSimTestLabels.cmake"], "tests": ["scalar_materials_space", "scalar_materials_restart", "scalar_materials_failure"], "python": []},
     {"paths": ["include/eonsim/scalar_element.hpp", "src/fem/scalar_element.cpp", "include/eonsim/scalar_operators.hpp", "src/physics/scalar_operators.cpp", "include/eonsim/element2d.hpp", "include/eonsim/tri_p2.hpp", "include/eonsim/quadrature.hpp", "tests/verify_scalar_operators.cpp", "cmake/EONSimModules.cmake", "cmake/EONSimTests.cmake", "CMakeLists.txt"], "tests": ["scalar_operator_oracles", "element2d_oracles", "tri_p2_oracles", "scalar2d_space", "scalar2d_time", "scalar2d_failure", "scalar_p2_verification", "scalar_p2_time", "scalar_p2_restart", "scalar_p2_failure"], "python": []},

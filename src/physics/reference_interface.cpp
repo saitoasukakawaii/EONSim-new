@@ -51,6 +51,10 @@ ReferenceInterfaceResult solve(MPI_Comm comm,const MeshPartition& mesh,const Opt
     } catch(const std::exception&){valid=false;}
     check(comm,valid,"Invalid reference interface material/boundary selection or prescribed data");
     auto layout=make_weighted_trace_layout(comm,mesh,Components,prescribed,values);
+    result.independent_dofs=layout.algebra.global;
+    for(std::size_t i=0;i<layout.algebra.diagonal.size();++i)
+        result.graph_nonzeros+=layout.algebra.diagonal[i]+layout.algebra.off_diagonal[i];
+    MPI_Allreduce(MPI_IN_PLACE,&result.graph_nonzeros,1,MPI_UINT64_T,MPI_SUM,comm);
     std::vector<CellSystem<Components>> systems(mesh.cells.size());
     try {
         for(std::size_t e=0;e<mesh.cells.size();++e) {
@@ -64,7 +68,7 @@ ReferenceInterfaceResult solve(MPI_Comm comm,const MeshPartition& mesh,const Opt
                 const auto& m=options.materials.at(cell.physical_tag);
                 if(!std::isfinite(m.young)||m.young<=0||!std::isfinite(m.poisson)||m.poisson<=-1||m.poisson>=.5||m.neo_hookean)
                     throw std::runtime_error("Reference interface requires finite positive linear elastic material");
-                const auto kernel=solid_element(geometry,{m.young,m.poisson,0.,0.,SolidLaw::linear,0.},{},{},{});
+                const auto kernel=solid_element(geometry,{m.young,m.poisson,1.,0.,SolidLaw::linear,0.},{},{},{});
                 system.k.assign(kernel.tangent.begin(),kernel.tangent.end());
             }
             for(const auto& q:ErrorQuadrature::points) {
@@ -93,6 +97,7 @@ ReferenceInterfaceResult solve(MPI_Comm comm,const MeshPartition& mesh,const Opt
         for(const auto& system:systems){for(double v:system.k)if(!std::isfinite(v))valid=false;for(double v:system.f)if(!std::isfinite(v))valid=false;}
     } catch(const std::exception&){valid=false;}
     check(comm,valid,"Invalid reference interface local material/load/geometry");
+    if(options.inspect)return result;
     LinearSystem system(comm,layout.algebra);
     for(const auto& cell:systems) {
         const auto reduced=project_trace_element(cell.slots,cell.k,cell.f);

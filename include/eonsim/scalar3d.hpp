@@ -11,5 +11,5 @@ struct SolverConfig;
  */
 void solve_scalar3d(MPI_Comm communicator,const MeshPartition& mesh,
                     const Scalar3DConfig& config,const SolverConfig& solver,
-                    const std::filesystem::path& output);
+                    const std::filesystem::path& output,bool inspect=false);
 } // namespace eonsim

@@ -1,5 +1,6 @@
 #include "eonsim/mesh.hpp"
 #include "eonsim/scalar_p2_space.hpp"
+#include "eonsim/scalar_hex_space.hpp"
 #include "eonsim/scalar3d_element.hpp"
 #include "eonsim/reference_projection.hpp"
 #include <chrono>
@@ -203,7 +204,9 @@ void prepare_partitions(const MeshPartition& mesh, int ranks, const std::filesys
     using Clock=std::chrono::steady_clock;
     const auto begin=report?Clock::now():Clock::time_point{};
     PartitionReport measured;
-    if((scalar_degree!=1&&scalar_degree!=2)||(mesh.general3d&&scalar_degree!=1))throw std::runtime_error("Invalid scalar degree for partition topology");
+    if(scalar_degree<1||scalar_degree>(mesh.general3d?3:2))throw std::runtime_error("Invalid scalar degree for partition topology");
+    if(mesh.general3d&&scalar_degree>1)
+        for(const auto& cell:mesh.cells3)if(cell.vertices!=8)throw std::runtime_error("High-order scalar partitions require Hex8 geometry");
     if(mesh.reference_projection)validate_reference_projection(mesh,1e-8);
     const auto cells=cells_of(mesh),faces=faces_of(mesh);
     if (ranks < 1 || static_cast<std::size_t>(ranks) > cells.size()) throw std::runtime_error("Invalid partition count");
@@ -331,8 +334,8 @@ void prepare_partitions(const MeshPartition& mesh, int ranks, const std::filesys
         }
     }
     const auto mesh_fingerprint=fingerprint(mesh,ranks,cell_weights.empty()?nullptr:&cell_part);
-    std::vector<int> p2_cell_owners;
-    if(scalar_degree==2) p2_cell_owners.assign(cell_part.begin(),cell_part.end());
+    std::vector<int> field_cell_owners;
+    if(scalar_degree>1) field_cell_owners.assign(cell_part.begin(),cell_part.end());
     const auto directory_begin=report?Clock::now():Clock::time_point{};
     std::filesystem::create_directories(directory);
     // Remove an old completion marker before replacing any partition files.
@@ -397,8 +400,13 @@ void prepare_partitions(const MeshPartition& mesh, int ranks, const std::filesys
         const auto write_begin=report?Clock::now():Clock::time_point{};
         save(local, filename(directory, rank));
         if(report) measured.write_seconds+=std::chrono::duration<double>(Clock::now()-write_begin).count();
-        if(scalar_degree==2) {
-            const auto space=prepare_scalar_p2_space(mesh,p2_cell_owners,local);
+        if(mesh.general3d&&scalar_degree>1) {
+            const auto space=prepare_scalar_hex_space(mesh,field_cell_owners,local,scalar_degree);
+            const auto field_write_begin=report?Clock::now():Clock::time_point{};
+            save_scalar_hex_space(directory,local,space);
+            if(report) measured.write_seconds+=std::chrono::duration<double>(Clock::now()-field_write_begin).count();
+        } else if(scalar_degree==2) {
+            const auto space=prepare_scalar_p2_space(mesh,field_cell_owners,local);
             const auto p2_write_begin=report?Clock::now():Clock::time_point{};
             save_scalar_p2_space(directory,local,space);
             if(report) measured.write_seconds+=std::chrono::duration<double>(Clock::now()-p2_write_begin).count();

@@ -103,6 +103,7 @@ void write_sampled_fields(MPI_Comm comm,const std::filesystem::path& path,
     stage(comm,[&]{
         if(options.hdf5)throw std::runtime_error("Sampled spaces require ASCII or binary VTU output");
         if(path.extension()!=".vtu")throw std::runtime_error("Sampled output requires a .vtu path");
+        for(unsigned char c:path.string())if(c<32)throw std::runtime_error("Control character in output path");
         validate(grid,fields,ranks);
         std::ostringstream s;s<<path.lexically_normal().string()<<'\n'<<options.binary<<'\n';
         for(const auto& f:fields)s<<'D'<<f.name.size()<<':'<<f.name<<':'<<f.components<<';';

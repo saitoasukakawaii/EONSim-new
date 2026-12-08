@@ -30,9 +30,12 @@ struct ScalarBoundary3D {
     ScalarFunction3D value;
     double coefficient=0; ///< Positive finite constant for Robin; zero sentinel otherwise.
 };
+enum class Scalar3DAssembly { assembled, partial_assembly };
 struct Scalar3DConfig {
+    int degree=1; ///< Q2/Q3 require Hex8 geometry; degree one retains mixed 3D cells.
+    Scalar3DAssembly assembly=Scalar3DAssembly::assembled;
     double diffusivity=1;
-    std::string manufactured; ///< Empty for explicit data, or "linear" / "quadratic".
+    std::string manufactured; ///< Linear/quadratic; high-order Hex also supports cubic/sine.
     ScalarFunction3D source;
     std::vector<ScalarBoundary3D> boundaries;
 };

@@ -48,11 +48,11 @@ class SelectionTests(unittest.TestCase):
         expected={"form_graph_mpi1","form_graph_mpi2","form_graph_mpi4"}
         for path in ("include/eonsim/form_graph.hpp","src/fem/form_graph.cpp","tests/verify_form_graph.cpp"):
             self.assertEqual(set(s.classify([path],POLICY)["tests"]),
-                             expected if path.startswith("tests/") else expected|{"stokes2d_verification"})
+                             expected if path.startswith("tests/") else expected|{"stokes2d_verification","stokes2d_layout","reference_interface","nonmatching_fsi"})
 
     def test_scalar_does_not_run_unrelated_fsi(self):
         got=s.classify(['src/physics/scalar2d.cpp'],POLICY)['tests']
-        self.assertEqual(set(got),{'scalar_time_robin','scalar_time_robin_restart','scalar_time_reaction','scalar_time_reaction_restart','scalar_time_series','scalar_time_series_restart','scalar_source_regions','scalar_source_regions_restart','scalar_cubic_data','scalar_cubic_data_restart','scalar_affine_robin','scalar_affine_robin_restart','scalar_affine_diffusion','scalar_affine_diffusion_restart','scalar_affine_reaction','scalar_affine_reaction_restart','scalar_affine_capacity','scalar_affine_capacity_restart','scalar_reaction','scalar_reaction_restart','scalar_capacity','scalar_capacity_restart','scalar_assembly','element2d_oracles','scalar2d_space','scalar2d_time','scalar2d_failure',
+        self.assertEqual(set(got),{'case_schema','scalar_time_robin','scalar_time_robin_restart','scalar_time_reaction','scalar_time_reaction_restart','scalar_time_series','scalar_time_series_restart','scalar_source_regions','scalar_source_regions_restart','scalar_cubic_data','scalar_cubic_data_restart','scalar_affine_robin','scalar_affine_robin_restart','scalar_affine_diffusion','scalar_affine_diffusion_restart','scalar_affine_reaction','scalar_affine_reaction_restart','scalar_affine_capacity','scalar_affine_capacity_restart','scalar_reaction','scalar_reaction_restart','scalar_capacity','scalar_capacity_restart','scalar_assembly','element2d_oracles','scalar2d_space','scalar2d_time','scalar2d_failure',
                                    'scalar_materials_space','scalar_materials_restart','scalar_materials_failure'})
 
     def test_shared_fluid_kernel_includes_coupled_users(self):
@@ -77,7 +77,7 @@ class SelectionTests(unittest.TestCase):
                 self.assertNotIn('fsi_tube',got)
 
     def test_scalar_assembly_maps_both_drivers_and_failure_fixture(self):
-        required={'scalar_time_robin','scalar_time_robin_restart','scalar_time_reaction','scalar_time_reaction_restart','scalar_time_series','scalar_time_series_restart','scalar_source_regions','scalar_source_regions_restart','scalar_cubic_data','scalar_cubic_data_restart','scalar_affine_robin','scalar_affine_robin_restart','scalar_affine_diffusion','scalar_affine_diffusion_restart','scalar_affine_reaction','scalar_affine_reaction_restart','scalar_affine_capacity','scalar_affine_capacity_restart','scalar_reaction','scalar_reaction_restart','scalar_capacity','scalar_capacity_restart','scalar_assembly','scalar2d_space','scalar2d_time','scalar2d_failure',
+        required={'case_schema','scalar_time_robin','scalar_time_robin_restart','scalar_time_reaction','scalar_time_reaction_restart','scalar_time_series','scalar_time_series_restart','scalar_source_regions','scalar_source_regions_restart','scalar_cubic_data','scalar_cubic_data_restart','scalar_affine_robin','scalar_affine_robin_restart','scalar_affine_diffusion','scalar_affine_diffusion_restart','scalar_affine_reaction','scalar_affine_reaction_restart','scalar_affine_capacity','scalar_affine_capacity_restart','scalar_reaction','scalar_reaction_restart','scalar_capacity','scalar_capacity_restart','scalar_assembly','scalar2d_space','scalar2d_time','scalar2d_failure',
                   'scalar_p2_verification','scalar_p2_time','scalar_p2_restart','scalar_p2_failure',
                   'scalar_materials_space','scalar_materials_restart','scalar_materials_failure'}
         for path in ('src/physics/scalar_assembly.cpp','src/physics/scalar_assembly.hpp'):
@@ -325,7 +325,7 @@ class SelectionTests(unittest.TestCase):
         # reaction material values; retain both pre-existing consumer sets.
         existing=s.classify(['include/eonsim/config.hpp','include/eonsim/scalar_material.hpp'],POLICY)
         shared=s.classify(['include/eonsim/scalar_time_series.hpp'],POLICY)
-        self.assertEqual(set(shared['tests']),set(existing['tests'])-{'stokes2d_verification','scalar3d_verification'})
+        self.assertEqual(set(shared['tests']),set(existing['tests'])-{'stokes2d_verification','stokes2d_layout','scalar3d_verification','reference_interface','nonmatching_output'})
         self.assertIn('scalar_time_series_oracles',shared['tests'])
         self.assertEqual(s.classify(['tests/verify_scalar_time_reaction.py'],POLICY)['tests'],
                          ['scalar_time_reaction', 'scalar_time_robin'])
@@ -447,16 +447,16 @@ class SelectionTests(unittest.TestCase):
 
     def test_changed_relevant_code_is_retested(self):
         plan=s.make_plan(CONTEXT,POLICY,['src/physics/poisson.cpp'],['src/physics/poisson.cpp'],receipt())
-        self.assertEqual(plan['tests'],['poisson_parallel','poisson_verification'])
+        self.assertEqual(plan['tests'],['case_schema','poisson_parallel','poisson_verification'])
         self.assertEqual(plan['reused'],[])
 
     def test_new_coverage_and_reverted_paths(self):
         plan=s.make_plan(CONTEXT,POLICY,['src/physics/poisson.cpp'],['README.md'],receipt())
-        self.assertEqual(plan['tests'],['poisson_parallel'])
+        self.assertEqual(plan['tests'],['case_schema','poisson_parallel'])
         self.assertEqual(plan['reused'],['poisson_verification'])
         # Reverting an earlier source edit can still affect an executed path.
         plan=s.make_plan(CONTEXT,POLICY,['README.md'],['src/physics/poisson.cpp'],receipt())
-        self.assertEqual(plan['tests'],['poisson_parallel','poisson_verification'])
+        self.assertEqual(plan['tests'],['case_schema','poisson_parallel','poisson_verification'])
 
     def test_no_receipt_selects_pr_subset_not_all(self):
         plan=s.make_plan(CONTEXT,POLICY,['scripts/cloud/validate.py'])

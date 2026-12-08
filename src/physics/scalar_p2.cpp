@@ -247,6 +247,7 @@ void solve_scalar_p2(MPI_Comm comm,const MeshPartition& mesh,const ScalarP2Space
         try {
             LinearSystem system(comm,layout);
             scalar_detail::insert_scalar_assembly(system,plan,workspace);
+            if(config.inspect) {scalar_detail::emit_scalar_plan(comm,space,config,plan,layout,evaluation_time,signature);return;}
             solution=system.solve(config.solver,true);
         }catch(const LinearSolveFailure& error) {
             if(!c.transient)throw;
@@ -315,6 +316,7 @@ void solve_scalar_p2(MPI_Comm comm,const MeshPartition& mesh,const ScalarP2Space
             std::cout<<'\n';
         }
     }
+    if(config.inspect) {scalar_detail::emit_scalar_plan(comm,space,config,plan,layout,clock.time,signature,false);return;}
     if(mesh.rank==0)std::cout<<"status=success\n";
 }
 }

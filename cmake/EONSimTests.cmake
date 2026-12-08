@@ -11,6 +11,12 @@
     target_link_libraries(verify_pc_plan PRIVATE EONSim::algebra)
     add_executable(verify_form_graph tests/verify_form_graph.cpp)
     add_executable(verify_stokes2d_element tests/verify_stokes2d_element.cpp)
+    add_executable(verify_stokes2d_layout tests/verify_stokes2d_layout.cpp)
+    target_link_libraries(verify_stokes2d_layout PRIVATE EONSim::core)
+    add_executable(verify_reference_interface tests/verify_reference_interface.cpp)
+    target_link_libraries(verify_reference_interface PRIVATE EONSim::core)
+    add_executable(verify_nonmatching_output tests/verify_nonmatching_output.cpp)
+    target_link_libraries(verify_nonmatching_output PRIVATE EONSim::core)
     target_link_libraries(verify_stokes2d_element PRIVATE EONSim::kernels)
     add_test(NAME stokes2d_element COMMAND verify_stokes2d_element)
     set_tests_properties(stokes2d_element PROPERTIES TIMEOUT 30 LABELS "core;rank-1")
@@ -26,6 +32,24 @@
     add_executable(verify_sampled_output tests/verify_sampled_output.cpp)
     target_link_libraries(verify_sampled_output PRIVATE EONSim::io)
     find_package(Python3 REQUIRED COMPONENTS Interpreter)
+    add_test(NAME case_schema COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_case_schema.py"
+        --exe $<TARGET_FILE:eonsim> --mpiexec "${MPIEXEC_EXECUTABLE}" --work "${CMAKE_CURRENT_BINARY_DIR}/case-schema")
+    set_tests_properties(case_schema PROPERTIES TIMEOUT 300 PROCESSORS 2 LABELS "core;rank-1;rank-2")
+    add_test(NAME nonmatching_output COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_nonmatching_output.py"
+        --executable $<TARGET_FILE:eonsim> --output-executable $<TARGET_FILE:verify_nonmatching_output>
+        --mpiexec "${MPIEXEC_EXECUTABLE}" --work "${CMAKE_CURRENT_BINARY_DIR}/nonmatching-output")
+    set_tests_properties(nonmatching_output PROPERTIES TIMEOUT 180 PROCESSORS 2 LABELS "core;rank-1;rank-2;mpi-failure")
+    add_test(NAME reference_interface COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_reference_interface.py"
+        --executable $<TARGET_FILE:eonsim> --patch-executable $<TARGET_FILE:verify_reference_interface>
+        --mpiexec "${MPIEXEC_EXECUTABLE}" --work "${CMAKE_CURRENT_BINARY_DIR}/reference-interface")
+    set_tests_properties(reference_interface PROPERTIES TIMEOUT 300 PROCESSORS 4 LABELS "core;rank-1;rank-2;rank-4")
+    add_test(NAME nonmatching_fsi COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_nonmatching_fsi.py"
+        --executable $<TARGET_FILE:eonsim> --mpiexec "${MPIEXEC_EXECUTABLE}" --work "${CMAKE_CURRENT_BINARY_DIR}/nonmatching-fsi")
+    set_tests_properties(nonmatching_fsi PROPERTIES TIMEOUT 300 PROCESSORS 2 LABELS "core;rank-1;rank-2")
+    add_test(NAME stokes2d_layout COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_stokes2d.py"
+        --checks edge-cases --exe $<TARGET_FILE:eonsim> --layout-executable $<TARGET_FILE:verify_stokes2d_layout>
+        --mpiexec "${MPIEXEC_EXECUTABLE}" --work "${CMAKE_CURRENT_BINARY_DIR}/stokes2d-layout")
+    set_tests_properties(stokes2d_layout PROPERTIES TIMEOUT 90 PROCESSORS 2 LABELS "core;rank-1;rank-2")
     foreach(model IN ITEMS stokes2d scalar3d)
         add_test(NAME ${model}_verification COMMAND "${Python3_EXECUTABLE}"
             "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_${model}.py"

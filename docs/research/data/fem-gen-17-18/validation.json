@@ -1,0 +1,145 @@
+{
+  "status": "passed",
+  "source": "b47db77bb458d3838530de78ae14d804b0bf8c66",
+  "tree": "4ae873e90ca24dc7671f420d5fd64ef647d067a0",
+  "executable_sha256": "c424c24ebd86986512a350cd3d1d2defa92d591ef9864c16681de958d221b9b1",
+  "native_runs": [
+    {
+      "artifact": "native-first/evidence.json",
+      "records": 15,
+      "commands": 44,
+      "status": "passed"
+    },
+    {
+      "artifact": "invalid-first/evidence.json",
+      "records": 7,
+      "commands": 10,
+      "status": "passed"
+    }
+  ],
+  "coverage_statement": "Final default gate covered by the first 15-record/44-command run and the directed 7-record/10-command rejection run; ordinary numerical cases not rerun after test-only additions.",
+  "reference_fields": 720,
+  "mpi_fields": 924,
+  "max_reference_error": 2.787103881018993e-12,
+  "max_mpi_error": 4.440892098500626e-15,
+  "convergence": [
+    {
+      "topology": "hex",
+      "l2_rates": [
+        2.0000000000000058,
+        2.0000000000023053
+      ],
+      "h1_rates": [
+        0.9999999999999961,
+        1.000000000000006
+      ]
+    },
+    {
+      "topology": "mixed",
+      "l2_rates": [
+        2.0000000000000067,
+        2.0000000000005445
+      ],
+      "h1_rates": [
+        0.9999999999999989,
+        1.0000000000000038
+      ]
+    }
+  ],
+  "quadratic_diagnostics": {
+    "status": "passed",
+    "evidence": "native-first/evidence.json",
+    "method": "offline closed-form audit of existing immutable output, no EONSim rerun",
+    "checks": 72,
+    "records": [
+      {
+        "case": "hex-mms-1",
+        "ranks": 1,
+        "max_absolute_diagnostic_error": 7.105427357601002e-15
+      },
+      {
+        "case": "hex-mms-1",
+        "ranks": 2,
+        "max_absolute_diagnostic_error": 7.105427357601002e-15
+      },
+      {
+        "case": "hex-mms-2",
+        "ranks": 1,
+        "max_absolute_diagnostic_error": 1.758593271006248e-13
+      },
+      {
+        "case": "hex-mms-2",
+        "ranks": 2,
+        "max_absolute_diagnostic_error": 9.769962616701378e-14
+      },
+      {
+        "case": "hex-mms-4",
+        "ranks": 1,
+        "max_absolute_diagnostic_error": 2.4272139853565022e-11
+      },
+      {
+        "case": "hex-mms-4",
+        "ranks": 2,
+        "max_absolute_diagnostic_error": 2.4279245280922623e-11
+      },
+      {
+        "case": "mixed-mms-1",
+        "ranks": 1,
+        "max_absolute_diagnostic_error": 5.773159728050814e-15
+      },
+      {
+        "case": "mixed-mms-1",
+        "ranks": 2,
+        "max_absolute_diagnostic_error": 5.773159728050814e-15
+      },
+      {
+        "case": "mixed-mms-2",
+        "ranks": 1,
+        "max_absolute_diagnostic_error": 1.1191048088221578e-13
+      },
+      {
+        "case": "mixed-mms-2",
+        "ranks": 2,
+        "max_absolute_diagnostic_error": 7.815970093361102e-14
+      },
+      {
+        "case": "mixed-mms-4",
+        "ranks": 1,
+        "max_absolute_diagnostic_error": 1.7053025658242404e-12
+      },
+      {
+        "case": "mixed-mms-4",
+        "ranks": 2,
+        "max_absolute_diagnostic_error": 1.1226575225009583e-12
+      }
+    ]
+  },
+  "recipe": {
+    "status": "passed",
+    "source": "b47db77bb458d3838530de78ae14d804b0bf8c66",
+    "executable_sha256": "c424c24ebd86986512a350cd3d1d2defa92d591ef9864c16681de958d221b9b1",
+    "field_comparisons": 45,
+    "max_field_error": 2.007283228522283e-12,
+    "types": {
+      "12": 8,
+      "13": 16
+    },
+    "metrics": {
+      "cells": 24.0,
+      "dofs": 45.0,
+      "volume": 1.999999999999997,
+      "integral": 9.000000000000007,
+      "boundary_flux": -5.369038547087257e-13,
+      "source_integral": 0.0,
+      "flux_balance": -5.369038547087257e-13,
+      "true_residual": 3.9610899081451126e-12,
+      "nullspace": 0.0
+    }
+  },
+  "component_evidence": {
+    "geometry": "Release standalone exact moments/stiffness/warped-map/rejection executable passed",
+    "partition": "Release standalone Hex 16 cells and mixed 24 cells (2.2/4.1), two partitions, passed",
+    "python_reference_tests": 7
+  },
+  "development_observation": "First mesh test launch occurred while compilation was still running and found no executable; after compilation completed, the first effective invocation passed. No numerical tolerance or production formula was changed."
+}

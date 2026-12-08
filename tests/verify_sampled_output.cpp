@@ -40,6 +40,8 @@ void verify(MPI_Comm comm,const std::filesystem::path& directory,bool binary){
     bool caught=false;try{write_sampled_fields(comm,path,grid,invalid);}catch(const std::runtime_error&){caught=true;}
     require(caught,"Nonfinite physical sample was published");
     if(rank==0)require(contents(entry)==published,"Validation failure changed the published entry");
+    caught=false;try{write_sampled_fields(comm,directory/"invalid\npath.vtu",grid,fields);}catch(const std::runtime_error&){caught=true;}
+    require(caught,"An XML-normalized control character in a path was not rejected");
 #if defined(__unix__)
     // Actual local disk write failure, without a production fault-injection hook.
     // Ignore SIGXFSZ so ostream reports EFBIG and the communicator can synchronize.

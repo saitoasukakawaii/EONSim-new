@@ -358,14 +358,44 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--executable','--exe',dest='executable',required=True)
     parser.add_argument('--mpiexec',required=True);parser.add_argument('--work',type=Path,required=True)
-    args=parser.parse_args();args.checks='stokes2d'
+    parser.add_argument('--checks',choices=('all','edge-cases'),default='all')
+    parser.add_argument('--layout-executable')
+    args=parser.parse_args();selected=args.checks;args.checks='stokes2d' if selected=='all' else 'stokes2d-edge-cases'
     require(not args.work.exists() or not any(args.work.iterdir()),'Use a fresh work directory; preserve first failures')
     runner=Runner(args)
-    try: run(runner);runner.evidence['status']='passed'
+    try:
+        if selected=='all': run(runner)
+        else: run_edge_cases(runner)
+        runner.evidence['status']='passed'
     except Exception as error:
         runner.evidence.update(status='failed',error=str(error),traceback=traceback.format_exc());raise
     finally: runner.store()
     print(json.dumps(dict(status='passed',cases=len(runner.evidence['results']),commands=len(runner.evidence['commands']))))
+
+
+def run_edge_cases(runner):
+    require(runner.args.layout_executable,'--layout-executable is required for the empty-field solve')
+    folder=runner.work/'empty-local-pressure';folder.mkdir(parents=True)
+    output=folder/'solution.vtu'
+    text=runner.command([runner.args.mpiexec,'-n',2,runner.args.layout_executable,'-output',output],folder/'solve.log')
+    require('pressure_owned_rank0=9 pressure_owned_rank1=0 velocity_nonempty_both=1' in text,
+            'Native fixture did not exercise an empty local pressure block')
+    data=read_output(folder/'solution.pvtu',2);expected,_=direct_reference(data,'hierarchical')
+    gap=max(abs(a-b) for key in expected for a,b in zip(expected[key],data['fields'][key]))
+    errors=independent_errors(data,'patch');representation=check_representation(data,'hierarchical')
+    require(gap<2e-8 and max(errors[k] for k in ('velocity_l2','velocity_h1','pressure_l2','divergence_l2'))<2e-8,
+            'Empty local pressure field changed the physical patch solution')
+    runner.record('empty-local-pressure',ranks=2,pressure_owned=[9,0],direct_field_max_abs=gap,
+                  independent_errors=errors,representation=representation)
+    folder=runner.work/'reject-insufficient-velocity';path=generate(folder,1,'tri','2.2',False,True)
+    cfg=dict(mesh=str((folder/'mesh.msh').resolve()),output=str((folder/'failed.vtu').resolve()),
+             stokes2d=dict(manufactured='patch'))
+    path.write_text(json.dumps(cfg,indent=2)+'\n')
+    runner.command([runner.args.executable,'-case',path,'-prepare',folder/'part','-parts',2],folder/'prepare.log')
+    runner.command([runner.args.mpiexec,'-n',2,runner.args.executable,'-case',path,'-partition',folder/'part'],
+                   folder/'reject.log','insufficient free velocity DoFs')
+    require(not (folder/'failed.pvtu').exists(),'Underdetermined pressure published output')
+    runner.evidence['expected_rejections']=['insufficient-free-velocity-dimension']
 
 
 if __name__=='__main__': main()

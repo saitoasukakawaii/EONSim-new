@@ -1,0 +1,116 @@
+# Case schema 与原生执行计划
+
+版本 1 的输入结构定义在 [eonsim-case-v1.schema.json](eonsim-case-v1.schema.json)。顶层 `schema_version` 可以省略；省略时原生解析器仍按版本 1 读取，显式写入时只能是整数 `1`。原有 YAML 输入、PETSc 命令行参数和离线分区流程继续使用同一入口。
+
+Schema 描述可移植的 JSON／YAML 1.2 类型、允许键、数组维数、枚举、数值区间和能够静态表达的互斥关系。原生解析器继续负责实际输入语义，`-inspect` 进一步构造对应驱动器真正使用的网格、空间、约束和算子计划。Schema 没有引入表达式语言、通用表单解释器或第二套求解器。
+
+## 导出与检查
+
+```bash
+eonsim -schema > case-v1.schema.json
+eonsim -case run/case.json -inspect
+eonsim -case run/case.json -dry_run
+```
+
+`-schema` 不要求 `-case`，标准输出是原始 JSON。构建时从本目录的同一 schema 文件生成嵌入内容；测试逐对象核对命令行导出和仓库文件，防止两份定义漂移。
+
+`-inspect` 和 `-dry_run` 是同一原生检查模式。成功时，普通日志中包含一行 `problem_plan=<JSON>`，随后输出 `status=validated`。版本 1 报告包含：
+
+| 报告项 | 含义 |
+|---|---|
+| `schema_version`、`mode`、`model`、`native_entry`、`ranks` | 报告版本、原生入口和实际进程数 |
+| `mesh`、`physical_names` | 实际导入／分区后的维数、全局节点和单元数、真实单元类型、指纹及物理标签 |
+| `fields` | 场名、实际基函数表示、物理分量数、全局代数 DoF 数；高阶场不以几何节点数代替 DoF 数 |
+| `constraints`、`graph_entries`、`boundary_facets` | 各 rank owned 贡献规约得到的约束数、实际保留的显式细空间图项数和外边界面数；高阶 `partial_assembly` 不存该图，因此图项数为 `0` |
+| `interface`、`operator`、`preconditioner`、`gauge` | 原生驱动器报告的界面、算子表示、PC 策略及零空间处理方式 |
+| `time_scheme`、`evaluation_time`、`events`、`stages_evaluated` | 当前检查实际评价的时间层／stage，以及最终事件表；已完成的重启可能没有下一 stage |
+| `solver_tolerances`、`output` | YAML 全局求解／接受容差和解析后的输出目标；不枚举所有 PETSc 命令行覆盖值 |
+| `restart_supported`、`restart_signature`、`validation_scope` | 此入口的重启能力、当前签名及本次检查的明确边界 |
+
+检查模式完成原生准备和报告中列出的 stage 检查，不执行线性求解／Newton 迭代、不推进时间、不发布场文件，也不写 checkpoint。它不能证明未来所有时间数据均有效，更不能替代实际数值、收敛或重启验证。未来表段仍在实际评价时检查；完整配置仍参与已有的重启签名。
+
+基础 Poisson、scalar2d 和低阶 scalar3d 的 `preconditioner` 明确报告默认 Jacobi 策略，并注明 PETSc 选项在实际求解时应用；它没有声称已 setup 或验证命令行覆盖后的最终 PC。其他入口可以报告其原生准备阶段实际建立的 PC。
+
+投影 FSI 的检查在创建非线性系统、形成每步残量和切线之前返回：它验证真实几何、参考 donor、layout、约束、稀疏图、初始／恢复状态和接口运动学，`stages_evaluated` 因而是 `0`。这个 `0` 与已完成标量重启“没有下一 stage”分别由模型和恢复上下文解释，均不能读作完整算子 stage 已检查。
+
+MPI 检查消费已有分区，与实际求解相同：
+
+```bash
+eonsim -case run/case.json -prepare run/parts -parts 2
+mpiexec -n 2 eonsim -case run/case.json -partition run/parts -inspect
+```
+
+`-prepare` 单独执行；不能把它与 `-inspect` 合并为一个会写分区的检查调用。检查过程只规约计数和小型元数据，不收集全局场或完整稀疏图。
+
+## 版本 1 能力边界
+
+顶层必须有 `mesh`、以 `.vtu` 结尾的 `output` 和恰好一个 physics 块。`layout` 仅支持既有 `semantic_order: entity_first` 与 `storage_order: owner_node`，不把存储重排声明为已实现。
+
+| Physics | Schema／输入范围 | 原生 `-inspect` |
+|---|---|---|
+| `poisson` | 旧 Tet4/P1 manufactured affine／quadratic 入口 | 支持 |
+| `scalar2d` | Tri3/P1、Quad4/Q1、Tri3/P2；既有材料、区域、连续时间表和 BE／BDF2／generalized-alpha 契约 | 支持，两种空间驱动分别准备 |
+| `stokes2d` | 真实 Taylor–Hood P2/P1；nodal 或 hierarchical 速度系数；静态二维速度边界 | 支持 |
+| `scalar3d` degree 1 | 真实 Tet4/P1、Hex8/Q1、Prism6 及已支持的相容混合；assembled | 支持 |
+| `scalar3d` degree 2／3 | 仅全 Hex8 的 Q1 几何；等距 nodal Qp；assembled 或 partial assembly | 支持高阶原生计划 |
+| `fsi` | 既有 matching 路径及 `reference_projection` 独立 Tet4 域；原生 monolithic 约束与投影 | 本轮仅 `reference_projection`；matching 的正常求解不变，检查模式明确拒绝 |
+| `fluid`、`solid`、`motion` | 保留既有正常求解输入 | 当前明确拒绝检查模式；不会假报已准备 |
+
+新 `stokes2d` 和 `scalar3d` 均为稳态入口，顶层 `time`、`time_control` 即使内容为空也不允许；它们不接受非线性 `solver.fields` 或非空 `solver.pc_recipe`。原生 PETSc 选项的完整支持情况由各驱动器决定，不以 schema 中未出现这些命令行选项推断为禁止。
+
+### Stokes2D
+
+`stokes2d` 允许 `viscosity`、`velocity_basis`、`manufactured`、`source`、`boundaries`。粘度为正数；`velocity_basis` 默认为 `nodal`，也可选择 `hierarchical`。两种速度系数表示使用同一物理采样场，压力是顶点 P1 并按物理积分归一化。
+
+显式输入中，`source` 是两个标量函数；每个函数可以是常数，或 `polynomial` 的六项系数 `[1,x,y,x²,xy,y²]`。`boundaries` 是非空数组，每项含 `region`、`type: velocity` 和相同的两分量 `value`。实际网格还检查标签存在、角点一致性、速度迹和压力空间的稳定性；schema 无法仅凭 YAML 证明这些性质。
+
+`manufactured: patch` 或 `trigonometric` 由原生入口生成体力和全部速度迹，不能同时指定 `source` 或 `boundaries`。空字符串与省略 `manufactured` 一样进入显式输入模式。
+
+### Scalar3D
+
+`scalar3d` 允许 `diffusivity`、`degree`、`assembly`、`manufactured`、`source`、`boundaries`。正的常量扩散率默认为 `1`；阶数默认为 `1`，组装方式默认为 `assembled`。
+
+| 设置 | 原生含义 |
+|---|---|
+| `degree: 1` | Tet4/P1、Hex8/Q1、Prism6；只允许 `assembled` |
+| `degree: 2` 或 `3` | 全 Hex8 网格上的等距 nodal Qp；允许 `assembled` 或 `partial_assembly` |
+| `manufactured: linear`／`quadratic` | 两个阶数范围均可选的原生 manufactured 数据 |
+| `manufactured: cubic`／`sine` | 仅 degree 2／3；用于高阶 patch／精度验证 |
+
+没有 `basis` 键，也没有把高阶 Prism／Tet、任意 p、曲边高阶几何、时间推进、checkpoint 或高阶 HDF5 包含在这次能力内。高阶仅 Hex 的限制在原生网格准备时检查；schema 无法从路径字符串判断单元类型。
+
+显式 `source` 与边界 `value` 可以是常数，或十项物理坐标多项式 `[1,x,y,z,x²,xy,xz,y²,yz,z²]`。边界需要 `region` 和 `type: dirichlet|neumann|robin`；只有 Robin 必须带正的常量 `coefficient`。显式模式必须写 `value`；manufactured 模式禁止写 `source` 或边界 `value`，但仍须列出边界类型和 Robin 系数。自然边界数据是完整 conormal／Robin 载荷。
+
+### 非匹配 FSI
+
+`fsi.domains.interface: reference_projection` 使用参考构形上的固定 Tri3 插值，将独立流体迹约束到结构 donor 三角形。完整配置仍包括 `solid_mesh`、两侧体域和界面标签、`pressure_tags` 及三组分量约束；域必须配合 `fsi.body: elastic`。
+
+该入口要求 BE（可省略顶层 `time` 使用默认 BE），目前不接受 RCR outlet。它不把任意穿越的三角剖分、间隙界面、随动 donor 重搜索或重网格解释为支持。真实 donor 覆盖、兼容细分、非负且归一化的权重、参考坐标重现、远程 donor ghost 和跨域约束由原生路径检查；顶点／边上的合法插值行可以有零权重。移动 monolithic FSI 沿同一固定参考映射推进，而不是每步重新匹配两个移动表面。
+
+## 哪些性质仍由原生输入／网格检查负责
+
+Schema 对所有解析器的允许键提供结构覆盖，保留旧模型的输入入口；它不完整重写旧模型全部上下文语义。以下情况必须由原生检查判定：
+
+- 物理名与数字标签的同义别名、重复覆盖、全局存在性和区域材料实际支撑。
+- 几何正向、闭单元 Jacobian 证书、完整相容 facets、连通性及 MPI owned／ghost 闭包。
+- 时间样本严格递增、周期端点闭合、事件容差和实际时间层的有限算术。
+- 空间仿射容量／扩散／反应／Robin 在实际闭支撑上的正性，以及有效系数乘积溢出。
+- 边界交点、压力 gauge、不可压空间稳定性、纯 Neumann 相容性和实际投影约束。
+
+JSON 数值不能携带 NaN／Inf；YAML 中的非有限数值仍由原生解析器拒绝。Schema 按已解析的 JSON 类型工作，不模拟 yaml-cpp 的历史字符串转数值规则。使用 YAML 1.1 的工具可能把 `1e-10` 读成字符串；转换时应使用 YAML 1.2 解析器，或者使用生成配方的 JSON 输入。该工具差异不改变旧 YAML 在 EONSim 中的正常读取。
+
+## 维护与验证
+
+[结构检查](../../tests/test_case_schema.py) 只依赖 Python 标准库。它检查所有本地 `$ref`、版本／physics 唯一性，并从 `src/core/config.cpp` 的每个 `keys(...)` 调用提取允许键，与 schema 中的对象逐一核对。新解析键没有同步 schema 时，检查会失败。可以打印当前源码实际键清单：
+
+```bash
+python3 tests/test_case_schema.py --list-native-keys
+python3 tests/test_case_schema.py
+python3 tests/verify_case_schema.py --exe build/eonsim --mpiexec mpiexec --work build/schema-check
+```
+
+原生 gate 对照 `-schema`、合法与非法配置、实际网格能力、串行／MPI 计数、`-dry_run` 等价性及无输出／checkpoint 变更。它复用各模型的真实准备入口，不以 schema 验证通过替代原生检查。
+
+需要独立验证 JSON Schema 规范语义时，可在已安装标准 `jsonschema` 实现的环境显式加 `--qualify-jsonschema`。这一步调用 `Draft202012Validator.check_schema` 并对相同的输入正反例分类；默认 CI 不新增未锁定依赖，也不携带自制 schema 解释器。只有实际运行记录才能支持“本轮通过”的结论。
+
+可运行输入及生成命令见 [recipes](../../cases/recipes/README.md)。各模型的数值误差、收敛、矩阵作用和重启证据仍归对应专题 gate，schema／inspect 不是这些数值结论的替代品。

@@ -13,6 +13,7 @@ using TraceVectorField=std::function<Point(const Point&)>;
 struct ReferenceInterfaceOptions {
     int slave_tag=2,master_tag=12;
     double tolerance=1e-10;
+    bool inspect=false; ///< Build and validate the native geometry/constraints/form graph without solving.
     SolverConfig solver{};
 };
 struct ReferenceScalarOptions : ReferenceInterfaceOptions {
@@ -36,6 +37,8 @@ struct ReferenceInterfaceResult {
     LinearResult linear; ///< Independent algebra values; physical values are separate below.
     std::vector<double> values; ///< Physical node-major scalar or xyz, owned then ghost.
     TraceSearchReport search;
+    PetscInt independent_dofs=0;
+    std::uint64_t graph_nonzeros=0;
     double strain_energy=0,trace_jump=0,interface_residual=0,virtual_work_error=0;
 };
 /// Collective. Exact affine lifting and H^T transfer, positive material validation,

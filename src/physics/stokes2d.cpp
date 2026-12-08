@@ -6,6 +6,7 @@
 #include "eonsim/config.hpp"
 #include "eonsim/vtu.hpp"
 #include "eonsim/sampled_output.hpp"
+#include "eonsim/problem_plan.hpp"
 #include <algorithm>
 #include <cmath>
 #include <iomanip>
@@ -90,10 +91,11 @@ void write_solution(MPI_Comm comm,const MeshPartition& mesh,const ScalarP2Space&
     write_sampled_fields(comm,output,grid,fields);
 }
 
-std::vector<double> solve_system(MPI_Comm comm,const TaylorHoodSpace2D& space,
+std::vector<double> solve_system(MPI_Comm comm,const MeshPartition& mesh,const TaylorHoodSpace2D& space,
     const std::vector<Stokes2DElement>& elements,const std::vector<PetscInt>& fixed,
-    const std::vector<double>& prescribed,const SolverConfig& options,
+    const std::vector<double>& prescribed,const Config& config,
     double& residual,double& divergence_residual,PetscInt& iterations,double& nonzeros) {
+    const auto& options=config.solver;
     auto layout=space.layout;std::vector<FormSupport> forms,preconditioning;
     for(std::size_t ci=0;ci<elements.size();++ci) {
         const std::vector<PetscInt> u(space.velocity_cells[ci].begin(),space.velocity_cells[ci].end());
@@ -186,6 +188,17 @@ std::vector<double> solve_system(MPI_Comm comm,const TaylorHoodSpace2D& space,
         }
         EONSIM_PETSC(PetscFree(sub));
     }
+    if(config.inspect) {
+        const char* pc_type=nullptr;EONSIM_PETSC(PCGetType(pc,&pc_type));
+        ProblemPlan plan;plan.model="stokes2d";plan.native_entry="solve_stokes2d";
+        plan.fields={{"velocity",config.stokes2d.velocity_basis==StokesVelocityBasis::nodal?"Tri3/P2 nodal":"Tri3/P2 hierarchical",2,static_cast<GlobalId>(layout.fields.at("velocity").size())},
+                     {"pressure","Tri3/P1",1,static_cast<GlobalId>(pfield.size())}};
+        plan.owned_constraints=fixed.size();plan.owned_graph_entries=graph.row_columns.size();
+        plan.preconditioner=pc_type?pc_type:"";plan.gauge="physical pressure integral zero";
+        plan.stages_evaluated=1;
+        plan.output=config.output;plan.relative_tolerance=options.relative_tolerance;plan.absolute_tolerance=options.absolute_tolerance;
+        emit_problem_plan(comm,mesh,plan);return {};
+    }
     const auto error=KSPSolve(solver.get(),rhs.get(),solution.get());KSPConvergedReason reason=KSP_CONVERGED_ITERATING;
     PCFailedReason pc_reason=PC_NOERROR;const auto re=KSPGetConvergedReason(solver.get(),&reason),pe=PCGetFailedReason(pc,&pc_reason);
     int failed=error||re||pe||reason<=0||pc_reason!=PC_NOERROR,any=0;MPI_Allreduce(&failed,&any,1,MPI_INT,MPI_MAX,comm);
@@ -263,8 +276,16 @@ void solve_stokes2d(MPI_Comm comm,const MeshPartition& mesh,const ScalarP2Space&
             }
         }
     });
+    const PetscInt local_fixed=fixed.size();PetscInt global_fixed=0;
+    MPI_Allreduce(&local_fixed,&global_fixed,1,MPIU_INT,MPI_SUM,comm);
+    // Necessary dimension condition, not a claimed inf-sup proof for arbitrary
+    // meshes. For example two fully clamped triangles have too few free
+    // velocities to determine all mean-free P1 pressure coefficients.
+    if(2*s.global-global_fixed<mesh.global_nodes-1)
+        throw std::runtime_error("Taylor-Hood has insufficient free velocity DoFs for mean-free pressure");
     double residual=0,weak_divergence=0,nonzeros=0;PetscInt iterations=0;
-    auto coefficients=solve_system(comm,space,elements,fixed,prescribed,config.solver,residual,weak_divergence,iterations,nonzeros);
+    auto coefficients=solve_system(comm,mesh,space,elements,fixed,prescribed,config,residual,weak_divergence,iterations,nonzeros);
+    if(config.inspect)return;
     double local[3]{},global[3]{};
     for(std::size_t ci=0;ci<quadrature.size();++ci)for(const auto& q:quadrature[ci]) {
         double p=0;for(int j=0;j<3;++j)p+=q.pressure[j]*coefficients[space.pressure_local[mesh.cells2[ci].nodes[j]]];

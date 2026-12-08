@@ -193,6 +193,7 @@ void solve_scalar2d(MPI_Comm comm,const MeshPartition& mesh,const Config& config
                 },c.transient?t:0);
             LinearSystem system(comm,layout);
             scalar_detail::insert_scalar_assembly(system,plan,workspace);
+            if(config.inspect) {scalar_detail::emit_scalar_plan(comm,space,config,plan,layout,c.transient?t:0,signature);return;}
             auto solved=system.solve(config.solver,true);
             auto next=solved.values,next_rate=rate;
             if(alpha&&c.transient)for(std::size_t i=0;i<next.size();++i) {
@@ -298,6 +299,7 @@ void solve_scalar2d(MPI_Comm comm,const MeshPartition& mesh,const Config& config
             if(mesh.rank==0)std::cout << "step_retry=" << clock.retries << " time=" << clock.time << " next_dt=" << clock.next_dt << " reason=" << error.what() << '\n';
         }
     }
+    if(config.inspect) {scalar_detail::emit_scalar_plan(comm,space,config,plan,layout,clock.time,signature,false);return;}
     if(mesh.rank==0)std::cout << "status=success\n";
 }
 }

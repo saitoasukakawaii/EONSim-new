@@ -4,6 +4,9 @@
 #include "eonsim/scalar2d.hpp"
 #include "eonsim/stokes2d.hpp"
 #include "eonsim/scalar3d.hpp"
+#include "eonsim/scalar_hex.hpp"
+#include "eonsim/scalar_hex_space.hpp"
+#include "eonsim_case_schema.hpp"
 #include "eonsim/scalar_p2_space.hpp"
 #include "eonsim/fluid.hpp"
 #include "eonsim/solid.hpp"
@@ -87,13 +90,21 @@ int main(int argc, char* argv[])
     }
     try {
         EONSIM_PETSC(PetscPushErrorHandler(PetscReturnErrorHandler, nullptr));
+        PetscBool schema=PETSC_FALSE;
+        EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-schema",&schema,nullptr));
+        if(schema) {
+            if(rank==0)std::cout << eonsim::case_schema;
+            EONSIM_PETSC(PetscPopErrorHandler());
+            return PetscFinalize()?1:0;
+        }
         const auto partition = option("-partition");
         const auto prepare = option("-prepare");
         if (size != 1 && (!partition || prepare))
             throw std::runtime_error("Multi-rank solve requires -partition; offline -prepare requires one rank");
         const auto case_file = option("-case");
         if (!case_file) {
-            std::cout << "Usage: eonsim -case case.yaml [-mesh mesh.msh] [-output result.vtu]\n"
+            std::cout << "Usage: eonsim -schema\n"
+                         "       eonsim -case case.yaml [-mesh mesh.msh] [-output result.vtu]\n"
                          "       [-partition directory] [-prepare directory -parts N]\n"
                          "       [-partition_cell_weights tag:cost,...] [-partition_report]\n"
                          "       [-diagnostics basic|full] [-block_pc] [-solver_report] [-fluid_coo|-fsi_coo]\n"
@@ -101,11 +112,18 @@ int main(int argc, char* argv[])
                          "       [-fsi_assembly_report] [-fsi_residual_coo true|false] [-fsi_threads N] [-fsi_overlap true|false]\n"
                          "       [-nonlinear_fused_reductions true|false] [-nonlinear_adaptive_pc true|false]\n"
                          "       [-vtu_format ascii|binary|hdf5] [-vtu_boundary true|false] [-vtu_compact_boundary true|false]\n"
-                         "       [-checkpoint dir] [-restart dir] [-stop_after N] [PETSc options]\n";
+                         "       [-checkpoint dir] [-restart dir] [-stop_after N] [-inspect|-dry_run] [PETSc options]\n";
         } else {
             using Clock = std::chrono::steady_clock;
             const auto begin = Clock::now();
             auto config = eonsim::read_config(*case_file);
+            PetscBool inspect=PETSC_FALSE,dry_run=PETSC_FALSE;
+            EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-inspect",&inspect,nullptr));
+            EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-dry_run",&dry_run,nullptr));
+            config.inspect=inspect||dry_run;
+            if(config.inspect&&prepare)throw std::runtime_error("inspect/dry_run does not create partitions; run -prepare separately");
+            if(config.inspect&&(config.fluid_problem||config.solid_problem||config.motion_problem))
+                throw std::runtime_error("Native inspect currently supports Poisson, scalar2d, stokes2d, scalar3d and FSI");
             eonsim::VtuOptions vtu_options;
             const auto vtu_format=option("-vtu_format").value_or("ascii");
             if(vtu_format!="ascii" && vtu_format!="binary" && vtu_format!="hdf5")
@@ -171,7 +189,7 @@ int main(int argc, char* argv[])
                 if (parts < 1 || parts > 1000000) throw std::runtime_error("Invalid -parts");
                 eonsim::PartitionReport report;
                 eonsim::prepare_partitions(read_mesh(), static_cast<int>(parts), *prepare,
-                    config.stokes2d_problem?2:(config.scalar2d_problem?config.scalar2d.degree:1),weights,partition_report?&report:nullptr);
+                    config.stokes2d_problem?2:(config.scalar2d_problem?config.scalar2d.degree:(config.scalar3d_problem?config.scalar3d.degree:1)),weights,partition_report?&report:nullptr);
                 if(partition_report) {
                     std::cout << std::setprecision(16) << "partition_report ranks=" << parts
                         << " weighted=" << report.weighted << " total_weighted_cost=" << report.total_weighted_cost
@@ -224,7 +242,11 @@ int main(int argc, char* argv[])
                 const auto space=partition?eonsim::read_scalar_p2_space(*partition,mesh):eonsim::prepare_scalar_p2_space(mesh,std::vector<int>(mesh.cells2.size(),0),mesh);
                 eonsim::solve_stokes2d(PETSC_COMM_WORLD,mesh,space,config);
             } else if(config.scalar3d_problem) {
-                eonsim::solve_scalar3d(PETSC_COMM_WORLD,mesh,config.scalar3d,config.solver,config.output);
+                if(config.scalar3d.degree>1) {
+                    const auto space=partition?eonsim::read_scalar_hex_space(*partition,mesh,config.scalar3d.degree):
+                        eonsim::prepare_scalar_hex_space(mesh,std::vector<int>(mesh.cells3.size(),0),mesh,config.scalar3d.degree);
+                    eonsim::solve_scalar_hex(PETSC_COMM_WORLD,mesh,space,config.scalar3d,config.solver,config.output,config.inspect);
+                } else eonsim::solve_scalar3d(PETSC_COMM_WORLD,mesh,config.scalar3d,config.solver,config.output,config.inspect);
             } else if(config.scalar2d_problem) {
                 if(config.scalar2d.degree==2) {
                     const auto space=partition?eonsim::read_scalar_p2_space(*partition,mesh):eonsim::prepare_scalar_p2_space(mesh,std::vector<int>(mesh.cells2.size(),0),mesh);
@@ -232,8 +254,10 @@ int main(int argc, char* argv[])
                 } else eonsim::solve_scalar2d(PETSC_COMM_WORLD,mesh,config);
             } else if(config.fsi_problem) {
                 const auto fsi=eonsim::solve_fsi(PETSC_COMM_WORLD,mesh,config);
-                eonsim::write_fsi_fields(PETSC_COMM_WORLD,config.output,fsi);
-                if(rank==0) std::cout << "status=success\n";
+                if(!config.inspect) {
+                    eonsim::write_fsi_fields(PETSC_COMM_WORLD,config.output,fsi);
+                    if(rank==0) std::cout << "status=success\n";
+                }
             } else if(config.motion_problem) {
                 if(config.motion.mode==eonsim::MotionConfig::Mode::rigid) {
                     const auto& m=config.motion;
@@ -305,6 +329,7 @@ int main(int argc, char* argv[])
                 }
             } else {
             const auto result = eonsim::solve_poisson(PETSC_COMM_WORLD, mesh, config, diagnostics == "full");
+            if(!config.inspect) {
             const auto output_begin = Clock::now();
             eonsim::write_vtu(config.output, mesh, result.linear.values, result.exact_values);
             MPI_Barrier(PETSC_COMM_WORLD);
@@ -346,6 +371,7 @@ int main(int argc, char* argv[])
                 << " assembly=" << max_times[2] << " solve=" << max_times[3]
                 << " error=" << max_times[4] << " output=" << max_times[5] << '\n'
                 << "output=" << config.output << "\nstatus=success\n";
+            }
             }
             }
         }

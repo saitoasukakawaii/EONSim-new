@@ -40,6 +40,24 @@ def polynomial(a, x):
     return sum(v * m for v, m in zip(a, (1, r, s, t, r*r, r*s, r*t, s*s, s*t, t*t)))
 
 
+def check_quadratic_diagnostics(metrics, subdivisions, diffusivity):
+    """Closed box formulas, independent of production error/flux integration.
+
+    For u=1+x+2y+3z+x²+y²+z² on [0,2]x[0,1]² the nodal interpolant
+    error is the sum of three h²*xi*(1-xi) terms. The chosen diagonal
+    Prism splits preserve this separable interpolant. Its reconstructed
+    boundary gradient has flux k*(12-10*h), which is not the weak balance.
+    """
+    h = 1/subdivisions
+    exact = dict(integral=13+h*h, l2_error=math.sqrt(8/15)*h*h,
+                 h1_error=math.sqrt(2)*h, source_integral=-12*diffusivity,
+                 boundary_flux=diffusivity*(12-10*h), flux_balance=-10*diffusivity*h)
+    for name, expected in exact.items():
+        require(abs(metrics[name]-expected) <= 2e-9*max(1., abs(expected)),
+                f"independent quadratic {name}: {metrics[name]} vs {expected}")
+    return max(abs(metrics[name]-expected) for name, expected in exact.items())
+
+
 def quadrature(coordinates, cell):
     cell_type, _, nodes = cell
     xyz = [coordinates[a] for a in nodes]
@@ -140,6 +158,38 @@ def read_solution(path):
     return values, positions, cell_types
 
 
+def write_topology_fixture(path, coordinates, cells):
+    """Serialize deliberately invalid facet configurations without repairing them."""
+    from collections import defaultdict
+    facets = dict(generator.FACES)
+    facets[4] = ((1, 2, 3), (0, 3, 2), (0, 1, 3), (0, 2, 1))
+    incident = defaultdict(list)
+    for cell_type, tag, nodes in cells:
+        for face in facets[cell_type]:
+            ordered = tuple(nodes[a] for a in face)
+            incident[tuple(sorted(ordered))].append(ordered)
+    boundary = []
+    for entries in incident.values():
+        if len(entries) != 1:
+            continue
+        nodes = entries[0]
+        tag = 7
+        for axis, end, candidate in ((0, 0, 1), (0, 2, 2), (1, 0, 3), (1, 1, 4), (2, 0, 5), (2, 1, 6)):
+            if all(abs(coordinates[a][axis]-end) < 1e-13 for a in nodes):
+                tag = candidate
+                break
+        boundary.append((2 if len(nodes) == 3 else 3, tag, nodes))
+    elements = boundary+cells
+    lines = ["$MeshFormat", "2.2 0 8", "$EndMeshFormat", "$PhysicalNames", "8"]
+    lines += [f'2 {i} "{name}"' for i, name in enumerate(generator.NAMES, 1)]
+    lines += ['2 7 "invalid_internal"', '3 11 "domain"', "$EndPhysicalNames", "$Nodes", str(len(coordinates))]
+    lines += [f"{i+1} " + " ".join(format(x, ".17g") for x in point) for i, point in enumerate(coordinates)]
+    lines += ["$EndNodes", "$Elements", str(len(elements))]
+    lines += [f"{i+1} {kind} 2 {tag} {tag} "+" ".join(str(a+1) for a in nodes) for i, (kind, tag, nodes) in enumerate(elements)]
+    lines += ["$EndElements", ""]
+    path.write_text("\n".join(lines))
+
+
 class Runner:
     def __init__(self, args):
         self.args = args
@@ -216,6 +266,8 @@ class Runner:
                 require(abs(metrics["boundary_flux"]) < 2e-9, "linear closed-volume flux mismatch")
             if mode in {"neumann", "warped"}:
                 require(metrics["nodal_error"] < 2e-9 and metrics["l2_error"] < 2e-9 and metrics["h1_error"] < 2e-9, "linear MMS not reproduced")
+            if mode == "mms":
+                check_quadratic_diagnostics(metrics, n, kappa)
             fields.append(data)
             diagnostic.append(dict(ranks=ranks, max_reference_error=error, metrics=metrics))
         mpi_error = max(abs(fields[0][key]-fields[1][key]) for key in ids)
@@ -240,6 +292,58 @@ class Runner:
         require(not (directory/"rejected.vtu").exists() and not (directory/"rejected.pvtu").exists(), "failure published output")
         self.records.append(dict(case="global-overflow", expected_rejection=True))
 
+    def rejections(self):
+        import copy
+        base = dict(diffusivity=1., source=0., boundaries=[dict(region=side, type="dirichlet", value=0.) for side in generator.NAMES])
+        specs = (("closed-corner", 1, "Jacobian"), ("quad-two-tri", 1, "Nonconforming quadrilateral-versus-triangle"),
+                 ("nonmanifold", 1, "Non-manifold"), ("duplicate-cell", 1, "Duplicate scalar 3D volume cell"),
+                 ("boundary-alias", 2, "Duplicate scalar 3D boundary tag/name"),
+                 ("corner-conflict", 2, "Conflicting scalar 3D Dirichlet corner values"),
+                 ("local-overflow", 2, "Non-finite scalar 3D source value"))
+        for name, ranks, diagnostic in specs:
+            directory = self.args.work/f"reject-{name}"
+            directory.mkdir()
+            config = dict(mesh="mesh.msh", output="rejected.vtu", scalar3d=copy.deepcopy(base))
+            if name in {"closed-corner", "quad-two-tri", "nonmanifold", "duplicate-cell"}:
+                xyz, cells, _ = generator.box("hex", 1)
+                if name == "closed-corner":
+                    xyz = [(x, y, -.1 if (x, y, z) == (1., 1., 1.) else z) for x, y, z in xyz]
+                elif name == "quad-two-tri":
+                    second = cells.pop()[2]
+                    cells += [(4, 11, tuple(second[a] for a in tet)) for tet in
+                              ((0, 1, 2, 6), (0, 2, 3, 6), (0, 3, 7, 6), (0, 7, 4, 6), (0, 4, 5, 6), (0, 5, 1, 6))]
+                elif name == "nonmanifold":
+                    nodes = list(cells[1][2])
+                    for a in (1, 2, 5, 6):
+                        old = xyz[nodes[a]]
+                        nodes[a] = len(xyz)
+                        xyz.append((3., old[1], old[2]))
+                    cells.append((5, 11, tuple(nodes)))
+                else:
+                    cells.append(cells[0])
+                write_topology_fixture(directory/"mesh.msh", xyz, cells)
+            else:
+                generator.write_mesh(directory/"mesh.msh", "hex", 2)
+                if name == "boundary-alias":
+                    config["scalar3d"]["boundaries"].append(dict(region="1", type="dirichlet", value=0.))
+                elif name == "corner-conflict":
+                    config["scalar3d"]["boundaries"][2]["value"] = 1.
+                else:
+                    config["scalar3d"]["source"] = dict(polynomial=[0., 0., 0., 0., 1e308, 0., 0., 0., 0., 0.])
+            case = directory/"case.yaml"
+            case.write_text(json.dumps(config, indent=2))
+            if ranks > 1:
+                self.command([self.args.exe, "-case", case, "-prepare", directory/"parts", "-parts", "2"], directory/"prepare.log")
+                argv = [self.args.mpiexec, "-n", "2", self.args.exe, "-case", case, "-partition", directory/"parts"]
+            else:
+                argv = [self.args.exe, "-case", case]
+            text = self.command(argv, directory/"reject.log", False, diagnostic)
+            if ranks > 1:
+                require("failed on rank" in text, "rank-local rejection did not use the collective preparation stage")
+            require(not (directory/"rejected.vtu").exists() and not (directory/"rejected.pvtu").exists(), "failure published a result")
+            self.records.append(dict(case="reject-"+name, expected_rejection=True, ranks=ranks, diagnostic=diagnostic))
+            print(f"passed expected rejection {name}", flush=True)
+
     def save(self, status, error=None):
         evidence = dict(status=status, executable_sha256=hashlib.sha256(self.args.exe.read_bytes()).hexdigest(),
                         checks=self.args.checks, cases=self.records, commands=self.commands, error=error)
@@ -251,12 +355,13 @@ def main():
     parser.add_argument("--exe", type=Path, required=True)
     parser.add_argument("--mpiexec", required=True)
     parser.add_argument("--work", type=Path, required=True)
-    parser.add_argument("--checks", choices=("all", "hex", "mixed"), default="all")
+    parser.add_argument("--checks", choices=("all", "hex", "mixed", "invalid"), default="all")
     args = parser.parse_args()
     args.exe, args.work = args.exe.resolve(), args.work.resolve()
     runner = Runner(args)
     try:
-        for kind in (("hex", "mixed") if args.checks == "all" else (args.checks,)):
+        kinds = ("hex", "mixed") if args.checks == "all" else (() if args.checks == "invalid" else (args.checks,))
+        for kind in kinds:
             runner.case(f"{kind}-explicit-patch", kind, "patch", version="4.1")
             runner.case(f"{kind}-independent-robin", kind, "robin")
             runner.case(f"{kind}-pure-neumann", kind, "neumann")
@@ -269,6 +374,8 @@ def main():
                 convergence[-1][metric+"_rates"] = rates
         if args.checks in {"all", "hex"}:
             runner.overflow()
+        if args.checks in {"all", "invalid"}:
+            runner.rejections()
         runner.save("passed")
         print(f"scalar3d checks passed: {len(runner.records)} records, {len(runner.commands)} commands", flush=True)
     except Exception as error:
