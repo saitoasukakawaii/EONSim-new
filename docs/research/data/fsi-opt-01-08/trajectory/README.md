@@ -1,6 +1,6 @@
 # Compact assembled nHK/M94 trajectory
 
-Release candidate source tree at `5d20a546569940c85f6d7d0a7b8a13b954f29dc0`, PETSc 3.23.7, two local MPI processes and one thread per process. The fixture uses the independently numbered slab meshes from `cases/fsi/generate_domains.py` at two subdivisions. Its matching interface keeps the generator's pressure and symmetry/support boundary tags. Both arms share the same HDF5 partition files (99 reduced unknowns and 2,464 matrix entries). Fluid rows on this small partition are owned by rank 0, while solid rows span both ranks.
+Release candidate source tree at `d7408b83fe0d9db78db6da70148e6a734dcdb460`, PETSc 3.23.7, two local MPI processes and one thread per process. The fixture uses the independently numbered slab meshes from `cases/fsi/generate_domains.py` at two subdivisions. Its matching interface keeps the generator's pressure and symmetry/support boundary tags. Both arms share the same HDF5 partition files (99 reduced unknowns and 2,464 matrix entries). Fluid rows on this small partition are owned by rank 0, while solid rows span both ranks.
 
 The material, pressure, time coefficients, four field residual scales, and stopping thresholds come from `cases/fsi/official_pipe3d_validation_01.yaml`. They include nHK/M94, regular-Tet stabilization, pressure backflow, accepted-geometry mesh elasticity and the distinct generalized-alpha endpoint maps at spectral radius 0.5. The geometry and boundary supports are specific to these slabs. The measurements cover the generated case only.
 

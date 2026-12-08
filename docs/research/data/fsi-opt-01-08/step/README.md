@@ -7,6 +7,8 @@ Two Linux Release executables from the PETSc 3.23.7 lock used the same prepared 
 | Baseline | `0a8adf1708a11451c4d78ae5daf58d4119f123be` | `10b37f0f869f8699cba4a3bb8d5604aca157553d0f65481a539b79ecef0b125b` |
 | Candidate | `a2b97723baaa2cd84f2d1c694fa699eca0811473` | `0fdc22f7d13dcbb09ae6009486934de359bcb0d3cb030449b3587aed2abfc5fb` |
 
+After the partition preparation change, the complete comparison was repeated against the same baseline using the candidate executable SHA256 `fbbc8a4b09fb4cfc8827e28f3a157f48a6ec57cfeebcb44a5b4d22e8d1272986` from the production tree in `d7408b83`. The generated comparison JSON was byte-identical.
+
 Each case ran continuously, stopped at step 2, restarted from its own executable's step 2 checkpoint, and restarted from the other executable's checkpoint in both directions. The candidate and baseline produced byte-identical outputs for every paired file in this table. The pressure-face histories contain both stage and endpoint samples.
 
 | Paired output files across both cases | Count | Checked contents |
