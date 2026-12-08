@@ -80,17 +80,15 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
     MPI_Allreduce(&action_bad,&any_action_bad,1,MPI_INT,MPI_MAX,comm);
     if(any_action_bad) throw std::runtime_error("FSI reduced PC/partial assembly/SIMD require exact matrix-free; SIMD requires partial assembly, and FD tangent is incompatible");
     if(coupled_mesh||f.backflow_stabilization>0) {
-        int unsupported=matrix_free,any_unsupported=0;
-        for(const char* option:{"-snes_mf","-snes_mf_operator","-monolithic_mg_matrix_free_fine"}) {
+        int unsupported=0,any_unsupported=0;
+        for(const char* option:{"-snes_mf","-snes_mf_operator"}) {
             PetscBool enabled=PETSC_FALSE;
             EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,option,&enabled,nullptr));
             unsupported|=int(enabled);
         }
         MPI_Allreduce(&unsupported,&any_unsupported,1,MPI_INT,MPI_MAX,comm);
-        if(any_unsupported) throw std::runtime_error("FSI mesh elasticity and pressure-face backflow require an assembled operator; matrix-free execution is unsupported");
+        if(any_unsupported) throw std::runtime_error("Use -fsi_matrix_free for exact mesh elasticity and pressure-face backflow actions");
     }
-    if(matrix_free&&f.solid_law==SolidLaw::nhk_m94)
-        throw std::runtime_error("FSI material nhk_m94 requires the assembled operator");
     EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-fsi_threads",&threads,nullptr));
     if(threads<1||threads>256) throw std::runtime_error("-fsi_threads must be between 1 and 256");
     char batch_failure_name[32]{};
