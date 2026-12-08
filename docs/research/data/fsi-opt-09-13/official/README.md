@@ -43,3 +43,23 @@ The opt-in arm reused the same executable and the byte-identical eight-rank HDF5
 All 36 endpoint field comparisons passed the mixed nodewise-vector norm screening bound. The largest relative L2 difference, `4.32916e-10`, occurred in the fluid mesh algorithmic acceleration at step 4. Every original-equation correction met its linear bound, with a largest residual-to-gate ratio of 0.989744. Both arms completed with zero failed KSP attempts. The observed accepted-loop time was 22.94 s in the tuned run and 27.16 s in the baseline prefix. These are individual, sequential measurements on a shared host.
 
 [Startup, native field comparison and binary/partition hashes](tuned-four.json) · [Policy counts, timers and geometry per step](tuned-four-steps.csv) · [Linear corrections](tuned-four-corrections.csv) · [Nonlinear fields](tuned-four-fields.csv)
+
+## Repeated four-step timing
+
+Three additional pairs started new MPI processes and fresh solvers on the same eight ranks with the identical executable, partitions, solver flags and output cadence recorded above. Only the recycling and adaptive PC options changed between arms. The order alternated and filesystem caches were left in place. All six jobs finished before reading their VTUs for comparison. The time in the wall columns includes MPI startup, the solution and output through process exit, using the prepared partitions.
+
+| Pair | Order | Baseline loop (s) | Tuned loop (s) | Baseline wall (s) | Tuned wall (s) |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 1 | Baseline, tuned | 24.54 | 25.30 | 26.91 | 27.27 |
+| 2 | Tuned, baseline | 25.06 | 23.06 | 26.51 | 24.84 |
+| 3 | Baseline, tuned | 23.45 | 22.15 | 25.19 | 23.62 |
+
+The median paired tuned/baseline ratio was 0.94476 for the accepted loop (range 0.92007–1.03108) and 0.93789 for startup-inclusive wall time (range 0.93728–1.01347). The tuned arm was slower in the first pair. Every baseline used 611 Krylov iterations and every tuned arm used 648. Each accepted 12 Newton corrections. All 108 native field comparisons passed, with a maximum relative L2 difference of about `4.33e-10`.
+
+```sh
+python docs/research/data/fsi-opt-09-13/official/paired.py \
+  --exe "$EONSIM" --case "$OFFICIAL_CASE" --mpiexec "$MPIEXEC" --ranks 8 \
+  --partition "$WORK/eighty/part" --work "$WORK/repeated" --reserve-gib 1.4
+```
+
+[Six individual numeric and timing receipts, input hashes and paired ratios](paired.json) · [Alternating run and audit driver](paired.py)

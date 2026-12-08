@@ -22,3 +22,14 @@ The per-value comparison is `abs(iterative - direct) <= 1e-9 + 1e-8 * abs(direct
 The stored direct cut pressures support a pointwise comparison on three sections. The remaining native quantities support comparisons of physical integrals, extrema and interface conditions. Full nodal direct or svFSI solution vectors would be required for a new six-field volume and interface difference norm.
 
 With an independent iterative cold-start directory, the optional first-step comparison integrates all six field differences using the consistent physical mass matrices. Its reference is the independently launched one-step iterative simulation. [Six-field cold-start result](cold-start.json)
+
+The exact PR #111 baseline executable, verified against its committed SHA-256, also exceeded the diagnostic's fixed screen at step 13. On the same eight partition files the first 12 steps passed for both versions. At step 13 the historical direct net power was zero, the PR #111 iterative net power was `−1.2293458e-7` and the current iterative net power was `−1.2852252e-7`. The difference between iterative builds was `5.5879354e-9`. All 39 PR #111 linear corrections and all 52 final field checks passed over the 13-step repeat. Step 13's maximum relative consistent-mass difference across the six fields between these two iterative runs was `4.429e-15`. The baseline attribution window ends at step 13. [Paired power values, field metrics and hashes](baseline-attribution.json)
+
+To repeat, run the following in a NumPy-enabled Python environment with the locked PETSc/MPI runtime available. The candidate directory supplies the 80-step input and partition identities and the unchanged comparison endpoint. The baseline work directory must be new, or use `--existing` on the recorded output to repeat only the audit.
+
+```sh
+python baseline_attribution.py --baseline /path/to/pr111/eonsim \
+  --case /path/to/gmsh/case.yaml --official-case /path/to/03-pipe_3D \
+  --candidate /path/to/pilot/eighty --mpiexec /path/to/mpiexec \
+  --work /path/to/new-baseline-run --output baseline-attribution.json
+```

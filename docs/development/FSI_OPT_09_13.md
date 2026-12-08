@@ -24,9 +24,15 @@
 
 跨运行比较另设了 19 个 CSV 诊断量的筛查。第 13、51、64、80 步的净功率差超过预设的 1e-7 绝对阈值，整体筛查保留为 **failed**。最大差 1.6670674e-7 出现在第 64 步，当步交换功率约 4.205405e6。该差约为交换功率的 3.964e-14，其余 18 项诊断通过。完整历史节点场没有随历史存档提供，九个完整原生场的直接求解器对照范围见生成算例，相同官方网格上的矩阵无关对照使用当前的组装迭代解。[逐步观测](../research/data/fsi-opt-09-13/official-comparison/results.json) · [四处超限的原始操作数](../research/data/fsi-opt-09-13/official-comparison/csv-exceedances.json)
 
+为追溯首个净功率超限，使用 #111 的原始可执行文件、同一 8-rank 分区和相同选项，从静止推进了 13 步。第 13 步历史直接解记录为 0，#111 为 −1.2293458e-7，本轮为 −1.2852252e-7。前后两个迭代版本之差为 5.59e-9，两者均超过同一历史对照阈值。六个原生场在该步按一致质量矩阵计算的最大相对 L2 差为 4.43e-15。这次归因只覆盖第 1～13 步。[基线重放收据](../research/data/fsi-opt-09-13/official-comparison/baseline-attribution.json)
+
 在相同 8-rank 分区上，精确矩阵无关加完整 P、精确矩阵无关加简化 P 各完成正式参数的首步，两组均为 3 次 Newton、147 次 Krylov、159 次精确算子作用。九个原生场与组装 FGMRES 的最大相对 L2 差分别为 1.0051e-15 和 2.8886e-14。P 的存储非零元数从 20,144,546 降到 14,670,590（减少 27.17%），部分组装报告含压力面数据的缓存容量 253,075,960 B。[完整 P](../research/data/fsi-opt-09-13/operator/official-full.json) · [简化 P](../research/data/fsi-opt-09-13/operator/official-reduced.json)
 
 同一可执行文件和 8-rank 分区另做了前四步的策略对照，OPT-10 保留四个方向，OPT-13 的漂移采样间隔为 4、最大复用年龄为 8。12 次 Newton 中接受了 11 次回收初值，202 个点积合成 87 次组调用。PC 刷新 3 次、复用 9 次；基准为 611 次 Krylov，新策略为 648 次。四个端点共 36 个原生场比较全部通过，最大相对 L2 差为 4.33e-10。[四步对照](../research/data/fsi-opt-09-13/official/tuned-four.json)
+
+随后使用同一可执行文件及分区独立运行了三组四步冷启动，顺序为基线→优化、优化→基线、基线→优化。含 MPI 启动的墙钟耗时（基线/优化）分别为 26.91/27.27、26.51/24.84、25.19/23.62 s，配对中位数降低 6.21%，单组变化为慢 1.35% 至快 6.27%。三组接受步循环的配对中位数降低 5.52%。六次均为 12 次 Newton，基线每次 611 次 Krylov，优化每次 648 次。每对比较了 4 步 × 9 场，共 108 项均通过。此结论限于当前单节点四步窗口。[三对计时原始数据与命令](../research/data/fsi-opt-09-13/official/paired.json)
+
+首轮代码的 [Release 工作流](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47999309322) 新执行 63 项 CTest，全部通过。最终缓存分配改动的[增量工作流](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/48000820358)选择重新执行 38 项，将另外 25 项关联到首轮收据。合并记录可由[PR #112](https://github.com/saitoasukakawaii/EONSim-new/pull/112)核实。
 
 ## 复现
 
