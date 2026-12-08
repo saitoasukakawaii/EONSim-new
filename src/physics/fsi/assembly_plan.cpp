@@ -5,6 +5,14 @@
 #include <numeric>
 
 namespace eonsim::fsi_detail {
+PetscInt fsi_local_index(const AlgebraLayout& algebra,PetscInt global) {
+    if(global>=algebra.begin&&global-algebra.begin<algebra.owned) return global-algebra.begin;
+    const auto& ids=algebra.local_to_global;
+    const auto found=std::lower_bound(ids.begin()+algebra.owned,ids.end(),global);
+    if(found==ids.end()||*found!=global) throw std::logic_error("Missing FSI index in local algebra layout");
+    return static_cast<PetscInt>(found-ids.begin());
+}
+
 FsiAssemblyPlan::FsiAssemblyPlan(const MeshPartition& mesh,const ReducedLayout& reduced,const FsiDomains* domains,
                     bool coo,FsiCouplingPattern blocks,std::vector<PetscInt>& coo_rows,std::vector<PetscInt>& coo_columns,
                     std::vector<PetscInt>* residual_rows) {
@@ -128,19 +136,12 @@ FsiAssemblyPlan::FsiAssemblyPlan(const MeshPartition& mesh,const ReducedLayout& 
         // suffix is sorted; repeated cell rows need only one lookup.
         const auto& algebra=reduced.algebra;
         const auto& local_to_global=algebra.local_to_global;
-        const auto ghost_begin=local_to_global.begin()+algebra.owned;
         std::vector<std::size_t> row_offsets(local_to_global.size()+1,0);
         PetscInt cached_row=-1,cached_local=-1;
         for(auto& row:coo_rows) {
             if(row!=cached_row||cached_local<0) {
                 cached_row=row;
-                if(row>=algebra.begin&&row-algebra.begin<algebra.owned) cached_local=row-algebra.begin;
-                else {
-                    const auto found=std::lower_bound(ghost_begin,local_to_global.end(),row);
-                    if(found==local_to_global.end()||*found!=row)
-                        throw std::logic_error("Missing reduced row in FSI COO compaction");
-                    cached_local=static_cast<PetscInt>(found-local_to_global.begin());
-                }
+                cached_local=fsi_local_index(algebra,row);
             }
             row=cached_local;
             ++row_offsets[static_cast<std::size_t>(row)+1];

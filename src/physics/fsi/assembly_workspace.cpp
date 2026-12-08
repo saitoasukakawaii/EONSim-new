@@ -11,7 +11,6 @@ FsiAssemblyWorkspace::FsiAssemblyWorkspace(MPI_Comm comm,const MeshPartition& me
     const std::vector<bool>& fluid_cell,const std::vector<bool>& solid_cell,
     const FsiAssemblyPlan& assembly_plan,const FsiExecutionOptions& options,bool assembly_report)
     : assembly_state(mesh.nodes.size()*reduced.components),
-      fluid_cache_slot(mesh.cells.size()),solid_cache_slot(mesh.cells.size()),
       worker_residual(options.threads),worker_tangent(options.threads),
       batch_residual(options.threads>1&&!options.residual_coo?batch_size*Tet4Topology::nodes*reduced.components:0),
       batch_tangent(options.threads>1?batch_size*Tet4Topology::nodes*reduced.components*Tet4Topology::nodes*reduced.components:0),
@@ -21,10 +20,15 @@ FsiAssemblyWorkspace::FsiAssemblyWorkspace(MPI_Comm comm,const MeshPartition& me
     const auto& layout=reduced.algebra;
     if(options.matrix_free) {
         action_state.resize(mesh.nodes.size()*nc); action_direction.resize(action_state.size());
-        for(std::size_t i=0;i<layout.local_to_global.size();++i)
-            action_local_columns.emplace(layout.local_to_global[i],static_cast<PetscInt>(i));
+        for(const auto& port:reduced.outlets)
+            outlet_jacobian_entries(reduced,port,nullptr,1.,0.,0.,mesh.rank==mesh.ranks-1,
+                [&](PetscInt row,PetscInt column,double) {
+                    port_action.push_back({row,fsi_local_index(layout,column),0.});
+                });
     }
     if(options.partial_assembly) {
+        fluid_cache_slot.resize(mesh.cells.size());
+        solid_cache_slot.resize(mesh.cells.size());
         for(std::size_t e=0;e<mesh.cells.size();++e) {
             if(fluid_cell[e]) {fluid_cache_slot[e]=fluid_action_cache.size();fluid_action_cache.emplace_back();}
             if(solid_cell[e]) {solid_cache_slot[e]=solid_action_cache.size();solid_action_cache.emplace_back();}

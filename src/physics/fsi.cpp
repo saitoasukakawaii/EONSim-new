@@ -608,15 +608,15 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
             assembly.prepare_action(x);
         };
         if(matrix_free) {
-            phases.jacobian_action=[&](const std::vector<double>& x,const std::vector<double>& direction,Vec result) {
-                assembly.action_phase(x,direction,result,nullptr,false);
+            phases.jacobian_action=[&](const std::vector<double>&,const std::vector<double>& direction,Vec result) {
+                assembly.action_phase(direction,result,nullptr,false);
             };
             if(action_overlap) {
-                phases.jacobian_action_owned=[&](const std::vector<double>& x,const std::vector<double>& direction,Vec result) {
-                    assembly.action_phase(x,direction,result,&owned_cells,true);
+                phases.jacobian_action_owned=[&](const std::vector<double>&,const std::vector<double>& direction,Vec result) {
+                    assembly.action_phase(direction,result,&owned_cells,true);
                 };
-                phases.jacobian_action_halo=[&](const std::vector<double>& x,const std::vector<double>& direction,Vec result) {
-                    assembly.action_phase(x,direction,result,&halo_cells,false);
+                phases.jacobian_action_halo=[&](const std::vector<double>&,const std::vector<double>& direction,Vec result) {
+                    assembly.action_phase(direction,result,&halo_cells,false);
                 };
             }
         }

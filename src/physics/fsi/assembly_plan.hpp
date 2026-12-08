@@ -4,6 +4,9 @@
 #include <cstdint>
 
 namespace eonsim::fsi_detail {
+/// FSI layouts have a contiguous owned prefix and a sorted ghost suffix.
+PetscInt fsi_local_index(const AlgebraLayout& algebra,PetscInt global);
+
 struct FsiCellAssembly {
     FsiCellComponents active;
     std::size_t offset,coo_begin,coo_end;
