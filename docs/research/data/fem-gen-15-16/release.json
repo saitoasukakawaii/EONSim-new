@@ -5,72 +5,72 @@
   "first_attempt": [
     {
       "name": "stokes2d_element",
-      "status": "run",
+      "status": "passed",
       "seconds": 0.00207954
     },
     {
       "name": "stokes2d_layout",
-      "status": "fail",
+      "status": "failed",
       "seconds": 0.0723733
     },
     {
       "name": "stokes2d_verification",
-      "status": "run",
+      "status": "passed",
       "seconds": 7.21837
     },
     {
       "name": "sampled_output_ascii_mpi1",
-      "status": "run",
+      "status": "passed",
       "seconds": 0.209065
     },
     {
       "name": "sampled_output_binary_mpi1",
-      "status": "run",
+      "status": "passed",
       "seconds": 0.269727
     },
     {
       "name": "sampled_output_ascii_mpi2",
-      "status": "run",
+      "status": "passed",
       "seconds": 0.209583
     },
     {
       "name": "sampled_output_binary_mpi2",
-      "status": "run",
+      "status": "passed",
       "seconds": 0.199452
     },
     {
       "name": "sampled_output_ascii_mpi4",
-      "status": "run",
+      "status": "passed",
       "seconds": 0.202629
     },
     {
       "name": "sampled_output_binary_mpi4",
-      "status": "run",
+      "status": "passed",
       "seconds": 0.20247
     },
     {
       "name": "form_graph_mpi1",
-      "status": "run",
+      "status": "passed",
       "seconds": 0.157514
     },
     {
       "name": "form_graph_mpi2",
-      "status": "run",
+      "status": "passed",
       "seconds": 0.189671
     },
     {
       "name": "form_graph_mpi4",
-      "status": "run",
+      "status": "passed",
       "seconds": 0.216076
     },
     {
       "name": "scalar_time_robin",
-      "status": "run",
+      "status": "passed",
       "seconds": 3.52028
     },
     {
       "name": "scalar_time_robin_restart",
-      "status": "run",
+      "status": "passed",
       "seconds": 15.834
     }
   ],

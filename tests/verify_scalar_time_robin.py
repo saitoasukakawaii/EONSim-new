@@ -13,6 +13,8 @@ import math
 from pathlib import Path
 import traceback
 
+from verification_workdir import parse_work_args
+
 from verify_scalar_affine_capacity import affine, region_value
 from verify_scalar_affine_diffusion import MIXED, bilinear, diffusion_at, make_problem
 from verify_scalar_affine_robin import boundary_edges, edge_quadrature
@@ -370,8 +372,8 @@ def run_steady(runner):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--executable', '--exe', dest='executable', required=True)
-    parser.add_argument('--mpiexec', required=True); parser.add_argument('--work', type=Path, required=True)
-    args = parser.parse_args(); args.checks = 'time-robin'
+    parser.add_argument('--mpiexec', required=True)
+    args = parse_work_args(parser); args.checks = 'time-robin'
     require(not args.work.exists() or not any(args.work.iterdir()), 'Use an empty work directory; preserve earlier evidence')
     runner = Runner(args)
     try:

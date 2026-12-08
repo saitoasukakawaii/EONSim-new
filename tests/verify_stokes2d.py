@@ -14,6 +14,8 @@ from pathlib import Path
 import traceback
 import xml.etree.ElementTree as ET
 
+from verification_workdir import parse_work_args
+
 from verify_scalar_capacity import quadrature, solve_dense
 from verify_scalar_materials import Runner, generate, require
 
@@ -357,10 +359,10 @@ def run(runner):
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--executable','--exe',dest='executable',required=True)
-    parser.add_argument('--mpiexec',required=True);parser.add_argument('--work',type=Path,required=True)
+    parser.add_argument('--mpiexec',required=True)
     parser.add_argument('--checks',choices=('all','edge-cases'),default='all')
     parser.add_argument('--layout-executable')
-    args=parser.parse_args();selected=args.checks;args.checks='stokes2d' if selected=='all' else 'stokes2d-edge-cases'
+    args=parse_work_args(parser);selected=args.checks;args.checks='stokes2d' if selected=='all' else 'stokes2d-edge-cases'
     require(not args.work.exists() or not any(args.work.iterdir()),'Use a fresh work directory; preserve first failures')
     runner=Runner(args)
     try:

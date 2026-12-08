@@ -9,6 +9,8 @@ import sys
 import time
 from pathlib import Path
 
+from verification_workdir import parse_work_args
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "cases/fsi"))
 from generate_nonmatching import generate
 
@@ -94,6 +96,18 @@ def native_recipes(runner, executable, mpiexec):
         invalid = case.parent / "invalid.json"
         invalid.write_text(json.dumps(data))
         runner.run(model + "-reject-interface-load", [executable, "-case", invalid, "-inspect"], "exterior tag")
+    # Change the compatible refinement ratio from 2:1 to 3:1 at the same
+    # master resolution. For the exact layered solutions the force and energy
+    # are independent of the constrained trace sampling.
+    for model, expected_energy in (("scalar", .5 * 9 * (1/2 + .25/4)),
+                                   ("elastic", .5 * 9 * (1/100 + .25/200))):
+        case = generate_recipe("fixed_" + model, runner.work / ("ratio-" + model))
+        generate(case.parent, master=2, slave=6)
+        text = runner.run("ratio-three-" + model, [executable, "-case", case])
+        result, = fields(text, "fixed_interface")
+        energy_error = abs(float(result["strain_energy"]) - expected_energy)
+        assert energy_error < 2e-9 and float(result["trace_jump"]) < 2e-11
+        reports[model]["ratio_three_energy_error"] = energy_error
     return reports
 
 
@@ -102,8 +116,7 @@ def main():
     parser.add_argument("--executable", required=True, type=Path)
     parser.add_argument("--patch-executable", required=True, type=Path)
     parser.add_argument("--mpiexec", required=True)
-    parser.add_argument("--work", required=True, type=Path)
-    args = parser.parse_args()
+    args = parse_work_args(parser)
     runner = Runner(args.work)
     executable, patch = args.executable.resolve(), args.patch_executable.resolve()
     case = generate(runner.work / "case", master=2)

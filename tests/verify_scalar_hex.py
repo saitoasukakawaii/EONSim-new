@@ -19,9 +19,10 @@ import math
 from pathlib import Path
 import re
 import subprocess
-import tempfile
 import traceback
 import xml.etree.ElementTree as ET
+
+from verification_workdir import parse_work_args
 
 ROOT = Path(__file__).resolve().parents[1]
 G5 = tuple(((1+x)/2, w/2) for x, w in ((-.9061798459386640, .2369268850561891),
@@ -497,15 +498,10 @@ def run_measurements(runner):
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--executable','--exe',dest='executable',required=True)
-    parser.add_argument('--mpiexec',required=True);work=parser.add_mutually_exclusive_group(required=True)
-    work.add_argument('--work',type=Path)
-    work.add_argument('--work-parent',type=Path,help='Create a fresh result directory for each CTest invocation')
+    parser.add_argument('--mpiexec',required=True)
     parser.add_argument('--checks',choices=('numerical','measurements','all'),default='all')
     parser.add_argument('--case-pattern',default='.*',help='Explicit diagnostic subset regex; default runs the full qualification')
-    args=parser.parse_args()
-    if args.work_parent is not None:
-        args.work_parent.mkdir(parents=True,exist_ok=True)
-        args.work=Path(tempfile.mkdtemp(prefix='run-',dir=args.work_parent))
+    args=parse_work_args(parser)
     runner=Runner(args)
     try:
         if args.checks in ('numerical','all'):run_numerical(runner)

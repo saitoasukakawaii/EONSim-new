@@ -1,5 +1,6 @@
 """Moving nonmatching monolithic FSI: distributed H/H^T, ALE Jv, restart and BE refinement."""
 import argparse
+from collections import defaultdict
 import copy
 import hashlib
 import json
@@ -8,6 +9,8 @@ import re
 import shutil
 import xml.etree.ElementTree as ET
 from pathlib import Path
+
+from verification_workdir import parse_work_args
 
 from verify_reference_interface import Runner, fields, generate
 from verify_sampled_output import decode
@@ -32,11 +35,14 @@ def hdf_arrays(runner, path, name):
 
 
 def projection(runner, part, ranks):
-    rows = {}
+    rows, faces = {}, {2: [], 11: []}
     for rank in range(ranks):
         arrays = hdf_arrays(runner, part / f"rank_{rank}.h5", f"projection-{ranks}-{rank}")
         assert arrays["meta"][0] == 4 and arrays["reference_projection"] == [1]
         nodes = arrays["node_ids"]
+        for i, tag in enumerate(arrays["face_tags"]):
+            if tag in faces:
+                faces[tag].append(tuple(nodes[j] for j in arrays["face_nodes"][3*i:3*i+3]))
         for i in range(len(arrays["projection_rows"]) // 4):
             item = arrays["projection_rows"][4 * i:4 * i + 4]
             weights = arrays["projection_weights"][3 * i:3 * i + 3]
@@ -47,7 +53,7 @@ def projection(runner, part, ranks):
             rows[slave] = row
     assert rows and any(sum(weight > 1e-12 for _, weight in row) == 3 for row in rows.values())
     assert all(abs(sum(weight for _, weight in row) - 1) < 1e-12 for row in rows.values())
-    return rows
+    return rows, faces
 
 
 def read_fields(path, ranks):
@@ -87,6 +93,135 @@ def difference(a, b, physical_only=False):
                for x, y in zip(a[key], b[key]))
 
 
+def cross(a, b):
+    return (a[1]*b[2] - a[2]*b[1], a[2]*b[0] - a[0]*b[2], a[0]*b[1] - a[1]*b[0])
+
+
+def surface_balance(data, rows, faces):
+    """Independently integrate affine pressure and shear on each deformed trace."""
+    def integrate(solid, triangles):
+        nodal = defaultdict(lambda: [0., 0., 0.])
+        moment = [0., 0., 0.]
+        area = 0.
+        for ids in triangles:
+            x = [data[solid, i, "coordinates"] for i in ids]
+            normal = cross([b-a for a,b in zip(x[0], x[1])], [b-a for a,b in zip(x[0], x[2])])
+            double_area = math.hypot(*normal)
+            assert double_area > 0 and abs(normal[0]) > .9*double_area
+            normal = [a*(1 if normal[0] > 0 else -1)/double_area for a in normal]
+            area += .5 * double_area
+            for q in range(3):
+                shape = [2/3 if k == q else 1/6 for k in range(3)]
+                p = [sum(w*pt[c] for w,pt in zip(shape,x)) for c in range(3)]
+                pressure = 1. + .2*p[1] - .3*p[2]
+                shear = (0., .4*p[2], -.15*p[1])
+                force = [double_area/6*(pressure*normal[c]+shear[c]) for c in range(3)]
+                torque = cross(p, force)
+                for c in range(3):
+                    moment[c] += torque[c]
+                    for i, w in zip(ids, shape):
+                        nodal[i][c] += w*force[c]
+        return area, nodal, moment
+
+    slave_area, slave_force, slave_moment = integrate(False, faces[2])
+    master_area, master_force, master_moment = integrate(True, faces[11])
+    assert len(slave_force) > len(master_force) and slave_area > .99
+    transferred = {i: [0., 0., 0.] for i in master_force}
+    for i, force in slave_force.items():
+        for j, w in rows[i]:
+            for c in range(3):
+                transferred[j][c] += w*force[c]
+    nodal_error = max(abs(f-g) for j in transferred for f,g in zip(transferred[j], master_force[j]))
+    moment = [0., 0., 0.]
+    for i, force in transferred.items():
+        torque = cross(data[True, i, "coordinates"], force)
+        for c in range(3):
+            moment[c] += torque[c]
+    torque_error = max(abs(a-b) for a,b in zip(moment, slave_moment))
+    direct_error = max(abs(a-b) for a,b in zip(master_moment, slave_moment))
+    power = [sum(sum(u*f for u,f in zip(data[side, i, "velocity"], force)) for i, force in total.items())
+             for side,total in ((False, slave_force), (True, transferred))]
+    error = max(nodal_error, torque_error, direct_error, abs(master_area-slave_area), abs(power[0]-power[1]))
+    assert error < 2e-12 and max(map(abs, moment)) > .1, (error, moment)
+    return dict(area=slave_area, nodal_dual_error=nodal_error, torque_error=torque_error,
+                direct_torque_error=direct_error, virtual_power_error=abs(power[0]-power[1]))
+
+
+def matrix_rank(matrix):
+    """Small constraint matrix on the 12 analytical free-body rigid modes."""
+    matrix = [row.copy() for row in matrix]
+    pivot = 0
+    for column in range(len(matrix[0])):
+        if pivot == len(matrix):
+            break
+        j = max(range(pivot, len(matrix)), key=lambda i: abs(matrix[i][column]))
+        if abs(matrix[j][column]) < 1e-10:
+            continue
+        matrix[pivot], matrix[j] = matrix[j], matrix[pivot]
+        for i in range(pivot + 1, len(matrix)):
+            w = matrix[i][column] / matrix[pivot][column]
+            for k in range(column, len(matrix[0])):
+                matrix[i][k] -= w*matrix[pivot][k]
+        pivot += 1
+    return pivot
+
+
+def rigid_mode_check(data, rows):
+    # Each nondegenerate, face-connected P1 elastic body has six free modes.
+    # Compatibility must remove the six *relative* modes and preserve common motion.
+    def basis(p):
+        x, y, z = p
+        return ([1, 0, 0, 0, z, -y], [0, 1, 0, -z, 0, x], [0, 0, 1, y, -x, 0])
+    matrix, line, scalar = [], [], []
+    for node, donors in rows.items():
+        x = data[False, node, "coordinates"]
+        u = data[False, node, "mesh_displacement"]
+        p = [xi-ui for xi,ui in zip(x,u)]
+        right = []
+        for master, w in donors:
+            pos, disp = data[True, master, "coordinates"], data[True, master, "displacement"]
+            right.append((basis([xi-ui for xi,ui in zip(pos,disp)]), w))
+        for component, rigid in enumerate(basis(p)):
+            mapped = [sum(r[component][k]*w for r,w in right) for k in range(6)]
+            assert max(abs(a-b) for a,b in zip(rigid,mapped)) < 2e-12
+            eq = rigid + [-a for a in mapped]
+            matrix.append(eq)
+            if abs(p[1]) < 1e-12:
+                line.append(eq)
+        scalar.append([1., -sum(w for _,w in donors)])
+    nullities = dict(elastic=12-matrix_rank(matrix), scalar=2-matrix_rank(scalar),
+                     line_only_negative_control=12-matrix_rank(line))
+    assert nullities == dict(elastic=6, scalar=1, line_only_negative_control=7), nullities
+    return nullities
+
+
+def matching_limit(runner, executable):
+    from cases.fsi.generate_domains import generate as matching_mesh
+    path = matching_mesh(runner.work / "matching", n=2)
+    case = json.loads(path.read_text())
+    results = []
+    for method in ("matching", "reference_projection"):
+        case["fsi"]["domains"]["interface"] = method
+        variant = path.parent / (method + ".json")
+        variant.write_text(json.dumps(case))
+        output = runner.work / ("limit-" + method + ".vtu")
+        runner.run("limit-" + method, [executable, "-case", variant, "-output", output])
+        values = read_fields(output, 1)
+        physical = {}
+        for (solid, node, name), value in values.items():
+            position = values[solid, node, "coordinates"]
+            disp = values[solid, node, "displacement" if solid else "mesh_displacement"]
+            material_position = tuple(round(x-u, 11) for x,u in zip(position,disp))
+            key = solid, material_position, name
+            assert key not in physical
+            physical[key] = value
+        results.append(physical)
+    assert results[0].keys() == results[1].keys()
+    delta = difference(*results)
+    assert delta < 2e-9, delta
+    return delta
+
+
 def verify_motion(text, data, rows, steps):
     histories = [dict(re.findall(r"(\w+)=([^\s]+)", line)) for line in text.splitlines() if line.startswith("fsi_step=")]
     assert len(histories) == steps
@@ -117,8 +252,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--executable", required=True, type=Path)
     parser.add_argument("--mpiexec", required=True)
-    parser.add_argument("--work", required=True, type=Path)
-    args = parser.parse_args()
+    args = parse_work_args(parser)
     runner = Runner(args.work)
     executable = args.executable.resolve()
     case = generate(runner.work / "case", master=2)
@@ -128,13 +262,15 @@ def main():
         part = runner.work / f"partition-{ranks}"
         runner.run(f"prepare-{ranks}", [executable, "-case", case, "-prepare", part, "-parts", ranks])
         parts[ranks] = part
-        maps[ranks] = projection(runner, part, ranks)
+        maps[ranks], faces = projection(runner, part, ranks)
         output = runner.work / f"full-{ranks}.vtu"
         command = [args.mpiexec, "-n", ranks, executable, "-case", case, "-partition", part, "-output", output]
         execution = ["-fsi_residual_coo", "false"] if ranks == 1 else ["-fsi_coo", "-fsi_threads", "2", "-fsi_overlap"]
         text = runner.run(f"coupled-{ranks}", command + execution)
         results[ranks] = read_fields(output, ranks)
         reports[str(ranks)] = verify_motion(text, results[ranks], maps[ranks], 4)
+        reports[str(ranks)]["deformed_surface"] = surface_balance(results[ranks], maps[ranks], faces)
+        reports[str(ranks)]["free_nullities"] = rigid_mode_check(results[ranks], maps[ranks])
         search = fields(text, "reference_projection")
         assert len(search) == 1 and (ranks == 1 or int(search[0]["remote_donors"]) > 0)
     assert maps[1] == maps[2]
@@ -220,6 +356,7 @@ def main():
         return math.sqrt(sum(errors) / len(errors))
     coarse, fine = temporal_norm(refined[0], refined[1]), temporal_norm(refined[1], refined[2])
     assert fine > 1e-10 and coarse / fine > 1.5, (coarse, fine)
+    reports["matching_limit_max_abs"] = matching_limit(runner, executable)
     runner.save("passed", reports=reports, mpi_max_abs=mpi_difference, restart_max_abs=restore_difference,
                 matrix_free_max_abs=matrix_free_difference,
                 action=dict(assembled_relative=max(float(r["assembled_relative"]) for r in action),

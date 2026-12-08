@@ -15,6 +15,8 @@ import shutil
 import traceback
 import xml.etree.ElementTree as ET
 
+from verification_workdir import parse_work_args
+
 from verify_scalar_affine_capacity import affine
 from verify_scalar_affine_diffusion import make_problem
 from verify_scalar_affine_reaction_restart import value as affine_value
@@ -421,13 +423,12 @@ def run_cross_version(runner, baseline):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--executable', required=True); parser.add_argument('--mpiexec', required=True)
-    parser.add_argument('--work', type=Path, required=True)
     parser.add_argument('--checks', choices=('all', 'restart', 'invalid', 'local-failure'), default='all')
     parser.add_argument('--baseline-executable', dest='baseline', type=Path,
                         help='Run only actual GEN13 bidirectional no-Robin-table restoration')
     parser.add_argument('--baseline-commit', help='Actual build-source commit of the historical binary')
     parser.add_argument('--baseline-identity', type=Path, help='Optional preserved build-input provenance JSON')
-    args = parser.parse_args()
+    args = parse_work_args(parser)
     require(bool(args.baseline) == bool(args.baseline_commit),
             'Provide both baseline executable and actual source commit')
     require(not args.baseline_identity or args.baseline, 'Baseline identity requires a baseline executable')

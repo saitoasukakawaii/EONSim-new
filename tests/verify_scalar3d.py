@@ -19,6 +19,8 @@ import subprocess
 import traceback
 import xml.etree.ElementTree as ET
 
+from verification_workdir import parse_work_args
+
 from verify_scalar_capacity import solve_dense
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -426,9 +428,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--exe", type=Path, required=True)
     parser.add_argument("--mpiexec", required=True)
-    parser.add_argument("--work", type=Path, required=True)
     parser.add_argument("--checks", choices=("all", "hex", "mixed", "invalid"), default="all")
-    args = parser.parse_args()
+    args = parse_work_args(parser)
     args.exe, args.work = args.exe.resolve(), args.work.resolve()
     runner = Runner(args)
     try:

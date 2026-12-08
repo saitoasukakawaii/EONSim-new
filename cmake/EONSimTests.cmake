@@ -49,27 +49,27 @@
     set_tests_properties(scalar_hex_verification PROPERTIES TIMEOUT 600 PROCESSORS 2 LABELS "core;rank-1;rank-2"
         ENVIRONMENT "OMP_NUM_THREADS=1;OPENBLAS_NUM_THREADS=1;MKL_NUM_THREADS=1")
     add_test(NAME case_schema COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_case_schema.py"
-        --exe $<TARGET_FILE:eonsim> --mpiexec "${MPIEXEC_EXECUTABLE}" --work "${CMAKE_CURRENT_BINARY_DIR}/case-schema")
+        --exe $<TARGET_FILE:eonsim> --mpiexec "${MPIEXEC_EXECUTABLE}" --work-parent "${CMAKE_CURRENT_BINARY_DIR}/case-schema")
     set_tests_properties(case_schema PROPERTIES TIMEOUT 300 PROCESSORS 2 LABELS "core;rank-1;rank-2")
     add_test(NAME nonmatching_output COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_nonmatching_output.py"
         --executable $<TARGET_FILE:eonsim> --output-executable $<TARGET_FILE:verify_nonmatching_output>
-        --mpiexec "${MPIEXEC_EXECUTABLE}" --work "${CMAKE_CURRENT_BINARY_DIR}/nonmatching-output")
+        --mpiexec "${MPIEXEC_EXECUTABLE}" --work-parent "${CMAKE_CURRENT_BINARY_DIR}/nonmatching-output")
     set_tests_properties(nonmatching_output PROPERTIES TIMEOUT 180 PROCESSORS 2 LABELS "core;rank-1;rank-2;mpi-failure")
     add_test(NAME reference_interface COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_reference_interface.py"
         --executable $<TARGET_FILE:eonsim> --patch-executable $<TARGET_FILE:verify_reference_interface>
-        --mpiexec "${MPIEXEC_EXECUTABLE}" --work "${CMAKE_CURRENT_BINARY_DIR}/reference-interface")
+        --mpiexec "${MPIEXEC_EXECUTABLE}" --work-parent "${CMAKE_CURRENT_BINARY_DIR}/reference-interface")
     set_tests_properties(reference_interface PROPERTIES TIMEOUT 300 PROCESSORS 4 LABELS "core;rank-1;rank-2;rank-4")
     add_test(NAME nonmatching_fsi COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_nonmatching_fsi.py"
-        --executable $<TARGET_FILE:eonsim> --mpiexec "${MPIEXEC_EXECUTABLE}" --work "${CMAKE_CURRENT_BINARY_DIR}/nonmatching-fsi")
+        --executable $<TARGET_FILE:eonsim> --mpiexec "${MPIEXEC_EXECUTABLE}" --work-parent "${CMAKE_CURRENT_BINARY_DIR}/nonmatching-fsi")
     set_tests_properties(nonmatching_fsi PROPERTIES TIMEOUT 300 PROCESSORS 2 LABELS "core;rank-1;rank-2")
     add_test(NAME stokes2d_layout COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_stokes2d.py"
         --checks edge-cases --exe $<TARGET_FILE:eonsim> --layout-executable $<TARGET_FILE:verify_stokes2d_layout>
-        --mpiexec "${MPIEXEC_EXECUTABLE}" --work "${CMAKE_CURRENT_BINARY_DIR}/stokes2d-layout")
+        --mpiexec "${MPIEXEC_EXECUTABLE}" --work-parent "${CMAKE_CURRENT_BINARY_DIR}/stokes2d-layout")
     set_tests_properties(stokes2d_layout PROPERTIES TIMEOUT 90 PROCESSORS 2 LABELS "core;rank-1;rank-2")
     foreach(model IN ITEMS stokes2d scalar3d)
         add_test(NAME ${model}_verification COMMAND "${Python3_EXECUTABLE}"
             "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_${model}.py"
-            --exe $<TARGET_FILE:eonsim> --mpiexec "${MPIEXEC_EXECUTABLE}" --work "${CMAKE_CURRENT_BINARY_DIR}/${model}-verification")
+            --exe $<TARGET_FILE:eonsim> --mpiexec "${MPIEXEC_EXECUTABLE}" --work-parent "${CMAKE_CURRENT_BINARY_DIR}/${model}-verification")
         set_tests_properties(${model}_verification PROPERTIES TIMEOUT 300 PROCESSORS 2
             LABELS "core;rank-1;rank-2" ENVIRONMENT "OMP_NUM_THREADS=1;OPENBLAS_NUM_THREADS=1;MKL_NUM_THREADS=1")
     endforeach()
@@ -228,8 +228,12 @@
                            scalar_time_series scalar_time_series_restart
                            scalar_time_reaction scalar_time_reaction_restart
                            scalar_time_robin scalar_time_robin_restart)
+        set(work_option --work)
+        if(check MATCHES "^scalar_time_robin")
+            set(work_option --work-parent)
+        endif()
         add_test(NAME ${check} COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_${check}.py"
-            --executable $<TARGET_FILE:eonsim> --mpiexec "${MPIEXEC_EXECUTABLE}" --work "${CMAKE_CURRENT_BINARY_DIR}/${check}")
+            --executable $<TARGET_FILE:eonsim> --mpiexec "${MPIEXEC_EXECUTABLE}" ${work_option} "${CMAKE_CURRENT_BINARY_DIR}/${check}")
         set_tests_properties(${check} PROPERTIES TIMEOUT 300 PROCESSORS 2 LABELS "core;rank-1;rank-2"
             ENVIRONMENT "OMP_NUM_THREADS=1;OPENBLAS_NUM_THREADS=1;MKL_NUM_THREADS=1")
     endforeach()

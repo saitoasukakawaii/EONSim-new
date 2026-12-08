@@ -1,5 +1,9 @@
 # EONSim Knowledge Log
 
+## FEM-GEN-14 至 22 · 离散表示、界面和求解成本 · 2026-12-08
+
+本轮未发布草稿分别记录[速度边模式与物理采样](../../website/drafts/taylor-hood-hierarchical-sampling.md)、[Hex/Prism 映射与独立诊断](../../website/drafts/hex-prism-mapped-geometry-and-independent-diagnostics.md)、[参考界面与单体 FSI](../../website/drafts/fixed-reference-traces-and-monolithic-fsi.md)及[Q2/Q3 部分组装](../../website/drafts/hex-q2-q3-partial-assembly.md)。实现、测试、测量库和支持范围见[阶段索引](../development/FEM_GEN_14_22.md)。
+
 ## FEM-GEN-13 · 时变反应、共同 stage 与独立衰减 · 2026-12-07
 
 新增[算法草稿](../../website/drafts/time-dependent-reaction-stage-and-decay.md)，固定生产 `a19a2a576829cf93c729ac572ad7587c52280922` 与补充测试 `8be34057b8945bf4cdd4f828b8d2a09d2d7c992a`。说明反应矩阵和静态容量历史的分离、闭单元有限性、实际 t=0 零空间、未来表身份以及独立标量递推。3 场景/6 命令/27 步的均匀衰减补测首次通过；连续解与有限步递推分开比较，两套参考共享插值/事件辅助函数，独立性没有夸大。首轮 CI 111 Release/74 Python，补充 CI 新数值 gate 12场景/24命令与9 Python通过，110 CTest保留原 run 来源。[证据与统计边界](data/fem-gen-13/README.md)区分实际执行、复用和未验证内容；没有性能数据，草稿仍未发布。

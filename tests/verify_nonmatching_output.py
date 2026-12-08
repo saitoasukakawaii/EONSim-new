@@ -4,6 +4,8 @@ import json
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
+from verification_workdir import parse_work_args
+
 from verify_reference_interface import Runner, fields, generate
 from verify_nonmatching_fsi import read_fields, difference, snapshot
 from verify_sampled_output import decode
@@ -67,8 +69,7 @@ def main():
     parser.add_argument("--executable", required=True, type=Path)
     parser.add_argument("--output-executable", required=True, type=Path)
     parser.add_argument("--mpiexec", required=True)
-    parser.add_argument("--work", required=True, type=Path)
-    args = parser.parse_args()
+    args = parse_work_args(parser)
     runner = Runner(args.work)
     case = generate(runner.work / "case")
     part = runner.work / "partition"

@@ -19,6 +19,8 @@ import subprocess
 import time
 import traceback
 
+from verification_workdir import parse_work_args
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -387,11 +389,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--exe', required=True, type=Path)
     parser.add_argument('--mpiexec', required=True)
-    parser.add_argument('--work', required=True, type=Path)
     parser.add_argument('--source-root', type=Path, default=ROOT)
     parser.add_argument('--checks', choices=('all', 'basic', 'high_order', 'restart'), default='all')
     parser.add_argument('--qualify-jsonschema', action='store_true')
-    args = parser.parse_args()
+    args = parse_work_args(parser)
     runner = Runner(args)
     try:
         raw = runner.run('schema-export', [runner.exe, '-schema'], stdout_only=True)
