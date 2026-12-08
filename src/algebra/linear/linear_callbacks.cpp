@@ -2,6 +2,7 @@
 #include "linear_policy.hpp"
 #include "iterative_refinement.hpp"
 #include "../preconditioner/adaptive_pc.hpp"
+#include <petscviewer.h>
 #include <algorithm>
 #include <cmath>
 #include <iomanip>
@@ -10,6 +11,22 @@
 #include <stdexcept>
 
 namespace eonsim::nonlinear_detail {
+namespace {
+void write_linear_evidence(const LinearDiagnostics& diagnostics, Vec rhs, Vec correction, Vec action) {
+    const auto path=diagnostics.evidence_prefix+".step-"+std::to_string(diagnostics.step)+
+        ".attempt-"+std::to_string(diagnostics.attempt)+".solve-"+
+        std::to_string(diagnostics.completed)+".petsc";
+    Vec state=nullptr;
+    EONSIM_PETSC(SNESGetSolution(diagnostics.snes,&state));
+    PetscOwner<PetscViewer,PetscViewerDestroy> viewer;
+    EONSIM_PETSC(PetscViewerBinaryOpen(diagnostics.fields->comm,path.c_str(),FILE_MODE_WRITE,viewer.put()));
+    EONSIM_PETSC(PetscViewerBinarySetSkipInfo(viewer.get(),PETSC_TRUE));
+    // The PETSc stream order is shared by assembled and shell operators.
+    for(Vec vector:{state,rhs,correction,action}) EONSIM_PETSC(VecView(vector,viewer.get()));
+    EONSIM_PETSC(PetscViewerFlush(viewer.get()));
+}
+}
+
 void LinearDiagnostics::reset() {
     solve_seconds=diagnostic_seconds=0.;
     started=completed=0; pc_attempt=1; collective_pc_failure=0; policy_error.clear(); lu_rejected=false;
@@ -34,6 +51,8 @@ PetscErrorCode linear_begin(KSP ksp,Vec b,Vec x,void* pointer)
     auto& d=*static_cast<LinearDiagnostics*>(pointer);
     ++d.started; d.begin=std::chrono::steady_clock::now();
     try {
+        if(!d.evidence_prefix.empty()&&d.step<1)
+            throw std::runtime_error("Linear evidence requires a positive physical step number");
         if(d.policy) d.policy->before(ksp,b,x);
         if(!d.protocol_hash.empty()) {
             EONSIM_PETSC(SNESGetIterationNumber(d.snes,&d.newton));
@@ -74,6 +93,7 @@ PetscErrorCode linear_end(KSP ksp,Vec b,Vec x,void* pointer)
         } else {
             Mat a; EONSIM_PETSC(KSPGetOperators(ksp,&a,nullptr));
             EONSIM_PETSC(MatMult(a,x,d.residual.get()));
+            if(!d.evidence_prefix.empty()) write_linear_evidence(d,b,x,d.residual.get());
             EONSIM_PETSC(VecAXPY(d.residual.get(),-1.,b));
             PetscReal norm,rhs;
             EONSIM_PETSC(VecNorm(d.residual.get(),NORM_2,&norm));
@@ -116,7 +136,9 @@ PetscErrorCode linear_end(KSP ksp,Vec b,Vec x,void* pointer)
         // C++ 异常不能穿越 PETSc 回调；诊断不改变原有求解失败分类。
         int rank; MPI_Comm_rank(d.fields->comm,&rank);
         if(rank==0) std::cout<<"linear_residual_unavailable solve="<<d.completed<<" detail="<<e.what()<<'\n';
-        if(!d.protocol_hash.empty()) { d.policy_error=e.what(); return PETSC_ERR_NOT_CONVERGED; }
+        if(!d.protocol_hash.empty()||!d.evidence_prefix.empty()) {
+            d.policy_error=e.what(); return PETSC_ERR_NOT_CONVERGED;
+        }
     }
     d.diagnostic_seconds+=std::chrono::duration<double>(std::chrono::steady_clock::now()-end).count();
     return PETSC_SUCCESS;

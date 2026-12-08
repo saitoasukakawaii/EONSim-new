@@ -172,20 +172,36 @@ void NonlinearSystem::Workspace::initialize(MPI_Comm comm,const AlgebraLayout& l
     EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-linear_report",&linear_report,nullptr));
     // Validate the hash collectively before changing reporting collectives.
     char hash[66]{},root_hash[66]{};
-    PetscBool has_hash=PETSC_FALSE;
+    char evidence_prefix[PETSC_MAX_PATH_LEN]{};
+    PetscBool has_hash=PETSC_FALSE,has_evidence=PETSC_FALSE;
     EONSIM_PETSC(PetscOptionsGetString(nullptr,nullptr,"-linear_protocol_hash",hash,sizeof(hash),&has_hash));
+    EONSIM_PETSC(PetscOptionsGetString(nullptr,nullptr,"-linear_evidence_prefix",evidence_prefix,
+        sizeof(evidence_prefix),&has_evidence));
     EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-linear_componentwise_error",&diagnostics.componentwise,nullptr));
     std::copy(std::begin(hash),std::end(hash),root_hash);
     if(MPI_Bcast(root_hash,sizeof(root_hash),MPI_CHAR,0,comm)!=MPI_SUCCESS)
         throw std::runtime_error("Linear protocol broadcast failed");
     const bool malformed=has_hash&&(std::strlen(hash)!=64||std::strspn(hash,"0123456789abcdef")!=64);
     const int protocol_bad[]={int(malformed||std::strcmp(root_hash,hash)!=0||
-        (diagnostics.componentwise&&!has_hash)),int(diagnostics.componentwise),int(!diagnostics.componentwise)};
-    int protocol_flags[3]{};
-    if(MPI_Allreduce(protocol_bad,protocol_flags,3,MPI_INT,MPI_MAX,comm)!=MPI_SUCCESS)
+        (diagnostics.componentwise&&!has_hash)),int(diagnostics.componentwise),int(!diagnostics.componentwise),
+        int(has_evidence),int(!has_evidence||!*evidence_prefix)};
+    int protocol_flags[5]{};
+    if(MPI_Allreduce(protocol_bad,protocol_flags,5,MPI_INT,MPI_MAX,comm)!=MPI_SUCCESS)
         throw std::runtime_error("Linear protocol check failed");
     if(protocol_flags[0]||(protocol_flags[1]&&protocol_flags[2]))
         throw std::runtime_error("Linear protocol requires a consistent lowercase SHA-256 and diagnostic options");
+    if(protocol_flags[3]) {
+        char root_prefix[PETSC_MAX_PATH_LEN]{};
+        std::copy(std::begin(evidence_prefix),std::end(evidence_prefix),root_prefix);
+        if(MPI_Bcast(root_prefix,sizeof(root_prefix),MPI_CHAR,0,comm)!=MPI_SUCCESS)
+            throw std::runtime_error("Linear evidence prefix broadcast failed");
+        const int different=protocol_flags[4]||std::strcmp(root_prefix,evidence_prefix)!=0;
+        int any_different=0;
+        if(MPI_Allreduce(&different,&any_different,1,MPI_INT,MPI_MAX,comm)!=MPI_SUCCESS||any_different)
+            throw std::runtime_error("Linear evidence requires the same nonempty path prefix on every rank");
+        diagnostics.evidence_prefix=evidence_prefix;
+        linear_report=PETSC_TRUE;
+    }
     diagnostics.protocol_hash=hash;
     diagnostics.snes=snes.get();
     if(has_hash) linear_report=PETSC_TRUE;
