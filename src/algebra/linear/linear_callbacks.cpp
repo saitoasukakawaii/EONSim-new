@@ -5,6 +5,7 @@
 #include <petscviewer.h>
 #include <algorithm>
 #include <cmath>
+#include <filesystem>
 #include <iomanip>
 #include <iostream>
 #include <sstream>
@@ -16,14 +17,51 @@ void write_linear_evidence(const LinearDiagnostics& diagnostics, Vec rhs, Vec co
     const auto path=diagnostics.evidence_prefix+".step-"+std::to_string(diagnostics.step)+
         ".attempt-"+std::to_string(diagnostics.attempt)+".solve-"+
         std::to_string(diagnostics.completed)+".petsc";
+    const auto partial=path+".partial";
+    MPI_Comm comm=diagnostics.fields->comm;
+    int rank=0;
+    if(MPI_Comm_rank(comm,&rank)!=MPI_SUCCESS) throw std::runtime_error("Linear evidence rank query failed");
+    const auto write_on_root=[&](const auto& operation) {
+        std::string error;
+        if(rank==0) {
+            try { operation(); }
+            catch(const std::exception& e) { error=e.what(); }
+        }
+        int length=static_cast<int>(error.size());
+        if(MPI_Bcast(&length,1,MPI_INT,0,comm)!=MPI_SUCCESS)
+            throw std::runtime_error("Linear evidence write status broadcast failed");
+        if(length) {
+            error.resize(length);
+            if(MPI_Bcast(error.data(),length,MPI_CHAR,0,comm)!=MPI_SUCCESS)
+                throw std::runtime_error("Linear evidence write error broadcast failed");
+            throw std::runtime_error(error);
+        }
+    };
     Vec state=nullptr;
     EONSIM_PETSC(SNESGetSolution(diagnostics.snes,&state));
+    PetscOwner<VecScatter,VecScatterDestroy> gather;
+    PetscOwner<Vec,VecDestroy> snapshot;
     PetscOwner<PetscViewer,PetscViewerDestroy> viewer;
-    EONSIM_PETSC(PetscViewerBinaryOpen(diagnostics.fields->comm,path.c_str(),FILE_MODE_WRITE,viewer.put()));
-    EONSIM_PETSC(PetscViewerBinarySetSkipInfo(viewer.get(),PETSC_TRUE));
-    // The PETSc stream order is shared by assembled and shell operators.
-    for(Vec vector:{state,rhs,correction,action}) EONSIM_PETSC(VecView(vector,viewer.get()));
-    EONSIM_PETSC(PetscViewerFlush(viewer.get()));
+    EONSIM_PETSC(VecScatterCreateToZero(rhs,gather.put(),snapshot.put()));
+    write_on_root([&] {
+        if(std::filesystem::exists(path)||std::filesystem::exists(partial))
+            throw std::runtime_error("Linear evidence already exists for "+path);
+        EONSIM_PETSC(PetscViewerCreate(PETSC_COMM_SELF,viewer.put()));
+        EONSIM_PETSC(PetscViewerSetType(viewer.get(),PETSCVIEWERBINARY));
+        EONSIM_PETSC(PetscViewerBinarySetSkipInfo(viewer.get(),PETSC_TRUE));
+        EONSIM_PETSC(PetscViewerFileSetMode(viewer.get(),FILE_MODE_WRITE));
+        EONSIM_PETSC(PetscViewerFileSetName(viewer.get(),partial.c_str()));
+    });
+    // The sequential copy isolates solver vectors from PETSc binary I/O failures.
+    for(Vec vector:{state,rhs,correction,action}) {
+        EONSIM_PETSC(VecScatterBegin(gather.get(),vector,snapshot.get(),INSERT_VALUES,SCATTER_FORWARD));
+        EONSIM_PETSC(VecScatterEnd(gather.get(),vector,snapshot.get(),INSERT_VALUES,SCATTER_FORWARD));
+        write_on_root([&] { EONSIM_PETSC(VecView(snapshot.get(),viewer.get())); });
+    }
+    write_on_root([&] {
+        EONSIM_PETSC(PetscViewerDestroy(viewer.put()));
+        std::filesystem::rename(partial,path);
+    });
 }
 }
 
@@ -171,8 +209,8 @@ PetscErrorCode linear_complete(KSP ksp,Vec b,Vec x,void* pointer)
     }
     try { if(d.policy) d.policy->after(ksp,b,x); }
     catch(const std::exception& e) {
+        if(!d.protocol_hash.empty()||!d.evidence_prefix.empty()) (void)linear_end(ksp,b,x,pointer);
         d.policy_error=e.what();
-        if(!d.protocol_hash.empty()) (void)linear_end(ksp,b,x,pointer);
         return PETSC_ERR_LIB;
     }
     if(d.enabled) return linear_end(ksp,b,x,pointer);

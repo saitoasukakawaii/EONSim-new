@@ -199,6 +199,12 @@ void NonlinearSystem::Workspace::initialize(MPI_Comm comm,const AlgebraLayout& l
         int any_different=0;
         if(MPI_Allreduce(&different,&any_different,1,MPI_INT,MPI_MAX,comm)!=MPI_SUCCESS||any_different)
             throw std::runtime_error("Linear evidence requires the same nonempty path prefix on every rank");
+        PetscBool diagonal_scale=PETSC_FALSE;
+        EONSIM_PETSC(KSPGetDiagonalScale(ksp,&diagonal_scale));
+        const int scaled=diagonal_scale;
+        int any_scaled=0;
+        if(MPI_Allreduce(&scaled,&any_scaled,1,MPI_INT,MPI_MAX,comm)!=MPI_SUCCESS||any_scaled)
+            throw std::runtime_error("Linear evidence requires unscaled original equations");
         diagnostics.evidence_prefix=evidence_prefix;
         linear_report=PETSC_TRUE;
     }
