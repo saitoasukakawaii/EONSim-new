@@ -1,6 +1,7 @@
 #include "linear_policy.hpp"
 #include "eonsim/deflated_fgmres.hpp"
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cmath>
 #include <cstring>
@@ -8,6 +9,12 @@
 #include <stdexcept>
 
 namespace eonsim::nonlinear_detail {
+namespace {
+constexpr PetscInt max_recycle=32;
+using VecHandles=std::array<Vec,max_recycle>;
+using DotValues=std::array<PetscScalar,max_recycle>;
+}
+
 bool LinearPolicy::active() const { return inexact||capacity>0||deflation_capacity>0; }
 
 void LinearPolicy::initialize(MPI_Comm comm,KSP ksp,Vec prototype,bool eligible) {
@@ -32,8 +39,8 @@ void LinearPolicy::initialize(MPI_Comm comm,KSP ksp,Vec prototype,bool eligible)
         PetscBool found=PETSC_FALSE; EONSIM_PETSC(PetscOptionsHasName(nullptr,nullptr,name,&found));
         other_guess=other_guess||found;
     }
-    bool valid=std::equal(low,low+7,high)&&capacity>=0&&capacity<=32&&
-        deflation_capacity>=0&&deflation_capacity<=32&&!(capacity&&deflation_capacity)&&
+    bool valid=std::equal(low,low+7,high)&&capacity>=0&&capacity<=max_recycle&&
+        deflation_capacity>=0&&deflation_capacity<=max_recycle&&!(capacity&&deflation_capacity)&&
         std::isfinite(initial_eta)&&std::isfinite(maximum_eta)&&std::isfinite(gamma)&&std::isfinite(alpha)&&
         initial_eta>0&&initial_eta<=maximum_eta&&maximum_eta<1&&gamma>0&&gamma<=1&&alpha>1&&alpha<=2;
     if(requested||capacity||deflation_capacity) valid=valid&&eligible&&!scaled&&type&&
@@ -54,7 +61,7 @@ void LinearPolicy::reset_forcing(KSP ksp) {
 }
 
 void LinearPolicy::begin_solve(KSP ksp) {
-    forcing_solves=projections=0; seconds=0;
+    forcing_solves=projections=dot_batches=dot_products=vector_creations=0; seconds=0;
     reset_forcing(ksp);
     if(deflation_capacity) { PC pc=nullptr; EONSIM_PETSC(KSPGetPC(ksp,&pc)); reset_deflated_fgmres_stats(pc); }
 }
@@ -89,35 +96,55 @@ void LinearPolicy::before(KSP ksp,Vec b,Vec x) {
     EONSIM_PETSC(VecSet(x,0.));
     if(rhs>0&&!basis.empty()) {
         Mat a=nullptr; EONSIM_PETSC(KSPGetOperators(ksp,&a,nullptr));
-        std::vector<PetscOwner<Vec,VecDestroy>> directions,images;
+        VecHandles u_basis{},c_basis{};
+        PetscInt used=0;
         for(const auto& stored:basis) {
-            PetscOwner<Vec,VecDestroy> u,c;
-            EONSIM_PETSC(VecDuplicate(x,u.put())); EONSIM_PETSC(VecDuplicate(x,c.put()));
-            EONSIM_PETSC(VecCopy(stored.get(),u.get())); EONSIM_PETSC(MatMult(a,u.get(),c.get()));
-            PetscReal original=0; EONSIM_PETSC(VecNorm(c.get(),NORM_2,&original));
-            if(!std::isfinite(original)) throw std::runtime_error("Nonfinite current recycled operator image");
-            for(int pass=0;pass<2;++pass) for(std::size_t i=0;i<images.size();++i) {
-                PetscScalar coefficient=0; EONSIM_PETSC(VecDot(images[i].get(),c.get(),&coefficient));
-                EONSIM_PETSC(VecAXPY(c.get(),-coefficient,images[i].get()));
-                EONSIM_PETSC(VecAXPY(u.get(),-coefficient,directions[i].get()));
+            if(static_cast<std::size_t>(used)==directions.size()) {
+                directions.emplace_back(); images.emplace_back();
+                EONSIM_PETSC(VecDuplicate(x,directions.back().put()));
+                EONSIM_PETSC(VecDuplicate(x,images.back().put()));
+                vector_creations+=2;
             }
-            PetscReal norm=0; EONSIM_PETSC(VecNorm(c.get(),NORM_2,&norm));
+            const Vec u=directions[used].get(),c=images[used].get();
+            EONSIM_PETSC(VecCopy(stored.get(),u)); EONSIM_PETSC(MatMult(a,u,c));
+            PetscReal original=0; EONSIM_PETSC(VecNorm(c,NORM_2,&original));
+            if(!std::isfinite(original)) throw std::runtime_error("Nonfinite current recycled operator image");
+            subtract_projection(c,c_basis.data(),used,u,u_basis.data());
+            PetscReal norm=0; EONSIM_PETSC(VecNorm(c,NORM_2,&norm));
             if(!std::isfinite(norm)) throw std::runtime_error("Nonfinite orthogonalized recycled operator image");
             if(norm<=128*std::numeric_limits<double>::epsilon()*original||norm==0) continue;
-            EONSIM_PETSC(VecScale(c.get(),1./norm)); EONSIM_PETSC(VecScale(u.get(),1./norm));
-            PetscScalar coefficient=0; EONSIM_PETSC(VecDot(c.get(),b,&coefficient));
-            EONSIM_PETSC(VecAXPY(x,coefficient,u.get()));
-            directions.push_back(std::move(u)); images.push_back(std::move(c));
+            EONSIM_PETSC(VecScale(c,1./norm)); EONSIM_PETSC(VecScale(u,1./norm));
+            c_basis[used]=c; u_basis[used]=u; ++used;
+        }
+        if(used) {
+            DotValues coefficients{};
+            EONSIM_PETSC(VecMDot(b,used,c_basis.data(),coefficients.data()));
+            ++dot_batches; dot_products+=used;
+            EONSIM_PETSC(VecMAXPY(x,used,coefficients.data(),u_basis.data()));
         }
         // Reject a numerically harmful projection; this is only a starting
         // guess, so zero is always a safe fallback for the same equations.
         EONSIM_PETSC(MatMult(a,x,residual.get())); EONSIM_PETSC(VecAXPY(residual.get(),-1.,b));
         PetscReal norm=0; EONSIM_PETSC(VecNorm(residual.get(),NORM_2,&norm));
-        if(std::isfinite(norm)&&norm<rhs&&!images.empty()) {
+        if(std::isfinite(norm)&&norm<rhs&&used>0) {
             EONSIM_PETSC(KSPSetInitialGuessNonzero(ksp,PETSC_TRUE)); ++projections;
         } else EONSIM_PETSC(VecSet(x,0.));
     }
     seconds+=std::chrono::duration<double>(std::chrono::steady_clock::now()-start).count();
+}
+
+// Twice-applied classical Gram-Schmidt batches all independent dot products in
+// each pass. Apply identical coefficients to paired directions to preserve A*u=c.
+void LinearPolicy::subtract_projection(Vec v,Vec* orthogonal,PetscInt count,Vec paired,Vec* partners) {
+    if(!count) return;
+    DotValues coefficients{};
+    for(int pass=0;pass<2;++pass) {
+        EONSIM_PETSC(VecMDot(v,count,orthogonal,coefficients.data()));
+        ++dot_batches; dot_products+=count;
+        for(PetscInt i=0;i<count;++i) coefficients[i]=-coefficients[i];
+        EONSIM_PETSC(VecMAXPY(v,count,coefficients.data(),orthogonal));
+        if(paired) EONSIM_PETSC(VecMAXPY(paired,count,coefficients.data(),partners));
+    }
 }
 
 void LinearPolicy::after(KSP ksp,Vec b,Vec x) {
@@ -141,17 +168,20 @@ void LinearPolicy::after(KSP ksp,Vec b,Vec x) {
             const auto start=std::chrono::steady_clock::now();
             // Keep recent independent correction directions, with bounded
             // distributed vector storage. Failure retires the workspace.
-            if(basis.size()==static_cast<std::size_t>(capacity)) basis.erase(basis.begin());
-            PetscOwner<Vec,VecDestroy> candidate;
-            EONSIM_PETSC(VecDuplicate(x,candidate.put())); EONSIM_PETSC(VecCopy(x,candidate.get()));
+            const bool full=basis.size()==static_cast<std::size_t>(capacity);
+            if(!candidate.get()) { EONSIM_PETSC(VecDuplicate(x,candidate.put())); ++vector_creations; }
+            EONSIM_PETSC(VecCopy(x,candidate.get()));
             PetscReal original=0; EONSIM_PETSC(VecNorm(candidate.get(),NORM_2,&original));
-            for(int pass=0;pass<2;++pass) for(const auto& q:basis) {
-                PetscScalar coefficient=0; EONSIM_PETSC(VecDot(q.get(),candidate.get(),&coefficient));
-                EONSIM_PETSC(VecAXPY(candidate.get(),-coefficient,q.get()));
-            }
+            VecHandles kept{};
+            PetscInt count=0;
+            for(std::size_t i=full?1:0;i<basis.size();++i) kept[count++]=basis[i].get();
+            subtract_projection(candidate.get(),kept.data(),count);
             PetscReal norm=0; EONSIM_PETSC(VecNorm(candidate.get(),NORM_2,&norm));
             if(std::isfinite(norm)&&norm>128*std::numeric_limits<double>::epsilon()*original&&norm>0) {
-                EONSIM_PETSC(VecScale(candidate.get(),1./norm)); basis.push_back(std::move(candidate));
+                EONSIM_PETSC(VecScale(candidate.get(),1./norm));
+                PetscOwner<Vec,VecDestroy> spare;
+                if(full) { spare=std::move(basis.front()); basis.erase(basis.begin()); }
+                basis.push_back(std::move(candidate)); candidate=std::move(spare);
             }
             seconds+=std::chrono::duration<double>(std::chrono::steady_clock::now()-start).count();
         }

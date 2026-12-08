@@ -17,11 +17,11 @@ LevelData fine_data(MPI_Comm comm,Mat matrix,const std::vector<DofKey>& semantic
 // forming its positive normal energy. It is a local low-energy proxy, not a
 // global eigenvalue computation or a claimed inf-sup certificate.
 PetscInt spectral_enrichment(Mat matrix,PetscInt begin,const std::vector<PetscInt>& rows,
-    PetscInt maximum,double threshold,std::vector<std::vector<double>>& basis);
+    PetscInt maximum,double threshold,std::vector<std::vector<double>>& basis,bool complement);
 // Typed enrichment never introduces pressure values in a primal column.
 // The full coupled Galerkin operator still includes both offdiagonal blocks.
 PetscInt saddle_spectral_enrichment(Mat matrix,PetscInt begin,const std::vector<PetscInt>& rows,
-    const LevelData& fine,PetscInt maximum,double threshold,std::vector<std::vector<double>>& basis);
+    const LevelData& fine,PetscInt maximum,double threshold,std::vector<std::vector<double>>& basis,bool complement);
 double paired_minimum_singular(const std::vector<double>& matrix,std::size_t n);
 PressurePair pressure_enrichment(Mat matrix,PetscInt begin,const std::vector<PetscInt>& rows,
     const LevelData& fine,const std::vector<double>& test_weights,PetscInt maximum,

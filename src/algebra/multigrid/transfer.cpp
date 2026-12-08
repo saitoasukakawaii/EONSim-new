@@ -125,8 +125,8 @@ Transfer local_tentative_transfer(MPI_Comm comm,Mat matrix,const LevelData& fine
             const auto paired_modes=static_cast<PetscInt>(pair.velocity_columns.size());
             supremizers+=paired_modes;
             spectral+=o.saddle_point?
-                saddle_spectral_enrichment(matrix,begin,rows,fine,o.spectral_modes-paired_modes,o.spectral_tolerance,basis):
-                spectral_enrichment(matrix,begin,rows,o.spectral_modes-paired_modes,o.spectral_tolerance,basis);
+                saddle_spectral_enrichment(matrix,begin,rows,fine,o.spectral_modes-paired_modes,o.spectral_tolerance,basis,o.complement_spectral):
+                spectral_enrichment(matrix,begin,rows,o.spectral_modes-paired_modes,o.spectral_tolerance,basis,o.complement_spectral);
             std::vector<unsigned char> fixed(basis.size(),0);
             if(paired_modes) {
                 for(const auto column:pair.pressure_columns) fixed[column]=1;
