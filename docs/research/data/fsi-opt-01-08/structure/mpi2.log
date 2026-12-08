@@ -1,0 +1,68 @@
+base
+hwloc/linux: failed to find sysfs cpu topology directory, aborting linux discovery.
+mg_solid_block rows=35 nnz=147 solver=gmres_gamg rtol=9.9999999999999998e-13 near_null_modes=3
+mg_solid_block rows=35 nnz=147 solver=gmres_gamg rtol=9.9999999999999998e-13 near_null_modes=3
+mg_solid_block rows=35 nnz=147 solver=gmres_gamg rtol=9.9999999999999998e-13 near_null_modes=3
+mg_solid_block rows=35 nnz=147 solver=gmres_gamg rtol=9.9999999999999998e-13 near_null_modes=3
+mg_solid_block rows=35 nnz=147 solver=gmres_gamg rtol=9.9999999999999998e-13 near_null_modes=3
+mg_solid_block rows=35 nnz=147 solver=gmres_gamg rtol=9.9999999999999998e-13 near_null_modes=3
+mg_solid_block rows=35 nnz=147 solver=gmres_gamg rtol=9.9999999999999998e-13 near_null_modes=3
+mg_solid_block rows=35 nnz=147 solver=gmres_gamg rtol=9.9999999999999998e-13 near_null_modes=3
+mg_solid_block rows=35 nnz=147 solver=gmres_gamg rtol=9.9999999999999998e-13 near_null_modes=3
+scaled=0 reuse=0 numeric_refreshes=8 generations=1 near_nullspace_creations=9 max_checked_residual=5.9658944451257412e-12
+hwloc/linux: failed to find sysfs cpu topology directory, aborting linux discovery.
+mg_solid_block rows=35 nnz=147 solver=gmres_gamg rtol=9.9999999999999998e-13 near_null_modes=3
+mg_solid_block rows=35 nnz=147 solver=gmres_gamg rtol=9.9999999999999998e-13 near_null_modes=3
+mg_solid_block rows=35 nnz=147 solver=gmres_gamg rtol=9.9999999999999998e-13 near_null_modes=3
+mg_solid_block rows=35 nnz=147 solver=gmres_gamg rtol=9.9999999999999998e-13 near_null_modes=3
+mg_solid_block rows=35 nnz=147 solver=gmres_gamg rtol=9.9999999999999998e-13 near_null_modes=3
+mg_solid_block rows=35 nnz=147 solver=gmres_gamg rtol=9.9999999999999998e-13 near_null_modes=3
+mg_solid_block rows=35 nnz=147 solver=gmres_gamg rtol=9.9999999999999998e-13 near_null_modes=3
+mg_solid_block rows=35 nnz=147 solver=gmres_gamg rtol=9.9999999999999998e-13 near_null_modes=3
+mg_solid_block rows=35 nnz=147 solver=gmres_gamg rtol=9.9999999999999998e-13 near_null_modes=3
+scaled=1 reuse=1 numeric_refreshes=8 generations=1 near_nullspace_creations=9 max_checked_residual=4.744649118038069e-12
+hwloc/linux: failed to find sysfs cpu topology directory, aborting linux discovery.
+mg_solid_block rows=35 nnz=147 solver=gmres_gamg rtol=9.9999999999999998e-13 near_null_modes=3
+mg_solid_block rows=35 nnz=147 solver=gmres_gamg rtol=9.9999999999999998e-13 near_null_modes=3
+mg_solid_block rows=35 nnz=147 solver=gmres_gamg rtol=9.9999999999999998e-13 near_null_modes=3
+mg_solid_block rows=35 nnz=147 solver=gmres_gamg rtol=9.9999999999999998e-13 near_null_modes=3
+mg_solid_block rows=35 nnz=147 solver=gmres_gamg rtol=9.9999999999999998e-13 near_null_modes=3
+mg_solid_block rows=35 nnz=147 solver=gmres_gamg rtol=9.9999999999999998e-13 near_null_modes=3
+mg_solid_block rows=35 nnz=147 solver=gmres_gamg rtol=9.9999999999999998e-13 near_null_modes=3
+mg_solid_block rows=35 nnz=147 solver=gmres_gamg rtol=9.9999999999999998e-13 near_null_modes=3
+mg_solid_block rows=35 nnz=147 solver=gmres_gamg rtol=9.9999999999999998e-13 near_null_modes=3
+scaled=1 reuse=0 numeric_refreshes=8 generations=9 near_nullspace_creations=9 max_checked_residual=4.744649118038069e-12
+candidate
+hwloc/linux: failed to find sysfs cpu topology directory, aborting linux discovery.
+mg_solid_block rows=35 nnz=147 solver=gmres_gamg rtol=9.9999999999999998e-13 near_null_modes=3
+mg_solid_block rows=35 nnz=147 solver=gmres_gamg rtol=9.9999999999999998e-13 near_null_modes=3
+mg_solid_block rows=35 nnz=147 solver=gmres_gamg rtol=9.9999999999999998e-13 near_null_modes=3
+mg_solid_block rows=35 nnz=147 solver=gmres_gamg rtol=9.9999999999999998e-13 near_null_modes=3
+mg_solid_block rows=35 nnz=147 solver=gmres_gamg rtol=9.9999999999999998e-13 near_null_modes=3
+mg_solid_block rows=35 nnz=147 solver=gmres_gamg rtol=9.9999999999999998e-13 near_null_modes=3
+mg_solid_block rows=35 nnz=147 solver=gmres_gamg rtol=9.9999999999999998e-13 near_null_modes=3
+mg_solid_block rows=35 nnz=147 solver=gmres_gamg rtol=9.9999999999999998e-13 near_null_modes=3
+mg_solid_block rows=35 nnz=147 solver=gmres_gamg rtol=9.9999999999999998e-13 near_null_modes=3
+scaled=0 reuse=0 numeric_refreshes=8 generations=1 near_nullspace_creations=1 max_checked_residual=5.9658944451257412e-12
+hwloc/linux: failed to find sysfs cpu topology directory, aborting linux discovery.
+mg_solid_block rows=35 nnz=147 solver=gmres_gamg rtol=9.9999999999999998e-13 near_null_modes=3
+mg_solid_block rows=35 nnz=147 solver=gmres_gamg rtol=9.9999999999999998e-13 near_null_modes=3
+mg_solid_block rows=35 nnz=147 solver=gmres_gamg rtol=9.9999999999999998e-13 near_null_modes=3
+mg_solid_block rows=35 nnz=147 solver=gmres_gamg rtol=9.9999999999999998e-13 near_null_modes=3
+mg_solid_block rows=35 nnz=147 solver=gmres_gamg rtol=9.9999999999999998e-13 near_null_modes=3
+mg_solid_block rows=35 nnz=147 solver=gmres_gamg rtol=9.9999999999999998e-13 near_null_modes=3
+mg_solid_block rows=35 nnz=147 solver=gmres_gamg rtol=9.9999999999999998e-13 near_null_modes=3
+mg_solid_block rows=35 nnz=147 solver=gmres_gamg rtol=9.9999999999999998e-13 near_null_modes=3
+mg_solid_block rows=35 nnz=147 solver=gmres_gamg rtol=9.9999999999999998e-13 near_null_modes=3
+scaled=1 reuse=1 numeric_refreshes=8 generations=1 near_nullspace_creations=1 max_checked_residual=4.744649118038069e-12
+hwloc/linux: failed to find sysfs cpu topology directory, aborting linux discovery.
+mg_solid_block rows=35 nnz=147 solver=gmres_gamg rtol=9.9999999999999998e-13 near_null_modes=3
+mg_solid_block rows=35 nnz=147 solver=gmres_gamg rtol=9.9999999999999998e-13 near_null_modes=3
+mg_solid_block rows=35 nnz=147 solver=gmres_gamg rtol=9.9999999999999998e-13 near_null_modes=3
+mg_solid_block rows=35 nnz=147 solver=gmres_gamg rtol=9.9999999999999998e-13 near_null_modes=3
+mg_solid_block rows=35 nnz=147 solver=gmres_gamg rtol=9.9999999999999998e-13 near_null_modes=3
+mg_solid_block rows=35 nnz=147 solver=gmres_gamg rtol=9.9999999999999998e-13 near_null_modes=3
+mg_solid_block rows=35 nnz=147 solver=gmres_gamg rtol=9.9999999999999998e-13 near_null_modes=3
+mg_solid_block rows=35 nnz=147 solver=gmres_gamg rtol=9.9999999999999998e-13 near_null_modes=3
+mg_solid_block rows=35 nnz=147 solver=gmres_gamg rtol=9.9999999999999998e-13 near_null_modes=3
+scaled=1 reuse=0 numeric_refreshes=8 generations=9 near_nullspace_creations=9 max_checked_residual=4.744649118038069e-12
