@@ -1,0 +1,688 @@
+{
+  "origin": "paired cold starts",
+  "binary_sha256": "0cba7f6e4f7d6dcd56d0e1c4ff7bc456bfabe62c9109f5b2fe445608203da732",
+  "case_sha256": "c3acb4e166d6da6e58cf63ea257e4eff335cad2d3aafe9a87a6673ce806eb823",
+  "partition_sha256": {
+    "manifest.yaml": "ca8ec61ee4922dbead1bfec2d05565ad576bb80b503d6143bf6e88719a56d85e",
+    "rank_0.h5": "dd2671dc762d01700625a1990924b29570ba43eed0a984c360cd865acfe60731",
+    "rank_1.h5": "3f69da15544ee0d884fa1af7da436b2ec150c9e3cb17470fe9120cf9d1196e74"
+  },
+  "solver_options": {
+    "direct": [
+      "-ksp_type",
+      "preonly",
+      "-pc_type",
+      "lu",
+      "-pc_factor_mat_solver_type",
+      "superlu_dist"
+    ],
+    "iterative": [
+      "-pc_recipe",
+      "physics",
+      "-pc_plan_schur_approx",
+      "nodal",
+      "-ksp_type",
+      "fgmres",
+      "-ksp_pc_side",
+      "right",
+      "-ksp_norm_type",
+      "unpreconditioned",
+      "-ksp_rtol",
+      "1e-8",
+      "-ksp_atol",
+      "1e-12",
+      "-ksp_max_it",
+      "100"
+    ]
+  },
+  "windows": [
+    {
+      "steps": 1,
+      "arms": {
+        "direct": {
+          "dofs": 99,
+          "nnz": 2464,
+          "newton_corrections": 3,
+          "linear_iterations": 3,
+          "max_true_residual_to_gate": 3.221427943670058e-08,
+          "outer_iterations_per_correction_range": [
+            1,
+            1
+          ],
+          "steps": 1,
+          "ranks": 2,
+          "ksp_iterations": 3,
+          "sum_of_step_rank_max_seconds": {
+            "solve_seconds": 0.00519886,
+            "assembly_seconds": 0.00205716,
+            "ghost_seconds": 1.8698e-05,
+            "setup_seconds": 0.000848617,
+            "schur_setup_seconds": 0.0,
+            "linear_seconds": 0.00288056,
+            "linear_diagnostic_seconds": 0.000154422,
+            "finalize_seconds": 6.9204e-05
+          },
+          "maximum_rank_peak_rss_bytes": 45744100.0,
+          "max_step_sum_of_rank_peaks_bytes": 90509300.0,
+          "launcher_wall_seconds": 0.16216393899958348,
+          "events": {
+            "VecDot": {
+              "max_rank_time_seconds": 4.177e-06,
+              "max_rank_calls": 3
+            },
+            "VecMDot": {
+              "max_rank_time_seconds": 0.0,
+              "max_rank_calls": 0
+            },
+            "VecNorm": {
+              "max_rank_time_seconds": 1.6745e-05,
+              "max_rank_calls": 11
+            },
+            "MatMult": {
+              "max_rank_time_seconds": 0.000138518,
+              "max_rank_calls": 6
+            },
+            "FSIFluidAleJac": {
+              "max_rank_time_seconds": 0.000923819,
+              "max_rank_calls": 144
+            },
+            "FSISolidJac": {
+              "max_rank_time_seconds": 0.000136159,
+              "max_rank_calls": 147
+            },
+            "FSIInsert": {
+              "max_rank_time_seconds": 0.000546979,
+              "max_rank_calls": 400
+            },
+            "PCSetUp": {
+              "max_rank_time_seconds": 0.00265238,
+              "max_rank_calls": 3
+            },
+            "PCApply": {
+              "max_rank_time_seconds": 0.000142615,
+              "max_rank_calls": 3
+            }
+          },
+          "sum_rank0_phase_seconds": {
+            "before_attempt_seconds": 7.510000000002237e-07,
+            "prepare_seconds": 1.438100000000081e-05,
+            "nonlinear_seconds": 0.006241429999999999,
+            "observe_commit_seconds": 3.03860000000003e-05,
+            "checkpoint_seconds": 0.00048098400000000027,
+            "output_report_seconds": 0.000695717999999998
+          }
+        },
+        "iterative": {
+          "dofs": 99,
+          "nnz": 2464,
+          "newton_corrections": 3,
+          "linear_iterations": 27,
+          "max_true_residual_to_gate": 0.8448443772035406,
+          "outer_iterations_per_correction_range": [
+            7,
+            10
+          ],
+          "steps": 1,
+          "ranks": 2,
+          "ksp_iterations": 27,
+          "sum_of_step_rank_max_seconds": {
+            "solve_seconds": 0.0135469,
+            "assembly_seconds": 0.00238086,
+            "ghost_seconds": 1.6054e-05,
+            "setup_seconds": 0.000878523,
+            "schur_setup_seconds": 0.00173385,
+            "linear_seconds": 0.00900637,
+            "linear_diagnostic_seconds": 0.00022596,
+            "finalize_seconds": 7.6035e-05
+          },
+          "maximum_rank_peak_rss_bytes": 46555100.0,
+          "max_step_sum_of_rank_peaks_bytes": 92426200.0,
+          "launcher_wall_seconds": 0.1656624989991542,
+          "events": {
+            "VecDot": {
+              "max_rank_time_seconds": 2.022e-06,
+              "max_rank_calls": 3
+            },
+            "VecMDot": {
+              "max_rank_time_seconds": 0.000334779,
+              "max_rank_calls": 417
+            },
+            "VecNorm": {
+              "max_rank_time_seconds": 0.000485048,
+              "max_rank_calls": 578
+            },
+            "MatMult": {
+              "max_rank_time_seconds": 0.00107437,
+              "max_rank_calls": 1071
+            },
+            "FSIFluidAleJac": {
+              "max_rank_time_seconds": 0.00126869,
+              "max_rank_calls": 144
+            },
+            "FSISolidJac": {
+              "max_rank_time_seconds": 0.000158743,
+              "max_rank_calls": 147
+            },
+            "FSIInsert": {
+              "max_rank_time_seconds": 0.000652152,
+              "max_rank_calls": 350
+            },
+            "PCSetUp": {
+              "max_rank_time_seconds": 0.000921788,
+              "max_rank_calls": 4
+            },
+            "PCApply": {
+              "max_rank_time_seconds": 0.00302227,
+              "max_rank_calls": 27
+            }
+          },
+          "sum_rank0_phase_seconds": {
+            "before_attempt_seconds": 9.209999999974794e-07,
+            "prepare_seconds": 1.3480000000003212e-05,
+            "nonlinear_seconds": 0.015048473,
+            "observe_commit_seconds": 2.7260999999997176e-05,
+            "checkpoint_seconds": 0.0006753570000000049,
+            "output_report_seconds": 0.0005984509999999998
+          }
+        }
+      },
+      "max_endpoint_relative_l2_by_field": {
+        "fluid.velocity": 1.1151989017970516e-15,
+        "fluid.pressure": 4.634224902876636e-16,
+        "fluid.fluid_algorithmic_acceleration": 1.0995149479638842e-15,
+        "fluid.mesh_displacement": 8.272747901093091e-16,
+        "fluid.mesh_velocity": 8.247913347552164e-16,
+        "fluid.mesh_algorithmic_acceleration": 8.094361067480795e-16,
+        "solid.displacement": 8.509357482572977e-16,
+        "solid.velocity": 8.4417856569468e-16,
+        "solid.algorithmic_acceleration": 8.312355095680947e-16
+      }
+    },
+    {
+      "steps": 4,
+      "arms": {
+        "direct": {
+          "dofs": 99,
+          "nnz": 2464,
+          "newton_corrections": 9,
+          "linear_iterations": 9,
+          "max_true_residual_to_gate": 4.9723208243364723e-08,
+          "outer_iterations_per_correction_range": [
+            1,
+            1
+          ],
+          "steps": 4,
+          "ranks": 2,
+          "ksp_iterations": 9,
+          "sum_of_step_rank_max_seconds": {
+            "solve_seconds": 0.011707365,
+            "assembly_seconds": 0.005544697,
+            "ghost_seconds": 9.1934e-05,
+            "setup_seconds": 0.00095608,
+            "schur_setup_seconds": 0.0,
+            "linear_seconds": 0.0054356479999999995,
+            "linear_diagnostic_seconds": 0.000666074,
+            "finalize_seconds": 0.000261894
+          },
+          "maximum_rank_peak_rss_bytes": 45129728.0,
+          "max_step_sum_of_rank_peaks_bytes": 89407488.0,
+          "launcher_wall_seconds": 0.16879400300240377,
+          "events": {
+            "VecDot": {
+              "max_rank_time_seconds": 7.09e-06,
+              "max_rank_calls": 9
+            },
+            "VecMDot": {
+              "max_rank_time_seconds": 0.0,
+              "max_rank_calls": 0
+            },
+            "VecNorm": {
+              "max_rank_time_seconds": 3.6808e-05,
+              "max_rank_calls": 35
+            },
+            "MatMult": {
+              "max_rank_time_seconds": 0.000638689,
+              "max_rank_calls": 18
+            },
+            "FSIFluidAleJac": {
+              "max_rank_time_seconds": 0.00268201,
+              "max_rank_calls": 432
+            },
+            "FSISolidJac": {
+              "max_rank_time_seconds": 0.000616003,
+              "max_rank_calls": 441
+            },
+            "FSIInsert": {
+              "max_rank_time_seconds": 0.00147132,
+              "max_rank_calls": 1300
+            },
+            "PCSetUp": {
+              "max_rank_time_seconds": 0.00455764,
+              "max_rank_calls": 9
+            },
+            "PCApply": {
+              "max_rank_time_seconds": 0.000390497,
+              "max_rank_calls": 9
+            }
+          },
+          "sum_rank0_phase_seconds": {
+            "before_attempt_seconds": 3.680600000000034e-05,
+            "prepare_seconds": 5.42210000000036e-05,
+            "nonlinear_seconds": 0.013489364,
+            "observe_commit_seconds": 0.00010014099999999457,
+            "checkpoint_seconds": 0.001953191,
+            "output_report_seconds": 0.0033788489999999997
+          }
+        },
+        "iterative": {
+          "dofs": 99,
+          "nnz": 2464,
+          "newton_corrections": 9,
+          "linear_iterations": 90,
+          "max_true_residual_to_gate": 0.8666294770723401,
+          "outer_iterations_per_correction_range": [
+            7,
+            11
+          ],
+          "steps": 4,
+          "ranks": 2,
+          "ksp_iterations": 90,
+          "sum_of_step_rank_max_seconds": {
+            "solve_seconds": 0.026129218,
+            "assembly_seconds": 0.005673083000000001,
+            "ghost_seconds": 7.397e-05,
+            "setup_seconds": 0.001084264,
+            "schur_setup_seconds": 0.0016395790000000002,
+            "linear_seconds": 0.017466316000000003,
+            "linear_diagnostic_seconds": 0.000429348,
+            "finalize_seconds": 0.000254493
+          },
+          "maximum_rank_peak_rss_bytes": 47247360.0,
+          "max_step_sum_of_rank_peaks_bytes": 94253056.0,
+          "launcher_wall_seconds": 0.1857785510001122,
+          "events": {
+            "VecDot": {
+              "max_rank_time_seconds": 7.272e-06,
+              "max_rank_calls": 9
+            },
+            "VecMDot": {
+              "max_rank_time_seconds": 0.000948077,
+              "max_rank_calls": 1350
+            },
+            "VecNorm": {
+              "max_rank_time_seconds": 0.00137255,
+              "max_rank_calls": 1880
+            },
+            "MatMult": {
+              "max_rank_time_seconds": 0.00332425,
+              "max_rank_calls": 3528
+            },
+            "FSIFluidAleJac": {
+              "max_rank_time_seconds": 0.00273561,
+              "max_rank_calls": 432
+            },
+            "FSISolidJac": {
+              "max_rank_time_seconds": 0.000432725,
+              "max_rank_calls": 441
+            },
+            "FSIInsert": {
+              "max_rank_time_seconds": 0.00156073,
+              "max_rank_calls": 1250
+            },
+            "PCSetUp": {
+              "max_rank_time_seconds": 0.00145712,
+              "max_rank_calls": 10
+            },
+            "PCApply": {
+              "max_rank_time_seconds": 0.00906525,
+              "max_rank_calls": 90
+            }
+          },
+          "sum_rank0_phase_seconds": {
+            "before_attempt_seconds": 2.2103999999995017e-05,
+            "prepare_seconds": 7.61150000000016e-05,
+            "nonlinear_seconds": 0.029165019,
+            "observe_commit_seconds": 0.0001491360000000011,
+            "checkpoint_seconds": 0.001959400999999996,
+            "output_report_seconds": 0.002819175000000007
+          }
+        }
+      },
+      "max_endpoint_relative_l2_by_field": {
+        "fluid.velocity": 1.3002609322794791e-11,
+        "fluid.pressure": 2.275420385368637e-11,
+        "fluid.fluid_algorithmic_acceleration": 2.1925347131429848e-10,
+        "fluid.mesh_displacement": 6.469470667738432e-12,
+        "fluid.mesh_velocity": 1.3111519915297313e-11,
+        "fluid.mesh_algorithmic_acceleration": 3.249411234651895e-10,
+        "solid.displacement": 6.433131714682078e-12,
+        "solid.velocity": 1.904628720734831e-11,
+        "solid.algorithmic_acceleration": 1.5204000652074074e-10
+      }
+    },
+    {
+      "steps": 20,
+      "arms": {
+        "direct": {
+          "dofs": 99,
+          "nnz": 2464,
+          "newton_corrections": 41,
+          "linear_iterations": 41,
+          "max_true_residual_to_gate": 7.776073226597705e-08,
+          "outer_iterations_per_correction_range": [
+            1,
+            1
+          ],
+          "steps": 20,
+          "ranks": 2,
+          "ksp_iterations": 41,
+          "sum_of_step_rank_max_seconds": {
+            "solve_seconds": 0.051722627,
+            "assembly_seconds": 0.025880633,
+            "ghost_seconds": 0.000629004,
+            "setup_seconds": 0.001255,
+            "schur_setup_seconds": 0.0,
+            "linear_seconds": 0.02260515,
+            "linear_diagnostic_seconds": 0.003032513,
+            "finalize_seconds": 0.001388381
+          },
+          "maximum_rank_peak_rss_bytes": 46415872.0,
+          "max_step_sum_of_rank_peaks_bytes": 91996160.0,
+          "launcher_wall_seconds": 0.2431050570012303,
+          "events": {
+            "VecDot": {
+              "max_rank_time_seconds": 8.8733e-05,
+              "max_rank_calls": 41
+            },
+            "VecMDot": {
+              "max_rank_time_seconds": 0.0,
+              "max_rank_calls": 0
+            },
+            "VecNorm": {
+              "max_rank_time_seconds": 0.000233813,
+              "max_rank_calls": 163
+            },
+            "MatMult": {
+              "max_rank_time_seconds": 0.00294223,
+              "max_rank_calls": 82
+            },
+            "FSIFluidAleJac": {
+              "max_rank_time_seconds": 0.0126523,
+              "max_rank_calls": 1968
+            },
+            "FSISolidJac": {
+              "max_rank_time_seconds": 0.00204043,
+              "max_rank_calls": 2009
+            },
+            "FSIInsert": {
+              "max_rank_time_seconds": 0.00695774,
+              "max_rank_calls": 6100
+            },
+            "PCSetUp": {
+              "max_rank_time_seconds": 0.0184575,
+              "max_rank_calls": 41
+            },
+            "PCApply": {
+              "max_rank_time_seconds": 0.00205235,
+              "max_rank_calls": 41
+            }
+          },
+          "sum_rank0_phase_seconds": {
+            "before_attempt_seconds": 0.00027056699999998546,
+            "prepare_seconds": 0.00031617500000000534,
+            "nonlinear_seconds": 0.05697730500000003,
+            "observe_commit_seconds": 0.0006025689999999799,
+            "checkpoint_seconds": 0.009317091000000007,
+            "output_report_seconds": 0.01611885399999999
+          }
+        },
+        "iterative": {
+          "dofs": 99,
+          "nnz": 2464,
+          "newton_corrections": 41,
+          "linear_iterations": 431,
+          "max_true_residual_to_gate": 0.9760569883356793,
+          "outer_iterations_per_correction_range": [
+            7,
+            11
+          ],
+          "steps": 20,
+          "ranks": 2,
+          "ksp_iterations": 431,
+          "sum_of_step_rank_max_seconds": {
+            "solve_seconds": 0.117845176,
+            "assembly_seconds": 0.024951376,
+            "ghost_seconds": 0.000397772,
+            "setup_seconds": 0.002271211,
+            "schur_setup_seconds": 0.0018087040000000002,
+            "linear_seconds": 0.084894775,
+            "linear_diagnostic_seconds": 0.002616295,
+            "finalize_seconds": 0.001390773
+          },
+          "maximum_rank_peak_rss_bytes": 48295936.0,
+          "max_step_sum_of_rank_peaks_bytes": 95592448.0,
+          "launcher_wall_seconds": 0.3176265770016471,
+          "events": {
+            "VecDot": {
+              "max_rank_time_seconds": 3.6746e-05,
+              "max_rank_calls": 41
+            },
+            "VecMDot": {
+              "max_rank_time_seconds": 0.00648448,
+              "max_rank_calls": 6381
+            },
+            "VecNorm": {
+              "max_rank_time_seconds": 0.00858104,
+              "max_rank_calls": 8904
+            },
+            "MatMult": {
+              "max_rank_time_seconds": 0.0202355,
+              "max_rank_calls": 16807
+            },
+            "FSIFluidAleJac": {
+              "max_rank_time_seconds": 0.0121899,
+              "max_rank_calls": 1968
+            },
+            "FSISolidJac": {
+              "max_rank_time_seconds": 0.00197297,
+              "max_rank_calls": 2009
+            },
+            "FSIInsert": {
+              "max_rank_time_seconds": 0.00688769,
+              "max_rank_calls": 6050
+            },
+            "PCSetUp": {
+              "max_rank_time_seconds": 0.00379507,
+              "max_rank_calls": 42
+            },
+            "PCApply": {
+              "max_rank_time_seconds": 0.0505354,
+              "max_rank_calls": 431
+            }
+          },
+          "sum_rank0_phase_seconds": {
+            "before_attempt_seconds": 0.0003897560000000605,
+            "prepare_seconds": 0.00031239899999994936,
+            "nonlinear_seconds": 0.12883794600000004,
+            "observe_commit_seconds": 0.0006299989999999922,
+            "checkpoint_seconds": 0.01084845800000002,
+            "output_report_seconds": 0.020811147999999925
+          }
+        }
+      },
+      "max_endpoint_relative_l2_by_field": {
+        "fluid.velocity": 1.7451448189311916e-10,
+        "fluid.pressure": 2.4927216663186295e-11,
+        "fluid.fluid_algorithmic_acceleration": 1.0076035714191827e-09,
+        "fluid.mesh_displacement": 4.034052592362142e-10,
+        "fluid.mesh_velocity": 1.5429009238668522e-10,
+        "fluid.mesh_algorithmic_acceleration": 6.915033351279565e-10,
+        "solid.displacement": 4.3709286087187924e-10,
+        "solid.velocity": 1.4800882098789313e-10,
+        "solid.algorithmic_acceleration": 6.182020219787701e-10
+      }
+    },
+    {
+      "steps": 80,
+      "arms": {
+        "direct": {
+          "dofs": 99,
+          "nnz": 2464,
+          "newton_corrections": 161,
+          "linear_iterations": 161,
+          "max_true_residual_to_gate": 7.806186975831431e-08,
+          "outer_iterations_per_correction_range": [
+            1,
+            1
+          ],
+          "steps": 80,
+          "ranks": 2,
+          "ksp_iterations": 161,
+          "sum_of_step_rank_max_seconds": {
+            "solve_seconds": 0.193767706,
+            "assembly_seconds": 0.09797859,
+            "ghost_seconds": 0.001972969,
+            "setup_seconds": 0.0027351240000000002,
+            "schur_setup_seconds": 0.0,
+            "linear_seconds": 0.077070473,
+            "linear_diagnostic_seconds": 0.012808761,
+            "finalize_seconds": 0.005242205
+          },
+          "maximum_rank_peak_rss_bytes": 45785088.0,
+          "max_step_sum_of_rank_peaks_bytes": 90804224.0,
+          "launcher_wall_seconds": 0.49661679299970274,
+          "events": {
+            "VecDot": {
+              "max_rank_time_seconds": 0.000237458,
+              "max_rank_calls": 161
+            },
+            "VecMDot": {
+              "max_rank_time_seconds": 0.0,
+              "max_rank_calls": 0
+            },
+            "VecNorm": {
+              "max_rank_time_seconds": 0.00254259,
+              "max_rank_calls": 643
+            },
+            "MatMult": {
+              "max_rank_time_seconds": 0.00999266,
+              "max_rank_calls": 322
+            },
+            "FSIFluidAleJac": {
+              "max_rank_time_seconds": 0.0474986,
+              "max_rank_calls": 7728
+            },
+            "FSISolidJac": {
+              "max_rank_time_seconds": 0.0074438,
+              "max_rank_calls": 7889
+            },
+            "FSIInsert": {
+              "max_rank_time_seconds": 0.027208,
+              "max_rank_calls": 24100
+            },
+            "PCSetUp": {
+              "max_rank_time_seconds": 0.0663325,
+              "max_rank_calls": 161
+            },
+            "PCApply": {
+              "max_rank_time_seconds": 0.00712663,
+              "max_rank_calls": 161
+            }
+          },
+          "sum_rank0_phase_seconds": {
+            "before_attempt_seconds": 0.0005784860000002251,
+            "prepare_seconds": 0.0011832019999999076,
+            "nonlinear_seconds": 0.21210054499999972,
+            "observe_commit_seconds": 0.0032576550000002306,
+            "checkpoint_seconds": 0.037039443000000075,
+            "output_report_seconds": 0.09260185499999979
+          }
+        },
+        "iterative": {
+          "dofs": 99,
+          "nnz": 2464,
+          "newton_corrections": 161,
+          "linear_iterations": 1704,
+          "max_true_residual_to_gate": 0.9760569883356793,
+          "outer_iterations_per_correction_range": [
+            7,
+            11
+          ],
+          "steps": 80,
+          "ranks": 2,
+          "ksp_iterations": 1704,
+          "sum_of_step_rank_max_seconds": {
+            "solve_seconds": 0.438112038,
+            "assembly_seconds": 0.103034159,
+            "ghost_seconds": 0.0024203280000000002,
+            "setup_seconds": 0.004208241,
+            "schur_setup_seconds": 0.003802034,
+            "linear_seconds": 0.307636981,
+            "linear_diagnostic_seconds": 0.007454414,
+            "finalize_seconds": 0.005571802
+          },
+          "maximum_rank_peak_rss_bytes": 48422912.0,
+          "max_step_sum_of_rank_peaks_bytes": 96526336.0,
+          "launcher_wall_seconds": 0.8241789400017296,
+          "events": {
+            "VecDot": {
+              "max_rank_time_seconds": 0.000200604,
+              "max_rank_calls": 161
+            },
+            "VecMDot": {
+              "max_rank_time_seconds": 0.0281855,
+              "max_rank_calls": 25184
+            },
+            "VecNorm": {
+              "max_rank_time_seconds": 0.0345347,
+              "max_rank_calls": 35152
+            },
+            "MatMult": {
+              "max_rank_time_seconds": 0.0748342,
+              "max_rank_calls": 66402
+            },
+            "FSIFluidAleJac": {
+              "max_rank_time_seconds": 0.0482439,
+              "max_rank_calls": 7728
+            },
+            "FSISolidJac": {
+              "max_rank_time_seconds": 0.00812353,
+              "max_rank_calls": 7889
+            },
+            "FSIInsert": {
+              "max_rank_time_seconds": 0.0290027,
+              "max_rank_calls": 24050
+            },
+            "PCSetUp": {
+              "max_rank_time_seconds": 0.0133122,
+              "max_rank_calls": 162
+            },
+            "PCApply": {
+              "max_rank_time_seconds": 0.208979,
+              "max_rank_calls": 1704
+            }
+          },
+          "sum_rank0_phase_seconds": {
+            "before_attempt_seconds": 0.0006425920000003305,
+            "prepare_seconds": 0.0011117730000002046,
+            "nonlinear_seconds": 0.4718029249999998,
+            "observe_commit_seconds": 0.0032255269999995756,
+            "checkpoint_seconds": 0.04640457700000043,
+            "output_report_seconds": 0.07106017699999959
+          }
+        }
+      },
+      "max_endpoint_relative_l2_by_field": {
+        "fluid.velocity": 9.671322346477971e-10,
+        "fluid.pressure": 4.06051716727348e-11,
+        "fluid.fluid_algorithmic_acceleration": 1.577898098380183e-09,
+        "fluid.mesh_displacement": 4.034052592362142e-10,
+        "fluid.mesh_velocity": 1.1004001268186985e-09,
+        "fluid.mesh_algorithmic_acceleration": 1.2224512919892195e-09,
+        "solid.displacement": 4.38635948997231e-10,
+        "solid.velocity": 1.0521127825336552e-09,
+        "solid.algorithmic_acceleration": 1.3501627800934007e-09
+      }
+    }
+  ]
+}

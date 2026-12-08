@@ -126,6 +126,31 @@ void verify(MPI_Comm comm) {
     spread=.2; const auto retried=solve();
     check(comm,retried.pc_rebuild_retries==1&&retried.pc_reuses==1&&retried.pc_refreshes==1&&
           setups==retry_setups+1,"Old-PC iteration exhaustion did not perform one bounded rebuild retry");
+    // Probe on every third opportunity. A changed diagonal is detected on that
+    // exact boundary; every intermediate correction still uses the fresh J.
+    option("-nonlinear_pc_probe_interval","3"); option("-nonlinear_pc_change_tolerance","0.01");
+    option("-ksp_max_it","100");
+    spread=0; multiplier=1;
+    const auto scheduled_first=solve();
+    multiplier=1.2;
+    const auto deferred1=solve(),deferred2=solve(),sampled=solve();
+    check(comm,scheduled_first.pc_matrix_probes==1&&deferred1.pc_matrix_probes==0&&deferred1.pc_deferred_probes==1&&
+          deferred2.pc_matrix_probes==0&&deferred2.pc_deferred_probes==1&&sampled.pc_matrix_probes==1&&
+          sampled.pc_drift_refreshes==1,"Scheduled matrix probe failed to detect drift at its bounded interval");
+    // Rank-local context invalidation must interrupt deferral on every rank.
+    if(rank==size-1) phases.preconditioner_context={.1,.3};
+    const auto mandatory=solve();
+    check(comm,mandatory.pc_matrix_probes==1&&mandatory.pc_refreshes==1&&mandatory.pc_deferred_probes==0,
+          "A rank-local context invalidation missed its mandatory PC refresh");
+    // A spectral change on an unsampled step exhausts the unchanged budget.
+    // The retry samples and rebuilds once at the same state.
+    option("-ksp_max_it","2");
+    spread=0; solve();
+    spread=.2; const auto deferred_retry=solve();
+    check(comm,deferred_retry.pc_deferred_probes==1&&deferred_retry.pc_matrix_probes==1&&
+          deferred_retry.pc_rebuild_retries==1,"Deferred drift probe bypassed the same-state fresh-PC retry");
+    option("-nonlinear_pc_probe_interval","1");
+    option("-nonlinear_pc_change_tolerance","1");
     option("-snes_lag_jacobian","2"); bool incompatible=false;
     try {solve();} catch(const std::runtime_error& failure) {
         incompatible=std::string(failure.what()).find("Adaptive PC requires")!=std::string::npos;

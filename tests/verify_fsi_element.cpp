@@ -88,6 +88,30 @@ void verify_dual_lanes() {
     }
 }
 
+// Compare every velocity, pressure and ALE column, including cross-component
+// mesh couplings and the inactive side of the one-sided backflow derivative.
+void verify_action_columns(const FsiElementData& cell,const Tet4Ale::State<double>& state,
+                          const Tet4Ale::Matrix<double>& jacobian) {
+    auto cache=fsi_prepare_action(cell,state);
+    const FsiElementLinearization* caches[]{&cache,&cache};
+    for(int column=0;column<Tet4Ale::dofs;column+=2) {
+        std::array<Tet4Ale::State<double>,2> directions{},batch{};
+        directions[0][column]=1.;
+        directions[1][column+1]=1.;
+        fsi_element_action_batch(caches,directions.data(),batch.data(),2);
+        for(int lane=0;lane<2;++lane) {
+            const auto direct=fsi_element_action(cell,state,directions[lane]);
+            const auto cached=fsi_element_action(cache,directions[lane]);
+            for(int row=0;row<Tet4Ale::dofs;++row) {
+                const double ref=jacobian[Tet4Ale::matrix(row,column+lane)];
+                for(double value:{direct[row],cached[row],batch[lane][row]})
+                    if(!(std::abs(value-ref)<3e-12*(1+std::abs(ref))))
+                        throw std::runtime_error("Exact FSI action column differs from assembled tangent");
+            }
+        }
+    }
+}
+
 void verify_pressure_face_backflow() {
     const Tet4Topology::Nodal<Point> xyz{{{0,0,0},{1,0,0},{0,1,0},{0,0,1}}};
     FsiElementData plain(xyz),corrected(xyz);
@@ -106,6 +130,7 @@ void verify_pressure_face_backflow() {
             if(std::abs(with_backflow.residual[i]-uncorrected[i]-expected)>1e-13)
                 throw std::runtime_error("Pressure-face backflow sign or quadrature mismatch");
         }
+        verify_action_columns(corrected,state,with_backflow.tangent);
         const auto finite_difference=fsi_element_tangent_fd(corrected,state);
         double error=0,reference=0;
         for(std::size_t i=0;i<finite_difference.size();++i) {
@@ -114,6 +139,21 @@ void verify_pressure_face_backflow() {
         }
         if(error>1e-7*reference) throw std::runtime_error("Pressure-face backflow ALE tangent mismatch");
     }
+    // Mixed active/inactive quadrature points, reversed face order, time maps
+    // varying across the wall, and boundary backflow with Stokes volume terms.
+    corrected.fluid.convection=false;
+    corrected.inlet_faces={{2,1,0},{0,1,3}};
+    corrected.node_mesh_dt={.05,.08,.07,.09};
+    Tet4Ale::State<double> state{};
+    for(int a=0;a<4;++a) {
+        state[Tet4Ale::dof(a,2)]=a==1?-4.:1.;
+        state[Tet4Ale::dof(a,0)]=.2*(1+a);
+        state[Tet4Ale::dof(a,Tet4Ale::mesh_offset+1)]=.01*(1+a);
+    }
+    verify_action_columns(corrected,state,fsi_element_tangent(corrected,state));
+    state={};
+    state[Tet4Ale::dof(1,0)]=.3; // tangential velocity at zero flux on the xy face
+    verify_action_columns(corrected,state,fsi_element_tangent(corrected,state));
 }
 
 void verify_step_mesh_elasticity() {
@@ -148,6 +188,7 @@ void verify_step_mesh_elasticity() {
             direction[k]=std::sin(k+.3);
         }
         const auto assembled=fsi_element(data,x);
+        verify_action_columns(data,x,assembled.tangent);
         const auto reduced=fsi_element_reduced_preconditioner(data,x);
         const auto residual=fsi_element_residual(data,x);
         const double mu=.5/(1+nu),lambda=nu/((1+nu)*(1-2*nu));

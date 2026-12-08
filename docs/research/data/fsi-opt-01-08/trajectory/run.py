@@ -36,7 +36,7 @@ def records(text, prefix):
     return [dict(re.findall(r"(\w+)=([^\s]+)", line)) for line in text.splitlines() if line.startswith(prefix)]
 
 
-def audit(work, name, count, text):
+def audit(work, name, count, text, matrix_free=False):
     assert "status=success" in text and "step_retry=" not in text
     steps = records(text, "solver_report ")
     residuals = records(text, "linear_residual ")
@@ -57,7 +57,7 @@ def audit(work, name, count, text):
                    for key, value in (("time", index * DT), ("accepted_dt", DT),
                                       ("evaluation_time", (index - 1 + 2 / 3) * DT)))
         assert min(float(row[k]) for k in row if k.endswith("_j")) > 0
-        assert int(step["snes_reason"]) > 0 and int(step["ksp_reason"]) > 0 and step["matrix_free"] == "0"
+        assert int(step["snes_reason"]) > 0 and int(step["ksp_reason"]) > 0 and int(step["matrix_free"]) == int(matrix_free)
         end = cursor + int(step["linear_completed"])
         assert end > cursor and sum(iterations[cursor:end]) == int(step["linear_iterations"])
         assert {f["name"] for f in groups[4*(index-1):4*index]} == {"velocity", "pressure", "mesh", "structure"}
@@ -71,10 +71,11 @@ def audit(work, name, count, text):
     }
 
 
-def domain(work, prefix, step, suffix, fields):
+def domain(work, prefix, step, suffix, fields, ranks=2):
     values = {}
-    for rank in range(2):
-        piece = read_states(work / f"{prefix}_step{step}{suffix}_rank{rank}.vtu", fields)
+    for rank in range(ranks):
+        piece_suffix = f"_rank{rank}" if ranks > 1 else ""
+        piece = read_states(work / f"{prefix}_step{step}{suffix}{piece_suffix}.vtu", fields)
         for node, state in piece.items():
             if node in values:
                 assert values[node] == state
@@ -83,10 +84,10 @@ def domain(work, prefix, step, suffix, fields):
     return values
 
 
-def compare(work, count, step):
+def compare(work, count, step, ranks=2, arms=("direct", "iterative")):
     errors = {}
     for suffix, fields in (("", FLUID + GRID), ("_solid", WALL)):
-        left, right = [domain(work, arm + str(count), step, suffix, fields) for arm in ARMS]
+        left, right = [domain(work, arm + str(count), step, suffix, fields, ranks) for arm in arms]
         assert left.keys() == right.keys()
         for index, name in enumerate(fields):
             pairs = [(x, y) for node in sorted(left) for x, y in zip(left[node][index], right[node][index])]

@@ -518,7 +518,7 @@ NonlinearResult NonlinearSystem::solve(const SolverConfig& config,
                 <<" snes_max_it="<<max_it<<" linesearch="<<(ls_type?ls_type:"unset")
                 <<" final_lambda="<<lambda;
         }
-        if(rank==0) std::cout << "solver_report ranks=" << ranks << " dofs=" << l.global << " nnz=" << info.nz_used
+        if(rank==0) std::cout << "solver_report ranks=" << ranks << " dofs=" << l.global << " nnz=" << static_cast<PetscInt64>(info.nz_used)
             << " nnz_allocated=" << info.nz_allocated << " nnz_unneeded=" << info.nz_unneeded
             << " matrix_mallocs=" << info.mallocs << effective.str()
             << " solver_reused=" << result.solver_reused << " solver_generation=" << result.solver_generation

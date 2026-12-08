@@ -269,8 +269,9 @@ void verify(MPI_Comm comm) {
                     "Inexact forcing/recycled Krylov correction space was not exercised");
             target_shift=.035;
             const auto advanced=solve(); check(advanced);
-            require(advanced.solver_reused&&advanced.recycle_projections>0,
-                    "Recycled subspace did not cross the solve boundary with a changed RHS/operator");
+            require(advanced.solver_reused&&advanced.recycle_projections>0&&advanced.recycle_dot_batches>0&&
+                    advanced.recycle_dot_batches<advanced.recycle_dot_products&&advanced.recycle_vector_creations==0,
+                    "Changed operator did not use bounded, grouped projections from the retained workspace");
             target_shift=0.;
             EONSIM_PETSC(PetscOptionsClearValue(nullptr,"-nonlinear_matrix_free_pc_interval"));
             NonlinearSystem assembled_system(comm,layout);

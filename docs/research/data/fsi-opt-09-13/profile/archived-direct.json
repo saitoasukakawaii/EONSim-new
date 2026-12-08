@@ -1,0 +1,23 @@
+{
+  "origin": "FSI-VAL-01 archived direct solve, restarted per step",
+  "source_sha": "a82ca9d839f7e8a780e71fabab9af6aae99dec7e",
+  "binary_sha256": "2589f97fbfe58ccb4bb32401854fc005f47fb2ce7262e3aa409b354f280819b2",
+  "archive_index_sha256": "ec6a18b254c667fbaf1fa597a9c3403cac38e6e62eda8c7b754a83519b628e42",
+  "steps": 80,
+  "ranks": 32,
+  "dofs": 288326,
+  "newton_corrections": 240,
+  "ksp_iterations": 240,
+  "sum_of_step_rank_max_seconds": {
+    "solve_seconds": 3159.1528,
+    "assembly_seconds": 59.487443,
+    "ghost_seconds": 0.21569485,
+    "setup_seconds": 0.36365828,
+    "schur_setup_seconds": 0.0,
+    "linear_seconds": 3074.4528999999998,
+    "linear_diagnostic_seconds": 0.38087665,
+    "finalize_seconds": 0.59798811
+  },
+  "maximum_rank_peak_rss_bytes": 870711000.0,
+  "max_step_sum_of_rank_peaks_bytes": 25669700000.0
+}
