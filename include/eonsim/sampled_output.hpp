@@ -21,6 +21,9 @@ struct SampledGrid {
     std::vector<IntegerPointField> integer_fields; ///< Exact entity IDs and other integer identities.
 };
 
+/// Local Tet4 physical samples and exact node identities, for use inside a collective output stage.
+SampledGrid sample_tet_grid(const MeshPartition&);
+
 /** Collective snapshot of already sampled accepted physical fields.
  * Validates the same field schema on all ranks, including empty pieces. Writes
  * complete generation-specific pieces before atomically replacing the stable

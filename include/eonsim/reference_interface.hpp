@@ -37,12 +37,14 @@ struct ReferenceInterfaceResult {
     LinearResult linear; ///< Independent algebra values; physical values are separate below.
     std::vector<double> values; ///< Physical node-major scalar or xyz, owned then ghost.
     TraceSearchReport search;
-    PetscInt independent_dofs=0;
+    PetscInt independent_dofs=0,owned_dofs=0;
+    std::uint64_t owned_graph_entries=0;
     std::uint64_t graph_nonzeros=0;
     double strain_energy=0,trace_jump=0,interface_residual=0,virtual_work_error=0;
 };
 /// Collective. Exact affine lifting and H^T transfer, positive material validation,
 /// distributed candidate search, remote donors and true linear-residual acceptance.
+void run_fixed_interface(MPI_Comm,const MeshPartition&,const Config&);
 ReferenceInterfaceResult solve_reference_scalar(MPI_Comm,const MeshPartition&,const ReferenceScalarOptions&);
 ReferenceInterfaceResult solve_reference_elastic(MPI_Comm,const MeshPartition&,const ReferenceElasticOptions&);
 }

@@ -97,7 +97,7 @@ mpiexec -n 2 build/release/eonsim \
 
 ## 3. 固定标量与弹性求解 API
 
-固定消费者使用公共 [reference_interface.hpp](../../include/eonsim/reference_interface.hpp)，可读用户自己的准备分片，并由调用者提供材料、体载荷和边界函数；验证可执行文件只是该 API 的一个使用者。当前未新增独立的固定接口 YAML PDE 模型名称。
+固定消费者使用公共 [reference_interface.hpp](../../include/eonsim/reference_interface.hpp)，可读用户自己的准备分片，并由调用者提供材料、体载荷和边界函数；验证可执行文件只是该 API 的一个使用者。原生 YAML/JSON 的 `fixed_interface` 模型调用同一 API。使用 `python3 cases/recipes/generate.py fixed_scalar --output build/fixed-scalar` 或 `fixed_elastic` 生成可直接求解的完整算例。顶层 `mesh` 指向 slave 网格，`master_mesh` 指向 donor 网格。每侧配置体标签、界面标签、常量材料和可选体载荷。外边界按物理标签给定标量 Dirichlet/外通量或全分量夹持/牵引力，至少一个外表面需给 Dirichlet。该静态入口支持 `-prepare`、MPI 分片求解、`-inspect` / `-dry_run` 以及 ASCII 和 appended binary VTU。C++ API 还接受空间变化的载荷函数和分量约束。
 
 MPI/PETSc 初始化后，全体 rank 以相同顺序调用；选项的标签键集合应在各 rank 一致。网格必须由同一接口几何 prepare 得到，communicator 与分区的 rank/size 必须一致。以下片段使用上述示例的体/边界标签，求解具有非零体源及自然边界的标量问题：
 

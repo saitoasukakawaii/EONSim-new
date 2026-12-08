@@ -1,6 +1,8 @@
 #include "eonsim/reference_interface.hpp"
 #include "eonsim/boundary_geometry.hpp"
 #include "eonsim/quadrature.hpp"
+#include "eonsim/problem_plan.hpp"
+#include "eonsim/sampled_output.hpp"
 #include "eonsim/solid_element.hpp"
 #include <algorithm>
 #include <cmath>
@@ -52,8 +54,10 @@ ReferenceInterfaceResult solve(MPI_Comm comm,const MeshPartition& mesh,const Opt
     check(comm,valid,"Invalid reference interface material/boundary selection or prescribed data");
     auto layout=make_weighted_trace_layout(comm,mesh,Components,prescribed,values);
     result.independent_dofs=layout.algebra.global;
+    result.owned_dofs=layout.algebra.owned;
     for(std::size_t i=0;i<layout.algebra.diagonal.size();++i)
         result.graph_nonzeros+=layout.algebra.diagonal[i]+layout.algebra.off_diagonal[i];
+    result.owned_graph_entries=result.graph_nonzeros;
     MPI_Allreduce(MPI_IN_PLACE,&result.graph_nonzeros,1,MPI_UINT64_T,MPI_SUM,comm);
     std::vector<CellSystem<Components>> systems(mesh.cells.size());
     try {
@@ -137,4 +141,63 @@ ReferenceInterfaceResult solve(MPI_Comm comm,const MeshPartition& mesh,const Opt
 }
 ReferenceInterfaceResult solve_reference_scalar(MPI_Comm c,const MeshPartition& m,const ReferenceScalarOptions& o){return solve<1>(c,m,o);}
 ReferenceInterfaceResult solve_reference_elastic(MPI_Comm c,const MeshPartition& m,const ReferenceElasticOptions& o){return solve<3>(c,m,o);}
+void run_fixed_interface(MPI_Comm comm,const MeshPartition& mesh,const Config& config) {
+    const auto& fixed=config.fixed_interface.value();
+    const auto& domain=fixed.domains;
+    const auto configure=[&](ReferenceInterfaceOptions& options) {
+        options.slave_tag=domain.fluid_interface;
+        options.master_tag=domain.solid_interface;
+        options.tolerance=domain.match_tolerance;
+        options.inspect=config.inspect;
+        options.solver=config.solver;
+    };
+    ReferenceInterfaceResult result;
+    if(fixed.elastic) {
+        ReferenceElasticOptions options;
+        configure(options);
+        options.materials=fixed.materials;
+        for(const auto& [tag,v]:fixed.volume_load)options.body_force[tag]=[value=v](const Point&){return value;};
+        for(const auto& [tag,v]:fixed.natural)options.traction[tag]=[value=v](const Point&){return value;};
+        for(const auto& [tag,v]:fixed.dirichlet)options.dirichlet.push_back({tag,{0,1,2},[value=v](const Point&){return value;}});
+        result=solve_reference_elastic(comm,mesh,options);
+    } else {
+        ReferenceScalarOptions options;
+        configure(options);
+        options.diffusivity=fixed.diffusivity;
+        for(const auto& [tag,v]:fixed.volume_load)options.source[tag]=[value=v[0]](const Point&){return value;};
+        for(const auto& [tag,v]:fixed.natural)options.outward_flux[tag]=[value=v[0]](const Point&){return value;};
+        for(const auto& [tag,v]:fixed.dirichlet)options.dirichlet[tag]=[value=v[0]](const Point&){return value;};
+        result=solve_reference_scalar(comm,mesh,options);
+    }
+    const int components=fixed.elastic?3:1;
+    const std::string name=fixed.elastic?"displacement":"scalar";
+    if(config.inspect) {
+        ProblemPlan plan;
+        plan.model="fixed_interface";
+        plan.native_entry=fixed.elastic?"solve_reference_elastic":"solve_reference_scalar";
+        plan.fields={{name,"Tet4/P1 weighted trace",components,result.owned_dofs}};
+        plan.owned_graph_entries=result.owned_graph_entries;
+        plan.owned_constraints=components*static_cast<GlobalId>(mesh.owned_nodes)-result.owned_dofs;
+        plan.preconditioner="Jacobi default; native PETSc options apply at solve";
+        plan.stages_evaluated=1;
+        plan.output=config.output;
+        plan.relative_tolerance=config.solver.relative_tolerance;
+        plan.absolute_tolerance=config.solver.absolute_tolerance;
+        emit_problem_plan(comm,mesh,plan);
+        return;
+    }
+    SampledGrid grid;
+    std::vector<PointField> fields;
+    bool valid=true;
+    try {
+        grid=sample_tet_grid(mesh);
+        fields.push_back({name,components,std::move(result.values)});
+    } catch(const std::exception&){valid=false;}
+    check(comm,valid,"Could not sample fixed interface fields");
+    write_sampled_fields(comm,config.output,grid,fields);
+    EONSIM_PETSC(PetscPrintf(comm,"fixed_interface independent_dofs=%lld trace_jump=%.17g interface_residual=%.17g virtual_work_error=%.17g strain_energy=%.17g true_residual=%.17g\nstatus=success\n",
+        static_cast<long long>(result.independent_dofs),result.trace_jump,result.interface_residual,
+        result.virtual_work_error,result.strain_energy,result.linear.true_residual));
+}
+
 }

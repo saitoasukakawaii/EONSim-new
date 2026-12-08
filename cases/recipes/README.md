@@ -9,6 +9,8 @@
 | `scalar3d_mixed` | 真实 Hex8+Prism6，相容四边形公共面；线性 manufactured D/N/Robin |
 | `hex_q2` | 全 Hex8、等距 Q2、assembled、二次 manufactured 数据和 Robin 迹 |
 | `hex_q3_partial` | 全 Hex8、等距 Q3、partial assembly、三次 manufactured 数据和 Robin 迹 |
+| `fixed_scalar` | 两个独立 Tet4 域、扩散率 2 和 4、左端标量 1 与右端外通量 3 |
+| `fixed_elastic` | 不同弹性模量、零泊松比，左端夹持和右端单位面积牵引力 (3,0,0) |
 | `fsi_nonmatching` | 独立 Tet4 域、兼容细分的非匹配 Tri3 界面、固定参考投影和 BE monolithic 运动 |
 
 例如在仓库根目录执行：

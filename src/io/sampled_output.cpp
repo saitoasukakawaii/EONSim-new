@@ -96,6 +96,20 @@ void write_index(const std::filesystem::path& path,const std::string& generation
     out<<"</PUnstructuredGrid></VTKFile>\n";out.close();
 }
 }
+SampledGrid sample_tet_grid(const MeshPartition& mesh) {
+    SampledGrid grid;
+    grid.points=mesh.nodes;
+    grid.owners=mesh.owners;
+    IntegerPointField ids{"mesh_node_id",1,{}};
+    ids.values.reserve(mesh.nodes.size());
+    for(const auto& node:mesh.nodes)ids.values.push_back(node.global_id);
+    grid.integer_fields.push_back(std::move(ids));
+    grid.integer_fields.push_back({"algebra_node_id",1,mesh.algebra_ids});
+    grid.cells.reserve(mesh.cells.size());
+    for(const auto& cell:mesh.cells)
+        grid.cells.push_back({cell.global_id,cell.physical_tag,10,{cell.nodes.begin(),cell.nodes.end()}});
+    return grid;
+}
 void write_sampled_fields(MPI_Comm comm,const std::filesystem::path& path,
                           const SampledGrid& grid,const std::vector<PointField>& fields) {
     int rank=0,ranks=0;MPI_Comm_rank(comm,&rank);MPI_Comm_size(comm,&ranks);

@@ -9,18 +9,9 @@ void write_fsi_fields(MPI_Comm comm,const std::filesystem::path& path,const FsiR
     const auto solid=path.parent_path()/(path.stem().string()+"_solid.vtu");
     if(result.current_mesh.reference_projection&&!hdf5_output_enabled()) {
         SampledGrid fluid_grid,solid_grid;
-        const auto sample=[](const MeshPartition& mesh) {
-            SampledGrid grid;grid.points=mesh.nodes;grid.owners=mesh.owners;
-            IntegerPointField nodes{"mesh_node_id",1,{}},algebra{"algebra_node_id",1,mesh.algebra_ids};
-            nodes.values.reserve(mesh.nodes.size());for(const auto& node:mesh.nodes)nodes.values.push_back(node.global_id);
-            grid.integer_fields.push_back(std::move(nodes));grid.integer_fields.push_back(std::move(algebra));
-            grid.cells.reserve(mesh.cells.size());
-            for(const auto& cell:mesh.cells)grid.cells.push_back({cell.global_id,cell.physical_tag,10,{cell.nodes.begin(),cell.nodes.end()}});
-            return grid;
-        };
         output_stage(comm,"projected snapshot sampling",[&] {
-            fluid_grid=sample(result.current_mesh);
-            if(!result.solid_fields.empty())solid_grid=sample(result.solid_mesh);
+            fluid_grid=sample_tet_grid(result.current_mesh);
+            if(!result.solid_fields.empty())solid_grid=sample_tet_grid(result.solid_mesh);
         });
         // Each writer is itself collective. Both stable entries are published
         // before the caller adds the accepted pair to its time-series indices.

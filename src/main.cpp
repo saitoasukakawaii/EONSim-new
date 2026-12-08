@@ -14,6 +14,7 @@
 #include "eonsim/motion.hpp"
 #include "eonsim/fsi.hpp"
 #include "eonsim/fsi_domains.hpp"
+#include "eonsim/reference_interface.hpp"
 #include "eonsim/vtu.hpp"
 
 #include <array>
@@ -123,7 +124,7 @@ int main(int argc, char* argv[])
             config.inspect=inspect||dry_run;
             if(config.inspect&&prepare)throw std::runtime_error("inspect/dry_run does not create partitions; run -prepare separately");
             if(config.inspect&&(config.fluid_problem||config.solid_problem||config.motion_problem))
-                throw std::runtime_error("Native inspect currently supports Poisson, scalar2d, stokes2d, scalar3d and FSI");
+                throw std::runtime_error("Native inspect currently supports Poisson, scalar2d, stokes2d, scalar3d, fixed_interface and FSI");
             eonsim::VtuOptions vtu_options;
             const auto vtu_format=option("-vtu_format").value_or("ascii");
             if(vtu_format!="ascii" && vtu_format!="binary" && vtu_format!="hdf5")
@@ -132,8 +133,8 @@ int main(int argc, char* argv[])
             vtu_options.hdf5=vtu_format=="hdf5";
             if(vtu_options.hdf5&&config.scalar2d_problem&&config.scalar2d.degree!=1)
                 throw std::runtime_error("Parallel HDF5 output currently requires a P1 scalar space");
-            if(vtu_options.hdf5&&(config.stokes2d_problem||config.scalar3d_problem))
-                throw std::runtime_error("stokes2d and scalar3d sampled fields require ASCII or binary VTU output");
+            if(vtu_options.hdf5&&(config.stokes2d_problem||config.scalar3d_problem||config.fixed_interface))
+                throw std::runtime_error("stokes2d, scalar3d and fixed_interface sampled fields require ASCII or binary VTU output");
             PetscBool vtu_boundary=PETSC_TRUE,vtu_compact=PETSC_TRUE;
             EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-vtu_boundary",&vtu_boundary,nullptr));
             EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-vtu_compact_boundary",&vtu_compact,nullptr));
@@ -181,6 +182,7 @@ int main(int argc, char* argv[])
             const auto read_mesh=[&] {
                 if(config.scalar2d_problem||config.stokes2d_problem)return eonsim::read_gmsh2d(config.mesh);
                 if(config.scalar3d_problem)return eonsim::read_gmsh3d(config.mesh);
+                if(config.fixed_interface)return eonsim::read_fsi_domains(config.mesh,config.fixed_interface->domains);
                 return config.fsi_problem&&!config.fsi.domains.solid_mesh.empty()?eonsim::read_fsi_domains(config.mesh,config.fsi.domains):eonsim::read_gmsh22(config.mesh);
             };
             if (prepare) {
@@ -211,8 +213,9 @@ int main(int argc, char* argv[])
                 throw std::runtime_error("Partition topology does not match selected physics");
             if(mesh.general3d&&mesh.reference_projection)
                 throw std::runtime_error("Nonmatching interfaces currently require Tet4 domains");
-            if(mesh.reference_projection&&(!config.fsi_problem||!config.fsi.domains.reference_projection))
-                throw std::runtime_error("Projected partitions require the reference_projection FSI model");
+            if(config.fixed_interface&&!mesh.reference_projection)throw std::runtime_error("fixed_interface requires a reference_projection partition");
+            if(mesh.reference_projection&&!config.fixed_interface&&(!config.fsi_problem||!config.fsi.domains.reference_projection))
+                throw std::runtime_error("Projected partitions require fixed_interface or the reference_projection FSI model");
             if(config.fsi_problem&&mesh.reference_projection!=config.fsi.domains.reference_projection)
                 throw std::runtime_error("Partition interface method does not match the FSI configuration");
             std::vector<eonsim::GlobalId> counts(size);
@@ -238,7 +241,9 @@ int main(int argc, char* argv[])
                     throw std::runtime_error("Ghost ID does not belong to its declared owner");
             }
             const double input_seconds = std::chrono::duration<double>(Clock::now()-begin).count();
-            if(config.stokes2d_problem) {
+            if(config.fixed_interface) {
+                eonsim::run_fixed_interface(PETSC_COMM_WORLD,mesh,config);
+            } else if(config.stokes2d_problem) {
                 const auto space=partition?eonsim::read_scalar_p2_space(*partition,mesh):eonsim::prepare_scalar_p2_space(mesh,std::vector<int>(mesh.cells2.size(),0),mesh);
                 eonsim::solve_stokes2d(PETSC_COMM_WORLD,mesh,space,config);
             } else if(config.scalar3d_problem) {

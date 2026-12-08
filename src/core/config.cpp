@@ -331,7 +331,7 @@ void fluid_boundaries(const YAML::Node& f,FluidConfig& config,bool solid=false)
 Config read_config(const std::filesystem::path& path)
 {
     const auto root = YAML::LoadFile(path.string());
-    keys(root, {"schema_version", "mesh", "output", "poisson", "fluid", "solid", "motion", "fsi", "solver", "time_control", "time", "scalar2d", "stokes2d", "scalar3d", "layout"}, "case");
+    keys(root, {"schema_version", "mesh", "output", "poisson", "fluid", "solid", "motion", "fsi", "solver", "time_control", "time", "scalar2d", "stokes2d", "scalar3d", "fixed_interface", "layout"}, "case");
     if(root["schema_version"]&&root["schema_version"].as<int>()!=1)
         throw std::runtime_error("Unsupported case.schema_version; this executable supports version 1");
     const auto physics = root["poisson"];
@@ -381,7 +381,7 @@ Config read_config(const std::filesystem::path& path)
     config.mesh = (directory / mesh).lexically_normal();
     config.output = (directory / output).lexically_normal();
     if (config.output.extension() != ".vtu") throw std::runtime_error("output must have a .vtu extension");
-    if (int(bool(root["fluid"])) + int(bool(root["solid"])) + int(bool(root["poisson"])) + int(bool(root["motion"])) + int(bool(root["fsi"])) + int(bool(root["scalar2d"])) + int(bool(root["stokes2d"])) + int(bool(root["scalar3d"])) != 1) throw std::runtime_error("Select exactly one physics block");
+    if (int(bool(root["fluid"])) + int(bool(root["solid"])) + int(bool(root["poisson"])) + int(bool(root["motion"])) + int(bool(root["fsi"])) + int(bool(root["scalar2d"])) + int(bool(root["stokes2d"])) + int(bool(root["scalar3d"])) + int(bool(root["fixed_interface"])) != 1) throw std::runtime_error("Select exactly one physics block");
     config.scalar2d_problem=static_cast<bool>(root["scalar2d"]);
     config.stokes2d_problem=static_cast<bool>(root["stokes2d"]);
     config.scalar3d_problem=static_cast<bool>(root["scalar3d"]);
@@ -389,7 +389,7 @@ Config read_config(const std::filesystem::path& path)
     config.solid_problem=static_cast<bool>(root["solid"]);
     config.motion_problem=static_cast<bool>(root["motion"]);
     config.fsi_problem=static_cast<bool>(root["fsi"]);
-    if (!config.fluid_problem && !config.solid_problem && !config.motion_problem && !config.fsi_problem && !config.scalar2d_problem && !config.stokes2d_problem && !config.scalar3d_problem) {
+    if (physics) {
     keys(physics, {"diffusivity", "exact_solution", "dirichlet_tags"}, "poisson");
     config.diffusivity = physics["diffusivity"].as<double>();
     if (!std::isfinite(config.diffusivity) || config.diffusivity <= 0.0)
@@ -706,6 +706,69 @@ Config read_config(const std::filesystem::path& path)
         if(!(v.dt>0 && v.steps>0 && v.mass>0 && v.damping>=0 && v.stiffness>=0 && v.density>0 && v.viscosity>0) ||
             !std::isfinite(v.dt+v.mass+v.damping+v.stiffness+v.pressure+v.density+v.viscosity))
             throw std::runtime_error("Invalid FSI parameters");
+    }
+    if(const auto block=root["fixed_interface"]) {
+        keys(block,{"model","master_mesh","slave","master","match_tolerance","boundaries"},"fixed_interface");
+        if(root["time"]||root["time_control"])
+            throw std::runtime_error("fixed_interface is steady and does not support time/time_control");
+        auto& fixed=config.fixed_interface.emplace();
+        const auto model=block["model"].as<std::string>();
+        if(model!="scalar"&&model!="elastic")throw std::runtime_error("fixed_interface.model must be scalar or elastic");
+        fixed.elastic=model=="elastic";
+        auto& domains=fixed.domains;
+        domains.reference_projection=true;
+        const auto master_mesh=block["master_mesh"].as<std::string>();
+        if(master_mesh.empty())throw std::runtime_error("fixed_interface.master_mesh must not be empty");
+        domains.solid_mesh=(directory/master_mesh).lexically_normal();
+        if(block["match_tolerance"])domains.match_tolerance=block["match_tolerance"].as<double>();
+        if(!std::isfinite(domains.match_tolerance)||domains.match_tolerance<=0)
+            throw std::runtime_error("fixed_interface.match_tolerance must be finite and positive");
+        const auto value=[&](const YAML::Node& v,const std::string& where) -> Space3::Vector<double> {
+            if(fixed.elastic)return vector3(v,where);
+            const double k=v.as<double>();
+            if(!std::isfinite(k))throw std::runtime_error(where+" must be finite");
+            return {k,0,0};
+        };
+        const auto side=[&](const char* name,int& region,int& trace) {
+            const auto entry=block[name];
+            const auto where=std::string("fixed_interface.")+name;
+            if(fixed.elastic)keys(entry,{"region","trace","young","poisson","body_force"},where);
+            else keys(entry,{"region","trace","diffusivity","source"},where);
+            region=entry["region"].as<int>();
+            trace=entry["trace"].as<int>();
+            if(region<=0||trace<=0)throw std::runtime_error(where+" requires positive physical tags");
+            if(fixed.elastic) {
+                auto& material=fixed.materials[region];
+                material.young=entry["young"].as<double>(); material.poisson=entry["poisson"].as<double>();
+                if(!std::isfinite(material.young)||material.young<=0||!std::isfinite(material.poisson)||
+                   material.poisson<=-1||material.poisson>=0.5)throw std::runtime_error(where+" has invalid linear elastic material");
+                if(entry["body_force"])fixed.volume_load[region]=value(entry["body_force"],where+".body_force");
+            } else {
+                const double k=entry["diffusivity"].as<double>();
+                if(!std::isfinite(k)||k<=0)throw std::runtime_error(where+".diffusivity must be finite and positive");
+                fixed.diffusivity[region]=k;
+                if(entry["source"])fixed.volume_load[region]=value(entry["source"],where+".source");
+            }
+        };
+        side("slave",domains.fluid_region,domains.fluid_interface);
+        side("master",domains.solid_region,domains.solid_interface);
+        if(domains.fluid_region==domains.solid_region||domains.fluid_interface==domains.solid_interface)
+            throw std::runtime_error("fixed_interface requires distinct volume tags and distinct trace tags");
+        const auto boundaries=block["boundaries"];
+        if(!boundaries.IsSequence())throw std::runtime_error("fixed_interface.boundaries must be a sequence");
+        for(const auto& b:boundaries) {
+            keys(b,{"tag","type","value"},"fixed_interface.boundaries");
+            const int tag=b["tag"].as<int>();
+            if(tag<=0||tag==domains.fluid_interface||tag==domains.solid_interface)
+                throw std::runtime_error("fixed_interface boundary data require an exterior tag");
+            if(fixed.dirichlet.count(tag)||fixed.natural.count(tag))throw std::runtime_error("Duplicate fixed_interface boundary tag");
+            const auto type=b["type"].as<std::string>();
+            const auto prescribed=type=="dirichlet";
+            if(!prescribed&&type!=(fixed.elastic?"traction":"outward_flux"))
+                throw std::runtime_error("Unsupported fixed_interface boundary type for "+model);
+            (prescribed?fixed.dirichlet:fixed.natural)[tag]=value(b["value"],"fixed_interface.boundaries.value");
+        }
+        if(fixed.dirichlet.empty())throw std::runtime_error("fixed_interface requires a Dirichlet exterior face");
     }
     if(config.stokes2d_problem||config.scalar3d_problem) {
         if(root["time"]||root["time_control"])throw std::runtime_error("stokes2d and scalar3d currently require static data without time/time_control");

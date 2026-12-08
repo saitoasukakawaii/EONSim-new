@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 
 CASES = Path(__file__).resolve().parents[1]
-RECIPES = ('scalar2d_tables', 'stokes_patch', 'scalar3d_mixed', 'hex_q2', 'hex_q3_partial', 'fsi_nonmatching')
+RECIPES = ('scalar2d_tables', 'stokes_patch', 'scalar3d_mixed', 'hex_q2', 'hex_q3_partial', 'fsi_nonmatching', 'fixed_scalar', 'fixed_elastic')
 
 
 def module(relative, name):
@@ -23,10 +23,23 @@ def generate(recipe, directory):
     if directory.exists() and any(directory.iterdir()):
         raise RuntimeError('Recipe directory must be fresh; existing input and output are retained')
     directory.mkdir(parents=True, exist_ok=True)
-    if recipe == 'fsi_nonmatching':
+    if recipe in ('fsi_nonmatching', 'fixed_scalar', 'fixed_elastic'):
         path = module('fsi/generate_nonmatching.py', 'recipe_fsi_generator').generate(directory, master=2)
         case = json.loads(path.read_text())
         path.unlink()  # Replace only the just-created unversioned generator input.
+        if recipe in ('fixed_scalar', 'fixed_elastic'):
+            sides = [dict(region=10, trace=2), dict(region=20, trace=11)]
+            if recipe == 'fixed_scalar':
+                for side, k in zip(sides, (2, 4)):
+                    side['diffusivity'] = k
+                model, clamp, load, value = 'scalar', 1, 'outward_flux', 3
+            else:
+                for side, young in zip(sides, (100, 200)):
+                    side.update(young=young, poisson=0)
+                model, clamp, load, value = 'elastic', [0, 0, 0], 'traction', [3, 0, 0]
+            case = dict(mesh='fluid.msh', output='solution.vtu', fixed_interface=dict(
+                model=model, master_mesh='solid.msh', slave=sides[0], master=sides[1],
+                boundaries=[dict(tag=1, type='dirichlet', value=clamp), dict(tag=12, type=load, value=value)]))
     elif recipe in ('scalar2d_tables', 'stokes_patch'):
         generator = module('scalar2d/generate.py', 'recipe_2d_generator')
         path = generator.generate(directory, n=2, topology='tri' if recipe == 'stokes_patch' else 'mixed', version='4.1')

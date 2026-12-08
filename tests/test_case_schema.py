@@ -14,7 +14,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE_ROOT = ROOT
 SCHEMA = ROOT / 'docs/schema/eonsim-case-v1.schema.json'
-PHYSICS = {'poisson', 'fluid', 'solid', 'motion', 'fsi', 'scalar2d', 'stokes2d', 'scalar3d'}
+PHYSICS = {'poisson', 'fluid', 'solid', 'motion', 'fsi', 'scalar2d', 'stokes2d', 'scalar3d', 'fixed_interface'}
 
 
 def walk(value, path=()):
@@ -82,7 +82,7 @@ class SchemaStructure(unittest.TestCase):
             ('case', None), ('poisson', 'poisson'), ('fluid', 'fluid'), ('solid', 'solid'),
             ('motion', 'motion'), ('fsi', 'fsi'), ('fsi.domains', 'fsiDomains'),
             ('fsi.inlet', 'fsiInlet'), ('fsi.inlet.flow_rate', 'flowRate'),
-            ('stokes2d', 'stokes2d'), ('scalar3d', 'scalar3d'), ('scalar2d', 'scalar2d'),
+            ('fixed_interface', 'fixedInterface'), ('stokes2d', 'stokes2d'), ('scalar3d', 'scalar3d'), ('scalar2d', 'scalar2d'),
             ('solver', 'solver'), ('time', 'time'), ('time_control', 'timeControl'), ('layout', 'layout')):
             scope = self.schema if schema_name is None else self.schema['$defs'][schema_name]
             self.assertEqual(set(scope['properties']), inventory['"' + source_name + '"'], source_name)

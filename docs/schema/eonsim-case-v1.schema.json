@@ -53,6 +53,9 @@
     },
     "layout": {
       "$ref": "#/$defs/layout"
+    },
+    "fixed_interface": {
+      "$ref": "#/$defs/fixedInterface"
     }
   },
   "additionalProperties": false,
@@ -100,6 +103,11 @@
       "required": [
         "scalar3d"
       ]
+    },
+    {
+      "required": [
+        "fixed_interface"
+      ]
     }
   ],
   "allOf": [
@@ -114,6 +122,11 @@
           {
             "required": [
               "scalar3d"
+            ]
+          },
+          {
+            "required": [
+              "fixed_interface"
             ]
           }
         ]
@@ -174,6 +187,11 @@
                 }
               }
             }
+          },
+          {
+            "required": [
+              "fixed_interface"
+            ]
           }
         ]
       },
@@ -2703,6 +2721,192 @@
           }
         }
       ]
+    },
+    "fixedScalarSide": {
+      "type": "object",
+      "properties": {
+        "region": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "trace": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "diffusivity": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "source": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "region",
+        "trace",
+        "diffusivity"
+      ],
+      "additionalProperties": false
+    },
+    "fixedScalarBoundary": {
+      "type": "object",
+      "properties": {
+        "tag": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "type": {
+          "enum": [
+            "dirichlet",
+            "outward_flux"
+          ]
+        },
+        "value": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "tag",
+        "type",
+        "value"
+      ],
+      "additionalProperties": false
+    },
+    "fixedElasticSide": {
+      "type": "object",
+      "properties": {
+        "region": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "trace": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "young": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "poisson": {
+          "type": "number",
+          "exclusiveMinimum": -1,
+          "exclusiveMaximum": 0.5
+        },
+        "body_force": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 3,
+          "maxItems": 3
+        }
+      },
+      "required": [
+        "region",
+        "trace",
+        "young",
+        "poisson"
+      ],
+      "additionalProperties": false
+    },
+    "fixedElasticBoundary": {
+      "type": "object",
+      "properties": {
+        "tag": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "type": {
+          "enum": [
+            "dirichlet",
+            "traction"
+          ]
+        },
+        "value": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 3,
+          "maxItems": 3
+        }
+      },
+      "required": [
+        "tag",
+        "type",
+        "value"
+      ],
+      "additionalProperties": false
+    },
+    "fixedInterface": {
+      "type": "object",
+      "properties": {
+        "model": {
+          "enum": [
+            "scalar",
+            "elastic"
+          ]
+        },
+        "master_mesh": {
+          "type": "string",
+          "minLength": 1
+        },
+        "slave": {},
+        "master": {},
+        "match_tolerance": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "boundaries": {
+          "type": "array",
+          "minItems": 1
+        }
+      },
+      "required": [
+        "model",
+        "master_mesh",
+        "slave",
+        "master",
+        "boundaries"
+      ],
+      "additionalProperties": false,
+      "if": {
+        "properties": {
+          "model": {
+            "const": "scalar"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "slave": {
+            "$ref": "#/$defs/fixedScalarSide"
+          },
+          "master": {
+            "$ref": "#/$defs/fixedScalarSide"
+          },
+          "boundaries": {
+            "items": {
+              "$ref": "#/$defs/fixedScalarBoundary"
+            }
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "slave": {
+            "$ref": "#/$defs/fixedElasticSide"
+          },
+          "master": {
+            "$ref": "#/$defs/fixedElasticSide"
+          },
+          "boundaries": {
+            "items": {
+              "$ref": "#/$defs/fixedElasticBoundary"
+            }
+          }
+        }
+      }
     }
   }
 }

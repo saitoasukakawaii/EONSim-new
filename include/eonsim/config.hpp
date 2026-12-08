@@ -129,6 +129,14 @@ struct FsiDomains {
     bool mesh_interface_overrides_constraints=false; ///< Preserve interface motion where a mesh Dirichlet face meets it.
     bool reference_projection=false; ///< Fixed reference Tri3 interpolation for geometrically compatible nonmatching traces.
 };
+/// Two compatible Tet4 traces. The top-level mesh is the slave; master_mesh supplies the donor mesh.
+struct FixedInterfaceConfig {
+    FsiDomains domains;
+    bool elastic=false;
+    std::map<int,double> diffusivity;
+    std::map<int,SolidMaterial> materials;
+    std::map<int,Space3::Vector<double>> volume_load,dirichlet,natural;
+};
 using FsiPressureTime=PressureTime;
 struct FsiFlowRate {
     bool circular=false; ///< Circular parabolic profile; default preserves rectangle.
@@ -261,6 +269,7 @@ struct Config {
     TimeControl time_control;
     std::filesystem::path checkpoint, restart;
     int stop_after=0;
+    std::optional<FixedInterfaceConfig> fixed_interface;
     bool fsi_problem=false;
     FsiConfig fsi;
     bool motion_problem=false;
