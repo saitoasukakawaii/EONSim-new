@@ -2,6 +2,7 @@
 #include "coarse_space.hpp"
 #include "eonsim/distributed_mg_layout.hpp"
 #include <petscblaslapack.h>
+#include <petscsf.h>
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -211,9 +212,10 @@ Transfer local_tentative_transfer(MPI_Comm comm,Mat matrix,const LevelData& fine
     PetscInt pressure_count=0,coarse_pressure_count=0;
     for(std::size_t i=0;i<fine.semantics.size();++i) if(fine.active[i]&&is_pressure(fine.semantics[i])) ++pressure_count;
     for(const auto tag:result.fixed_columns) if(tag&2) ++coarse_pressure_count;
-    const PetscInt local_counts[]={local,spectral,cross_rank,closure,saturated_pressure,pressure_count,coarse_pressure_count};
-    PetscInt totals[7]{};
-    EONSIM_PETSC(MPI_Allreduce(local_counts,totals,7,MPIU_INT,MPI_SUM,comm));
+    const PetscInt local_counts[]={local,spectral,cross_rank,closure,saturated_pressure,pressure_count,
+        coarse_pressure_count,supremizers,static_cast<PetscInt>(result.pressure_pairs.size())};
+    PetscInt totals[9]{};
+    EONSIM_PETSC(MPI_Allreduce(local_counts,totals,o.pressure_supremizers?9:7,MPIU_INT,MPI_SUM,comm));
     result.stats.coarse_rows=totals[0];
     result.stats.spectral_modes=totals[1];
     result.stats.distributed_aggregates=totals[2];
@@ -221,11 +223,8 @@ Transfer local_tentative_transfer(MPI_Comm comm,Mat matrix,const LevelData& fine
     result.stats.saturated_pressure_aggregates=totals[4];
     result.stats.pressure_rows=totals[5];
     result.stats.coarse_pressure_rows=totals[6];
-    if(o.pressure_supremizers) {
-        MPI_Allreduce(&supremizers,&result.stats.pressure_supremizer_modes,1,MPIU_INT,MPI_SUM,comm);
-        const auto paired_aggregates=static_cast<PetscInt>(result.pressure_pairs.size());
-        MPI_Allreduce(&paired_aggregates,&result.stats.pressure_paired_aggregates,1,MPIU_INT,MPI_SUM,comm);
-    }
+    result.stats.pressure_supremizer_modes=totals[7];
+    result.stats.pressure_paired_aggregates=totals[8];
     if(rank==0) coarse_begin=0;
     for(auto& pair:result.pressure_pairs) {
         for(auto& column:pair.pressure_columns) column+=coarse_begin;
@@ -282,35 +281,29 @@ Transfer local_tentative_transfer(MPI_Comm comm,Mat matrix,const LevelData& fine
 std::vector<Candidate> gather_candidates(Mat transfer,const LevelData& coarse,
     const std::vector<PetscInt>& columns,const std::vector<unsigned char>& fixed_columns,
     std::vector<unsigned char>* fixed_halo) {
-    PetscOwner<Vec,VecDestroy> global,local;
-    EONSIM_PETSC(MatCreateVecs(transfer,global.put(),nullptr));
-    EONSIM_PETSC(VecCreateSeq(PETSC_COMM_SELF,static_cast<PetscInt>(columns.size()),local.put()));
-    PetscOwner<IS,ISDestroy> source;
-    EONSIM_PETSC(ISCreateGeneral(PETSC_COMM_SELF,static_cast<PetscInt>(columns.size()),columns.data(),PETSC_COPY_VALUES,source.put()));
-    PetscOwner<VecScatter,VecScatterDestroy> scatter;
-    EONSIM_PETSC(VecScatterCreate(global.get(),source.get(),local.get(),nullptr,scatter.put()));
+    PetscLayout column_layout=nullptr;
+    EONSIM_PETSC(MatGetLayouts(transfer,nullptr,&column_layout));
+    PetscOwner<PetscSF,PetscSFDestroy> halo;
+    EONSIM_PETSC(PetscSFCreate(PetscObjectComm(reinterpret_cast<PetscObject>(transfer)),halo.put()));
+    EONSIM_PETSC(PetscSFSetGraphLayout(halo.get(),column_layout,static_cast<PetscInt>(columns.size()),
+                                      nullptr,PETSC_COPY_VALUES,columns.data()));
+
+    // Each leaf requests a complete coarse column. Keep PETSc indices in
+    // column units and send the contiguous modes directly in their owned order.
+    static_assert(sizeof(Candidate)==candidate_count*sizeof(double),"Unexpected candidate row padding");
+    struct RowType {
+        MPI_Datatype type=MPI_DATATYPE_NULL;
+        ~RowType() { if(type!=MPI_DATATYPE_NULL) MPI_Type_free(&type); }
+    } row;
+    EONSIM_PETSC(MPI_Type_contiguous(static_cast<int>(candidate_count),MPI_DOUBLE,&row.type));
+    EONSIM_PETSC(MPI_Type_commit(&row.type));
     std::vector<Candidate> values(columns.size());
-    for(std::size_t component=0;component<candidate_count;++component) {
-        PetscScalar* owned=nullptr;
-        EONSIM_PETSC(VecGetArray(global.get(),&owned));
-        for(std::size_t i=0;i<coarse.candidates.size();++i) owned[i]=coarse.candidates[i][component];
-        EONSIM_PETSC(VecRestoreArray(global.get(),&owned));
-        EONSIM_PETSC(VecScatterBegin(scatter.get(),global.get(),local.get(),INSERT_VALUES,SCATTER_FORWARD));
-        EONSIM_PETSC(VecScatterEnd(scatter.get(),global.get(),local.get(),INSERT_VALUES,SCATTER_FORWARD));
-        const PetscScalar* gathered=nullptr; EONSIM_PETSC(VecGetArrayRead(local.get(),&gathered));
-        for(std::size_t i=0;i<columns.size();++i) values[i][component]=gathered[i];
-        EONSIM_PETSC(VecRestoreArrayRead(local.get(),&gathered));
-    }
+    EONSIM_PETSC(PetscSFBcastBegin(halo.get(),row.type,coarse.candidates.data(),values.data(),MPI_REPLACE));
+    EONSIM_PETSC(PetscSFBcastEnd(halo.get(),row.type,coarse.candidates.data(),values.data(),MPI_REPLACE));
     if(fixed_halo) {
-        PetscScalar* owned=nullptr;EONSIM_PETSC(VecGetArray(global.get(),&owned));
-        for(std::size_t i=0;i<fixed_columns.size();++i) owned[i]=fixed_columns[i];
-        EONSIM_PETSC(VecRestoreArray(global.get(),&owned));
-        EONSIM_PETSC(VecScatterBegin(scatter.get(),global.get(),local.get(),INSERT_VALUES,SCATTER_FORWARD));
-        EONSIM_PETSC(VecScatterEnd(scatter.get(),global.get(),local.get(),INSERT_VALUES,SCATTER_FORWARD));
-        const PetscScalar* gathered=nullptr;EONSIM_PETSC(VecGetArrayRead(local.get(),&gathered));
         fixed_halo->resize(columns.size());
-        for(std::size_t i=0;i<columns.size();++i) (*fixed_halo)[i]=static_cast<unsigned char>(gathered[i]);
-        EONSIM_PETSC(VecRestoreArrayRead(local.get(),&gathered));
+        EONSIM_PETSC(PetscSFBcastBegin(halo.get(),MPI_UNSIGNED_CHAR,fixed_columns.data(),fixed_halo->data(),MPI_REPLACE));
+        EONSIM_PETSC(PetscSFBcastEnd(halo.get(),MPI_UNSIGNED_CHAR,fixed_columns.data(),fixed_halo->data(),MPI_REPLACE));
     }
     return values;
 }

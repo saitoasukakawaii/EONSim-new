@@ -37,6 +37,8 @@ struct MonolithicFsiMgStats {
     double coarse_krylov_max_residual_ratio=0.;
     /// Orthonormal rigid-body near modes attached to optional ragged structural A_ss; not an exact nullspace.
     PetscInt solid_near_null_modes=0;
+    /// Lifetime basis constructions, including generations where constraints remove all modes.
+    PetscInt solid_near_null_builds=0;
     bool single_precision=false,native_fp32=false,field_scaling=false,fsi_candidates=false,w_cycle=false,k_cycle=false;
     bool pressure_supremizers=false,saddle_point=false,divergence_preserving=false,divergence_commuting=false,matrix_free_fine=false;
     bool distributed_aggregation=false,adaptive_hierarchy=false,reuse_hierarchy=false;

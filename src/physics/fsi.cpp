@@ -1,6 +1,7 @@
 #include "eonsim/fsi.hpp"
 #include "fsi/assembly.hpp"
 #include "fsi/state.hpp"
+#include "fsi/snapshot.hpp"
 #include "fsi_output_stage.hpp"
 #include "eonsim/boundary_geometry.hpp"
 #include "eonsim/fsi_diagnostics.hpp"
@@ -33,13 +34,7 @@
 #endif
 namespace eonsim {
 using namespace fsi_detail;
-namespace {
 using fsi_output_detail::output_stage;
-void publish_series(const std::filesystem::path& path,const std::vector<std::pair<double,std::string>>& entries) {
-    write_output_time_series(path,entries);
-}
-
-}
 double fsi_pressure(const FsiConfig& config,double time) {
     return config.pressure_time?config.pressure_time->value_at(config.pressure,time):config.pressure;
 }
@@ -215,6 +210,10 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
     std::vector<bool> fluid_cell,solid_cell;
     std::vector<FsiElementData> data;
     std::vector<Tet4Geometry> solid_geometry;
+    fluid_cell.reserve(mesh.cells.size());
+    solid_cell.reserve(mesh.cells.size());
+    data.reserve(mesh.cells.size());
+    solid_geometry.reserve(mesh.cells.size());
     const std::vector<int> pressure_tags=dual?f.domains.pressure_tags:std::vector<int>{1};
     std::vector<TaggedPressureFace> pressure_faces;
     const auto& supports=domains.wall_supports;
@@ -224,6 +223,7 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
     bool support_on_fluid=false;
     if(!supports.empty()) support_offsets.reserve(mesh.cells.size()+1);
     for(const auto& cell:mesh.cells) {
+        const auto element=data.size();
         if(!supports.empty()) support_offsets.push_back(support_faces.size());
         fluid_cell.push_back(!dual||cell.physical_tag==f.domains.fluid_region);
         solid_cell.push_back(Elastic&&(!dual||cell.physical_tag==f.domains.solid_region));
@@ -232,7 +232,7 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
             reference[a]=mesh.nodes[cell.nodes[a]].position;
             solid_xyz[a]=reference[a]; if(!dual) solid_xyz[a][0]=1+f.thickness*(1-solid_xyz[a][0]);
         }
-        FsiElementData e(reference);
+        auto& e=data.emplace_back(reference);
         // 两网格拥有同一逻辑拓扑；固体位于 [1,1+thickness]，界面逻辑 x=1 共形。
         // x 反射改变定向，交换两个顶点求几何后恢复原局部梯度顺序。
         if(solid_cell.back()) {
@@ -246,7 +246,7 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
             const auto boundary_face=boundary.find(key);
             if(mass_history&&fluid_cell.back()&&(boundary_face!=boundary.end()||interface_keys.count(key))) {
                 const int tag=boundary_face==boundary.end()?0:boundary_face->second;
-                auto& role=mass_faces[data.size()][skip];
+                auto& role=mass_faces[element][skip];
                 if(f.inlet&&tag==f.inlet->tag) role=inward_inlet;
                 else if(std::find(f.domains.pressure_tags.begin(),f.domains.pressure_tags.end(),tag)!=f.domains.pressure_tags.end()) role=outward_outlet;
                 else role=outward_wall;
@@ -260,7 +260,7 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
                         local_support_tags.insert(support->first);
                         Tri3Topology::Nodal<Point> points;
                         for(int a=0;a<Tri3Topology::nodes;++a) points[a]=reference[face[a]];
-                        support_faces.push_back({data.size(),{face,triangle_geometry(points,reference[skip]),
+                        support_faces.push_back({element,{face,triangle_geometry(points,reference[skip]),
                                                             support->second.stiffness,support->second.damping}});
                     }
                 }
@@ -270,11 +270,10 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
             if(tag==pressure_tags.end()) continue;
             if(!outlet_by_tag.count(*tag)) e.inlet_faces.push_back(face);
             if(f.pressure_face_history)
-                pressure_faces.push_back({data.size(),static_cast<std::size_t>(tag-pressure_tags.begin()),skip});
+                pressure_faces.push_back({element,static_cast<std::size_t>(tag-pressure_tags.begin()),skip});
         }
         e.inlet_pressure=f.pressure;
         if(!e.inlet_faces.empty()) e.backflow_stabilization=f.backflow_stabilization;
-        data.push_back(e);
     }
     if(!supports.empty()) {
         support_offsets.push_back(support_faces.size());
@@ -304,7 +303,7 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
     const double initial_inlet_scale=inlet_scale(0);
     for(std::size_t n=0;n<mesh.nodes.size();++n) if(inlet_nodes[n])
         for(int c=0;c<3;++c) physical[nc*n+c]=initial_inlet_scale*inlet_values[n][c];
-    FsiResult result; result.current_mesh=mesh;
+    FsiResult result;
     // Diagnostics use local owned cells and current geometry. Surface flux and
     // volume divergence are independently integrated; no global fields gathered.
     const auto local_mass_observation=[&](const std::vector<double>& state) {
@@ -343,35 +342,10 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
                 throw std::runtime_error("Checkpoint violates reference projection kinematics");
         }
     });
+    int snapshot_step=-1;
     const auto snapshot=[&] {
-        result.current_mesh=mesh;
-        result.fields={{"velocity",Space3::dimension,{}},{"pressure",1,{}},{"mesh_displacement",Space3::dimension,{}}};
-        if(Elastic) { result.solid_mesh=mesh; result.solid_fields={{"velocity",Space3::dimension,{}},{"displacement",Space3::dimension,solid_d}}; }
-        if(alpha) {
-            result.fields.push_back({"mesh_velocity",Space3::dimension,mesh_velocity});
-            result.fields.push_back({"fluid_algorithmic_acceleration",Space3::dimension,fluid_rate});
-            result.fields.push_back({"mesh_algorithmic_acceleration",Space3::dimension,mesh_acceleration});
-            if(Elastic) result.solid_fields.push_back({"algorithmic_acceleration",Space3::dimension,solid_acceleration});
-        }
-        for(std::size_t n=0;n<mesh.nodes.size();++n) {
-            for(int c=0;c<Space3::dimension;++c) {
-                result.fields[0].values.push_back(physical[nc*n+c]); result.fields[2].values.push_back(physical[Layout::dof(n,Layout::mesh_offset+c)]);
-                result.current_mesh.nodes[n].position[c]+=physical[Layout::dof(n,Layout::mesh_offset+c)];
-                if(Elastic) {
-                    result.solid_fields[0].values.push_back(physical[Layout::dof(n,Layout::structure_offset+c)]);
-                    result.solid_mesh.nodes[n].position[c]=(!dual&&c==0?1+f.thickness*(1-mesh.nodes[n].position[0]):mesh.nodes[n].position[c])+solid_d[Tet4Vector::components*n+c];
-                }
-            }
-            result.fields[1].values.push_back(physical[Layout::dof(n,Layout::pressure)]);
-        }
-        if(Elastic&&!dual) for(auto& cell:result.solid_mesh.cells) std::swap(cell.nodes[1],cell.nodes[2]);
-        if(dual) {
-            auto filter=[&](MeshPartition& output,int region) {
-                output.cells.erase(std::remove_if(output.cells.begin(),output.cells.end(),[&](const auto& c){return c.physical_tag!=region;}),output.cells.end());
-                output.boundary.erase(std::remove_if(output.boundary.begin(),output.boundary.end(),[&](const auto& face){ for(auto n:face.nodes) if(!node_in_region(mesh,n,region)) return true; return false; }),output.boundary.end());
-            };
-            filter(result.current_mesh,f.domains.fluid_region); filter(result.solid_mesh,f.domains.solid_region);
-        }
+        extract_snapshot<Elastic>(mesh,f,alpha,accepted_state,result);
+        snapshot_step=clock.step;
     };
     const std::string history_stem=config.output.stem().string()+(config.restart.empty()?"":"_restart"+std::to_string(clock.step));
     const auto history_path=[&](const std::string& suffix) {return config.output.parent_path()/(history_stem+suffix);};
@@ -474,6 +448,7 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
         } else for(std::size_t i=0;i<layout.diagonal.size();++i)plan.owned_graph_entries+=layout.diagonal[i]+layout.off_diagonal[i];
         (void)fsi_pressure(f,clock.time);
         emit_problem_plan(comm,mesh,plan);
+        result.current_mesh=mesh;
         return result;
     }
     std::unique_ptr<FsiPressureOperators> pressure_operators;
@@ -516,6 +491,13 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
     const double loop_start=time_rank_zero?MPI_Wtime():0.;
     double last_accept=loop_start;
     std::vector<FsiStepMeshElasticity> step_mesh;
+    // Attempt-local values keep their storage across retries. The assembler's
+    // full-state buffer also holds the converged stage through diagnostics.
+    std::vector<double> effective_physical,effective_d;
+    std::vector<double> alpha_endpoint(alpha?physical.size():0),alpha_reduced(alpha?accepted.size():0);
+    std::vector<double> next_solid(Elastic?solid_d.size():0);
+    std::vector<double> next_fluid_rate(fluid_rate.size()),next_mesh_velocity(mesh_velocity.size()),
+        next_mesh_acceleration(mesh_acceleration.size()),next_solid_acceleration(solid_acceleration.size());
     int prepared_mesh_step=0;
     while(clock.active(config.stop_after)) {
         if(bdf2&&physical_history.previous_dt>0) clock.next_dt=std::min(clock.next_dt,2*physical_history.previous_dt);
@@ -536,24 +518,32 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
         const double mesh_dt=alpha_step?solid_map.displacement_dt():derivative.effective_dt;
         const double interior_mesh_dt=alpha_step?interior_mesh_map.displacement_dt():derivative.effective_dt;
         const auto outlet_stages=rcr_stages(outlets,outlet_state,alpha_step,fluid_map,derivative,integration_dt,evaluation_time);
-        auto effective_physical=bdf2?physical_history.reference(physical,derivative):std::vector<double>{};
-        auto effective_d=bdf2?displacement_history.reference(solid_d,derivative):std::vector<double>{};
+        const bool bdf_history=derivative.order==2;
+        if(bdf_history) {
+            physical_history.reference_into(physical,derivative,effective_physical);
+            if constexpr(Elastic) displacement_history.reference_into(solid_d,derivative,effective_d);
+        }
         if(alpha_step) {
-            effective_physical=physical; effective_d=solid_d;
-            for(std::size_t n=0;n<mesh.nodes.size();++n) for(int c=0;c<Space3::dimension;++c) {
-                const auto vector=Tet4Vector::dof(n,c),flow=Layout::dof(n,c),grid=Layout::dof(n,Layout::mesh_offset+c);
-                effective_physical[flow]=fluid_map.reference(physical[flow],fluid_rate[vector]);
+            effective_physical.resize(physical.size());
+            if constexpr(Elastic) effective_d.resize(solid_d.size());
+            for(std::size_t n=0;n<mesh.nodes.size();++n) {
+                const auto pressure_slot=Layout::dof(n,Layout::pressure);
+                effective_physical[pressure_slot]=physical[pressure_slot];
                 const auto& grid_map=interface[n]?solid_map:interior_mesh_map;
-                effective_physical[grid]=grid_map.displacement_reference(physical[grid],mesh_velocity[vector],mesh_acceleration[vector]);
-                if(Elastic) {
-                    const auto structure=Layout::dof(n,Layout::structure_offset+c);
-                    effective_physical[structure]=solid_map.reference(physical[structure],solid_acceleration[vector]);
-                    effective_d[vector]=solid_map.displacement_reference(solid_d[vector],physical[structure],solid_acceleration[vector]);
+                for(int c=0;c<Space3::dimension;++c) {
+                    const auto vector=Tet4Vector::dof(n,c),flow=Layout::dof(n,c),grid=Layout::dof(n,Layout::mesh_offset+c);
+                    effective_physical[flow]=fluid_map.reference(physical[flow],fluid_rate[vector]);
+                    effective_physical[grid]=grid_map.displacement_reference(physical[grid],mesh_velocity[vector],mesh_acceleration[vector]);
+                    if constexpr(Elastic) {
+                        const auto structure=Layout::dof(n,Layout::structure_offset+c);
+                        effective_physical[structure]=solid_map.reference(physical[structure],solid_acceleration[vector]);
+                        effective_d[vector]=solid_map.displacement_reference(solid_d[vector],physical[structure],solid_acceleration[vector]);
+                    }
                 }
             }
         }
-        const auto& reference_physical=bdf2||alpha_step?effective_physical:physical;
-        const auto& reference_d=bdf2||alpha_step?effective_d:solid_d;
+        const auto& reference_physical=bdf_history||alpha_step?effective_physical:physical;
+        const auto& reference_d=Elastic&&(bdf_history||alpha_step)?effective_d:solid_d;
         RigidState reference_body=body;
         if(bdf2) {
             const auto state=body_history.reference({body.position,body.velocity},derivative);
@@ -618,15 +608,15 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
             assembly.prepare_action(x);
         };
         if(matrix_free) {
-            phases.jacobian_action=[&](const std::vector<double>& x,const std::vector<double>& direction,Vec result) {
-                assembly.action_phase(x,direction,result,nullptr,false);
+            phases.jacobian_action=[&](const std::vector<double>&,const std::vector<double>& direction,Vec result) {
+                assembly.action_phase(direction,result,nullptr,false);
             };
             if(action_overlap) {
-                phases.jacobian_action_owned=[&](const std::vector<double>& x,const std::vector<double>& direction,Vec result) {
-                    assembly.action_phase(x,direction,result,&owned_cells,true);
+                phases.jacobian_action_owned=[&](const std::vector<double>&,const std::vector<double>& direction,Vec result) {
+                    assembly.action_phase(direction,result,&owned_cells,true);
                 };
-                phases.jacobian_action_halo=[&](const std::vector<double>& x,const std::vector<double>& direction,Vec result) {
-                    assembly.action_phase(x,direction,result,&halo_cells,false);
+                phases.jacobian_action_halo=[&](const std::vector<double>&,const std::vector<double>& direction,Vec result) {
+                    assembly.action_phase(direction,result,&halo_cells,false);
                 };
             }
         }
@@ -645,7 +635,7 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
                 assembly.assemble_phase(x,r,j,&halo_cells,false);
             };
         }
-        const auto solved=system.solve(config.solver,accepted,{}, {},assemble,phases);
+        auto solved=system.solve(config.solver,accepted,{}, {},assemble,phases);
         if(verify_projection_action) {
             for(const std::string field:{"all","velocity","pressure","mesh","structure","interface"}) {
                 const auto errors=assembly.verify_projected_action(comm,solved.values,field);
@@ -663,7 +653,8 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
             EONSIM_PETSC(PetscPrintf(comm,"fsi_action_report partial_assembly=%d simd=%d overlap=%d prepared_cells=%llu cached_actions=%llu simd_batches=%llu owned_cells=%llu halo_cells=%llu cache_bytes=%llu\n",
                 int(partial_assembly),int(action_simd),int(action_overlap),global_counts[0],global_counts[1],global_counts[2],global_counts[3],global_counts[4],global_counts[5]));
         }
-        const auto next=assembly.expand(solved.values);
+        assembly.expand_into(solved.values,workspace.assembly_state);
+        const auto& next=workspace.assembly_state;
         double local[4]{},global[4]{};
         measured(workspace.events.force_replay,[&] {
             std::vector<double> r,j;
@@ -707,8 +698,10 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
             });
         MPI_Allreduce(local,global,4,MPI_DOUBLE,MPI_SUM,comm);
         result.fluid_force=global[0];
-        auto next_physical=next,next_reduced=solved.values,next_solid=solid_d;
-        auto next_fluid_rate=fluid_rate,next_mesh_velocity=mesh_velocity,next_mesh_acceleration=mesh_acceleration,next_solid_acceleration=solid_acceleration;
+        // BE and BDF2 solve directly for the endpoint. A distinct endpoint is
+        // needed only on a generalized-alpha stage, including for pressure output.
+        auto& next_physical=alpha_step?alpha_endpoint:workspace.assembly_state;
+        auto& next_reduced=alpha_step?alpha_reduced:solved.values;
         double next_body_acceleration=body_acceleration;
         RigidState next_body=body;
         if(alpha_step) {
@@ -795,13 +788,21 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
         if(!(surface[0]>0)) throw std::runtime_error("Empty FSI observation interface");
         for(int i=2;i<8;++i) surface[i]/=surface[0];
         if(Elastic) {
-            double average[3]{},sum[3]{};
-            for(std::size_t n=0;n<mesh.owned_nodes;++n) if(interface[n]) {
-                average[0]+=next_solid[Tet4Vector::components*n]; average[1]+=next_physical[Layout::dof(n,Layout::structure_offset)]; average[2]+=1;
+            result.balance=global[1];
+            if(mesh.reference_projection) {
+                result.position=surface[2];
+                result.velocity=surface[5];
+            } else {
+                double average[3]{},sum[3]{};
+                for(std::size_t n=0;n<mesh.owned_nodes;++n) if(interface[n]) {
+                    average[0]+=next_solid[Tet4Vector::components*n];
+                    average[1]+=next_physical[Layout::dof(n,Layout::structure_offset)];
+                    average[2]+=1;
+                }
+                MPI_Allreduce(average,sum,3,MPI_DOUBLE,MPI_SUM,comm);
+                result.position=sum[0]/sum[2];
+                result.velocity=sum[1]/sum[2];
             }
-            MPI_Allreduce(average,sum,3,MPI_DOUBLE,MPI_SUM,comm);
-            result.position=sum[0]/sum[2]; result.velocity=sum[1]/sum[2]; result.balance=global[1];
-            if(mesh.reference_projection){result.position=surface[2];result.velocity=surface[5];}
         } else {
             result.position=next_body.position; result.velocity=next_body.velocity;
         }
@@ -850,11 +851,18 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
         }
         const double body_power=Elastic?global[3]:(result.balance+result.fluid_force)*solved.values[reduced.body_local];
         if(bdf2) { physical_history.commit(physical,dt); displacement_history.commit(solid_d,dt); body_history.commit({body.position,body.velocity},dt); }
-        accepted=std::move(next_reduced); physical=std::move(next_physical); solid_d=std::move(next_solid); body=next_body;
+        accepted.swap(next_reduced);
+        physical.swap(next_physical);
+        if constexpr(Elastic) solid_d.swap(next_solid);
+        body=next_body;
         outlet_state=std::move(next_outlet_state);
         if(alpha) {
-            fluid_rate=std::move(next_fluid_rate); mesh_velocity=std::move(next_mesh_velocity); mesh_acceleration=std::move(next_mesh_acceleration);
-            solid_acceleration=std::move(next_solid_acceleration); body_acceleration=next_body_acceleration; alpha_ready=true;
+            fluid_rate.swap(next_fluid_rate);
+            mesh_velocity.swap(next_mesh_velocity);
+            mesh_acceleration.swap(next_mesh_acceleration);
+            solid_acceleration.swap(next_solid_acceleration);
+            body_acceleration=next_body_acceleration;
+            alpha_ready=true;
         }
         clock.accept();
         if(mass_history) accepted_mass_volume=endpoint_mass[0];
@@ -871,11 +879,11 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
                 output_stage(comm,"series publication",[&] {
                     if(mesh.rank!=0) return;
                     fluid_series.emplace_back(time,output_dataset_path(path,mesh.ranks).filename().string());
-                    publish_series(history_path(".pvd"),fluid_series);
+                    write_output_time_series(history_path(".pvd"),fluid_series);
                     if(Elastic) {
                         const auto solid_path=path.parent_path()/(path.stem().string()+"_solid.vtu");
                         solid_series.emplace_back(time,output_dataset_path(solid_path,mesh.ranks).filename().string());
-                        publish_series(history_path("_solid.pvd"),solid_series);
+                        write_output_time_series(history_path("_solid.pvd"),solid_series);
                     }
                 });
             }
@@ -913,7 +921,7 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
                 const auto& port=port_values[found->second];
                 loads[i]={port.stage_pressure,port.endpoint_pressure};
             }
-            write_pressure_faces<Layout>(comm,mesh,pressure_tags,pressure_faces,next,physical,alpha_step,f.viscosity,
+            write_pressure_faces<Layout>(comm,mesh,pressure_tags,pressure_faces,alpha_step?next:physical,physical,alpha_step,f.viscosity,
                 step,time,dt,evaluation_time,loads,pressure_history);
         }
         const std::string stage=alpha?"stage_":"";
@@ -939,7 +947,7 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
         if(history.is_open()) history.close();
         if(pressure_history.is_open()) pressure_history.close();
     });
-    output_stage(comm,"final snapshot",snapshot);
+    if(snapshot_step!=clock.step) output_stage(comm,"final snapshot",snapshot);
     return result;
 }
 FsiResult solve_fsi(MPI_Comm comm,const MeshPartition& mesh,const Config& config)

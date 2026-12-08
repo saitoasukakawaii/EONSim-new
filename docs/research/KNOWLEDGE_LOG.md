@@ -1,5 +1,10 @@
 # EONSim Knowledge Log
 
+## FSI OPT-01～08 · 2026-12-08
+
+层级的参考坐标与右缩放、冻结的移动面导数、固定分区的拓扑有不同的有效期。通过 PETSc 建基计数、RCR 轨迹与跨版本输出逐值对照验证这些边界。[未发布草稿](../../website/drafts/fsi-cache-scope-and-numerical-replay.md) · [实验记录](../development/FSI_OPT_01_08.md)
+
+
 ## FSI-VAL-01 · 官方 ALE pipe_3D 固定步长验证
 
 从静止启动的一步即可检验 generalized-alpha 的壁运动学。固定参考的 22,377 个壁节点给出 $d_1=(49/96)h v_1$，内部 ALE 节点对应 $8/15$。按这两个时间映射构造混合单元的速度导数后，首步壁位移的相对 L2 误差从 153.65% 降至 0.154%。历史近零应变结构拒步和本轮时间映射偏差分别由原方程、端点场和独立积分追溯。[双源码审计](../development/FSI_VALIDATION_01_CODE_AUDIT.md) · [独立结果](../development/FSI_VALIDATION_01_RESULTS.md) · [未发布草稿](../../website/drafts/pipe3d-startup-wall-kinematics.md)

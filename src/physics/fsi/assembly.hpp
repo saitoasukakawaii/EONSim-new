@@ -5,7 +5,6 @@
 #include "rcr_coupling.hpp"
 #include "eonsim/fsi_element.hpp"
 #include "eonsim/motion.hpp"
-#include <map>
 
 namespace eonsim::fsi_detail {
 enum class FsiBatchFailure { none,worker,insert,worker_fatal,insert_fatal };
@@ -21,7 +20,9 @@ struct FsiExecutionOptions {
 struct FsiAssemblyWorkspace {
     static constexpr std::size_t batch_size=64;
     std::vector<double> assembly_state,element_residual,element_tangent,action_state,action_direction;
-    std::map<PetscInt,PetscInt> action_local_columns;
+    // Fixed reduced rows and local direction slots; refresh numerical entries at every Newton freeze.
+    struct PortActionEntry { PetscInt row,local_column; double value; };
+    std::vector<PortActionEntry> port_action;
     std::vector<FsiElementLinearization> fluid_action_cache;
     std::vector<SolidElementLinearization> solid_action_cache;
     std::vector<std::size_t> fluid_cache_slot,solid_cache_slot;
@@ -78,7 +79,7 @@ template<bool Elastic> struct FsiStepAssembly {
     void assemble_phase(const std::vector<double>& x,Vec r,Mat j,
         const std::vector<std::size_t>* cells,bool owned_phase);
     void prepare_action(const std::vector<double>& x);
-    void action_phase(const std::vector<double>& x,const std::vector<double>& direction,
+    void action_phase(const std::vector<double>& direction,
         Vec output,const std::vector<std::size_t>* cells,bool owned_phase);
     /// Verification-only collective on a solved projected state: exact global
     /// action versus assembled element tangents and an independent central residual difference.

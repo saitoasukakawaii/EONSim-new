@@ -1,5 +1,10 @@
 # EONSim Codex Task Queue
 
+## FSI OPT-01～08 · 2026-12-08
+
+OPT-01～08 本批实现及本地验收已完成，[PR #111](https://github.com/saitoasukakawaii/EONSim-new/pull/111) 跟踪最终 CI 和锁定 head 的合并。官方原尺寸 32-rank 迭代轨迹和多节点 scaling 独立保留。[本批交付与适用范围](FSI_OPT_01_08.md)
+
+
 ## FSI-VAL-01 · 官方 ALE pipe_3D 固定步长验证
 
 阶段验收按 1、4、20、80 个固定步推进。数值验收、Windows 与 Linux 回归和仓库合并各自保留实际状态。FSI 后续的空间、时间与投影误差预算独立排期。[阶段验收记录](FSI_VALIDATION_01_RESULTS.md)

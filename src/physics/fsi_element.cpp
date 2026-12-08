@@ -42,26 +42,24 @@ struct PressureColumnData {
 // Integral mean of the quadratic relative transport speed on an affine P1 cell.
 // The four barycentric gradient dyads give the same metric under any vertex order.
 // Both coefficients remain functions of the current fluid and ALE Newton unknowns.
-template<class S>
-auto metric_fluid_residual(const FsiElementData& data,const SimplexGeometry<Tet4Topology,S>& geometry,
-                           const Tet4Flow::State<S>& fluid,const Tet4Topology::Nodal<Space3::Vector<S>>& mesh_velocity,
-                           double* evaluated_tau) {
+template<class S> struct RegularMetric {
+    S inverse_tau,trace;
+};
+
+template<class S,class RelativeVelocity>
+RegularMetric<S> regular_metric(const FsiElementData& data,const SimplexGeometry<Tet4Topology,S>& geometry,
+    const RelativeVelocity& relative,const S* sum,double* cached_metric=nullptr) {
     static const double scale=std::cbrt(.25);
-    Tet4Topology::Nodal<Space3::Vector<S>> relative{};
-    Space3::Vector<S> sum{};
-    if(data.fluid.convection) for(int a=0;a<Tet4Topology::nodes;++a) for(int i=0;i<Space3::dimension;++i) {
-        relative[a][i]=fluid[Tet4Flow::dof(a,i)]-mesh_velocity[a][i];
-        sum[i]+=relative[a][i];
-    }
     S trace{},square{},advection{};
     for(int i=0;i<Space3::dimension;++i) for(int j=i;j<Space3::dimension;++j) {
         S metric{};
         S transport=sum[i]*sum[j];
         for(int a=0;a<Tet4Topology::nodes;++a) {
             add_product(metric,geometry.gradients[a][i],geometry.gradients[a][j]);
-            add_product(transport,relative[a][i],relative[a][j]);
+            add_product(transport,relative(a,i),relative(a,j));
         }
         metric=scale*metric;
+        if(cached_metric) cached_metric[3*i+j]=cached_metric[3*j+i]=primal(metric);
         const double multiplicity=i==j?1.:2.;
         if(i==j) trace+=metric;
         square+=multiplicity*metric*metric;
@@ -70,8 +68,21 @@ auto metric_fluid_residual(const FsiElementData& data,const SimplexGeometry<Tet4
     const double frequency=2/data.regular_metric_dt;
     const double nu=data.fluid.viscosity/data.fluid.density;
     using std::sqrt;
-    const S inverse_tau=data.fluid.density*sqrt(frequency*frequency+advection+36*nu*nu*square);
-    const S tau=1/inverse_tau,grad_div=inverse_tau/trace;
+    return {data.fluid.density*sqrt(frequency*frequency+advection+36*nu*nu*square),trace};
+}
+
+template<class S>
+auto metric_fluid_residual(const FsiElementData& data,const SimplexGeometry<Tet4Topology,S>& geometry,
+                           const Tet4Flow::State<S>& fluid,const Tet4Topology::Nodal<Space3::Vector<S>>& mesh_velocity,
+                           double* evaluated_tau) {
+    Tet4Topology::Nodal<Space3::Vector<S>> relative{};
+    Space3::Vector<S> sum{};
+    if(data.fluid.convection) for(int a=0;a<Tet4Topology::nodes;++a) for(int i=0;i<Space3::dimension;++i) {
+        relative[a][i]=fluid[Tet4Flow::dof(a,i)]-mesh_velocity[a][i];
+        sum[i]+=relative[a][i];
+    }
+    const auto value=regular_metric(data,geometry,[&](int a,int i)->const S& {return relative[a][i];},sum.data());
+    const S tau=1/value.inverse_tau,grad_div=value.inverse_tau/value.trace;
     if(evaluated_tau) *evaluated_tau=primal(tau);
     return fluid_residual(geometry,data.fluid,fluid,data.previous_fluid,mesh_velocity,tau,grad_div);
 }
@@ -503,9 +514,6 @@ FsiElementLinearization fsi_prepare_action(const FsiElementData& data,const Tet4
     if(data.backflow_stabilization>0) throw std::runtime_error("FSI pressure-face backflow requires an assembled operator");
     const auto coordinates=current_coordinates(data,x);
     const auto g=tet4_geometry(coordinates);
-    // Exercise the ordinary material and current-metric gates before publishing
-    // a cache. This one setup evaluation is never repeated per Krylov vector.
-    (void)fluid_ale_residual(data,x,g);
     FsiElementLinearization out;
     auto& c=out.coefficients;
     const auto& p=data.fluid;
@@ -520,29 +528,22 @@ FsiElementLinearization fsi_prepare_action(const FsiElementData& data,const Tet4
             c[pressure_gradient+j]+=x[Tet4Ale::dof(a,3)]*g.gradients[a][j];
             for(int i=0;i<3;++i) c[velocity_gradient+3*i+j]+=x[Tet4Ale::dof(a,i)]*g.gradients[a][j];
             if(p.convection) c[relative+3*a+j]=x[Tet4Ale::dof(a,j)]-
-                (x[Tet4Ale::dof(a,Tet4Ale::mesh_offset+j)]-data.previous_mesh[a][j])*c[inverse_mesh_dt+a];
+                (x[Tet4Ale::dof(a,Tet4Ale::mesh_offset+j)]-data.previous_mesh[a][j])/data.mesh_velocity_dt(a);
             c[relative_sum+j]+=c[relative+3*a+j];
             c[transport+3*a+j]=p.density*c[relative+3*a+j];
         }
     }
     for(int i=0;i<3;++i) c[divergence]+=c[velocity_gradient+3*i+i];
     if(data.regular_metric_dt>0) {
-        double trace=0,square=0,advection=0;
-        const double scale=std::cbrt(.25),nu=p.viscosity/p.density;
-        for(int i=0;i<3;++i) for(int j=0;j<3;++j) {
-            double value=0,moment=c[relative_sum+i]*c[relative_sum+j];
-            for(int a=0;a<4;++a) {
-                value+=scale*g.gradients[a][i]*g.gradients[a][j];
-                moment+=c[relative+3*a+i]*c[relative+3*a+j];
-            }
-            c[metric+3*i+j]=value; square+=value*value; advection+=value*moment/20.;
-            if(i==j) trace+=value;
-        }
-        const double inverse=p.density*std::sqrt(4./(data.regular_metric_dt*data.regular_metric_dt)+advection+36*nu*nu*square);
+        const auto value=regular_metric(data,g,[&](int a,int i){return c[relative+3*a+i];},
+            c.data()+relative_sum,c.data()+metric);
+        const auto inverse=value.inverse_tau,trace=value.trace;
+        const double nu=p.viscosity/p.density;
         c[tau]=1./inverse; c[grad_div]=inverse/trace;
         c[metric_factor]=.5*p.density*p.density/inverse;
         c[inverse_trace]=1./trace; c[trace_factor]=-inverse/(trace*trace); c[viscous_metric_factor]=36*nu*nu;
     }
+    validate_fluid_coefficients(p,c[tau],c[grad_div]);
     for(int a=0;a<4;++a) for(int i=0;i<3;++i) {
         c[momentum+3*a+i]=c[mass]*(x[Tet4Ale::dof(a,i)]-data.previous_fluid[Tet4Flow::dof(a,i)]);
         for(int j=0;j<3;++j) c[momentum+3*a+i]+=c[transport+3*a+j]*c[velocity_gradient+3*i+j];

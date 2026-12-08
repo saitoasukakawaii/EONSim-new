@@ -365,11 +365,21 @@ void FsiStepAssembly<Elastic>::prepare_action(const std::vector<double>& x) {
             ++workspace.prepared_action_cells;
         }
     }
+    // Pressures, velocities, trace weights and moving-face gradients belong to
+    // this frozen Newton state. Only the direction changes between MatMults.
+    std::size_t entry=0;
+    for(std::size_t i=0;i<reduced.outlets.size();++i) {
+        const auto& port=reduced.outlets[i];
+        outlet_jacobian_entries(reduced,port,&workspace.action_state,mesh_dt,x[port.local],
+            1/outlet_stages[i].total_impedance,mesh.rank==mesh.ranks-1,
+            [&](PetscInt,PetscInt,double value) {workspace.port_action.at(entry++).value=value;});
+    }
+    if(entry!=workspace.port_action.size()) throw std::logic_error("FSI action port topology changed");
     workspace.action_ready=true;
 }
 
 template<bool Elastic>
-void FsiStepAssembly<Elastic>::action_phase(const std::vector<double>& x,const std::vector<double>& direction,
+void FsiStepAssembly<Elastic>::action_phase(const std::vector<double>& direction,
     Vec output,const std::vector<std::size_t>* cells,bool owned_phase) {
     if(!workspace.action_ready) throw std::logic_error("FSI action requires a current frozen Newton state");
     const auto expand_direction=[&](std::size_t i) {
@@ -463,19 +473,12 @@ void FsiStepAssembly<Elastic>::action_phase(const std::vector<double>& x,const s
     // Port scalars/current face geometry may depend on ghosts even if
     // their adjacent volume cells are owned. Contribute exactly once.
     if(owned_phase) return;
-    const auto add_action=[&](PetscInt row,PetscInt column,double value) {
-        if(row<0||column<0) return;
-        const auto local=workspace.action_local_columns.find(column);
-        if(local==workspace.action_local_columns.end()) throw std::logic_error("FSI action is missing a port ghost column");
-        EONSIM_PETSC(VecSetValue(output,row,value*direction.at(local->second),ADD_VALUES));
-    };
-    for(std::size_t i=0;i<f.domains.rcr_outlets.size();++i) {
-        const auto& port=reduced.outlets[i];
-        outlet_jacobian_entries(reduced,port,&workspace.action_state,mesh_dt,x[port.local],
-            1/outlet_stages[i].total_impedance,mesh.rank==mesh.ranks-1,add_action);
+    for(const auto& entry:workspace.port_action)
+        EONSIM_PETSC(VecSetValue(output,entry.row,entry.value*direction[entry.local_column],ADD_VALUES));
+    if(!Elastic&&mesh.rank==mesh.ranks-1) {
+        const double slope=f.mass/solid_dt+f.damping+mesh_dt*f.stiffness;
+        EONSIM_PETSC(VecSetValue(output,reduced.body,slope*direction[reduced.body_local],ADD_VALUES));
     }
-    if(!Elastic&&mesh.rank==mesh.ranks-1)
-        add_action(reduced.body,reduced.body,f.mass/solid_dt+f.damping+mesh_dt*f.stiffness);
 }
 
 template<bool Elastic>
@@ -513,7 +516,7 @@ std::array<double,3> FsiStepAssembly<Elastic>::verify_projected_action(MPI_Comm 
     EONSIM_PETSC(VecSet(action.get(),0.));EONSIM_PETSC(VecSet(assembled.get(),0.));EONSIM_PETSC(VecSet(finite_difference.get(),0.));
     int bad=0,any=0;
     try {
-        prepare_action(x);action_phase(x,direction,action.get(),nullptr,false);
+        prepare_action(x);action_phase(direction,action.get(),nullptr,false);
         std::vector<double> r,j,rp,rm,unused;
         for(std::size_t e=0;e<mesh.cells.size();++e) {
             const auto& cell=assembly_plan.cells[e];const auto active=cell.active;const int nd=active.dofs();

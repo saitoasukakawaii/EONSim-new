@@ -36,11 +36,17 @@ struct TimeHistory {
     std::vector<double> previous;
     double previous_dt=0;
     explicit TimeHistory(std::size_t size):previous(size,0) {}
-    std::vector<double> reference(const std::vector<double>& accepted,const TimeDerivative& derivative) const {
+    void reference_into(const std::vector<double>& accepted,const TimeDerivative& derivative,
+        std::vector<double>& result) const {
         if(accepted.size()!=previous.size()) throw std::runtime_error("Time history size mismatch");
-        auto result=accepted;
-        if(derivative.order==2) for(std::size_t i=0;i<result.size();++i)
+        if(derivative.order!=2) { result=accepted; return; }
+        result.resize(accepted.size());
+        for(std::size_t i=0;i<result.size();++i)
             result[i]=derivative.reference(accepted[i],previous[i]);
+    }
+    std::vector<double> reference(const std::vector<double>& accepted,const TimeDerivative& derivative) const {
+        std::vector<double> result;
+        reference_into(accepted,derivative,result);
         return result;
     }
     void commit(const std::vector<double>& accepted,double h) {

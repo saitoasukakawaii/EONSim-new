@@ -86,13 +86,14 @@ void append_face(MeshPartition& mesh,const PartitionCell& c) {
     } else if(mesh.topological_dimension==2) mesh.edges.push_back({c.global_id,{c.nodes[0],c.nodes[1]},c.physical_tag});
     else mesh.boundary.push_back({c.global_id,{c.nodes[0],c.nodes[1],c.nodes[2]},c.physical_tag});
 }
-std::vector<std::set<GlobalId>> adjacency(const MeshPartition& mesh) {
-    std::vector<std::set<GlobalId>> rows(mesh.nodes.size());
-    for (const auto& cell : cells_of(mesh)) for (auto row : cell.nodes)
+std::vector<std::set<GlobalId>> adjacency(std::size_t node_count,const std::vector<PartitionCell>& cells) {
+    std::vector<std::set<GlobalId>> rows(node_count);
+    for (const auto& cell : cells) for (auto row : cell.nodes)
         for (auto col : cell.nodes) rows[row].insert(col);
     return rows;
 }
-std::uint64_t fingerprint(const MeshPartition& mesh, int ranks,
+std::uint64_t fingerprint(const MeshPartition& mesh,const std::vector<PartitionCell>& cells,
+                          const std::vector<PartitionCell>& faces,int ranks,
                           const std::vector<idx_t>* cell_partition=nullptr) {
     std::uint64_t hash = 1469598103934665603ULL;
     const auto append = [&](const void* value, std::size_t n) {
@@ -106,11 +107,11 @@ std::uint64_t fingerprint(const MeshPartition& mesh, int ranks,
     }
     if(mesh.topological_dimension==2) append(&mesh.topological_dimension,sizeof(int));
     for (const auto& node : mesh.nodes) { append(&node.global_id, sizeof(node.global_id)); append(node.position.data(), sizeof(Point)); }
-    for (const auto& cell : cells_of(mesh)) {
+    for (const auto& cell : cells) {
         if(mesh.general3d||mesh.topological_dimension==2) {const int n=cell.nodes.size();append(&n,sizeof(n));}
         append(&cell.global_id, sizeof(cell.global_id)); append(cell.nodes.data(), cell.nodes.size()*sizeof(LocalId)); append(&cell.physical_tag, sizeof(int));
     }
-    for (const auto& face : faces_of(mesh)) {
+    for (const auto& face : faces) {
         if(mesh.general3d) {const int n=face.nodes.size();append(&n,sizeof(n));}
         append(face.nodes.data(), face.nodes.size()*sizeof(LocalId)); append(&face.physical_tag, sizeof(int));
     }
@@ -182,21 +183,22 @@ void save(const MeshPartition& mesh, const std::filesystem::path& path) {
 } // namespace
 
 void initialize_serial_partition(MeshPartition& mesh) {
-    mesh.global_nodes = mesh.nodes.size(); mesh.global_cells = cells_of(mesh).size(); mesh.owned_nodes = mesh.nodes.size();
+    const auto cells=cells_of(mesh),faces=faces_of(mesh);
+    mesh.global_nodes = mesh.nodes.size(); mesh.global_cells = cells.size(); mesh.owned_nodes = mesh.nodes.size();
     mesh.algebra_ids.resize(mesh.nodes.size());
     std::iota(mesh.algebra_ids.begin(), mesh.algebra_ids.end(), GlobalId{0});
     mesh.owners.assign(mesh.nodes.size(), 0);
     mesh.node_boundary_tags.assign(mesh.nodes.size(),{});
     mesh.node_cell_tags.assign(mesh.nodes.size(),{});
-    for(const auto& cell:cells_of(mesh)) for(auto n:cell.nodes) mesh.node_cell_tags[n].push_back(cell.physical_tag);
+    for(const auto& cell:cells) for(auto n:cell.nodes) mesh.node_cell_tags[n].push_back(cell.physical_tag);
     for(auto& tags:mesh.node_cell_tags) { std::sort(tags.begin(),tags.end()); tags.erase(std::unique(tags.begin(),tags.end()),tags.end()); }
-    for (const auto& face : faces_of(mesh)) for (auto node : face.nodes) mesh.node_boundary_tags[node].push_back(face.physical_tag);
+    for (const auto& face : faces) for (auto node : face.nodes) mesh.node_boundary_tags[node].push_back(face.physical_tag);
     for (auto& tags : mesh.node_boundary_tags) { std::sort(tags.begin(), tags.end()); tags.erase(std::unique(tags.begin(), tags.end()), tags.end()); }
     mesh.row_offsets = {0}; mesh.row_columns.clear();
-    for (const auto& row : adjacency(mesh)) {
+    for (const auto& row : adjacency(mesh.nodes.size(),cells)) {
         mesh.row_columns.insert(mesh.row_columns.end(), row.begin(), row.end()); mesh.row_offsets.push_back(mesh.row_columns.size());
     }
-    mesh.fingerprint = fingerprint(mesh, 1);
+    mesh.fingerprint = fingerprint(mesh,cells,faces,1);
 }
 
 void prepare_partitions(const MeshPartition& mesh, int ranks, const std::filesystem::path& directory,
@@ -305,35 +307,49 @@ void prepare_partitions(const MeshPartition& mesh, int ranks, const std::filesys
     std::partial_sum(begins.begin(),begins.end(),begins.begin());
     auto next=begins;
     for (idx_t n = 0; n < nn; ++n) if (owners[n]<ranks) algebra[n]=next[owners[n]]++;
-    const auto rows = adjacency(mesh);
+    const auto rows = adjacency(mesh.nodes.size(),cells);
     std::vector<std::vector<std::size_t>> faces_by_rank(ranks);
     {
         std::map<std::vector<LocalId>,int> face_owner;
+        // Only exported faces need owners. Preserve cell traversal order for
+        // tagged internal faces that have two incident cells.
+        for(const auto& face:faces) {
+            auto key=face.nodes;
+            std::sort(key.begin(),key.end());
+            face_owner.emplace(std::move(key),-1);
+        }
+        const auto assign_owner=[&](std::vector<LocalId>& key,int rank) {
+            std::sort(key.begin(),key.end());
+            const auto found=face_owner.find(key);
+            if(found!=face_owner.end()) found->second=rank;
+        };
         for(idx_t c=0;c<ne;++c) {
             if(mesh.general3d) {
                 const auto& topology=cell_topology3d(cells[c].nodes.size());
                 for(int f=0;f<topology.faces;++f) {
                     std::vector<LocalId> key;
                     for(int a=0;a<topology.face_vertices[f];++a)key.push_back(cells[c].nodes[topology.face_nodes[f][a]]);
-                    std::sort(key.begin(),key.end());face_owner[key]=cell_part[c];
+                    assign_owner(key,cell_part[c]);
                 }
             } else if(mesh.topological_dimension==2) {
                 for(std::size_t i=0;i<cells[c].nodes.size();++i) {
                     std::vector<LocalId> key{cells[c].nodes[i],cells[c].nodes[(i+1)%cells[c].nodes.size()]};
-                    std::sort(key.begin(),key.end()); face_owner[key]=cell_part[c];
+                    assign_owner(key,cell_part[c]);
                 }
             } else for(int omit=0;omit<4;++omit) {
                 std::vector<LocalId> key;
                 for(int a=0;a<4;++a) if(a!=omit)key.push_back(cells[c].nodes[a]);
-                std::sort(key.begin(),key.end());face_owner[key]=cell_part[c];
+                assign_owner(key,cell_part[c]);
             }
         }
         for (std::size_t f = 0; f < faces.size(); ++f) {
             auto key=faces[f].nodes; std::sort(key.begin(),key.end());
-            faces_by_rank[face_owner.at(key)].push_back(f);
+            const int owner=face_owner.at(key);
+            if(owner<0) throw std::runtime_error("Boundary face has no incident partition cell");
+            faces_by_rank[owner].push_back(f);
         }
     }
-    const auto mesh_fingerprint=fingerprint(mesh,ranks,cell_weights.empty()?nullptr:&cell_part);
+    const auto mesh_fingerprint=fingerprint(mesh,cells,faces,ranks,cell_weights.empty()?nullptr:&cell_part);
     std::vector<int> field_cell_owners;
     if(scalar_degree>1) field_cell_owners.assign(cell_part.begin(),cell_part.end());
     const auto directory_begin=report?Clock::now():Clock::time_point{};

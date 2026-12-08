@@ -1,0 +1,24 @@
+base
+hwloc/linux: failed to find sysfs cpu topology directory, aborting linux discovery.
+ranks=2 tagged=0 correct=1 ms=0.368859
+ranks=2 tagged=1 correct=1 ms=0.402803
+opt
+hwloc/linux: failed to find sysfs cpu topology directory, aborting linux discovery.
+ranks=2 tagged=0 correct=1 ms=0.118952
+ranks=2 tagged=1 correct=1 ms=0.113452
+opt
+hwloc/linux: failed to find sysfs cpu topology directory, aborting linux discovery.
+ranks=2 tagged=0 correct=1 ms=0.109562
+ranks=2 tagged=1 correct=1 ms=0.12607
+base
+hwloc/linux: failed to find sysfs cpu topology directory, aborting linux discovery.
+ranks=2 tagged=0 correct=1 ms=0.42186
+ranks=2 tagged=1 correct=1 ms=0.440918
+base
+hwloc/linux: failed to find sysfs cpu topology directory, aborting linux discovery.
+ranks=2 tagged=0 correct=1 ms=0.379583
+ranks=2 tagged=1 correct=1 ms=0.377077
+opt
+hwloc/linux: failed to find sysfs cpu topology directory, aborting linux discovery.
+ranks=2 tagged=0 correct=1 ms=0.140574
+ranks=2 tagged=1 correct=1 ms=0.137118

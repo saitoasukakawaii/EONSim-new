@@ -475,6 +475,7 @@ void Hierarchy::refresh(Mat matrix) {
         if(configuration.native_fp32) release_native_before_rebuild();
         Hierarchy rebuilt(comm,matrix,levels.front().data.semantics,reference_coordinates,
             levels.front().data.trace,configuration,prefix,false,false);
+        rebuilt.stats.solid_near_null_builds+=stats.solid_near_null_builds;
         rebuilt.stats.applications=stats.applications;
         rebuilt.stats.level_matvecs=stats.level_matvecs;
         rebuilt.stats.zero_start_skips=stats.zero_start_skips;

@@ -11,6 +11,7 @@ struct Level {
     bool exported=false;
     PetscOwner<IS,ISDestroy> solid_rows;
     PetscOwner<Mat,MatDestroy> solid_matrix;
+    PetscOwner<MatNullSpace,MatNullSpaceDestroy> solid_near_nullspace;
     PetscOwner<KSP,KSPDestroy> solid_solver;
     PetscOwner<Vec,VecDestroy> solid_delta;
     PetscInt solid_near_null_modes=0;
@@ -50,7 +51,7 @@ struct Hierarchy {
         const std::vector<std::array<double,3>>& coordinates,
         const std::vector<unsigned char>& trace,const Options& selected,const std::string& options_prefix,
         bool emit_report=true,bool keep_coordinates=true);
-    void attach_solid_near_nullspace(Level& fine);
+    PetscOwner<MatNullSpace,MatNullSpaceDestroy> build_solid_near_nullspace(const Level& fine);
     void setup_solid_return();
     PetscErrorCode export_solid_failure(const Level& fine,Vec rhs);
     PetscErrorCode report_solid_return(Level& fine,Vec rhs,bool capture,bool failed,
