@@ -13,7 +13,7 @@ void check(MPI_Comm comm,bool valid,const char* message) {
     int bad=valid?0:1,any=0;MPI_Allreduce(&bad,&any,1,MPI_INT,MPI_MAX,comm);
     if(any)throw std::runtime_error(message);
 }
-template<class T> std::vector<std::vector<T>> exchange(MPI_Comm comm,const std::vector<std::vector<T>>& outgoing) {
+template<class T> std::vector<std::vector<T>> exchange_trace_messages(MPI_Comm comm,const std::vector<std::vector<T>>& outgoing) {
     static_assert(std::is_trivially_copyable<T>::value);
     const int ranks=outgoing.size();std::vector<int> send(ranks),receive(ranks),sp(ranks),rp(ranks);
     std::size_t total=0;bool valid=true;
@@ -60,7 +60,7 @@ TraceSearchReport validate_distributed_trace(MPI_Comm comm,const MeshPartition& 
     };
     for(const auto& r:mesh.trace_projection){Query q;q.triangle.id=mesh.nodes[r.slave].global_id;q.triangle.points[0]=mesh.nodes[r.slave].position;send(q);}
     for(const auto& t:slave){Query q;q.kind=1;q.triangle=t;send(q);}
-    const auto incoming=exchange(comm,requests);
+    const auto incoming=exchange_trace_messages(comm,requests);
     std::vector<std::vector<Reply>> replies(mesh.ranks);
     std::vector<std::vector<ReferenceTriangle>> coverage(master.size());
     try {
@@ -78,7 +78,7 @@ TraceSearchReport validate_distributed_trace(MPI_Comm comm,const MeshPartition& 
         }
     } catch(const std::exception&){valid=false;}
     check(comm,valid,"Reference projection candidate geometry failed");
-    const auto matched=exchange(comm,replies);
+    const auto matched=exchange_trace_messages(comm,replies);
     std::map<GlobalId,Reply> points;std::map<GlobalId,int> faces;
     for(const auto& from:matched)for(const auto& r:from) {
         if(r.kind)++faces[r.id];
