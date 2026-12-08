@@ -1,29 +1,35 @@
 --- a/Code/Source/svFSI/LS.f
 +++ b/Code/Source/svFSI/LS.f
-@@ -73,6 +73,11 @@
+@@ -67,11 +67,19 @@
+       END SUBROUTINE LSALLOC
+ !####################################################################
+       SUBROUTINE LSSOLVE(lEq, incL, res)
++      USE fsils_observation, ONLY: fsSlot, open_snapshot
+       USE COMMOD
+       IMPLICIT NONE
+       TYPE(eqType), INTENT(INOUT) :: lEq
        INTEGER(KIND=IKIND), INTENT(IN) :: incL(nFacesLS)
        REAL(KIND=RKIND), INTENT(IN) :: res(nFacesLS)
- 
-+      INTEGER(KIND=IKIND), SAVE :: msCaptureCount=0
-+      INTEGER(KIND=IKIND) msFile, msFace, msA, msI, msD, msCode
-+      REAL(KIND=RKIND), ALLOCATABLE :: msMask(:,:)
-+      CHARACTER(LEN=80) msName
 +
++      INTEGER(KIND=IKIND), SAVE :: msCount=0, fsCount=0
++      INTEGER(KIND=IKIND) unit, msFace, msA, msI, msD
++      REAL(KIND=RKIND), ALLOCATABLE :: msMask(:,:)
++!     QUAL02_CALL MS|FS slot cTS cEq equation_iteration time dt
++      CHARACTER(*), PARAMETER :: callFormat =
++     2   '(A,4(1X,I0),2(1X,ES24.16E3))'
+ 
  #ifdef WITH_TRILINOS
        INTEGER(KIND=IKIND) a
- 
-@@ -95,8 +100,50 @@
+@@ -95,8 +103,62 @@
  
        ELSE
  #endif
-+
-+         IF (lEq%phys.EQ.phys_mesh) msCaptureCount=msCaptureCount+1
-+         IF (lEq%phys.EQ.phys_mesh.AND.
-+     2      (msCaptureCount.EQ.1.OR.msCaptureCount.EQ.4)) THEN
-+            WRITE(msName,'("ms-",I1,"-",I3.3,".raw")')
-+     2         msCaptureCount, lhs%commu%task
-+            OPEN(NEWUNIT=msFile,FILE=msName,ACCESS='STREAM',
-+     2         FORM='UNFORMATTED',STATUS='NEW')
++         IF (lEq%phys.EQ.phys_mesh) THEN
++            msCount = msCount + 1
++            IF (lhs%commu%task.EQ.0) WRITE(*,callFormat)
++     2         'QUAL02_CALL MS',msCount,cTS,cEq,lEq%itr,time,dt
++            CALL open_snapshot(unit,'ms-',msCount,lhs%commu%task,
++     2                         '.raw')
 +            ALLOCATE(msMask(dof,tnNo))
 +            msMask=1._RKIND
 +            DO msFace=1,lhs%nFaces
@@ -36,30 +42,140 @@
 +     2               lhs%face(msFace)%val(1:msD,msA)
 +               END DO
 +            END DO
-+            WRITE(msFile) tnNo,gtnNo,lhs%nnz,lhs%mynNo,dof
-+            WRITE(msFile) ltg,lhs%map,rowPtr,colPtr
-+            WRITE(msFile) msMask(:,lhs%map),R,Val
++            WRITE(unit) tnNo,gtnNo,lhs%nnz,lhs%mynNo,dof
++            WRITE(unit) ltg,lhs%map,rowPtr,colPtr
++            WRITE(unit) msMask(:,lhs%map),R,Val
 +            DEALLOCATE(msMask)
-+            CLOSE(msFile)
++            CLOSE(unit)
++            CALL open_snapshot(unit,'ms-',msCount,lhs%commu%task,
++     2                         '.controls')
++            WRITE(unit) lEq%FSILS%LS_type,lEq%ls%PREC_Type,
++     2         lEq%FSILS%RI%mItr,lEq%FSILS%RI%relTol,lEq%FSILS%RI%absTol
++            CLOSE(unit)
++         ELSE IF (lEq%phys.EQ.phys_fsi) THEN
++            fsCount = fsCount + 1
++            fsSlot = fsCount
++            IF (lhs%commu%task.EQ.0) WRITE(*,callFormat)
++     2         'QUAL02_CALL FS',fsSlot,cTS,cEq,lEq%itr,time,dt
++            CALL open_snapshot(unit,'fs',fsSlot,lhs%commu%task,'.raw')
++            WRITE(unit) tnNo,gtnNo,lhs%nnz,lhs%mynNo,dof,lhs%nFaces
++            WRITE(unit) ltg,lhs%map,rowPtr,colPtr,incL,res,R,Val
++            CLOSE(unit)
 +         END IF
           CALL FSILS_SOLVE(lhs, lEq%FSILS, dof, R, Val,
       2      lEq%ls%PREC_Type, incL=incL, res=res)
-+
-+         IF (lEq%phys.EQ.phys_mesh.AND.
-+     2      (msCaptureCount.EQ.1.OR.msCaptureCount.EQ.4)) THEN
-+            WRITE(msName,'("ms-",I1,"-",I3.3,".returned")')
-+     2         msCaptureCount, lhs%commu%task
-+            OPEN(NEWUNIT=msFile,FILE=msName,ACCESS='STREAM',
-+     2         FORM='UNFORMATTED',STATUS='NEW')
-+            WRITE(msFile) lEq%FSILS%RI%itr,lEq%FSILS%RI%iNorm,
-+     2         lEq%FSILS%RI%fNorm,R,Val
-+            CLOSE(msFile)
-+            IF (msCaptureCount.EQ.4) THEN
-+               CALL MPI_BARRIER(lhs%commu%comm,msCode)
-+               CALL MPI_FINALIZE(msCode)
-+               STOP
-+            END IF
++         IF (lEq%phys.EQ.phys_mesh) THEN
++            CALL open_snapshot(unit,'ms-',msCount,lhs%commu%task,
++     2                         '.returned')
++            WRITE(unit) lEq%FSILS%RI%itr,
++     2         MERGE(1_IKIND,0_IKIND,lEq%FSILS%RI%suc),
++     3         lEq%FSILS%RI%iNorm,lEq%FSILS%RI%fNorm,R,Val
++            CLOSE(unit)
++         ELSE IF (lEq%phys.EQ.phys_fsi) THEN
++            CALL open_snapshot(unit,'fs',fsSlot,lhs%commu%task,
++     2                         '.returned')
++            WRITE(unit) lEq%FSILS%RI%itr,
++     2         MERGE(1_IKIND,0_IKIND,lEq%FSILS%RI%suc),
++     3         lEq%FSILS%RI%iNorm,lEq%FSILS%RI%fNorm,lEq%FSILS%RI%dB,R
++            CLOSE(unit)
++            fsSlot = 0
 +         END IF
  #ifdef WITH_TRILINOS
        END IF
  
+--- a/Code/Source/svFSILS/CMakeLists.txt
++++ b/Code/Source/svFSILS/CMakeLists.txt
+@@ -44,6 +44,10 @@
+ 
+ add_library(${lib} ${SV_LIBRARY_TYPE} ${FSRCS} ${CSRCS})
+ 
++# LSSOLVE imports the observation module compiled with FSILS_SOLVE.
++target_include_directories(${lib} INTERFACE
++  $<BUILD_INTERFACE:${CMAKE_CURRENT_BINARY_DIR}>)
++
+ target_link_libraries(${lib} ${MPI_LIBRARY} ${MPI_Fortran_LIBRARIES})
+ 
+ # extra MPI libraries only if there are not set to NOT_FOUND or other null
+--- a/Code/Source/svFSILS/SOLVE.f
++++ b/Code/Source/svFSILS/SOLVE.f
+@@ -48,7 +48,27 @@
+ !     the solution is returned
+ !--------------------------------------------------------------------
+ 
++      MODULE fsils_observation
++      USE ISO_FORTRAN_ENV, ONLY: INT32
++      IMPLICIT NONE
++      PRIVATE
++      PUBLIC :: fsSlot, open_snapshot
++!     Nonzero only during a native FSI application solve on this rank.
++      INTEGER(INT32) :: fsSlot = 0
++      CONTAINS
++      SUBROUTINE open_snapshot(unit,prefix,slot,rank,suffix)
++      INTEGER, INTENT(OUT) :: unit
++      INTEGER(INT32), INTENT(IN) :: slot, rank
++      CHARACTER(*), INTENT(IN) :: prefix, suffix
++      CHARACTER(80) name
++      WRITE(name,'(A,I0,A,I0.3,A)') prefix,slot,'-',rank,suffix
++      OPEN(NEWUNIT=unit,FILE=name,ACCESS='STREAM',FORM='UNFORMATTED',
++     &     ACTION='WRITE',STATUS='NEW',CONVERT='LITTLE_ENDIAN')
++      END SUBROUTINE open_snapshot
++      END MODULE fsils_observation
++
+       SUBROUTINE FSILS_SOLVE (lhs, ls, dof, Ri, Val, prec, incL, res)
++      USE fsils_observation, ONLY: fsSlot, open_snapshot
+       INCLUDE "FSILS_STD.h"
+       TYPE(FSILS_lhsType), INTENT(INOUT) :: lhs
+       TYPE(FSILS_lsType), INTENT(INOUT) :: ls
+@@ -61,6 +81,8 @@
+       LOGICAL flag
+       INTEGER(KIND=LSIP) faIn, a, nNo, nnz, nFaces
+       REAL(KIND=LSRP), ALLOCATABLE :: R(:,:), Wr(:,:), Wc(:,:)
++
++      INTEGER(KIND=LSIP) fsUnit, fsI, sharedNodes
+ 
+       nNo    = lhs%nNo
+       nnz    = lhs%nnz
+@@ -113,7 +135,43 @@
+             IF (dof .EQ. 1) THEN
+                CALL GMRESS(lhs, ls%RI, Val, R)
+             ELSE
++               IF (fsSlot.GT.0) THEN
++                  CALL open_snapshot(fsUnit,'fs',fsSlot,lhs%commu%task,
++     &                               '.scaled')
++!                 The serial LHS constructor never sets shnNo.
++                  sharedNodes = 0
++                  IF (lhs%commu%nTasks.GT.1) sharedNodes = lhs%shnNo
++                  WRITE(fsUnit) sharedNodes,lhs%nReq,prec,ls%RI%mItr,
++     &                 ls%RI%sD,ls%RI%relTol,ls%RI%absTol
++                  WRITE(fsUnit) lhs%map,lhs%rowPtr,lhs%colPtr,
++     &                 lhs%diagPtr,Val,R,Wc
++                  IF (prec.EQ.PRECOND_RCS) WRITE(fsUnit) Wr
++                  DO fsI=1,lhs%nReq
++                     WRITE(fsUnit) lhs%cS(fsI)%iP,lhs%cS(fsI)%n,
++     &                    lhs%cS(fsI)%ptr
++                  END DO
++                  DO fsI=1,lhs%nFaces
++                     ASSOCIATE(f=>lhs%face(fsI))
++                     WRITE(fsUnit) MERGE(1_LSIP,0_LSIP,f%foC),
++     &                  MERGE(1_LSIP,0_LSIP,f%incFlag),
++     &                  MERGE(1_LSIP,0_LSIP,f%coupledFlag),
++     &                  MERGE(1_LSIP,0_LSIP,f%sharedFlag),
++     &                  f%nNo,f%dof,f%bGrp,f%res
++                     WRITE(fsUnit) MERGE(1_LSIP,0_LSIP,
++     &                                   ALLOCATED(f%glob))
++                     IF (ALLOCATED(f%glob)) WRITE(fsUnit) f%glob,f%val
++                     IF (f%coupledFlag) WRITE(fsUnit) f%valM
++                     END ASSOCIATE
++                  END DO
++                  CLOSE(fsUnit)
++               END IF
+                CALL GMRESV(lhs, ls%RI, dof, Val, R)
++               IF (fsSlot.GT.0) THEN
++                  CALL open_snapshot(fsUnit,'fs',fsSlot,lhs%commu%task,
++     &                               '.iterate')
++                  WRITE(fsUnit) R
++                  CLOSE(fsUnit)
++               END IF
+             END IF
+          CASE (LS_TYPE_CG)
+             IF (dof .EQ. 1) THEN
