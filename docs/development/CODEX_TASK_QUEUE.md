@@ -1,5 +1,9 @@
 # EONSim Codex Task Queue
 
+## FEM-GEN-14 至 22 · 2026-12-08
+
+本轮 GEN14–22 的有限交付与源码入口已落实。G2/G4 的混合空间、G3 的相容 Hex8/Prism6、G6 的两类固定场及 BE 移动单体 FSI、G7 的 Hex Q2/Q3 与匹配 PC、G8 的八个原生配方均有[验收与适用范围](FEM_GEN_14_22.md)。合并和当前 head 的检查以 [PR #109](https://github.com/saitoasukakawaii/EONSim-new/pull/109) 为准。任意非相容滑移、hp、GPU 和多节点扩展仍属于原架构规划中的独立扩展。
+
 ## FEM-GEN-13 · 规定时程的非负反应算子 · 2026-12-07
 
 状态：**review（实现及源码验证完成，最终文档检查和合并见 PR #108）**。从已合并 GEN12 的 `main@2057ba9ba775d8756970782d41e59980de8608b8` 接续；生产先上传 `a19a2a576829cf93c729ac572ad7587c52280922`，原测试为 `90365ad85baab0ebf9d0dd77221bd5356406906b`，独立衰减补充为 `8be34057b8945bf4cdd4f828b8d2a09d2d7c992a`。用户已授权先上传代码、最后合并，不增加确认步骤。

@@ -11,12 +11,14 @@
 namespace eonsim {
 int cell_dimension(CellType t) {
     switch(t) { case CellType::point1:return 0; case CellType::line2:return 1;
-        case CellType::tri3:case CellType::quad4:return 2; case CellType::tet4:return 3; }
+        case CellType::tri3:case CellType::quad4:return 2;
+        case CellType::tet4:case CellType::hex8:case CellType::prism6:return 3; }
     throw std::runtime_error("Unknown cell topology");
 }
 int cell_vertices(CellType t) {
     switch(t) { case CellType::point1:return 1; case CellType::line2:return 2;
-        case CellType::tri3:return 3; case CellType::quad4:case CellType::tet4:return 4; }
+        case CellType::tri3:return 3; case CellType::quad4:case CellType::tet4:return 4;
+        case CellType::hex8:return 8; case CellType::prism6:return 6; }
     throw std::runtime_error("Unknown cell topology");
 }
 namespace {
@@ -33,7 +35,8 @@ void expect(std::istream& in,const std::string& marker) {
 }
 CellType topology(int code) {
     switch(code) { case 15:return CellType::point1; case 1:return CellType::line2;
-        case 2:return CellType::tri3; case 3:return CellType::quad4; case 4:return CellType::tet4; }
+        case 2:return CellType::tri3; case 3:return CellType::quad4; case 4:return CellType::tet4;
+        case 5:return CellType::hex8; case 6:return CellType::prism6; }
     throw std::runtime_error("Unsupported Gmsh topology/order: element type "+std::to_string(code));
 }
 }

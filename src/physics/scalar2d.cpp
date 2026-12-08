@@ -83,22 +83,23 @@ void solve_scalar2d(MPI_Comm comm,const MeshPartition& mesh,const Config& config
     const bool cubic_data=c.has_cubic_data();
     const bool time_series_data=c.has_time_series_data();
     const bool time_reaction=materials.time_reaction;
+    const bool time_robin=plan.time_robin;
     const bool regional_source=!materials.source_regions.empty();
-    const bool complete_function_signature=time_reaction||time_series_data||regional_source||cubic_data;
+    const bool complete_function_signature=time_robin||time_reaction||time_series_data||regional_source||cubic_data;
     const bool complete_boundary_signature=complete_function_signature||plan.affine_robin;
     std::vector<double> signature_values{double(c.transient),c.diffusivity.constant()[0],c.capacity.constant(),c.dt,double(config.time_integration.scheme),config.time_integration.rho_infinity,c.manufactured_rate};
     auto append_function=[&](const ScalarFunction& f) {
         signature_values.insert(signature_values.end(),f.polynomial.begin(),f.polynomial.end());
         if(complete_function_signature)signature_values.insert(signature_values.end(),f.cubic.begin(),f.cubic.end());
         signature_values.push_back(f.rate);
-        if(time_reaction||time_series_data) {
+        if(time_robin||time_reaction||time_series_data) {
             signature_values.push_back(f.time_series?f.time_series->size():0);
             if(f.time_series)for(const auto& sample:*f.time_series)
                     signature_values.insert(signature_values.end(),sample.begin(),sample.end());
         }
     };
     append_function(c.source);append_function(c.initial);
-    if(time_reaction||time_series_data||regional_source) {
+    if(time_robin||time_reaction||time_series_data||regional_source) {
         signature_values.push_back(materials.source_regions.size());
         for(const auto& entry:materials.source_regions) {
             signature_values.push_back(entry.first);append_function(entry.second);
@@ -109,6 +110,12 @@ void solve_scalar2d(MPI_Comm comm,const MeshPartition& mesh,const Config& config
         const auto& coefficient=p.second.robin_coefficient;
         signature_values.insert(signature_values.end(),{double(p.first),double(p.second.type),coefficient.constant()});
         if(complete_boundary_signature)signature_values.insert(signature_values.end(),coefficient.gradient().begin(),coefficient.gradient().end());
+        if(time_robin) {
+            const auto& samples=coefficient.time_series();
+            signature_values.push_back(samples?samples->size():0);
+            if(samples)for(const auto& sample:*samples)
+                signature_values.insert(signature_values.end(),sample.begin(),sample.end());
+        }
         append_function(p.second.value);
     }
     // Scalar k and tensor kI retain the historical P1/Q1 signature, including
@@ -120,7 +127,7 @@ void solve_scalar2d(MPI_Comm comm,const MeshPartition& mesh,const Config& config
         // defaults. A boundary trace's samples cannot replace its XY identity.
         scalar_detail::append_scalar_affine_diffusion_signature(signature_values,c.diffusivity,materials);
         scalar_detail::append_scalar_affine_capacity_signature(signature_values,c.capacity,materials);
-        if(time_reaction)scalar_detail::append_scalar_time_reaction_signature(signature_values,c.reaction,materials);
+        if(time_robin||time_reaction)scalar_detail::append_scalar_time_reaction_signature(signature_values,c.reaction,materials);
         else scalar_detail::append_scalar_affine_reaction_signature(signature_values,c.reaction,materials);
     } else {
         if(materials.affine_capacity||regional_capacity||reaction_signature) {
@@ -134,7 +141,8 @@ void solve_scalar2d(MPI_Comm comm,const MeshPartition& mesh,const Config& config
     }
     signature_values.push_back(config.time_control.events.size());signature_values.insert(signature_values.end(),config.time_control.events.begin(),config.time_control.events.end());
     signature_values.push_back(config.time_control.step_sizes.size());signature_values.insert(signature_values.end(),config.time_control.step_sizes.begin(),config.time_control.step_sizes.end());
-    const std::string signature_domain=time_reaction?"scalar2d-time-reaction-v1-":
+    const std::string signature_domain=time_robin?"scalar2d-time-robin-v1-":
+        time_reaction?"scalar2d-time-reaction-v1-":
         time_series_data?"scalar2d-time-series-v1-":
         (regional_source?"scalar2d-source-regions-v1-":
         (cubic_data?"scalar2d-cubic-data-v1-":
@@ -149,7 +157,7 @@ void solve_scalar2d(MPI_Comm comm,const MeshPartition& mesh,const Config& config
         std::map<std::string,std::size_t> sizes{{"scalar",accepted.size()}};
         if(bdf)sizes.insert({{"previous",accepted.size()},{"time_metadata",1}});
         if(alpha)sizes.insert({{"rate",rate.size()},{"time_metadata",1}});
-        const auto saved=read_checkpoint(config.restart,mesh,signature,sizes);accepted=saved.fields.at("scalar");clock.restore(saved.step,saved.time,saved.next_dt);
+        const auto saved=read_checkpoint(config.restart,mesh,signature,sizes);accepted=saved.fields.at("scalar");clock.restore(saved.step,saved.time,saved.next_dt,config.inspect);
         if(bdf) {history.previous=saved.fields.at("previous");history.previous_dt=saved.fields.at("time_metadata")[0];if(history.previous_dt<0||history.previous_dt>saved.time||(history.previous_dt==0&&!clock.at_event()))throw std::runtime_error("Invalid scalar BDF2 history");}
         if(alpha) {rate=saved.fields.at("rate");const double r=saved.fields.at("time_metadata")[0];if((r!=0&&r!=1)||(r==0&&!clock.at_event()))throw std::runtime_error("Invalid scalar alpha history");ready=r==1;}
     }
@@ -185,6 +193,7 @@ void solve_scalar2d(MPI_Comm comm,const MeshPartition& mesh,const Config& config
                 },c.transient?t:0);
             LinearSystem system(comm,layout);
             scalar_detail::insert_scalar_assembly(system,plan,workspace);
+            if(config.inspect) {scalar_detail::emit_scalar_plan(comm,space,config,plan,layout,c.transient?t:0,signature);return;}
             auto solved=system.solve(config.solver,true);
             auto next=solved.values,next_rate=rate;
             if(alpha&&c.transient)for(std::size_t i=0;i<next.size();++i) {
@@ -290,6 +299,7 @@ void solve_scalar2d(MPI_Comm comm,const MeshPartition& mesh,const Config& config
             if(mesh.rank==0)std::cout << "step_retry=" << clock.retries << " time=" << clock.time << " next_dt=" << clock.next_dt << " reason=" << error.what() << '\n';
         }
     }
+    if(config.inspect) {scalar_detail::emit_scalar_plan(comm,space,config,plan,layout,clock.time,signature,false);return;}
     if(mesh.rank==0)std::cout << "status=success\n";
 }
 }

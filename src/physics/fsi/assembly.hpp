@@ -80,6 +80,9 @@ template<bool Elastic> struct FsiStepAssembly {
     void prepare_action(const std::vector<double>& x);
     void action_phase(const std::vector<double>& x,const std::vector<double>& direction,
         Vec output,const std::vector<std::size_t>* cells,bool owned_phase);
+    /// Verification-only collective on a solved projected state: exact global
+    /// action versus assembled element tangents and an independent central residual difference.
+    std::array<double,3> verify_projected_action(MPI_Comm,const std::vector<double>& x,const std::string& field);
 };
 extern template struct FsiStepAssembly<false>;
 extern template struct FsiStepAssembly<true>;

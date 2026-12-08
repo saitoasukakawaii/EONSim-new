@@ -1,0 +1,493 @@
+{
+  "format_version": 1,
+  "scope": "Local single-host PETSc 3.23.7 Release, OpenMPI, CPU; no cloud or multi-node claim.",
+  "solver_commit": "5264f140deea6fc6f57ceb2af8e7d27bd614e17f",
+  "loads_test_commit": "34ec812b2fdd7054d705e28fc41e0badc0ed031a",
+  "executable_sha256": "794b171e2e3218669f32ddd0e280d531884bae02d8767378b6ad0f6a2371cf8b",
+  "commands": [
+    "cmake -S . -B build/gen21-release -DBUILD_TESTING=ON (existing Release PETSc 3.23.7 configure)",
+    "cmake --build build/gen21-release --target eonsim verify_scalar_hex_element verify_scalar_hex_layout -j2",
+    "ctest --test-dir build/gen21-release -R '^scalar_hex_(element|layout_mpi[12])$' --output-on-failure",
+    "python3 -m unittest discover -s tests -p test_scalar_hex_reference.py -v",
+    "ctest --test-dir build/gen21-release -R '^scalar_hex_verification$' --output-on-failure",
+    "python3 tests/verify_scalar_hex.py --exe build/gen21-release/eonsim --mpiexec mpiexec --checks numerical --case-pattern ^mixed-p --work build/gen21-validation/lifted-loads",
+    "python3 tests/verify_scalar_hex.py --exe build/gen21-release/eonsim --mpiexec mpiexec --checks measurements --work build/gen21-validation/measured-mpi2"
+  ],
+  "status": "passed",
+  "ctest": {
+    "scalar_hex_element": "passed",
+    "scalar_hex_layout_mpi1": "passed",
+    "scalar_hex_layout_mpi2": "passed",
+    "scalar_hex_verification": "passed"
+  },
+  "python_reference_unit_count": 8,
+  "element": {
+    "orientation_actions": 96,
+    "degrees": [
+      2,
+      3
+    ],
+    "matrix_moment_max_abs": 9.379164112033322e-13,
+    "apply_max_abs": 1.1546319456101628e-14,
+    "trace_max_abs": 3.880229471064922e-14,
+    "constant_max_abs": 4.797460863740386e-16,
+    "body_load_entry_tolerance": 2e-13,
+    "face_load_entry_tolerance": 1e-13
+  },
+  "numerical": {
+    "scenarios": 27,
+    "commands": 50,
+    "h_refinement_observed_order": {
+      "2": {
+        "l2": [
+          2.8613501209682908,
+          2.973531967777186
+        ],
+        "h1": [
+          2.008876576870105,
+          2.005320420588216
+        ]
+      },
+      "3": {
+        "l2": [
+          3.931898256490497,
+          3.97918648181987
+        ],
+        "h1": [
+          2.995442271624627,
+          2.99929310339176
+        ]
+      }
+    },
+    "mpi_and_execution_path_max_differences": {
+      "p2-assembled-mpi1": 0.0,
+      "p2-assembled-mpi2": 0.0,
+      "p2-partial_assembly-mpi1": 2.6645352591003757e-15,
+      "p2-partial_assembly-mpi2": 2.6645352591003757e-15,
+      "p3-assembled-mpi1": 0.0,
+      "p3-assembled-mpi2": 0.0,
+      "p3-partial_assembly-mpi1": 5.995204332975845e-15,
+      "p3-partial_assembly-mpi2": 5.995204332975845e-15
+    },
+    "records": [
+      {
+        "case": "mixed-p2-assembled-mpi1",
+        "dense_max_abs": 1.1497469643018121e-12,
+        "duplicate_max_abs": 0.0,
+        "dofs": 45.0,
+        "iterations": 23.0,
+        "true_residual": 7.347826533773043e-13,
+        "rhs_norm": 4.280704619433623,
+        "pc": "q1_gamg_plus_jacobi",
+        "nullspace": 0.0,
+        "free_coarse_dofs": 8.0,
+        "coarse_active": 1.0,
+        "dense_residual": 4.465538097019981e-15
+      },
+      {
+        "case": "mixed-p2-assembled-mpi2",
+        "dense_max_abs": 1.1497469643018121e-12,
+        "duplicate_max_abs": 0.0,
+        "dofs": 45.0,
+        "iterations": 23.0,
+        "true_residual": 7.347826533773043e-13,
+        "rhs_norm": 4.280704619433623,
+        "pc": "q1_gamg_plus_jacobi",
+        "nullspace": 0.0,
+        "free_coarse_dofs": 8.0,
+        "coarse_active": 1.0,
+        "dense_residual": 4.465538097019981e-15
+      },
+      {
+        "case": "mixed-p2-partial_assembly-mpi1",
+        "dense_max_abs": 1.1477485628574868e-12,
+        "duplicate_max_abs": 0.0,
+        "dofs": 45.0,
+        "iterations": 23.0,
+        "true_residual": 7.351738813220921e-13,
+        "rhs_norm": 4.280704619433623,
+        "pc": "q1_gamg_plus_jacobi",
+        "nullspace": 0.0,
+        "free_coarse_dofs": 8.0,
+        "coarse_active": 1.0,
+        "dense_residual": 4.465538097019981e-15
+      },
+      {
+        "case": "mixed-p2-partial_assembly-mpi2",
+        "dense_max_abs": 1.1477485628574868e-12,
+        "duplicate_max_abs": 0.0,
+        "dofs": 45.0,
+        "iterations": 23.0,
+        "true_residual": 7.351738813220921e-13,
+        "rhs_norm": 4.280704619433623,
+        "pc": "q1_gamg_plus_jacobi",
+        "nullspace": 0.0,
+        "free_coarse_dofs": 8.0,
+        "coarse_active": 1.0,
+        "dense_residual": 4.465538097019981e-15
+      },
+      {
+        "case": "dirichlet-p2-assembled",
+        "independent_errors": {
+          "volume": 1.0272240000000001,
+          "integral": 5.294421483057778,
+          "l2": 1.7457444512096719e-15,
+          "h1": 6.937798542758016e-15,
+          "nodal_max_abs": 3.552713678800501e-15
+        },
+        "duplicate_max_abs": 0.0,
+        "dofs": 45.0,
+        "iterations": 3.0,
+        "true_residual": 1.2174039697996618e-14,
+        "rhs_norm": 48.63448527084766,
+        "pc": "jacobi_empty_q1",
+        "nullspace": 0.0,
+        "free_coarse_dofs": 0.0,
+        "coarse_active": 0.0
+      },
+      {
+        "case": "dirichlet-p2-partial_assembly",
+        "independent_errors": {
+          "volume": 1.0272240000000001,
+          "integral": 5.294421483057778,
+          "l2": 1.7458448308234253e-15,
+          "h1": 6.328573656336938e-15,
+          "nodal_max_abs": 4.440892098500626e-15
+        },
+        "duplicate_max_abs": 0.0,
+        "dofs": 45.0,
+        "iterations": 3.0,
+        "true_residual": 1.5940885141494448e-14,
+        "rhs_norm": 48.63448527084766,
+        "pc": "jacobi_empty_q1",
+        "nullspace": 0.0,
+        "free_coarse_dofs": 0.0,
+        "coarse_active": 0.0
+      },
+      {
+        "case": "neumann-p2-assembled",
+        "independent_errors": {
+          "volume": 1.0000000000000009,
+          "integral": -1.5911751083397263e-15,
+          "l2": 2.6946625557945128e-14,
+          "h1": 1.718178844055763e-13,
+          "nodal_max_abs": 1.2878587085651816e-13
+        },
+        "duplicate_max_abs": 0.0,
+        "dofs": 45.0,
+        "iterations": 19.0,
+        "true_residual": 1.426996802263135e-13,
+        "rhs_norm": 4.2353268855143265,
+        "pc": "q1_gamg_plus_jacobi",
+        "nullspace": 1.0,
+        "free_coarse_dofs": 11.0,
+        "coarse_active": 1.0
+      },
+      {
+        "case": "neumann-p2-partial_assembly",
+        "independent_errors": {
+          "volume": 1.0000000000000009,
+          "integral": -5.503410227536421e-16,
+          "l2": 2.5934754222698118e-14,
+          "h1": 1.6866146615182317e-13,
+          "nodal_max_abs": 1.1723955140041653e-13
+        },
+        "duplicate_max_abs": 0.0,
+        "dofs": 45.0,
+        "iterations": 19.0,
+        "true_residual": 1.42093578939347e-13,
+        "rhs_norm": 4.2353268855143265,
+        "pc": "q1_gamg_plus_jacobi",
+        "nullspace": 1.0,
+        "free_coarse_dofs": 11.0,
+        "coarse_active": 1.0
+      },
+      {
+        "case": "sine-p2-n2",
+        "independent_errors": {
+          "volume": 1.0000000000000013,
+          "integral": 4.261566922047821,
+          "l2": 0.012105975576417276,
+          "h1": 0.17890806395493244,
+          "nodal_max_abs": 0.023299993126695284
+        },
+        "dofs": 125.0,
+        "iterations": 8.0,
+        "true_residual": 1.2591735284927583e-14,
+        "rhs_norm": 49.31619572309495,
+        "pc": "q1_diagonal_plus_jacobi",
+        "nullspace": 0.0,
+        "free_coarse_dofs": 1.0,
+        "coarse_active": 1.0
+      },
+      {
+        "case": "sine-p2-n4",
+        "independent_errors": {
+          "volume": 0.9999999999999446,
+          "integral": 4.258275095661934,
+          "l2": 0.0016658948242439678,
+          "h1": 0.044452665630752994,
+          "nodal_max_abs": 0.0011683280922509809
+        },
+        "dofs": 729.0,
+        "iterations": 21.0,
+        "true_residual": 7.768228450623248e-12,
+        "rhs_norm": 86.43155289471625,
+        "pc": "q1_gamg_plus_jacobi",
+        "nullspace": 0.0,
+        "free_coarse_dofs": 27.0,
+        "coarse_active": 1.0
+      },
+      {
+        "case": "sine-p2-n8",
+        "independent_errors": {
+          "volume": 1.0000000000002167,
+          "integral": 4.258029177722233,
+          "l2": 0.00021209247666811442,
+          "h1": 0.011072258366277758,
+          "nodal_max_abs": 6.784100801926485e-05
+        },
+        "dofs": 4913.0,
+        "iterations": 27.0,
+        "true_residual": 1.8612783435955087e-11,
+        "rhs_norm": 167.5767093974359,
+        "pc": "q1_gamg_plus_jacobi",
+        "nullspace": 0.0,
+        "free_coarse_dofs": 343.0,
+        "coarse_active": 1.0
+      },
+      {
+        "case": "mixed-p3-assembled-mpi1",
+        "dense_max_abs": 7.525091660909311e-13,
+        "duplicate_max_abs": 0.0,
+        "dofs": 112.0,
+        "iterations": 35.0,
+        "true_residual": 5.877291255020126e-13,
+        "rhs_norm": 4.852346938047565,
+        "pc": "q1_gamg_plus_jacobi",
+        "nullspace": 0.0,
+        "free_coarse_dofs": 8.0,
+        "coarse_active": 1.0,
+        "dense_residual": 1.3156674867812987e-14
+      },
+      {
+        "case": "mixed-p3-assembled-mpi2",
+        "dense_max_abs": 7.525091660909311e-13,
+        "duplicate_max_abs": 0.0,
+        "dofs": 112.0,
+        "iterations": 35.0,
+        "true_residual": 5.877291255020126e-13,
+        "rhs_norm": 4.852346938047565,
+        "pc": "q1_gamg_plus_jacobi",
+        "nullspace": 0.0,
+        "free_coarse_dofs": 8.0,
+        "coarse_active": 1.0,
+        "dense_residual": 1.3156674867812987e-14
+      },
+      {
+        "case": "mixed-p3-partial_assembly-mpi1",
+        "dense_max_abs": 7.531752999057062e-13,
+        "duplicate_max_abs": 0.0,
+        "dofs": 112.0,
+        "iterations": 35.0,
+        "true_residual": 5.885633837360274e-13,
+        "rhs_norm": 4.852346938047565,
+        "pc": "q1_gamg_plus_jacobi",
+        "nullspace": 0.0,
+        "free_coarse_dofs": 8.0,
+        "coarse_active": 1.0,
+        "dense_residual": 1.3156674867812987e-14
+      },
+      {
+        "case": "mixed-p3-partial_assembly-mpi2",
+        "dense_max_abs": 7.531752999057062e-13,
+        "duplicate_max_abs": 0.0,
+        "dofs": 112.0,
+        "iterations": 35.0,
+        "true_residual": 5.885633837360274e-13,
+        "rhs_norm": 4.852346938047565,
+        "pc": "q1_gamg_plus_jacobi",
+        "nullspace": 0.0,
+        "free_coarse_dofs": 8.0,
+        "coarse_active": 1.0,
+        "dense_residual": 1.3156674867812987e-14
+      },
+      {
+        "case": "dirichlet-p3-assembled",
+        "independent_errors": {
+          "volume": 1.0272240000000001,
+          "integral": 5.040526385035096,
+          "l2": 3.234775963600036e-15,
+          "h1": 2.3044909573585212e-14,
+          "nodal_max_abs": 8.881784197001252e-15
+        },
+        "duplicate_max_abs": 0.0,
+        "dofs": 112.0,
+        "iterations": 21.0,
+        "true_residual": 5.0317727762788787e-14,
+        "rhs_norm": 61.23752889983048,
+        "pc": "jacobi_empty_q1",
+        "nullspace": 0.0,
+        "free_coarse_dofs": 0.0,
+        "coarse_active": 0.0
+      },
+      {
+        "case": "dirichlet-p3-partial_assembly",
+        "independent_errors": {
+          "volume": 1.0272240000000001,
+          "integral": 5.040526385035094,
+          "l2": 1.696237083687892e-15,
+          "h1": 1.5615394290622312e-14,
+          "nodal_max_abs": 5.329070518200751e-15
+        },
+        "duplicate_max_abs": 0.0,
+        "dofs": 112.0,
+        "iterations": 21.0,
+        "true_residual": 3.741336286148067e-14,
+        "rhs_norm": 61.23752889983048,
+        "pc": "jacobi_empty_q1",
+        "nullspace": 0.0,
+        "free_coarse_dofs": 0.0,
+        "coarse_active": 0.0
+      },
+      {
+        "case": "neumann-p3-assembled",
+        "independent_errors": {
+          "volume": 1.0000000000000009,
+          "integral": -2.8236961380212477e-15,
+          "l2": 2.827638929989062e-14,
+          "h1": 1.8211114006473886e-13,
+          "nodal_max_abs": 2.9043434324194095e-13
+        },
+        "duplicate_max_abs": 0.0,
+        "dofs": 112.0,
+        "iterations": 31.0,
+        "true_residual": 1.0667428808332127e-13,
+        "rhs_norm": 3.023843288740883,
+        "pc": "q1_gamg_plus_jacobi",
+        "nullspace": 1.0,
+        "free_coarse_dofs": 11.0,
+        "coarse_active": 1.0
+      },
+      {
+        "case": "neumann-p3-partial_assembly",
+        "independent_errors": {
+          "volume": 1.0000000000000009,
+          "integral": -2.9308153126628156e-15,
+          "l2": 2.6681732703992185e-14,
+          "h1": 1.7979944072474035e-13,
+          "nodal_max_abs": 3.1530333899354446e-13
+        },
+        "duplicate_max_abs": 0.0,
+        "dofs": 112.0,
+        "iterations": 31.0,
+        "true_residual": 9.788260468811547e-14,
+        "rhs_norm": 3.023843288740883,
+        "pc": "q1_gamg_plus_jacobi",
+        "nullspace": 1.0,
+        "free_coarse_dofs": 11.0,
+        "coarse_active": 1.0
+      },
+      {
+        "case": "sine-p3-n2",
+        "independent_errors": {
+          "volume": 1.0000000000000013,
+          "integral": 4.258110001953697,
+          "l2": 0.0011579593144097097,
+          "h1": 0.023396625324659703,
+          "nodal_max_abs": 0.0020048205269391772
+        },
+        "dofs": 343.0,
+        "iterations": 22.0,
+        "true_residual": 7.435202591953208e-12,
+        "rhs_norm": 66.28892759200502,
+        "pc": "q1_diagonal_plus_jacobi",
+        "nullspace": 0.0,
+        "free_coarse_dofs": 1.0,
+        "coarse_active": 1.0
+      },
+      {
+        "case": "sine-p3-n4",
+        "independent_errors": {
+          "volume": 0.9999999999999446,
+          "integral": 4.258013576321196,
+          "l2": 7.587068154854872e-05,
+          "h1": 0.002933832034015254,
+          "nodal_max_abs": 0.00020059751270373738
+        },
+        "dofs": 2197.0,
+        "iterations": 48.0,
+        "true_residual": 1.3344435467458494e-11,
+        "rhs_norm": 126.67396020673837,
+        "pc": "q1_gamg_plus_jacobi",
+        "nullspace": 0.0,
+        "free_coarse_dofs": 27.0,
+        "coarse_active": 1.0
+      },
+      {
+        "case": "sine-p3-n8",
+        "independent_errors": {
+          "volume": 1.0000000000002167,
+          "integral": 4.25801229464114,
+          "l2": 4.810824300227738e-06,
+          "h1": 0.00036690873940299303,
+          "nodal_max_abs": 1.4111687265838668e-05
+        },
+        "dofs": 15625.0,
+        "iterations": 57.0,
+        "true_residual": 4.128006254890529e-11,
+        "rhs_norm": 250.14444339026358,
+        "pc": "q1_gamg_plus_jacobi",
+        "nullspace": 0.0,
+        "free_coarse_dofs": 343.0,
+        "coarse_active": 1.0
+      },
+      {
+        "case": "inspect-p3-partial",
+        "operator": "partial_assembly",
+        "dofs": 112,
+        "constraints": 16,
+        "graph_entries": 0
+      },
+      {
+        "case": "wrong-prepared-degree",
+        "expected_rejection": "Invalid or mismatching scalar_hex_qp partition data"
+      },
+      {
+        "case": "q1-partial-rejected",
+        "expected_rejection": "partial_assembly requires Hex degree 2 or 3"
+      },
+      {
+        "case": "prism-high-order-rejected",
+        "expected_rejection": "High-order scalar partitions require Hex8 geometry"
+      },
+      {
+        "case": "global-integral-overflow-rejected",
+        "expected_rejection": "Nonfinite global high-order Hex diagnostic integral",
+        "ranks": 2,
+        "source": 1e+308,
+        "volume": 2.0
+      }
+    ]
+  },
+  "lifted_rhs": {
+    "scenarios_including_inspect_and_rejections": 13,
+    "commands": 22,
+    "norm_abs_difference": {
+      "mixed-p2-assembled-mpi1": 8.881784197001252e-16,
+      "mixed-p2-assembled-mpi2": 8.881784197001252e-16,
+      "mixed-p2-partial_assembly-mpi1": 8.881784197001252e-16,
+      "mixed-p2-partial_assembly-mpi2": 8.881784197001252e-16,
+      "mixed-p3-assembled-mpi1": 1.7763568394002505e-15,
+      "mixed-p3-assembled-mpi2": 1.7763568394002505e-15,
+      "mixed-p3-partial_assembly-mpi1": 1.7763568394002505e-15,
+      "mixed-p3-partial_assembly-mpi2": 1.7763568394002505e-15
+    }
+  },
+  "first_failure": {
+    "original_case": "dirichlet-p2-assembled",
+    "observed": "PETSc MPI_ABORT after GAMG signal violation with all Q1 vertices constrained",
+    "fix_commit": "8769a8c5b202c524e32b519ea7d701e0648f8ad1",
+    "recovery": "No coarse application for empty prolongation; exact Jacobi inverse of diagonal constrained Q1 system for one free coarse row; full CTest passed."
+  }
+}

@@ -1,5 +1,9 @@
 # EONSim Codex Development Progress
 
+## FEM-GEN-14 至 22 · 2026-12-08
+
+接续 GEN13 的 PR #109 已上传时变 Robin、不同阶 Stokes、通用支撑图与采样、Hex/Prism、固定及移动非匹配界面、高阶张量求解和 schema/inspect。PETSc 3.23.7 Release 的 25 项新增路径集成检查通过，增量选测执行 10 组 Python 共 107 项。G2、G3、G4、G6、G7、G8 的输入与实测范围见[逐项验收](FEM_GEN_14_22.md)，每次运行均区分本地证据和 Actions 收据。远端最终状态见 [PR #109](https://github.com/saitoasukakawaii/EONSim-new/pull/109)。
+
 ## FEM-GEN-13 · 规定时程的非负反应算子 · 2026-12-07
 
 状态：**review（实现及源码验证完成，最终文档检查和合并见 PR #108）**。从已合并 GEN12 的 `main@2057ba9ba775d8756970782d41e59980de8608b8` 接续；生产先上传 `a19a2a576829cf93c729ac572ad7587c52280922`，原测试为 `90365ad85baab0ebf9d0dd77221bd5356406906b`，独立衰减补充为 `8be34057b8945bf4cdd4f828b8d2a09d2d7c992a`。用户已授权先上传代码、最后合并，不增加确认步骤。

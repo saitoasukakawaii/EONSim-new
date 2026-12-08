@@ -1,6 +1,7 @@
 #include "eonsim/fsi_domains.hpp"
 #include "eonsim/boundary_geometry.hpp"
 #include "eonsim/tet4.hpp"
+#include "eonsim/reference_projection.hpp"
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -19,13 +20,15 @@ MeshPartition read_fsi_domains(const std::filesystem::path& path,const FsiDomain
     std::set<int> ft,st;
     for(const auto& f:fluid.boundary) { ft.insert(f.physical_tag); if(f.physical_tag==config.fluid_interface) fn.insert(f.nodes.begin(),f.nodes.end()); }
     for(const auto& f:solid.boundary) { st.insert(f.physical_tag); if(f.physical_tag==config.solid_interface) sn.insert(f.nodes.begin(),f.nodes.end()); }
-    if(fn.empty()||fn.size()!=sn.size()) throw std::runtime_error("FSI interface node count mismatch");
+    if(fn.empty()||sn.empty()||(!config.reference_projection&&fn.size()!=sn.size())) throw std::runtime_error("FSI interface node count mismatch");
     for(int t:ft) if(st.count(t)) throw std::runtime_error("Independent FSI boundary tags must be disjoint");
     for(int t:config.pressure_tags) if(!ft.count(t)) throw std::runtime_error("FSI pressure tag missing");
     for(const auto& support:config.wall_supports) if(!st.count(support.first))
         throw std::runtime_error("FSI wall support requires a solid exterior tag: "+std::to_string(support.first));
     auto check_tags=[](const auto& entries,const auto& tags) { for(const auto& c:entries) if(!tags.count(c.tag)) throw std::runtime_error("FSI constraint tag missing"); };
     check_tags(config.fluid_constraints,ft); check_tags(config.mesh_constraints,ft); check_tags(config.solid_constraints,st);
+    std::vector<LocalId> mapping(solid.nodes.size(),-1);
+    if(!config.reference_projection) {
     using Bin=Space3::Vector<long long>;
     auto bin=[&](const Point& p) { Bin b{}; for(int c=0;c<Space3::dimension;++c) {
         const double v=std::floor(p[c]/config.match_tolerance);
@@ -34,7 +37,7 @@ MeshPartition read_fsi_domains(const std::filesystem::path& path,const FsiDomain
     } return b; };
     std::map<Bin,std::vector<LocalId>> bins;
     for(auto n:fn) bins[bin(fluid.nodes[n].position)].push_back(n);
-    std::vector<LocalId> mapping(solid.nodes.size(),-1); std::set<LocalId> used;
+    std::set<LocalId> used;
     for(auto n:sn) {
         const auto& x=solid.nodes[n].position; const auto center=bin(x); LocalId match=-1;
         for(int i=-1;i<=1;++i) for(int j=-1;j<=1;++j) for(int k=-1;k<=1;++k) {
@@ -60,6 +63,7 @@ MeshPartition read_fsi_domains(const std::filesystem::path& path,const FsiDomain
         if(dot> -1+1e-8 || std::abs(g.area-found->second.area)>1e-8*std::max(g.area,found->second.area)) throw std::runtime_error("FSI interface normals/areas mismatch");
     }
     if(matched.size()!=faces.size()) throw std::runtime_error("Incomplete FSI interface faces");
+    }
     MeshPartition joined; joined.nodes=fluid.nodes;
     for(std::size_t n=0;n<solid.nodes.size();++n) if(mapping[n]<0) {
         if(joined.nodes.size()>=static_cast<std::size_t>(std::numeric_limits<LocalId>::max())) throw std::runtime_error("Joined mesh exceeds local index range");
@@ -75,11 +79,12 @@ MeshPartition read_fsi_domains(const std::filesystem::path& path,const FsiDomain
             if(is_solid) for(auto& n:cell.nodes) n=mapping[n];
             cell.global_id=joined.cells.size()+1; joined.cells.push_back(cell);
         }
-        for(auto f:mesh.boundary) if(f.physical_tag!=(is_solid?config.solid_interface:config.fluid_interface)) {
+        for(auto f:mesh.boundary) if(config.reference_projection||f.physical_tag!=(is_solid?config.solid_interface:config.fluid_interface)) {
             if(is_solid) for(auto& n:f.nodes) n=mapping[n];
             f.global_id=joined.boundary.size()+1; joined.boundary.push_back(f);
         }
     }
+    if(config.reference_projection)build_reference_projection(joined,config.fluid_interface,config.solid_interface,config.match_tolerance);
     initialize_serial_partition(joined); return joined;
 }
 }

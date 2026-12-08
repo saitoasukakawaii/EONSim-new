@@ -10,6 +10,7 @@ FsiAssemblyPlan::FsiAssemblyPlan(const MeshPartition& mesh,const ReducedLayout& 
                     std::vector<PetscInt>* residual_rows) {
     static_assert(Tet4Elastic::dofs*Tet4Elastic::dofs<=std::numeric_limits<std::uint16_t>::max());
     const int nc=reduced.components;
+    weighted=mesh.reference_projection;
     std::size_t slots=0;
     for(const auto& cell:mesh.cells) slots+=fsi_cell_components(nc,domains,cell.physical_tag).dofs();
     cells.reserve(mesh.cells.size()); rows.reserve(slots); columns.reserve(slots); mesh_trace.reserve(slots);
@@ -24,7 +25,8 @@ FsiAssemblyPlan::FsiAssemblyPlan(const MeshPartition& mesh,const ReducedLayout& 
             for(int c=active.first;c<active.first+active.count;++c) {
                 const auto map=reduced.slot(static_cast<std::size_t>(nc)*node+c,1.);
                 rows.push_back(map.test_row); columns.push_back(map.column);
-                mesh_trace.push_back(reduced.interface_nodes[node]&&c>=Tet4Ale::mesh_offset&&c<Tet4Ale::components);
+                mesh_trace.push_back(reduced.is_mesh_trace(static_cast<std::size_t>(nc)*node+c));
+                if(weighted)maps.push_back(map);
             }
         }
         if(touches_interface) interface_cells.push_back(e);
@@ -55,8 +57,17 @@ FsiAssemblyPlan::FsiAssemblyPlan(const MeshPartition& mesh,const ReducedLayout& 
         }
         cells.push_back(entry);
     }
+    if(weighted) {
+        test_offsets.push_back(0);
+        for(const auto& map:maps) {
+            map.test([&](PetscInt row,double weight){test_rows.push_back(row);test_weights.push_back(weight);});
+            test_offsets.push_back(test_rows.size());
+        }
+        for(auto& cell:cells){cell.residual_begin=test_offsets[cell.offset];cell.residual_end=test_offsets[cell.offset+cell.active.dofs()];}
+        cell_residual_entries=test_rows.size();
+    } else cell_residual_entries=rows.size();
     if(residual_rows) {
-        *residual_rows=rows;
+        *residual_rows=weighted?test_rows:rows;
         const auto append=[&](PetscInt row,double) {residual_rows->push_back(row);};
         for(const auto& outlet:reduced.outlets)
             outlet_residual_entries(reduced,outlet,nullptr,0.,0.,append);
@@ -67,18 +78,27 @@ FsiAssemblyPlan::FsiAssemblyPlan(const MeshPartition& mesh,const ReducedLayout& 
         const auto visit_cell=[&](const FsiCellAssembly& cell,const auto& visit) {
             const auto active=cell.active;
             const int nd=active.dofs();
+            if(weighted) {
+                for(int row=0;row<nd;++row)for(int col=0;col<nd;++col) {
+                    if(!fsi_cell_coupling(active.first+row%active.count,active.first+col%active.count,blocks))continue;
+                    maps[cell.offset+row].test([&](PetscInt r,double rw) {
+                        maps[cell.offset+col].trial([&](PetscInt c,double cw){visit(r,c,static_cast<std::uint16_t>(nd*row+col),rw*cw);});
+                    });
+                }
+                return;
+            }
             for(int row=0;row<nd;++row) {
                 if(rows[cell.offset+row]<0) continue;
                 for(int col=0;col<nd;++col) {
                     if(columns[cell.offset+col]<0||!fsi_cell_coupling(active.first+row%active.count,active.first+col%active.count,blocks)) continue;
-                    visit(rows[cell.offset+row],columns[cell.offset+col],static_cast<std::uint16_t>(nd*row+col));
+                    visit(rows[cell.offset+row],columns[cell.offset+col],static_cast<std::uint16_t>(nd*row+col),1.);
                 }
             }
         };
         // Count before allocation, avoiding vector growth/copies of the large
         // COO index arrays. Numeric evaluation uses only compact local slots.
         std::size_t cell_entries=0,port_entries=0;
-        for(const auto& cell:cells) visit_cell(cell,[&](PetscInt,PetscInt,std::uint16_t){++cell_entries;});
+        for(const auto& cell:cells) visit_cell(cell,[&](PetscInt,PetscInt,std::uint16_t,double){++cell_entries;});
         for(const auto& outlet:reduced.outlets)
             outlet_jacobian_entries(reduced,outlet,nullptr,1.,0.,0.,mesh.rank==mesh.ranks-1,
                 [&](PetscInt,PetscInt,double){++port_entries;});
@@ -86,8 +106,9 @@ FsiAssemblyPlan::FsiAssemblyPlan(const MeshPartition& mesh,const ReducedLayout& 
         coo_rows.reserve(count); coo_columns.reserve(count); tangent_slots.reserve(cell_entries);
         for(auto& cell:cells) {
             cell.coo_begin=tangent_slots.size();
-            visit_cell(cell,[&](PetscInt row,PetscInt column,std::uint16_t slot) {
+            visit_cell(cell,[&](PetscInt row,PetscInt column,std::uint16_t slot,double weight) {
                 coo_rows.push_back(row); coo_columns.push_back(column); tangent_slots.push_back(slot);
+                if(weighted)tangent_weights.push_back(weight);
             });
             cell.coo_end=tangent_slots.size();
         }

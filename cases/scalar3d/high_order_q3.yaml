@@ -1,0 +1,18 @@
+mesh: high_order_hex.msh
+output: high_order_q3.vtu
+scalar3d:
+  degree: 3
+  assembly: partial_assembly
+  diffusivity: 1.3
+  manufactured: sine
+  boundaries:
+    - {region: x_min, type: dirichlet}
+    - {region: x_max, type: dirichlet}
+    - {region: y_min, type: dirichlet}
+    - {region: y_max, type: dirichlet}
+    - {region: z_min, type: dirichlet}
+    - {region: z_max, type: dirichlet}
+solver:
+  relative_tolerance: 2.0e-12
+  absolute_tolerance: 1.0e-12
+  maximum_iterations: 1500

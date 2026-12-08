@@ -2,7 +2,7 @@
 /** @file Format-independent first-order mesh input; no ownership or FE DoFs. */
 #include "eonsim/mesh.hpp"
 namespace eonsim {
-enum class CellType { point1=15, line2=1, tri3=2, quad4=3, tet4=4 };
+enum class CellType { point1=15, line2=1, tri3=2, quad4=3, tet4=4, hex8=5, prism6=6 };
 int cell_dimension(CellType type);
 int cell_vertices(CellType type);
 struct ImportElement {

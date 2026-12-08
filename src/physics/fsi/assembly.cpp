@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <exception>
 #include <iostream>
+#include <cmath>
 #ifdef _OPENMP
 #include <omp.h>
 #endif
@@ -21,7 +22,7 @@ void FsiStepAssembly<Elastic>::expand_slot(const std::vector<double>& x,std::vec
 template<bool Elastic>
 void FsiStepAssembly<Elastic>::expand_into(const std::vector<double>& x,std::vector<double>& full,bool owned_only) const {
     for(std::size_t i=0;i<full.size();++i)
-        if(!owned_only||reduced.local[i]<reduced.algebra.owned) expand_slot(x,full,i);
+        if(!owned_only||!reduced.needs_ghost(i)) expand_slot(x,full,i);
 }
 
 template<bool Elastic>
@@ -106,11 +107,32 @@ void FsiStepAssembly<Elastic>::assemble_phase(const std::vector<double>& x,Vec r
         const auto* trace=assembly_plan.mesh_trace.data()+cell.offset;
         for(std::size_t k=cell.coo_begin;k<cell.coo_end;++k) {
             const auto slot=assembly_plan.tangent_slots[k];
-            coo_values[assembly_plan.value_slots[k]]+=tangent[slot]*(trace[slot%nd]?mesh_dt:1.);
+            double value=tangent[slot]*(trace[slot%nd]?mesh_dt:1.);
+            if(assembly_plan.weighted)value*=assembly_plan.tangent_weights[k];
+            coo_values[assembly_plan.value_slots[k]]+=value;
+        }
+    };
+    const auto pack_residual=[&](const FsiCellAssembly& cell,const double* residual) {
+        if(!assembly_plan.weighted) {std::copy_n(residual,cell.active.dofs(),residual_values+cell.offset);return;}
+        for(int row=0;row<cell.active.dofs();++row) {
+            const auto slot=cell.offset+row;
+            for(auto k=assembly_plan.test_offsets[slot];k<assembly_plan.test_offsets[slot+1];++k)
+                residual_values[k]=assembly_plan.test_weights[k]*residual[row];
         }
     };
     const auto insert_cell=[&](const FsiCellAssembly& cell,const double* residual,double* tangent) {
         const int nd=cell.active.dofs();
+        if(assembly_plan.weighted) {
+            for(int row=0;row<nd;++row)assembly_plan.maps[cell.offset+row].test([&](PetscInt rrow,double rw) {
+                if(!options.residual_coo)EONSIM_PETSC(VecSetValue(r,rrow,rw*residual[row],ADD_VALUES));
+                if(j&&!coo_jacobian)for(int col=0;col<nd;++col) {
+                    if(!fsi_cell_coupling(cell.active.first+row%cell.active.count,cell.active.first+col%cell.active.count,cell_blocks))continue;
+                    const double value=rw*tangent[nd*row+col]*(assembly_plan.mesh_trace[cell.offset+col]?mesh_dt:1.);
+                    assembly_plan.maps[cell.offset+col].trial([&](PetscInt column,double cw){EONSIM_PETSC(MatSetValue(j,rrow,column,value*cw,ADD_VALUES));});
+                }
+            });
+            return;
+        }
         const auto* rows=assembly_plan.rows.data()+cell.offset;
         if(!options.residual_coo) EONSIM_PETSC(VecSetValues(r,nd,rows,residual,ADD_VALUES));
         if(j&&!coo_jacobian) {
@@ -181,7 +203,7 @@ void FsiStepAssembly<Elastic>::assemble_phase(const std::vector<double>& x,Vec r
             const auto& cell=assembly_plan.cells[e];
             local_residual(e,full,j!=nullptr,cell.active,workspace.element_residual,workspace.element_tangent,workspace.events);
             measured(workspace.events.insert,[&] {
-                if(options.residual_coo) std::copy(workspace.element_residual.begin(),workspace.element_residual.end(),residual_values+cell.offset);
+                if(options.residual_coo) pack_residual(cell,workspace.element_residual.data());
                 if(coo_jacobian) pack_tangent(cell,workspace.element_tangent.data());
                 insert_cell(cell,workspace.element_residual.data(),workspace.element_tangent.data());
             });
@@ -233,7 +255,7 @@ void FsiStepAssembly<Elastic>::assemble_phase(const std::vector<double>& x,Vec r
                         auto& residual=workspace.worker_residual[worker]; auto& tangent=workspace.worker_tangent[worker];
                         const auto e=cell_index(begin+item); const auto& cell=assembly_plan.cells[e];
                         local_residual(e,full,j!=nullptr,cell.active,residual,tangent,workspace.unmeasured);
-                        if(options.residual_coo) std::copy(residual.begin(),residual.end(),residual_values+cell.offset);
+                        if(options.residual_coo) pack_residual(cell,residual.data());
                         else std::copy(residual.begin(),residual.end(),workspace.batch_residual.data()+item*Layout::dofs);
                         if(j) std::copy(tangent.begin(),tangent.end(),workspace.batch_tangent.data()+item*Layout::dofs*Layout::dofs);
                         // The last item exercises a non-master worker
@@ -291,7 +313,7 @@ void FsiStepAssembly<Elastic>::assemble_phase(const std::vector<double>& x,Vec r
     // Port and body scalars may be ghosts even when their adjacent
     // cells are local; evaluate these exactly once after the exchange.
     if(owned_phase) return;
-    std::size_t coo_cursor=assembly_plan.tangent_slots.size(),residual_cursor=assembly_plan.rows.size();
+    std::size_t coo_cursor=assembly_plan.tangent_slots.size(),residual_cursor=assembly_plan.cell_residual_entries;
     const auto add_entry=[&](PetscInt row,PetscInt col,double value) {
         if(coo_jacobian) coo_values[assembly_plan.value_slots[coo_cursor++]]+=value;
         else EONSIM_PETSC(MatSetValue(j,row,col,value,ADD_VALUES));
@@ -352,12 +374,12 @@ void FsiStepAssembly<Elastic>::action_phase(const std::vector<double>& x,const s
     if(!workspace.action_ready) throw std::logic_error("FSI action requires a current frozen Newton state");
     const auto expand_direction=[&](std::size_t i) {
         const auto map=reduced.slot(i,mesh_dt);
-        workspace.action_direction[i]=map.local<0?0.:map.trial_weight*direction.at(map.local);
+        workspace.action_direction[i]=map.expand(direction);
         if(i%nc<3&&inlet_nodes[i/nc]) workspace.action_direction[i]=0.;
     };
     if(cells&&!owned_phase) for(const auto i:halo_slots) expand_direction(i);
     else for(std::size_t i=0;i<workspace.action_direction.size();++i)
-        if(!owned_phase||reduced.local[i]<reduced.algebra.owned) expand_direction(i);
+        if(!owned_phase||!reduced.needs_ghost(i)) expand_direction(i);
     const auto count=cells?cells->size():mesh.cells.size();
     const auto index=[&](std::size_t i){return cells?(*cells)[i]:i;};
     const std::size_t width=options.action_simd?4:1;
@@ -433,7 +455,9 @@ void FsiStepAssembly<Elastic>::action_phase(const std::vector<double>& x,const s
         // independent lane arithmetic. No shared nodal scatter in SIMD.
         for(std::size_t item=0;item<batch_count;++item) {
             const auto& cell=assembly_plan.cells[index(begin+item)];
-            EONSIM_PETSC(VecSetValues(output,cell.active.dofs(),assembly_plan.rows.data()+cell.offset,responses[item].data(),ADD_VALUES));
+            if(assembly_plan.weighted) {
+                for(int row=0;row<cell.active.dofs();++row)assembly_plan.maps[cell.offset+row].test([&](PetscInt r,double w){EONSIM_PETSC(VecSetValue(output,r,w*responses[item][row],ADD_VALUES));});
+            } else EONSIM_PETSC(VecSetValues(output,cell.active.dofs(),assembly_plan.rows.data()+cell.offset,responses[item].data(),ADD_VALUES));
         }
     }
     // Port scalars/current face geometry may depend on ghosts even if
@@ -452,6 +476,67 @@ void FsiStepAssembly<Elastic>::action_phase(const std::vector<double>& x,const s
     }
     if(!Elastic&&mesh.rank==mesh.ranks-1)
         add_action(reduced.body,reduced.body,f.mass/solid_dt+f.damping+mesh_dt*f.stiffness);
+}
+
+template<bool Elastic>
+std::array<double,3> FsiStepAssembly<Elastic>::verify_projected_action(MPI_Comm comm,const std::vector<double>& x,const std::string& field) {
+    if(!mesh.reference_projection||!options.matrix_free)throw std::runtime_error("Projected action verification requires reference projection and exact matrix-free mode");
+    const auto& l=reduced.algebra;constexpr double epsilon=1e-6;
+    std::vector<double> direction(x.size()),plus=x,minus=x;
+    // Select owned independent representatives, then refresh their ghost values.
+    // A trace direction perturbs structure unknowns and reaches the slave fluid/ALE
+    // only through the same weighted trial map used by Newton.
+    if(field=="all") {
+        for(std::size_t i=0;i<x.size();++i)direction[i]=std::sin(.37*(l.local_to_global[i]+1.));
+    } else {
+        const bool trace=field=="interface";
+        for(const auto row:l.fields.at(trace?"structure":field)) {
+            const auto local=row-l.begin;
+            if(!trace||l.owned_interface.at(local))direction.at(local)=std::sin(.37*(row+1.));
+        }
+        const auto ghost_count=static_cast<PetscInt>(x.size())-l.owned;
+        PetscOwner<Vec,VecDestroy> v;
+        EONSIM_PETSC(VecCreateGhostWithArray(comm,l.owned,l.global,ghost_count,
+            ghost_count?l.local_to_global.data()+l.owned:nullptr,direction.data(),v.put()));
+        EONSIM_PETSC(VecGhostUpdateBegin(v.get(),INSERT_VALUES,SCATTER_FORWARD));
+        EONSIM_PETSC(VecGhostUpdateEnd(v.get(),INSERT_VALUES,SCATTER_FORWARD));
+        PetscReal norm=0;
+        EONSIM_PETSC(VecNorm(v.get(),NORM_INFINITY,&norm));
+        if(norm==0.)return {0.,0.,0.};
+    }
+    for(std::size_t i=0;i<x.size();++i){plus[i]+=epsilon*direction[i];minus[i]-=epsilon*direction[i];}
+    const auto state=expand(x),p=expand(plus),m=expand(minus);
+    std::vector<double> physical_direction(state.size());
+    for(std::size_t i=0;i<state.size();++i)physical_direction[i]=reduced.slot(i,mesh_dt).expand(direction);
+    PetscOwner<Vec,VecDestroy> action,assembled,finite_difference;
+    EONSIM_PETSC(VecCreateMPI(comm,l.owned,l.global,action.put()));EONSIM_PETSC(VecDuplicate(action.get(),assembled.put()));EONSIM_PETSC(VecDuplicate(action.get(),finite_difference.put()));
+    EONSIM_PETSC(VecSet(action.get(),0.));EONSIM_PETSC(VecSet(assembled.get(),0.));EONSIM_PETSC(VecSet(finite_difference.get(),0.));
+    int bad=0,any=0;
+    try {
+        prepare_action(x);action_phase(x,direction,action.get(),nullptr,false);
+        std::vector<double> r,j,rp,rm,unused;
+        for(std::size_t e=0;e<mesh.cells.size();++e) {
+            const auto& cell=assembly_plan.cells[e];const auto active=cell.active;const int nd=active.dofs();
+            local_residual(e,state,true,active,r,j,workspace.unmeasured);
+            local_residual(e,p,false,active,rp,unused,workspace.unmeasured);local_residual(e,m,false,active,rm,unused,workspace.unmeasured);
+            for(int row=0;row<nd;++row) {
+                double product=0;
+                for(int col=0;col<nd;++col)product+=j[nd*row+col]*physical_direction[nc*mesh.cells[e].nodes[col/active.count]+active.first+col%active.count];
+                assembly_plan.maps[cell.offset+row].test([&](PetscInt id,double weight) {
+                    EONSIM_PETSC(VecSetValue(assembled.get(),id,weight*product,ADD_VALUES));
+                    EONSIM_PETSC(VecSetValue(finite_difference.get(),id,weight*(rp[row]-rm[row])/(2*epsilon),ADD_VALUES));
+                });
+            }
+        }
+    } catch(const std::exception&){bad=1;}
+    MPI_Allreduce(&bad,&any,1,MPI_INT,MPI_MAX,comm);if(any)throw std::runtime_error("Projected action verification local evaluation failed");
+    for(Vec v:{action.get(),assembled.get(),finite_difference.get()}){EONSIM_PETSC(VecAssemblyBegin(v));EONSIM_PETSC(VecAssemblyEnd(v));}
+    double norm=0,dense=0,fd=0;EONSIM_PETSC(VecNorm(action.get(),NORM_2,&norm));
+    EONSIM_PETSC(VecAXPY(assembled.get(),-1.,action.get()));EONSIM_PETSC(VecNorm(assembled.get(),NORM_2,&dense));
+    EONSIM_PETSC(VecAXPY(finite_difference.get(),-1.,action.get()));EONSIM_PETSC(VecNorm(finite_difference.get(),NORM_2,&fd));
+    dense/=std::max(norm,1e-30);fd/=std::max(norm,1e-30);
+    if(!std::isfinite(norm)||!std::isfinite(dense)||!std::isfinite(fd)||norm<=0||dense>1e-11||fd>5e-7)throw std::runtime_error("Projected global action differs from assembled tangent or central residual difference");
+    return {norm,dense,fd};
 }
 
 template struct FsiStepAssembly<false>;

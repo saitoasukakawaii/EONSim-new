@@ -1,0 +1,2912 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "EONSim case input, version 1",
+  "description": "Portable typed JSON/YAML input structure. The native parser and -inspect additionally validate finite arithmetic, mesh geometry, physical-name resolution, distributed plans and supported combinations. The schema does not add an expression language or alter legacy parser coercions.",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "type": "integer",
+      "const": 1,
+      "default": 1
+    },
+    "mesh": {
+      "type": "string",
+      "minLength": 1
+    },
+    "output": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\.vtu$"
+    },
+    "poisson": {
+      "$ref": "#/$defs/poisson"
+    },
+    "fluid": {
+      "$ref": "#/$defs/fluid"
+    },
+    "solid": {
+      "$ref": "#/$defs/solid"
+    },
+    "motion": {
+      "$ref": "#/$defs/motion"
+    },
+    "fsi": {
+      "$ref": "#/$defs/fsi"
+    },
+    "scalar2d": {
+      "$ref": "#/$defs/scalar2d"
+    },
+    "stokes2d": {
+      "$ref": "#/$defs/stokes2d"
+    },
+    "scalar3d": {
+      "$ref": "#/$defs/scalar3d"
+    },
+    "solver": {
+      "$ref": "#/$defs/solver"
+    },
+    "time_control": {
+      "$ref": "#/$defs/timeControl"
+    },
+    "time": {
+      "$ref": "#/$defs/time"
+    },
+    "layout": {
+      "$ref": "#/$defs/layout"
+    },
+    "fixed_interface": {
+      "$ref": "#/$defs/fixedInterface"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "mesh",
+    "output"
+  ],
+  "oneOf": [
+    {
+      "required": [
+        "poisson"
+      ]
+    },
+    {
+      "required": [
+        "fluid"
+      ]
+    },
+    {
+      "required": [
+        "solid"
+      ]
+    },
+    {
+      "required": [
+        "motion"
+      ]
+    },
+    {
+      "required": [
+        "fsi"
+      ]
+    },
+    {
+      "required": [
+        "scalar2d"
+      ]
+    },
+    {
+      "required": [
+        "stokes2d"
+      ]
+    },
+    {
+      "required": [
+        "scalar3d"
+      ]
+    },
+    {
+      "required": [
+        "fixed_interface"
+      ]
+    }
+  ],
+  "allOf": [
+    {
+      "if": {
+        "anyOf": [
+          {
+            "required": [
+              "stokes2d"
+            ]
+          },
+          {
+            "required": [
+              "scalar3d"
+            ]
+          },
+          {
+            "required": [
+              "fixed_interface"
+            ]
+          }
+        ]
+      },
+      "then": {
+        "not": {
+          "anyOf": [
+            {
+              "required": [
+                "time"
+              ]
+            },
+            {
+              "required": [
+                "time_control"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "if": {
+        "anyOf": [
+          {
+            "required": [
+              "poisson"
+            ]
+          },
+          {
+            "required": [
+              "scalar2d"
+            ]
+          },
+          {
+            "required": [
+              "stokes2d"
+            ]
+          },
+          {
+            "required": [
+              "scalar3d"
+            ]
+          },
+          {
+            "required": [
+              "motion"
+            ],
+            "properties": {
+              "motion": {
+                "required": [
+                  "mode"
+                ],
+                "properties": {
+                  "mode": {
+                    "const": "rigid"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "required": [
+              "fixed_interface"
+            ]
+          }
+        ]
+      },
+      "then": {
+        "properties": {
+          "solver": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "fields"
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "not": {
+          "anyOf": [
+            {
+              "required": [
+                "fluid"
+              ]
+            },
+            {
+              "required": [
+                "fsi"
+              ]
+            }
+          ]
+        }
+      },
+      "then": {
+        "properties": {
+          "solver": {
+            "properties": {
+              "pc_recipe": {
+                "const": ""
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "not": {
+          "required": [
+            "fsi"
+          ]
+        }
+      },
+      "then": {
+        "properties": {
+          "solver": {
+            "properties": {
+              "pc_recipe": {
+                "not": {
+                  "enum": [
+                    "added_mass",
+                    "monolithic_mg"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "fsi"
+        ],
+        "properties": {
+          "fsi": {
+            "required": [
+              "domains"
+            ],
+            "properties": {
+              "domains": {
+                "required": [
+                  "interface"
+                ],
+                "properties": {
+                  "interface": {
+                    "const": "reference_projection"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "time": {
+            "properties": {
+              "scheme": {
+                "const": "be"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "time"
+        ],
+        "properties": {
+          "time": {
+            "required": [
+              "scheme"
+            ],
+            "properties": {
+              "scheme": {
+                "enum": [
+                  "bdf2",
+                  "generalized_alpha"
+                ]
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "anyOf": [
+          {
+            "required": [
+              "scalar2d"
+            ],
+            "properties": {
+              "scalar2d": {
+                "required": [
+                  "mode"
+                ],
+                "properties": {
+                  "mode": {
+                    "const": "diffusion"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "required": [
+              "fluid"
+            ],
+            "properties": {
+              "fluid": {
+                "required": [
+                  "mode"
+                ],
+                "properties": {
+                  "mode": {
+                    "const": "transient"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "required": [
+              "solid"
+            ],
+            "properties": {
+              "solid": {
+                "required": [
+                  "mode"
+                ],
+                "properties": {
+                  "mode": {
+                    "const": "unload"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "required": [
+              "fsi"
+            ]
+          },
+          {
+            "required": [
+              "motion"
+            ],
+            "properties": {
+              "motion": {
+                "required": [
+                  "mode"
+                ],
+                "properties": {
+                  "mode": {
+                    "enum": [
+                      "uniform",
+                      "shear"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "$defs": {
+    "polynomial6": {
+      "oneOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "polynomial": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 6,
+              "maxItems": 6
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "polynomial"
+          ]
+        }
+      ]
+    },
+    "polynomial10": {
+      "oneOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "polynomial": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 10,
+              "maxItems": 10
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "polynomial"
+          ]
+        }
+      ]
+    },
+    "vectorPolynomial2": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/polynomial6"
+      },
+      "minItems": 2,
+      "maxItems": 2
+    },
+    "loadSeries": {
+      "type": "array",
+      "minItems": 2,
+      "prefixItems": [
+        {
+          "type": "array",
+          "prefixItems": [
+            {
+              "const": 0
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "items": false,
+          "minItems": 2,
+          "maxItems": 2
+        }
+      ],
+      "items": {
+        "type": "array",
+        "prefixItems": [
+          {
+            "type": "number",
+            "minimum": 0
+          },
+          {
+            "type": "number"
+          }
+        ],
+        "items": false,
+        "minItems": 2,
+        "maxItems": 2
+      },
+      "description": "Continuous piecewise linear [time,factor] samples. Native validation additionally requires strictly increasing times; the last value is held."
+    },
+    "operatorSeries": {
+      "type": "array",
+      "minItems": 2,
+      "prefixItems": [
+        {
+          "type": "array",
+          "prefixItems": [
+            {
+              "const": 0
+            },
+            {
+              "type": "number",
+              "minimum": 0
+            }
+          ],
+          "items": false,
+          "minItems": 2,
+          "maxItems": 2
+        }
+      ],
+      "items": {
+        "type": "array",
+        "prefixItems": [
+          {
+            "type": "number",
+            "minimum": 0
+          },
+          {
+            "type": "number",
+            "minimum": 0
+          }
+        ],
+        "items": false,
+        "minItems": 2,
+        "maxItems": 2
+      },
+      "description": "Continuous piecewise linear [time,factor] samples. Native validation additionally requires strictly increasing times; the last value is held."
+    },
+    "scalarFunction2d": {
+      "oneOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "polynomial": {
+              "oneOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  },
+                  "minItems": 6,
+                  "maxItems": 6
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  },
+                  "minItems": 10,
+                  "maxItems": 10
+                }
+              ]
+            },
+            "rate": {
+              "type": "number"
+            },
+            "time_series": {
+              "$ref": "#/$defs/loadSeries"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "polynomial"
+          ],
+          "allOf": [
+            {
+              "not": {
+                "required": [
+                  "rate",
+                  "time_series"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "diffusivity2d": {
+      "oneOf": [
+        {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 2,
+            "maxItems": 2
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        {
+          "type": "object",
+          "properties": {
+            "constant": {
+              "oneOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    },
+                    "minItems": 2,
+                    "maxItems": 2
+                  },
+                  "minItems": 2,
+                  "maxItems": 2
+                }
+              ]
+            },
+            "gradient": {
+              "type": "array",
+              "items": {
+                "oneOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "number"
+                      },
+                      "minItems": 2,
+                      "maxItems": 2
+                    },
+                    "minItems": 2,
+                    "maxItems": 2
+                  }
+                ]
+              },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "constant",
+            "gradient"
+          ]
+        }
+      ],
+      "description": "Scalar or symmetric tensor, optionally affine in physical x,y. Native closed-cell checks enforce symmetry, finite arithmetic and positive definiteness."
+    },
+    "capacity2d": {
+      "oneOf": [
+        {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        {
+          "type": "object",
+          "properties": {
+            "constant": {
+              "type": "number"
+            },
+            "gradient": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "constant",
+            "gradient"
+          ]
+        }
+      ]
+    },
+    "reaction2d": {
+      "oneOf": [
+        {
+          "type": "number",
+          "minimum": 0
+        },
+        {
+          "type": "object",
+          "properties": {
+            "constant": {
+              "type": "number"
+            },
+            "gradient": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            },
+            "time_series": {
+              "$ref": "#/$defs/operatorSeries"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "constant"
+          ],
+          "anyOf": [
+            {
+              "required": [
+                "gradient"
+              ]
+            },
+            {
+              "required": [
+                "time_series"
+              ]
+            }
+          ]
+        }
+      ],
+      "description": "A time table permits omitted zero gradient. A purely spatial map requires gradient. Native checks apply the effective coefficient on the closed support."
+    },
+    "robin2d": {
+      "oneOf": [
+        {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        {
+          "type": "object",
+          "properties": {
+            "constant": {
+              "type": "number"
+            },
+            "gradient": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            },
+            "time_series": {
+              "$ref": "#/$defs/operatorSeries"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "constant"
+          ],
+          "anyOf": [
+            {
+              "required": [
+                "gradient"
+              ]
+            },
+            {
+              "required": [
+                "time_series"
+              ]
+            }
+          ]
+        }
+      ],
+      "description": "A time table permits omitted zero gradient. A purely spatial map requires gradient. Native checks apply the effective coefficient on the closed support."
+    },
+    "scalarBoundary2d": {
+      "type": "object",
+      "properties": {
+        "region": {
+          "oneOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "integer",
+              "minimum": 1
+            }
+          ],
+          "description": "Physical name or positive integer tag. Native mesh resolution detects missing tags and aliases."
+        },
+        "type": {
+          "enum": [
+            "dirichlet",
+            "neumann",
+            "robin"
+          ]
+        },
+        "value": {
+          "$ref": "#/$defs/scalarFunction2d"
+        },
+        "coefficient": {
+          "$ref": "#/$defs/robin2d"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "region",
+        "type"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "type"
+            ],
+            "properties": {
+              "type": {
+                "const": "robin"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "coefficient"
+            ]
+          },
+          "else": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "coefficient"
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "scalarBoundary3d": {
+      "type": "object",
+      "properties": {
+        "region": {
+          "oneOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "integer",
+              "minimum": 1
+            }
+          ],
+          "description": "Physical name or positive integer tag. Native mesh resolution detects missing tags and aliases."
+        },
+        "type": {
+          "enum": [
+            "dirichlet",
+            "neumann",
+            "robin"
+          ]
+        },
+        "value": {
+          "$ref": "#/$defs/polynomial10"
+        },
+        "coefficient": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "region",
+        "type"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "type"
+            ],
+            "properties": {
+              "type": {
+                "const": "robin"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "coefficient"
+            ]
+          },
+          "else": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "coefficient"
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "scalar2d": {
+      "type": "object",
+      "properties": {
+        "degree": {
+          "enum": [
+            1,
+            2
+          ],
+          "default": 1
+        },
+        "mode": {
+          "enum": [
+            "poisson",
+            "diffusion"
+          ]
+        },
+        "diffusivity": {
+          "$ref": "#/$defs/diffusivity2d"
+        },
+        "capacity": {
+          "$ref": "#/$defs/capacity2d"
+        },
+        "reaction": {
+          "$ref": "#/$defs/reaction2d"
+        },
+        "dt": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "steps": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "manufactured": {
+          "enum": [
+            "",
+            "affine",
+            "quadratic",
+            "sine"
+          ]
+        },
+        "manufactured_rate": {
+          "type": "number"
+        },
+        "source": {
+          "$ref": "#/$defs/scalarFunction2d"
+        },
+        "initial": {
+          "$ref": "#/$defs/scalarFunction2d"
+        },
+        "boundaries": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/scalarBoundary2d"
+          },
+          "minItems": 1
+        },
+        "regions": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/diffusivity2d"
+          },
+          "description": "Keys are physical names or decimal tags; native resolution checks coverage, uniqueness and support."
+        },
+        "capacity_regions": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/capacity2d"
+          },
+          "description": "Keys are physical names or decimal tags; native resolution checks coverage, uniqueness and support."
+        },
+        "reaction_regions": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/reaction2d"
+          },
+          "description": "Keys are physical names or decimal tags; native resolution checks coverage, uniqueness and support."
+        },
+        "source_regions": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/scalarFunction2d"
+          },
+          "description": "Keys are physical names or decimal tags; native resolution checks coverage, uniqueness and support."
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "mode",
+        "boundaries"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "manufactured"
+            ],
+            "properties": {
+              "manufactured": {
+                "enum": [
+                  "affine",
+                  "quadratic",
+                  "sine"
+                ]
+              }
+            }
+          },
+          "then": {
+            "allOf": [
+              {
+                "not": {
+                  "anyOf": [
+                    {
+                      "required": [
+                        "source"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "initial"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "regions"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "source_regions"
+                      ]
+                    }
+                  ]
+                }
+              },
+              {
+                "properties": {
+                  "boundaries": {
+                    "items": {
+                      "not": {
+                        "anyOf": [
+                          {
+                            "required": [
+                              "value"
+                            ]
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            ]
+          },
+          "else": {
+            "properties": {
+              "boundaries": {
+                "items": {
+                  "required": [
+                    "value"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "mode"
+            ],
+            "properties": {
+              "mode": {
+                "const": "poisson"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "manufactured_rate": {
+                "const": 0
+              }
+            }
+          }
+        }
+      ]
+    },
+    "stokesBoundary2d": {
+      "type": "object",
+      "properties": {
+        "region": {
+          "oneOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "integer",
+              "minimum": 1
+            }
+          ],
+          "description": "Physical name or positive integer tag. Native mesh resolution detects missing tags and aliases."
+        },
+        "type": {
+          "const": "velocity"
+        },
+        "value": {
+          "$ref": "#/$defs/vectorPolynomial2"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "region",
+        "type",
+        "value"
+      ]
+    },
+    "stokes2d": {
+      "type": "object",
+      "properties": {
+        "viscosity": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "velocity_basis": {
+          "enum": [
+            "nodal",
+            "hierarchical"
+          ],
+          "default": "nodal"
+        },
+        "manufactured": {
+          "enum": [
+            "",
+            "patch",
+            "trigonometric"
+          ]
+        },
+        "source": {
+          "$ref": "#/$defs/vectorPolynomial2"
+        },
+        "boundaries": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/stokesBoundary2d"
+          },
+          "minItems": 1
+        }
+      },
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "manufactured"
+            ],
+            "properties": {
+              "manufactured": {
+                "enum": [
+                  "patch",
+                  "trigonometric"
+                ]
+              }
+            }
+          },
+          "then": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "source"
+                  ]
+                },
+                {
+                  "required": [
+                    "boundaries"
+                  ]
+                }
+              ]
+            }
+          },
+          "else": {
+            "required": [
+              "boundaries"
+            ]
+          }
+        }
+      ],
+      "description": "Steady Tri3 Taylor-Hood P2 velocity / P1 pressure. Both velocity coefficient bases use the same physical sampled output."
+    },
+    "scalar3d": {
+      "type": "object",
+      "properties": {
+        "diffusivity": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "degree": {
+          "enum": [
+            1,
+            2,
+            3
+          ],
+          "default": 1
+        },
+        "assembly": {
+          "enum": [
+            "assembled",
+            "partial_assembly"
+          ],
+          "default": "assembled"
+        },
+        "manufactured": {
+          "enum": [
+            "",
+            "linear",
+            "quadratic",
+            "cubic",
+            "sine"
+          ]
+        },
+        "source": {
+          "$ref": "#/$defs/polynomial10"
+        },
+        "boundaries": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/scalarBoundary3d"
+          },
+          "minItems": 1
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "boundaries"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "manufactured"
+            ],
+            "properties": {
+              "manufactured": {
+                "enum": [
+                  "linear",
+                  "quadratic",
+                  "cubic",
+                  "sine"
+                ]
+              }
+            }
+          },
+          "then": {
+            "allOf": [
+              {
+                "not": {
+                  "anyOf": [
+                    {
+                      "required": [
+                        "source"
+                      ]
+                    }
+                  ]
+                }
+              },
+              {
+                "properties": {
+                  "boundaries": {
+                    "items": {
+                      "not": {
+                        "anyOf": [
+                          {
+                            "required": [
+                              "value"
+                            ]
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            ]
+          },
+          "else": {
+            "properties": {
+              "boundaries": {
+                "items": {
+                  "required": [
+                    "value"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "degree"
+            ],
+            "properties": {
+              "degree": {
+                "enum": [
+                  2,
+                  3
+                ]
+              }
+            }
+          },
+          "then": {},
+          "else": {
+            "properties": {
+              "assembly": {
+                "const": "assembled"
+              },
+              "manufactured": {
+                "enum": [
+                  "",
+                  "linear",
+                  "quadratic"
+                ]
+              }
+            }
+          }
+        }
+      ],
+      "description": "Steady scalar diffusion. Degree 1 uses real Tet4/P1, Hex8/Q1 and Prism6; degrees 2 and 3 require an all-Hex8 mesh and equidistant nodal Qp. No basis key or transient/checkpoint/high-order HDF5 capability is implied."
+    },
+    "time": {
+      "type": "object",
+      "properties": {
+        "scheme": {
+          "enum": [
+            "be",
+            "bdf2",
+            "generalized_alpha"
+          ]
+        },
+        "rho_infinity": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "scheme"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "rho_infinity"
+            ],
+            "properties": {
+              "rho_infinity": {}
+            }
+          },
+          "then": {
+            "properties": {
+              "scheme": {
+                "const": "generalized_alpha"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "timeControl": {
+      "type": "object",
+      "properties": {
+        "max_retries": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 30
+        },
+        "minimum_dt": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "reduction": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "exclusiveMaximum": 1
+        },
+        "step_sizes": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "minItems": 0
+        },
+        "events": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "minItems": 0
+        }
+      },
+      "additionalProperties": false,
+      "description": "Events must additionally be strictly increasing. Scalar time-table knots are added by the native parser; initial-only tables do not add events."
+    },
+    "fieldTolerance": {
+      "type": "object",
+      "properties": {
+        "residual_scale": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "absolute_tolerance": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "relative_tolerance": {
+          "type": "number",
+          "minimum": 0,
+          "exclusiveMaximum": 1
+        },
+        "constraint_scale": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "constraint_tolerance": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "residual_scale"
+      ]
+    },
+    "solver": {
+      "type": "object",
+      "properties": {
+        "relative_tolerance": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "exclusiveMaximum": 1
+        },
+        "absolute_tolerance": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "maximum_iterations": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "fields": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {
+            "$ref": "#/$defs/fieldTolerance"
+          }
+        },
+        "pc_recipe": {
+          "enum": [
+            "",
+            "physics",
+            "quantity",
+            "hybrid",
+            "added_mass",
+            "monolithic_mg"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "layout": {
+      "type": "object",
+      "properties": {
+        "semantic_order": {
+          "const": "entity_first"
+        },
+        "storage_order": {
+          "const": "owner_node"
+        }
+      },
+      "additionalProperties": false
+    },
+    "pressureTime": {
+      "type": "object",
+      "properties": {
+        "amplitude": {
+          "type": "number"
+        },
+        "period": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "ramp_time": {
+          "type": "number",
+          "minimum": 0
+        },
+        "offset_samples": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 2,
+            "maxItems": 2
+          },
+          "minItems": 1
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "period"
+      ],
+      "oneOf": [
+        {
+          "required": [
+            "amplitude"
+          ]
+        },
+        {
+          "required": [
+            "offset_samples"
+          ]
+        }
+      ],
+      "description": "Native periodic sample checks require a zero start, ordered times within one period and compatible closing value."
+    },
+    "legacyVectorBoundary": {
+      "type": "object",
+      "properties": {
+        "tag": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "type": {
+          "enum": [
+            "velocity",
+            "displacement",
+            "traction"
+          ]
+        },
+        "value": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 3,
+          "maxItems": 3
+        },
+        "origin": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 3,
+          "maxItems": 3
+        },
+        "gradient": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 3,
+            "maxItems": 3
+          },
+          "minItems": 3,
+          "maxItems": 3
+        },
+        "ramp_time": {
+          "type": "number",
+          "minimum": 0
+        },
+        "components": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2
+          },
+          "minItems": 1,
+          "maxItems": 3,
+          "uniqueItems": true
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "tag",
+        "type",
+        "value"
+      ]
+    },
+    "legacyPressureBoundary": {
+      "type": "object",
+      "properties": {
+        "tag": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "type": {
+          "const": "pressure"
+        },
+        "value": {
+          "type": "number"
+        },
+        "ramp_time": {
+          "type": "number",
+          "minimum": 0
+        },
+        "components": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2
+          },
+          "minItems": 1,
+          "maxItems": 3,
+          "uniqueItems": true
+        },
+        "pressure_time": {
+          "$ref": "#/$defs/pressureTime"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "tag",
+        "type",
+        "value"
+      ],
+      "allOf": [
+        {
+          "not": {
+            "required": [
+              "ramp_time",
+              "pressure_time"
+            ]
+          }
+        }
+      ]
+    },
+    "legacyBoundary": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/legacyVectorBoundary"
+        },
+        {
+          "$ref": "#/$defs/legacyPressureBoundary"
+        }
+      ]
+    },
+    "poisson": {
+      "type": "object",
+      "properties": {
+        "diffusivity": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "exact_solution": {
+          "enum": [
+            "affine",
+            "quadratic"
+          ]
+        },
+        "dirichlet_tags": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "diffusivity",
+        "exact_solution",
+        "dirichlet_tags"
+      ]
+    },
+    "fluidRegion": {
+      "type": "object",
+      "properties": {
+        "tag": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "density": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "viscosity": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "tag",
+        "density",
+        "viscosity"
+      ]
+    },
+    "fluid": {
+      "type": "object",
+      "properties": {
+        "mode": {
+          "enum": [
+            "stokes",
+            "steady",
+            "transient"
+          ]
+        },
+        "density": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "viscosity": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "pressure_drop": {
+          "type": "number"
+        },
+        "dt": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "steps": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "ramp_time": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "outlet": {
+          "enum": [
+            "velocity",
+            "traction"
+          ]
+        },
+        "boundaries": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/legacyBoundary"
+          },
+          "minItems": 1
+        },
+        "pressure_gauge": {
+          "type": "object",
+          "properties": {
+            "node": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "value": {
+              "type": "number"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "node",
+            "value"
+          ]
+        },
+        "pressure_normalization": {
+          "const": "mean"
+        },
+        "regions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/fluidRegion"
+          },
+          "minItems": 1
+        },
+        "stabilization_tau": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "grad_div_viscosity": {
+          "type": "number",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "mode"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "boundaries"
+            ]
+          },
+          "then": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "pressure_drop"
+                  ]
+                },
+                {
+                  "required": [
+                    "outlet"
+                  ]
+                },
+                {
+                  "required": [
+                    "ramp_time"
+                  ]
+                }
+              ]
+            }
+          },
+          "else": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "pressure_gauge"
+                  ]
+                },
+                {
+                  "required": [
+                    "pressure_normalization"
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "not": {
+            "required": [
+              "pressure_gauge",
+              "pressure_normalization"
+            ]
+          }
+        }
+      ],
+      "description": "Legacy standalone fluid parser remains available. Native boundary component, gauge and mode-dependent checks are authoritative; -inspect does not currently support this entry."
+    },
+    "solidRegion": {
+      "type": "object",
+      "properties": {
+        "tag": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "young": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "poisson": {
+          "type": "number",
+          "exclusiveMinimum": -1,
+          "exclusiveMaximum": 0.5
+        },
+        "density": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "material": {
+          "enum": [
+            "linear",
+            "neo_hookean"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "tag",
+        "young",
+        "poisson",
+        "density"
+      ]
+    },
+    "solid": {
+      "type": "object",
+      "properties": {
+        "mode": {
+          "enum": [
+            "static",
+            "unload"
+          ]
+        },
+        "young": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "poisson": {
+          "type": "number",
+          "exclusiveMinimum": -1,
+          "exclusiveMaximum": 0.5
+        },
+        "density": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "traction": {
+          "type": "number"
+        },
+        "dt": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "steps": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "material": {
+          "enum": [
+            "linear",
+            "neo_hookean"
+          ]
+        },
+        "boundaries": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/legacyBoundary"
+          },
+          "minItems": 1
+        },
+        "regions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/solidRegion"
+          },
+          "minItems": 1
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "mode"
+      ],
+      "description": "Legacy solid entry; native boundary and material checks remain authoritative. -inspect does not currently support this entry."
+    },
+    "motion": {
+      "type": "object",
+      "properties": {
+        "mode": {
+          "enum": [
+            "uniform",
+            "shear",
+            "rigid"
+          ]
+        },
+        "dt": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "steps": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "speed": {
+          "type": "number"
+        },
+        "amplitude": {
+          "type": "number"
+        },
+        "mass": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "damping": {
+          "type": "number",
+          "minimum": 0
+        },
+        "stiffness": {
+          "type": "number",
+          "minimum": 0
+        },
+        "force": {
+          "type": "number"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "mode"
+      ]
+    },
+    "componentConstraint": {
+      "type": "object",
+      "properties": {
+        "tag": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "components": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2
+          },
+          "minItems": 1,
+          "maxItems": 3,
+          "uniqueItems": true
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "tag",
+        "components"
+      ]
+    },
+    "wallSupport": {
+      "type": "object",
+      "properties": {
+        "tag": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "stiffness": {
+          "type": "number",
+          "minimum": 0
+        },
+        "damping": {
+          "type": "number",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "tag"
+      ],
+      "anyOf": [
+        {
+          "required": [
+            "stiffness"
+          ]
+        },
+        {
+          "required": [
+            "damping"
+          ]
+        }
+      ]
+    },
+    "rcrOutlet": {
+      "type": "object",
+      "properties": {
+        "tag": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "proximal_resistance": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "distal_resistance": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "compliance": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "distal_pressure": {
+          "type": "number"
+        },
+        "initial_capacitor_pressure": {
+          "type": "number"
+        },
+        "moving_plane_axis": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2
+        },
+        "distal_pressure_time": {
+          "$ref": "#/$defs/pressureTime"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "tag",
+        "proximal_resistance",
+        "distal_resistance",
+        "compliance"
+      ]
+    },
+    "fsiDomains": {
+      "type": "object",
+      "properties": {
+        "solid_mesh": {
+          "type": "string",
+          "minLength": 1
+        },
+        "fluid_region": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "solid_region": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "fluid_interface": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "solid_interface": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "interface": {
+          "enum": [
+            "matching",
+            "reference_projection"
+          ],
+          "default": "matching"
+        },
+        "match_tolerance": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "pressure_tags": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "fluid_constraints": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/componentConstraint"
+          },
+          "minItems": 0
+        },
+        "mesh_constraints": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/componentConstraint"
+          },
+          "minItems": 0
+        },
+        "mesh_interface_overrides_constraints": {
+          "type": "boolean"
+        },
+        "solid_constraints": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/componentConstraint"
+          },
+          "minItems": 0
+        },
+        "wall_supports": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/wallSupport"
+          },
+          "minItems": 0
+        },
+        "rcr_outlet": {
+          "$ref": "#/$defs/rcrOutlet"
+        },
+        "rcr_outlets": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/rcrOutlet"
+          },
+          "minItems": 1
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "solid_mesh",
+        "fluid_region",
+        "solid_region",
+        "fluid_interface",
+        "solid_interface",
+        "pressure_tags",
+        "fluid_constraints",
+        "mesh_constraints",
+        "solid_constraints"
+      ],
+      "allOf": [
+        {
+          "not": {
+            "required": [
+              "rcr_outlet",
+              "rcr_outlets"
+            ]
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "interface"
+            ],
+            "properties": {
+              "interface": {
+                "const": "reference_projection"
+              }
+            }
+          },
+          "then": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "rcr_outlet"
+                  ]
+                },
+                {
+                  "required": [
+                    "rcr_outlets"
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "description": "Independent Tet4 domains. reference_projection uses fixed reference Tri3 interpolation, preserves independent traces and requires BE without RCR. Native inspection checks donor geometry, projection closure, region/tag relationships and constraints."
+    },
+    "flowRate": {
+      "type": "object",
+      "properties": {
+        "mean": {
+          "type": "number"
+        },
+        "amplitude": {
+          "type": "number"
+        },
+        "period": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "samples": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 2,
+            "maxItems": 2
+          },
+          "minItems": 1
+        },
+        "axis": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2
+        },
+        "direction": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 3,
+          "maxItems": 3
+        },
+        "lower": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 3,
+          "maxItems": 3
+        },
+        "upper": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 3,
+          "maxItems": 3
+        },
+        "profile": {
+          "enum": [
+            "rectangle",
+            "circle"
+          ]
+        },
+        "center": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 3,
+          "maxItems": 3
+        },
+        "radius": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "period"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "samples"
+            ]
+          },
+          "then": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "mean"
+                  ]
+                },
+                {
+                  "required": [
+                    "amplitude"
+                  ]
+                }
+              ]
+            }
+          },
+          "else": {
+            "required": [
+              "mean",
+              "amplitude"
+            ]
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "profile"
+            ],
+            "properties": {
+              "profile": {
+                "const": "circle"
+              }
+            }
+          },
+          "then": {
+            "allOf": [
+              {
+                "required": [
+                  "center",
+                  "radius"
+                ]
+              },
+              {
+                "not": {
+                  "anyOf": [
+                    {
+                      "required": [
+                        "lower"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "upper"
+                      ]
+                    }
+                  ]
+                }
+              },
+              {
+                "oneOf": [
+                  {
+                    "required": [
+                      "axis"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "direction"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          "else": {
+            "allOf": [
+              {
+                "required": [
+                  "axis",
+                  "lower",
+                  "upper"
+                ]
+              },
+              {
+                "not": {
+                  "anyOf": [
+                    {
+                      "required": [
+                        "direction"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "center"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "radius"
+                      ]
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "fsiInlet": {
+      "type": "object",
+      "properties": {
+        "tag": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "value": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 3,
+          "maxItems": 3
+        },
+        "origin": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 3,
+          "maxItems": 3
+        },
+        "gradient": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 3,
+            "maxItems": 3
+          },
+          "minItems": 3,
+          "maxItems": 3
+        },
+        "ramp_time": {
+          "type": "number",
+          "minimum": 0
+        },
+        "flow_rate": {
+          "$ref": "#/$defs/flowRate"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "tag"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "flow_rate"
+            ]
+          },
+          "then": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "value"
+                  ]
+                },
+                {
+                  "required": [
+                    "origin"
+                  ]
+                },
+                {
+                  "required": [
+                    "gradient"
+                  ]
+                }
+              ]
+            }
+          },
+          "else": {
+            "required": [
+              "value"
+            ]
+          }
+        }
+      ]
+    },
+    "fsi": {
+      "type": "object",
+      "properties": {
+        "dt": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "steps": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "mass": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "damping": {
+          "type": "number",
+          "minimum": 0
+        },
+        "stiffness": {
+          "type": "number",
+          "minimum": 0
+        },
+        "pressure": {
+          "type": "number"
+        },
+        "density": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "viscosity": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "body": {
+          "enum": [
+            "rigid",
+            "elastic"
+          ]
+        },
+        "young": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "poisson": {
+          "type": "number",
+          "exclusiveMinimum": -1,
+          "exclusiveMaximum": 0.5
+        },
+        "solid_density": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "thickness": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "material": {
+          "enum": [
+            "linear",
+            "neo_hookean",
+            "nhk_m94"
+          ]
+        },
+        "domains": {
+          "$ref": "#/$defs/fsiDomains"
+        },
+        "mesh_elasticity_poisson": {
+          "type": "number",
+          "exclusiveMinimum": -1,
+          "exclusiveMaximum": 0.5
+        },
+        "backflow_stabilization": {
+          "type": "number",
+          "minimum": 0
+        },
+        "stabilization_tau": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "stabilization_time_scale": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "stabilization_model": {
+          "enum": [
+            "volume",
+            "regular_tet"
+          ]
+        },
+        "grad_div_viscosity": {
+          "type": "number",
+          "minimum": 0
+        },
+        "pressure_time": {
+          "$ref": "#/$defs/pressureTime"
+        },
+        "output_interval": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "pressure_face_history": {
+          "type": "boolean"
+        },
+        "checkpoint_interval": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "inlet": {
+          "$ref": "#/$defs/fsiInlet"
+        }
+      },
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "anyOf": [
+              {
+                "required": [
+                  "domains"
+                ]
+              },
+              {
+                "required": [
+                  "inlet"
+                ]
+              },
+              {
+                "required": [
+                  "material"
+                ],
+                "properties": {
+                  "material": {
+                    "enum": [
+                      "neo_hookean",
+                      "nhk_m94"
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "then": {
+            "required": [
+              "body"
+            ],
+            "properties": {
+              "body": {
+                "const": "elastic"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "inlet"
+            ]
+          },
+          "then": {
+            "required": [
+              "domains"
+            ]
+          }
+        },
+        {
+          "not": {
+            "required": [
+              "stabilization_tau",
+              "stabilization_time_scale"
+            ]
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "stabilization_model"
+            ],
+            "properties": {
+              "stabilization_model": {
+                "const": "regular_tet"
+              }
+            }
+          },
+          "then": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "stabilization_tau"
+                  ]
+                },
+                {
+                  "required": [
+                    "grad_div_viscosity"
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "fixedScalarSide": {
+      "type": "object",
+      "properties": {
+        "region": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "trace": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "diffusivity": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "source": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "region",
+        "trace",
+        "diffusivity"
+      ],
+      "additionalProperties": false
+    },
+    "fixedScalarBoundary": {
+      "type": "object",
+      "properties": {
+        "tag": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "type": {
+          "enum": [
+            "dirichlet",
+            "outward_flux"
+          ]
+        },
+        "value": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "tag",
+        "type",
+        "value"
+      ],
+      "additionalProperties": false
+    },
+    "fixedElasticSide": {
+      "type": "object",
+      "properties": {
+        "region": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "trace": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "young": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "poisson": {
+          "type": "number",
+          "exclusiveMinimum": -1,
+          "exclusiveMaximum": 0.5
+        },
+        "body_force": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 3,
+          "maxItems": 3
+        }
+      },
+      "required": [
+        "region",
+        "trace",
+        "young",
+        "poisson"
+      ],
+      "additionalProperties": false
+    },
+    "fixedElasticBoundary": {
+      "type": "object",
+      "properties": {
+        "tag": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "type": {
+          "enum": [
+            "dirichlet",
+            "traction"
+          ]
+        },
+        "value": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 3,
+          "maxItems": 3
+        }
+      },
+      "required": [
+        "tag",
+        "type",
+        "value"
+      ],
+      "additionalProperties": false
+    },
+    "fixedInterface": {
+      "type": "object",
+      "properties": {
+        "model": {
+          "enum": [
+            "scalar",
+            "elastic"
+          ]
+        },
+        "master_mesh": {
+          "type": "string",
+          "minLength": 1
+        },
+        "slave": {},
+        "master": {},
+        "match_tolerance": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "boundaries": {
+          "type": "array",
+          "minItems": 1
+        }
+      },
+      "required": [
+        "model",
+        "master_mesh",
+        "slave",
+        "master",
+        "boundaries"
+      ],
+      "additionalProperties": false,
+      "if": {
+        "properties": {
+          "model": {
+            "const": "scalar"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "slave": {
+            "$ref": "#/$defs/fixedScalarSide"
+          },
+          "master": {
+            "$ref": "#/$defs/fixedScalarSide"
+          },
+          "boundaries": {
+            "items": {
+              "$ref": "#/$defs/fixedScalarBoundary"
+            }
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "slave": {
+            "$ref": "#/$defs/fixedElasticSide"
+          },
+          "master": {
+            "$ref": "#/$defs/fixedElasticSide"
+          },
+          "boundaries": {
+            "items": {
+              "$ref": "#/$defs/fixedElasticBoundary"
+            }
+          }
+        }
+      }
+    }
+  }
+}

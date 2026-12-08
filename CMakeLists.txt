@@ -62,6 +62,11 @@ include(EONSimModules)
 
 add_executable(eonsim src/main.cpp)
 target_link_libraries(eonsim PRIVATE eonsim_core)
+set(_eonsim_schema "${CMAKE_CURRENT_SOURCE_DIR}/docs/schema/eonsim-case-v1.schema.json")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${_eonsim_schema}")
+file(READ "${_eonsim_schema}" EONSIM_CASE_SCHEMA)
+configure_file(cmake/eonsim_case_schema.hpp.in generated/eonsim_case_schema.hpp @ONLY)
+target_include_directories(eonsim PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")
 
 if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
     target_compile_options(eonsim PRIVATE -Wall -Wextra -Wpedantic)

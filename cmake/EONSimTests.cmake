@@ -9,6 +9,88 @@
     endif()
     add_executable(verify_pc_plan tests/verify_pc_plan.cpp)
     target_link_libraries(verify_pc_plan PRIVATE EONSim::algebra)
+    add_executable(verify_form_graph tests/verify_form_graph.cpp)
+    add_executable(verify_stokes2d_element tests/verify_stokes2d_element.cpp)
+    add_executable(verify_stokes2d_layout tests/verify_stokes2d_layout.cpp)
+    target_link_libraries(verify_stokes2d_layout PRIVATE EONSim::core)
+    add_executable(verify_reference_interface tests/verify_reference_interface.cpp)
+    target_link_libraries(verify_reference_interface PRIVATE EONSim::core)
+    add_executable(verify_nonmatching_output tests/verify_nonmatching_output.cpp)
+    target_link_libraries(verify_nonmatching_output PRIVATE EONSim::core)
+    target_link_libraries(verify_stokes2d_element PRIVATE EONSim::kernels)
+    add_test(NAME stokes2d_element COMMAND verify_stokes2d_element)
+    set_tests_properties(stokes2d_element PROPERTIES TIMEOUT 30 LABELS "core;rank-1")
+    add_executable(verify_scalar3d_element tests/verify_scalar3d_element.cpp)
+    target_link_libraries(verify_scalar3d_element PRIVATE EONSim::geometry)
+    add_test(NAME scalar3d_element COMMAND verify_scalar3d_element)
+    set_tests_properties(scalar3d_element PROPERTIES TIMEOUT 30 LABELS "core;rank-1")
+    add_executable(verify_scalar3d_mesh tests/verify_scalar3d_mesh.cpp)
+    target_link_libraries(verify_scalar3d_mesh PRIVATE EONSim::mesh)
+    add_test(NAME scalar3d_mesh COMMAND verify_scalar3d_mesh
+        "${CMAKE_CURRENT_SOURCE_DIR}/cases/scalar3d/hex_prism.msh" "${CMAKE_CURRENT_BINARY_DIR}/scalar3d-mesh-parts")
+    set_tests_properties(scalar3d_mesh PROPERTIES TIMEOUT 30 LABELS "core;rank-1")
+    add_executable(verify_sampled_output tests/verify_sampled_output.cpp)
+    target_link_libraries(verify_sampled_output PRIVATE EONSim::io)
+    find_package(Python3 REQUIRED COMPONENTS Interpreter)
+    add_executable(verify_scalar_hex_element tests/verify_scalar_hex_element.cpp)
+    target_link_libraries(verify_scalar_hex_element PRIVATE EONSim::kernels)
+    add_test(NAME scalar_hex_element COMMAND verify_scalar_hex_element)
+    set_tests_properties(scalar_hex_element PROPERTIES TIMEOUT 30 LABELS "core;rank-1")
+    add_executable(verify_scalar_hex_layout tests/verify_scalar_hex_layout.cpp)
+    target_link_libraries(verify_scalar_hex_layout PRIVATE EONSim::core)
+    foreach(ranks IN ITEMS 1 2)
+        add_test(NAME scalar_hex_layout_mpi${ranks} COMMAND "${MPIEXEC_EXECUTABLE}" "${MPIEXEC_NUMPROC_FLAG}" ${ranks}
+            ${MPIEXEC_PREFLAGS} $<TARGET_FILE:verify_scalar_hex_layout> ${MPIEXEC_POSTFLAGS})
+        set_tests_properties(scalar_hex_layout_mpi${ranks} PROPERTIES TIMEOUT 30 PROCESSORS ${ranks} LABELS "core;rank-${ranks}")
+    endforeach()
+    add_test(NAME scalar_hex_verification COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_scalar_hex.py"
+        --exe $<TARGET_FILE:eonsim> --mpiexec "${MPIEXEC_EXECUTABLE}" --checks numerical
+        --work-parent "${CMAKE_CURRENT_BINARY_DIR}/scalar-hex-verification")
+    set_tests_properties(scalar_hex_verification PROPERTIES TIMEOUT 600 PROCESSORS 2 LABELS "core;rank-1;rank-2"
+        ENVIRONMENT "OMP_NUM_THREADS=1;OPENBLAS_NUM_THREADS=1;MKL_NUM_THREADS=1")
+    add_test(NAME case_schema COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_case_schema.py"
+        --exe $<TARGET_FILE:eonsim> --mpiexec "${MPIEXEC_EXECUTABLE}" --work-parent "${CMAKE_CURRENT_BINARY_DIR}/case-schema")
+    set_tests_properties(case_schema PROPERTIES TIMEOUT 300 PROCESSORS 2 LABELS "core;rank-1;rank-2")
+    add_test(NAME nonmatching_output COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_nonmatching_output.py"
+        --executable $<TARGET_FILE:eonsim> --output-executable $<TARGET_FILE:verify_nonmatching_output>
+        --mpiexec "${MPIEXEC_EXECUTABLE}" --work-parent "${CMAKE_CURRENT_BINARY_DIR}/nonmatching-output")
+    set_tests_properties(nonmatching_output PROPERTIES TIMEOUT 180 PROCESSORS 2 LABELS "core;rank-1;rank-2;mpi-failure")
+    add_test(NAME reference_interface COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_reference_interface.py"
+        --executable $<TARGET_FILE:eonsim> --patch-executable $<TARGET_FILE:verify_reference_interface>
+        --mpiexec "${MPIEXEC_EXECUTABLE}" --work-parent "${CMAKE_CURRENT_BINARY_DIR}/reference-interface")
+    set_tests_properties(reference_interface PROPERTIES TIMEOUT 300 PROCESSORS 4 LABELS "core;rank-1;rank-2;rank-4")
+    add_test(NAME nonmatching_fsi COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_nonmatching_fsi.py"
+        --executable $<TARGET_FILE:eonsim> --mpiexec "${MPIEXEC_EXECUTABLE}" --work-parent "${CMAKE_CURRENT_BINARY_DIR}/nonmatching-fsi")
+    set_tests_properties(nonmatching_fsi PROPERTIES TIMEOUT 300 PROCESSORS 2 LABELS "core;rank-1;rank-2")
+    add_test(NAME stokes2d_layout COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_stokes2d.py"
+        --checks edge-cases --exe $<TARGET_FILE:eonsim> --layout-executable $<TARGET_FILE:verify_stokes2d_layout>
+        --mpiexec "${MPIEXEC_EXECUTABLE}" --work-parent "${CMAKE_CURRENT_BINARY_DIR}/stokes2d-layout")
+    set_tests_properties(stokes2d_layout PROPERTIES TIMEOUT 90 PROCESSORS 2 LABELS "core;rank-1;rank-2")
+    foreach(model IN ITEMS stokes2d scalar3d)
+        add_test(NAME ${model}_verification COMMAND "${Python3_EXECUTABLE}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_${model}.py"
+            --exe $<TARGET_FILE:eonsim> --mpiexec "${MPIEXEC_EXECUTABLE}" --work-parent "${CMAKE_CURRENT_BINARY_DIR}/${model}-verification")
+        set_tests_properties(${model}_verification PROPERTIES TIMEOUT 300 PROCESSORS 2
+            LABELS "core;rank-1;rank-2" ENVIRONMENT "OMP_NUM_THREADS=1;OPENBLAS_NUM_THREADS=1;MKL_NUM_THREADS=1")
+    endforeach()
+    foreach(ranks IN ITEMS 1 2 4)
+        foreach(format IN ITEMS ascii binary)
+            add_test(NAME sampled_output_${format}_mpi${ranks} COMMAND "${Python3_EXECUTABLE}"
+                "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_sampled_output.py"
+                --executable $<TARGET_FILE:verify_sampled_output> --mpiexec "${MPIEXEC_EXECUTABLE}"
+                --ranks ${ranks} --format ${format} --work "${CMAKE_CURRENT_BINARY_DIR}/sampled_output_${format}_mpi${ranks}")
+            set_tests_properties(sampled_output_${format}_mpi${ranks} PROPERTIES TIMEOUT 30 PROCESSORS ${ranks}
+                LABELS "core;mpi-failure;rank-${ranks}")
+        endforeach()
+    endforeach()
+    target_link_libraries(verify_form_graph PRIVATE EONSim::algebra)
+    foreach(ranks IN ITEMS 1 2 4)
+        add_test(NAME form_graph_mpi${ranks} COMMAND "${MPIEXEC_EXECUTABLE}" "${MPIEXEC_NUMPROC_FLAG}" ${ranks}
+            ${MPIEXEC_PREFLAGS} $<TARGET_FILE:verify_form_graph> ${MPIEXEC_POSTFLAGS})
+        set_tests_properties(form_graph_mpi${ranks} PROPERTIES TIMEOUT 30 PROCESSORS ${ranks}
+            LABELS "core;mpi-failure;rank-${ranks}"
+            ENVIRONMENT "OMP_NUM_THREADS=1;OPENBLAS_NUM_THREADS=1;MKL_NUM_THREADS=1")
+    endforeach()
     foreach(verification IN ITEMS pressure_schur interface_patch field_amg monolithic_fsi_mg matrix_free added_mass_pressure fsi_level_smoother distributed_mg_layout)
         add_executable(verify_${verification} tests/verify_${verification}.cpp)
         target_link_libraries(verify_${verification} PRIVATE EONSim::algebra)
@@ -144,9 +226,14 @@
                            scalar_cubic_data scalar_cubic_data_restart
                            scalar_source_regions scalar_source_regions_restart
                            scalar_time_series scalar_time_series_restart
-                           scalar_time_reaction scalar_time_reaction_restart)
+                           scalar_time_reaction scalar_time_reaction_restart
+                           scalar_time_robin scalar_time_robin_restart)
+        set(work_option --work)
+        if(check MATCHES "^scalar_time_robin")
+            set(work_option --work-parent)
+        endif()
         add_test(NAME ${check} COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_${check}.py"
-            --executable $<TARGET_FILE:eonsim> --mpiexec "${MPIEXEC_EXECUTABLE}" --work "${CMAKE_CURRENT_BINARY_DIR}/${check}")
+            --executable $<TARGET_FILE:eonsim> --mpiexec "${MPIEXEC_EXECUTABLE}" ${work_option} "${CMAKE_CURRENT_BINARY_DIR}/${check}")
         set_tests_properties(${check} PROPERTIES TIMEOUT 300 PROCESSORS 2 LABELS "core;rank-1;rank-2"
             ENVIRONMENT "OMP_NUM_THREADS=1;OPENBLAS_NUM_THREADS=1;MKL_NUM_THREADS=1")
     endforeach()

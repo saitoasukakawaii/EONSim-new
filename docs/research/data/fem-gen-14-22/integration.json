@@ -1,0 +1,242 @@
+{
+  "source_tree": "9d8c1faf33cd372abe921a6a0690cec96b008e17",
+  "source_commit_local": "4de5e4907ffb824a687eccc51932ac13176fed20",
+  "binary_sha256": "b9755167bdd29856fc9ca7eb6ec5ab3a087cce6f992d6862e45532bacaa2e1ed",
+  "build": "Release / PETSc 3.23.7 / single host",
+  "scope": "Targeted native gates for GEN14-22; the independent cloud Release selection is recorded by GitHub Actions.",
+  "ctest_command": "ctest --test-dir BUILD -j 4 --output-on-failure -R '^(scalar_time_robin(_restart)?|stokes2d_.*|scalar3d_.*|scalar_hex_.*|case_schema|reference_interface|nonmatching_(fsi|output)|form_graph_mpi[124]|sampled_output_(ascii|binary)_mpi[124])$'",
+  "ctest": [
+    {
+      "name": "stokes2d_element",
+      "status": "passed",
+      "seconds": 0.00181911
+    },
+    {
+      "name": "scalar3d_element",
+      "status": "passed",
+      "seconds": 0.00167669
+    },
+    {
+      "name": "scalar3d_mesh",
+      "status": "passed",
+      "seconds": 0.0548355
+    },
+    {
+      "name": "scalar_hex_element",
+      "status": "passed",
+      "seconds": 0.00322167
+    },
+    {
+      "name": "scalar_hex_layout_mpi1",
+      "status": "passed",
+      "seconds": 0.134142
+    },
+    {
+      "name": "scalar_hex_layout_mpi2",
+      "status": "passed",
+      "seconds": 0.135778
+    },
+    {
+      "name": "scalar_hex_verification",
+      "status": "passed",
+      "seconds": 33.4781
+    },
+    {
+      "name": "case_schema",
+      "status": "passed",
+      "seconds": 8.16743
+    },
+    {
+      "name": "nonmatching_output",
+      "status": "passed",
+      "seconds": 1.07166
+    },
+    {
+      "name": "reference_interface",
+      "status": "passed",
+      "seconds": 2.23311
+    },
+    {
+      "name": "nonmatching_fsi",
+      "status": "passed",
+      "seconds": 3.69673
+    },
+    {
+      "name": "stokes2d_layout",
+      "status": "passed",
+      "seconds": 0.41255
+    },
+    {
+      "name": "stokes2d_verification",
+      "status": "passed",
+      "seconds": 6.10492
+    },
+    {
+      "name": "scalar3d_verification",
+      "status": "passed",
+      "seconds": 6.43839
+    },
+    {
+      "name": "sampled_output_ascii_mpi1",
+      "status": "passed",
+      "seconds": 0.199156
+    },
+    {
+      "name": "sampled_output_binary_mpi1",
+      "status": "passed",
+      "seconds": 0.201161
+    },
+    {
+      "name": "sampled_output_ascii_mpi2",
+      "status": "passed",
+      "seconds": 0.197501
+    },
+    {
+      "name": "sampled_output_binary_mpi2",
+      "status": "passed",
+      "seconds": 0.210973
+    },
+    {
+      "name": "sampled_output_ascii_mpi4",
+      "status": "passed",
+      "seconds": 0.198153
+    },
+    {
+      "name": "sampled_output_binary_mpi4",
+      "status": "passed",
+      "seconds": 0.198125
+    },
+    {
+      "name": "form_graph_mpi1",
+      "status": "passed",
+      "seconds": 0.138899
+    },
+    {
+      "name": "form_graph_mpi2",
+      "status": "passed",
+      "seconds": 0.177457
+    },
+    {
+      "name": "form_graph_mpi4",
+      "status": "passed",
+      "seconds": 0.153772
+    },
+    {
+      "name": "scalar_time_robin",
+      "status": "passed",
+      "seconds": 3.1461
+    },
+    {
+      "name": "scalar_time_robin_restart",
+      "status": "passed",
+      "seconds": 14.8356
+    }
+  ],
+  "policy_command": "python scripts/cloud/selection.py --offline --base aadcccc --output BUILD/plan.json",
+  "selected_ctest_count": 157,
+  "python_selection": [
+    "tests/test_case_schema.py",
+    "tests/test_ci_selection.py",
+    "tests/test_cloud_evidence.py",
+    "tests/test_lame_wall.py",
+    "tests/test_rigid_tube.py",
+    "tests/test_scalar3d_reference.py",
+    "tests/test_scalar_hex_reference.py",
+    "tests/test_scalar_time_robin_reference.py",
+    "tests/test_stokes2d_reference.py",
+    "tests/test_womersley.py"
+  ],
+  "python_status": "all 10 commands exited successfully, 107 individual unittest cases",
+  "existing_solver_regressions": {
+    "ctest": [
+      "ctest",
+      "--test-dir",
+      "BUILD",
+      "-j",
+      "4",
+      "--output-on-failure",
+      "-R",
+      "^(mesh_import_verification|restart_block_verification|domains_verification|poisson_parallel|fsi_coo_verification|fsi_time_verification|elastic_fsi_verification|scalar2d_time|scalar_p2_restart|checkpoint_publication_mpi)$"
+    ],
+    "tests": [
+      {
+        "name": "checkpoint_publication_mpi",
+        "seconds": 0.134953,
+        "status": "passed"
+      },
+      {
+        "name": "scalar_p2_restart",
+        "seconds": 8.35173,
+        "status": "passed"
+      },
+      {
+        "name": "mesh_import_verification",
+        "seconds": 2.15864,
+        "status": "passed"
+      },
+      {
+        "name": "scalar2d_time",
+        "seconds": 25.9751,
+        "status": "passed"
+      },
+      {
+        "name": "fsi_time_verification",
+        "seconds": 10.2794,
+        "status": "passed"
+      },
+      {
+        "name": "fsi_coo_verification",
+        "seconds": 9.23779,
+        "status": "passed"
+      },
+      {
+        "name": "domains_verification",
+        "seconds": 2.26026,
+        "status": "passed"
+      },
+      {
+        "name": "restart_block_verification",
+        "seconds": 6.68689,
+        "status": "passed"
+      },
+      {
+        "name": "elastic_fsi_verification",
+        "seconds": 1.05564,
+        "status": "passed"
+      },
+      {
+        "name": "poisson_parallel",
+        "seconds": 2.0721,
+        "status": "passed"
+      }
+    ],
+    "source": "8d13a6d1ab80c436e5f2903ad3ef0f3667c81049",
+    "binary": "same production binary as top-level binary_sha256"
+  },
+  "strengthened_interface_gates": {
+    "ctest": [
+      "ctest",
+      "--test-dir",
+      "BUILD",
+      "-j",
+      "4",
+      "--output-on-failure",
+      "-R",
+      "^(reference_interface|nonmatching_fsi)$"
+    ],
+    "tests": [
+      {
+        "name": "reference_interface",
+        "seconds": 2.36838,
+        "status": "passed"
+      },
+      {
+        "name": "nonmatching_fsi",
+        "seconds": 3.85667,
+        "status": "passed"
+      }
+    ],
+    "source": "8d13a6d1ab80c436e5f2903ad3ef0f3667c81049",
+    "binary": "same production binary as top-level binary_sha256"
+  }
+}

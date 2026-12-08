@@ -1,0 +1,40 @@
+diff --git a/tests/verify_scalar3d.py b/tests/verify_scalar3d.py
+index 3b579e074f6b13223a7fcf44e64192b36ad6649e..4de6bb38c040433c7f9b62ff38b2db7ad01f52e7 100644
+--- a/tests/verify_scalar3d.py
++++ b/tests/verify_scalar3d.py
+@@ -160,0 +161,32 @@ def read_solution(path):
++def check_patch_interface_flux(coordinates, cells, values, diffusivity):
++    """Integrate k*du/dx on both sides of the planar x=1 patch interface.
++
++    On each axis-aligned Hex the mean x derivative on the face equals the
++    mean slope along its four x edges. On a straight right Prism the triangle
++    has constant x derivative at each z, so only its two x edges are needed.
++    """
++    fluxes = {}
++    for _, _, nodes in cells:
++        face = sorted(node for node in nodes if coordinates[node][0] == 1.)
++        if len(face) != 4:
++            continue
++        slopes = []
++        for a in nodes:
++            for b in nodes:
++                xa, xb = coordinates[a], coordinates[b]
++                if xa[1:] == xb[1:] and xa[0] < xb[0]:
++                    slopes.append((values[b]-values[a])/(xb[0]-xa[0]))
++        require(len(slopes) == (4 if len(nodes) == 8 else 2), 'Unexpected x edges on patch cell')
++        y = [coordinates[node][1] for node in face]
++        z = [coordinates[node][2] for node in face]
++        area = (max(y)-min(y))*(max(z)-min(z))
++        sign = 1 if min(coordinates[node][0] for node in nodes) < 1 else -1
++        flux = sign*diffusivity*area*sum(slopes)/len(slopes)
++        require(abs(flux-sign*diffusivity*area) < 2e-9, 'Patch interface conormal differs from analytic value')
++        fluxes.setdefault(tuple(face), []).append(flux)
++    require(fluxes and all(len(pair) == 2 for pair in fluxes.values()), 'Incomplete two-sided patch interface')
++    imbalance = max(abs(sum(pair)) for pair in fluxes.values())
++    require(imbalance < 2e-9, 'Adjacent patch conormals do not cancel')
++    return dict(faces=len(fluxes), max_flux_imbalance=imbalance)
++
++
+@@ -264,0 +297,2 @@ class Runner:
++            if mode == "patch":
++                metrics.update(check_patch_interface_flux(xyz, cells, [data[key] for key in ids], kappa))

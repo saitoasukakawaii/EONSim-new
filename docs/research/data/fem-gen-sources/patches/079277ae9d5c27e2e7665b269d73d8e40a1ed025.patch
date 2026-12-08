@@ -1,0 +1,23 @@
+diff --git a/src/physics/scalar_hex.cpp b/src/physics/scalar_hex.cpp
+index 412ecc7f6fc871098f26e8f2274005656f0f11fe..079277ae9d5c27e2e7665b269d73d8e40a1ed025 100644
+--- a/src/physics/scalar_hex.cpp
++++ b/src/physics/scalar_hex.cpp
+@@ -302,6 +301,0 @@ void solve_scalar_hex(MPI_Comm comm,const MeshPartition& mesh,const ScalarHexSpa
+-    // These integrals are already known before algebra or inspect. A reduction
+-    // can overflow even when every rank's integral is finite.
+-    double local_known[3]{local_volume,local_source,local_exact},known[3]{};
+-    MPI_Allreduce(local_known,known,3,MPI_DOUBLE,MPI_SUM,comm);
+-    for(double value:known)finite(value,"Nonfinite global high-order Hex diagnostic integral");
+-    if(!(known[0]>0))throw std::runtime_error("Global high-order Hex volume must be positive");
+@@ -391,4 +385,2 @@ void solve_scalar_hex(MPI_Comm comm,const MeshPartition& mesh,const ScalarHexSpa
+-    double totals[4]{known[0],known[1],0.,known[2]};
+-    MPI_Allreduce(&local_integral,&totals[2],1,MPI_DOUBLE,MPI_SUM,comm);
+-    for(double value:totals)finite(value,"Nonfinite global high-order Hex diagnostic integral");
+-    if(!(totals[0]>0))throw std::runtime_error("Global high-order Hex volume must be positive");
++    double local_totals[4]{local_volume,local_source,local_integral,local_exact},totals[4]{};
++    MPI_Allreduce(local_totals,totals,4,MPI_DOUBLE,MPI_SUM,comm);
+@@ -396 +387,0 @@ void solve_scalar_hex(MPI_Comm comm,const MeshPartition& mesh,const ScalarHexSpa
+-    finite(shift,"Nonfinite high-order Hex mean shift");finite(exact_shift,"Nonfinite high-order Hex exact mean shift");
+@@ -416,2 +406,0 @@ void solve_scalar_hex(MPI_Comm comm,const MeshPartition& mesh,const ScalarHexSpa
+-    for(double value:errors)if(value<0||!std::isfinite(value))throw std::runtime_error("Nonfinite global high-order Hex error integral");
+-    finite(global_maximum,"Nonfinite global high-order Hex nodal error");
