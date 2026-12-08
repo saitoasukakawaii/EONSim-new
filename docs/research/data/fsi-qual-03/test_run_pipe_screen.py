@@ -36,6 +36,12 @@ class PairOptions(unittest.TestCase):
         self.assertIsNone(outer_ksp_error(KSP_VIEW, control))
         self.assertIn("fixed protocol", outer_ksp_error(KSP_VIEW.replace("1e-08", "1e-02"), control))
 
+    def test_single_rank_runtime_view_has_a_singular_heading(self):
+        view = KSP_VIEW.replace("32 MPI processes", "1 MPI process")
+        control = {"-ksp_type": "fgmres"}
+        self.assertIsNone(outer_ksp_error(view, control))
+        self.assertIn("fixed protocol", outer_ksp_error(view.replace("restart=30", "restart=60"), control))
+
     def test_runtime_view_detects_trivial_restart_pair(self):
         control = {"-ksp_type": "fgmres"}
         candidate = {**control, "-ksp_gmres_restart": "60"}

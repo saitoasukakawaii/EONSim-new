@@ -39,7 +39,7 @@ CONTROL_VALUES = {
     "-nonlinear_step_predict_newton": "0",
 }
 FLAG = re.compile(r"^-[A-Za-z][\w-]*$")
-OUTER_KSP_VIEW = re.compile(r"^KSP Object: [0-9]+ MPI processes?\s*\n(.*?)(?=^PC Object:)", re.M | re.S)
+OUTER_KSP_VIEW = re.compile(r"^KSP Object: [0-9]+ MPI process(?:es)?[ \t]*\n(.*?)(?=^PC Object:)", re.M | re.S)
 
 
 def parse_options(arguments):
