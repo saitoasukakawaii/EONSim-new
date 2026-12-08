@@ -212,9 +212,10 @@ Transfer local_tentative_transfer(MPI_Comm comm,Mat matrix,const LevelData& fine
     PetscInt pressure_count=0,coarse_pressure_count=0;
     for(std::size_t i=0;i<fine.semantics.size();++i) if(fine.active[i]&&is_pressure(fine.semantics[i])) ++pressure_count;
     for(const auto tag:result.fixed_columns) if(tag&2) ++coarse_pressure_count;
-    const PetscInt local_counts[]={local,spectral,cross_rank,closure,saturated_pressure,pressure_count,coarse_pressure_count};
-    PetscInt totals[7]{};
-    EONSIM_PETSC(MPI_Allreduce(local_counts,totals,7,MPIU_INT,MPI_SUM,comm));
+    const PetscInt local_counts[]={local,spectral,cross_rank,closure,saturated_pressure,pressure_count,
+        coarse_pressure_count,supremizers,static_cast<PetscInt>(result.pressure_pairs.size())};
+    PetscInt totals[9]{};
+    EONSIM_PETSC(MPI_Allreduce(local_counts,totals,o.pressure_supremizers?9:7,MPIU_INT,MPI_SUM,comm));
     result.stats.coarse_rows=totals[0];
     result.stats.spectral_modes=totals[1];
     result.stats.distributed_aggregates=totals[2];
@@ -222,11 +223,8 @@ Transfer local_tentative_transfer(MPI_Comm comm,Mat matrix,const LevelData& fine
     result.stats.saturated_pressure_aggregates=totals[4];
     result.stats.pressure_rows=totals[5];
     result.stats.coarse_pressure_rows=totals[6];
-    if(o.pressure_supremizers) {
-        MPI_Allreduce(&supremizers,&result.stats.pressure_supremizer_modes,1,MPIU_INT,MPI_SUM,comm);
-        const auto paired_aggregates=static_cast<PetscInt>(result.pressure_pairs.size());
-        MPI_Allreduce(&paired_aggregates,&result.stats.pressure_paired_aggregates,1,MPIU_INT,MPI_SUM,comm);
-    }
+    result.stats.pressure_supremizer_modes=totals[7];
+    result.stats.pressure_paired_aggregates=totals[8];
     if(rank==0) coarse_begin=0;
     for(auto& pair:result.pressure_pairs) {
         for(auto& column:pair.pressure_columns) column+=coarse_begin;
