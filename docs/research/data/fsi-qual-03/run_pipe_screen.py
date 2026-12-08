@@ -21,6 +21,7 @@ ARMS = {
     "bfbt": {"-pc_plan_schur_approx": "bfbt"},
     "pcd": {"-pc_plan_schur_approx": "pcd"},
     "nodal_local_velocity": {"-pc_plan_schur_approx": "nodal_local_velocity"},
+    "step_prediction": {"-nonlinear_step_predict_newton": "1"},
 }
 
 

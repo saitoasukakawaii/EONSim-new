@@ -21,6 +21,12 @@ The candidate `-pc_plan_schur_approx nodal_local_velocity` uses the current noda
 
 The algebraic regression checks the local inverse against a cofactor calculation before and after numerical refresh while requiring the outer solution to satisfy the original assembled equations. A local MPI fixture exercised one, two and four ranks, as well as explicit inner and upper subsolvers and validation of conflicting overrides. Use the locked Release and the actual full-window test to assess convergence and net cost on the original grid.
 
+## Same-correction step prediction
+
+`-nonlinear_step_predict_newton N` selects one Newton correction to seed from the previous physical step. The option defaults to zero. With a matching step, layout, constraints and time coefficients, let `u` be the previous accepted linear correction and `c = J u` using the current assembled matrix. The trial is `u(cᵀb)/(cᵀc)`. Accept the trial only when a fresh original-residual evaluation lowers its norm below the zero-guess residual. Time-step retries and PC rebuilds invalidate the retained direction. This option requires the original-residual verifier and has its own controls for competing guesses and nonlinear forcing.
+
+Run the predictor against the nodal control using the same binary, with the local velocity inverse disabled in both legs. Compare the number of attempts and accepted guesses, predictor work, outer iterations, PCApply, peak memory and the qualified end-to-end time. Unit checks cover changing Jacobians, blocked guesses, skipped steps, empty owners, context changes and a budgeted PC rebuild.
+
 ## Timing
 
 Measure launcher-to-exit time and report the accepted-step loop separately. Retain PETSc events for residual and Jacobian assembly, operator application, PC setup and apply, outer orthogonalization and reductions, output and checkpoint work. Preserve event nesting. Maximal per-rank events and the process RSS maxima can occur on different ranks and at different times. Report each matched time pair and iteration count, the median paired ratio and the range. Use whole-window comparisons when deciding whether an option should become the default.

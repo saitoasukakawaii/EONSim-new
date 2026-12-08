@@ -222,6 +222,16 @@ void verify(MPI_Comm comm) {
     check(comm,next_budget.solver_reused&&next_budget.solver_generation==within_budget.solver_generation&&
           next_budget.pc_rebuild_retries==1&&next_budget.iterations==5&&late_retry(),
           "Retained adaptive session kept the retry's reduced Newton/function budgets");
+    // The retry restarts SNES numbering at one. Neither that correction nor
+    // a later ordinal in the same physical step may publish a predictor.
+    option("-nonlinear_true_residual","true");
+    option("-nonlinear_step_predict_newton","3");
+    budget_phases.step=1;
+    budget_phases.prediction_context=std::array<double,5>{};
+    const auto prediction_retry=limited_solve();
+    check(comm,prediction_retry.pc_rebuild_retries==1&&prediction_retry.recycle_vector_creations==0&&
+          prediction_retry.recycle_projections==0&&late_retry(),"Rebuilt PC published a step prediction");
+    EONSIM_PETSC(PetscOptionsClearValue(nullptr,"-nonlinear_step_predict_newton"));
     // On the second correction the larger RHS drives eta to its upper bound.
     // The same RHS is retried with a fresh PC. Its first eta must restart.
     option("-nonlinear_inexact_newton","true"); option("-nonlinear_true_residual","true");

@@ -34,6 +34,13 @@ PetscErrorCode linear_begin(KSP ksp,Vec b,Vec x,void* pointer)
     auto& d=*static_cast<LinearDiagnostics*>(pointer);
     ++d.started; d.begin=std::chrono::steady_clock::now();
     try {
+        if(d.policy&&d.policy->predict_newton) {
+            if(d.adaptive_pc&&d.adaptive_pc->enabled&&d.adaptive_pc->pending_rebuild)
+                d.policy->invalidate_prediction();
+            PetscInt index=0;
+            EONSIM_PETSC(SNESGetIterationNumber(d.snes,&index));
+            d.policy->selected=d.policy->writing_step>0&&index==d.policy->predict_newton-1;
+        }
         if(d.policy) d.policy->before(ksp,b,x);
         if(!d.protocol_hash.empty()) {
             EONSIM_PETSC(SNESGetIterationNumber(d.snes,&d.newton));

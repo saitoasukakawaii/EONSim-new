@@ -185,6 +185,8 @@ NonlinearResult NonlinearSystem::solve(const SolverConfig& config,
     KSP ksp; PC pc;
     EONSIM_PETSC(SNESGetKSP(snes.get(),&ksp)); EONSIM_PETSC(KSPGetPC(ksp,&pc));
     workspace.linear_policy.begin_solve(ksp);
+    if(workspace.linear_policy.predict_newton)
+        workspace.linear_policy.begin_prediction(comm,phases,prescribed);
     if(solver_reused) {
         SNESLineSearch line_search;
         EONSIM_PETSC(SNESGetLineSearch(snes.get(),&line_search));
@@ -353,6 +355,7 @@ NonlinearResult NonlinearSystem::solve(const SolverConfig& config,
                 prior_function_evaluations,remaining_functions));
             ++pc_rebuild_retries;
             ++diagnostics.pc_attempt;
+            workspace.linear_policy.invalidate_prediction();
             workspace.linear_policy.reset_forcing(ksp);
             error=SNESSolve(snes.get(),nullptr,x.get());
             EONSIM_PETSC(SNESSetTolerances(snes.get(),budget.absolute,budget.relative,budget.step,
@@ -503,6 +506,10 @@ NonlinearResult NonlinearSystem::solve(const SolverConfig& config,
         KSPType kt; EONSIM_PETSC(KSPGetType(ksp,&kt));
         PCType type; EONSIM_PETSC(PCGetType(pc,&type));
         std::ostringstream effective;
+        if(workspace.linear_policy.predict_newton)
+            effective<<std::setprecision(17)<<" predict_newton="<<workspace.linear_policy.predict_newton
+                <<" predict_rhs_norm="<<workspace.linear_policy.prediction_rhs
+                <<" predict_candidate_norm="<<workspace.linear_policy.prediction_residual;
         if(!diagnostics.protocol_hash.empty()) {
             PetscReal absolute,relative,stol,lambda;
             PetscInt max_it;

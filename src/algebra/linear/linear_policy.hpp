@@ -1,6 +1,6 @@
 #pragma once
 // Inexact forcing and bounded correction recycling use the current operator; no physical history is retained.
-#include "eonsim/linear_system.hpp"
+#include "eonsim/nonlinear_system.hpp"
 
 namespace eonsim::nonlinear_detail {
 struct LinearPolicy {
@@ -16,8 +16,18 @@ struct LinearPolicy {
     PetscOwner<Vec,VecDestroy> residual,candidate;
     PetscInt dot_batches=0,dot_products=0,vector_creations=0;
     void subtract_projection(Vec v,Vec* orthogonal,PetscInt count,Vec paired=nullptr,Vec* partners=nullptr);
+    // One retained correction. Operator images are rebuilt in residual at use.
+    PetscInt predict_newton=0,writing_step=0,stored_step=0;
+    PetscReal prediction_rhs=-1,prediction_residual=-1; // -1 means unevaluated.
+    bool can_predict=false,selected=false;
+    PetscOwner<Vec,VecDestroy> previous_step_direction;
+    std::vector<double> previous_time,previous_prescribed;
+    std::optional<std::array<double,5>> previous_context;
+    void begin_prediction(MPI_Comm comm,const NonlinearAssemblyPhases& phases,const std::vector<double>& prescribed);
+    void invalidate_prediction();
+    void accept_guess(KSP ksp,Mat a,Vec b,Vec x,PetscReal rhs,bool have_direction);
     bool active() const;
-    void initialize(MPI_Comm comm,KSP ksp,Vec prototype,bool eligible);
+    void initialize(MPI_Comm comm,KSP ksp,Vec prototype,bool eligible,bool prediction_eligible);
     void reset_forcing(KSP ksp);
     void begin_solve(KSP ksp);
     void before(KSP ksp,Vec b,Vec x);
