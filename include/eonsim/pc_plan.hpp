@@ -45,6 +45,7 @@ struct PcBlock {
     std::vector<DofKey> velocity_semantics; ///< Leaf row order, for the coupled coarse space.
     std::vector<std::array<double,3>> velocity_reference_coordinates; ///< Same owned row order; reference geometry only.
     bool apply_nodal_velocity_inverse=false; ///< Physics fluid Schur uses its current H for A00 solves.
+    bool requires_unscaled_parent=false; ///< H is formed from the original matrix on this node's path.
 };
 /// Collective preparation; rejects unsupported recipe/layout consistently before IS creation.
 PcBlock make_pc_plan(MPI_Comm comm,const AlgebraLayout& layout,const std::string& recipe);

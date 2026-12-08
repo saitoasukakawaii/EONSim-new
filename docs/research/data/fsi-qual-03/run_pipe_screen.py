@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import shlex
 import shutil
 import subprocess
@@ -14,25 +15,68 @@ ARMS = {
     "restart60": {"-ksp_gmres_restart": "60"},
     "restart90": {"-ksp_gmres_restart": "90"},
     "preallocate": {"-ksp_gmres_preallocate": "true"},
+    "modified_gram_schmidt": {"-ksp_gmres_modifiedgramschmidt": "true"},
     "pipefgmres": {"-ksp_type": "pipefgmres"},
     "velocity_coarse_tolerance": {"-fieldsplit_fluid_fieldsplit_velocity_mg_coarse_ksp_rtol": "1e-7"},
     "measured_coarse": {"-pc_plan_measured_coarse": "true"},
+    "adaptive_pc": {"-nonlinear_adaptive_pc": "true"},
+    "recycle": {"-nonlinear_krylov_recycle": "4"},
+    "deflation": {"-nonlinear_krylov_deflation": "4"},
+    "newton_forcing": {"-nonlinear_inexact_newton": "true"},
     "lsc": {"-pc_plan_schur_approx": "lsc"},
     "bfbt": {"-pc_plan_schur_approx": "bfbt"},
     "pcd": {"-pc_plan_schur_approx": "pcd"},
     "nodal_local_velocity": {"-pc_plan_schur_approx": "nodal_local_velocity"},
     "step_prediction": {"-nonlinear_step_predict_newton": "1"},
 }
+CONTROL_VALUES = {
+    "-ksp_gmres_restart": "30", "-ksp_gmres_preallocate": "false",
+    "-ksp_gmres_modifiedgramschmidt": "false", "-ksp_type": "fgmres",
+    "-fieldsplit_fluid_fieldsplit_velocity_mg_coarse_ksp_rtol": "1e-10",
+    "-pc_plan_measured_coarse": "false", "-nonlinear_adaptive_pc": "false",
+    "-nonlinear_krylov_recycle": "0", "-nonlinear_krylov_deflation": "0",
+    "-nonlinear_inexact_newton": "false", "-pc_plan_schur_approx": "nodal",
+    "-nonlinear_step_predict_newton": "0",
+}
+FLAG = re.compile(r"^-[A-Za-z][\w-]*$")
 
 
-def assign(command, changes):
-    output = list(command)
-    for flag, value in changes.items():
-        if flag in output:
-            output[output.index(flag) + 1] = value
-        else:
-            output.extend((flag, value))
-    return output
+def parse_options(arguments):
+    options = {}
+    i = 0
+    while i < len(arguments):
+        name = arguments[i]
+        if not FLAG.fullmatch(name) or name in options:
+            raise ValueError(f"Unexpected or repeated solver option {name}")
+        i += 1
+        value = None
+        if i < len(arguments) and not FLAG.fullmatch(arguments[i]):
+            value = arguments[i]
+            i += 1
+        options[name] = value
+    return options
+
+
+def argv(launcher, options):
+    command = list(launcher)
+    for name, value in options.items():
+        command.append(name)
+        if value is not None:
+            command.append(value)
+    return command
+
+
+def effective_error(stdout, stderr, options, arm, trial):
+    unused = set(re.findall(r"(?m)^\s*Option left:\s*name:\s*(\S+)", stdout + "\n" + stderr))
+    ignored = unused.intersection(options)
+    if ignored:
+        return "Candidate options were unused: " + ", ".join(sorted(ignored))
+    if arm == "step_prediction":
+        reports = [line for line in stdout.splitlines() if line.startswith("solver_report ")]
+        markers = [re.search(r"\bpredict_newton=(\d+)\b", line) for line in reports]
+        if not reports or (trial and any(not m or m[1] != "1" for m in markers)) or (not trial and any(markers)):
+            return "Solver reports do not verify the intended step prediction setting"
+    return None
 
 
 def run(command, source, work, environment):
@@ -52,6 +96,11 @@ def run(command, source, work, environment):
     return process.returncode
 
 
+def read_output(work):
+    return tuple((work / name).read_text(encoding="utf-8", errors="replace")
+                 for name in ("solver.stdout", "solver.stderr"))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("receipt", type=Path, help="Baseline A directory with case.yaml and launch-command.txt")
@@ -60,11 +109,16 @@ def main():
     parser.add_argument("--steps", type=int, choices=(4, 20, 80), required=True)
     parser.add_argument("--pairs", type=int, choices=(1, 3, 5), default=1)
     args = parser.parse_args()
+    if len(args.arms) != len(set(args.arms)):
+        parser.error("each candidate must be specified once")
     source = args.receipt.resolve(strict=True)
     original = shlex.split((source / "launch-command.txt").read_text(encoding="utf-8"))
     expected_hash, executable = (source / "eonsim.sha256").read_text(encoding="utf-8").strip().split(maxsplit=1)
-    if executable not in original:
+    if original.count(executable) != 1:
         raise ValueError("baseline executable differs from the published binary identity")
+    executable_index = original.index(executable)
+    launcher = original[:executable_index + 1]
+    options = parse_options(original[executable_index + 1:])
     digest = hashlib.sha256()
     with Path(executable).open("rb") as stream:
         for block in iter(lambda: stream.read(1024 * 1024), b""):
@@ -76,26 +130,49 @@ def main():
         "-ksp_pc_side": "right", "-nonlinear_true_residual": "true",
         "-ksp_rtol": "1e-8", "-ksp_atol": "1e-12", "-ksp_max_it": "100",
     }
-    if any(flag not in original or original[original.index(flag) + 1] != value
-           for flag, value in required.items()):
+    if any(options.get(flag) != value for flag, value in required.items()):
         raise ValueError("baseline launch does not match the fixed physics Block PC control")
-    if "-restart" in original or "-fsi_matrix_free" in original:
+    if "-restart" in options or "-fsi_matrix_free" in options:
         raise ValueError("baseline must be a cold assembled trajectory")
-    control = assign(original, {"-case": "case.yaml", "-stop_after": str(args.steps)})
+    for flag, value in CONTROL_VALUES.items():
+        if options.get(flag, value) != value:
+            raise ValueError(f"Unexpected baseline value for {flag}")
+    control = {**options, "-case": "case.yaml", "-stop_after": str(args.steps),
+               "-skip_petscrc": None, "-options_left": "true"}
+    control.setdefault("-solver_report", None)
     env = os.environ.copy()
+    env.pop("PETSC_OPTIONS", None)
+    env.pop("PETSC_OPTIONS_YAML", None)
     env.update({"OMP_NUM_THREADS": "1", "OPENBLAS_NUM_THREADS": "1", "MKL_NUM_THREADS": "1"})
     args.work.mkdir()
     rows = []
     for arm in args.arms:
-        candidate = assign(control, ARMS[arm])
+        changes = ARMS[arm]
+        candidate = {**control, **changes}
+        probe_error = None
+        if arm == "nodal_local_velocity":
+            probe = args.work / f"{arm}-probe"
+            probe_options = {**candidate, "-stop_after": "1", "-ksp_view": None}
+            status = run(argv(launcher, probe_options), source, probe, env)
+            stdout, _ = read_output(probe)
+            if status or not any(line.strip() == "nodal_local_velocity" for line in stdout.splitlines()):
+                probe_error = "The candidate did not produce the named velocity shell in its KSP view"
         for pair in range(1, args.pairs + 1):
             order = [("A", control), ("B", candidate)]
             if pair % 2 == 0:
                 order.reverse()
-            for label, command in order:
+            for label, leg_options in order:
                 work = args.work / f"{arm}-{pair:02d}-{label}"
-                status = run(command, source, work, env)
-                rows.append({"arm": arm, "pair": pair, "leg": label, "returncode": status, "dir": work.name})
+                if probe_error:
+                    status, error = None, probe_error
+                else:
+                    status = run(argv(launcher, leg_options), source, work, env)
+                    stdout, stderr = read_output(work)
+                    error = effective_error(stdout, stderr, changes if label == "B" else {}, arm, label == "B")
+                row = {"arm": arm, "pair": pair, "leg": label, "returncode": status or int(bool(error)), "dir": work.name}
+                if error:
+                    row.update(qualification_error=error, process_returncode=status)
+                rows.append(row)
                 manifest = args.work / "run-order.json"
                 temporary = manifest.with_suffix(".tmp")
                 temporary.write_text(json.dumps(rows, indent=2) + "\n", encoding="utf-8")
