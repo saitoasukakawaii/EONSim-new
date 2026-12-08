@@ -1,5 +1,6 @@
 #include "eonsim/fsi.hpp"
 #include "fsi/assembly.hpp"
+#include "fsi/power_audit.hpp"
 #include "fsi/state.hpp"
 #include "fsi/snapshot.hpp"
 #include "fsi_output_stage.hpp"
@@ -71,11 +72,17 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
     action_overlap=overlap;
     PetscBool action_overlap_set=PETSC_FALSE;
     EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-fsi_matrix_free_overlap",&action_overlap,&action_overlap_set));
-    int action_options[]{int(matrix_free),int(reduced_pc),int(partial_assembly),int(action_simd),int(action_overlap)};
-    int action_min[5]{},action_max[5]{};
-    MPI_Allreduce(action_options,action_min,5,MPI_INT,MPI_MIN,comm);
-    MPI_Allreduce(action_options,action_max,5,MPI_INT,MPI_MAX,comm);
+    PetscInt power_audit_step=0;
+    EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-fsi_power_audit_step",&power_audit_step,nullptr));
+    PetscInt action_options[]{matrix_free,reduced_pc,partial_assembly,action_simd,action_overlap,power_audit_step};
+    PetscInt action_min[6]{},action_max[6]{};
+    MPI_Allreduce(action_options,action_min,6,MPIU_INT,MPI_MIN,comm);
+    MPI_Allreduce(action_options,action_max,6,MPIU_INT,MPI_MAX,comm);
     for(int i=0;i<5;++i) if(action_min[i]!=action_max[i]) throw std::runtime_error("FSI matrix-free execution options differ between ranks");
+    if(action_min[5]!=action_max[5]||power_audit_step< -1)
+        throw std::runtime_error("-fsi_power_audit_step must agree on all ranks (-1 all, 0 off, positive accepted step)");
+    if(power_audit_step&&(!Elastic||mesh.reference_projection))
+        throw std::runtime_error("Signed interface power audit requires conforming elastic FSI");
     int action_bad=(matrix_free&&finite_difference)||(!matrix_free&&(reduced_pc||partial_assembly||action_simd||(action_overlap_set&&action_overlap)))||(action_simd&&!partial_assembly),any_action_bad=0;
     MPI_Allreduce(&action_bad,&any_action_bad,1,MPI_INT,MPI_MAX,comm);
     if(any_action_bad) throw std::runtime_error("FSI reduced PC/partial assembly/SIMD require exact matrix-free; SIMD requires partial assembly, and FD tangent is incompatible");
@@ -664,6 +671,15 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
         assembly.expand_into(solved.values,workspace.assembly_state);
         const auto& next=workspace.assembly_state;
         double local[4]{},global[4]{};
+        const bool audit_power=power_audit_step==-1||power_audit_step==step;
+        std::vector<PowerOperands> power_terms;
+        if(audit_power) output_stage(comm,"power audit allocation",[&] {
+            // Reserve before the replay so allocation failures propagate collectively.
+            auto capacity=assembly_plan.interface_cells.size()*Tet4Topology::nodes*Space3::dimension;
+            for(const auto& port:reduced.outlets)
+                capacity+=port.flux_weights.size()+Tri3Topology::nodes*port.moving_faces.size();
+            power_terms.reserve(capacity);
+        });
         measured(workspace.events.force_replay,[&] {
             std::vector<double> r,j;
             r.reserve(Layout::dofs);
@@ -693,6 +709,8 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
                         const double velocity=next[Layout::dof(n,c)];
                         local[2]-=r[Layout::dof(a,c)]*velocity;
                         if(Elastic) local[3]+=r[Layout::dof(a,Layout::structure_offset+c)]*velocity;
+                        if(audit_power) power_terms.push_back({mesh.cells[e].global_id,mesh.nodes[n].global_id,c,false,
+                            velocity,r[Layout::dof(a,c)],r[Layout::dof(a,Layout::structure_offset+c)]});
                     }
                 }
             }
@@ -703,6 +721,8 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
                 const double force=weight*solved.values[port.local];
                 if(slot%nc==0) local[0]-=force;
                 local[2]-=force*next[slot];
+                if(audit_power) power_terms.push_back({port.pressure,mesh.nodes[slot/nc].global_id,
+                    static_cast<int>(slot%nc),true,next[slot],force,0.});
             });
         MPI_Allreduce(local,global,4,MPI_DOUBLE,MPI_SUM,comm);
         result.fluid_force=global[0];
@@ -880,6 +900,10 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
         if(!config.checkpoint.empty()&&(step%f.checkpoint_interval==0||!clock.active(config.stop_after)))
             accepted_state.checkpoint(comm,config,mesh,signature,clock,step,Elastic);
         const double checkpoint_end=phase_clock();
+        if(audit_power) output_stage(comm,"signed interface power audit",[&] {
+            const auto prefix=history_path("_power_step"+std::to_string(step)+"_rank"+std::to_string(mesh.rank));
+            write_power_audit(prefix,step,time,dt,evaluation_time,mesh.rank,mesh.ranks,power_terms,local,global);
+        });
         const double applied=outlets.size()==1&&pressure_tags.size()==1?port_values.front().stage_pressure:pressure;
         if(f.output_interval>0) {
             if(step%f.output_interval==0||!clock.active(config.stop_after)) {

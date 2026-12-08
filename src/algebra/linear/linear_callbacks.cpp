@@ -2,14 +2,69 @@
 #include "linear_policy.hpp"
 #include "iterative_refinement.hpp"
 #include "../preconditioner/adaptive_pc.hpp"
+#include <petscviewer.h>
 #include <algorithm>
 #include <cmath>
+#include <filesystem>
 #include <iomanip>
 #include <iostream>
 #include <sstream>
 #include <stdexcept>
 
 namespace eonsim::nonlinear_detail {
+namespace {
+void write_linear_evidence(const LinearDiagnostics& diagnostics, Vec rhs, Vec correction, Vec action) {
+    const auto path=diagnostics.evidence_prefix+".step-"+std::to_string(diagnostics.step)+
+        ".attempt-"+std::to_string(diagnostics.attempt)+".solve-"+
+        std::to_string(diagnostics.completed)+".petsc";
+    const auto partial=path+".partial";
+    MPI_Comm comm=diagnostics.fields->comm;
+    int rank=0;
+    if(MPI_Comm_rank(comm,&rank)!=MPI_SUCCESS) throw std::runtime_error("Linear evidence rank query failed");
+    const auto write_on_root=[&](const auto& operation) {
+        std::string error;
+        if(rank==0) {
+            try { operation(); }
+            catch(const std::exception& e) { error=e.what(); }
+        }
+        int length=static_cast<int>(error.size());
+        if(MPI_Bcast(&length,1,MPI_INT,0,comm)!=MPI_SUCCESS)
+            throw std::runtime_error("Linear evidence write status broadcast failed");
+        if(length) {
+            error.resize(length);
+            if(MPI_Bcast(error.data(),length,MPI_CHAR,0,comm)!=MPI_SUCCESS)
+                throw std::runtime_error("Linear evidence write error broadcast failed");
+            throw std::runtime_error(error);
+        }
+    };
+    Vec state=nullptr;
+    EONSIM_PETSC(SNESGetSolution(diagnostics.snes,&state));
+    PetscOwner<VecScatter,VecScatterDestroy> gather;
+    PetscOwner<Vec,VecDestroy> snapshot;
+    PetscOwner<PetscViewer,PetscViewerDestroy> viewer;
+    EONSIM_PETSC(VecScatterCreateToZero(rhs,gather.put(),snapshot.put()));
+    write_on_root([&] {
+        if(std::filesystem::exists(path)||std::filesystem::exists(partial))
+            throw std::runtime_error("Linear evidence already exists for "+path);
+        EONSIM_PETSC(PetscViewerCreate(PETSC_COMM_SELF,viewer.put()));
+        EONSIM_PETSC(PetscViewerSetType(viewer.get(),PETSCVIEWERBINARY));
+        EONSIM_PETSC(PetscViewerBinarySetSkipInfo(viewer.get(),PETSC_TRUE));
+        EONSIM_PETSC(PetscViewerFileSetMode(viewer.get(),FILE_MODE_WRITE));
+        EONSIM_PETSC(PetscViewerFileSetName(viewer.get(),partial.c_str()));
+    });
+    // The sequential copy isolates solver vectors from PETSc binary I/O failures.
+    for(Vec vector:{state,rhs,correction,action}) {
+        EONSIM_PETSC(VecScatterBegin(gather.get(),vector,snapshot.get(),INSERT_VALUES,SCATTER_FORWARD));
+        EONSIM_PETSC(VecScatterEnd(gather.get(),vector,snapshot.get(),INSERT_VALUES,SCATTER_FORWARD));
+        write_on_root([&] { EONSIM_PETSC(VecView(snapshot.get(),viewer.get())); });
+    }
+    write_on_root([&] {
+        EONSIM_PETSC(PetscViewerDestroy(viewer.put()));
+        std::filesystem::rename(partial,path);
+    });
+}
+}
+
 void LinearDiagnostics::reset() {
     solve_seconds=diagnostic_seconds=0.;
     started=completed=0; pc_attempt=1; collective_pc_failure=0; policy_error.clear(); lu_rejected=false;
@@ -34,6 +89,8 @@ PetscErrorCode linear_begin(KSP ksp,Vec b,Vec x,void* pointer)
     auto& d=*static_cast<LinearDiagnostics*>(pointer);
     ++d.started; d.begin=std::chrono::steady_clock::now();
     try {
+        if(!d.evidence_prefix.empty()&&d.step<1)
+            throw std::runtime_error("Linear evidence requires a positive physical step number");
         if(d.policy&&d.policy->predict_newton) {
             if(d.adaptive_pc&&d.adaptive_pc->enabled&&d.adaptive_pc->pending_rebuild)
                 d.policy->invalidate_prediction();
@@ -81,6 +138,7 @@ PetscErrorCode linear_end(KSP ksp,Vec b,Vec x,void* pointer)
         } else {
             Mat a; EONSIM_PETSC(KSPGetOperators(ksp,&a,nullptr));
             EONSIM_PETSC(MatMult(a,x,d.residual.get()));
+            if(!d.evidence_prefix.empty()) write_linear_evidence(d,b,x,d.residual.get());
             EONSIM_PETSC(VecAXPY(d.residual.get(),-1.,b));
             PetscReal norm,rhs;
             EONSIM_PETSC(VecNorm(d.residual.get(),NORM_2,&norm));
@@ -123,7 +181,9 @@ PetscErrorCode linear_end(KSP ksp,Vec b,Vec x,void* pointer)
         // C++ 异常不能穿越 PETSc 回调；诊断不改变原有求解失败分类。
         int rank; MPI_Comm_rank(d.fields->comm,&rank);
         if(rank==0) std::cout<<"linear_residual_unavailable solve="<<d.completed<<" detail="<<e.what()<<'\n';
-        if(!d.protocol_hash.empty()) { d.policy_error=e.what(); return PETSC_ERR_NOT_CONVERGED; }
+        if(!d.protocol_hash.empty()||!d.evidence_prefix.empty()) {
+            d.policy_error=e.what(); return PETSC_ERR_NOT_CONVERGED;
+        }
     }
     d.diagnostic_seconds+=std::chrono::duration<double>(std::chrono::steady_clock::now()-end).count();
     return PETSC_SUCCESS;
@@ -156,8 +216,8 @@ PetscErrorCode linear_complete(KSP ksp,Vec b,Vec x,void* pointer)
     }
     try { if(d.policy) d.policy->after(ksp,b,x); }
     catch(const std::exception& e) {
+        if(!d.protocol_hash.empty()||!d.evidence_prefix.empty()) (void)linear_end(ksp,b,x,pointer);
         d.policy_error=e.what();
-        if(!d.protocol_hash.empty()) (void)linear_end(ksp,b,x,pointer);
         return PETSC_ERR_LIB;
     }
     if(d.enabled) return linear_end(ksp,b,x,pointer);

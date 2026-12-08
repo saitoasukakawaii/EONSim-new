@@ -16,6 +16,7 @@ struct LinearDiagnostics {
     PetscInt started=0,completed=0;
     bool enabled=false;
     std::string protocol_hash;
+    std::string evidence_prefix;
     SNES snes=nullptr; // Borrowed from the enclosing workspace.
     PetscInt step=0,attempt=1,pc_attempt=1,newton=0;
     PetscReal actual_rtol=0,actual_atol=0;
