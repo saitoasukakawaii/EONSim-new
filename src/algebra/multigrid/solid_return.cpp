@@ -4,7 +4,7 @@
 #include <limits>
 
 namespace eonsim::fsi_mg_detail {
-void Hierarchy::attach_solid_near_nullspace(Level& fine) {
+PetscOwner<MatNullSpace,MatNullSpaceDestroy> Hierarchy::build_solid_near_nullspace(const Level& fine) {
     PetscInt begin=0,end=0,selected_local=0,matrix_local=0;
     EONSIM_PETSC(MatGetOwnershipRange(fine.matrix.get(),&begin,&end));
     EONSIM_PETSC(ISGetLocalSize(fine.solid_rows.get(),&selected_local));
@@ -69,12 +69,7 @@ void Hierarchy::attach_solid_near_nullspace(Level& fine) {
         basis.push_back(std::move(mode));
     }
 
-    fine.solid_near_null_modes=0;
-    stats.solid_near_null_modes=0;
-    if(basis.empty()) {
-        EONSIM_PETSC(MatSetNearNullSpace(fine.solid_matrix.get(),nullptr));
-        return;
-    }
+    if(basis.empty()) return {};
 
     bool orthonormal=true;
     for(std::size_t i=0;i<basis.size();++i) {
@@ -96,18 +91,7 @@ void Hierarchy::attach_solid_near_nullspace(Level& fine) {
     PetscOwner<MatNullSpace,MatNullSpaceDestroy> near_nullspace;
     EONSIM_PETSC(MatNullSpaceCreate(comm,PETSC_FALSE,static_cast<PetscInt>(vectors.size()),
         vectors.data(),near_nullspace.put()));
-    // This is a near-nullspace for GAMG, not an assertion that the dynamic,
-    // constrained structural tangent has an exact rigid-body nullspace.
-    EONSIM_PETSC(MatSetNearNullSpace(fine.solid_matrix.get(),near_nullspace.get()));
-
-    MatNullSpace attached=nullptr;
-    EONSIM_PETSC(MatGetNearNullSpace(fine.solid_matrix.get(),&attached));
-    PetscInt attached_modes=0;
-    if(attached) EONSIM_PETSC(MatNullSpaceGetVecs(attached,nullptr,&attached_modes,nullptr));
-    check(comm,attached!=nullptr&&attached_modes==static_cast<PetscInt>(vectors.size()),
-        "PETSc did not retain the complete structural near-nullspace basis");
-    fine.solid_near_null_modes=attached_modes;
-    stats.solid_near_null_modes=attached_modes;
+    return near_nullspace;
 }
 
 void Hierarchy::setup_solid_return() {
@@ -153,9 +137,21 @@ void Hierarchy::setup_solid_return() {
         EONSIM_PETSC(MatCreateVecs(fine.solid_matrix.get(),fine.solid_delta.put(),nullptr));
     }
     EONSIM_PETSC(KSPSetOperators(fine.solid_solver.get(),fine.solid_matrix.get(),fine.solid_matrix.get()));
-    if(configuration.solid_iterative&&configuration.solid_near_nullspace)
-        attach_solid_near_nullspace(fine);
-    else EONSIM_PETSC(MatSetNearNullSpace(fine.solid_matrix.get(),nullptr));
+    if(configuration.solid_iterative&&configuration.solid_near_nullspace) {
+        // A hierarchy generation fixes the selected rows, reference geometry and
+        // right scaling. Numeric submatrix updates change A_ss, not its rigid modes.
+        if(reuse==MAT_INITIAL_MATRIX) {
+            fine.solid_near_nullspace=build_solid_near_nullspace(fine);
+            ++stats.solid_near_null_builds;
+        }
+        EONSIM_PETSC(MatSetNearNullSpace(fine.solid_matrix.get(),fine.solid_near_nullspace.get()));
+        MatNullSpace attached=nullptr;
+        EONSIM_PETSC(MatGetNearNullSpace(fine.solid_matrix.get(),&attached));
+        check(comm,attached==fine.solid_near_nullspace.get(),
+            "PETSc did not retain the structural near-nullspace");
+        if(attached) EONSIM_PETSC(MatNullSpaceGetVecs(attached,nullptr,&fine.solid_near_null_modes,nullptr));
+        stats.solid_near_null_modes=fine.solid_near_null_modes;
+    } else EONSIM_PETSC(MatSetNearNullSpace(fine.solid_matrix.get(),nullptr));
     EONSIM_PETSC(profile_fsi_operation(fine.solid_setup_event,[&]{return KSPSetUp(fine.solid_solver.get());}));
     MatInfo info{};
     EONSIM_PETSC(MatGetInfo(fine.solid_matrix.get(),MAT_GLOBAL_SUM,&info));

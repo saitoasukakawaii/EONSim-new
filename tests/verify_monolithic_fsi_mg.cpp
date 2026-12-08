@@ -747,6 +747,9 @@ void verify_solid_return(MPI_Comm comm,bool iterative,bool scaling,bool near_nul
         check(comm,query_monolithic_fsi_mg_stats(pc,refreshed)&&
             refreshed.solid_near_null_modes==initial.solid_near_null_modes,
             "Structural near-nullspace was lost or changed during numeric refresh");
+        check(comm,refreshed.solid_near_null_builds==
+              (iterative&&near_nullspace?refreshed.hierarchy_rebuilds:0),
+              "Structural rigid modes must be built exactly once per enabled hierarchy generation");
         EONSIM_PETSC(VecSet(b.get(),1.));
         EONSIM_PETSC(PCApply(pc,b.get(),x.get()));
         EONSIM_PETSC(MatMult(problem.matrix.get(),x.get(),r.get()));
