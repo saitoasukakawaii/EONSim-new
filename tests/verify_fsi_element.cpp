@@ -545,9 +545,10 @@ int main(int argc,char** argv) {
     for(int a=0;a<Tet4Topology::nodes;++a) for(int c=0;c<Space3::dimension;++c) data.previous_mesh[a][c]=.002*std::sin(a+c+.1);
     if(argc!=1) {
         const std::string option=argv[1];
-        if(argc!=3 || (option!="--kernel-samples"&&option!="--metric-kernel-samples"))
-            throw std::runtime_error("Expected --kernel-samples count or --metric-kernel-samples count");
-        if(option=="--metric-kernel-samples") data.regular_metric_dt=.011;
+        const bool prepare=option=="--prepare-action-samples"||option=="--metric-prepare-action-samples";
+        if(argc!=3 || (!prepare&&option!="--kernel-samples"&&option!="--metric-kernel-samples"))
+            throw std::runtime_error("Expected a tangent or prepare-action sampling option followed by a count");
+        if(option=="--metric-kernel-samples"||option=="--metric-prepare-action-samples") data.regular_metric_dt=.011;
         const std::string count=argv[2];
         std::size_t consumed=0;
         const int samples=std::stoi(count,&consumed);
@@ -561,8 +562,13 @@ int main(int argc,char** argv) {
             const auto start=std::chrono::steady_clock::now();
             for(int iteration=0;iteration<samples;++iteration) {
                 sample[0]=x[0]+1e-6*(iteration%97);
-                const auto jac=fsi_element_tangent(data,sample);
-                checksum+=jac[static_cast<std::size_t>(iteration)%jac.size()];
+                if(prepare) {
+                    const auto cache=fsi_prepare_action(data,sample);
+                    checksum+=cache.coefficients[static_cast<std::size_t>(iteration)%cache.coefficients.size()];
+                } else {
+                    const auto jac=fsi_element_tangent(data,sample);
+                    checksum+=jac[static_cast<std::size_t>(iteration)%jac.size()];
+                }
             }
             const double seconds=std::chrono::duration<double>(std::chrono::steady_clock::now()-start).count();
             const double cpu_seconds=static_cast<double>(std::clock()-cpu)/CLOCKS_PER_SEC;
@@ -570,6 +576,17 @@ int main(int argc,char** argv) {
                      <<" cpu_seconds="<<cpu_seconds<<" wall_seconds="<<seconds<<" checksum="<<checksum<<'\n';
         }
         return 0;
+    }
+    // Removing the unused residual evaluation from cache preparation must still
+    // reject invalid materials and the effective (fixed or metric) stabilization.
+    for(bool metric:{false,true}) {
+        auto invalid=data;
+        invalid.regular_metric_dt=metric?.011:0.;
+        if(metric) invalid.fluid.viscosity=-1.;
+        else invalid.fluid.grad_div_viscosity=-1.;
+        bool rejected=false;
+        try { (void)fsi_prepare_action(invalid,x); } catch(const std::runtime_error&) {rejected=true;}
+        if(!rejected) throw std::runtime_error("Partial FSI action accepted invalid fluid coefficients");
     }
     verify_dual_lanes<1>();
     verify_dual_lanes<7>();
