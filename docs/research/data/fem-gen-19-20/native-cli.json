@@ -1,0 +1,421 @@
+{
+  "production_source": "866eb3bbbe53612626a3c09403b1f5d5fc43703c",
+  "test_source": "c3047901299bc4d3733191492494fa24439d6c3b",
+  "configuration": "Release, PETSc 3.23.7, local MPI",
+  "binary_sha256": {
+    "eonsim": "8260436c23a34ae9c1bca3ba6c26ee5f2a2f6607e92d34d97ac9cb2709f45542",
+    "verify_reference_interface": "80849740a6c2cfd382157246fdbec1e7c30f8d56d2730a6af53607ed26fb7d5a",
+    "verify_nonmatching_output": "011d35f211497d31d47255b661299ac5f56744844a5d5df531ad26092125189a"
+  },
+  "commands": {
+    "fixed": "python tests/verify_reference_interface.py --executable build/g6-release/eonsim --patch-executable build/g6-release/verify_reference_interface --mpiexec mpiexec --work <fresh-directory>",
+    "moving": "python tests/verify_nonmatching_fsi.py --executable build/g6-release/eonsim --mpiexec mpiexec --work <fresh-directory>",
+    "output": "python tests/verify_nonmatching_output.py --executable build/g6-release/eonsim --output-executable build/g6-release/verify_nonmatching_output --mpiexec mpiexec --work <fresh-directory>"
+  },
+  "gates": {
+    "fixed": [
+      {
+        "name": "prepare-1",
+        "exit_code": 0,
+        "expected_failure": false
+      },
+      {
+        "name": "fixed-pdes-1",
+        "exit_code": 0,
+        "expected_failure": false
+      },
+      {
+        "name": "prepare-2",
+        "exit_code": 0,
+        "expected_failure": false
+      },
+      {
+        "name": "fixed-pdes-2",
+        "exit_code": 0,
+        "expected_failure": false
+      },
+      {
+        "name": "prepare-4",
+        "exit_code": 0,
+        "expected_failure": false
+      },
+      {
+        "name": "fixed-pdes-4",
+        "exit_code": 0,
+        "expected_failure": false
+      },
+      {
+        "name": "prepare-refined",
+        "exit_code": 0,
+        "expected_failure": false
+      },
+      {
+        "name": "refined-pdes",
+        "exit_code": 0,
+        "expected_failure": false
+      },
+      {
+        "name": "reject-crossing",
+        "exit_code": 1,
+        "expected_failure": true
+      },
+      {
+        "name": "reject-gap",
+        "exit_code": 1,
+        "expected_failure": true
+      },
+      {
+        "name": "scalar-prepare",
+        "exit_code": 0,
+        "expected_failure": false
+      },
+      {
+        "name": "scalar-dry-run",
+        "exit_code": 0,
+        "expected_failure": false
+      },
+      {
+        "name": "scalar-solve",
+        "exit_code": 0,
+        "expected_failure": false
+      },
+      {
+        "name": "scalar-reject-interface-load",
+        "exit_code": 1,
+        "expected_failure": true
+      },
+      {
+        "name": "elastic-prepare",
+        "exit_code": 0,
+        "expected_failure": false
+      },
+      {
+        "name": "elastic-dry-run",
+        "exit_code": 0,
+        "expected_failure": false
+      },
+      {
+        "name": "elastic-solve",
+        "exit_code": 0,
+        "expected_failure": false
+      },
+      {
+        "name": "elastic-reject-interface-load",
+        "exit_code": 1,
+        "expected_failure": true
+      },
+      {
+        "name": "ratio-three-scalar",
+        "exit_code": 0,
+        "expected_failure": false
+      },
+      {
+        "name": "ratio-three-elastic",
+        "exit_code": 0,
+        "expected_failure": false
+      }
+    ],
+    "moving": [
+      {
+        "name": "prepare-1",
+        "exit_code": 0,
+        "expected_failure": false
+      },
+      {
+        "name": "projection-1-0",
+        "exit_code": 0,
+        "expected_failure": false
+      },
+      {
+        "name": "coupled-1",
+        "exit_code": 0,
+        "expected_failure": false
+      },
+      {
+        "name": "prepare-2",
+        "exit_code": 0,
+        "expected_failure": false
+      },
+      {
+        "name": "projection-2-0",
+        "exit_code": 0,
+        "expected_failure": false
+      },
+      {
+        "name": "projection-2-1",
+        "exit_code": 0,
+        "expected_failure": false
+      },
+      {
+        "name": "coupled-2",
+        "exit_code": 0,
+        "expected_failure": false
+      },
+      {
+        "name": "checkpoint-before-final",
+        "exit_code": 0,
+        "expected_failure": false
+      },
+      {
+        "name": "reject-unconverged",
+        "exit_code": 1,
+        "expected_failure": true
+      },
+      {
+        "name": "restore",
+        "exit_code": 0,
+        "expected_failure": false
+      },
+      {
+        "name": "retry-after-motion",
+        "exit_code": 0,
+        "expected_failure": false
+      },
+      {
+        "name": "replay-accepted-steps",
+        "exit_code": 0,
+        "expected_failure": false
+      },
+      {
+        "name": "reject-trace-identity",
+        "exit_code": 1,
+        "expected_failure": true
+      },
+      {
+        "name": "exact-matrix-free-jv",
+        "exit_code": 0,
+        "expected_failure": false
+      },
+      {
+        "name": "time-refinement-1",
+        "exit_code": 0,
+        "expected_failure": false
+      },
+      {
+        "name": "time-refinement-2",
+        "exit_code": 0,
+        "expected_failure": false
+      },
+      {
+        "name": "limit-matching",
+        "exit_code": 0,
+        "expected_failure": false
+      },
+      {
+        "name": "limit-reference_projection",
+        "exit_code": 0,
+        "expected_failure": false
+      }
+    ],
+    "output": [
+      {
+        "name": "prepare",
+        "exit_code": 0,
+        "expected_failure": false
+      },
+      {
+        "name": "consumer-io-ascii",
+        "exit_code": 0,
+        "expected_failure": false
+      },
+      {
+        "name": "consumer-io-binary",
+        "exit_code": 0,
+        "expected_failure": false
+      },
+      {
+        "name": "checkpoint-output",
+        "exit_code": 0,
+        "expected_failure": false
+      },
+      {
+        "name": "restore-binary-series",
+        "exit_code": 0,
+        "expected_failure": false
+      }
+    ]
+  },
+  "fixed": {
+    "ranks": [
+      1,
+      2,
+      4
+    ],
+    "native": {
+      "scalar": {
+        "field_error": 9.892531238619995e-12,
+        "cells": 434,
+        "independent_dofs": 102,
+        "interface_residual": 8.299083642526739e-12,
+        "ratio_three_energy_error": 2.2160051571518125e-13
+      },
+      "elastic": {
+        "field_error": 1.639148095567234e-13,
+        "cells": 434,
+        "independent_dofs": 306,
+        "interface_residual": 3.542553013923646e-12,
+        "ratio_three_energy_error": 2.0122792321330962e-16
+      }
+    },
+    "refinement": {
+      "l2_ratio": 3.882474642927593,
+      "h1_ratio": 1.9680809003196773
+    },
+    "ranks_without_local_interface_faces": {
+      "coarse_mpi4": [
+        0
+      ],
+      "fine_mpi2": [
+        0
+      ]
+    }
+  },
+  "moving": {
+    "mpi_max_abs": 2.220446049250313e-16,
+    "restart_max_abs": 2.220446049250313e-16,
+    "matrix_free_max_abs": 3.3306690738754696e-16,
+    "action": {
+      "assembled_relative": 4.455330829757647e-16,
+      "central_relative": 7.930992293506515e-11
+    },
+    "time_refinement": {
+      "coarse_difference": 0.001967768871468593,
+      "fine_difference": 0.0010446274852342501,
+      "ratio": 1.8837039033367335,
+      "order": 0.9135722076472789
+    },
+    "retry": {
+      "rejections": 9,
+      "accepted_dt": 3.90625e-05,
+      "max_difference": 0.0
+    },
+    "directional_action": {
+      "all": {
+        "assembled_relative": 2.615590569382814e-16,
+        "central_relative": 1.747704618570873e-11
+      },
+      "interface": {
+        "assembled_relative": 1.239738109055397e-16,
+        "central_relative": 7.2645304461477995e-12
+      },
+      "mesh": {
+        "assembled_relative": 4.668418723192395e-17,
+        "central_relative": 4.0475444846549144e-12
+      },
+      "pressure": {
+        "assembled_relative": 1.411872314614414e-16,
+        "central_relative": 7.930992293506515e-11
+      },
+      "structure": {
+        "assembled_relative": 4.455330829757647e-16,
+        "central_relative": 8.26206860734337e-12
+      },
+      "velocity": {
+        "assembled_relative": 1.5445289284633505e-16,
+        "central_relative": 1.927129632286293e-12
+      }
+    },
+    "matching_limit_max_abs": 4.440892098500626e-16,
+    "mpi1": {
+      "deformed_surface": {
+        "area": 1.0000000001333997,
+        "nodal_dual_error": 5.551115123125783e-17,
+        "torque_error": 5.551115123125783e-17,
+        "direct_torque_error": 1.1102230246251565e-16,
+        "virtual_power_error": 3.469446951953614e-18
+      },
+      "free_nullities": {
+        "elastic": 6,
+        "scalar": 1,
+        "line_only_negative_control": 7
+      },
+      "position": 0.001707536173475838,
+      "velocity": 0.029289854144695624,
+      "trace_jump": 2.220446049250313e-16,
+      "body_balance": 4.502261194069823e-13,
+      "power_balance": 3.4937330806172895e-15
+    },
+    "mpi2": {
+      "deformed_surface": {
+        "area": 1.0000000001333997,
+        "nodal_dual_error": 3.2959746043559335e-17,
+        "torque_error": 5.551115123125783e-17,
+        "direct_torque_error": 1.1102230246251565e-16,
+        "virtual_power_error": 0.0
+      },
+      "free_nullities": {
+        "elastic": 6,
+        "scalar": 1,
+        "line_only_negative_control": 7
+      },
+      "position": 0.0017075361734758378,
+      "velocity": 0.029289854144695628,
+      "trace_jump": 2.220446049250313e-16,
+      "body_balance": 4.502162531672127e-13,
+      "power_balance": 3.493841500834538e-15
+    }
+  },
+  "output": {
+    "ranks": 2,
+    "formats": [
+      "ascii",
+      "appended_binary"
+    ],
+    "cells": [
+      386,
+      48
+    ],
+    "physical_format_difference": 0.0,
+    "actual_rank_local_io_failures": 2,
+    "old_artifacts_preserved": true,
+    "recovered_generations": true,
+    "restored": {
+      "physical_max_difference": 0.0,
+      "pvd_entries": 2,
+      "checkpoint_unchanged": true
+    }
+  },
+  "first_attempts": [
+    "The retained build cache initially had BUILD_TESTING=OFF. Reconfigured to enable test executables before running them.",
+    "The first fixed CLI test read bare JSON. The native report uses a problem_plan= prefix. The test was corrected and the full gate rerun."
+  ],
+  "verification_scope": "Two compatible independent Tet4 subdomains, fixed material P1 interpolation, linear static scalar and elasticity, backward Euler elastic FSI; single host.",
+  "moving_native_inspect": {
+    "model": "fsi",
+    "native_entry": "solve_fsi",
+    "ranks": 2,
+    "fields": [
+      {
+        "name": "mesh",
+        "basis": "P1_with_weighted_trace",
+        "components": 3,
+        "dofs": 165
+      },
+      {
+        "name": "pressure",
+        "basis": "P1",
+        "components": 1,
+        "dofs": 126
+      },
+      {
+        "name": "structure",
+        "basis": "P1_with_weighted_trace",
+        "components": 3,
+        "dofs": 30
+      },
+      {
+        "name": "velocity",
+        "basis": "P1_with_weighted_trace",
+        "components": 3,
+        "dofs": 190
+      }
+    ],
+    "constraints": 452,
+    "interface": "reference_projection",
+    "time_scheme": "backward_euler",
+    "graph_entries": 20911,
+    "restart_supported": true,
+    "stages_evaluated": 0,
+    "command": "mpiexec -n 2 build/g6-release/eonsim -case <moving-case> -partition <prepared-2> -inspect"
+  }
+}

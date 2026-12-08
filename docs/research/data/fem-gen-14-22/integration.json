@@ -146,5 +146,97 @@
     "tests/test_stokes2d_reference.py",
     "tests/test_womersley.py"
   ],
-  "python_status": "all 10 commands exited successfully, 107 individual unittest cases"
+  "python_status": "all 10 commands exited successfully, 107 individual unittest cases",
+  "existing_solver_regressions": {
+    "ctest": [
+      "ctest",
+      "--test-dir",
+      "BUILD",
+      "-j",
+      "4",
+      "--output-on-failure",
+      "-R",
+      "^(mesh_import_verification|restart_block_verification|domains_verification|poisson_parallel|fsi_coo_verification|fsi_time_verification|elastic_fsi_verification|scalar2d_time|scalar_p2_restart|checkpoint_publication_mpi)$"
+    ],
+    "tests": [
+      {
+        "name": "checkpoint_publication_mpi",
+        "seconds": 0.134953,
+        "status": "passed"
+      },
+      {
+        "name": "scalar_p2_restart",
+        "seconds": 8.35173,
+        "status": "passed"
+      },
+      {
+        "name": "mesh_import_verification",
+        "seconds": 2.15864,
+        "status": "passed"
+      },
+      {
+        "name": "scalar2d_time",
+        "seconds": 25.9751,
+        "status": "passed"
+      },
+      {
+        "name": "fsi_time_verification",
+        "seconds": 10.2794,
+        "status": "passed"
+      },
+      {
+        "name": "fsi_coo_verification",
+        "seconds": 9.23779,
+        "status": "passed"
+      },
+      {
+        "name": "domains_verification",
+        "seconds": 2.26026,
+        "status": "passed"
+      },
+      {
+        "name": "restart_block_verification",
+        "seconds": 6.68689,
+        "status": "passed"
+      },
+      {
+        "name": "elastic_fsi_verification",
+        "seconds": 1.05564,
+        "status": "passed"
+      },
+      {
+        "name": "poisson_parallel",
+        "seconds": 2.0721,
+        "status": "passed"
+      }
+    ],
+    "source": "8d13a6d1ab80c436e5f2903ad3ef0f3667c81049",
+    "binary": "same production binary as top-level binary_sha256"
+  },
+  "strengthened_interface_gates": {
+    "ctest": [
+      "ctest",
+      "--test-dir",
+      "BUILD",
+      "-j",
+      "4",
+      "--output-on-failure",
+      "-R",
+      "^(reference_interface|nonmatching_fsi)$"
+    ],
+    "tests": [
+      {
+        "name": "reference_interface",
+        "seconds": 2.36838,
+        "status": "passed"
+      },
+      {
+        "name": "nonmatching_fsi",
+        "seconds": 3.85667,
+        "status": "passed"
+      }
+    ],
+    "source": "8d13a6d1ab80c436e5f2903ad3ef0f3667c81049",
+    "binary": "same production binary as top-level binary_sha256"
+  }
 }

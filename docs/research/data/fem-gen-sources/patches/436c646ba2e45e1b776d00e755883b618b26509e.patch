@@ -1,0 +1,11 @@
+diff --git a/tests/verify_reference_interface.cpp b/tests/verify_reference_interface.cpp
+index 0d151fc0feec31b0130ea80ee4aa1ddb6f566e20..436c646ba2e45e1b776d00e755883b618b26509e 100644
+--- a/tests/verify_reference_interface.cpp
++++ b/tests/verify_reference_interface.cpp
+@@ -78,3 +77,0 @@ void verify(MPI_Comm comm) {
+-    bad=mesh;if(rank==ranks-1)++bad.ranks;
+-    rejected=false;try{validate_distributed_trace(comm,bad,scalar.slave_tag,scalar.master_tag,scalar.tolerance);}catch(const std::runtime_error&){rejected=true;}
+-    require(rejected,"Rank-local communicator/partition mismatch was not rejected before exchange");
+@@ -84 +81 @@ void verify(MPI_Comm comm) {
+-    EONSIM_PETSC(PetscPrintf(comm,"reference_collective_rejection missing_donor=1 communicator_mismatch=1 prescribed_conflict=1\n"));
++    EONSIM_PETSC(PetscPrintf(comm,"reference_collective_rejection missing_donor=1 prescribed_conflict=1\n"));

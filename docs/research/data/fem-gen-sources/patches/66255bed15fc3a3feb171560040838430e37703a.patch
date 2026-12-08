@@ -1,0 +1,40 @@
+diff --git a/tests/verify_scalar3d.py b/tests/verify_scalar3d.py
+index 708ab8f8554de5fe925cb9cd8d8430d7500fd026..66255bed15fc3a3feb171560040838430e37703a 100644
+--- a/tests/verify_scalar3d.py
++++ b/tests/verify_scalar3d.py
+@@ -193,26 +192,0 @@ def check_patch_interface_flux(coordinates, cells, values, diffusivity):
+-def reorder_patch_mesh(path, ids):
+-    """Permute Gmsh 2.2 source IDs, records and local element charts."""
+-    lines = path.read_text().splitlines()
+-    new_ids = list(reversed(ids))
+-    relabel = dict(zip(ids, new_ids))
+-    lo, hi = lines.index("$Nodes")+2, lines.index("$EndNodes")
+-    nodes = [line.split() for line in reversed(lines[lo:hi])]
+-    lines[lo:hi] = [" ".join([str(relabel[int(tag)]), *point]) for tag, *point in nodes]
+-    lo, hi = lines.index("$Elements")+2, lines.index("$EndElements")
+-    records = []
+-    for line in reversed(lines[lo:hi]):
+-        row = line.split()
+-        start = 3 + int(row[2])
+-        connected = [str(relabel[int(a)]) for a in row[start:]]
+-        if row[1] in ("5", "6"):
+-            # Rotate each horizontal ring together; the 3D map stays positive.
+-            n = len(connected)//2
+-            connected = connected[1:n] + connected[:1] + connected[n+1:] + connected[n:n+1]
+-        else:
+-            connected.reverse()
+-        records.append(" ".join(row[:start] + connected))
+-    lines[lo:hi] = records
+-    path.write_text("\n".join(lines)+"\n")
+-    return new_ids
+-
+-
+@@ -271 +245 @@ class Runner:
+-    def case(self, name, kind, mode, n=2, version="2.2", warp=0., reordered=False):
++    def case(self, name, kind, mode, n=2, version="2.2", warp=0.):
+@@ -275,2 +248,0 @@ class Runner:
+-        if reordered:
+-            ids = reorder_patch_mesh(directory/"mesh.msh", ids)
+@@ -438,2 +409,0 @@ def main():
+-            if kind == "mixed":
+-                runner.case("mixed-reordered-patch", kind, "patch", reordered=True)

@@ -1,0 +1,6 @@
+diff --git a/tests/verify_scalar_time_robin_restart.py b/tests/verify_scalar_time_robin_restart.py
+index 9d53712f34e238a78cedf86bf7a0d28ac7bbc5ff..965f607a10451156a3ad35bbacbd3e6ae123369d 100644
+--- a/tests/verify_scalar_time_robin_restart.py
++++ b/tests/verify_scalar_time_robin_restart.py
+@@ -463,0 +464 @@ if __name__ == '__main__':
++

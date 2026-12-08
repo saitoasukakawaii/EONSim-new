@@ -106,6 +106,8 @@ JSON 数值不能携带 NaN／Inf；YAML 中的非有限数值仍由原生解析
 
 ## 维护与验证
 
+[GEN14–22 来源映射和回放命令](../research/data/fem-gen-sources/README.md) 对照各阶段实际测试源码、公开 Git 对象、二进制 SHA-256 与数值收据。
+
 [结构检查](../../tests/test_case_schema.py) 只依赖 Python 标准库。它检查所有本地 `$ref`、版本／physics 唯一性，并从 `src/core/config.cpp` 的每个 `keys(...)` 调用提取允许键，与 schema 中的对象逐一核对。新解析键没有同步 schema 时，检查会失败。可以打印当前源码实际键清单：
 
 ```bash
