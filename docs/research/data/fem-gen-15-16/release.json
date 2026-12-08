@@ -1,0 +1,102 @@
+{
+  "source_commit": "9f7ba4c83fe4dd12bcc858480fe7555d97f1b9cc",
+  "build": "Release / PETSc 3.23.7 / Open MPI / single host",
+  "command": "ctest --test-dir BUILD --output-on-failure -j 2 -R '^(stokes2d_(layout|verification|element)|sampled_output_(ascii|binary)_mpi[124]|form_graph_mpi[124]|scalar_time_robin(_restart)?)$'",
+  "first_attempt": [
+    {
+      "name": "stokes2d_element",
+      "status": "run",
+      "seconds": 0.00207954
+    },
+    {
+      "name": "stokes2d_layout",
+      "status": "fail",
+      "seconds": 0.0723733
+    },
+    {
+      "name": "stokes2d_verification",
+      "status": "run",
+      "seconds": 7.21837
+    },
+    {
+      "name": "sampled_output_ascii_mpi1",
+      "status": "run",
+      "seconds": 0.209065
+    },
+    {
+      "name": "sampled_output_binary_mpi1",
+      "status": "run",
+      "seconds": 0.269727
+    },
+    {
+      "name": "sampled_output_ascii_mpi2",
+      "status": "run",
+      "seconds": 0.209583
+    },
+    {
+      "name": "sampled_output_binary_mpi2",
+      "status": "run",
+      "seconds": 0.199452
+    },
+    {
+      "name": "sampled_output_ascii_mpi4",
+      "status": "run",
+      "seconds": 0.202629
+    },
+    {
+      "name": "sampled_output_binary_mpi4",
+      "status": "run",
+      "seconds": 0.20247
+    },
+    {
+      "name": "form_graph_mpi1",
+      "status": "run",
+      "seconds": 0.157514
+    },
+    {
+      "name": "form_graph_mpi2",
+      "status": "run",
+      "seconds": 0.189671
+    },
+    {
+      "name": "form_graph_mpi4",
+      "status": "run",
+      "seconds": 0.216076
+    },
+    {
+      "name": "scalar_time_robin",
+      "status": "run",
+      "seconds": 3.52028
+    },
+    {
+      "name": "scalar_time_robin_restart",
+      "status": "run",
+      "seconds": 15.834
+    }
+  ],
+  "layout_retry": {
+    "reason": "The prior invocation left data in the explicit work directory. Preserved the old evidence and reran only stokes2d_layout in a fresh directory.",
+    "status": "passed",
+    "command": "ctest --test-dir BUILD -R '^stokes2d_layout$' --output-on-failure"
+  },
+  "python_reference": {
+    "command": "python tests/test_stokes2d_reference.py",
+    "passed": 7
+  },
+  "robin": {
+    "scalar_time_robin": {
+      "cases": 10,
+      "commands": 20,
+      "expected_rejections": 0,
+      "status": "passed",
+      "binary_sha256": "7716602ba9b897eaef583875a7e667f7d98414776fb3fbbe22a712020ee0ea84"
+    },
+    "scalar_time_robin_restart": {
+      "cases": 75,
+      "commands": 85,
+      "expected_rejections": 65,
+      "status": "passed",
+      "binary_sha256": "7716602ba9b897eaef583875a7e667f7d98414776fb3fbbe22a712020ee0ea84"
+    }
+  }
+}

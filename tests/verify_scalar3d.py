@@ -158,6 +158,64 @@ def read_solution(path):
     return values, positions, cell_types
 
 
+def check_patch_interface_flux(coordinates, cells, values, diffusivity):
+    """Integrate k*du/dx on both sides of the planar x=1 patch interface.
+
+    On each axis-aligned Hex the mean x derivative on the face equals the
+    mean slope along its four x edges. On a straight right Prism the triangle
+    has constant x derivative at each z, so only its two x edges are needed.
+    """
+    fluxes = {}
+    for _, _, nodes in cells:
+        face = sorted(node for node in nodes if coordinates[node][0] == 1.)
+        if len(face) != 4:
+            continue
+        slopes = []
+        for a in nodes:
+            for b in nodes:
+                xa, xb = coordinates[a], coordinates[b]
+                if xa[1:] == xb[1:] and xa[0] < xb[0]:
+                    slopes.append((values[b]-values[a])/(xb[0]-xa[0]))
+        require(len(slopes) == (4 if len(nodes) == 8 else 2), 'Unexpected x edges on patch cell')
+        y = [coordinates[node][1] for node in face]
+        z = [coordinates[node][2] for node in face]
+        area = (max(y)-min(y))*(max(z)-min(z))
+        sign = 1 if min(coordinates[node][0] for node in nodes) < 1 else -1
+        flux = sign*diffusivity*area*sum(slopes)/len(slopes)
+        require(abs(flux-sign*diffusivity*area) < 2e-9, 'Patch interface conormal differs from analytic value')
+        fluxes.setdefault(tuple(face), []).append(flux)
+    require(fluxes and all(len(pair) == 2 for pair in fluxes.values()), 'Incomplete two-sided patch interface')
+    imbalance = max(abs(sum(pair)) for pair in fluxes.values())
+    require(imbalance < 2e-9, 'Adjacent patch conormals do not cancel')
+    return dict(faces=len(fluxes), max_flux_imbalance=imbalance)
+
+
+def reorder_patch_mesh(path, ids):
+    """Permute Gmsh 2.2 source IDs, records and local element charts."""
+    lines = path.read_text().splitlines()
+    new_ids = list(reversed(ids))
+    relabel = dict(zip(ids, new_ids))
+    lo, hi = lines.index("$Nodes")+2, lines.index("$EndNodes")
+    nodes = [line.split() for line in reversed(lines[lo:hi])]
+    lines[lo:hi] = [" ".join([str(relabel[int(tag)]), *point]) for tag, *point in nodes]
+    lo, hi = lines.index("$Elements")+2, lines.index("$EndElements")
+    records = []
+    for line in reversed(lines[lo:hi]):
+        row = line.split()
+        start = 3 + int(row[2])
+        connected = [str(relabel[int(a)]) for a in row[start:]]
+        if row[1] in ("5", "6"):
+            # Rotate each horizontal ring together; the 3D map stays positive.
+            n = len(connected)//2
+            connected = connected[1:n] + connected[:1] + connected[n+1:] + connected[n:n+1]
+        else:
+            connected.reverse()
+        records.append(" ".join(row[:start] + connected))
+    lines[lo:hi] = records
+    path.write_text("\n".join(lines)+"\n")
+    return new_ids
+
+
 def write_topology_fixture(path, coordinates, cells):
     """Serialize deliberately invalid facet configurations without repairing them."""
     from collections import defaultdict
@@ -210,10 +268,12 @@ class Runner:
             require(diagnostic in completed.stdout, f"missing rejection diagnostic {diagnostic}")
         return completed.stdout
 
-    def case(self, name, kind, mode, n=2, version="2.2", warp=0.):
+    def case(self, name, kind, mode, n=2, version="2.2", warp=0., reordered=False):
         directory = self.args.work/name
         directory.mkdir()
         xyz, cells, faces, ids = generator.write_mesh(directory/"mesh.msh", kind, n, version, warp)
+        if reordered:
+            ids = reorder_patch_mesh(directory/"mesh.msh", ids)
         kappa = 1.7
         scalar = dict(diffusivity=kappa)
         expected = None
@@ -262,6 +322,8 @@ class Runner:
                 require(error <= 2e-9*max(1., max(map(abs, expected))), f"{name}: independent field error {error}")
             else:
                 error = None
+            if mode == "patch":
+                metrics.update(check_patch_interface_flux(xyz, cells, [data[key] for key in ids], kappa))
             if mode in {"patch", "neumann", "warped"}:
                 require(abs(metrics["boundary_flux"]) < 2e-9, "linear closed-volume flux mismatch")
             if mode in {"neumann", "warped"}:
@@ -297,6 +359,7 @@ class Runner:
         base = dict(diffusivity=1., source=0., boundaries=[dict(region=side, type="dirichlet", value=0.) for side in generator.NAMES])
         specs = (("closed-corner", 1, "Jacobian"), ("quad-two-tri", 1, "Nonconforming quadrilateral-versus-triangle"),
                  ("nonmanifold", 1, "Non-manifold"), ("duplicate-cell", 1, "Duplicate scalar 3D volume cell"),
+                 ("crossing-boundary-quad", 1, "invalid cyclic connectivity"),
                  ("boundary-alias", 2, "Duplicate scalar 3D boundary tag/name"),
                  ("corner-conflict", 2, "Conflicting scalar 3D Dirichlet corner values"),
                  ("local-overflow", 2, "Non-finite scalar 3D source value"))
@@ -324,7 +387,16 @@ class Runner:
                 write_topology_fixture(directory/"mesh.msh", xyz, cells)
             else:
                 generator.write_mesh(directory/"mesh.msh", "hex", 2)
-                if name == "boundary-alias":
+                if name == "crossing-boundary-quad":
+                    mesh_path = directory/"mesh.msh"
+                    lines = mesh_path.read_text().splitlines()
+                    quad = next(i for i in range(lines.index("$Elements")+2, lines.index("$EndElements"))
+                                if lines[i].split()[1] == "3")
+                    row = lines[quad].split()
+                    row[-3], row[-2] = row[-2], row[-3]
+                    lines[quad] = " ".join(row)
+                    mesh_path.write_text("\n".join(lines)+"\n")
+                elif name == "boundary-alias":
                     config["scalar3d"]["boundaries"].append(dict(region="1", type="dirichlet", value=0.))
                 elif name == "corner-conflict":
                     config["scalar3d"]["boundaries"][2]["value"] = 1.
@@ -363,6 +435,8 @@ def main():
         kinds = ("hex", "mixed") if args.checks == "all" else (() if args.checks == "invalid" else (args.checks,))
         for kind in kinds:
             runner.case(f"{kind}-explicit-patch", kind, "patch", version="4.1")
+            if kind == "mixed":
+                runner.case("mixed-reordered-patch", kind, "patch", reordered=True)
             runner.case(f"{kind}-independent-robin", kind, "robin")
             runner.case(f"{kind}-pure-neumann", kind, "neumann")
             runner.case(f"{kind}-warped-robin", kind, "warped", warp=.1)

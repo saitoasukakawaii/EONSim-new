@@ -1,0 +1,84 @@
+{
+  "checks": "stokes2d-edge-cases",
+  "status": "passed",
+  "binary_sha256": "23eac427439cd49b98958e450952e5635597cc2a6aa8a46007fed9224c057b2b",
+  "commands": [
+    {
+      "argv": [
+        "mpiexec",
+        "-n",
+        "2",
+        "BUILD/verify_stokes2d_layout",
+        "-output",
+        "WORK/empty-local-pressure/solution.vtu"
+      ],
+      "log": "empty-local-pressure/solve.log",
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed",
+      "log_sha256": "92a6b0c784a69668dd8505142f77554cf22c3687a47694f099749916a5641b27"
+    },
+    {
+      "argv": [
+        "BUILD/eonsim",
+        "-case",
+        "WORK/reject-insufficient-velocity/case.json",
+        "-prepare",
+        "WORK/reject-insufficient-velocity/part",
+        "-parts",
+        "2"
+      ],
+      "log": "reject-insufficient-velocity/prepare.log",
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed",
+      "log_sha256": "7f688e7ba9294c061214b807325fed85a8a03be62e413a1d31d926e6d1e0b6fe"
+    },
+    {
+      "argv": [
+        "mpiexec",
+        "-n",
+        "2",
+        "BUILD/eonsim",
+        "-case",
+        "WORK/reject-insufficient-velocity/case.json",
+        "-partition",
+        "WORK/reject-insufficient-velocity/part"
+      ],
+      "log": "reject-insufficient-velocity/reject.log",
+      "expected_error": "insufficient free velocity DoFs",
+      "returncode": 1,
+      "status": "passed",
+      "log_sha256": "f53f93b3adc2aba295aa01eb2f5e03a118fe1eaaea0fdc559c92757d9fafcb38"
+    }
+  ],
+  "results": [
+    {
+      "case": "empty-local-pressure",
+      "ranks": 2,
+      "pressure_owned": [
+        9,
+        0
+      ],
+      "direct_field_max_abs": 2.55351295663786e-14,
+      "independent_errors": {
+        "velocity_l2": 7.237977377414712e-16,
+        "velocity_h1": 2.731155496525927e-15,
+        "pressure_l2": 5.545679139959734e-15,
+        "divergence_l2": 1.975462876000423e-15,
+        "pressure_integral": 8.047490625273657e-17,
+        "area": 1.0000000000000002
+      },
+      "representation": {
+        "sampling_max_abs": 0.0,
+        "hierarchical_edge_coefficient_difference": 3.5
+      }
+    }
+  ],
+  "expected_rejections": [
+    "insufficient-free-velocity-dimension"
+  ],
+  "solver_local_tree": "59d7cb77e0de418f55aadca23fc9d5d0b014541f",
+  "source_note": "This integration build also contained matching-FSI and Hex inspect changes. The Stokes, layout and sampled-output source files are identical to the recorded public source.",
+  "stokes_and_layout_source": "9f7ba4c83fe4dd12bcc858480fe7555d97f1b9cc"
+}

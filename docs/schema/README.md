@@ -53,6 +53,7 @@ mpiexec -n 2 eonsim -case run/case.json -partition run/parts -inspect
 | `stokes2d` | 真实 Taylor–Hood P2/P1；nodal 或 hierarchical 速度系数；静态二维速度边界 | 支持 |
 | `scalar3d` degree 1 | 真实 Tet4/P1、Hex8/Q1、Prism6 及已支持的相容混合；assembled | 支持 |
 | `scalar3d` degree 2／3 | 仅全 Hex8 的 Q1 几何；等距 nodal Qp；assembled 或 partial assembly | 支持高阶原生计划 |
+| `fixed_interface` | 两个独立 Tet4 域上的稳态标量扩散或小应变线弹性，采用参考构形 Tri3 插值 | 支持，两种物理模型各报告消元后的独立未知量 |
 | `fsi` | 既有 matching 路径及 `reference_projection` 独立 Tet4 域；原生 monolithic 约束与投影 | 本轮仅 `reference_projection`；matching 的正常求解不变，检查模式明确拒绝 |
 | `fluid`、`solid`、`motion` | 保留既有正常求解输入 | 当前明确拒绝检查模式；不会假报已准备 |
 
@@ -80,6 +81,10 @@ mpiexec -n 2 eonsim -case run/case.json -partition run/parts -inspect
 没有 `basis` 键，也没有把高阶 Prism／Tet、任意 p、曲边高阶几何、时间推进、checkpoint 或高阶 HDF5 包含在这次能力内。高阶仅 Hex 的限制在原生网格准备时检查；schema 无法从路径字符串判断单元类型。
 
 显式 `source` 与边界 `value` 可以是常数，或十项物理坐标多项式 `[1,x,y,z,x²,xy,xz,y²,yz,z²]`。边界需要 `region` 和 `type: dirichlet|neumann|robin`；只有 Robin 必须带正的常量 `coefficient`。显式模式必须写 `value`；manufactured 模式禁止写 `source` 或边界 `value`，但仍须列出边界类型和 Robin 系数。自然边界数据是完整 conormal／Robin 载荷。
+
+### 固定非匹配界面
+
+`mesh` 指向从侧网格，`fixed_interface.master_mesh` 指向主侧网格。`slave` 与 `master` 各自指定体标签 `region` 和界面标签 `trace`。对于 `model: scalar`，材料为正的 `diffusivity`，外边界可指定标量 `dirichlet` 或 `outward_flux`。对于 `model: elastic`，材料使用 `young` 和 `poisson`，外边界可指定位移或 `traction`，值为三个物理分量。固定问题须有外侧 Dirichlet 约束，采用两侧同一参考投影做强消元。支持的输入及结果可用 `fixed_scalar`、`fixed_elastic` 配方复现。检查报告中的 DoF 数为两侧外边界和从侧 trace 约束消元后的独立数目。
 
 ### 非匹配 FSI
 

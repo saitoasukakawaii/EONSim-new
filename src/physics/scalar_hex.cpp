@@ -230,6 +230,7 @@ void solve_scalar_hex(MPI_Comm comm,const MeshPartition& mesh,const ScalarHexSpa
     auto layout=make_scalar_hex_layout(comm,mesh,space);Operator op;op.space=&space;op.basis=make_hex_basis(space.degree);
     const int n=space.degree+1;std::map<int,ScalarBoundary3D> boundaries;
     std::vector<PetscInt> fixed;std::vector<double> prescribed;double local_volume=0,local_source=0,local_exact=0;
+    std::set<int> observed_boundary_tags;
     int local_robin=0;const bool partial=config.assembly==Scalar3DAssembly::partial_assembly;
     const double geometry_started=MPI_Wtime();
     stage(comm,"High-order Hex geometry, coefficients and traces",[&] {
@@ -267,6 +268,7 @@ void solve_scalar_hex(MPI_Comm comm,const MeshPartition& mesh,const ScalarHexSpa
         }
         std::set<std::vector<LocalId>> unique;
         for(const auto& face:mesh.faces3) {
+            observed_boundary_tags.insert(face.physical_tag);
             std::vector<LocalId> key(face.nodes.begin(),face.nodes.end());std::sort(key.begin(),key.end());
             if(face.vertices!=4||!unique.insert(key).second||!faces.count(key))throw std::runtime_error("Invalid high-order Hex exterior face");
             const auto found=boundaries.find(face.physical_tag);if(found==boundaries.end())throw std::runtime_error("Every Hex exterior face requires a boundary condition");
@@ -300,6 +302,14 @@ void solve_scalar_hex(MPI_Comm comm,const MeshPartition& mesh,const ScalarHexSpa
         }
         finite(local_volume,"Nonfinite Hex volume");finite(local_source,"Nonfinite Hex source integral");finite(local_exact,"Nonfinite Hex exact integral");
     });
+    // A configured boundary may live entirely on another rank. Check the
+    // assembled mesh before accepting a numeric tag or an unused physical name.
+    std::vector<int> present;
+    for(const auto& boundary:boundaries)present.push_back(observed_boundary_tags.count(boundary.first));
+    MPI_Allreduce(MPI_IN_PLACE,present.data(),static_cast<int>(present.size()),MPI_INT,MPI_MAX,comm);
+    std::size_t boundary_index=0;
+    for(const auto& boundary:boundaries)if(!present[boundary_index++])
+        throw std::runtime_error("Configured Hex boundary is absent from the mesh: "+boundary.second.region);
     const double geometry_done=MPI_Wtime();
     // These integrals are already known before algebra or inspect. A reduction
     // can overflow even when every rank's integral is finite.

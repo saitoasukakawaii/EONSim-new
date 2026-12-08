@@ -1,0 +1,1074 @@
+{
+  "checks": "stokes2d",
+  "status": "passed",
+  "binary_sha256": "7716602ba9b897eaef583875a7e667f7d98414776fb3fbbe22a712020ee0ea84",
+  "commands": [
+    {
+      "argv": [
+        "BUILD/eonsim",
+        "-case",
+        "WORK/patch-nodal-mpi1/case.json",
+        "-prepare",
+        "WORK/patch-nodal-mpi1/part",
+        "-parts",
+        "1"
+      ],
+      "log": "patch-nodal-mpi1/prepare.log",
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed",
+      "log_sha256": "302d5513ad6eb2900b95b5bcdc1a009395f589c03377c4da1661b0bcf27f5d1c"
+    },
+    {
+      "argv": [
+        "mpiexec",
+        "-n",
+        "1",
+        "BUILD/eonsim",
+        "-case",
+        "WORK/patch-nodal-mpi1/case.json",
+        "-partition",
+        "WORK/patch-nodal-mpi1/part"
+      ],
+      "log": "patch-nodal-mpi1/solve.log",
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed",
+      "log_sha256": "cbdfd3bca2bb43c1373a893c0d52682cfc588ca40a61aab23a357676404a9f4d"
+    },
+    {
+      "argv": [
+        "BUILD/eonsim",
+        "-case",
+        "WORK/patch-nodal-mpi2/case.json",
+        "-prepare",
+        "WORK/patch-nodal-mpi2/part",
+        "-parts",
+        "2"
+      ],
+      "log": "patch-nodal-mpi2/prepare.log",
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed",
+      "log_sha256": "89e8bdf8b52e5b12216238d4550731da0e1b5f489a65027926a493d06ef5c0ea"
+    },
+    {
+      "argv": [
+        "mpiexec",
+        "-n",
+        "2",
+        "BUILD/eonsim",
+        "-case",
+        "WORK/patch-nodal-mpi2/case.json",
+        "-partition",
+        "WORK/patch-nodal-mpi2/part"
+      ],
+      "log": "patch-nodal-mpi2/solve.log",
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed",
+      "log_sha256": "87699ee6385124123fe6a71d3f4b73ce02d03547fbe00787a874632ae1697dd1"
+    },
+    {
+      "argv": [
+        "BUILD/eonsim",
+        "-case",
+        "WORK/explicit-patch-nodal/case.json",
+        "-prepare",
+        "WORK/explicit-patch-nodal/part",
+        "-parts",
+        "2"
+      ],
+      "log": "explicit-patch-nodal/prepare.log",
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed",
+      "log_sha256": "f67eb8074ed00e700eb94a60f8b710d2a2c3b7912fd3ca67a3da987554752f30"
+    },
+    {
+      "argv": [
+        "mpiexec",
+        "-n",
+        "2",
+        "BUILD/eonsim",
+        "-case",
+        "WORK/explicit-patch-nodal/case.json",
+        "-partition",
+        "WORK/explicit-patch-nodal/part"
+      ],
+      "log": "explicit-patch-nodal/solve.log",
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed",
+      "log_sha256": "7771305fb3b5de69d3352f72348e4b4517348dcf008b3a036989c91491e044c6"
+    },
+    {
+      "argv": [
+        "BUILD/eonsim",
+        "-case",
+        "WORK/mms-nodal-n4/case.json",
+        "-prepare",
+        "WORK/mms-nodal-n4/part",
+        "-parts",
+        "2"
+      ],
+      "log": "mms-nodal-n4/prepare.log",
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed",
+      "log_sha256": "b983dd0f00a1ee8da50211e736a2fee39a520ed8e344d59bb4b192d39a6b6542"
+    },
+    {
+      "argv": [
+        "mpiexec",
+        "-n",
+        "2",
+        "BUILD/eonsim",
+        "-case",
+        "WORK/mms-nodal-n4/case.json",
+        "-partition",
+        "WORK/mms-nodal-n4/part"
+      ],
+      "log": "mms-nodal-n4/solve.log",
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed",
+      "log_sha256": "648af18d18f2b23ab02bc81deb5ef42ef393b032e461e0ffe7d3ea2100cd09c0"
+    },
+    {
+      "argv": [
+        "BUILD/eonsim",
+        "-case",
+        "WORK/mms-nodal-n8/case.json",
+        "-prepare",
+        "WORK/mms-nodal-n8/part",
+        "-parts",
+        "2"
+      ],
+      "log": "mms-nodal-n8/prepare.log",
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed",
+      "log_sha256": "b845e9da9aa3b2f93199037fb1955cf79fb7a2aa0f6ba5028617ac9773055e86"
+    },
+    {
+      "argv": [
+        "mpiexec",
+        "-n",
+        "2",
+        "BUILD/eonsim",
+        "-case",
+        "WORK/mms-nodal-n8/case.json",
+        "-partition",
+        "WORK/mms-nodal-n8/part"
+      ],
+      "log": "mms-nodal-n8/solve.log",
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed",
+      "log_sha256": "767127a3ee6805d5673652e8d11db027bd9af651a603b5a0789f61578ff23581"
+    },
+    {
+      "argv": [
+        "BUILD/eonsim",
+        "-case",
+        "WORK/mms-nodal-n16/case.json",
+        "-prepare",
+        "WORK/mms-nodal-n16/part",
+        "-parts",
+        "2"
+      ],
+      "log": "mms-nodal-n16/prepare.log",
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed",
+      "log_sha256": "fcf906d1ca6f0b8b23229b6f46b4cadc574a6f14e98bcda94b4a87204ac634de"
+    },
+    {
+      "argv": [
+        "mpiexec",
+        "-n",
+        "2",
+        "BUILD/eonsim",
+        "-case",
+        "WORK/mms-nodal-n16/case.json",
+        "-partition",
+        "WORK/mms-nodal-n16/part"
+      ],
+      "log": "mms-nodal-n16/solve.log",
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed",
+      "log_sha256": "542411a3b8cb463ce8f968d8c76a630a16d1f6dc9a342e81f3a6dba3f6f00f4f"
+    },
+    {
+      "argv": [
+        "BUILD/eonsim",
+        "-case",
+        "WORK/patch-hierarchical-mpi1/case.json",
+        "-prepare",
+        "WORK/patch-hierarchical-mpi1/part",
+        "-parts",
+        "1"
+      ],
+      "log": "patch-hierarchical-mpi1/prepare.log",
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed",
+      "log_sha256": "353182eb4170b025aaa4438bed59577c686fee3a1f3609c644e35c5d904886f0"
+    },
+    {
+      "argv": [
+        "mpiexec",
+        "-n",
+        "1",
+        "BUILD/eonsim",
+        "-case",
+        "WORK/patch-hierarchical-mpi1/case.json",
+        "-partition",
+        "WORK/patch-hierarchical-mpi1/part"
+      ],
+      "log": "patch-hierarchical-mpi1/solve.log",
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed",
+      "log_sha256": "0745442d317b2455e3646963302556dcb681f3b779836bb0fd46cc4c5a43fbca"
+    },
+    {
+      "argv": [
+        "BUILD/eonsim",
+        "-case",
+        "WORK/patch-hierarchical-mpi2/case.json",
+        "-prepare",
+        "WORK/patch-hierarchical-mpi2/part",
+        "-parts",
+        "2"
+      ],
+      "log": "patch-hierarchical-mpi2/prepare.log",
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed",
+      "log_sha256": "d7488ba4fe4b2c69da7418b64f98d61fa008d1f80f855bb41649e50739c881b7"
+    },
+    {
+      "argv": [
+        "mpiexec",
+        "-n",
+        "2",
+        "BUILD/eonsim",
+        "-case",
+        "WORK/patch-hierarchical-mpi2/case.json",
+        "-partition",
+        "WORK/patch-hierarchical-mpi2/part"
+      ],
+      "log": "patch-hierarchical-mpi2/solve.log",
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed",
+      "log_sha256": "632365f8a9764cbcd3519f0f671393dadb30f59d7d39eedcd55165b9dbaa9fba"
+    },
+    {
+      "argv": [
+        "BUILD/eonsim",
+        "-case",
+        "WORK/explicit-patch-hierarchical/case.json",
+        "-prepare",
+        "WORK/explicit-patch-hierarchical/part",
+        "-parts",
+        "2"
+      ],
+      "log": "explicit-patch-hierarchical/prepare.log",
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed",
+      "log_sha256": "46c508c1d936d6826f9b3a305c2a2b5382d0e894be721d5a6f6f8e04ad76aa96"
+    },
+    {
+      "argv": [
+        "mpiexec",
+        "-n",
+        "2",
+        "BUILD/eonsim",
+        "-case",
+        "WORK/explicit-patch-hierarchical/case.json",
+        "-partition",
+        "WORK/explicit-patch-hierarchical/part"
+      ],
+      "log": "explicit-patch-hierarchical/solve.log",
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed",
+      "log_sha256": "87d23922cc11e5fec0ee4e0e503c864425bfcbfba708f050a1a539c2828ee23a"
+    },
+    {
+      "argv": [
+        "BUILD/eonsim",
+        "-case",
+        "WORK/mms-hierarchical-n4/case.json",
+        "-prepare",
+        "WORK/mms-hierarchical-n4/part",
+        "-parts",
+        "2"
+      ],
+      "log": "mms-hierarchical-n4/prepare.log",
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed",
+      "log_sha256": "8bb952f8709dfecb54d6d550c91e00778b657f1160513190ec6599a42ab39109"
+    },
+    {
+      "argv": [
+        "mpiexec",
+        "-n",
+        "2",
+        "BUILD/eonsim",
+        "-case",
+        "WORK/mms-hierarchical-n4/case.json",
+        "-partition",
+        "WORK/mms-hierarchical-n4/part"
+      ],
+      "log": "mms-hierarchical-n4/solve.log",
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed",
+      "log_sha256": "f4e6afd7dc9c556d69f9f56cf6edf929f0d36596ab29e1bd5424b29635040dc0"
+    },
+    {
+      "argv": [
+        "BUILD/eonsim",
+        "-case",
+        "WORK/mms-hierarchical-n8/case.json",
+        "-prepare",
+        "WORK/mms-hierarchical-n8/part",
+        "-parts",
+        "2"
+      ],
+      "log": "mms-hierarchical-n8/prepare.log",
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed",
+      "log_sha256": "d657a777f902ced448aa73d707bf0a71f912956e05cc342a4b415910ebf5f919"
+    },
+    {
+      "argv": [
+        "mpiexec",
+        "-n",
+        "2",
+        "BUILD/eonsim",
+        "-case",
+        "WORK/mms-hierarchical-n8/case.json",
+        "-partition",
+        "WORK/mms-hierarchical-n8/part"
+      ],
+      "log": "mms-hierarchical-n8/solve.log",
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed",
+      "log_sha256": "c3530ef8858a8a6be13e024adedf077a385c7093bf64ff83df64a78cabf00d6a"
+    },
+    {
+      "argv": [
+        "BUILD/eonsim",
+        "-case",
+        "WORK/mms-hierarchical-n16/case.json",
+        "-prepare",
+        "WORK/mms-hierarchical-n16/part",
+        "-parts",
+        "2"
+      ],
+      "log": "mms-hierarchical-n16/prepare.log",
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed",
+      "log_sha256": "641d9bec0bd74289f17dba4c54f14d5885bf05a6707e17fc988d21812c148d2b"
+    },
+    {
+      "argv": [
+        "mpiexec",
+        "-n",
+        "2",
+        "BUILD/eonsim",
+        "-case",
+        "WORK/mms-hierarchical-n16/case.json",
+        "-partition",
+        "WORK/mms-hierarchical-n16/part"
+      ],
+      "log": "mms-hierarchical-n16/solve.log",
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed",
+      "log_sha256": "9e375f2aee04419a199deb4b4e81dab912f9c16cd4080da9b2191aace0360e44"
+    },
+    {
+      "argv": [
+        "BUILD/eonsim",
+        "-case",
+        "WORK/reject-quad/case.json",
+        "-prepare",
+        "WORK/reject-quad/part",
+        "-parts",
+        "1"
+      ],
+      "log": "reject-quad/reject.log",
+      "expected_error": "Tri3",
+      "returncode": 1,
+      "status": "passed",
+      "log_sha256": "8eafc7368956a6f4593ec2c10d6f6a703b64b9fa50d9eb5b5266827a8b13a65a"
+    },
+    {
+      "argv": [
+        "BUILD/eonsim",
+        "-case",
+        "WORK/reject-modal/case.json",
+        "-prepare",
+        "WORK/reject-modal/part",
+        "-parts",
+        "1"
+      ],
+      "log": "reject-modal/reject.log",
+      "expected_error": "velocity_basis",
+      "returncode": 1,
+      "status": "passed",
+      "log_sha256": "e5c6206a3bf0f457ce9337224c3fbe0aba81d5a4558157f06fcded2c458f9b3c"
+    },
+    {
+      "argv": [
+        "BUILD/eonsim",
+        "-case",
+        "WORK/reject-incompatible-flux/case.json",
+        "-prepare",
+        "WORK/reject-incompatible-flux/part",
+        "-parts",
+        "2"
+      ],
+      "log": "reject-incompatible-flux/prepare.log",
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed",
+      "log_sha256": "45780950577a043fe6c20e6ef541f66a80267de9c2c50661f61c536d60689632"
+    },
+    {
+      "argv": [
+        "mpiexec",
+        "-n",
+        "2",
+        "BUILD/eonsim",
+        "-case",
+        "WORK/reject-incompatible-flux/case.json",
+        "-partition",
+        "WORK/reject-incompatible-flux/part"
+      ],
+      "log": "reject-incompatible-flux/reject.log",
+      "expected_error": "Incompatible Stokes velocity boundary flux",
+      "returncode": 1,
+      "status": "passed",
+      "log_sha256": "2185650dc277515b39e54c72f797aae103f961431bdcd79dd3d54ec01cb8d12b"
+    }
+  ],
+  "results": [
+    {
+      "case": "patch-nodal-mpi1",
+      "n": 2,
+      "ranks": 1,
+      "basis": "nodal",
+      "kind": "patch",
+      "explicit": false,
+      "independent_errors": {
+        "velocity_l2": 6.542825114926975e-16,
+        "velocity_h1": 4.3848569365022505e-15,
+        "pressure_l2": 7.357552147310284e-15,
+        "divergence_l2": 2.74859233337302e-15,
+        "pressure_integral": 4.637674792806745e-17,
+        "area": 1.0000000000000002
+      },
+      "representation": {
+        "sampling_max_abs": 0.0,
+        "hierarchical_edge_coefficient_difference": 0.0
+      },
+      "diagnostics": {
+        "dofs": 59.0,
+        "velocity_dofs": 50.0,
+        "pressure_dofs": 9.0,
+        "iterations": 12.0,
+        "true_residual": 1.055994318062845e-14,
+        "weak_divergence_residual": 1.340008706774709e-16,
+        "velocity_l2_error": 5.862468477858299e-16,
+        "velocity_h1_error": 4.553987935866354e-15,
+        "pressure_l2_error": 7.346763151060629e-15,
+        "divergence_l2": 2.804453215769027e-15,
+        "pressure_integral": -2.068657745102342e-16,
+        "area": 0.9999999999999997,
+        "nnz": 1256.0
+      },
+      "boundary_max_abs": 4.440892098500626e-16,
+      "direct_field_max_abs": 7.049916206369744e-14,
+      "direct_coefficient_max_abs": 1.7763568394002505e-15,
+      "duplicate_max_abs": 0.0
+    },
+    {
+      "case": "patch-nodal-mpi2",
+      "n": 2,
+      "ranks": 2,
+      "basis": "nodal",
+      "kind": "patch",
+      "explicit": false,
+      "independent_errors": {
+        "velocity_l2": 6.244125201603941e-16,
+        "velocity_h1": 5.767239226131643e-15,
+        "pressure_l2": 1.212273289144094e-14,
+        "divergence_l2": 3.3652972369293828e-15,
+        "pressure_integral": 3.942684259584592e-17,
+        "area": 1.0000000000000002
+      },
+      "representation": {
+        "sampling_max_abs": 0.0,
+        "hierarchical_edge_coefficient_difference": 0.0
+      },
+      "diagnostics": {
+        "dofs": 59.0,
+        "velocity_dofs": 50.0,
+        "pressure_dofs": 9.0,
+        "iterations": 12.0,
+        "true_residual": 1.407729277663679e-14,
+        "weak_divergence_residual": 3.590463211755832e-16,
+        "velocity_l2_error": 6.78407380143566e-16,
+        "velocity_h1_error": 5.939796421326522e-15,
+        "pressure_l2_error": 1.214170915860881e-14,
+        "divergence_l2": 3.329611960011865e-15,
+        "pressure_integral": -2.775557561562891e-17,
+        "area": 0.9999999999999994,
+        "nnz": 1256.0
+      },
+      "boundary_max_abs": 1.3322676295501878e-15,
+      "direct_field_max_abs": 8.97615315409439e-14,
+      "direct_coefficient_max_abs": 2.6645352591003757e-15,
+      "duplicate_max_abs": 0.0
+    },
+    {
+      "case": "explicit-patch-nodal",
+      "n": 3,
+      "ranks": 2,
+      "basis": "nodal",
+      "kind": "patch",
+      "explicit": true,
+      "independent_errors": {
+        "velocity_l2": 1.6504717182533464e-15,
+        "velocity_h1": 7.30223195427731e-15,
+        "pressure_l2": 1.8707133449168162e-14,
+        "divergence_l2": 4.607185684122045e-15,
+        "pressure_integral": -1.0054619897087447e-16,
+        "area": 0.9999999999999988
+      },
+      "representation": {
+        "sampling_max_abs": 0.0,
+        "hierarchical_edge_coefficient_difference": 0.0
+      },
+      "diagnostics": {
+        "dofs": 114.0,
+        "velocity_dofs": 98.0,
+        "pressure_dofs": 16.0,
+        "iterations": 22.0,
+        "true_residual": 2.457272843125385e-14,
+        "weak_divergence_residual": 8.141196071632464e-16,
+        "velocity_l2_error": 0.0,
+        "velocity_h1_error": 0.0,
+        "pressure_l2_error": 0.0,
+        "divergence_l2": 4.575872977341562e-15,
+        "pressure_integral": 4.85722573273506e-17,
+        "area": 1.000000000000001,
+        "nnz": 2660.0
+      },
+      "boundary_max_abs": 1.7763568394002505e-15,
+      "direct_field_max_abs": 1.7572054922254665e-13,
+      "direct_coefficient_max_abs": 3.1086244689504383e-15,
+      "duplicate_max_abs": 0.0
+    },
+    {
+      "case": "mms-nodal-n4",
+      "n": 4,
+      "ranks": 2,
+      "basis": "nodal",
+      "kind": "trigonometric",
+      "explicit": false,
+      "independent_errors": {
+        "velocity_l2": 0.10031881677722175,
+        "velocity_h1": 2.274238215840389,
+        "pressure_l2": 0.6318697048659873,
+        "divergence_l2": 1.302419643045391,
+        "pressure_integral": -2.583281082536165e-16,
+        "area": 1.0000000000000004
+      },
+      "representation": {
+        "sampling_max_abs": 0.0,
+        "hierarchical_edge_coefficient_difference": 0.0
+      },
+      "diagnostics": {
+        "dofs": 187.0,
+        "velocity_dofs": 162.0,
+        "pressure_dofs": 25.0,
+        "iterations": 30.0,
+        "true_residual": 2.609299765356903e-11,
+        "weak_divergence_residual": 7.483123071014481e-12,
+        "velocity_l2_error": 0.1004048514604545,
+        "velocity_h1_error": 2.274158495725662,
+        "pressure_l2_error": 0.6318696971548257,
+        "divergence_l2": 1.302419643045391,
+        "pressure_integral": -3.33066907387547e-16,
+        "area": 1.000000000000003,
+        "nnz": 4584.0
+      },
+      "boundary_max_abs": 4.3298697960381105e-14,
+      "direct_field_max_abs": null,
+      "direct_coefficient_max_abs": null,
+      "duplicate_max_abs": 0.0
+    },
+    {
+      "case": "mms-nodal-n8",
+      "n": 8,
+      "ranks": 2,
+      "basis": "nodal",
+      "kind": "trigonometric",
+      "explicit": false,
+      "independent_errors": {
+        "velocity_l2": 0.011579646466101228,
+        "velocity_h1": 0.6200692762783241,
+        "pressure_l2": 0.055825959175080965,
+        "divergence_l2": 0.3960369442310321,
+        "pressure_integral": -3.361340136895548e-16,
+        "area": 1.0000000000000018
+      },
+      "representation": {
+        "sampling_max_abs": 0.0,
+        "hierarchical_edge_coefficient_difference": 0.0
+      },
+      "diagnostics": {
+        "dofs": 659.0,
+        "velocity_dofs": 578.0,
+        "pressure_dofs": 81.0,
+        "iterations": 32.0,
+        "true_residual": 6.11423458578343e-11,
+        "weak_divergence_residual": 3.093839194389091e-11,
+        "velocity_l2_error": 0.01158335579949634,
+        "velocity_h1_error": 0.6200678169929033,
+        "pressure_l2_error": 0.0558259589419143,
+        "divergence_l2": 0.3960369442310321,
+        "pressure_integral": -2.775557561562891e-17,
+        "area": 0.9999999999999919,
+        "nnz": 17480.0
+      },
+      "boundary_max_abs": 6.661338147750939e-14,
+      "direct_field_max_abs": null,
+      "direct_coefficient_max_abs": null,
+      "duplicate_max_abs": 0.0
+    },
+    {
+      "case": "mms-nodal-n16",
+      "n": 16,
+      "ranks": 2,
+      "basis": "nodal",
+      "kind": "trigonometric",
+      "explicit": false,
+      "independent_errors": {
+        "velocity_l2": 0.0013728796629432173,
+        "velocity_h1": 0.15903159373100878,
+        "pressure_l2": 0.004864221408744115,
+        "divergence_l2": 0.1066037595243262,
+        "pressure_integral": -7.474854993899122e-16,
+        "area": 1.0000000000000502
+      },
+      "representation": {
+        "sampling_max_abs": 0.0,
+        "hierarchical_edge_coefficient_difference": 0.0
+      },
+      "diagnostics": {
+        "dofs": 2467.0,
+        "velocity_dofs": 2178.0,
+        "pressure_dofs": 289.0,
+        "iterations": 34.0,
+        "true_residual": 1.680823977689234e-11,
+        "weak_divergence_residual": 1.038060648768514e-11,
+        "velocity_l2_error": 0.00137301294148587,
+        "velocity_h1_error": 0.1590315695655572,
+        "pressure_l2_error": 0.004864221398750077,
+        "divergence_l2": 0.1066037595243268,
+        "pressure_integral": -5.273559366969494e-16,
+        "area": 0.999999999999998,
+        "nnz": 68232.0
+      },
+      "boundary_max_abs": 9.103828801926284e-15,
+      "direct_field_max_abs": null,
+      "direct_coefficient_max_abs": null,
+      "duplicate_max_abs": 0.0
+    },
+    {
+      "case": "patch-hierarchical-mpi1",
+      "n": 2,
+      "ranks": 1,
+      "basis": "hierarchical",
+      "kind": "patch",
+      "explicit": false,
+      "independent_errors": {
+        "velocity_l2": 6.466122039916607e-16,
+        "velocity_h1": 3.3972684844151917e-15,
+        "pressure_l2": 7.998831328158674e-15,
+        "divergence_l2": 2.3346240696624493e-15,
+        "pressure_integral": 1.123504501238104e-16,
+        "area": 1.0000000000000002
+      },
+      "representation": {
+        "sampling_max_abs": 0.0,
+        "hierarchical_edge_coefficient_difference": 3.5
+      },
+      "diagnostics": {
+        "dofs": 59.0,
+        "velocity_dofs": 50.0,
+        "pressure_dofs": 9.0,
+        "iterations": 9.0,
+        "true_residual": 7.159341467170708e-15,
+        "weak_divergence_residual": 1.577750895865459e-16,
+        "velocity_l2_error": 6.050291731200321e-16,
+        "velocity_h1_error": 3.187988976896126e-15,
+        "pressure_l2_error": 8.054752218869148e-15,
+        "divergence_l2": 2.108306115805253e-15,
+        "pressure_integral": 1.250085104875787e-16,
+        "area": 0.9999999999999997,
+        "nnz": 1256.0
+      },
+      "boundary_max_abs": 8.881784197001252e-16,
+      "direct_field_max_abs": 2.6423307986078726e-14,
+      "direct_coefficient_max_abs": 1.9984014443252818e-15,
+      "duplicate_max_abs": 0.0
+    },
+    {
+      "case": "patch-hierarchical-mpi2",
+      "n": 2,
+      "ranks": 2,
+      "basis": "hierarchical",
+      "kind": "patch",
+      "explicit": false,
+      "independent_errors": {
+        "velocity_l2": 6.234334063794645e-16,
+        "velocity_h1": 3.771894933985437e-15,
+        "pressure_l2": 7.73780113487357e-15,
+        "divergence_l2": 2.3880264267144374e-15,
+        "pressure_integral": 1.391573488385145e-16,
+        "area": 1.0000000000000002
+      },
+      "representation": {
+        "sampling_max_abs": 0.0,
+        "hierarchical_edge_coefficient_difference": 3.5
+      },
+      "diagnostics": {
+        "dofs": 59.0,
+        "velocity_dofs": 50.0,
+        "pressure_dofs": 9.0,
+        "iterations": 9.0,
+        "true_residual": 3.299915668368837e-15,
+        "weak_divergence_residual": 7.502077462277854e-17,
+        "velocity_l2_error": 6.022945156904985e-16,
+        "velocity_h1_error": 3.642171657550478e-15,
+        "pressure_l2_error": 7.79083221294482e-15,
+        "divergence_l2": 2.154238346891628e-15,
+        "pressure_integral": -1.387778780781446e-17,
+        "area": 0.9999999999999994,
+        "nnz": 1256.0
+      },
+      "boundary_max_abs": 4.440892098500626e-16,
+      "direct_field_max_abs": 3.680389326632394e-14,
+      "direct_coefficient_max_abs": 3.3306690738754696e-15,
+      "duplicate_max_abs": 0.0
+    },
+    {
+      "case": "explicit-patch-hierarchical",
+      "n": 3,
+      "ranks": 2,
+      "basis": "hierarchical",
+      "kind": "patch",
+      "explicit": true,
+      "independent_errors": {
+        "velocity_l2": 5.750765605417655e-16,
+        "velocity_h1": 5.473690608106614e-15,
+        "pressure_l2": 1.0275007324546388e-14,
+        "divergence_l2": 3.65134257613868e-15,
+        "pressure_integral": 2.290309326739848e-16,
+        "area": 0.9999999999999988
+      },
+      "representation": {
+        "sampling_max_abs": 0.0,
+        "hierarchical_edge_coefficient_difference": 3.666666666666667
+      },
+      "diagnostics": {
+        "dofs": 114.0,
+        "velocity_dofs": 98.0,
+        "pressure_dofs": 16.0,
+        "iterations": 22.0,
+        "true_residual": 9.626121714691462e-15,
+        "weak_divergence_residual": 1.93419722804377e-16,
+        "velocity_l2_error": 0.0,
+        "velocity_h1_error": 0.0,
+        "pressure_l2_error": 0.0,
+        "divergence_l2": 3.210151126396607e-15,
+        "pressure_integral": 2.220446049250313e-16,
+        "area": 1.000000000000001,
+        "nnz": 2660.0
+      },
+      "boundary_max_abs": 8.881784197001252e-16,
+      "direct_field_max_abs": 6.195044477408373e-14,
+      "direct_coefficient_max_abs": 2.220446049250313e-15,
+      "duplicate_max_abs": 0.0
+    },
+    {
+      "case": "mms-hierarchical-n4",
+      "n": 4,
+      "ranks": 2,
+      "basis": "hierarchical",
+      "kind": "trigonometric",
+      "explicit": false,
+      "independent_errors": {
+        "velocity_l2": 0.10031881677718715,
+        "velocity_h1": 2.2742382158401657,
+        "pressure_l2": 0.6318697048598312,
+        "divergence_l2": 1.3024196430452295,
+        "pressure_integral": 4.748466702307608e-17,
+        "area": 1.0000000000000004
+      },
+      "representation": {
+        "sampling_max_abs": 0.0,
+        "hierarchical_edge_coefficient_difference": 4.369288330344318
+      },
+      "diagnostics": {
+        "dofs": 187.0,
+        "velocity_dofs": 162.0,
+        "pressure_dofs": 25.0,
+        "iterations": 30.0,
+        "true_residual": 2.540736115863254e-11,
+        "weak_divergence_residual": 8.219401657991778e-12,
+        "velocity_l2_error": 0.1004048514604204,
+        "velocity_h1_error": 2.274158495725441,
+        "pressure_l2_error": 0.6318696971486696,
+        "divergence_l2": 1.302419643045229,
+        "pressure_integral": 0.0,
+        "area": 1.000000000000003,
+        "nnz": 4584.0
+      },
+      "boundary_max_abs": 2.7977620220553945e-14,
+      "direct_field_max_abs": null,
+      "direct_coefficient_max_abs": null,
+      "duplicate_max_abs": 0.0
+    },
+    {
+      "case": "mms-hierarchical-n8",
+      "n": 8,
+      "ranks": 2,
+      "basis": "hierarchical",
+      "kind": "trigonometric",
+      "explicit": false,
+      "independent_errors": {
+        "velocity_l2": 0.011579646466096277,
+        "velocity_h1": 0.6200692762785527,
+        "pressure_l2": 0.055825959168879724,
+        "divergence_l2": 0.3960369442313488,
+        "pressure_integral": -1.7464718229552242e-16,
+        "area": 1.0000000000000018
+      },
+      "representation": {
+        "sampling_max_abs": 0.0,
+        "hierarchical_edge_coefficient_difference": 4.915441803169004
+      },
+      "diagnostics": {
+        "dofs": 659.0,
+        "velocity_dofs": 578.0,
+        "pressure_dofs": 81.0,
+        "iterations": 32.0,
+        "true_residual": 4.446738525463875e-11,
+        "weak_divergence_residual": 3.262126387031818e-11,
+        "velocity_l2_error": 0.01158335579949165,
+        "velocity_h1_error": 0.6200678169931337,
+        "pressure_l2_error": 0.05582595893571301,
+        "divergence_l2": 0.3960369442313491,
+        "pressure_integral": -2.220446049250313e-16,
+        "area": 0.9999999999999919,
+        "nnz": 17480.0
+      },
+      "boundary_max_abs": 6.705747068735946e-14,
+      "direct_field_max_abs": null,
+      "direct_coefficient_max_abs": null,
+      "duplicate_max_abs": 0.0
+    },
+    {
+      "case": "mms-hierarchical-n16",
+      "n": 16,
+      "ranks": 2,
+      "basis": "hierarchical",
+      "kind": "trigonometric",
+      "explicit": false,
+      "independent_errors": {
+        "velocity_l2": 0.00137287966294134,
+        "velocity_h1": 0.1590315937310607,
+        "pressure_l2": 0.004864221419747763,
+        "divergence_l2": 0.10660375952438719,
+        "pressure_integral": 7.760447752692262e-16,
+        "area": 1.0000000000000502
+      },
+      "representation": {
+        "sampling_max_abs": 0.0,
+        "hierarchical_edge_coefficient_difference": 5.082132279581055
+      },
+      "diagnostics": {
+        "dofs": 2467.0,
+        "velocity_dofs": 2178.0,
+        "pressure_dofs": 289.0,
+        "iterations": 34.0,
+        "true_residual": 1.424949336341334e-11,
+        "weak_divergence_residual": 8.870481044428055e-12,
+        "velocity_l2_error": 0.001373012941483996,
+        "velocity_h1_error": 0.1590315695656091,
+        "pressure_l2_error": 0.004864221409753714,
+        "divergence_l2": 0.1066037595243876,
+        "pressure_integral": 9.159339953157541e-16,
+        "area": 0.999999999999998,
+        "nnz": 68232.0
+      },
+      "boundary_max_abs": 7.105427357601002e-15,
+      "direct_field_max_abs": null,
+      "direct_coefficient_max_abs": null,
+      "duplicate_max_abs": 0.0
+    }
+  ],
+  "comparisons": {
+    "mpi-nodal": 3.574918139293004e-14,
+    "mpi-hierarchical": 9.547918011776346e-15,
+    "basis-equivalence": 4.0245584642661925e-14
+  },
+  "convergence_orders": {
+    "nodal": {
+      "velocity_l2": [
+        3.1149291245825688,
+        3.0763141280578394
+      ],
+      "velocity_h1": [
+        1.8748820652352756,
+        1.963116002922318
+      ],
+      "pressure_l2": [
+        3.500619058058022,
+        3.520655330241955
+      ]
+    },
+    "hierarchical": {
+      "velocity_l2": [
+        3.1149291245826882,
+        3.0763141280591952
+      ],
+      "velocity_h1": [
+        1.874882065234602,
+        1.9631160029223786
+      ],
+      "pressure_l2": [
+        3.500619058204223,
+        3.5206553268180913
+      ]
+    }
+  },
+  "inf_sup": {
+    "2": {
+      "pressure_dimension": 9,
+      "velocity_free_dimension": 18,
+      "zero_modes": 1,
+      "beta": 0.2831216900495429,
+      "smallest_eigenvalues": [
+        -4.9529114934573325e-17,
+        0.08015789137650943,
+        0.08567016013344785,
+        0.16569188188203574,
+        0.20741876895583644,
+        0.33696494313921105,
+        0.3394724883771676,
+        0.34106412005457026,
+        0.47167049690200236
+      ],
+      "constant_residual": 2.2768245622195593e-18
+    },
+    "4": {
+      "pressure_dimension": 25,
+      "velocity_free_dimension": 98,
+      "zero_modes": 1,
+      "beta": 0.28452846875917437,
+      "smallest_eigenvalues": [
+        4.63516184414296e-17,
+        0.08095644953444045,
+        0.08204412097229494,
+        0.17644685893697365,
+        0.18297100259776183,
+        0.2438497300603778,
+        0.25230023393235695,
+        0.25527095164093316,
+        0.2697952549258908,
+        0.2813857698979699
+      ],
+      "constant_residual": 4.811147140404426e-18
+    },
+    "8": {
+      "pressure_dimension": 81,
+      "velocity_free_dimension": 450,
+      "zero_modes": 1,
+      "beta": 0.2841482305800694,
+      "smallest_eigenvalues": [
+        -2.420420085029976e-16,
+        0.08074021694178428,
+        0.08111124211265948,
+        0.17142975270988772,
+        0.1746964112047571,
+        0.21814804276370878,
+        0.2243963114068966,
+        0.23682300149696828,
+        0.25376593338913406,
+        0.272276742089177
+      ],
+      "constant_residual": 3.175526519256372e-18
+    }
+  },
+  "hierarchical_inf_sup": {
+    "pressure_dimension": 9,
+    "velocity_free_dimension": 18,
+    "zero_modes": 1,
+    "beta": 0.2831216900495429,
+    "smallest_eigenvalues": [
+      -5.168068563591428e-18,
+      0.08015789137650943,
+      0.08567016013344785,
+      0.1656918818820357,
+      0.20741876895583636,
+      0.3369649431392106,
+      0.33947248837716726,
+      0.34106412005457026,
+      0.4716704969020026
+    ],
+    "constant_residual": 3.686287386450715e-18
+  },
+  "p1_p1_negative_control": {
+    "pressure_dimension": 25,
+    "velocity_free_dimension": 18,
+    "zero_modes": 8,
+    "beta": 0.0,
+    "smallest_eigenvalues": [
+      -2.7004561596304803e-17,
+      -1.1411470419509383e-17,
+      8.131444280100065e-19,
+      1.6893577042382196e-18,
+      2.0872955340604643e-18,
+      1.412916639471696e-17,
+      4.315526319050277e-17,
+      5.870812317136901e-17,
+      0.009532698531914309,
+      0.021860372678355673
+    ],
+    "constant_residual": 2.168404344971009e-18
+  },
+  "expected_rejections": [
+    "quad",
+    "modal",
+    "incompatible-flux-with-large-body-force"
+  ],
+  "source_commit": "9f7ba4c83fe4dd12bcc858480fe7555d97f1b9cc"
+}

@@ -479,11 +479,32 @@ void FsiStepAssembly<Elastic>::action_phase(const std::vector<double>& x,const s
 }
 
 template<bool Elastic>
-std::array<double,3> FsiStepAssembly<Elastic>::verify_projected_action(MPI_Comm comm,const std::vector<double>& x) {
+std::array<double,3> FsiStepAssembly<Elastic>::verify_projected_action(MPI_Comm comm,const std::vector<double>& x,const std::string& field) {
     if(!mesh.reference_projection||!options.matrix_free)throw std::runtime_error("Projected action verification requires reference projection and exact matrix-free mode");
     const auto& l=reduced.algebra;constexpr double epsilon=1e-6;
     std::vector<double> direction(x.size()),plus=x,minus=x;
-    for(std::size_t i=0;i<x.size();++i){direction[i]=std::sin(.37*(l.local_to_global[i]+1));plus[i]+=epsilon*direction[i];minus[i]-=epsilon*direction[i];}
+    // Select owned independent representatives, then refresh their ghost values.
+    // A trace direction perturbs structure unknowns and reaches the slave fluid/ALE
+    // only through the same weighted trial map used by Newton.
+    if(field=="all") {
+        for(std::size_t i=0;i<x.size();++i)direction[i]=std::sin(.37*(l.local_to_global[i]+1.));
+    } else {
+        const bool trace=field=="interface";
+        for(const auto row:l.fields.at(trace?"structure":field)) {
+            const auto local=row-l.begin;
+            if(!trace||l.owned_interface.at(local))direction.at(local)=std::sin(.37*(row+1.));
+        }
+        const auto ghost_count=static_cast<PetscInt>(x.size())-l.owned;
+        PetscOwner<Vec,VecDestroy> v;
+        EONSIM_PETSC(VecCreateGhostWithArray(comm,l.owned,l.global,ghost_count,
+            ghost_count?l.local_to_global.data()+l.owned:nullptr,direction.data(),v.put()));
+        EONSIM_PETSC(VecGhostUpdateBegin(v.get(),INSERT_VALUES,SCATTER_FORWARD));
+        EONSIM_PETSC(VecGhostUpdateEnd(v.get(),INSERT_VALUES,SCATTER_FORWARD));
+        PetscReal norm=0;
+        EONSIM_PETSC(VecNorm(v.get(),NORM_INFINITY,&norm));
+        if(norm==0.)return {0.,0.,0.};
+    }
+    for(std::size_t i=0;i<x.size();++i){plus[i]+=epsilon*direction[i];minus[i]-=epsilon*direction[i];}
     const auto state=expand(x),p=expand(plus),m=expand(minus);
     std::vector<double> physical_direction(state.size());
     for(std::size_t i=0;i<state.size();++i)physical_direction[i]=reduced.slot(i,mesh_dt).expand(direction);
@@ -514,7 +535,7 @@ std::array<double,3> FsiStepAssembly<Elastic>::verify_projected_action(MPI_Comm 
     EONSIM_PETSC(VecAXPY(assembled.get(),-1.,action.get()));EONSIM_PETSC(VecNorm(assembled.get(),NORM_2,&dense));
     EONSIM_PETSC(VecAXPY(finite_difference.get(),-1.,action.get()));EONSIM_PETSC(VecNorm(finite_difference.get(),NORM_2,&fd));
     dense/=std::max(norm,1e-30);fd/=std::max(norm,1e-30);
-    if(!std::isfinite(norm)||norm<=0||dense>1e-11||fd>5e-7)throw std::runtime_error("Projected global action differs from assembled tangent or central residual difference");
+    if(!std::isfinite(norm)||!std::isfinite(dense)||!std::isfinite(fd)||norm<=0||dense>1e-11||fd>5e-7)throw std::runtime_error("Projected global action differs from assembled tangent or central residual difference");
     return {norm,dense,fd};
 }
 

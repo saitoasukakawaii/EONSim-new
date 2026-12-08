@@ -116,3 +116,8 @@ python3 tests/verify_scalar3d.py --exe build/eonsim --mpiexec mpiexec --work bui
 ```
 
 工作目录必须是新的；门控保留前次证据。真实配方是 [hex_prism_patch.yaml](../../cases/scalar3d/hex_prism_patch.yaml)，版本化生成器见 [recipes](../../cases/recipes/README.md)。这些小算例只支持正确性与范围结论，没有多节点扩展、性能提升或任意畸变网格收敛承诺。
+
+
+### 外表面连接和划分顺序
+
+Gmsh 边界单元可从任一合法顶点开始，顺时针或逆时针输入。导入时按体单元确定外向法向，同时检查四边形的四条边。旧版会把节点集相同的交叉四边形静默修正。改正后，同一份交叉输入在准备阶段报错。将相容 Hex+Prism 网格的原始节点 ID 反向映射、倒排单元和区域记录、循环置换各体单元的局部正向编号、翻转所有外表面绕序后，仍可在 MPI1/2 两种布局上重现线性场，最大逐点误差为 `2.50e-12`，两种布局的最大逐点差为 `3.55e-15`。四个内部四边形逐面对两侧计算的最大通量失衡为 `8.07e-13`。[重排算例、错误输入与命令收据](../research/data/fem-gen-17-18/topology-order.json)

@@ -154,6 +154,27 @@ def main():
     restore_difference = difference(results[2], resumed_values)
     assert restore_difference < 2e-9, restore_difference
     reports["restored"] = verify_motion(text, resumed_values, maps[2], 2)
+    retry = copy.deepcopy(original)
+    retry["time_control"] = dict(max_retries=12, minimum_dt=1e-8, reduction=.5)
+    retry_case = case.parent / "retry.json"
+    retry_case.write_text(json.dumps(retry))
+    retried = runner.work / "retry.vtu"
+    text = runner.run("retry-after-motion", [args.mpiexec, "-n", 2, executable, "-case", retry_case,
+                      "-partition", parts[2], "-restart", checkpoint, "-snes_max_it", 2, "-stop_after", 3, "-output", retried])
+    rejected_times = list(map(float, re.findall(r"step_retry=\d+ time=(\S+)", text)))
+    assert rejected_times and all(t == .04 for t in rejected_times)
+    accepted_dt, = map(float, re.findall(r"accepted_dt=(\S+)", text))
+    assert 0 < accepted_dt < .02 and snapshot(checkpoint) == accepted
+    replay = copy.deepcopy(original)
+    replay["time_control"] = dict(step_sizes=[.02, .02, accepted_dt])
+    replay_case = case.parent / "replay.json"
+    replay_case.write_text(json.dumps(replay))
+    replayed = runner.work / "replay.vtu"
+    runner.run("replay-accepted-steps", [args.mpiexec, "-n", 2, executable, "-case", replay_case,
+               "-partition", parts[2], "-stop_after", 3, "-output", replayed])
+    recovery_error = difference(read_fields(retried, 2), read_fields(replayed, 2))
+    assert recovery_error < 2e-9, recovery_error
+    reports["retry"] = dict(rejections=len(rejected_times), accepted_dt=accepted_dt, max_difference=recovery_error)
     changed = copy.deepcopy(original)
     changed["fsi"]["domains"]["match_tolerance"] = 2e-10
     changed_path = case.parent / "changed-identity.yaml"
@@ -168,9 +189,15 @@ def main():
                       "-verify_reference_projection_action", "-ksp_type", "fgmres", "-pc_type", "lu",
                       "-pc_factor_mat_solver_type", "mumps", "-ksp_rtol", "1e-12", "-ksp_atol", "1e-15"])
     action = fields(text, "reference_projection_action")
-    assert len(action) == 4
+    action_fields = {"all", "velocity", "pressure", "mesh", "structure", "interface"}
+    assert len(action) == 4 * len(action_fields)
+    assert all(sum(row["field"] == field for row in action) == 4 for field in action_fields)
+    assert all(float(row["norm"]) > 0 for row in action)
     assert max(float(row["assembled_relative"]) for row in action) < 1e-11
     assert max(float(row["central_relative"]) for row in action) < 5e-7
+    reports["directional_action"] = {
+        field: {key: max(float(row[key]) for row in action if row["field"] == field)
+                for key in ("assembled_relative", "central_relative")} for field in sorted(action_fields)}
     matrix_free_values = read_fields(output, 2)
     matrix_free_difference = difference(results[2], matrix_free_values)
     assert matrix_free_difference < 2e-9, matrix_free_difference

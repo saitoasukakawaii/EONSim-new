@@ -141,5 +141,35 @@
     "partition": "Release standalone Hex 16 cells and mixed 24 cells (2.2/4.1), two partitions, passed",
     "python_reference_tests": 7
   },
-  "development_observation": "First mesh test launch occurred while compilation was still running and found no executable; after compilation completed, the first effective invocation passed. No numerical tolerance or production formula was changed."
+  "development_observation": "First mesh test launch occurred while compilation was still running and found no executable; after compilation completed, the first effective invocation passed. No numerical tolerance or production formula was changed.",
+  "internal_patch_flux": {
+    "reference": "Opposing outward conormals on each shared x=1 quadrilateral, reconstructed from the published nodal field of the linear patch.",
+    "source_fields": "native-first/evidence.json",
+    "checks": [
+      {
+        "topology": "hex",
+        "ranks": 1,
+        "faces": 4,
+        "max_flux_imbalance": 2.0539125955565396e-15
+      },
+      {
+        "topology": "hex",
+        "ranks": 2,
+        "faces": 4,
+        "max_flux_imbalance": 3.164135620181696e-15
+      },
+      {
+        "topology": "mixed",
+        "ranks": 1,
+        "faces": 4,
+        "max_flux_imbalance": 8.046341370970822e-13
+      },
+      {
+        "topology": "mixed",
+        "ranks": 2,
+        "faces": 4,
+        "max_flux_imbalance": 8.043010701896947e-13
+      }
+    ]
+  }
 }

@@ -73,6 +73,14 @@ MeshPartition read_gmsh3d(const std::filesystem::path& path) {
         if(found==faces.end()||found->second.size()!=1||!boundary.insert(key).second)
             throw std::runtime_error("Scalar 3D boundary face is duplicate or is not exterior");
         const auto& oriented=found->second.front().oriented;
+        // Gmsh may list the boundary with either normal or a shifted first
+        // vertex. A crossing Quad4 has different edges despite the same IDs.
+        FaceKey supplied(face.nodes.begin(),face.nodes.begin()+face.vertices);
+        if(!opposite_cycle(oriented,supplied)) {
+            std::reverse(supplied.begin(),supplied.end());
+            if(!opposite_cycle(oriented,supplied))
+                throw std::runtime_error("Scalar 3D boundary face has invalid cyclic connectivity");
+        }
         std::copy(oriented.begin(),oriented.end(),face.nodes.begin());
     }
     std::vector<std::vector<std::size_t>> neighbors(mesh.cells3.size());

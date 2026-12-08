@@ -1357,3 +1357,10 @@ G2C 云端补验：[PR #29](https://github.com/saitoasukakawaii/EONSim-new/pull/
 [run 41582475827](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/41582475827)
 在 merge preview b8c1642 上通过 Debug/Release 各 15/15 相关检查；
 [精简证据](../research/data/p2-transient-2026-11-03/cloud.json)。PR #29 已合入 main（dff9116）。
+
+## FEM-GEN-14 时变 Robin 系数
+
+在 Robin 边界中可给空间系数添加独立的 `time_series`，有效边界项为
+`a(x,y,t) u`，其中 `a=(constant+gradient·[x,y]) S(t)`。表中时间从零开始并严格递增，非负倍率分段线性插值，末点以后保持末值。倍率为零可在一段时间内关闭该交换项。自然边界 `value` 给出完整载荷，可有自己的时程。
+
+瞬态驱动将边界系数的表节点并入事件，系数按时间离散对应的 stage 求值。重启身份包含完整的未来表段；稳态求解使用初始时刻的实际系数。不同区域的表可分别指定。工作示例同时用到了两条 Robin 边、材料分区、BE/BDF2 共用的事件逻辑。[YAML 算例](../../cases/scalar2d/time_robin.yaml)及[验证记录](FEM_GEN_14_22.md)。

@@ -74,3 +74,7 @@ python3 tests/verify_scalar_hex.py --exe build/eonsim --mpiexec mpiexec \
 测量对 Q2/Q3 的两条路径分别启动三个新求解进程，使用 MPI2、64 个原始 Hex8 单元和相同的 `sine` 制造解。记录 setup、求解、后处理/输出、总时间、迭代数和每 rank 进程峰值 RSS 的最大值。时间从原生 driver 入口开始，包含真实 PC 准备，但不包含前面的网格读取/离线分区；不同分项的跨 rank 最大值不要求相加等于总时间。`qdata_and_cell_storage_bytes_estimate` 是保存单元数据的结构估计，不能当成进程总内存或矩阵完整内存。没有预设 PA 必须更快或更省内存的通过条件。
 
 实测数值与来源由本阶段 compact evidence 汇总；运行日志与完整机器环境不复制到公开文档。
+
+[已执行的数值与拒绝场景](../research/data/fem-gen-21/validation.json)包括 MPI1/2 解析多项式矩、体/面载荷、非零约束后的独立 RHS、三层细化，以及 rank-local ghost 身份破坏后的恢复。Q2/Q3 分别达到约三阶/四阶 L2 收敛，装配与 PA 在 MPI1/2 的场值最大绝对差为 6.00e-15。
+
+[三次重复的端到端测量](../research/data/fem-gen-21/measurements.json)保存 geometry/qdata、图与算子、PC/KSP setup、真实残量所需的一次 MatMult、字段写出以及总耗时；另保留 PETSc Main Stage 中每 rank 的 MatMult、PCApply、KSPSolve 和 VecScatterBegin/End 的次数、时间、消息及规约计数。PETSc 嵌套事件包含子调用，不能相加得到总时间。PETSc MatMult 同时包含粗层与细层调用，单独的 residual_matmult_seconds_max 只测量最终细算子的实际作用。Q2 两条路径均 21 次迭代，Q3 均 48 次；总耗时和 RSS 对照见[基准草稿](../../website/drafts/hex-q2-q3-partial-assembly.md)。

@@ -642,8 +642,11 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
         }
         const auto solved=system.solve(config.solver,accepted,{}, {},assemble,phases);
         if(verify_projection_action) {
-            const auto errors=assembly.verify_projected_action(comm,solved.values);
-            EONSIM_PETSC(PetscPrintf(comm,"reference_projection_action norm=%.17g assembled_relative=%.17g central_relative=%.17g\n",errors[0],errors[1],errors[2]));
+            for(const std::string field:{"all","velocity","pressure","mesh","structure","interface"}) {
+                const auto errors=assembly.verify_projected_action(comm,solved.values,field);
+                EONSIM_PETSC(PetscPrintf(comm,"reference_projection_action field=%s norm=%.17g assembled_relative=%.17g central_relative=%.17g\n",
+                    field.c_str(),errors[0],errors[1],errors[2]));
+            }
         }
         if(matrix_free&&assembly_report) {
             unsigned long long cache_bytes=workspace.fluid_action_cache.size()*sizeof(FsiElementLinearization)+workspace.solid_action_cache.size()*sizeof(SolidElementLinearization);

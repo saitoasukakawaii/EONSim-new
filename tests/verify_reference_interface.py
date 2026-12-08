@@ -1,6 +1,9 @@
 """Fixed nonmatching scalar/elastic PDE patches, distributed support and refinement."""
 import argparse
 import json
+import math
+import xml.etree.ElementTree as ET
+from verify_sampled_output import decode
 import subprocess
 import sys
 import time
@@ -8,6 +11,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "cases/fsi"))
 from generate_nonmatching import generate
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from cases.recipes.generate import generate as generate_recipe
 
 
 class Runner:
@@ -40,6 +46,55 @@ class Runner:
 def fields(text, prefix):
     return [dict(item.split("=", 1) for item in line.split()[1:])
             for line in text.splitlines() if line.startswith(prefix + " ")]
+
+
+def native_recipes(runner, executable, mpiexec):
+    reports = {}
+    for model in ("scalar", "elastic"):
+        case = generate_recipe("fixed_" + model, runner.work / ("native-" + model))
+        part = case.parent / "partition"
+        runner.run(model + "-prepare", [executable, "-case", case, "-prepare", part, "-parts", 2])
+        prefix = [mpiexec, "-n", 2, executable, "-case", case, "-partition", part]
+        text = runner.run(model + "-dry-run", prefix + ["-dry_run"])
+        plan, = [json.loads(line.partition("=")[2]) for line in text.splitlines() if line.startswith("problem_plan=")]
+        assert plan["model"] == "fixed_interface" and plan["native_entry"] == "solve_reference_" + model
+        assert plan["mesh"]["cell_types"] == {"Tet4": 434} and plan["interface"] == "reference_projection"
+        name, width = ("scalar", 1) if model == "scalar" else ("displacement", 3)
+        field, = plan["fields"]
+        # 153 physical nodes, 26 constrained slave nodes, 25 nodes clamped on x=0.
+        assert (field["name"], field["dofs"], plan["constraints"]) == (name, 102 * width, 51 * width)
+        assert not any(case.parent.glob("*.vtu")) and not any(case.parent.glob("*.pvtu"))
+        text = runner.run(model + "-solve", prefix + ["-vtu_format", "binary"])
+        record, = fields(text, "fixed_interface")
+        assert int(record["independent_dofs"]) == field["dofs"]
+        assert float(record["trace_jump"]) < 2e-10 and float(record["interface_residual"]) < 2e-9
+        entry = case.parent / "solution.pvtu"
+        pieces = [entry.parent / p.attrib["Source"] for p in ET.parse(entry).findall(".//Piece")]
+        assert len(pieces) == 2
+        error, cell_count = 0., 0
+        for piece in pieces:
+            n, cells, a = decode(piece)
+            assert len(a[name]) == n * width and set(a["types"]) == {10}
+            cell_count += cells
+            for i in range(n):
+                x = a["coordinates"][3*i]
+                # Constant traction or flux 3, continuous value at the interface x=1.
+                if model == "scalar":
+                    exact = (1 + 3*(min(x, 1)/2 + max(x-1, 0)/4),)
+                else:
+                    exact = (3*(min(x, 1)/100 + max(x-1, 0)/200), 0., 0.)
+                actual = a[name][width*i:width*(i+1)]
+                assert all(map(math.isfinite, actual))
+                error = max(error, *(abs(u-v) for u, v in zip(actual, exact)))
+        assert error < 2e-9 and cell_count == 434, (model, error, cell_count)
+        reports[model] = dict(field_error=error, cells=cell_count, independent_dofs=field["dofs"],
+                              interface_residual=float(record["interface_residual"]))
+        data = json.loads(case.read_text())
+        data["fixed_interface"]["boundaries"][0]["tag"] = 2
+        invalid = case.parent / "invalid.json"
+        invalid.write_text(json.dumps(data))
+        runner.run(model + "-reject-interface-load", [executable, "-case", invalid, "-inspect"], "exterior tag")
+    return reports
 
 
 def main():
@@ -87,7 +142,8 @@ def main():
     runner.run("reject-gap", [executable, "-case", shifted, "-prepare", runner.work / "bad-gap", "-parts", 2], "compatible subdivision")
     assert not (runner.work / "bad-crossing/manifest.yaml").exists()
     assert not (runner.work / "bad-gap/manifest.yaml").exists()
-    runner.save("passed", cases=reports, refinement=dict(l2_ratio=l2_ratio, h1_ratio=h1_ratio))
+    native = native_recipes(runner, executable, args.mpiexec)
+    runner.save("passed", native=native, cases=reports, refinement=dict(l2_ratio=l2_ratio, h1_ratio=h1_ratio))
     print("Fixed reference interface scalar/elastic, MPI, collective rejection and refinement passed")
 
 

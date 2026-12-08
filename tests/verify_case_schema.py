@@ -218,6 +218,17 @@ def basic_cases(runner):
         gen3.write_mesh(directory / 'mesh.msh', kind=kind, subdivisions=2, version='4.1')
         cases[name] = (runner.case('case', data, directory), 'scalar3d', dict(nodes=45, cells=16 if kind == 'hex' else 24,
                       types={'Hex8': 16} if kind == 'hex' else {'Hex8': 8, 'Prism6': 16}, dofs={'scalar': 45}))
+    # 4^3 fine cubes, 2^3 coarse cubes, six tetrahedra each. One boundary
+    # tetrahedron splits into three at an extra slave trace vertex.
+    nodes = 5**3 + 3**3 + 1
+    cells = 6*(4**3 + 2**3) + 2
+    # The 25 clamped vertices and 26 dependent slave vertices are disjoint.
+    independent = nodes - 25 - 26
+    for name, field, components in (('fixed_scalar', 'scalar', 1), ('fixed_elastic', 'displacement', 3)):
+        path = recipe.generate(name, runner.work / name)
+        runner.qualify(name, load_json(path.read_text()))
+        cases[name] = (path, 'fixed_interface', dict(nodes=nodes, cells=cells, types={'Tet4': cells},
+                       dofs={field: components*independent}, interface='reference_projection'))
     for kind in ('matching', 'nonmatching'):
         if kind == 'nonmatching':
             path = recipe.generate('fsi_nonmatching', runner.work / 'fsi_nonmatching')
@@ -246,7 +257,7 @@ def check_counts(plan, expected):
 
 
 def run_basic(runner, cases):
-    mpi = {'poisson', 'scalar2d_p2', 'scalar2d_tables', 'stokes_hierarchical', 'scalar3d_mixed', 'fsi_nonmatching'}
+    mpi = {'poisson', 'scalar2d_p2', 'scalar2d_tables', 'stokes_hierarchical', 'scalar3d_mixed', 'fsi_nonmatching', 'fixed_scalar', 'fixed_elastic'}
     plans, parts = {}, {}
     for name, (case, model, counts) in cases.items():
         if name == 'fsi_matching':

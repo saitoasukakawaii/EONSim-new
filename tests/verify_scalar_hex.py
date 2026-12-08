@@ -418,6 +418,16 @@ def run_contracts(runner,problem):
             plan['mesh']['cell_types']=={'Hex8':2} and plan['graph_entries']==0 and plan['constraints']==16,
             'Inspection does not describe the prepared native high-order problem')
     runner.record('inspect-p3-partial',operator=plan['operator'],dofs=112,constraints=16,graph_entries=0)
+    folder=runner.work/'absent-boundary';folder.mkdir()
+    config=json.loads(json.dumps(problem['config']));config['output']=str(folder/'solution.vtu')
+    config['scalar3d']['boundaries'].append(dict(region='987654',type='dirichlet',value=0.))
+    case=folder/'case.json';case.write_text(json.dumps(config,indent=2)+'\n')
+    for mode in ('inspect','solve'):
+        argv=[runner.args.mpiexec,'-n',2,runner.args.executable,'-case',case,'-partition',problem['partition']]
+        if mode=='inspect':argv+=['-inspect']
+        text=runner.command(argv,folder/f'{mode}.log','Configured Hex boundary is absent from the mesh: 987654')
+        require('status=validated' not in text and not list(folder.glob('solution*')),'Unused Hex boundary produced output')
+        runner.record(f'absent-boundary-{mode}',ranks=2,expected_rejection='unused region 987654')
     for label,degree,needle in (('wrong-prepared-degree',2,'Invalid or mismatching scalar_hex_qp partition data'),
                                  ('q1-partial-rejected',1,'partial_assembly requires Hex degree 2 or 3')):
         folder=runner.work/label;folder.mkdir();config=json.loads(json.dumps(problem['config']));config['scalar3d']['degree']=degree
