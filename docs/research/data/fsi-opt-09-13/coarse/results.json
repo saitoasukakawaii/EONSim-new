@@ -1,0 +1,408 @@
+{
+  "build": "Release / PETSc 3.23.7 / 1 thread per rank",
+  "production_tree": "fcd93b04dea6e16af018cc0e4ab05c8415238a4c",
+  "scope": "Generated transient monolithic FSI, 3 time steps per run; shared local host, one run per arm. Wall times are not a paired performance benchmark.",
+  "analytic_unit_oracle": {
+    "energy_old": 1.01,
+    "energy_complement": 0.5,
+    "spectral_slots": 1,
+    "tolerance": 1e-12
+  },
+  "ctest_command": "ctest --test-dir build/release -R '^monolithic_fsi_mg_mpi[124]$' --output-on-failure",
+  "ctest_passed_ranks": [
+    1,
+    2,
+    4
+  ],
+  "driver": "tests/verify_fsi_multigrid.py",
+  "driver_args": {
+    "default": "--sections default --modes mono mono_complement mono_saddle mono_saddle_complement",
+    "mesh_refinement": "--sections scaling --modes mono_saddle mono_saddle_complement"
+  },
+  "campaigns": {
+    "default": {
+      "status": "passed",
+      "driver_sha256": "d57e17d687326f6ea39bad7d5fb40f49108fe2aa56cc43db4ae06bb7225f8e9f",
+      "executable_sha256": "0cba7f6e4f7d6dcd56d0e1c4ff7bc456bfabe62c9109f5b2fe445608203da732",
+      "linear_gate": "1e-12 + 1e-10*rhs_norm",
+      "field_absolute_limit": 2e-09,
+      "cases": [
+        {
+          "case": "domains-r1",
+          "ranks": 1,
+          "runs": [
+            {
+              "mode": "direct",
+              "status": "passed",
+              "dofs": 307,
+              "accepted_steps": 3,
+              "corrections": 6,
+              "outer_iterations": 6,
+              "max_true_residual_ratio": 9.182731068993757e-06,
+              "field_max_difference": 0.0,
+              "history_max_difference": 0.0,
+              "solve_seconds": 0.01640401,
+              "peak_rss_max_bytes": 46874624.0,
+              "solve_log_sha256": "3adc49f33260621f0f3b82aea3426769c681228d0516ba8c5b83b2c3d2f22ffe"
+            },
+            {
+              "mode": "mono",
+              "status": "passed",
+              "dofs": 307,
+              "accepted_steps": 3,
+              "corrections": 6,
+              "outer_iterations": 79,
+              "max_true_residual_ratio": 0.0039901348046083975,
+              "field_max_difference": 3.197442310920451e-14,
+              "history_max_difference": 6.106226635438361e-16,
+              "solve_seconds": 0.201924996,
+              "peak_rss_max_bytes": 50552832.0,
+              "solve_log_sha256": "478714e92fea147c06ea4169c5befd3f00da05d6be002b20db4a84f45f6b515b",
+              "max_spectral_modes_on_one_level": 15
+            },
+            {
+              "mode": "mono_saddle",
+              "status": "passed",
+              "dofs": 307,
+              "accepted_steps": 3,
+              "corrections": 6,
+              "outer_iterations": 75,
+              "max_true_residual_ratio": 0.007748637113281003,
+              "field_max_difference": 2.3425705819590803e-14,
+              "history_max_difference": 4.440892098500626e-16,
+              "solve_seconds": 0.232459527,
+              "peak_rss_max_bytes": 50147328.0,
+              "solve_log_sha256": "28795166d6f5f8beaa409d2ac2dd07cb5e5ddcefff3207ac1b7829e7d191ec88",
+              "max_spectral_modes_on_one_level": 12
+            },
+            {
+              "mode": "mono_complement",
+              "status": "passed",
+              "dofs": 307,
+              "accepted_steps": 3,
+              "corrections": 6,
+              "outer_iterations": 77,
+              "max_true_residual_ratio": 0.0031573652991994917,
+              "field_max_difference": 2.7977620220553945e-14,
+              "history_max_difference": 7.993605777301127e-15,
+              "solve_seconds": 0.240899675,
+              "peak_rss_max_bytes": 50552832.0,
+              "solve_log_sha256": "8b68ca971cb4d9e5277f4c7113f988b6e100c1218e25b4482dcc4642738bbffb",
+              "max_spectral_modes_on_one_level": 14
+            },
+            {
+              "mode": "mono_saddle_complement",
+              "status": "passed",
+              "dofs": 307,
+              "accepted_steps": 3,
+              "corrections": 6,
+              "outer_iterations": 76,
+              "max_true_residual_ratio": 0.004733833099594303,
+              "field_max_difference": 1.3322676295501878e-14,
+              "history_max_difference": 3.14953954843461e-16,
+              "solve_seconds": 0.188586884,
+              "peak_rss_max_bytes": 50368512.0,
+              "solve_log_sha256": "9a5cd20b74761c11bc513138ec29cf3b2af98d8643cd11b65323219071225fc7",
+              "max_spectral_modes_on_one_level": 6
+            }
+          ]
+        },
+        {
+          "case": "domains-r2",
+          "ranks": 2,
+          "runs": [
+            {
+              "mode": "direct",
+              "status": "passed",
+              "dofs": 307,
+              "accepted_steps": 3,
+              "corrections": 6,
+              "outer_iterations": 6,
+              "max_true_residual_ratio": 9.32163100867138e-06,
+              "field_max_difference": 0.0,
+              "history_max_difference": 0.0,
+              "solve_seconds": 0.019415731999999998,
+              "peak_rss_max_bytes": 47362048.0,
+              "solve_log_sha256": "adbedc398b709c79444ed14c5d532434941b2cb9b4125bd2ed185ef96cb45bf8"
+            },
+            {
+              "mode": "mono",
+              "status": "passed",
+              "dofs": 307,
+              "accepted_steps": 3,
+              "corrections": 6,
+              "outer_iterations": 78,
+              "max_true_residual_ratio": 0.004056453076684321,
+              "field_max_difference": 2.042810365310288e-14,
+              "history_max_difference": 7.993605777301127e-15,
+              "solve_seconds": 0.169102952,
+              "peak_rss_max_bytes": 49459200.0,
+              "solve_log_sha256": "ac9b4f55108f019cc9b6be42588a0e65d6ee60e48ac75c9361ae7dff5380c0cd",
+              "max_spectral_modes_on_one_level": 16
+            },
+            {
+              "mode": "mono_saddle",
+              "status": "passed",
+              "dofs": 307,
+              "accepted_steps": 3,
+              "corrections": 6,
+              "outer_iterations": 78,
+              "max_true_residual_ratio": 0.004033176376165601,
+              "field_max_difference": 3.597122599785507e-14,
+              "history_max_difference": 7.993605777301127e-15,
+              "solve_seconds": 0.16667147300000001,
+              "peak_rss_max_bytes": 50163712.0,
+              "solve_log_sha256": "baafc3103d204c89226c1100bc020e1659bb156ebef5e4fbc6017094f6aa0542",
+              "max_spectral_modes_on_one_level": 11
+            },
+            {
+              "mode": "mono_complement",
+              "status": "passed",
+              "dofs": 307,
+              "accepted_steps": 3,
+              "corrections": 6,
+              "outer_iterations": 78,
+              "max_true_residual_ratio": 0.005401219547979899,
+              "field_max_difference": 4.9960036108132044e-14,
+              "history_max_difference": 5.551115123125783e-16,
+              "solve_seconds": 0.165071576,
+              "peak_rss_max_bytes": 49909760.0,
+              "solve_log_sha256": "e2acdc4dbbf144e9113bb8320d52190af52bb6ad3847772fa1ff253d64d31ca5",
+              "max_spectral_modes_on_one_level": 15
+            },
+            {
+              "mode": "mono_saddle_complement",
+              "status": "passed",
+              "dofs": 307,
+              "accepted_steps": 3,
+              "corrections": 6,
+              "outer_iterations": 78,
+              "max_true_residual_ratio": 0.0027779270152360727,
+              "field_max_difference": 2.4646951146678475e-14,
+              "history_max_difference": 3.3306690738754696e-16,
+              "solve_seconds": 0.14601642,
+              "peak_rss_max_bytes": 49438720.0,
+              "solve_log_sha256": "d9bb179b2879171cccf1f09ed22f6e3f2b8bdfa524e70f4a16315f7762c40aa1",
+              "max_spectral_modes_on_one_level": 6
+            }
+          ]
+        }
+      ]
+    },
+    "mesh_refinement": {
+      "status": "passed",
+      "driver_sha256": "d57e17d687326f6ea39bad7d5fb40f49108fe2aa56cc43db4ae06bb7225f8e9f",
+      "executable_sha256": "0cba7f6e4f7d6dcd56d0e1c4ff7bc456bfabe62c9109f5b2fe445608203da732",
+      "linear_gate": "1e-12 + 1e-10*rhs_norm",
+      "field_absolute_limit": 2e-09,
+      "cases": [
+        {
+          "case": "scaling-n4-r2",
+          "ranks": 2,
+          "runs": [
+            {
+              "mode": "direct",
+              "status": "passed",
+              "dofs": 703,
+              "accepted_steps": 3,
+              "corrections": 6,
+              "outer_iterations": 6,
+              "max_true_residual_ratio": 1.4144375057170441e-05,
+              "field_max_difference": 0.0,
+              "history_max_difference": 0.0,
+              "solve_seconds": 0.053270581,
+              "peak_rss_max_bytes": 50216960.0,
+              "solve_log_sha256": "6cfe7f74650279fe4a0f8263fe5917909646823d1029fa76d7da79e721d4e3cd"
+            },
+            {
+              "mode": "mono_saddle",
+              "status": "passed",
+              "dofs": 703,
+              "accepted_steps": 3,
+              "corrections": 6,
+              "outer_iterations": 104,
+              "max_true_residual_ratio": 0.008199499133600487,
+              "field_max_difference": 9.242606680004428e-14,
+              "history_max_difference": 4.440892098500626e-16,
+              "solve_seconds": 0.637007543,
+              "peak_rss_max_bytes": 60571648.0,
+              "solve_log_sha256": "7b244a1bb6384efa9bd1d59fb0e0ee47c3244b391009a4d21b32976c31b493c6",
+              "max_spectral_modes_on_one_level": 29
+            },
+            {
+              "mode": "mono_saddle_complement",
+              "status": "passed",
+              "dofs": 703,
+              "accepted_steps": 3,
+              "corrections": 6,
+              "outer_iterations": 103,
+              "max_true_residual_ratio": 0.0075508778485250195,
+              "field_max_difference": 6.356026815979021e-14,
+              "history_max_difference": 7.771561172376096e-16,
+              "solve_seconds": 0.737658057,
+              "peak_rss_max_bytes": 60858368.0,
+              "solve_log_sha256": "f3b0c602408347a79f245b112c77bd802ec64120df634122f689fd2a3f971e57",
+              "max_spectral_modes_on_one_level": 12
+            }
+          ]
+        },
+        {
+          "case": "scaling-n6-r2",
+          "ranks": 2,
+          "runs": [
+            {
+              "mode": "direct",
+              "status": "passed",
+              "dofs": 2299,
+              "accepted_steps": 3,
+              "corrections": 6,
+              "outer_iterations": 6,
+              "max_true_residual_ratio": 2.896608421647618e-05,
+              "field_max_difference": 0.0,
+              "history_max_difference": 0.0,
+              "solve_seconds": 0.207193231,
+              "peak_rss_max_bytes": 65171456.0,
+              "solve_log_sha256": "c77e6ce31d19389120073edf3d5023650132d0bcb4ee7ae3c15af0eb37134730"
+            },
+            {
+              "mode": "mono_saddle",
+              "status": "passed",
+              "dofs": 2299,
+              "accepted_steps": 3,
+              "corrections": 6,
+              "outer_iterations": 151,
+              "max_true_residual_ratio": 0.0077823677557155874,
+              "field_max_difference": 1.4635515022121126e-13,
+              "history_max_difference": 1.1102230246251565e-15,
+              "solve_seconds": 3.3413534059999996,
+              "peak_rss_max_bytes": 105099264.0,
+              "solve_log_sha256": "76a067c979a9df48b6b07faaa50397c4d911904e45955bbe80233194f38ffab4",
+              "max_spectral_modes_on_one_level": 90
+            },
+            {
+              "mode": "mono_saddle_complement",
+              "status": "passed",
+              "dofs": 2299,
+              "accepted_steps": 3,
+              "corrections": 6,
+              "outer_iterations": 155,
+              "max_true_residual_ratio": 0.005777032805939367,
+              "field_max_difference": 1.5015766408055242e-13,
+              "history_max_difference": 1.0269562977782698e-15,
+              "solve_seconds": 3.269473,
+              "peak_rss_max_bytes": 102866944.0,
+              "solve_log_sha256": "edc0ff9237720de8a4a6e2095f0ade06210bb5352670de3927c204601b7454c9",
+              "max_spectral_modes_on_one_level": 44
+            }
+          ]
+        },
+        {
+          "case": "scaling-n8-r2",
+          "ranks": 2,
+          "runs": [
+            {
+              "mode": "direct",
+              "status": "passed",
+              "dofs": 5367,
+              "accepted_steps": 3,
+              "corrections": 6,
+              "outer_iterations": 6,
+              "max_true_residual_ratio": 6.041558765606115e-05,
+              "field_max_difference": 0.0,
+              "history_max_difference": 0.0,
+              "solve_seconds": 0.61183539,
+              "peak_rss_max_bytes": 88944640.0,
+              "solve_log_sha256": "33170b79249de03313f534ed513323317ddf3cca8262325ce377a95dda82ac69"
+            },
+            {
+              "mode": "mono_saddle",
+              "status": "passed",
+              "dofs": 5367,
+              "accepted_steps": 3,
+              "corrections": 6,
+              "outer_iterations": 204,
+              "max_true_residual_ratio": 0.008418278014189016,
+              "field_max_difference": 2.3742119381608973e-13,
+              "history_max_difference": 1.942890293094024e-15,
+              "solve_seconds": 13.914098461,
+              "peak_rss_max_bytes": 208814080.0,
+              "solve_log_sha256": "562f3645ca968b3fb2b83e14056dee17c35d918b67f59363af5406cd967d793b",
+              "max_spectral_modes_on_one_level": 208
+            },
+            {
+              "mode": "mono_saddle_complement",
+              "status": "passed",
+              "dofs": 5367,
+              "accepted_steps": 3,
+              "corrections": 6,
+              "outer_iterations": 205,
+              "max_true_residual_ratio": 0.008433650384397745,
+              "field_max_difference": 1.7025270082626776e-13,
+              "history_max_difference": 2.6922908347160046e-15,
+              "solve_seconds": 12.445352246,
+              "peak_rss_max_bytes": 200929280.0,
+              "solve_log_sha256": "66dce7f85a5cb26de36cce71bf23724d9e1e4baf312ef1ec06cadba2711d0380",
+              "max_spectral_modes_on_one_level": 100
+            }
+          ]
+        }
+      ],
+      "mesh_convergence_goal": {
+        "subdivisions": [
+          4,
+          6,
+          8
+        ],
+        "ranks": 2,
+        "metric": "maximum/minimum average outer iterations per Newton correction",
+        "maximum_ratio": 1.3,
+        "scope": "Finite n=4/6/8 window with unchanged strict linear and physical gates",
+        "physical_acceptance_independent": true,
+        "modes": {
+          "mono_saddle": {
+            "status": "open",
+            "observations": [
+              {
+                "subdivisions": 4,
+                "dofs": 703,
+                "iterations_per_correction": 17.333333333333332
+              },
+              {
+                "subdivisions": 6,
+                "dofs": 2299,
+                "iterations_per_correction": 25.166666666666668
+              },
+              {
+                "subdivisions": 8,
+                "dofs": 5367,
+                "iterations_per_correction": 34.0
+              }
+            ],
+            "observed_ratio": 1.9615384615384617
+          },
+          "mono_saddle_complement": {
+            "status": "open",
+            "observations": [
+              {
+                "subdivisions": 4,
+                "dofs": 703,
+                "iterations_per_correction": 17.166666666666668
+              },
+              {
+                "subdivisions": 6,
+                "dofs": 2299,
+                "iterations_per_correction": 25.833333333333332
+              },
+              {
+                "subdivisions": 8,
+                "dofs": 5367,
+                "iterations_per_correction": 34.166666666666664
+              }
+            ],
+            "observed_ratio": 1.9902912621359221
+          }
+        }
+      }
+    }
+  }
+}

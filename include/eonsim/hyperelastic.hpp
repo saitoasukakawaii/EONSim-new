@@ -19,6 +19,14 @@ using HyperelasticResponse=HyperelasticResponseData<Space3::dimension>;
  */
 HyperelasticResponse neo_hookean(const Space3::Tensor<double>& F,double young,double poisson,bool compute_tangent=true);
 
+/// Directional tangent data at H=grad(d), shared with the assembled M94 law.
+/// weighted_deformation includes the isochoric cross coefficient.
+struct M94TangentFactors {
+    Space3::Tensor<double> inverse_transpose, weighted_deformation;
+    double shear, volume_tangent, inverse_weight;
+};
+M94TangentFactors nhk_m94_tangent_factors(const Space3::Tensor<double>& H,double young,double poisson);
+
 /** svFSI nHK with M94 dilation, using W=mu/2*(J^(-2/3)*tr(F^T F)-3)
  * + kappa*(J-1-ln(J)). Stress, tangent, and Jacobian follow the conventions above.
  */

@@ -22,6 +22,9 @@ FsiStepMeshElasticity::FsiStepMeshElasticity(const Tet4Topology::Nodal<Point>& r
     // svFSI MESH.f uses the four Tet4 reference weights (1/24 each).
     // The accepted geometry supplies physical gradients only.
     constexpr double weight=1./Tet4Topology::jacobian_scale;
+    gradients=g.gradients;
+    weighted_lambda=weight*lambda;
+    weighted_mu=weight*mu;
     for(int k=0;k<Tet4Vector::dofs;++k) for(int l=0;l<Tet4Vector::dofs;++l)
         stiffness[Tet4Vector::matrix(k,l)]=weight*linear_elastic_stiffness(
             g.gradients[Tet4Vector::node(k)],g.gradients[Tet4Vector::node(l)],
@@ -328,7 +331,6 @@ FsiElementResult fsi_element_reduced_preconditioner(const FsiElementData& data,c
 Tet4Ale::State<double> fsi_element_action(const FsiElementData& data,
     const Tet4Ale::State<double>& x,const Tet4Ale::State<double>& direction)
 {
-    if(data.step_mesh_elasticity) throw std::runtime_error("FSI mesh elasticity requires an assembled operator");
     using D=Dual<1>;
     const auto coordinates=current_coordinates(data,x);
     const auto g=tet4_geometry(coordinates);
@@ -350,10 +352,16 @@ Tet4Ale::State<double> fsi_element_action(const FsiElementData& data,
     Tet4Ale::State<double> action{};
     for(int i=0;i<Tet4Flow::dofs;++i)
         action[Tet4Ale::dof(Tet4Flow::node(i),Tet4Flow::component(i))]=fluid[i].derivative[0];
-    for(int a=0;a<Tet4Topology::nodes;++a) for(int c=0;c<Space3::dimension;++c)
-        for(int b=0;b<Tet4Topology::nodes;++b)
-            action[Tet4Ale::dof(a,Tet4Ale::mesh_offset+c)]+=
-                data.mesh_stiffness[Tet4Scalar::matrix(a,b)]*direction[Tet4Ale::dof(b,Tet4Ale::mesh_offset+c)];
+    if(const auto* step=data.step_mesh_elasticity) {
+        for(int k=0;k<Tet4Vector::dofs;++k) for(int l=0;l<Tet4Vector::dofs;++l)
+            action[Tet4Ale::dof(Tet4Vector::node(k),Tet4Ale::mesh_offset+Tet4Vector::component(k))]+=
+                step->stiffness[Tet4Vector::matrix(k,l)]*direction[Tet4Ale::dof(Tet4Vector::node(l),Tet4Ale::mesh_offset+Tet4Vector::component(l))];
+    } else {
+        for(int a=0;a<Tet4Topology::nodes;++a) for(int c=0;c<Space3::dimension;++c)
+            for(int b=0;b<Tet4Topology::nodes;++b)
+                action[Tet4Ale::dof(a,Tet4Ale::mesh_offset+c)]+=
+                    data.mesh_stiffness[Tet4Scalar::matrix(a,b)]*direction[Tet4Ale::dof(b,Tet4Ale::mesh_offset+c)];
+    }
     for(const auto& face:data.inlet_faces) {
         int opposite=0; while(opposite==face[0]||opposite==face[1]||opposite==face[2]) ++opposite;
         Tri3Topology::Nodal<Point> points{};
@@ -393,7 +401,8 @@ enum ActionCoefficient : int {
 };
 
 template<class S>
-Tet4Ale::State<S> cached_fluid_action(const std::array<S,FsiElementLinearization::coefficient_count>& c,const Tet4Ale::State<S>& direction) {
+Tet4Ale::State<S> cached_fluid_action(const std::array<S,FsiElementLinearization::coefficient_count>& c,
+    const Tet4Ale::State<S>& direction,bool elastic_mesh) {
     std::array<S,12> dg{},dt{},dm{};
     std::array<S,9> du{},dsupg{};
     Space3::Vector<S> dp{},dsum{},dstrong{},drsum{};
@@ -485,24 +494,54 @@ Tet4Ale::State<S> cached_fluid_action(const std::array<S,FsiElementLinearization
                 dstreamline+=dg[3*a+j]*c[supg+3*i+j]+c[gradient+3*a+j]*dsupg[3*i+j];
             }
             out[Tet4Ale::dof(a,i)]+=(dv*c[tau]+c[volume]*dtau)*streamline+c[volume]*c[tau]*dstreamline;
-            for(int b=0;b<4;++b)
-                out[Tet4Ale::dof(a,Tet4Ale::mesh_offset+i)]+=c[mesh_stiffness+4*a+b]*direction[Tet4Ale::dof(b,Tet4Ale::mesh_offset+i)];
         }
+    }
+    if(elastic_mesh) {
+        // Gradient and Lamé parameters are frozen on the accepted geometry.
+        Space3::Tensor<S> deformation{};
+        for(int b=0;b<4;++b) for(int i=0;i<3;++i) for(int j=0;j<3;++j)
+            deformation[3*i+j]+=direction[Tet4Ale::dof(b,Tet4Ale::mesh_offset+i)]*c[mesh_stiffness+3*b+j];
+        const auto dilation=c[mesh_stiffness+12]*(deformation[0]+deformation[4]+deformation[8]);
+        for(int i=0;i<3;++i) for(int j=0;j<3;++j) {
+            auto stress=c[mesh_stiffness+13]*(deformation[3*i+j]+deformation[3*j+i]);
+            if(i==j) stress+=dilation;
+            for(int a=0;a<4;++a) out[Tet4Ale::dof(a,Tet4Ale::mesh_offset+i)]+=stress*c[mesh_stiffness+3*a+j];
+        }
+    } else {
+        for(int a=0;a<4;++a) for(int i=0;i<3;++i) for(int b=0;b<4;++b)
+            out[Tet4Ale::dof(a,Tet4Ale::mesh_offset+i)]+=c[mesh_stiffness+4*a+b]*direction[Tet4Ale::dof(b,Tet4Ale::mesh_offset+i)];
     }
     return out;
 }
 
 void cached_face_action(const FsiElementLinearization& cache,const Tet4Ale::State<double>& direction,Tet4Ale::State<double>& out) {
     for(const auto& face:cache.faces) {
-        Point dab{},dac{};
+        Point dab{},dac{},darea{};
         for(int i=0;i<3;++i) {
             dab[i]=direction[Tet4Ale::dof(face.nodes[1],Tet4Ale::mesh_offset+i)]-direction[Tet4Ale::dof(face.nodes[0],Tet4Ale::mesh_offset+i)];
             dac[i]=direction[Tet4Ale::dof(face.nodes[2],Tet4Ale::mesh_offset+i)]-direction[Tet4Ale::dof(face.nodes[0],Tet4Ale::mesh_offset+i)];
         }
         for(int i=0;i<3;++i) {
             const int j=(i+1)%3,k=(i+2)%3;
-            const double value=face.factor*(dab[j]*face.edge2[k]+face.edge1[j]*dac[k]-dab[k]*face.edge2[j]-face.edge1[k]*dac[j]);
+            darea[i]=dab[j]*face.edge2[k]+face.edge1[j]*dac[k]-dab[k]*face.edge2[j]-face.edge1[k]*dac[j];
+            const double value=face.factor*darea[i];
             for(int a:face.nodes) out[Tet4Ale::dof(a,i)]+=value;
+        }
+        // The area Jacobian cancels the normalization of the relative normal
+        // flux: differentiate (r · (ab × ac)) r on the frozen active set.
+        for(const auto& sample:face.backflow) {
+            const auto& point=BoundaryQuadrature::points[sample.quadrature];
+            Point dr{};
+            for(int a=0;a<3;++a) for(int i=0;i<3;++i) {
+                const int node=face.nodes[a];
+                dr[i]+=point.shape[a]*(direction[Tet4Ale::dof(node,i)]-
+                    cache.coefficients[inverse_mesh_dt+node]*direction[Tet4Ale::dof(node,Tet4Ale::mesh_offset+i)]);
+            }
+            double dflux=0;
+            for(int i=0;i<3;++i) dflux+=dr[i]*face.area_vector[i]+sample.relative[i]*darea[i];
+            for(int a=0;a<3;++a) for(int i=0;i<3;++i)
+                out[Tet4Ale::dof(face.nodes[a],i)]+=face.backflow_factor*point.weight*point.shape[a]*
+                    (dflux*sample.relative[i]+sample.flux*dr[i]);
         }
     }
     for(double value:out) if(!std::isfinite(value)) throw std::runtime_error("Nonfinite cached FSI action");
@@ -510,8 +549,6 @@ void cached_face_action(const FsiElementLinearization& cache,const Tet4Ale::Stat
 }
 
 FsiElementLinearization fsi_prepare_action(const FsiElementData& data,const Tet4Ale::State<double>& x) {
-    if(data.step_mesh_elasticity) throw std::runtime_error("FSI mesh elasticity requires an assembled operator");
-    if(data.backflow_stabilization>0) throw std::runtime_error("FSI pressure-face backflow requires an assembled operator");
     const auto coordinates=current_coordinates(data,x);
     const auto g=tet4_geometry(coordinates);
     FsiElementLinearization out;
@@ -552,25 +589,60 @@ FsiElementLinearization fsi_prepare_action(const FsiElementData& data,const Tet4
     for(int i=0;i<3;++i) c[strong+i]=.25*c[momentum_sum+i]+c[pressure_gradient+i];
     for(int a=0;a<4;++a) for(int i=0;i<3;++i) for(int j=0;j<3;++j)
         c[supg+3*i+j]+=c[transport+3*a+j]*((c[momentum_sum+i]+c[momentum+3*a+i])/20.+.25*c[pressure_gradient+i]);
-    for(int i=0;i<16;++i) c[mesh_stiffness+i]=data.mesh_stiffness[i];
+    if(const auto* step=data.step_mesh_elasticity) {
+        out.mesh_elasticity=true;
+        for(int a=0;a<4;++a) for(int j=0;j<3;++j) c[mesh_stiffness+3*a+j]=step->gradients[a][j];
+        c[mesh_stiffness+12]=step->weighted_lambda;
+        c[mesh_stiffness+13]=step->weighted_mu;
+    } else for(int i=0;i<16;++i) c[mesh_stiffness+i]=data.mesh_stiffness[i];
     for(const auto& nodes:data.inlet_faces) {
         int opposite=0; while(opposite==nodes[0]||opposite==nodes[1]||opposite==nodes[2]) ++opposite;
         Tri3Topology::Nodal<Point> points{};
         for(int a=0;a<3;++a) points[a]=coordinates[nodes[a]];
         const auto surface=triangle_geometry(points,coordinates[opposite]);
-        FsiElementLinearization::Face face{nodes,{},{},0.};
+        FsiElementLinearization::Face face{};
+        face.nodes=nodes;
         for(int i=0;i<3;++i) {face.edge1[i]=points[1][i]-points[0][i];face.edge2[i]=points[2][i]-points[0][i];}
         double orientation=0;
-        for(int i=0;i<3;++i) orientation+=(face.edge1[(i+1)%3]*face.edge2[(i+2)%3]-face.edge1[(i+2)%3]*face.edge2[(i+1)%3])*surface.normal[i];
-        face.factor=data.inlet_pressure*(orientation>0?1.:-1.)/6.;
-        out.faces.push_back(face);
+        for(int i=0;i<3;++i) {
+            const int j=(i+1)%3,k=(i+2)%3;
+            face.area_vector[i]=face.edge1[j]*face.edge2[k]-face.edge1[k]*face.edge2[j];
+            orientation+=face.area_vector[i]*surface.normal[i];
+        }
+        const double sign=orientation>0?1.:-1.;
+        face.factor=data.inlet_pressure*sign/6.;
+        if(data.backflow_stabilization>0) {
+            face.backflow_factor=-.5*p.density*data.backflow_stabilization*sign;
+            // Use the same raw-edge normalization as add_pressure_face_backflow
+            // so that both paths select the same branch at tangential flow.
+            double norm2=0;
+            for(double component:face.area_vector) norm2+=component*component;
+            const double norm=std::sqrt(norm2);
+            Point backflow_normal{};
+            for(int j=0;j<3;++j) backflow_normal[j]=sign*face.area_vector[j]/norm;
+            for(int q=0;q<BoundaryQuadrature::size;++q) {
+                FsiElementLinearization::BackflowPoint sample{q,{},0.};
+                for(int a=0;a<3;++a) for(int j=0;j<3;++j) {
+                    const int node=nodes[a];
+                    const double speed=(x[Tet4Ale::dof(node,Tet4Ale::mesh_offset+j)]-data.previous_mesh[node][j])/data.mesh_velocity_dt(node);
+                    sample.relative[j]+=BoundaryQuadrature::points[q].shape[a]*(x[Tet4Ale::dof(node,j)]-speed);
+                }
+                double normal_speed=0;
+                for(int j=0;j<3;++j) {
+                    normal_speed+=sample.relative[j]*backflow_normal[j];
+                    sample.flux+=sample.relative[j]*face.area_vector[j];
+                }
+                if(normal_speed<0) face.backflow.push_back(sample);
+            }
+        }
+        out.faces.push_back(std::move(face));
     }
     for(double value:c) if(!std::isfinite(value)) throw std::runtime_error("Nonfinite FSI partial assembly coefficient");
     return out;
 }
 
 Tet4Ale::State<double> fsi_element_action(const FsiElementLinearization& cache,const Tet4Ale::State<double>& direction) {
-    auto out=cached_fluid_action(cache.coefficients,direction);
+    auto out=cached_fluid_action(cache.coefficients,direction,cache.mesh_elasticity);
     cached_face_action(cache,direction,out);
     return out;
 }
@@ -578,6 +650,12 @@ Tet4Ale::State<double> fsi_element_action(const FsiElementLinearization& cache,c
 void fsi_element_action_batch(const FsiElementLinearization* const* data,const Tet4Ale::State<double>* directions,
     Tet4Ale::State<double>* result,std::size_t count) {
     if(count==0||count>ActionLanes::width) throw std::runtime_error("FSI action batch needs 1..4 cells");
+    // A production mesh uses a single mesh law; heterogeneous library batches
+    // retain per-lane semantics when the 16 mesh slots have mixed meanings.
+    for(std::size_t lane=1;lane<count;++lane) if(data[lane]->mesh_elasticity!=data[0]->mesh_elasticity) {
+        for(std::size_t i=0;i<count;++i) result[i]=fsi_element_action(*data[i],directions[i]);
+        return;
+    }
     std::array<ActionLanes,FsiElementLinearization::coefficient_count> coefficients;
     Tet4Ale::State<ActionLanes> direction;
     for(std::size_t lane=0;lane<ActionLanes::width;++lane) {
@@ -585,7 +663,7 @@ void fsi_element_action_batch(const FsiElementLinearization* const* data,const T
         for(std::size_t i=0;i<coefficients.size();++i) coefficients[i].values[lane]=data[source]->coefficients[i];
         for(std::size_t i=0;i<direction.size();++i) direction[i].values[lane]=lane<count?directions[lane][i]:0.;
     }
-    const auto out=cached_fluid_action(coefficients,direction);
+    const auto out=cached_fluid_action(coefficients,direction,data[0]->mesh_elasticity);
     for(std::size_t lane=0;lane<count;++lane) {
         for(std::size_t i=0;i<out.size();++i) result[lane][i]=out[i].values[lane];
         cached_face_action(*data[lane],directions[lane],result[lane]);

@@ -1,0 +1,151 @@
+{
+  "ranks": 8,
+  "requested_steps": 80,
+  "input_sha256": {
+    "case.yaml": "ea4b3625b427c1f6c47c1721cbf89e68d524b9e34a55758495f3451fe485b728",
+    "lumen.msh": "e38befa2d4016443d02191d56a91471c6ce249c24d477a324cad2a5171e78c7a",
+    "wall.msh": "cd56f7f26ace3fc7d95a0f056cc942a3e457a90ec3d95ec831ad91de17bb22a6"
+  },
+  "options": [
+    "-pc_recipe",
+    "physics",
+    "-pc_plan_schur_approx",
+    "nodal",
+    "-ksp_type",
+    "fgmres",
+    "-ksp_pc_side",
+    "right",
+    "-ksp_norm_type",
+    "unpreconditioned",
+    "-ksp_rtol",
+    "1e-8",
+    "-ksp_atol",
+    "1e-12",
+    "-ksp_max_it",
+    "100",
+    "-nonlinear_true_residual",
+    "true",
+    "-ksp_converged_reason",
+    "-solver_report",
+    "-solver_rank_report",
+    "-linear_report",
+    "-fsi_step_timing"
+  ],
+  "protocol_sha256": "3a5ad09cc903cdb21d4d37e8922775611c9f81a40113efaa6b652a156188cf93",
+  "binary_sha256": "0cba7f6e4f7d6dcd56d0e1c4ff7bc456bfabe62c9109f5b2fe445608203da732",
+  "reserve_bytes": 1503238553,
+  "prepare": {
+    "exit_code": 0,
+    "memory_guard_stopped": false,
+    "stdout_sha256": "de2be748795faa9dc3133ef58b05a7efc4b62b17a55f276c11cf2f5126e44b40"
+  },
+  "trajectory": {
+    "exit_code": 0,
+    "memory_guard_stopped": false,
+    "stdout_sha256": "a275c52e0d5e8f3192479d99c4e2c3458f36d3ebd7f2dad88b7075eb23b6b426",
+    "receipt_recovery": "Post-run assertion required literal dt=1e-4 at the final clipped endpoint. Re-audited the original complete stdout and CSV against the exact remaining horizon. Guard minimum and launcher wall time were not retained."
+  },
+  "partition_sha256": {
+    "manifest.yaml": "c759d9d4a6000155d1ee52a65c17fca444bd508e45f129a397b79f0edb33046e",
+    "rank_0.h5": "c8bf1302417239e79d5b1023be20f375a856a89dffdee8b2dd805d02fce259d5",
+    "rank_1.h5": "8f99fc7f9de22fa1f1421f83d56290f52c2d051dcb0afc705b545bc54494db94",
+    "rank_2.h5": "ebd8145e2515b25f0fed5e3ce45efa8756627ac8feb99f6d95e8a907d3eae0ce",
+    "rank_3.h5": "3c7516e381ab50eed5654f025860dbcf1352af6922072af99c80f93c793c658f",
+    "rank_4.h5": "b20b20a8585f01f0a2bc648ee5c165382250babc49768d347a82145a740e5550",
+    "rank_5.h5": "7f4324ebaf0eed15fb962f19bd6aac8925d80b83ed9089a2725d302bb0e69c27",
+    "rank_6.h5": "06ba194dd0b82f5312de3ceeabcc00e877a19944fab0f706b2455d034bba2ac4",
+    "rank_7.h5": "c8a91f4c85a45691a68e4a4bd93c87df77e2229b1fce568232e19593b75e7bf2"
+  },
+  "runtime": {
+    "build": "Release",
+    "mpi": "Open MPI 5.0.8",
+    "petsc": "3.23.7",
+    "threads_per_rank": 1,
+    "mpiexec_sha256": "176d8e0dc9c7e4fd37864e8b24e36384e16960e7a21c762c0337db2575739d04",
+    "production_tree": "fcd93b04dea6e16af018cc0e4ab05c8415238a4c"
+  },
+  "io": "Native VTU and diagnostics each endpoint. No checkpoint prefix.",
+  "qualification": {
+    "completed_requested_run": true,
+    "audited_steps": 80,
+    "ranks": 8,
+    "protocol_sha256": "3a5ad09cc903cdb21d4d37e8922775611c9f81a40113efaa6b652a156188cf93",
+    "evidence_log_sha256": "a275c52e0d5e8f3192479d99c4e2c3458f36d3ebd7f2dad88b7075eb23b6b426",
+    "endpoint_csv_sha256": "d97deaf6b9a03d482775532a3c427fbea9a229523c639461c9aaef4183a4ee08",
+    "dofs": 288326,
+    "reported_nnz": [
+      "2.01445e+07",
+      "20144546"
+    ],
+    "failed_ksp_attempts": 0,
+    "newton_corrections": 240,
+    "field_checks": 320,
+    "total_ksp_iterations": 13946,
+    "per_correction_ksp_range": [
+      43,
+      69
+    ],
+    "worst_original_residual_to_gate": 0.9998601483541476,
+    "accepted_loop_seconds": 696.657004946,
+    "peak_rank_rss_bytes": 433672192,
+    "max_sum_rank_peaks_bytes": 3162488832,
+    "note": "Per-rank peaks can occur at different times. Nested phase times can overlap.",
+    "policy_counts": {
+      "recycle_projections": 0,
+      "recycle_dot_batches": 0,
+      "recycle_dot_products": 0,
+      "recycle_vector_creations": 0,
+      "pc_matrix_probes": 0,
+      "pc_deferred_probes": 0,
+      "pc_reuses": 0,
+      "pc_refreshes": 0,
+      "pc_rebuild_retries": 0
+    }
+  },
+  "continuous_prefixes": {
+    "1": {
+      "newton": 3,
+      "field_checks": 4,
+      "ksp_iterations": 147,
+      "per_correction_range": [
+        43,
+        57
+      ],
+      "max_true_residual_to_gate": 0.9538188071916607,
+      "accepted_loop_seconds": 7.328092962
+    },
+    "4": {
+      "newton": 12,
+      "field_checks": 16,
+      "ksp_iterations": 611,
+      "per_correction_range": [
+        43,
+        59
+      ],
+      "max_true_residual_to_gate": 0.9781595585776238,
+      "accepted_loop_seconds": 27.162483292
+    },
+    "20": {
+      "newton": 60,
+      "field_checks": 80,
+      "ksp_iterations": 3309,
+      "per_correction_range": [
+        43,
+        69
+      ],
+      "max_true_residual_to_gate": 0.9995664899900876,
+      "accepted_loop_seconds": 175.666859199
+    },
+    "80": {
+      "newton": 240,
+      "field_checks": 320,
+      "ksp_iterations": 13946,
+      "per_correction_range": [
+        43,
+        69
+      ],
+      "max_true_residual_to_gate": 0.9998601483541476,
+      "accepted_loop_seconds": 696.657004946
+    }
+  }
+}

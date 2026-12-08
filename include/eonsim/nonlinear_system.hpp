@@ -25,6 +25,7 @@ struct NonlinearResult {
     PetscInt pc_refreshes=0,pc_reuses=0; ///< Adaptive policy decisions for actual linear corrections, not symbolic setup calls.
     PetscInt pc_rebuild_retries=0; ///< At most one current-PC retry after an old PC exhausted KSP iterations.
     PetscInt pc_drift_refreshes=0,pc_age_refreshes=0,pc_iteration_refreshes=0,pc_context_refreshes=0;
+    PetscInt pc_matrix_probes=0,pc_deferred_probes=0; ///< Actual full matrix samples and explicitly deferred samples.
     double pc_monitor_seconds=0; ///< Rank-local diagonal/row-sum sampling and collective policy time.
     bool initial_jacobian_deferred=false; ///< 已配置会话将起点 Jacobian 交给首个正常 SNES 回调。
     PetscInt matrix_free_actions=0,assembled_pc_reuses=0;
@@ -34,6 +35,7 @@ struct NonlinearResult {
     PetscInt true_residual_checks=0,true_residual_rejections=0; ///< Proposed Krylov convergence checked with the current exact operator.
     double true_residual_seconds=0;
     PetscInt inexact_linear_solves=0,recycle_projections=0,recycle_vectors=0;
+    PetscInt recycle_dot_batches=0,recycle_dot_products=0,recycle_vector_creations=0;
     PetscInt deflation_vectors=0,deflation_projections=0,deflation_applications=0;
     PetscInt deflation_spectral_updates=0,deflation_operator_actions=0;
     double recycle_seconds=0;
@@ -156,7 +158,9 @@ public:
  * PC refreshes; failure invalidates the workspace. An old PC that exhausts its
  * KSP iteration budget gets one fresh-PC retry at the same accepted iterate,
  * retaining the original field acceptance limits. Missing physical context
- * permits reuse only within this solve. Manual Jacobian/PC lag and EW conflict.
+ * permits reuse only within this solve. Optional -nonlinear_pc_probe_interval N
+ * samples drift every Nth reuse opportunity (default 1). Mandatory refreshes
+ * always sample, and the existing age limit and same-state retry still apply. Manual Jacobian/PC lag and EW conflict.
  * -nonlinear_inexact_newton enables bounded EW-II-style forcing based on the
  * current Newton RHS norm, with the requested KSP rtol as its lower bound.
  * Every resulting correction is checked with the current exact operator;

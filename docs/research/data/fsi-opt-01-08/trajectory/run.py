@@ -36,7 +36,7 @@ def records(text, prefix):
     return [dict(re.findall(r"(\w+)=([^\s]+)", line)) for line in text.splitlines() if line.startswith(prefix)]
 
 
-def audit(work, name, count, text):
+def audit(work, name, count, text, matrix_free=False):
     assert "status=success" in text and "step_retry=" not in text
     steps = records(text, "solver_report ")
     residuals = records(text, "linear_residual ")
@@ -57,7 +57,7 @@ def audit(work, name, count, text):
                    for key, value in (("time", index * DT), ("accepted_dt", DT),
                                       ("evaluation_time", (index - 1 + 2 / 3) * DT)))
         assert min(float(row[k]) for k in row if k.endswith("_j")) > 0
-        assert int(step["snes_reason"]) > 0 and int(step["ksp_reason"]) > 0 and step["matrix_free"] == "0"
+        assert int(step["snes_reason"]) > 0 and int(step["ksp_reason"]) > 0 and int(step["matrix_free"]) == int(matrix_free)
         end = cursor + int(step["linear_completed"])
         assert end > cursor and sum(iterations[cursor:end]) == int(step["linear_iterations"])
         assert {f["name"] for f in groups[4*(index-1):4*index]} == {"velocity", "pressure", "mesh", "structure"}
@@ -71,10 +71,11 @@ def audit(work, name, count, text):
     }
 
 
-def domain(work, prefix, step, suffix, fields):
+def domain(work, prefix, step, suffix, fields, ranks=2):
     values = {}
-    for rank in range(2):
-        piece = read_states(work / f"{prefix}_step{step}{suffix}_rank{rank}.vtu", fields)
+    for rank in range(ranks):
+        piece_suffix = f"_rank{rank}" if ranks > 1 else ""
+        piece = read_states(work / f"{prefix}_step{step}{suffix}{piece_suffix}.vtu", fields)
         for node, state in piece.items():
             if node in values:
                 assert values[node] == state
@@ -83,18 +84,40 @@ def domain(work, prefix, step, suffix, fields):
     return values
 
 
-def compare(work, count, step):
-    errors = {}
+def endpoint_metrics(left_run, right_run, step, ranks):
+    """Compare active global node IDs; each run is a (directory, output stem) pair."""
+    metrics = {}
     for suffix, fields in (("", FLUID + GRID), ("_solid", WALL)):
-        left, right = [domain(work, arm + str(count), step, suffix, fields) for arm in ARMS]
-        assert left.keys() == right.keys()
+        left, right = [domain(directory, stem, step, suffix, fields, ranks)
+                       for directory, stem in (left_run, right_run)]
+        if left.keys() != right.keys():
+            raise ValueError(f"Different node sets at step {step} on domain {suffix or 'fluid'}")
+        nodes = sorted(left)
         for index, name in enumerate(fields):
-            pairs = [(x, y) for node in sorted(left) for x, y in zip(left[node][index], right[node][index])]
-            error = math.sqrt(math.fsum((x-y)**2 for x, y in pairs))
-            norm = math.sqrt(math.fsum(x*x for x, y in pairs))
-            assert norm > 0 and error <= ATOL*math.sqrt(len(pairs)) + RTOL*norm
-            errors[("solid." if suffix else "fluid.") + name] = error / norm
-    return errors
+            # The same rank partition is not required for node ordering.
+            def components(states):
+                return (x for node in nodes for x in states[node][index])
+            width = 1 if name == "pressure" else 3
+            if any(len(states[node][index]) != width for states in (left, right) for node in nodes):
+                raise ValueError(f"Unexpected field width for {name} at step {step}")
+            size = len(nodes)*width
+            error = math.sqrt(math.fsum((x-y)**2 for x, y in zip(components(left), components(right))))
+            norm = math.sqrt(math.fsum(x*x for x in components(left)))
+            limit = ATOL*math.sqrt(size) + RTOL*norm
+            metrics[("solid." if suffix else "fluid.") + name] = {
+                "nodes": len(nodes), "components": size, "error_l2": error, "reference_l2": norm,
+                "relative_l2": error/norm if norm else None, "limit_l2": limit,
+                "passed": math.isfinite(error) and math.isfinite(limit) and error <= limit}
+    return metrics
+
+
+def compare(work, count, step, ranks=2, arms=("direct", "iterative")):
+    left, right = ((work, arm + str(count)) for arm in arms)
+    metrics = endpoint_metrics(left, right, step, ranks)
+    for field, values in metrics.items():
+        if not values["passed"] or values["relative_l2"] is None:
+            raise ValueError(f"Step {step} {field}: {values}")
+    return {key: v["relative_l2"] for key, v in metrics.items()}
 
 
 def main():

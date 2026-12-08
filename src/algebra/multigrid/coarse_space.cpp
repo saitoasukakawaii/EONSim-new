@@ -118,12 +118,55 @@ LevelData fine_data(MPI_Comm comm,Mat matrix,const std::vector<DofKey>& semantic
     return result;
 }
 
+namespace {
+// Minimize ||B z|| for z orthogonal to the retained aggregate candidates.
+// Store only Householder reflectors. B is row-major, so LAPACK sees B^T
+// and the trailing rows of Q^T B^T are (B Q_perp)^T.
+PetscInt complement_enrichment(std::vector<double>& block,PetscInt rows,PetscInt maximum,
+    double threshold,std::vector<std::vector<double>>& basis) {
+    PetscBLASInt n=0,k=0,info=0;
+    EONSIM_PETSC(PetscBLASIntCast(rows,&n));
+    EONSIM_PETSC(PetscBLASIntCast(static_cast<PetscInt>(basis.size()),&k));
+    const PetscBLASInt free=n-k;
+    if(free<=1) return 0; // Keep the same one-row coarsening margin.
+    const PetscBLASInt lwork=std::max(n,3*free-1);
+    std::vector<double> qr(static_cast<std::size_t>(n)*k),tau(k),work(lwork);
+    for(PetscBLASInt j=0;j<k;++j) std::copy(basis[j].begin(),basis[j].end(),qr.data()+j*n);
+    if(k>0) {
+        LAPACKgeqrf_(&n,&k,qr.data(),&n,tau.data(),work.data(),&lwork,&info);
+        if(info) throw std::runtime_error("Aggregate candidate QR failed");
+        LAPACKormqr_("L","T",&n,&n,&k,qr.data(),&n,tau.data(),block.data(),&n,work.data(),&lwork,&info);
+        if(info) throw std::runtime_error("Aggregate spectral projection failed");
+    }
+    const double one=1.,zero=0.;
+    std::vector<double> normal(static_cast<std::size_t>(free)*free),values(free);
+    BLASsyrk_("U","N",&free,&n,&one,block.data()+k,&n,&zero,normal.data(),&free);
+    LAPACKsyev_("V","U",&free,normal.data(),&free,values.data(),work.data(),&lwork,&info);
+    if(info||!std::all_of(values.begin(),values.end(),[](double v){return std::isfinite(v);}))
+        throw std::runtime_error("Aggregate complementary eigensolve failed");
+    const auto cutoff=threshold*std::max(0.,values.back());
+    PetscBLASInt selected=0;
+    while(selected<maximum&&selected+1<free&&values[selected]<=cutoff) ++selected;
+    if(!selected) return 0;
+    std::vector<double> modes(static_cast<std::size_t>(n)*selected,0.);
+    for(PetscBLASInt j=0;j<selected;++j)
+        std::copy_n(normal.data()+j*free,free,modes.data()+j*n+k);
+    if(k>0) {
+        LAPACKormqr_("L","N",&n,&selected,&k,qr.data(),&n,tau.data(),modes.data(),&n,work.data(),&lwork,&info);
+        if(info) throw std::runtime_error("Aggregate spectral back transformation failed");
+    }
+    for(PetscBLASInt j=0;j<selected;++j)
+        basis.emplace_back(modes.begin()+j*n,modes.begin()+(j+1)*n);
+    return selected;
+}
+} // namespace
+
 // Aggregate-local spectral enrichment uses the complete mixed principal block
 // (including pressure and off-diagonal physical couplings), row-scaled before
 // forming its positive normal energy. It is a local low-energy proxy, not a
 // global eigenvalue computation or a claimed inf-sup certificate.
 PetscInt spectral_enrichment(Mat matrix,PetscInt begin,const std::vector<PetscInt>& rows,
-    PetscInt maximum,double threshold,std::vector<std::vector<double>>& basis) {
+    PetscInt maximum,double threshold,std::vector<std::vector<double>>& basis,bool complement) {
     const auto n=static_cast<PetscInt>(rows.size());
     if(maximum==0||n<2||basis.size()>=rows.size()) return 0;
     std::map<PetscInt,PetscInt> positions;
@@ -139,6 +182,7 @@ PetscInt spectral_enrichment(Mat matrix,PetscInt begin,const std::vector<PetscIn
         }
         EONSIM_PETSC(MatRestoreRow(matrix,begin+rows[i],&count,&columns,&values));
     }
+    if(complement) return complement_enrichment(block,n,maximum,threshold,basis);
     std::vector<double> normal(static_cast<std::size_t>(n)*n,0.);
     for(PetscInt i=0;i<n;++i) for(PetscInt j=i;j<n;++j) {
         long double product=0;
@@ -166,7 +210,7 @@ PetscInt spectral_enrichment(Mat matrix,PetscInt begin,const std::vector<PetscIn
 // Typed enrichment never introduces pressure values in a primal column.
 // The full coupled Galerkin operator still includes both offdiagonal blocks.
 PetscInt saddle_spectral_enrichment(Mat matrix,PetscInt begin,const std::vector<PetscInt>& rows,
-    const LevelData& fine,PetscInt maximum,double threshold,std::vector<std::vector<double>>& basis) {
+    const LevelData& fine,PetscInt maximum,double threshold,std::vector<std::vector<double>>& basis,bool complement) {
     std::vector<PetscInt> primal,positions;
     for(std::size_t i=0;i<rows.size();++i) if(!is_pressure(fine.semantics[rows[i]])) {
         primal.push_back(rows[i]);positions.push_back(static_cast<PetscInt>(i));
@@ -176,7 +220,7 @@ PetscInt saddle_spectral_enrichment(Mat matrix,PetscInt begin,const std::vector<
         std::vector<double> v;for(auto i:positions) v.push_back(q[i]);append_basis(std::move(v),restricted);
     }
     const auto previous=restricted.size();
-    spectral_enrichment(matrix,begin,primal,maximum,threshold,restricted);
+    spectral_enrichment(matrix,begin,primal,maximum,threshold,restricted,complement);
     for(std::size_t k=previous;k<restricted.size();++k) {
         std::vector<double> q(rows.size(),0.);
         for(std::size_t j=0;j<positions.size();++j) q[positions[j]]=restricted[k][j];

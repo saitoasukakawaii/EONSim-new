@@ -9,6 +9,10 @@ struct FsiStepMeshElasticity {
                           const Tet4Vector::State<double>& accepted,double poisson);
     Tet4Vector::State<double> accepted_displacement;
     Tet4Vector::Matrix<double> stiffness{};
+    // Accepted-geometry gradients and reference-weighted Lamé parameters, used
+    // to freeze the same operator in compact form for matrix-free actions.
+    Tet4Topology::Nodal<Point> gradients;
+    double weighted_lambda, weighted_mu;
 };
 struct FsiElementData {
     /// 固定参考坐标、几何与 Laplace 矩阵一次构造；trial ALE 坐标不修改这些缓存。
@@ -64,7 +68,14 @@ Tet4Ale::State<double> fsi_element_action(const FsiElementData& data,
 struct FsiElementLinearization {
     static constexpr int coefficient_count=135;
     std::array<double,coefficient_count> coefficients{};
-    struct Face { Tri3Topology::Nodal<int> nodes; Point edge1,edge2; double factor; };
+    bool mesh_elasticity=false;
+    struct BackflowPoint { int quadrature; Point relative; double flux; };
+    struct Face {
+        Tri3Topology::Nodal<int> nodes;
+        Point edge1{},edge2{},area_vector{};
+        double factor=0,backflow_factor=0;
+        std::vector<BackflowPoint> backflow;
+    };
     std::vector<Face> faces;
 };
 FsiElementLinearization fsi_prepare_action(const FsiElementData& data,const Tet4Ale::State<double>& state);

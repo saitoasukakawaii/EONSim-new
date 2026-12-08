@@ -68,7 +68,7 @@ void Hierarchy::report() {
         " operator_complexity=%.17g interpolation_complexity=%.17g complexity_stop_rows=%" PetscInt_FMT
         " transfer_setup_generation=%" PetscInt_FMT
         " pressure_image_modes=%" PetscInt_FMT " coarse_rows_per_rank=%" PetscInt_FMT
-        " coarsest_rows=%" PetscInt_FMT "\n",
+        " coarsest_rows=%" PetscInt_FMT " complement_spectral=%d\n",
         prefix.empty()?"-":prefix.c_str(),stats.levels,stats.coarse_processes,
         stats.single_precision?1:0,stats.refreshes,stats.hierarchy_rebuilds,configuration.smoother.kind.c_str(),
         stats.field_scaling?1:0,stats.fsi_candidates?1:0,stats.native_fp32?1:0,stats.k_cycle?"k":stats.w_cycle?"w":"v",
@@ -78,7 +78,7 @@ void Hierarchy::report() {
         stats.matrix_free_fine?1:0,configuration.communication_avoiding?1:0,stats.operator_complexity,
         stats.interpolation_complexity,
         stats.complexity_stop_rows,stats.hierarchy_rebuilds,configuration.pressure_image_modes,
-        configuration.coarse_rows_per_rank,coarse_rows));
+        configuration.coarse_rows_per_rank,coarse_rows,configuration.complement_spectral?1:0));
     for(std::size_t i=0;i<stats.transfers.size();++i) {
         const auto& level=stats.transfers[i];
         EONSIM_PETSC(PetscPrintf(comm,

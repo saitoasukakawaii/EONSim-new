@@ -423,6 +423,8 @@ NonlinearResult NonlinearSystem::solve(const SolverConfig& config,
     result.pc_age_refreshes=workspace.adaptive_pc.age_rebuilds;
     result.pc_iteration_refreshes=workspace.adaptive_pc.iteration_rebuilds;
     result.pc_context_refreshes=workspace.adaptive_pc.context_rebuilds;
+    result.pc_matrix_probes=workspace.adaptive_pc.matrix_probes;
+    result.pc_deferred_probes=workspace.adaptive_pc.deferred_probes;
     result.pc_monitor_seconds=workspace.adaptive_pc.monitor_seconds;
     result.initial_jacobian_deferred=initial_jacobian_deferred;
     result.matrix_free_actions=context.matrix_free_actions;
@@ -438,6 +440,9 @@ NonlinearResult NonlinearSystem::solve(const SolverConfig& config,
     result.inexact_linear_solves=workspace.linear_policy.forcing_solves;
     result.recycle_projections=workspace.linear_policy.projections;
     result.recycle_vectors=static_cast<PetscInt>(workspace.linear_policy.basis.size());
+    result.recycle_dot_batches=workspace.linear_policy.dot_batches;
+    result.recycle_dot_products=workspace.linear_policy.dot_products;
+    result.recycle_vector_creations=workspace.linear_policy.vector_creations;
     result.recycle_seconds=workspace.linear_policy.seconds;
     DeflatedFgmresStats deflated;
     if(query_deflated_fgmres_stats(pc,deflated)) {
@@ -513,7 +518,7 @@ NonlinearResult NonlinearSystem::solve(const SolverConfig& config,
                 <<" snes_max_it="<<max_it<<" linesearch="<<(ls_type?ls_type:"unset")
                 <<" final_lambda="<<lambda;
         }
-        if(rank==0) std::cout << "solver_report ranks=" << ranks << " dofs=" << l.global << " nnz=" << info.nz_used
+        if(rank==0) std::cout << "solver_report ranks=" << ranks << " dofs=" << l.global << " nnz=" << static_cast<PetscInt64>(info.nz_used)
             << " nnz_allocated=" << info.nz_allocated << " nnz_unneeded=" << info.nz_unneeded
             << " matrix_mallocs=" << info.mallocs << effective.str()
             << " solver_reused=" << result.solver_reused << " solver_generation=" << result.solver_generation
@@ -535,6 +540,8 @@ NonlinearResult NonlinearSystem::solve(const SolverConfig& config,
             << " inexact_linear_solves=" << result.inexact_linear_solves
             << " recycle_projections=" << result.recycle_projections
             << " recycle_vectors=" << result.recycle_vectors
+            << " recycle_dot_batches=" << result.recycle_dot_batches << " recycle_dot_products=" << result.recycle_dot_products
+            << " recycle_vector_creations=" << result.recycle_vector_creations
             << " recycle_seconds_rank0=" << result.recycle_seconds
             << " deflation_vectors=" << result.deflation_vectors
             << " deflation_projections=" << result.deflation_projections
@@ -545,6 +552,7 @@ NonlinearResult NonlinearSystem::solve(const SolverConfig& config,
             << " pc_rebuild_retries=" << result.pc_rebuild_retries
             << " pc_drift_refreshes=" << result.pc_drift_refreshes << " pc_age_refreshes=" << result.pc_age_refreshes
             << " pc_iteration_refreshes=" << result.pc_iteration_refreshes << " pc_context_refreshes=" << result.pc_context_refreshes
+            << " pc_matrix_probes=" << result.pc_matrix_probes << " pc_deferred_probes=" << result.pc_deferred_probes
             << " pc_monitor_seconds_rank0=" << result.pc_monitor_seconds
             << " ksp=" << kt << " pc=" << type << " linear_iterations=" << result.linear_iterations
             << " snes_reason=" << reason << " ksp_reason=" << linear_reason << " domain_rejections=" << result.domain_rejections

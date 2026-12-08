@@ -11,7 +11,11 @@ struct LinearPolicy {
     PetscInt maximum_iterations=0;
     double seconds=0;
     std::vector<PetscOwner<Vec,VecDestroy>> basis;
-    PetscOwner<Vec,VecDestroy> residual;
+    // Current-operator QR scratch lives with the solver layout, never with the physical state.
+    std::vector<PetscOwner<Vec,VecDestroy>> directions,images;
+    PetscOwner<Vec,VecDestroy> residual,candidate;
+    PetscInt dot_batches=0,dot_products=0,vector_creations=0;
+    void subtract_projection(Vec v,Vec* orthogonal,PetscInt count,Vec paired=nullptr,Vec* partners=nullptr);
     bool active() const;
     void initialize(MPI_Comm comm,KSP ksp,Vec prototype,bool eligible);
     void reset_forcing(KSP ksp);

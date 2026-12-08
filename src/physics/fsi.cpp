@@ -80,17 +80,15 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
     MPI_Allreduce(&action_bad,&any_action_bad,1,MPI_INT,MPI_MAX,comm);
     if(any_action_bad) throw std::runtime_error("FSI reduced PC/partial assembly/SIMD require exact matrix-free; SIMD requires partial assembly, and FD tangent is incompatible");
     if(coupled_mesh||f.backflow_stabilization>0) {
-        int unsupported=matrix_free,any_unsupported=0;
-        for(const char* option:{"-snes_mf","-snes_mf_operator","-monolithic_mg_matrix_free_fine"}) {
+        int unsupported=0,any_unsupported=0;
+        for(const char* option:{"-snes_mf","-snes_mf_operator"}) {
             PetscBool enabled=PETSC_FALSE;
             EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,option,&enabled,nullptr));
             unsupported|=int(enabled);
         }
         MPI_Allreduce(&unsupported,&any_unsupported,1,MPI_INT,MPI_MAX,comm);
-        if(any_unsupported) throw std::runtime_error("FSI mesh elasticity and pressure-face backflow require an assembled operator; matrix-free execution is unsupported");
+        if(any_unsupported) throw std::runtime_error("Use -fsi_matrix_free for exact mesh elasticity and pressure-face backflow actions");
     }
-    if(matrix_free&&f.solid_law==SolidLaw::nhk_m94)
-        throw std::runtime_error("FSI material nhk_m94 requires the assembled operator");
     EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-fsi_threads",&threads,nullptr));
     if(threads<1||threads>256) throw std::runtime_error("-fsi_threads must be between 1 and 256");
     char batch_failure_name[32]{};
@@ -488,7 +486,8 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
     PetscBool step_timing=PETSC_FALSE;
     EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-fsi_step_timing",&step_timing,nullptr));
     const bool time_rank_zero=step_timing&&mesh.rank==0;
-    const double loop_start=time_rank_zero?MPI_Wtime():0.;
+    const auto phase_clock=[&] { return time_rank_zero?MPI_Wtime():0.; };
+    const double loop_start=phase_clock();
     double last_accept=loop_start;
     std::vector<FsiStepMeshElasticity> step_mesh;
     // Attempt-local values keep their storage across retries. The assembler's
@@ -500,6 +499,7 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
         next_mesh_acceleration(mesh_acceleration.size()),next_solid_acceleration(solid_acceleration.size());
     int prepared_mesh_step=0;
     while(clock.active(config.stop_after)) {
+        const double attempt_start=phase_clock();
         if(bdf2&&physical_history.previous_dt>0) clock.next_dt=std::min(clock.next_dt,2*physical_history.previous_dt);
         const int step=clock.step+1; const double dt=clock.dt(),time=clock.time+dt;
         const auto derivative=time_derivative(alpha?TimeScheme::backward_euler:config.time_integration.scheme,dt,physical_history.previous_dt);
@@ -635,7 +635,9 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
                 assembly.assemble_phase(x,r,j,&halo_cells,false);
             };
         }
+        const double solve_start=phase_clock();
         auto solved=system.solve(config.solver,accepted,{}, {},assemble,phases);
+        const double solve_end=phase_clock();
         if(verify_projection_action) {
             for(const std::string field:{"all","velocity","pressure","mesh","structure","interface"}) {
                 const auto errors=assembly.verify_projected_action(comm,solved.values,field);
@@ -644,8 +646,12 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
             }
         }
         if(matrix_free&&assembly_report) {
-            unsigned long long cache_bytes=workspace.fluid_action_cache.size()*sizeof(FsiElementLinearization)+workspace.solid_action_cache.size()*sizeof(SolidElementLinearization);
-            for(const auto& cache:workspace.fluid_action_cache) cache_bytes+=cache.faces.capacity()*sizeof(FsiElementLinearization::Face);
+            unsigned long long cache_bytes=workspace.fluid_action_cache.capacity()*sizeof(FsiElementLinearization)+workspace.solid_action_cache.capacity()*sizeof(SolidElementLinearization);
+            for(const auto& cache:workspace.fluid_action_cache) {
+                cache_bytes+=cache.faces.capacity()*sizeof(FsiElementLinearization::Face);
+                for(const auto& face:cache.faces)
+                    cache_bytes+=face.backflow.capacity()*sizeof(FsiElementLinearization::BackflowPoint);
+            }
             const unsigned long long local_counts[]{workspace.prepared_action_cells,workspace.cached_action_cells,workspace.simd_action_batches,
                 static_cast<unsigned long long>(owned_cells.size()),static_cast<unsigned long long>(halo_cells.size()),cache_bytes};
             unsigned long long global_counts[6]{};
@@ -868,8 +874,10 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
         if(mass_history) accepted_mass_volume=endpoint_mass[0];
         if(bdf2&&clock.at_event()) physical_history.previous_dt=displacement_history.previous_dt=body_history.previous_dt=0;
         if(alpha&&clock.at_event()) alpha_ready=false;
+        const double commit_end=phase_clock();
         if(!config.checkpoint.empty()&&(step%f.checkpoint_interval==0||!clock.active(config.stop_after)))
             accepted_state.checkpoint(comm,config,mesh,signature,clock,step,Elastic);
+        const double checkpoint_end=phase_clock();
         const double applied=outlets.size()==1&&pressure_tags.size()==1?port_values.front().stage_pressure:pressure;
         if(f.output_interval>0) {
             if(step%f.output_interval==0||!clock.active(config.stop_after)) {
@@ -935,7 +943,13 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
         if(time_rank_zero) {
             const double now=MPI_Wtime();
             std::cout << "fsi_step_timing step=" << step << " elapsed=" << now-loop_start
-                      << " step_seconds=" << now-last_accept << '\n';
+                      << " step_seconds=" << now-last_accept
+                      << " before_attempt_seconds=" << attempt_start-last_accept
+                      << " prepare_seconds=" << solve_start-attempt_start
+                      << " nonlinear_seconds=" << solve_end-solve_start
+                      << " observe_commit_seconds=" << commit_end-solve_end
+                      << " checkpoint_seconds=" << checkpoint_end-commit_end
+                      << " output_report_seconds=" << now-checkpoint_end << '\n';
             last_accept=now;
         }
         } catch(const StepRejected& error) {

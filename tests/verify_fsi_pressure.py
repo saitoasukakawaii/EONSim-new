@@ -324,11 +324,16 @@ def main():
     # Exercise the official solid law through YAML and the assembled FSI residual.
     cfg = copy.deepcopy(base)
     cfg['time'] = dict(scheme='generalized_alpha', rho_infinity=.5)
-    cfg['fsi'].update(material='nhk_m94', pressure=20, output_interval=1)
+    cfg['fsi'].update(material='nhk_m94', pressure=20, output_interval=1,
+                      mesh_elasticity_poisson=.3, backflow_stabilization=.2)
     m94, rows, _ = solve('nhk-m94', cfg, extra=['-stop_after', 2])
     assert len(rows) == 2
-    solve('nhk-m94-matrix-free', cfg, extra=['-fsi_matrix_free'],
-          fail='FSI material nhk_m94 requires the assembled operator')
+    for name, flags in [('full', []), ('reduced', ['-fsi_reduced_pc', '-fsi_partial_assembly',
+                                                   '-fsi_matrix_free_simd', '-fsi_matrix_free_overlap'])]:
+        fields, _, log = solve('nhk-m94-matrix-free-'+name, cfg, ranks=2, extra=[
+            '-stop_after', 2, '-ksp_type', 'fgmres', '-ksp_rtol', '1e-10', '-ksp_atol', '1e-14',
+            '-pc_recipe', 'physics', '-pc_plan_schur_approx', 'nodal', '-fsi_matrix_free', '-solver_report', *flags])
+        assert re.search(r'\bmatrix_free_actions=[1-9]\d*', log) and error(m94, fields) < 2e-9
     cfg['fsi']['material'] = 'neo_hookean'
     logarithmic, _, _ = solve('nhk-logarithmic', cfg, extra=['-stop_after', 2])
     assert error(m94, logarithmic) > 0
