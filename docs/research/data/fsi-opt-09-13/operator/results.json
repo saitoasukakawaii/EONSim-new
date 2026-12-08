@@ -1,0 +1,119 @@
+{
+  "scope": "Generated coupled slabs with official FSI parameters, two local MPI ranks.",
+  "binary_sha256": "0cba7f6e4f7d6dcd56d0e1c4ff7bc456bfabe62c9109f5b2fe445608203da732",
+  "case_sha256": "c3acb4e166d6da6e58cf63ea257e4eff335cad2d3aafe9a87a6673ce806eb823",
+  "steps": 80,
+  "ranks": 2,
+  "arms": {
+    "direct": {
+      "dofs": 99,
+      "nnz": 2464,
+      "newton_corrections": 161,
+      "linear_iterations": 161,
+      "max_true_residual_to_gate": 7.806186975831431e-08,
+      "outer_iterations_per_correction_range": [
+        1,
+        1
+      ],
+      "matrix_free_actions": 0,
+      "solver_options": [
+        "-ksp_type",
+        "preonly",
+        "-pc_type",
+        "lu",
+        "-pc_factor_mat_solver_type",
+        "superlu_dist"
+      ]
+    },
+    "uncached": {
+      "dofs": 99,
+      "nnz": 2464,
+      "newton_corrections": 161,
+      "linear_iterations": 1704,
+      "max_true_residual_to_gate": 0.9760569897049756,
+      "outer_iterations_per_correction_range": [
+        7,
+        11
+      ],
+      "max_endpoint_relative_l2_by_field": {
+        "fluid.velocity": 9.672516956036162e-10,
+        "fluid.pressure": 4.060585881013026e-11,
+        "fluid.fluid_algorithmic_acceleration": 1.5778964676848696e-09,
+        "fluid.mesh_displacement": 4.034045128365878e-10,
+        "fluid.mesh_velocity": 1.1005401211401877e-09,
+        "fluid.mesh_algorithmic_acceleration": 1.2224545218881096e-09,
+        "solid.displacement": 4.386404574092968e-10,
+        "solid.velocity": 1.052235866727632e-09,
+        "solid.algorithmic_acceleration": 1.3501680294335292e-09
+      },
+      "matrix_free_actions": 2187,
+      "solver_options": [
+        "-pc_recipe",
+        "physics",
+        "-pc_plan_schur_approx",
+        "nodal",
+        "-ksp_type",
+        "fgmres",
+        "-ksp_pc_side",
+        "right",
+        "-ksp_norm_type",
+        "unpreconditioned",
+        "-ksp_rtol",
+        "1e-8",
+        "-ksp_atol",
+        "1e-12",
+        "-ksp_max_it",
+        "100",
+        "-fsi_matrix_free",
+        "-nonlinear_true_residual"
+      ]
+    },
+    "cached_reduced": {
+      "dofs": 99,
+      "nnz": 2034,
+      "newton_corrections": 161,
+      "linear_iterations": 1704,
+      "max_true_residual_to_gate": 0.9779117739274554,
+      "outer_iterations_per_correction_range": [
+        7,
+        11
+      ],
+      "max_endpoint_relative_l2_by_field": {
+        "fluid.velocity": 9.70988676834759e-10,
+        "fluid.pressure": 4.0897041565597837e-11,
+        "fluid.fluid_algorithmic_acceleration": 1.5867557155585064e-09,
+        "fluid.mesh_displacement": 4.1125775237604275e-10,
+        "fluid.mesh_velocity": 1.1105558355319728e-09,
+        "fluid.mesh_algorithmic_acceleration": 1.2288672753432765e-09,
+        "solid.displacement": 4.4725727400939887e-10,
+        "solid.velocity": 1.0627442131953974e-09,
+        "solid.algorithmic_acceleration": 1.3624829265263394e-09
+      },
+      "matrix_free_actions": 2187,
+      "solver_options": [
+        "-pc_recipe",
+        "physics",
+        "-pc_plan_schur_approx",
+        "nodal",
+        "-ksp_type",
+        "fgmres",
+        "-ksp_pc_side",
+        "right",
+        "-ksp_norm_type",
+        "unpreconditioned",
+        "-ksp_rtol",
+        "1e-8",
+        "-ksp_atol",
+        "1e-12",
+        "-ksp_max_it",
+        "100",
+        "-fsi_matrix_free",
+        "-fsi_reduced_pc",
+        "-fsi_partial_assembly",
+        "-fsi_matrix_free_simd",
+        "-fsi_matrix_free_overlap",
+        "-nonlinear_true_residual"
+      ]
+    }
+  }
+}

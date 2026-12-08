@@ -22,7 +22,7 @@ SOLVER_TIMES = ("solve_seconds", "assembly_seconds", "ghost_seconds", "setup_sec
                 "schur_setup_seconds", "linear_seconds", "linear_diagnostic_seconds", "finalize_seconds")
 PHASES = ("before_attempt_seconds", "prepare_seconds", "nonlinear_seconds", "observe_commit_seconds",
           "checkpoint_seconds", "output_report_seconds")
-EVENTS = {"PCSetUp", "PCApply", "MatMult", "VecMDot", "VecDot", "VecNorm", "EonOuterOrthog",
+EVENTS = {"summary", "PCSetUp", "PCApply", "MatMult", "VecMDot", "VecDot", "VecNorm", "EonOuterOrthog",
           "FSIFluidAleJac", "FSISolidJac", "FSIInsert"}
 
 
@@ -64,6 +64,12 @@ def archived(directory):
     for step, item in enumerate(index["steps"], 1):
         require(item["step"] == step and item["state"] == "verified", f"Unverified step {step}")
         log = directory / "steps" / f"step-{step:03}-job-{item['job']}" / "solver.stdout"
+        receipt = item["evidence"]["step-evidence.sha256"]
+        manifest = directory / receipt["member"]
+        require(digest(manifest) == receipt["sha256"], f"Archived manifest mismatch at step {step}")
+        stdout_sum, = (line.split()[0] for line in manifest.read_text().splitlines()
+                       if line.split()[1] == "./solver.stdout")
+        require(digest(log) == stdout_sum, f"Archived stdout mismatch at step {step}")
         text = log.read_text()
         report, = trajectory.records(text, "solver_report ")
         accepted, = trajectory.records(text, "fsi_step=")
@@ -77,17 +83,30 @@ def archived(directory):
             "archive_index_sha256": digest(directory / "index.json"), **summarize(rows, 32)}
 
 
-def petsc_events(path):
-    events = {}
+def petsc_events(path, ranks):
+    measurements = {}
     with path.open() as stream:
         for row in csv.DictReader(stream):
-            if row["Stage Name"] != "Main Stage" or row["Event Name"] not in EVENTS:
+            event = row["Event Name"]
+            if row["Stage Name"] != "Main Stage" or event not in EVENTS:
                 continue
-            item = events.setdefault(row["Event Name"], {"max_rank_time_seconds": 0., "max_rank_calls": 0})
-            item["max_rank_time_seconds"] = max(item["max_rank_time_seconds"], nonnegative(row, "Time"))
-            item["max_rank_calls"] = max(item["max_rank_calls"], int(row["Count"]))
-    require("MatMult" in events and "PCSetUp" in events, "Incomplete PETSc event log")
-    return events
+            rank = int(row["Rank"])
+            group = measurements.setdefault(event, {})
+            require(0 <= rank < ranks and rank not in group, f"Duplicate or invalid rank for {event}")
+            group[rank] = row
+    require({"summary", "MatMult", "PCSetUp"} <= measurements.keys(), "Incomplete PETSc event log")
+    result = {}
+    for event, rows in measurements.items():
+        require(len(rows) == ranks, f"Missing rank data for {event}")
+        times = [nonnegative(row, "Time") for row in rows.values()]
+        mean_time = math.fsum(times)/ranks
+        item = {"max_rank_time_seconds": max(times), "mean_rank_time_seconds": mean_time,
+                "max_over_mean_time": max(times)/mean_time if mean_time else None}
+        for label, column in (("calls", "Count"), ("messages", "Num Messages"),
+                              ("message_bytes", "Message Length"), ("reductions", "Num Reductions")):
+            item["max_rank_" + label] = int(max(nonnegative(row, column) for row in rows.values()))
+        result[event] = item
+    return result
 
 
 def profile(args):
@@ -121,7 +140,7 @@ def profile(args):
                 require(math.isclose(sum(nonnegative(row, key) for key in PHASES), nonnegative(row, "step_seconds"),
                                      abs_tol=1e-10, rel_tol=1e-8), "Rank-zero step phases do not cover the interval")
             window["arms"][arm] = {**qualification, **summarize(trajectory.records(text, "solver_report "), ranks),
-                                   "launcher_wall_seconds": elapsed, "events": petsc_events(event_path),
+                                   "launcher_wall_seconds": elapsed, "events": petsc_events(event_path, ranks),
                                    "sum_rank0_phase_seconds": {k: sum(float(r[k]) for r in timings) for k in PHASES}}
         maxima = {}
         failed = []

@@ -66,41 +66,95 @@
           "max_step_sum_of_rank_peaks_bytes": 90509300.0,
           "launcher_wall_seconds": 0.16216393899958348,
           "events": {
+            "summary": {
+              "max_rank_time_seconds": 0.0118571,
+              "mean_rank_time_seconds": 0.011852850000000002,
+              "max_over_mean_time": 1.0003585635522259,
+              "max_rank_calls": 1,
+              "max_rank_messages": 61,
+              "max_rank_message_bytes": 31669,
+              "max_rank_reductions": 143
+            },
             "VecDot": {
               "max_rank_time_seconds": 4.177e-06,
-              "max_rank_calls": 3
+              "mean_rank_time_seconds": 3.941e-06,
+              "max_over_mean_time": 1.0598832783557472,
+              "max_rank_calls": 3,
+              "max_rank_messages": 0,
+              "max_rank_message_bytes": 0,
+              "max_rank_reductions": 3
             },
             "VecMDot": {
               "max_rank_time_seconds": 0.0,
-              "max_rank_calls": 0
+              "mean_rank_time_seconds": 0.0,
+              "max_over_mean_time": null,
+              "max_rank_calls": 0,
+              "max_rank_messages": 0,
+              "max_rank_message_bytes": 0,
+              "max_rank_reductions": 0
             },
             "VecNorm": {
               "max_rank_time_seconds": 1.6745e-05,
-              "max_rank_calls": 11
+              "mean_rank_time_seconds": 1.609e-05,
+              "max_over_mean_time": 1.040708514605345,
+              "max_rank_calls": 11,
+              "max_rank_messages": 0,
+              "max_rank_message_bytes": 0,
+              "max_rank_reductions": 11
             },
             "MatMult": {
               "max_rank_time_seconds": 0.000138518,
-              "max_rank_calls": 6
+              "mean_rank_time_seconds": 9.45675e-05,
+              "max_over_mean_time": 1.4647526898776007,
+              "max_rank_calls": 6,
+              "max_rank_messages": 12,
+              "max_rank_message_bytes": 1392,
+              "max_rank_reductions": 0
             },
             "FSIFluidAleJac": {
               "max_rank_time_seconds": 0.000923819,
-              "max_rank_calls": 144
+              "mean_rank_time_seconds": 0.0004619095,
+              "max_over_mean_time": 2.0,
+              "max_rank_calls": 144,
+              "max_rank_messages": 0,
+              "max_rank_message_bytes": 0,
+              "max_rank_reductions": 0
             },
             "FSISolidJac": {
               "max_rank_time_seconds": 0.000136159,
-              "max_rank_calls": 147
+              "mean_rank_time_seconds": 7.2626e-05,
+              "max_over_mean_time": 1.8747969046897806,
+              "max_rank_calls": 147,
+              "max_rank_messages": 0,
+              "max_rank_message_bytes": 0,
+              "max_rank_reductions": 0
             },
             "FSIInsert": {
               "max_rank_time_seconds": 0.000546979,
-              "max_rank_calls": 400
+              "mean_rank_time_seconds": 0.0003335915,
+              "max_over_mean_time": 1.6396670778482063,
+              "max_rank_calls": 400,
+              "max_rank_messages": 0,
+              "max_rank_message_bytes": 0,
+              "max_rank_reductions": 0
             },
             "PCSetUp": {
               "max_rank_time_seconds": 0.00265238,
-              "max_rank_calls": 3
+              "mean_rank_time_seconds": 0.002631495,
+              "max_over_mean_time": 1.0079365531760462,
+              "max_rank_calls": 3,
+              "max_rank_messages": 0,
+              "max_rank_message_bytes": 0,
+              "max_rank_reductions": 2
             },
             "PCApply": {
               "max_rank_time_seconds": 0.000142615,
-              "max_rank_calls": 3
+              "mean_rank_time_seconds": 0.000121829,
+              "max_over_mean_time": 1.1706161915471684,
+              "max_rank_calls": 3,
+              "max_rank_messages": 0,
+              "max_rank_message_bytes": 0,
+              "max_rank_reductions": 0
             }
           },
           "sum_rank0_phase_seconds": {
@@ -139,41 +193,95 @@
           "max_step_sum_of_rank_peaks_bytes": 92426200.0,
           "launcher_wall_seconds": 0.1656624989991542,
           "events": {
+            "summary": {
+              "max_rank_time_seconds": 0.0210181,
+              "mean_rank_time_seconds": 0.021014650000000003,
+              "max_over_mean_time": 1.0001641711853397,
+              "max_rank_calls": 1,
+              "max_rank_messages": 755,
+              "max_rank_message_bytes": 113997,
+              "max_rank_reductions": 2071
+            },
             "VecDot": {
               "max_rank_time_seconds": 2.022e-06,
-              "max_rank_calls": 3
+              "mean_rank_time_seconds": 1.943e-06,
+              "max_over_mean_time": 1.0406587750900669,
+              "max_rank_calls": 3,
+              "max_rank_messages": 0,
+              "max_rank_message_bytes": 0,
+              "max_rank_reductions": 3
             },
             "VecMDot": {
               "max_rank_time_seconds": 0.000334779,
-              "max_rank_calls": 417
+              "mean_rank_time_seconds": 0.000297872,
+              "max_over_mean_time": 1.1239022130311005,
+              "max_rank_calls": 417,
+              "max_rank_messages": 0,
+              "max_rank_message_bytes": 0,
+              "max_rank_reductions": 417
             },
             "VecNorm": {
               "max_rank_time_seconds": 0.000485048,
-              "max_rank_calls": 578
+              "mean_rank_time_seconds": 0.0004439485,
+              "max_over_mean_time": 1.092577179560242,
+              "max_rank_calls": 578,
+              "max_rank_messages": 0,
+              "max_rank_message_bytes": 0,
+              "max_rank_reductions": 578
             },
             "MatMult": {
               "max_rank_time_seconds": 0.00107437,
-              "max_rank_calls": 1071
+              "mean_rank_time_seconds": 0.00107211,
+              "max_over_mean_time": 1.002107992650008,
+              "max_rank_calls": 1071,
+              "max_rank_messages": 450,
+              "max_rank_message_bytes": 52200,
+              "max_rank_reductions": 0
             },
             "FSIFluidAleJac": {
               "max_rank_time_seconds": 0.00126869,
-              "max_rank_calls": 144
+              "mean_rank_time_seconds": 0.000634345,
+              "max_over_mean_time": 2.0,
+              "max_rank_calls": 144,
+              "max_rank_messages": 0,
+              "max_rank_message_bytes": 0,
+              "max_rank_reductions": 0
             },
             "FSISolidJac": {
               "max_rank_time_seconds": 0.000158743,
-              "max_rank_calls": 147
+              "mean_rank_time_seconds": 9.30975e-05,
+              "max_over_mean_time": 1.7051263460350707,
+              "max_rank_calls": 147,
+              "max_rank_messages": 0,
+              "max_rank_message_bytes": 0,
+              "max_rank_reductions": 0
             },
             "FSIInsert": {
               "max_rank_time_seconds": 0.000652152,
-              "max_rank_calls": 350
+              "mean_rank_time_seconds": 0.000391334,
+              "max_over_mean_time": 1.666484384183332,
+              "max_rank_calls": 350,
+              "max_rank_messages": 0,
+              "max_rank_message_bytes": 0,
+              "max_rank_reductions": 0
             },
             "PCSetUp": {
               "max_rank_time_seconds": 0.000921788,
-              "max_rank_calls": 4
+              "mean_rank_time_seconds": 0.0009213575,
+              "max_over_mean_time": 1.0004672453417918,
+              "max_rank_calls": 4,
+              "max_rank_messages": 70,
+              "max_rank_message_bytes": 5448,
+              "max_rank_reductions": 151
             },
             "PCApply": {
               "max_rank_time_seconds": 0.00302227,
-              "max_rank_calls": 27
+              "mean_rank_time_seconds": 0.003020085,
+              "max_over_mean_time": 1.0007234895706578,
+              "max_rank_calls": 27,
+              "max_rank_messages": 378,
+              "max_rank_message_bytes": 38880,
+              "max_rank_reductions": 837
             }
           },
           "sum_rank0_phase_seconds": {
@@ -229,41 +337,95 @@
           "max_step_sum_of_rank_peaks_bytes": 89407488.0,
           "launcher_wall_seconds": 0.16879400300240377,
           "events": {
+            "summary": {
+              "max_rank_time_seconds": 0.0234565,
+              "mean_rank_time_seconds": 0.02345245,
+              "max_over_mean_time": 1.000172689846903,
+              "max_rank_calls": 1,
+              "max_rank_messages": 142,
+              "max_rank_message_bytes": 92620,
+              "max_rank_reductions": 281
+            },
             "VecDot": {
               "max_rank_time_seconds": 7.09e-06,
-              "max_rank_calls": 9
+              "mean_rank_time_seconds": 6.7195e-06,
+              "max_over_mean_time": 1.0551380311035048,
+              "max_rank_calls": 9,
+              "max_rank_messages": 0,
+              "max_rank_message_bytes": 0,
+              "max_rank_reductions": 9
             },
             "VecMDot": {
               "max_rank_time_seconds": 0.0,
-              "max_rank_calls": 0
+              "mean_rank_time_seconds": 0.0,
+              "max_over_mean_time": null,
+              "max_rank_calls": 0,
+              "max_rank_messages": 0,
+              "max_rank_message_bytes": 0,
+              "max_rank_reductions": 0
             },
             "VecNorm": {
               "max_rank_time_seconds": 3.6808e-05,
-              "max_rank_calls": 35
+              "mean_rank_time_seconds": 3.6487e-05,
+              "max_over_mean_time": 1.0087976539589443,
+              "max_rank_calls": 35,
+              "max_rank_messages": 0,
+              "max_rank_message_bytes": 0,
+              "max_rank_reductions": 35
             },
             "MatMult": {
               "max_rank_time_seconds": 0.000638689,
-              "max_rank_calls": 18
+              "mean_rank_time_seconds": 0.0003722995,
+              "max_over_mean_time": 1.7155247321041258,
+              "max_rank_calls": 18,
+              "max_rank_messages": 36,
+              "max_rank_message_bytes": 4176,
+              "max_rank_reductions": 0
             },
             "FSIFluidAleJac": {
               "max_rank_time_seconds": 0.00268201,
-              "max_rank_calls": 432
+              "mean_rank_time_seconds": 0.001341005,
+              "max_over_mean_time": 2.0,
+              "max_rank_calls": 432,
+              "max_rank_messages": 0,
+              "max_rank_message_bytes": 0,
+              "max_rank_reductions": 0
             },
             "FSISolidJac": {
               "max_rank_time_seconds": 0.000616003,
-              "max_rank_calls": 441
+              "mean_rank_time_seconds": 0.0003215165,
+              "max_over_mean_time": 1.9159296645739798,
+              "max_rank_calls": 441,
+              "max_rank_messages": 0,
+              "max_rank_message_bytes": 0,
+              "max_rank_reductions": 0
             },
             "FSIInsert": {
               "max_rank_time_seconds": 0.00147132,
-              "max_rank_calls": 1300
+              "mean_rank_time_seconds": 0.0009095864999999999,
+              "max_over_mean_time": 1.6175701816154924,
+              "max_rank_calls": 1300,
+              "max_rank_messages": 0,
+              "max_rank_message_bytes": 0,
+              "max_rank_reductions": 0
             },
             "PCSetUp": {
               "max_rank_time_seconds": 0.00455764,
-              "max_rank_calls": 9
+              "mean_rank_time_seconds": 0.004498415,
+              "max_over_mean_time": 1.0131657483802627,
+              "max_rank_calls": 9,
+              "max_rank_messages": 0,
+              "max_rank_message_bytes": 0,
+              "max_rank_reductions": 2
             },
             "PCApply": {
               "max_rank_time_seconds": 0.000390497,
-              "max_rank_calls": 9
+              "mean_rank_time_seconds": 0.0003310975,
+              "max_over_mean_time": 1.1794018378272262,
+              "max_rank_calls": 9,
+              "max_rank_messages": 0,
+              "max_rank_message_bytes": 0,
+              "max_rank_reductions": 0
             }
           },
           "sum_rank0_phase_seconds": {
@@ -302,41 +464,95 @@
           "max_step_sum_of_rank_peaks_bytes": 94253056.0,
           "launcher_wall_seconds": 0.1857785510001122,
           "events": {
+            "summary": {
+              "max_rank_time_seconds": 0.0387284,
+              "mean_rank_time_seconds": 0.03872445,
+              "max_over_mean_time": 1.000102002739871,
+              "max_rank_calls": 1,
+              "max_rank_messages": 1988,
+              "max_rank_message_bytes": 298068,
+              "max_rank_reductions": 5053
+            },
             "VecDot": {
               "max_rank_time_seconds": 7.272e-06,
-              "max_rank_calls": 9
+              "mean_rank_time_seconds": 7.181500000000001e-06,
+              "max_over_mean_time": 1.0126018241314487,
+              "max_rank_calls": 9,
+              "max_rank_messages": 0,
+              "max_rank_message_bytes": 0,
+              "max_rank_reductions": 9
             },
             "VecMDot": {
               "max_rank_time_seconds": 0.000948077,
-              "max_rank_calls": 1350
+              "mean_rank_time_seconds": 0.0008789105000000001,
+              "max_over_mean_time": 1.0786957261291108,
+              "max_rank_calls": 1350,
+              "max_rank_messages": 0,
+              "max_rank_message_bytes": 0,
+              "max_rank_reductions": 1350
             },
             "VecNorm": {
               "max_rank_time_seconds": 0.00137255,
-              "max_rank_calls": 1880
+              "mean_rank_time_seconds": 0.0010739105,
+              "max_over_mean_time": 1.278086022997261,
+              "max_rank_calls": 1880,
+              "max_rank_messages": 0,
+              "max_rank_message_bytes": 0,
+              "max_rank_reductions": 1880
             },
             "MatMult": {
               "max_rank_time_seconds": 0.00332425,
-              "max_rank_calls": 3528
+              "mean_rank_time_seconds": 0.00319619,
+              "max_over_mean_time": 1.0400664541219389,
+              "max_rank_calls": 3528,
+              "max_rank_messages": 1476,
+              "max_rank_message_bytes": 171216,
+              "max_rank_reductions": 0
             },
             "FSIFluidAleJac": {
               "max_rank_time_seconds": 0.00273561,
-              "max_rank_calls": 432
+              "mean_rank_time_seconds": 0.001367805,
+              "max_over_mean_time": 2.0,
+              "max_rank_calls": 432,
+              "max_rank_messages": 0,
+              "max_rank_message_bytes": 0,
+              "max_rank_reductions": 0
             },
             "FSISolidJac": {
               "max_rank_time_seconds": 0.000432725,
-              "max_rank_calls": 441
+              "mean_rank_time_seconds": 0.0002384105,
+              "max_over_mean_time": 1.815041703280686,
+              "max_rank_calls": 441,
+              "max_rank_messages": 0,
+              "max_rank_message_bytes": 0,
+              "max_rank_reductions": 0
             },
             "FSIInsert": {
               "max_rank_time_seconds": 0.00156073,
-              "max_rank_calls": 1250
+              "mean_rank_time_seconds": 0.000947907,
+              "max_over_mean_time": 1.6465011862978118,
+              "max_rank_calls": 1250,
+              "max_rank_messages": 0,
+              "max_rank_message_bytes": 0,
+              "max_rank_reductions": 0
             },
             "PCSetUp": {
               "max_rank_time_seconds": 0.00145712,
-              "max_rank_calls": 10
+              "mean_rank_time_seconds": 0.00145674,
+              "max_over_mean_time": 1.0002608564328568,
+              "max_rank_calls": 10,
+              "max_rank_messages": 70,
+              "max_rank_message_bytes": 5448,
+              "max_rank_reductions": 259
             },
             "PCApply": {
               "max_rank_time_seconds": 0.00906525,
-              "max_rank_calls": 90
+              "mean_rank_time_seconds": 0.009064985000000001,
+              "max_over_mean_time": 1.0000292333633205,
+              "max_rank_calls": 90,
+              "max_rank_messages": 1260,
+              "max_rank_message_bytes": 129600,
+              "max_rank_reductions": 2790
             }
           },
           "sum_rank0_phase_seconds": {
@@ -392,41 +608,95 @@
           "max_step_sum_of_rank_peaks_bytes": 91996160.0,
           "launcher_wall_seconds": 0.2431050570012303,
           "events": {
+            "summary": {
+              "max_rank_time_seconds": 0.0884653,
+              "mean_rank_time_seconds": 0.08845965,
+              "max_over_mean_time": 1.0000638709287228,
+              "max_rank_calls": 1,
+              "max_rank_messages": 574,
+              "max_rank_message_bytes": 417692,
+              "max_rank_reductions": 1017
+            },
             "VecDot": {
               "max_rank_time_seconds": 8.8733e-05,
-              "max_rank_calls": 41
+              "mean_rank_time_seconds": 7.6624e-05,
+              "max_over_mean_time": 1.1580314261850073,
+              "max_rank_calls": 41,
+              "max_rank_messages": 0,
+              "max_rank_message_bytes": 0,
+              "max_rank_reductions": 41
             },
             "VecMDot": {
               "max_rank_time_seconds": 0.0,
-              "max_rank_calls": 0
+              "mean_rank_time_seconds": 0.0,
+              "max_over_mean_time": null,
+              "max_rank_calls": 0,
+              "max_rank_messages": 0,
+              "max_rank_message_bytes": 0,
+              "max_rank_reductions": 0
             },
             "VecNorm": {
               "max_rank_time_seconds": 0.000233813,
-              "max_rank_calls": 163
+              "mean_rank_time_seconds": 0.000207824,
+              "max_over_mean_time": 1.1250529294018015,
+              "max_rank_calls": 163,
+              "max_rank_messages": 0,
+              "max_rank_message_bytes": 0,
+              "max_rank_reductions": 163
             },
             "MatMult": {
               "max_rank_time_seconds": 0.00294223,
-              "max_rank_calls": 82
+              "mean_rank_time_seconds": 0.0017857365000000002,
+              "max_over_mean_time": 1.6476283035039043,
+              "max_rank_calls": 82,
+              "max_rank_messages": 164,
+              "max_rank_message_bytes": 19024,
+              "max_rank_reductions": 0
             },
             "FSIFluidAleJac": {
               "max_rank_time_seconds": 0.0126523,
-              "max_rank_calls": 1968
+              "mean_rank_time_seconds": 0.00632615,
+              "max_over_mean_time": 2.0,
+              "max_rank_calls": 1968,
+              "max_rank_messages": 0,
+              "max_rank_message_bytes": 0,
+              "max_rank_reductions": 0
             },
             "FSISolidJac": {
               "max_rank_time_seconds": 0.00204043,
-              "max_rank_calls": 2009
+              "mean_rank_time_seconds": 0.0011053735000000002,
+              "max_over_mean_time": 1.8459190490816,
+              "max_rank_calls": 2009,
+              "max_rank_messages": 0,
+              "max_rank_message_bytes": 0,
+              "max_rank_reductions": 0
             },
             "FSIInsert": {
               "max_rank_time_seconds": 0.00695774,
-              "max_rank_calls": 6100
+              "mean_rank_time_seconds": 0.004280715,
+              "max_over_mean_time": 1.6253686592076322,
+              "max_rank_calls": 6100,
+              "max_rank_messages": 0,
+              "max_rank_message_bytes": 0,
+              "max_rank_reductions": 0
             },
             "PCSetUp": {
               "max_rank_time_seconds": 0.0184575,
-              "max_rank_calls": 41
+              "mean_rank_time_seconds": 0.018200800000000003,
+              "max_over_mean_time": 1.0141037756582127,
+              "max_rank_calls": 41,
+              "max_rank_messages": 0,
+              "max_rank_message_bytes": 0,
+              "max_rank_reductions": 2
             },
             "PCApply": {
               "max_rank_time_seconds": 0.00205235,
-              "max_rank_calls": 41
+              "mean_rank_time_seconds": 0.00178291,
+              "max_over_mean_time": 1.1511237246972648,
+              "max_rank_calls": 41,
+              "max_rank_messages": 0,
+              "max_rank_message_bytes": 0,
+              "max_rank_reductions": 0
             }
           },
           "sum_rank0_phase_seconds": {
@@ -465,41 +735,95 @@
           "max_step_sum_of_rank_peaks_bytes": 95592448.0,
           "launcher_wall_seconds": 0.3176265770016471,
           "events": {
+            "summary": {
+              "max_rank_time_seconds": 0.166967,
+              "mean_rank_time_seconds": 0.1669635,
+              "max_over_mean_time": 1.0000209626654928,
+              "max_rank_calls": 1,
+              "max_rank_messages": 8644,
+              "max_rank_message_bytes": 1288140,
+              "max_rank_reductions": 21122
+            },
             "VecDot": {
               "max_rank_time_seconds": 3.6746e-05,
-              "max_rank_calls": 41
+              "mean_rank_time_seconds": 3.6522e-05,
+              "max_over_mean_time": 1.0061332895241224,
+              "max_rank_calls": 41,
+              "max_rank_messages": 0,
+              "max_rank_message_bytes": 0,
+              "max_rank_reductions": 41
             },
             "VecMDot": {
               "max_rank_time_seconds": 0.00648448,
-              "max_rank_calls": 6381
+              "mean_rank_time_seconds": 0.00592998,
+              "max_over_mean_time": 1.0935079039052409,
+              "max_rank_calls": 6381,
+              "max_rank_messages": 0,
+              "max_rank_message_bytes": 0,
+              "max_rank_reductions": 6381
             },
             "VecNorm": {
               "max_rank_time_seconds": 0.00858104,
-              "max_rank_calls": 8904
+              "mean_rank_time_seconds": 0.008503525,
+              "max_over_mean_time": 1.0091156314587186,
+              "max_rank_calls": 8904,
+              "max_rank_messages": 0,
+              "max_rank_message_bytes": 0,
+              "max_rank_reductions": 8904
             },
             "MatMult": {
               "max_rank_time_seconds": 0.0202355,
-              "max_rank_calls": 16807
+              "mean_rank_time_seconds": 0.0192414,
+              "max_over_mean_time": 1.0516646397871257,
+              "max_rank_calls": 16807,
+              "max_rank_messages": 7018,
+              "max_rank_message_bytes": 814088,
+              "max_rank_reductions": 0
             },
             "FSIFluidAleJac": {
               "max_rank_time_seconds": 0.0121899,
-              "max_rank_calls": 1968
+              "mean_rank_time_seconds": 0.00609495,
+              "max_over_mean_time": 2.0,
+              "max_rank_calls": 1968,
+              "max_rank_messages": 0,
+              "max_rank_message_bytes": 0,
+              "max_rank_reductions": 0
             },
             "FSISolidJac": {
               "max_rank_time_seconds": 0.00197297,
-              "max_rank_calls": 2009
+              "mean_rank_time_seconds": 0.0010623695,
+              "max_over_mean_time": 1.8571410417938392,
+              "max_rank_calls": 2009,
+              "max_rank_messages": 0,
+              "max_rank_message_bytes": 0,
+              "max_rank_reductions": 0
             },
             "FSIInsert": {
               "max_rank_time_seconds": 0.00688769,
-              "max_rank_calls": 6050
+              "mean_rank_time_seconds": 0.00420247,
+              "max_over_mean_time": 1.6389623245377125,
+              "max_rank_calls": 6050,
+              "max_rank_messages": 0,
+              "max_rank_message_bytes": 0,
+              "max_rank_reductions": 0
             },
             "PCSetUp": {
               "max_rank_time_seconds": 0.00379507,
-              "max_rank_calls": 42
+              "mean_rank_time_seconds": 0.0037896550000000003,
+              "max_over_mean_time": 1.0014288899649175,
+              "max_rank_calls": 42,
+              "max_rank_messages": 70,
+              "max_rank_message_bytes": 5448,
+              "max_rank_reductions": 835
             },
             "PCApply": {
               "max_rank_time_seconds": 0.0505354,
-              "max_rank_calls": 431
+              "mean_rank_time_seconds": 0.05048465,
+              "max_over_mean_time": 1.0010052560530776,
+              "max_rank_calls": 431,
+              "max_rank_messages": 6034,
+              "max_rank_message_bytes": 620640,
+              "max_rank_reductions": 13361
             }
           },
           "sum_rank0_phase_seconds": {
@@ -555,41 +879,95 @@
           "max_step_sum_of_rank_peaks_bytes": 90804224.0,
           "launcher_wall_seconds": 0.49661679299970274,
           "events": {
+            "summary": {
+              "max_rank_time_seconds": 0.351074,
+              "mean_rank_time_seconds": 0.351068,
+              "max_over_mean_time": 1.0000170907060741,
+              "max_rank_calls": 1,
+              "max_rank_messages": 2194,
+              "max_rank_message_bytes": 1636710,
+              "max_rank_reductions": 3777
+            },
             "VecDot": {
               "max_rank_time_seconds": 0.000237458,
-              "max_rank_calls": 161
+              "mean_rank_time_seconds": 0.0002000675,
+              "max_over_mean_time": 1.1868894248191235,
+              "max_rank_calls": 161,
+              "max_rank_messages": 0,
+              "max_rank_message_bytes": 0,
+              "max_rank_reductions": 161
             },
             "VecMDot": {
               "max_rank_time_seconds": 0.0,
-              "max_rank_calls": 0
+              "mean_rank_time_seconds": 0.0,
+              "max_over_mean_time": null,
+              "max_rank_calls": 0,
+              "max_rank_messages": 0,
+              "max_rank_message_bytes": 0,
+              "max_rank_reductions": 0
             },
             "VecNorm": {
               "max_rank_time_seconds": 0.00254259,
-              "max_rank_calls": 643
+              "mean_rank_time_seconds": 0.0016218195,
+              "max_over_mean_time": 1.5677391966245318,
+              "max_rank_calls": 643,
+              "max_rank_messages": 0,
+              "max_rank_message_bytes": 0,
+              "max_rank_reductions": 643
             },
             "MatMult": {
               "max_rank_time_seconds": 0.00999266,
-              "max_rank_calls": 322
+              "mean_rank_time_seconds": 0.009587825000000001,
+              "max_over_mean_time": 1.04222386203336,
+              "max_rank_calls": 322,
+              "max_rank_messages": 644,
+              "max_rank_message_bytes": 74704,
+              "max_rank_reductions": 0
             },
             "FSIFluidAleJac": {
               "max_rank_time_seconds": 0.0474986,
-              "max_rank_calls": 7728
+              "mean_rank_time_seconds": 0.0237493,
+              "max_over_mean_time": 2.0,
+              "max_rank_calls": 7728,
+              "max_rank_messages": 0,
+              "max_rank_message_bytes": 0,
+              "max_rank_reductions": 0
             },
             "FSISolidJac": {
               "max_rank_time_seconds": 0.0074438,
-              "max_rank_calls": 7889
+              "mean_rank_time_seconds": 0.0039596515,
+              "max_over_mean_time": 1.8799129165786432,
+              "max_rank_calls": 7889,
+              "max_rank_messages": 0,
+              "max_rank_message_bytes": 0,
+              "max_rank_reductions": 0
             },
             "FSIInsert": {
               "max_rank_time_seconds": 0.027208,
-              "max_rank_calls": 24100
+              "mean_rank_time_seconds": 0.01658009,
+              "max_over_mean_time": 1.6410043612549752,
+              "max_rank_calls": 24100,
+              "max_rank_messages": 0,
+              "max_rank_message_bytes": 0,
+              "max_rank_reductions": 0
             },
             "PCSetUp": {
               "max_rank_time_seconds": 0.0663325,
-              "max_rank_calls": 161
+              "mean_rank_time_seconds": 0.06531615,
+              "max_over_mean_time": 1.0155604701134406,
+              "max_rank_calls": 161,
+              "max_rank_messages": 0,
+              "max_rank_message_bytes": 0,
+              "max_rank_reductions": 2
             },
             "PCApply": {
               "max_rank_time_seconds": 0.00712663,
-              "max_rank_calls": 161
+              "mean_rank_time_seconds": 0.00604969,
+              "max_over_mean_time": 1.1780157330375607,
+              "max_rank_calls": 161,
+              "max_rank_messages": 0,
+              "max_rank_message_bytes": 0,
+              "max_rank_reductions": 0
             }
           },
           "sum_rank0_phase_seconds": {
@@ -628,41 +1006,95 @@
           "max_step_sum_of_rank_peaks_bytes": 96526336.0,
           "launcher_wall_seconds": 0.8241789400017296,
           "events": {
+            "summary": {
+              "max_rank_time_seconds": 0.604876,
+              "mean_rank_time_seconds": 0.6048564999999999,
+              "max_over_mean_time": 1.0000322390517422,
+              "max_rank_calls": 1,
+              "max_rank_messages": 33512,
+              "max_rank_message_bytes": 4991300,
+              "max_rank_reductions": 81191
+            },
             "VecDot": {
               "max_rank_time_seconds": 0.000200604,
-              "max_rank_calls": 161
+              "mean_rank_time_seconds": 0.000198899,
+              "max_over_mean_time": 1.0085721899054294,
+              "max_rank_calls": 161,
+              "max_rank_messages": 0,
+              "max_rank_message_bytes": 0,
+              "max_rank_reductions": 161
             },
             "VecMDot": {
               "max_rank_time_seconds": 0.0281855,
-              "max_rank_calls": 25184
+              "mean_rank_time_seconds": 0.0269662,
+              "max_over_mean_time": 1.0452158628208645,
+              "max_rank_calls": 25184,
+              "max_rank_messages": 0,
+              "max_rank_message_bytes": 0,
+              "max_rank_reductions": 25184
             },
             "VecNorm": {
               "max_rank_time_seconds": 0.0345347,
-              "max_rank_calls": 35152
+              "mean_rank_time_seconds": 0.0313869,
+              "max_over_mean_time": 1.1002902484794612,
+              "max_rank_calls": 35152,
+              "max_rank_messages": 0,
+              "max_rank_message_bytes": 0,
+              "max_rank_reductions": 35152
             },
             "MatMult": {
               "max_rank_time_seconds": 0.0748342,
-              "max_rank_calls": 66402
+              "mean_rank_time_seconds": 0.07342314999999999,
+              "max_over_mean_time": 1.0192180531617072,
+              "max_rank_calls": 66402,
+              "max_rank_messages": 27720,
+              "max_rank_message_bytes": 3215520,
+              "max_rank_reductions": 0
             },
             "FSIFluidAleJac": {
               "max_rank_time_seconds": 0.0482439,
-              "max_rank_calls": 7728
+              "mean_rank_time_seconds": 0.02412195,
+              "max_over_mean_time": 2.0,
+              "max_rank_calls": 7728,
+              "max_rank_messages": 0,
+              "max_rank_message_bytes": 0,
+              "max_rank_reductions": 0
             },
             "FSISolidJac": {
               "max_rank_time_seconds": 0.00812353,
-              "max_rank_calls": 7889
+              "mean_rank_time_seconds": 0.0043277115,
+              "max_over_mean_time": 1.8770960125230158,
+              "max_rank_calls": 7889,
+              "max_rank_messages": 0,
+              "max_rank_message_bytes": 0,
+              "max_rank_reductions": 0
             },
             "FSIInsert": {
               "max_rank_time_seconds": 0.0290027,
-              "max_rank_calls": 24050
+              "mean_rank_time_seconds": 0.017743494999999998,
+              "max_over_mean_time": 1.6345539590706342,
+              "max_rank_calls": 24050,
+              "max_rank_messages": 0,
+              "max_rank_message_bytes": 0,
+              "max_rank_reductions": 0
             },
             "PCSetUp": {
               "max_rank_time_seconds": 0.0133122,
-              "max_rank_calls": 162
+              "mean_rank_time_seconds": 0.0133022,
+              "max_over_mean_time": 1.0007517553487393,
+              "max_rank_calls": 162,
+              "max_rank_messages": 70,
+              "max_rank_message_bytes": 5448,
+              "max_rank_reductions": 2995
             },
             "PCApply": {
               "max_rank_time_seconds": 0.208979,
-              "max_rank_calls": 1704
+              "mean_rank_time_seconds": 0.20893499999999998,
+              "max_over_mean_time": 1.0002105918108504,
+              "max_rank_calls": 1704,
+              "max_rank_messages": 23856,
+              "max_rank_message_bytes": 2453760,
+              "max_rank_reductions": 52824
             }
           },
           "sum_rank0_phase_seconds": {
