@@ -2,9 +2,9 @@
   "scope": "Tet4 ALE exact action preparation and finite moving-plane RCR actions. Timings are for local cache setup only. The official nHK/M94 pipe uses assembled operators.",
   "source": {
     "baseline": "0a8adf1708a11451c4d78ae5daf58d4119f123be",
-    "candidate_kernel": "6531d1c7d440d29d31bb82c18bd02e02d315f75a",
-    "candidate_port": "976e68220739b9676fd08cb125034140eb850d7c",
-    "harness": "7b4506d064e0bd205d58bd747c4024f68be47b24"
+    "candidate_kernel": "b8d729bfa541f02cd790dbe4b49ebde2e99c3bee",
+    "candidate_port": "309f7a114b40373afe32d205fcbd746a430bffba",
+    "harness": "a2b97723baaa2cd84f2d1c694fa699eca0811473"
   },
   "environment": {
     "cpu": "AMD EPYC 9V74 80-Core Processor",
