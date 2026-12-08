@@ -124,12 +124,19 @@ def profile(args):
                                    "launcher_wall_seconds": elapsed, "events": petsc_events(event_path),
                                    "sum_rank0_phase_seconds": {k: sum(float(r[k]) for r in timings) for k in PHASES}}
         maxima = {}
+        failed = []
         for step in range(1, count+1):
-            for field, error in trajectory.compare(work, count, step, ranks).items():
-                maxima[field] = max(maxima.get(field, 0), error)
+            metrics = trajectory.endpoint_metrics((work, f"direct{count}"), (work, f"iterative{count}"), step, ranks)
+            for field, values in metrics.items():
+                if not values["passed"]:
+                    failed.append({"step": step, "field": field, **values})
+                if values["relative_l2"] is not None:
+                    maxima[field] = max(maxima.get(field, 0), values["relative_l2"])
         window["max_endpoint_relative_l2_by_field"] = maxima
+        window["failed_endpoint_field_checks"] = failed
         result["windows"].append(window)
         (work / "results.json").write_text(json.dumps(result, indent=2) + "\n")
+        require(not failed, f"{len(failed)} endpoint field checks failed; see {work / 'results.json'}")
 
 
 def main():

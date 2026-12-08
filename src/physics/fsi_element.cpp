@@ -613,6 +613,13 @@ FsiElementLinearization fsi_prepare_action(const FsiElementData& data,const Tet4
         face.factor=data.inlet_pressure*sign/6.;
         if(data.backflow_stabilization>0) {
             face.backflow_factor=-.5*p.density*data.backflow_stabilization*sign;
+            // Use the same raw-edge normalization as add_pressure_face_backflow
+            // so that both paths select the same branch at tangential flow.
+            double norm2=0;
+            for(double component:face.area_vector) norm2+=component*component;
+            const double norm=std::sqrt(norm2);
+            Point backflow_normal{};
+            for(int j=0;j<3;++j) backflow_normal[j]=sign*face.area_vector[j]/norm;
             for(int q=0;q<BoundaryQuadrature::size;++q) {
                 FsiElementLinearization::BackflowPoint sample{q,{},0.};
                 for(int a=0;a<3;++a) for(int j=0;j<3;++j) {
@@ -622,7 +629,7 @@ FsiElementLinearization fsi_prepare_action(const FsiElementData& data,const Tet4
                 }
                 double normal_speed=0;
                 for(int j=0;j<3;++j) {
-                    normal_speed+=sample.relative[j]*surface.normal[j];
+                    normal_speed+=sample.relative[j]*backflow_normal[j];
                     sample.flux+=sample.relative[j]*face.area_vector[j];
                 }
                 if(normal_speed<0) face.backflow.push_back(sample);

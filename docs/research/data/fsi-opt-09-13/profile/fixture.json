@@ -196,7 +196,8 @@
         "solid.displacement": 8.509357482572977e-16,
         "solid.velocity": 8.4417856569468e-16,
         "solid.algorithmic_acceleration": 8.312355095680947e-16
-      }
+      },
+      "failed_endpoint_field_checks": []
     },
     {
       "steps": 4,
@@ -358,7 +359,8 @@
         "solid.displacement": 6.433131714682078e-12,
         "solid.velocity": 1.904628720734831e-11,
         "solid.algorithmic_acceleration": 1.5204000652074074e-10
-      }
+      },
+      "failed_endpoint_field_checks": []
     },
     {
       "steps": 20,
@@ -520,7 +522,8 @@
         "solid.displacement": 4.3709286087187924e-10,
         "solid.velocity": 1.4800882098789313e-10,
         "solid.algorithmic_acceleration": 6.182020219787701e-10
-      }
+      },
+      "failed_endpoint_field_checks": []
     },
     {
       "steps": 80,
@@ -682,7 +685,8 @@
         "solid.displacement": 4.38635948997231e-10,
         "solid.velocity": 1.0521127825336552e-09,
         "solid.algorithmic_acceleration": 1.3501627800934007e-09
-      }
+      },
+      "failed_endpoint_field_checks": []
     }
   ]
 }

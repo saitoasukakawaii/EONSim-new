@@ -646,8 +646,12 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
             }
         }
         if(matrix_free&&assembly_report) {
-            unsigned long long cache_bytes=workspace.fluid_action_cache.size()*sizeof(FsiElementLinearization)+workspace.solid_action_cache.size()*sizeof(SolidElementLinearization);
-            for(const auto& cache:workspace.fluid_action_cache) cache_bytes+=cache.faces.capacity()*sizeof(FsiElementLinearization::Face);
+            unsigned long long cache_bytes=workspace.fluid_action_cache.capacity()*sizeof(FsiElementLinearization)+workspace.solid_action_cache.capacity()*sizeof(SolidElementLinearization);
+            for(const auto& cache:workspace.fluid_action_cache) {
+                cache_bytes+=cache.faces.capacity()*sizeof(FsiElementLinearization::Face);
+                for(const auto& face:cache.faces)
+                    cache_bytes+=face.backflow.capacity()*sizeof(FsiElementLinearization::BackflowPoint);
+            }
             const unsigned long long local_counts[]{workspace.prepared_action_cells,workspace.cached_action_cells,workspace.simd_action_batches,
                 static_cast<unsigned long long>(owned_cells.size()),static_cast<unsigned long long>(halo_cells.size()),cache_bytes};
             unsigned long long global_counts[6]{};
