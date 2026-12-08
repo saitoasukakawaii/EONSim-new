@@ -2,6 +2,7 @@
 #include "coarse_space.hpp"
 #include "eonsim/distributed_mg_layout.hpp"
 #include <petscblaslapack.h>
+#include <petscsf.h>
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -282,35 +283,29 @@ Transfer local_tentative_transfer(MPI_Comm comm,Mat matrix,const LevelData& fine
 std::vector<Candidate> gather_candidates(Mat transfer,const LevelData& coarse,
     const std::vector<PetscInt>& columns,const std::vector<unsigned char>& fixed_columns,
     std::vector<unsigned char>* fixed_halo) {
-    PetscOwner<Vec,VecDestroy> global,local;
-    EONSIM_PETSC(MatCreateVecs(transfer,global.put(),nullptr));
-    EONSIM_PETSC(VecCreateSeq(PETSC_COMM_SELF,static_cast<PetscInt>(columns.size()),local.put()));
-    PetscOwner<IS,ISDestroy> source;
-    EONSIM_PETSC(ISCreateGeneral(PETSC_COMM_SELF,static_cast<PetscInt>(columns.size()),columns.data(),PETSC_COPY_VALUES,source.put()));
-    PetscOwner<VecScatter,VecScatterDestroy> scatter;
-    EONSIM_PETSC(VecScatterCreate(global.get(),source.get(),local.get(),nullptr,scatter.put()));
+    PetscLayout column_layout=nullptr;
+    EONSIM_PETSC(MatGetLayouts(transfer,nullptr,&column_layout));
+    PetscOwner<PetscSF,PetscSFDestroy> halo;
+    EONSIM_PETSC(PetscSFCreate(PetscObjectComm(reinterpret_cast<PetscObject>(transfer)),halo.put()));
+    EONSIM_PETSC(PetscSFSetGraphLayout(halo.get(),column_layout,static_cast<PetscInt>(columns.size()),
+                                      nullptr,PETSC_COPY_VALUES,columns.data()));
+
+    // Each leaf requests a complete coarse column. Keep PETSc indices in
+    // column units and send the contiguous modes directly in their owned order.
+    static_assert(sizeof(Candidate)==candidate_count*sizeof(double),"Unexpected candidate row padding");
+    struct RowType {
+        MPI_Datatype type=MPI_DATATYPE_NULL;
+        ~RowType() { if(type!=MPI_DATATYPE_NULL) MPI_Type_free(&type); }
+    } row;
+    EONSIM_PETSC(MPI_Type_contiguous(static_cast<int>(candidate_count),MPI_DOUBLE,&row.type));
+    EONSIM_PETSC(MPI_Type_commit(&row.type));
     std::vector<Candidate> values(columns.size());
-    for(std::size_t component=0;component<candidate_count;++component) {
-        PetscScalar* owned=nullptr;
-        EONSIM_PETSC(VecGetArray(global.get(),&owned));
-        for(std::size_t i=0;i<coarse.candidates.size();++i) owned[i]=coarse.candidates[i][component];
-        EONSIM_PETSC(VecRestoreArray(global.get(),&owned));
-        EONSIM_PETSC(VecScatterBegin(scatter.get(),global.get(),local.get(),INSERT_VALUES,SCATTER_FORWARD));
-        EONSIM_PETSC(VecScatterEnd(scatter.get(),global.get(),local.get(),INSERT_VALUES,SCATTER_FORWARD));
-        const PetscScalar* gathered=nullptr; EONSIM_PETSC(VecGetArrayRead(local.get(),&gathered));
-        for(std::size_t i=0;i<columns.size();++i) values[i][component]=gathered[i];
-        EONSIM_PETSC(VecRestoreArrayRead(local.get(),&gathered));
-    }
+    EONSIM_PETSC(PetscSFBcastBegin(halo.get(),row.type,coarse.candidates.data(),values.data(),MPI_REPLACE));
+    EONSIM_PETSC(PetscSFBcastEnd(halo.get(),row.type,coarse.candidates.data(),values.data(),MPI_REPLACE));
     if(fixed_halo) {
-        PetscScalar* owned=nullptr;EONSIM_PETSC(VecGetArray(global.get(),&owned));
-        for(std::size_t i=0;i<fixed_columns.size();++i) owned[i]=fixed_columns[i];
-        EONSIM_PETSC(VecRestoreArray(global.get(),&owned));
-        EONSIM_PETSC(VecScatterBegin(scatter.get(),global.get(),local.get(),INSERT_VALUES,SCATTER_FORWARD));
-        EONSIM_PETSC(VecScatterEnd(scatter.get(),global.get(),local.get(),INSERT_VALUES,SCATTER_FORWARD));
-        const PetscScalar* gathered=nullptr;EONSIM_PETSC(VecGetArrayRead(local.get(),&gathered));
         fixed_halo->resize(columns.size());
-        for(std::size_t i=0;i<columns.size();++i) (*fixed_halo)[i]=static_cast<unsigned char>(gathered[i]);
-        EONSIM_PETSC(VecRestoreArrayRead(local.get(),&gathered));
+        EONSIM_PETSC(PetscSFBcastBegin(halo.get(),MPI_UNSIGNED_CHAR,fixed_columns.data(),fixed_halo->data(),MPI_REPLACE));
+        EONSIM_PETSC(PetscSFBcastEnd(halo.get(),MPI_UNSIGNED_CHAR,fixed_columns.data(),fixed_halo->data(),MPI_REPLACE));
     }
     return values;
 }
