@@ -329,7 +329,7 @@ void NonlinearSystem::Workspace::initialize(MPI_Comm comm,const AlgebraLayout& l
         options.text.find("_reuse_preconditioner")==std::string::npos;
     adaptive_pc.initialize(comm,j,reusable&&!matrix_free,ksp);
     diagnostics.adaptive_pc=&adaptive_pc;
-    linear_policy.initialize(comm,ksp,r,reusable);
+    linear_policy.initialize(comm,ksp,r,reusable,verify_true_residual&&!matrix_free);
     diagnostics.policy=&linear_policy;
     if(linear_policy.active()) EONSIM_PETSC(KSPSetPreSolve(ksp,linear_begin,&diagnostics));
     if(reusable) {

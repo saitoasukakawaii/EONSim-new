@@ -25,6 +25,22 @@ using namespace nonlinear_detail;
 using solver_diagnostics::verify_operator_permutation;
 using solver_diagnostics::local_solver_report;
 
+namespace {
+void require_prediction_jacobian(MPI_Comm comm,SNES snes,Mat assembled,const ActiveContext& callbacks) {
+    Mat a=nullptr,p=nullptr;
+    decltype(&jacobian) effective=nullptr;
+    void* context=nullptr;
+    PetscBool mf_operator=PETSC_FALSE,mf=PETSC_FALSE;
+    EONSIM_PETSC(SNESGetJacobian(snes,&a,&p,&effective,&context));
+    EONSIM_PETSC(SNESGetUseMatrixFree(snes,&mf_operator,&mf));
+    const int invalid=effective!=jacobian||context!=&callbacks||a!=assembled||p!=assembled||mf_operator||mf;
+    int any=0;
+    if(MPI_Allreduce(&invalid,&any,1,MPI_INT,MPI_MAX,comm)!=MPI_SUCCESS)
+        throw std::runtime_error("Step prediction Jacobian provenance check failed");
+    if(any) throw std::runtime_error("Step prediction requires the registered analytic Jacobian and current assembled A/P");
+}
+}
+
 NonlinearSystem::NonlinearSystem(MPI_Comm comm,const AlgebraLayout& l,PetscOwner<Mat,MatDestroy> pattern)
     :communicator_(comm),layout_(l),matrix_(std::move(pattern)),local_trial_(l.local_to_global.size())
 {
@@ -185,6 +201,8 @@ NonlinearResult NonlinearSystem::solve(const SolverConfig& config,
     KSP ksp; PC pc;
     EONSIM_PETSC(SNESGetKSP(snes.get(),&ksp)); EONSIM_PETSC(KSPGetPC(ksp,&pc));
     workspace.linear_policy.begin_solve(ksp);
+    if(workspace.linear_policy.predict_newton)
+        workspace.linear_policy.begin_prediction(comm,phases,prescribed);
     if(solver_reused) {
         SNESLineSearch line_search;
         EONSIM_PETSC(SNESGetLineSearch(snes.get(),&line_search));
@@ -209,6 +227,16 @@ NonlinearResult NonlinearSystem::solve(const SolverConfig& config,
         CallbackScope(ActiveContext& target,Context& value):callbacks(target) { callbacks.current=&value; }
         ~CallbackScope() { callbacks.current=nullptr; }
     } callback_scope{workspace.callbacks,context};
+    if(workspace.linear_policy.predict_newton) {
+        require_prediction_jacobian(comm,snes.get(),j.get(),workspace.callbacks);
+        if(!solver_reused) {
+            // SNES setup can still install MFFD or change the Jacobian on the shared DM.
+            // Bind this solve's solution before setup, as SNESSolve normally does.
+            EONSIM_PETSC(SNESSetSolution(snes.get(),x.get()));
+            EONSIM_PETSC(SNESSetUp(snes.get()));
+            require_prediction_jacobian(comm,snes.get(),j.get(),workspace.callbacks);
+        }
+    }
     if(workspace.pc_configured&&semantic) context.pc_updates=&workspace.pc_updates;
     const auto solve_begin=std::chrono::steady_clock::now();
     const double setup_seconds=std::chrono::duration<double>(solve_begin-setup_begin).count();
@@ -353,6 +381,7 @@ NonlinearResult NonlinearSystem::solve(const SolverConfig& config,
                 prior_function_evaluations,remaining_functions));
             ++pc_rebuild_retries;
             ++diagnostics.pc_attempt;
+            workspace.linear_policy.invalidate_prediction();
             workspace.linear_policy.reset_forcing(ksp);
             error=SNESSolve(snes.get(),nullptr,x.get());
             EONSIM_PETSC(SNESSetTolerances(snes.get(),budget.absolute,budget.relative,budget.step,
@@ -503,6 +532,10 @@ NonlinearResult NonlinearSystem::solve(const SolverConfig& config,
         KSPType kt; EONSIM_PETSC(KSPGetType(ksp,&kt));
         PCType type; EONSIM_PETSC(PCGetType(pc,&type));
         std::ostringstream effective;
+        if(workspace.linear_policy.predict_newton)
+            effective<<std::setprecision(17)<<" predict_newton="<<workspace.linear_policy.predict_newton
+                <<" predict_rhs_norm="<<workspace.linear_policy.prediction_rhs
+                <<" predict_candidate_norm="<<workspace.linear_policy.prediction_residual;
         if(!diagnostics.protocol_hash.empty()) {
             PetscReal absolute,relative,stol,lambda;
             PetscInt max_it;

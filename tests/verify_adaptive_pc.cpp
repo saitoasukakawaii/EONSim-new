@@ -222,6 +222,16 @@ void verify(MPI_Comm comm) {
     check(comm,next_budget.solver_reused&&next_budget.solver_generation==within_budget.solver_generation&&
           next_budget.pc_rebuild_retries==1&&next_budget.iterations==5&&late_retry(),
           "Retained adaptive session kept the retry's reduced Newton/function budgets");
+    // The retry restarts SNES numbering at one. Neither that correction nor
+    // a later ordinal in the same physical step may publish a predictor.
+    option("-nonlinear_true_residual","true");
+    option("-nonlinear_step_predict_newton","3");
+    budget_phases.step=1;
+    budget_phases.prediction_context=std::array<double,5>{};
+    const auto prediction_retry=limited_solve();
+    check(comm,prediction_retry.pc_rebuild_retries==1&&prediction_retry.recycle_vector_creations==0&&
+          prediction_retry.recycle_projections==0&&late_retry(),"Rebuilt PC published a step prediction");
+    EONSIM_PETSC(PetscOptionsClearValue(nullptr,"-nonlinear_step_predict_newton"));
     // On the second correction the larger RHS drives eta to its upper bound.
     // The same RHS is retried with a fresh PC. Its first eta must restart.
     option("-nonlinear_inexact_newton","true"); option("-nonlinear_true_residual","true");
@@ -286,11 +296,188 @@ void verify(MPI_Comm comm) {
     check(comm,rank!=0||(exhausted&&restarted),"Failed KSP gate or first retry forcing disagrees with its receipt");
     if(rank==0) std::cout<<"adaptive_pc verified real setup counts, fresh operators, age/drift/time/iteration invalidation and rollback on "<<size<<" ranks\n";
 }
+
+// Use the two-row public review reproducer and the caller's private options DB.
+void verify_prediction_jacobian(MPI_Comm comm,const AlgebraLayout& layout,const SolverConfig& config) {
+    NonlinearSystem system(comm,layout);
+    NonlinearAssemblyPhases phases;
+    phases.preconditioner_context={1.};
+    phases.prediction_context=std::array<double,5>{};
+    const std::vector<double> initial(layout.owned,0.);
+    int evaluations=0,analytic=0;
+    const auto assemble=[&](const std::vector<double>& x,Vec r,Mat j) {
+        ++evaluations;
+        if(j) ++analytic;
+        for(PetscInt i=0;i<layout.owned;++i) {
+            const auto row=layout.begin+i;
+            EONSIM_PETSC(VecSetValue(r,row,(row+1)*(x[i]-1.),ADD_VALUES));
+            if(j) EONSIM_PETSC(MatSetValue(j,row,row,row+1,ADD_VALUES));
+        }
+    };
+    const auto solve=[&](PetscInt step) {
+        phases.step=step;
+        return system.solve(config,initial,{},{},assemble,phases);
+    };
+    const auto trajectory=[&](bool predict) {
+        for(PetscInt step=1;step<=2;++step) {
+            analytic=0;
+            const auto result=solve(step);
+            bool valid=(predict?analytic>0:analytic==0)&&result.residual_norm<1e-10&&
+                result.recycle_projections==(predict&&step==2);
+            for(double value:result.values) valid=valid&&std::abs(value-1.)<1e-10;
+            check(comm,valid,"Two-step analytic/FD trajectory, callback count or prediction changed");
+        }
+    };
+    const auto expect_rejection=[&]() {
+        evaluations=0;
+        bool rejected=false;
+        try { (void)solve(1); } catch(const std::runtime_error& e) {
+            rejected=std::string(e.what()).find("requires the registered analytic Jacobian")!=std::string::npos;
+        }
+        // Every production solve assembles its initial residual before it can enter KSP.
+        check(comm,rejected&&evaluations==0,"Jacobian replacement reached assembly or escaped prediction preflight");
+    };
+
+    option("-nonlinear_step_predict_newton","1");
+    trajectory(true);
+    for(const char* key:{"-snes_fd","-snes_fd_color","-snes_mf_operator","-snes_mf"}) {
+        option(key,"true");
+        expect_rejection();
+        EONSIM_PETSC(PetscOptionsClearValue(nullptr,key));
+    }
+    int rank=0,size=0;
+    MPI_Comm_rank(comm,&rank); MPI_Comm_size(comm,&size);
+    if(size>1) {
+        // MF is deferred until setup; only the last rank (empty for size 4) requests it.
+        if(rank==size-1) option("-snes_mf_operator","true");
+        expect_rejection();
+        if(rank==size-1) EONSIM_PETSC(PetscOptionsClearValue(nullptr,"-snes_mf_operator"));
+    }
+    // A left nonlinear PC installs an MFFD operator during SNESSetUp.
+    option("-npc_snes_type","newtonls");
+    option("-snes_npc_side","left");
+    expect_rejection();
+    EONSIM_PETSC(PetscOptionsClearValue(nullptr,"-npc_snes_type"));
+    EONSIM_PETSC(PetscOptionsClearValue(nullptr,"-snes_npc_side"));
+    EONSIM_PETSC(PetscOptionsClearValue(nullptr,"-nonlinear_step_predict_newton"));
+    option("-snes_fd","true");
+    trajectory(false);
+    EONSIM_PETSC(PetscOptionsClearValue(nullptr,"-snes_fd"));
+    if(!rank) std::cout<<"prediction Jacobian provenance and ordinary FD passed on "<<size<<" ranks\n";
+}
+
+void verify_step_prediction(MPI_Comm comm) {
+    // Start from an empty default database. Unwind solver objects, then pop,
+    // then destroy the private database, including when the fixture throws.
+    PetscOwner<PetscOptions,PetscOptionsDestroy> options;
+    EONSIM_PETSC(PetscOptionsCreate(options.put()));
+    EONSIM_PETSC(PetscOptionsPush(options.get()));
+    struct PopOptions {
+        ~PopOptions() { (void)PetscOptionsPop(); }
+    } pop_options;
+
+    int rank=0,size=0;
+    MPI_Comm_rank(comm,&rank); MPI_Comm_size(comm,&size);
+    AlgebraLayout layout;
+    layout.global=2; layout.owned=size==1?2:(rank<2?1:0); layout.begin=size==1?0:std::min(rank,2);
+    for(PetscInt i=0;i<layout.owned;++i) layout.local_to_global.push_back(layout.begin+i);
+    layout.fields["state"]=layout.local_to_global;
+    layout.diagonal.assign(layout.owned,1); layout.off_diagonal.assign(layout.owned,0);
+    NonlinearSystem system(comm,layout);
+    SolverConfig config;
+    config.absolute_tolerance=1e-10; config.relative_tolerance=0;
+    EONSIM_PETSC(PetscOptionsSetValue(nullptr,"-ksp_type","fgmres"));
+    EONSIM_PETSC(PetscOptionsSetValue(nullptr,"-pc_type","none"));
+    EONSIM_PETSC(PetscOptionsSetValue(nullptr,"-ksp_rtol","1e-12"));
+    EONSIM_PETSC(PetscOptionsSetValue(nullptr,"-ksp_atol","1e-14"));
+    EONSIM_PETSC(PetscOptionsSetValue(nullptr,"-nonlinear_true_residual","true"));
+    verify_prediction_jacobian(comm,layout,config);
+    NonlinearAssemblyPhases phases;
+    phases.preconditioner_context={.125};
+    phases.prediction_context=std::array<double,5>{};
+    std::vector<double> initial(layout.owned,0.),prescribed;
+    std::vector<PetscInt> rows;
+    double target[]={1.,1.},diag[]={1.,1.};
+    double curvature=0.;
+    const auto assemble=[&](const std::vector<double>& x,Vec f,Mat j) {
+        for(PetscInt i=0;i<layout.owned;++i) {
+            const auto row=layout.begin+i;
+            const double value=diag[row]*(x[i]-target[row])*(1.+curvature*(x[i]+target[row]));
+            EONSIM_PETSC(VecSetValue(f,row,value,ADD_VALUES));
+            if(j) EONSIM_PETSC(MatSetValue(j,row,row,diag[row]*(1.+2.*curvature*x[i]),ADD_VALUES));
+        }
+    };
+    const auto solve=[&](PetscInt step,int hits) {
+        phases.step=step;
+        const auto result=system.solve(config,initial,rows,prescribed,assemble,phases);
+        bool valid=result.recycle_projections==hits&&result.residual_norm<1e-10;
+        for(PetscInt i=0;i<layout.owned;++i) {
+            const double expected=!rows.empty()&&rows[0]==layout.begin+i?prescribed[0]:target[layout.begin+i];
+            valid=valid&&std::abs(result.values[i]-expected)<1e-10;
+        }
+        check(comm,valid,"Unexpected projection count, endpoint or original residual");
+        return result;
+    };
+    const auto cold=solve(1,0);
+    check(comm,cold.recycle_vector_creations==0,"Default allocated a predictor");
+    EONSIM_PETSC(PetscOptionsSetValue(nullptr,"-nonlinear_step_predict_newton","1"));
+    solve(2,0);
+    diag[0]=2.; diag[1]=4.; target[0]=target[1]=3.;
+    const auto warm=solve(3,1);
+    check(comm,warm.linear_iterations==0,"Current-J projection did not solve a parallel correction");
+    // The new RHS (8,-4) is orthogonal to current J*(1,1)=(2,4).
+    target[0]=4.; target[1]=-1.;
+    const auto rejected=solve(4,0);
+    check(comm,rejected.linear_iterations>0,"Orthogonal direction escaped the strict gate");
+    if(rank==0) phases.preconditioner_context[0]*=2.;
+    solve(5,0); solve(6,1);
+    if(rank==0) (*phases.prediction_context)[4]=3.;
+    solve(7,0); solve(8,1);
+    phases.attempt=2;
+    solve(8,0);
+    phases.attempt=1;
+    solve(9,0); solve(10,1);
+    solve(12,0);
+    if(rank==0) { rows={0}; prescribed={1.}; }
+    solve(13,0); solve(14,1);
+    if(rank==0) prescribed={2.};
+    solve(15,0); solve(16,1);
+    config.absolute_tolerance=2e-10;
+    solve(17,0);
+    target[1]=0.; // The constrained row starts at its prescribed value.
+    check(comm,solve(18,0).linear_iterations==0,"Zero-Newton seed fixture was active");
+    target[1]=1.; solve(19,0);
+    EONSIM_PETSC(PetscOptionsSetValue(nullptr,"-nonlinear_step_predict_newton","2"));
+    solve(20,0); solve(21,0); // Both trajectories have only one correction.
+    curvature=.1;
+    const auto two_cold=solve(22,0),two_warm=solve(23,1);
+    check(comm,two_cold.iterations>=2&&two_warm.linear_iterations<two_cold.linear_iterations,
+          "Matching second Newton ordinal did not save a Krylov iteration");
+    curvature=0.;
+    EONSIM_PETSC(PetscOptionsSetValue(nullptr,"-nonlinear_step_predict_newton","1"));
+    EONSIM_PETSC(PetscOptionsSetValue(nullptr,"-nonlinear_adaptive_pc","true"));
+    EONSIM_PETSC(PetscOptionsSetValue(nullptr,"-nonlinear_pc_max_reuse","100"));
+    solve(24,0); solve(25,0); solve(26,1);
+    diag[1]*=4.;
+    check(comm,solve(27,0).pc_drift_refreshes>0,"Fixture missed a real adaptive PC rebuild");
+    solve(28,0); solve(29,1);
+    EONSIM_PETSC(PetscOptionsSetValue(nullptr,"-nonlinear_true_residual","false"));
+    bool failed=false;
+    try { solve(30,0); } catch(const std::runtime_error& e) {
+        failed=std::string(e.what()).find("Step prediction requires")!=std::string::npos;
+    }
+    check(comm,failed,"Prediction accepted a disabled original-residual guard");
+    if(rank==0) std::cout<<"step_prediction passed on "<<size<<" ranks\n";
+}
+
 }
 int main(int argc,char** argv) {
     PetscInitialize(&argc,&argv,nullptr,nullptr);
     int result=0;
-    try {verify(PETSC_COMM_WORLD);}
+    try {
+        verify(PETSC_COMM_WORLD);
+        verify_step_prediction(PETSC_COMM_WORLD);
+    }
     catch(const std::exception& error) {std::cerr<<error.what()<<'\n'; result=1;}
     PetscFinalize(); return result;
 }

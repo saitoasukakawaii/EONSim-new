@@ -3,6 +3,8 @@
  * @brief 通用 assembled SNES 驱动；不依赖物理与网格。 */
 #include "eonsim/linear_system.hpp"
 #include <petscsnes.h>
+#include <array>
+#include <optional>
 #include <functional>
 #include <memory>
 namespace eonsim {
@@ -86,6 +88,9 @@ struct NonlinearAssemblyPhases {
     std::vector<double> preconditioner_context;
     /// Physical step and time-step attempt, one-based when supplied by the driver.
     PetscInt step=0,attempt=1;
+    // Opt in at the driver boundary. These identify the remaining time map and
+    // essential lifting in addition to preconditioner_context and prescribed.
+    std::optional<std::array<double,5>> prediction_context;
 };
 /** 固定代数布局的非线性存储，复用 ghost Vec、AIJ 图和本地试算缓冲。
  * 构造复制本地 layout；分区、有效编号、字段或稀疏图改变时须重新构造。
@@ -165,6 +170,9 @@ public:
  * current Newton RHS norm, with the requested KSP rtol as its lower bound.
  * Every resulting correction is checked with the current exact operator;
  * final independent physical field/constraint acceptance remains unchanged.
+ * -nonlinear_step_predict_newton N seeds only correction N (one-based) of an
+ * adjacent physical step, using the previous gated correction and the current
+ * assembled operator. Zero disables prediction. Requires true residual checks.
  * -nonlinear_krylov_recycle N retains at most N distributed Krylov correction
  * directions across successful solves. A current-operator minimum-residual
  * projection supplies a nonzero starting guess; harmful/dependent projections

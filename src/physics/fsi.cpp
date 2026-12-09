@@ -608,6 +608,8 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
         NonlinearAssemblyPhases phases;
         phases.step=step;
         phases.attempt=clock.retries+1;
+        phases.prediction_context=std::array<double,5>{double(derivative.order),derivative.older_weight,
+            double(alpha_step),interior_mesh_dt,stage_inlet_scale};
         phases.preconditioner_context={dt,integration_dt,solid_dt,mesh_dt,stabilization_dt,af};
         workspace.prepared_action_cells=workspace.cached_action_cells=workspace.simd_action_batches=0;
         workspace.action_ready=false;

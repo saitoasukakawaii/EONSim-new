@@ -103,10 +103,10 @@ int pressure_schur_requested(MPI_Comm comm) {
     char value[32]{}; PetscBool set=PETSC_FALSE;
     EONSIM_PETSC(PetscOptionsGetString(nullptr,nullptr,"-pc_plan_schur_approx",value,sizeof(value),&set));
     const std::string name=set?value:"diagonal";
-    int local=name=="diagonal"?1:name=="nodal"?2:name=="lsc"?3:name=="bfbt"?4:name=="pcd"?5:name=="added_mass"?6:0,lo=0,hi=0;
+    int local=name=="diagonal"?1:name=="nodal"?2:name=="lsc"?3:name=="bfbt"?4:name=="pcd"?5:name=="added_mass"?6:name=="nodal_local_velocity"?7:0,lo=0,hi=0;
     MPI_Allreduce(&local,&lo,1,MPI_INT,MPI_MIN,comm);
     MPI_Allreduce(&local,&hi,1,MPI_INT,MPI_MAX,comm);
-    common_check(comm,lo==hi&&lo!=0,"Schur approximation must be diagonal, nodal, lsc, bfbt, pcd or added_mass and identical on every rank");
+    common_check(comm,lo==hi&&lo!=0,"Schur approximation must be diagonal, nodal, lsc, bfbt, pcd, added_mass or nodal_local_velocity and identical on every rank");
     return local;
 }
 bool nodal_structure_requested(MPI_Comm comm,bool added_mass) {
@@ -363,6 +363,40 @@ struct NodalSchur {
         }
     }
 };
+PetscErrorCode apply_nodal_velocity(PC pc,Vec rhs,Vec solution) {
+    Mat inverse=nullptr;
+    PetscCall(PCShellGetContext(pc,&inverse));
+    return MatMult(inverse,rhs,solution);
+}
+void check_nodal_parent_scale(MPI_Comm comm,const std::string& prefix,PetscBool scaled) {
+    common_check(comm,!scaled,"nodal_local_velocity requires an unscaled parent: -"+prefix+"ksp_diagonal_scale");
+}
+void check_nodal_parent(MPI_Comm comm,KSP solver) {
+    PetscBool scaled=PETSC_FALSE;
+    const char* prefix=nullptr;
+    EONSIM_PETSC(KSPGetDiagonalScale(solver,&scaled));
+    EONSIM_PETSC(KSPGetOptionsPrefix(solver,&prefix));
+    check_nodal_parent_scale(comm,prefix?prefix:"",scaled);
+}
+void configure_nodal_velocity(MPI_Comm comm,KSP solver,Mat inverse) {
+    PC pc=nullptr;
+    EONSIM_PETSC(KSPGetPC(solver,&pc));
+    EONSIM_PETSC(KSPSetType(solver,KSPPREONLY));
+    EONSIM_PETSC(PCSetType(pc,PCSHELL));
+    EONSIM_PETSC(KSPSetFromOptions(solver));
+    PetscBool single=PETSC_FALSE,shell=PETSC_FALSE,scaled=PETSC_FALSE;
+    EONSIM_PETSC(PetscObjectTypeCompare(reinterpret_cast<PetscObject>(solver),KSPPREONLY,&single));
+    EONSIM_PETSC(PetscObjectTypeCompare(reinterpret_cast<PetscObject>(pc),PCSHELL,&shell));
+    EONSIM_PETSC(KSPGetDiagonalScale(solver,&scaled));
+    common_check(comm,single&&shell&&!scaled,"nodal_local_velocity requires unscaled PREONLY/SHELL velocity subsolvers");
+    // The fieldsplit may rebind A/P during setup. Keep H separately; its
+    // COO entries are refreshed in place together with the USER Schur matrix.
+    EONSIM_PETSC(PetscObjectCompose(reinterpret_cast<PetscObject>(pc),"EONSimNodalVelocityH",
+        reinterpret_cast<PetscObject>(inverse)));
+    EONSIM_PETSC(PCShellSetContext(pc,inverse));
+    EONSIM_PETSC(PCShellSetApply(pc,apply_nodal_velocity));
+    EONSIM_PETSC(PCShellSetName(pc,"nodal_local_velocity"));
+}
 // Keep the full fluid/solid momentum block, including off-diagonal interface terms.
 // Flexible outer GMRES accommodates an inexact inner GMRES with bounded work.
 void coupled_velocity_defaults(KSP ksp) {
@@ -854,6 +888,7 @@ void configure(MPI_Comm comm,KSP ksp,const PcBlock& node,Mat root_matrix,PcSchur
             node.monolithic_coordinates,node.monolithic_interface,updates);
         return;
     }
+    if(node.requires_unscaled_parent&&(node.rcr_ports||node.interface_patch)) check_nodal_parent(comm,ksp);
     if(node.rcr_ports) {
         // The child uses its own compact root numbering, not original J rows.
         // Its refreshers live in the shell and run before new port responses.
@@ -956,6 +991,7 @@ void configure(MPI_Comm comm,KSP ksp,const PcBlock& node,Mat root_matrix,PcSchur
     }
     // Options are applied after registering IS, before setup. The topology is fixed.
     EONSIM_PETSC(KSPSetFromOptions(ksp));
+    if(node.requires_unscaled_parent) check_nodal_parent(comm,ksp);
     PCType type=nullptr; EONSIM_PETSC(PCGetType(pc,&type));
     common_check(comm,type&&std::string(type)==PCFIELDSPLIT,"internal node requires fieldsplit at "+node.name);
     PCCompositeType actual; EONSIM_PETSC(PCFieldSplitGetType(pc,&actual));
@@ -964,7 +1000,11 @@ void configure(MPI_Comm comm,KSP ksp,const PcBlock& node,Mat root_matrix,PcSchur
     EONSIM_PETSC(PCSetUp(pc));
     if(node.schur) {
         configure_schur_subsolvers(comm,pc,
-            [&](KSP sub){configure(comm,sub,node.children.at(0),root_matrix,updates,schur_cache,false,true);},
+            [&](KSP sub){
+                if(node.apply_nodal_velocity_inverse)
+                    configure_nodal_velocity(comm,sub,schur_cache.nodal.at(&node)->h.get());
+                else configure(comm,sub,node.children.at(0),root_matrix,updates,schur_cache,false,true);
+            },
             [&](KSP sub){
                 if(node.pressure_schur) configure_pressure_schur_pc(comm,sub,schur_cache.pressure.at(&node));
                 else configure(comm,sub,node.children.at(1),root_matrix,updates,schur_cache,false,true);
@@ -1038,6 +1078,7 @@ PcBlock make_pc_plan_impl(MPI_Comm comm,const AlgebraLayout& layout,const std::s
         bulk.local_to_global.resize(bulk.owned);
         std::iota(bulk.local_to_global.begin(),bulk.local_to_global.end(),bulk.begin);
         wrapper.children.push_back(make_pc_plan_impl(comm,bulk,recipe,false));
+        wrapper.requires_unscaled_parent=wrapper.children.front().requires_unscaled_parent;
         return wrapper;
     }
     if(choice==5) {
@@ -1101,6 +1142,7 @@ PcBlock make_pc_plan_impl(MPI_Comm comm,const AlgebraLayout& layout,const std::s
         EONSIM_PETSC(PetscOptionsGetReal(nullptr,nullptr,"-pc_plan_patch_refinement_tolerance",&wrapper.patch_refinement_tolerance,nullptr));
         EONSIM_PETSC(PetscOptionsGetReal(nullptr,nullptr,"-pc_plan_patch_damping",&wrapper.patch_damping,nullptr));
         wrapper.children.push_back(make_pc_plan_impl(comm,layout,recipe,false,false));
+        wrapper.requires_unscaled_parent=wrapper.children.front().requires_unscaled_parent;
         return wrapper;
     }
     int local[3]{},global[3]{};
@@ -1110,7 +1152,10 @@ PcBlock make_pc_plan_impl(MPI_Comm comm,const AlgebraLayout& layout,const std::s
     common_check(comm,global[0]>0&&(!coupled||(global[1]>0&&global[2]>0)),"recipes require independent fluid or complete FSI layout");
     const int velocity_solver=velocity_solver_requested(comm);
     const bool rigid_modes=rigid_velocity_modes_requested(comm,velocity_solver);
-    const int pressure_approx=pressure_schur_requested(comm);
+    const int requested_pressure=pressure_schur_requested(comm);
+    const bool local_velocity=requested_pressure==7;
+    if(local_velocity) common_check(comm,coupled&&choice==1,"nodal_local_velocity requires the coupled physics recipe");
+    const int pressure_approx=local_velocity?2:requested_pressure;
     bool pcd_option=false;
     for(const char* option:{"-pc_plan_pcd_robin","-pc_plan_pcd_velocity_mass","-pc_plan_pcd_velocity_mass_weight"}) {
         PetscBool found=PETSC_FALSE; EONSIM_PETSC(PetscOptionsHasName(nullptr,nullptr,option,&found)); pcd_option=pcd_option||found;
@@ -1139,6 +1184,12 @@ PcBlock make_pc_plan_impl(MPI_Comm comm,const AlgebraLayout& layout,const std::s
     std::vector<PetscInt> rows(layout.owned); std::iota(rows.begin(),rows.end(),layout.begin);
     auto plan=build(comm,layout,root,rows,rows);
     decorate(comm,layout,plan,velocity_solver,pressure_approx,nodal_structure,rigid_modes);
+    if(local_velocity) {
+        auto& fluid=plan.children.at(0);
+        plan.requires_unscaled_parent=true;
+        fluid.requires_unscaled_parent=true;
+        fluid.apply_nodal_velocity_inverse=true;
+    }
     if(choice==4) {
         auto& dynamics=plan.children.at(0);
         dynamics.added_mass_schur=true;
@@ -1160,11 +1211,18 @@ bool requires_flexible_outer(const PcBlock& node) {
     return node.monolithic_mg||node.rcr_ports||node.interface_patch||node.pressure_schur||node.field_amg_velocity||node.added_mass_schur||node.twolevel_velocity||node.gamg_velocity||node.boomeramg_velocity||
         std::any_of(node.children.begin(),node.children.end(),requires_flexible_outer);
 }
-void validate_options(MPI_Comm comm,const PcBlock& node,const std::string& prefix,const std::vector<std::string>& tokens) {
+void validate_options(MPI_Comm comm,const PcBlock& node,const std::string& prefix,const std::vector<std::string>& tokens,
+                      PetscOptions options,PetscBool scaled=PETSC_FALSE) {
+    if(node.requires_unscaled_parent) {
+        // Check even on a zero-Newton step, before fieldsplit creates child KSPs.
+        // _fix controls restoration after a scaled solve; it does not enable scaling.
+        EONSIM_PETSC(PetscOptionsGetBool(options,prefix.c_str(),"-ksp_diagonal_scale",&scaled,nullptr));
+        check_nodal_parent_scale(comm,prefix,scaled);
+    }
     if(node.monolithic_mg) { validate_monolithic_fsi_mg_options(comm,prefix); return; }
     if(node.interface_patch) {
         validate_interface_patch_options(comm,prefix,patch_options(node));
-        validate_options(comm,node.children.at(0),prefix+"interface_bulk_",tokens);
+        validate_options(comm,node.children.at(0),prefix+"interface_bulk_",tokens,options);
         return;
     }
     if(node.rcr_ports) {
@@ -1174,7 +1232,7 @@ void validate_options(MPI_Comm comm,const PcBlock& node,const std::string& prefi
         common_check(comm,!set||std::string(value)==PCSHELL,"RCR port correction requires a shell PC at "+prefix);
         EONSIM_PETSC(PetscOptionsGetString(nullptr,nullptr,(base+"rcr_bulk_ksp_type").c_str(),value,sizeof(value),&set));
         common_check(comm,!set||std::string(value)==KSPPREONLY,"RCR bulk must use one PREONLY response at "+prefix);
-        validate_options(comm,node.children.at(0),prefix+"rcr_bulk_",tokens);
+        validate_options(comm,node.children.at(0),prefix+"rcr_bulk_",tokens,options);
         return;
     }
     if(node.children.empty()) {
@@ -1206,13 +1264,13 @@ void validate_options(MPI_Comm comm,const PcBlock& node,const std::string& prefi
         EONSIM_PETSC(PetscOptionsGetString(nullptr,nullptr,(base+"pc_fieldsplit_schur_precondition").c_str(),value,sizeof(value),&set));
         common_check(comm,!set||std::string(value)=="a11","added_mass uses the structural A11 preconditioner at "+prefix);
     }
-    for(const auto& child:node.children) validate_options(comm,child,prefix+"fieldsplit_"+child.name+"_",tokens);
+    for(const auto& child:node.children) validate_options(comm,child,prefix+"fieldsplit_"+child.name+"_",tokens,options);
     if(node.pressure_schur) validate_pressure_schur_options(comm,prefix+"fieldsplit_pressure_");
     if(node.schur) {
         const auto auxiliary=validate_schur_auxiliary_options(comm,prefix,node.children.at(1).name);
         const auto second=prefix+"fieldsplit_"+node.children.at(1).name;
-        if(auxiliary.inner) validate_options(comm,node.children.at(0),second+"_inner_",tokens);
-        if(auxiliary.upper) validate_options(comm,node.children.at(0),second+"_upper_",tokens);
+        if(auxiliary.inner) validate_options(comm,node.children.at(0),second+"_inner_",tokens,options);
+        if(auxiliary.upper) validate_options(comm,node.children.at(0),second+"_upper_",tokens,options);
     }
 }
 }
@@ -1252,7 +1310,13 @@ void validate_pc_plan_options(MPI_Comm comm,KSP solver,const PcBlock& plan) {
             common_check(comm,!side_set||std::string(side)=="right","PIPEFGMRES requires right preconditioning");
         }
     }
-    validate_options(comm,plan,prefix?prefix:"",tokens);
+    PetscOptions options=nullptr;
+    PetscBool scaled=PETSC_FALSE;
+    if(plan.requires_unscaled_parent) {
+        EONSIM_PETSC(PetscObjectGetOptions(reinterpret_cast<PetscObject>(solver),&options));
+        EONSIM_PETSC(KSPGetDiagonalScale(solver,&scaled));
+    }
+    validate_options(comm,plan,prefix?prefix:"",tokens,options,scaled);
 }
 std::uint64_t pc_plan_coarse_options_generation() { return coarse_options_generation; }
 void configure_pc_plan(MPI_Comm comm,KSP solver,Mat matrix,const PcBlock& plan,PcSchurUpdates* updates) {

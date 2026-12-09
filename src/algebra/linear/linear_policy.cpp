@@ -15,11 +15,12 @@ using VecHandles=std::array<Vec,max_recycle>;
 using DotValues=std::array<PetscScalar,max_recycle>;
 }
 
-bool LinearPolicy::active() const { return inexact||capacity>0||deflation_capacity>0; }
+bool LinearPolicy::active() const { return inexact||capacity>0||deflation_capacity>0||predict_newton>0; }
 
-void LinearPolicy::initialize(MPI_Comm comm,KSP ksp,Vec prototype,bool eligible) {
+void LinearPolicy::initialize(MPI_Comm comm,KSP ksp,Vec prototype,bool eligible,bool prediction_eligible) {
     PetscBool requested=PETSC_FALSE;
     EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-nonlinear_inexact_newton",&requested,nullptr));
+    EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-nonlinear_step_predict_newton",&predict_newton,nullptr));
     EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-nonlinear_krylov_recycle",&capacity,nullptr));
     EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-nonlinear_krylov_deflation",&deflation_capacity,nullptr));
     EONSIM_PETSC(PetscOptionsGetReal(nullptr,nullptr,"-nonlinear_forcing_initial",&initial_eta,nullptr));
@@ -27,10 +28,10 @@ void LinearPolicy::initialize(MPI_Comm comm,KSP ksp,Vec prototype,bool eligible)
     EONSIM_PETSC(PetscOptionsGetReal(nullptr,nullptr,"-nonlinear_forcing_gamma",&gamma,nullptr));
     EONSIM_PETSC(PetscOptionsGetReal(nullptr,nullptr,"-nonlinear_forcing_alpha",&alpha,nullptr));
     EONSIM_PETSC(KSPGetTolerances(ksp,&base_rtol,&base_atol,&base_dtol,&maximum_iterations));
-    const double values[]={double(requested),double(capacity),initial_eta,maximum_eta,gamma,alpha,double(deflation_capacity)};
-    double low[7]{},high[7]{};
-    MPI_Allreduce(values,low,7,MPI_DOUBLE,MPI_MIN,comm);
-    MPI_Allreduce(values,high,7,MPI_DOUBLE,MPI_MAX,comm);
+    const double values[]={double(requested),double(capacity),initial_eta,maximum_eta,gamma,alpha,double(deflation_capacity),double(predict_newton)};
+    double low[8]{},high[8]{};
+    MPI_Allreduce(values,low,8,MPI_DOUBLE,MPI_MIN,comm);
+    MPI_Allreduce(values,high,8,MPI_DOUBLE,MPI_MAX,comm);
     KSPType type=nullptr; PetscBool scaled=PETSC_FALSE,nonzero=PETSC_FALSE,knoll=PETSC_FALSE;
     EONSIM_PETSC(KSPGetType(ksp,&type)); EONSIM_PETSC(KSPGetDiagonalScale(ksp,&scaled));
     EONSIM_PETSC(KSPGetInitialGuessNonzero(ksp,&nonzero)); EONSIM_PETSC(KSPGetInitialGuessKnoll(ksp,&knoll));
@@ -39,16 +40,19 @@ void LinearPolicy::initialize(MPI_Comm comm,KSP ksp,Vec prototype,bool eligible)
         PetscBool found=PETSC_FALSE; EONSIM_PETSC(PetscOptionsHasName(nullptr,nullptr,name,&found));
         other_guess=other_guess||found;
     }
-    bool valid=std::equal(low,low+7,high)&&capacity>=0&&capacity<=max_recycle&&
+    bool valid=std::equal(low,low+8,high)&&capacity>=0&&capacity<=max_recycle&&
         deflation_capacity>=0&&deflation_capacity<=max_recycle&&!(capacity&&deflation_capacity)&&
         std::isfinite(initial_eta)&&std::isfinite(maximum_eta)&&std::isfinite(gamma)&&std::isfinite(alpha)&&
         initial_eta>0&&initial_eta<=maximum_eta&&maximum_eta<1&&gamma>0&&gamma<=1&&alpha>1&&alpha<=2;
-    if(requested||capacity||deflation_capacity) valid=valid&&eligible&&!scaled&&type&&
+    if(requested||capacity||deflation_capacity||predict_newton) valid=valid&&eligible&&!scaled&&type&&
         (std::strcmp(type,KSPFGMRES)==0||std::strcmp(type,KSPPIPEFGMRES)==0);
     if(deflation_capacity) valid=valid&&type&&std::strcmp(type,KSPFGMRES)==0;
+    valid=valid&&predict_newton>=0&&predict_newton<=std::numeric_limits<int>::max()&&(!predict_newton||
+        (prediction_eligible&&!requested&&!capacity&&!deflation_capacity));
     if(requested) valid=valid&&base_rtol>0&&base_rtol<=initial_eta;
-    if(capacity||deflation_capacity) valid=valid&&!nonzero&&!knoll&&!other_guess;
+    if(capacity||deflation_capacity||predict_newton) valid=valid&&!nonzero&&!knoll&&!other_guess;
     int invalid=!valid,any=0; MPI_Allreduce(&invalid,&any,1,MPI_INT,MPI_MAX,comm);
+    if(any&&(high[7]!=0||low[7]!=0)) throw std::runtime_error("Step prediction requires one consistent positive Newton index, fresh assembled unscaled flexible GMRES with original-residual verification and no competing forcing/guess");
     if(any) throw std::runtime_error("Inexact Newton/recycling requires ordinary fresh Newton, flexible GMRES, identical bounded forcing options, no diagonal scaling or conflicting initial-guess policy; deflation requires fgmres and cannot combine with correction warm starts");
     inexact=requested;
     if(active()) EONSIM_PETSC(VecDuplicate(prototype,residual.put()));
@@ -66,8 +70,79 @@ void LinearPolicy::begin_solve(KSP ksp) {
     if(deflation_capacity) { PC pc=nullptr; EONSIM_PETSC(KSPGetPC(ksp,&pc)); reset_deflated_fgmres_stats(pc); }
 }
 
+void LinearPolicy::invalidate_prediction() {
+    writing_step=stored_step=0;
+    can_predict=selected=false;
+}
+
+void LinearPolicy::begin_prediction(MPI_Comm comm,const NonlinearAssemblyPhases& phases,
+                                    const std::vector<double>& prescribed) {
+    const auto finite=[](const auto& values) {
+        return std::all_of(values.begin(),values.end(),[](double value){return std::isfinite(value);});
+    };
+    const bool eligible=phases.step>0&&phases.attempt==1&&phases.prediction_context&&
+        !phases.preconditioner_context.empty()&&finite(*phases.prediction_context)&&
+        finite(phases.preconditioner_context)&&finite(prescribed);
+    const bool adjacent=eligible&&stored_step>0&&stored_step==phases.step-1&&
+        previous_time==phases.preconditioner_context&&previous_prescribed==prescribed&&
+        previous_context==phases.prediction_context;
+    const int local[]={eligible,adjacent};
+    int all[2]{};
+    if(MPI_Allreduce(local,all,2,MPI_INT,MPI_MIN,comm)!=MPI_SUCCESS)
+        throw std::runtime_error("Step prediction context check failed");
+    invalidate_prediction();
+    prediction_rhs=prediction_residual=-1;
+    if(!all[0]) return;
+    can_predict=all[1];
+    writing_step=phases.step;
+    previous_time=phases.preconditioner_context;
+    previous_prescribed=prescribed;
+    previous_context=phases.prediction_context;
+}
+
+void LinearPolicy::accept_guess(KSP ksp,Mat a,Vec b,Vec x,PetscReal rhs,bool have_direction) {
+    EONSIM_PETSC(MatMult(a,x,residual.get()));
+    EONSIM_PETSC(VecAXPY(residual.get(),-1.,b));
+    PetscReal norm=0;
+    EONSIM_PETSC(VecNorm(residual.get(),NORM_2,&norm));
+    if(predict_newton) prediction_residual=norm;
+    if(have_direction&&std::isfinite(norm)&&norm<rhs) {
+        EONSIM_PETSC(KSPSetInitialGuessNonzero(ksp,PETSC_TRUE));
+        ++projections;
+    } else EONSIM_PETSC(VecSet(x,0.));
+}
+
 void LinearPolicy::before(KSP ksp,Vec b,Vec x) {
     if(!active()) return;
+    if(predict_newton) {
+        // Clear the flag even on other Newton ordinals and on a rebuild retry.
+        EONSIM_PETSC(KSPSetInitialGuessNonzero(ksp,PETSC_FALSE));
+        if(!selected||!can_predict) return;
+        can_predict=false;
+        const auto start=std::chrono::steady_clock::now();
+        EONSIM_PETSC(VecSet(x,0.));
+        Mat a=nullptr;
+        EONSIM_PETSC(KSPGetOperators(ksp,&a,nullptr));
+        EONSIM_PETSC(MatMult(a,previous_step_direction.get(),residual.get()));
+        PetscReal image_norm=0,rhs=0;
+        EONSIM_PETSC(VecNorm(residual.get(),NORM_2,&image_norm));
+        EONSIM_PETSC(VecNorm(b,NORM_2,&rhs));
+        prediction_rhs=rhs;
+        if(std::isfinite(rhs)&&rhs>0&&std::isfinite(image_norm)&&image_norm>=std::numeric_limits<PetscReal>::min()) {
+            EONSIM_PETSC(VecScale(residual.get(),1./image_norm));
+            PetscScalar dot=0;
+            EONSIM_PETSC(VecDot(b,residual.get(),&dot));
+            ++dot_batches; ++dot_products;
+            const auto scale=dot/image_norm;
+            if(!PetscIsInfOrNanScalar(scale)) {
+                EONSIM_PETSC(VecCopy(previous_step_direction.get(),x));
+                EONSIM_PETSC(VecScale(x,scale));
+                accept_guess(ksp,a,b,x,rhs,true);
+            }
+        }
+        seconds+=std::chrono::duration<double>(std::chrono::steady_clock::now()-start).count();
+        return;
+    }
     PetscReal rhs=0; EONSIM_PETSC(VecNorm(b,NORM_2,&rhs));
     if(!std::isfinite(rhs)) throw std::runtime_error("Nonfinite inexact Newton right-hand side");
     if(inexact) {
@@ -124,11 +199,7 @@ void LinearPolicy::before(KSP ksp,Vec b,Vec x) {
         }
         // Reject a numerically harmful projection; this is only a starting
         // guess, so zero is always a safe fallback for the same equations.
-        EONSIM_PETSC(MatMult(a,x,residual.get())); EONSIM_PETSC(VecAXPY(residual.get(),-1.,b));
-        PetscReal norm=0; EONSIM_PETSC(VecNorm(residual.get(),NORM_2,&norm));
-        if(std::isfinite(norm)&&norm<rhs&&used>0) {
-            EONSIM_PETSC(KSPSetInitialGuessNonzero(ksp,PETSC_TRUE)); ++projections;
-        } else EONSIM_PETSC(VecSet(x,0.));
+        accept_guess(ksp,a,b,x,rhs,used>0);
     }
     seconds+=std::chrono::duration<double>(std::chrono::steady_clock::now()-start).count();
 }
@@ -149,6 +220,7 @@ void LinearPolicy::subtract_projection(Vec v,Vec* orthogonal,PetscInt count,Vec 
 
 void LinearPolicy::after(KSP ksp,Vec b,Vec x) {
     if(!active()) return;
+    if(predict_newton&&!selected) return;
     KSPConvergedReason reason; EONSIM_PETSC(KSPGetConvergedReason(ksp,&reason));
     if(reason>0) {
         Mat a=nullptr; EONSIM_PETSC(KSPGetOperators(ksp,&a,nullptr));
@@ -159,6 +231,15 @@ void LinearPolicy::after(KSP ksp,Vec b,Vec x) {
         if(!std::isfinite(error)||!std::isfinite(rhs)||!std::isfinite(limit)||
            error>limit)
             throw std::runtime_error("Inexact/recycled correction failed current-operator true residual gate");
+        if(predict_newton) {
+            if(!previous_step_direction.get()) {
+                EONSIM_PETSC(VecDuplicate(x,previous_step_direction.put()));
+                ++vector_creations;
+            }
+            EONSIM_PETSC(VecCopy(x,previous_step_direction.get()));
+            stored_step=writing_step;
+            selected=false;
+        }
         if(deflation_capacity) {
             const auto start=std::chrono::steady_clock::now();
             complete_deflated_fgmres(ksp,x);
