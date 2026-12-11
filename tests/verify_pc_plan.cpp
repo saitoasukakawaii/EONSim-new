@@ -1809,6 +1809,19 @@ void run(MPI_Comm comm) {
         EONSIM_PETSC(PetscOptionsClearValue(nullptr,option.first.c_str()));
         check(comm,rejected,"Unsupported recipe override was not rejected");
     }
+    if(size>1) for(bool mixed_method:{true,false}) {
+        ScopedOptions options;
+        if(mixed_method) options.set("-ksp_type",rank==0?"fgmres":"pipefgmres");
+        else options.set("-pc_plan_report",rank==0?"false":"true");
+        auto plan=make_pc_plan(comm,l,"added_mass");
+        PetscOwner<KSP,KSPDestroy> ksp; EONSIM_PETSC(KSPCreate(comm,ksp.put()));
+        bool rejected=false;
+        try { configure_pc_plan(comm,ksp.get(),matrix.get(),plan); }
+        catch(const std::runtime_error& error) {
+            rejected=std::string(error.what()).find(mixed_method?"identical on all ranks":"-pc_plan_report")!=std::string::npos;
+        }
+        check(comm,rejected,"Rank-specific flexible method or synchronized report was not rejected collectively");
+    }
     for(bool legacy:{false,true}) {
         const std::string prefix=legacy?"-fieldsplit_flow_":"-fieldsplit_dynamics_";
         for(const std::string factor:{"lower","upper","diag"}) {

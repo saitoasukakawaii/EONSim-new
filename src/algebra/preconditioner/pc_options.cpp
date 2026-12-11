@@ -241,10 +241,21 @@ void validate_pc_plan_options(MPI_Comm comm,KSP solver,const PcBlock& plan) {
         const std::string option="-"+std::string(prefix?prefix:"")+"ksp_type";
         EONSIM_PETSC(PetscOptionsGetString(nullptr,nullptr,option.c_str(),value,sizeof(value),&set));
         KSPType actual=nullptr; EONSIM_PETSC(KSPGetType(solver,&actual));
-        const auto flexible=[](const char* type) { return !type||std::string(type)==KSPFGMRES||std::string(type)==KSPPIPEFGMRES; };
-        pc_detail::common_check(comm,(!set||flexible(value))&&flexible(actual),
-                     "RCR ports, added_mass, twolevel and AMG require outer FGMRES or PIPEFGMRES for variable inner actions");
-        if((set&&std::string(value)==KSPPIPEFGMRES)||(actual&&std::string(actual)==KSPPIPEFGMRES)) {
+        // Voting only on membership in the flexible family is insufficient.
+        // PIPEFGMRES enters another collective check and later starts split
+        // reductions around PCApply. Agree on both current and requested
+        // methods before taking either branch, even on a zero-Newton step.
+        const auto method=[](const char* type) {
+            return !type?0:std::string(type)==KSPFGMRES?1:std::string(type)==KSPPIPEFGMRES?2:3;
+        };
+        const int requested=method(set?value:nullptr),configured=method(actual);
+        const int local=(1<<requested)|(1<<(4+configured));
+        int methods=0;
+        if(MPI_Allreduce(&local,&methods,1,MPI_INT,MPI_BOR,comm)!=MPI_SUCCESS)
+            throw std::runtime_error("PC plan: flexible method communication failed");
+        if(methods!=local||requested==3||configured==3)
+            throw std::runtime_error("PC plan: RCR ports, added_mass, twolevel and AMG require outer FGMRES or PIPEFGMRES for variable inner actions, identical on all ranks");
+        if(requested==2||configured==2) {
             char side[32]{}; PetscBool side_set=PETSC_FALSE;
             EONSIM_PETSC(PetscOptionsGetString(nullptr,nullptr,("-"+std::string(prefix?prefix:"")+"ksp_pc_side").c_str(),side,sizeof(side),&side_set));
             pc_detail::common_check(comm,!side_set||std::string(side)=="right","PIPEFGMRES requires right preconditioning");
