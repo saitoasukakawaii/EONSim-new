@@ -68,7 +68,9 @@ FsiExecutionOptions read_fsi_execution(MPI_Comm comm,const MeshPartition& mesh,c
         config.stop_after,f.steps,config.time_control.max_retries,f.output_interval,f.checkpoint_interval,f.pressure_face_history,
         static_cast<std::int64_t>(config.time_control.events.size()),static_cast<std::int64_t>(config.time_control.step_sizes.size()),
         !f.domains.solid_mesh.empty(),f.mesh_elasticity_poisson.has_value(),f.backflow_stabilization>0,
-        f.inlet.has_value(),f.inlet_flow.has_value(),static_cast<std::int64_t>(f.domains.rcr_outlets.size()),
+        f.inlet.has_value(),f.inlet_flow.has_value(),f.svfsi_time_integration,
+        std::any_of(f.domains.rcr_outlets.begin(),f.domains.rcr_outlets.end(),[](const auto& outlet){return outlet.moving_plane_axis>=0;}),
+        static_cast<std::int64_t>(f.domains.rcr_outlets.size()),
         static_cast<std::int64_t>(f.domains.wall_supports.size()),static_cast<std::int64_t>(f.domains.pressure_tags.size())};
     constexpr auto count=std::size(local);
     std::int64_t low[count],high[count];

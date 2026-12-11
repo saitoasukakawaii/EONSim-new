@@ -1,4 +1,8 @@
 #include "state.hpp"
+#include "eonsim/fsi_diagnostics.hpp"
+#include "../../core/collective_stage.hpp"
+#include <algorithm>
+#include <limits>
 
 namespace eonsim::fsi_detail {
 
@@ -17,6 +21,177 @@ FsiAcceptedState::FsiAcceptedState(const MeshPartition& mesh,const ReducedLayout
     }
 
 }
+
+template<bool Elastic>
+FsiTrialState<Elastic>::FsiTrialState(const FsiAcceptedState& state,TimeScheme scheme)
+    : bdf2(scheme==TimeScheme::bdf2),alpha(scheme==TimeScheme::generalized_alpha),
+      alpha_endpoint(alpha?state.physical.size():0),alpha_reduced(alpha?state.accepted.size():0),
+      next_solid(Elastic?state.solid_d.size():0),next_fluid_rate(state.fluid_rate.size()),
+      next_mesh_velocity(state.mesh_velocity.size()),next_mesh_acceleration(state.mesh_acceleration.size()),
+      next_solid_acceleration(state.solid_acceleration.size()) {}
+
+template<bool Elastic>
+void FsiTrialState<Elastic>::prepare(const FsiAcceptedState& state,const std::vector<bool>& interface,
+    const TimeDerivative& derivative,const FsiKinematics& maps) {
+    const bool bdf_history=derivative.order==2;
+    if(bdf_history) {
+        state.physical_history.reference_into(state.physical,derivative,effective_physical);
+        if constexpr(Elastic) state.displacement_history.reference_into(state.solid_d,derivative,effective_d);
+    }
+    if(maps.alpha_step) {
+        effective_physical.resize(state.physical.size());
+        if constexpr(Elastic) effective_d.resize(state.solid_d.size());
+        for(std::size_t n=0;n<interface.size();++n) {
+            const auto pressure_slot=Layout::dof(n,Layout::pressure);
+            effective_physical[pressure_slot]=state.physical[pressure_slot];
+            const auto& grid_map=interface[n]?maps.solid_map:maps.interior_mesh_map;
+            for(int c=0;c<Space3::dimension;++c) {
+                const auto vector=Tet4Vector::dof(n,c),flow=Layout::dof(n,c),grid=Layout::dof(n,Layout::mesh_offset+c);
+                effective_physical[flow]=maps.fluid_map.reference(state.physical[flow],state.fluid_rate[vector]);
+                effective_physical[grid]=grid_map.displacement_reference(state.physical[grid],state.mesh_velocity[vector],state.mesh_acceleration[vector]);
+                if constexpr(Elastic) {
+                    const auto structure=Layout::dof(n,Layout::structure_offset+c);
+                    effective_physical[structure]=maps.solid_map.reference(state.physical[structure],state.solid_acceleration[vector]);
+                    effective_d[vector]=maps.solid_map.displacement_reference(state.solid_d[vector],state.physical[structure],state.solid_acceleration[vector]);
+                }
+            }
+        }
+    }
+    const auto& body=state.body;
+    reference_body=body;
+    if(derivative.order==2) {
+        const auto& previous=state.body_history.previous;
+        reference_body={derivative.reference(body.position,previous[0]),derivative.reference(body.velocity,previous[1])};
+    }
+    if(maps.alpha_step) reference_body={
+        maps.solid_map.displacement_reference(body.position,body.velocity,state.body_acceleration),
+        maps.solid_map.reference(body.velocity,state.body_acceleration)};
+}
+
+template<bool Elastic>
+void FsiTrialState<Elastic>::recover_endpoint(const FsiAcceptedState& state,const ReducedLayout& reduced,
+    const FsiKinematics& maps,const std::vector<double>& reference_d,
+    const std::vector<double>& next,const std::vector<double>& solution) {
+    const auto& interface=reduced.interface_nodes;
+    const auto& reference_physical=maps.alpha_step?effective_physical:state.physical;
+    next_body_acceleration=state.body_acceleration;
+    next_body=state.body;
+    if(maps.alpha_step) {
+        for(std::size_t i=0;i<alpha_endpoint.size();++i) alpha_endpoint[i]=maps.fluid_map.endpoint(state.physical[i],next[i]);
+        for(std::size_t i=0;i<alpha_reduced.size();++i) alpha_reduced[i]=maps.fluid_map.endpoint(state.accepted[i],solution[i]);
+    }
+    for(std::size_t n=0;n<interface.size();++n) for(int c=0;c<Space3::dimension;++c) {
+        const auto vector=Tet4Vector::dof(n,c),flow=Layout::dof(n,c),grid=Layout::dof(n,Layout::mesh_offset+c);
+        if(Elastic) {
+            const auto structure=Layout::dof(n,Layout::structure_offset+c);
+            const double stage_d=reference_d[vector]+maps.mesh_dt*next[structure];
+            next_solid[vector]=maps.alpha_step?maps.solid_map.endpoint(state.solid_d[vector],stage_d):stage_d;
+            if(alpha) next_solid_acceleration[vector]=maps.alpha_step?maps.solid_map.endpoint_rate(state.physical[structure],state.solid_acceleration[vector],next[structure]):(next[structure]-state.physical[structure])/maps.dt;
+        }
+        if(alpha) {
+            next_fluid_rate[vector]=maps.alpha_step?maps.fluid_map.endpoint_rate(state.physical[flow],state.fluid_rate[vector],next[flow]):(next[flow]-state.physical[flow])/maps.dt;
+            // The shared trace is already a velocity unknown. Recovering it
+            // by subtracting two displacements loses digits on small retries.
+            const double stage_w=interface[n]?
+                (Elastic?next[Layout::dof(n,Layout::structure_offset+c)]:(c==0?solution[reduced.body_local]:0)):
+                (next[grid]-reference_physical[grid])/maps.interior_mesh_dt;
+            const auto& grid_map=interface[n]?maps.solid_map:maps.interior_mesh_map;
+            next_mesh_velocity[vector]=maps.alpha_step?grid_map.endpoint(state.mesh_velocity[vector],stage_w):stage_w;
+            next_mesh_acceleration[vector]=maps.alpha_step?grid_map.endpoint_rate(state.mesh_velocity[vector],state.mesh_acceleration[vector],stage_w):(stage_w-state.mesh_velocity[vector])/maps.dt;
+        }
+    }
+    if constexpr(!Elastic) {
+        const double v=solution[reduced.body_local],stage_position=reference_body.position+maps.mesh_dt*v;
+        next_body={maps.alpha_step?maps.solid_map.endpoint(state.body.position,stage_position):stage_position,maps.alpha_step?maps.solid_map.endpoint(state.body.velocity,v):v};
+        if(alpha) next_body_acceleration=maps.alpha_step?maps.solid_map.endpoint_rate(state.body.velocity,state.body_acceleration,v):(v-state.body.velocity)/maps.dt;
+    }
+}
+
+template<bool Elastic>
+std::array<double,4> FsiTrialState<Elastic>::validate_geometry(MPI_Comm comm,const MeshPartition& mesh,
+    const FsiConfig& f,const std::vector<bool>& fluid_cell,const std::vector<bool>& solid_cell,
+    const std::vector<double>& reference_d,double mesh_dt,const std::vector<double>& next,
+    const std::vector<double>& next_physical) const {
+    const bool dual=!f.domains.solid_mesh.empty();
+    // The last MIN lane carries severity: 0 valid, -1/-2 retry, -3 fatal.
+    // One reduction gives both an agreed decision and the quality statistics.
+    double quality[5]{};
+    std::fill_n(quality,4,std::numeric_limits<double>::infinity());
+    bool checking_endpoint=false;
+    std::exception_ptr fatal;
+    try {
+        for(std::size_t e=0;e<mesh.cells.size();++e) {
+            Tet4Topology::Nodal<Point> ref,stage_xyz,end_xyz;
+            const auto& cell=mesh.cells[e];
+            if(fluid_cell[e]) {
+                for(int a=0;a<4;++a) for(int c=0;c<3;++c) {
+                    const auto n=cell.nodes[a]; ref[a][c]=mesh.nodes[n].position[c];
+                    stage_xyz[a][c]=ref[a][c]+next[Layout::dof(n,Layout::mesh_offset+c)];
+                    end_xyz[a][c]=ref[a][c]+next_physical[Layout::dof(n,Layout::mesh_offset+c)];
+                }
+                checking_endpoint=false;
+                quality[0]=std::min(quality[0],fsi_volume_ratio(ref,stage_xyz));
+                checking_endpoint=true;
+                quality[2]=std::min(quality[2],fsi_volume_ratio(ref,end_xyz));
+            }
+            if(solid_cell[e]) {
+                for(int a=0;a<4;++a) for(int c=0;c<3;++c) {
+                    const auto n=cell.nodes[a];
+                    ref[a][c]=(!dual&&c==0?1+f.thickness*(1-mesh.nodes[n].position[0]):mesh.nodes[n].position[c]);
+                    stage_xyz[a][c]=ref[a][c]+reference_d[3*n+c]+mesh_dt*next[Layout::dof(n,Layout::structure_offset+c)];
+                    end_xyz[a][c]=ref[a][c]+next_solid[3*n+c];
+                }
+                if(!dual) {std::swap(ref[1],ref[2]);std::swap(stage_xyz[1],stage_xyz[2]);std::swap(end_xyz[1],end_xyz[2]);}
+                checking_endpoint=false;
+                quality[1]=std::min(quality[1],fsi_volume_ratio(ref,stage_xyz));
+                checking_endpoint=true;
+                quality[3]=std::min(quality[3],fsi_volume_ratio(ref,end_xyz));
+            }
+        }
+    } catch(const StepRejected&) {quality[4]=checking_endpoint?-2.:-1.;}
+    catch(...) {fatal=std::current_exception();quality[4]=-3.;}
+    if(!Elastic) quality[1]=quality[3]=1;
+    collective::check(comm,MPI_Allreduce(MPI_IN_PLACE,quality,5,MPI_DOUBLE,MPI_MIN,comm));
+    if(quality[4]==-3.) collective::local_stage(comm,"FSI geometry",[&] {if(fatal) std::rethrow_exception(fatal);});
+    if(quality[4]<0) throw StepRejected(quality[4]==-2.?"Invalid FSI endpoint geometry":"Invalid FSI stage geometry");
+    return {quality[0],quality[1],quality[2],quality[3]};
+}
+
+template<bool Elastic>
+void FsiTrialState<Elastic>::commit(FsiAcceptedState& state,TimeStepper& clock,
+    std::vector<double>& next_reduced,std::vector<double>& next_physical,
+    std::vector<OutletState>& next_outlet_state) {
+    const double dt=clock.dt();
+    // TimeStepper checks progress before mutating its clock. All field and
+    // history updates below use preallocated storage and cannot reject a step.
+    clock.accept();
+    const bool event=clock.at_event();
+    if(bdf2) {
+        // Rotate [previous,accepted,candidate] instead of copying full fields.
+        state.physical_history.previous.swap(state.physical);
+        if constexpr(Elastic) state.displacement_history.previous.swap(state.solid_d);
+        else std::copy(state.solid_d.begin(),state.solid_d.end(),state.displacement_history.previous.begin());
+        state.body_history.previous[0]=state.body.position;
+        state.body_history.previous[1]=state.body.velocity;
+        state.physical_history.previous_dt=state.displacement_history.previous_dt=state.body_history.previous_dt=event?0.:dt;
+    }
+    state.accepted.swap(next_reduced);
+    state.physical.swap(next_physical);
+    if constexpr(Elastic) state.solid_d.swap(next_solid);
+    state.body=next_body;
+    state.outlet_state.swap(next_outlet_state);
+    if(alpha) {
+        state.fluid_rate.swap(next_fluid_rate);
+        state.mesh_velocity.swap(next_mesh_velocity);
+        state.mesh_acceleration.swap(next_mesh_acceleration);
+        state.solid_acceleration.swap(next_solid_acceleration);
+        state.body_acceleration=next_body_acceleration;
+        state.alpha_ready=!event;
+    }
+}
+
+template struct FsiTrialState<false>;
+template struct FsiTrialState<true>;
 
 std::uint64_t fsi_state_signature(const MeshPartition& mesh,const Config& config,bool Elastic) {
     const auto& f=config.fsi;

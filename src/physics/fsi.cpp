@@ -33,6 +33,26 @@
 namespace eonsim {
 using namespace fsi_detail;
 using fsi_output_detail::output_stage;
+namespace {
+// A numerical domain failure during local replay must remain retryable on
+// every rank. Only the failure path broadcasts the diagnostic and origin.
+template<class Work> void trial_observation(MPI_Comm comm,const char* phase,Work&& work) {
+    std::exception_ptr error;
+    int severity=0;
+    try {work();}
+    catch(const StepRejected&) {severity=1;error=std::current_exception();}
+    catch(...) {severity=2;error=std::current_exception();}
+    int worst=0;
+    collective::check(comm,MPI_Allreduce(&severity,&worst,1,MPI_INT,MPI_MAX,comm));
+    if(!worst) return;
+    try {
+        output_stage(comm,phase,[&] {if(severity==worst) std::rethrow_exception(error);});
+    } catch(const std::runtime_error& failure) {
+        if(worst==1) throw StepRejected(failure.what());
+        throw;
+    }
+}
+} // namespace
 double fsi_pressure(const FsiConfig& config,double time) {
     return config.pressure_time?config.pressure_time->value_at(config.pressure,time):config.pressure;
 }
@@ -233,16 +253,8 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
     auto& physical=accepted_state.physical;
     auto& solid_d=accepted_state.solid_d;
     auto& outlet_state=accepted_state.outlet_state;
-    auto& body=accepted_state.body;
-    auto& fluid_rate=accepted_state.fluid_rate;
-    auto& mesh_velocity=accepted_state.mesh_velocity;
-    auto& mesh_acceleration=accepted_state.mesh_acceleration;
-    auto& solid_acceleration=accepted_state.solid_acceleration;
-    auto& body_acceleration=accepted_state.body_acceleration;
     auto& alpha_ready=accepted_state.alpha_ready;
     auto& physical_history=accepted_state.physical_history;
-    auto& displacement_history=accepted_state.displacement_history;
-    auto& body_history=accepted_state.body_history;
     // A zero-ramp inlet is present in the initial physical state as well.
     const double initial_inlet_scale=inlet_scale(0);
     for(std::size_t n=0;n<mesh.nodes.size();++n) if(inlet_nodes[n])
@@ -435,13 +447,7 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
     const double loop_start=phase_clock();
     double last_accept=loop_start;
     std::vector<FsiStepMeshElasticity> step_mesh;
-    // Attempt-local values keep their storage across retries. The assembler's
-    // full-state buffer also holds the converged stage through diagnostics.
-    std::vector<double> effective_physical,effective_d;
-    std::vector<double> alpha_endpoint(alpha?physical.size():0),alpha_reduced(alpha?accepted.size():0);
-    std::vector<double> next_solid(Elastic?solid_d.size():0);
-    std::vector<double> next_fluid_rate(fluid_rate.size()),next_mesh_velocity(mesh_velocity.size()),
-        next_mesh_acceleration(mesh_acceleration.size()),next_solid_acceleration(solid_acceleration.size());
+    FsiTrialState<Elastic> trial(accepted_state,config.time_integration.scheme);
     int prepared_mesh_step=0;
     while(clock.active(config.stop_after)) {
         const double attempt_start=phase_clock();
@@ -463,43 +469,16 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
         const double mesh_dt=alpha_step?solid_map.displacement_dt():derivative.effective_dt;
         const double interior_mesh_dt=alpha_step?interior_mesh_map.displacement_dt():derivative.effective_dt;
         const auto outlet_stages=rcr_stages(outlets,outlet_state,alpha_step,fluid_map,derivative,integration_dt,evaluation_time);
-        const bool bdf_history=derivative.order==2;
-        if(bdf_history) {
-            physical_history.reference_into(physical,derivative,effective_physical);
-            if constexpr(Elastic) displacement_history.reference_into(solid_d,derivative,effective_d);
-        }
-        if(alpha_step) {
-            effective_physical.resize(physical.size());
-            if constexpr(Elastic) effective_d.resize(solid_d.size());
-            for(std::size_t n=0;n<mesh.nodes.size();++n) {
-                const auto pressure_slot=Layout::dof(n,Layout::pressure);
-                effective_physical[pressure_slot]=physical[pressure_slot];
-                const auto& grid_map=interface[n]?solid_map:interior_mesh_map;
-                for(int c=0;c<Space3::dimension;++c) {
-                    const auto vector=Tet4Vector::dof(n,c),flow=Layout::dof(n,c),grid=Layout::dof(n,Layout::mesh_offset+c);
-                    effective_physical[flow]=fluid_map.reference(physical[flow],fluid_rate[vector]);
-                    effective_physical[grid]=grid_map.displacement_reference(physical[grid],mesh_velocity[vector],mesh_acceleration[vector]);
-                    if constexpr(Elastic) {
-                        const auto structure=Layout::dof(n,Layout::structure_offset+c);
-                        effective_physical[structure]=solid_map.reference(physical[structure],solid_acceleration[vector]);
-                        effective_d[vector]=solid_map.displacement_reference(solid_d[vector],physical[structure],solid_acceleration[vector]);
-                    }
-                }
-            }
-        }
-        const auto& reference_physical=bdf_history||alpha_step?effective_physical:physical;
-        const auto& reference_d=Elastic&&(bdf_history||alpha_step)?effective_d:solid_d;
-        RigidState reference_body=body;
-        if(bdf2) {
-            const auto state=body_history.reference({body.position,body.velocity},derivative);
-            reference_body={state[0],state[1]};
-        }
-        if(alpha_step) reference_body={solid_map.displacement_reference(body.position,body.velocity,body_acceleration),solid_map.reference(body.velocity,body_acceleration)};
+        const FsiKinematics maps{fluid_map,solid_map,interior_mesh_map,alpha_step,dt,mesh_dt,interior_mesh_dt};
+        trial.prepare(accepted_state,interface,derivative,maps);
+        const bool use_reference=derivative.order==2||alpha_step;
+        const auto& reference_physical=use_reference?trial.effective_physical:physical;
+        const auto& reference_d=Elastic&&use_reference?trial.effective_d:solid_d;
+        const auto& reference_body=trial.reference_body;
         FsiStepAssembly<Elastic> assembly{mesh,reduced,f,fluid_cell,solid_cell,data,solid_geometry,
             support_offsets,support_faces,assembly_plan,cell_blocks,halo_slots,inlet_values,inlet_nodes,
             reference_d,reference_physical,reference_body,outlet_stages,stage_inlet_scale,mesh_dt,solid_dt,
             execution,system,workspace};
-        try {
         if(coupled_mesh&&prepared_mesh_step!=step) {
             output_stage(comm,"accepted mesh elasticity setup",[&] {
                 if(step_mesh.empty()) step_mesh.reserve(std::count(fluid_cell.begin(),fluid_cell.end(),true));
@@ -582,258 +561,189 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
                 assembly.assemble_phase(x,r,j,&halo_cells,false);
             };
         }
-        const double solve_start=phase_clock();
-        auto solved=system.solve(config.solver,accepted,{}, {},assemble,phases);
-        const double solve_end=phase_clock();
-        if(execution.verify_projection_action) {
-            for(const std::string field:{"all","velocity","pressure","mesh","structure","interface"}) {
-                const auto errors=assembly.verify_projected_action(comm,solved.values,field);
-                EONSIM_PETSC(PetscPrintf(comm,"reference_projection_action field=%s norm=%.17g assembled_relative=%.17g central_relative=%.17g\n",
-                    field.c_str(),errors[0],errors[1],errors[2]));
-            }
-        }
-        if(execution.matrix_free&&execution.assembly_report) {
-            unsigned long long cache_bytes=workspace.fluid_action_cache.capacity()*sizeof(FsiElementLinearization)+workspace.solid_action_cache.capacity()*sizeof(SolidElementLinearization);
-            for(const auto& cache:workspace.fluid_action_cache) {
-                cache_bytes+=cache.faces.capacity()*sizeof(FsiElementLinearization::Face);
-                for(const auto& face:cache.faces)
-                    cache_bytes+=face.backflow.capacity()*sizeof(FsiElementLinearization::BackflowPoint);
-            }
-            const unsigned long long local_counts[]{workspace.prepared_action_cells,workspace.cached_action_cells,workspace.simd_action_batches,
-                static_cast<unsigned long long>(owned_cells.size()),static_cast<unsigned long long>(halo_cells.size()),cache_bytes};
-            unsigned long long global_counts[6]{};
-            MPI_Reduce(local_counts,global_counts,6,MPI_UNSIGNED_LONG_LONG,MPI_SUM,0,comm);
-            EONSIM_PETSC(PetscPrintf(comm,"fsi_action_report partial_assembly=%d simd=%d overlap=%d prepared_cells=%llu cached_actions=%llu simd_batches=%llu owned_cells=%llu halo_cells=%llu cache_bytes=%llu\n",
-                int(execution.partial_assembly),int(execution.action_simd),int(execution.action_overlap),global_counts[0],global_counts[1],global_counts[2],global_counts[3],global_counts[4],global_counts[5]));
-        }
-        assembly.expand_into(solved.values,workspace.assembly_state);
+        NonlinearResult solved;
         const auto& next=workspace.assembly_state;
-        double local[4]{},global[4]{};
+        auto& next_physical=alpha_step?trial.alpha_endpoint:workspace.assembly_state;
+        auto& next_reduced=alpha_step?trial.alpha_reduced:solved.values;
+        double local[4]{},global[4]{},surface[8]{},old_volume=0,body_power=0,solve_end=0;
+        std::array<double,4> min_quality{};
+        std::array<double,5> stage_mass{},endpoint_mass{},support_history{};
+        RcrTrial rcr_trial;
         const bool audit_power=execution.power_audit_step==-1||execution.power_audit_step==step;
         std::vector<PowerOperands> power_terms;
-        if(audit_power) output_stage(comm,"power audit allocation",[&] {
-            // Reserve before the replay so allocation failures propagate collectively.
-            auto capacity=assembly_plan.interface_cells.size()*Tet4Topology::nodes*Space3::dimension;
-            for(const auto& port:reduced.outlets)
-                capacity+=port.flux_weights.size()+Tri3Topology::nodes*port.moving_faces.size();
-            power_terms.reserve(capacity);
-        });
-        measured(workspace.events.force_replay,[&] {
-            std::vector<double> r,j;
-            r.reserve(Layout::dofs);
-            for(const auto e:assembly_plan.interface_cells) {
-                assembly.local_residual(e,next,false,{0,nc},r,j,workspace.unmeasured);
-                if(mesh.reference_projection) {
-                    for(int a=0;a<Tet4Topology::nodes;++a) {
-                        const auto n=mesh.cells[e].nodes[a];if(!interface[n])continue;
-                        if(fluid_cell[e]) {
-                            local[0]-=r[nc*a];
-                            reduced.slot(nc*n,1.).test([&](PetscInt,double w){local[1]+=w*r[nc*a];});
-                            for(int c=0;c<3;++c)local[2]-=r[nc*a+c]*next[nc*n+c];
-                        }
-                        if(solid_cell[e]) {
-                            reduced.slot(nc*n+Layout::structure_offset,1.).test([&](PetscInt,double w){local[1]+=w*r[nc*a+Layout::structure_offset];});
-                            for(int c=0;c<3;++c)local[3]+=r[nc*a+Layout::structure_offset+c]*next[nc*n+Layout::structure_offset+c];
-                        }
-                    }
-                    continue;
-                }
-                for(int a=0;a<Tet4Topology::nodes;++a) if(interface[mesh.cells[e].nodes[a]]) {
-                    local[0]-=r[nc*a];
-                    if(Elastic&&reduced.global[Layout::dof(mesh.cells[e].nodes[a],Layout::structure_offset)]>=0)
-                        local[1]+=r[nc*a]+r[Layout::dof(a,Layout::structure_offset)];
-                    for(int c=0;c<Space3::dimension;++c) {
-                        const auto n=mesh.cells[e].nodes[a];
-                        const double velocity=next[Layout::dof(n,c)];
-                        local[2]-=r[Layout::dof(a,c)]*velocity;
-                        if(Elastic) local[3]+=r[Layout::dof(a,Layout::structure_offset+c)]*velocity;
-                        if(audit_power) power_terms.push_back({mesh.cells[e].global_id,mesh.nodes[n].global_id,c,false,
-                            velocity,r[Layout::dof(a,c)],r[Layout::dof(a,Layout::structure_offset+c)]});
-                    }
-                }
-            }
-        });
-        for(const auto& port:reduced.outlets)
-            outlet_weights(port,next,nc,[&](std::size_t slot,double weight) {
-                if(!interface[slot/nc]) return;
-                const double force=weight*solved.values[port.local];
-                if(slot%nc==0) local[0]-=force;
-                local[2]-=force*next[slot];
-                if(audit_power) power_terms.push_back({port.pressure,mesh.nodes[slot/nc].global_id,
-                    static_cast<int>(slot%nc),true,next[slot],force,0.});
-            });
-        MPI_Allreduce(local,global,4,MPI_DOUBLE,MPI_SUM,comm);
-        result.fluid_force=global[0];
-        // BE and BDF2 solve directly for the endpoint. A distinct endpoint is
-        // needed only on a generalized-alpha stage, including for pressure output.
-        auto& next_physical=alpha_step?alpha_endpoint:workspace.assembly_state;
-        auto& next_reduced=alpha_step?alpha_reduced:solved.values;
-        double next_body_acceleration=body_acceleration;
-        RigidState next_body=body;
-        if(alpha_step) {
-            for(std::size_t i=0;i<next_physical.size();++i) next_physical[i]=fluid_map.endpoint(physical[i],next[i]);
-            for(std::size_t i=0;i<next_reduced.size();++i) next_reduced[i]=fluid_map.endpoint(accepted[i],solved.values[i]);
-        }
-        for(std::size_t n=0;n<mesh.nodes.size();++n) for(int c=0;c<Space3::dimension;++c) {
-            const auto vector=Tet4Vector::dof(n,c),flow=Layout::dof(n,c),grid=Layout::dof(n,Layout::mesh_offset+c);
-            if(Elastic) {
-                const auto structure=Layout::dof(n,Layout::structure_offset+c);
-                const double stage_d=reference_d[vector]+mesh_dt*next[structure];
-                next_solid[vector]=alpha_step?solid_map.endpoint(solid_d[vector],stage_d):stage_d;
-                if(alpha) next_solid_acceleration[vector]=alpha_step?solid_map.endpoint_rate(physical[structure],solid_acceleration[vector],next[structure]):(next[structure]-physical[structure])/dt;
-            }
-            if(alpha) {
-                next_fluid_rate[vector]=alpha_step?fluid_map.endpoint_rate(physical[flow],fluid_rate[vector],next[flow]):(next[flow]-physical[flow])/dt;
-                // The shared trace is already a velocity unknown. Recovering it
-                // by subtracting two displacements loses digits on small retries.
-                const double stage_w=interface[n]?
-                    (Elastic?next[Layout::dof(n,Layout::structure_offset+c)]:(c==0?solved.values[reduced.body_local]:0)):
-                    (next[grid]-reference_physical[grid])/interior_mesh_dt;
-                const auto& grid_map=interface[n]?solid_map:interior_mesh_map;
-                next_mesh_velocity[vector]=alpha_step?grid_map.endpoint(mesh_velocity[vector],stage_w):stage_w;
-                next_mesh_acceleration[vector]=alpha_step?grid_map.endpoint_rate(mesh_velocity[vector],mesh_acceleration[vector],stage_w):(stage_w-mesh_velocity[vector])/dt;
-            }
-        }
-        if(!Elastic) {
-            const double v=solved.values[reduced.body_local],position=reference_body.position+mesh_dt*v;
-            result.balance=rigid_residual({f.mass,f.damping,f.stiffness},reference_body,solid_dt,v,result.fluid_force,mesh_dt);
-            next_body={alpha_step?solid_map.endpoint(body.position,position):position,alpha_step?solid_map.endpoint(body.velocity,v):v};
-            if(alpha) next_body_acceleration=alpha_step?solid_map.endpoint_rate(body.velocity,body_acceleration,v):(v-body.velocity)/dt;
-        }
-        // Both stage and extrapolated endpoint must be valid before any history commit.
-        double quality[4]; std::fill(std::begin(quality),std::end(quality),std::numeric_limits<double>::infinity());
-        int invalid=0,any_invalid=0; bool checking_endpoint=false;
+        const double solve_start=phase_clock();
         try {
-            for(std::size_t e=0;e<mesh.cells.size();++e) {
-                Tet4Topology::Nodal<Point> ref,stage_xyz,end_xyz;
-                const auto& cell=mesh.cells[e];
-                if(fluid_cell[e]) {
-                    for(int a=0;a<4;++a) for(int c=0;c<3;++c) {
-                        const auto n=cell.nodes[a]; ref[a][c]=mesh.nodes[n].position[c];
-                        stage_xyz[a][c]=ref[a][c]+next[Layout::dof(n,Layout::mesh_offset+c)];
-                        end_xyz[a][c]=ref[a][c]+next_physical[Layout::dof(n,Layout::mesh_offset+c)];
+            solved=system.solve(config.solver,accepted,{}, {},assemble,phases);
+            solve_end=phase_clock();
+            if(execution.verify_projection_action) {
+                for(const std::string field:{"all","velocity","pressure","mesh","structure","interface"}) {
+                    const auto errors=assembly.verify_projected_action(comm,solved.values,field);
+                    EONSIM_PETSC(PetscPrintf(comm,"reference_projection_action field=%s norm=%.17g assembled_relative=%.17g central_relative=%.17g\n",
+                        field.c_str(),errors[0],errors[1],errors[2]));
+                }
+            }
+            if(execution.matrix_free&&execution.assembly_report) {
+                unsigned long long cache_bytes=workspace.fluid_action_cache.capacity()*sizeof(FsiElementLinearization)+workspace.solid_action_cache.capacity()*sizeof(SolidElementLinearization);
+                for(const auto& cache:workspace.fluid_action_cache) {
+                    cache_bytes+=cache.faces.capacity()*sizeof(FsiElementLinearization::Face);
+                    for(const auto& face:cache.faces)
+                        cache_bytes+=face.backflow.capacity()*sizeof(FsiElementLinearization::BackflowPoint);
+                }
+                const unsigned long long local_counts[]{workspace.prepared_action_cells,workspace.cached_action_cells,workspace.simd_action_batches,
+                    static_cast<unsigned long long>(owned_cells.size()),static_cast<unsigned long long>(halo_cells.size()),cache_bytes};
+                unsigned long long global_counts[6]{};
+                MPI_Reduce(local_counts,global_counts,6,MPI_UNSIGNED_LONG_LONG,MPI_SUM,0,comm);
+                EONSIM_PETSC(PetscPrintf(comm,"fsi_action_report partial_assembly=%d simd=%d overlap=%d prepared_cells=%llu cached_actions=%llu simd_batches=%llu owned_cells=%llu halo_cells=%llu cache_bytes=%llu\n",
+                    int(execution.partial_assembly),int(execution.action_simd),int(execution.action_overlap),global_counts[0],global_counts[1],global_counts[2],global_counts[3],global_counts[4],global_counts[5]));
+            }
+            trial_observation(comm,"interface force replay",[&] {
+                assembly.expand_into(solved.values,workspace.assembly_state);
+                if(audit_power) {
+                    auto capacity=assembly_plan.interface_cells.size()*Tet4Topology::nodes*Space3::dimension;
+                    for(const auto& port:reduced.outlets)
+                        capacity+=port.flux_weights.size()+Tri3Topology::nodes*port.moving_faces.size();
+                    power_terms.reserve(capacity);
+                }
+                measured(workspace.events.force_replay,[&] {
+                    auto& r=workspace.element_residual;
+                    auto& j=workspace.element_tangent;
+                    for(const auto e:assembly_plan.interface_cells) {
+                        assembly.local_residual(e,next,false,{0,nc},r,j,workspace.unmeasured);
+                        if(mesh.reference_projection) {
+                            for(int a=0;a<Tet4Topology::nodes;++a) {
+                                const auto n=mesh.cells[e].nodes[a];if(!interface[n])continue;
+                                if(fluid_cell[e]) {
+                                    local[0]-=r[nc*a];
+                                    reduced.slot(nc*n,1.).test([&](PetscInt,double w){local[1]+=w*r[nc*a];});
+                                    for(int c=0;c<3;++c)local[2]-=r[nc*a+c]*next[nc*n+c];
+                                }
+                                if(solid_cell[e]) {
+                                    reduced.slot(nc*n+Layout::structure_offset,1.).test([&](PetscInt,double w){local[1]+=w*r[nc*a+Layout::structure_offset];});
+                                    for(int c=0;c<3;++c)local[3]+=r[nc*a+Layout::structure_offset+c]*next[nc*n+Layout::structure_offset+c];
+                                }
+                            }
+                            continue;
+                        }
+                        for(int a=0;a<Tet4Topology::nodes;++a) if(interface[mesh.cells[e].nodes[a]]) {
+                            local[0]-=r[nc*a];
+                            if(Elastic&&reduced.global[Layout::dof(mesh.cells[e].nodes[a],Layout::structure_offset)]>=0)
+                                local[1]+=r[nc*a]+r[Layout::dof(a,Layout::structure_offset)];
+                            for(int c=0;c<Space3::dimension;++c) {
+                                const auto n=mesh.cells[e].nodes[a];
+                                const double velocity=next[Layout::dof(n,c)];
+                                local[2]-=r[Layout::dof(a,c)]*velocity;
+                                if(Elastic) local[3]+=r[Layout::dof(a,Layout::structure_offset+c)]*velocity;
+                                if(audit_power) power_terms.push_back({mesh.cells[e].global_id,mesh.nodes[n].global_id,c,false,
+                                    velocity,r[Layout::dof(a,c)],r[Layout::dof(a,Layout::structure_offset+c)]});
+                            }
+                        }
                     }
-                    checking_endpoint=false;
-                    quality[0]=std::min(quality[0],fsi_volume_ratio(ref,stage_xyz));
-                    checking_endpoint=true;
-                    quality[2]=std::min(quality[2],fsi_volume_ratio(ref,end_xyz));
-                }
-                if(solid_cell[e]) {
-                    for(int a=0;a<4;++a) for(int c=0;c<3;++c) {
-                        const auto n=cell.nodes[a];
-                        ref[a][c]=(!dual&&c==0?1+f.thickness*(1-mesh.nodes[n].position[0]):mesh.nodes[n].position[c]);
-                        stage_xyz[a][c]=ref[a][c]+reference_d[3*n+c]+mesh_dt*next[Layout::dof(n,Layout::structure_offset+c)];
-                        end_xyz[a][c]=ref[a][c]+next_solid[3*n+c];
-                    }
-                    if(!dual) {std::swap(ref[1],ref[2]);std::swap(stage_xyz[1],stage_xyz[2]);std::swap(end_xyz[1],end_xyz[2]);}
-                    checking_endpoint=false;
-                    quality[1]=std::min(quality[1],fsi_volume_ratio(ref,stage_xyz));
-                    checking_endpoint=true;
-                    quality[3]=std::min(quality[3],fsi_volume_ratio(ref,end_xyz));
-                }
-            }
-        } catch(const StepRejected&) {invalid=checking_endpoint?2:1;}
-        MPI_Allreduce(&invalid,&any_invalid,1,MPI_INT,MPI_MAX,comm);
-        if(any_invalid) throw StepRejected(any_invalid==2?"Invalid FSI endpoint geometry":"Invalid FSI stage geometry");
-        if(!Elastic) quality[1]=quality[3]=1;
-        double min_quality[4]; MPI_Allreduce(quality,min_quality,4,MPI_DOUBLE,MPI_MIN,comm);
-        double local_surface[8]{},surface[8]{};
-        output_stage(comm,"interface observation",[&] {
-            for(const auto& face:interface_faces) {
-                Tri3Topology::Nodal<Point> ref,current,displacement,velocity;
-                for(int a=0;a<3;++a) for(int c=0;c<3;++c) {
-                    const auto n=face[a]; ref[a][c]=mesh.nodes[n].position[c];
-                    displacement[a][c]=next_physical[Layout::dof(n,Layout::mesh_offset+c)];
-                    velocity[a][c]=next_physical[Layout::dof(n,c)]; current[a][c]=ref[a][c]+displacement[a][c];
-                }
-                const auto obs=fsi_surface_observation(ref,current,displacement,velocity);
-                for(int i=0;i<8;++i) local_surface[i]+=obs[i];
-            }
-        });
-        MPI_Allreduce(local_surface,surface,8,MPI_DOUBLE,MPI_SUM,comm);
-        if(!(surface[0]>0)) throw std::runtime_error("Empty FSI observation interface");
-        for(int i=2;i<8;++i) surface[i]/=surface[0];
-        if(Elastic) {
-            result.balance=global[1];
-            if(mesh.reference_projection) {
-                result.position=surface[2];
-                result.velocity=surface[5];
-            } else {
-                double average[3]{},sum[3]{};
-                for(std::size_t n=0;n<mesh.owned_nodes;++n) if(interface[n]) {
-                    average[0]+=next_solid[Tet4Vector::components*n];
-                    average[1]+=next_physical[Layout::dof(n,Layout::structure_offset)];
-                    average[2]+=1;
-                }
-                MPI_Allreduce(average,sum,3,MPI_DOUBLE,MPI_SUM,comm);
-                result.position=sum[0]/sum[2];
-                result.velocity=sum[1]/sum[2];
-            }
-        } else {
-            result.position=next_body.position; result.velocity=next_body.velocity;
-        }
-        std::array<double,5> stage_mass{},endpoint_mass{};
-        double old_volume=0;
-        auto rcr_trial=evaluate_rcr_trial(comm,reduced,f,outlet_state,outlet_stages,solved.values,
-            next,next_physical,next_reduced,alpha_step,fluid_map,dt,moving_port);
-        auto& outlet_flow=rcr_trial.flow;
-        auto& port_values=rcr_trial.observations;
-        auto& next_outlet_state=rcr_trial.state;
-        if(mass_history) measured(workspace.events.mass_observe,[&] {
-            // Reduce both observed states together. Restart from the physical
-            // checkpoint and reuse an endpoint only after the step is accepted.
-            std::array<double,11> values{};
-            output_stage(comm,"mass observation",[&] {
-                const auto stage=local_mass_observation(next);
-                std::copy(stage.begin(),stage.end(),values.begin());
-                if(alpha_step) {
-                    const auto endpoint=local_mass_observation(next_physical);
-                    std::copy(endpoint.begin(),endpoint.end(),values.begin()+5);
-                }
-                if(!accepted_mass_volume) values[10]=local_mass_observation(physical)[0];
+                });
+                for(const auto& port:reduced.outlets)
+                    outlet_weights(port,next,nc,[&](std::size_t slot,double weight) {
+                        if(!interface[slot/nc]) return;
+                        const double force=weight*solved.values[port.local];
+                        if(slot%nc==0) local[0]-=force;
+                        local[2]-=force*next[slot];
+                        if(audit_power) power_terms.push_back({port.pressure,mesh.nodes[slot/nc].global_id,
+                            static_cast<int>(slot%nc),true,next[slot],force,0.});
+                    });
             });
-            MPI_Allreduce(MPI_IN_PLACE,values.data(),static_cast<int>(values.size()),MPI_DOUBLE,MPI_SUM,comm);
-            std::copy_n(values.begin(),5,stage_mass.begin());
-            if(alpha_step) std::copy_n(values.begin()+5,5,endpoint_mass.begin());
-            else endpoint_mass=stage_mass;
-            old_volume=accepted_mass_volume.value_or(values[10]);
-        });
-        std::array<double,5> support_history{};
-        if(!supports.empty()&&f.output_interval>0) {
-            std::array<double,5> local_work{};
-            for(const auto& face:support_faces) {
-                const auto stage=observe_wall_support<Layout>(mesh,face,reference_d,next,mesh_dt);
-                const auto old=observe_wall_support<Layout>(mesh,face,solid_d,physical,0);
-                const auto end=observe_wall_support<Layout>(mesh,face,next_solid,next_physical,0);
-                local_work[0]+=stage.spring_energy;
-                local_work[1]+=stage.dissipation;
-                local_work[2]+=stage.power_on_wall;
-                local_work[3]+=end.spring_energy;
-                local_work[4]+=old.spring_energy-end.spring_energy-dt*stage.dissipation;
+            MPI_Allreduce(local,global,4,MPI_DOUBLE,MPI_SUM,comm);
+            trial.fluid_force=global[0];
+            trial.recover_endpoint(accepted_state,reduced,maps,reference_d,next,solved.values);
+            if constexpr(!Elastic) trial.balance=rigid_residual({f.mass,f.damping,f.stiffness},reference_body,solid_dt,
+                solved.values[reduced.body_local],trial.fluid_force,mesh_dt);
+            min_quality=trial.validate_geometry(comm,mesh,f,fluid_cell,solid_cell,reference_d,mesh_dt,next,next_physical);
+            double local_surface[8]{};
+            output_stage(comm,"interface observation",[&] {
+                for(const auto& face:interface_faces) {
+                    Tri3Topology::Nodal<Point> ref,current,displacement,velocity;
+                    for(int a=0;a<3;++a) for(int c=0;c<3;++c) {
+                        const auto n=face[a]; ref[a][c]=mesh.nodes[n].position[c];
+                        displacement[a][c]=next_physical[Layout::dof(n,Layout::mesh_offset+c)];
+                        velocity[a][c]=next_physical[Layout::dof(n,c)]; current[a][c]=ref[a][c]+displacement[a][c];
+                    }
+                    const auto obs=fsi_surface_observation(ref,current,displacement,velocity);
+                    for(int i=0;i<8;++i) local_surface[i]+=obs[i];
+                }
+            });
+            MPI_Allreduce(local_surface,surface,8,MPI_DOUBLE,MPI_SUM,comm);
+            if(!(surface[0]>0)) throw std::runtime_error("Empty FSI observation interface");
+            for(int i=2;i<8;++i) surface[i]/=surface[0];
+            if(Elastic) {
+                trial.balance=global[1];
+                if(mesh.reference_projection) {
+                    trial.position=surface[2];
+                    trial.velocity=surface[5];
+                } else {
+                    double average[3]{},sum[3]{};
+                    for(std::size_t n=0;n<mesh.owned_nodes;++n) if(interface[n]) {
+                        average[0]+=trial.next_solid[Tet4Vector::components*n];
+                        average[1]+=next_physical[Layout::dof(n,Layout::structure_offset)];
+                        average[2]+=1;
+                    }
+                    MPI_Allreduce(average,sum,3,MPI_DOUBLE,MPI_SUM,comm);
+                    trial.position=sum[0]/sum[2];
+                    trial.velocity=sum[1]/sum[2];
+                }
+            } else {
+                trial.position=trial.next_body.position; trial.velocity=trial.next_body.velocity;
             }
-            MPI_Allreduce(local_work.data(),support_history.data(),5,MPI_DOUBLE,MPI_SUM,comm);
-            for(double value:support_history) if(!std::isfinite(value))
-                throw std::runtime_error("Nonfinite FSI wall support history");
+            rcr_trial=evaluate_rcr_trial(comm,reduced,f,outlet_state,outlet_stages,solved.values,
+                next,next_physical,next_reduced,alpha_step,fluid_map,dt,moving_port);
+            if(mass_history) measured(workspace.events.mass_observe,[&] {
+                // Reduce both observed states together. Restart from the physical
+                // checkpoint and reuse an endpoint only after the step is accepted.
+                std::array<double,11> values{};
+                output_stage(comm,"mass observation",[&] {
+                    const auto stage=local_mass_observation(next);
+                    std::copy(stage.begin(),stage.end(),values.begin());
+                    if(alpha_step) {
+                        const auto endpoint=local_mass_observation(next_physical);
+                        std::copy(endpoint.begin(),endpoint.end(),values.begin()+5);
+                    }
+                    if(!accepted_mass_volume) values[10]=local_mass_observation(physical)[0];
+                });
+                MPI_Allreduce(MPI_IN_PLACE,values.data(),static_cast<int>(values.size()),MPI_DOUBLE,MPI_SUM,comm);
+                std::copy_n(values.begin(),5,stage_mass.begin());
+                if(alpha_step) std::copy_n(values.begin()+5,5,endpoint_mass.begin());
+                else endpoint_mass=stage_mass;
+                old_volume=accepted_mass_volume.value_or(values[10]);
+            });
+            if(!supports.empty()&&f.output_interval>0) {
+                std::array<double,5> local_work{};
+                trial_observation(comm,"wall support observation",[&] {
+                    for(const auto& face:support_faces) {
+                        const auto stage=observe_wall_support<Layout>(mesh,face,reference_d,next,mesh_dt);
+                        const auto old=observe_wall_support<Layout>(mesh,face,solid_d,physical,0);
+                        const auto end=observe_wall_support<Layout>(mesh,face,trial.next_solid,next_physical,0);
+                        local_work[0]+=stage.spring_energy;
+                        local_work[1]+=stage.dissipation;
+                        local_work[2]+=stage.power_on_wall;
+                        local_work[3]+=end.spring_energy;
+                        local_work[4]+=old.spring_energy-end.spring_energy-dt*stage.dissipation;
+                    }
+                });
+                MPI_Allreduce(local_work.data(),support_history.data(),5,MPI_DOUBLE,MPI_SUM,comm);
+                for(double value:support_history) if(!std::isfinite(value))
+                    throw std::runtime_error("Nonfinite FSI wall support history");
+            }
+            body_power=Elastic?global[3]:(trial.balance+trial.fluid_force)*solved.values[reduced.body_local];
+        } catch(const StepRejected& error) {
+            clock.reject(error.what());
+            if(mesh.rank==0) std::cout << "step_retry=" << clock.retries << " time=" << clock.time << " next_dt=" << clock.next_dt << '\n';
+            continue;
         }
-        const double body_power=Elastic?global[3]:(result.balance+result.fluid_force)*solved.values[reduced.body_local];
-        if(bdf2) { physical_history.commit(physical,dt); displacement_history.commit(solid_d,dt); body_history.commit({body.position,body.velocity},dt); }
-        accepted.swap(next_reduced);
-        physical.swap(next_physical);
-        if constexpr(Elastic) solid_d.swap(next_solid);
-        body=next_body;
-        outlet_state=std::move(next_outlet_state);
-        if(alpha) {
-            fluid_rate.swap(next_fluid_rate);
-            mesh_velocity.swap(next_mesh_velocity);
-            mesh_acceleration.swap(next_mesh_acceleration);
-            solid_acceleration.swap(next_solid_acceleration);
-            body_acceleration=next_body_acceleration;
-            alpha_ready=true;
-        }
-        clock.accept();
+        // No retry scope spans a commit, checkpoint or output publication.
+        trial.commit(accepted_state,clock,next_reduced,next_physical,rcr_trial.state);
+        result.fluid_force=trial.fluid_force;
+        result.balance=trial.balance;
+        result.position=trial.position;
+        result.velocity=trial.velocity;
         if(mass_history) accepted_mass_volume=endpoint_mass[0];
-        if(bdf2&&clock.at_event()) physical_history.previous_dt=displacement_history.previous_dt=body_history.previous_dt=0;
-        if(alpha&&clock.at_event()) alpha_ready=false;
+        const auto& outlet_flow=rcr_trial.flow;
+        const auto& port_values=rcr_trial.observations;
         const double commit_end=phase_clock();
         if(!config.checkpoint.empty()&&(step%f.checkpoint_interval==0||!clock.active(config.stop_after)))
             accepted_state.checkpoint(comm,config,mesh,signature,clock,step,Elastic);
@@ -915,10 +825,6 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
                       << " checkpoint_seconds=" << checkpoint_end-commit_end
                       << " output_report_seconds=" << now-checkpoint_end << '\n';
             last_accept=now;
-        }
-        } catch(const StepRejected& error) {
-            clock.reject(error.what());
-            if(mesh.rank==0) std::cout << "step_retry=" << clock.retries << " time=" << clock.time << " next_dt=" << clock.next_dt << '\n';
         }
     }
     if(f.output_interval>0||f.pressure_face_history) output_stage(comm,"history close",[&] {
