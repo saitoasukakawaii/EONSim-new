@@ -4,6 +4,8 @@
 #include <cmath>
 #include <algorithm>
 #include <map>
+#include <fstream>
+#include <sstream>
 #include <set>
 #include <stdexcept>
 #include <string>
@@ -326,17 +328,59 @@ void fluid_boundaries(const YAML::Node& f,FluidConfig& config,bool solid=false)
         return a.tag!=b.tag?a.tag<b.tag:a.components<b.components;
     });
 }
+// Register the YAML selector once. Coupling sub-blocks do not select a
+// second entry model. Reject duplicates before any model-specific parsing.
+PhysicsModel select_model(const YAML::Node& root) {
+    static const std::map<std::string,PhysicsModel> models{
+        {"poisson",PhysicsModel::poisson},{"fluid",PhysicsModel::fluid},
+        {"solid",PhysicsModel::solid},{"motion",PhysicsModel::motion},
+        {"fsi",PhysicsModel::fsi},{"fixed_interface",PhysicsModel::fixed_interface},
+        {"scalar2d",PhysicsModel::scalar2d},{"stokes2d",PhysicsModel::stokes2d},
+        {"scalar3d",PhysicsModel::scalar3d}};
+    static const std::set<std::string> common{"schema_version","mesh","output","solver","time_control","time","layout"};
+    if(!root.IsMap()) throw std::runtime_error("case must be a YAML mapping");
+    std::set<std::string> seen;
+    std::optional<PhysicsModel> selected;
+    for(const auto& entry:root) {
+        const auto key=entry.first.as<std::string>();
+        if(!seen.insert(key).second) throw std::runtime_error("Duplicate key: case."+key);
+        const auto model=models.find(key);
+        if(model==models.end()) {
+            if(!common.count(key)) throw std::runtime_error("Unknown key: case."+key);
+            continue;
+        }
+        if(selected) throw std::runtime_error("Select exactly one physics block");
+        selected=model->second;
+    }
+    if(!selected) throw std::runtime_error("Select exactly one physics block");
+    return *selected;
+}
 } // namespace
+
+std::string read_case_yaml(const std::filesystem::path& path)
+{
+    std::ifstream input(path,std::ios::binary);
+    if(!input) throw std::runtime_error("bad file: "+path.string());
+    std::ostringstream bytes;
+    bytes<<input.rdbuf();
+    if(input.bad()||bytes.bad()) throw std::runtime_error("Cannot read case: "+path.string());
+    return bytes.str();
+}
 
 Config read_config(const std::filesystem::path& path)
 {
-    const auto root = YAML::LoadFile(path.string());
-    keys(root, {"schema_version", "mesh", "output", "poisson", "fluid", "solid", "motion", "fsi", "solver", "time_control", "time", "scalar2d", "stokes2d", "scalar3d", "fixed_interface", "layout"}, "case");
+    return parse_config(path,read_case_yaml(path));
+}
+
+Config parse_config(const std::filesystem::path& path,const std::string& yaml)
+{
+    const auto root=YAML::Load(yaml);
+    Config config;
+    config.model=select_model(root);
     if(root["schema_version"]&&root["schema_version"].as<int>()!=1)
         throw std::runtime_error("Unsupported case.schema_version; this executable supports version 1");
     const auto physics = root["poisson"];
 
-    Config config;
     if(const auto layout=root["layout"]) {
         keys(layout,{"semantic_order","storage_order"},"layout");
         if(layout["semantic_order"])config.semantic_order=layout["semantic_order"].as<std::string>();
@@ -381,14 +425,6 @@ Config read_config(const std::filesystem::path& path)
     config.mesh = (directory / mesh).lexically_normal();
     config.output = (directory / output).lexically_normal();
     if (config.output.extension() != ".vtu") throw std::runtime_error("output must have a .vtu extension");
-    if (int(bool(root["fluid"])) + int(bool(root["solid"])) + int(bool(root["poisson"])) + int(bool(root["motion"])) + int(bool(root["fsi"])) + int(bool(root["scalar2d"])) + int(bool(root["stokes2d"])) + int(bool(root["scalar3d"])) + int(bool(root["fixed_interface"])) != 1) throw std::runtime_error("Select exactly one physics block");
-    config.scalar2d_problem=static_cast<bool>(root["scalar2d"]);
-    config.stokes2d_problem=static_cast<bool>(root["stokes2d"]);
-    config.scalar3d_problem=static_cast<bool>(root["scalar3d"]);
-    config.fluid_problem=static_cast<bool>(root["fluid"]);
-    config.solid_problem=static_cast<bool>(root["solid"]);
-    config.motion_problem=static_cast<bool>(root["motion"]);
-    config.fsi_problem=static_cast<bool>(root["fsi"]);
     if (physics) {
     keys(physics, {"diffusivity", "exact_solution", "dirichlet_tags"}, "poisson");
     config.diffusivity = physics["diffusivity"].as<double>();
@@ -405,7 +441,7 @@ Config read_config(const std::filesystem::path& path)
             throw std::runtime_error("dirichlet_tags must contain distinct positive physical tags");
     }
     if (tags.empty()) throw std::runtime_error("At least one Dirichlet physical tag is required");
-    } else if(config.fluid_problem) {
+    } else if(config.is(PhysicsModel::fluid)) {
         const auto f=root["fluid"];
         keys(f,{"mode","density","viscosity","pressure_drop","dt","steps","ramp_time","outlet","boundaries","pressure_gauge","pressure_normalization","regions","stabilization_tau","grad_div_viscosity"},"fluid");
         const auto mode=f["mode"].as<std::string>();
@@ -446,7 +482,7 @@ Config read_config(const std::filesystem::path& path)
             !std::isfinite(v.density+v.viscosity+v.pressure_drop+v.dt+v.ramp_time))
             throw std::runtime_error("Invalid fluid material/time configuration");
     }
-    if(config.solid_problem) {
+    if(config.is(PhysicsModel::solid)) {
         const auto s=root["solid"];
         keys(s,{"mode","young","poisson","density","traction","dt","steps","material","boundaries","regions"},"solid");
         auto& v=config.solid;
@@ -482,7 +518,7 @@ Config read_config(const std::filesystem::path& path)
         if(!(v.young>0 && v.poisson>-1 && v.poisson<.5 && v.density>0 && v.dt>0 && v.steps>0) ||
             !std::isfinite(v.young+v.poisson+v.density+v.dt+v.traction)) throw std::runtime_error("Invalid solid parameters");
     }
-    if(config.motion_problem) {
+    if(config.is(PhysicsModel::motion)) {
         const auto m=root["motion"];
         keys(m,{"mode","dt","steps","speed","amplitude","mass","damping","stiffness","force"},"motion");
         auto& v=config.motion;
@@ -503,7 +539,7 @@ Config read_config(const std::filesystem::path& path)
             !std::isfinite(v.dt+v.speed+v.amplitude+v.mass+v.damping+v.stiffness+v.force))
             throw std::runtime_error("Invalid motion parameters");
     }
-    if(config.fsi_problem) {
+    if(config.is(PhysicsModel::fsi)) {
         const auto f=root["fsi"];
         keys(f,{"dt","steps","mass","damping","stiffness","pressure","density","viscosity","body","young","poisson","solid_density","thickness","material","domains","mesh_elasticity_poisson","backflow_stabilization","stabilization_tau","stabilization_time_scale","stabilization_model","grad_div_viscosity","pressure_time","output_interval","pressure_face_history","checkpoint_interval","inlet","svfsi_time_integration"},"fsi");
         if(f["stabilization_tau"]) {
@@ -775,10 +811,10 @@ Config read_config(const std::filesystem::path& path)
         }
         if(fixed.dirichlet.empty())throw std::runtime_error("fixed_interface requires a Dirichlet exterior face");
     }
-    if(config.stokes2d_problem||config.scalar3d_problem) {
+    if(config.is(PhysicsModel::stokes2d)||config.is(PhysicsModel::scalar3d)) {
         if(root["time"]||root["time_control"])throw std::runtime_error("stokes2d and scalar3d currently require static data without time/time_control");
     }
-    if(config.fsi_problem&&config.fsi.domains.reference_projection&&!config.fsi.domains.rcr_outlets.empty())
+    if(config.is(PhysicsModel::fsi)&&config.fsi.domains.reference_projection&&!config.fsi.domains.rcr_outlets.empty())
         throw std::runtime_error("Reference projection FSI does not yet support RCR ports");
     if(const auto f=root["stokes2d"]) {
         keys(f,{"viscosity","velocity_basis","manufactured","source","boundaries"},"stokes2d");
@@ -956,17 +992,17 @@ Config read_config(const std::filesystem::path& path)
         if(!config.solver.pc_recipe.empty()) {
             const auto& recipe=config.solver.pc_recipe;
             if(recipe!="physics"&&recipe!="quantity"&&recipe!="hybrid"&&recipe!="added_mass"&&recipe!="monolithic_mg") throw std::runtime_error("Unknown solver.pc_recipe");
-            if(!config.fluid_problem&&!config.fsi_problem) throw std::runtime_error("solver.pc_recipe currently requires independent fluid or FSI");
-            if(recipe=="added_mass"&&!config.fsi_problem) throw std::runtime_error("solver.pc_recipe added_mass requires FSI");
-            if(recipe=="monolithic_mg"&&!config.fsi_problem) throw std::runtime_error("solver.pc_recipe monolithic_mg requires FSI");
+            if(!config.is(PhysicsModel::fluid)&&!config.is(PhysicsModel::fsi)) throw std::runtime_error("solver.pc_recipe currently requires independent fluid or FSI");
+            if(recipe=="added_mass"&&!config.is(PhysicsModel::fsi)) throw std::runtime_error("solver.pc_recipe added_mass requires FSI");
+            if(recipe=="monolithic_mg"&&!config.is(PhysicsModel::fsi)) throw std::runtime_error("solver.pc_recipe monolithic_mg requires FSI");
         }
         if (solver["relative_tolerance"]) config.solver.relative_tolerance = solver["relative_tolerance"].as<double>();
         if (solver["absolute_tolerance"]) config.solver.absolute_tolerance = solver["absolute_tolerance"].as<double>();
         if (solver["maximum_iterations"]) config.solver.maximum_iterations = solver["maximum_iterations"].as<int>();
         if(const auto fields=solver["fields"]) {
             if(!fields.IsMap()||fields.size()==0) throw std::runtime_error("solver.fields must be a nonempty mapping");
-            if(!(config.fluid_problem||config.solid_problem||config.fsi_problem||
-                (config.motion_problem&&config.motion.mode!=MotionConfig::Mode::rigid)))
+            if(!(config.is(PhysicsModel::fluid)||config.is(PhysicsModel::solid)||config.is(PhysicsModel::fsi)||
+                (config.is(PhysicsModel::motion)&&config.motion.mode!=MotionConfig::Mode::rigid)))
                 throw std::runtime_error("solver.fields requires a nonlinear solver entry");
             for(const auto& entry:fields) {
                 const auto name=entry.first.as<std::string>(); const auto& f=entry.second;
@@ -994,12 +1030,10 @@ Config read_config(const std::filesystem::path& path)
         !std::isfinite(solver.absolute_tolerance) || solver.absolute_tolerance <= 0.0 || solver.maximum_iterations <= 0)
         throw std::runtime_error("Invalid solver tolerances or maximum_iterations");
     if(config.time_integration.scheme==TimeScheme::generalized_alpha&&
-       !((config.scalar2d_problem&&config.scalar2d.transient)||(config.fluid_problem&&config.fluid.mode==FluidConfig::Mode::transient)||(config.solid_problem&&config.solid.transient)||config.fsi_problem||
-         (config.motion_problem&&config.motion.mode!=MotionConfig::Mode::rigid)))
+       !config.transient())
         throw std::runtime_error("generalized_alpha requires transient fluid, solid, ALE or FSI");
     if(config.time_integration.scheme==TimeScheme::bdf2 &&
-       !((config.scalar2d_problem&&config.scalar2d.transient)||(config.fluid_problem&&config.fluid.mode==FluidConfig::Mode::transient)||(config.solid_problem&&config.solid.transient)||config.fsi_problem||
-         (config.motion_problem&&config.motion.mode!=MotionConfig::Mode::rigid)))
+       !config.transient())
         throw std::runtime_error("BDF2 requires transient standalone fluid, solid, ALE or FSI");
     return config;
 }

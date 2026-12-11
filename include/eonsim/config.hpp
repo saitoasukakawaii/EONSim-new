@@ -256,14 +256,39 @@ struct Scalar2DConfig {
     }
 };
 
+/// A case has one entry model. Coupled FSI may still contain both sets of
+/// material parameters, without enabling the standalone fluid/solid drivers.
+enum class PhysicsModel { poisson, fluid, solid, motion, fsi, scalar2d, stokes2d, scalar3d, fixed_interface };
+
 struct Config {
+    PhysicsModel model=PhysicsModel::poisson;
+    bool is(PhysicsModel kind) const noexcept { return model==kind; }
+    bool transient() const noexcept {
+        switch(model) {
+        case PhysicsModel::scalar2d: return scalar2d.transient;
+        case PhysicsModel::fluid: return fluid.mode==FluidConfig::Mode::transient;
+        case PhysicsModel::solid: return solid.transient;
+        case PhysicsModel::fsi: return true;
+        case PhysicsModel::motion: return motion.mode!=MotionConfig::Mode::rigid;
+        default: return false;
+        }
+    }
+    int partition_degree() const noexcept {
+        switch(model) {
+        case PhysicsModel::stokes2d: return 2;
+        case PhysicsModel::scalar2d: return scalar2d.degree;
+        case PhysicsModel::scalar3d: return scalar3d.degree;
+        default: return 1;
+        }
+    }
+    int dimension() const noexcept {
+        return is(PhysicsModel::scalar2d)||is(PhysicsModel::stokes2d)?2:3;
+    }
     bool inspect=false; ///< Runtime preflight: validate the actual native plan without advancing or publishing.
     // Independent policy declarations. Only the current policies are supported;
     // neither option requests or implies a storage permutation.
     std::string semantic_order="entity_first",storage_order="owner_node";
-    bool scalar2d_problem=false;
     Scalar2DConfig scalar2d;
-    bool stokes2d_problem=false,scalar3d_problem=false;
     Stokes2DConfig stokes2d;
     Scalar3DConfig scalar3d;
     TimeIntegration time_integration;
@@ -271,13 +296,9 @@ struct Config {
     std::filesystem::path checkpoint, restart;
     int stop_after=0;
     std::optional<FixedInterfaceConfig> fixed_interface;
-    bool fsi_problem=false;
     FsiConfig fsi;
-    bool motion_problem=false;
     MotionConfig motion;
-    bool solid_problem=false;
     SolidConfig solid;
-    bool fluid_problem=false;
     FluidConfig fluid;
     std::filesystem::path mesh;
     std::filesystem::path output;
@@ -289,5 +310,9 @@ struct Config {
 
 // Relative paths are resolved against the YAML file, never the working directory.
 Config read_config(const std::filesystem::path& path);
+/// Load the unparsed input so an MPI driver can distribute one file snapshot.
+std::string read_case_yaml(const std::filesystem::path& path);
+/// Parse one immutable case snapshot. The origin still anchors relative paths.
+Config parse_config(const std::filesystem::path& origin,const std::string& yaml);
 
 } // namespace eonsim
