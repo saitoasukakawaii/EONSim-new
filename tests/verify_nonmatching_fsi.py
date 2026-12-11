@@ -252,6 +252,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--executable", required=True, type=Path)
     parser.add_argument("--mpiexec", required=True)
+    parser.add_argument("--checks", choices=("all", "state"), default="all",
+                        help="State checks include restart, retries and Jv, excluding time refinement.")
     args = parse_work_args(parser)
     runner = Runner(args.work)
     executable = args.executable.resolve()
@@ -349,6 +351,14 @@ def main():
     assert {row["field"] for row in reduced_actions} == action_fields
     assert max(float(row["assembled_relative"]) for row in reduced_actions) < 1e-11
     assert max(float(row["central_relative"]) for row in reduced_actions) < 5e-7
+    reports["reduced_p_directional_action"] = {
+        key: max(float(row[key]) for row in reduced_actions) for key in ("assembled_relative", "central_relative")}
+    if args.checks == "state":
+        reports["matching_limit_max_abs"] = matching_limit(runner, executable)
+        runner.save("passed", checks="state", reports=reports, mpi_max_abs=mpi_difference,
+                    restart_max_abs=restore_difference, matrix_free_max_abs=matrix_free_difference)
+        print("Moving nonmatching FSI state, power, exact Jv, reduced P, restart and MPI passed")
+        return
     refined = [results[1]]
     for level in (1, 2):
         cfg = copy.deepcopy(original)
