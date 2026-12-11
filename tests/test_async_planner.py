@@ -1,4 +1,5 @@
 """Offline ASYNC-01..03 checks. No solver or live Slurm credentials needed."""
+from argparse import Namespace
 from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
@@ -6,6 +7,7 @@ import unittest
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from scripts.workflow.examples.fsi_auto import generate
 from scripts.workflow.planner import load_spec, plan
 from scripts.workflow.resources import probe
 
@@ -129,6 +131,49 @@ class Planner(unittest.TestCase):
         for invalid in (pairs[:-1], pairs[2:], [{**pairs[0], "binary": "other"}, *pairs[1:]]):
             with self.assertRaises(ValueError):
                 self.make(*invalid)
+
+
+class OfficialPipePlan(unittest.TestCase):
+    def render(self, experiment, **overrides):
+        settings = dict(experiment=experiment, directory=Path('inputs'), binary='/opt/eonsim',
+                        partition='debug', mem_mb=32768, minutes=60, disk_mb=100,
+                        max_parallel=1, verifier_input=[], retries=1, pairs=3, steps=80,
+                        decision=[('R', 'REUSE'), ('A', 'REVERIFY'), ('B', 'RUN'), ('C', 'BLOCKED')],
+                        verifier={'kind': 'external', 'command': [
+                            '{python}', '{inputs}/audit.py', '{work}', '{verdict}', '@first@', '@last@', '@mode@']})
+        return generate(Namespace(**(settings | overrides)))
+
+    def test_qualification_only_runs_new_work(self):
+        spec = self.render('qualification')
+        inventory = dict(partition='debug', nodes=1, cpus_per_node=64,
+                         mem_mb=65536, free_disk_mb=4096, max_minutes=120)
+        cases = plan(spec, inventory, [])['cases']
+        self.assertEqual([item['id'] for item in cases], ['pipe-b-01', 'pipe-b-04', 'pipe-b-20', 'pipe-b-80'])
+        self.assertEqual([item.get('restart_from') for item in cases], [None, 'pipe-b-01', 'pipe-b-04', 'pipe-b-20'])
+        self.assertEqual([item['verify']['command'][-3:] for item in cases],
+                         [['1', '1', 'capture'], ['2', '4', 'capture'], ['5', '20', 'capture'], ['21', '80', 'capture']])
+        for item in cases:
+            self.assertIn('-fsi_matrix_free', item['command'])
+            self.assertNotIn('-fsi_reduced_pc', item['command'])
+            self.assertIn('-linear_evidence_prefix', item['command'])
+        with self.assertRaisesRegex(ValueError, 'no RUN'):
+            self.render('qualification', decision=[(arm, 'REUSE') for arm in 'RABC'])
+
+    def test_formal_pairs_use_continuous_cold_start_and_lightweight_metrics(self):
+        spec = self.render('prediction')
+        inventory = dict(partition='debug', nodes=1, cpus_per_node=64,
+                         mem_mb=65536, free_disk_mb=4096, max_minutes=120)
+        cases = plan(spec, inventory, [])['cases']
+        self.assertEqual([item['pair']['arm'] for item in cases], list('ABBAAB'))
+        for item, prediction in zip(cases, '011001'):
+            self.assertTrue(item['resources']['exclusive'])
+            self.assertEqual(item['command'][-2:], ['-nonlinear_step_predict_newton', prediction])
+            self.assertEqual(item['verify']['command'][-3:], ['1', '80', 'timed'])
+            self.assertNotIn('-restart', item['command'])
+            self.assertNotIn('-linear_evidence_prefix', item['command'])
+            self.assertIn('-log_view', item['command'])
+        with self.assertRaisesRegex(ValueError, 'formal 80-step'):
+            self.render('prediction', pairs=1)
 
 
 if __name__ == "__main__":
