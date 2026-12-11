@@ -5,6 +5,7 @@
 #include "rcr_coupling.hpp"
 #include "eonsim/fsi_element.hpp"
 #include "eonsim/motion.hpp"
+#include <memory>
 
 namespace eonsim::fsi_detail {
 enum class FsiBatchFailure { none,worker,insert,worker_fatal,insert_fatal };
@@ -37,7 +38,9 @@ struct FsiAssemblyWorkspace {
     struct alignas(64) WorkerScratch {std::vector<double> residual,tangent;};
     std::vector<WorkerScratch> workers;
     std::size_t batch_stride=0;
-    std::vector<double> batch_residual,batch_tangent;
+    // Uninitialized padding is never read. Only successful worker batches
+    // publish cell.active.dofs() residuals and its square tangent per slot.
+    std::unique_ptr<double[]> batch_residual,batch_tangent;
     FsiAssemblyEvents events;
     const FsiAssemblyEvents unmeasured;
     bool batch_failure_injected=false,batch_failure_reported=false;

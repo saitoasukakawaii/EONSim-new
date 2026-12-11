@@ -256,8 +256,8 @@ void FsiStepAssembly<Elastic>::assemble_phase(const std::vector<double>& x,Vec r
                         const auto e=cell_index(begin+item); const auto& cell=assembly_plan.cells[e];
                         local_residual(e,full,j!=nullptr,cell.active,residual,tangent,workspace.unmeasured);
                         if(options.residual_coo) pack_residual(cell,residual.data());
-                        else std::copy(residual.begin(),residual.end(),workspace.batch_residual.data()+item*workspace.batch_stride);
-                        if(j) std::copy(tangent.begin(),tangent.end(),workspace.batch_tangent.data()+item*workspace.batch_stride*workspace.batch_stride);
+                        else std::copy(residual.begin(),residual.end(),workspace.batch_residual.get()+item*workspace.batch_stride);
+                        if(j) std::copy(tangent.begin(),tangent.end(),workspace.batch_tangent.get()+item*workspace.batch_stride*workspace.batch_stride);
                         // The last item exercises a non-master worker
                         // when the test partition has at least two cells.
                         if(workspace.verify_worker_failure&&mesh.rank==0&&begin==failure_begin&&
@@ -276,9 +276,9 @@ void FsiStepAssembly<Elastic>::assemble_phase(const std::vector<double>& x,Vec r
                             measured(workspace.events.insert,[&] {
                                 for(std::size_t item=0;item<count;++item) {
                                     const auto& cell=assembly_plan.cells[cell_index(begin+item)];
-                                    auto* tangent=j?workspace.batch_tangent.data()+item*workspace.batch_stride*workspace.batch_stride:nullptr;
+                                    auto* tangent=j?workspace.batch_tangent.get()+item*workspace.batch_stride*workspace.batch_stride:nullptr;
                                     if(coo_jacobian) pack_tangent(cell,tangent);
-                                    insert_cell(cell,options.residual_coo?nullptr:workspace.batch_residual.data()+item*workspace.batch_stride,tangent);
+                                    insert_cell(cell,options.residual_coo?nullptr:workspace.batch_residual.get()+item*workspace.batch_stride,tangent);
                                     if(workspace.verify_insert_failure&&mesh.rank==0&&begin==failure_begin&&
                                        item==0&&j&&!workspace.batch_failure_injected)
                                         workspace.inject_batch_failure(options,begin);

@@ -141,8 +141,13 @@ FsiAssemblyWorkspace::FsiAssemblyWorkspace(MPI_Comm comm,const MeshPartition& me
         for(const auto& cell:assembly_plan.cells)
             batch_stride=std::max(batch_stride,static_cast<std::size_t>(cell.active.dofs()));
         const auto slots=std::min(batch_size,assembly_plan.cells.size());
-        if(!options.residual_coo) batch_residual.resize(slots*batch_stride);
-        batch_tangent.resize(slots*batch_stride*batch_stride);
+        // C++17 new[] without () leaves scalar storage untouched. Static
+        // worker copies provide the first useful writes, allowing first-touch
+        // page placement where the OS and thread affinity support it.
+        if(slots) {
+            if(!options.residual_coo) batch_residual.reset(new double[slots*batch_stride]);
+            batch_tangent.reset(new double[slots*batch_stride*batch_stride]);
+        }
         for(auto& worker:workers) {
             worker.residual.reserve(batch_stride);
             worker.tangent.reserve(batch_stride*batch_stride);
