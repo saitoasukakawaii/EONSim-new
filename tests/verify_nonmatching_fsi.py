@@ -338,6 +338,17 @@ def main():
     matrix_free_difference = difference(results[2], matrix_free_values)
     assert matrix_free_difference < 2e-9, matrix_free_difference
     reports["matrix_free"] = verify_motion(text, matrix_free_values, maps[2], 4)
+    # With a reduced P, the directional oracle still needs the complete
+    # fluid/ALE tangent. Use just one accepted step for this additional case.
+    reduced_output = runner.work / "reduced-matrix-free.vtu"
+    text = runner.run("reduced-p-exact-jv", prefix + ["-stop_after", 1, "-output", reduced_output,
+                      "-fsi_matrix_free", "-fsi_reduced_pc", "-verify_reference_projection_action",
+                      "-ksp_type", "fgmres", "-pc_type", "lu", "-pc_factor_mat_solver_type", "mumps",
+                      "-ksp_rtol", "1e-12", "-ksp_atol", "1e-15"])
+    reduced_actions = fields(text, "reference_projection_action")
+    assert {row["field"] for row in reduced_actions} == action_fields
+    assert max(float(row["assembled_relative"]) for row in reduced_actions) < 1e-11
+    assert max(float(row["central_relative"]) for row in reduced_actions) < 5e-7
     refined = [results[1]]
     for level in (1, 2):
         cfg = copy.deepcopy(original)

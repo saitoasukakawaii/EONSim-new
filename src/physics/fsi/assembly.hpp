@@ -32,7 +32,11 @@ struct FsiAssemblyWorkspace {
     std::vector<FsiElementLinearization> fluid_action_cache;
     std::vector<SolidElementLinearization> solid_action_cache;
     std::vector<std::size_t> fluid_cache_slot,solid_cache_slot;
-    std::vector<std::vector<double>> worker_residual,worker_tangent;
+    // Vector headers are mutated by assign() in parallel. Keep those for
+    // different workers on separate cache lines, even for residual-only calls.
+    struct alignas(64) WorkerScratch {std::vector<double> residual,tangent;};
+    std::vector<WorkerScratch> workers;
+    std::size_t batch_stride=0;
     std::vector<double> batch_residual,batch_tangent;
     FsiAssemblyEvents events;
     const FsiAssemblyEvents unmeasured;
@@ -81,7 +85,8 @@ template<bool Elastic> struct FsiStepAssembly {
     void expand_into(const std::vector<double>& x,std::vector<double>& full,bool owned_only=false) const;
     std::vector<double> expand(const std::vector<double>& x) const;
     void local_residual(std::size_t e,const std::vector<double>& full,bool tangent,
-        FsiCellComponents active,std::vector<double>& r,std::vector<double>& j,const FsiAssemblyEvents& log) const;
+        FsiCellComponents active,std::vector<double>& r,std::vector<double>& j,const FsiAssemblyEvents& log,
+        bool exact_tangent=false) const;
     void assemble_phase(const std::vector<double>& x,Vec r,Mat j,
         const std::vector<std::size_t>* cells,bool owned_phase);
     void prepare_action(const std::vector<double>& x);

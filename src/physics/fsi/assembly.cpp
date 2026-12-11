@@ -34,7 +34,7 @@ std::vector<double> FsiStepAssembly<Elastic>::expand(const std::vector<double>& 
 
 template<bool Elastic>
 void FsiStepAssembly<Elastic>::local_residual(std::size_t e,const std::vector<double>& full,bool tangent,
-    FsiCellComponents active,std::vector<double>& r,std::vector<double>& j,const FsiAssemblyEvents& log) const {
+    FsiCellComponents active,std::vector<double>& r,std::vector<double>& j,const FsiAssemblyEvents& log,bool exact_tangent) const {
     Tet4Ale::State<double> state;
     Tet4Vector::State<double> vs,dn,vn;
     const int nd=active.dofs();
@@ -61,7 +61,7 @@ void FsiStepAssembly<Elastic>::local_residual(std::size_t e,const std::vector<do
                 j[active.index(Tet4Ale::node(i),Tet4Ale::component(i))*nd+active.index(Tet4Ale::node(k),Tet4Ale::component(k))]=fj[Tet4Ale::matrix(i,k)];
         };
         if(tangent&&!options.finite_difference) measured(log.fluid_ale_tangent,[&] {
-            const auto element=options.reduced_pc?fsi_element_reduced_preconditioner(data[e],state):fsi_element(data[e],state);
+            const auto element=options.reduced_pc&&!exact_tangent?fsi_element_reduced_preconditioner(data[e],state):fsi_element(data[e],state);
             copy_residual(element.residual); copy_tangent(element.tangent);
         });
         else {
@@ -252,12 +252,12 @@ void FsiStepAssembly<Elastic>::assemble_phase(const std::vector<double>& x,Vec r
 #else
                         const int worker=0;
 #endif
-                        auto& residual=workspace.worker_residual[worker]; auto& tangent=workspace.worker_tangent[worker];
+                        auto& [residual,tangent]=workspace.workers[worker];
                         const auto e=cell_index(begin+item); const auto& cell=assembly_plan.cells[e];
                         local_residual(e,full,j!=nullptr,cell.active,residual,tangent,workspace.unmeasured);
                         if(options.residual_coo) pack_residual(cell,residual.data());
-                        else std::copy(residual.begin(),residual.end(),workspace.batch_residual.data()+item*Layout::dofs);
-                        if(j) std::copy(tangent.begin(),tangent.end(),workspace.batch_tangent.data()+item*Layout::dofs*Layout::dofs);
+                        else std::copy(residual.begin(),residual.end(),workspace.batch_residual.data()+item*workspace.batch_stride);
+                        if(j) std::copy(tangent.begin(),tangent.end(),workspace.batch_tangent.data()+item*workspace.batch_stride*workspace.batch_stride);
                         // The last item exercises a non-master worker
                         // when the test partition has at least two cells.
                         if(workspace.verify_worker_failure&&mesh.rank==0&&begin==failure_begin&&
@@ -276,9 +276,9 @@ void FsiStepAssembly<Elastic>::assemble_phase(const std::vector<double>& x,Vec r
                             measured(workspace.events.insert,[&] {
                                 for(std::size_t item=0;item<count;++item) {
                                     const auto& cell=assembly_plan.cells[cell_index(begin+item)];
-                                    auto* tangent=j?workspace.batch_tangent.data()+item*Layout::dofs*Layout::dofs:nullptr;
+                                    auto* tangent=j?workspace.batch_tangent.data()+item*workspace.batch_stride*workspace.batch_stride:nullptr;
                                     if(coo_jacobian) pack_tangent(cell,tangent);
-                                    insert_cell(cell,options.residual_coo?nullptr:workspace.batch_residual.data()+item*Layout::dofs,tangent);
+                                    insert_cell(cell,options.residual_coo?nullptr:workspace.batch_residual.data()+item*workspace.batch_stride,tangent);
                                     if(workspace.verify_insert_failure&&mesh.rank==0&&begin==failure_begin&&
                                        item==0&&j&&!workspace.batch_failure_injected)
                                         workspace.inject_batch_failure(options,begin);
@@ -344,12 +344,15 @@ void FsiStepAssembly<Elastic>::assemble_phase(const std::vector<double>& x,Vec r
 template<bool Elastic>
 void FsiStepAssembly<Elastic>::prepare_action(const std::vector<double>& x) {
     workspace.action_ready=false;
-    expand_into(x,workspace.action_state);
+    // Cached element and port linearizations own all frozen coefficients.
+    // Only the uncached action needs an expanded state after this callback.
+    auto& frozen=options.partial_assembly?workspace.assembly_state:workspace.action_state;
+    expand_into(x,frozen);
     if(options.partial_assembly) for(std::size_t e=0;e<mesh.cells.size();++e) {
         if(fluid_cell[e]) {
             Tet4Ale::State<double> state{};
             for(int a=0;a<4;++a) for(int c=0;c<Tet4Ale::components;++c)
-                state[Tet4Ale::dof(a,c)]=workspace.action_state[Layout::dof(mesh.cells[e].nodes[a],c)];
+                state[Tet4Ale::dof(a,c)]=frozen[Layout::dof(mesh.cells[e].nodes[a],c)];
             workspace.fluid_action_cache[workspace.fluid_cache_slot[e]]=fsi_prepare_action(data[e],state);
             ++workspace.prepared_action_cells;
         }
@@ -357,7 +360,7 @@ void FsiStepAssembly<Elastic>::prepare_action(const std::vector<double>& x) {
             Tet4Vector::State<double> state{},dn{};
             for(int a=0;a<4;++a) for(int c=0;c<3;++c) {
                 const auto node=mesh.cells[e].nodes[a];
-                state[Tet4Vector::dof(a,c)]=workspace.action_state[Layout::dof(node,Layout::structure_offset+c)];
+                state[Tet4Vector::dof(a,c)]=frozen[Layout::dof(node,Layout::structure_offset+c)];
                 dn[Tet4Vector::dof(a,c)]=reference_d[Tet4Vector::dof(node,c)];
             }
             workspace.solid_action_cache[workspace.solid_cache_slot[e]]=solid_prepare_action(solid_geometry[e],
@@ -370,7 +373,7 @@ void FsiStepAssembly<Elastic>::prepare_action(const std::vector<double>& x) {
     std::size_t entry=0;
     for(std::size_t i=0;i<reduced.outlets.size();++i) {
         const auto& port=reduced.outlets[i];
-        outlet_jacobian_entries(reduced,port,&workspace.action_state,mesh_dt,x[port.local],
+        outlet_jacobian_entries(reduced,port,&frozen,mesh_dt,x[port.local],
             1/outlet_stages[i].total_impedance,mesh.rank==mesh.ranks-1,
             [&](PetscInt,PetscInt,double value) {workspace.port_action.at(entry++).value=value;});
     }
@@ -392,6 +395,23 @@ void FsiStepAssembly<Elastic>::action_phase(const std::vector<double>& direction
         if(!owned_phase||!reduced.needs_ghost(i)) expand_direction(i);
     const auto count=cells?cells->size():mesh.cells.size();
     const auto index=[&](std::size_t i){return cells?(*cells)[i]:i;};
+    // Batch consecutive scalar contributions without sorting or pre-summing.
+    // PETSc sees identical alias order and handles nonlocal rows. Flush before
+    // an owned phase returns, even when no halo cells are present.
+    constexpr std::size_t capacity=512;
+    std::array<PetscInt,capacity> rows;
+    std::array<PetscScalar,capacity> values;
+    std::size_t used=0;
+    const auto flush=[&] {
+        if(!used) return;
+        EONSIM_PETSC(VecSetValues(output,static_cast<PetscInt>(used),rows.data(),values.data(),ADD_VALUES));
+        used=0;
+    };
+    const auto append=[&](PetscInt row,double value) {
+        if(used==capacity) flush();
+        rows[used]=row;
+        values[used++]=value;
+    };
     const std::size_t width=options.action_simd?4:1;
     for(std::size_t begin=0;begin<count;begin+=width) {
         const auto batch_count=std::min(width,count-begin);
@@ -466,19 +486,32 @@ void FsiStepAssembly<Elastic>::action_phase(const std::vector<double>& direction
         for(std::size_t item=0;item<batch_count;++item) {
             const auto& cell=assembly_plan.cells[index(begin+item)];
             if(assembly_plan.weighted) {
-                for(int row=0;row<cell.active.dofs();++row)assembly_plan.maps[cell.offset+row].test([&](PetscInt r,double w){EONSIM_PETSC(VecSetValue(output,r,w*responses[item][row],ADD_VALUES));});
-            } else EONSIM_PETSC(VecSetValues(output,cell.active.dofs(),assembly_plan.rows.data()+cell.offset,responses[item].data(),ADD_VALUES));
+                for(int row=0;row<cell.active.dofs();++row) {
+                    const auto slot=cell.offset+row;
+                    for(auto k=assembly_plan.test_offsets[slot];k<assembly_plan.test_offsets[slot+1];++k)
+                        append(assembly_plan.test_rows[k],assembly_plan.test_weights[k]*responses[item][row]);
+                }
+            } else {
+                static_assert(Layout::dofs<=capacity);
+                const auto nd=cell.active.dofs();
+                if(used+nd>capacity) flush();
+                std::copy_n(assembly_plan.rows.data()+cell.offset,nd,rows.data()+used);
+                std::copy_n(responses[item].data(),nd,values.data()+used);
+                used+=nd;
+            }
         }
     }
     // Port scalars/current face geometry may depend on ghosts even if
     // their adjacent volume cells are owned. Contribute exactly once.
-    if(owned_phase) return;
-    for(const auto& entry:workspace.port_action)
-        EONSIM_PETSC(VecSetValue(output,entry.row,entry.value*direction[entry.local_column],ADD_VALUES));
-    if(!Elastic&&mesh.rank==mesh.ranks-1) {
-        const double slope=f.mass/solid_dt+f.damping+mesh_dt*f.stiffness;
-        EONSIM_PETSC(VecSetValue(output,reduced.body,slope*direction[reduced.body_local],ADD_VALUES));
+    if(!owned_phase) {
+        for(const auto& entry:workspace.port_action)
+            append(entry.row,entry.value*direction[entry.local_column]);
+        if(!Elastic&&mesh.rank==mesh.ranks-1) {
+            const double slope=f.mass/solid_dt+f.damping+mesh_dt*f.stiffness;
+            append(reduced.body,slope*direction[reduced.body_local]);
+        }
     }
+    flush();
 }
 
 template<bool Elastic>
@@ -520,7 +553,9 @@ std::array<double,3> FsiStepAssembly<Elastic>::verify_projected_action(MPI_Comm 
         std::vector<double> r,j,rp,rm,unused;
         for(std::size_t e=0;e<mesh.cells.size();++e) {
             const auto& cell=assembly_plan.cells[e];const auto active=cell.active;const int nd=active.dofs();
-            local_residual(e,state,true,active,r,j,workspace.unmeasured);
+            // The reference is the exact Jacobian, including fluid/ALE
+            // columns deliberately absent from the reduced preconditioner.
+            local_residual(e,state,true,active,r,j,workspace.unmeasured,true);
             local_residual(e,p,false,active,rp,unused,workspace.unmeasured);local_residual(e,m,false,active,rm,unused,workspace.unmeasured);
             for(int row=0;row<nd;++row) {
                 double product=0;

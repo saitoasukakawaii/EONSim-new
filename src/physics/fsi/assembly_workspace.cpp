@@ -106,15 +106,14 @@ FsiAssemblyWorkspace::FsiAssemblyWorkspace(MPI_Comm comm,const MeshPartition& me
     const std::vector<bool>& fluid_cell,const std::vector<bool>& solid_cell,
     const FsiAssemblyPlan& assembly_plan,const FsiExecutionOptions& options,bool assembly_report)
     : assembly_state(mesh.nodes.size()*reduced.components),
-      worker_residual(options.threads),worker_tangent(options.threads),
-      batch_residual(options.threads>1&&!options.residual_coo?batch_size*Tet4Topology::nodes*reduced.components:0),
-      batch_tangent(options.threads>1?batch_size*Tet4Topology::nodes*reduced.components*Tet4Topology::nodes*reduced.components:0),
+      workers(options.threads>1?options.threads:0),
       verify_worker_failure(options.batch_failure==FsiBatchFailure::worker||options.batch_failure==FsiBatchFailure::worker_fatal),
       verify_insert_failure(options.batch_failure==FsiBatchFailure::insert||options.batch_failure==FsiBatchFailure::insert_fatal) {
     const int nc=reduced.components,dofs=Tet4Topology::nodes*nc;
     const auto& layout=reduced.algebra;
     if(options.matrix_free) {
-        action_state.resize(mesh.nodes.size()*nc); action_direction.resize(action_state.size());
+        action_direction.resize(assembly_state.size());
+        if(!options.partial_assembly) action_state.resize(assembly_state.size());
         for(const auto& port:reduced.outlets)
             outlet_jacobian_entries(reduced,port,nullptr,1.,0.,0.,mesh.rank==mesh.ranks-1,
                 [&](PetscInt row,PetscInt column,double) {
@@ -132,11 +131,20 @@ FsiAssemblyWorkspace::FsiAssemblyWorkspace(MPI_Comm comm,const MeshPartition& me
         fluid_action_cache.resize(fluid_count);
         solid_action_cache.resize(solid_count);
     }
-    element_residual.reserve(dofs); element_tangent.reserve(dofs*dofs);
-    // A bounded batch avoids storing one dense tangent for every local element.
-    // Only pure kernels and disjoint buffer writes execute on worker threads.
-    for(PetscInt t=0;t<options.threads;++t) {
-        worker_residual[t].reserve(dofs); worker_tangent[t].reserve(dofs*dofs);
+    element_residual.reserve(dofs);
+    if(workers.empty()) element_tangent.reserve(dofs*dofs);
+    else {
+        // Separate fluid and wall domains never form a joint 40x40 tangent.
+        // Use the widest actual cell and retain bounded, disjoint worker slots.
+        for(const auto& cell:assembly_plan.cells)
+            batch_stride=std::max(batch_stride,static_cast<std::size_t>(cell.active.dofs()));
+        const auto slots=std::min(batch_size,assembly_plan.cells.size());
+        if(!options.residual_coo) batch_residual.resize(slots*batch_stride);
+        batch_tangent.resize(slots*batch_stride*batch_stride);
+        for(auto& worker:workers) {
+            worker.residual.reserve(batch_stride);
+            worker.tangent.reserve(batch_stride*batch_stride);
+        }
     }
     if(assembly_report) {
         const unsigned long long bytes=assembly_plan.residual_entries*sizeof(PetscScalar);
