@@ -1,0 +1,165 @@
+"""Independent CSV screening and explicit external verifier contract.
+
+FSI checks apply only to a contiguous fixed-step history. They recompute balance
+identities from scalar operands, not the underlying finite element residuals.
+"""
+
+import csv
+import json
+import math
+from pathlib import Path
+import re
+import subprocess
+import tempfile
+
+
+def _require(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
+def _number(x):
+    return type(x) in (int, float) and -1.7976931348623157e308 <= x <= 1.7976931348623157e308
+
+
+def _positive_int(x):
+    return type(x) is int and x > 0
+
+
+def validate(spec: dict) -> None:
+    """Reject ambiguous, empty or unrecognised gates at planning time."""
+    _require(isinstance(spec, dict), "verify must be an object")
+    kind = spec.get("kind")
+    if kind == "external":
+        cmd = spec.get("command")
+        _require(set(spec) <= {"kind", "command", "timeout_s"}
+                 and _positive_int(spec.get("timeout_s", 600)), "invalid external verifier options")
+        _require(isinstance(cmd, list) and cmd and all(isinstance(x, str) and x and "\0" not in x
+                                                       for x in cmd)
+                 and "{verdict}" in cmd, "external verifier needs argv and a {verdict} argument")
+        return
+
+    path = spec.get("path")
+    _require(isinstance(path, str) and "\0" not in path and Path(path).parts
+             and not Path(path).is_absolute() and ".." not in Path(path).parts,
+             "expected a relative verification path under raw/")
+    if kind == "csv":
+        limits = spec.get("max_abs")
+        _require(set(spec) == {"kind", "path", "rows", "max_abs"} and _positive_int(spec["rows"])
+                 and isinstance(limits, dict) and limits and all(
+                     isinstance(k, str) and k and _number(v) and v >= 0 for k, v in limits.items()),
+                 "csv verification requires rows and non-negative max_abs limits")
+    elif kind == "fsi":
+        fields = {"kind", "path", "first_step", "last_step", "start_time", "dt",
+                  "max_residual", "max_power"}
+        _require(fields <= set(spec) <= fields | {"max_mass"}
+                 and _positive_int(spec["first_step"]) and _positive_int(spec["last_step"])
+                 and spec["last_step"] >= spec["first_step"]
+                 and all(_number(spec[field]) and spec[field] >= 0 for field in
+                         ("start_time", "dt", "max_residual", "max_power"))
+                 and spec["dt"] > 0 and _number(spec.get("max_mass", 0))
+                 and spec.get("max_mass", 0) >= 0, "invalid fixed-step FSI verification")
+    else:
+        raise ValueError("expected csv, fsi or external verification")
+
+
+class _Failure(Exception):
+    """A numerical gate failed on readable evidence."""
+
+
+def _gate(ok, message):
+    if not ok:
+        raise _Failure(message)
+
+
+def _fsi_row(spec, row, index, metrics):
+    step = spec["first_step"] + index - 1
+    expected = spec["start_time"] + index * spec["dt"]
+    _gate(row["step"] == step and row["accepted_dt"] == spec["dt"]
+          and math.isfinite(expected)
+          and abs(row["time"] - expected) <= min(1e-11 * abs(expected), spec["dt"] / 4),
+          f"inconsistent step or time at step {step}")
+    minimum = min(row[f"{phase}_min_{domain}_j"] for phase in ("stage", "endpoint")
+                  for domain in ("fluid", "solid"))
+    metrics["min_j"] = min(metrics.get("min_j", minimum), minimum)
+    _gate(minimum > 0, f"nonpositive Jacobian at step {step}")
+    # src/physics/fsi.cpp writes these operands and differences at 17 digits.
+    power = row["evaluation_body_power"] - row["evaluation_interface_power"]
+    _gate(power == row["evaluation_power_balance"], f"inconsistent power at step {step}")
+    values = {"max_power": abs(power), "max_residual": row["residual"]}
+    if "max_mass" in spec:
+        mass = row["stage_inlet_flow"] - row["stage_outlet_flow"] - row["stage_wall_flux"]
+        _gate(mass == row["stage_mass_residual"], f"inconsistent stage mass at step {step}")
+        values["max_mass"] = abs(mass)
+    for name, value in values.items():
+        metrics[name] = max(value, metrics.get(name, 0))
+        _gate(0 <= value <= spec[name], f"{name} outside bounds at step {step}")
+
+
+def _csv(spec, work, metrics):
+    path = work / spec["path"]
+    _require(path.resolve(strict=True) == path.absolute() and path.is_file(), "invalid CSV path")
+    with path.open(encoding="utf-8", newline="") as stream:
+        reader = csv.reader(stream, strict=True)
+        fields = next(reader, [])
+        _require(fields and all(fields) and len(set(fields)) == len(fields), "invalid CSV header")
+        expected = (spec["rows"] if spec["kind"] == "csv"
+                    else spec["last_step"] - spec["first_step"] + 1)
+        count = 0
+        for count, cells in enumerate(reader, 1):
+            _require(len(cells) == len(fields), f"malformed CSV row {count}")
+            row = dict(zip(fields, map(float, cells)))
+            _gate(all(map(math.isfinite, row.values())), f"nonfinite value in row {count}")
+            if spec["kind"] == "fsi":
+                _fsi_row(spec, row, count, metrics)
+            else:
+                for key, limit in spec["max_abs"].items():
+                    value = abs(row[key])
+                    name = "max_abs." + key
+                    metrics[name] = max(value, metrics.get(name, 0))
+                    _gate(value <= limit, f"{key} outside bounds at row {count}")
+        metrics["rows"] = count
+        _require(expected == count, f"expected {expected} rows, found {count}")
+    return {"status": "PASS", "reason": f"{spec['kind']} history checks passed", "metrics": metrics}
+
+
+def _object(pairs):
+    obj = dict(pairs)
+    _require(len(obj) == len(pairs), "duplicate JSON keys")
+    return obj
+
+
+def _external(spec, work, substitutions):
+    audit = Path(tempfile.mkdtemp(dir=work.parent, prefix="audit-")).resolve()
+    verdict = audit / "verdict.json"
+    values = {**substitutions, "verdict": str(verdict)}
+    command = [re.sub(r"\{([a-z_]+)\}", lambda m: values[m[1]], arg) for arg in spec["command"]]
+    with (audit / "stdout").open("xb") as out, (audit / "stderr").open("xb") as err:
+        result = subprocess.run(command, cwd=audit, stdin=subprocess.DEVNULL, stdout=out,
+                                stderr=err, timeout=spec.get("timeout_s", 600), check=False)
+    _require(verdict.resolve(strict=True) == verdict and verdict.is_file()
+             and verdict.stat().st_nlink == 1 and verdict.stat().st_size <= 1048576,
+             "expected fresh verifier receipt of at most 1 MiB")
+    data = json.loads(verdict.read_text(encoding="utf-8"), object_pairs_hook=_object)
+    _require(isinstance(data, dict), "invalid verifier receipt")
+    status, reason, metrics = data.get("status"), data.get("reason", ""), data.get("metrics", {})
+    _require(status == {0: "PASS", 1: "FAIL", 2: "BLOCKED"}.get(result.returncode)
+             and isinstance(status, str), f"verdict disagrees with exit {result.returncode}")
+    _require(isinstance(reason, str) and isinstance(metrics, dict)
+             and all(_number(x) for x in metrics.values()), "invalid verifier metrics/reason")
+    return {"status": status, "reason": reason, "metrics": metrics}
+
+
+def verify(spec: dict, work: Path, substitutions: dict[str, str]) -> dict:
+    """Fail closed. The caller checks sealed raw bytes again before gate release."""
+    metrics = {}
+    try:
+        validate(spec)
+        if spec["kind"] == "external":
+            return _external(spec, work, substitutions)
+        return _csv(spec, work, metrics)
+    except _Failure as error:
+        return {"status": "FAIL", "reason": str(error), "metrics": metrics}
+    except (ValueError, OSError, KeyError, csv.Error, subprocess.SubprocessError,
+            OverflowError, RecursionError, TypeError) as error:
+        return {"status": "BLOCKED", "reason": str(error), "metrics": metrics}
