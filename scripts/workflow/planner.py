@@ -182,6 +182,10 @@ def plan(spec: dict, inventory: dict, history: list[dict]) -> dict:
         case["disk_mb"] = number(case.get("disk_mb", 1024), "disk_mb")
         disk += case["disk_mb"] * (1 + case["retries"])
         requested = {**defaults, **_fields(case.get("resources", {}), _RESOURCE_KEYS, "resources")}
+        if inventory.get("whole_node"):
+            if requested.get("exclusive", True) is not True:
+                raise ValueError("whole-node memory mode requires exclusive allocations")
+            requested["exclusive"] = True
         if "pair" in case:
             if requested.get("exclusive", True) is not True:
                 raise ValueError("timing pairs require exclusive allocations")

@@ -10,6 +10,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from scripts.workflow.examples.fsi_auto import generate
 from scripts.workflow.planner import load_spec, plan
 from scripts.workflow.resources import probe
+from scripts.workflow.scheduler import submit
 
 
 def task(name, **overrides):
@@ -65,6 +66,27 @@ class Planner(unittest.TestCase):
                            {"command": ["solver"]}):
             with self.assertRaises(ValueError):
                 self.make(seed, {**follow, **patch_data})
+
+    def test_exclusive_whole_node_budget_preserves_case_memory(self):
+        with patch('subprocess.check_output', return_value='node01|128|1|infinite|idle\n'), \
+                patch('socket.gethostname', return_value='node01.site'), \
+                patch('scripts.workflow.resources.available_memory_mib', return_value=64000):
+            with self.assertRaises(ValueError):
+                probe('debug', Path('.'), 64001)
+            inv = probe('debug', Path('.'), 48000)
+        self.assertEqual((inv['mem_mb'], inv['slurm_mem_mb'], inv['host_available_mb']), (48000, 1, 64000))
+        cfg = dict(partition='debug', max_parallel=2, defaults=dict(mem_mb=256), cases=[task('a'), task('b')])
+        result = plan(cfg, dict(inv, free_disk_mb=4096), [])
+        self.assertEqual(result['max_parallel'], 1)
+        resource = result['cases'][0]['resources']
+        self.assertEqual(resource['mem_mb'], 256)
+        self.assertTrue(resource['exclusive'])
+        with patch('subprocess.run') as sbatch:
+            sbatch.return_value.stdout = '37\n'
+            self.assertEqual(submit(Path('/batch'), 'name', 'sha', result, resource, 2, 1), '37')
+            argv = sbatch.call_args.args[0]
+            for flag in ('--mem=0', '--exclusive', '--nodelist=node01', '--array=0-1%1'):
+                self.assertIn(flag, argv)
 
     def test_history(self):
         samples = [dict(id="a", ranks=r, elapsed_s=t, max_rss_mb=100, status=status)

@@ -15,12 +15,19 @@ TERMINAL = {"BOOT_FAIL", "CANCELLED", "COMPLETED", "DEADLINE", "FAILED", "NODE_F
 
 def submit(batch: Path, token: str, digest: str, plan: dict, resource: dict,
            count: int, limit: int, nodelist: str | None = None) -> str:
+    memory = f"{resource['mem_mb']}M"
+    whole_node = plan["inventory"].get("whole_node")
+    if whole_node:
+        if (not resource["exclusive"] or limit != 1 or resource["nodes"] != 1 or
+                nodelist not in (None, whole_node)):
+            raise ValueError("whole-node memory mode requires a single exclusive node")
+        memory, nodelist = "0", whole_node
     args = ["sbatch", "--parsable", "--no-requeue", "--job-name=" + token,
             "--partition=" + plan["partition"], "--chdir=" + str(ROOT),
             "--output=" + str(batch / "dispatch" / (token + "-%j.log")),
             f"--nodes={resource['nodes']}", f"--ntasks={resource['ranks']}",
             f"--ntasks-per-node={math.ceil(resource['ranks'] / resource['nodes'])}",
-            f"--cpus-per-task={resource['threads']}", f"--mem={resource['mem_mb']}M",
+            f"--cpus-per-task={resource['threads']}", f"--mem={memory}",
             f"--time={resource['minutes']}"]
     if resource["exclusive"]:
         args.append("--exclusive")
