@@ -98,6 +98,9 @@ public:
      * distinct and owned. Values may change, including on remote columns.
      * Returns true on a hit. Submit all loads in either case. On a miss
      * submit the complete matrix as well. Then call constrain and solve.
+     * Starting over after abandoned insertions, invalid constraints or a
+     * constant-nullspace solve creates fresh storage on all ranks. Only a
+     * successfully solved, unchanged nonsingular operator can be a hit.
      * Ordinary one-shot calls that omit this method retain no solver.
      */
     enum class Assembly { refresh, save, reuse };
@@ -121,7 +124,10 @@ private:
     std::string options_;
     double relative_=0, absolute_=0;
     int iterations_=0;
-    bool persistent_=false, save_=false, reuse_=false, constrained_=false;
+    enum class Phase { empty, inserting, assembled, singular, cached };
+    Phase phase_=Phase::empty;
+    bool persistent_=false, save_=false, reuse_=false;
+    void reset_storage();
 };
 
 } // namespace eonsim

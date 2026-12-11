@@ -153,6 +153,52 @@ void verify() {
     }
     require(destroyed == created, "Repeated assembly leaked a PC");
     EONSIM_PETSC(PetscOptionsClearValue(nullptr, "-pc_type"));
+    {
+        // Changing from a one-shot Neumann problem to nonsingular systems
+        // must remove both right and transpose nullspaces, including when
+        // the second load has a nonzero projection onto the old constant.
+        using Mode=LinearSystem::Assembly;
+        LinearSystem system(PETSC_COMM_WORLD,layout);
+        const PetscInt ids[]{0,1};
+        const double neumann[]{1,-1,-1,1}, balanced[]{1,-1};
+        const double matrix[]{2,-1,-1,2}, rhs[]{0,3};
+        if (rank==0) system.add(2,ids,neumann,balanced);
+        system.constrain({},{});
+        system.constant_nullspace(1e-11);
+        system.solve(SolverConfig{},true);
+        const auto solve_spd=[&](bool hit) {
+            require(system.begin_assembly(Mode::reuse,{})==hit,"Unexpected cache result after operator reset");
+            if (rank==0) system.add(2,ids,hit?nullptr:matrix,rhs);
+            system.constrain({},{});
+            const auto result=system.solve(SolverConfig{},true);
+            for (std::size_t i=0;i<result.values.size();++i)
+                require(std::abs(result.values[i]-(layout.local_to_global[i]+1))<1e-10,
+                        "Stale nullspace or abandoned contribution affected the new solve");
+        };
+        solve_spd(false);
+        // Reject only on the first rank after off-owner additions. Exercise
+        // both an unfinished RHS update and unfinished matrix assembly.
+        for (const auto mode:{Mode::reuse,Mode::save}) {
+            require(system.begin_assembly(mode,{})==(mode==Mode::reuse),"Incorrect pending assembly setup");
+            if (rank==0) system.add(2,ids,mode==Mode::reuse?nullptr:neumann,balanced);
+            std::vector<PetscInt> wrong;
+            if (rank==0) wrong.push_back(0);
+            bool rejected=false;
+            try { system.constrain(wrong,{}); }
+            catch (const std::runtime_error& e) { rejected=std::string(e.what())=="Invalid Dirichlet data"; }
+            require(rejected,"An invalid rank-local constraint was not rejected collectively");
+            solve_spd(false);
+            solve_spd(true);
+        }
+        // PETSc's optional diagonal scaling writes both A and b. The true
+        // residual is defined on the physical problem, and this write must
+        // invalidate the operator even when the scaling is reversed.
+        EONSIM_PETSC(PetscOptionsSetValue(nullptr,"-ksp_diagonal_scale","true"));
+        solve_spd(true);
+        EONSIM_PETSC(PetscOptionsClearValue(nullptr,"-ksp_diagonal_scale"));
+        solve_spd(false);
+        solve_spd(true);
+    }
     if (rank == 0) std::cout << "linear lifetime: one-shot and cached PCs, lifting, failure and recovery passed on " << ranks << " ranks\n";
 }
 }

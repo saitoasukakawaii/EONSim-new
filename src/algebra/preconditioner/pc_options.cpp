@@ -172,8 +172,10 @@ void validate_options(MPI_Comm comm,const PcBlock& node,const std::string& prefi
     if(node.requires_unscaled_parent) {
         // Check even on a zero-Newton step, before fieldsplit creates child KSPs.
         // _fix controls restoration after a scaled solve; it does not enable scaling.
-        EONSIM_PETSC(PetscOptionsGetBool(options,prefix.c_str(),"-ksp_diagonal_scale",&scaled,nullptr));
-        check_nodal_parent_scale(comm,prefix,scaled);
+        // A rank-local parse failure cannot establish an unscaled parent.
+        // Send it through the same collective rejection as explicit scaling.
+        const auto error=PetscOptionsGetBool(options,prefix.c_str(),"-ksp_diagonal_scale",&scaled,nullptr);
+        check_nodal_parent_scale(comm,prefix,error?PETSC_TRUE:scaled);
     }
     if(node.monolithic_mg) { validate_monolithic_fsi_mg_options(comm,prefix); return; }
     if(node.interface_patch) {

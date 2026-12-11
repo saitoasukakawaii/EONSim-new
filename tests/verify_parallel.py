@@ -164,6 +164,18 @@ def main():
         require((result.returncode != 0) if failure else (result.returncode == 0 and 'status=success' in text), text)
         return {k: float(v) for k,v in re.findall(r'\b([a-z][a-z0-9_]*)=([-+0-9.eE]+)(?=\s|$)', text)}
     base = [args.executable, '-case', args.case]
+    # The two flattened option strings are equal. The first rank owns a
+    # path containing whitespace while the second requested schema output.
+    run([args.mpiexec, '-n', '1', *base, '-partition', 'fake -schema', ':',
+         '-n', '1', *base, '-partition', 'fake', '-schema'], 'option-boundaries', failure=True)
+    require('PETSc options differ across ranks' in (args.work/'option-boundaries.log').read_text(),
+            'Ambiguous option boundaries reached the schema or mesh branch')
+    for index, values in enumerate(([], ['0'], ['-1'], ['2x'], ['4294967297'])):
+        folder = args.work/f'invalid-trials-{index}'
+        run(base+['-prepare', str(folder), '-parts', '2', '-partition_trials', *values],
+            folder.name, failure=True)
+        require('Invalid -partition_trials' in (args.work/(folder.name+'.log')).read_text()
+                and not (folder/'manifest.yaml').exists(), 'Invalid trial count reached METIS')
     metrics = {}
     fields = {}
     for ranks in (1,2):

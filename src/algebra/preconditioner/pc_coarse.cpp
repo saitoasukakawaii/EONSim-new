@@ -279,19 +279,25 @@ PetscErrorCode configure_measured_coarse(KSP coarse) {
     PetscCall(MatGetNonzeroState(matrix,&graph));
     PetscCall(MatGetState(matrix,&values));
     PetscBool child_lu=PETSC_FALSE;
-    PetscCall(PetscOptionsGetBool(nullptr,nullptr,"-pc_plan_coarse_child_lu",&child_lu,nullptr));
+    const auto child_error=PetscOptionsGetBool(nullptr,nullptr,"-pc_plan_coarse_child_lu",&child_lu,nullptr);
     PetscInt budget=8*1024*1024;
-    PetscCall(PetscOptionsGetInt(nullptr,nullptr,"-pc_plan_coarse_budget_bytes",&budget,nullptr));
+    const auto budget_error=PetscOptionsGetInt(nullptr,nullptr,"-pc_plan_coarse_budget_bytes",&budget,nullptr);
     PC pc=nullptr;
     PetscObjectId pc_id;
     PetscBool expected=PETSC_FALSE;
     PetscCall(KSPGetPC(coarse,&pc));
     PetscCall(PetscObjectGetId(reinterpret_cast<PetscObject>(pc),&pc_id));
     PetscCall(PetscObjectTypeCompare(reinterpret_cast<PetscObject>(pc),state->wrapped?PCTELESCOPE:PCJACOBI,&expected));
-    int changed=child_lu!=state->child_lu||!expected||pc_id!=state->pc_id||pid!=state->pmat||budget!=state->budget||id!=state->matrix||
-        graph!=state->graph||values!=state->values,any=0;
+    // A malformed local option must veto even an unchanged generation.
+    // Fold the failure into the existing vote before any rank can return.
+    const bool changed=child_lu!=state->child_lu||!expected||pc_id!=state->pc_id||pid!=state->pmat||
+        budget!=state->budget||id!=state->matrix||graph!=state->graph||values!=state->values;
+    const int vote=(child_error||budget_error)?2:int(changed);
+    int any=0;
     const double collective_start=profile.enabled?MPI_Wtime():0.;
-    PetscCallMPI(MPI_Allreduce(&changed,&any,1,MPI_INT,MPI_MAX,comm));
+    PetscCallMPI(MPI_Allreduce(&vote,&any,1,MPI_INT,MPI_MAX,comm));
+    PetscCheck(any!=2,comm,PETSC_ERR_ARG_INCOMP,
+               "Invalid -pc_plan_coarse_child_lu or -pc_plan_coarse_budget_bytes on a parent rank");
     if(profile.enabled) {
         const double waited=MPI_Wtime()-collective_start;
         if(any) PetscCall(begin_profile(coarse,matrix,profile));
@@ -416,13 +422,17 @@ void pc_detail::configure_leaf_defaults(MPI_Comm comm,KSP ksp,bool structure_res
     }
     PetscBool measured=PETSC_FALSE;
     PetscInt budget=8*1024*1024;
-    EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-pc_plan_measured_coarse",&measured,nullptr));
-    EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-pc_plan_coarse_budget_bytes",&budget,nullptr));
-    int enabled=measured,any=0;
-    MPI_Allreduce(&enabled,&any,1,MPI_INT,MPI_MAX,comm);
+    const auto measured_error=PetscOptionsGetBool(nullptr,nullptr,"-pc_plan_measured_coarse",&measured,nullptr);
+    const auto budget_error=PetscOptionsGetInt(nullptr,nullptr,"-pc_plan_coarse_budget_bytes",&budget,nullptr);
+    const int local_flags=(measured?2:1)|(measured_error?4:0)|(budget_error?8:0);
+    int flags=0;
+    if(MPI_Allreduce(&local_flags,&flags,1,MPI_INT,MPI_BOR,comm)!=MPI_SUCCESS)
+        throw std::runtime_error("PC measured coarse policy communication failed");
+    if(flags&4) throw std::runtime_error("PC plan: invalid -pc_plan_measured_coarse");
+    if(flags&8) throw std::runtime_error("PC plan: invalid -pc_plan_coarse_budget_bytes");
+    if(flags==3) throw std::runtime_error("PC plan: measured coarse policy must be identical on all ranks");
     bool explicit_coarse=false;
-    if(any) {
-        common_check(comm,enabled,"measured coarse policy must be identical on all ranks");
+    if(measured) {
         PetscInt minimum=0,maximum=0;
         MPI_Allreduce(&budget,&minimum,1,MPIU_INT,MPI_MIN,comm);
         MPI_Allreduce(&budget,&maximum,1,MPIU_INT,MPI_MAX,comm);

@@ -47,7 +47,7 @@ void broadcast_input(MPI_Comm comm,int rank,std::string& value) {
 
 // Check before -schema, -prepare or a solver can take different collective
 // paths. Compare the actual PETSc database including options-file expansion.
-void agree_options(MPI_Comm comm,int rank) {
+void agree_options(MPI_Comm comm,int rank,int argc,char* const argv[]) {
     std::string options,reference;
     local_stage(comm,"Read runtime options",[&] {
         char* text=nullptr;
@@ -55,6 +55,35 @@ void agree_options(MPI_Comm comm,int rank) {
         try { if(text) options=text; }
         catch(...) { (void)PetscFree(text); throw; }
         EONSIM_PETSC(PetscFree(text));
+        // GetAll flattens argument boundaries. For example a path ending
+        // in " -schema" can impersonate an extra switch. Preserve argv and
+        // the still-unconsumed expanded application options as separate
+        // NUL-terminated fields, including valueless switches.
+        options.push_back('\0');
+        options.append(std::to_string(argc));
+        options.push_back('\0');
+        for(int i=1;i<argc;++i) {
+            options.append(argv[i]);
+            options.push_back('\0');
+        }
+        PetscInt count=0;
+        char **keys=nullptr,**values=nullptr;
+        EONSIM_PETSC(PetscOptionsLeftGet(nullptr,&count,&keys,&values));
+        try {
+            options.append(std::to_string(count));
+            options.push_back('\0');
+            for(PetscInt i=0;i<count;++i) {
+                options.append(keys[i]);
+                options.push_back('\0');
+                options.push_back(values[i]?'1':'0');
+                if(values[i]) options.append(values[i]);
+                options.push_back('\0');
+            }
+        } catch(...) {
+            (void)PetscOptionsLeftRestore(nullptr,&count,&keys,&values);
+            throw;
+        }
+        EONSIM_PETSC(PetscOptionsLeftRestore(nullptr,&count,&keys,&values));
         if(rank==0) reference=options;
     });
     broadcast_input(comm,rank,reference);
@@ -173,7 +202,7 @@ int main(int argc, char* argv[])
     }
     try {
         EONSIM_PETSC(PetscPushErrorHandler(PetscReturnErrorHandler, nullptr));
-        if(size>1) agree_options(PETSC_COMM_WORLD,rank);
+        if(size>1) agree_options(PETSC_COMM_WORLD,rank,argc,argv);
         PetscBool schema=PETSC_FALSE;
         EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-schema",&schema,nullptr));
         if(schema) {
@@ -227,10 +256,18 @@ int main(int argc, char* argv[])
             const auto weight_text=option("-partition_cell_weights");
             PetscBool partition_report=PETSC_FALSE,partition_report_set=PETSC_FALSE;
             EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-partition_report",&partition_report,&partition_report_set));
-            PetscInt trials=1;
+            // Read the full token before narrowing. Some PETSc builds
+            // silently wrap out-of-range integers or treat a bare flag as absent.
+            const char* trial_value=nullptr;
+            int trials=1;
             PetscBool trials_set=PETSC_FALSE;
-            EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-partition_trials",&trials,&trials_set));
-            if(trials<1||trials>std::numeric_limits<int>::max()) throw std::runtime_error("Invalid -partition_trials");
+            EONSIM_PETSC(PetscOptionsFindPair(nullptr,nullptr,"-partition_trials",&trial_value,&trials_set));
+            if(trials_set) {
+                const std::string_view value=trial_value?trial_value:"";
+                const auto [end,error]=std::from_chars(value.data(),value.data()+value.size(),trials);
+                if(error!=std::errc{}||end!=value.data()+value.size()||trials<1)
+                    throw std::runtime_error("Invalid -partition_trials");
+            }
             if(!prepare && (weight_text || partition_report_set || trials_set))
                 throw std::runtime_error("-partition_cell_weights, -partition_trials and -partition_report require offline -prepare");
             const auto weights=weight_text?partition_weights(*weight_text):std::map<int,int>{};
@@ -276,7 +313,7 @@ int main(int argc, char* argv[])
                 if (parts < 1 || parts > 1000000) throw std::runtime_error("Invalid -parts");
                 eonsim::PartitionReport report;
                 eonsim::prepare_partitions(read_mesh(), static_cast<int>(parts), *prepare,
-                    config.partition_degree(),weights,partition_report?&report:nullptr,static_cast<int>(trials));
+                    config.partition_degree(),weights,partition_report?&report:nullptr,trials);
                 if(partition_report) {
                     std::cout << std::setprecision(16) << "partition_report ranks=" << parts
                         << " weighted=" << report.weighted << " total_weighted_cost=" << report.total_weighted_cost
