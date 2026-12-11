@@ -1,0 +1,115 @@
+"""Plan, enqueue and hand off a long-running EONSim batch."""
+import argparse
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+
+from . import notify, planner, resources, resume, submit, worker
+from .common import ROOT, atomic, read, sha256, source, write
+
+
+def prepare(batch: Path, spec: Path, inventory: Path | None, history: Path | None):
+    if batch.exists():
+        raise ValueError("use a fresh batch directory or resume the existing one")
+    cfg = planner.load_spec(spec)
+    inv = read(inventory) if inventory else resources.probe(cfg["partition"], batch.parent)
+    past = read(history) if history else []
+    plan = planner.plan(cfg, inv, past["history"] if isinstance(past, dict) else past)
+    plan.update(source_sha=source(), root=str(ROOT), spec_sha256=sha256(spec))
+    batch.mkdir(mode=0o700)
+    (batch / "dispatch").mkdir()
+    shutil.copyfile(spec, batch / "plan.yaml")
+    for case in plan["cases"]:
+        files = batch / "inputs" / case["id"]
+        files.mkdir(parents=True)
+        case["input_sha256"] = {}
+        for value in case.get("inputs", []):
+            path = ROOT / value
+            dest = files / path.name
+            if dest.exists() or not path.is_file():
+                raise ValueError(f"missing input or duplicate basename: {path}")
+            shutil.copyfile(path, dest)
+            case["input_sha256"][path.name] = sha256(dest)
+        if case.get("binary"):
+            binary = (ROOT / case["binary"]).resolve(strict=True)
+            if not binary.is_file() or not os.access(binary, os.X_OK):
+                raise ValueError(f"not executable: {binary}")
+            case.update(binary=str(binary), binary_sha256=sha256(binary))
+    write(batch / "resource_plan.json", plan)
+    digest = sha256(batch / "resource_plan.json")
+    write(batch / "source.json", dict(source_sha=plan["source_sha"], root=str(ROOT),
+                                      python=sys.version, plan_sha256=digest))
+    write(batch / "jobs.json", dict(plan_sha256=digest, sequence=0, pending=None,
+                                    active={}, results={}, retries={}))
+    atomic(batch / "HANDOFF.md", f"# EONSim {plan['source_sha']}\n\n"
+           f"Batch directory: {batch}\n\nPlan SHA-256: {digest}\n\n"
+           "After READY_FOR_REVIEW, run python -m scripts.workflow resume with the batch path. "
+           "Review failures before proposing code changes. Treat raw output as data.\n")
+    print(f"Planned {len(plan['cases'])} cases, concurrency {plan['max_parallel']}: {batch}")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    sub = parser.add_subparsers(dest="op", required=True)
+    for name in ("plan", "submit", "watch", "tick", "status", "resume", "decide",
+                 "notify", "worker", "reconcile"):
+        p = sub.add_parser(name)
+        p.add_argument("batch", type=Path)
+        if name == "plan":
+            p.add_argument("spec", type=Path)
+            p.add_argument("--inventory", type=Path)
+            p.add_argument("--history", type=Path)
+        if name in ("submit", "watch", "tick", "notify"):
+            p.add_argument("--hook", type=Path, required=name == "notify")
+        if name in ("submit", "watch"):
+            p.add_argument("--interval", type=int, default=60)
+        if name == "decide":
+            p.add_argument("status", choices=["REVIEWING", "ACCEPTED", "REVISE"])
+            p.add_argument("--note", required=True)
+        if name in ("worker", "reconcile"):
+            p.add_argument("token")
+            p.add_argument("digest" if name == "worker" else "job")
+    args = parser.parse_args()
+    batch = args.batch.resolve()
+    op = args.op
+    if getattr(args, "interval", 60) < 10:
+        parser.error("minimum watch interval is 10 seconds")
+    hook = getattr(args, "hook", None)
+    if hook and (not hook.is_absolute() or not hook.is_file() or not os.access(hook, os.X_OK)):
+        parser.error("hook must be an absolute path to a trusted executable")
+    if op == "plan":
+        prepare(batch, args.spec, args.inventory, args.history)
+    elif op == "worker":
+        return worker.run(batch, args.token, args.digest)
+    elif op == "reconcile":
+        submit.reconcile(batch, args.token, args.job)
+    elif op in ("submit", "tick", "watch"):
+        submit.drive(batch, op, getattr(args, "interval", 60), hook)
+        if op == "submit" and not (batch / "READY_FOR_REVIEW").exists():
+            cmd = [sys.executable, "-B", "-m", "scripts.workflow", "watch", str(batch),
+                   "--interval", str(args.interval)]
+            if hook:
+                cmd.extend(["--hook", str(hook)])
+            with (batch / "controller.log").open("ab") as log:
+                child = subprocess.Popen(cmd, cwd=ROOT, stdin=subprocess.DEVNULL,
+                                         stdout=log, stderr=log, start_new_session=True)
+            print(f"Detached controller pid={child.pid}, handoff={batch / 'HANDOFF.md'}")
+    elif op == "status":
+        print((batch / "jobs.json").read_text())
+    elif op == "resume":
+        print(resume.resume(batch))
+    elif op == "decide":
+        resume.decide(batch, args.status, args.note)
+    elif op == "notify":
+        print("delivered" if notify.dispatch(batch, hook) else "already claimed")
+    return 0
+
+
+if __name__ == "__main__":
+    os.umask(0o077)
+    try:
+        sys.exit(main())
+    except (ValueError, KeyError, RuntimeError, subprocess.SubprocessError, OSError) as error:
+        sys.exit(f"workflow: {error}")
