@@ -8,12 +8,18 @@
 
 namespace eonsim::fsi_detail {
 enum class FsiBatchFailure { none,worker,insert,worker_fatal,insert_fatal };
+/// One agreed execution protocol per communicator, fixed for all attempts.
 struct FsiExecutionOptions {
-    PetscBool finite_difference,coo,residual_coo,matrix_free,reduced_pc,partial_assembly,action_simd;
-    PetscInt threads;
-    FsiBatchFailure batch_failure;
+    PetscBool finite_difference=PETSC_FALSE,coo=PETSC_FALSE,residual_coo=PETSC_TRUE;
+    PetscBool matrix_free=PETSC_FALSE,reduced_pc=PETSC_FALSE,partial_assembly=PETSC_FALSE;
+    PetscBool action_simd=PETSC_FALSE,action_overlap=PETSC_FALSE,overlap=PETSC_FALSE;
+    PetscBool assembly_report=PETSC_FALSE,step_timing=PETSC_FALSE,verify_projection_action=PETSC_FALSE;
+    PetscInt threads=1,power_audit_step=0;
+    bool pcd=false;
+    FsiBatchFailure batch_failure=FsiBatchFailure::none;
     std::string failure_name;
 };
+FsiExecutionOptions read_fsi_execution(MPI_Comm comm,const MeshPartition& mesh,const Config& config);
 
 /// Scratch and frozen action data live for the complete nonlinear time session.
 /// Worker buffers are private; all PETSc insertion remains on the main thread.

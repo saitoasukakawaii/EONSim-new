@@ -1,4 +1,8 @@
 #include "assembly.hpp"
+#include "../fsi_output_stage.hpp"
+#include <cstdint>
+#include <iterator>
+#include <limits>
 #include "eonsim/time_step.hpp"
 #include <algorithm>
 #ifdef _OPENMP
@@ -6,6 +10,97 @@
 #endif
 
 namespace eonsim::fsi_detail {
+
+FsiExecutionOptions read_fsi_execution(MPI_Comm comm,const MeshPartition& mesh,const Config& config) {
+    FsiExecutionOptions o;
+    PetscBool action_overlap_set=PETSC_FALSE,snes_mf=PETSC_FALSE,snes_mf_operator=PETSC_FALSE;
+    const auto& f=config.fsi;
+    // Parsing can fail on a single rank. No layout construction, PETSc setup or
+    // diagnostic collective may start until every rank has left this stage.
+    fsi_output_detail::output_stage(comm,"execution options",[&] {
+        const auto flag=[](const char* name,PetscBool& value) {
+            EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,name,&value,nullptr));
+        };
+        flag("-fsi_fd_tangent",o.finite_difference);
+        flag("-fsi_coo",o.coo);
+        flag("-fsi_residual_coo",o.residual_coo);
+        flag("-fsi_assembly_report",o.assembly_report);
+        flag("-fsi_step_timing",o.step_timing);
+        flag("-fsi_overlap",o.overlap);
+        flag("-fsi_matrix_free",o.matrix_free);
+        flag("-fsi_reduced_pc",o.reduced_pc);
+        flag("-fsi_partial_assembly",o.partial_assembly);
+        flag("-fsi_matrix_free_simd",o.action_simd);
+        flag("-verify_reference_projection_action",o.verify_projection_action);
+        flag("-snes_mf",snes_mf);
+        flag("-snes_mf_operator",snes_mf_operator);
+        o.action_overlap=o.overlap;
+        EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-fsi_matrix_free_overlap",&o.action_overlap,&action_overlap_set));
+        EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-fsi_power_audit_step",&o.power_audit_step,nullptr));
+        EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-fsi_threads",&o.threads,nullptr));
+        char approximation[32]{},mode[32]{};
+        EONSIM_PETSC(PetscOptionsGetString(nullptr,nullptr,"-pc_plan_schur_approx",approximation,sizeof(approximation),nullptr));
+        o.pcd=std::string(approximation)=="pcd";
+        EONSIM_PETSC(PetscOptionsGetString(nullptr,nullptr,"-verify_fsi_batch_failure",mode,sizeof(mode),nullptr));
+        o.failure_name=mode;
+        if(o.failure_name=="worker") o.batch_failure=FsiBatchFailure::worker;
+        else if(o.failure_name=="insert") o.batch_failure=FsiBatchFailure::insert;
+        else if(o.failure_name=="worker_fatal") o.batch_failure=FsiBatchFailure::worker_fatal;
+        else if(o.failure_name=="insert_fatal") o.batch_failure=FsiBatchFailure::insert_fatal;
+        else if(!o.failure_name.empty()) throw std::runtime_error("Unknown -verify_fsi_batch_failure mode");
+        if(o.threads<1||o.threads>256) throw std::runtime_error("-fsi_threads must be between 1 and 256");
+        if(o.batch_failure!=FsiBatchFailure::none&&o.threads==1)
+            throw std::runtime_error("-verify_fsi_batch_failure requires multiple FSI threads");
+#ifndef _OPENMP
+        if(o.threads!=1) throw std::runtime_error("-fsi_threads > 1 requires an OpenMP-enabled build");
+#endif
+        if(o.threads>1) {
+            int provided; MPI_Query_thread(&provided);
+            if(provided<MPI_THREAD_FUNNELED) throw std::runtime_error("FSI threads require MPI_THREAD_FUNNELED");
+        }
+    });
+    const std::int64_t local[]{
+        o.finite_difference,o.coo,o.residual_coo,o.assembly_report,o.step_timing,o.overlap,
+        o.matrix_free,o.reduced_pc,o.partial_assembly,o.action_simd,o.action_overlap,action_overlap_set,
+        o.verify_projection_action,o.power_audit_step,o.threads,static_cast<int>(o.batch_failure),
+        o.pcd,snes_mf,snes_mf_operator,mesh.reference_projection,f.elastic,config.inspect,
+        static_cast<int>(config.time_integration.scheme),!config.restart.empty(),!config.checkpoint.empty(),
+        config.stop_after,f.steps,config.time_control.max_retries,f.output_interval,f.checkpoint_interval,f.pressure_face_history,
+        static_cast<std::int64_t>(config.time_control.events.size()),static_cast<std::int64_t>(config.time_control.step_sizes.size()),
+        !f.domains.solid_mesh.empty(),f.mesh_elasticity_poisson.has_value(),f.backflow_stabilization>0,
+        f.inlet.has_value(),f.inlet_flow.has_value(),static_cast<std::int64_t>(f.domains.rcr_outlets.size()),
+        static_cast<std::int64_t>(f.domains.wall_supports.size()),static_cast<std::int64_t>(f.domains.pressure_tags.size())};
+    constexpr auto count=std::size(local);
+    std::int64_t low[count],high[count];
+    MPI_Allreduce(local,low,count,MPI_INT64_T,MPI_MIN,comm);
+    MPI_Allreduce(local,high,count,MPI_INT64_T,MPI_MAX,comm);
+    if(!std::equal(low,low+count,high)) throw std::runtime_error("FSI execution options differ between ranks");
+    const auto& control=config.time_control;
+    std::vector<double> time{f.dt,control.minimum_dt,control.reduction,config.time_integration.rho_infinity};
+    time.insert(time.end(),control.events.begin(),control.events.end());
+    time.insert(time.end(),control.step_sizes.begin(),control.step_sizes.end());
+    if(time.size()>static_cast<std::size_t>(std::numeric_limits<int>::max()))
+        throw std::runtime_error("FSI time schedule exceeds MPI count range");
+    auto reference=time;
+    MPI_Bcast(reference.data(),static_cast<int>(reference.size()),MPI_DOUBLE,0,comm);
+    int differ=reference!=time;
+    MPI_Allreduce(MPI_IN_PLACE,&differ,1,MPI_INT,MPI_MAX,comm);
+    if(differ) throw std::runtime_error("FSI time controls differ between ranks");
+    if(o.power_audit_step< -1)
+        throw std::runtime_error("-fsi_power_audit_step must agree on all ranks (-1 all, 0 off, positive accepted step)");
+    if(o.power_audit_step&&(!f.elastic||mesh.reference_projection))
+        throw std::runtime_error("Signed interface power audit requires conforming elastic FSI");
+    if(o.verify_projection_action&&(!o.matrix_free||!mesh.reference_projection))
+        throw std::runtime_error("Projected action verification requires projected exact matrix-free FSI");
+    if((o.matrix_free&&o.finite_difference)||(!o.matrix_free&&(o.reduced_pc||o.partial_assembly||o.action_simd||
+       (action_overlap_set&&o.action_overlap)))||(o.action_simd&&!o.partial_assembly))
+        throw std::runtime_error("FSI reduced PC/partial assembly/SIMD require exact matrix-free; SIMD requires partial assembly, and FD tangent is incompatible");
+    if((f.mesh_elasticity_poisson||f.backflow_stabilization>0)&&(snes_mf||snes_mf_operator))
+        throw std::runtime_error("Use -fsi_matrix_free for exact mesh elasticity and pressure-face backflow actions");
+    if(o.pcd&&mesh.reference_projection)
+        throw std::runtime_error("Reference projection FSI does not yet support PCD pressure auxiliary operators");
+    return o;
+}
 
 FsiAssemblyWorkspace::FsiAssemblyWorkspace(MPI_Comm comm,const MeshPartition& mesh,const ReducedLayout& reduced,
     const std::vector<bool>& fluid_cell,const std::vector<bool>& solid_cell,
