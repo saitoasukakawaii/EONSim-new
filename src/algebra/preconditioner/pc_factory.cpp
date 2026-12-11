@@ -1,0 +1,197 @@
+#include "pc_internal.hpp"
+#include "eonsim/coupled_velocity_pc.hpp"
+#include "eonsim/rcr_port_pc.hpp"
+#include "eonsim/schur_solver.hpp"
+#include "eonsim/monolithic_fsi_mg.hpp"
+
+namespace eonsim {
+namespace {
+using namespace pc_detail;
+void option_default(const std::string& name,const char* value) {
+    PetscBool found=PETSC_FALSE;
+    EONSIM_PETSC(PetscOptionsHasName(nullptr,nullptr,name.c_str(),&found));
+    if(!found) EONSIM_PETSC(PetscOptionsSetValue(nullptr,name.c_str(),value));
+}
+PetscErrorCode apply_nodal_velocity(PC pc,Vec rhs,Vec solution) {
+    Mat inverse=nullptr;
+    PetscCall(PCShellGetContext(pc,&inverse));
+    return MatMult(inverse,rhs,solution);
+}
+void check_nodal_parent(MPI_Comm comm,KSP solver) {
+    PetscBool scaled=PETSC_FALSE;
+    const char* prefix=nullptr;
+    EONSIM_PETSC(KSPGetDiagonalScale(solver,&scaled));
+    EONSIM_PETSC(KSPGetOptionsPrefix(solver,&prefix));
+    check_nodal_parent_scale(comm,prefix?prefix:"",scaled);
+}
+void configure_nodal_velocity(MPI_Comm comm,KSP solver,Mat inverse) {
+    PC pc=nullptr;
+    EONSIM_PETSC(KSPGetPC(solver,&pc));
+    EONSIM_PETSC(KSPSetType(solver,KSPPREONLY));
+    EONSIM_PETSC(PCSetType(pc,PCSHELL));
+    EONSIM_PETSC(KSPSetFromOptions(solver));
+    PetscBool single=PETSC_FALSE,shell=PETSC_FALSE,scaled=PETSC_FALSE;
+    EONSIM_PETSC(PetscObjectTypeCompare(reinterpret_cast<PetscObject>(solver),KSPPREONLY,&single));
+    EONSIM_PETSC(PetscObjectTypeCompare(reinterpret_cast<PetscObject>(pc),PCSHELL,&shell));
+    EONSIM_PETSC(KSPGetDiagonalScale(solver,&scaled));
+    common_check(comm,single&&shell&&!scaled,"nodal_local_velocity requires unscaled PREONLY/SHELL velocity subsolvers");
+    // The fieldsplit may rebind A/P during setup. Keep H separately; its
+    // COO entries are refreshed in place together with the USER Schur matrix.
+    EONSIM_PETSC(PetscObjectCompose(reinterpret_cast<PetscObject>(pc),"EONSimNodalVelocityH",
+        reinterpret_cast<PetscObject>(inverse)));
+    EONSIM_PETSC(PCShellSetContext(pc,inverse));
+    EONSIM_PETSC(PCShellSetApply(pc,apply_nodal_velocity));
+    EONSIM_PETSC(PCShellSetName(pc,"nodal_local_velocity"));
+}
+// Keep the full fluid/solid momentum block, including off-diagonal interface terms.
+// Flexible outer GMRES accommodates an inexact inner GMRES with bounded work.
+void coupled_velocity_defaults(KSP ksp) {
+    PC pc; EONSIM_PETSC(KSPGetPC(ksp,&pc));
+    EONSIM_PETSC(KSPSetType(ksp,KSPGMRES));
+    EONSIM_PETSC(KSPSetTolerances(ksp,1e-4,PETSC_DEFAULT,PETSC_DEFAULT,20));
+    EONSIM_PETSC(PCSetType(pc,PCASM));
+    EONSIM_PETSC(PCASMSetOverlap(pc,1));
+    const char* prefix=nullptr; EONSIM_PETSC(KSPGetOptionsPrefix(ksp,&prefix));
+    const std::string base="-"+std::string(prefix?prefix:"");
+    option_default(base+"sub_ksp_type","preonly");
+    option_default(base+"sub_pc_type","ilu");
+    option_default(base+"sub_pc_factor_levels","1");
+    option_default(base+"sub_pc_factor_mat_ordering_type","rcm");
+    EONSIM_PETSC(KSPSetFromOptions(ksp));
+}
+struct SubSolvers { KSP* values=nullptr; ~SubSolvers(){ PetscFree(values); } };
+void configure(MPI_Comm comm,KSP ksp,const PcBlock& node,Mat root_matrix,PcSchurUpdates* updates,
+               SchurCache& schur_cache,bool report,bool root,bool schur_parent=false) {
+    detach_coarse_monitor(ksp);
+    Mat a=nullptr; EONSIM_PETSC(KSPGetOperators(ksp,&a,nullptr));
+    PetscInt m=0,n=0,begin=0,end=0;
+    EONSIM_PETSC(MatGetSize(a,&m,&n)); EONSIM_PETSC(MatGetOwnershipRange(a,&begin,&end));
+    common_check(comm,m==node.global&&n==m&&begin==node.begin&&end-begin==static_cast<PetscInt>(node.root_rows.size()),
+                 "submatrix ownership does not match provenance at "+node.name);
+    if(report) {
+        int rank=0; MPI_Comm_rank(comm,&rank);
+        const char* prefix=nullptr; EONSIM_PETSC(KSPGetOptionsPrefix(ksp,&prefix));
+        EONSIM_PETSC(PetscSynchronizedPrintf(comm,"pc_block rank=%d name=%s prefix=%s global=%" PetscInt_FMT " begin=%" PetscInt_FMT " owned=%zu children=%zu structure_approx=%s\n",
+            rank,node.name.c_str(),prefix?prefix:"-",node.global,node.begin,node.root_rows.size(),node.children.size(),
+            node.added_mass_schur?(node.nodal_structure_schur?"nodal":"a11"):"none"));
+        EONSIM_PETSC(PetscSynchronizedFlush(comm,PETSC_STDOUT));
+    }
+    PC pc; EONSIM_PETSC(KSPGetPC(ksp,&pc));
+    if(node.monolithic_mg) {
+        configure_monolithic_fsi_mg(comm,ksp,root_matrix,node.monolithic_semantics,
+            node.monolithic_coordinates,node.monolithic_interface,updates);
+        return;
+    }
+    if(node.requires_unscaled_parent&&(node.rcr_ports||node.interface_patch)) check_nodal_parent(comm,ksp);
+    if(node.rcr_ports) {
+        // The child uses its own compact root numbering, not original J rows.
+        // Its refreshers live in the shell and run before new port responses.
+        configure_rcr_port_pc(comm,ksp,root_matrix,node.rcr_port_rows,
+            [comm,report,bulk_plan=node.children.at(0)](KSP bulk,Mat matrix,PcSchurUpdates* bulk_updates) {
+                SchurCache bulk_cache;
+                if(bulk_plan.monolithic_mg) {
+                    // The RCR shell creates this KSP itself. Read its scoped
+                    // viewers before the MG shell attaches its context.
+                    EONSIM_PETSC(KSPSetFromOptions(bulk));
+                    PetscBool scales_matrix=PETSC_FALSE;
+                    EONSIM_PETSC(KSPGetDiagonalScale(bulk,&scales_matrix));
+                    common_check(comm,!scales_matrix,
+                        "RCR bulk monolithic MG requires the original matrix; use monolithic_mg_field_scaling inside MG");
+                }
+                configure(comm,bulk,bulk_plan,matrix,bulk_updates,bulk_cache,report,true);
+            },updates);
+        return;
+    }
+    if(node.interface_patch) {
+        configure_interface_patch_pc(comm,ksp,root_matrix,node.patch_semantics,node.patch_interface,
+            patch_options(node),[comm,report,bulk_plan=node.children.at(0)](KSP bulk,Mat matrix,PcSchurUpdates* bulk_updates) {
+                SchurCache bulk_cache;
+                configure(comm,bulk,bulk_plan,matrix,bulk_updates,bulk_cache,report,true);
+            },updates);
+        return;
+    }
+    if(node.children.empty()) {
+        // Raw stabilized J_pp may have a constant nullspace even when the full
+        // traction-coupled system is nonsingular. Do not invert that block with
+        // an AMG coarse solve; the quantity recipe uses its diagonal action.
+        if(node.field_amg_velocity) configure_coupled_velocity_field_amg(comm,ksp,node.velocity_semantics,
+            node.velocity_reference_coordinates,node.rigid_velocity_modes,node.velocity_aggregate_nodes);
+        else if(node.twolevel_velocity) configure_coupled_velocity_twolevel(comm,ksp,node.velocity_semantics,
+            node.velocity_reference_coordinates,node.rigid_velocity_modes,node.velocity_aggregate_nodes);
+        else if(node.gamg_velocity) configure_coupled_velocity_gamg(comm,ksp,node.velocity_semantics,
+            node.velocity_reference_coordinates,node.rigid_velocity_modes);
+        else if(node.boomeramg_velocity) configure_coupled_velocity_boomeramg(comm,ksp,node.velocity_semantics);
+        else if(node.global==1 || (node.name=="pressure"&&!schur_parent)) {
+            EONSIM_PETSC(KSPSetType(ksp,KSPPREONLY)); EONSIM_PETSC(PCSetType(pc,PCJACOBI));
+            EONSIM_PETSC(PCSetUseAmat(pc,PETSC_FALSE));
+            if(node.structure_response) {
+                EONSIM_PETSC(KSPSetType(ksp,KSPFGMRES));
+                EONSIM_PETSC(KSPSetTolerances(ksp,1e-2,PETSC_DEFAULT,PETSC_DEFAULT,20));
+            }
+            EONSIM_PETSC(KSPSetFromOptions(ksp));
+        } else if(node.coupled_velocity) coupled_velocity_defaults(ksp);
+        else configure_leaf_defaults(comm,ksp,node.structure_response);
+        return;
+    }
+    if(!root) EONSIM_PETSC(KSPSetType(ksp,KSPPREONLY));
+    if(node.fluid_response) {
+        // One complete velocity/pressure PC application approximates F^-1.
+        // Its tolerance-dependent coarse solves still require outer FGMRES.
+        // Retain the bounded budget for an explicit FGMRES override. Each
+        // main/interior/upper KSP applies its own options after these defaults.
+        EONSIM_PETSC(KSPSetType(ksp,KSPPREONLY));
+        EONSIM_PETSC(KSPSetTolerances(ksp,1e-4,PETSC_DEFAULT,PETSC_DEFAULT,20));
+    }
+    EONSIM_PETSC(PCSetType(pc,PCFIELDSPLIT));
+    EONSIM_PETSC(PCFieldSplitSetType(pc,node.schur?PC_COMPOSITE_SCHUR:PC_COMPOSITE_MULTIPLICATIVE));
+    if(node.schur) {
+        EONSIM_PETSC(PCFieldSplitSetSchurFactType(pc,PC_FIELDSPLIT_SCHUR_FACT_FULL));
+        schur_cache.set_preconditioner(comm,pc,node,root_matrix,updates);
+    }
+    for(const auto& child:node.children) {
+        PetscOwner<IS,ISDestroy> is;
+        EONSIM_PETSC(ISCreateGeneral(comm,child.parent_rows.size(),child.parent_rows.data(),PETSC_COPY_VALUES,is.put()));
+        EONSIM_PETSC(PCFieldSplitSetIS(pc,child.name.c_str(),is.get()));
+    }
+    // Options are applied after registering IS, before setup. The topology is fixed.
+    EONSIM_PETSC(KSPSetFromOptions(ksp));
+    if(node.requires_unscaled_parent) check_nodal_parent(comm,ksp);
+    PCType type=nullptr; EONSIM_PETSC(PCGetType(pc,&type));
+    common_check(comm,type&&std::string(type)==PCFIELDSPLIT,"internal node requires fieldsplit at "+node.name);
+    PCCompositeType actual; EONSIM_PETSC(PCFieldSplitGetType(pc,&actual));
+    common_check(comm,actual==(node.schur?PC_COMPOSITE_SCHUR:PC_COMPOSITE_MULTIPLICATIVE),
+                 "options changed recipe split type at "+node.name);
+    EONSIM_PETSC(PCSetUp(pc));
+    if(node.schur) {
+        configure_schur_subsolvers(comm,pc,
+            [&](KSP sub){
+                if(node.apply_nodal_velocity_inverse)
+                    configure_nodal_velocity(comm,sub,schur_cache.nodal_inverse(node));
+                else configure(comm,sub,node.children.at(0),root_matrix,updates,schur_cache,report,false,true);
+            },
+            [&](KSP sub){
+                if(node.pressure_schur) configure_pressure_schur_pc(comm,sub,schur_cache.pressure.at(&node));
+                else configure(comm,sub,node.children.at(1),root_matrix,updates,schur_cache,report,false,true);
+            });
+        return;
+    }
+    PetscInt count=0; SubSolvers sub;
+    EONSIM_PETSC(PCFieldSplitGetSubKSP(pc,&count,&sub.values));
+    common_check(comm,count==static_cast<PetscInt>(node.children.size()),"subsolver count changed at "+node.name);
+    for(PetscInt i=0;i<count;++i) configure(comm,sub.values[i],node.children[i],root_matrix,updates,schur_cache,report,false,node.schur);
+}
+}
+void configure_pc_plan(MPI_Comm comm,KSP solver,Mat matrix,const PcBlock& plan,PcSchurUpdates* updates) {
+    using namespace pc_detail;
+    validate_pc_plan_options(comm,solver,plan);
+    common_check(comm,!updates||updates->refreshers.empty(),"PC plan numeric state must be fresh");
+    if(requires_flexible_outer(plan)) {
+        KSPType method=nullptr; EONSIM_PETSC(KSPGetType(solver,&method));
+        if(!method||std::string(method)!=KSPPIPEFGMRES) EONSIM_PETSC(KSPSetType(solver,KSPFGMRES));
+    }
+    EONSIM_PETSC(KSPSetOperators(solver,matrix,matrix));
+    SchurCache schur_cache;
+    configure(comm,solver,plan,matrix,updates,schur_cache,report_requested(comm),true);
+    measure_outer_orthogonalization(solver);
+}
+} // namespace eonsim

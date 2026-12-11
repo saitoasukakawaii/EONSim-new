@@ -5,15 +5,22 @@
 #include "rcr_coupling.hpp"
 #include "eonsim/fsi_element.hpp"
 #include "eonsim/motion.hpp"
+#include <memory>
 
 namespace eonsim::fsi_detail {
 enum class FsiBatchFailure { none,worker,insert,worker_fatal,insert_fatal };
+/// One agreed execution protocol per communicator, fixed for all attempts.
 struct FsiExecutionOptions {
-    PetscBool finite_difference,coo,residual_coo,matrix_free,reduced_pc,partial_assembly,action_simd;
-    PetscInt threads;
-    FsiBatchFailure batch_failure;
+    PetscBool finite_difference=PETSC_FALSE,coo=PETSC_FALSE,residual_coo=PETSC_TRUE;
+    PetscBool matrix_free=PETSC_FALSE,reduced_pc=PETSC_FALSE,partial_assembly=PETSC_FALSE;
+    PetscBool action_simd=PETSC_FALSE,action_overlap=PETSC_FALSE,overlap=PETSC_FALSE;
+    PetscBool assembly_report=PETSC_FALSE,step_timing=PETSC_FALSE,verify_projection_action=PETSC_FALSE;
+    PetscInt threads=1,power_audit_step=0;
+    bool pcd=false;
+    FsiBatchFailure batch_failure=FsiBatchFailure::none;
     std::string failure_name;
 };
+FsiExecutionOptions read_fsi_execution(MPI_Comm comm,const MeshPartition& mesh,const Config& config);
 
 /// Scratch and frozen action data live for the complete nonlinear time session.
 /// Worker buffers are private; all PETSc insertion remains on the main thread.
@@ -26,8 +33,14 @@ struct FsiAssemblyWorkspace {
     std::vector<FsiElementLinearization> fluid_action_cache;
     std::vector<SolidElementLinearization> solid_action_cache;
     std::vector<std::size_t> fluid_cache_slot,solid_cache_slot;
-    std::vector<std::vector<double>> worker_residual,worker_tangent;
-    std::vector<double> batch_residual,batch_tangent;
+    // Vector headers are mutated by assign() in parallel. Keep those for
+    // different workers on separate cache lines, even for residual-only calls.
+    struct alignas(64) WorkerScratch {std::vector<double> residual,tangent;};
+    std::vector<WorkerScratch> workers;
+    std::size_t batch_stride=0;
+    // Uninitialized padding is never read. Only successful worker batches
+    // publish cell.active.dofs() residuals and its square tangent per slot.
+    std::unique_ptr<double[]> batch_residual,batch_tangent;
     FsiAssemblyEvents events;
     const FsiAssemblyEvents unmeasured;
     bool batch_failure_injected=false,batch_failure_reported=false;
@@ -75,7 +88,8 @@ template<bool Elastic> struct FsiStepAssembly {
     void expand_into(const std::vector<double>& x,std::vector<double>& full,bool owned_only=false) const;
     std::vector<double> expand(const std::vector<double>& x) const;
     void local_residual(std::size_t e,const std::vector<double>& full,bool tangent,
-        FsiCellComponents active,std::vector<double>& r,std::vector<double>& j,const FsiAssemblyEvents& log) const;
+        FsiCellComponents active,std::vector<double>& r,std::vector<double>& j,const FsiAssemblyEvents& log,
+        bool exact_tangent=false) const;
     void assemble_phase(const std::vector<double>& x,Vec r,Mat j,
         const std::vector<std::size_t>* cells,bool owned_phase);
     void prepare_action(const std::vector<double>& x);

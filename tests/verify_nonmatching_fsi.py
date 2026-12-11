@@ -252,6 +252,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--executable", required=True, type=Path)
     parser.add_argument("--mpiexec", required=True)
+    parser.add_argument("--checks", choices=("all", "state"), default="all",
+                        help="State checks include restart, retries and Jv, excluding time refinement.")
     args = parse_work_args(parser)
     runner = Runner(args.work)
     executable = args.executable.resolve()
@@ -338,6 +340,25 @@ def main():
     matrix_free_difference = difference(results[2], matrix_free_values)
     assert matrix_free_difference < 2e-9, matrix_free_difference
     reports["matrix_free"] = verify_motion(text, matrix_free_values, maps[2], 4)
+    # With a reduced P, the directional oracle still needs the complete
+    # fluid/ALE tangent. Use just one accepted step for this additional case.
+    reduced_output = runner.work / "reduced-matrix-free.vtu"
+    text = runner.run("reduced-p-exact-jv", prefix + ["-stop_after", 1, "-output", reduced_output,
+                      "-fsi_matrix_free", "-fsi_reduced_pc", "-verify_reference_projection_action",
+                      "-ksp_type", "fgmres", "-pc_type", "lu", "-pc_factor_mat_solver_type", "mumps",
+                      "-ksp_rtol", "1e-12", "-ksp_atol", "1e-15"])
+    reduced_actions = fields(text, "reference_projection_action")
+    assert {row["field"] for row in reduced_actions} == action_fields
+    assert max(float(row["assembled_relative"]) for row in reduced_actions) < 1e-11
+    assert max(float(row["central_relative"]) for row in reduced_actions) < 5e-7
+    reports["reduced_p_directional_action"] = {
+        key: max(float(row[key]) for row in reduced_actions) for key in ("assembled_relative", "central_relative")}
+    if args.checks == "state":
+        reports["matching_limit_max_abs"] = matching_limit(runner, executable)
+        runner.save("passed", checks="state", reports=reports, mpi_max_abs=mpi_difference,
+                    restart_max_abs=restore_difference, matrix_free_max_abs=matrix_free_difference)
+        print("Moving nonmatching FSI state, power, exact Jv, reduced P, restart and MPI passed")
+        return
     refined = [results[1]]
     for level in (1, 2):
         cfg = copy.deepcopy(original)

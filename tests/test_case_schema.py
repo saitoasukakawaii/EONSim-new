@@ -31,6 +31,20 @@ def native_keys(source):
     """Inventory every literal allowed-key list, including helper call sites."""
     expression = re.compile(r'\bkeys\(\s*[^,]+,\s*\{([^}]+)\},\s*([^;]+?)\);', re.S)
     result = []
+    # Root selectors now live in the typed model registry. Keep the older
+    # keys(root, ...) extraction for --source-root comparisons with old tags.
+    if 'PhysicsModel select_model(' in source:
+        registry = re.search(r'\bmodels\s*\{(.*?)\};', source, re.S)
+        common = re.search(r'\bcommon\s*\{([^}]*)\};', source)
+        if not registry or not common:
+            raise AssertionError('Cannot inventory registered physics and common case keys')
+        entries = re.findall(r'\{\s*"(\w+)"\s*,\s*PhysicsModel::(\w+)\s*\}', registry[1])
+        if sorted(entries) != sorted((key, key) for key in PHYSICS):
+            raise AssertionError(f'Physics selector mismatch or duplicate: {entries}')
+        names = [key for key, _ in entries] + re.findall(r'"(\w+)"', common[1])
+        if len(names) != len(set(names)):
+            raise AssertionError('Common case keys and model selectors must be disjoint')
+        result.append(dict(location='"case"', keys=sorted(names)))
     for match in expression.finditer(source):
         names = re.findall(r'"([^"\\]*)"', match[1])
         if names:

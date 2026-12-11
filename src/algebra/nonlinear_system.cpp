@@ -213,9 +213,11 @@ NonlinearResult NonlinearSystem::solve(const SolverConfig& config,
     for(PetscInt i=0;i<l.owned;++i) a[i]=initial[i];
     for(std::size_t i=0;i<constraints.size();++i) a[constraints[i]-l.begin]=prescribed[i];
     EONSIM_PETSC(VecRestoreArray(x.get(),&a));
+    workspace.operator_state.clear();
     Context context{comm,l,constraints,prescribed,assemble,acceptance,scratch.get(),local_trial_,
         coo_enabled_?&coo_values_:nullptr,residual_coo_enabled_?&residual_coo_rows_:nullptr,
-        residual_coo_enabled_?&residual_coo_values_:nullptr,residual_coo_vectors_,{}};
+        residual_coo_enabled_?&residual_coo_values_:nullptr,residual_coo_vectors_,
+        workspace.operator_state,workspace.direction,{}};
     context.phases=&phases;
     context.adaptive_pc=&workspace.adaptive_pc;
     context.matrix_free=workspace.matrix_free;

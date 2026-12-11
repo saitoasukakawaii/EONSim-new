@@ -1,4 +1,6 @@
 #include "eonsim/config.hpp"
+#include "core/collective_stage.hpp"
+#include <limits>
 #include "eonsim/time_step.hpp"
 #include "eonsim/poisson.hpp"
 #include "eonsim/scalar2d.hpp"
@@ -29,6 +31,115 @@
 #include <string_view>
 
 namespace {
+using eonsim::PhysicsModel;
+using eonsim::collective::local_stage;
+using eonsim::collective::check;
+
+void broadcast_input(MPI_Comm comm,int rank,std::string& value) {
+    std::uint64_t length=value.size();
+    check(comm,MPI_Bcast(&length,1,MPI_UINT64_T,0,comm));
+    local_stage(comm,"Input buffer",[&] {
+        if(length>std::numeric_limits<int>::max()) throw std::runtime_error("Input exceeds MPI count range");
+        if(rank!=0) value.resize(static_cast<std::size_t>(length));
+    });
+    check(comm,MPI_Bcast(value.data(),static_cast<int>(length),MPI_CHAR,0,comm));
+}
+
+// Check before -schema, -prepare or a solver can take different collective
+// paths. Compare the actual PETSc database including options-file expansion.
+void agree_options(MPI_Comm comm,int rank,int argc,char* const argv[]) {
+    std::string options,reference;
+    local_stage(comm,"Read runtime options",[&] {
+        char* text=nullptr;
+        EONSIM_PETSC(PetscOptionsGetAll(nullptr,&text));
+        try { if(text) options=text; }
+        catch(...) { (void)PetscFree(text); throw; }
+        EONSIM_PETSC(PetscFree(text));
+        // GetAll flattens argument boundaries. For example a path ending
+        // in " -schema" can impersonate an extra switch. Preserve argv and
+        // the still-unconsumed expanded application options as separate
+        // NUL-terminated fields, including valueless switches.
+        options.push_back('\0');
+        options.append(std::to_string(argc));
+        options.push_back('\0');
+        for(int i=1;i<argc;++i) {
+            options.append(argv[i]);
+            options.push_back('\0');
+        }
+        PetscInt count=0;
+        char **keys=nullptr,**values=nullptr;
+        EONSIM_PETSC(PetscOptionsLeftGet(nullptr,&count,&keys,&values));
+        try {
+            options.append(std::to_string(count));
+            options.push_back('\0');
+            for(PetscInt i=0;i<count;++i) {
+                options.append(keys[i]);
+                options.push_back('\0');
+                options.push_back(values[i]?'1':'0');
+                if(values[i]) options.append(values[i]);
+                options.push_back('\0');
+            }
+        } catch(...) {
+            (void)PetscOptionsLeftRestore(nullptr,&count,&keys,&values);
+            throw;
+        }
+        EONSIM_PETSC(PetscOptionsLeftRestore(nullptr,&count,&keys,&values));
+        if(rank==0) reference=options;
+    });
+    broadcast_input(comm,rank,reference);
+    local_stage(comm,"Runtime options",[&] {
+        if(reference!=options) throw std::runtime_error("PETSc options differ across ranks");
+    });
+}
+
+// Only rank zero reads the YAML file. All ranks parse the same immutable bytes,
+// keeping YAML and file-system details out of the MPI-free config module.
+eonsim::Config read_case(MPI_Comm comm,int rank,int size,const std::string& path) {
+    if(size==1) return eonsim::read_config(path);
+    std::string yaml,origin;
+    local_stage(comm,"Read case",[&] {
+        if(rank!=0) return;
+        origin=std::filesystem::absolute(path).string();
+        yaml=eonsim::read_case_yaml(origin);
+    });
+    broadcast_input(comm,rank,origin);
+    broadcast_input(comm,rank,yaml);
+    eonsim::Config config;
+    local_stage(comm,"Parse case",[&] { config=eonsim::parse_config(origin,yaml); });
+    return config;
+}
+
+// All ranks already need the owner offsets. Gather two more words per
+// rank in the same operation instead of three additional global reductions.
+void verify_partition(MPI_Comm comm,const eonsim::MeshPartition& mesh,int rank,int size) {
+    using Count=std::uint64_t;
+    const Count cells=mesh.topological_dimension==2?mesh.cells2.size():
+                      (mesh.general3d?mesh.cells3.size():mesh.cells.size());
+    const Count local[]={mesh.owned_nodes,cells,mesh.fingerprint};
+    std::vector<Count> data(3*static_cast<std::size_t>(size));
+    check(comm,MPI_Allgather(local,3,MPI_UINT64_T,data.data(),3,MPI_UINT64_T,comm));
+    local_stage(comm,"Partition coverage",[&] {
+        std::vector<Count> offsets(size+1,0);
+        Count total_cells=0;
+        for(int r=0;r<size;++r) {
+            const auto i=3*static_cast<std::size_t>(r);
+            offsets[r+1]=offsets[r]+data[i];
+            total_cells+=data[i+1];
+            if(data[i+2]!=mesh.fingerprint) throw std::runtime_error("Inconsistent partition set");
+        }
+        if(total_cells!=static_cast<Count>(mesh.global_cells)) throw std::runtime_error("Incomplete cell partition");
+        if(offsets[rank]!=static_cast<Count>(mesh.owned_begin)||offsets.back()!=static_cast<Count>(mesh.global_nodes))
+            throw std::runtime_error("Inconsistent partition set");
+        for(std::size_t n=0;n<mesh.nodes.size();++n) {
+            const int owner=mesh.owners[n];
+            if(owner<0||owner>=size) throw std::runtime_error("Ghost node has an invalid owner");
+            const auto id=static_cast<Count>(mesh.algebra_ids[n]);
+            if(id<offsets[owner]||id>=offsets[owner+1])
+                throw std::runtime_error("Ghost ID does not belong to its declared owner");
+        }
+    });
+}
+
 std::optional<std::string> option(const char* name)
 {
     std::array<char, PETSC_MAX_PATH_LEN> text{};
@@ -91,6 +202,7 @@ int main(int argc, char* argv[])
     }
     try {
         EONSIM_PETSC(PetscPushErrorHandler(PetscReturnErrorHandler, nullptr));
+        if(size>1) agree_options(PETSC_COMM_WORLD,rank,argc,argv);
         PetscBool schema=PETSC_FALSE;
         EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-schema",&schema,nullptr));
         if(schema) {
@@ -107,7 +219,7 @@ int main(int argc, char* argv[])
             std::cout << "Usage: eonsim -schema\n"
                          "       eonsim -case case.yaml [-mesh mesh.msh] [-output result.vtu]\n"
                          "       [-partition directory] [-prepare directory -parts N]\n"
-                         "       [-partition_cell_weights tag:cost,...] [-partition_report]\n"
+                         "       [-partition_cell_weights tag:cost,...] [-partition_trials N] [-partition_report]\n"
                          "       [-diagnostics basic|full] [-block_pc] [-solver_report] [-fluid_coo|-fsi_coo]\n"
                          "       [-solver_rank_report] [-nonlinear_initial_jacobian_reuse true|false]\n"
                          "       [-fsi_assembly_report] [-fsi_residual_coo true|false] [-fsi_threads N] [-fsi_overlap true|false]\n"
@@ -117,13 +229,13 @@ int main(int argc, char* argv[])
         } else {
             using Clock = std::chrono::steady_clock;
             const auto begin = Clock::now();
-            auto config = eonsim::read_config(*case_file);
+            auto config = read_case(PETSC_COMM_WORLD,rank,size,*case_file);
             PetscBool inspect=PETSC_FALSE,dry_run=PETSC_FALSE;
             EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-inspect",&inspect,nullptr));
             EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-dry_run",&dry_run,nullptr));
             config.inspect=inspect||dry_run;
             if(config.inspect&&prepare)throw std::runtime_error("inspect/dry_run does not create partitions; run -prepare separately");
-            if(config.inspect&&(config.fluid_problem||config.solid_problem||config.motion_problem))
+            if(config.inspect&&(config.is(PhysicsModel::fluid)||config.is(PhysicsModel::solid)||config.is(PhysicsModel::motion)))
                 throw std::runtime_error("Native inspect currently supports Poisson, scalar2d, stokes2d, scalar3d, fixed_interface and FSI");
             eonsim::VtuOptions vtu_options;
             const auto vtu_format=option("-vtu_format").value_or("ascii");
@@ -131,9 +243,9 @@ int main(int argc, char* argv[])
                 throw std::runtime_error("-vtu_format must be ascii, binary or hdf5");
             vtu_options.binary=vtu_format=="binary";
             vtu_options.hdf5=vtu_format=="hdf5";
-            if(vtu_options.hdf5&&config.scalar2d_problem&&config.scalar2d.degree!=1)
+            if(vtu_options.hdf5&&config.is(PhysicsModel::scalar2d)&&config.scalar2d.degree!=1)
                 throw std::runtime_error("Parallel HDF5 output currently requires a P1 scalar space");
-            if(vtu_options.hdf5&&(config.stokes2d_problem||config.scalar3d_problem||config.fixed_interface))
+            if(vtu_options.hdf5&&(config.is(PhysicsModel::stokes2d)||config.is(PhysicsModel::scalar3d)||config.fixed_interface))
                 throw std::runtime_error("stokes2d, scalar3d and fixed_interface sampled fields require ASCII or binary VTU output");
             PetscBool vtu_boundary=PETSC_TRUE,vtu_compact=PETSC_TRUE;
             EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-vtu_boundary",&vtu_boundary,nullptr));
@@ -144,13 +256,25 @@ int main(int argc, char* argv[])
             const auto weight_text=option("-partition_cell_weights");
             PetscBool partition_report=PETSC_FALSE,partition_report_set=PETSC_FALSE;
             EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-partition_report",&partition_report,&partition_report_set));
-            if(!prepare && (weight_text || partition_report_set))
-                throw std::runtime_error("-partition_cell_weights and -partition_report require offline -prepare");
+            // Read the full token before narrowing. Some PETSc builds
+            // silently wrap out-of-range integers or treat a bare flag as absent.
+            const char* trial_value=nullptr;
+            int trials=1;
+            PetscBool trials_set=PETSC_FALSE;
+            EONSIM_PETSC(PetscOptionsFindPair(nullptr,nullptr,"-partition_trials",&trial_value,&trials_set));
+            if(trials_set) {
+                const std::string_view value=trial_value?trial_value:"";
+                const auto [end,error]=std::from_chars(value.data(),value.data()+value.size(),trials);
+                if(error!=std::errc{}||end!=value.data()+value.size()||trials<1)
+                    throw std::runtime_error("Invalid -partition_trials");
+            }
+            if(!prepare && (weight_text || partition_report_set || trials_set))
+                throw std::runtime_error("-partition_cell_weights, -partition_trials and -partition_report require offline -prepare");
             const auto weights=weight_text?partition_weights(*weight_text):std::map<int,int>{};
             if(rank==0)std::cout << "layout_policy semantic_order=" << config.semantic_order << " storage_order=" << config.storage_order << '\n';
             PetscBool fluid_coo=PETSC_FALSE;
             EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-fluid_coo",&fluid_coo,nullptr));
-            if(fluid_coo&&(!config.fluid_problem||config.fsi_problem||config.motion_problem))
+            if(fluid_coo&&!config.is(PhysicsModel::fluid))
                 throw std::runtime_error("-fluid_coo requires the standalone fixed-mesh fluid problem");
             PetscBool fsi_coo=PETSC_FALSE,fsi_assembly_report=PETSC_FALSE;
             EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-fsi_coo",&fsi_coo,nullptr));
@@ -159,7 +283,7 @@ int main(int argc, char* argv[])
             EONSIM_PETSC(PetscOptionsHasName(nullptr,nullptr,"-fsi_residual_coo",&fsi_residual_option));
             EONSIM_PETSC(PetscOptionsHasName(nullptr,nullptr,"-fsi_threads",&fsi_thread_option));
             EONSIM_PETSC(PetscOptionsHasName(nullptr,nullptr,"-fsi_overlap",&fsi_overlap_option));
-            if((fsi_coo||fsi_assembly_report||fsi_residual_option||fsi_thread_option||fsi_overlap_option)&&!config.fsi_problem)
+            if((fsi_coo||fsi_assembly_report||fsi_residual_option||fsi_thread_option||fsi_overlap_option)&&!config.is(PhysicsModel::fsi))
                 throw std::runtime_error("FSI assembly options require the monolithic FSI problem");
             if(auto path=option("-checkpoint")) config.checkpoint=std::filesystem::absolute(*path);
             if(auto path=option("-restart")) config.restart=std::filesystem::absolute(*path);
@@ -168,9 +292,7 @@ int main(int argc, char* argv[])
             if(stop<0 || stop>1000000000) throw std::runtime_error("Invalid -stop_after");
             config.stop_after=static_cast<int>(stop);
             if((!config.checkpoint.empty()||!config.restart.empty()||stop) &&
-               !((config.scalar2d_problem&&config.scalar2d.transient)||config.fsi_problem || (config.solid_problem&&config.solid.transient) ||
-                 (config.fluid_problem&&config.fluid.mode==eonsim::FluidConfig::Mode::transient)||
-                 (config.motion_problem&&config.motion.mode!=eonsim::MotionConfig::Mode::rigid)))
+               !config.transient())
                 throw std::runtime_error("Checkpoint/restart/stop_after require transient fluid/solid, ALE or FSI");
             if (auto mesh = option("-mesh")) config.mesh = std::filesystem::absolute(*mesh);
             if (auto output = option("-output")) config.output = std::filesystem::absolute(*output);
@@ -180,10 +302,10 @@ int main(int argc, char* argv[])
             const auto diagnostics = option("-diagnostics").value_or("basic");
             if (diagnostics != "basic" && diagnostics != "full") throw std::runtime_error("diagnostics must be basic or full");
             const auto read_mesh=[&] {
-                if(config.scalar2d_problem||config.stokes2d_problem)return eonsim::read_gmsh2d(config.mesh);
-                if(config.scalar3d_problem)return eonsim::read_gmsh3d(config.mesh);
+                if(config.dimension()==2)return eonsim::read_gmsh2d(config.mesh);
+                if(config.is(PhysicsModel::scalar3d))return eonsim::read_gmsh3d(config.mesh);
                 if(config.fixed_interface)return eonsim::read_fsi_domains(config.mesh,config.fixed_interface->domains);
-                return config.fsi_problem&&!config.fsi.domains.solid_mesh.empty()?eonsim::read_fsi_domains(config.mesh,config.fsi.domains):eonsim::read_gmsh22(config.mesh);
+                return config.is(PhysicsModel::fsi)&&!config.fsi.domains.solid_mesh.empty()?eonsim::read_fsi_domains(config.mesh,config.fsi.domains):eonsim::read_gmsh22(config.mesh);
             };
             if (prepare) {
                 PetscInt parts = 1;
@@ -191,10 +313,13 @@ int main(int argc, char* argv[])
                 if (parts < 1 || parts > 1000000) throw std::runtime_error("Invalid -parts");
                 eonsim::PartitionReport report;
                 eonsim::prepare_partitions(read_mesh(), static_cast<int>(parts), *prepare,
-                    config.stokes2d_problem?2:(config.scalar2d_problem?config.scalar2d.degree:(config.scalar3d_problem?config.scalar3d.degree:1)),weights,partition_report?&report:nullptr);
+                    config.partition_degree(),weights,partition_report?&report:nullptr,trials);
                 if(partition_report) {
                     std::cout << std::setprecision(16) << "partition_report ranks=" << parts
                         << " weighted=" << report.weighted << " total_weighted_cost=" << report.total_weighted_cost
+                        << " trials=" << report.trials << " selected_seed=" << report.selected_seed
+                        << " peak_weight=" << report.peak_weight << " seed_zero_peak=" << report.seed_zero_peak
+                        << " edge_cut=" << report.edge_cut
                         << " metis_index_max=" << report.metis_index_max
                         << " total_seconds=" << report.total_seconds << " metis_seconds=" << report.metis_seconds
                         << " layout_seconds=" << report.layout_seconds << " write_seconds=" << report.write_seconds << '\n';
@@ -208,62 +333,44 @@ int main(int argc, char* argv[])
                 }
                 std::cout << "Prepared " << parts << " HDF5 partitions in " << *prepare << "\nstatus=success\n";
             } else {
-            const auto mesh = partition ? eonsim::read_partition(*partition, rank, size) : read_mesh();
-            if(mesh.topological_dimension!=((config.scalar2d_problem||config.stokes2d_problem)?2:3)||mesh.general3d!=config.scalar3d_problem)
-                throw std::runtime_error("Partition topology does not match selected physics");
-            if(mesh.general3d&&mesh.reference_projection)
-                throw std::runtime_error("Nonmatching interfaces currently require Tet4 domains");
-            if(config.fixed_interface&&!mesh.reference_projection)throw std::runtime_error("fixed_interface requires a reference_projection partition");
-            if(mesh.reference_projection&&!config.fixed_interface&&(!config.fsi_problem||!config.fsi.domains.reference_projection))
-                throw std::runtime_error("Projected partitions require fixed_interface or the reference_projection FSI model");
-            if(config.fsi_problem&&mesh.reference_projection!=config.fsi.domains.reference_projection)
-                throw std::runtime_error("Partition interface method does not match the FSI configuration");
-            std::vector<eonsim::GlobalId> counts(size);
-            const eonsim::GlobalId owned = mesh.owned_nodes;
-            MPI_Allgather(&owned, 1, MPI_INT64_T, counts.data(), 1, MPI_INT64_T, PETSC_COMM_WORLD);
-            std::vector<eonsim::GlobalId> owner_offsets(size+1,0);
-            for (int r = 0; r < size; ++r) owner_offsets[r+1]=owner_offsets[r]+counts[r];
-            const eonsim::GlobalId owned_start=owner_offsets[rank],total=owner_offsets.back();
-            const eonsim::GlobalId local_cells = mesh.topological_dimension==2?mesh.cells2.size():(mesh.general3d?mesh.cells3.size():mesh.cells.size());
-            eonsim::GlobalId total_cells = 0;
-            MPI_Allreduce(&local_cells, &total_cells, 1, MPI_INT64_T, MPI_SUM, PETSC_COMM_WORLD);
-            if (total_cells != mesh.global_cells) throw std::runtime_error("Incomplete cell partition");
-            std::uint64_t min_hash = 0, max_hash = 0;
-            MPI_Allreduce(&mesh.fingerprint, &min_hash, 1, MPI_UINT64_T, MPI_MIN, PETSC_COMM_WORLD);
-            MPI_Allreduce(&mesh.fingerprint, &max_hash, 1, MPI_UINT64_T, MPI_MAX, PETSC_COMM_WORLD);
-            if (owned_start != mesh.owned_begin || total != mesh.global_nodes || min_hash != max_hash)
-                throw std::runtime_error("Inconsistent partition set");
-            for (std::size_t n = 0; n < mesh.nodes.size(); ++n) {
-                if(mesh.owners[n]<0 || mesh.owners[n]>=size)
-                    throw std::runtime_error("Ghost node has an invalid owner");
-                const auto owner_begin=owner_offsets[mesh.owners[n]];
-                if (mesh.algebra_ids[n] < owner_begin || mesh.algebra_ids[n] >= owner_begin+counts[mesh.owners[n]])
-                    throw std::runtime_error("Ghost ID does not belong to its declared owner");
-            }
+            eonsim::MeshPartition mesh;
+            local_stage(PETSC_COMM_WORLD,"Mesh input",[&] {
+                mesh=partition?eonsim::read_partition(*partition,rank,size):read_mesh();
+                if(mesh.topological_dimension!=config.dimension()||mesh.general3d!=config.is(PhysicsModel::scalar3d))
+                    throw std::runtime_error("Partition topology does not match selected physics");
+                if(mesh.general3d&&mesh.reference_projection)
+                    throw std::runtime_error("Nonmatching interfaces currently require Tet4 domains");
+                if(config.fixed_interface&&!mesh.reference_projection)throw std::runtime_error("fixed_interface requires a reference_projection partition");
+                if(mesh.reference_projection&&!config.fixed_interface&&(!config.is(PhysicsModel::fsi)||!config.fsi.domains.reference_projection))
+                    throw std::runtime_error("Projected partitions require fixed_interface or the reference_projection FSI model");
+                if(config.is(PhysicsModel::fsi)&&mesh.reference_projection!=config.fsi.domains.reference_projection)
+                    throw std::runtime_error("Partition interface method does not match the FSI configuration");
+            });
+            verify_partition(PETSC_COMM_WORLD,mesh,rank,size);
             const double input_seconds = std::chrono::duration<double>(Clock::now()-begin).count();
             if(config.fixed_interface) {
                 eonsim::run_fixed_interface(PETSC_COMM_WORLD,mesh,config);
-            } else if(config.stokes2d_problem) {
+            } else if(config.is(PhysicsModel::stokes2d)) {
                 const auto space=partition?eonsim::read_scalar_p2_space(*partition,mesh):eonsim::prepare_scalar_p2_space(mesh,std::vector<int>(mesh.cells2.size(),0),mesh);
                 eonsim::solve_stokes2d(PETSC_COMM_WORLD,mesh,space,config);
-            } else if(config.scalar3d_problem) {
+            } else if(config.is(PhysicsModel::scalar3d)) {
                 if(config.scalar3d.degree>1) {
                     const auto space=partition?eonsim::read_scalar_hex_space(*partition,mesh,config.scalar3d.degree):
                         eonsim::prepare_scalar_hex_space(mesh,std::vector<int>(mesh.cells3.size(),0),mesh,config.scalar3d.degree);
                     eonsim::solve_scalar_hex(PETSC_COMM_WORLD,mesh,space,config.scalar3d,config.solver,config.output,config.inspect);
                 } else eonsim::solve_scalar3d(PETSC_COMM_WORLD,mesh,config.scalar3d,config.solver,config.output,config.inspect);
-            } else if(config.scalar2d_problem) {
+            } else if(config.is(PhysicsModel::scalar2d)) {
                 if(config.scalar2d.degree==2) {
                     const auto space=partition?eonsim::read_scalar_p2_space(*partition,mesh):eonsim::prepare_scalar_p2_space(mesh,std::vector<int>(mesh.cells2.size(),0),mesh);
                     eonsim::solve_scalar_p2(PETSC_COMM_WORLD,mesh,space,config);
                 } else eonsim::solve_scalar2d(PETSC_COMM_WORLD,mesh,config);
-            } else if(config.fsi_problem) {
+            } else if(config.is(PhysicsModel::fsi)) {
                 const auto fsi=eonsim::solve_fsi(PETSC_COMM_WORLD,mesh,config);
                 if(!config.inspect) {
                     eonsim::write_fsi_fields(PETSC_COMM_WORLD,config.output,fsi);
                     if(rank==0) std::cout << "status=success\n";
                 }
-            } else if(config.motion_problem) {
+            } else if(config.is(PhysicsModel::motion)) {
                 if(config.motion.mode==eonsim::MotionConfig::Mode::rigid) {
                     const auto& m=config.motion;
                     eonsim::RigidState state;
@@ -281,7 +388,7 @@ int main(int argc, char* argv[])
                     MPI_Barrier(PETSC_COMM_WORLD);
                     if(rank==0) { eonsim::write_field_index(config.output,size,ale.fields); std::cout << "status=success\n"; }
                 }
-            } else if(config.solid_problem) {
+            } else if(config.is(PhysicsModel::solid)) {
                 const auto solid=eonsim::solve_solid(PETSC_COMM_WORLD,mesh,config);
                 eonsim::write_fields(config.output,mesh,solid.fields);
                 MPI_Barrier(PETSC_COMM_WORLD);
@@ -310,7 +417,7 @@ int main(int argc, char* argv[])
                     }
                     std::cout << "status=success\n";
                 }
-            } else if(config.fluid_problem) {
+            } else if(config.is(PhysicsModel::fluid)) {
                 const auto fluid=eonsim::solve_fluid(PETSC_COMM_WORLD,mesh,config);
                 eonsim::write_fields(config.output,mesh,fluid.fields);
                 MPI_Barrier(PETSC_COMM_WORLD);

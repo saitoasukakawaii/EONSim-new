@@ -1,4 +1,5 @@
 #include "eonsim/fsi_diagnostics.hpp"
+#include "eonsim/fsi.hpp"
 #include "eonsim/time_step.hpp"
 #include <petscsys.h>
 #include <cmath>
@@ -56,6 +57,28 @@ int main(int argc,char** argv) {
         check(std::abs(obs[0]-3)<1e-12&&std::abs(obs[1]-18)<1e-12);
         check(std::abs(obs[2]-2)<1e-12&&std::abs(obs[3]-6)<1e-12&&std::abs(obs[7]-12)<1e-12);
         MeshPartition mesh;MPI_Comm_rank(PETSC_COMM_WORLD,&mesh.rank);MPI_Comm_size(PETSC_COMM_WORLD,&mesh.ranks);
+        // Stop on communicator disagreement before layout or projection
+        // validation. The intentionally empty mesh must never be consumed.
+        if(mesh.ranks==2) {
+            auto expect_failure=[&](const Config& config,const char* message) {
+                bool caught=false;
+                try {(void)solve_fsi(PETSC_COMM_WORLD,mesh,config);}
+                catch(const std::runtime_error& error) {caught=std::string(error.what()).find(message)!=std::string::npos;}
+                check(caught);
+            };
+            for(const char* key:{"-fsi_coo","-fsi_residual_coo","-fsi_assembly_report","-fsi_overlap",
+                                 "-verify_reference_projection_action"}) {
+                EONSIM_PETSC(PetscOptionsSetValue(nullptr,key,mesh.rank?"true":"false"));
+                expect_failure(Config{},"FSI execution options differ between ranks");
+                EONSIM_PETSC(PetscOptionsClearValue(nullptr,key));
+            }
+            EONSIM_PETSC(PetscOptionsSetValue(nullptr,"-fsi_threads",mesh.rank?"0":"1"));
+            expect_failure(Config{},"-fsi_threads must be between");
+            EONSIM_PETSC(PetscOptionsClearValue(nullptr,"-fsi_threads"));
+            Config different;
+            different.time_control.events={mesh.rank?.02:.04};
+            expect_failure(different,"FSI time controls differ between ranks");
+        }
         check(mesh.ranks<=2);mesh.nodes.resize(5);for(int i=0;i<5;++i)mesh.nodes[i].global_id=i+1;
         if(mesh.rank==0) mesh.cells.push_back({1,{0,1,2,3},10});
         if(mesh.ranks==1||mesh.rank==1) mesh.cells.push_back({2,{0,2,1,4},10});

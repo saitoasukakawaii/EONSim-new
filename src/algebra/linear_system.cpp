@@ -1,4 +1,5 @@
 #include "eonsim/linear_system.hpp"
+#include "../core/collective_stage.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -6,10 +7,43 @@
 #include <stdexcept>
 
 namespace eonsim {
+namespace {
+// Standalone library calls may bypass the application-level options check.
+// Repeat exact agreement only at session creation or configuration changes.
+void agree_session(MPI_Comm comm,const SolverConfig& config,const std::string& options)
+{
+    int size=0;
+    collective::check(comm,MPI_Comm_size(comm,&size));
+    if (size==1) return;
+    double settings[]{config.relative_tolerance,config.absolute_tolerance,double(config.maximum_iterations)};
+    collective::check(comm,MPI_Bcast(settings,3,MPI_DOUBLE,0,comm));
+    std::uint64_t length=options.size();
+    collective::check(comm,MPI_Bcast(&length,1,MPI_UINT64_T,0,comm));
+    std::string reference;
+    collective::local_stage(comm,"Linear session options",[&] {
+        if (length>std::numeric_limits<int>::max() || length!=options.size() ||
+            settings[0]!=config.relative_tolerance || settings[1]!=config.absolute_tolerance ||
+            settings[2]!=config.maximum_iterations)
+            throw std::runtime_error("Linear solver settings differ across ranks or exceed the MPI count range");
+        reference=options;
+    });
+    collective::check(comm,MPI_Bcast(reference.data(),static_cast<int>(length),MPI_CHAR,0,comm));
+    collective::local_stage(comm,"Linear session options",[&] {
+        if (options!=reference) throw std::runtime_error("PETSc options differ across ranks");
+    });
+}
+} // namespace
 
 LinearSystem::LinearSystem(MPI_Comm communicator, const AlgebraLayout& layout)
     : communicator_(communicator), layout_(layout)
 {
+    reset_storage();
+}
+
+void LinearSystem::reset_storage()
+{
+    const auto& layout=layout_;
+    matrix_={}; rhs_={}; solution_={}; work_={};
     EONSIM_PETSC(MatCreateAIJ(communicator_, layout.owned, layout.owned, layout.global, layout.global,
                             0, layout.diagonal.data(), 0, layout.off_diagonal.data(), matrix_.put()));
     EONSIM_PETSC(MatSetOption(matrix_.get(), MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_TRUE));
@@ -22,26 +56,88 @@ LinearSystem::LinearSystem(MPI_Comm communicator, const AlgebraLayout& layout)
     EONSIM_PETSC(VecSet(solution_.get(), 0.0));
 }
 
+bool LinearSystem::begin_assembly(Assembly update, const std::vector<PetscInt>& fixed)
+{
+    const bool invalid = !std::is_sorted(fixed.begin(), fixed.end()) ||
+        std::adjacent_find(fixed.begin(), fixed.end()) != fixed.end() ||
+        (!fixed.empty() && (fixed.front() < layout_.begin || fixed.back() >= layout_.begin + layout_.owned));
+    // add() is local. Even one rank can have outstanding off-owner entries.
+    // MatZeroEntries also preserves a previous operator's nullspace metadata.
+    const bool rebuild=phase_==Phase::inserting || phase_==Phase::singular;
+    int flags[]{invalid, update == Assembly::refresh, update != Assembly::reuse ||
+                phase_ != Phase::cached || fixed_ != fixed, !fixed.empty(), rebuild};
+    collective::check(communicator_,MPI_Allreduce(MPI_IN_PLACE, flags, 5, MPI_INT, MPI_MAX, communicator_));
+    if (flags[0]) throw std::runtime_error("Repeated assembly requires sorted unique owned constraints");
+    persistent_ = true;
+    save_ = !flags[1];
+    reuse_ = !flags[2];
+    if (!reuse_) {
+        solver_ = {};
+        lifting_ = {};
+        boundary_ = {};
+        fixed_ = fixed;
+        if (flags[4]) reset_storage();
+        else if (phase_ != Phase::empty) EONSIM_PETSC(MatZeroEntries(matrix_.get()));
+        if (save_ && flags[3])
+            EONSIM_PETSC(VecCreateMPI(communicator_, static_cast<PetscInt>(fixed.size()), PETSC_DECIDE, boundary_.put()));
+    }
+    EONSIM_PETSC(VecSet(rhs_.get(), 0.0));
+    EONSIM_PETSC(VecSet(solution_.get(), 0.0));
+    phase_=Phase::inserting;
+    return reuse_;
+}
+
 void LinearSystem::add(PetscInt count, const PetscInt* dofs, const double* stiffness, const double* load)
 {
-    EONSIM_PETSC(MatSetValues(matrix_.get(), count, dofs, count, dofs, stiffness, ADD_VALUES));
+    phase_=Phase::inserting;
+    if (!reuse_) EONSIM_PETSC(MatSetValues(matrix_.get(), count, dofs, count, dofs, stiffness, ADD_VALUES));
     EONSIM_PETSC(VecSetValues(rhs_.get(), count, dofs, load, ADD_VALUES));
 }
 
 void LinearSystem::constrain(const std::vector<PetscInt>& dofs, const std::vector<double>& values)
 {
-    if (dofs.size() != values.size()) throw std::runtime_error("Invalid Dirichlet data");
-    EONSIM_PETSC(MatAssemblyBegin(matrix_.get(), MAT_FINAL_ASSEMBLY));
-    EONSIM_PETSC(MatAssemblyEnd(matrix_.get(), MAT_FINAL_ASSEMBLY));
+    int invalid = dofs.size() != values.size() || (persistent_ && dofs != fixed_);
+    collective::check(communicator_,MPI_Allreduce(MPI_IN_PLACE, &invalid, 1, MPI_INT, MPI_MAX, communicator_));
+    if (invalid) throw std::runtime_error("Invalid Dirichlet data");
+    if (!reuse_) {
+        EONSIM_PETSC(MatAssemblyBegin(matrix_.get(), MAT_FINAL_ASSEMBLY));
+        EONSIM_PETSC(MatAssemblyEnd(matrix_.get(), MAT_FINAL_ASSEMBLY));
+    }
     EONSIM_PETSC(VecAssemblyBegin(rhs_.get()));
     EONSIM_PETSC(VecAssemblyEnd(rhs_.get()));
-    EONSIM_PETSC(VecSet(work_.get(), 0.0));
     const auto n = static_cast<PetscInt>(dofs.size());
+    if (save_) {
+        if (boundary_.get()) {
+            if (!reuse_) {
+                // A[:,D] includes contributions to rows owned on other ranks.
+                // Extract it before zeroing the original rows and columns.
+                PetscOwner<IS, ISDestroy> rows, columns;
+                EONSIM_PETSC(ISCreateStride(communicator_, layout_.owned, layout_.begin, 1, rows.put()));
+                EONSIM_PETSC(ISCreateGeneral(communicator_, n, dofs.data(), PETSC_COPY_VALUES, columns.put()));
+                EONSIM_PETSC(MatCreateSubMatrix(matrix_.get(), rows.get(), columns.get(),
+                                                MAT_INITIAL_MATRIX, lifting_.put()));
+                EONSIM_PETSC(MatZeroRowsColumns(matrix_.get(), n, dofs.data(), 1.0, nullptr, nullptr));
+            }
+            PetscScalar* g = nullptr;
+            EONSIM_PETSC(VecGetArray(boundary_.get(), &g));
+            std::copy(values.begin(), values.end(), g);
+            EONSIM_PETSC(VecRestoreArray(boundary_.get(), &g));
+            EONSIM_PETSC(MatMult(lifting_.get(), boundary_.get(), work_.get()));
+            EONSIM_PETSC(VecAXPY(rhs_.get(), -1.0, work_.get()));
+            EONSIM_PETSC(VecSetValues(rhs_.get(), n, dofs.data(), values.data(), INSERT_VALUES));
+            EONSIM_PETSC(VecAssemblyBegin(rhs_.get()));
+            EONSIM_PETSC(VecAssemblyEnd(rhs_.get()));
+        }
+        phase_=Phase::assembled;
+        return;
+    }
+    EONSIM_PETSC(VecSet(work_.get(), 0.0));
     EONSIM_PETSC(VecSetValues(work_.get(), n, dofs.data(), values.data(), INSERT_VALUES));
     EONSIM_PETSC(VecAssemblyBegin(work_.get()));
     EONSIM_PETSC(VecAssemblyEnd(work_.get()));
     // Symmetric row/column elimination: b_free -= A_free,boundary * g.
     EONSIM_PETSC(MatZeroRowsColumns(matrix_.get(), n, dofs.data(), 1.0, work_.get(), rhs_.get()));
+    phase_=Phase::assembled;
 }
 
 void LinearSystem::constant_nullspace(double tolerance)
@@ -57,6 +153,8 @@ void LinearSystem::constant_nullspace(double tolerance)
     PetscBool valid=PETSC_FALSE;
     EONSIM_PETSC(MatNullSpaceTest(nullspace.get(),matrix_.get(),&valid));
     if(!valid) throw std::runtime_error("Constant vector is not an operator nullspace");
+    phase_=Phase::singular;
+    save_=false;
     EONSIM_PETSC(MatSetNullSpace(matrix_.get(),nullspace.get()));
     EONSIM_PETSC(MatSetTransposeNullSpace(matrix_.get(),nullspace.get()));
     EONSIM_PETSC(MatNullSpaceRemove(nullspace.get(),rhs_.get()));
@@ -64,31 +162,69 @@ void LinearSystem::constant_nullspace(double tolerance)
 
 LinearResult LinearSystem::solve(const SolverConfig& config, bool full_diagnostics)
 {
+    // Only a successful solve may return the session to the cache. Taking
+    // ownership here releases even a partially configured KSP on failure.
+    auto solver = std::move(solver_);
+    PetscObjectState initial_state=0;
+    if (save_) {
+        // A failed solve must not authorize reuse, even if a custom PC
+        // partially changed the operator before reporting its failure.
+        phase_=Phase::assembled;
+        EONSIM_PETSC(MatGetState(matrix_.get(),&initial_state));
+    }
+    if (persistent_) {
+        char* text = nullptr;
+        EONSIM_PETSC(PetscOptionsGetAll(nullptr, &text));
+        const char* current = text ? text : "";
+        int flags[]{!solver.get() || options_ != current || relative_ != config.relative_tolerance ||
+                    absolute_ != config.absolute_tolerance || iterations_ != config.maximum_iterations,
+                    full_diagnostics, !full_diagnostics};
+        collective::check(communicator_,MPI_Allreduce(MPI_IN_PLACE,flags,3,MPI_INT,MPI_MAX,communicator_));
+        if (flags[0]) {
+            solver = {};
+            try { options_ = current; }
+            catch (...) { (void)PetscFree(text); throw; }
+            relative_ = config.relative_tolerance;
+            absolute_ = config.absolute_tolerance;
+            iterations_ = config.maximum_iterations;
+        }
+        EONSIM_PETSC(PetscFree(text));
+        if (flags[1] && flags[2]) throw std::runtime_error("Linear diagnostics differ across ranks");
+        if (flags[0]) agree_session(communicator_,config,options_);
+    }
     if (full_diagnostics) {
         PetscBool symmetric = PETSC_FALSE;
         EONSIM_PETSC(MatIsSymmetric(matrix_.get(), 1e-12, &symmetric));
         if (!symmetric) throw std::runtime_error("Constrained Poisson operator is not symmetric");
     }
-    // Each call owns its solver, including cleanup when convergence checks throw.
-    PetscOwner<KSP, KSPDestroy> solver;
-    EONSIM_PETSC(KSPCreate(communicator_, solver.put()));
-    EONSIM_PETSC(KSPSetOperators(solver.get(), matrix_.get(), matrix_.get()));
-    EONSIM_PETSC(KSPSetType(solver.get(), KSPCG));
-    EONSIM_PETSC(KSPSetNormType(solver.get(), KSP_NORM_UNPRECONDITIONED));
     PC preconditioner = nullptr;
-    EONSIM_PETSC(KSPGetPC(solver.get(), &preconditioner));
-    EONSIM_PETSC(PCSetType(preconditioner, PCJACOBI));
-    EONSIM_PETSC(KSPSetTolerances(solver.get(), config.relative_tolerance, config.absolute_tolerance,
-                                PETSC_DEFAULT, config.maximum_iterations));
-    EONSIM_PETSC(KSPSetFromOptions(solver.get()));
-    const char* selected_pc = nullptr;
-    EONSIM_PETSC(PCGetType(preconditioner, &selected_pc));
-    if (std::string(selected_pc) == PCFIELDSPLIT) {
-        for (const auto& field : layout_.fields) {
-            PetscOwner<IS, ISDestroy> indices;
-            EONSIM_PETSC(ISCreateGeneral(communicator_, field.second.size(), field.second.data(), PETSC_COPY_VALUES, indices.put()));
-            EONSIM_PETSC(PCFieldSplitSetIS(preconditioner, field.first.c_str(), indices.get()));
+    if (!solver.get()) {
+        EONSIM_PETSC(KSPCreate(communicator_, solver.put()));
+        EONSIM_PETSC(KSPSetOperators(solver.get(), matrix_.get(), matrix_.get()));
+        EONSIM_PETSC(KSPSetType(solver.get(), KSPCG));
+        EONSIM_PETSC(KSPSetNormType(solver.get(), KSP_NORM_UNPRECONDITIONED));
+        EONSIM_PETSC(KSPGetPC(solver.get(), &preconditioner));
+        EONSIM_PETSC(PCSetType(preconditioner, PCJACOBI));
+        EONSIM_PETSC(KSPSetTolerances(solver.get(), config.relative_tolerance, config.absolute_tolerance,
+                                    PETSC_DEFAULT, config.maximum_iterations));
+        EONSIM_PETSC(KSPSetFromOptions(solver.get()));
+        // Always evaluate the true residual against the physical system.
+        // Without restoration KSPSolve returns x in original coordinates
+        // but leaves A and b in the scaled coordinates.
+        PetscBool scaled=PETSC_FALSE;
+        EONSIM_PETSC(KSPGetDiagonalScale(solver.get(),&scaled));
+        if (scaled) EONSIM_PETSC(KSPSetDiagonalScaleFix(solver.get(),PETSC_TRUE));
+        const char* selected_pc = nullptr;
+        EONSIM_PETSC(PCGetType(preconditioner, &selected_pc));
+        if (std::string(selected_pc) == PCFIELDSPLIT) {
+            for (const auto& field : layout_.fields) {
+                PetscOwner<IS, ISDestroy> indices;
+                EONSIM_PETSC(ISCreateGeneral(communicator_, field.second.size(), field.second.data(), PETSC_COPY_VALUES, indices.put()));
+                EONSIM_PETSC(PCFieldSplitSetIS(preconditioner, field.first.c_str(), indices.get()));
+            }
         }
+    } else {
+        EONSIM_PETSC(KSPGetPC(solver.get(), &preconditioner));
     }
     const auto solve_error=KSPSolve(solver.get(), rhs_.get(), solution_.get());
     KSPConvergedReason reason=KSP_CONVERGED_ITERATING;
@@ -99,7 +235,7 @@ LinearResult LinearSystem::solve(const SolverConfig& config, bool full_diagnosti
     // All ranks decide before any residual/ghost collective or exception.
     int flags[2]{reason_error||pc_error||(solve_error&&solve_error!=PETSC_ERR_NOT_CONVERGED),
                  solve_error||reason<=0||pc_failure!=PC_NOERROR},global_flags[2]{};
-    MPI_Allreduce(flags,global_flags,2,MPI_INT,MPI_MAX,communicator_);
+    collective::check(communicator_,MPI_Allreduce(flags,global_flags,2,MPI_INT,MPI_MAX,communicator_));
     if(global_flags[0])throw std::runtime_error("Collective linear solver API failure");
     if(global_flags[1])throw LinearSolveFailure(std::string("Linear solve did not converge: ")+KSPConvergedReasons[reason]+" pc_reason="+std::to_string(pc_failure));
     LinearResult result;
@@ -132,8 +268,18 @@ LinearResult LinearSystem::solve(const SolverConfig& config, bool full_diagnosti
     std::copy(data, data+n, result.values.begin());
     EONSIM_PETSC(VecRestoreArrayRead(local, &data));
     EONSIM_PETSC(VecGhostRestoreLocalForm(solution_.get(), &local));
-    for (double value : result.values)
-        if (!std::isfinite(value)) throw std::runtime_error("Non-finite solution");
+    PetscObjectState final_state=0;
+    if (save_) EONSIM_PETSC(MatGetState(matrix_.get(),&final_state));
+    int invalid[]{std::any_of(result.values.begin(), result.values.end(), [](double value) {return !std::isfinite(value);}),
+                  initial_state!=final_state};
+    collective::check(communicator_,MPI_Allreduce(MPI_IN_PLACE,invalid,2,MPI_INT,MPI_MAX,communicator_));
+    if (invalid[0]) throw std::runtime_error("Non-finite solution");
+    // In-place scaling or a user PC can update matrix values without a
+    // graph change. Invalidate the lift, numerical operator and PC together.
+    if (save_ && !invalid[1]) {
+        phase_=Phase::cached;
+        solver_ = std::move(solver);
+    }
     return result;
 }
 } // namespace eonsim

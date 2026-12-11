@@ -250,14 +250,19 @@ void exact_cell_operators(ScalarElementSpec spec,const std::array<Point,4>& coor
                           int n,const double* mass,const double* stiffness,const double* load) {
     const auto q=make_scalar_cell_quadrature(coordinates,spec);
     require(q.dofs==n,"Cell quadrature DoF count mismatch");
-    ScalarLocalSystem m(n),k(n),combined(n),reactive(n);
+    ScalarLocalSystem m(n),k(n),combined(n),reactive(n),cached(n);
+    cached.load_only=true;
+    cached.matrix.fill(73.);
     const double reference[6]={2,-3,5,7,-11,13};
     for(const auto& point:q.points) {
         add_scalar_volume_point(m,point,0,1,0);
         add_scalar_volume_point(k,point,1,0,1);
         add_scalar_volume_point(combined,point,2.5,1.75,-.6,reference);
         add_scalar_volume_point(reactive,point,ScalarDiffusion2D(2.5),1.75,-.6,reference,.8);
+        add_scalar_volume_point(cached,point,ScalarDiffusion2D(2.5),1.75,-.6,reference,.8);
     }
+    require(cached.rhs==reactive.rhs,"Cached volume load changed");
+    for(double x:cached.matrix)require(x==73.,"Cached volume matrix was touched");
     for(int i=0;i<n;++i) {
         double expected_rhs=-.6*load[i];
         for(int j=0;j<n;++j) {
@@ -529,7 +534,15 @@ void quadratic_trace() {
     const auto q=make_scalar_boundary_quadrature(edge,{3,2});
     near(q.length,5,"Trace length");near(q.normal[0],.8,"Oriented edge normal x");near(q.normal[1],-.6,"Oriented edge normal y");
     ScalarLocalSystem local(3);
-    for(const auto& p:q.points) add_scalar_boundary_point(local,p,1,1);
+    ScalarLocalSystem cached(local.dofs);
+    cached.load_only=true;
+    cached.matrix.fill(59.);
+    for(const auto& p:q.points) {
+        add_scalar_boundary_point(local,p,1,1);
+        add_scalar_boundary_point(cached,p,1,1);
+    }
+    require(cached.rhs==local.rhs,"Cached trace load changed");
+    for(double x:cached.matrix)require(x==59.,"Cached trace matrix was touched");
     // Integrals of the three quadratic interval interpolation polynomials.
     const int mass[]={4,-1,2,-1,4,2,2,2,16};
     const double load[]={5./6,5./6,10./3};

@@ -86,6 +86,10 @@ eonsim_module(algebra SOURCES
     src/algebra/solver_diagnostics.cpp
     src/algebra/schur_solver.cpp
     src/algebra/pc_plan.cpp
+    src/algebra/preconditioner/pc_options.cpp
+    src/algebra/preconditioner/pc_coarse.cpp
+    src/algebra/preconditioner/pc_workspace.cpp
+    src/algebra/preconditioner/pc_factory.cpp
     src/algebra/rcr_port_pc.cpp
     src/algebra/coupled_velocity_pc.cpp
     src/algebra/pressure_schur_pc.cpp

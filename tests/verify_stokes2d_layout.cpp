@@ -59,7 +59,7 @@ int main(int argc,char** argv) {
         int bad=(rank==1&&pressure!=0)||(rank==0&&pressure!=9)||velocity==0,any=0;
         MPI_Allreduce(&bad,&any,1,MPI_INT,MPI_MAX,PETSC_COMM_WORLD);
         if(any)throw std::runtime_error("Stokes fixture did not exercise an empty local pressure field");
-        Config config;config.stokes2d_problem=true;config.stokes2d.manufactured="patch";
+        Config config;config.model=PhysicsModel::stokes2d;config.stokes2d.manufactured="patch";
         config.stokes2d.velocity_basis=StokesVelocityBasis::hierarchical;config.output=path;
         config.solver.relative_tolerance=2e-12;config.solver.absolute_tolerance=1e-12;
         solve_stokes2d(PETSC_COMM_WORLD,mesh,p2,config);

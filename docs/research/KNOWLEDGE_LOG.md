@@ -1,5 +1,9 @@
 # EONSim Knowledge Log
 
+## REFINE-01～15 · 2026-12-11
+
+瞬态标量保留消元前的边界列，改变边值时更新右端。精确 Jv 的冻结状态和预条件矩阵有各自的有效期。参见[未发布草稿](../../website/drafts/refine-transient-operator-reuse.md)和[定向检查](../development/REFINE_01_15.md)。
+
 ## FSI OPT-09～13 · 2026-12-08
 
 批量投影时对当前 Jacobian 重新评价旧方向；用独立局部能量检验富集方向，再以耦合轨迹检验外层迭代行为。[未发布草稿](../../website/drafts/fsi-physical-residual-and-recycled-directions.md) · [研究记录](../development/FSI_OPT_09_13.md)

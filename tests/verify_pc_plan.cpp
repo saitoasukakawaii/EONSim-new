@@ -1412,6 +1412,43 @@ PetscOwner<Mat,MatDestroy> pc_test_matrix(MPI_Comm comm,const AlgebraLayout& l) 
     EONSIM_PETSC(MatAssemblyBegin(matrix.get(),MAT_FINAL_ASSEMBLY)); EONSIM_PETSC(MatAssemblyEnd(matrix.get(),MAT_FINAL_ASSEMBLY));
     return matrix;
 }
+void verify_malformed_controls(MPI_Comm comm,int rank,int size) {
+    const auto layout=pc_test_layout(rank,size);
+    auto matrix=pc_test_matrix(comm,layout);
+    // Only the last rank rejects the spelling. On four ranks it owns no rows.
+    PetscOwner<KSP,KSPDestroy> coarse;
+    EONSIM_PETSC(KSPCreate(comm,coarse.put()));
+    EONSIM_PETSC(KSPSetOperators(coarse.get(),matrix.get(),matrix.get()));
+    EONSIM_PETSC(configure_measured_coarse(coarse.get()));
+    for(const char* key:{"-pc_plan_coarse_child_lu","-pc_plan_coarse_budget_bytes"}) {
+        ScopedOptions options;
+        if(rank==size-1) options.set(key,"malformed");
+        EONSIM_PETSC(PetscPushErrorHandler(PetscReturnErrorHandler,nullptr));
+        const auto status=configure_measured_coarse(coarse.get());
+        EONSIM_PETSC(PetscPopErrorHandler());
+        check(comm,status==PETSC_ERR_ARG_INCOMP,"Malformed coarse refresh did not fail on every parent");
+    }
+    // Once corrected, the unchanged generation can still be used.
+    EONSIM_PETSC(configure_measured_coarse(coarse.get()));
+    for(const std::string key:{"-pc_plan_measured_coarse","-pc_plan_coarse_budget_bytes",
+                               "-fieldsplit_fluid_ksp_diagonal_scale"}) {
+        ScopedOptions options;
+        const bool scale=key=="-fieldsplit_fluid_ksp_diagonal_scale";
+        if(scale) options.set("-pc_plan_schur_approx","nodal_local_velocity");
+        auto plan=make_pc_plan(comm,layout,"physics");
+        PetscOwner<KSP,KSPDestroy> ksp;
+        EONSIM_PETSC(KSPCreate(comm,ksp.put()));
+        if(rank==size-1) options.set(key,"malformed");
+        EONSIM_PETSC(PetscPushErrorHandler(PetscReturnErrorHandler,nullptr));
+        bool rejected=false;
+        try { configure_pc_plan(comm,ksp.get(),matrix.get(),plan); }
+        catch(const std::runtime_error& error) {
+            rejected=std::string(error.what()).find(key)!=std::string::npos;
+        }
+        EONSIM_PETSC(PetscPopErrorHandler());
+        check(comm,rejected,"Malformed leaf or parent control escaped collective validation");
+    }
+}
 void run(MPI_Comm comm) {
     int rank,size; MPI_Comm_rank(comm,&rank); MPI_Comm_size(comm,&size);
     check(comm,size==1||size==2||size==4,"Expected 1/2/4 ranks");
@@ -1437,6 +1474,7 @@ void run(MPI_Comm comm) {
         verify_profile_write_failure(comm,rank,size,io_final);
         return;
     }
+    verify_malformed_controls(comm,rank,size);
     verify_measured_coarse(comm,rank,size);
     verify_measured_options(comm,size);
     // G0A's nonsymmetric 5x5 oracle: W != K, nonzero lifting and shared alias.
@@ -1808,6 +1846,19 @@ void run(MPI_Comm comm) {
         } catch(const std::runtime_error&) {rejected=true;}
         EONSIM_PETSC(PetscOptionsClearValue(nullptr,option.first.c_str()));
         check(comm,rejected,"Unsupported recipe override was not rejected");
+    }
+    if(size>1) for(bool mixed_method:{true,false}) {
+        ScopedOptions options;
+        if(mixed_method) options.set("-ksp_type",rank==0?"fgmres":"pipefgmres");
+        else options.set("-pc_plan_report",rank==0?"false":"true");
+        auto plan=make_pc_plan(comm,l,"added_mass");
+        PetscOwner<KSP,KSPDestroy> ksp; EONSIM_PETSC(KSPCreate(comm,ksp.put()));
+        bool rejected=false;
+        try { configure_pc_plan(comm,ksp.get(),matrix.get(),plan); }
+        catch(const std::runtime_error& error) {
+            rejected=std::string(error.what()).find(mixed_method?"identical on all ranks":"-pc_plan_report")!=std::string::npos;
+        }
+        check(comm,rejected,"Rank-specific flexible method or synchronized report was not rejected collectively");
     }
     for(bool legacy:{false,true}) {
         const std::string prefix=legacy?"-fieldsplit_flow_":"-fieldsplit_dynamics_";

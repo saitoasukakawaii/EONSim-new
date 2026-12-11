@@ -181,6 +181,7 @@ PetscErrorCode describe_solver(KSP ksp,int rank,const std::string& path,
                <<" spectral_updates="<<deflated.spectral_updates<<" operator_actions="<<deflated.operator_actions
                <<" projection_reductions="<<deflated.projection_reductions
                <<" failure_reductions="<<deflated.failure_reductions
+               <<" batched_norms="<<deflated.batched_norms
                <<" smallest_response="<<deflated.smallest_retained_response
                <<" largest_response="<<deflated.largest_retained_response<<'\n';
         if(KSP bulk=rcr_port_bulk_solver(pc)) children.emplace_back("rcr_bulk",bulk);

@@ -8,6 +8,7 @@
 #include "eonsim/linear_system.hpp"
 #include "eonsim/problem_plan.hpp"
 #include "scalar_material_plan.hpp"
+#include "../core/collective_stage.hpp"
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -15,20 +16,7 @@
 
 namespace eonsim::scalar_detail {
 
-/// Work must be local: no MPI/PETSc collectives inside the callback. All ranks
-/// finish the same error reduction before proceeding to collective operations.
-template<class Work>
-void local_stage(MPI_Comm comm,const std::string& phase,const Work& work) {
-    int rank;MPI_Comm_rank(comm,&rank);
-    std::string error;
-    try {work();}catch(const std::exception& e){error=e.what();}
-    int failed=error.empty()?std::numeric_limits<int>::max():rank,first;
-    MPI_Allreduce(&failed,&first,1,MPI_INT,MPI_MIN,comm);
-    if(first==std::numeric_limits<int>::max())return;
-    int length=static_cast<int>(error.size());MPI_Bcast(&length,1,MPI_INT,first,comm);
-    error.resize(length);MPI_Bcast(error.data(),length,MPI_CHAR,first,comm);
-    throw std::runtime_error(phase+" failed on rank "+std::to_string(first)+": "+error);
-}
+using collective::local_stage;
 
 struct ScalarAssemblyCell {
     ScalarCellQuadrature quadrature;
@@ -111,6 +99,7 @@ inline void emit_scalar_plan(MPI_Comm comm,const ScalarSpace2D& space,const Conf
  * values with manufactured forcing and diagnostics. Robin factors are evaluated
  * once per trace, with the same point value used by its matrix and natural/MMS
  * callback. Alpha lifting uses the accepted field.
+ * load_only is valid only for a confirmed operator cache hit.
  * A failed call leaves disposable workspace data and never publishes a system.
  */
 template<class Source,class Natural,class Essential>
@@ -118,10 +107,13 @@ void evaluate_scalar_assembly(MPI_Comm comm,const ScalarSpace2D& space,
                               const ScalarAssemblyPlan& plan,ScalarAssemblyWorkspace& workspace,
                               double effective_dt,const std::vector<double>* reference,
                               const std::vector<double>& accepted,bool stage,double alpha_f,
-                              const Source& source,const Natural& natural,const Essential& essential,double time=0) {
+                              const Source& source,const Natural& natural,const Essential& essential,double time=0,
+                              bool load_only=false) {
     local_stage(comm,space.quadratic()?"P2 assembly data":"Scalar assembly data",[&] {
         for(auto& item:workspace.contributions) {
-            item.matrix.fill(0);item.rhs.fill(0);
+            item.load_only=load_only;
+            if(!load_only)item.matrix.fill(0);
+            item.rhs.fill(0);
         }
         std::size_t slot=0;
         for(std::size_t ci=0;ci<plan.cells.size();++ci) {
@@ -198,7 +190,7 @@ void evaluate_scalar_assembly(MPI_Comm comm,const ScalarSpace2D& space,
             if(!std::isfinite(workspace.values[i]))throw std::runtime_error("Non-finite scalar Dirichlet lifting");
         }
         for(const auto& item:workspace.contributions) {
-            for(double x:item.matrix)if(!std::isfinite(x))throw std::runtime_error("Non-finite scalar matrix");
+            if(!load_only)for(double x:item.matrix)if(!std::isfinite(x))throw std::runtime_error("Non-finite scalar matrix");
             for(double x:item.rhs)if(!std::isfinite(x))throw std::runtime_error("Non-finite scalar load");
         }
     });

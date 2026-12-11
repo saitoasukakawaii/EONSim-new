@@ -1,6 +1,8 @@
+#include "../core/collective_stage.hpp"
 #include "eonsim/checkpoint.hpp"
 #include <hdf5.h>
 #include <cmath>
+#include <array>
 #include <algorithm>
 #include <chrono>
 #include <fstream>
@@ -33,16 +35,8 @@ void read(hid_t file,const char* name,hid_t type,std::size_t count,void* data) {
 }
 std::filesystem::path rank_path(const std::filesystem::path& dir,int rank) { return dir/("state_rank"+std::to_string(rank)+".h5"); }
 // 每阶段完成或失败后所有 rank 都到达同一规约；不让单 rank 的 I/O 异常挂住其余参与者。
-template<class Work> void stage(MPI_Comm comm,const char* name,const Work& work) {
-    int rank; MPI_Comm_rank(comm,&rank);
-    std::string error;
-    try { work(); } catch(const std::exception& e) { error=e.what(); }
-    int failed=error.empty()?std::numeric_limits<int>::max():rank,first;
-    MPI_Allreduce(&failed,&first,1,MPI_INT,MPI_MIN,comm);
-    if(first==std::numeric_limits<int>::max()) return;
-    int size=static_cast<int>(error.size()); MPI_Bcast(&size,1,MPI_INT,first,comm);
-    error.resize(size); MPI_Bcast(error.data(),size,MPI_CHAR,first,comm);
-    throw std::runtime_error(std::string("Checkpoint ")+name+" failed on rank "+std::to_string(first)+": "+error);
+template<class Work> void stage(MPI_Comm comm,const char* phase,const Work& work) {
+    collective::local_stage(comm,std::string("Checkpoint ")+phase,work);
 }
 void write_text(const std::filesystem::path& path,const std::string& text) {
     std::ofstream out; out.exceptions(std::ios::failbit|std::ios::badbit);
@@ -84,23 +78,30 @@ void write_checkpoint(MPI_Comm comm,const std::filesystem::path& dir,const MeshP
         int rank,ranks; MPI_Comm_rank(comm,&rank); MPI_Comm_size(comm,&ranks);
         if(mesh.rank!=rank||mesh.ranks!=ranks) throw std::runtime_error("Checkpoint communicator/layout mismatch");
     });
-    const double clock[]={double(state.step),state.time,state.next_dt}; double low[3],high[3];
-    MPI_Allreduce(clock,low,3,MPI_DOUBLE,MPI_MIN,comm); MPI_Allreduce(clock,high,3,MPI_DOUBLE,MPI_MAX,comm);
-    for(int i=0;i<3;++i) if(low[i]!=high[i]) throw std::runtime_error("Inconsistent accepted checkpoint clock across ranks");
-    std::string generation;
+    // Validation above guarantees finite values. Reduce both extrema in
+    // one latency round without converting the accepted clock to a tolerance.
+    const double clock[]={double(state.step),state.time,state.next_dt,
+                          -double(state.step),-state.time,-state.next_dt};
+    double extrema[6];
+    collective::check(comm,MPI_Allreduce(clock,extrema,6,MPI_DOUBLE,MPI_MAX,comm));
+    for(int i=0;i<3;++i) if(extrema[i]!=-extrema[i+3])
+        throw std::runtime_error("Inconsistent accepted checkpoint clock across ranks");
+    // A decimal uint64_t has at most 20 digits. Broadcast a single bounded
+    // name so no rank needs an allocation between the two publication phases.
+    std::array<char,sizeof("generation_")+20> name{};
     stage(comm,"generation creation",[&] {
         if(mesh.rank!=0) return;
         std::filesystem::create_directories(dir);
         auto id=static_cast<std::uint64_t>(std::chrono::system_clock::now().time_since_epoch().count());
+        std::string generation;
         do {
             generation="generation_"+std::to_string(id++);
         } while(!std::filesystem::create_directory(dir/generation));
+        std::copy(generation.begin(),generation.end(),name.begin());
     });
-    int length=static_cast<int>(generation.size()); MPI_Bcast(&length,1,MPI_INT,0,comm);
-    generation.resize(length); MPI_Bcast(generation.data(),length,MPI_CHAR,0,comm);
-    const auto destination=dir/generation;
+    collective::check(comm,MPI_Bcast(name.data(),static_cast<int>(name.size()),MPI_CHAR,0,comm));
     stage(comm,"rank write",[&] {
-        const auto path=rank_path(destination,mesh.rank);
+        const auto path=rank_path(dir/name.data(),mesh.rank);
         Handle file(H5Fcreate(path.c_str(),H5F_ACC_EXCL,H5P_DEFAULT,H5P_DEFAULT),H5Fclose);
         const std::uint64_t meta[]={3,static_cast<std::uint64_t>(mesh.rank),static_cast<std::uint64_t>(mesh.ranks),
             mesh.owned_nodes,static_cast<std::uint64_t>(mesh.owned_begin),static_cast<std::uint64_t>(mesh.global_nodes),
@@ -118,8 +119,8 @@ void write_checkpoint(MPI_Comm comm,const std::filesystem::path& dir,const MeshP
         if(mesh.rank!=0) return;
         std::ostringstream manifest;
         manifest<<std::setprecision(17)<<"EONSim_checkpoint_v3 "<<mesh.ranks<<' '<<state.step<<' '<<state.time<<' '<<state.next_dt<<'\n';
-        write_text(destination/"manifest",manifest.str());
-        write_text(dir/"current.tmp","EONSim_checkpoint_v3 "+generation+"\n");
+        write_text(dir/name.data()/"manifest",manifest.str());
+        write_text(dir/"current.tmp",std::string("EONSim_checkpoint_v3 ")+name.data()+"\n");
         // 同一目录内 rename：发布前旧指针与旧代始终可读，禁止先 remove(current)。
         std::filesystem::rename(dir/"current.tmp",dir/"current");
     });

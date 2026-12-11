@@ -1,0 +1,210 @@
+#include "pc_internal.hpp"
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <limits>
+
+namespace eonsim::pc_detail {
+namespace {
+using SmallBlock=std::array<PetscScalar,16>;
+// Invert only a 1--4 component local block, using pivoted elimination.
+// The inverse is needed for sparse matrix products, never for the physical solve.
+bool invert_small(PetscInt n,SmallBlock& a,SmallBlock& h,bool equilibrate) {
+    if(n<1||n>4) return false;
+    double scale=0;
+    for(PetscInt i=0;i<n*n;++i) {
+        if(!std::isfinite(a[i])) return false;
+        scale=std::max(scale,std::abs(a[i]));
+    }
+    if(!(scale>0)) return false;
+    std::array<double,4> rows{},columns{};
+    if(equilibrate) {
+        // Mixed velocity/pressure entries have different units. Invert R*A*C
+        // after two-sided max equilibration, then return C*(R*A*C)^-1*R.
+        // This changes only the local inverse calculation, never J or its RHS.
+        for(PetscInt i=0;i<n;++i) {
+            for(PetscInt j=0;j<n;++j) rows[i]=std::max(rows[i],std::abs(a[i*n+j]));
+            if(!(rows[i]>0)) return false;
+            for(PetscInt j=0;j<n;++j) a[i*n+j]/=rows[i];
+        }
+        for(PetscInt j=0;j<n;++j) {
+            for(PetscInt i=0;i<n;++i) columns[j]=std::max(columns[j],std::abs(a[i*n+j]));
+            if(!(columns[j]>0)) return false;
+            for(PetscInt i=0;i<n;++i) a[i*n+j]/=columns[j];
+        }
+        scale=1.;
+    }
+    h.fill(0);
+    for(PetscInt i=0;i<n;++i) h[i*n+i]=1.;
+    for(PetscInt k=0;k<n;++k) {
+        PetscInt pivot=k;
+        for(PetscInt i=k+1;i<n;++i) if(std::abs(a[i*n+k])>std::abs(a[pivot*n+k])) pivot=i;
+        if(std::abs(a[pivot*n+k])<=32*std::numeric_limits<double>::epsilon()*scale) return false;
+        for(PetscInt j=0;j<n;++j) {
+            std::swap(a[k*n+j],a[pivot*n+j]);
+            std::swap(h[k*n+j],h[pivot*n+j]);
+        }
+        const double diagonal=a[k*n+k];
+        for(PetscInt j=0;j<n;++j) { a[k*n+j]/=diagonal; h[k*n+j]/=diagonal; }
+        for(PetscInt i=0;i<n;++i) if(i!=k) {
+            const double factor=a[i*n+k];
+            for(PetscInt j=0;j<n;++j) { a[i*n+j]-=factor*a[k*n+j]; h[i*n+j]-=factor*h[k*n+j]; }
+        }
+    }
+    if(equilibrate) for(PetscInt i=0;i<n;++i) for(PetscInt j=0;j<n;++j) {
+        // Wider intermediates avoid overflow when the two scale factors cancel.
+        h[i*n+j]=static_cast<PetscScalar>(static_cast<long double>(h[i*n+j])/columns[i]/rows[j]);
+    }
+    return std::all_of(h.begin(),h.begin()+n*n,[](double v){return std::isfinite(v);});
+}
+} // namespace
+// The root graph and index sets are immutable for a NonlinearSystem. Retain
+// the same USER preconditioning Mat for PETSc and reuse symbolic products.
+struct NodalSchur {
+    MPI_Comm comm;
+    bool mixed_fluid;
+    PetscOwner<IS,ISDestroy> first_block,second_block;
+    PetscOwner<Mat,MatDestroy> b,c,d,h,hb,chb,p;
+    std::vector<std::vector<PetscInt>> groups;
+    std::vector<std::size_t> inverse_offsets;
+    std::vector<PetscScalar> inverse_values;
+    NodalSchur(MPI_Comm communicator,const PcBlock& node):comm(communicator),mixed_fluid(node.nodal_structure_schur),
+        groups(mixed_fluid?node.children.at(0).fluid_groups:node.children.at(0).velocity_groups) {
+        const auto& first=node.children.at(0).root_rows;
+        const auto& second=node.children.at(1).root_rows;
+        EONSIM_PETSC(ISCreateGeneral(comm,first.size(),first.data(),PETSC_COPY_VALUES,first_block.put()));
+        EONSIM_PETSC(ISCreateGeneral(comm,second.size(),second.data(),PETSC_COPY_VALUES,second_block.put()));
+    }
+    void prepare_inverse_pattern(Mat root) {
+        // B has the same row ownership as A. Only the local diagonal nodal
+        // blocks of A enter H, so avoid extracting a distributed A submatrix.
+        PetscInt begin,end,global,local_rows,root_begin,root_end;
+        EONSIM_PETSC(MatGetOwnershipRange(b.get(),&begin,&end));
+        EONSIM_PETSC(MatGetSize(b.get(),&global,nullptr));
+        EONSIM_PETSC(MatGetOwnershipRange(root,&root_begin,&root_end));
+        EONSIM_PETSC(ISGetLocalSize(first_block.get(),&local_rows));
+        std::vector<char> covered(end-begin,0);
+        std::vector<PetscInt> rows,cols;
+        bool valid=local_rows==end-begin;
+        inverse_offsets.reserve(groups.size());
+        for(const auto& group:groups) {
+            const auto n=group.size();
+            bool local=n>=1&&n<=static_cast<std::size_t>(mixed_fluid?4:3);
+            for(auto row:group) local=local&&row>=begin&&row<end;
+            inverse_offsets.push_back(rows.size());
+            if(!local) { valid=false; continue; }
+            for(auto row:group) {
+                valid=valid&&!covered[row-begin]; covered[row-begin]=1;
+                for(auto col:group) { rows.push_back(row); cols.push_back(col); }
+            }
+        }
+        valid=valid&&std::all_of(covered.begin(),covered.end(),[](char value){return value!=0;});
+        // COO uses compact field rows. Translate only our private read map,
+        // once, into the root of this solver (possibly an RCR bulk matrix).
+        const PetscInt* indices=nullptr;
+        EONSIM_PETSC(ISGetIndices(first_block.get(),&indices));
+        if(valid) for(auto& group:groups) for(auto& row:group) {
+            row=indices[row-begin];
+            valid=valid&&row>=root_begin&&row<root_end;
+        }
+        EONSIM_PETSC(ISRestoreIndices(first_block.get(),&indices));
+        common_check(comm,valid,mixed_fluid?"incomplete nodal fluid block ownership":
+                                          "incomplete nodal velocity block ownership");
+        inverse_values.resize(rows.size());
+        EONSIM_PETSC(MatCreate(comm,h.put()));
+        EONSIM_PETSC(MatSetSizes(h.get(),end-begin,end-begin,global,global));
+        EONSIM_PETSC(MatSetType(h.get(),MATAIJ));
+        // Every inverse is a full local 1--4 component block, including zeros.
+        // COO owns its permutation after preparation; retain values in this
+        // original group/row/column order. Empty owners participate with zero
+        // entries, and no off-owner contribution or reverse exchange is needed.
+        EONSIM_PETSC(MatSetPreallocationCOO(h.get(),static_cast<PetscCount>(rows.size()),rows.data(),cols.data()));
+        EONSIM_PETSC(MatSetOption(h.get(),MAT_NEW_NONZERO_LOCATION_ERR,PETSC_TRUE));
+    }
+    void update(Mat root) {
+        const bool first=!b.get();
+        const MatReuse reuse=first?MAT_INITIAL_MATRIX:MAT_REUSE_MATRIX;
+        EONSIM_PETSC(MatCreateSubMatrix(root,first_block.get(),second_block.get(),reuse,b.put()));
+        EONSIM_PETSC(MatCreateSubMatrix(root,second_block.get(),first_block.get(),reuse,c.put()));
+        EONSIM_PETSC(MatCreateSubMatrix(root,second_block.get(),second_block.get(),reuse,d.put()));
+        // Group membership, ownership and graph are fixed for this PC plan.
+        // Validate and prepare the inverse scatter once, but extract/invert the
+        // current nodal values on every requested numerical refresh.
+        if(first) prepare_inverse_pattern(root);
+        bool valid=true;
+        for(std::size_t i=0;i<groups.size();++i) {
+            const auto& rows=groups[i];
+            const PetscInt n=static_cast<PetscInt>(rows.size());
+            SmallBlock values{},inverse{};
+            EONSIM_PETSC(MatGetValues(root,n,rows.data(),n,rows.data(),values.data()));
+            if(!invert_small(n,values,inverse,mixed_fluid)) valid=false;
+            std::copy_n(inverse.data(),n*n,inverse_values.data()+inverse_offsets[i]);
+        }
+        common_check(comm,valid,mixed_fluid?"singular, nonfinite or incomplete nodal fluid block":
+                                          "singular, nonfinite or incomplete nodal velocity block");
+        // INSERT_VALUES overwrites every prepared slot, so a newly zero
+        // off-diagonal cannot retain an inverse from the preceding Jacobian.
+        // Publish only after every rank has passed the current inverse checks.
+        EONSIM_PETSC(MatSetValuesCOO(h.get(),inverse_values.data(),INSERT_VALUES));
+        EONSIM_PETSC(MatMatMult(h.get(),b.get(),reuse,PETSC_DEFAULT,hb.put()));
+        EONSIM_PETSC(MatMatMult(c.get(),hb.get(),reuse,PETSC_DEFAULT,chb.put()));
+        if(first) {
+            EONSIM_PETSC(MatDuplicate(chb.get(),MAT_COPY_VALUES,p.put()));
+            EONSIM_PETSC(MatScale(p.get(),-1.));
+            EONSIM_PETSC(MatAXPY(p.get(),1.,d.get(),DIFFERENT_NONZERO_PATTERN));
+        } else {
+            EONSIM_PETSC(MatZeroEntries(p.get()));
+            EONSIM_PETSC(MatAXPY(p.get(),-1.,chb.get(),SUBSET_NONZERO_PATTERN));
+            EONSIM_PETSC(MatAXPY(p.get(),1.,d.get(),SUBSET_NONZERO_PATTERN));
+        }
+        if(mixed_fluid) {
+            bool finite=true;
+            PetscInt begin,end;
+            EONSIM_PETSC(MatGetOwnershipRange(p.get(),&begin,&end));
+            for(PetscInt row=begin;row<end;++row) {
+                PetscInt count=0; const PetscInt* columns=nullptr; const PetscScalar* values=nullptr;
+                EONSIM_PETSC(MatGetRow(p.get(),row,&count,&columns,&values));
+                for(PetscInt j=0;j<count;++j) finite=finite&&std::isfinite(values[j]);
+                EONSIM_PETSC(MatRestoreRow(p.get(),row,&count,&columns,&values));
+            }
+            common_check(comm,finite,"nonfinite nodal structure Schur approximation");
+        }
+    }
+};
+
+Mat SchurCache::nodal_inverse(const PcBlock& node) const { return nodal.at(&node)->h.get(); }
+
+void SchurCache::set_preconditioner(MPI_Comm comm,PC pc,const PcBlock& node,Mat root_matrix,PcSchurUpdates* updates) {
+    if(node.pressure_schur) {
+        common_check(comm,updates!=nullptr,"pressure Schur requires live numeric refresh state");
+        auto& state=pressure[&node];
+        if(!state) {
+            const auto kind=node.pressure_schur==3?PressureSchurKind::lsc:
+                node.pressure_schur==4?PressureSchurKind::bfbt:
+                node.pressure_schur==6?PressureSchurKind::added_mass:PressureSchurKind::pcd;
+            PressureComplianceLayout compliance;
+            compliance.fluid_groups=node.pressure_fluid_groups;
+            compliance.structure_groups=node.pressure_structure_groups;
+            state=make_pressure_schur_state(comm,root_matrix,node.children.at(0).root_rows,
+                node.children.at(1).root_rows,kind,compliance);
+            updates->refreshers.push_back([state](Mat matrix){refresh_pressure_schur(state,matrix);});
+        }
+        EONSIM_PETSC(PCFieldSplitSetSchurPre(pc,PC_FIELDSPLIT_SCHUR_PRE_USER,pressure_schur_matrix(state)));
+    } else if(node.nodal_schur||node.nodal_structure_schur) {
+        common_check(comm,updates!=nullptr,"nodal Schur requires live numeric refresh state");
+        // Independent main/inner/upper KSPs use the same numerical block.
+        // Share its USER matrix and refresh it once per Jacobian assembly.
+        // Structure P is K-G*H_F*E. Its implicit A keeps the full fluid
+        // blocks and applies the configured approximate fluid response;
+        // the root Jacobian is unchanged.
+        auto& state=nodal[&node];
+        if(!state) {
+            state=std::make_shared<NodalSchur>(comm,node);
+            state->update(root_matrix);
+            updates->refreshers.push_back([state](Mat matrix){state->update(matrix);});
+        }
+        EONSIM_PETSC(PCFieldSplitSetSchurPre(pc,PC_FIELDSPLIT_SCHUR_PRE_USER,state->p.get()));
+    } else EONSIM_PETSC(PCFieldSplitSetSchurPre(pc,
+        node.added_mass_schur?PC_FIELDSPLIT_SCHUR_PRE_A11:PC_FIELDSPLIT_SCHUR_PRE_SELFP,nullptr));
+}
+} // namespace eonsim::pc_detail

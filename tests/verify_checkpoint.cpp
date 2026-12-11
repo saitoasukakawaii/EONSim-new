@@ -39,6 +39,23 @@ void verify(const std::filesystem::path& dir) {
             restored.fields==first.fields,"Previous accepted state was not recovered");
     };
     Checkpoint next{2,{{"empty",{}},{"u",{double(mesh.rank)+3,4}}},.1875,.03125};
+    if(mesh.ranks>1) {
+        for(int field=0;field<3;++field) {
+            auto different=next;
+            if(mesh.rank==mesh.ranks-1) {
+                if(field==0) ++different.step;
+                if(field==1) different.time+=.03125;
+                if(field==2) different.next_dt*=.5;
+            }
+            bool refused=false;
+            try { put(different); }
+            catch(const std::runtime_error& e) {
+                refused=std::string(e.what()).find("Inconsistent accepted checkpoint clock")!=std::string::npos;
+            }
+            require(refused,"Different accepted clocks reached checkpoint creation");
+            previous_survives();
+        }
+    }
     // 最后一个 rank 在部分 HDF5 数据已写出后遇到真实 dataset 创建错误；所有 rank 应返回异常。
     auto bad=next;
     if(mesh.rank==mesh.ranks-1) bad.fields["missing_group/value"]={1};

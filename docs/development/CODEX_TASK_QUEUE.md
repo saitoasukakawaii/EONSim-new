@@ -1,5 +1,9 @@
 # EONSim Codex Task Queue
 
+## REFINE-01～15 · 2026-12-11
+
+本批实现和单节点验收见[分项记录](REFINE_01_15.md)。待核实 PR 最新工作流和选测映射的人工审查。多节点通信、NUMA 放置及端到端性能需实际机器测量，现有算例结果按受影响路径复用。
+
 ## FSI OPT-09～13 · 2026-12-08
 
 OPT-09～13 的代码、覆盖范围和复现入口见[本批开发记录](FSI_OPT_09_13.md)。非默认粗空间的外层迭代增长、官方跨节点扩展以及时空误差预算仍独立跟踪。[PR #112](https://github.com/saitoasukakawaii/EONSim-new/pull/112)
