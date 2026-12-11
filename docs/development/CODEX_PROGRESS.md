@@ -2,7 +2,7 @@
 
 ## REFINE-01～15 · 2026-12-11
 
-基于 e422e6d，已分批推送 FSI 时间步、PC 模块、标量驱动与会话、METIS 多候选和 MPI/I/O 改动。源码检查点 df97d7d。36 项不同的 Release CTest 与 84 项 Python 检查分批通过。[实现与选测](REFINE_01_15.md)
+基于 e422e6d，已分批推送 FSI 时间步、PC 模块、标量驱动与会话、METIS 多候选和 MPI/I/O 改动。首轮检查点 df97d7d，PR #117 交叉审查修复 d9403c9。36 项不同的 Release CTest 与 84 项 Python 检查分批通过。[实现与选测](REFINE_01_15.md)
 
 ## FSI OPT-09～13 · 2026-12-08
 

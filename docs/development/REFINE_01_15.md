@@ -1,6 +1,6 @@
 # REFINE-01～15 开发与验证
 
-2026-12-11 从 [main 基线](https://github.com/saitoasukakawaii/EONSim-new/commit/e422e6d29c40f531c182479fd840ba96db7cda3f) 开始。代码先分批推送，再对相应提交做审查和定向验证。[源码检查点](https://github.com/saitoasukakawaii/EONSim-new/commit/df97d7db5a9e741604f6b6a9af00cd20035dc9c0) 包含最后一项测试修复。原清单列到 14，本批将第 15 项用于跨模块回归和证据核对。
+2026-12-11 从 [main 基线](https://github.com/saitoasukakawaii/EONSim-new/commit/e422e6d29c40f531c182479fd840ba96db7cda3f) 开始。代码先分批推送，再对相应提交做审查和定向验证。[源码检查点](https://github.com/saitoasukakawaii/EONSim-new/commit/df97d7db5a9e741604f6b6a9af00cd20035dc9c0) 包含首轮检查器修复。原清单列到 14，本批将第 15 项用于跨模块回归和证据核对。
 
 ## 变更与适用边界
 
@@ -24,7 +24,7 @@
 
 ## 实测记录
 
-Linux x86-64 单节点，AMD EPYC 9V74 虚拟环境，约 9.7 GiB 内存。按仓库 `environments/petsc-3.23.7-linux-64.lock` 恢复 101 个显式包。GCC 15.3.0、PETSc 3.23.7 real double / 32 位索引、Open MPI 5.0.8、OpenBLAS、parallel HDF5。Release 开启 OpenMP 和 SIMD，默认单线程，FSI 线程专项用两线程。通过动态链接表核对运行库前缀。最终本地可执行文件 SHA-256 为 `725dea98dd8b3d7717c34fdb6951289aea6d7d562387d980f34e64f7007d9abe`。
+Linux x86-64 单节点，AMD EPYC 9V74 虚拟环境，约 9.7 GiB 内存。按仓库 `environments/petsc-3.23.7-linux-64.lock` 恢复 101 个显式包。GCC 15.3.0、PETSc 3.23.7 real double / 32 位索引、Open MPI 5.0.8、OpenBLAS、parallel HDF5。Release 开启 OpenMP 和 SIMD，默认单线程，FSI 线程专项用两线程。通过动态链接表核对运行库前缀。首轮审查末的本地可执行文件 SHA-256 为 `725dea98dd8b3d7717c34fdb6951289aea6d7d562387d980f34e64f7007d9abe`。
 
 逐批执行并按测试名去重，36 项 CTest 通过。早期数值结果对应当时的提交，相关路径后续修改时重测。这里列出各项的并集供复现，未在最终版本重复跑整组。BDF2 和 generalized-alpha 的刚体、弹性体恢复与回放在 67554ed 阶段验证，测试使用 1、2、4 个本地进程。非匹配 FSI、标量边界重启与 COO 故障恢复在分区和求解器修改后再次定向核对。
 
@@ -68,3 +68,20 @@ python scripts/cloud/selection.py --base e422e6d29c40f531c182479fd840ba96db7cda3
 | 集合失败 | 用 `mpiexec -n 1 "$BUILD/eonsim" -schema : -n 1 "$BUILD/eonsim" -dry_run` 构造冲突，程序报告 PETSc options differ across ranks 并以非零状态退出。另覆盖不一致的块预条件、报告、检查点时钟以及单进程写失败，验证先前可恢复状态保留。 |
 
 [两个计数试验的复现代码](REFINE_PROBES.md)配合上述构建使用。未做多节点、跨 NUMA 域的带宽测试、官方整管新增长时计算、全量复算、Debug、历史 PETSc 兼容或空间、时间、周期收敛研究。单节点通信与设置次数不提供端到端加速比。修改了增量选测映射，按仓库约定保留人工审查。
+
+## PR #117 交叉审查
+
+[补丁 d9403c9](https://github.com/saitoasukakawaii/EONSim-new/commit/d9403c93f9e7af790de15e33bc6766269599488a) 在[原 PR](https://github.com/saitoasukakawaii/EONSim-new/pull/117)上修复了以下问题。更新后的 Release 可执行文件 SHA-256 为 `64c8fa24ed659da3af786bac27b4d1cb9e8b791e452e95cda4bd6454c805c3a8`。
+
+- `-partition 'fake -schema'` 与 `-partition fake -schema` 展平后相同，双进程复现曾超时。现在保留参数边界并比较展开后尚未消费的选项，两个进程均报告不一致。对 `-partition_trials` 的空值、零、负数、尾随字符和溢出整数在分区前拒绝。
+- 单个进程的粗网格开关、预算、子求解器或父级缩放选项解析失败时，通过已有归约同步错误。覆盖零行进程和纠正选项后重用原代。
+- 旧常数零空间和未完成的远端插入可能污染下一次组装。任一进程有未完成插入或旧奇异系统时，所有进程统一换新存储。另对二阶正定系统复现了开启 `-ksp_diagonal_scale` 后的真残差误判。线性系统现在强制 PETSc 在缩放求解后恢复物理矩阵和右端，再按原容差检查。矩阵写入仍让缓存失效。
+
+沿用上述构建环境，按改动路径分批运行下列测试，共 10 个不同名称，均通过，已包含在前述 36 项内。修复对角缩放后重测最后一组，重跑[标量计数试验](REFINE_PROBES.md)，三种空间的建立次数和参考解偏差与表中一致。
+
+```bash
+cmake --build "$BUILD" --target eonsim verify_pc_plan verify_linear_lifetime verify_nonlinear_acceptance -j6
+ctest --test-dir "$BUILD" --output-on-failure -R '^(case_schema|poisson_parallel)$'
+ctest --test-dir "$BUILD" --output-on-failure -R '^(linear_lifetime(_mpi)?|pc_plan_mpi[124]|nonlinear_acceptance(_mpi)?|scalar_time_series)$'
+ctest --test-dir "$BUILD" --output-on-failure -R '^(linear_lifetime(_mpi)?|poisson_parallel|scalar_time_series)$'
+```
