@@ -4,10 +4,7 @@
 #include "eonsim/scalar_operators.hpp"
 #include "eonsim/field_layout.hpp"
 #include "eonsim/linear_system.hpp"
-#include "eonsim/time_integration.hpp"
-#include "eonsim/time_step.hpp"
-#include "eonsim/checkpoint.hpp"
-#include "scalar_assembly.hpp"
+#include "scalar_driver.hpp"
 #include <fstream>
 #include <cmath>
 #include <iomanip>
@@ -103,15 +100,11 @@ void solve_scalar_p2(MPI_Comm comm,const MeshPartition& mesh,const ScalarP2Space
     const auto plan=scalar_detail::prepare_scalar_assembly(comm,space,c);
     const auto& bc=plan.boundaries;const auto& materials=plan.materials;
     const bool nullspace=plan.nullspace;
-    scalar_detail::ScalarAssemblyWorkspace workspace(plan);
-    const bool bdf=config.time_integration.scheme==TimeScheme::bdf2;
-    const bool alpha=config.time_integration.scheme==TimeScheme::generalized_alpha;
-    std::vector<double> accepted(space.size()),rate(space.size());
+    std::vector<double> initial(space.size());
     scalar_detail::local_stage(comm,"P2 initial state",[&] {
-        for(std::size_t i=0;i<accepted.size();++i)
-            accepted[i]=c.manufactured.empty()?evaluate(c.initial,space.point(i),0):exact_p2(c,space.point(i),0).u;
+        for(std::size_t i=0;i<initial.size();++i)
+            initial[i]=c.manufactured.empty()?evaluate(c.initial,space.point(i),0):exact_p2(c,space.point(i),0).u;
     });
-    TimeHistory history(accepted.size());TimeStepper clock(c.dt,c.steps,config.time_control);bool ready=false;
     const bool cubic_data=c.has_cubic_data();
     const bool time_series_data=c.has_time_series_data();
     const bool time_reaction=materials.time_reaction;
@@ -182,41 +175,12 @@ void solve_scalar_p2(MPI_Comm comm,const MeshPartition& mesh,const ScalarP2Space
         (reaction_signature?"scalar-p2-reaction-v1-":
         (regional_capacity?"scalar-p2-capacity-v1-":(material_signature?"scalar-p2-material-v2-":"scalar-p2-v1-")))))))));
     const auto signature=space_signature(state_signature(mesh,signature_domain+c.manufactured,parameters),s);
-    if(!config.restart.empty()) {
-        Checkpoint saved;
-        scalar_detail::local_stage(comm,"P2 restart",[&] {
-            if(!c.transient)throw std::runtime_error("P2 restart requires diffusion");
-            std::map<std::string,std::size_t> sizes{{"scalar",accepted.size()}};
-            if(bdf)sizes.insert({{"previous",accepted.size()},{"time_metadata",1}});
-            if(alpha)sizes.insert({{"rate",accepted.size()},{"time_metadata",1}});
-            saved=read_checkpoint(config.restart,mesh,signature,sizes);
-            accepted=saved.fields.at("scalar");clock.restore(saved.step,saved.time,saved.next_dt,config.inspect);
-            if(bdf){history.previous=saved.fields.at("previous");history.previous_dt=saved.fields.at("time_metadata")[0];
-                if(history.previous_dt<0||history.previous_dt>saved.time||(history.previous_dt==0&&!clock.at_event()))throw std::runtime_error("Invalid P2 BDF2 history");}
-            if(alpha){rate=saved.fields.at("rate");const double r=saved.fields.at("time_metadata")[0];
-                if((r!=0&&r!=1)||(r==0&&!clock.at_event()))throw std::runtime_error("Invalid P2 alpha history");
-                ready=r==1;}
-        });
-        double times[]{double(saved.step),saved.time,saved.next_dt,bdf?history.previous_dt:double(ready)},lo[4],hi[4];
-        MPI_Allreduce(times,lo,4,MPI_DOUBLE,MPI_MIN,comm);MPI_Allreduce(times,hi,4,MPI_DOUBLE,MPI_MAX,comm);
-        for(int i=0;i<4;++i)if(lo[i]!=hi[i])throw std::runtime_error("Inconsistent P2 restart clock/history across ranks");
-    }
-    auto series_path=config.output;
-    if(!config.restart.empty())series_path=config.output.parent_path()/(config.output.stem().string()+"_restart"+std::to_string(clock.step)+".pvd");
-    else series_path.replace_extension(".pvd");
-    std::vector<std::pair<double,std::string>> series;
-    bool steady_done=false;
-    while(c.transient?clock.active(config.stop_after):!steady_done) {
-        if(bdf&&history.previous_dt>0)clock.next_dt=std::min(clock.next_dt,2*history.previous_dt);
-        const double h=clock.dt(),end=c.transient?clock.time+h:0;
-        const bool stage=alpha&&ready&&c.transient;
-        const AlphaStep alpha_map(h,config.time_integration.rho_infinity,false);
-        const auto derivative=time_derivative(bdf?TimeScheme::bdf2:TimeScheme::backward_euler,h,history.previous_dt);
-        const double af=stage?alpha_map.p.alpha_f:1;
-        const double effective_dt=stage?alpha_map.effective_dt():derivative.effective_dt;
-        const double evaluation_time=c.transient?clock.time+af*h:0;
-        auto reference=bdf?history.reference(accepted,derivative):accepted;
-        if(stage)for(std::size_t i=0;i<reference.size();++i)reference[i]=alpha_map.reference(accepted[i],rate[i]);
+    const auto assemble=[&](const scalar_detail::ScalarTrial& trial,const std::vector<double>& accepted,
+                            scalar_detail::ScalarAssemblyWorkspace& workspace,bool rhs_only) {
+        const double end=trial.end,af=trial.alpha_f;
+        const bool stage=trial.stage;
+        const auto& reference=trial.reference;
+        const double effective_dt=trial.effective_dt,evaluation_time=trial.evaluation_time;
         scalar_detail::evaluate_scalar_assembly(comm,space,plan,workspace,
             effective_dt,c.transient?&reference:nullptr,accepted,stage,af,
             [&](std::size_t ci,const ScalarVolumePoint& point,const ScalarDiffusion2D& material,double capacity,double reaction) {
@@ -242,59 +206,26 @@ void solve_scalar_p2(MPI_Comm comm,const MeshPartition& mesh,const ScalarP2Space
             },
             [&](const ScalarBoundary& data,const Point& point) {
                 return c.manufactured.empty()?evaluate(data.value,point,end):exact_p2(c,point,end).u;
-            },evaluation_time);
-        LinearResult solution;
-        try {
-            LinearSystem system(comm,layout);
-            scalar_detail::insert_scalar_assembly(system,plan,workspace);
-            if(config.inspect) {scalar_detail::emit_scalar_plan(comm,space,config,plan,layout,evaluation_time,signature);return;}
-            solution=system.solve(config.solver,true);
-        }catch(const LinearSolveFailure& error) {
-            if(!c.transient)throw;
-            clock.reject(error.what());
-            if(mesh.rank==0)std::cout<<"step_retry="<<clock.retries<<" time="<<clock.time<<" next_dt="<<clock.next_dt<<" reason="<<error.what()<<'\n';
-            continue;
-        }
-        auto next=solution.values,next_rate=rate;
-        if(alpha&&c.transient)for(std::size_t i=0;i<next.size();++i) {
-            next_rate[i]=stage?alpha_map.endpoint_rate(accepted[i],rate[i],next[i]):(next[i]-accepted[i])/h;
-            if(stage)next[i]=alpha_map.endpoint(accepted[i],next[i]);
-        }
-        scalar_detail::local_stage(comm,"P2 endpoint",[&] {
-            for(double x:next)if(!std::isfinite(x))throw std::runtime_error("Non-finite P2 endpoint");
-            for(double x:next_rate)if(!std::isfinite(x))throw std::runtime_error("Non-finite P2 rate");
-        });
-        double moments[3]{},total[3]{};
-        for(std::size_t ci=0;ci<space.cell_count();++ci)for(const auto& q:plan.cells[ci].quadrature.points) {
-            moments[0]+=q.weight;moments[2]+=q.weight*exact_p2(c,q.position,end).u;
-            const auto dofs=space.cell_dofs(ci);
-            for(std::size_t i=0;i<dofs.size();++i)moments[1]+=q.weight*q.value[i]*next[dofs[i]];
-        }
-        MPI_Allreduce(moments,total,3,MPI_DOUBLE,MPI_SUM,comm);
-        if(!(total[0]>0))throw std::runtime_error("Empty P2 domain");
-        // Transient mass or positive reaction on the connected domain anchors
-        // constants. Only unanchored steady Neumann solutions use a physical
-        // FE zero mean (never a nodal arithmetic mean).
-        const double exact_shift=nullspace?total[2]/total[0]:0;
-        if(nullspace)for(auto& u:next)u-=total[1]/total[0];
-        double norms[2]{},all_norms[2]{};
-        for(std::size_t ci=0;ci<space.cell_count();++ci)for(const auto& q:plan.cells[ci].quadrature.points) {
-            const auto dofs=space.cell_dofs(ci);
-            double u=0,dx=0,dy=0;for(std::size_t i=0;i<dofs.size();++i){const double v=next[dofs[i]];u+=v*q.value[i];dx+=v*q.gradient[i][0];dy+=v*q.gradient[i][1];}
-            const auto e=exact_p2(c,q.position,end);norms[0]+=q.weight*std::pow(u-e.u+exact_shift,2);norms[1]+=q.weight*(std::pow(dx-e.dx,2)+std::pow(dy-e.dy,2));
-        }
-        MPI_Allreduce(norms,all_norms,2,MPI_DOUBLE,MPI_SUM,comm);
-        if(c.transient) {
-            if(bdf)history.commit(accepted,h);
-            accepted=std::move(next);rate=std::move(next_rate);ready=true;clock.accept();
-            if(clock.at_event()){history.previous_dt=0;ready=false;}
-        }else {accepted=std::move(next);steady_done=true;}
-        if(!config.checkpoint.empty()) {
-            Checkpoint saved{clock.step,{{"scalar",accepted}},clock.time,clock.next_dt};
-            if(bdf){saved.fields["previous"]=history.previous;saved.fields["time_metadata"]={history.previous_dt};}
-            if(alpha){saved.fields["rate"]=rate;saved.fields["time_metadata"]={ready?1.:0.};}
-            write_checkpoint(comm,config.checkpoint,mesh,signature,saved);
-        }
+            },evaluation_time,rhs_only);
+    };
+    const auto sample=[&](const Point& point,double time) {
+        const auto e=exact_p2(c,point,time);
+        return scalar_detail::ScalarSample{e.u,e.dx,e.dy};
+    };
+    const auto measure=[](const scalar_detail::ScalarTrial&,const scalar_detail::ScalarAssemblyWorkspace&) {};
+    const auto publish=[&](const scalar_detail::ScalarState& state,const scalar_detail::ScalarTrial& trial,
+                           scalar_detail::ScalarSeries& output_series) {
+        const auto& accepted=state.accepted;
+        const auto& rate=state.rate;
+        const auto& clock=state.clock;
+        const auto& series_path=output_series.path;
+        auto& series=output_series.entries;
+        const bool alpha=state.alpha;
+        const double h=trial.h,end=trial.end;
+        const auto& all_norms=trial.norms;
+        const auto& total=trial.moments;
+        const auto& solution=trial.solved;
+        const double evaluation_time=trial.evaluation_time;
         write_p2(comm,mesh,s,config,accepted,alpha?&rate:nullptr);
         if(c.transient) {
             auto output=config;output.output=config.output.parent_path()/(series_path.stem().string()+"_step"+std::to_string(clock.step)+".vtu");
@@ -311,12 +242,12 @@ void solve_scalar_p2(MPI_Comm comm,const MeshPartition& mesh,const ScalarP2Space
         }
         if(mesh.rank==0) {
             std::cout<<std::setprecision(17)<<"scalar_p2 degree=2 dofs="<<s.global<<" area="<<total[0]<<" integral="<<(nullspace?0:total[1])<<" true_residual="<<solution.true_residual
-                <<" scalar_step="<<clock.step<<" time="<<end<<" accepted_dt="<<(c.transient?h:0)<<" evaluation_time="<<evaluation_time<<" time_order="<<(stage?2:derivative.order);
+                <<" scalar_step="<<clock.step<<" time="<<end<<" accepted_dt="<<(c.transient?h:0)<<" evaluation_time="<<evaluation_time<<" time_order="<<trial.order;
             if(!c.manufactured.empty())std::cout<<" l2_error="<<std::sqrt(all_norms[0])<<" h1_error="<<std::sqrt(all_norms[1]);
             std::cout<<'\n';
         }
-    }
-    if(config.inspect) {scalar_detail::emit_scalar_plan(comm,space,config,plan,layout,clock.time,signature,false);return;}
-    if(mesh.rank==0)std::cout<<"status=success\n";
+    };
+    scalar_detail::run_scalar_driver(comm,space,config,plan,layout,signature,std::move(initial),
+                                     assemble,sample,measure,publish);
 }
 }

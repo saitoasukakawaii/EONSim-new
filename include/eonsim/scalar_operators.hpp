@@ -12,6 +12,7 @@ namespace eonsim {
 struct ScalarLocalSystem {
     explicit ScalarLocalSystem(int count);
     int dofs;
+    bool load_only=false; ///< Leave matrix untouched when its assembled value is already cached.
     std::array<double,36> matrix{}; ///< Packed row-major dofs by dofs.
     std::array<double,6> rhs{};
 };

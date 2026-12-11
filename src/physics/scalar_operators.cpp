@@ -30,6 +30,7 @@ void volume(ScalarLocalSystem& system,const ScalarVolumePoint& point,
     finite(source,"Non-finite scalar effective source");
     for(int i=0;i<Dofs;++i) {
         system.rhs[i]+=point.weight*point.value[i]*source;
+        if(system.load_only)continue;
         for(int j=i;j<Dofs;++j) {
             double mass=0;
             if(mass_coefficient!=0) {
@@ -51,6 +52,7 @@ template<int Dofs>
 void boundary(ScalarLocalSystem& system,const ScalarBoundaryPoint& point,double load,double robin) {
     for(int i=0;i<Dofs;++i) {
         system.rhs[i]+=point.weight*point.value[i]*load;
+        if(system.load_only)continue;
         // P1/Q1 historically visits every entry; P2 generates symmetric pairs.
         // Keep both orders to preserve the existing scalar solve arithmetic.
         for(int j=(Dofs==2?0:i);j<Dofs;++j) {
