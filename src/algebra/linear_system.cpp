@@ -152,6 +152,13 @@ LinearResult LinearSystem::solve(const SolverConfig& config, bool full_diagnosti
     // Only a successful solve may return the session to the cache. Taking
     // ownership here releases even a partially configured KSP on failure.
     auto solver = std::move(solver_);
+    PetscObjectState initial_state=0;
+    if (save_) {
+        // A failed solve must not authorize reuse, even if a custom PC
+        // partially changed the operator before reporting its failure.
+        constrained_=false;
+        EONSIM_PETSC(MatGetState(matrix_.get(),&initial_state));
+    }
     if (persistent_) {
         char* text = nullptr;
         EONSIM_PETSC(PetscOptionsGetAll(nullptr, &text));
@@ -242,10 +249,18 @@ LinearResult LinearSystem::solve(const SolverConfig& config, bool full_diagnosti
     std::copy(data, data+n, result.values.begin());
     EONSIM_PETSC(VecRestoreArrayRead(local, &data));
     EONSIM_PETSC(VecGhostRestoreLocalForm(solution_.get(), &local));
-    int invalid = std::any_of(result.values.begin(), result.values.end(), [](double value) {return !std::isfinite(value);});
-    collective::check(communicator_,MPI_Allreduce(MPI_IN_PLACE, &invalid, 1, MPI_INT, MPI_MAX, communicator_));
-    if (invalid) throw std::runtime_error("Non-finite solution");
-    if (save_) solver_ = std::move(solver);
+    PetscObjectState final_state=0;
+    if (save_) EONSIM_PETSC(MatGetState(matrix_.get(),&final_state));
+    int invalid[]{std::any_of(result.values.begin(), result.values.end(), [](double value) {return !std::isfinite(value);}),
+                  initial_state!=final_state};
+    collective::check(communicator_,MPI_Allreduce(MPI_IN_PLACE,invalid,2,MPI_INT,MPI_MAX,communicator_));
+    if (invalid[0]) throw std::runtime_error("Non-finite solution");
+    // In-place scaling or a user PC can update matrix values without a
+    // graph change. Invalidate the lift, numerical operator and PC together.
+    if (save_ && !invalid[1]) {
+        constrained_=true;
+        solver_ = std::move(solver);
+    }
     return result;
 }
 } // namespace eonsim

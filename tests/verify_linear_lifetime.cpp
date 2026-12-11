@@ -7,7 +7,7 @@
 using namespace eonsim;
 namespace {
 int created = 0, destroyed = 0;
-bool fail_pc=false;
+bool fail_pc=false, touch_operator=false;
 void require(bool condition, const char* message) {
     if (!condition) throw std::runtime_error(message);
 }
@@ -17,10 +17,22 @@ PetscErrorCode apply(PC pc, Vec x, Vec y) {
     if(fail_pc&&rank==0)PetscCall(PCSetFailedReason(pc,PC_SUBPC_ERROR));
     return PETSC_SUCCESS;
 }
+PetscErrorCode setup(PC pc) {
+    if (touch_operator) {
+        // Emulate a PC which rescales the matrix in place. Restoring the
+        // original numbers keeps the independent solution check meaningful.
+        Mat matrix=nullptr;
+        PetscCall(PCGetOperators(pc,&matrix,nullptr));
+        PetscCall(MatScale(matrix,2.));
+        PetscCall(MatScale(matrix,.5));
+    }
+    return PETSC_SUCCESS;
+}
 PetscErrorCode destroy(PC) { ++destroyed; return PETSC_SUCCESS; }
 PetscErrorCode create(PC pc) {
     PetscCall(PCSetType(pc, PCSHELL));
     PetscCall(PCShellSetApply(pc, apply));
+    PetscCall(PCShellSetSetUp(pc, setup));
     PetscCall(PCShellSetDestroy(pc, destroy));
     ++created;
     return PETSC_SUCCESS;
@@ -115,7 +127,7 @@ void verify() {
         trial(Mode::reuse,0,2,2,true,true);
         require(destroyed==created,"Failed session was retained");
         EONSIM_PETSC(PetscOptionsClearValue(nullptr,"-ksp_max_it"));
-        trial(Mode::reuse,0,2,2,true);
+        trial(Mode::reuse,0,2,2,false);
         trial(Mode::reuse,1,3,2,false);
         // A change on a single rank invalidates the cached operator everywhere.
         trial(rank==0?Mode::save:Mode::reuse,1,5,4,false);
@@ -131,8 +143,13 @@ void verify() {
             }
             require(rejected,"Divergent cached solver options were not rejected collectively");
             EONSIM_PETSC(PetscOptionsClearValue(nullptr,"-ksp_type"));
-            trial(Mode::reuse,1,2,3,true);
+            trial(Mode::reuse,1,2,3,false);
         }
+        touch_operator=true;
+        trial(Mode::save,1,2,3,false);
+        touch_operator=false;
+        trial(Mode::reuse,1,3,3,false);
+        trial(Mode::reuse,1,4,3,true);
     }
     require(destroyed == created, "Repeated assembly leaked a PC");
     EONSIM_PETSC(PetscOptionsClearValue(nullptr, "-pc_type"));
