@@ -90,6 +90,18 @@ struct AlgebraLayout {
 class LinearSystem {
 public:
     LinearSystem(MPI_Comm communicator, const AlgebraLayout& layout);
+    /** Collective opt-in for successive nonsingular systems on this layout.
+     * refresh updates the same AIJ storage without caching numerical data.
+     * save retains the operator for later RHS updates. reuse requests the
+     * identical unconstrained operator, falling back to save on a cache miss
+     * or a change of constrained rows on any rank. Rows must be sorted,
+     * distinct and owned. Values may change, including on remote columns.
+     * Returns true on a hit. Submit all loads in either case. On a miss
+     * submit the complete matrix as well. Then call constrain and solve.
+     * Ordinary one-shot calls that omit this method retain no solver.
+     */
+    enum class Assembly { refresh, save, reuse };
+    bool begin_assembly(Assembly update, const std::vector<PetscInt>& fixed);
     void add(PetscInt count, const PetscInt* dofs, const double* stiffness, const double* load);
     void constrain(const std::vector<PetscInt>& dofs, const std::vector<double>& values);
     /// Collective, after constrain({},{}). Verify compatibility, attach a
@@ -101,6 +113,15 @@ private:
     AlgebraLayout layout_;
     PetscOwner<Mat, MatDestroy> matrix_;
     PetscOwner<Vec, VecDestroy> rhs_, solution_, work_;
+    // Only the original constrained columns are needed for a new lifting.
+    PetscOwner<Mat, MatDestroy> lifting_;
+    PetscOwner<Vec, VecDestroy> boundary_;
+    PetscOwner<KSP, KSPDestroy> solver_;
+    std::vector<PetscInt> fixed_;
+    std::string options_;
+    double relative_=0, absolute_=0;
+    int iterations_=0;
+    bool persistent_=false, save_=false, reuse_=false, constrained_=false;
 };
 
 } // namespace eonsim
