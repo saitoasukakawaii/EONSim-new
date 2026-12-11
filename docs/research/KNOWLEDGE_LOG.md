@@ -1,5 +1,9 @@
 # EONSim Knowledge Log
 
+## ASYNC-01～12 · 2026-12-11
+
+a774e30 将作业终态、数值通过和审查签发分别记录。提交回复丢失后按作业名对账，续算使用前段已发布且经核验的状态。[开发草稿](../../website/drafts/slurm-evidence-before-review.md) · [证据与局限](../development/ASYNC_01_12.md)
+
 ## REFINE-01～15 · 2026-12-11
 
 瞬态标量保留消元前的边界列，改变边值时更新右端。精确 Jv 的冻结状态和预条件矩阵有各自的有效期。参见[未发布草稿](../../website/drafts/refine-transient-operator-reuse.md)和[定向检查](../development/REFINE_01_15.md)。
