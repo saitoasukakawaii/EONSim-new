@@ -98,6 +98,8 @@ struct PartitionRankReport {
  */
 struct PartitionReport {
     bool weighted=false;
+    int trials=1,selected_seed=0;
+    std::uint64_t peak_weight=0,seed_zero_peak=0,edge_cut=0;
     std::uint64_t total_weighted_cost=0,metis_index_max=0;
     double total_seconds=0,metis_seconds=0,layout_seconds=0,write_seconds=0;
     std::vector<PartitionRankReport> ranks;
@@ -109,12 +111,14 @@ struct PartitionReport {
  * 空映射保留原 METIS 无权调用；拒绝未知 tag、无效成本或总权重超出 METIS 索引范围。
  * 非空映射将实际单元分区纳入 fingerprint，阻止混用不同布局的分片/checkpoint。
  * 默认空映射的 fingerprint 保持不变；非空映射产生相同实际布局时保持相同身份。
+ * trials 默认为 1。多次候选按最大 rank 成本、割边数、种子升序选择。
+ * 非零种子选出的布局也记录实际分区指纹，防止混用不同候选的分片。
  * report 非空时只在全部文件及 manifest 成功写入后发布本次计时/负载报告。
  * @throws std::runtime_error 输入、METIS 或文件失败。manifest.yaml 最后写入。
  */
 void prepare_partitions(const MeshPartition& mesh, int ranks, const std::filesystem::path& directory,
                         int scalar_degree=1, const std::map<int,int>& cell_weights={},
-                        PartitionReport* report=nullptr);
+                        PartitionReport* report=nullptr, int trials=1);
 
 /// 只读取指定 rank 的文件；校验格式、所有权布局和 communicator 大小，不读全局网格。
 MeshPartition read_partition(const std::filesystem::path& directory, int rank, int ranks);

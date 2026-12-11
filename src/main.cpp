@@ -190,7 +190,7 @@ int main(int argc, char* argv[])
             std::cout << "Usage: eonsim -schema\n"
                          "       eonsim -case case.yaml [-mesh mesh.msh] [-output result.vtu]\n"
                          "       [-partition directory] [-prepare directory -parts N]\n"
-                         "       [-partition_cell_weights tag:cost,...] [-partition_report]\n"
+                         "       [-partition_cell_weights tag:cost,...] [-partition_trials N] [-partition_report]\n"
                          "       [-diagnostics basic|full] [-block_pc] [-solver_report] [-fluid_coo|-fsi_coo]\n"
                          "       [-solver_rank_report] [-nonlinear_initial_jacobian_reuse true|false]\n"
                          "       [-fsi_assembly_report] [-fsi_residual_coo true|false] [-fsi_threads N] [-fsi_overlap true|false]\n"
@@ -227,8 +227,12 @@ int main(int argc, char* argv[])
             const auto weight_text=option("-partition_cell_weights");
             PetscBool partition_report=PETSC_FALSE,partition_report_set=PETSC_FALSE;
             EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-partition_report",&partition_report,&partition_report_set));
-            if(!prepare && (weight_text || partition_report_set))
-                throw std::runtime_error("-partition_cell_weights and -partition_report require offline -prepare");
+            PetscInt trials=1;
+            PetscBool trials_set=PETSC_FALSE;
+            EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-partition_trials",&trials,&trials_set));
+            if(trials<1||trials>std::numeric_limits<int>::max()) throw std::runtime_error("Invalid -partition_trials");
+            if(!prepare && (weight_text || partition_report_set || trials_set))
+                throw std::runtime_error("-partition_cell_weights, -partition_trials and -partition_report require offline -prepare");
             const auto weights=weight_text?partition_weights(*weight_text):std::map<int,int>{};
             if(rank==0)std::cout << "layout_policy semantic_order=" << config.semantic_order << " storage_order=" << config.storage_order << '\n';
             PetscBool fluid_coo=PETSC_FALSE;
@@ -272,10 +276,13 @@ int main(int argc, char* argv[])
                 if (parts < 1 || parts > 1000000) throw std::runtime_error("Invalid -parts");
                 eonsim::PartitionReport report;
                 eonsim::prepare_partitions(read_mesh(), static_cast<int>(parts), *prepare,
-                    config.partition_degree(),weights,partition_report?&report:nullptr);
+                    config.partition_degree(),weights,partition_report?&report:nullptr,static_cast<int>(trials));
                 if(partition_report) {
                     std::cout << std::setprecision(16) << "partition_report ranks=" << parts
                         << " weighted=" << report.weighted << " total_weighted_cost=" << report.total_weighted_cost
+                        << " trials=" << report.trials << " selected_seed=" << report.selected_seed
+                        << " peak_weight=" << report.peak_weight << " seed_zero_peak=" << report.seed_zero_peak
+                        << " edge_cut=" << report.edge_cut
                         << " metis_index_max=" << report.metis_index_max
                         << " total_seconds=" << report.total_seconds << " metis_seconds=" << report.metis_seconds
                         << " layout_seconds=" << report.layout_seconds << " write_seconds=" << report.write_seconds << '\n';

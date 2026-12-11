@@ -86,10 +86,28 @@ void append_face(MeshPartition& mesh,const PartitionCell& c) {
     } else if(mesh.topological_dimension==2) mesh.edges.push_back({c.global_id,{c.nodes[0],c.nodes[1]},c.physical_tag});
     else mesh.boundary.push_back({c.global_id,{c.nodes[0],c.nodes[1],c.nodes[2]},c.physical_tag});
 }
-std::vector<std::set<GlobalId>> adjacency(std::size_t node_count,const std::vector<PartitionCell>& cells) {
-    std::vector<std::set<GlobalId>> rows(node_count);
-    for (const auto& cell : cells) for (auto row : cell.nodes)
-        for (auto col : cell.nodes) rows[row].insert(col);
+// Build one compact node-to-cell incidence array. Traverse incident cells
+// row-wise, sorting a reusable scratch row instead of allocating a tree node
+// per adjacency. The exported row order stays identical to std::set.
+std::vector<std::vector<LocalId>> adjacency(std::size_t node_count,const std::vector<PartitionCell>& cells) {
+    std::vector<std::size_t> starts(node_count+1);
+    for(const auto& cell:cells) for(const auto node:cell.nodes) ++starts[node+1];
+    std::partial_sum(starts.begin(),starts.end(),starts.begin());
+    auto cursor=starts;
+    std::vector<std::size_t> incident(starts.back());
+    for(std::size_t c=0;c<cells.size();++c)
+        for(const auto node:cells[c].nodes) incident[cursor[node]++]=c;
+    std::vector<std::vector<LocalId>> rows(node_count);
+    std::vector<LocalId> scratch;
+    for(std::size_t row=0;row<node_count;++row) {
+        scratch.clear();
+        for(auto k=starts[row];k<starts[row+1];++k) {
+            const auto& nodes=cells[incident[k]].nodes;
+            scratch.insert(scratch.end(),nodes.begin(),nodes.end());
+        }
+        std::sort(scratch.begin(),scratch.end());
+        rows[row].assign(scratch.begin(),std::unique(scratch.begin(),scratch.end()));
+    }
     return rows;
 }
 std::uint64_t fingerprint(const MeshPartition& mesh,const std::vector<PartitionCell>& cells,
@@ -202,10 +220,12 @@ void initialize_serial_partition(MeshPartition& mesh) {
 }
 
 void prepare_partitions(const MeshPartition& mesh, int ranks, const std::filesystem::path& directory,
-                        int scalar_degree, const std::map<int,int>& cell_weights, PartitionReport* report) {
+                        int scalar_degree, const std::map<int,int>& cell_weights, PartitionReport* report, int trials) {
     using Clock=std::chrono::steady_clock;
     const auto begin=report?Clock::now():Clock::time_point{};
     PartitionReport measured;
+    if(trials<1) throw std::runtime_error("Partition trials must be positive");
+    measured.trials=ranks>1?trials:1;
     if(scalar_degree<1||scalar_degree>(mesh.general3d?3:2))throw std::runtime_error("Invalid scalar degree for partition topology");
     if(mesh.general3d&&scalar_degree>1)
         for(const auto& cell:mesh.cells3)if(cell.vertices!=8)throw std::runtime_error("High-order scalar partitions require Hex8 geometry");
@@ -248,6 +268,34 @@ void prepare_partitions(const MeshPartition& mesh, int ranks, const std::filesys
         measured.ranks.reserve(ranks);
     }
     std::vector<idx_t> cell_part(ne, 0);
+    // Seed zero is the original METIS call. Keep only the best candidate
+    // and one work vector. No additional METIS call is made by default.
+    const auto choose_layout=[&](auto&& partition) {
+        std::vector<idx_t> alternative(trials>1?cells.size():0);
+        std::vector<std::uint64_t> loads(ranks);
+        for(int seed=0;seed<trials;++seed) {
+            auto& candidate=seed==0?cell_part:alternative;
+            const auto start=report?Clock::now():Clock::time_point{};
+            partition(seed,candidate.data());
+            if(report) measured.metis_seconds+=std::chrono::duration<double>(Clock::now()-start).count();
+            if(trials==1&&!report) return;
+            std::fill(loads.begin(),loads.end(),0);
+            for(std::size_t c=0;c<candidate.size();++c) {
+                if(candidate[c]<0||candidate[c]>=ranks) throw std::runtime_error("Invalid METIS rank");
+                loads[candidate[c]]+=weights.empty()?1:weights[c];
+            }
+            const auto peak=*std::max_element(loads.begin(),loads.end());
+            const auto cut=static_cast<std::uint64_t>(objective);
+            if(seed==0) measured.seed_zero_peak=peak;
+            if(seed==0||peak<measured.peak_weight||(peak==measured.peak_weight&&cut<measured.edge_cut)) {
+                if(seed!=0) cell_part.swap(alternative);
+                measured.selected_seed=seed;
+                measured.peak_weight=peak;
+                measured.edge_cut=cut;
+            }
+        }
+    };
+    if(ranks==1) measured.peak_weight=measured.seed_zero_peak=total_weighted_cost;
     if(ranks>1&&mesh.general3d) {
         // Use actual complete facets. A shared set of three vertices does not
         // define the dual graph of a mixed Hex/Prism mesh.
@@ -273,25 +321,27 @@ void prepare_partitions(const MeshPartition& mesh, int ranks, const std::filesys
                 throw std::runtime_error("3D partition graph exceeds METIS index range");
             columns.insert(columns.end(),row.begin(),row.end());offsets.push_back(columns.size());
         }
-        idx_t constraints=1,options[METIS_NOPTIONS];METIS_SetDefaultOptions(options);options[METIS_OPTION_SEED]=0;
-        const auto metis_begin=report?Clock::now():Clock::time_point{};
-        if(METIS_PartGraphKway(&ne,&constraints,offsets.data(),columns.data(),weights.empty()?nullptr:weights.data(),
-                               nullptr,nullptr,&parts,nullptr,nullptr,options,&objective,cell_part.data())!=METIS_OK)
-            throw std::runtime_error("METIS_PartGraphKway failed for mixed 3D mesh");
-        if(report)measured.metis_seconds=std::chrono::duration<double>(Clock::now()-metis_begin).count();
+        choose_layout([&](int seed,idx_t* output) {
+            idx_t constraints=1,options[METIS_NOPTIONS];
+            METIS_SetDefaultOptions(options); options[METIS_OPTION_SEED]=seed;
+            if(METIS_PartGraphKway(&ne,&constraints,offsets.data(),columns.data(),weights.empty()?nullptr:weights.data(),
+                                   nullptr,nullptr,&parts,nullptr,nullptr,options,&objective,output)!=METIS_OK)
+                throw std::runtime_error("METIS_PartGraphKway failed for mixed 3D mesh");
+        });
     } else if (ranks > 1) {
         std::vector<idx_t> pointer(ne+1), connectivity, node_part(nn);
         connectivity.reserve(cells.size()*Tet4Topology::nodes);
         for (idx_t i = 0; i < ne; ++i) {
             connectivity.insert(connectivity.end(), cells[i].nodes.begin(), cells[i].nodes.end()); pointer[i+1] = connectivity.size();
         }
-        idx_t options[METIS_NOPTIONS]; METIS_SetDefaultOptions(options); options[METIS_OPTION_SEED] = 0;
-        const auto metis_begin=report?Clock::now():Clock::time_point{};
-        if (METIS_PartMeshDual(&ne, &nn, pointer.data(), connectivity.data(),
-                              weights.empty()?nullptr:weights.data(), nullptr, &common,
-                              &parts, nullptr, options, &objective, cell_part.data(), node_part.data()) != METIS_OK)
-            throw std::runtime_error("METIS_PartMeshDual failed");
-        if(report) measured.metis_seconds=std::chrono::duration<double>(Clock::now()-metis_begin).count();
+        choose_layout([&](int seed,idx_t* output) {
+            idx_t options[METIS_NOPTIONS];
+            METIS_SetDefaultOptions(options); options[METIS_OPTION_SEED]=seed;
+            if(METIS_PartMeshDual(&ne,&nn,pointer.data(),connectivity.data(),
+                                  weights.empty()?nullptr:weights.data(),nullptr,&common,
+                                  &parts,nullptr,options,&objective,output,node_part.data())!=METIS_OK)
+                throw std::runtime_error("METIS_PartMeshDual failed");
+        });
     }
     std::vector<int> owners(nn, ranks);
     std::vector<std::vector<idx_t>> cells_by_rank(ranks);
@@ -349,7 +399,7 @@ void prepare_partitions(const MeshPartition& mesh, int ranks, const std::filesys
             faces_by_rank[owner].push_back(f);
         }
     }
-    const auto mesh_fingerprint=fingerprint(mesh,cells,faces,ranks,cell_weights.empty()?nullptr:&cell_part);
+    const auto mesh_fingerprint=fingerprint(mesh,cells,faces,ranks,cell_weights.empty()&&measured.selected_seed==0?nullptr:&cell_part);
     std::vector<int> field_cell_owners;
     if(scalar_degree>1) field_cell_owners.assign(cell_part.begin(),cell_part.end());
     const auto directory_begin=report?Clock::now():Clock::time_point{};
@@ -396,8 +446,9 @@ void prepare_partitions(const MeshPartition& mesh, int ranks, const std::filesys
             auto face=faces[f]; for (auto& node : face.nodes) node = lookup.at(node); append_face(local,face);
         }
         local.row_offsets = {0};
+        std::vector<GlobalId> columns;
         for (std::size_t i = 0; i < local.owned_nodes; ++i) {
-            std::vector<GlobalId> columns;
+            columns.clear();
             for (auto n : rows[order[i]]) columns.push_back(algebra[n]);
             std::sort(columns.begin(), columns.end());
             local.row_columns.insert(local.row_columns.end(), columns.begin(), columns.end()); local.row_offsets.push_back(local.row_columns.size());
