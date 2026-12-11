@@ -407,6 +407,20 @@ void verify_lifetime(MPI_Comm comm,bool coo,bool matrix_coo)
                 "Rank-local fresh policy broke collective solver lifetime");
         if(rank==0) EONSIM_PETSC(PetscOptionsClearValue(nullptr,"-nonlinear_reuse"));
     }
+    if(ranks==2&&!coo&&!matrix_coo) {
+        for(const char* key:{"-block_pc","-schur_pc","-solver_report","-solver_rank_report","-linear_report"}) {
+            if(rank==0) EONSIM_PETSC(PetscOptionsSetValue(nullptr,key,"true"));
+            bool rejected=false;
+            try { (void)system.solve(config,initial,{}, {},linear(1,0)); }
+            catch(const std::runtime_error& e) {
+                const std::string what=e.what();
+                rejected=what.find("differs between ranks")!=std::string::npos||
+                         what.find("diagnostic options")!=std::string::npos;
+            }
+            if(rank==0) EONSIM_PETSC(PetscOptionsClearValue(nullptr,key));
+            require(rejected,"Divergent PC/report mode reached nonlinear setup");
+        }
+    }
     previous=check_linear(7,11,false,0);
     EONSIM_PETSC(PetscPushErrorHandler(PetscReturnErrorHandler,nullptr));
     bool failed=false;

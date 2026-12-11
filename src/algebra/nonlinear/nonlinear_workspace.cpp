@@ -1,4 +1,5 @@
 #include "nonlinear_workspace.hpp"
+#include "../../core/collective_stage.hpp"
 #include "eonsim/schur_solver.hpp"
 #include "eonsim/rcr_port_pc.hpp"
 #include "eonsim/interface_patch_pc.hpp"
@@ -92,19 +93,28 @@ void NonlinearSystem::Workspace::initialize(MPI_Comm comm,const AlgebraLayout& l
         EONSIM_PETSC(KSPSetTolerances(ksp,1e-9,1e-13,PETSC_DEFAULT,500));
     }
     block=PETSC_FALSE; schur=PETSC_FALSE;
-    EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-schur_pc",&schur,nullptr));
-    EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-block_pc",&block,nullptr));
     char recipe_option[32]{}; PetscBool recipe_set=PETSC_FALSE;
-    EONSIM_PETSC(PetscOptionsGetString(nullptr,nullptr,"-pc_recipe",recipe_option,sizeof(recipe_option),&recipe_set));
+    collective::local_stage(comm,"Nonlinear PC options",[&] {
+        EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-schur_pc",&schur,nullptr));
+        EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-block_pc",&block,nullptr));
+        EONSIM_PETSC(PetscOptionsGetString(nullptr,nullptr,"-pc_recipe",recipe_option,sizeof(recipe_option),&recipe_set));
+        EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-solver_report",&report,nullptr));
+        EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-solver_rank_report",&rank_report,nullptr));
+    });
     const std::string recipe=recipe_set?recipe_option:config.pc_recipe;
     semantic=!recipe.empty();
-    int enabled=semantic,enabled_min=0,enabled_max=0;
-    MPI_Allreduce(&enabled,&enabled_min,1,MPI_INT,MPI_MIN,comm);
-    MPI_Allreduce(&enabled,&enabled_max,1,MPI_INT,MPI_MAX,comm);
-    if(enabled_min!=enabled_max) throw std::runtime_error("PC recipe enablement differs between ranks");
-    int conflict=(block&&schur)||(semantic&&(block||schur)),any_conflict=0;
-    MPI_Allreduce(&conflict,&any_conflict,1,MPI_INT,MPI_MAX,comm);
-    if(any_conflict) throw std::runtime_error("Choose only one PC recipe, block_pc or schur_pc");
+    // Library clients bypass the CLI. Check positive and negative votes in
+    // one round before any rank creates a fieldsplit or report callback.
+    const bool conflict=(block&&schur)||(semantic&&(block||schur));
+    const int mode[]={conflict,semantic,!semantic,block,!block,schur,!schur,report,!report,rank_report,!rank_report};
+    int flags[11]{};
+    collective::check(comm,MPI_Allreduce(mode,flags,11,MPI_INT,MPI_MAX,comm));
+    if(flags[0]) throw std::runtime_error("Choose only one PC recipe, block_pc or schur_pc");
+    if(flags[1]&&flags[2]) throw std::runtime_error("PC recipe enablement differs between ranks");
+    if((flags[3]&&flags[4])||(flags[5]&&flags[6]))
+        throw std::runtime_error("Nonlinear block_pc or schur_pc differs between ranks");
+    if((flags[7]&&flags[8])||(flags[9]&&flags[10]))
+        throw std::runtime_error("Nonlinear solver reporting differs between ranks");
     PetscBool nodal_option=PETSC_FALSE,velocity_option=PETSC_FALSE,structure_option=PETSC_FALSE,
         coarse_option=PETSC_FALSE,aggregate_option=PETSC_FALSE,port_option=PETSC_FALSE;
     EONSIM_PETSC(PetscOptionsHasName(nullptr,nullptr,"-pc_plan_schur_approx",&nodal_option));
@@ -166,9 +176,7 @@ void NonlinearSystem::Workspace::initialize(MPI_Comm comm,const AlgebraLayout& l
             }
         }
     }
-    report=PETSC_FALSE; PetscBool linear_report=PETSC_FALSE;
-    EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-solver_report",&report,nullptr));
-    EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-solver_rank_report",&rank_report,nullptr));
+    PetscBool linear_report=PETSC_FALSE;
     EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-linear_report",&linear_report,nullptr));
     // Validate the hash collectively before changing reporting collectives.
     char hash[66]{},root_hash[66]{};
@@ -184,11 +192,11 @@ void NonlinearSystem::Workspace::initialize(MPI_Comm comm,const AlgebraLayout& l
     const bool malformed=has_hash&&(std::strlen(hash)!=64||std::strspn(hash,"0123456789abcdef")!=64);
     const int protocol_bad[]={int(malformed||std::strcmp(root_hash,hash)!=0||
         (diagnostics.componentwise&&!has_hash)),int(diagnostics.componentwise),int(!diagnostics.componentwise),
-        int(has_evidence),int(!has_evidence||!*evidence_prefix)};
-    int protocol_flags[5]{};
-    if(MPI_Allreduce(protocol_bad,protocol_flags,5,MPI_INT,MPI_MAX,comm)!=MPI_SUCCESS)
+        int(has_evidence),int(!has_evidence||!*evidence_prefix),int(linear_report),int(!linear_report)};
+    int protocol_flags[7]{};
+    if(MPI_Allreduce(protocol_bad,protocol_flags,7,MPI_INT,MPI_MAX,comm)!=MPI_SUCCESS)
         throw std::runtime_error("Linear protocol check failed");
-    if(protocol_flags[0]||(protocol_flags[1]&&protocol_flags[2]))
+    if(protocol_flags[0]||(protocol_flags[1]&&protocol_flags[2])||(protocol_flags[5]&&protocol_flags[6]))
         throw std::runtime_error("Linear protocol requires a consistent lowercase SHA-256 and diagnostic options");
     if(protocol_flags[3]) {
         char root_prefix[PETSC_MAX_PATH_LEN]{};
