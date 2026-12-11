@@ -96,6 +96,8 @@ void verify_deflated_space(MPI_Comm comm) {
         DeflatedFgmresStats stats;
         require(query_deflated_fgmres_stats(wrapper,stats)&&stats.vectors>0&&stats.vectors<=2&&stats.spectral_updates==generation+1,
                 "Bounded Krylov spectral extraction was not executed");
+        require(stats.batched_norms>0&&stats.batched_norms<=stats.projection_reductions,
+                "Recycle orthogonalization did not batch initial norms with projections");
         if(generation) require(stats.projected_applications>0&&stats.projections>0,
                                "Recycling was only a warm start instead of projected FGMRES");
     }
