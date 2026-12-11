@@ -34,7 +34,12 @@ job = str(700 + len(submissions.read_text().splitlines()))
 script = sys.stdin.read()
 array = re.search(r"--array=0-(\d+)%(\d+)", " ".join(args))
 for i in range(int(array[1])+1 if array else 1):
-    env = dict(os.environ, SLURM_JOB_ID=job, SLURM_JOB_NAME=name)
+    def option(key):
+        return next(a.split("=")[1] for a in args if a.startswith("--" + key + "="))
+    env = dict(os.environ, SLURM_JOB_ID=job, SLURM_JOB_NAME=name,
+               SLURM_JOB_PARTITION=option("partition"), SLURM_JOB_NUM_NODES=option("nodes"),
+               SLURM_NTASKS=os.getenv("OVERRIDE_TASKS", option("ntasks")),
+               SLURM_CPUS_PER_TASK=option("cpus-per-task"))
     child = job
     if array:
         env.update(SLURM_ARRAY_JOB_ID=job, SLURM_ARRAY_TASK_ID=str(i))
@@ -198,6 +203,39 @@ class Controller(unittest.TestCase):
         self.assertEqual((task / "response.md").read_text().strip(), str(task / "worktree"))
         self.cli("decide", "REVIEWING", "--note", "inspect")
         self.cli("decide", "ACCEPTED", "--note", "fixture")
+
+    def test_reject_modified_allocation(self):
+        self.plan(case("seed"))
+        self.cli("tick", OVERRIDE_TASKS="2")
+        self.cli("tick")
+        result = read(self.batch / "summary.json")["results"]["seed"]
+        self.assertEqual(result["status"], "BLOCKED")
+        self.assertIn("SLURM_NTASKS", result["reason"])
+
+    def test_held_job_is_still_active(self):
+        self.plan(case("held"))
+        self.cli("tick", INFRA="SPECIAL_EXIT")
+        self.cli("tick")
+        self.assertFalse((self.batch / "READY_FOR_REVIEW").exists())
+        path = self.host / "history"
+        path.write_text(path.read_text().replace("SPECIAL_EXIT", "CANCELLED"))
+        self.cli("tick")
+        self.assertEqual(read(self.batch / "summary.json")["status"], "BLOCKED")
+
+    def test_exclusive_pair_pins_second_host(self):
+        arms = []
+        for arm in "AB":
+            task = case(arm, binary=sys.executable,
+                        pair=dict(group="test", index=1, arm=arm, signature="same"))
+            task["command"][0] = "{binary}"
+            arms.append(task)
+        self.plan(*arms)
+        for _ in range(3):
+            self.cli("tick")
+        first, second = map(json.loads, (self.host / "submissions").read_text().splitlines())
+        self.assertIn("--exclusive", first)
+        self.assertIn("--nodelist=node01", second)
+        self.assertEqual(read(self.batch / "summary.json")["performance"]["test"]["status"], "SCREEN")
 
     def test_v3_checkpoint_generation(self):
         cp = self.host / "checkpoint"

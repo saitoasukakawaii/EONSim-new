@@ -13,12 +13,13 @@ from .common import ROOT, atomic, input_digest, read, sha256, source, write
 def prepare(batch: Path, spec: Path, inventory: Path | None, history: Path | None):
     if batch.exists():
         raise ValueError("use a fresh batch directory or resume the existing one")
+    spec_hash = sha256(spec)
     cfg = planner.load_spec(spec)
     inv = read(inventory) if inventory else resources.probe(cfg["partition"], batch.parent)
     past = read(history) if history else []
     plan = planner.plan(cfg, inv, past["history"] if isinstance(past, dict) else past)
-    plan.update(source_sha=source(), root=str(ROOT), spec_sha256=sha256(spec))
-    batch.mkdir(mode=0o700)
+    plan.update(source_sha=source(), root=str(ROOT), spec_sha256=spec_hash)
+    batch.mkdir(mode=0o700, parents=True)
     (batch / "dispatch").mkdir()
     shutil.copyfile(spec, batch / "plan.yaml")
     staged = {}

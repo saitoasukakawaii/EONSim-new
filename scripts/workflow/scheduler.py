@@ -10,11 +10,11 @@ import sys
 from .common import ROOT
 
 TERMINAL = {"BOOT_FAIL", "CANCELLED", "COMPLETED", "DEADLINE", "FAILED", "NODE_FAIL",
-            "OUT_OF_MEMORY", "PREEMPTED", "REVOKED", "SPECIAL_EXIT", "TIMEOUT"}
+            "OUT_OF_MEMORY", "PREEMPTED", "REVOKED", "TIMEOUT"}
 
 
 def submit(batch: Path, token: str, digest: str, plan: dict, resource: dict,
-           count: int, limit: int) -> str:
+           count: int, limit: int, nodelist: str | None = None) -> str:
     args = ["sbatch", "--parsable", "--no-requeue", "--job-name=" + token,
             "--partition=" + plan["partition"], "--chdir=" + str(ROOT),
             "--output=" + str(batch / "dispatch" / (token + "-%j.log")),
@@ -24,6 +24,8 @@ def submit(batch: Path, token: str, digest: str, plan: dict, resource: dict,
             f"--time={resource['minutes']}"]
     if resource["exclusive"]:
         args.append("--exclusive")
+    if nodelist:
+        args.append("--nodelist=" + nodelist)
     if count > 1:
         args.append(f"--array=0-{count - 1}%{limit}")
     cmd = [sys.executable, "-B", "-m", "scripts.workflow", "worker", str(batch), token, digest]

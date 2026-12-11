@@ -22,7 +22,7 @@ def check_files(batch: Path, plan: dict, case: dict):
             raise ValueError(f"changed input {name}")
 
 
-def execute(batch: Path, item: dict, plan: dict, job_id: str) -> int:
+def execute(batch: Path, item: dict, plan: dict, job_id: str, token: str) -> int:
     case = next(c for c in plan["cases"] if c["id"] == item["id"])
     resource = case["resources"]
     attempt = batch / "cases" / case["id"] / str(item["attempt"])
@@ -32,6 +32,13 @@ def execute(batch: Path, item: dict, plan: dict, job_id: str) -> int:
                   job_id=job_id, source_sha=plan["source_sha"], metrics={},
                   **{k: resource[k] for k in ("ranks", "threads", "nodes")})
     try:
+        allocation = {"SLURM_JOB_NAME": token, "SLURM_JOB_PARTITION": plan["partition"],
+                      "SLURM_JOB_NUM_NODES": str(resource["nodes"]),
+                      "SLURM_NTASKS": str(resource["ranks"]),
+                      "SLURM_CPUS_PER_TASK": str(resource["threads"])}
+        for key, expected in allocation.items():
+            if os.environ.get(key) != expected:
+                raise ValueError(f"{key} differs from plan: {os.environ.get(key)!r} != {expected}")
         check_files(batch, plan, case)
         parent = recovery.restore(batch, case, plan, item.get("previous", {}))
         tokens = dict(root=str(ROOT), work=str(work), python=sys.executable,
@@ -43,8 +50,8 @@ def execute(batch: Path, item: dict, plan: dict, job_id: str) -> int:
             raise ValueError("insufficient disk at launch")
         env = dict(os.environ, OMP_NUM_THREADS=tokens["threads"], OPENBLAS_NUM_THREADS="1",
                    MKL_NUM_THREADS="1")
-        keys = ("SLURM_JOB_ID", "SLURM_ARRAY_JOB_ID", "SLURM_ARRAY_TASK_ID",
-                "SLURM_JOB_NODELIST", "SLURM_NTASKS", "SLURM_CPUS_PER_TASK",
+        keys = (*allocation, "SLURM_JOB_ID", "SLURM_ARRAY_JOB_ID", "SLURM_ARRAY_TASK_ID",
+                "SLURM_JOB_NODELIST",
                 "OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS")
         write(work / "launch.json", dict(argv=argv, case=case, source_sha=plan["source_sha"],
                                          env={k: env[k] for k in keys if k in env}))
@@ -87,4 +94,4 @@ def run(batch: Path, token: str, digest: str) -> int:
             raise ValueError("array index out of range")
     else:
         job_id, index = os.environ["SLURM_JOB_ID"], 0
-    return execute(batch, items[index], plan, job_id)
+    return execute(batch, items[index], plan, job_id, token)

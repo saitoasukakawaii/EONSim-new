@@ -5,6 +5,7 @@ import fcntl
 import math
 from pathlib import Path
 import secrets
+import shutil
 import subprocess
 import sys
 import time
@@ -62,6 +63,14 @@ def reconcile(batch: Path, token: str, job: str):
 
 
 def _launch(batch, state, plan, group, limit):
+    for command in ("sbatch", "sacct"):
+        if not shutil.which(command):
+            raise ValueError(f"missing {command} on submission host")
+    node = None
+    if group[0].get("pair"):
+        name = group[0]["pair"]["group"]
+        node = next((state["results"][c["id"]]["nodelist"] for c in plan["cases"]
+                     if c.get("pair", {}).get("group") == name and c["id"] in state["results"]), None)
     token = "eon-" + secrets.token_hex(8)
     items = []
     for case in group:
@@ -78,7 +87,7 @@ def _launch(batch, state, plan, group, limit):
     write(path, state["pending"])
     _save(batch, state)  # Write ahead of any side effect in Slurm.
     job = scheduler.submit(batch, token, sha256(path), plan, group[0]["resources"],
-                           len(items), limit)
+                           len(items), limit, node)
     _record(batch, state, job)
 
 
@@ -113,6 +122,8 @@ def _finish(batch, state, plan, case, item, info):
                 if not math.isfinite(result["elapsed_s"]) or result["elapsed_s"] <= 0:
                     raise ValueError("invalid elapsed time")
             if result["status"] == "PASS":
+                if case.get("pair") and info["nodelist"] in ("", "unknown", "(null)", "None assigned", "N/A"):
+                    raise ValueError("missing paired host")
                 if info["state"] != "COMPLETED" or info["exit_code"] != "0:0":
                     raise ValueError("Slurm failed after worker PASS")
                 if (read(attempt / "raw" / "run.exit") != 0 or
@@ -151,7 +162,8 @@ def tick(batch: Path, state: dict, plan: dict) -> bool:
             _finish(batch, state, plan, cases[cid], item, receipt)
         else:
             verifying = batch / "cases" / cid / str(item["attempt"]) / "verifying.json"
-            item["state"] = "VERIFYING" if verifying.exists() else receipt["state"]
+            item["state"] = ("VERIFYING" if receipt["state"] == "RUNNING" and verifying.exists()
+                             else receipt["state"])
     ready = []
     for cid, case in cases.items():
         if cid in active or cid in results:
