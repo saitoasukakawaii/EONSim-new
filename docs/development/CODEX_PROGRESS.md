@@ -1,5 +1,9 @@
 # EONSim Codex Development Progress
 
+## REFINE-01～15 · 2026-12-11
+
+基于 e422e6d，已分批推送 FSI 时间步、PC 模块、标量驱动与会话、METIS 多候选和 MPI/I/O 改动。源码检查点 df97d7d。36 项不同的 Release CTest 与 84 项 Python 检查分批通过。[实现与选测](REFINE_01_15.md)
+
 ## FSI OPT-09～13 · 2026-12-08
 
 接续 #111，已上传分段计时、批量 Krylov 投影、聚合补空间谱富集、nHK/M94 与 ALE/回流矩阵无关切线及自适应 PC 间隔采样。原生单元、单节点 MPI 和官方管道的独立证据见[实现与验收](FSI_OPT_09_13.md)。
