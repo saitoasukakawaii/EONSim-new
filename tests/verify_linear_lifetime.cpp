@@ -122,6 +122,17 @@ void verify() {
         trial(Mode::reuse,1,-2,4,true);
         trial(Mode::refresh,1,1,3,false);
         trial(Mode::reuse,1,2,3,false);
+        if (ranks==2) {
+            EONSIM_PETSC(PetscOptionsSetValue(nullptr,"-ksp_type",rank?"cg":"cr"));
+            bool rejected=false;
+            try { trial(Mode::reuse,1,2,3,true); }
+            catch (const std::runtime_error& error) {
+                rejected=std::string(error.what()).find("PETSc options differ across ranks")!=std::string::npos;
+            }
+            require(rejected,"Divergent cached solver options were not rejected collectively");
+            EONSIM_PETSC(PetscOptionsClearValue(nullptr,"-ksp_type"));
+            trial(Mode::reuse,1,2,3,true);
+        }
     }
     require(destroyed == created, "Repeated assembly leaked a PC");
     EONSIM_PETSC(PetscOptionsClearValue(nullptr, "-pc_type"));

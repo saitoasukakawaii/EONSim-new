@@ -8,6 +8,7 @@
 #include "eonsim/linear_system.hpp"
 #include "eonsim/problem_plan.hpp"
 #include "scalar_material_plan.hpp"
+#include "../core/collective_stage.hpp"
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -15,20 +16,7 @@
 
 namespace eonsim::scalar_detail {
 
-/// Work must be local: no MPI/PETSc collectives inside the callback. All ranks
-/// finish the same error reduction before proceeding to collective operations.
-template<class Work>
-void local_stage(MPI_Comm comm,const std::string& phase,const Work& work) {
-    int rank;MPI_Comm_rank(comm,&rank);
-    std::string error;
-    try {work();}catch(const std::exception& e){error=e.what();}
-    int failed=error.empty()?std::numeric_limits<int>::max():rank,first;
-    MPI_Allreduce(&failed,&first,1,MPI_INT,MPI_MIN,comm);
-    if(first==std::numeric_limits<int>::max())return;
-    int length=static_cast<int>(error.size());MPI_Bcast(&length,1,MPI_INT,first,comm);
-    error.resize(length);MPI_Bcast(error.data(),length,MPI_CHAR,first,comm);
-    throw std::runtime_error(phase+" failed on rank "+std::to_string(first)+": "+error);
-}
+using collective::local_stage;
 
 struct ScalarAssemblyCell {
     ScalarCellQuadrature quadrature;

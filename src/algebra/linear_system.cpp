@@ -1,4 +1,5 @@
 #include "eonsim/linear_system.hpp"
+#include "../core/collective_stage.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -6,6 +7,32 @@
 #include <stdexcept>
 
 namespace eonsim {
+namespace {
+// Standalone library calls may bypass the application-level options check.
+// Repeat exact agreement only at session creation or configuration changes.
+void agree_session(MPI_Comm comm,const SolverConfig& config,const std::string& options)
+{
+    int size=0;
+    collective::check(comm,MPI_Comm_size(comm,&size));
+    if (size==1) return;
+    double settings[]{config.relative_tolerance,config.absolute_tolerance,double(config.maximum_iterations)};
+    collective::check(comm,MPI_Bcast(settings,3,MPI_DOUBLE,0,comm));
+    std::uint64_t length=options.size();
+    collective::check(comm,MPI_Bcast(&length,1,MPI_UINT64_T,0,comm));
+    std::string reference;
+    collective::local_stage(comm,"Linear session options",[&] {
+        if (length>std::numeric_limits<int>::max() || length!=options.size() ||
+            settings[0]!=config.relative_tolerance || settings[1]!=config.absolute_tolerance ||
+            settings[2]!=config.maximum_iterations)
+            throw std::runtime_error("Linear solver settings differ across ranks or exceed the MPI count range");
+        reference=options;
+    });
+    collective::check(comm,MPI_Bcast(reference.data(),static_cast<int>(length),MPI_CHAR,0,comm));
+    collective::local_stage(comm,"Linear session options",[&] {
+        if (options!=reference) throw std::runtime_error("PETSc options differ across ranks");
+    });
+}
+} // namespace
 
 LinearSystem::LinearSystem(MPI_Comm communicator, const AlgebraLayout& layout)
     : communicator_(communicator), layout_(layout)
@@ -29,7 +56,7 @@ bool LinearSystem::begin_assembly(Assembly update, const std::vector<PetscInt>& 
         (!fixed.empty() && (fixed.front() < layout_.begin || fixed.back() >= layout_.begin + layout_.owned));
     int flags[]{invalid, update == Assembly::refresh, update != Assembly::reuse ||
                 !save_ || !constrained_ || fixed_ != fixed, !fixed.empty()};
-    MPI_Allreduce(MPI_IN_PLACE, flags, 4, MPI_INT, MPI_MAX, communicator_);
+    collective::check(communicator_,MPI_Allreduce(MPI_IN_PLACE, flags, 4, MPI_INT, MPI_MAX, communicator_));
     if (flags[0]) throw std::runtime_error("Repeated assembly requires sorted unique owned constraints");
     persistent_ = true;
     save_ = !flags[1];
@@ -60,7 +87,7 @@ void LinearSystem::add(PetscInt count, const PetscInt* dofs, const double* stiff
 void LinearSystem::constrain(const std::vector<PetscInt>& dofs, const std::vector<double>& values)
 {
     int invalid = dofs.size() != values.size() || (persistent_ && dofs != fixed_);
-    MPI_Allreduce(MPI_IN_PLACE, &invalid, 1, MPI_INT, MPI_MAX, communicator_);
+    collective::check(communicator_,MPI_Allreduce(MPI_IN_PLACE, &invalid, 1, MPI_INT, MPI_MAX, communicator_));
     if (invalid) throw std::runtime_error("Invalid Dirichlet data");
     if (!reuse_) {
         EONSIM_PETSC(MatAssemblyBegin(matrix_.get(), MAT_FINAL_ASSEMBLY));
@@ -122,29 +149,33 @@ void LinearSystem::constant_nullspace(double tolerance)
 
 LinearResult LinearSystem::solve(const SolverConfig& config, bool full_diagnostics)
 {
-    if (full_diagnostics) {
-        PetscBool symmetric = PETSC_FALSE;
-        EONSIM_PETSC(MatIsSymmetric(matrix_.get(), 1e-12, &symmetric));
-        if (!symmetric) throw std::runtime_error("Constrained Poisson operator is not symmetric");
-    }
     // Only a successful solve may return the session to the cache. Taking
     // ownership here releases even a partially configured KSP on failure.
     auto solver = std::move(solver_);
-    if (save_) {
+    if (persistent_) {
         char* text = nullptr;
         EONSIM_PETSC(PetscOptionsGetAll(nullptr, &text));
-        const std::string current = text ? text : "";
-        EONSIM_PETSC(PetscFree(text));
-        int rebuild = !solver.get() || current != options_ || relative_ != config.relative_tolerance ||
-            absolute_ != config.absolute_tolerance || iterations_ != config.maximum_iterations;
-        MPI_Allreduce(MPI_IN_PLACE, &rebuild, 1, MPI_INT, MPI_MAX, communicator_);
-        if (rebuild) {
+        const char* current = text ? text : "";
+        int flags[]{!solver.get() || options_ != current || relative_ != config.relative_tolerance ||
+                    absolute_ != config.absolute_tolerance || iterations_ != config.maximum_iterations,
+                    full_diagnostics, !full_diagnostics};
+        collective::check(communicator_,MPI_Allreduce(MPI_IN_PLACE,flags,3,MPI_INT,MPI_MAX,communicator_));
+        if (flags[0]) {
             solver = {};
-            options_ = current;
+            try { options_ = current; }
+            catch (...) { (void)PetscFree(text); throw; }
             relative_ = config.relative_tolerance;
             absolute_ = config.absolute_tolerance;
             iterations_ = config.maximum_iterations;
         }
+        EONSIM_PETSC(PetscFree(text));
+        if (flags[1] && flags[2]) throw std::runtime_error("Linear diagnostics differ across ranks");
+        if (flags[0]) agree_session(communicator_,config,options_);
+    }
+    if (full_diagnostics) {
+        PetscBool symmetric = PETSC_FALSE;
+        EONSIM_PETSC(MatIsSymmetric(matrix_.get(), 1e-12, &symmetric));
+        if (!symmetric) throw std::runtime_error("Constrained Poisson operator is not symmetric");
     }
     PC preconditioner = nullptr;
     if (!solver.get()) {
@@ -178,7 +209,7 @@ LinearResult LinearSystem::solve(const SolverConfig& config, bool full_diagnosti
     // All ranks decide before any residual/ghost collective or exception.
     int flags[2]{reason_error||pc_error||(solve_error&&solve_error!=PETSC_ERR_NOT_CONVERGED),
                  solve_error||reason<=0||pc_failure!=PC_NOERROR},global_flags[2]{};
-    MPI_Allreduce(flags,global_flags,2,MPI_INT,MPI_MAX,communicator_);
+    collective::check(communicator_,MPI_Allreduce(flags,global_flags,2,MPI_INT,MPI_MAX,communicator_));
     if(global_flags[0])throw std::runtime_error("Collective linear solver API failure");
     if(global_flags[1])throw LinearSolveFailure(std::string("Linear solve did not converge: ")+KSPConvergedReasons[reason]+" pc_reason="+std::to_string(pc_failure));
     LinearResult result;
@@ -212,7 +243,7 @@ LinearResult LinearSystem::solve(const SolverConfig& config, bool full_diagnosti
     EONSIM_PETSC(VecRestoreArrayRead(local, &data));
     EONSIM_PETSC(VecGhostRestoreLocalForm(solution_.get(), &local));
     int invalid = std::any_of(result.values.begin(), result.values.end(), [](double value) {return !std::isfinite(value);});
-    MPI_Allreduce(MPI_IN_PLACE, &invalid, 1, MPI_INT, MPI_MAX, communicator_);
+    collective::check(communicator_,MPI_Allreduce(MPI_IN_PLACE, &invalid, 1, MPI_INT, MPI_MAX, communicator_));
     if (invalid) throw std::runtime_error("Non-finite solution");
     if (save_) solver_ = std::move(solver);
     return result;
