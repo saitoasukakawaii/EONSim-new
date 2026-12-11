@@ -1,5 +1,7 @@
 # EONSim
 
+长算例可用 [Slurm 批量运行与 Agent 交接](docs/development/ASYNC_01_12.md)规划计算、分段恢复和核验。首次接入可先回放历史 CSV。
+
 通用 FEM 的时变 Robin、P2/P1 Stokes、Hex/Prism、非匹配单体 FSI 和高阶 Hex 已提供原生算例。配置和适用范围见[阶段验收表](docs/development/FEM_GEN_14_22.md)与[运行配方](cases/recipes/README.md)。
 
 真实管 B、C 的固定 physics/FGMRES 可以按各场实际 GAMG 粗矩阵的行数、所有权与预算缩减通信域。终版在 B20 的 32×1、C20 的 128×1 上通过了同版独立 LU 配对；终版 C20 在相同 128 核分配上较最快未缩域基线缩短 10.01%（441.720 → 397.516 s）；B/C 整体 pressure-MG 的冻结首系统仍未通过原方程门槛。[第六阶段报告、配置与运行入口](docs/development/FSI_SCALABLE_06.md)

@@ -1,0 +1,135 @@
+"""Offline ASYNC-01..03 checks. No solver or live Slurm credentials needed."""
+from pathlib import Path
+import sys
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from scripts.workflow.planner import load_spec, plan
+from scripts.workflow.resources import probe
+
+
+def task(name, **overrides):
+    return {"id": name, "command": ["{python}", "driver.py", "{ranks}"],
+            "verify": {"kind": "csv", "path": "metrics.csv", "rows": 1,
+                       "max_abs": {"residual": 1.0e-8}}, **overrides}
+
+
+def timing(index, arm):
+    return task(f"{index}{arm}", binary="build/release/eonsim", command=["{binary}", arm],
+                pair={"group": "pc", "signature": "pipe", "index": index, "arm": arm})
+
+
+class Planner(unittest.TestCase):
+    def setUp(self):
+        self.inv = dict(partition="debug", cpus_per_node=16, nodes=2, mem_mb=16384,
+                        max_minutes=90, free_disk_mb=16384)
+
+    def make(self, *cases, history=None, **spec):
+        return plan({"partition": "debug", "cases": list(cases), **spec}, self.inv, history or [])
+
+    def test_loader(self):
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / "batch.yaml"
+            path.write_text('{"version":1}')
+            self.assertEqual(load_spec(path), {"version": 1})
+            for invalid in ('[]', 'null', '{"x":1, "x":2}', "x: 1\nx: 2", '!!python/object:foo {}'):
+                path.write_text(invalid)
+                with self.assertRaises(ValueError):
+                    load_spec(path)
+
+    def test_probe(self):
+        rows = ("n1|128|128000|1-01:00:00|allocated\nn2|64|64000|04:00:00|idle\n"
+                "n3|8|12000|00:30:00|drained\nn1|128|128000|1-01:00:00|allocated")
+        with patch("subprocess.check_output", return_value=rows) as sb:
+            inv = probe("debug", Path("unused"))
+            self.assertIn("debug", sb.call_args.args[0])
+            self.assertEqual((inv["nodes"], inv["cpus_per_node"], inv["mem_mb"],
+                              inv["max_minutes"]), (2, 64, 64000, 240))
+            with self.assertRaises(ValueError):
+                probe("debug,other", Path("unused"))
+            sb.assert_called_once()
+
+    def test_topological_restart_and_budget(self):
+        seed = task("seed", checkpoint="restart/state.h5", retries=2)
+        follow = task("follow", needs=["seed"], restart_from="seed",
+                      command=["{python}", "resume.py", "{checkpoint}"])
+        result = self.make(follow, seed)
+        self.assertEqual([c["id"] for c in result["cases"]], ["seed", "follow"])
+        self.assertEqual(result["disk_mb"], 4096)
+        self.assertEqual(result["max_parallel"], 1)
+        for patch_data in ({"needs": []}, {"resources": {"ranks": 3}},
+                           {"command": ["solver"]}):
+            with self.assertRaises(ValueError):
+                self.make(seed, {**follow, **patch_data})
+
+    def test_history(self):
+        samples = [dict(id="a", ranks=r, elapsed_s=t, max_rss_mb=100, status=status)
+                   for r, t, status in ((2, 200, "PASS"), (4, 85, "PASS"), (4, 120, "PASS"),
+                                        (8, 10, "FAIL"), (20, 5, "PASS"))]
+        resource = self.make(task("a"), history=samples)["cases"][0]["resources"]
+        self.assertEqual(resource, dict(nodes=1, ranks=4, threads=1, mem_mb=500, minutes=3,
+                                        exclusive=False))
+        fixed = self.make(task("a"), history=samples, defaults={"minutes": 70, "ranks": 1})
+        self.assertEqual(fixed["cases"][0]["resources"]["minutes"], 70)
+
+    def test_history_without_rss_and_infeasible_ranks(self):
+        rows = [dict(id="a", status="PASS", ranks=4, elapsed_s=60, allocation_s=120),
+                dict(id="a", status="PASS", ranks=8, elapsed_s=50, max_rss_mb=3000)]
+        res = self.make(task("a"), history=rows)["cases"][0]["resources"]
+        self.assertEqual((res["ranks"], res["mem_mb"], res["minutes"]), (4, 8192, 3))
+
+    def test_pooled_pair_history(self):
+        rows = [dict(id="1A", status="PASS", ranks=2, elapsed_s=100, max_rss_mb=400),
+                dict(id="1B", status="PASS", ranks=2, elapsed_s=200, max_rss_mb=200)]
+        cases = self.make(timing(1, "A"), timing(1, "B"), history=rows)["cases"]
+        self.assertEqual(cases[0]["resources"], cases[1]["resources"])
+        self.assertEqual(cases[0]["resources"]["minutes"], 5)
+        self.assertEqual(cases[0]["resources"]["mem_mb"], 1000)
+
+    def test_fixed_step_continuity(self):
+        base = dict(kind="fsi", path="pipe.csv", first_step=1, last_step=3,
+                    dt=0.1, start_time=0, max_power=1.e-7, max_residual=1.e-8)
+        a = task("a", checkpoint="checkpoint", verify=base)
+        b = task("b", needs=["a"], restart_from="a", command=["solver", "{checkpoint}"],
+                 verify=dict(base, first_step=4, last_step=8, start_time=0.3))
+        self.make(a, b)
+        for key, value in (("dt", 0.2), ("first_step", 5), ("start_time", 0.32)):
+            with self.assertRaises(ValueError):
+                self.make(a, dict(b, verify={**b["verify"], key: value}))
+
+    def test_array_cap(self):
+        cases = [task(str(i)) for i in range(10)]
+        for req, limit in ((dict(ranks=4, threads=2, mem_mb=500), 4),
+                           (dict(mem_mb=12000), 2), (dict(nodes=2, exclusive=True), 1)):
+            with self.subTest(req=req):
+                self.assertEqual(self.make(*cases, max_parallel=10, defaults=req)["max_parallel"],
+                                 limit)
+
+    def test_invalid_plans(self):
+        for raw in ([task("a"), task("a")], [task("x", needs=["no"])],
+                    [task("a", needs=["b"]), task("b", needs=["a"])],
+                    [task("../bad")], [task("a", retries=4)], [task("a", retries=True)],
+                    [task("a", command=["{root.__class__}"])],
+                    [task("a", checkpoint="../escape")], [task("a", verify={})],
+                    [task("a", resources={"ranks": 9, "threads": 2})],
+                    [task("a", resources={"minutes": 91})],
+                    [task("a", resources={"mem_mb": 20000})],
+                    [task("a", retries=1, disk_mb=9000)], [task("a", prio=3)]):
+            with self.subTest(raw=raw), self.assertRaises(ValueError):
+                self.make(*raw)
+
+    def test_pair_order(self):
+        pairs = [timing(i, arm) for i in (3, 2, 1) for arm in "BA"]
+        result = self.make(*pairs)
+        self.assertEqual([c["id"] for c in result["cases"]],
+                         ["1A", "1B", "2B", "2A", "3A", "3B"])
+        self.assertTrue(all(c["resources"]["exclusive"] for c in result["cases"]))
+        for invalid in (pairs[:-1], pairs[2:], [{**pairs[0], "binary": "other"}, *pairs[1:]]):
+            with self.assertRaises(ValueError):
+                self.make(*invalid)
+
+
+if __name__ == "__main__":
+    unittest.main()
