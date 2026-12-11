@@ -42,6 +42,9 @@ struct NonlinearSystem::Workspace {
     bool matrix_free=false;
     bool verify_true_residual=false;
     PetscInt assembled_pc_interval=1;
+    // Capacity survives successful solves. The per-solve Context invalidates
+    // the frozen point before binding the shell to the next Newton problem.
+    std::vector<double> operator_state,direction;
     PetscOwner<Vec,VecDestroy> direction_ghost;
     PetscOwner<Mat,MatDestroy> action_matrix;
     PetscReal initial_lambda=1;

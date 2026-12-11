@@ -1,4 +1,5 @@
 #include "snes_callbacks.hpp"
+#include "../../core/collective_stage.hpp"
 #include "eonsim/time_step.hpp"
 #include <algorithm>
 #include <chrono>
@@ -47,10 +48,14 @@ void Context::apply_direction(Vec input,Vec output) {
     };
     const auto ghost_begin=std::chrono::steady_clock::now();
     if(phases->jacobian_action_owned) {
-        direction.assign(layout.local_to_global.size(),0.);
+        const auto owned_count=static_cast<std::size_t>(layout.owned);
+        direction.resize(layout.local_to_global.size());
+        // A retained buffer must never expose ghosts from the preceding
+        // action to the owned callback. Its owned entries are overwritten.
+        std::fill(direction.begin()+owned_count,direction.end(),0.);
         const PetscScalar* owned=nullptr;
         EONSIM_PETSC(VecGetArrayRead(direction_ghost,&owned));
-        std::copy_n(owned,layout.owned,direction.data());
+        if(owned_count) std::copy_n(owned,owned_count,direction.data());
         EONSIM_PETSC(VecRestoreArrayRead(direction_ghost,&owned));
         EONSIM_PETSC(VecGhostUpdateBegin(direction_ghost,INSERT_VALUES,SCATTER_FORWARD));
         const auto work_begin=std::chrono::steady_clock::now();
@@ -63,7 +68,8 @@ void Context::apply_direction(Vec input,Vec output) {
         Vec local=nullptr; const PetscScalar* all=nullptr;
         EONSIM_PETSC(VecGhostGetLocalForm(direction_ghost,&local));
         EONSIM_PETSC(VecGetArrayRead(local,&all));
-        std::copy_n(all,direction.size(),direction.data());
+        if(direction.size()>owned_count)
+            std::copy_n(all+owned_count,direction.size()-owned_count,direction.begin()+owned_count);
         EONSIM_PETSC(VecRestoreArrayRead(local,&all));
         EONSIM_PETSC(VecGhostRestoreLocalForm(direction_ghost,&local));
         matrix_free_ghost_seconds+=std::chrono::duration<double>(std::chrono::steady_clock::now()-wait_begin).count();
@@ -74,10 +80,15 @@ void Context::apply_direction(Vec input,Vec output) {
         matrix_free_ghost_seconds+=std::chrono::duration<double>(std::chrono::steady_clock::now()-ghost_begin).count();
         call(phases->jacobian_action);
     }
-    MPI_Allreduce(&failed,&any_failed,1,MPI_INT,MPI_MAX,comm);
-    // Drain off-rank entries even after a local exception, exactly as for
-    // ordinary residual assembly. No pending operation outlives this call.
-    EONSIM_PETSC(VecAssemblyBegin(output)); EONSIM_PETSC(VecAssemblyEnd(output));
+    // Off-rank contributions must drain even after a kernel failure. They
+    // do not depend on the error vote. Always complete that vote before
+    // propagating a PETSc error or starting the origin-rank diagnostic.
+    MPI_Request vote=MPI_REQUEST_NULL;
+    collective::check(comm,MPI_Iallreduce(&failed,&any_failed,1,MPI_INT,MPI_MAX,comm,&vote));
+    PetscErrorCode assembly=VecAssemblyBegin(output);
+    if(!assembly) assembly=VecAssemblyEnd(output);
+    collective::check(comm,MPI_Wait(&vote,MPI_STATUS_IGNORE));
+    EONSIM_PETSC(assembly);
     if(any_failed) {
         int rank=0,origin=0; MPI_Comm_rank(comm,&rank);
         const int candidate=failed?rank:std::numeric_limits<int>::max();

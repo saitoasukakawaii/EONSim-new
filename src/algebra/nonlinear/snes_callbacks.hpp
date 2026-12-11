@@ -20,6 +20,8 @@ struct Context {
     const std::vector<PetscInt>* residual_coo_rows;
     std::vector<PetscScalar>* residual_coo_values;
     std::vector<PetscObjectId>& residual_coo_vectors;
+    std::vector<double>& operator_state;
+    std::vector<double>& direction;
     std::string error;
     bool recoverable=false;
     PetscInt domain_rejections=0;
@@ -40,7 +42,6 @@ struct Context {
     double matrix_free_seconds=0,matrix_free_overlap_seconds=0,matrix_free_ghost_seconds=0;
     PetscInt true_residual_checks=0,true_residual_rejections=0;
     double true_residual_seconds=0;
-    std::vector<double> operator_state={},direction={};
     std::string action_error={}; // Fatal and sticky until this solve exits.
     void prepare_direction();
     void apply_direction(Vec input,Vec output);
