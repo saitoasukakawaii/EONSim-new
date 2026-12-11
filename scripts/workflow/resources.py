@@ -7,6 +7,7 @@ import math
 from pathlib import Path
 import re
 import shutil
+from statistics import median
 import subprocess
 
 
@@ -61,15 +62,36 @@ def probe(partition: str, root: Path) -> dict:
 
 
 def _positive(value):
-    return type(value) in (int, float) and math.isfinite(value) and value > 0
+    # Comparisons also filter NaN, infinity, bool and integers larger than binary64.
+    return type(value) in (int, float) and 0 < value <= 1.7976931348623157e308
+
+
+def _budget(rows, ranks, nodes, requested, inv):
+    # sacct MaxRSS is per task. Assume all local ranks can reach it simultaneously.
+    per_node = math.ceil(ranks / nodes)
+    peak = max((row["max_rss_mb"] for row in rows if _positive(row.get("max_rss_mb"))),
+               default=0)
+    memory = (peak * per_node * 1.25 if peak else min(inv["mem_mb"], 2048 * per_node))
+    # Rank choice uses solver time, but the Slurm allocation must also cover
+    # validation, checkpoint digests and other work before exit.
+    seconds = max((row[key] for row in rows for key in ("elapsed_s", "allocation_s")
+                   if _positive(row.get(key))), default=0)
+    time = seconds / 60 * 1.5 if seconds else min(inv.get("max_minutes") or 60, 60)
+    memory = requested.get("mem_mb", memory)
+    time = requested.get("minutes", time)
+    if (memory > inv["mem_mb"] or not _positive(time)
+            or (inv.get("max_minutes") and time > inv["max_minutes"])):
+        return None
+    return math.ceil(memory), math.ceil(time)
 
 
 def estimate(case_id, requested, inv, history):
-    """Prefer fastest median historical rank count and size for the worst sample."""
-    from statistics import median
-
+    """Prefer fastest feasible median rank count and size for the worst sample."""
     nodes = number(requested.get("nodes", 1), "nodes")
     threads = number(requested.get("threads", 1), "threads")
+    for key in ("mem_mb", "minutes"):
+        if key in requested:
+            number(requested[key], key)
     exclusive = requested.get("exclusive", False)
     if type(exclusive) is not bool:
         raise ValueError("exclusive must be boolean")
@@ -79,34 +101,27 @@ def estimate(case_id, requested, inv, history):
 
     samples = {}
     for row in history:
-        if not isinstance(row, dict):
-            raise ValueError("history entries must be objects")
         ranks = row.get("ranks")
-        if (row.get("id") == case_id and row.get("status") == "PASS"
-                and row.get("threads", 1) == threads and row.get("nodes", 1) == nodes
-                and type(ranks) is int and nodes <= ranks <= capacity
+        if (row.get("status") == "PASS" and row.get("threads", 1) == threads
+                and row.get("nodes", 1) == nodes and type(ranks) is int and nodes <= ranks <= capacity
                 and _positive(row.get("elapsed_s"))):
             samples.setdefault(ranks, []).append(row)
     ranks = requested.get("ranks", "auto")
     if ranks == "auto":
-        ranks = min(samples, key=lambda n: (median(x["elapsed_s"] for x in samples[n]), n),
-                    default=nodes)
-    if number(ranks, "ranks", nodes) > capacity:
+        choices = sorted(samples, key=lambda n: (median(x["elapsed_s"] for x in samples[n]), n))
+        if not choices:
+            choices = [nodes]
+    elif number(ranks, "ranks", nodes) > capacity:
         raise ValueError(f"{case_id}: MPI ranks × threads exceed allocation")
-    rows = samples.get(ranks, [])
-    max_rss = max((row["max_rss_mb"] for row in rows if _positive(row.get("max_rss_mb"))),
-                  default=0)
-    # sacct MaxRSS is a per-task maximum. Assume all local ranks can reach it.
-    per_node = math.ceil(ranks / nodes)
-    memory = math.ceil(max_rss * per_node * 1.25) if max_rss else min(inv["mem_mb"], 2048 * per_node)
-    seconds = max((row["elapsed_s"] for row in rows), default=0)
-    minutes = math.ceil(seconds * 1.5 / 60) if seconds else min(inv.get("max_minutes") or 60, 60)
-    memory = number(requested.get("mem_mb", memory), "mem_mb")
-    minutes = number(requested.get("minutes", minutes), "minutes")
-    if memory > inv["mem_mb"] or (inv.get("max_minutes") and minutes > inv["max_minutes"]):
-        raise ValueError(f"{case_id}: memory/time exceeds partition limit")
-    return {"nodes": nodes, "ranks": ranks, "threads": threads, "mem_mb": memory,
-            "minutes": minutes, "exclusive": exclusive}
+    else:
+        choices = [ranks]
+    for ranks in choices:
+        budget = _budget(samples.get(ranks, []), ranks, nodes, requested, inv)
+        if budget is not None:
+            memory, minutes = budget
+            return {"nodes": nodes, "ranks": ranks, "threads": threads, "mem_mb": memory,
+                    "minutes": minutes, "exclusive": exclusive}
+    raise ValueError(f"{case_id}: memory/time exceeds partition limit")
 
 
 def parallel_limit(cases, inventory, requested):

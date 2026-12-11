@@ -6,7 +6,8 @@ from . import performance
 from .common import atomic, read, sha256, write
 
 TERMINAL = ("PASS", "FAIL", "BLOCKED")
-FILES = ("resource_plan.json", "summary.json", "performance.csv", "REVIEW.md")
+FILES = ("resource_plan.json", "plan.yaml", "source.json", "jobs.json",
+         "summary.json", "performance.csv", "REVIEW.md")
 READY = "READY_FOR_REVIEW"
 
 
@@ -24,8 +25,22 @@ def validate_results(plan: dict, results: dict) -> None:
     for name, result in results.items():
         if result.get("id") != name or result.get("status") not in TERMINAL:
             raise ValueError(f"expected terminal receipt for {name}")
-        if result["status"] == "PASS" and not result.get("manifest_sha256"):
-            raise ValueError(f"missing evidence for {name}")
+
+
+def check_pass(batch: Path, result: dict) -> None:
+    """Bind small evidence before publication. Raw content is checked at sign-off."""
+    path = manifest(batch, result)
+    for file, key in ((path, "manifest_sha256"),
+                      (path.with_name("result.json"), "result_sha256")):
+        if (file.is_symlink() or not file.is_file() or file.stat().st_nlink != 1
+                or sha256(file) != result.get(key)):
+            raise ValueError(f"missing or changed {file.name} for {result['id']}")
+    worker = read(path.with_name("result.json"))
+    required = {"id", "attempt", "sequence", "job_id", "status", "manifest_sha256",
+                "elapsed_s", "ranks", "threads", "nodes", "source_sha"}
+    if (not isinstance(worker, dict) or not required.issubset(worker)
+            or any(result.get(k) != v for k, v in worker.items())):
+        raise ValueError(f"worker receipt mismatch for {result['id']}")
 
 
 def _review(summary):
@@ -36,9 +51,9 @@ def _review(summary):
              "| --- | --- | --- | --- | --- | --- |"]
     for case, result in summary["results"].items():
         reason = " ".join(str(result.get("reason", "")).split())[:240]
-        reason = reason.replace("|", "¦").replace("<", "&lt;")
+        reason = reason.replace("|", "¦").replace("`", "'")
         lines.append(f"| {case} | {result.get('job_id', '-')} | {result.get('attempt', '-')} "
-                     f"| {result['status']} | {result.get('elapsed_s', '-')} | {reason} |")
+                     f"| {result['status']} | {result.get('elapsed_s', '-')} | `{reason}` |")
     if summary["performance"]:
         lines.extend(["", "## 配对耗时", "",
                       "比值为 A 耗时除以 B 耗时。单对仅供筛选。", ""])
@@ -63,11 +78,31 @@ def finalize(batch: Path, plan: dict, results: dict[str, dict]) -> None:
     if plan != read(batch / "resource_plan.json"):
         raise ValueError("plan changed")
     validate_results(plan, results)
+    # A worker receipt can disappear while other jobs are still in the queue.
+    # The original journal remains intact for investigation. Do not publish its
+    # stale PASS as evidence, or suppress the handoff for the entire batch.
+    results = dict(results)
+    for case in plan["cases"]:
+        name = case["id"]
+        result = results[name]
+        if result["status"] == "PASS":
+            try:
+                if (result.get("source_sha") != plan["source_sha"] or
+                        any(result.get(k) != case["resources"][k] for k in ("ranks", "nodes", "threads"))):
+                    raise ValueError("receipt source or MPI allocation mismatch")
+                if any(results[parent]["status"] != "PASS" for parent in case["needs"]):
+                    raise ValueError("predecessor evidence no longer valid")
+                check_pass(batch, result)
+            except (OSError, ValueError) as exc:
+                results[name] = dict(result, status="BLOCKED", reason=str(exc))
     counts = {s: sum(r["status"] == s for r in results.values()) for s in TERMINAL}
     perf = performance.compare(plan, results)
     excluded = any(group["status"] == "EXCLUDED" for group in perf.values())
     status = "FAIL" if counts["FAIL"] else "BLOCKED" if counts["BLOCKED"] or excluded else "PASS"
-    history = [r for r in results.values() if r["status"] == "PASS"]
+    fields = ("id", "status", "nodes", "ranks", "threads", "elapsed_s",
+              "allocation_s", "max_rss_mb")
+    history = [{k: r[k] for k in fields if k in r}
+               for r in results.values() if r["status"] == "PASS"]
     summary = dict(source_sha=plan["source_sha"], partition=plan["partition"],
                    status=status, counts=counts, results=results, history=history,
                    performance=perf)

@@ -23,8 +23,12 @@ def checkpoint(raw: Path, case: dict) -> Path:
     if (fmt != version or int(n) != case["resources"]["ranks"] or int(step) < 0
             or not math.isfinite(float(t) + float(dt)) or float(t) < 0 or float(dt) <= 0):
         raise ValueError("invalid checkpoint manifest")
-    if case["verify"]["kind"] == "fsi" and int(step) != case["verify"]["last_step"]:
-        raise ValueError("checkpoint does not cover verified window")
+    gate = case["verify"]
+    if gate["kind"] == "fsi":
+        end = gate["start_time"] + (gate["last_step"] - gate["first_step"] + 1) * gate["dt"]
+        if (int(step) != gate["last_step"] or not math.isfinite(end)
+                or abs(float(t) - end) > min(1e-11 * abs(end), gate["dt"] / 4)):
+            raise ValueError("checkpoint does not cover verified window")
     for rank in range(int(n)):
         state = generation / f"state_rank{rank}.h5"
         if not state.is_file() or not state.stat().st_size:

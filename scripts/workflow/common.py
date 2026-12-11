@@ -53,3 +53,21 @@ def load_plan(batch: Path, expected: str) -> dict:
     if sha256(path) != expected:
         raise ValueError("resource_plan.json changed since planning")
     return read(path)
+
+
+def input_digest(path: Path) -> str:
+    """Include the layout and contents of a staged partition directory."""
+    if path.is_symlink():
+        raise ValueError(f"linked input: {path}")
+    if path.is_file():
+        return sha256(path)
+    if not path.is_dir():
+        raise ValueError(f"invalid input: {path}")
+    entries = [[part.name, input_digest(part)] for part in sorted(path.iterdir())]
+    if not entries:
+        raise ValueError(f"empty input directory: {path}")
+    return hashlib.sha256(json.dumps(entries).encode()).hexdigest()
+
+
+def input_root(batch: Path, case: dict) -> Path:
+    return batch / "inputs" / case["input_set"]

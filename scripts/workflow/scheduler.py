@@ -19,6 +19,7 @@ def submit(batch: Path, token: str, digest: str, plan: dict, resource: dict,
             "--partition=" + plan["partition"], "--chdir=" + str(ROOT),
             "--output=" + str(batch / "dispatch" / (token + "-%j.log")),
             f"--nodes={resource['nodes']}", f"--ntasks={resource['ranks']}",
+            f"--ntasks-per-node={math.ceil(resource['ranks'] / resource['nodes'])}",
             f"--cpus-per-task={resource['threads']}", f"--mem={resource['mem_mb']}M",
             f"--time={resource['minutes']}"]
     if resource["exclusive"]:

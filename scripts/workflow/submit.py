@@ -2,6 +2,7 @@
 from collections import defaultdict
 from contextlib import contextmanager
 import fcntl
+import math
 from pathlib import Path
 import secrets
 import subprocess
@@ -81,38 +82,56 @@ def _launch(batch, state, plan, group, limit):
     _record(batch, state, job)
 
 
-def _finish(batch, state, case, item, info):
-    cid, job = item["id"], item["job_id"]
+def _finish(batch, state, plan, case, item, info):
+    cid = item["id"]
     attempt = batch / "cases" / cid / str(item["attempt"])
     outcome = dict(**item, **{k: v for k, v in info.items() if k != "state"},
                    slurm_state=info["state"], status="BLOCKED",
                    reason=f"Slurm {info['state']} ({info['exit_code']})")
     outcome.pop("state")
-    result_path = attempt / "result.json"
-    if result_path.exists():
+    path = attempt / "result.json"
+    if path.exists():
         try:
-            result = read(result_path)
+            digest = sha256(path)
+            result = read(path)
             for key in ("id", "job_id", "sequence", "attempt"):
                 if result[key] != item[key]:
                     raise ValueError(f"receipt mismatch: {key}")
+            if result["source_sha"] != plan["source_sha"] or sha256(path) != digest:
+                raise ValueError("worker receipt or source changed")
             if result["status"] not in {"PASS", "BLOCKED", "FAIL"}:
                 raise ValueError("unknown worker status")
+            if not isinstance(result["reason"], str) or not isinstance(result["metrics"], dict):
+                raise ValueError("invalid receipt reason or metrics")
+            if any(type(x) not in (int, float) or not math.isfinite(x)
+                   for x in result["metrics"].values()):
+                raise ValueError("invalid metrics")
+            for key in ("nodes", "ranks", "threads"):
+                if result[key] != case["resources"][key]:
+                    raise ValueError(f"resource mismatch: {key}")
+            if "elapsed_s" in result or result["status"] == "PASS":
+                if not math.isfinite(result["elapsed_s"]) or result["elapsed_s"] <= 0:
+                    raise ValueError("invalid elapsed time")
             if result["status"] == "PASS":
                 if info["state"] != "COMPLETED" or info["exit_code"] != "0:0":
                     raise ValueError("Slurm failed after worker PASS")
-                if sha256(attempt / "manifest.json") != result["manifest_sha256"]:
-                    raise ValueError("manifest mismatch")
-            outcome.update(result)
-        except (OSError, KeyError, ValueError, TypeError) as exc:
+                if (read(attempt / "raw" / "run.exit") != 0 or
+                        sha256(attempt / "manifest.json") != result["manifest_sha256"]):
+                    raise ValueError("solver exit or manifest mismatch")
+            fields = ("source_sha", "nodes", "ranks", "threads", "metrics", "elapsed_s",
+                      "reason", "status", "manifest_sha256")
+            outcome.update({k: result[k] for k in fields if k in result}, result_sha256=digest)
+        except (OSError, KeyError, ValueError, TypeError, OverflowError) as exc:
             outcome.update(status="BLOCKED", reason=str(exc))
     elif info["state"] in recovery.TRANSIENT and item["attempt"] <= case["retries"]:
         # Retry the failed segment only, never read its partially written checkpoint.
         state["retries"].setdefault(cid, []).append(outcome)
+        del state["active"][cid]
+        return
     else:
         outcome["reason"] += ", missing worker receipt"
     del state["active"][cid]
-    if len(state["retries"].get(cid, [])) < item["attempt"]:
-        state["results"][cid] = outcome
+    state["results"][cid] = outcome
 
 
 def tick(batch: Path, state: dict, plan: dict) -> bool:
@@ -129,7 +148,7 @@ def tick(batch: Path, state: dict, plan: dict) -> bool:
         if receipt["name"] != item["token"]:
             raise ValueError("unexpected Slurm job name")
         if receipt["state"] in scheduler.TERMINAL:
-            _finish(batch, state, cases[cid], item, receipt)
+            _finish(batch, state, plan, cases[cid], item, receipt)
         else:
             verifying = batch / "cases" / cid / str(item["attempt"]) / "verifying.json"
             item["state"] = "VERIFYING" if verifying.exists() else receipt["state"]

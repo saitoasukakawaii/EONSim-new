@@ -34,7 +34,7 @@ class Planner(unittest.TestCase):
             path = Path(tmp) / "batch.yaml"
             path.write_text('{"version":1}')
             self.assertEqual(load_spec(path), {"version": 1})
-            for invalid in ('{"x":1, "x":2}', "x: 1\nx: 2", '!!python/object:foo {}'):
+            for invalid in ('[]', 'null', '{"x":1, "x":2}', "x: 1\nx: 2", '!!python/object:foo {}'):
                 path.write_text(invalid)
                 with self.assertRaises(ValueError):
                     load_spec(path)
@@ -73,6 +73,31 @@ class Planner(unittest.TestCase):
                                         exclusive=False))
         fixed = self.make(task("a"), history=samples, defaults={"minutes": 70, "ranks": 1})
         self.assertEqual(fixed["cases"][0]["resources"]["minutes"], 70)
+
+    def test_history_without_rss_and_infeasible_ranks(self):
+        rows = [dict(id="a", status="PASS", ranks=4, elapsed_s=60, allocation_s=120),
+                dict(id="a", status="PASS", ranks=8, elapsed_s=50, max_rss_mb=3000)]
+        res = self.make(task("a"), history=rows)["cases"][0]["resources"]
+        self.assertEqual((res["ranks"], res["mem_mb"], res["minutes"]), (4, 8192, 3))
+
+    def test_pooled_pair_history(self):
+        rows = [dict(id="1A", status="PASS", ranks=2, elapsed_s=100, max_rss_mb=400),
+                dict(id="1B", status="PASS", ranks=2, elapsed_s=200, max_rss_mb=200)]
+        cases = self.make(timing(1, "A"), timing(1, "B"), history=rows)["cases"]
+        self.assertEqual(cases[0]["resources"], cases[1]["resources"])
+        self.assertEqual(cases[0]["resources"]["minutes"], 5)
+        self.assertEqual(cases[0]["resources"]["mem_mb"], 1000)
+
+    def test_fixed_step_continuity(self):
+        base = dict(kind="fsi", path="pipe.csv", first_step=1, last_step=3,
+                    dt=0.1, start_time=0, max_power=1.e-7, max_residual=1.e-8)
+        a = task("a", checkpoint="checkpoint", verify=base)
+        b = task("b", needs=["a"], restart_from="a", command=["solver", "{checkpoint}"],
+                 verify=dict(base, first_step=4, last_step=8, start_time=0.3))
+        self.make(a, b)
+        for key, value in (("dt", 0.2), ("first_step", 5), ("start_time", 0.32)):
+            with self.assertRaises(ValueError):
+                self.make(a, dict(b, verify={**b["verify"], key: value}))
 
     def test_array_cap(self):
         cases = [task(str(i)) for i in range(10)]

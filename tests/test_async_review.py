@@ -7,7 +7,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from scripts.workflow import archive, notify, performance, report, resume
-from scripts.workflow.common import read, write
+from scripts.workflow.common import read, sha256, write
 
 
 def experiment(pairs):
@@ -17,13 +17,14 @@ def experiment(pairs):
         for arm in ("AB" if i % 2 else "BA"):
             name = f"{arm}{i}"
             plan["cases"].append(dict(
-                id=name, binary_sha256="e" * 64,
-                resources=dict(exclusive=True, ranks=4, threads=1, nodes=1,
+                id=name, binary_sha256="e" * 64, needs=[], input_sha256={},
+                resources=dict(exclusive=True, ranks=4, threads=3, nodes=2,
                                minutes=10, mem_mb=128),
                 pair=dict(group="schur", signature="fixed", index=i, arm=arm)))
             results[name] = dict(id=name, status="PASS", nodelist="n01",
                                  job_id=str(len(results) + 30), attempt=1,
-                                 sequence=len(results), ranks=4,
+                                 sequence=len(results), ranks=4, nodes=2, threads=3,
+                                 source_sha=plan["source_sha"],
                                  elapsed_s=i if arm == "A" else 1,
                                  max_rss_mb=64, reason="converged", metrics={})
     return plan, results
@@ -55,15 +56,29 @@ class Handoff(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.batch = Path(tmp.name)
         self.plan, self.results = experiment(1)
+        write(self.batch / "plan.yaml", self.plan)
+        self.plan["spec_sha256"] = sha256(self.batch / "plan.yaml")
+        self.input = self.batch / "inputs" / "A1" / "config.yaml"
+        self.input.parent.mkdir(parents=True)
+        self.input.write_text("steps: 1")
+        for case in self.plan["cases"]:
+            case["input_set"] = "A1"
+            case["input_sha256"]["config.yaml"] = sha256(self.input)
         write(self.batch / "resource_plan.json", self.plan)
+        write(self.batch / "source.json", {"source_sha": self.plan["source_sha"],
+            "plan_sha256": sha256(self.batch / "resource_plan.json")})
         for name, result in self.results.items():
             raw = self.batch / "cases" / name / "1" / "raw"
             raw.mkdir(parents=True)
             (raw / "data.txt").write_text("original")
             result["manifest_sha256"] = archive.seal(raw)
+            receipt = raw.parent / "result.json"
+            write(receipt, result)
+            result["result_sha256"] = sha256(receipt)
         self.raw = raw
 
     def publish(self):
+        write(self.batch / "jobs.json", {"results": self.results})
         report.finalize(self.batch, self.plan, self.results)
 
     def test_nonterminal_cannot_publish(self):
@@ -89,6 +104,7 @@ class Handoff(unittest.TestCase):
             resume.decide(self.batch, "ACCEPTED", "premature")
         resume.decide(self.batch, "REVIEWING", "checking")
         resume.decide(self.batch, "ACCEPTED", "matched")
+        self.assertIn("at_utc", read(self.batch / "decision.json"))
         with self.assertRaises(ValueError):
             resume.decide(self.batch, "REVISE", "replacement")
         self.assertIn("ACCEPTED", resume.resume(self.batch))
@@ -100,15 +116,39 @@ class Handoff(unittest.TestCase):
         with self.assertRaises(ValueError):
             resume.decide(self.batch, "ACCEPTED", "invalid")
 
+    def test_mutated_input_prevents_acceptance(self):
+        self.publish()
+        resume.decide(self.batch, "REVIEWING", "checking")
+        self.input.write_text("steps: 2")
+        with self.assertRaisesRegex(ValueError, "archived input"):
+            resume.decide(self.batch, "ACCEPTED", "invalid")
+
     def test_bound_receipts(self):
         self.publish()
         for path in [self.batch / name for name in (*report.FILES, report.READY, "event.json")] + [
-                self.raw.parent / "manifest.json"]:
+                self.raw.parent / "manifest.json", self.raw.parent / "result.json"]:
             original = path.read_bytes()
             path.write_bytes(original + b"x")
             with self.assertRaises(ValueError):
                 resume.resume(self.batch)
             path.write_bytes(original)
+
+    def test_lost_result_while_queued_still_hands_off(self):
+        (self.raw.parent / "result.json").unlink()
+        self.publish()
+        summary = read(self.batch / "summary.json")
+        self.assertEqual(summary["results"]["B1"]["status"], "BLOCKED")
+        self.assertEqual(summary["performance"]["schur"]["status"], "EXCLUDED")
+        self.assertEqual([item["id"] for item in summary["history"]], ["A1"])
+        self.assertIn("BLOCKED", resume.resume(self.batch))
+
+    def test_history_preserves_allocation_cost_but_not_solver_metrics(self):
+        self.results["A1"].update(allocation_s=37)
+        self.publish()
+        history = read(self.batch / "summary.json")["history"][0]
+        self.assertEqual((history["nodes"], history["threads"], history["allocation_s"]),
+                         (2, 3, 37))
+        self.assertNotIn("metrics", history)
 
     def test_local_opt_in_delivery(self):
         hook = self.batch / "consumer file"

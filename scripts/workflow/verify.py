@@ -8,8 +8,9 @@ import csv
 import json
 import math
 from pathlib import Path
-import re
+import string
 import subprocess
+import sys
 import tempfile
 
 
@@ -19,7 +20,7 @@ def _require(condition, message):
 
 
 def _number(x):
-    return type(x) in (int, float) and -1.7976931348623157e308 <= x <= 1.7976931348623157e308
+    return type(x) in (int, float) and abs(x) <= sys.float_info.max
 
 
 def _positive_int(x):
@@ -37,6 +38,16 @@ def validate(spec: dict) -> None:
         _require(isinstance(cmd, list) and cmd and all(isinstance(x, str) and x and "\0" not in x
                                                        for x in cmd)
                  and "{verdict}" in cmd, "external verifier needs argv and a {verdict} argument")
+        tokens = {"root", "work", "python", "inputs", "binary", "ranks", "threads",
+                  "checkpoint", "verdict"}
+        fields = set()
+        for arg in cmd:
+            for _, name, fmt, conversion in string.Formatter().parse(arg):
+                if name is not None:
+                    _require(name in tokens and not fmt and not conversion,
+                             f"invalid verifier placeholder: {name!r}")
+                    fields.add(name)
+        _require("work" in fields, "external verifier needs this attempt's {work} path")
         return
 
     path = spec.get("path")
@@ -75,9 +86,12 @@ def _gate(ok, message):
 def _fsi_row(spec, row, index, metrics):
     step = spec["first_step"] + index - 1
     expected = spec["start_time"] + index * spec["dt"]
-    _gate(row["step"] == step and row["accepted_dt"] == spec["dt"]
-          and math.isfinite(expected)
-          and abs(row["time"] - expected) <= min(1e-11 * abs(expected), spec["dt"] / 4),
+    # TimeStepper clips the final increment to end-time. Subtraction rounds
+    # on the scale of the endpoint clock, not that of the smaller increment.
+    clock_error = min(64 * math.ulp(expected), spec["dt"] * 1e-8)
+    _gate(row["step"] == step and math.isfinite(expected) and row["accepted_dt"] > 0
+          and abs(row["accepted_dt"] - spec["dt"]) <= clock_error
+          and abs(row["time"] - expected) <= clock_error,
           f"inconsistent step or time at step {step}")
     minimum = min(row[f"{phase}_min_{domain}_j"] for phase in ("stage", "endpoint")
                   for domain in ("fluid", "solid"))
@@ -132,12 +146,12 @@ def _object(pairs):
 def _external(spec, work, substitutions):
     audit = Path(tempfile.mkdtemp(dir=work.parent, prefix="audit-")).resolve()
     verdict = audit / "verdict.json"
-    values = {**substitutions, "verdict": str(verdict)}
-    command = [re.sub(r"\{([a-z_]+)\}", lambda m: values[m[1]], arg) for arg in spec["command"]]
+    values = {**substitutions, "work": str(work.resolve(strict=True)), "verdict": str(verdict)}
+    command = [arg.format_map(values) for arg in spec["command"]]
     with (audit / "stdout").open("xb") as out, (audit / "stderr").open("xb") as err:
         result = subprocess.run(command, cwd=audit, stdin=subprocess.DEVNULL, stdout=out,
                                 stderr=err, timeout=spec.get("timeout_s", 600), check=False)
-    _require(verdict.resolve(strict=True) == verdict and verdict.is_file()
+    _require(verdict.is_file() and verdict.resolve(strict=True) == verdict
              and verdict.stat().st_nlink == 1 and verdict.stat().st_size <= 1048576,
              "expected fresh verifier receipt of at most 1 MiB")
     data = json.loads(verdict.read_text(encoding="utf-8"), object_pairs_hook=_object)
@@ -147,6 +161,8 @@ def _external(spec, work, substitutions):
              and isinstance(status, str), f"verdict disagrees with exit {result.returncode}")
     _require(isinstance(reason, str) and isinstance(metrics, dict)
              and all(_number(x) for x in metrics.values()), "invalid verifier metrics/reason")
+    # Reject unpaired JSON surrogates before the parent writes a UTF-8 receipt.
+    json.dumps(data, ensure_ascii=False, allow_nan=False).encode("utf-8")
     return {"status": status, "reason": reason, "metrics": metrics}
 
 
@@ -161,5 +177,5 @@ def verify(spec: dict, work: Path, substitutions: dict[str, str]) -> dict:
     except _Failure as error:
         return {"status": "FAIL", "reason": str(error), "metrics": metrics}
     except (ValueError, OSError, KeyError, csv.Error, subprocess.SubprocessError,
-            OverflowError, RecursionError, TypeError) as error:
+            OverflowError, RuntimeError, TypeError) as error:
         return {"status": "BLOCKED", "reason": str(error), "metrics": metrics}

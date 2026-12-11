@@ -14,7 +14,12 @@ def _digest(path: Path) -> tuple[int, str]:
     if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
         raise ValueError(f"not a standalone regular file: {path}")
     sha = hashlib.sha256()
-    with open(path, "rb", opener=lambda name, flags: os.open(name, flags | os.O_NOFOLLOW)) as src:
+    def open_file(name, flags):
+        return os.open(name, flags | os.O_NOFOLLOW | os.O_NONBLOCK)
+
+    with open(path, "rb", opener=open_file) as src:
+        if not os.path.samestat(info, os.fstat(src.fileno())):
+            raise ValueError(f"file changed before hashing: {path}")
         for block in iter(lambda: src.read(1024 * 1024), b""):
             sha.update(block)
         after = os.fstat(src.fileno())
@@ -27,7 +32,7 @@ def _digest(path: Path) -> tuple[int, str]:
 
 
 def _inventory(work: Path) -> bytes:
-    if work.resolve(strict=True) != work.absolute() or not work.is_dir():
+    if not work.is_dir() or work.resolve(strict=True) != work.absolute():
         raise ValueError("raw directory must be a real, canonical directory")
     files = {}
     directories = []

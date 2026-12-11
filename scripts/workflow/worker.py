@@ -7,7 +7,7 @@ import sys
 import time
 
 from . import archive, recovery, verify
-from .common import ROOT, load_plan, read, sha256, source, write
+from .common import ROOT, input_digest, input_root, load_plan, read, sha256, source, write
 
 
 def check_files(batch: Path, plan: dict, case: dict):
@@ -15,8 +15,10 @@ def check_files(batch: Path, plan: dict, case: dict):
         raise ValueError("checkout changed")
     if case.get("binary") and sha256(Path(case["binary"])) != case["binary_sha256"]:
         raise ValueError("binary changed")
+    if {p.name for p in input_root(batch, case).iterdir()} != set(case["input_sha256"]):
+        raise ValueError("input set changed")
     for name, digest in case["input_sha256"].items():
-        if sha256(batch / "inputs" / case["id"] / name) != digest:
+        if input_digest(input_root(batch, case) / name) != digest:
             raise ValueError(f"changed input {name}")
 
 
@@ -33,7 +35,7 @@ def execute(batch: Path, item: dict, plan: dict, job_id: str) -> int:
         check_files(batch, plan, case)
         parent = recovery.restore(batch, case, plan, item.get("previous", {}))
         tokens = dict(root=str(ROOT), work=str(work), python=sys.executable,
-                      inputs=str(batch / "inputs" / case["id"]), binary=case.get("binary", ""),
+                      inputs=str(input_root(batch, case)), binary=case.get("binary", ""),
                       ranks=str(resource["ranks"]), threads=str(resource["threads"]),
                       checkpoint=parent)
         argv = [arg.format_map(tokens) for arg in case["command"]]
@@ -62,6 +64,8 @@ def execute(batch: Path, item: dict, plan: dict, job_id: str) -> int:
             write(attempt / "verifying.json", {"job_id": job_id})
             verdict = verify.verify(case["verify"], work, tokens)
             archive.check(work, result["manifest_sha256"])
+            if parent:
+                recovery.restore(batch, case, plan, item["previous"])
             result.update({k: verdict[k] for k in ("status", "reason", "metrics")})
     except (ValueError, OSError, KeyError, subprocess.SubprocessError) as exc:
         result.update(status="BLOCKED", reason=str(exc))

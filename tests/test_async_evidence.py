@@ -88,6 +88,21 @@ class Evidence(unittest.TestCase):
                 verify.validate({**self.spec, **changes})
         with self.assertRaises(ValueError):
             verify.validate(dict(kind="external", command=["x"]))
+        with self.assertRaises(ValueError):
+            verify.validate(dict(kind="external", command=["x", "/old/raw", "{verdict}"]))
+        with self.assertRaises(ValueError):
+            verify.validate(dict(kind="external", command=["x", "{work.__class__}", "{verdict}"]))
+
+    def test_stored_pipe_endpoint(self):
+        # FSI-VAL-01 job 854 used the last ~1e-4 s of a fixed 0.008 s window.
+        # EONSim records 9.9999999999992456e-05 s after end-time clipping.
+        work = (Path(__file__).resolve().parents[1] / "docs/research/data/fsi-validation-01"
+                / "trajectory/steps/step-080-job-854")
+        spec = dict(kind="fsi", path="eonsim_pipe3d_restart79.csv", first_step=80,
+                    last_step=80, start_time=0.0079, dt=0.0001, max_residual=1e-8, max_power=1e-7)
+        outcome = verify.verify(spec, work, {})
+        self.assertEqual(outcome["status"], "PASS", outcome)
+        self.assertEqual(outcome["metrics"]["max_power"], 4.6566128730773926e-09)
 
     def test_fsi_restart(self):
         spec = dict(kind="fsi", path=self.path.name, first_step=3, last_step=4,
@@ -124,9 +139,18 @@ class Evidence(unittest.TestCase):
         self.assertEqual(run('{"status":"PASS"}', 0)["status"], "PASS")
         self.assertEqual(run('{"status":"FAIL"}', 1)["status"], "FAIL")
         for body, code in [('{"status":"PASS"}', 1), ('{"status":"FAIL","status":"PASS"}', 0),
-                           ('{"status":"PASS","metrics":{"x":NaN}}', 0), ("", 0)]:
+                           ('{"status":"PASS","metrics":{"x":NaN}}', 0),
+                           (r'{"status":"PASS","reason":"\ud800"}', 0), ("", 0)]:
             with self.subTest(body=body):
                 self.assertEqual(run(body, code)["status"], "BLOCKED")
+
+    def test_missing_or_linked_external_verdict(self):
+        (self.work.parent / "verdict.json").write_text('{"status":"PASS"}')
+        for body in ("pass", "Path(sys.argv[2]).symlink_to(Path(sys.argv[1]).parent/'verdict.json')"):
+            script = self.work.parent / "checker.py"
+            script.write_text("import sys\nfrom pathlib import Path\n" + body)
+            result = self.result(kind="external", command=["{python}", str(script), "{work}", "{verdict}"])
+            self.assertEqual(result["status"], "BLOCKED", result)
 
 
 if __name__ == "__main__":

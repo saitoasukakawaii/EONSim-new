@@ -7,7 +7,7 @@ import subprocess
 import sys
 
 from . import notify, planner, resources, resume, submit, worker
-from .common import ROOT, atomic, read, sha256, source, write
+from .common import ROOT, atomic, input_digest, read, sha256, source, write
 
 
 def prepare(batch: Path, spec: Path, inventory: Path | None, history: Path | None):
@@ -21,22 +21,37 @@ def prepare(batch: Path, spec: Path, inventory: Path | None, history: Path | Non
     batch.mkdir(mode=0o700)
     (batch / "dispatch").mkdir()
     shutil.copyfile(spec, batch / "plan.yaml")
+    staged = {}
     for case in plan["cases"]:
-        files = batch / "inputs" / case["id"]
-        files.mkdir(parents=True)
-        case["input_sha256"] = {}
-        for value in case.get("inputs", []):
-            path = ROOT / value
-            dest = files / path.name
-            if dest.exists() or not path.is_file():
-                raise ValueError(f"missing input or duplicate basename: {path}")
-            shutil.copyfile(path, dest)
-            case["input_sha256"][path.name] = sha256(dest)
+        key = tuple(case["inputs"])
+        if key not in staged:
+            files = batch / "inputs" / case["id"]
+            files.mkdir(parents=True)
+            digests = {}
+            for value in key:
+                path = ROOT / value
+                dest = files / path.name
+                if dest.exists() or path.is_symlink() or batch.is_relative_to(path.resolve()):
+                    raise ValueError(f"ambiguous input: {path}")
+                if path.is_dir():
+                    shutil.copytree(path, dest, symlinks=True)
+                elif path.is_file():
+                    shutil.copyfile(path, dest)
+                else:
+                    raise ValueError(f"missing input: {path}")
+                digests[path.name] = input_digest(dest)
+                if digests[path.name] != input_digest(path):
+                    raise ValueError(f"input changed during copy: {path}")
+            staged[key] = (case["id"], digests)
+        case["input_set"], case["input_sha256"] = staged[key]
         if case.get("binary"):
             binary = (ROOT / case["binary"]).resolve(strict=True)
             if not binary.is_file() or not os.access(binary, os.X_OK):
                 raise ValueError(f"not executable: {binary}")
             case.update(binary=str(binary), binary_sha256=sha256(binary))
+    if (shutil.disk_usage(batch).free // 1024**2 < plan["disk_mb"]
+            or sha256(batch / "plan.yaml") != plan["spec_sha256"]):
+        raise ValueError("disk budget or plan changed while staging")
     write(batch / "resource_plan.json", plan)
     digest = sha256(batch / "resource_plan.json")
     write(batch / "source.json", dict(source_sha=plan["source_sha"], root=str(ROOT),
