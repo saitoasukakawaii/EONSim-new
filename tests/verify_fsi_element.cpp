@@ -237,6 +237,42 @@ void verify_pressure_face_backflow() {
         }
         if(error>1e-7*reference) throw std::runtime_error("Pressure-face backflow ALE tangent mismatch");
     }
+    // On the unit xy face with r=(1,0,s), outward flux is -s. The
+    // tangential load is beta*max(s,0)/6 per node. Its two limiting
+    // slopes differ, and the frozen tangent at zero uses the inactive side.
+    plain.node_mesh_dt=corrected.node_mesh_dt={.125,.25,.125,.25};
+    for(double speed:{-.5,-0x1p-20,0.,0x1p-20,.5}) {
+        Tet4Ale::State<double> base{},normal{},tilt{};
+        for(int a=0;a<4;++a) {
+            base[Tet4Ale::dof(a,0)]=1.;
+            base[Tet4Ale::dof(a,2)]=speed;
+            normal[Tet4Ale::dof(a,2)]=1.;
+        }
+        tilt[Tet4Ale::dof(1,Tet4Ale::mesh_offset+2)]=1.;
+        const auto cache=fsi_prepare_action(corrected,base);
+        for(bool moving:{false,true}) {
+            const auto& v=moving?tilt:normal;
+            const auto volume=fsi_element_action(plain,base,v);
+            const auto direct=fsi_element_action(corrected,base,v);
+            const auto cached=fsi_element_action(cache,v);
+            for(int row=0;row<Tet4Ale::dofs;++row) {
+                const int a=Tet4Ale::node(row),c=Tet4Ale::component(row);
+                double expected=0.;
+                if(a<3&&speed>0.) {
+                    // Tilt changes the outward area vector by e_x and
+                    // relative speed by -4*N1. Integrate Na*N1 exactly.
+                    const double moment=(a==1?2.:1.)/24.;
+                    const double dz=moving?-4.*moment:1./6.;
+                    const double flux_change=moving?1./6.-dz:-dz;
+                    if(c==0) expected=-.2*flux_change;
+                    if(c==2) expected=.2*speed*(dz-flux_change);
+                }
+                for(double value:{direct[row],cached[row]})
+                    if(!(std::abs(value-volume[row]-expected)<=1e-13))
+                        throw std::runtime_error("One-sided backflow or moving-area action mismatch");
+            }
+        }
+    }
     // Mixed active/inactive quadrature points, reversed face order, time maps
     // varying across the wall, and boundary backflow with Stokes volume terms.
     corrected.fluid.convection=false;
