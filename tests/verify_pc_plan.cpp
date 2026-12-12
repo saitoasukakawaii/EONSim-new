@@ -1498,6 +1498,62 @@ void verify_weighted_trace(MPI_Comm comm,const double (&dense)[5][5]) {
           "Weighted trace expansion, projection or chain rule failed");
 }
 
+void verify_distributed_trace(MPI_Comm comm,int rank,int size) {
+    // Each slave interpolates its owner and the next rank in a ring.
+    // The transpose therefore receives a contribution from the previous rank.
+    const PetscInt next=(rank+1)%size;
+    const int previous=(rank+size-1)%size;
+    ReducedLayout layout;
+    layout.algebra.owned=1;
+    layout.interface_nodes={true};
+    layout.global={-1};
+    layout.local={-1};
+    layout.weighted_slots={1};
+    layout.weighted.resize(1);
+    auto& stencil=layout.weighted.front();
+    stencil.count=2;
+    stencil.terms[0]={rank,0,.75};
+    stencil.terms[1]={next,1,.25};
+    const auto trace=layout.slot(0,1.);
+    check(comm,layout.needs_ghost(0),"Remote trace master classified as owned");
+
+    PetscOwner<Vec,VecDestroy> values,forces;
+    EONSIM_PETSC(VecCreateGhost(comm,1,size,1,&next,values.put()));
+    EONSIM_PETSC(VecCreateMPI(comm,1,size,forces.put()));
+    std::vector<double> local(2);
+    for(double scale:{1.,-2.}) {
+        EONSIM_PETSC(VecSet(values.get(),scale*(rank+1)));
+        EONSIM_PETSC(VecGhostUpdateBegin(values.get(),INSERT_VALUES,SCATTER_FORWARD));
+        EONSIM_PETSC(VecGhostUpdateEnd(values.get(),INSERT_VALUES,SCATTER_FORWARD));
+        Vec form=nullptr;
+        const PetscScalar* data=nullptr;
+        EONSIM_PETSC(VecGhostGetLocalForm(values.get(),&form));
+        EONSIM_PETSC(VecGetArrayRead(form,&data));
+        for(int i=0;i<2;++i) local[i]=PetscRealPart(data[i]);
+        EONSIM_PETSC(VecRestoreArrayRead(form,&data));
+        EONSIM_PETSC(VecGhostRestoreLocalForm(values.get(),&form));
+        const double velocity=trace.expand(local);
+        const double load=rank+2.;
+        EONSIM_PETSC(VecSet(forces.get(),0.));
+        trace.test([&](PetscInt row,double weight) {
+            EONSIM_PETSC(VecSetValue(forces.get(),row,weight*load,ADD_VALUES));
+        });
+        EONSIM_PETSC(VecAssemblyBegin(forces.get()));
+        EONSIM_PETSC(VecAssemblyEnd(forces.get()));
+        PetscScalar owned{};
+        const PetscInt row=rank;
+        EONSIM_PETSC(VecGetValues(forces.get(),1,&row,&owned));
+        PetscScalar work{};
+        EONSIM_PETSC(VecDot(values.get(),forces.get(),&work));
+        const double power=velocity*load;
+        double total=0.;
+        const int status=MPI_Allreduce(&power,&total,1,MPI_DOUBLE,MPI_SUM,comm);
+        check(comm,status==MPI_SUCCESS&&velocity==scale*(3*(rank+1)+next+1)/4.&&
+              owned==(3*(rank+2)+previous+2)/4.&&work==total,
+              "Distributed trace ghost refresh, transpose or virtual work mismatch");
+    }
+}
+
 void run(MPI_Comm comm) {
     int rank,size; MPI_Comm_rank(comm,&rank); MPI_Comm_size(comm,&size);
     check(comm,size==1||size==2||size==4,"Expected 1/2/4 ranks");
@@ -1529,6 +1585,7 @@ void run(MPI_Comm comm) {
     // G0A's nonsymmetric 5x5 oracle: W != K, nonzero lifting and shared alias.
     const double dense[5][5]={{2,1,-1,3,4},{5,6,2,0,1},{-2,4,7,1,-3},{9,8,6,5,2},{1,0,3,2,4}};
     verify_weighted_trace(comm,dense);
+    if(size>1) verify_distributed_trace(comm,rank,size);
     const std::vector<ReducedSlot> mapping{{0,0,0,1,0},{1,1,1,1,0},{1,1,1,1,0},{1,1,-1,2,3},{-1,-1,-1,0,5}};
     const std::vector<double> q{1,2}; double residual[2]{},jac[2][2]{};
     for(int i=0;i<5;++i) {
