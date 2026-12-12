@@ -15,13 +15,13 @@ void Context::prepare_direction() {
     catch(const StepRejected& e) { failed=1; detail=e.what(); }
     catch(const std::exception& e) { failed=2; detail=e.what(); }
     catch(...) { failed=2; detail="Unknown frozen-state setup failure"; }
-    MPI_Allreduce(&failed,&any_failed,1,MPI_INT,MPI_MAX,comm);
+    collective::check(comm,MPI_Allreduce(&failed,&any_failed,1,MPI_INT,MPI_MAX,comm));
     if(any_failed) {
-        int rank=0,origin=0; MPI_Comm_rank(comm,&rank);
+        int rank=0,origin=0; collective::check(comm,MPI_Comm_rank(comm,&rank));
         const int candidate=failed==any_failed?rank:std::numeric_limits<int>::max();
-        MPI_Allreduce(&candidate,&origin,1,MPI_INT,MPI_MIN,comm);
-        int length=static_cast<int>(detail.size()); MPI_Bcast(&length,1,MPI_INT,origin,comm);
-        detail.resize(length); MPI_Bcast(detail.data(),length,MPI_CHAR,origin,comm);
+        collective::check(comm,MPI_Allreduce(&candidate,&origin,1,MPI_INT,MPI_MIN,comm));
+        int length=static_cast<int>(detail.size()); collective::check(comm,MPI_Bcast(&length,1,MPI_INT,origin,comm));
+        detail.resize(length); collective::check(comm,MPI_Bcast(detail.data(),length,MPI_CHAR,origin,comm));
         detail="Matrix-free setup origin_rank="+std::to_string(origin)+": "+detail;
         if(any_failed==1) throw StepRejected(detail);
         throw std::runtime_error(detail);
@@ -90,11 +90,11 @@ void Context::apply_direction(Vec input,Vec output) {
     collective::check(comm,MPI_Wait(&vote,MPI_STATUS_IGNORE));
     EONSIM_PETSC(assembly);
     if(any_failed) {
-        int rank=0,origin=0; MPI_Comm_rank(comm,&rank);
+        int rank=0,origin=0; collective::check(comm,MPI_Comm_rank(comm,&rank));
         const int candidate=failed?rank:std::numeric_limits<int>::max();
-        MPI_Allreduce(&candidate,&origin,1,MPI_INT,MPI_MIN,comm);
-        int length=static_cast<int>(detail.size()); MPI_Bcast(&length,1,MPI_INT,origin,comm);
-        detail.resize(length); MPI_Bcast(detail.data(),length,MPI_CHAR,origin,comm);
+        collective::check(comm,MPI_Allreduce(&candidate,&origin,1,MPI_INT,MPI_MIN,comm));
+        int length=static_cast<int>(detail.size()); collective::check(comm,MPI_Bcast(&length,1,MPI_INT,origin,comm));
+        detail.resize(length); collective::check(comm,MPI_Bcast(detail.data(),length,MPI_CHAR,origin,comm));
         throw std::runtime_error("Matrix-free action origin_rank="+std::to_string(origin)+": "+detail);
     }
     if(!constraints.empty()) {
