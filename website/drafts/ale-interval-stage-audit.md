@@ -28,7 +28,7 @@ $$
 
 ## 实现与验证
 
-提交 75ae599b 的 `scripts/workflow/fsi_pipe_audit.py` 在 balance 中独立计算两种指标，区间输入来自 `audit_native.py` 的 interval_flux。运行 `python -B tests/test_fsi_weak_bundle.py`，Windows 与 Linux 各 7 项通过。其中单位四面体用 $u=2qx$ 实现指定的净流量 $q$。
+提交 75ae599b 的 `scripts/workflow/fsi_pipe_audit.py` 在 balance 中独立计算两种指标，区间输入来自 `audit_native.py` 的 interval_flux。运行 `python -B tests/test_async_fsi_weak_bundle.py`，Windows 与 Linux 各 7 项通过。其中单位四面体用 $u=2qx$ 实现指定的净流量 $q$。
 
 ## 待审问题
 

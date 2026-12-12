@@ -26,5 +26,5 @@
 
 - 75ae599b Windows，逐个执行 `python -B tests/test_<name>.py`，async_planner 28、async_fsi_external 23、fsi_weak_bundle 7、async_codex_session 36、async_session_controller 13。另跑 `python -B tests/test_async_evidence.py Evidence.test_validation` 1 项，共 108 项通过。Windows 原归档套件涉及 POSIX 文件标志与创建链接权限，未在 Windows 全部通过。
 - 75ae599b Linux，按同样命令执行 fsi_weak_bundle 7、async_evidence 8、async_review 12、async_controller 16 共 43 项通过。初次 Windows 归档带 CRLF，改用 LF 后暴露 Git 1.8.3.1 缺失 worktree，41a85379 修复并回归。调度与模型使用测试替身。
-- d1b9385a Linux，PETSc 3.23.7、Open MPI 4.1.8、GCC 11.5、Release，执行 `cmake --build build --target src/physics/fsi.cpp.o src/physics/fsi/assembly_workspace.cpp.o --parallel 2` 成功。现场验证限对象编译。新增两秩小网格端到端回归在 `domains_alpha_verification`，以该测试实际执行为准。
+- d1b9385a Linux，PETSc 3.23.7、Open MPI 4.1.8、GCC 11.5、Release，执行 `cmake --build build --target src/physics/fsi.cpp.o src/physics/fsi/assembly_workspace.cpp.o --parallel 2` 成功。现场验证限对象编译。新增两秩小网格端到端回归在 `domains_alpha_verification`，以该测试实际执行为准。为遵循已有增量选测映射，fsi_weak_bundle 测试现名 test_async_fsi_weak_bundle.py。两秩生产端检查使用标准库读取所有秩和四向量，NumPy 转包另做独立测试。
 - 主会话 GPT-6.3 Astra High。GPT-6.3 Astra Ultra 完成采集与转包实现，GPT-6.2 Sol Low 完成构建与历史收据预检，GPT-6.2 Sol Ultra 独立复核守恒反例、946 和代码。主会话执行上传、实际服务器编译和回归、修复审查发现。技术草稿见[区间与阶段](../../website/drafts/ale-interval-stage-audit.md)。

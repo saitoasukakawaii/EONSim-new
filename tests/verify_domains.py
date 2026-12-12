@@ -130,7 +130,7 @@ solid.write_text('\n'.join(lines)+'\n');run([a.executable,'-case',case,'-prepare
 if a.scheme == 'generalized_alpha':
  import tempfile
  sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
- from scripts.workflow.fsi_weak_bundle import build_bundle
+ import csv, struct
  with tempfile.TemporaryDirectory(dir=a.work) as scratch:
   root = Path(scratch).resolve()
   deck = generate(root)
@@ -144,7 +144,33 @@ if a.scheme == 'generalized_alpha':
               '-output', root/'sample.vtu', '-stop_after', 1, '-solver_report',
               '-linear_evidence_prefix', root/'correction', '-fsi_weak_form_step', 1])
   assert 'fsi_step=1 ' in text and not list(root.glob('*.partial'))
-  meta = build_bundle(root, 'correction', 1, 2, cfg['fsi']['dt'], root/'step.npz')
-  assert meta['free_rows'] == int(re.search(r'solver_report ranks=2 dofs=(\d+)', text)[1])
-  assert (root/'correction.step-1.attempt-1.solve-1.petsc').is_file()
+  # The locked Release CTest environment uses only the Python standard library.
+  # Independently enumerate the owner shards and inspect all four PETSc headers.
+  rows = int(re.search(r'solver_report ranks=2 dofs=(\d+)', text)[1])
+  owned, roots, tags = set(), [], set()
+  for rank in range(2):
+   def read_shard(kind):
+    name = f"correction.step-1.attempt-1.rank-{rank}.{kind}.csv"
+    with (root/name).open(encoding="ascii", newline="") as stream:
+     return list(csv.DictReader(stream))
+   meta, = read_shard("meta")
+   assert [int(meta[k]) for k in ("rank", "ranks", "step", "previous_step", "free_rows")] == [rank, 2, 1, 0, rows]
+   nodes, cells, faces = (read_shard(k) for k in ("nodes", "cells", "faces"))
+   assert [len(nodes), len(cells), len(faces)] == [int(meta[k]) for k in ("owned_nodes", "owned_cells", "owned_pressure_faces")]
+   tags.update(int(v["tag"]) for v in faces)
+   for node in nodes:
+    assert node["node"] not in owned
+    owned.add(node["node"])
+    assert all(float(node[f"previous_{j}"]) == 0 for j in range(10))
+    slots = [int(node[f"free_row_{j}"]) for j in range(10)]
+    if int(node["interface"]):
+     assert slots[:3] == slots[4:7] == slots[7:]
+     slots = [slots[3], *slots[7:]]
+    roots.extend(j for j in slots if j >= 0)
+  assert tags == {1} and roots == list(range(rows))
+  with (root/'correction.step-1.attempt-1.solve-1.petsc').open('rb') as stream:
+   for _ in range(4):
+    assert struct.unpack(">ii", stream.read(8)) == (1211214, rows)
+    assert len(stream.read(8*rows)) == 8*rows
+   assert not stream.read(1)
 print('independent FSI domains passed')
