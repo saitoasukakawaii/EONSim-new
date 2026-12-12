@@ -69,6 +69,37 @@ def database(home):
     return db
 
 
+def diagnose(ticket):
+    """Local metadata only. Never create, migrate or reconcile a ledger."""
+    from . import codex_session
+    session = read(ticket)
+    tid = canonical(session["thread_id"])
+    canonical(session["parent_turn"])
+    require(type(session["budget"]) is int and 1 <= session["budget"] <= 10, "invalid limit")
+    path = Path.home() / ".eonsim" / "async" / "delivery.sqlite"
+    cap = None
+    states = {}
+    if path.exists():
+        db = sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)
+        try:
+            db.execute("BEGIN")
+            row = db.execute("SELECT cap FROM budgets WHERE thread=?", (tid,)).fetchone()
+            cap = row[0] if row else None
+            states = dict(db.execute("SELECT state,count(*) FROM delivery WHERE thread=? GROUP BY state", (tid,)))
+            require(not states or cap is not None, "missing registered budget")
+        finally:
+            db.close()
+    limit = min(session["budget"], cap if cap is not None else session["budget"])
+    locked = any(s in states for s in ("DISPATCHING", "UNKNOWN", "STARTED"))
+    remaining = max(0, limit - sum(states.values()))
+    expired = time.time() >= session["expires"]
+    # Do not launch the metadata client with an inherited SSH credential.
+    os.environ.pop("EONSIM_SFTP_PASSWORD", None)
+    observed = codex_session.inspect_thread(session)
+    return dict(status="INSPECTED", registered_cap=cap, remaining=remaining, states=states,
+                locked=locked, expired=expired, observed=observed, model_turns=0)
+
+
 def claim(db, session, event):
     """Commit before crossing the process boundary. Never resend on an ambiguous response."""
     tid = session["thread_id"]
@@ -97,7 +128,11 @@ def record(db, event, session, receipt):
     turn = receipt.get("turn_id")
     if state == "STARTED" and receipt.get("turn_status") == "completed":
         state = "COMPLETED"
-    if state not in ("STARTED", "COMPLETED") or receipt.get("thread_id") != session["thread_id"]:
+    not_sent = (state in ("BUSY", "BLOCKED") and receipt.get("submission") == "not_sent"
+                and receipt.get("thread_id") == session["thread_id"])
+    if not_sent:
+        state, turn = "NOT_SENT", None
+    elif state not in ("STARTED", "COMPLETED") or receipt.get("thread_id") != session["thread_id"]:
         state, turn = "UNKNOWN", None
     else:
         canonical(turn)
@@ -108,12 +143,17 @@ def record(db, event, session, receipt):
         require(old and (not old["turn"] or not turn or old["turn"] == turn), "conflicting acknowledgement")
         if state == "STARTED" and receipt.get("turn_status") in ("failed", "interrupted"):
             state = "TURN_FAILED"
-        if old["state"] in ("COMPLETED", "TURN_FAILED") or (old["state"] == "STARTED" and not turn):
+        # Only the original live call can attest that no write was attempted.
+        # Never clear a past UNKNOWN based on a later missing marker.
+        if (old["state"] in ("COMPLETED", "TURN_FAILED", "NOT_SENT")
+                or (old["state"] == "STARTED" and not turn)
+                or (not_sent and old["state"] != "DISPATCHING")):
             state, turn = old
         else:
             db.execute("UPDATE delivery SET state=?, turn=? WHERE event=?", (state, turn, event))
     return dict(status=state, event=event, thread_id=session["thread_id"], turn_id=turn,
-                reason=receipt.get("reason"), turn_status=receipt.get("turn_status"))
+                reason=receipt.get("reason"), turn_status=receipt.get("turn_status"),
+                rpc=receipt.get("rpc"))
 
 
 def instruction(session, folder, marker):
@@ -140,7 +180,7 @@ def deliver(db, session, folder, adapter, *, reconcile=False, trace=None):
     if previous:
         require(previous["thread"] == session["thread_id"] and previous["parent"] == session["parent_turn"]
                 and previous["plan"] == session["plan_sha256"], "different event owner")
-        if previous["state"] in ("COMPLETED", "TURN_FAILED"):
+        if previous["state"] in ("COMPLETED", "TURN_FAILED", "NOT_SENT"):
             return dict(status="DUPLICATE", prior_status=previous["state"],
                         event=event, turn_id=previous["turn"])
         # A missing receipt is never permission to start another turn.
@@ -232,7 +272,8 @@ def consume(args):
                 db.close()
             if result["status"] != last:
                 last = result["status"]
-                trace(last, event=folder.name, turn=result.get("turn_id"), reason=result.get("reason"))
+                trace(last, event=folder.name, turn=result.get("turn_id"), reason=result.get("reason"),
+                      rpc=result.get("rpc"))
                 write(args.ticket.with_suffix(".receipt.json"), result)
             if (args.reconcile or result["status"] != "BUSY" or not args.watch
                     or result.get("turn_id") != session["parent_turn"]):
@@ -265,6 +306,7 @@ def main():
     init.add_argument("--port", type=int, default=22)
     init.add_argument("--budget", type=int, default=2)
     init.add_argument("--hours", type=int, default=24)
+    commands.add_parser("diagnose").add_argument("ticket", type=Path)
     run = commands.add_parser("consume")
     run.add_argument("ticket", type=Path)
     run.add_argument("--watch", action="store_true")
@@ -274,12 +316,15 @@ def main():
     run.add_argument("--interval", type=int, default=60, choices=range(10, 601), metavar="10..600")
     args = parser.parse_args()
     try:
-        result = bind(args) if args.command == "bind" else consume(args)
+        if args.command == "diagnose":
+            result = diagnose(args.ticket)
+        else:
+            result = bind(args) if args.command == "bind" else consume(args)
     except (ValueError, OSError, EOFError, KeyError, TypeError, ImportError,
             sqlite3.Error, subprocess.SubprocessError) as exc:
         result = dict(status="BLOCKED", reason=str(exc)[:400])
     print(json.dumps(result, ensure_ascii=True))
-    return 0 if result["status"] in ("BOUND", "VERIFIED_ONLY", "COMPLETED", "DUPLICATE") else 2
+    return 0 if result["status"] in ("INSPECTED", "BOUND", "VERIFIED_ONLY", "COMPLETED", "DUPLICATE") else 2
 
 
 if __name__ == "__main__":

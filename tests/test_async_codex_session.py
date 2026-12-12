@@ -132,6 +132,27 @@ class SessionTests(unittest.TestCase):
             ("thread/read", {"threadId": THREAD, "includeTurns": True})])
         self.assertNotIn(ACCOUNT["email"], str(result))
 
+    def test_rpc_rejection_redacted_and_no_start(self):
+        wire = object.__new__(adapter._Wire)
+        wire.send = lambda method, params: 42
+        wire.receive = lambda timeout: {"id": 42, "error": {
+            "code": -32602, "message": "invalid params (private)", "data": "private"}}
+        normal = self.peer.call
+        self.peer.call = lambda m, p: wire.call(m, p) if m == "thread/resume" else normal(m, p)
+        result = self.dispatch()
+        self.assertEqual(result["rpc"], dict(method="thread/resume", code=-32602, category="invalid_params"))
+        self.assertEqual(result["submission"], "not_sent")
+        self.assertNotIn("private", json.dumps(result))
+        self.assertNotIn("turn/start", self.peer.methods())
+
+    def test_inspect_is_observation_only(self):
+        self.peer.before = thread("notLoaded", [turn(OLD, "interrupted")])
+        result = adapter.inspect_thread(dict(SESSION, parent_turn=OLD))
+        self.assertTrue(result["parent_matches"])
+        self.assertEqual((result["status"], result["thread_state"], result["last_status"]),
+                         ("BUSY", "notLoaded", "interrupted"))
+        self.assertEqual(self.peer.methods(), ["account/read", "thread/read"])
+
     def test_desktop_unloaded_and_incomplete_is_busy_before_resume(self):
         for state, status in (("notLoaded", "interrupted"), ("idle", "failed"),
                               ("active", "completed"), ("idle", "inProgress"),
