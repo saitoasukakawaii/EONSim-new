@@ -10,7 +10,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from scripts.workflow.examples.fsi_auto import generate
 from scripts.workflow.planner import load_spec, plan
 from scripts.workflow.resources import probe
-from scripts.workflow.scheduler import submit
+from scripts.workflow.scheduler import account, submit
 
 
 def task(name, **overrides):
@@ -87,6 +87,21 @@ class Planner(unittest.TestCase):
             argv = sbatch.call_args.args[0]
             for flag in ('--mem=0', '--exclusive', '--nodelist=node01', '--array=0-1%1'):
                 self.assertIn(flag, argv)
+
+    def test_legacy_slurm_keeps_element_status_and_rss(self):
+        rows = ("938_[1-2]|PENDING|0:0|None assigned||0|token\n"
+                "938_0|FAILED|1:0|node01||3|token\n"
+                "938_0.batch|COMPLETED|0:0|node01|11.2M|3|batch\n"
+                "938_1|COMPLETED|0:0|node01||2|token\n")
+        with patch("subprocess.check_output", return_value=rows) as query:
+            data = account(["938_0", "938_1", "938_2"])
+        args = query.call_args.args[0]
+        self.assertNotIn("--array", args)
+        self.assertEqual(args[args.index("-j") + 1], "938")
+        self.assertEqual(set(data), {"938_0", "938_1"})
+        self.assertEqual(data["938_0"]["state"], "FAILED")
+        self.assertEqual(data["938_0"]["max_rss_mb"], 12)
+        self.assertEqual(data["938_1"]["state"], "COMPLETED")
 
     def test_history(self):
         samples = [dict(id="a", ranks=r, elapsed_s=t, max_rss_mb=100, status=status)
