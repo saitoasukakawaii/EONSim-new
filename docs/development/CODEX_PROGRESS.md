@@ -1,5 +1,9 @@
 # EONSim Codex Development Progress
 
+## ASYNC-19～22 与 FSI-QUAL-04 · 2026-12-12
+
+已上传受限诊断、原始弱式分片和接受步索引。原线程双轮 0/2，四臂资格仍阻断。 [技术记录](../development/ASYNC_19_22_FSI_QUAL_04.md)
+
 ## ASYNC-18 · 946 核账 · 2026-12-12
 
 946 无模型通知已投递，原会话恢复被拒绝，双轮验收 BLOCKED（0/2）。 [现场交接](ASYNC_18_946.md)

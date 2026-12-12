@@ -1,5 +1,9 @@
 # EONSim Codex Task Queue
 
+## ASYNC-19～22 与 FSI-QUAL-04 · 2026-12-12
+
+保留 946 原始互斥和额度。先审定守恒限值及分片身份，再放行确有证据缺口的窗口。 [技术记录](../development/ASYNC_19_22_FSI_QUAL_04.md)
+
 ## ASYNC-18 · 946 核账 · 2026-12-12
 
 保留 UNKNOWN 互斥与固定预算，禁止重发 946。FSI-QUAL-04～05 未放行。 [现场交接](ASYNC_18_946.md)
