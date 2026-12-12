@@ -11,6 +11,7 @@ import numpy as np
 
 
 REPO = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(REPO / "scripts/workflow"))
 import fsi_weak_bundle as converter
 
@@ -83,6 +84,82 @@ class WeakBundleTests(unittest.TestCase):
 
     def build(self):
         return converter.build_bundle(self.root, "correction", self.step, 2, .1, self.target)
+
+    def test_interval_and_stage_are_independent(self):
+        from fsi_pipe_audit import boundary_cover, balance, mass_limits
+        from fsi_evidence import Unavailable
+
+        xyz = np.array([[0., 0, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1]])
+        cells = np.array([[0, 1, 2, 3]])
+        faces = {name: {"triangles": np.array(t)} for name, t in (
+            ("lumen_inlet", [[0, 2, 1]]), ("lumen_outlet", [[1, 2, 3]]),
+            ("lumen_wall", [[0, 1, 3], [0, 3, 2]]))}
+        boundary_cover(cells, faces)
+        with self.assertRaises(Unavailable):
+            boundary_cover(cells, dict(faces, lumen_outlet=faces["lumen_inlet"]))
+        lock = dict(protocol="FSI-QUAL-01", yaml_sha256="a"*64, dt=.0001)
+        with self.assertRaises(Unavailable):
+            mass_limits(lock, {"mass_interval_abs": 1e6})
+        # On a unit tetrahedron, u=2*q*x has total outward flux q.
+        for initial, final, expected, q in ((1, -1, 0, -1/3), (2, -1, 5e-5, 0)):
+            records = {k: dict(interval_relative_fluid_volume=0., interval_mesh_sweep=0.,
+                               outward_velocity_flux=0.) for k in faces}
+            records["lumen_outlet"]["interval_relative_fluid_volume"] = (initial+final)*.5e-4
+            stage = initial+(2/3)*(final-initial)
+            interval, flux, divergence, sweep = balance(xyz, 2*stage*xyz, cells, faces, records, 0., {})
+            self.assertAlmostEqual(interval, expected)
+            self.assertAlmostEqual(flux, q)
+            self.assertAlmostEqual(divergence, q)
+            self.assertEqual(sweep, 0)
+
+    def test_index_uses_accepted_generation_and_authenticates_shards(self):
+        import json
+        import struct
+        from fsi_external import Artifacts, sha256
+        from fsi_pipe_audit import check_index
+        from fsi_evidence import Unavailable
+        from scripts.workflow.fsi_capture_index import publish, generations, split_history
+
+        root = self.root
+        scope = dict(first=2, last=2)
+        (root / "solver.stdout").write_text(
+            "solver_report ranks=2 dofs=4 linear_started=1 linear_completed=1\n"
+            "fsi_step=2 time=0.2 accepted_dt=0.1 snes_iterations=1\n")
+        vector = struct.pack(">ii4d", 1211214, 4, 1., 2., 3., 4.)
+        for key in ("state", "residual"):
+            (root / f"snes-{key}.petsc").write_bytes(vector*2)
+        checkpoint = root / "checkpoint/generation_52"
+        checkpoint.mkdir(parents=True)
+        (checkpoint / "manifest").write_text("EONSim_checkpoint_v3 2 2 0.2 0.1")
+        pointer = checkpoint.parent / "current"
+        pointer.write_text("EONSim_checkpoint_v3 generation_50")
+        with self.assertRaises(ValueError):
+            generations(root, 2, 2, 2, .1)
+        pointer.write_text("EONSim_checkpoint_v3 generation_52")
+        for rank in range(2):
+            (checkpoint / f"state_rank{rank}.h5").write_bytes(b"fixture")
+            for kind in ("terms", "sums"):
+                (root / f"pipe_restart1_power_step2_rank{rank}_{kind}.csv").write_text("fixture")
+        for suffix in ("", "_solid"):
+            (root / f"pipe_restart1_step2{suffix}.pvtu").write_text("fixture")
+        (root / "correction.step-2.attempt-1.solve-1.petsc").write_bytes(vector*4)
+        publish(root, scope, 2, 4, .1)
+        entry = json.loads((root / "audit-index.json").read_text())["2"]
+        self.assertEqual(entry["checkpoint"], "checkpoint/generation_52")
+        self.assertEqual((root / entry["snes_state"]).read_bytes(), vector*2)
+        meta = self.build()
+        settings = {"physics": {k: meta[k] for k in converter.PHYSICS}}
+        raw = Artifacts(root, {k: sha256(root / k) for k in entry["files"]})
+        check_index(raw, entry, 2, 2, "correction", settings)
+        settings["physics"]["density"] = 4.
+        with self.assertRaises(Unavailable):
+            check_index(raw, entry, 2, 2, "correction", settings)
+        self.path(1, "nodes").write_bytes(b"altered")
+        with self.assertRaises(Unavailable):
+            raw.recheck()
+        (root / "extra.petsc").write_bytes(vector*3)
+        with self.assertRaises(ValueError):
+            split_history(root, "extra", {2: 1}, 4)
 
     def test_independent_bundle_and_common_parameters(self):
         verify = independent_reader()
