@@ -390,9 +390,18 @@ void FsiStepAssembly<Elastic>::action_phase(const std::vector<double>& direction
         workspace.action_direction[i]=map.expand(direction);
         if(i%nc<3&&inlet_nodes[i/nc]) workspace.action_direction[i]=0.;
     };
-    if(cells&&!owned_phase) for(const auto i:halo_slots) expand_direction(i);
-    else for(std::size_t i=0;i<workspace.action_direction.size();++i)
-        if(!owned_phase||!reduced.needs_ghost(i)) expand_direction(i);
+    if(cells&&!owned_phase) {
+        for(const auto i:halo_slots) expand_direction(i);
+    } else {
+        // The partition plan lists ghost-dependent slots in ascending order,
+        // including weighted aliases. Only the topology is time independent.
+        std::size_t next=0;
+        if(owned_phase) for(const auto halo:halo_slots) {
+            for(;next<halo;++next) expand_direction(next);
+            next=halo+1;
+        }
+        for(;next<workspace.action_direction.size();++next) expand_direction(next);
+    }
     const auto count=cells?cells->size():mesh.cells.size();
     const auto index=[&](std::size_t i){return cells?(*cells)[i]:i;};
     // Batch consecutive scalar contributions without sorting or pre-summing.
