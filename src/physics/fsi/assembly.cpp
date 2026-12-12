@@ -1,4 +1,5 @@
 #include "assembly.hpp"
+#include "../../core/collective_stage.hpp"
 #include "eonsim/time_step.hpp"
 #include <algorithm>
 #include <exception>
@@ -579,7 +580,8 @@ std::array<double,3> FsiStepAssembly<Elastic>::verify_projected_action(MPI_Comm 
             }
         }
     } catch(const std::exception&){bad=1;}
-    MPI_Allreduce(&bad,&any,1,MPI_INT,MPI_MAX,comm);if(any)throw std::runtime_error("Projected action verification local evaluation failed");
+    collective::check(comm,MPI_Allreduce(&bad,&any,1,MPI_INT,MPI_MAX,comm));
+    if(any)throw std::runtime_error("Projected action verification local evaluation failed");
     for(Vec v:{action.get(),assembled.get(),finite_difference.get()}){EONSIM_PETSC(VecAssemblyBegin(v));EONSIM_PETSC(VecAssemblyEnd(v));}
     double norm=0,dense=0,fd=0;EONSIM_PETSC(VecNorm(action.get(),NORM_2,&norm));
     EONSIM_PETSC(VecAXPY(assembled.get(),-1.,action.get()));EONSIM_PETSC(VecNorm(assembled.get(),NORM_2,&dense));
