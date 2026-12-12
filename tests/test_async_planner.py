@@ -38,6 +38,23 @@ class Planner(unittest.TestCase):
     def make(self, *cases, history=None, **spec):
         return plan({"partition": "debug", "cases": list(cases), **spec}, self.inv, history or [])
 
+    def test_expected_binary_must_match_before_sealing_plan(self):
+        from scripts.workflow.__main__ import prepare
+        for bad in (dict(expected_binary_sha256="a"*64),
+                    dict(binary="exe", expected_binary_sha256="not-a-digest")):
+            with self.assertRaisesRegex(ValueError, "binary identity"):
+                self.make(task("probe", **bad))
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            inventory, spec = root / "inv.json", root / "spec.json"
+            inventory.write_text(json.dumps(self.inv))
+            case = task("probe", binary=sys.executable, expected_binary_sha256="0"*64,
+                        command=["{binary}", "driver.py", "{ranks}"])
+            spec.write_text(json.dumps(dict(partition="debug", cases=[case])))
+            with self.assertRaisesRegex(ValueError, "executable differs"):
+                prepare(root / "batch", spec, inventory, None)
+            self.assertFalse((root / "batch/jobs.json").exists())
+
     def test_loader(self):
         with TemporaryDirectory() as tmp:
             path = Path(tmp) / "batch.yaml"

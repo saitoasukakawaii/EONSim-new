@@ -169,6 +169,7 @@ def registered(args):
     for case in spec["cases"]:
         arm = case["pair"]["arm"] if timed else case["id"].split("-")[1].upper()
         lock = requests[arm]["identity"]
+        case["expected_binary_sha256"] = lock["binary_sha256"]
         case["expected_inputs"] = {
             DECK: lock["yaml_sha256"], **lock["mesh_sha256"],
             "part32": lock["dependencies"]["partition_tree"],

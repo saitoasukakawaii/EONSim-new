@@ -57,7 +57,10 @@ def prepare(batch: Path, spec: Path, inventory: Path | None, history: Path | Non
             binary = (ROOT / case["binary"]).resolve(strict=True)
             if not binary.is_file() or not os.access(binary, os.X_OK):
                 raise ValueError(f"not executable: {binary}")
-            case.update(binary=str(binary), binary_sha256=sha256(binary))
+            digest = sha256(binary)
+            if case.get("expected_binary_sha256", digest) != digest:
+                raise ValueError(f"{case['id']}: executable differs from registered decision")
+            case.update(binary=str(binary), binary_sha256=digest)
     if (shutil.disk_usage(batch).free // 1024**2 < plan["disk_mb"]
             or sha256(batch / "plan.yaml") != plan["spec_sha256"]):
         raise ValueError("disk budget or plan changed while staging")
