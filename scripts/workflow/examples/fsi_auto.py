@@ -3,12 +3,12 @@ import argparse
 import json
 from pathlib import Path
 
+from scripts.workflow.common import ROOT, sha256
 from scripts.workflow.verify import validate
 
 
 DECK = "official_pipe3d_validation_01.yaml"
 MILESTONES = (1, 4, 20, 80)
-DECISIONS = ("REUSE", "REVERIFY", "RUN", "BLOCKED")
 ITERATIVE = ["-pc_recipe", "physics", "-pc_plan_schur_approx", "nodal",
              "-ksp_type", "fgmres", "-ksp_pc_side", "right", "-ksp_norm_type", "unpreconditioned",
              "-ksp_rtol", "1e-8", "-ksp_atol", "1e-12", "-ksp_max_it", "100"]
@@ -25,13 +25,13 @@ ARMS = {
 def pipe_case(args, name, arm, first, last, *, capture, prediction=None):
     inputs = [f"cases/fsi/{DECK}"] + [str(args.directory.resolve() / item)
                                        for item in ("lumen.msh", "wall.msh", "part32")]
-    cmd = ["mpirun", "-n", "{ranks}", "--map-by", "core", "--bind-to", "core", "--report-bindings",
+    cmd = ["env", "-u", "PETSC_OPTIONS", "-u", "PETSC_OPTIONS_YAML", "mpirun", "-n", "{ranks}", "--map-by", "core", "--bind-to", "core", "--report-bindings",
            "{binary}", "-case", "{inputs}/" + DECK, "-partition", "{inputs}/part32",
            "-output", "{work}/pipe.vtu", "-stop_after", str(last), "-checkpoint", "{work}/checkpoint",
-           *ARMS[arm], "-nonlinear_true_residual", "true", "-linear_report", "-solver_report",
+           *ARMS[arm], "-skip_petscrc", "-nonlinear_true_residual", "true", "-linear_report", "-solver_report",
            "-snes_converged_reason", "-ksp_converged_reason", "-options_left"]
     if capture:
-        cmd += ["-linear_evidence_prefix", "{work}/correction",
+        cmd += ["-fsi_power_audit_step", "-1", "-linear_evidence_prefix", "{work}/correction",
                 "-snes_monitor_solution", "binary:snes-state.petsc",
                 "-snes_monitor_residual", "binary:snes-residual.petsc",
                 "-snes_monitor_solution_update", "binary:snes-update.petsc"]
@@ -69,6 +69,8 @@ def qualification(args):
 
 
 def prediction_pairs(args):
+    if sorted(args.decision) != [("A", "RUN"), ("B", "RUN")]:
+        raise ValueError("matched measurement needs two RUN decisions")
     if (args.steps, args.pairs) not in ((4, 1), (20, 1), (80, 3), (80, 5)):
         raise ValueError("prediction screen/confirmation uses one pair; formal 80-step timing uses 3 or 5")
     cases = []
@@ -82,11 +84,36 @@ def prediction_pairs(args):
     return cases
 
 
-def decision(value):
-    arm, _, status = value.partition("=")
-    if arm not in ARMS or status not in DECISIONS:
-        raise argparse.ArgumentTypeError("expected ARM=REUSE|REVERIFY|RUN|BLOCKED")
-    return arm, status
+def registered(args):
+    """Classify both accepted controls and new work before constructing a batch."""
+    from scripts.workflow.fsi_evidence import classify, read
+
+    registry, requests = read(args.registry), read(args.requests)
+    timed = args.experiment == "prediction"
+    arms = "AB" if timed else "RABC"
+    if set(requests) != set(arms):
+        raise ValueError(f"expected one registry request per arm in {arms}")
+    decisions = {arm: classify(registry, requests[arm]) for arm in arms}
+    with args.decisions.open("x", encoding="utf-8") as out:
+        json.dump(decisions, out, indent=2, allow_nan=False)
+    args.decision = [(arm, entry["decision"]) for arm, entry in decisions.items()]
+    spec = generate(args)
+    for case in spec["cases"]:
+        arm = case["pair"]["arm"] if timed else case["id"].split("-")[1].upper()
+        lock = requests[arm]["identity"]
+        cmd = case["command"]
+        start = cmd.index("-checkpoint") + 2
+        end = cmd.index("-restart") if "-restart" in cmd else len(cmd)
+        required = dict(ranks=32, threads=1, binding="core", dt=1e-4, first_step=1,
+                        last_step=args.steps if timed else 80, protocol="FSI-QUAL-01",
+                        initial_state="official cold start", solver_options=cmd[start:end],
+                        case_id="official-pipe3d-" + ("A" if timed else arm),
+                        binary_sha256=sha256(ROOT / args.binary), yaml_sha256=sha256(ROOT / "cases/fsi" / DECK),
+                        mesh_sha256={name: sha256(args.directory / name) for name in ("lumen.msh", "wall.msh")},
+                        partition_sha256=sha256(args.directory / "part32/manifest.yaml"))
+        if any(lock[key] != value for key, value in required.items()):
+            raise ValueError(f"{arm}: registered inputs, solver or window differ from the planned run")
+    return spec
 
 
 def generate(args):
@@ -112,7 +139,9 @@ def main():
     parser.add_argument("--max-parallel", type=int, default=1)
     parser.add_argument("--retries", type=int, choices=range(4), default=0,
                         help="bounded infrastructure retries for qualification")
-    parser.add_argument("--decision", type=decision, action="append", default=[])
+    parser.add_argument("--registry", required=True, type=Path)
+    parser.add_argument("--requests", required=True, type=Path, help="R/A/B/C or prediction A/B requests")
+    parser.add_argument("--decisions", required=True, type=Path, help="fresh output, also written for no RUN")
     parser.add_argument("--steps", type=int, choices=(4, 20, 80), default=4)
     parser.add_argument("--pairs", type=int, choices=(1, 3, 5), default=1)
     parser.add_argument("--verifier", type=Path, required=True,
@@ -121,8 +150,8 @@ def main():
     args = parser.parse_args()
     try:
         args.verifier = json.loads(args.verifier.read_text(encoding="utf-8"))
-        spec = generate(args)
-    except (OSError, ValueError) as exc:
+        spec = registered(args)
+    except (OSError, ValueError, KeyError, TypeError) as exc:
         parser.error(str(exc))
     print(json.dumps(spec, allow_nan=False, indent=2))
 

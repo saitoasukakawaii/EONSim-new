@@ -1,0 +1,374 @@
+"""Raw full-gate checks for one fixed-step official pipe_3D stage."""
+
+import math
+from pathlib import Path
+import re
+
+import numpy as np
+
+from fsi_evidence import Unavailable, gate, read, require, sha256
+from fsi_external import TOOLS, independent_equations, module, power
+
+
+DOMAINS = {
+    "lumen": ("velocity", "pressure", "fluid_algorithmic_acceleration", "mesh_displacement",
+              "mesh_velocity", "mesh_algorithmic_acceleration"),
+    "wall": ("displacement", "velocity", "algorithmic_acceleration"),
+}
+COUNTS = dict(points=53297, fluid_tets=204705, solid_tets=85220, pressure_faces=760, free_rows=288326)
+BLOCKS = (("velocity", 0, 3, 92760), ("pressure", 3, 4, 38214),
+          ("mesh", 4, 7, 90666), ("structure", 7, 10, 66686))
+SIX = {"fluid_velocity", "fluid_pressure", "wall_velocity", "wall_displacement",
+       "ale_displacement", "interface_motion"}
+
+
+def checked_inputs(vtk, artifacts):
+    class CheckedInputs(vtk.Inputs):
+        def read(self, path):
+            item = artifacts.file(path.relative_to(artifacts.root).as_posix())
+            return super().read(item)
+
+    return CheckedInputs()
+
+
+def close(x, y, tol=1e-14):
+    return math.isclose(x, y, abs_tol=tol, rel_tol=0)
+
+
+def snapshot(vtk, inputs, pvtu, domain, ranks):
+    names = DOMAINS[domain["name"]]
+    paths = [pvtu.parent / item.attrib["Source"] for item in inputs.xml(pvtu).findall(".//Piece")]
+    require(len(paths) == ranks and len(set(paths)) == ranks
+            and all(path.parent == pvtu.parent for path in paths), "wrong native shard roster")
+    requested = vtk.topology_arrays("Cells") | {("Cells", "types")} | vtk.point_arrays("mesh_node_id", *names)
+    seen = np.zeros(len(domain["xyz"]), dtype=bool)
+    fields, cells = {}, []
+    displacement = "mesh_displacement" if domain["name"] == "lumen" else "displacement"
+    for path in paths:
+        piece, arrays = inputs.vtk(path, requested)
+        xyz, conn = vtk.grid(piece, arrays)
+        joined = arrays["PointData", "mesh_node_id"] - 1
+        lookup = domain["from_joined"]
+        require(len(set(joined)) == len(joined) and np.all((joined >= 0) & (joined < len(lookup))),
+                f"invalid native mesh IDs: {path.name}")
+        rows = lookup[joined]
+        mask = rows >= 0
+        ids = rows[mask]
+        require(np.all(rows[conn] >= 0), f"wrong domain cell: {path.name}")
+        cells.append(rows[conn])
+        np.testing.assert_allclose(xyz[mask], domain["xyz"][ids] + arrays["PointData", displacement][mask],
+                                   rtol=0, atol=4e-13)
+        for name in names:
+            values = arrays["PointData", name][mask]
+            require(values.shape == ((len(ids),) if name == "pressure" else (len(ids), 3))
+                    and np.isfinite(values).all(), f"invalid native field {name}")
+            result = fields.setdefault(name, np.empty((len(seen),) + values.shape[1:]))
+            np.testing.assert_array_equal(result[ids[seen[ids]]], values[seen[ids]])
+            result[ids] = values
+        seen[ids] = True
+    require(seen.all() and np.array_equal(vtk.cell_keys(np.concatenate(cells)), vtk.cell_keys(domain["cells"])),
+            "incomplete or altered official volume mesh")
+    return fields
+
+
+def recorded_steps(raw, lock):
+    reports, records = [], {}
+    for line in raw.file("solver.stdout").read_text(encoding="utf-8").splitlines():
+        if line.startswith("solver_report "):
+            reports.append(dict(token.split("=", 1) for token in line.split()[1:]))
+        if line.startswith("fsi_step="):
+            item = dict(token.split("=", 1) for token in line.split())
+            step = int(item["fsi_step"])
+            require(step not in records and len(reports) == 1, "ambiguous accepted-step/solver record")
+            report = reports.pop()
+            gate(int(report["snes_reason"]) > 0 and int(report["ksp_reason"]) > 0,
+                 f"step {step}: native solver recorded a failure")
+            require(int(report["ranks"]) == lock["ranks"] and int(report["dofs"]) == COUNTS["free_rows"],
+                    "solver row count or rank allocation changed")
+            n = int(item["snes_iterations"])
+            require(n > 0 and n == int(report["linear_started"]) == int(report["linear_completed"]),
+                    f"step {step}: failed or unaccounted Newton correction")
+            require(close(float(item["time"]), step * lock["dt"])
+                    and close(float(item["accepted_dt"]), lock["dt"], 1e-17),
+                    f"step {step}: unexpected timestep")
+            records[step] = n
+    require(not reports and list(records) == list(range(lock["first_step"], lock["last_step"] + 1)),
+            "log does not cover the complete ordered stage")
+    return records
+
+
+def step_equations(weak, direct, raw, entry, settings, count, step, prefix, free_map, history, metrics):
+    from fsi_external import return_ratio
+
+    captures = entry["corrections"]
+    require(len(captures) == count, f"step {step}: missing actual returned corrections")
+    n = COUNTS["free_rows"]
+    residuals = direct.read_history(raw.file(entry["snes_residual"]), n, count + 1)
+    states = direct.read_history(raw.file(entry["snes_state"]), n, count + 1)
+    require(np.shape(residuals) == np.shape(states) == (count + 1, n)
+            and np.isfinite(residuals).all() and np.isfinite(states).all(),
+            f"step {step}: invalid raw SNES trajectory")
+    for index, correction in enumerate(captures, 1):
+        require(Path(correction["capture"]).name == f"{prefix}.step-{step}.attempt-1.solve-{index}.petsc",
+                f"step {step}: capture does not fix step, attempt and solve ordinal")
+        data, (state, rhs, delta, action) = independent_equations(weak, raw, correction, settings, metrics)
+        require(np.array_equal(data["free_row"], free_map) and
+                all(np.array_equal(data[key], values) for key, values in history.items()),
+                "frozen row map, mesh or predecessor differs from authenticated inputs")
+        require(np.array_equal(state, states[index-1]) and np.array_equal(rhs, residuals[index-1]),
+                f"step {step}: frozen state or RHS differs from the actual SNES record")
+        require(float(np.dot(delta, delta)) > 0, f"step {step}: no actual Newton update")
+        gate(return_ratio(np.linalg.norm(action - rhs), np.linalg.norm(rhs)) <= 1,
+             f"step {step}: actual KSP return violates the original equation gate")
+    check_snes_rms(residuals[0], residuals[-1], data["representative"][:, 1], step, metrics)
+    metrics["raw_snes_rms_steps"] = metrics.get("raw_snes_rms_steps", 0) + 1
+    return states[-1], data["representative"]
+
+
+def check_snes_rms(initial_residual, final_residual, slots, step, metrics):
+    for name, begin, end, expected in BLOCKS:
+        rows = (slots >= begin) & (slots < end)
+        require(np.count_nonzero(rows) == expected, f"unexpected {name} free-row count")
+        initial = float(np.linalg.norm(initial_residual[rows]) / math.sqrt(expected))
+        final = float(np.linalg.norm(final_residual[rows]) / math.sqrt(expected))
+        require(math.isfinite(initial) and math.isfinite(final), f"step {step}: invalid {name} RMS")
+        ratio = final / (1e-12 + 1e-8 * initial)
+        metrics["max_field_rms_ratio"] = max(ratio, metrics.get("max_field_rms_ratio", 0.0))
+        gate(ratio <= 1, f"step {step}: {name} raw SNES RMS violates the original limit")
+
+
+def check_endpoint_state(old, new, representatives, state, step):
+    reps = tuple(representatives.T)
+    reconstructed = old[reps] + (2/3) * (new[reps] - old[reps])
+    np.testing.assert_allclose(reconstructed, state, rtol=2e-15, atol=1e-18,
+                               err_msg=f"step {step}: SNES stage does not match the accepted checkpoint")
+
+
+def self_contained_datasets(file, keys):
+    import h5py
+
+    for key in keys:
+        require(isinstance(file.get(key, getlink=True), h5py.HardLink),
+                f"missing or linked HDF5 dataset: {key}")
+        data = file[key]
+        require(isinstance(data, h5py.Dataset) and not data.is_virtual and not data.external,
+                f"HDF5 dataset is not stored in the sealed shard: {key}")
+
+
+def read_partition(assets, name, ranks, width):
+    import h5py
+
+    partition = []
+    owner_of = np.full(width, -1, dtype=int)
+    owned_count = np.zeros(width, dtype=int)
+    for rank in range(ranks):
+        with h5py.File(assets.file(f"{name}/rank_{rank}.h5"), "r") as file:
+            self_contained_datasets(file, ("node_ids", "owners"))
+            ids, owners = file["node_ids"][()], file["owners"][()]
+        require(ids.ndim == 1 and ids.shape == owners.shape and ids.dtype.kind in "iu"
+                and owners.dtype.kind in "iu" and np.all((ids > 0) & (ids <= width))
+                and np.all((owners >= 0) & (owners < ranks)) and len(np.unique(ids)) == len(ids),
+                f"partition rank {rank}: invalid node/owner roster")
+        ids = ids.astype(int) - 1
+        require(np.all((owner_of[ids] == -1) | (owner_of[ids] == owners)),
+                f"partition rank {rank}: conflicting owners")
+        owner_of[ids] = owners
+        owned_count[ids] += owners == rank
+        partition.append((ids, owners))
+    require(np.all(owned_count == 1), "partition lacks exactly one owner copy per node")
+    return partition
+
+
+def checkpoint(artifacts, name, partition, mesh, fields, ranks, step, dt):
+    """Authenticate all HDF5 shards and bind their physical/history values to the endpoint."""
+    import h5py
+
+    fmt = "EONSim_checkpoint_v3"
+    if re.fullmatch(r"generation_[0-9]+", Path(name).name):
+        prefix = name + "/"
+    else:
+        stamp, generation = artifacts.file(name + "/current").read_text(encoding="utf-8").split()
+        require(stamp == fmt and re.fullmatch(r"generation_[0-9]+", generation), "unsupported checkpoint pointer")
+        prefix = f"{name}/{generation}/"
+    version, shards, clock_step, clock, next_dt = artifacts.file(prefix + "manifest").read_text().split()
+    require(version == fmt and int(shards) == ranks and int(clock_step) == step
+            and close(float(clock), step * dt) and close(float(next_dt), dt, 1e-17),
+            f"step {step}: checkpoint clock differs from the fixed-step window")
+    width = len(mesh["lumen"]["from_joined"])
+    joined = {key: np.full((width, columns), np.nan) for key, columns in
+              (("previous", 10), ("solid_displacement", 3), ("solid_acceleration", 3),
+               ("mesh_velocity", 3), ("mesh_acceleration", 3), ("fluid_rate", 3))}
+    for rank in range(ranks):
+        part = partition[rank]
+        ids, owners = part
+        with h5py.File(artifacts.file(prefix + f"state_rank{rank}.h5"), "r") as data:
+            keys = {"metadata", "clock", "physical", "reduced", "rigid", "time_metadata",
+                    "solid_displacement", "solid_acceleration", "mesh_velocity", "mesh_acceleration", "fluid_rate"}
+            self_contained_datasets(data, keys)
+            meta = data["metadata"][()]
+            require(meta.shape == (9,) and tuple(meta[:3]) == (3, rank, ranks) and int(meta[8]) == step
+                    and int(meta[3]) == np.count_nonzero(owners == rank) and int(meta[5]) == width
+                    and int(meta[7]) != 0 and np.array_equal(data["clock"][()], [float(clock), float(next_dt)]),
+                    f"checkpoint rank {rank}: inconsistent metadata")
+            require(np.array_equal(data["time_metadata"][()], [1, 0])
+                    and np.isfinite(data["reduced"][()]).all() and data["reduced"].size > 0
+                    and data["rigid"].size == 2 and np.isfinite(data["rigid"][()]).all(),
+                    f"checkpoint rank {rank}: invalid accepted state")
+            for key, values in joined.items():
+                raw = data["physical" if key == "previous" else key][()]
+                require(raw.dtype == np.dtype("<f8") and raw.size == len(ids) * values.shape[1]
+                        and np.isfinite(raw).all(), f"checkpoint rank {rank}: invalid {key}")
+                owned = owners == rank
+                values[ids[owned]] = raw.reshape(len(ids), -1)[owned]
+    require(all(np.isfinite(value).all() for value in joined.values()), "checkpoint owned nodal state is incomplete")
+    physical = joined["previous"]
+    for domain, key, value in [
+        ("lumen", "velocity", physical[:, :3]), ("lumen", "pressure", physical[:, 3]),
+        ("lumen", "mesh_displacement", physical[:, 4:7]), ("lumen", "mesh_velocity", joined["mesh_velocity"]),
+        ("lumen", "fluid_algorithmic_acceleration", joined["fluid_rate"]),
+        ("lumen", "mesh_algorithmic_acceleration", joined["mesh_acceleration"]),
+        ("wall", "velocity", physical[:, 7:10]), ("wall", "displacement", joined["solid_displacement"]),
+        ("wall", "algorithmic_acceleration", joined["solid_acceleration"]),
+    ]:
+        lookup = mesh[domain]["from_joined"]
+        good = lookup >= 0
+        np.testing.assert_array_equal(fields[domain][key][lookup[good]], value[good], err_msg=f"checkpoint {key}")
+    return joined
+
+
+def verify_pipe(repo, raw, assets, lock, config, metrics):
+    require(lock["dt"] == 1e-4 and lock["ranks"] == 32 and lock["threads"] == 1
+            and lock["protocol"] == "FSI-QUAL-01" and lock["last_step"] in (1, 4, 20, 80)
+            and lock["first_step"] == {1: 1, 4: 2, 20: 5, 80: 21}[lock["last_step"]],
+            "unsupported official pipe_3D stage")
+    fields_path = repo / TOOLS / "fsi-validation-01/field-comparison/tools"
+    vtk = module(fields_path / "native_reader.py", "native_reader")
+    physical = module(fields_path / "audit_native.py", "qual01_physical")
+    weak = module(repo / TOOLS / "fsi-qual-01/weak-form/verify.py", "qual01_weak")
+    direct = module(repo / TOOLS / "fsi-validation-01/trajectory/tools/verify_direct_step.py", "qual01_direct")
+
+    initial = config["inputs"]
+    launch = config["effective_args"]
+    deck = Path(launch[launch.index("-case") + 1])
+    part = Path(launch[launch.index("-partition") + 1])
+    linear_prefix = Path(launch[launch.index("-linear_evidence_prefix") + 1]).name
+    require((deck.is_absolute() and deck.resolve() == assets.file(initial["yaml"])) or
+            (not deck.is_absolute() and sha256(raw.file(deck.as_posix())) == lock["yaml_sha256"]),
+            "actual launch deck is outside the verified inputs")
+    require(part.resolve() == assets.file(initial["partition"] + "/manifest.yaml").parent,
+            "actual launch partition is outside the verified inputs")
+    require(sha256(assets.file(initial["yaml"])) == lock["yaml_sha256"]
+            and sha256(assets.file(initial["partition"] + "/manifest.yaml")) == lock["partition_sha256"],
+            "deck or partition digest disagrees with the run lock")
+    for name, value in lock["mesh_sha256"].items():
+        require(sha256(assets.file(initial["mesh_inputs"][name])) == value, "mesh digest disagrees with the run lock")
+    require(sha256(assets.file(initial["dependencies"])) == lock["dependencies"]["configuration_sha256"],
+            "dependency receipt differs from the run lock")
+    partition = read_partition(assets, initial["partition"], lock["ranks"], COUNTS["points"])
+    enrolled = checked_inputs(vtk, assets)
+    working = checked_inputs(vtk, raw)
+    official = assets.root / initial["official"]
+    mesh, groups, pairs, tris, areas = vtk.load_mesh(enrolled, official)
+    for name in DOMAINS:
+        mesh[name]["name"] = name
+    faces = physical.oriented_faces(enrolled, official, mesh)
+    sections = {height: physical.cut_section(mesh["lumen"]["xyz"], mesh["lumen"]["cells"], height)
+                for height in (1, 5, 9)}
+    with np.load(assets.file(initial["rows_and_mesh"]), allow_pickle=False) as bundle:
+        require(set(bundle.files) == {"free_row", "xyz", "fluid_tets", "solid_tets", "pressure_faces",
+                                     "pressure_parent"}, "invalid authenticated canonical row/topology arrays")
+        topology = {key: bundle[key] for key in bundle.files if key != "free_row"}
+        free_map = bundle["free_row"]
+    thresholds = config["cross_max_relative_l2"]
+    require(set(thresholds) == SIX and all(0 < limit < 1 for limit in thresholds.values()), "bad cross-code benchmark")
+    mass_budget = config["mass_interval_abs"]
+    require(type(mass_budget) in (int, float) and math.isfinite(mass_budget) and mass_budget > 0,
+            "no pre-registered mass closure budget")
+    taken = recorded_steps(raw, lock)
+    index = read(raw.file("audit-index.json"))
+    require(set(index) == {str(step) for step in taken}, "raw audit index does not cover the stage")
+    require(set(config["reference_steps"]) == set(index), "reference does not cover every endpoint")
+    wall_rows = groups["interface_all"]
+    dt, ranks = lock["dt"], lock["ranks"]
+    width = COUNTS["points"]
+    previous = None
+    history = {key: np.zeros((width, 10 if key == "previous" else 3))
+               for key in ("previous", *weak.RATES)}
+    if lock["first_step"] > 1:
+        old = config["predecessor"]
+        prior_step = lock["first_step"] - 1
+        previous = {name: snapshot(vtk, enrolled, assets.file(old[name]), mesh[name], ranks)
+                    for name in DOMAINS}
+        history = checkpoint(assets, old["checkpoint"], partition, mesh, previous, ranks, prior_step, dt)
+        _, current_generation = assets.file(old["checkpoint"] + "/current").read_text().split()
+        require(Path(launch[launch.index("-restart") + 1]).resolve() ==
+                (assets.root / old["checkpoint"] / current_generation).resolve(),
+                "verified predecessor differs from the restart argument")
+    else:
+        require("-restart" not in config["effective_args"], "cold stage had a restart argument")
+
+    for step, count in taken.items():
+        entry, ref = index[str(step)], config["reference_steps"][str(step)]
+        settings = read(assets.file(ref["weak_settings"]))
+        require(settings["expected_counts"] == COUNTS, "weak-form topology coverage differs")
+        current = {name: snapshot(vtk, working, raw.file(entry[name]), mesh[name], ranks) for name in DOMAINS}
+        native_ref = {name: snapshot(vtk, enrolled, assets.file(ref[name]), mesh[name], ranks) for name in DOMAINS}
+        for domain, keys in DOMAINS.items():
+            for key in keys:
+                v, r = current[domain][key], native_ref[domain][key]
+                ratio = float(np.linalg.norm(v - r) / (1e-12 * np.sqrt(r.size) + 1e-8 * np.linalg.norm(r)))
+                gate(math.isfinite(ratio) and ratio <= 1, f"step {step}: {domain}.{key} native nodal limit failed")
+                metrics["max_nine_field_ratio"] = max(metrics.get("max_nine_field_ratio", 0.0), ratio)
+        sv = vtk.sv_snapshot(enrolled, assets.file(ref["svfsi"]), mesh)
+        require(Path(ref["svfsi"]).name == f"result_{step:03d}.vtu",
+                f"step {step}: official reference VTU does not identify the intended endpoint")
+        six = physical.error_metrics(sv, current, mesh, tris, areas, wall_rows, pairs)
+        require(set(six) == SIX, "incomplete cross-code field roster")
+        for key, result in six.items():
+            value, scale = result["relative_l2"], thresholds[key]
+            measure = float(areas.sum() if key == "interface_motion" else
+                            mesh["lumen" if key.startswith(("fluid_", "ale_")) else "wall"]["weights"].sum())
+            if result["reference_l2"] / math.sqrt(measure) < 1e-4:
+                gate(result["absolute_rms"] <= max(1e-12, 1e-4 * scale), f"step {step}: near-zero {key} failed")
+            else:
+                gate(value is not None and math.isfinite(value) and value <= scale,
+                     f"step {step}: {key} exceeds the registered reference benchmark")
+        now = step * dt
+        for name, key in (("lumen", "mesh_displacement"), ("wall", "displacement")):
+            start = previous[name][key] if previous else np.zeros_like(current[name][key])
+            end = current[name][key]
+            minima = [vtk.jacobian(state, mesh[name])["min"] for state in (end, start + (2/3) * (end - start))]
+            gate(all(math.isfinite(j) and j > 0 for j in minima), f"step {step}: invalid {name} Jacobian")
+            metrics["min_jacobian"] = min(metrics.get("min_jacobian", math.inf), *minima)
+        observable = physical.record(current, previous, mesh, wall_rows, pairs, faces, sections, now, now - dt)
+        volume = observable["volumes"]["lumen"]["current"]
+        old_displacement = previous["lumen"]["mesh_displacement"] if previous else np.zeros_like(current["lumen"]["mesh_displacement"])
+        old_volume = np.abs(np.linalg.det(vtk.tetra_edges(mesh["lumen"]["xyz"] + old_displacement,
+                                                          mesh["lumen"]["cells"]))).sum() / 6
+        terms = [value["interval_relative_fluid_volume"] for name, value in observable["faces"].items()
+                 if name.startswith("lumen_")]
+        require(terms and all(math.isfinite(value) for value in terms), "missing or nonfinite lumen fluxes")
+        # Reynolds balance uses velocity relative to the moving face. The reader subtracts the sweep.
+        mass = abs(float(volume - old_volume + sum(terms)))
+        require(math.isfinite(mass), "nonfinite native mass balance")
+        metrics["max_interval_mass_defect"] = max(metrics.get("max_interval_mass_defect", 0.0), mass)
+        gate(mass <= mass_budget, f"step {step}: reconstructed volume/relative-flux mass balance failed")
+        for key in ("ale_wall_displacement_jump_max", "fluid_wall_velocity_jump_max", "ale_wall_velocity_jump_max"):
+            gate(observable["interface"][key] == 0, f"step {step}: {key}")
+        power(repo, raw, assets, {"candidate": entry["power_prefix"], "reference": ref["power_prefix"]},
+              ranks, step, now, dt, metrics)
+        state, representatives = step_equations(weak, direct, raw, entry, settings, count, step,
+                                                linear_prefix, free_map, {**topology, **history}, metrics)
+        new_history = checkpoint(raw, entry["checkpoint"], partition, mesh, current, ranks, step, dt)
+        check_endpoint_state(history["previous"], new_history["previous"], representatives, state, step)
+        previous, history = current, new_history
+        metrics["steps_checked"] = metrics.get("steps_checked", 0) + 1
+    endpoint = Path(launch[launch.index("-checkpoint") + 1])
+    relative = endpoint.relative_to(raw.root).as_posix() if endpoint.is_absolute() else endpoint.as_posix()
+    stamp, generation = raw.file(relative + "/current").read_text(encoding="utf-8").split()
+    require(stamp == "EONSim_checkpoint_v3" and re.fullmatch(r"generation_[0-9]+", generation)
+            and entry["checkpoint"] in {relative, f"{relative}/{generation}"},
+            "release pointer does not name the independently verified endpoint")
+    raise Unavailable("release blocked: final SNES RMS uses captured residuals without independent "
+                      "assembly at the accepted state; checkpoint v3 reduced values lack a verified "
+                      "per-rank row ordering and time-layer mapping to the accepted solution")

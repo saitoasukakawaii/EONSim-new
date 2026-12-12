@@ -1,0 +1,58 @@
+{
+  "R-historical": {
+    "decision": "REUSE",
+    "run": "865",
+    "reason": "matching identity and prior scoped acceptance"
+  },
+  "R-reread": {
+    "decision": "REVERIFY",
+    "run": "865",
+    "reason": "matching raw originals can close the evidence gap"
+  },
+  "R-full_independent": {
+    "decision": "BLOCKED",
+    "reason": "required evidence or runnable inputs are missing"
+  },
+  "A-historical": {
+    "decision": "REUSE",
+    "run": "862",
+    "reason": "matching identity and prior scoped acceptance"
+  },
+  "A-reread": {
+    "decision": "REVERIFY",
+    "run": "862",
+    "reason": "matching raw originals can close the evidence gap"
+  },
+  "A-full_independent": {
+    "decision": "BLOCKED",
+    "reason": "required evidence or runnable inputs are missing"
+  },
+  "B-historical": {
+    "decision": "REUSE",
+    "run": "863",
+    "reason": "matching identity and prior scoped acceptance"
+  },
+  "B-reread": {
+    "decision": "REVERIFY",
+    "run": "863",
+    "reason": "matching raw originals can close the evidence gap"
+  },
+  "B-full_independent": {
+    "decision": "BLOCKED",
+    "reason": "required evidence or runnable inputs are missing"
+  },
+  "C-historical": {
+    "decision": "REUSE",
+    "run": "864",
+    "reason": "matching identity and prior scoped acceptance"
+  },
+  "C-reread": {
+    "decision": "REVERIFY",
+    "run": "864",
+    "reason": "matching raw originals can close the evidence gap"
+  },
+  "C-full_independent": {
+    "decision": "BLOCKED",
+    "reason": "required evidence or runnable inputs are missing"
+  }
+}

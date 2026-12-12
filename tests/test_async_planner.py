@@ -180,6 +180,8 @@ class OfficialPipePlan(unittest.TestCase):
                         decision=[('R', 'REUSE'), ('A', 'REVERIFY'), ('B', 'RUN'), ('C', 'BLOCKED')],
                         verifier={'kind': 'external', 'command': [
                             '{python}', '{inputs}/audit.py', '{work}', '{verdict}', '@first@', '@last@', '@mode@']})
+        if experiment == "prediction":
+            settings["decision"] = [("A", "RUN"), ("B", "RUN")]
         return generate(Namespace(**(settings | overrides)))
 
     def test_qualification_only_runs_new_work(self):
@@ -195,6 +197,7 @@ class OfficialPipePlan(unittest.TestCase):
             self.assertIn('-fsi_matrix_free', item['command'])
             self.assertNotIn('-fsi_reduced_pc', item['command'])
             self.assertIn('-linear_evidence_prefix', item['command'])
+            self.assertEqual(item['command'][item['command'].index('-fsi_power_audit_step') + 1], '-1')
         with self.assertRaisesRegex(ValueError, 'no RUN'):
             self.render('qualification', decision=[(arm, 'REUSE') for arm in 'RABC'])
 
@@ -211,6 +214,8 @@ class OfficialPipePlan(unittest.TestCase):
             self.assertNotIn('-restart', item['command'])
             self.assertNotIn('-linear_evidence_prefix', item['command'])
             self.assertIn('-log_view', item['command'])
+        with self.assertRaisesRegex(ValueError, 'two RUN'):
+            self.render('prediction', decision=[('A', 'REUSE'), ('B', 'RUN')])
         with self.assertRaisesRegex(ValueError, 'formal 80-step'):
             self.render('prediction', pairs=1)
 
