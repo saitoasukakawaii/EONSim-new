@@ -1,4 +1,8 @@
 """Offline ASYNC-01..03 checks. No solver or live Slurm credentials needed."""
+from argparse import Namespace
+from copy import deepcopy
+import hashlib
+import json
 from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
@@ -6,8 +10,13 @@ import unittest
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from scripts.workflow.common import ROOT, input_digest
+from scripts.workflow.examples.fsi_restart_probe import audited_partition
+from scripts.workflow.fsi_evidence import classify
+from scripts.workflow.examples.fsi_auto import generate, registered
 from scripts.workflow.planner import load_spec, plan
 from scripts.workflow.resources import probe
+from scripts.workflow.scheduler import account, submit
 
 
 def task(name, **overrides):
@@ -63,6 +72,44 @@ class Planner(unittest.TestCase):
                            {"command": ["solver"]}):
             with self.assertRaises(ValueError):
                 self.make(seed, {**follow, **patch_data})
+
+    def test_exclusive_whole_node_budget_preserves_case_memory(self):
+        with patch('subprocess.check_output', return_value='node01|128|1|infinite|idle\n'), \
+                patch('socket.gethostname', return_value='node01.site'), \
+                patch('scripts.workflow.resources.available_memory_mib', return_value=64000):
+            with self.assertRaises(ValueError):
+                probe('debug', Path('.'), 64001)
+            inv = probe('debug', Path('.'), 48000)
+        self.assertEqual((inv['mem_mb'], inv['slurm_mem_mb'], inv['host_available_mb']), (48000, 1, 64000))
+        cfg = dict(partition='debug', max_parallel=2, defaults=dict(mem_mb=256), cases=[task('a'), task('b')])
+        result = plan(cfg, dict(inv, free_disk_mb=4096), [])
+        self.assertEqual(result['max_parallel'], 1)
+        self.assertEqual(result["upper_bounds"], dict(
+            task_cpu_hours=2, reserved_cpu_hours=256, peak_requested_mib=256, attempts_disk_mib=2048))
+        resource = result['cases'][0]['resources']
+        self.assertEqual(resource['mem_mb'], 256)
+        self.assertTrue(resource['exclusive'])
+        with patch('subprocess.run') as sbatch:
+            sbatch.return_value.stdout = '37\n'
+            self.assertEqual(submit(Path('/batch'), 'name', 'sha', result, resource, 2, 1), '37')
+            argv = sbatch.call_args.args[0]
+            for flag in ('--mem=0', '--exclusive', '--nodelist=node01', '--array=0-1%1'):
+                self.assertIn(flag, argv)
+
+    def test_legacy_slurm_keeps_element_status_and_rss(self):
+        rows = ("938_[1-2]|PENDING|0:0|None assigned||0|token\n"
+                "938_0|FAILED|1:0|node01||3|token\n"
+                "938_0.batch|COMPLETED|0:0|node01|11.2M|3|batch\n"
+                "938_1|COMPLETED|0:0|node01||2|token\n")
+        with patch("subprocess.check_output", return_value=rows) as query:
+            data = account(["938_0", "938_1", "938_2"])
+        args = query.call_args.args[0]
+        self.assertNotIn("--array", args)
+        self.assertEqual(args[args.index("-j") + 1], "938")
+        self.assertEqual(set(data), {"938_0", "938_1"})
+        self.assertEqual(data["938_0"]["state"], "FAILED")
+        self.assertEqual(data["938_0"]["max_rss_mb"], 12)
+        self.assertEqual(data["938_1"]["state"], "COMPLETED")
 
     def test_history(self):
         samples = [dict(id="a", ranks=r, elapsed_s=t, max_rss_mb=100, status=status)
@@ -129,6 +176,208 @@ class Planner(unittest.TestCase):
         for invalid in (pairs[:-1], pairs[2:], [{**pairs[0], "binary": "other"}, *pairs[1:]]):
             with self.assertRaises(ValueError):
                 self.make(*invalid)
+
+
+class OfficialPipePlan(unittest.TestCase):
+    def settings(self, experiment, **overrides):
+        settings = dict(experiment=experiment, directory=Path('inputs'), binary='/opt/eonsim',
+                        partition='debug', mem_mb=32768, minutes=60, disk_mb=100,
+                        max_parallel=1, verifier_input=[], retries=1, pairs=3, steps=80,
+                        decision=[('R', 'REUSE'), ('A', 'REVERIFY'), ('B', 'RUN'), ('C', 'BLOCKED')],
+                        verifier={'kind': 'external', 'command': [
+                            '{python}', '{root}/scripts/workflow/fsi_external.py', '{work}', '{verdict}',
+                            '--repo', '{root}', '--spec', '{inputs}/@arm@-@solver_arm@-@run@.json']})
+        if experiment == "prediction":
+            settings["decision"] = [("A", "RUN"), ("B", "RUN")]
+        return Namespace(**(settings | overrides))
+
+    def render(self, experiment, **overrides):
+        return generate(self.settings(experiment, **overrides))
+
+    def registration(self, experiment="qualification"):
+        tmp = TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name)
+        registry = ROOT / "docs/research/data/fsi-auto-01-12/registry.json"
+        history = json.loads(registry.read_text(encoding="utf-8"))
+        requests = {r["identity"]["case_id"].split("-")[-1]: dict(
+            identity=r["identity"], scopes=["native_nine_fields"], fresh_inputs_ready=False)
+            for r in history["runs"] if r["identity"]["protocol"] == "FSI-QUAL-01"}
+        args = self.settings(experiment, registry=registry, requests=root / "requests.json",
+                             decisions=root / "decisions.json")
+        return args, requests
+
+    def test_existing_restart_probes_are_reused_only_for_configuration(self):
+        args, _ = self.registration()
+        registry = json.loads(args.registry.read_text(encoding="utf-8"))
+        probes = [r for r in registry["runs"] if r["identity"]["protocol"] == "FSI-AUTO-10 probe"]
+        self.assertEqual(len(probes), 3)
+        for probe in probes:
+            request = dict(identity=dict(probe["identity"], source_sha="e" * 40),
+                           scopes=["effective_restart"], fresh_inputs_ready=True)
+            verdict = classify(registry, request)
+            self.assertEqual((verdict["decision"], verdict["run"]), ("REUSE", probe["run_id"]))
+            request["scopes"] = ["native_nine_fields"]
+            self.assertEqual(classify(registry, request)["decision"], "BLOCKED")
+
+    def test_partition_change_after_inventory_cannot_redefine_expected_tree(self):
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp)
+            for name in ["manifest.yaml"] + [f"rank_{i}.h5" for i in range(32)]:
+                (path / name).write_bytes(name.encode())
+            expected = input_digest(path)
+            manifest = input_digest(path / "manifest.yaml")
+            roster = "".join(f"{input_digest(p)}  ./{p.name}\n" for p in sorted(path.iterdir()))
+            inventory = hashlib.sha256(roster.encode()).hexdigest()
+
+            def swap_after_read(p):
+                digest = input_digest(p)
+                if p.name == "rank_0.h5":
+                    p.write_bytes(b"changed")
+                return digest
+
+            with patch("scripts.workflow.examples.fsi_restart_probe.input_digest", swap_after_read):
+                self.assertEqual(audited_partition(path, inventory, manifest), expected)
+            self.assertNotEqual(input_digest(path), expected)
+            with self.assertRaisesRegex(ValueError, "audited inventory"):
+                audited_partition(path, inventory, manifest)
+
+    def test_historical_no_run_keeps_scoped_decisions(self):
+        args, requests = self.registration()
+        requests["C"]["scopes"] = ["native_original_endpoints"]
+        requests["R"]["scopes"] = ["every_correction_independent_weak_form"]
+        args.requests.write_text(json.dumps(requests), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "no RUN"):
+            registered(args)
+        results = json.loads(args.decisions.read_text(encoding="utf-8"))
+        self.assertTrue(all(row["decision"] == "BLOCKED" for row in results.values()))
+
+    def test_rejects_cross_arm_before_classification_or_receipt(self):
+        args, requests = self.registration()
+        for scopes in (["native_nine_fields"], ["native_original_endpoints"], ["mass_balance"]):
+            with self.subTest(scopes=scopes):
+                wrong = deepcopy(requests)
+                wrong["B"] = dict(wrong["A"], scopes=scopes)
+                args.requests.write_text(json.dumps(wrong), encoding="utf-8")
+                with patch("scripts.workflow.fsi_evidence.classify") as classify:
+                    with self.assertRaisesRegex(ValueError, "B: registered arm"):
+                        registered(args)
+                    classify.assert_not_called()
+                self.assertFalse(args.decisions.exists())
+
+    def test_rejects_relabelled_operator_and_wrong_window(self):
+        args, requests = self.registration()
+        for other in ("A", "C"):
+            wrong = deepcopy(requests)
+            wrong["B"]["identity"]["solver_options"] = requests[other]["identity"]["solver_options"]
+            args.requests.write_text(json.dumps(wrong), encoding="utf-8")
+            with self.subTest(other=other), self.assertRaisesRegex(ValueError, "B: registered solver"):
+                registered(args)
+            self.assertFalse(args.decisions.exists())
+        requests["A"]["identity"]["last_step"] = 4
+        args.requests.write_text(json.dumps(requests), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "A: registered arm or window"):
+            registered(args)
+        self.assertFalse(args.decisions.exists())
+
+    def test_prediction_legs_require_explicit_distinct_predictor_values(self):
+        args, history = self.registration("prediction")
+        requests = {leg: deepcopy(history["A"]) for leg in "AB"}
+        requests["A"]["identity"]["solver_options"] += ["-nonlinear_step_predict_newton", "0"]
+        for bad in ([], ["-nonlinear_step_predict_newton", "0"],
+                    ["-nonlinear_step_predict_newton", "0", "-nonlinear_step_predict_newton", "1"]):
+            requests["B"]["identity"]["solver_options"] = history["A"]["identity"]["solver_options"] + bad
+            args.requests.write_text(json.dumps(requests), encoding="utf-8")
+            with self.subTest(bad=bad), self.assertRaisesRegex(ValueError, "B:"):
+                registered(args)
+            self.assertFalse(args.decisions.exists())
+
+    def test_mixed_registration_checks_run_before_publishing(self):
+        args, requests = self.registration()
+        direct = self.render("qualification", decision=[
+            (arm, "RUN" if arm == "R" else "REUSE") for arm in "RABC"])["cases"][0]["command"]
+        options = direct[direct.index("-checkpoint") + 2:]
+        requests["R"]["fresh_inputs_ready"] = True
+        requests["R"]["identity"]["dependencies"]["partition_tree"] = "d"*64
+        requests["R"]["identity"].update(solver_options=options, binary_sha256="d"*64,
+                                         yaml_sha256="d"*64, partition_sha256="d"*64,
+                                         mesh_sha256={k: "d"*64 for k in ("lumen.msh", "wall.msh")})
+        args.requests.write_text(json.dumps(requests), encoding="utf-8")
+        with patch("scripts.workflow.examples.fsi_auto.sha256", return_value="e"*64):
+            with self.assertRaisesRegex(ValueError, "R: registered inputs"):
+                registered(args)
+        self.assertFalse(args.decisions.exists())
+        with patch("scripts.workflow.examples.fsi_auto.sha256", return_value="d"*64), \
+                patch("scripts.workflow.examples.fsi_auto.input_digest", return_value="d"*64):
+            cases = registered(args)["cases"]
+        self.assertEqual([c["id"] for c in cases], ["pipe-r-01", "pipe-r-04", "pipe-r-20", "pipe-r-80"])
+        self.assertEqual(cases[0]["command"], direct)
+
+    def test_direct_arm_keeps_capture_without_flexible_krylov_guard(self):
+        cases = self.render("qualification", decision=[(arm, "RUN") for arm in "RABC"])["cases"]
+        for item in cases:
+            arm = item["id"].split("-")[1].upper()
+            cmd = item["command"]
+            self.assertIn(f"/{arm}-{arm}-", item["verify"]["command"][-1])
+            self.assertIn("-linear_evidence_prefix", cmd)
+            self.assertIn("-linear_report", cmd)
+            if arm == "R":
+                self.assertEqual(cmd[cmd.index("-ksp_type") + 1], "preonly")
+                self.assertEqual(cmd[cmd.index("-pc_factor_mat_solver_type") + 1], "superlu_dist")
+                self.assertNotIn("-nonlinear_true_residual", cmd)
+            else:
+                self.assertEqual(cmd[cmd.index("-nonlinear_true_residual") + 1], "true")
+
+    def test_registered_input_lock_must_cover_every_file(self):
+        case = task("probe", inputs=["a", "b"], expected_inputs={"a": "a"*64})
+        inv = dict(partition="debug", nodes=1, cpus_per_node=64, mem_mb=65536,
+                   free_disk_mb=4096, max_minutes=120)
+        with self.assertRaisesRegex(ValueError, "incomplete expected input"):
+            plan(dict(partition="debug", cases=[case]), inv, [])
+
+    def test_diagnostic_cannot_release_production(self):
+        for experiment in ("qualification", "prediction"):
+            settings = self.settings(experiment)
+            settings.verifier["command"].extend(["--profile", "four_vec"])
+            with self.assertRaisesRegex(ValueError, "pinned pipe verifier"):
+                generate(settings)
+
+    def test_qualification_only_runs_new_work(self):
+        spec = self.render('qualification')
+        inventory = dict(partition='debug', nodes=1, cpus_per_node=64,
+                         mem_mb=65536, free_disk_mb=4096, max_minutes=120)
+        cases = plan(spec, inventory, [])['cases']
+        self.assertEqual([item['id'] for item in cases], ['pipe-b-01', 'pipe-b-04', 'pipe-b-20', 'pipe-b-80'])
+        self.assertEqual([item.get('restart_from') for item in cases], [None, 'pipe-b-01', 'pipe-b-04', 'pipe-b-20'])
+        self.assertEqual([(c["verify"]["scope"]["first"], c["verify"]["scope"]["last"]) for c in cases],
+                         [(1, 1), (2, 4), (5, 20), (21, 80)])
+        for item in cases:
+            self.assertIn('-fsi_matrix_free', item['command'])
+            self.assertNotIn('-fsi_reduced_pc', item['command'])
+            self.assertIn('-linear_evidence_prefix', item['command'])
+            self.assertEqual(item['command'][item['command'].index('-fsi_power_audit_step') + 1], '-1')
+        with self.assertRaisesRegex(ValueError, 'no RUN'):
+            self.render('qualification', decision=[(arm, 'REUSE') for arm in 'RABC'])
+
+    def test_formal_pairs_use_continuous_cold_start_and_lightweight_metrics(self):
+        spec = self.render('prediction')
+        inventory = dict(partition='debug', nodes=1, cpus_per_node=64,
+                         mem_mb=65536, free_disk_mb=4096, max_minutes=120)
+        cases = plan(spec, inventory, [])['cases']
+        self.assertEqual([item['pair']['arm'] for item in cases], list('ABBAAB'))
+        for item, prediction in zip(cases, '011001'):
+            self.assertTrue(item['resources']['exclusive'])
+            self.assertIn(f"/{item['pair']['arm']}-A-", item["verify"]["command"][-1])
+            self.assertNotIn('-fsi_matrix_free', item['command'])
+            self.assertEqual(item['command'][-2:], ['-nonlinear_step_predict_newton', prediction])
+            self.assertEqual(item["verify"]["scope"], dict(profile="pipe", first=1, last=80, case=item["id"]))
+            self.assertNotIn('-restart', item['command'])
+            self.assertNotIn('-linear_evidence_prefix', item['command'])
+            self.assertIn('-log_view', item['command'])
+        with self.assertRaisesRegex(ValueError, 'two RUN'):
+            self.render('prediction', decision=[('A', 'REUSE'), ('B', 'RUN')])
+        with self.assertRaisesRegex(ValueError, 'formal 80-step'):
+            self.render('prediction', pairs=1)
 
 
 if __name__ == "__main__":

@@ -10,12 +10,18 @@ from . import notify, planner, resources, resume, submit, worker
 from .common import ROOT, atomic, input_digest, read, sha256, source, write
 
 
-def prepare(batch: Path, spec: Path, inventory: Path | None, history: Path | None):
+def prepare(batch: Path, spec: Path, inventory: Path | None, history: Path | None,
+            whole_node_memory_mb: int | None = None):
     if batch.exists():
         raise ValueError("use a fresh batch directory or resume the existing one")
     spec_hash = sha256(spec)
     cfg = planner.load_spec(spec)
-    inv = read(inventory) if inventory else resources.probe(cfg["partition"], batch.parent)
+    if inventory and whole_node_memory_mb is not None:
+        raise ValueError("whole-node memory mode requires live Slurm and host probes")
+    inv = (read(inventory) if inventory else
+           resources.probe(cfg["partition"], batch.parent, whole_node_memory_mb))
+    if inventory and "whole_node" in inv:
+        raise ValueError("whole-node memory mode cannot use an offline inventory")
     past = read(history) if history else []
     plan = planner.plan(cfg, inv, past["history"] if isinstance(past, dict) else past)
     plan.update(source_sha=source(), root=str(ROOT), spec_sha256=spec_hash)
@@ -45,6 +51,8 @@ def prepare(batch: Path, spec: Path, inventory: Path | None, history: Path | Non
                     raise ValueError(f"input changed during copy: {path}")
             staged[key] = (case["id"], digests)
         case["input_set"], case["input_sha256"] = staged[key]
+        if case.get("expected_inputs", case["input_sha256"]) != case["input_sha256"]:
+            raise ValueError(f"{case['id']}: staged inputs differ from registered decision")
         if case.get("binary"):
             binary = (ROOT / case["binary"]).resolve(strict=True)
             if not binary.is_file() or not os.access(binary, os.X_OK):
@@ -77,6 +85,8 @@ def main():
             p.add_argument("spec", type=Path)
             p.add_argument("--inventory", type=Path)
             p.add_argument("--history", type=Path)
+            p.add_argument("--whole-node-memory-mib", type=int,
+                           help="budget for the measured local compute node with Slurm RealMemory=1")
         if name in ("submit", "watch", "tick", "notify"):
             p.add_argument("--hook", type=Path, required=name == "notify")
         if name in ("submit", "watch"):
@@ -96,7 +106,7 @@ def main():
     if hook and (not hook.is_absolute() or not hook.is_file() or not os.access(hook, os.X_OK)):
         parser.error("hook must be an absolute path to a trusted executable")
     if op == "plan":
-        prepare(batch, args.spec, args.inventory, args.history)
+        prepare(batch, args.spec, args.inventory, args.history, args.whole_node_memory_mib)
     elif op == "worker":
         return worker.run(batch, args.token, args.digest)
     elif op == "reconcile":

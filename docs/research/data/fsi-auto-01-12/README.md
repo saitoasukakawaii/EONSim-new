@@ -1,0 +1,177 @@
+# Independent FSI evidence and ASYNC interface
+
+## Historical and fresh work
+
+The continuous 80-step controls are R865, A862, B863 and C864. They share
+source baseline `c75fecabdbc7e1d837805652980cbedf74de1af9`, Open MPI compatibility
+tree `c6c54f0c41899eed56727f503547c85e4235b0f8`, ELF
+`fb227117f68963b4b64f09d8974dda42473ccaa5bac409bd97eb951ef1984a43`,
+PETSc 3.23.7 Release, Open MPI 4.1.8 and 32 MPI ranks with one thread each.
+The configured YAML SHA-256 is
+`ea4b3625b427c1f6c47c1721cbf89e68d524b9e34a55758495f3451fe485b728`.
+The audited input partition manifest SHA-256 is
+`5ae4c77643a0e2a60b9dfc5e2c7d81fb0625b8639fdefa252a9f5da5169344e4`.
+Map 823 authenticates a reference set of 32 shards. The historical job logs lack their own authenticated shard digests.
+
+The capture ELF
+`4ac267c6ef0b7c35c0dd3ea2f2addf8f6d5386fbb9dc94d29db34d63d8a326c6`
+is from effective tree `94e8746dadc0b6905f4a54e6a13be617bc02bbb4`.
+A868, B869 and C870 have 18 independently reassembled anchor corrections per
+arm, at steps 1, 13, 40, 51, 64 and 80. R916 has 240 archived original four-Vec
+returns. The fourth Vec is the DUT operator action. The older full-domain
+direct weak-form anchors also have a separate first-source identity. Each scope
+belongs to the exact job and original archive inspected.
+
+The historical findings remain scoped to their original runs. The four
+strict historical requests are BLOCKED for automatic reuse because each
+job lacks a pinned shard inventory. Reopen originals for the checks
+that do not require that provenance. Jobs 941_0 through 941_2 are eligible
+for REUSE solely for the effective restart setting on their exact identities.
+A candidate needs RUN only
+when its relevant identity or explicitly needed capture changes and fresh
+inputs are ready. A clean Git commit change alone triggers no work. Historical
+timing must remain separate from a newly built ELF, a heavy-capture run, or
+a segmented restart run.
+
+## ASYNC contract
+
+```json
+{
+  "kind": "external",
+  "command": ["{python}", "{root}/scripts/workflow/fsi_external.py", "{work}", "{verdict}",
+              "--repo", "{root}", "--spec", "{inputs}/@run@.json", "--assets", "{inputs}"],
+  "timeout_s": 600
+}
+```
+
+The timeout is an example for a small replay. Budget full weak-form/CSR
+qualification in the allocation according to a measured first-step rehearsal.
+Python needs NumPy, SciPy and h5py for the full profile. Submit the spec and
+reference assets through ASYNC's pinned inputs. The verifier reads the attempt
+and writes only the fresh verdict. The ASYNC worker reseals/verifies the
+original archive before accepting a result.
+
+Every spec has `schema: 1`, `profile`, `config` and an `asset_sha256` map
+from asset-root relative filenames to byte SHA-256. Offline profiles also
+require an independently pinned `raw_sha256` map. The supported profiles are:
+
+| Profile | Evidence and PASS scope |
+|---|---|
+| `four_vec` | `config.captures` and `config.rows`. Read real PETSc state, RHS, returned correction and DUT action. Recompute the original residual bound. |
+| `weak_form` | `config.capture`, `config.bundle` and pinned asset `config.settings`. Run the existing QUAL-01 full-domain independent weak form with complex-step direction and CSR. |
+| `signed_power` | Candidate and reference prefixes, physical `step`, `time`, `dt` and `ranks`. Every original per-rank terms/sums pair is checked. Replay uses exact sums of the stored binary64 products. |
+| `svfsi_frozen` | `config.capture_dir` and `config.calls`, for example `[["FS",4]]`. Invoke the QUAL-02 original frozen solver reader. Native status, owner-only residual and fixed component checks stay separate from endpoint eligibility. |
+| `pipe` | Fixed-step stage checks described below. Release requires the complete authenticated stage including endpoint and reduced state checks. |
+
+PASS/FAIL/BLOCKED use exit codes 0/1/2 and matching JSON with a `profile`
+field. The command above defaults to `pipe`. For an offline replay, supply
+`--profile` with the exact diagnostic profile in the spec. Keep the default
+invocation for physics-dependent stages.
+Malformed or missing originals produce BLOCKED. Measured violations
+produce FAIL. Scalar history and successful process returns cannot release
+a scientific gate.
+
+The pinned inputs and worker-sealed manifest authenticate the bytes used
+by this adapter. The QUAL Python readers are supplied by the audited
+`--repo` checkout. The official generator expands `@run@` into the ASYNC case ID.
+The full verifier independently assembles the accepted endpoint residual
+and checks the stored reduced state including ghosts against the physical
+solution and row layout. Historical 862 step 1 exercises the latter check.
+Run `python -B docs/research/data/fsi-auto-01-12/replay_reduced.py ARCHIVE862 PART32 MAP823`
+with the independently registered partition and row map. A complete
+end-to-end production release remains blocked by the inputs listed below.
+
+### Full official stage inputs
+
+- Spec `identity` carries case, source SHA, relevant source tree or SHA-256,
+  ELF, YAML, both meshes, partition manifest, dependencies, ranks/threads,
+  binding, exact solver options, initial-state identity, output protocol,
+  step bounds, dt and protocol. `async_case_id` binds the result to the
+  planned ASYNC ID.
+- `config.effective_args` is the ordered argument tail after the executable.
+  Use `@work@`, `@assets@` and, on resumed stages, `@predecessor@` for
+  the actual attempt, asset and prior checkpoint-generation directories.
+  `solver_option_indices` identifies positions in this tail corresponding
+  to the locked solver options.
+- `config.inputs` supplies `yaml`, `partition` (directory),
+  `mesh_inputs` keyed by the lock's two mesh names, `dependencies`
+  (build/runtime receipt), `official` (root of the original svFSI deck/mesh)
+  and `rows_and_mesh` (canonical NPZ containing `free_row`, `xyz`,
+  `fluid_tets`, `solid_tets`, `pressure_faces`, `pressure_parent`).
+  Pin every original partition shard and the complete official mesh.
+- The sealed attempt contains `launch.json`, `run.exit`, `solver.stdout` and
+  `audit-index.json`. The index is keyed by step. Each entry points to its
+  `lumen`/ `wall` PVTUs, `checkpoint` generation (or v3 pointer directory),
+  `snes_state`, `snes_residual`, `power_prefix` and ordered `corrections`.
+  Each correction has `capture` and `bundle`. The raw SNES streams for each
+  physical step contain the initial state/residual, one record per Newton
+  update, and the final accepted state/residual. State and RHS at each
+  frozen correction must match the respective SNES record. Every native
+  checkpoint shard and all raw VTK pieces are checked.
+- Each matching `config.reference_steps` entry points to the original
+  EONSim native `lumen` / `wall`, pinned svFSI `svfsi` VTU, reference
+  `power_prefix` and pinned per-step `weak_settings`. A continuation
+  also pins `config.predecessor` with its PVTUs and checkpoint pointer.
+  Register six historical relative L2 benchmarks under
+  `cross_max_relative_l2` and a physically justified, pre-registered
+  `mass_interval_abs` in native volume units. The mass diagnostic integrates
+  ALE-relative P1 flux along the endpoint-interpolated path and compares
+  it to the native volume change. The sharp velocity/displacement tie is
+  checked directly from the registered interface.
+
+## Minimum next window
+
+A fresh assembled physics Block PC/nodal Schur cold run of one step to
+`0.0001` is the least physical workload that exercises the new capture
+contract, with the official deck, matched `part32`, 32 ranks, core binding
+and one thread. Capture requests signed operands for all accepted steps. The
+first-stage wrapper must prepare the canonical zero predecessor, produce
+the attempt index, and split multi-step SNES streams by physical step for
+later stages. The producer-side normalizer is still missing.
+
+Historical native R865 and svFSI772 can independently reference the new
+fields. They cannot serve as a new-build R timed leg. The archived 32-rank
+signed operands currently verified for R/A are at steps 13, 51, 64 and 80.
+A strict step-1 cross-run power PASS still needs independently verified
+R/reference signed operands at step 1 or a separately specified gate with
+an authenticated reference scalar. The latter requires an explicit scope
+decision, and this adapter currently requires original signed terms on both
+sides. The current historical protocol does not establish a numerical
+interval-mass limit. Register one from the protocol or qualify the one-step
+run as diagnostic until that limit is established.
+
+Do not make the A1 diagnostic a predecessor for the 2–4 step phase.
+If new-build path qualification is actually requested, first qualify
+the corresponding A1 attempt. A formal matched new-build solver or
+performance comparison needs its own same-build controls and receipts.
+
+## Local reproduction
+
+Run `python -B tests/test_async_fsi_external.py` from the repository root. The tests
+use local fixtures and need NumPy and h5py.
+`replay_qual_originals.py` contains offline entry points `registry`,
+`replay`, `power` and `fields`. Use an empty output directory for replay
+receipts. The registry generator checks archive custody for the four historical controls only.
+Keep that output separate from the merged registry containing the 941 receipts. Historical solver planning
+`REUSE` still requires authenticated, explicitly scoped prior acceptance.
+Keep original archives and private paths/specifications outside Git.
+
+## Offline receipt review
+
+- 868/869/870 each have six archived DUT action checks marked PASS.
+  Their maximum gate ratios are about 0.98217. These receipts cover the
+  returned action and original RHS. The handoff separately reports
+  independent weak-form anchors.
+- Job 752's `verified` receipts give FS1 PASS (0.99958 of the explicit
+  limit) and FS4 FAIL (1.14143). The earlier top-level receipts record
+  BLOCKED on the capture inventory. Preserve both outcomes and the native
+  failure. FS1 is a call-level result.
+- The four A/R signed-power receipts at steps 13, 51, 64 and 80 pass
+  the mixed gate and the fixed absolute screen. The largest absolute
+  difference is `1.02445e-8` at step 51.
+- Job 862 step 1 shows a maximum native-field gate ratio of `0.003003`
+  against 865 and zero registered interface jumps. The six comparisons to
+  772 and signed interval mass defect `-3.50717e-11` are reported as
+  diagnostics in that receipt. There is no full-stage verdict.
+
+The historical registry checks the signed summary, its input hashes and matching original files. Cross-code fields and full independent reconstruction remain separate scopes. Private archives are required to regenerate the receipts.

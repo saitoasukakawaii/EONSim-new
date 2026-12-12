@@ -46,6 +46,7 @@ FSI-SCALABLE-01 的独立开发分支证据见[整体求解与单节点性能](F
 
 | 方向 | 当前已合入的实现 | 证据与限制 |
 |---|---|---|
+| FSI 科学验证与 ASYNC | 现场 Slurm 回放、分区身份核对、外部原件核验、restart 参数探针 | [FSI-AUTO-01～12](FSI_AUTO_01_12.md) 938 回放 2/2、941 参数 3/3。完整新资格和正式性能未放行，保留历史功率及 FS4 失败 |
 | FEM / 时间 | 三维 Tet4 多物理；二维 Tri3/P1、Quad4/Q1、直边 Tri3/P2 标量 Poisson/扩散，含 D/N/Robin 与纯 Neumann；适用 BE、变步 BDF2、generalized-alpha | [二维标量](SCALAR_2D.md)、[时间契约](TIME_INTEGRATION.md)；P2 不等于三维高阶 FSI 或一般混合空间 |
 | 单体 FSI | 共形双域、ALE、刚体单轴及弹性体、Neo-Hookean、参考法向组织支撑、压力/流量入口、固定及受限平面移动 RCR 端口、同分区重启 | [生产里程碑](FSI_PRODUCTION_ROADMAP.md)；合成管道及分叉，不等于患者特异性/高 Re/预应力资格认证 |
 | 稀疏装配 | 固定 reduced AIJ 图、物理块预分配、默认固定残量 COO、可选 FSI Jacobian COO，独立 test/trial 投影与贡献映射 | [#51](https://github.com/saitoasukakawaii/EONSim-new/pull/51)、[#52](https://github.com/saitoasukakawaii/EONSim-new/pull/52)；该行描述 assembled P 路径；可选精确 matrix-free Jv 及 reduced P 见下文 |

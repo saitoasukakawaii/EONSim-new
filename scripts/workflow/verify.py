@@ -5,6 +5,7 @@ identities from scalar operands, not the underlying finite element residuals.
 """
 
 import csv
+import hashlib
 import json
 import math
 from pathlib import Path
@@ -33,11 +34,23 @@ def validate(spec: dict) -> None:
     kind = spec.get("kind")
     if kind == "external":
         cmd = spec.get("command")
-        _require(set(spec) <= {"kind", "command", "timeout_s"}
+        _require(set(spec) <= {"kind", "command", "timeout_s", "scope"}
                  and _positive_int(spec.get("timeout_s", 600)), "invalid external verifier options")
         _require(isinstance(cmd, list) and cmd and all(isinstance(x, str) and x and "\0" not in x
                                                        for x in cmd)
                  and "{verdict}" in cmd, "external verifier needs argv and a {verdict} argument")
+        if "scope" in spec:
+            scope = spec["scope"]
+            _require(isinstance(scope, dict) and set(scope) == {"case", "first", "last", "profile"}
+                     and scope["profile"] == "pipe" and isinstance(scope["case"], str) and scope["case"]
+                     and _positive_int(scope["first"]) and _positive_int(scope["last"])
+                     and scope["first"] <= scope["last"], "invalid pipe scope")
+            _require(cmd[:4] == ["{python}", "{root}/scripts/workflow/fsi_external.py",
+                                "{work}", "{verdict}"] and len(cmd) in (8, 10)
+                     and cmd[4:7] == ["--repo", "{root}", "--spec"]
+                     and cmd[7].startswith("{inputs}/") and ".." not in Path(cmd[7]).parts
+                     and cmd[8:] in ([], ["--assets", "{inputs}"]),
+                     "official release requires the pinned pipe verifier")
         tokens = {"root", "work", "python", "inputs", "binary", "ranks", "threads",
                   "checkpoint", "verdict"}
         fields = set()
@@ -154,7 +167,8 @@ def _external(spec, work, substitutions):
     _require(verdict.is_file() and verdict.resolve(strict=True) == verdict
              and verdict.stat().st_nlink == 1 and verdict.stat().st_size <= 1048576,
              "expected fresh verifier receipt of at most 1 MiB")
-    data = json.loads(verdict.read_text(encoding="utf-8"), object_pairs_hook=_object)
+    payload = verdict.read_bytes()
+    data = json.loads(payload.decode("utf-8"), object_pairs_hook=_object)
     _require(isinstance(data, dict), "invalid verifier receipt")
     status, reason, metrics = data.get("status"), data.get("reason", ""), data.get("metrics", {})
     _require(status == {0: "PASS", 1: "FAIL", 2: "BLOCKED"}.get(result.returncode)
@@ -163,7 +177,18 @@ def _external(spec, work, substitutions):
              and all(_number(x) for x in metrics.values()), "invalid verifier metrics/reason")
     # Reject unpaired JSON surrogates before the parent writes a UTF-8 receipt.
     json.dumps(data, ensure_ascii=False, allow_nan=False).encode("utf-8")
-    return {"status": status, "reason": reason, "metrics": metrics}
+    result = {"status": status, "reason": reason, "metrics": metrics}
+    if "scope" in spec and status == "PASS":
+        expected = spec["scope"]
+        manifest = hashlib.sha256((work.parent / "manifest.json").read_bytes()).hexdigest()
+        _require(data.get("profile") == "pipe" and data.get("scope") == expected
+                 and data.get("manifest_sha256") == manifest
+                 and metrics.get("steps_checked") == expected["last"] - expected["first"] + 1,
+                 "verdict does not cover the required pipe window and sealed originals")
+        result["audit"] = dict(scope=expected, manifest_sha256=manifest,
+                               verdict_sha256=hashlib.sha256(payload).hexdigest(),
+                               verdict=verdict.relative_to(work.parent.resolve()).as_posix())
+    return result
 
 
 def verify(spec: dict, work: Path, substitutions: dict[str, str]) -> dict:

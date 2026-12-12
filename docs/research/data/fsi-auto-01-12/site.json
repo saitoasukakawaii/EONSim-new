@@ -1,0 +1,181 @@
+{
+  "replay": {
+    "job": 938,
+    "array": "0-1%1",
+    "summary": {
+      "counts": {
+        "BLOCKED": 0,
+        "FAIL": 0,
+        "PASS": 2
+      },
+      "history": [
+        {
+          "allocation_s": 1,
+          "elapsed_s": 0.002246302552521229,
+          "id": "record-848",
+          "max_rss_mb": 2,
+          "nodes": 1,
+          "ranks": 1,
+          "status": "PASS",
+          "threads": 1
+        },
+        {
+          "allocation_s": 0,
+          "elapsed_s": 0.0021962206810712814,
+          "id": "record-854",
+          "max_rss_mb": 2,
+          "nodes": 1,
+          "ranks": 1,
+          "status": "PASS",
+          "threads": 1
+        }
+      ],
+      "partition": "debug",
+      "performance": {},
+      "results": {
+        "record-848": {
+          "allocation_s": 1,
+          "attempt": 1,
+          "elapsed_s": 0.002246302552521229,
+          "exit_code": "0:0",
+          "id": "record-848",
+          "job_id": "938_0",
+          "manifest_sha256": "280d16d3b2674ab43d0952a8e4fcf76124c43afed26f8956b8b6472c2aba0616",
+          "max_rss_mb": 2,
+          "metrics": {
+            "max_power": 2.3283064365386963e-10,
+            "max_residual": 4.519032159551945e-12,
+            "min_j": 0.9977102179704519,
+            "rows": 1
+          },
+          "name": "eon-3dd57547b04195a6",
+          "nodelist": "node01",
+          "nodes": 1,
+          "ranks": 1,
+          "reason": "fsi history checks passed",
+          "result_sha256": "e8ee7fca3879ecd710841556d1965925bca307b0ea2131d8a362265a5b623c5e",
+          "sequence": 1,
+          "slurm_state": "COMPLETED",
+          "source_sha": "d5b6ada3618bfff4df4677210fb192ea637fcb62",
+          "status": "PASS",
+          "threads": 1,
+          "token": "eon-3dd57547b04195a6"
+        },
+        "record-854": {
+          "allocation_s": 0,
+          "attempt": 1,
+          "elapsed_s": 0.0021962206810712814,
+          "exit_code": "0:0",
+          "id": "record-854",
+          "job_id": "938_1",
+          "manifest_sha256": "6320287497b6e717f5aa5771cd64737f785da8fdb908e93c22292cf77137febd",
+          "max_rss_mb": 2,
+          "metrics": {
+            "max_power": 4.6566128730773926e-09,
+            "max_residual": 7.706844332854941e-10,
+            "min_j": 0.9792504636588812,
+            "rows": 1
+          },
+          "name": "eon-3dd57547b04195a6",
+          "nodelist": "node01",
+          "nodes": 1,
+          "ranks": 1,
+          "reason": "fsi history checks passed",
+          "result_sha256": "b773f62e1139fce0f71f163af46498e31b352e6ef9e1838c38dca0c70d363a45",
+          "sequence": 2,
+          "slurm_state": "COMPLETED",
+          "source_sha": "d5b6ada3618bfff4df4677210fb192ea637fcb62",
+          "status": "PASS",
+          "threads": 1,
+          "token": "eon-3dd57547b04195a6"
+        }
+      },
+      "source_sha": "d5b6ada3618bfff4df4677210fb192ea637fcb62",
+      "status": "PASS"
+    },
+    "notification": "98a2df461a23e1f1b4a58b3839bd2df5188a2c2393d6e8cf99e89ea8ea1d3793",
+    "duplicate": "already claimed",
+    "recovery_source": "a7f556c68ed81a689a55ffd724959a8b137f0fc3",
+    "archive_sha256": "7ac40b6f47169355fc7d23ec16589e61b5819c90c313b7abaad46a8e0343cd35"
+  },
+  "release": {
+    "job": 940,
+    "source": "8d4276c51ca5f36b1c4098ce87cbb3ec95a6d043",
+    "binary": "6df1409e48802f20d83b53ffb042f866c6c5cfdc25c484147a886a14a89be041",
+    "build_inventory": "ef364a78a2b50bce2424157dbc52ce9f04363535ca5fd8bb013beb6cfc98c64b",
+    "status": "COMPLETED",
+    "exit_code": "0:0",
+    "petsc": "3.23.7",
+    "mpi": "Open MPI 4.1.8"
+  },
+  "probes": {
+    "job": 941,
+    "array": "0-2%1",
+    "source": "03143ae2363d153b9e188631101479aaca559722",
+    "resources": {
+      "exclusive": true,
+      "mem_mb": 12288,
+      "minutes": 5,
+      "nodes": 1,
+      "ranks": 32,
+      "threads": 1
+    },
+    "budget": {
+      "attempts_disk_mib": 768,
+      "peak_requested_mib": 12288,
+      "reserved_cpu_hours": 32.0,
+      "task_cpu_hours": 8.0
+    },
+    "decision_sha256": "b3a44f4aef190fca3bbd865dda37ed0f930c73323a319d33ada4af65c00adaa7",
+    "results": [
+      {
+        "job": "941_0",
+        "probe": "restart-30-probe",
+        "decision": "RUN",
+        "scope": "effective_restart",
+        "status": "PASS",
+        "krylov": 147,
+        "newton": 3,
+        "peak_rank_rss_bytes": 136892416,
+        "stdout_sha256": "86a680fd40bce023e0dc0cb9aee41ef7af54a6ecefb1eb51dc9cff67cf06a196",
+        "manifest_sha256": "8809275881c8c81263e67d64d84b2c618addd3f8982eb7985e651537c5c175ac",
+        "result_sha256": "629b1b894c52c896f1cd1045278e57ca575e760ef0c9e7ec7ff226ea50389781",
+        "verifier_sha256": "bed8abc52e46999f98c366030dd24e19d6e89dda2f9e8b5ae82f640a1a00ba66",
+        "staged_inputs_match": true
+      },
+      {
+        "job": "941_1",
+        "probe": "restart-60-probe",
+        "decision": "RUN",
+        "scope": "effective_restart",
+        "status": "PASS",
+        "krylov": 133,
+        "newton": 3,
+        "peak_rank_rss_bytes": 139108352,
+        "stdout_sha256": "66511e08bf669efd0d0f6d4ce7280fe09bb38a739c67f492b57e12de7f50a822",
+        "manifest_sha256": "7397b07fc113405ee08c921cf31379acfdb1c921acb9eef2c50cba6dc4bec618",
+        "result_sha256": "96d20ad9630f3d20a9dfd5f3fe45198cc807a5dc8ccb1c32958189ec8ddcc9c3",
+        "verifier_sha256": "9b76f43f0589cec3581664138e4caf50901fb9d7d309348498c4d48c0b5841f4",
+        "staged_inputs_match": true
+      },
+      {
+        "job": "941_2",
+        "probe": "restart-90-probe",
+        "decision": "RUN",
+        "scope": "effective_restart",
+        "status": "PASS",
+        "krylov": 133,
+        "newton": 3,
+        "peak_rank_rss_bytes": 139120640,
+        "stdout_sha256": "fc07a827e5ed3a86d14f3743de933244920661c57718030c7fe8bfaaeb1a1778",
+        "manifest_sha256": "972d95e0d9d1752b3dc7de6421dcfccc862cea0fd0b786cac993520ccc14c3f5",
+        "result_sha256": "4a4bf6f9e5e74b2c165e9ee8cbddbda9b2edaeb5993e23a74746de1b0e2f6013",
+        "verifier_sha256": "f54ba0fff720cee46279864037d5932ccc44edd3db0fc525f2aecafc78097bc9",
+        "staged_inputs_match": true
+      }
+    ],
+    "events": 1,
+    "duplicate": "already claimed",
+    "event_sha256": "559e3fdada648cabf5c14500c1104057172112af620c0fa2e8c415d04cd7e06f"
+  }
+}

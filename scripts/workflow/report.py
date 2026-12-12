@@ -27,6 +27,20 @@ def validate_results(plan: dict, results: dict) -> None:
             raise ValueError(f"expected terminal receipt for {name}")
 
 
+def check_audit(attempt, case, result):
+    scope = case.get("verify", {}).get("scope")
+    if scope is None:
+        return
+    receipt = result.get("audit", {})
+    verdict = attempt / receipt.get("verdict", "")
+    if (receipt.get("scope") != scope or scope["case"] != result["id"]
+            or receipt.get("manifest_sha256") != result.get("manifest_sha256")
+            or not verdict.is_file() or verdict.resolve() != verdict.absolute()
+            or verdict.parent.parent != attempt or verdict.name != "verdict.json"
+            or sha256(verdict) != receipt.get("verdict_sha256")):
+        raise ValueError("missing or changed scoped verifier receipt")
+
+
 def check_pass(batch: Path, result: dict) -> None:
     """Bind small evidence before publication. Raw content is checked at sign-off."""
     path = manifest(batch, result)
@@ -92,6 +106,7 @@ def finalize(batch: Path, plan: dict, results: dict[str, dict]) -> None:
                     raise ValueError("receipt source or MPI allocation mismatch")
                 if any(results[parent]["status"] != "PASS" for parent in case["needs"]):
                     raise ValueError("predecessor evidence no longer valid")
+                check_audit(manifest(batch, result).parent, case, result)
                 check_pass(batch, result)
             except (OSError, ValueError) as exc:
                 results[name] = dict(result, status="BLOCKED", reason=str(exc))

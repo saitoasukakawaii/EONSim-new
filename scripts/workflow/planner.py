@@ -155,12 +155,19 @@ def plan(spec: dict, inventory: dict, history: list[dict]) -> dict:
     disk = 0
     for raw in spec["cases"]:
         case = dict(_fields(raw, "id command needs verify retries checkpoint restart_from resources "
-                                  "pair inputs binary disk_mb", "case"))
+                                  "pair inputs binary disk_mb expected_inputs", "case"))
         name = _slug(case.get("id"))
         if name in by_id:
             raise ValueError(f"duplicate case: {name}")
         by_id[name] = case
         case["inputs"] = _strings(case.get("inputs", []), "inputs")
+        if "expected_inputs" in case:
+            required = case["expected_inputs"]
+            if (not isinstance(required, dict) or not required
+                    or set(required) != {Path(p).name for p in case["inputs"]}
+                    or not all(isinstance(d, str) and re.fullmatch("[0-9a-f]{64}", d)
+                               for d in required.values())):
+                raise ValueError(f"{name}: incomplete expected input identity")
         if "binary" in case:
             _text(case["binary"])
         if "checkpoint" in case:
@@ -182,7 +189,13 @@ def plan(spec: dict, inventory: dict, history: list[dict]) -> dict:
         case["disk_mb"] = number(case.get("disk_mb", 1024), "disk_mb")
         disk += case["disk_mb"] * (1 + case["retries"])
         requested = {**defaults, **_fields(case.get("resources", {}), _RESOURCE_KEYS, "resources")}
+        if inventory.get("whole_node"):
+            if requested.get("exclusive", True) is not True:
+                raise ValueError("whole-node memory mode requires exclusive allocations")
+            requested["exclusive"] = True
         if "pair" in case:
+            if "restart_from" in case:
+                raise ValueError("paired timing requires an uninterrupted window")
             if requested.get("exclusive", True) is not True:
                 raise ValueError("timing pairs require exclusive allocations")
             requested["exclusive"] = True
@@ -220,5 +233,19 @@ def plan(spec: dict, inventory: dict, history: list[dict]) -> dict:
     except CycleError as exc:
         raise ValueError(f"cyclic plan: {exc}") from exc
     limit = parallel_limit(cases, inventory, number(spec.get("max_parallel", 1), "max_parallel"))
+    # Include every permitted infrastructure retry. Exclusive reservations
+    # cost the entire node even for a single-rank replay.
+    cpu_minutes = reserved_minutes = 0
+    memory = []
+    for case in cases:
+        r = case["resources"]
+        minutes = (1 + case["retries"]) * r["minutes"]
+        cpus = r["threads"] * r["ranks"]
+        cpu_minutes += cpus * minutes
+        reserved_minutes += (inventory["cpus_per_node"] * r["nodes"] if r["exclusive"] else cpus) * minutes
+        memory.append(r["nodes"] * r["mem_mb"])
+    budget = dict(task_cpu_hours=cpu_minutes / 60, reserved_cpu_hours=reserved_minutes / 60,
+                  peak_requested_mib=sum(sorted(memory, reverse=True)[:limit]), attempts_disk_mib=disk)
     return {"version": 1, "partition": partition, "inventory": inventory, "max_parallel": limit,
+            "upper_bounds": budget,
             "disk_mb": disk, "cases": cases}

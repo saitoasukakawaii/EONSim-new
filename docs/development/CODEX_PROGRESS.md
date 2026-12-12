@@ -1,5 +1,9 @@
 # EONSim Codex Development Progress
 
+## FSI-AUTO-01～12 · 2026-12-12
+
+已完成现场数组 938、Release 940、restart 探针 941 和原件重读。两批均已终结，配置 PASS 不能放行生产。四组严格复用和新增正式计时 BLOCKED。[核验矩阵、性能与现场收据](FSI_AUTO_01_12.md)
+
 ## ASYNC-01～12 · 2026-12-11
 
 已从 f56e065 接续，先推送实现后审核。a774e30 具备资源规划、数组提交、数值放行、恢复、证据交接和可选 Codex 消费者。42 项工作流测试通过，真实 Slurm 和实际模型唤醒未运行。[说明与实测](ASYNC_01_12.md) · [PR #118](https://github.com/saitoasukakawaii/EONSim-new/pull/118)

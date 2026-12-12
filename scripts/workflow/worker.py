@@ -8,6 +8,7 @@ import time
 
 from . import archive, recovery, verify
 from .common import ROOT, input_digest, input_root, load_plan, read, sha256, source, write
+from .resources import available_memory_mib
 
 
 def check_files(batch: Path, plan: dict, case: dict):
@@ -15,6 +16,8 @@ def check_files(batch: Path, plan: dict, case: dict):
         raise ValueError("checkout changed")
     if case.get("binary") and sha256(Path(case["binary"])) != case["binary_sha256"]:
         raise ValueError("binary changed")
+    if case.get("expected_inputs", case["input_sha256"]) != case["input_sha256"]:
+        raise ValueError("staged data differs from the registered input inventory")
     if {p.name for p in input_root(batch, case).iterdir()} != set(case["input_sha256"]):
         raise ValueError("input set changed")
     for name, digest in case["input_sha256"].items():
@@ -39,6 +42,13 @@ def execute(batch: Path, item: dict, plan: dict, job_id: str, token: str) -> int
         for key, expected in allocation.items():
             if os.environ.get(key) != expected:
                 raise ValueError(f"{key} differs from plan: {os.environ.get(key)!r} != {expected}")
+        memory = {}
+        if (whole_node := plan["inventory"].get("whole_node")):
+            available = available_memory_mib()
+            if os.environ.get("SLURM_JOB_NODELIST") != whole_node or available < resource["mem_mb"]:
+                raise ValueError("allocated node or available memory does not match the whole-node budget")
+            memory = dict(memory=dict(budget_mib=resource["mem_mb"], available_mib=available,
+                                      slurm_request="0"))
         check_files(batch, plan, case)
         parent = recovery.restore(batch, case, plan, item.get("previous", {}))
         tokens = dict(root=str(ROOT), work=str(work), python=sys.executable,
@@ -54,7 +64,7 @@ def execute(batch: Path, item: dict, plan: dict, job_id: str, token: str) -> int
                 "SLURM_JOB_NODELIST",
                 "OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS")
         write(work / "launch.json", dict(argv=argv, case=case, source_sha=plan["source_sha"],
-                                         env={k: env[k] for k in keys if k in env}))
+                                         env={k: env[k] for k in keys if k in env}, **memory))
         with (work / "solver.stdout").open("xb") as out, (work / "solver.stderr").open("xb") as err:
             start = time.monotonic()
             rc = subprocess.run(argv, cwd=work, env=env, stdout=out, stderr=err,
@@ -71,9 +81,10 @@ def execute(batch: Path, item: dict, plan: dict, job_id: str, token: str) -> int
             write(attempt / "verifying.json", {"job_id": job_id})
             verdict = verify.verify(case["verify"], work, tokens)
             archive.check(work, result["manifest_sha256"])
+            check_files(batch, plan, case)
             if parent:
                 recovery.restore(batch, case, plan, item["previous"])
-            result.update({k: verdict[k] for k in ("status", "reason", "metrics")})
+            result.update({k: verdict[k] for k in ("status", "reason", "metrics", "audit") if k in verdict})
     except (ValueError, OSError, KeyError, subprocess.SubprocessError) as exc:
         result.update(status="BLOCKED", reason=str(exc))
     write(attempt / "result.json", result)

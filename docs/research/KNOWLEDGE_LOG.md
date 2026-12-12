@@ -1,5 +1,9 @@
 # EONSim Knowledge Log
 
+## FSI-AUTO-01～12 · 2026-12-12
+
+b05ff71a 用同一清单派生分片身份与暂存摘要，限制单步参数探针的复用范围。历史分区计数无法追溯每片内容。[技术草稿](../../website/drafts/partition-identity-and-fsi-reuse.md) · [原件与验收](../development/FSI_AUTO_01_12.md)
+
 ## ASYNC-01～12 · 2026-12-11
 
 a774e30 将作业终态、数值通过和审查签发分别记录。提交回复丢失后按作业名对账，续算使用前段已发布且经核验的状态。[开发草稿](../../website/drafts/slurm-evidence-before-review.md) · [证据与局限](../development/ASYNC_01_12.md)

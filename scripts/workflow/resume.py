@@ -5,7 +5,7 @@ from pathlib import Path
 
 from . import archive
 from .common import input_digest, input_root, read, sha256, write
-from .report import FILES, READY, check_pass, manifest, validate_results
+from .report import FILES, READY, check_audit, check_pass, manifest, validate_results
 
 
 def checked(batch: Path) -> dict:
@@ -24,8 +24,10 @@ def checked(batch: Path) -> dict:
             plan["source_sha"] != summary["source_sha"]):
         raise ValueError("inconsistent event")
     validate_results(plan, summary["results"])
-    for result in summary["results"].values():
+    for case in plan["cases"]:
+        result = summary["results"][case["id"]]
         if result["status"] == "PASS":
+            check_audit(manifest(batch, result).parent, case, result)
             check_pass(batch, result)
     return summary
 

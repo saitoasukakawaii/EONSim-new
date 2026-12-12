@@ -7,6 +7,7 @@ import math
 from pathlib import Path
 import re
 import shutil
+import socket
 from statistics import median
 import subprocess
 
@@ -35,7 +36,15 @@ def _minutes(limit):
     return number(int(days or 0) * 1440 + hours * 60 + minutes, "time limit")
 
 
-def probe(partition: str, root: Path) -> dict:
+def available_memory_mib() -> int:
+    info = Path("/proc/meminfo").read_text(encoding="ascii")
+    entry = re.search(r"^MemAvailable:\s+(\d+) kB$", info, re.M)
+    if entry is None:
+        raise ValueError("Linux MemAvailable is unavailable")
+    return int(entry[1]) // 1024
+
+
+def probe(partition: str, root: Path, whole_node_memory_mb: int | None = None) -> dict:
     """Use minima across the partition so any eligible node can fit the job."""
     args = ["sinfo", "-N", "-h", "-p", partition_name(partition), "-o", "%N|%c|%m|%l|%T"]
     lines = subprocess.check_output(args, text=True, timeout=30).splitlines()
@@ -52,13 +61,23 @@ def probe(partition: str, root: Path) -> dict:
     path = root.resolve()
     while not path.exists():
         path = path.parent
-    return {
+    inventory = {
         "partition": partition, "nodes": len(rows),
         "cpus_per_node": min(row[0] for row in rows.values()),
         "mem_mb": min(row[1] for row in rows.values()),
         "max_minutes": min((row[2] for row in rows.values() if row[2] is not None), default=None),
         "free_disk_mb": shutil.disk_usage(path).free // (1024 * 1024),
     }
+    if whole_node_memory_mb is not None:
+        budget = number(whole_node_memory_mb, "whole-node memory budget")
+        host = socket.gethostname().split(".")[0]
+        if set(rows) != {host} or inventory["mem_mb"] != 1:
+            raise ValueError("whole-node memory mode requires the local compute node and Slurm RealMemory=1")
+        available = available_memory_mib()
+        if not 1 < budget <= available:
+            raise ValueError(f"whole-node budget {budget} MiB exceeds available {available} MiB or is too small")
+        inventory.update(mem_mb=budget, slurm_mem_mb=1, whole_node=host, host_available_mb=available)
+    return inventory
 
 
 def _positive(value):

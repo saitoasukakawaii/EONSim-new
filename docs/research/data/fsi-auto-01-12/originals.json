@@ -1,0 +1,192 @@
+{
+  "752-original-FS-1": {
+    "status": "PASS",
+    "profile": "svfsi_frozen",
+    "reason": "svfsi_frozen: scoped original evidence passed",
+    "metrics": {
+      "native_calls": 1,
+      "max_native_explicit_gate_ratio": 0.9995789486953426
+    }
+  },
+  "752-original-FS-4": {
+    "status": "FAIL",
+    "profile": "svfsi_frozen",
+    "reason": "native svFSI return, fixed components or explicit equation failed: FS4",
+    "metrics": {
+      "native_calls": 1,
+      "max_native_explicit_gate_ratio": 1.1414308481974875
+    }
+  },
+  "862-reduced": {
+    "job": 862,
+    "step": 1,
+    "ranks": 32,
+    "rows": 288326,
+    "local_values": 347288,
+    "status": "PASS",
+    "scope": "checkpoint reduced endpoint and ghosts",
+    "manifest_sha256": "e127cffe0dc86692cac08d3b79512d7d0b438d985b728b05cb3d478d802211ba",
+    "map_sha256": "16183ac190a674870656303a3fdcaea8f9e02c12f5222d0fb980343539703617",
+    "partition_tree": "b4d99e26395687ef5c07ff99d93758fa341043c68425c1c756576fb26c4f3ccd"
+  },
+  "862-step1-native-offline": {
+    "job": 862,
+    "native_reference": 865,
+    "cross_code_reference": 772,
+    "step": 1,
+    "max_native_gate_ratio": 0.0030028070283184896,
+    "native_gate_ratios": {
+      "lumen.velocity": 1.8749531360854002e-07,
+      "lumen.pressure": 9.980592080250772e-08,
+      "lumen.fluid_algorithmic_acceleration": 1.8725917740631668e-07,
+      "lumen.mesh_displacement": 0.0008203986368975875,
+      "lumen.mesh_velocity": 0.0030028070283184896,
+      "lumen.mesh_algorithmic_acceleration": 0.0026308610917907486,
+      "wall.displacement": 1.0249330156798182e-08,
+      "wall.velocity": 3.1768949958297116e-08,
+      "wall.algorithmic_acceleration": 3.199894764974457e-08
+    },
+    "cross_code_fields": {
+      "fluid_velocity": {
+        "absolute_rms": 0.010693919102765528,
+        "relative_l2": 0.006444652782957533,
+        "absolute_l2": 0.05990106916967648,
+        "reference_l2": 9.294693009386165,
+        "maximum_absolute_error": 1.056241395300391,
+        "maximum_node_id": 1198
+      },
+      "fluid_pressure": {
+        "absolute_rms": 6.70288646883336,
+        "relative_l2": 0.0006161085715146958,
+        "absolute_l2": 37.545642729076015,
+        "reference_l2": 60939.97789508185,
+        "maximum_absolute_error": 429.0401760711684,
+        "maximum_node_id": 1193
+      },
+      "wall_velocity": {
+        "absolute_rms": 0.0020221447725166856,
+        "relative_l2": 0.0015406668423862645,
+        "absolute_l2": 0.0075181672195458425,
+        "reference_l2": 4.879813735655735,
+        "maximum_absolute_error": 0.08787947152815104,
+        "maximum_node_id": 518
+      },
+      "wall_displacement": {
+        "absolute_rms": 1.0321363943054666e-07,
+        "relative_l2": 0.0015406668423863755,
+        "absolute_l2": 3.837397851643469e-07,
+        "reference_l2": 0.0002490738260907616,
+        "maximum_absolute_error": 4.485514692582796e-06,
+        "maximum_node_id": 518
+      },
+      "ale_displacement": {
+        "absolute_rms": 6.14954552213453e-08,
+        "relative_l2": 0.0011708514689754191,
+        "absolute_l2": 3.4446150952104456e-07,
+        "reference_l2": 0.00029419744403828916,
+        "maximum_absolute_error": 4.485514692582796e-06,
+        "maximum_node_id": 691
+      },
+      "interface_motion": {
+        "absolute_rms": 1.71596308187007e-07,
+        "relative_l2": 0.0018667394292115871,
+        "absolute_l2": 1.3599680607003583e-06,
+        "reference_l2": 0.0007285259203394753,
+        "maximum_absolute_error": 4.485514692582796e-06,
+        "maximum_node_id": 691
+      }
+    },
+    "interface": {
+      "wall_displacement_max": 0.0006985167951712237,
+      "ale_wall_displacement_jump_max": 0.0,
+      "fluid_wall_velocity_jump_max": 0.0,
+      "ale_wall_velocity_jump_max": 0.0,
+      "inlet_rim_wall_axial_displacement_max": 0.0,
+      "outlet_rim_wall_axial_displacement_max": 0.0
+    },
+    "volume_mass_defect": -3.507168145309991e-11,
+    "volume_geometry": {
+      "lumen": {
+        "current": 31.37740456567379,
+        "min_j": 0.9991604501796947,
+        "max_j": 1.0111803542605036
+      },
+      "wall": {
+        "current": 13.822412691451277,
+        "min_j": 0.9977102179704513,
+        "max_j": 1.0002828199699116
+      }
+    }
+  },
+  "868-six-dut-returns": {
+    "status": "PASS",
+    "profile": "four_vec",
+    "reason": "four_vec: scoped original evidence passed",
+    "metrics": {
+      "max_dut_action_gate_ratio": 0.9821709354983805,
+      "frozen_returns": 6
+    }
+  },
+  "869-six-dut-returns": {
+    "status": "PASS",
+    "profile": "four_vec",
+    "reason": "four_vec: scoped original evidence passed",
+    "metrics": {
+      "max_dut_action_gate_ratio": 0.9821709255528135,
+      "frozen_returns": 6
+    }
+  },
+  "870-six-dut-returns": {
+    "status": "PASS",
+    "profile": "four_vec",
+    "reason": "four_vec: scoped original evidence passed",
+    "metrics": {
+      "max_dut_action_gate_ratio": 0.9821709346801033,
+      "frozen_returns": 6
+    }
+  },
+  "A-R-power-13": {
+    "status": "PASS",
+    "profile": "signed_power",
+    "reason": "signed_power: scoped original evidence passed",
+    "metrics": {
+      "step_13_signed_power_delta": -2.7939677238464355e-09,
+      "max_power_path_delta": 2.7939677238464355e-09,
+      "fixed_power_exceedances": 0,
+      "max_power_relative_exchange": 3.73085594276255e-16
+    }
+  },
+  "A-R-power-51": {
+    "status": "PASS",
+    "profile": "signed_power",
+    "reason": "signed_power: scoped original evidence passed",
+    "metrics": {
+      "step_51_signed_power_delta": 1.0244548320770264e-08,
+      "max_power_path_delta": 1.0244548320770264e-08,
+      "fixed_power_exceedances": 0,
+      "max_power_relative_exchange": 2.117167216992579e-15
+    }
+  },
+  "A-R-power-64": {
+    "status": "PASS",
+    "profile": "signed_power",
+    "reason": "signed_power: scoped original evidence passed",
+    "metrics": {
+      "step_64_signed_power_delta": 1.862645149230957e-09,
+      "max_power_path_delta": 1.862645149230957e-09,
+      "fixed_power_exceedances": 0,
+      "max_power_relative_exchange": 4.429169453496247e-16
+    }
+  },
+  "A-R-power-80": {
+    "status": "PASS",
+    "profile": "signed_power",
+    "reason": "signed_power: scoped original evidence passed",
+    "metrics": {
+      "step_80_signed_power_delta": -7.450580596923828e-09,
+      "max_power_path_delta": 7.450580596923828e-09,
+      "fixed_power_exceedances": 0,
+      "max_power_relative_exchange": 2.2658366763801744e-15
+    }
+  }
+}
