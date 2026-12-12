@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <complex>
 #include <ctime>
 #include <iomanip>
 #include <iostream>
@@ -18,6 +19,72 @@
 #include <string>
 namespace {
 using namespace eonsim;
+// Independent volume oracle for the positive-orientation, fixed-tau fixture.
+// Reconstruct the physical P1 basis by cofactors and integrate at four points.
+// No production residual, geometry, AD or action enters this calculation.
+Tet4Flow::State<double> volume_oracle(const FsiElementData& d,
+    const Tet4Ale::State<double>& x,const Tet4Ale::State<double>& v) {
+    using Z=std::complex<double>;
+    using V=std::array<Z,3>;
+    constexpr double h=1e-25;
+    const auto dot=[](const V& a,const V& b) {
+        return a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+    };
+    const auto cross=[](const V& a,const V& b) {
+        return V{a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]};
+    };
+    auto value=[&](int a,int i) {
+        const auto j=Tet4Ale::dof(a,i);
+        return Z(x[j],h*v[j]);
+    };
+    V edge[3]{},g[4]{},du[3]{},dp{};
+    for(int a=0;a<3;++a) for(int i=0;i<3;++i)
+        edge[a][i]=d.reference[a+1][i]-d.reference[0][i]+value(a+1,4+i)-value(0,4+i);
+    const Z det=dot(edge[0],cross(edge[1],edge[2]));
+    if(!(det.real()>0)) throw std::runtime_error("Expected positive oracle volume");
+    for(int a=0;a<3;++a) {
+        g[a+1]=cross(edge[(a+1)%3],edge[(a+2)%3]);
+        for(int i=0;i<3;++i) {
+            g[a+1][i]/=det;
+            g[0][i]-=g[a+1][i];
+        }
+    }
+    for(int a=0;a<4;++a) for(int j=0;j<3;++j) {
+        dp[j]+=value(a,3)*g[a][j];
+        for(int i=0;i<3;++i) du[i][j]+=value(a,i)*g[a][j];
+    }
+    const Z div=du[0][0]+du[1][1]+du[2][2];
+    const auto& f=d.fluid;
+    Tet4Flow::State<double> result{};
+    for(int q=0;q<4;++q) {
+        Z pressure{};
+        V b{},m{},strong{};
+        auto shape=[q](int a){return (1.+(a==q?3.:-1.)/std::sqrt(5.))/4.;};
+        for(int a=0;a<4;++a) {
+            pressure+=shape(a)*value(a,3);
+            for(int i=0;i<3;++i) {
+                const Z w=(value(a,4+i)-d.previous_mesh[a][i])/d.node_mesh_dt[a];
+                b[i]+=shape(a)*f.density*(value(a,i)-w);
+                m[i]+=shape(a)*f.density*(value(a,i)-d.previous_fluid[Tet4Flow::dof(a,i)])/f.dt;
+            }
+        }
+        for(int i=0;i<3;++i) {
+            m[i]+=dot(b,du[i]);
+            strong[i]=m[i]+dp[i];
+        }
+        for(int a=0;a<4;++a) {
+            auto add=[&](int i,Z z){result[Tet4Flow::dof(a,i)]+=std::imag(det*z)/(24.*h);};
+            add(3,shape(a)*div+f.tau*dot(g[a],strong));
+            for(int i=0;i<3;++i) {
+                Z r=shape(a)*m[i]+(f.grad_div_viscosity*div-pressure)*g[a][i]
+                    +f.tau*dot(b,g[a])*strong[i];
+                for(int j=0;j<3;++j) r+=f.viscosity*(du[i][j]+du[j][i])*g[a][j];
+                add(i,r);
+            }
+        }
+    }
+    return result;
+}
 
 bool same_fp(double a,double b) {
     if(std::isnan(a)||std::isnan(b)) return std::isnan(a)&&std::isnan(b);
@@ -584,6 +651,28 @@ int main(int argc,char** argv) {
     for(int i=0;i<Tet4Ale::dofs;++i) { x[i]=.015*std::sin(i+1); direction[i]=std::sin(3*i+.7); }
     for(int i=0;i<Tet4Flow::dofs;++i) data.previous_fluid[i]=.03*std::cos(i+.2);
     for(int a=0;a<Tet4Topology::nodes;++a) for(int c=0;c<Space3::dimension;++c) data.previous_mesh[a][c]=.002*std::sin(a+c+.1);
+    if(argc==1) {
+        auto cell=data;
+        cell.inlet_faces.clear();
+        cell.node_mesh_dt={.041,.053,.041,.053};
+        cell.fluid.grad_div_viscosity=.17;
+        const auto cache=fsi_prepare_action(cell,x);
+        for(int field=0;field<4;++field) {
+            auto v=direction;
+            for(int a=0;a<4;++a) for(int i=0;i<7;++i)
+                if(field && field!=(i<3?1:i==3?2:3)) v[Tet4Ale::dof(a,i)]=0.;
+            const auto ref=volume_oracle(cell,x,v);
+            const auto direct=fsi_element_action(cell,x,v);
+            const auto cached=fsi_element_action(cache,v);
+            for(int a=0;a<4;++a) for(int i=0;i<4;++i) {
+                const double expected=ref[Tet4Flow::dof(a,i)];
+                const auto row=Tet4Ale::dof(a,i);
+                for(double observed:{direct[row],cached[row]})
+                    if(!(std::abs(observed-expected)<=3e-13*(1+std::abs(expected))))
+                        throw std::runtime_error("ALE volume action differs from independent complex-step quadrature");
+            }
+        }
+    }
     if(argc!=1) {
         const std::string option=argv[1];
         const bool prepare=option=="--prepare-action-samples"||option=="--metric-prepare-action-samples";
