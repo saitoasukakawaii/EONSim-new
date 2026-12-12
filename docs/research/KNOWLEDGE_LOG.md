@@ -908,3 +908,7 @@ Implementation `718b7a6bb97fbb5eed09829a0bb7225d3963ee5f`; mathematical derivati
 MPI implementation and small-case verification are distinguished. Evidence in
 [data/fsi-tube-2026-11-06](data/fsi-tube-2026-11-06/README.md). No performance or
 physiological accuracy conclusion. Review required; article remains draft.
+
+### 2026-12-12 · FSI DEV 01–03
+
+[约束方向展开与 MPI 失败传播](../development/FSI_DEV_01_03.md) · dfb5186 已上传。待核对 Release、独立方向导数和单因素计时。

@@ -2265,3 +2265,7 @@ unmerged and the knowledge article unpublished.
 ## 2026-12-02 · B416 同网格布局补测
 
 768 保留系统加载库诊断误判和原始退出日志。769 以同一锁定 Release、B416 原始物理输入与独立 608 直接法补齐四档启动强扩展。在归档 32-rank 排序下首个 RHS 字节完全一致。其他布局在 101,085 个物理自由行的规范顺序上做同一首校正的 RHS 对照。[验收与原件](FSI_SCALABLE_10_VALIDATION.md)
+
+### 2026-12-12 · FSI DEV 01–03
+
+[约束方向展开与 MPI 失败传播](../development/FSI_DEV_01_03.md) · dfb5186 已上传。待核对 Release、独立方向导数和单因素计时。

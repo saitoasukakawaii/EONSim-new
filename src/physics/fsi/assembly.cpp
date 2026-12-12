@@ -390,9 +390,18 @@ void FsiStepAssembly<Elastic>::action_phase(const std::vector<double>& direction
         workspace.action_direction[i]=map.expand(direction);
         if(i%nc<3&&inlet_nodes[i/nc]) workspace.action_direction[i]=0.;
     };
-    if(cells&&!owned_phase) for(const auto i:halo_slots) expand_direction(i);
-    else for(std::size_t i=0;i<workspace.action_direction.size();++i)
-        if(!owned_phase||!reduced.needs_ghost(i)) expand_direction(i);
+    if(cells&&!owned_phase) {
+        for(const auto i:halo_slots) expand_direction(i);
+    } else {
+        // The partition plan lists ghost-dependent slots in ascending order,
+        // including weighted aliases. Only the topology is time independent.
+        std::size_t next=0;
+        if(owned_phase) for(const auto halo:halo_slots) {
+            for(;next<halo;++next) expand_direction(next);
+            next=halo+1;
+        }
+        for(;next<workspace.action_direction.size();++next) expand_direction(next);
+    }
     const auto count=cells?cells->size():mesh.cells.size();
     const auto index=[&](std::size_t i){return cells?(*cells)[i]:i;};
     // Batch consecutive scalar contributions without sorting or pre-summing.
@@ -413,17 +422,20 @@ void FsiStepAssembly<Elastic>::action_phase(const std::vector<double>& direction
         values[used++]=value;
     };
     const std::size_t width=options.action_simd?4:1;
+    // Active lanes overwrite directions, results and indices. Only the merged
+    // response accumulates contributions and needs resetting per cell.
+    std::array<std::array<double,Layout::dofs>,4> responses{};
+    std::array<Tet4Ale::State<double>,4> fluid_directions{},fluid_responses{};
+    std::array<Tet4Vector::State<double>,4> solid_directions{},solid_responses{};
+    std::array<const FsiElementLinearization*,4> fluid_caches{};
+    std::array<const SolidElementLinearization*,4> solid_caches{};
+    std::array<std::size_t,4> fluid_items{},solid_items{};
     for(std::size_t begin=0;begin<count;begin+=width) {
         const auto batch_count=std::min(width,count-begin);
-        std::array<std::array<double,Layout::dofs>,4> responses{};
-        std::array<Tet4Ale::State<double>,4> fluid_directions{},fluid_responses{};
-        std::array<Tet4Vector::State<double>,4> solid_directions{},solid_responses{};
-        std::array<const FsiElementLinearization*,4> fluid_caches{};
-        std::array<const SolidElementLinearization*,4> solid_caches{};
-        std::array<std::size_t,4> fluid_items{},solid_items{};
         std::size_t nf=0,ns=0;
         for(std::size_t item=0;item<batch_count;++item) {
             const auto e=index(begin+item);
+            std::fill_n(responses[item].begin(),assembly_plan.cells[e].active.dofs(),0.);
             if(fluid_cell[e]) {
                 fluid_items[nf]=item;
                 for(int a=0;a<4;++a) for(int c=0;c<Tet4Ale::components;++c)

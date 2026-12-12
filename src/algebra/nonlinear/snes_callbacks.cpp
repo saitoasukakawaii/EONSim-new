@@ -1,4 +1,5 @@
 #include "snes_callbacks.hpp"
+#include "../../core/collective_stage.hpp"
 #include "../preconditioner/adaptive_pc.hpp"
 #include "eonsim/pc_plan.hpp"
 #include "eonsim/time_step.hpp"
@@ -155,7 +156,7 @@ void Context::evaluate(Vec x, Vec r, Mat j, bool constrain,bool publish_residual
         call_local(assemble);
     }
     const auto sync_begin=std::chrono::steady_clock::now();
-    MPI_Allreduce(&failed,&any_failed,1,MPI_INT,MPI_MAX,comm);
+    collective::check(comm,MPI_Allreduce(&failed,&any_failed,1,MPI_INT,MPI_MAX,comm));
     const auto assembly_begin=std::chrono::steady_clock::now();
     const double sync_time=std::chrono::duration<double>(assembly_begin-sync_begin).count();
     // 被拒试探点可能已留下远程插入；先共同完成部分装配，清空 stash，下一次评价才能重新开始。
@@ -185,11 +186,11 @@ void Context::evaluate(Vec x, Vec r, Mat j, bool constrain,bool publish_residual
     const auto constraint_begin=std::chrono::steady_clock::now();
     const double assembly_time=std::chrono::duration<double>(constraint_begin-assembly_begin).count();
     if(any_failed) {
-        int rank,origin; MPI_Comm_rank(comm,&rank);
+        int rank,origin; collective::check(comm,MPI_Comm_rank(comm,&rank));
         const int source=failed==any_failed?rank:std::numeric_limits<int>::max();
-        MPI_Allreduce(&source,&origin,1,MPI_INT,MPI_MIN,comm);
-        int length=static_cast<int>(error.size()); MPI_Bcast(&length,1,MPI_INT,origin,comm);
-        error.resize(length); MPI_Bcast(error.data(),length,MPI_CHAR,origin,comm);
+        collective::check(comm,MPI_Allreduce(&source,&origin,1,MPI_INT,MPI_MIN,comm));
+        int length=static_cast<int>(error.size()); collective::check(comm,MPI_Bcast(&length,1,MPI_INT,origin,comm));
+        error.resize(length); collective::check(comm,MPI_Bcast(error.data(),length,MPI_CHAR,origin,comm));
         error="callback phase="+std::string(j?"jacobian":"residual")+
               " origin_rank="+std::to_string(origin)+": "+error;
         if(any_failed==1) { recoverable=true; throw StepRejected(error); }
