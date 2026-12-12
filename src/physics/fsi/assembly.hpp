@@ -15,7 +15,8 @@ struct FsiExecutionOptions {
     PetscBool matrix_free=PETSC_FALSE,reduced_pc=PETSC_FALSE,partial_assembly=PETSC_FALSE;
     PetscBool action_simd=PETSC_FALSE,action_overlap=PETSC_FALSE,overlap=PETSC_FALSE;
     PetscBool assembly_report=PETSC_FALSE,step_timing=PETSC_FALSE,verify_projection_action=PETSC_FALSE;
-    PetscInt threads=1,power_audit_step=0;
+    PetscInt threads=1,power_audit_step=0,weak_form_step=0;
+    std::string weak_form_prefix;
     bool pcd=false;
     FsiBatchFailure batch_failure=FsiBatchFailure::none;
     std::string failure_name;

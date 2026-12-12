@@ -28,12 +28,108 @@
 #include <set>
 #include <fstream>
 #include <limits>
+#include <locale>
+#include <filesystem>
 #include <stdexcept>
 #include <exception>
 namespace eonsim {
 using namespace fsi_detail;
 using fsi_output_detail::output_stage;
 namespace {
+// All Newton solves in an attempt share these inputs. Export only owned nodes and
+// cells, using joined-mesh IDs for connectivity (including remote vertices).
+// This local stage runs before SNES, so even a rejected solve has its predecessor.
+void write_weak_form_inputs(const FsiStepAssembly<true>& assembly,const FsiAcceptedState& state,
+    const FsiKinematics& maps,const TimeStepper& clock,std::uint64_t signature,
+    const std::map<Tri3Topology::Nodal<LocalId>,int>& boundary,double evaluation_time,
+    double pressure,double stabilization_dt) {
+    const auto& mesh=assembly.mesh;
+    const auto& reduced=assembly.reduced;
+    const auto& f=assembly.f;
+    if(!maps.alpha_step||stabilization_dt!=maps.dt)
+        throw std::runtime_error("Independent weak form requires an alpha stage and physical stabilization dt");
+    const int step=clock.step+1,attempt=clock.retries+1;
+    const auto prefix=assembly.options.weak_form_prefix+".step-"+std::to_string(step)+
+        ".attempt-"+std::to_string(attempt)+".rank-"+std::to_string(mesh.rank)+".";
+    // Publish meta last. A partial shard must never look like a completed export.
+    const auto write=[&](const char* suffix,const auto& rows) {
+        const auto path=prefix+suffix;
+        const auto partial=path+".partial";
+        if(std::filesystem::exists(path)||std::filesystem::exists(partial))
+            throw std::runtime_error("Weak-form evidence already exists for "+path);
+        std::ofstream out;
+        out.exceptions(std::ios::failbit|std::ios::badbit);
+        out.imbue(std::locale::classic());
+        out.open(partial);
+        out<<std::setprecision(std::numeric_limits<double>::max_digits10);
+        rows(out);
+        out.close();
+        std::filesystem::rename(partial,path);
+    };
+    write("nodes.csv",[&](std::ostream& out) {
+        constexpr int nc=FsiStepAssembly<true>::nc;
+        static_assert(nc==10);
+        out<<"node,algebra_id,x,y,z,interface";
+        for(const char* field:{"free_row","previous"})
+            for(int c=0;c<nc;++c) out<<','<<field<<'_'<<c;
+        for(const char* field:{"fluid_rate","solid_displacement","solid_acceleration","mesh_velocity","mesh_acceleration"})
+            for(int c=0;c<3;++c) out<<','<<field<<'_'<<c;
+        out<<'\n';
+        for(std::size_t n=0;n<mesh.owned_nodes;++n) {
+            out<<mesh.nodes[n].global_id<<','<<mesh.algebra_ids[n];
+            for(double x:mesh.nodes[n].position) out<<','<<x;
+            out<<','<<reduced.interface_nodes[n];
+            // Trial roots retain the wall aliases. The verifier drops the ALE trace test row.
+            for(int c=0;c<nc;++c) out<<','<<reduced.global[nc*n+c];
+            for(int c=0;c<nc;++c) out<<','<<state.physical[nc*n+c];
+            for(const auto* field:{&state.fluid_rate,&state.solid_d,&state.solid_acceleration,
+                                  &state.mesh_velocity,&state.mesh_acceleration})
+                for(int c=0;c<3;++c) out<<','<<(*field)[3*n+c];
+            out<<'\n';
+        }
+    });
+    write("cells.csv",[&](std::ostream& out) {
+        out<<"cell,tag,n0,n1,n2,n3\n";
+        for(const auto& cell:mesh.cells) {
+            out<<cell.global_id<<','<<cell.physical_tag;
+            for(auto n:cell.nodes) out<<','<<mesh.nodes[n].global_id;
+            out<<'\n';
+        }
+    });
+    std::size_t face_count=0;
+    write("faces.csv",[&](std::ostream& out) {
+        out<<"parent,tag,n0,n1,n2\n";
+        for(std::size_t e=0;e<mesh.cells.size();++e) {
+            const auto& cell=mesh.cells[e];
+            for(const auto& face:assembly.data[e].inlet_faces) {
+                Tri3Topology::Nodal<LocalId> key{};
+                for(int a=0;a<3;++a) key[a]=cell.nodes[face[a]];
+                std::sort(key.begin(),key.end());
+                out<<cell.global_id<<','<<boundary.at(key);
+                for(auto a:face) out<<','<<mesh.nodes[cell.nodes[a]].global_id;
+                out<<'\n';
+                ++face_count;
+            }
+        }
+    });
+    write("meta.csv",[&](std::ostream& out) {
+        const auto& rows=reduced.algebra;
+        const auto& fluid=maps.fluid_map.p;
+        const auto& wall=maps.solid_map.p;
+        const auto& ale=maps.interior_mesh_map.p;
+        out<<"step,attempt,rank,ranks,previous_step,previous_time,evaluation_time,mesh_fingerprint,state_signature,"
+              "owned_nodes,owned_cells,owned_pressure_faces,row_begin,owned_rows,free_rows,fluid_region,solid_region,"
+              "dt,alpha_f,alpha_m,gamma,wall_beta_over_gamma,internal_ale_beta_over_gamma,density,viscosity,"
+              "solid_density,solid_young,solid_poisson,mesh_young,mesh_poisson,pressure,backflow\n"
+           <<step<<','<<attempt<<','<<mesh.rank<<','<<mesh.ranks<<','<<clock.step<<','<<clock.time<<','
+           <<evaluation_time<<','<<mesh.fingerprint<<','<<signature<<','<<mesh.owned_nodes<<','<<mesh.cells.size()
+           <<','<<face_count<<','<<rows.begin<<','<<rows.owned<<','<<rows.global<<','<<f.domains.fluid_region
+           <<','<<f.domains.solid_region<<','<<maps.dt<<','<<fluid.alpha_f<<','<<fluid.alpha_m<<','<<fluid.gamma
+           <<','<<wall.beta/wall.gamma<<','<<ale.beta/ale.gamma<<','<<f.density<<','<<f.viscosity<<','<<f.solid_density
+           <<','<<f.young<<','<<f.poisson<<",1,"<<*f.mesh_elasticity_poisson<<','<<pressure<<','<<f.backflow_stabilization<<'\n';
+    });
+}
+
 // A numerical domain failure during local replay must remain retryable on
 // every rank. Only the failure path broadcasts the diagnostic and origin.
 template<class Work> void trial_observation(MPI_Comm comm,const char* phase,Work&& work) {
@@ -571,6 +667,13 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
         RcrTrial rcr_trial;
         const bool audit_power=execution.power_audit_step==-1||execution.power_audit_step==step;
         std::vector<PowerOperands> power_terms;
+        if constexpr(Elastic) {
+            if(execution.weak_form_step==-1||execution.weak_form_step==step)
+                output_stage(comm,"weak-form evidence",[&] {
+                    write_weak_form_inputs(assembly,accepted_state,maps,clock,signature,boundary,
+                        evaluation_time,pressure,stabilization_dt);
+                });
+        }
         const double solve_start=phase_clock();
         try {
             solved=system.solve(config.solver,accepted,{}, {},assemble,phases);
