@@ -1449,6 +1449,55 @@ void verify_malformed_controls(MPI_Comm comm,int rank,int size) {
         check(comm,rejected,"Malformed leaf or parent control escaped collective validation");
     }
 }
+void verify_weighted_trace(MPI_Comm comm,const double (&dense)[5][5]) {
+    ReducedLayout layout;
+    layout.algebra.owned=1;
+    layout.interface_nodes={true};
+    layout.global.assign(layout.components,-1);
+    layout.local.assign(layout.components,-1);
+    layout.weighted.resize(layout.components);
+    layout.weighted_slots.resize(layout.components);
+    const int mesh=Tet4Ale::mesh_offset;
+    for(int slot:{0,mesh}) {
+        layout.weighted_slots[slot]=1;
+        auto& stencil=layout.weighted[slot];
+        stencil.count=2;
+        // Synthetic halo: global column 1 is owned, column 0 is remote.
+        stencil.terms[0]={1,0,.75};
+        stencil.terms[1]={0,1,.25};
+    }
+    const ReducedSlot slots[]={{0,1,0,1,0},{1,0,1,1,0},layout.slot(0,.5),
+                               layout.slot(mesh,.5,2.),{-1,-1,-1,0,2}};
+    const std::vector<double> local_state{8,4};
+    const double direction[]={1,3};
+    // T rows: e0, e1, t=(1,3)/4, t/2, 0. The last two rows
+    // have lifting 2 and no test equation. All values are dyadic.
+    const double state[]={4,8,7,5.5,2},delta[]={1,3,2.5,1.25,0};
+    double residual[2]{},action[2]{},force[2]{};
+    const double load[]={1,2,4,9,7};
+    bool valid=layout.needs_ghost(0)&&layout.needs_ghost(mesh);
+    for(int i=0;i<5;++i) {
+        double trial=0;
+        slots[i].trial([&](PetscInt col,double weight){trial+=weight*direction[col];});
+        valid=valid&&slots[i].expand(local_state)==state[i]&&trial==delta[i];
+        slots[i].test([&](PetscInt row,double weight) {
+            force[row]+=weight*load[i];
+            for(int j=0;j<5;++j) {
+                residual[row]+=weight*dense[i][j]*slots[j].expand(local_state);
+                slots[j].trial([&](PetscInt col,double scale) {
+                    action[row]+=weight*dense[i][j]*scale*direction[col];
+                });
+            }
+        });
+    }
+    // First three physical rows of A*x and A*T*v respectively:
+    // (33.5,84,72.5), (6.25,28,28.75). Trace virtual work is 17.
+    check(comm,valid&&residual[0]==51.625&&residual[1]==138.375&&
+          action[0]==13.4375&&action[1]==49.5625&&force[0]==2&&force[1]==5&&
+          force[0]*direction[0]+force[1]*direction[1]==17,
+          "Weighted trace expansion, projection or chain rule failed");
+}
+
 void run(MPI_Comm comm) {
     int rank,size; MPI_Comm_rank(comm,&rank); MPI_Comm_size(comm,&size);
     check(comm,size==1||size==2||size==4,"Expected 1/2/4 ranks");
@@ -1479,6 +1528,7 @@ void run(MPI_Comm comm) {
     verify_measured_options(comm,size);
     // G0A's nonsymmetric 5x5 oracle: W != K, nonzero lifting and shared alias.
     const double dense[5][5]={{2,1,-1,3,4},{5,6,2,0,1},{-2,4,7,1,-3},{9,8,6,5,2},{1,0,3,2,4}};
+    verify_weighted_trace(comm,dense);
     const std::vector<ReducedSlot> mapping{{0,0,0,1,0},{1,1,1,1,0},{1,1,1,1,0},{1,1,-1,2,3},{-1,-1,-1,0,5}};
     const std::vector<double> q{1,2}; double residual[2]{},jac[2][2]{};
     for(int i=0;i<5;++i) {
