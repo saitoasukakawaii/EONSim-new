@@ -19,7 +19,7 @@
 #include <string>
 namespace {
 using namespace eonsim;
-// Independent volume oracle for the positive-orientation, fixed-tau fixture.
+// Independent volume oracle for positive orientation and nodal mesh time scales.
 // Reconstruct the physical P1 basis by cofactors and integrate at four points.
 // No production residual, geometry, AD or action enters this calculation.
 Tet4Flow::State<double> volume_oracle(const FsiElementData& d,
@@ -55,6 +55,37 @@ Tet4Flow::State<double> volume_oracle(const FsiElementData& d,
     }
     const Z div=du[0][0]+du[1][1]+du[2][2];
     const auto& f=d.fluid;
+    Z tau=f.tau,grad_div=f.grad_div_viscosity;
+    if(d.regular_metric_dt>0) {
+        // Integrate projected transport directly, without nodal moment formulas.
+        const double scale=std::cbrt(.25);
+        Z trace{},square{},transport{};
+        for(const auto& normal:g) {
+            trace+=scale*dot(normal,normal);
+            for(const auto& other:g) {
+                const Z entry=scale*dot(normal,other);
+                square+=entry*entry;
+            }
+        }
+        for(int q=0;q<4;++q) {
+            V relative{};
+            for(int a=0;a<4;++a) {
+                const double weight=(1.+(a==q?3.:-1.)/std::sqrt(5.))/4.;
+                for(int i=0;i<3;++i) {
+                    const Z mesh=(value(a,4+i)-d.previous_mesh[a][i])/d.node_mesh_dt[a];
+                    relative[i]+=weight*(value(a,i)-mesh);
+                }
+            }
+            for(const auto& normal:g) {
+                const Z projection=dot(normal,relative);
+                transport+=.25*scale*projection*projection;
+            }
+        }
+        const double nu=f.viscosity/f.density;
+        const double frequency=2./d.regular_metric_dt;
+        tau=1./(f.density*std::sqrt(frequency*frequency+transport+36.*nu*nu*square));
+        grad_div=1./(tau*trace);
+    }
     Tet4Flow::State<double> result{};
     for(int q=0;q<4;++q) {
         Z pressure{};
@@ -74,10 +105,10 @@ Tet4Flow::State<double> volume_oracle(const FsiElementData& d,
         }
         for(int a=0;a<4;++a) {
             auto add=[&](int i,Z z){result[Tet4Flow::dof(a,i)]+=std::imag(det*z)/(24.*h);};
-            add(3,shape(a)*div+f.tau*dot(g[a],strong));
+            add(3,shape(a)*div+tau*dot(g[a],strong));
             for(int i=0;i<3;++i) {
-                Z r=shape(a)*m[i]+(f.grad_div_viscosity*div-pressure)*g[a][i]
-                    +f.tau*dot(b,g[a])*strong[i];
+                Z r=shape(a)*m[i]+(grad_div*div-pressure)*g[a][i]
+                    +tau*dot(b,g[a])*strong[i];
                 for(int j=0;j<3;++j) r+=f.viscosity*(du[i][j]+du[j][i])*g[a][j];
                 add(i,r);
             }
@@ -651,13 +682,14 @@ int main(int argc,char** argv) {
     for(int i=0;i<Tet4Ale::dofs;++i) { x[i]=.015*std::sin(i+1); direction[i]=std::sin(3*i+.7); }
     for(int i=0;i<Tet4Flow::dofs;++i) data.previous_fluid[i]=.03*std::cos(i+.2);
     for(int a=0;a<Tet4Topology::nodes;++a) for(int c=0;c<Space3::dimension;++c) data.previous_mesh[a][c]=.002*std::sin(a+c+.1);
-    if(argc==1) {
+    if(argc==1) for(double metric_dt:{0.,.011}) {
         auto cell=data;
+        cell.regular_metric_dt=metric_dt;
         cell.inlet_faces.clear();
         cell.node_mesh_dt={.041,.053,.041,.053};
         cell.fluid.grad_div_viscosity=.17;
         const auto cache=fsi_prepare_action(cell,x);
-        for(int field=0;field<4;++field) {
+        for(int field:{3,0,1,2}) {
             auto v=direction;
             for(int a=0;a<4;++a) for(int i=0;i<7;++i)
                 if(field && field!=(i<3?1:i==3?2:3)) v[Tet4Ale::dof(a,i)]=0.;
