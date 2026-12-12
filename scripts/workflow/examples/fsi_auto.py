@@ -30,7 +30,7 @@ def solver_options(arm, *, capture, leg=None):
         cmd += ["-nonlinear_true_residual", "true"]
     cmd += ["-linear_report", "-solver_report", "-snes_converged_reason", "-ksp_converged_reason", "-options_left"]
     if capture:
-        cmd += ["-fsi_power_audit_step", "-1", "-linear_evidence_prefix", "{work}/correction",
+        cmd += ["-fsi_power_audit_step", "-1", "-fsi_weak_form_step", "-1", "-linear_evidence_prefix", "{work}/correction",
                 "-snes_monitor_solution", "binary:snes-state.petsc",
                 "-snes_monitor_residual", "binary:snes-residual.petsc",
                 "-snes_monitor_solution_update", "binary:snes-update.petsc"]

@@ -71,6 +71,15 @@ def execute(batch: Path, item: dict, plan: dict, job_id: str, token: str) -> int
                                 stdin=subprocess.DEVNULL).returncode
             result["elapsed_s"] = time.monotonic() - start
         write(work / "run.exit", rc)
+        scope = case["verify"].get("scope", {})
+        if rc == 0 and scope.get("profile") == "pipe" and "-fsi_weak_form_step" in argv:
+            try:
+                from .fsi_capture_index import publish
+                publish(work, scope, resource["ranks"])
+            except (ValueError, OSError, ImportError, ArithmeticError, KeyError, IndexError, TypeError) as error:
+                # Preserve partial evidence. It cannot release this stage.
+                result["manifest_sha256"] = archive.seal(work)
+                raise ValueError(f"pipe evidence packaging failed: {error}") from error
         result["manifest_sha256"] = archive.seal(work)
         if rc != 0:
             result.update(status="FAIL", reason=f"solver exit {rc}")

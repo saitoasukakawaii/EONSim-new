@@ -130,6 +130,23 @@ class Controller(unittest.TestCase):
         self.cli("decide", "REVIEWING", "--note", "inspect")
         self.cli("decide", "ACCEPTED", "--note", "fixture")
 
+    def test_name_conflict_rechecks_without_resubmitting(self):
+        self.plan(case("a"))
+        self.cli("tick")
+        before = read(self.batch / "jobs.json")
+        job = before["active"]["a"]["job_id"]
+        conflict = {job: dict(name="other", state="COMPLETED")}
+        with patch.object(submit.scheduler, "account", return_value=conflict) as query, patch.object(submit.time, "sleep"):
+            with self.assertRaisesRegex(OSError, "unexpected Slurm job name"):
+                submit.drive(self.batch, "watch", 60, None)
+        self.assertEqual(query.call_count, 3)
+        self.assertEqual(read(self.batch / "jobs.json"), before)
+        self.assertFalse((self.batch / "READY_FOR_REVIEW").exists())
+        self.assertEqual(len(list(self.batch.glob("accounting-conflict-*.json"))), 3)
+        self.cli("tick")
+        self.assertEqual(read(self.batch / "summary.json")["results"]["a"]["status"], "PASS")
+        self.assertEqual(len((self.host / "submissions").read_text().splitlines()), 1)
+
     def test_controller_stops_on_persistent_accounting_error(self):
         self.plan(case("a"))
         self.cli("tick")
