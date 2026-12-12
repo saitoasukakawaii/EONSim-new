@@ -11,7 +11,7 @@ The configured YAML SHA-256 is
 `ea4b3625b427c1f6c47c1721cbf89e68d524b9e34a55758495f3451fe485b728`.
 The audited input partition manifest SHA-256 is
 `5ae4c77643a0e2a60b9dfc5e2c7d81fb0625b8639fdefa252a9f5da5169344e4`.
-The separate native input inventory authenticates the 32 individual shards.
+Map 823 authenticates a reference set of 32 shards. The historical job logs lack their own authenticated shard digests.
 
 The capture ELF
 `4ac267c6ef0b7c35c0dd3ea2f2addf8f6d5386fbb9dc94d29db34d63d8a326c6`
@@ -22,10 +22,12 @@ returns. The fourth Vec is the DUT operator action. The older full-domain
 direct weak-form anchors also have a separate first-source identity. Each scope
 belongs to the exact job and original archive inspected.
 
-Use `REUSE` for the historical continuous study on these identities and its
-historically qualified scopes. Use `REVERIFY` to reopen named raw checks.
-`BLOCKED` is the status for a strict all-correction/all-operand fresh
-qualification when required capture is missing. A candidate needs RUN only
+The historical findings remain scoped to their original runs. The four
+strict historical requests are BLOCKED for automatic reuse because each
+job lacks a pinned shard inventory. Reopen originals for the checks
+that do not require that provenance. Jobs 941_0 through 941_2 are eligible
+for REUSE solely for the effective restart setting on their exact identities.
+A candidate needs RUN only
 when its relevant identity or explicitly needed capture changes and fresh
 inputs are ready. A clean Git commit change alone triggers no work. Historical
 timing must remain separate from a newly built ELF, a heavy-capture run, or
@@ -37,7 +39,7 @@ a segmented restart run.
 {
   "kind": "external",
   "command": ["{python}", "{root}/scripts/workflow/fsi_external.py", "{work}", "{verdict}",
-              "--repo", "{root}", "--spec", "{inputs}/stage-audit.json", "--assets", "{inputs}"],
+              "--repo", "{root}", "--spec", "{inputs}/@run@.json", "--assets", "{inputs}"],
   "timeout_s": 600
 }
 ```
@@ -59,7 +61,7 @@ require an independently pinned `raw_sha256` map. The supported profiles are:
 | `weak_form` | `config.capture`, `config.bundle` and pinned asset `config.settings`. Run the existing QUAL-01 full-domain independent weak form with complex-step direction and CSR. |
 | `signed_power` | Candidate and reference prefixes, physical `step`, `time`, `dt` and `ranks`. Every original per-rank terms/sums pair is checked. Replay uses exact sums of the stored binary64 products. |
 | `svfsi_frozen` | `config.capture_dir` and `config.calls`, for example `[["FS",4]]`. Invoke the QUAL-02 original frozen solver reader. Native status, owner-only residual and fixed component checks stay separate from endpoint eligibility. |
-| `pipe` | Fixed-step stage checks described below. Release is BLOCKED pending independent endpoint residual and restart-state verification. |
+| `pipe` | Fixed-step stage checks described below. Release requires the complete authenticated stage including endpoint and reduced state checks. |
 
 PASS/FAIL/BLOCKED use exit codes 0/1/2 and matching JSON with a `profile`
 field. The command above defaults to `pipe`. For an offline replay, supply
@@ -71,14 +73,13 @@ a scientific gate.
 
 The pinned inputs and worker-sealed manifest authenticate the bytes used
 by this adapter. The QUAL Python readers are supplied by the audited
-`--repo` checkout. The local overlay exercises the external-verifier CLI
-and its status contract. End-to-end ASYNC release still requires the actual
-producer, readers, and sealed run. The terminal SNES vector must be checked
-against independent residual assembly at the accepted state. Checkpoint
-restart qualification also requires a content check of the stored reduced
-state against the accepted solution and registered row layout. Until both
-checks are available the full profile can report violations and partial
-metrics, and cannot issue a release PASS.
+`--repo` checkout. The official generator expands `@run@` into the ASYNC case ID.
+The full verifier independently assembles the accepted endpoint residual
+and checks the stored reduced state including ghosts against the physical
+solution and row layout. Historical 862 step 1 exercises the latter check.
+Run `python -B docs/research/data/fsi-auto-01-12/replay_reduced.py ARCHIVE862 PART32 MAP823`
+with the independently registered partition and row map. A complete
+end-to-end production release remains blocked by the inputs listed below.
 
 ### Full official stage inputs
 
@@ -150,8 +151,8 @@ Run `python -B tests/test_async_fsi_external.py` from the repository root. The t
 use local fixtures and need NumPy and h5py.
 `replay_qual_originals.py` contains offline entry points `registry`,
 `replay`, `power` and `fields`. Use an empty output directory for replay
-receipts. The registry generator checks archive custody and records
-`REVERIFY` for matching native originals. Historical solver planning
+receipts. The registry generator checks archive custody for the four historical controls only.
+Keep that output separate from the merged registry containing the 941 receipts. Historical solver planning
 `REUSE` still requires authenticated, explicitly scoped prior acceptance.
 Keep original archives and private paths/specifications outside Git.
 
