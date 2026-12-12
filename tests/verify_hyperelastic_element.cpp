@@ -3,8 +3,10 @@
 #include "eonsim/solid_element.hpp"
 #include <algorithm>
 #include <cmath>
+#include <complex>
 #include <iostream>
 #include <stdexcept>
+#include <string>
 void verify_hyperelastic(eonsim::SolidLaw law,
     eonsim::HyperelasticResponse (*material)(const std::array<double,9>&,double,double,bool)) {
     using namespace eonsim;
@@ -70,8 +72,79 @@ void verify_hyperelastic(eonsim::SolidLaw law,
     }
 }
 
+// Unit reference tetrahedron: displacement differences are gradient columns.
+// Differentiate Piola stress by complex step, without production geometry,
+// material or tangent helpers. No conjugation in the analytic continuation.
+void verify_reference_columns() {
+    using namespace eonsim;
+    using Z=std::complex<double>;
+    using State=std::array<double,12>;
+    const std::array<Point,4> nodes={Point{0,0,0},Point{1,0,0},Point{0,1,0},Point{0,0,1}};
+    const auto geometry=tet4_geometry(nodes);
+    constexpr double grad[4][3]={{-1,-1,-1},{1,0,0},{0,1,0},{0,0,1}};
+    constexpr double h=1e-25;
+    // E=120, nu=1/4 give mu=lambda=48, K=80.
+    const State x={0,0,0,.15,.04,-.03,.1,-.07,.05,-.02,.06,.12};
+    const State history={0,0,0,.06,-.03,.02,.04,.07,-.02,.05,.01,-.04};
+    for(auto law:{SolidLaw::linear,SolidLaw::neo_hookean,SolidLaw::nhk_m94})
+    for(double dt:{0.,.125}) {
+        const double chain=dt>0?.0625:1.;
+        const SolidParameters p{120,.25,1.5,dt,law,dt/2};
+        const auto element=solid_element(geometry,p,x,history,State{});
+        const auto cache=solid_prepare_action(geometry,p,x,history);
+        double worst=0;
+        for(int col=0;col<12;++col) {
+            State v{};
+            v[col]=1.;
+            const auto direct=solid_element_action(geometry,p,x,v,history);
+            const auto cached=solid_element_action(cache,v);
+            auto displacement=[&](int k) {
+                return (dt>0?history[k]:0.)+chain*Z(x[k],h*v[k]);
+            };
+            Z F[3][3],cofactor[3][3],invariant{},det{},trace{};
+            for(int i=0;i<3;++i) for(int j=0;j<3;++j) {
+                F[i][j]=(i==j?1.:0.)+displacement(3*(j+1)+i)-displacement(i);
+                invariant+=F[i][j]*F[i][j];
+                if(i==j) trace+=F[i][j]-1.;
+            }
+            for(int i=0;i<3;++i) for(int j=0;j<3;++j) {
+                const int a=(i+1)%3,b=(i+2)%3,c=(j+1)%3,d=(j+2)%3;
+                cofactor[i][j]=F[a][c]*F[b][d]-F[a][d]*F[b][c];
+                if(i==0) det+=F[i][j]*cofactor[i][j];
+            }
+            for(int row=0;row<12;++row) {
+                const int i=row%3,a=row/3;
+                double expected=0;
+                for(int j=0;j<3;++j) {
+                    const Z inverse_transpose=cofactor[i][j]/det;
+                    Z stress=48.*(F[i][j]+F[j][i]+(i==j?trace-2.:Z{}));
+                    if(law==SolidLaw::neo_hookean)
+                        stress=48.*(F[i][j]+(std::log(det)-1.)*inverse_transpose);
+                    if(law==SolidLaw::nhk_m94)
+                        stress=48.*std::pow(det,-2./3.)*(F[i][j]-invariant*inverse_transpose/3.)
+                              +80.*(det-1.)*inverse_transpose;
+                    expected+=grad[a][j]*stress.imag()/(6.*h);
+                }
+                // Integral of Na Nb is (1+delta_ab)/120 on the unit tet.
+                if(dt>0&&i==col%3) expected+=1.5*(a==col/3?2.:1.)/(120.*dt);
+                for(double value:{direct[row],cached[row],element.tangent[12*row+col]}) {
+                    const double error=std::abs(value-expected);
+                    // Roundoff allowance for cofactor and stress contractions
+                    // at this well-conditioned state, as in the ALE oracle.
+                    if(!(error<=3e-13*(1+std::abs(expected))))
+                        throw std::runtime_error("Independent solid column mismatch at row "+
+                            std::to_string(row)+" column "+std::to_string(col));
+                    worst=std::max(worst,error);
+                }
+            }
+        }
+        std::cout<<"solid_law="<<int(law)<<" dt="<<dt<<" max_column_error="<<worst<<'\n';
+    }
+}
+
 int main() {
     using namespace eonsim;
+    verify_reference_columns();
     verify_hyperelastic(SolidLaw::neo_hookean,neo_hookean);
     verify_hyperelastic(SolidLaw::nhk_m94,nhk_m94);
 

@@ -1,4 +1,5 @@
 #include "rcr_coupling.hpp"
+#include "../../core/collective_stage.hpp"
 
 namespace eonsim::fsi_detail {
 double outlet_flux(const OutletTrace& port,const std::vector<double>& state,int components) {
@@ -46,7 +47,8 @@ RcrTrial evaluate_rcr_trial(MPI_Comm comm,const ReducedLayout& reduced,
         if(port.normal_axis>=0||f.output_interval>0) outlet_flow[2*i+1]=outlet_flux(port,next_physical,nc);
     }
     if(!outlets.empty()&&(moving_port||f.output_interval>0))
-        MPI_Allreduce(MPI_IN_PLACE,outlet_flow.data(),static_cast<int>(outlet_flow.size()),MPI_DOUBLE,MPI_SUM,comm);
+        collective::check(comm,MPI_Allreduce(MPI_IN_PLACE,outlet_flow.data(),
+            static_cast<int>(outlet_flow.size()),MPI_DOUBLE,MPI_SUM,comm));
     // Q(u,d) on a moving port is nonlinear: recover endpoint pressure from the
     // actual endpoint area and velocity before checkpointing or interpolating a later step.
     for(std::size_t i=0;i<outlets.size();++i) if(reduced.outlets[i].normal_axis>=0) {

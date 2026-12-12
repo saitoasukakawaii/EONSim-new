@@ -1,4 +1,5 @@
 #include "field_acceptance.hpp"
+#include "../../core/collective_stage.hpp"
 #include "eonsim/time_step.hpp"
 #include <algorithm>
 #include <cmath>
@@ -72,7 +73,7 @@ FieldAcceptance::FieldAcceptance(MPI_Comm communicator,const AlgebraLayout& l,co
     for(bool present:seen) if(!present) invalid=1;
     const int local_policy[]{invalid,int(fused_reductions),int(!fused_reductions)};
     int global_policy[3]{};
-    MPI_Allreduce(local_policy,global_policy,3,MPI_INT,MPI_MAX,comm);
+    collective::check(comm,MPI_Allreduce(local_policy,global_policy,3,MPI_INT,MPI_MAX,comm));
     any_invalid=global_policy[0];
     if(global_policy[1]&&global_policy[2])
         throw std::runtime_error("Nonlinear fused reduction policy must agree on every rank");
@@ -81,7 +82,8 @@ FieldAcceptance::FieldAcceptance(MPI_Comm communicator,const AlgebraLayout& l,co
     for(std::size_t i=0;i<values.size();++i) {
         local[2*i]=equations[i].size(); local[2*i+1]=constraints[i].size();
     }
-    MPI_Allreduce(local.data(),global.data(),static_cast<int>(global.size()),MPIU_INT,MPI_SUM,comm);
+    collective::check(comm,MPI_Allreduce(local.data(),global.data(),static_cast<int>(global.size()),
+                                         MPIU_INT,MPI_SUM,comm));
     for(std::size_t i=0;i<values.size();++i) {
         values[i].equation_rows=global[2*i]; values[i].constraint_rows=global[2*i+1];
         has_constraints=has_constraints||global[2*i+1]>0;
@@ -125,9 +127,8 @@ void FieldAcceptance::measure(Vec r,bool initial) {
             }
         }
         EONSIM_PETSC(VecRestoreArrayRead(r,&a));
-        if(MPI_Allreduce(local_norms.data(),global_norms.data(),static_cast<int>(values.size()),
-                         norm_type,norm_operation,comm)!=MPI_SUCCESS)
-            throw std::runtime_error("Nonlinear field norm reduction failed");
+        collective::check(comm,MPI_Allreduce(local_norms.data(),global_norms.data(),
+                                             static_cast<int>(values.size()),norm_type,norm_operation,comm));
         ++reduction_calls;
         for(std::size_t i=0;i<values.size();++i) {
             maxima[2*i]=global_norms[3*i]; maxima[2*i+1]=global_norms[3*i+2];
@@ -147,7 +148,8 @@ void FieldAcceptance::measure(Vec r,bool initial) {
             peaks[2*i+1]=std::isfinite(v)?std::max(peaks[2*i+1],v):std::numeric_limits<double>::infinity();
         }
     }
-    MPI_Allreduce(peaks.data(),maxima.data(),static_cast<int>(maxima.size()),MPI_DOUBLE,MPI_MAX,comm);
+    collective::check(comm,MPI_Allreduce(peaks.data(),maxima.data(),static_cast<int>(maxima.size()),
+                                         MPI_DOUBLE,MPI_MAX,comm));
     // 先归一化再平方，避免极小/极大残量的平方下溢/上溢改变接受结论。
     for(std::size_t i=0;i<values.size();++i) if(maxima[2*i]>0&&std::isfinite(maxima[2*i]))
         for(auto row:equations[i]) {
@@ -156,7 +158,8 @@ void FieldAcceptance::measure(Vec r,bool initial) {
         }
     EONSIM_PETSC(VecRestoreArrayRead(r,&a));
     // 各字段合并规约；物理方程用 RMS，约束用最大误差，避免局部违约被大量零行稀释。
-    MPI_Allreduce(squares.data(),sums.data(),static_cast<int>(sums.size()),MPI_DOUBLE,MPI_SUM,comm);
+    collective::check(comm,MPI_Allreduce(squares.data(),sums.data(),static_cast<int>(sums.size()),
+                                         MPI_DOUBLE,MPI_SUM,comm));
     reduction_calls+=2;
     }
     for(std::size_t i=0;i<values.size();++i) {

@@ -2,6 +2,7 @@
  * contributions, constraints, frozen linearizations, P lag and failure recovery. */
 #include "eonsim/nonlinear_system.hpp"
 #include "eonsim/deflated_fgmres.hpp"
+#include "eonsim/time_step.hpp"
 #include <algorithm>
 #include <cmath>
 #include <iostream>
@@ -159,6 +160,8 @@ void verify(MPI_Comm comm) {
         bool action_failed=false;
         bool failure_in_owned=false,fail_prepare=false;
         std::vector<double> frozen;
+        bool diagonal_only=false,limit_domain=false,record_points=true;
+        std::vector<std::vector<double>> linearizations;
         const auto assemble=[&](const std::vector<double>& x,Vec residual,Mat matrix) {
             if(action_failed) ++assemblies_after_failure;
             if(matrix) ++tangent_calls;
@@ -168,18 +171,21 @@ void verify(MPI_Comm comm) {
                 values[i]=(i+2)*(x[local[i]]*x[local[i]]-target(i)*target(i));
                 for(int j=0;j<4;++j) {
                     values[i]+=coupling[i][j]*(x[local[j]]-target(j));
-                    jacobian[4*i+j]=coupling[i][j]+(i==j?2*(i+2)*x[local[i]]:0.);
+                    jacobian[4*i+j]=(diagonal_only?0.:coupling[i][j])+(i==j?2*(i+2)*x[local[i]]:0.);
                 }
             }
             values[3]+=7.; // Independent raw reaction; constrained equation is replaced by driver.
             if(residual_coo) std::copy_n(values,4,system.residual_coo_values());
             else EONSIM_PETSC(VecSetValues(residual,4,ids,values,ADD_VALUES));
             if(matrix) EONSIM_PETSC(MatSetValues(matrix,4,ids,4,ids,jacobian,ADD_VALUES));
+            if(limit_domain&&!matrix&&x[local[2]]>2.0)
+                throw StepRejected("Matrix-free trial outside the test domain");
         };
         NonlinearAssemblyPhases phases;
         phases.prepare_jacobian_action=[&](const std::vector<double>& x) {
             if(fail_prepare&&rank==ranks-1) throw std::runtime_error("injected frozen-state setup failure");
             frozen=x;
+            if(record_points) linearizations.push_back(x);
         };
         phases.jacobian_action=[&](const std::vector<double>& x,const std::vector<double>& direction,Vec result) {
             require(x==frozen,"Stale frozen-state cache reached matrix-free action");
@@ -233,7 +239,39 @@ void verify(MPI_Comm comm) {
             require((result.matrix_free_overlapped_actions>0)==residual_coo,"Exact action phase selection was ignored");
         };
         const auto first=solve(); check(first);
+        // Jacobi reads only the diagonal. Removing off-diagonals from P
+        // must leave every exact linearization unchanged, including ghosts.
+        const auto full_points=linearizations;
+        linearizations.clear();
+        diagonal_only=true;
+        const auto diagonal=solve(); check(diagonal);
+        record_points=false;
+        const auto same_point=[](const auto& a,const auto& b) {
+            return std::equal(a.begin(),a.end(),b.begin(),b.end(),
+                              [](double x,double y){return std::abs(x-y)<2e-11;});
+        };
+        require(std::equal(linearizations.begin(),linearizations.end(),full_points.begin(),full_points.end(),same_point)
+                &&diagonal.linear_iterations==first.linear_iterations,
+                "Changing unused P entries changed the matrix-free Newton trajectory");
+        diagonal_only=false;
+        // Only the last rank produces the residual. The first full Newton
+        // trial exceeds 2, while the exact third component is 1.5.
+        limit_domain=true;
+        const auto guarded=solve();
+        limit_domain=false;
+        require(guarded.domain_rejections>0&&guarded.jacobian_callbacks>=3&&
+                guarded.matrix_free_preparations==guarded.jacobian_callbacks&&
+                guarded.assembled_pc_reuses==0&&guarded.jacobian_assemblies==guarded.jacobian_callbacks,
+                "Domain rejection did not force fresh P for the rest of this solve");
+        for(int i=0;i<4;++i)
+            require(std::abs(guarded.values[local[i]]-target(i))<2e-11,
+                    "Domain recovery changed the matrix-free root");
         const auto repeated=solve(); check(repeated);
+        require(repeated.domain_rejections==0&&repeated.assembled_pc_reuses==repeated.jacobian_callbacks/2,
+                "A previous rejection leaked into the next P refresh schedule");
+        if(rank==0) std::cout<<"matrix_free_domain method="<<method<<" residual_coo="<<residual_coo
+            <<" rejected="<<guarded.domain_rejections<<" refreshed="<<guarded.jacobian_assemblies
+            <<" next_reuses="<<repeated.assembled_pc_reuses<<'\n';
         require(repeated.solver_reused,"Matrix-free session did not preserve its shell and ghost plan");
         auto generation=repeated.solver_generation;
         for(const PetscInt failure_offset:{1,2}) {

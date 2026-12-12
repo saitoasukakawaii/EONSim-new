@@ -7,6 +7,7 @@
 #include "eonsim/dual.hpp"
 #include "eonsim/quadrature.hpp"
 #include "eonsim/time_step.hpp"
+#include "../src/physics/fsi/rcr_coupling.hpp"
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -19,7 +20,7 @@
 #include <string>
 namespace {
 using namespace eonsim;
-// Independent volume oracle for the positive-orientation, fixed-tau fixture.
+// Independent volume oracle for positive orientation and nodal mesh time scales.
 // Reconstruct the physical P1 basis by cofactors and integrate at four points.
 // No production residual, geometry, AD or action enters this calculation.
 Tet4Flow::State<double> volume_oracle(const FsiElementData& d,
@@ -55,6 +56,37 @@ Tet4Flow::State<double> volume_oracle(const FsiElementData& d,
     }
     const Z div=du[0][0]+du[1][1]+du[2][2];
     const auto& f=d.fluid;
+    Z tau=f.tau,grad_div=f.grad_div_viscosity;
+    if(d.regular_metric_dt>0) {
+        // Integrate projected transport directly, without nodal moment formulas.
+        const double scale=std::cbrt(.25);
+        Z trace{},square{},transport{};
+        for(const auto& normal:g) {
+            trace+=scale*dot(normal,normal);
+            for(const auto& other:g) {
+                const Z entry=scale*dot(normal,other);
+                square+=entry*entry;
+            }
+        }
+        for(int q=0;q<4;++q) {
+            V relative{};
+            for(int a=0;a<4;++a) {
+                const double weight=(1.+(a==q?3.:-1.)/std::sqrt(5.))/4.;
+                for(int i=0;i<3;++i) {
+                    const Z mesh=(value(a,4+i)-d.previous_mesh[a][i])/d.node_mesh_dt[a];
+                    relative[i]+=weight*(value(a,i)-mesh);
+                }
+            }
+            for(const auto& normal:g) {
+                const Z projection=dot(normal,relative);
+                transport+=.25*scale*projection*projection;
+            }
+        }
+        const double nu=f.viscosity/f.density;
+        const double frequency=2./d.regular_metric_dt;
+        tau=1./(f.density*std::sqrt(frequency*frequency+transport+36.*nu*nu*square));
+        grad_div=1./(tau*trace);
+    }
     Tet4Flow::State<double> result{};
     for(int q=0;q<4;++q) {
         Z pressure{};
@@ -74,10 +106,10 @@ Tet4Flow::State<double> volume_oracle(const FsiElementData& d,
         }
         for(int a=0;a<4;++a) {
             auto add=[&](int i,Z z){result[Tet4Flow::dof(a,i)]+=std::imag(det*z)/(24.*h);};
-            add(3,shape(a)*div+f.tau*dot(g[a],strong));
+            add(3,shape(a)*div+tau*dot(g[a],strong));
             for(int i=0;i<3;++i) {
-                Z r=shape(a)*m[i]+(f.grad_div_viscosity*div-pressure)*g[a][i]
-                    +f.tau*dot(b,g[a])*strong[i];
+                Z r=shape(a)*m[i]+(grad_div*div-pressure)*g[a][i]
+                    +tau*dot(b,g[a])*strong[i];
                 for(int j=0;j<3;++j) r+=f.viscosity*(du[i][j]+du[j][i])*g[a][j];
                 add(i,r);
             }
@@ -206,6 +238,42 @@ void verify_pressure_face_backflow() {
         }
         if(error>1e-7*reference) throw std::runtime_error("Pressure-face backflow ALE tangent mismatch");
     }
+    // On the unit xy face with r=(1,0,s), outward flux is -s. The
+    // tangential load is beta*max(s,0)/6 per node. Its two limiting
+    // slopes differ, and the frozen tangent at zero uses the inactive side.
+    plain.node_mesh_dt=corrected.node_mesh_dt={.125,.25,.125,.25};
+    for(double speed:{-.5,-0x1p-20,0.,0x1p-20,.5}) {
+        Tet4Ale::State<double> base{},normal{},tilt{};
+        for(int a=0;a<4;++a) {
+            base[Tet4Ale::dof(a,0)]=1.;
+            base[Tet4Ale::dof(a,2)]=speed;
+            normal[Tet4Ale::dof(a,2)]=1.;
+        }
+        tilt[Tet4Ale::dof(1,Tet4Ale::mesh_offset+2)]=1.;
+        const auto cache=fsi_prepare_action(corrected,base);
+        for(bool moving:{false,true}) {
+            const auto& v=moving?tilt:normal;
+            const auto volume=fsi_element_action(plain,base,v);
+            const auto direct=fsi_element_action(corrected,base,v);
+            const auto cached=fsi_element_action(cache,v);
+            for(int row=0;row<Tet4Ale::dofs;++row) {
+                const int a=Tet4Ale::node(row),c=Tet4Ale::component(row);
+                double expected=0.;
+                if(a<3&&speed>0.) {
+                    // Tilt changes the outward area vector by e_x and
+                    // relative speed by -4*N1. Integrate Na*N1 exactly.
+                    const double moment=(a==1?2.:1.)/24.;
+                    const double dz=moving?-4.*moment:1./6.;
+                    const double flux_change=moving?1./6.-dz:-dz;
+                    if(c==0) expected=-.2*flux_change;
+                    if(c==2) expected=.2*speed*(dz-flux_change);
+                }
+                for(double value:{direct[row],cached[row]})
+                    if(!(std::abs(value-volume[row]-expected)<=1e-13))
+                        throw std::runtime_error("One-sided backflow or moving-area action mismatch");
+            }
+        }
+    }
     // Mixed active/inactive quadrature points, reversed face order, time maps
     // varying across the wall, and boundary backflow with Stokes volume terms.
     corrected.fluid.convection=false;
@@ -311,6 +379,52 @@ void verify_step_mesh_elasticity() {
         const double relative=std::sqrt(error2/norm2);
         if(!(relative<2e-8)) throw std::runtime_error("Step mesh elasticity assembled Jv mismatch");
         std::cout<<"step_mesh_elasticity_poisson="<<nu<<" energy="<<energy<<" jv_relative_error="<<relative<<'\n';
+    }
+}
+
+void verify_moving_port_coupling() {
+    // A prescribed third velocity contributes to flux but has no free row.
+    // The second node's tangential displacement follows a wall velocity.
+    constexpr int nc=Tet4Ale::components;
+    ReducedLayout layout;
+    layout.interface_nodes={false,true,false};
+    layout.global.assign(3*nc,-1);
+    layout.local.assign(3*nc,-1);
+    const int grid=nc+Tet4Ale::mesh_offset;
+    layout.global[2]=0;
+    layout.global[nc+2]=1;
+    layout.global[grid]=2;
+    layout.local=layout.global;
+    std::vector<double> state(3*nc);
+    state[2]=1.;
+    state[nc+2]=2.;
+    state[2*nc+2]=3.;
+    state[grid]=1.;
+    const double direction[]={2.,-1.,3.,2.};
+    for(double sign:{-1.,1.}) {
+        OutletTrace trace;
+        trace.normal_axis=2;
+        trace.pressure=3;
+        trace.moving_faces.push_back({{0,1,2},{2.,0.},{0.,2.*sign}});
+        for(bool owner:{false,true}) {
+            double residual[4]{},action[4]{};
+            int diagonals=0;
+            fsi_detail::outlet_residual_entries(layout,trace,&state,4.,owner?7.:0.,
+                [&](PetscInt row,double value){residual[row]+=value;});
+            fsi_detail::outlet_jacobian_entries(layout,trace,&state,.5,4.,.25,owner,
+                [&](PetscInt row,PetscInt column,double value) {
+                    if(row==3&&column==3) ++diagonals;
+                    action[row]+=value*direction[column];
+                });
+            // Current edges (3,0),(0,+/-2) give w=+/-1 per node.
+            // dx=3/2 gives dw=+/-1/2. Thus d(w*p)=+/-4 and
+            // d(w*sum(u))=+/-[1+6/2], including the fixed velocity.
+            if(diagonals!=int(owner)||residual[0]!=4.*sign||residual[1]!=4.*sign||
+               residual[2]!=0.||residual[3]!=(owner?7.:0.)-6.*sign||
+               action[0]!=4.*sign||action[1]!=4.*sign||action[2]!=0.||
+               action[3]!=(owner?.5:0.)-4.*sign)
+                throw std::runtime_error("Moving RCR flux, traction or owner diagonal mismatch");
+        }
     }
 }
 
@@ -651,13 +765,14 @@ int main(int argc,char** argv) {
     for(int i=0;i<Tet4Ale::dofs;++i) { x[i]=.015*std::sin(i+1); direction[i]=std::sin(3*i+.7); }
     for(int i=0;i<Tet4Flow::dofs;++i) data.previous_fluid[i]=.03*std::cos(i+.2);
     for(int a=0;a<Tet4Topology::nodes;++a) for(int c=0;c<Space3::dimension;++c) data.previous_mesh[a][c]=.002*std::sin(a+c+.1);
-    if(argc==1) {
+    if(argc==1) for(double metric_dt:{0.,.011}) {
         auto cell=data;
+        cell.regular_metric_dt=metric_dt;
         cell.inlet_faces.clear();
         cell.node_mesh_dt={.041,.053,.041,.053};
         cell.fluid.grad_div_viscosity=.17;
         const auto cache=fsi_prepare_action(cell,x);
-        for(int field=0;field<4;++field) {
+        for(int field:{3,0,1,2}) {
             auto v=direction;
             for(int a=0;a<4;++a) for(int i=0;i<7;++i)
                 if(field && field!=(i<3?1:i==3?2:3)) v[Tet4Ale::dof(a,i)]=0.;
@@ -725,6 +840,7 @@ int main(int argc,char** argv) {
     verify_regular_metric();
     verify_mixed_mesh_transport();
     verify_pressure_columns();
+    verify_moving_port_coupling();
     verify_planar_area_tangent();
     verify_mesh_and_pressure_blocks();
     verify_pressure_face_backflow();

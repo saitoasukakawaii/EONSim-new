@@ -1,5 +1,9 @@
 # EONSim Knowledge Log
 
+## FSI DEV-04～12 · 2026-12-12
+
+[算法草稿](../../website/drafts/fsi-action-row-ownership.md) 从试探方向依赖和测试行归属推导两个不同的通信集合。c6e1ac0、984 的 1/2/4 进程[结构核验](../development/FSI_DEV_10_11.md)仅覆盖当前非匹配算例。待审核其他约束拓扑，未发布。
+
 ## ASYNC-19～22 与 FSI-QUAL-04 · 2026-12-12
 
 [技术草稿](../../website/drafts/ale-interval-stage-audit.md) 用两个反例分离 ALE 阶段流量和区间体积缺陷。 [技术记录](../development/ASYNC_19_22_FSI_QUAL_04.md)
