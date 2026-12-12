@@ -1,5 +1,9 @@
 # EONSim Codex Session Log
 
+## ASYNC-13～18 · 2026-12-12
+
+从 2e0bb5ed 开发。Windows CLI 的独立 stdio 将活动桌面轮次读为 interrupted，已按 BUSY 阻断。4078fe88 修复原子写入，27719f86 完成 Linux 56 项定向验证，583df16a 补交付时间记录。[验收和恢复](ASYNC_13_18.md)
+
 ## FSI-AUTO 接续 · 2026-12-12
 
 03143ae2 原批完成 REVIEWING → ACCEPTED。f1ee0daf 绑定暂存前二进制，0042cad4 处理 Windows 导入故障，6b85831b 验证旧探针三项 REUSE、首步取证两项 RUN。详见现场预算与原件边界。[阶段记录](FSI_AUTO_01_12.md)

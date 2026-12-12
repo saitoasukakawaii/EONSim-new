@@ -24,7 +24,8 @@ def prepare(batch: Path, spec: Path, inventory: Path | None, history: Path | Non
         raise ValueError("whole-node memory mode cannot use an offline inventory")
     past = read(history) if history else []
     plan = planner.plan(cfg, inv, past["history"] if isinstance(past, dict) else past)
-    plan.update(source_sha=source(), root=str(ROOT), spec_sha256=spec_hash)
+    plan.update(source_sha=source(), root=str(ROOT), spec_sha256=spec_hash,
+                batch_path=str(batch.resolve()))
     batch.mkdir(mode=0o700, parents=True)
     (batch / "dispatch").mkdir()
     shutil.copyfile(spec, batch / "plan.yaml")

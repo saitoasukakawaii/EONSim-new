@@ -1,5 +1,9 @@
 # EONSim Knowledge Log
 
+## ASYNC-13～18 · 2026-12-12
+
+控制器区分文件事件、原线程启动和完整开发循环，异常回复先对账再处理。[技术草稿](../../website/drafts/slurm-original-session-evidence.md) · [实测记录](../development/ASYNC_13_18.md)
+
 ## FSI-AUTO-10 · 2026-12-12
 
 941 的 133 次迭代分属三次线性求解。按次核对可判断重启边界是否被触发。[文章草稿](../../website/drafts/fgmres-restart-per-correction.md) · [独立收据](data/fsi-auto-01-12/review-941.json)

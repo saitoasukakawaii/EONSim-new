@@ -1,5 +1,9 @@
 # EONSim Codex Development Progress
 
+## ASYNC-13～18 · 2026-12-12
+
+已实现按原会话 UUID 和父轮绑定的 SFTP 事件验真、持久化去重和 app-server 接口。944 首步功率比较通过，真实两轮自动接续待证。[验收和恢复](ASYNC_13_18.md)
+
 ## FSI-AUTO 接续 · 2026-12-12
 
 941 经服务器重查后仅验收配置生效。6b85831b 实现首步功率取证和单臂外部核验，Linux 与 Windows 各 28 项规划测试通过。[阶段记录](FSI_AUTO_01_12.md)

@@ -10,16 +10,18 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 def atomic(path: Path, text: str) -> None:
-    with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent,
-                                     delete=False) as stream:
-        tmp = Path(stream.name)
-        try:
+    # Windows disallows replacing an open NamedTemporaryFile.
+    stream = tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent,
+                                         newline="\n", delete=False)
+    tmp = Path(stream.name)
+    try:
+        with stream:
             stream.write(text)
             stream.flush()
             os.fsync(stream.fileno())
-            os.replace(tmp, path)
-        finally:
-            tmp.unlink(missing_ok=True)
+        os.replace(tmp, path)
+    finally:
+        tmp.unlink(missing_ok=True)
 
 
 def read(path: Path):
