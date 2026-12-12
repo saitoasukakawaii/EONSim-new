@@ -131,6 +131,20 @@ class SessionEvents(unittest.TestCase):
             self.deliver()
         self.assertEqual(self.adapter.dispatch.call_count, 2)
 
+    def test_durable_claim_precedes_start_callback(self):
+        states = []
+        def send(session, prompt, marker, *, on_started):
+            row = self.open().execute("SELECT state FROM delivery").fetchone()
+            self.assertEqual(row["state"], "DISPATCHING")
+            on_started(dict(self.ack, turn_status="inProgress"))
+            self.assertEqual(self.open().execute("SELECT state FROM delivery").fetchone()[0], "STARTED")
+            return self.ack
+        self.adapter.dispatch.side_effect = send
+        result = controller.deliver(self.db, self.ticket, self.copy(), self.adapter,
+                                    trace=lambda state, **data: states.append(state))
+        self.assertEqual(states, ["DISPATCHING", "STARTED"])
+        self.assertEqual(result["status"], "COMPLETED")
+
     def test_unknown_claim_is_reconciled_not_replayed(self):
         self.adapter.dispatch.side_effect = OSError("lost acknowledgement")
         with self.assertRaises(OSError):

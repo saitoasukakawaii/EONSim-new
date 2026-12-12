@@ -133,7 +133,7 @@ def instruction(session, folder, marker):
         "Stop after verified handoff or when blocked. Never poll with the model.")
 
 
-def deliver(db, session, folder, adapter, *, reconcile=False):
+def deliver(db, session, folder, adapter, *, reconcile=False, trace=None):
     event = validate(folder, session)
     marker = "EONSIM-READY-" + event
     previous = db.execute("SELECT * FROM delivery WHERE event=?", (event,)).fetchone()
@@ -155,9 +155,15 @@ def deliver(db, session, folder, adapter, *, reconcile=False):
     if claim(db, session, event):
         return dict(status="DUPLICATE", event=event)
     prompt = instruction(session, folder, marker)
+    def acknowledge(ack):
+        saved = record(db, event, session, ack)
+        if trace:
+            trace(saved["status"], event=event, turn=saved["turn_id"])
+
     try:
-        receipt = adapter.dispatch(session, prompt, marker,
-                                   on_started=lambda ack: record(db, event, session, ack))
+        if trace:
+            trace("DISPATCHING", event=event, budget=session["budget"])
+        receipt = adapter.dispatch(session, prompt, marker, on_started=acknowledge)
     except Exception:
         record(db, event, session, {})
         raise
@@ -173,8 +179,19 @@ def consume(args):
     home = Path.home() / ".eonsim" / "async"
     spool = args.ticket.parent / "events"
     password = os.environ.pop("EONSIM_SFTP_PASSWORD", None)
+    def trace(state, **facts):
+        # No prompt text, credentials, account data or remote paths in the audit trail.
+        entry = dict(at=time.time(), state=state, pid=os.getpid(), thread=session["thread_id"],
+                     parent=session["parent_turn"], plan=session["plan_sha256"], **facts)
+        with args.ticket.with_suffix(".events.jsonl").open("a", encoding="utf-8") as stream:
+            stream.write(json.dumps(entry, allow_nan=False, sort_keys=True) + "\n")
+            stream.flush()
+            os.fsync(stream.fileno())
+
     failures = 0
     folder = None
+    trace("RECONCILING" if args.reconcile else "LISTENING", live=args.live)
+    last = None
     if args.reconcile:
         with database(home) as db:
             prior = db.execute("SELECT event FROM delivery WHERE plan=? AND thread=?",
@@ -189,15 +206,18 @@ def consume(args):
             failures = 0
         except (OSError, EOFError):
             failures += 1
+            trace("DISCONNECTED", failures=failures)
             if not args.watch or failures >= 4:
                 raise
             time.sleep(min(60, 2 ** failures))
             continue
         if folder:
             require(validate(folder, session) == folder.name, "untrusted local event directory")
-            marker = "EONSIM-READY-" + folder.name
-            prompt = instruction(session, folder, marker)
-            atomic(args.ticket.with_suffix(".handoff.md"), prompt + "\n")
+            if last != "BUSY":
+                trace("VERIFIED", event=folder.name)
+                marker = "EONSIM-READY-" + folder.name
+                prompt = instruction(session, folder, marker)
+                atomic(args.ticket.with_suffix(".handoff.md"), prompt + "\n")
             if not (args.live or args.reconcile):
                 return dict(status="VERIFIED_ONLY", event=folder.name, model_turns=0)
             from . import codex_session
@@ -207,10 +227,13 @@ def consume(args):
                     "development checkout changed")
             db = database(home)
             try:
-                result = deliver(db, session, folder, codex_session, reconcile=args.reconcile)
+                result = deliver(db, session, folder, codex_session, reconcile=args.reconcile, trace=trace)
             finally:
                 db.close()
-            write(args.ticket.with_suffix(".receipt.json"), result)
+            if result["status"] != last:
+                last = result["status"]
+                trace(last, event=folder.name, turn=result.get("turn_id"), reason=result.get("reason"))
+                write(args.ticket.with_suffix(".receipt.json"), result)
             if (args.reconcile or result["status"] != "BUSY" or not args.watch
                     or result.get("turn_id") != session["parent_turn"]):
                 return result
@@ -218,6 +241,7 @@ def consume(args):
             return {"status": "WAITING"}
         # No model requests here. The only idle calls are SFTP reads and local thread metadata.
         time.sleep(min(args.interval, max(0, session["expires"] - time.time())))
+    trace("EXPIRED")
     write(args.ticket.with_suffix(".receipt.json"), {"status": "EXPIRED"})
     return {"status": "EXPIRED"}
 
