@@ -125,4 +125,26 @@ solid=a.work/'solid.msh';original=solid.read_text();lines=original.splitlines()
 for i in range(lines.index('$Nodes')+2,lines.index('$EndNodes')):
  row=lines[i].split();row[1]=str(float(row[1])+.01);lines[i]=' '.join(row)
 solid.write_text('\n'.join(lines)+'\n');run([a.executable,'-case',case,'-prepare',a.work/'bad','-parts',2],'Unmatched');solid.write_text(original)
+# Exercise the optional producer on a separate tiny conforming mesh. No
+# physical qualification is inferred from this transport regression.
+if a.scheme == 'generalized_alpha':
+ import tempfile
+ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+ from scripts.workflow.fsi_weak_bundle import build_bundle
+ with tempfile.TemporaryDirectory(dir=a.work) as scratch:
+  root = Path(scratch).resolve()
+  deck = generate(root)
+  cfg = json.loads(deck.read_text())
+  cfg['time'] = dict(scheme='generalized_alpha', rho_infinity=.5)
+  cfg['fsi'].update(svfsi_time_integration=True, material='nhk_m94',
+                    mesh_elasticity_poisson=.3, stabilization_model='regular_tet')
+  deck.write_text(json.dumps(cfg))
+  run([a.executable, '-case', deck, '-prepare', root/'part', '-parts', 2])
+  text = run([a.mpiexec, '-n', 2, a.executable, '-case', deck, '-partition', root/'part',
+              '-output', root/'sample.vtu', '-stop_after', 1, '-solver_report',
+              '-linear_evidence_prefix', root/'correction', '-fsi_weak_form_step', 1])
+  assert 'fsi_step=1 ' in text and not list(root.glob('*.partial'))
+  meta = build_bundle(root, 'correction', 1, 2, cfg['fsi']['dt'], root/'step.npz')
+  assert meta['free_rows'] == int(re.search(r'solver_report ranks=2 dofs=(\d+)', text)[1])
+  assert (root/'correction.step-1.attempt-1.solve-1.petsc').is_file()
 print('independent FSI domains passed')

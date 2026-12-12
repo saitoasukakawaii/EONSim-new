@@ -214,6 +214,14 @@ class Controller(unittest.TestCase):
         self.assertIn("changed", self.cli("tick", ok=False))
         self.assertFalse((self.host / "submissions").exists())
 
+    def test_legacy_git_never_falls_back_for_write_or_dispatches(self):
+        from scripts.workflow import codex_hook
+        with patch.object(codex_hook.subprocess, "check_output", side_effect=["git version 1.8.3", "a"*40]), \
+                patch.object(codex_hook.subprocess, "run") as run:
+            codex_hook.checkout(self.host / "tree", "a"*40, "workspace-write")
+            self.assertEqual(run.call_count, 1)
+            self.assertEqual(run.call_args.args[0][:3], ["git", "worktree", "add"])
+
     def test_directory_and_opt_in_review(self):
         folder = self.host / "partition"
         folder.mkdir()
