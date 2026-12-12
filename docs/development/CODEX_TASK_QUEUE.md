@@ -1,5 +1,9 @@
 # EONSim Codex Task Queue
 
+## FSI DEV-04～12 · 2026-12-12
+
+按[决策表](FSI_DEV_12.md)核对最新 PR 的增量 Release、选测、证据及网站检查。保留 946 UNKNOWN。FSI-QUAL 仍需审定质量限值、核实独立弱式原件和解释 944 功率失败，正式 PERF 未启动。
+
 ## ASYNC-19～22 与 FSI-QUAL-04 · 2026-12-12
 
 保留 946 原始互斥和额度。先审定守恒限值及分片身份，再放行确有证据缺口的窗口。 [技术记录](../development/ASYNC_19_22_FSI_QUAL_04.md)
