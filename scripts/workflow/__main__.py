@@ -51,6 +51,8 @@ def prepare(batch: Path, spec: Path, inventory: Path | None, history: Path | Non
                     raise ValueError(f"input changed during copy: {path}")
             staged[key] = (case["id"], digests)
         case["input_set"], case["input_sha256"] = staged[key]
+        if case.get("expected_inputs", case["input_sha256"]) != case["input_sha256"]:
+            raise ValueError(f"{case['id']}: staged inputs differ from registered decision")
         if case.get("binary"):
             binary = (ROOT / case["binary"]).resolve(strict=True)
             if not binary.is_file() or not os.access(binary, os.X_OK):

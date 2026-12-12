@@ -220,6 +220,16 @@ class Controller(unittest.TestCase):
         self.cli("decide", "REVIEWING", "--note", "inspect")
         self.cli("decide", "ACCEPTED", "--note", "fixture")
 
+    def test_staging_cannot_replace_registered_shard(self):
+        shard = self.host / "rank_0.h5"
+        shard.write_bytes(b"changed")
+        job = case("probe", inputs=[str(shard)], expected_inputs={shard.name: "a" * 64})
+        cfg = self.host / "tasks.json"
+        write(cfg, dict(partition="debug", cases=[job]))
+        self.assertIn("staged inputs differ", self.cli("plan", cfg, "--inventory",
+                      self.examples / "inventory.json", ok=False))
+        self.assertFalse((self.batch / "jobs.json").exists())
+
     def test_reject_modified_allocation(self):
         self.plan(case("seed"))
         self.cli("tick", OVERRIDE_TASKS="2")

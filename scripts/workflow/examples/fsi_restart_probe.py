@@ -70,6 +70,14 @@ def prepare(args):
                                    str(args.build_inventory.resolve())])
             cases.append(case)
     publish(target / "decisions.json", decisions)
+    for case in cases:
+        lock = decisions[case["id"]]["request"]["identity"]
+        case["expected_inputs"] = {
+            "case.yaml": lock["yaml_sha256"], **lock["mesh_sha256"], "part32": partition,
+            "decisions.json": sha256(target / "decisions.json"), driver.name: sha256(driver),
+            args.runtime.name: lock["dependencies"]["configuration_sha256"],
+            args.build_inventory.name: lock["relevant_source"],
+        }
     if cases:
         publish(target / "plan.json", dict(version=1, partition=args.partition, max_parallel=1,
                 defaults=dict(mem_mb=12288, minutes=5, exclusive=True), cases=cases))

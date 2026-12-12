@@ -1,5 +1,11 @@
 {
   "schema": 1,
+  "partition_reference": {
+    "receipt": "FSI-VAL-01-evidence/newton-first-step/raw/map-823/arm-receipt.json",
+    "receipt_sha256": "16183ac190a674870656303a3fdcaea8f9e02c12f5222d0fb980343539703617",
+    "files": 33,
+    "partition_tree": "b4d99e26395687ef5c07ff99d93758fa341043c68425c1c756576fb26c4f3ccd"
+  },
   "runs": [
     {
       "run_id": "865",
@@ -9,10 +15,29 @@
         "FSI-QUAL-01/pipe3d-R-profile-865.j51NBO",
         "FSI-QUAL-01/pipe3d-R-cold-916.um9adG"
       ],
+      "partition_evidence": {
+        "status": "BLOCKED",
+        "inputs_check_sha256": "bc80f9896b6ae04f332fd741ba6789e26e3b34e2d2f0813595e7470f4ae1e926",
+        "checked_partition_files": 33,
+        "launch_path_matches_reference": false,
+        "reason": "inputs-check.log records OK by filename; original job archive has neither part32 files nor the checksum list used for those checks"
+      },
       "heavy_manifest_sha256": "7ab87f52c365215eec8dd6751ee773f064c36c8d9cfab47729b73bffd06c9385",
       "historical_independent_receipt_sha256": "ac0f24a86c8f6d78daff3ea28ba578e108ebeca9e1c24064441dd9201af7d3e2",
       "heavy_capture_job": 916,
       "heavy_capture_elf_sha256": "4ac267c6ef0b7c35c0dd3ea2f2addf8f6d5386fbb9dc94d29db34d63d8a326c6",
+      "heavy_capture_elf_evidence": {
+        "launch-command.txt": "a15c300fadacbdb889bfd669ea545fdbb165f0e80633b767e44462eaecc54673",
+        "eonsim.sha256": "c3a8f4299750f0df417adacdfdcb8e0bb47288d1508725b829ce81120e5be2a6",
+        "slurm-job.txt": "b931b4aa7e85df6a251806c8b83fa9fbc915b72ff82317702929864d7697218d"
+      },
+      "heavy_capture_partition_evidence": {
+        "status": "BLOCKED",
+        "inputs_check_sha256": "bc80f9896b6ae04f332fd741ba6789e26e3b34e2d2f0813595e7470f4ae1e926",
+        "checked_partition_files": 33,
+        "launch_path_matches_reference": false,
+        "reason": "inputs-check.log records OK by filename; original job archive has neither part32 files nor the checksum list used for those checks"
+      },
       "terminal": [
         "865",
         "fsi-qual01-R",
@@ -37,7 +62,8 @@
         "dependencies": {
           "petsc": "3.23.7 Release double int32 arch-linux-c-opt",
           "mpi": "Open MPI 4.1.8",
-          "configuration_sha256": "747ab71fc34b3d0b033d8b0f9d67d6a5c1b49f79f03d6aea20799e5723f17d19"
+          "configuration_sha256": "747ab71fc34b3d0b033d8b0f9d67d6a5c1b49f79f03d6aea20799e5723f17d19",
+          "partition_tree": null
         },
         "ranks": 32,
         "threads": 1,
@@ -66,14 +92,12 @@
         "protocol": "FSI-QUAL-01"
       },
       "qualification": {
-        "matched_continuous_timing": "PASS",
-        "original_logged_gates": "PASS",
-        "native_nine_fields": "PASS",
-        "positive_jacobian_and_interface": "PASS"
+        "matched_continuous_timing": "BLOCKED",
+        "original_logged_gates": "BLOCKED",
+        "native_nine_fields": "BLOCKED",
+        "positive_jacobian_and_interface": "BLOCKED"
       },
-      "reverify": [
-        "native_original_endpoints"
-      ],
+      "reverify": [],
       "raw_available": true
     },
     {
@@ -84,10 +108,29 @@
         "FSI-QUAL-01/pipe3d-A-profile-862.lfhK4r",
         "FSI-QUAL-01/pipe3d-A-cold-868.8U5Jh9"
       ],
+      "partition_evidence": {
+        "status": "BLOCKED",
+        "inputs_check_sha256": "bc80f9896b6ae04f332fd741ba6789e26e3b34e2d2f0813595e7470f4ae1e926",
+        "checked_partition_files": 33,
+        "launch_path_matches_reference": false,
+        "reason": "inputs-check.log records OK by filename; original job archive has neither part32 files nor the checksum list used for those checks"
+      },
       "heavy_manifest_sha256": "7590612c82a1beb9a1b2dc41e8149bddf5943ce447c86fee3063947cf823cc9c",
       "historical_independent_receipt_sha256": "ac0f24a86c8f6d78daff3ea28ba578e108ebeca9e1c24064441dd9201af7d3e2",
       "heavy_capture_job": 868,
       "heavy_capture_elf_sha256": "4ac267c6ef0b7c35c0dd3ea2f2addf8f6d5386fbb9dc94d29db34d63d8a326c6",
+      "heavy_capture_elf_evidence": {
+        "launch-command.txt": "8791cba5d24362d07f2b3b56eb63938a50175bc7dd654598ee93bd24a263551b",
+        "eonsim.sha256": "c3a8f4299750f0df417adacdfdcb8e0bb47288d1508725b829ce81120e5be2a6",
+        "slurm-job.txt": "45b06d183e9652fc94bd8a012d4ff825dce9bcfd2e625d1c070c4ee99257a644"
+      },
+      "heavy_capture_partition_evidence": {
+        "status": "BLOCKED",
+        "inputs_check_sha256": "bc80f9896b6ae04f332fd741ba6789e26e3b34e2d2f0813595e7470f4ae1e926",
+        "checked_partition_files": 33,
+        "launch_path_matches_reference": false,
+        "reason": "inputs-check.log records OK by filename; original job archive has neither part32 files nor the checksum list used for those checks"
+      },
       "terminal": [
         "862",
         "fsi-qual01-A",
@@ -112,7 +155,8 @@
         "dependencies": {
           "petsc": "3.23.7 Release double int32 arch-linux-c-opt",
           "mpi": "Open MPI 4.1.8",
-          "configuration_sha256": "747ab71fc34b3d0b033d8b0f9d67d6a5c1b49f79f03d6aea20799e5723f17d19"
+          "configuration_sha256": "747ab71fc34b3d0b033d8b0f9d67d6a5c1b49f79f03d6aea20799e5723f17d19",
+          "partition_tree": null
         },
         "ranks": 32,
         "threads": 1,
@@ -155,14 +199,12 @@
         "protocol": "FSI-QUAL-01"
       },
       "qualification": {
-        "matched_continuous_timing": "PASS",
-        "original_logged_gates": "PASS",
-        "native_nine_fields": "PASS",
-        "positive_jacobian_and_interface": "PASS"
+        "matched_continuous_timing": "BLOCKED",
+        "original_logged_gates": "BLOCKED",
+        "native_nine_fields": "BLOCKED",
+        "positive_jacobian_and_interface": "BLOCKED"
       },
-      "reverify": [
-        "native_original_endpoints"
-      ],
+      "reverify": [],
       "raw_available": true
     },
     {
@@ -173,10 +215,29 @@
         "FSI-QUAL-01/pipe3d-B-profile-863.FYhfLm",
         "FSI-QUAL-01/pipe3d-B-cold-869.QYke9G"
       ],
+      "partition_evidence": {
+        "status": "BLOCKED",
+        "inputs_check_sha256": "bc80f9896b6ae04f332fd741ba6789e26e3b34e2d2f0813595e7470f4ae1e926",
+        "checked_partition_files": 33,
+        "launch_path_matches_reference": false,
+        "reason": "inputs-check.log records OK by filename; original job archive has neither part32 files nor the checksum list used for those checks"
+      },
       "heavy_manifest_sha256": "9af76ae9d54b8515e115fa7651de9bd65e8fd8a3c8fe380880cb275584b8763d",
       "historical_independent_receipt_sha256": "ac0f24a86c8f6d78daff3ea28ba578e108ebeca9e1c24064441dd9201af7d3e2",
       "heavy_capture_job": 869,
       "heavy_capture_elf_sha256": "4ac267c6ef0b7c35c0dd3ea2f2addf8f6d5386fbb9dc94d29db34d63d8a326c6",
+      "heavy_capture_elf_evidence": {
+        "launch-command.txt": "3028ea0006daf4777fc8b9f01a95c8e6de84f4f0a69c57a425472a5e1f006b51",
+        "eonsim.sha256": "c3a8f4299750f0df417adacdfdcb8e0bb47288d1508725b829ce81120e5be2a6",
+        "slurm-job.txt": "19e4dad445adde79ff7d81d4188491fe8299fedbb7e4ea0a28c1f3ca0cbc6751"
+      },
+      "heavy_capture_partition_evidence": {
+        "status": "BLOCKED",
+        "inputs_check_sha256": "bc80f9896b6ae04f332fd741ba6789e26e3b34e2d2f0813595e7470f4ae1e926",
+        "checked_partition_files": 33,
+        "launch_path_matches_reference": false,
+        "reason": "inputs-check.log records OK by filename; original job archive has neither part32 files nor the checksum list used for those checks"
+      },
       "terminal": [
         "863",
         "fsi-qual01-B",
@@ -201,7 +262,8 @@
         "dependencies": {
           "petsc": "3.23.7 Release double int32 arch-linux-c-opt",
           "mpi": "Open MPI 4.1.8",
-          "configuration_sha256": "747ab71fc34b3d0b033d8b0f9d67d6a5c1b49f79f03d6aea20799e5723f17d19"
+          "configuration_sha256": "747ab71fc34b3d0b033d8b0f9d67d6a5c1b49f79f03d6aea20799e5723f17d19",
+          "partition_tree": null
         },
         "ranks": 32,
         "threads": 1,
@@ -256,14 +318,12 @@
         "protocol": "FSI-QUAL-01"
       },
       "qualification": {
-        "matched_continuous_timing": "PASS",
-        "original_logged_gates": "PASS",
-        "native_nine_fields": "PASS",
-        "positive_jacobian_and_interface": "PASS"
+        "matched_continuous_timing": "BLOCKED",
+        "original_logged_gates": "BLOCKED",
+        "native_nine_fields": "BLOCKED",
+        "positive_jacobian_and_interface": "BLOCKED"
       },
-      "reverify": [
-        "native_original_endpoints"
-      ],
+      "reverify": [],
       "raw_available": true
     },
     {
@@ -274,10 +334,29 @@
         "FSI-QUAL-01/pipe3d-C-profile-864.snOn2M",
         "FSI-QUAL-01/pipe3d-C-cold-870.SuFKc9"
       ],
+      "partition_evidence": {
+        "status": "BLOCKED",
+        "inputs_check_sha256": "bc80f9896b6ae04f332fd741ba6789e26e3b34e2d2f0813595e7470f4ae1e926",
+        "checked_partition_files": 33,
+        "launch_path_matches_reference": false,
+        "reason": "inputs-check.log records OK by filename; original job archive has neither part32 files nor the checksum list used for those checks"
+      },
       "heavy_manifest_sha256": "b99534836b538098410f63e6b6ed5a8c875e1c24b41875e66c112931f1a5f436",
       "historical_independent_receipt_sha256": "ac0f24a86c8f6d78daff3ea28ba578e108ebeca9e1c24064441dd9201af7d3e2",
       "heavy_capture_job": 870,
       "heavy_capture_elf_sha256": "4ac267c6ef0b7c35c0dd3ea2f2addf8f6d5386fbb9dc94d29db34d63d8a326c6",
+      "heavy_capture_elf_evidence": {
+        "launch-command.txt": "713806f878d014de7c1c4ce481dca44c20cf398577a160c5d888b7617b040bc4",
+        "eonsim.sha256": "c3a8f4299750f0df417adacdfdcb8e0bb47288d1508725b829ce81120e5be2a6",
+        "slurm-job.txt": "1920c0b35aa7aee8ac0f81b0d673b22b5a8b692c723d06f07c52668b2b3a40b0"
+      },
+      "heavy_capture_partition_evidence": {
+        "status": "BLOCKED",
+        "inputs_check_sha256": "bc80f9896b6ae04f332fd741ba6789e26e3b34e2d2f0813595e7470f4ae1e926",
+        "checked_partition_files": 33,
+        "launch_path_matches_reference": false,
+        "reason": "inputs-check.log records OK by filename; original job archive has neither part32 files nor the checksum list used for those checks"
+      },
       "terminal": [
         "864",
         "fsi-qual01-C",
@@ -302,7 +381,8 @@
         "dependencies": {
           "petsc": "3.23.7 Release double int32 arch-linux-c-opt",
           "mpi": "Open MPI 4.1.8",
-          "configuration_sha256": "747ab71fc34b3d0b033d8b0f9d67d6a5c1b49f79f03d6aea20799e5723f17d19"
+          "configuration_sha256": "747ab71fc34b3d0b033d8b0f9d67d6a5c1b49f79f03d6aea20799e5723f17d19",
+          "partition_tree": null
         },
         "ranks": 32,
         "threads": 1,
@@ -357,14 +437,12 @@
         "protocol": "FSI-QUAL-01"
       },
       "qualification": {
-        "matched_continuous_timing": "PASS",
-        "original_logged_gates": "PASS",
-        "native_nine_fields": "PASS",
-        "positive_jacobian_and_interface": "PASS"
+        "matched_continuous_timing": "BLOCKED",
+        "original_logged_gates": "BLOCKED",
+        "native_nine_fields": "BLOCKED",
+        "positive_jacobian_and_interface": "BLOCKED"
       },
-      "reverify": [
-        "native_original_endpoints"
-      ],
+      "reverify": [],
       "raw_available": true
     }
   ]

@@ -238,6 +238,7 @@ def live_identity(raw, assets, identity_lock, artifact, case_id):
 def verify(args):
     metrics = {}
     raw = assets = None
+    proof = {}
     try:
         spec = read(args.spec)
         require(type(spec["schema"]) is int and spec["schema"] == 1, "unknown verifier specification")
@@ -269,6 +270,9 @@ def verify(args):
             identity(lock)
             config = {**config, "effective_args": live_identity(raw, assets, lock, config, spec["async_case_id"])}
             verify_pipe(repo, raw, assets, lock, config, metrics)
+            proof = dict(scope=dict(profile="pipe", case=spec["async_case_id"],
+                                    first=lock["first_step"], last=lock["last_step"]),
+                         manifest_sha256=sha256(args.work.parent / "manifest.json"))
         else:
             raise Unavailable(f"unknown scientific profile: {profile}")
         status, reason = "PASS", f"{profile}: scoped original evidence passed"
@@ -283,7 +287,7 @@ def verify(args):
             assets.recheck()
         except (OSError, ValueError) as error:
             status, reason = "BLOCKED", str(error)
-    return dict(status=status, profile=args.profile, reason=reason[:6000], metrics=metrics)
+    return dict(status=status, profile=args.profile, reason=reason[:6000], metrics=metrics, **proof)
 
 
 def main():

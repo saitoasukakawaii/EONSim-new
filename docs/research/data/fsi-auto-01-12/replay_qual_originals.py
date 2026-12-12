@@ -3,8 +3,9 @@
 import argparse
 import copy
 import csv
+import hashlib
 import json
-from pathlib import Path
+from pathlib import Path, PurePosixPath, PureWindowsPath
 import shlex
 import subprocess
 import sys
@@ -13,6 +14,8 @@ import sys
 JOBS = {"R": (865, 916), "A": (862, 868), "B": (863, 869), "C": (864, 870)}
 HISTORICAL = ["matched_continuous_timing", "original_logged_gates", "native_nine_fields",
               "positive_jacobian_and_interface"]
+PARTITION_FILES = {"manifest.yaml", *(f"rank_{rank}.h5" for rank in range(32))}
+PARTITION_RECEIPT = "FSI-VAL-01-evidence/newton-first-step/raw/map-823/arm-receipt.json"
 
 
 def emit(path, data):
@@ -36,6 +39,80 @@ def original(root, hashes, name, sha256):
     if sha256(path) != hashes[name]:
         raise ValueError(f"original manifest mismatch: {name}")
     return path
+
+
+def partition_tree(hashes):
+    """Compute common.input_digest for a flat part32 from authenticated leaf digests."""
+    from fsi_evidence import digest
+
+    if set(hashes) != PARTITION_FILES or not all(digest(value) for value in hashes.values()):
+        raise ValueError("expected the manifest and all 32 part32 shard digests")
+    entries = [[name, hashes[name]] for name in sorted(hashes)]
+    return hashlib.sha256(json.dumps(entries).encode()).hexdigest()
+
+
+def launch_partition(argv):
+    if argv.count("-partition") != 1:
+        raise ValueError("expected exactly one launch partition")
+    path = PurePosixPath(argv[argv.index("-partition") + 1])
+    if path.name != "part32":
+        raise ValueError("launch did not identify part32")
+    return path
+
+
+def partition_evidence(archive, inventory, argv, reference, reference_path, sha256):
+    from scripts.workflow.common import input_digest
+
+    log = original(archive, inventory, "inputs-check.log", sha256)
+    checks = [line for line in log.read_text(encoding="utf-8").splitlines()
+              if line.startswith("part32/")]
+    expected = {f"part32/{name}: OK" for name in reference}
+    if len(checks) != len(expected) or set(checks) != expected:
+        raise ValueError("original inputs-check.log did not verify the expected 33 part32 files")
+    evidence = dict(status="BLOCKED", inputs_check_sha256=inventory["inputs-check.log"],
+                    checked_partition_files=len(checks),
+                    launch_path_matches_reference=launch_partition(argv) == reference_path)
+    archived = {name.removeprefix("part32/"): value for name, value in inventory.items()
+                if name.startswith("part32/")}
+    if archived:
+        for name in archived:
+            original(archive, inventory, f"part32/{name}", sha256)
+        tree = input_digest(archive / "part32")
+        if tree != partition_tree(archived):
+            raise ValueError("part32 layout or bytes disagree with the producer archive")
+        source = "producer archive part32 shards"
+    elif "partition.sha256" in inventory:
+        expected_names = {f"part32/{name}" for name in reference}
+        checked = manifest(original(archive, inventory, "partition.sha256", sha256))
+        if set(checked) != expected_names:
+            raise ValueError("job partition.sha256 does not name the files in inputs-check.log")
+        archived = {name.removeprefix("part32/"): value for name, value in checked.items()}
+        tree = partition_tree(archived)
+        source = "producer archive partition.sha256 and inputs-check.log"
+    else:
+        return dict(evidence, reason="inputs-check.log records OK by filename; original job archive "
+                    "has neither part32 files nor the checksum list used for those checks")
+    if archived != reference:
+        return dict(evidence, observed_tree=tree, reason="job partition differs from the 823 reference")
+    return dict(evidence, status="BOUND", partition_tree=tree, source=source)
+
+
+def launched_elf(argv, checksums):
+    from fsi_evidence import digest
+
+    exe = argv[argv.index("--report-bindings") + 1]
+    matches = [checksum for checksum, name in
+               (line.split(maxsplit=1) for line in checksums.read_text(encoding="utf-8").splitlines())
+               if name.removeprefix("*") == exe]
+    if len(matches) != 1 or not digest(matches[0]):
+        raise ValueError("expected one published ELF digest for the executable in launch-command.txt")
+    return matches[0]
+
+
+def persistent_archive(qual01, destination):
+    # The inventory uses Windows paths even when this replay runs on another OS.
+    name = PureWindowsPath(destination["PersistentPath"]).name
+    return qual01 / name
 
 
 def replay_receipt(args, name, work, profile, hashes, config, assets=None, asset_hashes=None):
@@ -81,6 +158,17 @@ def registry(args, sha256, classify):
                    or not 0 <= item["max_gate_ratio"] <= 1 for item in comparisons.values())):
         raise ValueError("incomplete or failed nine-field cross checks")
     anchor = json.loads((args.workspace / "fsi-qual-independent/867-four-vec-csr.json").read_text(encoding="utf-8"))
+    partition_receipt = args.workspace / PARTITION_RECEIPT
+    receipt_sha = sha256(partition_receipt)
+    if receipt_sha != anchor["provenance"]["row_map_sha256"]:
+        raise ValueError("823 partition receipt differs from the archived independent row-map identity")
+    receipt = json.loads(partition_receipt.read_text(encoding="utf-8"))
+    reference = receipt["partition_sha256"]
+    reference_tree = partition_tree(reference)
+    reference_paths = [PurePosixPath(item) for item in receipt["argv"] if PurePosixPath(item).name == "part32"]
+    if len(reference_paths) != 1 or reference["manifest.yaml"] != anchor["provenance"]["partition_manifest_sha256"]:
+        raise ValueError("823 receipt and archived partition manifest identity disagree")
+    reference_path, = reference_paths
     source = dict(line.split("=", 1) for line in original(compact, files, "effective-source.txt", sha256)
                   .read_text().splitlines())
     petsc = qual01 / "petsc-3.23.7-arch-linux-c-opt"
@@ -88,7 +176,7 @@ def registry(args, sha256, classify):
     for name in ("capabilities.txt", "configure-excerpt.txt", "petscvariables-excerpt.txt"):
         original(petsc, depfiles, name, sha256)
     expected_mesh = {name: anchor["provenance"]["authenticated"][name] for name in ("lumen.msh", "wall.msh")}
-    results, requests = [], {}
+    results, requests, block_reasons = [], {}, {}
     for arm, (job, capture_job) in JOBS.items():
         root, seals, prefix = (terminal_r, rfiles, "") if arm == "R" else (compact, files, f"{job}/")
 
@@ -101,9 +189,7 @@ def registry(args, sha256, classify):
         if len(terminal) != 1 or terminal[0][2:4] != ["COMPLETED", "0:0"]:
             raise ValueError(f"job {job} has no authenticated successful terminal record")
         args_line = shlex.split(file("launch-command.txt").read_text())
-        executable = args_line[args_line.index("--report-bindings") + 1]
-        elf = next(row.split()[0] for row in file("eonsim.sha256").read_text().splitlines()
-                   if row.split()[-1] == executable)
+        elf = launched_elf(args_line, file("eonsim.sha256"))
         source_sha = file("source.commit").read_text().strip()
         if source_sha != source["base_commit"] or args_line[args_line.index("-stop_after") + 1] != "80":
             raise ValueError(f"job {job} source or window changed")
@@ -125,7 +211,7 @@ def registry(args, sha256, classify):
                            ("worst_reported_linear", "worst_reported_nonlinear"))):
             raise ValueError(f"job {job}: published scope does not match original identity or gates")
         archive = destinations[job]
-        full_path = Path(archive["PersistentPath"])
+        full_path = persistent_archive(qual01, archive)
         producer_manifest = full_path / "archive.sha256"
         full_hash = archive["ProductionManifestSHA256"]
         if sha256(producer_manifest) != full_hash:
@@ -138,16 +224,17 @@ def registry(args, sha256, classify):
             if sha256(original(full_path, producer, name, sha256)) != expected:
                 raise ValueError(f"job {job} original mesh differs: {name}")
         inputs_check = original(full_path, producer, "inputs-check.log", sha256).read_text().splitlines()
-        if not set(["lumen.msh: OK", "wall.msh: OK", "part32/manifest.yaml: OK",
-                    *(f"part32/rank_{rank}.h5: OK" for rank in range(32))]) <= set(inputs_check):
-            raise ValueError(f"job {job} original mesh/partition input verification missing")
+        if not {"lumen.msh: OK", "wall.msh: OK"} <= set(inputs_check):
+            raise ValueError(f"job {job} original mesh input verification missing")
+        partition = partition_evidence(full_path, producer, args_line, reference, reference_path, sha256)
         options = args_line[args_line.index("-options_left") + 1:]
         identity = dict(case_id=f"official-pipe3d-{arm}", source_sha=source_sha,
                         relevant_source=source["effective_tree"], binary_sha256=elf,
                         yaml_sha256=sha256(file("case.yaml")), mesh_sha256=expected_mesh,
-                        partition_sha256=anchor["provenance"]["partition_manifest_sha256"],
+                        partition_sha256=reference["manifest.yaml"],
                         dependencies=dict(petsc="3.23.7 Release double int32 arch-linux-c-opt",
-                                          mpi="Open MPI 4.1.8", configuration_sha256=sha256(depdir)),
+                                          mpi="Open MPI 4.1.8", configuration_sha256=sha256(depdir),
+                                          partition_tree=partition.get("partition_tree")),
                         ranks=int(args_line[args_line.index("-n") + 1]), threads=1, binding="core",
                         solver_options=options, initial_state="official cold start", first_step=1,
                         last_step=80, dt=1e-4, output_protocol="per-accepted-step native VTU and checkpoint",
@@ -158,19 +245,39 @@ def registry(args, sha256, classify):
                               .read_text(encoding="utf-8"))
             capture_sha = cold["manifest_sha256"]
         else:
-            candidate = Path(destinations[capture_job]["PersistentPath"])
+            candidate = persistent_archive(qual01, destinations[capture_job])
             capture_sha = destinations[capture_job]["ProductionManifestSHA256"]
         if sha256(candidate / "archive.sha256") != capture_sha:
             raise ValueError(f"job {capture_job}: heavy producer manifest differs")
+        heavy_inventory = manifest(candidate / "archive.sha256")
+        heavy_job = original(candidate, heavy_inventory, "slurm-job.txt", sha256).read_text(encoding="utf-8")
+        if f"JobId={capture_job}" not in heavy_job.split():
+            raise ValueError(f"job {capture_job}: heavy archive Slurm identity differs")
+        heavy_argv = shlex.split(original(candidate, heavy_inventory, "launch-command.txt", sha256)
+                                 .read_text(encoding="utf-8"))
+        heavy_elf = launched_elf(heavy_argv, original(candidate, heavy_inventory, "eonsim.sha256", sha256))
+        if capture_job == 916 and heavy_elf != cold["executable_sha256"]:
+            raise ValueError("job 916: archive ELF disagrees with the independent receipt")
+        heavy_partition = partition_evidence(candidate, heavy_inventory, heavy_argv, reference,
+                                             reference_path, sha256)
+        bound = partition["status"] == "BOUND"
         results.append(dict(run_id=str(job), archive_id=f"fsi-qual-01/{job}", manifest_sha256=full_hash,
-                            raw_paths=[str(full_path), str(candidate)], heavy_manifest_sha256=capture_sha,
+                            raw_paths=[p.relative_to(args.archives).as_posix() for p in (full_path, candidate)],
+                            partition_evidence=partition, heavy_manifest_sha256=capture_sha,
                             historical_independent_receipt_sha256=sha256(signature),
-                            heavy_capture_job=capture_job, heavy_capture_elf_sha256=anchor["provenance"]["elf_sha256"],
+                            heavy_capture_job=capture_job, heavy_capture_elf_sha256=heavy_elf,
+                            heavy_capture_elf_evidence={name: heavy_inventory[name] for name in
+                                                       ("launch-command.txt", "eonsim.sha256", "slurm-job.txt")},
+                            heavy_capture_partition_evidence=heavy_partition,
                             terminal=terminal[0], identity=identity,
-                            qualification={name: "PASS" for name in HISTORICAL},
-                            reverify=["native_original_endpoints"],
+                            qualification={name: "PASS" if bound else "BLOCKED" for name in HISTORICAL},
+                            reverify=["native_original_endpoints"] if bound else [],
                             raw_available=True))
-        request = dict(identity=identity, scopes=HISTORICAL, fresh_inputs_ready=False)
+        request_identity = copy.deepcopy(identity)
+        request_identity["dependencies"]["partition_tree"] = reference_tree
+        request = dict(identity=request_identity, scopes=HISTORICAL, fresh_inputs_ready=False)
+        if not bound:
+            block_reasons[arm] = partition["reason"]
         requests[f"{arm}-historical"] = request
         extra = copy.deepcopy(request)
         extra["scopes"] = ["native_original_endpoints"]
@@ -179,10 +286,17 @@ def registry(args, sha256, classify):
         extra["scopes"] = ["every_correction_independent_weak_form", "every_step_raw_snes_vectors",
                            "every_step_signed_power", "mass_balance"]
         requests[f"{arm}-full_independent"] = extra
-    history = dict(schema=1, runs=results)
-    emit(args.output / "historical-registry.private.json", history)
-    emit(args.output / "historical-decisions.json",
-         {name: classify(history, request) for name, request in requests.items()})
+    history = dict(schema=1, partition_reference=dict(receipt=PARTITION_RECEIPT, receipt_sha256=receipt_sha,
+                   files=len(reference), partition_tree=reference_tree), runs=results)
+    decisions = {}
+    for name, request in requests.items():
+        result = classify(history, request)
+        arm = name.split("-", 1)[0]
+        if arm in block_reasons:
+            result = dict(decision="BLOCKED", run=str(JOBS[arm][0]), reason=block_reasons[arm])
+        decisions[name] = result
+    emit(args.output / "registry.json", history)
+    emit(args.output / "decisions.json", decisions)
 
 
 def replay(args):
@@ -298,6 +412,7 @@ def main():
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)
     sys.path.insert(0, str(args.overlay / "scripts/workflow"))
+    sys.path.insert(0, str(args.overlay))
     from fsi_evidence import classify, sha256
 
     if args.action == "registry":

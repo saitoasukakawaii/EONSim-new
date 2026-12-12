@@ -155,12 +155,19 @@ def plan(spec: dict, inventory: dict, history: list[dict]) -> dict:
     disk = 0
     for raw in spec["cases"]:
         case = dict(_fields(raw, "id command needs verify retries checkpoint restart_from resources "
-                                  "pair inputs binary disk_mb", "case"))
+                                  "pair inputs binary disk_mb expected_inputs", "case"))
         name = _slug(case.get("id"))
         if name in by_id:
             raise ValueError(f"duplicate case: {name}")
         by_id[name] = case
         case["inputs"] = _strings(case.get("inputs", []), "inputs")
+        if "expected_inputs" in case:
+            required = case["expected_inputs"]
+            if (not isinstance(required, dict) or not required
+                    or set(required) != {Path(p).name for p in case["inputs"]}
+                    or not all(isinstance(d, str) and re.fullmatch("[0-9a-f]{64}", d)
+                               for d in required.values())):
+                raise ValueError(f"{name}: incomplete expected input identity")
         if "binary" in case:
             _text(case["binary"])
         if "checkpoint" in case:

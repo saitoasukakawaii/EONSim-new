@@ -111,9 +111,19 @@ def classify(registry, request):
         required = scopes(request["scopes"])
         ready = request["fresh_inputs_ready"]
         require(type(ready) is bool, "fresh_inputs_ready must be an explicit boolean")
+        if candidate["case_id"].startswith("official-pipe3d-"):
+            require(digest(candidate["dependencies"].get("partition_tree")),
+                    "unverified partition shard inventory")
         matches = []
         for historical in registry["runs"]:
-            if identity(historical["identity"]) != candidate:
+            archived = identity(historical["identity"])
+            if archived["case_id"] == candidate["case_id"] and not archived["dependencies"].get("partition_tree"):
+                # A missing job inventory must not be mistaken for a novel run.
+                deps = dict(archived["dependencies"], partition_tree=candidate["dependencies"].get("partition_tree"))
+                if archived | {"dependencies": deps} == candidate:
+                    return dict(decision="BLOCKED", run=historical["run_id"],
+                                reason="historical job lacks a shard inventory")
+            if archived != candidate:
                 continue
             require(historical["archive_id"] and digest(historical["manifest_sha256"])
                     and digest(historical["historical_independent_receipt_sha256"]),

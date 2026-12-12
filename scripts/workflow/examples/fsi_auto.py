@@ -3,7 +3,7 @@ import argparse
 import json
 from pathlib import Path
 
-from scripts.workflow.common import ROOT, sha256
+from scripts.workflow.common import ROOT, input_digest, sha256
 from scripts.workflow.verify import validate
 
 
@@ -22,14 +22,13 @@ ARMS = {
 }
 
 
-def pipe_case(args, name, arm, first, last, *, capture, prediction=None):
-    inputs = [f"cases/fsi/{DECK}"] + [str(args.directory.resolve() / item)
-                                       for item in ("lumen.msh", "wall.msh", "part32")]
-    cmd = ["env", "-u", "PETSC_OPTIONS", "-u", "PETSC_OPTIONS_YAML", "mpirun", "-n", "{ranks}", "--map-by", "core", "--bind-to", "core", "--report-bindings",
-           "{binary}", "-case", "{inputs}/" + DECK, "-partition", "{inputs}/part32",
-           "-output", "{work}/pipe.vtu", "-stop_after", str(last), "-checkpoint", "{work}/checkpoint",
-           *ARMS[arm], "-skip_petscrc", "-nonlinear_true_residual", "true", "-linear_report", "-solver_report",
-           "-snes_converged_reason", "-ksp_converged_reason", "-options_left"]
+def solver_options(arm, *, capture, leg=None):
+    cmd = [*ARMS[arm], "-skip_petscrc"]
+    # PREONLY/LU has no flexible-GMRES convergence callback. Keep its raw
+    # correction capture and independent original-equation checks intact.
+    if arm != "R":
+        cmd += ["-nonlinear_true_residual", "true"]
+    cmd += ["-linear_report", "-solver_report", "-snes_converged_reason", "-ksp_converged_reason", "-options_left"]
     if capture:
         cmd += ["-fsi_power_audit_step", "-1", "-linear_evidence_prefix", "{work}/correction",
                 "-snes_monitor_solution", "binary:snes-state.petsc",
@@ -37,11 +36,29 @@ def pipe_case(args, name, arm, first, last, *, capture, prediction=None):
                 "-snes_monitor_solution_update", "binary:snes-update.petsc"]
     else:
         cmd += ["-log_view", ":petsc-events.txt", "-fsi_step_timing", "-solver_rank_report"]
-    if prediction is not None:
-        cmd += ["-ksp_gmres_restart", "30", "-nonlinear_step_predict_newton", str(prediction)]
-    variables = {"@run@": name, "@arm@": arm, "@first@": str(first), "@last@": str(last),
+    if leg is not None:
+        if arm != "A" or leg not in ("A", "B") or capture:
+            raise ValueError("prediction requires a timed A/B leg on assembled solver A")
+        cmd += ["-ksp_gmres_restart", "30", "-nonlinear_step_predict_newton", "1" if leg == "B" else "0"]
+    return cmd
+
+
+def pipe_case(args, name, arm, first, last, *, capture, leg=None):
+    inputs = [f"cases/fsi/{DECK}"] + [str(args.directory.resolve() / item)
+                                       for item in ("lumen.msh", "wall.msh", "part32")]
+    cmd = ["env", "-u", "PETSC_OPTIONS", "-u", "PETSC_OPTIONS_YAML", "mpirun", "-n", "{ranks}", "--map-by", "core", "--bind-to", "core", "--report-bindings",
+           "{binary}", "-case", "{inputs}/" + DECK, "-partition", "{inputs}/part32",
+           "-output", "{work}/pipe.vtu", "-stop_after", str(last), "-checkpoint", "{work}/checkpoint",
+           *solver_options(arm, capture=capture, leg=leg)]
+    variables = {"@run@": name, "@arm@": leg or arm, "@solver_arm@": arm, "@first@": str(first), "@last@": str(last),
                  "@mode@": "capture" if capture else "timed"}
-    audit = {**args.verifier, "command": [variables.get(arg, arg) for arg in args.verifier["command"]]}
+    command = []
+    for token in args.verifier["command"]:
+        for mark, value in variables.items():
+            token = token.replace(mark, value)
+        command.append(token)
+    audit = dict(args.verifier, command=command, scope=dict(
+        case=name, profile="pipe", first=first, last=last))
     validate(audit)
     return dict(id=name, command=cmd, binary=args.binary, inputs=inputs + args.verifier_input,
                 disk_mb=args.disk_mb, checkpoint="checkpoint", verify=audit)
@@ -77,11 +94,48 @@ def prediction_pairs(args):
     for index in range(1, args.pairs + 1):
         for arm in "AB" if index % 2 else "BA":
             name = f"predict-{args.steps}-{index}-{arm.lower()}"
-            case = pipe_case(args, name, "A", 1, args.steps, capture=False, prediction=int(arm == "B"))
+            case = pipe_case(args, name, "A", 1, args.steps, capture=False, leg=arm)
             case["pair"] = dict(group=f"predict-{args.steps}", index=index, arm=arm,
                                 signature=f"official-pipe3d-nodal-32x1-dt1e-4-steps{args.steps}")
             cases.append(case)
     return cases
+
+
+def check_request(request, arm, *, timed, steps):
+    """Bind every request to its slot, including historical and no-RUN decisions."""
+    from scripts.workflow.fsi_evidence import identity, scopes
+
+    lock = identity(request["identity"])
+    scopes(request["scopes"])
+    physical = "A" if timed else arm
+    required = dict(ranks=32, threads=1, binding="core", dt=1e-4, first_step=1,
+                    last_step=steps if timed else 80, protocol="FSI-QUAL-01",
+                    initial_state="official cold start", case_id="official-pipe3d-" + physical)
+    if any(lock[key] != value for key, value in required.items()):
+        raise ValueError(f"{arm}: registered arm or window differs from the requested experiment")
+
+    # Archived continuous runs spell boolean flags explicitly and have different
+    # logging options. Check the operator here, then compare exact argv for RUN.
+    tokens = lock["solver_options"]
+    options = {}
+    for i, token in enumerate(tokens):
+        if not token.startswith("-") or not token[1:2].isalpha():
+            continue
+        key = token.lower()
+        if key in options:
+            raise ValueError(f"{arm}: repeated solver option {key}")
+        options[key] = tokens[i + 1] if i + 1 < len(tokens) and not tokens[i + 1].startswith("-") else "true"
+    base = ARMS["R"] if physical == "R" else ITERATIVE
+    expected = dict(zip(base[::2], base[1::2]))
+    if timed:
+        expected["-nonlinear_step_predict_newton"] = "1" if arm == "B" else "0"
+    flags = {"-fsi_matrix_free": physical in ("B", "C"), "-fsi_reduced_pc": physical == "C",
+             "-nonlinear_true_residual": physical != "R"}
+    if (any(options.get(k) != v for k, v in expected.items())
+            or any(options.get(k, "false") != str(v).lower() for k, v in flags.items())
+            or (not timed and options.get("-nonlinear_step_predict_newton", "0") != "0")
+            or options.get("-ksp_gmres_restart", "30") != "30" or "-restart" in options):
+        raise ValueError(f"{arm}: registered solver options disagree with the requested arm")
 
 
 def registered(args):
@@ -93,7 +147,21 @@ def registered(args):
     arms = "AB" if timed else "RABC"
     if set(requests) != set(arms):
         raise ValueError(f"expected one registry request per arm in {arms}")
+    for arm in arms:
+        check_request(requests[arm], arm, timed=timed, steps=args.steps)
     decisions = {arm: classify(registry, requests[arm]) for arm in arms}
+    for arm, decision in decisions.items():
+        if decision["decision"] != "RUN":
+            continue
+        lock = requests[arm]["identity"]
+        required = dict(solver_options=solver_options("A" if timed else arm, capture=not timed,
+                                                      leg=arm if timed else None),
+                        binary_sha256=sha256(ROOT / args.binary), yaml_sha256=sha256(ROOT / "cases/fsi" / DECK),
+                        mesh_sha256={name: sha256(args.directory / name) for name in ("lumen.msh", "wall.msh")},
+                        partition_sha256=sha256(args.directory / "part32/manifest.yaml"))
+        if (any(lock[key] != value for key, value in required.items())
+                or lock["dependencies"].get("partition_tree") != input_digest(args.directory / "part32")):
+            raise ValueError(f"{arm}: registered inputs, solver or window differ from the planned run")
     with args.decisions.open("x", encoding="utf-8") as out:
         json.dump(decisions, out, indent=2, allow_nan=False)
     args.decision = [(arm, entry["decision"]) for arm, entry in decisions.items()]
@@ -101,24 +169,17 @@ def registered(args):
     for case in spec["cases"]:
         arm = case["pair"]["arm"] if timed else case["id"].split("-")[1].upper()
         lock = requests[arm]["identity"]
-        cmd = case["command"]
-        start = cmd.index("-checkpoint") + 2
-        end = cmd.index("-restart") if "-restart" in cmd else len(cmd)
-        required = dict(ranks=32, threads=1, binding="core", dt=1e-4, first_step=1,
-                        last_step=args.steps if timed else 80, protocol="FSI-QUAL-01",
-                        initial_state="official cold start", solver_options=cmd[start:end],
-                        case_id="official-pipe3d-" + ("A" if timed else arm),
-                        binary_sha256=sha256(ROOT / args.binary), yaml_sha256=sha256(ROOT / "cases/fsi" / DECK),
-                        mesh_sha256={name: sha256(args.directory / name) for name in ("lumen.msh", "wall.msh")},
-                        partition_sha256=sha256(args.directory / "part32/manifest.yaml"))
-        if any(lock[key] != value for key, value in required.items()):
-            raise ValueError(f"{arm}: registered inputs, solver or window differ from the planned run")
+        case["expected_inputs"] = {
+            DECK: lock["yaml_sha256"], **lock["mesh_sha256"],
+            "part32": lock["dependencies"]["partition_tree"],
+            **{Path(f).name: input_digest(ROOT / f) for f in args.verifier_input},
+        }
     return spec
 
 
 def generate(args):
     validate(args.verifier)
-    if args.verifier["kind"] != "external":
+    if args.verifier["kind"] != "external" or "scope" in args.verifier:
         raise ValueError("official qualification and performance require an independent external verifier")
     cases = qualification(args) if args.experiment == "qualification" else prediction_pairs(args)
     if not cases:
@@ -145,7 +206,8 @@ def main():
     parser.add_argument("--steps", type=int, choices=(4, 20, 80), default=4)
     parser.add_argument("--pairs", type=int, choices=(1, 3, 5), default=1)
     parser.add_argument("--verifier", type=Path, required=True,
-                        help="external verifier JSON with optional @run@, @arm@, @first@, @last@ and @mode@ args")
+                        help="external verifier JSON with @run@, @arm@ (experiment leg), @solver_arm@ "
+                             "(physical solver), @first@, @last@ and @mode@ args")
     parser.add_argument("--verifier-input", action="append", default=[], help="extra input to seal in ASYNC")
     args = parser.parse_args()
     try:

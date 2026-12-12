@@ -121,8 +121,28 @@ def step_equations(weak, direct, raw, entry, settings, count, step, prefix, free
         gate(return_ratio(np.linalg.norm(action - rhs), np.linalg.norm(rhs)) <= 1,
              f"step {step}: actual KSP return violates the original equation gate")
     check_snes_rms(residuals[0], residuals[-1], data["representative"][:, 1], step, metrics)
+    physics = weak.weak.Physics(**settings["physics"])
+    protocol = weak.Protocol(**settings["protocol"])
+    batches = weak.make_batches(data, states[-1], physics, 4096)
+    ratio = endpoint_residual(weak, batches, residuals[-1], protocol)
+    metrics["max_endpoint_row_ratio"] = max(metrics.get("max_endpoint_row_ratio", 0.), ratio)
     metrics["raw_snes_rms_steps"] = metrics.get("raw_snes_rms_steps", 0) + 1
     return states[-1], data["representative"]
+
+
+def endpoint_residual(weak, batches, captured, protocol):
+    """Reassemble the accepted SNES residual independently, including boundary rows."""
+    result = np.zeros_like(captured)
+    scale = np.zeros_like(captured)
+    for batch in batches:
+        for _, cols, term in batch.apply(batch.local, split=True):
+            weak.scatter(result, batch.test[:, :, cols], term)
+            weak.scatter(scale, batch.test[:, :, cols], abs(term))
+    require(np.isfinite(result).all() and np.isfinite(scale).all(), "nonfinite terminal weak form")
+    error = abs(result - protocol.rhs_sign * captured)
+    ratio = float(np.max(error / (protocol.residual_atol + protocol.residual_rtol * scale)))
+    gate(math.isfinite(ratio) and ratio <= 1, "accepted residual differs from independent weak form")
+    return ratio
 
 
 def check_snes_rms(initial_residual, final_residual, slots, step, metrics):
@@ -179,7 +199,40 @@ def read_partition(assets, name, ranks, width):
     return partition
 
 
-def checkpoint(artifacts, name, partition, mesh, fields, ranks, step, dt):
+def check_reduced(partition, free_map, physical, saved, rows):
+    """The official conforming layout has owned roots followed by sorted unique ghosts."""
+    require(free_map.shape == physical.shape and free_map.dtype.kind == "i"
+            and np.all((free_map >= -1) & (free_map < rows)), "invalid reduced row map")
+    roots = free_map.copy()
+    # Interface slots for fluid velocity and ALE displacement alias wall velocity.
+    for column in range(3):
+        for start in (0, 4):
+            alias = roots[:, start + column] == roots[:, 7 + column]
+            roots[alias, start + column] = -1
+    nodes, slots = np.where(roots >= 0)
+    order = np.argsort(roots[nodes, slots])
+    require(np.array_equal(roots[nodes[order], slots[order]], np.arange(rows)),
+            "expected a unique representative for every reduced root")
+    endpoint = physical[nodes[order], slots[order]]
+    offset = 0
+    require(len(saved) == len(partition), "incomplete reduced checkpoint")
+    for rank, (ids, owners) in enumerate(partition):
+        owned = roots[ids[owners == rank]].ravel()
+        owned = owned[owned >= 0]
+        require(np.array_equal(owned, np.arange(offset, offset + len(owned))),
+                f"rank {rank}: unexpected reduced ownership order")
+        offset += len(owned)
+        remote = free_map[ids[owners != rank]]
+        ghost = np.unique(remote[remote >= 0])
+        expected = endpoint[np.concatenate((owned, ghost))]
+        actual = saved[rank]
+        require(actual.dtype == np.dtype("<f8") and actual.shape == expected.shape,
+                f"rank {rank}: invalid reduced checkpoint shape")
+        gate(np.array_equal(actual, expected), f"rank {rank}: reduced endpoint or ghost differs")
+    require(offset == rows, "incomplete reduced ownership")
+
+
+def checkpoint(artifacts, name, partition, mesh, fields, ranks, step, dt, free_map):
     """Authenticate all HDF5 shards and bind their physical/history values to the endpoint."""
     import h5py
 
@@ -198,6 +251,7 @@ def checkpoint(artifacts, name, partition, mesh, fields, ranks, step, dt):
     joined = {key: np.full((width, columns), np.nan) for key, columns in
               (("previous", 10), ("solid_displacement", 3), ("solid_acceleration", 3),
                ("mesh_velocity", 3), ("mesh_acceleration", 3), ("fluid_rate", 3))}
+    saved = []
     for rank in range(ranks):
         part = partition[rank]
         ids, owners = part
@@ -214,6 +268,7 @@ def checkpoint(artifacts, name, partition, mesh, fields, ranks, step, dt):
                     and np.isfinite(data["reduced"][()]).all() and data["reduced"].size > 0
                     and data["rigid"].size == 2 and np.isfinite(data["rigid"][()]).all(),
                     f"checkpoint rank {rank}: invalid accepted state")
+            saved.append(data["reduced"][()])
             for key, values in joined.items():
                 raw = data["physical" if key == "previous" else key][()]
                 require(raw.dtype == np.dtype("<f8") and raw.size == len(ids) * values.shape[1]
@@ -222,6 +277,7 @@ def checkpoint(artifacts, name, partition, mesh, fields, ranks, step, dt):
                 values[ids[owned]] = raw.reshape(len(ids), -1)[owned]
     require(all(np.isfinite(value).all() for value in joined.values()), "checkpoint owned nodal state is incomplete")
     physical = joined["previous"]
+    check_reduced(partition, free_map, physical, saved, COUNTS["free_rows"])
     for domain, key, value in [
         ("lumen", "velocity", physical[:, :3]), ("lumen", "pressure", physical[:, 3]),
         ("lumen", "mesh_displacement", physical[:, 4:7]), ("lumen", "mesh_velocity", joined["mesh_velocity"]),
@@ -299,7 +355,7 @@ def verify_pipe(repo, raw, assets, lock, config, metrics):
         prior_step = lock["first_step"] - 1
         previous = {name: snapshot(vtk, enrolled, assets.file(old[name]), mesh[name], ranks)
                     for name in DOMAINS}
-        history = checkpoint(assets, old["checkpoint"], partition, mesh, previous, ranks, prior_step, dt)
+        history = checkpoint(assets, old["checkpoint"], partition, mesh, previous, ranks, prior_step, dt, free_map)
         _, current_generation = assets.file(old["checkpoint"] + "/current").read_text().split()
         require(Path(launch[launch.index("-restart") + 1]).resolve() ==
                 (assets.root / old["checkpoint"] / current_generation).resolve(),
@@ -359,7 +415,7 @@ def verify_pipe(repo, raw, assets, lock, config, metrics):
               ranks, step, now, dt, metrics)
         state, representatives = step_equations(weak, direct, raw, entry, settings, count, step,
                                                 linear_prefix, free_map, {**topology, **history}, metrics)
-        new_history = checkpoint(raw, entry["checkpoint"], partition, mesh, current, ranks, step, dt)
+        new_history = checkpoint(raw, entry["checkpoint"], partition, mesh, current, ranks, step, dt, free_map)
         check_endpoint_state(history["previous"], new_history["previous"], representatives, state, step)
         previous, history = current, new_history
         metrics["steps_checked"] = metrics.get("steps_checked", 0) + 1
@@ -369,6 +425,5 @@ def verify_pipe(repo, raw, assets, lock, config, metrics):
     require(stamp == "EONSim_checkpoint_v3" and re.fullmatch(r"generation_[0-9]+", generation)
             and entry["checkpoint"] in {relative, f"{relative}/{generation}"},
             "release pointer does not name the independently verified endpoint")
-    raise Unavailable("release blocked: final SNES RMS uses captured residuals without independent "
-                      "assembly at the accepted state; checkpoint v3 reduced values lack a verified "
-                      "per-rank row ordering and time-layer mapping to the accepted solution")
+    require(metrics["steps_checked"] == len(taken) == metrics["raw_snes_rms_steps"],
+            "incomplete endpoint coverage")

@@ -149,7 +149,7 @@ class RegistryTests(unittest.TestCase):
         checksum = "e" * 64
         self.value = dict(case_id="official-pipe3d-A", source_sha="a" * 40, relevant_source="c" * 40,
                           binary_sha256=checksum, yaml_sha256=checksum, mesh_sha256={"fluid": checksum},
-                          partition_sha256=checksum, dependencies=dict(petsc="3.23.7", mpi="Open MPI 4.1.8",
+                          partition_sha256=checksum, dependencies=dict(petsc="3.23.7", mpi="Open MPI 4.1.8", partition_tree=checksum,
                                                                         configuration_sha256=checksum),
                           ranks=32, threads=1, binding="core", solver_options=["-ksp_type", "fgmres"],
                           initial_state="cold", first_step=1, last_step=80, dt=0.0001,
@@ -171,6 +171,12 @@ class RegistryTests(unittest.TestCase):
         self.value["binary_sha256"] = "f" * 64
         self.assertEqual(self.decision("native", True), "RUN")
         self.assertEqual(self.decision("native"), "BLOCKED")
+
+    def test_unbound_partition_cannot_authorize_reuse_or_duplicate(self):
+        self.history["runs"][0]["identity"]["dependencies"]["partition_tree"] = None
+        self.assertEqual(self.decision("native", True), "BLOCKED")
+        del self.value["dependencies"]["partition_tree"]
+        self.assertEqual(self.decision("native", True), "BLOCKED")
 
     def test_uncovered_scopes(self):
         self.assertEqual(self.decision("raw_frozen"), "REVERIFY")
@@ -203,6 +209,36 @@ class PipeEndpointTests(unittest.TestCase):
             final[1] = np.nextafter(final[1], np.inf)
             with self.assertRaisesRegex(Rejected, "pressure raw SNES RMS"):
                 check_snes_rms(initial, final, slots, 1, {})
+
+    def test_terminal_residual_accumulates_signed_terms(self):
+        import numpy as np
+        from fsi_pipe_audit import endpoint_residual
+
+        table = np.array([[[0, 1], [1, 0]]])
+        term = np.array([[[3., 2.], [1., -1.]]])
+        batch = SimpleNamespace(test=table, local=None, apply=lambda *a, **k: [(None, slice(None), term)])
+        weak = SimpleNamespace(scatter=lambda v, i, t: np.add.at(v, i, t))
+        protocol = SimpleNamespace(rhs_sign=-1, residual_atol=2e-12, residual_rtol=2048*np.finfo(float).eps)
+        self.assertEqual(endpoint_residual(weak, [batch], np.array([-2., -3.]), protocol), 0.)
+        with self.assertRaisesRegex(Rejected, "independent weak form"):
+            endpoint_residual(weak, [batch], np.array([-2., -3.1]), protocol)
+
+    def test_reduced_endpoint_uses_master_and_sorted_ghosts(self):
+        import numpy as np
+        from fsi_pipe_audit import check_reduced
+
+        partition = [(np.array([0, 1]), np.array([0, 1])), (np.array([1, 0]), np.array([1, 0]))]
+        free = np.full((2, 10), -1)
+        free[0, [0, 4, 7]] = 0
+        free[1, :2] = [1, 2]
+        physical = np.zeros((2, 10))
+        physical[0, [0, 4, 7]] = [3., .01, 3.]
+        physical[1, :2] = [5., 6.]
+        values = [np.array([3., 5., 6.]), np.array([5., 6., 3.])]
+        check_reduced(partition, free, physical, values, 3)
+        values[0][1:] = [6., 5.]
+        with self.assertRaisesRegex(Rejected, "ghost differs"):
+            check_reduced(partition, free, physical, values, 3)
 
     def test_physical_checkpoint_binds_accepted_snes_state(self):
         import numpy as np

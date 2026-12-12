@@ -16,6 +16,8 @@ def check_files(batch: Path, plan: dict, case: dict):
         raise ValueError("checkout changed")
     if case.get("binary") and sha256(Path(case["binary"])) != case["binary_sha256"]:
         raise ValueError("binary changed")
+    if case.get("expected_inputs", case["input_sha256"]) != case["input_sha256"]:
+        raise ValueError("staged data differs from the registered input inventory")
     if {p.name for p in input_root(batch, case).iterdir()} != set(case["input_sha256"]):
         raise ValueError("input set changed")
     for name, digest in case["input_sha256"].items():
@@ -79,9 +81,10 @@ def execute(batch: Path, item: dict, plan: dict, job_id: str, token: str) -> int
             write(attempt / "verifying.json", {"job_id": job_id})
             verdict = verify.verify(case["verify"], work, tokens)
             archive.check(work, result["manifest_sha256"])
+            check_files(batch, plan, case)
             if parent:
                 recovery.restore(batch, case, plan, item["previous"])
-            result.update({k: verdict[k] for k in ("status", "reason", "metrics")})
+            result.update({k: verdict[k] for k in ("status", "reason", "metrics", "audit") if k in verdict})
     except (ValueError, OSError, KeyError, subprocess.SubprocessError) as exc:
         result.update(status="BLOCKED", reason=str(exc))
     write(attempt / "result.json", result)

@@ -122,6 +122,7 @@ def _finish(batch, state, plan, case, item, info):
                 if not math.isfinite(result["elapsed_s"]) or result["elapsed_s"] <= 0:
                     raise ValueError("invalid elapsed time")
             if result["status"] == "PASS":
+                report.check_audit(attempt, case, result)
                 if case.get("pair") and info["nodelist"] in ("", "unknown", "(null)", "None assigned", "N/A"):
                     raise ValueError("missing paired host")
                 if info["state"] != "COMPLETED" or info["exit_code"] != "0:0":
@@ -130,7 +131,7 @@ def _finish(batch, state, plan, case, item, info):
                         sha256(attempt / "manifest.json") != result["manifest_sha256"]):
                     raise ValueError("solver exit or manifest mismatch")
             fields = ("source_sha", "nodes", "ranks", "threads", "metrics", "elapsed_s",
-                      "reason", "status", "manifest_sha256")
+                      "reason", "status", "manifest_sha256", "audit")
             outcome.update({k: result[k] for k in fields if k in result}, result_sha256=digest)
         except (OSError, KeyError, ValueError, TypeError, OverflowError) as exc:
             outcome.update(status="BLOCKED", reason=str(exc))
