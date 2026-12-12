@@ -4,6 +4,9 @@ session requires thread_id (canonical UUID), absolute cwd, model and effort.
 transport defaults to stdio on Windows and proxy elsewhere. No automatic
 transport switch. Optional account_sha256 pins the SHA-256 of the signed-in
 ChatGPT email (stripped, casefolded, UTF-8). verify also accepts turn_id.
+Model and effort come only from the bound thread's trusted local ticket.
+The default resume ceiling is read-only and offline. A trusted local
+resume_permissions snapshot pins inherited workspace/reviewer settings.
 
 Every result has status, thread_id, turn_id and a non-sensitive reason code.
 probe returns READY/BUSY/BLOCKED and the last observed turn ID when available.
@@ -64,7 +67,7 @@ def _thread_id(session):
 
 
 def _id(value):
-    return isinstance(value, str) and re.fullmatch(r"[A-Za-z0-9_-]{1,128}", value)
+    return isinstance(value, str) and re.fullmatch(r"[A-Za-z0-9_-]{1,128}", value) is not None
 
 
 def _same_cwd(left, right):
@@ -85,6 +88,8 @@ def _settings(session):
     transport = session.get("transport", "stdio" if os.name == "nt" else "proxy")
     if transport not in ("stdio", "proxy"):
         raise _Stop("invalid_transport")
+    if "parent_turn" in session and not _id(session["parent_turn"]):
+        raise _Stop("invalid_parent_turn")
     return transport
 
 
@@ -97,6 +102,7 @@ class _Wire:
         self.serial = 0
         self.watch_thread = None
         self.activity_observed = False
+        self.settings_update = None
         self.reader = threading.Thread(target=self._read, daemon=True)
         self.reader.start()
 
@@ -137,6 +143,8 @@ class _Wire:
                     (msg.get("method") == "thread/status/changed" and
                      isinstance(state, dict) and state.get("type") == "active")):
                 self.activity_observed = True
+            if msg.get("method") == "thread/settings/updated":
+                self.settings_update = p.get("threadSettings") or {}
         return msg
 
     def call(self, method, params):
@@ -210,6 +218,71 @@ def _bound(result, session):
     return t
 
 
+def _builtin(profile, name):
+    return (profile == name or
+            (isinstance(profile, dict) and profile.get("id") == name
+             and profile.get("extends") is None and set(profile) <= {"id", "extends"}))
+
+
+def _permissions(session):
+    # A v1 controller ticket has no original permission snapshot. Never guess
+    # workspace-write from a cwd, a branch, or the server's local defaults.
+    policy = session.get("resume_permissions", {
+        "approvalPolicy": "on-request", "approvalsReviewer": "user",
+        "sandbox": {"type": "readOnly", "networkAccess": False},
+    })
+    if (not isinstance(policy, dict)
+            or policy.get("approvalPolicy") not in ("on-request", "untrusted")
+            or policy.get("approvalsReviewer") not in ("user", "auto_review")):
+        raise _Stop("unsafe_permission_binding")
+    sandbox = policy.get("sandbox")
+    if not isinstance(sandbox, dict) or sandbox.get("networkAccess") is not False:
+        raise _Stop("unsafe_permission_binding")
+    profile = policy.get("activePermissionProfile")
+    if sandbox.get("type") == "workspaceWrite":
+        if ("activePermissionProfile" not in policy
+                or (profile is not None and not _builtin(profile, ":workspace"))
+                or not isinstance(policy.get("runtimeWorkspaceRoots"), list)
+                or not isinstance(sandbox.get("writableRoots"), list)
+                or not all(isinstance(root, str) and Path(root).is_absolute()
+                           for root in policy["runtimeWorkspaceRoots"] + sandbox["writableRoots"])
+                or any(type(sandbox.get(k)) is not bool for k in
+                       ("excludeTmpdirEnvVar", "excludeSlashTmp"))):
+            raise _Stop("incomplete_permission_binding")
+    elif (sandbox.get("type") != "readOnly"
+          or (profile is not None and not _builtin(profile, ":read-only"))):
+        raise _Stop("unsafe_permission_binding")
+    return policy
+
+
+def _check_permissions(result, policy):
+    # Compare the *effective* policy, including extra roots and tmp flags.
+    # Do not construct a workspace-write policy from a lossy projection.
+    profile = result.get("activePermissionProfile")
+    if "activePermissionProfile" in policy:
+        profile_ok = profile == policy["activePermissionProfile"]
+    else:
+        profile_ok = profile is None or _builtin(profile, ":read-only")
+    if (result.get("approvalPolicy") != policy["approvalPolicy"]
+            or result.get("approvalsReviewer") != policy["approvalsReviewer"]
+            or not profile_ok
+            or result.get("sandbox") != policy["sandbox"]
+            or result["sandbox"].get("networkAccess") is not False
+            or ("runtimeWorkspaceRoots" in policy and
+                result.get("runtimeWorkspaceRoots") != policy["runtimeWorkspaceRoots"])):
+        raise _Stop("resume_permissions_mismatch")
+
+
+def _check_update(settings, session):
+    if (not isinstance(settings, dict)
+            or settings.get("model") != session["model"]
+            or settings.get("effort") != session["effort"]
+            or not _same_cwd(settings.get("cwd"), session["cwd"])):
+        raise _Stop("thread_settings_changed")
+    _check_permissions(dict(settings, sandbox=settings.get("sandboxPolicy")),
+                       _permissions(session))
+
+
 def _history(wire, session):
     result = wire.call("thread/read", {"threadId": _thread_id(session), "includeTurns": True})
     return _bound(result, session)
@@ -240,6 +313,16 @@ def _idle(t, *, resumed=False):
         raise _Stop("idle_unverified", turn_id=last)
     if t.get("canAcceptDirectInput") is False:
         raise _Stop("direct_input_unavailable", turn_id=last)
+    return last
+
+
+def _preflight(wire, session, thread):
+    last = _idle(thread)
+    if wire.activity_observed:
+        raise _Stop("concurrent_activity", "BUSY", last)
+    if "parent_turn" in session and last != session["parent_turn"]:
+        raise _Stop("unexpected_parent_turn", turn_id=last)
+    _permissions(session)
     return last
 
 
@@ -298,6 +381,12 @@ def _prior(t, marker, session):
     if sum(found.values()) != 1:
         return _receipt("UNKNOWN", tid, reason="ambiguous_marker")
     turn_id = next(iter(found))
+    if "parent_turn" in session:
+        ids = [turn["id"] for turn in t["turns"]]
+        pos = ids.index(turn_id)
+        if (not pos or ids[pos - 1] != session["parent_turn"]
+                or t["turns"][pos - 1].get("status") != "completed"):
+            return _receipt("UNKNOWN", tid, reason="marker_parent_mismatch")
     if "turn_id" in session and session["turn_id"] is not None and session["turn_id"] != turn_id:
         return _receipt("UNKNOWN", tid, reason="turn_mismatch")
     turn = next(turn for turn in t["turns"] if turn["id"] == turn_id)
@@ -314,8 +403,9 @@ def probe(session: dict) -> dict:
     tid = _thread_id(session)
     try:
         with _connect(_settings(session)) as wire:
+            wire.watch_thread = tid
             _account(wire, session)
-            last = _idle(_history(wire, session))
+            last = _preflight(wire, session, _history(wire, session))
             return _receipt("READY", tid, last, "last_turn_completed")
     except _Stop as exc:
         return _receipt(exc.status, tid, exc.turn_id, exc.reason)
@@ -356,16 +446,24 @@ class _Events:
         method = msg.get("method")
         if method in ("turn/started", "turn/completed"):
             turn = p.get("turn")
-            if not isinstance(turn, dict) or not _id(turn.get("id")):
+            if (not isinstance(turn, dict) or not _id(turn.get("id"))
+                    or turn.get("threadId", self.tid) != self.tid):
+                self.invalid = True
                 return
             turn_id = turn["id"]
             if p.get("turnId", turn_id) != turn_id:
                 self.invalid = True
                 return
             if method == "turn/started" and turn.get("status") == "inProgress":
+                if turn_id in self.ended:
+                    self.invalid = True
                 self.started.add(turn_id)
             elif method == "turn/completed" and turn.get("status") in _TERMINAL:
+                if self.ended.get(turn_id, turn["status"]) != turn["status"]:
+                    self.invalid = True
                 self.ended[turn_id] = turn["status"]
+            else:
+                self.invalid = True
             items = turn.get("items", [])
         elif method in ("item/started", "item/completed") and _id(p.get("turnId")):
             turn_id, items = p["turnId"], [p.get("item")]
@@ -402,9 +500,8 @@ def _follow(wire, session, transport, marker, request_id, old_ids, callback):
     history_phase = None
     checked_phases = set()
     history_counts = Counter()
-    deadline = time.monotonic() + _RPC_TIMEOUT
-
     bad_ack = False
+    deadline = time.monotonic() + _RPC_TIMEOUT
 
     def outcome(status, reason):
         result = _receipt(status, tid, target, reason)
@@ -430,30 +527,49 @@ def _follow(wire, session, transport, marker, request_id, old_ids, callback):
         if _reply(msg, request_id):
             result = msg.get("result")
             turn = result.get("turn") if isinstance(result, dict) else None
-            if not isinstance(turn, dict) or not _id(turn.get("id")) or turn["id"] in old_ids:
+            if (target is not None or bad_ack or "error" in msg
+                    or not isinstance(turn, dict) or not _id(turn.get("id"))
+                    or turn["id"] in old_ids or turn.get("status") != "inProgress"
+                    or turn.get("threadId", tid) != tid or result.get("threadId", tid) != tid
+                    or result.get("turnId", turn["id"]) != turn["id"]):
                 bad_ack = True
+                events.invalid = True
             else:
                 target = turn["id"]
-                if turn.get("status") != "inProgress" or result.get("threadId", tid) != tid:
-                    events.invalid = True
         elif _reply(msg, history_id):
             history_id = None
             checked_phases.add(history_phase)
             try:
                 result = msg.get("result")
-                if isinstance(result, dict):
-                    history_counts = _matches(_bound(result, session), marker)
+                if isinstance(result, dict) and "error" not in msg:
+                    history_counts |= _matches(_bound(result, session), marker)
             except _Stop:
                 events.invalid = True
         else:
+            p = msg.get("params")
+            if isinstance(p, dict) and p.get("threadId") == tid:
+                if msg.get("method") == "model/rerouted":
+                    events.invalid = True
+                if msg.get("method") == "thread/settings/updated":
+                    try:
+                        _check_update(p.get("threadSettings"), session)
+                    except _Stop:
+                        events.invalid = True
             events.observe(msg)
+            if msg.get("method") == "turn/completed" and (target is None or target in events.ended):
+                # A long turn may outlive the original ACK/readback deadline.
+                deadline = time.monotonic() + _RPC_TIMEOUT
 
-        if bad_ack and (transport == "proxy" or not events.started.difference(events.ended, old_ids)):
+        # A malformed reply can precede a real start. Do not close our private
+        # server on that reply while it can still be producing notifications.
+        if bad_ack and (transport == "proxy" or (events.ended and
+                not events.started.difference(events.ended, old_ids))):
             return outcome("UNKNOWN", "start_ack_unverified")
         if not target:
             continue
         counts = events.counts() | history_counts
-        proven = not events.invalid and target in events.started and counts == {target: 1}
+        proven = (not events.invalid and events.started.difference(old_ids) == {target}
+                  and counts == {target: 1})
         if proven and not notified:
             notified = True
             if callback is not None:
@@ -473,9 +589,15 @@ def _follow(wire, session, transport, marker, request_id, old_ids, callback):
                 and history_id is None and phase not in checked_phases):
             # Some servers do not include user input in turn/started. Events
             # can continue arriving before this read's response.
-            history_id = wire.send("thread/read", {"threadId": tid, "includeTurns": True})
-            history_phase = phase
-            deadline = time.monotonic() + _RPC_TIMEOUT
+            try:
+                history_id = wire.send("thread/read", {"threadId": tid, "includeTurns": True})
+                history_phase = phase
+                deadline = time.monotonic() + _RPC_TIMEOUT
+            except OSError:
+                # The read half can still carry the original turn's terminal event.
+                checked_phases.add(phase)
+                if phase == "terminal":
+                    return outcome("UNKNOWN", "terminal_history_unavailable")
 
 
 def dispatch(session: dict, prompt: str, marker: str, *, on_started=None) -> dict:
@@ -488,21 +610,29 @@ def dispatch(session: dict, prompt: str, marker: str, *, on_started=None) -> dic
         if on_started is not None and not callable(on_started):
             raise _Stop("invalid_callback")
         with _connect(transport) as wire:
+            wire.watch_thread = tid
             identity = _account(wire, session)
             before = _history(wire, session)
-            last = _idle(before)
-            if "parent_turn" in session and last != session["parent_turn"]:
-                raise _Stop("unexpected_parent_turn")
+            last = _preflight(wire, session, before)
             prior = _prior(before, marker, session)
             if prior:
                 return prior
-            wire.watch_thread = tid
-            resumed = wire.call("thread/resume", {"threadId": tid})
+            policy = _permissions(session)
+            params = {"threadId": tid, "model": session["model"],
+                      "config": {"model_reasoning_effort": session["effort"]}}
+            if "resume_permissions" not in session:
+                params["sandbox"] = "read-only"
+            # Inherit a pinned policy without sending any permission override.
+            # If the server uses different defaults, stop before turn/start.
+            resumed = wire.call("thread/resume", params)
             bound = _bound(resumed, session)
             if (resumed.get("model") != session["model"]
                     or resumed.get("reasoningEffort") != session["effort"]
                     or not _same_cwd(resumed.get("cwd"), session["cwd"])):
                 raise _Stop("resume_settings_mismatch")
+            _check_permissions(resumed, policy)
+            if bound.get("canAcceptDirectInput") is False:
+                raise _Stop("direct_input_unavailable", turn_id=last)
             if isinstance(bound.get("status"), dict) and bound["status"].get("type") == "active":
                 raise _Stop("active_turn", "BUSY", last)
             if bound.get("turns") and _idle(bound) != last:
@@ -517,6 +647,8 @@ def dispatch(session: dict, prompt: str, marker: str, *, on_started=None) -> dic
                 return prior
             if wire.activity_observed:
                 raise _Stop("concurrent_activity", "BUSY", last)
+            if getattr(wire, "settings_update", None) is not None:
+                _check_update(wire.settings_update, session)
             submitted = True  # A pipe write may have reached the server before failing.
             rid = wire.send("turn/start", {"threadId": tid, "model": session["model"],
                             "effort": session["effort"], "input": [{"type": "text",
@@ -525,5 +657,9 @@ def dispatch(session: dict, prompt: str, marker: str, *, on_started=None) -> dic
                            {v["id"] for v in current["turns"]}, on_started)
     except _Stop as exc:
         return _receipt("UNKNOWN" if submitted else exc.status, tid, exc.turn_id, exc.reason)
+    except KeyboardInterrupt:
+        if not submitted:
+            raise
+        return _receipt("UNKNOWN", tid, reason="dispatch_interrupted")
     except _IO_ERRORS:
         return _receipt("UNKNOWN" if submitted else "BLOCKED", tid, reason="transport_unavailable")

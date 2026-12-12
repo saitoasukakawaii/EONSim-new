@@ -18,8 +18,8 @@ from scripts.workflow import codex_session as adapter
 
 THREAD = "10000000-0000-4000-8000-000000000001"
 OTHER = "20000000-0000-4000-8000-000000000002"
-OLD = "turn-old"
-NEW = "turn-new"
+OLD = "30000000-0000-4000-8000-000000000003"
+NEW = "40000000-0000-4000-8000-000000000004"
 MARK = "[EONSIM:delivery-0123456789]"
 CWD = str(Path(__file__).resolve().parent)
 SESSION = dict(thread_id=THREAD, cwd=CWD, model="fixture-model", effort="high", transport="stdio")
@@ -36,7 +36,7 @@ def turn(tid, status, items=()):
 
 def thread(state="idle", turns=None):
     return dict(id=THREAD, cwd=CWD, status={"type": state}, model=SESSION["model"],
-                reasoningEffort="high", canAcceptDirectInput=True,
+                reasoningEffort=SESSION["effort"], canAcceptDirectInput=True,
                 turns=[turn(OLD, "completed")] if turns is None else turns)
 
 
@@ -59,7 +59,9 @@ class Peer:
         self.before = thread("notLoaded")
         self.current = thread()
         self.resume = {"thread": thread(), "cwd": CWD, "model": SESSION["model"],
-                       "reasoningEffort": SESSION["effort"]}
+                       "reasoningEffort": SESSION["effort"], "approvalPolicy": "on-request",
+                       "approvalsReviewer": "user", "activePermissionProfile": None,
+                       "sandbox": {"type": "readOnly", "networkAccess": False}}
         self.accounts = [ACCOUNT, ACCOUNT]
         self.calls = []
         self.stream = [ack(), turn_event("turn/started", "inProgress", [item()]),
@@ -148,6 +150,95 @@ class SessionTests(unittest.TestCase):
                 self.peer.before = thread("idle", turns)
                 self.assertEqual(adapter.probe(SESSION)["status"], "BUSY")
 
+    def test_busy_desktop_then_same_completed_parent(self):
+        ticket = dict(SESSION, parent_turn=OLD)
+        self.peer.before["turns"][-1]["status"] = "interrupted"
+        self.assertEqual(adapter.probe(ticket)["status"], "BUSY")
+        self.assertNotIn("thread/resume", self.peer.methods())
+        self.peer = Peer()
+        self.assertEqual(adapter.probe(ticket)["turn_id"], OLD)
+        self.peer = Peer()
+        self.assertEqual(self.dispatch(ticket)["turn_status"], "completed")
+        self.assertEqual(self.peer.methods().count("turn/start"), 1)
+
+    def test_wrong_parent_or_early_activity_vetoes_probe_and_dispatch(self):
+        for active in (False, True):
+            for probe in (True, False):
+                self.peer = Peer()
+                self.peer.activity_observed = active
+                ticket = dict(SESSION, parent_turn=OLD if active else NEW)
+                result = adapter.probe(ticket) if probe else self.dispatch(ticket)
+                self.assertEqual(result["status"], "BUSY" if active else "BLOCKED")
+                self.assertNotIn("thread/resume", self.peer.methods())
+
+    def test_resume_permission_changes_are_blocked(self):
+        for field, value in (("approvalPolicy", "never"), ("approvalsReviewer", "auto_review"),
+                             ("activePermissionProfile", {"id": "unknown"}), ("sandbox", None),
+                             ("sandbox", {"type": "dangerFullAccess"}),
+                             ("sandbox", {"type": "externalSandbox"}),
+                             ("sandbox", {"type": "readOnly", "networkAccess": True}),
+                             ("sandbox", {"type": "workspaceWrite", "networkAccess": False})):
+            with self.subTest(field=field, value=value):
+                self.peer = Peer()
+                self.peer.resume[field] = value
+                self.assertEqual(self.dispatch()["status"], "BLOCKED")
+                self.assertNotIn("turn/start", self.peer.methods())
+
+    def test_read_only_builtin_requires_no_profile_extensions(self):
+        for profile, status in (({"id": ":read-only", "extends": None}, "STARTED"),
+                                (":read-only", "STARTED"),
+                                ({"id": ":read-only", "extends": ":workspace"}, "BLOCKED"),
+                                ({"id": "custom", "extends": ":read-only"}, "BLOCKED")):
+            self.peer = Peer()
+            self.peer.resume["activePermissionProfile"] = profile
+            self.assertEqual(self.dispatch()["status"], status)
+            if status == "BLOCKED":
+                self.assertNotIn("turn/start", self.peer.methods())
+
+    def test_trusted_workspace_snapshot_is_only_compared_never_requested(self):
+        policy = dict(approvalPolicy="on-request", approvalsReviewer="auto_review",
+                      runtimeWorkspaceRoots=[CWD], activePermissionProfile={"id": ":workspace"},
+                      sandbox=dict(type="workspaceWrite", networkAccess=False,
+                                   writableRoots=[CWD], excludeTmpdirEnvVar=True,
+                                   excludeSlashTmp=True))
+        ticket = dict(SESSION, parent_turn=OLD, resume_permissions=policy)
+        self.peer.resume.update(copy.deepcopy(policy))
+        self.assertEqual(self.dispatch(ticket)["status"], "STARTED")
+        params = dict(self.peer.calls)["thread/resume"]
+        self.assertEqual(set(params), {"threadId", "model", "config"})
+        self.assertEqual(set(dict(self.peer.calls)["turn/start"]),
+                         {"threadId", "model", "effort", "input"})
+        for field, value in (("approvalsReviewer", "user"), ("approvalPolicy", "never"),
+                             ("runtimeWorkspaceRoots", []), ("activePermissionProfile", None)):
+            self.peer = Peer()
+            self.peer.resume.update(copy.deepcopy(policy))
+            self.peer.resume[field] = value
+            self.assertEqual(self.dispatch(ticket)["status"], "BLOCKED")
+            self.assertNotIn("turn/start", self.peer.methods())
+        for field, value in (("writableRoots", [CWD, str(Path(CWD).parent)]),
+                             ("excludeSlashTmp", False), ("networkAccess", True)):
+            self.peer = Peer()
+            self.peer.resume.update(copy.deepcopy(policy))
+            self.peer.resume["sandbox"][field] = value
+            self.assertEqual(self.dispatch(ticket)["status"], "BLOCKED")
+            self.assertNotIn("turn/start", self.peer.methods())
+
+    def test_settings_drift_before_start(self):
+        self.peer.settings_update = dict(cwd=CWD, model=SESSION["model"], effort="medium")
+        self.assertEqual(self.dispatch()["status"], "BLOCKED")
+        self.assertNotIn("turn/start", self.peer.methods())
+
+    def test_model_and_effort_follow_the_ticket(self):
+        ticket = dict(SESSION, model="second-fixture", effort="medium")
+        for obj in (self.peer.before, self.peer.current, self.peer.resume, self.peer.resume["thread"]):
+            obj.update(model=ticket["model"], reasoningEffort=ticket["effort"])
+        self.assertEqual(self.dispatch(ticket)["status"], "STARTED")
+        calls = dict(self.peer.calls)
+        self.assertEqual(calls["thread/resume"]["model"], ticket["model"])
+        self.assertEqual(calls["thread/resume"]["config"], {"model_reasoning_effort": ticket["effort"]})
+        self.assertEqual(calls["turn/start"]["effort"], ticket["effort"])
+        self.assertEqual(calls["turn/start"]["model"], ticket["model"])
+
     def test_deny_missing_or_mismatched_identity(self):
         for account in (None, {"type": "apiKey"}, {"type": "chatgpt", "email": ""}):
             with self.subTest(account_type=type(account).__name__):
@@ -223,9 +314,13 @@ class SessionTests(unittest.TestCase):
         self.assertFalse(self.peer.open)
         self.assertEqual(len(self.peer.received), 5)
         self.assertEqual(self.peer.methods().count("turn/start"), 1)
-        self.assertEqual(dict(self.peer.calls)["thread/resume"], {"threadId": THREAD})
+        self.assertEqual(dict(self.peer.calls)["thread/resume"], {
+            "threadId": THREAD, "model": SESSION["model"], "sandbox": "read-only",
+            "config": {"model_reasoning_effort": SESSION["effort"]}})
         start = dict(self.peer.calls)["turn/start"]
         self.assertEqual(set(start), {"threadId", "input", "model", "effort"})
+        self.assertEqual((start["threadId"], start["model"], start["effort"]),
+                         (THREAD, SESSION["model"], SESSION["effort"]))
         self.assertEqual(start["input"][0]["text"].splitlines()[-1], MARK)
 
     def test_stdio_callback_failure_still_drains(self):
@@ -252,6 +347,46 @@ class SessionTests(unittest.TestCase):
         result = self.dispatch(dict(SESSION, transport="proxy"))
         self.assertEqual(result["status"], "STARTED")
         self.assertEqual(len(self.peer.stream), 1)
+
+    def test_bad_ack_before_notifications_drains_without_callback(self):
+        for bad in (dict(ack(), error={"code": -1}),
+                    dict(ack(), result=dict(ack()["result"], threadId=OTHER)),
+                    dict(ack(), result=dict(ack()["result"], turnId=OLD)), ack(OLD)):
+            self.peer = Peer()
+            self.peer.stream[0] = bad
+            seen = []
+            self.assertEqual(self.dispatch(on_started=seen.append)["status"], "UNKNOWN")
+            self.assertFalse(seen)
+            self.assertFalse(self.peer.stream)
+
+    def test_reroute_cannot_acknowledge_completion(self):
+        self.peer.stream.insert(1, {"method": "model/rerouted",
+                                    "params": {"threadId": THREAD, "turnId": NEW,
+                                               "toModel": "other"}})
+        seen = []
+        self.assertEqual(self.dispatch(on_started=seen.append)["status"], "UNKNOWN")
+        self.assertFalse(seen)
+        self.assertFalse(self.peer.stream)
+
+    def test_stdio_broken_readback_still_drains_interrupt(self):
+        send = self.peer.send
+        def broken(method, params):
+            if method == "thread/read":
+                raise BrokenPipeError
+            return send(method, params)
+        self.peer.stream = [ack(), turn_event("turn/started", "inProgress"), item_event(),
+                            turn_event("turn/completed", "interrupted")]
+        with patch.object(self.peer, "send", side_effect=broken):
+            result = self.dispatch()
+        self.assertEqual((result["status"], result["turn_status"]), ("STARTED", "interrupted"))
+        self.assertFalse(self.peer.stream)
+        self.assertEqual(self.peer.methods().count("turn/start"), 1)
+
+    def test_interruption_after_submission_never_retries(self):
+        with patch.object(self.peer, "receive", side_effect=KeyboardInterrupt):
+            self.assertEqual(self.dispatch()["status"], "UNKNOWN")
+        self.assertEqual(self.peer.methods().count("turn/start"), 1)
+        self.assertFalse(self.peer.open)
 
     def test_lost_connection_after_start_is_unknown_without_retry(self):
         self.peer.stream.pop()
@@ -302,6 +437,15 @@ class SessionTests(unittest.TestCase):
                 self.peer = Peer()
                 self.peer.before = thread(turns=turns)
                 self.assertEqual(adapter.verify(SESSION, MARK)["status"], expected)
+
+    def test_verify_requires_completed_immediate_parent_if_bound(self):
+        ticket = dict(SESSION, parent_turn=OLD, turn_id=NEW)
+        for prior, expected in (([], "UNKNOWN"), ([turn(OLD, "interrupted")], "UNKNOWN"),
+                                ([turn(OLD, "completed"), turn("other", "completed")], "UNKNOWN"),
+                                ([turn(OLD, "completed")], "STARTED")):
+            self.peer = Peer()
+            self.peer.before = thread(turns=prior + [turn(NEW, "completed", [item()])])
+            self.assertEqual(adapter.verify(ticket, MARK)["status"], expected)
 
     def test_duplicate_delivery_or_invalid_prompt_never_sends(self):
         self.peer.before = thread(turns=[turn(OLD, "completed", [item()])])
