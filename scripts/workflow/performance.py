@@ -30,9 +30,12 @@ def _compare(cases, results):
         binary = case.get("binary_sha256")
         if not pair["signature"] or not re.fullmatch("[0-9a-f]{64}", binary or ""):
             raise ValueError("missing fixed-window signature or binary digest")
-        identity = (node, binary, pair["signature"], resources)
+        inputs = case.get("input_sha256")
+        if not isinstance(inputs, dict) or "restart_from" in case:
+            raise ValueError("missing staged inputs or restarted timing window")
+        identity = (node, binary, pair["signature"], resources, inputs)
         if reference is not None and reference != identity:
-            raise ValueError("different hosts, executable, window or resource settings")
+            raise ValueError("different hosts, executable, window, inputs or resource settings")
         reference = identity
         elapsed = result.get("elapsed_s")
         if type(elapsed) not in (int, float) or not math.isfinite(elapsed) or elapsed <= 0:

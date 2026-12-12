@@ -78,6 +78,8 @@ class Planner(unittest.TestCase):
         cfg = dict(partition='debug', max_parallel=2, defaults=dict(mem_mb=256), cases=[task('a'), task('b')])
         result = plan(cfg, dict(inv, free_disk_mb=4096), [])
         self.assertEqual(result['max_parallel'], 1)
+        self.assertEqual(result["upper_bounds"], dict(
+            task_cpu_hours=2, reserved_cpu_hours=256, peak_requested_mib=256, attempts_disk_mib=2048))
         resource = result['cases'][0]['resources']
         self.assertEqual(resource['mem_mb'], 256)
         self.assertTrue(resource['exclusive'])

@@ -205,14 +205,22 @@ def tick(batch: Path, state: dict, plan: dict) -> bool:
 def drive(batch: Path, mode: str, interval: int, hook: Path | None) -> None:
     """submit returns after first dispatch. watch can be restarted by a service manager."""
     with locked(batch):
+        errors = 0
         while not (batch / "READY_FOR_REVIEW").exists():
             state = read(batch / "jobs.json")
             plan = load_plan(batch, state["plan_sha256"])
             try:
                 if tick(batch, state, plan):
                     break
+                errors = 0
             except (OSError, subprocess.SubprocessError) as exc:
-                if mode != "watch" or state["pending"]:
+                errors += 1
+                if mode != "watch" or state["pending"] or errors >= 3:
+                    # A broken scheduler command is not a physics verdict.
+                    # Leave the journal intact for tick/watch or reconcile.
+                    write(batch / "controller-error.json",
+                          dict(reason=str(exc), consecutive_errors=errors,
+                               pending=state["pending"], active=state["active"]))
                     raise
                 print(f"controller will retry accounting: {exc}", file=sys.stderr, flush=True)
             if mode != "watch":

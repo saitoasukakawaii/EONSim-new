@@ -8,6 +8,7 @@ import sys
 import tempfile
 import time
 import unittest
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -128,6 +129,21 @@ class Controller(unittest.TestCase):
         self.assertEqual(summary["results"]["record-848"]["job_id"], "701_0")
         self.cli("decide", "REVIEWING", "--note", "inspect")
         self.cli("decide", "ACCEPTED", "--note", "fixture")
+
+    def test_controller_stops_on_persistent_accounting_error(self):
+        self.plan(case("a"))
+        self.cli("tick")
+        before = read(self.batch / "jobs.json")
+        with patch.object(submit.scheduler, "account", side_effect=OSError("bad sacct")) as query, \
+                patch.object(submit.time, "sleep"):
+            with self.assertRaisesRegex(OSError, "bad sacct"):
+                submit.drive(self.batch, "watch", 60, None)
+        self.assertEqual(query.call_count, 3)
+        self.assertEqual(read(self.batch / "controller-error.json")["active"], before["active"])
+        self.assertEqual(read(self.batch / "jobs.json"), before)
+        self.assertFalse((self.batch / "READY_FOR_REVIEW").exists())
+        self.cli("tick")
+        self.assertIn("PASS", self.cli("resume"))
 
     def test_failure_blocks_descendants_only(self):
         self.plan(case("unstable", "2", retries=3), case("good"),

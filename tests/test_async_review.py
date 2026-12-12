@@ -44,7 +44,8 @@ class PairedRuns(unittest.TestCase):
             plan, results = experiment(3)
             results["B2"].update(changed)
             self.assertEqual(performance.compare(plan, results)["schur"]["pairs"], [])
-        for key, value in (("binary_sha256", "f" * 64), ("resources", dict(exclusive=False))):
+        for key, value in (("binary_sha256", "f" * 64), ("resources", dict(exclusive=False)),
+                           ("input_sha256", {"case.yaml": "a" * 64}), ("restart_from", "other")):
             plan, results = experiment(1)
             plan["cases"][1][key] = value
             self.assertEqual(performance.compare(plan, results)["schur"]["status"], "EXCLUDED")
