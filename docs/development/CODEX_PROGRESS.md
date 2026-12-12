@@ -1100,3 +1100,7 @@ Goal 使用说明见 CODEX_GOAL_WORKFLOW.md。Goal 负责当前线程内的多�
 - 任务合并到 main 后才将队列状态标为 done。
 - 每项实质任务记录源码提交、实际测试命令和结果；未运行或未验证的项目明确标注。
 
+
+### 2026-12-12 · FSI DEV 01–03
+
+[约束方向展开与 MPI 失败传播](../development/FSI_DEV_01_03.md) · dfb5186 已上传。待核对 Release、独立方向导数和单因素计时。
