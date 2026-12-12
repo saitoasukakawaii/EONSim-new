@@ -1,5 +1,6 @@
 /** @file @brief Solid tangents/direct actions, time-map derivatives and wall supports. */
 #include "eonsim/solid_element.hpp"
+#include "eonsim/time_integration.hpp"
 #include "eonsim/time_step.hpp"
 #include <algorithm>
 #include <chrono>
@@ -110,6 +111,41 @@ void verify_direct_actions() {
     std::cout<<"solid_direct_action cases="<<audit.cases<<" tangent_error="<<audit.tangent_error
              <<" residual_fd_error="<<audit.fd_error<<" invalid_zero_direction=passed\n";
 }
+void verify_support_time_maps() {
+    // Area 6 gives a unit diagonal and half-unit off-diagonals in the
+    // consistent face mass. Only node 1 moves in the normal direction.
+    const WallSupportFace face{{0,1,2},{6.,{0,0,1}},12.,2.};
+    State direction{};
+    direction[5]=1.;
+    auto check=[&](double chain,double expected_chain) {
+        const auto action=face.action(direction,chain);
+        for(int row=0;row<12;++row) {
+            const double mass=row==5?1.:(row==2||row==8?.5:0.);
+            const double expected=mass*(12.*expected_chain+2.);
+            if(!(std::abs(action[row]-expected)<=2e-13))
+                throw std::runtime_error("Support displacement chain or damping mismatch");
+        }
+    };
+    constexpr double h=.125;
+    const auto startup=time_derivative(TimeScheme::bdf2,h,0.);
+    const auto variable=time_derivative(TimeScheme::bdf2,h,2*h);
+    // At ratio 1/2 the derivative stencil is (4/3,-3/2,1/6)/h.
+    if(startup.order!=1||startup.reference(3.,-5.)!=3.||
+       variable.order!=2||variable.reference(3.,-5.)!=4.)
+        throw std::runtime_error("BDF2 support history mismatch");
+    check(startup.effective_dt,h);
+    check(variable.effective_dt,.75*h);
+    // rho=1/2: conventional second-order and svFSI wall maps have
+    // different inertia and displacement weights at the same stage.
+    const AlphaStep wall(h,.5,true);
+    const auto svfsi=AlphaStep::svfsi_wall(h,.5);
+    if(!(std::abs(wall.effective_dt()-5.*h/9.)<=1e-15&&
+         std::abs(svfsi.effective_dt()-8.*h/15.)<=1e-15))
+        throw std::runtime_error("Wall inertia time coefficient mismatch");
+    check(wall.displacement_dt(),8.*h/15.);
+    check(svfsi.displacement_dt(),49.*h/96.);
+}
+
 void verify_normal_support() {
     using namespace eonsim;
     // Oblique facet and nonconsecutive local nodes exercise the projection and indexing.
@@ -269,6 +305,7 @@ int main(int argc,char** argv) {
     const bool benchmark=argc==2&&std::string(argv[1])=="--benchmark-actions";
     if(argc!=1&&!benchmark) throw std::runtime_error("Usage: verify_solid_element [--benchmark-actions]");
     std::cout<<std::setprecision(17);
+    verify_support_time_maps();
     verify_normal_support();
     verify_support_actions();
     verify_direct_actions();
