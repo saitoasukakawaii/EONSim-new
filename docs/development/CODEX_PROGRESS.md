@@ -1,5 +1,9 @@
 # EONSim Codex Development Progress
 
+## ASYNC-18 · 946 核账 · 2026-12-12
+
+946 无模型通知已投递，原会话恢复被拒绝，双轮验收 BLOCKED（0/2）。 [现场交接](ASYNC_18_946.md)
+
 ## ASYNC-13～18 · 2026-12-12
 
 已实现按原会话 UUID 和父轮绑定的 SFTP 事件验真、持久化去重和 app-server 接口。944 首步功率比较通过，真实两轮自动接续待证。[验收和恢复](ASYNC_13_18.md)

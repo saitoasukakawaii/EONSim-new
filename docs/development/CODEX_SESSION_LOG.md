@@ -1,5 +1,9 @@
 # EONSim Codex Session Log
 
+## ASYNC-18 · 946 核账 · 2026-12-12
+
+核对 43ea664a 和原账户。946 只读 reconcile 返回 marker_absent，无自动启动回执，未提交新作业。 [现场交接](ASYNC_18_946.md)
+
 ## ASYNC-13～18 · 2026-12-12
 
 从 2e0bb5ed 开发。Windows CLI 的独立 stdio 将活动桌面轮次读为 interrupted，已按 BUSY 阻断。4078fe88 修复原子写入，27719f86 完成 Linux 56 项定向验证，583df16a 补交付时间记录。[验收和恢复](ASYNC_13_18.md)
