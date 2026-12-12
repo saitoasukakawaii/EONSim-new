@@ -1,0 +1,53 @@
+{
+  "status": "PASS",
+  "scope": "site 944; archived independent verdicts and pipe.csv; official pipe_3D cold step 1; A-R",
+  "source_sha": "6b85831b904e8a6e479b6881acc47599eb4bce28",
+  "binary_sha256": "6df1409e48802f20d83b53ffb042f866c6c5cfdc25c484147a886a14a89be041",
+  "plan_digest_checked": true,
+  "arms": {
+    "A": {
+      "case": "power-a-01",
+      "expected_array_element": "944_1",
+      "verdict_native_job_id": "944",
+      "launch_array_binding_checked": true,
+      "worker_array_binding_checked": true,
+      "verdict": "cases/power-a-01/1/audit-u1yc_o84/verdict.json",
+      "verdict_sha256": "f73d9c40864271349fd8cce6724e9d0d3220b34899217f292c66367e5e179828",
+      "csv": "cases/power-a-01/1/raw/pipe.csv",
+      "csv_sha256": "72a08e4ef8ac1839191cd2331580ba5de3785ed1262907c6f7e5992d33ae6246",
+      "manifest": "cases/power-a-01/1/manifest.json",
+      "manifest_sha256": "91f64cf527afddc440cf0fceb20e77ff223b86373666c76e2153c3ed8696fdca",
+      "fluid": 276268.1082371983,
+      "solid": 276268.1082371986,
+      "net": 2.9103830456733704e-10,
+      "verdict_exact_term_net": 4.589765693673784e-12
+    },
+    "R": {
+      "case": "power-r-01",
+      "expected_array_element": "944_0",
+      "verdict_native_job_id": "945",
+      "launch_array_binding_checked": true,
+      "worker_array_binding_checked": true,
+      "verdict": "cases/power-r-01/1/audit-ti_rwnby/verdict.json",
+      "verdict_sha256": "230e9a5d6235b6da6f06388848e692ead8e756bb13139396b289d64603f3c030",
+      "csv": "cases/power-r-01/1/raw/pipe.csv",
+      "csv_sha256": "2025a9b4c0bb29a8c154d81f268d208cb77817bac5740467a76f6819d045d58f",
+      "manifest": "cases/power-r-01/1/manifest.json",
+      "manifest_sha256": "588047dd18b80b72cc6c241df23cb8098cd3ac6b0f2aa16ca72cfc547f4bac66",
+      "fluid": 276268.10823719844,
+      "solid": 276268.1082371986,
+      "net": 1.7462298274040222e-10,
+      "verdict_exact_term_net": 3.553804123619895e-12
+    }
+  },
+  "comparison": {
+    "signed_delta": 1.1641532182693481e-10,
+    "absolute_delta": 1.1641532182693481e-10,
+    "fixed_limit": 1e-07,
+    "fixed_pass": true,
+    "mixed_limit": 1.0000000000174622e-07,
+    "mixed_pass": true,
+    "exchange_scale": 276268.1082371986,
+    "relative_to_exchange": 4.2138530780752587e-16
+  }
+}

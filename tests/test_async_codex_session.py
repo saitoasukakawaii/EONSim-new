@@ -67,6 +67,7 @@ class Peer:
         self.readbacks = []
         self.read_count = 0
         self.open = False
+        self.activity_observed = False
         self.received = []
 
     @contextmanager
@@ -117,9 +118,6 @@ class SessionTests(unittest.TestCase):
         guard.start()
         self.addCleanup(guard.stop)
 
-    def use(self, peer):
-        self.peer = peer
-
     def dispatch(self, session=None, **kwargs):
         return adapter.dispatch(session or SESSION, "Continue the fixture.", MARK, **kwargs)
 
@@ -137,7 +135,7 @@ class SessionTests(unittest.TestCase):
                               ("active", "completed"), ("idle", "inProgress"),
                               ("notLoaded", "unknown")):
             with self.subTest(state=state, status=status):
-                self.use(Peer())
+                self.peer = Peer()
                 self.peer.before = thread(state, [turn(OLD, status)])
                 self.assertEqual(self.dispatch()["status"], "BUSY")
                 self.assertNotIn("thread/resume", self.peer.methods())
@@ -146,18 +144,18 @@ class SessionTests(unittest.TestCase):
     def test_empty_history_and_older_in_progress(self):
         for turns in ([], [turn("older", "inProgress"), turn(OLD, "completed")]):
             with self.subTest(turns=len(turns)):
-                self.use(Peer())
+                self.peer = Peer()
                 self.peer.before = thread("idle", turns)
                 self.assertEqual(adapter.probe(SESSION)["status"], "BUSY")
 
     def test_deny_missing_or_mismatched_identity(self):
         for account in (None, {"type": "apiKey"}, {"type": "chatgpt", "email": ""}):
             with self.subTest(account_type=type(account).__name__):
-                self.use(Peer())
+                self.peer = Peer()
                 self.peer.accounts = [account]
                 self.assertEqual(self.dispatch()["status"], "BLOCKED")
                 self.assertEqual(self.peer.methods(), ["account/read"])
-        self.use(Peer())
+        self.peer = Peer()
         self.assertEqual(adapter.probe(dict(SESSION, account_sha256="wrong"))["status"], "BLOCKED")
         pin = hashlib.sha256(ACCOUNT["email"].encode()).hexdigest()
         self.assertEqual(adapter.probe(dict(SESSION, account_sha256=pin))["status"], "READY")
@@ -166,11 +164,11 @@ class SessionTests(unittest.TestCase):
         for key, value in (("id", OTHER), ("cwd", "."), ("model", "other"),
                            ("reasoningEffort", None), ("status", {"type": "systemError"})):
             with self.subTest(key=key):
-                self.use(Peer())
+                self.peer = Peer()
                 self.peer.before[key] = value
                 self.assertEqual(self.dispatch()["status"], "BLOCKED")
                 self.assertNotIn("thread/resume", self.peer.methods())
-        self.use(Peer())
+        self.peer = Peer()
         for bad in ("--last", None, "", THREAD.replace("-", "")):
             self.assertEqual(adapter.probe(dict(SESSION, thread_id=bad))["status"], "BLOCKED")
         self.assertFalse(self.peer.calls)
@@ -182,7 +180,7 @@ class SessionTests(unittest.TestCase):
                                ("interrupted", "BUSY"), ("account", "BLOCKED"),
                                ("notLoaded", "BLOCKED")):
             with self.subTest(change=change):
-                self.use(Peer())
+                self.peer = Peer()
                 if change == "account":
                     self.peer.accounts[-1] = dict(ACCOUNT, email="other@example.invalid")
                 elif change == "id":
@@ -197,6 +195,17 @@ class SessionTests(unittest.TestCase):
                     self.peer.current["status"]["type"] = change
                 self.assertEqual(self.dispatch()["status"], status)
                 self.assertNotIn("turn/start", self.peer.methods())
+
+    def test_active_notification_during_attach_vetoes_idle_snapshot(self):
+        self.peer.activity_observed = True
+        result = self.dispatch()
+        self.assertEqual((result["status"], result["reason"]), ("BUSY", "concurrent_activity"))
+        self.assertNotIn("turn/start", self.peer.methods())
+
+    def test_interrupted_resume_history_vetoes_idle_followup(self):
+        self.peer.resume["thread"] = thread("idle", [turn(OLD, "interrupted")])
+        self.assertEqual(self.dispatch()["status"], "BUSY")
+        self.assertNotIn("turn/start", self.peer.methods())
 
     def test_stdio_receipt_precedes_completion_and_connection_stays_open(self):
         observations = []
@@ -227,6 +236,18 @@ class SessionTests(unittest.TestCase):
         self.assertEqual(result["turn_status"], "completed")
         self.assertNotIn("private", str(result))
 
+    def test_earlier_interruption_does_not_block_a_completed_tail(self):
+        for snapshot in (self.peer.before, self.peer.current, self.peer.resume["thread"]):
+            snapshot["turns"].insert(0, turn("older", "interrupted"))
+        self.assertEqual(self.dispatch()["status"], "STARTED")
+
+    def test_observed_start_with_bad_ack_keeps_stdio_until_completion(self):
+        self.peer.stream = [turn_event("turn/started", "inProgress", [item()]), ack(OLD),
+                            turn_event("turn/completed", "completed")]
+        result = self.dispatch()
+        self.assertEqual(result["status"], "UNKNOWN")
+        self.assertEqual(len(self.peer.received), 3)
+
     def test_proxy_can_disconnect_after_evidence(self):
         result = self.dispatch(dict(SESSION, transport="proxy"))
         self.assertEqual(result["status"], "STARTED")
@@ -247,7 +268,7 @@ class SessionTests(unittest.TestCase):
                        [ack(), turn_event("turn/started", "inProgress", [item(MARK+"\n"+MARK)])],
                        [ack(OLD)], [{"id": 10, "error": {"message": "private"}}]):
             with self.subTest(event_count=len(events)):
-                self.use(Peer())
+                self.peer = Peer()
                 self.peer.stream = events + [turn_event("turn/completed", "completed")]
                 callbacks = []
                 result = self.dispatch(on_started=callbacks.append)
@@ -278,7 +299,7 @@ class SessionTests(unittest.TestCase):
                                   turn(NEW, "completed", [item()])], "UNKNOWN"),
                                 ([dict(turn(OLD, "completed"), itemsView="summary")], "BLOCKED")):
             with self.subTest(expected=expected):
-                self.use(Peer())
+                self.peer = Peer()
                 self.peer.before = thread(turns=turns)
                 self.assertEqual(adapter.verify(SESSION, MARK)["status"], expected)
 
@@ -297,6 +318,8 @@ class WireTests(unittest.TestCase):
     def test_server_requests_and_interleaved_notifications(self):
         channel = object.__new__(adapter._Wire)
         channel.serial = 0
+        channel.watch_thread = THREAD
+        channel.activity_observed = False
         channel.process = MagicMock()
         channel.process.stdin = io.BytesIO()
         channel.inbox = queue.Queue()
