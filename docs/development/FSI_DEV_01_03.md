@@ -22,3 +22,22 @@ P0 风险 dfb5186 将 SNES 和 shell 的失败投票、来源选择、消息广�
 ## Release 验证入口
 
 服务器 workspace/dev-dfb5186，增量 bundle SHA256 938512ff7800b82dba9a31fef1d32bdce0028e68f475c9ad348cea04803b6ecb。GCC 11.5.0，Open MPI 4.1.8，PETSc 3.23.7。先验收 matrix_free_mpi1/2/4 和 fsi_element_jacobian。独立弱式、非匹配及性能对照尚未运行。946 保持 UNKNOWN。
+
+## 2026-12-12 · 953/954 四组对照
+
+953 在 独立构建目录验证 F 的 Release、matrix_free_mpi1/2/4、fsi_element_jacobian、domains_alpha_verification 和 nonmatching_fsi --checks state，全部通过后自动提交 954。服务器目录 ~/workspace/dev-factor-38ad，保存 954.runs.json、954.pairs.json、954.summary.json。D 的非匹配界面与 generalized-alpha 另见 949。e408c7b 恢复映射后完整 Git 树与 D 相同（e3b83e7292ad93049f33550f46d703755387eead），复用 D 二进制和测试记录。D 的 eonsim SHA256 为 4e99768279e8a4b2a70daaed91e52c697b51f8e2d60414c7f8b6be3839940552。
+
+四组均含 MPI 错误检查。固定 2 MPI、核心 0/1、4 步 BE、Full P、缓存、SIMD、通信重叠，排除 4 次预热，8 个平衡区组共 32 次。表中为各组中位数。
+
+|组|提交|映射补集|工作区复用|rank 0 Jv μs|求解 ms|峰值 MiB|
+|---|---|---|---|---:|---:|---:|
+|F|38ad07c|关|关|222.897|59.169|27.684|
+|C|dfb5186|开|关|217.191|58.765|26.934|
+|E|21a7e40|关|开|210.452|58.401|28.576|
+|D|8450dfc|开|开|203.996|58.407|26.777|
+
+951 的三对映射计时未见稳定收益，952 撤回后又发现 Jv 退化。954 控制了 MPI 版本和组内次序。映射的配对 Jv 加速比 F/C 为 1.027（1.008–1.063），E/D 为 1.032（1.021–1.061），交互比中位数 1.004（0.972–1.027），没有明确额外交互效应。工作区复用 F/E 为 1.059，C/D 为 1.067。保留两项。F/D 配对 Jv 为 1.094（1.084–1.141），求解为 1.012（1.002–1.037），峰值内存比为 1.035（0.874–1.073）。不能确认节省内存。Ghost 计时含复制，不能直接解释为 MPI 等待。
+
+每次 Newton 2+3+3+3，Krylov 11，MatMult 22。绑定和拓扑一致，解码输出相对首个 F 预热最大绝对差 2.22e-16。只作短窗口筛选。独立弱式和逐次真实残差仍需单独核验。
+
+SNES 的 snes_callbacks.cpp 在复用 P 时调用 local_values(x,operator_state)，刷新或启动时复制当前 values，两路均调用 prepare_direction。FSI prepare_action 在更新前清除 action_ready，完成后才置位。保留 VecCopy 和独立方向缓冲，当前 owned 回调需要连续数组，避免在前向通信期间暴露 PETSc 的活动缓冲。
