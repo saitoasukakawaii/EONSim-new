@@ -1,0 +1,529 @@
+"""Local Codex app-server client for an explicitly bound, existing thread.
+
+session requires thread_id (canonical UUID), absolute cwd, model and effort.
+transport defaults to stdio on Windows and proxy elsewhere. No automatic
+transport switch. Optional account_sha256 pins the SHA-256 of the signed-in
+ChatGPT email (stripped, casefolded, UTF-8). verify also accepts turn_id.
+
+Every result has status, thread_id, turn_id and a non-sensitive reason code.
+probe returns READY/BUSY/BLOCKED and the last observed turn ID when available.
+dispatch returns STARTED for a uniquely marked turn, BUSY/BLOCKED before
+submission, or UNKNOWN for uncertain delivery. Never retry on UNKNOWN without
+reconciliation. verify is read-only and returns STARTED/UNKNOWN/BLOCKED.
+STARTED attests delivery, including when a later terminal outcome is failed.
+
+dispatch(..., on_started=callback) synchronously calls callback(receipt) once
+on fresh, correlated start evidence. Keep callbacks short. With stdio the
+caller must keep the process running until dispatch returns. The final receipt
+includes turn_status when a terminal notification was observed. The caller
+owns durable deduplication and serializes competing dispatches for a thread.
+"""
+
+import hashlib
+import json
+import os
+import queue
+import re
+import shutil
+import subprocess
+import threading
+import time
+import uuid
+from collections import Counter
+from contextlib import contextmanager
+from pathlib import Path
+
+
+_RPC_TIMEOUT = 15
+_TERMINAL = ("completed", "failed", "interrupted")
+_TURN_STATUSES = _TERMINAL + ("inProgress",)
+
+
+class _Stop(Exception):
+    def __init__(self, reason, status="BLOCKED", turn_id=None):
+        super().__init__(reason)
+        self.reason, self.status, self.turn_id = reason, status, turn_id
+
+
+class _Disconnected(Exception):
+    pass
+
+
+def _receipt(status, thread_id, turn_id=None, reason=None, **fields):
+    return dict(status=status, thread_id=thread_id, turn_id=turn_id,
+                reason=reason, **fields)
+
+
+def _thread_id(session):
+    value = session.get("thread_id") if isinstance(session, dict) else None
+    try:
+        parsed = uuid.UUID(value) if isinstance(value, str) else None
+    except ValueError:
+        return None
+    return str(parsed) if parsed and parsed.int and str(parsed) == value.lower() else None
+
+
+def _id(value):
+    return isinstance(value, str) and re.fullmatch(r"[A-Za-z0-9_-]{1,128}", value)
+
+
+def _same_cwd(left, right):
+    # Path resolution and case folding use the local host's filesystem rules.
+    return (isinstance(left, str) and Path(left).is_absolute()
+            and os.path.normcase(os.path.realpath(left)) ==
+            os.path.normcase(os.path.realpath(right)))
+
+
+def _settings(session):
+    if not _thread_id(session):
+        raise _Stop("invalid_thread_id")
+    if not all(isinstance(session.get(k), str) and session[k].strip()
+               for k in ("cwd", "model", "effort")):
+        raise _Stop("invalid_session")
+    if not Path(session["cwd"]).is_absolute() or not Path(session["cwd"]).is_dir():
+        raise _Stop("invalid_cwd")
+    transport = session.get("transport", "stdio" if os.name == "nt" else "proxy")
+    if transport not in ("stdio", "proxy"):
+        raise _Stop("invalid_transport")
+    return transport
+
+
+class _Wire:
+    """Single caller, one request stream and one UTF-8 JSONL reader."""
+
+    def __init__(self, process):
+        self.process = process
+        self.inbox = queue.Queue()
+        self.serial = 0
+        self.watch_thread = None
+        self.activity_observed = False
+        self.reader = threading.Thread(target=self._read, daemon=True)
+        self.reader.start()
+
+    def _read(self):
+        try:
+            for line in self.process.stdout:
+                message = json.loads(line)
+                if not isinstance(message, dict):
+                    break
+                self.inbox.put(message)
+        except (ValueError, OSError, RecursionError):
+            pass
+        finally:
+            self.inbox.put(None)
+
+    def write(self, message):
+        self.process.stdin.write((json.dumps(message, separators=(",", ":")) + "\n").encode())
+        self.process.stdin.flush()
+
+    def send(self, method, params):
+        self.serial += 1
+        self.write({"id": self.serial, "method": method, "params": params})
+        return self.serial
+
+    def receive(self, timeout):
+        msg = self.inbox.get(timeout=timeout)
+        if msg is None:
+            raise _Disconnected
+        if "method" in msg and "id" in msg:
+            # Includes approval, user-input and credential-refresh requests.
+            self.write({"id": msg["id"], "error": {"code": -32601,
+                        "message": "Client method unsupported"}})
+            return {}
+        p = msg.get("params")
+        if self.watch_thread and isinstance(p, dict) and p.get("threadId") == self.watch_thread:
+            state = p.get("status")
+            if (msg.get("method") == "turn/started" or
+                    (msg.get("method") == "thread/status/changed" and
+                     isinstance(state, dict) and state.get("type") == "active")):
+                self.activity_observed = True
+        return msg
+
+    def call(self, method, params):
+        rid = self.send(method, params)
+        deadline = time.monotonic() + _RPC_TIMEOUT
+        while True:
+            msg = self.receive(max(0, deadline - time.monotonic()))
+            if _reply(msg, rid):
+                if "error" in msg or not isinstance(msg.get("result"), dict):
+                    raise _Stop("rpc_rejected_" + method.replace("/", "_"))
+                return msg["result"]
+            if time.monotonic() >= deadline:
+                raise queue.Empty
+
+
+def _reply(msg, rid):
+    return ("method" not in msg and type(msg.get("id")) is int and msg["id"] == rid)
+
+
+@contextmanager
+def _connect(transport):
+    binary = shutil.which("codex.exe" if os.name == "nt" else "codex")
+    if not binary:
+        raise _Stop("codex_unavailable")
+    command = [binary, "app-server", "proxy" if transport == "proxy" else "--stdio"]
+    with subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                          stderr=subprocess.DEVNULL) as process:
+        wire = _Wire(process)
+        try:
+            wire.call("initialize", {"clientInfo": {"name": "eonsim_workflow", "version": "1"},
+                                     "capabilities": {"experimentalApi": True}})
+            wire.write({"method": "initialized"})
+            yield wire
+        finally:
+            try:
+                process.stdin.close()
+            except OSError:
+                pass
+            try:
+                process.wait(timeout=3)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait()
+            wire.reader.join(timeout=1)
+
+
+def _account(wire, session):
+    result = wire.call("account/read", {"refreshToken": False})
+    account = result.get("account")
+    if not isinstance(account, dict):
+        raise _Stop("account_unavailable")
+    email = account.get("email")
+    if account.get("type") != "chatgpt" or not isinstance(email, str) or not email.strip():
+        raise _Stop("unverifiable_account")
+    fingerprint = hashlib.sha256(email.strip().casefold().encode()).hexdigest()
+    if "account_sha256" in session and session["account_sha256"] != fingerprint:
+        raise _Stop("account_mismatch")
+    return fingerprint
+
+
+def _bound(result, session):
+    t = result.get("thread")
+    if not isinstance(t, dict) or t.get("id") != _thread_id(session):
+        raise _Stop("thread_mismatch")
+    if not _same_cwd(t.get("cwd"), session["cwd"]):
+        raise _Stop("cwd_mismatch")
+    if t.get("model") != session["model"]:
+        raise _Stop("model_mismatch")
+    if t.get("reasoningEffort") != session["effort"]:
+        raise _Stop("effort_mismatch")
+    return t
+
+
+def _history(wire, session):
+    result = wire.call("thread/read", {"threadId": _thread_id(session), "includeTurns": True})
+    return _bound(result, session)
+
+
+def _turns(t):
+    turns = t.get("turns")
+    if not isinstance(turns, list):
+        raise _Stop("history_unavailable")
+    ids = set()
+    for turn in turns:
+        if not isinstance(turn, dict) or not _id(turn.get("id")) or turn["id"] in ids:
+            raise _Stop("invalid_turn_history")
+        ids.add(turn["id"])
+    return turns
+
+
+def _idle(t, *, resumed=False):
+    turns = _turns(t)
+    last = turns[-1]["id"] if turns else None
+    state = t.get("status")
+    state = state.get("type") if isinstance(state, dict) else None
+    if state == "active" or any(turn.get("status") == "inProgress" for turn in turns):
+        raise _Stop("active_turn", "BUSY", last)
+    if not turns or turns[-1].get("status") != "completed":
+        raise _Stop("last_turn_not_completed", "BUSY", last)
+    if state != "idle" and (state != "notLoaded" or resumed):
+        raise _Stop("idle_unverified", turn_id=last)
+    if t.get("canAcceptDirectInput") is False:
+        raise _Stop("direct_input_unavailable", turn_id=last)
+    return last
+
+
+def _marker_ok(marker):
+    if (not isinstance(marker, str) or not marker or marker.strip() != marker
+            or marker.splitlines() != [marker]):
+        raise _Stop("invalid_marker")
+
+
+def _marked_prompt(prompt, marker):
+    _marker_ok(marker)
+    if not isinstance(prompt, str) or not prompt.strip():
+        raise _Stop("invalid_prompt")
+    if marker not in prompt:
+        return prompt + "\n\n" + marker
+    if prompt.count(marker) == 1 and prompt.splitlines().count(marker) == 1:
+        return prompt
+    raise _Stop("ambiguous_prompt_marker")
+
+
+def _count(item, marker):
+    if not isinstance(item, dict) or not isinstance(item.get("type"), str):
+        raise _Stop("incomplete_item_history")
+    if item["type"] != "userMessage":
+        return 0
+    content = item.get("content")
+    if not isinstance(content, list):
+        raise _Stop("incomplete_item_history")
+    total = 0
+    for entry in content:
+        if not isinstance(entry, dict) or not isinstance(entry.get("type"), str):
+            raise _Stop("incomplete_item_history")
+        if entry["type"] == "text":
+            if not isinstance(entry.get("text"), str):
+                raise _Stop("incomplete_item_history")
+            total += entry["text"].splitlines().count(marker)
+    return total
+
+
+def _matches(t, marker):
+    found = Counter()
+    for turn in _turns(t):
+        if turn.get("itemsView", "full") != "full" or not isinstance(turn.get("items"), list):
+            raise _Stop("incomplete_item_history")
+        n = sum(_count(item, marker) for item in turn["items"])
+        if n:
+            found[turn["id"]] = n
+    return found
+
+
+def _prior(t, marker, session):
+    found = _matches(t, marker)
+    if not found:
+        return None
+    tid = _thread_id(session)
+    if sum(found.values()) != 1:
+        return _receipt("UNKNOWN", tid, reason="ambiguous_marker")
+    turn_id = next(iter(found))
+    if "turn_id" in session and session["turn_id"] is not None and session["turn_id"] != turn_id:
+        return _receipt("UNKNOWN", tid, reason="turn_mismatch")
+    turn = next(turn for turn in t["turns"] if turn["id"] == turn_id)
+    if turn.get("status") not in _TURN_STATUSES:
+        return _receipt("UNKNOWN", tid, turn_id, "turn_status_unverified")
+    return _receipt("STARTED", tid, turn_id, "marker_in_history", turn_status=turn["status"])
+
+
+_IO_ERRORS = (OSError, ValueError, _Disconnected, queue.Empty)
+
+
+def probe(session: dict) -> dict:
+    """Read account and original thread without attaching or submitting input."""
+    tid = _thread_id(session)
+    try:
+        with _connect(_settings(session)) as wire:
+            _account(wire, session)
+            last = _idle(_history(wire, session))
+            return _receipt("READY", tid, last, "last_turn_completed")
+    except _Stop as exc:
+        return _receipt(exc.status, tid, exc.turn_id, exc.reason)
+    except _IO_ERRORS:
+        return _receipt("BLOCKED", tid, reason="transport_unavailable")
+
+
+def verify(session: dict, marker: str) -> dict:
+    """Read-only reconciliation, also valid while the original thread is busy."""
+    tid = _thread_id(session)
+    try:
+        _marker_ok(marker)
+        with _connect(_settings(session)) as wire:
+            _account(wire, session)
+            return (_prior(_history(wire, session), marker, session)
+                    or _receipt("UNKNOWN", tid, reason="marker_absent"))
+    except _Stop as exc:
+        return _receipt(exc.status, tid, exc.turn_id, exc.reason)
+    except _IO_ERRORS:
+        return _receipt("BLOCKED", tid, reason="transport_unavailable")
+
+
+class _Events:
+    """Accumulate only identifiers/counts for matching notifications, even before ACK."""
+
+    def __init__(self, tid, marker):
+        self.tid = tid
+        self.marker = marker
+        self.started = set()
+        self.ended = {}
+        self.items = {}
+        self.invalid = False
+
+    def observe(self, msg):
+        p = msg.get("params")
+        if not isinstance(p, dict) or p.get("threadId") != self.tid:
+            return
+        method = msg.get("method")
+        if method in ("turn/started", "turn/completed"):
+            turn = p.get("turn")
+            if not isinstance(turn, dict) or not _id(turn.get("id")):
+                return
+            turn_id = turn["id"]
+            if p.get("turnId", turn_id) != turn_id:
+                self.invalid = True
+                return
+            if method == "turn/started" and turn.get("status") == "inProgress":
+                self.started.add(turn_id)
+            elif method == "turn/completed" and turn.get("status") in _TERMINAL:
+                self.ended[turn_id] = turn["status"]
+            items = turn.get("items", [])
+        elif method in ("item/started", "item/completed") and _id(p.get("turnId")):
+            turn_id, items = p["turnId"], [p.get("item")]
+        else:
+            return
+        if not isinstance(items, list):
+            self.invalid = True
+            return
+        for item in items:
+            try:
+                n = _count(item, self.marker)
+            except _Stop:
+                self.invalid = True
+                continue
+            if n:
+                if not _id(item.get("id")):
+                    self.invalid = True
+                    continue
+                self.items[turn_id, item["id"]] = n
+
+    def counts(self):
+        counts = Counter()
+        for (turn_id, _), n in self.items.items():
+            counts[turn_id] += n
+        return counts
+
+
+def _follow(wire, session, transport, marker, request_id, old_ids, callback):
+    tid = _thread_id(session)
+    events = _Events(tid, marker)
+    target = None
+    notified = callback_failed = False
+    history_id = None
+    history_phase = None
+    checked_phases = set()
+    history_counts = Counter()
+    deadline = time.monotonic() + _RPC_TIMEOUT
+
+    bad_ack = False
+
+    def outcome(status, reason):
+        result = _receipt(status, tid, target, reason)
+        if target in events.ended:
+            result["turn_status"] = events.ended[target]
+        if callback_failed:
+            result["callback_failed"] = True
+        return result
+
+    while True:
+        # A private server can terminate its turn on stdin EOF. Once submitted,
+        # keep pumping even across quiet periods and callback failures.
+        observed_running = events.started.difference(events.ended, old_ids)
+        owned = transport == "stdio" and (observed_running or
+                                          (target is not None and target not in events.ended))
+        if not owned and time.monotonic() >= deadline:
+            return outcome("UNKNOWN", "observation_timeout")
+        timeout = None if owned else max(0, deadline - time.monotonic())
+        try:
+            msg = wire.receive(timeout)
+        except _IO_ERRORS:
+            return outcome("UNKNOWN", "start_observation_lost")
+        if _reply(msg, request_id):
+            result = msg.get("result")
+            turn = result.get("turn") if isinstance(result, dict) else None
+            if not isinstance(turn, dict) or not _id(turn.get("id")) or turn["id"] in old_ids:
+                bad_ack = True
+            else:
+                target = turn["id"]
+                if turn.get("status") != "inProgress" or result.get("threadId", tid) != tid:
+                    events.invalid = True
+        elif _reply(msg, history_id):
+            history_id = None
+            checked_phases.add(history_phase)
+            try:
+                result = msg.get("result")
+                if isinstance(result, dict):
+                    history_counts = _matches(_bound(result, session), marker)
+            except _Stop:
+                events.invalid = True
+        else:
+            events.observe(msg)
+
+        if bad_ack and (transport == "proxy" or not events.started.difference(events.ended, old_ids)):
+            return outcome("UNKNOWN", "start_ack_unverified")
+        if not target:
+            continue
+        counts = events.counts() | history_counts
+        proven = not events.invalid and target in events.started and counts == {target: 1}
+        if proven and not notified:
+            notified = True
+            if callback is not None:
+                try:
+                    callback(outcome("STARTED", "start_observed"))
+                except Exception:
+                    callback_failed = True
+            if transport == "proxy":
+                return outcome("STARTED", "start_observed")
+        if target in events.ended:
+            if proven:
+                return outcome("STARTED", "completion_observed")
+            if "terminal" in checked_phases or events.invalid or target not in events.started:
+                return outcome("UNKNOWN", "completion_without_unique_start")
+        phase = "terminal" if target in events.ended else "active"
+        if (target in events.started and not proven and not events.invalid
+                and history_id is None and phase not in checked_phases):
+            # Some servers do not include user input in turn/started. Events
+            # can continue arriving before this read's response.
+            history_id = wire.send("thread/read", {"threadId": tid, "includeTurns": True})
+            history_phase = phase
+            deadline = time.monotonic() + _RPC_TIMEOUT
+
+
+def dispatch(session: dict, prompt: str, marker: str, *, on_started=None) -> dict:
+    """Resume by UUID, recheck the idle boundary, and issue at most one turn/start."""
+    tid = _thread_id(session)
+    submitted = False
+    try:
+        transport = _settings(session)
+        message = _marked_prompt(prompt, marker)
+        if on_started is not None and not callable(on_started):
+            raise _Stop("invalid_callback")
+        with _connect(transport) as wire:
+            identity = _account(wire, session)
+            before = _history(wire, session)
+            last = _idle(before)
+            if "parent_turn" in session and last != session["parent_turn"]:
+                raise _Stop("unexpected_parent_turn")
+            prior = _prior(before, marker, session)
+            if prior:
+                return prior
+            wire.watch_thread = tid
+            resumed = wire.call("thread/resume", {"threadId": tid})
+            bound = _bound(resumed, session)
+            if (resumed.get("model") != session["model"]
+                    or resumed.get("reasoningEffort") != session["effort"]
+                    or not _same_cwd(resumed.get("cwd"), session["cwd"])):
+                raise _Stop("resume_settings_mismatch")
+            if isinstance(bound.get("status"), dict) and bound["status"].get("type") == "active":
+                raise _Stop("active_turn", "BUSY", last)
+            if bound.get("turns") and _idle(bound) != last:
+                raise _Stop("last_turn_changed", "BUSY")
+            if _account(wire, session) != identity:
+                raise _Stop("account_changed")
+            current = _history(wire, session)
+            if _idle(current, resumed=True) != last:
+                raise _Stop("last_turn_changed", "BUSY")
+            prior = _prior(current, marker, session)
+            if prior:
+                return prior
+            if wire.activity_observed:
+                raise _Stop("concurrent_activity", "BUSY", last)
+            submitted = True  # A pipe write may have reached the server before failing.
+            rid = wire.send("turn/start", {"threadId": tid, "model": session["model"],
+                            "effort": session["effort"], "input": [{"type": "text",
+                            "text": message, "text_elements": []}]})
+            return _follow(wire, session, transport, marker, rid,
+                           {v["id"] for v in current["turns"]}, on_started)
+    except _Stop as exc:
+        return _receipt("UNKNOWN" if submitted else exc.status, tid, exc.turn_id, exc.reason)
+    except _IO_ERRORS:
+        return _receipt("UNKNOWN" if submitted else "BLOCKED", tid, reason="transport_unavailable")

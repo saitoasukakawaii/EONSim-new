@@ -90,6 +90,8 @@ def claim(db, session, event):
 def record(db, event, session, receipt):
     state = receipt.get("status")
     turn = receipt.get("turn_id")
+    if state == "STARTED" and receipt.get("turn_status") == "completed":
+        state = "COMPLETED"
     if state not in ("STARTED", "COMPLETED") or receipt.get("thread_id") != session["thread_id"]:
         state, turn = "UNKNOWN", None
     else:
@@ -133,18 +135,19 @@ def deliver(db, session, folder, adapter):
         if previous["state"] == "COMPLETED":
             return dict(status="DUPLICATE", event=event, turn_id=previous["turn"])
         # A missing receipt is never permission to start another turn.
-        return record(db, event, session, adapter.verify(session, marker))
+        pinned = dict(session, turn_id=previous["turn"])
+        return record(db, event, session, adapter.verify(pinned, marker))
     preflight = adapter.probe(session)
     if preflight.get("status") != "READY":
         return preflight
     require(preflight.get("thread_id") == session["thread_id"], "wrong live thread")
-    require(preflight.get("last_turn_id") == session["parent_turn"], "parent turn changed")
-    require(preflight.get("last_turn_status") == "completed", "parent has not completed")
+    require(preflight.get("turn_id") == session["parent_turn"], "parent turn changed")
     if claim(db, session, event):
         return dict(status="DUPLICATE", event=event)
     prompt = instruction(session, folder, marker)
     try:
-        receipt = adapter.dispatch(session, prompt, marker)
+        receipt = adapter.dispatch(session, prompt, marker,
+                                   on_started=lambda ack: record(db, event, session, ack))
     except Exception:
         record(db, event, session, {})
         raise

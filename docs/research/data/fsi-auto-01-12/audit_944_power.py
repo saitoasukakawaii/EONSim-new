@@ -25,6 +25,7 @@ INPUTS = {
     "wall.msh": "cd56f7f26ace3fc7d95a0f056cc942a3e457a90ec3d95ec831ad91de17bb22a6",
 }
 INDEX = {"R": "0", "A": "1"}
+NATIVE_JOB = {"R": "945", "A": "944"}
 CLOCK = {"step": 1, "time": 1e-4, "accepted_dt": 1e-4, "evaluation_time": (2 / 3) * 1e-4}
 SCOPE = "site 944; archived independent verdicts and pipe.csv; official pipe_3D cold step 1; A-R"
 
@@ -94,6 +95,8 @@ def arm_receipt(root, arm, paths):
         require(verdict.get(key) == value, f"{arm}: wrong verdict {key}")
     require(verdict.get("full_qualification") is False and verdict.get("status") == "PASS",
             f"{arm}: independent signed-power verdict is absent, out of scope or not PASS")
+    native_id = verdict["job_id"]
+    require(native_id == NATIVE_JOB[arm], f"{arm}: wrong native Slurm job ID")
 
     manifest_data = read(root, manifest_path)
     manifest = json_object(manifest_data)
@@ -128,11 +131,23 @@ def arm_receipt(root, arm, paths):
         require(launch["source_sha"] == SOURCE and case["id"] == expected["case"]
                 and case["binary_sha256"] == BINARY and case["input_sha256"] == INPUTS
                 and job["SLURM_ARRAY_JOB_ID"] == "944" and job["SLURM_ARRAY_TASK_ID"] == INDEX[arm]
-                and job["SLURM_JOB_ID"] == verdict["job_id"], f"{arm}: launch/array identity mismatch")
+                and job["SLURM_JOB_ID"] == native_id, f"{arm}: launch/array identity mismatch")
         launch_checked = True
 
+    worker_path = manifest_path.with_name("result.json")
+    worker_checked = False
+    if csv_path.parent == manifest_path.parent / "raw" and worker_path.exists():
+        worker = json_object(read(root, worker_path))
+        require(worker["id"] == expected["case"] and worker["job_id"] == f"944_{INDEX[arm]}"
+                and type(worker["attempt"]) is int and worker["attempt"] == 1
+                and worker["source_sha"] == SOURCE and worker["manifest_sha256"] == sha(manifest_data)
+                and all(worker[key] == verdict[key] for key in ("status", "reason", "metrics")),
+                f"{arm}: worker/verdict/array identity mismatch")
+        worker_checked = True
+
     return dict(case=expected["case"], expected_array_element=f"944_{INDEX[arm]}",
-                verdict_native_job_id=verdict["job_id"], launch_array_binding_checked=launch_checked,
+                verdict_native_job_id=native_id, launch_array_binding_checked=launch_checked,
+                worker_array_binding_checked=worker_checked,
                 verdict=str(verdict_path.relative_to(root)), verdict_sha256=sha(verdict_data),
                 csv=str(csv_path.relative_to(root)), csv_sha256=sha(csv_data),
                 manifest=str(manifest_path.relative_to(root)), manifest_sha256=sha(manifest_data),
@@ -140,7 +155,8 @@ def arm_receipt(root, arm, paths):
 
 
 def audit(root, options):
-    if (root / "resource_plan.json").exists():
+    plan_checked = (root / "resource_plan.json").exists()
+    if plan_checked:
         require(sha(read(root, Path("resource_plan.json"))) == PLAN, "wrong site resource_plan.json")
     paths = {arm: override or locate(root, arm) for arm, override in (("A", options.a), ("R", options.r))}
     result = {arm: arm_receipt(root, arm, paths[arm]) for arm in ("A", "R")}
@@ -151,14 +167,16 @@ def audit(root, options):
             and a["manifest_sha256"] != r["manifest_sha256"], "A and R share job or attempt identity")
     delta = a["net"] - r["net"]
     exchange = max(abs(item[key]) for item in (a, r) for key in ("fluid", "solid"))
-    require(math.isfinite(delta) and exchange > 0, "invalid cross-arm difference or zero exchange scale")
+    require(math.isfinite(delta) and exchange > 0 and math.isfinite(abs(delta) / exchange),
+            "invalid cross-arm difference or exchange scale")
     mixed_limit = 1e-7 + 1e-8 * abs(r["net"])
     comparison = dict(signed_delta=delta, absolute_delta=abs(delta), fixed_limit=1e-7,
                       fixed_pass=abs(delta) <= 1e-7, mixed_limit=mixed_limit,
                       mixed_pass=abs(delta) <= mixed_limit, exchange_scale=exchange,
                       relative_to_exchange=abs(delta) / exchange)
     return dict(status="PASS" if comparison["mixed_pass"] else "FAIL", scope=SCOPE,
-                source_sha=SOURCE, binary_sha256=BINARY, arms=result, comparison=comparison)
+                source_sha=SOURCE, binary_sha256=BINARY, plan_digest_checked=plan_checked,
+                arms=result, comparison=comparison)
 
 
 def main():
@@ -170,7 +188,7 @@ def main():
     options = parser.parse_args()
     try:
         report = audit(options.site.resolve(strict=True), options)
-    except (OSError, ValueError, TypeError, KeyError, ArithmeticError, csv.Error) as exc:
+    except (OSError, ValueError, TypeError, KeyError, AttributeError, ArithmeticError, csv.Error) as exc:
         report = dict(status="BLOCKED", scope=SCOPE, reason=str(exc))
     print(json.dumps(report, indent=2, allow_nan=False))
     return {"PASS": 0, "FAIL": 1, "BLOCKED": 2}[report["status"]]
