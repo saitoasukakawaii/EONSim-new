@@ -6,7 +6,7 @@ import shutil
 import subprocess
 import sys
 
-from . import notify, planner, resources, resume, submit, worker
+from . import notify, planner, resources, resume, worker
 from .common import ROOT, atomic, input_digest, read, sha256, source, write
 
 
@@ -103,6 +103,8 @@ def main():
     args = parser.parse_args()
     batch = args.batch.resolve()
     op = args.op
+    if op in ("submit", "tick", "watch", "reconcile"):
+        from . import submit  # POSIX lock support is only needed on the scheduler host.
     if getattr(args, "interval", 60) < 10:
         parser.error("minimum watch interval is 10 seconds")
     hook = getattr(args, "hook", None)
