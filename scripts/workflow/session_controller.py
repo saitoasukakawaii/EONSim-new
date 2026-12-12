@@ -39,6 +39,11 @@ def bind(args):
                   expires=int(time.time()) + args.hours * 3600, created=int(time.time()),
                   host=args.host, user=args.user, port=args.port, batch=batch,
                   source_sha=args.source, plan_sha256=args.plan, job_ids=sorted(set(args.job)))
+    if args.permissions:
+        record["resume_permissions"] = read(args.permissions)
+    if args.account_sha256:
+        require(digest(args.account_sha256), "invalid account fingerprint")
+        record["account_sha256"] = args.account_sha256
     args.ticket.parent.mkdir(parents=True, exist_ok=True)
     with args.ticket.open("x", encoding="utf-8") as stream:
         json.dump(record, stream, indent=2, ensure_ascii=False)
@@ -105,7 +110,8 @@ def record(db, event, session, receipt):
             state, turn = old
         else:
             db.execute("UPDATE delivery SET state=?, turn=? WHERE event=?", (state, turn, event))
-    return dict(status=state, event=event, thread_id=session["thread_id"], turn_id=turn)
+    return dict(status=state, event=event, thread_id=session["thread_id"], turn_id=turn,
+                reason=receipt.get("reason"), turn_status=receipt.get("turn_status"))
 
 
 def instruction(session, folder, marker):
@@ -164,10 +170,12 @@ def consume(args):
     spool = args.ticket.parent / "events"
     password = os.environ.pop("EONSIM_SFTP_PASSWORD", None)
     failures = 0
+    folder = None
     while time.time() < session["expires"]:
         try:
-            with reader(session, password) as fetch:
-                folder = receive(fetch, session, spool)
+            if folder is None:
+                with reader(session, password) as fetch:
+                    folder = receive(fetch, session, spool)
             failures = 0
         except (OSError, EOFError):
             failures += 1
@@ -192,12 +200,14 @@ def consume(args):
             finally:
                 db.close()
             write(args.ticket.with_suffix(".receipt.json"), result)
-            if result["status"] != "BUSY" or not args.watch:
+            if (result["status"] != "BUSY" or not args.watch
+                    or result.get("turn_id") != session["parent_turn"]):
                 return result
         elif not args.watch:
             return {"status": "WAITING"}
         # No model requests here. The only idle calls are SFTP reads and local thread metadata.
         time.sleep(min(args.interval, max(0, session["expires"] - time.time())))
+    write(args.ticket.with_suffix(".receipt.json"), {"status": "EXPIRED"})
     return {"status": "EXPIRED"}
 
 
@@ -208,6 +218,8 @@ def main():
     init = commands.add_parser("bind")
     init.add_argument("ticket", type=Path)
     init.add_argument("--thread")
+    init.add_argument("--permissions", type=Path, help="trusted local ceiling, never a remote attachment")
+    init.add_argument("--account-sha256")
     init.add_argument("--cwd", type=Path, default=Path.cwd())
     for arg in ("parent-turn", "goal", "remaining", "model", "effort", "batch", "plan", "source"):
         init.add_argument("--" + arg, required=True)
@@ -226,7 +238,8 @@ def main():
     args = parser.parse_args()
     try:
         result = bind(args) if args.command == "bind" else consume(args)
-    except (ValueError, OSError, EOFError, KeyError, TypeError, ImportError, sqlite3.Error, subprocess.SubprocessError) as exc:
+    except (ValueError, OSError, EOFError, KeyError, TypeError, ImportError,
+            sqlite3.Error, subprocess.SubprocessError) as exc:
         result = dict(status="BLOCKED", reason=str(exc)[:400])
     print(json.dumps(result, ensure_ascii=True))
     return 0 if result["status"] in ("BOUND", "VERIFIED_ONLY", "COMPLETED", "DUPLICATE") else 2

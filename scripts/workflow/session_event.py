@@ -69,6 +69,9 @@ def validate(folder, ticket):
     require(source["source_sha"] == plan["source_sha"] == ticket["source_sha"]
             and source["root"] == plan["root"] and plan["spec_sha256"] == sha256(folder / "plan.yaml"),
             "source or specification mismatch")
+    if "batch_path" in plan and ticket.get("host"):
+        require(plan["batch_path"] == ticket["batch"], "different remote batch directory")
+    require("batch_path" in plan or ticket.get("job_ids"), "legacy batch requires pinned job IDs")
     require(jobs["active"] == {} and jobs["pending"] is None, "unfinished jobs")
     report.validate_results(plan, jobs["results"])
     report.validate_results(plan, summary["results"])
@@ -88,6 +91,10 @@ def validate(folder, ticket):
                 jobs["results"][p]["status"] != "PASS" for p in case["needs"]), "unexplained missing job")
             continue
         jid = job["job_id"]
+        for old in jobs.get("retries", {}).get(name, []):
+            require(old["id"] == name and old["slurm_state"] in scheduler.TERMINAL
+                    and old["job_id"] not in ids, "invalid retry history")
+            ids.add(old["job_id"])
         require(re.fullmatch(r"[0-9]+(?:_[0-9]+)?", jid) and jid not in ids
                 and job["slurm_state"] in scheduler.TERMINAL, "invalid or nonterminal Slurm receipt")
         ids.add(jid)

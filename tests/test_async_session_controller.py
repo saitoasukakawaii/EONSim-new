@@ -96,6 +96,11 @@ class SessionEvents(unittest.TestCase):
             self.ticket[key] = orig
         self.adapter.dispatch.assert_not_called()
 
+    def test_legacy_path_requires_job_anchor(self):
+        self.ticket["job_ids"] = []
+        with self.assertRaisesRegex(ValueError, "pinned job"):
+            self.copy()
+
     def test_open_or_inconsistent_jobs_are_not_terminal(self):
         for change in [{"active": {"arm": {}}}, {"pending": {}}, {"results": {}}]:
             self.new_event()
