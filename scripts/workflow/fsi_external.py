@@ -199,6 +199,42 @@ def native_svfsi(repo, raw, config, metrics):
     require(not incomplete, "native svFSI success flag absent from a required original return")
 
 
+def predecessor(raw, lock):
+    """Use the accepted attempt actually staged by ASYNC, never a reference copy."""
+    import re
+    launch = read(raw.file("launch.json"))
+    prev = launch["previous"]
+    case = launch["case"]
+    name = case["restart_from"]
+    expected = f"pipe-{lock['case_id'][-1].lower()}-{lock['first_step']-1:02d}"
+    require(name == expected and prev["id"] == name and prev["status"] == "PASS"
+            and name in case["needs"] and type(prev["attempt"]) is int and prev["attempt"] > 0
+            and raw.root.parents[2].name == "cases", "invalid previous pipe stage")
+    folder = contained(raw.root.parents[2], f"{name}/{prev['attempt']}", directory=True)
+    manifest = contained(folder, "manifest.json")
+    require(sha256(manifest) == prev["manifest_sha256"], "previous manifest changed")
+    result_path = contained(folder, "result.json")
+    require(sha256(result_path) == prev["result_sha256"], "previous result changed")
+    receipt = read(result_path)
+    audit = receipt["audit"]
+    require(audit["manifest_sha256"] == prev["manifest_sha256"]
+            and sha256(contained(folder, audit["verdict"])) == audit["verdict_sha256"],
+            "previous verdict changed")
+    require(receipt["status"] == "PASS" and receipt["manifest_sha256"] == prev["manifest_sha256"]
+            and receipt["source_sha"] == lock["source_sha"] and receipt["id"] == name
+            and receipt["attempt"] == prev["attempt"]
+            and receipt["audit"]["scope"] == dict(case=name, profile="pipe",
+                first={2: 1, 5: 2, 21: 5}[lock["first_step"]], last=lock["first_step"]-1),
+            "previous result lacks matched pipe verification")
+    parent = Artifacts(contained(folder, "raw", directory=True),
+                       {k: v["sha256"] for k, v in read(manifest)["files"].items()})
+    entry = read(parent.file("audit-index.json"))[str(lock["first_step"] - 1)]
+    stamp, generation = parent.file("checkpoint/current").read_text().split()
+    require(stamp == "EONSim_checkpoint_v3" and re.fullmatch(r"generation_[0-9]+", generation)
+            and entry["checkpoint"] == "checkpoint/" + generation, "wrong predecessor generation")
+    return parent, entry
+
+
 def live_identity(raw, assets, identity_lock, artifact, case_id):
     launch = read(raw.file("launch.json"))
     case, args, env = launch["case"], launch["argv"], launch["env"]
@@ -212,9 +248,8 @@ def live_identity(raw, assets, identity_lock, artifact, case_id):
             "ASYNC launch provenance disagrees with the run lock")
     values = {"@work@": str(raw.root), "@assets@": str(assets.root)}
     if lock["first_step"] > 1:
-        prefix = artifact["predecessor"]["checkpoint"]
-        _, generation = assets.file(prefix + "/current").read_text(encoding="utf-8").split()
-        values["@predecessor@"] = str(contained(assets.root, prefix + "/" + generation, directory=True))
+        parent, entry = artifact["_restart"]
+        values["@predecessor@"] = str(contained(parent.root, entry["checkpoint"], directory=True))
     effective = []
     for template in artifact["effective_args"]:
         arg = template
@@ -237,7 +272,7 @@ def live_identity(raw, assets, identity_lock, artifact, case_id):
 
 def verify(args):
     metrics = {}
-    raw = assets = None
+    raw = assets = parent = None
     proof = {}
     try:
         spec = read(args.spec)
@@ -268,6 +303,9 @@ def verify(args):
 
             lock = spec["identity"]
             identity(lock)
+            if lock["first_step"] > 1:
+                parent, entry = predecessor(raw, lock)
+                config = {**config, "_restart": (parent, entry)}
             config = {**config, "effective_args": live_identity(raw, assets, lock, config, spec["async_case_id"])}
             verify_pipe(repo, raw, assets, lock, config, metrics)
             proof = dict(scope=dict(profile="pipe", case=spec["async_case_id"],
@@ -285,6 +323,8 @@ def verify(args):
         try:
             raw.recheck()
             assets.recheck()
+            if parent is not None:
+                parent.recheck()
         except (OSError, ValueError) as error:
             status, reason = "BLOCKED", str(error)
     return dict(status=status, profile=args.profile, reason=reason[:6000], metrics=metrics, **proof)

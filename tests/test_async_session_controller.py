@@ -118,6 +118,35 @@ class SessionEvents(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.copy()
 
+    def test_rejection_before_send_keeps_budget_and_event(self):
+        self.adapter.dispatch.return_value = dict(thread_id=self.tid, status="BLOCKED",
+            submission="not_sent", reason="rpc_rejected_thread_resume")
+        self.assertEqual(self.deliver()["status"], "NOT_SENT")
+        self.assertEqual(self.deliver()["prior_status"], "NOT_SENT")
+        self.assertEqual(self.adapter.dispatch.call_count, 1)
+        self.new_event()
+        self.assertEqual(self.deliver()["status"], "COMPLETED")
+        self.new_event()
+        with self.assertRaisesRegex(ValueError, "budget"):
+            self.deliver()
+
+    def test_diagnose_and_rejection_never_clear_unknown(self):
+        from unittest.mock import patch
+        path = self.root / "ticket.json"
+        write(path, self.ticket)
+        db = controller.database(self.root / ".eonsim" / "async")
+        self.addCleanup(db.close)
+        key = "a"*64
+        controller.claim(db, self.ticket, key)
+        controller.record(db, key, self.ticket, {})
+        controller.record(db, key, self.ticket, dict(status="BLOCKED", thread_id=self.tid, submission="not_sent"))
+        with patch.object(Path, "home", return_value=self.root), patch(
+                "scripts.workflow.codex_session.inspect_thread", return_value={"status": "BUSY"}):
+            status = controller.diagnose(path)
+        self.assertEqual(status["states"], {"UNKNOWN": 1})
+        self.assertTrue(status["locked"])
+        self.assertEqual(status["remaining"], 1)
+
     def test_two_turns_and_budget_even_after_restart(self):
         self.assertEqual(self.deliver()["status"], "COMPLETED")
         self.db = self.open()

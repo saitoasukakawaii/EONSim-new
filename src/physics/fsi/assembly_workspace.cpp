@@ -37,6 +37,24 @@ FsiExecutionOptions read_fsi_execution(MPI_Comm comm,const MeshPartition& mesh,c
         o.action_overlap=o.overlap;
         EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-fsi_matrix_free_overlap",&o.action_overlap,&action_overlap_set));
         EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-fsi_power_audit_step",&o.power_audit_step,nullptr));
+        EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-fsi_weak_form_step",&o.weak_form_step,nullptr));
+        if(o.weak_form_step) {
+            if(o.weak_form_step< -1)
+                throw std::runtime_error("-fsi_weak_form_step expects -1 (all), 0 (off) or a positive physical step");
+            char prefix[PETSC_MAX_PATH_LEN]{};
+            EONSIM_PETSC(PetscOptionsGetString(nullptr,nullptr,"-linear_evidence_prefix",prefix,sizeof(prefix),nullptr));
+            o.weak_form_prefix=prefix;
+            if(o.weak_form_prefix.empty()||o.weak_form_prefix.size()>=sizeof(prefix)-1)
+                throw std::runtime_error("FSI weak-form export requires a nonempty, untruncated -linear_evidence_prefix");
+            // The independent verifier has one wall/fluid momentum map and homogeneous fixed slots.
+            if(!f.elastic||f.domains.solid_mesh.empty()||mesh.reference_projection||f.inlet||f.inlet_flow||
+               !f.domains.rcr_outlets.empty()||!f.domains.wall_supports.empty()||f.domains.pressure_tags.empty()||
+               config.time_integration.scheme!=TimeScheme::generalized_alpha||!f.svfsi_time_integration||
+               f.solid_law!=SolidLaw::nhk_m94||!f.mesh_elasticity_poisson||!f.regular_tet_stabilization||
+               f.grad_div_viscosity!=0)
+                throw std::runtime_error("FSI weak-form export requires conforming dual-domain svFSI alpha, nHK/M94, "
+                    "regular Tet, elastic ALE and pressure loading without inlet velocity, RCR or wall supports");
+        }
         EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-fsi_threads",&o.threads,nullptr));
         char approximation[32]{},mode[32]{};
         EONSIM_PETSC(PetscOptionsGetString(nullptr,nullptr,"-pc_plan_schur_approx",approximation,sizeof(approximation),nullptr));
@@ -62,7 +80,7 @@ FsiExecutionOptions read_fsi_execution(MPI_Comm comm,const MeshPartition& mesh,c
     const std::int64_t local[]{
         o.finite_difference,o.coo,o.residual_coo,o.assembly_report,o.step_timing,o.overlap,
         o.matrix_free,o.reduced_pc,o.partial_assembly,o.action_simd,o.action_overlap,action_overlap_set,
-        o.verify_projection_action,o.power_audit_step,o.threads,static_cast<int>(o.batch_failure),
+        o.verify_projection_action,o.power_audit_step,o.weak_form_step,o.threads,static_cast<int>(o.batch_failure),
         o.pcd,snes_mf,snes_mf_operator,mesh.reference_projection,f.elastic,config.inspect,
         static_cast<int>(config.time_integration.scheme),!config.restart.empty(),!config.checkpoint.empty(),
         config.stop_after,f.steps,config.time_control.max_retries,f.output_interval,f.checkpoint_interval,f.pressure_face_history,
@@ -77,6 +95,15 @@ FsiExecutionOptions read_fsi_execution(MPI_Comm comm,const MeshPartition& mesh,c
     MPI_Allreduce(local,low,count,MPI_INT64_T,MPI_MIN,comm);
     MPI_Allreduce(local,high,count,MPI_INT64_T,MPI_MAX,comm);
     if(!std::equal(low,low+count,high)) throw std::runtime_error("FSI execution options differ between ranks");
+    if(o.weak_form_step) {
+        // The normal linear evidence check runs inside solve(), after these shards are written.
+        char root[PETSC_MAX_PATH_LEN]{};
+        std::copy(o.weak_form_prefix.begin(),o.weak_form_prefix.end(),root);
+        collective::check(comm,MPI_Bcast(root,sizeof(root),MPI_CHAR,0,comm));
+        fsi_output_detail::output_stage(comm,"weak-form prefix",[&] {
+            if(o.weak_form_prefix!=root) throw std::runtime_error("Linear evidence prefixes differ between ranks");
+        });
+    }
     const auto& control=config.time_control;
     std::vector<double> time{f.dt,control.minimum_dt,control.reduction,config.time_integration.rho_infinity};
     time.insert(time.end(),control.events.begin(),control.events.end());

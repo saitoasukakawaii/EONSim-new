@@ -130,6 +130,23 @@ class Controller(unittest.TestCase):
         self.cli("decide", "REVIEWING", "--note", "inspect")
         self.cli("decide", "ACCEPTED", "--note", "fixture")
 
+    def test_name_conflict_rechecks_without_resubmitting(self):
+        self.plan(case("a"))
+        self.cli("tick")
+        before = read(self.batch / "jobs.json")
+        job = before["active"]["a"]["job_id"]
+        conflict = {job: dict(name="other", state="COMPLETED")}
+        with patch.object(submit.scheduler, "account", return_value=conflict) as query, patch.object(submit.time, "sleep"):
+            with self.assertRaisesRegex(OSError, "unexpected Slurm job name"):
+                submit.drive(self.batch, "watch", 60, None)
+        self.assertEqual(query.call_count, 3)
+        self.assertEqual(read(self.batch / "jobs.json"), before)
+        self.assertFalse((self.batch / "READY_FOR_REVIEW").exists())
+        self.assertEqual(len(list(self.batch.glob("accounting-conflict-*.json"))), 3)
+        self.cli("tick")
+        self.assertEqual(read(self.batch / "summary.json")["results"]["a"]["status"], "PASS")
+        self.assertEqual(len((self.host / "submissions").read_text().splitlines()), 1)
+
     def test_controller_stops_on_persistent_accounting_error(self):
         self.plan(case("a"))
         self.cli("tick")
@@ -196,6 +213,14 @@ class Controller(unittest.TestCase):
         path.write_text(path.read_text() + " ")
         self.assertIn("changed", self.cli("tick", ok=False))
         self.assertFalse((self.host / "submissions").exists())
+
+    def test_legacy_git_never_falls_back_for_write_or_dispatches(self):
+        from scripts.workflow import codex_hook
+        with patch.object(codex_hook.subprocess, "check_output", side_effect=["git version 1.8.3", "a"*40]), \
+                patch.object(codex_hook.subprocess, "run") as run:
+            codex_hook.checkout(self.host / "tree", "a"*40, "workspace-write")
+            self.assertEqual(run.call_count, 1)
+            self.assertEqual(run.call_args.args[0][:3], ["git", "worktree", "add"])
 
     def test_directory_and_opt_in_review(self):
         folder = self.host / "partition"

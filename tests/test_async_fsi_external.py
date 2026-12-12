@@ -195,6 +195,39 @@ class RegistryTests(unittest.TestCase):
 
 
 class PipeEndpointTests(unittest.TestCase):
+    def test_restart_uses_accepted_attempt_not_staged_reference(self):
+        from fsi_external import predecessor
+        with tempfile.TemporaryDirectory() as temp:
+            cases = Path(temp).resolve() / "cases"
+            parent = cases / "pipe-a-01/2"
+            root = cases / "pipe-a-04/1/raw"
+            root.mkdir(parents=True)
+            (parent / "raw/checkpoint").mkdir(parents=True)
+            files = {"checkpoint/current": "EONSim_checkpoint_v3 generation_42",
+                     "audit-index.json": json.dumps({"1": {"checkpoint": "checkpoint/generation_42"}})}
+            for key, text in files.items():
+                (parent / "raw" / key).write_text(text)
+            manifest = parent / "manifest.json"
+            manifest.write_text(json.dumps({"files": {k: {"sha256": sha256(parent / "raw" / k)} for k in files}}))
+            prior = dict(id="pipe-a-01", attempt=2, manifest_sha256=sha256(manifest), status="PASS")
+            verdict = parent / "verdict.json"
+            verdict.write_text("signed fixture")
+            audit = dict(scope=dict(case="pipe-a-01", first=1, last=1, profile="pipe"),
+                         manifest_sha256=sha256(manifest), verdict=verdict.name, verdict_sha256=sha256(verdict))
+            result = parent / "result.json"
+            result.write_text(json.dumps(dict(**prior, source_sha="a"*40, audit=audit)))
+            prior["result_sha256"] = sha256(result)
+            launch = root / "launch.json"
+            launch.write_text(json.dumps(dict(previous=prior, case=dict(restart_from="pipe-a-01", needs=["pipe-a-01"]))))
+            raw = Artifacts(root, {"launch.json": sha256(launch)})
+            lock = dict(source_sha="a"*40, case_id="official-pipe3d-A", first_step=2)
+            previous, entry = predecessor(raw, lock)
+            self.assertEqual(previous.root, parent / "raw")
+            self.assertEqual(entry["checkpoint"], "checkpoint/generation_42")
+            verdict.write_text("tampered")
+            with self.assertRaisesRegex(Unavailable, "verdict changed"):
+                predecessor(raw, lock)
+
     def test_original_field_rms_limit_applies_to_captured_final_vector(self):
         import numpy as np
         from fsi_pipe_audit import check_snes_rms

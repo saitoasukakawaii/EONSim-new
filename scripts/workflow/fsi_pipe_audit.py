@@ -8,6 +8,7 @@ import numpy as np
 
 from fsi_evidence import Unavailable, gate, read, require, sha256
 from fsi_external import TOOLS, independent_equations, module, power
+from fsi_limits import MASS_LIMITS
 
 
 DOMAINS = {
@@ -97,6 +98,20 @@ def recorded_steps(raw, lock):
     return records
 
 
+def correction_factor(before, after, delta, update):
+    """Reconstruct the signed, possibly damped, SNES correction (QUAL-01)."""
+    pivot = int(np.argmax(np.abs(delta)))
+    require(delta[pivot] != 0, "missing Newton update")
+    factor = (1. if np.array_equal(before - delta, after)
+              else float((before[pivot] - after[pivot]) / delta[pivot]))
+    rounding = 16 * np.finfo(float).eps
+    gate(0 < factor <= 1 + rounding and np.all(np.abs(before - factor*delta - after)
+         <= rounding*(np.abs(before) + np.abs(delta) + np.abs(after)))
+         and (np.array_equal(update, delta) or np.all(np.abs(update - factor*delta) <= rounding*np.abs(delta))),
+         "correction does not explain the signed state change and SNES update")
+    return factor
+
+
 def step_equations(weak, direct, raw, entry, settings, count, step, prefix, free_map, history, metrics):
     from fsi_external import return_ratio
 
@@ -105,7 +120,9 @@ def step_equations(weak, direct, raw, entry, settings, count, step, prefix, free
     n = COUNTS["free_rows"]
     residuals = direct.read_history(raw.file(entry["snes_residual"]), n, count + 1)
     states = direct.read_history(raw.file(entry["snes_state"]), n, count + 1)
-    require(np.shape(residuals) == np.shape(states) == (count + 1, n)
+    updates = direct.read_history(raw.file(entry["snes_update"]), n, count + 1)
+    require(np.shape(residuals) == np.shape(states) == np.shape(updates) == (count + 1, n)
+            and np.isfinite(updates).all()
             and np.isfinite(residuals).all() and np.isfinite(states).all(),
             f"step {step}: invalid raw SNES trajectory")
     for index, correction in enumerate(captures, 1):
@@ -117,7 +134,8 @@ def step_equations(weak, direct, raw, entry, settings, count, step, prefix, free
                 "frozen row map, mesh or predecessor differs from authenticated inputs")
         require(np.array_equal(state, states[index-1]) and np.array_equal(rhs, residuals[index-1]),
                 f"step {step}: frozen state or RHS differs from the actual SNES record")
-        require(float(np.dot(delta, delta)) > 0, f"step {step}: no actual Newton update")
+        factor = correction_factor(state, states[index], delta, updates[index])
+        metrics["min_step_factor"] = min(factor, metrics.get("min_step_factor", 1.))
         gate(return_ratio(np.linalg.norm(action - rhs), np.linalg.norm(rhs)) <= 1,
              f"step {step}: actual KSP return violates the original equation gate")
     check_snes_rms(residuals[0], residuals[-1], data["representative"][:, 1], step, metrics)
@@ -153,6 +171,8 @@ def check_snes_rms(initial_residual, final_residual, slots, step, metrics):
         final = float(np.linalg.norm(final_residual[rows]) / math.sqrt(expected))
         require(math.isfinite(initial) and math.isfinite(final), f"step {step}: invalid {name} RMS")
         ratio = final / (1e-12 + 1e-8 * initial)
+        metrics[f"last_{name}_initial_rms"] = initial
+        metrics[f"last_{name}_final_rms"] = final
         metrics["max_field_rms_ratio"] = max(ratio, metrics.get("max_field_rms_ratio", 0.0))
         gate(ratio <= 1, f"step {step}: {name} raw SNES RMS violates the original limit")
 
@@ -251,7 +271,7 @@ def checkpoint(artifacts, name, partition, mesh, fields, ranks, step, dt, free_m
     joined = {key: np.full((width, columns), np.nan) for key, columns in
               (("previous", 10), ("solid_displacement", 3), ("solid_acceleration", 3),
                ("mesh_velocity", 3), ("mesh_acceleration", 3), ("fluid_rate", 3))}
-    saved = []
+    saved, ghosts = [], []
     for rank in range(ranks):
         part = partition[rank]
         ids, owners = part
@@ -274,7 +294,11 @@ def checkpoint(artifacts, name, partition, mesh, fields, ranks, step, dt, free_m
                 require(raw.dtype == np.dtype("<f8") and raw.size == len(ids) * values.shape[1]
                         and np.isfinite(raw).all(), f"checkpoint rank {rank}: invalid {key}")
                 owned = owners == rank
-                values[ids[owned]] = raw.reshape(len(ids), -1)[owned]
+                local = raw.reshape(len(ids), -1)
+                values[ids[owned]] = local[owned]
+                ghosts.append((rank, key, ids[~owned], local[~owned]))
+    for rank, key, ids, values in ghosts:
+        gate(np.array_equal(values, joined[key][ids]), f"rank {rank}: checkpoint {key} ghosts differ from owners")
     require(all(np.isfinite(value).all() for value in joined.values()), "checkpoint owned nodal state is incomplete")
     physical = joined["previous"]
     check_reduced(partition, free_map, physical, saved, COUNTS["free_rows"])
@@ -290,6 +314,106 @@ def checkpoint(artifacts, name, partition, mesh, fields, ranks, step, dt, free_m
         good = lookup >= 0
         np.testing.assert_array_equal(fields[domain][key][lookup[good]], value[good], err_msg=f"checkpoint {key}")
     return joined
+
+
+# No mass acceptance limits have yet been approved for the official deck.
+# A candidate's own spec must never be able to authorize a looser threshold.
+BOUNDARY = ("lumen_inlet", "lumen_outlet", "lumen_wall")
+
+
+def mass_limits(lock, config):
+    key = (lock["protocol"], lock["yaml_sha256"], lock["dt"])
+    registered = MASS_LIMITS.get(key)
+    require(registered is not None and set(registered) == {"mass_interval_abs", "stage_flux_abs", "sweep_abs"}
+            and all(type(value) in (float, int) and math.isfinite(value) and value > 0
+                    and type(config.get(k)) in (float, int) and config[k] == value
+                    for k, value in registered.items()),
+            "missing or inconsistent pre-registered interval, stage and geometric limits")
+    return registered
+
+
+def boundary_cover(cells, faces):
+    """Every exterior triangle belongs to exactly one of the three flux sets."""
+    sides = cells[:, ((0, 1, 2), (0, 1, 3), (0, 2, 3), (1, 2, 3))].reshape(-1, 3)
+    tri, counts = np.unique(np.sort(sides, axis=1), axis=0, return_counts=True)
+    require({k for k in faces if k.startswith("lumen_")} == set(BOUNDARY), "wrong lumen face sets")
+    boundary = np.vstack([faces[k]["triangles"] for k in BOUNDARY])
+    distinct = np.unique(np.sort(boundary, axis=1), axis=0)
+    require(counts.max() <= 2 and len(boundary) == len(distinct)
+            and np.array_equal(distinct, tri[counts == 1]), "overlapping or incomplete lumen boundary")
+
+
+def balance(geometry, velocity, cells, faces, records, change, metrics):
+    """Stage flux (L^3/T), geometric closure and interval defect (L^3)."""
+    relative, sweeps, fluxes = [], [], []
+    for label in BOUNDARY:
+        triangles = faces[label]["triangles"]
+        a, b, c = geometry[triangles].transpose(1, 0, 2)
+        area = .5 * np.cross(b - a, c - a)
+        q = float(np.sum(velocity[triangles].mean(axis=1) * area))
+        rec = records[label]
+        relative.append(rec["interval_relative_fluid_volume"])
+        sweeps.append(rec["interval_mesh_sweep"])
+        fluxes.append(q)
+        metrics["last_stage_" + label] = q
+        metrics["last_interval_" + label] = relative[-1]
+        metrics["last_endpoint_" + label] = rec["outward_velocity_flux"]
+    vertices = geometry[cells]
+    edges = vertices[:, 1:] - vertices[:, :1]
+    values = velocity[cells]
+    grad = np.linalg.solve(edges, values[:, 1:] - values[:, :1])
+    div = float(np.sum(np.abs(np.linalg.det(edges)) * np.trace(grad, axis1=1, axis2=2)) / 6)
+    stage = math.fsum(fluxes)
+    sweep = math.fsum([change, *(-x for x in sweeps)])
+    interval = math.fsum([change, *relative])
+    metrics.update(last_stage_flux=stage, last_integrated_divergence=div,
+                   last_interval_volume_change=change, last_interval_defect=interval,
+                   last_geometric_defect=sweep,
+                   interval_drift=metrics.get("interval_drift", 0.) + interval)
+    require(all(math.isfinite(x) for x in metrics.values()), "nonfinite mass evidence")
+    for key, value in (("interval_mass_defect", interval), ("stage_flux", stage),
+                       ("volume_divergence", div), ("stage_gauss_gap", stage-div), ("sweep_defect", sweep)):
+        metrics["max_" + key] = max(metrics.get("max_" + key, 0.), abs(value))
+    return interval, stage, div, sweep
+
+
+def check_index(raw, entry, step, ranks, prefix, settings):
+    """Verify the producer index independently against the sealed ASYNC manifest."""
+    import csv
+    import tempfile
+    from fsi_weak_bundle import PHYSICS, build_bundle
+
+    files = entry["files"]
+    stem = f"{prefix}.step-{step}.attempt-1"
+    bundle = stem + ".npz"
+    expected = {entry[key] for key in ("lumen", "wall", "snes_state", "snes_residual", "snes_update")}
+    expected.update((entry["checkpoint"] + "/manifest", bundle))
+    for correction in entry["corrections"]:
+        require(correction["bundle"] == bundle, "correction references another history")
+        expected.add(correction["capture"])
+    for rank in range(ranks):
+        expected.update(f"{stem}.rank-{rank}.{kind}.csv" for kind in ("nodes", "cells", "faces", "meta"))
+        expected.add(f"{entry['checkpoint']}/state_rank{rank}.h5")
+        expected.update(f"{entry['power_prefix']}_rank{rank}_{kind}.csv" for kind in ("terms", "sums"))
+    require(set(files) == expected, "incomplete evidence index")
+    for name, value in files.items():
+        require(value == raw.checksums.get(name), "index disagrees with sealed manifest")
+        raw.file(name)
+    with tempfile.TemporaryDirectory() as directory:
+        rebuilt = Path(directory).resolve() / "rebuilt.npz"
+        build_bundle(raw.root, prefix, step, ranks, settings["physics"]["dt"], rebuilt)
+        with np.load(rebuilt, allow_pickle=False) as source, np.load(raw.file(bundle), allow_pickle=False) as saved:
+            require(set(source.files) == set(saved.files), "weak bundle inventory differs from shards")
+            for key in source.files:
+                require(np.array_equal(source[key], saved[key]), f"weak bundle differs from shards: {key}")
+    for rank in range(ranks):
+        with raw.file(f"{stem}.rank-{rank}.meta.csv").open(encoding="ascii", newline="") as stream:
+            record, = csv.DictReader(stream)
+        require(tuple(int(record[k]) for k in ("rank", "ranks", "step", "attempt", "previous_step"))
+                == (rank, ranks, step, 1, step-1), "wrong rank, attempt or predecessor")
+        require(all(math.isclose(float(record[k]), settings["physics"][k], rel_tol=0,
+                                 abs_tol=1e-17 if k == "dt" else 0) for k in PHYSICS),
+                "captured physical coefficients disagree with the registered weak form")
 
 
 def verify_pipe(repo, raw, assets, lock, config, metrics):
@@ -337,9 +461,8 @@ def verify_pipe(repo, raw, assets, lock, config, metrics):
         free_map = bundle["free_row"]
     thresholds = config["cross_max_relative_l2"]
     require(set(thresholds) == SIX and all(0 < limit < 1 for limit in thresholds.values()), "bad cross-code benchmark")
-    mass_budget = config["mass_interval_abs"]
-    require(type(mass_budget) in (int, float) and math.isfinite(mass_budget) and mass_budget > 0,
-            "no pre-registered mass closure budget")
+    limits = mass_limits(lock, config)
+    boundary_cover(mesh["lumen"]["cells"], faces)
     taken = recorded_steps(raw, lock)
     index = read(raw.file("audit-index.json"))
     require(set(index) == {str(step) for step in taken}, "raw audit index does not cover the stage")
@@ -351,21 +474,21 @@ def verify_pipe(repo, raw, assets, lock, config, metrics):
     history = {key: np.zeros((width, 10 if key == "previous" else 3))
                for key in ("previous", *weak.RATES)}
     if lock["first_step"] > 1:
-        old = config["predecessor"]
+        parent, old = config["_restart"]
         prior_step = lock["first_step"] - 1
-        previous = {name: snapshot(vtk, enrolled, assets.file(old[name]), mesh[name], ranks)
+        previous_inputs = checked_inputs(vtk, parent)
+        previous = {name: snapshot(vtk, previous_inputs, parent.file(old[name]), mesh[name], ranks)
                     for name in DOMAINS}
-        history = checkpoint(assets, old["checkpoint"], partition, mesh, previous, ranks, prior_step, dt, free_map)
-        _, current_generation = assets.file(old["checkpoint"] + "/current").read_text().split()
-        require(Path(launch[launch.index("-restart") + 1]).resolve() ==
-                (assets.root / old["checkpoint"] / current_generation).resolve(),
-                "verified predecessor differs from the restart argument")
+        history = checkpoint(parent, old["checkpoint"], partition, mesh, previous, ranks, prior_step, dt, free_map)
+        require(launch.count("-restart") == 1 and Path(launch[launch.index("-restart") + 1]) ==
+                parent.root / old["checkpoint"], "verified predecessor differs from the restart argument")
     else:
         require("-restart" not in config["effective_args"], "cold stage had a restart argument")
 
     for step, count in taken.items():
         entry, ref = index[str(step)], config["reference_steps"][str(step)]
         settings = read(assets.file(ref["weak_settings"]))
+        check_index(raw, entry, step, ranks, linear_prefix, settings)
         require(settings["expected_counts"] == COUNTS, "weak-form topology coverage differs")
         current = {name: snapshot(vtk, working, raw.file(entry[name]), mesh[name], ranks) for name in DOMAINS}
         native_ref = {name: snapshot(vtk, enrolled, assets.file(ref[name]), mesh[name], ranks) for name in DOMAINS}
@@ -401,14 +524,16 @@ def verify_pipe(repo, raw, assets, lock, config, metrics):
         old_displacement = previous["lumen"]["mesh_displacement"] if previous else np.zeros_like(current["lumen"]["mesh_displacement"])
         old_volume = np.abs(np.linalg.det(vtk.tetra_edges(mesh["lumen"]["xyz"] + old_displacement,
                                                           mesh["lumen"]["cells"]))).sum() / 6
-        terms = [value["interval_relative_fluid_volume"] for name, value in observable["faces"].items()
-                 if name.startswith("lumen_")]
-        require(terms and all(math.isfinite(value) for value in terms), "missing or nonfinite lumen fluxes")
-        # Reynolds balance uses velocity relative to the moving face. The reader subtracts the sweep.
-        mass = abs(float(volume - old_volume + sum(terms)))
-        require(math.isfinite(mass), "nonfinite native mass balance")
-        metrics["max_interval_mass_defect"] = max(metrics.get("max_interval_mass_defect", 0.0), mass)
-        gate(mass <= mass_budget, f"step {step}: reconstructed volume/relative-flux mass balance failed")
+        lumen = current["lumen"]
+        u0 = previous["lumen"]["velocity"] if previous else np.zeros_like(lumen["velocity"])
+        stage_x = mesh["lumen"]["xyz"] + old_displacement + (2/3)*(lumen["mesh_displacement"] - old_displacement)
+        stage_u = u0 + (2/3)*(lumen["velocity"] - u0)
+        interval, stage, div, sweep = balance(stage_x, stage_u, mesh["lumen"]["cells"], faces,
+                                              observable["faces"], float(volume - old_volume), metrics)
+        gate(abs(interval) <= limits["mass_interval_abs"], f"step {step}: interval closure failed")
+        gate(abs(sweep) <= limits["sweep_abs"], f"step {step}: geometric closure failed")
+        gate(max(abs(stage), abs(div), abs(stage-div)) <= limits["stage_flux_abs"],
+             f"step {step}: stage continuity failed")
         for key in ("ale_wall_displacement_jump_max", "fluid_wall_velocity_jump_max", "ale_wall_velocity_jump_max"):
             gate(observable["interface"][key] == 0, f"step {step}: {key}")
         power(repo, raw, assets, {"candidate": entry["power_prefix"], "reference": ref["power_prefix"]},

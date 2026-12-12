@@ -1,5 +1,9 @@
 # EONSim Knowledge Log
 
+## ASYNC-19～22 与 FSI-QUAL-04 · 2026-12-12
+
+[技术草稿](../../website/drafts/ale-interval-stage-audit.md) 用两个反例分离 ALE 阶段流量和区间体积缺陷。 [技术记录](../development/ASYNC_19_22_FSI_QUAL_04.md)
+
 ## ASYNC-13～18 · 2026-12-12
 
 控制器区分文件事件、原线程启动和完整开发循环，异常回复先对账再处理。[技术草稿](../../website/drafts/slurm-original-session-evidence.md) · [实测记录](../development/ASYNC_13_18.md)

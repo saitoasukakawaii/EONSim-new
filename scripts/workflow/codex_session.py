@@ -48,6 +48,30 @@ class _Stop(Exception):
         self.reason, self.status, self.turn_id = reason, status, turn_id
 
 
+def _rpc_info(method, error):
+    # Persist only enumerated diagnostics. JSON-RPC message/data can include
+    # local paths, account details, or entire prompts.
+    error = error if isinstance(error, dict) else {}
+    code = error.get("code")
+    code = code if type(code) is int and -(2**31) <= code < 2**31 else None
+    category = {-32700: "parse", -32600: "invalid_request", -32601: "method_not_found",
+                -32602: "invalid_params", -32603: "internal"}.get(code, "other")
+    message = error.get("message")
+    if isinstance(message, str):
+        for label, pattern in (
+            ("thread_busy", r"already (?:loaded|active|running)|in progress|busy"),
+            ("thread_missing", r"unknown thread|thread not found|no rollout found"),
+            ("permissions", r"permission|sandbox|approval"),
+            ("auth", r"authentication|unauthorized|login required"),
+            ("unsupported", r"unsupported|not supported"),
+            ("config", r"configuration|invalid config"),
+        ):
+            if re.search(pattern, message[:1024], flags=re.I):
+                category = label
+                break
+    return dict(method=method, code=code, category=category)
+
+
 class _Disconnected(Exception):
     pass
 
@@ -154,7 +178,9 @@ class _Wire:
             msg = self.receive(max(0, deadline - time.monotonic()))
             if _reply(msg, rid):
                 if "error" in msg or not isinstance(msg.get("result"), dict):
-                    raise _Stop("rpc_rejected_" + method.replace("/", "_"))
+                    failure = _Stop("rpc_rejected_" + method.replace("/", "_"))
+                    failure.rpc = _rpc_info(method, msg.get("error"))
+                    raise failure
                 return msg["result"]
             if time.monotonic() >= deadline:
                 raise queue.Empty
@@ -415,19 +441,35 @@ def _prior(t, marker, session):
 _IO_ERRORS = (OSError, ValueError, _Disconnected, queue.Empty)
 
 
-def probe(session: dict) -> dict:
-    """Read account and original thread without attaching or submitting input."""
+def inspect_thread(session):
+    """Read the pinned account and history without attaching or starting a turn."""
     tid = _thread_id(session)
+    facts = {}
     try:
         with _connect(_settings(session)) as wire:
             wire.watch_thread = tid
             _account(wire, session)
-            last = _preflight(wire, session, _history(wire, session))
-            return _receipt("READY", tid, last, "last_turn_completed")
+            facts["account_pinned"] = bool(session.get("account_sha256"))
+            t = _history(wire, session)
+            turns = _turns(t)
+            state = t.get("status")
+            state = state.get("type") if isinstance(state, dict) else None
+            facts["thread_state"] = state if state in ("notLoaded", "idle", "active") else "unknown"
+            last = turns[-1].get("status") if turns else None
+            facts["last_status"] = last if last in _TURN_STATUSES else "unknown"
+            facts["parent_matches"] = bool(turns and turns[-1]["id"] == session.get("parent_turn"))
+            turn = _preflight(wire, session, t)
+            return _receipt("READY", tid, turn, "last_turn_completed", **facts)
     except _Stop as exc:
-        return _receipt(exc.status, tid, exc.turn_id, exc.reason)
+        if hasattr(exc, "rpc"):
+            facts["rpc"] = exc.rpc
+        return _receipt(exc.status, tid, exc.turn_id, exc.reason, **facts)
     except _IO_ERRORS:
-        return _receipt("BLOCKED", tid, reason="transport_unavailable")
+        return _receipt("BLOCKED", tid, reason="transport_unavailable", **facts)
+
+
+def probe(session: dict) -> dict:
+    return inspect_thread(session)
 
 
 def verify(session: dict, marker: str) -> dict:
@@ -518,12 +560,15 @@ def _follow(wire, session, transport, marker, request_id, old_ids, callback):
     checked_phases = set()
     history_counts = Counter()
     bad_ack = False
+    rpc = None
     deadline = time.monotonic() + _RPC_TIMEOUT
 
     def outcome(status, reason):
         result = _receipt(status, tid, target, reason)
         if target in events.ended:
             result["turn_status"] = events.ended[target]
+        if rpc is not None:
+            result["rpc"] = rpc
         if callback_failed:
             result["callback_failed"] = True
         return result
@@ -542,6 +587,8 @@ def _follow(wire, session, transport, marker, request_id, old_ids, callback):
         except _IO_ERRORS:
             return outcome("UNKNOWN", "start_observation_lost")
         if _reply(msg, request_id):
+            if "error" in msg:
+                rpc = _rpc_info("turn/start", msg["error"])
             result = msg.get("result")
             turn = result.get("turn") if isinstance(result, dict) else None
             if (target is not None or bad_ack or "error" in msg
@@ -673,7 +720,12 @@ def dispatch(session: dict, prompt: str, marker: str, *, on_started=None) -> dic
             return _follow(wire, session, transport, marker, rid,
                            {v["id"] for v in current["turns"]}, on_started)
     except _Stop as exc:
-        return _receipt("UNKNOWN" if submitted else exc.status, tid, exc.turn_id, exc.reason)
+        receipt = _receipt("UNKNOWN" if submitted else exc.status, tid, exc.turn_id, exc.reason)
+        if hasattr(exc, "rpc"):
+            receipt["rpc"] = exc.rpc
+        if not submitted:
+            receipt["submission"] = "not_sent"
+        return receipt
     except KeyboardInterrupt:
         if not submitted:
             raise

@@ -1,5 +1,9 @@
 # EONSim Codex Session Log
 
+## ASYNC-19～22 与 FSI-QUAL-04 · 2026-12-12
+
+75ae599b Windows 108 项、Linux 43 项通过。现场 Release 两个对象编译通过。未提交物理计算。 [技术记录](../development/ASYNC_19_22_FSI_QUAL_04.md)
+
 ## ASYNC-18 · 946 核账 · 2026-12-12
 
 核对 43ea664a 和原账户。946 只读 reconcile 返回 marker_absent，无自动启动回执，未提交新作业。 [现场交接](ASYNC_18_946.md)

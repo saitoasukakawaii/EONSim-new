@@ -125,4 +125,52 @@ solid=a.work/'solid.msh';original=solid.read_text();lines=original.splitlines()
 for i in range(lines.index('$Nodes')+2,lines.index('$EndNodes')):
  row=lines[i].split();row[1]=str(float(row[1])+.01);lines[i]=' '.join(row)
 solid.write_text('\n'.join(lines)+'\n');run([a.executable,'-case',case,'-prepare',a.work/'bad','-parts',2],'Unmatched');solid.write_text(original)
+# Exercise the optional producer on a separate tiny conforming mesh. No
+# physical qualification is inferred from this transport regression.
+if a.scheme == 'generalized_alpha':
+ import tempfile
+ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+ import csv, struct
+ with tempfile.TemporaryDirectory(dir=a.work) as scratch:
+  root = Path(scratch).resolve()
+  deck = generate(root)
+  cfg = json.loads(deck.read_text())
+  cfg['time'] = dict(scheme='generalized_alpha', rho_infinity=.5)
+  cfg['fsi'].update(svfsi_time_integration=True, material='nhk_m94',
+                    mesh_elasticity_poisson=.3, stabilization_model='regular_tet')
+  deck.write_text(json.dumps(cfg))
+  run([a.executable, '-case', deck, '-prepare', root/'part', '-parts', 2])
+  text = run([a.mpiexec, '-n', 2, a.executable, '-case', deck, '-partition', root/'part',
+              '-output', root/'sample.vtu', '-stop_after', 1, '-solver_report',
+              '-linear_evidence_prefix', root/'correction', '-fsi_weak_form_step', 1])
+  assert 'fsi_step=1 ' in text and not list(root.glob('*.partial'))
+  # The locked Release CTest environment uses only the Python standard library.
+  # Independently enumerate the owner shards and inspect all four PETSc headers.
+  rows = int(re.search(r'solver_report ranks=2 dofs=(\d+)', text)[1])
+  owned, roots, tags = set(), [], set()
+  for rank in range(2):
+   def read_shard(kind):
+    name = f"correction.step-1.attempt-1.rank-{rank}.{kind}.csv"
+    with (root/name).open(encoding="ascii", newline="") as stream:
+     return list(csv.DictReader(stream))
+   meta, = read_shard("meta")
+   assert [int(meta[k]) for k in ("rank", "ranks", "step", "previous_step", "free_rows")] == [rank, 2, 1, 0, rows]
+   nodes, cells, faces = (read_shard(k) for k in ("nodes", "cells", "faces"))
+   assert [len(nodes), len(cells), len(faces)] == [int(meta[k]) for k in ("owned_nodes", "owned_cells", "owned_pressure_faces")]
+   tags.update(int(v["tag"]) for v in faces)
+   for node in nodes:
+    assert node["node"] not in owned
+    owned.add(node["node"])
+    assert all(float(node[f"previous_{j}"]) == 0 for j in range(10))
+    slots = [int(node[f"free_row_{j}"]) for j in range(10)]
+    if int(node["interface"]):
+     assert slots[:3] == slots[4:7] == slots[7:]
+     slots = [slots[3], *slots[7:]]
+    roots.extend(j for j in slots if j >= 0)
+  assert tags == {1} and roots == list(range(rows))
+  with (root/'correction.step-1.attempt-1.solve-1.petsc').open('rb') as stream:
+   for _ in range(4):
+    assert struct.unpack(">ii", stream.read(8)) == (1211214, rows)
+    assert len(stream.read(8*rows)) == 8*rows
+   assert not stream.read(1)
 print('independent FSI domains passed')

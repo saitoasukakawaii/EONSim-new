@@ -80,7 +80,7 @@ def _launch(batch, state, plan, group, limit):
                     sequence=state["sequence"])
         if case.get("restart_from"):
             item["previous"] = {k: state["results"][case["restart_from"]][k]
-                                for k in ("id", "attempt", "manifest_sha256", "status")}
+                                for k in ("id", "attempt", "manifest_sha256", "result_sha256", "status")}
         items.append(item)
     state["pending"] = dict(token=token, items=items, plan_sha256=state["plan_sha256"])
     path = batch / "dispatch" / f"{token}.json"
@@ -153,12 +153,19 @@ def tick(batch: Path, state: dict, plan: dict) -> bool:
     cases = {c["id"]: c for c in plan["cases"]}
     active, results = state["active"], state["results"]
     info = scheduler.account([item["job_id"] for item in active.values()])
+    # Validate the whole accounting snapshot before committing any result.
+    # Watch retries an ambiguous name through its existing bounded I/O path.
+    for item in active.values():
+        row = info.get(item["job_id"])
+        if row and row["name"] != item["token"]:
+            mismatch = dict(job_id=item["job_id"], expected=item["token"],
+                            observed=row["name"][:128], state=row["state"], at=time.time())
+            write(batch / f"accounting-conflict-{time.time_ns()}.json", mismatch)
+            raise OSError(f"unexpected Slurm job name for {item['job_id']}")
     for cid, item in list(active.items()):
         receipt = info.get(item["job_id"])
         if not receipt:
             continue  # accounting lag is not a terminal result
-        if receipt["name"] != item["token"]:
-            raise ValueError("unexpected Slurm job name")
         if receipt["state"] in scheduler.TERMINAL:
             _finish(batch, state, plan, cases[cid], item, receipt)
         else:
