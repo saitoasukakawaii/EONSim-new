@@ -5,6 +5,10 @@
 #include <exception>
 #include <iostream>
 #include <cmath>
+#ifdef EONSIM_TRACE_JV_ROWS
+#include <cstdio>
+#include <unordered_set>
+#endif
 #ifdef _OPENMP
 #include <omp.h>
 #endif
@@ -412,8 +416,24 @@ void FsiStepAssembly<Elastic>::action_phase(const std::vector<double>& direction
     std::array<PetscInt,capacity> rows;
     std::array<PetscScalar,capacity> values;
     std::size_t used=0;
+#ifdef EONSIM_TRACE_JV_ROWS
+    // Structural diagnostics only. Keep hash-table overhead out of timing builds.
+    PetscInt first=0,last=0;
+    EONSIM_PETSC(VecGetOwnershipRange(output,&first,&last));
+    std::unordered_set<PetscInt> distinct;
+    std::size_t batches=0,entries=0,remote=0,ignored=0,fanout=0,remote_fanout=0;
+#endif
     const auto flush=[&] {
         if(!used) return;
+#ifdef EONSIM_TRACE_JV_ROWS
+        ++batches;
+        entries+=used;
+        for(std::size_t i=0;i<used;++i) {
+            if(rows[i]<0) { ++ignored; continue; }
+            distinct.insert(rows[i]);
+            if(rows[i]<first||rows[i]>=last) ++remote;
+        }
+#endif
         EONSIM_PETSC(VecSetValues(output,static_cast<PetscInt>(used),rows.data(),values.data(),ADD_VALUES));
         used=0;
     };
@@ -501,6 +521,16 @@ void FsiStepAssembly<Elastic>::action_phase(const std::vector<double>& direction
             if(assembly_plan.weighted) {
                 for(int row=0;row<cell.active.dofs();++row) {
                     const auto slot=cell.offset+row;
+#ifdef EONSIM_TRACE_JV_ROWS
+                    const auto start=assembly_plan.test_offsets[slot],stop=assembly_plan.test_offsets[slot+1];
+                    if(stop-start>1) {
+                        ++fanout;
+                        for(auto k=start;k<stop;++k) {
+                            const auto id=assembly_plan.test_rows[k];
+                            if(id>=0&&(id<first||id>=last)) { ++remote_fanout; break; }
+                        }
+                    }
+#endif
                     for(auto k=assembly_plan.test_offsets[slot];k<assembly_plan.test_offsets[slot+1];++k)
                         append(assembly_plan.test_rows[k],assembly_plan.test_weights[k]*responses[item][row]);
                 }
@@ -525,6 +555,14 @@ void FsiStepAssembly<Elastic>::action_phase(const std::vector<double>& direction
         }
     }
     flush();
+#ifdef EONSIM_TRACE_JV_ROWS
+    const auto slots=!cells?workspace.action_direction.size():
+        (owned_phase?workspace.action_direction.size()-halo_slots.size():halo_slots.size());
+    std::fprintf(stderr,"jv_rows rank=%d phase=%s cells=%zu slots=%zu batches=%zu entries=%zu "
+        "ignored=%zu distinct=%zu remote=%zu fanout_slots=%zu remote_fanout_slots=%zu bytes=%zu\n",
+        static_cast<int>(mesh.rank),!cells?"sync":(owned_phase?"owned":"halo"),count,slots,batches,
+        entries,ignored,distinct.size(),remote,fanout,remote_fanout,entries*(sizeof(PetscInt)+sizeof(PetscScalar)));
+#endif
 }
 
 template<bool Elastic>
