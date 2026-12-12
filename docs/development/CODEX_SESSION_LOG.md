@@ -1,5 +1,9 @@
 # EONSim Codex Session Log
 
+## FSI-AUTO 接续 · 2026-12-12
+
+03143ae2 原批完成 REVIEWING → ACCEPTED。f1ee0daf 绑定暂存前二进制，0042cad4 处理 Windows 导入故障，6b85831b 验证旧探针三项 REUSE、首步取证两项 RUN。详见现场预算与原件边界。[阶段记录](FSI_AUTO_01_12.md)
+
 ## FSI-AUTO-01～12 · 2026-12-12
 
 从已合并 #118 的 8d4276c5 开发。938 发现旧 sacct 不接受 --array，a7f556c6 在原批次恢复，未重提。03143ae2 完成 941 三项参数探针。4f6a8ea4 修复范围、串臂、分区、暂存及直接解选项问题。b05ff71a 统一分片快照并纳入探针收据，规划 24 项、外部核验 22 项、驱动 25 项通过。Linux 早期 45/46，旧 Git 无 worktree。[实际命令、失败与交接](FSI_AUTO_01_12.md)
