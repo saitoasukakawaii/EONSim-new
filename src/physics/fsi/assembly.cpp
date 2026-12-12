@@ -422,17 +422,20 @@ void FsiStepAssembly<Elastic>::action_phase(const std::vector<double>& direction
         values[used++]=value;
     };
     const std::size_t width=options.action_simd?4:1;
+    // Active lanes overwrite directions, results and indices. Only the merged
+    // response accumulates contributions and needs resetting per cell.
+    std::array<std::array<double,Layout::dofs>,4> responses{};
+    std::array<Tet4Ale::State<double>,4> fluid_directions{},fluid_responses{};
+    std::array<Tet4Vector::State<double>,4> solid_directions{},solid_responses{};
+    std::array<const FsiElementLinearization*,4> fluid_caches{};
+    std::array<const SolidElementLinearization*,4> solid_caches{};
+    std::array<std::size_t,4> fluid_items{},solid_items{};
     for(std::size_t begin=0;begin<count;begin+=width) {
         const auto batch_count=std::min(width,count-begin);
-        std::array<std::array<double,Layout::dofs>,4> responses{};
-        std::array<Tet4Ale::State<double>,4> fluid_directions{},fluid_responses{};
-        std::array<Tet4Vector::State<double>,4> solid_directions{},solid_responses{};
-        std::array<const FsiElementLinearization*,4> fluid_caches{};
-        std::array<const SolidElementLinearization*,4> solid_caches{};
-        std::array<std::size_t,4> fluid_items{},solid_items{};
         std::size_t nf=0,ns=0;
         for(std::size_t item=0;item<batch_count;++item) {
             const auto e=index(begin+item);
+            std::fill_n(responses[item].begin(),assembly_plan.cells[e].active.dofs(),0.);
             if(fluid_cell[e]) {
                 fluid_items[nf]=item;
                 for(int a=0;a<4;++a) for(int c=0;c<Tet4Ale::components;++c)
