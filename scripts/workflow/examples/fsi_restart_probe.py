@@ -78,6 +78,7 @@ def prepare(args):
     publish(target / "decisions.json", decisions)
     for case in cases:
         lock = decisions[case["id"]]["request"]["identity"]
+        case["expected_binary_sha256"] = lock["binary_sha256"]
         case["expected_inputs"] = {
             "case.yaml": lock["yaml_sha256"], **lock["mesh_sha256"], "part32": partition,
             "decisions.json": sha256(target / "decisions.json"), driver.name: sha256(driver),

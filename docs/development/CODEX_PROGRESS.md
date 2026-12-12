@@ -1,5 +1,9 @@
 # EONSim Codex Development Progress
 
+## FSI-AUTO 接续 · 2026-12-12
+
+941 经服务器重查后仅验收配置生效。6b85831b 实现首步功率取证和单臂外部核验，Linux 与 Windows 各 28 项规划测试通过。[阶段记录](FSI_AUTO_01_12.md)
+
 ## FSI-AUTO-01～12 · 2026-12-12
 
 已完成现场数组 938、Release 940、restart 探针 941 和原件重读。两批均已终结，配置 PASS 不能放行生产。四组严格复用和新增正式计时 BLOCKED。[核验矩阵、性能与现场收据](FSI_AUTO_01_12.md)

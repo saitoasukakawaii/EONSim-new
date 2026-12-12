@@ -1,5 +1,40 @@
 # FSI-AUTO-01～12 · 2026-12-12
 
+## 941 接续审查与首步功率补采 · 2026-12-12
+
+本轮从 #119 合并提交 ee53e2d6 接续。现场在原检出 03143ae2 用 `python -B -m scripts.workflow resume ../batch` 恢复，核对 REVIEW.md、summary.json、jobs.json、三份 verdict 和事件覆盖的七份文件。先记录 REVIEWING，再由 ASYNC 在 ACCEPTED 前重查暂存输入和全量原件。**941 仅验收 restart 参数生效。** [独立收据](../research/data/fsi-auto-01-12/review-941.json) 由 GPT-6.2 Sol Ultra 根据封存的日志签出。GPT-6.3 Astra Ultra 负责功率读取器和诊断，GPT-6.2 Sol Low 复核站点资源，主会话负责计划、集成和交接。独立收据生成后另取回三组 stderr、PETSc profile、CSV 和检查点指针并核对哈希，每组 32 秩分别映射到 32 个物理核。
+
+| restart | Krylov 次数 | 日志残差与门槛的最大比值 | 单秩峰值 MiB |
+|---|---|---:|---:|
+| 30 | 42 + 47 + 58 | 0.9822 | 130.55 |
+| 60 | 38 + 41 + 54 | 0.9744 | 132.66 |
+| 90 | 38 + 41 + 54 | 0.9744 | 132.68 |
+
+逐项复核 9 次记录的真实残差，均满足原门槛。这些是原始日志标量，未从向量重新组装方程。60 和 90 均未达到第 60 次迭代，优先保留 60 作为后续候选。首步 30 到 60 的 PCApply 减少约 93 ms，正交增加约 60 ms，KSPSolve 减少约 21 ms。事件可能嵌套，不能按差值宣称整体加速。未改变默认项。
+
+### 最小新增任务
+
+R865 与 941 未采集首步带符号项，R916 的四向量无法还原原始乘积和规约次序。旧签发覆盖 13、51、64、80，保留这些结论。第一步 A−R 需要同一构建同一分片的两侧操作数。6b85831b 的 [生成器](../../scripts/workflow/examples/fsi_power_capture.py) 固定已登记 940 Release 和 941 的分区树，仅为 RUN 生成任务。使用已复核的累计登记表，后续收据须先并入该表再规划，不能用缺失本批记录的旧登记表重复发起。
+
+```sh
+python -B -m scripts.workflow.examples.fsi_power_capture "$ELF" "$MESH" "$RUNTIME" "$BUILD_INVENTORY" "$OUT" \
+  --registry "$REGISTRY" --partition debug --partition-inventory-sha256 "$INVENTORY"
+if test -f "$OUT/plan.json"; then
+  python -B -m scripts.workflow plan "$BATCH" "$OUT/plan.json" --whole-node-memory-mib 49152
+fi
+```
+
+现场源 6b85831b，核对生产源码清单与库后复用 ELF 6df1409e。三个旧探针均 REUSE。power-r-01 和 power-a-01 均 RUN，独立冷启动、同一套输入、每项 32×1、10 分钟，独占数组并发 1。R865 首步各秩峰值之和约 23.84 GiB，故每项预留 48 GiB。合计最多 10.67 任务核时、42.67 独占核时，输出预算 1536 MiB。每步限制由 `-stop_after 1` 实现，原 YAML 保留 80 步和 dt=1e-4。此处仅记录提交前预算，实际 ID 以服务器 jobs.json 为准。
+
+[独立核验器](../../scripts/workflow/fsi_power_capture.py) 复用 QUAL-01，核对每侧 487962 项、32 秩遍历签名、阶段时刻、带符号乘积、普通或融合累加、补偿和、MPI 总值及历史 CSV。单臂 PASS 仅签发操作数一致性。收到事件后分别核对两臂，再按 QUAL-01 计算跨运行净功率差、固定与混合判据及交换尺度比值。不得用单次净功率替代。完整资格、2–4 步和正式计时均未获放行。
+
+### 针对性回归
+
+f1ee0daf 修复登记后替换可执行文件仍可暂存的问题。初次 Windows 回归在加载 fcntl 时失败，0042cad4 将其限制到调度路径。6b85831b 的 `python -B tests/test_async_planner.py` 在 Windows 和现场 Linux 各通过 28 项。另以旧 A13 的实际时钟只测 check_rank，32 秩遍历签名、双侧局部求和及补偿量吻合。没有把 A13 当成首步通过证据。现场 ASYNC 只启用已验证的文件回调，未启用模型自动唤醒。
+
+
+## 首次交付记录
+
 **阶段验收为部分通过，生产资格 BLOCKED。** #118 已合入 8d4276c5。在此基线上分批推送后复核。未变更 C++、物理参数、容差、默认求解器或 CI 规则。未做收敛研究。两批数组和构建都已结束，没有待 Agent 等待的求解。
 
 本轮已调度 GPT-6.3 Astra Ultra 做驱动、功率与性能审查及复审，GPT-6.2 Sol Low 做现场部署、构建和收据回收，GPT-6.2 Sol Ultra 独立写原件核验程序并复查历史身份。主会话负责集成和回归。旧会话受配额影响后重新分工，旧收据保留当时实际模型。真实 CLI 自动唤醒未运行。

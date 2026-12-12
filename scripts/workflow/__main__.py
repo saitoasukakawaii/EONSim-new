@@ -6,7 +6,7 @@ import shutil
 import subprocess
 import sys
 
-from . import notify, planner, resources, resume, submit, worker
+from . import notify, planner, resources, resume, worker
 from .common import ROOT, atomic, input_digest, read, sha256, source, write
 
 
@@ -57,7 +57,10 @@ def prepare(batch: Path, spec: Path, inventory: Path | None, history: Path | Non
             binary = (ROOT / case["binary"]).resolve(strict=True)
             if not binary.is_file() or not os.access(binary, os.X_OK):
                 raise ValueError(f"not executable: {binary}")
-            case.update(binary=str(binary), binary_sha256=sha256(binary))
+            digest = sha256(binary)
+            if case.get("expected_binary_sha256", digest) != digest:
+                raise ValueError(f"{case['id']}: executable differs from registered decision")
+            case.update(binary=str(binary), binary_sha256=digest)
     if (shutil.disk_usage(batch).free // 1024**2 < plan["disk_mb"]
             or sha256(batch / "plan.yaml") != plan["spec_sha256"]):
         raise ValueError("disk budget or plan changed while staging")
@@ -100,6 +103,8 @@ def main():
     args = parser.parse_args()
     batch = args.batch.resolve()
     op = args.op
+    if op in ("submit", "tick", "watch", "reconcile"):
+        from . import submit  # POSIX lock support is only needed on the scheduler host.
     if getattr(args, "interval", 60) < 10:
         parser.error("minimum watch interval is 10 seconds")
     hook = getattr(args, "hook", None)

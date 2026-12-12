@@ -1,5 +1,9 @@
 # EONSim Knowledge Log
 
+## FSI-AUTO-10 · 2026-12-12
+
+941 的 133 次迭代分属三次线性求解。按次核对可判断重启边界是否被触发。[文章草稿](../../website/drafts/fgmres-restart-per-correction.md) · [独立收据](data/fsi-auto-01-12/review-941.json)
+
 ## FSI-AUTO-01～12 · 2026-12-12
 
 b05ff71a 用同一清单派生分片身份与暂存摘要，限制单步参数探针的复用范围。历史分区计数无法追溯每片内容。[技术草稿](../../website/drafts/partition-identity-and-fsi-reuse.md) · [原件与验收](../development/FSI_AUTO_01_12.md)

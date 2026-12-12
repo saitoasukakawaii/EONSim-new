@@ -30,6 +30,59 @@ def timing(index, arm):
                 pair={"group": "pc", "signature": "pipe", "index": index, "arm": arm})
 
 
+class PowerCapture(unittest.TestCase):
+    def setUp(self):
+        from scripts.workflow.examples import fsi_power_capture as power
+        self.power = power
+        self.registry = json.loads(power.REGISTRY.read_text(encoding="utf-8"))
+        self.release, = [r["identity"] for r in self.registry["runs"] if r["run_id"] == "941_0"]
+
+    def build(self):
+        decisions = self.power.requests(self.registry, self.release, "d" * 40)
+        return self.power.capture_plan(decisions, "exe", ["case.yaml"], {"case.yaml": "a"*64}, "debug")
+
+    def test_no_timing_or_qualification_from_signed_operands(self):
+        inv = dict(partition="debug", cpus_per_node=128, nodes=1, mem_mb=49152,
+                   max_minutes=30, free_disk_mb=6144, whole_node="node01")
+        batch = plan(self.build(), inv, [])
+        self.assertEqual(batch["max_parallel"], 1)
+        self.assertEqual(batch["upper_bounds"]["attempts_disk_mib"], 1536)
+        direct, iterative = batch["cases"]
+        self.assertIn("superlu_dist", direct["command"])
+        self.assertNotIn("-nonlinear_true_residual", direct["command"])
+        self.assertIn("nodal", iterative["command"])
+        for c in batch["cases"]:
+            self.assertNotIn("pair", c)
+            self.assertNotIn("scope", c["verify"])
+            self.assertFalse(c["needs"])
+            self.assertEqual(c["expected_binary_sha256"], self.release["binary_sha256"])
+            for flag in ("-stop_after", "-fsi_power_audit_step"):
+                self.assertEqual(c["command"][c["command"].index(flag) + 1], "1")
+
+    def test_no_rerun_of_registered_scope_or_failed_attempt(self):
+        decisions = self.power.requests(self.registry, self.release, "f" * 40)
+        for case, state in [("power-r-01", "PASS"), ("power-a-01", "FAIL")]:
+            row = dict(identity=decisions[case]["request"]["identity"], run_id=case, archive_id=case,
+                       manifest_sha256="1"*64, historical_independent_receipt_sha256="2"*64,
+                       qualification={self.power.SCOPE: state})
+            self.registry["runs"].append(row)
+            if state == "PASS":
+                self.assertEqual([c["id"] for c in self.build()["cases"]], ["power-a-01"])
+        self.assertIsNone(self.build())
+
+    def test_official_power_clock_and_missing_ranks(self):
+        from scripts.workflow import fsi_power_capture as audit
+        audit.check_clock(dict(step="1", **audit.CLOCK), "step")
+        for name in ("step", "time", "accepted_dt", "evaluation_time"):
+            with self.assertRaises(ValueError):
+                audit.check_clock({**audit.CLOCK, "step": "1", name: "0"}, "step")
+        with TemporaryDirectory() as tmp, self.assertRaisesRegex(ValueError, "32 step-1"):
+            audit.verify_power(Path(tmp), ROOT)
+        reader = ROOT / "docs/research/data/fsi-qual-01/replay_power.py"
+        self.assertEqual(hashlib.sha256(reader.read_bytes().replace(b"\r\n", b"\n")).hexdigest(),
+                         audit.READER)
+
+
 class Planner(unittest.TestCase):
     def setUp(self):
         self.inv = dict(partition="debug", cpus_per_node=16, nodes=2, mem_mb=16384,
@@ -37,6 +90,23 @@ class Planner(unittest.TestCase):
 
     def make(self, *cases, history=None, **spec):
         return plan({"partition": "debug", "cases": list(cases), **spec}, self.inv, history or [])
+
+    def test_expected_binary_must_match_before_sealing_plan(self):
+        from scripts.workflow.__main__ import prepare
+        for bad in (dict(expected_binary_sha256="a"*64),
+                    dict(binary="exe", expected_binary_sha256="not-a-digest")):
+            with self.assertRaisesRegex(ValueError, "binary identity"):
+                self.make(task("probe", **bad))
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            inventory, spec = root / "inv.json", root / "spec.json"
+            inventory.write_text(json.dumps(self.inv))
+            case = task("probe", binary=sys.executable, expected_binary_sha256="0"*64,
+                        command=["{binary}", "driver.py", "{ranks}"])
+            spec.write_text(json.dumps(dict(partition="debug", cases=[case])))
+            with self.assertRaisesRegex(ValueError, "executable differs"):
+                prepare(root / "batch", spec, inventory, None)
+            self.assertFalse((root / "batch/jobs.json").exists())
 
     def test_loader(self):
         with TemporaryDirectory() as tmp:
