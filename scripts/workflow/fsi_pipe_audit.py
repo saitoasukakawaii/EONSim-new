@@ -8,6 +8,7 @@ import numpy as np
 
 from fsi_evidence import Unavailable, gate, read, require, sha256
 from fsi_external import TOOLS, independent_equations, module, power
+from fsi_limits import MASS_LIMITS
 
 
 DOMAINS = {
@@ -317,7 +318,6 @@ def checkpoint(artifacts, name, partition, mesh, fields, ranks, step, dt, free_m
 
 # No mass acceptance limits have yet been approved for the official deck.
 # A candidate's own spec must never be able to authorize a looser threshold.
-from fsi_limits import MASS_LIMITS
 BOUNDARY = ("lumen_inlet", "lumen_outlet", "lumen_wall")
 
 

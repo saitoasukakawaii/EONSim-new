@@ -8,7 +8,7 @@ import csv
 import hashlib
 import json
 import math
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 import string
 import subprocess
 import sys
@@ -65,7 +65,7 @@ def validate(spec: dict) -> None:
 
     path = spec.get("path")
     _require(isinstance(path, str) and "\0" not in path and Path(path).parts
-             and not Path(path).is_absolute() and ".." not in Path(path).parts,
+             and not PureWindowsPath(path).anchor and ".." not in PureWindowsPath(path).parts,
              "expected a relative verification path under raw/")
     if kind == "csv":
         limits = spec.get("max_abs")

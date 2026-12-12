@@ -80,7 +80,7 @@ def _launch(batch, state, plan, group, limit):
                     sequence=state["sequence"])
         if case.get("restart_from"):
             item["previous"] = {k: state["results"][case["restart_from"]][k]
-                                for k in ("id", "attempt", "manifest_sha256", "status")}
+                                for k in ("id", "attempt", "manifest_sha256", "result_sha256", "status")}
         items.append(item)
     state["pending"] = dict(token=token, items=items, plan_sha256=state["plan_sha256"])
     path = batch / "dispatch" / f"{token}.json"

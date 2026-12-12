@@ -213,7 +213,13 @@ def predecessor(raw, lock):
     folder = contained(raw.root.parents[2], f"{name}/{prev['attempt']}", directory=True)
     manifest = contained(folder, "manifest.json")
     require(sha256(manifest) == prev["manifest_sha256"], "previous manifest changed")
-    receipt = read(contained(folder, "result.json"))
+    result_path = contained(folder, "result.json")
+    require(sha256(result_path) == prev["result_sha256"], "previous result changed")
+    receipt = read(result_path)
+    audit = receipt["audit"]
+    require(audit["manifest_sha256"] == prev["manifest_sha256"]
+            and sha256(contained(folder, audit["verdict"])) == audit["verdict_sha256"],
+            "previous verdict changed")
     require(receipt["status"] == "PASS" and receipt["manifest_sha256"] == prev["manifest_sha256"]
             and receipt["source_sha"] == lock["source_sha"] and receipt["id"] == name
             and receipt["attempt"] == prev["attempt"]

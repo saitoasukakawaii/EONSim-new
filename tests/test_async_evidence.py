@@ -81,7 +81,7 @@ class Evidence(unittest.TestCase):
                 self.assertEqual(self.result()["status"], status)
 
     def test_validation(self):
-        for changes in [{"path": "../a"}, {"path": "/tmp/a"}, {"rows": 0},
+        for changes in [{"path": "../a"}, {"path": "/tmp/a"}, {"path": "C:/tmp/a"}, {"path": r"..\data"}, {"rows": 0},
                         {"rows": True}, {"max_abs": {}}, {"max_abs": {"x": float("inf")}},
                         {"kind": "unknown"}, {"extra": 1}]:
             with self.subTest(changes=changes), self.assertRaises(ValueError):
