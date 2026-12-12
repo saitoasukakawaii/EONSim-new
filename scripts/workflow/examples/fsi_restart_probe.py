@@ -12,6 +12,20 @@ from scripts.workflow.examples.fsi_auto import DECK, ITERATIVE
 from scripts.workflow.fsi_evidence import classify, read
 
 
+def audited_partition(path, inventory, manifest):
+    """Derive both identities from the exact same audited bytes."""
+    files = sorted(path.iterdir())
+    shards = {f"rank_{i}.h5" for i in range(32)}
+    if path.is_symlink() or {p.name for p in files} != shards | {"manifest.yaml"}:
+        raise ValueError("expected the complete 32-rank partition")
+    entries = [[p.name, input_digest(p)] for p in files if p.is_file()]
+    roster = "".join(f"{digest}  ./{name}\n" for name, digest in entries)
+    if (len(entries) != len(files) or dict(entries)["manifest.yaml"] != manifest
+            or hashlib.sha256(roster.encode()).hexdigest() != inventory):
+        raise ValueError("partition shards differ from the audited inventory")
+    return hashlib.sha256(json.dumps(entries).encode()).hexdigest()
+
+
 def prepare(args):
     registry = read(args.registry)
     control = next(r["identity"] for r in registry["runs"] if r["identity"]["case_id"] == "official-pipe3d-A")
@@ -23,18 +37,10 @@ def prepare(args):
         raise ValueError("missing or incompatible Release runtime receipt")
     deck = ROOT / "cases/fsi" / DECK
     if (sha256(deck) != control["yaml_sha256"] or
-            sha256(directory / "part32/manifest.yaml") != control["partition_sha256"] or
             {f: sha256(directory / f) for f in ("lumen.msh", "wall.msh")} != control["mesh_sha256"]):
         raise ValueError("official inputs differ from the qualified control")
-    shards = {f"rank_{i}.h5" for i in range(32)}
-    if {p.name for p in (directory / "part32").iterdir()} != shards | {"manifest.yaml"}:
-        raise ValueError("expected the complete 32-rank partition")
-    # The partition manifest carries counts only. Authenticate every shard.
-    files = sorted((directory / "part32").iterdir())
-    roster = "".join(f"{sha256(p)}  ./{p.name}\n" for p in files)
-    if hashlib.sha256(roster.encode()).hexdigest() != args.partition_inventory_sha256:
-        raise ValueError("partition shards differ from the audited inventory")
-    partition = input_digest(directory / "part32")
+    partition = audited_partition(directory / "part32", args.partition_inventory_sha256,
+                                  control["partition_sha256"])
     driver = ROOT / "docs/research/data/fsi-qual-03/run_pipe_screen.py"
     module = importlib.util.spec_from_file_location("screen", driver)
     screen = importlib.util.module_from_spec(module)

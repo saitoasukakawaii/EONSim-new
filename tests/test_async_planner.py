@@ -1,6 +1,7 @@
 """Offline ASYNC-01..03 checks. No solver or live Slurm credentials needed."""
 from argparse import Namespace
 from copy import deepcopy
+import hashlib
 import json
 from pathlib import Path
 import sys
@@ -9,7 +10,9 @@ import unittest
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from scripts.workflow.common import ROOT
+from scripts.workflow.common import ROOT, input_digest
+from scripts.workflow.examples.fsi_restart_probe import audited_partition
+from scripts.workflow.fsi_evidence import classify
 from scripts.workflow.examples.fsi_auto import generate, registered
 from scripts.workflow.planner import load_spec, plan
 from scripts.workflow.resources import probe
@@ -199,10 +202,45 @@ class OfficialPipePlan(unittest.TestCase):
         history = json.loads(registry.read_text(encoding="utf-8"))
         requests = {r["identity"]["case_id"].split("-")[-1]: dict(
             identity=r["identity"], scopes=["native_nine_fields"], fresh_inputs_ready=False)
-            for r in history["runs"]}
+            for r in history["runs"] if r["identity"]["protocol"] == "FSI-QUAL-01"}
         args = self.settings(experiment, registry=registry, requests=root / "requests.json",
                              decisions=root / "decisions.json")
         return args, requests
+
+    def test_existing_restart_probes_are_reused_only_for_configuration(self):
+        args, _ = self.registration()
+        registry = json.loads(args.registry.read_text(encoding="utf-8"))
+        probes = [r for r in registry["runs"] if r["identity"]["protocol"] == "FSI-AUTO-10 probe"]
+        self.assertEqual(len(probes), 3)
+        for probe in probes:
+            request = dict(identity=dict(probe["identity"], source_sha="e" * 40),
+                           scopes=["effective_restart"], fresh_inputs_ready=True)
+            verdict = classify(registry, request)
+            self.assertEqual((verdict["decision"], verdict["run"]), ("REUSE", probe["run_id"]))
+            request["scopes"] = ["native_nine_fields"]
+            self.assertEqual(classify(registry, request)["decision"], "BLOCKED")
+
+    def test_partition_change_after_inventory_cannot_redefine_expected_tree(self):
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp)
+            for name in ["manifest.yaml"] + [f"rank_{i}.h5" for i in range(32)]:
+                (path / name).write_bytes(name.encode())
+            expected = input_digest(path)
+            manifest = input_digest(path / "manifest.yaml")
+            roster = "".join(f"{input_digest(p)}  ./{p.name}\n" for p in sorted(path.iterdir()))
+            inventory = hashlib.sha256(roster.encode()).hexdigest()
+
+            def swap_after_read(p):
+                digest = input_digest(p)
+                if p.name == "rank_0.h5":
+                    p.write_bytes(b"changed")
+                return digest
+
+            with patch("scripts.workflow.examples.fsi_restart_probe.input_digest", swap_after_read):
+                self.assertEqual(audited_partition(path, inventory, manifest), expected)
+            self.assertNotEqual(input_digest(path), expected)
+            with self.assertRaisesRegex(ValueError, "audited inventory"):
+                audited_partition(path, inventory, manifest)
 
     def test_historical_no_run_keeps_scoped_decisions(self):
         args, requests = self.registration()
