@@ -16,7 +16,7 @@ from .session_event import reader, receive, validate
 
 
 def canonical(value):
-    require(str(UUID(value)) == value, "expected explicit canonical UUID")
+    require(UUID(value).int and str(UUID(value)) == value, "expected explicit canonical UUID")
     return value
 
 
@@ -169,7 +169,7 @@ def consume(args):
             with reader(session, password) as fetch:
                 folder = receive(fetch, session, spool)
             failures = 0
-        except (OSError, EOFError) as exc:
+        except (OSError, EOFError):
             failures += 1
             if not args.watch or failures >= 4:
                 raise
@@ -226,7 +226,7 @@ def main():
     args = parser.parse_args()
     try:
         result = bind(args) if args.command == "bind" else consume(args)
-    except (ValueError, OSError, KeyError, TypeError, sqlite3.Error, subprocess.SubprocessError) as exc:
+    except (ValueError, OSError, EOFError, KeyError, TypeError, ImportError, sqlite3.Error, subprocess.SubprocessError) as exc:
         result = dict(status="BLOCKED", reason=str(exc)[:400])
     print(json.dumps(result, ensure_ascii=True))
     return 0 if result["status"] in ("BOUND", "VERIFIED_ONLY", "COMPLETED", "DUPLICATE") else 2

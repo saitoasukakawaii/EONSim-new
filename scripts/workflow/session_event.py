@@ -16,7 +16,7 @@ from .planner import _slug
 def reader(location, password=None):
     """No shell, host auto-enrolment, model callbacks or arbitrary remote globbing."""
     host = location.get("host")
-    client = None
+    client = paramiko = None
     try:
         if host:
             import paramiko
@@ -48,6 +48,12 @@ def reader(location, password=None):
             return data
 
         yield fetch
+    except Exception as exc:
+        if paramiko and isinstance(exc, paramiko.SSHException):
+            if isinstance(exc, (paramiko.AuthenticationException, paramiko.BadHostKeyException)):
+                raise ValueError("SFTP identity rejected") from exc
+            raise ConnectionError("SFTP session unavailable") from exc
+        raise
     finally:
         if client:
             client.close()
