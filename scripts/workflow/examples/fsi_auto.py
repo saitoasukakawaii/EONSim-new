@@ -165,6 +165,10 @@ def registered(args):
     with args.decisions.open("x", encoding="utf-8") as out:
         json.dump(decisions, out, indent=2, allow_nan=False)
     args.decision = [(arm, entry["decision"]) for arm, entry in decisions.items()]
+    if not timed and any(item["decision"] == "RUN" for item in decisions.values()):
+        from scripts.workflow.fsi_limits import MASS_LIMITS
+        if ("FSI-QUAL-01", sha256(ROOT / "cases/fsi" / DECK), 1e-4) not in MASS_LIMITS:
+            raise ValueError("no pre-registered pipe mass limits, qualification plan blocked")
     spec = generate(args)
     for case in spec["cases"]:
         arm = case["pair"]["arm"] if timed else case["id"].split("-")[1].upper()

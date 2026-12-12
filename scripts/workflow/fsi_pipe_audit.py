@@ -97,6 +97,20 @@ def recorded_steps(raw, lock):
     return records
 
 
+def correction_factor(before, after, delta, update):
+    """Reconstruct the signed, possibly damped, SNES correction (QUAL-01)."""
+    pivot = int(np.argmax(np.abs(delta)))
+    require(delta[pivot] != 0, "missing Newton update")
+    factor = (1. if np.array_equal(before - delta, after)
+              else float((before[pivot] - after[pivot]) / delta[pivot]))
+    rounding = 16 * np.finfo(float).eps
+    gate(0 < factor <= 1 + rounding and np.all(np.abs(before - factor*delta - after)
+         <= rounding*(np.abs(before) + np.abs(delta) + np.abs(after)))
+         and (np.array_equal(update, delta) or np.all(np.abs(update - factor*delta) <= rounding*np.abs(delta))),
+         "correction does not explain the signed state change and SNES update")
+    return factor
+
+
 def step_equations(weak, direct, raw, entry, settings, count, step, prefix, free_map, history, metrics):
     from fsi_external import return_ratio
 
@@ -105,7 +119,9 @@ def step_equations(weak, direct, raw, entry, settings, count, step, prefix, free
     n = COUNTS["free_rows"]
     residuals = direct.read_history(raw.file(entry["snes_residual"]), n, count + 1)
     states = direct.read_history(raw.file(entry["snes_state"]), n, count + 1)
-    require(np.shape(residuals) == np.shape(states) == (count + 1, n)
+    updates = direct.read_history(raw.file(entry["snes_update"]), n, count + 1)
+    require(np.shape(residuals) == np.shape(states) == np.shape(updates) == (count + 1, n)
+            and np.isfinite(updates).all()
             and np.isfinite(residuals).all() and np.isfinite(states).all(),
             f"step {step}: invalid raw SNES trajectory")
     for index, correction in enumerate(captures, 1):
@@ -117,7 +133,8 @@ def step_equations(weak, direct, raw, entry, settings, count, step, prefix, free
                 "frozen row map, mesh or predecessor differs from authenticated inputs")
         require(np.array_equal(state, states[index-1]) and np.array_equal(rhs, residuals[index-1]),
                 f"step {step}: frozen state or RHS differs from the actual SNES record")
-        require(float(np.dot(delta, delta)) > 0, f"step {step}: no actual Newton update")
+        factor = correction_factor(state, states[index], delta, updates[index])
+        metrics["min_step_factor"] = min(factor, metrics.get("min_step_factor", 1.))
         gate(return_ratio(np.linalg.norm(action - rhs), np.linalg.norm(rhs)) <= 1,
              f"step {step}: actual KSP return violates the original equation gate")
     check_snes_rms(residuals[0], residuals[-1], data["representative"][:, 1], step, metrics)
@@ -253,7 +270,7 @@ def checkpoint(artifacts, name, partition, mesh, fields, ranks, step, dt, free_m
     joined = {key: np.full((width, columns), np.nan) for key, columns in
               (("previous", 10), ("solid_displacement", 3), ("solid_acceleration", 3),
                ("mesh_velocity", 3), ("mesh_acceleration", 3), ("fluid_rate", 3))}
-    saved = []
+    saved, ghosts = [], []
     for rank in range(ranks):
         part = partition[rank]
         ids, owners = part
@@ -276,7 +293,11 @@ def checkpoint(artifacts, name, partition, mesh, fields, ranks, step, dt, free_m
                 require(raw.dtype == np.dtype("<f8") and raw.size == len(ids) * values.shape[1]
                         and np.isfinite(raw).all(), f"checkpoint rank {rank}: invalid {key}")
                 owned = owners == rank
-                values[ids[owned]] = raw.reshape(len(ids), -1)[owned]
+                local = raw.reshape(len(ids), -1)
+                values[ids[owned]] = local[owned]
+                ghosts.append((rank, key, ids[~owned], local[~owned]))
+    for rank, key, ids, values in ghosts:
+        gate(np.array_equal(values, joined[key][ids]), f"rank {rank}: checkpoint {key} ghosts differ from owners")
     require(all(np.isfinite(value).all() for value in joined.values()), "checkpoint owned nodal state is incomplete")
     physical = joined["previous"]
     check_reduced(partition, free_map, physical, saved, COUNTS["free_rows"])
@@ -296,7 +317,7 @@ def checkpoint(artifacts, name, partition, mesh, fields, ranks, step, dt, free_m
 
 # No mass acceptance limits have yet been approved for the official deck.
 # A candidate's own spec must never be able to authorize a looser threshold.
-MASS_LIMITS = {}
+from fsi_limits import MASS_LIMITS
 BOUNDARY = ("lumen_inlet", "lumen_outlet", "lumen_wall")
 
 
@@ -359,12 +380,13 @@ def balance(geometry, velocity, cells, faces, records, change, metrics):
 def check_index(raw, entry, step, ranks, prefix, settings):
     """Verify the producer index independently against the sealed ASYNC manifest."""
     import csv
-    from fsi_weak_bundle import PHYSICS
+    import tempfile
+    from fsi_weak_bundle import PHYSICS, build_bundle
 
     files = entry["files"]
     stem = f"{prefix}.step-{step}.attempt-1"
     bundle = stem + ".npz"
-    expected = {entry[key] for key in ("lumen", "wall", "snes_state", "snes_residual")}
+    expected = {entry[key] for key in ("lumen", "wall", "snes_state", "snes_residual", "snes_update")}
     expected.update((entry["checkpoint"] + "/manifest", bundle))
     for correction in entry["corrections"]:
         require(correction["bundle"] == bundle, "correction references another history")
@@ -377,6 +399,13 @@ def check_index(raw, entry, step, ranks, prefix, settings):
     for name, value in files.items():
         require(value == raw.checksums.get(name), "index disagrees with sealed manifest")
         raw.file(name)
+    with tempfile.TemporaryDirectory() as directory:
+        rebuilt = Path(directory).resolve() / "rebuilt.npz"
+        build_bundle(raw.root, prefix, step, ranks, settings["physics"]["dt"], rebuilt)
+        with np.load(rebuilt, allow_pickle=False) as source, np.load(raw.file(bundle), allow_pickle=False) as saved:
+            require(set(source.files) == set(saved.files), "weak bundle inventory differs from shards")
+            for key in source.files:
+                require(np.array_equal(source[key], saved[key]), f"weak bundle differs from shards: {key}")
     for rank in range(ranks):
         with raw.file(f"{stem}.rank-{rank}.meta.csv").open(encoding="ascii", newline="") as stream:
             record, = csv.DictReader(stream)
@@ -445,15 +474,14 @@ def verify_pipe(repo, raw, assets, lock, config, metrics):
     history = {key: np.zeros((width, 10 if key == "previous" else 3))
                for key in ("previous", *weak.RATES)}
     if lock["first_step"] > 1:
-        old = config["predecessor"]
+        parent, old = config["_restart"]
         prior_step = lock["first_step"] - 1
-        previous = {name: snapshot(vtk, enrolled, assets.file(old[name]), mesh[name], ranks)
+        previous_inputs = checked_inputs(vtk, parent)
+        previous = {name: snapshot(vtk, previous_inputs, parent.file(old[name]), mesh[name], ranks)
                     for name in DOMAINS}
-        history = checkpoint(assets, old["checkpoint"], partition, mesh, previous, ranks, prior_step, dt, free_map)
-        _, current_generation = assets.file(old["checkpoint"] + "/current").read_text().split()
-        require(Path(launch[launch.index("-restart") + 1]).resolve() ==
-                (assets.root / old["checkpoint"] / current_generation).resolve(),
-                "verified predecessor differs from the restart argument")
+        history = checkpoint(parent, old["checkpoint"], partition, mesh, previous, ranks, prior_step, dt, free_map)
+        require(launch.count("-restart") == 1 and Path(launch[launch.index("-restart") + 1]) ==
+                parent.root / old["checkpoint"], "verified predecessor differs from the restart argument")
     else:
         require("-restart" not in config["effective_args"], "cold stage had a restart argument")
 

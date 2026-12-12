@@ -75,6 +75,7 @@ def publish(work: Path, scope, ranks, rows=288326, dt=1e-4):
             and ranks > 1 and rows > 0 and math.isfinite(dt) and dt > 0, "invalid pipe audit scope")
     counts = accepted(work, first, last, ranks, rows, dt)
     checkpoints = generations(work, first, last, ranks, dt)
+    updates = split_history(work, "snes-update", counts, rows)
     states = split_history(work, "snes-state", counts, rows)
     residuals = split_history(work, "snes-residual", counts, rows)
     stem = "pipe" if first == 1 else f"pipe_restart{first-1}"
@@ -94,9 +95,9 @@ def publish(work: Path, scope, ranks, rows=288326, dt=1e-4):
         files += [f"{checkpoint}/state_rank{rank}.h5" for rank in range(ranks)]
         files += [f"{power}_rank{rank}_{kind}.csv" for rank in range(ranks) for kind in ("terms", "sums")]
         lumen, wall = f"{stem}_step{step}.pvtu", f"{stem}_step{step}_solid.pvtu"
-        files += [lumen, wall, checkpoint + "/manifest", states[step], residuals[step], bundle, *captures]
+        files += [lumen, wall, checkpoint + "/manifest", states[step], residuals[step], updates[step], bundle, *captures]
         index[str(step)] = dict(lumen=lumen, wall=wall, power_prefix=power, checkpoint=checkpoint,
-            snes_state=states[step], snes_residual=residuals[step],
+            snes_state=states[step], snes_residual=residuals[step], snes_update=updates[step],
             corrections=[dict(capture=name, bundle=bundle) for name in captures],
             files={name: sha256(contained(work, name)) for name in files})
     require({p.name for p in work.glob("correction.step-*.solve-*.petsc")} == expected,

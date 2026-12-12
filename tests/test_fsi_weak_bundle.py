@@ -85,6 +85,16 @@ class WeakBundleTests(unittest.TestCase):
     def build(self):
         return converter.build_bundle(self.root, "correction", self.step, 2, .1, self.target)
 
+    def test_damped_correction_must_explain_next_state_and_monitor(self):
+        from fsi_pipe_audit import correction_factor
+        from fsi_evidence import Rejected
+        x, d = np.array([1., 2.]), np.array([2., -1.])
+        after = x - .5*d
+        self.assertEqual(correction_factor(x, after, d, .5*d), .5)
+        for y, monitor in ((after, -d), (x+d, d), (after + [0., .01], d)):
+            with self.assertRaises(Rejected):
+                correction_factor(x, y, d, monitor)
+
     def test_interval_and_stage_are_independent(self):
         from fsi_pipe_audit import boundary_cover, balance, mass_limits
         from fsi_evidence import Unavailable
@@ -126,7 +136,7 @@ class WeakBundleTests(unittest.TestCase):
             "solver_report ranks=2 dofs=4 linear_started=1 linear_completed=1\n"
             "fsi_step=2 time=0.2 accepted_dt=0.1 snes_iterations=1\n")
         vector = struct.pack(">ii4d", 1211214, 4, 1., 2., 3., 4.)
-        for key in ("state", "residual"):
+        for key in ("state", "residual", "update"):
             (root / f"snes-{key}.petsc").write_bytes(vector*2)
         checkpoint = root / "checkpoint/generation_52"
         checkpoint.mkdir(parents=True)

@@ -50,6 +50,11 @@ def execute(batch: Path, item: dict, plan: dict, job_id: str, token: str) -> int
             memory = dict(memory=dict(budget_mib=resource["mem_mb"], available_mib=available,
                                       slurm_request="0"))
         check_files(batch, plan, case)
+        if case["verify"].get("scope", {}).get("profile") == "pipe" and "-fsi_weak_form_step" in case["command"]:
+            from .fsi_limits import MASS_LIMITS
+            deck = case["input_sha256"].get("official_pipe3d_validation_01.yaml")
+            if ("FSI-QUAL-01", deck, 1e-4) not in MASS_LIMITS:
+                raise ValueError("no pre-registered pipe mass limits, solver not launched")
         parent = recovery.restore(batch, case, plan, item.get("previous", {}))
         tokens = dict(root=str(ROOT), work=str(work), python=sys.executable,
                       inputs=str(input_root(batch, case)), binary=case.get("binary", ""),
@@ -63,7 +68,7 @@ def execute(batch: Path, item: dict, plan: dict, job_id: str, token: str) -> int
         keys = (*allocation, "SLURM_JOB_ID", "SLURM_ARRAY_JOB_ID", "SLURM_ARRAY_TASK_ID",
                 "SLURM_JOB_NODELIST",
                 "OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS")
-        write(work / "launch.json", dict(argv=argv, case=case, source_sha=plan["source_sha"],
+        write(work / "launch.json", dict(argv=argv, case=case, source_sha=plan["source_sha"], previous=item.get("previous"),
                                          env={k: env[k] for k in keys if k in env}, **memory))
         with (work / "solver.stdout").open("xb") as out, (work / "solver.stderr").open("xb") as err:
             start = time.monotonic()

@@ -379,7 +379,12 @@ class OfficialPipePlan(unittest.TestCase):
         self.assertFalse(args.decisions.exists())
         with patch("scripts.workflow.examples.fsi_auto.sha256", return_value="d"*64), \
                 patch("scripts.workflow.examples.fsi_auto.input_digest", return_value="d"*64):
-            cases = registered(args)["cases"]
+            with self.assertRaisesRegex(ValueError, "pre-registered pipe mass"):
+                registered(args)
+            args.decisions = args.decisions.with_suffix(".fixture")
+            with patch.dict("scripts.workflow.fsi_limits.MASS_LIMITS", {("FSI-QUAL-01", "d"*64, 1e-4):
+                    dict(mass_interval_abs=1., stage_flux_abs=1., sweep_abs=1.)}):
+                cases = registered(args)["cases"]
         self.assertEqual([c["id"] for c in cases], ["pipe-r-01", "pipe-r-04", "pipe-r-20", "pipe-r-80"])
         self.assertEqual(cases[0]["command"], direct)
 
