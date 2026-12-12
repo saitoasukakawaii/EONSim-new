@@ -142,6 +142,15 @@ class SessionEvents(unittest.TestCase):
         self.assertEqual(self.deliver()["status"], "COMPLETED")
         self.adapter.dispatch.assert_called_once()
 
+    def test_reconcile_never_dispatches_or_turns_interruption_into_success(self):
+        with self.assertRaisesRegex(ValueError, "no prior dispatch"):
+            controller.deliver(self.db, self.ticket, self.copy(), self.adapter, reconcile=True)
+        self.adapter.dispatch.assert_not_called()
+        self.adapter.dispatch.return_value = dict(self.ack, turn_status="interrupted")
+        self.assertEqual(self.deliver()["status"], "TURN_FAILED")
+        self.assertEqual(self.deliver()["prior_status"], "TURN_FAILED")
+        self.adapter.dispatch.assert_called_once()
+
     def test_active_busy_or_wrong_thread_cannot_dispatch(self):
         self.adapter.probe.return_value = dict(status="BUSY")
         self.assertEqual(self.deliver()["status"], "BUSY")

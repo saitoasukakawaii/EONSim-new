@@ -263,13 +263,30 @@ def _check_permissions(result, policy):
         profile_ok = profile == policy["activePermissionProfile"]
     else:
         profile_ok = profile is None or _builtin(profile, ":read-only")
+    sandbox = result.get("sandbox")
+    scope_ok = (sandbox == policy["sandbox"] and ("runtimeWorkspaceRoots" not in policy or
+                result.get("runtimeWorkspaceRoots") == policy["runtimeWorkspaceRoots"]))
+    if policy.get("allowNarrowerWorkspace") is True and policy["sandbox"]["type"] == "workspaceWrite":
+        # The local ceiling may include more roots than an independent app-server materializes.
+        # Never add one to the app-server or assume an unknown profile is a built-in one.
+        profile_ok = profile is None or _builtin(profile, ":workspace")
+        expected = policy["sandbox"]
+
+        def subset(actual, allowed):
+            return isinstance(actual, list) and all(
+                isinstance(path, str) and Path(path).is_absolute()
+                and any(_same_cwd(path, root) for root in allowed) for path in actual)
+
+        scope_ok = (isinstance(sandbox, dict) and sandbox.get("type") == "workspaceWrite"
+                    and set(sandbox) <= set(expected)
+                    and subset(sandbox.get("writableRoots", []), expected["writableRoots"])
+                    and subset(result.get("runtimeWorkspaceRoots", []), policy["runtimeWorkspaceRoots"])
+                    and all(type(sandbox.get(k, False)) is bool and (not expected[k] or sandbox.get(k))
+                            for k in ("excludeTmpdirEnvVar", "excludeSlashTmp")))
     if (result.get("approvalPolicy") != policy["approvalPolicy"]
             or result.get("approvalsReviewer") != policy["approvalsReviewer"]
             or not profile_ok
-            or result.get("sandbox") != policy["sandbox"]
-            or result["sandbox"].get("networkAccess") is not False
-            or ("runtimeWorkspaceRoots" in policy and
-                result.get("runtimeWorkspaceRoots") != policy["runtimeWorkspaceRoots"])):
+            or not scope_ok or sandbox.get("networkAccess") is not False):
         raise _Stop("resume_permissions_mismatch")
 
 

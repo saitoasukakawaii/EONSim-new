@@ -106,7 +106,9 @@ def record(db, event, session, receipt):
         db.execute("BEGIN IMMEDIATE")
         old = db.execute("SELECT state,turn FROM delivery WHERE event=?", (event,)).fetchone()
         require(old and (not old["turn"] or not turn or old["turn"] == turn), "conflicting acknowledgement")
-        if old["state"] == "COMPLETED" or (old["state"] == "STARTED" and not turn):
+        if state == "STARTED" and receipt.get("turn_status") in ("failed", "interrupted"):
+            state = "TURN_FAILED"
+        if old["state"] in ("COMPLETED", "TURN_FAILED") or (old["state"] == "STARTED" and not turn):
             state, turn = old
         else:
             db.execute("UPDATE delivery SET state=?, turn=? WHERE event=?", (state, turn, event))
@@ -131,18 +133,20 @@ def instruction(session, folder, marker):
         "Stop after verified handoff or when blocked. Never poll with the model.")
 
 
-def deliver(db, session, folder, adapter):
+def deliver(db, session, folder, adapter, *, reconcile=False):
     event = validate(folder, session)
     marker = "EONSIM-READY-" + event
     previous = db.execute("SELECT * FROM delivery WHERE event=?", (event,)).fetchone()
     if previous:
         require(previous["thread"] == session["thread_id"] and previous["parent"] == session["parent_turn"]
                 and previous["plan"] == session["plan_sha256"], "different event owner")
-        if previous["state"] == "COMPLETED":
-            return dict(status="DUPLICATE", event=event, turn_id=previous["turn"])
+        if previous["state"] in ("COMPLETED", "TURN_FAILED"):
+            return dict(status="DUPLICATE", prior_status=previous["state"],
+                        event=event, turn_id=previous["turn"])
         # A missing receipt is never permission to start another turn.
         pinned = dict(session, turn_id=previous["turn"])
         return record(db, event, session, adapter.verify(pinned, marker))
+    require(not reconcile, "no prior dispatch for this event")
     preflight = adapter.probe(session)
     if preflight.get("status") != "READY":
         return preflight
@@ -171,7 +175,13 @@ def consume(args):
     password = os.environ.pop("EONSIM_SFTP_PASSWORD", None)
     failures = 0
     folder = None
-    while time.time() < session["expires"]:
+    if args.reconcile:
+        with database(home) as db:
+            prior = db.execute("SELECT event FROM delivery WHERE plan=? AND thread=?",
+                               (session["plan_sha256"], session["thread_id"])).fetchone()
+            require(prior and digest(prior["event"]), "unknown delivery")
+            folder = spool / prior["event"]
+    while args.reconcile or time.time() < session["expires"]:
         try:
             if folder is None:
                 with reader(session, password) as fetch:
@@ -184,23 +194,24 @@ def consume(args):
             time.sleep(min(60, 2 ** failures))
             continue
         if folder:
+            require(validate(folder, session) == folder.name, "untrusted local event directory")
             marker = "EONSIM-READY-" + folder.name
             prompt = instruction(session, folder, marker)
             atomic(args.ticket.with_suffix(".handoff.md"), prompt + "\n")
-            if not args.live:
+            if not (args.live or args.reconcile):
                 return dict(status="VERIFIED_ONLY", event=folder.name, model_turns=0)
             from . import codex_session
-            require(Path(session["root"]) == ROOT and source() == session["development_sha"]
+            require(args.reconcile or (Path(session["root"]) == ROOT and source() == session["development_sha"]
                     and subprocess.check_output(["git", "branch", "--show-current"], cwd=ROOT,
-                                                text=True).strip() == session["branch"],
+                                                text=True).strip() == session["branch"]),
                     "development checkout changed")
             db = database(home)
             try:
-                result = deliver(db, session, folder, codex_session)
+                result = deliver(db, session, folder, codex_session, reconcile=args.reconcile)
             finally:
                 db.close()
             write(args.ticket.with_suffix(".receipt.json"), result)
-            if (result["status"] != "BUSY" or not args.watch
+            if (args.reconcile or result["status"] != "BUSY" or not args.watch
                     or result.get("turn_id") != session["parent_turn"]):
                 return result
         elif not args.watch:
@@ -233,7 +244,9 @@ def main():
     run = commands.add_parser("consume")
     run.add_argument("ticket", type=Path)
     run.add_argument("--watch", action="store_true")
-    run.add_argument("--live", action="store_true")
+    mode = run.add_mutually_exclusive_group()
+    mode.add_argument("--live", action="store_true")
+    mode.add_argument("--reconcile", action="store_true", help="read a recorded event, never dispatch")
     run.add_argument("--interval", type=int, default=60, choices=range(10, 601), metavar="10..600")
     args = parser.parse_args()
     try:

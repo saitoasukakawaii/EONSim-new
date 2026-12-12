@@ -195,6 +195,24 @@ class SessionTests(unittest.TestCase):
             if status == "BLOCKED":
                 self.assertNotIn("turn/start", self.peer.methods())
 
+    def test_inherited_narrower_workspace_without_extra_writes(self):
+        ceiling = dict(approvalPolicy="on-request", approvalsReviewer="auto_review",
+                       runtimeWorkspaceRoots=[CWD], activePermissionProfile={"id": ":workspace"},
+                       allowNarrowerWorkspace=True,
+                       sandbox=dict(type="workspaceWrite", networkAccess=False, writableRoots=[CWD],
+                                    excludeSlashTmp=False, excludeTmpdirEnvVar=False))
+        actual = copy.deepcopy(ceiling)
+        actual["sandbox"]["writableRoots"] = []
+        actual["activePermissionProfile"] = None
+        adapter._check_permissions(actual, ceiling)
+        for name, field in (("runtimeWorkspaceRoots", [str(Path(CWD).parent)]),
+                            ("activePermissionProfile", {"id": "custom"})):
+            with self.assertRaises(adapter._Stop):
+                adapter._check_permissions(dict(actual, **{name:field}), ceiling)
+        actual["sandbox"]["networkAccess"] = True
+        with self.assertRaises(adapter._Stop):
+            adapter._check_permissions(actual, ceiling)
+
     def test_trusted_workspace_snapshot_is_only_compared_never_requested(self):
         policy = dict(approvalPolicy="on-request", approvalsReviewer="auto_review",
                       runtimeWorkspaceRoots=[CWD], activePermissionProfile={"id": ":workspace"},
