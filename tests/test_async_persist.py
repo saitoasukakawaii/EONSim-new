@@ -21,7 +21,7 @@ from scripts.workflow.common import read, write, sha256
 from scripts.workflow.persist_state import Ledger, digest
 from scripts.workflow.persist_snapshot import install, source
 from scripts.workflow.persist_server import enqueue, status, service_lock, service_tick
-from scripts.workflow.persist import Local, local_lock, checked_remote
+from scripts.workflow.persist import Local, local_lock, checked_remote, retry_failure
 from test_async_controller import SHIM
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -49,12 +49,13 @@ def request(token="c"*64, **overrides):
 def receipt(q, passed=True):
     result = dict(id="case", status="PASS" if passed else "FAIL",
                   code="OK" if passed else "NUMERICS", manifest_sha256=HASH,
-                  result_sha256=HASH, job_id="701", metrics={"residual": 1e-11})
+                  result_sha256=HASH, job_id="701", verification_level="EXTERNAL",
+                  verdict_sha256=HASH, metrics={"residual": 1e-11})
     return dict(schema=1, task=q["task"], token=q["token"], commit=q["commit"],
                 archive=q["archive"], spec_sha256=q["spec_sha256"],
                 request_sha256=digest(q), status=result["status"],
                 code="VERIFIED" if passed else "GATE", event_sha256=HASH,
-                plan_sha256=HASH, raw_transferred=False, results=[result],
+                plan_sha256=HASH, raw_transferred=False, results=[result], evidence_sha256=digest([result]),
                 counts={"PASS": int(passed), "FAIL": int(not passed), "BLOCKED": 0})
 
 
@@ -114,6 +115,53 @@ class State(unittest.TestCase):
             self.db.finish(r, "POLL")
         self.db.finish(retry, "POLL")
         self.assertEqual(self.claim()["calls"], 1)
+
+    def test_transport_recovery_preserves_slot_token_and_budget(self):
+        self.db.add([task()])
+        self.db.finish(self.claim(), "PUBLISH")
+        self.db.finish(self.claim(), "DISPATCH", {"commit": COMMIT})
+        row = self.claim()
+        q = request(row["context"]["token"])
+        client = Local.__new__(Local)
+        client.c = {"poll_seconds": 10}
+        for phase in ("DISPATCH", "POLL"):
+            for i in range(8):
+                exc = (subprocess.TimeoutExpired(["ssh"], 10) if i % 2
+                       else subprocess.CalledProcessError(255, ["ssh"]))
+                retry_failure(self.db, row, exc)
+                self.assertIsNone(self.db.claim())
+                self.db.recover()
+                row = self.claim()
+                self.assertEqual((row["phase"], row["context"]["token"]), (phase, q["token"]))
+                self.assertEqual((row["calls"], row["batches"], row["repairs"]), (1, 1, 0))
+            if phase == "DISPATCH":
+                client.archive = lambda commit: (None, HASH)
+                client.request = lambda row, h: q
+                client.remote = lambda op, token: dict(token=token, status="UNKNOWN", request_sha256=digest(q))
+                client.step(self.db, row)
+                row = self.claim()
+        client.remote = lambda op, token: dict(token=token, status="ABSENT")
+        client.step(self.db, row)
+        row = self.claim()
+        self.assertEqual(row["phase"], "POLL")
+        client.remote = lambda op, token: receipt(q)
+        client.step(self.db, row)
+        review = self.claim()
+        self.assertEqual(review["phase"], "REVIEW")
+        self.db.finish(review, "DEFERRED")
+        self.db.add([task("B")])
+        self.db.finish(self.claim(), "PUBLISH")
+        self.db.finish(self.claim(), "DISPATCH", {"commit": COMMIT})
+        self.assertEqual(self.claim()["id"], "B")
+
+    def test_non_transport_fault_still_defers(self):
+        self.db.add([task()])
+        self.db.finish(self.claim(), "PUBLISH")
+        self.db.finish(self.claim(), "DISPATCH", {"commit": COMMIT})
+        for _ in range(4):
+            retry_failure(self.db, self.claim(), subprocess.CalledProcessError(1, ["ssh"]))
+        self.assertIsNone(self.claim())
+        self.assertEqual(self.db.rows()[0]["phase"], "DEFERRED")
 
     def test_interrupted_model_charged_and_budget_not_reset(self):
         self.db.add([task_as("A", model_calls=1)])
@@ -184,6 +232,42 @@ class State(unittest.TestCase):
 
 
 class Receipts(unittest.TestCase):
+    def test_external_decision_rehashed_without_pipe_scope(self):
+        from scripts.workflow import report, verify
+        with tempfile.TemporaryDirectory() as tmp:
+            attempt = Path(tmp).resolve()
+            work = attempt / "raw"
+            work.mkdir()
+            script = attempt / "gate.py"
+            script.write_text("import json,sys\nfrom pathlib import Path\n"
+                              "Path(sys.argv[2]).write_text(json.dumps(dict(status='PASS')))\n")
+            spec = dict(kind="external", command=["{python}", str(script), "{work}", "{verdict}"])
+            result = verify.verify(spec, work, {"python": sys.executable})
+            self.assertEqual(result["status"], "PASS", result)
+            report.check_audit(attempt, {"verify": spec}, result)
+            path = attempt / result["audit"]["verdict"]
+            self.assertEqual(sha256(path), result["audit"]["verdict_sha256"])
+            path.write_text('{"status":"FAIL"}')
+            with self.assertRaises(ValueError):
+                report.check_audit(attempt, {"verify": spec}, result)
+
+    def test_verification_level_and_evidence_binding(self):
+        q = request()
+        for field in ("job_id", "verification_level", "verdict_sha256", "metrics"):
+            value = receipt(q)
+            del value["results"][0][field]
+            value["evidence_sha256"] = digest(value["results"])
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                checked_remote(value, q)
+        value = receipt(q)
+        value["results"][0]["metrics"]["residual"] = 0
+        with self.assertRaises(ValueError):
+            checked_remote(value, q)
+        value = receipt(q)
+        value["counts"]["PASS"] = True
+        with self.assertRaises(ValueError):
+            checked_remote(value, q)
+
     def test_scalar_only_and_identity(self):
         q = request()
         self.assertEqual(checked_remote(receipt(q), q)["status"], "PASS")
@@ -311,6 +395,7 @@ class Site(unittest.TestCase):
                     break
             final = checked_remote(status(self.server, q["token"]), q, terminal=True)
             self.assertEqual(final["status"], "PASS")
+            self.assertEqual(final["results"][0]["verification_level"], "SCREENING")
             service_tick(self.server, self.site, fd)
         self.assertEqual(len((self.shims/"submissions").read_text().splitlines()), 1)
         self.assertNotIn("SERVER_ONLY_ORIGINAL", json.dumps(final))

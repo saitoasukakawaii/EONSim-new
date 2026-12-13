@@ -143,6 +143,14 @@ void verify_reference_columns() {
 }
 
 int main() {
+    // Simple shear has J=1 exactly, giving a closed-form independent oracle.
+    for(double g:{1e-12,-1e-10,1e-8,1e-6}) {
+        const auto r=eonsim::neo_hookean({1,g,0,0,1,0,0,0,1},120,.25,true);
+        if(!(std::abs(r.energy/(24*g*g)-1)<1e-14 &&
+             std::abs(r.first_piola[1]/(48*g)-1)<1e-14 &&
+             std::abs(r.tangent[10]/48-1)<1e-14))
+            throw std::runtime_error("Neo-Hookean micro-shear energy, Piola or tangent");
+    }
     using namespace eonsim;
     verify_reference_columns();
     verify_hyperelastic(SolidLaw::neo_hookean,neo_hookean);

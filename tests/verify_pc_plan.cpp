@@ -1797,6 +1797,14 @@ void run(MPI_Comm comm) {
             if(jacobian) EONSIM_PETSC(MatSetValue(jacobian,row,row,2+.02*x[i],ADD_VALUES));
         }
     };
+    {
+        ScopedOptions options;
+        options.set("-ksp_type","gmres");
+        bool rejected=false;
+        try { system.solve(improved,initial,{}, {},nonlinear); }
+        catch(const std::runtime_error& e) { rejected=std::string(e.what()).find("FGMRES")!=std::string::npos; }
+        check(comm,rejected,"Coupled velocity accepted nonflexible GMRES");
+    }
     const auto improved_result=system.solve(improved,initial,{}, {},nonlinear);
     bool improved_exact=true;
     for(PetscInt i=0;i<l.owned;++i)

@@ -103,6 +103,16 @@ def run(argv, cwd, timeout, fd, data=None, input_file=None, log=None, limit=MAX_
         return stdout.read()
 
 
+def retry_failure(ledger, row, exc):
+    transport = (row["phase"] in ("DISPATCH", "POLL")
+                 and isinstance(exc, (subprocess.TimeoutExpired, subprocess.CalledProcessError))
+                 and exc.cmd and exc.cmd[0] == "ssh"
+                 and (isinstance(exc, subprocess.TimeoutExpired) or exc.returncode == 255))
+    error = "SSH_TRANSPORT" if transport else type(exc).__name__
+    ledger.finish(row, row["phase"], {"last_error": error},
+                  delay=min(300, 10*2**min(row["failures"], 5)), failure=True)
+
+
 def checked_remote(value, q, terminal=False):
     """Do not accept arbitrary remote messages, file lists, or arrays of fields."""
     if not isinstance(value, dict) or value.get("token") != q["token"]:
@@ -124,7 +134,7 @@ def checked_remote(value, q, terminal=False):
         return value
     fields = {"schema", "token", "task", "commit", "archive", "spec_sha256",
               "request_sha256", "status", "code", "event_sha256", "plan_sha256",
-              "results", "counts", "raw_transferred"}
+              "results", "counts", "raw_transferred", "evidence_sha256"}
     if status not in ("PASS", "FAIL", "BLOCKED") or set(value) - fields:
         raise ValueError("invalid terminal receipt")
     if (value.get("schema") != 1 or any(value.get(k) != q[k] for k in
@@ -142,12 +152,19 @@ def checked_remote(value, q, terminal=False):
         for row in rows:
             if (set(row) - {"id", "status", "code", "job_id", "manifest_sha256",
                             "result_sha256", "elapsed_s", "max_rss_mb", "ranks",
-                            "nodes", "threads", "attempt", "metrics"}
+                            "nodes", "threads", "attempt", "metrics", "verification_level", "verdict_sha256"}
                     or not ID.fullmatch(row["id"]) or row["id"] in ids
                     or row["status"] not in ("PASS", "FAIL", "BLOCKED") or row["code"] not in CODES):
                 raise ValueError("invalid review row")
             ids.add(row["id"])
-            for k in ("job_id", "manifest_sha256", "result_sha256"):
+            level = row.get("verification_level")
+            if (level not in ("SCREENING", "EXTERNAL", "SCOPED_EXTERNAL", "TIMING_EXTERNAL", "UNVERIFIED")
+                    or (level in ("EXTERNAL", "SCOPED_EXTERNAL", "TIMING_EXTERNAL")) != ("verdict_sha256" in row)
+                    or (row["status"] == "PASS") != (row["code"] == "OK")
+                    or (row["status"] == "PASS" and (level == "UNVERIFIED" or not
+                        {"job_id", "manifest_sha256", "result_sha256", "metrics"} <= row.keys()))):
+                raise ValueError("incomplete verification identity")
+            for k in ("job_id", "manifest_sha256", "result_sha256", "verdict_sha256"):
                 if k in row and not (JOB if k == "job_id" else DIGEST).fullmatch(row[k]):
                     raise ValueError("invalid evidence identity")
             for k in ("elapsed_s", "max_rss_mb", "ranks", "nodes", "threads", "attempt"):
@@ -159,13 +176,17 @@ def checked_remote(value, q, terminal=False):
                     for k, v in metrics.items()):
                 raise ValueError("non-scalar review metrics")
         counts = {k: sum(row["status"] == k for row in rows) for k in ("PASS", "FAIL", "BLOCKED")}
-        if counts != value.get("counts"):
+        if (counts != value.get("counts") or any(type(v) is not int for v in value["counts"].values())
+                or digest(rows) != value.get("evidence_sha256")
+                or (status == "FAIL") != bool(counts["FAIL"])
+                or (status != "PASS" and value["code"] != "GATE")):
             raise ValueError("review counts disagree")
         if status == "PASS" and (value["code"] != "VERIFIED" or counts["FAIL"] or counts["BLOCKED"]
                                  or any("manifest_sha256" not in row or "result_sha256" not in row
                                         for row in rows)):
             raise ValueError("incomplete PASS evidence")
-    elif status == "PASS" or set(value) & {"counts", "event_sha256", "plan_sha256", "raw_transferred"}:
+    elif (status != "BLOCKED" or value["code"] in ("OK", "VERIFIED", "GATE")
+          or set(value) & {"counts", "event_sha256", "plan_sha256", "raw_transferred", "evidence_sha256"}):
         raise ValueError("incomplete terminal receipt")
     return value
 
@@ -426,6 +447,8 @@ class Local:
             if self.upload(commit) != h:
                 raise ValueError("archive changed during upload")
             got = checked_remote(self.remote("enqueue", data=canonical(q).encode()), q)
+            if got["status"] == "ABSENT":
+                raise ValueError("enqueue did not acknowledge the token")
         return q
 
     def gh(self, path, *args):
@@ -515,8 +538,10 @@ class Local:
             q = ctx["request"]
             got = checked_remote(self.remote("status", q["token"]), q)
             if got["status"] == "ABSENT":
-                # Existing token is retained, so a lost enqueue reply is harmless.
-                ledger.finish(row, "DISPATCH", {"remote_status": "ABSENT"})
+                # DISPATCH already observed this token on the server. A missing
+                # spool may be temporary. Recreating it could duplicate Slurm work.
+                ledger.finish(row, "POLL", {"remote_status": "ABSENT"},
+                              delay=self.c["poll_seconds"])
             elif got["status"] in ("QUEUED", "RUNNING", "UNKNOWN"):
                 ledger.finish(row, "POLL", {"remote_status": got["status"], "jobs": got.get("jobs", [])},
                               delay=self.c["poll_seconds"])
@@ -580,8 +605,7 @@ def main():
                             ledger.finish(row, "DEVELOP", {"last_error": "LOCAL_PUBLICATION_CONTRACT"},
                                           repair=True)
                         else:
-                            ledger.finish(row, row["phase"], {"last_error": type(exc).__name__},
-                                          delay=min(300, 10*2**row["failures"]), failure=True)
+                            retry_failure(ledger, row, exc)
                 if a.action == "tick":
                     break
                 if not row:

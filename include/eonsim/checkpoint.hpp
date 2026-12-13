@@ -3,6 +3,7 @@
  * @brief 同 rank 数、同分区的 accepted 状态 HDF5 checkpoint。 */
 #include "eonsim/mesh.hpp"
 #include <mpi.h>
+#include <functional>
 #include <map>
 #include <string>
 namespace eonsim {
@@ -11,6 +12,10 @@ struct Checkpoint {
     std::map<std::string,std::vector<double>> fields;
     double time=0,next_dt=0;
 };
+enum class TimeScheme;
+/// Coordinate rank-local reads and agree on accepted clock and global history.
+Checkpoint read_standalone_checkpoint(MPI_Comm comm,TimeScheme scheme,bool solid,
+                                      const std::function<Checkpoint()>& read);
 /// 本地网格/参数签名；包含节点、单元、所有权与物理参数，不绑定求解器选项。
 std::uint64_t state_signature(const MeshPartition& mesh,const std::string& physics,const std::vector<double>& parameters);
 /// collective；只写 accepted 状态到独立 generation，全部 flush/close 成功后原子替换 current。

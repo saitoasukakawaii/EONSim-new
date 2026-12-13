@@ -5,6 +5,7 @@
 #include "eonsim/fluid_boundary.hpp"
 #include "eonsim/boundary_geometry.hpp"
 #include "eonsim/checkpoint.hpp"
+#include "../core/collective_stage.hpp"
 #include "eonsim/solid_element.hpp"
 #include "eonsim/field_layout.hpp"
 #include <algorithm>
@@ -77,7 +78,9 @@ SolidResult solve_solid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
             {"velocity",velocity.size()},{"acceleration",acceleration.size()},{"energy",1}};
         if(bdf2) { sizes["previous_displacement"]=displacement.size(); sizes["previous_velocity"]=velocity.size(); sizes["time_metadata"]=1; }
         if(alpha) sizes["time_metadata"]=1;
-        const auto saved=read_checkpoint(config.restart,mesh,signature,sizes);
+        const auto saved=read_standalone_checkpoint(comm,config.time_integration.scheme,true,[&] {
+            return read_checkpoint(config.restart,mesh,signature,sizes);
+        });
         displacement=saved.fields.at("displacement"); velocity=saved.fields.at("velocity");
         acceleration=saved.fields.at("acceleration"); previous_energy=saved.fields.at("energy")[0]; first=saved.step+1;
         clock.restore(saved.step,saved.time,saved.next_dt);
@@ -155,18 +158,20 @@ SolidResult solve_solid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
             }
         } else next_d=result.nonlinear.values;
         double local[2]{},energy[2]{};
-        for(std::size_t e=0;e<mesh.cells.size();++e) {
-            Tet4Vector::State<double> d,v;
-            for(int a=0;a<Tet4Topology::nodes;++a) for(int c=0;c<Space3::dimension;++c) {
-                const auto n=Tet4Vector::components*mesh.cells[e].nodes[a]+c;
-                d[Tet4Vector::components*a+c]=next_d[n]; v[Tet4Vector::components*a+c]=next_v[n];
+        collective::trial_stage<StepRejected>(comm,"Solid endpoint energy",[&] {
+            for(std::size_t e=0;e<mesh.cells.size();++e) {
+                Tet4Vector::State<double> d,v;
+                for(int a=0;a<Tet4Topology::nodes;++a) for(int c=0;c<Space3::dimension;++c) {
+                    const auto n=Tet4Vector::components*mesh.cells[e].nodes[a]+c;
+                    d[Tet4Vector::components*a+c]=next_d[n]; v[Tet4Vector::components*a+c]=next_v[n];
+                }
+                const auto& m=materials[e];
+                local[0]+=solid_element(geometry[e],{m.young,m.poisson,m.density,0,m.neo_hookean?SolidLaw::neo_hookean:SolidLaw::linear},d,{},{},false).strain_energy;
+                // kinetic energy depends only on velocity; dt is irrelevant to that term.
+                local[1]+=solid_element(geometry[e],{m.young,m.poisson,m.density,1},v,{},{},false).kinetic_energy;
             }
-            const auto& m=materials[e];
-            local[0]+=solid_element(geometry[e],{m.young,m.poisson,m.density,0,m.neo_hookean?SolidLaw::neo_hookean:SolidLaw::linear},d,{},{},false).strain_energy;
-            // kinetic energy depends only on velocity; dt is irrelevant to that term.
-            local[1]+=solid_element(geometry[e],{m.young,m.poisson,m.density,1},v,{},{},false).kinetic_energy;
-        }
-        MPI_Allreduce(local,energy,2,MPI_DOUBLE,MPI_SUM,comm);
+        });
+        collective::check(comm,MPI_Allreduce(local,energy,2,MPI_DOUBLE,MPI_SUM,comm));
         result.strain_energy=energy[0]; result.kinetic_energy=energy[1];
         const double total=energy[0]+energy[1];
         if(!std::isfinite(total)||energy[0]<-1e-12||energy[1]<-1e-12) throw StepRejected("Invalid solid energy");

@@ -1,3 +1,4 @@
+#include "../core/collective_stage.hpp"
 #include "preconditioner/pc_internal.hpp"
 #include <algorithm>
 #include <cmath>
@@ -182,7 +183,7 @@ PcBlock make_pc_plan_impl(MPI_Comm comm,const AlgebraLayout& layout,const PlanOp
         int rank=0; MPI_Comm_rank(comm,&rank);
         MPI_Exscan(&bulk.owned,&bulk.begin,1,MPIU_INT,MPI_SUM,comm);
         if(rank==0) bulk.begin=0;
-        MPI_Allreduce(&bulk.owned,&bulk.global,1,MPIU_INT,MPI_SUM,comm);
+        collective::check(comm,MPI_Allreduce(&bulk.owned,&bulk.global,1,MPIU_INT,MPI_SUM,comm));
         common_check(comm,bulk.global>0&&bulk.global<layout.global,
             "RCR port correction requires boundary-pressure ports and a nonempty bulk");
         bulk.local_to_global.resize(bulk.owned);
@@ -194,7 +195,7 @@ PcBlock make_pc_plan_impl(MPI_Comm comm,const AlgebraLayout& layout,const PlanOp
     if(choice==5) {
         int counts[3]{},global_counts[3]{};
         for(const auto& key:layout.owned_semantics) ++counts[static_cast<int>(key.domain)];
-        MPI_Allreduce(counts,global_counts,3,MPI_INT,MPI_SUM,comm);
+        collective::check(comm,MPI_Allreduce(counts,global_counts,3,MPI_INT,MPI_SUM,comm));
         common_check(comm,global_counts[0]>0&&global_counts[1]>0&&global_counts[2]>0,
                      "monolithic_mg requires complete fluid/structure/ALE semantics");
         common_check(comm,layout.owned_reference_coordinates.size()==layout.owned_semantics.size()&&
@@ -230,7 +231,7 @@ PcBlock make_pc_plan_impl(MPI_Comm comm,const AlgebraLayout& layout,const PlanOp
     }
     int local[3]{},global[3]{};
     for(const auto& key:layout.owned_semantics) ++local[static_cast<int>(key.domain)];
-    MPI_Allreduce(local,global,3,MPI_INT,MPI_SUM,comm);
+    collective::check(comm,MPI_Allreduce(local,global,3,MPI_INT,MPI_SUM,comm));
     const bool coupled=global[1]||global[2];
     common_check(comm,global[0]>0&&(!coupled||(global[1]>0&&global[2]>0)),"recipes require independent fluid or complete FSI layout");
     const bool combined=options.velocity_solver!=1;

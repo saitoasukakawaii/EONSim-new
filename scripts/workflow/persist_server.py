@@ -196,6 +196,9 @@ def collect(root, req, q, s):
         raise ValueError("summary source mismatch")
     if summary["status"] == "PASS":
         resume._check_acceptance(batch, summary)  # raw rehash ON SERVER only
+    plan = read(batch/"resource_plan.json")
+    inspect_plan(plan, q, s)
+    cases = {case["id"]: case for case in plan["cases"]}
     results = []
     for name, result in sorted(summary["results"].items()):
         if not ID.fullmatch(name):
@@ -210,12 +213,34 @@ def collect(root, req, q, s):
             v = result.get(k)
             if type(v) in (int, float) and math.isfinite(v):
                 row[k] = v
+        spec = cases[name]["verify"]
+        row["verification_level"] = "SCREENING"
+        if spec["kind"] == "external":
+            profile = spec.get("scope", {}).get("profile")
+            row["verification_level"] = {"pipe": "SCOPED_EXTERNAL",
+                                         "pipe_timing": "TIMING_EXTERNAL"}.get(profile, "EXTERNAL")
+            audit = result.get("audit")
+            if audit:
+                from .report import manifest
+                attempt = manifest(batch, result).parent
+                verdict = attempt / relative(audit["verdict"])
+                if (verdict.parent.parent != attempt or verdict.name != "verdict.json"
+                        or verdict.resolve() != verdict.absolute() or verdict.stat().st_nlink != 1
+                        or sha256(verdict) != audit["verdict_sha256"]
+                        or read(verdict)["status"] != result["status"]):
+                    raise ValueError("external decision changed")
+                row["verdict_sha256"] = audit["verdict_sha256"]
+            elif result["status"] == "PASS":
+                raise ValueError("missing external decision")
+            else:
+                row["verification_level"] = "UNVERIFIED"
         row["metrics"] = {k: v for k, v in result.get("metrics", {}).items()
                           if k in s["metric_keys"] and type(v) in (int, float) and math.isfinite(v)}
         results.append(row)
     publish(req, q, summary["status"], "VERIFIED" if summary["status"] == "PASS" else "GATE",
             event_sha256=sha256(batch/"event.json"), plan_sha256=sha256(batch/"resource_plan.json"),
-            results=results, counts=summary["counts"], raw_transferred=False)
+            results=results, counts=summary["counts"], raw_transferred=False,
+            evidence_sha256=digest(results))
 
 
 def reconcile_pending(batch, python, src, log, fd):
