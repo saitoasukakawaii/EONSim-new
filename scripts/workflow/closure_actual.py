@@ -28,6 +28,31 @@ def monitor(path, count):
     return values.astype(float)
 
 
+def scan(weak, data, state, rhs, p, protocol):
+    """Retain the FP64 gate and independently resolve the same rows at 60 digits."""
+    residual = np.zeros_like(state)
+    scale = np.zeros_like(state)
+    for batch in weak.make_batches(data, state, p, 4096):
+        for _, cols, term in batch.apply(batch.local, split=True):
+            weak.scatter(residual, batch.test[:, :, cols], term)
+            weak.scatter(scale, batch.test[:, :, cols], abs(term))
+    error = residual-protocol.rhs_sign*rhs
+    limits = protocol.residual_atol+protocol.residual_rtol*scale
+    ratios = abs(error)/limits
+    require(np.isfinite(ratios).all() and np.isfinite(limits).all(), "invalid row ratios")
+    failing = np.flatnonzero(ratios > 1)
+    # Keep the entire failed set even when this specialized wall replay is inapplicable.
+    details = []
+    for i in sorted(set(map(int, failing)) | {93410}):
+        node, slot = map(int, data["representative"][i])
+        item = dict(row=i, node=node, slot=slot, signed_error=float(error[i]),
+                    limit=float(limits[i]), ratio=float(ratios[i]))
+        if 7 <= slot <= 9 and not data["interface"][node]:
+            item["decimal"] = replay(data, state, rhs, p, protocol, i)
+        details.append(item)
+    return dict(worst=float(ratios.max()), failed=len(failing), rows=details)
+
+
 def main(raw, bundle, settings, receipt):
     bound = read(receipt)
     require(bound["status"] == "PASS" and bound["arm"] == "B" and bound["step"] == 80
@@ -59,20 +84,21 @@ def main(raw, bundle, settings, receipt):
         # Monitor 0 precedes Newton. Correction i+1 ends at state i+1.
         factor = audit.correction_factor(state, states[i+1], delta, updates[i+1])
         result = weak.check_equations(data, counts, vectors, p, protocol, 4096, False)
-        row = replay(data, state, rhs, p, protocol, 93410)
+        review = scan(weak, data, state, rhs, p, protocol)
+        require(review["worst"] == result["residual"]["max_row_ratio"], "row scan mismatch")
+        row = next(item["decimal"] for item in review["rows"] if item["row"] == 93410)
         limit = max(1e-12, 1e-8*np.linalg.norm(rhs))
         passed = bool(result["passed"] and np.linalg.norm(action-rhs) <= limit and not row["exceeds"])
-        reports.append(dict(ordinal=i+1, passed=passed, damping=float(factor), row=row,
+        reports.append(dict(ordinal=i+1, passed=passed, damping=float(factor), scan=review,
                             worst=result["residual"]["max_row_ratio"],
                             linear=result["independent_linear"]["l2_true_residual"],
                             captured=float(np.linalg.norm(action-rhs)), limit=float(limit)))
     metrics = dict(weak_step=80)
     audit.check_snes_rms(residuals[0], residuals[-1], data["representative"][:, 1], 80, metrics)
-    endpoint = audit.endpoint_residual(weak, weak.make_batches(data, states[-1], p, 4096),
-                                       residuals[-1], protocol, metrics, data["representative"])
-    print(json.dumps(dict(corrections=reports, endpoint=float(endpoint), parent=sha256(receipt),
+    endpoint = scan(weak, data, states[-1], residuals[-1], p, protocol)
+    print(json.dumps(dict(corrections=reports, endpoint=endpoint, parent=sha256(receipt),
                           bundle=sha256(bundle), dt=p.dt), allow_nan=False))
-    return int(not all(r["passed"] for r in reports))
+    return int(bool(endpoint["failed"]) or not all(r["passed"] for r in reports))
 
 
 if __name__ == "__main__":
