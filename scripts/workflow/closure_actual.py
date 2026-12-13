@@ -56,7 +56,8 @@ def main(raw, bundle, settings, receipt):
         state, rhs, delta, action = vectors
         np.testing.assert_array_equal(state, states[i])
         np.testing.assert_array_equal(rhs, residuals[i])
-        factor = audit.correction_factor(state, states[i+1], delta, updates[i])
+        # Monitor 0 precedes Newton. Correction i+1 ends at state i+1.
+        factor = audit.correction_factor(state, states[i+1], delta, updates[i+1])
         result = weak.check_equations(data, counts, vectors, p, protocol, 4096, False)
         row = replay(data, state, rhs, p, protocol, 93410)
         limit = max(1e-12, 1e-8*np.linalg.norm(rhs))
