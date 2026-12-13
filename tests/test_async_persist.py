@@ -80,6 +80,35 @@ class State(unittest.TestCase):
         self.db.finish(r, "DEFERRED")
         self.assertIsNone(self.claim())
 
+    def test_four_task_bypass_and_retry(self):
+        self.db.add([task("A"), task_as("B", needs=["A"]),
+                     task("C"), task_as("D", needs=["C"])])
+        first = self.claim()
+        self.assertEqual(first["id"], "A")
+        self.db.finish(first, "DEFERRED")
+
+        def complete(name):
+            def take():
+                row = self.claim()
+                self.assertEqual(row["id"], name)
+                return row
+            self.db.finish(take(), "PUBLISH")
+            self.db.finish(take(), "DISPATCH", {"commit": COMMIT})
+            row = take()
+            request = dict(token=row["context"]["token"], commit=COMMIT)
+            self.db.finish(row, "POLL", {"request": request})
+            receipt = dict(request, status="PASS", request_sha256=digest(request))
+            self.db.finish(take(), "REVIEW", {"receipt": receipt})
+            self.db.finish(take(), "ACCEPTED", {"review": {"decision": "ACCEPT"}})
+
+        complete("C")
+        complete("D")
+        self.assertIsNone(self.claim())
+        self.db.retry("A", "DEVELOP")
+        complete("A")
+        complete("B")
+        self.assertIsNone(self.claim())
+
     def test_reject_cycle_and_changed_task(self):
         with self.assertRaises(ValueError):
             self.db.add([task_as("A", needs=["B"]), task_as("B", needs=["A"])])

@@ -1,0 +1,157 @@
+{
+  "schema": 1,
+  "scope": "review_only",
+  "base": "aff38707f63529156d4c9ae4a1f7d0a49fac372e",
+  "classifier": "a764ffb8b3b3f7d69b01a9d1060318ba268168b6",
+  "registry": "registry.json",
+  "decisions": [
+    {
+      "run_id": "865",
+      "case": "official-pipe3d-R",
+      "scopes": [
+        "matched_continuous_timing",
+        "original_logged_gates",
+        "native_nine_fields",
+        "positive_jacobian_and_interface"
+      ],
+      "result": {
+        "decision": "BLOCKED",
+        "reason": "unverified partition shard inventory"
+      }
+    },
+    {
+      "run_id": "862",
+      "case": "official-pipe3d-A",
+      "scopes": [
+        "matched_continuous_timing",
+        "original_logged_gates",
+        "native_nine_fields",
+        "positive_jacobian_and_interface"
+      ],
+      "result": {
+        "decision": "BLOCKED",
+        "reason": "unverified partition shard inventory"
+      }
+    },
+    {
+      "run_id": "863",
+      "case": "official-pipe3d-B",
+      "scopes": [
+        "matched_continuous_timing",
+        "original_logged_gates",
+        "native_nine_fields",
+        "positive_jacobian_and_interface"
+      ],
+      "result": {
+        "decision": "BLOCKED",
+        "reason": "unverified partition shard inventory"
+      }
+    },
+    {
+      "run_id": "864",
+      "case": "official-pipe3d-C",
+      "scopes": [
+        "matched_continuous_timing",
+        "original_logged_gates",
+        "native_nine_fields",
+        "positive_jacobian_and_interface"
+      ],
+      "result": {
+        "decision": "BLOCKED",
+        "reason": "unverified partition shard inventory"
+      }
+    },
+    {
+      "run_id": "941_0",
+      "case": "official-pipe3d-A",
+      "scopes": [
+        "effective_restart"
+      ],
+      "result": {
+        "decision": "REUSE",
+        "run": "941_0",
+        "reason": "matching identity and prior scoped acceptance"
+      }
+    },
+    {
+      "run_id": "941_1",
+      "case": "official-pipe3d-A",
+      "scopes": [
+        "effective_restart"
+      ],
+      "result": {
+        "decision": "REUSE",
+        "run": "941_1",
+        "reason": "matching identity and prior scoped acceptance"
+      }
+    },
+    {
+      "run_id": "941_2",
+      "case": "official-pipe3d-A",
+      "scopes": [
+        "effective_restart"
+      ],
+      "result": {
+        "decision": "REUSE",
+        "run": "941_2",
+        "reason": "matching identity and prior scoped acceptance"
+      }
+    }
+  ],
+  "diagnostics": [
+    {
+      "job": 1038,
+      "source": "06ad2eeadf7ca6b768abf8e982b46bbe3eeaa620",
+      "execution": "FAILED",
+      "action": "REVERIFY",
+      "qualification": "FAIL",
+      "scope": "B80 solve 2 row 93410",
+      "report": "CLOSURE_01_02.md",
+      "summary_sha256": "5a549ef457a60bff36205cd5d090ce1f8b801ef4c3b415ddeed78a706fe7aabb"
+    },
+    {
+      "job": 1039,
+      "source": "2e726cf61c338ea0fb5d6d1e6be7b9e27bb6c971",
+      "execution": "COMPLETED",
+      "action": "REVERIFY",
+      "qualification": "INCOMPLETE",
+      "scope": "A replay 32 ranks, steps 13/51/64/80",
+      "report": "CLOSURE_03_04.md",
+      "summary_list_sha256": "0ca3dc5943290560c70dc8346f33ee3b0e7f4bd6a16f908ce8225da56b56e25d"
+    },
+    {
+      "job": 1040,
+      "source": "89fb41302c74ccbc7400152893b005d2b86fa2f6",
+      "execution": "COMPLETED",
+      "action": "REVERIFY",
+      "qualification": "FAIL",
+      "scope": "Poiseuille end pressure drop",
+      "report": "CLOSURE_05_06.md",
+      "summary_sha256": "14832331755e620d905d503fbb62c6968824bb9a431e1087f2f7b24571ff2a64"
+    },
+    {
+      "job": 1041,
+      "source": "86209c4126cd3a1b10f5fc3ac428c333654f1523",
+      "execution": "FAILED",
+      "action": "REVERIFY",
+      "qualification": "FAIL",
+      "scope": "B80 solve 2 row 93410 relative candidates",
+      "report": "CLOSURE_01_02.md",
+      "summary_sha256": "123e7ac24c1648ccc805482436537568678d4408ee2c469de6caa12735ae72af"
+    }
+  ],
+  "qualification": {
+    "A": "INCOMPLETE",
+    "B": "INCOMPLETE",
+    "C": "FAIL",
+    "D": "INCOMPLETE",
+    "E": "FAIL",
+    "F": "INCOMPLETE",
+    "G": "INCOMPLETE",
+    "H": "BLOCKED",
+    "I": "NOT RUN",
+    "J": "BLOCKED",
+    "K": "BLOCKED"
+  },
+  "performance_authorized": false
+}
