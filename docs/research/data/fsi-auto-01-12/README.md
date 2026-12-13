@@ -1,5 +1,9 @@
 # Independent FSI evidence and ASYNC interface
 
+## FSI Block PC · 2026-12-13
+
+Development evidence only. The new Block PC candidates have no timing authorization. Existing signed scopes remain unchanged. [PC-01～18](../../../development/FSI_PC_8W.md)
+
 ## Historical and fresh work
 
 The continuous 80-step controls are R865, A862, B863 and C864. They share

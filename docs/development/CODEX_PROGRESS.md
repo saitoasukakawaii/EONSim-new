@@ -1,5 +1,9 @@
 # EONSim Codex Development Progress
 
+## FSI Block PC · 2026-12-13
+
+节点 Schur 分阶段事件、嵌套调用栈、单因素校验和 M94 能量导数负对照已开发，服务器验证待站点预算。 [PC-01～18](FSI_PC_8W.md)
+
 ## STABILIZE-01～08 · 2026-12-13
 
 已完成求解器、弱式、连续计时核验和持久恢复改动。B80 行门槛仍 FAIL，CI 规则单独人工审查。[验收记录](STABILIZE_01_08.md)

@@ -1,5 +1,9 @@
 # EONSim Codex Session Log
 
+## FSI Block PC · 2026-12-13
+
+只读核实 868、869～870 回收记录及 1044 输入，推送 deb41d3d、53f0be2c、7c9828e7，新增 Slurm 作业 0。 [PC-01～18](FSI_PC_8W.md)
+
 ## STABILIZE-01～08 · 2026-12-13
 
 1022～1036 分项记录保留失败与补验。1031 只做真实筛查，未重跑 80 步。[验收记录](STABILIZE_01_08.md)

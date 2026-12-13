@@ -1,5 +1,9 @@
 # EONSim Knowledge Log
 
+## FSI Block PC · 2026-12-13
+
+共享上三角速度求解在 PETSc 3.23.7 可复用 FS_0 事件。先核对同秩调用栈，再汇总独占时间。 [PC-01～18](../development/FSI_PC_8W.md)
+
 ## STABILIZE-01～08 · 2026-12-13
 
 阶段位移、Tet4 度量和梯度累加的逐层舍入复核解释了 B80 第二次校正的主要误差。传统 Neo-Hookean 增加微剪切解析判据。[验收记录](../development/STABILIZE_01_08.md)
