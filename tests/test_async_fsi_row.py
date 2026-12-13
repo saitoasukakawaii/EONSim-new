@@ -103,8 +103,12 @@ class HistoryTest(unittest.TestCase):
         self.assertEqual(acceleration_weights([Q(1,32)]*4, Q(1,2)),
                          (-11936, 19008, -12096, 3456))
         # BE h=1 gives d1=v1=a1=s1. Average acceleration h=2
-        # at rho=1 gives a2=2*(s2-4*s1)-s1.
-        self.assertEqual(acceleration_weights([1,2], 1), (-9, 2))
+        # at rho=1 gives d2 = d1 + 2*v1 + a1 + a2.
+        weights = acceleration_weights([1,2], 1)
+        for s1, s2 in [(1,0), (0,1), (7,-3)]:
+            d2 = 2*s2-s1
+            a2 = d2-s1-2*s1-s1
+            self.assertEqual(weights[0]*s1+weights[1]*s2, a2)
         for bad in ([], [0], [1,-1]):
             with self.assertRaises(ValueError):
                 acceleration_weights(bad, Q(1,2))
