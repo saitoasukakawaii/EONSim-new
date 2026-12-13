@@ -5,6 +5,7 @@
 #include "eonsim/action_lanes.hpp"
 #include "eonsim/quadrature.hpp"
 #include "eonsim/solid_element.hpp"
+#include "eonsim/meshopt_kernels.hpp"
 #include <cmath>
 namespace eonsim {
 FsiElementData::FsiElementData(const Tet4Topology::Nodal<Point>& coordinates)
@@ -25,10 +26,7 @@ FsiStepMeshElasticity::FsiStepMeshElasticity(const Tet4Topology::Nodal<Point>& r
     gradients=g.gradients;
     weighted_lambda=weight*lambda;
     weighted_mu=weight*mu;
-    for(int k=0;k<Tet4Vector::dofs;++k) for(int l=0;l<Tet4Vector::dofs;++l)
-        stiffness[Tet4Vector::matrix(k,l)]=weight*linear_elastic_stiffness(
-            g.gradients[Tet4Vector::node(k)],g.gradients[Tet4Vector::node(l)],
-            Tet4Vector::component(k),Tet4Vector::component(l),lambda,mu);
+    stiffness=meshopt::elasticity(g,lambda,mu,weight);
 }
 namespace {
 constexpr int kinematic_components=2*Space3::dimension;

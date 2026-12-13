@@ -603,4 +603,7 @@
             --work "${CMAKE_CURRENT_BINARY_DIR}/parallel_verification")
     set_tests_properties(poisson_parallel PROPERTIES
         TIMEOUT 120 ENVIRONMENT "OMP_NUM_THREADS=1;OPENBLAS_NUM_THREADS=1;MKL_NUM_THREADS=1")
+    add_test(NAME meshopt_tet4_cli COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_meshopt.py" $<TARGET_FILE:eonsim-meshopt>)
+    set_tests_properties(meshopt_tet4_cli PROPERTIES TIMEOUT 180 LABELS "core;rank-1")
     include("${CMAKE_CURRENT_LIST_DIR}/EONSimTestLabels.cmake")
