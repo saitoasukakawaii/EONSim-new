@@ -35,7 +35,7 @@ class BlockTrace {
         std::array<Stat,256> stats{};
         PetscLogEvent events[count]{};
         PetscObject root=nullptr;
-        int depth=0,used=0,rank=0,ordinal=0;
+        int attempt=0,depth=0,used=0,rank=0,ordinal=0;
         bool invalid=false;
         int lookup(PetscLogEvent event) const {
             for(int i=0;i<count;++i) if(events[i]==event) return i;
@@ -82,13 +82,14 @@ class BlockTrace {
         void report() const {
             for(int i=0;i<used;++i) {
                 const auto& s=stats[i];
-                std::fprintf(stderr,"block_trace rank=%d correction=%d object=%llu prefix=%s role=%s calls=%lld its=%lld inclusive=%.12g self=%.12g\n",
-                    rank,ordinal,static_cast<unsigned long long>(s.id),*s.prefix?s.prefix:"-",s.role,
+                std::fprintf(stderr,"block_trace rank=%d attempt=%d correction=%d object=%llu prefix=%s role=%s calls=%lld its=%lld inclusive=%.12g self=%.12g\n",
+                    rank,attempt,ordinal,static_cast<unsigned long long>(s.id),*s.prefix?s.prefix:"-",s.role,
                     s.calls,s.iterations,s.inclusive,s.self);
             }
         }
     };
     inline static thread_local State* active=nullptr;
+    inline static thread_local int sequence=0;
     std::unique_ptr<State> state;
     PetscLogHandler handler=nullptr;
     static PetscErrorCode begin(PetscLogEvent e,int,PetscObject obj,PetscObject,PetscObject,PetscObject) {
@@ -143,6 +144,7 @@ public:
     explicit BlockTrace(KSP ksp) {
         if(active) throw std::runtime_error("Nested BlockTrace");
         state=std::make_unique<State>();
+        state->attempt=++sequence;
         state->root=reinterpret_cast<PetscObject>(ksp);
         MPI_Comm_rank(PetscObjectComm(state->root),&state->rank);
         const char* names[]={"KSPSolve","PCApply","PCSetUp","KSPSolve_FS_Low",
