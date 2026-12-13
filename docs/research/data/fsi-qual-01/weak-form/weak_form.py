@@ -129,25 +129,29 @@ def fluid(q, physics, x, old_d, grad_accepted, history, split=False):
 
 
 def solid(v, physics, ref_volume, grad, old_velocity, displacement_ref, mass_factor, split=False):
-    displacement = displacement_ref + (physics.wall_beta_over_gamma * physics.dt) * v
-    a = (v - old_velocity) * mass_factor
+    chain = np.longdouble(physics.wall_beta_over_gamma) * np.longdouble(physics.dt)
+    displacement = displacement_ref + chain * v.astype(np.result_type(v.dtype, np.longdouble), copy=False)
+    acceleration = (v - old_velocity) * mass_factor
     # The gradient annihilates a common translation. Remove it before
     # multiplying by the reference gradients to avoid cancellation in M94.
     h = transpose(displacement[:, 1:] - displacement[:, :1]) @ grad[:, 1:]
     ht = transpose(h)
     tr = trace(h)
-    dilation = tr + (tr**2 - trace(h @ h)) / 2 + np.linalg.det(h)
+    a, b, c = h.transpose(1, 0, 2)
+    dilation = tr + (tr**2 - trace(h @ h)) / 2 + np.sum(a * np.cross(b, c), axis=1)
     if np.any(dilation.real <= -1):
         raise ValueError("Nonpositive solid deformation Jacobian")
     i1_shift = 2 * tr + (h * h).sum(axis=(1, 2))
-    inv_t = transpose(np.linalg.inv(I3 + h))
+    a, b, c = (I3 + h).transpose(1, 0, 2)
+    cofactors = np.stack((np.cross(b, c), np.cross(c, a), np.cross(a, b)), axis=1)
+    inv_t = cofactors / (1 + dilation)[:, None, None]
     young, poisson = physics.solid_young, physics.solid_poisson
     mu, bulk = young / (2 * (1 + poisson)), young / (3 * (1 - 2 * poisson))
     iso = mu * np.exp((-2 / 3) * np.log1p(dilation))
     dev = h + ht + h @ ht - isotropic(i1_shift / 3)
     piola = (iso[:, None, None] * dev + isotropic(bulk * dilation)) @ inv_t
     weight = ref_volume[:, None, None]
-    inertia = physics.solid_density * (MASS @ a)
+    inertia = physics.solid_density * (MASS @ acceleration)
     internal = grad @ transpose(piola)
     if split:
         return (("solid_inertia", slice(None), weight * inertia), ("solid_m94", slice(None), weight * internal))

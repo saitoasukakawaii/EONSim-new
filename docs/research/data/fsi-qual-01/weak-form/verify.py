@@ -136,7 +136,17 @@ class Batch:
 
 def make_batches(data, state, physics, size):
     x, old, root, interface = (data[k] for k in ("xyz", "previous", "free_row", "interface"))
-    u_ref, ale_ref, ale_factor, v_ref, d_ref, mass = weak.time_lifts(physics, old, data, interface)
+    u_ref, ale_ref, ale_factor, _, _, mass = weak.time_lifts(physics, old, data, interface)
+    # The wall displacement lift feeds a stiff constitutive law. Keep its
+    # arithmetic, and the solid reference gradients, in extended precision.
+    af, am, gamma, dt, q = map(np.longdouble, (physics.alpha_f, physics.alpha_m, physics.gamma,
+                                            physics.dt, physics.wall_beta_over_gamma))
+    solid_v = old[:, 7:10].astype(np.longdouble)
+    solid_a = data["solid_acceleration"].astype(np.longdouble)
+    solid_d = data["solid_displacement"].astype(np.longdouble)
+    v_ref = solid_v + af*dt*(1 - gamma/am)*solid_a
+    d_ref = solid_d + dt*(af - q)*solid_v + af*dt**2*(0.5 - q)*solid_a
+    solid_mass = am/(af*gamma*dt)
     stage = np.where(root >= 0, state[root], 0.)
     scale = np.ones_like(stage)
     scale[interface,4:7] = physics.wall_beta_over_gamma * physics.dt
@@ -160,8 +170,8 @@ def make_batches(data, state, physics, size):
                 require(np.all((previous/base > 0) & (current/base > 0)), "Inverted accepted or stage ALE cell")
                 args = (x[nodes], old[nodes,4:7], grad, (u_ref[nodes],ale_ref[nodes],ale_factor[nodes],mass))
             elif key == "solid_tets":
-                det, grad = weak.tetrahedron(x[nodes])
-                args = (weak.volume(det), grad, v_ref[nodes], d_ref[nodes], mass)
+                det, grad = weak.tetrahedron(x[nodes].astype(np.longdouble))
+                args = (weak.volume(det), grad, v_ref[nodes], d_ref[nodes], solid_mass)
             else:
                 test_slots = test[nodes,:3]
                 other = data["pressure_opposite"][i:i+size]
