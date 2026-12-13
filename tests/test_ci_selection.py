@@ -423,7 +423,12 @@ class SelectionTests(unittest.TestCase):
             self.assertTrue(entry['ranks'])
             self.assertTrue(set(entry['ranks']) <= {1,2,4})
             for target in entry['targets']:
-                self.assertTrue(target=='eonsim' or (ROOT/'tests'/f'{target}.cpp').exists(),target)
+                # Installed applications have explicit source paths; keep all
+                # verification executables subject to the existing source check.
+                applications = {'eonsim': 'src/main.cpp',
+                                'eonsim-meshopt': 'apps/meshopt_main.cpp'}
+                source = applications.get(target, f'tests/{target}.cpp')
+                self.assertTrue((ROOT/source).is_file(), target)
 
     def test_exact_names_reject_empty_duplicate_and_unknown(self):
         for names in ([], ['poisson_verification']*2, ['poisson.*'], 'poisson_verification'):
