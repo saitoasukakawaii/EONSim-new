@@ -14,13 +14,14 @@ void require_all(MPI_Comm comm,bool ok,const char* message) {
     int a=ok?1:0,b=0;MPI_Allreduce(&a,&b,1,MPI_INT,MPI_MIN,comm);
     if(!b)throw std::runtime_error(message);
 }
+constexpr int fixture_cells=8;
 MeshPartition geometry(bool multi) {
     MeshPartition m;m.general3d=true;
-    const auto node=[](int i,int j,int k){return static_cast<LocalId>(i+3*(j+2*k));};
-    for(int k=0;k<2;++k)for(int j=0;j<2;++j)for(int i=0;i<3;++i)
+    const auto node=[](int i,int j,int k){return static_cast<LocalId>(i+(fixture_cells+1)*(j+2*k));};
+    for(int k=0;k<2;++k)for(int j=0;j<2;++j)for(int i=0;i<=fixture_cells;++i)
         m.nodes.push_back({101+17*static_cast<GlobalId>(m.nodes.size()),{double(i),double(j),double(k)}});
-    for(int c=0;c<2;++c) {
-        Cell3D cell;cell.global_id=1009+800*c;cell.vertices=8;cell.physical_tag=multi&&c==1?20:10;
+    for(int c=0;c<fixture_cells;++c) {
+        Cell3D cell;cell.global_id=1009+800*c;cell.vertices=8;cell.physical_tag=multi&&c>=fixture_cells/2?20:10;
         cell.nodes={node(c,0,0),node(c+1,0,0),node(c+1,1,0),node(c,1,0),
                     node(c,0,1),node(c+1,0,1),node(c+1,1,1),node(c,1,1)};
         m.cells3.push_back(cell);
@@ -57,7 +58,7 @@ void verify(MPI_Comm comm,const std::filesystem::path& root) {
         const auto m=read_partition(path,rank,ranks);
         const auto space=read_scalar_hex_space(path,m,degree);
         require_all(comm,!space.cells.empty(),"Fixture needs a cell on each rank");
-        const auto sx=prepare_scalar_hex_space(global,{0,0},global,degree);
+        const auto sx=prepare_scalar_hex_space(global,std::vector<int>(fixture_cells,0),global,degree);
         HexOptions o;o.matrix_free=degree==3;
         const auto serial=optimize_hex(PETSC_COMM_SELF,global,sx,perturb(sx),o);
         const auto x=perturb(space);
@@ -68,7 +69,7 @@ void verify(MPI_Comm comm,const std::filesystem::path& root) {
             std::abs(distributed.energy_after-serial.energy_after)<1e-9&&
             std::abs(distributed.after.volume-serial.after.volume)<1e-10;
         for(std::size_t a=0;a<space.points.size();++a) {
-            if(!space.boundary_tags[a].empty()||(multi&&space.points[a][0]==1.))
+            if(!space.boundary_tags[a].empty()||(multi&&space.points[a][0]==double(fixture_cells/2)))
                 valid=valid&&distributed.coordinates[a]==x[a];
             for(int c=0;c<3;++c)valid=valid&&
                 std::abs(distributed.coordinates[a][c]-expected.at(space.entity_ids[a])[c])<2e-7;
