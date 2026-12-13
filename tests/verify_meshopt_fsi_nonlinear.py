@@ -65,6 +65,21 @@ with tempfile.TemporaryDirectory(prefix="meshopt-fsi-") as tmp:
             run(prefix+["-restart",check,"-output",resume])
             compare(paths[-1],fields(resume,ranks))
     compare(*paths)
+    adaptive=root/"adaptive.yaml"
+    acfg=json.loads(json.dumps(cfg))
+    acfg["fsi"]["mesh_hyperelastic"].update(linear_path_guard=True,
+        soft_min_mean_ratio=1.,quality_step_reduction=.5)
+    acfg["time_control"]={"minimum_dt":acfg["fsi"]["dt"]/2,"max_retries":1,"reduction":.5}
+    adaptive.write_text(json.dumps(acfg))
+    prefix=[mpiexec,"-n",2,exe,"-case",adaptive,"-partition",root/"part2"]
+    full=root/"adaptive-full.vtu"
+    log=run(prefix+["-output",full])
+    assert log.count("fsi_step=")==5 and "mesh_quality_dt_cap=" in log,log
+    check=root/"adaptive-checkpoint"
+    run(prefix+["-stop_after",1,"-checkpoint",check,"-output",root/"adaptive-part.vtu"])
+    resumed=root/"adaptive-resumed.vtu"
+    run(prefix+["-restart",check,"-output",resumed])
+    compare(fields(full,2),fields(resumed,2))
     bad=root/"bad.yaml"
     cfg["fsi"]["mesh_hyperelastic"]["min_mean_ratio"]=1.
     cfg["time_control"]={"max_retries":1,"minimum_dt":1e-5,"reduction":.5}
