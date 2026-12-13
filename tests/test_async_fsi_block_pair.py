@@ -41,6 +41,33 @@ class BlockPair(unittest.TestCase):
             with self.subTest(change=change), self.assertRaises(ValueError):
                 verify_series(plan, [rows[0], {**rows[1], **change}], lambda *_: True)
 
+    def test_distinct_upper_only(self):
+        plan, rows = self.fixture()
+        plan.update(factor_id="nodal_upper", ranks=32, threads=1,
+                    delta=["-pc_plan_schur_approx", "nodal", "nodal_upper"])
+        plan["identity"].update(protocol="b"*64, control="c"*64, candidate="d"*64)
+        prefix = "fieldsplit_fluid_fieldsplit_pressure_upper_"
+        for i, row in enumerate(rows):
+            role = row["role"]
+            tree = plan["trees"][role]
+            tree[""].update(ksp_gmres_restart="30", pc_plan_schur_approx=plan["delta"][1+i])
+            tree["fieldsplit_fluid_fieldsplit_velocity_"]["pc_type"] = "gamg"
+            tree[prefix] = dict(ksp_type="preonly", pc_type="gamg")
+            if i:
+                tree[prefix].update(pc_type="shell", shell_name="nodal_local_velocity")
+            row.update(tree=copy.deepcopy(tree), argv=command("A", 4, "nodal_upper", role),
+                       upper_distinct=True, protocol="b"*64, configuration=plan["identity"][role])
+        self.assertEqual(len(verify_series(plan, rows, lambda *_: True)), 1)
+        self.assertEqual(sum(a != b for a, b in zip(rows[0]["argv"], rows[1]["argv"])), 1)
+        for bad in (dict(upper_distinct=False), dict(configuration="c"*64),
+                    dict(protocol="e"*64), dict(pair=True)):
+            with self.assertRaises(ValueError):
+                verify_series(plan, [rows[0], {**rows[1], **bad}], lambda *_: True)
+        for tree in (plan["trees"]["candidate"], rows[1]["tree"]):
+            tree[prefix]["shell_name"] = "unknown"
+        with self.assertRaises(ValueError):
+            verify_series(plan, rows, lambda *_: True)
+
     def test_wrong_prefix(self):
         plan, rows = self.fixture()
         for tree in (plan["trees"]["candidate"], rows[1]["tree"]):
