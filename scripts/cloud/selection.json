@@ -5,6 +5,7 @@
     "meshopt_hex_transport_mpi2": {"targets":["eonsim-meshopt-hex"],"ranks":[1,2]},
     "meshopt_curved_hex_mpi2": {"targets":["verify_meshopt_hex_mpi"],"ranks":[2]},
     "meshopt_elliptic_tensor": {"targets":["eonsim-meshopt"],"ranks":[1,2]},
+    "meshopt_planar_slide": {"targets":["eonsim-meshopt"],"ranks":[1,2]},
     "meshopt_cell_metric": {"targets":["eonsim-meshopt"],"ranks":[1,2]},
     "meshopt_fsi_nonlinear": {"targets":["eonsim"],"ranks":[1,2]},
     "meshopt_nonlinear_ale_mpi1": {"targets":["verify_meshopt_ale"],"ranks":[1]},
@@ -205,6 +206,7 @@
     "nonmatching_output": {"targets": ["eonsim", "verify_nonmatching_output"], "ranks": [1, 2]}
   },
   "rules": [
+    {"paths":["include/eonsim/meshopt_slide.hpp","src/meshopt/planar_slide.cpp","include/eonsim/meshopt_gcl.hpp","include/eonsim/meshopt_kernels.hpp","include/eonsim/meshopt.hpp","src/algebra/linear_system.cpp","src/meshopt/metric_deck.cpp","apps/meshopt_main.cpp","tests/verify_meshopt_slide.py","CMakeLists.txt","cmake/EONSimModules.cmake","cmake/EONSimTests.cmake",".github/workflows/mopt-planar-slide-contract.yml"],"tests":["meshopt_planar_slide"],"python":[]},
     {"paths":[".github/workflows/mopt-hex-transport-contract.yml"],"tests":["meshopt_curved_hex","meshopt_hex_transport"],"python":["tests/test_ci_selection.py"]},
     {"paths":["include/eonsim/meshopt_hex*.hpp","src/meshopt/hex_*.cpp","apps/meshopt_hex_main.cpp","tests/verify_meshopt_hex_io.py","include/eonsim/scalar_hex_space.hpp","src/fem/scalar_hex_space.cpp","src/mesh/gmsh3d.cpp","CMakeLists.txt","cmake/EONSimModules.cmake","cmake/EONSimTests.cmake"],"tests":["meshopt_hex_transport"],"python":[]},
     {"paths":["src/meshopt/hex_optimizer.cpp","include/eonsim/meshopt_hex.hpp","src/meshopt/hex_kernels.cpp","include/eonsim/meshopt_hex_kernels.hpp","src/fem/scalar_hex_layout.cpp","src/fem/scalar_hex_space.cpp","src/mesh/scalar_hex_space_io.cpp","src/fem/form_graph.cpp","src/mesh/partition.cpp","tests/verify_meshopt_hex_mpi.cpp","cmake/EONSimTests.cmake","CMakeLists.txt","include/eonsim/form_graph.hpp","cmake/EONSimModules.cmake","include/eonsim/scalar_hex_layout.hpp","include/eonsim/scalar_hex_space.hpp"],"tests":["meshopt_curved_hex_mpi2"],"python":[]},
