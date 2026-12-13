@@ -1,4 +1,5 @@
 #include "eonsim/meshopt_hex_transport.hpp"
+#include <algorithm>
 #include <cmath>
 #include <filesystem>
 #include <fstream>
@@ -14,11 +15,13 @@ using namespace eonsim::meshopt;
 namespace {
 int integer(const std::string& s) {
     std::size_t count=0;const int x=std::stoi(s,&count);
-    if(count!=s.size())throw std::invalid_argument("Invalid integer option");return x;
+    if(count!=s.size())throw std::invalid_argument("Invalid integer option");
+    return x;
 }
 double real(const std::string& s) {
     std::size_t count=0;const double x=std::stod(s,&count);
-    if(count!=s.size()||!std::isfinite(x))throw std::invalid_argument("Invalid real option");return x;
+    if(count!=s.size()||!std::isfinite(x))throw std::invalid_argument("Invalid real option");
+    return x;
 }
 bool occupied(const fs::path& p){return fs::exists(p)||fs::is_symlink(p);}
 void quality(std::ostream& out,const HexQuality& q) {
@@ -118,6 +121,7 @@ int main(int argc,char** argv) {
                 std::error_code error;fs::remove_all(stage,error);throw;
             }
         }catch(const std::exception& e){std::cerr<<"eonsim-meshopt-hex: "<<e.what()<<'\n';code=1;}
-        if(PetscFinalize())code=1;return code;
+        if(PetscFinalize())code=1;
+        return code;
     }catch(const std::exception& e){std::cerr<<"eonsim-meshopt-hex: "<<e.what()<<'\n';return 1;}
 }
