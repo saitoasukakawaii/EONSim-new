@@ -2012,6 +2012,60 @@ void run(MPI_Comm comm) {
         catch(const std::runtime_error&) {rejected=true;}
         check(comm,rejected,"Invalid coupled GAMG configuration escaped zero-residual validation");
     }
+    {
+        ScopedOptions options;
+        options.set("-pc_plan_solid_modes","aggregate");
+        options.set("-ksp_type","fgmres");
+        auto geometry=pc_test_layout(rank,size);
+        geometry.owned_reference_coordinates.assign(geometry.owned,{{0.,0.,0.}});
+        for(PetscInt i=0;i<geometry.owned;++i)
+            geometry.owned_reference_coordinates[i][0]=geometry.owned_semantics[i].entity;
+        const auto plan=make_pc_plan(comm,geometry,"physics");
+        check(comm,plan.children[1].field_amg_velocity&&plan.children[1].rigid_velocity_modes&&
+              !plan.children[0].field_amg_velocity,"solid aggregate leaked into fluid");
+        NonlinearSystem aggregate(comm,geometry);
+        SolverConfig config; config.pc_recipe="physics";
+        auto result=aggregate.solve(config,initial,{}, {},assemble);
+        bool correct=true;
+        for(PetscInt i=0;i<geometry.owned;++i)
+            correct=correct&&std::abs(result.values[i]-(geometry.begin+i+1))<1e-10;
+        check(comm,correct,"solid field hierarchy changed exact solution");
+        auto matrix=pc_test_matrix(comm,geometry);
+        PetscOwner<KSP,KSPDestroy> solver;
+        EONSIM_PETSC(KSPCreate(comm,solver.put()));
+        EONSIM_PETSC(KSPSetOperators(solver.get(),matrix.get(),matrix.get()));
+        EONSIM_PETSC(KSPSetType(solver.get(),KSPFGMRES));
+        configure_pc_plan(comm,solver.get(),matrix.get(),plan);
+        PC solid_pc=nullptr,coarse_pc=nullptr;
+        KSP coarse=nullptr;
+        EONSIM_PETSC(KSPGetPC(child_solver(comm,solver.get(),1),&solid_pc));
+        EONSIM_PETSC(PCMGGetCoarseSolve(solid_pc,&coarse));
+        EONSIM_PETSC(KSPGetPC(coarse,&coarse_pc));
+        PetscBool diagonal=PETSC_FALSE;
+        EONSIM_PETSC(PetscObjectTypeCompare(reinterpret_cast<PetscObject>(coarse_pc),PCJACOBI,&diagonal));
+        PetscBool iterative=PETSC_FALSE;
+        EONSIM_PETSC(PetscObjectTypeCompare(reinterpret_cast<PetscObject>(coarse),KSPGMRES,&iterative));
+        check(comm,diagonal&&iterative,"non-diagonal aggregate requires a Jacobi-preconditioned coarse solve");
+    }
+    {
+        ScopedOptions options;
+        options.set("-pc_plan_solid_modes","probe");
+        auto geometry=pc_test_layout(rank,size);
+        geometry.owned_reference_coordinates.assign(geometry.owned,{{1.,2.,3.}});
+        const auto plan=make_pc_plan(comm,geometry,"physics");
+        const auto& leaf=plan.children.at(1);
+        bool correct=leaf.solid_modes==1&&leaf.solid_candidates.size()==leaf.root_rows.size();
+        for(std::size_t i=0;i<leaf.root_rows.size();++i) {
+            const auto c=geometry.owned_semantics[leaf.root_rows[i]-geometry.begin].component;
+            const auto& q=leaf.solid_candidates[i];
+            correct=correct&&q[c]==1.&&q[3+(c+1)%3]==1.+(c+2)%3&&q[3+(c+2)%3]==-1.-(c+1)%3;
+        }
+        check(comm,correct,"incorrect free solid row rotation");
+        if(rank==0) geometry.owned_reference_coordinates.clear();
+        bool rejected=false;
+        try {make_pc_plan(comm,geometry,"physics");} catch(const std::runtime_error&) {rejected=true;}
+        check(comm,rejected,"solid probe accepted incomplete reference geometry");
+    }
     for(int fault=0;fault<4;++fault) {
         ScopedOptions options; options.set("-pc_plan_velocity_solver","twolevel");
         options.set("-pc_plan_velocity_coarse_space","rigid");

@@ -4,13 +4,25 @@
 
 Metric alignment requires a left physical-coordinate transform, not just a right isotropic target. Bernstein derivative interval bounds with subdivision can certify curved Hex Jacobian positivity between quadrature samples. See [MOPT record](../development/MOPT_01_15.md); numerical qualification pending.
 
+## PC-II B · 结构单层与局部聚合
+
+PC-II B（2026-12-13）a073278d 在 1111 通过 1/2/4 秩回归，1113 实际结构误差刚体投影范数比 0.9084。1114 rigid 和 1122 restart 60 均首校正触顶，1116 复核原门槛未过。1121 检查结构主块与消元响应。新增 -pc_plan_solid_modes aggregate，仅未缩放 physics；保持默认关闭，不作性能推荐。 1124 和 1126 的四秩单层 GMRES 发生 breakdown。仅对各秩一致确认的可逆数值对角阵用精确对角逆。非对角粗层仍用 GMRES。1131 的 1/2/4 秩回归通过。1133–1137 的 55 行聚合粗层能重现刚体方向，但外层仍触顶。点平滑器不再注入无效 ASM 子选项。 b50918e9 在 1139 通过 1/2/4 秩，1141 未消费选项归零，真残量仍未达标。
+
 ## PC-II A · 冻结方程重放
 
 a444a738 在 Slurm 1117 通过直接脚本回归，与 1109 输出一致。1075 和 1106 首次 J、b 字节相同。原结构方案 100 次触顶，局部算例整块 LU 八次残量比最高 0.496394。未恢复 P、初值或许可计时。
 
+## PC-II D · B80 舍入归因
+
+b5f440bf 在 1115 通过 19 项回归，旧字段与 1071 一致。行 93410 在阶段位移舍入出现显著放大，单元 43544 的 M94 偏差最大。1.14925、1.29383 两处 FAIL 均保留。 关联结构证据 431bc885 的 1146 多秩回归通过，1148 仍触顶。1150–1152 在 100 组小例真实结构输入上验证前后平滑和 24 维粗校正，局部基底加一层重叠后仍有 8 组残量未收缩。未推广。
+
 ## FSI Block PC 验证进展 · 2026-12-13
 
 固定首个 J 与 b，单改回代或 restart 仍不达标。结构 LU 使小算例恢复收敛，生产收益待核。 [PC-01～18](../development/FSI_PC_8W.md)
+
+## PC-II D · ALE 阶段几何
+
+84ecad4f 在 1120 对 204705 个四面体与 38214 条压力行复核 B80 瞬时关系。末态体积导数与面通量差峰值 3.60e−20。跨时间步质量预算仍待独立审查。
 
 ## FSI Block PC 初始记录 · 2026-12-13
 
