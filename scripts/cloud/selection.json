@@ -1,6 +1,8 @@
 {
   "schema": 1,
   "tests": {
+    "standalone_step_mpi2": {"targets": ["verify_standalone_step_mpi"], "ranks": [2]},
+    "fsi_partition_tags": {"targets": ["eonsim"], "ranks": [2]},
     "scalar_hex_element": {"targets": ["verify_scalar_hex_element"], "ranks": [1]},
     "scalar_hex_layout_mpi1": {"targets": ["verify_scalar_hex_layout"], "ranks": [1]},
     "scalar_hex_layout_mpi2": {"targets": ["verify_scalar_hex_layout"], "ranks": [2]},
@@ -190,7 +192,13 @@
     "nonmatching_output": {"targets": ["eonsim", "verify_nonmatching_output"], "ranks": [1, 2]}
   },
   "rules": [
+    {"paths": ["src/physics/standalone_step.hpp", "tests/verify_standalone_step_mpi.cpp"], "tests": ["standalone_step_mpi2"], "python": []},
+    {"paths": ["tests/verify_fsi_partition_tags.py"], "tests": ["fsi_partition_tags"], "python": []},
     {"paths": ["scripts/workflow/*", "tests/test_async_*.py"], "tests": [], "python": ["tests/test_async_planner.py", "tests/test_async_evidence.py", "tests/test_async_review.py", "tests/test_async_controller.py", "tests/test_async_persist.py"]},
+    {"paths": ["scripts/workflow/*session*.py", "scripts/workflow/fsi_evidence.py", "scripts/workflow/planner.py", "scripts/workflow/scheduler.py", "scripts/workflow/performance.py", "scripts/workflow/codex_hook.py", "scripts/workflow/common.py", "scripts/workflow/__*.py", "scripts/workflow/notify.py", "scripts/workflow/report.py", "scripts/workflow/resume.py", "scripts/workflow/persist*.py", "tests/test_async_*session*.py"], "tests": [], "python": ["tests/test_async_codex_session.py", "tests/test_async_session_controller.py"]},
+    {"paths": ["scripts/workflow/fsi_*.py", "scripts/workflow/examples/fsi_*.py", "scripts/workflow/verify.py", "scripts/workflow/common.py", "tests/test_async_fsi_*.py", "docs/research/data/fsi-auto-01-12/*.py", "docs/research/data/fsi-auto-01-12/registry.json", "docs/research/data/fsi-qual-01/replay_power.py", "docs/research/data/fsi-qual-02/frozen_reference.py", "docs/research/data/fsi-qual-03/run_pipe_screen.py", "docs/research/data/fsi-validation-01/field-comparison/tools/*.py", "docs/research/data/fsi-validation-01/trajectory/tools/*.py"], "tests": [], "python": ["tests/test_async_fsi_external.py", "tests/test_async_fsi_weak_bundle.py"]},
+    {"paths": ["docs/research/data/fsi-qual-01/weak-form/*.py", "docs/research/data/fsi-qual-01/weak-form/requirements.txt"], "tests": [], "python": ["docs/research/data/fsi-qual-01/weak-form/test_verify.py", "tests/test_async_fsi_external.py", "tests/test_async_fsi_weak_bundle.py"]},
+    {"paths": ["scripts/cloud/selection.json", "scripts/cloud/selection.py", "tests/test_ci_async_selection.py"], "tests": [], "python": ["tests/test_ci_async_selection.py"]},
     {"paths": ["src/core/collective_stage.hpp"], "tests": ["case_schema", "checkpoint_publication", "checkpoint_publication_mpi", "fsi_coo_verification", "linear_lifetime_mpi", "matrix_free_mpi2", "nonlinear_acceptance_mpi", "parallel_hdf5", "parallel_hdf5_mpi", "poisson_parallel", "scalar_assembly"], "python": []},
     {"paths": ["src/physics/scalar_driver.hpp"], "tests": ["case_schema", "element2d_oracles", "p2_space_oracles", "scalar2d_failure", "scalar2d_space", "scalar2d_time", "scalar_affine_capacity", "scalar_affine_capacity_restart", "scalar_affine_diffusion", "scalar_affine_diffusion_restart", "scalar_affine_reaction", "scalar_affine_reaction_restart", "scalar_affine_robin", "scalar_affine_robin_restart", "scalar_assembly", "scalar_capacity", "scalar_capacity_restart", "scalar_cubic_data", "scalar_cubic_data_restart", "scalar_materials_failure", "scalar_materials_restart", "scalar_materials_space", "scalar_p2_failure", "scalar_p2_restart", "scalar_p2_time", "scalar_p2_verification", "scalar_reaction", "scalar_reaction_restart", "scalar_source_regions", "scalar_source_regions_restart", "scalar_time_reaction", "scalar_time_reaction_restart", "scalar_time_robin", "scalar_time_robin_restart", "scalar_time_series", "scalar_time_series_restart", "tri_p2_oracles"], "python": []},
     {"paths": ["tests/verification_workdir.py"], "tests": ["case_schema", "reference_interface", "nonmatching_fsi", "nonmatching_output", "scalar_hex_verification", "stokes2d_verification", "stokes2d_layout", "scalar3d_verification", "scalar_time_robin", "scalar_time_robin_restart"], "python": ["tests/test_scalar_hex_reference.py", "tests/test_scalar3d_reference.py", "tests/test_scalar_time_robin_reference.py", "tests/test_stokes2d_reference.py"]},
