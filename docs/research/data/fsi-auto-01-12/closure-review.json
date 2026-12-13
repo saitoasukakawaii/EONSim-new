@@ -198,6 +198,16 @@
       "scope": "RABC 320 endpoint paths, no physical budget",
       "report": "CLOSURE_02_INTERVALS.md",
       "summary_list_sha256": "1457e9e1d1b12b3436cfbf274f41f68f06279551347a2d639867d6b0dc8fe751"
+    },
+    {
+      "job": 1053,
+      "source": "97f8e99663766ed61375b03fdbc99b806d442487",
+      "execution": "COMPLETED",
+      "action": "REVERIFY",
+      "qualification": "FAIL",
+      "scope": "Poiseuille end pressure, discrete residual attribution",
+      "report": "CLOSURE_05_06.md",
+      "summary_sha256": "1bda7cf86643954b35a978b6b39c05ff1115d1a69777a069f399d978f8fe12d0"
     }
   ],
   "qualification": {
