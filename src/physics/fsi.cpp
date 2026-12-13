@@ -154,7 +154,8 @@ double fsi_pressure(const FsiConfig& config,double time) {
 }
 template<bool Elastic>
 FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& config,
-    const FsiStageObserver* observer=nullptr,PetscInt max_dofs=20000,bool history_mode=false,bool local_actions=false,bool recompute=false)
+    const FsiStageObserver* observer=nullptr,PetscInt max_dofs=20000,bool history_mode=false,bool local_actions=false,bool recompute=false,
+    const std::vector<OwnedYoungCell>* owned_young=nullptr)
 {
     const auto execution=read_fsi_execution(comm,mesh,config);
     if(config.inspect && !mesh.reference_projection)
@@ -350,6 +351,18 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
     // Validate replicated, bounded configuration BEFORE any nonlinear
     // collective. The local kernel lookup is dense and branch-light.
     // Each specified joined cell must have exactly one owned solid cell.
+    std::vector<double> local_young;
+    collective::local_stage(comm,"FSI owned material field setup",[&]{
+        if(!owned_young)return;
+        if(!Elastic||!dual||observer||!f.young_groups.empty()||execution.weak_form_step!=0)
+            throw std::runtime_error("Owned Young field requires dual elastic primal FSI without replicated groups or weak-form export");
+        std::vector<std::int64_t> ids;
+        for(std::size_t e=0;e<mesh.cells.size();++e)if(solid_cell[e])ids.push_back(mesh.cells[e].global_id);
+        auto values=bind_owned_young(ids,*owned_young);
+        local_young.assign(mesh.cells.size(),f.young);
+        std::size_t j=0;
+        for(std::size_t e=0;e<mesh.cells.size();++e)if(solid_cell[e])local_young[e]=values[j++];
+    });
     std::vector<int> young_group;
     std::vector<std::int64_t> group_ids;
     std::vector<int> group_index,local_matches;
@@ -434,7 +447,18 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
         }
         return local;
     };
-    const auto signature=fsi_state_signature(mesh,config,Elastic);
+    auto signature=fsi_state_signature(mesh,config,Elastic);
+    if(owned_young)collective::local_stage(comm,"FSI owned material checkpoint signature",[&]{
+        // Existing native checkpoint hashes are per-partition. Canonical
+        // mesh order preserves caller-row permutation invariance and binds
+        // all local material values to their exact joined cell IDs.
+        std::vector<double> values{double(signature>>32),double(signature&0xffffffffULL)};
+        for(std::size_t e=0;e<mesh.cells.size();++e)if(solid_cell[e]){
+            const auto id=static_cast<std::uint64_t>(mesh.cells[e].global_id);
+            values.insert(values.end(),{double(id>>32),double(id&0xffffffffULL),local_young[e]});
+        }
+        signature=state_signature(mesh,"fsi_owned_young_v1",values);
+    });
     TimeStepper clock(f.dt,f.steps,config.time_control);
     if(!config.restart.empty()) {
         output_stage(comm,"checkpoint restore",[&] {
@@ -630,7 +654,7 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
         FsiStepAssembly<Elastic> assembly{mesh,reduced,f,fluid_cell,solid_cell,data,solid_geometry,
             support_offsets,support_faces,assembly_plan,cell_blocks,halo_slots,inlet_values,inlet_nodes,
             reference_d,reference_physical,reference_body,outlet_stages,stage_inlet_scale,mesh_dt,solid_dt,
-            execution,system,workspace,accepted_state,maps,young_group};
+            execution,system,workspace,accepted_state,maps,young_group,owned_young?&local_young:nullptr};
         if(coupled_mesh&&prepared_mesh_step!=step) {
             output_stage(comm,"accepted mesh elasticity setup",[&] {
                 if(step_mesh.empty()) step_mesh.reserve(std::count(fluid_cell.begin(),fluid_cell.end(),true));
@@ -1004,6 +1028,14 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
 FsiResult solve_fsi(MPI_Comm comm,const MeshPartition& mesh,const Config& config)
 {
     return config.fsi.elastic?solve_fsi_impl<true>(comm,mesh,config):solve_fsi_impl<false>(comm,mesh,config);
+}
+FsiResult solve_fsi_with_owned_young(MPI_Comm comm,const MeshPartition& mesh,const Config& config,
+        const std::vector<OwnedYoungCell>& field) {
+    collective::local_stage(comm,"FSI owned Young API",[&]{
+        if(!config.fsi.elastic||config.fsi.domains.solid_mesh.empty()||!config.fsi.young_groups.empty())
+            throw std::runtime_error("Owned Young API requires elastic dual-domain FSI without young_groups");
+    });
+    return solve_fsi_impl<true>(comm,mesh,config,nullptr,20000,false,false,false,&field);
 }
 FsiResult solve_fsi_linearized(MPI_Comm comm,const MeshPartition& mesh,const Config& config,
         const FsiStageObserver& observer,PetscInt max_dofs) {
