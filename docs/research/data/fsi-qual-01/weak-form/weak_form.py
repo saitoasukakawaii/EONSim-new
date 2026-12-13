@@ -129,9 +129,18 @@ def fluid(q, physics, x, old_d, grad_accepted, history, split=False):
 
 
 def solid(v, physics, ref_volume, grad, old_velocity, displacement_ref, mass_factor, split=False):
-    displacement = displacement_ref + (physics.wall_beta_over_gamma * physics.dt) * v
+    if displacement_ref.dtype == np.longdouble and np.finfo(np.longdouble).nmant > 52:
+        # Optional independent audit. Form absolute displacements and the full
+        # four-term dot product in extended precision, including complex steps.
+        chain = np.longdouble(physics.wall_beta_over_gamma)*np.longdouble(physics.dt)
+        velocity = v.astype(np.clongdouble if np.iscomplexobj(v) else np.longdouble)
+        displacement = displacement_ref + chain*velocity
+        h = (transpose(displacement) @ grad).astype(v.dtype)
+        grad = grad.astype(np.float64)
+    else:
+        displacement = displacement_ref + (physics.wall_beta_over_gamma * physics.dt) * v
+        h = transpose(displacement) @ grad
     a = (v - old_velocity) * mass_factor
-    h = transpose(displacement) @ grad
     ht = transpose(h)
     tr = trace(h)
     dilation = tr + (tr**2 - trace(h @ h)) / 2 + np.linalg.det(h)

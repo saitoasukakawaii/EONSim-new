@@ -28,11 +28,11 @@ def monitor(path, count):
     return values.astype(float)
 
 
-def scan(weak, data, state, rhs, p, protocol):
+def scan(weak, data, state, rhs, p, protocol, extended_wall):
     """Retain the FP64 gate and independently resolve the same rows at 60 digits."""
     residual = np.zeros_like(state)
     scale = np.zeros_like(state)
-    for batch in weak.make_batches(data, state, p, 4096):
+    for batch in weak.make_batches(data, state, p, 4096, extended_wall=extended_wall):
         for _, cols, term in batch.apply(batch.local, split=True):
             weak.scatter(residual, batch.test[:, :, cols], term)
             weak.scatter(scale, batch.test[:, :, cols], abs(term))
@@ -53,7 +53,7 @@ def scan(weak, data, state, rhs, p, protocol):
     return dict(worst=float(ratios.max()), failed=len(failing), rows=details)
 
 
-def main(raw, bundle, settings, receipt):
+def evaluate(raw, bundle, settings, receipt, extended_wall):
     bound = read(receipt)
     require(bound["status"] == "PASS" and bound["arm"] == "B" and bound["step"] == 80
             and bound["capture_manifest"] == sha256(raw/"archive.sha256"), "parent audit")
@@ -83,8 +83,8 @@ def main(raw, bundle, settings, receipt):
         np.testing.assert_array_equal(rhs, residuals[i])
         # Monitor 0 precedes Newton. Correction i+1 ends at state i+1.
         factor = audit.correction_factor(state, states[i+1], delta, updates[i+1])
-        result = weak.check_equations(data, counts, vectors, p, protocol, 4096, False)
-        review = scan(weak, data, state, rhs, p, protocol)
+        result = weak.check_equations(data, counts, vectors, p, protocol, 4096, False, extended_wall=extended_wall)
+        review = scan(weak, data, state, rhs, p, protocol, extended_wall)
         require(review["worst"] == result["residual"]["max_row_ratio"], "row scan mismatch")
         row = next(item["decimal"] for item in review["rows"] if item["row"] == 93410)
         limit = max(1e-12, 1e-8*np.linalg.norm(rhs))
@@ -95,10 +95,17 @@ def main(raw, bundle, settings, receipt):
                             captured=float(np.linalg.norm(action-rhs)), limit=float(limit)))
     metrics = dict(weak_step=80)
     audit.check_snes_rms(residuals[0], residuals[-1], data["representative"][:, 1], 80, metrics)
-    endpoint = scan(weak, data, states[-1], residuals[-1], p, protocol)
-    print(json.dumps(dict(corrections=reports, endpoint=endpoint, parent=sha256(receipt),
-                          bundle=sha256(bundle), dt=p.dt), allow_nan=False))
-    return int(bool(endpoint["failed"]) or not all(r["passed"] for r in reports))
+    endpoint = scan(weak, data, states[-1], residuals[-1], p, protocol, extended_wall)
+    return dict(corrections=reports, endpoint=endpoint, parent=sha256(receipt),
+                bundle=sha256(bundle), dt=p.dt,
+                passed=not endpoint["failed"] and all(r["passed"] for r in reports))
+
+
+def main(raw, bundle, settings, receipt):
+    reports = {name: evaluate(raw, bundle, settings, receipt, mode)
+               for name, mode in (("fp64", False), ("extended_wall", True))}
+    print(json.dumps(reports, allow_nan=False))
+    return int(not all(item["passed"] for item in reports.values()))
 
 
 if __name__ == "__main__":
