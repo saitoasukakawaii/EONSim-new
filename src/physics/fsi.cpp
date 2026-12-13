@@ -808,7 +808,8 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
                     }
                     if(!accepted_mass_volume) values[10]=local_mass_observation(physical)[0];
                 });
-                MPI_Allreduce(MPI_IN_PLACE,values.data(),static_cast<int>(values.size()),MPI_DOUBLE,MPI_SUM,comm);
+                collective::check(comm,MPI_Allreduce(MPI_IN_PLACE,values.data(),
+                    static_cast<int>(values.size()),MPI_DOUBLE,MPI_SUM,comm));
                 std::copy_n(values.begin(),5,stage_mass.begin());
                 if(alpha_step) std::copy_n(values.begin()+5,5,endpoint_mass.begin());
                 else endpoint_mass=stage_mass;
