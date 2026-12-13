@@ -10,6 +10,7 @@ import unittest
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts/workflow"))
+from closure_history import acceleration_weights, variants
 from closure_flux import face_flux, interval_defects
 from fsi_evidence import Rejected, Unavailable
 from fsi_external import weak_scalars
@@ -95,6 +96,28 @@ class WeakReview(unittest.TestCase):
         data["interface"][1] = True
         with self.assertRaises(Unavailable):
             replay(data, [0.], [0.], p, protocol, 0)
+
+
+class HistoryTest(unittest.TestCase):
+    def test_free_grid_adjoint(self):
+        self.assertEqual(acceleration_weights([Q(1,32)]*4, Q(1,2)),
+                         (-11936, 19008, -12096, 3456))
+        # BE h=1 gives d1=v1=a1=s1. Average acceleration h=2
+        # at rho=1 gives d2 = d1 + 2*v1 + a1 + a2.
+        weights = acceleration_weights([1,2], 1)
+        for s1, s2 in [(1,0), (0,1), (7,-3)]:
+            d2 = 2*s2-s1
+            a2 = d2-s1-2*s1-s1
+            self.assertEqual(weights[0]*s1+weights[1]*s2, a2)
+        for bad in ([], [0], [1,-1]):
+            with self.assertRaises(ValueError):
+                acceleration_weights(bad, Q(1,2))
+
+    def test_accumulation(self):
+        output = variants([1e16, 1., -1e16])
+        self.assertEqual(output["forward"], 0.)
+        self.assertEqual(output["compensated"], 1.)
+        self.assertEqual(output["accurate"], 1.)
 
 
 class FluxTest(unittest.TestCase):
