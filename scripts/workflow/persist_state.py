@@ -16,6 +16,15 @@ ACTIONS = ("DEVELOP", "PUBLISH", "DISPATCH", "POLL", "REVIEW", "PR", "PR_POLL")
 MODEL = {"DEVELOP", "REVIEW"}
 TERMINAL = {"ACCEPTED", "BLOCKED_HARD", "DEFERRED"}
 MAX_RECEIPT = 256 * 1024
+NEXT = {
+    "DEVELOP": {"DEVELOP", "PUBLISH"},
+    "PUBLISH": {"PUBLISH", "DISPATCH", "DEVELOP"},
+    "DISPATCH": {"DISPATCH", "POLL"},
+    "POLL": {"POLL", "DISPATCH", "REVIEW"},
+    "REVIEW": {"REVIEW", "DEVELOP", "PR", "ACCEPTED"},
+    "PR": {"PR", "PR_POLL", "ACCEPTED"},
+    "PR_POLL": {"PR_POLL", "DEVELOP", "ACCEPTED"},
+}
 
 
 def canonical(value):
@@ -178,7 +187,7 @@ class Ledger:
                 t, phase = r["spec"], r["phase"]
                 if phase not in ACTIONS or r["inflight"] or r["due"] > now:
                     continue
-                if paused and paused[0] == "1" and phase not in ("POLL", "PR_POLL"):
+                if paused and paused[0] == "1" and phase != "POLL":
                     continue
                 if any(states[x] != "ACCEPTED" for x in t["needs"]):
                     continue
@@ -226,7 +235,26 @@ class Ledger:
             if r["inflight"] != row["inflight"] or r["phase"] != row["phase"]:
                 raise ValueError("stale operation receipt")
             t, ctx = json.loads(r["spec"]), json.loads(r["context"])
+            if phase not in NEXT[row["phase"]] | {"DEFERRED", "BLOCKED_HARD"}:
+                raise ValueError("invalid state transition")
             ctx.update(patch or {})
+            if phase in ("PR", "ACCEPTED"):
+                q, receipt = ctx.get("request", {}), ctx.get("receipt", {})
+                if (not ctx.get("token") or receipt.get("token") != ctx["token"]
+                        or q.get("token") != ctx["token"]
+                        or receipt.get("commit") != ctx.get("commit")
+                        or q.get("commit") != ctx.get("commit")
+                        or receipt.get("status") != "PASS"
+                        or receipt.get("request_sha256") != digest(q)
+                        or ctx.get("review", {}).get("decision") != "ACCEPT"):
+                    raise ValueError("acceptance requires matching server PASS and local review")
+                if phase == "ACCEPTED" and t["pr"] and (
+                        row["phase"] not in ("PR", "PR_POLL")
+                        or not SHA.fullmatch(ctx.get("merge_commit", ""))
+                        or type(ctx.get("pr_number")) is not int or ctx["pr_number"] <= 0):
+                    raise ValueError("acceptance requires a verified merged PR")
+                if phase == "PR" and not t["pr"]:
+                    raise ValueError("task does not authorize a PR")
             repairs = r["repairs"] + int(repair)
             failures = r["failures"] + 1 if failure else 0
             if repair:
