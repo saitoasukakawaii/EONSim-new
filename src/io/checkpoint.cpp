@@ -55,7 +55,7 @@ void read(hid_t file,const char* name,hid_t type,std::size_t count,void* data) {
     Handle dataset(H5Dopen2(file,name,H5P_DEFAULT),H5Dclose),space(H5Dget_space(dataset.id),H5Sclose);
     if(H5Sget_simple_extent_ndims(space.id)!=1 || H5Sget_simple_extent_npoints(space.id)!=static_cast<hssize_t>(count))
         throw std::runtime_error(std::string("Checkpoint field size mismatch: ")+name);
-    check(H5Dread(dataset.id,type,H5S_ALL,H5S_ALL,H5P_DEFAULT,data));
+    if(count)check(H5Dread(dataset.id,type,H5S_ALL,H5S_ALL,H5P_DEFAULT,data));
     space.finish(); dataset.finish();
 }
 std::filesystem::path rank_path(const std::filesystem::path& dir,int rank) { return dir/("state_rank"+std::to_string(rank)+".h5"); }
@@ -179,4 +179,58 @@ Checkpoint read_checkpoint(const std::filesystem::path& dir,const MeshPartition&
     file.finish();
     return state;
 }
+Checkpoint read_fsi_transfer(const std::filesystem::path& dir,const MeshPartition& mesh,
+                             std::uint64_t signature,const std::map<std::string,std::size_t>& sizes) {
+    std::ifstream manifest(dir/"manifest");std::string format,extra;
+    int ranks=0,step=-1;double time=0,dt=0;std::uint64_t physics=0;
+    if(!(manifest>>format>>ranks>>step>>time>>dt>>physics)||format!="EONMesh_fsi_transfer_v1"||
+       ranks!=mesh.ranks||step<=0||time<=0||dt<=0||!std::isfinite(time+dt)||manifest>>extra)
+        throw std::runtime_error("Invalid neutral FSI transfer manifest");
+    if(physics!=signature)throw std::runtime_error("FSI transfer physics signature mismatch");
+    const auto path=dir/("transfer_rank"+std::to_string(mesh.rank)+".h5");
+    Handle file(H5Fopen(path.c_str(),H5F_ACC_RDONLY,H5P_DEFAULT),H5Fclose);
+    std::uint64_t meta[9]{};read(file.id,"metadata",H5T_NATIVE_UINT64,9,meta);
+    const std::uint64_t expected[]={1,static_cast<std::uint64_t>(mesh.rank),static_cast<std::uint64_t>(mesh.ranks),
+        mesh.owned_nodes,static_cast<std::uint64_t>(mesh.owned_begin),static_cast<std::uint64_t>(mesh.global_nodes),
+        static_cast<std::uint64_t>(mesh.global_cells),signature,static_cast<std::uint64_t>(step)};
+    if(!std::equal(meta,meta+9,expected))throw std::runtime_error("FSI transfer target partition metadata mismatch");
+    double clock[2]{};read(file.id,"clock",H5T_NATIVE_DOUBLE,2,clock);
+    if(clock[0]!=time||clock[1]!=dt)throw std::runtime_error("FSI transfer clock mismatch");
+    // Compare the actual native target order, not a coordinate-only or
+    // unverified externally calculated solver fingerprint.
+    auto exact_ids=[&](const char* name,const std::vector<std::int64_t>& want) {
+        std::vector<std::int64_t> got(want.size());
+        read(file.id,name,H5T_NATIVE_INT64,got.size(),got.data());
+        if(got!=want)throw std::runtime_error(std::string("FSI transfer target identity mismatch: ")+name);
+    };
+    std::vector<std::int64_t> ids,connectivity,tags;
+    std::vector<double> xyz;
+    for(const auto& node:mesh.nodes) {
+        ids.push_back(node.global_id);xyz.insert(xyz.end(),node.position.begin(),node.position.end());
+    }
+    exact_ids("node_ids",ids);
+    std::vector<double> points(xyz.size());read(file.id,"coordinates",H5T_NATIVE_DOUBLE,points.size(),points.data());
+    if(points!=xyz)throw std::runtime_error("FSI transfer target coordinates mismatch");
+    exact_ids("algebra_ids",mesh.algebra_ids);
+    exact_ids("owners",std::vector<std::int64_t>(mesh.owners.begin(),mesh.owners.end()));
+    ids.clear();
+    for(const auto& cell:mesh.cells) {
+        ids.push_back(cell.global_id);connectivity.insert(connectivity.end(),cell.nodes.begin(),cell.nodes.end());
+        tags.push_back(cell.physical_tag);
+    }
+    exact_ids("cell_ids",ids);exact_ids("cell_nodes",connectivity);exact_ids("cell_tags",tags);
+    connectivity.clear();tags.clear();
+    for(const auto& face:mesh.boundary) {
+        connectivity.insert(connectivity.end(),face.nodes.begin(),face.nodes.end());tags.push_back(face.physical_tag);
+    }
+    exact_ids("face_nodes",connectivity);exact_ids("face_tags",tags);
+    Checkpoint result;result.step=step;result.time=time;result.next_dt=dt;
+    for(const auto& item:sizes) {
+        auto& values=result.fields[item.first];values.resize(item.second);
+        read(file.id,item.first.c_str(),H5T_NATIVE_DOUBLE,values.size(),values.data());
+        for(double x:values)if(!std::isfinite(x))throw std::runtime_error("Nonfinite FSI transfer field "+item.first);
+    }
+    file.finish();return result;
+}
+
 }
