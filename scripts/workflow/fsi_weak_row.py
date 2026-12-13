@@ -3,6 +3,7 @@
 import argparse
 from decimal import Decimal, localcontext
 import json
+import math
 from pathlib import Path
 
 import numpy as np
@@ -66,7 +67,17 @@ def element(x, d, acceleration, local, component, young, poisson, density, round
     return abs(det)*inertia/6, abs(det)*internal/6
 
 
-def replay(data, state, rhs, p, protocol, row, rounding=0, *, stage_fp64=None):
+def relative_stage(values, anchor, h, af, q):
+    """Stage difference formed before rounding the absolute stage."""
+    d, old, rate, velocity = (float(x)-float(y) for x, y in zip(values, anchor))
+    return dec(math.fsum((d, h*(af-q)*old, af*h*h*(.5-q)*rate, q*h*velocity)))
+
+
+def replay(data, state, rhs, p, protocol, row, rounding=0, *, stage_fp64=None,
+           relative=None):
+    require(relative is None or (rounding == 3 and stage_fp64 is not False
+                                 and relative in ("after", "before")),
+            "relative diagnostics require rounded stage and gradient")
     if stage_fp64 is None:
         stage_fp64 = bool(rounding)
     require(0 <= row < len(state), "invalid row")
@@ -85,7 +96,7 @@ def replay(data, state, rhs, p, protocol, row, rounding=0, *, stage_fp64=None):
         for cell, local in zip(cells, indices):
             nodes = data["solid_tets"][cell]
             x = [[dec(t) for t in point] for point in data["xyz"][nodes]]
-            d, a = [], []
+            d, a, anchors = [], [], []
             for n in nodes:
                 disp = []
                 for j in range(3):
@@ -101,9 +112,16 @@ def replay(data, state, rhs, p, protocol, row, rounding=0, *, stage_fp64=None):
                                        + dt*(alpha-beta_ratio)*float(old)
                                        + alpha*dt*dt*(.5-beta_ratio)*float(rate)
                                        + dt*beta_ratio*float(v))
+                    if relative == "before":
+                        values = (data["solid_displacement"][n, j], old, rate, v)
+                        if not d:
+                            anchors.append(values)
+                        disp[-1] = relative_stage(values, anchors[j], dt, alpha, beta_ratio)
                     if j == slot-7:
                         a.append((v-old-af*h*(1-gamma/am)*rate)*am/(af*gamma*h))
                 d.append(disp)
+            if relative == "after":
+                d = [[dec(float(v)-float(ref)) for v, ref in zip(point, d[0])] for point in d]
             mass, stress = element(x, d, a, local, slot-7, *material, rounding)
             inertia += mass
             internal += stress
@@ -153,6 +171,18 @@ def main():
     summary["order_effects"] = order_effects(
         summary["signed_error"], summary["cumulative_signed_error"]["stage"],
         metric_only["signed_error"], summary["cumulative_signed_error"]["metric"])
+    # Same FP64 metric/gradient path and high-precision constitutive law.
+    # Subtract the common reference, never use these changes to accept the RHS.
+    summary["candidate_minus_reference"] = {}
+    with localcontext() as ctx:
+        ctx.prec = 60
+        reference = Decimal(summary["signed_error"])
+        for label, mode in (("absolute", None), ("subtract_after", "after"),
+                            ("subtract_before", "before")):
+            candidate = replay(data, state, rhs, weak.weak.Physics(**settings["physics"]),
+                               weak.Protocol(**settings["protocol"]), args.row, 3, relative=mode)
+            summary["candidate_minus_reference"][label] = str(
+                Decimal(candidate["signed_error"])-reference)
     require(all(sha256(path) == hashes[key] for key, path in paths.items()), "changed input")
     print(json.dumps(dict(summary, inputs_sha256=hashes), allow_nan=False))
     return int(summary["exceeds"])

@@ -16,7 +16,7 @@ from closure_flux import face_flux, interval_defects
 from fsi_evidence import Rejected, Unavailable
 from fsi_external import weak_scalars
 from fsi_pipe_audit import correction_factor, endpoint_residual
-from fsi_weak_row import element, replay, order_effects
+from fsi_weak_row import element, replay, order_effects, relative_stage
 
 
 class WeakReview(unittest.TestCase):
@@ -59,6 +59,13 @@ class WeakReview(unittest.TestCase):
         self.assertEqual(metrics["weak_term_abs_sum"], 5.)
         self.assertEqual(metrics["weak_term_sum"], 3.)
         self.assertTrue(all(type(x) in (float, int) for x in metrics.values()))
+
+    def test_stage_increment_survives_translation(self):
+        base = (1e8, 0., 0., 0.)
+        moved = (1e8, 0., 0., 1e-9)
+        self.assertEqual(1e8+1e-9, 1e8)
+        self.assertEqual(float(relative_stage(moved, base, 2., .75, .5)), 1e-9)
+        self.assertEqual(relative_stage(base, base, 2., .75, .5), 0)
 
     def test_order_effects(self):
         values = order_effects("10", "7", "9", "4")
