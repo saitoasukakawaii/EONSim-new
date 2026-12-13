@@ -454,9 +454,10 @@ void verify_nodal_schur(MPI_Comm comm,AlgebraLayout layout,Mat matrix) {
     int size=0;
     MPI_Comm_size(comm,&size);
     struct Case { std::string recipe,approximation; bool separate; };
-    for(const auto& [recipe,approximation,separate]:std::array<Case,4>{{
-            {"physics","nodal",false},{"physics","nodal_local_velocity",false},
+    for(const auto& [recipe,approximation,separate]:std::array<Case,5>{{
+            {"physics","nodal_upper",true},{"physics","nodal",false},{"physics","nodal_local_velocity",false},
             {"physics","nodal_local_velocity",true},{"hybrid","nodal",false}}}) {
+        const bool upper_only=approximation=="nodal_upper";
         const bool local_velocity=approximation=="nodal_local_velocity";
         EONSIM_PETSC(PetscOptionsSetValue(nullptr,"-pc_plan_schur_approx",approximation.c_str()));
         if(recipe=="hybrid")
@@ -485,6 +486,20 @@ void verify_nodal_schur(MPI_Comm comm,AlgebraLayout layout,Mat matrix) {
         EONSIM_PETSC(KSPSetType(outer.get(),KSPFGMRES));
         EONSIM_PETSC(KSPSetTolerances(outer.get(),1e-12,1e-13,PETSC_DEFAULT,200));
         ScopedOptions options;
+        if(upper_only) {
+            verify_nodal_parent_scaling(comm,plan,matrix,true);
+            EONSIM_PETSC(KSPSetOptionsPrefix(outer.get(),"three_h_"));
+            for(int bad=0;bad<3;++bad) {
+                ScopedOptions invalid;
+                if(bad) invalid.set("-three_h_fieldsplit_fluid_fieldsplit_pressure_upper_ksp_type","preonly");
+                if(bad==1) invalid.set("-three_h_fieldsplit_fluid_pc_fieldsplit_schur_fact_type","lower");
+                if(bad==2) invalid.set("-three_h_fieldsplit_fluid_fieldsplit_pressure_upper_ksp_diagonal_scale","true");
+                bool rejected=false;
+                try { validate_pc_plan_options(comm,outer.get(),plan); }
+                catch(const std::runtime_error&) { rejected=true; }
+                check(comm,rejected,"nodal_upper accepted absent, non-FULL or scaled upper KSP");
+            }
+        }
         if(recipe=="physics"&&!separate) verify_nodal_parent_scaling(comm,plan,matrix,local_velocity);
         if(separate) {
             EONSIM_PETSC(KSPSetOptionsPrefix(outer.get(),"three_h_"));
@@ -560,7 +575,18 @@ void verify_nodal_schur(MPI_Comm comm,AlgebraLayout layout,Mat matrix) {
                 correct=correct&&std::abs(v-expected)<1e-11*(1+std::abs(expected));
             }
             check(comm,correct,"Nodal Schur cofactor oracle or numeric refresh failed");
-            if(separate) verify_nodal_schur_hooks(comm,dynamics_pc,pressure,oracle,factor,diagonal);
+            if(upper_only) {
+                KSP main=child_solver(comm,fluid,0,true),upper=child_solver(comm,fluid,2,true);
+                check(comm,main!=upper&&velocity_ksp!=upper,"Upper KSP alias");
+                for(KSP untouched:{main,velocity_ksp}) {
+                    PC child;
+                    PetscBool shell=PETSC_FALSE;
+                    EONSIM_PETSC(KSPGetPC(untouched,&child));
+                    EONSIM_PETSC(PetscObjectTypeCompare(reinterpret_cast<PetscObject>(child),PCSHELL,&shell));
+                    check(comm,!shell,"nodal_upper replaced main or inner response");
+                }
+                verify_nodal_a00(comm,upper,oracle,factor,diagonal);
+            } else if(separate) verify_nodal_schur_hooks(comm,dynamics_pc,pressure,oracle,factor,diagonal);
             else if(local_velocity) verify_nodal_a00(comm,velocity_ksp,oracle,factor,diagonal);
             EONSIM_PETSC(MatMult(matrix,exact.get(),rhs.get()));
             EONSIM_PETSC(VecSet(sol.get(),0.));
