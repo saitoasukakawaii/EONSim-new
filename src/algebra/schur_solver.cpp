@@ -90,7 +90,8 @@ SchurAuxiliaryOptions validate_schur_auxiliary_options(MPI_Comm comm,
 }
 void configure_schur_subsolvers(MPI_Comm comm,PC pc,
     const std::function<void(KSP)>& configure_a00,
-    const std::function<void(KSP)>& configure_second) {
+    const std::function<void(KSP)>& configure_second,
+    const std::function<void(KSP)>& independent_upper) {
     PetscInt count=0; SubSolvers sub;
     EONSIM_PETSC(PCFieldSplitSchurGetSubKSP(pc,&count,&sub.values));
     collective_check(comm,(count==2||count==3)&&sub.values,
@@ -103,7 +104,12 @@ void configure_schur_subsolvers(MPI_Comm comm,PC pc,
     // It can differ from the factor's main solve, so configuring that array
     // alone leaves the main/upper solvers with unrelated PETSc defaults.
     const std::array<KSP,3> inverse_solvers{{sub.values[0],inner,count==3?sub.values[2]:nullptr}};
+    // Check actual PETSc identities before touching any velocity KSP.
+    if(independent_upper) collective_check(comm,count==3&&sub.values[2]&&
+        sub.values[2]!=inner&&sub.values[2]!=sub.values[0]&&sub.values[2]!=sub.values[1],
+        "nodal_upper requires a distinct upper KSP");
     for(std::size_t i=0;i<inverse_solvers.size();++i) {
+        if(i==2&&independent_upper) { independent_upper(sub.values[2]); continue; }
         const auto current=inverse_solvers[i];
         if(current&&std::find(inverse_solvers.begin(),inverse_solvers.begin()+i,current)==inverse_solvers.begin()+i)
             configure_a00(current);

@@ -1,5 +1,6 @@
 #include "eonsim/nonlinear_system.hpp"
 #include "nonlinear/nonlinear_workspace.hpp"
+#include "nonlinear/block_trace.hpp"
 #include "linear/krylov_convergence.hpp"
 #include "solver_diagnostics.hpp"
 #include "eonsim/schur_solver.hpp"
@@ -326,7 +327,7 @@ NonlinearResult NonlinearSystem::solve(const SolverConfig& config,
             guarded.release();
         }
     }
-    auto error=SNESSolve(snes.get(),nullptr,x.get());
+    auto error=traced_solve(snes.get(),ksp,x.get());
     PetscInt pc_rebuild_retries=0,prior_nonlinear_iterations=0,prior_linear_iterations=0;
     if(workspace.adaptive_pc.enabled) {
         SNESConvergedReason first_reason; KSPConvergedReason first_linear_reason; PCFailedReason first_pc_failure;
@@ -385,7 +386,7 @@ NonlinearResult NonlinearSystem::solve(const SolverConfig& config,
             ++diagnostics.pc_attempt;
             workspace.linear_policy.invalidate_prediction();
             workspace.linear_policy.reset_forcing(ksp);
-            error=SNESSolve(snes.get(),nullptr,x.get());
+            error=traced_solve(snes.get(),ksp,x.get());
             EONSIM_PETSC(SNESSetTolerances(snes.get(),budget.absolute,budget.relative,budget.step,
                 budget.iterations,budget.functions));
             budget.active=false;
