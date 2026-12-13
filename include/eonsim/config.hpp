@@ -162,6 +162,9 @@ struct FsiConfig {
     bool regular_tet_stabilization=false; ///< Current, permutation-invariant metric for SUPG/PSPG and grad-div.
     double grad_div_viscosity=0; ///< Optional spatially uniform grad-div coefficient, Pa s.
     std::optional<double> mesh_elasticity_poisson; ///< Enable step-increment ALE elasticity with E=1.
+    /// Alternative to increment elasticity: fixed reference ALE diffusion.
+    std::optional<double> mesh_diffusion_power; ///< (mean fluid reference volume / cell volume)^power.
+    std::optional<Space3::Tensor<double>> mesh_diffusion_tensor; ///< Row-major SPD tensor.
     double backflow_stabilization=0;
     bool elastic=false;
     bool svfsi_time_integration=false; ///< Elastic FSI shares fluid alpha_m from the cold start, including wall displacement.

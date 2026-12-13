@@ -17,6 +17,9 @@ struct FsiStepMeshElasticity {
 struct FsiElementData {
     /// 固定参考坐标、几何与 Laplace 矩阵一次构造；trial ALE 坐标不修改这些缓存。
     explicit FsiElementData(const Tet4Topology::Nodal<Point>& coordinates);
+    /// Frozen reference-domain tensor diffusion; same mesh unknowns and sparsity.
+    FsiElementData(const Tet4Topology::Nodal<Point>& coordinates,
+                   const Space3::Tensor<double>& diffusion,double coefficient);
     const Tet4Topology::Nodal<Point> reference;
     const Tet4Geometry reference_geometry;
     const Tet4Scalar::Matrix<double> mesh_stiffness;
