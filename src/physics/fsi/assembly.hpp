@@ -107,9 +107,17 @@ template<bool Elastic> struct FsiStepAssembly {
 };
 // Reference-only stage observer. Reassemble exact reduced derivatives, with
 // frozen time/history and no dependence on the nonlinear PC's stored matrix.
+struct FsiHistoryInputs {
+    const TimeDerivative& derivative;
+    const FsiTrialState<true>& trial;
+    const std::vector<double>& endpoint_physical;
+    const std::vector<OutletState>& endpoint_outlets;
+};
+void observe_history_linearization(MPI_Comm,const FsiStepAssembly<true>&,
+    const std::vector<double>&,const FsiHistoryInputs&,FsiStageLinearizationView,const FsiStageObserver&);
 void observe_stage_linearization(MPI_Comm,const FsiStepAssembly<true>&,
     const std::vector<double>&,int step,int attempt,double evaluation_time,double dt,
-    double pressure,const FsiStageObserver&);
+    double pressure,const FsiStageObserver&,const FsiHistoryInputs* history=nullptr);
 extern template struct FsiStepAssembly<false>;
 extern template struct FsiStepAssembly<true>;
 

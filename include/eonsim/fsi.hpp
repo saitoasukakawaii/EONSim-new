@@ -48,6 +48,22 @@ FsiResult solve_fsi(MPI_Comm comm,const MeshPartition& mesh,const Config& config
  * It is a stage partial derivative, not a total transient derivative.
  */
 struct FsiStageParameters { double young,solid_density,applied_pressure; };
+/** Augmented accepted history H includes physical slots, wall displacement,
+ * alpha rates, older BE/BDF2 fields and RCR capacitor/older/rate state.
+ * R(q,H,p)=0; H_next=G(q,H,p). All five rectangular matrices are exact
+ * frozen-schedule derivatives; unused history slots have zero derivatives.
+ * Parameter order: E, solid density, constant applied pressure, then
+ * proximal R, distal R, C for each sorted outlet. Initial history is fixed
+ * unless the consumer supplies its own derivative. All handles borrowed.
+ */
+struct FsiHistoryLinearizationView {
+    Vec before,after;
+    Mat residual_history,residual_parameters;
+    Mat endpoint_stage,endpoint_history,endpoint_parameters;
+    std::vector<std::string> parameter_names;
+    int time_order;
+    bool alpha_stage;
+};
 struct FsiStageLinearizationView {
     int step,attempt;
     double evaluation_time,dt;
@@ -59,6 +75,8 @@ struct FsiStageLinearizationView {
     /// Collectively evaluate the SAME frozen stage residual at a different
     /// reduced state and/or parameter value. No time advancement or history writes.
     std::function<void(Vec,const FsiStageParameters&,Vec)> evaluate_residual;
+    Mat state_action=nullptr; ///< On-demand exact element actions and transpose, no global matrix read.
+    const FsiHistoryLinearizationView* history=nullptr; ///< Non-null only for history entry.
 };
 /** All ranks must supply a collective observer, and call it in the same order.
  * Borrowed handles and callable are valid ONLY during the callback; read-only
@@ -74,4 +92,11 @@ struct FsiStageLinearizationView {
 using FsiStageObserver=std::function<void(const FsiStageLinearizationView&)>;
 FsiResult solve_fsi_linearized(MPI_Comm comm,const MeshPartition& mesh,const Config& config,
     const FsiStageObserver& observer,PetscInt max_dofs=20000);
+/** Fixed-schedule, bounded reference history API, including restart segments.
+ * Rejects parameter-dependent pressure waveforms and step-retry schedules.
+ * Supports the native elastic BE/BDF2/alpha paths; no derivative of accept/reject
+ * decisions. Matrices assembled for audit; not a production scalable tape.
+ */
+FsiResult solve_fsi_history_linearized(MPI_Comm,const MeshPartition&,const Config&,
+    const FsiStageObserver&,PetscInt max_dofs=20000);
 }

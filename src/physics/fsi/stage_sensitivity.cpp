@@ -112,8 +112,80 @@ void evaluate_frozen(MPI_Comm comm,const Stage& a,const std::vector<double>& x,
     if(tangent){EONSIM_PETSC(MatAssemblyBegin(tangent,MAT_FINAL_ASSEMBLY));EONSIM_PETSC(MatAssemblyEnd(tangent,MAT_FINAL_ASSEMBLY));}
 }
 }
+namespace {
+struct StateAction {
+    MPI_Comm comm;
+    const Stage& a;
+    const std::vector<double>& x;
+    std::vector<double> full,local;
+    PetscOwner<Vec,VecDestroy> ghost;
+    PetscOwner<Mat,MatDestroy> shell;
+    StateAction(MPI_Comm c,const Stage& stage,const std::vector<double>& state):comm(c),a(stage),x(state){
+        const auto& l=a.reduced.algebra;
+        collective::local_stage(comm,"FSI state action workspace",[&]{full=a.expand(x);local.resize(x.size());});
+        const PetscInt count=static_cast<PetscInt>(x.size())-l.owned;
+        EONSIM_PETSC(VecCreateGhost(comm,l.owned,l.global,count,count?l.local_to_global.data()+l.owned:nullptr,ghost.put()));
+        EONSIM_PETSC(MatCreateShell(comm,l.owned,l.owned,l.global,l.global,this,shell.put()));
+        EONSIM_PETSC(MatShellSetOperation(shell.get(),MATOP_MULT,(void(*)(void))forward));
+        EONSIM_PETSC(MatShellSetOperation(shell.get(),MATOP_MULT_TRANSPOSE,(void(*)(void))transpose));
+    }
+    static PetscErrorCode apply(Mat matrix,Vec input,Vec output,bool trans){
+        PetscFunctionBeginUser;
+        void* raw=nullptr;PetscCall(MatShellGetContext(matrix,&raw));
+        auto& self=*static_cast<StateAction*>(raw);
+        try{self.action(input,output,trans);}
+        catch(const std::exception& e){SETERRQ(self.comm,PETSC_ERR_LIB,"%s",e.what());}
+        catch(...){SETERRQ(self.comm,PETSC_ERR_LIB,"FSI state action failed");}
+        PetscFunctionReturn(0);
+    }
+    static PetscErrorCode forward(Mat m,Vec x,Vec y){return apply(m,x,y,false);}
+    static PetscErrorCode transpose(Mat m,Vec x,Vec y){return apply(m,x,y,true);}
+    void action(Vec input,Vec output,bool trans){
+        const auto& l=a.reduced.algebra;
+        require_layout(comm,l,input);require_layout(comm,l,output);
+        collective::local_stage(comm,"FSI shell alias",[&]{if(input==output)throw std::invalid_argument("FSI shell input/output alias");});
+        EONSIM_PETSC(VecCopy(input,ghost.get()));EONSIM_PETSC(VecGhostUpdateBegin(ghost.get(),INSERT_VALUES,SCATTER_FORWARD));EONSIM_PETSC(VecGhostUpdateEnd(ghost.get(),INSERT_VALUES,SCATTER_FORWARD));
+        Vec v=nullptr;const PetscScalar* read=nullptr;
+        EONSIM_PETSC(VecGhostGetLocalForm(ghost.get(),&v));EONSIM_PETSC(VecGetArrayRead(v,&read));std::copy_n(read,local.size(),local.data());EONSIM_PETSC(VecRestoreArrayRead(v,&read));EONSIM_PETSC(VecGhostRestoreLocalForm(ghost.get(),&v));
+        EONSIM_PETSC(VecSet(output,0));
+        auto entry=[&](PetscInt row,PetscInt col,double value){
+            if(value==0)return;
+            const auto from=trans?row:col,to=trans?col:row;
+            EONSIM_PETSC(VecSetValue(output,to,value*local.at(fsi_local_index(l,from)),ADD_VALUES));
+        };
+        collective::local_stage(comm,"FSI on-demand element transpose",[&]{
+            std::vector<double> r,j;
+            for(std::size_t e=0;e<a.mesh.cells.size();++e){
+                const auto active=a.assembly_plan.cells[e].active;const int nd=active.dofs();
+                a.local_residual(e,full,true,active,r,j,a.workspace.unmeasured,true);
+                auto slot=[&](int i){return a.reduced.slot(Layout::dof(a.mesh.cells[e].nodes[i/active.count],
+                        active.first+i%active.count),a.mesh_dt);};
+                // Contract on the cell, then scatter. No global J access and
+                // no persistent element matrices. Distinct test/trial maps
+                // are essential for the ALE interface row elimination.
+                std::vector<double> z(nd),y(nd);
+                for(int i=0;i<nd;++i){
+                    auto gather=[&](PetscInt id,double w){z[i]+=w*local.at(fsi_local_index(l,id));};
+                    if(trans)slot(i).test(gather);else slot(i).trial(gather);
+                }
+                for(int i=0;i<nd;++i)for(int k=0;k<nd;++k)y[i]+=(trans?j[nd*k+i]:j[nd*i+k])*z[k];
+                for(int i=0;i<nd;++i){
+                    auto scatter=[&](PetscInt id,double w){if(y[i]!=0)EONSIM_PETSC(VecSetValue(output,id,w*y[i],ADD_VALUES));};
+                    if(trans)slot(i).trial(scatter);else slot(i).test(scatter);
+                }
+            }
+            for(std::size_t i=0;i<a.reduced.outlets.size();++i){
+                const auto& port=a.reduced.outlets[i];outlet_jacobian_entries(a.reduced,port,&full,a.mesh_dt,
+                    x.at(port.local),1/a.outlet_stages[i].total_impedance,a.mesh.rank==a.mesh.ranks-1,entry);
+            }
+        });
+        assemble(output);
+    }
+};
+}
 void observe_stage_linearization(MPI_Comm comm,const Stage& a,const std::vector<double>& x,
-        int step,int attempt,double evaluation_time,double dt,double pressure,const FsiStageObserver& observer){
+        int step,int attempt,double evaluation_time,double dt,double pressure,const FsiStageObserver& observer,
+        const FsiHistoryInputs* history){
     const auto& layout=a.reduced.algebra;
     collective::local_stage(comm,"stage state size",[&]{if(x.size()!=layout.local_to_global.size())throw std::logic_error("stage local layout mismatch");});
     PetscOwner<Vec,VecDestroy> state,residual,ghost;
@@ -153,6 +225,9 @@ void observe_stage_linearization(MPI_Comm comm,const Stage& a,const std::vector<
     };
     // The caller's observer is collective. Never invoke an observer on a
     // rejected step; never let a StepRejected from it enter the retry scope.
-    observer({step,attempt,evaluation_time,dt,p,layout,state.get(),residual.get(),tangent.get(),columns,eval});
+    StateAction action(comm,a,x);
+    FsiStageLinearizationView view{step,attempt,evaluation_time,dt,p,layout,state.get(),residual.get(),tangent.get(),columns,eval,action.shell.get(),nullptr};
+    if(history)observe_history_linearization(comm,a,x,*history,view,observer);
+    else observer(view);
 }
 }
