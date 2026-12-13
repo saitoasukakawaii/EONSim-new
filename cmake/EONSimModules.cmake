@@ -138,6 +138,7 @@ eonsim_module(physics SOURCES
     src/physics/fsi/boundary.cpp
     src/physics/fsi/state.cpp
     src/physics/fsi/assembly.cpp
+    src/physics/fsi/stage_sensitivity.cpp
     src/physics/motion.cpp
     src/physics/ale.cpp
     src/physics/solid.cpp

@@ -66,7 +66,7 @@ Tet4Vector::State<double> FsiStepAssembly<Elastic>::gradient_reference(std::size
 
 template<bool Elastic>
 void FsiStepAssembly<Elastic>::local_residual(std::size_t e,const std::vector<double>& full,bool tangent,
-    FsiCellComponents active,std::vector<double>& r,std::vector<double>& j,const FsiAssemblyEvents& log,bool exact_tangent) const {
+    FsiCellComponents active,std::vector<double>& r,std::vector<double>& j,const FsiAssemblyEvents& log,bool exact_tangent,const FsiStageParameters* parameters) const {
     Tet4Ale::State<double> state;
     Tet4Vector::State<double> vs,dn,vn;
     const int nd=active.dofs();
@@ -82,6 +82,9 @@ void FsiStepAssembly<Elastic>::local_residual(std::size_t e,const std::vector<do
         }
     }
     if(fluid_cell[e]) {
+        std::optional<FsiElementData> modified;
+        if(parameters){modified.emplace(data[e]);modified->inlet_pressure=parameters->applied_pressure;}
+        const auto& fluid_data=modified?*modified:data[e];
         const auto copy_residual=[&](const Tet4Ale::State<double>& fr) {
             if(active.count==Tet4Ale::components) std::copy(fr.begin(),fr.end(),r.begin());
             else for(int i=0;i<Tet4Ale::dofs;++i)
@@ -93,16 +96,16 @@ void FsiStepAssembly<Elastic>::local_residual(std::size_t e,const std::vector<do
                 j[active.index(Tet4Ale::node(i),Tet4Ale::component(i))*nd+active.index(Tet4Ale::node(k),Tet4Ale::component(k))]=fj[Tet4Ale::matrix(i,k)];
         };
         if(tangent&&!options.finite_difference) measured(log.fluid_ale_tangent,[&] {
-            const auto element=options.reduced_pc&&!exact_tangent?fsi_element_reduced_preconditioner(data[e],state):fsi_element(data[e],state);
+            const auto element=options.reduced_pc&&!exact_tangent?fsi_element_reduced_preconditioner(fluid_data,state):fsi_element(fluid_data,state);
             copy_residual(element.residual); copy_tangent(element.tangent);
         });
         else {
-            measured(log.fluid_residual,[&] {copy_residual(fsi_element_residual(data[e],state));});
-            if(tangent) measured(log.fluid_ale_tangent,[&] {copy_tangent(fsi_element_tangent_fd(data[e],state));});
+            measured(log.fluid_residual,[&] {copy_residual(fsi_element_residual(fluid_data,state));});
+            if(tangent) measured(log.fluid_ale_tangent,[&] {copy_tangent(fsi_element_tangent_fd(fluid_data,state));});
         }
     }
     if(solid_cell[e]) measured(tangent?log.solid_tangent:log.solid_residual,[&] {
-        auto sr=solid_element(solid_geometry[e],{f.young,f.poisson,f.solid_density,solid_dt,f.solid_law,mesh_dt},vs,
+        auto sr=solid_element(solid_geometry[e],{parameters?parameters->young:f.young,f.poisson,parameters?parameters->solid_density:f.solid_density,solid_dt,f.solid_law,mesh_dt},vs,
             gradient_reference(e,vs,dn),vn,tangent);
         if(!f.domains.wall_supports.empty())
             for(std::size_t i=support_offsets[e];i<support_offsets[e+1];++i)

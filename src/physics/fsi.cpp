@@ -153,7 +153,8 @@ double fsi_pressure(const FsiConfig& config,double time) {
     return config.pressure_time?config.pressure_time->value_at(config.pressure,time):config.pressure;
 }
 template<bool Elastic>
-FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& config)
+FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& config,
+    const FsiStageObserver* observer=nullptr,PetscInt max_dofs=20000)
 {
     const auto execution=read_fsi_execution(comm,mesh,config);
     if(config.inspect && !mesh.reference_projection)
@@ -194,6 +195,8 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
     using Layout=CoupledLayout<Tet4Topology,Elastic>;
     constexpr int nc=Layout::components;
     const auto& layout=reduced.algebra;
+    if(observer&&(execution.finite_difference||layout.global>max_dofs))
+        throw std::runtime_error("Stage sensitivity requires exact state tangents and a reduced layout within max_dofs");
     std::map<Tri3Topology::Nodal<LocalId>,int> boundary;
     output_stage(comm,"boundary validation",[&] {
         for(const auto& face:mesh.boundary) {
@@ -839,7 +842,12 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
             if(mesh.rank==0) std::cout << "step_retry=" << clock.retries << " time=" << clock.time << " next_dt=" << clock.next_dt << '\n';
             continue;
         }
-        // No retry scope spans a commit, checkpoint or output publication.
+        // No retry scope spans observer publication, commit, checkpoint or I/O.
+        // The stage and its accepted predecessor remain alive here. An observer
+        // must never see a failed/rejected candidate or a mutated history.
+        if constexpr(Elastic) if(observer)
+            observe_stage_linearization(comm,assembly,solved.values,step,clock.retries+1,
+                evaluation_time,dt,pressure,*observer);
         trial.commit(accepted_state,clock,next_reduced,next_physical,rcr_trial.state);
         result.fluid_force=trial.fluid_force;
         result.balance=trial.balance;
@@ -941,5 +949,17 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
 FsiResult solve_fsi(MPI_Comm comm,const MeshPartition& mesh,const Config& config)
 {
     return config.fsi.elastic?solve_fsi_impl<true>(comm,mesh,config):solve_fsi_impl<false>(comm,mesh,config);
+}
+FsiResult solve_fsi_linearized(MPI_Comm comm,const MeshPartition& mesh,const Config& config,
+        const FsiStageObserver& observer,PetscInt max_dofs) {
+    collective::local_stage(comm,"FSI stage observer setup",[&]{
+        if(!observer||!config.fsi.elastic||config.inspect||max_dofs<=0)
+            throw std::runtime_error("Stage observer requires elastic FSI, a callback and positive max_dofs");
+    });
+    PetscInt minimum=0,maximum=0;
+    collective::check(comm,MPI_Allreduce(&max_dofs,&minimum,1,MPIU_INT,MPI_MIN,comm));
+    collective::check(comm,MPI_Allreduce(&max_dofs,&maximum,1,MPIU_INT,MPI_MAX,comm));
+    if(minimum!=maximum)throw std::runtime_error("Stage observer max_dofs differs across ranks");
+    return solve_fsi_impl<true>(comm,mesh,config,&observer,max_dofs);
 }
 }

@@ -1,0 +1,158 @@
+#include "assembly.hpp"
+#include "../../core/collective_stage.hpp"
+#include "eonsim/boundary_geometry.hpp"
+#include <algorithm>
+#include <cmath>
+#include <limits>
+
+namespace eonsim::fsi_detail {
+namespace {
+using Stage=FsiStepAssembly<true>;
+using Layout=Stage::Layout;
+void require_layout(MPI_Comm comm,const AlgebraLayout& layout,Vec v){
+    collective::local_stage(comm,"stage vector layout",[&]{
+        if(!v)throw std::invalid_argument("null stage vector");
+        PetscInt size=0,begin=0,end=0;int relation=MPI_UNEQUAL;
+        EONSIM_PETSC(VecGetSize(v,&size));EONSIM_PETSC(VecGetOwnershipRange(v,&begin,&end));
+        collective::check(comm,MPI_Comm_compare(comm,PetscObjectComm((PetscObject)v),&relation));
+        if(size!=layout.global||begin!=layout.begin||end-begin!=layout.owned||
+           (relation!=MPI_IDENT&&relation!=MPI_CONGRUENT))throw std::invalid_argument("stage vector layout mismatch");
+    });
+}
+void require_parameters(MPI_Comm comm,const FsiStageParameters& p){
+    const double values[]{p.young,p.solid_density,p.applied_pressure};
+    collective::local_stage(comm,"stage parameter validation",[&]{
+        if(!(p.young>0&&p.solid_density>0)||!std::isfinite(p.young)||!std::isfinite(p.solid_density)||!std::isfinite(p.applied_pressure))
+            throw std::invalid_argument("invalid frozen stage parameters");
+    });
+    double low[3],high[3];collective::check(comm,MPI_Allreduce(values,low,3,MPI_DOUBLE,MPI_MIN,comm));
+    collective::check(comm,MPI_Allreduce(values,high,3,MPI_DOUBLE,MPI_MAX,comm));
+    for(int i=0;i<3;++i)if(low[i]!=high[i])throw std::invalid_argument("stage parameter disagreement across ranks");
+}
+void assemble(Vec v){EONSIM_PETSC(VecAssemblyBegin(v));EONSIM_PETSC(VecAssemblyEnd(v));}
+template<class Work> void local_insert(MPI_Comm comm,const char* label,Work work){
+    collective::local_stage(comm,label,work);
+}
+// Analytic partials of the SAME frozen local equations: the elastic material
+// stress is linear in E at fixed Poisson ratio for all supported solid laws;
+// inertia is linear in density; traction is linear in evaluated pressure.
+void columns(const Stage& a,std::size_t e,const std::vector<double>& full,
+        FsiCellComponents active,std::array<std::vector<double>,3>& c){
+    for(auto& v:c)v.assign(active.dofs(),0.);
+    const auto& nodes=a.mesh.cells[e].nodes;
+    if(a.fluid_cell[e]){
+        const auto& data=a.data[e];auto current=data.reference;
+        for(int i=0;i<4;++i)for(int k=0;k<3;++k)current[i][k]+=full[Layout::dof(nodes[i],Layout::mesh_offset+k)];
+        for(const auto& face:data.inlet_faces){
+            int opposite=0;while(opposite==face[0]||opposite==face[1]||opposite==face[2])++opposite;
+            Tri3Topology::Nodal<Point> xyz{{current[face[0]],current[face[1]],current[face[2]]}};
+            const auto surface=triangle_geometry(xyz,current[opposite]);
+            for(int i:face)for(int k=0;k<3;++k)c[2][active.index(i,k)]+=surface.area*surface.normal[k]/3.;
+        }
+    }
+    if(a.solid_cell[e]){
+        Tet4Vector::State<double> vs{},dn{},vn{},zero{};
+        for(int i=0;i<4;++i)for(int k=0;k<3;++k){
+            auto j=Tet4Vector::dof(i,k),node=nodes[i];
+            vs[j]=full[Layout::dof(node,Layout::structure_offset+k)];
+            dn[j]=a.reference_d[Tet4Vector::dof(node,k)];
+            vn[j]=a.reference_physical[Layout::dof(node,Layout::structure_offset+k)];
+        }
+        const auto ref=a.gradient_reference(e,vs,dn);
+        auto displacement=vs;
+        for(std::size_t i=0;i<displacement.size();++i)displacement[i]=ref[i]+a.mesh_dt*vs[i];
+        const auto& g=a.solid_geometry[e];
+        const SolidParameters unit{1.,a.f.poisson,1.,0.,a.f.solid_law,0.};
+        const auto young=solid_element(g,unit,displacement,zero,zero,false).residual;
+        for(int i=0;i<4;++i)for(int k=0;k<3;++k){
+            const int row=active.index(i,Layout::structure_offset+k);
+            c[0][row]=young[Tet4Vector::dof(i,k)];
+            for(int j=0;j<4;++j)c[1][row]+=g.volume*Tet4Topology::mass_weight(i,j)*
+                (vs[Tet4Vector::dof(j,k)]-vn[Tet4Vector::dof(j,k)])/a.solid_dt;
+        }
+    }
+}
+void evaluate_frozen(MPI_Comm comm,const Stage& a,const std::vector<double>& x,
+        const FsiStageParameters& p,Vec residual,Mat tangent,const std::array<Vec,3>* derivatives){
+    const auto& layout=a.reduced.algebra;require_parameters(comm,p);
+    EONSIM_PETSC(VecSet(residual,0.));
+    if(derivatives)for(auto v:*derivatives)EONSIM_PETSC(VecSet(v,0.));
+    std::vector<double> full,r,j;std::array<std::vector<double>,3> c;
+    local_insert(comm,"exact frozen stage assembly",[&]{
+        full=a.expand(x);
+        for(std::size_t e=0;e<a.mesh.cells.size();++e){
+            const auto active=a.assembly_plan.cells[e].active;const int nd=active.dofs();
+            a.local_residual(e,full,tangent!=nullptr,active,r,j,a.workspace.unmeasured,true,&p);
+            if(derivatives)columns(a,e,full,active,c);
+            auto slot=[&](int i){return a.reduced.slot(Layout::dof(a.mesh.cells[e].nodes[i/active.count],
+                active.first+i%active.count),a.mesh_dt);};
+            for(int row=0;row<nd;++row)slot(row).test([&](PetscInt id,double w){
+                if(r[row]!=0)EONSIM_PETSC(VecSetValue(residual,id,w*r[row],ADD_VALUES));
+                if(derivatives)for(int k=0;k<3;++k)if(c[k][row]!=0)
+                    EONSIM_PETSC(VecSetValue((*derivatives)[k],id,w*c[k][row],ADD_VALUES));
+                if(tangent)for(int col=0;col<nd;++col)if(j[nd*row+col]!=0)
+                    slot(col).trial([&](PetscInt index,double weight){
+                        EONSIM_PETSC(MatSetValue(tangent,id,index,w*j[nd*row+col]*weight,ADD_VALUES));
+                    });
+            });
+        }
+        // The stage pressure unknowns of RCR ports are part of J. Their own
+        // R/C coefficients and accepted capacitor history are held fixed here.
+        for(std::size_t i=0;i<a.reduced.outlets.size();++i){
+            const auto& port=a.reduced.outlets[i];const double pressure=x.at(port.local);
+            const bool owns=a.mesh.rank==a.mesh.ranks-1;
+            outlet_residual_entries(a.reduced,port,&full,pressure,owns?a.outlet_stages[i].flow(pressure):0.,
+                [&](PetscInt row,double value){if(value!=0)EONSIM_PETSC(VecSetValue(residual,row,value,ADD_VALUES));});
+            if(tangent)outlet_jacobian_entries(a.reduced,port,&full,a.mesh_dt,pressure,1/a.outlet_stages[i].total_impedance,owns,
+                [&](PetscInt row,PetscInt col,double value){if(value!=0)EONSIM_PETSC(MatSetValue(tangent,row,col,value,ADD_VALUES));});
+        }
+    });
+    assemble(residual);
+    if(derivatives)for(auto v:*derivatives)assemble(v);
+    if(tangent){EONSIM_PETSC(MatAssemblyBegin(tangent,MAT_FINAL_ASSEMBLY));EONSIM_PETSC(MatAssemblyEnd(tangent,MAT_FINAL_ASSEMBLY));}
+}
+}
+void observe_stage_linearization(MPI_Comm comm,const Stage& a,const std::vector<double>& x,
+        int step,int attempt,double evaluation_time,double dt,double pressure,const FsiStageObserver& observer){
+    const auto& layout=a.reduced.algebra;
+    collective::local_stage(comm,"stage state size",[&]{if(x.size()!=layout.local_to_global.size())throw std::logic_error("stage local layout mismatch");});
+    PetscOwner<Vec,VecDestroy> state,residual,ghost;
+    std::array<PetscOwner<Vec,VecDestroy>,3> owned_columns;
+    std::array<Vec,3> columns{};
+    PetscOwner<Mat,MatDestroy> tangent;
+    EONSIM_PETSC(VecCreateMPI(comm,layout.owned,layout.global,state.put()));
+    EONSIM_PETSC(VecDuplicate(state.get(),residual.put()));
+    for(int i=0;i<3;++i){EONSIM_PETSC(VecDuplicate(state.get(),owned_columns[i].put()));columns[i]=owned_columns[i].get();}
+    PetscScalar* values=nullptr;EONSIM_PETSC(VecGetArray(state.get(),&values));std::copy_n(x.data(),layout.owned,values);EONSIM_PETSC(VecRestoreArray(state.get(),&values));
+    const auto local_nz=std::min<PetscInt>(64,layout.owned),remote_nz=std::min<PetscInt>(64,layout.global-layout.owned);
+    EONSIM_PETSC(MatCreateAIJ(comm,layout.owned,layout.owned,layout.global,layout.global,
+        local_nz,nullptr,remote_nz,nullptr,tangent.put()));
+    EONSIM_PETSC(MatSetOption(tangent.get(),MAT_NEW_NONZERO_ALLOCATION_ERR,PETSC_FALSE));
+    EONSIM_PETSC(MatSetOption(tangent.get(),MAT_IGNORE_ZERO_ENTRIES,PETSC_TRUE));
+    const FsiStageParameters p{a.f.young,a.f.solid_density,pressure};
+    evaluate_frozen(comm,a,x,p,residual.get(),tangent.get(),&columns);
+    const PetscInt count=static_cast<PetscInt>(layout.local_to_global.size())-layout.owned;
+    EONSIM_PETSC(VecCreateGhost(comm,layout.owned,layout.global,count,count?layout.local_to_global.data()+layout.owned:nullptr,ghost.put()));
+    std::vector<double> trial;
+    collective::local_stage(comm,"stage evaluator scratch",[&]{trial.resize(x.size());});
+    const auto eval=[&](Vec q,const FsiStageParameters& pp,Vec result){
+        require_layout(comm,layout,q);require_layout(comm,layout,result);
+        collective::local_stage(comm,"stage evaluator alias",[&]{
+            if(q==result||result==state.get()||result==residual.get()||
+               std::find(columns.begin(),columns.end(),result)!=columns.end())
+                throw std::invalid_argument("stage evaluator requires caller-owned output");
+        });
+        EONSIM_PETSC(VecCopy(q,ghost.get()));
+        EONSIM_PETSC(VecGhostUpdateBegin(ghost.get(),INSERT_VALUES,SCATTER_FORWARD));
+        EONSIM_PETSC(VecGhostUpdateEnd(ghost.get(),INSERT_VALUES,SCATTER_FORWARD));
+        Vec local=nullptr;const PetscScalar* read=nullptr;
+        EONSIM_PETSC(VecGhostGetLocalForm(ghost.get(),&local));EONSIM_PETSC(VecGetArrayRead(local,&read));
+        std::copy_n(read,trial.size(),trial.data());
+        EONSIM_PETSC(VecRestoreArrayRead(local,&read));EONSIM_PETSC(VecGhostRestoreLocalForm(ghost.get(),&local));
+        evaluate_frozen(comm,a,trial,pp,result,nullptr,nullptr);
+    };
+    // The caller's observer is collective. Never invoke an observer on a
+    // rejected step; never let a StepRejected from it enter the retry scope.
+    observer({step,attempt,evaluation_time,dt,p,layout,state.get(),residual.get(),tangent.get(),columns,eval});
+}
+}

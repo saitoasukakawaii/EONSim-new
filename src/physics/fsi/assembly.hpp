@@ -95,7 +95,7 @@ template<bool Elastic> struct FsiStepAssembly {
     std::vector<double> expand(const std::vector<double>& x) const;
     void local_residual(std::size_t e,const std::vector<double>& full,bool tangent,
         FsiCellComponents active,std::vector<double>& r,std::vector<double>& j,const FsiAssemblyEvents& log,
-        bool exact_tangent=false) const;
+        bool exact_tangent=false,const FsiStageParameters* parameters=nullptr) const;
     void assemble_phase(const std::vector<double>& x,Vec r,Mat j,
         const std::vector<std::size_t>* cells,bool owned_phase);
     void prepare_action(const std::vector<double>& x);
@@ -105,6 +105,11 @@ template<bool Elastic> struct FsiStepAssembly {
     /// action versus assembled element tangents and an independent central residual difference.
     std::array<double,3> verify_projected_action(MPI_Comm,const std::vector<double>& x,const std::string& field);
 };
+// Reference-only stage observer. Reassemble exact reduced derivatives, with
+// frozen time/history and no dependence on the nonlinear PC's stored matrix.
+void observe_stage_linearization(MPI_Comm,const FsiStepAssembly<true>&,
+    const std::vector<double>&,int step,int attempt,double evaluation_time,double dt,
+    double pressure,const FsiStageObserver&);
 extern template struct FsiStepAssembly<false>;
 extern template struct FsiStepAssembly<true>;
 

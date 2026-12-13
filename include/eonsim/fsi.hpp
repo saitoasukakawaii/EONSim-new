@@ -4,6 +4,8 @@
 #include "eonsim/ale.hpp"
 #include <cmath>
 #include <stdexcept>
+#include <array>
+#include <functional>
 namespace eonsim {
 /** Eliminate the capacitor equation C*(pc-reference)/effective_dt = Q-(pc-pd)/Rd
  * at the common time stage. Keep the local outlet pressure as one monolithic unknown.
@@ -38,4 +40,38 @@ double fsi_pressure(const FsiConfig& config,double time);
 void write_fsi_fields(MPI_Comm comm,const std::filesystem::path& path,const FsiResult& result);
 /// collective；界面速度/位移被消元，网格界面测试行被丢弃；仅整体收敛后提交。
 FsiResult solve_fsi(MPI_Comm comm,const MeshPartition& mesh,const Config& config);
+
+/** Opt-in reference linearization of an accepted elastic FSI trial stage.
+ * Parameter order: solid Young modulus, solid density, evaluated applied
+ * pressure (NOT the base waveform parameter). All history, time coefficients,
+ * constraints, other materials and geometry reference are frozen.
+ * It is a stage partial derivative, not a total transient derivative.
+ */
+struct FsiStageParameters { double young,solid_density,applied_pressure; };
+struct FsiStageLinearizationView {
+    int step,attempt;
+    double evaluation_time,dt;
+    FsiStageParameters parameters;
+    const AlgebraLayout& layout;
+    Vec stage,residual;
+    Mat tangent; ///< Exact reduced residual Jacobian, never the reduced PC.
+    std::array<Vec,3> parameter_columns;
+    /// Collectively evaluate the SAME frozen stage residual at a different
+    /// reduced state and/or parameter value. No time advancement or history writes.
+    std::function<void(Vec,const FsiStageParameters&,Vec)> evaluate_residual;
+};
+/** All ranks must supply a collective observer, and call it in the same order.
+ * Borrowed handles and callable are valid ONLY during the callback; read-only
+ * except for the evaluator's caller-owned result vector. Do not retain them,
+ * mutate the solve state or recursively call the physical solver. Failures are
+ * fatal, not retriable time-step rejections. The observer runs after physical
+ * acceptance checks and before committing the accepted history.
+ *
+ * This is an intentionally bounded assembled reference interface, not a
+ * production matrix-free or full history adjoint API. Default solve_fsi is
+ * unchanged. max_dofs limits the separately assembled reference operator.
+ */
+using FsiStageObserver=std::function<void(const FsiStageLinearizationView&)>;
+FsiResult solve_fsi_linearized(MPI_Comm comm,const MeshPartition& mesh,const Config& config,
+    const FsiStageObserver& observer,PetscInt max_dofs=20000);
 }
