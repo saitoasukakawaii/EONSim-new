@@ -1,5 +1,13 @@
 # EONSim Codex Development Progress
 
+## MOPT-01～15 · 2026-12-13
+
+Source follow-up: Huang metric MMPDE, distributed Tet4, Q2/Q3 curved Hex target optimization with closed-cube Jacobian certificate, opt-in monolithic weighted/tensor ALE, distributed MSH2 CLI. Actual Release and cross-repo tests remain pending. No production acceptance claimed.
+
+Core baseline Release passed (49095643893); real EONMesh backend integration passed (49096828950), EONMesh PR #1 merged. Advanced core selector run 49096763433 failed on coverage rules, repaired in this alignment. Latest combined revision still requires its own numerical receipt.
+
+Core Release run 49120036260 passed 151 selected numerical contracts (zero failures/skips), including all seven meshopt contracts, and generated receipt 16679967598. Align with current main f97f397 without replacing unrelated PC/FSI work; combined revision requires its own CI.
+
 ## PC-II A · 冻结方程重放
 
 a444a738 在 Slurm 1117 通过直接脚本回归，与 1109 输出一致。1075 和 1106 首次 J、b 字节相同。原结构方案 100 次触顶，局部算例整块 LU 八次残量比最高 0.496394。未恢复 P、初值或许可计时。

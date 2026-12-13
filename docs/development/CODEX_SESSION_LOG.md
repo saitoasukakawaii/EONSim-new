@@ -1,5 +1,9 @@
 # EONSim Codex Session Log
 
+## MOPT-01～15 · 2026-12-13
+
+CI selector fix 5692021 passed selection in run 49095643893; subsequent source commits d035742 (MPI/Huang), a340c22 (FSI tensor), b68a125 (curved Q2/Q3). Added MPI CLI and independent tests; no local compiled evidence. Formula checks are not production kernel evidence.
+
 ## PC-II A · 冻结方程重放
 
 a444a738 在 Slurm 1117 通过直接脚本回归，与 1109 输出一致。1075 和 1106 首次 J、b 字节相同。原结构方案 100 次触顶，局部算例整块 LU 八次残量比最高 0.496394。未恢复 P、初值或许可计时。
