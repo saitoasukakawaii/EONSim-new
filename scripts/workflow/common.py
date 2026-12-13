@@ -43,6 +43,13 @@ def sha256(path: Path) -> str:
 
 def source() -> str:
     """Only plan or launch from the pinned, clean checkout on shared storage."""
+    # A PERSIST server uses a verified immutable archive, not a Git checkout.
+    # Keep the existing clean-Git contract for legacy ASYNC users.
+    from .persist_snapshot import MARKER, source as snapshot_source
+    if (ROOT / MARKER).exists():
+        if (ROOT / ".git").exists():
+            raise ValueError("snapshot receipt cannot replace a real Git identity")
+        return snapshot_source(ROOT)
     def git(*args):
         return subprocess.check_output(["git", *args], cwd=ROOT, text=True).strip()
     if git("status", "--porcelain", "--untracked-files=no"):
