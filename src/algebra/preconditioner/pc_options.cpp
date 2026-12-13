@@ -75,7 +75,8 @@ bool report_requested(MPI_Comm comm) { return uniform_switch(comm,"-pc_plan_repo
 PlanOptions read_plan_options(MPI_Comm comm,const std::string& recipe) {
     int choice=recipe=="physics"?1:recipe=="quantity"?2:recipe=="hybrid"?3:recipe=="added_mass"?4:recipe=="monolithic_mg"?5:0;
     int lo=0,hi=0;
-    collective::check(comm,MPI_Allreduce(&choice,&lo,1,MPI_INT,MPI_MIN,comm)); MPI_Allreduce(&choice,&hi,1,MPI_INT,MPI_MAX,comm);
+    collective::check(comm,MPI_Allreduce(&choice,&lo,1,MPI_INT,MPI_MIN,comm));
+    collective::check(comm,MPI_Allreduce(&choice,&hi,1,MPI_INT,MPI_MAX,comm));
     common_check(comm,lo==hi&&lo!=0,"recipe must be physics, quantity, hybrid, added_mass or monolithic_mg and identical on every rank");
     PlanOptions result;
     result.choice=choice;
@@ -96,7 +97,8 @@ PlanOptions read_plan_options(MPI_Comm comm,const std::string& recipe) {
     EONSIM_PETSC(PetscOptionsGetString(nullptr,nullptr,"-pc_plan_interface_smoother",smoother,sizeof(smoother),&smoother_set));
     const std::string smoother_name=smoother_set?smoother:"none";
     int patch=smoother_name=="none"?0:(smoother_name=="vanka"||smoother_name=="patch"?1:-1),patch_lo=0,patch_hi=0;
-    collective::check(comm,MPI_Allreduce(&patch,&patch_lo,1,MPI_INT,MPI_MIN,comm)); MPI_Allreduce(&patch,&patch_hi,1,MPI_INT,MPI_MAX,comm);
+    collective::check(comm,MPI_Allreduce(&patch,&patch_lo,1,MPI_INT,MPI_MIN,comm));
+    collective::check(comm,MPI_Allreduce(&patch,&patch_hi,1,MPI_INT,MPI_MAX,comm));
     common_check(comm,patch_lo==patch_hi&&patch>=0,"interface smoother must be none, vanka or patch and identical on every rank");
     bool patch_parameters=false;
     for(const char* option:{"-pc_plan_patch_precision","-pc_plan_patch_overlap","-pc_plan_patch_max_size",

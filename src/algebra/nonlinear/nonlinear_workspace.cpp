@@ -141,15 +141,21 @@ void NonlinearSystem::Workspace::initialize(MPI_Comm comm,const AlgebraLayout& l
         EONSIM_PETSC(PCFieldSplitSetType(pc,PC_COMPOSITE_MULTIPLICATIVE));
     }
     // Divergent outer methods may enter incompatible collectives during setup.
-    for(const char* key:{"-ksp_type","-ksp_pc_side","-ksp_norm_type","-ksp_rtol","-ksp_atol",
-                         "-ksp_divtol","-ksp_max_it","-ksp_gmres_restart"}) {
-        char local[128]{},root[128]{};
-        EONSIM_PETSC(PetscOptionsGetString(nullptr,nullptr,key,local,sizeof(local),nullptr));
+    {
+        const char* keys[]={"-ksp_type","-ksp_pc_side","-ksp_norm_type","-ksp_rtol",
+                            "-ksp_atol","-ksp_divtol","-ksp_max_it","-ksp_gmres_restart"};
+        constexpr auto count=sizeof(keys)/sizeof(*keys);
+        char local[count][128]{},root[count][128]{};
+        int bad=0;
+        for(size_t i=0;i<count;++i) {
+            EONSIM_PETSC(PetscOptionsGetString(nullptr,nullptr,keys[i],local[i],sizeof(local[i]),nullptr));
+            bad|=std::strlen(local[i])==sizeof(local[i])-1;
+        }
         std::memcpy(root,local,sizeof(root));
         collective::check(comm,MPI_Bcast(root,sizeof(root),MPI_CHAR,0,comm));
-        int bad=std::strcmp(root,local)!=0||std::strlen(local)==sizeof(local)-1;
+        bad|=std::memcmp(root,local,sizeof(root))!=0;
         collective::check(comm,MPI_Allreduce(MPI_IN_PLACE,&bad,1,MPI_INT,MPI_MAX,comm));
-        if(bad) throw std::runtime_error(std::string(key)+" must be identical on all ranks");
+        if(bad) throw std::runtime_error("Outer KSP options must be identical on all ranks");
     }
     EONSIM_PETSC(SNESSetFromOptions(snes.get()));
     if(semantic) validate_pc_plan_options(comm,ksp,plan);
