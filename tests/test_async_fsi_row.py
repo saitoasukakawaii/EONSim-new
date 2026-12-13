@@ -2,6 +2,7 @@
 
 from decimal import Decimal as D
 from pathlib import Path
+from fractions import Fraction as Q
 import sys
 from types import SimpleNamespace
 import unittest
@@ -9,10 +10,12 @@ import unittest
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts/workflow"))
+from closure_history import acceleration_weights, variants
+from closure_flux import face_flux, interval_defects
 from fsi_evidence import Rejected, Unavailable
 from fsi_external import weak_scalars
 from fsi_pipe_audit import correction_factor, endpoint_residual
-from fsi_weak_row import element, replay
+from fsi_weak_row import element, replay, order_effects
 
 
 class WeakReview(unittest.TestCase):
@@ -56,6 +59,22 @@ class WeakReview(unittest.TestCase):
         self.assertEqual(metrics["weak_term_sum"], 3.)
         self.assertTrue(all(type(x) in (float, int) for x in metrics.values()))
 
+    def test_order_effects(self):
+        values = order_effects("10", "7", "9", "4")
+        self.assertEqual(values, dict(stage_first="-3", metric_after_stage="-3",
+                                      metric_first="-1", stage_after_metric="-5",
+                                      interaction="-2"))
+
+    def test_rigid_rotation_and_translated_microstrain(self):
+        x = [[D(int(i == j+1)) for j in range(3)] for i in range(4)]
+        def stress(d):
+            return element(x, d, [D(0)]*4, 1, 0, D(6), D(0), D(3))[1]
+        rotation = [[-b-a, a-b, D(0)] for a, b, c in x]
+        self.assertEqual(stress(rotation), 0)
+        tiny = [[D("1e-12")*a, D(0), D(0)] for a, b, c in x]
+        self.assertGreater(stress(tiny), 0)
+        self.assertEqual(stress(tiny), stress([[v+D("1e8") for v in row] for row in tiny]))
+
     def test_affine_dilation_and_consistent_mass(self):
         # Positive unit tet, F=2I. P=K(J-1)F^-T=7I for K=2.
         x = [[D(int(i == j+1)) for j in range(3)] for i in range(4)]
@@ -77,6 +96,50 @@ class WeakReview(unittest.TestCase):
         data["interface"][1] = True
         with self.assertRaises(Unavailable):
             replay(data, [0.], [0.], p, protocol, 0)
+
+
+class HistoryTest(unittest.TestCase):
+    def test_free_grid_adjoint(self):
+        self.assertEqual(acceleration_weights([Q(1,32)]*4, Q(1,2)),
+                         (-11936, 19008, -12096, 3456))
+        # BE h=1 gives d1=v1=a1=s1. Average acceleration h=2
+        # at rho=1 gives a2=2*(s2-4*s1)-s1.
+        self.assertEqual(acceleration_weights([1,2], 1), (-9, 2))
+        for bad in ([], [0], [1,-1]):
+            with self.assertRaises(ValueError):
+                acceleration_weights(bad, Q(1,2))
+
+    def test_accumulation(self):
+        output = variants([1e16, 1., -1e16])
+        self.assertEqual(output["forward"], 0.)
+        self.assertEqual(output["compensated"], 1.)
+        self.assertEqual(output["accurate"], 1.)
+
+
+class FluxTest(unittest.TestCase):
+    def test_moving_triangle(self):
+        x = [(0,0,0), (2,0,0), (0,1,0)]
+        y = [(0,0,1), (4,0,1), (0,3,1)]
+        u = [(0,0,1)]*3
+        v = [(0,0,1), (0,0,2), (0,0,3)]
+        q = face_flux(x, y, u, v)
+        self.assertEqual(q, (1,4,5,2))
+        reverse = face_flux(x[::-1], y[::-1], u[::-1], v[::-1])
+        self.assertEqual(tuple(map(sum, zip(q, reverse))), (0,)*4)
+        self.assertEqual(face_flux(x, x, u, u), (1,0,0,0))
+        self.assertEqual(face_flux(x, [(a,b,1) for a,b,_ in x], u, u),
+                         (1,0,0,0))
+
+    def test_stage(self):
+        result = interval_defects(3, 2, [0,4,5,2], 2, Q(2,3))
+        self.assertEqual(result["geometry"], 1)
+        self.assertEqual(result["raw"], 1+2*(2+Q(5,3)+Q(1,2)))
+        self.assertEqual(result["correction"], -2*(Q(4,6)+Q(5,9)+Q(10,108)))
+        self.assertEqual(result["corrected"], 1+2*(Q(8,3)+Q(20,9)+Q(16,27)))
+        self.assertEqual(interval_defects(0,0,[0,1,0,0],1,1)["correction"], Q(-1,2))
+        for dt, stage in [(0,1), (1,2)]:
+            with self.assertRaises(ValueError):
+                interval_defects(0,0,[0]*4,dt,stage)
 
 
 if __name__ == "__main__":

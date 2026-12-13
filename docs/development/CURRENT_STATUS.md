@@ -100,3 +100,11 @@ FSI-SCALABLE-01 的独立开发分支证据见[整体求解与单节点性能](F
 4. P1/P2：继续按测量优化已实现的可选 mixed precision、matrix-free/partial assembly 与粗层；AMR、高阶三维和 GPU 等尚需相应的独立开发与验收。
 
 当前任务、具体失败和历史上下文：[队列](CODEX_TASK_QUEUE.md) · [进度](CODEX_PROGRESS.md) · [会话记录](CODEX_SESSION_LOG.md) · [路线](ROADMAP.md)。原始证据：[HPC 五项](../research/data/hpc-five-track-2026-11-26/README.md) · [RCR](../research/data/rcr-port-2026-11-26/README.md) · [高级 PC](../research/data/fsi-advanced-2026-11-26/README.md)。
+
+## CLOSURE-01/02 · 2026-12-13
+
+06ad2ee 在 89d2641 的 ALE 三次通量制造例上增加弱式舍入顺序对照。Job 1038 离线复核仍 FAIL，未改生产代码或门槛。继续检查阶段位移增量表达及区间质量预算。详见 [诊断记录](../development/CLOSURE_01_02.md)。
+
+## CLOSURE-03/04 · 2026-12-13
+
+Job 1039 在 2e726cf 上复核四个 32 秩功率重放步。缺历史 8 秩逐项证据，保留跨布局 FAIL。独立反推 C4 加速度系数，C20 逐步历史仍有缺口。[范围及误差表](../development/CLOSURE_03_04.md)

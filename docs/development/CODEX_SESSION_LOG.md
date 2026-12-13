@@ -2285,3 +2285,11 @@ unmerged and the knowledge article unpublished.
 ## PERSIST-01～18 · 2026-12-13
 
 当前执行环境的 git ls-remote 因 DNS 无法解析 github.com 失败，未连接用户本地 Windows/WSL 与 HPC。经 GitHub 连接器从 cbdd3204 创建独立分支，先上传生产代码，再上传测试并建立 draft PR #127；未触碰 main、#126 或旧 946。首轮 CI 选测日志 150909280853 显示 Python 各组 16、8、12、28、12、42、6 共 124 项通过，精确 head fd859ea3；新增 test_async_persist 12 项包含临时 Git commit/push、Git-free snapshot、替身 Slurm 丢失提交回复恢复和模型替身失败修复。选测 JSON 首次编辑格式错误，随后 1d4a2e89 修复并解析验证。33fe5dd7 增加账本合法转换与 PASS/审查双门禁，59d7161d 添加反例测试。未执行真实站点、实际模型调用、C++ 全量计算或原始计算结果传输。
+
+## CLOSURE-01/02 · 2026-12-13
+
+06ad2ee 在 89d2641 的 ALE 三次通量制造例上增加弱式舍入顺序对照。Job 1038 离线复核仍 FAIL，未改生产代码或门槛。继续检查阶段位移增量表达及区间质量预算。详见 [诊断记录](../development/CLOSURE_01_02.md)。
+
+## CLOSURE-03/04 · 2026-12-13
+
+Job 1039 在 2e726cf 上复核四个 32 秩功率重放步。缺历史 8 秩逐项证据，保留跨布局 FAIL。独立反推 C4 加速度系数，C20 逐步历史仍有缺口。[范围及误差表](../development/CLOSURE_03_04.md)

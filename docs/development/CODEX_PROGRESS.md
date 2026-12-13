@@ -1120,3 +1120,11 @@ Goal 使用说明见 CODEX_GOAL_WORKFLOW.md。Goal 负责当前线程内的多�
 ## PERSIST-01～18 · 2026-12-13
 
 PR #127（draft）从 cbdd3204 开发持久账本、本地 worktree/Codex、无 Git 服务器快照、ASYNC 计算与有界审查回传。实现范围和现场限制见 [PERSIST 说明](PERSIST_01_18.md)。保留 946 UNKNOWN、原资格阈值和 #126 的独立开发。初次 head fd859ea3 的 Core run 49060061232 选测日志 124 项 Python 通过，其中新增 12 项；网站 run 49060061211 成功。33fe5dd7 后新增状态门禁与测试，后续以实际最终 head 结果为准。真实站点及真实模型双轮未运行。
+
+## CLOSURE-01/02 · 2026-12-13
+
+06ad2ee 在 89d2641 的 ALE 三次通量制造例上增加弱式舍入顺序对照。Job 1038 离线复核仍 FAIL，未改生产代码或门槛。继续检查阶段位移增量表达及区间质量预算。详见 [诊断记录](../development/CLOSURE_01_02.md)。
+
+## CLOSURE-03/04 · 2026-12-13
+
+Job 1039 在 2e726cf 上复核四个 32 秩功率重放步。缺历史 8 秩逐项证据，保留跨布局 FAIL。独立反推 C4 加速度系数，C20 逐步历史仍有缺口。[范围及误差表](../development/CLOSURE_03_04.md)
