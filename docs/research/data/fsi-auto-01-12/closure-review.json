@@ -138,6 +138,16 @@
       "scope": "B80 solve 2 row 93410 relative candidates",
       "report": "CLOSURE_01_02.md",
       "summary_sha256": "123e7ac24c1648ccc805482436537568678d4408ee2c469de6caa12735ae72af"
+    },
+    {
+      "job": 1042,
+      "source": "4b07150ae189df3c7f0cfe0345df917925c53b69",
+      "execution": "FAILED",
+      "action": "REVERIFY",
+      "qualification": "FAIL",
+      "scope": "B80 solve 2 row 93410 FP64 element kernels and historical RHS",
+      "report": "CLOSURE_01_02.md",
+      "summary_sha256": "08178143d887d0cc0c64957b064c39ebf8877ebb30c0f444104624e2fcaa9496"
     }
   ],
   "qualification": {

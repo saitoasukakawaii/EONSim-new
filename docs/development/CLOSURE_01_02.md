@@ -31,3 +31,16 @@ REVERIFY，86209c4126cd3a1b10f5fc3ac428c333654f1523，树 c3f8c8be6fb28bd71fb86f
 这组差值未替代原 RHS 检查。生产 state.cpp 中 effective_d 已先将接受位移、速度、加速度映射到绝对参考量。仅改 solid_element.cpp 的梯度取差无法恢复已舍入的历史。assembly.cpp 的实体残量与 solid_prepare_action 缓存分别消费参考量，支承还需要绝对位移。因此本轮不直接替换共享参考量。需在两条结构路径同时提供单元相对历史，保留支承、界面、ALE 和提交回滚的绝对语义，再以完整 FP64 材料和逐行验证决定是否进入 B79 重启。
 
 本次补入 PR 134 报告所引用的 JSON，核对原表七个分类决定。该索引不作为正式签名收据。
+
+## Job 1042 · 生产双精度结构核
+
+提交 4b07150ae189df3c7f0cfe0345df917925c53b69，树 9098b918be96c56f55c07618b3e6560069f857d1，子集 9154bf8645ee6182bf4669e57b82d62d292fcfb80e53230b2d402537052c079e。GCC 11.3.0 单核，C++17、-O3 -DNDEBUG -ffp-contract=off -ffunction-sections -fdata-sections -Wl,--gc-sections。从 src/fem/tet4.cpp、src/physics/solid_element.cpp、src/physics/hyperelastic.cpp 和 [对照程序](../research/data/fsi-qual-01/weak-form/closure_kernel.cpp) 链接。ELF ea7233024aa44aa93d23bbfa5a73126ea634a43d619f7edf3e4dd5d73af5c681，result.json 摘要 08178143d887d0cc0c64957b064c39ebf8877ebb30c0f444104624e2fcaa9496。
+
+用 scripts/workflow/closure_kernel.py 依次传入可执行文件、1027 实际设置、B80 独立 bundle、第二次校正四向量。对照程序直接调用生产几何、时间映射、结构单元和缓存方向作用，独立侧仍为 60 位弱式。令参考位移为各历史量相对节点 0 的映射减去 displacement_dt 乘锚点当前速度，单元内仍加各点当前速度项。质量项不变。
+
+| 参考量 | 局部 FP64 残量精确汇总减独立参考 | 开关切线残量最大差 | 缓存 Jv 对矩阵列最大差 | 按单元最大矩阵项缩放 |
+|---|---:|---:|---:|---:|
+| 原始 | −7.34287941e−12 | 0 | 7.10543e−15 | 5.60586e−16 |
+| 相对 | −1.67841064e−13 | 0 | 7.10543e−15 | 5.67488e−16 |
+
+八个单元各测 12 个坐标方向。该对照没有复现全局 MPI 汇总或新轨迹。历史 RHS 超限，退出 1。仅用于决定下一步生产候选。
