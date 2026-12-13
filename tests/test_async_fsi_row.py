@@ -23,6 +23,21 @@ from fsi_weak_row import element, replay, order_effects, relative_stage
 
 
 class WeakReview(unittest.TestCase):
+    def test_cell_identity_and_independent_energy(self):
+        from closure_actual import compare_cells
+        ref = {i: (D(1), D(2)) for i in range(8)}
+        terms = [dict(kind="solid_tets", node=38754, entity=i, term=k, value=float(j+1))
+                 for i in ref for j, k in enumerate(("solid_inertia", "solid_m94"))]
+        terms[0]["value"] = 1.125
+        report = compare_cells(terms, ref, ref, [ref])
+        self.assertEqual(D(report[0]["delta"]), D(".125"))
+        for bad in (terms[:-1], terms+[terms[0]], [dict(terms[0], node=0)]+terms[1:]):
+            with self.assertRaises((ValueError, Unavailable)):
+                compare_cells(bad, ref, ref, [])
+        with self.assertRaises((ValueError, Unavailable)):
+            compare_cells(terms, ref, {**ref, 0: (D(1), D(3))}, [])
+
+
     def test_cancellation_and_both_monitor_conventions(self):
         x = np.array([1e20, 1., 0.])
         delta = np.array([10., 1., 0.])
