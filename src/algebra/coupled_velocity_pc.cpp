@@ -45,10 +45,19 @@ void smoother_defaults(KSP solver) {
     EONSIM_PETSC(PCASMSetOverlap(pc,1));
     const char* prefix=nullptr; EONSIM_PETSC(KSPGetOptionsPrefix(solver,&prefix));
     const std::string base="-"+std::string(prefix?prefix:"");
-    option_default(base+"sub_ksp_type","preonly");
-    option_default(base+"sub_pc_type","ilu");
-    option_default(base+"sub_pc_factor_levels","1");
-    option_default(base+"sub_pc_factor_mat_ordering_type","rcm");
+    // Do not create inactive subdomain options for a point smoother.
+    char type[64]{};
+    PetscBool set=PETSC_FALSE;
+    EONSIM_PETSC(PetscOptionsGetString(nullptr,prefix,"-pc_type",type,sizeof(type),&set));
+    if(!set||std::string(type)==PCASM||std::string(type)==PCBJACOBI) {
+        option_default(base+"sub_ksp_type","preonly");
+        option_default(base+"sub_pc_type","ilu");
+        EONSIM_PETSC(PetscOptionsGetString(nullptr,prefix,"-sub_pc_type",type,sizeof(type),&set));
+        if(set&&(std::string(type)==PCILU||std::string(type)==PCICC)) {
+            option_default(base+"sub_pc_factor_levels","1");
+            option_default(base+"sub_pc_factor_mat_ordering_type","rcm");
+        }
+    }
     EONSIM_PETSC(KSPSetFromOptions(solver));
 }
 // Subdomain modes deliberately remain separate across material domains and
