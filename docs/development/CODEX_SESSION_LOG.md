@@ -2,7 +2,7 @@
 
 ## MOPT-01～15 · 2026-12-13
 
-Baseline 9b871e4; first source 4e257b5. Connector source upload and static review only. No MPI/PETSc toolchain in active environment, so no claimed local CTest success. Added targeted CI tests and preserved prior FSI evidence.
+CI selector fix 5692021 passed selection in run 49095643893; subsequent source commits d035742 (MPI/Huang), a340c22 (FSI tensor), b68a125 (curved Q2/Q3). Added MPI CLI and independent tests; no local compiled evidence. Formula checks are not production kernel evidence.
 
 ## STABILIZE-01～08 · 2026-12-13
 

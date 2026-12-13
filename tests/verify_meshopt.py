@@ -53,6 +53,17 @@ with tempfile.TemporaryDirectory() as folder:
         assert abs(q1-a["after"]["minimum"])<1e-12
         if method=="laplace":
             assert q1>q0+.05 and a["accepted_steps"]>0
+    if len(sys.argv)>2:
+        for method in ("laplace","mmpde"):
+            out=root/(method+"-mpi.msh");report=root/(method+"-mpi.json")
+            run=subprocess.run([sys.argv[2],"-n","2",str(exe),"--input",str(src),"--output",str(out),
+                                "--report",str(report),"--partition-dir",str(root/(method+"-parts")),
+                                "--method",method,"--iterations","20"],capture_output=True,text=True,timeout=90)
+            assert run.returncode==0,run.stdout+run.stderr
+            y,new_cells=read(out);serial,_=read(root/(method+".msh"));a=json.loads(report.read_text())
+            assert a["ranks"]==2 and y.keys()==serial.keys() and cells==new_cells
+            assert all(y[i]==p[i] for i in (11,19,23,47))
+            assert max(abs(v-w) for i in y for v,w in zip(y[i],serial[i]))<1e-9
     bad=root/"bad.msh";rep=root/"bad.json"
     run=subprocess.run([str(exe),"--input",str(src),"--output",str(bad),"--report",str(rep),
                         "--min-ratio","1"],capture_output=True,timeout=60)

@@ -2,7 +2,7 @@
 
 ## MOPT-01～15 · 2026-12-13
 
-Candidate implementation uploaded; shared kernels, affine Tet4 graph/target optimization, CLI and meshopt protocol 1. No actual PETSc build yet; do not mark MOPT acceptance complete.
+Source follow-up: Huang metric MMPDE, distributed Tet4, Q2/Q3 curved Hex target optimization with closed-cube Jacobian certificate, opt-in monolithic weighted/tensor ALE, distributed MSH2 CLI. Actual Release and cross-repo tests remain pending. No production acceptance claimed.
 
 ## STABILIZE-01～08 · 2026-12-13
 

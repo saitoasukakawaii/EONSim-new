@@ -5,7 +5,7 @@
 
 namespace eonsim::meshopt {
 struct HexOptions {
-    HexTarget target;
+    HexTarget target; ///< Volume is derived from the mesh and metric; this field supplies metric/Poisson.
     std::vector<Space3::Tensor<double>> cell_metrics;
     double min_relative_jacobian=1e-6;
     int iterations=30,backtracks=24;

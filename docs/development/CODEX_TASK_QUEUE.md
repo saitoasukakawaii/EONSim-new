@@ -2,7 +2,7 @@
 
 ## MOPT-01～15 · 2026-12-13
 
-MOPT candidate: verify local energy/derivatives, CLI, collective extension, EONMesh cross-repo integration; high-order TMOP, advanced FSI coupling and distributed static optimization remain open.
+Check latest PR #140 Release/receipts, resolve concrete failures, then run EONMesh pinned real-backend integration. High-order file export and nonlinear hyperelastic monolithic ALE are outside the current demonstrated scope; performance scaling requires actual timings.
 
 ## STABILIZE-01～08 · 2026-12-13
 

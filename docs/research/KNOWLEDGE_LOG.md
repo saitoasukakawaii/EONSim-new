@@ -2,7 +2,7 @@
 
 ## MOPT-01～15 · 2026-12-13
 
-A static coordinate optimizer must use a target map or graph energy rather than homogeneous physical-domain displacement diffusion. Frozen SPD metric targets and regularized Winslow tangent use shared FEM/PETSc. Scope and unverified status are in [MOPT](../development/MOPT_01_15.md).
+Metric alignment requires a left physical-coordinate transform, not just a right isotropic target. Bernstein derivative interval bounds with subdivision can certify curved Hex Jacobian positivity between quadrature samples. See [MOPT record](../development/MOPT_01_15.md); numerical qualification pending.
 
 ## STABILIZE-01～08 · 2026-12-13
 

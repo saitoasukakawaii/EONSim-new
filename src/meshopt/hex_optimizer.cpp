@@ -1,4 +1,5 @@
 #include "eonsim/meshopt_hex.hpp"
+#include "../core/collective_stage.hpp"
 #include "eonsim/scalar_hex_layout.hpp"
 #include "eonsim/nonlinear_system.hpp"
 #include "eonsim/time_step.hpp"
@@ -41,12 +42,12 @@ HexQuality quality(const ScalarHexSpace& space,const std::vector<Point>& x,const
 }
 HexResult optimize_hex(MPI_Comm comm,const MeshPartition& mesh,const ScalarHexSpace& space,
                        const std::vector<Point>& coordinates,const HexOptions& o) {
-    int size=0;EONSIM_PETSC(MPI_Comm_size(comm,&size));
+    int size=0;collective::check(comm,MPI_Comm_size(comm,&size));
     if(size!=1||mesh.ranks!=1||!mesh.general3d||mesh.reference_projection||
        space.owned!=space.points.size()||space.points.size()!=coordinates.size()||
        space.cells.empty()||space.cells.size()!=mesh.cells3.size()||
        (!o.cell_metrics.empty()&&o.cell_metrics.size()!=space.cells.size())||
-       !(o.min_relative_jacobian>0&&o.min_relative_jacobian<=1)||o.iterations<1||o.backtracks<1||o.backtracks>60)
+       !(o.min_relative_jacobian>0&&o.min_relative_jacobian<1)||o.iterations<1||o.backtracks<1||o.backtracks>60)
         throw std::invalid_argument("Hex TMOP requires valid complete serial Q2/Q3 geometry and controls");
     const auto scalar=make_scalar_hex_layout(comm,mesh,space);
     if(scalar.global>std::numeric_limits<PetscInt>::max()/3)throw std::invalid_argument("Hex geometry exceeds PETSc index range");
