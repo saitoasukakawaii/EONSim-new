@@ -453,7 +453,7 @@ void FsiAcceptedState::import_transfer(MPI_Comm comm,const Config& config,const 
         transfer_ghost_check(comm,mesh,fluid_rate,3);transfer_ghost_check(comm,mesh,mesh_velocity,3);
         transfer_ghost_check(comm,mesh,mesh_acceleration,3);transfer_ghost_check(comm,mesh,solid_acceleration,3);
     }
-    EONSIM_PETSC(PetscPrintf(comm,"fsi_transfer_import accepted_step=%d time=%.17g reduced_rebuilt=1\\n",clock.step,clock.time));
+    EONSIM_PETSC(PetscPrintf(comm,"fsi_transfer_import accepted_step=%d time=%.17g reduced_rebuilt=1\n",clock.step,clock.time));
 }
 
 void FsiAcceptedState::checkpoint(MPI_Comm comm,const Config& config,const MeshPartition& mesh,
