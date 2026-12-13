@@ -24,7 +24,7 @@ def determinant(a, cof):
     return sum(x*y for x, y in zip(a[0], cof[0]))
 
 
-def element(x, d, acceleration, local, component, young, poisson, density):
+def element(x, d, acceleration, local, component, young, poisson, density, rounding=0):
     """Reference gradients from edge cofactors, M94 from F and J directly."""
     axes = range(3)
     edges = [[x[i][j]-x[0][j] for j in axes] for i in (1, 2, 3)]
@@ -35,6 +35,24 @@ def element(x, d, acceleration, local, component, young, poisson, density):
     g.insert(0, [-sum(column) for column in zip(*g)])
     f = [[int(i == j) + sum((d[k][i]-d[0][i])*g[k][j] for k in (1, 2, 3))
           for j in axes] for i in axes]
+    if rounding >= 2:
+        # Replicate the scaled Tet4 metric, then hold the material at 60 digits.
+        e = [[float(v) for v in row] for row in edges]
+        size = max(abs(v) for row in e for v in row)
+        e = [[v/size for v in row] for row in e]
+        c = cofactor(e)
+        z = e[0][0]*c[0][0]+e[0][1]*c[0][1]+e[0][2]*c[0][2]
+        g = [[dec(v/(z*size)) for v in row] for row in c]
+        g.insert(0, [dec(-float(a)-float(b)-float(c)) for a,b,c in zip(*g)])
+        det = dec(z*size*size*size/6)*6
+        def gradient(i,j):
+            if rounding == 2:
+                return sum(d[k][i]*g[k][j] for k in range(4))
+            acc = 0.
+            for k in range(4):
+                acc += float(d[k][i])*float(g[k][j])
+            return dec(acc)
+        f = [[int(i==j)+gradient(i,j) for j in axes] for i in axes]
     cof = cofactor(f)
     jac = determinant(f, cof)
     require(jac > 0, "inverted wall cell")
@@ -48,7 +66,7 @@ def element(x, d, acceleration, local, component, young, poisson, density):
     return abs(det)*inertia/6, abs(det)*internal/6
 
 
-def replay(data, state, rhs, p, protocol, row):
+def replay(data, state, rhs, p, protocol, row, rounding=0):
     require(0 <= row < len(state), "invalid row")
     node, slot = map(int, data["representative"][row])
     require(7 <= slot <= 9 and not data["interface"][node],
@@ -75,10 +93,16 @@ def replay(data, state, rhs, p, protocol, row):
                     rate = dec(data["solid_acceleration"][n, j])
                     disp.append(dec(data["solid_displacement"][n, j]) + h*(af-q)*old
                                 + af*h*h*(Decimal("0.5")-q)*rate + q*h*v)
+                    if rounding:
+                        dt, alpha, beta_ratio = map(float, (h, af, q))
+                        disp[-1] = dec(float(data["solid_displacement"][n,j])
+                                       + dt*(alpha-beta_ratio)*float(old)
+                                       + alpha*dt*dt*(.5-beta_ratio)*float(rate)
+                                       + dt*beta_ratio*float(v))
                     if j == slot-7:
                         a.append((v-old-af*h*(1-gamma/am)*rate)*am/(af*gamma*h))
                 d.append(disp)
-            mass, stress = element(x, d, a, local, slot-7, *material)
+            mass, stress = element(x, d, a, local, slot-7, *material, rounding)
             inertia += mass
             internal += stress
             scale += abs(mass)+abs(stress)
@@ -104,6 +128,11 @@ def main():
     data, _ = weak.bundle(args.bundle, len(state), settings["expected_counts"])
     summary = replay(data, state, rhs, weak.weak.Physics(**settings["physics"]),
                      weak.Protocol(**settings["protocol"]), args.row)
+    # Each diagnostic changes only the indicated arithmetic and its predecessors.
+    summary["cumulative_signed_error"] = {
+        name: replay(data, state, rhs, weak.weak.Physics(**settings["physics"]),
+                     weak.Protocol(**settings["protocol"]), args.row, mode)["signed_error"]
+        for mode, name in enumerate(("stage", "metric", "gradient"), 1)}
     require(all(sha256(path) == hashes[key] for key, path in paths.items()), "changed input")
     print(json.dumps(dict(summary, inputs_sha256=hashes), allow_nan=False))
     return int(summary["exceeds"])
