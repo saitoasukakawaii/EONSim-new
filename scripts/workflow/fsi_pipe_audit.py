@@ -179,8 +179,11 @@ def check_snes_rms(initial_residual, final_residual, slots, step, metrics):
 
 def check_endpoint_state(old, new, representatives, state, step):
     reps = tuple(representatives.T)
-    reconstructed = old[reps] + (2/3) * (new[reps] - old[reps])
-    np.testing.assert_allclose(reconstructed, state, rtol=2e-15, atol=1e-18,
+    # The accepted endpoint is the rounded output of the forward alpha map.
+    # Inverting it can lose digits when the recovered stage is near zero.
+    previous = old[reps]
+    expected = previous + (state - previous) / (2/3)
+    np.testing.assert_allclose(new[reps], expected, rtol=2e-15, atol=1e-18,
                                err_msg=f"step {step}: SNES stage does not match the accepted checkpoint")
 
 

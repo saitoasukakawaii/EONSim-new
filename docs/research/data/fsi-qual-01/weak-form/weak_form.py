@@ -131,7 +131,9 @@ def fluid(q, physics, x, old_d, grad_accepted, history, split=False):
 def solid(v, physics, ref_volume, grad, old_velocity, displacement_ref, mass_factor, split=False):
     displacement = displacement_ref + (physics.wall_beta_over_gamma * physics.dt) * v
     a = (v - old_velocity) * mass_factor
-    h = transpose(displacement) @ grad
+    # The gradient annihilates a common translation. Remove it before
+    # multiplying by the reference gradients to avoid cancellation in M94.
+    h = transpose(displacement[:, 1:] - displacement[:, :1]) @ grad[:, 1:]
     ht = transpose(h)
     tr = trace(h)
     dilation = tr + (tr**2 - trace(h @ h)) / 2 + np.linalg.det(h)

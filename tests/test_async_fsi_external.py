@@ -284,6 +284,15 @@ class PipeEndpointTests(unittest.TestCase):
         with self.assertRaisesRegex(AssertionError, "SNES stage does not match"):
             check_endpoint_state(old, new, representatives, np.array([6., 3.]), 1)
 
+        previous = np.array([[1.]])
+        stage = np.array([1e-5])
+        checkpoint = previous + (stage - previous)/(2/3)
+        inverse = previous + (2/3) * (checkpoint - previous)
+        self.assertGreater(abs(inverse.item() - stage.item()), 1e-18 + 2e-15*abs(stage.item()))
+        check_endpoint_state(previous, checkpoint, np.array([[0, 0]]), stage, 80)
+        with self.assertRaisesRegex(AssertionError, "SNES stage does not match"):
+            check_endpoint_state(previous, checkpoint + 1e-10, np.array([[0, 0]]), stage, 80)
+
 
 if __name__ == "__main__":
     unittest.main()
