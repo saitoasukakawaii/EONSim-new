@@ -62,9 +62,28 @@ def xyz(record):
     return tuple(map(float, record[-3:]))
 
 
+def support(record):
+    # EONHEX exact Qp topology: positive reduced Q1 weights paired
+    # with original vertex IDs. Avoid classifying a Q3 boundary node
+    # by rounded interpolated floating-point coordinates.
+    vertices = []
+    for raw, weight in zip(record[3:11], record[11:19]):
+        if int(weight):
+            index, rem = divmod(int(raw)-101, 17)
+            assert rem==0 and 0<=index<20
+            vertices.append((index%5, (index//5)%2, index//10))
+    assert vertices
+    return vertices
+
+
+def exterior(record):
+    nodes = support(record)
+    return any(all(p[d]==side for p in nodes)
+               for d, sides in enumerate(((0,4),(0,1),(0,1))) for side in sides)
+
+
 def locked(record):
-    x,y,z = xyz(record)
-    return x in (0.,2.,4.) or y in (0.,1.) or z in (0.,1.)
+    return exterior(record) or all(p[0]==2 for p in support(record))
 
 
 with tempfile.TemporaryDirectory(prefix="eonhex-mpi-cli-") as folder:
@@ -83,7 +102,7 @@ with tempfile.TemporaryDirectory(prefix="eonhex-mpi-cli-") as folder:
         changed = 0
         for row, before in zip(curved,original):
             x,y,z = xyz(before)
-            if 0<x<4 and 0<y<1 and 0<z<1:
+            if not exterior(before):
                 row[-2] = repr(y+.014*math.sin(2*x+y))
                 row[-1] = repr(z+.011*math.sin(x+2*z))
                 changed += 1
@@ -116,7 +135,9 @@ with tempfile.TemporaryDirectory(prefix="eonhex-mpi-cli-") as folder:
         assert b["energy_after"]<=b["energy_before"]+1e-12
         assert abs(a["energy_after"]-b["energy_after"])<1e-9
         assert b["after"]["certified_minimum"]>0
-        assert abs(b["after"]["volume"]-4)<1e-10
+        assert abs(b["before"]["volume"]-4)<1e-10, (degree,b["before"])
+        assert abs(b["after"]["volume"]-4)<1e-10, (degree,b["after"])
+        assert abs(a["after"]["volume"]-b["after"]["volume"])<1e-10
         # Distributed results remain native, serial-readable geometry.
         reread = root/f"readback-{degree}"
         run([*prefix,"--geometry-in",distributed/"geometry.eonhex","--output",reread])
