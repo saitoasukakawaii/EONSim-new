@@ -44,7 +44,7 @@ FsiResult solve_fsi(MPI_Comm comm,const MeshPartition& mesh,const Config& config
 /// Collective primal solve with one positive Young modulus per locally owned
 /// solid cell. Every rank supplies its own complete local field (possibly
 /// empty); no replicated groups. Same partition is required for restart.
-/// Does not expose a material-field derivative observer yet.
+/// For a material-only derivative observer use the separate history API below.
 FsiResult solve_fsi_with_owned_young(MPI_Comm comm,const MeshPartition& mesh,const Config& config,
     const std::vector<OwnedYoungCell>& field);
 
@@ -74,6 +74,11 @@ struct FsiHistoryLinearizationView {
     bool local_actions=false;
     unsigned long long local_entries=0,local_plan_bytes=0; ///< Rank-local retained contribution storage, not peak RSS.
     bool regenerated_actions=false; ///< History coefficients regenerated per action; indices and frozen primal data retained.
+    // Owned-field mode: all parameter columns are absolute Young moduli,
+    // in rank-contiguous PETSc order, local solid mesh-cell order. No
+    // scalar/group/RCR parameter columns. IDs are rank-local, never gathered.
+    bool owned_young_parameters=false;
+    std::vector<std::int64_t> local_parameter_cell_ids;
 };
 struct FsiStageLinearizationView {
     int step,attempt;
@@ -126,4 +131,13 @@ FsiResult solve_fsi_history_actions(MPI_Comm,const MeshPartition&,const Config&,
  * coefficients. Assembled frozen P is still provided. Not reverse-mode AD. */
 FsiResult solve_fsi_history_recomputed_actions(MPI_Comm,const MeshPartition&,const Config&,
     const FsiStageObserver&,PetscInt max_dofs=20000);
+/// Fixed-schedule material-only derivative view for the native owned field.
+/// Every local solid cell is an independent parameter; other physical
+/// coefficients are held fixed. Local IDs specify the parameter Vec order.
+/// G_p is zero; residual parameter actions use the exact local unit-E
+/// stress and separate test projection. No global parameter gather.
+/// Same-partition restart and parameter-independent initial history.
+FsiResult solve_fsi_owned_young_history_actions(MPI_Comm,const MeshPartition&,const Config&,
+    const std::vector<OwnedYoungCell>&,const FsiStageObserver&,bool regenerate=true,PetscInt max_dofs=20000);
+
 }
