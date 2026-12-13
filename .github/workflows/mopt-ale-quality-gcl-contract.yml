@@ -1,7 +1,7 @@
 name: MOPT ALE diffusion PC, GCL and quality control
 on:
   push:
-    branches: [codex/mopt-ale-quality-gcl-quality-gcl]
+    branches: [codex/mopt-ale-quality-gcl]
   workflow_dispatch:
 permissions:
   contents: read
