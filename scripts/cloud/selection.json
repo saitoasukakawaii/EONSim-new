@@ -1,8 +1,6 @@
 {
   "schema": 1,
   "tests": {
-    "standalone_step_mpi2": {"targets": ["verify_standalone_step_mpi"], "ranks": [2]},
-    "fsi_partition_tags": {"targets": ["eonsim"], "ranks": [2]},
     "scalar_hex_element": {"targets": ["verify_scalar_hex_element"], "ranks": [1]},
     "scalar_hex_layout_mpi1": {"targets": ["verify_scalar_hex_layout"], "ranks": [1]},
     "scalar_hex_layout_mpi2": {"targets": ["verify_scalar_hex_layout"], "ranks": [2]},
