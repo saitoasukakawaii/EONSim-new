@@ -74,11 +74,21 @@ bool report_requested(MPI_Comm comm) { return uniform_switch(comm,"-pc_plan_repo
 
 PlanOptions read_plan_options(MPI_Comm comm,const std::string& recipe) {
     int choice=recipe=="physics"?1:recipe=="quantity"?2:recipe=="hybrid"?3:recipe=="added_mass"?4:recipe=="monolithic_mg"?5:0;
+    // Include the optional solid mode in the existing collective recipe vote.
+    char mode[24]{};
+    PetscBool set=PETSC_FALSE;
+    const auto err=PetscOptionsGetString(nullptr,nullptr,"-pc_plan_solid_modes",mode,sizeof(mode),&set);
+    const std::string name=set?mode:"off";
+    const int solid=err?-1:name=="off"?0:name=="probe"?1:name=="rigid"?2:name=="aggregate"?3:-1;
+    if(solid<0||(solid&&choice!=1)) choice=0;
+    else choice+=solid*10;
     int lo=0,hi=0;
     collective::check(comm,MPI_Allreduce(&choice,&lo,1,MPI_INT,MPI_MIN,comm));
     collective::check(comm,MPI_Allreduce(&choice,&hi,1,MPI_INT,MPI_MAX,comm));
-    common_check(comm,lo==hi&&lo!=0,"recipe must be physics, quantity, hybrid, added_mass or monolithic_mg and identical on every rank");
+    common_check(comm,lo==hi&&lo!=0,"invalid or inconsistent recipe or solid mode (off, probe, rigid, aggregate, physics only)");
     PlanOptions result;
+    choice%=10;
+    result.solid_modes=solid;
     result.choice=choice;
     result.ports=uniform_switch(comm,"-pc_plan_rcr_ports");
     if(choice==5) {
@@ -108,6 +118,8 @@ PlanOptions read_plan_options(MPI_Comm comm,const std::string& recipe) {
     }
     common_check(comm,!patch_parameters||patch==1,"patch parameters require an interface smoother");
     result.patch=patch!=0;
+    if(result.solid_modes) common_check(comm,!result.ports&&!result.patch,
+                                      "solid modes require unwrapped physics");
     if(result.patch) {
         auto& wrapper=result.interface;
         char precision[32]{}; PetscBool precision_set=PETSC_FALSE;
