@@ -76,7 +76,7 @@ class State(unittest.TestCase):
         self.db.finish(r, "DEFERRED")
         r = self.claim()
         self.assertEqual(r["id"], "C")
-        self.db.finish(r, "ACCEPTED")
+        self.db.finish(r, "DEFERRED")
         self.assertIsNone(self.claim())
 
     def test_reject_cycle_and_changed_task(self):
@@ -133,11 +133,29 @@ class State(unittest.TestCase):
         for name in ("A", "B"):
             r = self.claim()
             self.assertEqual(r["id"], name)
+            self.db.finish(r, "PUBLISH")
+        for name in ("A", "B"):
+            r = self.claim()
+            self.assertEqual((r["id"], r["phase"]), (name, "PUBLISH"))
             self.db.finish(r, "DISPATCH", {"commit": COMMIT})
         r = self.claim()
         self.assertEqual((r["id"], r["phase"]), ("A", "DISPATCH"))
         self.db.finish(r, "POLL", delay=2000)
         self.assertIsNone(self.claim())
+
+    def test_no_acceptance_by_skipping_phases(self):
+        self.db.add([task()])
+        r = self.claim()
+        with self.assertRaisesRegex(ValueError, "invalid state transition"):
+            self.db.finish(r, "ACCEPTED")
+        self.db.finish(r, "PUBLISH")
+        self.db.finish(self.claim(), "DISPATCH", {"commit": COMMIT})
+        self.db.finish(self.claim(), "POLL")
+        self.db.finish(self.claim(), "REVIEW")
+        r = self.claim()
+        with self.assertRaisesRegex(ValueError, "matching server PASS"):
+            self.db.finish(r, "ACCEPTED", {"review": {"decision": "ACCEPT"}})
+        self.db.finish(r, "DEFERRED")
 
     def test_mock_agent_failure_then_repair(self):
         self.db.add([task()])
