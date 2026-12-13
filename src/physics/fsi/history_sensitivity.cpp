@@ -1,4 +1,5 @@
 #include "assembly.hpp"
+#include "local_history_operator.hpp"
 #include "../../core/collective_stage.hpp"
 #include <algorithm>
 #include <cmath>
@@ -57,15 +58,16 @@ struct Map {
 struct Pair {Stencil q,h;};
 Pair times(Pair p,double f){p.q=scale(std::move(p.q),f);p.h=scale(std::move(p.h),f);return p;}
 void add(Pair& p,const Pair& q,double f=1){add(p.q,q.q,f);add(p.h,q.h,f);}
-void put(Mat m,PetscInt row,const Stencil& s,double factor=1){
-    if(factor==0)return;for(const auto& [i,w]:s)if(w!=0)EONSIM_PETSC(MatSetValue(m,row,i,factor*w,ADD_VALUES));
+void put(LocalHistoryOperator& m,PetscInt row,const Stencil& s,double factor=1){
+    if(factor==0)return;
+    // Compact repeated chains within this row before storing contributions.
+    Stencil combined=s;
+    std::stable_sort(combined.begin(),combined.end(),[](const auto& a,const auto& b){return a.first<b.first;});
+    for(std::size_t i=0;i<combined.size();){
+        const auto col=combined[i].first;double value=0;do{value+=combined[i++].second;}while(i<combined.size()&&combined[i].first==col);
+        m.insert(row,col,factor*value);
+    }
 }
-void create(MPI_Comm comm,Vec rows,Vec cols,M& m){
-    PetscInt nr,nc,R,C;EONSIM_PETSC(VecGetLocalSize(rows,&nr));EONSIM_PETSC(VecGetLocalSize(cols,&nc));EONSIM_PETSC(VecGetSize(rows,&R));EONSIM_PETSC(VecGetSize(cols,&C));
-    EONSIM_PETSC(MatCreateAIJ(comm,nr,nc,R,C,std::min<PetscInt>(64,nc),nullptr,std::min<PetscInt>(64,C-nc),nullptr,m.put()));
-    EONSIM_PETSC(MatSetOption(m.get(),MAT_NEW_NONZERO_ALLOCATION_ERR,PETSC_FALSE));EONSIM_PETSC(MatSetOption(m.get(),MAT_IGNORE_ZERO_ENTRIES,PETSC_TRUE));
-}
-void finish(Mat m){EONSIM_PETSC(MatAssemblyBegin(m,MAT_FINAL_ASSEMBLY));EONSIM_PETSC(MatAssemblyEnd(m,MAT_FINAL_ASSEMBLY));}
 void pack_history(const Stage& a,const FsiHistoryInputs& in,bool after,Vec v){
     const auto& s=a.accepted_state;const auto& t=in.trial;
     const auto& phys=after?in.endpoint_physical:s.physical;
@@ -116,15 +118,15 @@ void observe_history_linearization(MPI_Comm comm,const Stage& a,const std::vecto
     const PetscInt local=static_cast<PetscInt>(width*a.mesh.owned_nodes)+(owns?extra:0),global=static_cast<PetscInt>(width*a.mesh.global_nodes)+extra;
     EONSIM_PETSC(VecCreateMPI(comm,local,global,before.put()));EONSIM_PETSC(VecDuplicate(before.get(),after.put()));
     EONSIM_PETSC(VecCreateMPI(comm,PETSC_DECIDE,3+extra,parameters.put()));
-    M B,P,C,D,Q;create(comm,view.stage,before.get(),B);create(comm,view.stage,parameters.get(),P);
-    create(comm,before.get(),view.stage,C);create(comm,before.get(),before.get(),D);create(comm,before.get(),parameters.get(),Q);
+    LocalHistoryOperator B(comm,view.stage,before.get(),in.local_actions),P(comm,view.stage,parameters.get(),in.local_actions),
+        C(comm,before.get(),view.stage,in.local_actions),D(comm,before.get(),before.get(),in.local_actions),Q(comm,before.get(),parameters.get(),in.local_actions);
     std::vector<std::string> names;
     collective::local_stage(comm,"FSI exact history/endpoint assembly",[&]{
         names={"young","solid_density","pressure"};
         for(const auto& outlet:f.domains.rcr_outlets)for(const char* key:{"Rp","Rd","C"})names.push_back(std::string("rcr_")+std::to_string(outlet.tag)+"_"+key);
         pack_history(a,in,false,before.get());pack_history(a,in,true,after.get());
         for(int p=0;p<3;++p){const PetscScalar* v=nullptr;EONSIM_PETSC(VecGetArrayRead(view.parameter_columns[p],&v));
-            for(PetscInt i=0;i<l.owned;++i)if(v[i]!=0)EONSIM_PETSC(MatSetValue(P.get(),l.begin+i,p,v[i],ADD_VALUES));EONSIM_PETSC(VecRestoreArrayRead(view.parameter_columns[p],&v));}
+            for(PetscInt i=0;i<l.owned;++i)if(v[i]!=0)P.insert(l.begin+i,p,v[i]);EONSIM_PETSC(VecRestoreArrayRead(view.parameter_columns[p],&v));}
         const auto full=a.expand(x);std::vector<double> r,j;
         for(std::size_t e=0;e<a.mesh.cells.size();++e){
             const auto& nodes=a.mesh.cells[e].nodes;const auto active=a.assembly_plan.cells[e].active;int nd=active.dofs();
@@ -161,7 +163,7 @@ void observe_history_linearization(MPI_Comm comm,const Stage& a,const std::vecto
                     add(row,map.refd(nodes[k/3],k%3),(s.tangent[Tet4Vector::matrix(i,k)]-mass)/a.mesh_dt);
                     add(row,map.refphys(nodes[k/3],Layout::structure_offset+k%3),-mass);
                 }
-                if(!a.support_offsets.empty())for(std::size_t k=a.support_offsets.at(e);k<a.support_offsets.at(e+1);++k){
+                if(!a.f.domains.wall_supports.empty())for(std::size_t k=a.support_offsets.at(e);k<a.support_offsets.at(e+1);++k){
                     const auto& face=a.support_faces[k].face;
                     for(int i=0;i<3;++i)for(int j=0;j<3;++j)for(int c=0;c<3;++c)for(int d=0;d<3;++d){
                         double v=face.geometry.area*Tri3Topology::mass_weight(i,j)*face.stiffness*face.geometry.normal[c]*face.geometry.normal[d];
@@ -170,9 +172,9 @@ void observe_history_linearization(MPI_Comm comm,const Stage& a,const std::vecto
                 }
             }
             for(int row=0;row<nd;++row)a.reduced.slot(Layout::dof(nodes[row/active.count],active.first+row%active.count),a.mesh_dt)
-                .test([&](PetscInt id,double w){put(B.get(),id,rows[row],w);});
+                .test([&](PetscInt id,double w){put(B,id,rows[row],w);});
         }
-        auto publish=[&](PetscInt row,const Pair& v){put(C.get(),row,v.q);put(D.get(),row,v.h);};
+        auto publish=[&](PetscInt row,const Pair& v){put(C,row,v.q);put(D,row,v.h);};
         const bool alpha=a.maps.alpha_step;const double af=alpha?a.maps.fluid_map.p.alpha_f:1.;
         for(std::size_t n=0;n<a.mesh.owned_nodes;++n){
             auto stage=[&](int c){return Pair{map.q(n,c),map.hist(n,c)};};
@@ -210,8 +212,8 @@ void observe_history_linearization(MPI_Comm comm,const Stage& a,const std::vecto
             const double eff=alpha?a.maps.fluid_map.effective_dt():in.derivative.effective_dt;
             const auto d=port_partials(outlet,reference,pb,eff,view.evaluation_time);
             if(owns){
-                put(B.get(),port.pressure,ref,d.q[3]);
-                for(int k=0;k<3;++k)put(P.get(),port.pressure,{{static_cast<PetscInt>(3+3*i+k),1}},d.q[k]);
+                put(B,port.pressure,ref,d.q[3]);
+                for(int k=0;k<3;++k)put(P,port.pressure,{{static_cast<PetscInt>(3+3*i+k),1}},d.q[k]);
                 const auto& m=a.maps.fluid_map;double rf=alpha?1/m.p.alpha_m:1.,cf=alpha?m.h*m.p.gamma*rf:1.;
                 Pair rate{{{port.pressure,rf*d.rate[4]}},scale(ref,rf*d.rate[3])};
                 if(alpha)add(rate.h,{{map.port(i,2),1}},1-rf);
@@ -219,7 +221,7 @@ void observe_history_linearization(MPI_Comm comm,const Stage& a,const std::vecto
                 if(alpha){add(cap.h,{{map.port(i,0),1}});add(cap.h,{{map.port(i,2),1}},m.h*(1-m.p.gamma*rf));}
                 publish(map.port(i,0),cap);publish(map.port(i,1),Pair{{},{{map.port(i,0),1}}});publish(map.port(i,2),rate);
                 for(int k=0;k<3;++k){Stencil col{{static_cast<PetscInt>(3+3*i+k),1}};
-                    put(Q.get(),map.port(i,0),col,alpha?cf*d.rate[k]:d.pc[k]);put(Q.get(),map.port(i,2),col,rf*d.rate[k]);}
+                    put(Q,map.port(i,0),col,alpha?cf*d.rate[k]:d.pc[k]);put(Q,map.port(i,2),col,rf*d.rate[k]);}
             }
             // Moving outlet area at fixed reduced state may depend on the
             // history-dependent ALE interface lifting. Add that chain too.
@@ -228,16 +230,17 @@ void observe_history_linearization(MPI_Comm comm,const Stage& a,const std::vecto
                 for(int n:face.nodes)sum+=full[Layout::dof(n,axis)];
                 for(int k=0;k<3;++k)for(int c=0;c<2;++c){
                     auto h=map.hist(face.nodes[k],Layout::mesh_offset+(axis+c+1)%3);
-                    put(B.get(),port.pressure,h,-sum*geometry.gradient[k][c]);
+                    put(B,port.pressure,h,-sum*geometry.gradient[k][c]);
                     for(int n:face.nodes){auto row=a.reduced.global[Layout::dof(n,axis)];
-                        if(row>=0)put(B.get(),row,h,pb*geometry.gradient[k][c]);}
+                        if(row>=0)put(B,row,h,pb*geometry.gradient[k][c]);}
                 }
             }
         }
     });
-    for(Mat m:{B.get(),P.get(),C.get(),D.get(),Q.get()})finish(m);
+    unsigned long long entries=0,bytes=0;
+    for(auto* m:{&B,&P,&C,&D,&Q}){m->finish();entries+=m->retained_entries();bytes+=m->retained_bytes();}
     const FsiHistoryLinearizationView history{before.get(),after.get(),B.get(),P.get(),C.get(),D.get(),Q.get(),std::move(names),
-        in.derivative.order,a.maps.alpha_step};
+        in.derivative.order,a.maps.alpha_step,in.local_actions,entries,bytes};
     view.history=&history;observer(view);
 }
 }

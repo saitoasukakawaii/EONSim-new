@@ -112,6 +112,7 @@ struct FsiHistoryInputs {
     const FsiTrialState<true>& trial;
     const std::vector<double>& endpoint_physical;
     const std::vector<OutletState>& endpoint_outlets;
+    bool local_actions=false;
 };
 void observe_history_linearization(MPI_Comm,const FsiStepAssembly<true>&,
     const std::vector<double>&,const FsiHistoryInputs&,FsiStageLinearizationView,const FsiStageObserver&);

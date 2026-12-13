@@ -63,6 +63,8 @@ struct FsiHistoryLinearizationView {
     std::vector<std::string> parameter_names;
     int time_order;
     bool alpha_stage;
+    bool local_actions=false;
+    unsigned long long local_entries=0,local_plan_bytes=0; ///< Rank-local retained contribution storage, not peak RSS.
 };
 struct FsiStageLinearizationView {
     int step,attempt;
@@ -77,6 +79,7 @@ struct FsiStageLinearizationView {
     std::function<void(Vec,const FsiStageParameters&,Vec)> evaluate_residual;
     Mat state_action=nullptr; ///< On-demand exact element actions and transpose, no global matrix read.
     const FsiHistoryLinearizationView* history=nullptr; ///< Non-null only for history entry.
+    Mat state_preconditioner=nullptr; ///< Frozen geometry P in action mode; exact J in reference mode.
 };
 /** All ranks must supply a collective observer, and call it in the same order.
  * Borrowed handles and callable are valid ONLY during the callback; read-only
@@ -98,5 +101,14 @@ FsiResult solve_fsi_linearized(MPI_Comm comm,const MeshPartition& mesh,const Con
  * decisions. Matrices assembled for audit; not a production scalable tape.
  */
 FsiResult solve_fsi_history_linearized(MPI_Comm,const MeshPartition&,const Config&,
+    const FsiStageObserver&,PetscInt max_dofs=20000);
+/** Local-contribution action mode: no assembled global exact J or history
+ * matrices are allocated by the observer. State shell contracts element
+ * tangents on demand. History shells retain compact rank-local coefficients
+ * and sparse gathers. A frozen-geometry assembled P remains available for
+ * forward/transpose Krylov. The primal nonlinear solve has its own options.
+ * All objects remain borrowed; max_dofs is a safety cap, not a scalability claim.
+ */
+FsiResult solve_fsi_history_actions(MPI_Comm,const MeshPartition&,const Config&,
     const FsiStageObserver&,PetscInt max_dofs=20000);
 }

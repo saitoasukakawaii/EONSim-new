@@ -73,7 +73,7 @@ void columns(const Stage& a,std::size_t e,const std::vector<double>& full,
     }
 }
 void evaluate_frozen(MPI_Comm comm,const Stage& a,const std::vector<double>& x,
-        const FsiStageParameters& p,Vec residual,Mat tangent,const std::array<Vec,3>* derivatives){
+        const FsiStageParameters& p,Vec residual,Mat tangent,const std::array<Vec,3>* derivatives,bool reduced_pc_only=false){
     const auto& layout=a.reduced.algebra;require_parameters(comm,p);
     EONSIM_PETSC(VecSet(residual,0.));
     if(derivatives)for(auto v:*derivatives)EONSIM_PETSC(VecSet(v,0.));
@@ -90,7 +90,8 @@ void evaluate_frozen(MPI_Comm comm,const Stage& a,const std::vector<double>& x,
                 if(r[row]!=0)EONSIM_PETSC(VecSetValue(residual,id,w*r[row],ADD_VALUES));
                 if(derivatives)for(int k=0;k<3;++k)if(c[k][row]!=0)
                     EONSIM_PETSC(VecSetValue((*derivatives)[k],id,w*c[k][row],ADD_VALUES));
-                if(tangent)for(int col=0;col<nd;++col)if(j[nd*row+col]!=0)
+                if(tangent)for(int col=0;col<nd;++col)if(j[nd*row+col]!=0&&(!reduced_pc_only||
+                    fsi_cell_coupling(active.first+row%active.count,active.first+col%active.count,true,a.f.mesh_elasticity_poisson.has_value())))
                     slot(col).trial([&](PetscInt index,double weight){
                         EONSIM_PETSC(MatSetValue(tangent,id,index,w*j[nd*row+col]*weight,ADD_VALUES));
                     });
@@ -202,7 +203,8 @@ void observe_stage_linearization(MPI_Comm comm,const Stage& a,const std::vector<
     EONSIM_PETSC(MatSetOption(tangent.get(),MAT_NEW_NONZERO_ALLOCATION_ERR,PETSC_FALSE));
     EONSIM_PETSC(MatSetOption(tangent.get(),MAT_IGNORE_ZERO_ENTRIES,PETSC_TRUE));
     const FsiStageParameters p{a.f.young,a.f.solid_density,pressure};
-    evaluate_frozen(comm,a,x,p,residual.get(),tangent.get(),&columns);
+    const bool local_actions=history&&history->local_actions;
+    evaluate_frozen(comm,a,x,p,residual.get(),tangent.get(),&columns,local_actions);
     const PetscInt count=static_cast<PetscInt>(layout.local_to_global.size())-layout.owned;
     EONSIM_PETSC(VecCreateGhost(comm,layout.owned,layout.global,count,count?layout.local_to_global.data()+layout.owned:nullptr,ghost.put()));
     std::vector<double> trial;
@@ -226,7 +228,7 @@ void observe_stage_linearization(MPI_Comm comm,const Stage& a,const std::vector<
     // The caller's observer is collective. Never invoke an observer on a
     // rejected step; never let a StepRejected from it enter the retry scope.
     StateAction action(comm,a,x);
-    FsiStageLinearizationView view{step,attempt,evaluation_time,dt,p,layout,state.get(),residual.get(),tangent.get(),columns,eval,action.shell.get(),nullptr};
+    FsiStageLinearizationView view{step,attempt,evaluation_time,dt,p,layout,state.get(),residual.get(),local_actions?nullptr:tangent.get(),columns,eval,action.shell.get(),nullptr,tangent.get()};
     if(history)observe_history_linearization(comm,a,x,*history,view,observer);
     else observer(view);
 }
