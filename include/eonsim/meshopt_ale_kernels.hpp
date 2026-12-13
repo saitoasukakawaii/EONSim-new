@@ -13,4 +13,9 @@ Tet4Vector::State<double> ale_hyperelastic_action(const Tet4Geometry& accepted,
     const Tet4Vector::State<double>& increment,const Tet4Vector::State<double>& direction,
     const AleMaterial&);
 
+/// Freeze the accepted-geometry material tangent at the current Newton state.
+SolidElementLinearization ale_hyperelastic_prepare(const Tet4Geometry& accepted,
+    const Tet4Vector::State<double>& increment,const AleMaterial&);
+Tet4Vector::State<double> ale_hyperelastic_action(const SolidElementLinearization&,
+    const Tet4Vector::State<double>& direction);
 }

@@ -19,6 +19,9 @@ FsiExecutionOptions read_fsi_execution(MPI_Comm comm,const MeshPartition& mesh,c
     // Parsing can fail on a single rank. No layout construction, PETSc setup or
     // diagnostic collective may start until every rank has left this stage.
     fsi_output_detail::output_stage(comm,"execution options",[&] {
+        if(f.mesh_hyperelastic&&(!f.mesh_hyperelastic->valid()||!f.elastic||f.domains.solid_mesh.empty()||
+           mesh.reference_projection||f.mesh_elasticity_poisson||f.mesh_diffusion_power||f.mesh_diffusion_tensor))
+            throw std::runtime_error("Nonlinear ALE requires conforming elastic dual-domain FSI and excludes other mesh laws");
         if(f.mesh_elasticity_poisson&&(f.mesh_diffusion_power||f.mesh_diffusion_tensor))
             throw std::runtime_error("FSI mesh diffusion and step elasticity are mutually exclusive");
         if(f.mesh_diffusion_power&&(!std::isfinite(*f.mesh_diffusion_power)||*f.mesh_diffusion_power<0||*f.mesh_diffusion_power>2))
@@ -92,7 +95,7 @@ FsiExecutionOptions read_fsi_execution(MPI_Comm comm,const MeshPartition& mesh,c
         config.stop_after,f.steps,config.time_control.max_retries,f.output_interval,f.checkpoint_interval,f.pressure_face_history,
         static_cast<std::int64_t>(config.time_control.events.size()),static_cast<std::int64_t>(config.time_control.step_sizes.size()),
         !f.domains.solid_mesh.empty(),f.mesh_elasticity_poisson.has_value(),f.backflow_stabilization>0,
-        f.mesh_diffusion_power.has_value(),f.mesh_diffusion_tensor.has_value(),
+        f.mesh_diffusion_power.has_value(),f.mesh_diffusion_tensor.has_value(),f.mesh_hyperelastic.has_value(),
         f.inlet.has_value(),f.inlet_flow.has_value(),f.svfsi_time_integration,
         std::any_of(f.domains.rcr_outlets.begin(),f.domains.rcr_outlets.end(),[](const auto& outlet){return outlet.moving_plane_axis>=0;}),
         static_cast<std::int64_t>(f.domains.rcr_outlets.size()),
@@ -113,6 +116,7 @@ FsiExecutionOptions read_fsi_execution(MPI_Comm comm,const MeshPartition& mesh,c
     }
     const auto& control=config.time_control;
     std::vector<double> time{f.dt,control.minimum_dt,control.reduction,config.time_integration.rho_infinity};
+    if(f.mesh_hyperelastic){const auto& m=*f.mesh_hyperelastic;time.insert(time.end(),{m.poisson,m.weight_power,m.min_relative_volume,m.min_mean_ratio});}
     if(f.mesh_diffusion_power)time.push_back(*f.mesh_diffusion_power);
     if(f.mesh_diffusion_tensor)time.insert(time.end(),f.mesh_diffusion_tensor->begin(),f.mesh_diffusion_tensor->end());
     time.insert(time.end(),control.events.begin(),control.events.end());
@@ -133,7 +137,7 @@ FsiExecutionOptions read_fsi_execution(MPI_Comm comm,const MeshPartition& mesh,c
     if((o.matrix_free&&o.finite_difference)||(!o.matrix_free&&(o.reduced_pc||o.partial_assembly||o.action_simd||
        (action_overlap_set&&o.action_overlap)))||(o.action_simd&&!o.partial_assembly))
         throw std::runtime_error("FSI reduced PC/partial assembly/SIMD require exact matrix-free; SIMD requires partial assembly, and FD tangent is incompatible");
-    if((f.mesh_elasticity_poisson||f.backflow_stabilization>0)&&(snes_mf||snes_mf_operator))
+    if((f.mesh_elasticity_poisson||f.mesh_hyperelastic||f.backflow_stabilization>0)&&(snes_mf||snes_mf_operator))
         throw std::runtime_error("Use -fsi_matrix_free for exact mesh elasticity and pressure-face backflow actions");
     if(o.pcd&&mesh.reference_projection)
         throw std::runtime_error("Reference projection FSI does not yet support PCD pressure auxiliary operators");

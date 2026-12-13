@@ -43,4 +43,13 @@ State ale_hyperelastic_action(const Tet4Geometry& g,const State& increment,const
     check_mapping(g,d,m.min_relative_volume);
     return solid_element_action(g,p,d,relative(direction),zero);
 }
+SolidElementLinearization ale_hyperelastic_prepare(const Tet4Geometry& g,const State& increment,
+                                                     const AleMaterial& m) {
+    const auto p=parameters(m);const auto d=relative(increment);State zero{};
+    check_mapping(g,d,m.min_relative_volume);
+    return solid_prepare_action(g,p,d,zero);
+}
+State ale_hyperelastic_action(const SolidElementLinearization& cache,const State& direction) {
+    return solid_element_action(cache,relative(direction));
+}
 }

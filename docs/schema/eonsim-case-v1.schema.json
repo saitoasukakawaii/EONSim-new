@@ -2651,6 +2651,16 @@
             }
           }
         },
+        "mesh_hyperelastic": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "poisson": {"type": "number", "minimum": 0, "exclusiveMaximum": 0.49},
+            "weight_power": {"type": "number", "minimum": 0, "maximum": 2},
+            "min_relative_volume": {"type": "number", "exclusiveMinimum": 0, "maximum": 1},
+            "min_mean_ratio": {"type": "number", "minimum": 0, "maximum": 1}
+          }
+        },
         "mesh_elasticity_poisson": {
           "type": "number",
           "exclusiveMinimum": -1,
@@ -2798,6 +2808,18 @@
                 {"required": ["mesh_diffusion_tensor"]}
               ]}
             ]
+          }
+        },
+        {
+          "if": {"required": ["mesh_hyperelastic"]},
+          "then": {
+            "required": ["body", "domains"],
+            "properties": {"body": {"const": "elastic"}},
+            "not": {"anyOf": [
+              {"required": ["mesh_elasticity_poisson"]},
+              {"required": ["mesh_diffusion_power"]},
+              {"required": ["mesh_diffusion_tensor"]}
+            ]}
           }
         }
       ]

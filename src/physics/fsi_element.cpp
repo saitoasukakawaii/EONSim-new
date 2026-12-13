@@ -41,7 +41,32 @@ FsiStepMeshElasticity::FsiStepMeshElasticity(const Tet4Topology::Nodal<Point>& r
     weighted_mu=weight*mu;
     stiffness=meshopt::elasticity(g,lambda,mu,weight);
 }
+FsiStepMeshHyperelastic::FsiStepMeshHyperelastic(const Tet4Topology::Nodal<Point>& reference,
+    const Tet4Vector::State<double>& accepted,double poisson,double power,double floor)
+    :accepted_displacement(accepted) {
+    if(!(poisson>=0&&poisson<.49)||!(power>=0&&power<=2)||!(floor>0&&floor<=1))
+        throw std::invalid_argument("Invalid FSI nonlinear mesh material");
+    auto current=reference;
+    for(int a=0;a<4;++a)for(int c=0;c<3;++c)current[a][c]+=accepted[3*a+c];
+    accepted_geometry=tet4_geometry(current);
+    const double w=std::pow(tet4_geometry(reference).volume/accepted_geometry.volume,power);
+    if(!(w>0)||!std::isfinite(w))throw std::runtime_error("Invalid FSI nonlinear mesh stiffening");
+    material={w,poisson,floor};
+}
 namespace {
+constexpr int mesh_dof(int k) {
+    return Tet4Ale::dof(Tet4Vector::node(k),Tet4Ale::mesh_offset+Tet4Vector::component(k));
+}
+Tet4Vector::State<double> mesh_components(const Tet4Ale::State<double>& x) {
+    Tet4Vector::State<double> d{};
+    for(int k=0;k<Tet4Vector::dofs;++k)d[k]=x[mesh_dof(k)];
+    return d;
+}
+Tet4Vector::State<double> mesh_increment(const FsiStepMeshHyperelastic& m,const Tet4Ale::State<double>& x) {
+    auto d=mesh_components(x);
+    for(int k=0;k<Tet4Vector::dofs;++k)d[k]-=m.accepted_displacement[k];
+    return d;
+}
 constexpr int kinematic_components=2*Space3::dimension;
 constexpr int kinematic_dofs=Tet4Topology::nodes*kinematic_components;
 constexpr int kinematic_column(int direction) {
@@ -197,6 +222,17 @@ void add_pressure_columns(const Tet4Geometry& geometry,const PressureColumnData&
 void add_mesh(const FsiElementData& data,const Tet4Ale::State<double>& x,
               Tet4Ale::State<double>& r,Tet4Ale::Matrix<double>* tangent)
 {
+    if(const auto* step=data.step_mesh_hyperelastic) {
+        if(data.step_mesh_elasticity)throw std::runtime_error("Conflicting FSI mesh laws");
+        const auto e=meshopt::ale_hyperelastic_element(step->accepted_geometry,mesh_increment(*step,x),
+                                                      step->material,tangent!=nullptr);
+        for(int k=0;k<Tet4Vector::dofs;++k) {
+            r[mesh_dof(k)]+=e.residual[k];
+            if(tangent)for(int l=0;l<Tet4Vector::dofs;++l)
+                (*tangent)[Tet4Ale::matrix(mesh_dof(k),mesh_dof(l))]=e.tangent[Tet4Vector::matrix(k,l)];
+        }
+        return;
+    }
     if(const auto* step=data.step_mesh_elasticity) {
         constexpr auto mesh_dof=[](int k) {
             return Tet4Ale::dof(Tet4Vector::node(k),Tet4Ale::mesh_offset+Tet4Vector::component(k));
@@ -363,7 +399,11 @@ Tet4Ale::State<double> fsi_element_action(const FsiElementData& data,
     Tet4Ale::State<double> action{};
     for(int i=0;i<Tet4Flow::dofs;++i)
         action[Tet4Ale::dof(Tet4Flow::node(i),Tet4Flow::component(i))]=fluid[i].derivative[0];
-    if(const auto* step=data.step_mesh_elasticity) {
+    if(const auto* step=data.step_mesh_hyperelastic) {
+        const auto a=meshopt::ale_hyperelastic_action(step->accepted_geometry,mesh_increment(*step,x),
+                                                     mesh_components(direction),step->material);
+        for(int k=0;k<Tet4Vector::dofs;++k)action[mesh_dof(k)]+=a[k];
+    } else if(const auto* step=data.step_mesh_elasticity) {
         for(int k=0;k<Tet4Vector::dofs;++k) for(int l=0;l<Tet4Vector::dofs;++l)
             action[Tet4Ale::dof(Tet4Vector::node(k),Tet4Ale::mesh_offset+Tet4Vector::component(k))]+=
                 step->stiffness[Tet4Vector::matrix(k,l)]*direction[Tet4Ale::dof(Tet4Vector::node(l),Tet4Ale::mesh_offset+Tet4Vector::component(l))];
@@ -600,7 +640,11 @@ FsiElementLinearization fsi_prepare_action(const FsiElementData& data,const Tet4
     for(int i=0;i<3;++i) c[strong+i]=.25*c[momentum_sum+i]+c[pressure_gradient+i];
     for(int a=0;a<4;++a) for(int i=0;i<3;++i) for(int j=0;j<3;++j)
         c[supg+3*i+j]+=c[transport+3*a+j]*((c[momentum_sum+i]+c[momentum+3*a+i])/20.+.25*c[pressure_gradient+i]);
-    if(const auto* step=data.step_mesh_elasticity) {
+    if(const auto* step=data.step_mesh_hyperelastic) {
+        // Old scalar mesh stiffness slots stay zero.
+        out.mesh_hyperelastic=std::make_shared<SolidElementLinearization>(
+            meshopt::ale_hyperelastic_prepare(step->accepted_geometry,mesh_increment(*step,x),step->material));
+    } else if(const auto* step=data.step_mesh_elasticity) {
         out.mesh_elasticity=true;
         for(int a=0;a<4;++a) for(int j=0;j<3;++j) c[mesh_stiffness+3*a+j]=step->gradients[a][j];
         c[mesh_stiffness+12]=step->weighted_lambda;
@@ -654,6 +698,10 @@ FsiElementLinearization fsi_prepare_action(const FsiElementData& data,const Tet4
 
 Tet4Ale::State<double> fsi_element_action(const FsiElementLinearization& cache,const Tet4Ale::State<double>& direction) {
     auto out=cached_fluid_action(cache.coefficients,direction,cache.mesh_elasticity);
+    if(cache.mesh_hyperelastic) {
+        const auto a=meshopt::ale_hyperelastic_action(*cache.mesh_hyperelastic,mesh_components(direction));
+        for(int k=0;k<Tet4Vector::dofs;++k)out[mesh_dof(k)]+=a[k];
+    }
     cached_face_action(cache,direction,out);
     return out;
 }
@@ -663,6 +711,11 @@ void fsi_element_action_batch(const FsiElementLinearization* const* data,const T
     if(count==0||count>ActionLanes::width) throw std::runtime_error("FSI action batch needs 1..4 cells");
     // A production mesh uses a single mesh law; heterogeneous library batches
     // retain per-lane semantics when the 16 mesh slots have mixed meanings.
+    // Use scalar exact cached actions until nonlinear mesh SIMD is qualified.
+    for(std::size_t lane=0;lane<count;++lane)if(data[lane]->mesh_hyperelastic) {
+        for(std::size_t i=0;i<count;++i)result[i]=fsi_element_action(*data[i],directions[i]);
+        return;
+    }
     for(std::size_t lane=1;lane<count;++lane) if(data[lane]->mesh_elasticity!=data[0]->mesh_elasticity) {
         for(std::size_t i=0;i<count;++i) result[i]=fsi_element_action(*data[i],directions[i]);
         return;
