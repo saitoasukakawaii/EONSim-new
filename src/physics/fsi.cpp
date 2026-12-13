@@ -354,8 +354,8 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
     std::vector<double> local_young;
     collective::local_stage(comm,"FSI owned material field setup",[&]{
         if(!owned_young)return;
-        if(!Elastic||!dual||observer||!f.young_groups.empty()||execution.weak_form_step!=0)
-            throw std::runtime_error("Owned Young field requires dual elastic primal FSI without replicated groups or weak-form export");
+        if(!Elastic||!dual||(observer&&(!history_mode||!local_actions))||!f.young_groups.empty()||execution.weak_form_step!=0)
+            throw std::runtime_error("Owned Young field requires dual elastic FSI without replicated groups or weak-form export; observers require history actions");
         std::vector<std::int64_t> ids;
         for(std::size_t e=0;e<mesh.cells.size();++e)if(solid_cell[e])ids.push_back(mesh.cells[e].global_id);
         auto values=bind_owned_young(ids,*owned_young);
@@ -1050,7 +1050,8 @@ FsiResult solve_fsi_linearized(MPI_Comm comm,const MeshPartition& mesh,const Con
     return solve_fsi_impl<true>(comm,mesh,config,&observer,max_dofs);
 }
 static FsiResult solve_fsi_history_mode(MPI_Comm comm,const MeshPartition& mesh,const Config& config,
-        const FsiStageObserver& observer,PetscInt max_dofs,bool local_actions,bool recompute=false){
+        const FsiStageObserver& observer,PetscInt max_dofs,bool local_actions,bool recompute=false,
+        const std::vector<OwnedYoungCell>* owned_young=nullptr){
     collective::local_stage(comm,"FSI history observer setup",[&]{
         if(!observer||!config.fsi.elastic||config.inspect||max_dofs<=0||
            config.time_control.max_retries!=0||config.fsi.pressure_time||
@@ -1066,7 +1067,7 @@ static FsiResult solve_fsi_history_mode(MPI_Comm comm,const MeshPartition& mesh,
     collective::check(comm,MPI_Allreduce(&mode,&min_mode,1,MPI_INT,MPI_MIN,comm));
     collective::check(comm,MPI_Allreduce(&mode,&max_mode,1,MPI_INT,MPI_MAX,comm));
     if(min_mode!=max_mode)throw std::runtime_error("History action mode differs across ranks");
-    return solve_fsi_impl<true>(comm,mesh,config,&observer,max_dofs,true,local_actions,recompute);
+    return solve_fsi_impl<true>(comm,mesh,config,&observer,max_dofs,true,local_actions,recompute,owned_young);
 }
 FsiResult solve_fsi_history_linearized(MPI_Comm comm,const MeshPartition& mesh,const Config& config,const FsiStageObserver& observer,PetscInt max_dofs){
     return solve_fsi_history_mode(comm,mesh,config,observer,max_dofs,false);
@@ -1077,4 +1078,13 @@ FsiResult solve_fsi_history_actions(MPI_Comm comm,const MeshPartition& mesh,cons
 FsiResult solve_fsi_history_recomputed_actions(MPI_Comm comm,const MeshPartition& mesh,const Config& config,const FsiStageObserver& observer,PetscInt max_dofs){
     return solve_fsi_history_mode(comm,mesh,config,observer,max_dofs,true,true);
 }
+FsiResult solve_fsi_owned_young_history_actions(MPI_Comm comm,const MeshPartition& mesh,const Config& config,
+        const std::vector<OwnedYoungCell>& field,const FsiStageObserver& observer,bool regenerate,PetscInt max_dofs){
+    collective::local_stage(comm,"FSI owned Young history API",[&]{
+        if(!config.fsi.elastic||config.fsi.domains.solid_mesh.empty()||!config.fsi.young_groups.empty())
+            throw std::runtime_error("Owned Young history requires elastic dual-domain FSI without young_groups");
+    });
+    return solve_fsi_history_mode(comm,mesh,config,observer,max_dofs,true,regenerate,&field);
+}
+
 }
