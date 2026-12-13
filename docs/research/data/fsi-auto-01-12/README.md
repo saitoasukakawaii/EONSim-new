@@ -183,3 +183,5 @@ Keep original archives and private paths/specifications outside Git.
   diagnostics in that receipt. There is no full-stage verdict.
 
 The historical registry checks the signed summary, its input hashes and matching original files. Cross-code fields and full independent reconstruction remain separate scopes. Private archives are required to regenerate the receipts.
+
+PC-II D（2026-12-13）1119 已复核 868 的 18 条向量返回和 1052 端点范围。新增 B80 阶段几何导数、定向面通量、压力测试诊断。仅瞬时恒等式，不签发质量预算或 J。
