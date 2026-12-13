@@ -578,12 +578,16 @@ Config parse_config(const std::filesystem::path& path,const std::string& yaml)
             v.mesh_diffusion_tensor=metric;
         }
         if(const auto model=f["mesh_hyperelastic"]) {
-            keys(model,{"poisson","weight_power","min_relative_volume","min_mean_ratio"},"fsi.mesh_hyperelastic");
+            keys(model,{"poisson","weight_power","min_relative_volume","min_mean_ratio","linear_path_guard",
+                        "soft_min_mean_ratio","quality_step_reduction"},"fsi.mesh_hyperelastic");
             FsiMeshHyperelasticConfig m;
             m.poisson=model["poisson"].as<double>(m.poisson);
             m.weight_power=model["weight_power"].as<double>(m.weight_power);
             m.min_relative_volume=model["min_relative_volume"].as<double>(m.min_relative_volume);
             m.min_mean_ratio=model["min_mean_ratio"].as<double>(m.min_mean_ratio);
+            m.linear_path_guard=model["linear_path_guard"].as<bool>(m.linear_path_guard);
+            m.soft_min_mean_ratio=model["soft_min_mean_ratio"].as<double>(m.soft_min_mean_ratio);
+            m.quality_step_reduction=model["quality_step_reduction"].as<double>(m.quality_step_reduction);
             if(!m.valid())throw std::runtime_error("Invalid fsi.mesh_hyperelastic controls");
             if(v.mesh_elasticity_poisson||v.mesh_diffusion_power||v.mesh_diffusion_tensor)
                 throw std::runtime_error("fsi.mesh_hyperelastic excludes other mesh models");
