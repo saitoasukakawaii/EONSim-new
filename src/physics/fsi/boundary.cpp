@@ -1,4 +1,5 @@
 #include "boundary.hpp"
+#include "../../core/collective_stage.hpp"
 #include "../fsi_output_stage.hpp"
 #include "eonsim/fsi_diagnostics.hpp"
 #include <algorithm>
@@ -70,7 +71,7 @@ void write_pressure_faces(MPI_Comm comm,const MeshPartition& mesh,const std::vec
             }
         }
     });
-    MPI_Reduce(local.data(),total.data(),static_cast<int>(total.size()),MPI_DOUBLE,MPI_SUM,0,comm);
+    collective::check(comm,MPI_Reduce(local.data(),total.data(),static_cast<int>(total.size()),MPI_DOUBLE,MPI_SUM,0,comm));
     output_stage(comm,"pressure face history row",[&] {
         if(mesh.rank!=0) return;
         for(std::size_t i=0;i<tags.size();++i) {

@@ -1,5 +1,9 @@
 # EONSim Knowledge Log
 
+## FSI-QUAL-04～11 · 2026-12-13
+
+[现有 ALE 技术草稿](../../website/drafts/ale-interval-stage-audit.md)补充时间积分差的闭式表达、四臂离线复算范围及适用限制。[阶段记录](../development/FSI_QUAL_04_11_SUMMARY.md)
+
 ## FSI DEV-04～12 · 2026-12-12
 
 [算法草稿](../../website/drafts/fsi-action-row-ownership.md) 从试探方向依赖和测试行归属推导两个不同的通信集合。c6e1ac0、984 的 1/2/4 进程[结构核验](../development/FSI_DEV_10_11.md)仅覆盖当前非匹配算例。待审核其他约束拓扑，未发布。

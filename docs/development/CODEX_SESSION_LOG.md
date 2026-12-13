@@ -1,5 +1,9 @@
 # EONSim Codex Session Log
 
+## FSI-QUAL-04～11 · 2026-12-13
+
+985 以单核离线复算 320 个已接受区间。987 将四份原件持久保存并核对 53,416 个清单条目。988 在 PETSc 3.23.7 Release 编译两个受影响对象。PR #126 覆盖生产 MPI 错误处理。原始输出留在计算服务器。[结论与边界](FSI_QUAL_04_11_SUMMARY.md)
+
 ## FSI DEV-04～12 · 2026-12-12
 
 Windows 管理源码，Linux Release 使用 GCC 11.5.0、Open MPI 4.1.8、PETSc 3.23.7。958～980 的局部公式、轨迹和域拒绝证据见[验证记录](FSI_DEV_04_09.md)和[决策表](FSI_DEV_12.md)。981 用单任务八核编译后仅 MPI1 通过，Open MPI 无足够进程槽。982 改为四任务，仅重试 ctest --test-dir R/release -R "^(matrix_free_mpi[24]|solver_failures_mpi)$" -j1 -V --timeout 120，三项通过。983、984 分开计时和统计行，见[诊断记录](FSI_DEV_10_11.md)。未注入 MPI 传输故障。
