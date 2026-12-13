@@ -383,9 +383,15 @@ class Local:
         # not candidate output or a remote prompt. The archive contains code only.
         bootstrap = Path(__file__).with_name("persist_snapshot.py").read_text()
         remote = str(Path(self.c["remote_root"])/"sources")
+        argv = [self.c["remote_python"], "-B", "-c", bootstrap, remote, commit, h,
+                str(self.c["snapshot_max_mib"])]
+        probe = json.loads(self.ssh(argv+["--probe"]))
+        if probe == {"commit": commit, "archive": h, "present": True}:
+            return h
+        if probe != {"commit": commit, "archive": h, "present": False}:
+            raise ValueError("invalid snapshot probe receipt")
         with path.open("rb") as inp:
-            got = json.loads(self.ssh([self.c["remote_python"], "-B", "-c", bootstrap,
-                remote, commit, h, str(self.c["snapshot_max_mib"])], input_file=inp))
+            got = json.loads(self.ssh(argv, input_file=inp))
         if got != {"commit": commit, "archive": h}:
             raise ValueError("snapshot upload receipt mismatch")
         return h
