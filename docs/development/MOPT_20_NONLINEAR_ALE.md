@@ -29,3 +29,5 @@ finite differences, exact action, affine patch test, signed volume ratio,
 1/2 rank agreement against the analytic solution and rejection of a
 fully inverted prescribed displacement without modifying the accepted
 mesh. Candidate only: compiled numerical results pending.
+
+The local artificial material is built in the existing dependency-free kernel target with `meshopt_ale_kernels.hpp`; only the extension driver depends on MPI/PETSc. This avoids a reverse dependency from future FSI element kernels to the meshopt driver. Inherited the main-aligned CI block-trace mapping repair cfc96c6.

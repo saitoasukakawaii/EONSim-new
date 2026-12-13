@@ -1,18 +1,8 @@
 #pragma once
 #include "eonsim/meshopt.hpp"
+#include "eonsim/meshopt_ale_kernels.hpp"
 
 namespace eonsim::meshopt {
-/// Pure artificial-mesh material on the accepted configuration. No inertia,
-/// physical traction, previous state mutation or independent fluid solve.
-struct AleMaterial {
-    double young=1,poisson=.25,min_relative_volume=1e-6;
-};
-SolidElement ale_hyperelastic_element(const Tet4Geometry& accepted,
-    const Tet4Vector::State<double>& increment,const AleMaterial&,bool tangent=true);
-Tet4Vector::State<double> ale_hyperelastic_action(const Tet4Geometry& accepted,
-    const Tet4Vector::State<double>& increment,const Tet4Vector::State<double>& direction,
-    const AleMaterial&);
-
 struct NonlinearAleOptions {
     double poisson=.25,weight_power=0,min_relative_volume=1e-6,min_mean_ratio=0;
     double initial_fraction=1,minimum_fraction=1./1024;

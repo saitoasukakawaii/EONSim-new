@@ -1,4 +1,4 @@
-#include "eonsim/meshopt_ale.hpp"
+#include "eonsim/meshopt_ale_kernels.hpp"
 #include "eonsim/time_step.hpp"
 #include <cmath>
 #include <stdexcept>

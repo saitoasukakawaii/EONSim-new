@@ -109,6 +109,10 @@ NonlinearAleResult extend_hyperelastic(MPI_Comm comm,const MeshPartition& mesh,
             for(const auto& cell:cells) {
                 Tet4Topology::Nodal<Point> y{};
                 for(int a=0;a<4;++a)y[a]=x[cell.nodes[a]];
+                double scale=0;
+                for(int a=1;a<4;++a)for(int c=0;c<3;++c)
+                    scale=std::max(scale,std::abs(y[a][c]-y[0][c]));
+                if(!(scale>0)||!std::isfinite(scale))throw StepRejected("Collapsed or unrepresentable ALE trial edges");
                 if(tet4_geometry(y).volume<o.min_relative_volume*cell.geometry.volume)
                     throw StepRejected("ALE physical relative volume floor");
             }
