@@ -10,6 +10,7 @@
 #include "eonsim/time_integration.hpp"
 #include "eonsim/fsi_domains.hpp"
 #include "eonsim/checkpoint.hpp"
+#include "eonsim/meshopt_gcl.hpp"
 #include "eonsim/fsi_element.hpp"
 #include "eonsim/fsi_pressure_operators.hpp"
 #include "eonsim/fsi_coupling_pattern.hpp"
@@ -702,6 +703,7 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
         auto& next_reduced=alpha_step?trial.alpha_reduced:solved.values;
         double local[4]{},global[4]{},surface[8]{},old_volume=0,body_power=0,solve_end=0;
         std::array<double,4> min_quality{};
+        double mesh_shape_min=1.;
         std::array<double,5> stage_mass{},endpoint_mass{},support_history{};
         RcrTrial rcr_trial;
         const bool audit_power=execution.power_audit_step==-1||execution.power_audit_step==step;
@@ -802,6 +804,9 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
                 const auto& m=*f.mesh_hyperelastic;
                 for(std::size_t e=0;e<data.size();++e)if(fluid_cell[e]) {
                     const auto& g=data[e].step_mesh_hyperelastic->accepted_geometry;
+                    auto old=data[e].reference;
+                    if(m.linear_path_guard)for(int a=0;a<4;++a)for(int c=0;c<3;++c)
+                        old[a][c]+=physical[Layout::dof(mesh.cells[e].nodes[a],Layout::mesh_offset+c)];
                     for(const auto* state:{&next,static_cast<const std::vector<double>*>(&next_physical)}) {
                         auto x=data[e].reference;
                         for(int a=0;a<4;++a)for(int c=0;c<3;++c) {
@@ -816,9 +821,13 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
                         const auto ratio=12*std::pow(3*volume,2./3.)/edges;
                         if(volume<g.volume*m.min_relative_volume||!(ratio>=m.min_mean_ratio))
                             throw StepRejected("Nonlinear ALE geometry quality floor");
+                        mesh_shape_min=std::min(mesh_shape_min,ratio);
+                        if(m.linear_path_guard)(void)meshopt::linear_tet_gcl(old,x,m.min_relative_volume);
                     }
                 }
             });
+            if(f.mesh_hyperelastic&&f.mesh_hyperelastic->soft_min_mean_ratio>0)
+                collective::check(comm,MPI_Allreduce(MPI_IN_PLACE,&mesh_shape_min,1,MPI_DOUBLE,MPI_MIN,comm));
             min_quality=trial.validate_geometry(comm,mesh,f,fluid_cell,solid_cell,reference_d,mesh_dt,next,next_physical);
             double local_surface[8]{};
             output_stage(comm,"interface observation",[&] {
@@ -903,6 +912,13 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
         }
         // No retry scope spans a commit, checkpoint or output publication.
         trial.commit(accepted_state,clock,next_reduced,next_physical,rcr_trial.state);
+        if(f.mesh_hyperelastic&&f.mesh_hyperelastic->soft_min_mean_ratio>0&&
+           mesh_shape_min<f.mesh_hyperelastic->soft_min_mean_ratio) {
+            const double cap=std::max(config.time_control.minimum_dt,dt*f.mesh_hyperelastic->quality_step_reduction);
+            clock.next_dt=std::min(clock.next_dt,cap);
+            if(mesh.rank==0)std::cout << "mesh_quality_dt_cap=" << clock.next_dt
+                << " mesh_mean_ratio_min=" << mesh_shape_min << '\n';
+        }
         result.fluid_force=trial.fluid_force;
         result.balance=trial.balance;
         result.position=trial.position;
