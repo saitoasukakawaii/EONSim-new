@@ -60,6 +60,7 @@ struct SparseMode {
     std::vector<PetscScalar> values;
 };
 struct FineRows {
+    bool local_diagonal=true;
     Mat matrix=nullptr,preconditioner=nullptr;
     PetscInt begin=0,end=0,global=0;
     std::vector<char> active;
@@ -94,13 +95,20 @@ FineRows fine_rows(MPI_Comm comm,KSP solver,const std::vector<DofKey>& semantics
             for(double x:coordinates[row-fine.begin]) valid=valid&&std::isfinite(x);
         PetscInt count=0; const PetscInt* indices=nullptr; const PetscScalar* values=nullptr;
         EONSIM_PETSC(MatGetRow(fine.matrix,row,&count,&indices,&values));
-        bool identity=true,diagonal=false;
+        bool identity=true,diagonal=false,invertible=false;
         for(PetscInt j=0;j<count;++j) {
             valid=valid&&std::isfinite(values[j]);
-            if(indices[j]==row) { diagonal=true; identity=identity&&values[j]==1.; }
-            else identity=identity&&values[j]==0.;
+            if(indices[j]==row) {
+                diagonal=true;
+                invertible=values[j]!=0.;
+                identity=identity&&values[j]==1.;
+            } else {
+                fine.local_diagonal=fine.local_diagonal&&values[j]==0.;
+                identity=identity&&values[j]==0.;
+            }
         }
         EONSIM_PETSC(MatRestoreRow(fine.matrix,row,&count,&indices,&values));
+        fine.local_diagonal=fine.local_diagonal&&invertible;
         // MatZeroRows retains structural zero entries. Identity is numerical.
         fine.active[row-fine.begin]=!(identity&&diagonal);
     }
@@ -724,7 +732,15 @@ void configure_coupled_velocity_field_amg(MPI_Comm comm,KSP solver,
     KSP coarse=nullptr; PC coarse_pc;
     EONSIM_PETSC(PCMGGetCoarseSolve(pc,&coarse));
     EONSIM_PETSC(KSPGetPC(coarse,&coarse_pc));
-    if(active==0) {
+    // Avoid a Krylov recurrence for an exactly invertible diagonal leaf.
+    // Empty owners participate with true. Stored zeros are not couplings.
+    int all_diagonal=0;
+    if(structural_leaf&&levels==1) {
+        const int local=fine.local_diagonal?1:0;
+        if(MPI_Allreduce(&local,&all_diagonal,1,MPI_INT,MPI_MIN,comm)!=MPI_SUCCESS)
+            throw std::runtime_error("Solid coarse diagonal selection failed");
+    }
+    if(active==0||all_diagonal) {
         EONSIM_PETSC(KSPSetType(coarse,KSPPREONLY));
         EONSIM_PETSC(PCSetType(coarse_pc,PCJACOBI));
     } else {

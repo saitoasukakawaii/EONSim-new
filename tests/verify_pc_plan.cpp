@@ -2043,7 +2043,9 @@ void run(MPI_Comm comm) {
         EONSIM_PETSC(KSPGetPC(coarse,&coarse_pc));
         PetscBool diagonal=PETSC_FALSE;
         EONSIM_PETSC(PetscObjectTypeCompare(reinterpret_cast<PetscObject>(coarse_pc),PCJACOBI,&diagonal));
-        check(comm,diagonal,"solid aggregate unexpectedly depends on ASM subdomains");
+        PetscBool iterative=PETSC_FALSE;
+        EONSIM_PETSC(PetscObjectTypeCompare(reinterpret_cast<PetscObject>(coarse),KSPGMRES,&iterative));
+        check(comm,diagonal&&iterative,"non-diagonal aggregate requires a Jacobi-preconditioned coarse solve");
     }
     {
         ScopedOptions options;
