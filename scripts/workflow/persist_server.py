@@ -230,7 +230,9 @@ def reconcile_pending(batch, python, src, log, fd):
     candidates = set()
     for args in (["squeue", "-h", "-u", getpass.getuser(), "-n", name, "-o", "%A|%j"],
                  ["sacct", "-X", "-n", "-P", "-u", getpass.getuser(), "-S", "now-7days",
-                  "--name", name, "-o", "JobIDRaw,JobName"]):
+                  "--name", name, "-o", "JobIDRaw,JobName"],
+                 ["sacct", "-n", "-P", "-u", getpass.getuser(), "-S", "now-7days",
+                  "-o", "JobID,JobName"]):
         try:
             out = subprocess.check_output(args, text=True, timeout=20, stderr=subprocess.DEVNULL)
         except (OSError, subprocess.SubprocessError):
@@ -261,7 +263,13 @@ def tick_request(root, req, site_path, s, fd):
     log = req/"controller.log"
     batch = root/"runs"/q["token"]
     if (batch/"READY_FOR_REVIEW").is_file():
-        collect(root, req, q, s)
+        try:
+            collect(root, req, q, s)
+        except (ValueError, OSError, KeyError, TypeError) as exc:
+            # READY is terminal, but corrupt evidence is not scientific PASS.
+            # Preserve all original files and never resubmit this request.
+            if not (req/"review.json").exists():
+                publish(req, q, "BLOCKED", "MISSING_EVIDENCE")
         return
     python = s["python"]
     build = root/"builds"/q["token"]
@@ -313,8 +321,7 @@ def tick_request(root, req, site_path, s, fd):
     # tick does not spawn a new detached controller. The service is the owner.
     command([python, "-B", "-m", "scripts.workflow", "tick", str(batch)],
             src, log, 120, fd)
-    if (batch/"READY_FOR_REVIEW").is_file():
-        collect(root, req, q, s)
+    # Collect on the next tick through the single fail-closed terminal path.
 
 
 @contextlib.contextmanager
