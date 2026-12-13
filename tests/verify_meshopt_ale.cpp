@@ -1,4 +1,5 @@
 #include "eonsim/meshopt_ale.hpp"
+#include "eonsim/meshopt_gcl.hpp"
 #include "eonsim/field_layout.hpp"
 #include "eonsim/time_step.hpp"
 #include <algorithm>
@@ -23,7 +24,25 @@ double energy(const State& x,const AleMaterial& m) {
     const double mu=m.young/(2*(1+m.poisson)),bulk=m.young/(3*(1-2*m.poisson));
     return (.5*mu*(norm*std::pow(J,-2./3.)-3)+bulk*(J-1-std::log(J)))/6;
 }
+void gcl_oracle() {
+    const Tet4Topology::Nodal<Point> x{{{0,0,0},{1,0,0},{0,1,0},{0,0,1}}};
+    auto y=x;
+    for(auto& p:y){p[0]=1.2*p[0]+.1*p[1]+.02;p[1]=.9*p[1]+.03;p[2]=1.1*p[2]-.01;}
+    const auto g=linear_tet_gcl(x,y,1e-6);
+    require(std::abs(g.before-1./6)<1e-14&&std::abs(g.after-1.2*.9*1.1/6)<1e-14,
+        "GCL independent affine volumes");
+    double sum=0;for(double v:g.swept)sum+=v;
+    require(std::abs(sum-(g.after-g.before))<1e-14&&std::abs(g.residual)<1e-14,"GCL swept balance");
+    y=x;for(auto& p:y){p[0]+=.1;p[1]+=.2;p[2]-=.3;}
+    const auto translated=linear_tet_gcl(x,y);
+    const double expected[]{0.,-.05,-.1,.15};
+    for(int i=0;i<4;++i)require(std::abs(translated.swept[i]-expected[i])<1e-14,"GCL signed face flux");
+    y=x;for(auto& p:y){p[0]=-p[0];p[1]=-p[1];}
+    bool rejected=false;try{(void)linear_tet_gcl(x,y);}catch(const StepRejected&){rejected=true;}
+    require(rejected,"GCL accepted an intermediate collapsed tetrahedron");
+}
 void local_oracle() {
+    gcl_oracle();
     const Tet4Topology::Nodal<Point> x{{{0,0,0},{1,0,0},{0,1,0},{0,0,1}}};
     const auto g=tet4_geometry(x);AleMaterial m{1.7,.23,1e-6};State d{},v{};
     for(int i=0;i<12;++i){d[i]=.08*std::sin(i+.5);v[i]=.04*std::cos(i+.3);}
@@ -84,6 +103,30 @@ int main(int argc,char** argv) {
             require(std::abs(r.after.volume/r.before.volume-1.12*.92*1.10)<1e-8,"ALE independent volume ratio");
             require(r.accepted_stages>=2&&r.energy>0,"ALE continuation or energy missing");
         }
+        // A non-affine prescribed increment makes the linear predictor
+        // inexact, so the multigrid-preconditioned exact action is exercised.
+        std::vector<double> nonaffine;
+        for(std::size_t a=0;a<mesh.owned_nodes;++a)if(!mesh.node_boundary_tags[a].empty()) {
+            const auto& x=original[a];
+            nonaffine.push_back(.035*x[0]*x[1]+.012*x[2]*x[2]);
+            nonaffine.push_back(-.025*x[1]*x[2]);
+            nonaffine.push_back(.02*x[0]*x[2]);
+        }
+        NonlinearAleOptions reference;reference.linear_path_guard=true;
+        reference.solver.relative_tolerance=1e-10;reference.solver.absolute_tolerance=1e-12;
+        reference.solver.maximum_iterations=100;
+        const auto assembled=extend_hyperelastic(PETSC_COMM_WORLD,mesh,fixed,nonaffine,reference);
+        EONSIM_PETSC(PetscOptionsSetValue(nullptr,"-pc_type","gamg"));
+        auto multigrid=reference;multigrid.matrix_free=true;multigrid.diffusion_pc=true;
+        const auto preconditioned=extend_hyperelastic(PETSC_COMM_WORLD,mesh,fixed,nonaffine,multigrid);
+        EONSIM_PETSC(PetscOptionsClearValue(nullptr,"-pc_type"));
+        double pc_error=0;
+        for(std::size_t i=0;i<assembled.increment.size();++i)
+            pc_error=std::max(pc_error,std::abs(assembled.increment[i]-preconditioned.increment[i]));
+        MPI_Allreduce(MPI_IN_PLACE,&pc_error,1,MPI_DOUBLE,MPI_MAX,PETSC_COMM_WORLD);
+        require(pc_error<2e-8,"Diffusion GAMG PC changed exact nonlinear solution");
+        require(preconditioned.linear_iterations>0&&preconditioned.matrix_free_actions>0&&
+            preconditioned.pc_assemblies>0,"Diffusion GAMG PC did not exercise a nonlinear correction");
         NonlinearAleOptions reject;reject.min_relative_volume=.05;reject.minimum_fraction=.125;
         reject.maximum_attempts=16;reject.solver.maximum_iterations=100;
         bool rejected=false;
