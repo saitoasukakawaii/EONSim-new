@@ -134,9 +134,9 @@ class State(unittest.TestCase):
             r = self.claim()
             self.assertEqual(r["id"], name)
             self.db.finish(r, "DISPATCH", {"commit": COMMIT})
-            if name == "A":
-                r = self.claim()
-                self.db.finish(r, "POLL", delay=2000)
+        r = self.claim()
+        self.assertEqual((r["id"], r["phase"]), ("A", "DISPATCH"))
+        self.db.finish(r, "POLL", delay=2000)
         self.assertIsNone(self.claim())
 
     def test_mock_agent_failure_then_repair(self):
