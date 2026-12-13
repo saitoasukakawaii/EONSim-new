@@ -407,6 +407,9 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
     };
     const auto signature=fsi_state_signature(mesh,config,Elastic);
     TimeStepper clock(f.dt,f.steps,config.time_control);
+    if(!config.fsi_import_state.empty()) {
+        accepted_state.import_transfer(comm,config,mesh,reduced,clock,inlet_nodes,inlet_values,inlet_scale);
+    }
     if(!config.restart.empty()) {
         output_stage(comm,"checkpoint restore",[&] {
             accepted_state.restore(config,mesh,signature,clock,Elastic);
@@ -436,7 +439,7 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
         extract_snapshot<Elastic>(mesh,f,alpha,accepted_state,result);
         snapshot_step=clock.step;
     };
-    const std::string history_stem=config.output.stem().string()+(config.restart.empty()?"":"_restart"+std::to_string(clock.step));
+    const std::string history_stem=config.output.stem().string()+(config.restart.empty()&&config.fsi_import_state.empty()?"":"_restart"+std::to_string(clock.step));
     const auto history_path=[&](const std::string& suffix) {return config.output.parent_path()/(history_stem+suffix);};
     std::ofstream history;
     std::ofstream pressure_history;

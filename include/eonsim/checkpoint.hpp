@@ -25,6 +25,10 @@ void write_checkpoint(MPI_Comm comm,const std::filesystem::path& directory,const
                       std::uint64_t signature,const Checkpoint& state);
 /// collective 使用、本地读取；directory 可为稳定的根目录或显式 generation 目录。
 /// 只接受 v3 完整代，拒绝不同分区/参数、字段尺寸与非有限数据；不自动扫描未发布代。
+/// Neutral rank-local physical/history import. The exact target partition
+/// must match; this is not a native checkpoint and has no reduced vector.
+Checkpoint read_fsi_transfer(const std::filesystem::path& directory,const MeshPartition& mesh,
+                             std::uint64_t physics_signature,const std::map<std::string,std::size_t>& sizes);
 Checkpoint read_checkpoint(const std::filesystem::path& directory,const MeshPartition& mesh,
                            std::uint64_t signature,const std::map<std::string,std::size_t>& sizes);
 }
