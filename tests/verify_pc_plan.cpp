@@ -208,6 +208,25 @@ void verify_measured_options(MPI_Comm comm,int size) {
     leaf.root_rows.resize(local);
     std::iota(leaf.root_rows.begin(),leaf.root_rows.end(),begin);
     ScopedOptions options;
+    {
+        ScopedOptions direct;
+        direct.set("-direct_leaf_pc_type","lu");
+        PetscOwner<KSP,KSPDestroy> k;
+        EONSIM_PETSC(KSPCreate(comm,k.put()));
+        EONSIM_PETSC(KSPSetOptionsPrefix(k.get(),"direct_leaf_"));
+        configure_pc_plan(comm,k.get(),matrix.get(),leaf);
+        PC pc;
+        PCType type=nullptr;
+        EONSIM_PETSC(KSPGetPC(k.get(),&pc));
+        EONSIM_PETSC(PCGetType(pc,&type));
+        check(comm,type&&std::string(type)==PCLU,"Explicit LU was replaced");
+        for(const char* suffix:{"ksp_type","pc_type","ksp_rtol","ksp_max_it","ksp_norm_type"}) {
+            PetscBool present=PETSC_FALSE;
+            const std::string key=std::string("-direct_leaf_mg_coarse_")+suffix;
+            EONSIM_PETSC(PetscOptionsHasName(nullptr,nullptr,key.c_str(),&present));
+            check(comm,!present,"Injected an unused MG default on an explicit LU leaf");
+        }
+    }
     options.set("-measure_test_ksp_type","fgmres");
     options.set("-measure_test_ksp_rtol","1e-13");
     PetscOwner<KSP,KSPDestroy> solver;
