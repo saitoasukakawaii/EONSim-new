@@ -636,6 +636,9 @@
     add_test(NAME meshopt_elliptic_tensor COMMAND "${Python3_EXECUTABLE}"
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_meshopt_elliptic.py" $<TARGET_FILE:eonsim-meshopt> "${MPIEXEC_EXECUTABLE}")
     set_tests_properties(meshopt_elliptic_tensor PROPERTIES TIMEOUT 240 PROCESSORS 2 LABELS "core;rank-1;rank-2")
+    add_test(NAME meshopt_mixed_cli COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_meshopt_mixed_cli.py" $<TARGET_FILE:eonsim-meshopt-mixed> "${MPIEXEC_EXECUTABLE}")
+    set_tests_properties(meshopt_mixed_cli PROPERTIES TIMEOUT 480 PROCESSORS 2 LABELS "core;rank-1;rank-2")
     add_executable(verify_meshopt_mixed tests/verify_meshopt_mixed.cpp)
     target_link_libraries(verify_meshopt_mixed PRIVATE EONSim::meshopt)
     foreach(ranks 1 2)
