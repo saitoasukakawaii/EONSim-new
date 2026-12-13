@@ -193,7 +193,7 @@ void FsiTrialState<Elastic>::commit(FsiAcceptedState& state,TimeStepper& clock,
 template struct FsiTrialState<false>;
 template struct FsiTrialState<true>;
 
-std::uint64_t fsi_state_signature(const MeshPartition& mesh,const Config& config,bool Elastic) {
+static std::vector<double> fsi_signature_values(const Config& config,bool Elastic) {
     const auto& f=config.fsi;
     const bool dual=!f.domains.solid_mesh.empty();
     const bool coupled_mesh=f.mesh_elasticity_poisson.has_value();
@@ -267,7 +267,19 @@ std::uint64_t fsi_state_signature(const MeshPartition& mesh,const Config& config
             signature_values.insert(signature_values.end(),q.center.begin(),q.center.end());
         }
     }
-    return state_signature(mesh,mesh.reference_projection?"fsi_reference_projection_v1":(dual?"fsi_dual":"fsi"),signature_values);
+    return signature_values;
+}
+std::uint64_t fsi_state_signature(const MeshPartition& mesh,const Config& config,bool Elastic) {
+    const bool dual=!config.fsi.domains.solid_mesh.empty();
+    return state_signature(mesh,mesh.reference_projection?"fsi_reference_projection_v1":(dual?"fsi_dual":"fsi"),
+                           fsi_signature_values(config,Elastic));
+}
+std::uint64_t fsi_transfer_signature(const Config& config) {
+    auto values=fsi_signature_values(config,true);
+    const auto& f=config.fsi;const auto& tc=config.time_control;
+    values.insert(values.end(),{double(f.steps),double(f.domains.fluid_interface),double(f.domains.solid_interface),
+        f.domains.match_tolerance,double(tc.max_retries),tc.minimum_dt,tc.reduction});
+    return state_signature(MeshPartition{},"fsi_conforming_transfer_v1",values);
 }
 
 void FsiAcceptedState::restore(const Config& config,const MeshPartition& mesh,std::uint64_t signature,
@@ -309,6 +321,141 @@ void FsiAcceptedState::restore(const Config& config,const MeshPartition& mesh,st
 
 }
 
+namespace {
+bool transfer_close(double a,double b) {
+    return std::isfinite(a)&&std::isfinite(b)&&std::abs(a-b)<=1e-10*std::max({1.,std::abs(a),std::abs(b)});
+}
+// Owner/ghost equality is checked with the native nodal algebra, not a
+// full mesh/state gather. Use one vector per physical/history field.
+void transfer_ghost_check(MPI_Comm comm,const MeshPartition& mesh,const std::vector<double>& values,int width) {
+    std::vector<PetscInt> ghosts;
+    collective::local_stage(comm,"FSI transfer ghost layout",[&] {
+        if(mesh.global_nodes>std::numeric_limits<PetscInt>::max()/width||
+           values.size()!=mesh.nodes.size()*width)
+            throw std::runtime_error("FSI transfer nodal field size exceeds PETSc range");
+        for(std::size_t n=mesh.owned_nodes;n<mesh.nodes.size();++n)
+            for(int c=0;c<width;++c)ghosts.push_back(width*mesh.algebra_ids[n]+c);
+    });
+    PetscOwner<Vec,VecDestroy> vector;
+    EONSIM_PETSC(VecCreateGhost(comm,static_cast<PetscInt>(mesh.owned_nodes*width),
+        static_cast<PetscInt>(mesh.global_nodes*width),static_cast<PetscInt>(ghosts.size()),ghosts.data(),vector.put()));
+    PetscScalar* data=nullptr;EONSIM_PETSC(VecGetArray(vector.get(),&data));
+    for(std::size_t i=0;i<mesh.owned_nodes*width;++i)data[i]=values[i];
+    EONSIM_PETSC(VecRestoreArray(vector.get(),&data));
+    EONSIM_PETSC(VecGhostUpdateBegin(vector.get(),INSERT_VALUES,SCATTER_FORWARD));
+    EONSIM_PETSC(VecGhostUpdateEnd(vector.get(),INSERT_VALUES,SCATTER_FORWARD));
+    Vec local=nullptr;const PetscScalar* got=nullptr;
+    EONSIM_PETSC(VecGhostGetLocalForm(vector.get(),&local));EONSIM_PETSC(VecGetArrayRead(local,&got));
+    bool equal=true;
+    for(std::size_t i=0;i<values.size();++i)equal=equal&&transfer_close(values[i],PetscRealPart(got[i]));
+    EONSIM_PETSC(VecRestoreArrayRead(local,&got));EONSIM_PETSC(VecGhostRestoreLocalForm(vector.get(),&local));
+    collective::local_stage(comm,"FSI transfer ghost values",[&] {
+        if(!equal)throw std::runtime_error("FSI transfer owner/ghost state mismatch");
+    });
+}
+}
+void FsiAcceptedState::import_transfer(MPI_Comm comm,const Config& config,const MeshPartition& mesh,
+    const ReducedLayout& reduced,TimeStepper& clock,const std::vector<bool>& inlet_nodes,
+    const std::vector<Point>& inlet_values,const std::function<double(double)>& inlet_scale) {
+    const bool alpha=config.time_integration.scheme==TimeScheme::generalized_alpha;
+    const bool bdf2=config.time_integration.scheme==TimeScheme::bdf2;
+    Checkpoint saved;
+    std::map<std::string,std::size_t> sizes{{"physical",physical.size()},{"solid_displacement",solid_d.size()},{"rigid",2}};
+    if(bdf2) {
+        sizes["previous_physical"]=physical.size();sizes["previous_displacement"]=solid_d.size();
+        sizes["previous_rigid"]=2;sizes["time_metadata"]=1;
+    }
+    if(alpha) {
+        sizes["fluid_rate"]=fluid_rate.size();sizes["mesh_velocity"]=mesh_velocity.size();
+        sizes["mesh_acceleration"]=mesh_acceleration.size();sizes["solid_acceleration"]=solid_acceleration.size();
+        sizes["time_metadata"]=2;
+    }
+    collective::local_stage(comm,"FSI transfer input",[&] {
+        if(reduced.components!=10||mesh.reference_projection||!config.fsi.domains.rcr_outlets.empty())
+            throw std::runtime_error("Unsupported neutral FSI transfer layout");
+        saved=read_fsi_transfer(config.fsi_import_state,mesh,fsi_transfer_signature(config),sizes);
+        clock.restore(saved.step,saved.time,saved.next_dt,false);
+        if(!clock.active(config.stop_after))throw std::runtime_error("FSI transfer must precede requested final step");
+        physical=saved.fields.at("physical");solid_d=saved.fields.at("solid_displacement");
+        body={saved.fields.at("rigid")[0],saved.fields.at("rigid")[1]};
+        if(bdf2) {
+            physical_history.previous=saved.fields.at("previous_physical");
+            displacement_history.previous=saved.fields.at("previous_displacement");
+            body_history.previous=saved.fields.at("previous_rigid");
+            const double dt=saved.fields.at("time_metadata")[0];
+            // Event-reset histories are not yet qualified by the transfer contract.
+            if(!(dt>0)||dt>saved.time)throw std::runtime_error("Invalid or reset BDF2 FSI transfer history");
+            physical_history.previous_dt=displacement_history.previous_dt=body_history.previous_dt=dt;
+        }
+        if(alpha) {
+            fluid_rate=saved.fields.at("fluid_rate");mesh_velocity=saved.fields.at("mesh_velocity");
+            mesh_acceleration=saved.fields.at("mesh_acceleration");solid_acceleration=saved.fields.at("solid_acceleration");
+            const auto& meta=saved.fields.at("time_metadata");
+            if(meta[0]!=1)throw std::runtime_error("FSI transfer requires ready generalized-alpha history");
+            alpha_ready=true;body_acceleration=meta[1];
+        }
+        const auto validate=[&](const std::vector<double>& x,const std::vector<double>& d,double time) {
+            const double scale=inlet_scale(time);
+            for(std::size_t n=0;n<mesh.nodes.size();++n) {
+                for(int c=0;c<10;++c) {
+                    const auto i=10*n+c;
+                    if(reduced.local[i]<0) {
+                        const double expected=c<3&&inlet_nodes[n]?scale*inlet_values[n][c]:0.;
+                        if(!transfer_close(x[i],expected))
+                            throw std::runtime_error("FSI transfer violates prescribed/inactive slot");
+                    }
+                }
+                if(reduced.interface_nodes[n])for(int c=0;c<3;++c)
+                    if(!transfer_close(x[10*n+c],x[10*n+7+c])||
+                       !transfer_close(x[10*n+4+c],d[3*n+c]))
+                        throw std::runtime_error("FSI transfer violates conforming endpoint trace");
+                for(int c=0;c<3;++c)if(reduced.local[10*n+7+c]<0&&!transfer_close(d[3*n+c],0.))
+                    throw std::runtime_error("FSI transfer violates fixed solid displacement");
+            }
+            for(const auto& cell:mesh.cells) {
+                Tet4Topology::Nodal<Point> xyz;
+                for(int a=0;a<4;++a) {
+                    const auto n=cell.nodes[a];xyz[a]=mesh.nodes[n].position;
+                    for(int c=0;c<3;++c)xyz[a][c]+=cell.physical_tag==config.fsi.domains.fluid_region?x[10*n+4+c]:d[3*n+c];
+                }
+                (void)tet4_geometry(xyz);
+            }
+        };
+        validate(physical,solid_d,clock.time);
+        if(bdf2)validate(physical_history.previous,displacement_history.previous,clock.time-physical_history.previous_dt);
+        std::vector<unsigned char> seen(accepted.size(),0);
+        for(std::size_t i=0;i<physical.size();++i) {
+            const auto j=reduced.local[i];
+            // Grid displacement at the interface is a lifted trial slot:
+            // its endpoint value is not the shared reduced velocity.
+            if(j<0||reduced.is_mesh_trace(i))continue;
+            if(seen.at(j)&&!transfer_close(accepted[j],physical[i]))
+                throw std::runtime_error("FSI transfer inconsistent reduced aliases");
+            accepted[j]=physical[i];seen[j]=1;
+        }
+        if(std::find(seen.begin(),seen.end(),0)!=seen.end())
+            throw std::runtime_error("FSI transfer incomplete reduced representatives");
+    });
+    // Agree on global histories and clock before any rank advances.
+    std::vector<double> global{double(clock.step),clock.time,clock.next_dt,body.position,body.velocity};
+    if(bdf2)global.insert(global.end(),{physical_history.previous_dt,body_history.previous[0],body_history.previous[1]});
+    if(alpha)global.insert(global.end(),{double(alpha_ready),body_acceleration});
+    std::vector<double> low(global.size()),high(global.size());
+    collective::check(comm,MPI_Allreduce(global.data(),low.data(),static_cast<int>(global.size()),MPI_DOUBLE,MPI_MIN,comm));
+    collective::check(comm,MPI_Allreduce(global.data(),high.data(),static_cast<int>(global.size()),MPI_DOUBLE,MPI_MAX,comm));
+    if(low!=high)throw std::runtime_error("FSI transfer global clock/history differs between ranks");
+    transfer_ghost_check(comm,mesh,physical,10);transfer_ghost_check(comm,mesh,solid_d,3);
+    if(bdf2) {
+        transfer_ghost_check(comm,mesh,physical_history.previous,10);
+        transfer_ghost_check(comm,mesh,displacement_history.previous,3);
+    }
+    if(alpha) {
+        transfer_ghost_check(comm,mesh,fluid_rate,3);transfer_ghost_check(comm,mesh,mesh_velocity,3);
+        transfer_ghost_check(comm,mesh,mesh_acceleration,3);transfer_ghost_check(comm,mesh,solid_acceleration,3);
+    }
+    EONSIM_PETSC(PetscPrintf(comm,"fsi_transfer_import accepted_step=%d time=%.17g reduced_rebuilt=1\\n",clock.step,clock.time));
+}
+
 void FsiAcceptedState::checkpoint(MPI_Comm comm,const Config& config,const MeshPartition& mesh,
     std::uint64_t signature,const TimeStepper& clock,int step,bool Elastic) const {
     const auto& outlets=config.fsi.domains.rcr_outlets;
@@ -329,6 +476,12 @@ void FsiAcceptedState::checkpoint(MPI_Comm comm,const Config& config,const MeshP
         saved.fields["fluid_rate"]=fluid_rate; saved.fields["mesh_velocity"]=mesh_velocity; saved.fields["mesh_acceleration"]=mesh_acceleration;
         if(Elastic) saved.fields["solid_acceleration"]=solid_acceleration;
         saved.fields["time_metadata"]={alpha_ready?1.:0.,body_acceleration};
+    }
+    if(config.fsi_transfer_export) {
+        const auto id=fsi_transfer_signature(config);
+        // Two exactly representable 32-bit limbs. Native v3 readers ignore
+        // this optional export field; existing checkpoint signatures stay unchanged.
+        saved.fields["transfer_physics_signature"]={double(id>>32),double(id&0xffffffffULL)};
     }
     write_checkpoint(comm,config.checkpoint,mesh,signature,saved);
 

@@ -21,6 +21,10 @@ struct FsiAcceptedState {
         const FsiConfig& f,bool elastic,bool bdf2,bool alpha);
     void restore(const Config& config,const MeshPartition& mesh,std::uint64_t signature,
         TimeStepper& clock,bool elastic);
+    void import_transfer(MPI_Comm comm,const Config& config,const MeshPartition& mesh,
+        const ReducedLayout& reduced,TimeStepper& clock,
+        const std::vector<bool>& inlet_nodes,const std::vector<Point>& inlet_values,
+        const std::function<double(double)>& inlet_scale);
     void checkpoint(MPI_Comm comm,const Config& config,const MeshPartition& mesh,
         std::uint64_t signature,const TimeStepper& clock,int step,bool elastic) const;
 };
@@ -64,4 +68,5 @@ extern template struct FsiTrialState<true>;
 
 /// Preserve the existing ordered physical-parameter signature and schema.
 std::uint64_t fsi_state_signature(const MeshPartition& mesh,const Config& config,bool elastic);
+std::uint64_t fsi_transfer_signature(const Config& config);
 } // namespace eonsim::fsi_detail
