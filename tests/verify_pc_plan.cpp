@@ -2012,6 +2012,25 @@ void run(MPI_Comm comm) {
         catch(const std::runtime_error&) {rejected=true;}
         check(comm,rejected,"Invalid coupled GAMG configuration escaped zero-residual validation");
     }
+    {
+        ScopedOptions options;
+        options.set("-pc_plan_solid_modes","probe");
+        auto geometry=pc_test_layout(rank,size);
+        geometry.owned_reference_coordinates.assign(geometry.owned,{{1.,2.,3.}});
+        const auto plan=make_pc_plan(comm,geometry,"physics");
+        const auto& leaf=plan.children.at(1);
+        bool correct=leaf.solid_modes==1&&leaf.solid_candidates.size()==leaf.root_rows.size();
+        for(std::size_t i=0;i<leaf.root_rows.size();++i) {
+            const auto c=geometry.owned_semantics[leaf.root_rows[i]-geometry.begin].component;
+            const auto& q=leaf.solid_candidates[i];
+            correct=correct&&q[c]==1.&&q[3+(c+1)%3]==1.+(c+2)%3&&q[3+(c+2)%3]==-1.-(c+1)%3;
+        }
+        check(comm,correct,"incorrect free solid row rotation");
+        if(rank==0) geometry.owned_reference_coordinates.clear();
+        bool rejected=false;
+        try {make_pc_plan(comm,geometry,"physics");} catch(const std::runtime_error&) {rejected=true;}
+        check(comm,rejected,"solid probe accepted incomplete reference geometry");
+    }
     for(int fault=0;fault<4;++fault) {
         ScopedOptions options; options.set("-pc_plan_velocity_solver","twolevel");
         options.set("-pc_plan_velocity_coarse_space","rigid");

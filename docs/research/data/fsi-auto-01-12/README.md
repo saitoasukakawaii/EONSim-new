@@ -183,3 +183,5 @@ Keep original archives and private paths/specifications outside Git.
   diagnostics in that receipt. There is no full-stage verdict.
 
 The historical registry checks the signed summary, its input hashes and matching original files. Cross-code fields and full independent reconstruction remain separate scopes. Private archives are required to regenerate the receipts.
+
+PC-II B（2026-12-13）1109 复核同首方程，1075 触顶，1106 八次达标。新增 -pc_plan_solid_modes probe 或 rigid，仅未缩放 physics。默认关闭，待 MPI 和实际结构投影验证。
