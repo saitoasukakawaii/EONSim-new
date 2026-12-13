@@ -636,6 +636,9 @@
     add_test(NAME meshopt_elliptic_tensor COMMAND "${Python3_EXECUTABLE}"
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_meshopt_elliptic.py" $<TARGET_FILE:eonsim-meshopt> "${MPIEXEC_EXECUTABLE}")
     set_tests_properties(meshopt_elliptic_tensor PROPERTIES TIMEOUT 240 PROCESSORS 2 LABELS "core;rank-1;rank-2")
+    add_test(NAME meshopt_planar_slide COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_meshopt_slide.py" $<TARGET_FILE:eonsim-meshopt> "${MPIEXEC_EXECUTABLE}")
+    set_tests_properties(meshopt_planar_slide PROPERTIES TIMEOUT 480 PROCESSORS 2 LABELS "core;rank-1;rank-2")
     add_executable(verify_meshopt_ale tests/verify_meshopt_ale.cpp)
     target_link_libraries(verify_meshopt_ale PRIVATE EONSim::meshopt)
     foreach(ranks 1 2)
