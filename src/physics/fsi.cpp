@@ -574,7 +574,7 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
         FsiStepAssembly<Elastic> assembly{mesh,reduced,f,fluid_cell,solid_cell,data,solid_geometry,
             support_offsets,support_faces,assembly_plan,cell_blocks,halo_slots,inlet_values,inlet_nodes,
             reference_d,reference_physical,reference_body,outlet_stages,stage_inlet_scale,mesh_dt,solid_dt,
-            execution,system,workspace};
+            execution,system,workspace,accepted_state,maps};
         if(coupled_mesh&&prepared_mesh_step!=step) {
             output_stage(comm,"accepted mesh elasticity setup",[&] {
                 if(step_mesh.empty()) step_mesh.reserve(std::count(fluid_cell.begin(),fluid_cell.end(),true));
