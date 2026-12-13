@@ -183,3 +183,5 @@ Keep original archives and private paths/specifications outside Git.
   diagnostics in that receipt. There is no full-stage verdict.
 
 The historical registry checks the signed summary, its input hashes and matching original files. Cross-code fields and full independent reconstruction remain separate scopes. Private archives are required to regenerate the receipts.
+
+PC-II D（2026-12-13）B80 第 93410 行逐单元比对 PK1、能量导数和两种历史算术，保留原判据与失败。待固定版本核验。
