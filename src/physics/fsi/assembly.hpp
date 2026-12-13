@@ -2,6 +2,7 @@
 #include "assembly_events.hpp"
 #include "assembly_plan.hpp"
 #include "boundary.hpp"
+#include "state.hpp"
 #include "rcr_coupling.hpp"
 #include "eonsim/fsi_element.hpp"
 #include "eonsim/motion.hpp"
@@ -84,7 +85,11 @@ template<bool Elastic> struct FsiStepAssembly {
     const FsiExecutionOptions& options;
     NonlinearSystem& system;
     FsiAssemblyWorkspace& workspace;
+    const FsiAcceptedState& accepted_state;
+    const FsiKinematics& maps;
 
+    Tet4Vector::State<double> gradient_reference(std::size_t e,
+        const Tet4Vector::State<double>& stage,const Tet4Vector::State<double>& absolute) const;
     void expand_slot(const std::vector<double>& x,std::vector<double>& full,std::size_t i) const;
     void expand_into(const std::vector<double>& x,std::vector<double>& full,bool owned_only=false) const;
     std::vector<double> expand(const std::vector<double>& x) const;
