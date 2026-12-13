@@ -8,6 +8,10 @@ Slurm 1104–1106 cover the small fixture, rollback and independent linear resid
 
 Development evidence only. The new Block PC candidates have no timing authorization. Existing signed scopes remain unchanged. [PC-01～18](../../../development/FSI_PC_8W.md)
 
+## PC-II D · ALE 阶段几何
+
+84ecad4f 在 1120 对 204705 个四面体与 38214 条压力行复核 B80 瞬时关系。末态体积导数与面通量差峰值 3.60e−20。跨时间步质量预算仍待独立审查。
+
 ## Historical and fresh work
 
 The continuous 80-step controls are R865, A862, B863 and C864. They share
@@ -184,4 +188,4 @@ Keep original archives and private paths/specifications outside Git.
 
 The historical registry checks the signed summary, its input hashes and matching original files. Cross-code fields and full independent reconstruction remain separate scopes. Private archives are required to regenerate the receipts.
 
-PC-II D（2026-12-13）1119 已复核 868 的 18 条向量返回和 1052 端点范围。新增 B80 阶段几何导数、定向面通量、压力测试诊断。仅瞬时恒等式，不签发质量预算或 J。
+PC-II C/D（2026-12-13）新增路径 A 独立 GAMG 回代与 nodal_upper 的身份核验，要求固定主速度、预登记协议和实际 shell。仅结构检查，站点禁筛，未签发资格。

@@ -10,18 +10,27 @@ FACTORS = {
     "restart": ("-ksp_gmres_restart", "30", "60"),
     "fluid_factor": ("-fieldsplit_fluid_pc_fieldsplit_schur_fact_type", "full", "lower"),
 }
+UPPER = "fieldsplit_fluid_fieldsplit_pressure_upper_"
+UPPER_FACTOR = ("-pc_plan_schur_approx", "nodal", "nodal_upper")
 ROLES = ("control", "candidate")
 
 
 def command(path, steps, factor, role):
     require(path in ("A", "B", "C") and type(steps) is int and steps in (4, 20, 80),
             "unsupported window or solver")
-    require(factor in FACTORS and role in ROLES, "unknown comparison")
+    require((factor in FACTORS or factor == "nodal_upper") and role in ROLES, "unknown comparison")
     opts = pipe_command(path, steps, capture=False)
     opts.extend(["-nonlinear_step_predict_newton", "0"])
     for name, (key, base, trial) in FACTORS.items():
         require(key not in opts, "duplicate factor option")
         opts.extend([key, trial if role == "candidate" and name == factor else base])
+    if factor == "nodal_upper":
+        key, base, trial = UPPER_FACTOR
+        require(opts.count(key) == 1 and opts[opts.index(key)+1] == base, "wrong primary Schur")
+        if role == "candidate":
+            opts[opts.index(key)+1] = trial
+        # Both arms request a private PREONLY upper. Only its inverse changes.
+        opts.extend(["-"+UPPER+"ksp_type", "preonly"])
     return opts
 
 
@@ -43,7 +52,17 @@ def verify_series(plan, records, authenticate):
     for key in ("source_tree", "elf", "inputs", "partition", "resources", "checkpoint",
                 "output", "verifier", "qualification", "environment"):
         require(digest(plan["identity"][key]), "invalid identity: " + key)
-    key, base, trial = FACTORS[factor]
+    upper = factor == "nodal_upper"
+    require(upper or factor in FACTORS, "unknown factor")
+    key, base, trial = UPPER_FACTOR if upper else FACTORS[factor]
+    if upper:
+        require(path == "A" and plan.get("ranks") == 32 and plan.get("threads") == 1
+                and type(plan["threads"]) is int and type(plan["ranks"]) is int,
+                "unregistered upper layout")
+        for name in ("protocol", "control", "candidate"):
+            require(digest(plan["identity"].get(name)), "missing upper scope")
+        require(plan["identity"]["control"] != plan["identity"]["candidate"],
+                "indistinguishable upper identities")
     require(plan["delta"] == [key, base, trial], "wrong registered contrast")
     seen, results = set(), []
     for i in range(pairs):
@@ -52,7 +71,7 @@ def verify_series(plan, records, authenticate):
         end = 0
         for j, role in enumerate(ROLES if i % 2 == 0 else reversed(ROLES)):
             row = records[2*i+j]
-            require(row["plan"] == plan and row["role"] == role and row["pair"] == i+1,
+            require(row["plan"] == plan and row["role"] == role and type(row["pair"]) is int and row["pair"] == i+1,
                     "registration or order mismatch")
             require(row["argv"] == command(path, steps, factor, role)
                     and row["unused"] == [] and row["previous"] is None
@@ -81,8 +100,23 @@ def verify_series(plan, records, authenticate):
                     tree["fieldsplit_fluid_"].get("pc_fieldsplit_schur_fact_type") ==
                     ("lower" if factor == "fluid_factor" and role == "candidate" else "full"),
                     "unexpected solver configuration")
+            if upper:
+                leaf = tree.get(UPPER, {})
+                candidate = role == "candidate"
+                require(row.get("configuration") == plan["identity"][role]
+                        and row.get("protocol") == plan["identity"]["protocol"]
+                        and row.get("upper_distinct") is True
+                        and leaf.get("ksp_type") == "preonly"
+                        and leaf.get("pc_type") == ("shell" if candidate else "gamg")
+                        and leaf.get("shell_name") == ("nodal_local_velocity" if candidate else None)
+                        and tree["fieldsplit_fluid_fieldsplit_velocity_"].get("pc_type") == "gamg",
+                        "wrong upper action or scope")
+                # Preserve every other effective field, including the main velocity PC.
+                normalized = {**leaf, "pc_type": "gamg"}
+                normalized.pop("shell_name", None)
+                tree = {**tree, UPPER: normalized}
             expected = trial if role == "candidate" else base
-            prefix = "" if factor == "restart" else "fieldsplit_fluid_"
+            prefix = "" if upper or factor == "restart" else "fieldsplit_fluid_"
             field = key[len(prefix)+1:]
             require(tree[prefix][field] == expected, "inactive factor")
             arms[role] = ({**tree, prefix: {**tree[prefix], field: base}},
