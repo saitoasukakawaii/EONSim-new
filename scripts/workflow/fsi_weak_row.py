@@ -74,7 +74,7 @@ def relative_stage(values, anchor, h, af, q):
 
 
 def replay(data, state, rhs, p, protocol, row, rounding=0, *, stage_fp64=None,
-           relative=None):
+           relative=None, contributions=None):
     require(relative is None or (rounding == 3 and stage_fp64 is not False
                                  and relative in ("after", "before")),
             "relative diagnostics require rounded stage and gradient")
@@ -123,6 +123,8 @@ def replay(data, state, rhs, p, protocol, row, rounding=0, *, stage_fp64=None,
             if relative == "after":
                 d = [[dec(float(v)-float(ref)) for v, ref in zip(point, d[0])] for point in d]
             mass, stress = element(x, d, a, local, slot-7, *material, rounding)
+            if contributions is not None:
+                contributions[int(cell)] = (mass, stress)
             inertia += mass
             internal += stress
             scale += abs(mass)+abs(stress)
