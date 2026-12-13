@@ -615,6 +615,10 @@
             "${CMAKE_CURRENT_BINARY_DIR}/meshopt_partition_${ranks}")
         set_tests_properties(meshopt_extension_mpi${ranks} PROPERTIES TIMEOUT 60 PROCESSORS ${ranks} LABELS "core;rank-${ranks}")
     endforeach()
+    add_executable(verify_meshopt_hex tests/verify_meshopt_hex.cpp)
+    target_link_libraries(verify_meshopt_hex PRIVATE EONSim::meshopt)
+    add_test(NAME meshopt_curved_hex COMMAND verify_meshopt_hex)
+    set_tests_properties(meshopt_curved_hex PROPERTIES TIMEOUT 120 LABELS "core;rank-1")
     add_test(NAME meshopt_fsi_tensor COMMAND "${Python3_EXECUTABLE}"
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_meshopt_fsi.py" $<TARGET_FILE:eonsim> "${MPIEXEC_EXECUTABLE}")
     set_tests_properties(meshopt_fsi_tensor PROPERTIES TIMEOUT 180 PROCESSORS 2 LABELS "core;rank-1;rank-2")

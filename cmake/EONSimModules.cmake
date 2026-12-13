@@ -157,10 +157,12 @@ eonsim_module(physics SOURCES
 # Independent mesh optimization consumes existing FEM/algebra and local kernels.
 eonsim_module(meshopt_kernels SOURCES
     src/meshopt/kernels.cpp
-    PUBLIC_DEPS eonsim_geometry)
+    src/meshopt/hex_kernels.cpp
+    PUBLIC_DEPS eonsim_geometry eonsim_kernels)
 
 eonsim_module(meshopt SOURCES
     src/meshopt/optimizer.cpp
+    src/meshopt/hex_optimizer.cpp
     PUBLIC_DEPS eonsim_algebra eonsim_kernels eonsim_meshopt_kernels)
 
 get_property(_eonsim_objects GLOBAL PROPERTY EONSIM_MODULE_OBJECTS)
