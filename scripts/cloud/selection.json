@@ -5,6 +5,7 @@
     "meshopt_hex_transport_mpi2": {"targets":["eonsim-meshopt-hex"],"ranks":[1,2]},
     "meshopt_curved_hex_mpi2": {"targets":["verify_meshopt_hex_mpi"],"ranks":[2]},
     "meshopt_elliptic_tensor": {"targets":["eonsim-meshopt"],"ranks":[1,2]},
+    "meshopt_mixed_cli": {"targets":["eonsim-meshopt-mixed"],"ranks":[1,2]},
     "meshopt_mixed_elliptic_mpi1": {"targets":["verify_meshopt_mixed"],"ranks":[1]},
     "meshopt_mixed_elliptic_mpi2": {"targets":["verify_meshopt_mixed"],"ranks":[2]},
     "meshopt_cell_metric": {"targets":["eonsim-meshopt"],"ranks":[1,2]},
@@ -207,6 +208,7 @@
     "nonmatching_output": {"targets": ["eonsim", "verify_nonmatching_output"], "ranks": [1, 2]}
   },
   "rules": [
+    {"paths":["apps/meshopt_mixed_main.cpp","include/eonsim/meshopt_mixed.hpp","src/meshopt/mixed_optimizer.cpp","include/eonsim/meshopt_metric.hpp","src/meshopt/metric_deck.cpp","include/eonsim/scalar3d_element.hpp","src/fem/scalar3d_element.cpp","src/mesh/gmsh3d.cpp","src/mesh/partition.cpp","src/algebra/linear_system.cpp","tests/verify_meshopt_mixed_cli.py","CMakeLists.txt","cmake/EONSimModules.cmake","cmake/EONSimTests.cmake",".github/workflows/mopt-mixed-cli-contract.yml"],"tests":["meshopt_mixed_cli"],"python":[]},
     {"paths":["include/eonsim/meshopt_mixed.hpp","src/meshopt/mixed_optimizer.cpp","include/eonsim/meshopt_kernels.hpp","include/eonsim/scalar3d_element.hpp","src/fem/scalar3d_element.cpp","src/mesh/gmsh3d.cpp","src/mesh/partition.cpp","src/fem/field_layout.cpp","src/algebra/linear_system.cpp","tests/verify_meshopt_mixed.cpp","CMakeLists.txt","cmake/EONSimModules.cmake","cmake/EONSimTests.cmake",".github/workflows/mopt-mixed-elliptic-contract.yml"],"tests":["meshopt_mixed_elliptic_mpi1","meshopt_mixed_elliptic_mpi2"],"python":[]},
     {"paths":[".github/workflows/mopt-hex-transport-contract.yml"],"tests":["meshopt_curved_hex","meshopt_hex_transport"],"python":["tests/test_ci_selection.py"]},
     {"paths":["include/eonsim/meshopt_hex*.hpp","src/meshopt/hex_*.cpp","apps/meshopt_hex_main.cpp","tests/verify_meshopt_hex_io.py","include/eonsim/scalar_hex_space.hpp","src/fem/scalar_hex_space.cpp","src/mesh/gmsh3d.cpp","CMakeLists.txt","cmake/EONSimModules.cmake","cmake/EONSimTests.cmake"],"tests":["meshopt_hex_transport"],"python":[]},
