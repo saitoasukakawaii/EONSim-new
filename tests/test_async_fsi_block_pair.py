@@ -1,5 +1,9 @@
 import copy
 import unittest
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from scripts.workflow.fsi_block_pair import SCHEMA, command, verify_series
 
@@ -43,3 +47,7 @@ class BlockPair(unittest.TestCase):
             tree["fieldsplit_structure_"] = tree.pop("fieldsplit_solid_")
         with self.assertRaises(ValueError):
             verify_series(plan, rows, lambda *_: True)
+
+
+if __name__ == "__main__":
+    unittest.main()
