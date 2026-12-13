@@ -1,0 +1,46 @@
+name: MOPT nonlinear ALE contracts
+on:
+  push:
+    branches: [codex/mopt-nonlinear-ale]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: mopt-ale-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  ale-contracts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Dependency package cache
+        uses: actions/cache@v4
+        with:
+          path: .cloud/mamba/pkgs
+          key: deps-${{ runner.os }}-${{ runner.arch }}-gcc-15.3.0-openmpi-5-real-double-int32-v3-${{ hashFiles('environments/petsc-3.23.7-linux-64.lock') }}
+      - name: Restore locked environment
+        shell: bash
+        run: |
+          mkdir -p build/restore-evidence build/ci
+          set -o pipefail
+          scripts/cloud/restore.sh '3.23.7' 2>&1 | tee build/restore-evidence/restore.log
+      - name: Explicit nonlinear ALE and FSI regression contracts
+        shell: bash
+        run: |
+          set -eu
+          printf '%s\n' '{"tests":["case_schema","fsi_element_jacobian","meshopt_nonlinear_ale_mpi1","meshopt_nonlinear_ale_mpi2","meshopt_fsi_nonlinear","meshopt_fsi_tensor"]}' > build/ci/ale-plan.json
+          scripts/cloud/run.sh '3.23.7' 'release' explicit .cloud build/ci/ale-plan.json
+      - name: Preserve evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mopt-nonlinear-ale-evidence
+          path: |
+            build/ci
+            build/restore-evidence
+            build/cloud
+          if-no-files-found: warn
+          retention-days: 14
