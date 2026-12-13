@@ -31,7 +31,7 @@ python -B -m scripts.workflow.persist --config "$HOME/.eonsim/persist.json" stat
 python -B -m scripts.workflow.persist --config "$HOME/.eonsim/persist.json" daemon
 ```
 
-deploy-source 只部署锁定 service_commit 的源码快照，不启动计算或调用模型。先在服务器按下面说明建立常驻服务。tick 只领取一个到期动作；daemon 不断读取账本。pause 停止新变更和新模型调用，已有服务器计算继续，POLL 和 PR_POLL 只负责状态核对（若 PR 检查失败，恢复前仍须核对该 PR 的草稿状态）。resume 继续领取。retry TASK PHASE 只允许已记录的延后阶段，预算不清零。对账和历史意图不删除。若模型进程丢失，保留已占用的次数，锁释放后新轮根据原工作树与收据继续，不恢复桌面原线程。模型实际费用不由调用次数精确计量。
+deploy-source 只部署锁定 service_commit 的源码快照，不启动计算或调用模型。先在服务器按下面说明建立常驻服务。tick 只领取一个到期动作；daemon 不断读取账本。pause 停止新变更和新模型调用，已有服务器计算继续，仅只读服务器 POLL 继续；PR_POLL 可能需要转草稿，因此暂停时不执行。resume 继续领取。retry TASK PHASE 只允许已记录的延后阶段，预算不清零。对账和历史意图不删除。若模型进程丢失，保留已占用的次数，锁释放后新轮根据原工作树与收据继续，不恢复桌面原线程。模型实际费用不由调用次数精确计量。
 
 本地配置样例：scripts/workflow/examples/persist_local.json。所有 USER、MODEL、全零 SHA 和路径均须替换；service_commit 必须为包含当前程序的已审核固定提交，site_sha256 使用服务器 site.json 的实际字节摘要。服务器站点配置样例：scripts/workflow/examples/persist_site.json。示例的 build 为空，仅适用于 Python 小回放；真实 Release 构建需配置站点批准的 argv（例如 cmake -S {source} -B {build} -DCMAKE_BUILD_TYPE=Release，随后 cmake --build {build} --parallel 4，或站点批准的 srun/构建包装程序）。不得直接在禁止构建的登录节点执行。build_timeout_s 是每条构建命令的墙钟上限，不是 Slurm 核时上限。
 
