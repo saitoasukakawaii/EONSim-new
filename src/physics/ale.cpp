@@ -1,7 +1,7 @@
 #include "eonsim/ale.hpp"
 #include "eonsim/time_step.hpp"
 #include "eonsim/time_integration.hpp"
-#include "eonsim/checkpoint.hpp"
+#include "standalone_step.hpp"
 #include "eonsim/motion.hpp"
 #include "eonsim/fluid_element.hpp"
 #include "eonsim/field_layout.hpp"
@@ -55,7 +55,9 @@ AleResult solve_ale(MPI_Comm comm,const MeshPartition& mesh,const Config& config
         std::map<std::string,std::size_t> sizes{{"fluid",accepted.size()},{"mesh",dn.size()}};
         if(bdf2) { sizes["previous_fluid"]=accepted.size(); sizes["previous_mesh"]=dn.size(); sizes["time_metadata"]=1; }
         if(alpha) { sizes["fluid_rate"]=fluid_rate.size(); sizes["mesh_velocity"]=mesh_rate.size(); sizes["mesh_acceleration"]=mesh_acceleration.size(); sizes["time_metadata"]=1; }
-        const auto saved=read_checkpoint(config.restart,mesh,signature,sizes);
+        const auto saved=standalone::restart(comm,config.time_integration.scheme,false,[&] {
+            return read_checkpoint(config.restart,mesh,signature,sizes);
+        });
         accepted=saved.fields.at("fluid"); dn=saved.fields.at("mesh");
         clock.restore(saved.step,saved.time,saved.next_dt);
         if(bdf2) {
@@ -134,7 +136,7 @@ AleResult solve_ale(MPI_Comm comm,const MeshPartition& mesh,const Config& config
             geometry.push_back(tet4_geometry(xyz));
         }
         } catch(const StepRejected&) { invalid=1; }
-        MPI_Allreduce(&invalid,&any_invalid,1,MPI_INT,MPI_MAX,comm);
+        collective::check(comm,MPI_Allreduce(&invalid,&any_invalid,1,MPI_INT,MPI_MAX,comm));
         if(any_invalid) throw StepRejected("Invalid trial ALE geometry");
         const auto assemble=[&](const std::vector<double>& x,Vec r,Mat j) {
             for(std::size_t e=0;e<mesh.cells.size();++e) {
@@ -165,7 +167,7 @@ AleResult solve_ale(MPI_Comm comm,const MeshPartition& mesh,const Config& config
                     endpoint_geometry.push_back(tet4_geometry(xyz));
                 }
             } catch(const StepRejected&) { invalid=1; }
-            MPI_Allreduce(&invalid,&any_invalid,1,MPI_INT,MPI_MAX,comm);
+            collective::check(comm,MPI_Allreduce(&invalid,&any_invalid,1,MPI_INT,MPI_MAX,comm));
             if(any_invalid) throw StepRejected("Invalid generalized-alpha ALE endpoint geometry");
             geometry=std::move(endpoint_geometry);
         }
