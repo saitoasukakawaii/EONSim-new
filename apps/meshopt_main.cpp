@@ -94,7 +94,7 @@ int integer(const std::string& s) {
 int main(int argc,char** argv) {
     if(argc==2&&std::string(argv[1])=="--version"){std::cout<<"eonsim-meshopt protocol 1\n";return 0;}
     if(argc==2&&std::string(argv[1])=="--help"){
-        std::cout<<"eonsim-meshopt --input mesh.msh --output out.msh --report report.json --method laplace|weighted-laplace|metric-graph|linear-elasticity|hyperelastic|winslow|mmpde|tmop-tet4 [--iterations N] [--min-ratio Q] [--min-relative-volume V] [--weight-power P] [--metric-x X --metric-y Y --metric-z Z | --metric-file EONMETRIC] [--matrix-free 0|1] [--partition-dir NEW_DIRECTORY for MPI] [-- PETSc options]\n";return 0;
+        std::cout<<"eonsim-meshopt --input mesh.msh --output out.msh --report report.json --method laplace|weighted-laplace|metric-graph|linear-elasticity|hyperelastic|winslow|mmpde|tmop-tet4|elliptic-tensor [--iterations N] [--min-ratio Q] [--min-relative-volume V] [--weight-power P] [--metric-x X --metric-y Y --metric-z Z | --metric-file EONMETRIC] [--matrix-free 0|1] [--partition-dir NEW_DIRECTORY for MPI] [-- PETSc options]\n";return 0;
     }
     try {
         Options o;std::string method="laplace";fs::path input,output,report,partition,metric_file;
@@ -118,10 +118,10 @@ int main(int argc,char** argv) {
         const std::map<std::string,Options::Method> methods{
             {"laplace",Options::Method::laplace},{"weighted-laplace",Options::Method::weighted_laplace},
             {"metric-graph",Options::Method::metric_graph},{"linear-elasticity",Options::Method::linear_elasticity},
-            {"hyperelastic",Options::Method::hyperelastic},{"winslow",Options::Method::winslow},{"mmpde",Options::Method::mmpde},{"tmop-tet4",Options::Method::tmop_tet4}};
+            {"hyperelastic",Options::Method::hyperelastic},{"winslow",Options::Method::winslow},{"mmpde",Options::Method::mmpde},{"tmop-tet4",Options::Method::tmop_tet4},{"elliptic-tensor",Options::Method::elliptic_tensor}};
         o.method=methods.at(method);
-        if(!metric_file.empty()&&(constant_metric||(method!="metric-graph"&&method!="mmpde"&&method!="tmop-tet4")))
-            throw std::invalid_argument("Cell metric deck requires metric-graph, mmpde or tmop-tet4 without constant metric flags");
+        if(!metric_file.empty()&&(constant_metric||(method!="metric-graph"&&method!="mmpde"&&method!="tmop-tet4"&&method!="elliptic-tensor")))
+            throw std::invalid_argument("Cell metric deck requires metric-graph, mmpde, tmop-tet4 or elliptic-tensor without constant metric flags");
         if(input.empty()||output.empty()||report.empty()||fs::exists(output)||fs::exists(report)||
            fs::absolute(output).lexically_normal()==fs::absolute(report).lexically_normal())
             throw std::invalid_argument("Require input and distinct new output/report paths");
