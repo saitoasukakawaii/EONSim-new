@@ -1,6 +1,7 @@
 #include "eonsim/ale.hpp"
 #include "eonsim/time_step.hpp"
 #include "eonsim/time_integration.hpp"
+#include "eonsim/checkpoint.hpp"
 #include "../core/collective_stage.hpp"
 #include "eonsim/motion.hpp"
 #include "eonsim/fluid_element.hpp"

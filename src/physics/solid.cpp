@@ -4,6 +4,7 @@
 #include "eonsim/regions.hpp"
 #include "eonsim/fluid_boundary.hpp"
 #include "eonsim/boundary_geometry.hpp"
+#include "eonsim/checkpoint.hpp"
 #include "../core/collective_stage.hpp"
 #include "eonsim/solid_element.hpp"
 #include "eonsim/field_layout.hpp"
