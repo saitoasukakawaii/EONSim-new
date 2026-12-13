@@ -161,7 +161,7 @@ void observe_history_linearization(MPI_Comm comm,const Stage& a,const std::vecto
                     add(row,map.refd(nodes[k/3],k%3),(s.tangent[Tet4Vector::matrix(i,k)]-mass)/a.mesh_dt);
                     add(row,map.refphys(nodes[k/3],Layout::structure_offset+k%3),-mass);
                 }
-                for(std::size_t k=a.support_offsets[e];k<a.support_offsets[e+1];++k){
+                if(!a.support_offsets.empty())for(std::size_t k=a.support_offsets.at(e);k<a.support_offsets.at(e+1);++k){
                     const auto& face=a.support_faces[k].face;
                     for(int i=0;i<3;++i)for(int j=0;j<3;++j)for(int c=0;c<3;++c)for(int d=0;d<3;++d){
                         double v=face.geometry.area*Tri3Topology::mass_weight(i,j)*face.stiffness*face.geometry.normal[c]*face.geometry.normal[d];
