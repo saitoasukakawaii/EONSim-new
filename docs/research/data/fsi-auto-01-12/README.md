@@ -1,5 +1,9 @@
 # Independent FSI evidence and ASYNC interface
 
+## PC-II A · 冻结方程重放
+
+a444a738 在 Slurm 1117 通过直接脚本回归，与 1109 输出一致。1075 和 1106 首次 J、b 字节相同。原结构方案 100 次触顶，局部算例整块 LU 八次残量比最高 0.496394。未恢复 P、初值或许可计时。
+
 ## FSI Block PC 验证进展 · 2026-12-13
 
 Slurm 1104–1106 cover the small fixture, rollback and independent linear residuals. No production timing authorization. [PC-01～18](../../../development/FSI_PC_8W.md)
