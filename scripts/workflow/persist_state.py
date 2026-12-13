@@ -134,6 +134,16 @@ class Ledger:
                                    (t["id"], canonical(t), "DEVELOP")).rowcount:
                     self._event(t["id"], "REGISTERED", {"spec_sha256": digest(t)})
 
+    def bind(self, value):
+        # Configuration identity is durable. A restart may not silently change
+        # server, site budgets, or permissions for already registered work.
+        h = digest(value)
+        with self.tx():
+            row = self.db.execute("SELECT value FROM control WHERE key='config'").fetchone()
+            if row and row[0] != h:
+                raise ValueError("configuration differs from the registered ledger")
+            self.db.execute("INSERT OR IGNORE INTO control VALUES('config',?)", (h,))
+
     def pause(self, paused):
         with self.tx():
             self.db.execute("INSERT OR REPLACE INTO control VALUES('paused',?)", (str(int(paused)),))
@@ -152,11 +162,14 @@ class Ledger:
                 self.db.execute("UPDATE task SET inflight=NULL,due=0 WHERE id=?", (name,))
                 self._event(name, "INTERRUPTED", {"action": action, "old": r["inflight"]})
 
-    def claim(self, now=None):
+    def claim(self, now=None, max_active_batches=1):
         now = time.time() if now is None else now
         with self.tx():
             rows = self.rows()
             states = {r["id"]: r["phase"] for r in rows}
+            active = sum(bool(r["context"].get("token")) and
+                         r["context"].get("receipt", {}).get("token") != r["context"]["token"]
+                         for r in rows)
             paused = self.db.execute("SELECT value FROM control WHERE key='paused'").fetchone()
             # Read-only polling continues while paused; no new mutation or model call.
             for r in sorted(rows, key=lambda x: (x["due"], x["id"])):
@@ -168,12 +181,18 @@ class Ledger:
                 if any(states[x] != "ACCEPTED" for x in t["needs"]):
                     continue
                 if phase in MODEL and r["calls"] >= t["model_calls"]:
-                    self.db.execute("UPDATE task SET phase='DEFERRED' WHERE id=?", (r["id"],))
+                    r["context"]["deferred_phase"] = phase
+                    self.db.execute("UPDATE task SET phase='DEFERRED',context=? WHERE id=?",
+                                    (canonical(r["context"]), r["id"]))
                     self._event(r["id"], "BUDGET", {"kind": "model_calls"})
                     continue
                 if phase == "DISPATCH" and "token" not in r["context"]:
+                    if active >= max_active_batches:
+                        continue
                     if r["batches"] >= t["batches"]:
-                        self.db.execute("UPDATE task SET phase='DEFERRED' WHERE id=?", (r["id"],))
+                        r["context"]["deferred_phase"] = phase
+                        self.db.execute("UPDATE task SET phase='DEFERRED',context=? WHERE id=?",
+                                        (canonical(r["context"]), r["id"]))
                         self._event(r["id"], "BUDGET", {"kind": "batches"})
                         continue
                     # One fixed tranche per batch. Reserve BEFORE remote mutation.
@@ -210,6 +229,8 @@ class Ledger:
                     phase = "DEFERRED"
             if failure and failures >= 4:
                 phase = "DEFERRED"
+            if phase in ("DEFERRED", "BLOCKED_HARD"):
+                ctx["deferred_phase"] = row["phase"] if not repair else "DEVELOP"
             if len(canonical(ctx).encode()) > MAX_RECEIPT:
                 raise ValueError("context exceeds bounded receipt size")
             self.db.execute("""UPDATE task SET phase=?,context=?,repairs=?,failures=?,
@@ -227,6 +248,8 @@ class Ledger:
             if r is None or r["phase"] not in ("DEFERRED", "BLOCKED_HARD") or r["inflight"]:
                 raise ValueError("not a deferred task")
             ctx = json.loads(r["context"])
+            if phase != ctx.get("deferred_phase"):
+                raise ValueError("retry must resume the recorded deferred phase")
             if ctx.get("token") and phase not in ("DISPATCH", "POLL", "REVIEW", "PR", "PR_POLL"):
                 raise ValueError("reconcile existing remote token before developing")
             self.db.execute("UPDATE task SET phase=?,due=0,failures=0 WHERE id=?", (phase, name))
