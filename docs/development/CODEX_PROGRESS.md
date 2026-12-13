@@ -4,6 +4,16 @@
 
 Source follow-up: Huang metric MMPDE, distributed Tet4, Q2/Q3 curved Hex target optimization with closed-cube Jacobian certificate, opt-in monolithic weighted/tensor ALE, distributed MSH2 CLI. Actual Release and cross-repo tests remain pending. No production acceptance claimed.
 
+Core baseline Release passed (49095643893); real EONMesh backend integration passed (49096828950), EONMesh PR #1 merged. Advanced core selector run 49096763433 failed on coverage rules, repaired in this alignment. Latest combined revision still requires its own numerical receipt.
+
+## FSI Block PC 验证进展 · 2026-12-13
+
+交付分块计数、单因素预登记、壁项能量核验、独立回代和显式结构 LU 修复。 [PC-01～18](FSI_PC_8W.md)
+
+## FSI Block PC 初始记录 · 2026-12-13
+
+节点 Schur 分阶段事件、嵌套调用栈、单因素校验和 M94 能量导数负对照已开发，服务器验证待站点预算。 [PC-01～18](FSI_PC_8W.md)
+
 ## STABILIZE-01～08 · 2026-12-13
 
 已完成求解器、弱式、连续计时核验和持久恢复改动。B80 行门槛仍 FAIL，CI 规则单独人工审查。[验收记录](STABILIZE_01_08.md)

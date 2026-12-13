@@ -14,6 +14,7 @@ import numpy as np
 import fsi_pipe_audit as audit
 from fsi_weak_row import TOOLS, module, read, replay, require, sha256
 from fsi_weak_bundle import PHYSICS
+from fsi_wall_energy import wall_check
 
 
 def monitor(path, count):
@@ -49,6 +50,10 @@ def scan(weak, data, state, rhs, p, protocol, extended_wall):
                     limit=float(limits[i]), ratio=float(ratios[i]))
         if 7 <= slot <= 9 and not data["interface"][node]:
             item["decimal"] = replay(data, state, rhs, p, protocol, i)
+            if i == 93410:
+                require((node, slot, item["decimal"]["cells"]) == (38754, 8, 8), "B80 support changed")
+                item["energy"] = wall_check(data, state, rhs, p, protocol, i, item["decimal"])
+                require(item["energy"]["exceeds"] == item["decimal"]["exceeds"], "row verdict mismatch")
         details.append(item)
     return dict(worst=float(ratios.max()), failed=len(failing), rows=details)
 

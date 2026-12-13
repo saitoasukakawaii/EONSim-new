@@ -163,6 +163,10 @@ void configure(MPI_Comm comm,KSP ksp,const PcBlock& node,Mat root_matrix,PcSchur
                  "options changed recipe split type at "+node.name);
     EONSIM_PETSC(PCSetUp(pc));
     if(node.schur) {
+        std::function<void(KSP)> upper;
+        if(node.nodal_upper) upper=[&](KSP sub) {
+            configure_nodal_velocity(comm,sub,schur_cache.nodal_inverse(node));
+        };
         configure_schur_subsolvers(comm,pc,
             [&](KSP sub){
                 if(node.apply_nodal_velocity_inverse)
@@ -172,7 +176,7 @@ void configure(MPI_Comm comm,KSP ksp,const PcBlock& node,Mat root_matrix,PcSchur
             [&](KSP sub){
                 if(node.pressure_schur) configure_pressure_schur_pc(comm,sub,schur_cache.pressure.at(&node));
                 else configure(comm,sub,node.children.at(1),root_matrix,updates,schur_cache,report,false,true);
-            });
+            },upper);
         return;
     }
     PetscInt count=0; SubSolvers sub;

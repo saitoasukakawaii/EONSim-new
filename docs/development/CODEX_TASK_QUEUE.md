@@ -4,6 +4,14 @@
 
 Check latest PR #140 Release/receipts, resolve concrete failures, then run EONMesh pinned real-backend integration. High-order file export and nonlinear hyperelastic monolithic ALE are outside the current demonstrated scope; performance scaling requires actual timings.
 
+## FSI Block PC 验证进展 · 2026-12-13
+
+优先追溯 B80 行 93410 和阶段质量门槛，补独立 J。保留 946 UNKNOWN 互斥。 [PC-01～18](FSI_PC_8W.md)
+
+## FSI Block PC 初始记录 · 2026-12-13
+
+先核实构建授权和剩余额度，分别验证 costs、pairs、wall 固定提交。保留 946 UNKNOWN。未签发 J 前不做性能扫描。 [PC-01～18](FSI_PC_8W.md)
+
 ## STABILIZE-01～08 · 2026-12-13
 
 继续处理 B80 阶段位移舍入、历史资格缺口和真实断线恢复验收。946 保留 UNKNOWN。正式性能扫描未启动。[验收记录](STABILIZE_01_08.md)
