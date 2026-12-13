@@ -548,7 +548,25 @@ void verify_nodal_schur(MPI_Comm comm,AlgebraLayout layout,Mat matrix) {
                 }
                 EONSIM_PETSC(MatAssemblyBegin(matrix,MAT_FINAL_ASSEMBLY));
                 EONSIM_PETSC(MatAssemblyEnd(matrix,MAT_FINAL_ASSEMBLY));
+                // With -log_view, each numerical refresh must reach exactly
+                // one shared pressure workspace, even with separate upper KSP.
+                PetscBool events=PETSC_FALSE;
+                EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-pc_nodal_events",&events,nullptr));
+                auto calls=[](const char* name) {
+                    PetscLogEvent event=-1;
+                    EONSIM_PETSC(PetscLogEventGetId(name,&event));
+                    PetscEventPerfInfo info{};
+                    EONSIM_PETSC(PetscLogEventGetPerfInfo(0,event,&info));
+                    return info.count;
+                };
+                const std::array<const char*,8> names{"EonPressBuild","EonPressPattern",
+                    "EonPressRefresh","EonPressExtract","EonPressInverse","EonPressHB",
+                    "EonPressCHB","EonPressCompose"};
+                std::array<int,8> before{};
+                if(events) for(std::size_t i=0;i<names.size();++i) before[i]=calls(names[i]);
                 updates.refresh(matrix);
+                if(events) for(std::size_t i=0;i<names.size();++i)
+                    check(comm,calls(names[i])-before[i]==(i<2?0:1),"Unexpected nodal event count");
             }
             if(separate) {
                 EONSIM_PETSC(KSPSetOperators(outer.get(),matrix,matrix));
@@ -1580,7 +1598,68 @@ void verify_distributed_trace(MPI_Comm comm,int rank,int size) {
     }
 }
 
+// A=2, B=3, C=-1, D=5. With r=(4,11), y=2 and p=(11+y)/6.5=2.
+// FULL returns (-1,2), LOWER (2,2). Their original velocity defects are 0 and 6.
+void verify_factor_actions() {
+    struct Response { double inverse; int calls=0; };
+    for(auto kind:{PC_FIELDSPLIT_SCHUR_FACT_FULL,PC_FIELDSPLIT_SCHUR_FACT_LOWER}) {
+        Response velocity{.5},pressure{1./6.5};
+        PetscOwner<Mat,MatDestroy> matrix;
+        EONSIM_PETSC(MatCreateSeqAIJ(PETSC_COMM_SELF,2,2,2,nullptr,matrix.put()));
+        const PetscInt rows[]={0,1};
+        const PetscScalar values[]={2,3,-1,5};
+        EONSIM_PETSC(MatSetValues(matrix.get(),2,rows,2,rows,values,INSERT_VALUES));
+        EONSIM_PETSC(MatAssemblyBegin(matrix.get(),MAT_FINAL_ASSEMBLY));
+        EONSIM_PETSC(MatAssemblyEnd(matrix.get(),MAT_FINAL_ASSEMBLY));
+        PetscOwner<PC,PCDestroy> split;
+        EONSIM_PETSC(PCCreate(PETSC_COMM_SELF,split.put()));
+        PC pc=split.get();
+        EONSIM_PETSC(PCSetOperators(pc,matrix.get(),matrix.get()));
+        EONSIM_PETSC(PCSetType(pc,PCFIELDSPLIT));
+        EONSIM_PETSC(PCFieldSplitSetType(pc,PC_COMPOSITE_SCHUR));
+        EONSIM_PETSC(PCFieldSplitSetSchurFactType(pc,kind));
+        EONSIM_PETSC(PCFieldSplitSetSchurPre(pc,PC_FIELDSPLIT_SCHUR_PRE_A11,nullptr));
+        for(PetscInt i:rows) {
+            PetscOwner<IS,ISDestroy> field;
+            EONSIM_PETSC(ISCreateStride(PETSC_COMM_SELF,1,i,1,field.put()));
+            EONSIM_PETSC(PCFieldSplitSetIS(pc,i?"pressure":"velocity",field.get()));
+        }
+        EONSIM_PETSC(PCSetUp(pc));
+        auto bind=[](KSP ksp,Response& data) {
+            PC child;
+            EONSIM_PETSC(KSPSetType(ksp,KSPPREONLY));
+            EONSIM_PETSC(KSPGetPC(ksp,&child));
+            EONSIM_PETSC(PCSetType(child,PCSHELL));
+            EONSIM_PETSC(PCShellSetContext(child,&data));
+            EONSIM_PETSC(PCShellSetApply(child,[](PC self,Vec x,Vec y)->PetscErrorCode {
+                void* raw=nullptr;
+                PetscCall(PCShellGetContext(self,&raw));
+                auto& response=*static_cast<Response*>(raw);
+                ++response.calls;
+                PetscCall(VecCopy(x,y));
+                return VecScale(y,response.inverse);
+            }));
+        };
+        configure_schur_subsolvers(PETSC_COMM_SELF,pc,[&](KSP k){bind(k,velocity);},
+                                    [&](KSP k){bind(k,pressure);});
+        PetscOwner<Vec,VecDestroy> rhs,result;
+        EONSIM_PETSC(MatCreateVecs(matrix.get(),result.put(),rhs.put()));
+        const PetscScalar input[]={4,11};
+        EONSIM_PETSC(VecSetValues(rhs.get(),2,rows,input,INSERT_VALUES));
+        EONSIM_PETSC(VecAssemblyBegin(rhs.get()));
+        EONSIM_PETSC(VecAssemblyEnd(rhs.get()));
+        EONSIM_PETSC(PCApply(pc,rhs.get(),result.get()));
+        PetscScalar out[2]{};
+        EONSIM_PETSC(VecGetValues(result.get(),2,rows,out));
+        const bool full=kind==PC_FIELDSPLIT_SCHUR_FACT_FULL;
+        check(PETSC_COMM_SELF,velocity.calls==(full?2:1)&&pressure.calls==1&&
+              std::abs(out[0]-(full?-1.:2.))<1e-12&&std::abs(out[1]-2.)<1e-12,
+              "Wrong Schur factor action or response count");
+    }
+}
+
 void run(MPI_Comm comm) {
+    verify_factor_actions();
     int rank,size; MPI_Comm_rank(comm,&rank); MPI_Comm_size(comm,&size);
     check(comm,size==1||size==2||size==4,"Expected 1/2/4 ranks");
     PetscBool nodal_only=PETSC_FALSE;
