@@ -8,7 +8,7 @@ import json
 import math
 from pathlib import Path
 
-from fsi_power_capture import SIDES, SUMS, TERMS, neumaier, require, rows
+from fsi_power_capture import SIDES, SUMS, TERMS, fused_total, neumaier, require, rows
 
 
 def acceleration_weights(steps, rho):
@@ -70,7 +70,7 @@ def audit(folder, step, ranks):
     products = exact.copy()
     reported = {}
     absolute = {s: [] for s in SIDES}
-    largest = 0
+    largest = fused = 0
     clock = None
     for rank in range(ranks):
         path, = [p for p in paths if p.name.endswith(f"_step{step}_rank{rank}_terms.csv")]
@@ -96,7 +96,14 @@ def audit(folder, step, ranks):
                     times == (clock or times), "rank clock")
             clock = times
             options = variants(values)
-            require(options["forward"] == float(summary["local_fp64"]), "local sum")
+            observed = float(summary["local_fp64"])
+            if options["forward"] != observed:
+                require(fused_total(path, side) == observed, "unexplained local sum")
+                fused += 1
+            options["observed"] = observed
+            require(options["compensated"] == float(summary["local_compensated"])
+                    and neumaier(map(abs, values))[1] == float(summary["abs_sum"]),
+                    "compensated sum")
             local[side].append(options)
             largest = max(largest, len(values))
             absolute[side].append(math.fsum(map(abs, values)))
@@ -110,8 +117,8 @@ def audit(folder, step, ranks):
     net_orders = {}
     for mode in local["fluid"][0]:
         net_orders[mode] = net({s: tree([v[mode] for v in local[s]]) for s in SIDES})
-    reductions = {s: variants([v["forward"] for v in local[s]]) for s in SIDES}
-    local_exact = {s: sum(Q(v["forward"]) for v in local[s]) for s in SIDES}
+    reductions = {s: variants([v["observed"] for v in local[s]]) for s in SIDES}
+    local_exact = {s: sum(Q(v["observed"]) for v in local[s]) for s in SIDES}
     return dict(step=step, ranks=ranks, dt=clock[1], recorded=reported,
                 exact_net=float(net(exact)), multiplication=float(net(products)-net(exact)),
                 local_sum=float(net(local_exact)-net(products)),
@@ -119,7 +126,7 @@ def audit(folder, step, ranks):
                 local_orders_tree_net=net_orders, rank_orders_net={
                     mode: reductions["solid"][mode]-reductions["fluid"][mode]
                     for mode in reductions["solid"]},
-                max_terms_per_rank=largest, sum_abs={s: math.fsum(absolute[s]) for s in SIDES})
+                fused_only_sides=fused, max_terms_per_rank=largest, sum_abs={s: math.fsum(absolute[s]) for s in SIDES})
 
 
 if __name__ == "__main__":
