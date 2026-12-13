@@ -622,6 +622,9 @@
     add_test(NAME meshopt_cell_metric COMMAND "${Python3_EXECUTABLE}"
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_meshopt_metric.py" $<TARGET_FILE:eonsim-meshopt> "${MPIEXEC_EXECUTABLE}")
     set_tests_properties(meshopt_cell_metric PROPERTIES TIMEOUT 180 PROCESSORS 2 LABELS "core;rank-1;rank-2")
+    add_test(NAME meshopt_elliptic_tensor COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_meshopt_elliptic.py" $<TARGET_FILE:eonsim-meshopt> "${MPIEXEC_EXECUTABLE}")
+    set_tests_properties(meshopt_elliptic_tensor PROPERTIES TIMEOUT 240 PROCESSORS 2 LABELS "core;rank-1;rank-2")
     add_test(NAME meshopt_fsi_tensor COMMAND "${Python3_EXECUTABLE}"
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_meshopt_fsi.py" $<TARGET_FILE:eonsim> "${MPIEXEC_EXECUTABLE}")
     set_tests_properties(meshopt_fsi_tensor PROPERTIES TIMEOUT 180 PROCESSORS 2 LABELS "core;rank-1;rank-2")
