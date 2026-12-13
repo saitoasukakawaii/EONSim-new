@@ -1112,3 +1112,7 @@ Goal 使用说明见 CODEX_GOAL_WORKFLOW.md。Goal 负责当前线程内的多�
 ### 2026-12-12 · FSI DEV 01–03
 
 [约束方向展开与 MPI 失败传播](../development/FSI_DEV_01_03.md) · dfb5186 已上传。待核对 Release、独立方向导数和单因素计时。
+
+## PERSIST-01～18 · 2026-12-13
+
+PR #127（draft）从 cbdd3204 开发持久账本、本地 worktree/Codex、无 Git 服务器快照、ASYNC 计算与有界审查回传。实现范围和现场限制见 [PERSIST 说明](PERSIST_01_18.md)。保留 946 UNKNOWN、原资格阈值和 #126 的独立开发。初次 head fd859ea3 的 Core run 49060061232 选测日志 124 项 Python 通过，其中新增 12 项；网站 run 49060061211 成功。33fe5dd7 后新增状态门禁与测试，后续以实际最终 head 结果为准。真实站点及真实模型双轮未运行。

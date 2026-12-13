@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "python": "/home/USER/.venvs/eonsim/bin/python",
+  "build": [],
+  "build_timeout_s": 1800,
+  "max_active_batches": 1,
+  "max_cpu_hours": 2,
+  "max_disk_mib": 64,
+  "metric_keys": [
+    "residual"
+  ],
+  "allow_screening": true,
+  "whole_node_memory_mib": null
+}

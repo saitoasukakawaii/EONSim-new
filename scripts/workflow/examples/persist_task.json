@@ -1,0 +1,23 @@
+[
+  {
+    "id": "PERSIST-SITE-REPLAY",
+    "goal": "Replace with a pre-approved small, evidence-reusing site task. Do not rerun historical physical windows.",
+    "acceptance": "Fixed approved independent gate; no raw data transfer.",
+    "needs": [],
+    "base": "0000000000000000000000000000000000000000",
+    "spec": "scripts/workflow/examples/REPLACE_WITH_APPROVED_SPEC.json",
+    "spec_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+    "protected": {
+      "scripts/workflow/examples/REPLACE_WITH_APPROVED_SPEC.json": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    "allowed": [
+      "tests/test_async_persist.py"
+    ],
+    "model_calls": 4,
+    "repairs": 1,
+    "batches": 1,
+    "cpu_hours": 1,
+    "disk_mib": 32,
+    "pr": false
+  }
+]

@@ -2277,3 +2277,7 @@ unmerged and the knowledge article unpublished.
 ### 2026-12-12 · FSI DEV 01–03
 
 [约束方向展开与 MPI 失败传播](../development/FSI_DEV_01_03.md) · dfb5186 已上传。待核对 Release、独立方向导数和单因素计时。
+
+## PERSIST-01～18 · 2026-12-13
+
+当前执行环境的 git ls-remote 因 DNS 无法解析 github.com 失败，未连接用户本地 Windows/WSL 与 HPC。经 GitHub 连接器从 cbdd3204 创建独立分支，先上传生产代码，再上传测试并建立 draft PR #127；未触碰 main、#126 或旧 946。首轮 CI 选测日志 150909280853 显示 Python 各组 16、8、12、28、12、42、6 共 124 项通过，精确 head fd859ea3；新增 test_async_persist 12 项包含临时 Git commit/push、Git-free snapshot、替身 Slurm 丢失提交回复恢复和模型替身失败修复。选测 JSON 首次编辑格式错误，随后 1d4a2e89 修复并解析验证。33fe5dd7 增加账本合法转换与 PASS/审查双门禁，59d7161d 添加反例测试。未执行真实站点、实际模型调用、C++ 全量计算或原始计算结果传输。
