@@ -40,6 +40,10 @@ jobs:
           path: |
             build/ci
             build/restore-evidence
-            build/cloud
+            build/cloud-*/evidence/
+            build/cloud-*/Testing/
+            build/cloud-*/CMakeCache.txt
+            build/cloud-*/CMakeFiles/CMakeConfigureLog.yaml
+            build/cloud-*/**/results.json
           if-no-files-found: warn
           retention-days: 14
