@@ -149,6 +149,18 @@ struct FsiFlowRate {
     int axis=0; ///< Cartesian axis, or -1 for an oriented circle with unit direction in inlet.value.
     Space3::Vector<double> lower{},upper{}; ///< Fixed axis-aligned rectangular inlet bounds.
 };
+/// Opt-in nonlinear ALE on the accepted mesh, independent of wall material.
+struct FsiMeshHyperelasticConfig {
+    double poisson=.25,weight_power=0,min_relative_volume=1e-6,min_mean_ratio=0;
+    bool linear_path_guard=false;
+    double soft_min_mean_ratio=0,quality_step_reduction=.5;
+    bool valid() const noexcept {
+        return poisson>=0&&poisson<.49&&weight_power>=0&&weight_power<=2&&
+            min_relative_volume>0&&min_relative_volume<=1&&min_mean_ratio>=0&&min_mean_ratio<=1&&
+             (soft_min_mean_ratio==0||(soft_min_mean_ratio>=min_mean_ratio&&soft_min_mean_ratio<=1))&&
+             quality_step_reduction>0&&quality_step_reduction<1;
+    }
+};
 struct FsiConfig {
     std::optional<FsiFlowRate> inlet_flow;
     std::optional<FluidBoundary> inlet; ///< Fixed external affine velocity, smooth startup.
@@ -161,6 +173,7 @@ struct FsiConfig {
     std::optional<double> stabilization_time_scale; ///< Fixed time in the cellwise model, in seconds.
     bool regular_tet_stabilization=false; ///< Current, permutation-invariant metric for SUPG/PSPG and grad-div.
     double grad_div_viscosity=0; ///< Optional spatially uniform grad-div coefficient, Pa s.
+    std::optional<FsiMeshHyperelasticConfig> mesh_hyperelastic;
     std::optional<double> mesh_elasticity_poisson; ///< Enable step-increment ALE elasticity with E=1.
     /// Alternative to increment elasticity: fixed reference ALE diffusion.
     std::optional<double> mesh_diffusion_power; ///< (mean fluid reference volume / cell volume)^power.

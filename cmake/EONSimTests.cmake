@@ -619,6 +619,34 @@
     target_link_libraries(verify_meshopt_hex PRIVATE EONSim::meshopt)
     add_test(NAME meshopt_curved_hex COMMAND verify_meshopt_hex)
     set_tests_properties(meshopt_curved_hex PROPERTIES TIMEOUT 120 LABELS "core;rank-1")
+    add_executable(verify_meshopt_hex_mpi tests/verify_meshopt_hex_mpi.cpp)
+    target_link_libraries(verify_meshopt_hex_mpi PRIVATE EONSim::meshopt)
+    add_test(NAME meshopt_curved_hex_mpi2 COMMAND "${MPIEXEC_EXECUTABLE}" -n 2
+        $<TARGET_FILE:verify_meshopt_hex_mpi> "${CMAKE_CURRENT_BINARY_DIR}/meshopt_hex_mpi_partitions")
+    set_tests_properties(meshopt_curved_hex_mpi2 PROPERTIES TIMEOUT 240 PROCESSORS 2 LABELS "core;rank-2")
+    add_test(NAME meshopt_hex_transport COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_meshopt_hex_io.py" $<TARGET_FILE:eonsim-meshopt-hex>)
+    set_tests_properties(meshopt_hex_transport PROPERTIES TIMEOUT 240 LABELS "core;rank-1")
+    add_test(NAME meshopt_hex_transport_mpi2 COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_meshopt_hex_cli_mpi.py" $<TARGET_FILE:eonsim-meshopt-hex> "${MPIEXEC_EXECUTABLE}")
+    set_tests_properties(meshopt_hex_transport_mpi2 PROPERTIES TIMEOUT 480 PROCESSORS 2 LABELS "core;rank-1;rank-2")
+    add_test(NAME meshopt_cell_metric COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_meshopt_metric.py" $<TARGET_FILE:eonsim-meshopt> "${MPIEXEC_EXECUTABLE}")
+    set_tests_properties(meshopt_cell_metric PROPERTIES TIMEOUT 180 PROCESSORS 2 LABELS "core;rank-1;rank-2")
+    add_test(NAME meshopt_elliptic_tensor COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_meshopt_elliptic.py" $<TARGET_FILE:eonsim-meshopt> "${MPIEXEC_EXECUTABLE}")
+    set_tests_properties(meshopt_elliptic_tensor PROPERTIES TIMEOUT 240 PROCESSORS 2 LABELS "core;rank-1;rank-2")
+    add_executable(verify_meshopt_ale tests/verify_meshopt_ale.cpp)
+    target_link_libraries(verify_meshopt_ale PRIVATE EONSim::meshopt)
+    foreach(ranks 1 2)
+        add_test(NAME meshopt_nonlinear_ale_mpi${ranks} COMMAND "${MPIEXEC_EXECUTABLE}" -n ${ranks}
+            $<TARGET_FILE:verify_meshopt_ale> "${CMAKE_CURRENT_SOURCE_DIR}/cases/poisson/cube.msh"
+            "${CMAKE_CURRENT_BINARY_DIR}/meshopt_ale_partition_${ranks}")
+        set_tests_properties(meshopt_nonlinear_ale_mpi${ranks} PROPERTIES TIMEOUT 120 PROCESSORS ${ranks} LABELS "core;rank-${ranks}")
+    endforeach()
+    add_test(NAME meshopt_fsi_nonlinear COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_meshopt_fsi_nonlinear.py" $<TARGET_FILE:eonsim> "${MPIEXEC_EXECUTABLE}")
+    set_tests_properties(meshopt_fsi_nonlinear PROPERTIES TIMEOUT 180 PROCESSORS 2 LABELS "core;rank-1;rank-2")
     add_test(NAME meshopt_fsi_tensor COMMAND "${Python3_EXECUTABLE}"
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_meshopt_fsi.py" $<TARGET_FILE:eonsim> "${MPIEXEC_EXECUTABLE}")
     set_tests_properties(meshopt_fsi_tensor PROPERTIES TIMEOUT 180 PROCESSORS 2 LABELS "core;rank-1;rank-2")

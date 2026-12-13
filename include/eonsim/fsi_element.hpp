@@ -2,6 +2,8 @@
 /** @file
  * @brief 活塞 FSI 的局部流体/ALE 残量，参考网格扩展不产生物理界面力。 */
 #include "eonsim/fluid_element.hpp"
+#include "eonsim/meshopt_ale_kernels.hpp"
+#include <memory>
 namespace eonsim {
 /// Fixed during Newton: massless linear elasticity on X + accepted_displacement.
 struct FsiStepMeshElasticity {
@@ -13,6 +15,14 @@ struct FsiStepMeshElasticity {
     // to freeze the same operator in compact form for matrix-free actions.
     Tet4Topology::Nodal<Point> gradients;
     double weighted_lambda, weighted_mu;
+};
+/// Accepted configuration is immutable through retries of a physical step.
+struct FsiStepMeshHyperelastic {
+    FsiStepMeshHyperelastic(const Tet4Topology::Nodal<Point>& reference,
+        const Tet4Vector::State<double>& accepted,double poisson,double power,double min_relative_volume);
+    Tet4Vector::State<double> accepted_displacement;
+    Tet4Geometry accepted_geometry;
+    meshopt::AleMaterial material;
 };
 struct FsiElementData {
     /// 固定参考坐标、几何与 Laplace 矩阵一次构造；trial ALE 坐标不修改这些缓存。
@@ -29,6 +39,7 @@ struct FsiElementData {
     Tet4Topology::Nodal<Point> previous_mesh{};
     /// Optional caller-owned step data. previous_mesh still defines ALE transport.
     const FsiStepMeshElasticity* step_mesh_elasticity=nullptr;
+    const FsiStepMeshHyperelastic* step_mesh_hyperelastic=nullptr;
     std::vector<Tri3Topology::Nodal<int>> inlet_faces;
     FluidParameters fluid;
     /// Positive time (s) selects current regular-Tet4 cell metric coefficients, differentiated in Newton.
@@ -72,6 +83,8 @@ struct FsiElementLinearization {
     static constexpr int coefficient_count=135;
     std::array<double,coefficient_count> coefficients{};
     bool mesh_elasticity=false;
+    // Allocate compact factors only for the opt-in nonlinear mesh law.
+    std::shared_ptr<const SolidElementLinearization> mesh_hyperelastic;
     struct BackflowPoint { int quadrature; Point relative; double flux; };
     struct Face {
         Tri3Topology::Nodal<int> nodes;
