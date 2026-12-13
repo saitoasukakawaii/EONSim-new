@@ -45,10 +45,19 @@ void smoother_defaults(KSP solver) {
     EONSIM_PETSC(PCASMSetOverlap(pc,1));
     const char* prefix=nullptr; EONSIM_PETSC(KSPGetOptionsPrefix(solver,&prefix));
     const std::string base="-"+std::string(prefix?prefix:"");
-    option_default(base+"sub_ksp_type","preonly");
-    option_default(base+"sub_pc_type","ilu");
-    option_default(base+"sub_pc_factor_levels","1");
-    option_default(base+"sub_pc_factor_mat_ordering_type","rcm");
+    // Do not create inactive subdomain options for a point smoother.
+    char type[64]{};
+    PetscBool set=PETSC_FALSE;
+    EONSIM_PETSC(PetscOptionsGetString(nullptr,prefix,"-pc_type",type,sizeof(type),&set));
+    if(!set||std::string(type)==PCASM||std::string(type)==PCBJACOBI) {
+        option_default(base+"sub_ksp_type","preonly");
+        option_default(base+"sub_pc_type","ilu");
+        EONSIM_PETSC(PetscOptionsGetString(nullptr,prefix,"-sub_pc_type",type,sizeof(type),&set));
+        if(set&&(std::string(type)==PCILU||std::string(type)==PCICC)) {
+            option_default(base+"sub_pc_factor_levels","1");
+            option_default(base+"sub_pc_factor_mat_ordering_type","rcm");
+        }
+    }
     EONSIM_PETSC(KSPSetFromOptions(solver));
 }
 // Subdomain modes deliberately remain separate across material domains and
@@ -60,6 +69,7 @@ struct SparseMode {
     std::vector<PetscScalar> values;
 };
 struct FineRows {
+    bool local_diagonal=true;
     Mat matrix=nullptr,preconditioner=nullptr;
     PetscInt begin=0,end=0,global=0;
     std::vector<char> active;
@@ -94,13 +104,20 @@ FineRows fine_rows(MPI_Comm comm,KSP solver,const std::vector<DofKey>& semantics
             for(double x:coordinates[row-fine.begin]) valid=valid&&std::isfinite(x);
         PetscInt count=0; const PetscInt* indices=nullptr; const PetscScalar* values=nullptr;
         EONSIM_PETSC(MatGetRow(fine.matrix,row,&count,&indices,&values));
-        bool identity=true,diagonal=false;
+        bool identity=true,diagonal=false,invertible=false;
         for(PetscInt j=0;j<count;++j) {
             valid=valid&&std::isfinite(values[j]);
-            if(indices[j]==row) { diagonal=true; identity=identity&&values[j]==1.; }
-            else identity=identity&&values[j]==0.;
+            if(indices[j]==row) {
+                diagonal=true;
+                invertible=values[j]!=0.;
+                identity=identity&&values[j]==1.;
+            } else {
+                fine.local_diagonal=fine.local_diagonal&&values[j]==0.;
+                identity=identity&&values[j]==0.;
+            }
         }
         EONSIM_PETSC(MatRestoreRow(fine.matrix,row,&count,&indices,&values));
+        fine.local_diagonal=fine.local_diagonal&&invertible;
         // MatZeroRows retains structural zero entries. Identity is numerical.
         fine.active[row-fine.begin]=!(identity&&diagonal);
     }
@@ -667,7 +684,7 @@ void validate_coupled_velocity_field_amg_options(MPI_Comm comm,const std::string
 
 void configure_coupled_velocity_field_amg(MPI_Comm comm,KSP solver,
     const std::vector<DofKey>& owned_semantics,
-    const std::vector<std::array<double,3>>& owned_coordinates,bool rigid_modes,PetscInt aggregate_nodes) {
+    const std::vector<std::array<double,3>>& owned_coordinates,bool rigid_modes,PetscInt aggregate_nodes,bool structural_leaf) {
     const char* prefix_ptr=nullptr; EONSIM_PETSC(KSPGetOptionsPrefix(solver,&prefix_ptr));
     const std::string prefix=prefix_ptr?prefix_ptr:"",base="-"+prefix;
     validate_coupled_velocity_field_amg_options(comm,prefix);
@@ -724,19 +741,33 @@ void configure_coupled_velocity_field_amg(MPI_Comm comm,KSP solver,
     KSP coarse=nullptr; PC coarse_pc;
     EONSIM_PETSC(PCMGGetCoarseSolve(pc,&coarse));
     EONSIM_PETSC(KSPGetPC(coarse,&coarse_pc));
-    if(active==0) {
+    // Avoid a Krylov recurrence for an exactly invertible diagonal leaf.
+    // Empty owners participate with true. Stored zeros are not couplings.
+    int all_diagonal=0;
+    if(structural_leaf&&levels==1) {
+        const int local=fine.local_diagonal?1:0;
+        if(MPI_Allreduce(&local,&all_diagonal,1,MPI_INT,MPI_MIN,comm)!=MPI_SUCCESS)
+            throw std::runtime_error("Solid coarse diagonal selection failed");
+    }
+    if(active==0||all_diagonal) {
         EONSIM_PETSC(KSPSetType(coarse,KSPPREONLY));
         EONSIM_PETSC(PCSetType(coarse_pc,PCJACOBI));
     } else {
         EONSIM_PETSC(KSPSetType(coarse,KSPGMRES));
         EONSIM_PETSC(KSPSetTolerances(coarse,1e-10,PETSC_DEFAULT,PETSC_DEFAULT,200));
         EONSIM_PETSC(KSPSetNormType(coarse,KSP_NORM_UNPRECONDITIONED));
-        EONSIM_PETSC(PCSetType(coarse_pc,PCASM));
-        EONSIM_PETSC(PCASMSetOverlap(coarse_pc,1));
-        const char* coarse_prefix=nullptr; EONSIM_PETSC(KSPGetOptionsPrefix(coarse,&coarse_prefix));
-        const auto coarse_base="-"+std::string(coarse_prefix?coarse_prefix:"");
-        option_default(coarse_base+"sub_ksp_type","preonly");
-        option_default(coarse_base+"sub_pc_type","lu");
+        if(structural_leaf) {
+            // A solid-only IS can leave several ranks empty. A diagonal
+            // preconditioner needs no per-rank ASM factors or overlap.
+            EONSIM_PETSC(PCSetType(coarse_pc,PCJACOBI));
+        } else {
+            EONSIM_PETSC(PCSetType(coarse_pc,PCASM));
+            EONSIM_PETSC(PCASMSetOverlap(coarse_pc,1));
+            const char* coarse_prefix=nullptr; EONSIM_PETSC(KSPGetOptionsPrefix(coarse,&coarse_prefix));
+            const auto coarse_base="-"+std::string(coarse_prefix?coarse_prefix:"");
+            option_default(coarse_base+"sub_ksp_type","preonly");
+            option_default(coarse_base+"sub_pc_type","lu");
+        }
         EONSIM_PETSC(KSPSetFromOptions(coarse));
     }
     PetscBool report=PETSC_FALSE;

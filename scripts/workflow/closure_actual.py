@@ -4,6 +4,7 @@ Use after the independent predecessor, endpoint and nine-field audit. Never
 infer trajectory qualification from this one-step check.
 """
 import csv
+from decimal import Decimal, localcontext
 import json
 from pathlib import Path
 import struct
@@ -29,11 +30,41 @@ def monitor(path, count):
     return values.astype(float)
 
 
+def compare_cells(terms, reference, energy, stages):
+    """All deltas are signed residual contributions. Preserve both old verdicts."""
+    keys = set(reference)
+    require(len(keys) == 8 and set(energy) == keys and all(set(s) == keys for s in stages),
+            "incomplete B80 diagnostic support")
+    raw = {}
+    for t in terms:
+        key = (t["entity"], t["term"])
+        require(t["kind"] == "solid_tets" and t["node"] == 38754 and
+                key[0] in keys and key[1] in ("solid_inertia", "solid_m94") and key not in raw,
+                "unexpected or duplicate B80 term")
+        raw[key] = Decimal.from_float(t["value"])
+    require(len(raw) == 16, "missing B80 term")
+    result = []
+    with localcontext() as ctx:
+        ctx.prec = 90
+        for i in sorted(keys):
+            for j, name in enumerate(("solid_inertia", "solid_m94")):
+                exact = reference[i][j]
+                require(abs(energy[i][j]-exact) < Decimal("1e-32")*max(1, abs(exact)),
+                        "cell energy and PK1 disagree")
+                path = [exact, *(stage[i][j] for stage in stages), raw[i, name]]
+                require(all(x.is_finite() for x in path), "nonfinite B80 input")
+                result.append(dict(cell=i, term=name, reference=str(exact), energy=str(energy[i][j]),
+                                   observed=str(path[-1]), delta=str(path[-1]-exact),
+                                   increments=[str(b-a) for a, b in zip(path, path[1:])]))
+    return result
+
+
 def scan(weak, data, state, rhs, p, protocol, extended_wall):
     """Retain the FP64 gate and independently resolve the same rows at 60 digits."""
     residual = np.zeros_like(state)
     scale = np.zeros_like(state)
-    for batch in weak.make_batches(data, state, p, 4096, extended_wall=extended_wall):
+    batches = weak.make_batches(data, state, p, 4096, extended_wall=extended_wall)
+    for batch in batches:
         for _, cols, term in batch.apply(batch.local, split=True):
             weak.scatter(residual, batch.test[:, :, cols], term)
             weak.scatter(scale, batch.test[:, :, cols], abs(term))
@@ -49,10 +80,18 @@ def scan(weak, data, state, rhs, p, protocol, extended_wall):
         item = dict(row=i, node=node, slot=slot, signed_error=float(error[i]),
                     limit=float(limits[i]), ratio=float(ratios[i]))
         if 7 <= slot <= 9 and not data["interface"][node]:
-            item["decimal"] = replay(data, state, rhs, p, protocol, i)
+            exact, energy = {}, {}
+            item["decimal"] = replay(data, state, rhs, p, protocol, i, contributions=exact)
             if i == 93410:
                 require((node, slot, item["decimal"]["cells"]) == (38754, 8, 8), "B80 support changed")
-                item["energy"] = wall_check(data, state, rhs, p, protocol, i, item["decimal"])
+                item["energy"] = wall_check(data, state, rhs, p, protocol, i, item["decimal"],
+                                            contributions=energy)
+                stages = [] if extended_wall else [{}, {}, {}]
+                for mode, values in enumerate(stages, 1):
+                    replay(data, state, rhs, p, protocol, i, mode, contributions=values)
+                item["increment_order"] = (["extended_minus_reference"] if extended_wall else
+                                           ["stage", "metric", "gradient", "remaining"])
+                item["cell_terms"] = compare_cells(weak.row_contributions(batches, i), exact, energy, stages)
                 require(item["energy"]["exceeds"] == item["decimal"]["exceeds"], "row verdict mismatch")
         details.append(item)
     return dict(worst=float(ratios.max()), failed=len(failing), rows=details)

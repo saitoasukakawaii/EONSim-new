@@ -261,6 +261,44 @@ PcBlock make_pc_plan_impl(MPI_Comm comm,const AlgebraLayout& layout,const PlanOp
     std::vector<PetscInt> rows(layout.owned); std::iota(rows.begin(),rows.end(),layout.begin);
     auto plan=build(comm,layout,root,rows,rows);
     decorate(comm,layout,plan,options);
+    if(options.solid_modes) {
+        common_check(comm,coupled&&!options.patch&&!options.ports,
+                     "solid modes require an unwrapped physics split");
+        auto& leaf=plan.children.at(1);
+        // Reuse the field hierarchy on the solid principal block only.
+        // Its aggregate QR retains ragged nodal components without assuming
+        // packed triples. Keep native GAMG and the diagnostic path separate.
+        if(options.solid_modes==3) {
+            leaf.field_amg_velocity=true;
+            leaf.rigid_velocity_modes=true;
+            leaf.velocity_aggregate_nodes=16;
+        } else leaf.solid_modes=options.solid_modes;
+        plan.requires_unscaled_parent=leaf.requires_unscaled_parent=true;
+        bool valid=layout.owned_reference_coordinates.size()==layout.owned_semantics.size();
+        if(valid) for(auto row:leaf.root_rows) {
+            const auto i=row-layout.begin;
+            const auto& k=layout.owned_semantics.at(i);
+            const auto& x=layout.owned_reference_coordinates.at(i);
+            valid=valid&&k.kind==DofEntity::vertex&&k.space==1&&k.mode==0&&k.component<3&&
+                std::all_of(x.begin(),x.end(),[](double v){return std::isfinite(v);});
+            if(!valid) break;
+            // Only independent solid rows enter this IS. With diagonal scaling
+            // rejected at both levels the right scale is the identity.
+            if(leaf.field_amg_velocity) {
+                leaf.velocity_semantics.push_back(k);
+                leaf.velocity_reference_coordinates.push_back(x);
+                continue;
+            }
+            std::array<double,6> q{};
+            const int c=k.component;
+            q[c]=1.;
+            q[3+(c+1)%3]=x[(c+2)%3];
+            q[3+(c+2)%3]=-x[(c+1)%3];
+            leaf.solid_candidates.push_back(q);
+            leaf.solid_interface.push_back(layout.owned_interface.empty()?2:layout.owned_interface[i]);
+        }
+        common_check(comm,valid,"solid modes require finite P1 vertex reference geometry");
+    }
     if(options.local_velocity||options.nodal_upper) {
         auto& fluid=plan.children.at(0);
         plan.requires_unscaled_parent=true;
