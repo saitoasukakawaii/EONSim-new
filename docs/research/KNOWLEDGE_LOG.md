@@ -916,3 +916,7 @@ physiological accuracy conclusion. Review required; article remains draft.
 ### 2026-12-12 · FSI DEV 01–03
 
 [约束方向展开与 MPI 失败传播](../development/FSI_DEV_01_03.md) · dfb5186 已上传。待核对 Release、独立方向导数和单因素计时。
+
+## PERSIST · 2026-12-13
+
+任务生命周期与模型会话解耦；操作意图/预算先落 SQLite，外部派发使用不可变 token，未知 Slurm 响应仅通过正向身份恢复；源码完整性与服务器原始证据保留使用独立目录与哈希；模型意见不能替代数值 PASS。工程与限制记录：[PERSIST-01～18](../development/PERSIST_01_18.md)。此为离线实现与现场验收待证，非生产资格。
