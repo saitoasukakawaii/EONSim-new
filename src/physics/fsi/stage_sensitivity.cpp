@@ -88,7 +88,7 @@ void evaluate_frozen(MPI_Comm comm,const Stage& a,const std::vector<double>& x,
                 active.first+i%active.count),a.mesh_dt);};
             for(int row=0;row<nd;++row)slot(row).test([&](PetscInt id,double w){
                 if(r[row]!=0)EONSIM_PETSC(VecSetValue(residual,id,w*r[row],ADD_VALUES));
-                if(derivatives)for(int k=0;k<3;++k)if(c[k][row]!=0)
+                if(derivatives)for(int k=0;k<3;++k)if(c[k][row]!=0&&(k!=0||a.young_group.empty()||a.young_group[e]<0))
                     EONSIM_PETSC(VecSetValue((*derivatives)[k],id,w*c[k][row],ADD_VALUES));
                 if(tangent)for(int col=0;col<nd;++col)if(j[nd*row+col]!=0&&(!reduced_pc_only||
                     fsi_cell_coupling(active.first+row%active.count,active.first+col%active.count,true,a.f.mesh_elasticity_poisson.has_value())))

@@ -347,6 +347,59 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
         if(global[0]||std::find(global.begin()+1,global.end(),0)!=global.end())
             throw std::runtime_error("FSI wall support requires a solid exterior tag on the partition");
     }
+    // Validate replicated, bounded configuration BEFORE any nonlinear
+    // collective. The local kernel lookup is dense and branch-light.
+    // Each specified joined cell must have exactly one owned solid cell.
+    std::vector<int> young_group;
+    std::vector<std::int64_t> group_ids;
+    std::vector<int> group_index,local_matches;
+    std::vector<double> group_values;
+    collective::local_stage(comm,"FSI material basis setup",[&]{
+        if(f.young_groups.empty())return;
+        if(!Elastic||!dual||f.young_groups.size()>4096||execution.weak_form_step!=0)
+            throw std::runtime_error("Young groups require dual elastic FSI; scalar weak-form evidence is unsupported");
+        std::map<std::int64_t,int> lookup;
+        for(std::size_t i=0;i<f.young_groups.size();++i){
+            const auto& g=f.young_groups[i];
+            if(!(g.value>0)||!std::isfinite(g.value)||g.cells.empty()||!std::is_sorted(g.cells.begin(),g.cells.end()))
+                throw std::runtime_error("Invalid Young group value or cell IDs (must be sorted)");
+            group_values.push_back(g.value);
+            for(auto id:g.cells)if(id<0||!lookup.emplace(id,static_cast<int>(i)).second)
+                throw std::runtime_error("Negative or duplicate Young group cell ID");
+            if(lookup.size()>100000)throw std::runtime_error("Young material basis exceeds 100000 mapped cells");
+        }
+        young_group.assign(mesh.cells.size(),-1);
+        for(const auto& [id,g]:lookup){group_ids.push_back(id);group_index.push_back(g);}
+        local_matches.assign(group_ids.size(),0);
+        for(std::size_t e=0;e<mesh.cells.size();++e){
+            auto it=lookup.find(mesh.cells[e].global_id);
+            if(it==lookup.end())continue;
+            if(!solid_cell[e])throw std::runtime_error("Young group mapped a non-solid cell");
+            young_group[e]=it->second;auto j=std::lower_bound(group_ids.begin(),group_ids.end(),it->first)-group_ids.begin();++local_matches[j];
+        }
+    });
+    int shape[2]{static_cast<int>(group_ids.size()),static_cast<int>(group_values.size())},lo_shape[2],hi_shape[2];
+    collective::check(comm,MPI_Allreduce(shape,lo_shape,2,MPI_INT,MPI_MIN,comm));
+    collective::check(comm,MPI_Allreduce(shape,hi_shape,2,MPI_INT,MPI_MAX,comm));
+    if(!std::equal(lo_shape,lo_shape+2,hi_shape))throw std::runtime_error("Young group configuration shape differs across ranks");
+    if(shape[0]){
+        std::vector<std::int64_t> min_id,max_id;std::vector<int> min_group,max_group,matches;
+        std::vector<double> min_values,max_values;
+        collective::local_stage(comm,"FSI material basis agreement scratch",[&]{
+            min_id.resize(shape[0]);max_id.resize(shape[0]);min_group.resize(shape[0]);max_group.resize(shape[0]);matches.resize(shape[0]);
+            min_values.resize(shape[1]);max_values.resize(shape[1]);
+        });
+        collective::check(comm,MPI_Allreduce(group_ids.data(),min_id.data(),shape[0],MPI_INT64_T,MPI_MIN,comm));
+        collective::check(comm,MPI_Allreduce(group_ids.data(),max_id.data(),shape[0],MPI_INT64_T,MPI_MAX,comm));
+        collective::check(comm,MPI_Allreduce(group_index.data(),min_group.data(),shape[0],MPI_INT,MPI_MIN,comm));
+        collective::check(comm,MPI_Allreduce(group_index.data(),max_group.data(),shape[0],MPI_INT,MPI_MAX,comm));
+        collective::check(comm,MPI_Allreduce(group_values.data(),min_values.data(),shape[1],MPI_DOUBLE,MPI_MIN,comm));
+        collective::check(comm,MPI_Allreduce(group_values.data(),max_values.data(),shape[1],MPI_DOUBLE,MPI_MAX,comm));
+        collective::check(comm,MPI_Allreduce(local_matches.data(),matches.data(),shape[0],MPI_INT,MPI_SUM,comm));
+        if(min_id!=max_id||min_group!=max_group||min_values!=max_values||
+            std::any_of(matches.begin(),matches.end(),[](int n){return n!=1;}))
+            throw std::runtime_error("Young group basis disagrees across ranks or references missing/duplicate cells");
+    }
     FsiAcceptedState accepted_state(mesh,reduced,f,Elastic,bdf2,alpha);
     auto& accepted=accepted_state.accepted;
     auto& physical=accepted_state.physical;
@@ -577,7 +630,7 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
         FsiStepAssembly<Elastic> assembly{mesh,reduced,f,fluid_cell,solid_cell,data,solid_geometry,
             support_offsets,support_faces,assembly_plan,cell_blocks,halo_slots,inlet_values,inlet_nodes,
             reference_d,reference_physical,reference_body,outlet_stages,stage_inlet_scale,mesh_dt,solid_dt,
-            execution,system,workspace,accepted_state,maps};
+            execution,system,workspace,accepted_state,maps,young_group};
         if(coupled_mesh&&prepared_mesh_step!=step) {
             output_stage(comm,"accepted mesh elasticity setup",[&] {
                 if(step_mesh.empty()) step_mesh.reserve(std::count(fluid_cell.begin(),fluid_cell.end(),true));

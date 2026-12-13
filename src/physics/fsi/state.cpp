@@ -203,6 +203,17 @@ std::uint64_t fsi_state_signature(const MeshPartition& mesh,const Config& config
     const auto& supports=f.domains.wall_supports;
     std::vector<double> signature_values{double(Elastic),double(f.solid_law),f.dt,f.mass,f.damping,
         f.stiffness,f.pressure,f.density,f.viscosity,f.young,f.poisson,f.solid_density,f.thickness};
+    if(!f.young_groups.empty()){
+        signature_values.insert(signature_values.end(),{20531.,double(f.young_groups.size())});
+        for(const auto& g:f.young_groups){
+            signature_values.insert(signature_values.end(),{g.value,double(g.cells.size())});
+            for(auto id:g.cells){
+                const auto key=static_cast<std::uint64_t>(id);
+                // Preserve every bit of the stable ID in the double signature.
+                signature_values.push_back(double(key>>32));signature_values.push_back(double(key&0xffffffffULL));
+            }
+        }
+    }
     if(dual) {
         signature_values.insert(signature_values.end(),{double(f.domains.fluid_region),double(f.domains.solid_region)});
         for(int t:f.domains.pressure_tags) signature_values.push_back(t);

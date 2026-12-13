@@ -117,7 +117,8 @@ void observe_history_linearization(MPI_Comm comm,const Stage& a,const std::vecto
     V before,after,parameters;
     const PetscInt local=static_cast<PetscInt>(width*a.mesh.owned_nodes)+(owns?extra:0),global=static_cast<PetscInt>(width*a.mesh.global_nodes)+extra;
     EONSIM_PETSC(VecCreateMPI(comm,local,global,before.put()));EONSIM_PETSC(VecDuplicate(before.get(),after.put()));
-    EONSIM_PETSC(VecCreateMPI(comm,PETSC_DECIDE,3+extra,parameters.put()));
+    const PetscInt groups=static_cast<PetscInt>(f.young_groups.size());
+    EONSIM_PETSC(VecCreateMPI(comm,PETSC_DECIDE,3+extra+groups,parameters.put()));
     LocalHistoryOperator B(comm,view.stage,before.get(),in.local_actions,in.recompute),P(comm,view.stage,parameters.get(),in.local_actions,in.recompute),
         C(comm,before.get(),view.stage,in.local_actions,in.recompute),D(comm,before.get(),before.get(),in.local_actions,in.recompute),Q(comm,before.get(),parameters.get(),in.local_actions,in.recompute);
     std::array<LocalHistoryOperator*,5> blocks{&B,&P,&C,&D,&Q};
@@ -127,6 +128,7 @@ void observe_history_linearization(MPI_Comm comm,const Stage& a,const std::vecto
     collective::local_stage(comm,"FSI frozen history inputs",[&]{
         names={"young","solid_density","pressure"};
         for(const auto& outlet:f.domains.rcr_outlets)for(const char* key:{"Rp","Rd","C"})names.push_back(std::string("rcr_")+std::to_string(outlet.tag)+"_"+key);
+        for(PetscInt i=0;i<groups;++i)names.push_back("young_group_"+std::to_string(i));
         pack_history(a,in,false,before.get());pack_history(a,in,true,after.get());
         full=a.expand(x);
         for(int p=0;p<3;++p){
@@ -148,6 +150,24 @@ void observe_history_linearization(MPI_Comm comm,const Stage& a,const std::vecto
         Sink B{0,selected,emit},P{1,selected,emit},C{2,selected,emit},D{3,selected,emit},Q{4,selected,emit};
         if(selected==-1||selected==1)for(int p=0;p<3;++p)
             for(PetscInt i=0;i<l.owned;++i)if(owned_columns[p][i]!=0)P.insert(l.begin+i,p,owned_columns[p][i]);
+        // A group coefficient is absolute E, not a multiplier on the
+        // fallback. Its exact material derivative is the unit-E stress.
+        if(groups&&(selected==-1||selected==1))for(std::size_t e=0;e<a.mesh.cells.size();++e){
+            if(!a.solid_cell[e]||a.young_group[e]<0)continue;
+            const auto& nodes=a.mesh.cells[e].nodes;Tet4Vector::State<double> vs{},dn{},zero{};
+            for(int i=0;i<4;++i)for(int c=0;c<3;++c){
+                auto k=Tet4Vector::dof(i,c),n=nodes[i];
+                vs[k]=full[Layout::dof(n,Layout::structure_offset+c)];dn[k]=a.reference_d[Tet4Vector::dof(n,c)];
+            }
+            auto displacement=a.gradient_reference(e,vs,dn);
+            for(std::size_t i=0;i<displacement.size();++i)displacement[i]+=a.mesh_dt*vs[i];
+            const auto residual=solid_element(a.solid_geometry[e],{1.,f.poisson,1.,0.,f.solid_law,0.},displacement,zero,zero,false).residual;
+            const PetscInt col=3+extra+a.young_group[e];
+            for(int i=0;i<4;++i)for(int c=0;c<3;++c)
+                a.reduced.slot(Layout::dof(nodes[i],Layout::structure_offset+c),a.mesh_dt).test([&](PetscInt row,double w){
+                    if(w*residual[Tet4Vector::dof(i,c)]!=0)P.insert(row,col,w*residual[Tet4Vector::dof(i,c)]);
+                });
+        }
         std::vector<double> r,j;
         if(selected==-1||selected==0)for(std::size_t e=0;e<a.mesh.cells.size();++e){
             const auto& nodes=a.mesh.cells[e].nodes;const auto active=a.assembly_plan.cells[e].active;int nd=active.dofs();
@@ -177,7 +197,7 @@ void observe_history_linearization(MPI_Comm comm,const Stage& a,const std::vecto
                 Tet4Vector::State<double> vs{},dn{},vn{};
                 for(int i=0;i<4;++i)for(int c=0;c<3;++c){auto k=Tet4Vector::dof(i,c),n=nodes[i];
                     vs[k]=full[Layout::dof(n,Layout::structure_offset+c)];dn[k]=a.reference_d[Tet4Vector::dof(n,c)];vn[k]=a.reference_physical[Layout::dof(n,Layout::structure_offset+c)];}
-                const auto& g=a.solid_geometry[e];auto s=solid_element(g,{f.young,f.poisson,f.solid_density,a.solid_dt,f.solid_law,a.mesh_dt},vs,a.gradient_reference(e,vs,dn),vn,true);
+                const auto& g=a.solid_geometry[e];auto s=solid_element(g,{a.cell_young(e,f.young),f.poisson,f.solid_density,a.solid_dt,f.solid_law,a.mesh_dt},vs,a.gradient_reference(e,vs,dn),vn,true);
                 for(int i=0;i<12;++i)for(int k=0;k<12;++k){
                     double mass=i%3==k%3?f.solid_density*g.volume*Tet4Topology::mass_weight(i/3,k/3)/a.solid_dt:0;
                     auto& row=rows[active.index(i/3,Layout::structure_offset+i%3)];

@@ -87,6 +87,11 @@ template<bool Elastic> struct FsiStepAssembly {
     FsiAssemblyWorkspace& workspace;
     const FsiAcceptedState& accepted_state;
     const FsiKinematics& maps;
+    const std::vector<int>& young_group; // -1 = fallback scalar, otherwise index into f.young_groups.
+    double cell_young(std::size_t e,double fallback) const {
+        const int group=young_group.empty()?-1:young_group[e];
+        return group<0?fallback:f.young_groups.at(static_cast<std::size_t>(group)).value;
+    }
 
     Tet4Vector::State<double> gradient_reference(std::size_t e,
         const Tet4Vector::State<double>& stage,const Tet4Vector::State<double>& absolute) const;

@@ -53,7 +53,8 @@ struct FsiStageParameters { double young,solid_density,applied_pressure; };
  * R(q,H,p)=0; H_next=G(q,H,p). All five rectangular matrices are exact
  * frozen-schedule derivatives; unused history slots have zero derivatives.
  * Parameter order: E, solid density, constant applied pressure, then
- * proximal R, distal R, C for each sorted outlet. Initial history is fixed
+ * proximal R, distal R, C for each sorted outlet, then absolute Young-group
+ * coefficients in configuration order. Initial history is fixed
  * unless the consumer supplies its own derivative. All handles borrowed.
  */
 struct FsiHistoryLinearizationView {
