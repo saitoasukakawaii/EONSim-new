@@ -4,6 +4,10 @@
 
 Slurm 1104–1106 cover the small fixture, rollback and independent linear residuals. No production timing authorization. [PC-01～18](../../../development/FSI_PC_8W.md)
 
+## PC-II D · B80 舍入归因
+
+b5f440bf 在 1115 通过 19 项回归，旧字段与 1071 一致。行 93410 在阶段位移舍入出现显著放大，单元 43544 的 M94 偏差最大。1.14925、1.29383 两处 FAIL 均保留。
+
 ## FSI Block PC 初始记录 · 2026-12-13
 
 Development evidence only. The new Block PC candidates have no timing authorization. Existing signed scopes remain unchanged. [PC-01～18](../../../development/FSI_PC_8W.md)
@@ -184,4 +188,4 @@ Keep original archives and private paths/specifications outside Git.
 
 The historical registry checks the signed summary, its input hashes and matching original files. Cross-code fields and full independent reconstruction remain separate scopes. Private archives are required to regenerate the receipts.
 
-PC-II D（2026-12-13）B80 第 93410 行逐单元比对 PK1、能量导数和两种历史算术，保留原判据与失败。待固定版本核验。
+PC-II C/D（2026-12-13）新增路径 A 独立 GAMG 回代与 nodal_upper 的身份核验，要求固定主速度、预登记协议和实际 shell。仅结构检查，站点禁筛，未签发资格。
