@@ -2030,6 +2030,20 @@ void run(MPI_Comm comm) {
         for(PetscInt i=0;i<geometry.owned;++i)
             correct=correct&&std::abs(result.values[i]-(geometry.begin+i+1))<1e-10;
         check(comm,correct,"solid field hierarchy changed exact solution");
+        auto matrix=pc_test_matrix(comm,geometry);
+        PetscOwner<KSP,KSPDestroy> solver;
+        EONSIM_PETSC(KSPCreate(comm,solver.put()));
+        EONSIM_PETSC(KSPSetOperators(solver.get(),matrix.get(),matrix.get()));
+        EONSIM_PETSC(KSPSetType(solver.get(),KSPFGMRES));
+        configure_pc_plan(comm,solver.get(),matrix.get(),plan);
+        PC solid_pc=nullptr,coarse_pc=nullptr;
+        KSP coarse=nullptr;
+        EONSIM_PETSC(KSPGetPC(child_solver(comm,solver.get(),1),&solid_pc));
+        EONSIM_PETSC(PCMGGetCoarseSolve(solid_pc,&coarse));
+        EONSIM_PETSC(KSPGetPC(coarse,&coarse_pc));
+        PetscBool diagonal=PETSC_FALSE;
+        EONSIM_PETSC(PetscObjectTypeCompare(reinterpret_cast<PetscObject>(coarse_pc),PCJACOBI,&diagonal));
+        check(comm,diagonal,"solid aggregate unexpectedly depends on ASM subdomains");
     }
     {
         ScopedOptions options;

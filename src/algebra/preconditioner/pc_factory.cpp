@@ -203,7 +203,7 @@ void configure(MPI_Comm comm,KSP ksp,const PcBlock& node,Mat root_matrix,PcSchur
         // traction-coupled system is nonsingular. Do not invert that block with
         // an AMG coarse solve; the quantity recipe uses its diagonal action.
         if(node.field_amg_velocity) configure_coupled_velocity_field_amg(comm,ksp,node.velocity_semantics,
-            node.velocity_reference_coordinates,node.rigid_velocity_modes,node.velocity_aggregate_nodes);
+            node.velocity_reference_coordinates,node.rigid_velocity_modes,node.velocity_aggregate_nodes,node.name=="solid");
         else if(node.twolevel_velocity) configure_coupled_velocity_twolevel(comm,ksp,node.velocity_semantics,
             node.velocity_reference_coordinates,node.rigid_velocity_modes,node.velocity_aggregate_nodes);
         else if(node.gamg_velocity) configure_coupled_velocity_gamg(comm,ksp,node.velocity_semantics,

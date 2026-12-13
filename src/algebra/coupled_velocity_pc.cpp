@@ -667,7 +667,7 @@ void validate_coupled_velocity_field_amg_options(MPI_Comm comm,const std::string
 
 void configure_coupled_velocity_field_amg(MPI_Comm comm,KSP solver,
     const std::vector<DofKey>& owned_semantics,
-    const std::vector<std::array<double,3>>& owned_coordinates,bool rigid_modes,PetscInt aggregate_nodes) {
+    const std::vector<std::array<double,3>>& owned_coordinates,bool rigid_modes,PetscInt aggregate_nodes,bool structural_leaf) {
     const char* prefix_ptr=nullptr; EONSIM_PETSC(KSPGetOptionsPrefix(solver,&prefix_ptr));
     const std::string prefix=prefix_ptr?prefix_ptr:"",base="-"+prefix;
     validate_coupled_velocity_field_amg_options(comm,prefix);
@@ -731,12 +731,18 @@ void configure_coupled_velocity_field_amg(MPI_Comm comm,KSP solver,
         EONSIM_PETSC(KSPSetType(coarse,KSPGMRES));
         EONSIM_PETSC(KSPSetTolerances(coarse,1e-10,PETSC_DEFAULT,PETSC_DEFAULT,200));
         EONSIM_PETSC(KSPSetNormType(coarse,KSP_NORM_UNPRECONDITIONED));
-        EONSIM_PETSC(PCSetType(coarse_pc,PCASM));
-        EONSIM_PETSC(PCASMSetOverlap(coarse_pc,1));
-        const char* coarse_prefix=nullptr; EONSIM_PETSC(KSPGetOptionsPrefix(coarse,&coarse_prefix));
-        const auto coarse_base="-"+std::string(coarse_prefix?coarse_prefix:"");
-        option_default(coarse_base+"sub_ksp_type","preonly");
-        option_default(coarse_base+"sub_pc_type","lu");
+        if(structural_leaf) {
+            // A solid-only IS can leave several ranks empty. A diagonal
+            // preconditioner needs no per-rank ASM factors or overlap.
+            EONSIM_PETSC(PCSetType(coarse_pc,PCJACOBI));
+        } else {
+            EONSIM_PETSC(PCSetType(coarse_pc,PCASM));
+            EONSIM_PETSC(PCASMSetOverlap(coarse_pc,1));
+            const char* coarse_prefix=nullptr; EONSIM_PETSC(KSPGetOptionsPrefix(coarse,&coarse_prefix));
+            const auto coarse_base="-"+std::string(coarse_prefix?coarse_prefix:"");
+            option_default(coarse_base+"sub_ksp_type","preonly");
+            option_default(coarse_base+"sub_pc_type","lu");
+        }
         EONSIM_PETSC(KSPSetFromOptions(coarse));
     }
     PetscBool report=PETSC_FALSE;
