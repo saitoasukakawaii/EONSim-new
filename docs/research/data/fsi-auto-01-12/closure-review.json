@@ -188,6 +188,16 @@
       "scope": "Historical B80 negative control detected",
       "report": "CLOSURE_01_02.md",
       "summary_sha256": "88b59be69f7c9a90ccdb6f6a3e3387ac712ff1d60e1e2260770d2ff65d243e5e"
+    },
+    {
+      "job": 1052,
+      "source": "cc6e5ba93a09d7fbd1d2f29934c8dfcacc51c29b",
+      "execution": "COMPLETED",
+      "action": "REVERIFY",
+      "qualification": "BLOCKED",
+      "scope": "RABC 320 endpoint paths, no physical budget",
+      "report": "CLOSURE_02_INTERVALS.md",
+      "summary_list_sha256": "1457e9e1d1b12b3436cfbf274f41f68f06279551347a2d639867d6b0dc8fe751"
     }
   ],
   "qualification": {

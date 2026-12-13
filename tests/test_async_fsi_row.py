@@ -12,6 +12,8 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts/workflow"))
 from closure_sections import be_port
 from closure_history import acceleration_weights, variants
+from closure_stokes import assemble as stokes_residual
+from closure_intervals import closed_cover, flux
 from closure_flux import face_flux, interval_defects
 from fsi_evidence import Rejected, Unavailable
 from fsi_external import weak_scalars
@@ -141,7 +143,62 @@ class HistoryTest(unittest.TestCase):
         self.assertEqual(output["accurate"], 1.)
 
 
+class StokesTest(unittest.TestCase):
+    def test_constant_pressure_and_pspg(self):
+        x = np.vstack((np.zeros(3), np.eye(3)))
+        # Local patch with the three wall nodes fixed. The remaining inlet
+        # normal row has +p/6 from the volume and -p/6 from the traction.
+        faces = [(1, (0,2,3)), (3, (1,2,3))]
+        values = np.zeros((4,4))
+        values[:,3] = .02
+        cells = np.array([[0,1,2,3]])
+        r = stokes_residual(x, cells, faces, values)
+        self.assertAlmostEqual(r["momentum"], 0)
+        self.assertAlmostEqual(r["omitted_load"], .02/6)
+        self.assertAlmostEqual(r["reversed_load"], .02/3)
+        values[1,3] = .01
+        r = stokes_residual(x, cells, faces, values)
+        self.assertAlmostEqual(r["pspg"], np.sqrt(2)*.01/24)
+        self.assertAlmostEqual(r["sum_pspg"], 0)
+        self.assertEqual(r["continuity"], 0)
+
+
 class FluxTest(unittest.TestCase):
+    def test_cover_faults(self):
+        faces = dict(lumen_inlet=np.array([[0,2,1]]), lumen_outlet=np.array([[1,2,3]]),
+                     lumen_wall=np.array([[0,1,3], [0,3,2]]))
+        closed_cover(faces)
+        wall = faces["lumen_wall"]
+        for bad in (wall[:1], wall[:, ::-1], np.vstack((wall,wall[0]))):
+            with self.assertRaises(ValueError):
+                closed_cover(dict(faces, lumen_wall=bad))
+
+    def test_surface_volume_and_sweep(self):
+        tri = np.array([[0,2,1], [1,2,3], [0,1,3], [0,3,2]])
+        x = np.vstack((np.zeros(3), np.eye(3))).astype(np.longdouble)
+        dx = x*np.array([1,2,3])
+        # V(s) = (1+s)(1+2s)(1+3s)/6, with u=dx and unit time.
+        q, sweep, before, after = flux(x, dx, dx, x*0, tri)
+        np.testing.assert_allclose(q, [1, 11/3, 3, 0], atol=1e-15)
+        self.assertAlmostEqual(before, 1/6)
+        self.assertAlmostEqual(after, 4)
+        self.assertAlmostEqual(sweep, after-before)
+        translation = x*0+1
+        q, sweep, before, after = flux(x, translation, translation, x*0, tri)
+        np.testing.assert_allclose(q, 0., atol=1e-15)
+        self.assertAlmostEqual(sweep, 0.)
+        self.assertAlmostEqual(after, before)
+
+    def test_vectorized_flux_against_exact_rational(self):
+        x = np.array([[0,0,0], [2,0,0], [0,1,0]], dtype=np.longdouble)
+        dx = np.array([[0,0,1], [2,0,1], [0,2,1]], dtype=np.longdouble)
+        v = np.array([[0,0,1]]*3, dtype=np.longdouble)
+        dv = np.array([[0,0,0], [0,0,1], [0,0,2]], dtype=np.longdouble)
+        coeff, *_ = flux(x, dx, v, dv, np.array([[0,1,2]]))
+        exact = face_flux(*(z.astype(int).tolist() for z in [x, x+dx, v, v+dv]))
+        np.testing.assert_allclose(coeff, list(map(float, exact)), atol=1e-15)
+
+
     def test_moving_triangle(self):
         x = [(0,0,0), (2,0,0), (0,1,0)]
         y = [(0,0,1), (4,0,1), (0,3,1)]
