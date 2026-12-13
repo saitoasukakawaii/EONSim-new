@@ -1,6 +1,7 @@
 {
   "schema": 1,
   "tests": {
+    "meshopt_elliptic_tensor": {"targets":["eonsim-meshopt"],"ranks":[1,2]},
     "meshopt_cell_metric": {"targets":["eonsim-meshopt"],"ranks":[1,2]},
     "meshopt_curved_hex": {"targets":["verify_meshopt_hex"],"ranks":[1]},
     "meshopt_fsi_tensor": {"targets":["eonsim"],"ranks":[1,2]},
@@ -198,6 +199,7 @@
     "nonmatching_output": {"targets": ["eonsim", "verify_nonmatching_output"], "ranks": [1, 2]}
   },
   "rules": [
+    {"paths":["include/eonsim/meshopt.hpp","src/meshopt/optimizer.cpp","apps/meshopt_main.cpp","tests/verify_meshopt_elliptic.py","cmake/EONSimTests.cmake",".github/workflows/mopt-elliptic-contract.yml"],"tests":["meshopt_elliptic_tensor"],"python":[]},
     {"paths":[".github/workflows/mopt-cell-metric-contract.yml"],"tests":["meshopt_cell_metric","meshopt_tet4_cli","meshopt_cli_mpi2"],"python":["tests/test_ci_selection.py"]},
     {"paths": ["src/fem/reduced_layout.cpp", "tests/verify_domains.py"], "tests": ["domains_verification"], "python": []},
     {"paths": ["src/physics/solid.cpp", "src/io/checkpoint.cpp"], "tests": ["checkpoint_publication_mpi"], "python": []},
