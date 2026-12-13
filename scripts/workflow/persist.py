@@ -300,6 +300,11 @@ class Local:
         if commit == base:
             raise ValueError("no new code or test commit for this development task")
         branch = self.branch(t)
+        if row["context"].get("pr_number"):
+            prior = json.loads(self.gh(path, "pr", "view", str(row["context"]["pr_number"]),
+                                       "--json", "state,isDraft"))
+            if prior != {"state": "OPEN", "isDraft": True}:
+                raise ValueError("repair push requires confirmed draft PR")
         self.git(path, "push", "origin", "HEAD:refs/heads/"+branch)
         remote = self.git(path, "ls-remote", "--refs", "origin", "refs/heads/"+branch)
         if remote.split() != [commit, "refs/heads/"+branch]:
@@ -432,7 +437,7 @@ class Local:
         if self.git(path, "rev-parse", "HEAD") != ctx["commit"]:
             raise ValueError("reviewed local commit changed")
         prs = json.loads(self.gh(path, "pr", "list", "--head", branch, "--base", "main",
-                                 "--state", "all", "--json", "number,url,state,headRefOid,mergeCommit,isDraft"))
+                                 "--state", "all", "--json", "number,url,state,headRefOid,mergeCommit,isDraft,statusCheckRollup"))
         if len(prs) > 1:
             raise ValueError("ambiguous PR identity")
         if prs and prs[0]["state"] == "MERGED":
@@ -446,12 +451,13 @@ class Local:
         if self.git(path, "ls-remote", "--refs", "origin", "refs/heads/"+branch).split() != [
                 ctx["commit"], "refs/heads/"+branch]:
             raise ValueError("reviewed remote commit changed")
+        changed, _ = self.check_paths(t, path, base)
+        manual = any(x == "AGENTS.md" or x.startswith((".github/", "scripts/cloud/", ".agents/"))
+                     or (x.startswith("website/") and not x.startswith(("website/drafts/", "website/templates/")))
+                     for x in changed)
         if not prs:
             if poll:
                 raise ValueError("previously created PR missing")
-            changed, _ = self.check_paths(t, path, base)
-            manual = any(x == "AGENTS.md" or x.startswith((".github/", "scripts/cloud/",
-                        ".agents/", "website/")) for x in changed)
             args = ["pr", "create", "--base", "main", "--head", branch, "--title", "EONSim "+t["id"],
                     "--body", "Pinned source: "+ctx["commit"]+"\nServer review: "+
                     ctx["receipt"]["event_sha256"]+"\nTask acceptance reviewed locally. "
@@ -465,6 +471,21 @@ class Local:
             raise ValueError("PR head differs from reviewed source")
         if p["state"] != "OPEN":
             return "DEFERRED", {"pr_number": p["number"], "pr_state": p["state"]}
+        if not poll and p["isDraft"] and not manual:
+            self.gh(path, "pr", "ready", str(p["number"]))
+            return "PR_POLL", {"pr_number": p["number"]}
+        failed = any(check.get("conclusion") in ("FAILURE", "ERROR", "TIMED_OUT", "CANCELLED",
+                                                 "ACTION_REQUIRED", "STARTUP_FAILURE", "STALE")
+                     or check.get("state") in ("FAILURE", "ERROR")
+                     for check in p.get("statusCheckRollup", []))
+        if poll and failed and not manual:
+            if not p["isDraft"]:
+                self.gh(path, "pr", "ready", str(p["number"]), "--undo")
+            verified = json.loads(self.gh(path, "pr", "view", str(p["number"]),
+                                          "--json", "state,isDraft,headRefOid"))
+            if verified != {"state": "OPEN", "isDraft": True, "headRefOid": ctx["commit"]}:
+                raise ValueError("cannot repair PR without confirmed draft head")
+            return "DEVELOP", {"pr_number": p["number"], "last_error": "CI_FAILURE"}
         return "PR_POLL", {"pr_number": p["number"], "pr_draft": p["isDraft"]}
 
     def step(self, ledger, row):
@@ -506,7 +527,8 @@ class Local:
                 ledger.finish(row, "DEVELOP", {"review": decision}, repair=True)
         elif phase in ("PR", "PR_POLL"):
             state, patch = self.pr(row, poll=phase == "PR_POLL")
-            ledger.finish(row, state, patch, delay=self.c["poll_seconds"] if state == "PR_POLL" else 0)
+            ledger.finish(row, state, patch, delay=self.c["poll_seconds"] if state == "PR_POLL" else 0,
+                          repair=state == "DEVELOP")
 
 
 def main():
@@ -546,9 +568,14 @@ def main():
                     try:
                         client.step(ledger, row)
                     except (OSError, ValueError, RuntimeError, KeyError, TypeError, subprocess.SubprocessError) as exc:
-                        # No raw stdout/stderr, remote payload or secrets in the ledger.
-                        ledger.finish(row, row["phase"], {"last_error": type(exc).__name__},
-                                      delay=min(300, 10*2**row["failures"]), failure=True)
+                        # Route a locally rejected edit to bounded development repair;
+                        # uncertain publish/dispatch/PR side effects are reconciled first.
+                        if row["phase"] == "PUBLISH" and isinstance(exc, ValueError):
+                            ledger.finish(row, "DEVELOP", {"last_error": "LOCAL_PUBLICATION_CONTRACT"},
+                                          repair=True)
+                        else:
+                            ledger.finish(row, row["phase"], {"last_error": type(exc).__name__},
+                                          delay=min(300, 10*2**row["failures"]), failure=True)
                 if a.action == "tick":
                     break
                 if not row:
