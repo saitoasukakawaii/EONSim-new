@@ -150,7 +150,19 @@ if __name__ == "__main__":
     parser.add_argument("commit")
     parser.add_argument("digest")
     parser.add_argument("max_mib", type=int)
+    parser.add_argument("--probe", action="store_true")
     args = parser.parse_args()
     os.umask(0o077)
+    if args.probe:
+        if not SHA.fullmatch(args.commit) or not HASH.fullmatch(args.digest):
+            raise ValueError("invalid snapshot identity")
+        final = args.root/args.commit
+        if final.is_symlink():
+            raise ValueError("linked snapshot")
+        present = final.exists()
+        if present and source(final, args.digest) != args.commit:
+            raise ValueError("snapshot identity mismatch")
+        print(json.dumps({"commit": args.commit, "archive": args.digest, "present": present}))
+        sys.exit(0)
     install(args.root, args.commit, args.digest, sys.stdin.buffer, args.max_mib)
     print(json.dumps({"commit": args.commit, "archive": args.digest}))
