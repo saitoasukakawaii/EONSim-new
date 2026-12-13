@@ -8,6 +8,8 @@ struct NonlinearAleOptions {
     double initial_fraction=1,minimum_fraction=1./1024;
     int maximum_attempts=64;
     bool matrix_free=false;
+    bool diffusion_pc=false; ///< Frozen positive vector Laplacian P; requires exact matrix-free J.
+    bool linear_path_guard=false; ///< Certify source-to-trial straight-line Tet4 geometry.
     SolverConfig solver{};
 };
 struct NonlinearAleResult {
@@ -15,6 +17,7 @@ struct NonlinearAleResult {
     Quality before,after;
     double energy=0;
     int accepted_stages=0,rejected_stages=0,nonlinear_iterations=0,linear_iterations=0;
+    PetscInt matrix_free_actions=0,pc_assemblies=0;
 };
 /// Collective, fully prescribed exterior Tet4 displacement extension using
 /// the fixed accepted configuration and nHK/M94 artificial material.
