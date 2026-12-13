@@ -74,7 +74,7 @@ GNU time 195.88 秒，PETSc 时间约 195.6 秒。GNU time 的最大 RSS 为 138
 
 ## PC-02 恢复顺序
 
-1. 重新核实站点 build、队列、物理内存和账户额度、核时、失败保留、磁盘、inode 和归档预算。历史两份 STABILIZE 站点 build 为空，max_disk_mib 均 128。三份完整快照各约 913 MB。未授权扩大限额。946 保留 UNKNOWN，禁止重发。无自动接管。
+1. 重新核实站点 build、队列、物理内存和账户额度、核时、失败保留、磁盘、inode 和归档预算。历史两份 STABILIZE 站点 build 为空。max_disk_mib 为批次请求门槛，与快照校验 snapshot_max_mib 分开。新站点按 Slurm 两阶段配置 Release 和 verify_pc_plan，PERSIST 配置与调度资源预检通过，未执行构建。完整快照约 913 MB，使用独立的 2048 MiB 快照校验边界。Windows 打包需在 git archive 命令加 -c core.autocrlf=false（置于 archive 前），避免 CRLF 改写提交字节。运行、构建、留档仍须核实总预算。946 保留 UNKNOWN，禁止重发。无自动接管。
 2. 在本机重新核实各远程 SHA 和 tree，按 PERSIST 校验完整归档，服务器隔离 source、build、run、audit。通过 Slurm 使用 PETSc 3.23.7 Release、OpenMPI 4.1.8、GCC 11.5、-O3 -DNDEBUG。以下均为待执行命令，按分支在相应源目录运行。
 3. costs 分支执行 cmake --build "$BUILD" --target verify_pc_plan，再 ctest --test-dir "$BUILD" -R '^pc_plan_mpi(1|2|4)$' --output-on-failure。另以 1、2、4 秩运行 verify_pc_plan -pc_test_nodal_parent_scaling true -pc_nodal_events true -log_view。使用小型 FSI 非线性用例开关 -pc_block_trace 对照，再 python -m scripts.workflow.block_trace "$STDERR" --ranks 4。运行 python -m unittest discover -s tests -p test_async_block_trace.py。
 4. pairs 分支运行 python -m unittest discover -s tests -p 'test_async_fsi*timing.py' 和 python -m unittest discover -s tests -p test_async_fsi_block_pair.py。wall 分支运行 python -m unittest discover -s tests -p test_async_fsi_row.py，核实父收据后执行 python scripts/workflow/closure_actual.py "$RAW" "$BUNDLE" "$SETTINGS" "$RECEIPT"。预期原联合 FAIL 保留。
