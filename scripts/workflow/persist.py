@@ -212,11 +212,16 @@ class Local:
         return path, base
 
     def check_paths(self, t, path, base):
-        tracked = self.git(path, "diff", "--name-only", "--no-renames", "-z", base, "--",
-                           limit=8*1024*1024).split("\0")
+        committed = self.git(path, "diff", "--name-only", "--no-renames", "-z", base, "HEAD", "--",
+                             limit=8*1024*1024).split("\0")
+        staged = self.git(path, "diff", "--cached", "--name-only", "--no-renames", "-z", "HEAD", "--",
+                          limit=8*1024*1024).split("\0")
+        unstaged = self.git(path, "diff", "--name-only", "--no-renames", "-z", "--",
+                            limit=8*1024*1024).split("\0")
         untracked = self.git(path, "ls-files", "--others", "--exclude-standard", "-z",
                              limit=8*1024*1024).split("\0")
-        for name in set(tracked+untracked)-{""}:
+        all_paths = set(committed+staged+unstaged+untracked)-{""}
+        for name in all_paths:
             relative(name)
             if not any(name == p or (p.endswith("/") and name.startswith(p)) for p in t["allowed"]):
                 raise ValueError("modified path outside local task allowlist")
@@ -227,11 +232,16 @@ class Local:
             p = path/relative(name)
             if p.is_symlink() or not p.is_file() or sha256(p) != h:
                 raise ValueError("approved plan/verifier modified")
-        return sorted(set(tracked+untracked)-{""})
+        return sorted(all_paths), sorted(set(staged+unstaged+untracked)-{""})
 
     def agent(self, row, review=False):
         t, ctx = row["spec"], row["context"]
         path, base = self.worktree(t)
+        if review:
+            if (self.git(path, "rev-parse", "HEAD") != ctx["commit"]
+                    or self.git(path, "status", "--porcelain", "--untracked-files=all")):
+                raise ValueError("review requires exact clean candidate")
+            self.check_paths(t, path, base)
         d = self.taskdir(t)
         name = row["inflight"].replace(":", "-")
         output, schema = d/(name+".json"), d/"agent-schema.json"
@@ -266,12 +276,15 @@ class Local:
                 or not isinstance(result["note"], str) or not result["note"].strip()
                 or len(result["note"]) > 4000):
             raise ValueError("invalid model disposition")
+        if review and (self.git(path, "rev-parse", "HEAD") != ctx["commit"]
+                       or self.git(path, "status", "--porcelain", "--untracked-files=all")):
+            raise ValueError("review changed candidate")
         return result
 
     def publish_code(self, row):
         t = row["spec"]
         path, base = self.worktree(t)
-        changed = self.check_paths(t, path, base)
+        _, changed = self.check_paths(t, path, base)
         dirty = self.git(path, "status", "--porcelain", "--untracked-files=all")
         if dirty:
             # Explicit paths only; never git add -A or stage ignored artifacts.
@@ -418,17 +431,25 @@ class Local:
         branch = self.branch(t)
         if self.git(path, "rev-parse", "HEAD") != ctx["commit"]:
             raise ValueError("reviewed local commit changed")
-        if self.git(path, "ls-remote", "--refs", "origin", "refs/heads/"+branch).split() != [
-                ctx["commit"], "refs/heads/"+branch]:
-            raise ValueError("reviewed remote commit changed")
         prs = json.loads(self.gh(path, "pr", "list", "--head", branch, "--base", "main",
                                  "--state", "all", "--json", "number,url,state,headRefOid,mergeCommit,isDraft"))
         if len(prs) > 1:
             raise ValueError("ambiguous PR identity")
+        if prs and prs[0]["state"] == "MERGED":
+            p = prs[0]
+            if p["headRefOid"] != ctx["commit"]:
+                raise ValueError("merged head differs from reviewed source")
+            merge = p["mergeCommit"]["oid"]
+            self.git(path, "fetch", "origin", "main")
+            self.git(path, "merge-base", "--is-ancestor", merge, "origin/main")
+            return "ACCEPTED", {"pr_number": p["number"], "merge_commit": merge}
+        if self.git(path, "ls-remote", "--refs", "origin", "refs/heads/"+branch).split() != [
+                ctx["commit"], "refs/heads/"+branch]:
+            raise ValueError("reviewed remote commit changed")
         if not prs:
             if poll:
                 raise ValueError("previously created PR missing")
-            changed = self.check_paths(t, path, base)
+            changed, _ = self.check_paths(t, path, base)
             manual = any(x == "AGENTS.md" or x.startswith((".github/", "scripts/cloud/",
                         ".agents/", "website/")) for x in changed)
             args = ["pr", "create", "--base", "main", "--head", branch, "--title", "EONSim "+t["id"],
@@ -442,11 +463,6 @@ class Local:
         p = prs[0]
         if p["headRefOid"] != ctx["commit"]:
             raise ValueError("PR head differs from reviewed source")
-        if p["state"] == "MERGED":
-            merge = p["mergeCommit"]["oid"]
-            self.git(path, "fetch", "origin", "main")
-            self.git(path, "merge-base", "--is-ancestor", merge, "origin/main")
-            return "ACCEPTED", {"pr_number": p["number"], "merge_commit": merge}
         if p["state"] != "OPEN":
             return "DEFERRED", {"pr_number": p["number"], "pr_state": p["state"]}
         return "PR_POLL", {"pr_number": p["number"], "pr_draft": p["isDraft"]}
@@ -504,6 +520,7 @@ def main():
     c = config(a.config)
     root = Path(c["state"])
     ledger = Ledger(root/"state.sqlite")
+    ledger.bind(c)
     if a.action == "add":
         if len(a.args) != 1:
             p.error("add requires a task JSON file")
@@ -524,7 +541,7 @@ def main():
                 return
             ledger.recover()
             while True:
-                row = ledger.claim()
+                row = ledger.claim(max_active_batches=c["max_active_batches"])
                 if row:
                     try:
                         client.step(ledger, row)
