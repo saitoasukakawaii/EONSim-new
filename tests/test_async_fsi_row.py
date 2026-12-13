@@ -18,6 +18,7 @@ from closure_flux import face_flux, interval_defects
 from fsi_evidence import Rejected, Unavailable
 from fsi_external import weak_scalars
 from fsi_pipe_audit import correction_factor, endpoint_residual
+from fsi_wall_energy import wall_check, energy_force
 from fsi_weak_row import element, replay, order_effects, relative_stage
 
 
@@ -92,6 +93,16 @@ class WeakReview(unittest.TestCase):
         self.assertEqual(mass, D(7)/40)
         self.assertLess(abs(stress-D(7)/6), D("1e-24"))
 
+    def test_energy_dilation(self):
+        from decimal import localcontext
+        with localcontext() as ctx:
+            ctx.prec = 90
+            x = [[D(int(i == j+1)) for j in range(3)] for i in range(4)]
+            y = [[2*v+D("1e6") for v in point] for point in x]
+            force, volume = energy_force(x, y, 1, 0, D(6), D(0))
+            self.assertEqual(volume, D(1)/6)
+            self.assertLess(abs(force-D(7)/6), D("1e-34"))
+
     def test_translation_and_interface_exclusion(self):
         data = dict(xyz=np.vstack((np.zeros(3), np.eye(3))), solid_tets=np.array([[0, 1, 2, 3]]),
                     representative=np.array([[1, 7]]), interface=np.zeros(4, bool),
@@ -103,6 +114,13 @@ class WeakReview(unittest.TestCase):
         protocol = SimpleNamespace(residual_atol=2e-12, residual_rtol=2048*np.finfo(float).eps, rhs_sign=1)
         self.assertFalse(replay(data, [0.], [0.], p, protocol, 0)["exceeds"])
         self.assertTrue(replay(data, [0.], [3e-12], p, protocol, 0)["exceeds"])
+        for rhs in ([0.], [3e-12]):
+            ref = replay(data, [0.], rhs, p, protocol, 0)
+            result = wall_check(data, [0.], rhs, p, protocol, 0, ref)
+            self.assertEqual(result["exceeds"], ref["exceeds"])
+            self.assertGreater(D(result["negative_ratio"]), 1)
+            with self.assertRaises(Unavailable):
+                wall_check(data, [0.], rhs, p, protocol, 0, dict(ref, signed_error="1"))
         data["interface"][1] = True
         with self.assertRaises(Unavailable):
             replay(data, [0.], [0.], p, protocol, 0)
