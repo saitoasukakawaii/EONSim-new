@@ -154,7 +154,7 @@ double fsi_pressure(const FsiConfig& config,double time) {
 }
 template<bool Elastic>
 FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& config,
-    const FsiStageObserver* observer=nullptr,PetscInt max_dofs=20000,bool history_mode=false,bool local_actions=false)
+    const FsiStageObserver* observer=nullptr,PetscInt max_dofs=20000,bool history_mode=false,bool local_actions=false,bool recompute=false)
 {
     const auto execution=read_fsi_execution(comm,mesh,config);
     if(config.inspect && !mesh.reference_projection)
@@ -846,7 +846,7 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
         // The stage and its accepted predecessor remain alive here. An observer
         // must never see a failed/rejected candidate or a mutated history.
         if constexpr(Elastic) if(observer){
-            const FsiHistoryInputs inputs{derivative,trial,next_physical,rcr_trial.state,local_actions};
+            const FsiHistoryInputs inputs{derivative,trial,next_physical,rcr_trial.state,local_actions,recompute};
             observe_stage_linearization(comm,assembly,solved.values,step,clock.retries+1,
                 evaluation_time,dt,pressure,*observer,history_mode?&inputs:nullptr);
         }
@@ -965,7 +965,7 @@ FsiResult solve_fsi_linearized(MPI_Comm comm,const MeshPartition& mesh,const Con
     return solve_fsi_impl<true>(comm,mesh,config,&observer,max_dofs);
 }
 static FsiResult solve_fsi_history_mode(MPI_Comm comm,const MeshPartition& mesh,const Config& config,
-        const FsiStageObserver& observer,PetscInt max_dofs,bool local_actions){
+        const FsiStageObserver& observer,PetscInt max_dofs,bool local_actions,bool recompute=false){
     collective::local_stage(comm,"FSI history observer setup",[&]{
         if(!observer||!config.fsi.elastic||config.inspect||max_dofs<=0||
            config.time_control.max_retries!=0||config.fsi.pressure_time||
@@ -977,12 +977,19 @@ static FsiResult solve_fsi_history_mode(MPI_Comm comm,const MeshPartition& mesh,
     collective::check(comm,MPI_Allreduce(&max_dofs,&minimum,1,MPIU_INT,MPI_MIN,comm));
     collective::check(comm,MPI_Allreduce(&max_dofs,&maximum,1,MPIU_INT,MPI_MAX,comm));
     if(minimum!=maximum)throw std::runtime_error("History observer max_dofs differs across ranks");
-    return solve_fsi_impl<true>(comm,mesh,config,&observer,max_dofs,true,local_actions);
+    int mode=recompute?2:(local_actions?1:0),min_mode=0,max_mode=0;
+    collective::check(comm,MPI_Allreduce(&mode,&min_mode,1,MPI_INT,MPI_MIN,comm));
+    collective::check(comm,MPI_Allreduce(&mode,&max_mode,1,MPI_INT,MPI_MAX,comm));
+    if(min_mode!=max_mode)throw std::runtime_error("History action mode differs across ranks");
+    return solve_fsi_impl<true>(comm,mesh,config,&observer,max_dofs,true,local_actions,recompute);
 }
 FsiResult solve_fsi_history_linearized(MPI_Comm comm,const MeshPartition& mesh,const Config& config,const FsiStageObserver& observer,PetscInt max_dofs){
     return solve_fsi_history_mode(comm,mesh,config,observer,max_dofs,false);
 }
 FsiResult solve_fsi_history_actions(MPI_Comm comm,const MeshPartition& mesh,const Config& config,const FsiStageObserver& observer,PetscInt max_dofs){
     return solve_fsi_history_mode(comm,mesh,config,observer,max_dofs,true);
+}
+FsiResult solve_fsi_history_recomputed_actions(MPI_Comm comm,const MeshPartition& mesh,const Config& config,const FsiStageObserver& observer,PetscInt max_dofs){
+    return solve_fsi_history_mode(comm,mesh,config,observer,max_dofs,true,true);
 }
 }

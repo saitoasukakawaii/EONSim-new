@@ -65,6 +65,7 @@ struct FsiHistoryLinearizationView {
     bool alpha_stage;
     bool local_actions=false;
     unsigned long long local_entries=0,local_plan_bytes=0; ///< Rank-local retained contribution storage, not peak RSS.
+    bool regenerated_actions=false; ///< History coefficients regenerated per action; indices and frozen primal data retained.
 };
 struct FsiStageLinearizationView {
     int step,attempt;
@@ -110,5 +111,11 @@ FsiResult solve_fsi_history_linearized(MPI_Comm,const MeshPartition&,const Confi
  * All objects remain borrowed; max_dofs is a safety cap, not a scalability claim.
  */
 FsiResult solve_fsi_history_actions(MPI_Comm,const MeshPartition&,const Config&,
+    const FsiStageObserver&,PetscInt max_dofs=20000);
+/** Regenerate local analytic history/endpoint contributions for every forward
+ * or transpose action. Only sparse communication indices, frozen physical
+ * state and small scalar-parameter columns are retained; no history entry
+ * coefficients. Assembled frozen P is still provided. Not reverse-mode AD. */
+FsiResult solve_fsi_history_recomputed_actions(MPI_Comm,const MeshPartition&,const Config&,
     const FsiStageObserver&,PetscInt max_dofs=20000);
 }

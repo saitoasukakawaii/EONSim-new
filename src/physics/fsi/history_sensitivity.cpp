@@ -58,7 +58,7 @@ struct Map {
 struct Pair {Stencil q,h;};
 Pair times(Pair p,double f){p.q=scale(std::move(p.q),f);p.h=scale(std::move(p.h),f);return p;}
 void add(Pair& p,const Pair& q,double f=1){add(p.q,q.q,f);add(p.h,q.h,f);}
-void put(LocalHistoryOperator& m,PetscInt row,const Stencil& s,double factor=1){
+template<class Sink> void put(Sink& m,PetscInt row,const Stencil& s,double factor=1){
     if(factor==0)return;
     // Compact repeated chains within this row before storing contributions.
     Stencil combined=s;
@@ -118,17 +118,38 @@ void observe_history_linearization(MPI_Comm comm,const Stage& a,const std::vecto
     const PetscInt local=static_cast<PetscInt>(width*a.mesh.owned_nodes)+(owns?extra:0),global=static_cast<PetscInt>(width*a.mesh.global_nodes)+extra;
     EONSIM_PETSC(VecCreateMPI(comm,local,global,before.put()));EONSIM_PETSC(VecDuplicate(before.get(),after.put()));
     EONSIM_PETSC(VecCreateMPI(comm,PETSC_DECIDE,3+extra,parameters.put()));
-    LocalHistoryOperator B(comm,view.stage,before.get(),in.local_actions),P(comm,view.stage,parameters.get(),in.local_actions),
-        C(comm,before.get(),view.stage,in.local_actions),D(comm,before.get(),before.get(),in.local_actions),Q(comm,before.get(),parameters.get(),in.local_actions);
+    LocalHistoryOperator B(comm,view.stage,before.get(),in.local_actions,in.recompute),P(comm,view.stage,parameters.get(),in.local_actions,in.recompute),
+        C(comm,before.get(),view.stage,in.local_actions,in.recompute),D(comm,before.get(),before.get(),in.local_actions,in.recompute),Q(comm,before.get(),parameters.get(),in.local_actions,in.recompute);
+    std::array<LocalHistoryOperator*,5> blocks{&B,&P,&C,&D,&Q};
     std::vector<std::string> names;
-    collective::local_stage(comm,"FSI exact history/endpoint assembly",[&]{
+    std::vector<double> full;
+    std::array<std::vector<double>,3> owned_columns;
+    collective::local_stage(comm,"FSI frozen history inputs",[&]{
         names={"young","solid_density","pressure"};
         for(const auto& outlet:f.domains.rcr_outlets)for(const char* key:{"Rp","Rd","C"})names.push_back(std::string("rcr_")+std::to_string(outlet.tag)+"_"+key);
         pack_history(a,in,false,before.get());pack_history(a,in,true,after.get());
-        for(int p=0;p<3;++p){const PetscScalar* v=nullptr;EONSIM_PETSC(VecGetArrayRead(view.parameter_columns[p],&v));
-            for(PetscInt i=0;i<l.owned;++i)if(v[i]!=0)P.insert(l.begin+i,p,v[i]);EONSIM_PETSC(VecRestoreArrayRead(view.parameter_columns[p],&v));}
-        const auto full=a.expand(x);std::vector<double> r,j;
-        for(std::size_t e=0;e<a.mesh.cells.size();++e){
+        full=a.expand(x);
+        for(int p=0;p<3;++p){
+            owned_columns[p].resize(l.owned);const PetscScalar* v=nullptr;
+            EONSIM_PETSC(VecGetArrayRead(view.parameter_columns[p],&v));
+            std::copy_n(v,l.owned,owned_columns[p].data());EONSIM_PETSC(VecRestoreArrayRead(view.parameter_columns[p],&v));
+        }
+    });
+    // One shared contribution generator for assembled, stored-local and
+    // regenerated-local actions. selected=-1 discovers/builds all blocks.
+    using Emit=std::function<void(int,PetscInt,PetscInt,double)>;
+    auto generate=[&](int selected,const Emit& emit){
+        struct Sink {
+            int block,selected;const Emit& emit;
+            void insert(PetscInt row,PetscInt col,double value){
+                if(selected==-1||selected==block)emit(block,row,col,value);
+            }
+        };
+        Sink B{0,selected,emit},P{1,selected,emit},C{2,selected,emit},D{3,selected,emit},Q{4,selected,emit};
+        if(selected==-1||selected==1)for(int p=0;p<3;++p)
+            for(PetscInt i=0;i<l.owned;++i)if(owned_columns[p][i]!=0)P.insert(l.begin+i,p,owned_columns[p][i]);
+        std::vector<double> r,j;
+        if(selected==-1||selected==0)for(std::size_t e=0;e<a.mesh.cells.size();++e){
             const auto& nodes=a.mesh.cells[e].nodes;const auto active=a.assembly_plan.cells[e].active;int nd=active.dofs();
             a.local_residual(e,full,true,active,r,j,a.workspace.unmeasured,true);
             std::vector<Stencil> rows(nd);
@@ -176,7 +197,7 @@ void observe_history_linearization(MPI_Comm comm,const Stage& a,const std::vecto
         }
         auto publish=[&](PetscInt row,const Pair& v){put(C,row,v.q);put(D,row,v.h);};
         const bool alpha=a.maps.alpha_step;const double af=alpha?a.maps.fluid_map.p.alpha_f:1.;
-        for(std::size_t n=0;n<a.mesh.owned_nodes;++n){
+        if(selected==-1||selected==2||selected==3)for(std::size_t n=0;n<a.mesh.owned_nodes;++n){
             auto stage=[&](int c){return Pair{map.q(n,c),map.hist(n,c)};};
             auto accepted=[&](int c){return Pair{{},map.one(n,c)};};
             auto rate=[&](const Pair& v,int old_v,int old_rate,const AlphaStep& m){
@@ -225,7 +246,7 @@ void observe_history_linearization(MPI_Comm comm,const Stage& a,const std::vecto
             }
             // Moving outlet area at fixed reduced state may depend on the
             // history-dependent ALE interface lifting. Add that chain too.
-            for(const auto& face:port.moving_faces){
+            if(selected==-1||selected==0)for(const auto& face:port.moving_faces){
                 const int axis=port.normal_axis;auto geometry=face.geometry(full,Layout::components,axis);double sum=0;
                 for(int n:face.nodes)sum+=full[Layout::dof(n,axis)];
                 for(int k=0;k<3;++k)for(int c=0;c<2;++c){
@@ -236,11 +257,17 @@ void observe_history_linearization(MPI_Comm comm,const Stage& a,const std::vecto
                 }
             }
         }
+    };
+    collective::local_stage(comm,"FSI exact history/endpoint assembly",[&]{
+        generate(-1,[&](int id,PetscInt row,PetscInt col,double value){blocks.at(id)->insert(row,col,value);});
+        if(in.recompute)for(int id=0;id<5;++id)blocks[id]->set_generator([&,id](const auto& emit){
+            generate(id,[&](int,PetscInt row,PetscInt col,double value){emit(row,col,value);});
+        });
     });
     unsigned long long entries=0,bytes=0;
-    for(auto* m:{&B,&P,&C,&D,&Q}){m->finish();entries+=m->retained_entries();bytes+=m->retained_bytes();}
+    for(auto* m:blocks){m->finish();entries+=m->retained_entries();bytes+=m->retained_bytes();}
     const FsiHistoryLinearizationView history{before.get(),after.get(),B.get(),P.get(),C.get(),D.get(),Q.get(),std::move(names),
-        in.derivative.order,a.maps.alpha_step,in.local_actions,entries,bytes};
+        in.derivative.order,a.maps.alpha_step,in.local_actions,entries,bytes,in.recompute};
     view.history=&history;observer(view);
 }
 }

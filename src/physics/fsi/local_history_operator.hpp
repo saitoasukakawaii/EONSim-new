@@ -5,6 +5,8 @@
 #include <cmath>
 #include <limits>
 #include <tuple>
+#include <set>
+#include <functional>
 
 namespace eonsim::fsi_detail {
 // Rank-local, compressed contribution storage. The global operator is
@@ -38,7 +40,11 @@ class LocalHistoryOperator {
     };
     MPI_Comm comm_;
     Vec rows_,cols_;
-    bool actions_,ready_=false;
+    bool actions_,recompute_,ready_=false;
+    using Sink=std::function<void(PetscInt,PetscInt,double)>;
+    using Generator=std::function<void(const Sink&)>;
+    Generator generate_;
+    std::set<PetscInt> discovery_rows_,discovery_cols_;
     PetscOwner<Mat,MatDestroy> matrix_;
     std::vector<Entry> entries_;
     Gather rows_gather_,cols_gather_;
@@ -50,10 +56,36 @@ class LocalHistoryOperator {
         PetscCall(VecScatterBegin(src.scatter.get(),x,src.local.get(),INSERT_VALUES,SCATTER_FORWARD));
         PetscCall(VecScatterEnd(src.scatter.get(),x,src.local.get(),INSERT_VALUES,SCATTER_FORWARD));
         PetscCall(VecSet(dst.local.get(),0.));
-        const PetscScalar* input=nullptr;PetscScalar* output=nullptr;
-        PetscCall(VecGetArrayRead(src.local.get(),&input));PetscCall(VecGetArray(dst.local.get(),&output));
-        for(const auto& e:a.entries_)if(transpose)output[e.col]+=e.value*input[e.row];else output[e.row]+=e.value*input[e.col];
-        PetscCall(VecRestoreArray(dst.local.get(),&output));PetscCall(VecRestoreArrayRead(src.local.get(),&input));
+        if(a.recompute_){
+            // Drain the forward gather before entering rank-local generation.
+            // Restore both local array views before propagating a kernel error
+            // collectively, so no peer enters reverse scatter after failure.
+            try{
+                collective::local_stage(a.comm_,"recomputed history action",[&]{
+                    const PetscScalar* input=nullptr;PetscScalar* output=nullptr;
+                    EONSIM_PETSC(VecGetArrayRead(src.local.get(),&input));
+                    try{
+                        EONSIM_PETSC(VecGetArray(dst.local.get(),&output));
+                        try{
+                            a.generate_([&](PetscInt row,PetscInt col,double value){
+                                if(!std::isfinite(value))throw std::runtime_error("nonfinite regenerated history derivative");
+                                if(value==0)return;
+                                auto i=a.rows_gather_.index(row),j=a.cols_gather_.index(col);
+                                if(transpose)output[j]+=value*input[i];else output[i]+=value*input[j];
+                            });
+                        }catch(...){VecRestoreArray(dst.local.get(),&output);throw;}
+                        EONSIM_PETSC(VecRestoreArray(dst.local.get(),&output));
+                    }catch(...){VecRestoreArrayRead(src.local.get(),&input);throw;}
+                    EONSIM_PETSC(VecRestoreArrayRead(src.local.get(),&input));
+                });
+            }catch(const std::exception& e){SETERRQ(a.comm_,PETSC_ERR_LIB,"%s",e.what());}
+            catch(...){SETERRQ(a.comm_,PETSC_ERR_LIB,"recomputed history kernel failed");}
+        }else{
+            const PetscScalar* input=nullptr;PetscScalar* output=nullptr;
+            PetscCall(VecGetArrayRead(src.local.get(),&input));PetscCall(VecGetArray(dst.local.get(),&output));
+            for(const auto& e:a.entries_)if(transpose)output[e.col]+=e.value*input[e.row];else output[e.row]+=e.value*input[e.col];
+            PetscCall(VecRestoreArray(dst.local.get(),&output));PetscCall(VecRestoreArrayRead(src.local.get(),&input));
+        }
         PetscCall(VecSet(y,0.));
         PetscCall(VecScatterBegin(dst.scatter.get(),dst.local.get(),y,ADD_VALUES,SCATTER_REVERSE));
         PetscCall(VecScatterEnd(dst.scatter.get(),dst.local.get(),y,ADD_VALUES,SCATTER_REVERSE));
@@ -62,7 +94,8 @@ class LocalHistoryOperator {
     static PetscErrorCode forward(Mat a,Vec x,Vec y){return apply(a,x,y,false);}
     static PetscErrorCode transpose(Mat a,Vec x,Vec y){return apply(a,x,y,true);}
 public:
-    LocalHistoryOperator(MPI_Comm comm,Vec rows,Vec cols,bool actions):comm_(comm),rows_(rows),cols_(cols),actions_(actions){
+    LocalHistoryOperator(MPI_Comm comm,Vec rows,Vec cols,bool actions,bool recompute=false):comm_(comm),rows_(rows),cols_(cols),actions_(actions),recompute_(recompute){
+        if(recompute_&&!actions_)throw std::invalid_argument("regeneration requires action mode");
         PetscInt nr,nc,R,C;EONSIM_PETSC(VecGetLocalSize(rows,&nr));EONSIM_PETSC(VecGetLocalSize(cols,&nc));
         EONSIM_PETSC(VecGetSize(rows,&R));EONSIM_PETSC(VecGetSize(cols,&C));
         if(actions){
@@ -82,11 +115,26 @@ public:
         if(ready_)throw std::logic_error("history operator already frozen");
         if(!std::isfinite(value))throw std::runtime_error("nonfinite history derivative");
         if(value==0)return;
-        if(actions_)entries_.push_back({row,col,value});
+        if(recompute_){discovery_rows_.insert(row);discovery_cols_.insert(col);}
+        else if(actions_)entries_.push_back({row,col,value});
         else EONSIM_PETSC(MatSetValue(matrix_.get(),row,col,value,ADD_VALUES));
     }
+    void set_generator(Generator generator){if(!recompute_||ready_||!generator)throw std::logic_error("invalid history regenerator");generate_=std::move(generator);}
     void finish(){
         if(!actions_){EONSIM_PETSC(MatAssemblyBegin(get(),MAT_FINAL_ASSEMBLY));EONSIM_PETSC(MatAssemblyEnd(get(),MAT_FINAL_ASSEMBLY));ready_=true;return;}
+        if(recompute_){
+            collective::local_stage(comm_,"regenerated history communication plan",[&]{
+                if(!generate_)throw std::logic_error("missing history generator");
+                PetscInt R,C;EONSIM_PETSC(VecGetSize(rows_,&R));EONSIM_PETSC(VecGetSize(cols_,&C));
+                for(auto i:discovery_rows_)if(i<0||i>=R)throw std::logic_error("invalid regenerated row");
+                for(auto i:discovery_cols_)if(i<0||i>=C)throw std::logic_error("invalid regenerated column");
+                rows_gather_.indices.assign(discovery_rows_.begin(),discovery_rows_.end());
+                cols_gather_.indices.assign(discovery_cols_.begin(),discovery_cols_.end());
+                discovery_rows_.clear();discovery_cols_.clear();
+            });
+            rows_gather_.prepare(comm_,rows_);cols_gather_.prepare(comm_,cols_);
+            ready_=true;return;
+        }
         collective::local_stage(comm_,"compress local history contributions",[&]{
             std::stable_sort(entries_.begin(),entries_.end(),[](const Entry& a,const Entry& b){return std::tie(a.row,a.col)<std::tie(b.row,b.col);});
             std::size_t n=0;
