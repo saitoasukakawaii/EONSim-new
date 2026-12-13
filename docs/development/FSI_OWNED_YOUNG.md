@@ -13,3 +13,11 @@ No change to the existing homogeneous and group solver signatures.
 The opt-in `solve_fsi_owned_young_history_actions` exposes the same accepted stage/history and state action as the existing fixed-schedule observer. Its parameter Vec contains one absolute Young modulus per owned solid cell, in local mesh-cell order, concatenated by MPI rank. `owned_young_parameters=true` and `local_parameter_cell_ids` specify this distinct layout. `parameter_names` is empty in this mode; never infer scalar-column indices. The three legacy scalar stage columns are not the material-field parameter operator.
 
 For fixed Poisson ratio, the unit-modulus elastic stress residual gives the exact material partial, with the same reduced test projection as the primal residual. The shared local contribution operator implements forward and transpose through sparse gather and ADD_VALUES reverse scatter. It supports stored-local and regenerated contributions; regenerated mode retains no history derivative entry coefficients. The endpoint map has zero direct material derivative (G_p=0); history-mediated dependence is propagated through the state equation. All other physical coefficients, including any RCR coefficients, are fixed. Same-partition native replay only; no adaptive schedule differentiation, parameter-dependent initial history, or repartitioned parameter Vec compatibility. Actual cross-repository CI must validate the new path.
+
+After MESH-35/36 neutral-state transfer integration: `fsi_import_state` and
+`fsi_transfer_export` are rejected for owned Young fields and replicated
+Young groups. The configuration-only neutral signature cannot certify
+cell-ID-based materials on a different mesh. Derivative observers also reject
+neutral imported initial histories, whose parameter dependence is not part of
+the current fixed-schedule derivative contract. The same-partition native
+checkpoint and explicit material-only stable-ID redistribution are unchanged.

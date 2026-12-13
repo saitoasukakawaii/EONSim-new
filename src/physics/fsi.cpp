@@ -158,6 +158,16 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
     const FsiStageObserver* observer=nullptr,PetscInt max_dofs=20000,bool history_mode=false,bool local_actions=false,bool recompute=false,
     const std::vector<OwnedYoungCell>* owned_young=nullptr)
 {
+    // The neutral mesh-transfer identity is configuration-only; it cannot
+    // certify a cell-ID material field on another mesh. Imported initial
+    // histories are not differentiated by the fixed-schedule observer.
+    collective::local_stage(comm,"FSI transfer and derivative compatibility",[&]{
+        const bool transfer=config.fsi_transfer_export||!config.fsi_import_state.empty();
+        if(transfer&&(owned_young||!config.fsi.young_groups.empty()))
+            throw std::runtime_error("Neutral FSI transfer does not support owned or grouped Young material fields");
+        if(observer&&!config.fsi_import_state.empty())
+            throw std::runtime_error("FSI derivative observers do not support neutral imported initial histories");
+    });
     const auto execution=read_fsi_execution(comm,mesh,config);
     if(config.inspect && !mesh.reference_projection)
         throw std::runtime_error("FSI inspect requires the reference_projection interface");
@@ -487,6 +497,9 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
         signature=state_signature(mesh,"fsi_owned_young_v1",values);
     });
     TimeStepper clock(f.dt,f.steps,config.time_control);
+    if(!config.fsi_import_state.empty()) {
+        accepted_state.import_transfer(comm,config,mesh,reduced,clock,inlet_nodes,inlet_values,inlet_scale);
+    }
     if(!config.restart.empty()) {
         output_stage(comm,"checkpoint restore",[&] {
             accepted_state.restore(config,mesh,signature,clock,Elastic);
@@ -516,7 +529,7 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
         extract_snapshot<Elastic>(mesh,f,alpha,accepted_state,result);
         snapshot_step=clock.step;
     };
-    const std::string history_stem=config.output.stem().string()+(config.restart.empty()?"":"_restart"+std::to_string(clock.step));
+    const std::string history_stem=config.output.stem().string()+(config.restart.empty()&&config.fsi_import_state.empty()?"":"_restart"+std::to_string(clock.step));
     const auto history_path=[&](const std::string& suffix) {return config.output.parent_path()/(history_stem+suffix);};
     std::ofstream history;
     std::ofstream pressure_history;

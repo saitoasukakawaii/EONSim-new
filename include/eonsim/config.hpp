@@ -302,6 +302,9 @@ struct Config {
     TimeIntegration time_integration;
     TimeControl time_control;
     std::filesystem::path checkpoint, restart;
+    // Opt-in conforming elastic FSI transfer, distinct from native v3 restart.
+    std::filesystem::path fsi_import_state;
+    bool fsi_transfer_export=false;
     int stop_after=0;
     std::optional<FixedInterfaceConfig> fixed_interface;
     FsiConfig fsi;
