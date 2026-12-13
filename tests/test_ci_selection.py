@@ -440,7 +440,8 @@ class SelectionTests(unittest.TestCase):
                 # Installed applications have explicit source paths; keep all
                 # verification executables subject to the existing source check.
                 applications = {'eonsim': 'src/main.cpp',
-                                'eonsim-meshopt': 'apps/meshopt_main.cpp'}
+                                'eonsim-meshopt': 'apps/meshopt_main.cpp',
+                                'eonsim-meshopt-hex': 'apps/meshopt_hex_main.cpp'}
                 source = applications.get(target, f'tests/{target}.cpp')
                 self.assertTrue((ROOT/source).is_file(), target)
 
