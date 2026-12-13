@@ -12,7 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts/workflow")
 from fsi_evidence import Rejected, Unavailable
 from fsi_external import weak_scalars
 from fsi_pipe_audit import correction_factor, endpoint_residual
-from fsi_weak_row import element, replay
+from fsi_weak_row import element, replay, order_effects
 
 
 class WeakReview(unittest.TestCase):
@@ -55,6 +55,22 @@ class WeakReview(unittest.TestCase):
         self.assertEqual(metrics["weak_term_abs_sum"], 5.)
         self.assertEqual(metrics["weak_term_sum"], 3.)
         self.assertTrue(all(type(x) in (float, int) for x in metrics.values()))
+
+    def test_order_effects(self):
+        values = order_effects("10", "7", "9", "4")
+        self.assertEqual(values, dict(stage_first="-3", metric_after_stage="-3",
+                                      metric_first="-1", stage_after_metric="-5",
+                                      interaction="-2"))
+
+    def test_rigid_rotation_and_translated_microstrain(self):
+        x = [[D(int(i == j+1)) for j in range(3)] for i in range(4)]
+        def stress(d):
+            return element(x, d, [D(0)]*4, 1, 0, D(6), D(0), D(3))[1]
+        rotation = [[-b-a, a-b, D(0)] for a, b, c in x]
+        self.assertEqual(stress(rotation), 0)
+        tiny = [[D("1e-12")*a, D(0), D(0)] for a, b, c in x]
+        self.assertGreater(stress(tiny), 0)
+        self.assertEqual(stress(tiny), stress([[v+D("1e8") for v in row] for row in tiny]))
 
     def test_affine_dilation_and_consistent_mass(self):
         # Positive unit tet, F=2I. P=K(J-1)F^-T=7I for K=2.
