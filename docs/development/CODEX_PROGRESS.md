@@ -1,16 +1,36 @@
 # EONSim Codex Development Progress
 
+## MOPT-01～15 · 2026-12-13
+
+Source follow-up: Huang metric MMPDE, distributed Tet4, Q2/Q3 curved Hex target optimization with closed-cube Jacobian certificate, opt-in monolithic weighted/tensor ALE, distributed MSH2 CLI. Actual Release and cross-repo tests remain pending. No production acceptance claimed.
+
+Core baseline Release passed (49095643893); real EONMesh backend integration passed (49096828950), EONMesh PR #1 merged. Advanced core selector run 49096763433 failed on coverage rules, repaired in this alignment. Latest combined revision still requires its own numerical receipt.
+
+Core Release run 49120036260 passed 151 selected numerical contracts (zero failures/skips), including all seven meshopt contracts, and generated receipt 16679967598. Align with current main f97f397 without replacing unrelated PC/FSI work; combined revision requires its own CI.
+
+## PC-II B · 结构单层与局部聚合
+
+PC-II B（2026-12-13）a073278d 在 1111 通过 1/2/4 秩回归，1113 实际结构误差刚体投影范数比 0.9084。1114 rigid 和 1122 restart 60 均首校正触顶，1116 复核原门槛未过。1121 检查结构主块与消元响应。新增 -pc_plan_solid_modes aggregate，仅未缩放 physics；保持默认关闭，不作性能推荐。 1124 和 1126 的四秩单层 GMRES 发生 breakdown。仅对各秩一致确认的可逆数值对角阵用精确对角逆。非对角粗层仍用 GMRES。1131 的 1/2/4 秩回归通过。1133–1137 的 55 行聚合粗层能重现刚体方向，但外层仍触顶。点平滑器不再注入无效 ASM 子选项。 b50918e9 在 1139 通过 1/2/4 秩，1141 未消费选项归零，真残量仍未达标。
+
+## PC-II A · 冻结方程重放
+
+a444a738 在 Slurm 1117 通过直接脚本回归，与 1109 输出一致。1075 和 1106 首次 J、b 字节相同。原结构方案 100 次触顶，局部算例整块 LU 八次残量比最高 0.496394。未恢复 P、初值或许可计时。
+
+## PC-II D · B80 舍入归因
+
+b5f440bf 在 1115 通过 19 项回归，旧字段与 1071 一致。行 93410 在阶段位移舍入出现显著放大，单元 43544 的 M94 偏差最大。1.14925、1.29383 两处 FAIL 均保留。 关联结构证据 431bc885 的 1146 多秩回归通过，1148 仍触顶。1150–1152 在 100 组小例真实结构输入上验证前后平滑和 24 维粗校正，局部基底加一层重叠后仍有 8 组残量未收缩。未推广。
+
 ## FSI Block PC 验证进展 · 2026-12-13
 
 交付分块计数、单因素预登记、壁项能量核验、独立回代和显式结构 LU 修复。 [PC-01～18](FSI_PC_8W.md)
 
-## FSI Block PC 初始记录 · 2026-12-13
-
-节点 Schur 分阶段事件、嵌套调用栈、单因素校验和 M94 能量导数负对照已开发，服务器验证待站点预算。 [PC-01～18](FSI_PC_8W.md)
-
 ## PC-II D · ALE 阶段几何
 
 84ecad4f 在 1120 对 204705 个四面体与 38214 条压力行复核 B80 瞬时关系。末态体积导数与面通量差峰值 3.60e−20。跨时间步质量预算仍待独立审查。
+
+## FSI Block PC 初始记录 · 2026-12-13
+
+节点 Schur 分阶段事件、嵌套调用栈、单因素校验和 M94 能量导数负对照已开发，服务器验证待站点预算。 [PC-01～18](FSI_PC_8W.md)
 
 ## STABILIZE-01～08 · 2026-12-13
 

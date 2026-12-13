@@ -16,6 +16,7 @@ inline void common_check(MPI_Comm comm,bool good,const std::string& message) {
 }
 
 struct PlanOptions {
+    int solid_modes=0;
     int choice=0,velocity_solver=1,pressure_approx=1;
     bool ports=false,patch=false,local_velocity=false,nodal_upper=false,nodal_structure=false,rigid_modes=false;
     PetscInt aggregate_nodes=0;

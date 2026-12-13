@@ -45,7 +45,7 @@ def energy_force(x, y, local, component, young, nu):
     return fine, abs(volume6)/6
 
 
-def wall_check(data, state, rhs, p, protocol, row, reference):
+def wall_check(data, state, rhs, p, protocol, row, reference, *, contributions=None):
     node, slot = map(int, data["representative"][row])
     require(7 <= slot <= 9 and not data["interface"][node], "not pure solid")
     require(protocol.residual_atol == 2e-12 and protocol.residual_rtol == 2048*np.finfo(float).eps
@@ -78,6 +78,8 @@ def wall_check(data, state, rhs, p, protocol, row, reference):
             force, volume = energy_force(x, y, local, slot-7, exact(p.solid_young), exact(p.solid_poisson))
             mass = volume*exact(p.solid_density)*sum((2 if i == local else 1)*a
                                                      for i, a in enumerate(accelerations))/20
+            if contributions is not None:
+                contributions[int(cell)] = (mass, force)
             total += mass+force
             scale += abs(mass)+abs(force)
         limit = exact(protocol.residual_atol)+exact(protocol.residual_rtol)*scale
