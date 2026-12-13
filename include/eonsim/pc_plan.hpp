@@ -12,6 +12,10 @@ struct PcBlock {
     bool schur=false, nodal_schur=false, coupled_velocity=false, twolevel_velocity=false;
     bool gamg_velocity=false, boomeramg_velocity=false, rigid_velocity_modes=false;
     bool field_amg_velocity=false;
+    // 1 emits row provenance for offline projection, 2 installs the rigid basis.
+    int solid_modes=0;
+    std::vector<std::array<double,6>> solid_candidates;
+    std::vector<unsigned char> solid_interface;
     bool monolithic_mg=false;
     std::vector<DofKey> monolithic_semantics;
     std::vector<std::array<double,3>> monolithic_coordinates;
