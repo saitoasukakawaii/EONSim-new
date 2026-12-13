@@ -152,9 +152,13 @@ struct FsiFlowRate {
 /// Opt-in nonlinear ALE on the accepted mesh, independent of wall material.
 struct FsiMeshHyperelasticConfig {
     double poisson=.25,weight_power=0,min_relative_volume=1e-6,min_mean_ratio=0;
+    bool linear_path_guard=false;
+    double soft_min_mean_ratio=0,quality_step_reduction=.5;
     bool valid() const noexcept {
         return poisson>=0&&poisson<.49&&weight_power>=0&&weight_power<=2&&
-            min_relative_volume>0&&min_relative_volume<=1&&min_mean_ratio>=0&&min_mean_ratio<=1;
+            min_relative_volume>0&&min_relative_volume<=1&&min_mean_ratio>=0&&min_mean_ratio<=1&&
+             (soft_min_mean_ratio==0||(soft_min_mean_ratio>=min_mean_ratio&&soft_min_mean_ratio<=1))&&
+             quality_step_reduction>0&&quality_step_reduction<1;
     }
 };
 struct FsiConfig {
