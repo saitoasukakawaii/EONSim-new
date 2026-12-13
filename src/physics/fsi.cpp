@@ -752,7 +752,7 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
                             static_cast<int>(slot%nc),true,next[slot],force,0.});
                     });
             });
-            MPI_Allreduce(local,global,4,MPI_DOUBLE,MPI_SUM,comm);
+            collective::check(comm,MPI_Allreduce(local,global,4,MPI_DOUBLE,MPI_SUM,comm));
             trial.fluid_force=global[0];
             trial.recover_endpoint(accepted_state,reduced,maps,reference_d,next,solved.values);
             if constexpr(!Elastic) trial.balance=rigid_residual({f.mass,f.damping,f.stiffness},reference_body,solid_dt,
@@ -829,7 +829,7 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
                         local_work[4]+=old.spring_energy-end.spring_energy-dt*stage.dissipation;
                     }
                 });
-                MPI_Allreduce(local_work.data(),support_history.data(),5,MPI_DOUBLE,MPI_SUM,comm);
+                collective::check(comm,MPI_Allreduce(local_work.data(),support_history.data(),5,MPI_DOUBLE,MPI_SUM,comm));
                 for(double value:support_history) if(!std::isfinite(value))
                     throw std::runtime_error("Nonfinite FSI wall support history");
             }
