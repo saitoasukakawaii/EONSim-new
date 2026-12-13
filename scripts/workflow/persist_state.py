@@ -263,7 +263,11 @@ class Ledger:
                 ctx["previous_commit"] = ctx.get("commit")
                 if repairs > t["repairs"]:
                     phase = "DEFERRED"
-            if failure and failures >= 4:
+            # An uncertain SSH operation owns its original slot until reconciled.
+            # Never turn a network outage into an operator-only dead end.
+            transport = (phase == row["phase"] and phase in ("POLL", "DISPATCH")
+                         and (patch or {}).get("last_error") == "SSH_TRANSPORT")
+            if failure and failures >= 4 and not transport:
                 phase = "DEFERRED"
             if phase in ("DEFERRED", "BLOCKED_HARD"):
                 ctx["deferred_phase"] = row["phase"] if not repair else "DEVELOP"

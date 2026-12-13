@@ -1,0 +1,113 @@
+"""Offline Decimal replay of a pure wall row. Never issues qualification evidence."""
+
+import argparse
+from decimal import Decimal, localcontext
+import json
+from pathlib import Path
+
+import numpy as np
+
+from fsi_evidence import read, require, sha256
+from fsi_external import TOOLS, module
+
+
+def dec(value):
+    return Decimal.from_float(float(value))
+
+
+def cofactor(a):
+    return [[a[i-2][j-2]*a[i-1][j-1] - a[i-2][j-1]*a[i-1][j-2]
+             for j in range(3)] for i in range(3)]
+
+
+def determinant(a, cof):
+    return sum(x*y for x, y in zip(a[0], cof[0]))
+
+
+def element(x, d, acceleration, local, component, young, poisson, density):
+    """Reference gradients from edge cofactors, M94 from F and J directly."""
+    axes = range(3)
+    edges = [[x[i][j]-x[0][j] for j in axes] for i in (1, 2, 3)]
+    cof = cofactor(edges)
+    det = determinant(edges, cof)
+    require(det != 0, "degenerate wall cell")
+    g = [[v/det for v in row] for row in cof]
+    g.insert(0, [-sum(column) for column in zip(*g)])
+    f = [[int(i == j) + sum((d[k][i]-d[0][i])*g[k][j] for k in (1, 2, 3))
+          for j in axes] for i in axes]
+    cof = cofactor(f)
+    jac = determinant(f, cof)
+    require(jac > 0, "inverted wall cell")
+    mu = young/(2*(1+poisson))
+    bulk = young/(3*(1-2*poisson))
+    iso = mu*(-2*jac.ln()/3).exp()
+    i1 = sum(v*v for row in f for v in row)
+    pressure = (bulk*(jac-1)-iso*i1/3)/jac
+    internal = sum(g[local][j]*(iso*f[component][j]+pressure*cof[component][j]) for j in axes)
+    inertia = density*(sum(acceleration)+acceleration[local])/20
+    return abs(det)*inertia/6, abs(det)*internal/6
+
+
+def replay(data, state, rhs, p, protocol, row):
+    require(0 <= row < len(state), "invalid row")
+    node, slot = map(int, data["representative"][row])
+    require(7 <= slot <= 9 and not data["interface"][node],
+            "pure wall rows only; interface rows also require fluid and face terms")
+    require(protocol.residual_atol == 2e-12 and protocol.residual_rtol == 2048*np.finfo(float).eps,
+            "changed residual gate")
+    cells, indices = np.where(data["solid_tets"] == node)
+    require(len(cells), "missing wall support")
+    with localcontext() as ctx:
+        ctx.prec = 60
+        h, af, am, gamma, q = map(dec, (p.dt, p.alpha_f, p.alpha_m, p.gamma, p.wall_beta_over_gamma))
+        material = tuple(map(dec, (p.solid_young, p.solid_poisson, p.solid_density)))
+        inertia = internal = scale = Decimal(0)
+        for cell, local in zip(cells, indices):
+            nodes = data["solid_tets"][cell]
+            x = [[dec(t) for t in point] for point in data["xyz"][nodes]]
+            d, a = [], []
+            for n in nodes:
+                disp = []
+                for j in range(3):
+                    root = data["free_row"][n, 7+j]
+                    v = dec(state[root]) if root >= 0 else Decimal(0)
+                    old = dec(data["previous"][n, 7+j])
+                    rate = dec(data["solid_acceleration"][n, j])
+                    disp.append(dec(data["solid_displacement"][n, j]) + h*(af-q)*old
+                                + af*h*h*(Decimal("0.5")-q)*rate + q*h*v)
+                    if j == slot-7:
+                        a.append((v-old-af*h*(1-gamma/am)*rate)*am/(af*gamma*h))
+                d.append(disp)
+            mass, stress = element(x, d, a, local, slot-7, *material)
+            inertia += mass
+            internal += stress
+            scale += abs(mass)+abs(stress)
+        error = inertia + internal - int(protocol.rhs_sign)*dec(rhs[row])
+        cap = dec(protocol.residual_atol)+dec(protocol.residual_rtol)*scale
+        return dict(scope="diagnostic_only", row=row, node=node, slot=slot, cells=len(cells),
+                    inertia=str(inertia), m94=str(internal), signed_error=str(error),
+                    limit=str(cap), ratio=str(abs(error)/cap), exceeds=abs(error) > cap)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    for name in ("bundle", "capture", "settings"):
+        parser.add_argument("--"+name, type=Path, required=True)
+    parser.add_argument("--row", type=int, required=True)
+    args = parser.parse_args()
+    paths = dict(bundle=args.bundle, capture=args.capture, settings=args.settings)
+    hashes = {key: sha256(path) for key, path in paths.items()}
+    weak = module(Path(__file__).resolve().parents[2] / TOOLS / "fsi-qual-01/weak-form/verify.py",
+                  "qual01_weak")
+    settings = read(args.settings)
+    state, rhs, _, _ = weak.read_capture(args.capture)
+    data, _ = weak.bundle(args.bundle, len(state), settings["expected_counts"])
+    summary = replay(data, state, rhs, weak.weak.Physics(**settings["physics"]),
+                     weak.Protocol(**settings["protocol"]), args.row)
+    require(all(sha256(path) == hashes[key] for key, path in paths.items()), "changed input")
+    print(json.dumps(dict(summary, inputs_sha256=hashes), allow_nan=False))
+    return int(summary["exceeds"])
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

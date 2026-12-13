@@ -445,7 +445,7 @@ class OfficialPipePlan(unittest.TestCase):
             self.assertIn(f"/{item['pair']['arm']}-A-", item["verify"]["command"][-1])
             self.assertNotIn('-fsi_matrix_free', item['command'])
             self.assertEqual(item['command'][-2:], ['-nonlinear_step_predict_newton', prediction])
-            self.assertEqual(item["verify"]["scope"], dict(profile="pipe", first=1, last=80, case=item["id"]))
+            self.assertEqual(item["verify"]["scope"], dict(profile="pipe_timing", first=1, last=80, case=item["id"]))
             self.assertNotIn('-restart', item['command'])
             self.assertNotIn('-linear_evidence_prefix', item['command'])
             self.assertIn('-log_view', item['command'])

@@ -42,13 +42,19 @@ def validate(spec: dict) -> None:
         if "scope" in spec:
             scope = spec["scope"]
             _require(isinstance(scope, dict) and set(scope) == {"case", "first", "last", "profile"}
-                     and scope["profile"] == "pipe" and isinstance(scope["case"], str) and scope["case"]
+                     and scope["profile"] in ("pipe", "pipe_timing") and isinstance(scope["case"], str) and scope["case"]
                      and _positive_int(scope["first"]) and _positive_int(scope["last"])
                      and scope["first"] <= scope["last"], "invalid pipe scope")
+            if scope["profile"] == "pipe_timing":
+                _require(scope["first"] == 1 and scope["last"] in (4, 20, 80)
+                         and cmd[4:6] == ["--profile", "pipe_timing"], "invalid continuous pipe window")
+                cmd = cmd[:4] + cmd[6:]
             _require(cmd[:4] == ["{python}", "{root}/scripts/workflow/fsi_external.py",
                                 "{work}", "{verdict}"] and len(cmd) in (8, 10)
                      and cmd[4:7] == ["--repo", "{root}", "--spec"]
                      and cmd[7].startswith("{inputs}/") and ".." not in Path(cmd[7]).parts
+                     and Path(cmd[7]).as_posix() == cmd[7] and "\\" not in cmd[7]
+                     and "{" not in cmd[7][9:] and "}" not in cmd[7][9:]
                      and cmd[8:] in ([], ["--assets", "{inputs}"]),
                      "official release requires the pinned pipe verifier")
         tokens = {"root", "work", "python", "inputs", "binary", "ranks", "threads",
@@ -178,16 +184,17 @@ def _external(spec, work, substitutions):
     # Reject unpaired JSON surrogates before the parent writes a UTF-8 receipt.
     json.dumps(data, ensure_ascii=False, allow_nan=False).encode("utf-8")
     result = {"status": status, "reason": reason, "metrics": metrics}
+    # Bind every external decision, including unscoped checks and failures.
+    result["audit"] = dict(verdict_sha256=hashlib.sha256(payload).hexdigest(),
+                           verdict=verdict.relative_to(work.parent.resolve()).as_posix())
     if "scope" in spec and status == "PASS":
         expected = spec["scope"]
         manifest = hashlib.sha256((work.parent / "manifest.json").read_bytes()).hexdigest()
-        _require(data.get("profile") == "pipe" and data.get("scope") == expected
+        _require(data.get("profile") == expected["profile"] and data.get("scope") == expected
                  and data.get("manifest_sha256") == manifest
                  and metrics.get("steps_checked") == expected["last"] - expected["first"] + 1,
                  "verdict does not cover the required pipe window and sealed originals")
-        result["audit"] = dict(scope=expected, manifest_sha256=manifest,
-                               verdict_sha256=hashlib.sha256(payload).hexdigest(),
-                               verdict=verdict.relative_to(work.parent.resolve()).as_posix())
+        result["audit"].update(scope=expected, manifest_sha256=manifest)
     return result
 
 

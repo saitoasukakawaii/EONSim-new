@@ -29,16 +29,18 @@ def validate_results(plan: dict, results: dict) -> None:
 
 def check_audit(attempt, case, result):
     scope = case.get("verify", {}).get("scope")
-    if scope is None:
+    if scope is None and case.get("verify", {}).get("kind") != "external":
         return
     receipt = result.get("audit", {})
     verdict = attempt / receipt.get("verdict", "")
-    if (receipt.get("scope") != scope or scope["case"] != result["id"]
-            or receipt.get("manifest_sha256") != result.get("manifest_sha256")
+    if (receipt.get("scope") != scope
+            or (scope is not None and (scope["case"] != result["id"]
+                or receipt.get("manifest_sha256") != result.get("manifest_sha256")))
+            or not verdict.parent.name.startswith("audit-") or verdict.is_symlink()
             or not verdict.is_file() or verdict.resolve() != verdict.absolute()
-            or verdict.parent.parent != attempt or verdict.name != "verdict.json"
+            or verdict.stat().st_nlink != 1 or verdict.parent.parent != attempt or verdict.name != "verdict.json"
             or sha256(verdict) != receipt.get("verdict_sha256")):
-        raise ValueError("missing or changed scoped verifier receipt")
+        raise ValueError("missing or changed external verifier receipt")
 
 
 def check_pass(batch: Path, result: dict) -> None:
