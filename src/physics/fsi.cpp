@@ -247,7 +247,7 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
                     for(auto n:nodes) for(int c=0;c<3;++c) local-=g.area*g.normal[c]*inlet_values[n][c]/3;
                 }
         });
-        MPI_Allreduce(&local,&total,1,MPI_DOUBLE,MPI_SUM,comm);
+        collective::check(comm,MPI_Allreduce(&local,&total,1,MPI_DOUBLE,MPI_SUM,comm));
         if(!(total>0)||!std::isfinite(total)) throw std::runtime_error("FSI flow inlet has zero discrete profile flux; refine inlet mesh");
         for(auto& value:inlet_values) for(auto& c:value) c/=total;
     }
@@ -340,7 +340,7 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
         std::vector<int> local{int(support_on_fluid)};
         for(const auto& support:supports) local.push_back(local_support_tags.count(support.first)?1:0);
         std::vector<int> global(local.size());
-        MPI_Allreduce(local.data(),global.data(),static_cast<int>(local.size()),MPI_INT,MPI_MAX,comm);
+        collective::check(comm,MPI_Allreduce(local.data(),global.data(),static_cast<int>(local.size()),MPI_INT,MPI_MAX,comm));
         if(global[0]||std::find(global.begin()+1,global.end(),0)!=global.end())
             throw std::runtime_error("FSI wall support requires a solid exterior tag on the partition");
     }
@@ -387,8 +387,8 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
         // A locally valid shard can still have a different time level.
         const double local[]{double(clock.step),clock.time,clock.next_dt,physical_history.previous_dt,double(alpha_ready)};
         double low[5],high[5];
-        MPI_Allreduce(local,low,5,MPI_DOUBLE,MPI_MIN,comm);
-        MPI_Allreduce(local,high,5,MPI_DOUBLE,MPI_MAX,comm);
+        collective::check(comm,MPI_Allreduce(local,low,5,MPI_DOUBLE,MPI_MIN,comm));
+        collective::check(comm,MPI_Allreduce(local,high,5,MPI_DOUBLE,MPI_MAX,comm));
         if(!std::equal(low,low+5,high)) throw std::runtime_error("FSI checkpoint clocks or integration histories differ between ranks");
     }
     if(mesh.reference_projection&&!config.restart.empty())output_stage(comm,"reference projection restart trace",[&] {
@@ -771,7 +771,7 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
                     for(int i=0;i<8;++i) local_surface[i]+=obs[i];
                 }
             });
-            MPI_Allreduce(local_surface,surface,8,MPI_DOUBLE,MPI_SUM,comm);
+            collective::check(comm,MPI_Allreduce(local_surface,surface,8,MPI_DOUBLE,MPI_SUM,comm));
             if(!(surface[0]>0)) throw std::runtime_error("Empty FSI observation interface");
             for(int i=2;i<8;++i) surface[i]/=surface[0];
             if(Elastic) {
@@ -786,7 +786,7 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
                         average[1]+=next_physical[Layout::dof(n,Layout::structure_offset)];
                         average[2]+=1;
                     }
-                    MPI_Allreduce(average,sum,3,MPI_DOUBLE,MPI_SUM,comm);
+                    collective::check(comm,MPI_Allreduce(average,sum,3,MPI_DOUBLE,MPI_SUM,comm));
                     trial.position=sum[0]/sum[2];
                     trial.velocity=sum[1]/sum[2];
                 }
