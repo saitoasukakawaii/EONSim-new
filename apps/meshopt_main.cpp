@@ -108,7 +108,7 @@ int main(int argc,char** argv) {
                 out<<std::setprecision(17)<<"{\"protocol\":1,\"method\":\""<<method<<"\",\"status\":\""<<result.status
                    <<"\",\"accepted_steps\":"<<result.accepted_steps<<",\"rejected_steps\":"<<result.rejected_steps
                    <<",\"linear_iterations\":"<<result.linear_iterations<<",\"nonlinear_iterations\":"<<result.nonlinear_iterations
-                   <<",\"before\":";
+                   <<",\"objective_before\":"<<result.objective_before<<",\"objective_after\":"<<result.objective_after<<",\"before\":";
                 report_quality(out,result.before);out<<",\"after\":";report_quality(out,result.after);out<<"}\n";out.close();
                 fs::rename(rt,report);published_report=true;fs::rename(temp,output);
             } catch(...) {

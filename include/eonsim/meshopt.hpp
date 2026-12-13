@@ -23,9 +23,11 @@ struct Result {
     std::vector<Point> coordinates;
     Quality before,after;
     int accepted_steps=0,rejected_steps=0,linear_iterations=0,nonlinear_iterations=0;
+    double objective_before=0,objective_after=0; ///< Normalized target energy; zero for graph methods.
     std::string status;
 };
-/// Fixed-topology, valid Tet4, one-rank static optimization. All tagged exterior
+/// Collective fixed-topology, valid Tet4 static optimization. Coordinates are
+/// returned in the partition's owned+ghost order. All tagged exterior
 /// nodes and interfaces between independently supplied domains remain unchanged.
 /// The graph and target-reference models are not the ALE physical-domain PDE.
 /// Returns a candidate only after quality and orientation acceptance.
@@ -37,6 +39,8 @@ Result optimize(MPI_Comm comm,const MeshPartition& mesh,const Options& options);
 std::vector<double> extend(MPI_Comm comm,const MeshPartition& reference,
     const std::vector<PetscInt>& fixed,const std::vector<double>& values,
     const Options& options,const std::vector<double>& coefficients={});
-/// Independent Tet4 metrics on a fixed connectivity; positive oriented only.
+/// Local Tet4 metrics on a fixed connectivity; positive oriented only. For
+/// partitioned meshes use the globally reduced overload below.
 Quality quality(const MeshPartition& mesh,const std::vector<Point>& coordinates);
+Quality quality(MPI_Comm comm,const MeshPartition& mesh,const std::vector<Point>& coordinates);
 }

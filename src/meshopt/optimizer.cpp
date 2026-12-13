@@ -91,19 +91,19 @@ Geometry target(double volume) {
     return {{{0,0,0},{h,0,0},{h/2,h*std::sqrt(3.)/2,0},
              {h/2,h*std::sqrt(3.)/6,h*std::sqrt(2./3.)}}};
 }
-// L L^T=M, x=L^-T q, followed by a uniform scale preserving the
-// requested physical volume. The regular target is isotropic in M.
-Geometry metric_target(double volume,const MetricFactor& f) {
-    auto t=target(volume);
-    const double scale=std::cbrt(1/f.inverse_density);
-    for(auto& p:t) {
-        for(int i=2;i>=0;--i) {
-            for(int j=i+1;j<3;++j)p[i]-=f.lower[j][i]*p[j];
-            p[i]/=f.lower[i][i];
-        }
-        for(auto& v:p)v*=scale;
-    }
-    return t;
+// C = det(L)^(-1/3) L^T, det(C)=1. Apply C on the LEFT of
+// the physical map, not on the right: a right target alone with an
+// objective isotropic material is invariant under physical rotation.
+Space3::Tensor<double> metric_transform(const MetricFactor& f) {
+    Space3::Tensor<double> c{};
+    const double scale=std::cbrt(f.inverse_density);
+    for(int i=0;i<3;++i)for(int j=0;j<3;++j)c[3*i+j]=scale*f.lower[j][i];
+    return c;
+}
+Point transform(const Space3::Tensor<double>& c,const Point& x,bool transpose=false) {
+    Point y{};
+    for(int i=0;i<3;++i)for(int j=0;j<3;++j)y[i]+=(transpose?c[3*j+i]:c[3*i+j])*x[j];
+    return y;
 }
 // Freeze a proper polar rotation of the original map. A regular target
 // in the global canonical orientation would otherwise penalize rigid rotation.
@@ -144,15 +144,71 @@ Geometry polar_target(Geometry t,const Geometry& x) {
     }
     return t;
 }
-struct Target { Geometry points; Tet4Geometry geometry; };
+struct Target {
+    Geometry points;
+    Tet4Geometry geometry;
+    Space3::Tensor<double> transform{{1,0,0,0,1,0,0,0,1}};
+    bool metric=false;
+};
+Geometry metric_coordinates(const Target& t,const Geometry& x) {
+    if(!t.metric)return x;
+    Geometry y{};
+    for(int a=1;a<4;++a) {
+        Point d{};
+        for(int i=0;i<3;++i)d[i]=x[a][i]-x[0][i];
+        y[a]=transform(t.transform,d);
+    }
+    return y;
+}
+State displacement(const Target& t,const Geometry& x) {
+    const auto y=metric_coordinates(t,x);
+    State d{};
+    for(int a=0;a<4;++a)for(int c=0;c<3;++c)
+        d[Tet4Vector::dof(a,c)]=(y[a][c]-y[0][c])-t.points[a][c];
+    return d;
+}
 SolidElement target_element(const Target& t,const Geometry& x,const Options& o,bool tangent) {
-    if(o.method==Method::winslow) return regularized_winslow_element(t.geometry,x,tangent);
-    SolidParameters p; p.young=1;p.poisson=o.poisson;
-    p.law=o.method==Method::linear_elasticity?SolidLaw::linear:SolidLaw::nhk_m94;
-    State d{},zero{};
-    for(int a=0;a<4;++a) for(int c=0;c<3;++c)
-        d[Tet4Vector::dof(a,c)]=(x[a][c]-x[0][c])-t.points[a][c];
-    return solid_element(t.geometry,p,d,zero,zero,tangent);
+    SolidElement e;
+    if(o.method==Method::winslow) e=regularized_winslow_element(t.geometry,x,tangent);
+    else if(o.method==Method::mmpde) e=huang_element(t.geometry,metric_coordinates(t,x),tangent);
+    else {
+        SolidParameters p;p.young=1;p.poisson=o.poisson;
+        p.law=o.method==Method::linear_elasticity?SolidLaw::linear:SolidLaw::nhk_m94;
+        State zero{};
+        e=solid_element(t.geometry,p,displacement(t,x),zero,zero,tangent);
+    }
+    if(t.metric) {
+        // Chain rule: r_x=C^T r_y, H_x=C^T H_y C, componentwise
+        // for each nodal block. C is frozen for this optimization.
+        const auto r=e.residual;const auto h=e.tangent;
+        e.residual={};e.tangent={};
+        for(int a=0;a<4;++a)for(int i=0;i<3;++i) {
+            const int row=Tet4Vector::dof(a,i);
+            for(int k=0;k<3;++k)e.residual[row]+=t.transform[3*k+i]*r[Tet4Vector::dof(a,k)];
+            if(tangent)for(int b=0;b<4;++b)for(int j=0;j<3;++j) {
+                double v=0;
+                for(int k=0;k<3;++k)for(int l=0;l<3;++l)
+                    v+=t.transform[3*k+i]*h[Tet4Vector::matrix(Tet4Vector::dof(a,k),Tet4Vector::dof(b,l))]
+                        *t.transform[3*l+j];
+                e.tangent[Tet4Vector::matrix(row,Tet4Vector::dof(b,j))]=v;
+            }
+        }
+    }
+    return e;
+}
+State target_action(const Target& t,const Geometry& x,const State& direction,const Options& o) {
+    SolidParameters p;p.young=1;p.poisson=o.poisson;p.law=SolidLaw::nhk_m94;
+    State v=direction,zero{};
+    if(t.metric)for(int a=0;a<4;++a) {
+        const auto w=transform(t.transform,{v[3*a],v[3*a+1],v[3*a+2]});
+        for(int c=0;c<3;++c)v[3*a+c]=w[c];
+    }
+    auto out=solid_element_action(t.geometry,p,displacement(t,x),v,zero);
+    if(t.metric)for(int a=0;a<4;++a) {
+        const auto w=transform(t.transform,{out[3*a],out[3*a+1],out[3*a+2]},true);
+        for(int c=0;c<3;++c)out[3*a+c]=w[c];
+    }
+    return out;
 }
 std::vector<Point> unpack(const std::vector<double>& v) {
     std::vector<Point> x(v.size()/3);
@@ -166,17 +222,59 @@ std::vector<double> pack(const std::vector<Point>& x) {
 }
 }
 
-Quality quality(const MeshPartition& mesh,const std::vector<Point>& x) {
-    if(mesh.cells.empty()||x.size()!=mesh.nodes.size()) throw std::invalid_argument("Meshopt requires Tet4 coordinates");
+namespace {
+Quality quality_sum(const MeshPartition& mesh,const std::vector<Point>& x) {
+    if(x.size()!=mesh.nodes.size())throw std::invalid_argument("Meshopt coordinate size mismatch");
     Quality q{1,0,std::numeric_limits<double>::infinity(),0};
     for(const auto& cell:mesh.cells) {
         const auto y=local(cell,x);const auto g=tet4_geometry(y);const auto r=ratio(y,g);
         q.minimum=std::min(q.minimum,r);q.mean+=r;
         q.min_volume=std::min(q.min_volume,g.volume);q.volume+=g.volume;
     }
-    q.mean/=mesh.cells.size();
-    if(!std::isfinite(q.volume))throw std::runtime_error("Invalid total mesh volume");
+    if(!std::isfinite(q.volume)||!std::isfinite(q.mean))throw std::runtime_error("Invalid total mesh quality");
     return q;
+}
+double sum(MPI_Comm comm,double v) {
+    collective::check(comm,MPI_Allreduce(MPI_IN_PLACE,&v,1,MPI_DOUBLE,MPI_SUM,comm));return v;
+}
+double maximum(MPI_Comm comm,double v) {
+    collective::check(comm,MPI_Allreduce(MPI_IN_PLACE,&v,1,MPI_DOUBLE,MPI_MAX,comm));return v;
+}
+PetscOwner<Vec,VecDestroy> ghost_vector(MPI_Comm comm,const AlgebraLayout& l) {
+    PetscOwner<Vec,VecDestroy> v;
+    const auto n=static_cast<PetscInt>(l.local_to_global.size())-l.owned;
+    EONSIM_PETSC(VecCreateGhost(comm,l.owned,l.global,n,n?l.local_to_global.data()+l.owned:nullptr,v.put()));
+    return v;
+}
+std::vector<double> finish_vector(Vec v,const AlgebraLayout& l) {
+    EONSIM_PETSC(VecAssemblyBegin(v));EONSIM_PETSC(VecAssemblyEnd(v));
+    EONSIM_PETSC(VecGhostUpdateBegin(v,INSERT_VALUES,SCATTER_FORWARD));
+    EONSIM_PETSC(VecGhostUpdateEnd(v,INSERT_VALUES,SCATTER_FORWARD));
+    std::vector<double> result(l.local_to_global.size());
+    Vec local=nullptr;const PetscScalar* values=nullptr;
+    EONSIM_PETSC(VecGhostGetLocalForm(v,&local));
+    EONSIM_PETSC(VecGetArrayRead(local,&values));
+    if(!result.empty())std::copy(values,values+result.size(),result.begin());
+    EONSIM_PETSC(VecRestoreArrayRead(local,&values));
+    EONSIM_PETSC(VecGhostRestoreLocalForm(v,&local));
+    return result;
+}
+}
+Quality quality(const MeshPartition& mesh,const std::vector<Point>& x) {
+    if(mesh.cells.empty())throw std::invalid_argument("Meshopt requires Tet4 coordinates");
+    auto q=quality_sum(mesh,x);q.mean/=mesh.cells.size();return q;
+}
+Quality quality(MPI_Comm comm,const MeshPartition& mesh,const std::vector<Point>& x) {
+    Quality q{};
+    collective::trial_stage<StepRejected>(comm,"Meshopt quality",[&]{q=quality_sum(mesh,x);});
+    double low[]{q.minimum,q.min_volume},totals[]{q.mean,q.volume};
+    collective::check(comm,MPI_Allreduce(MPI_IN_PLACE,low,2,MPI_DOUBLE,MPI_MIN,comm));
+    collective::check(comm,MPI_Allreduce(MPI_IN_PLACE,totals,2,MPI_DOUBLE,MPI_SUM,comm));
+    GlobalId count=static_cast<GlobalId>(mesh.cells.size());
+    collective::check(comm,MPI_Allreduce(MPI_IN_PLACE,&count,1,MPI_INT64_T,MPI_SUM,comm));
+    if(count<=0||count!=mesh.global_cells||!(low[1]>0)||!std::isfinite(totals[1])||!std::isfinite(totals[0]))
+        throw std::runtime_error("Invalid collective Tet4 mesh quality");
+    return {low[0],totals[0]/count,low[1],totals[1]};
 }
 std::vector<double> extend(MPI_Comm comm,const MeshPartition& mesh,
         const std::vector<PetscInt>& fixed,const std::vector<double>& values,
@@ -244,143 +342,203 @@ std::vector<double> extend(MPI_Comm comm,const MeshPartition& mesh,
 }
 
 Result optimize(MPI_Comm comm,const MeshPartition& mesh,const Options& o) {
-    validate(o);
-    int size=0; if(MPI_Comm_size(comm,&size)!=MPI_SUCCESS||size!=1||mesh.ranks!=1||
-        mesh.owned_nodes!=mesh.nodes.size()||mesh.topological_dimension!=3||
-        mesh.general3d||mesh.reference_projection||mesh.cells.empty()||
-        (!o.cell_metrics.empty()&&o.cell_metrics.size()!=mesh.cells.size()))
-        throw std::invalid_argument("Static meshopt v1 requires a complete serial Tet4 mesh");
-    auto original=coordinates(mesh),x=original;
-    Result result;result.before=quality(mesh,x);result.after=result.before;
-    Point low=x.front(),high=low;
-    for(const auto& p:x)for(int c=0;c<3;++c){low[c]=std::min(low[c],p[c]);high[c]=std::max(high[c],p[c]);}
+    int rank=0,size=0;
+    collective::check(comm,MPI_Comm_rank(comm,&rank));
+    collective::check(comm,MPI_Comm_size(comm,&size));
+    AlgebraLayout l;std::vector<Point> original;
+    std::vector<bool> locked;
+    collective::local_stage(comm,"Meshopt input",[&] {
+        validate(o);
+        if(mesh.rank!=rank||mesh.ranks!=size||mesh.owned_nodes>mesh.nodes.size()||
+           mesh.topological_dimension!=3||mesh.general3d||mesh.reference_projection||
+           mesh.global_cells<=0||mesh.global_nodes<=0||
+           mesh.node_boundary_tags.size()!=mesh.nodes.size()||mesh.node_cell_tags.size()!=mesh.nodes.size()||
+           (!o.cell_metrics.empty()&&o.cell_metrics.size()!=mesh.cells.size()))
+            throw std::invalid_argument("Static meshopt requires a valid Tet4 partition");
+        original=coordinates(mesh);
+        l=make_field_layout(mesh,3,{{"mesh",{0,1,2}}});
+        locked.resize(original.size());
+        // Partition node tags carry the full incident set including remote
+        // cells/faces. This makes the lock decision identical on ghost rows.
+        for(std::size_t a=0;a<original.size();++a)
+            locked[a]=!mesh.node_boundary_tags[a].empty()||mesh.node_cell_tags[a].size()>1;
+    });
+    double params[]{double(static_cast<int>(o.method)),o.weight_power,o.poisson,o.min_ratio,o.min_relative_volume,
+        double(o.iterations),double(o.backtracks),double(o.matrix_free),
+        o.metric[0],o.metric[1],o.metric[2],o.metric[3],o.metric[4],o.metric[5],o.metric[6],o.metric[7],o.metric[8]};
+    double canonical[17];std::copy(params,params+17,canonical);
+    collective::check(comm,MPI_Bcast(canonical,17,MPI_DOUBLE,0,comm));
+    int metrics=!o.cell_metrics.empty();
+    collective::check(comm,MPI_Allreduce(MPI_IN_PLACE,&metrics,1,MPI_INT,MPI_MAX,comm));
+    collective::local_stage(comm,"Meshopt options",[&] {
+        if(!std::equal(params,params+17,canonical)||(metrics&&o.cell_metrics.size()!=mesh.cells.size()))
+            throw std::invalid_argument("Static meshopt options differ across ranks");
+    });
+    auto x=original;
+    Result result;result.before=quality(comm,mesh,x);result.after=result.before;
+    Point low,high;low.fill(std::numeric_limits<double>::infinity());high.fill(-std::numeric_limits<double>::infinity());
+    for(std::size_t a=0;a<mesh.owned_nodes;++a)for(int c=0;c<3;++c) {
+        low[c]=std::min(low[c],x[a][c]);high[c]=std::max(high[c],x[a][c]);
+    }
+    collective::check(comm,MPI_Allreduce(MPI_IN_PLACE,low.data(),3,MPI_DOUBLE,MPI_MIN,comm));
+    collective::check(comm,MPI_Allreduce(MPI_IN_PLACE,high.data(),3,MPI_DOUBLE,MPI_MAX,comm));
     double scale=0;for(int c=0;c<3;++c)scale=std::max(scale,high[c]-low[c]);
     if(!(scale>0)||!std::isfinite(scale))throw std::invalid_argument("Invalid mesh scale");
     for(auto& p:x)for(int c=0;c<3;++c)p[c]=(p[c]-low[c])/scale;
-    const auto q0=quality(mesh,x);
-    std::vector<bool> locked(x.size(),false);
-    for(const auto& face:mesh.boundary) for(auto a:face.nodes) locked.at(a)=true;
-    // Also lock nodes touching more than one material region even when not tagged.
-    std::vector<int> region(x.size(),0);
-    for(const auto& cell:mesh.cells)for(auto a:cell.nodes) {
-        if(region[a]!=0&&region[a]!=cell.physical_tag)locked[a]=true;
-        region[a]=cell.physical_tag;
-    }
-    if(std::find(locked.begin(),locked.end(),true)==locked.end())
-        throw std::invalid_argument("Meshopt requires fixed boundary nodes");
-    const auto l=make_field_layout(mesh,3,{{"mesh",{0,1,2}}});
+    const auto q0=quality(comm,mesh,x);
     std::vector<PetscInt> fixed;std::vector<double> prescribed;
-    for(std::size_t a=0;a<x.size();++a)if(locked[a])for(int c=0;c<3;++c) {
-        fixed.push_back(l.local_to_global[3*a+c]);prescribed.push_back(x[a][c]);
-    }
+    collective::local_stage(comm,"Meshopt boundary constraints",[&] {
+        for(std::size_t a=0;a<mesh.owned_nodes;++a)if(locked[a])for(int c=0;c<3;++c) {
+            fixed.push_back(l.local_to_global[3*a+c]);prescribed.push_back(x[a][c]);
+        }
+    });
+    PetscInt locked_count=static_cast<PetscInt>(fixed.size());
+    collective::check(comm,MPI_Allreduce(MPI_IN_PLACE,&locked_count,1,MPIU_INT,MPI_SUM,comm));
+    if(!locked_count)throw std::invalid_argument("Meshopt requires fixed boundary nodes");
     std::vector<double> volumes;std::vector<Target> targets;
     const bool is_graph=o.method==Method::laplace||o.method==Method::weighted_laplace||o.method==Method::metric_graph;
+    const bool uses_metric=o.method==Method::mmpde||o.method==Method::tmop_tet4;
     std::vector<MetricFactor> factors;
     double inverse_density_sum=0;
-    if(o.method==Method::mmpde||o.method==Method::tmop_tet4) {
-        factors.reserve(mesh.cells.size());
-        for(std::size_t e=0;e<mesh.cells.size();++e) {
-            factors.push_back(factor(o.cell_metrics.empty()?o.metric:o.cell_metrics[e]));
-            inverse_density_sum+=factors.back().inverse_density;
-        }
+    if(uses_metric) {
+        collective::local_stage(comm,"Meshopt metric targets",[&] {
+            factors.reserve(mesh.cells.size());
+            for(std::size_t e=0;e<mesh.cells.size();++e) {
+                factors.push_back(factor(metrics?o.cell_metrics[e]:o.metric));
+                inverse_density_sum+=factors.back().inverse_density;
+            }
+        });
+        inverse_density_sum=sum(comm,inverse_density_sum);
         if(!(inverse_density_sum>0)||!std::isfinite(inverse_density_sum))
             throw std::invalid_argument("Invalid total mesh target density");
     }
-    for(std::size_t e=0;e<mesh.cells.size();++e) {
-        const auto g=tet4_geometry(local(mesh.cells[e],x));volumes.push_back(g.volume);
-        if(!is_graph) {
-            // MMPDE variant targets uniform volume; the static hyperelastic
-            // target preserves the initial local size distribution.
-            auto t=factors.empty()?target(g.volume):
-                metric_target(q0.volume*(factors[e].inverse_density/inverse_density_sum),factors[e]);
-            if(o.method==Method::linear_elasticity)t=polar_target(t,local(mesh.cells[e],x));
-            targets.push_back({t,tet4_geometry(t)});
+    collective::local_stage(comm,"Meshopt target geometry",[&] {
+        for(std::size_t e=0;e<mesh.cells.size();++e) {
+            const auto g=tet4_geometry(local(mesh.cells[e],x));volumes.push_back(g.volume);
+            if(!is_graph) {
+                auto t=target(uses_metric?q0.volume*(factors[e].inverse_density/inverse_density_sum):g.volume);
+                if(o.method==Method::linear_elasticity)t=polar_target(t,local(mesh.cells[e],x));
+                Target target_data{t,tet4_geometry(t)};
+                if(uses_metric){target_data.metric=true;target_data.transform=metric_transform(factors[e]);}
+                targets.push_back(target_data);
+            }
         }
-    }
+    });
     auto current=q0;
-    const auto accept=[&](const std::vector<Point>& trial,Quality& q) {
-        try {
-            q=quality(mesh,trial);
+    const auto valid_floor=[&](const std::vector<Point>& y) {
+        collective::trial_stage<StepRejected>(comm,"Meshopt volume floor",[&] {
             for(std::size_t e=0;e<mesh.cells.size();++e)
-                if(tet4_geometry(local(mesh.cells[e],trial)).volume<o.min_relative_volume*volumes[e])return false;
+                if(tet4_geometry(local(mesh.cells[e],y)).volume<o.min_relative_volume*volumes[e])
+                    throw StepRejected("Meshopt relative volume floor");
+        });
+    };
+    const auto objective=[&](const std::vector<Point>& y) {
+        double energy=0;
+        collective::trial_stage<StepRejected>(comm,"Meshopt target energy",[&] {
+            for(std::size_t e=0;e<mesh.cells.size();++e)
+                energy+=target_element(targets[e],local(mesh.cells[e],y),o,false).strain_energy;
+            if(!std::isfinite(energy))throw StepRejected("Nonfinite target energy");
+        });
+        energy=sum(comm,energy);
+        if(!std::isfinite(energy))throw StepRejected("Nonfinite global target energy");
+        return energy;
+    };
+    double current_energy=0;
+    if(!is_graph)result.objective_before=result.objective_after=current_energy=objective(x);
+    const auto accept=[&](const std::vector<Point>& trial,Quality& q,double& energy) {
+        try {
+            q=quality(comm,mesh,trial);valid_floor(trial);
+            if(q.minimum+1e-13<current.minimum||q.mean+1e-13<current.mean||
+               std::abs(q.volume-q0.volume)>1e-10*q0.volume)return false;
+            if(!is_graph) {
+                energy=objective(trial);
+                if(energy>current_energy+1e-13*std::max(1.,std::abs(current_energy)))return false;
+            }
         } catch(const StepRejected&) {return false;}
-        // Do not sacrifice the worst cell or total mean for an apparent gain.
-        return q.minimum+1e-13>=current.minimum&&q.mean+1e-13>=current.mean&&
-               std::abs(q.volume-q0.volume)<=1e-10*q0.volume;
+        return true;
+    };
+    const auto publish=[&](std::vector<Point>& trial,const Quality& q,double energy) {
+        x=std::move(trial);current=q;current_energy=energy;
+        result.objective_after=energy;++result.accepted_steps;
     };
     result.status="iteration_limit";
-    if(fixed.size()==3*x.size())result.status="all_nodes_fixed";
+    if(locked_count==l.global)result.status="all_nodes_fixed";
     else if(is_graph) {
         LinearSystem system(comm,l);
         for(int iter=0;iter<o.iterations;++iter) {
-            const auto mean=q0.volume/mesh.cells.size();
+            const auto mean=q0.volume/mesh.global_cells;
             system.begin_assembly(LinearSystem::Assembly::refresh,fixed);
-            for(std::size_t e=0;e<mesh.cells.size();++e) {
-                const auto& cell=mesh.cells[e];const auto ids=indices(cell,l);
-                const auto w=o.method==Method::laplace?1.:std::pow(mean/volumes[e],o.weight_power);
-                const auto k=graph(local(cell,x),w,o,o.cell_metrics.empty()?o.metric:o.cell_metrics[e]);State zero{};
-                system.add(Tet4Vector::dofs,ids.data(),k.data(),zero.data());
-            }
+            collective::local_stage(comm,"Meshopt graph assembly",[&] {
+                for(std::size_t e=0;e<mesh.cells.size();++e) {
+                    const auto& cell=mesh.cells[e];const auto ids=indices(cell,l);
+                    const auto w=o.method==Method::laplace?1.:std::pow(mean/volumes[e],o.weight_power);
+                    const auto k=graph(local(cell,x),w,o,metrics?o.cell_metrics[e]:o.metric);State zero{};
+                    system.add(Tet4Vector::dofs,ids.data(),k.data(),zero.data());
+                }
+            });
             system.constrain(fixed,prescribed);
             const auto solved=system.solve(o.solver,false);result.linear_iterations+=solved.iterations;
             const auto candidate=unpack(solved.values);
             double max_move=0;
-            for(std::size_t a=0;a<x.size();++a)if(!locked[a])
+            for(std::size_t a=0;a<mesh.owned_nodes;++a)if(!locked[a])
                 max_move=std::max(max_move,std::sqrt(squared_edge(candidate[a],x[a])));
-            if(max_move<1e-12){result.status="stationary";break;}
+            if(maximum(comm,max_move)<1e-12){result.status="stationary";break;}
             bool ok=false;
             for(int k=0;k<o.backtracks;++k) {
                 auto trial=x;const double alpha=std::ldexp(1.,-k);
                 for(std::size_t a=0;a<x.size();++a)if(!locked[a])for(int c=0;c<3;++c)
                     trial[a][c]+=alpha*(candidate[a][c]-x[a][c]);
-                Quality q;
-                if(accept(trial,q)) {
-                    x=std::move(trial);current=q;++result.accepted_steps;ok=true;
-                    break;
-                }
+                Quality q;double energy=0;
+                if(accept(trial,q,energy)){publish(trial,q,energy);ok=true;break;}
                 ++result.rejected_steps;
             }
             if(!ok){result.status="quality_stalled";break;}
         }
     } else if(o.method==Method::mmpde) {
-        // Explicit preconditioned gradient flow of the target energy in
-        // artificial time; lumped positive reference volume per vertex.
-        std::vector<double> mass(x.size(),0);
-        for(std::size_t e=0;e<mesh.cells.size();++e)for(auto a:mesh.cells[e].nodes)
-            mass[a]+=targets[e].geometry.volume/4;
-        const auto energy_gradient=[&](const std::vector<Point>& y,std::vector<Point>* grad) {
-            double energy=0;if(grad)grad->assign(y.size(),Point{});
+        // Huang physical-coordinate gradient flow with lumped target mass.
+        // Assemble each cell once and reduce shared nodal forces to owners;
+        // only ghost rows and scalar reductions communicate during iteration.
+        auto vec=ghost_vector(comm,l);
+        EONSIM_PETSC(VecSet(vec.get(),0));
+        collective::local_stage(comm,"Meshopt lumped mass",[&] {
             for(std::size_t e=0;e<mesh.cells.size();++e) {
-                const auto& cell=mesh.cells[e];const auto k=target_element(targets[e],local(cell,y),o,false);
-                energy+=k.strain_energy;
-                if(grad)for(int a=0;a<4;++a)for(int c=0;c<3;++c)
-                    (*grad)[cell.nodes[a]][c]+=k.residual[Tet4Vector::dof(a,c)];
+                const auto ids=indices(mesh.cells[e],l);
+                State mass{};mass.fill(targets[e].geometry.volume/4);
+                EONSIM_PETSC(VecSetValues(vec.get(),Tet4Vector::dofs,ids.data(),mass.data(),ADD_VALUES));
             }
-            return energy;
-        };
+        });
+        const auto mass=finish_vector(vec.get(),l);
+        collective::local_stage(comm,"Meshopt mass validation",[&] {
+            for(double v:mass)if(!(v>0)||!std::isfinite(v))throw std::runtime_error("Invalid meshopt nodal mass");
+        });
         for(int iter=0;iter<o.iterations;++iter) {
-            std::vector<Point> grad;const auto energy=energy_gradient(x,&grad);
-            double largest=0;
+            EONSIM_PETSC(VecSet(vec.get(),0));
+            collective::trial_stage<StepRejected>(comm,"MMPDE gradient",[&] {
+                for(std::size_t e=0;e<mesh.cells.size();++e) {
+                    const auto& cell=mesh.cells[e];const auto ids=indices(cell,l);
+                    const auto local_system=target_element(targets[e],local(cell,x),o,false);
+                    EONSIM_PETSC(VecSetValues(vec.get(),Tet4Vector::dofs,ids.data(),local_system.residual.data(),ADD_VALUES));
+                }
+            });
+            auto grad=finish_vector(vec.get(),l);double largest=0;
             for(std::size_t a=0;a<x.size();++a)if(!locked[a])for(int c=0;c<3;++c) {
-                grad[a][c]/=mass[a];largest=std::max(largest,std::abs(grad[a][c]));
+                auto& v=grad[3*a+c];v/=mass[3*a+c];
+                if(a<mesh.owned_nodes)largest=std::max(largest,std::abs(v));
             }
+            largest=maximum(comm,largest);
+            if(!std::isfinite(largest))throw StepRejected("Nonfinite MMPDE direction");
             if(largest<1e-12){result.status="stationary";break;}
             bool ok=false;
             for(int k=0;k<o.backtracks;++k) {
                 auto trial=x;const auto dt=std::ldexp(.1/largest,-k);
-                for(std::size_t a=0;a<x.size();++a)if(!locked[a])for(int c=0;c<3;++c)trial[a][c]-=dt*grad[a][c];
-                Quality q;
-                if(accept(trial,q)&&energy_gradient(trial,nullptr)<energy) {
-                    x=std::move(trial);current=q;++result.accepted_steps;ok=true;break;
-                }
+                for(std::size_t a=0;a<x.size();++a)if(!locked[a])for(int c=0;c<3;++c)trial[a][c]-=dt*grad[3*a+c];
+                Quality q;double energy=0;
+                if(accept(trial,q,energy)&&energy<current_energy){publish(trial,q,energy);ok=true;break;}
                 ++result.rejected_steps;
             }
             if(!ok){result.status="quality_stalled";break;}
         }
     } else {
-        // Nonlinear stationarity of a frozen target-reference functional.
-        // SNES trial-domain rejection protects orientation; final acceptance
-        // additionally checks the original physical mesh quality.
         NonlinearSystem system(comm,l);
         const auto assemble=[&](const std::vector<double>& state,Vec r,Mat j) {
             const auto y=unpack(state);
@@ -394,19 +552,13 @@ Result optimize(MPI_Comm comm,const MeshPartition& mesh,const Options& o) {
             }
         };
         NonlinearAssemblyPhases phases;
-        // Exact Jv for existing hyperelastic material; Winslow uses assembled AD.
         if(o.matrix_free) {
             phases.jacobian_action=[&](const std::vector<double>& state,const std::vector<double>& direction,Vec r) {
                 const auto y=unpack(state);
                 for(std::size_t e=0;e<mesh.cells.size();++e) {
-                    const auto& cell=mesh.cells[e];const auto ids=indices(cell,l);
-                    const auto p=local(cell,y);State d{},v{},zero{};
-                    SolidParameters material;material.young=1;material.poisson=o.poisson;material.law=SolidLaw::nhk_m94;
-                    for(int a=0;a<4;++a)for(int c=0;c<3;++c) {
-                        d[Tet4Vector::dof(a,c)]=(p[a][c]-p[0][c])-targets[e].points[a][c];
-                        v[Tet4Vector::dof(a,c)]=direction[3*cell.nodes[a]+c];
-                    }
-                    const auto action=solid_element_action(targets[e].geometry,material,d,v,zero);
+                    const auto& cell=mesh.cells[e];const auto ids=indices(cell,l);State v{};
+                    for(int a=0;a<4;++a)for(int c=0;c<3;++c)v[3*a+c]=direction[3*cell.nodes[a]+c];
+                    const auto action=target_action(targets[e],local(cell,y),v,o);
                     EONSIM_PETSC(VecSetValues(r,Tet4Vector::dofs,ids.data(),action.data(),ADD_VALUES));
                 }
             };
@@ -420,9 +572,9 @@ Result optimize(MPI_Comm comm,const MeshPartition& mesh,const Options& o) {
             auto trial=x;const double alpha=std::ldexp(1.,-k);
             for(std::size_t a=0;a<x.size();++a)if(!locked[a])for(int c=0;c<3;++c)
                 trial[a][c]+=alpha*(candidate[a][c]-x[a][c]);
-            Quality q;
-            if(accept(trial,q)) {
-                x=std::move(trial);current=q;++result.accepted_steps;ok=true;
+            Quality q;double energy=0;
+            if(accept(trial,q,energy)) {
+                publish(trial,q,energy);ok=true;
                 result.status=k==0?"stationary_solution":"damped_solution";break;
             }
             ++result.rejected_steps;
@@ -432,15 +584,17 @@ Result optimize(MPI_Comm comm,const MeshPartition& mesh,const Options& o) {
     result.coordinates=original;
     for(std::size_t a=0;a<x.size();++a)if(!locked[a])for(int c=0;c<3;++c)
         result.coordinates[a][c]=low[c]+scale*x[a][c];
-    result.after=quality(mesh,result.coordinates);
+    result.after=quality(comm,mesh,result.coordinates);
     if(result.after.minimum+1e-13<result.before.minimum||result.after.mean+1e-13<result.before.mean||
        result.after.minimum<o.min_ratio||
        std::abs(result.after.volume-result.before.volume)>1e-10*result.before.volume)
         throw StepRejected("Physical mesh quality acceptance failed");
-    for(std::size_t e=0;e<mesh.cells.size();++e)
-        if(tet4_geometry(local(mesh.cells[e],result.coordinates)).volume<
-            o.min_relative_volume*tet4_geometry(local(mesh.cells[e],original)).volume)
-            throw StepRejected("Physical mesh relative volume floor failed");
+    collective::trial_stage<StepRejected>(comm,"Physical mesh relative volume floor",[&] {
+        for(std::size_t e=0;e<mesh.cells.size();++e)
+            if(tet4_geometry(local(mesh.cells[e],result.coordinates)).volume<
+                o.min_relative_volume*tet4_geometry(local(mesh.cells[e],original)).volume)
+                throw StepRejected("Physical mesh relative volume floor failed");
+    });
     return result;
 }
 }

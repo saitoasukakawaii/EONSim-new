@@ -12,8 +12,7 @@ template<class S> std::array<S,9> inverse_transpose(const std::array<S,9>& f,con
 template<class S> S determinant(const std::array<S,9>& f) {
     return f[0]*(f[4]*f[8]-f[5]*f[7])-f[1]*(f[3]*f[8]-f[5]*f[6])+f[2]*(f[3]*f[7]-f[4]*f[6]);
 }
-} // namespace
-SolidElement regularized_winslow_element(const Tet4Geometry& g,const Tet4Topology::Nodal<Point>& x,bool tangent) {
+SolidElement inverse_energy(const Tet4Geometry& g,const Tet4Topology::Nodal<Point>& x,bool tangent,bool huang) {
     // Inverse harmonic-map energy: J ||F^-1||^2/2 plus a positive
     // volume barrier J-1-log(J). The barrier makes this a regularized
     // Winslow functional, not Thompson's structured Poisson generator.
@@ -32,10 +31,17 @@ SolidElement regularized_winslow_element(const Tet4Geometry& g,const Tet4Topolog
         D triple{};
         for(int a=0;a<3;++a) for(int l=0;l<3;++l)
             triple+=b[3*i+a]*b[3*l+a]*b[3*l+k];
-        p[3*i+k]=j*(.5*norm*b[3*i+k]-triple)+(j-1.)*b[3*i+k];
+        if(huang) {
+            // theta*J*q^3 + 9/J + 18*J - 36, q=||F^-T||_F^2.
+            // The affine volume term is constant globally with fixed exterior.
+            p[3*i+k]=j*(norm*norm*norm/3.*b[3*i+k]-2.*norm*norm*triple)
+                +(18.*j-9./j)*b[3*i+k];
+        } else p[3*i+k]=j*(.5*norm*b[3*i+k]-triple)+(j-1.)*b[3*i+k];
     }
     SolidElement e;
-    e.strain_energy=g.volume*(.5*j.value*norm.value+j.value-1-std::log(j.value));
+    e.strain_energy=g.volume*(huang?
+        j.value*norm.value*norm.value*norm.value/3.+9./j.value+18.*j.value-36.:
+        .5*j.value*norm.value+j.value-1-std::log(j.value));
     for(int a=0;a<4;++a) for(int i=0;i<3;++i) {
         const auto row=Tet4Vector::dof(a,i);
         for(int k=0;k<3;++k) e.residual[row]+=g.volume*p[3*i+k].value*g.gradients[a][k];
@@ -46,6 +52,16 @@ SolidElement regularized_winslow_element(const Tet4Geometry& g,const Tet4Topolog
             e.tangent[Tet4Vector::matrix(row,Tet4Vector::dof(bnode,l))]=g.volume*v;
         }
     }
+    if(!std::isfinite(e.strain_energy))throw StepRejected("Nonfinite inverse-map energy");
+    for(double v:e.residual)if(!std::isfinite(v))throw StepRejected("Nonfinite inverse-map residual");
+    for(double v:e.tangent)if(!std::isfinite(v))throw StepRejected("Nonfinite inverse-map tangent");
     return e;
+}
+} // namespace
+SolidElement regularized_winslow_element(const Tet4Geometry& g,const Tet4Topology::Nodal<Point>& x,bool tangent) {
+    return inverse_energy(g,x,tangent,false);
+}
+SolidElement huang_element(const Tet4Geometry& g,const Tet4Topology::Nodal<Point>& x,bool tangent) {
+    return inverse_energy(g,x,tangent,true);
 }
 }

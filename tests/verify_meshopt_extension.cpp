@@ -45,7 +45,35 @@ int main(int argc,char** argv) {
         bool failed=false;try{(void)extend(PETSC_COMM_WORLD,m,fixed,values,o,weights);}
         catch(const std::exception&){failed=true;}
         if(!failed)throw std::runtime_error("Invalid coefficient accepted");
-        if(rank==0)std::cout<<"Meshopt affine extension and collective rejection passed\n";
+        // Independent single interior vertex oracle: all four equal graph
+        // edge multiplicities give the regular tetrahedron centroid.
+        MeshPartition star;
+        if(rank==0) {
+            const double h=std::sqrt(3.)/2,z=std::sqrt(2./3.);
+            star.nodes={{11,{0,0,0}},{19,{1,0,0}},{23,{.5,h,0}},{47,{.5,h/3,z}},{101,{.42,.06,.04}}};
+            star.cells={{10,{0,1,2,4},10},{11,{1,0,3,4},10},
+                        {12,{0,2,3,4},10},{13,{2,1,3,4},10}};
+            star.boundary={{1,{0,2,1},3},{2,{0,1,3},3},{3,{0,3,2},3},{4,{1,2,3},3}};
+            initialize_serial_partition(star);
+            if(size>1){auto path=dir/"star";prepare_partitions(star,size,path);}
+        }
+        if(size>1){MPI_Barrier(PETSC_COMM_WORLD);star=read_partition(dir/"star",rank,size);}
+        Options graph;
+        const auto smooth=optimize(PETSC_COMM_WORLD,star,graph);
+        const Point center{.5,std::sqrt(3.)/6,std::sqrt(2./3.)/4};
+        double error=0;
+        for(std::size_t a=0;a<star.nodes.size();++a)for(int c=0;c<3;++c)
+            error=std::max(error,std::abs(smooth.coordinates[a][c]-
+                (star.nodes[a].global_id==101?center[c]:star.nodes[a].position[c])));
+        MPI_Allreduce(MPI_IN_PLACE,&error,1,MPI_DOUBLE,MPI_MAX,PETSC_COMM_WORLD);
+        if(error>1e-9||smooth.after.minimum<=smooth.before.minimum+.05)
+            throw std::runtime_error("Distributed static graph centroid mismatch");
+        Options flow;flow.method=Options::Method::mmpde;flow.metric={{1.1,.05,0,.05,1,0,0,0,.9}};
+        flow.iterations=30;
+        const auto moved=optimize(PETSC_COMM_WORLD,star,flow);
+        if(!(moved.objective_after<moved.objective_before)||moved.after.minimum<moved.before.minimum-1e-12)
+            throw std::runtime_error("MMPDE did not decrease objective with quality acceptance");
+        if(rank==0)std::cout<<"Meshopt affine extension, collective rejection, distributed graph and MMPDE passed\n";
     }catch(const std::exception& e){std::cerr<<rank<<": "<<e.what()<<'\n';MPI_Abort(PETSC_COMM_WORLD,1);return 1;}
     return PetscFinalize()?1:0;
 }

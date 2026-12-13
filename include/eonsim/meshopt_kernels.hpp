@@ -55,4 +55,7 @@ inline Tet4Vector::Matrix<double> tensor_diffusion(const Tet4Geometry& g,
 // vertex coordinates, with the target geometry fixed during the solve.
 SolidElement regularized_winslow_element(const Tet4Geometry& target,
     const Tet4Topology::Nodal<Point>& coordinates,bool tangent=true);
+/// Huang inverse-map energy, p=2, theta=1/3, in normalized metric coordinates.
+SolidElement huang_element(const Tet4Geometry& target,
+    const Tet4Topology::Nodal<Point>& coordinates,bool tangent=true);
 }
