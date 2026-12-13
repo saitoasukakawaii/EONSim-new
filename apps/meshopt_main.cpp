@@ -1,4 +1,5 @@
 #include "eonsim/meshopt.hpp"
+#include "eonsim/meshopt_metric.hpp"
 #include "../src/core/collective_stage.hpp"
 #include <vector>
 #include <cmath>
@@ -93,28 +94,34 @@ int integer(const std::string& s) {
 int main(int argc,char** argv) {
     if(argc==2&&std::string(argv[1])=="--version"){std::cout<<"eonsim-meshopt protocol 1\n";return 0;}
     if(argc==2&&std::string(argv[1])=="--help"){
-        std::cout<<"eonsim-meshopt --input mesh.msh --output out.msh --report report.json --method laplace|weighted-laplace|metric-graph|linear-elasticity|hyperelastic|winslow|mmpde|tmop-tet4 [--iterations N] [--min-ratio Q] [--min-relative-volume V] [--weight-power P] [--metric-x X --metric-y Y --metric-z Z] [--matrix-free 0|1] [--partition-dir NEW_DIRECTORY for MPI] [-- PETSc options]\n";return 0;
+        std::cout<<"eonsim-meshopt --input mesh.msh --output out.msh --report report.json --method laplace|weighted-laplace|metric-graph|linear-elasticity|hyperelastic|winslow|mmpde|tmop-tet4|elliptic-tensor [--iterations N] [--min-ratio Q] [--min-relative-volume V] [--weight-power P] [--metric-x X --metric-y Y --metric-z Z | --metric-file EONMETRIC] [--matrix-free 0|1] [--partition-dir NEW_DIRECTORY for MPI] [-- PETSc options]\n";return 0;
     }
     try {
-        Options o;std::string method="laplace";fs::path input,output,report,partition;
+        Options o;std::string method="laplace";fs::path input,output,report,partition,metric_file;
+        bool constant_metric=false;
         int end=argc;
         for(int i=1;i<argc;++i) {
             std::string k=argv[i];if(k=="--"){end=i;break;}
             if(i+1==argc)throw std::invalid_argument("Missing meshopt option value");
             std::string v=argv[++i];
             if(k=="--input")input=v;else if(k=="--output")output=v;else if(k=="--report")report=v;else if(k=="--partition-dir")partition=v;
+            else if(k=="--metric-file")metric_file=v;
             else if(k=="--method")method=v;else if(k=="--iterations")o.iterations=integer(v);
             else if(k=="--min-ratio")o.min_ratio=number(v);else if(k=="--min-relative-volume")o.min_relative_volume=number(v);
             else if(k=="--matrix-free"){const auto flag=integer(v);if(flag!=0&&flag!=1)throw std::invalid_argument("matrix-free must be 0 or 1");o.matrix_free=flag!=0;}
             else if(k=="--weight-power")o.weight_power=number(v);else if(k=="--poisson")o.poisson=number(v);
-            else if(k=="--metric-x")o.metric[0]=number(v);else if(k=="--metric-y")o.metric[4]=number(v);else if(k=="--metric-z")o.metric[8]=number(v);
+            else if(k=="--metric-x"){o.metric[0]=number(v);constant_metric=true;}
+            else if(k=="--metric-y"){o.metric[4]=number(v);constant_metric=true;}
+            else if(k=="--metric-z"){o.metric[8]=number(v);constant_metric=true;}
             else throw std::invalid_argument("Unknown meshopt option: "+k);
         }
         const std::map<std::string,Options::Method> methods{
             {"laplace",Options::Method::laplace},{"weighted-laplace",Options::Method::weighted_laplace},
             {"metric-graph",Options::Method::metric_graph},{"linear-elasticity",Options::Method::linear_elasticity},
-            {"hyperelastic",Options::Method::hyperelastic},{"winslow",Options::Method::winslow},{"mmpde",Options::Method::mmpde},{"tmop-tet4",Options::Method::tmop_tet4}};
+            {"hyperelastic",Options::Method::hyperelastic},{"winslow",Options::Method::winslow},{"mmpde",Options::Method::mmpde},{"tmop-tet4",Options::Method::tmop_tet4},{"elliptic-tensor",Options::Method::elliptic_tensor}};
         o.method=methods.at(method);
+        if(!metric_file.empty()&&(constant_metric||(method!="metric-graph"&&method!="mmpde"&&method!="tmop-tet4"&&method!="elliptic-tensor")))
+            throw std::invalid_argument("Cell metric deck requires metric-graph, mmpde, tmop-tet4 or elliptic-tensor without constant metric flags");
         if(input.empty()||output.empty()||report.empty()||fs::exists(output)||fs::exists(report)||
            fs::absolute(output).lexically_normal()==fs::absolute(report).lexically_normal())
             throw std::invalid_argument("Require input and distinct new output/report paths");
@@ -143,6 +150,7 @@ int main(int argc,char** argv) {
             collective::local_stage(PETSC_COMM_WORLD,"Meshopt local partition read",[&]{
                 local=size>1?read_partition(partition,rank,size):m;
             });
+            if(!metric_file.empty())o.cell_metrics=load_cell_metric_deck(PETSC_COMM_WORLD,metric_file,m,local);
             auto result=optimize(PETSC_COMM_WORLD,local,o);
             if(size>1)gather_coordinates(PETSC_COMM_WORLD,local,m,result);
             collective::local_stage(PETSC_COMM_WORLD,"Meshopt publish",[&]{
@@ -171,7 +179,7 @@ int main(int argc,char** argv) {
                 out<<std::setprecision(17)<<"{\"protocol\":1,\"method\":\""<<method<<"\",\"status\":\""<<result.status
                    <<"\",\"accepted_steps\":"<<result.accepted_steps<<",\"rejected_steps\":"<<result.rejected_steps
                    <<",\"linear_iterations\":"<<result.linear_iterations<<",\"nonlinear_iterations\":"<<result.nonlinear_iterations
-                   <<",\"ranks\":"<<size<<",\"objective_before\":"<<result.objective_before<<",\"objective_after\":"<<result.objective_after<<",\"before\":";
+                   <<",\"ranks\":"<<size<<",\"metric_cells\":"<<(metric_file.empty()?0:m.cells.size())<<",\"objective_before\":"<<result.objective_before<<",\"objective_after\":"<<result.objective_after<<",\"before\":";
                 report_quality(out,result.before);out<<",\"after\":";report_quality(out,result.after);out<<"}\n";out.close();
                 fs::rename(rt,report);published_report=true;fs::rename(temp,output);
             } catch(...) {

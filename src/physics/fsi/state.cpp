@@ -221,6 +221,10 @@ static std::vector<double> fsi_signature_values(const Config& config,bool Elasti
     if(f.stabilization_time_scale) signature_values.insert(signature_values.end(),{20512.,*f.stabilization_time_scale});
     if(f.regular_tet_stabilization) signature_values.insert(signature_values.end(),{20514.,1.});
     if(coupled_mesh) signature_values.insert(signature_values.end(),{20518.,*f.mesh_elasticity_poisson});
+    if(f.mesh_hyperelastic){const auto& m=*f.mesh_hyperelastic;
+        signature_values.insert(signature_values.end(),{20543.,m.poisson,m.weight_power,m.min_relative_volume,m.min_mean_ratio});
+        if(m.linear_path_guard) signature_values.insert(signature_values.end(),{20544.,1.});
+        if(m.soft_min_mean_ratio>0) signature_values.insert(signature_values.end(),{20545.,m.soft_min_mean_ratio,m.quality_step_reduction});}
     if(f.mesh_diffusion_power)signature_values.insert(signature_values.end(),{20541.,*f.mesh_diffusion_power});
     if(f.mesh_diffusion_tensor){signature_values.push_back(20542.);signature_values.insert(signature_values.end(),f.mesh_diffusion_tensor->begin(),f.mesh_diffusion_tensor->end());}
     if(f.backflow_stabilization>0) signature_values.insert(signature_values.end(),{20519.,f.backflow_stabilization});
