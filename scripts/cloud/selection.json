@@ -192,8 +192,8 @@
     "nonmatching_output": {"targets": ["eonsim", "verify_nonmatching_output"], "ranks": [1, 2]}
   },
   "rules": [
-    {"paths": ["src/physics/standalone_step.hpp", "tests/verify_standalone_step_mpi.cpp"], "tests": ["standalone_step_mpi2"], "python": []},
-    {"paths": ["tests/verify_fsi_partition_tags.py"], "tests": ["fsi_partition_tags"], "python": []},
+    {"paths": ["src/fem/reduced_layout.cpp", "tests/verify_domains.py"], "tests": ["domains_verification"], "python": []},
+    {"paths": ["src/physics/solid.cpp", "src/io/checkpoint.cpp"], "tests": ["checkpoint_publication_mpi"], "python": []},
     {"paths": ["scripts/workflow/*", "tests/test_async_*.py"], "tests": [], "python": ["tests/test_async_planner.py", "tests/test_async_evidence.py", "tests/test_async_review.py", "tests/test_async_controller.py", "tests/test_async_persist.py"]},
     {"paths": ["scripts/workflow/*session*.py", "scripts/workflow/fsi_evidence.py", "scripts/workflow/planner.py", "scripts/workflow/scheduler.py", "scripts/workflow/performance.py", "scripts/workflow/codex_hook.py", "scripts/workflow/common.py", "scripts/workflow/__*.py", "scripts/workflow/notify.py", "scripts/workflow/report.py", "scripts/workflow/resume.py", "scripts/workflow/persist*.py", "tests/test_async_*session*.py"], "tests": [], "python": ["tests/test_async_codex_session.py", "tests/test_async_session_controller.py"]},
     {"paths": ["scripts/workflow/fsi_*.py", "scripts/workflow/examples/fsi_*.py", "scripts/workflow/verify.py", "scripts/workflow/common.py", "tests/test_async_fsi_*.py", "docs/research/data/fsi-auto-01-12/*.py", "docs/research/data/fsi-auto-01-12/registry.json", "docs/research/data/fsi-qual-01/replay_power.py", "docs/research/data/fsi-qual-02/frozen_reference.py", "docs/research/data/fsi-qual-03/run_pipe_screen.py", "docs/research/data/fsi-validation-01/field-comparison/tools/*.py", "docs/research/data/fsi-validation-01/trajectory/tools/*.py"], "tests": [], "python": ["tests/test_async_fsi_external.py", "tests/test_async_fsi_weak_bundle.py"]},
