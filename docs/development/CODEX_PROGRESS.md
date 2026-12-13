@@ -1152,3 +1152,7 @@ a764ffb8 的证据冲突检查和四任务账本回归通过。862～865 的分�
 ## CLOSURE-02 区间复核 · 2026-12-13
 
 cc6e5ba9，Job 1052 使用原件重新积分 320 个区间。累计有符号缺陷约 −3.72018e−6，累计绝对缺陷约 6.52079e−6。未批准质量限值。[数据与方法](../development/CLOSURE_02_INTERVALS.md)。另附 [Tet4 阶段梯度草稿](../../website/drafts/tet4-relative-stage-gradients.md)，未发布。
+
+## CLOSURE-05 离散残量 · 2026-12-13
+
+97f8e996，Job 1053。原生数值解的自由动量残量约 1.13e−16，解析插值的端面 PSPG 残量约 3.92e−7。保留静压差 FAIL 和原边界实现。[核验记录](../development/CLOSURE_05_06.md)

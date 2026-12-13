@@ -12,6 +12,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts/workflow"))
 from closure_sections import be_port
 from closure_history import acceleration_weights, variants
+from closure_stokes import assemble as stokes_residual
 from closure_intervals import closed_cover, flux
 from closure_flux import face_flux, interval_defects
 from fsi_evidence import Rejected, Unavailable
@@ -140,6 +141,26 @@ class HistoryTest(unittest.TestCase):
         self.assertEqual(output["forward"], 0.)
         self.assertEqual(output["compensated"], 1.)
         self.assertEqual(output["accurate"], 1.)
+
+
+class StokesTest(unittest.TestCase):
+    def test_constant_pressure_and_pspg(self):
+        x = np.vstack((np.zeros(3), np.eye(3)))
+        # Local patch with the three wall nodes fixed. The remaining inlet
+        # normal row has +p/6 from the volume and -p/6 from the traction.
+        faces = [(1, (0,2,3)), (3, (1,2,3))]
+        values = np.zeros((4,4))
+        values[:,3] = .02
+        cells = np.array([[0,1,2,3]])
+        r = stokes_residual(x, cells, faces, values)
+        self.assertAlmostEqual(r["momentum"], 0)
+        self.assertAlmostEqual(r["omitted_load"], .02/6)
+        self.assertAlmostEqual(r["reversed_load"], .02/3)
+        values[1,3] = .01
+        r = stokes_residual(x, cells, faces, values)
+        self.assertAlmostEqual(r["pspg"], np.sqrt(2)*.01/24)
+        self.assertAlmostEqual(r["sum_pspg"], 0)
+        self.assertEqual(r["continuity"], 0)
 
 
 class FluxTest(unittest.TestCase):
