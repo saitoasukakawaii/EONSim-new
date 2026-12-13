@@ -1,4 +1,90 @@
-# 单体 FSI Block PC 第一次研发交接（2026-12-13）
+# 单体 FSI Block PC 研发进展（2026-12-13）
+
+**保留现有默认配置。** 结构 LU 在小型四步算例上恢复收敛。官方整窗独立 J 资格缺失，尚无可发布加速比。以下取代首次交接中的待构建状态，旧记录保留用于追溯。
+
+## PC-01 至 PC-06
+
+历史 868 带捕获的 32 秩窗口用时 195.88 s。最大秩累计 KSPSolve 115.28 s、PCSetUp 4.3221 s、PCApply 80.920 s、外层正交 7.907 s、VecScatter Begin/End 8.1447/31.990 s。应用中流体 42.006 s、结构 11.367 s、网格 15.846 s。事件嵌套且最大值可能来自不同秩，通信和其他独占时间无法相减得到。
+
+以 9b871e446e9a9c592b371c6e89871a089b44dcd4 为起点。本地归档经服务器逐文件核对后只读安装，Slurm Release，GCC 11.5、PETSc 3.23.7、Open MPI 4.1.8，BLAS 单线程。1066 首次构建，1067 分配单任务导致多秩槽位不足，1070 改用四任务后通过。1072 的压力、自适应、非线性测试通过，1081 区分 17 个静止记录，仍拒绝六个无有效校正记录。1068、1078、1086 配对工具测试，1069 能量核验器测试。命令身份和拒绝逻辑不能签发 J。
+
+1071 重放 B80 actual2，第 93410 行、节点 38754、槽 8。FP64 三次校正最坏比为 0.670457、1.149248、0.608626，接受态 1.293832，保留失败。扩展精度壁项最坏 0.052364。90 位应变能差分检查四个比值均低于 0.016，移位和符号负对照超限。尚需追溯装配精度与原始验收差异。原件摘要 a949e19b066b128fb849c54c10934bd0f388d215dcc6b8e959cdcfa6e9af14c0。
+
+## PC-07 至 PC-14
+
+1073–1077 使用 1027 自由度动脉小网格。固定首校正 J 的 SHA256 为 c3244e19296e1b6d062b7f316d6a6b607618f735f80f156e13ddbe77f6f0a77c，b 为 2522686c8435c047c871d92372700705c5441f4d17b995f10620f686be193e0f。独立扩展精度重算原方程残量，门槛 5.06516e-17。
+
+| 分解及变更 | 残量范数 | 判定 |
+|---|---:|---|
+| full，restart 30，共享速度解 | 3.54428e-9 | 失败 |
+| lower，无回代 | 6.39731e-9 | 失败 |
+| full，restart 60 | 1.49672e-9 | 失败 |
+| full，独立 GAMG 回代 | 3.54428e-9 | 失败 |
+| full，仅回代改用 nodal_upper | 3.22183e-9 | 失败 |
+
+1082–1085 和 1095、1097、1099、1100 覆盖两个 Schur 版本。full 首校正触顶 100 次，主解和回代各 100 次，分别累计 4.005 和 3.342 ms，PCApply 22.522 ms，KSPSolve 32.413 ms。仅作失败诊断。新选项 `-pc_plan_schur_approx nodal_upper -fieldsplit_fluid_fieldsplit_pressure_upper_ksp_type preonly` 仅替换独立回代的速度逆近似，保持主解。结构残量 RMS 1.874e-10 高于速度 1.024e-11，优先核查结构块。
+
+1070 压力构建 4、刷新 12、提取 16、模式 4、逆与 HB、CHB、组合各 16 次，未证明重复构造。自适应失效及回滚测试覆盖 1/2/4 秩。当前证据不足以扩大缓存复用、调整 ALE、引入附加质量或 RCR 修正。restart 单因素未过，暂不合并预测和其他因素。
+
+1087 显式结构 LU 首步收敛但遗留五个 GAMG 选项，判失败。PC-11 在显式 LU 时跳过不适用的粗层默认值。1091–1093 构建与 MPI 回归，1094 测试脚本导入失败，1096 修复脚本后四步通过。使用 physics、nodal、full、右 FGMRES、未预条件范数、rtol 5e-11、atol 5e-24、上限 100、restart 30、预测 0、真残量开启，附加 `-fieldsplit_solid_pc_type lu -fieldsplit_solid_pc_factor_mat_solver_type mumps`。每次检查原方程残量不超过 max(1e-23, 1e-10 × RHS 范数)，五场阈值 2e-6。
+
+1101–1105 在最新结构分支重验。pc_plan_mpi1、2、4 通过。1104 单秩四步共 8 次校正、302 次外迭代，最坏真残量比 0.496396。相对直接法的末步五场误差按流速、压力、网格位移、壁速、壁位移依次为 1.383e-12、1.993e-13、3.948e-13、4.588e-13、1.038e-13。2+2 同分区重启相对连续解最大 1.261e-12。GNU time 单进程峰值 RSS 直接法 34188 KiB、结构 LU 32804 KiB、前段 34000 KiB、续算 32824 KiB。不可外推到生产规模。
+
+1107 单秩两层 V 循环，结构 357 行 10303 非零元降至 11 行 87 非零元，ALE 243 行 2319 非零元降至 18 行 86 非零元，细层 Chebyshev 两次。只将结构粗层切至 preonly + MUMPS LU，同一首校正残量 3.54428e-9。1108 保留原粗层，将结构细层切为单次 Richardson + ILU，残量 4.50054e-7。两者均触顶，不能替代整块 LU。多秩分层成本和刚体模态尚待验证。
+
+## PC-15 至 PC-18
+
+1098 将候选选项误传到直接法参照，保留失败。1105 将选项限定到候选算例，1、2 秩 Neo-Hookean 合成回退从 dt=0.04 减到 0.00125，32 步通过直接法参照、重启、耗尽及无效选项负对照。尚未覆盖生产长窗和跨分区恢复。
+
+官方 pipe_3D、B416、C409 及 matrix-free 路径均沿用各自已有配置和资格边界。当前候选没有独立 J 许可，正式配对数为零。纯 PC、restart、预测及组合的整窗收益、波动、生产峰值和失败率均未测。先补齐原方程、版本、窗口、路径、分区、配对协议的独立签发。结构 LU 仅建议用于小网格诊断。
+
+1106 在服务器按 PETSc 二进制记录逐次读取 J、b、δ，独立扩展精度计算 ‖Jδ−b‖。首个 J 和 b 哈希匹配 1075。八次残量与门槛的比为 0.245689、0.443826、0.496394、0.334167、0.475992、0.257254、0.350665、0.436414。仅覆盖这一小算例。
+
+## 交付与恢复
+
+- [PR #141](https://github.com/saitoasukakawaii/EONSim-new/pull/141) 08bbe30b4e5cb08d2b696191c8885844ce24a264 → 7bc37db533cd2851134afa65d095b97914e8a6c9。49110634746 / Select affected checks success / PETSc 3.23.7 / release success / Record incremental evidence success。49110634739 / Build VitePress success
+- [PR #142](https://github.com/saitoasukakawaii/EONSim-new/pull/142) 7c9828e77ec8d6f39b288c581ee86491f8823c62 → 833b28a9d1e9d645daf48e1ca0cb4c7125bed979。49108757429 / Build VitePress success。49108757434 / Select affected checks success / PETSc 3.23.7 / release success / Record incremental evidence success
+- [PR #143](https://github.com/saitoasukakawaii/EONSim-new/pull/143) 171cff704c7b81e0b7092ce6fc5cc459c4b60c24 → 32e209dd6cc9972a8577d777fc419f12611ad81e。49111168708 / Build VitePress success。49111168520 / Select affected checks success / PETSc 3.23.7 / release success / Record incremental evidence success
+- [PR #144](https://github.com/saitoasukakawaii/EONSim-new/pull/144) 43f5b52f1c06a0c217673d43763cb692165c46f3 → 1e2ae7cdfb72a6808b64095a127c184529fce84f。49111897076 / Build VitePress success。49111897065 / Select affected checks success / PETSc 3.23.7 / release success / Record incremental evidence success
+- [PR #146](https://github.com/saitoasukakawaii/EONSim-new/pull/146) 0252b2927568266ae75c69499be5e646c417dbfd → fd0f4d86fc3cb7a122c44ce1ea21a8735dd442c0。49113382863 / Build VitePress success。49113382870 / Select affected checks success / PETSc 3.23.7 / release success / Record incremental evidence success
+
+| 分支 | 源码 | 作业 | 分配核秒 | 归档 SHA256 |
+|---|---|---|---:|---|
+| codex/fsi-pc-pairs | 08bbe30b4e5cb08d2b696191c8885844ce24a264 | 1086 | 3 | e5a59f3182e471561fbdf7b8e246019dde654e124f9d2efc7b091380cf2b1fd0 |
+| codex/fsi-pc-wall | 7c9828e77ec8d6f39b288c581ee86491f8823c62 | 1069, 1071 | 29 | 847fb1d65af7d426e6f42063bde3c7e1fe2c5c0cc99fc0cc9f303f22fa42024b |
+| codex/fsi-pc-costs | 171cff704c7b81e0b7092ce6fc5cc459c4b60c24 | 1088, 1089, 1090 | 172 | 2667e4253d77147c3785abf4a18d8cf922ebaf10958112ca313f565b053b6b91 |
+| codex/fsi-pc-schur | 43f5b52f1c06a0c217673d43763cb692165c46f3 | 1095, 1097, 1099, 1100 | 243 | fb30255281133f624b931552205c0b280e62a0ab816470bed22f62f4943fd1ff |
+| codex/fsi-pc-coarse | 0252b2927568266ae75c69499be5e646c417dbfd | 1101, 1102, 1103, 1104, 1105, 1106, 1107, 1108 | 257 | a098f87536c98bda630e7c226ca8b573794af6429a5bb6043d42da0a82f2475c |
+| codex/fsi-pc-pairs | 53f0be2ced1a61f10d6507cecf09e0a3648b6cfc | 1068 | 3 | b2c9fa0e64023905e386a1ba5ab71b941a649fef6ac4942ac933f9f172bd655d |
+| codex/fsi-pc-costs | deb41d3d0b827a70e2ea1ba3f90bbef6391cbbff | 1066, 1067, 1070, 1072, 1073, 1074, 1075, 1076, 1077 | 293 | 419555d0cb54a9a416e94e1e6add1e68143b0604d94680a073b6140733ad4463 |
+| codex/fsi-pc-pairs | 38ccc5448570b0aee063dac76cba69696126a5d0 | 1078 | 3 | 62759834a630eef1f0b5b92747f00dab45f69aca735b13770c405b79041e2f93 |
+| codex/fsi-pc-costs | 3215cb8a7b8d765657ef415b90e9e108b0d94d62 | 1079, 1080, 1081 | 176 | 78dea98c8895f7980d330eac716e5519099f082e300fc186ff093c6aaad33d49 |
+| codex/fsi-pc-schur | e238dabc331c06d42f0cc82279e6d68490968e01 | 1082, 1083, 1084, 1085, 1087 | 244 | 1bc0bbd637662b538db74eee1173a2fca5940072c9bbbdad4dd0dbb963960ca8 |
+| codex/fsi-pc-coarse | f086547d7363bf60a435c16569333633202822fe | 1091, 1092, 1093, 1094, 1096, 1098 | 239 | e98ed4da2e96d83b687656f8e95afd77825c3c21b3cdcb2439f4847279d1463a |
+
+构建作业及 ELF 收据首项 SHA256
+
+- 1066 · a582d69cb137e823536404260b943bcaf994d96373efd5fb823c269a658e51df
+- 1072 · 766ada3499921eff2cfcc9ba28e373ab10ad325b2dc7c3f2386c74ece68a97e2
+- 1073 · b52ee22fc1afe7e70b4578f0b907ff3a13914633a4dd7b562854117ed21ebe6b
+- 1079 · e6727363c95f659a8c0536e18e70a7dd0a88e68bccf54b39883c60147ec27461
+- 1081 · 704872823af1fe14c0c4b1f46076f8989ed42156a1a50ae897197ade9c1cfc16
+- 1082 · 2b36e7ee1cc63e6dfe1921dc1a1b3663aff70c16bfb5da7e27d80272eaabac6d
+- 1084 · 5a85cc6d43cb17ffe59694caf80c0d70580923aec1ae4700c6b6b145042600da
+- 1088 · 15dc46396dec153f1bd6a988451172a7dfafcce5d07c99f6bf4de31cb391cde8
+- 1090 · a9803bfbc34e2bcc203508d9ebc8287e7aa24de6e971cb5b005116eaff3e16a8
+- 1091 · 45ece4769a13b959caeab8a88b63fefd5a3390d6924dddc7aa10302aad0c7f60
+- 1093 · 66177247f77f6c6886c7e8589e5918e21cc242ab9e09bc8262a13323d5410c74
+- 1095 · 6c83e8699966a789fd26b47a4b6958ceeea34be65ad70055a24dde018bff1677
+- 1099 · b7634a1e144926f262a05b668b51dd8e65321cd19a9075bb668da3f0d7c4828c
+- 1101 · a5c9e913e99ec244ce69e5299f190ef2d5e896ac965a078ce95b73acadd79c0d
+- 1103 · b8346e516b55ff68fa39e778e395195bde747de4c3c8348d07b9b33a433fecf6
+
+1066–1108 共 43 项，30 项完成，13 项失败（1067、1071、1074–1077、1085、1087、1094、1098、1100、1107、1108），合计 1662 分配核秒，含失败。混合构建、负对照和正确性作业，不能用作求解失败率。按作业号查 audit 下的 exit、step.log、elf 与 runs 下的原件，按 token 核对 intent、script、id 和 sacct，避免重复提交。946 继续 UNKNOWN。未验证无人值守双轮接管。
+
+---
+
+## 历史存档 · 单体 FSI Block PC 第一次研发交接（2026-12-13）
 
 **KEEP DEFAULT，开发候选待编译。** 未新签发 J 或 K。未进行新的性能筛查。历史 868 重采集窗口的 PCApply 比 PCSetUp 贵，流体是三个外层场中累计时间最长的子解。回代是否值得简化仍须实测。仅对历史采集成立。
 

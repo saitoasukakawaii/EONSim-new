@@ -1,6 +1,10 @@
 # EONSim Knowledge Log
 
-## FSI Block PC · 2026-12-13
+## FSI Block PC 验证进展 · 2026-12-13
+
+固定首个 J 与 b，单改回代或 restart 仍不达标。结构 LU 使小算例恢复收敛，生产收益待核。 [PC-01～18](../development/FSI_PC_8W.md)
+
+## FSI Block PC 初始记录 · 2026-12-13
 
 共享上三角速度求解在 PETSc 3.23.7 可复用 FS_0 事件。先核对同秩调用栈，再汇总独占时间。 [PC-01～18](../development/FSI_PC_8W.md)
 

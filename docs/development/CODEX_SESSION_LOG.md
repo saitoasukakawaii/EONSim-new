@@ -1,6 +1,10 @@
 # EONSim Codex Session Log
 
-## FSI Block PC · 2026-12-13
+## FSI Block PC 验证进展 · 2026-12-13
+
+1104 四步五场与同分区重启通过，1105 回滚通过，1106 独立重算八次校正通过。保留 1071 和 1100 失败。 [PC-01～18](FSI_PC_8W.md)
+
+## FSI Block PC 初始记录 · 2026-12-13
 
 只读核实 868、869～870 回收记录及 1044 输入，推送 deb41d3d、53f0be2c、7c9828e7，新增 Slurm 作业 0。 [PC-01～18](FSI_PC_8W.md)
 

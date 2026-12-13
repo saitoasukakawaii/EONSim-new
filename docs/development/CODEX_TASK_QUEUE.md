@@ -1,6 +1,10 @@
 # EONSim Codex Task Queue
 
-## FSI Block PC · 2026-12-13
+## FSI Block PC 验证进展 · 2026-12-13
+
+优先追溯 B80 行 93410 和阶段质量门槛，补独立 J。保留 946 UNKNOWN 互斥。 [PC-01～18](FSI_PC_8W.md)
+
+## FSI Block PC 初始记录 · 2026-12-13
 
 先核实构建授权和剩余额度，分别验证 costs、pairs、wall 固定提交。保留 946 UNKNOWN。未签发 J 前不做性能扫描。 [PC-01～18](FSI_PC_8W.md)
 

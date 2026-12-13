@@ -1,6 +1,10 @@
 # EONSim Codex Development Progress
 
-## FSI Block PC · 2026-12-13
+## FSI Block PC 验证进展 · 2026-12-13
+
+交付分块计数、单因素预登记、壁项能量核验、独立回代和显式结构 LU 修复。 [PC-01～18](FSI_PC_8W.md)
+
+## FSI Block PC 初始记录 · 2026-12-13
 
 节点 Schur 分阶段事件、嵌套调用栈、单因素校验和 M94 能量导数负对照已开发，服务器验证待站点预算。 [PC-01～18](FSI_PC_8W.md)
 

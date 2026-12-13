@@ -1,6 +1,10 @@
 # Independent FSI evidence and ASYNC interface
 
-## FSI Block PC · 2026-12-13
+## FSI Block PC 验证进展 · 2026-12-13
+
+Slurm 1104–1106 cover the small fixture, rollback and independent linear residuals. No production timing authorization. [PC-01～18](../../../development/FSI_PC_8W.md)
+
+## FSI Block PC 初始记录 · 2026-12-13
 
 Development evidence only. The new Block PC candidates have no timing authorization. Existing signed scopes remain unchanged. [PC-01～18](../../../development/FSI_PC_8W.md)
 
