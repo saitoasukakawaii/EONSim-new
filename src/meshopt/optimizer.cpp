@@ -2,7 +2,7 @@
 #include "eonsim/field_layout.hpp"
 #include "eonsim/nonlinear_system.hpp"
 #include "eonsim/time_step.hpp"
-#include "eonsim/dual.hpp"
+#include "../core/collective_stage.hpp"
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -33,6 +33,9 @@ std::vector<Point> coordinates(const MeshPartition& mesh) {
 }
 void validate(const Options& o) {
     validate_metric(o.metric);
+    for(const auto& m:o.cell_metrics)validate_metric(m);
+    if(o.matrix_free&&o.method!=Method::hyperelastic&&o.method!=Method::tmop_tet4)
+        throw std::invalid_argument("Exact matrix-free action is available only for M94 target models");
     if(!std::isfinite(o.weight_power)||o.weight_power<0||o.weight_power>2||
        !(o.poisson>=0&&o.poisson<.49)||!(o.min_ratio>=0&&o.min_ratio<=1)||
        !(o.min_relative_volume>0&&o.min_relative_volume<=1)||
@@ -48,13 +51,13 @@ double ratio(const Geometry& x,const Tet4Geometry& g) {
     if(!(q>0)||!std::isfinite(q)) throw StepRejected("Invalid Tet4 mean ratio");
     return std::min(1.,q);
 }
-Matrix graph(const Geometry& x,double w,const Options& o) {
+Matrix graph(const Geometry& x,double w,const Options& o,const Space3::Tensor<double>& metric) {
     Matrix k{};
     for(int a=0;a<4;++a) for(int b=a+1;b<4;++b) {
         double v=w;
         if(o.method==Method::metric_graph) {
             double d[3],q=0;for(int c=0;c<3;++c) d[c]=x[a][c]-x[b][c];
-            for(int i=0;i<3;++i) for(int j=0;j<3;++j) q+=d[i]*o.metric[3*i+j]*d[j];
+            for(int i=0;i<3;++i) for(int j=0;j<3;++j) q+=d[i]*metric[3*i+j]*d[j];
             v*=q/squared_edge(x[a],x[b]);
         }
         if(!(v>0)||!std::isfinite(v)) throw std::runtime_error("Invalid graph coefficient");
@@ -66,58 +69,45 @@ Matrix graph(const Geometry& x,double w,const Options& o) {
     }
     return k;
 }
+struct MetricFactor {
+    double lower[3][3]{};
+    double inverse_density=1;
+};
+MetricFactor factor(const Space3::Tensor<double>& metric) {
+    MetricFactor f;
+    for(int i=0;i<3;++i)for(int j=0;j<=i;++j) {
+        double q=metric[3*i+j];
+        for(int k=0;k<j;++k)q-=f.lower[i][k]*f.lower[j][k];
+        f.lower[i][j]=i==j?std::sqrt(q):q/f.lower[j][j];
+    }
+    f.inverse_density=1/(f.lower[0][0]*f.lower[1][1]*f.lower[2][2]);
+    if(!(f.inverse_density>0)||!std::isfinite(f.inverse_density))
+        throw std::invalid_argument("Mesh metric density outside finite range");
+    return f;
+}
 Geometry target(double volume) {
     // Regular, positive oriented Tet4 of the requested target volume.
     const double h=std::cbrt(6*std::sqrt(2.)*volume);
     return {{{0,0,0},{h,0,0},{h/2,h*std::sqrt(3.)/2,0},
              {h/2,h*std::sqrt(3.)/6,h*std::sqrt(2./3.)}}};
 }
-template<class S> std::array<S,9> inverse_transpose(const std::array<S,9>& f,const S& j) {
-    return {{(f[4]*f[8]-f[5]*f[7])/j,(f[5]*f[6]-f[3]*f[8])/j,(f[3]*f[7]-f[4]*f[6])/j,
-             (f[2]*f[7]-f[1]*f[8])/j,(f[0]*f[8]-f[2]*f[6])/j,(f[1]*f[6]-f[0]*f[7])/j,
-             (f[1]*f[5]-f[2]*f[4])/j,(f[2]*f[3]-f[0]*f[5])/j,(f[0]*f[4]-f[1]*f[3])/j}};
-}
-template<class S> S determinant(const std::array<S,9>& f) {
-    return f[0]*(f[4]*f[8]-f[5]*f[7])-f[1]*(f[3]*f[8]-f[5]*f[6])+f[2]*(f[3]*f[7]-f[4]*f[6]);
+// L L^T=M, x=L^-T q, followed by a uniform scale preserving the
+// requested physical volume. The regular target is isotropic in M.
+Geometry metric_target(double volume,const MetricFactor& f) {
+    auto t=target(volume);
+    const double scale=std::cbrt(1/f.inverse_density);
+    for(auto& p:t) {
+        for(int i=2;i>=0;--i) {
+            for(int j=i+1;j<3;++j)p[i]-=f.lower[j][i]*p[j];
+            p[i]/=f.lower[i][i];
+        }
+        for(auto& v:p)v*=scale;
+    }
+    return t;
 }
 struct Target { Geometry points; Tet4Geometry geometry; };
-SolidElement winslow(const Target& t,const Geometry& x,bool tangent) {
-    // Inverse harmonic-map energy: J ||F^-1||^2/2 plus a positive
-    // volume barrier J-1-log(J). The barrier makes this a regularized
-    // Winslow functional, not Thompson's structured Poisson generator.
-    using D=Dual<9>;
-    std::array<D,9> f{};
-    for(int i=0;i<3;++i) for(int j=0;j<3;++j) {
-        double v=0; for(int a=1;a<4;++a) v+=(x[a][i]-x[0][i])*t.geometry.gradients[a][j];
-        f[3*i+j]=D(v); f[3*i+j].derivative[3*i+j]=1;
-    }
-    const auto j=determinant(f);
-    if(!(j.value>0)||!std::isfinite(j.value)) throw StepRejected("Winslow nonpositive mapping");
-    const auto b=inverse_transpose(f,j); // B=F^-T
-    D norm{}; for(const auto& v:b) norm+=v*v;
-    std::array<D,9> p{};
-    for(int i=0;i<3;++i) for(int k=0;k<3;++k) {
-        D triple{};
-        for(int a=0;a<3;++a) for(int l=0;l<3;++l)
-            triple+=b[3*i+a]*b[3*l+a]*b[3*l+k];
-        p[3*i+k]=j*(.5*norm*b[3*i+k]-triple)+(j-1.)*b[3*i+k];
-    }
-    SolidElement e;
-    e.strain_energy=t.geometry.volume*(.5*j.value*norm.value+j.value-1-std::log(j.value));
-    for(int a=0;a<4;++a) for(int i=0;i<3;++i) {
-        const auto row=Tet4Vector::dof(a,i);
-        for(int k=0;k<3;++k) e.residual[row]+=t.geometry.volume*p[3*i+k].value*t.geometry.gradients[a][k];
-        if(tangent) for(int bnode=0;bnode<4;++bnode) for(int l=0;l<3;++l) {
-            double v=0;
-            for(int k=0;k<3;++k) for(int m=0;m<3;++m)
-                v+=p[3*i+k].derivative[3*l+m]*t.geometry.gradients[a][k]*t.geometry.gradients[bnode][m];
-            e.tangent[Tet4Vector::matrix(row,Tet4Vector::dof(bnode,l))]=t.geometry.volume*v;
-        }
-    }
-    return e;
-}
 SolidElement target_element(const Target& t,const Geometry& x,const Options& o,bool tangent) {
-    if(o.method==Method::winslow) return winslow(t,x,tangent);
+    if(o.method==Method::winslow) return regularized_winslow_element(t.geometry,x,tangent);
     SolidParameters p; p.young=1;p.poisson=o.poisson;
     p.law=o.method==Method::linear_elasticity?SolidLaw::linear:SolidLaw::nhk_m94;
     State d{},zero{};
@@ -152,37 +142,74 @@ Quality quality(const MeshPartition& mesh,const std::vector<Point>& x) {
 std::vector<double> extend(MPI_Comm comm,const MeshPartition& mesh,
         const std::vector<PetscInt>& fixed,const std::vector<double>& values,
         const Options& o,const std::vector<double>& coefficients) {
-    validate(o);
-    if(mesh.topological_dimension!=3||mesh.general3d||mesh.reference_projection||
-       (!coefficients.empty()&&coefficients.size()!=mesh.cells.size()))
-        throw std::invalid_argument("Mesh displacement extension requires Tet4");
-    if(o.method!=Method::laplace&&o.method!=Method::weighted_laplace&&
-       o.method!=Method::metric_graph&&o.method!=Method::linear_elasticity)
-        throw std::invalid_argument("Unsupported linear displacement extension");
-    const auto l=make_field_layout(mesh,3,{{"mesh",{0,1,2}}});
-    const auto x=coordinates(mesh);
+    AlgebraLayout l;
+    std::vector<Point> x;
+    std::vector<Tet4Geometry> geometry;
+    collective::local_stage(comm,"Mesh extension input",[&] {
+        validate(o);
+        if(mesh.topological_dimension!=3||mesh.general3d||mesh.reference_projection||
+           (!coefficients.empty()&&coefficients.size()!=mesh.cells.size())||
+           (!o.cell_metrics.empty()&&o.cell_metrics.size()!=mesh.cells.size()))
+            throw std::invalid_argument("Mesh displacement extension requires Tet4");
+        if(o.method!=Method::laplace&&o.method!=Method::weighted_laplace&&
+           o.method!=Method::metric_graph&&o.method!=Method::linear_elasticity)
+            throw std::invalid_argument("Unsupported linear displacement extension");
+        if(fixed.size()!=values.size()||!std::is_sorted(fixed.begin(),fixed.end())||
+           std::adjacent_find(fixed.begin(),fixed.end())!=fixed.end())
+            throw std::invalid_argument("Mesh extension requires sorted unique owned constraints");
+        l=make_field_layout(mesh,3,{{"mesh",{0,1,2}}});
+        for(std::size_t i=0;i<fixed.size();++i)
+            if(fixed[i]<l.begin||fixed[i]>=l.begin+l.owned||!std::isfinite(values[i]))
+                throw std::invalid_argument("Invalid mesh extension boundary data");
+        x=coordinates(mesh);
+        geometry.reserve(mesh.cells.size());
+        for(const auto& cell:mesh.cells)geometry.push_back(tet4_geometry(local(cell,x)));
+    });
+    double parameters[12]{double(static_cast<int>(o.method)),o.weight_power,o.poisson};
+    for(int i=0;i<9;++i)parameters[3+i]=o.metric[i];
+    double canonical[12];std::copy(parameters,parameters+12,canonical);
+    collective::check(comm,MPI_Bcast(canonical,12,MPI_DOUBLE,0,comm));
+    int supplied[]{!coefficients.empty(),!o.cell_metrics.empty(),!fixed.empty()};
+    collective::check(comm,MPI_Allreduce(MPI_IN_PLACE,supplied,3,MPI_INT,MPI_MAX,comm));
+    collective::local_stage(comm,"Mesh extension options",[&] {
+        if(!std::equal(parameters,parameters+12,canonical)||!supplied[2]||
+           (supplied[0]&&coefficients.size()!=mesh.cells.size())||
+           (supplied[1]&&o.cell_metrics.size()!=mesh.cells.size()))
+            throw std::invalid_argument("Mesh extension options differ across ranks or have no constraints");
+    });
+    double volume=0;for(const auto& g:geometry)volume+=g.volume;
+    collective::check(comm,MPI_Allreduce(MPI_IN_PLACE,&volume,1,MPI_DOUBLE,MPI_SUM,comm));
+    if(!(volume>0)||!std::isfinite(volume)||mesh.global_cells<=0)
+        throw std::invalid_argument("Invalid global mesh extension volume");
+    const double mean=volume/mesh.global_cells;
     LinearSystem system(comm,l);
-    for(std::size_t e=0;e<mesh.cells.size();++e) {
-        const auto& cell=mesh.cells[e];const auto g=tet4_geometry(local(cell,x));
-        const auto ids=indices(cell,l);
-        double w=coefficients.empty()?1:coefficients[e];
-        if(!(w>0)||!std::isfinite(w))throw std::invalid_argument("Invalid mesh diffusion coefficient");
-        Matrix k{};State zero{};
-        if(o.method==Method::linear_elasticity) {
-            const auto nu=o.poisson;
-            k=elasticity(g,nu/((1+nu)*(1-2*nu)),.5/(1+nu),w*g.volume);
-        } else if(o.method==Method::laplace&&w==1) k=vector_laplace(g);
-        else k=tensor_diffusion(g,o.metric,w);
-        system.add(Tet4Vector::dofs,ids.data(),k.data(),zero.data());
-    }
+    collective::local_stage(comm,"Mesh extension assembly",[&] {
+        for(std::size_t e=0;e<mesh.cells.size();++e) {
+            const auto& cell=mesh.cells[e];const auto& g=geometry[e];const auto ids=indices(cell,l);
+            double w=supplied[0]?coefficients[e]:
+                (o.method==Method::weighted_laplace?std::pow(mean/g.volume,o.weight_power):1.);
+            if(!(w>0)||!std::isfinite(w))throw std::invalid_argument("Invalid mesh diffusion coefficient");
+            const auto& metric=supplied[1]?o.cell_metrics[e]:o.metric;
+            Matrix k{};State zero{};
+            if(o.method==Method::linear_elasticity) {
+                const auto nu=o.poisson;
+                k=elasticity(g,nu/((1+nu)*(1-2*nu)),.5/(1+nu),w*g.volume);
+            } else if(o.method==Method::laplace&&w==1) k=vector_laplace(g);
+            else k=tensor_diffusion(g,metric,w);
+            for(double v:k)if(!std::isfinite(v))throw std::invalid_argument("Nonfinite mesh stiffness");
+            system.add(Tet4Vector::dofs,ids.data(),k.data(),zero.data());
+        }
+    });
     system.constrain(fixed,values);
     return system.solve(o.solver,false).values;
 }
+
 Result optimize(MPI_Comm comm,const MeshPartition& mesh,const Options& o) {
     validate(o);
     int size=0; if(MPI_Comm_size(comm,&size)!=MPI_SUCCESS||size!=1||mesh.ranks!=1||
         mesh.owned_nodes!=mesh.nodes.size()||mesh.topological_dimension!=3||
-        mesh.general3d||mesh.reference_projection||mesh.cells.empty())
+        mesh.general3d||mesh.reference_projection||mesh.cells.empty()||
+        (!o.cell_metrics.empty()&&o.cell_metrics.size()!=mesh.cells.size()))
         throw std::invalid_argument("Static meshopt v1 requires a complete serial Tet4 mesh");
     auto original=coordinates(mesh),x=original;
     Result result;result.before=quality(mesh,x);result.after=result.before;
@@ -191,7 +218,7 @@ Result optimize(MPI_Comm comm,const MeshPartition& mesh,const Options& o) {
     double scale=0;for(int c=0;c<3;++c)scale=std::max(scale,high[c]-low[c]);
     if(!(scale>0)||!std::isfinite(scale))throw std::invalid_argument("Invalid mesh scale");
     for(auto& p:x)for(int c=0;c<3;++c)p[c]=(p[c]-low[c])/scale;
-    const auto initial=x;const auto q0=quality(mesh,x);
+    const auto q0=quality(mesh,x);
     std::vector<bool> locked(x.size(),false);
     for(const auto& face:mesh.boundary) for(auto a:face.nodes) locked.at(a)=true;
     // Also lock nodes touching more than one material region even when not tagged.
@@ -209,12 +236,24 @@ Result optimize(MPI_Comm comm,const MeshPartition& mesh,const Options& o) {
     }
     std::vector<double> volumes;std::vector<Target> targets;
     const bool is_graph=o.method==Method::laplace||o.method==Method::weighted_laplace||o.method==Method::metric_graph;
-    for(const auto& cell:mesh.cells) {
-        const auto g=tet4_geometry(local(cell,x));volumes.push_back(g.volume);
+    std::vector<MetricFactor> factors;
+    double inverse_density_sum=0;
+    if(o.method==Method::mmpde||o.method==Method::tmop_tet4) {
+        factors.reserve(mesh.cells.size());
+        for(std::size_t e=0;e<mesh.cells.size();++e) {
+            factors.push_back(factor(o.cell_metrics.empty()?o.metric:o.cell_metrics[e]));
+            inverse_density_sum+=factors.back().inverse_density;
+        }
+        if(!(inverse_density_sum>0)||!std::isfinite(inverse_density_sum))
+            throw std::invalid_argument("Invalid total mesh target density");
+    }
+    for(std::size_t e=0;e<mesh.cells.size();++e) {
+        const auto g=tet4_geometry(local(mesh.cells[e],x));volumes.push_back(g.volume);
         if(!is_graph) {
             // MMPDE variant targets uniform volume; the static hyperelastic
             // target preserves the initial local size distribution.
-            const auto t=target(o.method==Method::mmpde?q0.volume/mesh.cells.size():g.volume);
+            const auto t=factors.empty()?target(g.volume):
+                metric_target(q0.volume*(factors[e].inverse_density/inverse_density_sum),factors[e]);
             targets.push_back({t,tet4_geometry(t)});
         }
     }
@@ -239,7 +278,7 @@ Result optimize(MPI_Comm comm,const MeshPartition& mesh,const Options& o) {
             for(std::size_t e=0;e<mesh.cells.size();++e) {
                 const auto& cell=mesh.cells[e];const auto ids=indices(cell,l);
                 const auto w=o.method==Method::laplace?1.:std::pow(mean/volumes[e],o.weight_power);
-                const auto k=graph(local(cell,x),w,o);State zero{};
+                const auto k=graph(local(cell,x),w,o,o.cell_metrics.empty()?o.metric:o.cell_metrics[e]);State zero{};
                 system.add(Tet4Vector::dofs,ids.data(),k.data(),zero.data());
             }
             system.constrain(fixed,prescribed);
@@ -316,7 +355,7 @@ Result optimize(MPI_Comm comm,const MeshPartition& mesh,const Options& o) {
         };
         NonlinearAssemblyPhases phases;
         // Exact Jv for existing hyperelastic material; Winslow uses assembled AD.
-        if(o.method==Method::hyperelastic) {
+        if(o.matrix_free) {
             phases.jacobian_action=[&](const std::vector<double>& state,const std::vector<double>& direction,Vec r) {
                 const auto y=unpack(state);
                 for(std::size_t e=0;e<mesh.cells.size();++e) {
@@ -332,7 +371,8 @@ Result optimize(MPI_Comm comm,const MeshPartition& mesh,const Options& o) {
                 }
             };
         }
-        const auto solved=system.solve(o.solver,pack(x),fixed,prescribed,assemble,phases);
+        auto solver=o.solver;solver.maximum_iterations=std::min(solver.maximum_iterations,o.iterations);
+        const auto solved=system.solve(solver,pack(x),fixed,prescribed,assemble,phases);
         result.nonlinear_iterations=solved.iterations;result.linear_iterations=solved.linear_iterations;
         const auto candidate=unpack(solved.values);
         bool ok=false;

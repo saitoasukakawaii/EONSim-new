@@ -1,5 +1,9 @@
 # EONSim Codex Session Log
 
+## MOPT-01～15 · 2026-12-13
+
+Baseline 9b871e4; first source 4e257b5. Connector source upload and static review only. No MPI/PETSc toolchain in active environment, so no claimed local CTest success. Added targeted CI tests and preserved prior FSI evidence.
+
 ## STABILIZE-01～08 · 2026-12-13
 
 1022～1036 分项记录保留失败与补验。1031 只做真实筛查，未重跑 80 步。[验收记录](STABILIZE_01_08.md)

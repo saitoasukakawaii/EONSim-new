@@ -1,5 +1,9 @@
 # EONSim Knowledge Log
 
+## MOPT-01～15 · 2026-12-13
+
+A static coordinate optimizer must use a target map or graph energy rather than homogeneous physical-domain displacement diffusion. Frozen SPD metric targets and regularized Winslow tangent use shared FEM/PETSc. Scope and unverified status are in [MOPT](../development/MOPT_01_15.md).
+
 ## STABILIZE-01～08 · 2026-12-13
 
 阶段位移、Tet4 度量和梯度累加的逐层舍入复核解释了 B80 第二次校正的主要误差。传统 Neo-Hookean 增加微剪切解析判据。[验收记录](../development/STABILIZE_01_08.md)

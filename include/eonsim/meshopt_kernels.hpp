@@ -51,4 +51,8 @@ inline Tet4Vector::Matrix<double> tensor_diffusion(const Tet4Geometry& g,
     }
     return k;
 }
+// Inverse harmonic map energy and barrier, derivative w.r.t. physical
+// vertex coordinates, with the target geometry fixed during the solve.
+SolidElement regularized_winslow_element(const Tet4Geometry& target,
+    const Tet4Topology::Nodal<Point>& coordinates,bool tangent=true);
 }

@@ -1,5 +1,9 @@
 # EONSim Codex Task Queue
 
+## MOPT-01～15 · 2026-12-13
+
+MOPT candidate: verify local energy/derivatives, CLI, collective extension, EONMesh cross-repo integration; high-order TMOP, advanced FSI coupling and distributed static optimization remain open.
+
 ## STABILIZE-01～08 · 2026-12-13
 
 继续处理 B80 阶段位移舍入、历史资格缺口和真实断线恢复验收。946 保留 UNKNOWN。正式性能扫描未启动。[验收记录](STABILIZE_01_08.md)

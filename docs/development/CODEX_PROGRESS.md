@@ -1,5 +1,9 @@
 # EONSim Codex Development Progress
 
+## MOPT-01～15 · 2026-12-13
+
+Candidate implementation uploaded; shared kernels, affine Tet4 graph/target optimization, CLI and meshopt protocol 1. No actual PETSc build yet; do not mark MOPT acceptance complete.
+
 ## STABILIZE-01～08 · 2026-12-13
 
 已完成求解器、弱式、连续计时核验和持久恢复改动。B80 行门槛仍 FAIL，CI 规则单独人工审查。[验收记录](STABILIZE_01_08.md)

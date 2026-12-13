@@ -49,7 +49,7 @@ int integer(const std::string& s) {
 int main(int argc,char** argv) {
     if(argc==2&&std::string(argv[1])=="--version"){std::cout<<"eonsim-meshopt protocol 1\n";return 0;}
     if(argc==2&&std::string(argv[1])=="--help"){
-        std::cout<<"eonsim-meshopt --input mesh.msh --output out.msh --report report.json --method laplace|weighted-laplace|metric-graph|linear-elasticity|hyperelastic|winslow|mmpde [--iterations N] [--min-ratio Q] [--min-relative-volume V] [--weight-power P] [--metric-x X --metric-y Y --metric-z Z] [-- PETSc options]\n";return 0;
+        std::cout<<"eonsim-meshopt --input mesh.msh --output out.msh --report report.json --method laplace|weighted-laplace|metric-graph|linear-elasticity|hyperelastic|winslow|mmpde|tmop-tet4 [--iterations N] [--min-ratio Q] [--min-relative-volume V] [--weight-power P] [--metric-x X --metric-y Y --metric-z Z] [--matrix-free 0|1] [-- PETSc options]\n";return 0;
     }
     try {
         Options o;std::string method="laplace";fs::path input,output,report;
@@ -61,6 +61,7 @@ int main(int argc,char** argv) {
             if(k=="--input")input=v;else if(k=="--output")output=v;else if(k=="--report")report=v;
             else if(k=="--method")method=v;else if(k=="--iterations")o.iterations=integer(v);
             else if(k=="--min-ratio")o.min_ratio=number(v);else if(k=="--min-relative-volume")o.min_relative_volume=number(v);
+            else if(k=="--matrix-free"){const auto flag=integer(v);if(flag!=0&&flag!=1)throw std::invalid_argument("matrix-free must be 0 or 1");o.matrix_free=flag!=0;}
             else if(k=="--weight-power")o.weight_power=number(v);else if(k=="--poisson")o.poisson=number(v);
             else if(k=="--metric-x")o.metric[0]=number(v);else if(k=="--metric-y")o.metric[4]=number(v);else if(k=="--metric-z")o.metric[8]=number(v);
             else throw std::invalid_argument("Unknown meshopt option: "+k);
@@ -68,7 +69,7 @@ int main(int argc,char** argv) {
         const std::map<std::string,Options::Method> methods{
             {"laplace",Options::Method::laplace},{"weighted-laplace",Options::Method::weighted_laplace},
             {"metric-graph",Options::Method::metric_graph},{"linear-elasticity",Options::Method::linear_elasticity},
-            {"hyperelastic",Options::Method::hyperelastic},{"winslow",Options::Method::winslow},{"mmpde",Options::Method::mmpde}};
+            {"hyperelastic",Options::Method::hyperelastic},{"winslow",Options::Method::winslow},{"mmpde",Options::Method::mmpde},{"tmop-tet4",Options::Method::tmop_tet4}};
         o.method=methods.at(method);
         if(input.empty()||output.empty()||report.empty()||fs::exists(output)||fs::exists(report)||
            fs::absolute(output).lexically_normal()==fs::absolute(report).lexically_normal())
@@ -90,7 +91,19 @@ int main(int argc,char** argv) {
                 write_mesh(temp,m,result);
                 const auto check=read_gmsh22(temp);
                 if(check.nodes.size()!=m.nodes.size()||check.cells.size()!=m.cells.size()||
-                   check.boundary.size()!=m.boundary.size())throw std::runtime_error("Meshopt output roundtrip count mismatch");
+                   check.boundary.size()!=m.boundary.size()||check.physical_names!=m.physical_names)
+                    throw std::runtime_error("Meshopt output roundtrip count/name mismatch");
+                for(std::size_t i=0;i<m.nodes.size();++i)
+                    if(check.nodes[i].global_id!=m.nodes[i].global_id||check.nodes[i].position!=result.coordinates[i])
+                        throw std::runtime_error("Meshopt output roundtrip vertex mismatch");
+                for(std::size_t i=0;i<m.cells.size();++i)
+                    if(check.cells[i].global_id!=m.cells[i].global_id||check.cells[i].nodes!=m.cells[i].nodes||
+                       check.cells[i].physical_tag!=m.cells[i].physical_tag)
+                        throw std::runtime_error("Meshopt output roundtrip cell mismatch");
+                for(std::size_t i=0;i<m.boundary.size();++i)
+                    if(check.boundary[i].global_id!=m.boundary[i].global_id||check.boundary[i].nodes!=m.boundary[i].nodes||
+                       check.boundary[i].physical_tag!=m.boundary[i].physical_tag)
+                        throw std::runtime_error("Meshopt output roundtrip face mismatch");
                 std::ofstream out(rt);out.exceptions(std::ios::failbit|std::ios::badbit);
                 out<<std::setprecision(17)<<"{\"protocol\":1,\"method\":\""<<method<<"\",\"status\":\""<<result.status
                    <<"\",\"accepted_steps\":"<<result.accepted_steps<<",\"rejected_steps\":"<<result.rejected_steps

@@ -5,9 +5,13 @@
 
 namespace eonsim::meshopt {
 struct Options {
-    enum class Method { laplace, weighted_laplace, metric_graph, linear_elasticity, hyperelastic, winslow, mmpde };
+    enum class Method { laplace, weighted_laplace, metric_graph, linear_elasticity, hyperelastic, winslow, mmpde, tmop_tet4 };
     Method method=Method::laplace;
     Space3::Tensor<double> metric{{1,0,0,0,1,0,0,0,1}};
+    // Optional local SPD tensors: one per Tet4; for static target models
+    // they set shape and the target volume density. No global field copies.
+    std::vector<Space3::Tensor<double>> cell_metrics;
+    bool matrix_free=false; // Opt-in exact action for M94 target models.
     double weight_power=0.5, poisson=0.25, min_ratio=0, min_relative_volume=1e-6;
     int iterations=20, backtracks=24;
     SolverConfig solver{};

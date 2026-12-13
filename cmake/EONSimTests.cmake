@@ -603,6 +603,18 @@
             --work "${CMAKE_CURRENT_BINARY_DIR}/parallel_verification")
     set_tests_properties(poisson_parallel PROPERTIES
         TIMEOUT 120 ENVIRONMENT "OMP_NUM_THREADS=1;OPENBLAS_NUM_THREADS=1;MKL_NUM_THREADS=1")
+    add_executable(verify_meshopt_kernels tests/verify_meshopt_kernels.cpp)
+    target_link_libraries(verify_meshopt_kernels PRIVATE EONSim::meshopt_kernels)
+    add_test(NAME meshopt_kernels COMMAND verify_meshopt_kernels)
+    set_tests_properties(meshopt_kernels PROPERTIES LABELS "core;rank-1")
+    add_executable(verify_meshopt_extension tests/verify_meshopt_extension.cpp)
+    target_link_libraries(verify_meshopt_extension PRIVATE EONSim::meshopt)
+    foreach(ranks 1 2)
+        add_test(NAME meshopt_extension_mpi${ranks} COMMAND "${MPIEXEC_EXECUTABLE}" -n ${ranks}
+            $<TARGET_FILE:verify_meshopt_extension> "${CMAKE_CURRENT_SOURCE_DIR}/cases/poisson/cube.msh"
+            "${CMAKE_CURRENT_BINARY_DIR}/meshopt_partition_${ranks}")
+        set_tests_properties(meshopt_extension_mpi${ranks} PROPERTIES TIMEOUT 60 PROCESSORS ${ranks} LABELS "core;rank-${ranks}")
+    endforeach()
     add_test(NAME meshopt_tet4_cli COMMAND "${Python3_EXECUTABLE}"
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_meshopt.py" $<TARGET_FILE:eonsim-meshopt>)
     set_tests_properties(meshopt_tet4_cli PROPERTIES TIMEOUT 180 LABELS "core;rank-1")
