@@ -615,6 +615,9 @@
             "${CMAKE_CURRENT_BINARY_DIR}/meshopt_partition_${ranks}")
         set_tests_properties(meshopt_extension_mpi${ranks} PROPERTIES TIMEOUT 60 PROCESSORS ${ranks} LABELS "core;rank-${ranks}")
     endforeach()
+    add_test(NAME meshopt_fsi_tensor COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_meshopt_fsi.py" $<TARGET_FILE:eonsim> "${MPIEXEC_EXECUTABLE}")
+    set_tests_properties(meshopt_fsi_tensor PROPERTIES TIMEOUT 180 PROCESSORS 2 LABELS "core;rank-1;rank-2")
     add_test(NAME meshopt_tet4_cli COMMAND "${Python3_EXECUTABLE}"
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_meshopt.py" $<TARGET_FILE:eonsim-meshopt>)
     set_tests_properties(meshopt_tet4_cli PROPERTIES TIMEOUT 180 LABELS "core;rank-1")

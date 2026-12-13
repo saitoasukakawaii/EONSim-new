@@ -221,6 +221,8 @@ std::uint64_t fsi_state_signature(const MeshPartition& mesh,const Config& config
     if(f.stabilization_time_scale) signature_values.insert(signature_values.end(),{20512.,*f.stabilization_time_scale});
     if(f.regular_tet_stabilization) signature_values.insert(signature_values.end(),{20514.,1.});
     if(coupled_mesh) signature_values.insert(signature_values.end(),{20518.,*f.mesh_elasticity_poisson});
+    if(f.mesh_diffusion_power)signature_values.insert(signature_values.end(),{20541.,*f.mesh_diffusion_power});
+    if(f.mesh_diffusion_tensor){signature_values.push_back(20542.);signature_values.insert(signature_values.end(),f.mesh_diffusion_tensor->begin(),f.mesh_diffusion_tensor->end());}
     if(f.backflow_stabilization>0) signature_values.insert(signature_values.end(),{20519.,f.backflow_stabilization});
     if(f.grad_div_viscosity>0) signature_values.insert(signature_values.end(),{20509.,f.grad_div_viscosity});
     for(const auto& outlet:outlets) signature_values.insert(signature_values.end(),{20511.,double(outlet.tag),outlet.proximal_resistance,

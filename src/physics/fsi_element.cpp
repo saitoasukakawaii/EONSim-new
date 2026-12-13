@@ -11,6 +11,19 @@ namespace eonsim {
 FsiElementData::FsiElementData(const Tet4Topology::Nodal<Point>& coordinates)
     :reference(coordinates),reference_geometry(tet4_geometry(reference)),
      mesh_stiffness(poisson_element(reference_geometry,1,0).stiffness) {}
+namespace {
+Tet4Scalar::Matrix<double> checked_mesh_diffusion(const Tet4Geometry& g,
+        const Space3::Tensor<double>& metric,double coefficient) {
+    meshopt::validate_metric(metric);
+    if(!(coefficient>0)||!std::isfinite(coefficient))
+        throw std::invalid_argument("FSI mesh diffusion coefficient must be positive and finite");
+    return meshopt::scalar_tensor_diffusion(g,metric,coefficient);
+}
+}
+FsiElementData::FsiElementData(const Tet4Topology::Nodal<Point>& coordinates,
+        const Space3::Tensor<double>& metric,double coefficient)
+    :reference(coordinates),reference_geometry(tet4_geometry(reference)),
+     mesh_stiffness(checked_mesh_diffusion(reference_geometry,metric,coefficient)) {}
 FsiStepMeshElasticity::FsiStepMeshElasticity(const Tet4Topology::Nodal<Point>& reference,
     const Tet4Vector::State<double>& accepted,double poisson):accepted_displacement(accepted) {
     if(!(poisson>-1&&poisson<.5)) throw std::runtime_error("Invalid FSI mesh elasticity Poisson ratio");

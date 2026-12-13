@@ -39,16 +39,26 @@ inline void validate_metric(const Space3::Tensor<double>& d) {
         } else l[i][j]=q/l[j][j];
     }
 }
-inline Tet4Vector::Matrix<double> tensor_diffusion(const Tet4Geometry& g,
+inline Tet4Scalar::Matrix<double> scalar_tensor_diffusion(const Tet4Geometry& g,
         const Space3::Tensor<double>& d,double coefficient=1) {
-    Tet4Vector::Matrix<double> k{};
-    for(int a=0;a<4;++a) for(int b=0;b<4;++b) {
+    Tet4Scalar::Matrix<double> k{};
+    // Fill symmetric pairs together to preserve SPD algebra under roundoff.
+    for(int a=0;a<4;++a) for(int b=a;b<4;++b) {
         double value=0;
         for(int i=0;i<3;++i) for(int j=0;j<3;++j)
             value+=g.gradients[a][i]*d[3*i+j]*g.gradients[b][j];
-        for(int c=0;c<3;++c)
-            k[Tet4Vector::matrix(Tet4Vector::dof(a,c),Tet4Vector::dof(b,c))]=coefficient*g.volume*value;
+        value=coefficient*g.volume*value;
+        if(!std::isfinite(value))throw std::invalid_argument("Nonfinite tensor diffusion stiffness");
+        k[Tet4Scalar::matrix(a,b)]=k[Tet4Scalar::matrix(b,a)]=value;
     }
+    return k;
+}
+inline Tet4Vector::Matrix<double> tensor_diffusion(const Tet4Geometry& g,
+        const Space3::Tensor<double>& d,double coefficient=1) {
+    const auto scalar=scalar_tensor_diffusion(g,d,coefficient);
+    Tet4Vector::Matrix<double> k{};
+    for(int a=0;a<4;++a)for(int b=0;b<4;++b)for(int c=0;c<3;++c)
+        k[Tet4Vector::matrix(Tet4Vector::dof(a,c),Tet4Vector::dof(b,c))]=scalar[Tet4Scalar::matrix(a,b)];
     return k;
 }
 // Inverse harmonic map energy and barrier, derivative w.r.t. physical
