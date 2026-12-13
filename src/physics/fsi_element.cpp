@@ -74,10 +74,10 @@ RegularMetric<S> regular_metric(const FsiElementData& data,const SimplexGeometry
     return {data.fluid.density*sqrt(frequency*frequency+advection+36*nu*nu*square),trace};
 }
 
-template<class S>
+template<class S,class OldState>
 auto metric_fluid_residual(const FsiElementData& data,const SimplexGeometry<Tet4Topology,S>& geometry,
                            const Tet4Flow::State<S>& fluid,const Tet4Topology::Nodal<Space3::Vector<S>>& mesh_velocity,
-                           double* evaluated_tau) {
+                           double* evaluated_tau,const OldState& old) {
     Tet4Topology::Nodal<Space3::Vector<S>> relative{};
     Space3::Vector<S> sum{};
     if(data.fluid.convection) for(int a=0;a<Tet4Topology::nodes;++a) for(int i=0;i<Space3::dimension;++i) {
@@ -87,7 +87,7 @@ auto metric_fluid_residual(const FsiElementData& data,const SimplexGeometry<Tet4
     const auto value=regular_metric(data,geometry,[&](int a,int i)->const S& {return relative[a][i];},sum.data());
     const S tau=1/value.inverse_tau,grad_div=value.inverse_tau/value.trace;
     if(evaluated_tau) *evaluated_tau=primal(tau);
-    return fluid_residual(geometry,data.fluid,fluid,data.previous_fluid,mesh_velocity,tau,grad_div);
+    return fluid_residual(geometry,data.fluid,fluid,old,mesh_velocity,tau,grad_div);
 }
 
 template<class S>
@@ -149,7 +149,7 @@ Tet4Flow::State<S> fluid_ale_residual(const FsiElementData& data,const Tet4Ale::
     }
     if(pressure_columns) pressure_columns->tau=data.fluid.tau;
     auto residual=data.regular_metric_dt>0?
-        metric_fluid_residual(data,geometry,fluid,velocity,pressure_columns?&pressure_columns->tau:nullptr):
+        metric_fluid_residual(data,geometry,fluid,velocity,pressure_columns?&pressure_columns->tau:nullptr,data.previous_fluid):
         fluid_residual(geometry,data.fluid,fluid,data.previous_fluid,velocity);
     if(data.backflow_stabilization>0) add_pressure_face_backflow(data,x,fluid,velocity,residual);
     return residual;
@@ -265,6 +265,66 @@ Tet4Ale::State<double> fsi_element_residual(const FsiElementData& data,const Tet
     add_mesh(data,x,result,nullptr);
     add_inlet_pressure(data,coordinates,result,nullptr);
     return result;
+}
+FsiElementHistory fsi_element_history(const FsiElementData& data,const Tet4Ale::State<double>& x){
+    // The same volume and backflow residual expressions as the state kernel.
+    // 12 old velocity lanes, 12 reference mesh displacement lanes, one
+    // passive-cell tau lane (zero for current-metric stabilization).
+    using D=Dual<25>;
+    const auto coordinates=current_coordinates(data,x);
+    const auto g=tet4_geometry(coordinates);
+    SimplexGeometry<Tet4Topology,D> geometry{};geometry.volume=g.volume;
+    Tet4Ale::State<D> trial{};Tet4Flow::State<D> fluid{},old{};
+    Tet4Topology::Nodal<Space3::Vector<D>> velocity{};
+    for(int i=0;i<Tet4Ale::dofs;++i)trial[i]=x[i];
+    for(int i=0;i<Tet4Flow::dofs;++i){
+        fluid[i]=x[Tet4Ale::dof(Tet4Flow::node(i),Tet4Flow::component(i))];old[i]=data.previous_fluid[i];
+    }
+    for(int a=0;a<4;++a)for(int c=0;c<3;++c){
+        geometry.gradients[a][c]=g.gradients[a][c];
+        const int lane=3*a+c;
+        old[Tet4Flow::dof(a,c)].derivative[lane]=1.;
+        if(data.fluid.convection||data.backflow_stabilization>0){
+            D previous(data.previous_mesh[a][c]);previous.derivative[12+lane]=1.;
+            velocity[a][c]=(trial[Tet4Ale::dof(a,Tet4Ale::mesh_offset+c)]-previous)/data.mesh_velocity_dt(a);
+        }
+    }
+    D tau(data.fluid.tau);tau.derivative[24]=1.;
+    auto residual=data.regular_metric_dt>0?metric_fluid_residual(data,geometry,fluid,velocity,nullptr,old):
+        fluid_residual(geometry,data.fluid,fluid,old,velocity,tau,D(data.fluid.grad_div_viscosity));
+    if(data.backflow_stabilization>0)add_pressure_face_backflow(data,trial,fluid,velocity,residual);
+    FsiElementHistory out{};
+    for(int i=0;i<Tet4Flow::dofs;++i){
+        const int row=Tet4Ale::dof(Tet4Flow::node(i),Tet4Flow::component(i));
+        out.tau[row]=residual[i].derivative[24];
+        for(int a=0;a<4;++a)for(int c=0;c<3;++c){
+            const int lane=3*a+c;
+            out.reference[Tet4Ale::matrix(row,Tet4Ale::dof(a,c))]=residual[i].derivative[lane];
+            out.reference[Tet4Ale::matrix(row,Tet4Ale::dof(a,Tet4Ale::mesh_offset+c))]=residual[i].derivative[12+lane];
+        }
+    }
+    // Accepted-geometry mesh elasticity: derivative of K(X+d_n)(d-d_n).
+    // Volume quadrature weight is fixed in the production mesh kernel.
+    if(const auto* step=data.step_mesh_elasticity){
+        Tet4Vector::State<double> increment{};
+        for(int i=0;i<12;++i)increment[i]=x[Tet4Ale::dof(i/3,Tet4Ale::mesh_offset+i%3)]-step->accepted_displacement[i];
+        for(int b=0;b<4;++b)for(int k=0;k<3;++k){
+            Tet4Topology::Nodal<Point> dg{};
+            for(int a=0;a<4;++a)for(int j=0;j<3;++j)dg[a][j]=-step->gradients[a][k]*step->gradients[b][j];
+            for(int a=0;a<4;++a)for(int i=0;i<3;++i){
+                const int row=3*a+i,col=3*b+k;
+                double derivative=-step->stiffness[Tet4Vector::matrix(row,col)];
+                for(int c=0;c<4;++c)for(int j=0;j<3;++j){
+                    const double dK=linear_elastic_stiffness(dg[a],step->gradients[c],i,j,step->weighted_lambda,step->weighted_mu)
+                        +linear_elastic_stiffness(step->gradients[a],dg[c],i,j,step->weighted_lambda,step->weighted_mu);
+                    derivative+=dK*increment[3*c+j];
+                }
+                out.accepted_mesh[Tet4Ale::matrix(Tet4Ale::dof(a,Tet4Ale::mesh_offset+i),
+                    Tet4Ale::dof(b,Tet4Ale::mesh_offset+k))]=derivative;
+            }
+        }
+    }
+    return out;
 }
 FsiElementResult fsi_element(const FsiElementData& data,const Tet4Ale::State<double>& x)
 {
