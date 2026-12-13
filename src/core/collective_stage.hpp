@@ -41,4 +41,17 @@ void local_stage(MPI_Comm comm,const std::string& phase,Work&& work) {
     throw std::runtime_error(phase+" failed on rank "+std::to_string(first)+": "+reason.data());
 }
 
+// Only rank-local work belongs here. A fatal error on any rank takes
+// precedence over retry, even if another rank rejected its trial.
+template<class Retry,class Work>
+void trial_stage(MPI_Comm comm,const std::string& phase,Work&& work) {
+    int rejected=0,any=0;
+    collective::local_stage(comm,phase,[&] {
+        try { work(); }
+        catch(const Retry&) { rejected=1; }
+    });
+    collective::check(comm,MPI_Allreduce(&rejected,&any,1,MPI_INT,MPI_MAX,comm));
+    if(any) throw Retry(phase+" rejected on at least one rank");
+}
+
 } // namespace eonsim::collective

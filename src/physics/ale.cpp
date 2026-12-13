@@ -1,7 +1,7 @@
 #include "eonsim/ale.hpp"
 #include "eonsim/time_step.hpp"
 #include "eonsim/time_integration.hpp"
-#include "standalone_step.hpp"
+#include "../core/collective_stage.hpp"
 #include "eonsim/motion.hpp"
 #include "eonsim/fluid_element.hpp"
 #include "eonsim/field_layout.hpp"
@@ -55,7 +55,7 @@ AleResult solve_ale(MPI_Comm comm,const MeshPartition& mesh,const Config& config
         std::map<std::string,std::size_t> sizes{{"fluid",accepted.size()},{"mesh",dn.size()}};
         if(bdf2) { sizes["previous_fluid"]=accepted.size(); sizes["previous_mesh"]=dn.size(); sizes["time_metadata"]=1; }
         if(alpha) { sizes["fluid_rate"]=fluid_rate.size(); sizes["mesh_velocity"]=mesh_rate.size(); sizes["mesh_acceleration"]=mesh_acceleration.size(); sizes["time_metadata"]=1; }
-        const auto saved=standalone::restart(comm,config.time_integration.scheme,false,[&] {
+        const auto saved=read_standalone_checkpoint(comm,config.time_integration.scheme,false,[&] {
             return read_checkpoint(config.restart,mesh,signature,sizes);
         });
         accepted=saved.fields.at("fluid"); dn=saved.fields.at("mesh");

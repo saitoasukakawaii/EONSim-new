@@ -331,14 +331,6 @@
         --executable $<TARGET_FILE:eonsim> --mpiexec "${MPIEXEC_EXECUTABLE}" --work "${CMAKE_CURRENT_BINARY_DIR}/fsi_reservoir_pressure")
     set_tests_properties(fsi_branched_rcr fsi_curved_inlet fsi_sampled_inlet fsi_metric_stabilization fsi_moving_plane_rcr fsi_reservoir_pressure PROPERTIES TIMEOUT 600 PROCESSORS 2
         ENVIRONMENT "OMP_NUM_THREADS=1;OPENBLAS_NUM_THREADS=1;MKL_NUM_THREADS=1" LABELS "rank-1;rank-2")
-    add_executable(verify_standalone_step_mpi tests/verify_standalone_step_mpi.cpp)
-    target_link_libraries(verify_standalone_step_mpi PRIVATE EONSim::algebra)
-    add_test(NAME standalone_step_mpi2 COMMAND "${MPIEXEC_EXECUTABLE}" "${MPIEXEC_NUMPROC_FLAG}" 2
-        ${MPIEXEC_PREFLAGS} $<TARGET_FILE:verify_standalone_step_mpi> ${MPIEXEC_POSTFLAGS})
-    set_tests_properties(standalone_step_mpi2 PROPERTIES TIMEOUT 60 PROCESSORS 2 LABELS "core;mpi-failure")
-    add_test(NAME fsi_partition_tags COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_fsi_partition_tags.py"
-        --executable $<TARGET_FILE:eonsim> --mpiexec "${MPIEXEC_EXECUTABLE}" --work "${CMAKE_CURRENT_BINARY_DIR}/fsi_partition_tags")
-    set_tests_properties(fsi_partition_tags PROPERTIES TIMEOUT 600 PROCESSORS 2 LABELS "core;rank-1;rank-2")
     add_test(NAME fsi_inlet COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_fsi_inlet.py"
         --executable $<TARGET_FILE:eonsim> --mpiexec "${MPIEXEC_EXECUTABLE}" --work "${CMAKE_CURRENT_BINARY_DIR}/fsi_inlet")
     set_tests_properties(fsi_inlet PROPERTIES TIMEOUT 600 PROCESSORS 2

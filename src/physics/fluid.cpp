@@ -5,7 +5,7 @@
 #include "eonsim/fluid_boundary.hpp"
 #include "eonsim/boundary_geometry.hpp"
 #include "eonsim/quadrature.hpp"
-#include "standalone_step.hpp"
+#include "../core/collective_stage.hpp"
 #include "eonsim/fluid_element.hpp"
 #include "eonsim/field_layout.hpp"
 #include <algorithm>
@@ -90,7 +90,7 @@ FluidResult solve_fluid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
         std::map<std::string,std::size_t> sizes{{"fluid",accepted.size()}};
         if(bdf2) { sizes["time_previous"]=accepted.size(); sizes["time_metadata"]=1; }
         if(alpha) { sizes["time_rate"]=accepted.size(); sizes["time_metadata"]=1; }
-        const auto saved=standalone::restart(comm,config.time_integration.scheme,false,[&] {
+        const auto saved=read_standalone_checkpoint(comm,config.time_integration.scheme,false,[&] {
             return read_checkpoint(config.restart,mesh,signature,sizes);
         });
         accepted=saved.fields.at("fluid"); clock.restore(saved.step,saved.time,saved.next_dt);

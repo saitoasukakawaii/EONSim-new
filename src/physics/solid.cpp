@@ -4,7 +4,7 @@
 #include "eonsim/regions.hpp"
 #include "eonsim/fluid_boundary.hpp"
 #include "eonsim/boundary_geometry.hpp"
-#include "standalone_step.hpp"
+#include "../core/collective_stage.hpp"
 #include "eonsim/solid_element.hpp"
 #include "eonsim/field_layout.hpp"
 #include <algorithm>
@@ -77,7 +77,7 @@ SolidResult solve_solid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
             {"velocity",velocity.size()},{"acceleration",acceleration.size()},{"energy",1}};
         if(bdf2) { sizes["previous_displacement"]=displacement.size(); sizes["previous_velocity"]=velocity.size(); sizes["time_metadata"]=1; }
         if(alpha) sizes["time_metadata"]=1;
-        const auto saved=standalone::restart(comm,config.time_integration.scheme,true,[&] {
+        const auto saved=read_standalone_checkpoint(comm,config.time_integration.scheme,true,[&] {
             return read_checkpoint(config.restart,mesh,signature,sizes);
         });
         displacement=saved.fields.at("displacement"); velocity=saved.fields.at("velocity");
@@ -157,7 +157,7 @@ SolidResult solve_solid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
             }
         } else next_d=result.nonlinear.values;
         double local[2]{},energy[2]{};
-        standalone::trial_energy(comm,[&] {
+        collective::trial_stage<StepRejected>(comm,"Solid endpoint energy",[&] {
             for(std::size_t e=0;e<mesh.cells.size();++e) {
                 Tet4Vector::State<double> d,v;
                 for(int a=0;a<Tet4Topology::nodes;++a) for(int c=0;c<Space3::dimension;++c) {
