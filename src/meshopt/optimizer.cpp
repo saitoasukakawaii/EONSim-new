@@ -105,6 +105,45 @@ Geometry metric_target(double volume,const MetricFactor& f) {
     }
     return t;
 }
+// Freeze a proper polar rotation of the original map. A regular target
+// in the global canonical orientation would otherwise penalize rigid rotation.
+Geometry polar_target(Geometry t,const Geometry& x) {
+    const auto g=tet4_geometry(t);
+    double r[3][3]{};
+    double scale=0;
+    for(int i=0;i<3;++i)for(int j=0;j<3;++j) {
+        for(int a=1;a<4;++a)r[i][j]+=(x[a][i]-x[0][i])*g.gradients[a][j];
+        scale=std::max(scale,std::abs(r[i][j]));
+    }
+    if(!(scale>0)||!std::isfinite(scale))throw std::runtime_error("Invalid polar map");
+    for(auto& row:r)for(auto& v:row)v/=scale;
+    bool converged=false;
+    for(int iter=0;iter<80;++iter) {
+        double cof[3][3];
+        for(int i=0;i<3;++i)for(int j=0;j<3;++j)
+            cof[i][j]=r[(i+1)%3][(j+1)%3]*r[(i+2)%3][(j+2)%3]-
+                      r[(i+1)%3][(j+2)%3]*r[(i+2)%3][(j+1)%3];
+        double det=0;for(int j=0;j<3;++j)det+=r[0][j]*cof[0][j];
+        if(!(det>0)||!std::isfinite(det))throw std::runtime_error("Invalid polar determinant");
+        double change=0;
+        for(int i=0;i<3;++i)for(int j=0;j<3;++j) {
+            const double v=.5*(r[i][j]+cof[i][j]/det);
+            if(!std::isfinite(v))throw std::runtime_error("Nonfinite polar rotation");
+            change=std::max(change,std::abs(v-r[i][j]));r[i][j]=v;
+        }
+        if(change<1e-13){converged=true;break;}
+    }
+    if(!converged)throw std::runtime_error("Polar iteration did not converge");
+    for(int i=0;i<3;++i)for(int j=0;j<3;++j) {
+        double v=0;for(int k=0;k<3;++k)v+=r[k][i]*r[k][j];
+        if(std::abs(v-(i==j?1.:0.))>1e-11)throw std::runtime_error("Invalid polar orthogonality");
+    }
+    for(auto& p:t) {
+        const auto q=p;
+        for(int i=0;i<3;++i){p[i]=0;for(int j=0;j<3;++j)p[i]+=r[i][j]*q[j];}
+    }
+    return t;
+}
 struct Target { Geometry points; Tet4Geometry geometry; };
 SolidElement target_element(const Target& t,const Geometry& x,const Options& o,bool tangent) {
     if(o.method==Method::winslow) return regularized_winslow_element(t.geometry,x,tangent);
@@ -252,8 +291,9 @@ Result optimize(MPI_Comm comm,const MeshPartition& mesh,const Options& o) {
         if(!is_graph) {
             // MMPDE variant targets uniform volume; the static hyperelastic
             // target preserves the initial local size distribution.
-            const auto t=factors.empty()?target(g.volume):
+            auto t=factors.empty()?target(g.volume):
                 metric_target(q0.volume*(factors[e].inverse_density/inverse_density_sum),factors[e]);
+            if(o.method==Method::linear_elasticity)t=polar_target(t,local(mesh.cells[e],x));
             targets.push_back({t,tet4_geometry(t)});
         }
     }
