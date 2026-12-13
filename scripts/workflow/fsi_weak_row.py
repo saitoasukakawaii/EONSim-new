@@ -66,7 +66,9 @@ def element(x, d, acceleration, local, component, young, poisson, density, round
     return abs(det)*inertia/6, abs(det)*internal/6
 
 
-def replay(data, state, rhs, p, protocol, row, rounding=0):
+def replay(data, state, rhs, p, protocol, row, rounding=0, *, stage_fp64=None):
+    if stage_fp64 is None:
+        stage_fp64 = bool(rounding)
     require(0 <= row < len(state), "invalid row")
     node, slot = map(int, data["representative"][row])
     require(7 <= slot <= 9 and not data["interface"][node],
@@ -93,7 +95,7 @@ def replay(data, state, rhs, p, protocol, row, rounding=0):
                     rate = dec(data["solid_acceleration"][n, j])
                     disp.append(dec(data["solid_displacement"][n, j]) + h*(af-q)*old
                                 + af*h*h*(Decimal("0.5")-q)*rate + q*h*v)
-                    if rounding:
+                    if stage_fp64:
                         dt, alpha, beta_ratio = map(float, (h, af, q))
                         disp[-1] = dec(float(data["solid_displacement"][n,j])
                                        + dt*(alpha-beta_ratio)*float(old)
@@ -111,6 +113,16 @@ def replay(data, state, rhs, p, protocol, row, rounding=0):
         return dict(scope="diagnostic_only", row=row, node=node, slot=slot, cells=len(cells),
                     inertia=str(inertia), m94=str(internal), signed_error=str(error),
                     limit=str(cap), ratio=str(abs(error)/cap), exceeds=abs(error) > cap)
+
+
+def order_effects(base, stage, metric, both):
+    """Signed changes in residual units, not error bounds."""
+    with localcontext() as ctx:
+        ctx.prec = 60
+        b, s, m, sm = map(Decimal, (base, stage, metric, both))
+        return dict(stage_first=str(s-b), metric_after_stage=str(sm-s),
+                    metric_first=str(m-b), stage_after_metric=str(sm-m),
+                    interaction=str((sm-m)-(s-b)))
 
 
 def main():
@@ -133,6 +145,14 @@ def main():
         name: replay(data, state, rhs, weak.weak.Physics(**settings["physics"]),
                      weak.Protocol(**settings["protocol"]), args.row, mode)["signed_error"]
         for mode, name in enumerate(("stage", "metric", "gradient"), 1)}
+    # Compare stage-first and metric-first using the same four corners.
+    # Keep the original decision exclusively on the unrounded replay.
+    metric_only = replay(data, state, rhs, weak.weak.Physics(**settings["physics"]),
+                         weak.Protocol(**settings["protocol"]), args.row, 2, stage_fp64=False)
+    summary["metric_only_signed_error"] = metric_only["signed_error"]
+    summary["order_effects"] = order_effects(
+        summary["signed_error"], summary["cumulative_signed_error"]["stage"],
+        metric_only["signed_error"], summary["cumulative_signed_error"]["metric"])
     require(all(sha256(path) == hashes[key] for key, path in paths.items()), "changed input")
     print(json.dumps(dict(summary, inputs_sha256=hashes), allow_nan=False))
     return int(summary["exceeds"])
