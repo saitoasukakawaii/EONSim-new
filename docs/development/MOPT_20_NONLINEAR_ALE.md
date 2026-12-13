@@ -31,3 +31,5 @@ fully inverted prescribed displacement without modifying the accepted
 mesh. Candidate only: compiled numerical results pending.
 
 The local artificial material is built in the existing dependency-free kernel target with `meshopt_ale_kernels.hpp`; only the extension driver depends on MPI/PETSc. This avoids a reverse dependency from future FSI element kernels to the meshopt driver. Inherited the main-aligned CI block-trace mapping repair cfc96c6.
+
+MOPT-21/22 adds an opt-in conforming monolithic mesh law; see [MOPT-21/22](MOPT_21_22_MONOLITHIC_ALE.md). Independent extension remains available.

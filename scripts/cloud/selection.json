@@ -1,6 +1,7 @@
 {
   "schema": 1,
   "tests": {
+    "meshopt_fsi_nonlinear": {"targets":["eonsim"],"ranks":[1,2]},
     "meshopt_nonlinear_ale_mpi1": {"targets":["verify_meshopt_ale"],"ranks":[1]},
     "meshopt_nonlinear_ale_mpi2": {"targets":["verify_meshopt_ale"],"ranks":[2]},
     "meshopt_curved_hex": {"targets":["verify_meshopt_hex"],"ranks":[1]},
@@ -427,7 +428,8 @@
     {"paths":["tests/verify_meshopt_fsi.py","include/eonsim/meshopt_kernels.hpp","include/eonsim/fsi_element.hpp","src/physics/fsi_element.cpp","src/physics/fsi.cpp","src/physics/fsi/state.cpp","src/physics/fsi/assembly_workspace.cpp","src/core/config.cpp","include/eonsim/config.hpp","docs/schema/eonsim-case-v1.schema.json","cmake/EONSimTests.cmake","src/physics/fsi/*","src/physics/fsi_assembly_plan.cpp","src/physics/fsi_assembly_plan.hpp","src/physics/fsi_inlet.cpp","src/physics/fsi_inlet.hpp","src/physics/fsi_rcr_port.cpp","src/physics/fsi_rcr_port.hpp","src/physics/fsi_output.cpp","src/physics/fsi_output_stage.hpp","include/eonsim/fsi.hpp","cases/fsi/generate_domains.py","cases/poisson/generate_mesh.py"],"tests":["meshopt_fsi_tensor"],"python":[]},
     {"paths":["include/eonsim/meshopt_hex*.hpp","src/meshopt/hex_*.cpp","tests/verify_meshopt_hex.cpp","include/eonsim/hyperelastic.hpp","src/physics/hyperelastic.cpp","include/eonsim/scalar_hex_space.hpp","src/fem/scalar_hex_space.cpp","CMakeLists.txt","cmake/EONSimModules.cmake","cmake/EONSimTests.cmake"],"tests":["meshopt_curved_hex"],"python":[]},
     {"paths":["include/eonsim/meshopt_ale.hpp","include/eonsim/meshopt_ale_kernels.hpp","include/eonsim/meshopt.hpp","include/eonsim/meshopt_kernels.hpp","src/meshopt/ale_*.cpp","src/meshopt/optimizer.cpp","tests/verify_meshopt_ale.cpp","include/eonsim/solid_element.hpp","src/physics/solid_element.cpp","include/eonsim/hyperelastic.hpp","src/physics/hyperelastic.cpp","cases/poisson/cube.msh","CMakeLists.txt","cmake/EONSimModules.cmake","cmake/EONSimTests.cmake"],"tests":["meshopt_nonlinear_ale_mpi1","meshopt_nonlinear_ale_mpi2"],"python":[]},
-    {"paths":["scripts/workflow/block_trace.py","tests/test_async_block_trace.py"],"tests":[],"python":["tests/test_async_block_trace.py"]}
+    {"paths":["scripts/workflow/block_trace.py","tests/test_async_block_trace.py"],"tests":[],"python":["tests/test_async_block_trace.py"]},
+    {"paths":["tests/verify_meshopt_fsi.py","include/eonsim/meshopt_kernels.hpp","include/eonsim/fsi_element.hpp","src/physics/fsi_element.cpp","src/physics/fsi.cpp","src/physics/fsi/state.cpp","src/physics/fsi/assembly_workspace.cpp","src/core/config.cpp","include/eonsim/config.hpp","docs/schema/eonsim-case-v1.schema.json","cmake/EONSimTests.cmake","src/physics/fsi/*","src/physics/fsi_assembly_plan.cpp","src/physics/fsi_assembly_plan.hpp","src/physics/fsi_inlet.cpp","src/physics/fsi_inlet.hpp","src/physics/fsi_rcr_port.cpp","src/physics/fsi_rcr_port.hpp","src/physics/fsi_output.cpp","src/physics/fsi_output_stage.hpp","include/eonsim/fsi.hpp","cases/fsi/generate_domains.py","cases/poisson/generate_mesh.py","include/eonsim/meshopt_ale_kernels.hpp","src/meshopt/ale_kernels.cpp","src/physics/solid_element.cpp","include/eonsim/solid_element.hpp","tests/verify_meshopt_fsi_nonlinear.py","CMakeLists.txt","cmake/EONSimModules.cmake"],"tests":["meshopt_fsi_nonlinear"],"python":[]}
   ],
   "ignore": ["*.md", "docs/development/FEM_GEN_01_VALIDATION.json", "docs/development/FEM_GEN_02_VALIDATION.json", "docs/development/ARCH_02_06_VALIDATION.json", "docs/research/data/*", "docs/doxygen/*", "website/*", ".gitignore", ".github/workflows/website-build.yml"]
 }

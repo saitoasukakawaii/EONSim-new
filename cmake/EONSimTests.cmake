@@ -627,6 +627,9 @@
             "${CMAKE_CURRENT_BINARY_DIR}/meshopt_ale_partition_${ranks}")
         set_tests_properties(meshopt_nonlinear_ale_mpi${ranks} PROPERTIES TIMEOUT 120 PROCESSORS ${ranks} LABELS "core;rank-${ranks}")
     endforeach()
+    add_test(NAME meshopt_fsi_nonlinear COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_meshopt_fsi_nonlinear.py" $<TARGET_FILE:eonsim> "${MPIEXEC_EXECUTABLE}")
+    set_tests_properties(meshopt_fsi_nonlinear PROPERTIES TIMEOUT 180 PROCESSORS 2 LABELS "core;rank-1;rank-2")
     add_test(NAME meshopt_fsi_tensor COMMAND "${Python3_EXECUTABLE}"
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_meshopt_fsi.py" $<TARGET_FILE:eonsim> "${MPIEXEC_EXECUTABLE}")
     set_tests_properties(meshopt_fsi_tensor PROPERTIES TIMEOUT 180 PROCESSORS 2 LABELS "core;rank-1;rank-2")
