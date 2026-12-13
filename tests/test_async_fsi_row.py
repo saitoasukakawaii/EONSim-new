@@ -10,6 +10,7 @@ import unittest
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts/workflow"))
+from closure_sections import be_port
 from closure_history import acceleration_weights, variants
 from closure_flux import face_flux, interval_defects
 from fsi_evidence import Rejected, Unavailable
@@ -96,6 +97,19 @@ class WeakReview(unittest.TestCase):
         data["interface"][1] = True
         with self.assertRaises(Unavailable):
             replay(data, [0.], [0.], p, protocol, 0)
+
+
+class PortTest(unittest.TestCase):
+    def test_distal_work_and_be_damping(self):
+        # pc=3, pd=1, Rd=2 gives Qd=1. Unit C and dt give Q=2.
+        r = be_port(2, 3, 11, 2, 4, 2, 1, 1, 1)
+        self.assertEqual(r["remote_power"], 1)
+        self.assertEqual(r["be_dissipation"], .5)
+        for key in ("power_error", "flow_error", "pressure_error"):
+            self.assertEqual(r[key], 0)
+        self.assertNotEqual(be_port(2, 3, 11, -2, 4, 2, 1, 1, 1)["power_error"], 0)
+        with self.assertRaises(ValueError):
+            be_port(2, 3, 11, 2, 4, 0, 1, 1, 1)
 
 
 class HistoryTest(unittest.TestCase):
