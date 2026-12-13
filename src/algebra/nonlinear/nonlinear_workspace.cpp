@@ -77,8 +77,8 @@ void NonlinearSystem::Workspace::initialize(MPI_Comm comm,const AlgebraLayout& l
             reinterpret_cast<void(*)(void)>(matrix_free_multiply)));
         EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-nonlinear_matrix_free_pc_interval",&assembled_pc_interval,nullptr));
         PetscInt low=0,high=0;
-        MPI_Allreduce(&assembled_pc_interval,&low,1,MPIU_INT,MPI_MIN,comm);
-        MPI_Allreduce(&assembled_pc_interval,&high,1,MPIU_INT,MPI_MAX,comm);
+        collective::check(comm,MPI_Allreduce(&assembled_pc_interval,&low,1,MPIU_INT,MPI_MIN,comm));
+        collective::check(comm,MPI_Allreduce(&assembled_pc_interval,&high,1,MPIU_INT,MPI_MAX,comm));
         if(low!=high||low<1||high>1000) throw std::runtime_error("Matrix-free P interval must be identical and between 1 and 1000");
     }
     EONSIM_PETSC(SNESSetJacobian(snes.get(),matrix_free?action_matrix.get():j,j,jacobian,&callbacks));
@@ -131,7 +131,7 @@ void NonlinearSystem::Workspace::initialize(MPI_Comm comm,const AlgebraLayout& l
         interface_option=interface_option||found;
     }
     int unused=!semantic&&(nodal_option||velocity_option||structure_option||coarse_option||aggregate_option||port_option||interface_option),any_unused=0;
-    MPI_Allreduce(&unused,&any_unused,1,MPI_INT,MPI_MAX,comm);
+    collective::check(comm,MPI_Allreduce(&unused,&any_unused,1,MPI_INT,MPI_MAX,comm));
     if(any_unused) throw std::runtime_error("pc_plan Schur, velocity and structure options require -pc_recipe");
     if(semantic) plan=make_pc_plan(comm,l,recipe);
     if(block||schur||semantic) {
@@ -139,6 +139,17 @@ void NonlinearSystem::Workspace::initialize(MPI_Comm comm,const AlgebraLayout& l
         EONSIM_PETSC(KSPSetTolerances(ksp,1e-9,1e-13,PETSC_DEFAULT,500));
         EONSIM_PETSC(PCSetType(pc,PCFIELDSPLIT));
         EONSIM_PETSC(PCFieldSplitSetType(pc,PC_COMPOSITE_MULTIPLICATIVE));
+    }
+    // Divergent outer methods may enter incompatible collectives during setup.
+    for(const char* key:{"-ksp_type","-ksp_pc_side","-ksp_norm_type","-ksp_rtol","-ksp_atol",
+                         "-ksp_divtol","-ksp_max_it","-ksp_gmres_restart"}) {
+        char local[128]{},root[128]{};
+        EONSIM_PETSC(PetscOptionsGetString(nullptr,nullptr,key,local,sizeof(local),nullptr));
+        std::memcpy(root,local,sizeof(root));
+        collective::check(comm,MPI_Bcast(root,sizeof(root),MPI_CHAR,0,comm));
+        int bad=std::strcmp(root,local)!=0||std::strlen(local)==sizeof(local)-1;
+        collective::check(comm,MPI_Allreduce(MPI_IN_PLACE,&bad,1,MPI_INT,MPI_MAX,comm));
+        if(bad) throw std::runtime_error(std::string(key)+" must be identical on all ranks");
     }
     EONSIM_PETSC(SNESSetFromOptions(snes.get()));
     if(semantic) validate_pc_plan_options(comm,ksp,plan);
@@ -249,11 +260,11 @@ void NonlinearSystem::Workspace::initialize(MPI_Comm comm,const AlgebraLayout& l
             incompatible=static_cast<PetscBool>(incompatible||found);
         }
         int bad=incompatible||jacobian_lag!=1||preconditioner_lag!=1||reuse_preconditioner||eisenstat_walker,any=0;
-        MPI_Allreduce(&bad,&any,1,MPI_INT,MPI_MAX,comm);
+        collective::check(comm,MPI_Allreduce(&bad,&any,1,MPI_INT,MPI_MAX,comm));
         if(any) throw std::runtime_error("Exact matrix-free action requires fresh Newton linearizations and its own P interval, without SNES FD/MF, manual lag, PC reuse or EW overrides");
         KSPType method=nullptr; EONSIM_PETSC(KSPGetType(ksp,&method));
         bad=!method||(std::strcmp(method,KSPFGMRES)!=0&&std::strcmp(method,KSPPIPEFGMRES)!=0);
-        MPI_Allreduce(&bad,&any,1,MPI_INT,MPI_MAX,comm);
+        collective::check(comm,MPI_Allreduce(&bad,&any,1,MPI_INT,MPI_MAX,comm));
         if(any) throw std::runtime_error("Exact matrix-free operator requires fgmres or pipefgmres");
     }
     PetscInt deflation_capacity=0;
