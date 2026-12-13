@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "repo": "/home/USER/EONSim-new",
+  "state": "/home/USER/.eonsim/persist",
+  "host": "REPLACE_WITH_SSH_ALIAS",
+  "remote_root": "/home/USER/EONSim-HPC",
+  "remote_python": "/home/USER/.venvs/eonsim/bin/python",
+  "service_commit": "0000000000000000000000000000000000000000",
+  "site_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+  "snapshot_max_mib": 2048,
+  "poll_seconds": 60,
+  "agent_timeout_s": 1800,
+  "ssh_timeout_s": 600,
+  "max_active_batches": 1,
+  "roles": {
+    "development": {
+      "model": "REPLACE_WITH_AUTHORIZED_MODEL",
+      "effort": "high"
+    },
+    "review": {
+      "model": "REPLACE_WITH_AUTHORIZED_MODEL",
+      "effort": "high"
+    }
+  }
+}
