@@ -2,6 +2,7 @@
 /** @file
  * @brief 压力驱动刚体/弹性块、流体、ALE 的单体 SNES 驱动。 */
 #include "eonsim/ale.hpp"
+#include "eonsim/owned_young.hpp"
 #include <cmath>
 #include <stdexcept>
 #include <array>
@@ -40,6 +41,12 @@ double fsi_pressure(const FsiConfig& config,double time);
 void write_fsi_fields(MPI_Comm comm,const std::filesystem::path& path,const FsiResult& result);
 /// collective；界面速度/位移被消元，网格界面测试行被丢弃；仅整体收敛后提交。
 FsiResult solve_fsi(MPI_Comm comm,const MeshPartition& mesh,const Config& config);
+/// Collective primal solve with one positive Young modulus per locally owned
+/// solid cell. Every rank supplies its own complete local field (possibly
+/// empty); no replicated groups. Same partition is required for restart.
+/// Does not expose a material-field derivative observer yet.
+FsiResult solve_fsi_with_owned_young(MPI_Comm comm,const MeshPartition& mesh,const Config& config,
+    const std::vector<OwnedYoungCell>& field);
 
 /** Opt-in reference linearization of an accepted elastic FSI trial stage.
  * Parameter order: solid Young modulus, solid density, evaluated applied
