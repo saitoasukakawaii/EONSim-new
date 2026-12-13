@@ -25,7 +25,8 @@ SchurAuxiliaryOptions validate_schur_auxiliary_options(MPI_Comm comm,
  */
 void configure_schur_subsolvers(MPI_Comm comm,PC pc,
     const std::function<void(KSP)>& configure_a00,
-    const std::function<void(KSP)>& configure_second);
+    const std::function<void(KSP)>& configure_second,
+    const std::function<void(KSP)>& independent_upper={});
 /// Validate topology and option conflicts even if the initial residual is zero.
 void validate_schur_solver_options(MPI_Comm comm,KSP solver,const AlgebraLayout& layout);
 /// collective；matrix 已装配。独立流体为 u/p Schur，FSI 为 flow/mesh/structure 外层分裂。

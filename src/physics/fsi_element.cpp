@@ -5,11 +5,25 @@
 #include "eonsim/action_lanes.hpp"
 #include "eonsim/quadrature.hpp"
 #include "eonsim/solid_element.hpp"
+#include "eonsim/meshopt_kernels.hpp"
 #include <cmath>
 namespace eonsim {
 FsiElementData::FsiElementData(const Tet4Topology::Nodal<Point>& coordinates)
     :reference(coordinates),reference_geometry(tet4_geometry(reference)),
      mesh_stiffness(poisson_element(reference_geometry,1,0).stiffness) {}
+namespace {
+Tet4Scalar::Matrix<double> checked_mesh_diffusion(const Tet4Geometry& g,
+        const Space3::Tensor<double>& metric,double coefficient) {
+    meshopt::validate_metric(metric);
+    if(!(coefficient>0)||!std::isfinite(coefficient))
+        throw std::invalid_argument("FSI mesh diffusion coefficient must be positive and finite");
+    return meshopt::scalar_tensor_diffusion(g,metric,coefficient);
+}
+}
+FsiElementData::FsiElementData(const Tet4Topology::Nodal<Point>& coordinates,
+        const Space3::Tensor<double>& metric,double coefficient)
+    :reference(coordinates),reference_geometry(tet4_geometry(reference)),
+     mesh_stiffness(checked_mesh_diffusion(reference_geometry,metric,coefficient)) {}
 FsiStepMeshElasticity::FsiStepMeshElasticity(const Tet4Topology::Nodal<Point>& reference,
     const Tet4Vector::State<double>& accepted,double poisson):accepted_displacement(accepted) {
     if(!(poisson>-1&&poisson<.5)) throw std::runtime_error("Invalid FSI mesh elasticity Poisson ratio");
@@ -25,10 +39,7 @@ FsiStepMeshElasticity::FsiStepMeshElasticity(const Tet4Topology::Nodal<Point>& r
     gradients=g.gradients;
     weighted_lambda=weight*lambda;
     weighted_mu=weight*mu;
-    for(int k=0;k<Tet4Vector::dofs;++k) for(int l=0;l<Tet4Vector::dofs;++l)
-        stiffness[Tet4Vector::matrix(k,l)]=weight*linear_elastic_stiffness(
-            g.gradients[Tet4Vector::node(k)],g.gradients[Tet4Vector::node(l)],
-            Tet4Vector::component(k),Tet4Vector::component(l),lambda,mu);
+    stiffness=meshopt::elasticity(g,lambda,mu,weight);
 }
 namespace {
 constexpr int kinematic_components=2*Space3::dimension;

@@ -17,6 +17,7 @@
 #include "eonsim/form_graph.hpp"
 #include "eonsim/problem_plan.hpp"
 #include "eonsim/motion.hpp"
+#include "eonsim/meshopt_kernels.hpp"
 #include "eonsim/solid_element.hpp"
 #include <algorithm>
 #include <cmath>
@@ -284,6 +285,27 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
     std::set<int> local_support_tags;
     bool support_on_fluid=false;
     if(!supports.empty()) support_offsets.reserve(mesh.cells.size()+1);
+    // The mesh PDE is part of the original monolithic residual, not an
+    // additional mesh solve. Its coefficients are fixed on the reference
+    // fluid domain and do not depend on Newton iterates.
+    const bool weighted_diffusion=f.mesh_diffusion_power||f.mesh_diffusion_tensor;
+    const auto mesh_metric=f.mesh_diffusion_tensor.value_or(Space3::Tensor<double>{{1,0,0,0,1,0,0,0,1}});
+    double mean_mesh_volume=1;
+    if(weighted_diffusion) {
+        double local_volume=0;GlobalId count=0;
+        output_stage(comm,"mesh diffusion reference volume",[&] {
+            for(const auto& cell:mesh.cells)if(!dual||cell.physical_tag==f.domains.fluid_region) {
+                Tet4Topology::Nodal<Point> x{};
+                for(int a=0;a<4;++a)x[a]=mesh.nodes[cell.nodes[a]].position;
+                local_volume+=tet4_geometry(x).volume;++count;
+            }
+        });
+        collective::check(comm,MPI_Allreduce(MPI_IN_PLACE,&local_volume,1,MPI_DOUBLE,MPI_SUM,comm));
+        collective::check(comm,MPI_Allreduce(MPI_IN_PLACE,&count,1,MPI_INT64_T,MPI_SUM,comm));
+        if(count<=0||!(local_volume>0)||!std::isfinite(local_volume))
+            throw std::runtime_error("Invalid reference fluid volume for mesh diffusion");
+        mean_mesh_volume=local_volume/count;
+    }
     output_stage(comm,"reference geometry",[&] {
         for(const auto& cell:mesh.cells) {
             const auto element=data.size();
@@ -295,7 +317,12 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
                 reference[a]=mesh.nodes[cell.nodes[a]].position;
                 solid_xyz[a]=reference[a]; if(!dual) solid_xyz[a][0]=1+f.thickness*(1-solid_xyz[a][0]);
             }
-            auto& e=data.emplace_back(reference);
+            if(weighted_diffusion&&fluid_cell.back()) {
+                const auto g=tet4_geometry(reference);
+                const auto weight=std::pow(mean_mesh_volume/g.volume,f.mesh_diffusion_power.value_or(0.));
+                data.emplace_back(reference,mesh_metric,weight);
+            } else data.emplace_back(reference);
+            auto& e=data.back();
             // 两网格拥有同一逻辑拓扑；固体位于 [1,1+thickness]，界面逻辑 x=1 共形。
             // x 反射改变定向，交换两个顶点求几何后恢复原局部梯度顺序。
             if(solid_cell.back()) {

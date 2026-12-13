@@ -1,4 +1,5 @@
 #include "eonsim/config.hpp"
+#include "eonsim/meshopt_kernels.hpp"
 
 #include <yaml-cpp/yaml.h>
 #include <cmath>
@@ -541,7 +542,7 @@ Config parse_config(const std::filesystem::path& path,const std::string& yaml)
     }
     if(config.is(PhysicsModel::fsi)) {
         const auto f=root["fsi"];
-        keys(f,{"dt","steps","mass","damping","stiffness","pressure","density","viscosity","body","young","poisson","solid_density","thickness","material","domains","mesh_elasticity_poisson","backflow_stabilization","stabilization_tau","stabilization_time_scale","stabilization_model","grad_div_viscosity","pressure_time","output_interval","pressure_face_history","checkpoint_interval","inlet","svfsi_time_integration","young_groups"},"fsi");
+        keys(f,{"dt","steps","mass","damping","stiffness","pressure","density","viscosity","body","young","poisson","solid_density","thickness","material","domains","mesh_elasticity_poisson","mesh_diffusion_power","mesh_diffusion_tensor","backflow_stabilization","stabilization_tau","stabilization_time_scale","stabilization_model","grad_div_viscosity","pressure_time","output_interval","pressure_face_history","checkpoint_interval","inlet","svfsi_time_integration","young_groups"},"fsi");
         if(f["stabilization_tau"]) {
             config.fsi.stabilization_tau=f["stabilization_tau"].as<double>();
             if(!(*config.fsi.stabilization_tau>0)||!std::isfinite(*config.fsi.stabilization_tau))
@@ -559,6 +560,25 @@ Config parse_config(const std::filesystem::path& path,const std::string& yaml)
                 throw std::runtime_error("fsi.mesh_elasticity_poisson must be in (-1, 0.5)");
             v.mesh_elasticity_poisson=nu;
         }
+        if(const auto power=f["mesh_diffusion_power"]) {
+            const double p=power.as<double>();
+            if(!(p>=0&&p<=2)||!std::isfinite(p))
+                throw std::runtime_error("fsi.mesh_diffusion_power must be in [0,2]");
+            v.mesh_diffusion_power=p;
+        }
+        if(const auto tensor=f["mesh_diffusion_tensor"]) {
+            if(!tensor.IsSequence()||tensor.size()!=3)
+                throw std::runtime_error("fsi.mesh_diffusion_tensor requires a symmetric SPD 3x3 matrix");
+            Space3::Tensor<double> metric{};
+            for(int i=0;i<3;++i) {
+                const auto row=vector3(tensor[i],"fsi.mesh_diffusion_tensor");
+                for(int j=0;j<3;++j)metric[3*i+j]=row[j];
+            }
+            meshopt::validate_metric(metric);
+            v.mesh_diffusion_tensor=metric;
+        }
+        if(v.mesh_elasticity_poisson&&(v.mesh_diffusion_power||v.mesh_diffusion_tensor))
+            throw std::runtime_error("fsi mesh diffusion and step elasticity are mutually exclusive");
         if(const auto model=f["stabilization_model"]) {
             const auto name=model.as<std::string>();
             if(name!="volume"&&name!="regular_tet") throw std::runtime_error("FSI stabilization_model requires volume or regular_tet");

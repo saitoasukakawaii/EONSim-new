@@ -649,6 +649,42 @@ void verify_pressure_columns() {
              <<" kinematic_column_fd_error="<<worst_kinematic_fd<<'\n';
 }
 
+void verify_tensor_mesh_diffusion() {
+    const Tet4Topology::Nodal<Point> reference{{{0,0,0},{1,0,0},{0,1,0},{0,0,1}}};
+    const Space3::Tensor<double> tensor{{3,.4,.2,.4,2,.1,.2,.1,1}};
+    constexpr double weight=1.7;
+    FsiElementData cell(reference,tensor,weight);
+    cell.fluid={1.3,.6,.07,.02,true};
+    cell.mesh_dt=.043;
+    Tet4Ale::State<double> x{};
+    for(int i=0;i<Tet4Ale::dofs;++i)x[i]=.018*std::sin(i+.3);
+    const auto e=fsi_element(cell,x);
+    // Unit right tetrahedron gradients are known without production geometry.
+    const double grad[4][3]={{-1,-1,-1},{1,0,0},{0,1,0},{0,0,1}};
+    for(int a=0;a<4;++a)for(int c=0;c<3;++c) {
+        const int row=Tet4Ale::dof(a,Tet4Ale::mesh_offset+c);
+        double residual=0;
+        for(int j=0;j<Tet4Ale::dofs;++j) {
+            double expected=0;
+            if(Tet4Ale::component(j)==Tet4Ale::mesh_offset+c) {
+                for(int i=0;i<3;++i)for(int k=0;k<3;++k)
+                    expected+=weight/6*grad[a][i]*tensor[3*i+k]*grad[Tet4Ale::node(j)][k];
+            }
+            if(std::abs(e.tangent[Tet4Ale::matrix(row,j)]-expected)>2e-14)
+                throw std::runtime_error("FSI tensor diffusion tangent oracle mismatch");
+            residual+=expected*x[j];
+        }
+        if(std::abs(e.residual[row]-residual)>2e-14)
+            throw std::runtime_error("FSI tensor diffusion residual oracle mismatch");
+    }
+    verify_action_columns(cell,x,e.tangent);
+    const auto fd=fsi_element_tangent_fd(cell,x);
+    double num=0,den=0;
+    for(std::size_t i=0;i<fd.size();++i) {
+        const auto error=fd[i]-e.tangent[i];num+=error*error;den+=e.tangent[i]*e.tangent[i];
+    }
+    if(!(std::sqrt(num/den)<2e-7))throw std::runtime_error("FSI weighted tensor full tangent FD mismatch");
+}
 void verify_mesh_and_pressure_blocks() {
     FsiElementData data({Point{0,0,0},Point{1,0,0},Point{0,1,0},Point{0,0,1}});
     data.fluid={1.3,.6,.07,.02,true};
@@ -843,6 +879,7 @@ int main(int argc,char** argv) {
     verify_moving_port_coupling();
     verify_planar_area_tangent();
     verify_mesh_and_pressure_blocks();
+    verify_tensor_mesh_diffusion();
     verify_pressure_face_backflow();
     verify_step_mesh_elasticity();
     {

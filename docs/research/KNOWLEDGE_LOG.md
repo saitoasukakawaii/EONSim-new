@@ -1,5 +1,21 @@
 # EONSim Knowledge Log
 
+## MOPT-01～15 · 2026-12-13
+
+Metric alignment requires a left physical-coordinate transform, not just a right isotropic target. Bernstein derivative interval bounds with subdivision can certify curved Hex Jacobian positivity between quadrature samples. See [MOPT record](../development/MOPT_01_15.md); numerical qualification pending.
+
+## PC-II A · 冻结方程重放
+
+a444a738 在 Slurm 1117 通过直接脚本回归，与 1109 输出一致。1075 和 1106 首次 J、b 字节相同。原结构方案 100 次触顶，局部算例整块 LU 八次残量比最高 0.496394。未恢复 P、初值或许可计时。
+
+## FSI Block PC 验证进展 · 2026-12-13
+
+固定首个 J 与 b，单改回代或 restart 仍不达标。结构 LU 使小算例恢复收敛，生产收益待核。 [PC-01～18](../development/FSI_PC_8W.md)
+
+## FSI Block PC 初始记录 · 2026-12-13
+
+共享上三角速度求解在 PETSc 3.23.7 可复用 FS_0 事件。先核对同秩调用栈，再汇总独占时间。 [PC-01～18](../development/FSI_PC_8W.md)
+
 ## STABILIZE-01～08 · 2026-12-13
 
 阶段位移、Tet4 度量和梯度累加的逐层舍入复核解释了 B80 第二次校正的主要误差。传统 Neo-Hookean 增加微剪切解析判据。[验收记录](../development/STABILIZE_01_08.md)
@@ -964,3 +980,5 @@ cc6e5ba9，Job 1052 使用原件重新积分 320 个区间。累计有符号缺�
 ## CLOSURE-05 离散残量 · 2026-12-13
 
 97f8e996，Job 1053。原生数值解的自由动量残量约 1.13e−16，解析插值的端面 PSPG 残量约 3.92e−7。保留静压差 FAIL 和原边界实现。[核验记录](../development/CLOSURE_05_06.md)
+
+PC-II C/D（2026-12-13）新增路径 A 独立 GAMG 回代与 nodal_upper 的身份核验，要求固定主速度、预登记协议和实际 shell。仅结构检查，站点禁筛，未签发资格。
