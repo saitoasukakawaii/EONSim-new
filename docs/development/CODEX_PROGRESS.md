@@ -1164,3 +1164,5 @@ cc6e5ba9，Job 1052 使用原件重新积分 320 个区间。累计有符号缺�
 ## CLOSURE-05 离散残量 · 2026-12-13
 
 97f8e996，Job 1053。原生数值解的自由动量残量约 1.13e−16，解析插值的端面 PSPG 残量约 3.92e−7。保留静压差 FAIL 和原边界实现。[核验记录](../development/CLOSURE_05_06.md)
+
+PC-II A（2026-12-13）新增 scripts/workflow/fsi_replay.py 与 test_async_fsi_replay.py。待服务器复核 1075 与 1106 首校正同一性及逐次真残量。未恢复 P 和初值，不作性能裁决。

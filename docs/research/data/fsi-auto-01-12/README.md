@@ -183,3 +183,5 @@ Keep original archives and private paths/specifications outside Git.
   diagnostics in that receipt. There is no full-stage verdict.
 
 The historical registry checks the signed summary, its input hashes and matching original files. Cross-code fields and full independent reconstruction remain separate scopes. Private archives are required to regenerate the receipts.
+
+PC-II A（2026-12-13）新增 scripts/workflow/fsi_replay.py 与 test_async_fsi_replay.py。待服务器复核 1075 与 1106 首校正同一性及逐次真残量。未恢复 P 和初值，不作性能裁决。
