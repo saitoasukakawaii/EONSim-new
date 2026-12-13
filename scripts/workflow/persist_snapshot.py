@@ -40,10 +40,14 @@ def inventory(root):
             mode = p.lstat().st_mode
             if stat.S_ISLNK(mode) or not (stat.S_ISDIR(mode) or stat.S_ISREG(mode)):
                 raise ValueError("linked or special snapshot entry")
-            if p == root/MARKER or stat.S_ISDIR(mode):
+            if p == root/MARKER:
+                if not stat.S_ISREG(mode):
+                    raise ValueError("invalid snapshot marker")
                 continue
             rel = p.relative_to(root).as_posix()
             safe(rel)
+            if stat.S_ISDIR(mode):
+                continue
             rows[rel] = [p.stat().st_size, sha(p), bool(mode & stat.S_IXUSR)]
     return rows
 
@@ -72,6 +76,8 @@ def install(root, commit, expected, stream, max_mib):
         raise ValueError("invalid snapshot identity/budget")
     root.mkdir(parents=True, exist_ok=True, mode=0o700)
     final = root/commit
+    if final.is_symlink():
+        raise ValueError("linked snapshot destination")
     if final.exists():
         if source(final, expected) != commit:
             raise ValueError("snapshot commit mismatch")
