@@ -1,0 +1,83 @@
+"""Offline STABILIZE-03 regressions. No solver or production data required."""
+
+from decimal import Decimal as D
+from pathlib import Path
+import sys
+from types import SimpleNamespace
+import unittest
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts/workflow"))
+from fsi_evidence import Rejected, Unavailable
+from fsi_external import weak_scalars
+from fsi_pipe_audit import correction_factor, endpoint_residual
+from fsi_weak_row import element, replay
+
+
+class WeakReview(unittest.TestCase):
+    def test_cancellation_and_both_monitor_conventions(self):
+        x = np.array([1e20, 1., 0.])
+        delta = np.array([10., 1., 0.])
+        after = x - .25*delta
+        for monitor in (delta, .25*delta):
+            self.assertEqual(correction_factor(x, after, delta, monitor), .25)
+        for monitor in (-delta, delta*.5, delta*[.25, .25, .5]+[0., 0., 1.]):
+            with self.assertRaises(Rejected):
+                correction_factor(x, after, delta, monitor)
+        with self.assertRaises(Rejected):
+            correction_factor(x, after+[0., 0., 1.], delta, delta)
+        with self.assertRaises(Unavailable):
+            correction_factor(x[:1], x[:1], delta[:1], delta[:1])
+
+    def test_failed_endpoint_keeps_location(self):
+        batch = SimpleNamespace(test=np.array([[[0, 1]]]), local=None,
+                                apply=lambda *a, **k: [("term", slice(None), np.array([[[1., 2.]]]))])
+        weak = SimpleNamespace(scatter=lambda v, i, t: np.add.at(v, i, t))
+        protocol = SimpleNamespace(rhs_sign=-1, residual_atol=2e-12, residual_rtol=0.)
+        metrics = {"weak_step": 80}
+        with self.assertRaises(Rejected):
+            endpoint_residual(weak, [batch], np.array([-1., -3.]), protocol, metrics, [(0, 0), (5, 8)])
+        self.assertEqual((metrics["endpoint_row"], metrics["endpoint_node"], metrics["endpoint_slot"]),
+                         (1, 5, 8))
+        self.assertEqual(metrics["endpoint_signed_error"], -1.)
+
+    def test_summary_excludes_per_cell_data(self):
+        worst = dict(row=1, signed_error=3., limit=1., contributions=[
+            dict(term="solid_m94", value=4., entity=17), dict(term="solid_inertia", value=-1.)])
+        report = dict(residual=dict(worst=worst, max_row_ratio=3., first_failed=dict(row=0)),
+                      independent_linear=dict(l2_true_residual=.1, limit=1.),
+                      independent_csr=dict(l2_true_residual=.1, difference_from_direction_l2=.2),
+                      dut_cross_check=dict(difference_l2=.3, limit=2.))
+        metrics = {}
+        weak_scalars(report, [(2, 3), (4, 8)], [0., 0.], SimpleNamespace(rhs_sign=1), metrics)
+        self.assertEqual(metrics["weak_first_failed_row"], 0)
+        self.assertEqual(metrics["weak_term_abs_sum"], 5.)
+        self.assertEqual(metrics["weak_term_sum"], 3.)
+        self.assertTrue(all(type(x) in (float, int) for x in metrics.values()))
+
+    def test_affine_dilation_and_consistent_mass(self):
+        # Positive unit tet, F=2I. P=K(J-1)F^-T=7I for K=2.
+        x = [[D(int(i == j+1)) for j in range(3)] for i in range(4)]
+        mass, stress = element(x, x, list(map(D, (0, 1, 2, 3))), 1, 0, D(6), D(0), D(3))
+        self.assertEqual(mass, D(7)/40)
+        self.assertLess(abs(stress-D(7)/6), D("1e-24"))
+
+    def test_translation_and_interface_exclusion(self):
+        data = dict(xyz=np.vstack((np.zeros(3), np.eye(3))), solid_tets=np.array([[0, 1, 2, 3]]),
+                    representative=np.array([[1, 7]]), interface=np.zeros(4, bool),
+                    free_row=np.full((4, 10), -1), previous=np.zeros((4, 10)),
+                    solid_displacement=np.full((4, 3), 1e6), solid_acceleration=np.zeros((4, 3)))
+        data["free_row"][1, 7] = 0
+        p = SimpleNamespace(dt=.1, alpha_f=.7, alpha_m=.8, gamma=.6, wall_beta_over_gamma=.5,
+                            solid_young=6., solid_poisson=0., solid_density=3.)
+        protocol = SimpleNamespace(residual_atol=2e-12, residual_rtol=2048*np.finfo(float).eps, rhs_sign=1)
+        self.assertFalse(replay(data, [0.], [0.], p, protocol, 0)["exceeds"])
+        self.assertTrue(replay(data, [0.], [3e-12], p, protocol, 0)["exceeds"])
+        data["interface"][1] = True
+        with self.assertRaises(Unavailable):
+            replay(data, [0.], [0.], p, protocol, 0)
+
+
+if __name__ == "__main__":
+    unittest.main()

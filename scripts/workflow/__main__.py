@@ -62,6 +62,9 @@ def prepare(batch: Path, spec: Path, inventory: Path | None, history: Path | Non
             if case.get("expected_binary_sha256", digest) != digest:
                 raise ValueError(f"{case['id']}: executable differs from registered decision")
             case.update(binary=str(binary), binary_sha256=digest)
+        if case["verify"].get("scope", {}).get("profile") == "pipe_timing":
+            from .fsi_timing import preflight
+            preflight(case, batch / "inputs" / case["input_set"], plan["source_sha"])
     if (shutil.disk_usage(batch).free // 1024**2 < plan["disk_mb"]
             or sha256(batch / "plan.yaml") != plan["spec_sha256"]):
         raise ValueError("disk budget or plan changed while staging")

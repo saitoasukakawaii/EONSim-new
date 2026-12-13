@@ -43,13 +43,17 @@ def solver_options(arm, *, capture, leg=None):
     return cmd
 
 
-def pipe_case(args, name, arm, first, last, *, capture, leg=None):
-    inputs = [f"cases/fsi/{DECK}"] + [str(args.directory.resolve() / item)
-                                       for item in ("lumen.msh", "wall.msh", "part32")]
-    cmd = ["env", "-u", "PETSC_OPTIONS", "-u", "PETSC_OPTIONS_YAML", "mpirun", "-n", "{ranks}", "--map-by", "core", "--bind-to", "core", "--report-bindings",
+def pipe_command(arm, last, *, capture, leg=None):
+    return ["env", "-u", "PETSC_OPTIONS", "-u", "PETSC_OPTIONS_YAML", "mpirun", "-n", "{ranks}", "--map-by", "core", "--bind-to", "core", "--report-bindings",
            "{binary}", "-case", "{inputs}/" + DECK, "-partition", "{inputs}/part32",
            "-output", "{work}/pipe.vtu", "-stop_after", str(last), "-checkpoint", "{work}/checkpoint",
            *solver_options(arm, capture=capture, leg=leg)]
+
+
+def pipe_case(args, name, arm, first, last, *, capture, leg=None):
+    inputs = [f"cases/fsi/{DECK}"] + [str(args.directory.resolve() / item)
+                                       for item in ("lumen.msh", "wall.msh", "part32")]
+    cmd = pipe_command(arm, last, capture=capture, leg=leg)
     variables = {"@run@": name, "@arm@": leg or arm, "@solver_arm@": arm, "@first@": str(first), "@last@": str(last),
                  "@mode@": "capture" if capture else "timed"}
     command = []
@@ -58,7 +62,9 @@ def pipe_case(args, name, arm, first, last, *, capture, leg=None):
             token = token.replace(mark, value)
         command.append(token)
     audit = dict(args.verifier, command=command, scope=dict(
-        case=name, profile="pipe", first=first, last=last))
+        case=name, profile="pipe" if capture else "pipe_timing", first=first, last=last))
+    if not capture:
+        command[4:4] = ["--profile", "pipe_timing"]
     validate(audit)
     return dict(id=name, command=cmd, binary=args.binary, inputs=inputs + args.verifier_input,
                 disk_mb=args.disk_mb, checkpoint="checkpoint", verify=audit)
@@ -170,6 +176,9 @@ def registered(args):
         if ("FSI-QUAL-01", sha256(ROOT / "cases/fsi" / DECK), 1e-4) not in MASS_LIMITS:
             raise ValueError("no pre-registered pipe mass limits, qualification plan blocked")
     spec = generate(args)
+    if timed:
+        from scripts.workflow.fsi_timing import registered_specs
+        registered_specs(spec["cases"], args.verifier_input, requests)
     for case in spec["cases"]:
         arm = case["pair"]["arm"] if timed else case["id"].split("-")[1].upper()
         lock = requests[arm]["identity"]

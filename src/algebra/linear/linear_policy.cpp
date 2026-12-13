@@ -1,3 +1,4 @@
+#include "../../core/collective_stage.hpp"
 #include "linear_policy.hpp"
 #include "eonsim/deflated_fgmres.hpp"
 #include <algorithm>
@@ -30,8 +31,8 @@ void LinearPolicy::initialize(MPI_Comm comm,KSP ksp,Vec prototype,bool eligible,
     EONSIM_PETSC(KSPGetTolerances(ksp,&base_rtol,&base_atol,&base_dtol,&maximum_iterations));
     const double values[]={double(requested),double(capacity),initial_eta,maximum_eta,gamma,alpha,double(deflation_capacity),double(predict_newton)};
     double low[8]{},high[8]{};
-    MPI_Allreduce(values,low,8,MPI_DOUBLE,MPI_MIN,comm);
-    MPI_Allreduce(values,high,8,MPI_DOUBLE,MPI_MAX,comm);
+    collective::check(comm,MPI_Allreduce(values,low,8,MPI_DOUBLE,MPI_MIN,comm));
+    collective::check(comm,MPI_Allreduce(values,high,8,MPI_DOUBLE,MPI_MAX,comm));
     KSPType type=nullptr; PetscBool scaled=PETSC_FALSE,nonzero=PETSC_FALSE,knoll=PETSC_FALSE;
     EONSIM_PETSC(KSPGetType(ksp,&type)); EONSIM_PETSC(KSPGetDiagonalScale(ksp,&scaled));
     EONSIM_PETSC(KSPGetInitialGuessNonzero(ksp,&nonzero)); EONSIM_PETSC(KSPGetInitialGuessKnoll(ksp,&knoll));
@@ -51,7 +52,7 @@ void LinearPolicy::initialize(MPI_Comm comm,KSP ksp,Vec prototype,bool eligible,
         (prediction_eligible&&!requested&&!capacity&&!deflation_capacity));
     if(requested) valid=valid&&base_rtol>0&&base_rtol<=initial_eta;
     if(capacity||deflation_capacity||predict_newton) valid=valid&&!nonzero&&!knoll&&!other_guess;
-    int invalid=!valid,any=0; MPI_Allreduce(&invalid,&any,1,MPI_INT,MPI_MAX,comm);
+    int invalid=!valid,any=0; collective::check(comm,MPI_Allreduce(&invalid,&any,1,MPI_INT,MPI_MAX,comm));
     if(any&&(high[7]!=0||low[7]!=0)) throw std::runtime_error("Step prediction requires one consistent positive Newton index, fresh assembled unscaled flexible GMRES with original-residual verification and no competing forcing/guess");
     if(any) throw std::runtime_error("Inexact Newton/recycling requires ordinary fresh Newton, flexible GMRES, identical bounded forcing options, no diagonal scaling or conflicting initial-guess policy; deflation requires fgmres and cannot combine with correction warm starts");
     inexact=requested;

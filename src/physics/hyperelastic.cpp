@@ -57,7 +57,9 @@ M94Weights m94_weights(const Kinematics& k,double young,double poisson,double mu
 HyperelasticResponse neo_hookean_response(const Space3::Tensor<double>& F,double E,double nu,
     const Space3::Tensor<double>* gradient,bool compute_tangent)
 {
-    const auto kinematics_data=kinematics(F,gradient,E,nu);
+    auto H=F;
+    for(int i=0;i<3;++i) H[4*i]-=1;
+    const auto kinematics_data=kinematics(F,gradient?gradient:&H,E,nu);
     const auto& inverse_transpose=kinematics_data.inverse_transpose;
     const auto logJ=kinematics_data.logJ,invariant=kinematics_data.invariant;
     const auto volume_change=kinematics_data.volume_change,nonlinear_volume=kinematics_data.nonlinear_volume;
@@ -68,6 +70,21 @@ HyperelasticResponse neo_hookean_response(const Space3::Tensor<double>& F,double
     double shear=mu,inverse_weight=lambda*logJ-mu,volume_tangent=lambda,cross_tangent=0;
     r.energy=.5*mu*(invariant-Space3::dimension)-mu*logJ+.5*lambda*logJ*logJ;
     Space3::Tensor<double> stress_factor{};
+    if(!gradient && small_gradient) {
+        // tr(H) - log J = (J-1 - log J) - (J-1 - tr(H)).
+        const double v=volume_change;
+        const double remainder=std::abs(v)<1e-4
+            ? v*v*(.5+v*(-1./3+v*(.25+v*(-.2+v/6)))) : v-logJ;
+        double norm2=0;
+        for(double h:H) norm2+=h*h;
+        r.energy=mu*(.5*norm2-nonlinear_volume+remainder)+.5*lambda*logJ*logJ;
+        // P = F^{-T} [mu (F^T F - I) + lambda log(J) I].
+        for(int i=0;i<3;++i) for(int j=0;j<3;++j) {
+            double strain=H[3*i+j]+H[3*j+i];
+            for(int k=0;k<3;++k) strain+=H[3*k+i]*H[3*k+j];
+            stress_factor[3*i+j]=mu*strain+(i==j?lambda*logJ:0);
+        }
+    }
     if(gradient) {
         constexpr double exponent=-2.0/Space3::dimension;
         const auto w=m94_weights(kinematics_data,E,nu,mu);
