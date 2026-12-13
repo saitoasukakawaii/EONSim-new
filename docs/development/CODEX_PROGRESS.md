@@ -1,5 +1,9 @@
 # EONSim Codex Development Progress
 
+## STABILIZE-01～08 · 2026-12-13
+
+已完成求解器、弱式、连续计时核验和持久恢复改动。B80 行门槛仍 FAIL，CI 规则单独人工审查。[验收记录](STABILIZE_01_08.md)
+
 ## FSI-QUAL-04～11 · 2026-12-13
 
 恢复官方 862～865 原件。四臂全部 80 步的新增质量、累计界面功和历史 R 四步阶段能量已有离线结果。正式质量门槛仍未登记，历史 FAIL 保留。[分项结论](FSI_QUAL_04_11_SUMMARY.md)

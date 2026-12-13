@@ -1,5 +1,9 @@
 # EONSim Knowledge Log
 
+## STABILIZE-01～08 · 2026-12-13
+
+阶段位移、Tet4 度量和梯度累加的逐层舍入复核解释了 B80 第二次校正的主要误差。传统 Neo-Hookean 增加微剪切解析判据。[验收记录](../development/STABILIZE_01_08.md)
+
 ## FSI-QUAL-04～11 · 2026-12-13
 
 [现有 ALE 技术草稿](../../website/drafts/ale-interval-stage-audit.md)补充时间积分差的闭式表达、四臂离线复算范围及适用限制。[阶段记录](../development/FSI_QUAL_04_11_SUMMARY.md)
