@@ -1,4 +1,8 @@
 import unittest
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from scripts.workflow.block_trace import summarize
 
@@ -17,3 +21,7 @@ class BlockTrace(unittest.TestCase):
                     [lines[0].replace("self=3", "self=nan"), *lines[1:]]):
             with self.assertRaises(ValueError):
                 summarize(bad, 3)
+
+
+if __name__ == "__main__":
+    unittest.main()

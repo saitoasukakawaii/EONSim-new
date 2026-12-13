@@ -36,7 +36,7 @@ class BlockTrace {
         PetscLogEvent events[count]{};
         PetscObject root=nullptr;
         int attempt=0,depth=0,used=0,rank=0,ordinal=0;
-        bool invalid=false;
+        bool invalid=false,empty=false;
         int lookup(PetscLogEvent event) const {
             for(int i=0;i<count;++i) if(events[i]==event) return i;
             return -1;
@@ -158,11 +158,22 @@ public:
         if(start_error) { (void)PetscLogHandlerDestroy(&handler); EONSIM_PETSC(start_error); }
         active=state.get();
     }
+    void finish(SNES snes,PetscErrorCode error) {
+        if(state->ordinal||error) return;
+        PetscInt linear=-1,nonlinear=-1;
+        SNESConvergedReason reason=SNES_CONVERGED_ITERATING;
+        if(!SNESGetLinearSolveIterations(snes,&linear)&&!SNESGetIterationNumber(snes,&nonlinear)&&
+           !SNESGetConvergedReason(snes,&reason)&&!linear&&!nonlinear&&reason>0) {
+            state->empty=true;
+            std::fprintf(stderr,"block_trace_stationary rank=%d attempt=%d reason=%d\n",
+                         state->rank,state->attempt,static_cast<int>(reason));
+        }
+    }
     ~BlockTrace() {
         active=nullptr;
         const auto stop=PetscLogHandlerStop(handler);
         const auto destroy=PetscLogHandlerDestroy(&handler);
-        if(stop||destroy||state->invalid||state->depth||!state->ordinal)
+        if(stop||destroy||state->invalid||state->depth||(!state->ordinal&&!state->empty))
             std::fprintf(stderr,"block_trace_invalid rank=%d correction=%d\n",state->rank,state->ordinal);
     }
 };
@@ -174,7 +185,9 @@ inline PetscErrorCode traced_solve(SNES snes,KSP ksp,Vec x) {
     if(!enabled) return SNESSolve(snes,nullptr,x);
 #if PETSC_VERSION_GE(3,23,0) && defined(PETSC_USE_LOG)
     BlockTrace profile(ksp);
-    return SNESSolve(snes,nullptr,x);
+    const auto status=SNESSolve(snes,nullptr,x);
+    profile.finish(snes,status);
+    return status;
 #else
     (void)ksp;
     throw std::runtime_error("Block trace requires PETSc 3.23+ with logging");
