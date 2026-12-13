@@ -1,5 +1,9 @@
 # Independent FSI evidence and ASYNC interface
 
+## PC-II A · 冻结方程重放
+
+a444a738 在 Slurm 1117 通过直接脚本回归，与 1109 输出一致。1075 和 1106 首次 J、b 字节相同。原结构方案 100 次触顶，局部算例整块 LU 八次残量比最高 0.496394。未恢复 P、初值或许可计时。
+
 ## FSI Block PC 验证进展 · 2026-12-13
 
 Slurm 1104–1106 cover the small fixture, rollback and independent linear residuals. No production timing authorization. [PC-01～18](../../../development/FSI_PC_8W.md)
@@ -184,4 +188,4 @@ Keep original archives and private paths/specifications outside Git.
 
 The historical registry checks the signed summary, its input hashes and matching original files. Cross-code fields and full independent reconstruction remain separate scopes. Private archives are required to regenerate the receipts.
 
-PC-II A（2026-12-13）新增 scripts/workflow/fsi_replay.py 与 test_async_fsi_replay.py。待服务器复核 1075 与 1106 首校正同一性及逐次真残量。未恢复 P 和初值，不作性能裁决。
+PC-II C/D（2026-12-13）新增路径 A 独立 GAMG 回代与 nodal_upper 的身份核验，要求固定主速度、预登记协议和实际 shell。仅结构检查，站点禁筛，未签发资格。
