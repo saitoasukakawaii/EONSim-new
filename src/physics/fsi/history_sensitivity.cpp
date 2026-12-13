@@ -118,7 +118,31 @@ void observe_history_linearization(MPI_Comm comm,const Stage& a,const std::vecto
     const PetscInt local=static_cast<PetscInt>(width*a.mesh.owned_nodes)+(owns?extra:0),global=static_cast<PetscInt>(width*a.mesh.global_nodes)+extra;
     EONSIM_PETSC(VecCreateMPI(comm,local,global,before.put()));EONSIM_PETSC(VecDuplicate(before.get(),after.put()));
     const PetscInt groups=static_cast<PetscInt>(f.young_groups.size());
-    EONSIM_PETSC(VecCreateMPI(comm,PETSC_DECIDE,3+extra+groups,parameters.put()));
+    const bool owned_field=a.owned_young!=nullptr;
+    std::vector<std::int64_t> parameter_cell_ids;
+    std::vector<PetscInt> material_columns;
+    if(owned_field){
+        collective::local_stage(comm,"owned Young parameter layout",[&]{
+            if(groups||!in.local_actions)throw std::logic_error("invalid owned material observer mode");
+            material_columns.assign(a.mesh.cells.size(),-1);
+            for(std::size_t e=0;e<a.mesh.cells.size();++e)if(a.solid_cell[e]){
+                if(parameter_cell_ids.size()>=static_cast<std::size_t>(std::numeric_limits<PetscInt>::max()))
+                    throw std::overflow_error("local material parameters exceed PETSc index width");
+                material_columns[e]=static_cast<PetscInt>(parameter_cell_ids.size());
+                parameter_cell_ids.push_back(a.mesh.cells[e].global_id);
+            }
+        });
+        unsigned long long n=parameter_cell_ids.size(),N=0;
+        collective::check(comm,MPI_Allreduce(&n,&N,1,MPI_UNSIGNED_LONG_LONG,MPI_SUM,comm));
+        if(N==0||N>static_cast<unsigned long long>(std::numeric_limits<PetscInt>::max()))
+            throw std::overflow_error("invalid global material parameter count");
+        EONSIM_PETSC(VecCreateMPI(comm,static_cast<PetscInt>(n),static_cast<PetscInt>(N),parameters.put()));
+        PetscInt begin,end;EONSIM_PETSC(VecGetOwnershipRange(parameters.get(),&begin,&end));
+        collective::local_stage(comm,"owned Young parameter global indices",[&]{
+            if(end-begin!=static_cast<PetscInt>(n))throw std::logic_error("material parameter ownership mismatch");
+            for(auto& col:material_columns)if(col>=0)col+=begin;
+        });
+    }else EONSIM_PETSC(VecCreateMPI(comm,PETSC_DECIDE,3+extra+groups,parameters.put()));
     LocalHistoryOperator B(comm,view.stage,before.get(),in.local_actions,in.recompute),P(comm,view.stage,parameters.get(),in.local_actions,in.recompute),
         C(comm,before.get(),view.stage,in.local_actions,in.recompute),D(comm,before.get(),before.get(),in.local_actions,in.recompute),Q(comm,before.get(),parameters.get(),in.local_actions,in.recompute);
     std::array<LocalHistoryOperator*,5> blocks{&B,&P,&C,&D,&Q};
@@ -126,12 +150,14 @@ void observe_history_linearization(MPI_Comm comm,const Stage& a,const std::vecto
     std::vector<double> full;
     std::array<std::vector<double>,3> owned_columns;
     collective::local_stage(comm,"FSI frozen history inputs",[&]{
-        names={"young","solid_density","pressure"};
-        for(const auto& outlet:f.domains.rcr_outlets)for(const char* key:{"Rp","Rd","C"})names.push_back(std::string("rcr_")+std::to_string(outlet.tag)+"_"+key);
-        for(PetscInt i=0;i<groups;++i)names.push_back("young_group_"+std::to_string(i));
+        if(!owned_field){
+            names={"young","solid_density","pressure"};
+            for(const auto& outlet:f.domains.rcr_outlets)for(const char* key:{"Rp","Rd","C"})names.push_back(std::string("rcr_")+std::to_string(outlet.tag)+"_"+key);
+            for(PetscInt i=0;i<groups;++i)names.push_back("young_group_"+std::to_string(i));
+        }
         pack_history(a,in,false,before.get());pack_history(a,in,true,after.get());
         full=a.expand(x);
-        for(int p=0;p<3;++p){
+        if(!owned_field)for(int p=0;p<3;++p){
             owned_columns[p].resize(l.owned);const PetscScalar* v=nullptr;
             EONSIM_PETSC(VecGetArrayRead(view.parameter_columns[p],&v));
             std::copy_n(v,l.owned,owned_columns[p].data());EONSIM_PETSC(VecRestoreArrayRead(view.parameter_columns[p],&v));
@@ -148,12 +174,12 @@ void observe_history_linearization(MPI_Comm comm,const Stage& a,const std::vecto
             }
         };
         Sink B{0,selected,emit},P{1,selected,emit},C{2,selected,emit},D{3,selected,emit},Q{4,selected,emit};
-        if(selected==-1||selected==1)for(int p=0;p<3;++p)
+        if(!owned_field&&(selected==-1||selected==1))for(int p=0;p<3;++p)
             for(PetscInt i=0;i<l.owned;++i)if(owned_columns[p][i]!=0)P.insert(l.begin+i,p,owned_columns[p][i]);
         // A group coefficient is absolute E, not a multiplier on the
         // fallback. Its exact material derivative is the unit-E stress.
-        if(groups&&(selected==-1||selected==1))for(std::size_t e=0;e<a.mesh.cells.size();++e){
-            if(!a.solid_cell[e]||a.young_group[e]<0)continue;
+        if((groups||owned_field)&&(selected==-1||selected==1))for(std::size_t e=0;e<a.mesh.cells.size();++e){
+            if(!a.solid_cell[e]||(!owned_field&&a.young_group[e]<0))continue;
             const auto& nodes=a.mesh.cells[e].nodes;Tet4Vector::State<double> vs{},dn{},zero{};
             for(int i=0;i<4;++i)for(int c=0;c<3;++c){
                 auto k=Tet4Vector::dof(i,c),n=nodes[i];
@@ -162,7 +188,7 @@ void observe_history_linearization(MPI_Comm comm,const Stage& a,const std::vecto
             auto displacement=a.gradient_reference(e,vs,dn);
             for(std::size_t i=0;i<displacement.size();++i)displacement[i]+=a.mesh_dt*vs[i];
             const auto residual=solid_element(a.solid_geometry[e],{1.,f.poisson,1.,0.,f.solid_law,0.},displacement,zero,zero,false).residual;
-            const PetscInt col=3+extra+a.young_group[e];
+            const PetscInt col=owned_field?material_columns[e]:3+extra+a.young_group[e];
             for(int i=0;i<4;++i)for(int c=0;c<3;++c)
                 a.reduced.slot(Layout::dof(nodes[i],Layout::structure_offset+c),a.mesh_dt).test([&](PetscInt row,double w){
                     if(w*residual[Tet4Vector::dof(i,c)]!=0)P.insert(row,col,w*residual[Tet4Vector::dof(i,c)]);
@@ -254,14 +280,14 @@ void observe_history_linearization(MPI_Comm comm,const Stage& a,const std::vecto
             const auto d=port_partials(outlet,reference,pb,eff,view.evaluation_time);
             if(owns){
                 put(B,port.pressure,ref,d.q[3]);
-                for(int k=0;k<3;++k)put(P,port.pressure,{{static_cast<PetscInt>(3+3*i+k),1}},d.q[k]);
+                if(!owned_field)for(int k=0;k<3;++k)put(P,port.pressure,{{static_cast<PetscInt>(3+3*i+k),1}},d.q[k]);
                 const auto& m=a.maps.fluid_map;double rf=alpha?1/m.p.alpha_m:1.,cf=alpha?m.h*m.p.gamma*rf:1.;
                 Pair rate{{{port.pressure,rf*d.rate[4]}},scale(ref,rf*d.rate[3])};
                 if(alpha)add(rate.h,{{map.port(i,2),1}},1-rf);
                 Pair cap{{{port.pressure,alpha?cf*d.rate[4]:d.pc[4]}},scale(ref,alpha?cf*d.rate[3]:d.pc[3])};
                 if(alpha){add(cap.h,{{map.port(i,0),1}});add(cap.h,{{map.port(i,2),1}},m.h*(1-m.p.gamma*rf));}
                 publish(map.port(i,0),cap);publish(map.port(i,1),Pair{{},{{map.port(i,0),1}}});publish(map.port(i,2),rate);
-                for(int k=0;k<3;++k){Stencil col{{static_cast<PetscInt>(3+3*i+k),1}};
+                if(!owned_field)for(int k=0;k<3;++k){Stencil col{{static_cast<PetscInt>(3+3*i+k),1}};
                     put(Q,map.port(i,0),col,alpha?cf*d.rate[k]:d.pc[k]);put(Q,map.port(i,2),col,rf*d.rate[k]);}
             }
             // Moving outlet area at fixed reduced state may depend on the
@@ -287,7 +313,7 @@ void observe_history_linearization(MPI_Comm comm,const Stage& a,const std::vecto
     unsigned long long entries=0,bytes=0;
     for(auto* m:blocks){m->finish();entries+=m->retained_entries();bytes+=m->retained_bytes();}
     const FsiHistoryLinearizationView history{before.get(),after.get(),B.get(),P.get(),C.get(),D.get(),Q.get(),std::move(names),
-        in.derivative.order,a.maps.alpha_step,in.local_actions,entries,bytes,in.recompute};
+        in.derivative.order,a.maps.alpha_step,in.local_actions,entries,bytes,in.recompute,owned_field,std::move(parameter_cell_ids)};
     view.history=&history;observer(view);
 }
 }
