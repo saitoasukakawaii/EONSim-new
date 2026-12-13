@@ -533,7 +533,25 @@ void verify_nodal_schur(MPI_Comm comm,AlgebraLayout layout,Mat matrix) {
                 }
                 EONSIM_PETSC(MatAssemblyBegin(matrix,MAT_FINAL_ASSEMBLY));
                 EONSIM_PETSC(MatAssemblyEnd(matrix,MAT_FINAL_ASSEMBLY));
+                // With -log_view, each numerical refresh must reach exactly
+                // one shared pressure workspace, even with separate upper KSP.
+                PetscBool events=PETSC_FALSE;
+                EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-pc_nodal_events",&events,nullptr));
+                auto calls=[](const char* name) {
+                    PetscLogEvent event=-1;
+                    EONSIM_PETSC(PetscLogEventGetId(name,&event));
+                    PetscEventPerfInfo info{};
+                    EONSIM_PETSC(PetscLogEventGetPerfInfo(0,event,&info));
+                    return info.count;
+                };
+                const std::array<const char*,8> names{"EonPressBuild","EonPressPattern",
+                    "EonPressRefresh","EonPressExtract","EonPressInverse","EonPressHB",
+                    "EonPressCHB","EonPressCompose"};
+                std::array<int,8> before{};
+                if(events) for(std::size_t i=0;i<names.size();++i) before[i]=calls(names[i]);
                 updates.refresh(matrix);
+                if(events) for(std::size_t i=0;i<names.size();++i)
+                    check(comm,calls(names[i])-before[i]==(i<2?0:1),"Unexpected nodal event count");
             }
             if(separate) {
                 EONSIM_PETSC(KSPSetOperators(outer.get(),matrix,matrix));
