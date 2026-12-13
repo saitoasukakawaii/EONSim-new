@@ -72,6 +72,8 @@ def validate_task(t):
         positive(t[k], k)
     if type(t["cpu_hours"]) not in (int, float) or not math.isfinite(t["cpu_hours"]) or t["cpu_hours"] <= 0:
         raise ValueError("positive finite CPU-hour budget required")
+    if t["disk_mib"] < t["batches"]:
+        raise ValueError("at least one MiB per batch reservation required")
     if type(t["pr"]) is not bool:
         raise ValueError("pr must be boolean")
     return t
@@ -179,6 +181,12 @@ class Ledger:
                 if paused and paused[0] == "1" and phase not in ("POLL", "PR_POLL"):
                     continue
                 if any(states[x] != "ACCEPTED" for x in t["needs"]):
+                    continue
+                if phase == "DEVELOP" and r["repairs"] > t["repairs"]:
+                    r["context"]["deferred_phase"] = phase
+                    self.db.execute("UPDATE task SET phase='DEFERRED',context=? WHERE id=?",
+                                    (canonical(r["context"]), r["id"]))
+                    self._event(r["id"], "BUDGET", {"kind": "repairs"})
                     continue
                 if phase in MODEL and r["calls"] >= t["model_calls"]:
                     r["context"]["deferred_phase"] = phase
