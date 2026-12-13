@@ -2632,6 +2632,25 @@
         "domains": {
           "$ref": "#/$defs/fsiDomains"
         },
+        "mesh_diffusion_power": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 2
+        },
+        "mesh_diffusion_tensor": {
+          "description": "Symmetric positive-definite reference ALE diffusion tensor; positivity is checked by the native parser.",
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 3,
+          "items": {
+            "type": "array",
+            "minItems": 3,
+            "maxItems": 3,
+            "items": {
+              "type": "number"
+            }
+          }
+        },
         "mesh_elasticity_poisson": {
           "type": "number",
           "exclusiveMinimum": -1,
@@ -2768,6 +2787,17 @@
                 }
               ]
             }
+          }
+        },
+        {
+          "not": {
+            "allOf": [
+              {"required": ["mesh_elasticity_poisson"]},
+              {"anyOf": [
+                {"required": ["mesh_diffusion_power"]},
+                {"required": ["mesh_diffusion_tensor"]}
+              ]}
+            ]
           }
         }
       ]

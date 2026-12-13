@@ -4,6 +4,7 @@
 #include <iterator>
 #include <limits>
 #include "eonsim/time_step.hpp"
+#include "eonsim/meshopt_kernels.hpp"
 #include <algorithm>
 #ifdef _OPENMP
 #include <omp.h>
@@ -18,6 +19,11 @@ FsiExecutionOptions read_fsi_execution(MPI_Comm comm,const MeshPartition& mesh,c
     // Parsing can fail on a single rank. No layout construction, PETSc setup or
     // diagnostic collective may start until every rank has left this stage.
     fsi_output_detail::output_stage(comm,"execution options",[&] {
+        if(f.mesh_elasticity_poisson&&(f.mesh_diffusion_power||f.mesh_diffusion_tensor))
+            throw std::runtime_error("FSI mesh diffusion and step elasticity are mutually exclusive");
+        if(f.mesh_diffusion_power&&(!std::isfinite(*f.mesh_diffusion_power)||*f.mesh_diffusion_power<0||*f.mesh_diffusion_power>2))
+            throw std::runtime_error("Invalid FSI mesh diffusion power");
+        if(f.mesh_diffusion_tensor)meshopt::validate_metric(*f.mesh_diffusion_tensor);
         const auto flag=[](const char* name,PetscBool& value) {
             EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,name,&value,nullptr));
         };
@@ -86,6 +92,7 @@ FsiExecutionOptions read_fsi_execution(MPI_Comm comm,const MeshPartition& mesh,c
         config.stop_after,f.steps,config.time_control.max_retries,f.output_interval,f.checkpoint_interval,f.pressure_face_history,
         static_cast<std::int64_t>(config.time_control.events.size()),static_cast<std::int64_t>(config.time_control.step_sizes.size()),
         !f.domains.solid_mesh.empty(),f.mesh_elasticity_poisson.has_value(),f.backflow_stabilization>0,
+        f.mesh_diffusion_power.has_value(),f.mesh_diffusion_tensor.has_value(),
         f.inlet.has_value(),f.inlet_flow.has_value(),f.svfsi_time_integration,
         std::any_of(f.domains.rcr_outlets.begin(),f.domains.rcr_outlets.end(),[](const auto& outlet){return outlet.moving_plane_axis>=0;}),
         static_cast<std::int64_t>(f.domains.rcr_outlets.size()),
@@ -106,6 +113,8 @@ FsiExecutionOptions read_fsi_execution(MPI_Comm comm,const MeshPartition& mesh,c
     }
     const auto& control=config.time_control;
     std::vector<double> time{f.dt,control.minimum_dt,control.reduction,config.time_integration.rho_infinity};
+    if(f.mesh_diffusion_power)time.push_back(*f.mesh_diffusion_power);
+    if(f.mesh_diffusion_tensor)time.insert(time.end(),f.mesh_diffusion_tensor->begin(),f.mesh_diffusion_tensor->end());
     time.insert(time.end(),control.events.begin(),control.events.end());
     time.insert(time.end(),control.step_sizes.begin(),control.step_sizes.end());
     if(time.size()>static_cast<std::size_t>(std::numeric_limits<int>::max()))

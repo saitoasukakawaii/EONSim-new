@@ -1,5 +1,21 @@
 # EONSim Codex Development Progress
 
+## MOPT-01～15 · 2026-12-13
+
+Source follow-up: Huang metric MMPDE, distributed Tet4, Q2/Q3 curved Hex target optimization with closed-cube Jacobian certificate, opt-in monolithic weighted/tensor ALE, distributed MSH2 CLI. Actual Release and cross-repo tests remain pending. No production acceptance claimed.
+
+Core baseline Release passed (49095643893); real EONMesh backend integration passed (49096828950), EONMesh PR #1 merged. Advanced core selector run 49096763433 failed on coverage rules, repaired in this alignment. Latest combined revision still requires its own numerical receipt.
+
+Core Release run 49120036260 passed 151 selected numerical contracts (zero failures/skips), including all seven meshopt contracts, and generated receipt 16679967598. Align with current main f97f397 without replacing unrelated PC/FSI work; combined revision requires its own CI.
+
+## PC-II B · 结构单层与局部聚合
+
+PC-II B（2026-12-13）a073278d 在 1111 通过 1/2/4 秩回归，1113 实际结构误差刚体投影范数比 0.9084。1114 rigid 和 1122 restart 60 均首校正触顶，1116 复核原门槛未过。1121 检查结构主块与消元响应。新增 -pc_plan_solid_modes aggregate，仅未缩放 physics；保持默认关闭，不作性能推荐。 1124 和 1126 的四秩单层 GMRES 发生 breakdown。仅对各秩一致确认的可逆数值对角阵用精确对角逆。非对角粗层仍用 GMRES。1131 的 1/2/4 秩回归通过。1133–1137 的 55 行聚合粗层能重现刚体方向，但外层仍触顶。点平滑器不再注入无效 ASM 子选项。 b50918e9 在 1139 通过 1/2/4 秩，1141 未消费选项归零，真残量仍未达标。
+
+## PC-II A · 冻结方程重放
+
+a444a738 在 Slurm 1117 通过直接脚本回归，与 1109 输出一致。1075 和 1106 首次 J、b 字节相同。原结构方案 100 次触顶，局部算例整块 LU 八次残量比最高 0.496394。未恢复 P、初值或许可计时。
+
 ## FSI Block PC 验证进展 · 2026-12-13
 
 交付分块计数、单因素预登记、壁项能量核验、独立回代和显式结构 LU 修复。 [PC-01～18](FSI_PC_8W.md)
@@ -1164,3 +1180,5 @@ cc6e5ba9，Job 1052 使用原件重新积分 320 个区间。累计有符号缺�
 ## CLOSURE-05 离散残量 · 2026-12-13
 
 97f8e996，Job 1053。原生数值解的自由动量残量约 1.13e−16，解析插值的端面 PSPG 残量约 3.92e−7。保留静压差 FAIL 和原边界实现。[核验记录](../development/CLOSURE_05_06.md)
+
+PC-II C/D（2026-12-13）新增路径 A 独立 GAMG 回代与 nodal_upper 的身份核验，要求固定主速度、预登记协议和实际 shell。仅结构检查，站点禁筛，未签发资格。

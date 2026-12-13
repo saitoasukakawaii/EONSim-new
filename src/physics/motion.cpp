@@ -1,5 +1,5 @@
 #include "eonsim/motion.hpp"
-#include "eonsim/tet4.hpp"
+#include "eonsim/meshopt_kernels.hpp"
 #include "eonsim/field_layout.hpp"
 #include <cmath>
 #include <stdexcept>
@@ -33,9 +33,8 @@ std::vector<double> extend_mesh(MPI_Comm comm,const MeshPartition& mesh,
             xyz[a]=mesh.nodes[cell.nodes[a]].position;
             for(int c=0;c<Space3::dimension;++c) ids[Tet4Vector::components*a+c]=layout.local_to_global[Tet4Vector::components*cell.nodes[a]+c];
         }
-        const auto scalar=poisson_element(tet4_geometry(xyz),1,0);
-        Tet4Vector::Matrix<double> k{}; Tet4Vector::State<double> load{};
-        for(int a=0;a<Tet4Topology::nodes;++a) for(int b=0;b<Tet4Topology::nodes;++b) for(int c=0;c<Space3::dimension;++c) k[Tet4Vector::matrix(Tet4Vector::dof(a,c),Tet4Vector::dof(b,c))]=scalar.stiffness[Tet4Scalar::matrix(a,b)];
+        const auto k=meshopt::vector_laplace(tet4_geometry(xyz));
+        Tet4Vector::State<double> load{};
         system.add(Tet4Vector::dofs,ids.data(),k.data(),load.data());
     }
     system.constrain(dofs,prescribed);

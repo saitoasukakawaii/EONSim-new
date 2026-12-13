@@ -3,6 +3,8 @@
 #include "eonsim/rcr_port_pc.hpp"
 #include "eonsim/schur_solver.hpp"
 #include "eonsim/monolithic_fsi_mg.hpp"
+#include <cmath>
+#include <limits>
 
 namespace eonsim {
 namespace {
@@ -23,6 +25,92 @@ void check_nodal_parent(MPI_Comm comm,KSP solver) {
     EONSIM_PETSC(KSPGetDiagonalScale(solver,&scaled));
     EONSIM_PETSC(KSPGetOptionsPrefix(solver,&prefix));
     check_nodal_parent_scale(comm,prefix?prefix:"",scaled);
+}
+PetscOwner<MatNullSpace,MatNullSpaceDestroy> solid_space(MPI_Comm comm,Mat matrix,const PcBlock& node) {
+    std::vector<PetscOwner<Vec,VecDestroy>> basis;
+    for(int j=0;j<6;++j) {
+        PetscOwner<Vec,VecDestroy> mode;
+        EONSIM_PETSC(MatCreateVecs(matrix,mode.put(),nullptr));
+        PetscScalar* values=nullptr;
+        EONSIM_PETSC(VecGetArray(mode.get(),&values));
+        for(std::size_t i=0;i<node.solid_candidates.size();++i) values[i]=node.solid_candidates[i][j];
+        EONSIM_PETSC(VecRestoreArray(mode.get(),&values));
+        // Same two-pass distributed MGS and rank threshold as solid_return.cpp.
+        PetscReal original_norm=0.;
+        EONSIM_PETSC(VecNorm(mode.get(),NORM_2,&original_norm));
+        common_check(comm,std::isfinite(original_norm),"nonfinite structural rigid-body candidate");
+        if(original_norm==0.) continue;
+
+        // Two-pass distributed modified Gram-Schmidt removes modes made
+        // dependent by ragged components, constraints, or degenerate geometry.
+        for(int pass=0;pass<2;++pass) for(const auto& q:basis) {
+            PetscScalar coefficient=0.;
+            EONSIM_PETSC(VecDot(q.get(),mode.get(),&coefficient));
+            EONSIM_PETSC(VecAXPY(mode.get(),-coefficient,q.get()));
+        }
+        PetscReal norm=0.;
+        EONSIM_PETSC(VecNorm(mode.get(),NORM_2,&norm));
+        common_check(comm,std::isfinite(norm),"nonfinite orthogonalized structural rigid-body candidate");
+        if(norm<=256.*std::numeric_limits<double>::epsilon()*original_norm) continue;
+        EONSIM_PETSC(VecScale(mode.get(),1./norm));
+        basis.push_back(std::move(mode));
+    }
+
+    if(basis.empty()) return {};
+
+    bool orthonormal=true;
+    for(std::size_t i=0;i<basis.size();++i) {
+        PetscReal norm=0.;
+        EONSIM_PETSC(VecNorm(basis[i].get(),NORM_2,&norm));
+        orthonormal=orthonormal&&std::isfinite(norm)&&std::abs(norm-1.)<=1e-12;
+        for(std::size_t j=0;j<i;++j) {
+            PetscScalar product=0.;
+            EONSIM_PETSC(VecDot(basis[i].get(),basis[j].get(),&product));
+            orthonormal=orthonormal&&std::isfinite(PetscRealPart(product))&&
+                std::abs(PetscRealPart(product))<=1e-12;
+        }
+    }
+    common_check(comm,orthonormal,"structural near-nullspace basis is not globally orthonormal");
+
+    std::vector<Vec> vectors;
+    vectors.reserve(basis.size());
+    for(const auto& mode:basis) vectors.push_back(mode.get());
+    PetscOwner<MatNullSpace,MatNullSpaceDestroy> near_nullspace;
+    EONSIM_PETSC(MatNullSpaceCreate(comm,PETSC_FALSE,static_cast<PetscInt>(vectors.size()),
+        vectors.data(),near_nullspace.put()));
+    return near_nullspace;
+}
+
+void configure_solid_modes(MPI_Comm comm,KSP ksp,PC pc,const PcBlock& node) {
+    check_nodal_parent(comm,ksp);
+    Mat p=nullptr;
+    EONSIM_PETSC(KSPGetOperators(ksp,nullptr,&p));
+    PetscInt begin=0,end=0,local=0;
+    EONSIM_PETSC(MatGetOwnershipRange(p,&begin,&end));
+    EONSIM_PETSC(MatGetLocalSize(p,nullptr,&local));
+    PetscBool gamg=PETSC_FALSE;
+    EONSIM_PETSC(PetscObjectTypeCompare(reinterpret_cast<PetscObject>(pc),PCGAMG,&gamg));
+    common_check(comm,gamg&&begin==node.begin&&local==end-begin&&
+        static_cast<std::size_t>(local)==node.solid_candidates.size(),
+        "solid modes require matching GAMG ownership");
+    if(node.solid_modes==1) {
+        for(PetscInt i=0;i<local;++i) {
+            const auto& q=node.solid_candidates[i];
+            EONSIM_PETSC(PetscSynchronizedPrintf(comm,
+                "solid_probe %" PetscInt_FMT " %" PetscInt_FMT " %d %.17g %.17g %.17g %.17g %.17g %.17g\n",
+                begin+i,node.root_rows[i],int(node.solid_interface[i]),q[0],q[1],q[2],q[3],q[4],q[5]));
+        }
+        EONSIM_PETSC(PetscSynchronizedFlush(comm,PETSC_STDOUT));
+        return;
+    }
+    auto space=solid_space(comm,p,node);
+    EONSIM_PETSC(MatSetNearNullSpace(p,space.get()));
+    MatNullSpace attached=nullptr;
+    EONSIM_PETSC(MatGetNearNullSpace(p,&attached));
+    common_check(comm,attached&&attached==space.get(),"solid near-nullspace attachment failed");
+    PetscInt count=0;
+    EONSIM_PETSC(MatNullSpaceGetVecs(attached,nullptr,&count,nullptr));
+    EONSIM_PETSC(PetscPrintf(comm,"solid_near_modes=%" PetscInt_FMT "\n",count));
 }
 void configure_nodal_velocity(MPI_Comm comm,KSP solver,Mat inverse) {
     PC pc=nullptr;
@@ -115,7 +203,7 @@ void configure(MPI_Comm comm,KSP ksp,const PcBlock& node,Mat root_matrix,PcSchur
         // traction-coupled system is nonsingular. Do not invert that block with
         // an AMG coarse solve; the quantity recipe uses its diagonal action.
         if(node.field_amg_velocity) configure_coupled_velocity_field_amg(comm,ksp,node.velocity_semantics,
-            node.velocity_reference_coordinates,node.rigid_velocity_modes,node.velocity_aggregate_nodes);
+            node.velocity_reference_coordinates,node.rigid_velocity_modes,node.velocity_aggregate_nodes,node.name=="solid");
         else if(node.twolevel_velocity) configure_coupled_velocity_twolevel(comm,ksp,node.velocity_semantics,
             node.velocity_reference_coordinates,node.rigid_velocity_modes,node.velocity_aggregate_nodes);
         else if(node.gamg_velocity) configure_coupled_velocity_gamg(comm,ksp,node.velocity_semantics,
@@ -131,6 +219,7 @@ void configure(MPI_Comm comm,KSP ksp,const PcBlock& node,Mat root_matrix,PcSchur
             EONSIM_PETSC(KSPSetFromOptions(ksp));
         } else if(node.coupled_velocity) coupled_velocity_defaults(ksp);
         else configure_leaf_defaults(comm,ksp,node.structure_response);
+        if(node.solid_modes) configure_solid_modes(comm,ksp,pc,node);
         return;
     }
     if(!root) EONSIM_PETSC(KSPSetType(ksp,KSPPREONLY));
