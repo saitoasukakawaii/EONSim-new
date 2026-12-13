@@ -137,7 +137,7 @@ class Batch:
         return self.evaluator(q, self.physics, *self.args, split=split)
 
 
-def make_batches(data, state, physics, size):
+def make_batches(data, state, physics, size, *, extended_wall=False):
     x, old, root, interface = (data[k] for k in ("xyz", "previous", "free_row", "interface"))
     u_ref, ale_ref, ale_factor, v_ref, d_ref, mass = weak.time_lifts(physics, old, data, interface)
     stage = np.where(root >= 0, state[root], 0.)
@@ -147,6 +147,13 @@ def make_batches(data, state, physics, size):
     stage[interface,4:7] += d_ref[interface]
     test = root.copy()
     test[interface,4:7] = -1
+    # Keep the ALE interface lift above unchanged in both comparisons.
+    if extended_wall:
+        require(np.finfo(np.longdouble).nmant > 52, "extended precision unavailable")
+        h, af, q = map(np.longdouble, (physics.dt, physics.alpha_f, physics.wall_beta_over_gamma))
+        d_ref = (data["solid_displacement"].astype(np.longdouble)
+                 + h*(af-q)*old[:, 7:10].astype(np.longdouble)
+                 + af*h*h*(np.longdouble("0.5")-q)*data["solid_acceleration"].astype(np.longdouble))
     accepted = x + old[:,4:7]
     deformed = x + stage[:,4:7]
     batches = []
@@ -164,6 +171,8 @@ def make_batches(data, state, physics, size):
                 args = (x[nodes], old[nodes,4:7], grad, (u_ref[nodes],ale_ref[nodes],ale_factor[nodes],mass))
             elif key == "solid_tets":
                 det, grad = weak.tetrahedron(x[nodes])
+                if extended_wall:
+                    _, grad = weak.tetrahedron(x[nodes].astype(np.longdouble))
                 args = (weak.volume(det), grad, v_ref[nodes], d_ref[nodes], mass)
             else:
                 test_slots = test[nodes,:3]
@@ -206,9 +215,9 @@ def sparse_piece(batch, rows, step):
     return coo_matrix((values[a,b,c], (test[a,b],trial[a,c])), shape=(rows,rows)).tocsr()
 
 
-def check_equations(data, counts, vectors, physics, protocol, batch_size, assemble):
+def check_equations(data, counts, vectors, physics, protocol, batch_size, assemble, *, extended_wall=False):
     state, b, delta, dut_action = vectors
-    batches = make_batches(data,state,physics,batch_size)
+    batches = make_batches(data,state,physics,batch_size,extended_wall=extended_wall)
     complex_step = 1e-28
     residual, scale, action = (np.zeros_like(state) for _ in range(3))
     sparse_levels = {}

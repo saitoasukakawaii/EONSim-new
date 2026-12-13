@@ -302,6 +302,17 @@ void benchmark_actions() {
 }
 int main(int argc,char** argv) {
     using namespace eonsim;
+    for(const auto& m : {AlphaStep(.125,.5,true),AlphaStep::svfsi_wall(.125,.5)}) {
+        const double h=m.displacement_dt();
+        const double d=1.e8, v=0.25, a=-0.5, delta=1.e-9;
+        const double ref=m.relative_displacement_reference(d,v+delta,a,d,v,a,v);
+        const double expected=m.displacement_reference(0,(v+delta)-v,0)+h*delta;
+        const double measured=ref+h*(v+delta);
+        if(std::abs(measured-expected)>1.e-16 || !(measured>0))
+            throw std::runtime_error("Relative wall stage lost a translated velocity increment");
+        if(m.relative_displacement_reference(d,v,a,d,v,a,v)+h*v!=0)
+            throw std::runtime_error("Relative wall stage changed a rigid translation");
+    }
     const bool benchmark=argc==2&&std::string(argv[1])=="--benchmark-actions";
     if(argc!=1&&!benchmark) throw std::runtime_error("Usage: verify_solid_element [--benchmark-actions]");
     std::cout<<std::setprecision(17);

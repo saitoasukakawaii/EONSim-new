@@ -148,6 +148,46 @@
       "scope": "B80 solve 2 row 93410 FP64 element kernels and historical RHS",
       "report": "CLOSURE_01_02.md",
       "summary_sha256": "08178143d887d0cc0c64957b064c39ebf8877ebb30c0f444104624e2fcaa9496"
+    },
+    {
+      "job": 1044,
+      "source": "84dbf2eecae5791a6c5637cbcc16bfa44f120cd4",
+      "execution": "COMPLETED",
+      "action": "RUN",
+      "qualification": "INCOMPLETE",
+      "scope": "B79 to B80 production capture manifest",
+      "report": "CLOSURE_01_02.md",
+      "summary_sha256": "49ca30d46ceb01082b469f392855871f2a4cadfb52df630edde6d31fcaab2761"
+    },
+    {
+      "job": 1049,
+      "source": "fdf87dadd46260fdd3bab4bab975e4576c4c9acd",
+      "execution": "FAILED",
+      "action": "REVERIFY",
+      "qualification": "FAIL",
+      "scope": "B80 FP64 actual coefficients",
+      "report": "CLOSURE_01_02.md",
+      "summary_sha256": "4c63f40034603d3935a4d08eba6afb8c90ed385708057da2bd16d5c1479e66f0"
+    },
+    {
+      "job": 1050,
+      "source": "7dc8687f3065b8f2a08510c0ad6e54b026c6295f",
+      "execution": "FAILED",
+      "action": "REVERIFY",
+      "qualification": "FAIL",
+      "scope": "B80 combined gate, FP64 failed and extended wall passed",
+      "report": "CLOSURE_01_02.md",
+      "summary_sha256": "53e1795ac31de885bbd7925ca7229eef630caa95d0e1c59cb3e405afc40256c4"
+    },
+    {
+      "job": 1051,
+      "source": "7dc8687f3065b8f2a08510c0ad6e54b026c6295f",
+      "execution": "COMPLETED",
+      "action": "REVERIFY",
+      "qualification": "FAIL",
+      "scope": "Historical B80 negative control detected",
+      "report": "CLOSURE_01_02.md",
+      "summary_sha256": "88b59be69f7c9a90ccdb6f6a3e3387ac712ff1d60e1e2260770d2ff65d243e5e"
     }
   ],
   "qualification": {

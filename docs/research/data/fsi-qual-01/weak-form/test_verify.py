@@ -35,6 +35,21 @@ def make_case(directory):
 
 
 class FourVectorGate(unittest.TestCase):
+    @unittest.skipUnless(np.finfo(np.longdouble).nmant > 52, "requires extended precision")
+    def test_extended_wall_still_rejects_wrong_action(self):
+        import verify
+        with TemporaryDirectory() as folder:
+            directory = Path(folder)
+            make_case(directory)
+            settings = json.loads((directory / "settings.json").read_text())
+            data, counts = verify.bundle(directory / "input.npz", 1, settings["expected_counts"])
+            for dut, expected in ((.1, True), (4.1, False)):
+                vectors = tuple(np.array([x]) for x in (0., .1, 1/11, dut))
+                result = verify.check_equations(
+                    data, counts, vectors, verify.weak.Physics(**settings["physics"]),
+                    verify.Protocol(**settings["protocol"]), 4, False, extended_wall=True)
+                self.assertEqual(result["passed"], expected)
+
     def test_wrong_operator_action_fails_even_when_the_equation_passes(self):
         verifier = Path(__file__).resolve().with_name("verify.py")
         with TemporaryDirectory() as name:
