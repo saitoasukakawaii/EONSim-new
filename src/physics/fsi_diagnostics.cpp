@@ -1,5 +1,6 @@
 #include "eonsim/fsi_diagnostics.hpp"
 #include "eonsim/boundary_geometry.hpp"
+#include "../core/collective_stage.hpp"
 #include <algorithm>
 #include <cmath>
 #include <map>
@@ -35,11 +36,12 @@ std::vector<Tri3Topology::Nodal<LocalId>> fsi_interface_faces(MPI_Comm comm,
         }
     std::vector<int> send_count(mesh.ranks),recv_count(mesh.ranks),send_offset(mesh.ranks),recv_offset(mesh.ranks);
     for(int r=0;r<mesh.ranks;++r) send_count[r]=buckets[r].size();
-    MPI_Alltoall(send_count.data(),1,MPI_INT,recv_count.data(),1,MPI_INT,comm);
+    collective::check(comm,MPI_Alltoall(send_count.data(),1,MPI_INT,recv_count.data(),1,MPI_INT,comm));
     for(int r=1;r<mesh.ranks;++r) {send_offset[r]=send_offset[r-1]+send_count[r-1];recv_offset[r]=recv_offset[r-1]+recv_count[r-1];}
     std::vector<GlobalId> sent;for(const auto& b:buckets) sent.insert(sent.end(),b.begin(),b.end());
     std::vector<GlobalId> received(std::accumulate(recv_count.begin(),recv_count.end(),0));
-    MPI_Alltoallv(sent.data(),send_count.data(),send_offset.data(),MPI_INT64_T,received.data(),recv_count.data(),recv_offset.data(),MPI_INT64_T,comm);
+    collective::check(comm,MPI_Alltoallv(sent.data(),send_count.data(),send_offset.data(),MPI_INT64_T,
+        received.data(),recv_count.data(),recv_offset.data(),MPI_INT64_T,comm));
     std::map<Key,std::array<int,2>> incidence;
     for(std::size_t i=0;i<received.size();i+=5) ++incidence[{received[i],received[i+1],received[i+2]}][received[i+4]];
     for(std::size_t i=0;i<received.size();i+=5) {
@@ -47,7 +49,8 @@ std::vector<Tri3Topology::Nodal<LocalId>> fsi_interface_faces(MPI_Comm comm,
         received[i]=received[i+4]==0&&count[0]==1&&(fluid_region==0||count[1]==1)?1:0;
     }
     std::vector<GlobalId> reply(sent.size());
-    MPI_Alltoallv(received.data(),recv_count.data(),recv_offset.data(),MPI_INT64_T,reply.data(),send_count.data(),send_offset.data(),MPI_INT64_T,comm);
+    collective::check(comm,MPI_Alltoallv(received.data(),recv_count.data(),recv_offset.data(),MPI_INT64_T,
+        reply.data(),send_count.data(),send_offset.data(),MPI_INT64_T,comm));
     std::vector<Face> result;
     for(std::size_t i=0;i<reply.size();i+=5) if(reply[i]) result.push_back(candidates.at(reply[i+3]));
     return result;

@@ -1,5 +1,9 @@
 # EONSim Codex Task Queue
 
+## FSI-QUAL-04～11 · 2026-12-13
+
+按[分项结论](FSI_QUAL_04_11_SUMMARY.md)复用 862～865、944、历史冻结态与工程窗口。质量与生产路径增加的守恒门槛仍待独立误差预算。保持 Job 946 UNKNOWN。
+
 ## FSI DEV-04～12 · 2026-12-12
 
 按[决策表](FSI_DEV_12.md)核对最新 PR 的增量 Release、选测、证据及网站检查。保留 946 UNKNOWN。FSI-QUAL 仍需审定质量限值、核实独立弱式原件和解释 944 功率失败，正式 PERF 未启动。
