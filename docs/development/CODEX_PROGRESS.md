@@ -1,5 +1,7 @@
 # EONSim Codex Development Progress
 
+PC-II B（2026-12-13）a073278d 在 1111 通过 1/2/4 秩回归，1113 实际结构误差刚体投影范数比 0.9084。1114 rigid 和 1122 restart 60 均首校正触顶，1116 复核原门槛未过。1121 检查结构主块与消元响应。新增 -pc_plan_solid_modes aggregate，仅未缩放 physics；保持默认关闭，不作性能推荐。
+
 ## FSI Block PC 验证进展 · 2026-12-13
 
 交付分块计数、单因素预登记、壁项能量核验、独立回代和显式结构 LU 修复。 [PC-01～18](FSI_PC_8W.md)
@@ -1164,5 +1166,3 @@ cc6e5ba9，Job 1052 使用原件重新积分 320 个区间。累计有符号缺�
 ## CLOSURE-05 离散残量 · 2026-12-13
 
 97f8e996，Job 1053。原生数值解的自由动量残量约 1.13e−16，解析插值的端面 PSPG 残量约 3.92e−7。保留静压差 FAIL 和原边界实现。[核验记录](../development/CLOSURE_05_06.md)
-
-PC-II B（2026-12-13）1109 复核同首方程，1075 触顶，1106 八次达标。新增 -pc_plan_solid_modes probe 或 rigid，仅未缩放 physics。默认关闭，待 MPI 和实际结构投影验证。

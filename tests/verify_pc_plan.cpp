@@ -2014,6 +2014,25 @@ void run(MPI_Comm comm) {
     }
     {
         ScopedOptions options;
+        options.set("-pc_plan_solid_modes","aggregate");
+        options.set("-ksp_type","fgmres");
+        auto geometry=pc_test_layout(rank,size);
+        geometry.owned_reference_coordinates.assign(geometry.owned,{{0.,0.,0.}});
+        for(PetscInt i=0;i<geometry.owned;++i)
+            geometry.owned_reference_coordinates[i][0]=geometry.owned_semantics[i].entity;
+        const auto plan=make_pc_plan(comm,geometry,"physics");
+        check(comm,plan.children[1].field_amg_velocity&&plan.children[1].rigid_velocity_modes&&
+              !plan.children[0].field_amg_velocity,"solid aggregate leaked into fluid");
+        NonlinearSystem aggregate(comm,geometry);
+        SolverConfig config; config.pc_recipe="physics";
+        auto result=aggregate.solve(config,initial,{}, {},assemble);
+        bool correct=true;
+        for(PetscInt i=0;i<geometry.owned;++i)
+            correct=correct&&std::abs(result.values[i]-(geometry.begin+i+1))<1e-10;
+        check(comm,correct,"solid field hierarchy changed exact solution");
+    }
+    {
+        ScopedOptions options;
         options.set("-pc_plan_solid_modes","probe");
         auto geometry=pc_test_layout(rank,size);
         geometry.owned_reference_coordinates.assign(geometry.owned,{{1.,2.,3.}});

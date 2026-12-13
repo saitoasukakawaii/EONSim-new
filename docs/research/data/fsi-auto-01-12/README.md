@@ -1,5 +1,7 @@
 # Independent FSI evidence and ASYNC interface
 
+PC-II B（2026-12-13）a073278d 在 1111 通过 1/2/4 秩回归，1113 实际结构误差刚体投影范数比 0.9084。1114 rigid 和 1122 restart 60 均首校正触顶，1116 复核原门槛未过。1121 检查结构主块与消元响应。新增 -pc_plan_solid_modes aggregate，仅未缩放 physics；保持默认关闭，不作性能推荐。
+
 ## FSI Block PC 验证进展 · 2026-12-13
 
 Slurm 1104–1106 cover the small fixture, rollback and independent linear residuals. No production timing authorization. [PC-01～18](../../../development/FSI_PC_8W.md)
@@ -183,5 +185,3 @@ Keep original archives and private paths/specifications outside Git.
   diagnostics in that receipt. There is no full-stage verdict.
 
 The historical registry checks the signed summary, its input hashes and matching original files. Cross-code fields and full independent reconstruction remain separate scopes. Private archives are required to regenerate the receipts.
-
-PC-II B（2026-12-13）1109 复核同首方程，1075 触顶，1106 八次达标。新增 -pc_plan_solid_modes probe 或 rigid，仅未缩放 physics。默认关闭，待 MPI 和实际结构投影验证。

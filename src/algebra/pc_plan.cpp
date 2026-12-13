@@ -265,7 +265,14 @@ PcBlock make_pc_plan_impl(MPI_Comm comm,const AlgebraLayout& layout,const PlanOp
         common_check(comm,coupled&&!options.patch&&!options.ports,
                      "solid modes require an unwrapped physics split");
         auto& leaf=plan.children.at(1);
-        leaf.solid_modes=options.solid_modes;
+        // Reuse the field hierarchy on the solid principal block only.
+        // Its aggregate QR retains ragged nodal components without assuming
+        // packed triples. Keep native GAMG and the diagnostic path separate.
+        if(options.solid_modes==3) {
+            leaf.field_amg_velocity=true;
+            leaf.rigid_velocity_modes=true;
+            leaf.velocity_aggregate_nodes=16;
+        } else leaf.solid_modes=options.solid_modes;
         plan.requires_unscaled_parent=leaf.requires_unscaled_parent=true;
         bool valid=layout.owned_reference_coordinates.size()==layout.owned_semantics.size();
         if(valid) for(auto row:leaf.root_rows) {
@@ -277,6 +284,11 @@ PcBlock make_pc_plan_impl(MPI_Comm comm,const AlgebraLayout& layout,const PlanOp
             if(!valid) break;
             // Only independent solid rows enter this IS. With diagonal scaling
             // rejected at both levels the right scale is the identity.
+            if(leaf.field_amg_velocity) {
+                leaf.velocity_semantics.push_back(k);
+                leaf.velocity_reference_coordinates.push_back(x);
+                continue;
+            }
             std::array<double,6> q{};
             const int c=k.component;
             q[c]=1.;
