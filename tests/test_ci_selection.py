@@ -48,7 +48,7 @@ class SelectionTests(unittest.TestCase):
         expected={"form_graph_mpi1","form_graph_mpi2","form_graph_mpi4"}
         for path in ("include/eonsim/form_graph.hpp","src/fem/form_graph.cpp","tests/verify_form_graph.cpp"):
             self.assertEqual(set(s.classify([path],POLICY)["tests"]),
-                             expected if path.startswith("tests/") else expected|{"stokes2d_verification","stokes2d_layout","reference_interface","nonmatching_fsi","scalar_hex_verification"})
+                             expected if path.startswith("tests/") else expected|{"stokes2d_verification","stokes2d_layout","reference_interface","nonmatching_fsi","scalar_hex_verification","meshopt_curved_hex_mpi2"})
 
     def test_scalar_does_not_run_unrelated_fsi(self):
         got=s.classify(['src/physics/scalar2d.cpp'],POLICY)['tests']
