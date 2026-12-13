@@ -619,6 +619,11 @@
     target_link_libraries(verify_meshopt_hex PRIVATE EONSim::meshopt)
     add_test(NAME meshopt_curved_hex COMMAND verify_meshopt_hex)
     set_tests_properties(meshopt_curved_hex PROPERTIES TIMEOUT 120 LABELS "core;rank-1")
+    add_executable(verify_meshopt_hex_mpi tests/verify_meshopt_hex_mpi.cpp)
+    target_link_libraries(verify_meshopt_hex_mpi PRIVATE EONSim::meshopt)
+    add_test(NAME meshopt_curved_hex_mpi2 COMMAND "${MPIEXEC_EXECUTABLE}" -n 2
+        $<TARGET_FILE:verify_meshopt_hex_mpi> "${CMAKE_CURRENT_BINARY_DIR}/meshopt_hex_mpi_partitions")
+    set_tests_properties(meshopt_curved_hex_mpi2 PROPERTIES TIMEOUT 240 PROCESSORS 2 LABELS "core;rank-2")
     add_test(NAME meshopt_hex_transport COMMAND "${Python3_EXECUTABLE}"
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_meshopt_hex_io.py" $<TARGET_FILE:eonsim-meshopt-hex>)
     set_tests_properties(meshopt_hex_transport PROPERTIES TIMEOUT 240 LABELS "core;rank-1")
