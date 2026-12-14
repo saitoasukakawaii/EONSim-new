@@ -1,5 +1,13 @@
 # Independent FSI evidence and ASYNC interface
 
+## FSI-19 - Reuse the initial Jacobian policy vote
+
+Retain the collective permission in the nonlinear workspace. A successful
+reuse already requires unchanged options on all ranks. Save one policy
+Allreduce on each retained Schur solve. Neither a tangent nor an acceptance
+decision crosses the solve boundary. Keep the configuration safety check.
+Exercise a single-rank veto, unchanged veto, removal and subsequent reuse.
+
 ## FSI-14 · 2026-12-14 · Swept Tet4 balance
 
 Check signed determinant Bernstein coefficients before integrating moving
