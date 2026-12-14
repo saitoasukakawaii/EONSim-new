@@ -1,13 +1,11 @@
 # EONSim-new 当前实现、验证与开发边界
 
-## FSI-07 · 2026-12-14 · Frozen structure PETSc regression
+## FSI-14 · 2026-12-14 · Swept Tet4 balance
 
-The optional verify_fsi_spectral.cpp replay reads the fixed 357-row
-block, 24 moment-preserving modes and 300 RHS via fsi_spectral.py.
-Job 1193 passed the prototype at 1/2/4 ranks with one residual restart
-inside the shared 100-iteration cap. Keep the negative controls 1187–1192.
-Eight overlapping local factors reached 307 rows. This is a small
-algebraic diagnostic, not evidence for production scale or FSI acceptance.
+Check signed determinant Bernstein coefficients before integrating moving
+face flux over linear segments. Uniform dilation gives 7 versus 6.75 with
+midpoint quadrature. Run tests/test_async_fsi_stage_geometry.py. This
+diagnostic does not certify the generalized-alpha trajectory or MASS_LIMITS.
 
 
 ## PC-II B · 结构单层与局部聚合
@@ -25,6 +23,16 @@ b5f440bf 在 1115 通过 19 项回归，旧字段与 1071 一致。行 93410 在
 ## FSI Block PC 验证进展 · 2026-12-13
 
 结构 LU 小算例四步与独立线性残量通过。官方窗口缺 J 许可，保留默认。 [PC-01～18](FSI_PC_8W.md)
+
+
+## FSI-07 · 2026-12-14 · Frozen structure PETSc regression
+
+The optional verify_pc_plan -pc_test_frozen_spectral replay reads the fixed 357-row
+block, 24 moment-preserving modes and 300 RHS via fsi_spectral.py.
+Job 1193 passed the prototype at 1/2/4 ranks with one residual restart
+inside the shared 100-iteration cap. Keep the negative controls 1187–1192.
+Eight overlapping local factors reached 307 rows. This is a small
+algebraic diagnostic, not evidence for production scale or FSI acceptance.
 
 ## PC-II D · ALE 阶段几何
 

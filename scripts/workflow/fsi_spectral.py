@@ -1,9 +1,9 @@
 """Offline regression for the 357-row structure block only.
 
 In an empty directory run this program with the 1113, 1134, 1141 run
-directories as arguments. Compile tests/verify_fsi_spectral.cpp against
+directories as arguments. Build verify_pc_plan against
 real, double, 32-bit-index PETSc with MUMPS. Run it at 1, 2 or 4 ranks
-with -options_left, then call this program with --check. Keep each
+with -pc_test_frozen_spectral -options_left, then call this program with --check. Keep each
 layout's output separately. This is not a production PC or timing gate.
 """
 from collections import deque
