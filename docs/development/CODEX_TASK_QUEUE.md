@@ -1,5 +1,13 @@
 # EONSim Codex Task Queue
 
+## FSI-11 · 2026-12-14 · Packed nodal Schur read map
+
+Store compact node groups in one private vector and reserve the exact
+COO pattern size. Preserve the plan, collective coverage validation and
+fresh numerical inversion. Check verify_pc_plan on 1/2/4 ranks including
+partial groups, empty owners and singular updates. Timing remains unmeasured.
+
+
 ## MOPT-01～15 · 2026-12-13
 
 Check latest PR #140 Release/receipts, resolve concrete failures, then run EONMesh pinned real-backend integration. High-order file export and nonlinear hyperelastic monolithic ALE are outside the current demonstrated scope; performance scaling requires actual timings.
