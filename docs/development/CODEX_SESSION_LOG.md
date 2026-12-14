@@ -1,5 +1,19 @@
 # EONSim Codex Session Log
 
+## FSI · 2026-12-14 · Rigid RAS workspace
+
+At a39c118 the same rigid RAS shell received eight setups. Implemented opt-in
+storage at 3391aca and direct action regression at 96da27c. Release PETSc
+3.23.7 job 1268 passed verify_pc_plan and verify_adaptive_pc on 1/2/4 ranks
+and verify_nonlinear_acceptance on 1/2. Earlier build 1257 had only one MPI
+slot. The new test compares a changing operator against a fresh shell and
+exercises a one-rank opt-out. A byte comparison failed in 1262. Even a fresh
+control differed from the earlier executable. Compare true residuals, fields
+and convergence separately. Job 1270 completed all solves but interleaved RSS
+labels broke the parser. Job 1271 rechecked the original streams without a
+new solve. See the draft for numerical scope. Fault injection in 1265 used
+3391aca and matched the prescribed reduced first step. No performance claim.
+
 ## FSI-08 · 2026-12-14 · Explicit Schwarz leaf
 
 Skip GAMG-only option injection for an explicit ASM leaf. Reuse the

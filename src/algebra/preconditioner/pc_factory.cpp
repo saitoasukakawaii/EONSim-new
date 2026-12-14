@@ -6,7 +6,7 @@
 #include <cmath>
 #include <memory>
 #include <limits>
-#include <memory>
+#include <cstdio>
 
 namespace eonsim {
 namespace {
@@ -133,6 +133,13 @@ PetscOwner<MatNullSpace,MatNullSpaceDestroy> solid_space(MPI_Comm comm,Mat matri
 // Two local corrections separated by a projected rigid-mode solve.
 // The owner follows the field split generation, including its row map.
 struct SolidRas {
+    struct Scratch {
+        PetscOwner<Vec,VecDestroy> mode;
+        std::array<PetscOwner<Vec,VecDestroy>,24> trial;
+    } scratch;
+    PetscBool retain=PETSC_FALSE;
+    PetscInt setups=0;
+    PetscBool audit=PETSC_FALSE;
     PetscOwner<PC,PCDestroy> local;
     PetscOwner<KSP,KSPDestroy> coarse;
     PetscOwner<Mat,MatDestroy> seeds,basis;
@@ -170,14 +177,22 @@ PetscErrorCode solid_ras_setup(PC pc) {
         PetscCall(MatGetSize(blocks[i],&rows,nullptr));
         largest=PetscMax(largest,rows);
     }
-    PetscCallMPI(MPI_Allreduce(MPI_IN_PLACE,&largest,1,MPIU_INT,MPI_MAX,comm));
+    bool retain=s->retain==PETSC_TRUE;
+    PetscCall(ras_setup_vote(comm,largest,retain));
     PetscCheck(largest<global,comm,PETSC_ERR_ARG_INCOMP,"RAS patch covers the entire structure");
-    std::array<PetscOwner<Vec,VecDestroy>,24> accepted;
+    // Only storage survives setup. The owning shell fixes the row layout.
+    // All seeds, trials and projections below overwrite their previous data.
+    SolidRas::Scratch transient;
+    auto& work=retain?s->scratch:transient;
     std::array<Vec,24> vectors{};
     std::array<PetscScalar,24> dots{};
-    PetscInt count=0;
-    PetscOwner<Vec,VecDestroy> mode;
-    PetscCall(VecDuplicate(s->post.get(),mode.put()));
+    PetscInt count=0,trials=0;
+    auto& mode=work.mode;
+    PetscInt created=0;
+    if(!mode.get()) {
+        PetscCall(VecDuplicate(s->post.get(),mode.put()));
+        ++created;
+    }
     for(PetscInt j=0;j<n;++j) {
         PetscCall(MatGetColumnVector(s->seeds.get(),mode.get(),j));
         for(int degree=1;degree<=4&&count<global-1;++degree) {
@@ -188,8 +203,14 @@ PetscErrorCode solid_ras_setup(PC pc) {
             PetscCall(VecNormalize(mode.get(),&length));
             PetscCheck(!PetscIsInfOrNanReal(length),comm,PETSC_ERR_FP,"Invalid RAS mode");
             if(length<=256.*PETSC_MACHINE_EPSILON) break;
-            PetscOwner<Vec,VecDestroy> trial;
-            PetscCall(VecDuplicate(mode.get(),trial.put()));
+            // A rejected direction does not consume a slot. VecCopy resets
+            // that same slot before any projection in the next attempt.
+            auto& trial=work.trial[count];
+            if(!trial.get()) {
+                PetscCall(VecDuplicate(mode.get(),trial.put()));
+                ++created;
+            }
+            ++trials;
             PetscCall(VecCopy(mode.get(),trial.get()));
             for(int pass=0;count&&pass<2;++pass) {
                 PetscCall(VecMDot(trial.get(),count,vectors.data(),dots.data()));
@@ -198,9 +219,11 @@ PetscErrorCode solid_ras_setup(PC pc) {
             }
             PetscCall(VecNormalize(trial.get(),&length));
             PetscCheck(!PetscIsInfOrNanReal(length),comm,PETSC_ERR_FP,"Invalid RAS projection");
-            if(length<=1e-12) continue;
-            vectors[count]=trial.get();
-            accepted[count++]=std::move(trial);
+            if(length<=1e-12) {
+                if(!retain) trial={};
+                continue;
+            }
+            vectors[count++]=trial.get();
         }
     }
     PetscCheck(count>0,comm,PETSC_ERR_ARG_WRONGSTATE,"Empty RAS error space");
@@ -227,6 +250,17 @@ PetscErrorCode solid_ras_setup(PC pc) {
     PetscCall(MatPtAP(a,s->basis.get(),MAT_INITIAL_MATRIX,PETSC_DEFAULT,projected.put()));
     PetscCall(KSPSetOperators(s->coarse.get(),projected.get(),projected.get()));
     PetscCall(KSPSetUp(s->coarse.get()));
+    if(s->audit) {
+        PetscMPIInt rank;
+        PetscCallMPI(MPI_Comm_rank(comm,&rank));
+        PetscObjectId id;
+        PetscCall(PetscObjectGetId((PetscObject)pc,&id));
+        std::printf("ras_setup rank=%d pc=%llu setup=%lld rows=%lld seeds=%lld columns=%lld trials=%lld created=%lld retain=%d\n",
+            int(rank),static_cast<unsigned long long>(id),static_cast<long long>(++s->setups),
+            static_cast<long long>(end-begin),static_cast<long long>(n),
+            static_cast<long long>(count),static_cast<long long>(trials),
+            static_cast<long long>(created),int(retain));
+    }
     PetscFunctionReturn(PETSC_SUCCESS);
 }
 
@@ -274,6 +308,8 @@ void configure_solid_ras(MPI_Comm comm,KSP ksp,PC pc,const PcBlock& node) {
     EONSIM_PETSC(MatNullSpaceGetVecs(modes.get(),nullptr,&n,&vectors));
     common_check(comm,n>0&&n<=6&&n<node.global,"rigid RAS needs a proper coarse space");
     auto state=std::make_unique<SolidRas>();
+    EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-solid_ras_retain_vectors",&state->retain,nullptr));
+    EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-solid_ras_audit",&state->audit,nullptr));
     EONSIM_PETSC(MatCreateAIJ(comm,local,PETSC_DECIDE,node.global,n,n,nullptr,n,nullptr,state->seeds.put()));
     for(PetscInt j=0;j<n;++j) {
         const PetscScalar* values=nullptr;

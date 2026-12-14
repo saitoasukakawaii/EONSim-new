@@ -1,3 +1,4 @@
+#include "../src/algebra/preconditioner/pc_internal.hpp"
 #include "../src/algebra/solver_diagnostics.hpp"
 #include <petscksp.h>
 #include <initializer_list>
@@ -1909,10 +1910,72 @@ void verify_factor_actions() {
     }
 }
 
+// Force repeated numerical setup on the same shell. Compare each response
+// against a newly constructed shell, including after a rank-local opt-out.
+void verify_ras_scratch(MPI_Comm comm,int rank) {
+    ScopedOptions options;
+    options.set("-scratch_ras_pc_asm_blocks","8");
+    options.set("-scratch_ras_pc_asm_overlap","1");
+    options.set("-scratch_ras_sub_pc_type","lu");
+    PetscOwner<Mat,MatDestroy> a;
+    constexpr PetscInt n=128;
+    EONSIM_PETSC(MatCreateAIJ(comm,PETSC_DECIDE,PETSC_DECIDE,n,n,5,nullptr,5,nullptr,a.put()));
+    PcBlock block;
+    block.name="solid";
+    block.global=n;
+    block.solid_modes=4;
+    PetscInt end;
+    EONSIM_PETSC(MatGetOwnershipRange(a.get(),&block.begin,&end));
+    for(PetscInt i=block.begin;i<end;++i) {
+        block.root_rows.push_back(i);
+        block.solid_candidates.push_back({1.,0.,0.,0.,0.,0.});
+        for(PetscInt j=std::max(PetscInt(0),i-2);j<=std::min(n-1,i+2);++j)
+            EONSIM_PETSC(MatSetValue(a.get(),i,j,i==j?5.+0.01*i:-1.,INSERT_VALUES));
+    }
+    EONSIM_PETSC(MatAssemblyBegin(a.get(),MAT_FINAL_ASSEMBLY));
+    EONSIM_PETSC(MatAssemblyEnd(a.get(),MAT_FINAL_ASSEMBLY));
+    PetscOwner<Vec,VecDestroy> rhs,x,y;
+    EONSIM_PETSC(MatCreateVecs(a.get(),rhs.put(),x.put()));
+    EONSIM_PETSC(VecDuplicate(rhs.get(),y.put()));
+    EONSIM_PETSC(VecSet(rhs.get(),1.));
+    auto make=[&](bool retain) {
+        ScopedOptions policy;
+        policy.set("-solid_ras_retain_vectors",retain?"true":"false");
+        PetscOwner<KSP,KSPDestroy> solver;
+        EONSIM_PETSC(KSPCreate(comm,solver.put()));
+        EONSIM_PETSC(KSPSetOptionsPrefix(solver.get(),"scratch_"));
+        configure_pc_plan(comm,solver.get(),a.get(),block);
+        return solver;
+    };
+    auto apply=[&](KSP solver,Vec output) {
+        EONSIM_PETSC(KSPSetOperators(solver,a.get(),a.get()));
+        EONSIM_PETSC(KSPSetUp(solver));
+        PC pc;
+        EONSIM_PETSC(KSPGetPC(solver,&pc));
+        EONSIM_PETSC(PCApply(pc,rhs.get(),output));
+    };
+    for(bool veto:{false,true}) {
+        auto held=make(!veto||rank!=0);
+        for(double shift:{0.,0.75,-0.25}) {
+            EONSIM_PETSC(MatShift(a.get(),shift));
+            auto fresh=make(false);
+            apply(held.get(),x.get());
+            apply(fresh.get(),y.get());
+            PetscReal error,norm;
+            EONSIM_PETSC(VecNorm(y.get(),NORM_2,&norm));
+            EONSIM_PETSC(VecAXPY(x.get(),-1.,y.get()));
+            EONSIM_PETSC(VecNorm(x.get(),NORM_2,&error));
+            check(comm,norm>0.&&error<=1e-11*norm,"rigid RAS refresh changed the action");
+        }
+    }
+}
+
+
 void run(MPI_Comm comm) {
     verify_factor_actions();
     int rank,size; MPI_Comm_rank(comm,&rank); MPI_Comm_size(comm,&size);
     check(comm,size==1||size==2||size==4,"Expected 1/2/4 ranks");
+    verify_ras_scratch(comm,rank);
     PetscBool nodal_only=PETSC_FALSE;
     EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-pc_test_nodal_parent_scaling",&nodal_only,nullptr));
     if(nodal_only) {
@@ -2281,6 +2344,12 @@ void run(MPI_Comm comm) {
     }
     {
         ScopedOptions options;
+        for(bool veto:{false,true,false}) {
+            bool retain=!(veto&&rank==0);
+            PetscInt largest=rank+1;
+            EONSIM_PETSC(eonsim::pc_detail::ras_setup_vote(comm,largest,retain));
+            check(comm,retain==!veto&&largest==size,"rigid RAS vote or maximum diverged");
+        }
         options.set("-pc_plan_solid_modes","rigid_ras");
         auto ras_layout=pc_test_layout(rank,size);
         ras_layout.owned_reference_coordinates.assign(ras_layout.owned,{{0.,0.,0.}});
