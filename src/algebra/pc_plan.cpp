@@ -140,8 +140,8 @@ void decorate(MPI_Comm comm,const AlgebraLayout& layout,PcBlock& node,const Plan
 PcBlock make_pc_plan_impl(MPI_Comm comm,const AlgebraLayout& layout,const PlanOptions& options,
                           bool allow_ports,bool allow_interface=true) {
     const auto choice=options.choice;
-    if(options.nodal_upper) common_check(comm,choice==1&&!options.ports&&!options.patch,
-        "nodal_upper requires the unwrapped physics recipe");
+    if(options.nodal_upper||options.nodal_correction) common_check(comm,choice==1&&!options.ports&&!options.patch,
+        "nodal_upper or nodal_correction requires the unwrapped physics recipe");
     common_check(comm,layout.owned>=0&&layout.begin>=0&&layout.global>0&&
         static_cast<long long>(layout.begin)+layout.owned<=layout.global,"invalid root ownership range");
     bool owned_order=layout.local_to_global.size()>=static_cast<std::size_t>(layout.owned);
@@ -238,7 +238,7 @@ PcBlock make_pc_plan_impl(MPI_Comm comm,const AlgebraLayout& layout,const PlanOp
     common_check(comm,global[0]>0&&(!coupled||(global[1]>0&&global[2]>0)),"recipes require independent fluid or complete FSI layout");
     const bool combined=options.velocity_solver!=1;
     const auto pressure_approx=options.pressure_approx;
-    if(options.nodal_upper) common_check(comm,coupled,"nodal_upper requires coupled FSI");
+    if(options.nodal_upper||options.nodal_correction) common_check(comm,coupled,"nodal_upper or nodal_correction requires coupled FSI");
     if(options.local_velocity) common_check(comm,coupled&&choice==1,"nodal_local_velocity requires the coupled physics recipe");
     common_check(comm,choice!=4||coupled,"added_mass requires a complete FSI layout");
     common_check(comm,pressure_approx!=6||(coupled&&choice==3),
@@ -299,12 +299,13 @@ PcBlock make_pc_plan_impl(MPI_Comm comm,const AlgebraLayout& layout,const PlanOp
         }
         common_check(comm,valid,"solid modes require finite P1 vertex reference geometry");
     }
-    if(options.local_velocity||options.nodal_upper) {
+    if(options.local_velocity||options.nodal_upper||options.nodal_correction) {
         auto& fluid=plan.children.at(0);
         plan.requires_unscaled_parent=true;
         fluid.requires_unscaled_parent=true;
         fluid.apply_nodal_velocity_inverse=options.local_velocity;
         fluid.nodal_upper=options.nodal_upper;
+        fluid.nodal_correction=options.nodal_correction;
     }
     if(choice==4) {
         auto& dynamics=plan.children.at(0);
