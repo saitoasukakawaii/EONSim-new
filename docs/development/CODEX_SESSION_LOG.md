@@ -1,16 +1,24 @@
 # EONSim Codex Session Log
 
+## FSI-14 · 2026-12-14 · Swept Tet4 balance
+
+Check signed determinant Bernstein coefficients before integrating moving
+face flux over linear segments. Uniform dilation gives 7 versus 6.75 with
+midpoint quadrature. Run tests/test_async_fsi_stage_geometry.py. This
+diagnostic does not certify the generalized-alpha trajectory or MASS_LIMITS.
+
+
+## MOPT-01～15 · 2026-12-13
+
+CI selector fix 5692021 passed selection in run 49095643893; subsequent source commits d035742 (MPI/Huang), a340c22 (FSI tensor), b68a125 (curved Q2/Q3). Added MPI CLI and independent tests; no local compiled evidence. Formula checks are not production kernel evidence.
+
+
 ## FSI-11 · 2026-12-14 · Packed nodal Schur read map
 
 Store compact node groups in one private vector and reserve the exact
 COO pattern size. Preserve the plan, collective coverage validation and
 fresh numerical inversion. Check verify_pc_plan on 1/2/4 ranks including
 partial groups, empty owners and singular updates. Timing remains unmeasured.
-
-
-## MOPT-01～15 · 2026-12-13
-
-CI selector fix 5692021 passed selection in run 49095643893; subsequent source commits d035742 (MPI/Huang), a340c22 (FSI tensor), b68a125 (curved Q2/Q3). Added MPI CLI and independent tests; no local compiled evidence. Formula checks are not production kernel evidence.
 
 ## PC-II B · 结构单层与局部聚合
 

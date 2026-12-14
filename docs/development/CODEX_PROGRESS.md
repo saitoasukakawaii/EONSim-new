@@ -1,11 +1,11 @@
 # EONSim Codex Development Progress
 
-## FSI-11 · 2026-12-14 · Packed nodal Schur read map
+## FSI-14 · 2026-12-14 · Swept Tet4 balance
 
-Store compact node groups in one private vector and reserve the exact
-COO pattern size. Preserve the plan, collective coverage validation and
-fresh numerical inversion. Check verify_pc_plan on 1/2/4 ranks including
-partial groups, empty owners and singular updates. Timing remains unmeasured.
+Check signed determinant Bernstein coefficients before integrating moving
+face flux over linear segments. Uniform dilation gives 7 versus 6.75 with
+midpoint quadrature. Run tests/test_async_fsi_stage_geometry.py. This
+diagnostic does not certify the generalized-alpha trajectory or MASS_LIMITS.
 
 
 ## MOPT-01～15 · 2026-12-13
@@ -15,6 +15,14 @@ Source follow-up: Huang metric MMPDE, distributed Tet4, Q2/Q3 curved Hex target 
 Core baseline Release passed (49095643893); real EONMesh backend integration passed (49096828950), EONMesh PR #1 merged. Advanced core selector run 49096763433 failed on coverage rules, repaired in this alignment. Latest combined revision still requires its own numerical receipt.
 
 Core Release run 49120036260 passed 151 selected numerical contracts (zero failures/skips), including all seven meshopt contracts, and generated receipt 16679967598. Align with current main f97f397 without replacing unrelated PC/FSI work; combined revision requires its own CI.
+
+
+## FSI-11 · 2026-12-14 · Packed nodal Schur read map
+
+Store compact node groups in one private vector and reserve the exact
+COO pattern size. Preserve the plan, collective coverage validation and
+fresh numerical inversion. Check verify_pc_plan on 1/2/4 ranks including
+partial groups, empty owners and singular updates. Timing remains unmeasured.
 
 ## PC-II B · 结构单层与局部聚合
 

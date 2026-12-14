@@ -1,16 +1,24 @@
 # EONSim Knowledge Log
 
+## FSI-14 · 2026-12-14 · Swept Tet4 balance
+
+Check signed determinant Bernstein coefficients before integrating moving
+face flux over linear segments. Uniform dilation gives 7 versus 6.75 with
+midpoint quadrature. Run tests/test_async_fsi_stage_geometry.py. This
+diagnostic does not certify the generalized-alpha trajectory or MASS_LIMITS.
+
+
+## MOPT-01～15 · 2026-12-13
+
+Metric alignment requires a left physical-coordinate transform, not just a right isotropic target. Bernstein derivative interval bounds with subdivision can certify curved Hex Jacobian positivity between quadrature samples. See [MOPT record](../development/MOPT_01_15.md); numerical qualification pending.
+
+
 ## FSI-11 · 2026-12-14 · Packed nodal Schur read map
 
 Store compact node groups in one private vector and reserve the exact
 COO pattern size. Preserve the plan, collective coverage validation and
 fresh numerical inversion. Check verify_pc_plan on 1/2/4 ranks including
 partial groups, empty owners and singular updates. Timing remains unmeasured.
-
-
-## MOPT-01～15 · 2026-12-13
-
-Metric alignment requires a left physical-coordinate transform, not just a right isotropic target. Bernstein derivative interval bounds with subdivision can certify curved Hex Jacobian positivity between quadrature samples. See [MOPT record](../development/MOPT_01_15.md); numerical qualification pending.
 
 ## PC-II B · 结构单层与局部聚合
 
