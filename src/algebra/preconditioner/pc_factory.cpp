@@ -6,7 +6,7 @@
 #include <cmath>
 #include <memory>
 #include <limits>
-#include <memory>
+#include <cstdio>
 
 namespace eonsim {
 namespace {
@@ -133,6 +133,8 @@ PetscOwner<MatNullSpace,MatNullSpaceDestroy> solid_space(MPI_Comm comm,Mat matri
 // Two local corrections separated by a projected rigid-mode solve.
 // The owner follows the field split generation, including its row map.
 struct SolidRas {
+    PetscInt setups=0;
+    PetscBool audit=PETSC_FALSE;
     PetscOwner<PC,PCDestroy> local;
     PetscOwner<KSP,KSPDestroy> coarse;
     PetscOwner<Mat,MatDestroy> seeds,basis;
@@ -175,7 +177,7 @@ PetscErrorCode solid_ras_setup(PC pc) {
     std::array<PetscOwner<Vec,VecDestroy>,24> accepted;
     std::array<Vec,24> vectors{};
     std::array<PetscScalar,24> dots{};
-    PetscInt count=0;
+    PetscInt count=0,trials=0;
     PetscOwner<Vec,VecDestroy> mode;
     PetscCall(VecDuplicate(s->post.get(),mode.put()));
     for(PetscInt j=0;j<n;++j) {
@@ -190,6 +192,7 @@ PetscErrorCode solid_ras_setup(PC pc) {
             if(length<=256.*PETSC_MACHINE_EPSILON) break;
             PetscOwner<Vec,VecDestroy> trial;
             PetscCall(VecDuplicate(mode.get(),trial.put()));
+            ++trials;
             PetscCall(VecCopy(mode.get(),trial.get()));
             for(int pass=0;count&&pass<2;++pass) {
                 PetscCall(VecMDot(trial.get(),count,vectors.data(),dots.data()));
@@ -227,6 +230,16 @@ PetscErrorCode solid_ras_setup(PC pc) {
     PetscCall(MatPtAP(a,s->basis.get(),MAT_INITIAL_MATRIX,PETSC_DEFAULT,projected.put()));
     PetscCall(KSPSetOperators(s->coarse.get(),projected.get(),projected.get()));
     PetscCall(KSPSetUp(s->coarse.get()));
+    if(s->audit) {
+        PetscMPIInt rank;
+        PetscCallMPI(MPI_Comm_rank(comm,&rank));
+        PetscObjectId id;
+        PetscCall(PetscObjectGetId((PetscObject)pc,&id));
+        std::printf("ras_setup rank=%d pc=%llu setup=%lld rows=%lld seeds=%lld columns=%lld trials=%lld\n",
+            int(rank),static_cast<unsigned long long>(id),static_cast<long long>(++s->setups),
+            static_cast<long long>(end-begin),static_cast<long long>(n),
+            static_cast<long long>(count),static_cast<long long>(trials));
+    }
     PetscFunctionReturn(PETSC_SUCCESS);
 }
 
@@ -274,6 +287,7 @@ void configure_solid_ras(MPI_Comm comm,KSP ksp,PC pc,const PcBlock& node) {
     EONSIM_PETSC(MatNullSpaceGetVecs(modes.get(),nullptr,&n,&vectors));
     common_check(comm,n>0&&n<=6&&n<node.global,"rigid RAS needs a proper coarse space");
     auto state=std::make_unique<SolidRas>();
+    EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-solid_ras_audit",&state->audit,nullptr));
     EONSIM_PETSC(MatCreateAIJ(comm,local,PETSC_DECIDE,node.global,n,n,nullptr,n,nullptr,state->seeds.put()));
     for(PetscInt j=0;j<n;++j) {
         const PetscScalar* values=nullptr;
