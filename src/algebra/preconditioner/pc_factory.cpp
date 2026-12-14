@@ -107,33 +107,61 @@ PetscErrorCode solid_ras_setup(PC pc) {
     PetscCall(PCGetOperators(pc,nullptr,&a));
     PetscCall(PCSetOperators(s->local.get(),a,a));
     PetscCall(PCSetUp(s->local.get()));
-    // The error after one local action belongs to range(I-BA).
-    // Transport the rigid seeds into that range on the current operator.
-    PetscOwner<Mat,MatDestroy> filtered;
-    PetscCall(MatDuplicate(s->seeds.get(),MAT_DO_NOT_COPY_VALUES,filtered.put()));
-    PetscInt begin,end,n;
+    // Block Krylov space E Q,...,E^4 Q for the error propagator E=I-BA.
+    // Reject dependent directions after two batched projection passes.
+    const auto comm=PetscObjectComm((PetscObject)pc);
+    PetscInt begin,end,n,global;
     PetscCall(MatGetOwnershipRange(a,&begin,&end));
-    PetscCall(MatGetSize(filtered.get(),nullptr,&n));
+    PetscCall(MatGetSize(s->seeds.get(),&global,&n));
+    std::array<PetscOwner<Vec,VecDestroy>,24> accepted;
+    std::array<Vec,24> vectors{};
+    std::array<PetscScalar,24> dots{};
+    PetscInt count=0;
     PetscOwner<Vec,VecDestroy> mode;
     PetscCall(VecDuplicate(s->post.get(),mode.put()));
     for(PetscInt j=0;j<n;++j) {
         PetscCall(MatGetColumnVector(s->seeds.get(),mode.get(),j));
-        PetscCall(MatMult(a,mode.get(),s->residual.get()));
-        PetscCall(PCApply(s->local.get(),s->residual.get(),s->post.get()));
-        PetscCall(VecAXPY(mode.get(),-1.,s->post.get()));
-        PetscReal length;
-        PetscCall(VecNormalize(mode.get(),&length));
-        PetscCheck(length>256.*PETSC_MACHINE_EPSILON,PetscObjectComm((PetscObject)pc),
-                   PETSC_ERR_ARG_WRONGSTATE,"Local solves eliminated a rigid mode");
+        for(int degree=1;degree<=4&&count<global-1;++degree) {
+            PetscCall(MatMult(a,mode.get(),s->residual.get()));
+            PetscCall(PCApply(s->local.get(),s->residual.get(),s->post.get()));
+            PetscCall(VecAXPY(mode.get(),-1.,s->post.get()));
+            PetscReal length;
+            PetscCall(VecNormalize(mode.get(),&length));
+            PetscCheck(!PetscIsInfOrNanReal(length),comm,PETSC_ERR_FP,"Invalid RAS mode");
+            if(length<=256.*PETSC_MACHINE_EPSILON) break;
+            PetscOwner<Vec,VecDestroy> trial;
+            PetscCall(VecDuplicate(mode.get(),trial.put()));
+            PetscCall(VecCopy(mode.get(),trial.get()));
+            for(int pass=0;count&&pass<2;++pass) {
+                PetscCall(VecMDot(trial.get(),count,vectors.data(),dots.data()));
+                for(PetscInt k=0;k<count;++k) dots[k]=-dots[k];
+                PetscCall(VecMAXPY(trial.get(),count,dots.data(),vectors.data()));
+            }
+            PetscCall(VecNormalize(trial.get(),&length));
+            PetscCheck(!PetscIsInfOrNanReal(length),comm,PETSC_ERR_FP,"Invalid RAS projection");
+            if(length<=1e-12) continue;
+            vectors[count]=trial.get();
+            accepted[count++]=std::move(trial);
+        }
+    }
+    PetscCheck(count>0,comm,PETSC_ERR_ARG_WRONGSTATE,"Empty RAS error space");
+    PetscOwner<Mat,MatDestroy> filtered;
+    PetscCall(MatCreateAIJ(comm,end-begin,PETSC_DECIDE,global,count,count,nullptr,count,nullptr,filtered.put()));
+    for(PetscInt j=0;j<count;++j) {
         const PetscScalar* values=nullptr;
-        PetscCall(VecGetArrayRead(mode.get(),&values));
+        PetscCall(VecGetArrayRead(vectors[j],&values));
         for(PetscInt i=begin;i<end;++i)
             PetscCall(MatSetValue(filtered.get(),i,j,values[i-begin],INSERT_VALUES));
-        PetscCall(VecRestoreArrayRead(mode.get(),&values));
+        PetscCall(VecRestoreArrayRead(vectors[j],&values));
     }
     PetscCall(MatAssemblyBegin(filtered.get(),MAT_FINAL_ASSEMBLY));
     PetscCall(MatAssemblyEnd(filtered.get(),MAT_FINAL_ASSEMBLY));
     s->basis=std::move(filtered);
+    s->small_rhs={};
+    s->small_solution={};
+    PetscCall(MatCreateVecs(s->basis.get(),s->small_rhs.put(),nullptr));
+    PetscCall(VecDuplicate(s->small_rhs.get(),s->small_solution.put()));
+    PetscCall(KSPReset(s->coarse.get()));
 
     // A numerical refresh must never retain the previous coarse factors.
     PetscOwner<Mat,MatDestroy> projected;
@@ -198,8 +226,6 @@ void configure_solid_ras(MPI_Comm comm,KSP ksp,PC pc,const PcBlock& node) {
     EONSIM_PETSC(MatAssemblyBegin(state->seeds.get(),MAT_FINAL_ASSEMBLY));
     EONSIM_PETSC(MatAssemblyEnd(state->seeds.get(),MAT_FINAL_ASSEMBLY));
     EONSIM_PETSC(MatCreateVecs(a,state->post.put(),state->residual.put()));
-    EONSIM_PETSC(MatCreateVecs(state->seeds.get(),state->small_rhs.put(),nullptr));
-    EONSIM_PETSC(VecDuplicate(state->small_rhs.get(),state->small_solution.put()));
     const char* prefix=nullptr;
     EONSIM_PETSC(KSPGetOptionsPrefix(ksp,&prefix));
     EONSIM_PETSC(PCCreate(comm,state->local.put()));
