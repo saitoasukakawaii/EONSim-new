@@ -2207,6 +2207,15 @@ void run(MPI_Comm comm) {
     }
     {
         ScopedOptions options;
+        options.set("-pc_plan_solid_modes","rigid_ras");
+        auto ras_layout=pc_test_layout(rank,size);
+        ras_layout.owned_reference_coordinates.assign(ras_layout.owned,{{0.,0.,0.}});
+        const auto ras_plan=make_pc_plan(comm,ras_layout,"physics");
+        check(comm,ras_plan.children[1].solid_modes==4&&ras_plan.requires_unscaled_parent&&
+              !ras_plan.children[0].solid_modes,"rigid RAS leaked into fluid");
+    }
+    {
+        ScopedOptions options;
         options.set("-pc_plan_solid_modes","probe");
         auto geometry=pc_test_layout(rank,size);
         geometry.owned_reference_coordinates.assign(geometry.owned,{{1.,2.,3.}});
