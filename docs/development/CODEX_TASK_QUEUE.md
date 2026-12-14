@@ -1,13 +1,11 @@
 # EONSim Codex Task Queue
 
-## FSI-06 · 2026-12-14 · Local constrained interpolation
+## FSI-14 · 2026-12-14 · Swept Tet4 balance
 
-Preserve coarse moments by solving in the patch constraint nullspace. Job 1161
-reproduced 1157 and reduced noncontracting RHS counts from 6/2/0 to 0/0/0
-on one 357-row block (1113/1134/1141). Relative solution errors were
-0.08480/0.10938/0.12562. These are Python diagnostics with a frozen
-partition. Check the optional C++ setup kernel with tests/verify_patch_energy.cpp
-before PETSc integration. MPI and production speed remain untested.
+Check signed determinant Bernstein coefficients before integrating moving
+face flux over linear segments. Uniform dilation gives 7 versus 6.75 with
+midpoint quadrature. Run tests/test_async_fsi_stage_geometry.py. This
+diagnostic does not certify the generalized-alpha trajectory or MASS_LIMITS.
 
 
 ## MOPT-01～15 · 2026-12-13
@@ -21,6 +19,16 @@ PC-II B（2026-12-13）a073278d 在 1111 通过 1/2/4 秩回归，1113 实际结
 ## PC-II A · 冻结方程重放
 
 a444a738 在 Slurm 1117 通过直接脚本回归，与 1109 输出一致。1075 和 1106 首次 J、b 字节相同。原结构方案 100 次触顶，局部算例整块 LU 八次残量比最高 0.496394。未恢复 P、初值或许可计时。
+
+
+## FSI-06 · 2026-12-14 · Local constrained interpolation
+
+Preserve coarse moments by solving in the patch constraint nullspace. Job 1161
+reproduced 1157 and reduced noncontracting RHS counts from 6/2/0 to 0/0/0
+on one 357-row block (1113/1134/1141). Relative solution errors were
+0.08480/0.10938/0.12562. These are Python diagnostics with a frozen
+partition. Check the optional C++ setup kernel with verify_monolithic_fsi_mg
+before PETSc integration. MPI and production speed remain untested.
 
 ## PC-II D · B80 舍入归因
 
