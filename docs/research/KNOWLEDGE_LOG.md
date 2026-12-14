@@ -1,5 +1,12 @@
 # EONSim Knowledge Log
 
+## FSI | 2026-12-14 | Pressure owner projection
+
+[Pressure owner projection](../../website/drafts/pressure-owner-projection.md)
+records the USER Schur approximation, enrichment order and communication
+tradeoff. Frozen permutations isolate local order only. Dynamic MPI
+comparisons still change ownership and partitions.
+
 ## FSI · 2026-12-14 · Rigid RAS workspace
 
 [Repeated setup in rigid RAS](../../website/drafts/rigid-ras-scratch.md)

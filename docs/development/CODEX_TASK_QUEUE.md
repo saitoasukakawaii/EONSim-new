@@ -1,5 +1,12 @@
 # EONSim Codex Task Queue
 
+## FSI | 2026-12-14 | Pressure owner projection
+
+Check larger, independently qualified layouts before recommending owner
+enrichment. Measure peak memory per rank and separate partition membership
+from communication. Keep screening blocked and refresh numerical data
+on every correction.
+
 ## FSI · 2026-12-14 · Rigid RAS workspace
 
 Test whether subdomain boundaries, local order or coarse work explain the
