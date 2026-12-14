@@ -20,7 +20,9 @@ struct LinearPolicy {
     PetscInt predict_newton=0,writing_step=0,stored_step=0;
     PetscReal prediction_rhs=-1,prediction_residual=-1; // -1 means unevaluated.
     bool can_predict=false,selected=false;
-    PetscOwner<Vec,VecDestroy> previous_step_direction;
+    PetscInt history_depth=1;
+    bool keep_previous=false,have_pair=false;
+    PetscOwner<Vec,VecDestroy> previous_step_direction,older_direction,older_image;
     std::vector<double> previous_time,previous_prescribed;
     std::optional<std::array<double,5>> previous_context;
     void begin_prediction(MPI_Comm comm,const NonlinearAssemblyPhases& phases,const std::vector<double>& prescribed);
