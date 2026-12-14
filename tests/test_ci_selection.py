@@ -458,7 +458,8 @@ class SelectionTests(unittest.TestCase):
                 applications = {'eonsim': 'src/main.cpp',
                                 'eonsim-meshopt': 'apps/meshopt_main.cpp',
                                 'eonsim-meshopt-hex': 'apps/meshopt_hex_main.cpp',
-                                'eonsim-meshopt-mixed': 'apps/meshopt_mixed_main.cpp'}
+                                'eonsim-meshopt-mixed': 'apps/meshopt_mixed_main.cpp',
+                                'eonsim-meshopt-kkt': 'apps/meshopt_kkt_main.cpp'}
                 source = applications.get(target, f'tests/{target}.cpp')
                 self.assertTrue((ROOT/source).is_file(), target)
 
