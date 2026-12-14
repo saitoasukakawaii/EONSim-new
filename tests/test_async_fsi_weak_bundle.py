@@ -14,8 +14,49 @@ REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(REPO / "scripts/workflow"))
 import fsi_weak_bundle as converter
+from fsi_row_audit import attribute
 
 WEAK = REPO / "docs/research/data/fsi-qual-01/weak-form"
+
+
+class RowAttribution(unittest.TestCase):
+    def setUp(self):
+        self.roots = np.full((7, 10), -1, dtype=int)
+        self.roots[0, [0, 4, 7]] = 0
+        self.roots[0, 3] = 1
+        self.roots[1, 0] = 2
+        self.roots[2, 4] = 3
+        self.roots[4, 7] = 4
+        self.bundle = dict(free_row=self.roots, fluid_tets=[[0, 1, 2, 3]],
+                           solid_tets=[[0, 4, 5, 6]])
+
+    def test_count_once_and_difference(self):
+        b = [0, 1, 2, 3, 4, 5]
+        report = attribute(self.bundle, b, [3, 1, 2, 3, 4, 9], [3, 1, 8, 3, 4, 9])
+        rows = report["current"]["groups"]
+        self.assertEqual(sum(v["rows"] for v in rows.values()), 6)
+        self.assertAlmostEqual(rows["interface"]["fraction"], 9/25)
+        self.assertIsNone(rows["interface"]["relative"])
+        self.assertEqual(rows["unknown"]["norm"], 4)
+        self.assertEqual(report["difference"]["groups"]["velocity"]["fraction"], 1)
+        self.assertEqual(report["difference"]["norm"], 6)
+        self.assertEqual(report["lag"]["norm"], np.sqrt(61))
+        zero = attribute(self.bundle, b, b)
+        self.assertIsNone(zero["current"]["groups"]["pressure"]["fraction"])
+        self.assertNotIn("lag", zero)
+
+    def test_reject_bad_provenance_and_broadcasting(self):
+        b = np.ones(6)
+        for i, j, value in [(0, 4, -1), (1, 0, 0), (2, 0, 2), (1, 7, 5),
+                            (4, 7, 6), (3, 1, -2)]:
+            roots = self.roots.copy()
+            roots[i, j] = value
+            with self.assertRaises(ValueError):
+                attribute(dict(self.bundle, free_row=roots), b, b)
+        for bad in ([1], [[1]*6], [np.nan]*6, [np.inf]*6):
+            with self.assertRaises(ValueError):
+                attribute(self.bundle, b, b, bad)
+
 
 
 def independent_reader():
