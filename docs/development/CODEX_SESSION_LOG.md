@@ -1,5 +1,13 @@
 # EONSim Codex Session Log
 
+## FSI | 2026-12-14 | Volume-model pressure audit
+
+Job 1300 captured every endpoint in two diagnostic four-rank trajectories
+with output_interval=1. Job 1303 recovered the missing moving boundary from
+solid connectivity. Job 1304 tested 0582041 against all eight stages and
+five synthetic or row attribution checks. The original output cadence in
+1291 remains the acceptance run. No mass tolerance was inferred.
+
 ## FSI | 2026-12-14 | Pressure owner projection
 
 Built 08a89bf with Release PETSc 3.23.7 in job 1290. Direct moments

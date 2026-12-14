@@ -1,5 +1,11 @@
 # EONSim Knowledge Log
 
+## FSI | 2026-12-14 | Volume-model pressure audit
+
+[Pressure tests on moving Tet4](../../website/drafts/pressure-stage-audit.md)
+connects endpoint fields to independent weak vectors and identifies the
+accepted-speed and stage-convection terms.
+
 ## FSI | 2026-12-14 | Pressure owner projection
 
 [Pressure owner projection](../../website/drafts/pressure-owner-projection.md)
