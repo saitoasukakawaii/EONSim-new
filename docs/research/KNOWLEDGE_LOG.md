@@ -1,5 +1,13 @@
 # EONSim Knowledge Log
 
+## FSI-01 · 2026-12-14 · ALE block derivatives
+
+Separate velocity, pressure and mesh directions and output rows in
+verify_fsi_element. Record three central difference scales, gate the
+original step and retain the combined regression. Global constraints,
+solid interface and history assembly require separate tests.
+
+
 ## MOPT-01～15 · 2026-12-13
 
 Metric alignment requires a left physical-coordinate transform, not just a right isotropic target. Bernstein derivative interval bounds with subdivision can certify curved Hex Jacobian positivity between quadrature samples. See [MOPT record](../development/MOPT_01_15.md); numerical qualification pending.

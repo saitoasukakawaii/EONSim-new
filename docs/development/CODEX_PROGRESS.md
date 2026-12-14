@@ -1,5 +1,13 @@
 # EONSim Codex Development Progress
 
+## FSI-01 · 2026-12-14 · ALE block derivatives
+
+Separate velocity, pressure and mesh directions and output rows in
+verify_fsi_element. Record three central difference scales, gate the
+original step and retain the combined regression. Global constraints,
+solid interface and history assembly require separate tests.
+
+
 ## MOPT-01～15 · 2026-12-13
 
 Source follow-up: Huang metric MMPDE, distributed Tet4, Q2/Q3 curved Hex target optimization with closed-cube Jacobian certificate, opt-in monolithic weighted/tensor ALE, distributed MSH2 CLI. Actual Release and cross-repo tests remain pending. No production acceptance claimed.
