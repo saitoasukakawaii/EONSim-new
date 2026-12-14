@@ -1,11 +1,11 @@
 # EONSim-new 当前实现、验证与开发边界
 
-## FSI-13 · 2026-12-14 · Incremental M94 diagnostic
+## FSI-14 · 2026-12-14 · Swept Tet4 balance
 
-Use invariants of the displacement gradient to avoid subtracting unit
-determinants. Jobs 1175–1176 isolated the expression on eight B80 cells.
-Check the standalone function against a 70-digit direct law. Keep the
-original FP64 failures, solver and qualification paths unchanged.
+Check signed determinant Bernstein coefficients before integrating moving
+face flux over linear segments. Uniform dilation gives 7 versus 6.75 with
+midpoint quadrature. Run tests/test_async_fsi_stage_geometry.py. This
+diagnostic does not certify the generalized-alpha trajectory or MASS_LIMITS.
 
 
 ## PC-II B · 结构单层与局部聚合
@@ -15,6 +15,14 @@ PC-II B（2026-12-13）a073278d 在 1111 通过 1/2/4 秩回归，1113 实际结
 ## PC-II A · 冻结方程重放
 
 a444a738 在 Slurm 1117 通过直接脚本回归，与 1109 输出一致。1075 和 1106 首次 J、b 字节相同。原结构方案 100 次触顶，局部算例整块 LU 八次残量比最高 0.496394。未恢复 P、初值或许可计时。
+
+
+## FSI-13 · 2026-12-14 · Incremental M94 diagnostic
+
+Use invariants of the displacement gradient to avoid subtracting unit
+determinants. Jobs 1175–1176 isolated the expression on eight B80 cells.
+Check the standalone function against a 70-digit direct law. Keep the
+original FP64 failures, solver and qualification paths unchanged.
 
 ## PC-II D · B80 舍入归因
 
