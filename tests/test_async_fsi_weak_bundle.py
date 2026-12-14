@@ -15,6 +15,51 @@ sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(REPO / "scripts/workflow"))
 import fsi_weak_bundle as converter
 from fsi_row_audit import attribute
+from fsi_pressure_stage import pressure_stage
+
+
+class PressureStageTests(unittest.TestCase):
+    def setUp(self):
+        self.x = np.vstack((np.zeros(3), np.eye(3)))
+        self.cells = np.array([[0, 1, 2, 3]])
+        self.zero = np.zeros_like(self.x)
+        self.state = dict(position=self.x, velocity=self.zero, pressure=self.x[:, 0],
+                          mesh_velocity=self.zero, fluid_rate=self.zero)
+
+    def apply(self, previous, current, cells=None):
+        return pressure_stage(self.cells if cells is None else cells, self.x,
+                              previous, current, dt=.5, density=2., viscosity=.25,
+                              alpha_f=2/3, alpha_m=5/6, gamma=2/3)
+
+    def test_linear_pressure(self):
+        tau = (16 / (4/15)**2 + 1)**(-.5)
+        for cells in (self.cells, self.cells[:, ::-1]):
+            result = self.apply(self.state, self.state, cells)
+            np.testing.assert_allclose(result["pspg"], np.array([-1, 1, 0, 0]) * tau / 6)
+            np.testing.assert_array_equal(result["continuity"], np.zeros(4))
+
+    def test_moving_grid(self):
+        # Stage velocity equals grid velocity. Acceleration cancels grad p.
+        rate = np.tile([-.3, 0., 0.], (4, 1))
+        end = dict(self.state, velocity=1.5*self.x, mesh_velocity=1.5*self.x,
+                   fluid_rate=rate, position=2.5*self.x)
+        result = self.apply(self.state, end)
+        np.testing.assert_allclose(result["pspg"], np.zeros(4), atol=1.e-15)
+        np.testing.assert_allclose(result["continuity"], np.full(4, .5))
+        self.assertAlmostEqual(result["volume_rate"], 2.)
+        self.assertAlmostEqual(result["divergence"], 2.)
+
+    def test_invalid_geometry_or_history(self):
+        for bad in (dict(self.state, position=-self.x),
+                    dict(self.state, pressure=np.full(4, np.nan)),
+                    dict(self.state, velocity=self.x[:3])):
+            with self.assertRaises(ValueError):
+                self.apply(self.state, bad)
+        for cells in (self.cells - 1, self.cells + 1, np.repeat(self.cells, 2, axis=0)):
+            with self.assertRaises(ValueError):
+                self.apply(self.state, self.state, cells)
+
+
 
 WEAK = REPO / "docs/research/data/fsi-qual-01/weak-form"
 
