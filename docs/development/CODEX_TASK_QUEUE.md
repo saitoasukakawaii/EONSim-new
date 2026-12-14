@@ -1202,3 +1202,7 @@ Difference totals only within one process lifetime and object ID. A shared
 Schur velocity KSP includes its other uses. Do not add totals across ranks
 or treat Krylov steps as timings. Verify against four successive solves
 with changing numeric values in verify_pc_plan.
+
+## FSI · 2026-12-14 · Shared trace audit
+
+Before applying the row audit to a new partition, check the state lift, row order and shared velocity aliases against that capture. Keep unrepresented rows separate.

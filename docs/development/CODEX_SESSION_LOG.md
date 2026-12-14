@@ -2468,3 +2468,7 @@ Difference totals only within one process lifetime and object ID. A shared
 Schur velocity KSP includes its other uses. Do not add totals across ranks
 or treat Krylov steps as timings. Verify against four successive solves
 with changing numeric values in verify_pc_plan.
+
+## FSI · 2026-12-14 · Shared trace audit
+
+At ec4df8c the weak bundle suite passed 9 tests. In job 1277 all 12 current and 8 lagged action records matched the separate owner/trace analysis from 1260 within 1e-12 relative. Direct endpoint comparisons had failed because the solver stores stage values. Shared mesh trace slots refer to velocity.
