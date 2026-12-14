@@ -30,6 +30,14 @@ diagnostic does not certify the generalized-alpha trajectory or MASS_LIMITS.
 
 
 
+## FSI-19 - Reuse the initial Jacobian policy vote
+
+Retain the collective permission in the nonlinear workspace. A successful
+reuse already requires unchanged options on all ranks. Save one policy
+Allreduce on each retained Schur solve. Neither a tangent nor an acceptance
+decision crosses the solve boundary. Keep the configuration safety check.
+Exercise a single-rank veto, unchanged veto, removal and subsequent reuse.
+
 ## FSI-01 · 2026-12-14 · ALE block derivatives
 
 Separate velocity, pressure and mesh directions and output rows in
