@@ -4,6 +4,7 @@
 #include <cmath>
 #include <numeric>
 #include <set>
+#include <fstream>
 
 namespace eonsim {
 namespace {
@@ -39,6 +40,19 @@ PcBlock build(MPI_Comm comm,const AlgebraLayout& layout,const Spec& spec,
     if(spec.name=="root") common_check(comm,node.begin==layout.begin&&node.global==layout.global,
         "root ownership is inconsistent with distributed counts");
     if(node.global==0) throw std::runtime_error("PC plan globally empty block: "+spec.name);
+    // Diagnostic snapshot for the 1027-row conforming case only.
+    if(spec.name=="pressure"&&layout.global==1027) {
+        std::ofstream file("trace-"+std::to_string(rank)+".csv");
+        file<<"rank,pressure_row,parent_row,root_row,entity,interface\n";
+        for(std::size_t i=0;i<roots.size();++i) {
+            const auto local=roots[i]-layout.begin;
+            const auto& key=layout.owned_semantics.at(local);
+            file<<rank<<','<<node.begin+i<<','<<parent_rows[i]<<','<<roots[i]<<','
+                <<key.entity<<','<<int(layout.owned_interface.at(local))<<'\n';
+        }
+        file.close();
+        common_check(comm,file.good(),"pressure diagnostic write");
+    }
     if(spec.children.empty()) return node;
     std::vector<int> hits(roots.size(),0);
     for(const auto& child:spec.children) {
