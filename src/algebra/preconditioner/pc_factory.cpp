@@ -5,6 +5,7 @@
 #include "eonsim/monolithic_fsi_mg.hpp"
 #include <cmath>
 #include <limits>
+#include <memory>
 
 namespace eonsim {
 namespace {
@@ -79,6 +80,121 @@ PetscOwner<MatNullSpace,MatNullSpaceDestroy> solid_space(MPI_Comm comm,Mat matri
     EONSIM_PETSC(MatNullSpaceCreate(comm,PETSC_FALSE,static_cast<PetscInt>(vectors.size()),
         vectors.data(),near_nullspace.put()));
     return near_nullspace;
+}
+
+// Two local corrections separated by a projected rigid-mode solve.
+// The owner follows the field split generation, including its row map.
+struct SolidRas {
+    PetscOwner<PC,PCDestroy> local;
+    PetscOwner<KSP,KSPDestroy> coarse;
+    PetscOwner<Mat,MatDestroy> basis;
+    PetscOwner<Vec,VecDestroy> residual,post,small_rhs,small_solution;
+};
+
+PetscErrorCode solid_ras_destroy(PC pc) {
+    PetscFunctionBeginUser;
+    SolidRas* state=nullptr;
+    PetscCall(PCShellGetContext(pc,&state));
+    delete state;
+    PetscFunctionReturn(PETSC_SUCCESS);
+}
+
+PetscErrorCode solid_ras_setup(PC pc) {
+    PetscFunctionBeginUser;
+    SolidRas* s=nullptr;
+    Mat a=nullptr;
+    PetscCall(PCShellGetContext(pc,&s));
+    PetscCall(PCGetOperators(pc,nullptr,&a));
+    PetscCall(PCSetOperators(s->local.get(),a,a));
+    PetscCall(PCSetUp(s->local.get()));
+    // A numerical refresh must never retain the previous coarse factors.
+    PetscOwner<Mat,MatDestroy> projected;
+    PetscCall(MatPtAP(a,s->basis.get(),MAT_INITIAL_MATRIX,PETSC_DEFAULT,projected.put()));
+    PetscCall(KSPSetOperators(s->coarse.get(),projected.get(),projected.get()));
+    PetscCall(KSPSetUp(s->coarse.get()));
+    PetscFunctionReturn(PETSC_SUCCESS);
+}
+
+PetscErrorCode solid_ras_apply(PC pc,Vec rhs,Vec solution) {
+    PetscFunctionBeginUser;
+    SolidRas* s=nullptr;
+    Mat a=nullptr;
+    PetscCall(PCShellGetContext(pc,&s));
+    PetscCall(PCGetOperators(pc,nullptr,&a));
+    PetscCall(PCApply(s->local.get(),rhs,solution));
+    PetscCall(MatMult(a,solution,s->residual.get()));
+    PetscCall(VecAYPX(s->residual.get(),-1.,rhs));
+    PetscCall(MatMultTranspose(s->basis.get(),s->residual.get(),s->small_rhs.get()));
+    PetscCall(KSPSolve(s->coarse.get(),s->small_rhs.get(),s->small_solution.get()));
+    PetscCall(KSPCheckSolve(s->coarse.get(),pc,s->small_solution.get()));
+    PetscCall(MatMultAdd(s->basis.get(),s->small_solution.get(),solution,solution));
+    PetscCall(MatMult(a,solution,s->residual.get()));
+    PetscCall(VecAYPX(s->residual.get(),-1.,rhs));
+    PetscCall(PCApply(s->local.get(),s->residual.get(),s->post.get()));
+    PetscCall(VecAXPY(solution,1.,s->post.get()));
+    PetscFunctionReturn(PETSC_SUCCESS);
+}
+
+void configure_solid_ras(MPI_Comm comm,KSP ksp,PC pc,const PcBlock& node) {
+    EONSIM_PETSC(KSPSetType(ksp,KSPPREONLY));
+    EONSIM_PETSC(PCSetType(pc,PCNONE));
+    EONSIM_PETSC(PCSetType(pc,PCSHELL));
+    EONSIM_PETSC(KSPSetFromOptions(ksp));
+    check_nodal_parent(comm,ksp);
+    PetscBool shell=PETSC_FALSE,single=PETSC_FALSE;
+    EONSIM_PETSC(PetscObjectTypeCompare(reinterpret_cast<PetscObject>(pc),PCSHELL,&shell));
+    EONSIM_PETSC(PetscObjectTypeCompare(reinterpret_cast<PetscObject>(ksp),KSPPREONLY,&single));
+    Mat a=nullptr;
+    PetscInt begin,end,local;
+    EONSIM_PETSC(KSPGetOperators(ksp,nullptr,&a));
+    EONSIM_PETSC(MatGetOwnershipRange(a,&begin,&end));
+    EONSIM_PETSC(MatGetLocalSize(a,nullptr,&local));
+    common_check(comm,shell&&single&&begin==node.begin&&local==end-begin&&
+        static_cast<std::size_t>(local)==node.solid_candidates.size(),
+        "rigid RAS requires matching unscaled PREONLY/SHELL structure rows");
+    auto modes=solid_space(comm,a,node);
+    common_check(comm,modes.get()!=nullptr,"empty solid coarse basis");
+    PetscInt n=0;
+    const Vec* vectors=nullptr;
+    EONSIM_PETSC(MatNullSpaceGetVecs(modes.get(),nullptr,&n,&vectors));
+    common_check(comm,n>0&&n<=6&&n<node.global,"rigid RAS needs a proper coarse space");
+    auto state=std::make_unique<SolidRas>();
+    EONSIM_PETSC(MatCreateAIJ(comm,local,PETSC_DECIDE,node.global,n,n,nullptr,n,nullptr,state->basis.put()));
+    for(PetscInt j=0;j<n;++j) {
+        const PetscScalar* values=nullptr;
+        EONSIM_PETSC(VecGetArrayRead(vectors[j],&values));
+        for(PetscInt i=0;i<local;++i)
+            EONSIM_PETSC(MatSetValue(state->basis.get(),begin+i,j,values[i],INSERT_VALUES));
+        EONSIM_PETSC(VecRestoreArrayRead(vectors[j],&values));
+    }
+    EONSIM_PETSC(MatAssemblyBegin(state->basis.get(),MAT_FINAL_ASSEMBLY));
+    EONSIM_PETSC(MatAssemblyEnd(state->basis.get(),MAT_FINAL_ASSEMBLY));
+    EONSIM_PETSC(MatCreateVecs(a,state->post.put(),state->residual.put()));
+    EONSIM_PETSC(MatCreateVecs(state->basis.get(),state->small_rhs.put(),nullptr));
+    EONSIM_PETSC(VecDuplicate(state->small_rhs.get(),state->small_solution.put()));
+    const char* prefix=nullptr;
+    EONSIM_PETSC(KSPGetOptionsPrefix(ksp,&prefix));
+    EONSIM_PETSC(PCCreate(comm,state->local.put()));
+    EONSIM_PETSC(PCSetOptionsPrefix(state->local.get(),prefix));
+    EONSIM_PETSC(PCAppendOptionsPrefix(state->local.get(),"ras_"));
+    EONSIM_PETSC(PCSetType(state->local.get(),PCASM));
+    EONSIM_PETSC(PCASMSetType(state->local.get(),PC_ASM_RESTRICT));
+    EONSIM_PETSC(PCSetFromOptions(state->local.get()));
+    PetscBool is_asm=PETSC_FALSE;
+    EONSIM_PETSC(PetscObjectTypeCompare(reinterpret_cast<PetscObject>(state->local.get()),PCASM,&is_asm));
+    common_check(comm,is_asm,"rigid RAS requires ASM local solves");
+    EONSIM_PETSC(KSPCreate(comm,state->coarse.put()));
+    EONSIM_PETSC(KSPSetType(state->coarse.get(),KSPPREONLY));
+    PC factor=nullptr;
+    EONSIM_PETSC(KSPGetPC(state->coarse.get(),&factor));
+    EONSIM_PETSC(PCSetType(factor,PCLU));
+    EONSIM_PETSC(PCFactorSetMatSolverType(factor,MATSOLVERMUMPS));
+    EONSIM_PETSC(PCShellSetContext(pc,state.get()));
+    EONSIM_PETSC(PCShellSetDestroy(pc,solid_ras_destroy));
+    state.release();
+    EONSIM_PETSC(PCShellSetName(pc,"Rigid RAS"));
+    EONSIM_PETSC(PCShellSetSetUp(pc,solid_ras_setup));
+    EONSIM_PETSC(PCShellSetApply(pc,solid_ras_apply));
 }
 
 void configure_solid_modes(MPI_Comm comm,KSP ksp,PC pc,const PcBlock& node) {
@@ -196,6 +312,10 @@ void configure(MPI_Comm comm,KSP ksp,const PcBlock& node,Mat root_matrix,PcSchur
                 SchurCache bulk_cache;
                 configure(comm,bulk,bulk_plan,matrix,bulk_updates,bulk_cache,report,true);
             },updates);
+        return;
+    }
+    if(node.solid_modes==4) {
+        configure_solid_ras(comm,ksp,pc,node);
         return;
     }
     if(node.children.empty()) {

@@ -1,5 +1,13 @@
 # EONSim-new 当前实现、验证与开发边界
 
+## FSI-07 · 2026-12-14 · Rigid-mode Schwarz residual correction
+
+The optional rigid_ras mode sandwiches a Galerkin rigid-mode correction
+between restricted Schwarz sweeps. Rebuild the projected operator on
+numeric setup, preserve constrained reference coordinates and reject
+incompatible scaling. Experimental only. Check the small four-step case.
+
+
 ## FSI-14 · 2026-12-14 · Swept Tet4 balance
 
 Check signed determinant Bernstein coefficients before integrating moving
