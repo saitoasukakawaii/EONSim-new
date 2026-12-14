@@ -980,6 +980,38 @@ int main(int argc,char** argv) {
                 throw std::runtime_error("Reduced P must retain u/p/mesh blocks and omit only fluid/ALE columns");
         }
     }
+    // Isolate pressure from velocity. Retain the combined check below.
+    for (int input=0;input<3;++input) {
+        const auto field_of=[](int index) {
+            const int c=Tet4Ale::component(index);
+            return Tet4Ale::is_mesh(c)?2:(c==Tet4Ale::pressure?1:0);
+        };
+        for (double h : {2e-6,2e-7,2e-8}) {
+            auto hi=x,lo=x;
+            for (int j=0;j<Tet4Ale::dofs;++j) if (field_of(j)==input) {
+                hi[j]+=h*direction[j];
+                lo[j]-=h*direction[j];
+            }
+            const auto rp=fsi_element_residual(data,hi),rm=fsi_element_residual(data,lo);
+            std::array<double,3> err{},scale{};
+            for (int i=0;i<Tet4Ale::dofs;++i) {
+                double action=0;
+                for (int j=0;j<Tet4Ale::dofs;++j) if (field_of(j)==input)
+                    action+=jac[Tet4Ale::matrix(i,j)]*direction[j];
+                const double diff=(rp[i]-rm[i])/(2*h)-action;
+                const int row=field_of(i);
+                err[row]+=diff*diff;
+                scale[row]+=action*action;
+            }
+            for (int row=0;row<3;++row) {
+                const double defect=std::sqrt(err[row])/(1+std::sqrt(scale[row]));
+                std::cout<<"ale_block input="<<input<<" output="<<row<<" h="<<h
+                         <<" defect="<<defect<<'\n';
+                if (!std::isfinite(defect)||(h==2e-7 && defect>2e-8))
+                    throw std::runtime_error("ALE field tangent mismatch");
+            }
+        }
+    }
     for(int field=0;field<2;++field) {
         auto plus=x,minus=x;
         Tet4Ale::State<double> selected_direction{};
