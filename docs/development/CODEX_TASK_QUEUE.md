@@ -1,5 +1,13 @@
 # EONSim Codex Task Queue
 
+## FSI-14 · 2026-12-14 · Swept Tet4 balance
+
+Check signed determinant Bernstein coefficients before integrating moving
+face flux over linear segments. Uniform dilation gives 7 versus 6.75 with
+midpoint quadrature. Run tests/test_async_fsi_stage_geometry.py. This
+diagnostic does not certify the generalized-alpha trajectory or MASS_LIMITS.
+
+
 ## MOPT-01～15 · 2026-12-13
 
 Check latest PR #140 Release/receipts, resolve concrete failures, then run EONMesh pinned real-backend integration. High-order file export and nonlinear hyperelastic monolithic ALE are outside the current demonstrated scope; performance scaling requires actual timings.
