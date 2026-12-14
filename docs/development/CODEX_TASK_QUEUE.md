@@ -1,5 +1,12 @@
 # EONSim Codex Task Queue
 
+## FSI · 2026-12-14 · Rigid RAS workspace
+
+Test whether subdomain boundaries, local order or coarse work explain the
+remaining 220 vs 308 iterations with four fluid blocks and eight solid blocks.
+Hold membership fixed before attributing any difference to MPI. Keep the
+scratch option experimental and the numerical refresh mandatory.
+
 ## FSI-08 · 2026-12-14 · Explicit Schwarz leaf
 
 Skip GAMG-only option injection for an explicit ASM leaf. Reuse the

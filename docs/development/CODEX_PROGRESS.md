@@ -1,5 +1,13 @@
 # EONSim Codex Development Progress
 
+## FSI · 2026-12-14 · Rigid RAS workspace
+
+Rigid RAS now accepts an opt-in -solid_ras_retain_vectors true. Only temporary
+Vec storage lives with the shell. Direction filtering, projections and coarse
+factorization still run on each setup. In a four-step 1027-row regression the
+per-rank direction workspace took 25 creations instead of 200. Keep it off by
+default. No throughput qualification.
+
 ## FSI-08 · 2026-12-14 · Explicit Schwarz leaf
 
 Skip GAMG-only option injection for an explicit ASM leaf. Reuse the
