@@ -1,6 +1,7 @@
 {
   "schema": 1,
   "tests": {
+    "meshopt_velocity_kkt": {"targets":["eonsim-meshopt-kkt"],"ranks":[1,2]},
     "meshopt_planar_slide": {"targets":["eonsim-meshopt"],"ranks":[1,2]},
     "meshopt_mixed_cli": {"targets":["eonsim-meshopt-mixed"],"ranks":[1,2]},
     "meshopt_mixed_elliptic_mpi1": {"targets":["verify_meshopt_mixed"],"ranks":[1]},
@@ -209,6 +210,7 @@
     "nonmatching_output": {"targets": ["eonsim", "verify_nonmatching_output"], "ranks": [1, 2]}
   },
   "rules": [
+    {"paths":["include/eonsim/meshopt_kkt.hpp","src/meshopt/velocity_kkt.cpp","apps/meshopt_kkt_main.cpp","tests/verify_meshopt_kkt.py","include/eonsim/linear_system.hpp","src/core/petsc_runtime.cpp","src/algebra/linear_system.cpp","src/core/collective_stage.hpp","CMakeLists.txt","cmake/EONSimModules.cmake","cmake/EONSimTests.cmake"],"tests":["meshopt_velocity_kkt"],"python":[]},
     {"paths":["include/eonsim/meshopt_slide.hpp","src/meshopt/planar_slide.cpp","include/eonsim/meshopt_gcl.hpp","include/eonsim/meshopt_kernels.hpp","include/eonsim/meshopt.hpp","src/algebra/linear_system.cpp","src/core/petsc_runtime.cpp","src/meshopt/metric_deck.cpp","apps/meshopt_main.cpp","tests/verify_meshopt_slide.py","CMakeLists.txt","cmake/EONSimModules.cmake","cmake/EONSimTests.cmake",".github/workflows/mopt-planar-slide-contract.yml"],"tests":["meshopt_planar_slide"],"python":[]},
     {"paths":["apps/meshopt_mixed_main.cpp","include/eonsim/meshopt_mixed.hpp","src/meshopt/mixed_optimizer.cpp","include/eonsim/meshopt_metric.hpp","src/meshopt/metric_deck.cpp","include/eonsim/scalar3d_element.hpp","src/fem/scalar3d_element.cpp","src/mesh/gmsh3d.cpp","src/mesh/partition.cpp","src/algebra/linear_system.cpp","src/core/petsc_runtime.cpp","tests/verify_meshopt_mixed_cli.py","CMakeLists.txt","cmake/EONSimModules.cmake","cmake/EONSimTests.cmake",".github/workflows/mopt-mixed-cli-contract.yml"],"tests":["meshopt_mixed_cli"],"python":[]},
     {"paths":["include/eonsim/meshopt_mixed.hpp","src/meshopt/mixed_optimizer.cpp","include/eonsim/meshopt_kernels.hpp","include/eonsim/scalar3d_element.hpp","src/fem/scalar3d_element.cpp","src/mesh/gmsh3d.cpp","src/mesh/partition.cpp","src/fem/field_layout.cpp","src/algebra/linear_system.cpp","src/core/petsc_runtime.cpp","tests/verify_meshopt_mixed.cpp","CMakeLists.txt","cmake/EONSimModules.cmake","cmake/EONSimTests.cmake",".github/workflows/mopt-mixed-elliptic-contract.yml"],"tests":["meshopt_mixed_elliptic_mpi1","meshopt_mixed_elliptic_mpi2"],"python":[]},
