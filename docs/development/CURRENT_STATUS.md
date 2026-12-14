@@ -42,6 +42,16 @@ original FP64 failures, solver and qualification paths unchanged.
 
 b5f440bf 在 1115 通过 19 项回归，旧字段与 1071 一致。行 93410 在阶段位移舍入出现显著放大，单元 43544 的 M94 偏差最大。1.14925、1.29383 两处 FAIL 均保留。 关联结构证据 431bc885 的 1146 多秩回归通过，1148 仍触顶。1150–1152 在 100 组小例真实结构输入上验证前后平滑和 24 维粗校正，局部基底加一层重叠后仍有 8 组残量未收缩。未推广。
 
+
+## FSI-06 · 2026-12-14 · Local constrained interpolation
+
+Preserve coarse moments by solving in the patch constraint nullspace. Job 1161
+reproduced 1157 and reduced noncontracting RHS counts from 6/2/0 to 0/0/0
+on one 357-row block (1113/1134/1141). Relative solution errors were
+0.08480/0.10938/0.12562. These are Python diagnostics with a frozen
+partition. Check the optional C++ setup kernel with verify_monolithic_fsi_mg
+before PETSc integration. MPI and production speed remain untested.
+
 ## FSI Block PC 验证进展 · 2026-12-13
 
 结构 LU 小算例四步与独立线性残量通过。官方窗口缺 J 许可，保留默认。 [PC-01～18](FSI_PC_8W.md)
