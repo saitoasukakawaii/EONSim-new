@@ -34,6 +34,32 @@ def cell_rates(x, velocity):
     return rate, flux
 
 
+def swept_balance(start, end):
+    """Volume change and swept face flux for a linear Tet4 path on [0,1].
+
+    A cubic signed determinant with strictly same-sign Bernstein coefficients
+    cannot vanish. Reject uncertified paths, even if both endpoints look valid.
+    Quadratic face flux is integrated exactly by Simpson quadrature.
+    """
+    x, y = (np.asarray(a, dtype=np.longdouble) for a in (start, end))
+    require(x.shape == y.shape and x.ndim == 3 and x.shape[1:] == (4, 3), "Tet4 path")
+    a, b, c = (x[:, i]-x[:, 0] for i in (1, 2, 3))
+    u, v, w = (y[:, i]-y[:, 0] for i in (1, 2, 3))
+
+    def det(p, q, r):
+        return np.sum(p*np.cross(q, r), axis=1)
+
+    first, last = det(a, b, c), det(u, v, w)
+    one = det(u, b, c)+det(a, v, c)+det(a, b, w)
+    two = det(a, v, w)+det(u, b, w)+det(u, v, c)
+    coeff = np.stack((first, one/3, two/3, last))
+    require(np.isfinite(coeff).all() and np.all(np.sign(first)*coeff > 0),
+            "uncertified Tet4 path orientation")
+    dx = y-x
+    f0, fm, f1 = (cell_rates(z, dx)[1] for z in (x, x+dx/2, y))
+    return (abs(last)-abs(first))/6, (f0+4*fm+f1)/6
+
+
 def stage(weak, data, state, rhs, physics, sign):
     # Use the actual generalized-alpha lift, not an interpolation of VTU endpoints.
     rows = data["free_row"][np.unique(data["fluid_tets"]), 3]
