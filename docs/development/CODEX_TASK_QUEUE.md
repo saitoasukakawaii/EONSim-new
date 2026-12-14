@@ -16,6 +16,14 @@ midpoint quadrature. Run tests/test_async_fsi_stage_geometry.py. This
 diagnostic does not certify the generalized-alpha trajectory or MASS_LIMITS.
 
 
+
+## FSI-01 · 2026-12-14 · ALE block derivatives
+
+Separate velocity, pressure and mesh directions and output rows in
+verify_fsi_element. Record three central difference scales, gate the
+original step and retain the combined regression. Global constraints,
+solid interface and history assembly require separate tests.
+
 ## MOPT-01～15 · 2026-12-13
 
 Check latest PR #140 Release/receipts, resolve concrete failures, then run EONMesh pinned real-backend integration. High-order file export and nonlinear hyperelastic monolithic ALE are outside the current demonstrated scope; performance scaling requires actual timings.
