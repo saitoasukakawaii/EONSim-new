@@ -421,6 +421,18 @@ void verify_step_prediction(MPI_Comm comm) {
     const auto cold=solve(1,0);
     check(comm,cold.recycle_vector_creations==0,"Default allocated a predictor");
     EONSIM_PETSC(PetscOptionsSetValue(nullptr,"-nonlinear_step_predict_newton","1"));
+    EONSIM_PETSC(PetscOptionsSetValue(nullptr,"-nonlinear_step_predict_history","2"));
+    target[0]=1.; target[1]=0.; solve(1,0);
+    target[0]=0.; target[1]=1.; solve(2,0);
+    diag[0]=3.; diag[1]=7.; target[0]=2.; target[1]=4.;
+    check(comm,solve(3,1).linear_iterations==0,"Two independent current-J images did not span the RHS");
+    solve(4,1);
+    check(comm,solve(5,1).linear_iterations==0,"Dependent history broke the one-direction fallback");
+    phases.attempt=2; solve(5,0);
+    phases.attempt=1; target[0]=0.; target[1]=1.; solve(6,0);
+    target[0]=1.; target[1]=0.; solve(7,0);
+    EONSIM_PETSC(PetscOptionsClearValue(nullptr,"-nonlinear_step_predict_history"));
+    target[0]=target[1]=diag[0]=diag[1]=1.;
     solve(2,0);
     diag[0]=2.; diag[1]=4.; target[0]=target[1]=3.;
     const auto warm=solve(3,1);
