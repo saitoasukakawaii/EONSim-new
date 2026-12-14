@@ -642,6 +642,9 @@
     add_test(NAME meshopt_mixed_cli COMMAND "${Python3_EXECUTABLE}"
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_meshopt_mixed_cli.py" $<TARGET_FILE:eonsim-meshopt-mixed> "${MPIEXEC_EXECUTABLE}")
     set_tests_properties(meshopt_mixed_cli PROPERTIES TIMEOUT 480 PROCESSORS 2 LABELS "core;rank-1;rank-2")
+    add_test(NAME meshopt_velocity_kkt COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_meshopt_kkt.py" $<TARGET_FILE:eonsim-meshopt-kkt> "${MPIEXEC_EXECUTABLE}")
+    set_tests_properties(meshopt_velocity_kkt PROPERTIES TIMEOUT 180 PROCESSORS 2 LABELS "core;rank-1;rank-2")
     add_executable(verify_meshopt_mixed tests/verify_meshopt_mixed.cpp)
     target_link_libraries(verify_meshopt_mixed PRIVATE EONSim::meshopt)
     foreach(ranks 1 2)

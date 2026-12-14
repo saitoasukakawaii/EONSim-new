@@ -21,6 +21,17 @@ residual ratios below 0.494. Continuous Krylov totals 386/436/536.
 107 vs 106. Investigate fluid leaves. No performance qualification.
 
 
+## FSI-03 - Selected linear operator evidence
+
+Use -linear_operator_step N with -linear_evidence_prefix and optionally
+matching -fsi_weak_form_step N. Keep the original PETSc four-vector record.
+Require every rank's .rows file and the final .petsc marker. EONSimRows1
+stores global size, local half-open range, P alias flag, local initial guess
+then J rows and distinct P rows as row, count and column/value pairs.
+Only assembled unscaled equations without late guess plugins are eligible.
+P describes the KSP matrix, not the internal preconditioner factors.
+Historical four-vector archives remain incomplete.
+
 ## FSI-14 · 2026-12-14 · Swept Tet4 balance
 
 Check signed determinant Bernstein coefficients before integrating moving
@@ -29,6 +40,14 @@ midpoint quadrature. Run tests/test_async_fsi_stage_geometry.py. This
 diagnostic does not certify the generalized-alpha trajectory or MASS_LIMITS.
 
 
+
+## FSI-19 - Reuse the initial Jacobian policy vote
+
+Retain the collective permission in the nonlinear workspace. A successful
+reuse already requires unchanged options on all ranks. Save one policy
+Allreduce on each retained Schur solve. Neither a tangent nor an acceptance
+decision crosses the solve boundary. Keep the configuration safety check.
+Exercise a single-rank veto, unchanged veto, removal and subsequent reuse.
 
 ## FSI-01 · 2026-12-14 · ALE block derivatives
 
@@ -44,6 +63,14 @@ Source follow-up: Huang metric MMPDE, distributed Tet4, Q2/Q3 curved Hex target 
 Core baseline Release passed (49095643893); real EONMesh backend integration passed (49096828950), EONMesh PR #1 merged. Advanced core selector run 49096763433 failed on coverage rules, repaired in this alignment. Latest combined revision still requires its own numerical receipt.
 
 Core Release run 49120036260 passed 151 selected numerical contracts (zero failures/skips), including all seven meshopt contracts, and generated receipt 16679967598. Align with current main f97f397 without replacing unrelated PC/FSI work; combined revision requires its own CI.
+
+
+## FSI-11 · 2026-12-14 · Packed nodal Schur read map
+
+Store compact node groups in one private vector and reserve the exact
+COO pattern size. Preserve the plan, collective coverage validation and
+fresh numerical inversion. Check verify_pc_plan on 1/2/4 ranks including
+partial groups, empty owners and singular updates. Timing remains unmeasured.
 
 ## PC-II B · 结构单层与局部聚合
 
@@ -1272,3 +1299,11 @@ cc6e5ba9，Job 1052 使用原件重新积分 320 个区间。累计有符号缺�
 97f8e996，Job 1053。原生数值解的自由动量残量约 1.13e−16，解析插值的端面 PSPG 残量约 3.92e−7。保留静压差 FAIL 和原边界实现。[核验记录](../development/CLOSURE_05_06.md)
 
 PC-II C/D（2026-12-13）新增路径 A 独立 GAMG 回代与 nodal_upper 的身份核验，要求固定主速度、预登记协议和实际 shell。仅结构检查，站点禁筛，未签发资格。
+
+## FSI-09 - 2026-12-14 - Per-object Krylov totals
+
+Read the PETSc object ID and total iterations in existing rank reports.
+Difference totals only within one process lifetime and object ID. A shared
+Schur velocity KSP includes its other uses. Do not add totals across ranks
+or treat Krylov steps as timings. Verify against four successive solves
+with changing numeric values in verify_pc_plan.

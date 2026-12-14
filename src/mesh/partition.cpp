@@ -15,6 +15,7 @@
 #include <stdexcept>
 #include <unordered_map>
 #include <utility>
+#include <type_traits>
 
 namespace eonsim {
 namespace {
@@ -47,6 +48,70 @@ template<class T> std::vector<T> read(hid_t file, const char* name) {
         throw std::runtime_error("HDF5 read failed");
     return values;
 }
+// Packed native v2 is written collectively by EONMesh. Each solver rank
+// reads its own hyperslabs independently: no full mesh gather and no MPI
+// collective inside the caller's rank-local input/error synchronization.
+class PartitionInput {
+    static std::filesystem::path path(const std::filesystem::path& directory,int rank,bool packed) {
+        return packed?directory/"partition.h5":directory/("rank_"+std::to_string(rank)+".h5");
+    }
+    const bool packed_;
+    const int rank_,ranks_;
+    H5Owner<H5Fclose> file_;
+public:
+    PartitionInput(const std::filesystem::path& directory,int rank,int ranks)
+        :packed_(std::filesystem::exists(directory/"partition.h5")),rank_(rank),ranks_(ranks),
+         file_(H5Fopen(path(directory,rank,packed_).string().c_str(),H5F_ACC_RDONLY,H5P_DEFAULT)) {
+        if(rank<0||rank>=ranks||ranks<=0)throw std::runtime_error("Invalid partition rank");
+        if(packed_) {
+            if(std::filesystem::exists(directory/("rank_"+std::to_string(rank)+".h5")))
+                throw std::runtime_error("Ambiguous native partition storage");
+            const auto schema=read<GlobalId>(file_.id,"schema");
+            if(schema!=std::vector<GlobalId>{1,ranks})
+                throw std::runtime_error("Packed partition schema or communicator differs");
+        }
+    }
+    bool packed() const noexcept {return packed_;}
+    bool has(const char* name) const {
+        const auto key=packed_?std::string("data/")+name:std::string(name);
+        return H5Lexists(file_.id,key.c_str(),H5P_DEFAULT)>0;
+    }
+    template<class T> std::vector<T> array(const char* name) const {
+        if(!packed_)return read<T>(file_.id,name);
+        const auto key=std::string("data/")+name;
+        const auto pointer=std::string("offsets/")+name;
+        const auto offsets=read<GlobalId>(file_.id,pointer.c_str());
+        if(offsets.size()!=static_cast<std::size_t>(ranks_)+1||offsets.front()!=0||
+           !std::is_sorted(offsets.begin(),offsets.end()))
+            throw std::runtime_error("Invalid packed partition offsets: "+std::string(name));
+        H5Owner<H5Dclose> data(H5Dopen2(file_.id,key.c_str(),H5P_DEFAULT));
+        H5Owner<H5Sclose> space(H5Dget_space(data.id));
+        hsize_t total=0;
+        if(H5Sget_simple_extent_ndims(space.id)!=1||H5Sget_simple_extent_dims(space.id,&total,nullptr)<0||
+           total!=static_cast<hsize_t>(offsets.back()))
+            throw std::runtime_error("Invalid packed partition dataset extent: "+std::string(name));
+        H5Owner<H5Tclose> type(H5Dget_type(data.id));
+        const auto cls=H5Tget_class(type.id);
+        const bool numeric_ok=std::is_same<T,double>::value?
+            cls==H5T_FLOAT&&H5Tget_size(type.id)==sizeof(T):
+            cls==H5T_INTEGER&&H5Tget_size(type.id)==sizeof(T)&&
+                H5Tget_sign(type.id)==(std::is_same<T,std::uint64_t>::value?H5T_SGN_NONE:H5T_SGN_2);
+        if(!numeric_ok)throw std::runtime_error("Invalid packed partition dataset type: "+std::string(name));
+        const hsize_t start=static_cast<hsize_t>(offsets[rank_]);
+        const hsize_t count=static_cast<hsize_t>(offsets[rank_+1]-offsets[rank_]);
+        if(count>static_cast<hsize_t>(std::numeric_limits<int>::max()))
+            throw std::runtime_error("Packed partition rank slice exceeds index range");
+        std::vector<T> result(count);
+        if(count) {
+            if(H5Sselect_hyperslab(space.id,H5S_SELECT_SET,&start,nullptr,&count,nullptr)<0)
+                throw std::runtime_error("Packed partition hyperslab selection failed");
+            H5Owner<H5Sclose> memory(H5Screate_simple(1,&count,nullptr));
+            if(H5Dread(data.id,h5type<T>(),memory.id,space.id,H5P_DEFAULT,result.data())<0)
+                throw std::runtime_error("Packed partition rank read failed");
+        }
+        return result;
+    }
+};
 std::filesystem::path filename(const std::filesystem::path& directory, int rank) {
     return directory / ("rank_" + std::to_string(rank) + ".h5");
 }
@@ -494,38 +559,41 @@ void prepare_partitions(const MeshPartition& mesh, int ranks, const std::filesys
 
 MeshPartition read_partition(const std::filesystem::path& directory, int rank, int ranks) {
     if (!std::filesystem::exists(directory / "manifest.yaml")) throw std::runtime_error("Incomplete partition directory: no manifest");
-    H5Owner<H5Fclose> file(H5Fopen(filename(directory, rank).string().c_str(), H5F_ACC_RDONLY, H5P_DEFAULT));
-    const auto meta = read<GlobalId>(file.id, "meta");
+    PartitionInput input(directory,rank,ranks);
+    const auto meta = input.array<GlobalId>("meta");
     if (meta.size() != 7 || (meta[0] != 2&&meta[0]!=3&&meta[0]!=4) || meta[1] != rank || meta[2] != ranks || meta[3] < 0 || meta[4] < 0 || meta[5] < 1 || meta[6] < 1)
         throw std::runtime_error("Partition metadata does not match this MPI job");
+    if(input.packed()&&(meta[0]!=2||input.has("general3d")||input.has("reference_projection")))
+        throw std::runtime_error("Packed partition supports conforming native Tet4 version 2 only");
     MeshPartition mesh;
     mesh.rank = rank; mesh.ranks = ranks; mesh.owned_nodes = meta[3]; mesh.owned_begin = meta[4]; mesh.global_nodes = meta[5]; mesh.global_cells = meta[6];
-    if(H5Lexists(file.id,"topological_dimension",H5P_DEFAULT)>0) {
-        const auto dim=read<int>(file.id,"topological_dimension");
+    if(input.has("topological_dimension")) {
+        const auto dim=input.array<int>("topological_dimension");
         if(dim.size()!=1||(dim[0]!=2&&dim[0]!=3)) throw std::runtime_error("Invalid topology dimension");
         mesh.topological_dimension=dim[0];
     }
+    if(input.packed()&&mesh.topological_dimension!=3)throw std::runtime_error("Packed partition requires 3D Tet4");
     if((meta[0]==3)!=(mesh.topological_dimension==2))throw std::runtime_error("Partition version/topology mismatch");
-    if(H5Lexists(file.id,"general3d",H5P_DEFAULT)>0) {
-        const auto flag=read<int>(file.id,"general3d");
+    if(input.has("general3d")) {
+        const auto flag=input.array<int>("general3d");
         if(meta[0]!=4||flag.size()!=1||flag[0]!=1||mesh.topological_dimension!=3)
             throw std::runtime_error("Invalid general 3D partition metadata");
         mesh.general3d=true;
     }
-    if(H5Lexists(file.id,"name_keys",H5P_DEFAULT)>0) {
-        const auto keys=read<int>(file.id,"name_keys"),bytes=read<int>(file.id,"name_bytes"),offsets=read<int>(file.id,"name_offsets");
+    if(input.has("name_keys")) {
+        const auto keys=input.array<int>("name_keys"),bytes=input.array<int>("name_bytes"),offsets=input.array<int>("name_offsets");
         if(keys.size()%2||offsets.size()!=keys.size()/2+1||offsets.front()!=0||offsets.back()!=static_cast<int>(bytes.size())||!std::is_sorted(offsets.begin(),offsets.end())) throw std::runtime_error("Invalid physical names");
         for(std::size_t i=0;i<keys.size()/2;++i) {
             std::string name; for(int k=offsets[i];k<offsets[i+1];++k) { if(bytes[k]<0||bytes[k]>255)throw std::runtime_error("Invalid name bytes"); name+=static_cast<char>(bytes[k]); }
             if(keys[2*i]<0||keys[2*i]>3||keys[2*i+1]<=0||name.empty()||!mesh.physical_names.emplace(std::make_pair(keys[2*i],keys[2*i+1]),name).second) throw std::runtime_error("Invalid physical name key");
         }
     }
-    const auto hash = read<std::uint64_t>(file.id, "fingerprint");
+    const auto hash = input.array<std::uint64_t>("fingerprint");
     if (hash.size() != 1) throw std::runtime_error("Invalid partition fingerprint");
     mesh.fingerprint = hash[0];
-    auto ids = read<GlobalId>(file.id, "node_ids");
-    const auto coordinates = read<double>(file.id, "coordinates");
-    mesh.algebra_ids = read<GlobalId>(file.id, "algebra_ids"); mesh.owners = read<int>(file.id, "owners");
+    auto ids = input.array<GlobalId>("node_ids");
+    const auto coordinates = input.array<double>("coordinates");
+    mesh.algebra_ids = input.array<GlobalId>("algebra_ids"); mesh.owners = input.array<int>("owners");
     if (coordinates.size() != Space3::dimension*ids.size() || mesh.algebra_ids.size() != ids.size() || mesh.owners.size() != ids.size() || mesh.owned_nodes > ids.size())
         throw std::runtime_error("Inconsistent partition node arrays");
     for (std::size_t i = 0; i < ids.size(); ++i) {
@@ -536,21 +604,21 @@ MeshPartition read_partition(const std::filesystem::path& directory, int rank, i
         std::copy_n(coordinates.begin()+Space3::dimension*i, point.size(), point.begin());
         mesh.nodes.push_back({ids[i], point});
     }
-    if(H5Lexists(file.id,"reference_projection",H5P_DEFAULT)>0) {
-        const auto flag=read<int>(file.id,"reference_projection");
+    if(input.has("reference_projection")) {
+        const auto flag=input.array<int>("reference_projection");
         if(meta[0]!=4||flag!=std::vector<int>{1})throw std::runtime_error("Invalid reference projection flag/version");
         mesh.reference_projection=true;
-        const auto rows=read<int>(file.id,"projection_rows");const auto weights=read<double>(file.id,"projection_weights");
+        const auto rows=input.array<int>("projection_rows");const auto weights=input.array<double>("projection_weights");
         if(rows.size()%4||weights.size()!=3*(rows.size()/4))throw std::runtime_error("Invalid reference projection arrays");
         for(std::size_t i=0;i<rows.size()/4;++i)
             mesh.trace_projection.push_back({rows[4*i],{rows[4*i+1],rows[4*i+2],rows[4*i+3]},
                 {weights[3*i],weights[3*i+1],weights[3*i+2]}});
         validate_reference_projection(mesh,1e-8);
     }
-    ids = read<GlobalId>(file.id, "cell_ids"); auto nodes = read<int>(file.id, "cell_nodes"); auto tags = read<int>(file.id, "cell_tags");
+    ids = input.array<GlobalId>("cell_ids"); auto nodes = input.array<int>("cell_nodes"); auto tags = input.array<int>("cell_tags");
     const auto check_nodes = [&] { for (int n : nodes) if (n < 0 || static_cast<std::size_t>(n) >= mesh.nodes.size()) throw std::runtime_error("Invalid local connectivity"); };
     std::vector<int> cell_offsets;
-    if(H5Lexists(file.id,"cell_offsets",H5P_DEFAULT)>0) cell_offsets=read<int>(file.id,"cell_offsets");
+    if(input.has("cell_offsets")) cell_offsets=input.array<int>("cell_offsets");
     else { for(std::size_t i=0;i<=ids.size();++i)cell_offsets.push_back(4*i); }
     if(cell_offsets.size()!=ids.size()+1||cell_offsets.front()!=0||cell_offsets.back()!=static_cast<int>(nodes.size())||!std::is_sorted(cell_offsets.begin(),cell_offsets.end())||tags.size()!=ids.size()) throw std::runtime_error("Invalid cell arrays");
     check_nodes();
@@ -559,9 +627,9 @@ MeshPartition read_partition(const std::filesystem::path& directory, int rank, i
         if((mesh.general3d&&n!=4&&n!=6&&n!=8)||(!mesh.general3d&&mesh.topological_dimension==3&&n!=4)||(mesh.topological_dimension==2&&n!=3&&n!=4)) throw std::runtime_error("Invalid partition cell topology");
         append_cell(mesh,{ids[i],{nodes.begin()+cell_offsets[i],nodes.begin()+cell_offsets[i+1]},tags[i]});
     }
-    ids=read<GlobalId>(file.id,"face_ids"); nodes=read<int>(file.id,"face_nodes"); tags=read<int>(file.id,"face_tags");
+    ids=input.array<GlobalId>("face_ids"); nodes=input.array<int>("face_nodes"); tags=input.array<int>("face_tags");
     if(mesh.general3d) {
-        const auto face_offsets=read<int>(file.id,"face_offsets");
+        const auto face_offsets=input.array<int>("face_offsets");
         if(face_offsets.size()!=ids.size()+1||face_offsets.front()!=0||face_offsets.back()!=static_cast<int>(nodes.size())||
            !std::is_sorted(face_offsets.begin(),face_offsets.end())||tags.size()!=ids.size())
             throw std::runtime_error("Invalid general 3D boundary arrays");
@@ -577,16 +645,16 @@ MeshPartition read_partition(const std::filesystem::path& directory, int rank, i
         check_nodes();
         for(std::size_t i=0;i<ids.size();++i) append_face(mesh,{ids[i],{nodes.begin()+arity*i,nodes.begin()+arity*(i+1)},tags[i]});
     }
-    const auto offsets = read<GlobalId>(file.id, "boundary_offsets"); tags = read<int>(file.id, "boundary_tags");
+    const auto offsets = input.array<GlobalId>("boundary_offsets"); tags = input.array<int>("boundary_tags");
     const auto valid_csr = [](const std::vector<GlobalId>& ptr, std::size_t rows, std::size_t entries) {
         return ptr.size() == rows+1 && ptr.front() == 0 && ptr.back() == static_cast<GlobalId>(entries) && std::is_sorted(ptr.begin(),ptr.end());
     };
     if (!valid_csr(offsets, mesh.nodes.size(), tags.size())) throw std::runtime_error("Invalid boundary tag offsets");
     for (std::size_t i = 0; i < mesh.nodes.size(); ++i) mesh.node_boundary_tags.emplace_back(tags.begin()+offsets[i], tags.begin()+offsets[i+1]);
-    const auto region_offsets=read<GlobalId>(file.id,"region_offsets"); const auto region_tags=read<int>(file.id,"region_tags");
+    const auto region_offsets=input.array<GlobalId>("region_offsets"); const auto region_tags=input.array<int>("region_tags");
     if(!valid_csr(region_offsets,mesh.nodes.size(),region_tags.size())) throw std::runtime_error("Invalid node region CSR");
     for(std::size_t i=0;i<mesh.nodes.size();++i) mesh.node_cell_tags.emplace_back(region_tags.begin()+region_offsets[i],region_tags.begin()+region_offsets[i+1]);
-    mesh.row_offsets = read<GlobalId>(file.id, "row_offsets"); mesh.row_columns = read<GlobalId>(file.id, "row_columns");
+    mesh.row_offsets = input.array<GlobalId>("row_offsets"); mesh.row_columns = input.array<GlobalId>("row_columns");
     if (!valid_csr(mesh.row_offsets, mesh.owned_nodes, mesh.row_columns.size())) throw std::runtime_error("Invalid adjacency offsets");
     for (auto col : mesh.row_columns) if (col < 0 || col >= mesh.global_nodes) throw std::runtime_error("Invalid adjacency column");
     return mesh;

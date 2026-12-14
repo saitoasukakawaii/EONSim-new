@@ -26,7 +26,7 @@ struct FsiAcceptedState {
         const std::vector<bool>& inlet_nodes,const std::vector<Point>& inlet_values,
         const std::function<double(double)>& inlet_scale);
     void checkpoint(MPI_Comm comm,const Config& config,const MeshPartition& mesh,
-        std::uint64_t signature,const TimeStepper& clock,int step,bool elastic) const;
+        const ReducedLayout& reduced,std::uint64_t signature,const TimeStepper& clock,int step,bool elastic) const;
 };
 /// Attempt-specific time maps. The wall and interior mesh may use different
 /// generalized-alpha parameters, but each trace shares one displacement map.

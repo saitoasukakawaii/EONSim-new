@@ -207,29 +207,42 @@ void NonlinearSystem::Workspace::initialize(MPI_Comm comm,const AlgebraLayout& l
     if(MPI_Bcast(root_hash,sizeof(root_hash),MPI_CHAR,0,comm)!=MPI_SUCCESS)
         throw std::runtime_error("Linear protocol broadcast failed");
     const bool malformed=has_hash&&(std::strlen(hash)!=64||std::strspn(hash,"0123456789abcdef")!=64);
+    const auto capture_error=PetscOptionsGetInt(nullptr,nullptr,"-linear_operator_step",&diagnostics.operator_step,nullptr);
     const int protocol_bad[]={int(malformed||std::strcmp(root_hash,hash)!=0||
         (diagnostics.componentwise&&!has_hash)),int(diagnostics.componentwise),int(!diagnostics.componentwise),
-        int(has_evidence),int(!has_evidence||!*evidence_prefix),int(linear_report),int(!linear_report)};
-    int protocol_flags[7]{};
-    if(MPI_Allreduce(protocol_bad,protocol_flags,7,MPI_INT,MPI_MAX,comm)!=MPI_SUCCESS)
+        int(has_evidence),int(!has_evidence||!*evidence_prefix),int(linear_report),int(!linear_report),
+        int(capture_error||diagnostics.operator_step<0||(diagnostics.operator_step&&!has_evidence))};
+    int protocol_flags[8]{};
+    if(MPI_Allreduce(protocol_bad,protocol_flags,8,MPI_INT,MPI_MAX,comm)!=MPI_SUCCESS)
         throw std::runtime_error("Linear protocol check failed");
     if(protocol_flags[0]||(protocol_flags[1]&&protocol_flags[2])||(protocol_flags[5]&&protocol_flags[6]))
         throw std::runtime_error("Linear protocol requires a consistent lowercase SHA-256 and diagnostic options");
+    if(protocol_flags[7]) throw std::runtime_error("Operator capture requires a positive step and -linear_evidence_prefix");
     if(protocol_flags[3]) {
+        PetscInt root_step=diagnostics.operator_step;
+        if(MPI_Bcast(&root_step,1,MPIU_INT,0,comm)!=MPI_SUCCESS)
+            throw std::runtime_error("Operator step broadcast failed");
         char root_prefix[PETSC_MAX_PATH_LEN]{};
         std::copy(std::begin(evidence_prefix),std::end(evidence_prefix),root_prefix);
         if(MPI_Bcast(root_prefix,sizeof(root_prefix),MPI_CHAR,0,comm)!=MPI_SUCCESS)
             throw std::runtime_error("Linear evidence prefix broadcast failed");
-        const int different=protocol_flags[4]||std::strcmp(root_prefix,evidence_prefix)!=0;
+        const int different=root_step!=diagnostics.operator_step||protocol_flags[4]||std::strcmp(root_prefix,evidence_prefix)!=0;
         int any_different=0;
         if(MPI_Allreduce(&different,&any_different,1,MPI_INT,MPI_MAX,comm)!=MPI_SUCCESS||any_different)
             throw std::runtime_error("Linear evidence requires the same nonempty path prefix on every rank");
         PetscBool diagonal_scale=PETSC_FALSE;
         EONSIM_PETSC(KSPGetDiagonalScale(ksp,&diagonal_scale));
-        const int scaled=diagonal_scale;
+        // KSPGuess and Knoll may replace the candidate after the pre-solve callback.
+        PetscBool knoll=PETSC_FALSE,guess=PETSC_FALSE,fischer=PETSC_FALSE;
+        if(root_step) {
+            EONSIM_PETSC(KSPGetInitialGuessKnoll(ksp,&knoll));
+            EONSIM_PETSC(PetscOptionsHasName(nullptr,nullptr,"-ksp_guess_type",&guess));
+            EONSIM_PETSC(PetscOptionsHasName(nullptr,nullptr,"-ksp_fischer_guess",&fischer));
+        }
+        const int scaled=diagonal_scale||(root_step&&(matrix_free||knoll||guess||fischer));
         int any_scaled=0;
         if(MPI_Allreduce(&scaled,&any_scaled,1,MPI_INT,MPI_MAX,comm)!=MPI_SUCCESS||any_scaled)
-            throw std::runtime_error("Linear evidence requires unscaled original equations");
+            throw std::runtime_error("Linear evidence requires unscaled original equations and operator capture requires assembled matrices without external guesses");
         diagnostics.evidence_prefix=evidence_prefix;
         linear_report=PETSC_TRUE;
     }

@@ -245,16 +245,20 @@ NonlinearResult NonlinearSystem::solve(const SolverConfig& config,
     const double setup_seconds=std::chrono::duration<double>(solve_begin-setup_begin).count();
     PetscBool verify_permutation=PETSC_FALSE;
     EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-verify_operator_permutation",&verify_permutation,nullptr));
-    bool reuse_initial_jacobian=false;
-    if(schur||semantic) {
+    // The collective workspace vote above already invalidates every rank
+    // on a changed options snapshot, layout policy, or non-reusable SNES.
+    // A retained Schur solver can therefore keep its unanimous policy.
+    // Configuration still rechecks eligibility before arming a fresh token.
+    if((schur||semantic)&&!solver_reused) {
         PetscBool requested=PETSC_TRUE;
         EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-nonlinear_initial_jacobian_reuse",&requested,nullptr));
         const int local=requested&&workspace.reusable&&!verify_permutation;
         int all=0;
         if(MPI_Allreduce(&local,&all,1,MPI_INT,MPI_MIN,comm)!=MPI_SUCCESS)
             throw std::runtime_error("Initial Jacobian policy communication failed");
-        reuse_initial_jacobian=all!=0;
+        workspace.allow_initial_reuse=all!=0;
     }
+    const bool reuse_initial_jacobian=workspace.allow_initial_reuse;
     const bool initial_jacobian_deferred=(schur||semantic)&&workspace.pc_configured&&reuse_initial_jacobian;
     const bool initial_jacobian_assembled=verify_permutation||((schur||semantic)&&!initial_jacobian_deferred);
     // A retained PC already knows its symbolic blocks. Its numerical update

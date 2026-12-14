@@ -377,7 +377,12 @@ void FsiAcceptedState::import_transfer(MPI_Comm comm,const Config& config,const 
     const bool alpha=config.time_integration.scheme==TimeScheme::generalized_alpha;
     const bool bdf2=config.time_integration.scheme==TimeScheme::bdf2;
     Checkpoint saved;
+    const auto& outlets=config.fsi.domains.rcr_outlets;
     std::map<std::string,std::size_t> sizes{{"physical",physical.size()},{"solid_displacement",solid_d.size()},{"rigid",2}};
+    if(!outlets.empty()) {
+        sizes["rcr_capacitor"]=3*outlets.size();
+        sizes["transfer_rcr_ports"]=2*outlets.size();
+    }
     if(bdf2) {
         sizes["previous_physical"]=physical.size();sizes["previous_displacement"]=solid_d.size();
         sizes["previous_rigid"]=2;sizes["time_metadata"]=1;
@@ -388,7 +393,7 @@ void FsiAcceptedState::import_transfer(MPI_Comm comm,const Config& config,const 
         sizes["time_metadata"]=2;
     }
     collective::local_stage(comm,"FSI transfer input",[&] {
-        if(reduced.components!=10||mesh.reference_projection||!config.fsi.domains.rcr_outlets.empty())
+        if(reduced.components!=10||mesh.reference_projection||reduced.outlets.size()!=outlets.size()||outlet_state.size()!=outlets.size())
             throw std::runtime_error("Unsupported neutral FSI transfer layout");
         saved=read_fsi_transfer(config.fsi_import_state,mesh,fsi_transfer_signature(config),sizes);
         clock.restore(saved.step,saved.time,saved.next_dt,false);
@@ -450,6 +455,22 @@ void FsiAcceptedState::import_transfer(MPI_Comm comm,const Config& config,const 
                 throw std::runtime_error("FSI transfer inconsistent reduced aliases");
             accepted[j]=physical[i];seen[j]=1;
         }
+        // Independent port pressure lives in reduced, not in the nodal
+        // pressure slots. Preserve the accepted pressure explicitly along
+        // with capacitor, previous capacitor, and algorithmic rate.
+        if(!outlets.empty()) {
+            const auto& history=saved.fields.at("rcr_capacitor");
+            const auto& ports=saved.fields.at("transfer_rcr_ports");
+            for(std::size_t i=0;i<outlets.size();++i) {
+                if(ports[2*i]!=static_cast<double>(outlets[i].tag))
+                    throw std::runtime_error("FSI transfer RCR port tag/order mismatch");
+                const auto local=reduced.outlets[i].local;
+                if(local<0||static_cast<std::size_t>(local)>=seen.size()||seen[local])
+                    throw std::runtime_error("FSI transfer RCR reduced representative conflict");
+                outlet_state[i]={history[3*i],history[3*i+1],history[3*i+2]};
+                accepted[local]=ports[2*i+1];seen[local]=1;
+            }
+        }
         if(std::find(seen.begin(),seen.end(),0)!=seen.end())
             throw std::runtime_error("FSI transfer incomplete reduced representatives");
     });
@@ -457,6 +478,9 @@ void FsiAcceptedState::import_transfer(MPI_Comm comm,const Config& config,const 
     std::vector<double> global{double(clock.step),clock.time,clock.next_dt,body.position,body.velocity};
     if(bdf2)global.insert(global.end(),{physical_history.previous_dt,body_history.previous[0],body_history.previous[1]});
     if(alpha)global.insert(global.end(),{double(alpha_ready),body_acceleration});
+    for(const auto& state:outlet_state)
+        global.insert(global.end(),{state.capacitor,state.previous,state.rate});
+    for(const auto& port:reduced.outlets)global.push_back(accepted.at(port.local));
     std::vector<double> low(global.size()),high(global.size());
     collective::check(comm,MPI_Allreduce(global.data(),low.data(),static_cast<int>(global.size()),MPI_DOUBLE,MPI_MIN,comm));
     collective::check(comm,MPI_Allreduce(global.data(),high.data(),static_cast<int>(global.size()),MPI_DOUBLE,MPI_MAX,comm));
@@ -474,7 +498,7 @@ void FsiAcceptedState::import_transfer(MPI_Comm comm,const Config& config,const 
 }
 
 void FsiAcceptedState::checkpoint(MPI_Comm comm,const Config& config,const MeshPartition& mesh,
-    std::uint64_t signature,const TimeStepper& clock,int step,bool Elastic) const {
+    const ReducedLayout& reduced,std::uint64_t signature,const TimeStepper& clock,int step,bool Elastic) const {
     const auto& outlets=config.fsi.domains.rcr_outlets;
     const bool bdf2=config.time_integration.scheme==TimeScheme::bdf2;
     const bool alpha=config.time_integration.scheme==TimeScheme::generalized_alpha;
@@ -499,6 +523,12 @@ void FsiAcceptedState::checkpoint(MPI_Comm comm,const Config& config,const MeshP
         // Two exactly representable 32-bit limbs. Native v3 readers ignore
         // this optional export field; existing checkpoint signatures stay unchanged.
         saved.fields["transfer_physics_signature"]={double(id>>32),double(id&0xffffffffULL)};
+        if(!outlets.empty()) {
+            auto& ports=saved.fields["transfer_rcr_ports"];
+            if(reduced.outlets.size()!=outlets.size())throw std::runtime_error("FSI export RCR layout differs");
+            for(std::size_t i=0;i<outlets.size();++i)
+                ports.insert(ports.end(),{static_cast<double>(outlets[i].tag),accepted.at(reduced.outlets[i].local)});
+        }
     }
     write_checkpoint(comm,config.checkpoint,mesh,signature,saved);
 
