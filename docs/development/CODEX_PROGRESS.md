@@ -1315,3 +1315,7 @@ Difference totals only within one process lifetime and object ID. A shared
 Schur velocity KSP includes its other uses. Do not add totals across ranks
 or treat Krylov steps as timings. Verify against four successive solves
 with changing numeric values in verify_pc_plan.
+
+## FSI · 2026-12-14 · Shared trace audit
+
+Offline same-correction action attribution is available for an independently verified conforming Tet4 bundle. It makes no preconditioner decision.
