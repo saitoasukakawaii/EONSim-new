@@ -796,8 +796,8 @@ void verify_nodal_schur(MPI_Comm comm,AlgebraLayout layout,Mat matrix) {
             int local_rank=0;
             MPI_Comm_rank(comm,&local_rank);
             const auto report=eonsim::solver_diagnostics::local_solver_report(outer.get(),local_rank);
-            const auto first=report.substr(0,report.find('\n'));
-            check(comm,first.find(" ksp_object_id="+std::to_string(id)+" total_iterations="+
+            const auto root_line=report.substr(0,report.find('\n'));
+            check(comm,root_line.find(" ksp_object_id="+std::to_string(id)+" total_iterations="+
                   std::to_string(accumulated)+" last_iterations="+std::to_string(latest)+" ")!=std::string::npos,
                   "Solver diagnostics lost the per-object iteration history");
             KSPConvergedReason reason; EONSIM_PETSC(KSPGetConvergedReason(outer.get(),&reason));
