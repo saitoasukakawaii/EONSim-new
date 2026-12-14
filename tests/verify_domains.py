@@ -239,7 +239,7 @@ if a.scheme == 'generalized_alpha':
   run([a.executable, '-case', deck, '-prepare', root/'part', '-parts', 2])
   text = run([a.mpiexec, '-n', 2, a.executable, '-case', deck, '-partition', root/'part',
               '-output', root/'sample.vtu', '-stop_after', 1, '-solver_report',
-              '-linear_evidence_prefix', root/'correction', '-fsi_weak_form_step', 1])
+              '-linear_evidence_prefix', root/'correction', '-fsi_weak_form_step', 1, '-linear_operator_step', 1])
   assert 'fsi_step=1 ' in text and not list(root.glob('*.partial'))
   # The locked Release CTest environment uses only the Python standard library.
   # Independently enumerate the owner shards and inspect all four PETSc headers.
@@ -266,8 +266,32 @@ if a.scheme == 'generalized_alpha':
     roots.extend(j for j in slots if j >= 0)
   assert tags == {1} and roots == list(range(rows))
   with (root/'correction.step-1.attempt-1.solve-1.petsc').open('rb') as stream:
+   vectors=[]
    for _ in range(4):
     assert struct.unpack(">ii", stream.read(8)) == (1211214, rows)
-    assert len(stream.read(8*rows)) == 8*rows
+    vectors.append(struct.unpack(f">{rows}d",stream.read(8*rows)))
    assert not stream.read(1)
+  import math
+  _,rhs,delta,action=vectors
+  covered=0
+  for rank in range(2):
+   with (root/f'correction.step-1.attempt-1.solve-1.petsc.rank-{rank}.rows').open() as shard:
+    version,n,first,last,alias=shard.readline().split()
+    assert version=='EONSimRows1' and int(n)==rows and int(first)==covered and alias in ('0','1')
+    covered=int(last)
+    assert covered>=int(first)
+    assert all(float(shard.readline())==0 for i in range(int(first),covered))
+    for block in range(2-int(alias)):
+     for i in range(int(first),covered):
+      row,nz,*pairs=shard.readline().split()
+      assert int(row)==i and len(pairs)==2*int(nz)
+      indices=list(map(int,pairs[::2]))
+      assert len(set(indices))==len(indices) and all(0<=j<rows for j in indices)
+      values=list(map(float,pairs[1::2]))
+      assert all(map(math.isfinite,values))
+      if block==0:
+       terms=[v*delta[j] for j,v in zip(indices,values)]
+       assert abs(math.fsum(terms)-action[i])<=1e-13*math.fsum(map(abs,terms))+1e-28
+    assert not shard.read()
+  assert covered==rows
 print('independent FSI domains passed')
