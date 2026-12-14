@@ -1,5 +1,15 @@
 # EONSim Codex Session Log
 
+## FSI-06 · 2026-12-14 · Local constrained interpolation
+
+Preserve coarse moments by solving in the patch constraint nullspace. Job 1161
+reproduced 1157 and reduced noncontracting RHS counts from 6/2/0 to 0/0/0
+on one 357-row block (1113/1134/1141). Relative solution errors were
+0.08480/0.10938/0.12562. These are Python diagnostics with a frozen
+partition. Check the optional C++ setup kernel with tests/verify_patch_energy.cpp
+before PETSc integration. MPI and production speed remain untested.
+
+
 ## MOPT-01～15 · 2026-12-13
 
 CI selector fix 5692021 passed selection in run 49095643893; subsequent source commits d035742 (MPI/Huang), a340c22 (FSI tensor), b68a125 (curved Q2/Q3). Added MPI CLI and independent tests; no local compiled evidence. Formula checks are not production kernel evidence.
