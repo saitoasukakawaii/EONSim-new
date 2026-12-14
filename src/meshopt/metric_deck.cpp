@@ -24,9 +24,11 @@ void integer(std::istream& in,GlobalId expected,const char* msg) {
 std::map<GlobalId,Tensor> read_deck(const std::filesystem::path& path,const MeshPartition& mesh) {
     std::ifstream in(path);if(!in)throw std::runtime_error("Cannot open EONMETRIC deck");
     in.imbue(std::locale::classic());
-    if(mesh.ranks!=1||mesh.general3d||mesh.topological_dimension!=3||mesh.cells.empty())
-        throw std::runtime_error("EONMETRIC requires complete Tet4 root mesh");
-    word(in,"EONMETRIC");integer(in,1,"Unsupported EONMETRIC version");
+    const auto nc=mesh.general3d?mesh.cells3.size():mesh.cells.size();
+    if(mesh.ranks!=1||mesh.topological_dimension!=3||!nc||mesh.reference_projection)
+        throw std::runtime_error("EONMETRIC requires complete Tet4 or mixed root mesh");
+    word(in,"EONMETRIC");
+    integer(in,mesh.general3d?2:1,"Unsupported EONMETRIC version for mesh topology");
     word(in,"nodes");integer(in,mesh.nodes.size(),"EONMETRIC node count mismatch");
     std::map<GlobalId,Point> points;
     for(const auto& n:mesh.nodes)
@@ -37,22 +39,32 @@ std::map<GlobalId,Tensor> read_deck(const std::filesystem::path& path,const Mesh
         if(!seen.insert(id).second||!points.count(id)||points.at(id)!=x)
             throw std::runtime_error("EONMETRIC node identity or coordinate mismatch");
     }
-    word(in,"cells");integer(in,mesh.cells.size(),"EONMETRIC cell count mismatch");
-    std::map<GlobalId,const Tet4*> cells;
-    for(const auto& c:mesh.cells)
-        if(!cells.emplace(c.global_id,&c).second)throw std::runtime_error("Duplicate mesh cell ID");
+    word(in,"cells");integer(in,nc,"EONMETRIC cell count mismatch");
+    struct Cell {int tag;std::vector<GlobalId> vertices;};
+    std::map<GlobalId,Cell> cells;
+    const auto insert=[&](GlobalId id,int tag,const auto& nodes,int n) {
+        Cell c{tag,{}};
+        for(int a=0;a<n;++a)c.vertices.push_back(mesh.nodes.at(nodes[a]).global_id);
+        std::sort(c.vertices.begin(),c.vertices.end());
+        if(!cells.emplace(id,std::move(c)).second)throw std::runtime_error("Duplicate mesh cell ID");
+    };
+    if(mesh.general3d)for(const auto& c:mesh.cells3) {
+        if(c.vertices!=4&&c.vertices!=6)throw std::runtime_error("EONMETRIC 2 supports Tet4/Prism6 only");
+        insert(c.global_id,c.physical_tag,c.nodes,c.vertices);
+    }else for(const auto& c:mesh.cells)insert(c.global_id,c.physical_tag,c.nodes,4);
     std::map<GlobalId,Tensor> metric;
-    for(std::size_t i=0;i<mesh.cells.size();++i) {
+    for(std::size_t i=0;i<nc;++i) {
         const auto id=get<GlobalId>(in),tag=get<GlobalId>(in);
         const auto it=cells.find(id);
-        if(it==cells.end()||tag!=it->second->physical_tag||metric.count(id))
+        if(it==cells.end()||tag!=it->second.tag||metric.count(id))
             throw std::runtime_error("EONMETRIC cell identity or physical tag mismatch");
-        std::array<GlobalId,4> actual{},expected{};
-        for(int a=0;a<4;++a) {
-            actual[a]=get<GlobalId>(in);expected[a]=mesh.nodes.at(it->second->nodes[a]).global_id;
-        }
-        std::sort(actual.begin(),actual.end());std::sort(expected.begin(),expected.end());
-        if(actual!=expected)throw std::runtime_error("EONMETRIC cell vertex identity mismatch");
+        const auto width=mesh.general3d?get<GlobalId>(in):4;
+        if(width!=static_cast<GlobalId>(it->second.vertices.size()))
+            throw std::runtime_error("EONMETRIC cell topology width mismatch");
+        std::vector<GlobalId> actual(static_cast<std::size_t>(width));
+        for(auto& v:actual)v=get<GlobalId>(in);
+        std::sort(actual.begin(),actual.end());
+        if(actual!=it->second.vertices)throw std::runtime_error("EONMETRIC cell vertex identity mismatch");
         Tensor m{};for(auto& v:m)v=get<double>(in);validate_metric(m);
         metric.emplace(id,m);
     }
@@ -70,11 +82,12 @@ std::vector<Tensor> load_cell_metric_deck(MPI_Comm comm,const std::filesystem::p
     int n=0;
     collective::local_stage(comm,"EONMETRIC input",[&] {
         if(local.rank!=rank||local.ranks!=size||
-           local.cells.size()>static_cast<std::size_t>(std::numeric_limits<int>::max()/9))
+           (local.general3d?local.cells3.size():local.cells.size())>static_cast<std::size_t>(std::numeric_limits<int>::max()/9))
             throw std::runtime_error("Invalid EONMETRIC local ownership or MPI count");
         counts.resize(size);offsets.resize(size);counts9.resize(size);offsets9.resize(size);
-        n=static_cast<int>(local.cells.size());ids.reserve(n);
-        for(const auto& cell:local.cells)ids.push_back(cell.global_id);
+        n=static_cast<int>(local.general3d?local.cells3.size():local.cells.size());ids.reserve(n);
+        if(local.general3d)for(const auto& cell:local.cells3)ids.push_back(cell.global_id);
+        else for(const auto& cell:local.cells)ids.push_back(cell.global_id);
         if(rank==0)metric=read_deck(path,root);
     });
     collective::check(comm,MPI_Gather(&n,1,MPI_INT,counts.data(),1,MPI_INT,0,comm));

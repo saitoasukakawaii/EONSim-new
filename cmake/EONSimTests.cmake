@@ -636,6 +636,19 @@
     add_test(NAME meshopt_elliptic_tensor COMMAND "${Python3_EXECUTABLE}"
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_meshopt_elliptic.py" $<TARGET_FILE:eonsim-meshopt> "${MPIEXEC_EXECUTABLE}")
     set_tests_properties(meshopt_elliptic_tensor PROPERTIES TIMEOUT 240 PROCESSORS 2 LABELS "core;rank-1;rank-2")
+    add_test(NAME meshopt_planar_slide COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_meshopt_slide.py" $<TARGET_FILE:eonsim-meshopt> "${MPIEXEC_EXECUTABLE}")
+    set_tests_properties(meshopt_planar_slide PROPERTIES TIMEOUT 480 PROCESSORS 2 LABELS "core;rank-1;rank-2")
+    add_test(NAME meshopt_mixed_cli COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_meshopt_mixed_cli.py" $<TARGET_FILE:eonsim-meshopt-mixed> "${MPIEXEC_EXECUTABLE}")
+    set_tests_properties(meshopt_mixed_cli PROPERTIES TIMEOUT 480 PROCESSORS 2 LABELS "core;rank-1;rank-2")
+    add_executable(verify_meshopt_mixed tests/verify_meshopt_mixed.cpp)
+    target_link_libraries(verify_meshopt_mixed PRIVATE EONSim::meshopt)
+    foreach(ranks 1 2)
+        add_test(NAME meshopt_mixed_elliptic_mpi${ranks} COMMAND "${MPIEXEC_EXECUTABLE}" -n ${ranks}
+            $<TARGET_FILE:verify_meshopt_mixed> "${CMAKE_CURRENT_BINARY_DIR}/meshopt_mixed_partition_${ranks}")
+        set_tests_properties(meshopt_mixed_elliptic_mpi${ranks} PROPERTIES TIMEOUT 240 PROCESSORS ${ranks} LABELS "core;rank-${ranks}")
+    endforeach()
     add_executable(verify_meshopt_ale tests/verify_meshopt_ale.cpp)
     target_link_libraries(verify_meshopt_ale PRIVATE EONSim::meshopt)
     foreach(ranks 1 2)

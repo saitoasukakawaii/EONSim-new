@@ -166,6 +166,8 @@ eonsim_module(meshopt SOURCES
     src/meshopt/hex_optimizer.cpp
     src/meshopt/hex_transport.cpp
     src/meshopt/metric_deck.cpp
+    src/meshopt/planar_slide.cpp
+    src/meshopt/mixed_optimizer.cpp
     src/meshopt/ale_optimizer.cpp
     PUBLIC_DEPS eonsim_algebra eonsim_kernels eonsim_meshopt_kernels)
 
