@@ -1,5 +1,13 @@
 # EONSim Codex Session Log
 
+## FSI-13 · 2026-12-14 · Incremental M94 diagnostic
+
+Use invariants of the displacement gradient to avoid subtracting unit
+determinants. Jobs 1175–1176 isolated the expression on eight B80 cells.
+Check the standalone function against a 70-digit direct law. Keep the
+original FP64 failures, solver and qualification paths unchanged.
+
+
 ## MOPT-01～15 · 2026-12-13
 
 CI selector fix 5692021 passed selection in run 49095643893; subsequent source commits d035742 (MPI/Huang), a340c22 (FSI tensor), b68a125 (curved Q2/Q3). Added MPI CLI and independent tests; no local compiled evidence. Formula checks are not production kernel evidence.
