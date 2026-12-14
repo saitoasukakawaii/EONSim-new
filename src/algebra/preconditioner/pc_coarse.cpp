@@ -424,7 +424,7 @@ void pc_detail::configure_leaf_defaults(MPI_Comm comm,KSP ksp,bool structure_res
     PetscInt budget=8*1024*1024;
     const auto measured_error=PetscOptionsGetBool(nullptr,nullptr,"-pc_plan_measured_coarse",&measured,nullptr);
     const auto budget_error=PetscOptionsGetInt(nullptr,nullptr,"-pc_plan_coarse_budget_bytes",&budget,nullptr);
-    // An explicit LU leaf has no MG hierarchy. Do not inject unused coarse
+    // Explicit LU and ASM leaves have no MG hierarchy. Do not inject unused coarse
     // defaults or attach a GAMG observer. Vote in the existing reduction.
     char requested[64]{};
     PetscBool specified=PETSC_FALSE;
@@ -432,16 +432,19 @@ void pc_detail::configure_leaf_defaults(MPI_Comm comm,KSP ksp,bool structure_res
     EONSIM_PETSC(PetscObjectGetOptions(reinterpret_cast<PetscObject>(ksp),&options));
     const auto type_error=PetscOptionsGetString(options,prefix,"-pc_type",requested,sizeof(requested),&specified);
     const bool direct=specified&&std::string(requested)==PCLU;
+    const bool schwarz=specified&&std::string(requested)==PCASM;
     const int local_flags=(measured?2:1)|(measured_error?4:0)|(budget_error?8:0)|
-                          (direct?16:32)|(type_error?64:0);
+                          (direct?16:(schwarz?128:32))|(type_error?64:0);
     int flags=0;
     if(MPI_Allreduce(&local_flags,&flags,1,MPI_INT,MPI_BOR,comm)!=MPI_SUCCESS)
         throw std::runtime_error("PC measured coarse policy communication failed");
     if(flags&4) throw std::runtime_error("PC plan: invalid -pc_plan_measured_coarse");
     if(flags&8) throw std::runtime_error("PC plan: invalid -pc_plan_coarse_budget_bytes");
     if((flags&3)==3) throw std::runtime_error("PC plan: measured coarse policy must be identical on all ranks");
-    if((flags&64)||(flags&48)==48) throw std::runtime_error("PC plan: inconsistent LU selection at "+base);
-    if(direct) {
+    const int kinds=flags&(16|32|128);
+    if((flags&64)||(kinds&(kinds-1)))
+        throw std::runtime_error("PC plan: inconsistent LU/ASM selection at "+base);
+    if(direct||schwarz) {
         EONSIM_PETSC(KSPSetFromOptions(ksp));
         return;
     }
