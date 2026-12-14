@@ -1,5 +1,10 @@
 # EONSim Codex Development Progress
 
+## FSI | 2026-12-14 | Volume-model pressure audit
+
+The independent volume-model Tet4 pressure audit now returns nodal continuity
+and PSPG vectors plus instantaneous divergence and mesh volume rates.
+
 ## FSI | 2026-12-14 | Pressure owner projection
 
 The physics nodal_correction path supports opt-in pressure owner indicators

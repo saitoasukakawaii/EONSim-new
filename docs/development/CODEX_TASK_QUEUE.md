@@ -1,5 +1,10 @@
 # EONSim Codex Task Queue
 
+## FSI | 2026-12-14 | Volume-model pressure audit
+
+Extend stage checks to archived non-volume metrics only with their actual
+stabilization law and histories. Keep endpoint and stage balances separate.
+
 ## FSI | 2026-12-14 | Pressure owner projection
 
 Check larger, independently qualified layouts before recommending owner
