@@ -90,11 +90,25 @@ struct NodalSchur {
     bool mixed_fluid;
     PetscOwner<IS,ISDestroy> first_block,second_block;
     PetscOwner<Mat,MatDestroy> b,c,d,h,hb,chb,p;
-    std::vector<std::vector<PetscInt>> groups;
-    std::vector<std::size_t> inverse_offsets;
+    // The plan owns compact indices. Keep one packed private copy for
+    // translation to root rows, without a heap allocation per node.
+    struct ReadBlock {
+        std::array<PetscInt,4> rows{};
+        PetscInt count=0;
+    };
+    std::vector<ReadBlock> groups;
     std::vector<PetscScalar> inverse_values;
-    NodalSchur(MPI_Comm communicator,const PcBlock& node):comm(communicator),mixed_fluid(node.nodal_structure_schur),
-        groups(mixed_fluid?node.children.at(0).fluid_groups:node.children.at(0).velocity_groups) {
+    NodalSchur(MPI_Comm communicator,const PcBlock& node):comm(communicator),mixed_fluid(node.nodal_structure_schur) {
+        const auto& child=node.children.at(0);
+        const auto& compact=mixed_fluid?child.fluid_groups:child.velocity_groups;
+        groups.reserve(compact.size());
+        for(const auto& indices:compact) {
+            auto& block=groups.emplace_back();
+            // Leave malformed entries empty for the collective check below.
+            if(indices.size()>block.rows.size()) continue;
+            block.count=static_cast<PetscInt>(indices.size());
+            std::copy(indices.begin(),indices.end(),block.rows.begin());
+        }
         PetscBool profile=PETSC_FALSE;
         EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-pc_nodal_events",&profile,nullptr));
         if(profile) events.enable(mixed_fluid);
@@ -114,24 +128,34 @@ struct NodalSchur {
         std::vector<char> covered(end-begin,0);
         std::vector<PetscInt> rows,cols;
         bool valid=local_rows==end-begin;
-        inverse_offsets.reserve(groups.size());
+        std::size_t entries=0;
         for(const auto& group:groups) {
-            const auto n=group.size();
-            bool local=n>=1&&n<=static_cast<std::size_t>(mixed_fluid?4:3);
-            for(auto row:group) local=local&&row>=begin&&row<end;
-            inverse_offsets.push_back(rows.size());
-            if(!local) { valid=false; continue; }
-            for(auto row:group) {
-                valid=valid&&!covered[row-begin]; covered[row-begin]=1;
-                for(auto col:group) { rows.push_back(row); cols.push_back(col); }
+            const auto n=group.count;
+            if(n<1||n>(mixed_fluid?4:3)) { valid=false; continue; }
+            entries+=static_cast<std::size_t>(n*n);
+            for(PetscInt i=0;i<n;++i) {
+                const auto row=group.rows[i];
+                if(row<begin||row>=end||covered[row-begin]) { valid=false; continue; }
+                covered[row-begin]=1;
             }
+        }
+        if(valid) {
+            rows.reserve(entries);
+            cols.reserve(entries);
+            for(const auto& group:groups)
+                for(PetscInt i=0;i<group.count;++i)
+                    for(PetscInt j=0;j<group.count;++j) {
+                        rows.push_back(group.rows[i]);
+                        cols.push_back(group.rows[j]);
+                    }
         }
         valid=valid&&std::all_of(covered.begin(),covered.end(),[](char value){return value!=0;});
         // COO uses compact field rows. Translate only our private read map,
         // once, into the root of this solver (possibly an RCR bulk matrix).
         const PetscInt* indices=nullptr;
         EONSIM_PETSC(ISGetIndices(first_block.get(),&indices));
-        if(valid) for(auto& group:groups) for(auto& row:group) {
+        if(valid) for(auto& group:groups) for(PetscInt i=0;i<group.count;++i) {
+            auto& row=group.rows[i];
             row=indices[row-begin];
             valid=valid&&row>=root_begin&&row<root_end;
         }
@@ -175,13 +199,15 @@ struct NodalSchur {
     }
     void update_inverse(Mat root) {
         bool valid=true;
-        for(std::size_t i=0;i<groups.size();++i) {
-            const auto& rows=groups[i];
-            const PetscInt n=static_cast<PetscInt>(rows.size());
+        std::size_t offset=0;
+        for(const auto& group:groups) {
+            const auto& rows=group.rows;
+            const PetscInt n=group.count;
             SmallBlock values{},inverse{};
             EONSIM_PETSC(MatGetValues(root,n,rows.data(),n,rows.data(),values.data()));
             if(!invert_small(n,values,inverse,mixed_fluid)) valid=false;
-            std::copy_n(inverse.data(),n*n,inverse_values.data()+inverse_offsets[i]);
+            std::copy_n(inverse.data(),n*n,inverse_values.data()+offset);
+            offset+=static_cast<std::size_t>(n*n);
         }
         common_check(comm,valid,mixed_fluid?"singular, nonfinite or incomplete nodal fluid block":
                                           "singular, nonfinite or incomplete nodal velocity block");
