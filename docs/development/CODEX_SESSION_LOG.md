@@ -1,5 +1,15 @@
 # EONSim Codex Session Log
 
+## FSI | 2026-12-14 | Pressure owner projection
+
+Built 08a89bf with Release PETSc 3.23.7 in job 1290. Direct moments
+and rank veto were exercised in verify_pc_plan on 1/2/4 ranks. Job 1291
+checked ten four-step trajectories against independent replay and five
+final fields. Jobs 1292 and 1293 checked restart, rebuild and injected
+batch failures. Job 1295 corrected the RSS parser. Discard the result of
+1289 because projecting before all columns were ready used stale vectors.
+Job 1283 used the wrong recipe and left the option unused.
+
 ## FSI · 2026-12-14 · Rigid RAS workspace
 
 At a39c118 the same rigid RAS shell received eight setups. Implemented opt-in

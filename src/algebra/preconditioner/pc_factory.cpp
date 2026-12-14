@@ -3,6 +3,7 @@
 #include "eonsim/rcr_port_pc.hpp"
 #include "eonsim/schur_solver.hpp"
 #include "eonsim/monolithic_fsi_mg.hpp"
+#include <petscblaslapack.h>
 #include <cmath>
 #include <memory>
 #include <limits>
@@ -21,6 +22,123 @@ PetscErrorCode apply_nodal_velocity(PC pc,Vec rhs,Vec solution) {
     PetscCall(PCShellGetContext(pc,&inverse));
     return MatMult(inverse,rhs,solution);
 }
+// The Schur Amat is implicit. Project only the USER approximation D-C H B.
+// One indicator per pressure owner, independent of the number of local ASM blocks.
+struct PressureProjection {
+    static constexpr int cap=16;
+    PetscOwner<Vec,VecDestroy> columns[cap],work;
+    Vec basis[cap]{};
+    int owners=0;
+    PetscBLASInt pivots[cap]{},dim=0;
+    PetscScalar lu[cap*cap]{},rhs[cap]{};
+    int rank=0;
+    bool dirty=true;
+    PetscErrorCode project(Vec v,PetscScalar* dst) {
+        PetscFunctionBeginUser;
+        PetscCall(VecMDot(v,dim,basis,dst));
+        for(int i=0;i<dim;++i)
+            PetscCheck(!PetscIsInfOrNanScalar(dst[i]),PETSC_COMM_SELF,PETSC_ERR_FP,"nonfinite pressure moment");
+        PetscFunctionReturn(PETSC_SUCCESS);
+    }
+    PetscErrorCode factor(Mat p,PC pc) {
+        PetscFunctionBeginUser;
+        // Form the complete current basis before any dot product reads it.
+        for(int j=0;j<owners;++j) {
+            PetscCall(VecSet(basis[j],rank==j?1.:0.));
+            if(dim>owners) {
+                PetscCall(MatMult(p,basis[j],work.get()));
+                PetscCall(PCApply(pc,work.get(),basis[j+owners]));
+                PetscCall(VecAYPX(basis[j+owners],-1.,basis[j]));
+            }
+        }
+        for(int j=0;j<dim;++j) {
+            PetscCall(MatMult(p,basis[j],work.get()));
+            PetscCall(project(work.get(),lu+j*dim));
+        }
+
+        PetscReal scale=0;
+        for(int i=0;i<dim*dim;++i) scale=PetscMax(scale,PetscAbsScalar(lu[i]));
+        PetscBLASInt info=0;
+        LAPACKgetrf_(&dim,&dim,lu,&dim,pivots,&info);
+        PetscCheck(!info,PETSC_COMM_SELF,PETSC_ERR_MAT_LU_ZRPVT,"singular pressure coarse matrix");
+        for(int i=0;i<dim;++i)
+            PetscCheck(PetscAbsScalar(lu[i*(dim+1)])>dim*PETSC_MACHINE_EPSILON*scale,
+                       PETSC_COMM_SELF,PETSC_ERR_MAT_LU_ZRPVT,"degenerate pressure coarse pivot");
+        dirty=false;
+        PetscFunctionReturn(PETSC_SUCCESS);
+    }
+};
+using ProjectionHandle=std::shared_ptr<PressureProjection>;
+PetscErrorCode destroy_projection(void* raw) {
+    delete static_cast<ProjectionHandle*>(raw);
+    return PETSC_SUCCESS;
+}
+PetscErrorCode correct_pressure(KSP ksp,Vec b,Vec y,void* raw) {
+    PetscFunctionBeginUser;
+    auto& s=*static_cast<PressureProjection*>(raw);
+    Mat p=nullptr;
+    PetscCall(KSPGetOperators(ksp,nullptr,&p));
+    if(s.dirty) {
+        PC pc;
+        PetscCall(KSPGetPC(ksp,&pc));
+        PetscCall(s.factor(p,pc));
+    }
+    PetscCall(MatMult(p,y,s.work.get()));
+    PetscCall(VecAYPX(s.work.get(),-1.,b));
+    PetscCall(s.project(s.work.get(),s.rhs));
+    PetscBLASInt one=1,info=0;
+    LAPACKgetrs_("N",&s.dim,&one,s.lu,&s.dim,s.pivots,s.rhs,&s.dim,&info);
+    PetscCheck(!info,PETSC_COMM_SELF,PETSC_ERR_LIB,"pressure coarse solve failed");
+    for(int i=0;i<s.dim;++i)
+        PetscCheck(!PetscIsInfOrNanScalar(s.rhs[i]),PETSC_COMM_SELF,PETSC_ERR_FP,"nonfinite pressure correction");
+    PetscCall(VecMAXPY(y,s.dim,s.rhs,s.basis));
+    PetscFunctionReturn(PETSC_SUCCESS);
+}
+}
+void pc_detail::bind_pressure_projection(MPI_Comm comm,KSP sub,PcSchurUpdates& updates) {
+    PetscBool enabled=PETSC_FALSE;
+    EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-nodal_pressure_projection",&enabled,nullptr));
+    PetscBool enrich=PETSC_FALSE;
+    EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-nodal_pressure_enrich",&enrich,nullptr));
+    int local=enabled+2*enrich,votes=0,size=0;
+    MPI_Comm_size(comm,&size);
+    if(MPI_Allreduce(&local,&votes,1,MPI_INT,MPI_MAX,comm)!=MPI_SUCCESS)
+        throw std::runtime_error("pressure projection option vote failed");
+    if(!votes) return;
+    common_check(comm,local==votes&&enabled&&size*(1+enrich)<=PressureProjection::cap,
+                 "pressure projection requires unanimous enable and at most 16 columns");
+    PetscBool single=PETSC_FALSE,asmpc=PETSC_FALSE;
+    PC pc=nullptr;
+    EONSIM_PETSC(KSPGetPC(sub,&pc));
+    EONSIM_PETSC(PetscObjectTypeCompare(reinterpret_cast<PetscObject>(sub),KSPPREONLY,&single));
+    EONSIM_PETSC(PetscObjectTypeCompare(reinterpret_cast<PetscObject>(pc),PCASM,&asmpc));
+    common_check(comm,single&&asmpc,"pressure projection requires PREONLY ASM");
+    Mat p=nullptr;
+    EONSIM_PETSC(KSPGetOperators(sub,nullptr,&p));
+    PetscInt m,n;
+    EONSIM_PETSC(MatGetLocalSize(p,&m,&n));
+    common_check(comm,m==n&&m>0,"pressure projection requires nonempty matching ownership");
+    auto state=std::make_shared<PressureProjection>();
+    state->owners=size;
+    state->dim=size*(1+enrich);
+    MPI_Comm_rank(comm,&state->rank);
+    EONSIM_PETSC(MatCreateVecs(p,nullptr,state->work.put()));
+    for(int j=0;j<state->dim;++j) {
+        EONSIM_PETSC(VecDuplicate(state->work.get(),state->columns[j].put()));
+        state->basis[j]=state->columns[j].get();
+    }
+    PetscOwner<PetscContainer,PetscContainerDestroy> holder;
+    EONSIM_PETSC(PetscContainerCreate(comm,holder.put()));
+    auto ref=std::make_unique<ProjectionHandle>(state);
+    EONSIM_PETSC(PetscContainerSetPointer(holder.get(),ref.get()));
+    EONSIM_PETSC(PetscContainerSetUserDestroy(holder.get(),destroy_projection));
+    ref.release();
+    EONSIM_PETSC(PetscObjectCompose(reinterpret_cast<PetscObject>(sub),"EONSimPressureProjection",
+                                  reinterpret_cast<PetscObject>(holder.get())));
+    updates.refreshers.push_back([state](Mat){state->dirty=true;});
+    EONSIM_PETSC(KSPSetPostSolve(sub,correct_pressure,state.get()));
+}
+namespace {
 // The LOWER factor has already computed u0 and p. Finish u=u0-H*B*p
 // without another solve of the unmodified velocity right-hand side.
 struct NodalCorrection {
@@ -541,6 +659,7 @@ void configure(MPI_Comm comm,KSP ksp,const PcBlock& node,Mat root_matrix,PcSchur
             [&](KSP sub){
                 if(node.pressure_schur) configure_pressure_schur_pc(comm,sub,schur_cache.pressure.at(&node));
                 else configure(comm,sub,node.children.at(1),root_matrix,updates,schur_cache,report,false,true);
+                if(node.nodal_correction) bind_pressure_projection(comm,sub,*updates);
             },upper);
         if(node.nodal_correction) bind_nodal_correction(comm,ksp,pc,schur_cache.nodal_inverse(node));
         return;

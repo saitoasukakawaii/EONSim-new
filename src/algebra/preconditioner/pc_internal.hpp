@@ -8,6 +8,7 @@
 #include <stdexcept>
 
 namespace eonsim::pc_detail {
+void bind_pressure_projection(MPI_Comm comm,KSP sub,PcSchurUpdates& updates);
 inline void common_check(MPI_Comm comm,bool good,const std::string& message) {
     int bad=!good,any=0;
     if(MPI_Allreduce(&bad,&any,1,MPI_INT,MPI_MAX,comm)!=MPI_SUCCESS)

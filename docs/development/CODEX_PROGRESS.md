@@ -1,5 +1,12 @@
 # EONSim Codex Development Progress
 
+## FSI | 2026-12-14 | Pressure owner projection
+
+The physics nodal_correction path supports opt-in pressure owner indicators
+and ASM enrichment. The four-rank 1027-row test went from 308 to 239
+outer iterations at unchanged overlap. Keep both switches disabled by
+default. The single-rank test did more pressure solves despite fewer iterations.
+
 ## FSI · 2026-12-14 · Rigid RAS workspace
 
 Rigid RAS now accepts an opt-in -solid_ras_retain_vectors true. Only temporary

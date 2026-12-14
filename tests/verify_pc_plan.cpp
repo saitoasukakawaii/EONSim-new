@@ -1971,7 +1971,76 @@ void verify_ras_scratch(MPI_Comm comm,int rank) {
 }
 
 
+// Test the pressure action without the surrounding fluid factorization.
+void verify_projection(MPI_Comm comm,bool enrich) {
+    int rank=0,size=0;
+    MPI_Comm_rank(comm,&rank);
+    MPI_Comm_size(comm,&size);
+    PetscOwner<Mat,MatDestroy> a;
+    EONSIM_PETSC(MatCreateAIJ(comm,4,4,PETSC_DECIDE,PETSC_DECIDE,3,nullptr,2,nullptr,a.put()));
+    for(PetscInt i=4*rank;i<4*(rank+1);++i) {
+        EONSIM_PETSC(MatSetValue(a.get(),i,i,4.,INSERT_VALUES));
+        if(i) EONSIM_PETSC(MatSetValue(a.get(),i,i-1,-1.,INSERT_VALUES));
+        if(i+1<4*size) EONSIM_PETSC(MatSetValue(a.get(),i,i+1,-.5,INSERT_VALUES));
+    }
+    EONSIM_PETSC(MatAssemblyBegin(a.get(),MAT_FINAL_ASSEMBLY));
+    EONSIM_PETSC(MatAssemblyEnd(a.get(),MAT_FINAL_ASSEMBLY));
+    PetscOwner<Vec,VecDestroy> b,x,r;
+    EONSIM_PETSC(MatCreateVecs(a.get(),x.put(),b.put()));
+    EONSIM_PETSC(VecDuplicate(b.get(),r.put()));
+    EONSIM_PETSC(VecSet(b.get(),1.+rank));
+    PetscOwner<KSP,KSPDestroy> ksp;
+    EONSIM_PETSC(KSPCreate(comm,ksp.put()));
+    EONSIM_PETSC(KSPSetType(ksp.get(),KSPPREONLY));
+    EONSIM_PETSC(KSPSetOperators(ksp.get(),a.get(),a.get()));
+    PC pc;
+    EONSIM_PETSC(KSPGetPC(ksp.get(),&pc));
+    EONSIM_PETSC(PCSetType(pc,PCASM));
+    EONSIM_PETSC(PCASMSetOverlap(pc,0));
+    EONSIM_PETSC(PCASMSetTotalSubdomains(pc,2*size,nullptr,nullptr));
+    PcSchurUpdates updates;
+    pc_detail::bind_pressure_projection(comm,ksp.get(),updates);
+    check(comm,updates.refreshers.empty(),"disabled projection registered a refresh");
+    if(size>1) {
+        ScopedOptions mixed;
+        if(rank) mixed.set("-nodal_pressure_projection","true");
+        bool rejected=false;
+        try {pc_detail::bind_pressure_projection(comm,ksp.get(),updates);}
+        catch(const std::runtime_error&) {rejected=true;}
+        check(comm,rejected&&updates.refreshers.empty(),"rank veto ignored");
+    }
+    ScopedOptions enable;
+    enable.set("-nodal_pressure_projection","true");
+    if(enrich) enable.set("-nodal_pressure_enrich","true");
+    pc_detail::bind_pressure_projection(comm,ksp.get(),updates);
+    for(int step=0;step<2;++step) {
+        if(step) {
+            EONSIM_PETSC(MatShift(a.get(),2.));
+            updates.refresh(a.get());
+        }
+        EONSIM_PETSC(KSPSolve(ksp.get(),b.get(),x.get()));
+        EONSIM_PETSC(MatMult(a.get(),x.get(),r.get()));
+        EONSIM_PETSC(VecAXPY(r.get(),-1.,b.get()));
+        const PetscScalar* data;
+        EONSIM_PETSC(VecGetArrayRead(r.get(),&data));
+        const auto moment=data[0]+data[1]+data[2]+data[3];
+        EONSIM_PETSC(VecRestoreArrayRead(r.get(),&data));
+        check(comm,PetscAbsScalar(moment)<1.e-11,"pressure moment not eliminated");
+    }
+    if(enrich) {
+        // Exact block solves of the identity annihilate every smoothed column.
+        EONSIM_PETSC(MatZeroEntries(a.get()));
+        EONSIM_PETSC(MatShift(a.get(),1.));
+        updates.refresh(a.get());
+        EONSIM_PETSC(PetscPushErrorHandler(PetscReturnErrorHandler,nullptr));
+        const auto error=KSPSolve(ksp.get(),b.get(),x.get());
+        EONSIM_PETSC(PetscPopErrorHandler());
+        check(comm,error==PETSC_ERR_MAT_LU_ZRPVT,"degenerate enrichment accepted");
+    }
+}
 void run(MPI_Comm comm) {
+    verify_projection(comm,false);
+    verify_projection(comm,true);
     verify_factor_actions();
     int rank,size; MPI_Comm_rank(comm,&rank); MPI_Comm_size(comm,&size);
     check(comm,size==1||size==2||size==4,"Expected 1/2/4 ranks");
