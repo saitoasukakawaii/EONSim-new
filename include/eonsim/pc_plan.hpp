@@ -48,6 +48,7 @@ struct PcBlock {
     std::vector<std::vector<PetscInt>> fluid_groups;
     std::vector<DofKey> velocity_semantics; ///< Leaf row order, for the coupled coarse space.
     std::vector<std::array<double,3>> velocity_reference_coordinates; ///< Same owned row order; reference geometry only.
+    bool nodal_correction=false; ///< Correct LOWER fluid velocity with the current nodal H.
     bool nodal_upper=false; ///< Apply current H only to the independent FULL backsolve.
     bool apply_nodal_velocity_inverse=false; ///< Physics fluid Schur uses its current H for A00 solves.
     bool requires_unscaled_parent=false; ///< H is formed from the original matrix on this node's path.

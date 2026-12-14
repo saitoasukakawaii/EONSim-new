@@ -23,6 +23,45 @@ from fsi_weak_row import element, replay, order_effects, relative_stage
 
 
 class WeakReview(unittest.TestCase):
+    def test_incremental_m94(self):
+        from decimal import localcontext
+        from fsi_weak_row import incremental_m94, cofactor, determinant
+        for scale in (0., 1e-18, 1e-8, .1):
+            g = scale*np.array([[1., 2., 0.], [0., -.5, .1], [.2, 0., .3]])
+            with localcontext() as ctx:
+                ctx.prec = 70
+                f = [[D(int(i == j))+D.from_float(float(g[i, j])) for j in range(3)]
+                     for i in range(3)]
+                c = cofactor(f)
+                jac = determinant(f, c)
+                iso = D(4)*(-2*jac.ln()/3).exp()
+                pressure = (D(20)*(jac-1)/3-iso*sum(x*x for row in f for x in row)/3)/jac
+                ref = np.array([[float(iso*f[i][j]+pressure*c[i][j]) for j in range(3)]
+                                for i in range(3)])
+            np.testing.assert_allclose(incremental_m94(g, 10., .25), ref,
+                                       atol=scale*1e-14, rtol=2e-14)
+        for bad in (-np.eye(3), -2*np.eye(3), np.eye(2), np.full((3, 3), np.nan)):
+            with self.assertRaises(Unavailable):
+                incremental_m94(bad, 10., .25)
+        with self.assertRaises(Unavailable):
+            incremental_m94(np.eye(3), 10., .5)
+
+
+    def test_cell_identity_and_independent_energy(self):
+        from closure_actual import compare_cells
+        ref = {i: (D(1), D(2)) for i in range(8)}
+        terms = [dict(kind="solid_tets", node=38754, entity=i, term=k, value=float(j+1))
+                 for i in ref for j, k in enumerate(("solid_inertia", "solid_m94"))]
+        terms[0]["value"] = 1.125
+        report = compare_cells(terms, ref, ref, [ref])
+        self.assertEqual(D(report[0]["delta"]), D(".125"))
+        for bad in (terms[:-1], terms+[terms[0]], [dict(terms[0], node=0)]+terms[1:]):
+            with self.assertRaises((ValueError, Unavailable)):
+                compare_cells(bad, ref, ref, [])
+        with self.assertRaises((ValueError, Unavailable)):
+            compare_cells(terms, ref, {**ref, 0: (D(1), D(3))}, [])
+
+
     def test_cancellation_and_both_monitor_conventions(self):
         x = np.array([1e20, 1., 0.])
         delta = np.array([10., 1., 0.])

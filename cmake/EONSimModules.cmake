@@ -117,6 +117,7 @@ eonsim_module(kernels SOURCES
     src/physics/fsi_element.cpp
     src/physics/hyperelastic.cpp
     src/physics/solid_element.cpp
+    src/meshopt/ale_kernels.cpp
     PUBLIC_DEPS eonsim_geometry)
 
 eonsim_module(io SOURCES
@@ -163,6 +164,11 @@ eonsim_module(meshopt_kernels SOURCES
 eonsim_module(meshopt SOURCES
     src/meshopt/optimizer.cpp
     src/meshopt/hex_optimizer.cpp
+    src/meshopt/hex_transport.cpp
+    src/meshopt/metric_deck.cpp
+    src/meshopt/planar_slide.cpp
+    src/meshopt/mixed_optimizer.cpp
+    src/meshopt/ale_optimizer.cpp
     PUBLIC_DEPS eonsim_algebra eonsim_kernels eonsim_meshopt_kernels)
 
 get_property(_eonsim_objects GLOBAL PROPERTY EONSIM_MODULE_OBJECTS)
