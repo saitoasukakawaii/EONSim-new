@@ -631,8 +631,8 @@ void verify_nodal_schur(MPI_Comm comm,AlgebraLayout layout,Mat matrix) {
     int size=0;
     MPI_Comm_size(comm,&size);
     struct Case { std::string recipe,approximation; bool separate; };
-    for(const auto& [recipe,approximation,separate]:std::array<Case,5>{{
-            {"physics","nodal_upper",true},{"physics","nodal",false},{"physics","nodal_local_velocity",false},
+    for(const auto& [recipe,approximation,separate]:std::array<Case,6>{{
+            {"physics","nodal_correction",false},{"physics","nodal_upper",true},{"physics","nodal",false},{"physics","nodal_local_velocity",false},
             {"physics","nodal_local_velocity",true},{"hybrid","nodal",false}}}) {
         const bool upper_only=approximation=="nodal_upper";
         const bool local_velocity=approximation=="nodal_local_velocity";
@@ -677,7 +677,15 @@ void verify_nodal_schur(MPI_Comm comm,AlgebraLayout layout,Mat matrix) {
                 check(comm,rejected,"nodal_upper accepted absent, non-FULL or scaled upper KSP");
             }
         }
-        if(recipe=="physics"&&!separate) verify_nodal_parent_scaling(comm,plan,matrix,local_velocity);
+        if(approximation=="nodal_correction") {
+            check(comm,dynamics.nodal_correction&&plan.requires_unscaled_parent,"Missing lower correction");
+            ScopedOptions invalid;
+            invalid.set("-fieldsplit_fluid_pc_fieldsplit_schur_fact_type","full");
+            bool rejected=false;
+            try { validate_pc_plan_options(comm,outer.get(),plan); }
+            catch(const std::runtime_error&) { rejected=true; }
+            check(comm,rejected,"Nodal correction allowed a second velocity backsolve");
+        } else if(recipe=="physics"&&!separate) verify_nodal_parent_scaling(comm,plan,matrix,local_velocity);
         if(separate) {
             EONSIM_PETSC(KSPSetOptionsPrefix(outer.get(),"three_h_"));
             options.set("-three_h_ksp_diagonal_scale_fix","true");
