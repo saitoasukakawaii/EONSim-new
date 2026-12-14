@@ -542,7 +542,7 @@ Config parse_config(const std::filesystem::path& path,const std::string& yaml)
     }
     if(config.is(PhysicsModel::fsi)) {
         const auto f=root["fsi"];
-        keys(f,{"dt","steps","mass","damping","stiffness","pressure","density","viscosity","body","young","poisson","solid_density","thickness","material","domains","mesh_elasticity_poisson","mesh_diffusion_power","mesh_diffusion_tensor","backflow_stabilization","stabilization_tau","stabilization_time_scale","stabilization_model","grad_div_viscosity","pressure_time","output_interval","pressure_face_history","checkpoint_interval","inlet","svfsi_time_integration"},"fsi");
+        keys(f,{"dt","steps","mass","damping","stiffness","pressure","density","viscosity","body","young","poisson","solid_density","thickness","material","domains","mesh_elasticity_poisson","mesh_hyperelastic","mesh_diffusion_power","mesh_diffusion_tensor","backflow_stabilization","stabilization_tau","stabilization_time_scale","stabilization_model","grad_div_viscosity","pressure_time","output_interval","pressure_face_history","checkpoint_interval","inlet","svfsi_time_integration"},"fsi");
         if(f["stabilization_tau"]) {
             config.fsi.stabilization_tau=f["stabilization_tau"].as<double>();
             if(!(*config.fsi.stabilization_tau>0)||!std::isfinite(*config.fsi.stabilization_tau))
@@ -576,6 +576,22 @@ Config parse_config(const std::filesystem::path& path,const std::string& yaml)
             }
             meshopt::validate_metric(metric);
             v.mesh_diffusion_tensor=metric;
+        }
+        if(const auto model=f["mesh_hyperelastic"]) {
+            keys(model,{"poisson","weight_power","min_relative_volume","min_mean_ratio","linear_path_guard",
+                        "soft_min_mean_ratio","quality_step_reduction"},"fsi.mesh_hyperelastic");
+            FsiMeshHyperelasticConfig m;
+            m.poisson=model["poisson"].as<double>(m.poisson);
+            m.weight_power=model["weight_power"].as<double>(m.weight_power);
+            m.min_relative_volume=model["min_relative_volume"].as<double>(m.min_relative_volume);
+            m.min_mean_ratio=model["min_mean_ratio"].as<double>(m.min_mean_ratio);
+            m.linear_path_guard=model["linear_path_guard"].as<bool>(m.linear_path_guard);
+            m.soft_min_mean_ratio=model["soft_min_mean_ratio"].as<double>(m.soft_min_mean_ratio);
+            m.quality_step_reduction=model["quality_step_reduction"].as<double>(m.quality_step_reduction);
+            if(!m.valid())throw std::runtime_error("Invalid fsi.mesh_hyperelastic controls");
+            if(v.mesh_elasticity_poisson||v.mesh_diffusion_power||v.mesh_diffusion_tensor)
+                throw std::runtime_error("fsi.mesh_hyperelastic excludes other mesh models");
+            v.mesh_hyperelastic=m;
         }
         if(v.mesh_elasticity_poisson&&(v.mesh_diffusion_power||v.mesh_diffusion_tensor))
             throw std::runtime_error("fsi mesh diffusion and step elasticity are mutually exclusive");

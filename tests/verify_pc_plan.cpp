@@ -1,3 +1,161 @@
+#include <petscksp.h>
+#include <initializer_list>
+
+namespace frozen_spectral {
+// Frozen SPD block diagnostic. All numerical workspace belongs to the caller.
+struct Cycle {
+    Mat a{},p{};
+    Vec residual{},coarse_rhs{},coarse_sol{};
+    KSP coarse{}; PC smoother{};
+};
+
+static PetscErrorCode apply(PC pc,Vec b,Vec x) {
+    PetscFunctionBeginUser;
+    Cycle *w=nullptr;
+    PetscCall(PCShellGetContext(pc,&w));
+    PetscCall(PCApply(w->smoother,b,x));
+    PetscCall(MatMult(w->a,x,w->residual));
+    PetscCall(VecAYPX(w->residual,-1.,b));
+    PetscCall(MatMultTranspose(w->p,w->residual,w->coarse_rhs));
+    PetscCall(KSPSolve(w->coarse,w->coarse_rhs,w->coarse_sol));
+    KSPConvergedReason reason;
+    PetscCall(KSPGetConvergedReason(w->coarse,&reason));
+    PetscCheck(reason>0,PetscObjectComm((PetscObject)pc),PETSC_ERR_NOT_CONVERGED,"coarse solve");
+    PetscCall(MatMultAdd(w->p,w->coarse_sol,x,x));
+    PetscFunctionReturn(PETSC_SUCCESS);
+}
+static PetscErrorCode run() {
+    PetscFunctionBeginUser;
+    MPI_Comm comm=PETSC_COMM_WORLD;
+    Cycle w;
+    PetscViewer in,out;
+    PetscCall(PetscViewerBinaryOpen(comm,"inputs.bin",FILE_MODE_READ,&in));
+    for(auto slot:{&w.a,&w.p}) {
+        PetscCall(MatCreate(comm,slot));
+        PetscCall(MatSetType(*slot,MATAIJ));
+        PetscCall(MatLoad(*slot,in));
+    }
+    PetscInt rows,cols,fine,coarse;
+    PetscCall(MatGetSize(w.a,&rows,&cols));
+    PetscCall(MatGetSize(w.p,&fine,&coarse));
+    PetscCheck(rows==357 && cols==rows && fine==rows && coarse==24,comm,
+               PETSC_ERR_ARG_SIZ,"Expected frozen 357-row operator and 24 coarse vectors");
+    Mat ac;
+    PetscCall(MatPtAP(w.a,w.p,MAT_INITIAL_MATRIX,PETSC_DEFAULT,&ac));
+    PetscCall(KSPCreate(comm,&w.coarse));
+    PetscCall(KSPSetOperators(w.coarse,ac,ac));
+    PetscCall(KSPSetType(w.coarse,KSPPREONLY));
+    PC factor;
+    PetscCall(KSPGetPC(w.coarse,&factor));
+    PetscCall(PCSetType(factor,PCLU));
+    PetscCall(PCFactorSetMatSolverType(factor,MATSOLVERMUMPS));
+    PetscCall(KSPSetUp(w.coarse));
+    Vec b,x;
+    PetscCall(MatCreateVecs(w.a,&x,&b));
+    PetscCall(VecDuplicate(b,&w.residual));
+
+    PetscCall(MatCreateVecs(ac,&w.coarse_sol,&w.coarse_rhs));
+    PetscCall(PCCreate(comm,&w.smoother));
+    PetscCall(PCSetType(w.smoother,PCASM));
+    PetscCall(PCSetOperators(w.smoother,w.a,w.a));
+    PetscMPIInt size;
+    PetscCallMPI(MPI_Comm_size(comm,&size));
+    PetscCheck(8%size==0,comm,PETSC_ERR_SUP,"Expected 1,2,4 or 8 ranks");
+    PetscCall(PCASMSetLocalSubdomains(w.smoother,8/size,nullptr,nullptr));
+    PetscCall(PCASMSetOverlap(w.smoother,2));
+    PetscCall(PCASMSetType(w.smoother,PC_ASM_RESTRICT));
+    PetscCall(PCSetUp(w.smoother));
+    KSP *local;
+    PetscInt count;
+    PetscCall(PCASMGetSubKSP(w.smoother,&count,nullptr,&local));
+    for(PetscInt i=0;i<count;++i) {
+        PC sub;
+        Mat mat;
+        PetscInt rows,total;
+        PetscCall(KSPGetOperators(local[i],&mat,nullptr));
+        PetscCall(MatGetSize(mat,&rows,nullptr));
+        PetscCall(MatGetSize(w.a,&total,nullptr));
+        PetscCall(PetscSynchronizedPrintf(comm,"subdomain %d of %d\n",int(rows),int(total)));
+        PetscCheck(rows<total,comm,PETSC_ERR_SUP,"Whole-block factor forbidden");
+        PetscCall(KSPSetType(local[i],KSPPREONLY));
+        PetscCall(KSPGetPC(local[i],&sub));
+        PetscCall(PCSetType(sub,PCLU));
+        PetscCall(KSPSetUp(local[i]));
+    }
+
+    PetscCall(PetscSynchronizedFlush(comm,PETSC_STDOUT));
+    PC pc;
+    PetscCall(PCCreate(comm,&pc));
+    PetscCall(PCSetType(pc,PCSHELL));
+    PetscCall(PCShellSetContext(pc,&w));
+    PetscCall(PCShellSetApply(pc,apply));
+    PetscCall(PCSetOperators(pc,w.a,w.a));
+    PetscCall(PCSetUp(pc));
+    KSP solver;
+    PetscCall(KSPCreate(comm,&solver));
+    PetscCall(KSPSetType(solver,KSPFGMRES));
+    PetscCall(KSPGMRESSetRestart(solver,30));
+    PetscCall(KSPGMRESSetCGSRefinementType(solver,KSP_GMRES_CGS_REFINE_ALWAYS));
+    PetscCall(KSPSetPCSide(solver,PC_RIGHT));
+    PetscCall(KSPSetNormType(solver,KSP_NORM_UNPRECONDITIONED));
+    PetscCall(KSPSetInitialGuessNonzero(solver,PETSC_FALSE));
+    PetscCall(KSPSetTolerances(solver,5e-11,5e-24,PETSC_DEFAULT,100));
+    PetscCall(KSPSetOperators(solver,w.a,w.a));
+    PetscCall(KSPSetPC(solver,pc));
+    // The capture contains three trajectories on the same frozen operator.
+    // Never carry a previous column's initial guess or remaining budget.
+    PetscInt failed=0;
+
+    PetscCall(PetscViewerBinaryOpen(comm,"output.bin",FILE_MODE_WRITE,&out));
+    for(int col=0;col<300;++col) {
+        PetscCall(VecLoad(b,in));
+        PetscCall(KSPSolve(solver,b,x));
+        KSPConvergedReason reason;
+        PetscInt its;
+        PetscReal bnorm,rnorm;
+        PetscCall(KSPGetConvergedReason(solver,&reason));
+        PetscCall(KSPGetIterationNumber(solver,&its));
+        PetscCall(MatMult(w.a,x,w.residual));
+        PetscCall(VecAXPY(w.residual,-1.,b));
+        PetscCall(VecNorm(b,NORM_2,&bnorm));
+        PetscCall(VecNorm(w.residual,NORM_2,&rnorm));
+        const PetscReal limit=PetscMax(1.e-23,1.e-10*bnorm);
+        if(reason>0 && !PetscIsInfOrNanReal(rnorm) && rnorm>limit && its<100) {
+            PetscCall(PetscPrintf(comm,"gap %d %d %.17g\n",col+1,int(its),double(rnorm/limit)));
+            PetscCall(KSPSetInitialGuessNonzero(solver,PETSC_TRUE));
+            PetscCall(KSPSetTolerances(solver,5e-11,5e-24,PETSC_DEFAULT,100-its));
+            PetscCall(KSPSolve(solver,b,x));
+            PetscInt extra;
+            PetscCall(KSPGetIterationNumber(solver,&extra));
+            its+=extra;
+            PetscCheck(its<=100,comm,PETSC_ERR_PLIB,"Combined iteration cap exceeded");
+            PetscCall(KSPGetConvergedReason(solver,&reason));
+            PetscCall(MatMult(w.a,x,w.residual));
+            PetscCall(VecAXPY(w.residual,-1.,b));
+            PetscCall(VecNorm(w.residual,NORM_2,&rnorm));
+            PetscCall(KSPSetInitialGuessNonzero(solver,PETSC_FALSE));
+            PetscCall(KSPSetTolerances(solver,5e-11,5e-24,PETSC_DEFAULT,100));
+        }
+
+        if(reason<=0||PetscIsInfOrNanReal(limit)||!(rnorm<=limit)) ++failed;
+        PetscCall(PetscPrintf(comm,"column %d %d %d %.17g %.17g\n",col+1,int(reason),int(its),double(rnorm),double(limit)));
+
+        PetscCall(VecView(x,out));
+    }
+    PetscCall(PetscViewerDestroy(&in));
+    PetscCall(PetscViewerDestroy(&out));
+    PetscCall(PetscPrintf(comm,"failed %d\n",int(failed)));
+    PetscCall(KSPDestroy(&solver));
+    PetscCall(PCDestroy(&pc));
+    PetscCall(PCDestroy(&w.smoother));
+    PetscCall(KSPDestroy(&w.coarse));
+    for(auto slot:{&w.residual,&w.coarse_rhs,&w.coarse_sol,&b,&x}) PetscCall(VecDestroy(slot));
+    for(auto slot:{&ac,&w.p,&w.a}) PetscCall(MatDestroy(slot));
+    PetscCheck(!failed,comm,PETSC_ERR_NOT_CONVERGED,"Frozen structure residual gate failed");
+    PetscFunctionReturn(PETSC_SUCCESS);
+}
+} // namespace frozen_spectral
+
 #include "eonsim/pc_plan.hpp"
 #include "eonsim/coupled_velocity_pc.hpp"
 #include "eonsim/schur_solver.hpp"
@@ -208,9 +366,9 @@ void verify_measured_options(MPI_Comm comm,int size) {
     leaf.root_rows.resize(local);
     std::iota(leaf.root_rows.begin(),leaf.root_rows.end(),begin);
     ScopedOptions options;
-    {
+    for(const char* method:{PCLU,PCASM}) {
         ScopedOptions direct;
-        direct.set("-direct_leaf_pc_type","lu");
+        direct.set("-direct_leaf_pc_type",method);
         PetscOwner<KSP,KSPDestroy> k;
         EONSIM_PETSC(KSPCreate(comm,k.put()));
         EONSIM_PETSC(KSPSetOptionsPrefix(k.get(),"direct_leaf_"));
@@ -219,13 +377,26 @@ void verify_measured_options(MPI_Comm comm,int size) {
         PCType type=nullptr;
         EONSIM_PETSC(KSPGetPC(k.get(),&pc));
         EONSIM_PETSC(PCGetType(pc,&type));
-        check(comm,type&&std::string(type)==PCLU,"Explicit LU was replaced");
+        check(comm,type&&std::string(type)==method,"Explicit LU/ASM was replaced");
         for(const char* suffix:{"ksp_type","pc_type","ksp_rtol","ksp_max_it","ksp_norm_type"}) {
             PetscBool present=PETSC_FALSE;
             const std::string key=std::string("-direct_leaf_mg_coarse_")+suffix;
             EONSIM_PETSC(PetscOptionsHasName(nullptr,nullptr,key.c_str(),&present));
-            check(comm,!present,"Injected an unused MG default on an explicit LU leaf");
+            check(comm,!present,"Injected an unused MG default on an explicit LU/ASM leaf");
         }
+    }
+    if(size>1) {
+        ScopedOptions inconsistent;
+        inconsistent.set("-mixed_leaf_pc_type",begin==0?"lu":"asm");
+        PetscOwner<KSP,KSPDestroy> k;
+        EONSIM_PETSC(KSPCreate(comm,k.put()));
+        EONSIM_PETSC(KSPSetOptionsPrefix(k.get(),"mixed_leaf_"));
+        bool rejected=false;
+        try { configure_pc_plan(comm,k.get(),matrix.get(),leaf); }
+        catch(const std::runtime_error& e) {
+            rejected=std::string(e.what()).find("inconsistent LU/ASM")!=std::string::npos;
+        }
+        check(comm,rejected,"Rank-local ASM disagreement not rejected");
     }
     options.set("-measure_test_ksp_type","fgmres");
     options.set("-measure_test_ksp_rtol","1e-13");
@@ -473,8 +644,8 @@ void verify_nodal_schur(MPI_Comm comm,AlgebraLayout layout,Mat matrix) {
     int size=0;
     MPI_Comm_size(comm,&size);
     struct Case { std::string recipe,approximation; bool separate; };
-    for(const auto& [recipe,approximation,separate]:std::array<Case,5>{{
-            {"physics","nodal_upper",true},{"physics","nodal",false},{"physics","nodal_local_velocity",false},
+    for(const auto& [recipe,approximation,separate]:std::array<Case,6>{{
+            {"physics","nodal_correction",false},{"physics","nodal_upper",true},{"physics","nodal",false},{"physics","nodal_local_velocity",false},
             {"physics","nodal_local_velocity",true},{"hybrid","nodal",false}}}) {
         const bool upper_only=approximation=="nodal_upper";
         const bool local_velocity=approximation=="nodal_local_velocity";
@@ -519,7 +690,15 @@ void verify_nodal_schur(MPI_Comm comm,AlgebraLayout layout,Mat matrix) {
                 check(comm,rejected,"nodal_upper accepted absent, non-FULL or scaled upper KSP");
             }
         }
-        if(recipe=="physics"&&!separate) verify_nodal_parent_scaling(comm,plan,matrix,local_velocity);
+        if(approximation=="nodal_correction") {
+            check(comm,dynamics.nodal_correction&&plan.requires_unscaled_parent,"Missing lower correction");
+            ScopedOptions invalid;
+            invalid.set("-fieldsplit_fluid_pc_fieldsplit_schur_fact_type","full");
+            bool rejected=false;
+            try { validate_pc_plan_options(comm,outer.get(),plan); }
+            catch(const std::runtime_error&) { rejected=true; }
+            check(comm,rejected,"Nodal correction allowed a second velocity backsolve");
+        } else if(recipe=="physics"&&!separate) verify_nodal_parent_scaling(comm,plan,matrix,local_velocity);
         if(separate) {
             EONSIM_PETSC(KSPSetOptionsPrefix(outer.get(),"three_h_"));
             options.set("-three_h_ksp_diagonal_scale_fix","true");
@@ -587,7 +766,9 @@ void verify_nodal_schur(MPI_Comm comm,AlgebraLayout layout,Mat matrix) {
                 if(events) for(std::size_t i=0;i<names.size();++i)
                     check(comm,calls(names[i])-before[i]==(i<2?0:1),"Unexpected nodal event count");
             }
-            if(separate) {
+            // A direct child action precedes KSPSolve(outer), so update B
+            // from the same matrix generation as the refreshed nodal inverse.
+            if(separate||approximation=="nodal_correction") {
                 EONSIM_PETSC(KSPSetOperators(outer.get(),matrix,matrix));
                 EONSIM_PETSC(KSPSetUp(outer.get()));
                 fluid=child_solver(comm,outer.get(),0);
@@ -625,6 +806,43 @@ void verify_nodal_schur(MPI_Comm comm,AlgebraLayout layout,Mat matrix) {
                 verify_nodal_a00(comm,upper,oracle,factor,diagonal);
             } else if(separate) verify_nodal_schur_hooks(comm,dynamics_pc,pressure,oracle,factor,diagonal);
             else if(local_velocity) verify_nodal_a00(comm,velocity_ksp,oracle,factor,diagonal);
+            if(approximation=="nodal_correction") {
+                // Independent one-action oracle. The seven fluid rows are
+                // [p1,u2,u4,u6,p7,u8,u10]. H scales as 1/factor and B as factor.
+                Mat fmat=nullptr;
+                EONSIM_PETSC(KSPGetOperators(fluid,&fmat,nullptr));
+                PetscOwner<Vec,VecDestroy> load,lower,corrected;
+                EONSIM_PETSC(MatCreateVecs(fmat,lower.put(),load.put()));
+                EONSIM_PETSC(VecDuplicate(lower.get(),corrected.put()));
+                EONSIM_PETSC(VecSet(load.get(),1.));
+                EONSIM_PETSC(PCApply(dynamics_pc,load.get(),lower.get()));
+                EONSIM_PETSC(KSPSolve(fluid,load.get(),corrected.get()));
+                PetscInt lo,hi;
+                EONSIM_PETSC(VecGetOwnershipRange(lower.get(),&lo,&hi));
+                const PetscScalar *baseline=nullptr,*observed=nullptr;
+                EONSIM_PETSC(VecGetArrayRead(lower.get(),&baseline));
+                EONSIM_PETSC(VecGetArrayRead(corrected.get(),&observed));
+                double local_p[2]{},p[2]{};
+                for(int j=0;j<2;++j)
+                    if(lo<=4*j&&4*j<hi) local_p[j]=PetscRealPart(baseline[4*j-lo]);
+                MPI_Allreduce(local_p,p,2,MPI_DOUBLE,MPI_SUM,comm);
+                bool valid=true;
+                for(PetscInt row=lo;row<hi;++row) {
+                    double expected=PetscRealPart(baseline[row-lo]);
+                    for(PetscInt i=0;i<5;++i) if(row==oracle.fluid_rows[i])
+                        for(PetscInt k=0;k<5;++k)
+                            for(int j=0;j<2;++j)
+                                expected-=oracle.inverse(i,k,diagonal)*entry(oracle.roots[k],pressure[j])*p[j];
+                    if(!(std::abs(observed[row-lo]-expected)<1e-11)) {
+                        std::cerr<<"nodal correction phase="<<phase<<" row="<<row
+                                 <<" expected="<<expected<<" actual="<<observed[row-lo]<<std::endl;
+                        valid=false;
+                    }
+                }
+                EONSIM_PETSC(VecRestoreArrayRead(corrected.get(),&observed));
+                EONSIM_PETSC(VecRestoreArrayRead(lower.get(),&baseline));
+                check(comm,valid,"LOWER nodal velocity correction differs from the dense block action");
+            }
             EONSIM_PETSC(MatMult(matrix,exact.get(),rhs.get()));
             EONSIM_PETSC(VecSet(sol.get(),0.));
             EONSIM_PETSC(KSPSolve(outer.get(),rhs.get(),sol.get()));
@@ -2049,6 +2267,15 @@ void run(MPI_Comm comm) {
     }
     {
         ScopedOptions options;
+        options.set("-pc_plan_solid_modes","rigid_ras");
+        auto ras_layout=pc_test_layout(rank,size);
+        ras_layout.owned_reference_coordinates.assign(ras_layout.owned,{{0.,0.,0.}});
+        const auto ras_plan=make_pc_plan(comm,ras_layout,"physics");
+        check(comm,ras_plan.children[1].solid_modes==4&&ras_plan.requires_unscaled_parent&&
+              !ras_plan.children[0].solid_modes,"rigid RAS leaked into fluid");
+    }
+    {
+        ScopedOptions options;
         options.set("-pc_plan_solid_modes","probe");
         auto geometry=pc_test_layout(rank,size);
         geometry.owned_reference_coordinates.assign(geometry.owned,{{1.,2.,3.}});
@@ -2208,6 +2435,9 @@ void run(MPI_Comm comm) {
 int main(int argc,char** argv) {
     PetscInitialize(&argc,&argv,nullptr,nullptr);
     int result=0;
-    try {run(PETSC_COMM_WORLD);} catch(const std::exception& e) {std::cerr<<e.what()<<'\n';result=1;}
+    PetscBool frozen=PETSC_FALSE;
+    PetscCall(PetscOptionsGetBool(nullptr,nullptr,"-pc_test_frozen_spectral",&frozen,nullptr));
+    if(frozen) result=frozen_spectral::run();
+    else try {run(PETSC_COMM_WORLD);} catch(const std::exception& e) {std::cerr<<e.what()<<'\n';result=1;}
     PetscFinalize();return result;
 }

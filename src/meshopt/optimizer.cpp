@@ -289,7 +289,7 @@ std::vector<double> extend(MPI_Comm comm,const MeshPartition& mesh,
            (!o.cell_metrics.empty()&&o.cell_metrics.size()!=mesh.cells.size()))
             throw std::invalid_argument("Mesh displacement extension requires Tet4");
         if(o.method!=Method::laplace&&o.method!=Method::weighted_laplace&&
-           o.method!=Method::metric_graph&&o.method!=Method::linear_elasticity)
+           o.method!=Method::metric_graph&&o.method!=Method::linear_elasticity&&o.method!=Method::elliptic_tensor)
             throw std::invalid_argument("Unsupported linear displacement extension");
         if(fixed.size()!=values.size()||!std::is_sorted(fixed.begin(),fixed.end())||
            std::adjacent_find(fixed.begin(),fixed.end())!=fixed.end())
@@ -396,7 +396,9 @@ Result optimize(MPI_Comm comm,const MeshPartition& mesh,const Options& o) {
     collective::check(comm,MPI_Allreduce(MPI_IN_PLACE,&locked_count,1,MPIU_INT,MPI_SUM,comm));
     if(!locked_count)throw std::invalid_argument("Meshopt requires fixed boundary nodes");
     std::vector<double> volumes;std::vector<Target> targets;
-    const bool is_graph=o.method==Method::laplace||o.method==Method::weighted_laplace||o.method==Method::metric_graph;
+    const bool is_elliptic=o.method==Method::elliptic_tensor;
+    const bool is_graph=o.method==Method::laplace||o.method==Method::weighted_laplace||o.method==Method::metric_graph||is_elliptic;
+    std::vector<Matrix> elliptic_stiffness;
     const bool uses_metric=o.method==Method::mmpde||o.method==Method::tmop_tet4;
     std::vector<MetricFactor> factors;
     double inverse_density_sum=0;
@@ -415,6 +417,8 @@ Result optimize(MPI_Comm comm,const MeshPartition& mesh,const Options& o) {
     collective::local_stage(comm,"Meshopt target geometry",[&] {
         for(std::size_t e=0;e<mesh.cells.size();++e) {
             const auto g=tet4_geometry(local(mesh.cells[e],x));volumes.push_back(g.volume);
+            if(is_elliptic) elliptic_stiffness.push_back(tensor_diffusion(g,
+                metrics?o.cell_metrics[e]:o.metric,std::pow((q0.volume/mesh.global_cells)/g.volume,o.weight_power)));
             if(!is_graph) {
                 auto t=target(uses_metric?q0.volume*(factors[e].inverse_density/inverse_density_sum):g.volume);
                 if(o.method==Method::linear_elasticity)t=polar_target(t,local(mesh.cells[e],x));
@@ -435,8 +439,14 @@ Result optimize(MPI_Comm comm,const MeshPartition& mesh,const Options& o) {
     const auto objective=[&](const std::vector<Point>& y) {
         double energy=0;
         collective::trial_stage<StepRejected>(comm,"Meshopt target energy",[&] {
-            for(std::size_t e=0;e<mesh.cells.size();++e)
-                energy+=target_element(targets[e],local(mesh.cells[e],y),o,false).strain_energy;
+            for(std::size_t e=0;e<mesh.cells.size();++e) {
+                if(is_elliptic) {
+                    const auto v=local(mesh.cells[e],y);const auto& k=elliptic_stiffness[e];
+                    // Translation-invariant quadratic energy on the frozen domain.
+                    State z{};for(int a=1;a<4;++a)for(int c=0;c<3;++c)z[3*a+c]=v[a][c]-v[0][c];
+                    for(int i=0;i<12;++i)for(int j=0;j<12;++j)energy+=.5*z[i]*k[12*i+j]*z[j];
+                }else energy+=target_element(targets[e],local(mesh.cells[e],y),o,false).strain_energy;
+            }
             if(!std::isfinite(energy))throw StepRejected("Nonfinite target energy");
         });
         energy=sum(comm,energy);
@@ -444,13 +454,13 @@ Result optimize(MPI_Comm comm,const MeshPartition& mesh,const Options& o) {
         return energy;
     };
     double current_energy=0;
-    if(!is_graph)result.objective_before=result.objective_after=current_energy=objective(x);
+    if(!is_graph||is_elliptic)result.objective_before=result.objective_after=current_energy=objective(x);
     const auto accept=[&](const std::vector<Point>& trial,Quality& q,double& energy) {
         try {
             q=quality(comm,mesh,trial);valid_floor(trial);
             if(q.minimum+1e-13<current.minimum||q.mean+1e-13<current.mean||
                std::abs(q.volume-q0.volume)>1e-10*q0.volume)return false;
-            if(!is_graph) {
+            if(!is_graph||is_elliptic) {
                 energy=objective(trial);
                 if(energy>current_energy+1e-13*std::max(1.,std::abs(current_energy)))return false;
             }
@@ -467,13 +477,13 @@ Result optimize(MPI_Comm comm,const MeshPartition& mesh,const Options& o) {
         LinearSystem system(comm,l);
         for(int iter=0;iter<o.iterations;++iter) {
             const auto mean=q0.volume/mesh.global_cells;
-            system.begin_assembly(LinearSystem::Assembly::refresh,fixed);
+            const bool reused=system.begin_assembly(is_elliptic?LinearSystem::Assembly::reuse:LinearSystem::Assembly::refresh,fixed);
             collective::local_stage(comm,"Meshopt graph assembly",[&] {
                 for(std::size_t e=0;e<mesh.cells.size();++e) {
                     const auto& cell=mesh.cells[e];const auto ids=indices(cell,l);
                     const auto w=o.method==Method::laplace?1.:std::pow(mean/volumes[e],o.weight_power);
-                    const auto k=graph(local(cell,x),w,o,metrics?o.cell_metrics[e]:o.metric);State zero{};
-                    system.add(Tet4Vector::dofs,ids.data(),k.data(),zero.data());
+                    const auto k=is_elliptic?elliptic_stiffness[e]:graph(local(cell,x),w,o,metrics?o.cell_metrics[e]:o.metric);State zero{};
+                    system.add(Tet4Vector::dofs,ids.data(),reused?nullptr:k.data(),zero.data());
                 }
             });
             system.constrain(fixed,prescribed);

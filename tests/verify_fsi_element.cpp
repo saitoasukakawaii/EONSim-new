@@ -649,6 +649,46 @@ void verify_pressure_columns() {
              <<" kinematic_column_fd_error="<<worst_kinematic_fd<<'\n';
 }
 
+void verify_hyperelastic_mesh_block() {
+    const Tet4Topology::Nodal<Point> reference{{{0,0,0},{1,0,0},{0,1,0},{0,0,1}}};
+    Tet4Vector::State<double> accepted{};
+    for(int k=0;k<12;++k)accepted[k]=.02*std::sin(k+.4);
+    FsiStepMeshHyperelastic step(reference,accepted,.23,.4,.001);
+    FsiElementData cell(reference);cell.step_mesh_hyperelastic=&step;
+    cell.fluid={1.3,.6,.07,.02,true};cell.mesh_dt=.043;
+    Tet4Ale::State<double> x{},direction{};
+    for(int i=0;i<Tet4Ale::dofs;++i){x[i]=.018*std::sin(i+.3);direction[i]=.1*std::cos(i+.7);}
+    for(int k=0;k<12;++k)x[Tet4Ale::dof(k/3,Tet4Ale::mesh_offset+k%3)]+=accepted[k];
+    const auto e=fsi_element(cell,x);
+    const auto fd=fsi_element_tangent_fd(cell,x);
+    const auto action=fsi_element_action(cell,x,direction);
+    const auto cache=fsi_prepare_action(cell,x);
+    const auto cached=fsi_element_action(cache,direction);
+    const auto reduced=fsi_element_reduced_preconditioner(cell,x);
+    const FsiElementLinearization* ptr[]{&cache};
+    Tet4Ale::State<double> batch{};
+    fsi_element_action_batch(ptr,&direction,&batch,1);
+    double error=0,norm=0;
+    for(int i=0;i<Tet4Ale::dofs;++i) {
+        double jv=0;
+        for(int j=0;j<Tet4Ale::dofs;++j) {
+            const auto index=Tet4Ale::matrix(i,j);
+            const auto v=e.tangent[index];
+            const auto diff=v-fd[index];error+=diff*diff;norm+=v*v;
+            jv+=v*direction[j];
+            if(Tet4Ale::component(i)>=Tet4Ale::mesh_offset) {
+                if(std::abs(reduced.tangent[index]-v)>2e-13*(1+std::abs(v)))
+                    throw std::runtime_error("Reduced P lost nonlinear mesh coupling");
+                if(Tet4Ale::component(j)<Tet4Ale::mesh_offset&&v!=0)
+                    throw std::runtime_error("Nonlinear mesh row gained a fluid unknown derivative");
+            }
+        }
+        for(double value:{action[i],cached[i],batch[i]})
+            if(!std::isfinite(value)||std::abs(value-jv)>3e-12*(1+std::abs(jv)))
+                throw std::runtime_error("Nonlinear FSI mesh action mismatch");
+    }
+    if(!(std::sqrt(error/norm)<2e-7))throw std::runtime_error("Nonlinear FSI full tangent FD mismatch");
+}
 void verify_tensor_mesh_diffusion() {
     const Tet4Topology::Nodal<Point> reference{{{0,0,0},{1,0,0},{0,1,0},{0,0,1}}};
     const Space3::Tensor<double> tensor{{3,.4,.2,.4,2,.1,.2,.1,1}};
@@ -880,6 +920,7 @@ int main(int argc,char** argv) {
     verify_planar_area_tangent();
     verify_mesh_and_pressure_blocks();
     verify_tensor_mesh_diffusion();
+    verify_hyperelastic_mesh_block();
     verify_pressure_face_backflow();
     verify_step_mesh_elasticity();
     {
@@ -937,6 +978,38 @@ int main(int argc,char** argv) {
             const double retained=fsi_cell_coupling(Tet4Ale::component(i),Tet4Ale::component(j),true)?jac[Tet4Ale::matrix(i,j)]:0.;
             if(std::abs(reduced.tangent[Tet4Ale::matrix(i,j)]-retained)>3e-13*(1+std::abs(retained)))
                 throw std::runtime_error("Reduced P must retain u/p/mesh blocks and omit only fluid/ALE columns");
+        }
+    }
+    // Isolate pressure from velocity. Retain the combined check below.
+    for (int input=0;input<3;++input) {
+        const auto field_of=[](int index) {
+            const int c=Tet4Ale::component(index);
+            return Tet4Ale::is_mesh(c)?2:(c==Tet4Ale::pressure?1:0);
+        };
+        for (double h : {2e-6,2e-7,2e-8}) {
+            auto hi=x,lo=x;
+            for (int j=0;j<Tet4Ale::dofs;++j) if (field_of(j)==input) {
+                hi[j]+=h*direction[j];
+                lo[j]-=h*direction[j];
+            }
+            const auto rp=fsi_element_residual(data,hi),rm=fsi_element_residual(data,lo);
+            std::array<double,3> err{},scale{};
+            for (int i=0;i<Tet4Ale::dofs;++i) {
+                double action=0;
+                for (int j=0;j<Tet4Ale::dofs;++j) if (field_of(j)==input)
+                    action+=jac[Tet4Ale::matrix(i,j)]*direction[j];
+                const double diff=(rp[i]-rm[i])/(2*h)-action;
+                const int row=field_of(i);
+                err[row]+=diff*diff;
+                scale[row]+=action*action;
+            }
+            for (int row=0;row<3;++row) {
+                const double defect=std::sqrt(err[row])/(1+std::sqrt(scale[row]));
+                std::cout<<"ale_block input="<<input<<" output="<<row<<" h="<<h
+                         <<" defect="<<defect<<'\n';
+                if (!std::isfinite(defect)||(h==2e-7 && defect>2e-8))
+                    throw std::runtime_error("ALE field tangent mismatch");
+            }
         }
     }
     for(int field=0;field<2;++field) {
