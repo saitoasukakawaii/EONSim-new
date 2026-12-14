@@ -1,13 +1,18 @@
 # Independent FSI evidence and ASYNC interface
 
-## FSI-10 / FSI-12 - Reuse the lower velocity response
+## FSI-07 · 2026-12-14 · Rigid-mode Schwarz residual correction
 
-Experimental nodal_correction in the unscaled physics split. Apply LOWER
-once, then subtract H B p from the velocity in the PREONLY fluid result.
-Reuse the current nodal inverse and reacquire B after numeric updates.
-Reject FULL and auxiliary solves. Slurm 1230 found two velocity actions
-per outer step even with an independent FULL upper solve. Validate this
-replacement with per-object counters and independent residual replay.
+With rigid_ras, form E Q through E^4 Q for E = I - BA from constrained
+rigid seeds Q and restricted Schwarz B. Reorthogonalize twice and project
+onto at most 24 directions. Refresh on numeric setup. Reject whole-domain
+patches. Only the projected solve is replicated. No default change.
+
+Slurm 1213 and 1215, 397c1432, 1027 unknowns, four steps and 2+2 restart
+on 1/2/4 ranks, eight patches with overlap two and local LU. Independent
+residual ratios below 0.494. Continuous Krylov totals 386/436/536.
+1214 rejected strict two-rank rollback parity with fluid GAMG, last step
+107 vs 106. Investigate fluid leaves. No performance qualification.
+
 
 ## FSI-14 · 2026-12-14 · Swept Tet4 balance
 
@@ -45,6 +50,15 @@ original FP64 failures, solver and qualification paths unchanged.
 
 b5f440bf 在 1115 通过 19 项回归，旧字段与 1071 一致。行 93410 在阶段位移舍入出现显著放大，单元 43544 的 M94 偏差最大。1.14925、1.29383 两处 FAIL 均保留。 关联结构证据 431bc885 的 1146 多秩回归通过，1148 仍触顶。1150–1152 在 100 组小例真实结构输入上验证前后平滑和 24 维粗校正，局部基底加一层重叠后仍有 8 组残量未收缩。未推广。
 
+
+## FSI-10 / FSI-12 - Reuse the lower velocity response
+
+Experimental nodal_correction in the unscaled physics split. Apply LOWER
+once, then subtract H B p from the velocity in the PREONLY fluid result.
+Reuse the current nodal inverse and reacquire B after numeric updates.
+Reject FULL and auxiliary solves. Slurm 1230 found two velocity actions
+per outer step even with an independent FULL upper solve. Validate this
+replacement with per-object counters and independent residual replay.
 
 ## FSI-06 · 2026-12-14 · Local constrained interpolation
 

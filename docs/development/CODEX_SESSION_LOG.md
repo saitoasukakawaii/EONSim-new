@@ -1,13 +1,18 @@
 # EONSim Codex Session Log
 
-## FSI-10 / FSI-12 - Reuse the lower velocity response
+## FSI-07 · 2026-12-14 · Rigid-mode Schwarz residual correction
 
-Experimental nodal_correction in the unscaled physics split. Apply LOWER
-once, then subtract H B p from the velocity in the PREONLY fluid result.
-Reuse the current nodal inverse and reacquire B after numeric updates.
-Reject FULL and auxiliary solves. Slurm 1230 found two velocity actions
-per outer step even with an independent FULL upper solve. Validate this
-replacement with per-object counters and independent residual replay.
+With rigid_ras, form E Q through E^4 Q for E = I - BA from constrained
+rigid seeds Q and restricted Schwarz B. Reorthogonalize twice and project
+onto at most 24 directions. Refresh on numeric setup. Reject whole-domain
+patches. Only the projected solve is replicated. No default change.
+
+Slurm 1213 and 1215, 397c1432, 1027 unknowns, four steps and 2+2 restart
+on 1/2/4 ranks, eight patches with overlap two and local LU. Independent
+residual ratios below 0.494. Continuous Krylov totals 386/436/536.
+1214 rejected strict two-rank rollback parity with fluid GAMG, last step
+107 vs 106. Investigate fluid leaves. No performance qualification.
+
 
 ## FSI-14 · 2026-12-14 · Swept Tet4 balance
 
@@ -45,6 +50,15 @@ original FP64 failures, solver and qualification paths unchanged.
 
 a444a738 在 Slurm 1117 通过直接脚本回归，与 1109 输出一致。1075 和 1106 首次 J、b 字节相同。原结构方案 100 次触顶，局部算例整块 LU 八次残量比最高 0.496394。未恢复 P、初值或许可计时。
 
+
+## FSI-10 / FSI-12 - Reuse the lower velocity response
+
+Experimental nodal_correction in the unscaled physics split. Apply LOWER
+once, then subtract H B p from the velocity in the PREONLY fluid result.
+Reuse the current nodal inverse and reacquire B after numeric updates.
+Reject FULL and auxiliary solves. Slurm 1230 found two velocity actions
+per outer step even with an independent FULL upper solve. Validate this
+replacement with per-object counters and independent residual replay.
 
 ## FSI-06 · 2026-12-14 · Local constrained interpolation
 
