@@ -113,6 +113,17 @@ PetscErrorCode solid_ras_setup(PC pc) {
     PetscInt begin,end,n,global;
     PetscCall(MatGetOwnershipRange(a,&begin,&end));
     PetscCall(MatGetSize(s->seeds.get(),&global,&n));
+    PetscInt patches=0;
+    Mat* blocks=nullptr;
+    PetscCall(PCASMGetLocalSubmatrices(s->local.get(),&patches,&blocks));
+    PetscInt largest=0;
+    for(PetscInt i=0;i<patches;++i) {
+        PetscInt rows;
+        PetscCall(MatGetSize(blocks[i],&rows,nullptr));
+        largest=PetscMax(largest,rows);
+    }
+    PetscCallMPI(MPI_Allreduce(MPI_IN_PLACE,&largest,1,MPIU_INT,MPI_MAX,comm));
+    PetscCheck(largest<global,comm,PETSC_ERR_ARG_INCOMP,"RAS patch covers the entire structure");
     std::array<PetscOwner<Vec,VecDestroy>,24> accepted;
     std::array<Vec,24> vectors{};
     std::array<PetscScalar,24> dots{};
@@ -237,12 +248,18 @@ void configure_solid_ras(MPI_Comm comm,KSP ksp,PC pc,const PcBlock& node) {
     PetscBool is_asm=PETSC_FALSE;
     EONSIM_PETSC(PetscObjectTypeCompare(reinterpret_cast<PetscObject>(state->local.get()),PCASM,&is_asm));
     common_check(comm,is_asm,"rigid RAS requires ASM local solves");
+    PCASMType variant;
+    EONSIM_PETSC(PCASMGetType(state->local.get(),&variant));
+    common_check(comm,variant==PC_ASM_RESTRICT,"rigid RAS requires restricted corrections");
     EONSIM_PETSC(KSPCreate(comm,state->coarse.put()));
     EONSIM_PETSC(KSPSetType(state->coarse.get(),KSPPREONLY));
     PC factor=nullptr;
     EONSIM_PETSC(KSPGetPC(state->coarse.get(),&factor));
-    EONSIM_PETSC(PCSetType(factor,PCLU));
-    EONSIM_PETSC(PCFactorSetMatSolverType(factor,MATSOLVERMUMPS));
+    // At most 24 rows. Replicate just this operator with sequential LU.
+    PetscMPIInt ranks;
+    EONSIM_PETSC(MPI_Comm_size(comm,&ranks));
+    EONSIM_PETSC(PCSetType(factor,PCREDUNDANT));
+    EONSIM_PETSC(PCRedundantSetNumber(factor,ranks));
     EONSIM_PETSC(PCShellSetContext(pc,state.get()));
     EONSIM_PETSC(PCShellSetDestroy(pc,solid_ras_destroy));
     state.release();
