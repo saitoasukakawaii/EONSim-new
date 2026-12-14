@@ -42,16 +42,20 @@ struct PressureProjection {
     }
     PetscErrorCode factor(Mat p,PC pc) {
         PetscFunctionBeginUser;
-        for(int j=0;j<dim;++j) {
-            if(j<owners) PetscCall(VecSet(basis[j],rank==j?1.:0.));
-            PetscCall(MatMult(p,basis[j],work.get()));
-            // Enrich with one homogeneous ASM relaxation of each indicator.
-            if(dim>owners&&j<owners) {
+        // Form the complete current basis before any dot product reads it.
+        for(int j=0;j<owners;++j) {
+            PetscCall(VecSet(basis[j],rank==j?1.:0.));
+            if(dim>owners) {
+                PetscCall(MatMult(p,basis[j],work.get()));
                 PetscCall(PCApply(pc,work.get(),basis[j+owners]));
                 PetscCall(VecAYPX(basis[j+owners],-1.,basis[j]));
             }
+        }
+        for(int j=0;j<dim;++j) {
+            PetscCall(MatMult(p,basis[j],work.get()));
             PetscCall(project(work.get(),lu+j*dim));
         }
+
         PetscReal scale=0;
         for(int i=0;i<dim*dim;++i) scale=PetscMax(scale,PetscAbsScalar(lu[i]));
         PetscBLASInt info=0;
@@ -90,14 +94,16 @@ PetscErrorCode correct_pressure(KSP ksp,Vec b,Vec y,void* raw) {
     PetscCall(VecMAXPY(y,s.dim,s.rhs,s.basis));
     PetscFunctionReturn(PETSC_SUCCESS);
 }
-void bind_pressure_projection(MPI_Comm comm,KSP sub,PcSchurUpdates& updates) {
+}
+void pc_detail::bind_pressure_projection(MPI_Comm comm,KSP sub,PcSchurUpdates& updates) {
     PetscBool enabled=PETSC_FALSE;
     EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-nodal_pressure_projection",&enabled,nullptr));
     PetscBool enrich=PETSC_FALSE;
     EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-nodal_pressure_enrich",&enrich,nullptr));
     int local=enabled+2*enrich,votes=0,size=0;
     MPI_Comm_size(comm,&size);
-    MPI_Allreduce(&local,&votes,1,MPI_INT,MPI_MAX,comm);
+    if(MPI_Allreduce(&local,&votes,1,MPI_INT,MPI_MAX,comm)!=MPI_SUCCESS)
+        throw std::runtime_error("pressure projection option vote failed");
     if(!votes) return;
     common_check(comm,local==votes&&enabled&&size*(1+enrich)<=PressureProjection::cap,
                  "pressure projection requires unanimous enable and at most 16 columns");
@@ -132,6 +138,7 @@ void bind_pressure_projection(MPI_Comm comm,KSP sub,PcSchurUpdates& updates) {
     updates.refreshers.push_back([state](Mat){state->dirty=true;});
     EONSIM_PETSC(KSPSetPostSolve(sub,correct_pressure,state.get()));
 }
+namespace {
 // The LOWER factor has already computed u0 and p. Finish u=u0-H*B*p
 // without another solve of the unmodified velocity right-hand side.
 struct NodalCorrection {
