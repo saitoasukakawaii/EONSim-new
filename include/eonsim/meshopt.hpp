@@ -5,7 +5,7 @@
 
 namespace eonsim::meshopt {
 struct Options {
-    enum class Method { laplace, weighted_laplace, metric_graph, linear_elasticity, hyperelastic, winslow, mmpde, tmop_tet4 };
+    enum class Method { laplace, weighted_laplace, metric_graph, linear_elasticity, hyperelastic, winslow, mmpde, tmop_tet4, elliptic_tensor };
     Method method=Method::laplace;
     Space3::Tensor<double> metric{{1,0,0,0,1,0,0,0,1}};
     // Optional local SPD tensors: one per Tet4; for static target models
@@ -29,6 +29,7 @@ struct Result {
 /// Collective fixed-topology, valid Tet4 static optimization. Coordinates are
 /// returned in the partition's owned+ghost order. All tagged exterior
 /// nodes and interfaces between independently supplied domains remain unchanged.
+/// elliptic_tensor solves a coordinate diffusion PDE on the frozen source geometry.
 /// The graph and target-reference models are not the ALE physical-domain PDE.
 /// Returns a candidate only after quality and orientation acceptance.
 Result optimize(MPI_Comm comm,const MeshPartition& mesh,const Options& options);

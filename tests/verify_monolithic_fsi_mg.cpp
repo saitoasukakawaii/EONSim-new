@@ -1,3 +1,21 @@
+#include "../src/algebra/multigrid/patch_energy.hpp"
+#include <iostream>
+using eonsim::fsi_mg_detail::patch_energy_delta;
+
+static int patch_energy_checks() {
+    const auto d=patch_energy_delta(2,1,2,{2,1,1,2},{1,-1},{3,1,1,5});
+    const double expected[]={-1,2,1,-2};
+    for (int i=0;i<4;++i) if (std::abs(d[i]-expected[i])>1e-13) return 1;
+    if (patch_energy_delta(1,0,1,{1},{},{1})[0]!=0) return 2;
+    try { patch_energy_delta(1,1,1,{-1},{1},{1}); return 3; }
+    catch (const std::domain_error&) {}
+    try { patch_energy_delta(2,1,1,{1,0,1,1},{1,0},{1,1}); return 4; }
+    catch (const std::invalid_argument&) {}
+    try { patch_energy_delta(1,1,1,{1},{},{1}); return 5; }
+    catch (const std::invalid_argument&) {}
+    return 0;
+}
+
 #include "eonsim/monolithic_fsi_mg.hpp"
 #include "../src/algebra/multigrid/coarse_space.hpp"
 #include <algorithm>
@@ -871,7 +889,10 @@ void run(MPI_Comm comm) {
 int main(int argc,char** argv) {
     PetscInitialize(&argc,&argv,nullptr,nullptr);
     int result=0;
-    try {run(PETSC_COMM_WORLD);}
+    try {
+        if(patch_energy_checks()) throw std::runtime_error("Patch energy verification failed");
+        run(PETSC_COMM_WORLD);
+    }
     catch(const std::exception& error) {std::cerr<<"Monolithic FSI MG verification failed: "<<error.what()<<'\n';result=1;}
     PetscFinalize(); return result;
 }

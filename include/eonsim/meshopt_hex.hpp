@@ -19,8 +19,8 @@ struct HexResult {
     int nonlinear_iterations=0,linear_iterations=0,rejected_trials=0;
     std::string status;
 };
-/// Serial conforming Q2/Q3 curved geometry optimization on the existing
-/// Hex entity space. Exterior and cross-material nodes are fixed. The input
+/// Distributed conforming Q2/Q3 curved geometry optimization on the existing
+/// Hex owner/ghost entity space. Coordinates use the same local ordering. Exterior and cross-material nodes are fixed. The input
 /// coordinates may already describe a curved map; they are not replaced by Q1.
 /// No curved file exporter or production curved fluid/solid solver is implied.
 HexResult optimize_hex(MPI_Comm,const MeshPartition&,const ScalarHexSpace&,

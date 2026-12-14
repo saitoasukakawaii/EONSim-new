@@ -10,6 +10,7 @@
 #include "eonsim/time_integration.hpp"
 #include "eonsim/fsi_domains.hpp"
 #include "eonsim/checkpoint.hpp"
+#include "eonsim/meshopt_gcl.hpp"
 #include "eonsim/fsi_element.hpp"
 #include "eonsim/fsi_pressure_operators.hpp"
 #include "eonsim/fsi_coupling_pattern.hpp"
@@ -172,7 +173,7 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
     if(config.inspect && !mesh.reference_projection)
         throw std::runtime_error("FSI inspect requires the reference_projection interface");
     const auto& f=config.fsi;
-    const bool coupled_mesh=f.mesh_elasticity_poisson.has_value();
+    const bool coupled_mesh=f.mesh_elasticity_poisson.has_value()||f.mesh_hyperelastic.has_value();
     const auto& outlets=f.domains.rcr_outlets;
     const bool moving_port=std::any_of(outlets.begin(),outlets.end(),[](const auto& outlet){return outlet.moving_plane_axis>=0;});
     std::map<int,std::size_t> outlet_by_tag;
@@ -663,6 +664,7 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
     const double loop_start=phase_clock();
     double last_accept=loop_start;
     std::vector<FsiStepMeshElasticity> step_mesh;
+    std::vector<FsiStepMeshHyperelastic> step_mesh_hyperelastic;
     FsiTrialState<Elastic> trial(accepted_state,config.time_integration.scheme);
     int prepared_mesh_step=0;
     while(clock.active(config.stop_after)) {
@@ -697,15 +699,26 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
             execution,system,workspace,accepted_state,maps,young_group,owned_young?&local_young:nullptr};
         if(coupled_mesh&&prepared_mesh_step!=step) {
             output_stage(comm,"accepted mesh elasticity setup",[&] {
-                if(step_mesh.empty()) step_mesh.reserve(std::count(fluid_cell.begin(),fluid_cell.end(),true));
-                step_mesh.clear();
+                const auto count=std::count(fluid_cell.begin(),fluid_cell.end(),true);
+                if(f.mesh_hyperelastic) {
+                    step_mesh_hyperelastic.clear();step_mesh_hyperelastic.reserve(count);
+                }else {
+                    step_mesh.clear();step_mesh.reserve(count);
+                }
                 for(std::size_t e=0;e<data.size();++e) {
                     if(!fluid_cell[e]) continue;
                     Tet4Vector::State<double> accepted_displacement;
                     for(int a=0;a<Tet4Topology::nodes;++a) for(int c=0;c<Space3::dimension;++c)
                         accepted_displacement[Tet4Vector::dof(a,c)]=physical[Layout::dof(mesh.cells[e].nodes[a],Layout::mesh_offset+c)];
-                    step_mesh.emplace_back(data[e].reference,accepted_displacement,*f.mesh_elasticity_poisson);
-                    data[e].step_mesh_elasticity=&step_mesh.back();
+                    if(f.mesh_hyperelastic) {
+                        const auto& m=*f.mesh_hyperelastic;
+                        step_mesh_hyperelastic.emplace_back(data[e].reference,accepted_displacement,
+                                                           m.poisson,m.weight_power,m.min_relative_volume);
+                        data[e].step_mesh_hyperelastic=&step_mesh_hyperelastic.back();
+                    }else {
+                        step_mesh.emplace_back(data[e].reference,accepted_displacement,*f.mesh_elasticity_poisson);
+                        data[e].step_mesh_elasticity=&step_mesh.back();
+                    }
                 }
             });
             prepared_mesh_step=step;
@@ -783,6 +796,7 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
         auto& next_reduced=alpha_step?trial.alpha_reduced:solved.values;
         double local[4]{},global[4]{},surface[8]{},old_volume=0,body_power=0,solve_end=0;
         std::array<double,4> min_quality{};
+        double mesh_shape_min=1.;
         std::array<double,5> stage_mass{},endpoint_mass{},support_history{};
         RcrTrial rcr_trial;
         const bool audit_power=execution.power_audit_step==-1||execution.power_audit_step==step;
@@ -877,6 +891,36 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
             trial.recover_endpoint(accepted_state,reduced,maps,reference_d,next,solved.values);
             if constexpr(!Elastic) trial.balance=rigid_residual({f.mass,f.damping,f.stiffness},reference_body,solid_dt,
                 solved.values[reduced.body_local],trial.fluid_force,mesh_dt);
+            // Stage and recovered endpoint must both satisfy accepted-volume
+            // and shape floors before time/history/checkpoint publication.
+            if(f.mesh_hyperelastic)trial_observation(comm,"nonlinear ALE quality",[&] {
+                const auto& m=*f.mesh_hyperelastic;
+                for(std::size_t e=0;e<data.size();++e)if(fluid_cell[e]) {
+                    const auto& g=data[e].step_mesh_hyperelastic->accepted_geometry;
+                    auto old=data[e].reference;
+                    if(m.linear_path_guard)for(int a=0;a<4;++a)for(int c=0;c<3;++c)
+                        old[a][c]+=physical[Layout::dof(mesh.cells[e].nodes[a],Layout::mesh_offset+c)];
+                    for(const auto* state:{&next,static_cast<const std::vector<double>*>(&next_physical)}) {
+                        auto x=data[e].reference;
+                        for(int a=0;a<4;++a)for(int c=0;c<3;++c) {
+                            x[a][c]+=(*state)[Layout::dof(mesh.cells[e].nodes[a],Layout::mesh_offset+c)];
+                            if(!std::isfinite(x[a][c]))throw StepRejected("Nonfinite nonlinear ALE trial coordinate");
+                        }
+                        double edges=0;
+                        for(int a=0;a<4;++a)for(int b=a+1;b<4;++b)
+                            for(int c=0;c<3;++c){const auto d=x[a][c]-x[b][c];edges+=d*d;}
+                        if(!(edges>0)||!std::isfinite(edges))throw StepRejected("Collapsed nonlinear ALE trial");
+                        const auto volume=tet4_geometry(x).volume;
+                        const auto ratio=12*std::pow(3*volume,2./3.)/edges;
+                        if(volume<g.volume*m.min_relative_volume||!(ratio>=m.min_mean_ratio))
+                            throw StepRejected("Nonlinear ALE geometry quality floor");
+                        mesh_shape_min=std::min(mesh_shape_min,ratio);
+                        if(m.linear_path_guard)(void)meshopt::linear_tet_gcl(old,x,m.min_relative_volume);
+                    }
+                }
+            });
+            if(f.mesh_hyperelastic&&f.mesh_hyperelastic->soft_min_mean_ratio>0)
+                collective::check(comm,MPI_Allreduce(MPI_IN_PLACE,&mesh_shape_min,1,MPI_DOUBLE,MPI_MIN,comm));
             min_quality=trial.validate_geometry(comm,mesh,f,fluid_cell,solid_cell,reference_d,mesh_dt,next,next_physical);
             double local_surface[8]{};
             output_stage(comm,"interface observation",[&] {
@@ -968,6 +1012,13 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
                 evaluation_time,dt,pressure,*observer,history_mode?&inputs:nullptr);
         }
         trial.commit(accepted_state,clock,next_reduced,next_physical,rcr_trial.state);
+        if(f.mesh_hyperelastic&&f.mesh_hyperelastic->soft_min_mean_ratio>0&&
+           mesh_shape_min<f.mesh_hyperelastic->soft_min_mean_ratio) {
+            const double cap=std::max(config.time_control.minimum_dt,dt*f.mesh_hyperelastic->quality_step_reduction);
+            clock.next_dt=std::min(clock.next_dt,cap);
+            if(mesh.rank==0)std::cout << "mesh_quality_dt_cap=" << clock.next_dt
+                << " mesh_mean_ratio_min=" << mesh_shape_min << '\n';
+        }
         result.fluid_force=trial.fluid_force;
         result.balance=trial.balance;
         result.position=trial.position;
