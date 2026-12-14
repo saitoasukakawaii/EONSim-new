@@ -32,6 +32,16 @@ b5f440bf 在 1115 通过 19 项回归，旧字段与 1071 一致。行 93410 在
 
 结构 LU 小算例四步与独立线性残量通过。官方窗口缺 J 许可，保留默认。 [PC-01～18](FSI_PC_8W.md)
 
+
+## FSI-07 · 2026-12-14 · Frozen structure PETSc regression
+
+The optional verify_pc_plan -pc_test_frozen_spectral replay reads the fixed 357-row
+block, 24 moment-preserving modes and 300 RHS via fsi_spectral.py.
+Job 1193 passed the prototype at 1/2/4 ranks with one residual restart
+inside the shared 100-iteration cap. Keep the negative controls 1187–1192.
+Eight overlapping local factors reached 307 rows. This is a small
+algebraic diagnostic, not evidence for production scale or FSI acceptance.
+
 ## PC-II D · ALE 阶段几何
 
 84ecad4f 在 1120 对 204705 个四面体与 38214 条压力行复核 B80 瞬时关系。末态体积导数与面通量差峰值 3.60e−20。跨时间步质量预算仍待独立审查。
