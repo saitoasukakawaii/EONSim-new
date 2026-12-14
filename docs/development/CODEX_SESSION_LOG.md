@@ -1,5 +1,16 @@
 # EONSim Codex Session Log
 
+## FSI-03 - Selected linear operator evidence
+
+Use -linear_operator_step N with -linear_evidence_prefix and optionally
+matching -fsi_weak_form_step N. Keep the original PETSc four-vector record.
+Require every rank's .rows file and the final .petsc marker. EONSimRows1
+stores global size, local half-open range, P alias flag, local initial guess
+then J rows and distinct P rows as row, count and column/value pairs.
+Only assembled unscaled equations without late guess plugins are eligible.
+P describes the KSP matrix, not the internal preconditioner factors.
+Historical four-vector archives remain incomplete.
+
 ## FSI-14 · 2026-12-14 · Swept Tet4 balance
 
 Check signed determinant Bernstein coefficients before integrating moving
