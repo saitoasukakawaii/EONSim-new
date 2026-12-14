@@ -26,31 +26,30 @@ PetscErrorCode apply_nodal_velocity(PC pc,Vec rhs,Vec solution) {
 // One indicator per pressure owner, independent of the number of local ASM blocks.
 struct PressureProjection {
     static constexpr int cap=16;
-    PetscOwner<Vec,VecDestroy> indicator,work;
+    PetscOwner<Vec,VecDestroy> columns[cap],work;
+    Vec basis[cap]{};
+    int owners=0;
     PetscBLASInt pivots[cap]{},dim=0;
     PetscScalar lu[cap*cap]{},rhs[cap]{};
     int rank=0;
     bool dirty=true;
     PetscErrorCode project(Vec v,PetscScalar* dst) {
         PetscFunctionBeginUser;
-        PetscInt n;
-        const PetscScalar* data;
-        PetscCall(VecGetLocalSize(v,&n));
-        PetscCall(VecGetArrayRead(v,&data));
-        PetscScalar sum=0;
-        for(PetscInt i=0;i<n;++i) sum+=data[i];
-        PetscCall(VecRestoreArrayRead(v,&data));
-        PetscCallMPI(MPI_Allgather(&sum,1,MPIU_SCALAR,dst,1,MPIU_SCALAR,
-                                    PetscObjectComm(reinterpret_cast<PetscObject>(v))));
+        PetscCall(VecMDot(v,dim,basis,dst));
         for(int i=0;i<dim;++i)
             PetscCheck(!PetscIsInfOrNanScalar(dst[i]),PETSC_COMM_SELF,PETSC_ERR_FP,"nonfinite pressure moment");
         PetscFunctionReturn(PETSC_SUCCESS);
     }
-    PetscErrorCode factor(Mat p) {
+    PetscErrorCode factor(Mat p,PC pc) {
         PetscFunctionBeginUser;
         for(int j=0;j<dim;++j) {
-            PetscCall(VecSet(indicator.get(),rank==j?1.:0.));
-            PetscCall(MatMult(p,indicator.get(),work.get()));
+            if(j<owners) PetscCall(VecSet(basis[j],rank==j?1.:0.));
+            PetscCall(MatMult(p,basis[j],work.get()));
+            // Enrich with one homogeneous ASM relaxation of each indicator.
+            if(dim>owners&&j<owners) {
+                PetscCall(PCApply(pc,work.get(),basis[j+owners]));
+                PetscCall(VecAYPX(basis[j+owners],-1.,basis[j]));
+            }
             PetscCall(project(work.get(),lu+j*dim));
         }
         PetscReal scale=0;
@@ -75,7 +74,11 @@ PetscErrorCode correct_pressure(KSP ksp,Vec b,Vec y,void* raw) {
     auto& s=*static_cast<PressureProjection*>(raw);
     Mat p=nullptr;
     PetscCall(KSPGetOperators(ksp,nullptr,&p));
-    if(s.dirty) PetscCall(s.factor(p));
+    if(s.dirty) {
+        PC pc;
+        PetscCall(KSPGetPC(ksp,&pc));
+        PetscCall(s.factor(p,pc));
+    }
     PetscCall(MatMult(p,y,s.work.get()));
     PetscCall(VecAYPX(s.work.get(),-1.,b));
     PetscCall(s.project(s.work.get(),s.rhs));
@@ -84,17 +87,20 @@ PetscErrorCode correct_pressure(KSP ksp,Vec b,Vec y,void* raw) {
     PetscCheck(!info,PETSC_COMM_SELF,PETSC_ERR_LIB,"pressure coarse solve failed");
     for(int i=0;i<s.dim;++i)
         PetscCheck(!PetscIsInfOrNanScalar(s.rhs[i]),PETSC_COMM_SELF,PETSC_ERR_FP,"nonfinite pressure correction");
-    PetscCall(VecShift(y,s.rhs[s.rank]));
+    PetscCall(VecMAXPY(y,s.dim,s.rhs,s.basis));
     PetscFunctionReturn(PETSC_SUCCESS);
 }
 void bind_pressure_projection(MPI_Comm comm,KSP sub,PcSchurUpdates& updates) {
     PetscBool enabled=PETSC_FALSE;
     EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-nodal_pressure_projection",&enabled,nullptr));
-    int local=enabled,votes=0,size=0;
+    PetscBool enrich=PETSC_FALSE;
+    EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-nodal_pressure_enrich",&enrich,nullptr));
+    int local=enabled+2*enrich,votes=0,size=0;
     MPI_Comm_size(comm,&size);
-    MPI_Allreduce(&local,&votes,1,MPI_INT,MPI_SUM,comm);
+    MPI_Allreduce(&local,&votes,1,MPI_INT,MPI_MAX,comm);
     if(!votes) return;
-    common_check(comm,votes==size&&size<=PressureProjection::cap,"pressure projection requires unanimous enable and <=16 owners");
+    common_check(comm,local==votes&&enabled&&size*(1+enrich)<=PressureProjection::cap,
+                 "pressure projection requires unanimous enable and at most 16 columns");
     PetscBool single=PETSC_FALSE,asmpc=PETSC_FALSE;
     PC pc=nullptr;
     EONSIM_PETSC(KSPGetPC(sub,&pc));
@@ -107,9 +113,14 @@ void bind_pressure_projection(MPI_Comm comm,KSP sub,PcSchurUpdates& updates) {
     EONSIM_PETSC(MatGetLocalSize(p,&m,&n));
     common_check(comm,m==n&&m>0,"pressure projection requires nonempty matching ownership");
     auto state=std::make_shared<PressureProjection>();
-    state->dim=size;
+    state->owners=size;
+    state->dim=size*(1+enrich);
     MPI_Comm_rank(comm,&state->rank);
-    EONSIM_PETSC(MatCreateVecs(p,state->indicator.put(),state->work.put()));
+    EONSIM_PETSC(MatCreateVecs(p,nullptr,state->work.put()));
+    for(int j=0;j<state->dim;++j) {
+        EONSIM_PETSC(VecDuplicate(state->work.get(),state->columns[j].put()));
+        state->basis[j]=state->columns[j].get();
+    }
     PetscOwner<PetscContainer,PetscContainerDestroy> holder;
     EONSIM_PETSC(PetscContainerCreate(comm,holder.put()));
     auto ref=std::make_unique<ProjectionHandle>(state);
