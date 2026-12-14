@@ -49,6 +49,14 @@ solid interface and history assembly require separate tests.
 
 CI selector fix 5692021 passed selection in run 49095643893; subsequent source commits d035742 (MPI/Huang), a340c22 (FSI tensor), b68a125 (curved Q2/Q3). Added MPI CLI and independent tests; no local compiled evidence. Formula checks are not production kernel evidence.
 
+
+## FSI-11 · 2026-12-14 · Packed nodal Schur read map
+
+Store compact node groups in one private vector and reserve the exact
+COO pattern size. Preserve the plan, collective coverage validation and
+fresh numerical inversion. Check verify_pc_plan on 1/2/4 ranks including
+partial groups, empty owners and singular updates. Timing remains unmeasured.
+
 ## PC-II B · 结构单层与局部聚合
 
 PC-II B（2026-12-13）a073278d 在 1111 通过 1/2/4 秩回归，1113 实际结构误差刚体投影范数比 0.9084。1114 rigid 和 1122 restart 60 均首校正触顶，1116 复核原门槛未过。1121 检查结构主块与消元响应。新增 -pc_plan_solid_modes aggregate，仅未缩放 physics；保持默认关闭，不作性能推荐。 1124 和 1126 的四秩单层 GMRES 发生 breakdown。仅对各秩一致确认的可逆数值对角阵用精确对角逆。非对角粗层仍用 GMRES。1131 的 1/2/4 秩回归通过。1133–1137 的 55 行聚合粗层能重现刚体方向，但外层仍触顶。点平滑器不再注入无效 ASM 子选项。 b50918e9 在 1139 通过 1/2/4 秩，1141 未消费选项归零，真残量仍未达标。
@@ -2441,3 +2449,11 @@ cc6e5ba9，Job 1052 使用原件重新积分 320 个区间。累计有符号缺�
 97f8e996，Job 1053。原生数值解的自由动量残量约 1.13e−16，解析插值的端面 PSPG 残量约 3.92e−7。保留静压差 FAIL 和原边界实现。[核验记录](../development/CLOSURE_05_06.md)
 
 PC-II C/D（2026-12-13）新增路径 A 独立 GAMG 回代与 nodal_upper 的身份核验，要求固定主速度、预登记协议和实际 shell。仅结构检查，站点禁筛，未签发资格。
+
+## FSI-09 - 2026-12-14 - Per-object Krylov totals
+
+Read the PETSc object ID and total iterations in existing rank reports.
+Difference totals only within one process lifetime and object ID. A shared
+Schur velocity KSP includes its other uses. Do not add totals across ranks
+or treat Krylov steps as timings. Verify against four successive solves
+with changing numeric values in verify_pc_plan.
