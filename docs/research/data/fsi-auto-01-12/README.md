@@ -66,6 +66,15 @@ original FP64 failures, solver and qualification paths unchanged.
 b5f440bf 在 1115 通过 19 项回归，旧字段与 1071 一致。行 93410 在阶段位移舍入出现显著放大，单元 43544 的 M94 偏差最大。1.14925、1.29383 两处 FAIL 均保留。 关联结构证据 431bc885 的 1146 多秩回归通过，1148 仍触顶。1150–1152 在 100 组小例真实结构输入上验证前后平滑和 24 维粗校正，局部基底加一层重叠后仍有 8 组残量未收缩。未推广。
 
 
+## FSI-10 / FSI-12 - Reuse the lower velocity response
+
+Experimental nodal_correction in the unscaled physics split. Apply LOWER
+once, then subtract H B p from the velocity in the PREONLY fluid result.
+Reuse the current nodal inverse and reacquire B after numeric updates.
+Reject FULL and auxiliary solves. Slurm 1230 found two velocity actions
+per outer step even with an independent FULL upper solve. Validate this
+replacement with per-object counters and independent residual replay.
+
 ## FSI-06 · 2026-12-14 · Local constrained interpolation
 
 Preserve coarse moments by solving in the patch constraint nullspace. Job 1161

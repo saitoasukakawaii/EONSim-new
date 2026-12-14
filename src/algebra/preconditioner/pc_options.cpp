@@ -38,10 +38,10 @@ int pressure_schur_requested(MPI_Comm comm) {
     char value[32]{}; PetscBool set=PETSC_FALSE;
     EONSIM_PETSC(PetscOptionsGetString(nullptr,nullptr,"-pc_plan_schur_approx",value,sizeof(value),&set));
     const std::string name=set?value:"diagonal";
-    int local=name=="diagonal"?1:name=="nodal"?2:name=="lsc"?3:name=="bfbt"?4:name=="pcd"?5:name=="added_mass"?6:name=="nodal_local_velocity"?7:name=="nodal_upper"?8:0,lo=0,hi=0;
+    int local=name=="diagonal"?1:name=="nodal"?2:name=="lsc"?3:name=="bfbt"?4:name=="pcd"?5:name=="added_mass"?6:name=="nodal_local_velocity"?7:name=="nodal_upper"?8:name=="nodal_correction"?9:0,lo=0,hi=0;
     collective::check(comm,MPI_Allreduce(&local,&lo,1,MPI_INT,MPI_MIN,comm));
     collective::check(comm,MPI_Allreduce(&local,&hi,1,MPI_INT,MPI_MAX,comm));
-    common_check(comm,lo==hi&&lo!=0,"Schur approximation must be diagonal, nodal, lsc, bfbt, pcd, added_mass, nodal_upper or nodal_local_velocity and identical on every rank");
+    common_check(comm,lo==hi&&lo!=0,"Schur approximation must be diagonal, nodal, lsc, bfbt, pcd, added_mass, nodal_correction, nodal_upper or nodal_local_velocity and identical on every rank");
     return local;
 }
 bool nodal_structure_requested(MPI_Comm comm,bool added_mass) {
@@ -141,7 +141,8 @@ PlanOptions read_plan_options(MPI_Comm comm,const std::string& recipe) {
     const int requested_pressure=pressure_schur_requested(comm);
     const bool local_velocity=requested_pressure==7;
     result.nodal_upper=requested_pressure==8;
-    const int pressure_approx=(local_velocity||result.nodal_upper)?2:requested_pressure;
+    result.nodal_correction=requested_pressure==9;
+    const int pressure_approx=(local_velocity||result.nodal_upper||result.nodal_correction)?2:requested_pressure;
     bool pcd_option=false;
     for(const char* option:{"-pc_plan_pcd_robin","-pc_plan_pcd_velocity_mass","-pc_plan_pcd_velocity_mass_weight"}) {
         PetscBool found=PETSC_FALSE; EONSIM_PETSC(PetscOptionsHasName(nullptr,nullptr,option,&found)); pcd_option=pcd_option||found;
@@ -177,7 +178,7 @@ void check_nodal_parent_scale(MPI_Comm comm,const std::string& prefix,PetscBool 
     common_check(comm,!scaled,"nodal_local_velocity requires an unscaled parent: -"+prefix+"ksp_diagonal_scale");
 }
 bool requires_flexible_outer(const PcBlock& node) {
-    return node.solid_modes==4||node.nodal_upper||node.coupled_velocity||node.monolithic_mg||node.rcr_ports||node.interface_patch||node.pressure_schur||node.field_amg_velocity||node.added_mass_schur||node.twolevel_velocity||node.gamg_velocity||node.boomeramg_velocity||
+    return node.solid_modes==4||node.nodal_correction||node.nodal_upper||node.coupled_velocity||node.monolithic_mg||node.rcr_ports||node.interface_patch||node.pressure_schur||node.field_amg_velocity||node.added_mass_schur||node.twolevel_velocity||node.gamg_velocity||node.boomeramg_velocity||
         std::any_of(node.children.begin(),node.children.end(),requires_flexible_outer);
 }
 } // namespace pc_detail
@@ -243,6 +244,16 @@ void validate_options(MPI_Comm comm,const PcBlock& node,const std::string& prefi
     if(node.schur) {
         const auto auxiliary=validate_schur_auxiliary_options(comm,prefix,node.children.at(1).name);
         const auto second=prefix+"fieldsplit_"+node.children.at(1).name;
+        if(node.nodal_correction) {
+            char factor[32]{},method[32]{};
+            PetscBool given=PETSC_FALSE,selected=PETSC_FALSE;
+            const auto err=PetscOptionsGetString(options,prefix.c_str(),"-pc_fieldsplit_schur_fact_type",
+                factor,sizeof(factor),&given);
+            const auto kerr=PetscOptionsGetString(options,prefix.c_str(),"-ksp_type",method,sizeof(method),&selected);
+            common_check(comm,!err&&!kerr&&!auxiliary.upper&&!auxiliary.inner&&node.nodal_schur&&
+                (!given||std::string(factor)=="lower")&&(!selected||std::string(method)==KSPPREONLY),
+                "nodal_correction requires PREONLY LOWER without auxiliary solvers at "+prefix);
+        }
         if(node.nodal_upper) {
             common_check(comm,auxiliary.upper&&node.nodal_schur,
                          "nodal_upper requires an independent FULL upper solver at "+prefix);
