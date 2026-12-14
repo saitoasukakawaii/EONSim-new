@@ -1,5 +1,15 @@
 # EONSim-new 当前实现、验证与开发边界
 
+## FSI-07 · 2026-12-14 · Frozen structure PETSc regression
+
+The optional verify_fsi_spectral.cpp replay reads the fixed 357-row
+block, 24 moment-preserving modes and 300 RHS via fsi_spectral.py.
+Job 1193 passed the prototype at 1/2/4 ranks with one residual restart
+inside the shared 100-iteration cap. Keep the negative controls 1187–1192.
+Eight overlapping local factors reached 307 rows. This is a small
+algebraic diagnostic, not evidence for production scale or FSI acceptance.
+
+
 ## PC-II B · 结构单层与局部聚合
 
 PC-II B（2026-12-13）a073278d 在 1111 通过 1/2/4 秩回归，1113 实际结构误差刚体投影范数比 0.9084。1114 rigid 和 1122 restart 60 均首校正触顶，1116 复核原门槛未过。1121 检查结构主块与消元响应。新增 -pc_plan_solid_modes aggregate，仅未缩放 physics；保持默认关闭，不作性能推荐。 1124 和 1126 的四秩单层 GMRES 发生 breakdown。仅对各秩一致确认的可逆数值对角阵用精确对角逆。非对角粗层仍用 GMRES。1131 的 1/2/4 秩回归通过。1133–1137 的 55 行聚合粗层能重现刚体方向，但外层仍触顶。点平滑器不再注入无效 ASM 子选项。 b50918e9 在 1139 通过 1/2/4 秩，1141 未消费选项归零，真残量仍未达标。

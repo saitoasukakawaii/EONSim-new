@@ -1,5 +1,15 @@
 # EONSim Codex Development Progress
 
+## FSI-07 · 2026-12-14 · Frozen structure PETSc regression
+
+The optional verify_fsi_spectral.cpp replay reads the fixed 357-row
+block, 24 moment-preserving modes and 300 RHS via fsi_spectral.py.
+Job 1193 passed the prototype at 1/2/4 ranks with one residual restart
+inside the shared 100-iteration cap. Keep the negative controls 1187–1192.
+Eight overlapping local factors reached 307 rows. This is a small
+algebraic diagnostic, not evidence for production scale or FSI acceptance.
+
+
 ## MOPT-01～15 · 2026-12-13
 
 Source follow-up: Huang metric MMPDE, distributed Tet4, Q2/Q3 curved Hex target optimization with closed-cube Jacobian certificate, opt-in monolithic weighted/tensor ALE, distributed MSH2 CLI. Actual Release and cross-repo tests remain pending. No production acceptance claimed.

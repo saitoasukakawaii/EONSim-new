@@ -1,5 +1,15 @@
 # EONSim Codex Task Queue
 
+## FSI-07 · 2026-12-14 · Frozen structure PETSc regression
+
+The optional verify_fsi_spectral.cpp replay reads the fixed 357-row
+block, 24 moment-preserving modes and 300 RHS via fsi_spectral.py.
+Job 1193 passed the prototype at 1/2/4 ranks with one residual restart
+inside the shared 100-iteration cap. Keep the negative controls 1187–1192.
+Eight overlapping local factors reached 307 rows. This is a small
+algebraic diagnostic, not evidence for production scale or FSI acceptance.
+
+
 ## MOPT-01～15 · 2026-12-13
 
 Check latest PR #140 Release/receipts, resolve concrete failures, then run EONMesh pinned real-backend integration. High-order file export and nonlinear hyperelastic monolithic ALE are outside the current demonstrated scope; performance scaling requires actual timings.
