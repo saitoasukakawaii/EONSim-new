@@ -2027,6 +2027,16 @@ void verify_projection(MPI_Comm comm,bool enrich) {
         EONSIM_PETSC(VecRestoreArrayRead(r.get(),&data));
         check(comm,PetscAbsScalar(moment)<1.e-11,"pressure moment not eliminated");
     }
+    if(enrich) {
+        // Exact block solves of the identity annihilate every smoothed column.
+        EONSIM_PETSC(MatZeroEntries(a.get()));
+        EONSIM_PETSC(MatShift(a.get(),1.));
+        updates.refresh(a.get());
+        EONSIM_PETSC(PetscPushErrorHandler(PetscReturnErrorHandler,nullptr));
+        const auto error=KSPSolve(ksp.get(),b.get(),x.get());
+        EONSIM_PETSC(PetscPopErrorHandler());
+        check(comm,error==PETSC_ERR_MAT_LU_ZRPVT,"degenerate enrichment accepted");
+    }
 }
 void run(MPI_Comm comm) {
     verify_projection(comm,false);
