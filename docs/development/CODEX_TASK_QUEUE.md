@@ -1,12 +1,18 @@
 # EONSim Codex Task Queue
 
-## FSI-17 / FSI-18 - Two adjacent correction directions
+## FSI-07 · 2026-12-14 · Rigid-mode Schwarz residual correction
 
-Optional -nonlinear_step_predict_history 2 with a positive prediction
-ordinal. Reapply the current Jacobian, use two projection passes and
-discard dependent history. Recheck the original residual. Preserve the
-single-direction default and existing retry and context invalidation.
-Slurm 1239 motivates a first-correction experiment. No timing claim.
+With rigid_ras, form E Q through E^4 Q for E = I - BA from constrained
+rigid seeds Q and restricted Schwarz B. Reorthogonalize twice and project
+onto at most 24 directions. Refresh on numeric setup. Reject whole-domain
+patches. Only the projected solve is replicated. No default change.
+
+Slurm 1213 and 1215, 397c1432, 1027 unknowns, four steps and 2+2 restart
+on 1/2/4 ranks, eight patches with overlap two and local LU. Independent
+residual ratios below 0.494. Continuous Krylov totals 386/436/536.
+1214 rejected strict two-rank rollback parity with fluid GAMG, last step
+107 vs 106. Investigate fluid leaves. No performance qualification.
+
 
 ## FSI-14 · 2026-12-14 · Swept Tet4 balance
 
@@ -32,6 +38,14 @@ Check latest PR #140 Release/receipts, resolve concrete failures, then run EONMe
 
 PC-II B（2026-12-13）a073278d 在 1111 通过 1/2/4 秩回归，1113 实际结构误差刚体投影范数比 0.9084。1114 rigid 和 1122 restart 60 均首校正触顶，1116 复核原门槛未过。1121 检查结构主块与消元响应。新增 -pc_plan_solid_modes aggregate，仅未缩放 physics；保持默认关闭，不作性能推荐。 1124 和 1126 的四秩单层 GMRES 发生 breakdown。仅对各秩一致确认的可逆数值对角阵用精确对角逆。非对角粗层仍用 GMRES。1131 的 1/2/4 秩回归通过。1133–1137 的 55 行聚合粗层能重现刚体方向，但外层仍触顶。点平滑器不再注入无效 ASM 子选项。 b50918e9 在 1139 通过 1/2/4 秩，1141 未消费选项归零，真残量仍未达标。
 
+
+## FSI-17 / FSI-18 - Two adjacent correction directions
+
+Optional -nonlinear_step_predict_history 2 with a positive prediction
+ordinal. Reapply the current Jacobian, use two projection passes and
+discard dependent history. Recheck the original residual. Preserve the
+single-direction default and existing retry and context invalidation.
+Slurm 1239 motivates a first-correction experiment. No timing claim.
 
 ## FSI-13 · 2026-12-14 · Incremental M94 diagnostic
 
