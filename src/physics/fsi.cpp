@@ -931,7 +931,7 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
         const auto& port_values=rcr_trial.observations;
         const double commit_end=phase_clock();
         if(!config.checkpoint.empty()&&(step%f.checkpoint_interval==0||!clock.active(config.stop_after)))
-            accepted_state.checkpoint(comm,config,mesh,signature,clock,step,Elastic);
+            accepted_state.checkpoint(comm,config,mesh,reduced,signature,clock,step,Elastic);
         const double checkpoint_end=phase_clock();
         if(audit_power) output_stage(comm,"signed interface power audit",[&] {
             const auto prefix=history_path("_power_step"+std::to_string(step)+"_rank"+std::to_string(mesh.rank));

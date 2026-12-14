@@ -293,9 +293,9 @@ int main(int argc, char* argv[])
             config.fsi_transfer_export=transfer_export;
             if(config.fsi_transfer_export||!config.fsi_import_state.empty()) {
                 if(!config.is(PhysicsModel::fsi)||!config.fsi.elastic||config.fsi.domains.solid_mesh.empty()
-                    ||config.fsi.domains.reference_projection||!config.fsi.domains.rcr_outlets.empty()
+                    ||config.fsi.domains.reference_projection
                     ||prepare||config.inspect)
-                    throw std::runtime_error("FSI transfer requires a conforming dual elastic solve without RCR");
+                    throw std::runtime_error("FSI transfer requires a conforming dual elastic solve");
                 if(!config.fsi_import_state.empty()&&!config.restart.empty())
                     throw std::runtime_error("FSI transfer import and native restart are mutually exclusive");
                 if(config.fsi_transfer_export&&config.checkpoint.empty())
