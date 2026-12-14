@@ -4,6 +4,7 @@
 #include "eonsim/schur_solver.hpp"
 #include "eonsim/monolithic_fsi_mg.hpp"
 #include <cmath>
+#include <memory>
 #include <limits>
 #include <memory>
 
@@ -19,6 +20,53 @@ PetscErrorCode apply_nodal_velocity(PC pc,Vec rhs,Vec solution) {
     Mat inverse=nullptr;
     PetscCall(PCShellGetContext(pc,&inverse));
     return MatMult(inverse,rhs,solution);
+}
+// The LOWER factor has already computed u0 and p. Finish u=u0-H*B*p
+// without another solve of the unmodified velocity right-hand side.
+struct NodalCorrection {
+    PetscOwner<Vec,VecDestroy> pressure,gradient,delta;
+    PetscOwner<Mat,MatDestroy> inverse;
+};
+PetscErrorCode destroy_nodal_correction(void* raw) {
+    delete static_cast<NodalCorrection*>(raw);
+    return PETSC_SUCCESS;
+}
+PetscErrorCode finish_nodal_correction(KSP solver,Vec,Vec x,void* raw) {
+    PetscFunctionBeginUser;
+    auto& state=*static_cast<NodalCorrection*>(raw);
+    PC pc;
+    Mat b=nullptr;
+    IS velocity=nullptr,pressure=nullptr;
+    PetscCall(KSPGetPC(solver,&pc));
+    // FieldSplit may replace its submatrices on a numerical refresh.
+    PetscCall(PCFieldSplitGetSchurBlocks(pc,nullptr,&b,nullptr,nullptr));
+    PetscCall(PCFieldSplitGetISByIndex(pc,0,&velocity));
+    PetscCall(PCFieldSplitGetISByIndex(pc,1,&pressure));
+    PetscCall(VecISCopy(x,pressure,SCATTER_REVERSE,state.pressure.get()));
+    PetscCall(MatMult(b,state.pressure.get(),state.gradient.get()));
+    PetscCall(MatMult(state.inverse.get(),state.gradient.get(),state.delta.get()));
+    PetscCall(VecISAXPY(x,velocity,-1.,state.delta.get()));
+    PetscFunctionReturn(PETSC_SUCCESS);
+}
+void bind_nodal_correction(MPI_Comm comm,KSP ksp,PC pc,Mat inverse) {
+    PetscBool single=PETSC_FALSE;
+    EONSIM_PETSC(PetscObjectTypeCompare(reinterpret_cast<PetscObject>(ksp),KSPPREONLY,&single));
+    common_check(comm,single,"nodal_correction requires PREONLY fluid solve");
+    Mat b=nullptr;
+    EONSIM_PETSC(PCFieldSplitGetSchurBlocks(pc,nullptr,&b,nullptr,nullptr));
+    auto state=std::make_unique<NodalCorrection>();
+    EONSIM_PETSC(MatCreateVecs(b,state->pressure.put(),state->gradient.put()));
+    EONSIM_PETSC(VecDuplicate(state->gradient.get(),state->delta.put()));
+    EONSIM_PETSC(PetscObjectReference(reinterpret_cast<PetscObject>(inverse)));
+    *state->inverse.put()=inverse;
+    PetscOwner<PetscContainer,PetscContainerDestroy> holder;
+    EONSIM_PETSC(PetscContainerCreate(comm,holder.put()));
+    EONSIM_PETSC(PetscContainerSetPointer(holder.get(),state.get()));
+    EONSIM_PETSC(PetscContainerSetUserDestroy(holder.get(),destroy_nodal_correction));
+    auto* context=state.release();
+    EONSIM_PETSC(PetscObjectCompose(reinterpret_cast<PetscObject>(ksp),"EONSimNodalCorrection",
+                                  reinterpret_cast<PetscObject>(holder.get())));
+    EONSIM_PETSC(KSPSetPostSolve(ksp,finish_nodal_correction,context));
 }
 void check_nodal_parent(MPI_Comm comm,KSP solver) {
     PetscBool scaled=PETSC_FALSE;
@@ -425,7 +473,8 @@ void configure(MPI_Comm comm,KSP ksp,const PcBlock& node,Mat root_matrix,PcSchur
     EONSIM_PETSC(PCSetType(pc,PCFIELDSPLIT));
     EONSIM_PETSC(PCFieldSplitSetType(pc,node.schur?PC_COMPOSITE_SCHUR:PC_COMPOSITE_MULTIPLICATIVE));
     if(node.schur) {
-        EONSIM_PETSC(PCFieldSplitSetSchurFactType(pc,PC_FIELDSPLIT_SCHUR_FACT_FULL));
+        EONSIM_PETSC(PCFieldSplitSetSchurFactType(pc,node.nodal_correction?
+            PC_FIELDSPLIT_SCHUR_FACT_LOWER:PC_FIELDSPLIT_SCHUR_FACT_FULL));
         schur_cache.set_preconditioner(comm,pc,node,root_matrix,updates);
     }
     for(const auto& child:node.children) {
@@ -457,6 +506,7 @@ void configure(MPI_Comm comm,KSP ksp,const PcBlock& node,Mat root_matrix,PcSchur
                 if(node.pressure_schur) configure_pressure_schur_pc(comm,sub,schur_cache.pressure.at(&node));
                 else configure(comm,sub,node.children.at(1),root_matrix,updates,schur_cache,report,false,true);
             },upper);
+        if(node.nodal_correction) bind_nodal_correction(comm,ksp,pc,schur_cache.nodal_inverse(node));
         return;
     }
     PetscInt count=0; SubSolvers sub;

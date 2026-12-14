@@ -644,8 +644,8 @@ void verify_nodal_schur(MPI_Comm comm,AlgebraLayout layout,Mat matrix) {
     int size=0;
     MPI_Comm_size(comm,&size);
     struct Case { std::string recipe,approximation; bool separate; };
-    for(const auto& [recipe,approximation,separate]:std::array<Case,5>{{
-            {"physics","nodal_upper",true},{"physics","nodal",false},{"physics","nodal_local_velocity",false},
+    for(const auto& [recipe,approximation,separate]:std::array<Case,6>{{
+            {"physics","nodal_correction",false},{"physics","nodal_upper",true},{"physics","nodal",false},{"physics","nodal_local_velocity",false},
             {"physics","nodal_local_velocity",true},{"hybrid","nodal",false}}}) {
         const bool upper_only=approximation=="nodal_upper";
         const bool local_velocity=approximation=="nodal_local_velocity";
@@ -690,7 +690,15 @@ void verify_nodal_schur(MPI_Comm comm,AlgebraLayout layout,Mat matrix) {
                 check(comm,rejected,"nodal_upper accepted absent, non-FULL or scaled upper KSP");
             }
         }
-        if(recipe=="physics"&&!separate) verify_nodal_parent_scaling(comm,plan,matrix,local_velocity);
+        if(approximation=="nodal_correction") {
+            check(comm,dynamics.nodal_correction&&plan.requires_unscaled_parent,"Missing lower correction");
+            ScopedOptions invalid;
+            invalid.set("-fieldsplit_fluid_pc_fieldsplit_schur_fact_type","full");
+            bool rejected=false;
+            try { validate_pc_plan_options(comm,outer.get(),plan); }
+            catch(const std::runtime_error&) { rejected=true; }
+            check(comm,rejected,"Nodal correction allowed a second velocity backsolve");
+        } else if(recipe=="physics"&&!separate) verify_nodal_parent_scaling(comm,plan,matrix,local_velocity);
         if(separate) {
             EONSIM_PETSC(KSPSetOptionsPrefix(outer.get(),"three_h_"));
             options.set("-three_h_ksp_diagonal_scale_fix","true");
@@ -758,7 +766,9 @@ void verify_nodal_schur(MPI_Comm comm,AlgebraLayout layout,Mat matrix) {
                 if(events) for(std::size_t i=0;i<names.size();++i)
                     check(comm,calls(names[i])-before[i]==(i<2?0:1),"Unexpected nodal event count");
             }
-            if(separate) {
+            // A direct child action precedes KSPSolve(outer), so update B
+            // from the same matrix generation as the refreshed nodal inverse.
+            if(separate||approximation=="nodal_correction") {
                 EONSIM_PETSC(KSPSetOperators(outer.get(),matrix,matrix));
                 EONSIM_PETSC(KSPSetUp(outer.get()));
                 fluid=child_solver(comm,outer.get(),0);
@@ -796,6 +806,43 @@ void verify_nodal_schur(MPI_Comm comm,AlgebraLayout layout,Mat matrix) {
                 verify_nodal_a00(comm,upper,oracle,factor,diagonal);
             } else if(separate) verify_nodal_schur_hooks(comm,dynamics_pc,pressure,oracle,factor,diagonal);
             else if(local_velocity) verify_nodal_a00(comm,velocity_ksp,oracle,factor,diagonal);
+            if(approximation=="nodal_correction") {
+                // Independent one-action oracle. The seven fluid rows are
+                // [p1,u2,u4,u6,p7,u8,u10]. H scales as 1/factor and B as factor.
+                Mat fmat=nullptr;
+                EONSIM_PETSC(KSPGetOperators(fluid,&fmat,nullptr));
+                PetscOwner<Vec,VecDestroy> load,lower,corrected;
+                EONSIM_PETSC(MatCreateVecs(fmat,lower.put(),load.put()));
+                EONSIM_PETSC(VecDuplicate(lower.get(),corrected.put()));
+                EONSIM_PETSC(VecSet(load.get(),1.));
+                EONSIM_PETSC(PCApply(dynamics_pc,load.get(),lower.get()));
+                EONSIM_PETSC(KSPSolve(fluid,load.get(),corrected.get()));
+                PetscInt lo,hi;
+                EONSIM_PETSC(VecGetOwnershipRange(lower.get(),&lo,&hi));
+                const PetscScalar *baseline=nullptr,*observed=nullptr;
+                EONSIM_PETSC(VecGetArrayRead(lower.get(),&baseline));
+                EONSIM_PETSC(VecGetArrayRead(corrected.get(),&observed));
+                double local_p[2]{},p[2]{};
+                for(int j=0;j<2;++j)
+                    if(lo<=4*j&&4*j<hi) local_p[j]=PetscRealPart(baseline[4*j-lo]);
+                MPI_Allreduce(local_p,p,2,MPI_DOUBLE,MPI_SUM,comm);
+                bool valid=true;
+                for(PetscInt row=lo;row<hi;++row) {
+                    double expected=PetscRealPart(baseline[row-lo]);
+                    for(PetscInt i=0;i<5;++i) if(row==oracle.fluid_rows[i])
+                        for(PetscInt k=0;k<5;++k)
+                            for(int j=0;j<2;++j)
+                                expected-=oracle.inverse(i,k,diagonal)*entry(oracle.roots[k],pressure[j])*p[j];
+                    if(!(std::abs(observed[row-lo]-expected)<1e-11)) {
+                        std::cerr<<"nodal correction phase="<<phase<<" row="<<row
+                                 <<" expected="<<expected<<" actual="<<observed[row-lo]<<std::endl;
+                        valid=false;
+                    }
+                }
+                EONSIM_PETSC(VecRestoreArrayRead(corrected.get(),&observed));
+                EONSIM_PETSC(VecRestoreArrayRead(lower.get(),&baseline));
+                check(comm,valid,"LOWER nodal velocity correction differs from the dense block action");
+            }
             EONSIM_PETSC(MatMult(matrix,exact.get(),rhs.get()));
             EONSIM_PETSC(VecSet(sol.get(),0.));
             EONSIM_PETSC(KSPSolve(outer.get(),rhs.get(),sol.get()));
