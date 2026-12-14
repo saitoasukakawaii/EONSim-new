@@ -87,7 +87,7 @@ PetscOwner<MatNullSpace,MatNullSpaceDestroy> solid_space(MPI_Comm comm,Mat matri
 struct SolidRas {
     PetscOwner<PC,PCDestroy> local;
     PetscOwner<KSP,KSPDestroy> coarse;
-    PetscOwner<Mat,MatDestroy> basis;
+    PetscOwner<Mat,MatDestroy> seeds,basis;
     PetscOwner<Vec,VecDestroy> residual,post,small_rhs,small_solution;
 };
 
@@ -107,6 +107,34 @@ PetscErrorCode solid_ras_setup(PC pc) {
     PetscCall(PCGetOperators(pc,nullptr,&a));
     PetscCall(PCSetOperators(s->local.get(),a,a));
     PetscCall(PCSetUp(s->local.get()));
+    // The error after one local action belongs to range(I-BA).
+    // Transport the rigid seeds into that range on the current operator.
+    PetscOwner<Mat,MatDestroy> filtered;
+    PetscCall(MatDuplicate(s->seeds.get(),MAT_DO_NOT_COPY_VALUES,filtered.put()));
+    PetscInt begin,end,n;
+    PetscCall(MatGetOwnershipRange(a,&begin,&end));
+    PetscCall(MatGetSize(filtered.get(),nullptr,&n));
+    PetscOwner<Vec,VecDestroy> mode;
+    PetscCall(VecDuplicate(s->post.get(),mode.put()));
+    for(PetscInt j=0;j<n;++j) {
+        PetscCall(MatGetColumnVector(s->seeds.get(),mode.get(),j));
+        PetscCall(MatMult(a,mode.get(),s->residual.get()));
+        PetscCall(PCApply(s->local.get(),s->residual.get(),s->post.get()));
+        PetscCall(VecAXPY(mode.get(),-1.,s->post.get()));
+        PetscReal length;
+        PetscCall(VecNormalize(mode.get(),&length));
+        PetscCheck(length>256.*PETSC_MACHINE_EPSILON,PetscObjectComm((PetscObject)pc),
+                   PETSC_ERR_ARG_WRONGSTATE,"Local solves eliminated a rigid mode");
+        const PetscScalar* values=nullptr;
+        PetscCall(VecGetArrayRead(mode.get(),&values));
+        for(PetscInt i=begin;i<end;++i)
+            PetscCall(MatSetValue(filtered.get(),i,j,values[i-begin],INSERT_VALUES));
+        PetscCall(VecRestoreArrayRead(mode.get(),&values));
+    }
+    PetscCall(MatAssemblyBegin(filtered.get(),MAT_FINAL_ASSEMBLY));
+    PetscCall(MatAssemblyEnd(filtered.get(),MAT_FINAL_ASSEMBLY));
+    s->basis=std::move(filtered);
+
     // A numerical refresh must never retain the previous coarse factors.
     PetscOwner<Mat,MatDestroy> projected;
     PetscCall(MatPtAP(a,s->basis.get(),MAT_INITIAL_MATRIX,PETSC_DEFAULT,projected.put()));
@@ -159,18 +187,18 @@ void configure_solid_ras(MPI_Comm comm,KSP ksp,PC pc,const PcBlock& node) {
     EONSIM_PETSC(MatNullSpaceGetVecs(modes.get(),nullptr,&n,&vectors));
     common_check(comm,n>0&&n<=6&&n<node.global,"rigid RAS needs a proper coarse space");
     auto state=std::make_unique<SolidRas>();
-    EONSIM_PETSC(MatCreateAIJ(comm,local,PETSC_DECIDE,node.global,n,n,nullptr,n,nullptr,state->basis.put()));
+    EONSIM_PETSC(MatCreateAIJ(comm,local,PETSC_DECIDE,node.global,n,n,nullptr,n,nullptr,state->seeds.put()));
     for(PetscInt j=0;j<n;++j) {
         const PetscScalar* values=nullptr;
         EONSIM_PETSC(VecGetArrayRead(vectors[j],&values));
         for(PetscInt i=0;i<local;++i)
-            EONSIM_PETSC(MatSetValue(state->basis.get(),begin+i,j,values[i],INSERT_VALUES));
+            EONSIM_PETSC(MatSetValue(state->seeds.get(),begin+i,j,values[i],INSERT_VALUES));
         EONSIM_PETSC(VecRestoreArrayRead(vectors[j],&values));
     }
-    EONSIM_PETSC(MatAssemblyBegin(state->basis.get(),MAT_FINAL_ASSEMBLY));
-    EONSIM_PETSC(MatAssemblyEnd(state->basis.get(),MAT_FINAL_ASSEMBLY));
+    EONSIM_PETSC(MatAssemblyBegin(state->seeds.get(),MAT_FINAL_ASSEMBLY));
+    EONSIM_PETSC(MatAssemblyEnd(state->seeds.get(),MAT_FINAL_ASSEMBLY));
     EONSIM_PETSC(MatCreateVecs(a,state->post.put(),state->residual.put()));
-    EONSIM_PETSC(MatCreateVecs(state->basis.get(),state->small_rhs.put(),nullptr));
+    EONSIM_PETSC(MatCreateVecs(state->seeds.get(),state->small_rhs.put(),nullptr));
     EONSIM_PETSC(VecDuplicate(state->small_rhs.get(),state->small_solution.put()));
     const char* prefix=nullptr;
     EONSIM_PETSC(KSPGetOptionsPrefix(ksp,&prefix));
