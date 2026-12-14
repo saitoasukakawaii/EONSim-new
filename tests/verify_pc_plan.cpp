@@ -1,3 +1,4 @@
+#include "../src/algebra/solver_diagnostics.hpp"
 #include <petscksp.h>
 #include <initializer_list>
 
@@ -708,6 +709,7 @@ void verify_nodal_schur(MPI_Comm comm,AlgebraLayout layout,Mat matrix) {
         EONSIM_PETSC(VecDuplicate(sol.get(),exact.put()));
         EONSIM_PETSC(VecDuplicate(rhs.get(),defect.put()));
         EONSIM_PETSC(VecSet(exact.get(),1.));
+        PetscInt accumulated=0;
         for(int phase=0;phase<4;++phase) {
             const double factor=phase==1?2.:1.;
             const bool diagonal=phase==2;
@@ -786,6 +788,18 @@ void verify_nodal_schur(MPI_Comm comm,AlgebraLayout layout,Mat matrix) {
             EONSIM_PETSC(MatMult(matrix,exact.get(),rhs.get()));
             EONSIM_PETSC(VecSet(sol.get(),0.));
             EONSIM_PETSC(KSPSolve(outer.get(),rhs.get(),sol.get()));
+            PetscInt latest;
+            EONSIM_PETSC(KSPGetIterationNumber(outer.get(),&latest));
+            accumulated+=latest;
+            PetscObjectId id;
+            EONSIM_PETSC(PetscObjectGetId(reinterpret_cast<PetscObject>(outer.get()),&id));
+            int local_rank=0;
+            MPI_Comm_rank(comm,&local_rank);
+            const auto report=eonsim::solver_diagnostics::local_solver_report(outer.get(),local_rank);
+            const auto first=report.substr(0,report.find('\n'));
+            check(comm,first.find(" ksp_object_id="+std::to_string(id)+" total_iterations="+
+                  std::to_string(accumulated)+" last_iterations="+std::to_string(latest)+" ")!=std::string::npos,
+                  "Solver diagnostics lost the per-object iteration history");
             KSPConvergedReason reason; EONSIM_PETSC(KSPGetConvergedReason(outer.get(),&reason));
             EONSIM_PETSC(MatMult(matrix,sol.get(),defect.get()));
             EONSIM_PETSC(VecAXPY(defect.get(),-1,rhs.get()));
