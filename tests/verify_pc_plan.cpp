@@ -753,7 +753,9 @@ void verify_nodal_schur(MPI_Comm comm,AlgebraLayout layout,Mat matrix) {
                 if(events) for(std::size_t i=0;i<names.size();++i)
                     check(comm,calls(names[i])-before[i]==(i<2?0:1),"Unexpected nodal event count");
             }
-            if(separate) {
+            // A direct child action precedes KSPSolve(outer), so update B
+            // from the same matrix generation as the refreshed nodal inverse.
+            if(separate||approximation=="nodal_correction") {
                 EONSIM_PETSC(KSPSetOperators(outer.get(),matrix,matrix));
                 EONSIM_PETSC(KSPSetUp(outer.get()));
                 fluid=child_solver(comm,outer.get(),0);
@@ -818,7 +820,11 @@ void verify_nodal_schur(MPI_Comm comm,AlgebraLayout layout,Mat matrix) {
                         for(PetscInt k=0;k<5;++k)
                             for(int j=0;j<2;++j)
                                 expected-=oracle.inverse(i,k,diagonal)*entry(oracle.roots[k],pressure[j])*p[j];
-                    valid=valid&&std::abs(observed[row-lo]-expected)<1e-11;
+                    if(!(std::abs(observed[row-lo]-expected)<1e-11)) {
+                        std::cerr<<"nodal correction phase="<<phase<<" row="<<row
+                                 <<" expected="<<expected<<" actual="<<observed[row-lo]<<std::endl;
+                        valid=false;
+                    }
                 }
                 EONSIM_PETSC(VecRestoreArrayRead(corrected.get(),&observed));
                 EONSIM_PETSC(VecRestoreArrayRead(lower.get(),&baseline));
