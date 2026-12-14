@@ -1,5 +1,12 @@
 # EONSim Codex Session Log
 
+## FSI-08 · 2026-12-14 · Explicit Schwarz leaf
+
+Skip GAMG-only option injection for an explicit ASM leaf. Reuse the
+collective vote to reject inconsistent LU/ASM requests. Check
+verify_pc_plan on 1/2/4 ranks and separate the monolithic RAS control
+from the frozen spectral diagnostic. No change to the production default.
+
 ## FSI-07 · 2026-12-14 · Rigid-mode Schwarz residual correction
 
 With rigid_ras, form E Q through E^4 Q for E = I - BA from constrained
