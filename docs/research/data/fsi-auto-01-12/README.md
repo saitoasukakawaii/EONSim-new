@@ -291,3 +291,11 @@ Keep original archives and private paths/specifications outside Git.
 The historical registry checks the signed summary, its input hashes and matching original files. Cross-code fields and full independent reconstruction remain separate scopes. Private archives are required to regenerate the receipts.
 
 PC-II C/D（2026-12-13）新增路径 A 独立 GAMG 回代与 nodal_upper 的身份核验，要求固定主速度、预登记协议和实际 shell。仅结构检查，站点禁筛，未签发资格。
+
+## FSI-09 - 2026-12-14 - Per-object Krylov totals
+
+Read the PETSc object ID and total iterations in existing rank reports.
+Difference totals only within one process lifetime and object ID. A shared
+Schur velocity KSP includes its other uses. Do not add totals across ranks
+or treat Krylov steps as timings. Verify against four successive solves
+with changing numeric values in verify_pc_plan.
