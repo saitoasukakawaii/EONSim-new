@@ -25,6 +25,33 @@ def determinant(a, cof):
     return sum(x*y for x, y in zip(a[0], cof[0]))
 
 
+def incremental_m94(gradient, young, poisson):
+    """Diagnostic FP64 first Piola stress from G=F-I, without forming det(F)-1.
+
+    For C=cof(F)-I and j=det(F)-1, write P=iso*(G-C)+q*(I+C).
+    This keeps the hydrostatic cancellation out of the order-one terms.
+    """
+    g = np.asarray(gradient, dtype=float)
+    require(g.shape == (3, 3) and np.isfinite(g).all(), "M94 gradient")
+    require(math.isfinite(young) and young > 0 and -1 < poisson < .5, "M94 material")
+    g = g.tolist()
+    minor = cofactor(g)
+    axes = range(3)
+    trace = math.fsum(g[i][i] for i in axes)
+    j = math.fsum([trace, *(minor[i][i] for i in axes), determinant(g, minor)])
+    require(math.isfinite(j) and j > -1, "M94 inverted or degenerate")
+    iso = young/(2*(1+poisson))*(1+j)**(-2/3)
+    excess = 2*trace + math.fsum(x*x for row in g for x in row)
+    q = (young/(3*(1-2*poisson))*j + iso*(j-excess/3))/(1+j)
+    result = np.empty((3, 3))
+    for i in axes:
+        for k in axes:
+            c = (trace if i == k else 0) - g[k][i] + minor[i][k]
+            result[i, k] = iso*(g[i][k]-c) + q*((i == k)+c)
+    require(np.isfinite(result).all(), "nonfinite M94 stress")
+    return result
+
+
 def element(x, d, acceleration, local, component, young, poisson, density, rounding=0):
     """Reference gradients from edge cofactors, M94 from F and J directly."""
     axes = range(3)
