@@ -1,5 +1,13 @@
 # EONSim-new 当前实现、验证与开发边界
 
+## FSI-17 / FSI-18 - Two adjacent correction directions
+
+Optional -nonlinear_step_predict_history 2 with a positive prediction
+ordinal. Reapply the current Jacobian, use two projection passes and
+discard dependent history. Recheck the original residual. Preserve the
+single-direction default and existing retry and context invalidation.
+Slurm 1239 motivates a first-correction experiment. No timing claim.
+
 ## FSI-14 · 2026-12-14 · Swept Tet4 balance
 
 Check signed determinant Bernstein coefficients before integrating moving
