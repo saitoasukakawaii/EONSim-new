@@ -1,3 +1,4 @@
+#include "../src/algebra/preconditioner/pc_internal.hpp"
 #include "../src/algebra/solver_diagnostics.hpp"
 #include <petscksp.h>
 #include <initializer_list>
@@ -2281,6 +2282,12 @@ void run(MPI_Comm comm) {
     }
     {
         ScopedOptions options;
+        for(bool veto:{false,true,false}) {
+            bool retain=!(veto&&rank==0);
+            PetscInt largest=rank+1;
+            EONSIM_PETSC(eonsim::pc_detail::ras_setup_vote(comm,largest,retain));
+            check(comm,retain==!veto&&largest==size,"rigid RAS vote or maximum diverged");
+        }
         options.set("-pc_plan_solid_modes","rigid_ras");
         auto ras_layout=pc_test_layout(rank,size);
         ras_layout.owned_reference_coordinates.assign(ras_layout.owned,{{0.,0.,0.}});

@@ -15,6 +15,17 @@ inline void common_check(MPI_Comm comm,bool good,const std::string& message) {
     if(any) throw std::runtime_error("PC plan: "+message);
 }
 
+// Use the existing patch-size reduction. One local opt-out keeps the
+// workspace transient on every rank, including ranks owning no solid rows.
+inline PetscErrorCode ras_setup_vote(MPI_Comm comm,PetscInt& largest,bool& retain) {
+    PetscFunctionBeginUser;
+    PetscInt vote[2]={largest,retain?0:1};
+    PetscCallMPI(MPI_Allreduce(MPI_IN_PLACE,vote,2,MPIU_INT,MPI_MAX,comm));
+    largest=vote[0];
+    retain=vote[1]==0;
+    PetscFunctionReturn(PETSC_SUCCESS);
+}
+
 struct PlanOptions {
     int solid_modes=0;
     int choice=0,velocity_solver=1,pressure_approx=1;
