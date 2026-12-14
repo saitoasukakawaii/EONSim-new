@@ -637,7 +637,17 @@ void verify_initial_jacobian(MPI_Comm comm,bool semantic)
     const auto stationary=run(optimized,true,7,0,false,false,true);
     require(stationary.iterations==0&&stationary.jacobian_assemblies==0&&stationary.user_schur_updates==0,
             "Converged retained state assembled or refreshed an unused Jacobian/Schur");
-    if(ranks==2) run(optimized,true,11,0,false,false,false,true);
+    if(ranks==2) {
+        const auto disabled=run(optimized,true,11,0,false,false,false,true);
+        const auto retained=run(optimized,true,12,0,false,false,false,true);
+        const auto restored=run(optimized,true,13,0,false);
+        const auto again=run(optimized,true,14,0,false);
+        require(!disabled.solver_reused&&retained.solver_reused&&!retained.initial_jacobian_deferred,
+                "A retained workspace lost the rank-local veto");
+        require(!restored.solver_reused&&restored.initial_jacobian_reuses==1&&
+                again.solver_reused&&again.initial_jacobian_deferred,
+                "Removing the veto did not replace the collective policy");
+    }
     for(const auto* option:{"-pc_plan_schur_approx","-schur_pc","-fieldsplit_velocity_pc_type",
             "-fieldsplit_pressure_pc_type","-ksp_rtol","-ksp_atol","-solver_rank_report","-nonlinear_initial_jacobian_reuse"})
         EONSIM_PETSC(PetscOptionsClearValue(nullptr,option));
