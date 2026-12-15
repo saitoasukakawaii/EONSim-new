@@ -11,9 +11,9 @@ inline void validate_fluid_coefficients(const FluidParameters& p,double tau,doub
         throw std::runtime_error("Invalid fluid material/time/stabilization");
 }
 
-template<class Scalar,class Coefficient>
+template<class Scalar,class Coefficient,class OldState>
 Tet4Flow::State<Scalar> fluid_residual(const SimplexGeometry<Tet4Topology,Scalar>& g,const FluidParameters& p,
-    const Tet4Flow::State<Scalar>& x,const Tet4Flow::State<double>& old,
+    const Tet4Flow::State<Scalar>& x,const OldState& old,
     const Tet4Topology::Nodal<Space3::Vector<Scalar>>& w,const Coefficient& tau,const Coefficient& grad_div)
 {
     validate_fluid_coefficients(p,primal(tau),primal(grad_div));
