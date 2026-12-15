@@ -542,7 +542,7 @@ Config parse_config(const std::filesystem::path& path,const std::string& yaml)
     }
     if(config.is(PhysicsModel::fsi)) {
         const auto f=root["fsi"];
-        keys(f,{"dt","steps","mass","damping","stiffness","pressure","density","viscosity","body","young","poisson","solid_density","thickness","material","domains","mesh_elasticity_poisson","mesh_hyperelastic","mesh_diffusion_power","mesh_diffusion_tensor","backflow_stabilization","stabilization_tau","stabilization_time_scale","stabilization_model","grad_div_viscosity","pressure_time","output_interval","pressure_face_history","checkpoint_interval","inlet","svfsi_time_integration"},"fsi");
+        keys(f,{"dt","steps","mass","damping","stiffness","pressure","density","viscosity","body","young","poisson","solid_density","thickness","material","domains","mesh_elasticity_poisson","mesh_hyperelastic","mesh_diffusion_power","mesh_diffusion_tensor","backflow_stabilization","stabilization_tau","stabilization_time_scale","stabilization_model","grad_div_viscosity","pressure_time","output_interval","pressure_face_history","checkpoint_interval","inlet","svfsi_time_integration","young_groups"},"fsi");
         if(f["stabilization_tau"]) {
             config.fsi.stabilization_tau=f["stabilization_tau"].as<double>();
             if(!(*config.fsi.stabilization_tau>0)||!std::isfinite(*config.fsi.stabilization_tau))
@@ -767,6 +767,20 @@ Config parse_config(const std::filesystem::path& path,const std::string& yaml)
                 throw std::runtime_error("fsi.svfsi_time_integration requires elastic FSI with generalized_alpha");
         }
         if(f["young"]) v.young=f["young"].as<double>();
+        if(const auto groups=f["young_groups"]){
+            if(!groups.IsSequence()||groups.size()==0||groups.size()>4096)
+                throw std::runtime_error("fsi.young_groups requires 1..4096 groups");
+            for(const auto& entry:groups){
+                keys(entry,{"value","cells"},"fsi.young_groups");
+                FsiConfig::YoungGroup g;g.value=entry["value"].as<double>();
+                auto cells=entry["cells"];
+                if(!cells.IsSequence()||cells.size()==0||cells.size()>100000)
+                    throw std::runtime_error("young group requires nonempty bounded cell IDs");
+                for(const auto& cell:cells)g.cells.push_back(cell.as<std::int64_t>());
+                std::sort(g.cells.begin(),g.cells.end());
+                v.young_groups.push_back(std::move(g));
+            }
+        }
         if(f["poisson"]) v.poisson=f["poisson"].as<double>();
         if(f["solid_density"]) v.solid_density=f["solid_density"].as<double>();
         if(f["thickness"]) v.thickness=f["thickness"].as<double>();
