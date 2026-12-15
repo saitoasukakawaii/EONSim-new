@@ -2045,6 +2045,27 @@ void verify_projection(MPI_Comm comm,bool enrich,bool adjoint=false) {
         check(comm,norm==0.,"stale pressure moments");
         EONSIM_PETSC(VecSet(b.get(),1.+rank));
     }
+    if(adjoint&&enrich) {
+        // Weak coupling gives nonzero smoothed columns, but their energy
+        // is quadratic in the coupling. Reject before publishing this LU.
+        PetscOwner<Mat,MatDestroy> saved;
+        EONSIM_PETSC(MatDuplicate(a.get(),MAT_COPY_VALUES,saved.put()));
+        EONSIM_PETSC(MatScale(a.get(),1.e-6));
+        EONSIM_PETSC(MatShift(a.get(),1.));
+        updates.refresh(a.get());
+        EONSIM_PETSC(PetscPushErrorHandler(PetscReturnErrorHandler,nullptr));
+        const auto error=KSPSolve(ksp.get(),b.get(),x.get());
+        EONSIM_PETSC(PetscPopErrorHandler());
+        check(comm,error==PETSC_ERR_MAT_LU_ZRPVT,"weak enrichment accepted");
+        EONSIM_PETSC(MatCopy(saved.get(),a.get(),SAME_NONZERO_PATTERN));
+        updates.refresh(a.get());
+        EONSIM_PETSC(KSPSolve(ksp.get(),b.get(),x.get()));
+        EONSIM_PETSC(MatMult(a.get(),x.get(),r.get()));
+        EONSIM_PETSC(VecAXPY(r.get(),-1.,b.get()));
+        PetscScalar sum=0.;
+        EONSIM_PETSC(VecSum(r.get(),&sum));
+        check(comm,PetscAbsScalar(sum)<1.e-10,"failed pressure generation reused");
+    }
     if(enrich) {
         // Exact block solves of the identity annihilate every smoothed column.
         EONSIM_PETSC(MatZeroEntries(a.get()));
