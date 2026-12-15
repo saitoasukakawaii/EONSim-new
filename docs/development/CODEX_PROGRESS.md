@@ -1345,3 +1345,7 @@ with changing numeric values in verify_pc_plan.
 ## FSI · 2026-12-14 · Shared trace audit
 
 Offline same-correction action attribution is available for an independently verified conforming Tet4 bundle. It makes no preconditioner decision.
+
+## 2026-12-15 | Snapshot evidence tools
+
+The pressure tube generator, field audit, native svFSI export, convergence/restart checks and analytic Womersley reference from 5d86e3f passed their 44 local tests at 2babf4b.
