@@ -307,7 +307,7 @@ void FsiAcceptedState::restore(const Config& config,const MeshPartition& mesh,st
         const auto& values=saved.fields.at("rcr_capacitor");
         for(std::size_t i=0;i<outlets.size();++i) outlet_state[i]={values[3*i],values[3*i+1],values[3*i+2]};
     }
-    body={saved.fields.at("rigid")[0],saved.fields.at("rigid")[1]}; clock.restore(saved.step,saved.time,saved.next_dt,config.inspect);
+    body={saved.fields.at("rigid")[0],saved.fields.at("rigid")[1]}; clock.restore(saved.step,saved.time,saved.next_dt,config.inspect,saved.time_correction);
     if(bdf2) {
         physical_history.previous=saved.fields.at("previous_physical");
         displacement_history.previous=saved.fields.at("previous_displacement");
@@ -491,7 +491,7 @@ void FsiAcceptedState::checkpoint(MPI_Comm comm,const Config& config,const MeshP
     const auto& outlets=config.fsi.domains.rcr_outlets;
     const bool bdf2=config.time_integration.scheme==TimeScheme::bdf2;
     const bool alpha=config.time_integration.scheme==TimeScheme::generalized_alpha;
-    Checkpoint saved{step,{{"reduced",accepted},{"physical",physical},{"solid_displacement",solid_d},{"rigid",{body.position,body.velocity}}},clock.time,clock.next_dt};
+    Checkpoint saved{step,{{"reduced",accepted},{"physical",physical},{"solid_displacement",solid_d},{"rigid",{body.position,body.velocity}}},clock.time,clock.next_dt,clock.correction()};
     if(!outlets.empty()) {
         auto& values=saved.fields["rcr_capacitor"];
         for(const auto& state:outlet_state) values.insert(values.end(),{state.capacitor,state.previous,state.rate});
