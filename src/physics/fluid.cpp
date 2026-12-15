@@ -232,7 +232,12 @@ FluidResult solve_fluid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
                 EONSIM_PETSC(VecSetValues(r,TriangleVector::dofs,load.ids.data(),residual.data(),ADD_VALUES));
             }
         };
-        result.nonlinear=system.solve(config.solver,accepted,bc,prescribed,assemble);
+        // A new effective derivative or stage map invalidates an adaptive PC
+        // even if diagonal drift alone would permit retaining the factor.
+        NonlinearAssemblyPhases phases;
+        if(transient) phases.preconditioner_context={dt,integration_dt,af,
+            f.stabilization_time_scale.value_or(integration_dt)};
+        result.nonlinear=system.solve(config.solver,accepted,bc,prescribed,assemble,phases);
         if(element_report) {
             // Rank-local totals for this completed solve, including final acceptance/reaction callbacks.
             EONSIM_PETSC(PetscSynchronizedPrintf(comm,
