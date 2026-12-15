@@ -10,6 +10,10 @@ Release PETSc 3.23.7 f3a3057, 1337 `mpirun -np N ./verify_pc_plan` (N=1,2,4), 13
 Track correction 3 sensitivity on two ranks with four ASM blocks. Require matched larger pressure operators before extrapolating.
 Release PETSc 3.23.7, c8af325, job 1329 `mpirun -np N ./verify_pc_plan` (N=1,2,4), job 1330 four ranks 308/238/243, independent residuals and fields passed.
 
+## 2026-12-15 | Velocity block metadata
+
+Require schur_vector_mpi1, mpi2, mpi4 and schur_vector_verification for 788fc92. No performance or long-run claim.
+
 ## FSI | 2026-12-14 | Volume-model pressure audit
 
 Extend stage checks to archived non-volume metrics only with their actual

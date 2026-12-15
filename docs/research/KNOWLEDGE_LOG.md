@@ -10,6 +10,10 @@ Release PETSc 3.23.7 f3a3057, 1337 `mpirun -np N ./verify_pc_plan` (N=1,2,4), 13
 Draft [Adjoint pressure moments](../../website/drafts/adjoint-pressure-moments.md) covers nonsymmetry, refresh cost and cancellation.
 Release PETSc 3.23.7, c8af325, job 1329 `mpirun -np N ./verify_pc_plan` (N=1,2,4), job 1330 four ranks 308/238/243, independent residuals and fields passed.
 
+## 2026-12-15 | Velocity block metadata
+
+788fc92 applies block metadata only after rank agreement and semantic checks. Compare matrix entries and direct fields separately. The four-rank fixture includes two empty owners.
+
 ## FSI | 2026-12-14 | Volume-model pressure audit
 
 [Pressure tests on moving Tet4](../../website/drafts/pressure-stage-audit.md)
