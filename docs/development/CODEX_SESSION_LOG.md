@@ -14,6 +14,10 @@ Release PETSc 3.23.7 f3a3057, 1337 `mpirun -np N ./verify_pc_plan` (N=1,2,4), 13
 First version 2b7fc16 missed the two-rank four-block goal (209 vs 199). Compensated sums gave 208, still 34 vs 25 at correction 3. Job 1332 independently replayed all 239 adjoint returns below 1.67e-13. No speed claim.
 Release PETSc 3.23.7, c8af325, job 1329 `mpirun -np N ./verify_pc_plan` (N=1,2,4), job 1330 four ranks 308/238/243, independent residuals and fields passed.
 
+## 2026-12-15 | Velocity block metadata
+
+Adapted 5d86e3f to the split inverse KSP callbacks at 788fc92. python -B tests/test_ci_selection.py found alias coverage differences. Mapping both entrypoints and extracted algebra modules restored all 44 checks.
+
 ## FSI | 2026-12-14 | Volume-model pressure audit
 
 Job 1300 captured every endpoint in two diagnostic four-rank trajectories
