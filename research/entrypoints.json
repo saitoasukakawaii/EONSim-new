@@ -181,6 +181,12 @@
       "canonical": "research/experiments/study_womersley.py",
       "role": "research_experiment",
       "purpose": "Pressure-driven Womersley flow on a rigid polygonal tube, in synthetic SI units."
+    },
+    {
+      "legacy": "scripts/study_womersley_checkpoints.py",
+      "canonical": "research/experiments/study_womersley_checkpoints.py",
+      "role": "research_experiment",
+      "purpose": "Sample accepted checkpoints on phase-aligned Womersley cycles."
     }
   ],
   "retained_scripts": [
@@ -298,6 +304,21 @@
       "path": "scripts/womersley_reference.py",
       "role": "analysis",
       "purpose": "Evaluate low-frequency flow and velocity amplitudes."
+    },
+    {
+      "path": "scripts/analyze_womersley.py",
+      "role": "analysis",
+      "purpose": "Audit accepted phases against the analytic reference."
+    },
+    {
+      "path": "scripts/compare_womersley.py",
+      "role": "analysis",
+      "purpose": "Compare nested fields on the same polygon."
+    },
+    {
+      "path": "scripts/analyze_svfsi_uniform_pressure.py",
+      "role": "analysis",
+      "purpose": "Check the discrete uniform pressure recurrence."
     }
   ],
   "additional_aliases": [
