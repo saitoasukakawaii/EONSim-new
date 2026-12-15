@@ -1,5 +1,9 @@
 # EONSim Codex Development Progress
 
+## 2026-12-15 | Compensated restart clock
+
+197fc91 retains v3 clock dimensions and adds an optional scalar correction. Native restart restores it after rank agreement. Legacy and neutral input default to zero.
+
 ## FSI | 2026-12-15 | Coarse conditioning
 
 Reject poorly conditioned adjoint pressure generations before reuse.
