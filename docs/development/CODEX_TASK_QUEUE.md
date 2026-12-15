@@ -1,5 +1,10 @@
 # EONSim Codex Task Queue
 
+## FSI | 2026-12-15 | Coarse conditioning
+
+Keep structural retention interaction open. Job 1335 missed the 3% goal with 245 vs 232.
+Release PETSc 3.23.7 f3a3057, 1337 `mpirun -np N ./verify_pc_plan` (N=1,2,4), 1338 residual and field gates passed.
+
 ## FSI | 2026-12-15 | Adjoint pressure projection
 
 Track correction 3 sensitivity on two ranks with four ASM blocks. Require matched larger pressure operators before extrapolating.

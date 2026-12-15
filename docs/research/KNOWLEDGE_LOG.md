@@ -1,5 +1,10 @@
 # EONSim Knowledge Log
 
+## FSI | 2026-12-15 | Coarse conditioning
+
+Updated [draft](../../website/drafts/adjoint-pressure-moments.md) with the near-dependence counterexample and risk screen.
+Release PETSc 3.23.7 f3a3057, 1337 `mpirun -np N ./verify_pc_plan` (N=1,2,4), 1338 residual and field gates passed.
+
 ## FSI | 2026-12-15 | Adjoint pressure projection
 
 Draft [Adjoint pressure moments](../../website/drafts/adjoint-pressure-moments.md) covers nonsymmetry, refresh cost and cancellation.

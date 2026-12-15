@@ -1,5 +1,10 @@
 # EONSim Codex Development Progress
 
+## FSI | 2026-12-15 | Coarse conditioning
+
+Reject poorly conditioned adjoint pressure generations before reuse.
+Release PETSc 3.23.7 f3a3057, 1337 `mpirun -np N ./verify_pc_plan` (N=1,2,4), 1338 residual and field gates passed.
+
 ## FSI | 2026-12-15 | Adjoint pressure projection
 
 Opt-in real pressure transpose columns and fused moments passed 1/2/4 ranks. Keep default explicit.
