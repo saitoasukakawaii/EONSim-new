@@ -1,5 +1,9 @@
 # EONSim Codex Development Progress
 
+## 2026-12-15 | Compensated restart clock
+
+197fc91 retains v3 clock dimensions and adds an optional scalar correction. Native restart restores it after rank agreement. Legacy and neutral input default to zero.
+
 ## FSI | 2026-12-15 | Coarse conditioning
 
 Reject poorly conditioned adjoint pressure generations before reuse.
@@ -1345,3 +1349,7 @@ with changing numeric values in verify_pc_plan.
 ## FSI · 2026-12-14 · Shared trace audit
 
 Offline same-correction action attribution is available for an independently verified conforming Tet4 bundle. It makes no preconditioner decision.
+
+## 2026-12-15 | Snapshot evidence tools
+
+The pressure tube generator, field audit, native svFSI export, convergence/restart checks and analytic Womersley reference from 5d86e3f passed their 44 local tests at 2babf4b.

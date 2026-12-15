@@ -1,5 +1,9 @@
 # EONSim Knowledge Log
 
+## 2026-12-15 | Compensated restart clock
+
+[Compensated time across restarts](../../website/drafts/compensated-restart-clock.md) — draft, 197fc91. Local standalone clock check passed. No speed claim.
+
 ## FSI | 2026-12-15 | Coarse conditioning
 
 Updated [draft](../../website/drafts/adjoint-pressure-moments.md) with the near-dependence counterexample and risk screen.
@@ -1149,3 +1153,7 @@ with changing numeric values in verify_pc_plan.
 ## FSI · 2026-12-14 · Shared trace audit
 
 [Shared trace attribution](../../website/drafts/fsi-shared-trace-actions.md) explains why summing nominal field residuals double counts wall rows and how to isolate a stale Jacobian action.
+
+## 2026-12-15 | Snapshot evidence tools
+
+Snapshot evidence tools (2babf4b). Use scripts/svfsi_restart_evidence.py together with scripts/audit_svfsi_convergence.py. Native record identity and residual acceptance are separate checks. Synthetic tests passed, no reference solver rerun.

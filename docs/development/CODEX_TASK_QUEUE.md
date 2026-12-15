@@ -1,5 +1,9 @@
 # EONSim Codex Task Queue
 
+## 2026-12-15 | Compensated restart clock
+
+Validate time_integration and checkpoint_publication(_mpi) on Linux. Keep snapshot 5d86e3f while independent ports remain under review. No historical production qualification inferred.
+
 ## FSI | 2026-12-15 | Coarse conditioning
 
 Keep structural retention interaction open. Job 1335 missed the 3% goal with 245 vs 232.
@@ -1239,3 +1243,7 @@ with changing numeric values in verify_pc_plan.
 ## FSI · 2026-12-14 · Shared trace audit
 
 Before applying the row audit to a new partition, check the state lift, row order and shared velocity aliases against that capture. Keep unrepresented rows separate.
+
+## 2026-12-15 | Snapshot evidence tools
+
+Keep 5d86e3f until remaining solver ports are reconciled. The 44 tests at 2babf4b do not qualify a production trajectory or the optional VTK reader.

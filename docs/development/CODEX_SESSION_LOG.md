@@ -1,5 +1,9 @@
 # EONSim Codex Session Log
 
+## 2026-12-15 | Compensated restart clock
+
+Ported the 5d86e3f clock regression in 197fc91. MinGW 8.1 failed inside filesystem headers. MSVC 2022 /std:c++17 /EHsc /Iinclude passed the standalone 12800-step block from tests/verify_time_integration.cpp. The zero-correction control diverged. HDF5/MPI validation belongs to checkpoint_publication and checkpoint_publication_mpi.
+
 ## FSI | 2026-12-15 | Coarse conditioning
 
 Job 1336 demonstrated a 0.00435 gap at nearly dependent synthetic columns. Stream one-norm probes through existing LU. Job 1338 confirmed 40 refreshes and 923 applications.
@@ -2518,3 +2522,7 @@ with changing numeric values in verify_pc_plan.
 ## FSI · 2026-12-14 · Shared trace audit
 
 At ec4df8c the weak bundle suite passed 9 tests. In job 1277 all 12 current and 8 lagged action records matched the separate owner/trace analysis from 1260 within 1e-12 relative. Direct endpoint comparisons had failed because the solver stores stage values. Shared mesh trace slots refer to velocity.
+
+## 2026-12-15 | Snapshot evidence tools
+
+Recovered 11 files from 5d86e3f at 2babf4b. Ran python -B -X utf8 tests/test_NAME.py for pressure_tube_audit (11), svfsi_convergence (7), svfsi_export (7), svfsi_restart_evidence (16) and womersley_reference (3). All 44 cases passed in the checkout.

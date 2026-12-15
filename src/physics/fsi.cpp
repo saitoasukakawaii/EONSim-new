@@ -506,11 +506,11 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
             accepted_state.restore(config,mesh,signature,clock,Elastic);
         });
         // A locally valid shard can still have a different time level.
-        const double local[]{double(clock.step),clock.time,clock.next_dt,physical_history.previous_dt,double(alpha_ready)};
-        double low[5],high[5];
-        collective::check(comm,MPI_Allreduce(local,low,5,MPI_DOUBLE,MPI_MIN,comm));
-        collective::check(comm,MPI_Allreduce(local,high,5,MPI_DOUBLE,MPI_MAX,comm));
-        if(!std::equal(low,low+5,high)) throw std::runtime_error("FSI checkpoint clocks or integration histories differ between ranks");
+        const double local[]{double(clock.step),clock.time,clock.next_dt,physical_history.previous_dt,double(alpha_ready),clock.correction()};
+        double low[6],high[6];
+        collective::check(comm,MPI_Allreduce(local,low,6,MPI_DOUBLE,MPI_MIN,comm));
+        collective::check(comm,MPI_Allreduce(local,high,6,MPI_DOUBLE,MPI_MAX,comm));
+        if(!std::equal(low,low+6,high)) throw std::runtime_error("FSI checkpoint clocks or integration histories differ between ranks");
     }
     if(mesh.reference_projection&&!config.restart.empty())output_stage(comm,"reference projection restart trace",[&] {
         for(const auto& row:mesh.trace_projection)for(int c=0;c<3;++c) {

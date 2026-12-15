@@ -11,6 +11,7 @@ struct Checkpoint {
     int step=0;
     std::map<std::string,std::vector<double>> fields;
     double time=0,next_dt=0;
+    double time_correction=0; ///< Optional v3 attribute, zero for legacy or neutral input.
 };
 enum class TimeScheme;
 /// Coordinate rank-local reads and agree on accepted clock and global history.
