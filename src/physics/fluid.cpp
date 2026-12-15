@@ -75,6 +75,7 @@ FluidResult solve_fluid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
     for(const auto& r:f.regions) signature_parameters.insert(signature_parameters.end(),{double(r.first),r.second.density,r.second.viscosity});
     if(bdf2) signature_parameters.insert(signature_parameters.end(),{20501.,2.});
     if(alpha) signature_parameters.insert(signature_parameters.end(),{20501.,3.,config.time_integration.rho_infinity});
+    if(f.stabilization_time_scale) signature_parameters.insert(signature_parameters.end(),{20505.,*f.stabilization_time_scale});
     if(f.stabilization_tau) signature_parameters.insert(signature_parameters.end(),{20503.,*f.stabilization_tau});
     if(f.grad_div_viscosity>0) signature_parameters.insert(signature_parameters.end(),{20509.,f.grad_div_viscosity});
     if(!config.time_control.events.empty()) {
@@ -179,7 +180,7 @@ FluidResult solve_fluid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
             double speed2=0;
             for(int c=0;c<Space3::dimension;++c) { double u=0; for(auto n:mesh.cells[e].nodes) u+=accepted[Tet4Flow::components*n+c]*Tet4Topology::mean_weight; speed2+=u*u; }
             const double h=std::cbrt(Tet4Topology::jacobian_scale*geometry[e].volume);
-            const double time=transient ? 2*material.density/integration_dt : 0;
+            const double time=transient ? 2*material.density/f.stabilization_time_scale.value_or(integration_dt) : 0;
             const double adv=f.mode==FluidConfig::Mode::stokes ? 0 : 2*material.density*std::sqrt(speed2)/h;
             const double visc=4*material.viscosity/(h*h);
             parameters.push_back({material.density,material.viscosity,transient?integration_dt:0,
@@ -231,7 +232,12 @@ FluidResult solve_fluid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
                 EONSIM_PETSC(VecSetValues(r,TriangleVector::dofs,load.ids.data(),residual.data(),ADD_VALUES));
             }
         };
-        result.nonlinear=system.solve(config.solver,accepted,bc,prescribed,assemble);
+        // A new effective derivative or stage map invalidates an adaptive PC
+        // even if diagonal drift alone would permit retaining the factor.
+        NonlinearAssemblyPhases phases;
+        if(transient) phases.preconditioner_context={dt,integration_dt,af,
+            f.stabilization_time_scale.value_or(integration_dt)};
+        result.nonlinear=system.solve(config.solver,accepted,bc,prescribed,assemble,phases);
         if(element_report) {
             // Rank-local totals for this completed solve, including final acceptance/reaction callbacks.
             EONSIM_PETSC(PetscSynchronizedPrintf(comm,
@@ -286,7 +292,7 @@ FluidResult solve_fluid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
         clock.accept();
         if(bdf2&&clock.at_event()) history.previous_dt=0;
         if(alpha&&clock.at_event()) alpha_ready=false;
-        if(!config.checkpoint.empty()) {
+        if(!config.checkpoint.empty()&&(step%f.checkpoint_interval==0||!clock.active(config.stop_after))) {
             Checkpoint saved{step,{{"fluid",accepted}},clock.time,clock.next_dt,clock.correction()};
             if(bdf2) { saved.fields["time_previous"]=history.previous; saved.fields["time_metadata"]={history.previous_dt}; }
             if(alpha) { saved.fields["time_rate"]=accepted_rate; saved.fields["time_metadata"]={alpha_ready?1.:0.}; }

@@ -1842,6 +1842,14 @@
           },
           "minItems": 1
         },
+        "checkpoint_interval": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "stabilization_time_scale": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
         "stabilization_tau": {
           "type": "number",
           "exclusiveMinimum": 0
@@ -1856,6 +1864,13 @@
         "mode"
       ],
       "allOf": [
+        {
+          "if": {"required": ["stabilization_time_scale"]},
+          "then": {
+            "properties": {"mode": {"const": "transient"}},
+            "not": {"required": ["stabilization_tau"]}
+          }
+        },
         {
           "if": {
             "required": [
