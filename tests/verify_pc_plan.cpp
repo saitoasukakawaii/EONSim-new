@@ -1972,7 +1972,7 @@ void verify_ras_scratch(MPI_Comm comm,int rank) {
 
 
 // Test the pressure action without the surrounding fluid factorization.
-void verify_projection(MPI_Comm comm,bool enrich) {
+void verify_projection(MPI_Comm comm,bool enrich,bool adjoint=false) {
     int rank=0,size=0;
     MPI_Comm_rank(comm,&rank);
     MPI_Comm_size(comm,&size);
@@ -2011,6 +2011,7 @@ void verify_projection(MPI_Comm comm,bool enrich) {
     }
     ScopedOptions enable;
     enable.set("-nodal_pressure_projection","true");
+    if(adjoint) enable.set("-nodal_pressure_adjoint_projection","true");
     if(enrich) enable.set("-nodal_pressure_enrich","true");
     pc_detail::bind_pressure_projection(comm,ksp.get(),updates);
     for(int step=0;step<2;++step) {
@@ -2041,6 +2042,8 @@ void verify_projection(MPI_Comm comm,bool enrich) {
 void run(MPI_Comm comm) {
     verify_projection(comm,false);
     verify_projection(comm,true);
+    verify_projection(comm,false,true);
+    verify_projection(comm,true,true);
     verify_factor_actions();
     int rank,size; MPI_Comm_rank(comm,&rank); MPI_Comm_size(comm,&size);
     check(comm,size==1||size==2||size==4,"Expected 1/2/4 ranks");
