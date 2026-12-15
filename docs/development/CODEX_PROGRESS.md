@@ -1,5 +1,9 @@
 # EONSim Codex Development Progress
 
+## 2026-12-15 | Tube launcher and script inventory
+
+a9c160a restores MPI seed receipts, aligned solver budgets and Linux cleanup confined to the launched session. 876ffc6 and 14d50b1 register the recovered tools while keeping historical imports.
+
 ## 2026-12-15 | Compensated restart clock
 
 197fc91 retains v3 clock dimensions and adds an optional scalar correction. Native restart restores it after rank agreement. Legacy and neutral input default to zero.
