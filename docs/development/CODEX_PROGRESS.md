@@ -1,5 +1,35 @@
 # EONSim Codex Development Progress
 
+## FSI | 2026-12-15 | Coarse conditioning
+
+Reject poorly conditioned adjoint pressure generations before reuse.
+Release PETSc 3.23.7 f3a3057, 1337 `mpirun -np N ./verify_pc_plan` (N=1,2,4), 1338 residual and field gates passed.
+
+## FSI | 2026-12-15 | Adjoint pressure projection
+
+Opt-in real pressure transpose columns and fused moments passed 1/2/4 ranks. Keep default explicit.
+Release PETSc 3.23.7, c8af325, job 1329 `mpirun -np N ./verify_pc_plan` (N=1,2,4), job 1330 four ranks 308/238/243, independent residuals and fields passed.
+
+## FSI | 2026-12-14 | Volume-model pressure audit
+
+The independent volume-model Tet4 pressure audit now returns nodal continuity
+and PSPG vectors plus instantaneous divergence and mesh volume rates.
+
+## FSI | 2026-12-14 | Pressure owner projection
+
+The physics nodal_correction path supports opt-in pressure owner indicators
+and ASM enrichment. The four-rank 1027-row test went from 308 to 239
+outer iterations at unchanged overlap. Keep both switches disabled by
+default. The single-rank test did more pressure solves despite fewer iterations.
+
+## FSI · 2026-12-14 · Rigid RAS workspace
+
+Rigid RAS now accepts an opt-in -solid_ras_retain_vectors true. Only temporary
+Vec storage lives with the shell. Direction filtering, projections and coarse
+factorization still run on each setup. In a four-step 1027-row regression the
+per-rank direction workspace took 25 creations instead of 200. Keep it off by
+default. No throughput qualification.
+
 ## FSI-08 · 2026-12-14 · Explicit Schwarz leaf
 
 Skip GAMG-only option injection for an explicit ASM leaf. Reuse the
@@ -1307,3 +1337,7 @@ Difference totals only within one process lifetime and object ID. A shared
 Schur velocity KSP includes its other uses. Do not add totals across ranks
 or treat Krylov steps as timings. Verify against four successive solves
 with changing numeric values in verify_pc_plan.
+
+## FSI · 2026-12-14 · Shared trace audit
+
+Offline same-correction action attribution is available for an independently verified conforming Tet4 bundle. It makes no preconditioner decision.

@@ -1,5 +1,35 @@
 # EONSim Knowledge Log
 
+## FSI | 2026-12-15 | Coarse conditioning
+
+Updated [draft](../../website/drafts/adjoint-pressure-moments.md) with the near-dependence counterexample and risk screen.
+Release PETSc 3.23.7 f3a3057, 1337 `mpirun -np N ./verify_pc_plan` (N=1,2,4), 1338 residual and field gates passed.
+
+## FSI | 2026-12-15 | Adjoint pressure projection
+
+Draft [Adjoint pressure moments](../../website/drafts/adjoint-pressure-moments.md) covers nonsymmetry, refresh cost and cancellation.
+Release PETSc 3.23.7, c8af325, job 1329 `mpirun -np N ./verify_pc_plan` (N=1,2,4), job 1330 four ranks 308/238/243, independent residuals and fields passed.
+
+## FSI | 2026-12-14 | Volume-model pressure audit
+
+[Pressure tests on moving Tet4](../../website/drafts/pressure-stage-audit.md)
+connects endpoint fields to independent weak vectors and identifies the
+accepted-speed and stage-convection terms.
+
+## FSI | 2026-12-14 | Pressure owner projection
+
+[Pressure owner projection](../../website/drafts/pressure-owner-projection.md)
+records the USER Schur approximation, enrichment order and communication
+tradeoff. Frozen permutations isolate local order only. Dynamic MPI
+comparisons still change ownership and partitions.
+
+## FSI · 2026-12-14 · Rigid RAS workspace
+
+[Repeated setup in rigid RAS](../../website/drafts/rigid-ras-scratch.md)
+explains the scope of the collective opt-in, storage accounting and the
+difference between a stable outer iteration count and identical arithmetic.
+Check rejected modes and a new layout before extending the lifetime.
+
 ## FSI-08 · 2026-12-14 · Explicit Schwarz leaf
 
 Skip GAMG-only option injection for an explicit ASM leaf. Reuse the
@@ -1111,3 +1141,7 @@ Difference totals only within one process lifetime and object ID. A shared
 Schur velocity KSP includes its other uses. Do not add totals across ranks
 or treat Krylov steps as timings. Verify against four successive solves
 with changing numeric values in verify_pc_plan.
+
+## FSI · 2026-12-14 · Shared trace audit
+
+[Shared trace attribution](../../website/drafts/fsi-shared-trace-actions.md) explains why summing nominal field residuals double counts wall rows and how to isolate a stale Jacobian action.

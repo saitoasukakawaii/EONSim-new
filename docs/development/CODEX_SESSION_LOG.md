@@ -1,5 +1,47 @@
 # EONSim Codex Session Log
 
+## FSI | 2026-12-15 | Coarse conditioning
+
+Job 1336 demonstrated a 0.00435 gap at nearly dependent synthetic columns. Stream one-norm probes through existing LU. Job 1338 confirmed 40 refreshes and 923 applications.
+Release PETSc 3.23.7 f3a3057, 1337 `mpirun -np N ./verify_pc_plan` (N=1,2,4), 1338 residual and field gates passed.
+
+## FSI | 2026-12-15 | Adjoint pressure projection
+
+First version 2b7fc16 missed the two-rank four-block goal (209 vs 199). Compensated sums gave 208, still 34 vs 25 at correction 3. Job 1332 independently replayed all 239 adjoint returns below 1.67e-13. No speed claim.
+Release PETSc 3.23.7, c8af325, job 1329 `mpirun -np N ./verify_pc_plan` (N=1,2,4), job 1330 four ranks 308/238/243, independent residuals and fields passed.
+
+## FSI | 2026-12-14 | Volume-model pressure audit
+
+Job 1300 captured every endpoint in two diagnostic four-rank trajectories
+with output_interval=1. Job 1303 recovered the missing moving boundary from
+solid connectivity. Job 1304 tested 0582041 against all eight stages and
+five synthetic or row attribution checks. The original output cadence in
+1291 remains the acceptance run. No mass tolerance was inferred.
+
+## FSI | 2026-12-14 | Pressure owner projection
+
+Built 08a89bf with Release PETSc 3.23.7 in job 1290. Direct moments
+and rank veto were exercised in verify_pc_plan on 1/2/4 ranks. Job 1291
+checked ten four-step trajectories against independent replay and five
+final fields. Jobs 1292 and 1293 checked restart, rebuild and injected
+batch failures. Job 1295 corrected the RSS parser. Discard the result of
+1289 because projecting before all columns were ready used stale vectors.
+Job 1283 used the wrong recipe and left the option unused.
+
+## FSI · 2026-12-14 · Rigid RAS workspace
+
+At a39c118 the same rigid RAS shell received eight setups. Implemented opt-in
+storage at 3391aca and direct action regression at 96da27c. Release PETSc
+3.23.7 job 1268 passed verify_pc_plan and verify_adaptive_pc on 1/2/4 ranks
+and verify_nonlinear_acceptance on 1/2. Earlier build 1257 had only one MPI
+slot. The new test compares a changing operator against a fresh shell and
+exercises a one-rank opt-out. A byte comparison failed in 1262. Even a fresh
+control differed from the earlier executable. Compare true residuals, fields
+and convergence separately. Job 1270 completed all solves but interleaved RSS
+labels broke the parser. Job 1271 rechecked the original streams without a
+new solve. See the draft for numerical scope. Fault injection in 1265 used
+3391aca and matched the prescribed reduced first step. No performance claim.
+
 ## FSI-08 · 2026-12-14 · Explicit Schwarz leaf
 
 Skip GAMG-only option injection for an explicit ASM leaf. Reuse the
@@ -2468,3 +2510,7 @@ Difference totals only within one process lifetime and object ID. A shared
 Schur velocity KSP includes its other uses. Do not add totals across ranks
 or treat Krylov steps as timings. Verify against four successive solves
 with changing numeric values in verify_pc_plan.
+
+## FSI · 2026-12-14 · Shared trace audit
+
+At ec4df8c the weak bundle suite passed 9 tests. In job 1277 all 12 current and 8 lagged action records matched the separate owner/trace analysis from 1260 within 1e-12 relative. Direct endpoint comparisons had failed because the solver stores stage values. Shared mesh trace slots refer to velocity.

@@ -1,5 +1,7 @@
 # ASYNC-01～12 · 在 Slurm 上分批运行与交接
 
+启动服务器算例时遵循 [Slurm 算例启动与排队规则](SLURM_CASE_START.md)。独立算例在预算内可批量提交，资源暂时不足时由 Slurm 排队。
+
 适用于单个 Slurm 集群、共享文件系统和已经构建的 Linux Release 工作树。入口为 [scripts/workflow](../../scripts/workflow)。提交进程安排首批作业后返回，普通 Python 控制进程随队列进度推进。可以在看到作业 ID 后结束当前 Agent 任务。等待期间这些脚本不调用模型。没有设置回调时，整批结束只产生本地文件。
 
 ## 先在服务器上试跑历史数据
