@@ -2011,6 +2011,14 @@ void verify_projection(MPI_Comm comm,bool enrich,bool adjoint=false) {
     }
     ScopedOptions enable;
     enable.set("-nodal_pressure_projection","true");
+    if(adjoint&&size>1) {
+        ScopedOptions mixed;
+        if(!rank) mixed.set("-nodal_pressure_adjoint_projection","true");
+        bool rejected=false;
+        try { pc_detail::bind_pressure_projection(comm,ksp.get(),updates); }
+        catch(const std::runtime_error&) { rejected=true; }
+        check(comm,rejected&&updates.refreshers.empty(),"adjoint option veto ignored");
+    }
     if(adjoint) enable.set("-nodal_pressure_adjoint_projection","true");
     if(enrich) enable.set("-nodal_pressure_enrich","true");
     pc_detail::bind_pressure_projection(comm,ksp.get(),updates);
@@ -2027,6 +2035,15 @@ void verify_projection(MPI_Comm comm,bool enrich,bool adjoint=false) {
         const auto moment=data[0]+data[1]+data[2]+data[3];
         EONSIM_PETSC(VecRestoreArrayRead(r.get(),&data));
         check(comm,PetscAbsScalar(moment)<1.e-11,"pressure moment not eliminated");
+    }
+    if(adjoint) {
+        // A zero right hand side after nonzero solves must not retain moments.
+        EONSIM_PETSC(VecSet(b.get(),0.));
+        EONSIM_PETSC(KSPSolve(ksp.get(),b.get(),x.get()));
+        PetscReal norm=0.;
+        EONSIM_PETSC(VecNorm(x.get(),NORM_2,&norm));
+        check(comm,norm==0.,"stale pressure moments");
+        EONSIM_PETSC(VecSet(b.get(),1.+rank));
     }
     if(enrich) {
         // Exact block solves of the identity annihilate every smoothed column.
