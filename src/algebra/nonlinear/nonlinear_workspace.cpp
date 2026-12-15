@@ -93,8 +93,10 @@ void NonlinearSystem::Workspace::initialize(MPI_Comm comm,const AlgebraLayout& l
         EONSIM_PETSC(KSPSetTolerances(ksp,1e-9,1e-13,PETSC_DEFAULT,500));
     }
     block=PETSC_FALSE; schur=PETSC_FALSE;
+    PetscBool vector_schur=PETSC_FALSE;
     char recipe_option[32]{}; PetscBool recipe_set=PETSC_FALSE;
     collective::local_stage(comm,"Nonlinear PC options",[&] {
+        EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-schur_velocity_block3",&vector_schur,nullptr));
         EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-schur_pc",&schur,nullptr));
         EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-block_pc",&block,nullptr));
         EONSIM_PETSC(PetscOptionsGetString(nullptr,nullptr,"-pc_recipe",recipe_option,sizeof(recipe_option),&recipe_set));
@@ -106,9 +108,11 @@ void NonlinearSystem::Workspace::initialize(MPI_Comm comm,const AlgebraLayout& l
     // Library clients bypass the CLI. Check positive and negative votes in
     // one round before any rank creates a fieldsplit or report callback.
     const bool conflict=(block&&schur)||(semantic&&(block||schur));
-    const int mode[]={conflict,semantic,!semantic,block,!block,schur,!schur,report,!report,rank_report,!rank_report};
-    int flags[11]{};
-    collective::check(comm,MPI_Allreduce(mode,flags,11,MPI_INT,MPI_MAX,comm));
+    const int mode[]={conflict,semantic,!semantic,block,!block,schur,!schur,report,!report,rank_report,!rank_report,vector_schur,!vector_schur};
+    int flags[13]{};
+    collective::check(comm,MPI_Allreduce(mode,flags,13,MPI_INT,MPI_MAX,comm));
+    if(flags[11]&&flags[12]) throw std::runtime_error("Schur velocity block3 option differs between ranks");
+    if(flags[11]&&flags[6]) throw std::runtime_error("Schur velocity block3 requires -schur_pc");
     if(flags[0]) throw std::runtime_error("Choose only one PC recipe, block_pc or schur_pc");
     if(flags[1]&&flags[2]) throw std::runtime_error("PC recipe enablement differs between ranks");
     if((flags[3]&&flags[4])||(flags[5]&&flags[6]))

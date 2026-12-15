@@ -195,6 +195,10 @@
     "scalar2d_failure": {"targets": ["eonsim"], "ranks": [1, 2, 4]},
     "scalar2d_space": {"targets": ["eonsim"], "ranks": [1, 2, 4]},
     "scalar2d_time": {"targets": ["eonsim"], "ranks": [1, 2, 4]},
+    "schur_vector_mpi1": {"targets": ["verify_schur_vector"], "ranks": [1]},
+    "schur_vector_mpi2": {"targets": ["verify_schur_vector"], "ranks": [2]},
+    "schur_vector_mpi4": {"targets": ["verify_schur_vector"], "ranks": [4]},
+    "schur_vector_verification": {"targets": ["eonsim"], "ranks": [1, 2, 4]},
     "schur_verification": {"targets": ["eonsim"], "ranks": [1, 2, 4]},
     "solid_alpha_verification": {"targets": ["eonsim"], "ranks": [1, 2, 4]},
     "lame_wall": {"targets": ["eonsim"], "ranks": [1, 2]},
@@ -210,6 +214,7 @@
     "nonmatching_output": {"targets": ["eonsim", "verify_nonmatching_output"], "ranks": [1, 2]}
   },
   "rules": [
+    {"paths": ["src/algebra/schur_solver.cpp", "include/eonsim/schur_solver.hpp", "src/algebra/nonlinear/nonlinear_workspace.cpp", "tests/verify_schur_vector.cpp", "tests/verify_schur_vector.py", "research/experiments/study_rigid_tube.py", "cmake/EONSimTests.cmake"], "tests": ["schur_vector_mpi1", "schur_vector_mpi2", "schur_vector_mpi4", "schur_vector_verification"], "python": []},
     {"paths":["include/eonsim/meshopt_kkt.hpp","src/meshopt/velocity_kkt.cpp","apps/meshopt_kkt_main.cpp","tests/verify_meshopt_kkt.py","include/eonsim/linear_system.hpp","src/core/petsc_runtime.cpp","src/algebra/linear_system.cpp","src/core/collective_stage.hpp","CMakeLists.txt","cmake/EONSimModules.cmake","cmake/EONSimTests.cmake"],"tests":["meshopt_velocity_kkt"],"python":[]},
     {"paths":["include/eonsim/meshopt_slide.hpp","src/meshopt/planar_slide.cpp","include/eonsim/meshopt_gcl.hpp","include/eonsim/meshopt_kernels.hpp","include/eonsim/meshopt.hpp","src/algebra/linear_system.cpp","src/core/petsc_runtime.cpp","src/meshopt/metric_deck.cpp","apps/meshopt_main.cpp","tests/verify_meshopt_slide.py","CMakeLists.txt","cmake/EONSimModules.cmake","cmake/EONSimTests.cmake",".github/workflows/mopt-planar-slide-contract.yml"],"tests":["meshopt_planar_slide"],"python":[]},
     {"paths":["apps/meshopt_mixed_main.cpp","include/eonsim/meshopt_mixed.hpp","src/meshopt/mixed_optimizer.cpp","include/eonsim/meshopt_metric.hpp","src/meshopt/metric_deck.cpp","include/eonsim/scalar3d_element.hpp","src/fem/scalar3d_element.cpp","src/mesh/gmsh3d.cpp","src/mesh/partition.cpp","src/algebra/linear_system.cpp","src/core/petsc_runtime.cpp","tests/verify_meshopt_mixed_cli.py","CMakeLists.txt","cmake/EONSimModules.cmake","cmake/EONSimTests.cmake",".github/workflows/mopt-mixed-cli-contract.yml"],"tests":["meshopt_mixed_cli"],"python":[]},
