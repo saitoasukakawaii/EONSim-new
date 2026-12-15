@@ -1,5 +1,9 @@
 # EONSim Codex Task Queue
 
+## 2026-12-15 | Tube launcher and script inventory
+
+Verify the isolated launcher on Linux including timeout, interruption and a surviving rank. Retain the historical snapshot as recoverable evidence. Do not infer a production pass from synthetic VTU cases.
+
 ## 2026-12-15 | Compensated restart clock
 
 Validate time_integration and checkpoint_publication(_mpi) on Linux. Keep snapshot 5d86e3f while independent ports remain under review. No historical production qualification inferred.

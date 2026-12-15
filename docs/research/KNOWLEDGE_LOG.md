@@ -1,5 +1,9 @@
 # EONSim Knowledge Log
 
+## 2026-12-15 | Tube launcher and script inventory
+
+The launcher must check both a complete success line and the return code. A successful launcher can still leave ranks in separate process groups. See tests/test_rigid_tube.py at a9c160a.
+
 ## 2026-12-15 | Compensated restart clock
 
 [Compensated time across restarts](../../website/drafts/compensated-restart-clock.md) — draft, 197fc91. Local standalone clock check passed. No speed claim.
