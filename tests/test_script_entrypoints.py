@@ -42,13 +42,13 @@ class ScriptEntrypoints(unittest.TestCase):
         canonical = {entry['canonical'] for entry in entries}
         self.assertEqual(len(entries), len(legacy))
         self.assertEqual(len(entries), len(canonical))
-        discovered = {str(path.relative_to(ROOT)) for pattern in
+        discovered = {path.relative_to(ROOT).as_posix() for pattern in
                       ('benchmark_*.py', 'profile_*.py', 'study_*.py')
                       for path in (ROOT / 'scripts').glob(pattern)}
         self.assertEqual(legacy, discovered)
         retained = {entry['path'] for entry in MANIFEST['retained_scripts']}
         self.assertEqual(legacy | retained,
-                         {str(path.relative_to(ROOT)) for path in (ROOT / 'scripts').glob('*.py')})
+                         {path.relative_to(ROOT).as_posix() for path in (ROOT / 'scripts').glob('*.py')})
         for entry in entries + MANIFEST['additional_aliases']:
             with self.subTest(entry=entry):
                 self.assertTrue((ROOT / entry['legacy']).is_file())

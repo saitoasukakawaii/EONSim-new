@@ -273,6 +273,31 @@
       "path": "scripts/verify_newton_scaling.py",
       "role": "validation_audit",
       "purpose": "Exact-arithmetic checks for the proposed scaling contract, not a PETSc test."
+    },
+    {
+      "path": "scripts/audit_pressure_tube.py",
+      "role": "analysis",
+      "purpose": "Check pressure-driven tube fields and harmonics."
+    },
+    {
+      "path": "scripts/audit_svfsi_convergence.py",
+      "role": "analysis",
+      "purpose": "Audit convergence from pinned svFSI logs."
+    },
+    {
+      "path": "scripts/export_svfsi_tube.py",
+      "role": "utility",
+      "purpose": "Export a conforming tube to the pinned svFSI input format."
+    },
+    {
+      "path": "scripts/svfsi_restart_evidence.py",
+      "role": "analysis",
+      "purpose": "Validate segmented svFSI logs and native restart records."
+    },
+    {
+      "path": "scripts/womersley_reference.py",
+      "role": "analysis",
+      "purpose": "Evaluate low-frequency flow and velocity amplitudes."
     }
   ],
   "additional_aliases": [
