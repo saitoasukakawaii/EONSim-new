@@ -1,5 +1,9 @@
 # EONSim Codex Task Queue
 
+## 2026-12-15 | Compensated restart clock
+
+Validate time_integration and checkpoint_publication(_mpi) on Linux. Keep snapshot 5d86e3f while independent ports remain under review. No historical production qualification inferred.
+
 ## FSI | 2026-12-15 | Coarse conditioning
 
 Keep structural retention interaction open. Job 1335 missed the 3% goal with 245 vs 232.

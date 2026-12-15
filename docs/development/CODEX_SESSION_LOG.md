@@ -1,5 +1,9 @@
 # EONSim Codex Session Log
 
+## 2026-12-15 | Compensated restart clock
+
+Ported the 5d86e3f clock regression in 197fc91. MinGW 8.1 failed inside filesystem headers. MSVC 2022 /std:c++17 /EHsc /Iinclude passed the standalone 12800-step block from tests/verify_time_integration.cpp. The zero-correction control diverged. HDF5/MPI validation belongs to checkpoint_publication and checkpoint_publication_mpi.
+
 ## FSI | 2026-12-15 | Coarse conditioning
 
 Job 1336 demonstrated a 0.00435 gap at nearly dependent synthetic columns. Stream one-norm probes through existing LU. Job 1338 confirmed 40 refreshes and 923 applications.

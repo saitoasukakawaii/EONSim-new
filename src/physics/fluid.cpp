@@ -94,7 +94,7 @@ FluidResult solve_fluid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
         const auto saved=read_standalone_checkpoint(comm,config.time_integration.scheme,false,[&] {
             return read_checkpoint(config.restart,mesh,signature,sizes);
         });
-        accepted=saved.fields.at("fluid"); clock.restore(saved.step,saved.time,saved.next_dt);
+        accepted=saved.fields.at("fluid"); clock.restore(saved.step,saved.time,saved.next_dt,false,saved.time_correction);
         if(bdf2) {
             history.previous=saved.fields.at("time_previous"); history.previous_dt=saved.fields.at("time_metadata")[0];
             if(history.previous_dt<0||history.previous_dt>saved.time||
@@ -287,7 +287,7 @@ FluidResult solve_fluid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
         if(bdf2&&clock.at_event()) history.previous_dt=0;
         if(alpha&&clock.at_event()) alpha_ready=false;
         if(!config.checkpoint.empty()) {
-            Checkpoint saved{step,{{"fluid",accepted}},clock.time,clock.next_dt};
+            Checkpoint saved{step,{{"fluid",accepted}},clock.time,clock.next_dt,clock.correction()};
             if(bdf2) { saved.fields["time_previous"]=history.previous; saved.fields["time_metadata"]={history.previous_dt}; }
             if(alpha) { saved.fields["time_rate"]=accepted_rate; saved.fields["time_metadata"]={alpha_ready?1.:0.}; }
             write_checkpoint(comm,config.checkpoint,mesh,signature,saved);
