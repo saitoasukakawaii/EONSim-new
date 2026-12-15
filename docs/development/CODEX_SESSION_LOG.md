@@ -42,6 +42,10 @@ labels broke the parser. Job 1271 rechecked the original streams without a
 new solve. See the draft for numerical scope. Fault injection in 1265 used
 3391aca and matched the prescribed reduced first step. No performance claim.
 
+## 2026-12-15 | Transient fluid diagnostics
+
+At fd6ed81, MSVC 2022 compiled boundary_waveforms.cpp and an 11-step driver using TimeStepper, time_derivative and AlphaStep. The maximum absolute discrepancy across 33 velocity/pressure pairs versus tests/verify_fluid_pressure_time.py expected() was 1.84e-16. Six schema acceptance/rejection examples passed. python -B tests/test_womersley_checkpoints.py passed four local tests with NumPy/SciPy/h5py.
+
 ## FSI-08 · 2026-12-14 · Explicit Schwarz leaf
 
 Skip GAMG-only option injection for an explicit ASM leaf. Reuse the

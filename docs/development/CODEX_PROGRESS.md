@@ -30,6 +30,10 @@ factorization still run on each setup. In a four-step 1027-row regression the
 per-rank direction workspace took 25 creations instead of 200. Keep it off by
 default. No throughput qualification.
 
+## 2026-12-15 | Transient fluid diagnostics
+
+From 5d86e3f, b6653f6 adds optional transient stabilization time and checkpoint cadence. fd6ed81 connects the existing adaptive PC to the fluid time map. 28ed42c restores phase and field comparison tools.
+
 ## FSI-08 · 2026-12-14 · Explicit Schwarz leaf
 
 Skip GAMG-only option injection for an explicit ASM leaf. Reuse the

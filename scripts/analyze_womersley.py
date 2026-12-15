@@ -161,6 +161,13 @@ class Study:
             with h5py.File(path/f'state_rank{rank}.h5','r') as file:
                 meta=file['metadata'][()]
                 clock=file['clock'][()]
+                if version==3:
+                    correction=np.asarray(file.attrs.get('time_correction',0.))
+                    if correction.shape!=() or not np.isfinite(correction) or abs(correction)>np.finfo(float).eps*expected_clock[0]:
+                        raise ValueError('Invalid compensation in native v3 clock')
+                    if rank and correction!=first_correction:
+                        raise ValueError('Inconsistent clock compensation across ranks')
+                    first_correction=correction
                 value=file['fluid'][()].reshape(-1,4)
             if len(meta)!=9 or tuple(meta[:3])!=(version,rank,self.definition['ranks']) or int(meta[8])!=step or int(meta[3])!=int(owned.sum()):
                 raise ValueError('Checkpoint metadata mismatch')

@@ -29,7 +29,9 @@ def checkpoint(work):
         raise ValueError('Invalid checkpoint pointer')
     path=work/'checkpoint'/generation
     manifest=(path/'manifest').read_text().split()
-    if len(manifest)!=sizes[marker] or manifest[0]!=marker:
+    if (len(manifest)!=sizes[marker] or manifest[0]!=marker or
+        int(manifest[1])<1 or int(manifest[2])<0 or float(manifest[3])<0 or
+        float(manifest[4])<=0 or not all(math.isfinite(float(v)) for v in manifest[3:])):
         raise ValueError('Incomplete checkpoint')
     return path,int(manifest[2])
 
@@ -91,8 +93,7 @@ def main():
     if args.chord:
         # PETSc accepts -2 through the options database: rebuild once, then
         # reuse. -1 is an API-only policy and is rejected by SNESSetFromOptions.
-        # EONSim creates a fresh SNES per accepted-step solve, so this does not
-        # reuse a Jacobian across physical time steps.
+        # Explicit Jacobian lag opts out of cross-solve workspace reuse.
         solver_options.extend(('-snes_lag_jacobian','-2'))
     if args.velocity_block3:
         solver_options.append('-schur_velocity_block3')

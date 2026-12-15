@@ -80,6 +80,11 @@ class Scientific(unittest.TestCase):
                 out['fluid'] = np.arange(8.)
             np.testing.assert_array_equal(study.state(3)[:,0],[4.,0.])
             with h5py.File(path,'r+') as out:
+                out.attrs['time_correction'] = 1.
+            with self.assertRaisesRegex(ValueError,'compensation'):
+                study.state(3)
+            with h5py.File(path,'r+') as out:
+                del out.attrs['time_correction']
                 out['clock'][0] = .15
             with self.assertRaisesRegex(ValueError,'clock'):
                 study.state(3)
@@ -108,4 +113,3 @@ class Scientific(unittest.TestCase):
 
 if __name__=='__main__':
     unittest.main()
-
