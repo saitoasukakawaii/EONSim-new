@@ -38,6 +38,10 @@ explains the scope of the collective opt-in, storage accounting and the
 difference between a stable outer iteration count and identical arithmetic.
 Check rejected modes and a new layout before extending the lifetime.
 
+## 2026-12-15 | Transient fluid diagnostics
+
+[Transient diagnostics](FLUID_SNAPSHOT_PORT.md) — numerical controls and independent field checks from 5d86e3f. Synthetic pressure recurrence does not certify a reference execution.
+
 ## FSI-08 · 2026-12-14 · Explicit Schwarz leaf
 
 Skip GAMG-only option injection for an explicit ASM leaf. Reuse the

@@ -37,6 +37,10 @@ remaining 220 vs 308 iterations with four fluid blocks and eight solid blocks.
 Hold membership fixed before attributing any difference to MPI. Keep the
 scratch option experimental and the numerical refresh mandatory.
 
+## 2026-12-15 | Transient fluid diagnostics
+
+Require the MPI field, factor, cadence and restart tests. Historical long cycles, real VTK svFSI output and the performance of alternative preconditioners remain unqualified.
+
 ## FSI-08 · 2026-12-14 · Explicit Schwarz leaf
 
 Skip GAMG-only option injection for an explicit ASM leaf. Reuse the
