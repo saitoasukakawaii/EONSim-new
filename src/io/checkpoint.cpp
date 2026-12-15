@@ -16,22 +16,23 @@ namespace eonsim {
 // accepted clock, integration history and (solid only) global BE energy.
 Checkpoint read_standalone_checkpoint(MPI_Comm comm,TimeScheme scheme,bool solid,const std::function<Checkpoint()>& read) {
     Checkpoint saved;
-    double values[5]{},lo[5],hi[5];
+    double values[6]{},lo[6],hi[6];
     collective::local_stage(comm,"Standalone restart",[&] {
         saved=read();
         values[0]=saved.step;
         values[1]=saved.time;
         values[2]=saved.next_dt;
+        values[5]=saved.time_correction;
         if(scheme!=TimeScheme::backward_euler)
             values[3]=saved.fields.at("time_metadata").at(0);
         if(solid) values[4]=saved.fields.at("energy").at(0);
         for(double value:values) if(!std::isfinite(value))
             throw std::runtime_error("Nonfinite restart clock/history");
     });
-    collective::check(comm,MPI_Allreduce(values,lo,5,MPI_DOUBLE,MPI_MIN,comm));
-    collective::check(comm,MPI_Allreduce(values,hi,5,MPI_DOUBLE,MPI_MAX,comm));
-    constexpr const char* names[]{"step","time","next_dt","time_metadata","energy"};
-    for(int i=0;i<5;++i) if(lo[i]!=hi[i])
+    collective::check(comm,MPI_Allreduce(values,lo,6,MPI_DOUBLE,MPI_MIN,comm));
+    collective::check(comm,MPI_Allreduce(values,hi,6,MPI_DOUBLE,MPI_MAX,comm));
+    constexpr const char* names[]{"step","time","next_dt","time_metadata","energy","time_correction"};
+    for(int i=0;i<6;++i) if(lo[i]!=hi[i])
         throw std::runtime_error(std::string("Inconsistent standalone restart across ranks: ")+names[i]);
     return saved;
 }
@@ -98,18 +99,19 @@ void write_checkpoint(MPI_Comm comm,const std::filesystem::path& dir,const MeshP
                       std::uint64_t signature,const Checkpoint& state)
 {
     stage(comm,"validation",[&] {
-        if(state.step<0||state.time<0||!(state.next_dt>0)||!std::isfinite(state.time+state.next_dt))
+        if(state.step<0||state.time<0||!(state.next_dt>0)||!std::isfinite(state.time+state.next_dt)||
+           !std::isfinite(state.time_correction)||std::abs(state.time_correction)>std::numeric_limits<double>::epsilon()*state.time)
             throw std::runtime_error("Invalid accepted checkpoint clock");
         int rank,ranks; MPI_Comm_rank(comm,&rank); MPI_Comm_size(comm,&ranks);
         if(mesh.rank!=rank||mesh.ranks!=ranks) throw std::runtime_error("Checkpoint communicator/layout mismatch");
     });
     // Validation above guarantees finite values. Reduce both extrema in
     // one latency round without converting the accepted clock to a tolerance.
-    const double clock[]={double(state.step),state.time,state.next_dt,
-                          -double(state.step),-state.time,-state.next_dt};
-    double extrema[6];
-    collective::check(comm,MPI_Allreduce(clock,extrema,6,MPI_DOUBLE,MPI_MAX,comm));
-    for(int i=0;i<3;++i) if(extrema[i]!=-extrema[i+3])
+    const double clock[]={double(state.step),state.time,state.next_dt,state.time_correction,
+                          -double(state.step),-state.time,-state.next_dt,-state.time_correction};
+    double extrema[8];
+    collective::check(comm,MPI_Allreduce(clock,extrema,8,MPI_DOUBLE,MPI_MAX,comm));
+    for(int i=0;i<4;++i) if(extrema[i]!=-extrema[i+4])
         throw std::runtime_error("Inconsistent accepted checkpoint clock across ranks");
     // A decimal uint64_t has at most 20 digits. Broadcast a single bounded
     // name so no rank needs an allocation between the two publication phases.
@@ -133,6 +135,13 @@ void write_checkpoint(MPI_Comm comm,const std::filesystem::path& dir,const MeshP
             static_cast<std::uint64_t>(mesh.global_cells),signature,static_cast<std::uint64_t>(state.step)};
         write(file.id,"metadata",H5T_NATIVE_UINT64,9,meta);
         write(file.id,"clock",H5T_NATIVE_DOUBLE,2,clock+1);
+        // Preserve the v3 manifest, field inventory and two-value clock dataset.
+        if(state.time_correction!=0) {
+            Handle space(H5Screate(H5S_SCALAR),H5Sclose);
+            Handle attr(H5Acreate2(file.id,"time_correction",H5T_IEEE_F64LE,space.id,H5P_DEFAULT,H5P_DEFAULT),H5Aclose);
+            check(H5Awrite(attr.id,H5T_NATIVE_DOUBLE,&state.time_correction));
+            attr.finish(); space.finish();
+        }
         for(const auto& field:state.fields) {
             for(double x:field.second) if(!std::isfinite(x)) throw std::runtime_error("Nonfinite accepted checkpoint field");
             write(file.id,field.first.c_str(),H5T_NATIVE_DOUBLE,field.second.size(),field.second.data());
@@ -170,6 +179,18 @@ Checkpoint read_checkpoint(const std::filesystem::path& dir,const MeshPartition&
         throw std::runtime_error("Checkpoint mesh/partition/physics mismatch");
     Checkpoint state; state.step=step;
     double clock[2]; read(file.id,"clock",H5T_NATIVE_DOUBLE,2,clock); state.time=clock[0]; state.next_dt=clock[1];
+    const auto present=H5Aexists(file.id,"time_correction");
+    check(present);
+    if(present>0) {
+        Handle attr(H5Aopen(file.id,"time_correction",H5P_DEFAULT),H5Aclose);
+        Handle space(H5Aget_space(attr.id),H5Sclose);
+        Handle type(H5Aget_type(attr.id),H5Tclose);
+        if(H5Sget_simple_extent_type(space.id)!=H5S_SCALAR || H5Tequal(type.id,H5T_IEEE_F64LE)<=0)
+            throw std::runtime_error("Invalid checkpoint correction attribute");
+        check(H5Aread(attr.id,H5T_NATIVE_DOUBLE,&state.time_correction));
+        if(!std::isfinite(state.time_correction)||std::abs(state.time_correction)>std::numeric_limits<double>::epsilon()*time)
+            throw std::runtime_error("Invalid checkpoint time correction");
+    }
     if(state.time!=time||state.next_dt!=next_dt) throw std::runtime_error("Checkpoint clock/manifest mismatch");
     for(const auto& field:sizes) {
         auto& values=state.fields[field.first]; values.resize(field.second);

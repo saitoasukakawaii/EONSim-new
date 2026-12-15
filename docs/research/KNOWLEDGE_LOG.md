@@ -1,5 +1,9 @@
 # EONSim Knowledge Log
 
+## 2026-12-15 | Compensated restart clock
+
+[Compensated time across restarts](../../website/drafts/compensated-restart-clock.md) — draft, 197fc91. Local standalone clock check passed. No speed claim.
+
 ## FSI | 2026-12-15 | Coarse conditioning
 
 Updated [draft](../../website/drafts/adjoint-pressure-moments.md) with the near-dependence counterexample and risk screen.
