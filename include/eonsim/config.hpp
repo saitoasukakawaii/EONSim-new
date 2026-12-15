@@ -183,6 +183,11 @@ struct FsiConfig {
     bool svfsi_time_integration=false; ///< Elastic FSI shares fluid alpha_m from the cold start, including wall displacement.
     SolidLaw solid_law=SolidLaw::linear;
     double young=100, poisson=.3, solid_density=1, thickness=.25;
+    // Optional bounded piecewise-constant material parameter basis, on
+    // stable JOINED mesh Tet4 global IDs (not raw independent Gmsh IDs).
+    // A cell belongs to at most one group. Unassigned cells use young.
+    struct YoungGroup {double value=100;std::vector<std::int64_t> cells;};
+    std::vector<YoungGroup> young_groups;
     double dt=.02, mass=2, damping=.3, stiffness=5, pressure=1, density=1, viscosity=1;
     int steps=5;
 };
