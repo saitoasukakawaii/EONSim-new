@@ -444,7 +444,7 @@ Config parse_config(const std::filesystem::path& path,const std::string& yaml)
     if (tags.empty()) throw std::runtime_error("At least one Dirichlet physical tag is required");
     } else if(config.is(PhysicsModel::fluid)) {
         const auto f=root["fluid"];
-        keys(f,{"mode","density","viscosity","pressure_drop","dt","steps","ramp_time","outlet","boundaries","pressure_gauge","pressure_normalization","regions","stabilization_tau","grad_div_viscosity"},"fluid");
+        keys(f,{"mode","density","viscosity","pressure_drop","dt","steps","ramp_time","outlet","boundaries","pressure_gauge","pressure_normalization","regions","stabilization_tau","grad_div_viscosity","stabilization_time_scale","checkpoint_interval"},"fluid");
         const auto mode=f["mode"].as<std::string>();
         if(mode=="stokes") config.fluid.mode=FluidConfig::Mode::stokes;
         else if(mode=="steady") config.fluid.mode=FluidConfig::Mode::steady;
@@ -457,6 +457,18 @@ Config parse_config(const std::filesystem::path& path,const std::string& yaml)
             if(!(*v.stabilization_tau>0)||!std::isfinite(*v.stabilization_tau))
                 throw std::runtime_error("fluid.stabilization_tau must be finite and positive");
         }
+        if(const auto scale=f["stabilization_time_scale"]) {
+            const double seconds=scale.as<double>();
+            if(!(seconds>0)||!std::isfinite(seconds))
+                throw std::runtime_error("fluid.stabilization_time_scale must be finite and positive");
+            if(v.mode!=FluidConfig::Mode::transient)
+                throw std::runtime_error("fluid.stabilization_time_scale requires transient fluid");
+            if(v.stabilization_tau)
+                throw std::runtime_error("Use only one of fluid.stabilization_tau and stabilization_time_scale");
+            v.stabilization_time_scale=seconds;
+        }
+        if(f["checkpoint_interval"]) v.checkpoint_interval=f["checkpoint_interval"].as<int>();
+        if(v.checkpoint_interval<=0) throw std::runtime_error("fluid.checkpoint_interval must be positive");
         if(f["boundaries"]) fluid_boundaries(f,v);
         else if(f["pressure_gauge"]||f["pressure_normalization"]) throw std::runtime_error("Pressure normalization requires tagged boundaries");
         if(f["outlet"]) {
