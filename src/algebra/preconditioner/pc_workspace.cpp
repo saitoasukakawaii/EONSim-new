@@ -9,8 +9,8 @@ namespace {
 using SmallBlock=std::array<PetscScalar,16>;
 // Invert only a 1--4 component local block, using pivoted elimination.
 // The inverse is needed for sparse matrix products, never for the physical solve.
-bool invert_small(PetscInt n,SmallBlock& a,SmallBlock& h,bool equilibrate) {
-    if(n<1||n>4) return false;
+template<int n>
+bool invert_block(SmallBlock& a,SmallBlock& h,bool equilibrate) {
     double scale=0;
     for(PetscInt i=0;i<n*n;++i) {
         if(!std::isfinite(a[i])) return false;
@@ -40,15 +40,20 @@ bool invert_small(PetscInt n,SmallBlock& a,SmallBlock& h,bool equilibrate) {
         PetscInt pivot=k;
         for(PetscInt i=k+1;i<n;++i) if(std::abs(a[i*n+k])>std::abs(a[pivot*n+k])) pivot=i;
         if(std::abs(a[pivot*n+k])<=32*std::numeric_limits<double>::epsilon()*scale) return false;
-        for(PetscInt j=0;j<n;++j) {
-            std::swap(a[k*n+j],a[pivot*n+j]);
-            std::swap(h[k*n+j],h[pivot*n+j]);
+        // In [A | H], future pivots read only the trailing columns of A.
+        // Column k supplies the elimination factors once. Earlier columns
+        // are dead scratch. Keep every column of H and its arithmetic order.
+        if(k!=pivot) {
+            for(PetscInt j=k;j<n;++j) std::swap(a[k*n+j],a[pivot*n+j]);
+            for(PetscInt j=0;j<n;++j) std::swap(h[k*n+j],h[pivot*n+j]);
         }
         const double diagonal=a[k*n+k];
-        for(PetscInt j=0;j<n;++j) { a[k*n+j]/=diagonal; h[k*n+j]/=diagonal; }
+        for(PetscInt j=k+1;j<n;++j) a[k*n+j]/=diagonal;
+        for(PetscInt j=0;j<n;++j) h[k*n+j]/=diagonal;
         for(PetscInt i=0;i<n;++i) if(i!=k) {
             const double factor=a[i*n+k];
-            for(PetscInt j=0;j<n;++j) { a[i*n+j]-=factor*a[k*n+j]; h[i*n+j]-=factor*h[k*n+j]; }
+            for(PetscInt j=k+1;j<n;++j) a[i*n+j]-=factor*a[k*n+j];
+            for(PetscInt j=0;j<n;++j) h[i*n+j]-=factor*h[k*n+j];
         }
     }
     if(equilibrate) for(PetscInt i=0;i<n;++i) for(PetscInt j=0;j<n;++j) {
@@ -56,6 +61,15 @@ bool invert_small(PetscInt n,SmallBlock& a,SmallBlock& h,bool equilibrate) {
         h[i*n+j]=static_cast<PetscScalar>(static_cast<long double>(h[i*n+j])/columns[i]/rows[j]);
     }
     return std::all_of(h.begin(),h.begin()+n*n,[](double v){return std::isfinite(v);});
+}
+bool invert_small(PetscInt n,SmallBlock& a,SmallBlock& h,bool equilibrate) {
+    switch(n) {
+        case 1: return invert_block<1>(a,h,equilibrate);
+        case 2: return invert_block<2>(a,h,equilibrate);
+        case 3: return invert_block<3>(a,h,equilibrate);
+        case 4: return invert_block<4>(a,h,equilibrate);
+        default: return false;
+    }
 }
 } // namespace
 // The root graph and index sets are immutable for a NonlinearSystem. Retain

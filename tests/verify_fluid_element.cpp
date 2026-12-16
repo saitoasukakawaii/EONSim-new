@@ -1,5 +1,6 @@
 /** @file @brief 稳态/瞬态、移动网格速度输入下的解析 Jacobian 方向导数验证。 */
 #include "eonsim/fluid_element.hpp"
+#include "eonsim/fluid_residual.hpp"
 #include "eonsim/quadrature.hpp"
 #include <cmath>
 #include <iostream>
@@ -120,6 +121,34 @@ int main() {
         }
     }
     if(std::abs(work-unit_geometry.volume*.7*9)>1e-14) throw std::runtime_error("Incorrect grad-div work");
+    // The integrated weak form is affine in each stabilization coefficient.
+    // Independent quadrature differences give the two exact derivative columns.
+    using D=Dual<2>;
+    SimplexGeometry<Tet4Topology,D> geometry{};
+    geometry.volume=g.volume;
+    Tet4Flow::State<D> state{};
+    Tet4Topology::Nodal<Space3::Vector<D>> velocity{};
+    for(int a=0;a<4;++a) for(int i=0;i<3;++i) {
+        geometry.gradients[a][i]=g.gradients[a][i];
+        velocity[a][i]=w[a][i];
+    }
+    for(int i=0;i<16;++i) state[i]=x[i];
+    for(bool convection:{false,true}) for(double dt:{0.,.07}) {
+        D tau(.02),gd(.7);
+        tau.derivative[0]=1;
+        gd.derivative[1]=1;
+        const FluidParameters p{1.3,.6,dt,.02,convection,.7};
+        const auto active=fluid_residual(geometry,p,state,old,velocity,tau,gd);
+        const auto base_weak=integrate_weak_form(g,p,x,old,w);
+        for(int column=0;column<2;++column) {
+            auto shifted=p;
+            if(column==0) shifted.tau+=1.; else shifted.grad_div_viscosity+=1.;
+            const auto ref=integrate_weak_form(g,shifted,x,old,w);
+            for(int i=0;i<16;++i)
+                if(!(std::abs(active[i].derivative[column]-(ref[i]-base_weak[i]))<2e-13))
+                    throw std::runtime_error("Active stabilization coefficient derivative mismatch");
+        }
+    }
     for(bool convection:{false,true}) for(double dt:{0.,.07}) for(double gd:{0.,.7}) for(double tau:{0.,.02}) {
         const FluidParameters p{1.3,.6,dt,tau,convection,gd};
         const auto e=fluid_element(g,p,x,old,w);

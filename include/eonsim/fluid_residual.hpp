@@ -25,21 +25,6 @@ Tet4Flow::State<Scalar> fluid_residual(const SimplexGeometry<Tet4Topology,Scalar
             add_product(grad[i][j],x[Tet4Flow::dof(a,i)],g.gradients[a][j]);
     }
     for(int i=0;i<Space3::dimension;++i) divergence+=grad[i][i];
-    // On an affine P1 tetrahedron with cellwise viscosity, the viscous stress
-    // and test gradients are constant. Keep the volume and gradients active
-    // for the ALE geometry derivative.
-    const Scalar viscous_weight=g.volume*p.viscosity;
-    for(int i=0;i<Space3::dimension;++i) for(int j=0;j<Space3::dimension;++j) {
-        const Scalar integrated_stress=viscous_weight*(grad[i][j]+grad[j][i]);
-        for(int a=0;a<Tet4Topology::nodes;++a)
-            add_product(result[Tet4Flow::dof(a,i)],integrated_stress,g.gradients[a][j]);
-    }
-    // An affine P1 velocity has constant divergence on the current cell.
-    if(primal(grad_div)>0) {
-        const Scalar penalty=g.volume*grad_div*divergence;
-        for(int a=0;a<Tet4Topology::nodes;++a) for(int i=0;i<Space3::dimension;++i)
-            add_product(result[Tet4Flow::dof(a,i)],penalty,g.gradients[a][i]);
-    }
     // For affine Tet4 with spatially constant cellwise tau, the advective velocity and
     // strong momentum residual are P1. Their products use the exact P1 mass
     // moments, integral(N_a N_b)/V = (1 + delta_ab)/20.
@@ -61,27 +46,38 @@ Tet4Flow::State<Scalar> fluid_residual(const SimplexGeometry<Tet4Topology,Scalar
             momentum_sum[i]+=momentum[a][i];
         }
     }
-    Space3::Vector<Scalar> mean_strong{};
-    for(int i=0;i<Space3::dimension;++i) mean_strong[i]=mean_shape*momentum_sum[i]+gradp[i];
-    Space3::Vector<Space3::Vector<Scalar>> supg_flux{};
+    const bool stabilized=primal(tau)>0, supg=p.convection && stabilized;
+    Space3::Vector<Space3::Vector<Scalar>> flux{};
     for(int a=0;a<Tet4Topology::nodes;++a) for(int i=0;i<Space3::dimension;++i) {
         const Scalar tested_momentum=off_diagonal_mass*(momentum_sum[i]+momentum[a][i]);
         result[Tet4Flow::dof(a,i)]+=g.volume*(tested_momentum-mean_pressure*g.gradients[a][i]);
-        if(p.convection && primal(tau)>0) {
+        if(supg) {
             const Scalar tested_strong=tested_momentum+mean_shape*gradp[i];
-            for(int j=0;j<Space3::dimension;++j) add_product(supg_flux[i][j],transport[a][j],tested_strong);
+            for(int j=0;j<Space3::dimension;++j) add_product(flux[i][j],transport[a][j],tested_strong);
         }
     }
+    // For affine P1 the test gradient is constant. Combine the integrated
+    // viscous, grad-div and SUPG fluxes before the single nodal contraction.
+    // All weights stay active for ALE and metric stabilization derivatives.
+    const Scalar viscous_weight=g.volume*p.viscosity;
+    const Scalar supg_weight=supg?g.volume*tau:Scalar{};
+    for(int i=0;i<Space3::dimension;++i) for(int j=0;j<Space3::dimension;++j) {
+        const Scalar viscous=viscous_weight*(grad[i][j]+grad[j][i]);
+        flux[i][j]=supg?viscous+supg_weight*flux[i][j]:viscous;
+    }
+    if(primal(grad_div)>0) {
+        const Scalar penalty=g.volume*grad_div*divergence;
+        for(int i=0;i<Space3::dimension;++i) flux[i][i]+=penalty;
+    }
+    Space3::Vector<Scalar> pspg{};
+    if(stabilized) for(int j=0;j<Space3::dimension;++j)
+        pspg[j]=tau*(mean_shape*momentum_sum[j]+gradp[j]);
     for(int a=0;a<Tet4Topology::nodes;++a) {
+        for(int i=0;i<Space3::dimension;++i) for(int j=0;j<Space3::dimension;++j)
+            add_product(result[Tet4Flow::dof(a,i)],flux[i][j],g.gradients[a][j]);
         Scalar continuity=mean_shape*divergence;
-        if(primal(tau)>0) {
-            for(int j=0;j<Space3::dimension;++j) continuity+=tau*g.gradients[a][j]*mean_strong[j];
-            if(p.convection) for(int i=0;i<Space3::dimension;++i) {
-                Scalar streamline{};
-                for(int j=0;j<Space3::dimension;++j) add_product(streamline,g.gradients[a][j],supg_flux[i][j]);
-                result[Tet4Flow::dof(a,i)]+=g.volume*tau*streamline;
-            }
-        }
+        if(stabilized) for(int j=0;j<Space3::dimension;++j)
+            add_product(continuity,g.gradients[a][j],pspg[j]);
         result[Tet4Flow::dof(a,Tet4Flow::pressure)]+=g.volume*continuity;
     }
     return result;
