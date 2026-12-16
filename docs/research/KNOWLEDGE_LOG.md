@@ -1,5 +1,9 @@
 # EONSim Knowledge Log
 
+## 2026-12-16 | Endpoint RCR, residual VMS and verified Krylov corrections
+
+[Endpoint pressure, residual VMS and Schwarz costs](../../website/drafts/endpoint-rcr-vms-and-schwarz.md) covers the discrete impedance, pressure derivatives, bounded structure projection, verified Krylov variants and timing limits for de0e452. Draft only.
+
 ## 2026-12-16 | Structural scaling and RCR face selection
 
 [Structure and boundary checks](../../website/drafts/structural-scaling-and-outlet-backflow.md) records strong scaling, Robin projection, separate RCR backflow, and the evidence boundary for case-specific endpoint and VMS experiments. See [wall support](../development/FSI_WALL_SUPPORT.md) and [port backflow](../development/FSI_RCR_BACKFLOW.md).

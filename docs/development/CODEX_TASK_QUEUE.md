@@ -1,5 +1,9 @@
 # EONSim Codex Task Queue
 
+## 2026-12-16 | Endpoint RCR, residual VMS and verified Krylov corrections
+
+Completed the assembled fixed-port closure, full Tet4 residual stress, Krylov residual repair and ASM/LU bounded projection in de0e452. Open work includes nonconstant reservoirs, moving port geometry, weak-form and history derivatives, compact VMS caches, long-window validation and multi-node scaling. Keep the new controls opt-in.
+
 ## 2026-12-16 | Follow-up for RCR and VMS
 
 Retain the opt-in boundary flags. Before generalizing the separate fixed-port, endpoint-traction prototype, check moving faces, time-dependent distal pressure, restart and energy diagnostics. The quadrature VMS experiment requires matrix-free and sensitivity parity as well as mesh-ordering tests. Check ASM overlap on longer histories and new partitions.

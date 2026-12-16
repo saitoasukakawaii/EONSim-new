@@ -1,5 +1,9 @@
 # EONSim Codex Development Progress
 
+## 2026-12-16 | Endpoint RCR, residual VMS and verified Krylov corrections
+
+de0e452 adds opt-in fixed-port endpoint RCR and residual Tet4 VMS, a fixed Schwarz base for bounded balanced correction, and explicit verification for additional PETSc Krylov drivers. Existing defaults remain. See [implementation and evidence](../../website/drafts/endpoint-rcr-vms-and-schwarz.md).
+
 ## 2026-12-16 | Structural solve scaling and FSI boundaries
 
 4547330 added an optional three-component Robin exterior support. b33aedc separates RCR backflow from prescribed pressure loads. PETSc 3.23.7 solid and FSI element tests, 1/2/4-rank tube support tests and six schema checks passed. In the private ten-step test, two-layer ASM with local LU reduced median 128-rank wall time from 28.77 s to 17.13 s at fixed physics. See [the benchmark draft](../../website/drafts/structural-scaling-and-outlet-backflow.md).
