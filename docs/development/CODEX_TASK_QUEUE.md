@@ -1,5 +1,9 @@
 # EONSim Codex Task Queue
 
+## 2026-12-16 | Tet4 assembly cost
+
+Local kernel work completed at 4f5d3a7. Simulation runs are deferred by request. When resumed, compare unchanged tolerances, true residuals, physical outputs and assembly times on matched builds. Review the fixed-linearity and basis-rank assumptions before integrating the balanced projection prototype.
+
 ## 2026-12-15 | Tube launcher and script inventory
 
 Verify the isolated launcher on Linux including timeout, interruption and a surviving rank. Retain the historical snapshot as recoverable evidence. Do not infer a production pass from synthetic VTU cases.

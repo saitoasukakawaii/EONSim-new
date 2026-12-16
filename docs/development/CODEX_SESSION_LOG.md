@@ -1,5 +1,11 @@
 # EONSim Codex Session Log
 
+## 2026-12-16 | Local kernel checks only
+
+Base 80640a6, implementation 4f5d3a7. MSVC 19.35 and clang-cl 15 compiled the C++17 kernels with /O2 /fp:precise. The solid, hyperelastic and fluid verification programs passed without benchmark options. The solid dense check covered 7,776 entries with maximum scaled difference 3.07e-15. A standalone driver used the volume_oracle from tests/verify_fsi_element.cpp on all 28 columns at two metric settings, maximum scaled difference 6.18e-16. The extracted nodal kernels returned 3,904 bitwise identical inverses and 4,288 matching rejections with double scalars. MinGW 8.1 passed the inverse check but its filesystem header failed to compile the element dependencies. No PETSc build, MPI, simulation or timing runs.
+
+Running python docs/research/reproductions/balanced_projection.py checked 48 in-memory partitions and rejected four dependent bases. The distinction between the local Hessian symmetry and the coupled operator, and the fixed-linear-map assumption for packed moments, are recorded in the [algorithm draft](../../website/drafts/tet4-tangents-and-balanced-projection.md).
+
 ## 2026-12-15 | Tube launcher and script inventory
 
 At 14d50b1 all 12 selected Python files returned zero locally with PYTHONUTF8=1. Passing -X utf8 to only the parent caused a Windows child decoding error. Four Linux session cases require hosted Linux. VTK 9.2.6 read a synthetic two-step tetrahedron under 14df43a. The consistent endpoint passed and wrong pressure and nonzero velocity failed.

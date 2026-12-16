@@ -1,5 +1,9 @@
 # EONSim Knowledge Log
 
+## 2026-12-16 | Tet4 assembly and bounded correction
+
+[Tet4 tangent contraction and balanced projection](../../website/drafts/tet4-tangents-and-balanced-projection.md) — draft for 4f5d3a7. Local tensor checks and dense algebra support the identities. The packed correction has no distributed implementation or measured speedup.
+
 ## 2026-12-15 | Tube launcher and script inventory
 
 The launcher must check both a complete success line and the return code. A successful launcher can still leave ranks in separate process groups. See tests/test_rigid_tube.py at a9c160a.
