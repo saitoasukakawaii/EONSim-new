@@ -1,4 +1,5 @@
 #include "pc_internal.hpp"
+#include "solid_balanced.hpp"
 #include "eonsim/coupled_velocity_pc.hpp"
 #include "eonsim/rcr_port_pc.hpp"
 #include "eonsim/schur_solver.hpp"
@@ -375,6 +376,75 @@ PetscOwner<MatNullSpace,MatNullSpaceDestroy> solid_space(MPI_Comm comm,Mat matri
     return near_nullspace;
 }
 
+void configure_solid_balanced(MPI_Comm comm,KSP ksp,PC pc,const PcBlock& node,bool report) {
+    const char* raw=nullptr;
+    EONSIM_PETSC(KSPGetOptionsPrefix(ksp,&raw));
+    const std::string prefix=raw?raw:"";
+    const auto settings=balanced_options(comm,prefix);
+    EONSIM_PETSC(KSPSetType(ksp,KSPPREONLY));
+    EONSIM_PETSC(PCSetType(pc,PCNONE));
+    EONSIM_PETSC(PCSetType(pc,PCSHELL));
+    EONSIM_PETSC(KSPSetFromOptions(ksp));
+    check_nodal_parent(comm,ksp);
+    PetscBool shell=PETSC_FALSE,single=PETSC_FALSE,reuse=PETSC_FALSE;
+    EONSIM_PETSC(PetscObjectTypeCompare(reinterpret_cast<PetscObject>(pc),PCSHELL,&shell));
+    EONSIM_PETSC(PetscObjectTypeCompare(reinterpret_cast<PetscObject>(ksp),KSPPREONLY,&single));
+    EONSIM_PETSC(KSPGetReusePreconditioner(ksp,&reuse));
+    Mat a=nullptr;
+    EONSIM_PETSC(KSPGetOperators(ksp,nullptr,&a));
+    PetscInt begin,end,cols,n,m;
+    EONSIM_PETSC(MatGetOwnershipRange(a,&begin,&end));
+    EONSIM_PETSC(MatGetSize(a,&m,&n));
+    EONSIM_PETSC(MatGetLocalSize(a,nullptr,&cols));
+    common_check(comm,shell&&single&&!reuse&&m==n&&n==node.global&&begin==node.begin&&
+        cols==end-begin&&static_cast<std::size_t>(cols)==node.solid_candidates.size(),
+        "balanced solid needs matching PREONLY/SHELL rows with numerical refresh enabled");
+    auto state=std::make_unique<balanced::State>();
+    state->options=settings;
+    state->report=report;
+    state->rows=cols;
+    state->begin=begin;
+    state->global=n;
+    state->seeds=solid_space(comm,a,node);
+    common_check(comm,state->seeds.get()!=nullptr,"empty balanced solid rigid space");
+    PetscInt seeds=0;
+    EONSIM_PETSC(MatNullSpaceGetVecs(state->seeds.get(),nullptr,&seeds,nullptr));
+    common_check(comm,seeds>0&&seeds<=settings.limit&&seeds<n,
+        "balanced_max_modes must fit the independent rigid space and leave a proper complement");
+    EONSIM_PETSC(MatCreateVecs(a,state->work.put(),nullptr));
+    EONSIM_PETSC(PCCreate(comm,state->base.put()));
+    const auto base=state->base.get();
+    const std::string inner=prefix+"balanced_";
+    EONSIM_PETSC(PCSetOptionsPrefix(base,inner.c_str()));
+    if(settings.hypre) {
+#if defined(PETSC_HAVE_HYPRE)
+        EONSIM_PETSC(PCSetType(base,PCHYPRE));
+        EONSIM_PETSC(PCHYPRESetType(base,"boomeramg"));
+        // PETSc 3.23.7 BoomerAMG defaults to one fixed cycle at zero tolerance.
+        // Do not inject defaults into the process-wide options database.
+#endif
+    } else EONSIM_PETSC(PCSetType(base,PCJACOBI));
+    EONSIM_PETSC(PCSetFromOptions(base));
+    EONSIM_PETSC(PCSetErrorIfFailure(base,PETSC_TRUE));
+    PetscBool expected=PETSC_FALSE;
+    EONSIM_PETSC(PetscObjectTypeCompare(reinterpret_cast<PetscObject>(base),
+        settings.hypre?PCHYPRE:PCJACOBI,&expected));
+    common_check(comm,expected,"unexpected balanced solid base preconditioner");
+#if defined(PETSC_HAVE_HYPRE)
+    if(settings.hypre) {
+        const char* type=nullptr;
+        EONSIM_PETSC(PCHYPREGetType(base,&type));
+        common_check(comm,type&&std::string(type)=="boomeramg","balanced solid requires BoomerAMG");
+    }
+#endif
+    EONSIM_PETSC(PCShellSetContext(pc,state.get()));
+    EONSIM_PETSC(PCShellSetDestroy(pc,balanced::destroy));
+    state.release();
+    EONSIM_PETSC(PCShellSetName(pc,"Balanced solid"));
+    EONSIM_PETSC(PCShellSetSetUp(pc,balanced::setup));
+    EONSIM_PETSC(PCShellSetApply(pc,balanced::apply));
+}
+
 // Two local corrections separated by a projected rigid-mode solve.
 // The owner follows the field split generation, including its row map.
 struct SolidRas {
@@ -712,6 +782,10 @@ void configure(MPI_Comm comm,KSP ksp,const PcBlock& node,Mat root_matrix,PcSchur
                 SchurCache bulk_cache;
                 configure(comm,bulk,bulk_plan,matrix,bulk_updates,bulk_cache,report,true);
             },updates);
+        return;
+    }
+    if(node.solid_modes==5) {
+        configure_solid_balanced(comm,ksp,pc,node,report);
         return;
     }
     if(node.solid_modes==4) {

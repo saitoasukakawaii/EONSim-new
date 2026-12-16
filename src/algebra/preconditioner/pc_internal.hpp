@@ -27,6 +27,14 @@ inline PetscErrorCode ras_setup_vote(MPI_Comm comm,PetscInt& largest,bool& retai
     PetscFunctionReturn(PETSC_SUCCESS);
 }
 
+struct BalancedOptions {
+    static constexpr int cap=24;
+    PetscInt limit=12,degree=2;
+    PetscBool packed=PETSC_TRUE;
+    bool hypre=true;
+};
+BalancedOptions balanced_options(MPI_Comm comm,const std::string& prefix);
+
 struct PlanOptions {
     int solid_modes=0;
     int choice=0,velocity_solver=1,pressure_approx=1;

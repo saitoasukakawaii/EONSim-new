@@ -12,7 +12,8 @@ struct PcBlock {
     bool schur=false, nodal_schur=false, coupled_velocity=false, twolevel_velocity=false;
     bool gamg_velocity=false, boomeramg_velocity=false, rigid_velocity_modes=false;
     bool field_amg_velocity=false;
-    // 1 emits row provenance for offline projection, 2 installs the rigid basis.
+    // 1 probes row provenance, 2 attaches rigid modes, 3 selects aggregate AMG
+    // during planning, 4 uses rigid RAS, 5 applies bounded two-sided correction.
     int solid_modes=0;
     std::vector<std::array<double,6>> solid_candidates;
     std::vector<unsigned char> solid_interface;

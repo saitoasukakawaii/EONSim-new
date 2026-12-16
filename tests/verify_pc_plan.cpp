@@ -1,4 +1,5 @@
 #include "../src/algebra/preconditioner/pc_internal.hpp"
+#include "../src/algebra/preconditioner/solid_balanced.hpp"
 #include "../src/algebra/solver_diagnostics.hpp"
 #include <petscksp.h>
 #include <initializer_list>
@@ -1971,6 +1972,120 @@ void verify_ras_scratch(MPI_Comm comm,int rank) {
 }
 
 
+// Exercise the shell without a mesh, time integration or an outer solve.
+// The upper and lower diagonals differ so L=A^T Z cannot be replaced by AZ.
+void verify_balanced_solid(MPI_Comm comm,int rank,int size) {
+    constexpr PetscInt n=23;
+    const int owners=size==1?1:size-1;
+    const PetscInt local=rank<owners?n/owners+(rank<n%owners):0;
+    PetscOwner<Mat,MatDestroy> a;
+    EONSIM_PETSC(MatCreateAIJ(comm,local,local,n,n,3,nullptr,3,nullptr,a.put()));
+    PcBlock block;
+    block.name="solid";
+    block.global=n;
+    block.solid_modes=5;
+    block.requires_unscaled_parent=true;
+    PetscInt end;
+    EONSIM_PETSC(MatGetOwnershipRange(a.get(),&block.begin,&end));
+    for(PetscInt i=block.begin;i<end;++i) {
+        block.root_rows.push_back(i);
+        const double t=double(i)/n;
+        block.solid_candidates.push_back({1.,t,2.*t,0.,0.,0.});
+        EONSIM_PETSC(MatSetValue(a.get(),i,i,3.+t,INSERT_VALUES));
+        if(i) EONSIM_PETSC(MatSetValue(a.get(),i,i-1,-.6,INSERT_VALUES));
+        if(i+1<n) EONSIM_PETSC(MatSetValue(a.get(),i,i+1,-1.1,INSERT_VALUES));
+    }
+    EONSIM_PETSC(MatAssemblyBegin(a.get(),MAT_FINAL_ASSEMBLY));
+    EONSIM_PETSC(MatAssemblyEnd(a.get(),MAT_FINAL_ASSEMBLY));
+    PetscOwner<Vec,VecDestroy> rhs,x,y,v,az;
+    EONSIM_PETSC(MatCreateVecs(a.get(),rhs.put(),x.put()));
+    EONSIM_PETSC(VecDuplicate(x.get(),y.put()));
+    EONSIM_PETSC(VecDuplicate(x.get(),v.put()));
+    EONSIM_PETSC(VecDuplicate(x.get(),az.put()));
+    auto make=[&](bool packed,int limit,bool hypre=false) {
+        ScopedOptions options;
+        options.set("-balance_test_balanced_pc_type",hypre?"hypre":"jacobi");
+        options.set("-balance_test_balanced_max_modes",std::to_string(limit));
+        options.set("-balance_test_balanced_packed",packed?"true":"false");
+        PetscOwner<KSP,KSPDestroy> ksp;
+        EONSIM_PETSC(KSPCreate(comm,ksp.put()));
+        EONSIM_PETSC(KSPSetOptionsPrefix(ksp.get(),"balance_test_"));
+        configure_pc_plan(comm,ksp.get(),a.get(),block);
+        return ksp;
+    };
+    for(int limit:{0,1,25}) {
+        bool rejected=false;
+        try { auto invalid=make(true,limit); } catch(const std::runtime_error&) { rejected=true; }
+        check(comm,rejected,"balanced solid accepted invalid cap");
+    }
+    if(size>1) {
+        bool rejected=false;
+        try { auto invalid=make(rank==0,4); } catch(const std::runtime_error&) { rejected=true; }
+        check(comm,rejected,"balanced solid accepted inconsistent mode");
+    }
+    {
+        ScopedOptions adaptive;
+        adaptive.set("-balance_test_balanced_pc_hypre_boomeramg_tol","0.01");
+        bool rejected=false;
+        try { auto invalid=make(true,4,true); } catch(const std::runtime_error&) { rejected=true; }
+        check(comm,rejected,"packed solid accepted adaptive base");
+    }
+    std::vector<std::pair<int,bool>> configurations={{2,false},{3,false},{6,false}};
+#if defined(PETSC_HAVE_HYPRE)
+    // Include the production base PC without imposing empty-owner support
+    // on a third-party coarsener. The Jacobi checks retain empty owners.
+    if(size==1) configurations.emplace_back(2,true);
+#endif
+    for(const auto& configuration:configurations) {
+        const int limit=configuration.first;
+        auto packed=make(true,limit,configuration.second),direct=make(false,limit,configuration.second);
+        PetscInt previous=0;
+        for(double shift:{0.,.35}) {
+            if(shift) EONSIM_PETSC(MatShift(a.get(),shift));
+            auto prepare=[&](KSP ksp) {
+                EONSIM_PETSC(KSPSetOperators(ksp,a.get(),a.get()));
+                EONSIM_PETSC(KSPSetUp(ksp));
+                PC pc=nullptr;
+                EONSIM_PETSC(KSPGetPC(ksp,&pc));
+                return pc;
+            };
+            const auto pc=prepare(packed.get()),ref=prepare(direct.get());
+            pc_detail::balanced::State* s=nullptr;
+            EONSIM_PETSC(PCShellGetContext(pc,&s));
+            check(comm,s&&s->ready&&s->generation>previous&&s->dim==limit,
+                  "balanced solid lost its cap, rank filtering or refresh");
+            previous=s->generation;
+            // Both coarse identities and packed/direct equality for every column.
+            for(int j=0;j<s->dim;++j) {
+                EONSIM_PETSC(MatMult(a.get(),s->z[j],az.get()));
+                EONSIM_PETSC(PCApply(pc,az.get(),x.get()));
+                EONSIM_PETSC(VecAXPY(x.get(),-1.,s->z[j]));
+                PetscReal error;
+                EONSIM_PETSC(VecNorm(x.get(),NORM_2,&error));
+                check(comm,error<2.e-11,"balanced solid M A Z != Z");
+            }
+            for(PetscInt j=0;j<n;++j) {
+                EONSIM_PETSC(VecSet(rhs.get(),0.));
+                if(j>=block.begin&&j<end) EONSIM_PETSC(VecSetValue(rhs.get(),j,1.,INSERT_VALUES));
+                EONSIM_PETSC(VecAssemblyBegin(rhs.get()));
+                EONSIM_PETSC(VecAssemblyEnd(rhs.get()));
+                EONSIM_PETSC(PCApply(pc,rhs.get(),x.get()));
+                EONSIM_PETSC(PCApply(ref,rhs.get(),y.get()));
+                EONSIM_PETSC(MatMult(a.get(),x.get(),v.get()));
+                EONSIM_PETSC(VecAXPY(v.get(),-1.,rhs.get()));
+                PetscScalar moments[pc_detail::BalancedOptions::cap];
+                EONSIM_PETSC(VecMDot(v.get(),s->dim,s->z,moments));
+                for(int i=0;i<s->dim;++i)
+                    check(comm,std::abs(moments[i])<2.e-11,"balanced solid Z^T A M != Z^T");
+                EONSIM_PETSC(VecAXPY(x.get(),-1.,y.get()));
+                PetscReal error;
+                EONSIM_PETSC(VecNorm(x.get(),NORM_2,&error));
+                check(comm,error<2.e-11,"balanced packed and direct actions differ");
+            }
+        }
+    }
+}
+
 // Test the pressure action without the surrounding fluid factorization.
 void verify_projection(MPI_Comm comm,bool enrich,bool adjoint=false) {
     int rank=0,size=0;
@@ -2086,6 +2201,7 @@ void run(MPI_Comm comm) {
     int rank,size; MPI_Comm_rank(comm,&rank); MPI_Comm_size(comm,&size);
     check(comm,size==1||size==2||size==4,"Expected 1/2/4 ranks");
     verify_ras_scratch(comm,rank);
+    verify_balanced_solid(comm,rank,size);
     PetscBool nodal_only=PETSC_FALSE;
     EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-pc_test_nodal_parent_scaling",&nodal_only,nullptr));
     if(nodal_only) {
@@ -2466,6 +2582,16 @@ void run(MPI_Comm comm) {
         const auto ras_plan=make_pc_plan(comm,ras_layout,"physics");
         check(comm,ras_plan.children[1].solid_modes==4&&ras_plan.requires_unscaled_parent&&
               !ras_plan.children[0].solid_modes,"rigid RAS leaked into fluid");
+    }
+    {
+        ScopedOptions options;
+        options.set("-pc_plan_solid_modes","balanced");
+        auto layout=pc_test_layout(rank,size);
+        layout.owned_reference_coordinates.assign(layout.owned,{{.1,.2,.3}});
+        const auto plan=make_pc_plan(comm,layout,"physics");
+        check(comm,plan.children[1].solid_modes==5&&plan.requires_unscaled_parent&&
+            pc_detail::requires_flexible_outer(plan)&&!plan.children[0].solid_modes&&
+            !plan.children[2].solid_modes,"balanced PC escaped the solid leaf or lost its flexible outer");
     }
     {
         ScopedOptions options;
