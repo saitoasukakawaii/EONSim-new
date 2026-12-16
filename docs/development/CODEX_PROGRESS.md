@@ -1,5 +1,9 @@
 # EONSim Codex Development Progress
 
+## 2026-12-16 | Structural solve scaling and FSI boundaries
+
+4547330 added an optional three-component Robin exterior support. b33aedc separates RCR backflow from prescribed pressure loads. PETSc 3.23.7 solid and FSI element tests, 1/2/4-rank tube support tests and six schema checks passed. In the private ten-step test, two-layer ASM with local LU reduced median 128-rank wall time from 28.77 s to 17.13 s at fixed physics. See [the benchmark draft](../../website/drafts/structural-scaling-and-outlet-backflow.md).
+
 ## 2026-12-16 | Nested FieldSplit reuse confirmed
 
 2450c4a relays the current PC reuse flag before applying the nested FieldSplit. A retained shell skips its setup callback. Both HPDDM configurations went from 33 to 9 spectral solves at 24 requested reuses in a 32-rank short transient. More outer iterations accompanied lower overall cost. No change to solver tolerances or defaults.

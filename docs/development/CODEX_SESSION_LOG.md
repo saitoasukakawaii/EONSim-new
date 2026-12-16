@@ -1,5 +1,9 @@
 # EONSim Codex Session Log
 
+## 2026-12-16 | Strong scaling and matched boundary diagnostics
+
+The initial link omitted unchanged core objects and the first tube launch omitted Python mesh helpers. The corrected link and helper archive passed, including a second build with RCR face separation. Code commits 4547330 and b33aedc preserve existing defaults. The benchmark uses additional private adapters. The independent whole-system LU comparisons, short-window field integrations and Slurm records are in the local study package. No public article was published.
+
 ## 2026-12-16 | Pressure trace and HPDDM runtime checks
 
 The first seven launches exited 127 before entering MPI solver code because the incremental link did not include the yaml-cpp runtime search path. The job-local LD_LIBRARY_PATH was extended to the linked version. Launch failures are excluded from timings. Fresh 32-rank runs showed 33 EPSSolve calls even with 24 controller reuses. PETSc 3.23.7 PCSetUp skips the setup callback on reuse. The wrapped FieldSplit saw the new matrix state and rebuilt its factors. Commit 2450c4a forwards the flag on apply as well.

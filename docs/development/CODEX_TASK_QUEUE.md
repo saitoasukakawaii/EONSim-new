@@ -1,5 +1,9 @@
 # EONSim Codex Task Queue
 
+## 2026-12-16 | Follow-up for RCR and VMS
+
+Retain the opt-in boundary flags. Before generalizing the separate fixed-port, endpoint-traction prototype, check moving faces, time-dependent distal pressure, restart and energy diagnostics. The quadrature VMS experiment requires matrix-free and sensitivity parity as well as mesh-ordering tests. Check ASM overlap on longer histories and new partitions.
+
 ## 2026-12-16 | Nested PC reuse
 
 2450c4a passed the 1/2/4-rank PC plan regression. Paired 32-rank tests confirm the trace shell now propagates reuse to the inner split. The pressure trace and HPDDM integration tasks below have runtime evidence. Future work should test repartitioning, longer time histories and memory growth with subdomains before promoting any defaults.
