@@ -1,5 +1,9 @@
 # EONSim Codex Task Queue
 
+## 2026-12-16 | Compact structural correction and reference reuse
+
+Completed the compact balanced update and local backsolve measurements in 7033ee1. Open questions include rank imbalance during coarse reductions, interface velocity near low reference speeds and the provenance of sparse historical fields. The historical data do not establish same-configuration agreement at every step.
+
 ## 2026-12-16 | Endpoint RCR, residual VMS and verified Krylov corrections
 
 Completed the assembled fixed-port closure, full Tet4 residual stress, Krylov residual repair and ASM/LU bounded projection in de0e452. Open work includes nonconstant reservoirs, moving port geometry, weak-form and history derivatives, compact VMS caches, long-window validation and multi-node scaling. Keep the new controls opt-in.

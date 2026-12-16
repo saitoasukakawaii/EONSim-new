@@ -1,5 +1,9 @@
 # EONSim Codex Session Log
 
+## 2026-12-16 | Compact structural correction and reference reuse
+
+Verified 7033ee1 with mpirun -np N verify_pc_plan -skip_petscrc for N in 1, 2, 4 on PETSc 3.23.7 Release. Eleven short comparisons retained all convergence gates. A separate 500-step run with the previous physical model passed all steps. A redundant reference job was stopped at step 130 after reviewing existing histories. Reuse evidence by file and check timing, inputs and outlet parameters before launching a new comparison. Raw case evidence remains private.
+
 ## 2026-12-16 | Endpoint RCR, residual VMS and verified Krylov corrections
 
 Tested de0e452 on PETSc 3.23.7 Release with verify_solid_element, verify_fsi_element, mpirun -np {1,2,4} verify_pc_plan -skip_petscrc and python -B tests/test_case_schema.py. The first MPI test launch requested only one Slurm slot. A four-slot allocation passed both parallel runs. A two-rank tube needed explicit offline partitioning. Restart matched the uninterrupted result, and switching the closure was rejected. The benchmark uses private case adapters and a short cold start for the larger mesh. Uncorrected mixed and enlarged HPDDM candidates failed the original residual gate. The opt-in correction qualified both at additional cost.

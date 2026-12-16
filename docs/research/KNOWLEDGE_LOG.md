@@ -1,5 +1,9 @@
 # EONSim Knowledge Log
 
+## 2026-12-16 | Compact structural correction and reference reuse
+
+[Redundant columns in balanced Schwarz](../../website/drafts/closed-schwarz-levels.md) documents the exact identity, numerical safeguards, PETSc event interpretation and the boundary between historical timing and physical evidence. Code 7033ee1. Draft only.
+
 ## 2026-12-16 | Endpoint RCR, residual VMS and verified Krylov corrections
 
 [Endpoint pressure, residual VMS and Schwarz costs](../../website/drafts/endpoint-rcr-vms-and-schwarz.md) covers the discrete impedance, pressure derivatives, bounded structure projection, verified Krylov variants and timing limits for de0e452. Draft only.

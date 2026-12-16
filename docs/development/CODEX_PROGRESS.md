@@ -1,5 +1,9 @@
 # EONSim Codex Development Progress
 
+## 2026-12-16 | Compact structural correction and reference reuse
+
+7033ee1 adds an optional compact packed correction, compensated local moments, explicit local Cholesky and PETSc event timings. Direct comparison and non-symmetric coarse identities passed on 1, 2 and 4 ranks. See [the measured example](../../website/drafts/closed-schwarz-levels.md).
+
 ## 2026-12-16 | Endpoint RCR, residual VMS and verified Krylov corrections
 
 de0e452 adds opt-in fixed-port endpoint RCR and residual Tet4 VMS, a fixed Schwarz base for bounded balanced correction, and explicit verification for additional PETSc Krylov drivers. Existing defaults remain. See [implementation and evidence](../../website/drafts/endpoint-rcr-vms-and-schwarz.md).
