@@ -251,7 +251,7 @@ static std::vector<double> fsi_signature_values(const Config& config,bool Elasti
     }
     for(const auto& [tag,support]:supports)
         if(support.stiffness>0||support.damping>0)
-            signature_values.insert(signature_values.end(),{20510.,double(tag),support.stiffness,support.damping});
+            signature_values.insert(signature_values.end(),{support.normal_only?20510.:20511.,double(tag),support.stiffness,support.damping});
     if(!config.time_control.events.empty()) {
         signature_values.push_back(20502.);
         signature_values.insert(signature_values.end(),config.time_control.events.begin(),config.time_control.events.end());

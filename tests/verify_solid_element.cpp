@@ -204,6 +204,30 @@ void verify_support_time_maps() {
     check(svfsi.displacement_dt(),49.*h/96.);
 }
 
+void verify_vector_support() {
+    // One tangential and one normal component on a nonconsecutive face.
+    // With area 6, the diagonal and off-diagonal weights are 1 and 1/2.
+    const WallSupportFace face{{3,0,2},{6.,{0,0,1}},8.,2.,false};
+    State d{},v{};
+    d[9]=1.; v[9]=2.; v[11]=-1.;
+    SolidElement assembled;
+    const auto balance=face.evaluate(d,v,.25,&assembled,true);
+    const auto action=face.action(v,.25);
+    if(balance.spring_energy!=9.25||balance.dissipation!=10.||balance.power_on_wall!=-36.)
+        throw std::runtime_error("Vector wall work or energy mismatch");
+    for(int row=0;row<12;++row) {
+        const double weight=row/3==3?1.:(row/3==1?0.:.5);
+        if(assembled.residual[row]!=weight*(row%3==0?16.:row%3==2?-4.:0.)||
+           action[row]!=weight*(row%3==0?8.:row%3==2?-4.:0.))
+            throw std::runtime_error("Vector wall residual or action mismatch");
+        for(int col=0;col<12;++col) {
+            const bool active=row/3!=1&&col/3!=1&&row%3==col%3;
+            if(assembled.tangent[Tet4Vector::matrix(row,col)]!=(active?(row==col?4.:2.):0.))
+                throw std::runtime_error("Vector wall tangent mismatch");
+        }
+    }
+}
+
 void verify_normal_support() {
     using namespace eonsim;
     // Oblique facet and nonconsecutive local nodes exercise the projection and indexing.
@@ -376,6 +400,7 @@ int main(int argc,char** argv) {
     std::cout<<std::setprecision(17);
     verify_support_time_maps();
     verify_normal_support();
+    verify_vector_support();
     verify_support_actions();
     verify_factored_tangent();
     verify_direct_actions();

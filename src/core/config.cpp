@@ -705,12 +705,13 @@ Config parse_config(const std::filesystem::path& path,const std::string& yaml)
             if(const auto supports=d["wall_supports"]) {
                 if(!supports.IsSequence()) throw std::runtime_error("fsi.domains.wall_supports must be a sequence");
                 for(const auto& entry:supports) {
-                    keys(entry,{"tag","stiffness","damping"},"fsi.domains.wall_supports");
+                    keys(entry,{"tag","stiffness","damping","normal_only"},"fsi.domains.wall_supports");
                     const int tag=entry["tag"].as<int>();
                     const auto spring=entry["stiffness"],dashpot=entry["damping"];
                     if(tag<=0||tag==domain.solid_interface||(!spring&&!dashpot))
                         throw std::runtime_error("Invalid FSI wall support tag or missing coefficient");
                     WallSupport value{spring?spring.as<double>():0.,dashpot?dashpot.as<double>():0.};
+                    if(entry["normal_only"]) value.normal_only=entry["normal_only"].as<bool>();
                     if(!std::isfinite(value.stiffness)||!std::isfinite(value.damping)||value.stiffness<0||value.damping<0)
                         throw std::runtime_error("FSI wall support coefficients must be finite and nonnegative");
                     if(!domain.wall_supports.emplace(tag,value).second)

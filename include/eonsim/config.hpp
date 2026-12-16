@@ -106,8 +106,9 @@ struct MotionConfig {
 
 struct ComponentConstraint { int tag; std::vector<int> components; };
 struct WallSupport {
-    double stiffness=0; ///< Normal traction per unit reference-normal displacement, Pa/m.
-    double damping=0;   ///< Normal traction per unit reference-normal velocity, Pa s/m.
+    double stiffness=0; ///< Traction per unit supported displacement, Pa/m.
+    double damping=0;   ///< Traction per unit supported velocity, Pa s/m.
+    bool normal_only=true; ///< Project onto the reference normal, or support all components.
 };
 /** Outward flow is positive. Rp/Rd [Pa s/m³], C [m³/Pa], pressures [Pa]. */
 struct RcrOutlet {

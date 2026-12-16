@@ -2094,6 +2094,10 @@
     "wallSupport": {
       "type": "object",
       "properties": {
+        "normal_only": {
+          "type": "boolean",
+          "default": true
+        },
         "tag": {
           "type": "integer",
           "minimum": 1

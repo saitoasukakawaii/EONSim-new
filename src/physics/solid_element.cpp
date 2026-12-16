@@ -8,6 +8,28 @@ namespace eonsim {
 WallSupportBalance WallSupportFace::evaluate(const Tet4Vector::State<double>& reference_displacement,
     const Tet4Vector::State<double>& velocity,double displacement_dt,SolidElement* assembly,bool compute_tangent) const
 {
+    // The identity projector has no cross-component coupling. Keep the
+    // original normal-only contraction order for existing cases.
+    if(!normal_only) {
+        WallSupportBalance balance;
+        for(int a=0;a<Tri3Topology::nodes;++a) for(int b=0;b<Tri3Topology::nodes;++b) {
+            const double mass=geometry.area*Tri3Topology::mass_weight(a,b);
+            for(int i=0;i<Space3::dimension;++i) {
+                const int row=Tet4Vector::dof(nodes[a],i),col=Tet4Vector::dof(nodes[b],i);
+                const double da=reference_displacement[row]+displacement_dt*velocity[row];
+                const double db=reference_displacement[col]+displacement_dt*velocity[col];
+                const double force=mass*(stiffness*db+damping*velocity[col]);
+                balance.spring_energy+=.5*stiffness*mass*da*db;
+                balance.dissipation+=damping*mass*velocity[row]*velocity[col];
+                balance.power_on_wall-=velocity[row]*force;
+                if(!assembly) continue;
+                assembly->residual[row]+=force;
+                if(compute_tangent) assembly->tangent[Tet4Vector::matrix(row,col)]
+                    +=mass*(stiffness*displacement_dt+damping);
+            }
+        }
+        return balance;
+    }
     Tri3Topology::Nodal<double> d{},v{};
     for(int a=0;a<Tri3Topology::nodes;++a) {
         for(int i=0;i<Space3::dimension;++i) {
@@ -41,17 +63,25 @@ Tet4Vector::State<double> WallSupportFace::action(const Tet4Vector::State<double
 {
     if(!(geometry.area>0)||!std::isfinite(geometry.area))
         throw std::runtime_error("Invalid wall support reference area");
-    Tri3Topology::Nodal<double> normal_direction{};
-    for(int a=0;a<Tri3Topology::nodes;++a) for(int i=0;i<Space3::dimension;++i)
-        normal_direction[a]+=geometry.normal[i]*direction[Tet4Vector::dof(nodes[a],i)];
     Tet4Vector::State<double> result{};
     const double derivative=stiffness*displacement_dt+damping;
-    for(int a=0;a<Tri3Topology::nodes;++a) {
-        double force=0;
-        for(int b=0;b<Tri3Topology::nodes;++b)
-            force+=geometry.area*Tri3Topology::mass_weight(a,b)*derivative*normal_direction[b];
-        for(int i=0;i<Space3::dimension;++i)
-            result[Tet4Vector::dof(nodes[a],i)]+=geometry.normal[i]*force;
+    if(normal_only) {
+        Tri3Topology::Nodal<double> normal_direction{};
+        for(int a=0;a<Tri3Topology::nodes;++a) for(int i=0;i<Space3::dimension;++i)
+            normal_direction[a]+=geometry.normal[i]*direction[Tet4Vector::dof(nodes[a],i)];
+        for(int a=0;a<Tri3Topology::nodes;++a) {
+            double force=0;
+            for(int b=0;b<Tri3Topology::nodes;++b)
+                force+=geometry.area*Tri3Topology::mass_weight(a,b)*derivative*normal_direction[b];
+            for(int i=0;i<Space3::dimension;++i)
+                result[Tet4Vector::dof(nodes[a],i)]+=geometry.normal[i]*force;
+        }
+    } else {
+        for(int a=0;a<Tri3Topology::nodes;++a) for(int b=0;b<Tri3Topology::nodes;++b) {
+            const double weight=geometry.area*Tri3Topology::mass_weight(a,b)*derivative;
+            for(int i=0;i<Space3::dimension;++i)
+                result[Tet4Vector::dof(nodes[a],i)]+=weight*direction[Tet4Vector::dof(nodes[b],i)];
+        }
     }
     for(double value:result) if(!std::isfinite(value))
         throw std::runtime_error("Nonfinite wall support tangent action");

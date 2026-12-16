@@ -362,7 +362,8 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
                             Tri3Topology::Nodal<Point> points;
                             for(int a=0;a<Tri3Topology::nodes;++a) points[a]=reference[face[a]];
                             support_faces.push_back({element,{face,triangle_geometry(points,reference[skip]),
-                                                                support->second.stiffness,support->second.damping}});
+                                                                support->second.stiffness,support->second.damping,
+                                                                support->second.normal_only}});
                         }
                     }
                 }
