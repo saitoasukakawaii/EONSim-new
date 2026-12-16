@@ -1,5 +1,13 @@
 # EONSim Codex Session Log
 
+## 2026-12-16 | Pressure trace reduction and PETSc domain decomposition
+
+From 5c0fc0a, commit 8dab2ac adds the paired operator/load reduction and HPDDM beneath the structure split. A matrix-only change misses the independent interface load. A first implementation copied the full RHS on every PC application. PETSc 3.23.7 FieldSplit scatters into a private fluid vector before its KSP pre-solve callback. Moving the pressure update there removes the full copy and keeps the pressure leaf's monitoring callback. Explicitly reject inner pressure Krylov solves targeting the fluid-only implicit Schur complement and packed use of HPDDM without a fixed-linearity guarantee.
+
+With NumPy 2.5.3, `python -B docs/research/reproductions/trace_schur.py` passed 16 seeds times three states. The largest relative error across the dense identities was 4.0167e-16. The nonzero-load negative control detected omitted interface loads. These matrices cover the arrowhead model described in the [draft](../../website/drafts/nodal-trace-pressure-hpddm.md).
+
+The build snapshot matches all 232 Git blobs in include, src and tests/verify_pc_plan.cpp after newline normalization. GCC 11.5, Open MPI 4.1.8, PETSc 3.23.7 with HPDDM, SLEPc and hypre. `mpicxx -std=c++17 -O2 -DNDEBUG -fopenmp` compiled 90 translation units, then recompiled the affected factory, option validation and test after the callback change. `mpicxx -fopenmp` linked both eonsim and verify_pc_plan using the remaining objects from the existing core archive. Three existing PetscContainerSetUserDestroy warnings appeared in the initial build. No executable, MPI regression, case or scheduler job was started. No solver performance is claimed.
+
 ## 2026-12-16 | PETSc balanced solid integration
 
 Starting at 7f9f47f, commit 7acdc70 adds the shell, option checks and tests/verify_pc_plan.cpp coverage. A source snapshot of include, src and the PC test was checked against all 231 Git blobs after normalizing CRLF. With GCC 11.5, Open MPI 4.1.8 and PETSc 3.23.7 with hypre, mpicxx -std=c++17 -O2 -DNDEBUG -fopenmp compiled the changed objects. Incremental links for eonsim and verify_pc_plan passed against the existing core library. Two pre-existing PetscContainerSetUserDestroy deprecation warnings remain. No binary, simulation, MPI regression or scheduler job was launched.

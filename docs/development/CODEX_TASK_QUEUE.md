@@ -1,5 +1,9 @@
 # EONSim Codex Task Queue
 
+## 2026-12-16 | Interface-aware pressure reduction and HPDDM
+
+8dab2ac implements the paired reduction and structural HPDDM options. Independent dense algebra and incremental links passed. Once solver runs resume, verify repeated RHS and refresh on 1/2/4 ranks. Inspect the actual HPDDM hierarchy and local factorizations. Compare nodal, cached correction, trace with balanced hypre, direct HPDDM and balanced HPDDM at unchanged true residual gates. Record setup, peak memory, PC apply and time to solution alongside FGMRES iterations. Nothing scheduled.
+
 ## 2026-12-16 | Bounded two-sided structure PC
 
 7acdc70 integrates the optional balanced structure shell. Local algebra checks and PETSc linkage completed. When simulation work resumes, first validate direct and packed actions on 1/2/4 ranks, then compare rigid-only and enriched spaces with identical outer tolerances. Record iterations, coarse rank, setup cost and true residuals. No run is scheduled.

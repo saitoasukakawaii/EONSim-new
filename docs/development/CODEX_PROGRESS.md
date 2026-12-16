@@ -1,5 +1,9 @@
 # EONSim Codex Development Progress
 
+## 2026-12-16 | Interface pressure feedback and structural HPDDM
+
+8dab2ac reuses the nodal velocity backsolve product. The optional nodal_trace path reduces the pressure operator and load together, using the private FieldSplit RHS. Structural HPDDM works as a selectable leaf or direct balanced base in the implementation. Linkage and dense identities passed. Distributed application, spectral setup and performance remain unverified. Default options and accuracy gates are unchanged.
+
 ## 2026-12-16 | Bounded balanced solid preconditioner
 
 7acdc70 adds -pc_plan_solid_modes balanced to the physics recipe. A bounded block error space augments the constrained rigid basis. A direct composition and a packed fixed-linear variant share the same Galerkin solve. The default recipe is unchanged. Independent algebra and incremental linkage passed. FGMRES effects remain unmeasured.

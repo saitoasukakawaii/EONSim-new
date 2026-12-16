@@ -1,5 +1,9 @@
 # EONSim Knowledge Log
 
+## 2026-12-16 | Pressure trace Schur and structural domain decomposition
+
+[Pressure trace reduction and balanced structure](../../website/drafts/nodal-trace-pressure-hpddm.md) — draft for 8dab2ac. Derives the reduced load and a pressure error decomposition. Describes cached backsolve, the private FieldSplit vector, and separate structural and HPDDM coarse budgets. Dense algebra and linkage only.
+
 ## 2026-12-16 | Bounded balanced solid PC
 
 [Structure error modes and double-sided projection](../../website/drafts/bounded-balanced-solid-pc.md) — draft for 7acdc70. Provides a right-preconditioned residual identity, software contracts and dense reference checks. Distributed action and time to convergence remain open.
