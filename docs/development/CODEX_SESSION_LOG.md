@@ -1,5 +1,11 @@
 # EONSim Codex Session Log
 
+## 2026-12-16 | Pressure trace and HPDDM runtime checks
+
+The first seven launches exited 127 before entering MPI solver code because the incremental link did not include the yaml-cpp runtime search path. The job-local LD_LIBRARY_PATH was extended to the linked version. Launch failures are excluded from timings. Fresh 32-rank runs showed 33 EPSSolve calls even with 24 controller reuses. PETSc 3.23.7 PCSetUp skips the setup callback on reuse. The wrapped FieldSplit saw the new matrix state and rebuilt its factors. Commit 2450c4a forwards the flag on apply as well.
+
+Job 1442 ran mpirun -np N --bind-to core build/verify_pc_plan -skip_petscrc with N=1,2,4. All returned zero. Jobs 1439 and 1443 used identical options for HPDDM, as did 1440 and 1444 for the balanced variant. The matched logs and profiles in the private benchmark package quantify setup costs and the changed outer iteration counts. See the [benchmark draft](../../website/drafts/nested-fieldsplit-reuse.md). No long-cycle or scaling claim.
+
 ## 2026-12-16 | Pressure trace reduction and PETSc domain decomposition
 
 From 5c0fc0a, commit 8dab2ac adds the paired operator/load reduction and HPDDM beneath the structure split. A matrix-only change misses the independent interface load. A first implementation copied the full RHS on every PC application. PETSc 3.23.7 FieldSplit scatters into a private fluid vector before its KSP pre-solve callback. Moving the pressure update there removes the full copy and keeps the pressure leaf's monitoring callback. Explicitly reject inner pressure Krylov solves targeting the fluid-only implicit Schur complement and packed use of HPDDM without a fixed-linearity guarantee.

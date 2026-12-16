@@ -1,5 +1,9 @@
 # EONSim Codex Task Queue
 
+## 2026-12-16 | Nested PC reuse
+
+2450c4a passed the 1/2/4-rank PC plan regression. Paired 32-rank tests confirm the trace shell now propagates reuse to the inner split. The pressure trace and HPDDM integration tasks below have runtime evidence. Future work should test repartitioning, longer time histories and memory growth with subdomains before promoting any defaults.
+
 ## 2026-12-16 | Interface-aware pressure reduction and HPDDM
 
 8dab2ac implements the paired reduction and structural HPDDM options. Independent dense algebra and incremental links passed. Once solver runs resume, verify repeated RHS and refresh on 1/2/4 ranks. Inspect the actual HPDDM hierarchy and local factorizations. Compare nodal, cached correction, trace with balanced hypre, direct HPDDM and balanced HPDDM at unchanged true residual gates. Record setup, peak memory, PC apply and time to solution alongside FGMRES iterations. Nothing scheduled.

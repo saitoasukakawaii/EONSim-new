@@ -1,5 +1,9 @@
 # EONSim Knowledge Log
 
+## 2026-12-16 | Propagating reuse through nested PETSc PCs
+
+[Checking spectral solves against reuse requests](../../website/drafts/nested-fieldsplit-reuse.md) — benchmark draft for 2450c4a. Compares two matched pairs on one 32-rank partition, including actual EPSSolve counts. Repartitioning and longer histories remain unverified.
+
 ## 2026-12-16 | Pressure trace Schur and structural domain decomposition
 
 [Pressure trace reduction and balanced structure](../../website/drafts/nodal-trace-pressure-hpddm.md) — draft for 8dab2ac. Derives the reduced load and a pressure error decomposition. Describes cached backsolve, the private FieldSplit vector, and separate structural and HPDDM coarse budgets. Dense algebra and linkage only.
