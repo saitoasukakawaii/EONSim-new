@@ -30,8 +30,8 @@ inline PetscErrorCode ras_setup_vote(MPI_Comm comm,PetscInt& largest,bool& retai
 struct BalancedOptions {
     static constexpr int cap=24;
     PetscInt limit=12,degree=2;
-    PetscBool packed=PETSC_TRUE;
-    bool hypre=true,hpddm=false,asm_lu=false;
+    PetscBool packed=PETSC_TRUE,compact=PETSC_FALSE;
+    bool hypre=true,hpddm=false,asm_lu=false,asm_cholesky=false;
 };
 BalancedOptions balanced_options(MPI_Comm comm,const std::string& prefix);
 

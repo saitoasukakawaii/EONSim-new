@@ -2093,11 +2093,12 @@ void verify_balanced_solid(MPI_Comm comm,int rank,int size) {
     EONSIM_PETSC(VecDuplicate(x.get(),y.put()));
     EONSIM_PETSC(VecDuplicate(x.get(),v.put()));
     EONSIM_PETSC(VecDuplicate(x.get(),az.put()));
-    auto make=[&](bool packed,int limit,bool hypre=false,bool schwarz=false) {
+    auto make=[&](bool packed,int limit,bool hypre=false,bool schwarz=false,bool compact=false) {
         ScopedOptions options;
         options.set("-balance_test_balanced_pc_type",schwarz?"asm":hypre?"hypre":"jacobi");
         options.set("-balance_test_balanced_max_modes",std::to_string(limit));
         options.set("-balance_test_balanced_packed",packed?"true":"false");
+        options.set("-balance_test_balanced_compact",compact?"true":"false");
         PetscOwner<KSP,KSPDestroy> ksp;
         EONSIM_PETSC(KSPCreate(comm,ksp.put()));
         EONSIM_PETSC(KSPSetOptionsPrefix(ksp.get(),"balance_test_"));
@@ -2113,6 +2114,28 @@ void verify_balanced_solid(MPI_Comm comm,int rank,int size) {
         try { (void)pc_detail::balanced_options(comm,"balance_test_"); }
         catch(const std::runtime_error&) { rejected=true; }
         check(comm,rejected,"packed ASM accepted an unqualified subsolver");
+    }
+    {
+        bool rejected=false;
+        try { auto invalid=make(false,4,false,false,true); }
+        catch(const std::runtime_error&) { rejected=true; }
+        check(comm,rejected,"compact kernel requires the packed action");
+        if(size>1) {
+            rejected=false;
+            try { auto invalid=make(true,4,false,false,rank==0); }
+            catch(const std::runtime_error&) { rejected=true; }
+            check(comm,rejected,"inconsistent compact selection was accepted");
+        }
+        PetscScalar p[37]{},q[37]{};
+        long double dot=0;
+        for(int i=0;i<=37;++i) {
+            const auto computed=pc_detail::balanced::compensated_dot(p,q,i);
+            check(comm,std::abs(computed-dot)<1.e-13L,"compensated moment tail mismatch");
+            if(i<37) {
+                p[i]=std::sin(.7*i); q[i]=std::cos(.37*i);
+                dot+=static_cast<long double>(p[i])*q[i];
+            }
+        }
     }
     for(int limit:{0,1,25}) {
         bool rejected=false;
@@ -2140,7 +2163,7 @@ void verify_balanced_solid(MPI_Comm comm,int rank,int size) {
     // For one subdomain ASM/LU is exact. Only the two independent
     // rigid seeds survive, so cap the test there.
     if(size==1) configurations.emplace_back(-2,false);
-    for(const auto& configuration:configurations) {
+    for(bool compact:{false,true}) for(const auto& configuration:configurations) {
         const bool schwarz=configuration.first<0;
         ScopedOptions asm_options;
         if(schwarz) {
@@ -2149,7 +2172,7 @@ void verify_balanced_solid(MPI_Comm comm,int rank,int size) {
             asm_options.set("-balance_test_balanced_pc_asm_overlap","1");
         }
         const int limit=std::abs(configuration.first);
-        auto packed=make(true,limit,configuration.second,schwarz),direct=make(false,limit,configuration.second,schwarz);
+        auto packed=make(true,limit,configuration.second,schwarz,compact),direct=make(false,limit,configuration.second,schwarz);
         PetscInt previous=0;
         for(double shift:{0.,.35}) {
             if(shift) EONSIM_PETSC(MatShift(a.get(),shift));
@@ -2165,6 +2188,10 @@ void verify_balanced_solid(MPI_Comm comm,int rank,int size) {
             EONSIM_PETSC(PCShellGetContext(pc,&s));
             check(comm,s&&s->ready&&s->generation>previous&&s->dim==limit,
                   "balanced solid lost its cap, rank filtering or refresh");
+            check(comm,s->closed>=0&&s->closed<s->dim,"invalid balanced prefix");
+            if(!compact||limit<=3) check(comm,s->closed==0,"wrongly pruned an incomplete level");
+            if(compact&&limit==6&&!configuration.second)
+                check(comm,s->closed==4,"expected two complete Jacobi error levels");
             previous=s->generation;
             // Both coarse identities and packed/direct equality for every column.
             for(int j=0;j<s->dim;++j) {

@@ -191,20 +191,29 @@ BalancedOptions balanced_options(MPI_Comm comm,const std::string& prefix) {
     const auto kind=text(inner,"-pc_type","hypre");
     o.hypre=kind=="hypre";
     o.hpddm=kind=="hpddm";
-    o.asm_lu=kind=="asm";
+    const auto local_pc=text(inner,"-sub_pc_type","");
+    o.asm_lu=kind=="asm"&&local_pc=="lu";
+    o.asm_cholesky=kind=="asm"&&local_pc=="cholesky";
     if(o.hpddm) o.packed=PETSC_FALSE;
-    bool valid=(o.hypre||o.hpddm||o.asm_lu||kind=="jacobi")&&text(prefix,"-pc_type","shell")=="shell"&&
+    bool valid=(o.hypre||o.hpddm||o.asm_lu||o.asm_cholesky||kind=="jacobi")&&text(prefix,"-pc_type","shell")=="shell"&&
                text(prefix,"-ksp_type","preonly")=="preonly";
     valid&=!PetscOptionsGetInt(nullptr,inner.c_str(),"-max_modes",&o.limit,nullptr);
     valid&=!PetscOptionsGetInt(nullptr,inner.c_str(),"-degree",&o.degree,nullptr);
     valid&=!PetscOptionsGetBool(nullptr,inner.c_str(),"-packed",&o.packed,nullptr);
+    valid&=!PetscOptionsGetBool(nullptr,inner.c_str(),"-compact",&o.compact,nullptr);
+    valid&=!o.compact||o.packed;
     valid&=!o.hpddm||!o.packed;
     // The fused correction uses B(r-AZc)=Br-(BAZ)c. Inner solves must be fixed.
-    if(o.asm_lu) {
+    if(o.asm_lu||o.asm_cholesky) {
         PetscInt overlap=1;
         valid&=!PetscOptionsGetInt(nullptr,inner.c_str(),"-pc_asm_overlap",&overlap,nullptr);
-        valid&=overlap>=0&&overlap<=4&&text(inner,"-sub_ksp_type","")=="preonly"&&
-               text(inner,"-sub_pc_type","")=="lu";
+        valid&=overlap>=0&&overlap<=4&&text(inner,"-sub_ksp_type","")=="preonly";
+        // Cholesky factors a local symmetric approximation only. Never mark
+        // the Newton operator or the outer solid block symmetric.
+        if(o.asm_cholesky) {
+            const auto solver=text(inner,"-sub_pc_factor_mat_solver_type","");
+            valid&=solver=="petsc"||solver=="mumps";
+        }
     }
     valid&=o.limit>=1&&o.limit<=BalancedOptions::cap&&o.degree>=0&&o.degree<=3;
     if(o.hypre) {
@@ -220,12 +229,14 @@ BalancedOptions balanced_options(MPI_Comm comm,const std::string& prefix) {
             valid&=cycles==1&&tolerance==0.;
         }
     }
-    PetscInt vote[]={valid?1:0,o.limit,o.degree,o.packed?1:0,o.asm_lu?3:o.hpddm?2:o.hypre?1:0},lo[5],hi[5];
-    collective::check(comm,MPI_Allreduce(vote,lo,5,MPIU_INT,MPI_MIN,comm));
-    collective::check(comm,MPI_Allreduce(vote,hi,5,MPIU_INT,MPI_MAX,comm));
-    common_check(comm,lo[0]&&std::equal(lo,lo+5,hi),
+    const PetscInt base=o.asm_cholesky?4:o.asm_lu?3:o.hpddm?2:o.hypre?1:0;
+    PetscInt vote[]={valid?1:0,o.limit,o.degree,o.packed?1:0,base,o.compact?1:0},lo[6],hi[6];
+    collective::check(comm,MPI_Allreduce(vote,lo,6,MPIU_INT,MPI_MIN,comm));
+    collective::check(comm,MPI_Allreduce(vote,hi,6,MPIU_INT,MPI_MAX,comm));
+    common_check(comm,lo[0]&&std::equal(lo,lo+6,hi),
         "balanced solid needs identical unscaled PREONLY/SHELL settings, 1..24 modes, degree 0..3, "
-        "balanced_pc_type jacobi, asm (overlap 0..4, explicit sub PREONLY/LU), hypre/boomeramg (packed requires one fixed cycle at tol=0), "
+        "compact requires packed, balanced_pc_type jacobi, asm (overlap 0..4, sub PREONLY with LU or "
+        "explicit petsc/mumps Cholesky), hypre/boomeramg (packed requires one fixed cycle at tol=0), "
         "or hpddm (direct only) at "+prefix);
     return o;
 }
@@ -319,7 +330,7 @@ void validate_options(MPI_Comm comm,const PcBlock& node,const std::string& prefi
                 if(token.rfind("-"+prefix+"pc_",0)==0&&token!="-"+prefix+"pc_type") valid=false;
                 if(token.rfind(inner,0)!=0) continue;
                 const auto key=token.substr(inner.size());
-                if(key=="max_modes"||key=="packed"||key=="degree"||key=="pc_type") continue;
+                if(key=="max_modes"||key=="compact"||key=="packed"||key=="degree"||key=="pc_type") continue;
                 if(o.hpddm&&key.rfind("pc_hpddm_",0)==0) continue;
                 // Different AMG interpolation or smoothing options on different
                 // owners can change setup collectives even at identical caps.
@@ -328,8 +339,9 @@ void validate_options(MPI_Comm comm,const PcBlock& node,const std::string& prefi
                     (tokens[i+1].size()>1&&tokens[i+1][1]>='0'&&tokens[i+1][1]<='9')))
                     controls+=tokens[i+1];
                 controls+='\n';
-                if(o.asm_lu&&(key=="pc_asm_overlap"||key=="sub_ksp_type"||
-                   key=="sub_pc_type"||key=="sub_pc_factor_mat_solver_type")) continue;
+                if((o.asm_lu||o.asm_cholesky)&&(key=="pc_asm_overlap"||key=="sub_ksp_type"||
+                   key=="sub_pc_type"||key=="sub_pc_factor_mat_solver_type"||
+                   key=="sub_pc_factor_mat_ordering_type")) continue;
                 if(!o.hypre) { valid=false; continue; }
                 if(key=="pc_hypre_type") continue;
                 const std::string stem="pc_hypre_boomeramg_";
@@ -347,7 +359,7 @@ void validate_options(MPI_Comm comm,const PcBlock& node,const std::string& prefi
             auto reference=controls;
             reference.resize(length);
             if(length) collective::check(comm,MPI_Bcast(reference.data(),length,MPI_CHAR,0,comm));
-            common_check(comm,controls==reference,"inconsistent balanced solid AMG options");
+            common_check(comm,controls==reference,"inconsistent balanced solid base PC options");
         }
         if(node.field_amg_velocity) validate_coupled_velocity_field_amg_options(comm,prefix);
         else if(node.twolevel_velocity) validate_coupled_velocity_twolevel_options(comm,prefix);

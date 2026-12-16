@@ -2,6 +2,8 @@
 // Private PETSc shell for the solid principal block. No full-system vectors,
 // rank indicators or persistent pointers into the caller's matrix storage.
 #include "pc_internal.hpp"
+#include "../fsi_profile.hpp"
+#include <limits>
 #include <petscblaslapack.h>
 #include <algorithm>
 #include <array>
@@ -10,7 +12,32 @@
 namespace eonsim::pc_detail::balanced {
 constexpr int cap=BalancedOptions::cap;
 using Vector=PetscOwner<Vec,VecDestroy>;
+// Eight independent compensated streams break the scalar dependency chain.
+// Do not enable reassociation or fast-math. Include the pending correction
+// when reducing the lanes, including for very short owner ranges.
+inline PetscScalar compensated_dot(const PetscScalar* q,const PetscScalar* x,PetscInt n) {
+    constexpr int lanes=8;
+    PetscScalar sums[lanes]{},lost[lanes]{};
+    PetscInt i=0;
+    for(;i<=n-lanes;i+=lanes) {
+#ifdef _OPENMP
+#pragma omp simd
+#endif
+        for(int t=0;t<lanes;++t) {
+            const PetscScalar term=q[i+t]*x[i+t]-lost[t],next=sums[t]+term;
+            lost[t]=(next-sums[t])-term;
+            sums[t]=next;
+        }
+    }
+    // The executable requires real double PETSc scalars.
+    long double total=0;
+    for(int t=0;t<lanes;++t) total+=static_cast<long double>(sums[t])-lost[t];
+    for(;i<n;++i) total+=static_cast<long double>(q[i])*x[i];
+    return static_cast<PetscScalar>(total);
+}
 struct State {
+    PetscLogEvent build_event=-1,base_event=-1,local_event=-1,reduce_event=-1,update_event=-1;
+    PetscInt closed=0;
     BalancedOptions options;
     bool report=false,ready=false;
     PetscInt generation=0,rows=0,global=0,begin=0;
@@ -109,6 +136,7 @@ struct State {
                    "Balanced solid cap must fit all independent rigid modes and leave a proper subspace");
         for(PetscInt j=0;j<n;++j) z[j]=rigid[j];
         dim=static_cast<PetscBLASInt>(n);
+        closed=0;
         std::array<Vector,6> trial;
         PetscInt first=0;
         for(PetscInt level=0;first<dim;++level) {
@@ -160,9 +188,25 @@ struct State {
                 ++dim;
                 if(dim<limit && dim-stop<width) PetscCall(project_out(candidates,width,dim-1,1));
             }
+            // If and only if the complete error block was admitted, B A Z_j
+            // belongs to span(Z) for this prefix. A partial last level,
+            // a pivot rejection or a rank loss cannot extend the prefix.
+            if(options.compact&&first==closed&&dim-stop==width) closed=stop;
             first=stop;
         }
         PetscCall(factor(comm));
+        // R_j=(I-QA)BAZ_j must vanish for the closed prefix. Check the
+        // actual columns after each refresh. Keep the whole suffix from
+        // the first uncertain column. No tolerance is applied to live modes.
+        if(closed) {
+            PetscReal norms[cap]{};
+            for(PetscInt j=0;j<closed;++j) PetscCall(VecNormBegin(r[j],NORM_2,&norms[j]));
+            for(PetscInt j=0;j<closed;++j) PetscCall(VecNormEnd(r[j],NORM_2,&norms[j]));
+            for(PetscInt j=0;j<closed;++j) {
+                PetscCheck(!PetscIsInfOrNanReal(norms[j]),comm,PETSC_ERR_FP,"Invalid balanced residual column");
+                if(norms[j]>64*std::numeric_limits<PetscReal>::epsilon()) { closed=j; break; }
+            }
+        }
         PetscFunctionReturn(PETSC_SUCCESS);
     }
 
@@ -181,20 +225,29 @@ struct State {
             for(int j=0;j<dim;++j) {
                 const PetscScalar* q=nullptr;
                 if(VecGetArrayRead(columns[j],&q)) { local[count]=1.; break; }
-                PetscScalar sum=0.,lost=0.;
-                for(PetscInt i=0;i<n;++i) {
-                    const auto term=q[i]*x[i]-lost,next=sum+term;
-                    lost=(next-sum)-term;
-                    sum=next;
+                if(options.compact) local[offset+j]=compensated_dot(q,x,n);
+                else {
+                    PetscScalar sum=0.,lost=0.;
+                    for(PetscInt i=0;i<n;++i) {
+                        const auto term=q[i]*x[i]-lost,next=sum+term;
+                        lost=(next-sum)-term;
+                        sum=next;
+                    }
+                    local[offset+j]=sum;
                 }
-                local[offset+j]=sum;
                 if(VecRestoreArrayRead(columns[j],&q)) local[count]=1.;
             }
             if(VecRestoreArrayRead(v,&x)) local[count]=1.;
         };
-        if(b) accumulate(b,z,0);
-        accumulate(y,l,b?dim:0);
-        PetscCallMPI(MPI_Allreduce(local,sums,count+1,MPIU_SCALAR,MPI_SUM,comm));
+        PetscCall(profile_fsi_operation(local_event,[&]() -> PetscErrorCode {
+            if(b) accumulate(b,z,0);
+            accumulate(y,l,b?dim:0);
+            return PETSC_SUCCESS;
+        }));
+        PetscCall(profile_fsi_operation(reduce_event,[&]() -> PetscErrorCode {
+            PetscCallMPI(MPI_Allreduce(local,sums,count+1,MPIU_SCALAR,MPI_SUM,comm));
+            return PETSC_SUCCESS;
+        }));
         PetscCheck(sums[count]==0.,comm,PETSC_ERR_LIB,"Failed balanced solid base PC or moment read");
         for(int i=0;i<count;++i)
             PetscCheck(!PetscIsInfOrNanScalar(sums[i]),comm,PETSC_ERR_FP,"Invalid solid moment");
@@ -228,13 +281,15 @@ inline PetscErrorCode setup(PC pc) {
     PetscCall(PCSetOperators(s->base.get(),a,a));
     PetscCall(PCSetReusePreconditioner(s->base.get(),PETSC_FALSE));
     PetscCall(PCSetUp(s->base.get()));
-    PetscCall(s->build(a,comm));
+    PetscCall(profile_fsi_operation(s->build_event,[&] { return s->build(a,comm); }));
     s->ready=true;
     ++s->generation;
     if(s->report) PetscCall(PetscPrintf(comm,"solid_balanced setup=%" PetscInt_FMT
-        " base=%s packed=%d modes=%d cap=%" PetscInt_FMT " degree=%" PetscInt_FMT " cond1=%.6g\n",
-        s->generation,s->options.hpddm?"hpddm":s->options.asm_lu?"asm_lu":s->options.hypre?"boomeramg":"jacobi",int(s->options.packed),int(s->dim),
-        s->options.limit,s->options.degree,double(s->condition)));
+        " base=%s packed=%d modes=%d cap=%" PetscInt_FMT " degree=%" PetscInt_FMT
+        " cond1=%.6g compact=%d closed=%" PetscInt_FMT "\n",s->generation,
+        s->options.hpddm?"hpddm":s->options.asm_cholesky?"asm_cholesky":s->options.asm_lu?"asm_lu":
+        s->options.hypre?"boomeramg":"jacobi",int(s->options.packed),int(s->dim),
+        s->options.limit,s->options.degree,double(s->condition),int(s->options.compact),s->closed));
     PetscFunctionReturn(PETSC_SUCCESS);
 }
 
@@ -248,18 +303,24 @@ inline PetscErrorCode apply(PC pc,Vec rhs,Vec x) {
     const int k=s->dim;
     if(s->options.packed) {
         // y=Bb, m=Z^T b, t=L^T y, x=y+Z E^-1(m-t)-R E^-1 m.
-        PetscCall(PCApply(s->base.get(),rhs,x));
+        PetscCall(profile_fsi_operation(s->base_event,[&] { return PCApply(s->base.get(),rhs,x); }));
         PetscCall(s->moments(comm,rhs,x,sums));
-        for(int j=0;j<k;++j) {
-            coeff[j]=sums[j]-sums[k+j];
-            coeff[k+j]=-sums[j];
-        }
-        PetscCall(s->solve(coeff,2));
-        // Fuse the two updates. PETSc can stream groups of directions
-        // without an extra write/read of the whole owned correction.
-        Vec basis[2*cap];
-        for(int j=0;j<k;++j) { basis[j]=s->z[j]; basis[k+j]=s->r[j]; }
-        PetscCall(VecMAXPY(x,2*k,coeff,basis));
+        PetscCall(profile_fsi_operation(s->update_event,[&]() -> PetscErrorCode {
+            for(int j=0;j<k;++j) {
+                coeff[j]=sums[j]-sums[k+j];
+                coeff[k+j]=-sums[j];
+            }
+            // E can couple all columns. Truncate only after both full solves.
+            PetscCall(s->solve(coeff,2));
+            Vec basis[2*cap];
+            for(int j=0;j<k;++j) basis[j]=s->z[j];
+            int count=k;
+            for(int j=s->closed;j<k;++j) {
+                basis[count]=s->r[j];
+                coeff[count++]=coeff[k+j];
+            }
+            return VecMAXPY(x,count,coeff,basis);
+        }));
     } else {
         // Direct composition also works for an RHS-dependent base action.
         PetscCall(VecMDot(rhs,k,s->z,coeff));
