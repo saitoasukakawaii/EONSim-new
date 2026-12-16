@@ -58,6 +58,12 @@ inline PetscErrorCode apply(PC pc,Vec rhs,Vec x) {
     PetscCall(VecRestoreArrayWrite(s->wall.get(),&dst));
     PetscCall(VecRestoreArrayRead(rhs,&src));
     PetscCall(MatMult(s->coupling.get(),s->wall.get(),s->pressure.get()));
+    // PETSc skips the outer setup callback when reusing P. The nested
+    // FieldSplit sees the updated monolithic matrix state on every PCApply,
+    // so forward the policy here too or it rebuilds against stale trace data.
+    PetscBool reuse=PETSC_FALSE;
+    PetscCall(PCGetReusePreconditioner(pc,&reuse));
+    PetscCall(PCSetReusePreconditioner(s->fields.get(),reuse));
     PetscCall(PCApply(s->fields.get(),rhs,x));
     PCFailedReason failure=PC_NOERROR;
     PetscCall(PCGetFailedReason(s->fields.get(),&failure));

@@ -1786,6 +1786,17 @@ void verify_trace_elimination(MPI_Comm comm,int rank,int size) {
         EONSIM_PETSC(VecAXPY(x.get(),-1.,exact.get()));
         EONSIM_PETSC(VecNorm(x.get(),NORM_2,&error));
         check(comm,error<2.e-11,"stale trace load on a second PC application");
+        // Advance the root matrix state without refreshing P. Both trace and
+        // inner FieldSplit must still apply the previous preconditioner.
+        if(!phase) {
+            EONSIM_PETSC(PCSetReusePreconditioner(pc,PETSC_TRUE));
+            EONSIM_PETSC(MatScale(a.get(),1.5));
+            EONSIM_PETSC(PCApply(pc,rhs.get(),x.get()));
+            EONSIM_PETSC(VecAXPY(x.get(),-1.,exact.get()));
+            EONSIM_PETSC(VecNorm(x.get(),NORM_2,&error));
+            check(comm,error<2.e-11,"trace shell rebuilt FieldSplit during reuse");
+            EONSIM_PETSC(PCSetReusePreconditioner(pc,PETSC_FALSE));
+        }
     }
 }
 
