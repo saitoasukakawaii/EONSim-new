@@ -131,7 +131,7 @@ void add_pressure_face_backflow(const FsiElementData& data,const Tet4Ale::State<
     const Tet4Flow::State<S>& fluid,const Tet4Topology::Nodal<Space3::Vector<S>>& mesh_velocity,
     Tet4Flow::State<S>& residual)
 {
-    for(const auto& face:data.inlet_faces) {
+    for(const auto* faces:{&data.inlet_faces,&data.rcr_backflow_faces}) for(const auto& face:*faces) {
         const auto coordinates=[&](int a,int c) {return data.reference[a][c]+x[Tet4Ale::dof(a,Tet4Ale::mesh_offset+c)];};
         int opposite=0;
         while(opposite==face[0]||opposite==face[1]||opposite==face[2]) ++opposite;
@@ -710,7 +710,7 @@ FsiElementLinearization fsi_prepare_action(const FsiElementData& data,const Tet4
         c[mesh_stiffness+12]=step->weighted_lambda;
         c[mesh_stiffness+13]=step->weighted_mu;
     } else for(int i=0;i<16;++i) c[mesh_stiffness+i]=data.mesh_stiffness[i];
-    for(const auto& nodes:data.inlet_faces) {
+    for(const auto* faces:{&data.inlet_faces,&data.rcr_backflow_faces}) for(const auto& nodes:*faces) {
         int opposite=0; while(opposite==nodes[0]||opposite==nodes[1]||opposite==nodes[2]) ++opposite;
         Tri3Topology::Nodal<Point> points{};
         for(int a=0;a<3;++a) points[a]=coordinates[nodes[a]];
@@ -725,7 +725,7 @@ FsiElementLinearization fsi_prepare_action(const FsiElementData& data,const Tet4
             orientation+=face.area_vector[i]*surface.normal[i];
         }
         const double sign=orientation>0?1.:-1.;
-        face.factor=data.inlet_pressure*sign/6.;
+        face.factor=faces==&data.inlet_faces?data.inlet_pressure*sign/6.:0.;
         if(data.backflow_stabilization>0) {
             face.backflow_factor=-.5*p.density*data.backflow_stabilization*sign;
             // Use the same raw-edge normalization as add_pressure_face_backflow

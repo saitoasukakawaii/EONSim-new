@@ -371,11 +371,12 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
                 const auto tag=std::find(pressure_tags.begin(),pressure_tags.end(),boundary_face->second);
                 if(tag==pressure_tags.end()) continue;
                 if(!outlet_by_tag.count(*tag)) e.inlet_faces.push_back(face);
+                else if(f.backflow_on_rcr&&f.backflow_stabilization>0) e.rcr_backflow_faces.push_back(face);
                 if(f.pressure_face_history)
                     pressure_faces.push_back({element,static_cast<std::size_t>(tag-pressure_tags.begin()),skip});
             }
             e.inlet_pressure=f.pressure;
-            if(!e.inlet_faces.empty()) e.backflow_stabilization=f.backflow_stabilization;
+            if(!e.inlet_faces.empty()||!e.rcr_backflow_faces.empty()) e.backflow_stabilization=f.backflow_stabilization;
         }
     });
     if(!supports.empty()) {

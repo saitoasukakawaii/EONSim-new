@@ -2715,6 +2715,10 @@
           "exclusiveMinimum": -1,
           "exclusiveMaximum": 0.5
         },
+        "backflow_on_rcr": {
+          "type": "boolean",
+          "default": false
+        },
         "backflow_stabilization": {
           "type": "number",
           "minimum": 0

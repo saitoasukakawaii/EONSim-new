@@ -41,6 +41,8 @@ struct FsiElementData {
     const FsiStepMeshElasticity* step_mesh_elasticity=nullptr;
     const FsiStepMeshHyperelastic* step_mesh_hyperelastic=nullptr;
     std::vector<Tri3Topology::Nodal<int>> inlet_faces;
+    /// Pressure on these faces comes from the port unknown. Only backflow is assembled here.
+    std::vector<Tri3Topology::Nodal<int>> rcr_backflow_faces;
     FluidParameters fluid;
     /// Positive time (s) selects current regular-Tet4 cell metric coefficients, differentiated in Newton.
     double regular_metric_dt=0;

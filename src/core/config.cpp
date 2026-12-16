@@ -554,13 +554,14 @@ Config parse_config(const std::filesystem::path& path,const std::string& yaml)
     }
     if(config.is(PhysicsModel::fsi)) {
         const auto f=root["fsi"];
-        keys(f,{"dt","steps","mass","damping","stiffness","pressure","density","viscosity","body","young","poisson","solid_density","thickness","material","domains","mesh_elasticity_poisson","mesh_hyperelastic","mesh_diffusion_power","mesh_diffusion_tensor","backflow_stabilization","stabilization_tau","stabilization_time_scale","stabilization_model","grad_div_viscosity","pressure_time","output_interval","pressure_face_history","checkpoint_interval","inlet","svfsi_time_integration","young_groups"},"fsi");
+        keys(f,{"dt","steps","mass","damping","stiffness","pressure","density","viscosity","body","young","poisson","solid_density","thickness","material","domains","mesh_elasticity_poisson","mesh_hyperelastic","mesh_diffusion_power","mesh_diffusion_tensor","backflow_stabilization","backflow_on_rcr","stabilization_tau","stabilization_time_scale","stabilization_model","grad_div_viscosity","pressure_time","output_interval","pressure_face_history","checkpoint_interval","inlet","svfsi_time_integration","young_groups"},"fsi");
         if(f["stabilization_tau"]) {
             config.fsi.stabilization_tau=f["stabilization_tau"].as<double>();
             if(!(*config.fsi.stabilization_tau>0)||!std::isfinite(*config.fsi.stabilization_tau))
                 throw std::runtime_error("fsi.stabilization_tau must be finite and positive");
         }
         auto& v=config.fsi;
+        if(const auto value=f["backflow_on_rcr"]) v.backflow_on_rcr=value.as<bool>();
         if(const auto value=f["backflow_stabilization"]) {
             v.backflow_stabilization=value.as<double>();
             if(!(v.backflow_stabilization>=0)||!std::isfinite(v.backflow_stabilization))

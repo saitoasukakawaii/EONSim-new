@@ -182,6 +182,7 @@ struct FsiConfig {
     std::optional<double> mesh_diffusion_power; ///< (mean fluid reference volume / cell volume)^power.
     std::optional<Space3::Tensor<double>> mesh_diffusion_tensor; ///< Row-major SPD tensor.
     double backflow_stabilization=0;
+    bool backflow_on_rcr=false; ///< Also apply relative-velocity backflow stabilization on RCR ports.
     bool elastic=false;
     bool svfsi_time_integration=false; ///< Elastic FSI shares fluid alpha_m from the cold start, including wall displacement.
     SolidLaw solid_law=SolidLaw::linear;

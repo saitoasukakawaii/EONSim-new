@@ -230,6 +230,15 @@ void verify_pressure_face_backflow() {
                 throw std::runtime_error("Pressure-face backflow sign or quadrature mismatch");
         }
         verify_action_columns(corrected,state,with_backflow.tangent);
+        // A nonzero prescribed load elsewhere must never reach a port face.
+        auto rcr=corrected;
+        rcr.inlet_pressure=123.;
+        rcr.rcr_backflow_faces.swap(rcr.inlet_faces);
+        const auto port=fsi_element(rcr,state);
+        if(port.residual!=with_backflow.residual||port.tangent!=with_backflow.tangent||
+           fsi_element_residual(rcr,state)!=fsi_element_residual(corrected,state))
+            throw std::runtime_error("RCR backflow changed the pressure load or tangent");
+        verify_action_columns(rcr,state,port.tangent);
         const auto finite_difference=fsi_element_tangent_fd(corrected,state);
         double error=0,reference=0;
         for(std::size_t i=0;i<finite_difference.size();++i) {
