@@ -228,6 +228,8 @@ static std::vector<double> fsi_signature_values(const Config& config,bool Elasti
     if(bdf2) signature_values.insert(signature_values.end(),{20501.,2.});
     if(alpha) signature_values.insert(signature_values.end(),{20501.,3.,config.time_integration.rho_infinity});
     if(f.svfsi_time_integration) signature_values.push_back(20520.);
+    if(f.endpoint_rcr) signature_values.push_back(20532.);
+    if(f.residual_vms) signature_values.push_back(20533.);
     if(f.stabilization_tau) signature_values.insert(signature_values.end(),{20503.,*f.stabilization_tau});
     if(f.stabilization_time_scale) signature_values.insert(signature_values.end(),{20512.,*f.stabilization_time_scale});
     if(f.regular_tet_stabilization) signature_values.insert(signature_values.end(),{20514.,1.});

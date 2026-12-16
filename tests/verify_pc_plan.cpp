@@ -2093,9 +2093,9 @@ void verify_balanced_solid(MPI_Comm comm,int rank,int size) {
     EONSIM_PETSC(VecDuplicate(x.get(),y.put()));
     EONSIM_PETSC(VecDuplicate(x.get(),v.put()));
     EONSIM_PETSC(VecDuplicate(x.get(),az.put()));
-    auto make=[&](bool packed,int limit,bool hypre=false) {
+    auto make=[&](bool packed,int limit,bool hypre=false,bool schwarz=false) {
         ScopedOptions options;
-        options.set("-balance_test_balanced_pc_type",hypre?"hypre":"jacobi");
+        options.set("-balance_test_balanced_pc_type",schwarz?"asm":hypre?"hypre":"jacobi");
         options.set("-balance_test_balanced_max_modes",std::to_string(limit));
         options.set("-balance_test_balanced_packed",packed?"true":"false");
         PetscOwner<KSP,KSPDestroy> ksp;
@@ -2104,6 +2104,16 @@ void verify_balanced_solid(MPI_Comm comm,int rank,int size) {
         configure_pc_plan(comm,ksp.get(),a.get(),block);
         return ksp;
     };
+    {
+        ScopedOptions asm_options;
+        asm_options.set("-balance_test_balanced_pc_type","asm");
+        asm_options.set("-balance_test_balanced_sub_ksp_type","preonly");
+        asm_options.set("-balance_test_balanced_sub_pc_type","ilu");
+        bool rejected=false;
+        try { (void)pc_detail::balanced_options(comm,"balance_test_"); }
+        catch(const std::runtime_error&) { rejected=true; }
+        check(comm,rejected,"packed ASM accepted an unqualified subsolver");
+    }
     for(int limit:{0,1,25}) {
         bool rejected=false;
         try { auto invalid=make(true,limit); } catch(const std::runtime_error&) { rejected=true; }
@@ -2127,9 +2137,19 @@ void verify_balanced_solid(MPI_Comm comm,int rank,int size) {
     // on a third-party coarsener. The Jacobi checks retain empty owners.
     if(size==1) configurations.emplace_back(2,true);
 #endif
+    // For one subdomain ASM/LU is exact. Only the two independent
+    // rigid seeds survive, so cap the test there.
+    if(size==1) configurations.emplace_back(-2,false);
     for(const auto& configuration:configurations) {
-        const int limit=configuration.first;
-        auto packed=make(true,limit,configuration.second),direct=make(false,limit,configuration.second);
+        const bool schwarz=configuration.first<0;
+        ScopedOptions asm_options;
+        if(schwarz) {
+            asm_options.set("-balance_test_balanced_sub_ksp_type","preonly");
+            asm_options.set("-balance_test_balanced_sub_pc_type","lu");
+            asm_options.set("-balance_test_balanced_pc_asm_overlap","1");
+        }
+        const int limit=std::abs(configuration.first);
+        auto packed=make(true,limit,configuration.second,schwarz),direct=make(false,limit,configuration.second,schwarz);
         PetscInt previous=0;
         for(double shift:{0.,.35}) {
             if(shift) EONSIM_PETSC(MatShift(a.get(),shift));

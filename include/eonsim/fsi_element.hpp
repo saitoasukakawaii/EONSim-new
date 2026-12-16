@@ -46,6 +46,7 @@ struct FsiElementData {
     FluidParameters fluid;
     /// Positive time (s) selects current regular-Tet4 cell metric coefficients, differentiated in Newton.
     double regular_metric_dt=0;
+    bool residual_vms=false; ///< Four-point residual VMS with the reference-simplex metric.
     double mesh_dt=0; ///< 正值指定网格位移到stage速度的链分母；0沿用fluid.dt（BE/BDF2）。
     /// Optional nodal displacement-to-velocity denominators for mixed wall/interior ALE cells.
     Tet4Topology::Nodal<double> node_mesh_dt{};
@@ -86,13 +87,14 @@ Tet4Ale::Matrix<double> fsi_element_tangent(const FsiElementData& data,const Tet
  */
 Tet4Ale::State<double> fsi_element_action(const FsiElementData& data,
     const Tet4Ale::State<double>& state,const Tet4Ale::State<double>& direction);
-/** Frozen Newton quadrature data, not a dense element Jacobian. Stores current
+/** Frozen Newton quadrature data. Only residual VMS stores a dense tangent.
  * geometry, primitive gradients, transport, strong residual and metric factors.
  * Rebuild whenever state, history, material or time coefficients change, even
  * when the assembled preconditioner is reused. No history ownership or MPI.
  */
 struct FsiElementLinearization {
     static constexpr int coefficient_count=135;
+    std::shared_ptr<const Tet4Ale::Matrix<double>> vms_tangent;
     std::array<double,coefficient_count> coefficients{};
     bool mesh_elasticity=false;
     // Allocate compact factors only for the opt-in nonlinear mesh law.

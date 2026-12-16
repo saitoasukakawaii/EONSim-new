@@ -314,7 +314,7 @@ NonlinearResult NonlinearSystem::solve(const SolverConfig& config,
         configure_deflated_fgmres(ksp,workspace.linear_policy.deflation_capacity);
         EONSIM_PETSC(KSPGetPC(ksp,&pc));
     }
-    if(workspace.matrix_free||workspace.verify_true_residual) {
+    if(workspace.matrix_free||(workspace.verify_true_residual&&!diagnostics.postsolve_gate)) {
         // Recipe setup can call KSPSetFromOptions, so wrap only its final
         // configured convergence test and retain the wrapper on session reuse.
         decltype(KrylovConvergence::original) current=nullptr;
@@ -510,7 +510,7 @@ NonlinearResult NonlinearSystem::solve(const SolverConfig& config,
     EONSIM_PETSC(SNESGetIterationNumber(snes.get(),&result.iterations));
     EONSIM_PETSC(SNESGetLinearSolveIterations(snes.get(),&result.linear_iterations));
     result.iterations+=prior_nonlinear_iterations;
-    result.linear_iterations+=prior_linear_iterations;
+    result.linear_iterations+=prior_linear_iterations+diagnostics.correction_iterations;
     const double finalize_seconds=std::chrono::duration<double>(std::chrono::steady_clock::now()-finalize_begin).count();
     if(report) {
         EONSIM_PETSC(PetscPrintf(comm,

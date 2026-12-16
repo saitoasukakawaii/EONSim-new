@@ -191,13 +191,21 @@ BalancedOptions balanced_options(MPI_Comm comm,const std::string& prefix) {
     const auto kind=text(inner,"-pc_type","hypre");
     o.hypre=kind=="hypre";
     o.hpddm=kind=="hpddm";
+    o.asm_lu=kind=="asm";
     if(o.hpddm) o.packed=PETSC_FALSE;
-    bool valid=(o.hypre||o.hpddm||kind=="jacobi")&&text(prefix,"-pc_type","shell")=="shell"&&
+    bool valid=(o.hypre||o.hpddm||o.asm_lu||kind=="jacobi")&&text(prefix,"-pc_type","shell")=="shell"&&
                text(prefix,"-ksp_type","preonly")=="preonly";
     valid&=!PetscOptionsGetInt(nullptr,inner.c_str(),"-max_modes",&o.limit,nullptr);
     valid&=!PetscOptionsGetInt(nullptr,inner.c_str(),"-degree",&o.degree,nullptr);
     valid&=!PetscOptionsGetBool(nullptr,inner.c_str(),"-packed",&o.packed,nullptr);
     valid&=!o.hpddm||!o.packed;
+    // The fused correction uses B(r-AZc)=Br-(BAZ)c. Inner solves must be fixed.
+    if(o.asm_lu) {
+        PetscInt overlap=1;
+        valid&=!PetscOptionsGetInt(nullptr,inner.c_str(),"-pc_asm_overlap",&overlap,nullptr);
+        valid&=overlap>=0&&overlap<=4&&text(inner,"-sub_ksp_type","")=="preonly"&&
+               text(inner,"-sub_pc_type","")=="lu";
+    }
     valid&=o.limit>=1&&o.limit<=BalancedOptions::cap&&o.degree>=0&&o.degree<=3;
     if(o.hypre) {
 #if !defined(PETSC_HAVE_HYPRE)
@@ -212,12 +220,12 @@ BalancedOptions balanced_options(MPI_Comm comm,const std::string& prefix) {
             valid&=cycles==1&&tolerance==0.;
         }
     }
-    PetscInt vote[]={valid?1:0,o.limit,o.degree,o.packed?1:0,o.hpddm?2:o.hypre?1:0},lo[5],hi[5];
+    PetscInt vote[]={valid?1:0,o.limit,o.degree,o.packed?1:0,o.asm_lu?3:o.hpddm?2:o.hypre?1:0},lo[5],hi[5];
     collective::check(comm,MPI_Allreduce(vote,lo,5,MPIU_INT,MPI_MIN,comm));
     collective::check(comm,MPI_Allreduce(vote,hi,5,MPIU_INT,MPI_MAX,comm));
     common_check(comm,lo[0]&&std::equal(lo,lo+5,hi),
         "balanced solid needs identical unscaled PREONLY/SHELL settings, 1..24 modes, degree 0..3, "
-        "balanced_pc_type jacobi, hypre/boomeramg (packed requires one fixed cycle at tol=0), "
+        "balanced_pc_type jacobi, asm (overlap 0..4, explicit sub PREONLY/LU), hypre/boomeramg (packed requires one fixed cycle at tol=0), "
         "or hpddm (direct only) at "+prefix);
     return o;
 }
@@ -320,6 +328,8 @@ void validate_options(MPI_Comm comm,const PcBlock& node,const std::string& prefi
                     (tokens[i+1].size()>1&&tokens[i+1][1]>='0'&&tokens[i+1][1]<='9')))
                     controls+=tokens[i+1];
                 controls+='\n';
+                if(o.asm_lu&&(key=="pc_asm_overlap"||key=="sub_ksp_type"||
+                   key=="sub_pc_type"||key=="sub_pc_factor_mat_solver_type")) continue;
                 if(!o.hypre) { valid=false; continue; }
                 if(key=="pc_hypre_type") continue;
                 const std::string stem="pc_hypre_boomeramg_";

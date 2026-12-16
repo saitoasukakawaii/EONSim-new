@@ -23,8 +23,10 @@ void AdaptivePcState::initialize(MPI_Comm comm,Mat matrix,bool eligible,KSP solv
     bool valid=std::equal(low,low+5,high)&&probe_interval>=1&&probe_interval<=1000&&maximum_reuse>=1&&maximum_reuse<=1000&&
         std::isfinite(change_tolerance)&&change_tolerance>0&&change_tolerance<=1&&
         std::isfinite(iteration_growth)&&iteration_growth>=1;
+    PetscBool post=PETSC_FALSE;
+    EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-nonlinear_verify_postsolve",&post,nullptr));
     valid=valid&&(!requested||(eligible&&type&&
-        (std::strcmp(type,KSPFGMRES)==0||std::strcmp(type,KSPPIPEFGMRES)==0)));
+        (post||std::strcmp(type,KSPFGMRES)==0||std::strcmp(type,KSPPIPEFGMRES)==0)));
     int bad=!valid,any=0; MPI_Allreduce(&bad,&any,1,MPI_INT,MPI_MAX,comm);
     if(any) throw std::runtime_error("Adaptive PC requires default Newton, fresh Jacobians, flexible GMRES, no manual PC lag/reuse/EW, and identical valid policy options");
     enabled=requested;

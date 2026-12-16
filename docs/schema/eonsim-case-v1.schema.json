@@ -2731,10 +2731,14 @@
           "type": "number",
           "exclusiveMinimum": 0
         },
+        "rcr_integration": {
+          "enum": ["stage", "endpoint_linear"]
+        },
         "stabilization_model": {
           "enum": [
             "volume",
-            "regular_tet"
+            "regular_tet",
+            "svfsi_vms"
           ]
         },
         "grad_div_viscosity": {
@@ -2842,7 +2846,7 @@
             ],
             "properties": {
               "stabilization_model": {
-                "const": "regular_tet"
+                "enum": ["regular_tet", "svfsi_vms"]
               }
             }
           },

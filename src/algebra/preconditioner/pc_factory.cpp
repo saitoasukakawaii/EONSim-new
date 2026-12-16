@@ -452,6 +452,7 @@ void configure_solid_balanced(MPI_Comm comm,KSP ksp,PC pc,const PcBlock& node,bo
     const std::string inner=prefix+"balanced_";
     EONSIM_PETSC(PCSetOptionsPrefix(base,inner.c_str()));
     if(settings.hpddm) set_structural_hpddm(comm,base,inner,report);
+    else if(settings.asm_lu) EONSIM_PETSC(PCSetType(base,PCASM));
     else if(settings.hypre) {
 #if defined(PETSC_HAVE_HYPRE)
         EONSIM_PETSC(PCSetType(base,PCHYPRE));
@@ -464,7 +465,7 @@ void configure_solid_balanced(MPI_Comm comm,KSP ksp,PC pc,const PcBlock& node,bo
     EONSIM_PETSC(PCSetErrorIfFailure(base,PETSC_TRUE));
     PetscBool expected=PETSC_FALSE;
     EONSIM_PETSC(PetscObjectTypeCompare(reinterpret_cast<PetscObject>(base),
-        settings.hpddm?PCHPDDM:settings.hypre?PCHYPRE:PCJACOBI,&expected));
+        settings.hpddm?PCHPDDM:settings.asm_lu?PCASM:settings.hypre?PCHYPRE:PCJACOBI,&expected));
     common_check(comm,expected,"unexpected balanced solid base preconditioner");
 #if defined(PETSC_HAVE_HYPRE)
     if(settings.hypre) {

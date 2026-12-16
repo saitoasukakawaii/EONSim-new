@@ -233,7 +233,7 @@ inline PetscErrorCode setup(PC pc) {
     ++s->generation;
     if(s->report) PetscCall(PetscPrintf(comm,"solid_balanced setup=%" PetscInt_FMT
         " base=%s packed=%d modes=%d cap=%" PetscInt_FMT " degree=%" PetscInt_FMT " cond1=%.6g\n",
-        s->generation,s->options.hpddm?"hpddm":s->options.hypre?"boomeramg":"jacobi",int(s->options.packed),int(s->dim),
+        s->generation,s->options.hpddm?"hpddm":s->options.asm_lu?"asm_lu":s->options.hypre?"boomeramg":"jacobi",int(s->options.packed),int(s->dim),
         s->options.limit,s->options.degree,double(s->condition)));
     PetscFunctionReturn(PETSC_SUCCESS);
 }
@@ -255,8 +255,11 @@ inline PetscErrorCode apply(PC pc,Vec rhs,Vec x) {
             coeff[k+j]=-sums[j];
         }
         PetscCall(s->solve(coeff,2));
-        PetscCall(VecMAXPY(x,k,coeff,s->z));
-        PetscCall(VecMAXPY(x,k,coeff+k,s->r));
+        // Fuse the two updates. PETSc can stream groups of directions
+        // without an extra write/read of the whole owned correction.
+        Vec basis[2*cap];
+        for(int j=0;j<k;++j) { basis[j]=s->z[j]; basis[k+j]=s->r[j]; }
+        PetscCall(VecMAXPY(x,2*k,coeff,basis));
     } else {
         // Direct composition also works for an RHS-dependent base action.
         PetscCall(VecMDot(rhs,k,s->z,coeff));

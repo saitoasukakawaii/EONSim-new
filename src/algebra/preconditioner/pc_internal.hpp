@@ -31,7 +31,7 @@ struct BalancedOptions {
     static constexpr int cap=24;
     PetscInt limit=12,degree=2;
     PetscBool packed=PETSC_TRUE;
-    bool hypre=true,hpddm=false;
+    bool hypre=true,hpddm=false,asm_lu=false;
 };
 BalancedOptions balanced_options(MPI_Comm comm,const std::string& prefix);
 

@@ -554,7 +554,7 @@ Config parse_config(const std::filesystem::path& path,const std::string& yaml)
     }
     if(config.is(PhysicsModel::fsi)) {
         const auto f=root["fsi"];
-        keys(f,{"dt","steps","mass","damping","stiffness","pressure","density","viscosity","body","young","poisson","solid_density","thickness","material","domains","mesh_elasticity_poisson","mesh_hyperelastic","mesh_diffusion_power","mesh_diffusion_tensor","backflow_stabilization","backflow_on_rcr","stabilization_tau","stabilization_time_scale","stabilization_model","grad_div_viscosity","pressure_time","output_interval","pressure_face_history","checkpoint_interval","inlet","svfsi_time_integration","young_groups"},"fsi");
+        keys(f,{"dt","steps","mass","damping","stiffness","pressure","density","viscosity","body","young","poisson","solid_density","thickness","material","domains","mesh_elasticity_poisson","mesh_hyperelastic","mesh_diffusion_power","mesh_diffusion_tensor","backflow_stabilization","backflow_on_rcr","stabilization_tau","stabilization_time_scale","stabilization_model","rcr_integration","grad_div_viscosity","pressure_time","output_interval","pressure_face_history","checkpoint_interval","inlet","svfsi_time_integration","young_groups"},"fsi");
         if(f["stabilization_tau"]) {
             config.fsi.stabilization_tau=f["stabilization_tau"].as<double>();
             if(!(*config.fsi.stabilization_tau>0)||!std::isfinite(*config.fsi.stabilization_tau))
@@ -610,8 +610,10 @@ Config parse_config(const std::filesystem::path& path,const std::string& yaml)
             throw std::runtime_error("fsi mesh diffusion and step elasticity are mutually exclusive");
         if(const auto model=f["stabilization_model"]) {
             const auto name=model.as<std::string>();
-            if(name!="volume"&&name!="regular_tet") throw std::runtime_error("FSI stabilization_model requires volume or regular_tet");
-            v.regular_tet_stabilization=name=="regular_tet";
+            v.residual_vms=name=="svfsi_vms";
+            if(name!="volume"&&name!="regular_tet"&&!v.residual_vms)
+                throw std::runtime_error("Unknown FSI stabilization_model");
+            v.regular_tet_stabilization=name!="volume";
             if(v.regular_tet_stabilization&&(v.stabilization_tau||f["grad_div_viscosity"]))
                 throw std::runtime_error("FSI regular_tet computes both stabilization_tau and grad_div_viscosity");
         }
@@ -779,6 +781,18 @@ Config parse_config(const std::filesystem::path& path,const std::string& yaml)
             v.svfsi_time_integration=f["svfsi_time_integration"].as<bool>();
             if(v.svfsi_time_integration&&(!v.elastic||config.time_integration.scheme!=TimeScheme::generalized_alpha))
                 throw std::runtime_error("fsi.svfsi_time_integration requires elastic FSI with generalized_alpha");
+        }
+        if(const auto rcr=f["rcr_integration"]) {
+            const auto name=rcr.as<std::string>();
+            v.endpoint_rcr=name=="endpoint_linear";
+            if(!v.endpoint_rcr&&name!="stage") throw std::runtime_error("Unknown FSI rcr_integration");
+            if(v.endpoint_rcr) {
+                if(!v.svfsi_time_integration||v.domains.rcr_outlets.empty())
+                    throw std::runtime_error("endpoint_linear requires svfsi_time_integration and RCR outlets");
+                for(const auto& port:v.domains.rcr_outlets)
+                    if(port.moving_plane_axis>=0||port.distal_pressure_time)
+                        throw std::runtime_error("endpoint_linear requires fixed ports and constant distal pressure");
+            }
         }
         if(f["young"]) v.young=f["young"].as<double>();
         if(const auto groups=f["young_groups"]){

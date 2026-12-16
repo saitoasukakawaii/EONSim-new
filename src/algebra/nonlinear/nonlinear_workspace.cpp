@@ -324,8 +324,23 @@ void NonlinearSystem::Workspace::initialize(MPI_Comm comm,const AlgebraLayout& l
            reuse_preconditioner||eisenstat_walker)
             invalid_refinement=1;
     }
+    PetscBool post=PETSC_FALSE,scaled=PETSC_FALSE;
+    EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-nonlinear_verify_postsolve",&post,nullptr));
+    EONSIM_PETSC(KSPGetDiagonalScale(ksp,&scaled));
+    PCSide side;
+    EONSIM_PETSC(KSPGetPCSide(ksp,&side));
+    const std::string name=method?method:"";
+    const int variant=name=="gmres"?1:name=="lgmres"?2:name=="dgmres"?3:name=="hpddm"?4:0;
+    EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-nonlinear_postsolve_refine",&diagnostics.refine_krylov,nullptr));
+    int vote=(post?variant+1:0)+8*int(diagnostics.refine_krylov),min_vote,max_vote;
+    collective::check(comm,MPI_Allreduce(&vote,&min_vote,1,MPI_INT,MPI_MIN,comm));
+    collective::check(comm,MPI_Allreduce(&vote,&max_vote,1,MPI_INT,MPI_MAX,comm));
+    if(min_vote!=max_vote) throw std::runtime_error("Inconsistent Krylov postsolve verification");
+    const bool invalid_post=(diagnostics.refine_krylov&&(!post||variant!=4))||
+        (post&&(!true_residual||!variant||matrix_free||scaled||side!=PC_RIGHT||
+        deflation_capacity||eisenstat_walker||!diagnostics.protocol_hash.empty()));
     const int residual_policy[]={int(true_residual),int(!true_residual),
-        (deflation_capacity>0&&!true_residual)||(true_residual&&(!method||(std::strcmp(method,KSPFGMRES)!=0&&std::strcmp(method,KSPPIPEFGMRES)!=0)||
+        invalid_post||(deflation_capacity>0&&!true_residual)||(true_residual&&(!method||(!post&&std::strcmp(method,KSPFGMRES)!=0&&std::strcmp(method,KSPPIPEFGMRES)!=0)||
                         norm_type!=KSP_NORM_UNPRECONDITIONED||converge_at_limit||
                         (convergence_test_set&&std::strcmp(convergence_test,"default")!=0))),
         invalid_refinement,invalid_refinement?0:int(diagnostics.lu_refinement_steps),
@@ -361,7 +376,8 @@ void NonlinearSystem::Workspace::initialize(MPI_Comm comm,const AlgebraLayout& l
         EONSIM_PETSC(SNESLineSearchSetPreCheck(search,check_refined_step,&diagnostics));
     }
     if((global_residual_policy[0]&&global_residual_policy[1])||global_residual_policy[2])
-        throw std::runtime_error("True residual verification requires the same option on all ranks, unpreconditioned flexible GMRES, and a residual-based convergence test without converged_maxits");
+        throw std::runtime_error("True residual verification requires consistent unpreconditioned FGMRES/PIPEFGMRES or an eligible right-preconditioned postsolve method, a residual-based convergence test and no converged_maxits");
+    diagnostics.postsolve_gate=post?&callbacks:nullptr;
     verify_true_residual=true_residual;
     // Retain fresh-solver semantics for history-carrying nonlinear algorithms
     // or explicit lagged PCs (including prefixed child PCs). The ordinary
