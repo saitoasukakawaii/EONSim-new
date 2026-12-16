@@ -1,5 +1,9 @@
 # EONSim Knowledge Log
 
+## 2026-12-16 | Bounded balanced solid PC
+
+[Structure error modes and double-sided projection](../../website/drafts/bounded-balanced-solid-pc.md) — draft for 7acdc70. Provides a right-preconditioned residual identity, software contracts and dense reference checks. Distributed action and time to convergence remain open.
+
 ## 2026-12-16 | Tet4 assembly and bounded correction
 
 [Tet4 tangent contraction and balanced projection](../../website/drafts/tet4-tangents-and-balanced-projection.md) — draft for 4f5d3a7. Local tensor checks and dense algebra support the identities. The packed correction has no distributed implementation or measured speedup.

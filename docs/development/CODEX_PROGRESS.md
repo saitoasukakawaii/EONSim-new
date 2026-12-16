@@ -1,5 +1,9 @@
 # EONSim Codex Development Progress
 
+## 2026-12-16 | Bounded balanced solid preconditioner
+
+7acdc70 adds -pc_plan_solid_modes balanced to the physics recipe. A bounded block error space augments the constrained rigid basis. A direct composition and a packed fixed-linear variant share the same Galerkin solve. The default recipe is unchanged. Independent algebra and incremental linkage passed. FGMRES effects remain unmeasured.
+
 ## 2026-12-16 | Factored solid tangents, fluid fluxes and nodal Schur setup
 
 4f5d3a7 contracts the Tet4 solid Hessian after projecting shape gradients, shares the integrated fluid test flux and eliminates only live columns in each pivoted nodal inverse. The separate balanced projection prototype checks the packed moment formula. Local algebra checks passed. Distributed convergence and timing remain unmeasured.

@@ -1,5 +1,9 @@
 # EONSim Codex Task Queue
 
+## 2026-12-16 | Bounded two-sided structure PC
+
+7acdc70 integrates the optional balanced structure shell. Local algebra checks and PETSc linkage completed. When simulation work resumes, first validate direct and packed actions on 1/2/4 ranks, then compare rigid-only and enriched spaces with identical outer tolerances. Record iterations, coarse rank, setup cost and true residuals. No run is scheduled.
+
 ## 2026-12-16 | Tet4 assembly cost
 
 Local kernel work completed at 4f5d3a7. Simulation runs are deferred by request. When resumed, compare unchanged tolerances, true residuals, physical outputs and assembly times on matched builds. Review the fixed-linearity and basis-rank assumptions before integrating the balanced projection prototype.

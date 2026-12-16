@@ -1,5 +1,11 @@
 # EONSim Codex Session Log
 
+## 2026-12-16 | PETSc balanced solid integration
+
+Starting at 7f9f47f, commit 7acdc70 adds the shell, option checks and tests/verify_pc_plan.cpp coverage. A source snapshot of include, src and the PC test was checked against all 231 Git blobs after normalizing CRLF. With GCC 11.5, Open MPI 4.1.8 and PETSc 3.23.7 with hypre, mpicxx -std=c++17 -O2 -DNDEBUG -fopenmp compiled the changed objects. Incremental links for eonsim and verify_pc_plan passed against the existing core library. Two pre-existing PetscContainerSetUserDestroy deprecation warnings remain. No binary, simulation, MPI regression or scheduler job was launched.
+
+python docs/research/reproductions/balanced_projection.py passed 48 basic and 256 bounded checks with NumPy 2.5.3. The largest scaled bounded action discrepancy was 6.34e-16. These independent matrices support the algebra. The [draft](../../website/drafts/bounded-balanced-solid-pc.md) records the right residual projection, rank bound, communication and missing runtime evidence.
+
 ## 2026-12-16 | Local kernel checks only
 
 Base 80640a6, implementation 4f5d3a7. MSVC 19.35 and clang-cl 15 compiled the C++17 kernels with /O2 /fp:precise. The solid, hyperelastic and fluid verification programs passed without benchmark options. The solid dense check covered 7,776 entries with maximum scaled difference 3.07e-15. A standalone driver used the volume_oracle from tests/verify_fsi_element.cpp on all 28 columns at two metric settings, maximum scaled difference 6.18e-16. The extracted nodal kernels returned 3,904 bitwise identical inverses and 4,288 matching rejections with double scalars. MinGW 8.1 passed the inverse check but its filesystem header failed to compile the element dependencies. No PETSc build, MPI, simulation or timing runs.
