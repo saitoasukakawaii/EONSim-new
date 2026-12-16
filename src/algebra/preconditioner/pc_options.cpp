@@ -39,10 +39,10 @@ int pressure_schur_requested(MPI_Comm comm) {
     char value[32]{}; PetscBool set=PETSC_FALSE;
     EONSIM_PETSC(PetscOptionsGetString(nullptr,nullptr,"-pc_plan_schur_approx",value,sizeof(value),&set));
     const std::string name=set?value:"diagonal";
-    int local=name=="diagonal"?1:name=="nodal"?2:name=="lsc"?3:name=="bfbt"?4:name=="pcd"?5:name=="added_mass"?6:name=="nodal_local_velocity"?7:name=="nodal_upper"?8:name=="nodal_correction"?9:0,lo=0,hi=0;
+    int local=name=="diagonal"?1:name=="nodal"?2:name=="lsc"?3:name=="bfbt"?4:name=="pcd"?5:name=="added_mass"?6:name=="nodal_local_velocity"?7:name=="nodal_upper"?8:name=="nodal_correction"?9:name=="nodal_trace"?10:0,lo=0,hi=0;
     collective::check(comm,MPI_Allreduce(&local,&lo,1,MPI_INT,MPI_MIN,comm));
     collective::check(comm,MPI_Allreduce(&local,&hi,1,MPI_INT,MPI_MAX,comm));
-    common_check(comm,lo==hi&&lo!=0,"Schur approximation must be diagonal, nodal, lsc, bfbt, pcd, added_mass, nodal_correction, nodal_upper or nodal_local_velocity and identical on every rank");
+    common_check(comm,lo==hi&&lo!=0,"Schur approximation must be diagonal, nodal, lsc, bfbt, pcd, added_mass, nodal_trace, nodal_correction, nodal_upper or nodal_local_velocity and identical on every rank");
     return local;
 }
 bool nodal_structure_requested(MPI_Comm comm,bool added_mass) {
@@ -80,13 +80,13 @@ PlanOptions read_plan_options(MPI_Comm comm,const std::string& recipe) {
     PetscBool set=PETSC_FALSE;
     const auto err=PetscOptionsGetString(nullptr,nullptr,"-pc_plan_solid_modes",mode,sizeof(mode),&set);
     const std::string name=set?mode:"off";
-    const int solid=err?-1:name=="off"?0:name=="probe"?1:name=="rigid"?2:name=="aggregate"?3:name=="rigid_ras"?4:name=="balanced"?5:-1;
+    const int solid=err?-1:name=="off"?0:name=="probe"?1:name=="rigid"?2:name=="aggregate"?3:name=="rigid_ras"?4:name=="balanced"?5:name=="hpddm"?6:-1;
     if(solid<0||(solid&&choice!=1)) choice=0;
     else choice+=solid*10;
     int lo=0,hi=0;
     collective::check(comm,MPI_Allreduce(&choice,&lo,1,MPI_INT,MPI_MIN,comm));
     collective::check(comm,MPI_Allreduce(&choice,&hi,1,MPI_INT,MPI_MAX,comm));
-    common_check(comm,lo==hi&&lo!=0,"invalid or inconsistent recipe or solid mode (off, probe, rigid, aggregate, rigid_ras, balanced, physics only)");
+    common_check(comm,lo==hi&&lo!=0,"invalid or inconsistent recipe or solid mode (off, probe, rigid, aggregate, rigid_ras, balanced, hpddm, physics only)");
     PlanOptions result;
     choice%=10;
     result.solid_modes=solid;
@@ -142,7 +142,8 @@ PlanOptions read_plan_options(MPI_Comm comm,const std::string& recipe) {
     const int requested_pressure=pressure_schur_requested(comm);
     const bool local_velocity=requested_pressure==7;
     result.nodal_upper=requested_pressure==8;
-    result.nodal_correction=requested_pressure==9;
+    result.nodal_trace=requested_pressure==10;
+    result.nodal_correction=requested_pressure==9||result.nodal_trace;
     const int pressure_approx=(local_velocity||result.nodal_upper||result.nodal_correction)?2:requested_pressure;
     bool pcd_option=false;
     for(const char* option:{"-pc_plan_pcd_robin","-pc_plan_pcd_velocity_mass","-pc_plan_pcd_velocity_mass_weight"}) {
@@ -189,11 +190,14 @@ BalancedOptions balanced_options(MPI_Comm comm,const std::string& prefix) {
     };
     const auto kind=text(inner,"-pc_type","hypre");
     o.hypre=kind=="hypre";
-    bool valid=(o.hypre||kind=="jacobi")&&text(prefix,"-pc_type","shell")=="shell"&&
+    o.hpddm=kind=="hpddm";
+    if(o.hpddm) o.packed=PETSC_FALSE;
+    bool valid=(o.hypre||o.hpddm||kind=="jacobi")&&text(prefix,"-pc_type","shell")=="shell"&&
                text(prefix,"-ksp_type","preonly")=="preonly";
     valid&=!PetscOptionsGetInt(nullptr,inner.c_str(),"-max_modes",&o.limit,nullptr);
     valid&=!PetscOptionsGetInt(nullptr,inner.c_str(),"-degree",&o.degree,nullptr);
     valid&=!PetscOptionsGetBool(nullptr,inner.c_str(),"-packed",&o.packed,nullptr);
+    valid&=!o.hpddm||!o.packed;
     valid&=o.limit>=1&&o.limit<=BalancedOptions::cap&&o.degree>=0&&o.degree<=3;
     if(o.hypre) {
 #if !defined(PETSC_HAVE_HYPRE)
@@ -208,23 +212,64 @@ BalancedOptions balanced_options(MPI_Comm comm,const std::string& prefix) {
             valid&=cycles==1&&tolerance==0.;
         }
     }
-    PetscInt vote[]={valid?1:0,o.limit,o.degree,o.packed?1:0,o.hypre?1:0},lo[5],hi[5];
+    PetscInt vote[]={valid?1:0,o.limit,o.degree,o.packed?1:0,o.hpddm?2:o.hypre?1:0},lo[5],hi[5];
     collective::check(comm,MPI_Allreduce(vote,lo,5,MPIU_INT,MPI_MIN,comm));
     collective::check(comm,MPI_Allreduce(vote,hi,5,MPIU_INT,MPI_MAX,comm));
     common_check(comm,lo[0]&&std::equal(lo,lo+5,hi),
         "balanced solid needs identical unscaled PREONLY/SHELL settings, 1..24 modes, degree 0..3, "
-        "balanced_pc_type jacobi or hypre/boomeramg (packed requires one fixed cycle at tol=0) at "+prefix);
+        "balanced_pc_type jacobi, hypre/boomeramg (packed requires one fixed cycle at tol=0), "
+        "or hpddm (direct only) at "+prefix);
     return o;
 }
 
 bool requires_flexible_outer(const PcBlock& node) {
-    if(node.solid_modes==5) return true;
+    if(node.solid_modes==5||node.solid_modes==6) return true;
     return node.solid_modes==4||node.nodal_correction||node.nodal_upper||node.coupled_velocity||node.monolithic_mg||node.rcr_ports||node.interface_patch||node.pressure_schur||node.field_amg_velocity||node.added_mass_schur||node.twolevel_velocity||node.gamg_velocity||node.boomeramg_velocity||
         std::any_of(node.children.begin(),node.children.end(),requires_flexible_outer);
 }
 } // namespace pc_detail
 namespace {
 using namespace pc_detail;
+void validate_hpddm(MPI_Comm comm,const std::string& prefix,const std::vector<std::string>& tokens,bool nested) {
+#if !defined(PETSC_HAVE_HPDDM)
+    common_check(comm,false,"the selected PETSc build has no HPDDM support");
+#endif
+    const auto base="-"+prefix;
+    char type[64]{},ksp[64]{};
+    PetscBool pc_set=PETSC_FALSE,ksp_set=PETSC_FALSE;
+    bool valid=!PetscOptionsGetString(nullptr,prefix.c_str(),"-pc_type",type,sizeof(type),&pc_set);
+    valid&=!PetscOptionsGetString(nullptr,prefix.c_str(),"-ksp_type",ksp,sizeof(ksp),&ksp_set);
+    valid&=(!pc_set||std::string(type)==PCHPDDM)&&(!ksp_set||(!nested&&std::string(ksp)==KSPPREONLY));
+    PetscInt overlap=1,nev=4;
+    valid&=!PetscOptionsGetInt(nullptr,prefix.c_str(),"-pc_hpddm_harmonic_overlap",&overlap,nullptr);
+    valid&=!PetscOptionsGetInt(nullptr,prefix.c_str(),"-pc_hpddm_levels_1_eps_nev",&nev,nullptr);
+    char spectral_pc[48]{};
+    valid&=!PetscOptionsGetString(nullptr,prefix.c_str(),"-pc_hpddm_levels_1_st_pc_type",
+                                  spectral_pc,sizeof(spectral_pc),nullptr);
+    valid&=overlap>0&&nev>0&&std::string(spectral_pc)!="mat";
+    std::string controls;
+    for(std::size_t i=0;i<tokens.size();++i) {
+        const auto& token=tokens[i];
+        if(token.rfind(base+"pc_",0)!=0||token==base+"pc_type") continue;
+        const auto key=token.substr(base.size());
+        // This recipe uses an assembled AIJ block and harmonic extension EPS.
+        valid&=key.rfind("pc_hpddm_",0)==0&&key!="pc_hpddm_levels_1_svd_nsv"&&
+            key!="pc_hpddm_levels_1_eps_threshold"&&key!="pc_hpddm_block_splitting"&&
+            key!="pc_hpddm_has_neumann";
+        controls+=key+"=";
+        if(i+1<tokens.size()&&(tokens[i+1].rfind("-",0)!=0||
+            (tokens[i+1].size()>1&&tokens[i+1][1]>='0'&&tokens[i+1][1]<='9'))) controls+=tokens[i+1];
+        controls+='\n';
+    }
+    common_check(comm,valid&&controls.size()<=static_cast<std::size_t>(std::numeric_limits<int>::max()),
+                 "HPDDM structure requires PREONLY, positive harmonic overlap and local EPS dimension at "+prefix);
+    int length=static_cast<int>(controls.size());
+    collective::check(comm,MPI_Bcast(&length,1,MPI_INT,0,comm));
+    auto reference=controls;
+    reference.resize(length);
+    if(length) collective::check(comm,MPI_Bcast(reference.data(),length,MPI_CHAR,0,comm));
+    common_check(comm,controls==reference,"HPDDM options differ across ranks at "+prefix);
+}
 void validate_options(MPI_Comm comm,const PcBlock& node,const std::string& prefix,const std::vector<std::string>& tokens,
                       PetscOptions options,PetscBool scaled=PETSC_FALSE) {
     if(node.requires_unscaled_parent) {
@@ -252,8 +297,10 @@ void validate_options(MPI_Comm comm,const PcBlock& node,const std::string& prefi
         return;
     }
     if(node.children.empty()) {
+        if(node.solid_modes==6) validate_hpddm(comm,prefix,tokens,false);
         if(node.solid_modes==5) {
             const auto o=balanced_options(comm,prefix);
+            if(o.hpddm) validate_hpddm(comm,prefix+"balanced_",tokens,true);
             // The packed formula uses B(AZ) from setup. Do not allow an
             // unverified smoother or adaptive inner method into this path.
             const std::string inner="-"+prefix+"balanced_";
@@ -265,6 +312,7 @@ void validate_options(MPI_Comm comm,const PcBlock& node,const std::string& prefi
                 if(token.rfind(inner,0)!=0) continue;
                 const auto key=token.substr(inner.size());
                 if(key=="max_modes"||key=="packed"||key=="degree"||key=="pc_type") continue;
+                if(o.hpddm&&key.rfind("pc_hpddm_",0)==0) continue;
                 // Different AMG interpolation or smoothing options on different
                 // owners can change setup collectives even at identical caps.
                 controls+=key+"=";
@@ -324,6 +372,18 @@ void validate_options(MPI_Comm comm,const PcBlock& node,const std::string& prefi
     if(node.schur) {
         const auto auxiliary=validate_schur_auxiliary_options(comm,prefix,node.children.at(1).name);
         const auto second=prefix+"fieldsplit_"+node.children.at(1).name;
+        if(node.nodal_trace) {
+            // Only the USER matrix includes the interface term. An inner
+            // Krylov solve would target the implicit fluid-only Schur operator.
+            char method[40]{};
+            PetscBool selected=PETSC_FALSE,use_a=PETSC_FALSE,scale=PETSC_FALSE;
+            const auto leaf=second+"_";
+            bool ok=!PetscOptionsGetString(options,leaf.c_str(),"-ksp_type",method,sizeof(method),&selected);
+            ok&=!PetscOptionsGetBool(options,leaf.c_str(),"-pc_use_amat",&use_a,nullptr);
+            ok&=!PetscOptionsGetBool(options,leaf.c_str(),"-ksp_diagonal_scale",&scale,nullptr);
+            common_check(comm,ok&&(!selected||std::string(method)==KSPPREONLY)&&!use_a&&!scale,
+                "nodal_trace requires unscaled PREONLY pressure on the assembled USER matrix at "+leaf);
+        }
         if(node.nodal_correction) {
             char factor[32]{},method[32]{};
             PetscBool given=PETSC_FALSE,selected=PETSC_FALSE;
@@ -372,13 +432,12 @@ void validate_pc_plan_options(MPI_Comm comm,KSP solver,const PcBlock& plan) {
             throw std::runtime_error("PC plan: flexible method communication failed");
         if(methods!=local||requested==3||configured==3)
             throw std::runtime_error("PC plan: coupled_velocity, RCR ports, added_mass, twolevel, balanced and AMG require outer FGMRES or PIPEFGMRES for variable inner actions, identical on all ranks");
-        const bool balanced=plan.solid_modes==5||std::any_of(plan.children.begin(),plan.children.end(),
-            [](const PcBlock& block){return block.solid_modes==5;});
-        if(requested==2||configured==2||balanced) {
+        const auto right=[](const PcBlock& block) {return block.solid_modes==5||block.solid_modes==6||block.nodal_trace;};
+        if(requested==2||configured==2||right(plan)||std::any_of(plan.children.begin(),plan.children.end(),right)) {
             char side[32]{}; PetscBool side_set=PETSC_FALSE;
             EONSIM_PETSC(PetscOptionsGetString(nullptr,nullptr,("-"+std::string(prefix?prefix:"")+"ksp_pc_side").c_str(),side,sizeof(side),&side_set));
             pc_detail::common_check(comm,!side_set||std::string(side)=="right",
-                "PIPEFGMRES and balanced solid require right preconditioning");
+                "PIPEFGMRES, nodal_trace, HPDDM and balanced solid require right preconditioning");
         }
     }
     PetscOptions options=nullptr;

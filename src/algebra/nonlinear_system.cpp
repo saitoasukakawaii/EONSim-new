@@ -279,6 +279,8 @@ NonlinearResult NonlinearSystem::solve(const SolverConfig& config,
             if(schur) configure_schur_solver(comm,ksp,l,j.get());
             else {
                 configure_pc_plan(comm,ksp,j.get(),workspace.plan,&workspace.pc_updates);
+                // Interface load elimination can wrap the original FieldSplit PC.
+                EONSIM_PETSC(KSPGetPC(ksp,&pc));
                 context.user_schur_updates+=static_cast<PetscInt>(workspace.pc_updates.refreshers.size());
             }
             workspace.options=petsc_options_snapshot();

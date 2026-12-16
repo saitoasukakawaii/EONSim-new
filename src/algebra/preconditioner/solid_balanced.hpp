@@ -233,7 +233,7 @@ inline PetscErrorCode setup(PC pc) {
     ++s->generation;
     if(s->report) PetscCall(PetscPrintf(comm,"solid_balanced setup=%" PetscInt_FMT
         " base=%s packed=%d modes=%d cap=%" PetscInt_FMT " degree=%" PetscInt_FMT " cond1=%.6g\n",
-        s->generation,s->options.hypre?"boomeramg":"jacobi",int(s->options.packed),int(s->dim),
+        s->generation,s->options.hpddm?"hpddm":s->options.hypre?"boomeramg":"jacobi",int(s->options.packed),int(s->dim),
         s->options.limit,s->options.degree,double(s->condition)));
     PetscFunctionReturn(PETSC_SUCCESS);
 }

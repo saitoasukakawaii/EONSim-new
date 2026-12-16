@@ -31,13 +31,14 @@ struct BalancedOptions {
     static constexpr int cap=24;
     PetscInt limit=12,degree=2;
     PetscBool packed=PETSC_TRUE;
-    bool hypre=true;
+    bool hypre=true,hpddm=false;
 };
 BalancedOptions balanced_options(MPI_Comm comm,const std::string& prefix);
 
 struct PlanOptions {
     int solid_modes=0;
     int choice=0,velocity_solver=1,pressure_approx=1;
+    bool nodal_trace=false;
     bool ports=false,patch=false,local_velocity=false,nodal_upper=false,nodal_correction=false,nodal_structure=false,rigid_modes=false;
     PetscInt aggregate_nodes=0;
     InterfacePatchOptions interface;
@@ -60,5 +61,7 @@ struct SchurCache {
     std::map<const PcBlock*,PressureSchurHandle> pressure;
     void set_preconditioner(MPI_Comm comm,PC pc,const PcBlock& node,Mat root_matrix,PcSchurUpdates* updates);
     Mat nodal_inverse(const PcBlock& node) const;
+    Mat nodal_backsolve(const PcBlock& node) const;
+    Mat trace_load(const PcBlock& node) const;
 };
 } // namespace eonsim::pc_detail

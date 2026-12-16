@@ -1709,6 +1709,86 @@ PetscOwner<Mat,MatDestroy> pc_test_matrix(MPI_Comm comm,const AlgebraLayout& l) 
     EONSIM_PETSC(MatAssemblyBegin(matrix.get(),MAT_FINAL_ASSEMBLY)); EONSIM_PETSC(MatAssemblyEnd(matrix.get(),MAT_FINAL_ASSEMBLY));
     return matrix;
 }
+// Manufactured block identity, no time stepping. Only row 8 is a free trace
+// component. A pressure owner may own no structure rows and conversely.
+void verify_trace_elimination(MPI_Comm comm,int rank,int size) {
+    auto layout=pc_test_layout(rank,size);
+    layout.owned_reference_coordinates.assign(layout.owned,{{0.,0.,0.}});
+    layout.owned_interface.assign(layout.owned,0);
+    ScopedOptions options;
+    options.set("-pc_plan_schur_approx","nodal_trace");
+    options.set("-pc_plan_solid_modes","balanced");
+    options.set("-trace_test_fieldsplit_solid_balanced_pc_type","jacobi");
+    options.set("-trace_test_fieldsplit_fluid_fieldsplit_velocity_pc_type","jacobi");
+    options.set("-trace_test_fieldsplit_fluid_fieldsplit_pressure_pc_type","jacobi");
+    options.set("-trace_test_fieldsplit_mesh_pc_type","jacobi");
+    bool rejected=false;
+    try { (void)make_pc_plan(comm,layout,"physics"); } catch(const std::runtime_error&) { rejected=true; }
+    check(comm,rejected,"empty interface accepted for nodal_trace");
+    for(PetscInt i=0;i<layout.owned;++i) if(layout.begin+i==8) layout.owned_interface[i]=1;
+    const auto plan=make_pc_plan(comm,layout,"physics");
+    check(comm,plan.nodal_trace&&plan.children[0].nodal_correction&&plan.children[1].solid_modes==5,
+          "trace and balanced structure failed to compose");
+    PetscOwner<Mat,MatDestroy> a;
+    EONSIM_PETSC(MatCreateAIJ(comm,layout.owned,layout.owned,14,14,layout.owned,nullptr,14-layout.owned,nullptr,a.put()));
+    PetscOwner<KSP,KSPDestroy> outer;
+    EONSIM_PETSC(KSPCreate(comm,outer.put()));
+    EONSIM_PETSC(KSPSetOptionsPrefix(outer.get(),"trace_test_"));
+    EONSIM_PETSC(KSPSetType(outer.get(),KSPFGMRES));
+    {
+        ScopedOptions bad_pressure;
+        bad_pressure.set("-trace_test_fieldsplit_fluid_fieldsplit_pressure_ksp_type","gmres");
+        bool refused=false;
+        try { validate_pc_plan_options(comm,outer.get(),plan); } catch(const std::runtime_error&) {refused=true;}
+        check(comm,refused,"trace pressure silently used the implicit fluid-only operator");
+    }
+    PetscOwner<Vec,VecDestroy> exact,rhs,x,saved;
+    EONSIM_PETSC(MatCreateVecs(a.get(),exact.put(),rhs.put()));
+    EONSIM_PETSC(VecDuplicate(rhs.get(),x.put()));
+    EONSIM_PETSC(VecDuplicate(rhs.get(),saved.put()));
+    PetscScalar* data=nullptr;
+    EONSIM_PETSC(VecGetArray(exact.get(),&data));
+    for(PetscInt i=0;i<layout.owned;++i) data[i]=1.+.21*(layout.begin+i);
+    EONSIM_PETSC(VecRestoreArray(exact.get(),&data));
+    PcSchurUpdates updates;
+    for(int phase=0;phase<3;++phase) {
+        for(PetscInt i=layout.begin;i<layout.begin+layout.owned;++i) {
+            EONSIM_PETSC(MatSetValue(a.get(),i,i,4.+.3*phase,INSERT_VALUES));
+            if(i==0) EONSIM_PETSC(MatSetValue(a.get(),0,3,-1.-.3*phase,INSERT_VALUES));
+            if(i==3) {
+                EONSIM_PETSC(MatSetValue(a.get(),3,0,.5,INSERT_VALUES));
+                EONSIM_PETSC(MatSetValue(a.get(),3,8,phase==2?0.:1.5+phase,INSERT_VALUES));
+            }
+            if(i==8) EONSIM_PETSC(MatSetValue(a.get(),8,3,-2.+phase*.1,INSERT_VALUES));
+        }
+        EONSIM_PETSC(MatAssemblyBegin(a.get(),MAT_FINAL_ASSEMBLY));
+        EONSIM_PETSC(MatAssemblyEnd(a.get(),MAT_FINAL_ASSEMBLY));
+        if(!phase) configure_pc_plan(comm,outer.get(),a.get(),plan,&updates);
+        else {
+            updates.refresh(a.get());
+            EONSIM_PETSC(KSPSetOperators(outer.get(),a.get(),a.get()));
+        }
+        PC pc=nullptr;
+        EONSIM_PETSC(KSPGetPC(outer.get(),&pc));
+        EONSIM_PETSC(MatMult(a.get(),exact.get(),rhs.get()));
+        EONSIM_PETSC(VecCopy(rhs.get(),saved.get()));
+        EONSIM_PETSC(PCApply(pc,rhs.get(),x.get()));
+        PetscBool same=PETSC_FALSE;
+        EONSIM_PETSC(VecEqual(rhs.get(),saved.get(),&same));
+        EONSIM_PETSC(VecAXPY(x.get(),-1.,exact.get()));
+        PetscReal error=0.;
+        EONSIM_PETSC(VecNorm(x.get(),NORM_2,&error));
+        check(comm,same&&error<2.e-11,"trace load, projected pressure, H*B refresh or original RHS mismatch");
+        // A different load on a fixed matrix must overwrite the previous trace.
+        EONSIM_PETSC(VecShift(exact.get(),-.27));
+        EONSIM_PETSC(MatMult(a.get(),exact.get(),rhs.get()));
+        EONSIM_PETSC(PCApply(pc,rhs.get(),x.get()));
+        EONSIM_PETSC(VecAXPY(x.get(),-1.,exact.get()));
+        EONSIM_PETSC(VecNorm(x.get(),NORM_2,&error));
+        check(comm,error<2.e-11,"stale trace load on a second PC application");
+    }
+}
+
 void verify_malformed_controls(MPI_Comm comm,int rank,int size) {
     const auto layout=pc_test_layout(rank,size);
     auto matrix=pc_test_matrix(comm,layout);
@@ -2202,6 +2282,7 @@ void run(MPI_Comm comm) {
     check(comm,size==1||size==2||size==4,"Expected 1/2/4 ranks");
     verify_ras_scratch(comm,rank);
     verify_balanced_solid(comm,rank,size);
+    verify_trace_elimination(comm,rank,size);
     PetscBool nodal_only=PETSC_FALSE;
     EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-pc_test_nodal_parent_scaling",&nodal_only,nullptr));
     if(nodal_only) {
@@ -2592,6 +2673,33 @@ void run(MPI_Comm comm) {
         check(comm,plan.children[1].solid_modes==5&&plan.requires_unscaled_parent&&
             pc_detail::requires_flexible_outer(plan)&&!plan.children[0].solid_modes&&
             !plan.children[2].solid_modes,"balanced PC escaped the solid leaf or lost its flexible outer");
+    }
+    {
+        ScopedOptions options;
+        options.set("-pc_plan_solid_modes","hpddm");
+        auto plan=make_pc_plan(comm,pc_test_layout(rank,size),"physics");
+        check(comm,plan.children.at(1).solid_modes==6&&pc_detail::requires_flexible_outer(plan),
+              "HPDDM did not select the structure leaf");
+        PetscOwner<KSP,KSPDestroy> solver;
+        EONSIM_PETSC(KSPCreate(comm,solver.put()));
+        EONSIM_PETSC(KSPSetOptionsPrefix(solver.get(),"dd_test_"));
+#if defined(PETSC_HAVE_HPDDM)
+        validate_pc_plan_options(comm,solver.get(),plan);
+#endif
+        options.set("-dd_test_fieldsplit_solid_pc_hpddm_levels_1_eps_nev","0");
+        bool rejected=false;
+        try {validate_pc_plan_options(comm,solver.get(),plan);} catch(const std::runtime_error&) {rejected=true;}
+        check(comm,rejected,"invalid HPDDM setup accepted");
+    }
+    {
+        ScopedOptions options;
+        options.set("-dd_test_balanced_pc_type","hpddm");
+        const auto config=pc_detail::balanced_options(comm,"dd_test_");
+        check(comm,config.hpddm&&!config.packed,"HPDDM must select direct structural composition");
+        options.set("-dd_test_balanced_packed","true");
+        bool rejected=false;
+        try {(void)pc_detail::balanced_options(comm,"dd_test_");} catch(const std::runtime_error&) {rejected=true;}
+        check(comm,rejected,"packed HPDDM accepted without a fixed-linearity contract");
     }
     {
         ScopedOptions options;
