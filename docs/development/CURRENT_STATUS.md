@@ -1,5 +1,9 @@
 # EONSim-new 当前实现、验证与开发边界
 
+## 2026-12-18 · 原生 Hex8 独立流体与固体
+
+源码 `4c6ad91`。纯 Hex8 + Quad4 支持固定网格不可压流、线弹性和可压缩 Neo-Hookean，保留三线性映射、一致质量、标记面载荷、分区与同分区重启。PETSc 3.23.7 Release 的 16 项选测通过。新增六面体测试覆盖 1、2 进程，尚未接入 ALE、单体 FSI 或混合体流固求解。见[使用说明](HEX8_MECHANICS.md)和[数值记录](../research/data/hex8-mechanics/verification.json)。
+
 ## FSI-08 · 2026-12-14 · Explicit Schwarz leaf
 
 Skip GAMG-only option injection for an explicit ASM leaf. Reuse the

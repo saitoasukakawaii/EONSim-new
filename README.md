@@ -1,5 +1,7 @@
 # EONSim
 
+独立 `fluid` 与 `solid` 可直接求解纯 Hex8 体网格，保留 Quad4 外表面。见[六面体直管和受拉直杆示例](docs/development/HEX8_MECHANICS.md)。三维 ALE 和单体 FSI 仍使用 Tet4。
+
 长算例可用 [Slurm 批量运行与 Agent 交接](docs/development/ASYNC_01_12.md)规划计算、分段恢复和核验。首次接入可先回放历史 CSV。
 
 通用 FEM 的时变 Robin、P2/P1 Stokes、Hex/Prism、非匹配单体 FSI 和高阶 Hex 已提供原生算例。配置和适用范围见[阶段验收表](docs/development/FEM_GEN_14_22.md)与[运行配方](cases/recipes/README.md)。

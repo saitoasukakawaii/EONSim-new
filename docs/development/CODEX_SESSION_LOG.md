@@ -1,5 +1,13 @@
 # EONSim Codex Session Log
 
+## 2026-12-18 | HEX8-01
+
+Started at main 80640a6. The general 3D reader already preserved Hex8 but only scalar3d selected it. The early in-progress link lacked the new solid object. Registered both element sources and their tests in CMake. Added input and partition guards, distributed boundary integration, and topology-aware checkpoint identity. The selection test exposed different coverage for CMakeLists.txt and EONSimModules.cmake. Both now select the same five new tests.
+
+During preliminary PETSc 3.23.2 development the volume-only stabilization length produced a 0.152813 Pa mean pressure difference for a 0.2 Pa straight pipe with 96 cells. Refinement and fixed-parameter probes distinguished stabilization sensitivity from net flow imbalance. Switched to the volume mean inverse-map metric for diffusion and transport. Kept the original 15% coarse pressure threshold, added a third refinement and checked centerline velocity. Added a negative test for incompatible Q1 end profiles.
+
+Clean 4c6ad91cb35c22ab161afcfca0469642d3bb406e on Linux x86_64, GCC 15.3.0, Open MPI 5.0.8, PETSc 3.23.7 Release. Ran `bash scripts/cloud/restore.sh 3.23.7 "$state"` and `bash scripts/cloud/run.sh 3.23.7 release explicit "$state" "$tests"` with the exact 16 names in [verification.json](../research/data/hex8-mechanics/verification.json). All passed, including both Hex8 element kernels and three Hex8 driver suites (1/2 ranks). Some prior Tet4 cases also exercised 4 ranks. Local `python tests/test_ci_selection.py` passed 44 checks. The full suite, multi-node performance, mixed mechanics and Hex8 FSI were not tested.
+
 ## 2026-12-15 | Tube launcher and script inventory
 
 At 14d50b1 all 12 selected Python files returned zero locally with PYTHONUTF8=1. Passing -X utf8 to only the parent caused a Windows child decoding error. Four Linux session cases require hosted Linux. VTK 9.2.6 read a synthetic two-step tetrahedron under 14df43a. The consistent endpoint passed and wrong pressure and nonzero velocity failed.

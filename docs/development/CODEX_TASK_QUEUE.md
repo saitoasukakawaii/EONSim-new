@@ -1,5 +1,9 @@
 # EONSim Codex Task Queue
 
+## 2026-12-18 | HEX8-01
+
+Completed in 4c6ad91 on 80640a6. Standalone Hex8 fixed-grid flow and solids passed mapped tangent, boundary integral, physical field, restart and 1/2-rank checks. Follow up separately on stretched meshes, mixed topology, ALE mesh motion and monolithic FSI cross-field derivatives. [Evidence](../research/data/hex8-mechanics/verification.json)
+
 ## 2026-12-15 | Tube launcher and script inventory
 
 Verify the isolated launcher on Linux including timeout, interruption and a surviving rank. Retain the historical snapshot as recoverable evidence. Do not infer a production pass from synthetic VTU cases.

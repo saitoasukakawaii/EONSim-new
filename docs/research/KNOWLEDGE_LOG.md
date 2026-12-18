@@ -1,5 +1,9 @@
 # EONSim Knowledge Log
 
+## 2026-12-18 | Mapped Hex8 flow and mechanics
+
+[Draft](../../website/drafts/hex8-mechanics.md) at 4c6ad91 derives the inverse-map correction to the viscous strong residual and the reaction correction after pressure normalization. [Numerical evidence](data/hex8-mechanics/verification.json) covers tangents, warped boundaries, pipe refinement, elastic extension and same-partition restart. Review sensitivity to anisotropy before extending conclusions to thin layers. No scaling claim.
+
 ## 2026-12-15 | Tube launcher and script inventory
 
 The launcher must check both a complete success line and the return code. A successful launcher can still leave ranks in separate process groups. See tests/test_rigid_tube.py at a9c160a.
