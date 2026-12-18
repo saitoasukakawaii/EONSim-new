@@ -1,6 +1,8 @@
 #pragma once
 /** @file First-order volume/trace geometry and scalar basis; no MPI, PETSc or I/O. */
 #include "eonsim/mesh.hpp"
+#include <cmath>
+#include <stdexcept>
 
 namespace eonsim {
 struct CellTopology3D {
@@ -17,6 +19,8 @@ struct Scalar3DBasis {
     std::array<Point,8> gradient{};
 };
 /// Tet reference r,s,t>=0,r+s+t<=1; Prism r,s>=0,r+s<=1,0<=t<=1; Hex [0,1]^3.
+/// Pyramid5 uses a collapsed [0,1]^3 chart: N_base=(1-t)Q4(r,s), N_apex=t.
+/// At t=1 only the nodal value is unique. All physical gradients use t<1.
 Scalar3DBasis tabulate_scalar3d(int vertices,const Point& reference);
 struct Scalar3DPoint {
     Point position{};
@@ -25,6 +29,41 @@ struct Scalar3DPoint {
     std::array<Point,8> gradient{};
 };
 struct Scalar3DTracePoint : Scalar3DPoint { Point normal{}; };
+inline double volume_dot(const Point& a,const Point& b) {
+    return a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+}
+/// Shared isoparametric map for scalar, vector and trace integration. The
+/// optional Jacobian and inverse are written only for callers that use them.
+template<std::size_t N>
+inline double map_volume_basis(const std::array<Point,N>& x,int vertices,const Scalar3DBasis& basis,
+                               Scalar3DPoint& point,std::array<Point,3>* jacobian,
+                               std::array<Point,3>* inverse) {
+    if(vertices<1||vertices>static_cast<int>(N)||vertices!=basis.dofs)
+        throw std::runtime_error("Inconsistent volume basis size");
+    const auto cross=[](const Point& a,const Point& b) -> Point {
+        return {a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]};
+    };
+    std::array<Point,3> j{};
+    point.position=x[0];point.value=basis.value;
+    for(int a=1;a<vertices;++a)for(int i=0;i<3;++i) {
+        const double dx=x[a][i]-x[0][i];
+        point.position[i]+=basis.value[a]*dx;
+        for(int k=0;k<3;++k)j[i][k]+=basis.gradient[a][k]*dx;
+    }
+    const std::array<Point,3> cofactor{{cross(j[1],j[2]),cross(j[2],j[0]),cross(j[0],j[1])}};
+    const double determinant=volume_dot(j[0],cofactor[0]);
+    if(!(determinant>0)||!std::isfinite(determinant))
+        throw std::runtime_error("Scalar 3D Jacobian must be positive and finite");
+    for(int a=0;a<vertices;++a)for(int i=0;i<3;++i) {
+        point.gradient[a][i]=volume_dot(cofactor[i],basis.gradient[a])/determinant;
+        if(!std::isfinite(point.gradient[a][i]))throw std::runtime_error("Non-finite scalar 3D gradient");
+    }
+    for(double value:point.position)if(!std::isfinite(value))
+        throw std::runtime_error("Non-finite scalar 3D mapped point");
+    if(jacobian)*jacobian=j;
+    if(inverse)for(int r=0;r<3;++r)for(int i=0;i<3;++i)(*inverse)[r][i]=cofactor[i][r]/determinant;
+    return determinant;
+}
 struct Scalar3DQuadrature {
     int dofs=0;
     std::array<Scalar3DPoint,64> points{};
@@ -36,6 +75,8 @@ struct Scalar3DTraceQuadrature {
 /** Validate finite coordinates and certify positive Jacobian on the closed
  * reference cell using bounded interval subdivision. Unresolved near-singular
  * maps are rejected; finite quadrature samples alone are not a certificate.
+ * Pyramid5 certifies det(J)/(1-t)^2 over the closed base, including the
+ * directional limits at the apex, without inverting the singular top chart.
  */
 void validate_scalar3d_geometry(const std::array<Point,8>& coordinates,int vertices);
 /// Gauss-4 tensor/Duffy integration with physical gradients at each point.

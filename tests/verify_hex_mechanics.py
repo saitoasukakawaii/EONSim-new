@@ -33,15 +33,15 @@ def metric(text, name):
     return value
 
 
-def fields(file, ranks, names, count):
+def fields(file, ranks, names, count, expected_types=frozenset({"12"})):
     owned, ghosts = {}, []
+    observed = set()
     for rank in range(ranks):
         piece = file if ranks == 1 else file.with_name(f"{file.stem}_rank{rank}.vtu")
         root = ET.parse(piece)
         data = {a.get("Name"): a.text.split() for a in root.findall(".//PointData/DataArray")}
         types = root.find(".//Cells/DataArray[@Name='types']").text.split()
-        if set(types) != {"12"}:
-            raise AssertionError("Expected original VTK_HEXAHEDRON cells")
+        observed.update(types)
         count -= len(types)
         for i, node in enumerate(map(int, data["mesh_node_id"])):
             row = []
@@ -56,7 +56,7 @@ def fields(file, ranks, names, count):
                 owned[node] = row
             else:
                 ghosts.append((node, row))
-    if count or not owned or any(distance(v, owned[n]) > 2e-9 for n, v in ghosts):
+    if observed != expected_types or count or not owned or any(distance(v, owned[n]) > 2e-9 for n, v in ghosts):
         raise AssertionError("Wrong cell count or unsynchronized ghost field")
     return owned
 
@@ -168,7 +168,7 @@ def main():
         if float(y) == .5:
             lines[i] = f"{node} {x} {0.5-0.25*float(x)} {z}"
     mesh.write_text("\n".join(lines)+"\n")
-    run(base + [work/"channel2.yaml"], "Incompatible Hex8 channel end fluxes")
+    run(base + [work/"channel2.yaml"], "Incompatible channel end fluxes")
 
     # Physical groups and large integer node IDs in a 4.1 input.
     xyz, cells, _, ids = write_mesh(work/"bar.msh", "hex", 2, "4.1")
@@ -185,14 +185,21 @@ def main():
             raise AssertionError(text)
         compare(exact, fields(work/"extension.vtu", ranks, ("displacement",), len(cells)), "tagged bar")
 
-    write_mesh(work/"bar.msh", "mixed", 2)
-    run(base + [bar], "requires pure Tet4 or pure Hex8")
+    # An explicit second material is required for region 12. Reuse an existing
+    # scalar general3d partition and check both physical types survive intact.
+    _, mixed, _, _ = write_mesh(work/"bar.msh", "mixed", 2)
+    run(base + [bar], "Missing material for region 12")
+    bar.write_text(bar.read_text().replace("  boundaries:",
+        "    - {tag: 12, young: 100, poisson: 0.3, density: 1}\n  boundaries:"))
+    run(base + [bar])
+    compare(exact, fields(work/"extension.vtu", 1, ("displacement",), len(mixed), {"12", "13"}), "mixed bar")
     scalar = work/"scalar.yaml"
     scalar.write_text(json.dumps(dict(mesh=str(work/"bar.msh"), output=str(work/"scalar.vtu"),
         scalar3d=dict(diffusivity=1, manufactured="linear",
                       boundaries=[dict(region=i, type="dirichlet") for i in range(1, 7)]))))
     run(base + [scalar, "-prepare", work/"mixed", "-parts", 2])
-    run([args.mpiexec, "-n", 2, *base, bar, "-partition", work/"mixed"], "require only Hex8 cells")
+    run([args.mpiexec, "-n", 2, *base, bar, "-partition", work/"mixed"])
+    compare(exact, fields(work/"extension.vtu", 2, ("displacement",), len(mixed), {"12", "13"}), "mixed bar MPI2")
 
 
 if __name__ == "__main__":

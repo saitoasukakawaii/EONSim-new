@@ -3,13 +3,11 @@
 #include "eonsim/time_integration.hpp"
 #include "eonsim/regions.hpp"
 #include "eonsim/fluid_boundary.hpp"
-#include "eonsim/boundary_geometry.hpp"
-#include "eonsim/quadrature.hpp"
+#include "eonsim/mechanics_cells.hpp"
+#include "eonsim/mechanics_faces.hpp"
 #include "eonsim/checkpoint.hpp"
 #include "../core/collective_stage.hpp"
 #include "eonsim/fluid_element.hpp"
-#include "eonsim/hex_fluid_element.hpp"
-#include "eonsim/scalar3d_element.hpp"
 #include "eonsim/field_layout.hpp"
 #include <algorithm>
 #include <chrono>
@@ -19,20 +17,8 @@
 #include <stdexcept>
 #include <type_traits>
 namespace eonsim {
-namespace {
-template<bool Hex>
-FluidResult solve_fixed_fluid(MPI_Comm comm,const MeshPartition& mesh,const Config& config)
+FluidResult solve_fluid(MPI_Comm comm,const MeshPartition& mesh,const Config& config)
 {
-    using Flow=std::conditional_t<Hex,Hex8Flow,Tet4Flow>;
-    using Geometry=std::conditional_t<Hex,HexFluidGeometry,Tet4Geometry>;
-    const auto& cells=[&]() -> const auto& {
-        if constexpr(Hex)return mesh.cells3;
-        else return mesh.cells;
-    }();
-    const auto& faces=[&]() -> const auto& {
-        if constexpr(Hex)return mesh.faces3;
-        else return mesh.boundary;
-    }();
     const auto& f=config.fluid;
     PetscBool element_report=PETSC_FALSE,coo=PETSC_FALSE;
     EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-fluid_element_report",&element_report,nullptr));
@@ -44,74 +30,69 @@ FluidResult solve_fixed_fluid(MPI_Comm comm,const MeshPartition& mesh,const Conf
     if(boundary_history&&(!tagged||!transient))
         throw std::runtime_error("-fluid_boundary_history requires transient fluid with tagged boundaries");
     const auto materials=cell_materials(comm,mesh,f.regions,FluidMaterial{f.density,f.viscosity});
-    const auto layout=make_field_layout(mesh,Flow::components,{{"velocity",{0,1,2}},{"pressure",{Flow::pressure}}},
+    const auto layout=make_field_layout(mesh,FlowNode::components,{{"velocity",{0,1,2}},{"pressure",{FlowNode::pressure}}},
         {{DofDomain::fluid,DofQuantity::velocity,0},{DofDomain::fluid,DofQuantity::velocity,1},
          {DofDomain::fluid,DofQuantity::velocity,2},{DofDomain::fluid,DofQuantity::pressure,0}});
-    std::vector<TriangleGeometry> surfaces;
-    std::vector<Geometry> geometry;
-    // The pressure mean and the reaction shift use physical integrals. Q1
-    // moments need not be V/8 on a trilinear map. Cache only when requested.
-    struct Moments { std::array<double,Flow::nodes> weights{}; std::array<Point,Flow::nodes> gradients{}; };
-    std::vector<Moments> moments;
+    MechanicsCells<> cells;
+    // Accumulate rank-local nodal moments once. The volume mean and the
+    // pressure shift in reaction rows both use the original physical map.
+    struct Moment { double weight=0; Point gradient{}; };
+    std::vector<Moment> moments;
+    double local_volume=0;
     collective::local_stage(comm,"Fixed fluid geometry",[&] {
-        if constexpr(Hex)require_hex8_mesh(mesh);
-        else {
-            const auto facets=build_boundary_facets(mesh);
-            for(std::size_t i=0;i<facets.size();++i)surfaces.push_back(boundary_geometry(mesh,i,facets[i]));
-        }
-        geometry.reserve(cells.size());
-        if(f.mean_pressure)moments.resize(cells.size());
-        for(std::size_t e=0;e<cells.size();++e) {
-            std::array<Point,Flow::nodes> coordinates;
-            for(int a=0;a<Flow::nodes;++a)coordinates[a]=mesh.nodes[cells[e].nodes[a]].position;
-            if constexpr(Hex) {
-                geometry.push_back(make_hex_fluid_geometry(coordinates));
-                if(!f.mean_pressure)continue;
-                const auto rule=make_scalar3d_quadrature(coordinates,8);
-                for(const auto& q:rule.points)for(int a=0;a<Flow::nodes;++a) {
-                    moments[e].weights[a]+=q.weight*q.value[a];
-                    for(int c=0;c<3;++c)moments[e].gradients[a][c]+=q.weight*q.gradient[a][c];
+        cells.prepare(mesh);
+        if(!f.mean_pressure)return;
+        moments.resize(mesh.nodes.size());
+        cells.visit([&](auto tag,std::size_t,const auto& nodes,const auto& g) {
+            local_volume+=g.volume;
+            for_each_gradient_point<decltype(tag)>(g,[&](const auto& q) {
+                for(std::size_t a=0;a<nodes.size();++a) {
+                    auto& m=moments[nodes[a]];
+                    m.weight+=q.weight*q.value[a];
+                    for(int c=0;c<3;++c)m.gradient[c]+=q.weight*q.gradient[a][c];
                 }
-            } else {
-                geometry.push_back(tet4_geometry(coordinates));
-                if(!f.mean_pressure)continue;
-                for(int a=0;a<Flow::nodes;++a) {
-                    moments[e].weights[a]=geometry[e].volume*Tet4Topology::mean_weight;
-                    for(int c=0;c<3;++c)moments[e].gradients[a][c]=geometry[e].volume*geometry[e].gradients[a][c];
-                }
-            }
-        }
+            });
+        });
     });
+    struct ChannelEnd { LocalId node; int side; double weight,traction; };
+    std::vector<ChannelEnd> ends;
     if(!tagged) {
         int seen[6]{},all[6]{};
         double flux[2]{},total[2]{};
         collective::local_stage(comm,"Channel topology",[&] {
             for(const auto& node:mesh.nodes)for(double v:node.position)
                 if(v < -1e-12 || v>1+1e-12)throw std::runtime_error("Channel requires unit cube geometry");
-            for(const auto& face:faces) {
+            visit_mechanics_faces(mesh,[&](const auto& face,const auto& rule) {
                 if(face.physical_tag<1 || face.physical_tag>6)throw std::runtime_error("Channel requires boundary tags 1..6");
                 const int axis=(face.physical_tag-1)/2,side=(face.physical_tag-1)%2;
                 for(auto n:face.nodes)if(std::abs(mesh.nodes[n].position[axis]-side)>1e-12)
                     throw std::runtime_error("Channel tag does not match its coordinate plane");
                 seen[face.physical_tag-1]=1;
-                // Different end meshes need not interpolate y(1-y) to the same
-                // integral. Do not let a pressure pin hide incompatible fluxes.
-                if constexpr(Hex)if(axis==0&&!f.traction_outlet)
-                    for(const auto& q:quad_surface_quadrature(mesh,face))for(int a=0;a<4;++a) {
-                        const double y=mesh.nodes[face.nodes[a]].position[1];
-                        flux[side]+=q.weight*q.value[a]*y*(1-y);
+                if(axis!=0)return;
+                // Integrate the given shear once and retain the same trace
+                // moments for validating the discrete profiles and reporting.
+                for(std::size_t a=0;a<face.nodes.size();++a) {
+                    ChannelEnd end{face.nodes[a],side,0,0};
+                    for(const auto& q:rule) {
+                        const double w=q.weight*q.value[a];
+                        end.weight+=w;
+                        end.traction+=w*f.pressure_drop/2*(1-2*q.position[1]);
                     }
-            }
+                    const double y=mesh.nodes[end.node].position[1];
+                    flux[side]+=end.weight*y*(1-y);
+                    ends.push_back(end);
+                }
+            });
         });
         collective::check(comm,MPI_Allreduce(seen,all,6,MPI_INT,MPI_MAX,comm));
         for(int v:all) if(!v) throw std::runtime_error("Channel boundary tag missing");
-        if constexpr(Hex)if(!f.traction_outlet && f.pressure_drop!=0) {
+        if(!f.traction_outlet && f.pressure_drop!=0) {
             collective::check(comm,MPI_Allreduce(flux,total,2,MPI_DOUBLE,MPI_SUM,comm));
             if(std::abs(total[1]-total[0])>1e-11*std::max(total[0],total[1]))
-                throw std::runtime_error("Incompatible Hex8 channel end fluxes; use matching end grids or outlet: traction");
+                throw std::runtime_error("Incompatible channel end fluxes; use matching end grids or outlet: traction");
         }
     }
-    const auto boundary_plan=tagged?prepare_fluid_boundaries(comm,mesh,layout,f,surfaces):FluidBoundaryPlan{};
+    const auto boundary_plan=tagged?prepare_fluid_boundaries(comm,mesh,layout,f):FluidBoundaryPlan{};
     std::vector<double> accepted(layout.local_to_global.size(),0);
     FluidResult result;
     const bool bdf2=config.time_integration.scheme==TimeScheme::bdf2;
@@ -171,12 +152,13 @@ FluidResult solve_fixed_fluid(MPI_Comm comm,const MeshPartition& mesh,const Conf
         std::vector<PetscInt> rows,columns;
         // One immutable local-cell contribution order, reused across Newton steps and retries.
         // Duplicate and off-process row contributions are summed by PETSc's COO plan.
-        for(const auto& cell:cells) {
+        cells.visit([&](auto tag,std::size_t,const auto& nodes,const auto&) {
+            using Flow=FluidLayout<decltype(tag)>;
             typename Flow::template State<PetscInt> ids;
-            for(int a=0;a<Flow::nodes;++a) for(int c=0;c<Flow::components;++c)
-                ids[Flow::dof(a,c)]=layout.local_to_global[Flow::dof(cell.nodes[a],c)];
-            for(auto row:ids) for(auto column:ids) { rows.push_back(row); columns.push_back(column); }
-        }
+            for(int a=0;a<Flow::nodes;++a)for(int c=0;c<Flow::components;++c)
+                ids[Flow::dof(a,c)]=layout.local_to_global[Flow::dof(nodes[a],c)];
+            for(auto row:ids)for(auto column:ids) { rows.push_back(row); columns.push_back(column); }
+        });
         system.set_jacobian_coo(rows,columns);
         const double seconds=std::chrono::duration<double>(std::chrono::steady_clock::now()-begin).count();
         EONSIM_PETSC(PetscSynchronizedPrintf(comm,
@@ -219,66 +201,54 @@ FluidResult solve_fixed_fluid(MPI_Comm comm,const MeshPartition& mesh,const Conf
                 auto has=[&](int tag){return std::find(tags.begin(),tags.end(),tag)!=tags.end();};
                 const auto& xyz=mesh.nodes[n].position;
                 for(int c=0;c<Space3::dimension;++c) if(has(1)||(has(2)&&!f.traction_outlet)||has(3)||has(4)||(c==2&&(has(5)||has(6)))) {
-                    bc.push_back(layout.local_to_global[Flow::components*n+c]);
+                    bc.push_back(layout.local_to_global[FlowNode::components*n+c]);
                     prescribed.push_back(c==0 ? constraint_scale*f.pressure_drop/(2*f.viscosity)*xyz[1]*(1-xyz[1]) : 0);
                 }
                 if(!f.traction_outlet && std::abs(xyz[0])+std::abs(xyz[1])+std::abs(xyz[2])<1e-12) {
-                    bc.push_back(layout.local_to_global[Flow::dof(n,Flow::pressure)]); prescribed.push_back(constraint_scale*f.pressure_drop); ++gauge;
+                    bc.push_back(layout.local_to_global[FlowNode::dof(n,FlowNode::pressure)]); prescribed.push_back(constraint_scale*f.pressure_drop); ++gauge;
                 }
             }
             MPI_Allreduce(&gauge,&total_gauge,1,MPI_INT,MPI_SUM,comm);
             if(total_gauge!=(f.traction_outlet?0:1)) throw std::runtime_error("Channel needs exactly one pressure gauge at origin");
         }
-        std::vector<FluidParameters> parameters;
-        for(std::size_t e=0;e<cells.size();++e) {
+        std::vector<FluidParameters> parameters(cells.size());
+        cells.visit([&](auto tag,std::size_t e,const auto& nodes,const auto& geometry) {
+            using T=decltype(tag);
             const auto& material=materials[e];
             Point velocity{};
-            for(int c=0;c<3;++c)for(auto n:cells[e].nodes)
-                velocity[c]+=accepted[Flow::dof(n,c)]*(1.0/Flow::nodes);
+            for(auto n:nodes)for(int c=0;c<3;++c)
+                velocity[c]+=accepted[FlowNode::dof(n,c)]*(1.0/T::nodes);
+            const bool convection=f.mode!=FluidConfig::Mode::stokes;
             const double time=transient ? 2*material.density/f.stabilization_time_scale.value_or(integration_dt) : 0;
-            double adv=0,visc=0;
-            if constexpr(Hex) {
-                // On a rectangular brick the diffusion rates add over the
-                // three directions. Advection uses the actual flow direction.
-                const auto& G=geometry[e].metric;
-                double transport2=0;
-                for(int i=0;i<3;++i)for(int j=0;j<3;++j)
-                    transport2+=velocity[i]*G[i][j]*velocity[j];
-                if(f.mode!=FluidConfig::Mode::stokes)
-                    adv=2*material.density*std::sqrt(std::max(0.,transport2));
-                visc=4*material.viscosity*(G[0][0]+G[1][1]+G[2][2]);
-            } else {
-                double speed2=0;
-                for(double u:velocity)speed2+=u*u;
-                const double h=std::cbrt(Tet4Topology::jacobian_scale*geometry[e].volume);
-                if(f.mode!=FluidConfig::Mode::stokes)adv=2*material.density*std::sqrt(speed2)/h;
-                visc=4*material.viscosity/(h*h);
-            }
-            parameters.push_back({material.density,material.viscosity,transient?integration_dt:0,
-                f.stabilization_tau.value_or(1/std::sqrt(time*time+adv*adv+visc*visc)),f.mode!=FluidConfig::Mode::stokes,f.grad_div_viscosity});
-        }
+            const double spatial=volume_inverse_time<T>(geometry,velocity,material.density,material.viscosity,convection);
+            parameters[e]={material.density,material.viscosity,transient?integration_dt:0,
+                f.stabilization_tau.value_or(1/std::hypot(time,spatial)),convection,f.grad_div_viscosity};
+        });
         using Timer=std::chrono::steady_clock;
         double kernel_seconds=0,insert_seconds=0;
         PetscInt residual_elements=0,jacobian_elements=0;
         const auto assemble=[&](const std::vector<double>& x,Vec r,Mat j) {
-            for(std::size_t e=0;e<cells.size();++e) {
+            std::size_t offset=0;
+            cells.visit([&](auto tag,std::size_t e,const auto& nodes,const auto& geometry) {
+                using T=decltype(tag);
+                using Flow=FluidLayout<T>;
                 typename Flow::template State<double> state,old;
                 typename Flow::template State<PetscInt> ids;
-                for(int a=0;a<Flow::nodes;++a) for(int c=0;c<Flow::components;++c) {
-                    const auto local=Flow::components*cells[e].nodes[a]+c;
-                    state[Flow::components*a+c]=x[local]; old[Flow::components*a+c]=previous[local]; ids[Flow::components*a+c]=layout.local_to_global[local];
+                for(int a=0;a<Flow::nodes;++a)for(int c=0;c<Flow::components;++c) {
+                    const auto local=Flow::dof(nodes[a],c),i=Flow::dof(a,c);
+                    state[i]=x[local];old[i]=previous[local];ids[i]=layout.local_to_global[local];
                 }
                 const auto kernel_begin=element_report?Timer::now():Timer::time_point{};
-                const auto element=[&] {
-                    if constexpr(Hex)return hex_fluid_element(geometry[e],parameters[e],state,old,j!=nullptr);
-                    else return fluid_element(geometry[e],parameters[e],state,old,{},j!=nullptr);
-                }();
+                const auto element=volume_fluid_element<T>(geometry,parameters[e],state,old,{},j!=nullptr);
                 const auto insert_begin=element_report?Timer::now():Timer::time_point{};
                 EONSIM_PETSC(VecSetValues(r,Flow::dofs,ids.data(),element.residual.data(),ADD_VALUES));
                 if(j) {
-                    if(coo) std::copy(element.tangent.begin(),element.tangent.end(),
-                        system.jacobian_coo_values()+e*Flow::dofs*Flow::dofs);
-                    else EONSIM_PETSC(MatSetValues(j,Flow::dofs,ids.data(),Flow::dofs,ids.data(),element.tangent.data(),ADD_VALUES));
+                    if(coo) {
+                        // Same batch traversal as the COO plan. Mixed cells
+                        // have differently sized blocks, not e*dofs*dofs.
+                        std::copy(element.tangent.begin(),element.tangent.end(),system.jacobian_coo_values()+offset);
+                        offset+=element.tangent.size();
+                    } else EONSIM_PETSC(MatSetValues(j,Flow::dofs,ids.data(),Flow::dofs,ids.data(),element.tangent.data(),ADD_VALUES));
                 }
                 if(element_report) {
                     const auto insert_end=Timer::now();
@@ -286,24 +256,10 @@ FluidResult solve_fixed_fluid(MPI_Comm comm,const MeshPartition& mesh,const Conf
                     insert_seconds+=std::chrono::duration<double>(insert_end-insert_begin).count();
                     if(j) ++jacobian_elements; else ++residual_elements;
                 }
-            }
-            // x=1 处解析通道牵引 sigma*n=(0, mu*du_x/dy, 0)，压力基准由此确定。
-            // Integrate the prescribed linear shear with the actual trace basis.
-            if(!tagged&&f.traction_outlet) for(const auto& face:faces) if(face.physical_tag==2) {
-                std::array<double,Hex?4:3> loads{};
-                if constexpr(Hex) {
-                    for(const auto& q:quad_surface_quadrature(mesh,face))
-                        for(int i=0;i<4;++i)loads[i]+=q.weight*q.value[i]*scale*f.pressure_drop/2*(1-2*q.position[1]);
-                } else {
-                    const double area=surfaces[&face-faces.data()].area;
-                    for(int i=0;i<3;++i)for(int k=0;k<3;++k)
-                        loads[i]+=area*Tri3Topology::mass_weight(i,k)*scale*f.pressure_drop/2
-                            *(1-2*mesh.nodes[face.nodes[k]].position[1]);
-                }
-                for(std::size_t i=0;i<loads.size();++i) {
-                    const auto id=layout.local_to_global[Flow::dof(face.nodes[i],1)];
-                    EONSIM_PETSC(VecSetValue(r,id,-loads[i],ADD_VALUES));
-                }
+            });
+            if(!tagged&&f.traction_outlet)for(const auto& end:ends)if(end.side==1) {
+                const auto id=layout.local_to_global[FlowNode::dof(end.node,1)];
+                EONSIM_PETSC(VecSetValue(r,id,-scale*end.traction,ADD_VALUES));
             }
             for(const auto& load:boundary_plan.loads) {
                 auto residual=load.residual;
@@ -330,7 +286,7 @@ FluidResult solve_fixed_fluid(MPI_Comm comm,const MeshPartition& mesh,const Conf
             auto next_rate=accepted_rate;
             for(std::size_t i=0;i<accepted.size();++i) {
                 const double stage=result.nonlinear.values[i];
-                next_rate[i]=i%Flow::components==Flow::pressure?0:
+                next_rate[i]=i%FlowNode::components==FlowNode::pressure?0:
                     (alpha_step?alpha_map.endpoint_rate(accepted[i],accepted_rate[i],stage):(stage-accepted[i])/dt);
                 if(alpha_step) result.nonlinear.values[i]=alpha_map.endpoint(accepted[i],stage);
             }
@@ -339,14 +295,12 @@ FluidResult solve_fixed_fluid(MPI_Comm comm,const MeshPartition& mesh,const Conf
         accepted=result.nonlinear.values;
         if(f.mean_pressure) {
             double local[2]{},global[2]{};
-            for(std::size_t e=0;e<cells.size();++e) {
-                local[1]+=geometry[e].volume;
-                for(int a=0;a<Flow::nodes;++a)
-                    local[0]+=moments[e].weights[a]*accepted[Flow::dof(cells[e].nodes[a],Flow::pressure)];
-            }
+            local[1]=local_volume;
+            for(std::size_t n=0;n<moments.size();++n)
+                local[0]+=moments[n].weight*accepted[FlowNode::dof(n,FlowNode::pressure)];
             MPI_Allreduce(local,global,2,MPI_DOUBLE,MPI_SUM,comm);
             const double mean=global[0]/global[1];
-            for(std::size_t n=0;n<mesh.nodes.size();++n) accepted[Flow::dof(n,Flow::pressure)]-=mean;
+            for(std::size_t n=0;n<mesh.nodes.size();++n) accepted[FlowNode::dof(n,FlowNode::pressure)]-=mean;
             // 压力平移也改变受约束动量行的反力：ΔR_ai = mean * ∫ grad(Na)_i。
             // 远程单元贡献先装配到 owner，再同步 ghost，使反力与输出压力基准一致。
             PetscOwner<Vec,VecDestroy> reaction;
@@ -356,9 +310,9 @@ FluidResult solve_fixed_fluid(MPI_Comm comm,const MeshPartition& mesh,const Conf
             EONSIM_PETSC(VecGetArray(reaction.get(),&values));
             std::copy_n(result.nonlinear.raw_residual.begin(),layout.owned,values);
             EONSIM_PETSC(VecRestoreArray(reaction.get(),&values));
-            for(std::size_t e=0;e<cells.size();++e) for(int a=0;a<Flow::nodes;++a) for(int c=0;c<Space3::dimension;++c) {
-                const auto id=layout.local_to_global[Flow::dof(cells[e].nodes[a],c)];
-                const double delta=af*mean*moments[e].gradients[a][c];
+            for(std::size_t n=0;n<moments.size();++n)for(int c=0;c<3;++c) {
+                const auto id=layout.local_to_global[FlowNode::dof(n,c)];
+                const double delta=af*mean*moments[n].gradient[c];
                 EONSIM_PETSC(VecSetValue(reaction.get(),id,delta,ADD_VALUES));
             }
             EONSIM_PETSC(VecAssemblyBegin(reaction.get())); EONSIM_PETSC(VecAssemblyEnd(reaction.get()));
@@ -379,7 +333,7 @@ FluidResult solve_fixed_fluid(MPI_Comm comm,const MeshPartition& mesh,const Conf
             write_checkpoint(comm,config.checkpoint,mesh,signature,saved);
         }
         if(boundary_history) {
-            result.boundaries=summarize_fluid_boundaries(comm,mesh,f,surfaces,accepted);
+            result.boundaries=summarize_fluid_boundaries(comm,boundary_plan,f,accepted);
             if(mesh.rank==0) for(const auto& b:result.boundaries)
                 std::cout << std::setprecision(17) << "fluid_boundary_step=" << step << " time=" << clock.time
                     << " tag=" << b.tag << " area=" << b.area << " outward_flow=" << b.flow
@@ -397,60 +351,40 @@ FluidResult solve_fixed_fluid(MPI_Comm comm,const MeshPartition& mesh,const Conf
     result.fields={{"velocity",Space3::dimension,{}},{"pressure",1,{}},{alpha?"stage_momentum_residual":"momentum_residual",Space3::dimension,{}}};
     for(std::size_t n=0;n<mesh.nodes.size();++n) {
         for(int c=0;c<Space3::dimension;++c) {
-            result.fields[0].values.push_back(accepted[Flow::components*n+c]);
-            result.fields[2].values.push_back(result.nonlinear.raw_residual[Flow::components*n+c]);
+            result.fields[0].values.push_back(accepted[FlowNode::components*n+c]);
+            result.fields[2].values.push_back(result.nonlinear.raw_residual[FlowNode::components*n+c]);
         }
-        result.fields[1].values.push_back(accepted[Flow::dof(n,Flow::pressure)]);
+        result.fields[1].values.push_back(accepted[FlowNode::dof(n,FlowNode::pressure)]);
     }
     double metrics[8]{},global[8]{};
-    if(!tagged)for(const auto& face:faces)if(face.physical_tag<=2) {
-        const int side=face.physical_tag-1;
-        const auto add=[&](LocalId n,double weight) {
-            metrics[side]+=weight*accepted[Flow::dof(n)];
-            metrics[2+side]+=weight*accepted[Flow::dof(n,Flow::pressure)];
-        };
-        if constexpr(Hex) {
-            for(const auto& q:quad_surface_quadrature(mesh,face)) {
-                metrics[4+side]+=q.weight;
-                for(int a=0;a<4;++a)add(face.nodes[a],q.weight*q.value[a]);
-            }
-        } else {
-            const double area=surfaces[&face-faces.data()].area;
-            metrics[4+side]+=area;
-            for(auto n:face.nodes)add(n,area*Tri3Topology::mean_weight);
-        }
+    for(const auto& end:ends) {
+        metrics[end.side]+=end.weight*accepted[FlowNode::dof(end.node)];
+        metrics[2+end.side]+=end.weight*accepted[FlowNode::dof(end.node,FlowNode::pressure)];
+        metrics[4+end.side]+=end.weight;
     }
-    for(std::size_t e=0;e<cells.size();++e) {
-        const auto evaluate=[&](double weight,const auto& shape,const auto& gradients) {
+    cells.visit([&](auto tag,std::size_t,const auto& nodes,const auto& geometry) {
+        const auto evaluate=[&](const auto& q) {
             double div=0,y=0; Point u{};
-            for(int a=0;a<Flow::nodes;++a) {
-                const auto n=cells[e].nodes[a];
-                for(int c=0;c<3;++c)div+=accepted[Flow::dof(n,c)]*gradients[a][c];
+            for(std::size_t a=0;a<nodes.size();++a) {
+                const auto n=nodes[a];
+                for(int c=0;c<3;++c)div+=accepted[FlowNode::dof(n,c)]*q.gradient[a][c];
                 if(tagged)continue;
-                y+=shape[a]*mesh.nodes[n].position[1];
-                for(int c=0;c<3;++c)u[c]+=shape[a]*accepted[Flow::dof(n,c)];
+                y+=q.value[a]*mesh.nodes[n].position[1];
+                for(int c=0;c<3;++c)u[c]+=q.value[a]*accepted[FlowNode::dof(n,c)];
             }
-            metrics[7]+=weight*div*div;
+            metrics[7]+=q.weight*div*div;
             if(tagged)return;
             u[0]-=f.pressure_drop/(2*f.viscosity)*y*(1-y);
-            for(double v:u)metrics[6]+=weight*v*v;
+            for(double v:u)metrics[6]+=q.weight*v*v;
         };
-        if constexpr(Hex) {
-            const auto rule=make_scalar3d_quadrature(geometry[e].coordinates,8);
-            for(const auto& q:rule.points)evaluate(q.weight,q.value,q.gradient);
-        } else for(const auto& q:FluidQuadrature::points)
-            evaluate(geometry[e].volume*q.weight,q.shape,geometry[e].gradients);
-    }
+        if(tagged)for_each_gradient_point<decltype(tag)>(geometry,evaluate);
+        else for_each_volume_point<decltype(tag)>(geometry,evaluate);
+    });
     MPI_Allreduce(metrics,global,8,MPI_DOUBLE,MPI_SUM,comm);
     result.inlet_flow=global[0]; result.outlet_flow=global[1];
     if(!tagged) result.pressure_drop=global[2]/global[4]-global[3]/global[5];
-    else if(!boundary_history) result.boundaries=summarize_fluid_boundaries(comm,mesh,f,surfaces,accepted);
+    else if(!boundary_history) result.boundaries=summarize_fluid_boundaries(comm,boundary_plan,f,accepted);
     result.velocity_error=std::sqrt(global[6]); result.divergence=std::sqrt(global[7]);
     return result;
-}
-} // namespace
-FluidResult solve_fluid(MPI_Comm comm,const MeshPartition& mesh,const Config& config) {
-    if(mesh.general3d)return solve_fixed_fluid<true>(comm,mesh,config);
-    return solve_fixed_fluid<false>(comm,mesh,config);
 }
 } // namespace eonsim

@@ -1,4 +1,5 @@
-/** @file Closed-form Q1 fluid checks and independent differences of all 32 columns. */
+/** @file Mapped Hex8/Prism6 balances, ALE and Newton columns, affine AD comparison. */
+#include "eonsim/fluid_residual.hpp"
 #include "eonsim/hex_fluid_element.hpp"
 #include "eonsim/scalar3d_element.hpp"
 #include <algorithm>
@@ -47,6 +48,60 @@ void check_patch(const HexFluidGeometry& g) {
     }
 }
 
+void check_prism_numbering() {
+    using T=Prism6Topology;
+    using F=FluidLayout<T>;
+    const double h=std::sqrt(3.)/2;
+    const std::array<Point,6> regular{{{0,0,0},{1,0,0},{.5,h,0},
+                                       {0,0,2},{1,0,2},{.5,h,2}}};
+    const auto unit=make_volume_geometry<T>(regular);
+    check(unit.metric[0][0]+unit.metric[1][1],2,"equilateral in-plane trace");
+    for(int i=0;i<3;++i)for(int j=0;j<3;++j)
+        check(unit.metric[i][j],i==j?(i==2?.25:1.):0.,"equilateral prism metric");
+
+    // Nonaffine shear x=r+b*s*t, y=s, z=t. The unit determinant and
+    // polynomial inverse let the volume rule integrate these moments exactly.
+    constexpr double b=.4;
+    const std::array<Point,6> xyz{{{0,0,0},{1,0,0},{0,1,0},{0,0,1},{1,0,1},{b,1,1}}};
+    const auto ref=make_volume_geometry<T>(xyz);
+    const auto rate=[](const auto& g) {
+        return volume_inverse_time<T>(g,{.7,-.1,.3},1.1,.21,true);
+    };
+    const auto integrate=[&](const auto& g) {
+        F::State<double> x{};
+        for(int a=0;a<6;++a) {
+            const auto& p=g.coordinates[a];
+            x[F::dof(a,0)]=p[1]*p[2]+.3;
+            x[F::dof(a,1)]=p[0]-.2*p[2];
+            x[F::dof(a,2)]=p[0]*p[2];
+            x[F::dof(a,3)]=1+p[1];
+        }
+        return volume_fluid_element<T>(g,{1.1,.21,0,1./rate(g),true},x,{},{});
+    };
+    const auto expected=integrate(ref);
+    for(int shift=1;shift<=2;++shift) {
+        const auto node=[&](int a){return 3*(a/3)+(a+shift)%3;};
+        const auto dof=[&](int i){return F::dof(node(F::node(i)),F::component(i));};
+        auto reordered=xyz;
+        for(int a=0;a<6;++a)reordered[a]=xyz[node(a)];
+        const auto g=make_volume_geometry<T>(reordered);
+        check(g.volume,.5,"cyclic prism volume");
+        double moment=0;
+        for_each_volume_point<T>(g,[&](const auto& q){moment+=q.weight*q.position[0];});
+        check(moment,1./6+b/12,"cyclic prism first moment");
+        for(int i=0;i<3;++i)for(int j=0;j<3;++j)
+            check(g.metric[i][j],ref.metric[i][j],"cyclic prism metric");
+        check(rate(g),rate(ref),"cyclic prism stabilization");
+        const auto actual=integrate(g);
+        for(int i=0;i<F::dofs;++i) {
+            check(actual.residual[i],expected.residual[dof(i)],"cyclic prism residual");
+            for(int j=0;j<F::dofs;++j)
+                check(actual.tangent[F::matrix(i,j)],expected.tangent[F::matrix(dof(i),dof(j))],
+                      "cyclic prism tangent");
+        }
+    }
+}
+
 void check_stabilization(const HexFluidGeometry& cube) {
     // On the unit cube u=(xy,0,0), p=0 gives strong momentum (rho*x*y^2,-mu,0).
     // Its y component comes solely from grad(div u). Integrate the stabilization
@@ -70,49 +125,90 @@ void check_stabilization(const HexFluidGeometry& cube) {
     }
 }
 
-void check_mapped_viscosity() {
+template<class T>
+void check_mapped_viscosity(double reference_volume) {
+    using Flow=FluidLayout<T>;
     // x=r, y=s+b*r*t, z=t+a*r has unit Jacobian. For u=(s,0,0) the physical
     // polynomial s=y-b*x*z+a*b*x^2 gives div(2 eps(u))=(4ab,0,-b). The pressure
     // below cancels it pointwise, including the inverse-map Hessian term.
-    auto xyz=cell_topology3d(8).reference;
+    std::array<Point,T::nodes> xyz{};
+    std::copy_n(cell_topology3d(T::nodes).reference.begin(),T::nodes,xyz.begin());
     const double a=.36,b=.22,mu=.73;
-    State v{};
-    for(int n=0;n<8;++n) {
+    typename Flow::template State<double> v{};
+    for(int n=0;n<T::nodes;++n) {
         auto& x=xyz[n];
         v[Flow::dof(n,0)]=x[1];
         x[1]+=b*x[0]*x[2];
         x[2]+=a*x[0];
         v[Flow::dof(n,Flow::pressure)]=mu*b*(4*a*x[0]-x[2]);
     }
-    const auto g=make_hex_fluid_geometry(xyz);
-    check(g.volume,1,"mapped volume");
-    const auto stable=hex_fluid_element(g,{1.,mu,0,.52,false},v,{});
-    const auto weak=hex_fluid_element(g,{1.,mu,0,0,false},v,{});
-    for(int n=0;n<8;++n) {
+    const auto g=make_volume_geometry<T>(xyz);
+    check(g.volume,reference_volume,"mapped volume");
+    const auto stable=volume_fluid_element<T>(g,{1.,mu,0,.52,false},v,{},{});
+    const auto weak=volume_fluid_element<T>(g,{1.,mu,0,0,false},v,{},{});
+    for(int n=0;n<T::nodes;++n) {
         const int row=Flow::dof(n,Flow::pressure);
         check(stable.residual[row],weak.residual[row],"mapped PSPG strong balance");
     }
 }
 
-void check_newton(const HexFluidGeometry& g,const FluidParameters& p) {
+template<class T>
+void check_newton(const VolumeGeometry<T>& g,const FluidParameters& p,bool moving=false) {
+    using Flow=FluidLayout<T>;
+    using State=typename Flow::template State<double>;
+    std::array<Point,T::nodes> w{};
+    if(moving)for(int a=0;a<T::nodes;++a)for(int i=0;i<3;++i)w[a][i]=.1*std::cos(3*a+i);
     State x{},old{};
     for(int i=0;i<Flow::dofs;++i) {
         x[i]=.37*std::sin(.2+i);
         old[i]=.23*std::cos(2*i+.8);
     }
-    const auto full=hex_fluid_element(g,p,x,old);
-    const auto only=hex_fluid_element(g,p,x,old,false);
+    const auto full=volume_fluid_element<T>(g,p,x,old,w);
+    const auto only=volume_fluid_element<T>(g,p,x,old,w,false);
     for(double entry:only.tangent)check(entry,0,"residual-only tangent",0.);
     for(int i=0;i<Flow::dofs;++i)check(only.residual[i],full.residual[i],"residual-only mismatch");
+    if(moving) {
+        // When u=w, the residual loses advection, including the SUPG test term.
+        auto stokes=p;
+        stokes.convection=false;
+        auto following=w;
+        for(int a=0;a<T::nodes;++a)for(int i=0;i<3;++i)following[a][i]=x[Flow::dof(a,i)];
+        const auto relative=volume_fluid_element<T>(g,p,x,old,following,false);
+        const auto viscous=volume_fluid_element<T>(g,stokes,x,old,{},false);
+        for(int i=0;i<Flow::dofs;++i)check(relative.residual[i],viscous.residual[i],"ALE transport");
+    }
+    if constexpr(T::affine) {
+        // Compare the independent active moment path used by monolithic FSI
+        // against the common quadrature kernel and its analytic derivative.
+        using D=Dual<Flow::dofs>;
+        SimplexGeometry<T,D> geometry{};
+        geometry.volume=g.volume;
+        typename Flow::template State<D> u{};
+        std::array<std::array<D,3>,T::nodes> velocity{};
+        for(int a=0;a<T::nodes;++a)for(int i=0;i<3;++i) {
+            geometry.gradients[a][i]=g.gradients[a][i];
+            velocity[a][i]=w[a][i];
+        }
+        for(int i=0;i<Flow::dofs;++i) {
+            u[i]=x[i];
+            u[i].derivative[i]=1.;
+        }
+        const auto exact=fluid_residual(geometry,p,u,old,velocity);
+        for(int i=0;i<Flow::dofs;++i) {
+            check(exact[i].value,full.residual[i],"affine moment residual");
+            for(int j=0;j<Flow::dofs;++j)
+                check(exact[i].derivative[j],full.tangent[Flow::matrix(i,j)],"affine active tangent");
+        }
+    }
     const double h=5e-6;
     for(int j=0;j<Flow::dofs;++j) {
         auto plus=x,minus=x;
         plus[j]+=h;
         minus[j]-=h;
-        const auto rp=hex_fluid_element(g,p,plus,old,false);
-        const auto rm=hex_fluid_element(g,p,minus,old,false);
+        const auto rp=volume_fluid_element<T>(g,p,plus,old,w,false);
+        const auto rm=volume_fluid_element<T>(g,p,minus,old,w,false);
         for(int i=0;i<Flow::dofs;++i)check(full.tangent[Flow::matrix(i,j)],
-            (rp.residual[i]-rm.residual[i])/(2*h),"Hex8 Newton column",2e-9);
+            (rp.residual[i]-rm.residual[i])/(2*h),"volume Newton column",2e-9);
     }
 }
 } // namespace
@@ -132,21 +228,45 @@ int main() {
     check(brick.metric[2][2],.0625,"metric zz");
     check(brick.metric[0][1],-.25,"metric xy");
     check_stabilization(unit);
-    check_mapped_viscosity();
+    check_prism_numbering();
+    check_mapped_viscosity<Hex8Topology>(1.);
+    check_mapped_viscosity<Prism6Topology>(.5);
+    const FluidParameters transient{1.3,.43,.17,.11,true,.07};
+    const std::array<Point,4> tet{{{0,0,0},{1.1,.1,0},{.2,.9,.1},{.1,.2,1.2}}};
+    check_newton<Tet4Topology>(make_volume_geometry<Tet4Topology>(tet),transient,true);
+    const std::array<Point,5> pyramid{{{0,0,0},{1,.03,0},{1,1,.1},{0,1,0},{.42,.53,1.}}};
+    const auto cap=make_volume_geometry<Pyramid5Topology>(pyramid);
+    check_newton<Pyramid5Topology>(cap,transient,true);
+    // All coordinates are interpolated exactly. Their physical Hessians
+    // must vanish even on a warped base with an off-center apex.
+    for_each_volume_point<Pyramid5Topology>(cap,[&](const auto& q) {
+        const auto op=viscous_operators<Pyramid5Topology>(cap,q);
+        for(int i=0;i<3;++i)for(int k=0;k<3;++k)for(int c=0;c<3;++c) {
+            double sum=0;
+            for(int a=0;a<5;++a)sum+=op[a][i][k]*pyramid[a][c];
+            check(sum,0,"Pyramid5 affine Hessian",1e-11);
+        }
+    });
+    const std::array<Point,6> wedge{{{0,0,0},{1,.03,0},{.05,1,0},
+                                     {.1,.02,.91},{1.,.09,1.04},{-.08,1.1,.98}}};
+    const auto prism=make_volume_geometry<Prism6Topology>(wedge);
+    check_newton<Prism6Topology>(prism,transient,true);
+    check_newton<Prism6Topology>(prism,{1.1,.26,0,.15,false,.18});
     xyz[2]={1.09,.97,.14};
     xyz[5]={.94,-.04,1.12};
     xyz[6]={1.15,1.09,.88};
     const auto warped=make_hex_fluid_geometry(xyz);
     check_patch(warped);
-    check_newton(warped,{1.1,.26,0,.15,false,.18});
-    check_newton(warped,{1.2,.31,0,.09,true});
-    check_newton(warped,{1.3,.43,.17,.11,true,.07});
+    check_newton<Hex8Topology>(warped,{1.1,.26,0,.15,false,.18});
+    check_newton<Hex8Topology>(warped,{1.2,.31,0,.09,true});
+    check_newton<Hex8Topology>(warped,{1.3,.43,.17,.11,true,.07});
 
+    check_newton<Hex8Topology>(warped,transient,true);
     xyz[6]=xyz[0];
     try {
         (void)make_hex_fluid_geometry(xyz);
     } catch(const std::runtime_error&) {
-        std::cout<<"Hex8 mapped viscous balance, patches, SUPG/PSPG, Newton and geometry passed\n";
+        std::cout<<"Tet4/Prism6/Hex8 mapped viscous balance, ALE, patches, SUPG/PSPG, Newton and geometry passed\n";
         return 0;
     }
     throw std::runtime_error("Folded Hex8 accepted");

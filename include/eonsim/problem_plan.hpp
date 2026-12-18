@@ -8,6 +8,7 @@ struct PlannedField {
     std::string name,basis;
     int components=1;
     GlobalId owned_dofs=0;
+    bool native_volume_basis=false; ///< Describe only the first-order shapes present across ranks.
 };
 struct ProblemPlan {
     std::string model,native_entry,operator_kind="assembled",preconditioner;

@@ -483,18 +483,25 @@ class SelectionTests(unittest.TestCase):
         self.assertEqual(plan['python'],[])
         self.assertEqual(plan['disposition'],'reused')
 
+    def test_volume_shapes_cover_each_equation(self):
+        required={f'generic_{name}_verification' for name in ('fluid','solid','ale','poisson')}
+        for path in ('include/eonsim/volume_fe.hpp','include/eonsim/mechanics_cells.hpp',
+                     'cases/mechanics/generate.py'):
+            with self.subTest(path=path):
+                self.assertTrue(required.issubset(s.classify([path],POLICY)['tests']))
+
     def test_changed_relevant_code_is_retested(self):
         plan=s.make_plan(CONTEXT,POLICY,['src/physics/poisson.cpp'],['src/physics/poisson.cpp'],receipt())
-        self.assertEqual(plan['tests'],['case_schema','poisson_parallel','poisson_verification'])
+        self.assertEqual(plan['tests'],['case_schema','generic_poisson_verification','poisson_parallel','poisson_verification'])
         self.assertEqual(plan['reused'],[])
 
     def test_new_coverage_and_reverted_paths(self):
         plan=s.make_plan(CONTEXT,POLICY,['src/physics/poisson.cpp'],['README.md'],receipt())
-        self.assertEqual(plan['tests'],['case_schema','poisson_parallel'])
+        self.assertEqual(plan['tests'],['case_schema','generic_poisson_verification','poisson_parallel'])
         self.assertEqual(plan['reused'],['poisson_verification'])
         # Reverting an earlier source edit can still affect an executed path.
         plan=s.make_plan(CONTEXT,POLICY,['README.md'],['src/physics/poisson.cpp'],receipt())
-        self.assertEqual(plan['tests'],['case_schema','poisson_parallel','poisson_verification'])
+        self.assertEqual(plan['tests'],['case_schema','generic_poisson_verification','poisson_parallel','poisson_verification'])
 
     def test_no_receipt_selects_pr_subset_not_all(self):
         plan=s.make_plan(CONTEXT,POLICY,['scripts/cloud/validate.py'])

@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <cmath>
 #include <iostream>
+#include <limits>
 #include <stdexcept>
 
 using namespace eonsim;
@@ -65,8 +66,15 @@ void verify(int vertices) {
 }
 void warped(int vertices) {
     auto x=cell_topology3d(vertices).reference;
-    if(vertices==8)x[6][2]=1.2;else x[4][2]=1.2;
-    const double expected_volume=vertices==8?1.05:8./15;
+    double expected_volume=vertices==8?1.05:8./15;
+    if(vertices==5) {
+        // B=(r,s,d*r*s), A=(a,b,h). The scaled determinant is
+        // h+d*(r*s-a*s-b*r), so this also tests a nonplanar base.
+        const double a=.35,b=.4,h=1.2,d=.32;
+        x[2][2]=d;
+        x[4]={a,b,h};
+        expected_volume=(h+d*(.25-.5*(a+b)))/3;
+    } else if(vertices==8)x[6][2]=1.2;else x[4][2]=1.2;
     double volume=0;
     for(const auto& point:make_scalar3d_quadrature(x,vertices).points) {
         volume+=point.weight;Point gradient{};double value=0;
@@ -84,10 +92,82 @@ void warped(int vertices) {
         for(int d=0;d<3;++d)flux+=point.weight*point.position[d]*point.normal[d];
     close(flux,3*expected_volume,"warped divergence theorem");
 }
+
+void verify_pyramid() {
+    const auto x=cell_topology3d(5).reference;
+    const auto cube_mass=[&](int i,int j) {
+        return (x[i][0]==x[j][0]?1./3:1./6)*(x[i][1]==x[j][1]?1./3:1./6);
+    };
+    for(int i=0;i<5;++i) {
+        const auto basis=tabulate_scalar3d(5,x[i]);
+        for(int j=0;j<5;++j)close(basis.value[j],i==j?1:0,"pyramid nodal basis");
+    }
+    close(tabulate_scalar3d(5,{.97,.16,1}).value[4],1,"collapsed apex");
+    double volume=0,mass[5][5]{},stiffness[5][5]{};
+    for(const auto& q:make_scalar3d_quadrature(x,5).points) {
+        volume+=q.weight;
+        for(int i=0;i<5;++i)for(int j=0;j<5;++j) {
+            mass[i][j]+=q.weight*q.value[i]*q.value[j];
+            stiffness[i][j]+=q.weight*volume_dot(q.gradient[i],q.gradient[j]);
+        }
+    }
+    close(volume,1./3,"pyramid volume");
+    for(int i=0;i<5;++i)for(int j=0;j<5;++j) {
+        // Integrate the vertical factors against (1-t)^2 dt. For a base
+        // node the physical z derivative is -1/4 + sign*(r-1/2)*(s-1/2).
+        double m=0,k=0;
+        if(i==4||j==4) {
+            m=i==j?1./30:1./80;
+            k=i==j?1./3:-1./12;
+        } else {
+            const int sx=x[i][0]==x[j][0]?1:-1,sy=x[i][1]==x[j][1]?1:-1;
+            m=cube_mass(i,j)/5;
+            k=(sx*(sy>0?1./3:1./6)+sy*(sx>0?1./3:1./6)+1./16+sx*sy/144.)/3;
+        }
+        close(mass[i][j],m,"pyramid mass");
+        close(stiffness[i][j],k,"pyramid stiffness");
+    }
+
+    // Independent face moments check outward orientation and exactly the
+    // bilinear base / linear triangular traces used by neighboring cells.
+    const Point area_vector[5]={{0,0,-1},{0,-.5,.25},{.5,0,.25},{0,.5,.25},{-.5,0,.25}};
+    for(int f=0;f<5;++f) {
+        const double area=f?std::sqrt(5.)/4:1.;
+        double surface_mass[5][5]{},total=0;
+        for(const auto& q:make_scalar3d_trace_quadrature(x,5,f).points) {
+            total+=q.weight;
+            for(int d=0;d<3;++d)close(area*q.normal[d],area_vector[f][d],"pyramid normal");
+            for(int i=0;i<5;++i)for(int j=0;j<5;++j)
+                surface_mass[i][j]+=q.weight*q.value[i]*q.value[j];
+        }
+        close(total,area,"pyramid face area");
+        const auto present=[&](int i){return f?(i==4||i==f-1||i==f%4):i<4;};
+        for(int i=0;i<5;++i)for(int j=0;j<5;++j) {
+            double expected=0;
+            if(present(i)&&present(j))expected=f?area*(i==j?1./6:1./12):cube_mass(i,j);
+            close(surface_mass[i][j],expected,"pyramid trace mass");
+        }
+    }
+
+    // The scaled determinant h+d*(r*s-(r+s)/2) is negative at (1,0)
+    // and (0,1), although all 64 interior Gauss samples would be positive.
+    auto bad=x;
+    bad[2][2]=2.05;
+    rejected([&]{make_scalar3d_quadrature(bad,5);});
+    rejected([&]{make_scalar3d_trace_quadrature(bad,5,2);});
+    bad=x;
+    std::swap(bad[1],bad[3]);
+    rejected([&]{validate_scalar3d_geometry(bad,5);});
+    for(double height:{0.,1.e-16,std::numeric_limits<double>::infinity()}) {
+        bad=x;
+        bad[4][2]=height;
+        rejected([&]{validate_scalar3d_geometry(bad,5);});
+    }
+}
 }
 int main() {
     try {
-        verify(4);verify(8);verify(6);warped(8);warped(6);
+        verify(4);verify(8);verify(6);verify_pyramid();warped(8);warped(6);warped(5);
         auto x=cell_topology3d(8).reference;
         // z=t*(1-1.1*r*s): positive at every Gauss-4 point, negative at (1,1,1).
         x[6][2]=-.1;rejected([&]{make_scalar3d_quadrature(x,8);});

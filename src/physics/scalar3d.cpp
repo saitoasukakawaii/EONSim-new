@@ -172,7 +172,7 @@ void solve_scalar3d(MPI_Comm comm,const MeshPartition& mesh,const Scalar3DConfig
     if(nullspace)system.constant_nullspace(1e-11);
     if(inspect) {
         ProblemPlan plan;plan.model="scalar3d";plan.native_entry="solve_scalar3d";
-        plan.fields={{"scalar","Tet4/P1, Hex8/Q1, Prism6/P1",1,static_cast<GlobalId>(mesh.owned_nodes)}};
+        plan.fields={{"scalar","",1,static_cast<GlobalId>(mesh.owned_nodes),true}};
         plan.owned_constraints=fixed.size();
         for(std::size_t i=0;i<layout.diagonal.size();++i)plan.owned_graph_entries+=layout.diagonal[i]+layout.off_diagonal[i];
         plan.preconditioner="Jacobi default; native PETSc options apply at solve";
@@ -252,7 +252,7 @@ void solve_scalar3d(MPI_Comm comm,const MeshPartition& mesh,const Scalar3DConfig
         grid.integer_fields.push_back({"algebra_node_id",1,mesh.algebra_ids});
         grid.cells.reserve(mesh.cells3.size());
         for(const auto& cell:mesh.cells3)grid.cells.push_back({cell.global_id,cell.physical_tag,
-            static_cast<unsigned char>(cell.vertices==8?12:(cell.vertices==6?13:10)),
+            vtk_volume_type(cell.vertices),
             {cell.nodes.begin(),cell.nodes.begin()+cell.vertices}});
         // This writer owns schema agreement, piece failure synchronization and
         // atomic publication. Do not put its collectives inside a local stage.

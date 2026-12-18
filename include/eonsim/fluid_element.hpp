@@ -1,7 +1,7 @@
 #pragma once
-/** @file
- * @brief 固定几何 Tet4/P1-P1 SUPG/PSPG 流体核，无通信或历史提交。 */
-#include "eonsim/tet4.hpp"
+/** @file Equal-order incompressible flow with SUPG/PSPG and optional grad-div. */
+#include "eonsim/volume_fe.hpp"
+
 namespace eonsim {
 struct FluidParameters {
     double density = 1, viscosity = 1, dt = 0, tau = 0;
@@ -14,13 +14,21 @@ template<class Element> struct FluidElementResult {
     typename Layout::template Matrix<double> tangent{};
 };
 using FluidElement=FluidElementResult<Tet4Topology>;
-/** 节点优先 [ux,uy,uz,p]；previous 是时间积分器生成的速度参考，mesh_velocity 是当前几何速度。
- * 惯性导数=(state-previous)/dt；BE时previous=accepted、dt=实际步长；BDF2由两层历史重建。
- * dt=0 表示稳态；tau 在一次 Newton 求解中固定。返回 dR/dx，几何与参考保持不变。
- * 使用 SI 一致单位，压力正值表示压缩；残量为惯性+内力，无体力。
- * compute_tangent=false 跳过切线计算并返回零 tangent；残量及有效性检查不变。
+
+/** Current geometry, nodal [ux,uy,uz,p] in SI units, positive compressive pressure.
+ * The integrator supplies previous and the effective dt. dt=0 omits inertia.
+ * Transport uses u-mesh_velocity. The analytic derivative holds the current
+ * geometry, mesh velocity, reference state and stabilization parameters fixed.
+ * Residual-only evaluation leaves the row-major tangent zero. No history mutation.
  */
-FluidElement fluid_element(const Tet4Geometry& geometry, const FluidParameters& parameters,
-    const Tet4Flow::State<double>& state, const Tet4Flow::State<double>& previous,
-    const Tet4Topology::Nodal<Point>& mesh_velocity, bool compute_tangent=true);
-}
+template<class T>
+FluidElementResult<T> volume_fluid_element(const VolumeGeometry<T>& geometry,
+    const FluidParameters& parameters,const typename FluidLayout<T>::template State<double>& state,
+    const typename FluidLayout<T>::template State<double>& previous,
+    const std::array<Point,T::nodes>& mesh_velocity,bool compute_tangent=true);
+
+/// Compatibility entry point for callers supplying affine Tet4 geometry.
+FluidElement fluid_element(const Tet4Geometry& geometry,const FluidParameters& parameters,
+    const Tet4Flow::State<double>& state,const Tet4Flow::State<double>& previous,
+    const Tet4Topology::Nodal<Point>& mesh_velocity,bool compute_tangent=true);
+} // namespace eonsim

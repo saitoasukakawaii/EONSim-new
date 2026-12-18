@@ -26,7 +26,7 @@ struct Cell2D {
 };
 struct BoundaryEdge { GlobalId global_id; std::array<LocalId,2> nodes; int physical_tag; };
 /** First-order three-dimensional cells in Gmsh reference ordering. Geometry is
- * retained as Tet4, Prism6 or Hex8; these cells are never subdivided implicitly.
+ * retained as Tet4, Pyramid5, Prism6 or Hex8; these cells are never subdivided implicitly.
  */
 struct Cell3D {
     GlobalId global_id=0;
@@ -77,14 +77,28 @@ struct MeshPartition {
     std::vector<GlobalId> row_offsets, row_columns;
 };
 
+/// First-order volume inventory in report order. Connectivity has already
+/// been validated by the Gmsh/partition reader before entering these helpers.
+struct VolumeTypeInfo { int vertices; const char* name; const char* basis; };
+inline constexpr std::array<VolumeTypeInfo,4> volume_types{{
+    {4,"Tet4","Tet4/P1"}, {5,"Pyramid5","Pyramid5/P1"},
+    {6,"Prism6","Prism6/P1"}, {8,"Hex8","Hex8/Q1"}
+}};
+inline auto volume_counts(const MeshPartition& mesh) {
+    std::array<GlobalId,9> counts{};
+    counts[4]=mesh.cells.size();
+    if(mesh.general3d)for(const auto& cell:mesh.cells3)++counts.at(cell.vertices);
+    std::array<GlobalId,volume_types.size()> result{};
+    for(std::size_t i=0;i<result.size();++i)result[i]=counts[volume_types[i].vertices];
+    return result;
+}
+
 MeshPartition read_gmsh22(const std::filesystem::path& path);
-/// Standalone fluid/solid: preserve the Tet4 path or require an all-Hex8 volume.
+/// Keep legacy Tet4 ownership; classify other conforming first-order cells natively.
 MeshPartition read_mechanics_mesh(const std::filesystem::path& path);
-/// Also check prepartitioned general3d input before using fixed-size Hex8 arrays.
-void require_hex8_mesh(const MeshPartition& mesh);
 /// Gmsh 2.2/4.1 normalized first-order XY scalar mesh; validates conforming edges.
 MeshPartition read_gmsh2d(const std::filesystem::path& path);
-/// Conforming Tet4/Prism6/Hex8 volumes with oriented Tri3/Quad4 exterior faces.
+/// Conforming first-order volumes with oriented Tri3/Quad4 exterior faces.
 MeshPartition read_gmsh3d(const std::filesystem::path& path);
 
 /// 为已读入的完整串行网格建立单 rank 所有权、边界节点标签和精确稀疏邻接。

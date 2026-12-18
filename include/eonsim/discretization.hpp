@@ -17,6 +17,7 @@ template<int Dimension> struct CartesianSpace {
 };
 /// P1 单纯形拓扑及解析积分矩；平均值与质量权重均相对于物理体积/面积归一化。
 template<int Dimension> struct Simplex {
+    static constexpr bool affine=true;
     using Space=CartesianSpace<Dimension>;
     static constexpr int dimension=Dimension, nodes=dimension+1, face_nodes=dimension, faces=nodes;
     static constexpr int jacobian_scale=[] { int n=1; for(int i=2;i<=dimension;++i) n*=i; return n; }();
@@ -40,19 +41,39 @@ template<class Element,int Components> struct NodalLayout {
 template<class Element> struct FluidLayout : NodalLayout<Element,Element::dimension+1> {
     static constexpr int pressure=Element::dimension;
 };
-template<class Element,bool Elastic> struct CoupledLayout : NodalLayout<Element,(Elastic?3:2)*Element::dimension+1> {
-    static constexpr int pressure=Element::dimension;
-    static constexpr int mesh_offset=FluidLayout<Element>::components;
-    static constexpr int structure_offset=mesh_offset+Element::dimension;
+/// Physical slots of one FSI node. Interface projection and field numbering
+/// depend on these offsets, independently of the adjoining cells' topology.
+template<int Dimension,bool Elastic> struct CoupledComponents {
+    static constexpr int dimension=Dimension;
+    static constexpr int pressure=dimension;
+    static constexpr int mesh_offset=pressure+1;
+    static constexpr int structure_offset=mesh_offset+dimension;
+    static constexpr int components=structure_offset+(Elastic?dimension:0);
     static constexpr bool elastic=Elastic;
     static constexpr bool is_mesh(int c) { return c>=mesh_offset && c<structure_offset; }
 };
+template<class Element,bool Elastic> struct CoupledLayout
+    : NodalLayout<Element,CoupledComponents<Element::dimension,Elastic>::components> {
+    using Fields=CoupledComponents<Element::dimension,Elastic>;
+    static constexpr int pressure=Fields::pressure;
+    static constexpr int mesh_offset=Fields::mesh_offset;
+    static constexpr int structure_offset=Fields::structure_offset;
+    static constexpr bool elastic=Elastic;
+    static constexpr bool is_mesh(int c) { return Fields::is_mesh(c); }
+};
 using Space3=CartesianSpace<3>;
+using AleComponents=CoupledComponents<Space3::dimension,false>;
+using ElasticComponents=CoupledComponents<Space3::dimension,true>;
 using Tet4Topology=Simplex<Space3::dimension>;
 using Tri3Topology=Simplex<Space3::dimension-1>;
-struct Hex8Topology {
-    static constexpr int dimension=3,nodes=8;
+template<int Nodes> struct MappedCell3D {
+    static constexpr bool affine=false;
+    static constexpr int dimension=3,nodes=Nodes;
+    template<class T> using Nodal=std::array<T,nodes>;
 };
+using Pyramid5Topology=MappedCell3D<5>;
+using Prism6Topology=MappedCell3D<6>;
+using Hex8Topology=MappedCell3D<8>;
 using Tet4Scalar=NodalLayout<Tet4Topology,1>;
 using Tet4Vector=NodalLayout<Tet4Topology,Space3::dimension>;
 using Tet4Flow=FluidLayout<Tet4Topology>;
