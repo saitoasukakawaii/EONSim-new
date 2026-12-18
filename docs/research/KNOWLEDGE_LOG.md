@@ -1,5 +1,11 @@
 # EONSim Knowledge Log
 
+## 2026-12-18 | Native volume integration and mixed mechanics
+
+Source `86b0939`. [Draft](../../website/drafts/volume-fe-dispatch.md) explains topology batches, affine moments, the scaled Pyramid5 Jacobian, cyclic Prism6 numbering and the derivative of stabilization at zero. [Commands and limits](../development/VOLUME_FE.md) and [evidence](data/volume-fe/verification.json) include the 46 selected PETSc 3.23.7 Release tests and paired single-core measurements. Mixed-mesh verification covers standalone models and prescribed motion. Monolithic FSI remains Tet4. Draft only.
+
+Review before publication should examine pressure convergence on anisotropic mixed meshes, quadrature sensitivity near the collapsed vertex and time spent in the linear solver at larger problem sizes. The draft separates mathematical derivations, source implementation, small-mesh verification and measured single-core timings. No multi-node scaling or mixed FSI result is available.
+
 ## 2026-12-18 | Mapped Hex8 flow and mechanics
 
 [Draft](../../website/drafts/hex8-mechanics.md) at 4c6ad91 derives the inverse-map correction to the viscous strong residual and the reaction correction after pressure normalization. [Numerical evidence](data/hex8-mechanics/verification.json) covers tangents, warped boundaries, pipe refinement, elastic extension and same-partition restart. Review sensitivity to anisotropy before extending conclusions to thin layers. No scaling claim.

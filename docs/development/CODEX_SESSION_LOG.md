@@ -1,5 +1,13 @@
 # EONSim Codex Session Log
 
+## 2026-12-18 | VOLUME-FE
+
+Base 93bc61b, source `86b09390bbd7dcd995728516e31c5796aac34206`. Replaced repeated whole-equation dispatch with topology batches and common physics terms. The first timing exercise found that revisiting all quadrature points for an affine element increased Tet4 flow kernel time by about 63%. Restored exact affine moments, reused reference tables and removed dense tangent storage from solid residual callbacks. A review exposed a dependence on the first triangular vertex of a Prism6. The metric now includes all three barycentric gradients symmetrically. Added two cyclic permutations and checked all tangent entries. An active tau at zero must preserve its SUPG derivative. A frozen-state residual difference now checks that history lane. Two selection-policy expectations initially missed the new Poisson test. Updated the exact expected sets and added batch coverage assertions.
+
+Rebuilt in a clean local Linux checkout with the existing locked environment. Ran `bash scripts/cloud/run.sh 3.23.7 release explicit "$state" "$tests"` with [these exact 46 names](../research/data/volume-fe/verification.json). All 46 passed, including mixed 1/2-rank runs and legacy 4-rank cases. The build log has the same warning categories and counts as the 4c6ad91 baseline, including GCC's array-bounds diagnostic on the three-entry outlet sort. The moving-face loop inserts at most one entry for each of three nodes. No warning flags were changed. Windows skipped four Linux-only solver-session checks. Reran all nine Python scripts under Linux, 105 passed without skips. Ran the four examples, the mesh override and two-rank COO example using the copied executable.
+
+See [the paired benchmark commands, accuracy and timing tables](VOLUME_FE.md). The two sizes produced identical step and iteration counts across versions, with a maximum field difference below 5.56e-14. Tet4 solve times varied in both directions. A separate steady hybrid channel study showed decreasing velocity and pressure errors, though the mean pressure drop still fell 8.40% short at n=12. Time and accuracy claims are limited to these tests. No mixed monolithic FSI, full regression, multi-node run or public publication.
+
 ## 2026-12-18 | HEX8-01
 
 Started at main 80640a6. The general 3D reader already preserved Hex8 but only scalar3d selected it. The early in-progress link lacked the new solid object. Registered both element sources and their tests in CMake. Added input and partition guards, distributed boundary integration, and topology-aware checkpoint identity. The selection test exposed different coverage for CMakeLists.txt and EONSimModules.cmake. Both now select the same five new tests.

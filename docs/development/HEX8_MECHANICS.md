@@ -45,7 +45,7 @@ ctest --test-dir build/release --output-on-failure -R '^hex_(fluid_element_jacob
 - 使用 Gmsh 2.2 或 4.1 ASCII，一阶体和外表面分别用元素类型 5 和 3。每个单元和外表面都需要一个正的物理标签。共形内面由相邻体单元共享，避免重复标为外表面。
 - 自定义几何请显式提供 `boundaries`，并覆盖全部外表面标签。省略时启用内置单位立方体基准。闭合速度边界需要给定 `pressure_gauge` 或 `pressure_normalization: mean`，所有速度边界还需满足离散净通量相容性。
 - 在同一分区上使用 `-checkpoint`、`-stop_after` 和 `-restart`。几何、单元连接、物理标签和模型参数参与重启匹配。分区文件用 HDF5，结果输出用 ASCII 或二进制 VTU，MPI 用 PVTU 索引。
-- 独立流体和固体各自接受纯 Tet4 或纯 Hex8。混合体、Prism6、Hex20/27、六面体 ALE 和单体 FSI 尚未接入这条路径。已有标量高阶 Hex 功能不会改变上述限制。
+- 后续[通用体单元装配](VOLUME_FE.md)已支持独立流体和固体、给定运动的 ALE 使用 Tet4、Pyramid5、Prism6、Hex8 及其共形混合网格。单体 FSI 仍使用 Tet4。标量高阶 Hex 功能不适用于 Hex20/27 流体和固体。
 - 验证范围为小算例。大变形单元的当前构形必须保持正 Jacobian。对近不可压缩材料，位移型 Q1 可能发生体积锁死。细长或严重畸变网格、高雷诺数流动和复杂血管几何需要额外的网格与时间步收敛验证。
 
 ## 锁定环境复现

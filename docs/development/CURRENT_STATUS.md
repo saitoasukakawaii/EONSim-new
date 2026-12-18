@@ -1,5 +1,11 @@
 # EONSim-new 当前实现、验证与开发边界
 
+## 2026-12-18 · 一阶三维单元自动识别
+
+源码 `86b0939`。[共形混合网格算例与复现实验](VOLUME_FE.md)覆盖 Tet4、Pyramid5、Prism6、Hex8。独立流体、固体、给定运动的 ALE、Poisson 和一阶三维标量直接读取这些单元。单体 FSI 的物理算子仍限 Tet4。以下 `4c6ad91` 是重构前的历史基准。
+
+PETSc 3.23.7 Release 通过 46 项选测，Linux Python 通过 105 项。[记录](../research/data/volume-fe/verification.json)包含三级加密误差以及两种规模的单核计时。Hex8 求解耗时下降，Tet4 不同规模的求解耗时变化在 −6.02% 至 +4.22% 之间。最细混合通道网格流量误差为 0.69%，端面均压差仍偏低 8.40%。
+
 ## 2026-12-18 · 原生 Hex8 独立流体与固体
 
 源码 `4c6ad91`。纯 Hex8 + Quad4 支持固定网格不可压流、线弹性和可压缩 Neo-Hookean，保留三线性映射、一致质量、标记面载荷、分区与同分区重启。PETSc 3.23.7 Release 的 16 项选测通过。新增六面体测试覆盖 1、2 进程，尚未接入 ALE、单体 FSI 或混合体流固求解。见[使用说明](HEX8_MECHANICS.md)和[数值记录](../research/data/hex8-mechanics/verification.json)。
