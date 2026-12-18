@@ -50,6 +50,9 @@ template<class Element,bool Elastic> struct CoupledLayout : NodalLayout<Element,
 using Space3=CartesianSpace<3>;
 using Tet4Topology=Simplex<Space3::dimension>;
 using Tri3Topology=Simplex<Space3::dimension-1>;
+struct Hex8Topology {
+    static constexpr int dimension=3,nodes=8;
+};
 using Tet4Scalar=NodalLayout<Tet4Topology,1>;
 using Tet4Vector=NodalLayout<Tet4Topology,Space3::dimension>;
 using Tet4Flow=FluidLayout<Tet4Topology>;

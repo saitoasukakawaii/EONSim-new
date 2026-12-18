@@ -315,10 +315,13 @@ int main(int argc, char* argv[])
                 throw std::runtime_error("output must have a .vtu extension (also .h5/.xdmf with -vtu_format hdf5)");
             const auto diagnostics = option("-diagnostics").value_or("basic");
             if (diagnostics != "basic" && diagnostics != "full") throw std::runtime_error("diagnostics must be basic or full");
+            const bool mechanics=!config.fixed_interface &&
+                (config.is(PhysicsModel::fluid)||config.is(PhysicsModel::solid));
             const auto read_mesh=[&] {
                 if(config.dimension()==2)return eonsim::read_gmsh2d(config.mesh);
                 if(config.is(PhysicsModel::scalar3d))return eonsim::read_gmsh3d(config.mesh);
                 if(config.fixed_interface)return eonsim::read_fsi_domains(config.mesh,config.fixed_interface->domains);
+                if(mechanics)return eonsim::read_mechanics_mesh(config.mesh);
                 return config.is(PhysicsModel::fsi)&&!config.fsi.domains.solid_mesh.empty()?eonsim::read_fsi_domains(config.mesh,config.fsi.domains):eonsim::read_gmsh22(config.mesh);
             };
             if (prepare) {
@@ -350,8 +353,13 @@ int main(int argc, char* argv[])
             eonsim::MeshPartition mesh;
             local_stage(PETSC_COMM_WORLD,"Mesh input",[&] {
                 mesh=partition?eonsim::read_partition(*partition,rank,size):read_mesh();
-                if(mesh.topological_dimension!=config.dimension()||mesh.general3d!=config.is(PhysicsModel::scalar3d))
+                if(mesh.topological_dimension!=config.dimension() ||
+                   (!mechanics && mesh.general3d!=config.is(PhysicsModel::scalar3d)))
                     throw std::runtime_error("Partition topology does not match selected physics");
+                if(mechanics && mesh.general3d) {
+                    eonsim::require_hex8_mesh(mesh);
+                    if(vtu_options.hdf5)throw std::runtime_error("Hex8 fluid/solid requires ASCII or binary VTU output");
+                }
                 if(mesh.general3d&&mesh.reference_projection)
                     throw std::runtime_error("Nonmatching interfaces currently require Tet4 domains");
                 if(config.fixed_interface&&!mesh.reference_projection)throw std::runtime_error("fixed_interface requires a reference_projection partition");

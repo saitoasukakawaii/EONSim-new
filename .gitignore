@@ -2,6 +2,8 @@
 /build-*/
 /cmake-build-*/
 /results/
+/cases/hex8/pipe.msh
+/cases/hex8/bar.msh
 /CMakeUserPresets.json
 __pycache__/
 

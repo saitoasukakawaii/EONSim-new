@@ -12,6 +12,6 @@ struct FluidResult {
     std::vector<BoundarySummary> boundaries;
     double inlet_flow=0,outlet_flow=0,pressure_drop=0,velocity_error=0,divergence=0;
 };
-/// collective；BE 每步整体 SNES 收敛后才提交历史；只返回最终已接受状态。
+/// collective；纯 Tet4 或纯 Hex8。每步整体 SNES 收敛后才提交历史，返回最终已接受状态。
 FluidResult solve_fluid(MPI_Comm comm,const MeshPartition& mesh,const Config& config);
 }

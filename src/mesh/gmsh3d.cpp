@@ -22,7 +22,10 @@ bool opposite_cycle(const FaceKey& a,const FaceKey& b) {
 } // namespace
 
 MeshPartition read_gmsh3d(const std::filesystem::path& path) {
-    const auto input=read_gmsh(path);
+    return build_general3d(read_gmsh(path));
+}
+
+MeshPartition build_general3d(const MeshImportData& input) {
     if(input.topological_dimension!=3)throw std::runtime_error("Scalar 3D requires three-dimensional volume cells");
     MeshPartition mesh;mesh.general3d=true;mesh.nodes=input.nodes;mesh.physical_names=input.physical_names;
     std::map<FaceKey,std::vector<FaceOccurrence>> faces;
@@ -32,6 +35,11 @@ MeshPartition read_gmsh3d(const std::filesystem::path& path) {
         if(cell_dimension(e.type)<2)continue;
         if(e.physical_tags.size()!=1)throw std::runtime_error("Scalar 3D cells and exterior faces require exactly one physical group");
         const int vertices=cell_vertices(e.type),tag=e.physical_tags.front();
+        if(tag<=0 || e.nodes.size()!=static_cast<std::size_t>(vertices) ||
+           std::any_of(e.nodes.begin(),e.nodes.end(),[&](LocalId n) {
+               return n<0 || static_cast<std::size_t>(n)>=input.nodes.size();
+           }))
+            throw std::runtime_error("Invalid general 3D connectivity or physical tag");
         if(cell_dimension(e.type)==2) {
             BoundaryFace3D face;face.global_id=e.source_id;face.physical_tag=tag;face.vertices=vertices;
             std::copy(e.nodes.begin(),e.nodes.end(),face.nodes.begin());mesh.faces3.push_back(face);continue;

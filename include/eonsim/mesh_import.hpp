@@ -25,4 +25,6 @@ struct MeshImportData {
     int coordinate_dimension=3;
 };
 MeshImportData read_gmsh(const std::filesystem::path& path);
+/// Build an oriented conforming volume mesh from already parsed Gmsh entities.
+MeshPartition build_general3d(const MeshImportData& input);
 }

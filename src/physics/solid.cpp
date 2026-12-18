@@ -6,16 +6,34 @@
 #include "eonsim/boundary_geometry.hpp"
 #include "eonsim/checkpoint.hpp"
 #include "../core/collective_stage.hpp"
-#include "eonsim/solid_element.hpp"
+#include "eonsim/hex_solid_element.hpp"
 #include "eonsim/field_layout.hpp"
 #include <algorithm>
 #include <cmath>
 #include <iomanip>
 #include <iostream>
 #include <stdexcept>
+#include <type_traits>
 namespace eonsim {
-SolidResult solve_solid(MPI_Comm comm,const MeshPartition& mesh,const Config& config)
+namespace {
+double mass_entry(const Tet4Geometry& g,double density,int a,int b) {
+    return density*g.volume*Tet4Topology::mass_weight(a,b);
+}
+double mass_entry(const HexSolidGeometry& g,double density,int a,int b) {
+    return density*g.mass(a,b);
+}
+
+// Both discretizations use the same stage, acceptance and restart semantics.
+// Dispatch once per solve so the element arrays and PETSc blocks stay fixed-size.
+template<class L,class Cell,class Face>
+SolidResult solve_solid_cells(MPI_Comm comm,const MeshPartition& mesh,const Config& config,
+                              const std::vector<Cell>& cells,const std::vector<Face>& faces)
 {
+    constexpr bool hex=std::is_same_v<L,HexSolidLayout>;
+    using Geometry=std::conditional_t<hex,HexSolidGeometry,Tet4Geometry>;
+    using State=typename L::template State<double>;
+    using Indices=typename L::template State<PetscInt>;
+    using Matrix=typename L::template Matrix<double>;
     const auto& s=config.solid;
     const bool bdf2=config.time_integration.scheme==TimeScheme::bdf2;
     const bool alpha=config.time_integration.scheme==TimeScheme::generalized_alpha;
@@ -24,35 +42,65 @@ SolidResult solve_solid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
     if(alpha&&!s.transient) throw std::runtime_error("generalized_alpha requires transient solid");
     const bool tagged=!s.boundaries.empty();
     const auto materials=cell_materials(comm,mesh,s.regions,SolidMaterial{s.young,s.poisson,s.density,s.neo_hookean});
-    const auto layout=make_field_layout(mesh,Tet4Vector::components,{{"structure",{0,1,2}}});
-    const auto facets=build_boundary_facets(mesh);
+    const auto layout=make_field_layout(mesh,L::components,{{"structure",{0,1,2}}});
     std::vector<TriangleGeometry> surfaces;
-    for(std::size_t f=0;f<facets.size();++f) surfaces.push_back(boundary_geometry(mesh,f,facets[f]));
-    std::vector<Tet4Geometry> geometry;
-    for(const auto& cell:mesh.cells) {
-        Tet4Topology::Nodal<Point> xyz;
-        for(int a=0;a<Tet4Topology::nodes;++a) xyz[a]=mesh.nodes[cell.nodes[a]].position;
-        geometry.push_back(tet4_geometry(xyz));
-    }
-    const auto boundary_plan=tagged?prepare_vector_boundaries(comm,mesh,layout,s.boundaries,surfaces,Tet4Vector::components,false):FluidBoundaryPlan{};
+    std::vector<Geometry> geometry;
+    // Integral of each trace shape. For a mapped quad these are generally
+    // unequal, even on a planar trapezoid.
+    struct FaceWeights {
+        double area=0;
+        std::array<double,hex?4:3> nodal{};
+    };
+    std::vector<FaceWeights> weights;
+    collective::local_stage(comm,"Solid reference geometry",[&] {
+        geometry.reserve(cells.size());
+        for(const auto& cell:cells) {
+            if constexpr(hex) {
+                if(cell.vertices!=8) throw std::runtime_error("Solid requires a pure Hex8 volume mesh");
+            }
+            std::array<Point,L::nodes> xyz;
+            for(int a=0;a<L::nodes;++a) xyz[a]=mesh.nodes[cell.nodes[a]].position;
+            if constexpr(hex) geometry.emplace_back(xyz);
+            else geometry.push_back(tet4_geometry(xyz));
+        }
+        weights.resize(faces.size());
+        if constexpr(hex) {
+            for(std::size_t f=0;f<faces.size();++f) {
+                if(faces[f].vertices!=4) throw std::runtime_error("Hex8 solid requires Quad4 faces");
+                for(const auto& q:quad_surface_quadrature(mesh,faces[f])) {
+                    weights[f].area+=q.weight;
+                    for(int a=0;a<4;++a) weights[f].nodal[a]+=q.weight*q.value[a];
+                }
+            }
+        } else {
+            const auto facets=build_boundary_facets(mesh);
+            for(std::size_t f=0;f<facets.size();++f) {
+                surfaces.push_back(boundary_geometry(mesh,f,facets[f]));
+                weights[f].area=surfaces[f].area;
+                weights[f].nodal.fill(surfaces[f].area*Tri3Topology::mean_weight);
+            }
+        }
+    });
+    const auto boundary_plan=tagged?prepare_vector_boundaries(comm,mesh,layout,s.boundaries,surfaces,L::components,false):FluidBoundaryPlan{};
     std::vector<PetscInt> bc;
     if(!tagged) for(std::size_t n=0;n<mesh.owned_nodes;++n) for(int c=0;c<Space3::dimension;++c) {
-        if(std::abs(mesh.nodes[n].position[c])<1e-12) bc.push_back(layout.local_to_global[Tet4Vector::components*n+c]);
+        if(std::abs(mesh.nodes[n].position[c])<1e-12) bc.push_back(layout.local_to_global[L::components*n+c]);
     }
     std::vector<double> prescribed(bc.size(),0),displacement(layout.local_to_global.size(),0),velocity(displacement),acceleration(displacement);
     if(tagged) { for(const auto& c:boundary_plan.constraints) { bc.push_back(c.id); prescribed.push_back(c.value); } }
     if(!tagged) {
-    // 仅接受单位立方体标签，外力沿参考面积积分；后续材料扩展仍使用该参考网格。
-    int tags[6]{},global_tags[6]{};
-    for(const auto& face:mesh.boundary) {
-        const int t=face.physical_tag;
-        if(t<1 || t>6) throw std::runtime_error("Solid block requires unit-cube tags 1..6");
-        tags[t-1]=1;
-        for(auto n:face.nodes) if(std::abs(mesh.nodes[n].position[(t-1)/2]-(t-1)%2)>1e-12)
-            throw std::runtime_error("Solid boundary tag/geometry mismatch");
-    }
-    MPI_Allreduce(tags,global_tags,6,MPI_INT,MPI_MAX,comm);
-    for(int v:global_tags) if(!v) throw std::runtime_error("Solid boundary missing");
+        int tags[6]{},global_tags[6]{};
+        collective::local_stage(comm,"Solid block boundaries",[&] {
+            for(const auto& face:faces) {
+                const int t=face.physical_tag;
+                if(t<1 || t>6) throw std::runtime_error("Solid block requires unit-cube tags 1..6");
+                tags[t-1]=1;
+                for(auto n:face.nodes) if(std::abs(mesh.nodes[n].position[(t-1)/2]-(t-1)%2)>1e-12)
+                    throw std::runtime_error("Solid boundary tag/geometry mismatch");
+            }
+        });
+        collective::check(comm,MPI_Allreduce(tags,global_tags,6,MPI_INT,MPI_MAX,comm));
+        for(int v:global_tags) if(!v) throw std::runtime_error("Solid boundary missing");
     }
     SolidResult result;
     TimeHistory displacement_history(bdf2?displacement.size():0),velocity_history(bdf2?velocity.size():0);
@@ -123,26 +171,28 @@ SolidResult solve_solid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
         try {
         const auto parameters=[&](std::size_t e) { const auto& m=materials[e]; return SolidParameters{m.young,m.poisson,m.density,integration_dt,m.neo_hookean?SolidLaw::neo_hookean:SolidLaw::linear,displacement_dt}; };
         const auto assemble=[&](const std::vector<double>& x,Vec r,Mat j) {
-            for(std::size_t e=0;e<mesh.cells.size();++e) {
-                Tet4Vector::State<double> state,dn,vn;
-                Tet4Vector::State<PetscInt> ids;
-                for(int a=0;a<Tet4Topology::nodes;++a) for(int c=0;c<Space3::dimension;++c) {
-                    const auto n=Tet4Vector::components*mesh.cells[e].nodes[a]+c;
-                    state[Tet4Vector::components*a+c]=x[n]; dn[Tet4Vector::components*a+c]=reference_d[n]; vn[Tet4Vector::components*a+c]=reference_v[n]; ids[Tet4Vector::components*a+c]=layout.local_to_global[n];
+            for(std::size_t e=0;e<cells.size();++e) {
+                State state,dn,vn;
+                Indices ids;
+                for(int a=0;a<L::nodes;++a) for(int c=0;c<Space3::dimension;++c) {
+                    const auto n=L::components*cells[e].nodes[a]+c;
+                    state[L::components*a+c]=x[n]; dn[L::components*a+c]=reference_d[n]; vn[L::components*a+c]=reference_v[n]; ids[L::components*a+c]=layout.local_to_global[n];
                 }
                 const auto local=solid_element(geometry[e],parameters(e),state,dn,vn,j!=nullptr);
-                EONSIM_PETSC(VecSetValues(r,Tet4Vector::dofs,ids.data(),local.residual.data(),ADD_VALUES));
-                if(j) EONSIM_PETSC(MatSetValues(j,Tet4Vector::dofs,ids.data(),Tet4Vector::dofs,ids.data(),local.tangent.data(),ADD_VALUES));
+                EONSIM_PETSC(VecSetValues(r,L::dofs,ids.data(),local.residual.data(),ADD_VALUES));
+                if(j) EONSIM_PETSC(MatSetValues(j,L::dofs,ids.data(),L::dofs,ids.data(),local.tangent.data(),ADD_VALUES));
             }
-            if(step==0&&!tagged) for(const auto& face:mesh.boundary) if(face.physical_tag==2) {
-                const double load=-s.traction*surfaces[&face-mesh.boundary.data()].area*Tri3Topology::mean_weight;
-                for(auto n:face.nodes) {
-                    const PetscInt id=layout.local_to_global[Tet4Vector::components*n];
+            if(step==0&&!tagged) for(std::size_t f=0;f<faces.size();++f) if(faces[f].physical_tag==2) {
+                for(std::size_t a=0;a<faces[f].nodes.size();++a) {
+                    // Keep the established Tet4 multiplication order.
+                    const double load=hex?-s.traction*weights[f].nodal[a]:
+                        -s.traction*surfaces[f].area*Tri3Topology::mean_weight;
+                    const PetscInt id=layout.local_to_global[L::dof(faces[f].nodes[a])];
                     EONSIM_PETSC(VecSetValues(r,1,&id,&load,ADD_VALUES));
                 }
             }
             if(step==0) for(const auto& load:boundary_plan.loads)
-                EONSIM_PETSC(VecSetValues(r,TriangleVector::dofs,load.ids.data(),load.residual.data(),ADD_VALUES));
+                EONSIM_PETSC(VecSetValues(r,load.dofs,load.ids.data(),load.residual.data(),ADD_VALUES));
         };
         const auto step_values=step?std::vector<double>(prescribed.size(),0):prescribed;
         result.nonlinear=system.solve(config.solver,step?velocity:displacement,bc,step_values,assemble);
@@ -159,16 +209,20 @@ SolidResult solve_solid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
         } else next_d=result.nonlinear.values;
         double local[2]{},energy[2]{};
         collective::trial_stage<StepRejected>(comm,"Solid endpoint energy",[&] {
-            for(std::size_t e=0;e<mesh.cells.size();++e) {
-                Tet4Vector::State<double> d,v;
-                for(int a=0;a<Tet4Topology::nodes;++a) for(int c=0;c<Space3::dimension;++c) {
-                    const auto n=Tet4Vector::components*mesh.cells[e].nodes[a]+c;
-                    d[Tet4Vector::components*a+c]=next_d[n]; v[Tet4Vector::components*a+c]=next_v[n];
+            for(std::size_t e=0;e<cells.size();++e) {
+                State d,v;
+                for(int a=0;a<L::nodes;++a) for(int c=0;c<Space3::dimension;++c) {
+                    const auto n=L::components*cells[e].nodes[a]+c;
+                    d[L::components*a+c]=next_d[n]; v[L::components*a+c]=next_v[n];
                 }
                 const auto& m=materials[e];
                 local[0]+=solid_element(geometry[e],{m.young,m.poisson,m.density,0,m.neo_hookean?SolidLaw::neo_hookean:SolidLaw::linear},d,{},{},false).strain_energy;
-                // kinetic energy depends only on velocity; dt is irrelevant to that term.
-                local[1]+=solid_element(geometry[e],{m.young,m.poisson,m.density,1},v,{},{},false).kinetic_energy;
+                // Sum each cell at the accepted endpoint using the same
+                // consistent mass that appears in acceleration recovery.
+                double kinetic=0;
+                for(int a=0;a<L::nodes;++a) for(int i=0;i<3;++i) for(int b=0;b<L::nodes;++b)
+                    kinetic+=.5*mass_entry(geometry[e],m.density,a,b)*v[L::dof(a,i)]*v[L::dof(b,i)];
+                local[1]+=kinetic;
             }
         });
         collective::check(comm,MPI_Allreduce(local,energy,2,MPI_DOUBLE,MPI_SUM,comm));
@@ -215,24 +269,24 @@ SolidResult solve_solid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
         // gamma!=1/2 it is not a second-order endpoint physical acceleration.
         // Recover the latter from M*a+f_int(d)=0 at the accepted endpoint.
         const auto assemble_acceleration=[&](const std::vector<double>& x,Vec r,Mat j) {
-            for(std::size_t e=0;e<mesh.cells.size();++e) {
-                Tet4Vector::State<double> d,residual{};
-                Tet4Vector::Matrix<double> matrix{};
-                Tet4Vector::State<PetscInt> ids;
-                for(int a=0;a<Tet4Topology::nodes;++a) for(int c=0;c<Space3::dimension;++c) {
-                    const auto n=Tet4Vector::dof(mesh.cells[e].nodes[a],c),i=Tet4Vector::dof(a,c);
+            for(std::size_t e=0;e<cells.size();++e) {
+                State d,residual{};
+                Matrix matrix{};
+                Indices ids;
+                for(int a=0;a<L::nodes;++a) for(int c=0;c<Space3::dimension;++c) {
+                    const auto n=L::dof(cells[e].nodes[a],c),i=L::dof(a,c);
                     d[i]=displacement[n]; ids[i]=layout.local_to_global[n];
                 }
                 const auto& material=materials[e];
                 residual=solid_element(geometry[e],{material.young,material.poisson,material.density,0,material.neo_hookean?SolidLaw::neo_hookean:SolidLaw::linear},d,{},{},false).residual;
-                for(int a=0;a<Tet4Topology::nodes;++a) for(int b=0;b<Tet4Topology::nodes;++b) for(int c=0;c<Space3::dimension;++c) {
-                    const double mass=material.density*geometry[e].volume*Tet4Topology::mass_weight(a,b);
-                    const auto row=Tet4Vector::dof(a,c),col=Tet4Vector::dof(b,c);
-                    residual[row]+=mass*x[Tet4Vector::dof(mesh.cells[e].nodes[b],c)];
-                    matrix[Tet4Vector::matrix(row,col)]+=mass;
+                for(int a=0;a<L::nodes;++a) for(int b=0;b<L::nodes;++b) for(int c=0;c<Space3::dimension;++c) {
+                    const double mass=mass_entry(geometry[e],material.density,a,b);
+                    const auto row=L::dof(a,c),col=L::dof(b,c);
+                    residual[row]+=mass*x[L::dof(cells[e].nodes[b],c)];
+                    matrix[L::matrix(row,col)]+=mass;
                 }
-                EONSIM_PETSC(VecSetValues(r,Tet4Vector::dofs,ids.data(),residual.data(),ADD_VALUES));
-                if(j) EONSIM_PETSC(MatSetValues(j,Tet4Vector::dofs,ids.data(),Tet4Vector::dofs,ids.data(),matrix.data(),ADD_VALUES));
+                EONSIM_PETSC(VecSetValues(r,L::dofs,ids.data(),residual.data(),ADD_VALUES));
+                if(j) EONSIM_PETSC(MatSetValues(j,L::dofs,ids.data(),L::dofs,ids.data(),matrix.data(),ADD_VALUES));
             }
         };
         const auto endpoint=system.solve(config.solver,acceleration,bc,std::vector<double>(bc.size(),0),assemble_acceleration);
@@ -247,20 +301,19 @@ SolidResult solve_solid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
         for(std::size_t i=0;i<s.boundaries.size();++i) {
             const auto& b=s.boundaries[i];
             auto* sum=local.data()+width*i;
-            for(std::size_t f=0;f<mesh.boundary.size();++f) if(mesh.boundary[f].physical_tag==b.tag) {
-                const double area=surfaces[f].area;
-                sum[0]+=area;
-                for(auto n:mesh.boundary[f].nodes) for(int c=0;c<Space3::dimension;++c) {
-                    const auto dof=Tet4Vector::dof(n,c);
-                    sum[1+c]+=area*Tri3Topology::mean_weight*displacement[dof];
-                    sum[1+Space3::dimension+c]+=area*Tri3Topology::mean_weight*velocity[dof];
+            for(std::size_t f=0;f<faces.size();++f) if(faces[f].physical_tag==b.tag) {
+                sum[0]+=weights[f].area;
+                for(std::size_t a=0;a<faces[f].nodes.size();++a) for(int c=0;c<Space3::dimension;++c) {
+                    const auto dof=L::dof(faces[f].nodes[a],c);
+                    sum[1+c]+=weights[f].nodal[a]*displacement[dof];
+                    sum[1+Space3::dimension+c]+=weights[f].nodal[a]*velocity[dof];
                 }
             }
             // 面由单元 owner 积分；反力由节点 owner 求和，不能沿面遍历重复计边缘节点。
             if(b.type==FluidBoundary::Type::velocity) for(std::size_t n=0;n<mesh.owned_nodes;++n) {
                 const auto& tags=mesh.node_boundary_tags[n];
                 if(std::find(tags.begin(),tags.end(),b.tag)!=tags.end()) for(int c:b.components)
-                    sum[1+2*Space3::dimension+c]+=result.nonlinear.raw_residual[Tet4Vector::dof(n,c)];
+                    sum[1+2*Space3::dimension+c]+=result.nonlinear.raw_residual[L::dof(n,c)];
             }
         }
         for(const auto& c:boundary_plan.constraints) {
@@ -288,10 +341,10 @@ SolidResult solve_solid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
     for(std::size_t n=0;n<mesh.owned_nodes;++n) {
         for(int c=0;c<Space3::dimension;++c) {
             const double exact=s.traction/s.young*(c==0?1:-s.poisson)*mesh.nodes[n].position[c];
-            local[0]=std::max(local[0],std::abs(displacement[Tet4Vector::components*n+c]-exact));
+            local[0]=std::max(local[0],std::abs(displacement[L::components*n+c]-exact));
         }
-        if(std::abs(mesh.nodes[n].position[0])<1e-12) local[1]+=result.nonlinear.raw_residual[Tet4Vector::components*n];
-        if(std::abs(mesh.nodes[n].position[0]-1)<1e-12) { tip+=displacement[Tet4Vector::components*n]; local[2]+=1; }
+        if(std::abs(mesh.nodes[n].position[0])<1e-12) local[1]+=result.nonlinear.raw_residual[L::components*n];
+        if(std::abs(mesh.nodes[n].position[0]-1)<1e-12) { tip+=displacement[L::components*n]; local[2]+=1; }
     }
     MPI_Allreduce(local,global,1,MPI_DOUBLE,MPI_MAX,comm);
     MPI_Allreduce(local+1,global+1,2,MPI_DOUBLE,MPI_SUM,comm);
@@ -306,4 +359,12 @@ SolidResult solve_solid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
     }
     return result;
 }
+} // namespace
+
+SolidResult solve_solid(MPI_Comm comm,const MeshPartition& mesh,const Config& config)
+{
+    if(mesh.general3d)
+        return solve_solid_cells<HexSolidLayout>(comm,mesh,config,mesh.cells3,mesh.faces3);
+    return solve_solid_cells<Tet4Vector>(comm,mesh,config,mesh.cells,mesh.boundary);
 }
+} // namespace eonsim

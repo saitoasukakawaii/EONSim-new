@@ -1,6 +1,6 @@
 #pragma once
 /** @file
- * @brief Tet4 网格、稳定 ID 和本地 owned/ghost 数据。 */
+ * @brief 一阶网格、稳定 ID 和本地 owned/ghost 数据。 */
 
 #include "eonsim/discretization.hpp"
 #include <array>
@@ -78,6 +78,10 @@ struct MeshPartition {
 };
 
 MeshPartition read_gmsh22(const std::filesystem::path& path);
+/// Standalone fluid/solid: preserve the Tet4 path or require an all-Hex8 volume.
+MeshPartition read_mechanics_mesh(const std::filesystem::path& path);
+/// Also check prepartitioned general3d input before using fixed-size Hex8 arrays.
+void require_hex8_mesh(const MeshPartition& mesh);
 /// Gmsh 2.2/4.1 normalized first-order XY scalar mesh; validates conforming edges.
 MeshPartition read_gmsh2d(const std::filesystem::path& path);
 /// Conforming Tet4/Prism6/Hex8 volumes with oriented Tri3/Quad4 exterior faces.
