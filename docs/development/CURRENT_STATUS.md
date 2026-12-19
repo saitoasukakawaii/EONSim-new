@@ -165,6 +165,14 @@ PC-01～07 已上传三条开发分支。868 历史 PCApply 80.920 秒，当前�
 
 2026-12-06，ARCH-02–06 已由 [PR #94](https://github.com/saitoasukakawaii/EONSim-new/pull/94) 合入 `aa492c3`。接续的 **FEM-GEN-01** 在开发分支完成共用二维 H1 空间、基/trace 与局部质量/扩散/边界算子，`scalar2d` 和 `scalar_p2` 两条生产路径均已接入。13 项本地 Release CTest 和 35 项 Python 通过，三种空间四步新旧版本及双向重启对照零差；实现提交 `063d2c5` 的[远端 CI](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47660000661)实际通过 88/88 Release CTest 和 57/57 Python，四项必需检查成功；[PR #95](https://github.com/saitoasukakawaii/EONSim-new/pull/95) 因选测映射变更保留人工审查，尚未计入下表的已合入能力。该阶段整合已有 P1/Q1/P2，不增加一般混合空间、通用多物理或三维高阶。见[实现契约](SCALAR_2D.md#共用空间与局部算子fem-gen-01)与[实际验证](FEM_GEN_01_VALIDATION.json)。
 
+## 2026-12-19 · pipe_3D 启动及冻结压力 Schur
+
+[冻结回放](PIPE3D_FROZEN_SCHUR.md)保留 Newton 校正、分区与输入摘要的对应关系。2026-12-19 的整合验证限小型一、二进程算例。下列时间加密与全窗数据出自原作业。
+
+2026-12-06，官方 pipe_3D 候选完成 80 步与两个时间加密短窗。以同一官方参考为基准，六个物理场在全部 80 个端点均比 796 接近；时间加密尚未给出统一的时间阶。[独立报告](../research/data/fsi-benchmark-01/next-validation/926c8ba-full80-time-refinement.md)
+
+2026-12-06，官方 pipe_3D 已在 32 ranks 验证显式选择的 svFSI 时间积分和八步六场对照。默认启动同一首步冻结系统的 physics 压力 Schur 也已在 diagonal/nodal 两臂独立核验，验证启动的作业为 816，冻结比较采用 822–825。[数值范围](FSI_BENCHMARK_01_VALIDATION.md)
+
 2026-12-02，当前整体 pressure-MG 路径在同一 128×1 Release 和同分区的三个正式 C20 配对全部物理合格，单 rank MUMPS 相对 64-rank 终层的配对中位耗时降幅 38.5312%。同一构建的 legacy 正式 A/B 对照由未缩域 64×2 至 128×1 实测缩域子 LU 和 restart 180，中位总耗时 435.44→302.46 秒，达到 30.5401% 的累计降幅。两条已验收路径在同一 128×1 分配直接配对，整体耦合 MG 与 legacy 中位总耗时分别为 817.33 s 和 307.22 s。C224 的新配置从零状态连续验收到第 224 步和 7 s。时间步比较已覆盖 A 网格启动周期和稳定周期。固定 B416、C409 网格各自的 16–128 rank 四步窗均通过。B416 的 32 与 64 rank 启动耗时接近，C409 测得最短时间位于 128 rank。原生 svFSI 完整 B4 仍受流体 FS 校正和全窗时限限制。[范围与证据](FSI_SCALABLE_10.md)
 
 2026-12-01，FSI-SCALABLE-10 在 64-rank C409 取得全部六档耦合粗层冻结资格，三档配置通过四步独立物理验收。已提交的 setup 集体操作合并通过定向 Release 回归。正式 C409/C20 计时、可选预条件器策略和七周期资格沿各自工作流继续。[阶段范围](FSI_SCALABLE_10.md)

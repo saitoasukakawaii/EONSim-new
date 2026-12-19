@@ -501,6 +501,16 @@ PETSc 3.23.7 Release 的 13/13 定向 CTest 与 35/35 Python 通过，注册与�
 
 ARCH-02–06 bounded source refactor pushed; nonlinear policies, FSI port/assembly plan, MG transfer, config object build and benchmark layout are implemented. Runtime CI pending; remaining callbacks, state driver, hierarchy and dependency splits OPEN. See [architecture note](../architecture/ARCH_02_06_REFACTOR.md).
 
+## 2026-12-19 · pipe_3D 回放整合
+
+在 `80640a6` 的 svFSI 时间映射与线性回调上恢复 `d19745f` 的原生冻结压力 Schur 回放。两进程验证三条流完全相同，单进程与双进程检查拒绝错误协议。[验证范围](PIPE3D_FROZEN_SCHUR.md)
+
+2026-12-06，772/827 的 80 步速度误差定位到首步入口，随后向管内传播。839 隔离 grad-div 系数，前八步中流速改善 3 项、退化 5 项，其余五场共退化 40 项。生产离散维持原实现。[流速、残量和六场配对](../research/data/fsi-benchmark-01/residual-replay/README.md)
+
+2026-12-06，`926c8ba` 的启动候选完成官方八个端点，`2bf8080` 的拒步、重启及实际步长重放测试在作业 819 通过。`7187d72` 的无干扰捕获 fixture 通过，822–825 完成同方程 Schur 回放及独立验收。[启动](PIPE3D_STARTUP.md) · [Schur](PIPE3D_FROZEN_SCHUR.md)
+
+2026-12-06，803 复核 796 的 80 个接受步及体分片，804 和 805 完成 772–796 全场与端点平衡对照。800 的第三档参考全窗已复核。六场差值均在首步达峰。[数值结果](FSI_BENCHMARK_01_VALIDATION.md)
+
 2026-12-02，788、789、792 在首步超出 Newton 预算。794 定位结构块近零应变的拒收，795 测试稳定本构 `ad02a92` 通过，796 使用原物理参数和接受阈值重新计算。790 完成第三档时间步的初始八个共同端点。 [物理验证](FSI_BENCHMARK_01_VALIDATION.md)
 
 2026-12-02，FSI-BENCHMARK-01 的 779、780 和 784 完成原始 Tet4 网格的紧容差与减半步长对照。最大压力相对 L2 差在首个共同时间点达到 0.41835。量化了网格 CG 绝对容差的影响。EONSim 补齐网格弹性和入口回流项，787 完成 Release 选测和 32 rank 准备，788 进入候选运行。 [物理验证](FSI_BENCHMARK_01_VALIDATION.md)

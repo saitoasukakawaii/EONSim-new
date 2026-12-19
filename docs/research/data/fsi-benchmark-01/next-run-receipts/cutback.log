@@ -1,0 +1,11 @@
+layout_policy semantic_order=entity_first storage_order=owner_node
+step_retry=1 time=0 next_dt=0.02
+step_retry=2 time=0 next_dt=0.01
+step_retry=3 time=0 next_dt=0.005
+step_retry=4 time=0 next_dt=0.0025
+field_residual name=mesh equation_rows=15 constraint_rows=0 residual_scale=0.01 initial_rms=0 rms=3.125622773832689e-19 limit=1e-12 constraint_scale=1 constraint_max=0 constraint_limit=1e-12 accepted=1
+field_residual name=pressure equation_rows=27 constraint_rows=0 residual_scale=0.01 initial_rms=0 rms=1.382417933535748e-13 limit=1e-12 constraint_scale=1 constraint_max=0 constraint_limit=1e-12 accepted=1
+field_residual name=structure equation_rows=33 constraint_rows=0 residual_scale=1 initial_rms=0 rms=6.737813244601343e-13 limit=1e-12 constraint_scale=1 constraint_max=0 constraint_limit=1e-12 accepted=1
+field_residual name=velocity equation_rows=24 constraint_rows=0 residual_scale=1 initial_rms=1.540352292556863 rms=1.956795420857763e-12 limit=1.550352292556863e-10 constraint_scale=1 constraint_max=0 constraint_limit=1e-12 accepted=1
+fsi_step=1 time=0.0025000000000000001 accepted_dt=0.0025000000000000001 evaluation_time=0.0016666666666666666 applied_pressure=20 position=4.9461374227627497e-05 velocity=0.038761566741650925 stage_fluid_force=0.45191131750812125 stage_body_balance=9.7384877939532544e-12 snes_iterations=2 stage_interface_power=0.011635148778945772 stage_body_power=0.011635148779200414 stage_power_balance=2.5464179376211149e-13 area_displacement_x=4.9581464814741498e-05 area_displacement_y=9.0737080255270107e-08 endpoint_min_fluid_j=1.0000455150428433 endpoint_min_solid_j=0.99895366029126664 residual=1.0338210351536259e-11 time_order=2
+status=success

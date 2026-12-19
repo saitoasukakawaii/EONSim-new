@@ -379,6 +379,16 @@ Release 构建、2 项不同 CTest、45 项不同 Python、新数值 10 场景/2
 
 ARCH-02–06: behavior-preserving extraction across nonlinear, FSI and MG code; a private config OBJECT target and backward-compatible benchmark package. No new numerical or performance result. [Engineering record](../architecture/ARCH_02_06_REFACTOR.md).
 
+## 2026-12-19 · 冻结原式与独立压力算子重建
+
+[整合核验](../development/PIPE3D_FROZEN_SCHUR.md)按 `d19745f` 的证据定义和 `80640a6` 的重构求解器区分普通直接解捕获与带容差的残量验收。审核[原始草稿](../../website/drafts/pipe3d-common-state-residual.md)时，应继续区分同一状态下的残量差与不同求解轨迹之间的场误差。
+
+2026-12-06，参考域逐单元平方积分能同时定位误差贡献和相对误差的分母效应。在选出的 ALE patch 上，要用相同阶段量和实际端点历史依次重放体核与面核，才能区分稳定化定义与入口面积法向的时间层。[审核草稿](../../website/drafts/pipe3d-common-state-residual.md) · [原始数据与受控试验](data/fsi-benchmark-01/residual-replay/README.md)
+
+2026-12-06，官方位移型 FSI 在壁和共享交线的首步端点满足 d₁=(49/96)Δt v₁，内部 ALE 满足 d₁=(8/15)Δt w₁。验证压力块近似时，配置的内层速度响应和独立直接速度响应需分别作为两种参照量。三流回放与独立显式矩阵重建已在同一真实系统核验。[启动推导](../development/PIPE3D_STARTUP.md) · [冻结核验](../development/PIPE3D_FROZEN_SCHUR.md)
+
+2026-12-06，FSI 原生日志的 `time` 写出步首内部时钟加实际步长，下一步起点使用补偿累加结果；终步还会受剩余时间裁剪。独立验收应分别重建这三个量。原管道首步的壁速度和壁位移映射提供了可复算的启动诊断。[实测数据](../development/FSI_BENCHMARK_01_VALIDATION.md)
+
 2026-12-02，官方 ALE pipe_3D 的 nHK/M94 用等容不变量和体积罚能分开控制剪切与体积响应。纯体积路径和等容剪切可独立核验两个系数。统一小应变材料常数后，有限变形响应仍依赖所选能量。 [源码审计](../development/FSI_BENCHMARK_01_CODE_AUDIT.md) · [本构说明草稿](../../website/drafts/svfsi-nhk-m94-consistent-tangent.md)
 
 2026-12-02，B416 与 C409 在固定物理网格、相同四步资格下呈现不同的单节点性能边界。B416 的 32 与 64 rank 启动 wall 时间接近，128 rank 提高了 scatter 等待和 PC 累计时间。C409 在四档中继续受益至 128 rank。跨分区 RHS 需以物理自由行进行重排，保留 RCR 独立行并以每个实际 RHS 计算其残量门槛。[时间与原方程收据](../development/FSI_SCALABLE_10_PERFORMANCE.md)

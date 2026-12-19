@@ -125,6 +125,34 @@ void verify(MPI_Comm comm)
     require(constrained.values[index[2]]==7,"Updated constraint value was lost");
     const auto released=system.solve(config,initial,{}, {},diagonal);
     for(int row=0;row<3;++row) require(std::abs(released.values[index[row]]-(row+1))<1e-11,"Old constraints or matrix values survived reassembly");
+    // Capture is a distinct diagnostic identity. Never let it weaken a
+    // tagged residual or LU-refinement request, including on mixed ranks.
+    {
+        auto refuse=[&](const char* detail) {
+            try { system.solve(config,initial,bc,changed_value,diagonal); }
+            catch(const std::runtime_error& e) {
+                if(std::string(e.what()).find(detail)!=std::string::npos) return;
+                throw;
+            }
+            throw std::runtime_error("Invalid linear capture protocol accepted");
+        };
+        EONSIM_PETSC(PetscOptionsSetValue(nullptr,"-linear_capture_only","true"));
+        refuse("consistent lowercase SHA-256");
+        const std::string hash(64,'c');
+        EONSIM_PETSC(PetscOptionsSetValue(nullptr,"-linear_protocol_hash",hash.c_str()));
+        if(ranks==2) {
+            if(rank==1) EONSIM_PETSC(PetscOptionsSetValue(nullptr,"-linear_capture_only","false"));
+            refuse("consistent lowercase SHA-256");
+            EONSIM_PETSC(PetscOptionsSetValue(nullptr,"-linear_capture_only","true"));
+        }
+        for(const char* option:{"-linear_componentwise_error","-nonlinear_true_residual","-linear_lu_refinement_steps"}) {
+            EONSIM_PETSC(PetscOptionsSetValue(nullptr,option,"1"));
+            refuse("Capture-only identity requires");
+            EONSIM_PETSC(PetscOptionsClearValue(nullptr,option));
+        }
+        EONSIM_PETSC(PetscOptionsClearValue(nullptr,"-linear_capture_only"));
+        EONSIM_PETSC(PetscOptionsClearValue(nullptr,"-linear_protocol_hash"));
+    }
     if(std::numeric_limits<long double>::digits>std::numeric_limits<double>::digits) {
         const std::string hash(64,'a');
         EONSIM_PETSC(PetscOptionsSetValue(nullptr,"-linear_protocol_hash",hash.c_str()));

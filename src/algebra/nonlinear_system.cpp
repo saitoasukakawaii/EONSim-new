@@ -559,6 +559,7 @@ NonlinearResult NonlinearSystem::solve(const SolverConfig& config,
                 <<" snes_atol="<<absolute<<" snes_rtol="<<relative<<" snes_stol="<<stol
                 <<" snes_max_it="<<max_it<<" linesearch="<<(ls_type?ls_type:"unset")
                 <<" final_lambda="<<lambda;
+            if(diagnostics.capture_only) effective<<" identity_mode=capture";
         }
         if(rank==0) std::cout << "solver_report ranks=" << ranks << " dofs=" << l.global << " nnz=" << static_cast<PetscInt64>(info.nz_used)
             << " nnz_allocated=" << info.nz_allocated << " nnz_unneeded=" << info.nz_unneeded

@@ -23,6 +23,7 @@ struct LinearDiagnostics {
     PetscInt started=0,completed=0;
     bool enabled=false;
     std::string protocol_hash;
+    PetscBool capture_only=PETSC_FALSE; // Direct-solve capture identity, no iterative residual gate.
     std::string evidence_prefix;
     PetscInt operator_step=0;
     PetscOwner<Vec,VecDestroy> initial_guess;

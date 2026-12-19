@@ -444,6 +444,22 @@ OPT-01～08 本批实现及本地验收已完成，[PR #111](https://github.com/
 
 Qualify ARCH-02–06 PR Release/CLI checks; finish remaining SNES workspace/callback and FSI state driver, MG hierarchy/cycle, narrower dependency targets and evidence-safe research separation as independent tasks. Official pipe_3D accuracy/performance remain open. [Scope](../architecture/ARCH_02_06_REFACTOR.md).
 
+## 2026-12-19 · pipe_3D 冻结回放
+
+已恢复原始方程捕获、两种压力 Schur 回放和独立稀疏重建测试。保留已验证的启动及重启路径。下列原始研究任务按 2026-12-06 的状态归档，整合时没有重跑 32 进程正式轨迹。
+
+## 官方 ALE pipe_3D 入口牵引几何
+
+839 的 grad-div 单因素实验只改善了前 3 步流速，其余五场各退化 8 步。保留 816/827 默认离散。下一项固定体积分，在首步入口面 52 对照步首和阶段面积法向，再决定是否支付新的轨迹成本。[同状态及轨迹证据](../research/data/fsi-benchmark-01/residual-replay/README.md)
+
+## 官方管道候选的全窗与时间加密
+
+816 通过原始八步对照，822–825 完成默认时间路径的冻结 Schur 验证。827–829 完成官方全窗和两档加密短窗。下一项以剩余流速误差为对象，固定时间层和网格，分别对照稳定化、边界残量及界面功；结合可注册的空间序列建立独立误差预算。正式性能比较仍取决于同精度资格。[正式全窗与加密](../research/data/fsi-benchmark-01/next-validation/926c8ba-full80-time-refinement.md)
+
+## FSI-BENCHMARK-01 · 下一项为启动时间层对照 · 2026-12-06
+
+796 全窗及 772–796 六场比较已归档。以首步壁节点 d 与 Δt v 的实测关系为小算例目标，查明两个程序的初始加速度和阶段权重，再在相同步长、边界及空间离散下逐项隔离影响。独立原式与误差预算通过后进入 P1。[实施顺序与验收](FSI_BENCHMARK_01_VALIDATION.md)
+
 ## FSI-BENCHMARK-01 · 官方 ALE pipe_3D · 2026-12-02
 
 官方数据来源、转换和 nHK/M94 局部验证 PASS。独立复核运行实际界面端点与 ALE/FSI 时间层，然后完善同条件离散。在实际原式和数值预算达标后再执行性能配对。参见 [验证清单](FSI_BENCHMARK_01_VALIDATION.md)。

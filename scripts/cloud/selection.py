@@ -49,14 +49,19 @@ def check_scripts(scripts):
     # planning offline and leave the system interpreter unchanged.
     env = os.environ.copy()
     env.pop('GH_TOKEN', None)
-    scientific = any(name.startswith(('tests/test_async_fsi_', 'docs/research/data/fsi-qual-01/weak-form/'))
-                     for name in scripts)
+    pipe = 'docs/research/data/fsi-benchmark-01/'
+    schur = pipe + 'next-schur-validation/test_frozen_schur.py' in scripts
+    scientific = schur or pipe + 'test_residual_terms.py' in scripts or any(
+        name.startswith(('tests/test_async_fsi_', 'docs/research/data/fsi-qual-01/weak-form/'))
+        for name in scripts)
     dense_algebra = any(name.startswith('docs/research/reproductions/') for name in scripts)
     with tempfile.TemporaryDirectory() as directory:
         if (scientific or dense_algebra) and env.get('GITHUB_ACTIONS') == 'true':
             packages = ['numpy==1.26.4']
             if scientific:
                 packages.extend(['scipy==1.13.1', 'h5py==3.12.1'])
+            if schur:
+                packages.append('PyYAML==6.0.2')
             subprocess.run([sys.executable, '-m', 'pip', 'install', '--only-binary=:all:',
                             '--target', directory, *packages],
                            cwd=ROOT, env=env, check=True)

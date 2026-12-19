@@ -657,6 +657,26 @@ CLI 推送缺少凭据入口，改用 GitHub connector 上传完整文件树；�
 
 Static refactoring from #93 main 4d4fddd; implementation 6dd3666. Checked moved method bodies, COO assembly constructor, inherited CI rules and relocated benchmark bodies. Local clone blocked by DNS; no compiler, CTest or server run in this session. GitHub CI pending. [Scope and validation](../architecture/ARCH_02_06_REFACTOR.md).
 
+## 2026-12-19 · 合并 pipe_3D 回放与当前求解会话
+
+`d19745f` 以 `4d4fddd` 为基础，旧的工作区、KSP 前后回调和报告都在同一文件。与 `80640a6` 整合时，将仅捕获标识的约束和输出移到当前的工作区与线性回调，保留原方程残量门槛以及 svFSI 时间格式不匹配时的重启拒绝检查。旧的作业日志和 PETSc 树输出保留原字节。恢复回放入口登记、选测映射和独立稀疏检查依赖。[四项 Release 选测与 Python 核对](PIPE3D_FROZEN_SCHUR.md)通过。正式集群结果沿用下列历史记录。
+
+## 2026-12-06 · 官方管道的同状态残量重放
+
+从交付树 `d4eddde` 接续 816/827 的 `926c8ba` 轨迹。将 772 的原生 restart 与 VTU 配准到官方节点后，对照共同阶段和两套端点重建，记录真实体单元、边界面、带符号的共享节点行和约束投影。初次构建 839 时补齐历史 HDF5、METIS 路径，独立的编译及定向回归通过。839 的八步负结果保留在试验补丁和运行收据中，后续预算优先检验入口压力面积法向的时间层。[报告与原始记录](../research/data/fsi-benchmark-01/residual-replay/README.md)
+
+## 2026-12-06 · pipe_3D 启动积分和压力 Schur
+
+全窗 827（80 步，54 分 12 秒）和加密 828/829（16/32 步）均完成。831 的初次后处理检测到参考与候选时刻数组不一致，改为抽取共同端点后完成对照。程序内层差和跨程序匹配误差分别记录。全窗的 320 条字段接受记录通过原始日志核对，首校正以外的原始矩阵和右端仍需单独重建。[最终收据](../research/data/fsi-benchmark-01/next-validation/pipe3d-full80-comparison.json)
+
+从 `8f994cf` 接续，主线为 `4d4fddd`，#94 为开放 PR。源码推导和原件拟合将壁的首步关系定位到端点时间积分。作业 815/816 的构建、CTests 和八步运行使用 `926c8ba`，819 用 `2bf8080` 的回归脚本验证缩步及重启。构建与复现命令、原输入和候选单项差异见[启动记录](../research/data/fsi-benchmark-01/next-run-receipts/startup-case.diff)。
+
+原型 807/813/814 可回放系统，但主程序与后处理尚未共同记录捕获输入的身份。正式实现为 assembled PREONLY/LU 增加仅记录身份的模式；原 true-residual 协议及 refinement 的条件保留。821 验证同 ELF 打开记录前后三流逐字节一致，822/823/824/825 完成捕获、回放和独立直接法复核。[运行收据](../research/data/fsi-benchmark-01/next-run-receipts/compact/821.out) · [分工](../research/data/fsi-benchmark-01/next-stage-execution.json)
+
+## 2026-12-06 · pipe_3D 验收恢复
+
+基于 `4d4fddd` 读取 796（`ad02a929`）原输出。797 的硬编码步长判据拒收了正确的终点截步；803 重查输出，804 规范化、比较全场，805 重建通量与合力，三项 Slurm 作业均正常结束。独立实现的时钟复算首版在第 7 步发现输出端点与内部补偿时钟相差一个 ULP，核对 FSI 输出位置后改为分别计算。node01 对 796 运行 `python -B audit_eonsim_history.py <run-superlu-dist>`，全部 80 步通过。`python -B -W error -m unittest discover -s docs/research/data/fsi-benchmark-01 -v` 在开发机通过 17 项，服务器对新时钟运行 3 项。当前代码改动属于后处理。[数值结果与后续验收](FSI_BENCHMARK_01_VALIDATION.md)
+
 ## 2026-12-02 · FSI-BENCHMARK-01
 
 794 从失败的候选 ELF 定位首步结构残量。用 `ad02a92` 的应变变量避免近单位变形的浮点消减，795 通过 Release 定向回归并提交 796。790 的前八个全局压力峰值提供第三档时间步观测。独立核对 794/795 收据和原生样本的界面合力与 ALE 体积重建。

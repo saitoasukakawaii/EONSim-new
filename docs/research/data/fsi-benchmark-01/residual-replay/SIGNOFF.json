@@ -1,0 +1,268 @@
+{
+  "schema": 1,
+  "independent_verdict": "PASS_DIAGNOSTIC_REPLAY_AND_REJECT_TRIAL_PROMOTION",
+  "signer": {
+    "model": "gpt-6.2-sol",
+    "requested_reasoning_effort": "ultra",
+    "observed_reasoning_effort": "not exposed"
+  },
+  "execution_model": {
+    "actual": "gpt-6.2-sol",
+    "requested_reasoning_effort": "low",
+    "dispatch_recorded_by_user": true
+  },
+  "source": {
+    "svfsi": "7bdb74cdd517310d6bf32c0bb7d42072aeac8658",
+    "baseline_eonsim": "926c8bae0cb66c1130a8bd296fc998d366a83d05",
+    "trial_eonsim": "8277b857a79e16ab515054b9a342feb4035670a2",
+    "trial_elf_sha256": "05ac3ea0a46580f60d11e0209f87673f71d729bb995aa8cfcac936d46ba57f1f",
+    "trial_patch_sha256": "3d9816db2c6f31142eb07e2e7c8b5c1d453ae0bf7cef530e49a5f3b54b642045",
+    "historical_fixed_partition_verified": true
+  },
+  "scope": {
+    "official_trajectory": "original 32-rank raw endpoint comparisons",
+    "official_residual": "native fluid cells, faces, and selected patches; full historical 32-rank assembled Vec unavailable",
+    "eonsim_selected_patch": "original rank classes 8/9 represented by two local MPI processes",
+    "eonsim_full_snes": "Windows full three-rank dual-domain small mesh, independent fluid terms and observed ALE/solid SLOT routing"
+  },
+  "job839": {
+    "job_id": 839,
+    "state": "COMPLETED",
+    "exit_code": "0:0",
+    "elapsed": "00:04:58",
+    "accepted_steps_last_observed": 8,
+    "requested_steps": 8,
+    "ranks": 32,
+    "node": "node01",
+    "run_directory": "grad-div/trial-eight",
+    "postprocess_log": "grad-div/post839.log",
+    "local_raw_comparison": "pipe3d-residual-ops/grad-div839/772-vs-grad-div-endpoints.json",
+    "raw_endpoint_comparison_sha256": "b1e91aee62d3f1438a4c9a4872af440ffb5f58c20df1420c198649536dc76bce",
+    "receipt_archive_sha256": "ca5b1299fa39d1220a693c2f70e218dacf6587c94e92828bf8ad8c75d10991db",
+    "local_paired_comparison": "pipe3d-residual-ops/grad-div839/816-vs-839-paired-endpoints.json",
+    "local_paired_comparison_sha256": "06a8920e8648a9a5d1df2671f69b79c78cb16e07dbaeacbd8f687494e27feeef",
+    "matching_772_input_fingerprints": 28,
+    "minimum_trial_endpoint_jacobian": 0.9719044708745732,
+    "maximum_trial_accepted_residual": 1.375599779732207e-10,
+    "independent_same_stage_signoff": "pipe3d-residual-independent/residual-acceptance/grad-div-single-factor.json",
+    "disposition": "Archive reproducible trial only. No production merge, no 80-step extension.",
+    "fluid_velocity_rms_improved_steps": [
+      1,
+      2,
+      3
+    ],
+    "other_five_fields_rms_improved_step_count_each": 0
+  },
+  "directional_gates": {
+    "ctest_passed": 5,
+    "ctest_failed": 0,
+    "ctest_log": "grad-div/tests.log",
+    "actual_inlet_cells": [
+      102956,
+      114365
+    ],
+    "actual_inlet_face_vtp": 52,
+    "patch_test_log": "grad-div/patch-test.log",
+    "patch_test_elf_sha256": "3fae031ad0e8ca5b99b202259f31e829bfe04230ffd338af22724a7d5cbe69d6",
+    "patch_max_node_delta_error": 1.298960939e-14,
+    "directional_delta_max_absolute_error_by_cell": {
+      "102956": 5.899296329e-11,
+      "114365": 4.027367329e-11
+    }
+  },
+  "checks": {
+    "official_spatial_receipt_sha256": "b88f0afbe4162ad6dd8573d423318cf230938d5fa3dfc2639ca5f62059861fb9",
+    "official_sample_sha256": "11359c73586f66065ec9550c38be34589d8b1ee6c7881194a196bdd470e2c5e0",
+    "local_residual_summary_sha256": "bf7f49a65b9417aa649a2830a0113413e7441a75ceedae85fafd49ac52c075c9",
+    "svfsi_raw_patch_archive_sha256": "0fd4b2f41174fd0be1babdc34cb94fd51ccb9bdf77dbd0fcd4edc906113bfeb5",
+    "svfsi_raw_patch_cases": {
+      "1-common": {
+        "receipt_sha256": "447c3e40ed3da3559559f0d4206f6fec0783d89da4326d44741c53503059937d",
+        "raw_combined_max_abs": 1.3500311979441904e-13,
+        "raw_volume_max_abs": 1.9895196601282805e-13
+      },
+      "1-face-do": {
+        "receipt_sha256": "582bd960bdeaa66df4e4c891ea395b50fa8927857da5395febf7224046d9055e",
+        "raw_combined_max_abs": 1.5631940186722204e-13,
+        "raw_volume_max_abs": 1.9895196601282805e-13
+      },
+      "affine": {
+        "receipt_sha256": "05d2e92227529dd855470d70725d66edd288a6cbc301bda09c9b6029621ceadf",
+        "raw_combined_max_abs": 2.842170943040401e-14,
+        "raw_volume_max_abs": 1.5265566588595902e-16
+      },
+      "constant": {
+        "receipt_sha256": "1cdac8776e9c12336b2158119a5b99a459b0c179478e960e268435d7ba532ac5",
+        "raw_combined_max_abs": 2.842170943040401e-14,
+        "raw_volume_max_abs": 1.734723475976807e-18
+      },
+      "moving": {
+        "receipt_sha256": "939710959660b8b93f11a3d49ec4b02e14b3eb539259de9486606a67d929d252",
+        "raw_combined_max_abs": 5.684341886080802e-14,
+        "raw_volume_max_abs": 2.220446049250313e-16
+      },
+      "server-spatial-1-native": {
+        "receipt_sha256": "39b162594f8fedb4629789a010ff710dac1f849ef10f13c604d41656064a1a75",
+        "raw_combined_max_abs": 1.1368683772161603e-13,
+        "raw_volume_max_abs": 1.1368683772161603e-13
+      },
+      "server-spatial-34-native": {
+        "receipt_sha256": "bf884f4e4ccd996c66d83074bf6f113dde093d99090ec3e4ed9350c175d384da",
+        "raw_combined_max_abs": 1.4210854715202004e-13,
+        "raw_volume_max_abs": 1.4210854715202004e-13
+      },
+      "server-spatial-8-common": {
+        "receipt_sha256": "087e70279c11572c68ecf93a3ff0c53c2ba51f48f2141083c5b425ee1f6c1983",
+        "raw_combined_max_abs": 1.8474111129762605e-13,
+        "raw_volume_max_abs": 1.8474111129762605e-13
+      },
+      "server-spatial-8-native": {
+        "receipt_sha256": "d4eb9d93ea2e95605522d8949c4738b1ca788726d2c0053d8faeab8e3a2bc83a",
+        "raw_combined_max_abs": 1.7053025658242404e-13,
+        "raw_volume_max_abs": 1.7053025658242404e-13
+      },
+      "server-spatial-80-common": {
+        "receipt_sha256": "7a34dfd8156049c3148e63ea67e829f14d7b51dcb1554b7a0fde959370891518",
+        "raw_combined_max_abs": 1.7053025658242404e-13,
+        "raw_volume_max_abs": 1.7053025658242404e-13
+      },
+      "server-spatial-80-native": {
+        "receipt_sha256": "4ee101eceae99131a7b3242c92d74a9f9dc1db6b8008e13d55efcaf89a17a9db",
+        "raw_combined_max_abs": 1.7053025658242404e-13,
+        "raw_volume_max_abs": 1.7053025658242404e-13
+      },
+      "server-step1": {
+        "receipt_sha256": "1e2d7c7720927d0cb9e49dd4a88c08ac561e142d9459492721dd81c7e3477907",
+        "raw_combined_max_abs": 1.1368683772161603e-13,
+        "raw_volume_max_abs": 1.1368683772161603e-13
+      },
+      "server-step34": {
+        "receipt_sha256": "b4f5f60bfa1674ff5ea117c8376149bb08ae1f6075940190c8567910e0edc57f",
+        "raw_combined_max_abs": 1.7053025658242404e-13,
+        "raw_volume_max_abs": 1.7053025658242404e-13
+      },
+      "spatial-1-common": {
+        "receipt_sha256": "6156e5afbaea5ff9fddb4b43b5d746baf65607e594494af01a2e65d2f126eaca",
+        "raw_combined_max_abs": 1.1368683772161603e-13,
+        "raw_volume_max_abs": 1.1368683772161603e-13
+      },
+      "spatial-1-native": {
+        "receipt_sha256": "3837f4db07a5fb7e1af533c2b7341619e1858b9685fa8cb93169476d4d7d3e5e",
+        "raw_combined_max_abs": 1.1368683772161603e-13,
+        "raw_volume_max_abs": 1.1368683772161603e-13
+      },
+      "spatial-34-common": {
+        "receipt_sha256": "a49d8d4e6cf847e5b0946a714b14d5d361305fac63ef6d3d91f34ba752be86a3",
+        "raw_combined_max_abs": 1.4210854715202004e-13,
+        "raw_volume_max_abs": 1.4210854715202004e-13
+      },
+      "spatial-34-native": {
+        "receipt_sha256": "46d625c39014888652e2114e42fc94ae2fe8c9c5f0568f167fd70ee92f71c6d7",
+        "raw_combined_max_abs": 1.4210854715202004e-13,
+        "raw_volume_max_abs": 1.4210854715202004e-13
+      },
+      "spatial-8-common": {
+        "receipt_sha256": "1dabf53871b5af41fbd3a8a48a0ce3216c14c7d0d8a7ba5c62faa111feb1be65",
+        "raw_combined_max_abs": 1.7053025658242404e-13,
+        "raw_volume_max_abs": 1.7053025658242404e-13
+      },
+      "spatial-8-native": {
+        "receipt_sha256": "61549277185dfba4272dd3172fc40712ba5a6197605fdec62e8f8eb532e6967e",
+        "raw_combined_max_abs": 1.7053025658242404e-13,
+        "raw_volume_max_abs": 1.7053025658242404e-13
+      },
+      "spatial-80-common": {
+        "receipt_sha256": "3819ed5776c60725ad78dfc8a4ecfbb9709fab29d05a0884c4e16a824a55a036",
+        "raw_combined_max_abs": 1.7053025658242404e-13,
+        "raw_volume_max_abs": 1.7053025658242404e-13
+      },
+      "spatial-80-native": {
+        "receipt_sha256": "e3259cab6fdba61838e839eef38e6bbd21d4024a1002bb0b08d542e472d05175",
+        "raw_combined_max_abs": 1.7053025658242404e-13,
+        "raw_volume_max_abs": 1.7053025658242404e-13
+      }
+    },
+    "svfsi_server_inlet_sha256": "d40de377e04c4581f52743492fe91feab353d564a8c860684e8241baaf9f65f8",
+    "eonsim_owner_sha256": "b08dfad9f219f85811aead4c09fd6f64d018b2ef50c76e447ba05486a7649f25",
+    "eonsim_full_postcoo_sha256": "8dd6ab5eeb52e8838c345594a78d22d5ecf3504a97e616c7d516d50c4e1b71f6",
+    "single_factor_check_sha256": "dfb8d38fd8f1e6549c049b9abb6fca33e99a089edba5c605035c107256af3b3f",
+    "short_window_verdict_sha256": "dc205b281dadd0fad7e0804ef891db1149c7019ba05f96b10d462696a4a358cf"
+  },
+  "decision": {
+    "stock_baseline_job": 816,
+    "reference_job": 772,
+    "single_factor_job": 839,
+    "status": "REJECT_PRODUCTION_COMPATIBILITY_PHYSICAL_REGRESSION",
+    "retain": "reproducible experimental patch only",
+    "extend_to_80_steps": false,
+    "field_improvement_steps": {
+      "fluid_velocity": [
+        1,
+        2,
+        3
+      ],
+      "pressure": [],
+      "wall_velocity": [],
+      "wall_displacement": [],
+      "ale_displacement": [],
+      "interface_displacement": []
+    },
+    "step8": {
+      "fluid_velocity": {
+        "baseline_absolute_rms": 0.09824552852380977,
+        "candidate_absolute_rms": 0.1384053740967124,
+        "baseline_relative_l2": 0.007547551763723346,
+        "candidate_relative_l2": 0.01063276610211591,
+        "absolute_rms_delta": 0.04015984557290264,
+        "absolute_rms_percent_change": 40.87702125106886,
+        "status": "regressed"
+      },
+      "pressure": {
+        "baseline_absolute_rms": 17.01804634417794,
+        "candidate_absolute_rms": 29.70541398772824,
+        "baseline_relative_l2": 0.0016296971952063934,
+        "candidate_relative_l2": 0.0028446761090650786,
+        "absolute_rms_delta": 12.6873676435503,
+        "absolute_rms_percent_change": 74.55243326382636,
+        "status": "regressed"
+      },
+      "wall_velocity": {
+        "baseline_absolute_rms": 0.025775811872595554,
+        "candidate_absolute_rms": 0.04913538964215317,
+        "baseline_relative_l2": 0.0028558799848582344,
+        "candidate_relative_l2": 0.005444048727575748,
+        "absolute_rms_delta": 0.02335957776955762,
+        "absolute_rms_percent_change": 90.62596315110898,
+        "status": "regressed"
+      },
+      "wall_displacement": {
+        "baseline_absolute_rms": 7.769576744194913e-06,
+        "candidate_absolute_rms": 2.001484020566209e-05,
+        "baseline_relative_l2": 0.0018028660072210447,
+        "candidate_relative_l2": 0.00464427809065785,
+        "absolute_rms_delta": 1.2245263461467177e-05,
+        "absolute_rms_percent_change": 157.60528359046458,
+        "status": "regressed"
+      },
+      "ale_displacement": {
+        "baseline_absolute_rms": 4.696135170139095e-06,
+        "candidate_absolute_rms": 1.3302840846519978e-05,
+        "baseline_relative_l2": 0.0015022915931016394,
+        "candidate_relative_l2": 0.004255572985882372,
+        "absolute_rms_delta": 8.606705676380883e-06,
+        "absolute_rms_percent_change": 183.27210279439126,
+        "status": "regressed"
+      },
+      "interface_displacement": {
+        "baseline_absolute_rms": 8.313955173518718e-06,
+        "candidate_absolute_rms": 2.1401840369477268e-05,
+        "baseline_relative_l2": 0.0018210077824579321,
+        "candidate_relative_l2": 0.004687650709962384,
+        "absolute_rms_delta": 1.308788519595855e-05,
+        "absolute_rms_percent_change": 157.42068513486296,
+        "status": "regressed"
+      }
+    },
+    "next_minimal_experiment": "At the original 816 settings, vary only the inlet prescribed-pressure traction area vector evaluation from stage X+Dg to accepted-start X+Do. First compare frozen boundary/patch load and direction of the first-step linear response. Retain original backflow, volume stabilization and stage integration."
+  }
+}

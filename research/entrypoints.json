@@ -191,6 +191,11 @@
   ],
   "retained_scripts": [
     {
+      "path": "scripts/pipe3d_frozen_capture.py",
+      "role": "utility",
+      "purpose": "Capture accepted pipe_3D Newton corrections and replay their pressure Schur operators."
+    },
+    {
       "path": "scripts/analyze_fsi_error_budget.py",
       "role": "analysis",
       "purpose": "Audit the complete three-mesh periodic study against its error budget."

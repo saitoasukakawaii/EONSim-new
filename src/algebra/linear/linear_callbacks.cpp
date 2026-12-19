@@ -231,7 +231,10 @@ PetscErrorCode linear_end(KSP ksp,Vec b,Vec x,void* pointer)
                 std::ostringstream out; out<<std::setprecision(17);
                 const char* prefix=iteration_limit?"linear_iteration_limit":"linear";
                 out<<prefix<<"_residual solve="<<d.completed<<" norm="<<norm<<" rhs_norm="<<rhs;
-                if(tagged) {
+                if(d.capture_only) {
+                    out<<identity.str()<<" identity_mode=capture ksp_reason="<<int(reason)
+                       <<" ksp_iterations="<<iterations;
+                } else if(tagged) {
                     out<<identity.str()<<" requested_rtol="<<d.actual_rtol<<" requested_atol="<<d.actual_atol
                        <<" base_rtol="<<(d.lu_refinement_steps?d.lu_rtol:d.policy->base_rtol)
                        <<" forcing="<<d.policy->inexact<<" ksp_reason="<<int(reason)<<" ksp_iterations="<<iterations
@@ -251,7 +254,7 @@ PetscErrorCode linear_end(KSP ksp,Vec b,Vec x,void* pointer)
                        <<" constraint_scale="<<f.tolerance.constraint_scale<<'\n';
                 std::cout<<out.str();
             }
-            if(tagged&&reason>0&&!d.lu_rejected&&(!std::isfinite(norm)||!std::isfinite(rhs)||!std::isfinite(limit)||
+            if(tagged&&!d.capture_only&&reason>0&&!d.lu_rejected&&(!std::isfinite(norm)||!std::isfinite(rhs)||!std::isfinite(limit)||
                norm>limit||(d.componentwise&&(!std::isfinite(wide)||!std::isfinite(backward)))))
                 throw std::runtime_error("Returned correction failed original-equation protocol");
         }

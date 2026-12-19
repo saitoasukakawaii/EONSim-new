@@ -204,6 +204,7 @@ void NonlinearSystem::Workspace::initialize(MPI_Comm comm,const AlgebraLayout& l
     char evidence_prefix[PETSC_MAX_PATH_LEN]{};
     PetscBool has_hash=PETSC_FALSE,has_evidence=PETSC_FALSE;
     EONSIM_PETSC(PetscOptionsGetString(nullptr,nullptr,"-linear_protocol_hash",hash,sizeof(hash),&has_hash));
+    EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-linear_capture_only",&diagnostics.capture_only,nullptr));
     EONSIM_PETSC(PetscOptionsGetString(nullptr,nullptr,"-linear_evidence_prefix",evidence_prefix,
         sizeof(evidence_prefix),&has_evidence));
     EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-linear_componentwise_error",&diagnostics.componentwise,nullptr));
@@ -213,13 +214,15 @@ void NonlinearSystem::Workspace::initialize(MPI_Comm comm,const AlgebraLayout& l
     const bool malformed=has_hash&&(std::strlen(hash)!=64||std::strspn(hash,"0123456789abcdef")!=64);
     const auto capture_error=PetscOptionsGetInt(nullptr,nullptr,"-linear_operator_step",&diagnostics.operator_step,nullptr);
     const int protocol_bad[]={int(malformed||std::strcmp(root_hash,hash)!=0||
-        (diagnostics.componentwise&&!has_hash)),int(diagnostics.componentwise),int(!diagnostics.componentwise),
+        ((diagnostics.componentwise||diagnostics.capture_only)&&!has_hash)),int(diagnostics.componentwise),int(!diagnostics.componentwise),
         int(has_evidence),int(!has_evidence||!*evidence_prefix),int(linear_report),int(!linear_report),
-        int(capture_error||diagnostics.operator_step<0||(diagnostics.operator_step&&!has_evidence))};
-    int protocol_flags[8]{};
-    if(MPI_Allreduce(protocol_bad,protocol_flags,8,MPI_INT,MPI_MAX,comm)!=MPI_SUCCESS)
+        int(capture_error||diagnostics.operator_step<0||(diagnostics.operator_step&&!has_evidence)),
+        int(diagnostics.capture_only),int(!diagnostics.capture_only)};
+    int protocol_flags[10]{};
+    if(MPI_Allreduce(protocol_bad,protocol_flags,10,MPI_INT,MPI_MAX,comm)!=MPI_SUCCESS)
         throw std::runtime_error("Linear protocol check failed");
-    if(protocol_flags[0]||(protocol_flags[1]&&protocol_flags[2])||(protocol_flags[5]&&protocol_flags[6]))
+    if(protocol_flags[0]||(protocol_flags[1]&&protocol_flags[2])||(protocol_flags[5]&&protocol_flags[6])||
+       (protocol_flags[8]&&protocol_flags[9]))
         throw std::runtime_error("Linear protocol requires a consistent lowercase SHA-256 and diagnostic options");
     if(protocol_flags[7]) throw std::runtime_error("Operator capture requires a positive step and -linear_evidence_prefix");
     if(protocol_flags[3]) {
@@ -306,11 +309,20 @@ void NonlinearSystem::Workspace::initialize(MPI_Comm comm,const AlgebraLayout& l
     if(has_hash) {
         PetscBool scaled;
         EONSIM_PETSC(KSPGetDiagonalScale(ksp,&scaled));
-        const int bad=scaled||matrix_free||eisenstat_walker||(!true_residual&&!diagnostics.lu_refinement_steps);
+        // Capture labels an ordinary direct solve. Never silently downgrade
+        // a verified correction, or bind stale factors to the current Jacobian.
+        const bool invalid_mode=diagnostics.capture_only
+            ? true_residual||diagnostics.lu_refinement_steps||diagnostics.componentwise||
+                !method||std::strcmp(method,KSPPREONLY)||!type||std::strcmp(type,PCLU)||
+                preconditioner_lag!=1||jacobian_lag!=1||reuse_preconditioner
+            : !true_residual&&!diagnostics.lu_refinement_steps;
+        const int bad=scaled||matrix_free||eisenstat_walker||invalid_mode;
         int any=0;
         if(MPI_Allreduce(&bad,&any,1,MPI_INT,MPI_MAX,comm)!=MPI_SUCCESS)
             throw std::runtime_error("Linear protocol solver check failed");
-        if(any) throw std::runtime_error("Linear protocol requires assembled unscaled equations, explicit LU refinement or original-residual verification");
+        if(any) throw std::runtime_error(diagnostics.capture_only?
+            "Capture-only identity requires fresh assembled unscaled PREONLY/LU without refinement or a residual gate":
+            "Linear protocol requires assembled unscaled equations, explicit LU refinement or original-residual verification");
     }
     int invalid_refinement=0;
     if(diagnostics.lu_refinement_steps) {

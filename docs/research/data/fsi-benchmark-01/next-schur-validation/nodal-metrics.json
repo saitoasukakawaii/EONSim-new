@@ -1,0 +1,5 @@
+{
+  "approx":"nodal", "ranks":32, "iterations":50, "reason":2, "rtol":1e-08, "atol":9.9999999999999998e-13, "max_it":100, "rhs_norm":7768.5956126300553, "true_norm":6.4744869509505008e-05,
+  "setup_seconds":0.58219888399999997, "outer_seconds":0.64405381000000017, "outer_pc_apply_seconds":0.45977466799999933, "outer_pc_apply_calls":50,
+  "velocity_handle_ids":[0,0,0], "outer_velocity_calls":[100,0,0], "probe_velocity_calls":[3,0,0]
+}

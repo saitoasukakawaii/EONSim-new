@@ -41,6 +41,18 @@ class SelectionTests(unittest.TestCase):
             self.assertEqual(set(selected['tests']), names)
             self.assertEqual(s.targets_for(selected['tests'], POLICY['tests']), ['verify_frozen_owner_exchange'])
 
+    def test_pipe3d_capture_and_independent_checks(self):
+        for file in ('scripts/pipe3d_frozen_capture.py', 'tests/verify_pipe3d_frozen_schur.py',
+                     'tests/pipe3d_frozen_schur.cpp', 'src/algebra/linear/linear_callbacks.cpp',
+                     'src/algebra/nonlinear/nonlinear_workspace.cpp'):
+            self.assertIn('pipe3d_frozen_schur_mpi2', s.classify([file], POLICY)['tests'])
+        data = 'docs/research/data/fsi-benchmark-01/'
+        for file, test in [('residual_terms.py', 'test_residual_terms.py'),
+                           ('audit_eonsim_history.py', 'test_audit_eonsim_history.py'),
+                           ('next-schur-validation/verify_frozen_schur.py',
+                            'next-schur-validation/test_frozen_schur.py')]:
+            self.assertIn(data + test, s.classify([data + file], POLICY)['python'])
+
     def test_docs_and_website_do_not_run_numerics(self):
         got=s.classify(['README.md','docs/development/CODEX_PROGRESS.md','website/package.json'],POLICY)
         self.assertEqual(got['tests'],[])
