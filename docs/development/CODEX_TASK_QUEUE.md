@@ -1,5 +1,9 @@
 # EONSim Codex Task Queue
 
+## 2026-12-19 | SOLVER-CONSOLE 求解日志
+
+本地实现与验证已完成。使用示例见 [README](../../README.md#求解日志)。多节点调度器输出和日志开销未测量。若在其他 MPI 启动器上使用单进程脚本，可显式选择 `-log_format kv`。
+
 ## 2026-12-19 | Isolated svFSI grad-div coefficient
 
 Integrated the independent delta from `8277b85` after the shared startup and Schur series. The 839 study is an isolated experiment. No new cluster trajectory or change to the default stabilization law.

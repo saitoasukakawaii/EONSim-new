@@ -1,5 +1,9 @@
 # EONSim Knowledge Log
 
+## 2026-12-19 | SOLVER-CONSOLE 求解日志
+
+[终端简表与批处理日志草稿](../../website/drafts/solver-console.md) 记录了 `0fded33` 的实现、MPI 伪终端复现和本地数值对照。证据限于实现与验证。待审阅的问题是实际长算例中显示哪些量最便于定位异常。未做性能评估，草稿未发布。
+
 ## 2026-12-19 | Isolated svFSI grad-div coefficient
 
 The [draft](../../website/drafts/isolated-grad-div.md) explains the specific local ordering and derivative terms restored from `8277b85`, plus the distinction from the full VMS law. Further review should cover sensitivity to vertex ordering and broader flow regimes.

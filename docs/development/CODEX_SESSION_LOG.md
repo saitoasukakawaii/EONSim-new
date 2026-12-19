@@ -1,5 +1,22 @@
 # EONSim Codex Session Log
 
+## 2026-12-19 | SOLVER-CONSOLE 求解日志
+
+基线 `ae1aa61`，本地实现 `0fded33`。直接启动时根据标准输出选择简表或全量键值。Open MPI 在管道内也可能为子进程分配伪终端，初版仅检查 `isatty`，30 项选测中有 23 项读不到原字段。检查 `mpiexec -n 1` 和 `-n 2` 的输出和进程环境后，改为初始化前检测启动器环境，结合 MPI 进程数选择模式。保留显式覆盖。第二轮 36 项通过。
+
+为简表增加目标时间、双域结果路径和稳态摘要，并为缩步、重启和字段报告补充验证。手工比较发现 `-schema -log_format table` 的 JSON 尾部出现 PETSc 未用参数警告。提前读取日志选项后，带参数的导出与基线文件逐字节相同。关联复测 7/7，见本地 `build/console-last.log`。
+
+WSL 使用 PETSc 3.23.7 锁定环境、Release、OpenBLAS，每进程一线程，覆盖本地 1/2/4 进程。以下 39 项第一次运行全部通过，记录见 `build/console-final.log`。修正 schema 后以 `-j 6` 复跑，38 项通过，`scalar_time_series_restart` 因上轮证据目录非空拒绝启动。保留原证据，另建空目录执行相同脚本后通过。见 `build/console-confirm.log` 和 `build/console-restart.log`。
+
+```sh
+ctest --test-dir build/release --output-on-failure -j 4 -R '^(console_output|case_schema|fluid_time_verification|fsi_time_verification|fsi_diagnostics_mpi|fsi_coo_verification|solid_time_verification|ale_time_verification|motion_verification|time_retry_verification|poisson_verification|poisson_parallel|fluid_verification|solid_verification|rigid_fsi_verification|elastic_fsi_verification|domains_verification|layout_policy_verification|fluid_alpha_verification|fsi_alpha_verification|scalar2d_space|scalar2d_time|scalar_p2_time|scalar3d_verification|scalar_hex_verification|stokes2d_verification|nonmatching_fsi|fsi_flow|fluid_element_report|tagged_fluid_verification|nonlinear_acceptance|nonlinear_acceptance_mpi|generic_ale_verification|generic_solid_verification|generic_fluid_verification|generic_poisson_verification|reference_interface|scalar_p2_verification|scalar_time_series_restart)$'
+python3 tests/verify_scalar_time_series_restart.py --executable "$PWD/build/release/eonsim" --mpiexec "$CONDA_PREFIX/bin/mpiexec" --work "$(mktemp -d)"
+```
+
+对照基线使用 `eeb7ec5` 的 Release 程序，源码树与 `ae1aa61` 仅会话记录不同。同一锁定环境下，`cases/fluid/transient.yaml` 和 `cases/fsi/elastic.yaml` 重定向日志与旧版逐字节一致，`-log_format table -log_interval 4` 的最终 VTU 与旧版逐字节一致，包括弹性固体输出。按 `tests/verify_time_retry.py` 构造缩步，设间隔 10000，5 次重试均保留，显示第 1 步与第 32 步，终止时间为 0.04。本地样例保存在 `results/console/`。
+
+选测策略测试发现 FSI 与非线性求解器拆分模块没有同步选中新回归。补齐对应目录后，`python tests/test_ci_selection.py`、`python tests/test_ci_async_selection.py`、`python tests/test_cloud_evidence.py` 分别通过 50、6、6 项。知识记录见[未发布草稿](../../website/drafts/solver-console.md)。本次仅做本地相关验证，未测性能与多节点运行。
+
 ## 2026-12-19 | Integration of PRs #194 through #200
 
 The GitHub executable attached to the old micromamba tag no longer matched the pinned SHA-256. The conda-forge 2.10.0-0 archive supplied the exact original binary. In #194 (`d931805`), `scripts/cloud/restore.sh` now checks the archive before extraction and verifies the original binary digest. The local bootstrap test rejected a damaged archive and reproduced the cached executable byte for byte. The [Release run](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/50458297542) verified a clean restoration.
