@@ -106,8 +106,9 @@ struct MotionConfig {
 
 struct ComponentConstraint { int tag; std::vector<int> components; };
 struct WallSupport {
-    double stiffness=0; ///< Normal traction per unit reference-normal displacement, Pa/m.
-    double damping=0;   ///< Normal traction per unit reference-normal velocity, Pa s/m.
+    double stiffness=0; ///< Traction per unit supported displacement, Pa/m.
+    double damping=0;   ///< Traction per unit supported velocity, Pa s/m.
+    bool normal_only=true; ///< Project onto the reference normal, or support all components.
 };
 /** Outward flow is positive. Rp/Rd [Pa s/m³], C [m³/Pa], pressures [Pa]. */
 struct RcrOutlet {
@@ -174,6 +175,8 @@ struct FsiConfig {
     std::optional<double> stabilization_tau;
     std::optional<double> stabilization_time_scale; ///< Fixed time in the cellwise model, in seconds.
     bool regular_tet_stabilization=false; ///< Current, permutation-invariant metric for SUPG/PSPG and grad-div.
+    bool residual_vms=false; ///< Reference-simplex metric and nonlinear fine-scale stresses.
+    bool endpoint_rcr=false; ///< Fixed ports, constant Pd, piecewise linear flux over the step.
     double grad_div_viscosity=0; ///< Optional spatially uniform grad-div coefficient, Pa s.
     std::optional<FsiMeshHyperelasticConfig> mesh_hyperelastic;
     std::optional<double> mesh_elasticity_poisson; ///< Enable step-increment ALE elasticity with E=1.
@@ -181,6 +184,7 @@ struct FsiConfig {
     std::optional<double> mesh_diffusion_power; ///< (mean fluid reference volume / cell volume)^power.
     std::optional<Space3::Tensor<double>> mesh_diffusion_tensor; ///< Row-major SPD tensor.
     double backflow_stabilization=0;
+    bool backflow_on_rcr=false; ///< Also apply relative-velocity backflow stabilization on RCR ports.
     bool elastic=false;
     bool svfsi_time_integration=false; ///< Elastic FSI shares fluid alpha_m from the cold start, including wall displacement.
     SolidLaw solid_law=SolidLaw::linear;

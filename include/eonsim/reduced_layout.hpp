@@ -4,20 +4,35 @@
 #include "eonsim/mesh.hpp"
 #include "eonsim/linear_system.hpp"
 #include "eonsim/weighted_constraint.hpp"
+#include <stdexcept>
 namespace eonsim {
 /** Contiguous physical components of one node that a cell equation can read or test.
  * A solid-side interface velocity still maps to the same reduced column as the
  * fluid trace. The single-mesh elastic benchmark evaluates both kernels on a cell.
+ * Slot arithmetic supports the first-order cell sizes. The monolithic element
+ * kernels and their trace operators still require a native Tet4 partition.
  */
 struct FsiCellComponents {
-    int first, count;
-    int index(int node,int component) const { return node*count+component-first; }
-    int dofs() const { return Tet4Topology::nodes*count; }
+    static constexpr int max_dofs=Hex8Topology::nodes*ElasticComponents::components;
+    int first,count,nodes;
+    constexpr FsiCellComponents(int offset,int width,std::size_t vertices=Tet4Topology::nodes)
+        : first(offset),count(width),nodes(static_cast<int>(vertices)) {
+        if(vertices!=Tet4Topology::nodes && vertices!=Pyramid5Topology::nodes &&
+           vertices!=Prism6Topology::nodes && vertices!=Hex8Topology::nodes)
+            throw std::invalid_argument("Invalid FSI cell node count");
+        if(first<0 || count<1 || first>ElasticComponents::components-count)
+            throw std::invalid_argument("Invalid FSI component range");
+    }
+    constexpr int index(int node,int component) const { return node*count+component-first; }
+    constexpr int dofs() const { return nodes*count; }
 };
-inline FsiCellComponents fsi_cell_components(int components,const FsiDomains* domains,int tag) {
-    if(!domains) return {0,components};
-    if(tag==domains->solid_region) return {Tet4Ale::components,Tet4Vector::components};
-    return {0,Tet4Ale::components};
+inline FsiCellComponents fsi_cell_components(int components,const FsiDomains* domains,int tag,
+                                             std::size_t vertices=Tet4Topology::nodes) {
+    if(components!=ElasticComponents::components && (domains || components!=AleComponents::components))
+        throw std::invalid_argument("Invalid FSI nodal component count");
+    if(!domains) return {0,components,vertices};
+    if(tag==domains->solid_region) return {ElasticComponents::structure_offset,Space3::dimension,vertices};
+    return {0,AleComponents::components,vertices};
 }
 /** One physical slot's affine trial map and independent test-row projection.
  * x_slot = trial_weight*q[local] + lifting; test_row=-1 discards its equation.
@@ -71,7 +86,7 @@ struct ReducedLayout {
      * Dense numerical insertion may omit zeros; every nonzero must be in this graph.
      */
     PetscOwner<Mat,MatDestroy> jacobian_pattern;
-    int components=Tet4Ale::components;
+    int components=AleComponents::components;
     // 每个节点前七分量 [u,v,w,p,dm_x,dm_y,dm_z]；弹性模式另加三个结构速度分量。
     // global/local 给出有效全局/本地编号，界面别名共享对应编号。
     // -1 表示恒定零；刚体界面自由度共享 body，dm_x 的链式系数由时间步给出。
@@ -82,7 +97,7 @@ struct ReducedLayout {
     std::vector<unsigned char> weighted_slots;
     bool is_mesh_trace(std::size_t i) const {
         return (mesh_interface_nodes.empty()?interface_nodes.at(i/components):mesh_interface_nodes.at(i/components))&&
-            i%components>=Tet4Ale::mesh_offset&&i%components<Tet4Ale::structure_offset;
+            AleComponents::is_mesh(static_cast<int>(i%components));
     }
     bool needs_ghost(std::size_t i) const {
         return !weighted_slots.empty()&&weighted_slots.at(i)?weighted.at(i).needs_ghost(algebra.owned):local.at(i)>=algebra.owned;

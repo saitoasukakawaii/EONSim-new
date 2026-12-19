@@ -1,0 +1,2853 @@
+{
+  "cpu": 2,
+  "pairs": 8,
+  "flags": {
+    "base": [
+      "-ksp_type",
+      "preonly"
+    ],
+    "new": [
+      "-ksp_type",
+      "preonly"
+    ],
+    "base_reuse": [
+      "-ksp_type",
+      "fgmres",
+      "-ksp_norm_type",
+      "unpreconditioned",
+      "-ksp_rtol",
+      "1e-11",
+      "-ksp_atol",
+      "1e-14",
+      "-nonlinear_true_residual",
+      "-nonlinear_adaptive_pc",
+      "-nonlinear_pc_max_reuse",
+      "4"
+    ],
+    "new_reuse": [
+      "-ksp_type",
+      "fgmres",
+      "-ksp_norm_type",
+      "unpreconditioned",
+      "-ksp_rtol",
+      "1e-11",
+      "-ksp_atol",
+      "1e-14",
+      "-nonlinear_true_residual",
+      "-nonlinear_adaptive_pc",
+      "-nonlinear_pc_max_reuse",
+      "4"
+    ],
+    "fresh": [
+      "-ksp_type",
+      "fgmres",
+      "-ksp_norm_type",
+      "unpreconditioned",
+      "-ksp_rtol",
+      "1e-11",
+      "-ksp_atol",
+      "1e-14",
+      "-nonlinear_true_residual"
+    ],
+    "uncached": [
+      "-ksp_type",
+      "preonly",
+      "-fluid_geometry_cache_mb",
+      "0"
+    ],
+    "native_probe": [
+      "-ksp_type",
+      "fgmres",
+      "-ksp_norm_type",
+      "unpreconditioned",
+      "-ksp_rtol",
+      "1e-11",
+      "-ksp_atol",
+      "1e-14",
+      "-nonlinear_true_residual",
+      "-nonlinear_adaptive_pc",
+      "-nonlinear_pc_max_reuse",
+      "4",
+      "-nonlinear_pc_aij_probe",
+      "false"
+    ]
+  },
+  "common": [
+    "-solver_report",
+    "-linear_report",
+    "-pc_type",
+    "lu",
+    "-pc_factor_mat_solver_type",
+    "mumps"
+  ],
+  "binaries": {
+    "base": "e3722c7dde37ae294eda71e87b64b17cd30c375f88553c3653fcfd12a64ab6d8",
+    "new": "faebe9d0fb79da69fad3d03535e298a8c0390c3e52c3354b0ba050e626b2fbbe",
+    "clean_base": "9fc6f87a0a1a8eb69b2d6103a313cf3a749e93fba0f36481a220b91d72324486",
+    "clean_new": "6f212a68d76f44727b156c72ccd77d5110e3e87a4fdc7f6701f9261a96462260"
+  },
+  "cases": {
+    "tet": {
+      "input": {
+        "mesh": "mesh.msh",
+        "output": "solution.vtu",
+        "solver": {
+          "relative_tolerance": 1e-10,
+          "absolute_tolerance": 1e-12,
+          "maximum_iterations": 30
+        },
+        "fluid": {
+          "mode": "steady",
+          "density": 1,
+          "viscosity": 1,
+          "pressure_drop": 1
+        }
+      },
+      "cells": 3072,
+      "fsi": false,
+      "dual": false,
+      "mesh_sha256": {
+        "mesh.msh": "2cdb99c8bc7d306a9205623185c0a18e3d31aa32ab342201d78759eca8df317a"
+      },
+      "steps": 1,
+      "modes": {
+        "base": {
+          "ms": {
+            "physics": 106.813459,
+            "linear": 75.6832,
+            "assembly": 24.545749999999998,
+            "solve": 102.9195,
+            "setup": 0.75795,
+            "finalize": 0.54555,
+            "monitor": 0.0,
+            "PCSetUp": 68.9857,
+            "PCApply": 6.14005,
+            "MatLUFactorNum": 65.84945,
+            "element": 5.433950000000595,
+            "wall": 197.29091600004267
+          },
+          "counts": {
+            "linear_iterations": 3,
+            "jacobian_assemblies": 3,
+            "pc_refreshes": 0,
+            "pc_reuses": 0,
+            "pc_matrix_probes": 0,
+            "newton": 3,
+            "dofs": 2916,
+            "factorizations": 3,
+            "geometry_cached_cells": 0,
+            "geometry_rules": 0,
+            "geometry_bytes": 0
+          },
+          "stable_counts": true,
+          "max_field": 0.0,
+          "max_diagnostic": 0.0,
+          "max_linear_norm": 4.689405914651775e-16,
+          "last": {
+            "fluid_step": 1.0,
+            "time": 0.0,
+            "snes_iterations": 3.0,
+            "residual": 8.962470727279263e-17,
+            "time_order": 1.0,
+            "evaluation_time": 0.05,
+            "velocity_l2_error": 0.004598436927163843,
+            "divergence_l2": 0.0126003364383945,
+            "pressure_drop": 0.7640600724008356,
+            "inlet_flow": 0.08203124999999986,
+            "outlet_flow": 0.08203124999999986
+          }
+        },
+        "new": {
+          "ms": {
+            "physics": 109.34165550000002,
+            "linear": 78.19975,
+            "assembly": 24.192949999999996,
+            "solve": 104.8785,
+            "setup": 0.8654,
+            "finalize": 0.5798005,
+            "monitor": 0.0,
+            "PCSetUp": 71.4882,
+            "PCApply": 5.88825,
+            "MatLUFactorNum": 68.32209999999999,
+            "element": 5.3796505000009205,
+            "wall": 202.8278669999395
+          },
+          "counts": {
+            "linear_iterations": 3,
+            "jacobian_assemblies": 3,
+            "pc_refreshes": 0,
+            "pc_reuses": 0,
+            "pc_matrix_probes": 0,
+            "newton": 3,
+            "dofs": 2916,
+            "factorizations": 3,
+            "geometry_cached_cells": 0,
+            "geometry_rules": 0,
+            "geometry_bytes": 0
+          },
+          "stable_counts": true,
+          "max_field": 0.0,
+          "max_diagnostic": 0.0,
+          "max_linear_norm": 4.689405914651775e-16,
+          "last": {
+            "fluid_step": 1.0,
+            "time": 0.0,
+            "snes_iterations": 3.0,
+            "residual": 8.962470727279263e-17,
+            "time_order": 1.0,
+            "evaluation_time": 0.05,
+            "velocity_l2_error": 0.004598436927163843,
+            "divergence_l2": 0.0126003364383945,
+            "pressure_drop": 0.7640600724008356,
+            "inlet_flow": 0.08203124999999986,
+            "outlet_flow": 0.08203124999999986
+          }
+        },
+        "base_reuse": {
+          "ms": {
+            "physics": 95.338954,
+            "linear": 65.6377,
+            "assembly": 24.841099999999997,
+            "solve": 91.90034999999999,
+            "setup": 0.72265,
+            "finalize": 0.5991,
+            "monitor": 0.5668500000000001,
+            "PCSetUp": 51.92335,
+            "PCApply": 11.356100000000001,
+            "MatLUFactorNum": 48.84765,
+            "element": 5.446900000000766,
+            "wall": 182.27144949997864
+          },
+          "counts": {
+            "linear_iterations": 7,
+            "jacobian_assemblies": 3,
+            "pc_refreshes": 2,
+            "pc_reuses": 1,
+            "pc_matrix_probes": 3,
+            "newton": 3,
+            "dofs": 2916,
+            "factorizations": 2,
+            "geometry_cached_cells": 0,
+            "geometry_rules": 0,
+            "geometry_bytes": 0
+          },
+          "stable_counts": true,
+          "max_field": 4.440892098500626e-16,
+          "max_diagnostic": 1.2212453270876722e-15,
+          "max_linear_norm": 4.937775874424158e-16,
+          "last": {
+            "fluid_step": 1.0,
+            "time": 0.0,
+            "snes_iterations": 3.0,
+            "residual": 9.638844587217743e-17,
+            "time_order": 1.0,
+            "evaluation_time": 0.05,
+            "velocity_l2_error": 0.004598436927163843,
+            "divergence_l2": 0.01260033643839451,
+            "pressure_drop": 0.7640600724008368,
+            "inlet_flow": 0.08203124999999986,
+            "outlet_flow": 0.08203124999999986
+          }
+        },
+        "new_reuse": {
+          "ms": {
+            "physics": 98.5700085,
+            "linear": 67.31775,
+            "assembly": 25.017249999999997,
+            "solve": 94.99650000000001,
+            "setup": 0.73785,
+            "finalize": 0.5603005,
+            "monitor": 0.34395,
+            "PCSetUp": 51.899550000000005,
+            "PCApply": 13.31655,
+            "MatLUFactorNum": 48.16065,
+            "element": 5.123400000000828,
+            "wall": 189.5520079999642
+          },
+          "counts": {
+            "linear_iterations": 7,
+            "jacobian_assemblies": 3,
+            "pc_refreshes": 2,
+            "pc_reuses": 1,
+            "pc_matrix_probes": 3,
+            "newton": 3,
+            "dofs": 2916,
+            "factorizations": 2,
+            "geometry_cached_cells": 0,
+            "geometry_rules": 0,
+            "geometry_bytes": 0
+          },
+          "stable_counts": true,
+          "max_field": 4.440892098500626e-16,
+          "max_diagnostic": 1.2212453270876722e-15,
+          "max_linear_norm": 4.937775874424158e-16,
+          "last": {
+            "fluid_step": 1.0,
+            "time": 0.0,
+            "snes_iterations": 3.0,
+            "residual": 9.638831127305764e-17,
+            "time_order": 1.0,
+            "evaluation_time": 0.05,
+            "velocity_l2_error": 0.004598436927163843,
+            "divergence_l2": 0.01260033643839451,
+            "pressure_drop": 0.7640600724008368,
+            "inlet_flow": 0.08203124999999986,
+            "outlet_flow": 0.08203124999999986
+          }
+        },
+        "fresh": {
+          "ms": {
+            "physics": 113.00550450000001,
+            "linear": 79.55245,
+            "assembly": 25.303850000000004,
+            "solve": 108.93900000000001,
+            "setup": 0.7007504999999999,
+            "finalize": 0.69495,
+            "monitor": 0.0,
+            "PCSetUp": 69.77315,
+            "PCApply": 8.31475,
+            "MatLUFactorNum": 66.13065,
+            "element": 5.41625050000091,
+            "wall": 203.8256574999764
+          },
+          "counts": {
+            "linear_iterations": 3,
+            "jacobian_assemblies": 3,
+            "pc_refreshes": 0,
+            "pc_reuses": 0,
+            "pc_matrix_probes": 0,
+            "newton": 3,
+            "dofs": 2916,
+            "factorizations": 3,
+            "geometry_cached_cells": 0,
+            "geometry_rules": 0,
+            "geometry_bytes": 0
+          },
+          "stable_counts": true,
+          "max_field": 7.771561172376096e-16,
+          "max_diagnostic": 3.3306690738754696e-16,
+          "max_linear_norm": 4.937775874424158e-16,
+          "last": {
+            "fluid_step": 1.0,
+            "time": 0.0,
+            "snes_iterations": 3.0,
+            "residual": 9.262179628134784e-17,
+            "time_order": 1.0,
+            "evaluation_time": 0.05,
+            "velocity_l2_error": 0.004598436927163843,
+            "divergence_l2": 0.0126003364383945,
+            "pressure_drop": 0.764060072400836,
+            "inlet_flow": 0.08203124999999986,
+            "outlet_flow": 0.08203124999999986
+          }
+        }
+      },
+      "clean_delta": {
+        "base": {
+          "fluid/coordinates": 0.0,
+          "fluid/velocity": 0.0,
+          "fluid/pressure": 0.0,
+          "fluid/momentum_residual": 0.0
+        },
+        "new": {
+          "fluid/coordinates": 0.0,
+          "fluid/velocity": 0.0,
+          "fluid/pressure": 0.0,
+          "fluid/momentum_residual": 0.0
+        },
+        "new_reuse": {
+          "fluid/coordinates": 0.0,
+          "fluid/velocity": 0.0,
+          "fluid/pressure": 0.0,
+          "fluid/momentum_residual": 0.0
+        }
+      },
+      "clean_vs_base": {
+        "base": {
+          "fluid/coordinates": 0.0,
+          "fluid/velocity": 0.0,
+          "fluid/pressure": 0.0,
+          "fluid/momentum_residual": 0.0
+        },
+        "new": {
+          "fluid/coordinates": 0.0,
+          "fluid/velocity": 0.0,
+          "fluid/pressure": 0.0,
+          "fluid/momentum_residual": 0.0
+        },
+        "new_reuse": {
+          "fluid/coordinates": 0.0,
+          "fluid/velocity": 1.3877787807814457e-17,
+          "fluid/pressure": 4.440892098500626e-16,
+          "fluid/momentum_residual": 1.830189383088287e-17
+        }
+      }
+    },
+    "hex": {
+      "input": {
+        "mesh": "mesh.msh",
+        "output": "solution.vtu",
+        "solver": {
+          "relative_tolerance": 1e-10,
+          "absolute_tolerance": 1e-12,
+          "maximum_iterations": 30
+        },
+        "fluid": {
+          "mode": "steady",
+          "density": 1,
+          "viscosity": 1,
+          "pressure_drop": 1
+        }
+      },
+      "cells": 512,
+      "fsi": false,
+      "dual": false,
+      "mesh_sha256": {
+        "mesh.msh": "bb32827e062c17002dc6c1018282e6883227e0e66d0ee128011a8b8405083eab"
+      },
+      "steps": 1,
+      "modes": {
+        "base": {
+          "ms": {
+            "physics": 327.59105700000003,
+            "linear": 109.8075,
+            "assembly": 186.315,
+            "solve": 298.24300000000005,
+            "setup": 0.6628499999999999,
+            "finalize": 7.1781,
+            "monitor": 0.0,
+            "PCSetUp": 102.81615,
+            "PCApply": 6.9994499999999995,
+            "MatLUFactorNum": 98.08430000000001,
+            "element": 177.3997999999969,
+            "wall": 433.52044300002035
+          },
+          "counts": {
+            "linear_iterations": 3,
+            "jacobian_assemblies": 3,
+            "pc_refreshes": 0,
+            "pc_reuses": 0,
+            "pc_matrix_probes": 0,
+            "newton": 3,
+            "dofs": 2916,
+            "factorizations": 3,
+            "geometry_cached_cells": 0,
+            "geometry_rules": 0,
+            "geometry_bytes": 0
+          },
+          "stable_counts": true,
+          "max_field": 0.0,
+          "max_diagnostic": 0.0,
+          "max_linear_norm": 2.684046745667512e-16,
+          "last": {
+            "fluid_step": 1.0,
+            "time": 0.0,
+            "snes_iterations": 3.0,
+            "residual": 1.510908028758476e-16,
+            "time_order": 1.0,
+            "evaluation_time": 0.05,
+            "velocity_l2_error": 0.002570975053510856,
+            "divergence_l2": 0.005646850705890027,
+            "pressure_drop": 0.8723361694805207,
+            "inlet_flow": 0.08203125,
+            "outlet_flow": 0.08203125
+          }
+        },
+        "new": {
+          "ms": {
+            "physics": 267.555431,
+            "linear": 109.00999999999999,
+            "assembly": 130.8615,
+            "solve": 242.058,
+            "setup": 0.73345,
+            "finalize": 2.8280499999999997,
+            "monitor": 0.0,
+            "PCSetUp": 102.8525,
+            "PCApply": 6.14375,
+            "MatLUFactorNum": 97.37809999999999,
+            "element": 118.59988899999921,
+            "wall": 367.1287055000221
+          },
+          "counts": {
+            "linear_iterations": 3,
+            "jacobian_assemblies": 3,
+            "pc_refreshes": 0,
+            "pc_reuses": 0,
+            "pc_matrix_probes": 0,
+            "newton": 3,
+            "dofs": 2916,
+            "factorizations": 3,
+            "geometry_cached_cells": 512,
+            "geometry_rules": 1,
+            "geometry_bytes": 50344
+          },
+          "stable_counts": true,
+          "max_field": 0.0,
+          "max_diagnostic": 0.0,
+          "max_linear_norm": 2.684046745667512e-16,
+          "last": {
+            "fluid_step": 1.0,
+            "time": 0.0,
+            "snes_iterations": 3.0,
+            "residual": 1.510908028758476e-16,
+            "time_order": 1.0,
+            "evaluation_time": 0.05,
+            "velocity_l2_error": 0.002570975053510856,
+            "divergence_l2": 0.005646850705890027,
+            "pressure_drop": 0.8723361694805207,
+            "inlet_flow": 0.08203125,
+            "outlet_flow": 0.08203125
+          }
+        },
+        "base_reuse": {
+          "ms": {
+            "physics": 309.956055,
+            "linear": 91.9036,
+            "assembly": 183.01600000000002,
+            "solve": 276.82649999999995,
+            "setup": 0.7433500000000001,
+            "finalize": 7.5665000000000004,
+            "monitor": 1.5790000000000002,
+            "PCSetUp": 75.32705,
+            "PCApply": 14.0181,
+            "MatLUFactorNum": 70.9926,
+            "element": 175.42547599999583,
+            "wall": 419.7643395000341
+          },
+          "counts": {
+            "linear_iterations": 6,
+            "jacobian_assemblies": 3,
+            "pc_refreshes": 2,
+            "pc_reuses": 1,
+            "pc_matrix_probes": 3,
+            "newton": 3,
+            "dofs": 2916,
+            "factorizations": 2,
+            "geometry_cached_cells": 0,
+            "geometry_rules": 0,
+            "geometry_bytes": 0
+          },
+          "stable_counts": true,
+          "max_field": 7.993605777301127e-15,
+          "max_diagnostic": 5.551115123125783e-16,
+          "max_linear_norm": 5.2526505661320625e-15,
+          "last": {
+            "fluid_step": 1.0,
+            "time": 0.0,
+            "snes_iterations": 3.0,
+            "residual": 1.507329409093411e-16,
+            "time_order": 1.0,
+            "evaluation_time": 0.05,
+            "velocity_l2_error": 0.002570975053510856,
+            "divergence_l2": 0.005646850705890021,
+            "pressure_drop": 0.8723361694805213,
+            "inlet_flow": 0.08203125,
+            "outlet_flow": 0.08203125
+          }
+        },
+        "new_reuse": {
+          "ms": {
+            "physics": 255.4513975,
+            "linear": 95.91785,
+            "assembly": 130.1455,
+            "solve": 228.723,
+            "setup": 0.86855,
+            "finalize": 2.9846500000000002,
+            "monitor": 0.8369,
+            "PCSetUp": 77.2072,
+            "PCApply": 13.916250000000002,
+            "MatLUFactorNum": 72.26480000000001,
+            "element": 118.20553350000138,
+            "wall": 362.34000700000024
+          },
+          "counts": {
+            "linear_iterations": 6,
+            "jacobian_assemblies": 3,
+            "pc_refreshes": 2,
+            "pc_reuses": 1,
+            "pc_matrix_probes": 3,
+            "newton": 3,
+            "dofs": 2916,
+            "factorizations": 2,
+            "geometry_cached_cells": 512,
+            "geometry_rules": 1,
+            "geometry_bytes": 50344
+          },
+          "stable_counts": true,
+          "max_field": 7.993605777301127e-15,
+          "max_diagnostic": 5.551115123125783e-16,
+          "max_linear_norm": 5.2526505661320625e-15,
+          "last": {
+            "fluid_step": 1.0,
+            "time": 0.0,
+            "snes_iterations": 3.0,
+            "residual": 1.507329409093411e-16,
+            "time_order": 1.0,
+            "evaluation_time": 0.05,
+            "velocity_l2_error": 0.002570975053510856,
+            "divergence_l2": 0.005646850705890021,
+            "pressure_drop": 0.8723361694805213,
+            "inlet_flow": 0.08203125,
+            "outlet_flow": 0.08203125
+          }
+        },
+        "fresh": {
+          "ms": {
+            "physics": 283.82050849999996,
+            "linear": 117.1335,
+            "assembly": 132.87949999999998,
+            "solve": 254.90699999999998,
+            "setup": 0.9151994999999999,
+            "finalize": 2.8684499999999997,
+            "monitor": 0.0,
+            "PCSetUp": 107.74849999999999,
+            "PCApply": 7.147749999999999,
+            "MatLUFactorNum": 103.05024999999999,
+            "element": 118.7699209999993,
+            "wall": 389.82374249997065
+          },
+          "counts": {
+            "linear_iterations": 3,
+            "jacobian_assemblies": 3,
+            "pc_refreshes": 0,
+            "pc_reuses": 0,
+            "pc_matrix_probes": 0,
+            "newton": 3,
+            "dofs": 2916,
+            "factorizations": 3,
+            "geometry_cached_cells": 512,
+            "geometry_rules": 1,
+            "geometry_bytes": 50344
+          },
+          "stable_counts": true,
+          "max_field": 3.9968028886505635e-15,
+          "max_diagnostic": 2.220446049250313e-16,
+          "max_linear_norm": 2.8635163072833685e-16,
+          "last": {
+            "fluid_step": 1.0,
+            "time": 0.0,
+            "snes_iterations": 3.0,
+            "residual": 1.49890561096634e-16,
+            "time_order": 1.0,
+            "evaluation_time": 0.05,
+            "velocity_l2_error": 0.002570975053510856,
+            "divergence_l2": 0.00564685070589002,
+            "pressure_drop": 0.8723361694805205,
+            "inlet_flow": 0.08203125,
+            "outlet_flow": 0.08203125
+          }
+        },
+        "uncached": {
+          "ms": {
+            "physics": 302.0468595,
+            "linear": 110.0335,
+            "assembly": 157.776,
+            "solve": 271.7855,
+            "setup": 0.7565000000000001,
+            "finalize": 7.124099999999999,
+            "monitor": 0.0,
+            "PCSetUp": 102.48400000000001,
+            "PCApply": 7.4498500000000005,
+            "MatLUFactorNum": 98.15660000000001,
+            "element": 149.4565815000016,
+            "wall": 408.3689954999272
+          },
+          "counts": {
+            "linear_iterations": 3,
+            "jacobian_assemblies": 3,
+            "pc_refreshes": 0,
+            "pc_reuses": 0,
+            "pc_matrix_probes": 0,
+            "newton": 3,
+            "dofs": 2916,
+            "factorizations": 3,
+            "geometry_cached_cells": 0,
+            "geometry_rules": 0,
+            "geometry_bytes": 0
+          },
+          "stable_counts": true,
+          "max_field": 0.0,
+          "max_diagnostic": 0.0,
+          "max_linear_norm": 2.684046745667512e-16,
+          "last": {
+            "fluid_step": 1.0,
+            "time": 0.0,
+            "snes_iterations": 3.0,
+            "residual": 1.510908028758476e-16,
+            "time_order": 1.0,
+            "evaluation_time": 0.05,
+            "velocity_l2_error": 0.002570975053510856,
+            "divergence_l2": 0.005646850705890027,
+            "pressure_drop": 0.8723361694805207,
+            "inlet_flow": 0.08203125,
+            "outlet_flow": 0.08203125
+          }
+        }
+      },
+      "clean_delta": {
+        "base": {
+          "fluid/coordinates": 0.0,
+          "fluid/velocity": 0.0,
+          "fluid/pressure": 0.0,
+          "fluid/momentum_residual": 0.0
+        },
+        "new": {
+          "fluid/coordinates": 0.0,
+          "fluid/velocity": 0.0,
+          "fluid/pressure": 0.0,
+          "fluid/momentum_residual": 0.0
+        },
+        "new_reuse": {
+          "fluid/coordinates": 0.0,
+          "fluid/velocity": 2.0679515313825692e-25,
+          "fluid/pressure": 0.0,
+          "fluid/momentum_residual": 0.0
+        }
+      },
+      "clean_vs_base": {
+        "base": {
+          "fluid/coordinates": 0.0,
+          "fluid/velocity": 0.0,
+          "fluid/pressure": 0.0,
+          "fluid/momentum_residual": 0.0
+        },
+        "new": {
+          "fluid/coordinates": 0.0,
+          "fluid/velocity": 0.0,
+          "fluid/pressure": 0.0,
+          "fluid/momentum_residual": 0.0
+        },
+        "new_reuse": {
+          "fluid/coordinates": 0.0,
+          "fluid/velocity": 4.85722573273506e-17,
+          "fluid/pressure": 7.993605777301127e-15,
+          "fluid/momentum_residual": 1.249000902703301e-16
+        }
+      }
+    },
+    "hybrid": {
+      "input": {
+        "mesh": "mesh.msh",
+        "output": "solution.vtu",
+        "solver": {
+          "relative_tolerance": 1e-10,
+          "absolute_tolerance": 1e-12,
+          "maximum_iterations": 30
+        },
+        "fluid": {
+          "mode": "steady",
+          "density": 1,
+          "viscosity": 1,
+          "pressure_drop": 1
+        }
+      },
+      "cells": 1813,
+      "fsi": false,
+      "dual": false,
+      "mesh_sha256": {
+        "mesh.msh": "6ecaae5a63339d1f3282471b674c57d171c1604d46b92b742dcc2688c4605509"
+      },
+      "steps": 1,
+      "modes": {
+        "base": {
+          "ms": {
+            "physics": 236.59538999999998,
+            "linear": 72.55645,
+            "assembly": 142.966,
+            "solve": 217.74599999999998,
+            "setup": 0.69935,
+            "finalize": 6.1719,
+            "monitor": 0.0,
+            "PCSetUp": 66.73455,
+            "PCApply": 4.9222,
+            "MatLUFactorNum": 63.16479999999999,
+            "element": 129.64439600000665,
+            "wall": 332.36628600002405
+          },
+          "counts": {
+            "linear_iterations": 3,
+            "jacobian_assemblies": 3,
+            "pc_refreshes": 0,
+            "pc_reuses": 0,
+            "pc_matrix_probes": 0,
+            "newton": 3,
+            "dofs": 2920,
+            "factorizations": 3,
+            "geometry_cached_cells": 0,
+            "geometry_rules": 0,
+            "geometry_bytes": 0
+          },
+          "stable_counts": true,
+          "max_field": 0.0,
+          "max_diagnostic": 0.0,
+          "max_linear_norm": 4.1088738639744154e-16,
+          "last": {
+            "fluid_step": 1.0,
+            "time": 0.0,
+            "snes_iterations": 3.0,
+            "residual": 1.282413374253986e-16,
+            "time_order": 1.0,
+            "evaluation_time": 0.05,
+            "velocity_l2_error": 0.003643840118434176,
+            "divergence_l2": 0.008602291447697976,
+            "pressure_drop": 0.867248457804127,
+            "inlet_flow": 0.08203124999999999,
+            "outlet_flow": 0.08203124999999999
+          }
+        },
+        "new": {
+          "ms": {
+            "physics": 198.38479599999997,
+            "linear": 76.49164999999999,
+            "assembly": 105.71449999999999,
+            "solve": 180.801,
+            "setup": 0.76005,
+            "finalize": 2.6525000000000003,
+            "monitor": 0.0,
+            "PCSetUp": 70.31155,
+            "PCApply": 6.32125,
+            "MatLUFactorNum": 66.3923,
+            "element": 89.0723985000083,
+            "wall": 292.5508950000335
+          },
+          "counts": {
+            "linear_iterations": 3,
+            "jacobian_assemblies": 3,
+            "pc_refreshes": 0,
+            "pc_reuses": 0,
+            "pc_matrix_probes": 0,
+            "newton": 3,
+            "dofs": 2920,
+            "factorizations": 3,
+            "geometry_cached_cells": 517,
+            "geometry_rules": 13,
+            "geometry_bytes": 469432
+          },
+          "stable_counts": true,
+          "max_field": 0.0,
+          "max_diagnostic": 0.0,
+          "max_linear_norm": 4.1088738639744154e-16,
+          "last": {
+            "fluid_step": 1.0,
+            "time": 0.0,
+            "snes_iterations": 3.0,
+            "residual": 1.282413374253986e-16,
+            "time_order": 1.0,
+            "evaluation_time": 0.05,
+            "velocity_l2_error": 0.003643840118434176,
+            "divergence_l2": 0.008602291447697976,
+            "pressure_drop": 0.867248457804127,
+            "inlet_flow": 0.08203124999999999,
+            "outlet_flow": 0.08203124999999999
+          }
+        },
+        "base_reuse": {
+          "ms": {
+            "physics": 240.259993,
+            "linear": 66.43894999999999,
+            "assembly": 146.9575,
+            "solve": 220.49949999999998,
+            "setup": 0.8434499999999999,
+            "finalize": 6.74675,
+            "monitor": 1.0207,
+            "PCSetUp": 52.591150000000006,
+            "PCApply": 10.236,
+            "MatLUFactorNum": 48.969150000000006,
+            "element": 133.60899600000388,
+            "wall": 339.7341895000068
+          },
+          "counts": {
+            "linear_iterations": 6,
+            "jacobian_assemblies": 3,
+            "pc_refreshes": 2,
+            "pc_reuses": 1,
+            "pc_matrix_probes": 3,
+            "newton": 3,
+            "dofs": 2920,
+            "factorizations": 2,
+            "geometry_cached_cells": 0,
+            "geometry_rules": 0,
+            "geometry_bytes": 0
+          },
+          "stable_counts": true,
+          "max_field": 1.3322676295501878e-14,
+          "max_diagnostic": 6.661338147750939e-16,
+          "max_linear_norm": 7.04020032993338e-15,
+          "last": {
+            "fluid_step": 1.0,
+            "time": 0.0,
+            "snes_iterations": 3.0,
+            "residual": 1.331695933667253e-16,
+            "time_order": 1.0,
+            "evaluation_time": 0.05,
+            "velocity_l2_error": 0.003643840118434176,
+            "divergence_l2": 0.008602291447697976,
+            "pressure_drop": 0.8672484578041263,
+            "inlet_flow": 0.08203124999999999,
+            "outlet_flow": 0.08203124999999999
+          }
+        },
+        "new_reuse": {
+          "ms": {
+            "physics": 184.52954550000004,
+            "linear": 61.2577,
+            "assembly": 105.4525,
+            "solve": 169.0025,
+            "setup": 0.7993,
+            "finalize": 2.63655,
+            "monitor": 0.53465,
+            "PCSetUp": 48.76435,
+            "PCApply": 9.58225,
+            "MatLUFactorNum": 45.2764,
+            "element": 89.88534750000959,
+            "wall": 285.0243430000319
+          },
+          "counts": {
+            "linear_iterations": 6,
+            "jacobian_assemblies": 3,
+            "pc_refreshes": 2,
+            "pc_reuses": 1,
+            "pc_matrix_probes": 3,
+            "newton": 3,
+            "dofs": 2920,
+            "factorizations": 2,
+            "geometry_cached_cells": 517,
+            "geometry_rules": 13,
+            "geometry_bytes": 469432
+          },
+          "stable_counts": true,
+          "max_field": 1.3322676295501878e-14,
+          "max_diagnostic": 6.661338147750939e-16,
+          "max_linear_norm": 7.040200330861047e-15,
+          "last": {
+            "fluid_step": 1.0,
+            "time": 0.0,
+            "snes_iterations": 3.0,
+            "residual": 1.331695933667253e-16,
+            "time_order": 1.0,
+            "evaluation_time": 0.05,
+            "velocity_l2_error": 0.003643840118434176,
+            "divergence_l2": 0.008602291447697976,
+            "pressure_drop": 0.8672484578041263,
+            "inlet_flow": 0.08203124999999999,
+            "outlet_flow": 0.08203124999999999
+          }
+        },
+        "fresh": {
+          "ms": {
+            "physics": 198.5921435,
+            "linear": 76.7554,
+            "assembly": 103.5825,
+            "solve": 183.2335,
+            "setup": 0.82745,
+            "finalize": 2.5331,
+            "monitor": 0.0,
+            "PCSetUp": 69.27674999999999,
+            "PCApply": 6.102150000000001,
+            "MatLUFactorNum": 65.15395000000001,
+            "element": 86.15054850000604,
+            "wall": 297.86824500001785
+          },
+          "counts": {
+            "linear_iterations": 3,
+            "jacobian_assemblies": 3,
+            "pc_refreshes": 0,
+            "pc_reuses": 0,
+            "pc_matrix_probes": 0,
+            "newton": 3,
+            "dofs": 2920,
+            "factorizations": 3,
+            "geometry_cached_cells": 517,
+            "geometry_rules": 13,
+            "geometry_bytes": 469432
+          },
+          "stable_counts": true,
+          "max_field": 5.329070518200751e-15,
+          "max_diagnostic": 1.1102230246251565e-16,
+          "max_linear_norm": 4.423170611428685e-16,
+          "last": {
+            "fluid_step": 1.0,
+            "time": 0.0,
+            "snes_iterations": 3.0,
+            "residual": 1.292361807561158e-16,
+            "time_order": 1.0,
+            "evaluation_time": 0.05,
+            "velocity_l2_error": 0.003643840118434177,
+            "divergence_l2": 0.00860229144769798,
+            "pressure_drop": 0.8672484578041271,
+            "inlet_flow": 0.08203124999999999,
+            "outlet_flow": 0.08203124999999999
+          }
+        },
+        "uncached": {
+          "ms": {
+            "physics": 216.456696,
+            "linear": 72.49695,
+            "assembly": 124.3325,
+            "solve": 197.6615,
+            "setup": 0.6668499999999999,
+            "finalize": 5.8881499999999996,
+            "monitor": 0.0,
+            "PCSetUp": 66.7246,
+            "PCApply": 5.8731,
+            "MatLUFactorNum": 62.2678,
+            "element": 111.30239750000747,
+            "wall": 315.801840000006
+          },
+          "counts": {
+            "linear_iterations": 3,
+            "jacobian_assemblies": 3,
+            "pc_refreshes": 0,
+            "pc_reuses": 0,
+            "pc_matrix_probes": 0,
+            "newton": 3,
+            "dofs": 2920,
+            "factorizations": 3,
+            "geometry_cached_cells": 0,
+            "geometry_rules": 0,
+            "geometry_bytes": 0
+          },
+          "stable_counts": true,
+          "max_field": 0.0,
+          "max_diagnostic": 0.0,
+          "max_linear_norm": 4.1088738639744154e-16,
+          "last": {
+            "fluid_step": 1.0,
+            "time": 0.0,
+            "snes_iterations": 3.0,
+            "residual": 1.282413374253986e-16,
+            "time_order": 1.0,
+            "evaluation_time": 0.05,
+            "velocity_l2_error": 0.003643840118434176,
+            "divergence_l2": 0.008602291447697976,
+            "pressure_drop": 0.867248457804127,
+            "inlet_flow": 0.08203124999999999,
+            "outlet_flow": 0.08203124999999999
+          }
+        }
+      },
+      "clean_delta": {
+        "base": {
+          "fluid/coordinates": 0.0,
+          "fluid/velocity": 0.0,
+          "fluid/pressure": 0.0,
+          "fluid/momentum_residual": 0.0
+        },
+        "new": {
+          "fluid/coordinates": 0.0,
+          "fluid/velocity": 0.0,
+          "fluid/pressure": 0.0,
+          "fluid/momentum_residual": 0.0
+        },
+        "new_reuse": {
+          "fluid/coordinates": 0.0,
+          "fluid/velocity": 0.0,
+          "fluid/pressure": 0.0,
+          "fluid/momentum_residual": 0.0
+        }
+      },
+      "clean_vs_base": {
+        "base": {
+          "fluid/coordinates": 0.0,
+          "fluid/velocity": 0.0,
+          "fluid/pressure": 0.0,
+          "fluid/momentum_residual": 0.0
+        },
+        "new": {
+          "fluid/coordinates": 0.0,
+          "fluid/velocity": 0.0,
+          "fluid/pressure": 0.0,
+          "fluid/momentum_residual": 0.0
+        },
+        "new_reuse": {
+          "fluid/coordinates": 0.0,
+          "fluid/velocity": 4.515702048402126e-17,
+          "fluid/pressure": 1.3322676295501878e-14,
+          "fluid/momentum_residual": 2.185751579730777e-16
+        }
+      }
+    },
+    "transient": {
+      "input": {
+        "mesh": "mesh.msh",
+        "output": "solution.vtu",
+        "solver": {
+          "relative_tolerance": 1e-10,
+          "absolute_tolerance": 1e-12,
+          "maximum_iterations": 30
+        },
+        "fluid": {
+          "mode": "transient",
+          "density": 1,
+          "viscosity": 1,
+          "pressure_drop": 1,
+          "dt": 0.03125,
+          "steps": 5,
+          "ramp_time": 0.0625
+        }
+      },
+      "cells": 125,
+      "fsi": false,
+      "dual": false,
+      "mesh_sha256": {
+        "mesh.msh": "365213383dc0c639c970a77297f6fc95b1b5e99896290ca11b9627c7f2468581"
+      },
+      "steps": 5,
+      "modes": {
+        "base": {
+          "ms": {
+            "physics": 262.2061455,
+            "linear": 63.98895,
+            "assembly": 176.72914649999998,
+            "solve": 243.8973465,
+            "setup": 1.0785,
+            "finalize": 8.85305,
+            "monitor": 0.0,
+            "PCSetUp": 58.06805,
+            "PCApply": 5.58585,
+            "MatLUFactorNum": 56.0599,
+            "element": 169.8150000000007,
+            "wall": 356.6308519999666
+          },
+          "counts": {
+            "linear_iterations": 11,
+            "jacobian_assemblies": 11,
+            "pc_refreshes": 0,
+            "pc_reuses": 0,
+            "pc_matrix_probes": 0,
+            "newton": 11,
+            "dofs": 864,
+            "factorizations": 11,
+            "geometry_cached_cells": 0,
+            "geometry_rules": 0,
+            "geometry_bytes": 0
+          },
+          "stable_counts": true,
+          "max_field": 0.0,
+          "max_diagnostic": 0.0,
+          "max_linear_norm": 1.278504685717238e-16,
+          "last": {
+            "fluid_step": 5.0,
+            "time": 0.15625,
+            "snes_iterations": 2.0,
+            "residual": 1.739437571698677e-16,
+            "time_order": 1.0,
+            "evaluation_time": 0.15625,
+            "velocity_l2_error": 0.00627555890948535,
+            "divergence_l2": 0.01109078633583433,
+            "pressure_drop": 0.7876738763276359,
+            "inlet_flow": 0.07999999999999996,
+            "outlet_flow": 0.07999999999999996
+          }
+        },
+        "new": {
+          "ms": {
+            "physics": 201.71005199999996,
+            "linear": 60.59185,
+            "assembly": 124.76370049999998,
+            "solve": 188.63720150000003,
+            "setup": 0.8457,
+            "finalize": 3.9521499999999996,
+            "monitor": 0.0,
+            "PCSetUp": 55.47125,
+            "PCApply": 4.85925,
+            "MatLUFactorNum": 53.567550000000004,
+            "element": 114.51645050000053,
+            "wall": 289.82560100007504
+          },
+          "counts": {
+            "linear_iterations": 11,
+            "jacobian_assemblies": 11,
+            "pc_refreshes": 0,
+            "pc_reuses": 0,
+            "pc_matrix_probes": 0,
+            "newton": 11,
+            "dofs": 864,
+            "factorizations": 11,
+            "geometry_cached_cells": 125,
+            "geometry_rules": 27,
+            "geometry_bytes": 1359288
+          },
+          "stable_counts": true,
+          "max_field": 0.0,
+          "max_diagnostic": 0.0,
+          "max_linear_norm": 1.278504685717238e-16,
+          "last": {
+            "fluid_step": 5.0,
+            "time": 0.15625,
+            "snes_iterations": 2.0,
+            "residual": 1.739437571698677e-16,
+            "time_order": 1.0,
+            "evaluation_time": 0.15625,
+            "velocity_l2_error": 0.00627555890948535,
+            "divergence_l2": 0.01109078633583433,
+            "pressure_drop": 0.7876738763276359,
+            "inlet_flow": 0.07999999999999996,
+            "outlet_flow": 0.07999999999999996
+          }
+        },
+        "base_reuse": {
+          "ms": {
+            "physics": 243.59260100000003,
+            "linear": 45.2516,
+            "assembly": 177.73695,
+            "solve": 224.37715,
+            "setup": 0.8681500000000001,
+            "finalize": 9.538,
+            "monitor": 1.0776499999999998,
+            "PCSetUp": 25.058999999999997,
+            "PCApply": 14.90785,
+            "MatLUFactorNum": 22.62725,
+            "element": 170.51685100000037,
+            "wall": 340.7838025000274
+          },
+          "counts": {
+            "linear_iterations": 25,
+            "jacobian_assemblies": 11,
+            "pc_refreshes": 4,
+            "pc_reuses": 7,
+            "pc_matrix_probes": 11,
+            "newton": 11,
+            "dofs": 864,
+            "factorizations": 4,
+            "geometry_cached_cells": 0,
+            "geometry_rules": 0,
+            "geometry_bytes": 0
+          },
+          "stable_counts": true,
+          "max_field": 2.886579864025407e-15,
+          "max_diagnostic": 1.5543122344752192e-15,
+          "max_linear_norm": 6.349010540292203e-13,
+          "last": {
+            "fluid_step": 5.0,
+            "time": 0.15625,
+            "snes_iterations": 2.0,
+            "residual": 2.042566613168403e-16,
+            "time_order": 1.0,
+            "evaluation_time": 0.15625,
+            "velocity_l2_error": 0.00627555890948535,
+            "divergence_l2": 0.01109078633583433,
+            "pressure_drop": 0.7876738763276374,
+            "inlet_flow": 0.07999999999999996,
+            "outlet_flow": 0.07999999999999996
+          }
+        },
+        "new_reuse": {
+          "ms": {
+            "physics": 181.870301,
+            "linear": 39.234801,
+            "assembly": 126.14514999999999,
+            "solve": 168.9053505,
+            "setup": 0.8135,
+            "finalize": 3.84925,
+            "monitor": 0.69045,
+            "PCSetUp": 22.438149999999997,
+            "PCApply": 13.027050000000001,
+            "MatLUFactorNum": 20.698849999999997,
+            "element": 115.33095050000031,
+            "wall": 272.09195250003404
+          },
+          "counts": {
+            "linear_iterations": 25,
+            "jacobian_assemblies": 11,
+            "pc_refreshes": 4,
+            "pc_reuses": 7,
+            "pc_matrix_probes": 11,
+            "newton": 11,
+            "dofs": 864,
+            "factorizations": 4,
+            "geometry_cached_cells": 125,
+            "geometry_rules": 27,
+            "geometry_bytes": 1359288
+          },
+          "stable_counts": true,
+          "max_field": 2.886579864025407e-15,
+          "max_diagnostic": 1.5543122344752192e-15,
+          "max_linear_norm": 6.349010540292203e-13,
+          "last": {
+            "fluid_step": 5.0,
+            "time": 0.15625,
+            "snes_iterations": 2.0,
+            "residual": 2.042566613168403e-16,
+            "time_order": 1.0,
+            "evaluation_time": 0.15625,
+            "velocity_l2_error": 0.00627555890948535,
+            "divergence_l2": 0.01109078633583433,
+            "pressure_drop": 0.7876738763276374,
+            "inlet_flow": 0.07999999999999996,
+            "outlet_flow": 0.07999999999999996
+          }
+        },
+        "fresh": {
+          "ms": {
+            "physics": 206.312952,
+            "linear": 65.45075,
+            "assembly": 125.9858005,
+            "solve": 191.42470150000003,
+            "setup": 0.8166,
+            "finalize": 4.479699999999999,
+            "monitor": 0.0,
+            "PCSetUp": 57.27565,
+            "PCApply": 5.159999999999999,
+            "MatLUFactorNum": 55.202149999999996,
+            "element": 116.25870050000026,
+            "wall": 302.56895249999616
+          },
+          "counts": {
+            "linear_iterations": 11,
+            "jacobian_assemblies": 11,
+            "pc_refreshes": 0,
+            "pc_reuses": 0,
+            "pc_matrix_probes": 0,
+            "newton": 11,
+            "dofs": 864,
+            "factorizations": 11,
+            "geometry_cached_cells": 125,
+            "geometry_rules": 27,
+            "geometry_bytes": 1359288
+          },
+          "stable_counts": true,
+          "max_field": 2.220446049250313e-15,
+          "max_diagnostic": 4.440892098500626e-16,
+          "max_linear_norm": 1.275059137972834e-16,
+          "last": {
+            "fluid_step": 5.0,
+            "time": 0.15625,
+            "snes_iterations": 2.0,
+            "residual": 2.05407152495638e-16,
+            "time_order": 1.0,
+            "evaluation_time": 0.15625,
+            "velocity_l2_error": 0.00627555890948535,
+            "divergence_l2": 0.01109078633583433,
+            "pressure_drop": 0.7876738763276363,
+            "inlet_flow": 0.07999999999999996,
+            "outlet_flow": 0.07999999999999996
+          }
+        },
+        "uncached": {
+          "ms": {
+            "physics": 227.07575149999997,
+            "linear": 59.0996,
+            "assembly": 147.607401,
+            "solve": 209.719101,
+            "setup": 0.7511,
+            "finalize": 8.5738,
+            "monitor": 0.0,
+            "PCSetUp": 53.486149999999995,
+            "PCApply": 5.81745,
+            "MatLUFactorNum": 51.7647,
+            "element": 142.51840150000046,
+            "wall": 323.42845149997856
+          },
+          "counts": {
+            "linear_iterations": 11,
+            "jacobian_assemblies": 11,
+            "pc_refreshes": 0,
+            "pc_reuses": 0,
+            "pc_matrix_probes": 0,
+            "newton": 11,
+            "dofs": 864,
+            "factorizations": 11,
+            "geometry_cached_cells": 0,
+            "geometry_rules": 0,
+            "geometry_bytes": 0
+          },
+          "stable_counts": true,
+          "max_field": 0.0,
+          "max_diagnostic": 0.0,
+          "max_linear_norm": 1.278504685717238e-16,
+          "last": {
+            "fluid_step": 5.0,
+            "time": 0.15625,
+            "snes_iterations": 2.0,
+            "residual": 1.739437571698677e-16,
+            "time_order": 1.0,
+            "evaluation_time": 0.15625,
+            "velocity_l2_error": 0.00627555890948535,
+            "divergence_l2": 0.01109078633583433,
+            "pressure_drop": 0.7876738763276359,
+            "inlet_flow": 0.07999999999999996,
+            "outlet_flow": 0.07999999999999996
+          }
+        },
+        "native_probe": {
+          "ms": {
+            "physics": 181.82645100000002,
+            "linear": 38.1863505,
+            "assembly": 125.02210099999999,
+            "solve": 168.318751,
+            "setup": 0.9050999999999999,
+            "finalize": 4.19705,
+            "monitor": 1.24085,
+            "PCSetUp": 22.22405,
+            "PCApply": 13.1641,
+            "MatLUFactorNum": 20.5821,
+            "element": 115.6905510000004,
+            "wall": 278.9029029999597
+          },
+          "counts": {
+            "linear_iterations": 25,
+            "jacobian_assemblies": 11,
+            "pc_refreshes": 4,
+            "pc_reuses": 7,
+            "pc_matrix_probes": 11,
+            "newton": 11,
+            "dofs": 864,
+            "factorizations": 4,
+            "geometry_cached_cells": 125,
+            "geometry_rules": 27,
+            "geometry_bytes": 1359288
+          },
+          "stable_counts": true,
+          "max_field": 2.886579864025407e-15,
+          "max_diagnostic": 1.5543122344752192e-15,
+          "max_linear_norm": 6.349010540292203e-13,
+          "last": {
+            "fluid_step": 5.0,
+            "time": 0.15625,
+            "snes_iterations": 2.0,
+            "residual": 2.042566613168403e-16,
+            "time_order": 1.0,
+            "evaluation_time": 0.15625,
+            "velocity_l2_error": 0.00627555890948535,
+            "divergence_l2": 0.01109078633583433,
+            "pressure_drop": 0.7876738763276374,
+            "inlet_flow": 0.07999999999999996,
+            "outlet_flow": 0.07999999999999996
+          }
+        }
+      },
+      "clean_delta": {
+        "base": {
+          "fluid/coordinates": 0.0,
+          "fluid/velocity": 0.0,
+          "fluid/pressure": 0.0,
+          "fluid/momentum_residual": 0.0
+        },
+        "new": {
+          "fluid/coordinates": 0.0,
+          "fluid/velocity": 0.0,
+          "fluid/pressure": 0.0,
+          "fluid/momentum_residual": 0.0
+        },
+        "new_reuse": {
+          "fluid/coordinates": 0.0,
+          "fluid/velocity": 0.0,
+          "fluid/pressure": 0.0,
+          "fluid/momentum_residual": 0.0
+        }
+      },
+      "clean_vs_base": {
+        "base": {
+          "fluid/coordinates": 0.0,
+          "fluid/velocity": 0.0,
+          "fluid/pressure": 0.0,
+          "fluid/momentum_residual": 0.0
+        },
+        "new": {
+          "fluid/coordinates": 0.0,
+          "fluid/velocity": 0.0,
+          "fluid/pressure": 0.0,
+          "fluid/momentum_residual": 0.0
+        },
+        "new_reuse": {
+          "fluid/coordinates": 0.0,
+          "fluid/velocity": 2.7755575615628914e-17,
+          "fluid/pressure": 2.886579864025407e-15,
+          "fluid/momentum_residual": 1.214306433183765e-16
+        }
+      }
+    },
+    "rigid": {
+      "input": {
+        "mesh": "mesh.msh",
+        "output": "solution.vtu",
+        "solver": {
+          "relative_tolerance": 1e-10,
+          "absolute_tolerance": 1e-12,
+          "maximum_iterations": 30
+        },
+        "fsi": {
+          "dt": 0.02,
+          "steps": 5,
+          "mass": 2,
+          "stiffness": 5,
+          "damping": 0.3,
+          "pressure": 1,
+          "density": 1,
+          "viscosity": 1
+        }
+      },
+      "cells": 384,
+      "fsi": true,
+      "dual": false,
+      "mesh_sha256": {
+        "mesh.msh": "d71de16854c7157851b959b37939403e51cc6b87315e03b00feeab5e9b3b2091"
+      },
+      "steps": 5,
+      "modes": {
+        "base": {
+          "ms": {
+            "physics": 56.595453,
+            "linear": 25.971451,
+            "assembly": 18.807700999999998,
+            "solve": 46.356702,
+            "setup": 0.6919,
+            "finalize": 0.8291999999999999,
+            "monitor": 0.0,
+            "PCSetUp": 23.2623,
+            "PCApply": 2.4266,
+            "MatLUFactorNum": 21.8284,
+            "FSIFluidRes": 1.4143000000000001,
+            "FSIFluidAleJac": 11.9721,
+            "FSISolidRes": 0.0,
+            "FSISolidJac": 0.0,
+            "element": 13.2934,
+            "tangent": 11.9721,
+            "wall": 137.7036519999706
+          },
+          "counts": {
+            "linear_iterations": 10,
+            "jacobian_assemblies": 10,
+            "pc_refreshes": 0,
+            "pc_reuses": 0,
+            "pc_matrix_probes": 0,
+            "newton": 10,
+            "dofs": 511,
+            "factorizations": 10
+          },
+          "stable_counts": true,
+          "max_field": 0.0,
+          "max_diagnostic": 0.0,
+          "max_linear_norm": 3.4306128827672503e-16,
+          "last": {
+            "fsi_step": 5.0,
+            "time": 0.1,
+            "accepted_dt": 0.02,
+            "evaluation_time": 0.1,
+            "applied_pressure": 1.0,
+            "position": 0.001984133521345706,
+            "velocity": 0.03297023486043227,
+            "fluid_force": 0.672838681804816,
+            "body_balance": 2.384759056894836e-13,
+            "snes_iterations": 2.0,
+            "interface_power": 0.022183649362288456,
+            "body_power": 0.0221836493622963,
+            "power_balance": 7.844419558367122e-15,
+            "area_displacement_x": 0.001984133521345707,
+            "area_displacement_y": 0.0,
+            "endpoint_min_fluid_j": 1.001984133521346,
+            "endpoint_min_solid_j": 1.0,
+            "residual": 7.795724733983105e-13,
+            "time_order": 1.0
+          }
+        },
+        "new": {
+          "ms": {
+            "physics": 50.707302500000004,
+            "linear": 25.8690515,
+            "assembly": 13.87355,
+            "solve": 41.012601499999995,
+            "setup": 0.9133500000000001,
+            "finalize": 0.78725,
+            "monitor": 0.0,
+            "PCSetUp": 23.511499999999998,
+            "PCApply": 2.3255500000000002,
+            "MatLUFactorNum": 22.546749999999996,
+            "FSIFluidRes": 1.50925,
+            "FSIFluidAleJac": 7.7215,
+            "FSISolidRes": 0.0,
+            "FSISolidJac": 0.0,
+            "element": 9.230749999999999,
+            "tangent": 7.7215,
+            "wall": 136.0061020000103
+          },
+          "counts": {
+            "linear_iterations": 10,
+            "jacobian_assemblies": 10,
+            "pc_refreshes": 0,
+            "pc_reuses": 0,
+            "pc_matrix_probes": 0,
+            "newton": 10,
+            "dofs": 511,
+            "factorizations": 10
+          },
+          "stable_counts": true,
+          "max_field": 1.1102230246251565e-16,
+          "max_diagnostic": 3.3306690738754696e-16,
+          "max_linear_norm": 3.4306128827672503e-16,
+          "last": {
+            "fsi_step": 5.0,
+            "time": 0.1,
+            "accepted_dt": 0.02,
+            "evaluation_time": 0.1,
+            "applied_pressure": 1.0,
+            "position": 0.001984133521345706,
+            "velocity": 0.03297023486043227,
+            "fluid_force": 0.6728386818048159,
+            "body_balance": 2.382538610845586e-13,
+            "snes_iterations": 2.0,
+            "interface_power": 0.02218364936228845,
+            "body_power": 0.02218364936229629,
+            "power_balance": 7.840950111415168e-15,
+            "area_displacement_x": 0.001984133521345707,
+            "area_displacement_y": 0.0,
+            "endpoint_min_fluid_j": 1.001984133521346,
+            "endpoint_min_solid_j": 1.0,
+            "residual": 7.795180231183953e-13,
+            "time_order": 1.0
+          }
+        },
+        "base_reuse": {
+          "ms": {
+            "physics": 39.9094505,
+            "linear": 12.3448005,
+            "assembly": 17.866300000000003,
+            "solve": 30.934700499999998,
+            "setup": 0.7355,
+            "finalize": 0.7685000000000001,
+            "monitor": 0.27835000000000004,
+            "PCSetUp": 7.2250000000000005,
+            "PCApply": 4.1069,
+            "MatLUFactorNum": 6.28885,
+            "FSIFluidRes": 1.31785,
+            "FSIFluidAleJac": 11.7263,
+            "FSISolidRes": 0.0,
+            "FSISolidJac": 0.0,
+            "element": 13.07235,
+            "tangent": 11.7263,
+            "wall": 121.78435649997255
+          },
+          "counts": {
+            "linear_iterations": 24,
+            "jacobian_assemblies": 10,
+            "pc_refreshes": 3,
+            "pc_reuses": 7,
+            "pc_matrix_probes": 10,
+            "newton": 10,
+            "dofs": 511,
+            "factorizations": 3
+          },
+          "stable_counts": true,
+          "max_field": 2.375877272697835e-14,
+          "max_diagnostic": 5.551115123125783e-15,
+          "max_linear_norm": 1.998341667850491e-12,
+          "last": {
+            "fsi_step": 5.0,
+            "time": 0.1,
+            "accepted_dt": 0.02,
+            "evaluation_time": 0.1,
+            "applied_pressure": 1.0,
+            "position": 0.001984133521345704,
+            "velocity": 0.03297023486043222,
+            "fluid_force": 0.6728386818048104,
+            "body_balance": 2.3880897259687117e-13,
+            "snes_iterations": 2.0,
+            "interface_power": 0.02218364936228822,
+            "body_power": 0.022183649362296096,
+            "power_balance": 7.875644580934704e-15,
+            "area_displacement_x": 0.001984133521345703,
+            "area_displacement_y": 0.0,
+            "endpoint_min_fluid_j": 1.001984133521346,
+            "endpoint_min_solid_j": 1.0,
+            "residual": 7.793471535554667e-13,
+            "time_order": 1.0
+          }
+        },
+        "new_reuse": {
+          "ms": {
+            "physics": 36.3252015,
+            "linear": 12.4395005,
+            "assembly": 13.2356,
+            "solve": 26.6899,
+            "setup": 0.8363005000000001,
+            "finalize": 0.7535000000000001,
+            "monitor": 0.1273,
+            "PCSetUp": 7.10605,
+            "PCApply": 4.0538,
+            "MatLUFactorNum": 6.25165,
+            "FSIFluidRes": 1.3449,
+            "FSIFluidAleJac": 7.650449999999999,
+            "FSISolidRes": 0.0,
+            "FSISolidJac": 0.0,
+            "element": 8.98095,
+            "tangent": 7.650449999999999,
+            "wall": 117.19665649997069
+          },
+          "counts": {
+            "linear_iterations": 24,
+            "jacobian_assemblies": 10,
+            "pc_refreshes": 3,
+            "pc_reuses": 7,
+            "pc_matrix_probes": 10,
+            "newton": 10,
+            "dofs": 511,
+            "factorizations": 3
+          },
+          "stable_counts": true,
+          "max_field": 2.3647750424515834e-14,
+          "max_diagnostic": 5.440092820663267e-15,
+          "max_linear_norm": 1.9983349066786123e-12,
+          "last": {
+            "fsi_step": 5.0,
+            "time": 0.1,
+            "accepted_dt": 0.02,
+            "evaluation_time": 0.1,
+            "applied_pressure": 1.0,
+            "position": 0.0019841335213457044,
+            "velocity": 0.03297023486043222,
+            "fluid_force": 0.6728386818048105,
+            "body_balance": 2.3869795029440866e-13,
+            "snes_iterations": 2.0,
+            "interface_power": 0.022183649362288223,
+            "body_power": 0.022183649362296096,
+            "power_balance": 7.87217513398275e-15,
+            "area_displacement_x": 0.0019841335213457035,
+            "area_displacement_y": 0.0,
+            "endpoint_min_fluid_j": 1.001984133521346,
+            "endpoint_min_solid_j": 1.0,
+            "residual": 7.793252640543887e-13,
+            "time_order": 1.0
+          }
+        },
+        "fresh": {
+          "ms": {
+            "physics": 52.733802999999995,
+            "linear": 27.4329515,
+            "assembly": 14.2815,
+            "solve": 42.9429515,
+            "setup": 0.7895000000000001,
+            "finalize": 0.8718,
+            "monitor": 0.0,
+            "PCSetUp": 23.77615,
+            "PCApply": 2.3201000000000005,
+            "MatLUFactorNum": 22.5215,
+            "FSIFluidRes": 1.5528,
+            "FSIFluidAleJac": 7.9199,
+            "FSISolidRes": 0.0,
+            "FSISolidJac": 0.0,
+            "element": 9.47665,
+            "tangent": 7.9199,
+            "wall": 133.01740750006275
+          },
+          "counts": {
+            "linear_iterations": 10,
+            "jacobian_assemblies": 10,
+            "pc_refreshes": 0,
+            "pc_reuses": 0,
+            "pc_matrix_probes": 0,
+            "newton": 10,
+            "dofs": 511,
+            "factorizations": 10
+          },
+          "stable_counts": true,
+          "max_field": 2.220446049250313e-16,
+          "max_diagnostic": 4.440892098500626e-16,
+          "max_linear_norm": 2.4463705158054688e-16,
+          "last": {
+            "fsi_step": 5.0,
+            "time": 0.1,
+            "accepted_dt": 0.02,
+            "evaluation_time": 0.1,
+            "applied_pressure": 1.0,
+            "position": 0.001984133521345706,
+            "velocity": 0.03297023486043227,
+            "fluid_force": 0.6728386818048159,
+            "body_balance": 2.382538610845586e-13,
+            "snes_iterations": 2.0,
+            "interface_power": 0.02218364936228845,
+            "body_power": 0.02218364936229629,
+            "power_balance": 7.840950111415168e-15,
+            "area_displacement_x": 0.001984133521345707,
+            "area_displacement_y": 0.0,
+            "endpoint_min_fluid_j": 1.001984133521346,
+            "endpoint_min_solid_j": 1.0,
+            "residual": 7.795357013033374e-13,
+            "time_order": 1.0
+          }
+        }
+      },
+      "clean_delta": {
+        "base": {
+          "fluid/coordinates": 0.0,
+          "fluid/velocity": 0.0,
+          "fluid/pressure": 0.0,
+          "fluid/mesh_displacement": 0.0
+        },
+        "new": {
+          "fluid/coordinates": 0.0,
+          "fluid/velocity": 0.0,
+          "fluid/pressure": 0.0,
+          "fluid/mesh_displacement": 0.0
+        },
+        "new_reuse": {
+          "fluid/coordinates": 0.0,
+          "fluid/velocity": 9.727644003623605e-22,
+          "fluid/pressure": 0.0,
+          "fluid/mesh_displacement": 0.0
+        }
+      },
+      "clean_vs_base": {
+        "base": {
+          "fluid/coordinates": 0.0,
+          "fluid/velocity": 0.0,
+          "fluid/pressure": 0.0,
+          "fluid/mesh_displacement": 0.0
+        },
+        "new": {
+          "fluid/coordinates": 0.0,
+          "fluid/velocity": 1.3877787807814457e-17,
+          "fluid/pressure": 1.1102230246251565e-16,
+          "fluid/mesh_displacement": 4.336808689942018e-19
+        },
+        "new_reuse": {
+          "fluid/coordinates": 0.0,
+          "fluid/velocity": 8.951173136040325e-16,
+          "fluid/pressure": 2.3647750424515834e-14,
+          "fluid/mesh_displacement": 1.734723475976807e-18
+        }
+      }
+    },
+    "elastic": {
+      "input": {
+        "mesh": "fluid.msh",
+        "output": "solution.vtu",
+        "fsi": {
+          "body": "elastic",
+          "domains": {
+            "solid_mesh": "solid.msh",
+            "fluid_region": 10,
+            "solid_region": 20,
+            "fluid_interface": 2,
+            "solid_interface": 11,
+            "pressure_tags": [
+              1
+            ],
+            "fluid_constraints": [
+              {
+                "tag": 1,
+                "components": [
+                  1,
+                  2
+                ]
+              },
+              {
+                "tag": 3,
+                "components": [
+                  1
+                ]
+              },
+              {
+                "tag": 4,
+                "components": [
+                  1
+                ]
+              },
+              {
+                "tag": 5,
+                "components": [
+                  2
+                ]
+              },
+              {
+                "tag": 6,
+                "components": [
+                  2
+                ]
+              }
+            ],
+            "mesh_constraints": [
+              {
+                "tag": 1,
+                "components": [
+                  0,
+                  1,
+                  2
+                ]
+              },
+              {
+                "tag": 3,
+                "components": [
+                  1
+                ]
+              },
+              {
+                "tag": 4,
+                "components": [
+                  1
+                ]
+              },
+              {
+                "tag": 5,
+                "components": [
+                  2
+                ]
+              },
+              {
+                "tag": 6,
+                "components": [
+                  2
+                ]
+              }
+            ],
+            "solid_constraints": [
+              {
+                "tag": 12,
+                "components": [
+                  0,
+                  1,
+                  2
+                ]
+              },
+              {
+                "tag": 13,
+                "components": [
+                  1
+                ]
+              },
+              {
+                "tag": 14,
+                "components": [
+                  1
+                ]
+              },
+              {
+                "tag": 15,
+                "components": [
+                  2
+                ]
+              },
+              {
+                "tag": 16,
+                "components": [
+                  2
+                ]
+              }
+            ]
+          },
+          "young": 100,
+          "poisson": 0.3,
+          "dt": 0.02,
+          "steps": 5,
+          "pressure": 1
+        },
+        "solver": {
+          "relative_tolerance": 1e-10,
+          "absolute_tolerance": 1e-12,
+          "maximum_iterations": 30,
+          "fields": {
+            "velocity": {
+              "residual_scale": 1
+            },
+            "pressure": {
+              "residual_scale": 0.01
+            },
+            "mesh": {
+              "residual_scale": 0.01
+            },
+            "structure": {
+              "residual_scale": 1
+            }
+          }
+        }
+      },
+      "cells": 1503,
+      "fsi": true,
+      "dual": true,
+      "mesh_sha256": {
+        "solid.msh": "289325693a8990eec9c748ade4b8b00c833b458fde7b5cabdc11cb9c7ac4abb7",
+        "fluid.msh": "e633313cb37db282115c31c5372420b4b669e1038984bb2ae5e674ccc5b0e6fd"
+      },
+      "steps": 5,
+      "modes": {
+        "base": {
+          "ms": {
+            "physics": 167.7360655,
+            "linear": 88.89320649999999,
+            "assembly": 50.104303,
+            "solve": 142.9590095,
+            "setup": 1.1957499999999999,
+            "finalize": 3.1598499999999996,
+            "monitor": 0.0,
+            "PCSetUp": 78.90145,
+            "PCApply": 9.65,
+            "MatLUFactorNum": 75.55785000000002,
+            "FSIFluidRes": 3.3060499999999995,
+            "FSIFluidAleJac": 24.065299999999997,
+            "FSISolidRes": 2.12445,
+            "FSISolidJac": 2.36325,
+            "element": 31.88465,
+            "tangent": 26.394199999999998,
+            "wall": 257.00225899993256
+          },
+          "counts": {
+            "linear_iterations": 10,
+            "jacobian_assemblies": 10,
+            "pc_refreshes": 0,
+            "pc_reuses": 0,
+            "pc_matrix_probes": 0,
+            "newton": 10,
+            "dofs": 1347,
+            "factorizations": 10
+          },
+          "stable_counts": true,
+          "max_field": 0.0,
+          "max_diagnostic": 0.0,
+          "max_linear_norm": 3.939195799094979e-16,
+          "last": {
+            "fsi_step": 5.0,
+            "time": 0.1,
+            "accepted_dt": 0.02,
+            "evaluation_time": 0.1,
+            "applied_pressure": 1.0,
+            "position": 0.0024483195848503617,
+            "velocity": 0.0227489635288871,
+            "fluid_force": 1.2934310400497107,
+            "body_balance": 1.2806734898569163e-12,
+            "snes_iterations": 2.0,
+            "interface_power": 0.02942472500410087,
+            "body_power": 0.029424725004130042,
+            "power_balance": 2.917110997202599e-14,
+            "area_displacement_x": 0.0024483271848875347,
+            "area_displacement_y": -2.1961274113030457e-07,
+            "endpoint_min_fluid_j": 1.0024443705765982,
+            "endpoint_min_solid_j": 0.9901187884381876,
+            "residual": 3.604601805943076e-13,
+            "time_order": 1.0
+          }
+        },
+        "new": {
+          "ms": {
+            "physics": 146.09165499999997,
+            "linear": 77.6735985,
+            "assembly": 38.049553,
+            "solve": 119.098402,
+            "setup": 0.9148,
+            "finalize": 3.2742005,
+            "monitor": 0.0,
+            "PCSetUp": 69.70355,
+            "PCApply": 7.889400000000001,
+            "MatLUFactorNum": 67.3434,
+            "FSIFluidRes": 3.5158,
+            "FSIFluidAleJac": 15.1694,
+            "FSISolidRes": 2.06945,
+            "FSISolidJac": 2.30635,
+            "element": 23.0546,
+            "tangent": 17.698949999999996,
+            "wall": 236.66090800003303
+          },
+          "counts": {
+            "linear_iterations": 10,
+            "jacobian_assemblies": 10,
+            "pc_refreshes": 0,
+            "pc_reuses": 0,
+            "pc_matrix_probes": 0,
+            "newton": 10,
+            "dofs": 1347,
+            "factorizations": 10
+          },
+          "stable_counts": true,
+          "max_field": 2.220446049250313e-16,
+          "max_diagnostic": 1.307112021566156e-15,
+          "max_linear_norm": 3.881827851017167e-16,
+          "last": {
+            "fsi_step": 5.0,
+            "time": 0.1,
+            "accepted_dt": 0.02,
+            "evaluation_time": 0.1,
+            "applied_pressure": 1.0,
+            "position": 0.0024483195848503613,
+            "velocity": 0.022748963528887098,
+            "fluid_force": 1.2934310400497107,
+            "body_balance": 1.2811002691014563e-12,
+            "snes_iterations": 2.0,
+            "interface_power": 0.029424725004100868,
+            "body_power": 0.029424725004130046,
+            "power_balance": 2.9178048865929895e-14,
+            "area_displacement_x": 0.0024483271848875347,
+            "area_displacement_y": -2.1961274113028392e-07,
+            "endpoint_min_fluid_j": 1.0024443705765982,
+            "endpoint_min_solid_j": 0.9901187884381876,
+            "residual": 3.604292116759794e-13,
+            "time_order": 1.0
+          }
+        },
+        "base_reuse": {
+          "ms": {
+            "physics": 132.17359699999997,
+            "linear": 58.7557505,
+            "assembly": 46.41575,
+            "solve": 106.99124800000001,
+            "setup": 0.8057,
+            "finalize": 2.66845,
+            "monitor": 0.9997,
+            "PCSetUp": 43.518150000000006,
+            "PCApply": 13.1079,
+            "MatLUFactorNum": 41.482350000000004,
+            "FSIFluidRes": 2.7639500000000004,
+            "FSIFluidAleJac": 23.546,
+            "FSISolidRes": 2.04965,
+            "FSISolidJac": 2.21015,
+            "element": 30.84545,
+            "tangent": 25.89525,
+            "wall": 216.0604564999744
+          },
+          "counts": {
+            "linear_iterations": 22,
+            "jacobian_assemblies": 10,
+            "pc_refreshes": 6,
+            "pc_reuses": 4,
+            "pc_matrix_probes": 10,
+            "newton": 10,
+            "dofs": 1347,
+            "factorizations": 6
+          },
+          "stable_counts": true,
+          "max_field": 4.440892098500626e-16,
+          "max_diagnostic": 1.344279403775201e-15,
+          "max_linear_norm": 1.6381171943816956e-14,
+          "last": {
+            "fsi_step": 5.0,
+            "time": 0.1,
+            "accepted_dt": 0.02,
+            "evaluation_time": 0.1,
+            "applied_pressure": 1.0,
+            "position": 0.0024483195848503617,
+            "velocity": 0.022748963528887094,
+            "fluid_force": 1.2934310400497104,
+            "body_balance": 1.2820177692606915e-12,
+            "snes_iterations": 2.0,
+            "interface_power": 0.029424725004100878,
+            "body_power": 0.029424725004130035,
+            "power_balance": 2.9157232184218174e-14,
+            "area_displacement_x": 0.0024483271848875342,
+            "area_displacement_y": -2.1961274113034284e-07,
+            "endpoint_min_fluid_j": 1.0024443705765982,
+            "endpoint_min_solid_j": 0.9901187884381876,
+            "residual": 3.6062638171769145e-13,
+            "time_order": 1.0
+          }
+        },
+        "new_reuse": {
+          "ms": {
+            "physics": 123.642704,
+            "linear": 58.596901,
+            "assembly": 36.84264900000001,
+            "solve": 97.2507025,
+            "setup": 0.8341,
+            "finalize": 2.8410995000000003,
+            "monitor": 0.5714,
+            "PCSetUp": 44.050850000000004,
+            "PCApply": 13.05665,
+            "MatLUFactorNum": 42.175450000000005,
+            "FSIFluidRes": 3.0391000000000004,
+            "FSIFluidAleJac": 15.10545,
+            "FSISolidRes": 2.04215,
+            "FSISolidJac": 2.3365,
+            "element": 22.29995,
+            "tangent": 17.383000000000003,
+            "wall": 214.28080750001754
+          },
+          "counts": {
+            "linear_iterations": 22,
+            "jacobian_assemblies": 10,
+            "pc_refreshes": 6,
+            "pc_reuses": 4,
+            "pc_matrix_probes": 10,
+            "newton": 10,
+            "dofs": 1347,
+            "factorizations": 6
+          },
+          "stable_counts": true,
+          "max_field": 4.440892098500626e-16,
+          "max_diagnostic": 1.4086217205145322e-15,
+          "max_linear_norm": 1.6377787892399795e-14,
+          "last": {
+            "fsi_step": 5.0,
+            "time": 0.1,
+            "accepted_dt": 0.02,
+            "evaluation_time": 0.1,
+            "applied_pressure": 1.0,
+            "position": 0.0024483195848503617,
+            "velocity": 0.02274896352888709,
+            "fluid_force": 1.2934310400497107,
+            "body_balance": 1.2792648681364018e-12,
+            "snes_iterations": 2.0,
+            "interface_power": 0.02942472500410087,
+            "body_power": 0.02942472500413,
+            "power_balance": 2.9129476608602545e-14,
+            "area_displacement_x": 0.0024483271848875342,
+            "area_displacement_y": -2.1961274113031648e-07,
+            "endpoint_min_fluid_j": 1.0024443705765982,
+            "endpoint_min_solid_j": 0.9901187884381876,
+            "residual": 3.603359094201314e-13,
+            "time_order": 1.0
+          }
+        },
+        "fresh": {
+          "ms": {
+            "physics": 153.85050499999997,
+            "linear": 86.64570199999999,
+            "assembly": 39.483701499999995,
+            "solve": 129.44290349999997,
+            "setup": 0.9350499999999999,
+            "finalize": 3.04425,
+            "monitor": 0.0,
+            "PCSetUp": 73.2111,
+            "PCApply": 9.84245,
+            "MatLUFactorNum": 71.03314999999999,
+            "FSIFluidRes": 3.3489,
+            "FSIFluidAleJac": 16.2539,
+            "FSISolidRes": 2.1,
+            "FSISolidJac": 2.3445,
+            "element": 24.429949999999998,
+            "tangent": 18.651099999999996,
+            "wall": 240.54784399999107
+          },
+          "counts": {
+            "linear_iterations": 10,
+            "jacobian_assemblies": 10,
+            "pc_refreshes": 0,
+            "pc_reuses": 0,
+            "pc_matrix_probes": 0,
+            "newton": 10,
+            "dofs": 1347,
+            "factorizations": 10
+          },
+          "stable_counts": true,
+          "max_field": 2.220446049250313e-16,
+          "max_diagnostic": 1.503114386769617e-15,
+          "max_linear_norm": 3.8201122765905136e-16,
+          "last": {
+            "fsi_step": 5.0,
+            "time": 0.1,
+            "accepted_dt": 0.02,
+            "evaluation_time": 0.1,
+            "applied_pressure": 1.0,
+            "position": 0.0024483195848503613,
+            "velocity": 0.022748963528887094,
+            "fluid_force": 1.2934310400497107,
+            "body_balance": 1.2793447026857464e-12,
+            "snes_iterations": 2.0,
+            "interface_power": 0.02942472500410087,
+            "body_power": 0.029424725004129976,
+            "power_balance": 2.910519047993887e-14,
+            "area_displacement_x": 0.0024483271848875347,
+            "area_displacement_y": -2.196127411303132e-07,
+            "endpoint_min_fluid_j": 1.0024443705765982,
+            "endpoint_min_solid_j": 0.9901187884381876,
+            "residual": 3.602496969304199e-13,
+            "time_order": 1.0
+          }
+        },
+        "native_probe": {
+          "ms": {
+            "physics": 134.41006249999998,
+            "linear": 65.73025200000001,
+            "assembly": 38.64054899999999,
+            "solve": 106.7240525,
+            "setup": 0.8559500000000001,
+            "finalize": 2.8952999999999998,
+            "monitor": 0.9684499999999999,
+            "PCSetUp": 45.743,
+            "PCApply": 15.18075,
+            "MatLUFactorNum": 43.537099999999995,
+            "FSIFluidRes": 3.2429499999999996,
+            "FSIFluidAleJac": 15.11545,
+            "FSISolidRes": 1.9580000000000002,
+            "FSISolidJac": 2.3531999999999997,
+            "element": 22.7926,
+            "tangent": 17.441100000000002,
+            "wall": 228.1854074999501
+          },
+          "counts": {
+            "linear_iterations": 22,
+            "jacobian_assemblies": 10,
+            "pc_refreshes": 6,
+            "pc_reuses": 4,
+            "pc_matrix_probes": 10,
+            "newton": 10,
+            "dofs": 1347,
+            "factorizations": 6
+          },
+          "stable_counts": true,
+          "max_field": 4.440892098500626e-16,
+          "max_diagnostic": 1.4086217205145322e-15,
+          "max_linear_norm": 1.6377787892399795e-14,
+          "last": {
+            "fsi_step": 5.0,
+            "time": 0.1,
+            "accepted_dt": 0.02,
+            "evaluation_time": 0.1,
+            "applied_pressure": 1.0,
+            "position": 0.0024483195848503617,
+            "velocity": 0.02274896352888709,
+            "fluid_force": 1.2934310400497107,
+            "body_balance": 1.2792648681364018e-12,
+            "snes_iterations": 2.0,
+            "interface_power": 0.02942472500410087,
+            "body_power": 0.02942472500413,
+            "power_balance": 2.9129476608602545e-14,
+            "area_displacement_x": 0.0024483271848875342,
+            "area_displacement_y": -2.1961274113031648e-07,
+            "endpoint_min_fluid_j": 1.0024443705765982,
+            "endpoint_min_solid_j": 0.9901187884381876,
+            "residual": 3.603359094201314e-13,
+            "time_order": 1.0
+          }
+        }
+      },
+      "clean_delta": {
+        "base": {
+          "fluid/coordinates": 0.0,
+          "fluid/velocity": 0.0,
+          "fluid/pressure": 0.0,
+          "fluid/mesh_displacement": 0.0,
+          "solid/coordinates": 0.0,
+          "solid/velocity": 0.0,
+          "solid/displacement": 0.0
+        },
+        "new": {
+          "fluid/coordinates": 0.0,
+          "fluid/velocity": 0.0,
+          "fluid/pressure": 0.0,
+          "fluid/mesh_displacement": 0.0,
+          "solid/coordinates": 0.0,
+          "solid/velocity": 0.0,
+          "solid/displacement": 0.0
+        },
+        "new_reuse": {
+          "fluid/coordinates": 0.0,
+          "fluid/velocity": 0.0,
+          "fluid/pressure": 0.0,
+          "fluid/mesh_displacement": 0.0,
+          "solid/coordinates": 0.0,
+          "solid/velocity": 0.0,
+          "solid/displacement": 0.0
+        }
+      },
+      "clean_vs_base": {
+        "base": {
+          "fluid/coordinates": 0.0,
+          "fluid/velocity": 0.0,
+          "fluid/pressure": 0.0,
+          "fluid/mesh_displacement": 0.0,
+          "solid/coordinates": 0.0,
+          "solid/velocity": 0.0,
+          "solid/displacement": 0.0
+        },
+        "new": {
+          "fluid/coordinates": 0.0,
+          "fluid/velocity": 3.122502256758253e-17,
+          "fluid/pressure": 2.220446049250313e-16,
+          "fluid/mesh_displacement": 4.336808689942018e-19,
+          "solid/coordinates": 0.0,
+          "solid/velocity": 3.8163916471489756e-17,
+          "solid/displacement": 8.673617379884035e-19
+        },
+        "new_reuse": {
+          "fluid/coordinates": 2.7755575615628914e-17,
+          "fluid/velocity": 4.85722573273506e-17,
+          "fluid/pressure": 4.440892098500626e-16,
+          "fluid/mesh_displacement": 8.673617379884035e-19,
+          "solid/coordinates": 1.1102230246251565e-16,
+          "solid/velocity": 4.85722573273506e-17,
+          "solid/displacement": 8.673617379884035e-19
+        }
+      }
+    },
+    "neo": {
+      "input": {
+        "mesh": "fluid.msh",
+        "output": "solution.vtu",
+        "fsi": {
+          "body": "elastic",
+          "domains": {
+            "solid_mesh": "solid.msh",
+            "fluid_region": 10,
+            "solid_region": 20,
+            "fluid_interface": 2,
+            "solid_interface": 11,
+            "pressure_tags": [
+              1
+            ],
+            "fluid_constraints": [
+              {
+                "tag": 1,
+                "components": [
+                  1,
+                  2
+                ]
+              },
+              {
+                "tag": 3,
+                "components": [
+                  1
+                ]
+              },
+              {
+                "tag": 4,
+                "components": [
+                  1
+                ]
+              },
+              {
+                "tag": 5,
+                "components": [
+                  2
+                ]
+              },
+              {
+                "tag": 6,
+                "components": [
+                  2
+                ]
+              }
+            ],
+            "mesh_constraints": [
+              {
+                "tag": 1,
+                "components": [
+                  0,
+                  1,
+                  2
+                ]
+              },
+              {
+                "tag": 3,
+                "components": [
+                  1
+                ]
+              },
+              {
+                "tag": 4,
+                "components": [
+                  1
+                ]
+              },
+              {
+                "tag": 5,
+                "components": [
+                  2
+                ]
+              },
+              {
+                "tag": 6,
+                "components": [
+                  2
+                ]
+              }
+            ],
+            "solid_constraints": [
+              {
+                "tag": 12,
+                "components": [
+                  0,
+                  1,
+                  2
+                ]
+              },
+              {
+                "tag": 13,
+                "components": [
+                  1
+                ]
+              },
+              {
+                "tag": 14,
+                "components": [
+                  1
+                ]
+              },
+              {
+                "tag": 15,
+                "components": [
+                  2
+                ]
+              },
+              {
+                "tag": 16,
+                "components": [
+                  2
+                ]
+              }
+            ]
+          },
+          "young": 100,
+          "poisson": 0.3,
+          "dt": 0.02,
+          "steps": 5,
+          "pressure": 2,
+          "material": "neo_hookean"
+        },
+        "solver": {
+          "relative_tolerance": 1e-10,
+          "absolute_tolerance": 1e-12,
+          "maximum_iterations": 30,
+          "fields": {
+            "velocity": {
+              "residual_scale": 1
+            },
+            "pressure": {
+              "residual_scale": 0.01
+            },
+            "mesh": {
+              "residual_scale": 0.01
+            },
+            "structure": {
+              "residual_scale": 1
+            }
+          }
+        }
+      },
+      "cells": 771,
+      "fsi": true,
+      "dual": true,
+      "mesh_sha256": {
+        "solid.msh": "6ba0cb4a0ea28f2f0c05d74966e7dc75d12f986c5c5e304a64858bc1c152557a",
+        "fluid.msh": "d71de16854c7157851b959b37939403e51cc6b87315e03b00feeab5e9b3b2091"
+      },
+      "steps": 5,
+      "modes": {
+        "base": {
+          "ms": {
+            "physics": 106.70089699999996,
+            "linear": 55.313849,
+            "assembly": 35.1702495,
+            "solve": 92.554148,
+            "setup": 0.89755,
+            "finalize": 1.5096,
+            "monitor": 0.0,
+            "PCSetUp": 49.34565,
+            "PCApply": 5.5245,
+            "MatLUFactorNum": 48.091950000000004,
+            "FSIFluidRes": 1.8621,
+            "FSIFluidAleJac": 17.0451,
+            "FSISolidRes": 1.8660999999999999,
+            "FSISolidJac": 3.03675,
+            "element": 23.9767,
+            "tangent": 20.08185,
+            "wall": 199.71869450000668
+          },
+          "counts": {
+            "linear_iterations": 15,
+            "jacobian_assemblies": 15,
+            "pc_refreshes": 0,
+            "pc_reuses": 0,
+            "pc_matrix_probes": 0,
+            "newton": 15,
+            "dofs": 703,
+            "factorizations": 15
+          },
+          "stable_counts": true,
+          "max_field": 0.0,
+          "max_diagnostic": 0.0,
+          "max_linear_norm": 5.874924123862483e-16,
+          "last": {
+            "fsi_step": 5.0,
+            "time": 0.1,
+            "accepted_dt": 0.02,
+            "evaluation_time": 0.1,
+            "applied_pressure": 2.0,
+            "position": 0.004851869241315489,
+            "velocity": 0.04439929173908059,
+            "fluid_force": 2.6091804099215814,
+            "body_balance": -1.8829711824052547e-15,
+            "snes_iterations": 3.0,
+            "interface_power": 0.11584891544874909,
+            "body_power": 0.11584891544874897,
+            "power_balance": -1.249000902703301e-16,
+            "area_displacement_x": 0.004851880562043872,
+            "area_displacement_y": -6.720384474446217e-07,
+            "endpoint_min_fluid_j": 1.0048435883978593,
+            "endpoint_min_solid_j": 0.9804320399002657,
+            "residual": 5.213331829887779e-15,
+            "time_order": 1.0
+          }
+        },
+        "new": {
+          "ms": {
+            "physics": 104.971247,
+            "linear": 56.7978485,
+            "assembly": 30.910349,
+            "solve": 90.076798,
+            "setup": 0.87795,
+            "finalize": 1.8214,
+            "monitor": 0.0,
+            "PCSetUp": 50.25575,
+            "PCApply": 5.91995,
+            "MatLUFactorNum": 48.69465,
+            "FSIFluidRes": 2.38715,
+            "FSIFluidAleJac": 11.757,
+            "FSISolidRes": 2.03725,
+            "FSISolidJac": 3.3387000000000002,
+            "element": 19.64045,
+            "tangent": 14.961749999999999,
+            "wall": 197.41784450002342
+          },
+          "counts": {
+            "linear_iterations": 15,
+            "jacobian_assemblies": 15,
+            "pc_refreshes": 0,
+            "pc_reuses": 0,
+            "pc_matrix_probes": 0,
+            "newton": 15,
+            "dofs": 703,
+            "factorizations": 15
+          },
+          "stable_counts": true,
+          "max_field": 1.7763568394002505e-15,
+          "max_diagnostic": 2.303777150601191e-15,
+          "max_linear_norm": 5.748429737420059e-16,
+          "last": {
+            "fsi_step": 5.0,
+            "time": 0.1,
+            "accepted_dt": 0.02,
+            "evaluation_time": 0.1,
+            "applied_pressure": 2.0,
+            "position": 0.004851869241315489,
+            "velocity": 0.04439929173908058,
+            "fluid_force": 2.6091804099215823,
+            "body_balance": -8.280323041814919e-16,
+            "snes_iterations": 3.0,
+            "interface_power": 0.11584891544874915,
+            "body_power": 0.11584891544874905,
+            "power_balance": -9.71445146547012e-17,
+            "area_displacement_x": 0.004851880562043872,
+            "area_displacement_y": -6.720384474448829e-07,
+            "endpoint_min_fluid_j": 1.0048435883978593,
+            "endpoint_min_solid_j": 0.9804320399002657,
+            "residual": 5.615862037691859e-15,
+            "time_order": 1.0
+          }
+        },
+        "base_reuse": {
+          "ms": {
+            "physics": 104.2126475,
+            "linear": 38.781099,
+            "assembly": 41.4792985,
+            "solve": 85.1507985,
+            "setup": 1.15115,
+            "finalize": 1.62225,
+            "monitor": 0.8362499999999999,
+            "PCSetUp": 23.248749999999998,
+            "PCApply": 12.099200000000002,
+            "MatLUFactorNum": 21.590249999999997,
+            "FSIFluidRes": 2.2020500000000003,
+            "FSIFluidAleJac": 19.1707,
+            "FSISolidRes": 2.10755,
+            "FSISolidJac": 3.2047999999999996,
+            "element": 27.303649999999998,
+            "tangent": 22.3755,
+            "wall": 196.11424449999504
+          },
+          "counts": {
+            "linear_iterations": 28,
+            "jacobian_assemblies": 15,
+            "pc_refreshes": 6,
+            "pc_reuses": 9,
+            "pc_matrix_probes": 15,
+            "newton": 15,
+            "dofs": 703,
+            "factorizations": 6
+          },
+          "stable_counts": true,
+          "max_field": 3.552713678800501e-15,
+          "max_diagnostic": 4.496403249731884e-15,
+          "max_linear_norm": 1.0601008645527097e-12,
+          "last": {
+            "fsi_step": 5.0,
+            "time": 0.1,
+            "accepted_dt": 0.02,
+            "evaluation_time": 0.1,
+            "applied_pressure": 2.0,
+            "position": 0.004851869241315487,
+            "velocity": 0.04439929173908066,
+            "fluid_force": 2.6091804099215796,
+            "body_balance": 1.6838337365057687e-16,
+            "snes_iterations": 3.0,
+            "interface_power": 0.1158489154487492,
+            "body_power": 0.11584891544874922,
+            "power_balance": 1.3877787807814457e-17,
+            "area_displacement_x": 0.004851880562043864,
+            "area_displacement_y": -6.720384474450975e-07,
+            "endpoint_min_fluid_j": 1.0048435883978593,
+            "endpoint_min_solid_j": 0.9804320399002657,
+            "residual": 4.7893496899358684e-15,
+            "time_order": 1.0
+          }
+        },
+        "new_reuse": {
+          "ms": {
+            "physics": 81.859748,
+            "linear": 31.734899999999996,
+            "assembly": 30.340698999999997,
+            "solve": 65.09184900000001,
+            "setup": 0.9475499999999999,
+            "finalize": 1.6306,
+            "monitor": 0.39655,
+            "PCSetUp": 20.71095,
+            "PCApply": 8.76625,
+            "MatLUFactorNum": 19.06695,
+            "FSIFluidRes": 2.1458,
+            "FSIFluidAleJac": 11.7671,
+            "FSISolidRes": 1.9459,
+            "FSISolidJac": 3.2542,
+            "element": 19.213,
+            "tangent": 14.897250000000001,
+            "wall": 173.01214499997286
+          },
+          "counts": {
+            "linear_iterations": 28,
+            "jacobian_assemblies": 15,
+            "pc_refreshes": 6,
+            "pc_reuses": 9,
+            "pc_matrix_probes": 15,
+            "newton": 15,
+            "dofs": 703,
+            "factorizations": 6
+          },
+          "stable_counts": true,
+          "max_field": 3.552713678800501e-15,
+          "max_diagnostic": 4.496403249731884e-15,
+          "max_linear_norm": 1.0600622402797438e-12,
+          "last": {
+            "fsi_step": 5.0,
+            "time": 0.1,
+            "accepted_dt": 0.02,
+            "evaluation_time": 0.1,
+            "applied_pressure": 2.0,
+            "position": 0.004851869241315485,
+            "velocity": 0.04439929173908063,
+            "fluid_force": 2.6091804099215787,
+            "body_balance": -3.165274032462806e-15,
+            "snes_iterations": 3.0,
+            "interface_power": 0.11584891544874909,
+            "body_power": 0.11584891544874888,
+            "power_balance": -2.0816681711721685e-16,
+            "area_displacement_x": 0.004851880562043863,
+            "area_displacement_y": -6.72038447444721e-07,
+            "endpoint_min_fluid_j": 1.0048435883978593,
+            "endpoint_min_solid_j": 0.9804320399002657,
+            "residual": 4.9174901497288844e-15,
+            "time_order": 1.0
+          }
+        },
+        "fresh": {
+          "ms": {
+            "physics": 114.440247,
+            "linear": 63.464799,
+            "assembly": 32.4198495,
+            "solve": 98.9471985,
+            "setup": 1.20105,
+            "finalize": 1.873799,
+            "monitor": 0.0,
+            "PCSetUp": 54.665949999999995,
+            "PCApply": 6.93805,
+            "MatLUFactorNum": 53.302099999999996,
+            "FSIFluidRes": 2.41085,
+            "FSIFluidAleJac": 12.22685,
+            "FSISolidRes": 2.0951,
+            "FSISolidJac": 3.3443,
+            "element": 20.436,
+            "tangent": 15.711700000000002,
+            "wall": 205.23494450003454
+          },
+          "counts": {
+            "linear_iterations": 15,
+            "jacobian_assemblies": 15,
+            "pc_refreshes": 0,
+            "pc_reuses": 0,
+            "pc_matrix_probes": 0,
+            "newton": 15,
+            "dofs": 703,
+            "factorizations": 15
+          },
+          "stable_counts": true,
+          "max_field": 2.220446049250313e-15,
+          "max_diagnostic": 3.510992223950543e-15,
+          "max_linear_norm": 5.113713472921345e-16,
+          "last": {
+            "fsi_step": 5.0,
+            "time": 0.1,
+            "accepted_dt": 0.02,
+            "evaluation_time": 0.1,
+            "applied_pressure": 2.0,
+            "position": 0.004851869241315489,
+            "velocity": 0.04439929173908059,
+            "fluid_force": 2.6091804099215814,
+            "body_balance": 3.511527548773208e-16,
+            "snes_iterations": 3.0,
+            "interface_power": 0.11584891544874915,
+            "body_power": 0.11584891544874908,
+            "power_balance": -6.938893903907228e-17,
+            "area_displacement_x": 0.004851880562043871,
+            "area_displacement_y": -6.720384474448434e-07,
+            "endpoint_min_fluid_j": 1.0048435883978593,
+            "endpoint_min_solid_j": 0.9804320399002657,
+            "residual": 5.391604104935714e-15,
+            "time_order": 1.0
+          }
+        }
+      },
+      "clean_delta": {
+        "base": {
+          "fluid/coordinates": 0.0,
+          "fluid/velocity": 0.0,
+          "fluid/pressure": 0.0,
+          "fluid/mesh_displacement": 0.0,
+          "solid/coordinates": 0.0,
+          "solid/velocity": 0.0,
+          "solid/displacement": 0.0
+        },
+        "new": {
+          "fluid/coordinates": 0.0,
+          "fluid/velocity": 0.0,
+          "fluid/pressure": 0.0,
+          "fluid/mesh_displacement": 0.0,
+          "solid/coordinates": 0.0,
+          "solid/velocity": 0.0,
+          "solid/displacement": 0.0
+        },
+        "new_reuse": {
+          "fluid/coordinates": 0.0,
+          "fluid/velocity": 0.0,
+          "fluid/pressure": 0.0,
+          "fluid/mesh_displacement": 0.0,
+          "solid/coordinates": 0.0,
+          "solid/velocity": 0.0,
+          "solid/displacement": 0.0
+        }
+      },
+      "clean_vs_base": {
+        "base": {
+          "fluid/coordinates": 0.0,
+          "fluid/velocity": 0.0,
+          "fluid/pressure": 0.0,
+          "fluid/mesh_displacement": 0.0,
+          "solid/coordinates": 0.0,
+          "solid/velocity": 0.0,
+          "solid/displacement": 0.0
+        },
+        "new": {
+          "fluid/coordinates": 0.0,
+          "fluid/velocity": 1.8735013540549517e-16,
+          "fluid/pressure": 1.7763568394002505e-15,
+          "fluid/mesh_displacement": 4.336808689942018e-18,
+          "solid/coordinates": 0.0,
+          "solid/velocity": 3.642919299551295e-16,
+          "solid/displacement": 7.806255641895632e-18
+        },
+        "new_reuse": {
+          "fluid/coordinates": 1.1102230246251565e-16,
+          "fluid/velocity": 2.983724378680108e-16,
+          "fluid/pressure": 3.552713678800501e-15,
+          "fluid/mesh_displacement": 1.1275702593849246e-17,
+          "solid/coordinates": 2.220446049250313e-16,
+          "solid/velocity": 4.163336342344337e-16,
+          "solid/displacement": 1.1275702593849246e-17
+        }
+      }
+    }
+  }
+}

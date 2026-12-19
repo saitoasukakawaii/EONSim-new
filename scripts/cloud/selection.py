@@ -54,11 +54,16 @@ def check_scripts(scripts):
     scientific = schur or pipe + 'test_residual_terms.py' in scripts or any(
         name.startswith(('tests/test_async_fsi_', 'docs/research/data/fsi-qual-01/weak-form/'))
         for name in scripts)
+    dense_algebra = any(name.startswith('docs/research/reproductions/') for name in scripts)
     with tempfile.TemporaryDirectory() as directory:
-        if scientific and env.get('GITHUB_ACTIONS') == 'true':
+        if (scientific or dense_algebra) and env.get('GITHUB_ACTIONS') == 'true':
+            packages = ['numpy==1.26.4']
+            if scientific:
+                packages.extend(['scipy==1.13.1', 'h5py==3.12.1'])
+            if schur:
+                packages.append('PyYAML==6.0.2')
             subprocess.run([sys.executable, '-m', 'pip', 'install', '--only-binary=:all:',
-                            '--target', directory, 'numpy==1.26.4', 'scipy==1.13.1', 'h5py==3.12.1',
-                            *(['PyYAML==6.0.2'] if schur else [])],
+                            '--target', directory, *packages],
                            cwd=ROOT, env=env, check=True)
             env['PYTHONPATH'] = directory
         for script in scripts:

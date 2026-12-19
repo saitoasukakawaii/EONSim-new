@@ -5,6 +5,8 @@
 #include "../core/collective_stage.hpp"
 #include "eonsim/motion.hpp"
 #include "eonsim/fluid_element.hpp"
+#include "eonsim/mechanics_cells.hpp"
+#include "eonsim/volume_fe.hpp"
 #include "eonsim/field_layout.hpp"
 #include <algorithm>
 #include <cmath>
@@ -12,7 +14,27 @@
 #include <iomanip>
 #include <limits>
 #include <stdexcept>
+#include <type_traits>
 namespace eonsim {
+namespace {
+constexpr int pressure=AleComponents::pressure;
+constexpr int flow_components=AleComponents::mesh_offset;
+
+// Reference geometry has already passed the extension solve. A folded or
+// uncertifiable trial cell on one rank rejects the same time step everywhere.
+void prepare_trial_cells(MPI_Comm comm,MechanicsCells<>& cells,const MeshPartition& mesh,const char* reason) {
+    collective::trial_stage<StepRejected>(comm,reason,[&] {
+        cells.prepare(mesh,[](auto tag,const auto& coordinates) {
+            try {
+                return make_volume_geometry<decltype(tag)>(coordinates);
+            } catch(const std::runtime_error& error) {
+                throw StepRejected(error.what());
+            }
+        });
+    });
+}
+} // namespace
+
 AleResult solve_ale(MPI_Comm comm,const MeshPartition& mesh,const Config& config)
 {
     const auto& m=config.motion;
@@ -21,10 +43,10 @@ AleResult solve_ale(MPI_Comm comm,const MeshPartition& mesh,const Config& config
     const bool bdf2=config.time_integration.scheme==TimeScheme::bdf2;
     const bool alpha=config.time_integration.scheme==TimeScheme::generalized_alpha;
     bool alpha_ready=false;
-    const auto layout=make_field_layout(mesh,Tet4Flow::components,{{"velocity",{0,1,2}},{"pressure",{Tet4Flow::pressure}}});
-    const auto ml=make_field_layout(mesh,Tet4Vector::components,{{"mesh",{0,1,2}}});
-    std::vector<double> accepted(layout.local_to_global.size(),0),dn(mesh.nodes.size()*Tet4Vector::components,0),w(dn);
-    for(std::size_t n=0;n<mesh.nodes.size();++n) accepted[Tet4Flow::components*n]=m.speed*(shear?mesh.nodes[n].position[1]:1);
+    const auto layout=make_field_layout(mesh,flow_components,{{"velocity",{0,1,2}},{"pressure",{pressure}}});
+    const auto ml=make_field_layout(mesh,Space3::dimension,{{"mesh",{0,1,2}}});
+    std::vector<double> accepted(layout.local_to_global.size(),0),dn(mesh.nodes.size()*Space3::dimension,0),w(dn);
+    for(std::size_t n=0;n<mesh.nodes.size();++n) accepted[flow_components*n]=m.speed*(shear?mesh.nodes[n].position[1]:1);
     std::vector<double> fluid_rate(alpha?dn.size():0,0),mesh_rate(fluid_rate),mesh_acceleration(fluid_rate);
     if(alpha&&config.restart.empty()) {
         std::vector<PetscInt> ids; std::vector<double> values;
@@ -34,7 +56,7 @@ AleResult solve_ale(MPI_Comm comm,const MeshPartition& mesh,const Config& config
             const bool center=std::abs(xyz[0]-.5)+std::abs(xyz[1]-.5)+std::abs(xyz[2]-.5)<1e-12;
             if(center) ++anchors;
             if(!mesh.node_boundary_tags[n].empty()||(!shear&&center)) for(int c=0;c<Space3::dimension;++c) {
-                ids.push_back(ml.local_to_global[Tet4Vector::dof(n,c)]);
+                ids.push_back(ml.local_to_global[Space3::dimension*n+c]);
                 values.push_back(c==0?(shear?m.speed*xyz[1]:(center?m.amplitude:0)):0);
             }
         }
@@ -76,6 +98,7 @@ AleResult solve_ale(MPI_Comm comm,const MeshPartition& mesh,const Config& config
         if(!clock.active(config.stop_after)) throw std::runtime_error("Restart must precede requested final step");
     }
     NonlinearSystem system(comm,layout);
+    MechanicsCells<> geometry;
     while(clock.active(config.stop_after)) {
         if(bdf2&&fluid_history.previous_dt>0) clock.next_dt=std::min(clock.next_dt,2*fluid_history.previous_dt);
         const int step=clock.step+1; const double dt=clock.dt(),time=clock.time+dt;
@@ -90,7 +113,7 @@ AleResult solve_ale(MPI_Comm comm,const MeshPartition& mesh,const Config& config
         if(alpha_step) {
             effective_fluid=accepted; effective_mesh=dn;
             for(std::size_t n=0;n<mesh.nodes.size();++n) for(int c=0;c<Space3::dimension;++c) {
-                const auto vector=Tet4Vector::dof(n,c),flow=Tet4Flow::dof(n,c);
+                const auto vector=Space3::dimension*n+c,flow=flow_components*n+c;
                 effective_fluid[flow]=fluid_map.reference(accepted[flow],fluid_rate[vector]);
                 effective_mesh[vector]=mesh_map.displacement_reference(dn[vector],mesh_rate[vector],mesh_acceleration[vector]);
             }
@@ -107,75 +130,76 @@ AleResult solve_ale(MPI_Comm comm,const MeshPartition& mesh,const Config& config
             const bool center=std::abs(xyz[0]-.5)+std::abs(xyz[1]-.5)+std::abs(xyz[2]-.5)<1e-12;
             if(center) ++anchor;
             if(boundary||(!shear&&center)) for(int c=0;c<Space3::dimension;++c) {
-                mesh_bc.push_back(ml.local_to_global[Tet4Vector::components*n+c]);
+                mesh_bc.push_back(ml.local_to_global[Space3::dimension*n+c]);
                 const double dx=shear?m.speed*time*xyz[1]:(center?m.amplitude*std::sin(time):0);
                 mesh_values.push_back(c==0?dx:0);
             }
             if(boundary) for(int c=0;c<Space3::dimension;++c) {
-                fluid_bc.push_back(layout.local_to_global[Tet4Flow::components*n+c]);
+                fluid_bc.push_back(layout.local_to_global[flow_components*n+c]);
                 fluid_values.push_back(c==0?m.speed*(shear?xyz[1]:1):0);
             }
             if(std::abs(xyz[0])+std::abs(xyz[1])+std::abs(xyz[2])<1e-12) {
-                fluid_bc.push_back(layout.local_to_global[Tet4Flow::dof(n,Tet4Flow::pressure)]); fluid_values.push_back(0); ++gauge;
+                fluid_bc.push_back(layout.local_to_global[flow_components*n+pressure]); fluid_values.push_back(0); ++gauge;
             }
         }
         MPI_Allreduce(&anchor,&all_anchor,1,MPI_INT,MPI_SUM,comm);
         MPI_Allreduce(&gauge,&all_gauge,1,MPI_INT,MPI_SUM,comm);
         if((!shear&&all_anchor!=1)||all_gauge!=1) throw std::runtime_error("ALE cube needs center anchor and origin pressure gauge");
         const auto d=extend_mesh(comm,mesh,mesh_bc,mesh_values,config.solver);
-        std::vector<Tet4Geometry> geometry;
         for(std::size_t n=0;n<mesh.nodes.size();++n) for(int c=0;c<Space3::dimension;++c) {
-            const auto i=Tet4Vector::dof(n,c);
+            const auto i=Space3::dimension*n+c;
             const double stage_d=alpha_step?dn[i]+af*(d[i]-dn[i]):d[i];
             result.current_mesh.nodes[n].position[c]=mesh.nodes[n].position[c]+stage_d;
             w[i]=(stage_d-reference_mesh[i])/mesh_dt;
         }
-        int invalid=0,any_invalid=0;
-        try { for(const auto& cell:mesh.cells) {
-            Tet4Topology::Nodal<Point> xyz;
-            for(int a=0;a<Tet4Topology::nodes;++a) xyz[a]=result.current_mesh.nodes[cell.nodes[a]].position;
-            geometry.push_back(tet4_geometry(xyz));
-        }
-        } catch(const StepRejected&) { invalid=1; }
-        collective::check(comm,MPI_Allreduce(&invalid,&any_invalid,1,MPI_INT,MPI_MAX,comm));
-        if(any_invalid) throw StepRejected("Invalid trial ALE geometry");
-        const auto assemble=[&](const std::vector<double>& x,Vec r,Mat j) {
-            for(std::size_t e=0;e<mesh.cells.size();++e) {
-                Tet4Flow::State<double> state,old; Tet4Topology::Nodal<Point> mesh_velocity;
-                Tet4Flow::State<PetscInt> ids;
-                for(int a=0;a<Tet4Topology::nodes;++a) {
-                    const auto n=mesh.cells[e].nodes[a];
-                    for(int c=0;c<Tet4Flow::components;++c) { state[Tet4Flow::components*a+c]=x[Tet4Flow::components*n+c]; old[Tet4Flow::components*a+c]=reference_fluid[Tet4Flow::components*n+c]; ids[Tet4Flow::components*a+c]=layout.local_to_global[Tet4Flow::components*n+c]; }
-                    for(int c=0;c<Space3::dimension;++c) mesh_velocity[a][c]=w[Tet4Vector::components*n+c];
+        prepare_trial_cells(comm,geometry,result.current_mesh,"Invalid trial ALE geometry");
+        const auto assemble_cells=[&](const std::vector<double>& x,Vec r,Mat j,auto with_tangent) {
+            constexpr bool tangent=decltype(with_tangent)::value;
+            geometry.visit([&](auto tag,std::size_t,const auto& nodes,const auto& g) {
+                using T=decltype(tag);
+                using Flow=FluidLayout<T>;
+                typename Flow::template State<double> state,old;
+                typename Flow::template State<PetscInt> ids;
+                std::array<Point,T::nodes> mesh_velocity;
+                for(int a=0;a<T::nodes;++a) {
+                    const std::size_t n=nodes[a];
+                    for(int c=0;c<Flow::components;++c) {
+                        const auto i=Flow::dof(a,c);
+                        const auto local=Flow::dof(n,c);
+                        state[i]=x[local];
+                        old[i]=reference_fluid[local];
+                        ids[i]=layout.local_to_global[local];
+                    }
+                    for(int c=0;c<Space3::dimension;++c)
+                        mesh_velocity[a][c]=w[Space3::dimension*n+c];
                 }
-                const double h=std::cbrt(Tet4Topology::jacobian_scale*geometry[e].volume);
-                const double tau=1/std::sqrt(4/(integration_dt*integration_dt)+16/(h*h*h*h)+4*m.speed*m.speed/(h*h));
-                const auto element=fluid_element(geometry[e],{1,1,integration_dt,tau,true},state,old,mesh_velocity,j!=nullptr);
-                EONSIM_PETSC(VecSetValues(r,Tet4Flow::dofs,ids.data(),element.residual.data(),ADD_VALUES));
-                if(j) EONSIM_PETSC(MatSetValues(j,Tet4Flow::dofs,ids.data(),Tet4Flow::dofs,ids.data(),element.tangent.data(),ADD_VALUES));
-            }
+                // The benchmark fixes the stabilization speed for the whole
+                // Newton solve. The advective residual uses the actual u-w.
+                const double spatial=volume_inverse_time<T>(g,Point{m.speed,0,0},1.,1.,true);
+                const double tau=1/std::hypot(2/integration_dt,spatial);
+                const auto element=fluid_detail::VolumeKernel<T,tangent>::evaluate(
+                    g,{1,1,integration_dt,tau,true},state,old,mesh_velocity);
+                EONSIM_PETSC(VecSetValues(r,Flow::dofs,ids.data(),element.residual.data(),ADD_VALUES));
+                if constexpr(tangent)
+                    EONSIM_PETSC(MatSetValues(j,Flow::dofs,ids.data(),Flow::dofs,ids.data(),element.tangent.data(),ADD_VALUES));
+            });
+        };
+        const auto assemble=[&](const std::vector<double>& x,Vec r,Mat j) {
+            if(j) assemble_cells(x,r,j,std::true_type{});
+            else assemble_cells(x,r,j,std::false_type{});
         };
         auto solved=system.solve(config.solver,accepted,fluid_bc,fluid_values,assemble);
         if(alpha_step) {
-            // Both stage and endpoint geometry must remain admissible.
-            invalid=any_invalid=0; std::vector<Tet4Geometry> endpoint_geometry;
+            // Validate the endpoint before committing either history. The
+            // admissible intermediate stage alone cannot guarantee this.
             for(std::size_t n=0;n<mesh.nodes.size();++n) for(int c=0;c<Space3::dimension;++c)
-                result.current_mesh.nodes[n].position[c]=mesh.nodes[n].position[c]+d[Tet4Vector::dof(n,c)];
-            try {
-                for(const auto& cell:mesh.cells) {
-                    Tet4Topology::Nodal<Point> xyz;
-                    for(int a=0;a<Tet4Topology::nodes;++a) xyz[a]=result.current_mesh.nodes[cell.nodes[a]].position;
-                    endpoint_geometry.push_back(tet4_geometry(xyz));
-                }
-            } catch(const StepRejected&) { invalid=1; }
-            collective::check(comm,MPI_Allreduce(&invalid,&any_invalid,1,MPI_INT,MPI_MAX,comm));
-            if(any_invalid) throw StepRejected("Invalid generalized-alpha ALE endpoint geometry");
-            geometry=std::move(endpoint_geometry);
+                result.current_mesh.nodes[n].position[c]=mesh.nodes[n].position[c]+d[Space3::dimension*n+c];
+            prepare_trial_cells(comm,geometry,result.current_mesh,"Invalid generalized-alpha ALE endpoint geometry");
         }
         if(alpha) {
             auto next_fluid_rate=fluid_rate,next_mesh_rate=mesh_rate,next_mesh_acceleration=mesh_acceleration;
             for(std::size_t n=0;n<mesh.nodes.size();++n) for(int c=0;c<Space3::dimension;++c) {
-                const auto vector=Tet4Vector::dof(n,c),flow=Tet4Flow::dof(n,c);
+                const auto vector=Space3::dimension*n+c,flow=flow_components*n+c;
                 next_fluid_rate[vector]=alpha_step?fluid_map.endpoint_rate(accepted[flow],fluid_rate[vector],solved.values[flow]):(solved.values[flow]-accepted[flow])/dt;
                 next_mesh_rate[vector]=alpha_step?mesh_map.endpoint(mesh_rate[vector],w[vector]):w[vector];
                 next_mesh_acceleration[vector]=alpha_step?mesh_map.endpoint_rate(mesh_rate[vector],mesh_acceleration[vector],w[vector]):(w[vector]-mesh_rate[vector])/dt;
@@ -196,10 +220,12 @@ AleResult solve_ale(MPI_Comm comm,const MeshPartition& mesh,const Config& config
         }
         double error=0,mesh_error=0,min_volume=std::numeric_limits<double>::max();
         for(std::size_t n=0;n<mesh.owned_nodes;++n) {
-            for(int c=0;c<Space3::dimension;++c) error=std::max(error,std::abs(accepted[Tet4Flow::components*n+c]-(c==0?m.speed*(shear?mesh.nodes[n].position[1]:1):0)));
-            if(shear) mesh_error=std::max(mesh_error,std::abs(dn[Tet4Vector::components*n]-m.speed*time*mesh.nodes[n].position[1]));
+            for(int c=0;c<Space3::dimension;++c) error=std::max(error,std::abs(accepted[flow_components*n+c]-(c==0?m.speed*(shear?mesh.nodes[n].position[1]:1):0)));
+            if(shear) mesh_error=std::max(mesh_error,std::abs(dn[Space3::dimension*n]-m.speed*time*mesh.nodes[n].position[1]));
         }
-        for(const auto& g:geometry) min_volume=std::min(min_volume,g.volume);
+        geometry.visit([&](auto,std::size_t,const auto&,const auto& g) {
+            min_volume=std::min(min_volume,g.volume);
+        });
         MPI_Allreduce(&error,&result.velocity_error,1,MPI_DOUBLE,MPI_MAX,comm);
         MPI_Allreduce(&mesh_error,&result.mesh_error,1,MPI_DOUBLE,MPI_MAX,comm);
         MPI_Allreduce(&min_volume,&result.min_volume,1,MPI_DOUBLE,MPI_MIN,comm);
@@ -217,8 +243,8 @@ AleResult solve_ale(MPI_Comm comm,const MeshPartition& mesh,const Config& config
         result.fields.push_back({"mesh_algorithmic_acceleration",Space3::dimension,mesh_acceleration});
     }
     for(std::size_t n=0;n<mesh.nodes.size();++n) {
-        for(int c=0;c<Space3::dimension;++c) result.fields[0].values.push_back(accepted[Tet4Flow::components*n+c]);
-        result.fields[1].values.push_back(accepted[Tet4Flow::dof(n,Tet4Flow::pressure)]);
+        for(int c=0;c<Space3::dimension;++c) result.fields[0].values.push_back(accepted[flow_components*n+c]);
+        result.fields[1].values.push_back(accepted[flow_components*n+pressure]);
     }
     return result;
 }

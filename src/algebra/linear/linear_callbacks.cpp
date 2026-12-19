@@ -1,4 +1,5 @@
 #include "linear_callbacks.hpp"
+#include "../nonlinear/snes_callbacks.hpp"
 #include "linear_policy.hpp"
 #include "iterative_refinement.hpp"
 #include "../preconditioner/adaptive_pc.hpp"
@@ -127,6 +128,7 @@ void write_linear_evidence(const LinearDiagnostics& diagnostics,KSP ksp, Vec rhs
 }
 
 void LinearDiagnostics::reset() {
+    correction_iterations=0;
     solve_seconds=diagnostic_seconds=0.;
     started=completed=0; pc_attempt=1; collective_pc_failure=0; policy_error.clear(); lu_rejected=false;
 }
@@ -271,6 +273,71 @@ PetscErrorCode linear_end(KSP ksp,Vec b,Vec x,void* pointer)
 PetscErrorCode linear_complete(KSP ksp,Vec b,Vec x,void* pointer)
 {
     auto& d=*static_cast<LinearDiagnostics*>(pointer);
+    if(d.postsolve_gate) {
+        KSPConvergedReason reason;
+        PetscCall(KSPGetConvergedReason(ksp,&reason));
+        if(reason>0) {
+            if(!d.postsolve_gate->current) return PETSC_ERR_ARG_WRONGSTATE;
+            auto& ctx=*d.postsolve_gate->current;
+            const auto start=std::chrono::steady_clock::now();
+            Mat A=nullptr;
+            PetscReal rtol,atol,rhs,actual;
+            PetscCall(KSPGetOperators(ksp,&A,nullptr));
+            if(!d.final_residual.get()) PetscCall(VecDuplicate(b,d.final_residual.put()));
+            PetscCall(MatMult(A,x,d.final_residual.get()));
+            PetscCall(VecAYPX(d.final_residual.get(),-1.,b));
+            PetscCall(VecNorm(d.final_residual.get(),NORM_2,&actual));
+            PetscCall(VecNorm(b,NORM_2,&rhs));
+            PetscCall(KSPGetTolerances(ksp,&rtol,&atol,nullptr,nullptr));
+            const PetscReal limit=std::max(atol,rtol*rhs);
+            ++ctx.true_residual_checks;
+            // At most one repair. Reuse the operator and PC, never recurse into
+            // the outer KSP. Spend only the unused portion of its iteration cap.
+            if(d.refine_krylov&&std::isfinite(actual)&&actual>limit&&limit>0) {
+                PetscInt cap,used;
+                PetscCall(KSPGetTolerances(ksp,nullptr,nullptr,nullptr,&cap));
+                PetscCall(KSPGetIterationNumber(ksp,&used));
+                if(used>=0&&used<cap) {
+                    const auto comm=PetscObjectComm((PetscObject)ksp);
+                    PetscOwner<KSP,KSPDestroy> repair;
+                    PetscOwner<Vec,VecDestroy> delta;
+                    PC pc=nullptr;
+                    PetscCall(KSPGetPC(ksp,&pc));
+                    PetscCall(KSPCreate(comm,repair.put()));
+                    PetscCall(KSPSetType(repair.get(),KSPFGMRES));
+                    PetscCall(KSPSetPC(repair.get(),pc));
+                    PetscCall(KSPSetPCSide(repair.get(),PC_RIGHT));
+                    PetscCall(KSPSetNormType(repair.get(),KSP_NORM_UNPRECONDITIONED));
+                    PetscCall(KSPSetTolerances(repair.get(),0.,.25*limit,PETSC_DEFAULT,cap-used));
+                    PetscCall(VecDuplicate(x,delta.put()));
+                    PetscCall(KSPSolve(repair.get(),d.final_residual.get(),delta.get()));
+                    PetscInt extra;
+                    KSPConvergedReason repaired;
+                    PetscCall(KSPGetConvergedReason(repair.get(),&repaired));
+                    PetscCall(KSPGetIterationNumber(repair.get(),&extra));
+                    d.correction_iterations+=extra;
+                    const auto initial=actual;
+                    if(repaired>0) {
+                        PetscCall(VecAXPY(x,1.,delta.get()));
+                        PetscCall(MatMult(A,x,d.final_residual.get()));
+                        PetscCall(VecAYPX(d.final_residual.get(),-1.,b));
+                        PetscCall(VecNorm(d.final_residual.get(),NORM_2,&actual));
+                        ++ctx.true_residual_checks;
+                    }
+                    PetscCall(PetscPrintf(comm,"krylov_repair iterations=%" PetscInt_FMT
+                        " before=%.12e after=%.12e limit=%.12e\n",extra,double(initial),double(actual),double(limit)));
+                }
+            }
+            ctx.true_residual_seconds+=std::chrono::duration<double>(std::chrono::steady_clock::now()-start).count();
+            if(!std::isfinite(rhs)||!std::isfinite(actual)||!std::isfinite(limit)||actual>limit) {
+                ++ctx.true_residual_rejections;
+                d.policy_error="Final Krylov correction failed original residual verification";
+                PetscCall(PetscPrintf(PetscObjectComm((PetscObject)ksp),"krylov_rejected residual=%.16e limit=%.16e\n",
+                                     double(actual),double(limit)));
+                return PETSC_ERR_NOT_CONVERGED;
+            }
+        }
+    }
 #if PETSC_VERSION_LT(3,20,0)
     PC pc; PCFailedReason failure;
     PetscCall(KSPGetPC(ksp,&pc));

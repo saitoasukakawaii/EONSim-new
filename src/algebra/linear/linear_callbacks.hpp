@@ -6,9 +6,16 @@
 
 namespace eonsim::nonlinear_detail {
 struct AdaptivePcState;
+struct ActiveContext;
 struct LinearPolicy;
 
 struct LinearDiagnostics {
+    // Non-native Krylov drivers may expose an unfinished iterate in the
+    // convergence callback. Check their committed correction before SNES uses it.
+    ActiveContext* postsolve_gate=nullptr;
+    PetscOwner<Vec,VecDestroy> final_residual;
+    PetscBool refine_krylov=PETSC_FALSE;
+    PetscInt correction_iterations=0;
     std::optional<FieldAcceptance> fields;
     PetscOwner<Vec,VecDestroy> residual;
     std::chrono::steady_clock::time_point begin;

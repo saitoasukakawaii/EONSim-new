@@ -2094,6 +2094,10 @@
     "wallSupport": {
       "type": "object",
       "properties": {
+        "normal_only": {
+          "type": "boolean",
+          "default": true
+        },
         "tag": {
           "type": "integer",
           "minimum": 1
@@ -2711,6 +2715,10 @@
           "exclusiveMinimum": -1,
           "exclusiveMaximum": 0.5
         },
+        "backflow_on_rcr": {
+          "type": "boolean",
+          "default": false
+        },
         "backflow_stabilization": {
           "type": "number",
           "minimum": 0
@@ -2723,10 +2731,14 @@
           "type": "number",
           "exclusiveMinimum": 0
         },
+        "rcr_integration": {
+          "enum": ["stage", "endpoint_linear"]
+        },
         "stabilization_model": {
           "enum": [
             "volume",
-            "regular_tet"
+            "regular_tet",
+            "svfsi_vms"
           ]
         },
         "grad_div_viscosity": {
@@ -2834,7 +2846,7 @@
             ],
             "properties": {
               "stabilization_model": {
-                "const": "regular_tet"
+                "enum": ["regular_tet", "svfsi_vms"]
               }
             }
           },

@@ -1,0 +1,12 @@
+Test project build/release
+    Start 112: scalar_time_reaction
+1/1 Test #112: scalar_time_reaction .............   Passed    3.95 sec
+
+100% tests passed out of 1
+
+Label Time Summary:
+core      =   7.90 sec*proc (1 test)
+rank-1    =   7.90 sec*proc (1 test)
+rank-2    =   7.90 sec*proc (1 test)
+
+Total Test time (real) =   3.96 sec

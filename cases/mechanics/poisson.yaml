@@ -1,0 +1,10 @@
+# Affine patch u=1+x+2y+3z on the unit cube.
+mesh: mixed.msh
+output: ../../results/mechanics/poisson.vtu
+poisson:
+  diffusivity: 2
+  exact_solution: affine
+  dirichlet_tags: [1, 2, 3, 4, 5, 6]
+solver:
+  relative_tolerance: 1.e-12
+  absolute_tolerance: 1.e-13

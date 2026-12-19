@@ -1,9 +1,10 @@
 #pragma once
-/** @file @brief 单一残量表达，double 求值与固定宽度几何链式求导共用。 */
+/** @file Common weak-form terms for volume quadrature and active affine moments. */
 #include "eonsim/fluid_element.hpp"
 #include "eonsim/dual.hpp"
 #include <cmath>
 #include <stdexcept>
+
 namespace eonsim {
 inline void validate_fluid_coefficients(const FluidParameters& p,double tau,double grad_div) {
     if(!(p.density>0&&p.viscosity>0&&p.dt>=0&&tau>=0&&grad_div>=0)||
@@ -11,81 +12,116 @@ inline void validate_fluid_coefficients(const FluidParameters& p,double tau,doub
         throw std::runtime_error("Invalid fluid material/time/stabilization");
 }
 
+namespace fluid_detail {
+template<class S> using Vector=std::array<S,3>;
+template<class S> using Matrix=std::array<Vector<S>,3>;
+
+// An active zero coefficient can still have nonzero d(tau)/d(history).
+inline bool use_supg(const FluidParameters& p,double tau) { return p.convection&&tau>0; }
+template<int Width> bool use_supg(const FluidParameters& p,const Dual<Width>&) { return p.convection; }
+
+/// Transport is rho*(u-w). Start from the time derivative supplied by the integrator.
+template<class S>
+void add_convection(Vector<S>& inertia,const Vector<S>& transport,const Matrix<S>& grad) {
+    for(int i=0;i<3;++i)for(int j=0;j<3;++j)add_product(inertia[i],transport[j],grad[i][j]);
+}
+
+// Arguments are point values or their cell averages when the test gradients
+// are constant. The SUPG argument is the product moment <R_m (x) rho(u-w)>,
+// not the product of two averages. Keep the weight active for ALE tangents.
+template<class S> struct WeightedFlux {
+    Matrix<S> momentum{};
+    Vector<S> continuity{};
+};
+template<class S,class C>
+WeightedFlux<S> weak_flux(const FluidParameters& p,const S& weight,const Matrix<S>& grad,
+    const S& pressure,const S& divergence,const Matrix<S>& supg,const Vector<S>& strong,
+    const C& tau,const C& grad_div)
+{
+    WeightedFlux<S> flux;
+    const S viscous=weight*p.viscosity;
+    const S normal=weight*(grad_div*divergence-pressure);
+    const S stabilization=weight*tau;
+    for(int i=0;i<3;++i) {
+        for(int j=0;j<3;++j) {
+            flux.momentum[i][j]=viscous*(grad[i][j]+grad[j][i]);
+            if(use_supg(p,tau))add_product(flux.momentum[i][j],stabilization,supg[i][j]);
+        }
+        flux.momentum[i][i]+=normal;
+        flux.continuity[i]=stabilization*strong[i];
+    }
+    return flux;
+}
+
+template<class S>
+void add_test(S* row,const S& weight,const Vector<S>& tested_inertia,const S& tested_divergence,
+              const Vector<S>& gradient,const WeightedFlux<S>& flux)
+{
+    for(int i=0;i<3;++i) {
+        add_product(row[i],weight,tested_inertia[i]);
+        for(int j=0;j<3;++j)add_product(row[i],gradient[j],flux.momentum[i][j]);
+    }
+    add_product(row[3],weight,tested_divergence);
+    for(int j=0;j<3;++j)add_product(row[3],gradient[j],flux.continuity[j]);
+}
+} // namespace fluid_detail
+
+/** Exact affine P1 integration for the monolithic FSI forward derivatives.
+ * Velocity gradients are constant, and the viscous divergence vanishes.
+ * Integrating the quadratic product moments avoids repeated wide Dual arithmetic.
+ */
 template<class Scalar,class Coefficient,class OldState>
 Tet4Flow::State<Scalar> fluid_residual(const SimplexGeometry<Tet4Topology,Scalar>& g,const FluidParameters& p,
     const Tet4Flow::State<Scalar>& x,const OldState& old,
     const Tet4Topology::Nodal<Space3::Vector<Scalar>>& w,const Coefficient& tau,const Coefficient& grad_div)
 {
+    using Vector=fluid_detail::Vector<Scalar>;
+    using Matrix=fluid_detail::Matrix<Scalar>;
     validate_fluid_coefficients(p,primal(tau),primal(grad_div));
     Tet4Flow::State<Scalar> result{};
-    Scalar grad[Space3::dimension][Space3::dimension]{},gradp[Space3::dimension]{},divergence{};
-    for(int a=0;a<Tet4Topology::nodes;++a) for(int j=0;j<Space3::dimension;++j) {
+    Matrix grad{};
+    Vector gradp{};
+    for(int a=0;a<Tet4Topology::nodes;++a)for(int j=0;j<3;++j) {
         add_product(gradp[j],x[Tet4Flow::dof(a,Tet4Flow::pressure)],g.gradients[a][j]);
-        for(int i=0;i<Space3::dimension;++i)
-            add_product(grad[i][j],x[Tet4Flow::dof(a,i)],g.gradients[a][j]);
+        for(int i=0;i<3;++i)add_product(grad[i][j],x[Tet4Flow::dof(a,i)],g.gradients[a][j]);
     }
-    for(int i=0;i<Space3::dimension;++i) divergence+=grad[i][i];
-    // On an affine P1 tetrahedron with cellwise viscosity, the viscous stress
-    // and test gradients are constant. Keep the volume and gradients active
-    // for the ALE geometry derivative.
-    const Scalar viscous_weight=g.volume*p.viscosity;
-    for(int i=0;i<Space3::dimension;++i) for(int j=0;j<Space3::dimension;++j) {
-        const Scalar integrated_stress=viscous_weight*(grad[i][j]+grad[j][i]);
-        for(int a=0;a<Tet4Topology::nodes;++a)
-            add_product(result[Tet4Flow::dof(a,i)],integrated_stress,g.gradients[a][j]);
-    }
-    // An affine P1 velocity has constant divergence on the current cell.
-    if(primal(grad_div)>0) {
-        const Scalar penalty=g.volume*grad_div*divergence;
-        for(int a=0;a<Tet4Topology::nodes;++a) for(int i=0;i<Space3::dimension;++i)
-            add_product(result[Tet4Flow::dof(a,i)],penalty,g.gradients[a][i]);
-    }
-    // For affine Tet4 with spatially constant cellwise tau, the advective velocity and
-    // strong momentum residual are P1. Their products use the exact P1 mass
-    // moments, integral(N_a N_b)/V = (1 + delta_ab)/20.
+    const Scalar divergence=grad[0][0]+grad[1][1]+grad[2][2];
     const double mass=p.dt>0?p.density/p.dt:0;
     constexpr double mean_shape=Tet4Topology::mean_weight;
-    constexpr double off_diagonal_mass=1.0/(Tet4Topology::nodes*(Tet4Topology::nodes+1));
-    Tet4Topology::Nodal<Space3::Vector<Scalar>> transport{},momentum{};
-    Space3::Vector<Scalar> momentum_sum{};
-    Scalar mean_pressure{};
+    constexpr double off_diagonal_mass=Tet4Topology::mass_weight(0,1);
+    Tet4Topology::Nodal<Vector> transport{},momentum{};
+    Vector sum{};
+    Scalar pressure{};
     for(int a=0;a<Tet4Topology::nodes;++a) {
-        mean_pressure+=mean_shape*x[Tet4Flow::dof(a,Tet4Flow::pressure)];
-        if(p.convection) for(int j=0;j<Space3::dimension;++j)
-            transport[a][j]=p.density*(x[Tet4Flow::dof(a,j)]-w[a][j]);
-        for(int i=0;i<Space3::dimension;++i) {
+        pressure+=mean_shape*x[Tet4Flow::dof(a,Tet4Flow::pressure)];
+        for(int i=0;i<3;++i) {
             const int row=Tet4Flow::dof(a,i);
+            if(p.convection)transport[a][i]=p.density*(x[row]-w[a][i]);
             momentum[a][i]=mass*(x[row]-old[row]);
-            if(p.convection) for(int j=0;j<Space3::dimension;++j)
-                add_product(momentum[a][i],transport[a][j],grad[i][j]);
-            momentum_sum[i]+=momentum[a][i];
+        }
+        if(p.convection)fluid_detail::add_convection(momentum[a],transport[a],grad);
+        for(int i=0;i<3;++i)sum[i]+=momentum[a][i];
+    }
+
+    Vector strong{};
+    for(int i=0;i<3;++i)strong[i]=mean_shape*sum[i]+gradp[i];
+    Matrix supg{};
+    // Replace each nodal inertia by its exact test moment <N_a inertia>.
+    for(int a=0;a<Tet4Topology::nodes;++a)for(int i=0;i<3;++i) {
+        momentum[a][i]=off_diagonal_mass*(sum[i]+momentum[a][i]);
+        if(fluid_detail::use_supg(p,tau)) {
+            const Scalar tested_strong=momentum[a][i]+mean_shape*gradp[i];
+            for(int j=0;j<3;++j)add_product(supg[i][j],transport[a][j],tested_strong);
         }
     }
-    Space3::Vector<Scalar> mean_strong{};
-    for(int i=0;i<Space3::dimension;++i) mean_strong[i]=mean_shape*momentum_sum[i]+gradp[i];
-    Space3::Vector<Space3::Vector<Scalar>> supg_flux{};
-    for(int a=0;a<Tet4Topology::nodes;++a) for(int i=0;i<Space3::dimension;++i) {
-        const Scalar tested_momentum=off_diagonal_mass*(momentum_sum[i]+momentum[a][i]);
-        result[Tet4Flow::dof(a,i)]+=g.volume*(tested_momentum-mean_pressure*g.gradients[a][i]);
-        if(p.convection && primal(tau)>0) {
-            const Scalar tested_strong=tested_momentum+mean_shape*gradp[i];
-            for(int j=0;j<Space3::dimension;++j) add_product(supg_flux[i][j],transport[a][j],tested_strong);
-        }
-    }
-    for(int a=0;a<Tet4Topology::nodes;++a) {
-        Scalar continuity=mean_shape*divergence;
-        if(primal(tau)>0) {
-            for(int j=0;j<Space3::dimension;++j) continuity+=tau*g.gradients[a][j]*mean_strong[j];
-            if(p.convection) for(int i=0;i<Space3::dimension;++i) {
-                Scalar streamline{};
-                for(int j=0;j<Space3::dimension;++j) add_product(streamline,g.gradients[a][j],supg_flux[i][j]);
-                result[Tet4Flow::dof(a,i)]+=g.volume*tau*streamline;
-            }
-        }
-        result[Tet4Flow::dof(a,Tet4Flow::pressure)]+=g.volume*continuity;
-    }
+    const auto flux=fluid_detail::weak_flux(p,g.volume,grad,pressure,divergence,supg,strong,tau,grad_div);
+    const Scalar tested_divergence=mean_shape*divergence;
+    for(int a=0;a<Tet4Topology::nodes;++a)
+        fluid_detail::add_test(result.data()+Tet4Flow::dof(a),g.volume,momentum[a],
+                               tested_divergence,g.gradients[a],flux);
     return result;
 }
+
 template<class Scalar>
 Tet4Flow::State<Scalar> fluid_residual(const SimplexGeometry<Tet4Topology,Scalar>& g,const FluidParameters& p,
     const Tet4Flow::State<Scalar>& x,const Tet4Flow::State<double>& old,
@@ -93,5 +129,4 @@ Tet4Flow::State<Scalar> fluid_residual(const SimplexGeometry<Tet4Topology,Scalar
 {
     return fluid_residual(g,p,x,old,w,p.tau,p.grad_div_viscosity);
 }
-
-}
+} // namespace eonsim

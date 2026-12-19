@@ -4,6 +4,7 @@
 #include <cmath>
 #include <numeric>
 #include <set>
+#include <fstream>
 
 namespace eonsim {
 namespace {
@@ -39,6 +40,33 @@ PcBlock build(MPI_Comm comm,const AlgebraLayout& layout,const Spec& spec,
     if(spec.name=="root") common_check(comm,node.begin==layout.begin&&node.global==layout.global,
         "root ownership is inconsistent with distributed counts");
     if(node.global==0) throw std::runtime_error("PC plan globally empty block: "+spec.name);
+    if(spec.name=="pressure") {
+        // A rank with no owned pressure rows still participates and writes a header.
+        char prefix[PETSC_MAX_PATH_LEN]{};
+        PetscBool enabled=PETSC_FALSE;
+        const auto error=PetscOptionsGetString(nullptr,nullptr,"-pc_plan_pressure_trace",
+                                               prefix,sizeof(prefix),&enabled);
+        int local=error?4:enabled?2:1,global=0;
+        collective::check(comm,MPI_Allreduce(&local,&global,1,MPI_INT,MPI_BOR,comm));
+        if(global!=1&&global!=2)
+            throw std::runtime_error("Set -pc_plan_pressure_trace on all ranks or none");
+        if(global==2) collective::local_stage(comm,"Pressure row trace",[&] {
+            const std::string base(prefix);
+            if(base.empty()||base.size()+1>=sizeof(prefix))
+                throw std::runtime_error("Expected a nonempty pressure trace file prefix");
+            std::ofstream file(base+"-"+std::to_string(rank)+".csv");
+            file<<"rank,pressure_row,parent_row,root_row,entity,interface\n";
+            for(std::size_t i=0;i<roots.size();++i) {
+                const auto index=roots[i]-layout.begin;
+                const auto& key=layout.owned_semantics.at(index);
+                const int interface_flag=layout.owned_interface.empty()?2:layout.owned_interface.at(index);
+                file<<rank<<','<<node.begin+i<<','<<parent_rows[i]<<','<<roots[i]<<','
+                    <<key.entity<<','<<interface_flag<<'\n';
+            }
+            file.close();
+            if(!file) throw std::runtime_error("Cannot write pressure trace for "+base);
+        });
+    }
     if(spec.children.empty()) return node;
     std::vector<int> hits(roots.size(),0);
     for(const auto& child:spec.children) {
@@ -261,7 +289,11 @@ PcBlock make_pc_plan_impl(MPI_Comm comm,const AlgebraLayout& layout,const PlanOp
     std::vector<PetscInt> rows(layout.owned); std::iota(rows.begin(),rows.end(),layout.begin);
     auto plan=build(comm,layout,root,rows,rows);
     decorate(comm,layout,plan,options);
-    if(options.solid_modes) {
+    if(options.solid_modes==6) {
+        common_check(comm,coupled&&!options.patch&&!options.ports,"HPDDM requires the physics structure block");
+        plan.children.at(1).solid_modes=6;
+        plan.requires_unscaled_parent=plan.children.at(1).requires_unscaled_parent=true;
+    } else if(options.solid_modes) {
         common_check(comm,coupled&&!options.patch&&!options.ports,
                      "solid modes require an unwrapped physics split");
         auto& leaf=plan.children.at(1);
@@ -306,6 +338,35 @@ PcBlock make_pc_plan_impl(MPI_Comm comm,const AlgebraLayout& layout,const PlanOp
         fluid.apply_nodal_velocity_inverse=options.local_velocity;
         fluid.nodal_upper=options.nodal_upper;
         fluid.nodal_correction=options.nodal_correction;
+        if(options.nodal_trace) {
+            plan.nodal_trace=fluid.nodal_trace=true;
+            // The reduced fluid interface velocity is an alias of the remaining
+            // structural row. Include that independent row exactly once.
+            bool valid=layout.owned_interface.size()==layout.owned_semantics.size();
+            std::map<DofKey,std::vector<PetscInt>> groups;
+            if(valid) for(const auto row:plan.children.at(1).root_rows) {
+                const auto local=row-layout.begin;
+                if(!layout.owned_interface[local]) continue;
+                auto key=layout.owned_semantics[local];
+                valid=valid&&layout.owned_interface[local]==1&&key.kind==DofEntity::vertex&&
+                    key.mode==0&&key.space==1&&key.component<3;
+                key.component=0;
+                groups[key].push_back(static_cast<PetscInt>(fluid.trace_rows.size()));
+                fluid.trace_rows.push_back(row);
+            }
+            PetscInt count=static_cast<PetscInt>(fluid.trace_rows.size()),begin=0,total=0;
+            int rank=0;
+            collective::check(comm,MPI_Comm_rank(comm,&rank));
+            collective::check(comm,MPI_Exscan(&count,&begin,1,MPIU_INT,MPI_SUM,comm));
+            if(!rank) begin=0;
+            collective::check(comm,MPI_Allreduce(&count,&total,1,MPIU_INT,MPI_SUM,comm));
+            for(auto& group:groups) {
+                valid=valid&&group.second.size()<=3;
+                for(auto& i:group.second) i+=begin;
+                fluid.trace_groups.push_back(std::move(group.second));
+            }
+            common_check(comm,valid&&total>0,"nodal_trace needs independent P1 structure interface rows");
+        }
     }
     if(choice==4) {
         auto& dynamics=plan.children.at(0);
