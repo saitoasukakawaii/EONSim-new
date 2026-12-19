@@ -2,6 +2,7 @@
 import argparse
 import copy
 import csv
+import hashlib
 import json
 import math
 from pathlib import Path
@@ -112,20 +113,57 @@ def retry(run, original):
     cfg['time']=dict(scheme='generalized_alpha',rho_infinity=.5)
     checkpoint=run.work/'retry-checkpoint'
     _,seed,_=run.solve('retry-seed',cfg,2,['-checkpoint',checkpoint,'-stop_after',2])
+    def snapshot():
+        return {p.relative_to(checkpoint): hashlib.sha256(p.read_bytes()).hexdigest()
+                for p in checkpoint.rglob('*') if p.is_file()}
+
+    accepted=snapshot()
     cfg['time_control'].update(max_retries=18,minimum_dt=1e-10,reduction=.5)
     actual,rows,log=run.solve('retry',cfg,2,['-restart',checkpoint,'-snes_max_it',3,'-stop_after',3])
     if len(rows)!=1 or 'step_retry=' not in log or rows[0]['accepted_dt']>=f['dt']:
         raise ValueError('Did not exercise a rejected moving-port stage')
+    if not accepted or snapshot()!=accepted:
+        raise ValueError('Moving-port retry changed the accepted checkpoint')
     verify_volume_rates(seed[-1]['endpoint_volume'],rows)
     cfg['time_control']['step_sizes']=[.004,.004,rows[0]['accepted_dt']]
-    replay,full,_=run.solve('retry-replay',cfg,2,['-stop_after',3])
+    replay,full,replay_log=run.solve('retry-replay',cfg,2,['-stop_after',3])
+    # Step sizes enter the restart signature. Create a separate checkpoint
+    # for the accepted schedule instead of changing the rejected schedule.
+    clean=run.work/'replay-checkpoint'
+    _,prefix,prefix_log=run.solve('replay-prefix',cfg,2,['-checkpoint',clean,'-stop_after',2])
+    resumed,tail,resume_log=run.solve('replay-resume',cfg,2,['-restart',clean,'-stop_after',3])
+    if 'step_retry=' in replay_log+prefix_log+resume_log or [len(full),len(seed),len(prefix),len(tail)]!=[3,2,2,1]:
+        raise ValueError('Direct and restarted controls must accept exactly the replay schedule')
+    model=f['domains']['rcr_outlet']
+    check_rcr_history(run,'retry-replay',model,full)
+    check_rcr_history(run,'replay-resume',model,tail,restart=2)
+    verify_volume_rates(prefix[-1]['endpoint_volume'],tail)
+    differences={}
+    for label,trajectory in [('retry',seed+rows),('restart',prefix+tail)]:
+        differences[label]=[]
+        for reference,observed in zip(full,trajectory):
+            if any(reference[k]!=observed[k] for k in ('step','time','evaluation_time','accepted_dt')):
+                raise ValueError(f'{label} changed the accepted time grid')
+            delta={k:abs(reference[k]-observed[k]) for k in (
+                'stage_rcr_pressure','endpoint_rcr_pressure','stage_capacitor_pressure',
+                'endpoint_capacitor_pressure','stage_capacitor_rate','stage_rcr_flow',
+                'endpoint_rcr_flow','stage_volume','endpoint_volume','evaluation_power_balance',
+                'evaluation_interface_power','evaluation_body_power','stage_min_fluid_j',
+                'stage_min_solid_j','endpoint_min_fluid_j','endpoint_min_solid_j')}
+            for key,value in delta.items():
+                limit=2e-10 if 'pressure' in key else 2e-9
+                if not value<=limit:
+                    raise ValueError(f'{label} step {reference["step"]} {key} difference {value}')
+            differences[label].append(delta)
+    restart_gap=error(resumed,replay)
     gap=error(actual,replay)
     circuit=check_rcr_history(run,'retry',f['domains']['rcr_outlet'],rows,restart=2)
     pressure=abs(rows[0]['endpoint_rcr_pressure']-full[-1]['endpoint_rcr_pressure'])
-    if gap>2e-9 or pressure>2e-10:
+    if gap>2e-9 or restart_gap>2e-9 or pressure>2e-10:
         raise ValueError('Rejected geometry or capacitor state leaked into the retried step')
     return dict(retries=log.count('step_retry='),accepted_dt=rows[0]['accepted_dt'],field_difference=gap,
-                pressure_difference=pressure,circuit_defect=circuit)
+                pressure_difference=pressure,circuit_defect=circuit,restart_field_difference=restart_gap,
+                step_differences=differences)
 
 
 def verify(executable,mpi,work):

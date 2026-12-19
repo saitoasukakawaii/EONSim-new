@@ -63,7 +63,7 @@ void validate_coupled_velocity_field_amg_options(MPI_Comm comm,const std::string
 void configure_coupled_velocity_field_amg(MPI_Comm comm,KSP solver,
     const std::vector<DofKey>& owned_semantics,
     const std::vector<std::array<double,3>>& owned_coordinates={},bool rigid_modes=false,
-    PetscInt aggregate_nodes=16);
+    PetscInt aggregate_nodes=16,bool structural_leaf=false);
 
 /// Validate an optional scalar-AIJ GAMG hierarchy and flexible response options.
 void validate_coupled_velocity_gamg_options(MPI_Comm comm,const std::string& prefix);

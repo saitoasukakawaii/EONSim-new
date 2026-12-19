@@ -1,0 +1,43 @@
+{
+  "source_sha": "21b749d8b5b1b4e9544c09f7297befbda81d7801",
+  "legacy_case": "cases/fsi/official_pipe3d_comparison.yaml",
+  "legacy_git_bytes_sha256": "03dcf5f4bdc8c95c396a433bf9b59cb631c1ea9380e4f0255b50ba23e6676971",
+  "validation_case": "cases/fsi/official_pipe3d_validation_01.yaml",
+  "validation_git_bytes_sha256": "ea4b3625b427c1f6c47c1721cbf89e68d524b9e34a55758495f3451fe485b728",
+  "settings_diff": {
+    "fsi.svfsi_time_integration": {
+      "legacy": "absent (false)",
+      "validation": true
+    }
+  },
+  "identical_after_removing_option": true,
+  "time": {
+    "scheme": "generalized_alpha",
+    "rho_infinity": 0.5
+  },
+  "time_control": {
+    "max_retries": 0
+  },
+  "steps": 80,
+  "dt": 0.0001,
+  "endpoint": 0.008,
+  "field_limits": {
+    "relative_tolerance": 1e-08,
+    "absolute_tolerance": 1e-12,
+    "maximum_iterations": 20,
+    "fields": {
+      "velocity": {
+        "residual_scale": 1.0
+      },
+      "pressure": {
+        "residual_scale": 1.0
+      },
+      "mesh": {
+        "residual_scale": 1.0
+      },
+      "structure": {
+        "residual_scale": 1.0
+      }
+    }
+  }
+}

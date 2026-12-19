@@ -1,0 +1,65 @@
+--- a/Code/Source/svFSI/LS.f
++++ b/Code/Source/svFSI/LS.f
+@@ -73,6 +73,11 @@
+       INTEGER(KIND=IKIND), INTENT(IN) :: incL(nFacesLS)
+       REAL(KIND=RKIND), INTENT(IN) :: res(nFacesLS)
+ 
++      INTEGER(KIND=IKIND), SAVE :: msCaptureCount=0
++      INTEGER(KIND=IKIND) msFile, msFace, msA, msI, msD, msCode
++      REAL(KIND=RKIND), ALLOCATABLE :: msMask(:,:)
++      CHARACTER(LEN=80) msName
++
+ #ifdef WITH_TRILINOS
+       INTEGER(KIND=IKIND) a
+ 
+@@ -95,8 +100,50 @@
+ 
+       ELSE
+ #endif
++
++         IF (lEq%phys.EQ.phys_mesh) msCaptureCount=msCaptureCount+1
++         IF (lEq%phys.EQ.phys_mesh.AND.
++     2      (msCaptureCount.EQ.1.OR.msCaptureCount.EQ.4)) THEN
++            WRITE(msName,'("ms-",I1,"-",I3.3,".raw")')
++     2         msCaptureCount, lhs%commu%task
++            OPEN(NEWUNIT=msFile,FILE=msName,ACCESS='STREAM',
++     2         FORM='UNFORMATTED',STATUS='NEW')
++            ALLOCATE(msMask(dof,tnNo))
++            msMask=1._RKIND
++            DO msFace=1,lhs%nFaces
++               IF (incL(msFace).EQ.0) CYCLE
++               IF (lhs%face(msFace)%bGrp.NE.BC_TYPE_Dir) CYCLE
++               msD=MIN(dof,lhs%face(msFace)%dof)
++               DO msA=1,lhs%face(msFace)%nNo
++                  msI=lhs%face(msFace)%glob(msA)
++                  msMask(1:msD,msI)=msMask(1:msD,msI)*
++     2               lhs%face(msFace)%val(1:msD,msA)
++               END DO
++            END DO
++            WRITE(msFile) tnNo,gtnNo,lhs%nnz,lhs%mynNo,dof
++            WRITE(msFile) ltg,lhs%map,rowPtr,colPtr
++            WRITE(msFile) msMask(:,lhs%map),R,Val
++            DEALLOCATE(msMask)
++            CLOSE(msFile)
++         END IF
+          CALL FSILS_SOLVE(lhs, lEq%FSILS, dof, R, Val,
+      2      lEq%ls%PREC_Type, incL=incL, res=res)
++
++         IF (lEq%phys.EQ.phys_mesh.AND.
++     2      (msCaptureCount.EQ.1.OR.msCaptureCount.EQ.4)) THEN
++            WRITE(msName,'("ms-",I1,"-",I3.3,".returned")')
++     2         msCaptureCount, lhs%commu%task
++            OPEN(NEWUNIT=msFile,FILE=msName,ACCESS='STREAM',
++     2         FORM='UNFORMATTED',STATUS='NEW')
++            WRITE(msFile) lEq%FSILS%RI%itr,lEq%FSILS%RI%iNorm,
++     2         lEq%FSILS%RI%fNorm,R,Val
++            CLOSE(msFile)
++            IF (msCaptureCount.EQ.4) THEN
++               CALL MPI_BARRIER(lhs%commu%comm,msCode)
++               CALL MPI_FINALIZE(msCode)
++               STOP
++            END IF
++         END IF
+ #ifdef WITH_TRILINOS
+       END IF
+ 

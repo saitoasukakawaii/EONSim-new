@@ -1,0 +1,189 @@
+{
+  "status": "passed",
+  "executable_sha256": "c424c24ebd86986512a350cd3d1d2defa92d591ef9864c16681de958d221b9b1",
+  "checks": "invalid",
+  "cases": [
+    {
+      "case": "reject-closed-corner",
+      "expected_rejection": true,
+      "ranks": 1,
+      "diagnostic": "Jacobian"
+    },
+    {
+      "case": "reject-quad-two-tri",
+      "expected_rejection": true,
+      "ranks": 1,
+      "diagnostic": "Nonconforming quadrilateral-versus-triangle"
+    },
+    {
+      "case": "reject-nonmanifold",
+      "expected_rejection": true,
+      "ranks": 1,
+      "diagnostic": "Non-manifold"
+    },
+    {
+      "case": "reject-duplicate-cell",
+      "expected_rejection": true,
+      "ranks": 1,
+      "diagnostic": "Duplicate scalar 3D volume cell"
+    },
+    {
+      "case": "reject-boundary-alias",
+      "expected_rejection": true,
+      "ranks": 2,
+      "diagnostic": "Duplicate scalar 3D boundary tag/name"
+    },
+    {
+      "case": "reject-corner-conflict",
+      "expected_rejection": true,
+      "ranks": 2,
+      "diagnostic": "Conflicting scalar 3D Dirichlet corner values"
+    },
+    {
+      "case": "reject-local-overflow",
+      "expected_rejection": true,
+      "ranks": 2,
+      "diagnostic": "Non-finite scalar 3D source value"
+    }
+  ],
+  "commands": [
+    {
+      "argv": [
+        "${EXE}",
+        "-case",
+        "${WORK}/reject-closed-corner/case.yaml"
+      ],
+      "log": "reject-closed-corner/reject.log",
+      "returncode": 1,
+      "expected": "reject",
+      "log_sha256": "294b3d90965a932fae179fef1cacda6a5c7b8baa1e6d9a697839a8fc87fd4c82"
+    },
+    {
+      "argv": [
+        "${EXE}",
+        "-case",
+        "${WORK}/reject-quad-two-tri/case.yaml"
+      ],
+      "log": "reject-quad-two-tri/reject.log",
+      "returncode": 1,
+      "expected": "reject",
+      "log_sha256": "ad8fcb081c44590ec69853463ebcf432d0d56208b288177f9194c14923f67d01"
+    },
+    {
+      "argv": [
+        "${EXE}",
+        "-case",
+        "${WORK}/reject-nonmanifold/case.yaml"
+      ],
+      "log": "reject-nonmanifold/reject.log",
+      "returncode": 1,
+      "expected": "reject",
+      "log_sha256": "05521fad4b3a17739541af07c3f1617b993424f4480278a42cb70fc395924f0f"
+    },
+    {
+      "argv": [
+        "${EXE}",
+        "-case",
+        "${WORK}/reject-duplicate-cell/case.yaml"
+      ],
+      "log": "reject-duplicate-cell/reject.log",
+      "returncode": 1,
+      "expected": "reject",
+      "log_sha256": "62a1fdbaa5b3dff4076850b873cd10b1ae57ceb8d6172dd8f048563995c49c78"
+    },
+    {
+      "argv": [
+        "${EXE}",
+        "-case",
+        "${WORK}/reject-boundary-alias/case.yaml",
+        "-prepare",
+        "${WORK}/reject-boundary-alias/parts",
+        "-parts",
+        "2"
+      ],
+      "log": "reject-boundary-alias/prepare.log",
+      "returncode": 0,
+      "expected": "success",
+      "log_sha256": "98d2e94693110af52e64f3c61bdbadcfdd86580f9fa88d15695cd0c520b2e082"
+    },
+    {
+      "argv": [
+        "${MPIEXEC}",
+        "-n",
+        "2",
+        "${EXE}",
+        "-case",
+        "${WORK}/reject-boundary-alias/case.yaml",
+        "-partition",
+        "${WORK}/reject-boundary-alias/parts"
+      ],
+      "log": "reject-boundary-alias/reject.log",
+      "returncode": 1,
+      "expected": "reject",
+      "log_sha256": "9e1a632c9c3a2016469a4975490c9da280d644e61670ca0a5622e9fb4133f31c"
+    },
+    {
+      "argv": [
+        "${EXE}",
+        "-case",
+        "${WORK}/reject-corner-conflict/case.yaml",
+        "-prepare",
+        "${WORK}/reject-corner-conflict/parts",
+        "-parts",
+        "2"
+      ],
+      "log": "reject-corner-conflict/prepare.log",
+      "returncode": 0,
+      "expected": "success",
+      "log_sha256": "2d75a3dd813909dd49f9faeacdc5fc27fdcd4ed5e1eaf14a8034ff44022f20e3"
+    },
+    {
+      "argv": [
+        "${MPIEXEC}",
+        "-n",
+        "2",
+        "${EXE}",
+        "-case",
+        "${WORK}/reject-corner-conflict/case.yaml",
+        "-partition",
+        "${WORK}/reject-corner-conflict/parts"
+      ],
+      "log": "reject-corner-conflict/reject.log",
+      "returncode": 1,
+      "expected": "reject",
+      "log_sha256": "2f64035817137267f0e76c1a793688247b5d61040dade521e71e57946f461f40"
+    },
+    {
+      "argv": [
+        "${EXE}",
+        "-case",
+        "${WORK}/reject-local-overflow/case.yaml",
+        "-prepare",
+        "${WORK}/reject-local-overflow/parts",
+        "-parts",
+        "2"
+      ],
+      "log": "reject-local-overflow/prepare.log",
+      "returncode": 0,
+      "expected": "success",
+      "log_sha256": "28be307abdaa0909a15694f883728a69bba43845228854fa32bb4dc5bada70d9"
+    },
+    {
+      "argv": [
+        "${MPIEXEC}",
+        "-n",
+        "2",
+        "${EXE}",
+        "-case",
+        "${WORK}/reject-local-overflow/case.yaml",
+        "-partition",
+        "${WORK}/reject-local-overflow/parts"
+      ],
+      "log": "reject-local-overflow/reject.log",
+      "returncode": 1,
+      "expected": "reject",
+      "log_sha256": "ee7acb5041e7ce81131e984d71971b982741fa540b69397f66d74b6624c86321"
+    }
+  ],
+  "error": null
+}

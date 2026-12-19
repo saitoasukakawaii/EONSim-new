@@ -1,0 +1,11 @@
+diff --git a/tests/verify_nonmatching_fsi.py b/tests/verify_nonmatching_fsi.py
+index 215c99201f3885297e881179fbc991cfda5df690..eb1b2cc6c5c57a99f5aebe853adc09438cc0309a 100644
+--- a/tests/verify_nonmatching_fsi.py
++++ b/tests/verify_nonmatching_fsi.py
+@@ -11,0 +12,2 @@ from pathlib import Path
++from verification_workdir import parse_work_args
++
+@@ -120,2 +122 @@ def main():
+-    parser.add_argument("--work", required=True, type=Path)
+-    args = parser.parse_args()
++    args = parse_work_args(parser)

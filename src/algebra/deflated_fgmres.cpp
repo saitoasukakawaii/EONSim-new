@@ -29,15 +29,35 @@ struct State {
     DeflatedFgmresStats stats;
     bool collecting=false,prepared=false;
 
-    std::vector<PetscScalar> dots(Vec x,const std::vector<Pair>& space,bool image) {
-        std::vector<Vec> handles; handles.reserve(space.size());
+    // Per-session scratch. A coarse projection must survive sample collection
+    // and both lifting passes, so it never aliases the QR coefficient buffer.
+    std::vector<Vec> handles;
+    std::vector<PetscScalar> coefficients,coarse;
+
+    void select_basis(const std::vector<Pair>& space,bool image) {
+        handles.clear();
         for(const auto& item:space) handles.push_back(image?item.image.get():item.direction.get());
-        std::vector<PetscScalar> values(handles.size());
-        if(!handles.empty()) {
-            EONSIM_PETSC(VecMDot(x,static_cast<PetscInt>(handles.size()),handles.data(),values.data()));
-            ++stats.projection_reductions;
+    }
+    // The first projection and the unmodified column norm are independent.
+    // Queue both on the PETSc split reduction before ending either. The norm
+    // AFTER two passes is still computed directly, including for near-rank
+    // loss; subtracting squared projections would cancel in precisely that case.
+    void project(Vec x,std::vector<PetscScalar>& values,PetscReal* initial_norm=nullptr) {
+        const auto n=static_cast<PetscInt>(handles.size());
+        values.resize(handles.size());
+        if(!n) {
+            if(initial_norm) *initial_norm=norm(x);
+            return;
         }
-        return values;
+        if(initial_norm) {
+            EONSIM_PETSC(VecNormBegin(x,NORM_2,initial_norm));
+            EONSIM_PETSC(VecMDotBegin(x,n,handles.data(),values.data()));
+            EONSIM_PETSC(VecNormEnd(x,NORM_2,initial_norm));
+            EONSIM_PETSC(VecMDotEnd(x,n,handles.data(),values.data()));
+            if(!std::isfinite(*initial_norm)) throw std::runtime_error("Nonfinite deflated FGMRES vector");
+            ++stats.batched_norms;
+        } else EONSIM_PETSC(VecMDot(x,n,handles.data(),values.data()));
+        ++stats.projection_reductions;
     }
     void paired_axpy(Pair& value,const std::vector<Pair>& space,const std::vector<PetscScalar>& coefficients) {
         for(std::size_t i=0;i<space.size();++i) {
@@ -46,13 +66,17 @@ struct State {
         }
     }
     bool append(Pair value,std::vector<Pair>& space,bool image_metric) {
-        const double original=norm(image_metric?value.image.get():value.direction.get());
+        const Vec column=image_metric?value.image.get():value.direction.get();
+        select_basis(space,image_metric);
+        PetscReal original=0;
+        project(column,coefficients,&original);
         if(original==0) { ++stats.rank_drops; return false; }
-        for(int pass=0;pass<2;++pass) {
-            const auto coefficients=dots(image_metric?value.image.get():value.direction.get(),space,image_metric);
+        if(!space.empty()) {
+            paired_axpy(value,space,coefficients);
+            project(column,coefficients);
             paired_axpy(value,space,coefficients);
         }
-        const double length=norm(image_metric?value.image.get():value.direction.get());
+        const double length=space.empty()?original:norm(column);
         if(length<=256*std::numeric_limits<double>::epsilon()*original) { ++stats.rank_drops; return false; }
         EONSIM_PETSC(VecScale(value.direction.get(),1./length));
         EONSIM_PETSC(VecScale(value.image.get(),1./length));
@@ -83,7 +107,8 @@ struct State {
             append(std::move(value),active,true);
         }
         EONSIM_PETSC(VecSet(x,0.)); EONSIM_PETSC(KSPSetInitialGuessNonzero(outer,PETSC_FALSE));
-        const auto coefficients=dots(rhs,active,true);
+        select_basis(active,true);
+        project(rhs,coefficients);
         for(std::size_t i=0;i<active.size();++i)
             EONSIM_PETSC(VecAXPY(x,coefficients[i],active[i].direction.get()));
         if(!active.empty()) {
@@ -105,7 +130,8 @@ struct State {
         PetscFunctionBeginUser;
         if(!prepared||!current) PetscFunctionReturn(PETSC_ERR_ARG_WRONGSTATE);
         PC base=nullptr; PetscCall(KSPGetPC(bulk.get(),&base));
-        const auto coarse=dots(input,active,true);
+        select_basis(active,true);
+        project(input,coarse);
         PetscCall(VecCopy(input,projected_rhs.get()));
         for(std::size_t i=0;i<active.size();++i)
             PetscCall(VecAXPY(projected_rhs.get(),-coarse[i],active[i].image.get()));
@@ -136,8 +162,10 @@ struct State {
         if(!active.empty()) {
             // Lift the projected Krylov direction in the original variables;
             // paired subtraction keeps its exact image perpendicular to C.
+            // Collection may have overwritten the handles with the sample basis.
+            select_basis(active,true);
             for(int pass=0;pass<2;++pass) {
-                const auto coefficients=dots(action.get(),active,true);
+                project(action.get(),coefficients);
                 for(std::size_t i=0;i<active.size();++i) {
                     PetscCall(VecAXPY(output,-coefficients[i],active[i].direction.get()));
                     PetscCall(VecAXPY(action.get(),-coefficients[i],active[i].image.get()));
@@ -172,20 +200,17 @@ struct State {
         std::vector<double> triangular(count*count,0.);
         for(std::size_t column=0;column<count;++column) {
             auto work=copy(pool[column].image.get());
-            const double original=norm(work.get());
+            PetscReal original=0;
+            handles.clear();
+            for(const auto& q:image_basis) handles.push_back(q.get());
             for(int pass=0;pass<2;++pass) {
-                std::vector<Vec> handles; for(const auto& q:image_basis) handles.push_back(q.get());
-                std::vector<PetscScalar> coefficients(handles.size());
-                if(!handles.empty()) {
-                    EONSIM_PETSC(VecMDot(work.get(),static_cast<PetscInt>(handles.size()),handles.data(),coefficients.data()));
-                    ++stats.projection_reductions;
-                }
+                project(work.get(),coefficients,pass==0?&original:nullptr);
                 for(std::size_t row=0;row<handles.size();++row) {
                     triangular[row+count*column]+=coefficients[row];
                     EONSIM_PETSC(VecAXPY(work.get(),-coefficients[row],handles[row]));
                 }
             }
-            const double length=norm(work.get());
+            const double length=image_basis.empty()?original:norm(work.get());
             if(length>256*std::numeric_limits<double>::epsilon()*original&&length>0) {
                 triangular[image_basis.size()+count*column]=length;
                 EONSIM_PETSC(VecScale(work.get(),1./length)); image_basis.push_back(std::move(work));
@@ -265,6 +290,10 @@ void configure_deflated_fgmres(KSP solver,PetscInt capacity) {
         return;
     }
     auto state=std::make_shared<State>(); state->stats.capacity=capacity;
+    // Up to U, 2*capacity samples and the last solution enter the image QR.
+    state->handles.reserve(3*capacity+1);
+    state->coefficients.reserve(3*capacity+1);
+    state->coarse.reserve(capacity);
     EONSIM_PETSC(KSPCreate(comm,state->bulk.put())); EONSIM_PETSC(KSPSetType(state->bulk.get(),KSPPREONLY));
     EONSIM_PETSC(KSPSetPC(state->bulk.get(),original));
     Mat a=nullptr,p=nullptr; EONSIM_PETSC(KSPGetOperators(solver,&a,&p));

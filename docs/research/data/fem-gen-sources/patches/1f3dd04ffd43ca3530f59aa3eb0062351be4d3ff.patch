@@ -1,0 +1,10 @@
+diff --git a/src/physics/fsi.cpp b/src/physics/fsi.cpp
+index 4b814addbcc2b712547e114529dad9bec6e96c00..1f3dd04ffd43ca3530f59aa3eb0062351be4d3ff 100644
+--- a/src/physics/fsi.cpp
++++ b/src/physics/fsi.cpp
+@@ -49,2 +48,0 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
+-    if(config.inspect && !mesh.reference_projection)
+-        throw std::runtime_error("FSI inspect requires the reference_projection interface");
+@@ -439 +437 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
+-    if(config.inspect) {
++    if(config.inspect&&mesh.reference_projection) {

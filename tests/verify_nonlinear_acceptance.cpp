@@ -125,6 +125,34 @@ void verify(MPI_Comm comm)
     require(constrained.values[index[2]]==7,"Updated constraint value was lost");
     const auto released=system.solve(config,initial,{}, {},diagonal);
     for(int row=0;row<3;++row) require(std::abs(released.values[index[row]]-(row+1))<1e-11,"Old constraints or matrix values survived reassembly");
+    // Capture is a distinct diagnostic identity. Never let it weaken a
+    // tagged residual or LU-refinement request, including on mixed ranks.
+    {
+        auto refuse=[&](const char* detail) {
+            try { system.solve(config,initial,bc,changed_value,diagonal); }
+            catch(const std::runtime_error& e) {
+                if(std::string(e.what()).find(detail)!=std::string::npos) return;
+                throw;
+            }
+            throw std::runtime_error("Invalid linear capture protocol accepted");
+        };
+        EONSIM_PETSC(PetscOptionsSetValue(nullptr,"-linear_capture_only","true"));
+        refuse("consistent lowercase SHA-256");
+        const std::string hash(64,'c');
+        EONSIM_PETSC(PetscOptionsSetValue(nullptr,"-linear_protocol_hash",hash.c_str()));
+        if(ranks==2) {
+            if(rank==1) EONSIM_PETSC(PetscOptionsSetValue(nullptr,"-linear_capture_only","false"));
+            refuse("consistent lowercase SHA-256");
+            EONSIM_PETSC(PetscOptionsSetValue(nullptr,"-linear_capture_only","true"));
+        }
+        for(const char* option:{"-linear_componentwise_error","-nonlinear_true_residual","-linear_lu_refinement_steps"}) {
+            EONSIM_PETSC(PetscOptionsSetValue(nullptr,option,"1"));
+            refuse("Capture-only identity requires");
+            EONSIM_PETSC(PetscOptionsClearValue(nullptr,option));
+        }
+        EONSIM_PETSC(PetscOptionsClearValue(nullptr,"-linear_capture_only"));
+        EONSIM_PETSC(PetscOptionsClearValue(nullptr,"-linear_protocol_hash"));
+    }
     if(std::numeric_limits<long double>::digits>std::numeric_limits<double>::digits) {
         const std::string hash(64,'a');
         EONSIM_PETSC(PetscOptionsSetValue(nullptr,"-linear_protocol_hash",hash.c_str()));
@@ -407,6 +435,20 @@ void verify_lifetime(MPI_Comm comm,bool coo,bool matrix_coo)
                 "Rank-local fresh policy broke collective solver lifetime");
         if(rank==0) EONSIM_PETSC(PetscOptionsClearValue(nullptr,"-nonlinear_reuse"));
     }
+    if(ranks==2&&!coo&&!matrix_coo) {
+        for(const char* key:{"-block_pc","-schur_pc","-solver_report","-solver_rank_report","-linear_report"}) {
+            if(rank==0) EONSIM_PETSC(PetscOptionsSetValue(nullptr,key,"true"));
+            bool rejected=false;
+            try { (void)system.solve(config,initial,{}, {},linear(1,0)); }
+            catch(const std::runtime_error& e) {
+                const std::string what=e.what();
+                rejected=what.find("differs between ranks")!=std::string::npos||
+                         what.find("diagnostic options")!=std::string::npos;
+            }
+            if(rank==0) EONSIM_PETSC(PetscOptionsClearValue(nullptr,key));
+            require(rejected,"Divergent PC/report mode reached nonlinear setup");
+        }
+    }
     previous=check_linear(7,11,false,0);
     EONSIM_PETSC(PetscPushErrorHandler(PetscReturnErrorHandler,nullptr));
     bool failed=false;
@@ -623,7 +665,17 @@ void verify_initial_jacobian(MPI_Comm comm,bool semantic)
     const auto stationary=run(optimized,true,7,0,false,false,true);
     require(stationary.iterations==0&&stationary.jacobian_assemblies==0&&stationary.user_schur_updates==0,
             "Converged retained state assembled or refreshed an unused Jacobian/Schur");
-    if(ranks==2) run(optimized,true,11,0,false,false,false,true);
+    if(ranks==2) {
+        const auto disabled=run(optimized,true,11,0,false,false,false,true);
+        const auto retained=run(optimized,true,12,0,false,false,false,true);
+        const auto restored=run(optimized,true,13,0,false);
+        const auto again=run(optimized,true,14,0,false);
+        require(!disabled.solver_reused&&retained.solver_reused&&!retained.initial_jacobian_deferred,
+                "A retained workspace lost the rank-local veto");
+        require(!restored.solver_reused&&restored.initial_jacobian_reuses==1&&
+                again.solver_reused&&again.initial_jacobian_deferred,
+                "Removing the veto did not replace the collective policy");
+    }
     for(const auto* option:{"-pc_plan_schur_approx","-schur_pc","-fieldsplit_velocity_pc_type",
             "-fieldsplit_pressure_pc_type","-ksp_rtol","-ksp_atol","-solver_rank_report","-nonlinear_initial_jacobian_reuse"})
         EONSIM_PETSC(PetscOptionsClearValue(nullptr,option));

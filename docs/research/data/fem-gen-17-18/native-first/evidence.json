@@ -1,0 +1,1367 @@
+{
+  "status": "passed",
+  "executable_sha256": "c424c24ebd86986512a350cd3d1d2defa92d591ef9864c16681de958d221b9b1",
+  "checks": "all",
+  "cases": [
+    {
+      "case": "hex-explicit-patch",
+      "topology": "hex",
+      "mode": "patch",
+      "subdivisions": 2,
+      "version": "4.1",
+      "warp": 0.0,
+      "nodes": 45,
+      "cells": 16,
+      "max_mpi_error": 2.6645352591003757e-15,
+      "solves": [
+        {
+          "ranks": 1,
+          "max_reference_error": 6.661338147750939e-15,
+          "metrics": {
+            "cells": 16.0,
+            "dofs": 45.0,
+            "volume": 1.9999999999999882,
+            "integral": 8.999999999999977,
+            "boundary_flux": 2.3737956045266628e-14,
+            "source_integral": 0.0,
+            "flux_balance": 2.3737956045266628e-14,
+            "true_residual": 5.4185888829277584e-15,
+            "nullspace": 0.0
+          }
+        },
+        {
+          "ranks": 2,
+          "max_reference_error": 6.217248937900877e-15,
+          "metrics": {
+            "cells": 16.0,
+            "dofs": 45.0,
+            "volume": 2.000000000000005,
+            "integral": 8.999999999999996,
+            "boundary_flux": 1.176836406102666e-14,
+            "source_integral": 0.0,
+            "flux_balance": 1.176836406102666e-14,
+            "true_residual": 6.3683182228467415e-15,
+            "nullspace": 0.0
+          }
+        }
+      ]
+    },
+    {
+      "case": "hex-independent-robin",
+      "topology": "hex",
+      "mode": "robin",
+      "subdivisions": 2,
+      "version": "2.2",
+      "warp": 0.0,
+      "nodes": 45,
+      "cells": 16,
+      "max_mpi_error": 2.7755575615628914e-16,
+      "solves": [
+        {
+          "ranks": 1,
+          "max_reference_error": 9.658940314238862e-14,
+          "metrics": {
+            "cells": 16.0,
+            "dofs": 45.0,
+            "volume": 1.9999999999999882,
+            "integral": 0.6980744197162584,
+            "boundary_flux": -2.221378384875353,
+            "source_integral": 4.683333333333334,
+            "flux_balance": 2.4619549484579806,
+            "true_residual": 1.0843715753989662e-13,
+            "nullspace": 0.0
+          }
+        },
+        {
+          "ranks": 2,
+          "max_reference_error": 9.658940314238862e-14,
+          "metrics": {
+            "cells": 16.0,
+            "dofs": 45.0,
+            "volume": 2.000000000000005,
+            "integral": 0.6980744197162598,
+            "boundary_flux": -2.2213783848753543,
+            "source_integral": 4.683333333333335,
+            "flux_balance": 2.461954948457981,
+            "true_residual": 1.0841982545013713e-13,
+            "nullspace": 0.0
+          }
+        }
+      ]
+    },
+    {
+      "case": "hex-pure-neumann",
+      "topology": "hex",
+      "mode": "neumann",
+      "subdivisions": 2,
+      "version": "2.2",
+      "warp": 0.0,
+      "nodes": 45,
+      "cells": 16,
+      "max_mpi_error": 1.2212453270876722e-15,
+      "solves": [
+        {
+          "ranks": 1,
+          "max_reference_error": 2.220446049250313e-15,
+          "metrics": {
+            "cells": 16.0,
+            "dofs": 45.0,
+            "volume": 1.9999999999999882,
+            "integral": 4.119968255444917e-17,
+            "boundary_flux": -1.4210854715202004e-14,
+            "source_integral": 0.0,
+            "flux_balance": -1.4210854715202004e-14,
+            "true_residual": 1.6494747919428842e-15,
+            "nullspace": 1.0,
+            "nodal_error": 2.1316282072803006e-14,
+            "l2_error": 2.76145026398037e-14,
+            "h1_error": 2.587069062695329e-15
+          }
+        },
+        {
+          "ranks": 2,
+          "max_reference_error": 1.5543122344752192e-15,
+          "metrics": {
+            "cells": 16.0,
+            "dofs": 45.0,
+            "volume": 2.000000000000005,
+            "integral": -1.6653345369377348e-16,
+            "boundary_flux": -1.6431300764452317e-14,
+            "source_integral": 0.0,
+            "flux_balance": -1.6431300764452317e-14,
+            "true_residual": 2.2810991709096415e-15,
+            "nullspace": 1.0,
+            "nodal_error": 1.0658141036401503e-14,
+            "l2_error": 1.2296302411772643e-14,
+            "h1_error": 2.3251066890619432e-15
+          }
+        }
+      ]
+    },
+    {
+      "case": "hex-warped-robin",
+      "topology": "hex",
+      "mode": "warped",
+      "subdivisions": 2,
+      "version": "2.2",
+      "warp": 0.1,
+      "nodes": 45,
+      "cells": 16,
+      "max_mpi_error": 4.440892098500626e-15,
+      "solves": [
+        {
+          "ranks": 1,
+          "max_reference_error": 2.7853275241795927e-12,
+          "metrics": {
+            "cells": 16.0,
+            "dofs": 45.0,
+            "volume": 2.1999999999999935,
+            "integral": 10.306666666666711,
+            "boundary_flux": 9.26411725110654e-13,
+            "source_integral": 0.0,
+            "flux_balance": 9.26411725110654e-13,
+            "true_residual": 5.278077138306913e-12,
+            "nullspace": 0.0,
+            "nodal_error": 2.7853275241795927e-12,
+            "l2_error": 6.214791453753803e-13,
+            "h1_error": 4.132745037808993e-12
+          }
+        },
+        {
+          "ranks": 2,
+          "max_reference_error": 2.787103881018993e-12,
+          "metrics": {
+            "cells": 16.0,
+            "dofs": 45.0,
+            "volume": 2.1999999999999984,
+            "integral": 10.306666666666697,
+            "boundary_flux": 9.370282327836321e-13,
+            "source_integral": 0.0,
+            "flux_balance": 9.370282327836321e-13,
+            "true_residual": 5.277447989045233e-12,
+            "nullspace": 0.0,
+            "nodal_error": 2.787103881018993e-12,
+            "l2_error": 6.214773282242401e-13,
+            "h1_error": 4.132518644889627e-12
+          }
+        }
+      ]
+    },
+    {
+      "case": "hex-mms-1",
+      "topology": "hex",
+      "mode": "mms",
+      "subdivisions": 1,
+      "version": "2.2",
+      "warp": 0.0,
+      "nodes": 12,
+      "cells": 2,
+      "max_mpi_error": 0.0,
+      "solves": [
+        {
+          "ranks": 1,
+          "max_reference_error": null,
+          "metrics": {
+            "cells": 2.0,
+            "dofs": 12.0,
+            "volume": 1.9999999999999982,
+            "integral": 13.999999999999993,
+            "boundary_flux": 3.399999999999997,
+            "source_integral": -20.4,
+            "flux_balance": -17.0,
+            "true_residual": 0.0,
+            "nullspace": 0.0,
+            "nodal_error": 0.0,
+            "l2_error": 0.7302967433402214,
+            "h1_error": 1.414213562373095
+          }
+        },
+        {
+          "ranks": 2,
+          "max_reference_error": null,
+          "metrics": {
+            "cells": 2.0,
+            "dofs": 12.0,
+            "volume": 1.9999999999999982,
+            "integral": 13.999999999999993,
+            "boundary_flux": 3.399999999999997,
+            "source_integral": -20.4,
+            "flux_balance": -17.0,
+            "true_residual": 0.0,
+            "nullspace": 0.0,
+            "nodal_error": 0.0,
+            "l2_error": 0.7302967433402214,
+            "h1_error": 1.414213562373095
+          }
+        }
+      ]
+    },
+    {
+      "case": "hex-mms-2",
+      "topology": "hex",
+      "mode": "mms",
+      "subdivisions": 2,
+      "version": "2.2",
+      "warp": 0.0,
+      "nodes": 45,
+      "cells": 16,
+      "max_mpi_error": 2.6645352591003757e-15,
+      "solves": [
+        {
+          "ranks": 1,
+          "max_reference_error": null,
+          "metrics": {
+            "cells": 16.0,
+            "dofs": 45.0,
+            "volume": 1.9999999999999882,
+            "integral": 13.249999999999975,
+            "boundary_flux": 11.900000000000022,
+            "source_integral": -20.399999999999846,
+            "flux_balance": -8.499999999999824,
+            "true_residual": 0.0,
+            "nullspace": 0.0,
+            "nodal_error": 8.881784197001252e-16,
+            "l2_error": 0.18257418583505464,
+            "h1_error": 0.7071067811865493
+          }
+        },
+        {
+          "ranks": 2,
+          "max_reference_error": null,
+          "metrics": {
+            "cells": 16.0,
+            "dofs": 45.0,
+            "volume": 2.000000000000005,
+            "integral": 13.25,
+            "boundary_flux": 11.900000000000025,
+            "source_integral": -20.399999999999928,
+            "flux_balance": -8.499999999999902,
+            "true_residual": 0.0,
+            "nullspace": 0.0,
+            "nodal_error": 2.6645352591003757e-15,
+            "l2_error": 0.18257418583505453,
+            "h1_error": 0.7071067811865462
+          }
+        }
+      ]
+    },
+    {
+      "case": "hex-mms-4",
+      "topology": "hex",
+      "mode": "mms",
+      "subdivisions": 4,
+      "version": "2.2",
+      "warp": 0.0,
+      "nodes": 225,
+      "cells": 128,
+      "max_mpi_error": 2.6645352591003757e-15,
+      "solves": [
+        {
+          "ranks": 1,
+          "max_reference_error": null,
+          "metrics": {
+            "cells": 128.0,
+            "dofs": 225.0,
+            "volume": 2.0000000000000195,
+            "integral": 13.062499999999899,
+            "boundary_flux": 16.15000000002427,
+            "source_integral": -20.400000000003157,
+            "flux_balance": -4.249999999978886,
+            "true_residual": 6.847204733426942e-11,
+            "nullspace": 0.0,
+            "nodal_error": 1.765698698363849e-11,
+            "l2_error": 0.045643546458690724,
+            "h1_error": 0.3535533905932732
+          }
+        },
+        {
+          "ranks": 2,
+          "max_reference_error": null,
+          "metrics": {
+            "cells": 128.0,
+            "dofs": 225.0,
+            "volume": 2.0000000000000395,
+            "integral": 13.062499999999881,
+            "boundary_flux": 16.150000000024278,
+            "source_integral": -20.40000000000122,
+            "flux_balance": -4.249999999976943,
+            "true_residual": 6.847270174264841e-11,
+            "nullspace": 0.0,
+            "nodal_error": 1.765698698363849e-11,
+            "l2_error": 0.04564354645869057,
+            "h1_error": 0.3535533905932736
+          }
+        }
+      ],
+      "l2_error_rates": [
+        2.0000000000000058,
+        2.0000000000023053
+      ],
+      "h1_error_rates": [
+        0.9999999999999961,
+        1.000000000000006
+      ]
+    },
+    {
+      "case": "mixed-explicit-patch",
+      "topology": "mixed",
+      "mode": "patch",
+      "subdivisions": 2,
+      "version": "4.1",
+      "warp": 0.0,
+      "nodes": 45,
+      "cells": 24,
+      "max_mpi_error": 3.552713678800501e-15,
+      "solves": [
+        {
+          "ranks": 1,
+          "max_reference_error": 2.497557716196752e-12,
+          "metrics": {
+            "cells": 24.0,
+            "dofs": 45.0,
+            "volume": 2.0000000000000306,
+            "integral": 8.999999999999952,
+            "boundary_flux": 2.9421326486200883e-12,
+            "source_integral": 0.0,
+            "flux_balance": 2.9421326486200883e-12,
+            "true_residual": 4.444627118240931e-12,
+            "nullspace": 0.0
+          }
+        },
+        {
+          "ranks": 2,
+          "max_reference_error": 2.4988899838263023e-12,
+          "metrics": {
+            "cells": 24.0,
+            "dofs": 45.0,
+            "volume": 2.0000000000000067,
+            "integral": 8.999999999999943,
+            "boundary_flux": 2.9487523534044158e-12,
+            "source_integral": 0.0,
+            "flux_balance": 2.9487523534044158e-12,
+            "true_residual": 4.4453726015230745e-12,
+            "nullspace": 0.0
+          }
+        }
+      ]
+    },
+    {
+      "case": "mixed-independent-robin",
+      "topology": "mixed",
+      "mode": "robin",
+      "subdivisions": 2,
+      "version": "2.2",
+      "warp": 0.0,
+      "nodes": 45,
+      "cells": 24,
+      "max_mpi_error": 2.7755575615628914e-16,
+      "solves": [
+        {
+          "ranks": 1,
+          "max_reference_error": 6.439293542825908e-14,
+          "metrics": {
+            "cells": 24.0,
+            "dofs": 45.0,
+            "volume": 2.0000000000000058,
+            "integral": 0.6989341897867701,
+            "boundary_flux": -2.318837893713056,
+            "source_integral": 4.683333333333333,
+            "flux_balance": 2.364495439620277,
+            "true_residual": 1.554560308789383e-13,
+            "nullspace": 0.0
+          }
+        },
+        {
+          "ranks": 2,
+          "max_reference_error": 6.439293542825908e-14,
+          "metrics": {
+            "cells": 24.0,
+            "dofs": 45.0,
+            "volume": 1.999999999999997,
+            "integral": 0.6989341897867698,
+            "boundary_flux": -2.318837893713055,
+            "source_integral": 4.6833333333333345,
+            "flux_balance": 2.3644954396202795,
+            "true_residual": 1.5527725235365542e-13,
+            "nullspace": 0.0
+          }
+        }
+      ]
+    },
+    {
+      "case": "mixed-pure-neumann",
+      "topology": "mixed",
+      "mode": "neumann",
+      "subdivisions": 2,
+      "version": "2.2",
+      "warp": 0.0,
+      "nodes": 45,
+      "cells": 24,
+      "max_mpi_error": 1.3322676295501878e-15,
+      "solves": [
+        {
+          "ranks": 1,
+          "max_reference_error": 1.285336635414998e-12,
+          "metrics": {
+            "cells": 24.0,
+            "dofs": 45.0,
+            "volume": 2.0000000000000058,
+            "integral": 9.491647919024349e-16,
+            "boundary_flux": 6.577689781739338e-13,
+            "source_integral": 0.0,
+            "flux_balance": 6.577689781739338e-13,
+            "true_residual": 3.1353764683344105e-12,
+            "nullspace": 1.0,
+            "nodal_error": 1.2949641359227826e-12,
+            "l2_error": 3.2090822686564885e-13,
+            "h1_error": 2.3589070307798914e-12
+          }
+        },
+        {
+          "ranks": 2,
+          "max_reference_error": 1.2852068502794816e-12,
+          "metrics": {
+            "cells": 24.0,
+            "dofs": 45.0,
+            "volume": 1.999999999999997,
+            "integral": 7.771561172376096e-16,
+            "boundary_flux": 6.403766406037903e-13,
+            "source_integral": 0.0,
+            "flux_balance": 6.403766406037903e-13,
+            "true_residual": 3.1350352040874835e-12,
+            "nullspace": 1.0,
+            "nodal_error": 1.2780887459484802e-12,
+            "l2_error": 3.208086428065757e-13,
+            "h1_error": 2.3588902945640776e-12
+          }
+        }
+      ]
+    },
+    {
+      "case": "mixed-warped-robin",
+      "topology": "mixed",
+      "mode": "warped",
+      "subdivisions": 2,
+      "version": "2.2",
+      "warp": 0.1,
+      "nodes": 45,
+      "cells": 24,
+      "max_mpi_error": 2.6645352591003757e-15,
+      "solves": [
+        {
+          "ranks": 1,
+          "max_reference_error": 1.291411422243982e-12,
+          "metrics": {
+            "cells": 24.0,
+            "dofs": 45.0,
+            "volume": 2.1999999999999944,
+            "integral": 10.306666666666658,
+            "boundary_flux": -6.220302051218596e-13,
+            "source_integral": 0.0,
+            "flux_balance": -6.220302051218596e-13,
+            "true_residual": 2.445316512583403e-12,
+            "nullspace": 0.0,
+            "nodal_error": 1.291411422243982e-12,
+            "l2_error": 2.434529130152085e-13,
+            "h1_error": 1.7769013264082154e-12
+          }
+        },
+        {
+          "ranks": 2,
+          "max_reference_error": 1.2896350654045818e-12,
+          "metrics": {
+            "cells": 24.0,
+            "dofs": 45.0,
+            "volume": 2.1999999999999984,
+            "integral": 10.306666666666645,
+            "boundary_flux": -6.221689829999377e-13,
+            "source_integral": 0.0,
+            "flux_balance": -6.221689829999377e-13,
+            "true_residual": 2.4458159910321144e-12,
+            "nullspace": 0.0,
+            "nodal_error": 1.2896350654045818e-12,
+            "l2_error": 2.435778703122846e-13,
+            "h1_error": 1.7775956555003623e-12
+          }
+        }
+      ]
+    },
+    {
+      "case": "mixed-mms-1",
+      "topology": "mixed",
+      "mode": "mms",
+      "subdivisions": 1,
+      "version": "2.2",
+      "warp": 0.0,
+      "nodes": 12,
+      "cells": 3,
+      "max_mpi_error": 0.0,
+      "solves": [
+        {
+          "ranks": 1,
+          "max_reference_error": null,
+          "metrics": {
+            "cells": 3.0,
+            "dofs": 12.0,
+            "volume": 1.9999999999999982,
+            "integral": 13.999999999999995,
+            "boundary_flux": 3.399999999999994,
+            "source_integral": -20.4,
+            "flux_balance": -17.000000000000004,
+            "true_residual": 0.0,
+            "nullspace": 0.0,
+            "nodal_error": 0.0,
+            "l2_error": 0.7302967433402208,
+            "h1_error": 1.4142135623730951
+          }
+        },
+        {
+          "ranks": 2,
+          "max_reference_error": null,
+          "metrics": {
+            "cells": 3.0,
+            "dofs": 12.0,
+            "volume": 1.9999999999999982,
+            "integral": 13.999999999999995,
+            "boundary_flux": 3.399999999999994,
+            "source_integral": -20.4,
+            "flux_balance": -17.000000000000004,
+            "true_residual": 0.0,
+            "nullspace": 0.0,
+            "nodal_error": 0.0,
+            "l2_error": 0.7302967433402208,
+            "h1_error": 1.4142135623730951
+          }
+        }
+      ]
+    },
+    {
+      "case": "mixed-mms-2",
+      "topology": "mixed",
+      "mode": "mms",
+      "subdivisions": 2,
+      "version": "2.2",
+      "warp": 0.0,
+      "nodes": 45,
+      "cells": 24,
+      "max_mpi_error": 1.7763568394002505e-15,
+      "solves": [
+        {
+          "ranks": 1,
+          "max_reference_error": null,
+          "metrics": {
+            "cells": 24.0,
+            "dofs": 45.0,
+            "volume": 2.0000000000000058,
+            "integral": 13.249999999999972,
+            "boundary_flux": 11.900000000000022,
+            "source_integral": -20.39999999999991,
+            "flux_balance": -8.499999999999888,
+            "true_residual": 5.8410815908364745e-15,
+            "nullspace": 0.0,
+            "nodal_error": 1.7763568394002505e-15,
+            "l2_error": 0.18257418583505436,
+            "h1_error": 0.7071067811865481
+          }
+        },
+        {
+          "ranks": 2,
+          "max_reference_error": null,
+          "metrics": {
+            "cells": 24.0,
+            "dofs": 45.0,
+            "volume": 1.999999999999997,
+            "integral": 13.249999999999984,
+            "boundary_flux": 11.900000000000027,
+            "source_integral": -20.39999999999995,
+            "flux_balance": -8.499999999999922,
+            "true_residual": 5.273267194922012e-15,
+            "nullspace": 0.0,
+            "nodal_error": 1.7763568394002505e-15,
+            "l2_error": 0.18257418583505433,
+            "h1_error": 0.707106781186547
+          }
+        }
+      ]
+    },
+    {
+      "case": "mixed-mms-4",
+      "topology": "mixed",
+      "mode": "mms",
+      "subdivisions": 4,
+      "version": "2.2",
+      "warp": 0.0,
+      "nodes": 225,
+      "cells": 192,
+      "max_mpi_error": 3.552713678800501e-15,
+      "solves": [
+        {
+          "ranks": 1,
+          "max_reference_error": null,
+          "metrics": {
+            "cells": 192.0,
+            "dofs": 225.0,
+            "volume": 1.999999999999979,
+            "integral": 13.06249999999994,
+            "boundary_flux": 16.150000000000016,
+            "source_integral": -20.400000000001704,
+            "flux_balance": -4.2500000000016875,
+            "true_residual": 5.208396531955864e-11,
+            "nullspace": 0.0,
+            "nodal_error": 1.0396128402589966e-11,
+            "l2_error": 0.045643546458746374,
+            "h1_error": 0.3535533905932731
+          }
+        },
+        {
+          "ranks": 2,
+          "max_reference_error": null,
+          "metrics": {
+            "cells": 192.0,
+            "dofs": 225.0,
+            "volume": 1.999999999999973,
+            "integral": 13.062499999999961,
+            "boundary_flux": 16.149999999999984,
+            "source_integral": -20.400000000001107,
+            "flux_balance": -4.250000000001123,
+            "true_residual": 5.2082138482188804e-11,
+            "nullspace": 0.0,
+            "nodal_error": 1.0395240224170266e-11,
+            "l2_error": 0.045643546458746145,
+            "h1_error": 0.35355339059327323
+          }
+        }
+      ],
+      "l2_error_rates": [
+        2.0000000000000067,
+        2.0000000000005445
+      ],
+      "h1_error_rates": [
+        0.9999999999999989,
+        1.0000000000000038
+      ]
+    },
+    {
+      "case": "global-overflow",
+      "expected_rejection": true
+    }
+  ],
+  "commands": [
+    {
+      "argv": [
+        "${EXE}",
+        "-case",
+        "${WORK}/hex-explicit-patch/case.yaml",
+        "-output",
+        "${WORK}/hex-explicit-patch/rank1.vtu"
+      ],
+      "log": "hex-explicit-patch/rank1.log",
+      "returncode": 0,
+      "expected": "success",
+      "log_sha256": "5380d25dd27aacaba28ce1aebd00e133b86719197f24ab81e5f57b47c223c8b6"
+    },
+    {
+      "argv": [
+        "${EXE}",
+        "-case",
+        "${WORK}/hex-explicit-patch/case.yaml",
+        "-prepare",
+        "${WORK}/hex-explicit-patch/parts",
+        "-parts",
+        "2"
+      ],
+      "log": "hex-explicit-patch/prepare.log",
+      "returncode": 0,
+      "expected": "success",
+      "log_sha256": "f2be7a0ccdd2d4ddee2e2a7005375cfad92f9e87930fdbabf19d3b3be6667c97"
+    },
+    {
+      "argv": [
+        "${MPIEXEC}",
+        "-n",
+        "2",
+        "${EXE}",
+        "-case",
+        "${WORK}/hex-explicit-patch/case.yaml",
+        "-output",
+        "${WORK}/hex-explicit-patch/rank2.vtu",
+        "-partition",
+        "${WORK}/hex-explicit-patch/parts"
+      ],
+      "log": "hex-explicit-patch/rank2.log",
+      "returncode": 0,
+      "expected": "success",
+      "log_sha256": "8b172b060b405123bb145cd5609dde8fe2255f1c36c7c9be6b830483ef3c241f"
+    },
+    {
+      "argv": [
+        "${EXE}",
+        "-case",
+        "${WORK}/hex-independent-robin/case.yaml",
+        "-output",
+        "${WORK}/hex-independent-robin/rank1.vtu"
+      ],
+      "log": "hex-independent-robin/rank1.log",
+      "returncode": 0,
+      "expected": "success",
+      "log_sha256": "5483de044c281df4ac53aa6784e125032ba2b1afc80eb3be13583f7e359bac81"
+    },
+    {
+      "argv": [
+        "${EXE}",
+        "-case",
+        "${WORK}/hex-independent-robin/case.yaml",
+        "-prepare",
+        "${WORK}/hex-independent-robin/parts",
+        "-parts",
+        "2"
+      ],
+      "log": "hex-independent-robin/prepare.log",
+      "returncode": 0,
+      "expected": "success",
+      "log_sha256": "bef9b1800a24ec56f3e9151d3b299dc8f7982fd3e309e0fcf20d00d5cee51fea"
+    },
+    {
+      "argv": [
+        "${MPIEXEC}",
+        "-n",
+        "2",
+        "${EXE}",
+        "-case",
+        "${WORK}/hex-independent-robin/case.yaml",
+        "-output",
+        "${WORK}/hex-independent-robin/rank2.vtu",
+        "-partition",
+        "${WORK}/hex-independent-robin/parts"
+      ],
+      "log": "hex-independent-robin/rank2.log",
+      "returncode": 0,
+      "expected": "success",
+      "log_sha256": "98e82c57bbbdba1ec7ee2277ce5a46a7a1f1abbeb48649574c90bae1d2aa98b3"
+    },
+    {
+      "argv": [
+        "${EXE}",
+        "-case",
+        "${WORK}/hex-pure-neumann/case.yaml",
+        "-output",
+        "${WORK}/hex-pure-neumann/rank1.vtu"
+      ],
+      "log": "hex-pure-neumann/rank1.log",
+      "returncode": 0,
+      "expected": "success",
+      "log_sha256": "0a267dedc470bc47945e704a8c0ea194374b3cb565682c226b234d5ed828c9bd"
+    },
+    {
+      "argv": [
+        "${EXE}",
+        "-case",
+        "${WORK}/hex-pure-neumann/case.yaml",
+        "-prepare",
+        "${WORK}/hex-pure-neumann/parts",
+        "-parts",
+        "2"
+      ],
+      "log": "hex-pure-neumann/prepare.log",
+      "returncode": 0,
+      "expected": "success",
+      "log_sha256": "06e3ce473a9449b2e22936440cb5710e8f4e5aa7e442488b538baa8bad2bc04b"
+    },
+    {
+      "argv": [
+        "${MPIEXEC}",
+        "-n",
+        "2",
+        "${EXE}",
+        "-case",
+        "${WORK}/hex-pure-neumann/case.yaml",
+        "-output",
+        "${WORK}/hex-pure-neumann/rank2.vtu",
+        "-partition",
+        "${WORK}/hex-pure-neumann/parts"
+      ],
+      "log": "hex-pure-neumann/rank2.log",
+      "returncode": 0,
+      "expected": "success",
+      "log_sha256": "8772704fafb1c76ceba9b7a5b7c055e74896cebdea3cf96940e33f0aaf12cb1b"
+    },
+    {
+      "argv": [
+        "${EXE}",
+        "-case",
+        "${WORK}/hex-warped-robin/case.yaml",
+        "-output",
+        "${WORK}/hex-warped-robin/rank1.vtu"
+      ],
+      "log": "hex-warped-robin/rank1.log",
+      "returncode": 0,
+      "expected": "success",
+      "log_sha256": "e39cc02f4105f735b6718725fab58f44db28aa9b22b20933d44c6a278e12c16b"
+    },
+    {
+      "argv": [
+        "${EXE}",
+        "-case",
+        "${WORK}/hex-warped-robin/case.yaml",
+        "-prepare",
+        "${WORK}/hex-warped-robin/parts",
+        "-parts",
+        "2"
+      ],
+      "log": "hex-warped-robin/prepare.log",
+      "returncode": 0,
+      "expected": "success",
+      "log_sha256": "70cfb6625e2fd22f7dbff2aeba65cc933d4807f5278a2ecfa8841018ad55c919"
+    },
+    {
+      "argv": [
+        "${MPIEXEC}",
+        "-n",
+        "2",
+        "${EXE}",
+        "-case",
+        "${WORK}/hex-warped-robin/case.yaml",
+        "-output",
+        "${WORK}/hex-warped-robin/rank2.vtu",
+        "-partition",
+        "${WORK}/hex-warped-robin/parts"
+      ],
+      "log": "hex-warped-robin/rank2.log",
+      "returncode": 0,
+      "expected": "success",
+      "log_sha256": "50baf9c6f13d6c42ac2ba1cd4d9a8abb211f5e634310ec8ceb327ad97d77322c"
+    },
+    {
+      "argv": [
+        "${EXE}",
+        "-case",
+        "${WORK}/hex-mms-1/case.yaml",
+        "-output",
+        "${WORK}/hex-mms-1/rank1.vtu"
+      ],
+      "log": "hex-mms-1/rank1.log",
+      "returncode": 0,
+      "expected": "success",
+      "log_sha256": "47dfc4ffe9e51768bf3fecdbc1e131d4c2dfa5dd3fb8bcd9f081b30bfbb472b6"
+    },
+    {
+      "argv": [
+        "${EXE}",
+        "-case",
+        "${WORK}/hex-mms-1/case.yaml",
+        "-prepare",
+        "${WORK}/hex-mms-1/parts",
+        "-parts",
+        "2"
+      ],
+      "log": "hex-mms-1/prepare.log",
+      "returncode": 0,
+      "expected": "success",
+      "log_sha256": "8faa663e4066f2ccb7547f90d09c35b520779f3c94ad7cbb0759cba3e2e61040"
+    },
+    {
+      "argv": [
+        "${MPIEXEC}",
+        "-n",
+        "2",
+        "${EXE}",
+        "-case",
+        "${WORK}/hex-mms-1/case.yaml",
+        "-output",
+        "${WORK}/hex-mms-1/rank2.vtu",
+        "-partition",
+        "${WORK}/hex-mms-1/parts"
+      ],
+      "log": "hex-mms-1/rank2.log",
+      "returncode": 0,
+      "expected": "success",
+      "log_sha256": "614ec65ad27a9bd76e6e22dd9070aba1c340f8aa9766ed70fef277323a22dc06"
+    },
+    {
+      "argv": [
+        "${EXE}",
+        "-case",
+        "${WORK}/hex-mms-2/case.yaml",
+        "-output",
+        "${WORK}/hex-mms-2/rank1.vtu"
+      ],
+      "log": "hex-mms-2/rank1.log",
+      "returncode": 0,
+      "expected": "success",
+      "log_sha256": "edaf56a0d15a54dbfadaa8ba0354aacdd750caabfb779aeaeb6330b4990f8115"
+    },
+    {
+      "argv": [
+        "${EXE}",
+        "-case",
+        "${WORK}/hex-mms-2/case.yaml",
+        "-prepare",
+        "${WORK}/hex-mms-2/parts",
+        "-parts",
+        "2"
+      ],
+      "log": "hex-mms-2/prepare.log",
+      "returncode": 0,
+      "expected": "success",
+      "log_sha256": "62e7c5a17e8c38ee78c924b8c545f5f9f975345380fed9a4a5553bab917799c3"
+    },
+    {
+      "argv": [
+        "${MPIEXEC}",
+        "-n",
+        "2",
+        "${EXE}",
+        "-case",
+        "${WORK}/hex-mms-2/case.yaml",
+        "-output",
+        "${WORK}/hex-mms-2/rank2.vtu",
+        "-partition",
+        "${WORK}/hex-mms-2/parts"
+      ],
+      "log": "hex-mms-2/rank2.log",
+      "returncode": 0,
+      "expected": "success",
+      "log_sha256": "973ee3085746e8672ba4123e743fd3acfa3dbd4de30aa589ab726ed6fbb643c8"
+    },
+    {
+      "argv": [
+        "${EXE}",
+        "-case",
+        "${WORK}/hex-mms-4/case.yaml",
+        "-output",
+        "${WORK}/hex-mms-4/rank1.vtu"
+      ],
+      "log": "hex-mms-4/rank1.log",
+      "returncode": 0,
+      "expected": "success",
+      "log_sha256": "c5d8ba64bb6fc6c39491f62d62203dda97bac5776932cb147a01b3e3bf52ccef"
+    },
+    {
+      "argv": [
+        "${EXE}",
+        "-case",
+        "${WORK}/hex-mms-4/case.yaml",
+        "-prepare",
+        "${WORK}/hex-mms-4/parts",
+        "-parts",
+        "2"
+      ],
+      "log": "hex-mms-4/prepare.log",
+      "returncode": 0,
+      "expected": "success",
+      "log_sha256": "bc9b350eb57924ab0065cdc787f26901fbf26accf6bee73325eed6c1fa4c90e8"
+    },
+    {
+      "argv": [
+        "${MPIEXEC}",
+        "-n",
+        "2",
+        "${EXE}",
+        "-case",
+        "${WORK}/hex-mms-4/case.yaml",
+        "-output",
+        "${WORK}/hex-mms-4/rank2.vtu",
+        "-partition",
+        "${WORK}/hex-mms-4/parts"
+      ],
+      "log": "hex-mms-4/rank2.log",
+      "returncode": 0,
+      "expected": "success",
+      "log_sha256": "cd57e2851a7bd3eb6409f5d0b55e53ecace7b0e2e2cc2b8b2d2471b962a94e03"
+    },
+    {
+      "argv": [
+        "${EXE}",
+        "-case",
+        "${WORK}/mixed-explicit-patch/case.yaml",
+        "-output",
+        "${WORK}/mixed-explicit-patch/rank1.vtu"
+      ],
+      "log": "mixed-explicit-patch/rank1.log",
+      "returncode": 0,
+      "expected": "success",
+      "log_sha256": "1d241fd1d9bd09d943de4df214a90db42330f307e6655b0812c9337e8547cfd0"
+    },
+    {
+      "argv": [
+        "${EXE}",
+        "-case",
+        "${WORK}/mixed-explicit-patch/case.yaml",
+        "-prepare",
+        "${WORK}/mixed-explicit-patch/parts",
+        "-parts",
+        "2"
+      ],
+      "log": "mixed-explicit-patch/prepare.log",
+      "returncode": 0,
+      "expected": "success",
+      "log_sha256": "1391c6e9969a38e66cd2db46e824dbd2274d3e5d75f8ebbfb9a66b10636fac5c"
+    },
+    {
+      "argv": [
+        "${MPIEXEC}",
+        "-n",
+        "2",
+        "${EXE}",
+        "-case",
+        "${WORK}/mixed-explicit-patch/case.yaml",
+        "-output",
+        "${WORK}/mixed-explicit-patch/rank2.vtu",
+        "-partition",
+        "${WORK}/mixed-explicit-patch/parts"
+      ],
+      "log": "mixed-explicit-patch/rank2.log",
+      "returncode": 0,
+      "expected": "success",
+      "log_sha256": "c7670cbf8ca5d1943b77ec929e7599b5434b1c897266e1d8ee7fb9366e30a7fd"
+    },
+    {
+      "argv": [
+        "${EXE}",
+        "-case",
+        "${WORK}/mixed-independent-robin/case.yaml",
+        "-output",
+        "${WORK}/mixed-independent-robin/rank1.vtu"
+      ],
+      "log": "mixed-independent-robin/rank1.log",
+      "returncode": 0,
+      "expected": "success",
+      "log_sha256": "7a73e05b13376b7162662d5f534175ee4e3867b3f789d2ea28a1ba31bed94828"
+    },
+    {
+      "argv": [
+        "${EXE}",
+        "-case",
+        "${WORK}/mixed-independent-robin/case.yaml",
+        "-prepare",
+        "${WORK}/mixed-independent-robin/parts",
+        "-parts",
+        "2"
+      ],
+      "log": "mixed-independent-robin/prepare.log",
+      "returncode": 0,
+      "expected": "success",
+      "log_sha256": "249ceb47949c553217cbe184e7888ccc17840c8366b7ce22a15f1f5418639150"
+    },
+    {
+      "argv": [
+        "${MPIEXEC}",
+        "-n",
+        "2",
+        "${EXE}",
+        "-case",
+        "${WORK}/mixed-independent-robin/case.yaml",
+        "-output",
+        "${WORK}/mixed-independent-robin/rank2.vtu",
+        "-partition",
+        "${WORK}/mixed-independent-robin/parts"
+      ],
+      "log": "mixed-independent-robin/rank2.log",
+      "returncode": 0,
+      "expected": "success",
+      "log_sha256": "8d0caa11863f5ae4d9ef8c7222e67ab242047d13f9c47a052d1c9c5e3ee8a119"
+    },
+    {
+      "argv": [
+        "${EXE}",
+        "-case",
+        "${WORK}/mixed-pure-neumann/case.yaml",
+        "-output",
+        "${WORK}/mixed-pure-neumann/rank1.vtu"
+      ],
+      "log": "mixed-pure-neumann/rank1.log",
+      "returncode": 0,
+      "expected": "success",
+      "log_sha256": "f79d2ed0decc518fb03e1dd72cb3e275a15cf49a4d7c3bd90bb232cd2a74b28b"
+    },
+    {
+      "argv": [
+        "${EXE}",
+        "-case",
+        "${WORK}/mixed-pure-neumann/case.yaml",
+        "-prepare",
+        "${WORK}/mixed-pure-neumann/parts",
+        "-parts",
+        "2"
+      ],
+      "log": "mixed-pure-neumann/prepare.log",
+      "returncode": 0,
+      "expected": "success",
+      "log_sha256": "6f9750a224470aeea0989b9d9bb53a7d4f856e0e4eb606f35cb6eebd33fbec45"
+    },
+    {
+      "argv": [
+        "${MPIEXEC}",
+        "-n",
+        "2",
+        "${EXE}",
+        "-case",
+        "${WORK}/mixed-pure-neumann/case.yaml",
+        "-output",
+        "${WORK}/mixed-pure-neumann/rank2.vtu",
+        "-partition",
+        "${WORK}/mixed-pure-neumann/parts"
+      ],
+      "log": "mixed-pure-neumann/rank2.log",
+      "returncode": 0,
+      "expected": "success",
+      "log_sha256": "fd22a64ba62e76ac629751ffe99bc48c8c3c12b69263453d02e49fe0730f3c48"
+    },
+    {
+      "argv": [
+        "${EXE}",
+        "-case",
+        "${WORK}/mixed-warped-robin/case.yaml",
+        "-output",
+        "${WORK}/mixed-warped-robin/rank1.vtu"
+      ],
+      "log": "mixed-warped-robin/rank1.log",
+      "returncode": 0,
+      "expected": "success",
+      "log_sha256": "c1e0315d6e6e09fe876dc39d1549f62494a071ecd038123defad91dbbea14900"
+    },
+    {
+      "argv": [
+        "${EXE}",
+        "-case",
+        "${WORK}/mixed-warped-robin/case.yaml",
+        "-prepare",
+        "${WORK}/mixed-warped-robin/parts",
+        "-parts",
+        "2"
+      ],
+      "log": "mixed-warped-robin/prepare.log",
+      "returncode": 0,
+      "expected": "success",
+      "log_sha256": "98a1483f7ea3785eaa3a479ab689b3849699635c90b3699db25ae88352ad4ecc"
+    },
+    {
+      "argv": [
+        "${MPIEXEC}",
+        "-n",
+        "2",
+        "${EXE}",
+        "-case",
+        "${WORK}/mixed-warped-robin/case.yaml",
+        "-output",
+        "${WORK}/mixed-warped-robin/rank2.vtu",
+        "-partition",
+        "${WORK}/mixed-warped-robin/parts"
+      ],
+      "log": "mixed-warped-robin/rank2.log",
+      "returncode": 0,
+      "expected": "success",
+      "log_sha256": "52cbdaa16e2fee3c2952d63cbf9211dc89fbe4039d019efb53128613d526213e"
+    },
+    {
+      "argv": [
+        "${EXE}",
+        "-case",
+        "${WORK}/mixed-mms-1/case.yaml",
+        "-output",
+        "${WORK}/mixed-mms-1/rank1.vtu"
+      ],
+      "log": "mixed-mms-1/rank1.log",
+      "returncode": 0,
+      "expected": "success",
+      "log_sha256": "db5d9a15a2a01d281b9aebb365e735c9789b329ac14e3929d2b75e255601c0c4"
+    },
+    {
+      "argv": [
+        "${EXE}",
+        "-case",
+        "${WORK}/mixed-mms-1/case.yaml",
+        "-prepare",
+        "${WORK}/mixed-mms-1/parts",
+        "-parts",
+        "2"
+      ],
+      "log": "mixed-mms-1/prepare.log",
+      "returncode": 0,
+      "expected": "success",
+      "log_sha256": "a4f74482bf96049761464419041f366ce47182f62aca68e7c322c31f62080571"
+    },
+    {
+      "argv": [
+        "${MPIEXEC}",
+        "-n",
+        "2",
+        "${EXE}",
+        "-case",
+        "${WORK}/mixed-mms-1/case.yaml",
+        "-output",
+        "${WORK}/mixed-mms-1/rank2.vtu",
+        "-partition",
+        "${WORK}/mixed-mms-1/parts"
+      ],
+      "log": "mixed-mms-1/rank2.log",
+      "returncode": 0,
+      "expected": "success",
+      "log_sha256": "883931507cb24f34348d60c34468ae2b896bf22d2f466eb407d96375208bcb33"
+    },
+    {
+      "argv": [
+        "${EXE}",
+        "-case",
+        "${WORK}/mixed-mms-2/case.yaml",
+        "-output",
+        "${WORK}/mixed-mms-2/rank1.vtu"
+      ],
+      "log": "mixed-mms-2/rank1.log",
+      "returncode": 0,
+      "expected": "success",
+      "log_sha256": "61706f8edb49e6f08fd206c7ec0a332839b7a5354380871337935a34753f5c0d"
+    },
+    {
+      "argv": [
+        "${EXE}",
+        "-case",
+        "${WORK}/mixed-mms-2/case.yaml",
+        "-prepare",
+        "${WORK}/mixed-mms-2/parts",
+        "-parts",
+        "2"
+      ],
+      "log": "mixed-mms-2/prepare.log",
+      "returncode": 0,
+      "expected": "success",
+      "log_sha256": "b3adfd7677e9f140dce7af0c7f28c80680706385470d9aef72d8666355e0b06f"
+    },
+    {
+      "argv": [
+        "${MPIEXEC}",
+        "-n",
+        "2",
+        "${EXE}",
+        "-case",
+        "${WORK}/mixed-mms-2/case.yaml",
+        "-output",
+        "${WORK}/mixed-mms-2/rank2.vtu",
+        "-partition",
+        "${WORK}/mixed-mms-2/parts"
+      ],
+      "log": "mixed-mms-2/rank2.log",
+      "returncode": 0,
+      "expected": "success",
+      "log_sha256": "a45606c7bd8994537d9c5508b0ccc3ff78aabd0bb65be9f1b3fd62f69719a942"
+    },
+    {
+      "argv": [
+        "${EXE}",
+        "-case",
+        "${WORK}/mixed-mms-4/case.yaml",
+        "-output",
+        "${WORK}/mixed-mms-4/rank1.vtu"
+      ],
+      "log": "mixed-mms-4/rank1.log",
+      "returncode": 0,
+      "expected": "success",
+      "log_sha256": "f7f3d112c602865406627d62800b0eccc98e5075ef79a1787b413c8eda220f1a"
+    },
+    {
+      "argv": [
+        "${EXE}",
+        "-case",
+        "${WORK}/mixed-mms-4/case.yaml",
+        "-prepare",
+        "${WORK}/mixed-mms-4/parts",
+        "-parts",
+        "2"
+      ],
+      "log": "mixed-mms-4/prepare.log",
+      "returncode": 0,
+      "expected": "success",
+      "log_sha256": "f0822152eb81bb305654a287cfee292dc09d7219ed5820aacd5f906c4095e009"
+    },
+    {
+      "argv": [
+        "${MPIEXEC}",
+        "-n",
+        "2",
+        "${EXE}",
+        "-case",
+        "${WORK}/mixed-mms-4/case.yaml",
+        "-output",
+        "${WORK}/mixed-mms-4/rank2.vtu",
+        "-partition",
+        "${WORK}/mixed-mms-4/parts"
+      ],
+      "log": "mixed-mms-4/rank2.log",
+      "returncode": 0,
+      "expected": "success",
+      "log_sha256": "915cac1c2d780f51083e69bdb53ecec1bb62bbdb97e4699cc93ef3f5b2b3659f"
+    },
+    {
+      "argv": [
+        "${EXE}",
+        "-case",
+        "${WORK}/global-overflow/case.yaml",
+        "-prepare",
+        "${WORK}/global-overflow/parts",
+        "-parts",
+        "2"
+      ],
+      "log": "global-overflow/prepare.log",
+      "returncode": 0,
+      "expected": "success",
+      "log_sha256": "a4f4cf98ddfd74f286221fe77826740455be89fef7d15b21d8019e9340297b4a"
+    },
+    {
+      "argv": [
+        "${MPIEXEC}",
+        "-n",
+        "2",
+        "${EXE}",
+        "-case",
+        "${WORK}/global-overflow/case.yaml",
+        "-partition",
+        "${WORK}/global-overflow/parts"
+      ],
+      "log": "global-overflow/reject.log",
+      "returncode": 1,
+      "expected": "reject",
+      "log_sha256": "4f3bff4f9297dbc201c252c3793d5d2b3038f75cf20383e7dc3d9f97e30b8831"
+    }
+  ],
+  "error": null
+}

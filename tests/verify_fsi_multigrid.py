@@ -35,6 +35,7 @@ FEATURES = {
     'mono_all': {'scaling', 'candidates', 'adaptive', 'native', 'mf', 'reduced',
                  'partial', 'simd', 'overlap', 'inexact', 'recycle', 'kcycle', 'supremizer'},
     'mono_saddle': {'saddle'},
+    'mono_complement': {'complement'}, 'mono_saddle_complement': {'saddle', 'complement'},
     'mono_divergence': {'saddle', 'divergence'},
     'mono_commuting': {'saddle', 'divergence', 'commuting'},
     'mono_multilevel': {'saddle', 'candidates', 'supremizer'},
@@ -94,6 +95,7 @@ def flags(mode, ports=False, coarse_rows_per_rank=64):
         if 'mf' in selected:
             result += ['-fsi_matrix_free', '-nonlinear_matrix_free_pc_interval', '2']
         for feature, option in (('scaling', 'field_scaling'), ('candidates', 'fsi_candidates'),
+                                ('complement', 'complement_spectral'),
                                 ('adaptive', 'adaptive_patches'), ('native', 'native_fp32'),
                                 ('supremizer', 'pressure_supremizers'), ('saddle', 'saddle_point'),
                                 ('divergence', 'divergence_preserving'), ('commuting', 'divergence_commuting'),
@@ -363,10 +365,14 @@ def audit(log, trace, ranks, mode, coarse_rows_per_rank=64):
         if mode == 'mono_fp32':
             block.require(all(int(row['single_precision']) == 1 for row in hierarchy), 'FP32 cycle absent')
         for feature, counter in (('scaling', 'field_scaling'), ('candidates', 'fsi_candidates'),
+                                ('complement', 'complement_spectral'),
                                  ('native', 'native_fp32')):
             if feature in selected:
                 block.require(all(int(row[counter]) == 1 for row in hierarchy),
                               ('Requested MG mechanism absent', feature))
+        if 'complement' in selected:
+            block.require(any(int(row['spectral_modes']) > 0 for row in transfers),
+                          'No complementary spectral direction reached the hierarchy')
         if 'adaptive' in selected:
             block.require(all(int(row['expanded_patches']) + int(row['core_patches']) == int(row['patches'])
                               for row in smoothers), 'Adaptive patch classification is incomplete')

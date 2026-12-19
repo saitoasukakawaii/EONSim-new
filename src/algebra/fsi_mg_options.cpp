@@ -40,7 +40,7 @@ Options options(MPI_Comm comm,const std::string& prefix) {
     o.field_scaling=scaling;o.fsi_candidates=candidates;o.native_fp32=native;
     o.pressure_supremizers=supremizers;
     for(const auto& entry:std::vector<std::pair<const char*,bool*>>{
-        {"saddle_point",&o.saddle_point},{"divergence_preserving",&o.divergence_preserving},
+        {"complement_spectral",&o.complement_spectral},{"saddle_point",&o.saddle_point},{"divergence_preserving",&o.divergence_preserving},
         {"divergence_commuting",&o.divergence_commuting},
         {"distributed_aggregation",&o.distributed_aggregation},{"adaptive_hierarchy",&o.adaptive_hierarchy},
         {"reuse_hierarchy",&o.reuse_hierarchy},{"matrix_free_fine",&o.matrix_free_fine},
@@ -86,7 +86,7 @@ Options options(MPI_Comm comm,const std::string& prefix) {
         o.adaptive_hierarchy?1:0,o.reuse_hierarchy?1:0,o.matrix_free_fine?1:0,
         o.communication_avoiding?1:0,o.hierarchy_max_age,o.adaptive_interval,o.smoother.schur_iterations,
         o.divergence_commuting?1:0,o.pressure_image_modes,o.coarse_rows_per_rank,
-        o.smoother.braess_local_fields?1:0,o.profile_levels?1:0,o.probe_first_cycle?1:0,o.probe_application,o.minimize_prolongation?1:0,o.export_level_mask,o.alternative_level,o.alternative_kind,o.solid_block_return?1:0,o.solid_iterative?1:0,o.solid_near_nullspace?1:0};
+        o.smoother.braess_local_fields?1:0,o.profile_levels?1:0,o.probe_first_cycle?1:0,o.probe_application,o.minimize_prolongation?1:0,o.export_level_mask,o.alternative_level,o.alternative_kind,o.solid_block_return?1:0,o.solid_iterative?1:0,o.solid_near_nullspace?1:0,o.complement_spectral?1:0};
     constexpr int option_count=static_cast<int>(sizeof(values)/sizeof(values[0]));
     PetscInt minimum[option_count]{},maximum[option_count]{};
     MPI_Allreduce(values,minimum,option_count,MPIU_INT,MPI_MIN,comm);
@@ -99,6 +99,7 @@ Options options(MPI_Comm comm,const std::string& prefix) {
         o.coarse_rows_per_rank>=0&&(!o.coarse_rows_per_rank||o.coarse_processes==0)&&
         o.spectral_refresh_period>=0&&o.spectral_refresh_period<=1000000&&
         o.coarse_patch_overlap>=0&&o.coarse_patch_overlap<=2&&values[21]!=0&&
+        (!o.complement_spectral||o.spectral_modes>0)&&
         (!o.pressure_supremizers||(o.fsi_candidates&&o.spectral_modes>0))&&
         (!o.solid_iterative||o.solid_block_return)&&
         (!o.solid_near_nullspace||o.solid_iterative)&&

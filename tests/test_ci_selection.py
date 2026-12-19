@@ -34,6 +34,18 @@ def summary(mode, names=('poisson_verification',)):
 
 
 class SelectionTests(unittest.TestCase):
+    def test_pipe3d_capture_and_independent_checks(self):
+        for file in ('scripts/pipe3d_frozen_capture.py', 'tests/verify_pipe3d_frozen_schur.py',
+                     'tests/pipe3d_frozen_schur.cpp', 'src/algebra/linear/linear_callbacks.cpp',
+                     'src/algebra/nonlinear/nonlinear_workspace.cpp'):
+            self.assertIn('pipe3d_frozen_schur_mpi2', s.classify([file], POLICY)['tests'])
+        data = 'docs/research/data/fsi-benchmark-01/'
+        for file, test in [('residual_terms.py', 'test_residual_terms.py'),
+                           ('audit_eonsim_history.py', 'test_audit_eonsim_history.py'),
+                           ('next-schur-validation/verify_frozen_schur.py',
+                            'next-schur-validation/test_frozen_schur.py')]:
+            self.assertIn(data + test, s.classify([data + file], POLICY)['python'])
+
     def test_docs_and_website_do_not_run_numerics(self):
         got=s.classify(['README.md','docs/development/CODEX_PROGRESS.md','website/package.json'],POLICY)
         self.assertEqual(got['tests'],[])
@@ -44,14 +56,50 @@ class SelectionTests(unittest.TestCase):
         self.assertEqual(got['tests'],['poisson_verification'])
         self.assertEqual(got['python'],['tests/test_ci_selection.py','tests/test_cloud_evidence.py'])
 
+    def test_form_graph_selects_all_ownership_shapes(self):
+        expected={"form_graph_mpi1","form_graph_mpi2","form_graph_mpi4"}
+        for path in ("include/eonsim/form_graph.hpp","src/fem/form_graph.cpp","tests/verify_form_graph.cpp"):
+            self.assertEqual(set(s.classify([path],POLICY)["tests"]),
+                             expected if path.startswith("tests/") else expected|{"stokes2d_verification","stokes2d_layout","reference_interface","nonmatching_fsi","scalar_hex_verification","meshopt_curved_hex_mpi2"})
+
     def test_scalar_does_not_run_unrelated_fsi(self):
         got=s.classify(['src/physics/scalar2d.cpp'],POLICY)['tests']
-        self.assertEqual(set(got),{'element2d_oracles','scalar2d_space','scalar2d_time','scalar2d_failure'})
+        self.assertEqual(set(got),{'case_schema','scalar_time_robin','scalar_time_robin_restart','scalar_time_reaction','scalar_time_reaction_restart','scalar_time_series','scalar_time_series_restart','scalar_source_regions','scalar_source_regions_restart','scalar_cubic_data','scalar_cubic_data_restart','scalar_affine_robin','scalar_affine_robin_restart','scalar_affine_diffusion','scalar_affine_diffusion_restart','scalar_affine_reaction','scalar_affine_reaction_restart','scalar_affine_capacity','scalar_affine_capacity_restart','scalar_reaction','scalar_reaction_restart','scalar_capacity','scalar_capacity_restart','scalar_assembly','element2d_oracles','scalar2d_space','scalar2d_time','scalar2d_failure',
+                                   'scalar_materials_space','scalar_materials_restart','scalar_materials_failure'})
 
     def test_shared_fluid_kernel_includes_coupled_users(self):
         got=s.classify(['src/physics/fluid_element.cpp'],POLICY)['tests']
         self.assertTrue({'fluid_element_jacobian','domains_verification','fsi_element_jacobian','ale_time_verification'} <= set(got))
         self.assertNotIn('scalar2d_space',got)
+
+    def test_shared_scalar_modules_cover_both_space_drivers(self):
+        required={'scalar2d_space','scalar2d_time','scalar2d_failure',
+                  'scalar_p2_verification','scalar_p2_time','scalar_p2_restart','scalar_p2_failure',
+                  'scalar_materials_space','scalar_materials_restart','scalar_materials_failure'}
+        for path,oracle in (
+            ('src/fem/scalar_element.cpp','scalar_operator_oracles'),
+            ('src/physics/scalar_operators.cpp','scalar_operator_oracles'),
+            ('src/fem/scalar_space.cpp','scalar_space_oracles_mpi2'),
+            ('include/eonsim/scalar_material.hpp','scalar_operator_oracles'),
+            ('src/physics/scalar_material_plan.cpp','scalar_operator_oracles'),
+        ):
+            with self.subTest(path=path):
+                got=set(s.classify([path],POLICY)['tests'])
+                self.assertTrue(required | {oracle} <= got)
+                self.assertNotIn('fsi_tube',got)
+
+    def test_scalar_assembly_maps_both_drivers_and_failure_fixture(self):
+        required={'case_schema','scalar_time_robin','scalar_time_robin_restart','scalar_time_reaction','scalar_time_reaction_restart','scalar_time_series','scalar_time_series_restart','scalar_source_regions','scalar_source_regions_restart','scalar_cubic_data','scalar_cubic_data_restart','scalar_affine_robin','scalar_affine_robin_restart','scalar_affine_diffusion','scalar_affine_diffusion_restart','scalar_affine_reaction','scalar_affine_reaction_restart','scalar_affine_capacity','scalar_affine_capacity_restart','scalar_reaction','scalar_reaction_restart','scalar_capacity','scalar_capacity_restart','scalar_assembly','scalar2d_space','scalar2d_time','scalar2d_failure',
+                  'scalar_p2_verification','scalar_p2_time','scalar_p2_restart','scalar_p2_failure',
+                  'scalar_materials_space','scalar_materials_restart','scalar_materials_failure'}
+        for path in ('src/physics/scalar_assembly.cpp','src/physics/scalar_assembly.hpp'):
+            with self.subTest(path=path):
+                got=set(s.classify([path],POLICY)['tests'])
+                self.assertEqual(got,required)
+        for path in ('src/physics/scalar2d.cpp','src/physics/scalar_p2.cpp',
+                     'tests/verify_scalar_materials.py','cases/scalar2d/generate.py',
+                     'tests/verify_scalar_assembly.py','tests/verify_scalar_assembly_compatibility.py'):
+            self.assertIn('scalar_assembly',s.classify([path],POLICY)['tests'])
 
     def test_cpp_and_python_test_files_select_all_registered_variants(self):
         self.assertEqual(s.classify(['tests/verify_pc_plan.cpp'],POLICY)['tests'],
@@ -59,14 +107,356 @@ class SelectionTests(unittest.TestCase):
         self.assertEqual(s.classify(['tests/verify_fsi_time.py'],POLICY)['tests'],
                          ['fsi_alpha_verification','fsi_time_verification'])
 
+    def test_regional_capacity_covers_numeric_and_identity_contracts(self):
+        required={'scalar_capacity','scalar_capacity_restart'}
+        for path in ('include/eonsim/config.hpp','src/core/config.cpp',
+                     'src/physics/scalar_material_plan.hpp','src/physics/scalar_material_plan.cpp',
+                     'src/physics/scalar2d.cpp','src/physics/scalar_p2.cpp',
+                     'include/eonsim/time_integration.hpp','include/eonsim/time_step.hpp',
+                     'include/eonsim/scalar_material.hpp','src/fem/scalar_element.cpp',
+                     'include/eonsim/checkpoint.hpp','src/io/checkpoint.cpp',
+                     'tests/verify_scalar_capacity.py','tests/verify_scalar_materials.py',
+                     'cases/scalar2d/layered_capacity.yaml','cases/scalar2d/layered_capacity.msh',
+                     'cmake/EONSimTests.cmake'):
+            with self.subTest(path=path):
+                self.assertTrue(required <= set(s.classify([path],POLICY)['tests']))
+        self.assertEqual(s.classify(['tests/verify_scalar_capacity_restart.py'],POLICY)['tests'],
+                         ['scalar_affine_capacity_restart', 'scalar_affine_diffusion_restart', 'scalar_affine_reaction_restart', 'scalar_affine_robin_restart', 'scalar_capacity_restart', 'scalar_cubic_data_restart', 'scalar_reaction_restart', 'scalar_source_regions_restart', 'scalar_time_reaction_restart', 'scalar_time_robin_restart', 'scalar_time_series_restart'])
+
+    def test_reaction_covers_matrix_nullspace_and_restart_contracts(self):
+        required={'scalar_reaction','scalar_reaction_restart'}
+        for path in ('include/eonsim/config.hpp','src/core/config.cpp',
+                     'src/physics/scalar_material_plan.hpp','src/physics/scalar_material_plan.cpp',
+                     'src/physics/scalar_assembly.hpp','src/physics/scalar_assembly.cpp',
+                     'include/eonsim/scalar_operators.hpp','src/physics/scalar_operators.cpp',
+                     'src/physics/scalar2d.cpp','src/physics/scalar_p2.cpp',
+                     'include/eonsim/time_integration.hpp','include/eonsim/time_step.hpp',
+                     'include/eonsim/checkpoint.hpp','src/io/checkpoint.cpp',
+                     'tests/verify_scalar_capacity.py','tests/verify_scalar_materials.py',
+                     'cases/scalar2d/layered_reaction.yaml','cases/scalar2d/layered_capacity.msh',
+                     'cmake/EONSimTests.cmake'):
+            with self.subTest(path=path):
+                self.assertTrue(required <= set(s.classify([path],POLICY)['tests']))
+        self.assertEqual(s.classify(['tests/verify_scalar_reaction.py'],POLICY)['tests'],
+                         ['scalar_affine_reaction', 'scalar_reaction', 'scalar_time_reaction_restart', 'scalar_time_robin_restart'])
+        self.assertEqual(s.classify(['tests/verify_scalar_reaction_restart.py'],POLICY)['tests'],
+                         ['scalar_affine_capacity_restart', 'scalar_affine_diffusion_restart', 'scalar_affine_reaction_restart', 'scalar_affine_robin_restart', 'scalar_cubic_data_restart', 'scalar_reaction_restart', 'scalar_source_regions_restart', 'scalar_time_reaction_restart', 'scalar_time_robin_restart', 'scalar_time_series_restart'])
+
+    def test_affine_capacity_maps_point_values_and_identity_dependencies(self):
+        required={'scalar_affine_capacity','scalar_affine_capacity_restart'}
+        for path in ('include/eonsim/config.hpp','src/core/config.cpp',
+                     'include/eonsim/scalar_material.hpp',
+                     'src/physics/scalar_material_plan.hpp','src/physics/scalar_material_plan.cpp',
+                     'src/physics/scalar_assembly.hpp','src/physics/scalar_assembly.cpp',
+                     'src/physics/scalar2d.cpp','src/physics/scalar_p2.cpp',
+                     'src/fem/scalar_element.cpp','include/eonsim/scalar_operators.hpp',
+                     'include/eonsim/time_integration.hpp','include/eonsim/time_step.hpp',
+                     'include/eonsim/checkpoint.hpp','src/io/checkpoint.cpp',
+                     'tests/verify_scalar_capacity.py','tests/verify_scalar_materials.py',
+                     'cases/scalar2d/generate.py','cases/scalar2d/affine_capacity.yaml',
+                     'cases/scalar2d/layered_capacity.msh','cmake/EONSimTests.cmake'):
+            with self.subTest(path=path):
+                self.assertTrue(required <= set(s.classify([path],POLICY)['tests']))
+        self.assertEqual(s.classify(['tests/verify_scalar_affine_capacity.py'],POLICY)['tests'],
+                         ['scalar_affine_capacity', 'scalar_affine_diffusion', 'scalar_affine_reaction', 'scalar_affine_robin', 'scalar_cubic_data', 'scalar_cubic_data_restart', 'scalar_source_regions', 'scalar_source_regions_restart', 'scalar_time_reaction', 'scalar_time_reaction_restart', 'scalar_time_robin', 'scalar_time_robin_restart', 'scalar_time_series', 'scalar_time_series_restart'])
+        self.assertEqual(s.classify(['tests/verify_scalar_affine_capacity_restart.py'],POLICY)['tests'],
+                         ['scalar_affine_capacity_restart'])
+        for path in ('tests/verify_scalar_capacity_restart.py','tests/verify_scalar_reaction_restart.py'):
+            got=set(s.classify([path],POLICY)['tests'])
+            self.assertIn('scalar_affine_capacity_restart',got)
+            self.assertNotIn('scalar_affine_capacity',got)
+        self.assertNotIn('scalar_affine_capacity',
+                         s.classify(['tests/verify_scalar_reaction.py'],POLICY)['tests'])
+
+    def test_affine_reaction_covers_point_values_identity_and_reference(self):
+        required={'scalar_affine_reaction','scalar_affine_reaction_restart'}
+        for path in ('include/eonsim/config.hpp','src/core/config.cpp',
+                     'include/eonsim/scalar_material.hpp',
+                     'src/physics/scalar_material_plan.hpp','src/physics/scalar_material_plan.cpp',
+                     'src/physics/scalar_assembly.hpp','src/physics/scalar_assembly.cpp',
+                     'src/physics/scalar2d.cpp','src/physics/scalar_p2.cpp',
+                     'src/fem/scalar_element.cpp','include/eonsim/time_integration.hpp',
+                     'include/eonsim/checkpoint.hpp','src/io/checkpoint.cpp',
+                     'tests/verify_scalar_capacity.py','tests/verify_scalar_materials.py',
+                     'cases/scalar2d/affine_reaction.yaml','cmake/EONSimTests.cmake'):
+            with self.subTest(path=path):
+                self.assertTrue(required <= set(s.classify([path],POLICY)['tests']))
+        self.assertEqual(s.classify(['tests/verify_scalar_affine_reaction.py'],POLICY)['tests'],
+                         ['scalar_affine_reaction'])
+        self.assertEqual(s.classify(['tests/verify_scalar_affine_reaction_restart.py'],POLICY)['tests'],
+                         ['scalar_affine_diffusion_restart', 'scalar_affine_reaction_restart', 'scalar_affine_robin_restart', 'scalar_cubic_data_restart', 'scalar_time_reaction_restart', 'scalar_time_robin_restart'])
+        for path in ('tests/verify_scalar_affine_reaction.py','tests/verify_scalar_affine_capacity.py',
+                     'tests/verify_scalar_reaction.py','tests/verify_scalar_capacity.py',
+                     'tests/verify_scalar_materials.py','tests/test_scalar_affine_reaction_reference.py'):
+            with self.subTest(path=path):
+                self.assertIn('tests/test_scalar_affine_reaction_reference.py',
+                              s.classify([path],POLICY)['python'])
+        for path in ('tests/verify_scalar_capacity_restart.py','tests/verify_scalar_reaction_restart.py',
+                     'tests/verify_scalar_assembly_compatibility.py'):
+            self.assertIn('scalar_affine_reaction_restart',s.classify([path],POLICY)['tests'])
+
+    def test_affine_diffusion_covers_spd_points_mms_and_identity(self):
+        required={'scalar_affine_diffusion','scalar_affine_diffusion_restart'}
+        for path in ('include/eonsim/config.hpp','src/core/config.cpp',
+                     'include/eonsim/scalar_material.hpp',
+                     'src/physics/scalar_material_plan.hpp','src/physics/scalar_material_plan.cpp',
+                     'src/physics/scalar_assembly.hpp','src/physics/scalar_assembly.cpp',
+                     'src/physics/scalar2d.cpp','src/physics/scalar_p2.cpp',
+                     'include/eonsim/scalar_element.hpp','src/fem/scalar_element.cpp',
+                     'include/eonsim/scalar_operators.hpp','src/physics/scalar_operators.cpp',
+                     'cases/scalar2d/affine_diffusion.yaml','cmake/EONSimTests.cmake'):
+            with self.subTest(path=path):
+                self.assertTrue(required <= set(s.classify([path],POLICY)['tests']))
+        self.assertEqual(s.classify(['tests/verify_scalar_affine_diffusion.py'],POLICY)['tests'],
+                         ['scalar_affine_diffusion', 'scalar_affine_robin', 'scalar_cubic_data', 'scalar_cubic_data_restart', 'scalar_source_regions', 'scalar_source_regions_restart', 'scalar_time_reaction', 'scalar_time_reaction_restart', 'scalar_time_robin', 'scalar_time_robin_restart', 'scalar_time_series', 'scalar_time_series_restart'])
+        self.assertEqual(s.classify(['tests/verify_scalar_affine_diffusion_restart.py'],POLICY)['tests'],
+                         ['scalar_affine_diffusion_restart', 'scalar_affine_robin_restart', 'scalar_cubic_data_restart', 'scalar_time_robin_restart'])
+        for path in ('tests/verify_scalar_affine_diffusion.py','tests/verify_scalar_affine_capacity.py',
+                     'tests/verify_scalar_capacity.py','tests/verify_scalar_materials.py',
+                     'tests/test_scalar_affine_diffusion_reference.py'):
+            with self.subTest(path=path):
+                self.assertIn('tests/test_scalar_affine_diffusion_reference.py',
+                              s.classify([path],POLICY)['python'])
+        for path in ('tests/verify_scalar_affine_reaction_restart.py',
+                     'tests/verify_scalar_capacity_restart.py','tests/verify_scalar_reaction_restart.py',
+                     'tests/verify_scalar_assembly_compatibility.py'):
+            self.assertIn('scalar_affine_diffusion_restart',s.classify([path],POLICY)['tests'])
+
+    def test_affine_robin_covers_trace_values_identity_and_reference(self):
+        required={'scalar_affine_robin','scalar_affine_robin_restart'}
+        for path in ('include/eonsim/config.hpp','src/core/config.cpp',
+                     'include/eonsim/scalar_material.hpp',
+                     'src/physics/scalar_material_plan.hpp','src/physics/scalar_material_plan.cpp',
+                     'src/physics/scalar_assembly.hpp','src/physics/scalar_assembly.cpp',
+                     'src/physics/scalar2d.cpp','src/physics/scalar_p2.cpp',
+                     'include/eonsim/scalar_element.hpp','src/fem/scalar_element.cpp',
+                     'include/eonsim/scalar_operators.hpp','src/physics/scalar_operators.cpp',
+                     'cases/scalar2d/affine_robin.yaml','cmake/EONSimTests.cmake'):
+            with self.subTest(path=path):
+                self.assertTrue(required <= set(s.classify([path],POLICY)['tests']))
+        self.assertEqual(s.classify(['tests/verify_scalar_affine_robin.py'],POLICY)['tests'],
+                         ['scalar_affine_robin', 'scalar_cubic_data', 'scalar_cubic_data_restart', 'scalar_source_regions', 'scalar_time_robin', 'scalar_time_series', 'scalar_time_series_restart'])
+        self.assertEqual(s.classify(['tests/verify_scalar_affine_robin_restart.py'],POLICY)['tests'],
+                         ['scalar_affine_robin_restart', 'scalar_cubic_data_restart', 'scalar_time_robin_restart'])
+        for path in ('tests/verify_scalar_affine_robin.py','tests/verify_scalar_affine_diffusion.py',
+                     'tests/verify_scalar_affine_capacity.py','tests/verify_scalar_capacity.py',
+                     'tests/verify_scalar_materials.py','tests/test_scalar_affine_robin_reference.py'):
+            with self.subTest(path=path):
+                self.assertIn('tests/test_scalar_affine_robin_reference.py',
+                              s.classify([path],POLICY)['python'])
+        for path in ('tests/verify_scalar_affine_diffusion_restart.py',
+                     'tests/verify_scalar_affine_reaction_restart.py',
+                     'tests/verify_scalar_capacity_restart.py','tests/verify_scalar_reaction_restart.py',
+                     'tests/verify_scalar_assembly_compatibility.py'):
+            self.assertIn('scalar_affine_robin_restart',s.classify([path],POLICY)['tests'])
+
+    def test_cubic_data_covers_explicit_functions_time_and_identity(self):
+        required={'scalar_cubic_data','scalar_cubic_data_restart'}
+        for path in ('include/eonsim/config.hpp','src/core/config.cpp',
+                     'src/physics/scalar2d.cpp','src/physics/scalar_p2.cpp',
+                     'src/physics/scalar_assembly.hpp','src/physics/scalar_assembly.cpp',
+                     'src/physics/scalar_material_plan.hpp','src/physics/scalar_material_plan.cpp',
+                     'include/eonsim/time_integration.hpp','include/eonsim/time_step.hpp',
+                     'include/eonsim/checkpoint.hpp','src/io/checkpoint.cpp',
+                     'tests/verify_scalar_cubic_data.py','cases/scalar2d/cubic_data.yaml',
+                     'cmake/EONSimTests.cmake'):
+            with self.subTest(path=path):
+                self.assertTrue(required <= set(s.classify([path],POLICY)['tests']))
+        self.assertEqual(s.classify(['tests/verify_scalar_cubic_data_restart.py'],POLICY)['tests'],
+                         ['scalar_cubic_data_restart'])
+        self.assertEqual(s.classify(['tests/test_scalar_cubic_data_reference.py'],POLICY)['tests'],[])
+        for path in ('tests/verify_scalar_cubic_data.py','tests/test_scalar_cubic_data_reference.py',
+                     'tests/verify_scalar_affine_robin.py','tests/verify_scalar_capacity.py',
+                     'tests/verify_scalar_materials.py'):
+            with self.subTest(path=path):
+                self.assertIn('tests/test_scalar_cubic_data_reference.py',
+                              s.classify([path],POLICY)['python'])
+
+    def test_source_regions_cover_cell_loads_stage_diagnostics_and_identity(self):
+        required={'scalar_source_regions','scalar_source_regions_restart'}
+        for path in ('include/eonsim/config.hpp','src/core/config.cpp',
+                     'src/physics/scalar_material_plan.hpp','src/physics/scalar_material_plan.cpp',
+                     'src/physics/scalar_assembly.hpp','src/physics/scalar_assembly.cpp',
+                     'src/physics/scalar2d.cpp','src/physics/scalar_p2.cpp',
+                     'include/eonsim/scalar_element.hpp','src/fem/scalar_element.cpp',
+                     'include/eonsim/time_integration.hpp','include/eonsim/time_step.hpp',
+                     'include/eonsim/checkpoint.hpp','src/io/checkpoint.cpp',
+                     'cmake/EONSimTests.cmake'):
+            with self.subTest(path=path):
+                self.assertTrue(required <= set(s.classify([path],POLICY)['tests']))
+        self.assertEqual(s.classify(['tests/verify_scalar_source_regions.py'],POLICY)['tests'],
+                         ['scalar_source_regions', 'scalar_time_series', 'scalar_time_series_restart'])
+        example_tests=s.classify(['cases/scalar2d/regional_source.yaml'],POLICY)['tests']
+        self.assertIn('scalar_source_regions',example_tests)
+        self.assertNotIn('scalar_source_regions_restart',example_tests)
+        self.assertEqual(s.classify(['tests/verify_scalar_source_regions_restart.py'],POLICY)['tests'],
+                         ['scalar_source_regions_restart'])
+        self.assertEqual(s.classify(['tests/test_scalar_source_regions_reference.py'],POLICY)['tests'],[])
+        for path in ('tests/verify_scalar_source_regions.py','tests/test_scalar_source_regions_reference.py',
+                     'tests/verify_scalar_cubic_data.py','tests/verify_scalar_affine_robin.py',
+                     'tests/verify_scalar_affine_diffusion.py','tests/verify_scalar_affine_capacity.py',
+                     'tests/verify_scalar_capacity.py','tests/verify_scalar_materials.py'):
+            with self.subTest(path=path):
+                self.assertIn('tests/test_scalar_source_regions_reference.py',
+                              s.classify([path],POLICY)['python'])
+
+    def test_time_series_cover_events_loads_and_restart_identity(self):
+        required={'scalar_time_series','scalar_time_series_restart'}
+        for path in ('include/eonsim/config.hpp','src/core/config.cpp',
+                     'src/physics/scalar2d.cpp','src/physics/scalar_p2.cpp',
+                     'src/physics/scalar_assembly.hpp','src/physics/scalar_assembly.cpp',
+                     'include/eonsim/time_integration.hpp','include/eonsim/time_step.hpp',
+                     'include/eonsim/checkpoint.hpp','src/io/checkpoint.cpp',
+                     'cmake/EONSimTests.cmake'):
+            with self.subTest(path=path):
+                self.assertTrue(required <= set(s.classify([path],POLICY)['tests']))
+        self.assertEqual(s.classify(['tests/verify_scalar_time_series_restart.py'],POLICY)['tests'],
+                         ['scalar_time_reaction_restart', 'scalar_time_robin_restart', 'scalar_time_series_restart'])
+        self.assertEqual(s.classify(['tests/verify_scalar_time_series.cpp'],POLICY)['tests'],
+                         ['scalar_time_series_oracles'])
+        self.assertIn('scalar_time_series_oracles',s.classify(['include/eonsim/config.hpp'],POLICY)['tests'])
+        for path in ('tests/verify_scalar_time_series.py','tests/test_scalar_time_series_reference.py',
+                     'tests/test_scalar_source_regions_reference.py',
+                     'cases/scalar2d/time_series.yaml'):
+            with self.subTest(path=path):
+                self.assertIn('tests/test_scalar_time_series_reference.py',s.classify([path],POLICY)['python'])
+        self.assertNotIn('fsi_tube',s.classify(['tests/verify_scalar_time_series.py'],POLICY)['tests'])
+
+    def test_time_reaction_stage_operator_and_shared_interpolation_consumers(self):
+        required={'scalar_time_reaction','scalar_time_reaction_restart'}
+        for path in ('include/eonsim/config.hpp','include/eonsim/scalar_material.hpp',
+                     'include/eonsim/scalar_time_series.hpp','src/core/config.cpp',
+                     'src/physics/scalar2d.cpp','src/physics/scalar_p2.cpp',
+                     'src/physics/scalar_assembly.hpp','src/physics/scalar_assembly.cpp',
+                     'src/physics/scalar_material_plan.hpp','src/physics/scalar_material_plan.cpp',
+                     'include/eonsim/time_integration.hpp','include/eonsim/time_step.hpp',
+                     'include/eonsim/checkpoint.hpp','src/io/checkpoint.cpp','cmake/EONSimTests.cmake'):
+            with self.subTest(path=path):
+                self.assertTrue(required <= set(s.classify([path],POLICY)['tests']))
+        # The extracted interpolation is used by both configuration data and
+        # reaction material values; retain both pre-existing consumer sets.
+        existing=s.classify(['include/eonsim/config.hpp','include/eonsim/scalar_material.hpp'],POLICY)
+        shared=s.classify(['include/eonsim/scalar_time_series.hpp'],POLICY)
+        self.assertEqual(set(shared['tests']),set(existing['tests'])-{'stokes2d_verification','stokes2d_layout','scalar3d_verification','scalar_hex_verification','reference_interface','nonmatching_output','meshopt_fsi_tensor','meshopt_fsi_nonlinear'})
+        self.assertIn('scalar_time_series_oracles',shared['tests'])
+        self.assertEqual(s.classify(['tests/verify_scalar_time_reaction.py'],POLICY)['tests'],
+                         ['scalar_time_reaction', 'scalar_time_robin'])
+        self.assertEqual(s.classify(['tests/verify_scalar_time_reaction_restart.py'],POLICY)['tests'],
+                         ['scalar_time_reaction_restart', 'scalar_time_robin_restart'])
+        for path in ('tests/verify_scalar_time_series.py','tests/verify_scalar_time_reaction.py',
+                     'tests/test_scalar_source_regions_reference.py',
+                     'tests/test_scalar_time_reaction_reference.py'):
+            with self.subTest(path=path):
+                self.assertIn('tests/test_scalar_time_reaction_reference.py',
+                              s.classify([path],POLICY)['python'])
+        self.assertIn('scalar_time_reaction',
+                      s.classify(['cases/scalar2d/time_reaction.yaml'],POLICY)['tests'])
+
+    def test_time_robin_stage_restart_and_reference_consumers(self):
+        required={'scalar_time_robin','scalar_time_robin_restart'}
+        for path in ('include/eonsim/config.hpp','include/eonsim/scalar_material.hpp',
+                     'include/eonsim/scalar_time_series.hpp','src/core/config.cpp',
+                     'src/physics/scalar2d.cpp','src/physics/scalar_p2.cpp',
+                     'src/physics/scalar_assembly.hpp','src/physics/scalar_assembly.cpp',
+                     'src/physics/scalar_material_plan.hpp','src/physics/scalar_material_plan.cpp',
+                     'include/eonsim/time_integration.hpp','include/eonsim/time_step.hpp',
+                     'include/eonsim/checkpoint.hpp','src/io/checkpoint.cpp','cmake/EONSimTests.cmake'):
+            with self.subTest(path=path):
+                self.assertTrue(required <= set(s.classify([path],POLICY)['tests']))
+        self.assertEqual(s.classify(['tests/verify_scalar_time_robin.py'],POLICY)['tests'],
+                         ['scalar_time_robin'])
+        self.assertEqual(s.classify(['tests/verify_scalar_time_robin_restart.py'],POLICY)['tests'],
+                         ['scalar_time_robin_restart'])
+        self.assertEqual(s.classify(['tests/test_scalar_time_robin_reference.py'],POLICY)['tests'],[])
+        for path in ('tests/verify_scalar_time_robin.py','tests/test_scalar_time_robin_reference.py',
+                     'tests/verify_scalar_time_reaction.py','tests/verify_scalar_time_series.py',
+                     'tests/verify_scalar_affine_robin.py'):
+            with self.subTest(path=path):
+                selected=s.classify([path],POLICY)
+                self.assertIn('tests/test_scalar_time_robin_reference.py',selected['python'])
+        for path in ('tests/verify_scalar_time_reaction_restart.py',
+                     'tests/verify_scalar_time_series_restart.py',
+                     'tests/verify_scalar_affine_robin_restart.py',
+                     'tests/verify_scalar_affine_diffusion_restart.py'):
+            with self.subTest(path=path):
+                self.assertIn('scalar_time_robin_restart',s.classify([path],POLICY)['tests'])
+        self.assertNotIn('scalar_time_robin_restart',
+                         s.classify(['tests/verify_scalar_time_reaction.py'],POLICY)['tests'])
+        self.assertIn('scalar_time_robin',s.classify(['cases/scalar2d/time_robin.yaml'],POLICY)['tests'])
+
     def test_unknown_never_falls_back_to_all(self):
-        for path in ('src/physics/new_model.cpp','tests/verify_new.py','scripts/cloud/new_runner.py'):
+        for path in ('src/physics/new_model.cpp','tests/verify_new.py','scripts/cloud/new_runner.py',
+                     'benchmarks/solvers/new_benchmark.py','research/experiments/new_study.py'):
             with self.subTest(path=path), self.assertRaisesRegex(ValueError,'Missing CI mapping'):
                 s.classify([path],POLICY)
 
     def test_existing_production_paths_have_mappings(self):
-        paths=subprocess.check_output(['git','ls-files','src','include','cases','cmake','scripts','tests','environments','.github'],cwd=ROOT,text=True).splitlines()
+        paths=subprocess.check_output(['git','ls-files','src','include','cases','cmake','scripts','tests','benchmarks','research','environments','.github'],cwd=ROOT,text=True).splitlines()
         s.classify(paths,POLICY)
+
+    def test_extracted_modules_keep_their_original_coverage(self):
+        owners={
+            'src/algebra/nonlinear': 'src/algebra/nonlinear_system.cpp',
+            'src/algebra/linear': 'src/algebra/nonlinear_system.cpp',
+            'src/algebra/preconditioner': 'src/algebra/nonlinear_system.cpp',
+            'src/algebra/multigrid': 'src/algebra/monolithic_fsi_mg.cpp',
+            'src/physics/fsi': 'src/physics/fsi.cpp',
+        }
+        pairs=[(path.relative_to(ROOT).as_posix(),owner)
+               for directory,owner in owners.items()
+               for path in sorted((ROOT/directory).iterdir()) if path.is_file()]
+        pairs += [('src/core/petsc_runtime.cpp','src/algebra/linear_system.cpp'),
+                  ('cmake/EONSimModules.cmake','CMakeLists.txt')]
+        for path,owner in pairs:
+            with self.subTest(path=path):
+                actual=s.classify([path],POLICY)
+                expected=s.classify([owner],POLICY)
+                for kind in ('tests','python'):
+                    self.assertEqual(actual[kind],expected[kind])
+
+    def test_meshopt_contract_coverage(self):
+        for path in ('src/physics/fsi.cpp','src/physics/fsi/assembly.cpp',
+                     'src/physics/fsi/assembly_workspace.cpp','src/physics/fsi/state.hpp',
+                     'src/core/config.cpp','include/eonsim/meshopt_kernels.hpp',
+                     'cases/fsi/generate_domains.py','cases/poisson/generate_mesh.py'):
+            with self.subTest(path=path):
+                self.assertIn('meshopt_fsi_tensor',s.classify([path],POLICY)['tests'])
+        self.assertNotIn('meshopt_fsi_tensor',
+                         s.classify(['include/eonsim/scalar_time_series.hpp'],POLICY)['tests'])
+        self.assertEqual(s.targets_for(['meshopt_tet4_cli'],POLICY['tests']),
+                         ['eonsim-meshopt'])
+        self.assertIn('meshopt_curved_hex',
+                      s.classify(['src/meshopt/hex_kernels.cpp'],POLICY)['tests'])
+
+    def test_mopt_integrated_workflow_contracts(self):
+        contracts = {
+            "mopt-hex-transport-contract.yml": {"meshopt_curved_hex", "meshopt_hex_transport"},
+            "mopt-hex-mpi-contract.yml": {"meshopt_curved_hex_mpi2"},
+            "mopt-hex-cli-mpi-contract.yml": {"meshopt_hex_transport_mpi2"},
+            "mopt-cell-metric-contract.yml": {"meshopt_cell_metric"},
+            "mopt-elliptic-contract.yml": {"meshopt_elliptic_tensor"},
+            "mopt-ale-contract.yml": {"meshopt_nonlinear_ale_mpi1", "meshopt_nonlinear_ale_mpi2"},
+            "mopt-ale-quality-gcl-contract.yml": {"meshopt_fsi_nonlinear"},
+        }
+        for workflow, required in contracts.items():
+            with self.subTest(workflow=workflow):
+                path = ".github/workflows/" + workflow
+                self.assertTrue((ROOT/path).is_file())
+                self.assertTrue(required <= set(s.classify([path], POLICY)["tests"]))
+
+    def test_script_relocations_keep_checks_and_add_entrypoint_regressions(self):
+        manifest=json.loads((ROOT/'research/entrypoints.json').read_text())
+        for entry in manifest['relocations']+manifest['additional_aliases']:
+            with self.subTest(path=entry['canonical']):
+                legacy=s.classify([entry['legacy']],POLICY)
+                canonical=s.classify([entry['canonical']],POLICY)
+                for kind in ('tests','python'):
+                    self.assertEqual(legacy[kind],canonical[kind])
+                self.assertTrue({'tests/test_script_entrypoints.py',
+                                 'tests/test_benchmark_layout.py'} <= set(canonical['python']))
+        got=s.classify(['research/entrypoints.json'],POLICY)
+        self.assertEqual(got['tests'],[])
+        self.assertEqual(got['python'],['tests/test_benchmark_layout.py','tests/test_script_entrypoints.py'])
 
     def test_declared_targets_and_ranks(self):
         self.assertEqual(s.targets_for(['poisson_verification'],POLICY['tests']),['eonsim'])
@@ -75,7 +465,15 @@ class SelectionTests(unittest.TestCase):
             self.assertTrue(entry['ranks'])
             self.assertTrue(set(entry['ranks']) <= {1,2,4})
             for target in entry['targets']:
-                self.assertTrue(target=='eonsim' or (ROOT/'tests'/f'{target}.cpp').exists(),target)
+                # Installed applications have explicit source paths; keep all
+                # verification executables subject to the existing source check.
+                applications = {'eonsim': 'src/main.cpp',
+                                'eonsim-meshopt': 'apps/meshopt_main.cpp',
+                                'eonsim-meshopt-hex': 'apps/meshopt_hex_main.cpp',
+                                'eonsim-meshopt-mixed': 'apps/meshopt_mixed_main.cpp',
+                                'eonsim-meshopt-kkt': 'apps/meshopt_kkt_main.cpp'}
+                source = applications.get(target, f'tests/{target}.cpp')
+                self.assertTrue((ROOT/source).is_file(), target)
 
     def test_exact_names_reject_empty_duplicate_and_unknown(self):
         for names in ([], ['poisson_verification']*2, ['poisson.*'], 'poisson_verification'):
@@ -99,16 +497,16 @@ class SelectionTests(unittest.TestCase):
 
     def test_changed_relevant_code_is_retested(self):
         plan=s.make_plan(CONTEXT,POLICY,['src/physics/poisson.cpp'],['src/physics/poisson.cpp'],receipt())
-        self.assertEqual(plan['tests'],['poisson_parallel','poisson_verification'])
+        self.assertEqual(plan['tests'],['case_schema','poisson_parallel','poisson_verification'])
         self.assertEqual(plan['reused'],[])
 
     def test_new_coverage_and_reverted_paths(self):
         plan=s.make_plan(CONTEXT,POLICY,['src/physics/poisson.cpp'],['README.md'],receipt())
-        self.assertEqual(plan['tests'],['poisson_parallel'])
+        self.assertEqual(plan['tests'],['case_schema','poisson_parallel'])
         self.assertEqual(plan['reused'],['poisson_verification'])
         # Reverting an earlier source edit can still affect an executed path.
         plan=s.make_plan(CONTEXT,POLICY,['README.md'],['src/physics/poisson.cpp'],receipt())
-        self.assertEqual(plan['tests'],['poisson_parallel','poisson_verification'])
+        self.assertEqual(plan['tests'],['case_schema','poisson_parallel','poisson_verification'])
 
     def test_no_receipt_selects_pr_subset_not_all(self):
         plan=s.make_plan(CONTEXT,POLICY,['scripts/cloud/validate.py'])

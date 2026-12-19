@@ -8,6 +8,7 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
 POLICY = ROOT / 'scripts/cloud/selection.json'
@@ -43,6 +44,27 @@ def checked_names(names, catalog, allow_empty=False):
     return sorted(names)
 
 
+def check_scripts(scripts):
+    # Install wheels only for FSI evidence checks on hosted runners. Keep
+    # planning offline and leave the system interpreter unchanged.
+    env = os.environ.copy()
+    env.pop('GH_TOKEN', None)
+    pipe = 'docs/research/data/fsi-benchmark-01/'
+    schur = pipe + 'next-schur-validation/test_frozen_schur.py' in scripts
+    scientific = schur or pipe + 'test_residual_terms.py' in scripts or any(
+        name.startswith(('tests/test_async_fsi_', 'docs/research/data/fsi-qual-01/weak-form/'))
+        for name in scripts)
+    with tempfile.TemporaryDirectory() as directory:
+        if scientific and env.get('GITHUB_ACTIONS') == 'true':
+            subprocess.run([sys.executable, '-m', 'pip', 'install', '--only-binary=:all:',
+                            '--target', directory, 'numpy==1.26.4', 'scipy==1.13.1', 'h5py==3.12.1',
+                            *(['PyYAML==6.0.2'] if schur else [])],
+                           cwd=ROOT, env=env, check=True)
+            env['PYTHONPATH'] = directory
+        for script in scripts:
+            subprocess.run([sys.executable, str(ROOT/script)], cwd=ROOT, env=env, check=True)
+
+
 def classify(paths, policy):
     tests, python, reasons, ignored, unknown = set(), set(), {}, [], []
     for path in sorted(set(paths)):
@@ -51,6 +73,8 @@ def classify(paths, policy):
             names = sorted({n for r in matching for n in r['tests']})
             tests.update(names)
             python.update(n for r in matching for n in r['python'])
+            if 'tests/test_async_fsi_external.py' in python:
+                python.update(p.relative_to(ROOT).as_posix() for p in (ROOT/'tests').glob('test_async_fsi_*.py'))
             reasons[path] = names
         elif any(fnmatch.fnmatchcase(path, p) for p in policy['ignore']):
             ignored.append(path)
@@ -185,9 +209,7 @@ def main():
     if os.environ.get('GITHUB_OUTPUT'):
         with open(os.environ['GITHUB_OUTPUT'], 'a') as f:
             f.write('run_numerics='+str(bool(plan['tests'])).lower()+'\n')
-    # Execute only the selected standard-library checks, once before the matrix.
-    for script in plan['python']:
-        subprocess.run([sys.executable, str(ROOT/script)], cwd=ROOT, check=True)
+    check_scripts(plan['python'])
     if os.environ.get('GITHUB_STEP_SUMMARY'):
         with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as f:
             f.write('### Incremental selection\n\n'+

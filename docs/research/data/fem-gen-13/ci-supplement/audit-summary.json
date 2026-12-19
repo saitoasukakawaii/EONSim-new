@@ -1,0 +1,61 @@
+{
+  "schema": 1,
+  "status": "passed",
+  "scope": "Evidence consistency audit; no numerical reruns",
+  "run_id": 47835241332,
+  "workflow_url": "https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47835241332",
+  "source_head": "8be34057b8945bf4cdd4f828b8d2a09d2d7c992a",
+  "source_tree": "298483f94ce88e610b79e28eb7abb379f11a1fb7",
+  "checkout": "85badf2b1bf8304c9991703d5469e669f68cc4af",
+  "base": "2057ba9ba775d8756970782d41e59980de8608b8",
+  "fingerprint": "2b37ff9723f607498b6d0e1cd514afa42311cfdeffbd4f688d9ffd154510ad05",
+  "required": 111,
+  "executed": [
+    "scalar_time_reaction"
+  ],
+  "reused": 110,
+  "failed": 0,
+  "skipped": 0,
+  "timeouts": 0,
+  "exact_seven_way_test_names": true,
+  "origins": {
+    "new": {
+      "test": "scalar_time_reaction",
+      "run_id": 47835241332,
+      "commit": "85badf2b1bf8304c9991703d5469e669f68cc4af"
+    },
+    "reused_count": 110,
+    "reused_run_id": 47832196145,
+    "reused_checkout": "c8ad6dcba06199cfe9664734e9707963194d967c"
+  },
+  "gate": {
+    "status": "passed",
+    "scenarios": 12,
+    "commands": 24,
+    "seconds": 3.30194
+  },
+  "python": {
+    "modules": [
+      "tests/test_scalar_time_reaction_reference.py"
+    ],
+    "passed": 9,
+    "failed": 0,
+    "raw_log_sha256": "b2b9be96bb4e616533e7a0d51bd8b6d7a16ee54ad9366a73999f6191f220627c"
+  },
+  "artifacts": [
+    {
+      "id": 16066507683,
+      "name": "numerics-3.23.7-release-85badf2b1bf8304c9991703d5469e669f68cc4af",
+      "bytes": 80054,
+      "digest": "a6c3387c233ebf5fee31063e2fe60084dc1bcac10c6ef8171223c0a6d39a70d2"
+    },
+    {
+      "id": 16067810004,
+      "name": "incremental-receipt",
+      "bytes": 1815,
+      "digest": "05f8f71536792008a5921352f0f7518a2a30f56187e2327aabe445744b365b4f"
+    }
+  ],
+  "raw_artifacts_republished": false,
+  "preview_tree_and_parents_verified": true
+}

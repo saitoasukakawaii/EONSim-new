@@ -1,0 +1,125 @@
+diff --git a/tests/verify_scalar_time_reaction.py b/tests/verify_scalar_time_reaction.py
+index cff3b3e33628bee780abc35c794bf81bf3aae93b..207908a1227e7b22b75e60dc46adfc4ca4a13ef3 100644
+--- a/tests/verify_scalar_time_reaction.py
++++ b/tests/verify_scalar_time_reaction.py
+@@ -19 +19 @@ from verify_scalar_materials import Runner, SPACES, field_difference, polynomial
+-from verify_scalar_time_series import (effective_events as load_events, function, series_factor, series_integral,
++from verify_scalar_time_series import (effective_events as load_events, function, series_factor,
+@@ -177,2 +177 @@ def dense_system(problem, dataset):
+-def advance(config, system, reaction_at_endpoint=False, frozen_reaction=False, restart_events=True,
+-            reaction_at_previous=False, reaction_in_history=False):
++def advance(config, system, reaction_at_endpoint=False, frozen_reaction=False, restart_events=True):
+@@ -192,2 +191 @@ def advance(config, system, reaction_at_endpoint=False, frozen_reaction=False, r
+-        matrix_time = (0. if frozen_reaction else start if reaction_at_previous
+-                       else end if reaction_at_endpoint else stage_time)
++        matrix_time = 0. if frozen_reaction else end if reaction_at_endpoint else stage_time
+@@ -196,4 +193,0 @@ def advance(config, system, reaction_at_endpoint=False, frozen_reaction=False, r
+-        # Reference-only fault: contaminate the historical capacity but leave
+-        # the current matrix unchanged. The correct history contains only M(c).
+-        history_mass = ([[m+r for m, r in zip(mr, rr)] for mr, rr in zip(mass, reaction)]
+-                        if reaction_in_history else mass)
+@@ -205 +199 @@ def advance(config, system, reaction_at_endpoint=False, frozen_reaction=False, r
+-                   zip(load, matvec(history_mass, previous), matvec(operator, previous), matvec(history_mass, velocity))]
++                   zip(load, matvec(mass, previous), matvec(operator, previous), matvec(mass, velocity))]
+@@ -215,2 +209 @@ def advance(config, system, reaction_at_endpoint=False, frozen_reaction=False, r
+-                   zip(load, matvec(history_mass, previous),
+-                       matvec(history_mass, older) if older is not None else [0.]*len(keys))]
++                   zip(load, matvec(mass, previous), matvec(mass, older) if older is not None else [0.]*len(keys))]
+@@ -309,3 +302 @@ def run_transient(runner):
+-        for name, options in [('reaction_frozen_at_zero', dict(frozen_reaction=True)),
+-                              ('reaction_at_previous_time', dict(reaction_at_previous=True)),
+-                              ('reaction_in_capacity_history', dict(reaction_in_history=True))]+(
++        for name, options in [('reaction_frozen_at_zero', dict(frozen_reaction=True))]+(
+@@ -384,80 +374,0 @@ def example_scalar():
+-def uniform_scalar():
+-    """Insulated unit square with static c and a spatially uniform decay rate."""
+-    return dict(degree=1, mode='diffusion', diffusivity=1., capacity=2.,
+-                reaction=reaction_law(1.5, None, ((0., 0.), (.11, 2.), (.23, .25), (.27, .8))),
+-                dt=.06, steps=6, initial=2., source=0.,
+-                boundaries=[dict(region=side, type='neumann', value=0.)
+-                            for side in ('left', 'right', 'bottom', 'top')])
+-
+-
+-def uniform_reference(config):
+-    """Closed decay recurrences, separately derived from the dense FE solve.
+-
+-For alpha, eliminate the endpoint value in the scalar rate equation instead
+-of using the FE endpoint matrix. The continuous exponential uses exact
+-trapezoid integrals of the prescribed piecewise-linear rate.
+-    """
+-    scalar = config['scalar2d']; law = scalar['reaction']; capacity = scalar.get('capacity', 1.)
+-    require(all(value == 0 for value in law.get('gradient', (0., 0.))),
+-            'Uniform decay requires a spatially constant reaction')
+-    value = scalar['initial']; older = None; rate = 0.; previous_h = None; ready = False; result = []
+-    scheme = config['time']['scheme']
+-    for interval in step_schedule(config):
+-        h = interval['h']; start = interval['start']; end = interval['time']
+-        if scheme == 'generalized_alpha' and ready:
+-            rho = config['time']['rho_infinity']; am = (3-rho)/(2*(1+rho)); af = 1/(1+rho)
+-            gamma = .5+am-af; coefficient = reaction_at(law, 0., 0., start+af*h)/capacity
+-            next_rate = (-(1-am)*rate-coefficient*(value+af*h*(1-gamma)*rate))/(am+af*gamma*h*coefficient)
+-            current = value+h*((1-gamma)*rate+gamma*next_rate)
+-        elif scheme == 'bdf2' and previous_h is not None:
+-            ratio = h/previous_h; coefficient = reaction_at(law, 0., 0., end)/capacity
+-            current = ((1+ratio)*value-ratio*ratio/(1+ratio)*older)/((1+2*ratio)/(1+ratio)+h*coefficient)
+-            next_rate = (current-value)/h
+-        else:
+-            coefficient = reaction_at(law, 0., 0., end)/capacity
+-            current = value/(1+h*coefficient); next_rate = -coefficient*current
+-        continuous = scalar['initial']*math.exp(-law['constant']/capacity*series_integral(law['time_series'], end))
+-        result.append(dict(time=end, value=current, rate=next_rate, exact_continuous=continuous,
+-                           discrete_storage=capacity*current, continuous_storage=capacity*continuous))
+-        older, value, rate, previous_h, ready = value, current, next_rate, h, True
+-        if interval['event']:
+-            previous_h = None; ready = False
+-    return result
+-
+-
+-def run_uniform_decay(runner):
+-    for scheme in ('be', 'bdf2', 'generalized_alpha'):
+-        problem = make_problem(runner, 'uniform-decay-'+scheme, SPACES[1], uniform_scalar(), 2, scheme)
+-        problem['cfg']['time_control'] = dict(step_sizes=[.04, .06, .03, .05], events=[.19])
+-        solved = runner.solve(problem); expected, system = reference_trajectory(problem, solved['dataset'])
+-        snapshots, comparisons, diagnostics = verify_trajectory(problem, solved, expected)
+-        require(all('stage_reaction_integral' in row for row in solved['history']), 'Missing uniform reaction diagnostic')
+-        closed = uniform_reference(problem['cfg']); balances = storage_balances(problem['cfg'], snapshots, system)
+-        require(len(closed) == len(expected), 'Scalar recurrence and FE grids differ')
+-        records = []
+-        for snapshot, target, balance in zip(snapshots, closed, balances):
+-            values = (target['value'], target['rate']) if scheme == 'generalized_alpha' else (target['value'],)
+-            comparison = field_difference({key: values for key in snapshot['fields']}, snapshot['fields'], 2e-9)
+-            require(abs(balance['stored_quantity']-target['discrete_storage']) < 2e-9,
+-                    'Actual storage differs from independent scalar recurrence')
+-            records.append(dict(time=target['time'], comparison=comparison,
+-                                stored_quantity=balance['stored_quantity'], discrete_storage=target['discrete_storage'],
+-                                continuous_storage=target['continuous_storage'],
+-                                temporal_discretization_error=balance['stored_quantity']-target['continuous_storage']))
+-        tail = solved['history'][-1]; af = 2/3 if scheme == 'generalized_alpha' and tail['time_order'] == 2 else 1.
+-        key = system['keys'][0]
+-        stage = (1-af)*snapshots[-2]['fields'][key][0]+af*snapshots[-1]['fields'][key][0]
+-        held = tail['stage_reaction_integral']/stage
+-        require(tail['evaluation_time'] > .27 and abs(held-1.5*.8) < 2e-9, 'Reaction tail did not hold its last value')
+-        require(abs(records[-1]['temporal_discretization_error']) > 1e-6,
+-                'Finite-step decay must be distinguished from continuous decay')
+-        sensitivity = {}
+-        for name, options in (('reaction_at_previous_time', dict(reaction_at_previous=True)),
+-                              ('reaction_in_capacity_history', dict(reaction_in_history=True))):
+-            sensitivity[name] = trajectory_gap(expected, advance(problem['cfg'], system, **options))
+-            require(sensitivity[name] > 2e-6, f'Uniform decay cannot detect {name}')
+-        runner.record(problem['label'], ranks=2, scheme=scheme, comparisons=comparisons, diagnostics=diagnostics,
+-                      closed_decay=records, storage_balances=balances, observed_held_reaction=held,
+-                      reference_only_sensitivity=sensitivity, continuous_error_is_not_spatial_error=True)
+-
+-
+@@ -468,5 +379 @@ def main():
+-    parser.add_argument('--checks', choices=('all', 'uniform'), default='all')
+-    args = parser.parse_args(); selected = args.checks
+-    args.checks = 'time-reaction' if selected == 'all' else 'time-reaction-uniform'
+-    require(not args.work.exists() or not any(args.work.iterdir()), 'Use an empty work directory; preserve earlier evidence')
+-    runner = Runner(args)
++    args = parser.parse_args(); args.checks = 'time-reaction'; runner = Runner(args)
+@@ -474,3 +381 @@ def main():
+-        if selected == 'all':
+-            run_transient(runner); run_steady(runner)
+-        run_uniform_decay(runner); runner.evidence['status'] = 'passed'
++        run_transient(runner); run_steady(runner); runner.evidence['status'] = 'passed'

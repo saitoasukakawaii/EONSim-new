@@ -1,7 +1,10 @@
+#include "../core/collective_stage.hpp"
 #include "eonsim/reduced_layout.hpp"
 #include "eonsim/fsi_coupling_pattern.hpp"
 #include "eonsim/fsi_domains.hpp"
 #include "eonsim/boundary_geometry.hpp"
+#include "eonsim/form_graph.hpp"
+#include "eonsim/trace_search.hpp"
 #include <algorithm>
 #include <cmath>
 #include <set>
@@ -110,17 +113,21 @@ ReducedLayout build_layout(MPI_Comm comm,const MeshPartition& mesh,const FsiDoma
 {
     using Layout=CoupledLayout<Tet4Topology,Elastic>;
     constexpr int nc=Layout::components;
+    const bool projected=domains&&mesh.reference_projection;
     // alias 为同一 rank 的节点主分量索引；-1 固定，-2 为唯一刚体速度。
     int conflict=0,any_conflict=0;
     std::vector<bool> interface_nodes(mesh.nodes.size());
     std::vector<PetscInt> alias(mesh.nodes.size()*nc);
+    std::vector<unsigned char> constrained(alias.size(),0);
+    std::vector<bool> slave_nodes(mesh.nodes.size(),false);
+    if(projected)for(const auto& row:mesh.trace_projection)slave_nodes[row.slave]=true;
     std::iota(alias.begin(),alias.end(),0);
     for(std::size_t n=0;n<mesh.nodes.size();++n) {
         const auto& tags=mesh.node_boundary_tags[n];
         auto has=[&](int t){return std::find(tags.begin(),tags.end(),t)!=tags.end();};
         if(domains) {
             const bool fluid=node_in_region(mesh,n,domains->fluid_region),solid=node_in_region(mesh,n,domains->solid_region);
-            interface_nodes[n]=fluid&&solid;
+            interface_nodes[n]=projected?(has(domains->fluid_interface)||has(domains->solid_interface)):(fluid&&solid);
             if(!fluid) for(int c=0;c<Layout::structure_offset;++c) alias[nc*n+c]=-1;
             if(!solid) for(int c=Layout::structure_offset;c<nc;++c) alias[nc*n+c]=-1;
             // The joined mesh stores the shared interface through region incidence.
@@ -136,6 +143,11 @@ ReducedLayout build_layout(MPI_Comm comm,const MeshPartition& mesh,const FsiDoma
                     constrain(domains->mesh_constraints,Layout::mesh_offset,domains->fluid_interface);
             }
             if(solid) constrain(domains->solid_constraints,Layout::structure_offset,domains->solid_interface);
+            if(projected&&slave_nodes[n])for(int c=0;c<Space3::dimension;++c) {
+                constrained[nc*n+c]=alias[nc*n+c]<0;
+                constrained[nc*n+Layout::mesh_offset+c]=alias[nc*n+Layout::mesh_offset+c]<0;
+                alias[nc*n+c]=alias[nc*n+Layout::mesh_offset+c]=alias[nc*n+Layout::structure_offset+c]=-3;
+            }
             if(fluid&&solid) for(int c=0;c<Space3::dimension;++c) {
                 const auto master=alias[nc*n+Layout::structure_offset+c];
                 if(master>=0&&(alias[nc*n+c]<0||alias[nc*n+Layout::mesh_offset+c]<0)) conflict=1;
@@ -166,6 +178,7 @@ ReducedLayout build_layout(MPI_Comm comm,const MeshPartition& mesh,const FsiDoma
     ReducedLayout reduced;
     reduced.components=nc;
     reduced.interface_nodes=std::move(interface_nodes);
+    if(projected)reduced.mesh_interface_nodes=slave_nodes;
     auto& l=reduced.algebra;
     const bool body_owner=!Elastic && mesh.rank==mesh.ranks-1;
     const GlobalId port_count=domains?static_cast<GlobalId>(domains->rcr_outlets.size()):0;
@@ -219,7 +232,7 @@ ReducedLayout build_layout(MPI_Comm comm,const MeshPartition& mesh,const FsiDoma
         l.fields[c<Layout::dimension?"velocity":(c==Layout::pressure?"pressure":(c<Layout::structure_offset?"mesh":"structure"))].push_back(independent[i]);
     }
     for(std::size_t i=0;i<independent.size();++i)
-        data[i]=alias[i]==-1?-1:(alias[i]==-2?reduced.body:independent.at(alias[i]));
+        data[i]=(alias[i]==-1||alias[i]==-3)?-1:(alias[i]==-2?reduced.body:independent.at(alias[i]));
     if(body_owner) {
         l.fields["rigid"].push_back(reduced.body);
         l.owned_semantics.push_back({0,DofDomain::solid,DofQuantity::velocity,DofEntity::body,0,0,0});
@@ -243,9 +256,28 @@ ReducedLayout build_layout(MPI_Comm comm,const MeshPartition& mesh,const FsiDoma
     reduced.global.resize(alias.size());
     for(std::size_t i=0;i<alias.size();++i) reduced.global[i]=static_cast<PetscInt>(read[i]);
     EONSIM_PETSC(VecRestoreArrayRead(local,&read)); EONSIM_PETSC(VecGhostRestoreLocalForm(ids.get(),&local));
+    if(projected) {
+        reduced.weighted.resize(alias.size());reduced.weighted_slots.assign(alias.size(),0);
+        for(const auto& row:mesh.trace_projection)for(int c=0;c<Space3::dimension;++c) {
+            WeightedConstraint<PetscInt> stencil;
+            for(int a=0;a<3;++a) {
+                const auto id=reduced.global[nc*row.masters[a]+Layout::structure_offset+c];
+                if(id>=0&&row.weights[a]!=0)stencil.terms[stencil.count++]={id,-1,row.weights[a]};
+            }
+            for(const int offset:{0,Layout::mesh_offset,Layout::structure_offset}) {
+                const auto slot=nc*row.slave+offset+c;
+                if(constrained[slot]&&stencil.count)conflict=1;
+                reduced.weighted_slots[slot]=1;reduced.weighted[slot]=stencil;
+                reduced.global[slot]=stencil.count?stencil.terms[0].column:-1;
+            }
+        }
+        MPI_Allreduce(&conflict,&any_conflict,1,MPI_INT,MPI_MAX,comm);
+        if(any_conflict)throw std::runtime_error("Reference projection constraints conflict with free donor structure component");
+    }
     std::vector<PetscInt> ghosts;
     ghosts.reserve(nodal_ghosts.size()+(!Elastic)+reduced.outlets.size());
     for(auto id:reduced.global) if(id>=0 && (id<l.begin||id>=l.begin+l.owned)) ghosts.push_back(id);
+    for(const auto& s:reduced.weighted)s.each([&](const auto& t){if(t.column<l.begin||t.column>=l.begin+l.owned)ghosts.push_back(t.column);});
     if(!Elastic&&!body_owner) ghosts.push_back(reduced.body);
     if(!outlet_owner) for(const auto& port:reduced.outlets) ghosts.push_back(port.pressure);
     std::sort(ghosts.begin(),ghosts.end());
@@ -261,10 +293,38 @@ ReducedLayout build_layout(MPI_Comm comm,const MeshPartition& mesh,const FsiDoma
     };
     reduced.local.reserve(reduced.global.size());
     for(auto id:reduced.global) reduced.local.push_back(id<0?-1:local_id(id));
+    for(auto& s:reduced.weighted)for(int a=0;a<s.count;++a)s.terms[a].local=local_id(s.terms[a].column);
     if(!Elastic) reduced.body_local=local_id(reduced.body);
     for(auto& port:reduced.outlets) port.local=local_id(port.pressure);
     if(port_count) build_outlet_traces(comm,mesh,*domains,reduced);
     if(!build_pattern) return reduced;
+    if(projected) {
+        std::vector<FormSupport> forms;
+        const auto blocks=fsi_blocks(reduced_pc,coupled_mesh);
+        for(const auto& cell:mesh.cells) {
+            const auto active=fsi_cell_components(nc,domains,cell.physical_tag);const int end=active.first+active.count;
+            for(const auto& block:blocks) {
+                FormSupport support;
+                for(auto n:cell.nodes) {
+                    for(int c=std::max(active.first,block.row_first);c<std::min(end,block.row_first+block.row_count);++c)
+                        reduced.slot(nc*n+c,1.).test([&](PetscInt row,double){support.rows.push_back(row);});
+                    for(int c=std::max(active.first,block.column_first);c<std::min(end,block.column_first+block.column_count);++c)
+                        reduced.slot(nc*n+c,1.).trial([&](PetscInt col,double){support.columns.push_back(col);});
+                }
+                if(!support.rows.empty()&&!support.columns.empty())forms.push_back(std::move(support));
+            }
+        }
+        const auto graph=build_form_graph(comm,l,forms);l.diagonal=graph.diagonal;l.off_diagonal=graph.off_diagonal;
+        EONSIM_PETSC(MatCreateAIJ(comm,l.owned,l.owned,l.global,l.global,0,l.diagonal.data(),0,l.off_diagonal.data(),reduced.jacobian_pattern.put()));
+        for(PetscInt row=0;row<l.owned;++row) {
+            const auto begin=graph.row_offsets[row],count=graph.row_offsets[row+1]-begin;const auto global_row=l.begin+row;
+            std::vector<double> zeros(count,0.);
+            EONSIM_PETSC(MatSetValues(reduced.jacobian_pattern.get(),1,&global_row,count,graph.row_columns.data()+begin,zeros.data(),INSERT_VALUES));
+        }
+        EONSIM_PETSC(MatAssemblyBegin(reduced.jacobian_pattern.get(),MAT_FINAL_ASSEMBLY));EONSIM_PETSC(MatAssemblyEnd(reduced.jacobian_pattern.get(),MAT_FINAL_ASSEMBLY));
+        EONSIM_PETSC(MatSetOption(reduced.jacobian_pattern.get(),MAT_IGNORE_ZERO_ENTRIES,PETSC_TRUE));
+        return reduced;
+    }
     // Use the same physical dependencies as COO, then project test rows and
     // trial columns independently. Remote cell/port contributions go to owners.
     PetscOwner<Mat,MatDestroy> graph;
@@ -357,28 +417,106 @@ ReducedLayout make_elastic_fsi_layout(MPI_Comm comm,const MeshPartition& mesh,bo
     return build_layout<true>(comm,mesh,nullptr,build_pattern,reduced_pc,coupled_mesh);
 }
 ReducedLayout make_dual_fsi_layout(MPI_Comm comm,const MeshPartition& mesh,const FsiDomains& domains,bool build_pattern,bool reduced_pc,bool coupled_mesh) {
+    if(mesh.reference_projection!=domains.reference_projection)throw std::runtime_error("FSI interface selection does not match prepared projection partition");
+    if(mesh.reference_projection) {
+        if(!domains.rcr_outlets.empty())throw std::runtime_error("Reference projection FSI does not yet support RCR ports");
+        const auto search=validate_distributed_trace(comm,mesh,domains.fluid_interface,domains.solid_interface,domains.match_tolerance);
+        EONSIM_PETSC(PetscPrintf(comm,"reference_projection candidate_requests=%llu remote_requests=%llu remote_donors=%llu\n",
+            static_cast<unsigned long long>(search.candidate_requests),static_cast<unsigned long long>(search.remote_requests),static_cast<unsigned long long>(search.remote_donors)));
+    }
     int counts[4]{},all[4]{};
     for(const auto& c:mesh.cells) {
         if(c.physical_tag==domains.fluid_region) ++counts[0];
         else if(c.physical_tag==domains.solid_region) ++counts[1];
         else counts[3]=1;
     }
-    for(std::size_t n=0;n<mesh.owned_nodes;++n) if(node_in_region(mesh,n,domains.fluid_region)&&node_in_region(mesh,n,domains.solid_region)) ++counts[2];
-    MPI_Allreduce(counts,all,4,MPI_INT,MPI_SUM,comm);
+    if(mesh.reference_projection) {for(const auto& r:mesh.trace_projection)if(static_cast<std::size_t>(r.slave)<mesh.owned_nodes)++counts[2];}
+    else for(std::size_t n=0;n<mesh.owned_nodes;++n) if(node_in_region(mesh,n,domains.fluid_region)&&node_in_region(mesh,n,domains.solid_region)) ++counts[2];
+    collective::check(comm,MPI_Allreduce(counts,all,4,MPI_INT,MPI_SUM,comm));
     if(all[3]) throw std::runtime_error("Unexpected FSI partition region");
     for(int i=0;i<3;++i) if(all[i]==0) throw std::runtime_error("FSI partition missing domain or shared interface");
-    std::set<int> required(domains.pressure_tags.begin(),domains.pressure_tags.end());
-    auto require_exterior=[&](const auto& entries,int interface_tag) {
-        for(const auto& bc:entries) if(bc.tag!=interface_tag) required.insert(bc.tag);
-    };
-    require_exterior(domains.fluid_constraints,domains.fluid_interface);
-    require_exterior(domains.mesh_constraints,domains.fluid_interface);
-    require_exterior(domains.solid_constraints,domains.solid_interface);
-    for(int tag:required) {
-        int local=0,global=0; for(const auto& face:mesh.boundary) if(face.physical_tag==tag) local=1;
-        MPI_Allreduce(&local,&global,1,MPI_INT,MPI_MAX,comm);
-        if(!global) throw std::runtime_error("FSI partition boundary tag missing");
-    }
+    // A shared rim node can belong to both regions. Classify the entire
+    // triangle by its owning tetrahedron, never by a node's region tags.
+    constexpr int fluid=1,solid=2;
+    int ranks=0;
+    collective::check(comm,MPI_Comm_size(comm,&ranks));
+    std::vector<int> local,sizes,offsets,records;
+    collective::local_stage(comm,"FSI boundary incidence",[&] {
+        sizes.resize(ranks);
+        offsets.resize(ranks);
+        using Face=Tri3Topology::Nodal<LocalId>;
+        std::map<Face,int> owners;
+        for(const auto& face:mesh.boundary) {
+            auto key=face.nodes;
+            std::sort(key.begin(),key.end());
+            if(!owners.emplace(key,0).second) throw std::runtime_error("Duplicate FSI boundary face");
+        }
+        for(const auto& cell:mesh.cells) for(int skip=0;skip<4;++skip) {
+            Face key;
+            int i=0;
+            for(int a=0;a<4;++a) if(a!=skip) key[i++]=cell.nodes[a];
+            std::sort(key.begin(),key.end());
+            const auto it=owners.find(key);
+            if(it==owners.end()) continue;
+            if(it->second) throw std::runtime_error("Multiple local parents for FSI boundary face");
+            it->second=cell.physical_tag==domains.fluid_region?fluid:solid;
+        }
+        std::map<int,int> masks;
+        for(const auto& face:mesh.boundary) {
+            auto key=face.nodes;
+            std::sort(key.begin(),key.end());
+            const int side=owners.at(key);
+            if(!side) throw std::runtime_error("Missing local parent for FSI boundary face");
+            masks[face.physical_tag]|=side;
+        }
+        if(masks.size()>std::numeric_limits<int>::max()/2) throw std::runtime_error("Too many FSI boundary tags");
+        for(const auto& item:masks) {
+            local.push_back(item.first);
+            local.push_back(item.second);
+        }
+    });
+    const int length=static_cast<int>(local.size());
+    collective::check(comm,MPI_Allgather(&length,1,MPI_INT,sizes.data(),1,MPI_INT,comm));
+    collective::local_stage(comm,"FSI boundary tag exchange",[&] {
+        int total=0;
+        for(int r=0;r<ranks;++r) {
+            offsets[r]=total;
+            if(sizes[r]>std::numeric_limits<int>::max()-total) throw std::runtime_error("FSI boundary tag overflow");
+            total+=sizes[r];
+        }
+        records.resize(total);
+    });
+    collective::check(comm,MPI_Allgatherv(local.data(),length,MPI_INT,records.data(),sizes.data(),offsets.data(),MPI_INT,comm));
+    collective::local_stage(comm,"FSI boundary validation",[&] {
+        std::map<int,int> sides;
+        for(std::size_t i=0;i<records.size();i+=2) sides[records[i]]|=records[i+1];
+        for(const auto& item:sides) if(item.second==(fluid|solid))
+            throw std::runtime_error("Independent FSI boundary tags must be disjoint: "+std::to_string(item.first));
+        const auto require=[&](int tag,int side,const char* reason) {
+            const auto it=sides.find(tag);
+            if(it==sides.end()) throw std::runtime_error("FSI partition boundary tag missing: "+std::to_string(tag)+" ("+reason+")");
+            if(it->second!=side) throw std::runtime_error(std::string(reason)+": "+std::to_string(tag));
+        };
+        if(mesh.reference_projection) {
+            require(domains.fluid_interface,fluid,"Invalid fluid interface");
+            require(domains.solid_interface,solid,"Invalid solid interface");
+        } else if(domains.fluid_interface==domains.solid_interface||
+                  sides.count(domains.fluid_interface)||sides.count(domains.solid_interface)) {
+            throw std::runtime_error("Invalid FSI conforming interface tags");
+        }
+        for(int tag:domains.pressure_tags) require(tag,fluid,"FSI pressure tag missing on fluid exterior");
+        for(const auto& support:domains.wall_supports) {
+            if(support.first==domains.solid_interface) throw std::runtime_error("FSI wall support requires a solid exterior tag");
+            require(support.first,solid,"FSI wall support requires a solid exterior tag");
+        }
+        const auto constraints=[&](const auto& entries,int side,int interface_tag) {
+            for(const auto& bc:entries) if(bc.tag!=interface_tag)
+                require(bc.tag,side,"FSI constraint tag missing on requested domain");
+        };
+        constraints(domains.fluid_constraints,fluid,domains.fluid_interface);
+        constraints(domains.mesh_constraints,fluid,domains.fluid_interface);
+        constraints(domains.solid_constraints,solid,domains.solid_interface);
+    });
     return build_layout<true>(comm,mesh,&domains,build_pattern,reduced_pc,coupled_mesh);
 }
 }

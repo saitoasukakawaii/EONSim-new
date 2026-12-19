@@ -1,0 +1,59 @@
+{
+  "schema": 1,
+  "task": "FEM-GEN-11",
+  "configuration": "Release",
+  "petsc_version": "3.23.7",
+  "base_commit": "9430d775ef4d498e978cc92cd995fdf26064b7fe",
+  "production_commit": "19b679f44976520397b4040b26775b02dfabd93f",
+  "production_tree": "03430d704eff705d849edcee577183786c49db5c",
+  "candidate_binary_sha256": "878e5ffbf11cecd3590ec8603d569d026e1f8a897fa62acd6ada1285829da5a6",
+  "baseline_binary_sha256": "59255bb1a6d02d9f0c5fc7e5732a43dc7115e8649d277270051ddd79b2657674",
+  "lock_sha256": "4b83ceb31a805aab979b5f14fd6cb22ccf777659767f27b44c08ed73ac186892",
+  "verified_locked_packages": 101,
+  "threads": {
+    "OMP_NUM_THREADS": 1,
+    "OPENBLAS_NUM_THREADS": 1,
+    "MKL_NUM_THREADS": 1
+  },
+  "runtime_mpi": {
+    "command": [
+      "ctest",
+      "--test-dir",
+      "build/release",
+      "-R",
+      "^runtime_mpi$",
+      "--output-on-failure"
+    ],
+    "status": "passed",
+    "ranks": 2,
+    "log": "runtime-last-test.log"
+  },
+  "public_copy_note": "The complete local dependency package inventory, toolchain commands, and host-resource metadata are omitted. The unchanged public dependency lock and its recorded SHA256 identify the environment. Original records remain local.",
+  "command_outcomes": {
+    "compiler": {
+      "exit_code": 0,
+      "original_log": "compiler.log",
+      "raw_log_omitted": true
+    },
+    "mpi-compiler": {
+      "exit_code": 0,
+      "original_log": "mpi-compiler.log",
+      "raw_log_omitted": true
+    },
+    "mpi-runtime": {
+      "exit_code": 0,
+      "original_log": "mpi-runtime.log",
+      "raw_log_omitted": true
+    },
+    "cmake": {
+      "exit_code": 0,
+      "original_log": "cmake.log",
+      "raw_log_omitted": true
+    },
+    "runtime-linkage": {
+      "exit_code": 0,
+      "original_log": "runtime-linkage.log",
+      "raw_log_omitted": true
+    }
+  }
+}

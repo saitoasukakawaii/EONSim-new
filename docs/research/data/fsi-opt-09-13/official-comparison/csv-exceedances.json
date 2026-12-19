@@ -1,0 +1,70 @@
+[
+  {
+    "step": 13,
+    "key": "evaluation_power_balance",
+    "iterative": -1.2852251529693604e-07,
+    "direct": 0.0,
+    "absolute_difference": 1.2852251529693604e-07,
+    "ratio_to_fixed_screen": 1.2852251529693604,
+    "iterative_exchanged_powers": [
+      7488811.593667658,
+      7488811.593667787
+    ],
+    "direct_exchanged_powers": [
+      7488811.593667735,
+      7488811.593667735
+    ],
+    "difference_relative_to_exchanged_power": 1.7161937336707614e-14
+  },
+  {
+    "step": 51,
+    "key": "evaluation_power_balance",
+    "iterative": 1.3690441846847534e-07,
+    "direct": 1.7695128917694092e-08,
+    "absolute_difference": 1.1920928955078125e-07,
+    "ratio_to_fixed_screen": 1.192092893398389,
+    "iterative_exchanged_powers": [
+      4838799.806905485,
+      4838799.806905348
+    ],
+    "direct_exchanged_powers": [
+      4838799.806905461,
+      4838799.806905443
+    ],
+    "difference_relative_to_exchanged_power": 2.4636127615913526e-14
+  },
+  {
+    "step": 64,
+    "key": "evaluation_power_balance",
+    "iterative": -1.5273690223693848e-07,
+    "direct": 1.3969838619232178e-08,
+    "absolute_difference": 1.6670674085617065e-07,
+    "ratio_to_fixed_screen": 1.6670674062328403,
+    "iterative_exchanged_powers": [
+      4205405.028612319,
+      4205405.028612472
+    ],
+    "direct_exchanged_powers": [
+      4205405.02861241,
+      4205405.028612396
+    ],
+    "difference_relative_to_exchanged_power": 3.964106660879077e-14
+  },
+  {
+    "step": 80,
+    "key": "evaluation_power_balance",
+    "iterative": 9.96515154838562e-08,
+    "direct": -4.6566128730773926e-09,
+    "absolute_difference": 1.043081283569336e-07,
+    "ratio_to_fixed_screen": 1.0430812830836134,
+    "iterative_exchanged_powers": [
+      3288224.908084186,
+      3288224.908084086
+    ],
+    "direct_exchanged_powers": [
+      3288224.908084122,
+      3288224.9080841267
+    ],
+    "difference_relative_to_exchanged_power": 3.172171346932181e-14
+  }
+]

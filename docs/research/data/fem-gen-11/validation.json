@@ -1,0 +1,327 @@
+{
+  "schema": 1,
+  "task": "FEM-GEN-11",
+  "title": "Independent regional explicit scalar volume sources",
+  "status": "source merged in PR #106; sanitized public documentation/evidence copy archived during FEM-GEN-12 in PR #107",
+  "repository": "saitoasukakawaii/EONSim-new",
+  "pull_request": 106,
+  "pull_request_url": "https://github.com/saitoasukakawaii/EONSim-new/pull/106",
+  "base_commit": "9430d775ef4d498e978cc92cd995fdf26064b7fe",
+  "production_uploaded_first": "19b679f44976520397b4040b26775b02dfabd93f",
+  "production_tree": "03430d704eff705d849edcee577183786c49db5c",
+  "source_and_tests_commit": "4dabe326d902c11a42710c30e3f51e9f3773c862",
+  "source_and_tests_tree": "77562c0d44d6ae5109869e72a135c3c464631e9c",
+  "source_manifest": "input-manifest.json",
+  "environment": "environment.json",
+  "source_unchanged_after_initial_upload": true,
+  "local": {
+    "runtime_ctest": {
+      "command": [
+        "ctest",
+        "--test-dir",
+        "build/release",
+        "-R",
+        "^runtime_mpi$",
+        "--output-on-failure"
+      ],
+      "status": "passed",
+      "ranks": 2,
+      "log": "runtime-last-test.log"
+    },
+    "unique_python_unit_checks": 42,
+    "reference_unit_checks": {
+      "count": 4,
+      "status": "passed",
+      "attempts": 1,
+      "command": "python3 -m unittest discover -s tests -p test_scalar_source_regions_reference.py -v",
+      "log": "reference-tests.log"
+    },
+    "selection_unit_checks": {
+      "count": 38,
+      "status": "passed after focused assertion correction",
+      "audit": "selection-audit.json",
+      "note": "Unique tests, not the sum of three invocations; the failed intermediate expectation is retained."
+    },
+    "numeric": {
+      "status": "passed",
+      "first_attempt_passed": true,
+      "scenarios": 10,
+      "application_commands": 20,
+      "evidence": "numeric.json",
+      "raw_command_logs": "numeric-command-logs.json",
+      "command": "python3 tests/verify_scalar_source_regions.py --executable build/release/eonsim --mpiexec \"$EONSIM_ARCH_DEPS/bin/mpiexec\" --work build/fem-gen-11/source-regions",
+      "metrics": {
+        "transient_scalar_pairs": 280,
+        "transient_max_abs": 4.3866688059779335e-11,
+        "existing_diagnostic_values": 72,
+        "diagnostic_max_abs": 1.1439738045737613e-12,
+        "closed_source_moments": 20,
+        "closed_source_moment_max_abs": 4.996003610813204e-16,
+        "storage_balances": 12,
+        "storage_balance_max_abs": 2.32092123297889e-13,
+        "mpi_scalar_pairs": 36,
+        "mpi_max_abs": 1.3322676295501878e-15,
+        "p2_patch": {
+          "nodal": {
+            "max_abs": 1.6653345369377348e-16,
+            "scalar_pairs": 25,
+            "tolerance": 2e-08
+          },
+          "interface_conormal": {
+            "samples": 20,
+            "max_abs": 1.1657341758564144e-15,
+            "side_integrals": {
+              "10": 0.16666666666666632,
+              "20": 0.16666666666666743
+            },
+            "expected": 0.16666666666666666
+          }
+        },
+        "p2_continuous_norms": {
+          "l2_error": 1.7003695267670228e-16,
+          "h1_error": 4.90152722742921e-16,
+          "area": 1.0000000000000002,
+          "integral": 0.21875000000000006
+        }
+      }
+    },
+    "example": {
+      "status": "passed",
+      "first_attempt_passed": true,
+      "scenarios": 1,
+      "application_commands": 2,
+      "evidence": "example.json",
+      "raw_command_logs": "example-command-logs.json",
+      "original_command": "python3 <WORKSPACE>/run_gen11_example.py",
+      "archived_original_driver": "verify-example.py",
+      "archive_note": "Byte-identical script; archive path itself was not executed. Run from repository root with EONSIM_ARCH_DEPS and the candidate build configured.",
+      "result": {
+        "case": "real-regional-source-yaml",
+        "ranks": 2,
+        "cells": 24,
+        "triangles": 16,
+        "quadrilaterals": 8,
+        "vertices": 25,
+        "input_sha256": "5e2ff7b2defb4fa42df3b3686107d598b180f7ea6cf83341ef8e50c164b3b036",
+        "mesh_sha256": "c5db664894c85b374e42ac4995568d68ca41311e5eeb37fb97fc795a02226309",
+        "independent_dense_comparison": {
+          "max_abs": 4.440892098500626e-16,
+          "scalar_pairs": 25,
+          "tolerance": 2e-09
+        },
+        "source_integral": 3.9999999999999982,
+        "integral": 0.20595163051550014,
+        "continuum_integral": 0.21875,
+        "integral_discretization_difference": 0.01279836948449986,
+        "continuous_norms": {
+          "l2_error": 0.014412440142919251,
+          "h1_error": 0.18249962207834713,
+          "area": 1.000000000000001,
+          "integral": 0.2059516305155
+        },
+        "output_hashes": {
+          "regional_source_rank1_boundary.vtu": "17d0092819457536e4f70eea5135ba1082a5cf67083bb5e7827c045c553408c2",
+          "regional_source_rank1.vtu": "e5a4893c3e503ff2dbc7cd6d3486eab0f8b2aa91e1f17e7de8fb2db9971cc34e",
+          "regional_source_rank0_boundary.vtu": "cca5d2f73890c7e54f7be18ba0697211d6d1e95a8890496bf024822687647666",
+          "regional_source_rank0.vtu": "ef9af80589d33dddaab186b266a9a2a9f6f5c101204adce15c89ef92fe84f03e"
+        }
+      }
+    },
+    "restart": {
+      "effective_unique_records": 101,
+      "effective_conforming_application_commands": 127,
+      "local_complete_gate_passed": false,
+      "evidence_summary": "restart-summary.json",
+      "raw_attempts": [
+        {
+          "file": "restart-run1.json",
+          "status": "failed",
+          "records": 65,
+          "commands": 76
+        },
+        {
+          "file": "restart-run2.json",
+          "status": "failed",
+          "records": 81,
+          "commands": 92
+        },
+        {
+          "file": "restart-run3.json",
+          "status": "failed",
+          "records": 81,
+          "commands": 92
+        },
+        {
+          "file": "restart-remaining.json",
+          "status": "passed",
+          "records": 20,
+          "commands": 36
+        }
+      ],
+      "effective_sources": [
+        "restart-run2.json: 81 records / first 91 conforming commands",
+        "restart-remaining.json: 20 disjoint records / 36 conforming commands"
+      ],
+      "raw_application_commands": 296,
+      "failures": [
+        "Empty source-function object was correctly rejected, but the fixture expected the wrong YAML diagnostic.",
+        "Steady pure-Neumann fixture inherited generalized-alpha time settings and was rejected before load compatibility.",
+        "Steady fixture still passed the unsupported checkpoint option and was rejected before load compatibility."
+      ],
+      "failure_fixes_only_tests": true,
+      "all_restoration_differences_zero": true,
+      "read_only_fixture_audit": "restart-fixture-audit.json"
+    },
+    "cross_version": {
+      "evidence": "restart-cross-version.json",
+      "baseline_commit": "9430d775ef4d498e978cc92cd995fdf26064b7fe",
+      "baseline_binary_sha256": "59255bb1a6d02d9f0c5fc7e5732a43dc7115e8649d277270051ddd79b2657674",
+      "candidate_binary_sha256": "878e5ffbf11cecd3590ec8603d569d026e1f8a897fa62acd6ada1285829da5a6",
+      "families": [
+        "Q1 generalized-alpha / cubic-data",
+        "P2 BDF2 / uniform"
+      ],
+      "scenarios": 2,
+      "bidirectional_restores": 4,
+      "all_compared_values_zero_difference": true,
+      "scope": "Representative actual GEN10 binary compatibility, not all historical signature families.",
+      "runner_commands": 22,
+      "eonsim_commands": 14,
+      "h5dump_commands": 8
+    },
+    "command_count_note": "340 external Runner commands = 20 numeric EONSim + 2 example EONSim + 296 restart EONSim attempts/remainder + 14 cross-version EONSim + 8 h5dump. Thus 332 EONSim commands. Expected-negative exits count as conforming only when the expected diagnostic and preservation assertions pass; three mismatches remain failed.",
+    "raw_runner_commands_including_all_attempts": 340,
+    "raw_eonsim_commands_including_all_attempts": 332,
+    "h5dump_commands": 8
+  },
+  "ci": {
+    "source_run_id": 47813343767,
+    "source_run_url": "https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47813343767",
+    "status": "success",
+    "required_ctest": 106,
+    "newly_selected_ctest": 106,
+    "reused_ctest": 0,
+    "actual_checkout": "d798046e258704cc33787550d7105f298bcc0d8d",
+    "checkout_tree_matches_source": true,
+    "source_website_run_id": 47813343997,
+    "source_website_note": "Check success, actual build skipped for source-only changes. Final documentation head must perform a real build and draft isolation.",
+    "python_unit_checks": {
+      "status": "passed",
+      "counts": [
+        38,
+        6,
+        6,
+        3,
+        4,
+        13
+      ],
+      "total": 70,
+      "audit_summary": "ci-source/review.json"
+    },
+    "merge_preview_parents": [
+      "9430d775ef4d498e978cc92cd995fdf26064b7fe",
+      "4dabe326d902c11a42710c30e3f51e9f3773c862"
+    ],
+    "actual_ctest_passed": 106,
+    "actual_ctest_failed": 0,
+    "actual_ctest_skipped": 0,
+    "actual_ctest_timed_out": 0,
+    "complete_new_numeric_gate": {
+      "status": "passed",
+      "checks": "source-regions",
+      "cases": 10,
+      "commands": 20,
+      "evidence": "<CI_BUILD>/scalar_source_regions/evidence.json",
+      "seconds": 2.83332
+    },
+    "complete_new_restart_gate": {
+      "status": "passed",
+      "checks": "source-regions-restart",
+      "cases": 101,
+      "commands": 127,
+      "evidence": "<CI_BUILD>/scalar_source_regions_restart/evidence.json",
+      "seconds": 21.2201
+    },
+    "review": "ci-source/review.json",
+    "final_documentation_head": "The prepared GEN11 documentation was not included in PR #106, which merged the validated source as 008b580de52b711be246fd3cde7d1e78743e5f8e. The documentation is archived in PR #107 and requires that PR's own website build and draft-isolation checks; no historical complete website-build pass is claimed.",
+    "historical_final_documentation_head": "Await its own selection, evidence-reuse, Release and real website build/draft-isolation checks before merge.",
+    "public_copy_note": "Compact source-CI reconciliation is published in ci-source/review.json; full CI documents and logs are available from the linked original Actions run, not republished here. Per-file original/public hashes are in public-copy-audit.json."
+  },
+  "limitations": [
+    "No local full suite, Debug or legacy PETSc execution.",
+    "Only existing P1/Q1/conforming mixed/P2 spaces and small single-node MPI cases.",
+    "No new quadrature, field degree, curved mesh, time-dependent material, nonlinear law, surface source, regional initial condition or checkpoint datasets.",
+    "No performance or multi-node qualification.",
+    "Knowledge article stays under website/drafts; no public article promotion."
+  ],
+  "historical_status": "source CI passed; final documentation-head checks and merge pending",
+  "archival": {
+    "task": "FEM-GEN-12",
+    "documentation_pull_request": 107,
+    "documentation_pull_request_url": "https://github.com/saitoasukakawaii/EONSim-new/pull/107",
+    "source_pull_request": 106,
+    "source_pull_request_url": "https://github.com/saitoasukakawaii/EONSim-new/pull/106",
+    "source_merge_commit": "008b580de52b711be246fd3cde7d1e78743e5f8e",
+    "source_tree": "77562c0d44d6ae5109869e72a135c3c464631e9c",
+    "source_merged_at_utc": "2026-12-07T12:12:38Z",
+    "source_merged_at_Asia_Shanghai": "2026-12-07T20:12:38+08:00",
+    "original_documentation_state": "Prepared and staged during GEN11, but not included in merged PR #106.",
+    "source_ci_run_id": 47813343767,
+    "source_ci_run_url": "https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47813343767",
+    "new_numerical_execution_for_archival": false,
+    "website_validation": "The original documentation was not part of PR #106. PR #107 must separately validate the archived draft and website. This archive does not claim an earlier complete website build passed.",
+    "original_evidence_preserved_locally": true,
+    "public_copy_is_byte_identical": false,
+    "public_copy_audit": "public-copy-audit.json",
+    "public_copy_policy": "The public archive contains structured numerical, restart and acceptance summaries, source identities and a compact audit of the already-public GitHub Actions run. Full local stdout, command-log bundles, local logs, environment inventories and large CI inventories/command projections are omitted. Internal paths and host metadata are removed or replaced by stable placeholders. Original numerical values, exit codes, failure counts, commits and digests are retained. Unmodified originals remain in the local archive.",
+    "dependency_inventory_source": "environments/petsc-3.23.7-linux-64.lock",
+    "omitted_nonessential_environment_files": [
+      "baseline-build.log",
+      "baseline-configure.log",
+      "build.log",
+      "ci-source/cmake.log",
+      "ci-source/compiler.log",
+      "ci-source/configure.log",
+      "ci-source/mpi-compiler.log",
+      "ci-source/mpi-runtime.log",
+      "ci-source/petscconf.h",
+      "ci-source/petscvariables",
+      "ci-source/restore.log",
+      "ci-source/runtime-linkage.log",
+      "cmake.log",
+      "compiler.log",
+      "configure.log",
+      "mpi-compiler.log",
+      "mpi-runtime.log",
+      "original-environment.sh",
+      "restore.log",
+      "runtime-linkage.log"
+    ],
+    "omitted_local_stdout_files": [
+      "example-command-logs.json",
+      "example.log",
+      "numeric-command-logs.json",
+      "numeric.log",
+      "reference-tests.log",
+      "restart-command-logs.json",
+      "runtime-last-test.log",
+      "selection-tests-final.log",
+      "selection-tests-narrowed-failed.log",
+      "selection-tests.log"
+    ],
+    "omitted_detailed_ci_files": [
+      "ci-source/Test.xml",
+      "ci-source/junit.xml",
+      "ci-source/plan.json",
+      "ci-source/receipt.json",
+      "ci-source/selected-inventory.json",
+      "ci-source/selection-job.log",
+      "ci-source/summary.json",
+      "ci-source/workflow.json"
+    ],
+    "omitted_local_inventory_files": [
+      "local-source-selection.json"
+    ],
+    "historical_record_references": "Historical raw-log and artifact names identify unchanged local originals, not files included in this public archive. Published bytes are listed in public-copy-audit.json."
+  }
+}

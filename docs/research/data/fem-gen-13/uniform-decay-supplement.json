@@ -1,0 +1,88 @@
+{
+  "schema": 1,
+  "scope": "Supplemental uniform-decay verification; original nine production scenarios are not reclassified as locally executed.",
+  "configuration": {
+    "build_type": "Release",
+    "petsc": "3.23.7",
+    "field_tolerance": 2e-09,
+    "rank_count": 2
+  },
+  "commands": [
+    "python -m unittest discover -s tests -p test_scalar_time_reaction_reference.py",
+    "python tests/verify_scalar_time_reaction.py --executable build/gen13-release/eonsim --mpiexec mpiexec --work build/gen13-validation/time-reaction-uniform-run1 --checks uniform"
+  ],
+  "status": "passed",
+  "source_commit": "90365ad85baab0ebf9d0dd77221bd5356406906b",
+  "source_tree": "be6e6accc700300c54724341faac124653afd5be",
+  "binary_sha256": "324bda1565e9c773b74908bdee793da983617ee77723762635de01de0add8278",
+  "test_overlay_sha256": {
+    "tests/verify_scalar_time_reaction.py": "78bfa86656f6e911c37cac6c3f3394f45cf92edc54cc25e7489f1050b6c8821b",
+    "tests/test_scalar_time_reaction_reference.py": "400553ec2673d923f092925168620d1796e589de41ee01987084a4e1328233de"
+  },
+  "candidate_commands": 6,
+  "candidate_command_failures": 0,
+  "cases": 3,
+  "ranks": 2,
+  "accepted_steps": 27,
+  "dense_reference_field_pairs": 324,
+  "dense_reference_max_abs": 1.8074430840897548e-13,
+  "independent_scalar_field_pairs": 324,
+  "independent_scalar_max_abs": 2.3714363805993344e-13,
+  "diagnostic_values": 135,
+  "diagnostic_max_abs": 7.30526750203353e-14,
+  "capacity_sink_balances": 27,
+  "capacity_sink_balance_max_abs": 7.105427357601002e-14,
+  "storage_recurrence_max_abs": 1.7763568394002505e-15,
+  "original_nine_production_cases_run_locally": false,
+  "reference_unittests": {
+    "tests": 9,
+    "failures": 0
+  },
+  "reference_only_fixture_sensitivity": {
+    "cases": 7,
+    "comparisons": 14,
+    "production_commands": 0
+  },
+  "results": [
+    {
+      "scheme": "be",
+      "final_time": 0.36,
+      "stored_quantity": 3.0697105304075665,
+      "independent_discrete_storage": 3.069710530407567,
+      "continuous_storage": 3.1043189797005475,
+      "temporal_discretization_error": -0.034608449292981014,
+      "observed_held_reaction": 1.2000000000000002,
+      "reference_only_sensitivity": {
+        "reaction_at_previous_time": 0.12803980807606274,
+        "reaction_in_capacity_history": 214.84723244574405
+      }
+    },
+    {
+      "scheme": "bdf2",
+      "final_time": 0.36,
+      "stored_quantity": 3.112871221479894,
+      "independent_discrete_storage": 3.112871221479896,
+      "continuous_storage": 3.1043189797005475,
+      "temporal_discretization_error": 0.008552241779346659,
+      "observed_held_reaction": 1.1999999999999997,
+      "reference_only_sensitivity": {
+        "reaction_at_previous_time": 0.1230082039691367,
+        "reaction_in_capacity_history": 317.2330305146755
+      }
+    },
+    {
+      "scheme": "generalized_alpha",
+      "final_time": 0.36,
+      "stored_quantity": 3.118682720580028,
+      "independent_discrete_storage": 3.118682720580029,
+      "continuous_storage": 3.1043189797005475,
+      "temporal_discretization_error": 0.014363740879480336,
+      "observed_held_reaction": 1.1999999999999997,
+      "reference_only_sensitivity": {
+        "reaction_at_previous_time": 1.0676156583630025,
+        "reaction_in_capacity_history": 3411.966684748758
+      }
+    }
+  ],
+  "command_note": "The commands are equivalent reproduction templates with environment-specific paths removed, not a verbatim historical argv log. The local reference unittest was invoked as python tests/test_scalar_time_reaction_reference.py -v; the recorded discover form selects the same nine tests."
+}

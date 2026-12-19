@@ -1,0 +1,169 @@
+{
+  "status": "passed_targeted_scopes",
+  "recorded_at_utc": "2026-12-07T14:30:38.734876+00:00",
+  "candidate_binary_sha256": "71df8ee9a23545ea61903c2f7b5ad47908788a70ab983805fbcd9cb4323dc71a",
+  "baseline": {
+    "binary_sha256": "324bda1565e9c773b74908bdee793da983617ee77723762635de01de0add8278",
+    "actual_build_source": {
+      "commit": "90365ad85baab0ebf9d0dd77221bd5356406906b",
+      "tree": "be6e6accc700300c54724341faac124653afd5be",
+      "mode": "Release",
+      "targets": [
+        "eonsim",
+        "verify_runtime",
+        "verify_scalar_time_series"
+      ]
+    },
+    "equivalent_merged_main": {
+      "commit": "aadcccc8a2ca415e7c3b23b6bab54e58d2612455",
+      "tree": "409c621f9acc3f06bb8785fa994df49f5e468fb3",
+      "build_inputs_compared": 163,
+      "all_inputs_sha256_equal": true,
+      "comparison": "Each original recorded input SHA256 equals git object bytes at merged main; no rebuild or numerical rerun."
+    }
+  },
+  "restart_identity_invalid": {
+    "source_attempt": "time-robin-restart-run2",
+    "completed_prefix_records": 61,
+    "completed_prefix_commands": 71,
+    "all_prefix_commands_passed": true,
+    "families": [
+      "Q1 generalized_alpha MPI2",
+      "P2 BDF2 MPI2"
+    ],
+    "checkpoint_times": [
+      0.15,
+      0.18
+    ],
+    "current_runner_full_all_status": "not rerun after narrowly fixing the later steady-fixture configuration"
+  },
+  "local_failure": {
+    "source_attempt": "time-robin-local-failure-run3",
+    "status": "passed",
+    "records": 14,
+    "commands": 14,
+    "families": [
+      "P1 MPI2",
+      "P2 MPI2"
+    ],
+    "only_failing_rank": 1,
+    "closed_base_checked_despite_zero_initial_factor": true,
+    "finite_product_and_endpoint_only_overflow_rejected": true,
+    "gauss4_gauss5_products_remain_finite_in_endpoint_only_case": true,
+    "steady_positive_t0_only_rank1_anchors": true,
+    "steady_zero_t0_future_positive_does_not_anchor_incompatible_load": true,
+    "checkpoint_output_partition_preserved": true
+  },
+  "actual_gen13_compatibility": {
+    "status": "passed",
+    "source_attempt": "gen13-compat-run1",
+    "records": 2,
+    "commands": 22,
+    "restore_directions": 4,
+    "results": [
+      {
+        "case": "gen13-no-robin-table-quad_q1",
+        "ranks": 2,
+        "scheme": "generalized_alpha",
+        "domain": "time-reaction-v1",
+        "static_affine_robin": true,
+        "comparisons": {
+          "uninterrupted": {
+            "field_max_abs": 0.0,
+            "history_max_abs": 0.0,
+            "accepted_snapshot_max_abs": 0.0
+          },
+          "partial": {
+            "field_max_abs": 0.0,
+            "history_max_abs": 0.0,
+            "accepted_snapshot_max_abs": 0.0
+          },
+          "baseline-to-candidate": {
+            "field_max_abs": 0.0,
+            "history_max_abs": 0.0,
+            "accepted_snapshot_max_abs": 0.0
+          },
+          "candidate-to-baseline": {
+            "field_max_abs": 0.0,
+            "history_max_abs": 0.0,
+            "accepted_snapshot_max_abs": 0.0
+          }
+        },
+        "checkpoint_max_abs": 0.0,
+        "checkpoint_manifest_schema_integer_metadata_identical": true,
+        "source_checkpoint_output_partition_unchanged": true
+      },
+      {
+        "case": "gen13-no-robin-table-tri_p2",
+        "ranks": 2,
+        "scheme": "bdf2",
+        "domain": "time-reaction-v1",
+        "static_affine_robin": true,
+        "comparisons": {
+          "uninterrupted": {
+            "field_max_abs": 0.0,
+            "history_max_abs": 0.0,
+            "accepted_snapshot_max_abs": 0.0
+          },
+          "partial": {
+            "field_max_abs": 0.0,
+            "history_max_abs": 0.0,
+            "accepted_snapshot_max_abs": 0.0
+          },
+          "baseline-to-candidate": {
+            "field_max_abs": 0.0,
+            "history_max_abs": 0.0,
+            "accepted_snapshot_max_abs": 0.0
+          },
+          "candidate-to-baseline": {
+            "field_max_abs": 0.0,
+            "history_max_abs": 0.0,
+            "accepted_snapshot_max_abs": 0.0
+          }
+        },
+        "checkpoint_max_abs": 0.0,
+        "checkpoint_manifest_schema_integer_metadata_identical": true,
+        "source_checkpoint_output_partition_unchanged": true
+      }
+    ]
+  },
+  "ci_selection": {
+    "status": "passed",
+    "unit_tests": 41,
+    "catalog_entries": 163,
+    "rules": 192,
+    "original_161_catalog_entries_preserved": true,
+    "original_188_rules_preserved": true,
+    "new_tests": [
+      "scalar_time_robin",
+      "scalar_time_robin_restart"
+    ]
+  },
+  "preserved_failed_attempts": [
+    {
+      "attempt": "time-robin-restart-run1",
+      "reason": "Existing snapshot helper assumed restart step 2; the new gate restores step 6/7. Fixed only in the new script."
+    },
+    {
+      "attempt": "time-robin-restart-run2",
+      "reason": "Additional steady fixture inherited transient BDF2 settings. Removed time/time_control only for that fixture; reran local-failure scope."
+    },
+    {
+      "attempt": "ci-selection-run1",
+      "reason": "Three subtest failures from two existing exact expected consumer sets missing the newly added gates. Expectations extended without removing existing coverage."
+    }
+  ],
+  "scope": "Local targeted evidence only. No full-suite tests, no remote write. Full stdout, commands and failure traces remain local.",
+  "owned_source_sha256": {
+    "tests/verify_scalar_time_robin_restart.py": "dd2880a8234c8c50af4eb99853958bdcf069b687f425d18fd2ad563450606bcf",
+    "cmake/EONSimTests.cmake": "c7746a17a36f99b9a00bdebf471fd6baec0f0b27e9d8e233e05c8126fe55844e",
+    "scripts/cloud/selection.json": "4905c6b57995f6d28669a4d9f939db199ea02940c4ed2e04cf8ef331006e312f",
+    "tests/test_ci_selection.py": "f1847cca0376e67287178963dbc6286fca221b2f769ce56c86f591fdfd069804"
+  },
+  "production_source": {
+    "commit": "4b9e6d8b8c1f04a03accffd27661ee8868e67d09",
+    "tree": "6783947a834d4ba8bba6b073c0eb55753d1919ed",
+    "mode": "Release",
+    "petsc": "3.23.7"
+  }
+}

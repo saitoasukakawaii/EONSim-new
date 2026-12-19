@@ -1,0 +1,8 @@
+diff --git a/include/eonsim/scalar_hex_layout.hpp b/include/eonsim/scalar_hex_layout.hpp
+index da0e91c20de471c3fc133e0ca185f8f1a7010278..de3d8e8b418a7778ff15d52019fb7a1158a4bac0 100644
+--- a/include/eonsim/scalar_hex_layout.hpp
++++ b/include/eonsim/scalar_hex_layout.hpp
+@@ -5,2 +5 @@ namespace eonsim {
+-/// Preserve offline Qp identities; exchange ownership counts and requested
+-/// ghost identities with their owners, never a globally replicated field.
++/// Preserve offline Qp identities; exchange only per-rank ownership counts.

@@ -1,0 +1,38 @@
+#pragma once
+// Inexact forcing and bounded correction recycling use the current operator; no physical history is retained.
+#include "eonsim/nonlinear_system.hpp"
+
+namespace eonsim::nonlinear_detail {
+struct LinearPolicy {
+    bool inexact=false;
+    PetscInt capacity=0,deflation_capacity=0,forcing_solves=0,projections=0;
+    double initial_eta=.1,maximum_eta=.5,gamma=.9,alpha=1.5;
+    double base_rtol=0,base_atol=0,base_dtol=0,requested_rtol=0,previous_rhs=0,previous_eta=0;
+    PetscInt maximum_iterations=0;
+    double seconds=0;
+    std::vector<PetscOwner<Vec,VecDestroy>> basis;
+    // Current-operator QR scratch lives with the solver layout, never with the physical state.
+    std::vector<PetscOwner<Vec,VecDestroy>> directions,images;
+    PetscOwner<Vec,VecDestroy> residual,candidate;
+    PetscInt dot_batches=0,dot_products=0,vector_creations=0;
+    void subtract_projection(Vec v,Vec* orthogonal,PetscInt count,Vec paired=nullptr,Vec* partners=nullptr);
+    // One retained correction. Operator images are rebuilt in residual at use.
+    PetscInt predict_newton=0,writing_step=0,stored_step=0;
+    PetscReal prediction_rhs=-1,prediction_residual=-1; // -1 means unevaluated.
+    bool can_predict=false,selected=false;
+    PetscInt history_depth=1;
+    bool keep_previous=false,have_pair=false;
+    PetscOwner<Vec,VecDestroy> previous_step_direction,older_direction,older_image;
+    std::vector<double> previous_time,previous_prescribed;
+    std::optional<std::array<double,5>> previous_context;
+    void begin_prediction(MPI_Comm comm,const NonlinearAssemblyPhases& phases,const std::vector<double>& prescribed);
+    void invalidate_prediction();
+    void accept_guess(KSP ksp,Mat a,Vec b,Vec x,PetscReal rhs,bool have_direction);
+    bool active() const;
+    void initialize(MPI_Comm comm,KSP ksp,Vec prototype,bool eligible,bool prediction_eligible);
+    void reset_forcing(KSP ksp);
+    void begin_solve(KSP ksp);
+    void before(KSP ksp,Vec b,Vec x);
+    void after(KSP ksp,Vec b,Vec x);
+};
+}

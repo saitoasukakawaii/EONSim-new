@@ -1,0 +1,1040 @@
+{
+  "schema": 1,
+  "task": "ARCH-02–ARCH-06",
+  "date": "2026-12-06",
+  "evidence_kind": "local executed checks against a working-tree source snapshot; separate from GitHub CI receipts",
+  "baseline_commit": "4d4fddd2e047c997e2cee6a02a28467bc145e553",
+  "prior_pr_head": "ee5ecea3027be76ea2bc15c727310389895729e6",
+  "implementation_commit": "49a1b29fdf528056c729482eb30afe5bb3c5ed93",
+  "pull_request": "https://github.com/saitoasukakawaii/EONSim-new/pull/94",
+  "production_snapshot": {
+    "file_count": 149,
+    "sha256": "9f94fd5b282220548024e9b4c7f9dca1aa6e376f9a603d08cf0333fef2205bb6",
+    "method": "sha256 of UTF-8 json.dumps({relative_posix_path: sha256(file_bytes)}, sort_keys=True, separators=(\",\",\":\")); source paths filtered by prefixes",
+    "prefixes": [
+      "src/",
+      "include/",
+      "cmake/"
+    ],
+    "additional_files": [
+      "CMakeLists.txt",
+      "CMakePresets.json"
+    ]
+  },
+  "script_snapshot": {
+    "file_count": 77,
+    "sha256": "508206fdfa00564d44e5bc2843735d6f8600b42a0f4ab9dac6710635d50dae6e",
+    "method": "sha256 of UTF-8 json.dumps({relative_posix_path: sha256(file_bytes)}, sort_keys=True, separators=(\",\",\":\")); source paths filtered by prefixes",
+    "prefixes": [
+      "benchmarks/",
+      "research/",
+      "scripts/"
+    ],
+    "additional_files": []
+  },
+  "environment": {
+    "mode": "Release",
+    "petsc": "3.23.7",
+    "compiler": "GCC 15.3.0",
+    "mpi": "Open MPI 5.0.8",
+    "lock": "environments/petsc-3.23.7-linux-64.lock",
+    "lock_sha256": "4b83ceb31a805aab979b5f14fd6cb22ccf777659767f27b44c08ed73ac186892",
+    "threads_per_rank": 1,
+    "platform": "Linux x86_64"
+  },
+  "build": {
+    "baseline": "passed",
+    "candidate": "passed",
+    "binary_sha256": {
+      "baseline": "e497fd539941316d67a0a08c562f998dc3ae243e117795c6df0d0a0e5190b847",
+      "candidate": "92e5b6f63f1bd5354d5eeaf0a964a090cf874f67668bbd99481648e90d0cb1b9"
+    },
+    "configure": "cmake --preset release -B build/arch-release -DBUILD_TESTING=ON -DEONSIM_VERIFY_LOCKED_RUNTIME=ON -DEONSIM_PETSC_ROOT=\"$PETSC_DIR\" -DCMAKE_PREFIX_PATH=\"$PETSC_DIR\" -DMPIEXEC_EXECUTABLE=\"$PETSC_DIR/bin/mpiexec\" -DEONSIM_BLAS_LAPACK_PROVIDER=OPENBLAS",
+    "targets": "eonsim and the verification targets for the selected CTests; see architecture record"
+  },
+  "ctest": {
+    "passed": 23,
+    "failed": 0,
+    "skipped": 0,
+    "command": "ctest --test-dir build/arch-release -R \"^(runtime_mpi|nonlinear_acceptance(_mpi)?|solver_failures(_mpi)?|adaptive_pc_mpi[12]|matrix_free_mpi[12]|monolithic_fsi_mg_mpi[12]|monolithic_fsi_solid_status_mpi2|checkpoint_publication(_mpi)?|parallel_hdf5(_mpi)?|fsi_element_jacobian|boundary_geometry|time_integration|domains_alpha_verification|time_retry_verification|fsi_moving_plane_rcr|fsi_coo_verification)$\" --output-on-failure",
+    "tests": [
+      {
+        "name": "runtime_mpi",
+        "result": "passed",
+        "labels": [
+          "core",
+          "mpi-failure",
+          "rank-2"
+        ]
+      },
+      {
+        "name": "monolithic_fsi_mg_mpi1",
+        "result": "passed",
+        "labels": [
+          "core",
+          "mpi-failure",
+          "rank-1"
+        ]
+      },
+      {
+        "name": "monolithic_fsi_mg_mpi2",
+        "result": "passed",
+        "labels": [
+          "core",
+          "mpi-failure",
+          "rank-2"
+        ]
+      },
+      {
+        "name": "matrix_free_mpi1",
+        "result": "passed",
+        "labels": [
+          "core",
+          "mpi-failure",
+          "rank-1"
+        ]
+      },
+      {
+        "name": "matrix_free_mpi2",
+        "result": "passed",
+        "labels": [
+          "core",
+          "mpi-failure",
+          "rank-2"
+        ]
+      },
+      {
+        "name": "monolithic_fsi_solid_status_mpi2",
+        "result": "passed",
+        "labels": [
+          "core",
+          "mpi-failure",
+          "rank-2"
+        ]
+      },
+      {
+        "name": "solver_failures",
+        "result": "passed",
+        "labels": [
+          "core",
+          "mpi-failure",
+          "rank-1"
+        ]
+      },
+      {
+        "name": "solver_failures_mpi",
+        "result": "passed",
+        "labels": [
+          "core",
+          "mpi-failure",
+          "rank-2"
+        ]
+      },
+      {
+        "name": "checkpoint_publication",
+        "result": "passed",
+        "labels": [
+          "core",
+          "rank-1"
+        ]
+      },
+      {
+        "name": "checkpoint_publication_mpi",
+        "result": "passed",
+        "labels": [
+          "core",
+          "rank-2"
+        ]
+      },
+      {
+        "name": "nonlinear_acceptance",
+        "result": "passed",
+        "labels": [
+          "core",
+          "mpi-failure",
+          "rank-1"
+        ]
+      },
+      {
+        "name": "nonlinear_acceptance_mpi",
+        "result": "passed",
+        "labels": [
+          "core",
+          "mpi-failure",
+          "rank-2"
+        ]
+      },
+      {
+        "name": "adaptive_pc_mpi1",
+        "result": "passed",
+        "labels": [
+          "rank-1"
+        ]
+      },
+      {
+        "name": "adaptive_pc_mpi2",
+        "result": "passed",
+        "labels": [
+          "rank-2"
+        ]
+      },
+      {
+        "name": "parallel_hdf5",
+        "result": "passed",
+        "labels": [
+          "rank-1"
+        ]
+      },
+      {
+        "name": "parallel_hdf5_mpi",
+        "result": "passed",
+        "labels": [
+          "rank-2"
+        ]
+      },
+      {
+        "name": "boundary_geometry",
+        "result": "passed",
+        "labels": [
+          "rank-1"
+        ]
+      },
+      {
+        "name": "fsi_moving_plane_rcr",
+        "result": "passed",
+        "labels": [
+          "rank-1",
+          "rank-2"
+        ]
+      },
+      {
+        "name": "fsi_element_jacobian",
+        "result": "passed",
+        "labels": [
+          "rank-1"
+        ]
+      },
+      {
+        "name": "time_integration",
+        "result": "passed",
+        "labels": [
+          "core",
+          "rank-1"
+        ]
+      },
+      {
+        "name": "domains_alpha_verification",
+        "result": "passed",
+        "labels": [
+          "core",
+          "rank-1",
+          "rank-2",
+          "rank-4"
+        ]
+      },
+      {
+        "name": "fsi_coo_verification",
+        "result": "passed",
+        "labels": [
+          "rank-1",
+          "rank-2"
+        ]
+      },
+      {
+        "name": "time_retry_verification",
+        "result": "passed",
+        "labels": [
+          "rank-1",
+          "rank-2"
+        ]
+      }
+    ]
+  },
+  "python": {
+    "selected_module_count": 12,
+    "selected_unique_passed": 124,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0,
+    "additional_fsi_runner_passed": 19,
+    "cli_help_invocations": 44,
+    "counting": "124 unique selected tests; prior 10 profile subclass tests are included in the full 30-test module, not counted twice. 19 FSI runner tests are separate. Current-session source-identical successes are reused, not represented as newly executed.",
+    "modules": [
+      {
+        "path": "tests/test_benchmark_layout.py",
+        "passed": 2,
+        "exit_code": 0,
+        "sha256": "05546ce69c609ed99e090b2827c1f585fc5d2e78dc76fa89118b49121d24319f",
+        "evidence": "reused_current_session_tool_output",
+        "command": "python3 tests/test_benchmark_layout.py -v"
+      },
+      {
+        "path": "tests/test_ci_selection.py",
+        "passed": 28,
+        "exit_code": 0,
+        "sha256": "902c760f57216dcabb78b252ae2d9b1121d09044f5af7ef08a251e9064b17fa6",
+        "evidence": "reused_current_session_tool_output",
+        "command": "source /workspace/scratch/0d5888815205/eonsim-env.sh; python3 -m unittest discover -s tests -p test_ci_selection.py -v"
+      },
+      {
+        "path": "tests/test_cloud_evidence.py",
+        "passed": 6,
+        "exit_code": 0,
+        "sha256": "c0f4206b23a496f6979274b33a8d8acd77e4acb0a7a6eca91c0aac03632b0d6a",
+        "evidence": "reused_current_session_tool_output",
+        "command": "source /workspace/scratch/0d5888815205/eonsim-env.sh; python3 -m unittest discover -s tests -p test_cloud_evidence.py -v"
+      },
+      {
+        "path": "tests/test_fsi_cycle_metrics.py",
+        "passed": 10,
+        "exit_code": 0,
+        "sha256": "c5900b5f0c5933b60189a1d46890f35a0c36ddf9a391fe30c7899d6bac9bb91c",
+        "evidence": "executed_now",
+        "command": [
+          "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/bin/python3",
+          "/workspace/scratch/0d5888815205/EONSim-new/tests/test_fsi_cycle_metrics.py",
+          "-v"
+        ]
+      },
+      {
+        "path": "tests/test_fsi_field_cycles.py",
+        "passed": 8,
+        "exit_code": 0,
+        "sha256": "b1135073020e65853f4e4405c5df6e838f189b84fbc8586c60115a9c9d20d9ad",
+        "evidence": "executed_now",
+        "command": [
+          "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/bin/python3",
+          "/workspace/scratch/0d5888815205/EONSim-new/tests/test_fsi_field_cycles.py",
+          "-v"
+        ]
+      },
+      {
+        "path": "tests/test_fsi_space_metrics.py",
+        "passed": 6,
+        "exit_code": 0,
+        "sha256": "37dbfc26693898a86ecbd7940ae108772c41171514023330f42a851bd6044d99",
+        "evidence": "reused_current_session_tool_output",
+        "command": "PYTHONPATH=tests python3 -m unittest -v test_profile_validation.FsiAssemblyValidation test_fsi_runner test_fsi_space_metrics test_lame_wall test_rigid_tube test_womersley"
+      },
+      {
+        "path": "tests/test_lame_wall.py",
+        "passed": 6,
+        "exit_code": 0,
+        "sha256": "ac0adf2d3c0417aa46ceae6e19f81d397352ff6a542c7da646da75c85f3ca2fa",
+        "evidence": "reused_current_session_tool_output",
+        "command": "PYTHONPATH=tests python3 -m unittest -v test_profile_validation.FsiAssemblyValidation test_fsi_runner test_fsi_space_metrics test_lame_wall test_rigid_tube test_womersley"
+      },
+      {
+        "path": "tests/test_profile_validation.py",
+        "passed": 30,
+        "exit_code": 0,
+        "sha256": "d7a98a4fefe8e5d12c8e19d8ba82d5e55a75d272f5c0ecb43e03be4b7d6ac74a",
+        "evidence": "executed_now",
+        "command": [
+          "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/bin/python3",
+          "/workspace/scratch/0d5888815205/EONSim-new/tests/test_profile_validation.py",
+          "-v"
+        ]
+      },
+      {
+        "path": "tests/test_rigid_tube.py",
+        "passed": 3,
+        "exit_code": 0,
+        "sha256": "ed715ddc0e6d36fdb99b159e97e2bde5060cbb01bd8ac56ce43ffc948f0c61f9",
+        "evidence": "reused_current_session_tool_output",
+        "command": "PYTHONPATH=tests python3 -m unittest -v test_profile_validation.FsiAssemblyValidation test_fsi_runner test_fsi_space_metrics test_lame_wall test_rigid_tube test_womersley"
+      },
+      {
+        "path": "tests/test_rigid_tube_fields.py",
+        "passed": 6,
+        "exit_code": 0,
+        "sha256": "66ce5f0cea6a40a4c6d6c9a9d965eba9c5d96e5cb846e249c9fd2efe37ccf16f",
+        "evidence": "executed_now",
+        "command": [
+          "/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/bin/python3",
+          "/workspace/scratch/0d5888815205/EONSim-new/tests/test_rigid_tube_fields.py",
+          "-v"
+        ]
+      },
+      {
+        "path": "tests/test_script_entrypoints.py",
+        "passed": 6,
+        "exit_code": 0,
+        "sha256": "7a8a6f6af69decb89e1e0d402932a33b63f149251f3ff8377d5c5a2c4cecf461",
+        "evidence": "reused_current_session_tool_output",
+        "command": "python3 -m unittest discover -s tests -p test_script_entrypoints.py -v"
+      },
+      {
+        "path": "tests/test_womersley.py",
+        "passed": 13,
+        "exit_code": 0,
+        "sha256": "b199961fcbd1f1c2745b1d4d8ee04b576647346549fc7ef94347e19e691158e5",
+        "evidence": "reused_current_session_tool_output",
+        "command": "PYTHONPATH=tests python3 -m unittest -v test_profile_validation.FsiAssemblyValidation test_fsi_runner test_fsi_space_metrics test_lame_wall test_rigid_tube test_womersley"
+      }
+    ],
+    "fixtures": {
+      "source_commit": "4d4fddd2e047c997e2cee6a02a28467bc145e553",
+      "count": 72,
+      "bytes": 1215772,
+      "validation": "Each restored fixture matched its Git blob SHA at the fixed base commit."
+    },
+    "local_report_sha256": "0289c22f5dd8b292143db63b3d39fd7b6e65e70fc37cfda0599fb15b0581c9d7"
+  },
+  "module_consumers": [
+    {
+      "module": "fem",
+      "compile": "passed",
+      "link": "passed",
+      "run": "passed",
+      "archives": [
+        "libeonsim_fem.a",
+        "libeonsim_runtime.a",
+        "libeonsim_mesh.a",
+        "libeonsim_geometry.a"
+      ],
+      "direct_dynamic_dependencies": [
+        "libpetsc.so.3.23",
+        "libgomp.so.1",
+        "libmetis.so",
+        "libmpi.so.40",
+        "libhdf5.so.310",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ]
+    },
+    {
+      "module": "config",
+      "compile": "passed",
+      "link": "passed",
+      "run": "passed",
+      "archives": [
+        "libeonsim_config.a"
+      ],
+      "direct_dynamic_dependencies": [
+        "libgomp.so.1",
+        "libyaml-cpp.so.0.8",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ]
+    },
+    {
+      "module": "geometry",
+      "compile": "passed",
+      "link": "passed",
+      "run": "passed",
+      "archives": [
+        "libeonsim_geometry.a"
+      ],
+      "direct_dynamic_dependencies": [
+        "libgomp.so.1",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ]
+    },
+    {
+      "module": "kernels",
+      "compile": "passed",
+      "link": "passed",
+      "run": "passed",
+      "archives": [
+        "libeonsim_kernels.a",
+        "libeonsim_geometry.a"
+      ],
+      "direct_dynamic_dependencies": [
+        "libgomp.so.1",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ]
+    },
+    {
+      "module": "hdf5",
+      "compile": "passed",
+      "link": "passed",
+      "run": "passed",
+      "archives": [],
+      "direct_dynamic_dependencies": [
+        "libhdf5.so.310",
+        "libmpi.so.40",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6"
+      ]
+    }
+  ],
+  "archive_compatibility": {
+    "core_objects": 67,
+    "module_objects": 67,
+    "object_name_multisets_equal": true,
+    "public_headers_changed": false
+  },
+  "source_move_audits": {
+    "nonlinear_function_bodies": 54,
+    "multigrid_function_bodies": 62,
+    "fsi_function_bodies": 14,
+    "script_asts": 22,
+    "normalization": "C++ token comparison after necessary member qualification; Python AST comparison after bootstrap, root/provenance paths and main guard normalization"
+  },
+  "cross_version": {
+    "status": "passed",
+    "scope": "MPI 1, Release, PETSc 3.23.7, 4 accepted steps; no performance measurement",
+    "configuration": {
+      "mesh": "fluid.msh",
+      "output": "solution.vtu",
+      "fsi": {
+        "body": "elastic",
+        "domains": {
+          "solid_mesh": "solid.msh",
+          "fluid_region": 10,
+          "solid_region": 20,
+          "fluid_interface": 4,
+          "solid_interface": 13,
+          "pressure_tags": [
+            2
+          ],
+          "fluid_constraints": [
+            {
+              "tag": 3,
+              "components": [
+                1
+              ]
+            },
+            {
+              "tag": 5,
+              "components": [
+                2
+              ]
+            },
+            {
+              "tag": 6,
+              "components": [
+                2
+              ]
+            }
+          ],
+          "mesh_constraints": [
+            {
+              "tag": 1,
+              "components": [
+                0,
+                1,
+                2
+              ]
+            },
+            {
+              "tag": 2,
+              "components": [
+                0,
+                1,
+                2
+              ]
+            },
+            {
+              "tag": 3,
+              "components": [
+                0,
+                1,
+                2
+              ]
+            },
+            {
+              "tag": 5,
+              "components": [
+                2
+              ]
+            },
+            {
+              "tag": 6,
+              "components": [
+                2
+              ]
+            }
+          ],
+          "solid_constraints": [
+            {
+              "tag": 11,
+              "components": [
+                0,
+                1,
+                2
+              ]
+            },
+            {
+              "tag": 12,
+              "components": [
+                0,
+                1,
+                2
+              ]
+            },
+            {
+              "tag": 15,
+              "components": [
+                2
+              ]
+            },
+            {
+              "tag": 16,
+              "components": [
+                2
+              ]
+            }
+          ],
+          "rcr_outlet": {
+            "tag": 2,
+            "proximal_resistance": 4.0,
+            "distal_resistance": 16.0,
+            "compliance": 0.005,
+            "distal_pressure": 0.03,
+            "initial_capacitor_pressure": 0.06
+          },
+          "wall_supports": [
+            {
+              "tag": 14,
+              "stiffness": 200.0,
+              "damping": 15.0
+            }
+          ]
+        },
+        "young": 100,
+        "poisson": 0.3,
+        "material": "linear",
+        "dt": 0.002,
+        "steps": 4,
+        "pressure": 0,
+        "output_interval": 1,
+        "inlet": {
+          "tag": 1,
+          "value": [
+            0.1,
+            0,
+            0
+          ],
+          "gradient": [
+            [
+              0,
+              -0.1,
+              0
+            ],
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0
+            ]
+          ],
+          "ramp_time": 0.02
+        },
+        "checkpoint_interval": 1,
+        "pressure_face_history": true,
+        "stabilization_tau": 0.05
+      },
+      "time": {
+        "scheme": "generalized_alpha",
+        "rho_infinity": 0.5
+      },
+      "solver": {
+        "relative_tolerance": 1e-11,
+        "absolute_tolerance": 1e-13,
+        "maximum_iterations": 30
+      },
+      "time_control": {
+        "step_sizes": [
+          0.002,
+          0.002,
+          0.0015,
+          0.0025
+        ]
+      }
+    },
+    "mesh_sha256": {
+      "fluid.msh": "cff2ae349652d0b34c4c47c5313e010b399a5236ccf749ee8d65915f271c3ef8",
+      "solid.msh": "c84cd00759f468bd351bce49a7fd0e44c38e7d7e875b7ddbff5117494a931cb6"
+    },
+    "tolerances": {
+      "field_and_history_max_abs": 2e-09,
+      "rcr_circuit_max_abs": 2e-10
+    },
+    "tolerance_sources": [
+      "tests/verify_fsi_inlet.py:error/check_rcr_history",
+      "tests/verify_fsi_tube.py:verify_rcr"
+    ],
+    "uninterrupted": {
+      "field_max_abs": 0.0,
+      "history": {
+        "max_abs": 0.0,
+        "per_column_max_abs": {
+          "step": 0.0,
+          "time": 0.0,
+          "accepted_dt": 0.0,
+          "evaluation_time": 0.0,
+          "applied_pressure": 0.0,
+          "endpoint_position": 0.0,
+          "endpoint_velocity": 0.0,
+          "evaluation_fluid_force": 0.0,
+          "evaluation_body_balance": 0.0,
+          "evaluation_interface_power": 0.0,
+          "evaluation_body_power": 0.0,
+          "evaluation_power_balance": 0.0,
+          "snes_iterations": 0.0,
+          "residual": 0.0,
+          "time_order": 0.0,
+          "reference_interface_area": 0.0,
+          "current_interface_area": 0.0,
+          "area_displacement_x": 0.0,
+          "area_displacement_y": 0.0,
+          "area_displacement_z": 0.0,
+          "area_velocity_x": 0.0,
+          "area_velocity_y": 0.0,
+          "area_velocity_z": 0.0,
+          "stage_min_fluid_j": 0.0,
+          "stage_min_solid_j": 0.0,
+          "endpoint_min_fluid_j": 0.0,
+          "endpoint_min_solid_j": 0.0,
+          "stage_support_spring_energy": 0.0,
+          "stage_support_dissipation": 0.0,
+          "stage_support_power": 0.0,
+          "endpoint_support_spring_energy": 0.0,
+          "step_support_work": 0.0,
+          "rcr_tag": 0.0,
+          "stage_rcr_flow": 0.0,
+          "stage_rcr_pressure": 0.0,
+          "stage_capacitor_pressure": 0.0,
+          "stage_capacitor_rate": 0.0,
+          "endpoint_rcr_flow": 0.0,
+          "endpoint_rcr_pressure": 0.0,
+          "endpoint_capacitor_pressure": 0.0
+        }
+      },
+      "field_keys": 297,
+      "scalar_field_values": 837,
+      "history_rows": 4,
+      "history_columns": 40,
+      "baseline_rcr_defect": 1.214306433183765e-17,
+      "candidate_rcr_defect": 1.214306433183765e-17,
+      "accepted_steps": [
+        1.0,
+        2.0,
+        3.0,
+        4.0
+      ],
+      "final_time": 0.008,
+      "minimum_endpoint_j": 0.9994396331865458,
+      "max_interface_balance": 3.764018177004891e-13,
+      "max_interface_power_balance": 1.0126448291014611e-15,
+      "peak_support_energy": 1.2640064256881637e-12
+    },
+    "cross_restart": {
+      "baseline_to_candidate": {
+        "field_max_abs": 0.0,
+        "history": {
+          "max_abs": 0.0,
+          "per_column_max_abs": {
+            "step": 0.0,
+            "time": 0.0,
+            "accepted_dt": 0.0,
+            "evaluation_time": 0.0,
+            "applied_pressure": 0.0,
+            "endpoint_position": 0.0,
+            "endpoint_velocity": 0.0,
+            "evaluation_fluid_force": 0.0,
+            "evaluation_body_balance": 0.0,
+            "evaluation_interface_power": 0.0,
+            "evaluation_body_power": 0.0,
+            "evaluation_power_balance": 0.0,
+            "snes_iterations": 0.0,
+            "residual": 0.0,
+            "time_order": 0.0,
+            "reference_interface_area": 0.0,
+            "current_interface_area": 0.0,
+            "area_displacement_x": 0.0,
+            "area_displacement_y": 0.0,
+            "area_displacement_z": 0.0,
+            "area_velocity_x": 0.0,
+            "area_velocity_y": 0.0,
+            "area_velocity_z": 0.0,
+            "stage_min_fluid_j": 0.0,
+            "stage_min_solid_j": 0.0,
+            "endpoint_min_fluid_j": 0.0,
+            "endpoint_min_solid_j": 0.0,
+            "stage_support_spring_energy": 0.0,
+            "stage_support_dissipation": 0.0,
+            "stage_support_power": 0.0,
+            "endpoint_support_spring_energy": 0.0,
+            "step_support_work": 0.0,
+            "rcr_tag": 0.0,
+            "stage_rcr_flow": 0.0,
+            "stage_rcr_pressure": 0.0,
+            "stage_capacitor_pressure": 0.0,
+            "stage_capacitor_rate": 0.0,
+            "endpoint_rcr_flow": 0.0,
+            "endpoint_rcr_pressure": 0.0,
+            "endpoint_capacitor_pressure": 0.0
+          }
+        },
+        "circuit_max_abs": 1.214306433183765e-17,
+        "resumed_steps": [
+          3.0,
+          4.0
+        ],
+        "checkpoint_read_only": true
+      },
+      "candidate_to_baseline": {
+        "field_max_abs": 0.0,
+        "history": {
+          "max_abs": 0.0,
+          "per_column_max_abs": {
+            "step": 0.0,
+            "time": 0.0,
+            "accepted_dt": 0.0,
+            "evaluation_time": 0.0,
+            "applied_pressure": 0.0,
+            "endpoint_position": 0.0,
+            "endpoint_velocity": 0.0,
+            "evaluation_fluid_force": 0.0,
+            "evaluation_body_balance": 0.0,
+            "evaluation_interface_power": 0.0,
+            "evaluation_body_power": 0.0,
+            "evaluation_power_balance": 0.0,
+            "snes_iterations": 0.0,
+            "residual": 0.0,
+            "time_order": 0.0,
+            "reference_interface_area": 0.0,
+            "current_interface_area": 0.0,
+            "area_displacement_x": 0.0,
+            "area_displacement_y": 0.0,
+            "area_displacement_z": 0.0,
+            "area_velocity_x": 0.0,
+            "area_velocity_y": 0.0,
+            "area_velocity_z": 0.0,
+            "stage_min_fluid_j": 0.0,
+            "stage_min_solid_j": 0.0,
+            "endpoint_min_fluid_j": 0.0,
+            "endpoint_min_solid_j": 0.0,
+            "stage_support_spring_energy": 0.0,
+            "stage_support_dissipation": 0.0,
+            "stage_support_power": 0.0,
+            "endpoint_support_spring_energy": 0.0,
+            "step_support_work": 0.0,
+            "rcr_tag": 0.0,
+            "stage_rcr_flow": 0.0,
+            "stage_rcr_pressure": 0.0,
+            "stage_capacitor_pressure": 0.0,
+            "stage_capacitor_rate": 0.0,
+            "endpoint_rcr_flow": 0.0,
+            "endpoint_rcr_pressure": 0.0,
+            "endpoint_capacitor_pressure": 0.0
+          }
+        },
+        "circuit_max_abs": 1.214306433183765e-17,
+        "resumed_steps": [
+          3.0,
+          4.0
+        ],
+        "checkpoint_read_only": true
+      }
+    },
+    "checkpoint_dataset_names": [
+      "clock",
+      "fluid_rate",
+      "mesh_acceleration",
+      "mesh_velocity",
+      "metadata",
+      "physical",
+      "rcr_capacitor",
+      "reduced",
+      "rigid",
+      "solid_acceleration",
+      "solid_displacement",
+      "time_metadata"
+    ],
+    "checkpoint_schema_values_and_manifest_equal": true,
+    "reproduction": "Use cases/fsi/generate_wall.py generate(n=2, nonlinear=False, periodic_flow=False), the configuration above and one shared part-1. Run both executables uninterrupted; write checkpoints with -checkpoint <dir> -stop_after 2, then resume each with the other executable using -restart <dir>. Compare with tests/verify_fsi_inlet.py error/check_rcr_history and h5dump -x -m %.17g. Detailed original local report was hashed below.",
+    "original_report_sha256": "5113733974a53d602439fbfc38b319a1cfe5248dea31d691713c196d00c37aa5"
+  },
+  "remote_ci": {
+    "status": "passed",
+    "head_sha": "49a1b29fdf528056c729482eb30afe5bb3c5ed93",
+    "checkout_commit": "005a62f40e7637673446fbf3febd930b9cd34a24",
+    "checkout_tree": "8c98b19587b2404baa74564e8f026e0e0e660595",
+    "head_tree_matches_checkout": true,
+    "numerical_run": "https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47650572680",
+    "website_run": "https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47650572683",
+    "release": {
+      "petsc": "3.23.7",
+      "mode": "release",
+      "selected": 95,
+      "executed": 95,
+      "passed": 95,
+      "failed": 0,
+      "skipped": 0,
+      "reused": 0,
+      "test_names": [
+        "runtime_mpi",
+        "pressure_schur_mpi1",
+        "pressure_schur_mpi2",
+        "pressure_schur_mpi4",
+        "interface_patch_mpi1",
+        "interface_patch_mpi2",
+        "interface_patch_mpi4",
+        "field_amg_mpi1",
+        "field_amg_mpi2",
+        "field_amg_mpi4",
+        "monolithic_fsi_mg_mpi1",
+        "monolithic_fsi_mg_mpi2",
+        "monolithic_fsi_mg_mpi4",
+        "matrix_free_mpi1",
+        "matrix_free_mpi2",
+        "matrix_free_mpi4",
+        "added_mass_pressure_mpi1",
+        "added_mass_pressure_mpi2",
+        "added_mass_pressure_mpi4",
+        "fsi_level_smoother_mpi1",
+        "fsi_level_smoother_mpi2",
+        "fsi_level_smoother_mpi4",
+        "distributed_mg_layout_mpi1",
+        "distributed_mg_layout_mpi2",
+        "distributed_mg_layout_mpi4",
+        "monolithic_fsi_solid_status_mpi2",
+        "monolithic_fsi_solid_status_mpi4",
+        "fsi_pressure_operators",
+        "fsi_pressure_operators_mpi2",
+        "pc_rcr_port_mpi1",
+        "pc_rcr_port_mpi2",
+        "pc_rcr_port_mpi4",
+        "linear_lifetime",
+        "linear_lifetime_mpi",
+        "solver_failures",
+        "solver_failures_mpi",
+        "nonlinear_acceptance",
+        "nonlinear_acceptance_mpi",
+        "ghost_overlap_mpi1",
+        "adaptive_pc_mpi1",
+        "ghost_overlap_mpi2",
+        "adaptive_pc_mpi2",
+        "ghost_overlap_mpi4",
+        "adaptive_pc_mpi4",
+        "parallel_hdf5",
+        "parallel_hdf5_mpi",
+        "scalar_p2_verification",
+        "scalar_p2_time",
+        "scalar_p2_restart",
+        "scalar_p2_failure",
+        "p2_space_oracles",
+        "tri_p2_oracles",
+        "fsi_diagnostics",
+        "fsi_diagnostics_mpi",
+        "fsi_periodic",
+        "fsi_tube",
+        "fsi_tube_wall_support",
+        "fsi_tube_rcr",
+        "fsi_tube_rcr_response",
+        "fsi_block_efficiency",
+        "fsi_flow",
+        "fsi_branched_rcr",
+        "fsi_curved_inlet",
+        "fsi_sampled_inlet",
+        "fsi_metric_stabilization",
+        "fsi_moving_plane_rcr",
+        "rcr_port_fsi",
+        "advanced_fsi_pc",
+        "monolithic_fsi_physical",
+        "fsi_reservoir_pressure",
+        "fsi_inlet",
+        "fsi_element_jacobian",
+        "scalar2d_space",
+        "scalar2d_failure",
+        "solid_alpha_verification",
+        "fsi_pressure_state",
+        "fsi_pressure_convergence",
+        "fsi_alpha_verification",
+        "fsi_time_verification",
+        "fluid_coo_verification",
+        "fsi_coo_verification",
+        "pc_recipe_retry",
+        "pc_recipe_restart",
+        "pc_recipe_hybrid",
+        "domains_verification",
+        "rigid_tube_verification",
+        "womersley_flow",
+        "hyperelastic_verification",
+        "elastic_fsi_verification",
+        "rigid_fsi_verification",
+        "solid_verification",
+        "lame_wall",
+        "fluid_verification",
+        "poisson_verification",
+        "poisson_parallel"
+      ]
+    },
+    "python": {
+      "modules": 12,
+      "executed_passed": 124
+    },
+    "required_checks": {
+      "Select affected checks": "success",
+      "PETSc 3.23.7 / release": "success",
+      "Record incremental evidence": "success",
+      "Build VitePress": "success"
+    },
+    "artifacts": {
+      "incremental_plan": 15987619542,
+      "numerics": 15988876050,
+      "incremental_receipt": 15987474723
+    },
+    "manual_diagnostics": "Debug and PETSc 3.19.6 were skipped according to the unchanged workflow.",
+    "artifact_verification": [
+      {
+        "id": 15988876050,
+        "name": "numerics-3.23.7-release-005a62f40e7637673446fbf3febd930b9cd34a24",
+        "digest": "sha256:b81ab2ebda83f132764ecb5f70df8e40be0a8f7b01f3f4ae0722d1e5f01c5465",
+        "expires_at": "2026-12-20T12:49:57Z",
+        "download_verified": true
+      },
+      {
+        "id": 15987619542,
+        "name": "incremental-plan",
+        "digest": "sha256:17792e0e582c0f083ec47c3f435a2c5b1c53f774f7afe2b6b2348aec1ec82814",
+        "expires_at": "2026-12-20T12:41:23Z",
+        "download_verified": true
+      },
+      {
+        "id": 15987474723,
+        "name": "incremental-receipt",
+        "digest": "sha256:6f919e27809913c5266f6f64865154b0b4f22494387017989af76b8b820f0921",
+        "expires_at": "2026-12-20T12:50:19Z",
+        "download_verified": true
+      }
+    ],
+    "receipt": {
+      "status": "passed",
+      "covered": 95,
+      "executed": 95,
+      "reused": 0,
+      "previous_run_id": null,
+      "artifact_id": 15987474723
+    },
+    "local_independent_audit_sha256": "a47cf5812b35e919216afc504dbac1e910343e13fe1058ffb93bfca1a051e0ff"
+  },
+  "not_executed": [
+    "Debug",
+    "PETSc 3.19.6 compatibility",
+    "full test suite",
+    "large production trajectory",
+    "paired performance measurement",
+    "cross-partition restart"
+  ]
+}

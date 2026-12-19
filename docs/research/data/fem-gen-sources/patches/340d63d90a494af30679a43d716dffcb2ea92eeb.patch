@@ -1,0 +1,34 @@
+diff --git a/src/physics/fsi.cpp b/src/physics/fsi.cpp
+index 7f8bf44ba4e367d963389ca5576d888042e65a95..340d63d90a494af30679a43d716dffcb2ea92eeb 100644
+--- a/src/physics/fsi.cpp
++++ b/src/physics/fsi.cpp
+@@ -15,2 +14,0 @@
+-#include "eonsim/form_graph.hpp"
+-#include "eonsim/problem_plan.hpp"
+@@ -449,26 +446,0 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
+-        ProblemPlan plan;plan.model="fsi";plan.native_entry="solve_fsi";
+-        plan.operator_kind=matrix_free?(reduced_pc?"exact_matrix_free_with_reduced_preconditioner":"exact_matrix_free"):"assembled";
+-        plan.preconditioner=config.solver.pc_recipe.empty()?"native_default":config.solver.pc_recipe;
+-        plan.time_scheme="backward_euler";plan.restart_supported=true;plan.restart_signature=std::to_string(signature);
+-        plan.evaluation_time=clock.time;plan.events=config.time_control.events;plan.output=config.output;
+-        plan.relative_tolerance=config.solver.relative_tolerance;plan.absolute_tolerance=config.solver.absolute_tolerance;
+-        for(const auto& field:layout.fields)
+-            plan.fields.push_back({field.first,field.first=="pressure"?"P1":"P1_with_weighted_trace",field.first=="pressure"?1:3,static_cast<GlobalId>(field.second.size())});
+-        for(std::size_t n=0;n<mesh.owned_nodes;++n) {
+-            const bool fluid=node_in_region(mesh,n,domains.fluid_region),solid=node_in_region(mesh,n,domains.solid_region);
+-            for(int c=0;c<nc;++c)if((fluid&&c<Layout::structure_offset)||(solid&&c>=Layout::structure_offset)) {
+-                const auto slot=nc*n+c;
+-                plan.owned_constraints+=reduced.weighted_slots[slot]||reduced.global[slot]<0;
+-            }
+-        }
+-        if(coo) {
+-            std::vector<FormSupport> forms;
+-            for(std::size_t i=0;i<coo_rows.size();++i) {
+-                if(forms.empty()||forms.back().rows.front()!=coo_rows[i])forms.push_back({{coo_rows[i]}, {}});
+-                forms.back().columns.push_back(coo_columns[i]);
+-            }
+-            const auto graph=build_form_graph(comm,layout,forms);
+-            for(std::size_t i=0;i<graph.diagonal.size();++i)plan.owned_graph_entries+=graph.diagonal[i]+graph.off_diagonal[i];
+-        } else for(std::size_t i=0;i<layout.diagonal.size();++i)plan.owned_graph_entries+=layout.diagonal[i]+layout.off_diagonal[i];
+-        (void)fsi_pressure(f,clock.time);
+-        emit_problem_plan(comm,mesh,plan);

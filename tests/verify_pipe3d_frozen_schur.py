@@ -85,6 +85,18 @@ def verify(exe, replay_exe, mpiexec, work):
         assert "step_retry" in str(error)
     else:
         raise AssertionError("retry before first correction was accepted")
+    lines = (capture / "solver.stdout").read_text().splitlines()
+    row = next(i for i, line in enumerate(lines) if line.startswith("linear_residual "))
+    for k in ("norm", "rhs_norm"):
+        malformed = lines.copy()
+        malformed[row] = " ".join(k + "=nan" if token.startswith(k + "=") else token
+                                  for token in malformed[row].split())
+        try:
+            frozen.accepted_solves("\n".join(malformed), metadata["start_sha256"])
+        except ValueError as error:
+            assert "invalid residual norm" in str(error)
+        else:
+            raise AssertionError(f"non-finite {k} accepted")
     foreign = work / "foreign"
     shutil.copytree(part, foreign)
     with (foreign / "manifest.yaml").open("a") as dest:

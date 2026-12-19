@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 import shutil
@@ -70,6 +71,9 @@ def accepted_solves(log, protocol):
             data = fields(report or "")
             n = int(step["snes_iterations"])
             identity = [fields(row) for row in linear]
+            if not all(math.isfinite(float(d[k])) and float(d[k]) >= 0
+                       for d in identity for k in ("norm", "rhs_norm")):
+                raise ValueError("invalid residual norm in capture")
             if (any(d.get("protocol_hash") != protocol or d.get("identity_mode") != "capture"
                     or int(d["step"]) != int(step["fsi_step"]) or int(d["attempt"]) != 1
                     for d in [data, *identity])

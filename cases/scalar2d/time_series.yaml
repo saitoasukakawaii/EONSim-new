@@ -1,0 +1,33 @@
+# Copy this file and layered_capacity.msh into a writable run directory.
+# Insulated mixed Tri3/P1 + Quad4/Q1 unit square with a ramped uniform source.
+# Source knots automatically become time events. Values after t=0.23 hold at
+# 0.5; rate and time_series cannot be supplied together. BDF2 restarts with BE
+# after each knot. The continuous storage at t=0.32 is 2.165; finite-step BDF2
+# includes temporal discretization error and must not be called that exact value.
+mesh: layered_capacity.msh
+output: time_series.vtu
+scalar2d:
+  mode: diffusion
+  degree: 1
+  diffusivity: 1
+  capacity: 1
+  dt: 0.04
+  steps: 8
+  initial: 2
+  source:
+    polynomial: [1, 0, 0, 0, 0, 0]
+    time_series:
+      - [0, 0]
+      - [0.07, 2]
+      - [0.19, -1]
+      - [0.23, 0.5]
+  boundaries:
+    - {region: left, type: neumann, value: 0}
+    - {region: right, type: neumann, value: 0}
+    - {region: bottom, type: neumann, value: 0}
+    - {region: top, type: neumann, value: 0}
+time:
+  scheme: bdf2
+solver:
+  relative_tolerance: 1.0e-11
+  absolute_tolerance: 1.0e-12

@@ -1,0 +1,19 @@
+diff --git a/tests/verify_nonmatching_fsi.py b/tests/verify_nonmatching_fsi.py
+index 911ab895a47b043c22e449357951a28d5b5d0086..c5750d9802828bcecdd650f559356e55b2c7a63e 100644
+--- a/tests/verify_nonmatching_fsi.py
++++ b/tests/verify_nonmatching_fsi.py
+@@ -13 +12,0 @@ from verify_reference_interface import Runner, fields, generate
+-from verify_sampled_output import decode
+@@ -62,4 +61,2 @@ def read_fields(path, ranks):
+-            raw = piece.read_bytes()
+-            root = ET.fromstring(raw.split(b"<AppendedData", 1)[0] + b"</VTKFile>" if b"<AppendedData" in raw else raw)
+-            _, _, values = decode(piece)
+-            arrays = {a.attrib["Name"]: (int(a.attrib.get("NumberOfComponents", 1)), values[a.attrib["Name"]])
++            root = ET.parse(piece)
++            arrays = {a.attrib["Name"]: (int(a.attrib.get("NumberOfComponents", 1)), list(map(float, a.text.split())))
+@@ -67 +64 @@ def read_fields(path, ranks):
+-            arrays["coordinates"] = (3, values["coordinates"])
++            arrays["coordinates"] = (3, list(map(float, root.find(".//Points/DataArray").text.split())))
+@@ -69 +66 @@ def read_fields(path, ranks):
+-            support.update(ids[i] for i in values["connectivity"])
++            support.update(ids[i] for i in map(int, root.find('.//Cells/DataArray[@Name="connectivity"]').text.split()))

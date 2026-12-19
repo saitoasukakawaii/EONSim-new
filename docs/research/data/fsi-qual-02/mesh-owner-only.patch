@@ -1,0 +1,148 @@
+diff --git a/Code/Source/svFSI/CMakeLists.txt b/Code/Source/svFSI/CMakeLists.txt
+index 25c1a5c..e94bd4f 100755
+--- a/Code/Source/svFSI/CMakeLists.txt
++++ b/Code/Source/svFSI/CMakeLists.txt
+@@ -142,6 +142,7 @@ set(FSRCS TYPEMOD.f
+          LHSA.f
+          LOADMSH.f
+          LOADNRB.f
++         ms_projection.f90
+          LS.f
+          MAIN.f
+          MATMODELS.f
+diff --git a/Code/Source/svFSI/LS.f b/Code/Source/svFSI/LS.f
+index 89ce131..95d225e 100755
+--- a/Code/Source/svFSI/LS.f
++++ b/Code/Source/svFSI/LS.f
+@@ -67,6 +67,7 @@
+       END SUBROUTINE LSALLOC
+ !####################################################################
+       SUBROUTINE LSSOLVE(lEq, incL, res)
++      USE ms_projection, ONLY: mesh_rhs
+       USE COMMOD
+       IMPLICIT NONE
+       TYPE(eqType), INTENT(INOUT) :: lEq
+@@ -95,6 +96,10 @@
+ 
+       ELSE
+ #endif
++         IF (lEq%phys.EQ.phys_mesh) THEN
++            CALL mesh_rhs(ltg,lhs%map,lhs%mynNo,gtnNo,
++     2                    lhs%commu%comm,R)
++         END IF
+          CALL FSILS_SOLVE(lhs, lEq%FSILS, dof, R, Val,
+      2      lEq%ls%PREC_Type, incL=incL, res=res)
+ #ifdef WITH_TRILINOS
+diff --git a/Code/Source/svFSI/ms_projection.f90 b/Code/Source/svFSI/ms_projection.f90
+new file mode 100644
+index 0000000..903e203
+--- /dev/null
++++ b/Code/Source/svFSI/ms_projection.f90
+@@ -0,0 +1,107 @@
++module ms_projection
++  use mpi
++  use iso_fortran_env, only: real64
++  implicit none
++  private
++  public :: mesh_rhs
++  integer, allocatable :: oldids(:),oldmap(:)
++  integer :: oldcomm,oldowned
++  integer :: comm
++  integer, allocatable :: counts(:), offsets(:), send_row(:), ghost_row(:), slot(:)
++  real(real64), allocatable :: outgoing(:,:), incoming(:,:)
++contains
++  subroutine setup_copy(ids,perm,owned,gn,c)
++    integer, intent(in) :: ids(:),perm(:),owned,gn,c
++    integer :: np,i,j,k,n,ns,ng,ier
++    integer, allocatable :: votes(:,:),totals(:,:),send_id(:),recv_id(:),lookup(:)
++    comm=c
++    call MPI_Comm_size(c,np,ier)
++    allocate(votes(gn,2),totals(gn,2))
++    votes=0
++    do i=1,size(ids)
++       j=ids(i)
++       if(j<1.or.j>gn) call MPI_Abort(c,20,ier)
++       if(votes(j,1)/=0) call MPI_Abort(c,21,ier)
++       votes(j,1)=1
++       if(perm(i)<=owned) votes(j,2)=1
++    end do
++    call MPI_Allreduce(votes,totals,2*gn,MPI_INTEGER,MPI_SUM,c,ier)
++    if(any(totals(:,2)/=1)) call MPI_Abort(c,22,ier)
++    ns=count(perm<=owned.and.totals(ids,1)>1)
++    ng=size(ids)-owned
++    allocate(send_row(ns),send_id(max(ns,1)),ghost_row(ng),slot(ng),counts(np),offsets(np))
++    k=0
++    do i=1,size(ids)
++       if(perm(i)>owned.or.totals(ids(i),1)==1) cycle
++       k=k+1
++       send_row(k)=perm(i)
++       send_id(k)=ids(i)
++    end do
++    call MPI_Allgather(ns,1,MPI_INTEGER,counts,1,MPI_INTEGER,c,ier)
++    offsets(1)=0
++    do i=2,np
++       offsets(i)=offsets(i-1)+counts(i-1)
++    end do
++    n=sum(counts)
++    allocate(recv_id(max(n,1)),lookup(gn))
++    call MPI_Allgatherv(send_id,ns,MPI_INTEGER,recv_id,counts,offsets,MPI_INTEGER,c,ier)
++    lookup=0
++    do i=1,n
++       lookup(recv_id(i))=i
++    end do
++    k=0
++    do i=1,size(ids)
++       if(perm(i)<=owned) cycle
++       k=k+1
++       ghost_row(k)=perm(i)
++       slot(k)=lookup(ids(i))
++       if(slot(k)==0) call MPI_Abort(c,23,ier)
++    end do
++    allocate(outgoing(3,max(ns,1)),incoming(3,max(n,1)))
++    counts=3*counts
++    offsets=3*offsets
++  end subroutine
++
++  subroutine owner_copy(v)
++    real(real64), intent(inout) :: v(:,:)
++    integer :: i,ier
++    do i=1,size(send_row)
++       outgoing(:,i)=v(:,send_row(i))
++    end do
++    call MPI_Allgatherv(outgoing,3*size(send_row),MPI_DOUBLE_PRECISION,incoming,counts,offsets,MPI_DOUBLE_PRECISION,comm,ier)
++    do i=1,size(ghost_row)
++       v(:,ghost_row(i))=incoming(:,slot(i))
++    end do
++  end subroutine
++
++  subroutine mesh_rhs(ids,perm,owned,gn,comm,r)
++    integer,intent(in)::ids(:),perm(:),owned,gn,comm
++    real(real64),intent(inout)::r(:,:)
++    real(real64),allocatable::native(:,:)
++    logical,allocatable::seen(:)
++    integer::i,n,ierr,np
++    n=size(ids)
++    if(gn/=19565.or.size(r,1)/=3.or.size(r,2)/=n.or.size(perm)/=n) call MPI_Abort(comm,31,ierr)
++    if(.not.allocated(oldids)) then
++       call MPI_Comm_size(comm,np,ierr)
++       if(np/=32.or.owned<0.or.owned>n) call MPI_Abort(comm,32,ierr)
++       allocate(seen(n));seen=.false.
++       do i=1,n
++          if(perm(i)<1.or.perm(i)>n) call MPI_Abort(comm,33,ierr)
++          if(seen(perm(i))) call MPI_Abort(comm,34,ierr)
++          seen(perm(i))=.true.
++       end do
++       call setup_copy(ids,perm,owned,gn,comm)
++       oldids=ids;oldmap=perm;oldcomm=comm;oldowned=owned
++    else
++       if(n/=size(oldids).or.comm/=oldcomm.or.owned/=oldowned) call MPI_Abort(comm,35,ierr)
++       if(any(ids/=oldids).or.any(perm/=oldmap)) call MPI_Abort(comm,36,ierr)
++    end if
++    allocate(native(3,n))
++    native(:,perm)=r
++    call owner_copy(native)
++    do i=1,n
++       if(perm(i)>owned) r(:,i)=native(:,perm(i))
++    end do
++  end subroutine
++end module

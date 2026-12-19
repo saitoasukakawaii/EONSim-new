@@ -1,0 +1,155 @@
+{
+  "source_commit": "4dabe326d902c11a42710c30e3f51e9f3773c862",
+  "files": [
+    {
+      "path": "cases/scalar2d/generate.py",
+      "bytes": 3664,
+      "sha256": "49c80fb12f36f695ce8fd7b32671425b89e0df28e19aedaba37dfb0edb344a4e",
+      "git_blob_sha": "a18e0d3b1480a65187f8b3e32c519325cc8168ab"
+    },
+    {
+      "path": "cases/scalar2d/layered_capacity.msh",
+      "bytes": 1549,
+      "sha256": "c5db664894c85b374e42ac4995568d68ca41311e5eeb37fb97fc795a02226309",
+      "git_blob_sha": "a919354c384a02f8f5f7292e115a47aadd93f6f3"
+    },
+    {
+      "path": "cases/scalar2d/regional_source.yaml",
+      "bytes": 792,
+      "sha256": "5e2ff7b2defb4fa42df3b3686107d598b180f7ea6cf83341ef8e50c164b3b036",
+      "git_blob_sha": "ef5d71c9da602828e62dbb600364d98592141c2f"
+    },
+    {
+      "path": "cmake/EONSimTests.cmake",
+      "bytes": 41504,
+      "sha256": "cb029790f604adab0b0453af313ecd8b3b7c3830ccaaf59bfb66d95008d48e4c",
+      "git_blob_sha": "60c831f5e43258269b761a9add3aff670707f887"
+    },
+    {
+      "path": "environments/petsc-3.23.7-linux-64.lock",
+      "bytes": 15026,
+      "sha256": "4b83ceb31a805aab979b5f14fd6cb22ccf777659767f27b44c08ed73ac186892",
+      "git_blob_sha": "39f98058170885f95f4ed250f5c47ac8fd9b1099"
+    },
+    {
+      "path": "include/eonsim/config.hpp",
+      "bytes": 11551,
+      "sha256": "f84a7c08a9132745fc095e2d451df706b7e87d6fa97f71916be00a1c977030da",
+      "git_blob_sha": "70cc5281b2a6ab7b2d3eb525601fa9109bfcb315"
+    },
+    {
+      "path": "scripts/cloud/selection.json",
+      "bytes": 76133,
+      "sha256": "c6b9a9b170f83a791303586161cf0476d448438c5ec997b73a6fc3b15850fff1",
+      "git_blob_sha": "851ef9a75407a4882cc582aa08477139779a9e61"
+    },
+    {
+      "path": "src/core/config.cpp",
+      "bytes": 54866,
+      "sha256": "d4997aa91bdddc9d0f4ca73cf5e4773c2f8ec57934dd8e4eefa0828c0218eab8",
+      "git_blob_sha": "a065589a64388fb957c18455fd6dbcfd089dc211"
+    },
+    {
+      "path": "src/physics/scalar2d.cpp",
+      "bytes": 20376,
+      "sha256": "e869a7d32085250148ce933a724207e2c2a3fde0ed57417d3dcedd5da23b2cd7",
+      "git_blob_sha": "e47c57f5f97edab1dea1561192f811d944562687"
+    },
+    {
+      "path": "src/physics/scalar_material_plan.cpp",
+      "bytes": 8080,
+      "sha256": "959d60561830b8b4e126ba6abedd6ce7d22d87507703709b4577963845d7ede9",
+      "git_blob_sha": "56894e2ccd523648389b6e175e9bd616e1d67395"
+    },
+    {
+      "path": "src/physics/scalar_material_plan.hpp",
+      "bytes": 4272,
+      "sha256": "5d35fff5c21f9bd6db625582563bdff1408eeca7e4ace9bb7f37be6eb4e9ef45",
+      "git_blob_sha": "81cb0c9783ee070d398b9f2df0f7d36da7aceb20"
+    },
+    {
+      "path": "src/physics/scalar_p2.cpp",
+      "bytes": 21475,
+      "sha256": "44062de14e7d2710211bce831c88323efe230704bf1d665123d49aa030a1ebf8",
+      "git_blob_sha": "09bb4a2e1579bc535f9d856a53907abafd300aa7"
+    },
+    {
+      "path": "tests/test_ci_selection.py",
+      "bytes": 34248,
+      "sha256": "479137bf78f4b2cbf96a2658c8a602a34d98e0507e1fc135aca20494623d861d",
+      "git_blob_sha": "42bb97e57907682da7ca85a029c48c0f975cf769"
+    },
+    {
+      "path": "tests/test_scalar_source_regions_reference.py",
+      "bytes": 4458,
+      "sha256": "56f8d87c913792fe4d5d2c0786882e2f6fe453471319a2c148b4938c20cf3b66",
+      "git_blob_sha": "29d629da1f4998e32bd4429239b514847f2eca95"
+    },
+    {
+      "path": "tests/verify_scalar_affine_capacity.py",
+      "bytes": 20503,
+      "sha256": "3e76e6ec24388fd011341e95decbe411817304d6a6228e0932a42ce5c4e798a5",
+      "git_blob_sha": "dff2f01fb9160b2ff3e96380eba07769843d3685"
+    },
+    {
+      "path": "tests/verify_scalar_affine_diffusion.py",
+      "bytes": 25406,
+      "sha256": "156d64f2c2be2d084246c60f552174546ace36dd8f61ef0981c3fe1efa29842e",
+      "git_blob_sha": "1b8ec3fe8e3139d3a7b04eba7036141af421ec37"
+    },
+    {
+      "path": "tests/verify_scalar_affine_robin.py",
+      "bytes": 25530,
+      "sha256": "6d5dd9b4efc38978a4fca11d9aea3df3c89ef95b75f261823bef4547f1c72f67",
+      "git_blob_sha": "53d605197cf93c1b6af49269d791fc6b71965717"
+    },
+    {
+      "path": "tests/verify_scalar_assembly_compatibility.py",
+      "bytes": 16513,
+      "sha256": "014781549ce073e0b2f9a8b0a5ed0a372e526813e0a94668d18ad63d999f666c",
+      "git_blob_sha": "ef764a4c110e8f9b53e21bb43630a3c337902ac7"
+    },
+    {
+      "path": "tests/verify_scalar_capacity.py",
+      "bytes": 19271,
+      "sha256": "995b726218dff9bd8e4e647756e6518eb1d08c274c401da098b6fd52d42c467d",
+      "git_blob_sha": "f2db22f4dc4bd95fb8de37ad890b9e7601a1c81f"
+    },
+    {
+      "path": "tests/verify_scalar_capacity_restart.py",
+      "bytes": 11590,
+      "sha256": "f092b9b24fd88fd7db34a646585ccff2c11254d0bd29105c558c1cfdbba7d339",
+      "git_blob_sha": "0c528591b4d4ad6792ffdf66b25c1534dcc0f6e5"
+    },
+    {
+      "path": "tests/verify_scalar_cubic_data.py",
+      "bytes": 12905,
+      "sha256": "ab986b6af4591af5772f05a45321f5bf81152b1dad2f07760479d8d4f56e26cf",
+      "git_blob_sha": "3d3697370eecd99aee021f0e7abb41eab074dfc8"
+    },
+    {
+      "path": "tests/verify_scalar_materials.py",
+      "bytes": 34004,
+      "sha256": "ceca08e61de07795a34dc61ef7527eb14cdd02349ba04d0d7a217696642e3540",
+      "git_blob_sha": "ed3e36b81f9b49d3751e36e06827500363d896b2"
+    },
+    {
+      "path": "tests/verify_scalar_reaction_restart.py",
+      "bytes": 12777,
+      "sha256": "5866a0dc83ea285b2fac411afd43b78aa1ebddf7adcb0dc259ceee2c5fd00aa4",
+      "git_blob_sha": "2b2bf1610f30bcd7346276c8410b170f5290d0c8"
+    },
+    {
+      "path": "tests/verify_scalar_source_regions.py",
+      "bytes": 15025,
+      "sha256": "b172504f27414d94dedcc5fa58ac087304d255fa677859c5c9070c037142e75c",
+      "git_blob_sha": "4fbe849597fc149dd27ae6608c6cebc339887214"
+    },
+    {
+      "path": "tests/verify_scalar_source_regions_restart.py",
+      "bytes": 22943,
+      "sha256": "968bd17def03e9cbe9f7bc816e4610fe47f72fe56141a2cbaa819a4a34028351",
+      "git_blob_sha": "e9a5ee95323fc3142cc7c72b88d837fa476c5376"
+    }
+  ]
+}

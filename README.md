@@ -1,5 +1,9 @@
 # EONSim
 
+长算例可用 [Slurm 批量运行与 Agent 交接](docs/development/ASYNC_01_12.md)规划计算、分段恢复和核验。首次接入可先回放历史 CSV。
+
+通用 FEM 的时变 Robin、P2/P1 Stokes、Hex/Prism、非匹配单体 FSI 和高阶 Hex 已提供原生算例。配置和适用范围见[阶段验收表](docs/development/FEM_GEN_14_22.md)与[运行配方](cases/recipes/README.md)。
+
 真实管 B、C 的固定 physics/FGMRES 可以按各场实际 GAMG 粗矩阵的行数、所有权与预算缩减通信域。终版在 B20 的 32×1、C20 的 128×1 上通过了同版独立 LU 配对；终版 C20 在相同 128 核分配上较最快未缩域基线缩短 10.01%（441.720 → 397.516 s）；B/C 整体 pressure-MG 的冻结首系统仍未通过原方程门槛。[第六阶段报告、配置与运行入口](docs/development/FSI_SCALABLE_06.md)
 
 外部 svFSI B 对照已用原生矩阵和返回向量定位网格求解停滞。调整网格 CG 后，B4 在 780 s 内推进 3 步，仍有 FS 和 MS 校正超限，外部 B20 加速比尚缺合格样本。[原生 B 验证](docs/research/data/fsi-scalable-05/native-ms.md)
@@ -28,6 +32,8 @@ C++17 / PETSc 多物理场求解器，包含独立流体、独立固体、单体
 2026-10-31：G0B/G0/G5/G1 已通过 PR #23 合入 main；主锁 Debug/Release 各 60 项及旧锁专项 13 项是该检查点的通过记录，后续运行应读取实际 inventory。PR #24 已将日常 CI 固定为 PETSc 3.23.7 Debug/Release；后续增量 CI 按 PR 改动选测、复用同 PR 成功证据，数值 Push 触发移除，详见[构建与验证](docs/development/BUILD_AND_VALIDATION.md)。下文 P/B 阶段数值与环境保留历史口径，不代表本次重新测试。
 
 ## 新增能力与说明
+
+- [FEM-GEN-13：规定时程的非负反应](docs/development/FEM_GEN_13_TIME_REACTION.md)：既有 P1/Q1/mixed/P2 支持共同 stage 反应矩阵、区域时程、自动事件与完整恢复身份；[PR #108](https://github.com/saitoasukakawaii/EONSim-new/pull/108) 跟踪最终交付。
 
 - 20 mm 弹性直管提供两套可直接运行的网格、80 Pa 升压输入、PETSc 场分块选项和各步真实线性残量。[输入、运行命令与对照结果](docs/research/data/fsi-linear-transient-2026-11-24/arterial-solvers.md)
 - [2026-11-24 开源 HPC 调研与 EONSim 开发报告](docs/research/HPC_UPSTREAM_REVIEW_2026-11-24.md) 汇总 50 个项目、Tet4 黏性核配对测量与血管 FSI 后续验收。

@@ -1,0 +1,11 @@
+# Preserve the bytes whose SHA-256 is quoted in independent execution receipts.
+*.json -text
+*.csv -text
+*.sha256 -text
+*.log -text
+trajectory/** -text
+field-comparison/** -text
+# Raw launcher commands and captured solver output retain their original whitespace.
+trajectory/steps/**/launch-command.txt -whitespace
+trajectory/steps/**/solver.stdout -whitespace
+trajectory/steps/**/solver.stderr -whitespace

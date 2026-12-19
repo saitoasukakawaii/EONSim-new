@@ -3,6 +3,7 @@
  * @brief 单体活塞 FSI 的界面消元和分布式有效编号。 */
 #include "eonsim/mesh.hpp"
 #include "eonsim/linear_system.hpp"
+#include "eonsim/weighted_constraint.hpp"
 namespace eonsim {
 /** Contiguous physical components of one node that a cell equation can read or test.
  * A solid-side interface velocity still maps to the same reduced column as the
@@ -26,7 +27,21 @@ inline FsiCellComponents fsi_cell_components(int components,const FsiDomains* do
 struct ReducedSlot {
     PetscInt column=-1,local=-1,test_row=-1;
     double trial_weight=0,lifting=0;
-    double expand(const std::vector<double>& q) const { return lifting+(local<0?0:trial_weight*q.at(local)); }
+    const WeightedConstraint<PetscInt>* stencil=nullptr;
+    bool discard_test=false;
+    double expand(const std::vector<double>& q) const {
+        if(stencil)return lifting+trial_weight*stencil->value(q);
+        return lifting+(local<0?0:trial_weight*q.at(local));
+    }
+    template<class F> void trial(F&& f) const {
+        if(stencil)stencil->each([&](const auto& t){f(t.column,t.weight*trial_weight);});
+        else if(column>=0)f(column,trial_weight);
+    }
+    template<class F> void test(F&& f) const {
+        if(discard_test)return;
+        if(stencil)stencil->each([&](const auto& t){f(t.column,t.weight);});
+        else if(test_row>=0)f(test_row,1.);
+    }
 };
 /** Oriented Tri3 on a coordinate plane. Existing cell validity checks protect face orientation.
  * The two edges are stored in cyclic tangential coordinates so their signed determinant
@@ -62,9 +77,21 @@ struct ReducedLayout {
     // -1 表示恒定零；刚体界面自由度共享 body，dm_x 的链式系数由时间步给出。
     std::vector<PetscInt> global,local;
     std::vector<bool> interface_nodes; ///< Shared trace, owned+ghost mesh node order.
-    ReducedSlot slot(std::size_t i,double displacement_from_velocity,double interface_lifting=0) const {
-        const bool mesh_trace=interface_nodes.at(i/components)&&
+    std::vector<bool> mesh_interface_nodes; ///< Projected mode: only the fluid slave trace has mesh lifting.
+    std::vector<WeightedConstraint<PetscInt>> weighted;
+    std::vector<unsigned char> weighted_slots;
+    bool is_mesh_trace(std::size_t i) const {
+        return (mesh_interface_nodes.empty()?interface_nodes.at(i/components):mesh_interface_nodes.at(i/components))&&
             i%components>=Tet4Ale::mesh_offset&&i%components<Tet4Ale::structure_offset;
+    }
+    bool needs_ghost(std::size_t i) const {
+        return !weighted_slots.empty()&&weighted_slots.at(i)?weighted.at(i).needs_ghost(algebra.owned):local.at(i)>=algebra.owned;
+    }
+    ReducedSlot slot(std::size_t i,double displacement_from_velocity,double interface_lifting=0) const {
+        const bool mesh_trace=is_mesh_trace(i);
+        if(!weighted_slots.empty()&&weighted_slots.at(i))
+            return {global.at(i),local.at(i),mesh_trace?-1:global.at(i),mesh_trace?displacement_from_velocity:1.,
+                mesh_trace?interface_lifting:0.,&weighted.at(i),mesh_trace};
         return {global.at(i),local.at(i),mesh_trace?-1:global.at(i),
                 local.at(i)<0?0:(mesh_trace?displacement_from_velocity:1),mesh_trace?interface_lifting:0};
     }

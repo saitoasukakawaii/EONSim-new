@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "partition": "debug",
+  "max_parallel": 2,
+  "defaults": {"ranks": 1, "mem_mb": 256, "minutes": 5},
+  "cases": [
+    {
+      "id": "record-848",
+      "disk_mb": 1,
+      "inputs": ["docs/research/data/fsi-validation-01/trajectory/steps/step-001-job-848/eonsim_pipe3d.csv"],
+      "command": ["cp", "{inputs}/eonsim_pipe3d.csv", "{work}/history.csv"],
+      "verify": {"kind": "fsi", "path": "history.csv", "first_step": 1, "last_step": 1,
+                 "start_time": 0, "dt": 0.0001, "max_residual": 1e-8, "max_power": 1e-7}
+    },
+    {
+      "id": "record-854",
+      "disk_mb": 1,
+      "inputs": ["docs/research/data/fsi-validation-01/trajectory/steps/step-080-job-854/eonsim_pipe3d_restart79.csv"],
+      "command": ["cp", "{inputs}/eonsim_pipe3d_restart79.csv", "{work}/history.csv"],
+      "verify": {"kind": "fsi", "path": "history.csv", "first_step": 80, "last_step": 80,
+                 "start_time": 0.0079, "dt": 0.0001, "max_residual": 1e-8, "max_power": 1e-7}
+    }
+  ]
+}

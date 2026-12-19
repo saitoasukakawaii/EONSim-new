@@ -1,0 +1,29 @@
+# Copy this file and layered_capacity.msh into a writable run directory.
+# Mixed Tri3/P1 + Quad4/Q1, exact u=1+x+2*y and K*grad(u)=(5,5).
+# Robin alpha is evaluated in physical XY; value is the complete conormal+alpha*u.
+# Independent targets: integral(u)=2.5, integral_R(alpha*u)=46/3, total conormal=0.
+mesh: layered_capacity.msh
+output: affine_robin.vtu
+scalar2d:
+  mode: poisson
+  degree: 1
+  diffusivity: [[3, 1], [1, 2]]
+  source: 0
+  boundaries:
+    - region: left
+      type: dirichlet
+      value: {polynomial: [1, 1, 2, 0, 0, 0]}
+    - region: bottom
+      type: neumann
+      value: -5
+    - region: right
+      type: robin
+      coefficient: {constant: 2, gradient: [0.5, 1.25]}
+      value: {polynomial: [7, 2.5, 5.25, 0.5, 2.25, 2.5]}
+    - region: top
+      type: robin
+      coefficient: {constant: 1.5, gradient: [0.75, -0.25]}
+      value: {polynomial: [6.5, 2.25, 2.75, 0.75, 1.25, -0.5]}
+solver:
+  relative_tolerance: 1.0e-11
+  absolute_tolerance: 1.0e-12

@@ -1,0 +1,26 @@
+{
+  "source_sha": "a82ca9d839f7e8a780e71fabab9af6aae99dec7e",
+  "step": 25,
+  "job": 854,
+  "remote": "/home/shuoxing/workspace/EONSim-fsi-val-01-production.DVN0v9sH/runs/a82ca9d839f7e8a780e71fabab9af6aae99dec7e/phase-80/step-025-job-854",
+  "files": [
+    {
+      "file": "operators.petsc.gz",
+      "bytes": 487876601,
+      "sha256": "71e88a2ff62252dc732f483b40f99b0d5a89636af408b00c185149a66e8bf083",
+      "native_sha256": "eab3fd78e0d26c829d85fee06e946efda241c9864a433741ceddd993c97a14bb"
+    },
+    {
+      "file": "rhs-stream.petsc.gz",
+      "bytes": 4645210,
+      "sha256": "5d2be9e422fd824f121cb1a2936d2c760a042d817771c39f15871b921ca1c9c7",
+      "native_sha256": "fbbfb28ea282d699c312fd4fe68a55634d9cf0cb1e01b722110234283adb3a66"
+    },
+    {
+      "file": "direct-stream.petsc.gz",
+      "bytes": 6731843,
+      "sha256": "de9610bf7576a47639c4862790dbef82e4bb2a8c2964a27198ba538f26ffbb1f",
+      "native_sha256": "9624b6f7bf2f456f27958e65c67f4cffcf7f44bd4186630d3b7a2114e4bba1e3"
+    }
+  ]
+}

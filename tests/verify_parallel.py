@@ -126,6 +126,11 @@ def verify_prepare_report(log, output, ranks, weights):
         cost += local_cost
     require(reported_tags == expected_tags and int(total['total_weighted_cost']) == cost,
             'Partition tag counts or total weight mismatch')
+    peak=max(int(row['weighted_cost']) for row in rank_rows)
+    require(int(total['peak_weight']) == peak <= int(total['seed_zero_peak']),
+            'Selected candidate increased the maximum load')
+    require(0 <= int(total['selected_seed']) < int(total['trials']) and int(total['edge_cut']) >= 0,
+            'Invalid METIS trial diagnostics')
     return total
 
 def write_weight_fixture(serial_path, destination):
@@ -159,6 +164,18 @@ def main():
         require((result.returncode != 0) if failure else (result.returncode == 0 and 'status=success' in text), text)
         return {k: float(v) for k,v in re.findall(r'\b([a-z][a-z0-9_]*)=([-+0-9.eE]+)(?=\s|$)', text)}
     base = [args.executable, '-case', args.case]
+    # The two flattened option strings are equal. The first rank owns a
+    # path containing whitespace while the second requested schema output.
+    run([args.mpiexec, '-n', '1', *base, '-partition', 'fake -schema', ':',
+         '-n', '1', *base, '-partition', 'fake', '-schema'], 'option-boundaries', failure=True)
+    require('PETSc options differ across ranks' in (args.work/'option-boundaries.log').read_text(),
+            'Ambiguous option boundaries reached the schema or mesh branch')
+    for index, values in enumerate(([], ['0'], ['-1'], ['2x'], ['4294967297'])):
+        folder = args.work/f'invalid-trials-{index}'
+        run(base+['-prepare', str(folder), '-parts', '2', '-partition_trials', *values],
+            folder.name, failure=True)
+        require('Invalid -partition_trials' in (args.work/(folder.name+'.log')).read_text()
+                and not (folder/'manifest.yaml').exists(), 'Invalid trial count reached METIS')
     metrics = {}
     fields = {}
     for ranks in (1,2):
@@ -206,12 +223,16 @@ def main():
     cell_tags = write_weight_fixture(args.work/'solve1.vtu', weighted_mesh)
     weighted_part, weighted_output = args.work/'weighted-part', args.work/'weighted.vtu'
     weighted_base = base+['-mesh', str(weighted_mesh)]
-    run(weighted_base+['-prepare', str(weighted_part), '-parts', '2',
+    baseline=run(weighted_base+['-prepare', str(args.work/'seed-zero'), '-parts', '2',
+                                '-partition_cell_weights', '31:5', '-partition_report'], 'seed-zero')
+    run(weighted_base+['-prepare', str(weighted_part), '-parts', '2', '-partition_trials', '4',
                       '-partition_cell_weights', '31:5', '-partition_report'], 'prepare-weighted')
     run([args.mpiexec, '-n', '2', *base, '-partition', str(weighted_part),
          '-mesh', str(args.work/'must_not_be_read.msh'), '-output', str(weighted_output)], 'solve-weighted')
     verify_partition_layout(args.work/'solve1.vtu', weighted_output, 2, cell_tags)
-    verify_prepare_report((args.work/'prepare-weighted.log').read_text(), weighted_output, 2, {31: 5})
+    chosen=verify_prepare_report((args.work/'prepare-weighted.log').read_text(), weighted_output, 2, {31: 5})
+    require(int(chosen['trials']) == 4 and int(chosen['seed_zero_peak']) == baseline['peak_weight'],
+            'Trial selection must include the default METIS candidate')
     for rank in range(2):
         piece = ET.parse(weighted_output.with_name(f'weighted_rank{rank}.vtu')).find('.//Piece')
         arrays = {a.attrib['Name']: (a.text or '').split() for a in piece.findall('./PointData/DataArray')}
@@ -266,7 +287,7 @@ def main():
         require(error in (args.work/f'invalid-weights-{name}.log').read_text(), 'Incorrect weight rejection: '+name)
         require(not (directory/'manifest.yaml').exists(), 'Rejected weights published a partition')
     for name, options in (('weights', ['-partition_cell_weights', '31:5']),
-                          ('report', ['-partition_report', 'false'])):
+                          ('report', ['-partition_report', 'false']), ('trials', ['-partition_trials', '2'])):
         run(base+options, 'prepare-only-'+name, failure=True)
         require('require offline -prepare' in (args.work/('prepare-only-'+name+'.log')).read_text(),
                 'Prepare-only option accepted in solve mode')

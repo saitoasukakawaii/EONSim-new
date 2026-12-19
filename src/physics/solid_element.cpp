@@ -1,6 +1,7 @@
 #include "eonsim/solid_element.hpp"
 #include "eonsim/time_step.hpp"
 #include "eonsim/action_lanes.hpp"
+#include <algorithm>
 #include <cmath>
 #include <stdexcept>
 namespace eonsim {
@@ -60,7 +61,7 @@ Tet4Vector::State<double> solid_element_action(const Tet4Geometry& g,const Solid
     const Tet4Vector::State<double>& x,const Tet4Vector::State<double>& direction,
     const Tet4Vector::State<double>& dn)
 {
-    if(p.law==SolidLaw::nhk_m94) throw std::runtime_error("nhk_m94 requires the assembled solid tangent");
+    if(p.law==SolidLaw::nhk_m94) return solid_element_action(solid_prepare_action(g,p,x,dn),direction);
     if(!(p.young>0 && p.poisson>-1 && p.poisson<.5 && p.density>0 && p.dt>=0&&p.displacement_dt>=0) ||
         !std::isfinite(p.young+p.poisson+p.density+p.dt+p.displacement_dt)) throw std::runtime_error("Invalid solid material/time parameters");
     if(!(g.volume>0)||!std::isfinite(g.volume)) throw std::runtime_error("Invalid solid reference volume");
@@ -120,7 +121,8 @@ Tet4Vector::State<double> solid_element_action(const Tet4Geometry& g,const Solid
 }
 namespace {
 template<class S>
-Tet4Vector::State<S> cached_solid_action(const std::array<S,27>& c,const Tet4Vector::State<S>& direction) {
+Tet4Vector::State<S> cached_solid_action(const std::array<S,27>& c,const Tet4Vector::State<S>& direction,
+    const Space3::Tensor<S>* weighted_deformation) {
     Space3::Tensor<S> change{},left{},stress{};
     for(int a=0;a<4;++a) for(int i=0;i<3;++i) for(int j=0;j<3;++j)
         change[3*i+j]+=c[15]*direction[Tet4Vector::dof(a,i)]*c[1+3*a+j];
@@ -132,6 +134,11 @@ Tet4Vector::State<S> cached_solid_action(const std::array<S,27>& c,const Tet4Vec
         S product{};
         for(int k=0;k<3;++k) product+=left[3*i+k]*c[17+3*k+j];
         stress[3*i+j]=c[13]*change[3*i+j]+c[14]*log_change*c[17+3*i+j]-c[26]*product;
+    }
+    if(weighted_deformation) {
+        S contraction{};
+        for(int j=0;j<9;++j) contraction+=(*weighted_deformation)[j]*change[j];
+        for(int j=0;j<9;++j) stress[j]+=(*weighted_deformation)[j]*log_change+c[17+j]*contraction;
     }
     Tet4Vector::State<S> out{};
     for(int a=0;a<4;++a) for(int i=0;i<3;++i) {
@@ -148,7 +155,6 @@ void validate_cached_solid_action(const Tet4Vector::State<double>& values) {
 
 SolidElementLinearization solid_prepare_action(const Tet4Geometry& g,const SolidParameters& p,
     const Tet4Vector::State<double>& x,const Tet4Vector::State<double>& dn) {
-    if(p.law==SolidLaw::nhk_m94) throw std::runtime_error("nhk_m94 requires the assembled solid tangent");
     if(!(p.young>0&&p.poisson>-1&&p.poisson<.5&&p.density>0&&p.dt>=0&&p.displacement_dt>=0)||
         !std::isfinite(p.young+p.poisson+p.density+p.dt+p.displacement_dt)) throw std::runtime_error("Invalid solid material/time parameters");
     if(!(g.volume>0)||!std::isfinite(g.volume)) throw std::runtime_error("Invalid solid reference volume");
@@ -159,25 +165,33 @@ SolidElementLinearization solid_prepare_action(const Tet4Geometry& g,const Solid
     c[16]=p.dt>0?p.density/p.dt:0.; c[26]=-c[13];
     for(int a=0;a<4;++a) for(int i=0;i<3;++i) c[1+3*a+i]=g.gradients[a][i];
     for(int i=0;i<3;++i) c[17+3*i+i]=1.;
-    if(p.law==SolidLaw::neo_hookean) {
+    if(p.law!=SolidLaw::linear) {
         Space3::Tensor<double> F{};
         for(int a=0;a<4;++a) for(int i=0;i<3;++i) for(int j=0;j<3;++j)
             F[3*i+j]+=(p.dt>0?dn[Tet4Vector::dof(a,i)]+c[15]*x[Tet4Vector::dof(a,i)]:x[Tet4Vector::dof(a,i)])*g.gradients[a][j];
-        for(int i=0;i<3;++i) F[3*i+i]+=1.;
-        for(double value:F) if(!std::isfinite(value)) throw std::runtime_error("Nonfinite deformation gradient");
-        const double determinant=F[0]*(F[4]*F[8]-F[5]*F[7])-F[1]*(F[3]*F[8]-F[5]*F[6])+F[2]*(F[3]*F[7]-F[4]*F[6]);
-        if(!(determinant>0)||!std::isfinite(determinant)) throw StepRejected("Nonpositive solid deformation Jacobian");
-        for(int i=0;i<3;++i) for(int j=0;j<3;++j)
-            c[17+3*i+j]=(F[3*((i+1)%3)+(j+1)%3]*F[3*((i+2)%3)+(j+2)%3]-
-                F[3*((i+1)%3)+(j+2)%3]*F[3*((i+2)%3)+(j+1)%3])/determinant;
-        c[26]=c[14]*std::log(determinant)-c[13];
+        if(p.law==SolidLaw::nhk_m94) {
+            const auto material=nhk_m94_tangent_factors(F,p.young,p.poisson);
+            std::copy(material.inverse_transpose.begin(),material.inverse_transpose.end(),c.begin()+17);
+            c[13]=material.shear; c[14]=material.volume_tangent; c[26]=material.inverse_weight;
+            out.weighted_deformation=material.weighted_deformation;
+            out.m94=true;
+        } else {
+            for(int i=0;i<3;++i) F[3*i+i]+=1.;
+            for(double value:F) if(!std::isfinite(value)) throw std::runtime_error("Nonfinite deformation gradient");
+            const double determinant=F[0]*(F[4]*F[8]-F[5]*F[7])-F[1]*(F[3]*F[8]-F[5]*F[6])+F[2]*(F[3]*F[7]-F[4]*F[6]);
+            if(!(determinant>0)||!std::isfinite(determinant)) throw StepRejected("Nonpositive solid deformation Jacobian");
+            for(int i=0;i<3;++i) for(int j=0;j<3;++j)
+                c[17+3*i+j]=(F[3*((i+1)%3)+(j+1)%3]*F[3*((i+2)%3)+(j+2)%3]-
+                    F[3*((i+1)%3)+(j+2)%3]*F[3*((i+2)%3)+(j+1)%3])/determinant;
+            c[26]=c[14]*std::log(determinant)-c[13];
+        }
     }
     for(double value:c) if(!std::isfinite(value)) throw std::runtime_error("Nonfinite solid partial assembly coefficient");
     return out;
 }
 
 Tet4Vector::State<double> solid_element_action(const SolidElementLinearization& cache,const Tet4Vector::State<double>& direction) {
-    const auto out=cached_solid_action(cache.coefficients,direction);
+    const auto out=cached_solid_action(cache.coefficients,direction,cache.m94?&cache.weighted_deformation:nullptr);
     validate_cached_solid_action(out);
     return out;
 }
@@ -191,7 +205,14 @@ void solid_element_action_batch(const SolidElementLinearization* const* data,con
         for(std::size_t i=0;i<coefficients.size();++i) coefficients[i].values[lane]=data[source]->coefficients[i];
         for(std::size_t i=0;i<direction.size();++i) direction[i].values[lane]=lane<count?directions[lane][i]:0.;
     }
-    const auto out=cached_solid_action(coefficients,direction);
+    Space3::Tensor<ActionLanes> weighted_deformation{};
+    bool any_m94=false;
+    for(std::size_t lane=0;lane<count;++lane) if(data[lane]->m94) {
+        any_m94=true;
+        for(std::size_t j=0;j<weighted_deformation.size();++j)
+            weighted_deformation[j].values[lane]=data[lane]->weighted_deformation[j];
+    }
+    const auto out=cached_solid_action(coefficients,direction,any_m94?&weighted_deformation:nullptr);
     for(std::size_t lane=0;lane<count;++lane) {
         for(std::size_t i=0;i<out.size();++i) result[lane][i]=out[i].values[lane];
         validate_cached_solid_action(result[lane]);

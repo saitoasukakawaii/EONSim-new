@@ -39,6 +39,28 @@ done
 
 `outer-x.petsc` 和原始 $J,b$ 用于独立复算整体残量。比较门槛为 `max(atol,rtol*norm(b))`，并检查 PETSc 收敛原因。`metrics.json` 的 setup 时间包含生产 PC 配置、KSP setup 和块 setup；`outer_pc_apply_seconds` 为 PETSc 单独的外层求解 stage 内 PCApply 事件时间。耗时取 rank 最大值。速度求解计数以实际 KSP 对象去重，位置次序为 main、inner、upper，别名关系见 `velocity_handle_ids`。`outer_velocity_calls` 与 `probe_velocity_calls` 分别记录求解与探针调用。独立报告给出两种近似的算子误差及实际收敛；一次冻结校正的计时只描述这次回放。
 
+## 2026-12-19 · 回放迁移的本地验证
+
+本节在 `d19745f` 与 `80640a6` 的本地合并树上验证。保留主线已有的冷启动、逐节点 ALE 时间分母及异构网格作用，按当前模块分工将旧版线性标识接入 [工作区](../../src/algebra/nonlinear/nonlinear_workspace.cpp)、[KSP 回调](../../src/algebra/linear/linear_callbacks.cpp)和[求解报告](../../src/algebra/nonlinear_system.cpp)。捕获要求新装配的未缩放 PREONLY/LU，拒绝残量门控、LU 迭代精化、逐分量误差选项以及不一致的进程配置。普通协议保持原方程验收条件。
+
+WSL 上使用锁定的 PETSc 3.23.7 Release，Open MPI 5 和单线程 BLAS。下列选测合计四项通过。第一次运行时间积分和双进程回放，补充非有限残量和协议拒绝检查后又运行一次双进程回放及两项非线性验收。
+
+```bash
+cmake --build build/release --target eonsim pipe3d_frozen_schur verify_nonlinear_acceptance
+ctest --test-dir build/release -j 2 --output-on-failure -R '^(pipe3d_frozen_schur_mpi2|fsi_svfsi_time_integration)$'
+ctest --test-dir build/release -j 2 --output-on-failure -R '^(pipe3d_frozen_schur_mpi2|nonlinear_acceptance|nonlinear_acceptance_mpi)$'
+```
+
+针对本地合并树与 `80640a6` 的变动，按 `scripts/cloud/selection.py` 的分类结果逐个执行 13 个 Python 检查脚本。Windows 通过 119 项，跳过 4 项 Linux 会话检查。在同一 WSL 目录用 `python3 tests/test_rigid_tube.py` 补测全部 9 项通过。独立合成稀疏重建、残量项及接受步时钟由以下三组脚本核验。
+
+```bash
+python3 docs/research/data/fsi-benchmark-01/next-schur-validation/test_frozen_schur.py
+python3 docs/research/data/fsi-benchmark-01/test_residual_terms.py
+python3 docs/research/data/fsi-benchmark-01/test_audit_eonsim_history.py
+```
+
+未重跑 32 进程正式作业、全量测试、Debug 或兼容锁。下节保留 2026-12-06 的实测数据。
+
 ## 首个接受步的实测结果
 
 验证源码为 `7187d720b23829281be18eb313513eb5ebf3115e`。作业 821 通过两 rank Release fixture，同一可执行文件的带标记和普通直接求解输出三流逐字节相同。作业 822 在 32 rank 上重捕首个接受步，三次 Newton 校正均在第一次尝试完成。选用第一个校正，$J$ 有 288,326 行，其中流速 92,760 行、压力 38,214 行、壁 66,686 行、ALE 90,666 行。选中的右端与使用 796 旧二进制的作业 807 逐字节相同；新旧矩阵系数向量和直接校正的相对 L2 差分别为 $3.40\times10^{-18}$、$9.66\times10^{-17}$。

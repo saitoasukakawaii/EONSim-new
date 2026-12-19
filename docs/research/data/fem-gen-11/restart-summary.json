@@ -1,0 +1,513 @@
+{
+  "schema": "eonsim-fem-gen11-restart-summary-v1",
+  "scope": "Archived executed restart evidence; no solver, unittest or numerical verification rerun during archival.",
+  "uploaded_code_and_test_commit": "4dabe326d902c11a42710c30e3f51e9f3773c862",
+  "pull_request": 106,
+  "local_whole_gate_status": "not_passed_in_a_single_run",
+  "ci_status_at_archival": "pending; the complete final script is delegated to PR 106 CI",
+  "raw_runs": [
+    {
+      "run": "run1",
+      "archive": "restart-run1.json",
+      "original_status": "failed",
+      "result_records": 65,
+      "command_records": 76,
+      "command_status_counts": {
+        "passed": 75,
+        "failed": 1
+      },
+      "error": "Empty source-function object was correctly rejected, but the fixture expected the wrong YAML diagnostic."
+    },
+    {
+      "run": "run2",
+      "archive": "restart-run2.json",
+      "original_status": "failed",
+      "result_records": 81,
+      "command_records": 92,
+      "command_status_counts": {
+        "passed": 91,
+        "failed": 1
+      },
+      "error": "Steady pure-Neumann fixture inherited generalized-alpha time settings and was rejected before load compatibility."
+    },
+    {
+      "run": "run3",
+      "archive": "restart-run3.json",
+      "original_status": "failed",
+      "result_records": 81,
+      "command_records": 92,
+      "command_status_counts": {
+        "passed": 91,
+        "failed": 1
+      },
+      "error": "Steady fixture still passed the unsupported checkpoint option and was rejected before load compatibility."
+    },
+    {
+      "run": "remaining",
+      "archive": "restart-remaining.json",
+      "original_status": "passed",
+      "result_records": 20,
+      "command_records": 36,
+      "command_status_counts": {
+        "passed": 36,
+        "failed": 0
+      },
+      "error": null
+    },
+    {
+      "run": "cross_version",
+      "archive": "restart-cross-version.json",
+      "original_status": "passed",
+      "result_records": 2,
+      "command_records": 22,
+      "command_status_counts": {
+        "passed": 22,
+        "failed": 0
+      },
+      "error": null
+    }
+  ],
+  "raw_totals": {
+    "result_records": 249,
+    "commands": 318,
+    "passed_commands": 315,
+    "failed_commands": 3,
+    "note": "Expected rejection commands may exit nonzero and still have status passed; three command failures are test-fixture or expected-diagnostic mismatches."
+  },
+  "effective_coverage": {
+    "derivation": "run2 successful prefix plus remaining, deduplicated by result case label; run1/run3 are retained raw failures and add no effective coverage",
+    "successful_prefix_archive": "restart-run2.json",
+    "successful_prefix_original_status": "failed",
+    "successful_prefix_records": 81,
+    "successful_prefix_commands": 91,
+    "remaining_archive": "restart-remaining.json",
+    "remaining_records": 20,
+    "remaining_commands": 36,
+    "overlapping_case_labels": [],
+    "unique_target_records": 101,
+    "target_covered_successful_commands": 127,
+    "target_case_labels": [
+      "empty-map-quad_q1-cubic-data",
+      "empty-map-quad_q1-cubic-data-added-equal-source-count",
+      "empty-map-quad_q1-cubic-data-fallback-equal-map",
+      "empty-map-quad_q1-cubic-data-fallback-equal-map-is-distinct",
+      "empty-map-quad_q1-cubic-data-moved-equal-source-tag",
+      "empty-map-quad_q1-cubic-data-removed-fallback-equal-map-is-distinct",
+      "empty-map-quad_q1-uniform",
+      "empty-map-tri_p2-cubic-data",
+      "empty-map-tri_p2-uniform",
+      "empty-map-tri_p2-uniform-added-equal-source-count",
+      "empty-map-tri_p2-uniform-moved-equal-source-tag",
+      "empty-map-tri_p2-uniform-removed-zero-map-is-distinct",
+      "empty-map-tri_p2-uniform-zero-map",
+      "empty-map-tri_p2-uniform-zero-map-is-distinct",
+      "quad_q1-source-regions-generalized_alpha",
+      "quad_q1-source-regions-generalized_alpha-changed-boundary-type",
+      "quad_q1-source-regions-generalized_alpha-changed-dirichlet-cubic",
+      "quad_q1-source-regions-generalized_alpha-changed-initial-cubic",
+      "quad_q1-source-regions-generalized_alpha-changed-initial-rate",
+      "quad_q1-source-regions-generalized_alpha-changed-neumann-cubic",
+      "quad_q1-source-regions-generalized_alpha-changed-other-robin-rate",
+      "quad_q1-source-regions-generalized_alpha-changed-region-rate",
+      "quad_q1-source-regions-generalized_alpha-changed-region-term-0",
+      "quad_q1-source-regions-generalized_alpha-changed-region-term-1",
+      "quad_q1-source-regions-generalized_alpha-changed-region-term-2",
+      "quad_q1-source-regions-generalized_alpha-changed-region-term-3",
+      "quad_q1-source-regions-generalized_alpha-changed-region-term-4",
+      "quad_q1-source-regions-generalized_alpha-changed-region-term-5",
+      "quad_q1-source-regions-generalized_alpha-changed-region-term-6",
+      "quad_q1-source-regions-generalized_alpha-changed-region-term-7",
+      "quad_q1-source-regions-generalized_alpha-changed-region-term-8",
+      "quad_q1-source-regions-generalized_alpha-changed-region-term-9",
+      "quad_q1-source-regions-generalized_alpha-changed-regional-capacity-gy",
+      "quad_q1-source-regions-generalized_alpha-changed-regional-k-gx-yy",
+      "quad_q1-source-regions-generalized_alpha-changed-regional-reaction-constant",
+      "quad_q1-source-regions-generalized_alpha-changed-robin-a0",
+      "quad_q1-source-regions-generalized_alpha-changed-robin-ax",
+      "quad_q1-source-regions-generalized_alpha-changed-robin-ay",
+      "quad_q1-source-regions-generalized_alpha-changed-robin-cubic",
+      "quad_q1-source-regions-generalized_alpha-changed-unused-capacity-gx",
+      "quad_q1-source-regions-generalized_alpha-changed-unused-k-gy-xx",
+      "quad_q1-source-regions-generalized_alpha-changed-unused-reaction-gy",
+      "quad_q1-source-regions-generalized_alpha-changed-unused-source-cubic",
+      "quad_q1-source-regions-generalized_alpha-changed-unused-source-rate",
+      "quad_q1-source-regions-generalized_alpha-duplicate-function-key",
+      "quad_q1-source-regions-generalized_alpha-duplicate-literal-region",
+      "quad_q1-source-regions-generalized_alpha-invalid-11-terms",
+      "quad_q1-source-regions-generalized_alpha-invalid-5-terms",
+      "quad_q1-source-regions-generalized_alpha-invalid-7-terms",
+      "quad_q1-source-regions-generalized_alpha-invalid-9-terms",
+      "quad_q1-source-regions-generalized_alpha-invalid-absent-tag",
+      "quad_q1-source-regions-generalized_alpha-invalid-duplicate-alias",
+      "quad_q1-source-regions-generalized_alpha-invalid-infinite-cubic",
+      "quad_q1-source-regions-generalized_alpha-invalid-infinite-low-term",
+      "quad_q1-source-regions-generalized_alpha-invalid-missing-polynomial",
+      "quad_q1-source-regions-generalized_alpha-invalid-nan-cubic",
+      "quad_q1-source-regions-generalized_alpha-invalid-nan-scalar",
+      "quad_q1-source-regions-generalized_alpha-invalid-nonfinite-rate",
+      "quad_q1-source-regions-generalized_alpha-invalid-null-map",
+      "quad_q1-source-regions-generalized_alpha-invalid-polynomial-not-sequence",
+      "quad_q1-source-regions-generalized_alpha-invalid-scalar-map",
+      "quad_q1-source-regions-generalized_alpha-invalid-sequence-map",
+      "quad_q1-source-regions-generalized_alpha-invalid-unknown-function-key",
+      "quad_q1-source-regions-generalized_alpha-invalid-unknown-name",
+      "quad_q1-source-regions-generalized_alpha-invalid-value-sequence",
+      "quad_q1-source-regions-generalized_alpha-invalid-wrong-dimension-name",
+      "quad_q1-source-regions-generalized_alpha-invalid-wrong-dimension-tag",
+      "quad_q1-source-regions-generalized_alpha-manufactured-empty-map",
+      "quad_q1-source-regions-generalized_alpha-manufactured-nonempty-map",
+      "quad_q1-source-regions-generalized_alpha-removed-one-source-region",
+      "quad_q1-source-regions-generalized_alpha-removed-source-map",
+      "quad_q1-source-regions-generalized_alpha-source-does-not-anchor-pure-neumann",
+      "singleton-source-tri_p1-collective-error",
+      "singleton-source-tri_p1-finite-rate-stage-overflow",
+      "singleton-source-tri_p2-collective-error",
+      "singleton-source-tri_p2-finite-rate-stage-overflow",
+      "tri_p2-source-regions-bdf2",
+      "tri_p2-source-regions-bdf2-changed-boundary-type",
+      "tri_p2-source-regions-bdf2-changed-initial-cubic",
+      "tri_p2-source-regions-bdf2-changed-initial-rate",
+      "tri_p2-source-regions-bdf2-changed-neumann-cubic",
+      "tri_p2-source-regions-bdf2-changed-region-rate",
+      "tri_p2-source-regions-bdf2-changed-region-term-0",
+      "tri_p2-source-regions-bdf2-changed-region-term-1",
+      "tri_p2-source-regions-bdf2-changed-region-term-2",
+      "tri_p2-source-regions-bdf2-changed-region-term-3",
+      "tri_p2-source-regions-bdf2-changed-region-term-4",
+      "tri_p2-source-regions-bdf2-changed-region-term-5",
+      "tri_p2-source-regions-bdf2-changed-region-term-6",
+      "tri_p2-source-regions-bdf2-changed-region-term-7",
+      "tri_p2-source-regions-bdf2-changed-region-term-8",
+      "tri_p2-source-regions-bdf2-changed-region-term-9",
+      "tri_p2-source-regions-bdf2-changed-regional-capacity-constant",
+      "tri_p2-source-regions-bdf2-changed-robin-ax",
+      "tri_p2-source-regions-bdf2-changed-unused-k-gx-yy",
+      "tri_p2-source-regions-bdf2-changed-unused-reaction-gx",
+      "tri_p2-source-regions-bdf2-changed-unused-source-cubic",
+      "tri_p2-source-regions-bdf2-changed-unused-source-rate",
+      "tri_p2-source-regions-bdf2-removed-one-source-region",
+      "tri_p2-source-regions-bdf2-removed-source-map",
+      "tri_p2-source-regions-bdf2-source-does-not-anchor-pure-neumann"
+    ],
+    "boundary": "This union covers the target branches but is not reported as one locally passing whole-gate invocation."
+  },
+  "original_failures": [
+    {
+      "run": "run1",
+      "classification": "expected diagnostic mismatch",
+      "actual": "invalid node; first invalid key: \"polynomial\"",
+      "cause": "The existing parser rejects an empty function mapping with the YAML missing-key diagnostic, not the length diagnostic expected by the first test draft.",
+      "correction": "Use the existing missing-polynomial diagnostic; production code unchanged."
+    },
+    {
+      "run": "run2",
+      "classification": "steady fixture retained transient time scheme",
+      "actual": "generalized_alpha requires transient fluid, solid, ALE or FSI",
+      "cause": "The pure-Neumann steady negative case was copied from a generalized-alpha transient fixture.",
+      "correction": "Remove time and time_control from this steady negative fixture; production code unchanged."
+    },
+    {
+      "run": "run3",
+      "classification": "steady fixture requested transient-only checkpoint publication",
+      "actual": "Checkpoint/restart/stop_after require transient fluid/solid, ALE or FSI",
+      "cause": "The shared rejection helper unconditionally passed -checkpoint to the steady case.",
+      "correction": "Do not pass -checkpoint for this steady negative case; continue checking the existing checkpoint/output/partition hashes. Production code unchanged.",
+      "execution_note": "This whole-gate retry had started before the parent instruction to stop repeating passed assertions; subsequent work ran only the remaining branches."
+    }
+  ],
+  "comparisons": {
+    "accepted_fields_and_histories_max_abs": 0.0,
+    "cross_version_checkpoint_datasets_max_abs": 0.0,
+    "interpretation": "Observed zero differences in recorded comparisons; original tolerances and full comparison details remain in the raw evidence."
+  },
+  "local_stage_failures": [
+    {
+      "case": "singleton-source-tri_p1-collective-error",
+      "ranks": 2,
+      "failing_rank": 1,
+      "source_cells_by_rank": [
+        0,
+        1
+      ],
+      "finite_input_rate": 30000.0,
+      "evaluation_time": 0.03,
+      "source_at_initial_time": 1.0,
+      "no_failed_step_published": true
+    },
+    {
+      "case": "singleton-source-tri_p2-collective-error",
+      "ranks": 2,
+      "failing_rank": 1,
+      "source_cells_by_rank": [
+        0,
+        1
+      ],
+      "finite_input_rate": 30000.0,
+      "evaluation_time": 0.03,
+      "source_at_initial_time": 1.0,
+      "no_failed_step_published": true
+    }
+  ],
+  "preserved_inputs": {
+    "evidence": "restart-remaining.json",
+    "field": "reused_input_provenance",
+    "description": "The remaining driver records hashes of the run2 accepted checkpoint, full/partial output, partition and source cases; rejection records assert they remain unchanged."
+  },
+  "cross_version": {
+    "archive": "restart-cross-version.json",
+    "status": "passed",
+    "scenarios": 2,
+    "commands": 22,
+    "bidirectional_pairs": 2,
+    "executed_restore_directions": 4,
+    "candidate_config": "source_regions: {}",
+    "baseline_config": "source_regions omitted",
+    "baseline": {
+      "path": "<BASELINE_BUILD>/release/eonsim",
+      "sha256": "59255bb1a6d02d9f0c5fc7e5732a43dc7115e8649d277270051ddd79b2657674",
+      "commit": "9430d775ef4d498e978cc92cd995fdf26064b7fe"
+    },
+    "restores": [
+      {
+        "case": "gen10-cross-version-quad_q1-cubic-data",
+        "direction": "baseline-to-candidate",
+        "max_abs": 0.0,
+        "comparison": {
+          "final_fields": {
+            "max_abs": 0.0,
+            "scalar_pairs": 18,
+            "tolerance": 2e-09
+          },
+          "history": {
+            "max_abs": 0.0,
+            "per_column_max_abs": {
+              "scalar_step": 0.0,
+              "time": 0.0,
+              "accepted_dt": 0.0,
+              "evaluation_time": 0.0,
+              "time_order": 0.0,
+              "area": 0.0,
+              "integral": 0.0,
+              "true_residual": 0.0,
+              "stage_rate_integral": 0.0,
+              "stage_source_integral": 0.0,
+              "stage_boundary_flux": 0.0,
+              "stage_reaction_integral": 0.0,
+              "stage_flux_balance": 0.0
+            },
+            "rows": 2,
+            "scalar_pairs": 26,
+            "tolerance": 2e-09
+          },
+          "accepted_snapshots": [
+            {
+              "max_abs": 0.0,
+              "scalar_pairs": 18,
+              "tolerance": 2e-09
+            },
+            {
+              "max_abs": 0.0,
+              "scalar_pairs": 18,
+              "tolerance": 2e-09
+            }
+          ]
+        }
+      },
+      {
+        "case": "gen10-cross-version-quad_q1-cubic-data",
+        "direction": "candidate-to-baseline",
+        "max_abs": 0.0,
+        "comparison": {
+          "final_fields": {
+            "max_abs": 0.0,
+            "scalar_pairs": 18,
+            "tolerance": 2e-09
+          },
+          "history": {
+            "max_abs": 0.0,
+            "per_column_max_abs": {
+              "scalar_step": 0.0,
+              "time": 0.0,
+              "accepted_dt": 0.0,
+              "evaluation_time": 0.0,
+              "time_order": 0.0,
+              "area": 0.0,
+              "integral": 0.0,
+              "true_residual": 0.0,
+              "stage_rate_integral": 0.0,
+              "stage_source_integral": 0.0,
+              "stage_boundary_flux": 0.0,
+              "stage_reaction_integral": 0.0,
+              "stage_flux_balance": 0.0
+            },
+            "rows": 2,
+            "scalar_pairs": 26,
+            "tolerance": 2e-09
+          },
+          "accepted_snapshots": [
+            {
+              "max_abs": 0.0,
+              "scalar_pairs": 18,
+              "tolerance": 2e-09
+            },
+            {
+              "max_abs": 0.0,
+              "scalar_pairs": 18,
+              "tolerance": 2e-09
+            }
+          ]
+        }
+      },
+      {
+        "case": "gen10-cross-version-tri_p2-uniform",
+        "direction": "baseline-to-candidate",
+        "max_abs": 0.0,
+        "comparison": {
+          "final_fields": {
+            "max_abs": 0.0,
+            "scalar_pairs": 25,
+            "tolerance": 2e-08
+          },
+          "history": {
+            "max_abs": 0.0,
+            "per_column_max_abs": {
+              "degree": 0.0,
+              "dofs": 0.0,
+              "area": 0.0,
+              "integral": 0.0,
+              "true_residual": 0.0,
+              "scalar_step": 0.0,
+              "time": 0.0,
+              "accepted_dt": 0.0,
+              "evaluation_time": 0.0,
+              "time_order": 0.0
+            },
+            "rows": 2,
+            "scalar_pairs": 20,
+            "tolerance": 2e-09
+          },
+          "accepted_snapshots": [
+            {
+              "max_abs": 0.0,
+              "scalar_pairs": 25,
+              "tolerance": 2e-08
+            },
+            {
+              "max_abs": 0.0,
+              "scalar_pairs": 25,
+              "tolerance": 2e-08
+            }
+          ]
+        }
+      },
+      {
+        "case": "gen10-cross-version-tri_p2-uniform",
+        "direction": "candidate-to-baseline",
+        "max_abs": 0.0,
+        "comparison": {
+          "final_fields": {
+            "max_abs": 0.0,
+            "scalar_pairs": 25,
+            "tolerance": 2e-08
+          },
+          "history": {
+            "max_abs": 0.0,
+            "per_column_max_abs": {
+              "degree": 0.0,
+              "dofs": 0.0,
+              "area": 0.0,
+              "integral": 0.0,
+              "true_residual": 0.0,
+              "scalar_step": 0.0,
+              "time": 0.0,
+              "accepted_dt": 0.0,
+              "evaluation_time": 0.0,
+              "time_order": 0.0
+            },
+            "rows": 2,
+            "scalar_pairs": 20,
+            "tolerance": 2e-09
+          },
+          "accepted_snapshots": [
+            {
+              "max_abs": 0.0,
+              "scalar_pairs": 25,
+              "tolerance": 2e-08
+            },
+            {
+              "max_abs": 0.0,
+              "scalar_pairs": 25,
+              "tolerance": 2e-08
+            }
+          ]
+        }
+      }
+    ],
+    "checkpoint_schema_manifest_and_integer_metadata_identical": true
+  },
+  "candidate_binary": {
+    "path": "<BUILD>/release/eonsim",
+    "sha256": "878e5ffbf11cecd3590ec8603d569d026e1f8a897fa62acd6ada1285829da5a6"
+  },
+  "final_test_script": {
+    "path": "tests/verify_scalar_source_regions_restart.py",
+    "sha256": "968bd17def03e9cbe9f7bc816e4610fe47f72fe56141a2cbaa819a4a34028351"
+  },
+  "artifacts": [
+    {
+      "path": "restart-run1.json",
+      "bytes": 109357,
+      "sha256": "b5ac795a274f4e21c58987ee57e28feeb5de908c78cb4033ffedb3eb186e73e1",
+      "source": "build/release/gen11-source-regions-restart-run1/evidence.json",
+      "historical_original_copy_was_byte_exact": true,
+      "digest_scope": "Unchanged local original; public bytes, when published, are identified by public-copy-audit.json."
+    },
+    {
+      "path": "restart-run2.json",
+      "bytes": 129862,
+      "sha256": "074df275df4b589f78b577855a15dcdabed3cbabf69b1d75aa0efd8f1bf0abc9",
+      "source": "build/release/gen11-source-regions-restart-run2/evidence.json",
+      "historical_original_copy_was_byte_exact": true,
+      "digest_scope": "Unchanged local original; public bytes, when published, are identified by public-copy-audit.json."
+    },
+    {
+      "path": "restart-run3.json",
+      "bytes": 130038,
+      "sha256": "4a8254f4798b48a37af455e3ad83acea9323f4236bf32e97b9e909291b2e212f",
+      "source": "build/release/gen11-source-regions-restart-run3/evidence.json",
+      "historical_original_copy_was_byte_exact": true,
+      "digest_scope": "Unchanged local original; public bytes, when published, are identified by public-copy-audit.json."
+    },
+    {
+      "path": "restart-remaining.json",
+      "bytes": 55440,
+      "sha256": "d7db08b5e5a0e97fe137b19fb264aa8fc8ba1f089fe5c8c9f965ac87de2bf6a9",
+      "source": "build/release/gen11-source-regions-remaining-run1/evidence.json",
+      "historical_original_copy_was_byte_exact": true,
+      "digest_scope": "Unchanged local original; public bytes, when published, are identified by public-copy-audit.json."
+    },
+    {
+      "path": "restart-cross-version.json",
+      "bytes": 59837,
+      "sha256": "15b6ed178e3fda483f971dc58964cc3cbde14082e49de057f9bf20fa0c70d3ff",
+      "source": "build/release/gen11-source-regions-cross-version-run1/evidence.json",
+      "historical_original_copy_was_byte_exact": true,
+      "digest_scope": "Unchanged local original; public bytes, when published, are identified by public-copy-audit.json."
+    },
+    {
+      "path": "restart-remaining-driver.py",
+      "bytes": 2582,
+      "sha256": "3535fe241e33e8061b8a9f0cd859a4b411b85aec8de86beb32f764be51157faf",
+      "source": "build/release/gen11-source-regions-remaining-run1/remaining_driver.py",
+      "historical_original_copy_was_byte_exact": true,
+      "digest_scope": "Unchanged local original; public bytes, when published, are identified by public-copy-audit.json."
+    },
+    {
+      "path": "restart-command-logs.json",
+      "bytes": 545915,
+      "sha256": "c30fee01bd62edddcab98a79882150724cebc7a869ce1f6bddbbc6976590d2e3",
+      "digest_scope": "Unchanged local original; public bytes, when published, are identified by public-copy-audit.json."
+    }
+  ],
+  "public_copy_note": "Historical statuses, counts, numerical comparisons and original artifact digests are retained. Failure stderr/tracebacks, full command lines and log references are omitted. This summary records the earlier archival stage; validation.json and ci-source/review.json record the later source CI and merge."
+}

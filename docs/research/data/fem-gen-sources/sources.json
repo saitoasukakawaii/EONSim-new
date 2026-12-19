@@ -1,0 +1,1545 @@
+{
+  "format": 1,
+  "scope": [
+    "CMakeLists.txt",
+    "cmake",
+    "include",
+    "src",
+    "tests",
+    "cases",
+    "environments",
+    "docs/schema/eonsim-case-v1.schema.json",
+    "scripts/cloud/selection.json",
+    "CMakePresets.json",
+    "scripts/cloud"
+  ],
+  "public_trees": {
+    "8d13a6d1ab80c436e5f2903ad3ef0f3667c81049": "712e8a059223cf8ac2a98f2ffb5b783696393948",
+    "e6a4464d3d0f1513d181622aa6a8485701085869": "c12408578dac4afbe45eba2736af5d2fa3e925a6",
+    "9f7ba4c83fe4dd12bcc858480fe7555d97f1b9cc": "92ca08adbc6ce2255efcfa07a5b9d385f8c539b3",
+    "8256572f79f2e4eb8b0d308334c57d950ab5af99": "ce103554eaafe8a41ffc51d030a6035472d37ecb",
+    "90e2422ae923914df7a03f95fa372d53d5b2657d": "6304163efcd02e58892d3a0f592c60ecb778248b",
+    "22d78808756bc7db861b578671d4e7e16b7e0bd6": "d57e34708e0f317957f5f995204d9bfa2c1876f4",
+    "aadcccc8a2ca415e7c3b23b6bab54e58d2612455": "409c621f9acc3f06bb8785fa994df49f5e468fb3",
+    "4b9e6d8b8c1f04a03accffd27661ee8868e67d09": "6783947a834d4ba8bba6b073c0eb55753d1919ed",
+    "3b8aee80ec3e9af5ad1cee6a66dd7f11813b9c75": "748fad0ff05eb184b99ab8ccf1686a522d0c8036",
+    "b47db77bb458d3838530de78ae14d804b0bf8c66": "4ae873e90ca24dc7671f420d5fd64ef647d067a0"
+  },
+  "receipts": {
+    "fem-gen-14/numerical.json": {
+      "group": 14,
+      "snapshots": [
+        "4b9e6d8b8c1f04a03accffd27661ee8868e67d09",
+        "3b8aee80ec3e9af5ad1cee6a66dd7f11813b9c75"
+      ],
+      "binary_sha256": {
+        "4b9e6d8b8c1f04a03accffd27661ee8868e67d09": {
+          "eonsim": "71df8ee9a23545ea61903c2f7b5ad47908788a70ab983805fbcd9cb4323dc71a"
+        }
+      }
+    },
+    "fem-gen-14/restart-compatibility.json": {
+      "group": 14,
+      "snapshots": [
+        "90365ad85baab0ebf9d0dd77221bd5356406906b",
+        "4b9e6d8b8c1f04a03accffd27661ee8868e67d09",
+        "3b8aee80ec3e9af5ad1cee6a66dd7f11813b9c75"
+      ],
+      "binary_sha256": {
+        "90365ad85baab0ebf9d0dd77221bd5356406906b": {
+          "eonsim": "324bda1565e9c773b74908bdee793da983617ee77723762635de01de0add8278"
+        },
+        "4b9e6d8b8c1f04a03accffd27661ee8868e67d09": {
+          "eonsim": "71df8ee9a23545ea61903c2f7b5ad47908788a70ab983805fbcd9cb4323dc71a"
+        }
+      },
+      "test_overlay": {
+        "tests/verify_scalar_time_robin_restart.py": "965f607a10451156a3ad35bbacbd3e6ae123369d"
+      }
+    },
+    "fem-gen-15-16/release.json": {
+      "group": "15/16",
+      "snapshots": [
+        "9f7ba4c83fe4dd12bcc858480fe7555d97f1b9cc"
+      ],
+      "binary_sha256": {
+        "9f7ba4c83fe4dd12bcc858480fe7555d97f1b9cc": {
+          "eonsim": "7716602ba9b897eaef583875a7e667f7d98414776fb3fbbe22a712020ee0ea84"
+        }
+      }
+    },
+    "fem-gen-15-16/stokes.json": {
+      "group": "15/16",
+      "snapshots": [
+        "9f7ba4c83fe4dd12bcc858480fe7555d97f1b9cc"
+      ],
+      "binary_sha256": {
+        "9f7ba4c83fe4dd12bcc858480fe7555d97f1b9cc": {
+          "eonsim": "7716602ba9b897eaef583875a7e667f7d98414776fb3fbbe22a712020ee0ea84"
+        }
+      }
+    },
+    "fem-gen-15-16/empty-pressure.json": {
+      "group": "15/16",
+      "snapshots": [
+        "0a13a182ba30cb34f117f7619739a952f969f2a4"
+      ],
+      "binary_sha256": {
+        "0a13a182ba30cb34f117f7619739a952f969f2a4": {
+          "eonsim": "23eac427439cd49b98958e450952e5635597cc2a6aa8a46007fed9224c057b2b"
+        }
+      }
+    },
+    "fem-gen-17-18/validation.json": {
+      "group": "17/18",
+      "snapshots": [
+        "b47db77bb458d3838530de78ae14d804b0bf8c66",
+        "2de0594c257fdb35aff94fc51c96586d6b9c9190",
+        "f410c38e7d1c59a7f1c510d36beec5c18edbbeb5",
+        "ef78fa52cdbafa2ab11db60f6f2a9ae18c96e6fb"
+      ],
+      "binary_sha256": {
+        "b47db77bb458d3838530de78ae14d804b0bf8c66": {
+          "eonsim": "c424c24ebd86986512a350cd3d1d2defa92d591ef9864c16681de958d221b9b1"
+        }
+      }
+    },
+    "fem-gen-17-18/native-first/evidence.json": {
+      "group": "17/18",
+      "snapshots": [
+        "b47db77bb458d3838530de78ae14d804b0bf8c66",
+        "2de0594c257fdb35aff94fc51c96586d6b9c9190"
+      ],
+      "binary_sha256": {
+        "b47db77bb458d3838530de78ae14d804b0bf8c66": {
+          "eonsim": "c424c24ebd86986512a350cd3d1d2defa92d591ef9864c16681de958d221b9b1"
+        }
+      }
+    },
+    "fem-gen-17-18/invalid-first/evidence.json": {
+      "group": "17/18",
+      "snapshots": [
+        "b47db77bb458d3838530de78ae14d804b0bf8c66",
+        "ef78fa52cdbafa2ab11db60f6f2a9ae18c96e6fb"
+      ],
+      "binary_sha256": {
+        "b47db77bb458d3838530de78ae14d804b0bf8c66": {
+          "eonsim": "c424c24ebd86986512a350cd3d1d2defa92d591ef9864c16681de958d221b9b1"
+        }
+      }
+    },
+    "fem-gen-17-18/topology-order.json": {
+      "group": "17/18",
+      "snapshots": [
+        "af4eeec940d757ec02dc54d3927132ed223e1de0",
+        "1c53edaa17f11764a18767e259fb8526620fe448",
+        "69ed5e7060022765bcbda01880ae9b0d7b3c6d36"
+      ],
+      "binary_sha256": {
+        "af4eeec940d757ec02dc54d3927132ed223e1de0": {
+          "eonsim": "f974797747f13b95b7ac75dfd58247bc58ad87bb6e7723f8e95e22f844f7876d"
+        },
+        "69ed5e7060022765bcbda01880ae9b0d7b3c6d36": {
+          "eonsim": "cf47e637b486107133b0049357047cefbcf8201d67d2cc1f622396cd9c458c01"
+        }
+      }
+    },
+    "fem-gen-19-20/validation.json": {
+      "group": "19/20",
+      "snapshots": [
+        "5e0de28b882dce0a91ebeb41e9cd116d1af00760",
+        "b79bd00e275c31cd0d7e96fa259aaf21a3332374",
+        "7588d6fbc9d39a29efef31b45011f5c8bcc0c1b9",
+        "84a00b93408910c74f7e1e96ff9b0ebb08ca4112",
+        "c179beb58b2e72a7b81b35ab4aa4225922f0ba00",
+        "cf2f128f01ecbf29560cc8639bd8e02c0411be67"
+      ],
+      "binary_sha256": {
+        "b79bd00e275c31cd0d7e96fa259aaf21a3332374": {
+          "eonsim": "6f2d62838ee4502fff2a834ceec659f752df2f7159de3aa1ae4d0e7fd370d233"
+        },
+        "5e0de28b882dce0a91ebeb41e9cd116d1af00760": {
+          "eonsim": null
+        }
+      }
+    },
+    "fem-gen-19-20/native-cli.json": {
+      "group": "19/20",
+      "snapshots": [
+        "866eb3bbbe53612626a3c09403b1f5d5fc43703c",
+        "c3047901299bc4d3733191492494fa24439d6c3b"
+      ],
+      "binary_sha256": {
+        "866eb3bbbe53612626a3c09403b1f5d5fc43703c": {
+          "eonsim": "8260436c23a34ae9c1bca3ba6c26ee5f2a2f6607e92d34d97ac9cb2709f45542"
+        },
+        "c3047901299bc4d3733191492494fa24439d6c3b": {
+          "verify_reference_interface": "80849740a6c2cfd382157246fdbec1e7c30f8d56d2730a6af53607ed26fb7d5a",
+          "verify_nonmatching_output": "011d35f211497d31d47255b661299ac5f56744844a5d5df531ad26092125189a"
+        }
+      }
+    },
+    "fem-gen-21/validation.json": {
+      "group": 21,
+      "snapshots": [
+        "5264f140deea6fc6f57ceb2af8e7d27bd614e17f",
+        "34ec812b2fdd7054d705e28fc41e0badc0ed031a",
+        "8769a8c5b202c524e32b519ea7d701e0648f8ad1"
+      ],
+      "binary_sha256": {
+        "5264f140deea6fc6f57ceb2af8e7d27bd614e17f": {
+          "eonsim": "794b171e2e3218669f32ddd0e280d531884bae02d8767378b6ad0f6a2371cf8b"
+        }
+      }
+    },
+    "fem-gen-21/measurements.json": {
+      "group": 21,
+      "snapshots": [
+        "5264f140deea6fc6f57ceb2af8e7d27bd614e17f"
+      ],
+      "binary_sha256": {
+        "5264f140deea6fc6f57ceb2af8e7d27bd614e17f": {
+          "eonsim": "794b171e2e3218669f32ddd0e280d531884bae02d8767378b6ad0f6a2371cf8b"
+        }
+      }
+    },
+    "fem-gen-22/inspection.json": {
+      "group": 22,
+      "snapshots": [
+        "69ed5e7060022765bcbda01880ae9b0d7b3c6d36",
+        "c1869f4e677a9ddeedb39cd8a72497e95384ee6e"
+      ],
+      "binary_sha256": {
+        "69ed5e7060022765bcbda01880ae9b0d7b3c6d36": {
+          "eonsim": "cf47e637b486107133b0049357047cefbcf8201d67d2cc1f622396cd9c458c01"
+        }
+      }
+    },
+    "fem-gen-14-22/integration.json": {
+      "group": "14–22",
+      "snapshots": [
+        "4de5e4907ffb824a687eccc51932ac13176fed20",
+        "8d13a6d1ab80c436e5f2903ad3ef0f3667c81049"
+      ],
+      "binary_sha256": {
+        "4de5e4907ffb824a687eccc51932ac13176fed20": {
+          "eonsim": "b9755167bdd29856fc9ca7eb6ec5ab3a087cce6f992d6862e45532bacaa2e1ed"
+        }
+      }
+    }
+  },
+  "snapshots": {
+    "4de5e4907ffb824a687eccc51932ac13176fed20": {
+      "tree": "9d8c1faf33cd372abe921a6a0690cec96b008e17",
+      "role": "Integrated Release suite and existing solver regressions",
+      "base": "8d13a6d1ab80c436e5f2903ad3ef0f3667c81049",
+      "scope_sha256": "cafefa6350394d200235bc419e563da7e244fbb8d234c39d3dcc1943fdcb7745",
+      "scoped_files": 419,
+      "changes": {
+        "tests/verify_nonmatching_fsi.py": "100644:eb1b2cc6c5c57a99f5aebe853adc09438cc0309a",
+        "tests/verify_reference_interface.py": "100644:4840b8f29d21dc32e3c0c4fedb9a0d4637681400"
+      },
+      "reviewed_file_blobs": {
+        "cases/recipes/README.md": "82fc3bee36fc636f1d5d4f67995166c0e0a69552",
+        "cases/recipes/generate.py": "808d3ca790293a1cf17e7e530142bfc91923ce39",
+        "docs/schema/eonsim-case-v1.schema.json": "02dfdc009dbc8ecd61f337d5f6eaff8e98e1d6aa",
+        "include/eonsim/problem_plan.hpp": "63e362ccc7471d5c000f2a0c52a426fbded0d762",
+        "src/core/config.cpp": "fd09cd1485aae31899599a467f3817712ab00b86",
+        "src/fem/problem_plan.cpp": "1dd2fef9597d05a82d73cb5e30d1a4308a4ea3f2",
+        "src/main.cpp": "ea616d90ebd0c6e40685562450cb50959b37876f",
+        "tests/test_case_schema.py": "c2ce4076885030fd56b06ad2f246176ef290cd89",
+        "tests/verify_case_schema.py": "c6772c5aece535ab0db8296e53ea5fdb88ad478c"
+      }
+    },
+    "8d13a6d1ab80c436e5f2903ad3ef0f3667c81049": {
+      "tree": "712e8a059223cf8ac2a98f2ffb5b783696393948",
+      "role": "Strengthened integrated interface test source",
+      "base": "8d13a6d1ab80c436e5f2903ad3ef0f3667c81049",
+      "scope_sha256": "9e18fbf23d3424600cf1aea95d6a00171dfcaa4e64c3ea321ea6ca153466ebf6",
+      "scoped_files": 419,
+      "changes": {},
+      "reviewed_file_blobs": {
+        "cases/fsi/generate_nonmatching.py": "5de6aa91567c72708f51809b21e078cbe1162951",
+        "include/eonsim/reference_interface.hpp": "c1be9ef71f8a81f070f37c1de0caecd0b98a07d5",
+        "include/eonsim/reference_projection.hpp": "f89c9b7ee4e644cea4002bb65d7b454ee34091e7",
+        "include/eonsim/trace_layout.hpp": "29e2a22e5261e9c6e80b0ce1c07105b773447250",
+        "include/eonsim/trace_search.hpp": "1e96f14aa666d72dd1e7feed0f9d13cc048bfac3",
+        "src/fem/trace_layout.cpp": "1a666404c096d57bc5c54b704424b79351a464d8",
+        "src/fem/trace_search.cpp": "37a873d3e64138965fc5a78cfb82b62a743c0b55",
+        "src/mesh/reference_projection.cpp": "11a7bda1630220a79dfd7b049a57451d3cfb920a",
+        "src/physics/fsi.cpp": "4b814addbcc2b712547e114529dad9bec6e96c00",
+        "src/physics/fsi/assembly.cpp": "a468978813c2bc5ac671399d9af529fb840da1b8",
+        "src/physics/fsi/assembly.hpp": "8d076738bc0486aae945838b95c31ec464719036",
+        "src/physics/fsi/assembly_events.hpp": "b010e87ac22eb309d2da4c94251ea91c3d83bfc0",
+        "src/physics/fsi/assembly_plan.cpp": "fa8be7d44f585c965aecd30a383b114799957c46",
+        "src/physics/fsi/assembly_plan.hpp": "d0a28b00cb26a70cd48def46b54c37d9dff7f5b8",
+        "src/physics/fsi/assembly_workspace.cpp": "015c552dbef02be016facb64dda1aef98984c5ee",
+        "src/physics/fsi/state.cpp": "d0d4f197c16edbfab55ca34368c88c066643d2de",
+        "src/physics/fsi/state.hpp": "f79cab91cfcac1d2a3d4d41eae1e77a37e17ce02",
+        "src/physics/fsi_output.cpp": "cd5b5d9614f35ceb8cb0090feeed179ab407801f",
+        "src/physics/reference_interface.cpp": "67b49c0d03abae58cee549dbb3dcf06eb57ee54d",
+        "tests/verify_nonmatching_fsi.py": "74fafe56b4c831860f16fd3cf18cad125564a969",
+        "tests/verify_nonmatching_output.cpp": "74e5fef51030284c48417c6284b3f8852ac8fc9d",
+        "tests/verify_nonmatching_output.py": "0eb20aee610a4ad1a2cce85aa6f5092b497f27ed",
+        "tests/verify_reference_interface.cpp": "0d151fc0feec31b0130ea80ee4aa1ddb6f566e20",
+        "tests/verify_reference_interface.py": "2d1422a5e6327c8735cf94c8005aa1539b88ac58"
+      }
+    },
+    "90365ad85baab0ebf9d0dd77221bd5356406906b": {
+      "tree": "be6e6accc700300c54724341faac124653afd5be",
+      "role": "GEN13 historical restart producer; relevant binary inputs also qualified against merged main",
+      "base": "aadcccc8a2ca415e7c3b23b6bab54e58d2612455",
+      "scope_sha256": "b8c316c03677078cdaa1c227ca672c1c8508d1db3e8d946d4844ec7e120920e1",
+      "scoped_files": 342,
+      "changes": {
+        "tests/test_scalar_time_reaction_reference.py": "100644:8e01d58b81a14a95472dfac29f868f365463f6d6",
+        "tests/verify_scalar_time_reaction.py": "100644:207908a1227e7b22b75e60dc46adfc4ca4a13ef3"
+      },
+      "reviewed_file_blobs": {
+        "include/eonsim/scalar_material.hpp": "5bbb01ebc00533256c4cc85c827550cdfbbb5fce",
+        "src/physics/scalar2d.cpp": "ca8738aecdd883a956c9827bfe261c2e64852fe2",
+        "src/physics/scalar_assembly.cpp": "c30c5ff5c616d017c69d117a96d5024231780fac",
+        "src/physics/scalar_assembly.hpp": "fa35269c7e62830bf3fbda3e16e60aa77c2d8d32",
+        "src/physics/scalar_material_plan.cpp": "e3b25beb471942d9930770d4d56da51d23f1b53a",
+        "src/physics/scalar_material_plan.hpp": "14a5642b0d4ba1956e4f28bbfdd2a1d0fdf70912",
+        "src/physics/scalar_p2.cpp": "4f06ab414bb1d68ea3c485b29e80640307d4e012",
+        "tests/verify_scalar_assembly.py": "1d6ba9ddd1d021f76a33845552773ee914cee561",
+        "tests/verify_scalar_assembly_compatibility.py": "ef764a4c110e8f9b53e21bb43630a3c337902ac7",
+        "tests/verify_scalar_materials.py": "ed3e36b81f9b49d3751e36e06827500363d896b2"
+      }
+    },
+    "4b9e6d8b8c1f04a03accffd27661ee8868e67d09": {
+      "tree": "6783947a834d4ba8bba6b073c0eb55753d1919ed",
+      "role": "GEN14 native build",
+      "base": "4b9e6d8b8c1f04a03accffd27661ee8868e67d09",
+      "scope_sha256": "3d596a7e81f99086fc989eeaae849a8d65a27d8944e0380bd84896b1566ca462",
+      "scoped_files": 342,
+      "changes": {},
+      "reviewed_file_blobs": {
+        "include/eonsim/scalar_material.hpp": "dd67b810572fb38db6212a7c705331826c9e7aa4",
+        "src/physics/scalar2d.cpp": "82d0cbf9a7f00879a9506d0efc14fa861f313346",
+        "src/physics/scalar_assembly.cpp": "28d5a5be805a1ac544e25be714585adcbfc381a7",
+        "src/physics/scalar_assembly.hpp": "3be1d11a190813869a441e819046de467315ce29",
+        "src/physics/scalar_material_plan.cpp": "e3b25beb471942d9930770d4d56da51d23f1b53a",
+        "src/physics/scalar_material_plan.hpp": "14a5642b0d4ba1956e4f28bbfdd2a1d0fdf70912",
+        "src/physics/scalar_p2.cpp": "6900688675efbb11dfbf55c3b9df1f24d490aace",
+        "tests/verify_scalar_assembly.py": "1d6ba9ddd1d021f76a33845552773ee914cee561",
+        "tests/verify_scalar_assembly_compatibility.py": "ef764a4c110e8f9b53e21bb43630a3c337902ac7",
+        "tests/verify_scalar_materials.py": "ed3e36b81f9b49d3751e36e06827500363d896b2"
+      }
+    },
+    "3b8aee80ec3e9af5ad1cee6a66dd7f11813b9c75": {
+      "tree": "748fad0ff05eb184b99ab8ccf1686a522d0c8036",
+      "role": "GEN14 independent numerical and restart driver sources",
+      "base": "3b8aee80ec3e9af5ad1cee6a66dd7f11813b9c75",
+      "scope_sha256": "29a8fba84e4f36946c4376b46d5675212adbb129120dfd2689d2412c0ad92537",
+      "scoped_files": 346,
+      "changes": {},
+      "reviewed_file_blobs": {
+        "cases/scalar2d/time_robin.yaml": "e1f6252d9210027fc2fbe7eec3fe0427a7a606b3",
+        "include/eonsim/scalar_material.hpp": "dd67b810572fb38db6212a7c705331826c9e7aa4",
+        "src/physics/scalar2d.cpp": "82d0cbf9a7f00879a9506d0efc14fa861f313346",
+        "src/physics/scalar_assembly.cpp": "28d5a5be805a1ac544e25be714585adcbfc381a7",
+        "src/physics/scalar_assembly.hpp": "3be1d11a190813869a441e819046de467315ce29",
+        "src/physics/scalar_material_plan.cpp": "e3b25beb471942d9930770d4d56da51d23f1b53a",
+        "src/physics/scalar_material_plan.hpp": "14a5642b0d4ba1956e4f28bbfdd2a1d0fdf70912",
+        "src/physics/scalar_p2.cpp": "6900688675efbb11dfbf55c3b9df1f24d490aace",
+        "tests/test_scalar_time_robin_reference.py": "20e05a9318096b4ecd8e54846f7a5753e85d540c",
+        "tests/verify_scalar_assembly.py": "1d6ba9ddd1d021f76a33845552773ee914cee561",
+        "tests/verify_scalar_assembly_compatibility.py": "ef764a4c110e8f9b53e21bb43630a3c337902ac7",
+        "tests/verify_scalar_materials.py": "ed3e36b81f9b49d3751e36e06827500363d896b2",
+        "tests/verify_scalar_time_robin.py": "3d3e65fb13969f9c7bae9f954ee739851aea0e8d",
+        "tests/verify_scalar_time_robin_restart.py": "9d53712f34e238a78cedf86bf7a0d28ac7bbc5ff"
+      }
+    },
+    "9f7ba4c83fe4dd12bcc858480fe7555d97f1b9cc": {
+      "tree": "92ca08adbc6ce2255efcfa07a5b9d385f8c539b3",
+      "role": "Integrated Stokes, graph and output release gate",
+      "base": "9f7ba4c83fe4dd12bcc858480fe7555d97f1b9cc",
+      "scope_sha256": "e61961d46397a48a6fc5852c3e9e51d71a888156d4d1aa5bb043a6c3a82a14b5",
+      "scoped_files": 418,
+      "changes": {},
+      "reviewed_file_blobs": {
+        "cases/stokes2d/manufactured.yaml": "8f752fe87c8f8215d2a10f3337b7e2f4a3e49918",
+        "cases/stokes2d/patch.yaml": "5f4d046682ab7bc03f5b24bb48d6e0dda4d9e76d",
+        "include/eonsim/form_graph.hpp": "2e97b7d3c3364ff299f4161b9045f7fc66146940",
+        "include/eonsim/sampled_output.hpp": "d655e272278b93113a04f60aef45f3d65f100a0f",
+        "include/eonsim/stokes2d.hpp": "c6f23322b63255b8f8fab634a4c8619e31854e1c",
+        "include/eonsim/stokes2d_config.hpp": "56729e297d7b340273edefc74c35ec486f9a5b3f",
+        "include/eonsim/stokes2d_element.hpp": "be7120d647c82102c82527120ef19f35c4a9cecc",
+        "include/eonsim/taylor_hood_space.hpp": "22f5ff7b8465c1be807322bd0927b7b469f16534",
+        "src/fem/form_graph.cpp": "9ba8851060659baecfbc9cdc0d07dc1e88e83853",
+        "src/fem/taylor_hood_space.cpp": "46e824be1cc1ba58c07043a4481d6e5f4239bb06",
+        "src/io/sampled_output.cpp": "af8090838995a621f2b0e1f9b82688e3f74ffa3f",
+        "src/io/vtu_arrays.hpp": "4b51b85d49a2beb83cda7f36b09c3ad6ad3cdeec",
+        "src/physics/stokes2d.cpp": "827c93a89d015805d4eb41beb16afc83871c3780",
+        "src/physics/stokes2d_element.cpp": "cf92615c1594a4e81382cdc5a34b0d54b0ebcc40",
+        "tests/test_stokes2d_reference.py": "27f1564ff735130e8f6da0fcc2bf52948b9122ed",
+        "tests/verify_form_graph.cpp": "e15ebd9aeba151f4abf4ef2b4dad749605ca84aa",
+        "tests/verify_sampled_output.cpp": "92d22eb4ea28b3390324f22e1ebaf097d639c4fa",
+        "tests/verify_sampled_output.py": "2ed67fce23c21911d73692063abb4d894bab6a99",
+        "tests/verify_stokes2d.py": "593a879f34c7873c7772c66795b9e8629516d614",
+        "tests/verify_stokes2d_element.cpp": "f8b829d468418d5ccf9206084f630577824240a1",
+        "tests/verify_stokes2d_layout.cpp": "620a1226f6b85c5d0d2aa01aeb40aadfe504b714"
+      }
+    },
+    "0a13a182ba30cb34f117f7619739a952f969f2a4": {
+      "tree": "59d7cb77e0de418f55aadca23fc9d5d0b014541f",
+      "role": "Empty local pressure snapshot (tree recorded by original receipt)",
+      "base": "9f7ba4c83fe4dd12bcc858480fe7555d97f1b9cc",
+      "scope_sha256": "0aefcad5da4b7f9e99e1f2d31b7361f07824a9c8b7062e92626c6bbb09efc9a1",
+      "scoped_files": 418,
+      "changes": {
+        "src/physics/fsi.cpp": "100644:45a8b55a1abf08c2e2e9ad1737edc7b90afd1727",
+        "src/physics/scalar_hex.cpp": "100644:abc09833197be47f492fa5373d84857b27b48040"
+      },
+      "reviewed_file_blobs": {
+        "cases/stokes2d/manufactured.yaml": "8f752fe87c8f8215d2a10f3337b7e2f4a3e49918",
+        "cases/stokes2d/patch.yaml": "5f4d046682ab7bc03f5b24bb48d6e0dda4d9e76d",
+        "include/eonsim/form_graph.hpp": "2e97b7d3c3364ff299f4161b9045f7fc66146940",
+        "include/eonsim/sampled_output.hpp": "d655e272278b93113a04f60aef45f3d65f100a0f",
+        "include/eonsim/stokes2d.hpp": "c6f23322b63255b8f8fab634a4c8619e31854e1c",
+        "include/eonsim/stokes2d_config.hpp": "56729e297d7b340273edefc74c35ec486f9a5b3f",
+        "include/eonsim/stokes2d_element.hpp": "be7120d647c82102c82527120ef19f35c4a9cecc",
+        "include/eonsim/taylor_hood_space.hpp": "22f5ff7b8465c1be807322bd0927b7b469f16534",
+        "src/fem/form_graph.cpp": "9ba8851060659baecfbc9cdc0d07dc1e88e83853",
+        "src/fem/taylor_hood_space.cpp": "46e824be1cc1ba58c07043a4481d6e5f4239bb06",
+        "src/io/sampled_output.cpp": "af8090838995a621f2b0e1f9b82688e3f74ffa3f",
+        "src/io/vtu_arrays.hpp": "4b51b85d49a2beb83cda7f36b09c3ad6ad3cdeec",
+        "src/physics/stokes2d.cpp": "827c93a89d015805d4eb41beb16afc83871c3780",
+        "src/physics/stokes2d_element.cpp": "cf92615c1594a4e81382cdc5a34b0d54b0ebcc40",
+        "tests/test_stokes2d_reference.py": "27f1564ff735130e8f6da0fcc2bf52948b9122ed",
+        "tests/verify_form_graph.cpp": "e15ebd9aeba151f4abf4ef2b4dad749605ca84aa",
+        "tests/verify_sampled_output.cpp": "92d22eb4ea28b3390324f22e1ebaf097d639c4fa",
+        "tests/verify_sampled_output.py": "2ed67fce23c21911d73692063abb4d894bab6a99",
+        "tests/verify_stokes2d.py": "593a879f34c7873c7772c66795b9e8629516d614",
+        "tests/verify_stokes2d_element.cpp": "f8b829d468418d5ccf9206084f630577824240a1",
+        "tests/verify_stokes2d_layout.cpp": "620a1226f6b85c5d0d2aa01aeb40aadfe504b714"
+      }
+    },
+    "b47db77bb458d3838530de78ae14d804b0bf8c66": {
+      "tree": "4ae873e90ca24dc7671f420d5fd64ef647d067a0",
+      "role": "Mixed volume release binary",
+      "base": "b47db77bb458d3838530de78ae14d804b0bf8c66",
+      "scope_sha256": "5dbf560bbd02634a5e3d059db8455b8aa11ab11a042ad8554555089db15adedc",
+      "scoped_files": 367,
+      "changes": {},
+      "reviewed_file_blobs": {
+        "include/eonsim/scalar3d.hpp": "d966fa62d855bb143c76a5a3851e1953783fca9f",
+        "include/eonsim/scalar3d_config.hpp": "281d93c6a50cbabd9cb8d2a3359a667188ab03e0",
+        "include/eonsim/scalar3d_element.hpp": "ccbf20ab94ddc54519ca8bc69ac5f1f8150402f6",
+        "src/fem/scalar3d_element.cpp": "5c23bb162f6c37f440026cd334a40a3a3f57c278",
+        "src/mesh/gmsh3d.cpp": "0df5732670690f2ef86b5a589f695bc2abf8d7f5",
+        "src/mesh/mesh_import.cpp": "6330fa84179f875247289edb3dd25fb79f830f73",
+        "src/mesh/partition.cpp": "3b6ce76ac8b46d89a01f65d8161f15af0731f908",
+        "src/physics/scalar3d.cpp": "2c65f9d9fd6fbfc697399d368d01944782b01b07"
+      }
+    },
+    "2de0594c257fdb35aff94fc51c96586d6b9c9190": {
+      "tree": "486a16a4deafce745e48ad8d1121110a6586ad2c",
+      "role": "Original mixed volume reference gate",
+      "base": "4b9e6d8b8c1f04a03accffd27661ee8868e67d09",
+      "scope_sha256": "de9a94e50148dd7a1c5965f8bf0247b989e1f4db88c132f7dc352a5182f8a283",
+      "scoped_files": 355,
+      "changes": {
+        "cases/scalar3d/generate.py": "100644:a009402b9d2638791f17731ae57009b84411e78d",
+        "cases/scalar3d/hex_prism.msh": "100644:b2fc7510ce659a22240e5fb06026de82802a0575",
+        "cases/scalar3d/hex_prism_patch.yaml": "100644:4357c35b75cc48ebcc9a33d27abc8c3af3d24b35",
+        "include/eonsim/mesh.hpp": "100644:189eabada7d8767e36394ee534f66adaefaa3de3",
+        "include/eonsim/mesh_import.hpp": "100644:e7a1608fa430d9d34d5c94014ec1a62776ff1241",
+        "include/eonsim/scalar3d.hpp": "100644:d966fa62d855bb143c76a5a3851e1953783fca9f",
+        "include/eonsim/scalar3d_config.hpp": "100644:281d93c6a50cbabd9cb8d2a3359a667188ab03e0",
+        "include/eonsim/scalar3d_element.hpp": "100644:ccbf20ab94ddc54519ca8bc69ac5f1f8150402f6",
+        "src/fem/scalar3d_element.cpp": "100644:5c23bb162f6c37f440026cd334a40a3a3f57c278",
+        "src/mesh/gmsh3d.cpp": "100644:0df5732670690f2ef86b5a589f695bc2abf8d7f5",
+        "src/mesh/mesh_import.cpp": "100644:6330fa84179f875247289edb3dd25fb79f830f73",
+        "src/mesh/partition.cpp": "100644:3b6ce76ac8b46d89a01f65d8161f15af0731f908",
+        "src/physics/scalar3d.cpp": "100644:2c65f9d9fd6fbfc697399d368d01944782b01b07",
+        "tests/test_scalar3d_reference.py": "100644:384aa8f22471cb1a46a4827cbe17e608575fa88e",
+        "tests/verify_scalar3d.py": "100644:cc0b39d2d226f0f54d6660cfb632d02dc409701b",
+        "tests/verify_scalar3d_element.cpp": "100644:08b4d69589b163f9f4c4021d22afee798b1301fe",
+        "tests/verify_scalar3d_mesh.cpp": "100644:23114b7be44653604e3fefc990f4e6ea6d46a902"
+      },
+      "reviewed_file_blobs": {
+        "cases/scalar3d/generate.py": "a009402b9d2638791f17731ae57009b84411e78d",
+        "cases/scalar3d/hex_prism.msh": "b2fc7510ce659a22240e5fb06026de82802a0575",
+        "cases/scalar3d/hex_prism_patch.yaml": "4357c35b75cc48ebcc9a33d27abc8c3af3d24b35",
+        "include/eonsim/scalar3d.hpp": "d966fa62d855bb143c76a5a3851e1953783fca9f",
+        "include/eonsim/scalar3d_config.hpp": "281d93c6a50cbabd9cb8d2a3359a667188ab03e0",
+        "include/eonsim/scalar3d_element.hpp": "ccbf20ab94ddc54519ca8bc69ac5f1f8150402f6",
+        "src/fem/scalar3d_element.cpp": "5c23bb162f6c37f440026cd334a40a3a3f57c278",
+        "src/mesh/gmsh3d.cpp": "0df5732670690f2ef86b5a589f695bc2abf8d7f5",
+        "src/mesh/mesh_import.cpp": "6330fa84179f875247289edb3dd25fb79f830f73",
+        "src/mesh/partition.cpp": "3b6ce76ac8b46d89a01f65d8161f15af0731f908",
+        "src/physics/scalar3d.cpp": "2c65f9d9fd6fbfc697399d368d01944782b01b07",
+        "tests/test_scalar3d_reference.py": "384aa8f22471cb1a46a4827cbe17e608575fa88e",
+        "tests/verify_scalar3d.py": "cc0b39d2d226f0f54d6660cfb632d02dc409701b",
+        "tests/verify_scalar3d_element.cpp": "08b4d69589b163f9f4c4021d22afee798b1301fe",
+        "tests/verify_scalar3d_mesh.cpp": "23114b7be44653604e3fefc990f4e6ea6d46a902"
+      }
+    },
+    "f410c38e7d1c59a7f1c510d36beec5c18edbbeb5": {
+      "tree": "51acae581d0b5c478c7ac5775d88dd78e4f67c82",
+      "role": "Closed box diagnostic audit",
+      "base": "4b9e6d8b8c1f04a03accffd27661ee8868e67d09",
+      "scope_sha256": "21d1311eb7485469780a161d22eb52f95f417054b1d11b992f01a822ee918160",
+      "scoped_files": 355,
+      "changes": {
+        "cases/scalar3d/generate.py": "100644:a009402b9d2638791f17731ae57009b84411e78d",
+        "cases/scalar3d/hex_prism.msh": "100644:b2fc7510ce659a22240e5fb06026de82802a0575",
+        "cases/scalar3d/hex_prism_patch.yaml": "100644:4357c35b75cc48ebcc9a33d27abc8c3af3d24b35",
+        "include/eonsim/mesh.hpp": "100644:189eabada7d8767e36394ee534f66adaefaa3de3",
+        "include/eonsim/mesh_import.hpp": "100644:e7a1608fa430d9d34d5c94014ec1a62776ff1241",
+        "include/eonsim/scalar3d.hpp": "100644:d966fa62d855bb143c76a5a3851e1953783fca9f",
+        "include/eonsim/scalar3d_config.hpp": "100644:281d93c6a50cbabd9cb8d2a3359a667188ab03e0",
+        "include/eonsim/scalar3d_element.hpp": "100644:ccbf20ab94ddc54519ca8bc69ac5f1f8150402f6",
+        "src/fem/scalar3d_element.cpp": "100644:5c23bb162f6c37f440026cd334a40a3a3f57c278",
+        "src/mesh/gmsh3d.cpp": "100644:0df5732670690f2ef86b5a589f695bc2abf8d7f5",
+        "src/mesh/mesh_import.cpp": "100644:6330fa84179f875247289edb3dd25fb79f830f73",
+        "src/mesh/partition.cpp": "100644:3b6ce76ac8b46d89a01f65d8161f15af0731f908",
+        "src/physics/scalar3d.cpp": "100644:2c65f9d9fd6fbfc697399d368d01944782b01b07",
+        "tests/test_scalar3d_reference.py": "100644:384aa8f22471cb1a46a4827cbe17e608575fa88e",
+        "tests/verify_scalar3d.py": "100644:e0eaa8cb612f34a1fe08caefea6d31787595d149",
+        "tests/verify_scalar3d_element.cpp": "100644:08b4d69589b163f9f4c4021d22afee798b1301fe",
+        "tests/verify_scalar3d_mesh.cpp": "100644:23114b7be44653604e3fefc990f4e6ea6d46a902"
+      },
+      "reviewed_file_blobs": {
+        "cases/scalar3d/generate.py": "a009402b9d2638791f17731ae57009b84411e78d",
+        "cases/scalar3d/hex_prism.msh": "b2fc7510ce659a22240e5fb06026de82802a0575",
+        "cases/scalar3d/hex_prism_patch.yaml": "4357c35b75cc48ebcc9a33d27abc8c3af3d24b35",
+        "include/eonsim/scalar3d.hpp": "d966fa62d855bb143c76a5a3851e1953783fca9f",
+        "include/eonsim/scalar3d_config.hpp": "281d93c6a50cbabd9cb8d2a3359a667188ab03e0",
+        "include/eonsim/scalar3d_element.hpp": "ccbf20ab94ddc54519ca8bc69ac5f1f8150402f6",
+        "src/fem/scalar3d_element.cpp": "5c23bb162f6c37f440026cd334a40a3a3f57c278",
+        "src/mesh/gmsh3d.cpp": "0df5732670690f2ef86b5a589f695bc2abf8d7f5",
+        "src/mesh/mesh_import.cpp": "6330fa84179f875247289edb3dd25fb79f830f73",
+        "src/mesh/partition.cpp": "3b6ce76ac8b46d89a01f65d8161f15af0731f908",
+        "src/physics/scalar3d.cpp": "2c65f9d9fd6fbfc697399d368d01944782b01b07",
+        "tests/test_scalar3d_reference.py": "384aa8f22471cb1a46a4827cbe17e608575fa88e",
+        "tests/verify_scalar3d.py": "e0eaa8cb612f34a1fe08caefea6d31787595d149",
+        "tests/verify_scalar3d_element.cpp": "08b4d69589b163f9f4c4021d22afee798b1301fe",
+        "tests/verify_scalar3d_mesh.cpp": "23114b7be44653604e3fefc990f4e6ea6d46a902"
+      }
+    },
+    "ef78fa52cdbafa2ab11db60f6f2a9ae18c96e6fb": {
+      "tree": "7439dc21e05dcca5b7c05d8181d5e63142ab3600",
+      "role": "Directed geometry / rejection test sources",
+      "base": "4b9e6d8b8c1f04a03accffd27661ee8868e67d09",
+      "scope_sha256": "75768c791bc746bbfe2a9227274484395099e3c5060f1557ce57ecc8f6c6ad89",
+      "scoped_files": 355,
+      "changes": {
+        "cases/scalar3d/generate.py": "100644:a009402b9d2638791f17731ae57009b84411e78d",
+        "cases/scalar3d/hex_prism.msh": "100644:b2fc7510ce659a22240e5fb06026de82802a0575",
+        "cases/scalar3d/hex_prism_patch.yaml": "100644:4357c35b75cc48ebcc9a33d27abc8c3af3d24b35",
+        "include/eonsim/mesh.hpp": "100644:189eabada7d8767e36394ee534f66adaefaa3de3",
+        "include/eonsim/mesh_import.hpp": "100644:e7a1608fa430d9d34d5c94014ec1a62776ff1241",
+        "include/eonsim/scalar3d.hpp": "100644:d966fa62d855bb143c76a5a3851e1953783fca9f",
+        "include/eonsim/scalar3d_config.hpp": "100644:281d93c6a50cbabd9cb8d2a3359a667188ab03e0",
+        "include/eonsim/scalar3d_element.hpp": "100644:ccbf20ab94ddc54519ca8bc69ac5f1f8150402f6",
+        "src/fem/scalar3d_element.cpp": "100644:5c23bb162f6c37f440026cd334a40a3a3f57c278",
+        "src/mesh/gmsh3d.cpp": "100644:0df5732670690f2ef86b5a589f695bc2abf8d7f5",
+        "src/mesh/mesh_import.cpp": "100644:6330fa84179f875247289edb3dd25fb79f830f73",
+        "src/mesh/partition.cpp": "100644:3b6ce76ac8b46d89a01f65d8161f15af0731f908",
+        "src/physics/scalar3d.cpp": "100644:2c65f9d9fd6fbfc697399d368d01944782b01b07",
+        "tests/test_scalar3d_reference.py": "100644:384aa8f22471cb1a46a4827cbe17e608575fa88e",
+        "tests/verify_scalar3d.py": "100644:3b579e074f6b13223a7fcf44e64192b36ad6649e",
+        "tests/verify_scalar3d_element.cpp": "100644:08b4d69589b163f9f4c4021d22afee798b1301fe",
+        "tests/verify_scalar3d_mesh.cpp": "100644:23114b7be44653604e3fefc990f4e6ea6d46a902"
+      },
+      "reviewed_file_blobs": {
+        "cases/scalar3d/generate.py": "a009402b9d2638791f17731ae57009b84411e78d",
+        "cases/scalar3d/hex_prism.msh": "b2fc7510ce659a22240e5fb06026de82802a0575",
+        "cases/scalar3d/hex_prism_patch.yaml": "4357c35b75cc48ebcc9a33d27abc8c3af3d24b35",
+        "include/eonsim/scalar3d.hpp": "d966fa62d855bb143c76a5a3851e1953783fca9f",
+        "include/eonsim/scalar3d_config.hpp": "281d93c6a50cbabd9cb8d2a3359a667188ab03e0",
+        "include/eonsim/scalar3d_element.hpp": "ccbf20ab94ddc54519ca8bc69ac5f1f8150402f6",
+        "src/fem/scalar3d_element.cpp": "5c23bb162f6c37f440026cd334a40a3a3f57c278",
+        "src/mesh/gmsh3d.cpp": "0df5732670690f2ef86b5a589f695bc2abf8d7f5",
+        "src/mesh/mesh_import.cpp": "6330fa84179f875247289edb3dd25fb79f830f73",
+        "src/mesh/partition.cpp": "3b6ce76ac8b46d89a01f65d8161f15af0731f908",
+        "src/physics/scalar3d.cpp": "2c65f9d9fd6fbfc697399d368d01944782b01b07",
+        "tests/test_scalar3d_reference.py": "384aa8f22471cb1a46a4827cbe17e608575fa88e",
+        "tests/verify_scalar3d.py": "3b579e074f6b13223a7fcf44e64192b36ad6649e",
+        "tests/verify_scalar3d_element.cpp": "08b4d69589b163f9f4c4021d22afee798b1301fe",
+        "tests/verify_scalar3d_mesh.cpp": "23114b7be44653604e3fefc990f4e6ea6d46a902"
+      }
+    },
+    "af4eeec940d757ec02dc54d3927132ed223e1de0": {
+      "tree": "1b78685f1f83cc8165fa09c22812d3bc167230a3",
+      "role": "Oriented-boundary repair binary",
+      "base": "90e2422ae923914df7a03f95fa372d53d5b2657d",
+      "scope_sha256": "e2fee6f9aca33a98337804cfd89094c6ea8501a0fde5bfa09a32789ddd7e5cac",
+      "scoped_files": 418,
+      "changes": {
+        "src/mesh/gmsh3d.cpp": "100644:9bdf12888dd8dfd8ab1f4fda2c4d0b16c27dddf4",
+        "src/physics/scalar_hex.cpp": "100644:3ccf594eabd7f6d63adb793726d6e8361536134b",
+        "tests/verify_case_schema.py": "100644:accc9eed574f9e0ab50f1b902bb0d430d7cb7d25",
+        "tests/verify_scalar3d.py": "100644:66255bed15fc3a3feb171560040838430e37703a",
+        "tests/verify_scalar_hex.py": "100644:ddcba35b9b927df0559ebffb4a7e2b9cddd9baae"
+      },
+      "reviewed_file_blobs": {
+        "cases/scalar3d/generate.py": "a009402b9d2638791f17731ae57009b84411e78d",
+        "cases/scalar3d/hex_prism.msh": "b2fc7510ce659a22240e5fb06026de82802a0575",
+        "cases/scalar3d/hex_prism_patch.yaml": "4357c35b75cc48ebcc9a33d27abc8c3af3d24b35",
+        "cases/scalar3d/high_order_hex.msh": "c9181b5983a73305acb078fe990375219437daee",
+        "cases/scalar3d/high_order_q3.yaml": "b9d5447ae6feb8e32b2973f80215975bd387ee9f",
+        "include/eonsim/scalar3d.hpp": "cef240137005c326cc7278d11da44e38a82bb902",
+        "include/eonsim/scalar3d_config.hpp": "ccd95ba7f561837c0d33b6e2f658bc84cd2ab36b",
+        "include/eonsim/scalar3d_element.hpp": "ccbf20ab94ddc54519ca8bc69ac5f1f8150402f6",
+        "src/fem/scalar3d_element.cpp": "5c23bb162f6c37f440026cd334a40a3a3f57c278",
+        "src/mesh/gmsh3d.cpp": "9bdf12888dd8dfd8ab1f4fda2c4d0b16c27dddf4",
+        "src/mesh/mesh_import.cpp": "6330fa84179f875247289edb3dd25fb79f830f73",
+        "src/mesh/partition.cpp": "d74b51c250c3e3042a8e24581947c012995dabbf",
+        "src/physics/scalar3d.cpp": "82184625d339ee1a3573afcc2623c4b28085f29a",
+        "tests/test_scalar3d_reference.py": "384aa8f22471cb1a46a4827cbe17e608575fa88e",
+        "tests/verify_scalar3d.py": "66255bed15fc3a3feb171560040838430e37703a",
+        "tests/verify_scalar3d_element.cpp": "08b4d69589b163f9f4c4021d22afee798b1301fe",
+        "tests/verify_scalar3d_mesh.cpp": "23114b7be44653604e3fefc990f4e6ea6d46a902"
+      }
+    },
+    "1c53edaa17f11764a18767e259fb8526620fe448": {
+      "tree": "84302b3cce928e8aedd7a72526d76db6d4c96016",
+      "role": "Reordered mixed mesh test source",
+      "base": "90e2422ae923914df7a03f95fa372d53d5b2657d",
+      "scope_sha256": "96b7245bda768ed6feb1c539ddb75896336d53fb13f10cf2a8289837c1483403",
+      "scoped_files": 418,
+      "changes": {
+        "src/mesh/gmsh3d.cpp": "100644:9bdf12888dd8dfd8ab1f4fda2c4d0b16c27dddf4",
+        "tests/verify_case_schema.py": "100644:accc9eed574f9e0ab50f1b902bb0d430d7cb7d25",
+        "tests/verify_scalar3d.py": "100644:708ab8f8554de5fe925cb9cd8d8430d7500fd026"
+      },
+      "reviewed_file_blobs": {
+        "cases/scalar3d/generate.py": "a009402b9d2638791f17731ae57009b84411e78d",
+        "cases/scalar3d/hex_prism.msh": "b2fc7510ce659a22240e5fb06026de82802a0575",
+        "cases/scalar3d/hex_prism_patch.yaml": "4357c35b75cc48ebcc9a33d27abc8c3af3d24b35",
+        "cases/scalar3d/high_order_hex.msh": "c9181b5983a73305acb078fe990375219437daee",
+        "cases/scalar3d/high_order_q3.yaml": "b9d5447ae6feb8e32b2973f80215975bd387ee9f",
+        "include/eonsim/scalar3d.hpp": "cef240137005c326cc7278d11da44e38a82bb902",
+        "include/eonsim/scalar3d_config.hpp": "ccd95ba7f561837c0d33b6e2f658bc84cd2ab36b",
+        "include/eonsim/scalar3d_element.hpp": "ccbf20ab94ddc54519ca8bc69ac5f1f8150402f6",
+        "src/fem/scalar3d_element.cpp": "5c23bb162f6c37f440026cd334a40a3a3f57c278",
+        "src/mesh/gmsh3d.cpp": "9bdf12888dd8dfd8ab1f4fda2c4d0b16c27dddf4",
+        "src/mesh/mesh_import.cpp": "6330fa84179f875247289edb3dd25fb79f830f73",
+        "src/mesh/partition.cpp": "d74b51c250c3e3042a8e24581947c012995dabbf",
+        "src/physics/scalar3d.cpp": "82184625d339ee1a3573afcc2623c4b28085f29a",
+        "tests/test_scalar3d_reference.py": "384aa8f22471cb1a46a4827cbe17e608575fa88e",
+        "tests/verify_scalar3d.py": "708ab8f8554de5fe925cb9cd8d8430d7500fd026",
+        "tests/verify_scalar3d_element.cpp": "08b4d69589b163f9f4c4021d22afee798b1301fe",
+        "tests/verify_scalar3d_mesh.cpp": "23114b7be44653604e3fefc990f4e6ea6d46a902"
+      }
+    },
+    "5e0de28b882dce0a91ebeb41e9cd116d1af00760": {
+      "tree": "9d07c22966b72ef99e38387594336e4f18598269",
+      "role": "Original fixed and moving projected PDE build; binary digest was not retained",
+      "base": "e6a4464d3d0f1513d181622aa6a8485701085869",
+      "scope_sha256": "0fa43d5e405be6aaca3db1ca78b5e3ae79d1e6d305cb0c7df366baa659e54842",
+      "scoped_files": 388,
+      "changes": {
+        "include/eonsim/reference_interface.hpp": "100644:1fac62600e673e0625b35610cafff9d825190f12",
+        "src/physics/fsi.cpp": "100644:340d63d90a494af30679a43d716dffcb2ea92eeb",
+        "src/physics/fsi/assembly.cpp": "100644:f8ee7642b517c07c28e6d67b13d91fb90f74a851",
+        "src/physics/fsi/assembly.hpp": "100644:52dc99e121378fb7d704e01c559b9c5212a09e80",
+        "src/physics/reference_interface.cpp": "100644:6d9e665eccd0102b40f4d0b7216a7f3b50ace560"
+      },
+      "reviewed_file_blobs": {
+        "include/eonsim/reference_interface.hpp": "1fac62600e673e0625b35610cafff9d825190f12",
+        "include/eonsim/reference_projection.hpp": "f89c9b7ee4e644cea4002bb65d7b454ee34091e7",
+        "include/eonsim/trace_layout.hpp": "29e2a22e5261e9c6e80b0ce1c07105b773447250",
+        "include/eonsim/trace_search.hpp": "1e96f14aa666d72dd1e7feed0f9d13cc048bfac3",
+        "src/fem/trace_layout.cpp": "1a666404c096d57bc5c54b704424b79351a464d8",
+        "src/fem/trace_search.cpp": "070a4d551fe8be41075a763761da04f1f37eeb5c",
+        "src/mesh/reference_projection.cpp": "66c5f716f9802db7a09d341e74d8a7ab7de7b63b",
+        "src/physics/fsi.cpp": "340d63d90a494af30679a43d716dffcb2ea92eeb",
+        "src/physics/fsi/assembly.cpp": "f8ee7642b517c07c28e6d67b13d91fb90f74a851",
+        "src/physics/fsi/assembly.hpp": "52dc99e121378fb7d704e01c559b9c5212a09e80",
+        "src/physics/fsi/assembly_events.hpp": "b010e87ac22eb309d2da4c94251ea91c3d83bfc0",
+        "src/physics/fsi/assembly_plan.cpp": "fa8be7d44f585c965aecd30a383b114799957c46",
+        "src/physics/fsi/assembly_plan.hpp": "d0a28b00cb26a70cd48def46b54c37d9dff7f5b8",
+        "src/physics/fsi/assembly_workspace.cpp": "015c552dbef02be016facb64dda1aef98984c5ee",
+        "src/physics/fsi/state.cpp": "fab575464fd1cdd300fd66573901ac0039725d7c",
+        "src/physics/fsi/state.hpp": "f79cab91cfcac1d2a3d4d41eae1e77a37e17ce02",
+        "src/physics/fsi_output.cpp": "d4e349c8da8568aad6b7e17951b0cc84d995f4ad",
+        "src/physics/reference_interface.cpp": "6d9e665eccd0102b40f4d0b7216a7f3b50ace560"
+      }
+    },
+    "b79bd00e275c31cd0d7e96fa259aaf21a3332374": {
+      "tree": "5054b4e0303982429434eb13ac68dd928e17274a",
+      "role": "Frozen sampled FSI output binary",
+      "base": "e6a4464d3d0f1513d181622aa6a8485701085869",
+      "scope_sha256": "6127cabf5e54b8ec0e892569509f9d1ece5fa09688610d46f19a1d665ee7d979",
+      "scoped_files": 392,
+      "changes": {
+        "cases/fsi/generate_nonmatching.py": "100644:5de6aa91567c72708f51809b21e078cbe1162951",
+        "include/eonsim/reference_interface.hpp": "100644:1fac62600e673e0625b35610cafff9d825190f12",
+        "src/physics/fsi.cpp": "100644:340d63d90a494af30679a43d716dffcb2ea92eeb",
+        "src/physics/fsi/assembly.cpp": "100644:f8ee7642b517c07c28e6d67b13d91fb90f74a851",
+        "src/physics/fsi/assembly.hpp": "100644:52dc99e121378fb7d704e01c559b9c5212a09e80",
+        "src/physics/fsi_output.cpp": "100644:a6f1573199c92f000951503eab8e7f956319c260",
+        "src/physics/reference_interface.cpp": "100644:6d9e665eccd0102b40f4d0b7216a7f3b50ace560",
+        "tests/verify_nonmatching_fsi.py": "100644:c5750d9802828bcecdd650f559356e55b2c7a63e",
+        "tests/verify_reference_interface.cpp": "100644:436c646ba2e45e1b776d00e755883b618b26509e",
+        "tests/verify_reference_interface.py": "100644:7d996ce8276aed7fe7d00ae05011a00cc050743a"
+      },
+      "reviewed_file_blobs": {
+        "cases/fsi/generate_nonmatching.py": "5de6aa91567c72708f51809b21e078cbe1162951",
+        "include/eonsim/reference_interface.hpp": "1fac62600e673e0625b35610cafff9d825190f12",
+        "include/eonsim/reference_projection.hpp": "f89c9b7ee4e644cea4002bb65d7b454ee34091e7",
+        "include/eonsim/trace_layout.hpp": "29e2a22e5261e9c6e80b0ce1c07105b773447250",
+        "include/eonsim/trace_search.hpp": "1e96f14aa666d72dd1e7feed0f9d13cc048bfac3",
+        "src/fem/trace_layout.cpp": "1a666404c096d57bc5c54b704424b79351a464d8",
+        "src/fem/trace_search.cpp": "070a4d551fe8be41075a763761da04f1f37eeb5c",
+        "src/mesh/reference_projection.cpp": "66c5f716f9802db7a09d341e74d8a7ab7de7b63b",
+        "src/physics/fsi.cpp": "340d63d90a494af30679a43d716dffcb2ea92eeb",
+        "src/physics/fsi/assembly.cpp": "f8ee7642b517c07c28e6d67b13d91fb90f74a851",
+        "src/physics/fsi/assembly.hpp": "52dc99e121378fb7d704e01c559b9c5212a09e80",
+        "src/physics/fsi/assembly_events.hpp": "b010e87ac22eb309d2da4c94251ea91c3d83bfc0",
+        "src/physics/fsi/assembly_plan.cpp": "fa8be7d44f585c965aecd30a383b114799957c46",
+        "src/physics/fsi/assembly_plan.hpp": "d0a28b00cb26a70cd48def46b54c37d9dff7f5b8",
+        "src/physics/fsi/assembly_workspace.cpp": "015c552dbef02be016facb64dda1aef98984c5ee",
+        "src/physics/fsi/state.cpp": "fab575464fd1cdd300fd66573901ac0039725d7c",
+        "src/physics/fsi/state.hpp": "f79cab91cfcac1d2a3d4d41eae1e77a37e17ce02",
+        "src/physics/fsi_output.cpp": "a6f1573199c92f000951503eab8e7f956319c260",
+        "src/physics/reference_interface.cpp": "6d9e665eccd0102b40f4d0b7216a7f3b50ace560",
+        "tests/verify_nonmatching_fsi.py": "c5750d9802828bcecdd650f559356e55b2c7a63e",
+        "tests/verify_reference_interface.cpp": "436c646ba2e45e1b776d00e755883b618b26509e",
+        "tests/verify_reference_interface.py": "7d996ce8276aed7fe7d00ae05011a00cc050743a"
+      }
+    },
+    "7588d6fbc9d39a29efef31b45011f5c8bcc0c1b9": {
+      "tree": "066e0a7e22e3b7caa3f8a7c4590206c69c03dff7",
+      "role": "Input-guard probe source",
+      "base": "e6a4464d3d0f1513d181622aa6a8485701085869",
+      "scope_sha256": "126215427ea57712dac96bdaad2e8ed47d73780a82348e8f67cdd330cb6efd4b",
+      "scoped_files": 394,
+      "changes": {
+        "cases/fsi/generate_nonmatching.py": "100644:5de6aa91567c72708f51809b21e078cbe1162951",
+        "include/eonsim/reference_interface.hpp": "100644:1fac62600e673e0625b35610cafff9d825190f12",
+        "src/fem/trace_search.cpp": "100644:37a873d3e64138965fc5a78cfb82b62a743c0b55",
+        "src/mesh/reference_projection.cpp": "100644:11a7bda1630220a79dfd7b049a57451d3cfb920a",
+        "src/physics/fsi.cpp": "100644:340d63d90a494af30679a43d716dffcb2ea92eeb",
+        "src/physics/fsi/assembly.cpp": "100644:f8ee7642b517c07c28e6d67b13d91fb90f74a851",
+        "src/physics/fsi/assembly.hpp": "100644:52dc99e121378fb7d704e01c559b9c5212a09e80",
+        "src/physics/fsi_output.cpp": "100644:a6f1573199c92f000951503eab8e7f956319c260",
+        "src/physics/reference_interface.cpp": "100644:6d9e665eccd0102b40f4d0b7216a7f3b50ace560",
+        "tests/verify_nonmatching_fsi.py": "100644:911ab895a47b043c22e449357951a28d5b5d0086",
+        "tests/verify_nonmatching_output.cpp": "100644:74e5fef51030284c48417c6284b3f8852ac8fc9d",
+        "tests/verify_nonmatching_output.py": "100644:be5d9e023071cd3f69dac4f000da769c60dc9dd5",
+        "tests/verify_reference_interface.cpp": "100644:0d151fc0feec31b0130ea80ee4aa1ddb6f566e20",
+        "tests/verify_reference_interface.py": "100644:7d996ce8276aed7fe7d00ae05011a00cc050743a"
+      },
+      "reviewed_file_blobs": {
+        "cases/fsi/generate_nonmatching.py": "5de6aa91567c72708f51809b21e078cbe1162951",
+        "include/eonsim/reference_interface.hpp": "1fac62600e673e0625b35610cafff9d825190f12",
+        "include/eonsim/reference_projection.hpp": "f89c9b7ee4e644cea4002bb65d7b454ee34091e7",
+        "include/eonsim/trace_layout.hpp": "29e2a22e5261e9c6e80b0ce1c07105b773447250",
+        "include/eonsim/trace_search.hpp": "1e96f14aa666d72dd1e7feed0f9d13cc048bfac3",
+        "src/fem/trace_layout.cpp": "1a666404c096d57bc5c54b704424b79351a464d8",
+        "src/fem/trace_search.cpp": "37a873d3e64138965fc5a78cfb82b62a743c0b55",
+        "src/mesh/reference_projection.cpp": "11a7bda1630220a79dfd7b049a57451d3cfb920a",
+        "src/physics/fsi.cpp": "340d63d90a494af30679a43d716dffcb2ea92eeb",
+        "src/physics/fsi/assembly.cpp": "f8ee7642b517c07c28e6d67b13d91fb90f74a851",
+        "src/physics/fsi/assembly.hpp": "52dc99e121378fb7d704e01c559b9c5212a09e80",
+        "src/physics/fsi/assembly_events.hpp": "b010e87ac22eb309d2da4c94251ea91c3d83bfc0",
+        "src/physics/fsi/assembly_plan.cpp": "fa8be7d44f585c965aecd30a383b114799957c46",
+        "src/physics/fsi/assembly_plan.hpp": "d0a28b00cb26a70cd48def46b54c37d9dff7f5b8",
+        "src/physics/fsi/assembly_workspace.cpp": "015c552dbef02be016facb64dda1aef98984c5ee",
+        "src/physics/fsi/state.cpp": "fab575464fd1cdd300fd66573901ac0039725d7c",
+        "src/physics/fsi/state.hpp": "f79cab91cfcac1d2a3d4d41eae1e77a37e17ce02",
+        "src/physics/fsi_output.cpp": "a6f1573199c92f000951503eab8e7f956319c260",
+        "src/physics/reference_interface.cpp": "6d9e665eccd0102b40f4d0b7216a7f3b50ace560",
+        "tests/verify_nonmatching_fsi.py": "911ab895a47b043c22e449357951a28d5b5d0086",
+        "tests/verify_nonmatching_output.cpp": "74e5fef51030284c48417c6284b3f8852ac8fc9d",
+        "tests/verify_nonmatching_output.py": "be5d9e023071cd3f69dac4f000da769c60dc9dd5",
+        "tests/verify_reference_interface.cpp": "0d151fc0feec31b0130ea80ee4aa1ddb6f566e20",
+        "tests/verify_reference_interface.py": "7d996ce8276aed7fe7d00ae05011a00cc050743a"
+      }
+    },
+    "84a00b93408910c74f7e1e96ff9b0ebb08ca4112": {
+      "tree": "68f0fe8853e899a1a52936f29b64f6c1104fb019",
+      "role": "Native projected plan adapter",
+      "base": "e6a4464d3d0f1513d181622aa6a8485701085869",
+      "scope_sha256": "da2f4a0e6694b8fbbbcfb0c13864ba7c9cdbb38d1a72efa180c3697ea6073097",
+      "scoped_files": 394,
+      "changes": {
+        "cases/fsi/generate_nonmatching.py": "100644:5de6aa91567c72708f51809b21e078cbe1162951",
+        "include/eonsim/reference_interface.hpp": "100644:1fac62600e673e0625b35610cafff9d825190f12",
+        "src/fem/trace_search.cpp": "100644:37a873d3e64138965fc5a78cfb82b62a743c0b55",
+        "src/mesh/reference_projection.cpp": "100644:11a7bda1630220a79dfd7b049a57451d3cfb920a",
+        "src/physics/fsi.cpp": "100644:7f8bf44ba4e367d963389ca5576d888042e65a95",
+        "src/physics/fsi/assembly.cpp": "100644:f8ee7642b517c07c28e6d67b13d91fb90f74a851",
+        "src/physics/fsi/assembly.hpp": "100644:52dc99e121378fb7d704e01c559b9c5212a09e80",
+        "src/physics/fsi_output.cpp": "100644:a6f1573199c92f000951503eab8e7f956319c260",
+        "src/physics/reference_interface.cpp": "100644:6d9e665eccd0102b40f4d0b7216a7f3b50ace560",
+        "tests/verify_nonmatching_fsi.py": "100644:911ab895a47b043c22e449357951a28d5b5d0086",
+        "tests/verify_nonmatching_output.cpp": "100644:74e5fef51030284c48417c6284b3f8852ac8fc9d",
+        "tests/verify_nonmatching_output.py": "100644:be5d9e023071cd3f69dac4f000da769c60dc9dd5",
+        "tests/verify_reference_interface.cpp": "100644:0d151fc0feec31b0130ea80ee4aa1ddb6f566e20",
+        "tests/verify_reference_interface.py": "100644:7d996ce8276aed7fe7d00ae05011a00cc050743a"
+      },
+      "reviewed_file_blobs": {
+        "cases/fsi/generate_nonmatching.py": "5de6aa91567c72708f51809b21e078cbe1162951",
+        "include/eonsim/reference_interface.hpp": "1fac62600e673e0625b35610cafff9d825190f12",
+        "include/eonsim/reference_projection.hpp": "f89c9b7ee4e644cea4002bb65d7b454ee34091e7",
+        "include/eonsim/trace_layout.hpp": "29e2a22e5261e9c6e80b0ce1c07105b773447250",
+        "include/eonsim/trace_search.hpp": "1e96f14aa666d72dd1e7feed0f9d13cc048bfac3",
+        "src/fem/trace_layout.cpp": "1a666404c096d57bc5c54b704424b79351a464d8",
+        "src/fem/trace_search.cpp": "37a873d3e64138965fc5a78cfb82b62a743c0b55",
+        "src/mesh/reference_projection.cpp": "11a7bda1630220a79dfd7b049a57451d3cfb920a",
+        "src/physics/fsi.cpp": "7f8bf44ba4e367d963389ca5576d888042e65a95",
+        "src/physics/fsi/assembly.cpp": "f8ee7642b517c07c28e6d67b13d91fb90f74a851",
+        "src/physics/fsi/assembly.hpp": "52dc99e121378fb7d704e01c559b9c5212a09e80",
+        "src/physics/fsi/assembly_events.hpp": "b010e87ac22eb309d2da4c94251ea91c3d83bfc0",
+        "src/physics/fsi/assembly_plan.cpp": "fa8be7d44f585c965aecd30a383b114799957c46",
+        "src/physics/fsi/assembly_plan.hpp": "d0a28b00cb26a70cd48def46b54c37d9dff7f5b8",
+        "src/physics/fsi/assembly_workspace.cpp": "015c552dbef02be016facb64dda1aef98984c5ee",
+        "src/physics/fsi/state.cpp": "fab575464fd1cdd300fd66573901ac0039725d7c",
+        "src/physics/fsi/state.hpp": "f79cab91cfcac1d2a3d4d41eae1e77a37e17ce02",
+        "src/physics/fsi_output.cpp": "a6f1573199c92f000951503eab8e7f956319c260",
+        "src/physics/reference_interface.cpp": "6d9e665eccd0102b40f4d0b7216a7f3b50ace560",
+        "tests/verify_nonmatching_fsi.py": "911ab895a47b043c22e449357951a28d5b5d0086",
+        "tests/verify_nonmatching_output.cpp": "74e5fef51030284c48417c6284b3f8852ac8fc9d",
+        "tests/verify_nonmatching_output.py": "be5d9e023071cd3f69dac4f000da769c60dc9dd5",
+        "tests/verify_reference_interface.cpp": "0d151fc0feec31b0130ea80ee4aa1ddb6f566e20",
+        "tests/verify_reference_interface.py": "7d996ce8276aed7fe7d00ae05011a00cc050743a"
+      }
+    },
+    "c179beb58b2e72a7b81b35ab4aa4225922f0ba00": {
+      "tree": "f67bc082b342c5e5bc2c3bab1c27613a97815839",
+      "role": "Independent fixed and moving interface test source",
+      "base": "e6a4464d3d0f1513d181622aa6a8485701085869",
+      "scope_sha256": "c93e5b72eeae0672de8a08e7b65bc6e94514e70340da316eabd614e0721936b8",
+      "scoped_files": 392,
+      "changes": {
+        "cases/fsi/generate_nonmatching.py": "100644:5de6aa91567c72708f51809b21e078cbe1162951",
+        "include/eonsim/reference_interface.hpp": "100644:1fac62600e673e0625b35610cafff9d825190f12",
+        "src/physics/fsi.cpp": "100644:340d63d90a494af30679a43d716dffcb2ea92eeb",
+        "src/physics/fsi/assembly.cpp": "100644:f8ee7642b517c07c28e6d67b13d91fb90f74a851",
+        "src/physics/fsi/assembly.hpp": "100644:52dc99e121378fb7d704e01c559b9c5212a09e80",
+        "src/physics/reference_interface.cpp": "100644:6d9e665eccd0102b40f4d0b7216a7f3b50ace560",
+        "tests/verify_nonmatching_fsi.py": "100644:c5750d9802828bcecdd650f559356e55b2c7a63e",
+        "tests/verify_reference_interface.cpp": "100644:436c646ba2e45e1b776d00e755883b618b26509e",
+        "tests/verify_reference_interface.py": "100644:7d996ce8276aed7fe7d00ae05011a00cc050743a"
+      },
+      "reviewed_file_blobs": {
+        "cases/fsi/generate_nonmatching.py": "5de6aa91567c72708f51809b21e078cbe1162951",
+        "include/eonsim/reference_interface.hpp": "1fac62600e673e0625b35610cafff9d825190f12",
+        "include/eonsim/reference_projection.hpp": "f89c9b7ee4e644cea4002bb65d7b454ee34091e7",
+        "include/eonsim/trace_layout.hpp": "29e2a22e5261e9c6e80b0ce1c07105b773447250",
+        "include/eonsim/trace_search.hpp": "1e96f14aa666d72dd1e7feed0f9d13cc048bfac3",
+        "src/fem/trace_layout.cpp": "1a666404c096d57bc5c54b704424b79351a464d8",
+        "src/fem/trace_search.cpp": "070a4d551fe8be41075a763761da04f1f37eeb5c",
+        "src/mesh/reference_projection.cpp": "66c5f716f9802db7a09d341e74d8a7ab7de7b63b",
+        "src/physics/fsi.cpp": "340d63d90a494af30679a43d716dffcb2ea92eeb",
+        "src/physics/fsi/assembly.cpp": "f8ee7642b517c07c28e6d67b13d91fb90f74a851",
+        "src/physics/fsi/assembly.hpp": "52dc99e121378fb7d704e01c559b9c5212a09e80",
+        "src/physics/fsi/assembly_events.hpp": "b010e87ac22eb309d2da4c94251ea91c3d83bfc0",
+        "src/physics/fsi/assembly_plan.cpp": "fa8be7d44f585c965aecd30a383b114799957c46",
+        "src/physics/fsi/assembly_plan.hpp": "d0a28b00cb26a70cd48def46b54c37d9dff7f5b8",
+        "src/physics/fsi/assembly_workspace.cpp": "015c552dbef02be016facb64dda1aef98984c5ee",
+        "src/physics/fsi/state.cpp": "fab575464fd1cdd300fd66573901ac0039725d7c",
+        "src/physics/fsi/state.hpp": "f79cab91cfcac1d2a3d4d41eae1e77a37e17ce02",
+        "src/physics/fsi_output.cpp": "d4e349c8da8568aad6b7e17951b0cc84d995f4ad",
+        "src/physics/reference_interface.cpp": "6d9e665eccd0102b40f4d0b7216a7f3b50ace560",
+        "tests/verify_nonmatching_fsi.py": "c5750d9802828bcecdd650f559356e55b2c7a63e",
+        "tests/verify_reference_interface.cpp": "436c646ba2e45e1b776d00e755883b618b26509e",
+        "tests/verify_reference_interface.py": "7d996ce8276aed7fe7d00ae05011a00cc050743a"
+      }
+    },
+    "cf2f128f01ecbf29560cc8639bd8e02c0411be67": {
+      "tree": "8f42d20ea4e9bbc5ca83c00d6bd8c382a8187ea3",
+      "role": "Projected output and restart test source",
+      "base": "e6a4464d3d0f1513d181622aa6a8485701085869",
+      "scope_sha256": "1f4ea91a30e9c5573be1bb8d68ea45673f506dd2c0cda4248d71a839f4f368b0",
+      "scoped_files": 394,
+      "changes": {
+        "cases/fsi/generate_nonmatching.py": "100644:5de6aa91567c72708f51809b21e078cbe1162951",
+        "include/eonsim/reference_interface.hpp": "100644:1fac62600e673e0625b35610cafff9d825190f12",
+        "src/physics/fsi.cpp": "100644:340d63d90a494af30679a43d716dffcb2ea92eeb",
+        "src/physics/fsi/assembly.cpp": "100644:f8ee7642b517c07c28e6d67b13d91fb90f74a851",
+        "src/physics/fsi/assembly.hpp": "100644:52dc99e121378fb7d704e01c559b9c5212a09e80",
+        "src/physics/fsi_output.cpp": "100644:a6f1573199c92f000951503eab8e7f956319c260",
+        "src/physics/reference_interface.cpp": "100644:6d9e665eccd0102b40f4d0b7216a7f3b50ace560",
+        "tests/verify_nonmatching_fsi.py": "100644:911ab895a47b043c22e449357951a28d5b5d0086",
+        "tests/verify_nonmatching_output.cpp": "100644:74e5fef51030284c48417c6284b3f8852ac8fc9d",
+        "tests/verify_nonmatching_output.py": "100644:be5d9e023071cd3f69dac4f000da769c60dc9dd5",
+        "tests/verify_reference_interface.cpp": "100644:436c646ba2e45e1b776d00e755883b618b26509e",
+        "tests/verify_reference_interface.py": "100644:7d996ce8276aed7fe7d00ae05011a00cc050743a"
+      },
+      "reviewed_file_blobs": {
+        "cases/fsi/generate_nonmatching.py": "5de6aa91567c72708f51809b21e078cbe1162951",
+        "include/eonsim/reference_interface.hpp": "1fac62600e673e0625b35610cafff9d825190f12",
+        "include/eonsim/reference_projection.hpp": "f89c9b7ee4e644cea4002bb65d7b454ee34091e7",
+        "include/eonsim/trace_layout.hpp": "29e2a22e5261e9c6e80b0ce1c07105b773447250",
+        "include/eonsim/trace_search.hpp": "1e96f14aa666d72dd1e7feed0f9d13cc048bfac3",
+        "src/fem/trace_layout.cpp": "1a666404c096d57bc5c54b704424b79351a464d8",
+        "src/fem/trace_search.cpp": "070a4d551fe8be41075a763761da04f1f37eeb5c",
+        "src/mesh/reference_projection.cpp": "66c5f716f9802db7a09d341e74d8a7ab7de7b63b",
+        "src/physics/fsi.cpp": "340d63d90a494af30679a43d716dffcb2ea92eeb",
+        "src/physics/fsi/assembly.cpp": "f8ee7642b517c07c28e6d67b13d91fb90f74a851",
+        "src/physics/fsi/assembly.hpp": "52dc99e121378fb7d704e01c559b9c5212a09e80",
+        "src/physics/fsi/assembly_events.hpp": "b010e87ac22eb309d2da4c94251ea91c3d83bfc0",
+        "src/physics/fsi/assembly_plan.cpp": "fa8be7d44f585c965aecd30a383b114799957c46",
+        "src/physics/fsi/assembly_plan.hpp": "d0a28b00cb26a70cd48def46b54c37d9dff7f5b8",
+        "src/physics/fsi/assembly_workspace.cpp": "015c552dbef02be016facb64dda1aef98984c5ee",
+        "src/physics/fsi/state.cpp": "fab575464fd1cdd300fd66573901ac0039725d7c",
+        "src/physics/fsi/state.hpp": "f79cab91cfcac1d2a3d4d41eae1e77a37e17ce02",
+        "src/physics/fsi_output.cpp": "a6f1573199c92f000951503eab8e7f956319c260",
+        "src/physics/reference_interface.cpp": "6d9e665eccd0102b40f4d0b7216a7f3b50ace560",
+        "tests/verify_nonmatching_fsi.py": "911ab895a47b043c22e449357951a28d5b5d0086",
+        "tests/verify_nonmatching_output.cpp": "74e5fef51030284c48417c6284b3f8852ac8fc9d",
+        "tests/verify_nonmatching_output.py": "be5d9e023071cd3f69dac4f000da769c60dc9dd5",
+        "tests/verify_reference_interface.cpp": "436c646ba2e45e1b776d00e755883b618b26509e",
+        "tests/verify_reference_interface.py": "7d996ce8276aed7fe7d00ae05011a00cc050743a"
+      }
+    },
+    "866eb3bbbe53612626a3c09403b1f5d5fc43703c": {
+      "tree": "6e3d0a5ee6fbd920f2bc7b68d5f1b3788cec9a46",
+      "role": "Final fixed and moving solver qualification binary",
+      "base": "22d78808756bc7db861b578671d4e7e16b7e0bd6",
+      "scope_sha256": "0d22b24b05c331005de7bec5ecf5d88ff8a0229999acc64253d0a542eabd0376",
+      "scoped_files": 412,
+      "changes": {
+        "cases/scalar3d/high_order_hex.msh": null,
+        "cases/scalar3d/high_order_q3.yaml": null,
+        "cmake/EONSimTests.cmake": "100644:01c7dfa767bb72ca7c7051e1c530474aeb40df82",
+        "include/eonsim/scalar_hex_layout.hpp": "100644:de3d8e8b418a7778ff15d52019fb7a1158a4bac0",
+        "include/eonsim/time_step.hpp": "100644:02bfaa2b77fb3f495f189c1467ca1ceb5c417308",
+        "scripts/cloud/selection.json": "100644:04e85a17b301b914360741cf532f52fb18db6198",
+        "src/fem/scalar_hex_layout.cpp": "100644:a82eb78e48939ce52a5bbcbbe41ab23e99cb6d87",
+        "src/mesh/gmsh3d.cpp": "100644:0df5732670690f2ef86b5a589f695bc2abf8d7f5",
+        "src/physics/fsi.cpp": "100644:1f3dd04ffd43ca3530f59aa3eb0062351be4d3ff",
+        "src/physics/fsi/state.cpp": "100644:fab575464fd1cdd300fd66573901ac0039725d7c",
+        "src/physics/scalar2d.cpp": "100644:fee84ad2ebeb23712f37d2e1a2d3e4fada431c74",
+        "src/physics/scalar_hex.cpp": "100644:f3a788b26bdfce8fcdc522c39387d1f041318f0e",
+        "src/physics/scalar_p2.cpp": "100644:782342baa0fdaf002c9ad77d3fb99569b60118dc",
+        "tests/test_ci_selection.py": "100644:edfb596588c5baed0051a4e291e2c46a3b59fe71",
+        "tests/test_scalar_hex_reference.py": null,
+        "tests/verify_case_schema.py": "100644:c9f2eed84cd25be03ccecbc5fdf6b4f35561e64d",
+        "tests/verify_scalar3d.py": "100644:3b579e074f6b13223a7fcf44e64192b36ad6649e",
+        "tests/verify_scalar_hex.py": null,
+        "tests/verify_scalar_hex_element.cpp": null,
+        "tests/verify_scalar_hex_layout.cpp": null
+      },
+      "reviewed_file_blobs": {
+        "cases/fsi/generate_nonmatching.py": "5de6aa91567c72708f51809b21e078cbe1162951",
+        "include/eonsim/reference_interface.hpp": "c1be9ef71f8a81f070f37c1de0caecd0b98a07d5",
+        "include/eonsim/reference_projection.hpp": "f89c9b7ee4e644cea4002bb65d7b454ee34091e7",
+        "include/eonsim/trace_layout.hpp": "29e2a22e5261e9c6e80b0ce1c07105b773447250",
+        "include/eonsim/trace_search.hpp": "1e96f14aa666d72dd1e7feed0f9d13cc048bfac3",
+        "src/fem/trace_layout.cpp": "1a666404c096d57bc5c54b704424b79351a464d8",
+        "src/fem/trace_search.cpp": "37a873d3e64138965fc5a78cfb82b62a743c0b55",
+        "src/mesh/reference_projection.cpp": "11a7bda1630220a79dfd7b049a57451d3cfb920a",
+        "src/physics/fsi.cpp": "1f3dd04ffd43ca3530f59aa3eb0062351be4d3ff",
+        "src/physics/fsi/assembly.cpp": "a468978813c2bc5ac671399d9af529fb840da1b8",
+        "src/physics/fsi/assembly.hpp": "8d076738bc0486aae945838b95c31ec464719036",
+        "src/physics/fsi/assembly_events.hpp": "b010e87ac22eb309d2da4c94251ea91c3d83bfc0",
+        "src/physics/fsi/assembly_plan.cpp": "fa8be7d44f585c965aecd30a383b114799957c46",
+        "src/physics/fsi/assembly_plan.hpp": "d0a28b00cb26a70cd48def46b54c37d9dff7f5b8",
+        "src/physics/fsi/assembly_workspace.cpp": "015c552dbef02be016facb64dda1aef98984c5ee",
+        "src/physics/fsi/state.cpp": "fab575464fd1cdd300fd66573901ac0039725d7c",
+        "src/physics/fsi/state.hpp": "f79cab91cfcac1d2a3d4d41eae1e77a37e17ce02",
+        "src/physics/fsi_output.cpp": "cd5b5d9614f35ceb8cb0090feeed179ab407801f",
+        "src/physics/reference_interface.cpp": "67b49c0d03abae58cee549dbb3dcf06eb57ee54d",
+        "tests/verify_nonmatching_fsi.py": "215c99201f3885297e881179fbc991cfda5df690",
+        "tests/verify_nonmatching_output.cpp": "74e5fef51030284c48417c6284b3f8852ac8fc9d",
+        "tests/verify_nonmatching_output.py": "be5d9e023071cd3f69dac4f000da769c60dc9dd5",
+        "tests/verify_reference_interface.cpp": "0d151fc0feec31b0130ea80ee4aa1ddb6f566e20",
+        "tests/verify_reference_interface.py": "630ad1e30e115dbac9f5a0a5df7a3ee8065d63a5"
+      }
+    },
+    "c3047901299bc4d3733191492494fa24439d6c3b": {
+      "tree": "499bf3d852f76e78296d90d217c53ac3c305b3c4",
+      "role": "Final matching-limit, moving moments and MPI test executable",
+      "base": "90e2422ae923914df7a03f95fa372d53d5b2657d",
+      "scope_sha256": "04eb60f09b2f01f22d6e004fc4adbaa159b6adfed72c38b1e00cb9a6b381384e",
+      "scoped_files": 412,
+      "changes": {
+        "cases/scalar3d/high_order_hex.msh": null,
+        "cases/scalar3d/high_order_q3.yaml": null,
+        "cmake/EONSimTests.cmake": "100644:01c7dfa767bb72ca7c7051e1c530474aeb40df82",
+        "include/eonsim/scalar_hex_layout.hpp": "100644:de3d8e8b418a7778ff15d52019fb7a1158a4bac0",
+        "include/eonsim/time_step.hpp": "100644:02bfaa2b77fb3f495f189c1467ca1ceb5c417308",
+        "scripts/cloud/selection.json": "100644:04e85a17b301b914360741cf532f52fb18db6198",
+        "src/fem/scalar_hex_layout.cpp": "100644:a82eb78e48939ce52a5bbcbbe41ab23e99cb6d87",
+        "src/physics/fsi.cpp": "100644:1f3dd04ffd43ca3530f59aa3eb0062351be4d3ff",
+        "src/physics/fsi/assembly.cpp": "100644:a468978813c2bc5ac671399d9af529fb840da1b8",
+        "src/physics/fsi/assembly.hpp": "100644:8d076738bc0486aae945838b95c31ec464719036",
+        "src/physics/fsi/state.cpp": "100644:fab575464fd1cdd300fd66573901ac0039725d7c",
+        "src/physics/scalar2d.cpp": "100644:fee84ad2ebeb23712f37d2e1a2d3e4fada431c74",
+        "src/physics/scalar_hex.cpp": "100644:f3a788b26bdfce8fcdc522c39387d1f041318f0e",
+        "src/physics/scalar_p2.cpp": "100644:782342baa0fdaf002c9ad77d3fb99569b60118dc",
+        "tests/test_ci_selection.py": "100644:edfb596588c5baed0051a4e291e2c46a3b59fe71",
+        "tests/test_scalar_hex_reference.py": null,
+        "tests/verify_case_schema.py": "100644:c9f2eed84cd25be03ccecbc5fdf6b4f35561e64d",
+        "tests/verify_nonmatching_fsi.py": "100644:ad66c878f0129bdaee6961e24035ec1de4e38f89",
+        "tests/verify_reference_interface.py": "100644:facd3e11dc84639851bb0c8296c529e1db92a340",
+        "tests/verify_scalar_hex.py": null,
+        "tests/verify_scalar_hex_element.cpp": null,
+        "tests/verify_scalar_hex_layout.cpp": null
+      },
+      "reviewed_file_blobs": {
+        "cases/fsi/generate_nonmatching.py": "5de6aa91567c72708f51809b21e078cbe1162951",
+        "include/eonsim/reference_interface.hpp": "c1be9ef71f8a81f070f37c1de0caecd0b98a07d5",
+        "include/eonsim/reference_projection.hpp": "f89c9b7ee4e644cea4002bb65d7b454ee34091e7",
+        "include/eonsim/trace_layout.hpp": "29e2a22e5261e9c6e80b0ce1c07105b773447250",
+        "include/eonsim/trace_search.hpp": "1e96f14aa666d72dd1e7feed0f9d13cc048bfac3",
+        "src/fem/trace_layout.cpp": "1a666404c096d57bc5c54b704424b79351a464d8",
+        "src/fem/trace_search.cpp": "37a873d3e64138965fc5a78cfb82b62a743c0b55",
+        "src/mesh/reference_projection.cpp": "11a7bda1630220a79dfd7b049a57451d3cfb920a",
+        "src/physics/fsi.cpp": "1f3dd04ffd43ca3530f59aa3eb0062351be4d3ff",
+        "src/physics/fsi/assembly.cpp": "a468978813c2bc5ac671399d9af529fb840da1b8",
+        "src/physics/fsi/assembly.hpp": "8d076738bc0486aae945838b95c31ec464719036",
+        "src/physics/fsi/assembly_events.hpp": "b010e87ac22eb309d2da4c94251ea91c3d83bfc0",
+        "src/physics/fsi/assembly_plan.cpp": "fa8be7d44f585c965aecd30a383b114799957c46",
+        "src/physics/fsi/assembly_plan.hpp": "d0a28b00cb26a70cd48def46b54c37d9dff7f5b8",
+        "src/physics/fsi/assembly_workspace.cpp": "015c552dbef02be016facb64dda1aef98984c5ee",
+        "src/physics/fsi/state.cpp": "fab575464fd1cdd300fd66573901ac0039725d7c",
+        "src/physics/fsi/state.hpp": "f79cab91cfcac1d2a3d4d41eae1e77a37e17ce02",
+        "src/physics/fsi_output.cpp": "cd5b5d9614f35ceb8cb0090feeed179ab407801f",
+        "src/physics/reference_interface.cpp": "67b49c0d03abae58cee549dbb3dcf06eb57ee54d",
+        "tests/verify_nonmatching_fsi.py": "ad66c878f0129bdaee6961e24035ec1de4e38f89",
+        "tests/verify_nonmatching_output.cpp": "74e5fef51030284c48417c6284b3f8852ac8fc9d",
+        "tests/verify_nonmatching_output.py": "be5d9e023071cd3f69dac4f000da769c60dc9dd5",
+        "tests/verify_reference_interface.cpp": "0d151fc0feec31b0130ea80ee4aa1ddb6f566e20",
+        "tests/verify_reference_interface.py": "facd3e11dc84639851bb0c8296c529e1db92a340"
+      }
+    },
+    "8769a8c5b202c524e32b519ea7d701e0648f8ad1": {
+      "tree": "678434f1aa2fb445fb3d7a7a013b8f821699a398",
+      "role": "First coarse-space failure repair",
+      "base": "b47db77bb458d3838530de78ae14d804b0bf8c66",
+      "scope_sha256": "00295d63eac917c0203e9302b4fedaabf9f73e559ca3da3e2515ebef5dbd0443",
+      "scoped_files": 382,
+      "changes": {
+        "cases/stokes2d/manufactured.yaml": "100644:8f752fe87c8f8215d2a10f3337b7e2f4a3e49918",
+        "cases/stokes2d/patch.yaml": "100644:5f4d046682ab7bc03f5b24bb48d6e0dda4d9e76d",
+        "include/eonsim/scalar_hex.hpp": "100644:d800984f07bc9cda7568baf5c26bf01612443630",
+        "include/eonsim/scalar_hex_element.hpp": "100644:8d3cfadccbb9c6379998acd964e9671054781b8a",
+        "include/eonsim/scalar_hex_layout.hpp": "100644:de3d8e8b418a7778ff15d52019fb7a1158a4bac0",
+        "include/eonsim/scalar_hex_space.hpp": "100644:57c652f3b14fa5fae834d0b74ea320bfd3cd0f98",
+        "src/fem/scalar_hex_layout.cpp": "100644:a82eb78e48939ce52a5bbcbbe41ab23e99cb6d87",
+        "src/fem/scalar_hex_space.cpp": "100644:1d562e26d5ae93654729fbfff226a7129d0e1f48",
+        "src/mesh/mesh_import.cpp": "100644:b1057a0599007a6c69ff01786ae232aa0d1108f5",
+        "src/mesh/scalar_hex_space_io.cpp": "100644:de4e8bb0e74ec37a7bbb908263ded3f5f9e3a057",
+        "src/physics/scalar3d.cpp": "100644:9e05d7dd8de9a768697243048a4d6910b7f8de7a",
+        "src/physics/scalar_hex.cpp": "100644:079277ae9d5c27e2e7665b269d73d8e40a1ed025",
+        "src/physics/scalar_hex_element.cpp": "100644:2138d529025f284817d338307b9fab9e3797574d",
+        "src/physics/stokes2d.cpp": "100644:19fca5616843817e97e2f0382287b26d07ad0072",
+        "tests/test_stokes2d_reference.py": "100644:27f1564ff735130e8f6da0fcc2bf52948b9122ed",
+        "tests/verify_stokes2d.py": "100644:593a879f34c7873c7772c66795b9e8629516d614",
+        "tests/verify_stokes2d_element.cpp": "100644:f8b829d468418d5ccf9206084f630577824240a1",
+        "tests/verify_stokes2d_layout.cpp": "100644:620a1226f6b85c5d0d2aa01aeb40aadfe504b714"
+      },
+      "reviewed_file_blobs": {
+        "cases/scalar2d/generate.py": "a18e0d3b1480a65187f8b3e32c519325cc8168ab",
+        "include/eonsim/scalar_hex.hpp": "d800984f07bc9cda7568baf5c26bf01612443630",
+        "include/eonsim/scalar_hex_element.hpp": "8d3cfadccbb9c6379998acd964e9671054781b8a",
+        "include/eonsim/scalar_hex_layout.hpp": "de3d8e8b418a7778ff15d52019fb7a1158a4bac0",
+        "include/eonsim/scalar_hex_space.hpp": "57c652f3b14fa5fae834d0b74ea320bfd3cd0f98",
+        "src/fem/scalar_hex_layout.cpp": "a82eb78e48939ce52a5bbcbbe41ab23e99cb6d87",
+        "src/fem/scalar_hex_space.cpp": "1d562e26d5ae93654729fbfff226a7129d0e1f48",
+        "src/mesh/scalar_hex_space_io.cpp": "de4e8bb0e74ec37a7bbb908263ded3f5f9e3a057",
+        "src/physics/scalar_hex.cpp": "079277ae9d5c27e2e7665b269d73d8e40a1ed025",
+        "src/physics/scalar_hex_element.cpp": "2138d529025f284817d338307b9fab9e3797574d"
+      }
+    },
+    "5264f140deea6fc6f57ceb2af8e7d27bd614e17f": {
+      "tree": "5e75ec354d68615e240e09e61d5936826ed5a4f8",
+      "role": "Measured native Q2/Q3 solve and original numerical validation",
+      "base": "9f7ba4c83fe4dd12bcc858480fe7555d97f1b9cc",
+      "scope_sha256": "7e5d199b9baa97c63cd2a0fa7bdc3eeaa26df3427b9450b6567ce04d1cc8d479",
+      "scoped_files": 418,
+      "changes": {
+        "cmake/EONSimTests.cmake": "100644:28ff5d1003271d635d48948a8c8c3562b87e8c54",
+        "scripts/cloud/selection.json": "100644:395860b891bfa5fd25bd68758b1e0929a3309b68",
+        "src/physics/scalar_hex.cpp": "100644:f5962af42f5a879cc67c84ad1a41723b25fc7612",
+        "tests/verify_case_schema.py": "100644:c9f2eed84cd25be03ccecbc5fdf6b4f35561e64d",
+        "tests/verify_scalar_hex.py": "100644:61464d07de04722e5be42e13028a08e5f4ecd38e"
+      },
+      "reviewed_file_blobs": {
+        "cases/recipes/generate.py": "90ed78a6b0bb7e8b62300c744ebf9fd7b232a03a",
+        "cases/scalar2d/generate.py": "a18e0d3b1480a65187f8b3e32c519325cc8168ab",
+        "cases/scalar3d/generate.py": "a009402b9d2638791f17731ae57009b84411e78d",
+        "include/eonsim/scalar_hex.hpp": "d800984f07bc9cda7568baf5c26bf01612443630",
+        "include/eonsim/scalar_hex_element.hpp": "8d3cfadccbb9c6379998acd964e9671054781b8a",
+        "include/eonsim/scalar_hex_layout.hpp": "da0e91c20de471c3fc133e0ca185f8f1a7010278",
+        "include/eonsim/scalar_hex_space.hpp": "57c652f3b14fa5fae834d0b74ea320bfd3cd0f98",
+        "src/fem/scalar_hex_layout.cpp": "ab82ffeceea381dc42e3ee1cc00cd7db9c3c29e7",
+        "src/fem/scalar_hex_space.cpp": "1d562e26d5ae93654729fbfff226a7129d0e1f48",
+        "src/mesh/scalar_hex_space_io.cpp": "de4e8bb0e74ec37a7bbb908263ded3f5f9e3a057",
+        "src/physics/scalar_hex.cpp": "f5962af42f5a879cc67c84ad1a41723b25fc7612",
+        "src/physics/scalar_hex_element.cpp": "2138d529025f284817d338307b9fab9e3797574d",
+        "tests/test_scalar_hex_reference.py": "50a86ecf6503a382ba70470dc38034ace5873bbb",
+        "tests/verify_scalar_hex.py": "61464d07de04722e5be42e13028a08e5f4ecd38e",
+        "tests/verify_scalar_hex_element.cpp": "d7c35d9b91bf326c211077e5c248a29b85ba8142",
+        "tests/verify_scalar_hex_layout.cpp": "817eaf9ee60e70f7f7cc7aac4d49e7e0557f4e0d"
+      }
+    },
+    "34ec812b2fdd7054d705e28fc41e0badc0ed031a": {
+      "tree": "e09f682f5951c6e96469c1d55ae9ab1c0ba58655",
+      "role": "Independently qualified loads and lifting test sources",
+      "base": "9f7ba4c83fe4dd12bcc858480fe7555d97f1b9cc",
+      "scope_sha256": "8f324fdf2773b7b07e36cc89160c4b9c7d802ac575a74d6638d09f20996e7510",
+      "scoped_files": 418,
+      "changes": {
+        "cmake/EONSimTests.cmake": "100644:28ff5d1003271d635d48948a8c8c3562b87e8c54",
+        "scripts/cloud/selection.json": "100644:395860b891bfa5fd25bd68758b1e0929a3309b68",
+        "src/physics/scalar_hex.cpp": "100644:f5962af42f5a879cc67c84ad1a41723b25fc7612",
+        "tests/verify_case_schema.py": "100644:c9f2eed84cd25be03ccecbc5fdf6b4f35561e64d",
+        "tests/verify_scalar_hex.py": "100644:ac98622208c3c6e1d59ca5d8d66bd5e12a469d00",
+        "tests/verify_scalar_hex_element.cpp": "100644:d44a517ccb2e20bd5b28a259f5becd0e2e9111e9"
+      },
+      "reviewed_file_blobs": {
+        "cases/recipes/generate.py": "90ed78a6b0bb7e8b62300c744ebf9fd7b232a03a",
+        "cases/scalar2d/generate.py": "a18e0d3b1480a65187f8b3e32c519325cc8168ab",
+        "cases/scalar3d/generate.py": "a009402b9d2638791f17731ae57009b84411e78d",
+        "include/eonsim/scalar_hex.hpp": "d800984f07bc9cda7568baf5c26bf01612443630",
+        "include/eonsim/scalar_hex_element.hpp": "8d3cfadccbb9c6379998acd964e9671054781b8a",
+        "include/eonsim/scalar_hex_layout.hpp": "da0e91c20de471c3fc133e0ca185f8f1a7010278",
+        "include/eonsim/scalar_hex_space.hpp": "57c652f3b14fa5fae834d0b74ea320bfd3cd0f98",
+        "src/fem/scalar_hex_layout.cpp": "ab82ffeceea381dc42e3ee1cc00cd7db9c3c29e7",
+        "src/fem/scalar_hex_space.cpp": "1d562e26d5ae93654729fbfff226a7129d0e1f48",
+        "src/mesh/scalar_hex_space_io.cpp": "de4e8bb0e74ec37a7bbb908263ded3f5f9e3a057",
+        "src/physics/scalar_hex.cpp": "f5962af42f5a879cc67c84ad1a41723b25fc7612",
+        "src/physics/scalar_hex_element.cpp": "2138d529025f284817d338307b9fab9e3797574d",
+        "tests/test_scalar_hex_reference.py": "50a86ecf6503a382ba70470dc38034ace5873bbb",
+        "tests/verify_scalar_hex.py": "ac98622208c3c6e1d59ca5d8d66bd5e12a469d00",
+        "tests/verify_scalar_hex_element.cpp": "d44a517ccb2e20bd5b28a259f5becd0e2e9111e9",
+        "tests/verify_scalar_hex_layout.cpp": "817eaf9ee60e70f7f7cc7aac4d49e7e0557f4e0d"
+      }
+    },
+    "69ed5e7060022765bcbda01880ae9b0d7b3c6d36": {
+      "tree": "466ab11e23f5e259255e0bb33ed12f4c3604ef8f",
+      "role": "Final schema and native plan binary (also G3 pre-fix input probe)",
+      "base": "90e2422ae923914df7a03f95fa372d53d5b2657d",
+      "scope_sha256": "d18856eabde3248b8810558b701b02d572183e196e27f1216b8e7db51ace25b7",
+      "scoped_files": 418,
+      "changes": {
+        "tests/verify_scalar3d.py": "100644:4de6bb38c040433c7f9b62ff38b2db7ad01f52e7"
+      },
+      "reviewed_file_blobs": {
+        "cases/recipes/README.md": "82fc3bee36fc636f1d5d4f67995166c0e0a69552",
+        "cases/recipes/generate.py": "808d3ca790293a1cf17e7e530142bfc91923ce39",
+        "docs/schema/eonsim-case-v1.schema.json": "02dfdc009dbc8ecd61f337d5f6eaff8e98e1d6aa",
+        "include/eonsim/problem_plan.hpp": "63e362ccc7471d5c000f2a0c52a426fbded0d762",
+        "src/core/config.cpp": "fd09cd1485aae31899599a467f3817712ab00b86",
+        "src/fem/problem_plan.cpp": "1dd2fef9597d05a82d73cb5e30d1a4308a4ea3f2",
+        "src/main.cpp": "ea616d90ebd0c6e40685562450cb50959b37876f",
+        "tests/test_case_schema.py": "c2ce4076885030fd56b06ad2f246176ef290cd89",
+        "tests/verify_case_schema.py": "66ee0c8c453ce3f9346bedba92fd7e2bddcbd073"
+      }
+    },
+    "c1869f4e677a9ddeedb39cd8a72497e95384ee6e": {
+      "tree": "dbb581ebb4cbdc2bfd2f0fede31fbb84abc03dfb",
+      "role": "Schema and native inspection gate with fixed scalar/elastic recipes",
+      "base": "90e2422ae923914df7a03f95fa372d53d5b2657d",
+      "scope_sha256": "6ff12d385edc2ed2a6c1e79d730f6a309c2f8fc2800ef38d938993a82292cf83",
+      "scoped_files": 418,
+      "changes": {
+        "tests/verify_case_schema.py": "100644:accc9eed574f9e0ab50f1b902bb0d430d7cb7d25",
+        "tests/verify_scalar3d.py": "100644:4de6bb38c040433c7f9b62ff38b2db7ad01f52e7"
+      },
+      "reviewed_file_blobs": {
+        "cases/recipes/README.md": "82fc3bee36fc636f1d5d4f67995166c0e0a69552",
+        "cases/recipes/generate.py": "808d3ca790293a1cf17e7e530142bfc91923ce39",
+        "docs/schema/eonsim-case-v1.schema.json": "02dfdc009dbc8ecd61f337d5f6eaff8e98e1d6aa",
+        "include/eonsim/problem_plan.hpp": "63e362ccc7471d5c000f2a0c52a426fbded0d762",
+        "src/core/config.cpp": "fd09cd1485aae31899599a467f3817712ab00b86",
+        "src/fem/problem_plan.cpp": "1dd2fef9597d05a82d73cb5e30d1a4308a4ea3f2",
+        "src/main.cpp": "ea616d90ebd0c6e40685562450cb50959b37876f",
+        "tests/test_case_schema.py": "c2ce4076885030fd56b06ad2f246176ef290cd89",
+        "tests/verify_case_schema.py": "accc9eed574f9e0ab50f1b902bb0d430d7cb7d25"
+      }
+    }
+  },
+  "public_blobs": {
+    "01c7dfa767bb72ca7c7051e1c530474aeb40df82": {
+      "commit": "9f7ba4c83fe4dd12bcc858480fe7555d97f1b9cc",
+      "path": "cmake/EONSimTests.cmake"
+    },
+    "02bfaa2b77fb3f495f189c1467ca1ceb5c417308": {
+      "commit": "e6a4464d3d0f1513d181622aa6a8485701085869",
+      "path": "include/eonsim/time_step.hpp"
+    },
+    "04e85a17b301b914360741cf532f52fb18db6198": {
+      "commit": "9f7ba4c83fe4dd12bcc858480fe7555d97f1b9cc",
+      "path": "scripts/cloud/selection.json"
+    },
+    "08b4d69589b163f9f4c4021d22afee798b1301fe": {
+      "commit": "8d13a6d1ab80c436e5f2903ad3ef0f3667c81049",
+      "path": "tests/verify_scalar3d_element.cpp"
+    },
+    "0d151fc0feec31b0130ea80ee4aa1ddb6f566e20": {
+      "commit": "8d13a6d1ab80c436e5f2903ad3ef0f3667c81049",
+      "path": "tests/verify_reference_interface.cpp"
+    },
+    "0df5732670690f2ef86b5a589f695bc2abf8d7f5": {
+      "commit": "e6a4464d3d0f1513d181622aa6a8485701085869",
+      "path": "src/mesh/gmsh3d.cpp"
+    },
+    "11a7bda1630220a79dfd7b049a57451d3cfb920a": {
+      "commit": "8d13a6d1ab80c436e5f2903ad3ef0f3667c81049",
+      "path": "src/mesh/reference_projection.cpp"
+    },
+    "189eabada7d8767e36394ee534f66adaefaa3de3": {
+      "commit": "b47db77bb458d3838530de78ae14d804b0bf8c66",
+      "path": "include/eonsim/mesh.hpp"
+    },
+    "1d562e26d5ae93654729fbfff226a7129d0e1f48": {
+      "commit": "8d13a6d1ab80c436e5f2903ad3ef0f3667c81049",
+      "path": "src/fem/scalar_hex_space.cpp"
+    },
+    "1fac62600e673e0625b35610cafff9d825190f12": {
+      "commit": "9f7ba4c83fe4dd12bcc858480fe7555d97f1b9cc",
+      "path": "include/eonsim/reference_interface.hpp"
+    },
+    "2138d529025f284817d338307b9fab9e3797574d": {
+      "commit": "8d13a6d1ab80c436e5f2903ad3ef0f3667c81049",
+      "path": "src/physics/scalar_hex_element.cpp"
+    },
+    "23114b7be44653604e3fefc990f4e6ea6d46a902": {
+      "commit": "8d13a6d1ab80c436e5f2903ad3ef0f3667c81049",
+      "path": "tests/verify_scalar3d_mesh.cpp"
+    },
+    "27f1564ff735130e8f6da0fcc2bf52948b9122ed": {
+      "commit": "8d13a6d1ab80c436e5f2903ad3ef0f3667c81049",
+      "path": "tests/test_stokes2d_reference.py"
+    },
+    "281d93c6a50cbabd9cb8d2a3359a667188ab03e0": {
+      "commit": "e6a4464d3d0f1513d181622aa6a8485701085869",
+      "path": "include/eonsim/scalar3d_config.hpp"
+    },
+    "28ff5d1003271d635d48948a8c8c3562b87e8c54": {
+      "commit": "8256572f79f2e4eb8b0d308334c57d950ab5af99",
+      "path": "cmake/EONSimTests.cmake"
+    },
+    "2c65f9d9fd6fbfc697399d368d01944782b01b07": {
+      "commit": "e6a4464d3d0f1513d181622aa6a8485701085869",
+      "path": "src/physics/scalar3d.cpp"
+    },
+    "37a873d3e64138965fc5a78cfb82b62a743c0b55": {
+      "commit": "8d13a6d1ab80c436e5f2903ad3ef0f3667c81049",
+      "path": "src/fem/trace_search.cpp"
+    },
+    "384aa8f22471cb1a46a4827cbe17e608575fa88e": {
+      "commit": "8d13a6d1ab80c436e5f2903ad3ef0f3667c81049",
+      "path": "tests/test_scalar3d_reference.py"
+    },
+    "3b579e074f6b13223a7fcf44e64192b36ad6649e": {
+      "commit": "9f7ba4c83fe4dd12bcc858480fe7555d97f1b9cc",
+      "path": "tests/verify_scalar3d.py"
+    },
+    "3b6ce76ac8b46d89a01f65d8161f15af0731f908": {
+      "commit": "b47db77bb458d3838530de78ae14d804b0bf8c66",
+      "path": "src/mesh/partition.cpp"
+    },
+    "3ccf594eabd7f6d63adb793726d6e8361536134b": {
+      "commit": "8d13a6d1ab80c436e5f2903ad3ef0f3667c81049",
+      "path": "src/physics/scalar_hex.cpp"
+    },
+    "4357c35b75cc48ebcc9a33d27abc8c3af3d24b35": {
+      "commit": "8d13a6d1ab80c436e5f2903ad3ef0f3667c81049",
+      "path": "cases/scalar3d/hex_prism_patch.yaml"
+    },
+    "45a8b55a1abf08c2e2e9ad1737edc7b90afd1727": {
+      "commit": "8256572f79f2e4eb8b0d308334c57d950ab5af99",
+      "path": "src/physics/fsi.cpp"
+    },
+    "52dc99e121378fb7d704e01c559b9c5212a09e80": {
+      "commit": "9f7ba4c83fe4dd12bcc858480fe7555d97f1b9cc",
+      "path": "src/physics/fsi/assembly.hpp"
+    },
+    "57c652f3b14fa5fae834d0b74ea320bfd3cd0f98": {
+      "commit": "8d13a6d1ab80c436e5f2903ad3ef0f3667c81049",
+      "path": "include/eonsim/scalar_hex_space.hpp"
+    },
+    "593a879f34c7873c7772c66795b9e8629516d614": {
+      "commit": "9f7ba4c83fe4dd12bcc858480fe7555d97f1b9cc",
+      "path": "tests/verify_stokes2d.py"
+    },
+    "5c23bb162f6c37f440026cd334a40a3a3f57c278": {
+      "commit": "8d13a6d1ab80c436e5f2903ad3ef0f3667c81049",
+      "path": "src/fem/scalar3d_element.cpp"
+    },
+    "5de6aa91567c72708f51809b21e078cbe1162951": {
+      "commit": "8d13a6d1ab80c436e5f2903ad3ef0f3667c81049",
+      "path": "cases/fsi/generate_nonmatching.py"
+    },
+    "5f4d046682ab7bc03f5b24bb48d6e0dda4d9e76d": {
+      "commit": "8d13a6d1ab80c436e5f2903ad3ef0f3667c81049",
+      "path": "cases/stokes2d/patch.yaml"
+    },
+    "620a1226f6b85c5d0d2aa01aeb40aadfe504b714": {
+      "commit": "8d13a6d1ab80c436e5f2903ad3ef0f3667c81049",
+      "path": "tests/verify_stokes2d_layout.cpp"
+    },
+    "6330fa84179f875247289edb3dd25fb79f830f73": {
+      "commit": "8d13a6d1ab80c436e5f2903ad3ef0f3667c81049",
+      "path": "src/mesh/mesh_import.cpp"
+    },
+    "6d9e665eccd0102b40f4d0b7216a7f3b50ace560": {
+      "commit": "9f7ba4c83fe4dd12bcc858480fe7555d97f1b9cc",
+      "path": "src/physics/reference_interface.cpp"
+    },
+    "708ab8f8554de5fe925cb9cd8d8430d7500fd026": {
+      "commit": "22d78808756bc7db861b578671d4e7e16b7e0bd6",
+      "path": "tests/verify_scalar3d.py"
+    },
+    "74e5fef51030284c48417c6284b3f8852ac8fc9d": {
+      "commit": "8d13a6d1ab80c436e5f2903ad3ef0f3667c81049",
+      "path": "tests/verify_nonmatching_output.cpp"
+    },
+    "782342baa0fdaf002c9ad77d3fb99569b60118dc": {
+      "commit": "9f7ba4c83fe4dd12bcc858480fe7555d97f1b9cc",
+      "path": "src/physics/scalar_p2.cpp"
+    },
+    "7d996ce8276aed7fe7d00ae05011a00cc050743a": {
+      "commit": "9f7ba4c83fe4dd12bcc858480fe7555d97f1b9cc",
+      "path": "tests/verify_reference_interface.py"
+    },
+    "7f8bf44ba4e367d963389ca5576d888042e65a95": {
+      "commit": "9f7ba4c83fe4dd12bcc858480fe7555d97f1b9cc",
+      "path": "src/physics/fsi.cpp"
+    },
+    "8d076738bc0486aae945838b95c31ec464719036": {
+      "commit": "8d13a6d1ab80c436e5f2903ad3ef0f3667c81049",
+      "path": "src/physics/fsi/assembly.hpp"
+    },
+    "8d3cfadccbb9c6379998acd964e9671054781b8a": {
+      "commit": "8d13a6d1ab80c436e5f2903ad3ef0f3667c81049",
+      "path": "include/eonsim/scalar_hex_element.hpp"
+    },
+    "8f752fe87c8f8215d2a10f3337b7e2f4a3e49918": {
+      "commit": "8d13a6d1ab80c436e5f2903ad3ef0f3667c81049",
+      "path": "cases/stokes2d/manufactured.yaml"
+    },
+    "911ab895a47b043c22e449357951a28d5b5d0086": {
+      "commit": "9f7ba4c83fe4dd12bcc858480fe7555d97f1b9cc",
+      "path": "tests/verify_nonmatching_fsi.py"
+    },
+    "9bdf12888dd8dfd8ab1f4fda2c4d0b16c27dddf4": {
+      "commit": "8d13a6d1ab80c436e5f2903ad3ef0f3667c81049",
+      "path": "src/mesh/gmsh3d.cpp"
+    },
+    "a009402b9d2638791f17731ae57009b84411e78d": {
+      "commit": "8d13a6d1ab80c436e5f2903ad3ef0f3667c81049",
+      "path": "cases/scalar3d/generate.py"
+    },
+    "a468978813c2bc5ac671399d9af529fb840da1b8": {
+      "commit": "8d13a6d1ab80c436e5f2903ad3ef0f3667c81049",
+      "path": "src/physics/fsi/assembly.cpp"
+    },
+    "a6f1573199c92f000951503eab8e7f956319c260": {
+      "commit": "9f7ba4c83fe4dd12bcc858480fe7555d97f1b9cc",
+      "path": "src/physics/fsi_output.cpp"
+    },
+    "ac98622208c3c6e1d59ca5d8d66bd5e12a469d00": {
+      "commit": "8256572f79f2e4eb8b0d308334c57d950ab5af99",
+      "path": "tests/verify_scalar_hex.py"
+    },
+    "accc9eed574f9e0ab50f1b902bb0d430d7cb7d25": {
+      "commit": "22d78808756bc7db861b578671d4e7e16b7e0bd6",
+      "path": "tests/verify_case_schema.py"
+    },
+    "b2fc7510ce659a22240e5fb06026de82802a0575": {
+      "commit": "8d13a6d1ab80c436e5f2903ad3ef0f3667c81049",
+      "path": "cases/scalar3d/hex_prism.msh"
+    },
+    "be5d9e023071cd3f69dac4f000da769c60dc9dd5": {
+      "commit": "9f7ba4c83fe4dd12bcc858480fe7555d97f1b9cc",
+      "path": "tests/verify_nonmatching_output.py"
+    },
+    "cc0b39d2d226f0f54d6660cfb632d02dc409701b": {
+      "commit": "e6a4464d3d0f1513d181622aa6a8485701085869",
+      "path": "tests/verify_scalar3d.py"
+    },
+    "ccbf20ab94ddc54519ca8bc69ac5f1f8150402f6": {
+      "commit": "8d13a6d1ab80c436e5f2903ad3ef0f3667c81049",
+      "path": "include/eonsim/scalar3d_element.hpp"
+    },
+    "d44a517ccb2e20bd5b28a259f5becd0e2e9111e9": {
+      "commit": "8d13a6d1ab80c436e5f2903ad3ef0f3667c81049",
+      "path": "tests/verify_scalar_hex_element.cpp"
+    },
+    "d800984f07bc9cda7568baf5c26bf01612443630": {
+      "commit": "8d13a6d1ab80c436e5f2903ad3ef0f3667c81049",
+      "path": "include/eonsim/scalar_hex.hpp"
+    },
+    "d966fa62d855bb143c76a5a3851e1953783fca9f": {
+      "commit": "e6a4464d3d0f1513d181622aa6a8485701085869",
+      "path": "include/eonsim/scalar3d.hpp"
+    },
+    "ddcba35b9b927df0559ebffb4a7e2b9cddd9baae": {
+      "commit": "22d78808756bc7db861b578671d4e7e16b7e0bd6",
+      "path": "tests/verify_scalar_hex.py"
+    },
+    "de4e8bb0e74ec37a7bbb908263ded3f5f9e3a057": {
+      "commit": "8d13a6d1ab80c436e5f2903ad3ef0f3667c81049",
+      "path": "src/mesh/scalar_hex_space_io.cpp"
+    },
+    "e7a1608fa430d9d34d5c94014ec1a62776ff1241": {
+      "commit": "8d13a6d1ab80c436e5f2903ad3ef0f3667c81049",
+      "path": "include/eonsim/mesh_import.hpp"
+    },
+    "edfb596588c5baed0051a4e291e2c46a3b59fe71": {
+      "commit": "9f7ba4c83fe4dd12bcc858480fe7555d97f1b9cc",
+      "path": "tests/test_ci_selection.py"
+    },
+    "f8b829d468418d5ccf9206084f630577824240a1": {
+      "commit": "8d13a6d1ab80c436e5f2903ad3ef0f3667c81049",
+      "path": "tests/verify_stokes2d_element.cpp"
+    },
+    "f8ee7642b517c07c28e6d67b13d91fb90f74a851": {
+      "commit": "9f7ba4c83fe4dd12bcc858480fe7555d97f1b9cc",
+      "path": "src/physics/fsi/assembly.cpp"
+    },
+    "fab575464fd1cdd300fd66573901ac0039725d7c": {
+      "commit": "e6a4464d3d0f1513d181622aa6a8485701085869",
+      "path": "src/physics/fsi/state.cpp"
+    },
+    "fee84ad2ebeb23712f37d2e1a2d3e4fada431c74": {
+      "commit": "9f7ba4c83fe4dd12bcc858480fe7555d97f1b9cc",
+      "path": "src/physics/scalar2d.cpp"
+    }
+  },
+  "patch_blobs": {
+    "eb1b2cc6c5c57a99f5aebe853adc09438cc0309a": {
+      "patch": "patches/eb1b2cc6c5c57a99f5aebe853adc09438cc0309a.patch",
+      "base": "22d78808756bc7db861b578671d4e7e16b7e0bd6",
+      "path": "tests/verify_nonmatching_fsi.py"
+    },
+    "4840b8f29d21dc32e3c0c4fedb9a0d4637681400": {
+      "patch": "patches/4840b8f29d21dc32e3c0c4fedb9a0d4637681400.patch",
+      "base": "22d78808756bc7db861b578671d4e7e16b7e0bd6",
+      "path": "tests/verify_reference_interface.py"
+    },
+    "8e01d58b81a14a95472dfac29f868f365463f6d6": {
+      "patch": "patches/8e01d58b81a14a95472dfac29f868f365463f6d6.patch",
+      "base": "22d78808756bc7db861b578671d4e7e16b7e0bd6",
+      "path": "tests/test_scalar_time_reaction_reference.py"
+    },
+    "207908a1227e7b22b75e60dc46adfc4ca4a13ef3": {
+      "patch": "patches/207908a1227e7b22b75e60dc46adfc4ca4a13ef3.patch",
+      "base": "22d78808756bc7db861b578671d4e7e16b7e0bd6",
+      "path": "tests/verify_scalar_time_reaction.py"
+    },
+    "abc09833197be47f492fa5373d84857b27b48040": {
+      "patch": "patches/abc09833197be47f492fa5373d84857b27b48040.patch",
+      "base": "9f7ba4c83fe4dd12bcc858480fe7555d97f1b9cc",
+      "path": "src/physics/scalar_hex.cpp"
+    },
+    "e0eaa8cb612f34a1fe08caefea6d31787595d149": {
+      "patch": "patches/e0eaa8cb612f34a1fe08caefea6d31787595d149.patch",
+      "base": "e6a4464d3d0f1513d181622aa6a8485701085869",
+      "path": "tests/verify_scalar3d.py"
+    },
+    "66255bed15fc3a3feb171560040838430e37703a": {
+      "patch": "patches/66255bed15fc3a3feb171560040838430e37703a.patch",
+      "base": "22d78808756bc7db861b578671d4e7e16b7e0bd6",
+      "path": "tests/verify_scalar3d.py"
+    },
+    "340d63d90a494af30679a43d716dffcb2ea92eeb": {
+      "patch": "patches/340d63d90a494af30679a43d716dffcb2ea92eeb.patch",
+      "base": "9f7ba4c83fe4dd12bcc858480fe7555d97f1b9cc",
+      "path": "src/physics/fsi.cpp"
+    },
+    "c5750d9802828bcecdd650f559356e55b2c7a63e": {
+      "patch": "patches/c5750d9802828bcecdd650f559356e55b2c7a63e.patch",
+      "base": "8256572f79f2e4eb8b0d308334c57d950ab5af99",
+      "path": "tests/verify_nonmatching_fsi.py"
+    },
+    "436c646ba2e45e1b776d00e755883b618b26509e": {
+      "patch": "patches/436c646ba2e45e1b776d00e755883b618b26509e.patch",
+      "base": "22d78808756bc7db861b578671d4e7e16b7e0bd6",
+      "path": "tests/verify_reference_interface.cpp"
+    },
+    "de3d8e8b418a7778ff15d52019fb7a1158a4bac0": {
+      "patch": "patches/de3d8e8b418a7778ff15d52019fb7a1158a4bac0.patch",
+      "base": "22d78808756bc7db861b578671d4e7e16b7e0bd6",
+      "path": "include/eonsim/scalar_hex_layout.hpp"
+    },
+    "a82eb78e48939ce52a5bbcbbe41ab23e99cb6d87": {
+      "patch": "patches/a82eb78e48939ce52a5bbcbbe41ab23e99cb6d87.patch",
+      "base": "22d78808756bc7db861b578671d4e7e16b7e0bd6",
+      "path": "src/fem/scalar_hex_layout.cpp"
+    },
+    "1f3dd04ffd43ca3530f59aa3eb0062351be4d3ff": {
+      "patch": "patches/1f3dd04ffd43ca3530f59aa3eb0062351be4d3ff.patch",
+      "base": "22d78808756bc7db861b578671d4e7e16b7e0bd6",
+      "path": "src/physics/fsi.cpp"
+    },
+    "f3a788b26bdfce8fcdc522c39387d1f041318f0e": {
+      "patch": "patches/f3a788b26bdfce8fcdc522c39387d1f041318f0e.patch",
+      "base": "9f7ba4c83fe4dd12bcc858480fe7555d97f1b9cc",
+      "path": "src/physics/scalar_hex.cpp"
+    },
+    "c9f2eed84cd25be03ccecbc5fdf6b4f35561e64d": {
+      "patch": "patches/c9f2eed84cd25be03ccecbc5fdf6b4f35561e64d.patch",
+      "base": "9f7ba4c83fe4dd12bcc858480fe7555d97f1b9cc",
+      "path": "tests/verify_case_schema.py"
+    },
+    "ad66c878f0129bdaee6961e24035ec1de4e38f89": {
+      "patch": "patches/ad66c878f0129bdaee6961e24035ec1de4e38f89.patch",
+      "base": "8d13a6d1ab80c436e5f2903ad3ef0f3667c81049",
+      "path": "tests/verify_nonmatching_fsi.py"
+    },
+    "facd3e11dc84639851bb0c8296c529e1db92a340": {
+      "patch": "patches/facd3e11dc84639851bb0c8296c529e1db92a340.patch",
+      "base": "8d13a6d1ab80c436e5f2903ad3ef0f3667c81049",
+      "path": "tests/verify_reference_interface.py"
+    },
+    "b1057a0599007a6c69ff01786ae232aa0d1108f5": {
+      "patch": "patches/b1057a0599007a6c69ff01786ae232aa0d1108f5.patch",
+      "base": "22d78808756bc7db861b578671d4e7e16b7e0bd6",
+      "path": "src/mesh/mesh_import.cpp"
+    },
+    "9e05d7dd8de9a768697243048a4d6910b7f8de7a": {
+      "patch": "patches/9e05d7dd8de9a768697243048a4d6910b7f8de7a.patch",
+      "base": "b47db77bb458d3838530de78ae14d804b0bf8c66",
+      "path": "src/physics/scalar3d.cpp"
+    },
+    "079277ae9d5c27e2e7665b269d73d8e40a1ed025": {
+      "patch": "patches/079277ae9d5c27e2e7665b269d73d8e40a1ed025.patch",
+      "base": "9f7ba4c83fe4dd12bcc858480fe7555d97f1b9cc",
+      "path": "src/physics/scalar_hex.cpp"
+    },
+    "19fca5616843817e97e2f0382287b26d07ad0072": {
+      "patch": "patches/19fca5616843817e97e2f0382287b26d07ad0072.patch",
+      "base": "e6a4464d3d0f1513d181622aa6a8485701085869",
+      "path": "src/physics/stokes2d.cpp"
+    },
+    "395860b891bfa5fd25bd68758b1e0929a3309b68": {
+      "patch": "patches/395860b891bfa5fd25bd68758b1e0929a3309b68.patch",
+      "base": "22d78808756bc7db861b578671d4e7e16b7e0bd6",
+      "path": "scripts/cloud/selection.json"
+    },
+    "f5962af42f5a879cc67c84ad1a41723b25fc7612": {
+      "patch": "patches/f5962af42f5a879cc67c84ad1a41723b25fc7612.patch",
+      "base": "8256572f79f2e4eb8b0d308334c57d950ab5af99",
+      "path": "src/physics/scalar_hex.cpp"
+    },
+    "61464d07de04722e5be42e13028a08e5f4ecd38e": {
+      "patch": "patches/61464d07de04722e5be42e13028a08e5f4ecd38e.patch",
+      "base": "8256572f79f2e4eb8b0d308334c57d950ab5af99",
+      "path": "tests/verify_scalar_hex.py"
+    },
+    "4de6bb38c040433c7f9b62ff38b2db7ad01f52e7": {
+      "patch": "patches/4de6bb38c040433c7f9b62ff38b2db7ad01f52e7.patch",
+      "base": "8256572f79f2e4eb8b0d308334c57d950ab5af99",
+      "path": "tests/verify_scalar3d.py"
+    },
+    "965f607a10451156a3ad35bbacbd3e6ae123369d": {
+      "base": "3b8aee80ec3e9af5ad1cee6a66dd7f11813b9c75",
+      "path": "tests/verify_scalar_time_robin_restart.py",
+      "patch": "patches/965f607a10451156a3ad35bbacbd3e6ae123369d.patch"
+    }
+  },
+  "published_integrations": {
+    "e6a4464d3d0f1513d181622aa6a8485701085869": "e6a4464d3d0f1513d181622aa6a8485701085869",
+    "4b2f4010bd5e060de85a467dc973428123422edf": "9f7ba4c83fe4dd12bcc858480fe7555d97f1b9cc",
+    "b2163193d27bf072ece11f694968b7f4485a1d0a": "8256572f79f2e4eb8b0d308334c57d950ab5af99",
+    "9d354d403a04c604749cb918a22613b833148294": "90e2422ae923914df7a03f95fa372d53d5b2657d",
+    "7d9fd61619fd3a8c9e1851ed8e80a8fba175e518": "22d78808756bc7db861b578671d4e7e16b7e0bd6",
+    "6835d4976dc459c5d025e66b48905560fe8b2071": "8d13a6d1ab80c436e5f2903ad3ef0f3667c81049"
+  }
+}

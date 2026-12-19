@@ -1,0 +1,318 @@
+#include "../../core/collective_stage.hpp"
+#include "linear_policy.hpp"
+#include "eonsim/deflated_fgmres.hpp"
+#include <algorithm>
+#include <array>
+#include <chrono>
+#include <cmath>
+#include <cstring>
+#include <limits>
+#include <stdexcept>
+
+namespace eonsim::nonlinear_detail {
+namespace {
+constexpr PetscInt max_recycle=32;
+using VecHandles=std::array<Vec,max_recycle>;
+using DotValues=std::array<PetscScalar,max_recycle>;
+}
+
+bool LinearPolicy::active() const { return inexact||capacity>0||deflation_capacity>0||predict_newton>0; }
+
+void LinearPolicy::initialize(MPI_Comm comm,KSP ksp,Vec prototype,bool eligible,bool prediction_eligible) {
+    PetscBool requested=PETSC_FALSE;
+    EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-nonlinear_inexact_newton",&requested,nullptr));
+    EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-nonlinear_step_predict_newton",&predict_newton,nullptr));
+    EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-nonlinear_krylov_recycle",&capacity,nullptr));
+    EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-nonlinear_krylov_deflation",&deflation_capacity,nullptr));
+    EONSIM_PETSC(PetscOptionsGetReal(nullptr,nullptr,"-nonlinear_forcing_initial",&initial_eta,nullptr));
+    EONSIM_PETSC(PetscOptionsGetReal(nullptr,nullptr,"-nonlinear_forcing_max",&maximum_eta,nullptr));
+    EONSIM_PETSC(PetscOptionsGetReal(nullptr,nullptr,"-nonlinear_forcing_gamma",&gamma,nullptr));
+    EONSIM_PETSC(PetscOptionsGetReal(nullptr,nullptr,"-nonlinear_forcing_alpha",&alpha,nullptr));
+    EONSIM_PETSC(KSPGetTolerances(ksp,&base_rtol,&base_atol,&base_dtol,&maximum_iterations));
+    EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-nonlinear_step_predict_history",&history_depth,nullptr));
+    const double values[]={double(requested),double(capacity),initial_eta,maximum_eta,gamma,alpha,double(deflation_capacity),double(predict_newton),double(history_depth)};
+    double low[9]{},high[9]{};
+    collective::check(comm,MPI_Allreduce(values,low,9,MPI_DOUBLE,MPI_MIN,comm));
+    collective::check(comm,MPI_Allreduce(values,high,9,MPI_DOUBLE,MPI_MAX,comm));
+    KSPType type=nullptr; PetscBool scaled=PETSC_FALSE,nonzero=PETSC_FALSE,knoll=PETSC_FALSE;
+    EONSIM_PETSC(KSPGetType(ksp,&type)); EONSIM_PETSC(KSPGetDiagonalScale(ksp,&scaled));
+    EONSIM_PETSC(KSPGetInitialGuessNonzero(ksp,&nonzero)); EONSIM_PETSC(KSPGetInitialGuessKnoll(ksp,&knoll));
+    bool other_guess=false;
+    for(const char* name:{"-ksp_guess_type","-ksp_fischer_guess"}) {
+        PetscBool found=PETSC_FALSE; EONSIM_PETSC(PetscOptionsHasName(nullptr,nullptr,name,&found));
+        other_guess=other_guess||found;
+    }
+    bool valid=std::equal(low,low+9,high)&&(history_depth==1||(history_depth==2&&predict_newton>0))&&
+        capacity>=0&&capacity<=max_recycle&&
+        deflation_capacity>=0&&deflation_capacity<=max_recycle&&!(capacity&&deflation_capacity)&&
+        std::isfinite(initial_eta)&&std::isfinite(maximum_eta)&&std::isfinite(gamma)&&std::isfinite(alpha)&&
+        initial_eta>0&&initial_eta<=maximum_eta&&maximum_eta<1&&gamma>0&&gamma<=1&&alpha>1&&alpha<=2;
+    if(requested||capacity||deflation_capacity||predict_newton) valid=valid&&eligible&&!scaled&&type&&
+        (std::strcmp(type,KSPFGMRES)==0||std::strcmp(type,KSPPIPEFGMRES)==0);
+    if(deflation_capacity) valid=valid&&type&&std::strcmp(type,KSPFGMRES)==0;
+    valid=valid&&predict_newton>=0&&predict_newton<=std::numeric_limits<int>::max()&&(!predict_newton||
+        (prediction_eligible&&!requested&&!capacity&&!deflation_capacity));
+    if(requested) valid=valid&&base_rtol>0&&base_rtol<=initial_eta;
+    if(capacity||deflation_capacity||predict_newton) valid=valid&&!nonzero&&!knoll&&!other_guess;
+    int invalid=!valid,any=0; collective::check(comm,MPI_Allreduce(&invalid,&any,1,MPI_INT,MPI_MAX,comm));
+    if(any&&(high[8]!=1||low[8]!=1)) throw std::runtime_error("History depth two requires a consistent eligible step predictor");
+    if(any&&(high[7]!=0||low[7]!=0)) throw std::runtime_error("Step prediction requires one consistent positive Newton index, fresh assembled unscaled flexible GMRES with original-residual verification and no competing forcing/guess");
+    if(any) throw std::runtime_error("Inexact Newton/recycling requires ordinary fresh Newton, flexible GMRES, identical bounded forcing options, no diagonal scaling or conflicting initial-guess policy; deflation requires fgmres and cannot combine with correction warm starts");
+    inexact=requested;
+    if(active()) EONSIM_PETSC(VecDuplicate(prototype,residual.put()));
+}
+
+void LinearPolicy::reset_forcing(KSP ksp) {
+    previous_rhs=0; previous_eta=initial_eta;
+    requested_rtol=base_rtol;
+    if(inexact) EONSIM_PETSC(KSPSetTolerances(ksp,base_rtol,base_atol,base_dtol,maximum_iterations));
+}
+
+void LinearPolicy::begin_solve(KSP ksp) {
+    forcing_solves=projections=dot_batches=dot_products=vector_creations=0; seconds=0;
+    reset_forcing(ksp);
+    if(deflation_capacity) { PC pc=nullptr; EONSIM_PETSC(KSPGetPC(ksp,&pc)); reset_deflated_fgmres_stats(pc); }
+}
+
+void LinearPolicy::invalidate_prediction() {
+    writing_step=stored_step=0;
+    can_predict=selected=keep_previous=have_pair=false;
+}
+
+void LinearPolicy::begin_prediction(MPI_Comm comm,const NonlinearAssemblyPhases& phases,
+                                    const std::vector<double>& prescribed) {
+    const auto finite=[](const auto& values) {
+        return std::all_of(values.begin(),values.end(),[](double value){return std::isfinite(value);});
+    };
+    const bool eligible=phases.step>0&&phases.attempt==1&&phases.prediction_context&&
+        !phases.preconditioner_context.empty()&&finite(*phases.prediction_context)&&
+        finite(phases.preconditioner_context)&&finite(prescribed);
+    const bool adjacent=eligible&&stored_step>0&&stored_step==phases.step-1&&
+        previous_time==phases.preconditioner_context&&previous_prescribed==prescribed&&
+        previous_context==phases.prediction_context;
+    const int local[]={eligible,adjacent,adjacent&&have_pair};
+    int all[3]{};
+    if(MPI_Allreduce(local,all,3,MPI_INT,MPI_MIN,comm)!=MPI_SUCCESS)
+        throw std::runtime_error("Step prediction context check failed");
+    invalidate_prediction();
+    prediction_rhs=prediction_residual=-1;
+    if(!all[0]) return;
+    can_predict=all[1];
+    keep_previous=history_depth==2&&can_predict;
+    have_pair=all[2];
+    writing_step=phases.step;
+    previous_time=phases.preconditioner_context;
+    previous_prescribed=prescribed;
+    previous_context=phases.prediction_context;
+}
+
+void LinearPolicy::accept_guess(KSP ksp,Mat a,Vec b,Vec x,PetscReal rhs,bool have_direction) {
+    EONSIM_PETSC(MatMult(a,x,residual.get()));
+    EONSIM_PETSC(VecAXPY(residual.get(),-1.,b));
+    PetscReal norm=0;
+    EONSIM_PETSC(VecNorm(residual.get(),NORM_2,&norm));
+    if(predict_newton) prediction_residual=norm;
+    if(have_direction&&std::isfinite(norm)&&norm<rhs) {
+        EONSIM_PETSC(KSPSetInitialGuessNonzero(ksp,PETSC_TRUE));
+        ++projections;
+    } else EONSIM_PETSC(VecSet(x,0.));
+}
+
+void LinearPolicy::before(KSP ksp,Vec b,Vec x) {
+    if(!active()) return;
+    if(predict_newton) {
+        // Clear the flag even on other Newton ordinals and on a rebuild retry.
+        EONSIM_PETSC(KSPSetInitialGuessNonzero(ksp,PETSC_FALSE));
+        if(!selected||!can_predict) return;
+        can_predict=false;
+        const auto start=std::chrono::steady_clock::now();
+        EONSIM_PETSC(VecSet(x,0.));
+        Mat a=nullptr;
+        EONSIM_PETSC(KSPGetOperators(ksp,&a,nullptr));
+        EONSIM_PETSC(MatMult(a,previous_step_direction.get(),residual.get()));
+        PetscReal image_norm=0,rhs=0;
+        EONSIM_PETSC(VecNorm(residual.get(),NORM_2,&image_norm));
+        EONSIM_PETSC(VecNorm(b,NORM_2,&rhs));
+        prediction_rhs=rhs;
+        if(std::isfinite(rhs)&&rhs>0&&std::isfinite(image_norm)&&image_norm>=std::numeric_limits<PetscReal>::min()) {
+            EONSIM_PETSC(VecScale(residual.get(),1./image_norm));
+            PetscScalar dot=0;
+            EONSIM_PETSC(VecDot(b,residual.get(),&dot));
+            ++dot_batches; ++dot_products;
+            const auto scale=dot/image_norm;
+            if(!PetscIsInfOrNanScalar(scale)) {
+                EONSIM_PETSC(VecCopy(previous_step_direction.get(),x));
+                EONSIM_PETSC(VecScale(x,scale));
+                if(have_pair) {
+                    // Reapply the current A. Residual contains q1=A*d1/||A*d1||.
+                    // Orthogonalize twice and accumulate the matching d1 coefficient.
+                    if(!older_image.get()) {
+                        EONSIM_PETSC(VecDuplicate(x,older_image.put()));
+                        ++vector_creations;
+                    }
+                    Vec w=older_image.get();
+                    EONSIM_PETSC(MatMult(a,older_direction.get(),w));
+                    PetscReal original=0,length=0;
+                    EONSIM_PETSC(VecNorm(w,NORM_2,&original));
+                    if(std::isfinite(original)&&original>std::numeric_limits<PetscReal>::min()) {
+                        PetscScalar beta=0;
+                        for(int pass=0;pass<2;++pass) {
+                            PetscScalar part=0;
+                            EONSIM_PETSC(VecDot(w,residual.get(),&part));
+                            ++dot_batches; ++dot_products;
+                            beta+=part;
+                            EONSIM_PETSC(VecAXPY(w,-part,residual.get()));
+                        }
+                        EONSIM_PETSC(VecNorm(w,NORM_2,&length));
+                        if(std::isfinite(length)&&length>std::sqrt(PETSC_MACHINE_EPSILON)*original) {
+                            EONSIM_PETSC(VecScale(w,1./length));
+                            PetscScalar gamma=0;
+                            EONSIM_PETSC(VecDot(b,w,&gamma));
+                            ++dot_batches; ++dot_products;
+                            gamma/=length;
+                            const auto adjust=-gamma*(beta/image_norm);
+                            if(!PetscIsInfOrNanScalar(gamma)&&!PetscIsInfOrNanScalar(adjust)) {
+                                EONSIM_PETSC(VecAXPY(x,gamma,older_direction.get()));
+                                EONSIM_PETSC(VecAXPY(x,adjust,previous_step_direction.get()));
+                            }
+                        }
+                    }
+                }
+                accept_guess(ksp,a,b,x,rhs,true);
+            }
+        }
+        seconds+=std::chrono::duration<double>(std::chrono::steady_clock::now()-start).count();
+        return;
+    }
+    PetscReal rhs=0; EONSIM_PETSC(VecNorm(b,NORM_2,&rhs));
+    if(!std::isfinite(rhs)) throw std::runtime_error("Nonfinite inexact Newton right-hand side");
+    if(inexact) {
+        double eta=initial_eta;
+        if(previous_rhs>0) {
+            eta=gamma*std::pow(rhs/previous_rhs,alpha);
+            // EW-II safeguard avoids an abrupt oversolve after a single
+            // unusually successful Newton step; the original tolerance
+            // is the lower bound, never a relaxed final acceptance gate.
+            const double safeguard=gamma*std::pow(previous_eta,alpha);
+            if(safeguard>.1) eta=std::max(eta,safeguard);
+        }
+        requested_rtol=std::clamp(eta,base_rtol,maximum_eta);
+        previous_eta=requested_rtol; previous_rhs=rhs; ++forcing_solves;
+        EONSIM_PETSC(KSPSetTolerances(ksp,requested_rtol,base_atol,base_dtol,maximum_iterations));
+    }
+    if(deflation_capacity) {
+        const auto start=std::chrono::steady_clock::now();
+        prepare_deflated_fgmres(ksp,b,x);
+        seconds+=std::chrono::duration<double>(std::chrono::steady_clock::now()-start).count();
+        return;
+    }
+    if(!capacity) return;
+    const auto start=std::chrono::steady_clock::now();
+    EONSIM_PETSC(KSPSetInitialGuessNonzero(ksp,PETSC_FALSE));
+    EONSIM_PETSC(VecSet(x,0.));
+    if(rhs>0&&!basis.empty()) {
+        Mat a=nullptr; EONSIM_PETSC(KSPGetOperators(ksp,&a,nullptr));
+        VecHandles u_basis{},c_basis{};
+        PetscInt used=0;
+        for(const auto& stored:basis) {
+            if(static_cast<std::size_t>(used)==directions.size()) {
+                directions.emplace_back(); images.emplace_back();
+                EONSIM_PETSC(VecDuplicate(x,directions.back().put()));
+                EONSIM_PETSC(VecDuplicate(x,images.back().put()));
+                vector_creations+=2;
+            }
+            const Vec u=directions[used].get(),c=images[used].get();
+            EONSIM_PETSC(VecCopy(stored.get(),u)); EONSIM_PETSC(MatMult(a,u,c));
+            PetscReal original=0; EONSIM_PETSC(VecNorm(c,NORM_2,&original));
+            if(!std::isfinite(original)) throw std::runtime_error("Nonfinite current recycled operator image");
+            subtract_projection(c,c_basis.data(),used,u,u_basis.data());
+            PetscReal norm=0; EONSIM_PETSC(VecNorm(c,NORM_2,&norm));
+            if(!std::isfinite(norm)) throw std::runtime_error("Nonfinite orthogonalized recycled operator image");
+            if(norm<=128*std::numeric_limits<double>::epsilon()*original||norm==0) continue;
+            EONSIM_PETSC(VecScale(c,1./norm)); EONSIM_PETSC(VecScale(u,1./norm));
+            c_basis[used]=c; u_basis[used]=u; ++used;
+        }
+        if(used) {
+            DotValues coefficients{};
+            EONSIM_PETSC(VecMDot(b,used,c_basis.data(),coefficients.data()));
+            ++dot_batches; dot_products+=used;
+            EONSIM_PETSC(VecMAXPY(x,used,coefficients.data(),u_basis.data()));
+        }
+        // Reject a numerically harmful projection; this is only a starting
+        // guess, so zero is always a safe fallback for the same equations.
+        accept_guess(ksp,a,b,x,rhs,used>0);
+    }
+    seconds+=std::chrono::duration<double>(std::chrono::steady_clock::now()-start).count();
+}
+
+// Twice-applied classical Gram-Schmidt batches all independent dot products in
+// each pass. Apply identical coefficients to paired directions to preserve A*u=c.
+void LinearPolicy::subtract_projection(Vec v,Vec* orthogonal,PetscInt count,Vec paired,Vec* partners) {
+    if(!count) return;
+    DotValues coefficients{};
+    for(int pass=0;pass<2;++pass) {
+        EONSIM_PETSC(VecMDot(v,count,orthogonal,coefficients.data()));
+        ++dot_batches; dot_products+=count;
+        for(PetscInt i=0;i<count;++i) coefficients[i]=-coefficients[i];
+        EONSIM_PETSC(VecMAXPY(v,count,coefficients.data(),orthogonal));
+        if(paired) EONSIM_PETSC(VecMAXPY(paired,count,coefficients.data(),partners));
+    }
+}
+
+void LinearPolicy::after(KSP ksp,Vec b,Vec x) {
+    if(!active()) return;
+    if(predict_newton&&!selected) return;
+    KSPConvergedReason reason; EONSIM_PETSC(KSPGetConvergedReason(ksp,&reason));
+    if(reason>0) {
+        Mat a=nullptr; EONSIM_PETSC(KSPGetOperators(ksp,&a,nullptr));
+        EONSIM_PETSC(MatMult(a,x,residual.get())); EONSIM_PETSC(VecAXPY(residual.get(),-1.,b));
+        PetscReal error=0,rhs=0;
+        EONSIM_PETSC(VecNorm(residual.get(),NORM_2,&error)); EONSIM_PETSC(VecNorm(b,NORM_2,&rhs));
+        const double limit=std::max(base_atol,requested_rtol*rhs);
+        if(!std::isfinite(error)||!std::isfinite(rhs)||!std::isfinite(limit)||
+           error>limit)
+            throw std::runtime_error("Inexact/recycled correction failed current-operator true residual gate");
+        if(predict_newton) {
+            // Only a verified correction on an adjacent trajectory may
+            // promote its predecessor. A missing ordinal breaks the chain.
+            have_pair=keep_previous;
+            if(keep_previous) std::swap(previous_step_direction,older_direction);
+            keep_previous=false;
+            if(!previous_step_direction.get()) {
+                EONSIM_PETSC(VecDuplicate(x,previous_step_direction.put()));
+                ++vector_creations;
+            }
+            EONSIM_PETSC(VecCopy(x,previous_step_direction.get()));
+            stored_step=writing_step;
+            selected=false;
+        }
+        if(deflation_capacity) {
+            const auto start=std::chrono::steady_clock::now();
+            complete_deflated_fgmres(ksp,x);
+            seconds+=std::chrono::duration<double>(std::chrono::steady_clock::now()-start).count();
+        }
+        if(capacity) {
+            const auto start=std::chrono::steady_clock::now();
+            // Keep recent independent correction directions, with bounded
+            // distributed vector storage. Failure retires the workspace.
+            const bool full=basis.size()==static_cast<std::size_t>(capacity);
+            if(!candidate.get()) { EONSIM_PETSC(VecDuplicate(x,candidate.put())); ++vector_creations; }
+            EONSIM_PETSC(VecCopy(x,candidate.get()));
+            PetscReal original=0; EONSIM_PETSC(VecNorm(candidate.get(),NORM_2,&original));
+            VecHandles kept{};
+            PetscInt count=0;
+            for(std::size_t i=full?1:0;i<basis.size();++i) kept[count++]=basis[i].get();
+            subtract_projection(candidate.get(),kept.data(),count);
+            PetscReal norm=0; EONSIM_PETSC(VecNorm(candidate.get(),NORM_2,&norm));
+            if(std::isfinite(norm)&&norm>128*std::numeric_limits<double>::epsilon()*original&&norm>0) {
+                EONSIM_PETSC(VecScale(candidate.get(),1./norm));
+                PetscOwner<Vec,VecDestroy> spare;
+                if(full) { spare=std::move(basis.front()); basis.erase(basis.begin()); }
+                basis.push_back(std::move(candidate)); candidate=std::move(spare);
+            }
+            seconds+=std::chrono::duration<double>(std::chrono::steady_clock::now()-start).count();
+        }
+    }
+    if(inexact) EONSIM_PETSC(KSPSetTolerances(ksp,base_rtol,base_atol,base_dtol,maximum_iterations));
+}
+}

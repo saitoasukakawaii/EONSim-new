@@ -1,0 +1,336 @@
+{
+  "schema": "fsi-val01-independent-frozen-correction-v1",
+  "evidence_verification": "PASS",
+  "scope": "First frozen correction of step 1. The comparison covers the returned vectors and the solver configurations observed in the two replay jobs.",
+  "source": {
+    "job": 848,
+    "source_sha": "a82ca9d839f7e8a780e71fabab9af6aae99dec7e",
+    "step": 1,
+    "correction": 1,
+    "publication_sha256": "9b0c180a4441f3070113a0db06b7a28e8122b4cbfd9ca0c00c0db40afd66a56d",
+    "step_evidence_sha256": "807fad75673cce1f582c835341abf0ecadd52c4f0174f4d14162e95098f6e5c5",
+    "source_remote_directory": "/home/shuoxing/workspace/EONSim-fsi-val-01-production.DVN0v9sH/runs/a82ca9d839f7e8a780e71fabab9af6aae99dec7e/stage-1-848/step-001",
+    "input_objects": {
+      "matrix": {
+        "file": "D:\\EONSim-validation-data\\FSI-VAL-01\\a82ca9d839f7e8a780e71fabab9af6aae99dec7e\\step-001-job-848\\operators.petsc.gz",
+        "packed_sha256": "8bc811500d31da5e4121952b5b30f6a68339891a0f96b107eb289b4a2048d76e",
+        "decompressed_stream_sha256": "32fd483663b6b1edd116a34a3ba4f5111c88ea8b2e904ee0e36f367c6f124f09",
+        "decompressed_objects": [
+          {
+            "ordinal": 1,
+            "start_inclusive": 0,
+            "end_exclusive": 242887872,
+            "class_id": 1211216,
+            "rows": 288326,
+            "sha256": "ad246c89f62f8a61654ee03b3a619ca66289960e8b3d91d924a4344637e8580a",
+            "columns": 288326,
+            "nonzeros": 20144546
+          },
+          {
+            "ordinal": 2,
+            "start_inclusive": 242887872,
+            "end_exclusive": 485775744,
+            "class_id": 1211216,
+            "rows": 288326,
+            "sha256": "44d7912b86257fbbd5353a3ca35447c1998d5735d8517838380733add96efff7",
+            "columns": 288326,
+            "nonzeros": 20144546
+          },
+          {
+            "ordinal": 3,
+            "start_inclusive": 485775744,
+            "end_exclusive": 728663616,
+            "class_id": 1211216,
+            "rows": 288326,
+            "sha256": "283c88033b6d94ec9291fd6ebe110e8067f97c7ae250037b5fb2c2e9c6578b73",
+            "columns": 288326,
+            "nonzeros": 20144546
+          }
+        ]
+      },
+      "rhs": {
+        "file": "D:\\EONSim-validation-data\\FSI-VAL-01\\a82ca9d839f7e8a780e71fabab9af6aae99dec7e\\step-001-job-848\\rhs-stream.petsc.gz",
+        "packed_sha256": "48950cacb62fccdb77e9eadb19eeb64703a6a9f0b19be40d17d2476df23ca67a",
+        "decompressed_stream_sha256": "e519f0746dda6d935ba2a5ceac29308d88b93f3343254718de7233705910279b",
+        "decompressed_objects": [
+          {
+            "ordinal": 1,
+            "start_inclusive": 0,
+            "end_exclusive": 2306616,
+            "class_id": 1211214,
+            "rows": 288326,
+            "sha256": "c084010ab66de7676dabe05d9914059e363a2b72a0e8fc506f8afd3c68bd7fa1"
+          },
+          {
+            "ordinal": 2,
+            "start_inclusive": 2306616,
+            "end_exclusive": 4613232,
+            "class_id": 1211214,
+            "rows": 288326,
+            "sha256": "81acd147fa5add5e8a9fbfb05500fe23b9669bf02599dfcb0815317046ab46df"
+          },
+          {
+            "ordinal": 3,
+            "start_inclusive": 4613232,
+            "end_exclusive": 6919848,
+            "class_id": 1211214,
+            "rows": 288326,
+            "sha256": "73cdfa03593d48492bc9dcaf2829c4b8c9b508620a3f699ff9dda8c0bc598c0c"
+          }
+        ]
+      },
+      "direct_control": {
+        "file": "D:\\EONSim-validation-data\\FSI-VAL-01\\a82ca9d839f7e8a780e71fabab9af6aae99dec7e\\step-001-job-848\\direct-stream.petsc.gz",
+        "packed_sha256": "ddf51130352e4322ddef512a9476a219ea13f37d54a5c0794c56f75f3ff0b728",
+        "decompressed_stream_sha256": "4b24cdb2a57695cb9a1f6ab67319330f0d104efead4db784c96833840d954cf5",
+        "decompressed_objects": [
+          {
+            "ordinal": 1,
+            "start_inclusive": 0,
+            "end_exclusive": 2306616,
+            "class_id": 1211214,
+            "rows": 288326,
+            "sha256": "c31997352dcb3272be0a42c15357b5475b8e985275aa6f148d93f70aa06af740"
+          },
+          {
+            "ordinal": 2,
+            "start_inclusive": 2306616,
+            "end_exclusive": 4613232,
+            "class_id": 1211214,
+            "rows": 288326,
+            "sha256": "c0827ab5d89047aab2d6f8718b739fa1334a6989ee6eaaeca1d8298952e39036"
+          },
+          {
+            "ordinal": 3,
+            "start_inclusive": 4613232,
+            "end_exclusive": 6919848,
+            "class_id": 1211214,
+            "rows": 288326,
+            "sha256": "1b3ad52ed88b4ecdbef4b69d0c20d7e5927b55c47d97c04257201a83e639f8b6"
+          }
+        ]
+      }
+    }
+  },
+  "method": {
+    "encoding": "PETSc binary big-endian int32 and real64",
+    "primary": "Read first native AIJ and Vec; SciPy CSR matrix-vector multiply minus archived right-hand side",
+    "crosscheck": "Multiply stored real64 entries by returned x; accumulate each CSR row with math.fsum; subtract archived b",
+    "norm": "Euclidean using math.fsum of squared components",
+    "python": "3.13.15",
+    "python_optimize": 0,
+    "numpy": "2.5.3",
+    "scipy": "1.18.1"
+  },
+  "replays": [
+    {
+      "job": 851,
+      "remote_directory": "/home/shuoxing/workspace/EONSim-fsi-val-01-production.DVN0v9sH/replay/first-correction-851",
+      "launch_command": "mpirun -n 32 --map-by core --bind-to core --report-bindings ./frozen-replay -ksp_type fgmres -pc_type none -ksp_pc_side right -ksp_norm_type unpreconditioned -ksp_rtol 1e-8 -ksp_atol 1e-12 -ksp_max_it 100 -ksp_monitor_true_residual -ksp_converged_reason -options_left",
+      "outer_options": {
+        "-ksp_type": "fgmres",
+        "-ksp_pc_side": "right",
+        "-ksp_norm_type": "unpreconditioned",
+        "-ksp_rtol": "1e-8",
+        "-ksp_atol": "1e-12",
+        "-ksp_max_it": "100"
+      },
+      "pc": {
+        "pc_type": "none",
+        "evidence": "sealed launch, KSPSetFromOptions replay driver and stdout"
+      },
+      "driver_identity": {
+        "binary_sha256": "e9ef72e1d9211fb8c822d95419688cdbdf7b6b064fa426a948dde6d178be3f15",
+        "publication_sha256": "9b0c180a4441f3070113a0db06b7a28e8122b4cbfd9ca0c00c0db40afd66a56d"
+      },
+      "frozen_inputs": {
+        "operators.petsc": {
+          "sha256": "ad246c89f62f8a61654ee03b3a619ca66289960e8b3d91d924a4344637e8580a",
+          "canonical_path": "/home/shuoxing/workspace/EONSim-fsi-val-01-production.DVN0v9sH/replay/first-correction-851/operators.petsc",
+          "bytes": 242887872
+        },
+        "rhs-stream.petsc": {
+          "sha256": "c084010ab66de7676dabe05d9914059e363a2b72a0e8fc506f8afd3c68bd7fa1",
+          "canonical_path": "/home/shuoxing/workspace/EONSim-fsi-val-01-production.DVN0v9sH/replay/first-correction-851/rhs-stream.petsc",
+          "bytes": 2306616
+        },
+        "direct-stream.petsc": {
+          "sha256": "c31997352dcb3272be0a42c15357b5475b8e985275aa6f148d93f70aa06af740",
+          "canonical_path": "/home/shuoxing/workspace/EONSim-fsi-val-01-production.DVN0v9sH/replay/first-correction-851/direct-stream.petsc",
+          "bytes": 2306616
+        },
+        "frozen-replay": {
+          "sha256": "e9ef72e1d9211fb8c822d95419688cdbdf7b6b064fa426a948dde6d178be3f15",
+          "canonical_path": "/home/shuoxing/workspace/EONSim-fsi-val-01-production.DVN0v9sH/replay/first-correction-851/frozen-replay",
+          "bytes": 17888
+        }
+      },
+      "return_vector": {
+        "path": "iterative-return.petsc",
+        "sha256": "20f55f61f8a18c1514ce796d72acdc32757248e291bd8d1d98e480298300292a",
+        "class_id": 1211214,
+        "rows": 288326,
+        "bytes": 2306616
+      },
+      "convergence_reason": "DIVERGED_ITS",
+      "stdout_convergence_line": "Linear solve did not converge due to DIVERGED_ITS iterations 100",
+      "reported": {
+        "ksp_reason": -3,
+        "iterations": 100,
+        "rhs_l2": 7768.595612630055,
+        "iterative_residual_l2": 11.751042441240273,
+        "direct_residual_l2": 6.77566818865037e-12,
+        "direct_solution_l2": 1555142.011882438,
+        "solution_difference_l2": 1555134.798317927
+      },
+      "reported_relative_residual": 0.0015126340753450495,
+      "independent": {
+        "rhs_l2": 7768.595612630055,
+        "solution_l2": 944.4122002138004,
+        "residual_l2_csr": 11.751042441240266,
+        "relative_residual_csr": 0.0015126340753450487,
+        "residual_l2_compensated_rows": 11.751042441240301,
+        "relative_residual_compensated_rows": 0.0015126340753450532,
+        "max_component_delta_between_reductions": 3.979039320256561e-13,
+        "l2_difference_from_report_csr": -7.105427357601002e-15,
+        "residual_l2_limit": 7.768595612630056e-05,
+        "meets_residual_limit": false
+      },
+      "replay_evidence_manifest_sha256": "62ff8f0f3ef9fa7c3f335b3b321c50595d993b6b6691b124679123321c51a2ad",
+      "verified_replay_file_sha256": {
+        "FSI-VAL-01-frozen-replay.c": "d075bc2362ad689ece5b87a9fc153f9e0ee5d70ca5a49b711c26e6bb427c3037",
+        "inputs.sha256": "2e3d9a1f53272f0fa63c52ec10017d56a1723e7d2d9b5e69f9dabec880094608",
+        "iterative-return.petsc": "20f55f61f8a18c1514ce796d72acdc32757248e291bd8d1d98e480298300292a",
+        "job.exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+        "launch-command.txt": "0efda2bf7f062ec2707f34b15c177e3426b3c6d9fb97b93dc6517c6fc83b095a",
+        "run.exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+        "slurm-job.txt": "bad865927ccbf498b102ea2b868a912d00599b4e05cd0d9b1525cb09286a3c3d",
+        "solver.stdout": "aeb3dbce8160bfe8dfad20466798e7e5611c7b50d3e7d38952a9f42fbffe2e9f",
+        "source-publication.json": "9b0c180a4441f3070113a0db06b7a28e8122b4cbfd9ca0c00c0db40afd66a56d",
+        "submission.sbatch": "e22bcf09bb638e9d2bad5f6d9c13340b46b59e345891d271224b9fb88309594f"
+      }
+    },
+    {
+      "job": 853,
+      "remote_directory": "/home/shuoxing/workspace/EONSim-fsi-val-01-production.DVN0v9sH/replay/first-correction-physics-853",
+      "launch_command": "mpirun -n 32 --map-by core --bind-to core --report-bindings /home/shuoxing/workspace/EONSim-pipe3d-next-run.nqgwoIvH/build-schema2/pipe3d_frozen_schur /home/shuoxing/workspace/EONSim-fsi-val-01-production.DVN0v9sH/replay/first-correction-physics-853/snapshot /home/shuoxing/workspace/EONSim-pipe3d-next-run.nqgwoIvH/artifacts/schema2-snapshot/official_pipe3d_comparison.yaml /home/shuoxing/workspace/fsi-benchmark-01-sol-evidence/d3fc827-candidate.LEbZsV8m/case/part32 /home/shuoxing/workspace/EONSim-fsi-val-01-production.DVN0v9sH/replay/first-correction-physics-853/arm -pc_plan_schur_approx nodal -ksp_type fgmres -ksp_pc_side right -ksp_norm_type unpreconditioned -ksp_rtol 1e-8 -ksp_atol 1e-12 -ksp_max_it 100 -log_view :/home/shuoxing/workspace/EONSim-fsi-val-01-production.DVN0v9sH/replay/first-correction-physics-853/petsc-profile.txt",
+      "outer_options": {
+        "-ksp_type": "fgmres",
+        "-ksp_pc_side": "right",
+        "-ksp_norm_type": "unpreconditioned",
+        "-ksp_rtol": "1e-8",
+        "-ksp_atol": "1e-12",
+        "-ksp_max_it": "100"
+      },
+      "pc": {
+        "outer_pc_type": "fieldsplit",
+        "outer_composition": "multiplicative",
+        "schur_approx": "nodal",
+        "fluid_schur_factorization": "full",
+        "schur_preconditioner": "user provided matrix",
+        "fgmres_restart": 30,
+        "initial_guess": "zero",
+        "subsolves": {
+          "fluid_velocity": {"ksp": "preonly", "pc": "gamg", "levels": 4, "tree_lines": [28, 37]},
+          "fluid_pressure": {"ksp": "preonly", "pc": "gamg", "levels": 3, "tree_lines": [148, 157]},
+          "solid": {"ksp": "preonly", "pc": "gamg", "levels": 4, "tree_lines": [278, 287]},
+          "mesh": {"ksp": "preonly", "pc": "gamg", "levels": 4, "tree_lines": [398, 407]}
+        },
+        "evidence": "sealed launch, arm/metrics.json and actual arm/tree.txt",
+        "configuration_scope": "Historical build-schema2 driver and the actual inner solver tree emitted by replay 853. This receipt makes claims about that replay configuration only."
+      },
+      "driver_identity": {
+        "driver_git_sha": "7187d720b23829281be18eb313513eb5ebf3115e",
+        "driver_binary_sha256_from_frozen_input_manifest": "6bdd434ebd9f741c07d887f8d24f2c7298038ce60adbe27048c0dc448a676af3",
+        "driver_path": "/home/shuoxing/workspace/EONSim-pipe3d-next-run.nqgwoIvH/build-schema2/pipe3d_frozen_schur",
+        "frozen_matrix_rhs_link_to_job": 851
+      },
+      "frozen_inputs": {
+        "snapshot/operator.petsc": {
+          "sha256": "ad246c89f62f8a61654ee03b3a619ca66289960e8b3d91d924a4344637e8580a",
+          "canonical_path": "/home/shuoxing/workspace/EONSim-fsi-val-01-production.DVN0v9sH/replay/first-correction-851/operators.petsc",
+          "bytes": 242887872
+        },
+        "snapshot/rhs.petsc": {
+          "sha256": "c084010ab66de7676dabe05d9914059e363a2b72a0e8fc506f8afd3c68bd7fa1",
+          "canonical_path": "/home/shuoxing/workspace/EONSim-fsi-val-01-production.DVN0v9sH/replay/first-correction-851/rhs-stream.petsc",
+          "bytes": 2306616
+        },
+        "snapshot/direct.petsc": {
+          "sha256": "c31997352dcb3272be0a42c15357b5475b8e985275aa6f148d93f70aa06af740",
+          "canonical_path": "/home/shuoxing/workspace/EONSim-fsi-val-01-production.DVN0v9sH/replay/first-correction-851/direct-stream.petsc",
+          "bytes": 2306616
+        }
+      },
+      "return_vector": {
+        "path": "arm/outer-x.petsc",
+        "sha256": "ecbd02f68b4f1dc6c395e590c608d891eca935c0ed60b333e45f000db5f0c709",
+        "class_id": 1211214,
+        "rows": 288326,
+        "bytes": 2306616
+      },
+      "convergence_reason": "CONVERGED_RTOL",
+      "stdout_convergence_line": null,
+      "reported": {
+        "approx": "nodal",
+        "ranks": 32,
+        "iterations": 42,
+        "reason": 2,
+        "rtol": 1e-08,
+        "atol": 1e-12,
+        "max_it": 100,
+        "rhs_norm": 7768.595612630055,
+        "true_norm": 7.630088738330701e-05,
+        "setup_seconds": 0.49967659600000003,
+        "outer_seconds": 0.36848592199999997,
+        "outer_pc_apply_seconds": 0.266116036,
+        "outer_pc_apply_calls": 42,
+        "velocity_handle_ids": [
+          0,
+          0,
+          0
+        ],
+        "outer_velocity_calls": [
+          84,
+          0,
+          0
+        ],
+        "probe_velocity_calls": [
+          3,
+          0,
+          0
+        ],
+        "direct_error_l2": 0.016597257045254506,
+        "direct_relative_error_l2": 1.0672502522881633e-08
+      },
+      "reported_relative_residual": 9.821709249385857e-09,
+      "independent": {
+        "rhs_l2": 7768.595612630055,
+        "solution_l2": 1555142.0118438029,
+        "residual_l2_csr": 7.630088739044525e-05,
+        "relative_residual_csr": 9.821709250304716e-09,
+        "residual_l2_compensated_rows": 7.63008873966409e-05,
+        "relative_residual_compensated_rows": 9.82170925110224e-09,
+        "max_component_delta_between_reductions": 3.879396803796453e-13,
+        "l2_difference_from_report_csr": 7.138238025845844e-15,
+        "residual_l2_limit": 7.768595612630056e-05,
+        "meets_residual_limit": true
+      },
+      "replay_evidence_manifest_sha256": "18249edbc3af3a47acb31185fcbad4c1b51d86dc8f0cc0a6a1b6faac9758dc46",
+      "verified_replay_file_sha256": {
+        "arm/metrics.json": "eb71d4d5d010bd0cb38d351eb56297ccad371f37009e99b97476883afcc17a11",
+        "arm/outer-x.petsc": "ecbd02f68b4f1dc6c395e590c608d891eca935c0ed60b333e45f000db5f0c709",
+        "arm/tree.txt": "44fba43bfc1661f000a5bdf0e179cb269c992ba9f4b128028cb69acb6c456409",
+        "direct-comparison.json": "c90942a012244a8f49a87517241cea7d47891a1f3d33ce3758143ea49b04da7f",
+        "job.exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+        "launch-command.txt": "f28915abb40376b0aa5c84459a8990aecb64739f4d310f754deb2e3c4d54716f",
+        "replay-driver.commit": "d362fc44846b4d4a02a99e35aae2a0554d0d62187be6c07e6e806aaedd73d96f",
+        "replay-inputs.sha256": "a5b5e28c358c139bde2efdbcd17a47c40eb14ed86aaf8da8a46bfb5548394d8a",
+        "run.exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+        "slurm-job.txt": "c0667e61b888b194817b9273fce8b9b04bf87ea7bae3b99bce3b323dcbeb6552",
+        "solver.stdout": "0ca167f609490abe0558bad9113f873a6b936347439ccda9a3b0e003f13befa4",
+        "submission.sbatch": "afc37061e79ea7757350f9320a8d03a22dc794e9527c174d29b49f67e645bc4a"
+      }
+    }
+  ]
+}

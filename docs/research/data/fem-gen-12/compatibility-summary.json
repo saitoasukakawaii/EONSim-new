@@ -1,0 +1,13 @@
+{
+  "status": "passed",
+  "scenarios": 2,
+  "commands": 22,
+  "application_commands": 14,
+  "h5dump_commands": 8,
+  "bidirectional_restores": 4,
+  "snapshot_scalar_pairs": 430,
+  "final_scalar_pairs": 172,
+  "history_scalar_pairs": 220,
+  "checkpoint_scalar_pairs": 132,
+  "max_difference": 0.0
+}

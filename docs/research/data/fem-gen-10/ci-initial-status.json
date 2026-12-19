@@ -1,0 +1,283 @@
+{
+  "run": {
+    "id": 47781873001,
+    "head_sha": "5c61c2ba043cbc247bf82b0ac15a8db79a16e03f",
+    "event": "pull_request",
+    "status": "completed",
+    "conclusion": "cancelled",
+    "html_url": "https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47781873001",
+    "updated_at": "2026-12-07T08:48:41Z"
+  },
+  "jobs": [
+    {
+      "id": 146502526853,
+      "name": "Select affected checks",
+      "status": "completed",
+      "conclusion": "success",
+      "run_id": 47781873001,
+      "logs_url": null,
+      "steps": [
+        {
+          "name": "Set up job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 1
+        },
+        {
+          "name": "Run actions/checkout@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 2
+        },
+        {
+          "name": "Select tests and check changed CI scripts",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 3
+        },
+        {
+          "name": "Preserve selection evidence",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 4
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 8
+        },
+        {
+          "name": "Complete job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 9
+        }
+      ]
+    },
+    {
+      "id": 146502529019,
+      "name": "PETSc 3.19.6 / release (manual compatibility)",
+      "status": "completed",
+      "conclusion": "skipped",
+      "run_id": 47781873001,
+      "logs_url": null,
+      "steps": null
+    },
+    {
+      "id": 146502724473,
+      "name": "PETSc 3.23.7 / release",
+      "status": "completed",
+      "conclusion": "success",
+      "run_id": 47781873001,
+      "logs_url": null,
+      "steps": [
+        {
+          "name": "Set up job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 1
+        },
+        {
+          "name": "Require successful selection",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 2
+        },
+        {
+          "name": "No new numerical tests required",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 3
+        },
+        {
+          "name": "Run actions/checkout@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 4
+        },
+        {
+          "name": "Run actions/download-artifact@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 5
+        },
+        {
+          "name": "Dependency package cache",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 6
+        },
+        {
+          "name": "Restore locked environment",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 7
+        },
+        {
+          "name": "Build and verify selected numerical contracts",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 8
+        },
+        {
+          "name": "Preserve evidence even on failure",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 9
+        },
+        {
+          "name": "Post Dependency package cache",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 17
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 18
+        },
+        {
+          "name": "Complete job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 19
+        }
+      ]
+    },
+    {
+      "id": 146502727598,
+      "name": "PETSc 3.23.7 / debug (manual diagnostics)",
+      "status": "completed",
+      "conclusion": "skipped",
+      "run_id": 47781873001,
+      "logs_url": null,
+      "steps": null
+    },
+    {
+      "id": 146508785984,
+      "name": "Record incremental evidence",
+      "status": "completed",
+      "conclusion": "success",
+      "run_id": 47781873001,
+      "logs_url": null,
+      "steps": [
+        {
+          "name": "Set up job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 1
+        },
+        {
+          "name": "Require successful selection and Release validation",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 2
+        },
+        {
+          "name": "Run actions/checkout@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 3
+        },
+        {
+          "name": "Run actions/download-artifact@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 4
+        },
+        {
+          "name": "Run actions/download-artifact@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 5
+        },
+        {
+          "name": "Verify results and record historical origins",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 6
+        },
+        {
+          "name": "Run actions/upload-artifact@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 7
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 14
+        },
+        {
+          "name": "Complete job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 15
+        }
+      ]
+    }
+  ],
+  "artifacts": [
+    {
+      "id": 16043952812,
+      "name": "incremental-receipt",
+      "size_in_bytes": 1701,
+      "url": "https://api.github.com/repos/saitoasukakawaii/EONSim-new/actions/artifacts/16043952812",
+      "archive_download_url": "https://api.github.com/repos/saitoasukakawaii/EONSim-new/actions/artifacts/16043952812/zip",
+      "expired": false,
+      "created_at": "2026-12-07T08:48:38Z",
+      "expires_at": "2026-12-21T08:48:37Z",
+      "updated_at": "2026-12-07T08:48:38Z",
+      "digest": "sha256:115b4f53c5c03b80d0512ab99a29df217919c76cca6454ff95683e59d2487673",
+      "workflow_run": {
+        "id": 47781873001,
+        "repository_id": 1439324333,
+        "head_repository_id": 1439324333,
+        "head_branch": "codex/fem-gen-10-cubic-data",
+        "head_sha": "5c61c2ba043cbc247bf82b0ac15a8db79a16e03f"
+      }
+    },
+    {
+      "id": 16042708719,
+      "name": "numerics-3.23.7-release-ce5e60758b612922d9c4bdead7ce107c9af37993",
+      "size_in_bytes": 4009825,
+      "url": "https://api.github.com/repos/saitoasukakawaii/EONSim-new/actions/artifacts/16042708719",
+      "archive_download_url": "https://api.github.com/repos/saitoasukakawaii/EONSim-new/actions/artifacts/16042708719/zip",
+      "expired": false,
+      "created_at": "2026-12-07T08:48:10Z",
+      "expires_at": "2026-12-21T08:48:09Z",
+      "updated_at": "2026-12-07T08:48:10Z",
+      "digest": "sha256:e1fe3df20fab450de155055e0bf28a8bd1ec0d23303bfc40f258f3f19d4c39ee",
+      "workflow_run": {
+        "id": 47781873001,
+        "repository_id": 1439324333,
+        "head_repository_id": 1439324333,
+        "head_branch": "codex/fem-gen-10-cubic-data",
+        "head_sha": "5c61c2ba043cbc247bf82b0ac15a8db79a16e03f"
+      }
+    },
+    {
+      "id": 16042606726,
+      "name": "incremental-plan",
+      "size_in_bytes": 1919,
+      "url": "https://api.github.com/repos/saitoasukakawaii/EONSim-new/actions/artifacts/16042606726",
+      "archive_download_url": "https://api.github.com/repos/saitoasukakawaii/EONSim-new/actions/artifacts/16042606726/zip",
+      "expired": false,
+      "created_at": "2026-12-07T08:36:30Z",
+      "expires_at": "2026-12-21T08:36:29Z",
+      "updated_at": "2026-12-07T08:36:30Z",
+      "digest": "sha256:29d49e08a24ec527c04d23028de656597ea161ff5b9622991507a1193b25a3c8",
+      "workflow_run": {
+        "id": 47781873001,
+        "repository_id": 1439324333,
+        "head_repository_id": 1439324333,
+        "head_branch": "codex/fem-gen-10-cubic-data",
+        "head_sha": "5c61c2ba043cbc247bf82b0ac15a8db79a16e03f"
+      }
+    }
+  ],
+  "qualification": "Superseded source run: all jobs passed, but overall run cancelled; not reused by final-source selection and not final-head qualification."
+}

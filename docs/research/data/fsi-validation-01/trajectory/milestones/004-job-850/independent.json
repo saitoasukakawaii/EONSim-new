@@ -1,0 +1,71 @@
+{
+  "decision": "PASS",
+  "steps": [
+    {
+      "step": 2,
+      "decision": "PASS",
+      "file": "step-002.independent.json",
+      "sha256": "32a2a10fb5db2dd2a8f07ee2e352ccaf75c3d55d0a0c85f09eb6b2286a92f4aa",
+      "error": null
+    },
+    {
+      "step": 3,
+      "decision": "PASS",
+      "file": "step-003.independent.json",
+      "sha256": "fe12fcc6ce995c03282c987f112c58493f62bbbc44b00b7ec3c65b679cc3c023",
+      "error": null
+    },
+    {
+      "step": 4,
+      "decision": "PASS",
+      "file": "step-004.independent.json",
+      "sha256": "35bff2eded41912470f9a8ecfcf9e2ff8582fe1aebc31a310a480b46bcdb4826",
+      "error": null
+    }
+  ],
+  "verifier_cli": [
+    "C:\\Program Files\\Python313\\python.exe",
+    "-B",
+    "fsi-val01-independent/docs/research/data/fsi-validation-01/verify_stage.py",
+    "D:/EONSim-validation-data/FSI-VAL-01/independent-mirrors/a82ca9d839f7e8a780e71fabab9af6aae99dec7e/850/EONSim-fsi-val-01-production.DVN0v9sH/runs/a82ca9d839f7e8a780e71fabab9af6aae99dec7e/phase-4/stage-job-850",
+    "--through",
+    "4",
+    "--source-sha",
+    "a82ca9d839f7e8a780e71fabab9af6aae99dec7e",
+    "--binary-sha256",
+    "2589f97fbfe58ccb4bb32401854fc005f47fb2ce7262e3aa409b354f280819b2",
+    "--output-dir",
+    "FSI-VAL-01-evidence/phase4-850-independent",
+    "--publication",
+    "D:/EONSim-validation-data/FSI-VAL-01/independent-mirrors/a82ca9d839f7e8a780e71fabab9af6aae99dec7e/850/EONSim-fsi-val-01-production.DVN0v9sH/runs/a82ca9d839f7e8a780e71fabab9af6aae99dec7e/phase-4/stage-job-850/publication.json",
+    "--publication-sha256",
+    "f4f76ca373d63319d4db132faf13792b1912daf0c862093ed16d0024c1e72a0a",
+    "--archive-root",
+    "D:/EONSim-validation-data/FSI-VAL-01",
+    "--mirror-root",
+    "D:/EONSim-validation-data/FSI-VAL-01/independent-mirrors/a82ca9d839f7e8a780e71fabab9af6aae99dec7e/850",
+    "--remote-prefix",
+    "/home/shuoxing/workspace",
+    "--official",
+    "fsi-benchmark-01-svFSI-Tests/07-fsi/ale/03-pipe_3D",
+    "--partition",
+    "D:/EONSim-validation-data/FSI-VAL-01/independent-mirrors/a82ca9d839f7e8a780e71fabab9af6aae99dec7e/850/fsi-benchmark-01-sol-evidence/ad02a929-candidate.1pQFzsed/case/part32",
+    "--capture-receipt",
+    "D:/EONSim-validation-data/FSI-VAL-01/independent-mirrors/a82ca9d839f7e8a780e71fabab9af6aae99dec7e/850/EONSim-pipe3d-next-run.nqgwoIvH/artifacts/schema2-snapshot/capture.json",
+    "--row-map",
+    "D:/EONSim-validation-data/FSI-VAL-01/independent-mirrors/a82ca9d839f7e8a780e71fabab9af6aae99dec7e/850/EONSim-pipe3d-next-run.nqgwoIvH/runs/replay-schema2-diagonal"
+  ],
+  "verifier_runtime": {
+    "python": "3.13.15",
+    "numpy": "2.5.3",
+    "scipy": "1.18.1",
+    "optimization": 0
+  },
+  "job": 850,
+  "step": 4,
+  "from_step": 1,
+  "through_step": 4,
+  "source_sha": "a82ca9d839f7e8a780e71fabab9af6aae99dec7e",
+  "binary_sha256": "2589f97fbfe58ccb4bb32401854fc005f47fb2ce7262e3aa409b354f280819b2",
+  "publication_sha256": "f4f76ca373d63319d4db132faf13792b1912daf0c862093ed16d0024c1e72a0a"
+}

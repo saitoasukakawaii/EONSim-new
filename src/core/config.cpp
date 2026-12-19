@@ -1,9 +1,12 @@
 #include "eonsim/config.hpp"
+#include "eonsim/meshopt_kernels.hpp"
 
 #include <yaml-cpp/yaml.h>
 #include <cmath>
 #include <algorithm>
 #include <map>
+#include <fstream>
+#include <sstream>
 #include <set>
 #include <stdexcept>
 #include <string>
@@ -40,19 +43,172 @@ Space3::Vector<double> vector3(const YAML::Node& node,const std::string& locatio
     }
     return v;
 }
+template<std::size_t N> std::array<double,N> static_polynomial(const YAML::Node& node,const std::string& location) {
+    std::array<double,N> values{};
+    if(node.IsScalar())values[0]=node.as<double>();
+    else {
+        keys(node,{"polynomial"},location);
+        const auto coefficients=node["polynomial"];
+        if(!coefficients.IsSequence()||coefficients.size()!=N)
+            throw std::runtime_error(location+".polynomial requires "+std::to_string(N)+" coefficients");
+        for(std::size_t i=0;i<N;++i)values[i]=coefficients[i].as<double>();
+    }
+    for(double value:values)if(!std::isfinite(value))throw std::runtime_error(location+" coefficients must be finite");
+    return values;
+}
+std::shared_ptr<const ScalarTimeSeries> read_scalar_time_series(const YAML::Node& samples,
+                                                              const std::string& location,bool nonnegative=false) {
+    if(!samples.IsSequence()||samples.size()<2)
+        throw std::runtime_error(location+" time_series requires at least two [time, factor] samples");
+    ScalarTimeSeries data;
+    data.reserve(samples.size());
+    for(const auto& sample:samples) {
+        if(!sample.IsSequence()||sample.size()!=2||!sample[0].IsScalar()||!sample[1].IsScalar())
+            throw std::runtime_error(location+" time_series samples require two finite numbers");
+        const double time=sample[0].as<double>(),factor=sample[1].as<double>();
+        if(!std::isfinite(time)||!std::isfinite(factor))
+            throw std::runtime_error(location+" time_series samples must be finite");
+        if(data.empty()?time!=0:time<=data.back()[0])
+            throw std::runtime_error(location+" time_series must start at zero with strictly increasing times");
+        if(nonnegative&&factor<0)
+            throw std::runtime_error(location+" time_series factors must be nonnegative");
+        data.push_back({time==0?0:time,factor==0?0:factor});
+    }
+    return std::make_shared<const ScalarTimeSeries>(std::move(data));
+}
+
 ScalarFunction scalar_function(const YAML::Node& node,const std::string& location) {
     ScalarFunction f;
     if(node.IsScalar()) f.polynomial[0]=node.as<double>();
     else {
-        keys(node,{"polynomial","rate"},location);
+        keys(node,{"polynomial","rate","time_series"},location);
         const auto p=node["polynomial"];
-        if(!p.IsSequence()||p.size()!=6) throw std::runtime_error(location+" requires six polynomial coefficients");
+        if(!p.IsSequence()||(p.size()!=6&&p.size()!=10))
+            throw std::runtime_error(location+" requires six or ten polynomial coefficients");
         for(int i=0;i<6;++i) f.polynomial[i]=p[i].as<double>();
+        if(p.size()==10)for(int i=0;i<4;++i) {
+            const double value=p[i+6].as<double>();
+            f.cubic[i]=value==0?0:value;
+        }
         if(node["rate"])f.rate=node["rate"].as<double>();
+        if(const auto samples=node["time_series"]) {
+            if(node["rate"])throw std::runtime_error(location+" time_series and rate are mutually exclusive");
+            f.time_series=read_scalar_time_series(samples,location);
+        }
     }
     for(double c:f.polynomial)if(!std::isfinite(c))throw std::runtime_error(location+" must be finite");
+    for(double c:f.cubic)if(!std::isfinite(c))throw std::runtime_error(location+" must be finite");
     if(!std::isfinite(f.rate))throw std::runtime_error(location+" rate must be finite");
     return f;
+}
+ScalarDiffusionLaw2D::Coefficients affine_diffusivity_coefficient(const YAML::Node& node) {
+    if(node.IsScalar()) {
+        const double value=node.as<double>();
+        if(!std::isfinite(value))throw std::runtime_error("diffusivity coefficients must be finite");
+        return {value,0,value};
+    }
+    if(!node.IsSequence()||node.size()!=2||!node[0].IsSequence()||node[0].size()!=2||
+       !node[1].IsSequence()||node[1].size()!=2)
+        throw std::runtime_error("expected a finite number or a symmetric 2x2 array");
+    const double xx=node[0][0].as<double>(),xy=node[0][1].as<double>();
+    const double yx=node[1][0].as<double>(),yy=node[1][1].as<double>();
+    if(!std::isfinite(xx)||!std::isfinite(xy)||!std::isfinite(yx)||!std::isfinite(yy))
+        throw std::runtime_error("diffusivity tensor entries must be finite");
+    if(xy!=yx)throw std::runtime_error("diffusivity tensor must be symmetric");
+    return {xx,xy,yy};
+}
+ScalarDiffusionLaw2D scalar_diffusivity(const YAML::Node& node,const std::string& location) {
+    try {
+        if(node.IsScalar())return ScalarDiffusion2D(node.as<double>());
+        if(node.IsMap()) {
+            keys(node,{"constant","gradient"},location);
+            const auto constant=node["constant"],gradient=node["gradient"];
+            if(!constant||!gradient)
+                throw std::runtime_error("affine diffusivity requires constant and gradient");
+            if(!gradient.IsSequence()||gradient.size()!=2)
+                throw std::runtime_error("affine diffusivity gradient requires two scalar or symmetric 2x2 coefficients");
+            return ScalarDiffusionLaw2D(affine_diffusivity_coefficient(constant),
+                {affine_diffusivity_coefficient(gradient[0]),affine_diffusivity_coefficient(gradient[1])});
+        }
+        if(!node.IsSequence()||node.size()!=2||!node[0].IsSequence()||node[0].size()!=2||
+           !node[1].IsSequence()||node[1].size()!=2)
+            throw std::runtime_error("expected a positive number or a symmetric 2x2 array");
+        const double xx=node[0][0].as<double>(),xy=node[0][1].as<double>();
+        const double yx=node[1][0].as<double>(),yy=node[1][1].as<double>();
+        if(!std::isfinite(xx)||!std::isfinite(xy)||!std::isfinite(yx)||!std::isfinite(yy))
+            throw std::runtime_error("diffusivity tensor entries must be finite");
+        if(xy!=yx)throw std::runtime_error("diffusivity tensor must be symmetric");
+        return ScalarDiffusion2D(xx,xy,yy);
+    } catch(const std::exception& error) {
+        throw std::runtime_error(location+": "+error.what());
+    }
+}
+ScalarCapacity2D scalar_capacity(const YAML::Node& node,const std::string& location,
+                                 const std::string& input_error) {
+    try {
+        if(node.IsScalar())return ScalarCapacity2D(node.as<double>());
+        keys(node,{"constant","gradient"},location);
+        const auto constant=node["constant"],gradient=node["gradient"];
+        if(!constant||!gradient)
+            throw std::runtime_error("affine capacity requires constant and gradient");
+        if(!constant.IsScalar())
+            throw std::runtime_error("affine capacity constant must be a finite number");
+        if(!gradient.IsSequence()||gradient.size()!=2||
+           !gradient[0].IsScalar()||!gradient[1].IsScalar())
+            throw std::runtime_error("affine capacity gradient requires two finite numbers");
+        return ScalarCapacity2D(constant.as<double>(),gradient[0].as<double>(),gradient[1].as<double>());
+    } catch(const std::exception& error) {
+        // Retain the established constant-input diagnostics for old failure gates.
+        throw std::runtime_error(input_error+": "+location+": "+error.what());
+    }
+}
+ScalarReaction2D scalar_reaction(const YAML::Node& node,const std::string& location,
+                                 const std::string& input_error) {
+    try {
+        if(node.IsScalar())return ScalarReaction2D(node.as<double>());
+        keys(node,{"constant","gradient","time_series"},location);
+        const auto constant=node["constant"],gradient=node["gradient"],samples=node["time_series"];
+        if(!constant||(!gradient&&!samples))
+            throw std::runtime_error("affine reaction requires constant and gradient");
+        if(!constant.IsScalar())
+            throw std::runtime_error("affine reaction constant must be a finite number");
+        std::array<double,2> derivative{};
+        if(gradient) {
+            if(!gradient.IsSequence()||gradient.size()!=2||
+               !gradient[0].IsScalar()||!gradient[1].IsScalar())
+                throw std::runtime_error("affine reaction gradient requires two finite numbers");
+            derivative={gradient[0].as<double>(),gradient[1].as<double>()};
+        }
+        return ScalarReaction2D(constant.as<double>(),derivative[0],derivative[1],
+                                samples?read_scalar_time_series(samples,location,true):nullptr);
+    } catch(const std::exception& error) {
+        // Preserve established scalar-input prefixes for callers and failure gates.
+        throw std::runtime_error(input_error+": "+location+": "+error.what());
+    }
+}
+ScalarRobinCoefficient2D scalar_robin_coefficient(const YAML::Node& node,const std::string& location) {
+    try {
+        if(!node)throw std::runtime_error("Robin boundary requires coefficient");
+        if(node.IsScalar())return ScalarRobinCoefficient2D(node.as<double>());
+        keys(node,{"constant","gradient","time_series"},location);
+        const auto constant=node["constant"],gradient=node["gradient"],samples=node["time_series"];
+        if(!constant||(!gradient&&!samples))
+            throw std::runtime_error("affine Robin coefficient requires constant and gradient");
+        if(!constant.IsScalar())
+            throw std::runtime_error("affine Robin constant must be a finite number");
+        std::array<double,2> derivative{};
+        if(gradient) {
+            if(!gradient.IsSequence()||gradient.size()!=2||
+               !gradient[0].IsScalar()||!gradient[1].IsScalar())
+                throw std::runtime_error("affine Robin gradient requires two finite numbers");
+            derivative={gradient[0].as<double>(),gradient[1].as<double>()};
+        }
+        return ScalarRobinCoefficient2D(constant.as<double>(),derivative[0],derivative[1],
+                                        samples?read_scalar_time_series(samples,location,true):nullptr);
+    } catch(const std::exception& error) {
+        // Keep the historical positive-constant diagnostic prefix for callers.
+        throw std::runtime_error("Robin coefficient must be positive: "+location+": "+error.what());
+    }
 }
 // Store the closing knot explicitly so an omitted and a supplied periodic
 // endpoint produce identical interpolation and checkpoint identities.
@@ -173,15 +329,59 @@ void fluid_boundaries(const YAML::Node& f,FluidConfig& config,bool solid=false)
         return a.tag!=b.tag?a.tag<b.tag:a.components<b.components;
     });
 }
+// Register the YAML selector once. Coupling sub-blocks do not select a
+// second entry model. Reject duplicates before any model-specific parsing.
+PhysicsModel select_model(const YAML::Node& root) {
+    static const std::map<std::string,PhysicsModel> models{
+        {"poisson",PhysicsModel::poisson},{"fluid",PhysicsModel::fluid},
+        {"solid",PhysicsModel::solid},{"motion",PhysicsModel::motion},
+        {"fsi",PhysicsModel::fsi},{"fixed_interface",PhysicsModel::fixed_interface},
+        {"scalar2d",PhysicsModel::scalar2d},{"stokes2d",PhysicsModel::stokes2d},
+        {"scalar3d",PhysicsModel::scalar3d}};
+    static const std::set<std::string> common{"schema_version","mesh","output","solver","time_control","time","layout"};
+    if(!root.IsMap()) throw std::runtime_error("case must be a YAML mapping");
+    std::set<std::string> seen;
+    std::optional<PhysicsModel> selected;
+    for(const auto& entry:root) {
+        const auto key=entry.first.as<std::string>();
+        if(!seen.insert(key).second) throw std::runtime_error("Duplicate key: case."+key);
+        const auto model=models.find(key);
+        if(model==models.end()) {
+            if(!common.count(key)) throw std::runtime_error("Unknown key: case."+key);
+            continue;
+        }
+        if(selected) throw std::runtime_error("Select exactly one physics block");
+        selected=model->second;
+    }
+    if(!selected) throw std::runtime_error("Select exactly one physics block");
+    return *selected;
+}
 } // namespace
+
+std::string read_case_yaml(const std::filesystem::path& path)
+{
+    std::ifstream input(path,std::ios::binary);
+    if(!input) throw std::runtime_error("bad file: "+path.string());
+    std::ostringstream bytes;
+    bytes<<input.rdbuf();
+    if(input.bad()||bytes.bad()) throw std::runtime_error("Cannot read case: "+path.string());
+    return bytes.str();
+}
 
 Config read_config(const std::filesystem::path& path)
 {
-    const auto root = YAML::LoadFile(path.string());
-    keys(root, {"mesh", "output", "poisson", "fluid", "solid", "motion", "fsi", "solver", "time_control", "time", "scalar2d", "layout"}, "case");
+    return parse_config(path,read_case_yaml(path));
+}
+
+Config parse_config(const std::filesystem::path& path,const std::string& yaml)
+{
+    const auto root=YAML::Load(yaml);
+    Config config;
+    config.model=select_model(root);
+    if(root["schema_version"]&&root["schema_version"].as<int>()!=1)
+        throw std::runtime_error("Unsupported case.schema_version; this executable supports version 1");
     const auto physics = root["poisson"];
 
-    Config config;
     if(const auto layout=root["layout"]) {
         keys(layout,{"semantic_order","storage_order"},"layout");
         if(layout["semantic_order"])config.semantic_order=layout["semantic_order"].as<std::string>();
@@ -226,13 +426,7 @@ Config read_config(const std::filesystem::path& path)
     config.mesh = (directory / mesh).lexically_normal();
     config.output = (directory / output).lexically_normal();
     if (config.output.extension() != ".vtu") throw std::runtime_error("output must have a .vtu extension");
-    if (int(bool(root["fluid"])) + int(bool(root["solid"])) + int(bool(root["poisson"])) + int(bool(root["motion"])) + int(bool(root["fsi"])) + int(bool(root["scalar2d"])) != 1) throw std::runtime_error("Select exactly one physics block");
-    config.scalar2d_problem=static_cast<bool>(root["scalar2d"]);
-    config.fluid_problem=static_cast<bool>(root["fluid"]);
-    config.solid_problem=static_cast<bool>(root["solid"]);
-    config.motion_problem=static_cast<bool>(root["motion"]);
-    config.fsi_problem=static_cast<bool>(root["fsi"]);
-    if (!config.fluid_problem && !config.solid_problem && !config.motion_problem && !config.fsi_problem && !config.scalar2d_problem) {
+    if (physics) {
     keys(physics, {"diffusivity", "exact_solution", "dirichlet_tags"}, "poisson");
     config.diffusivity = physics["diffusivity"].as<double>();
     if (!std::isfinite(config.diffusivity) || config.diffusivity <= 0.0)
@@ -248,9 +442,9 @@ Config read_config(const std::filesystem::path& path)
             throw std::runtime_error("dirichlet_tags must contain distinct positive physical tags");
     }
     if (tags.empty()) throw std::runtime_error("At least one Dirichlet physical tag is required");
-    } else if(config.fluid_problem) {
+    } else if(config.is(PhysicsModel::fluid)) {
         const auto f=root["fluid"];
-        keys(f,{"mode","density","viscosity","pressure_drop","dt","steps","ramp_time","outlet","boundaries","pressure_gauge","pressure_normalization","regions","stabilization_tau","grad_div_viscosity"},"fluid");
+        keys(f,{"mode","density","viscosity","pressure_drop","dt","steps","ramp_time","outlet","boundaries","pressure_gauge","pressure_normalization","regions","stabilization_tau","grad_div_viscosity","stabilization_time_scale","checkpoint_interval"},"fluid");
         const auto mode=f["mode"].as<std::string>();
         if(mode=="stokes") config.fluid.mode=FluidConfig::Mode::stokes;
         else if(mode=="steady") config.fluid.mode=FluidConfig::Mode::steady;
@@ -263,6 +457,18 @@ Config read_config(const std::filesystem::path& path)
             if(!(*v.stabilization_tau>0)||!std::isfinite(*v.stabilization_tau))
                 throw std::runtime_error("fluid.stabilization_tau must be finite and positive");
         }
+        if(const auto scale=f["stabilization_time_scale"]) {
+            const double seconds=scale.as<double>();
+            if(!(seconds>0)||!std::isfinite(seconds))
+                throw std::runtime_error("fluid.stabilization_time_scale must be finite and positive");
+            if(v.mode!=FluidConfig::Mode::transient)
+                throw std::runtime_error("fluid.stabilization_time_scale requires transient fluid");
+            if(v.stabilization_tau)
+                throw std::runtime_error("Use only one of fluid.stabilization_tau and stabilization_time_scale");
+            v.stabilization_time_scale=seconds;
+        }
+        if(f["checkpoint_interval"]) v.checkpoint_interval=f["checkpoint_interval"].as<int>();
+        if(v.checkpoint_interval<=0) throw std::runtime_error("fluid.checkpoint_interval must be positive");
         if(f["boundaries"]) fluid_boundaries(f,v);
         else if(f["pressure_gauge"]||f["pressure_normalization"]) throw std::runtime_error("Pressure normalization requires tagged boundaries");
         if(f["outlet"]) {
@@ -289,7 +495,7 @@ Config read_config(const std::filesystem::path& path)
             !std::isfinite(v.density+v.viscosity+v.pressure_drop+v.dt+v.ramp_time))
             throw std::runtime_error("Invalid fluid material/time configuration");
     }
-    if(config.solid_problem) {
+    if(config.is(PhysicsModel::solid)) {
         const auto s=root["solid"];
         keys(s,{"mode","young","poisson","density","traction","dt","steps","material","boundaries","regions"},"solid");
         auto& v=config.solid;
@@ -325,7 +531,7 @@ Config read_config(const std::filesystem::path& path)
         if(!(v.young>0 && v.poisson>-1 && v.poisson<.5 && v.density>0 && v.dt>0 && v.steps>0) ||
             !std::isfinite(v.young+v.poisson+v.density+v.dt+v.traction)) throw std::runtime_error("Invalid solid parameters");
     }
-    if(config.motion_problem) {
+    if(config.is(PhysicsModel::motion)) {
         const auto m=root["motion"];
         keys(m,{"mode","dt","steps","speed","amplitude","mass","damping","stiffness","force"},"motion");
         auto& v=config.motion;
@@ -346,9 +552,9 @@ Config read_config(const std::filesystem::path& path)
             !std::isfinite(v.dt+v.speed+v.amplitude+v.mass+v.damping+v.stiffness+v.force))
             throw std::runtime_error("Invalid motion parameters");
     }
-    if(config.fsi_problem) {
+    if(config.is(PhysicsModel::fsi)) {
         const auto f=root["fsi"];
-        keys(f,{"dt","steps","mass","damping","stiffness","pressure","density","viscosity","body","young","poisson","solid_density","thickness","material","domains","mesh_elasticity_poisson","backflow_stabilization","stabilization_tau","stabilization_time_scale","stabilization_model","grad_div_viscosity","pressure_time","output_interval","pressure_face_history","checkpoint_interval","inlet","svfsi_time_integration"},"fsi");
+        keys(f,{"dt","steps","mass","damping","stiffness","pressure","density","viscosity","body","young","poisson","solid_density","thickness","material","domains","mesh_elasticity_poisson","mesh_hyperelastic","mesh_diffusion_power","mesh_diffusion_tensor","backflow_stabilization","stabilization_tau","stabilization_time_scale","stabilization_model","grad_div_viscosity","pressure_time","output_interval","pressure_face_history","checkpoint_interval","inlet","svfsi_time_integration","young_groups"},"fsi");
         if(f["stabilization_tau"]) {
             config.fsi.stabilization_tau=f["stabilization_tau"].as<double>();
             if(!(*config.fsi.stabilization_tau>0)||!std::isfinite(*config.fsi.stabilization_tau))
@@ -366,6 +572,41 @@ Config read_config(const std::filesystem::path& path)
                 throw std::runtime_error("fsi.mesh_elasticity_poisson must be in (-1, 0.5)");
             v.mesh_elasticity_poisson=nu;
         }
+        if(const auto power=f["mesh_diffusion_power"]) {
+            const double p=power.as<double>();
+            if(!(p>=0&&p<=2)||!std::isfinite(p))
+                throw std::runtime_error("fsi.mesh_diffusion_power must be in [0,2]");
+            v.mesh_diffusion_power=p;
+        }
+        if(const auto tensor=f["mesh_diffusion_tensor"]) {
+            if(!tensor.IsSequence()||tensor.size()!=3)
+                throw std::runtime_error("fsi.mesh_diffusion_tensor requires a symmetric SPD 3x3 matrix");
+            Space3::Tensor<double> metric{};
+            for(int i=0;i<3;++i) {
+                const auto row=vector3(tensor[i],"fsi.mesh_diffusion_tensor");
+                for(int j=0;j<3;++j)metric[3*i+j]=row[j];
+            }
+            meshopt::validate_metric(metric);
+            v.mesh_diffusion_tensor=metric;
+        }
+        if(const auto model=f["mesh_hyperelastic"]) {
+            keys(model,{"poisson","weight_power","min_relative_volume","min_mean_ratio","linear_path_guard",
+                        "soft_min_mean_ratio","quality_step_reduction"},"fsi.mesh_hyperelastic");
+            FsiMeshHyperelasticConfig m;
+            m.poisson=model["poisson"].as<double>(m.poisson);
+            m.weight_power=model["weight_power"].as<double>(m.weight_power);
+            m.min_relative_volume=model["min_relative_volume"].as<double>(m.min_relative_volume);
+            m.min_mean_ratio=model["min_mean_ratio"].as<double>(m.min_mean_ratio);
+            m.linear_path_guard=model["linear_path_guard"].as<bool>(m.linear_path_guard);
+            m.soft_min_mean_ratio=model["soft_min_mean_ratio"].as<double>(m.soft_min_mean_ratio);
+            m.quality_step_reduction=model["quality_step_reduction"].as<double>(m.quality_step_reduction);
+            if(!m.valid())throw std::runtime_error("Invalid fsi.mesh_hyperelastic controls");
+            if(v.mesh_elasticity_poisson||v.mesh_diffusion_power||v.mesh_diffusion_tensor)
+                throw std::runtime_error("fsi.mesh_hyperelastic excludes other mesh models");
+            v.mesh_hyperelastic=m;
+        }
+        if(v.mesh_elasticity_poisson&&(v.mesh_diffusion_power||v.mesh_diffusion_tensor))
+            throw std::runtime_error("fsi mesh diffusion and step elasticity are mutually exclusive");
         if(const auto model=f["stabilization_model"]) {
             const auto name=model.as<std::string>();
             if(name!="volume"&&name!="regular_tet") throw std::runtime_error("FSI stabilization_model requires volume or regular_tet");
@@ -400,8 +641,15 @@ Config read_config(const std::filesystem::path& path)
             v.elastic=body=="elastic";
         }
         if(const auto d=f["domains"]) {
-            keys(d,{"solid_mesh","fluid_region","solid_region","fluid_interface","solid_interface","match_tolerance","pressure_tags","fluid_constraints","mesh_constraints","mesh_interface_overrides_constraints","solid_constraints","wall_supports","rcr_outlet","rcr_outlets"},"fsi.domains");
+            keys(d,{"solid_mesh","fluid_region","solid_region","fluid_interface","solid_interface","interface","match_tolerance","pressure_tags","fluid_constraints","mesh_constraints","mesh_interface_overrides_constraints","solid_constraints","wall_supports","rcr_outlet","rcr_outlets"},"fsi.domains");
             auto& domain=v.domains;
+            if(const auto interface=d["interface"]) {
+                const auto method=interface.as<std::string>();
+                if(method=="reference_projection")domain.reference_projection=true;
+                else if(method!="matching")throw std::runtime_error("fsi.domains.interface must be matching or reference_projection");
+                if(domain.reference_projection&&config.time_integration.scheme!=TimeScheme::backward_euler)
+                    throw std::runtime_error("Reference projection FSI currently requires backward Euler");
+            }
             domain.solid_mesh=(directory/d["solid_mesh"].as<std::string>()).lexically_normal();
             domain.fluid_region=d["fluid_region"].as<int>(); domain.solid_region=d["solid_region"].as<int>();
             domain.fluid_interface=d["fluid_interface"].as<int>(); domain.solid_interface=d["solid_interface"].as<int>();
@@ -531,6 +779,20 @@ Config read_config(const std::filesystem::path& path)
                 throw std::runtime_error("fsi.svfsi_time_integration requires elastic FSI with generalized_alpha");
         }
         if(f["young"]) v.young=f["young"].as<double>();
+        if(const auto groups=f["young_groups"]){
+            if(!groups.IsSequence()||groups.size()==0||groups.size()>4096)
+                throw std::runtime_error("fsi.young_groups requires 1..4096 groups");
+            for(const auto& entry:groups){
+                keys(entry,{"value","cells"},"fsi.young_groups");
+                FsiConfig::YoungGroup g;g.value=entry["value"].as<double>();
+                auto cells=entry["cells"];
+                if(!cells.IsSequence()||cells.size()==0||cells.size()>100000)
+                    throw std::runtime_error("young group requires nonempty bounded cell IDs");
+                for(const auto& cell:cells)g.cells.push_back(cell.as<std::int64_t>());
+                std::sort(g.cells.begin(),g.cells.end());
+                v.young_groups.push_back(std::move(g));
+            }
+        }
         if(f["poisson"]) v.poisson=f["poisson"].as<double>();
         if(f["solid_density"]) v.solid_density=f["solid_density"].as<double>();
         if(f["thickness"]) v.thickness=f["thickness"].as<double>();
@@ -548,31 +810,204 @@ Config read_config(const std::filesystem::path& path)
             !std::isfinite(v.dt+v.mass+v.damping+v.stiffness+v.pressure+v.density+v.viscosity))
             throw std::runtime_error("Invalid FSI parameters");
     }
+    if(const auto block=root["fixed_interface"]) {
+        keys(block,{"model","master_mesh","slave","master","match_tolerance","boundaries"},"fixed_interface");
+        if(root["time"]||root["time_control"])
+            throw std::runtime_error("fixed_interface is steady and does not support time/time_control");
+        auto& fixed=config.fixed_interface.emplace();
+        const auto model=block["model"].as<std::string>();
+        if(model!="scalar"&&model!="elastic")throw std::runtime_error("fixed_interface.model must be scalar or elastic");
+        fixed.elastic=model=="elastic";
+        auto& domains=fixed.domains;
+        domains.reference_projection=true;
+        const auto master_mesh=block["master_mesh"].as<std::string>();
+        if(master_mesh.empty())throw std::runtime_error("fixed_interface.master_mesh must not be empty");
+        domains.solid_mesh=(directory/master_mesh).lexically_normal();
+        if(block["match_tolerance"])domains.match_tolerance=block["match_tolerance"].as<double>();
+        if(!std::isfinite(domains.match_tolerance)||domains.match_tolerance<=0)
+            throw std::runtime_error("fixed_interface.match_tolerance must be finite and positive");
+        const auto value=[&](const YAML::Node& v,const std::string& where) -> Space3::Vector<double> {
+            if(fixed.elastic)return vector3(v,where);
+            const double k=v.as<double>();
+            if(!std::isfinite(k))throw std::runtime_error(where+" must be finite");
+            return {k,0,0};
+        };
+        const auto side=[&](const char* name,int& region,int& trace) {
+            const auto entry=block[name];
+            const auto where=std::string("fixed_interface.")+name;
+            if(fixed.elastic)keys(entry,{"region","trace","young","poisson","body_force"},where);
+            else keys(entry,{"region","trace","diffusivity","source"},where);
+            region=entry["region"].as<int>();
+            trace=entry["trace"].as<int>();
+            if(region<=0||trace<=0)throw std::runtime_error(where+" requires positive physical tags");
+            if(fixed.elastic) {
+                auto& material=fixed.materials[region];
+                material.young=entry["young"].as<double>(); material.poisson=entry["poisson"].as<double>();
+                if(!std::isfinite(material.young)||material.young<=0||!std::isfinite(material.poisson)||
+                   material.poisson<=-1||material.poisson>=0.5)throw std::runtime_error(where+" has invalid linear elastic material");
+                if(entry["body_force"])fixed.volume_load[region]=value(entry["body_force"],where+".body_force");
+            } else {
+                const double k=entry["diffusivity"].as<double>();
+                if(!std::isfinite(k)||k<=0)throw std::runtime_error(where+".diffusivity must be finite and positive");
+                fixed.diffusivity[region]=k;
+                if(entry["source"])fixed.volume_load[region]=value(entry["source"],where+".source");
+            }
+        };
+        side("slave",domains.fluid_region,domains.fluid_interface);
+        side("master",domains.solid_region,domains.solid_interface);
+        if(domains.fluid_region==domains.solid_region||domains.fluid_interface==domains.solid_interface)
+            throw std::runtime_error("fixed_interface requires distinct volume tags and distinct trace tags");
+        const auto boundaries=block["boundaries"];
+        if(!boundaries.IsSequence())throw std::runtime_error("fixed_interface.boundaries must be a sequence");
+        for(const auto& b:boundaries) {
+            keys(b,{"tag","type","value"},"fixed_interface.boundaries");
+            const int tag=b["tag"].as<int>();
+            if(tag<=0||tag==domains.fluid_interface||tag==domains.solid_interface)
+                throw std::runtime_error("fixed_interface boundary data require an exterior tag");
+            if(fixed.dirichlet.count(tag)||fixed.natural.count(tag))throw std::runtime_error("Duplicate fixed_interface boundary tag");
+            const auto type=b["type"].as<std::string>();
+            const auto prescribed=type=="dirichlet";
+            if(!prescribed&&type!=(fixed.elastic?"traction":"outward_flux"))
+                throw std::runtime_error("Unsupported fixed_interface boundary type for "+model);
+            (prescribed?fixed.dirichlet:fixed.natural)[tag]=value(b["value"],"fixed_interface.boundaries.value");
+        }
+        if(fixed.dirichlet.empty())throw std::runtime_error("fixed_interface requires a Dirichlet exterior face");
+    }
+    if(config.is(PhysicsModel::stokes2d)||config.is(PhysicsModel::scalar3d)) {
+        if(root["time"]||root["time_control"])throw std::runtime_error("stokes2d and scalar3d currently require static data without time/time_control");
+    }
+    if(config.is(PhysicsModel::fsi)&&config.fsi.domains.reference_projection&&!config.fsi.domains.rcr_outlets.empty())
+        throw std::runtime_error("Reference projection FSI does not yet support RCR ports");
+    if(const auto f=root["stokes2d"]) {
+        keys(f,{"viscosity","velocity_basis","manufactured","source","boundaries"},"stokes2d");
+        auto& c=config.stokes2d;
+        if(f["viscosity"])c.viscosity=f["viscosity"].as<double>();
+        if(!(c.viscosity>0)||!std::isfinite(c.viscosity))throw std::runtime_error("stokes2d.viscosity must be positive and finite");
+        if(f["velocity_basis"]) {
+            const auto name=f["velocity_basis"].as<std::string>();
+            if(name=="hierarchical")c.velocity_basis=StokesVelocityBasis::hierarchical;
+            else if(name!="nodal")throw std::runtime_error("stokes2d.velocity_basis must be nodal or hierarchical");
+        }
+        if(f["manufactured"])c.manufactured=f["manufactured"].as<std::string>();
+        if(!c.manufactured.empty()&&c.manufactured!="patch"&&c.manufactured!="trigonometric")throw std::runtime_error("Unknown stokes2d manufactured solution");
+        const auto vector2=[&](const YAML::Node& node,const std::string& where) {
+            if(!node.IsSequence()||node.size()!=2)throw std::runtime_error(where+" requires two physical components");
+            std::array<Stokes2DPolynomial,2> values;
+            for(int i=0;i<2;++i)values[i].polynomial=static_polynomial<6>(node[i],where+"["+std::to_string(i)+"]");
+            return values;
+        };
+        if(!c.manufactured.empty()) {
+            if(f["source"]||f["boundaries"])throw std::runtime_error("Manufactured stokes2d supplies its own source and all velocity traces");
+        } else {
+            if(f["source"])c.source=vector2(f["source"],"stokes2d.source");
+            if(!f["boundaries"].IsSequence()||!f["boundaries"].size())throw std::runtime_error("stokes2d.boundaries must be nonempty");
+            std::set<std::string> seen;
+            for(const auto& b:f["boundaries"]) {
+                keys(b,{"region","type","value"},"stokes2d.boundaries");
+                Stokes2DBoundary bc;bc.region=b["region"].as<std::string>();
+                if(bc.region.empty()||!seen.insert(bc.region).second)throw std::runtime_error("Duplicate or empty stokes2d boundary region");
+                if(b["type"].as<std::string>()!="velocity")throw std::runtime_error("stokes2d boundaries require prescribed velocity");
+                bc.value=vector2(b["value"],"stokes2d.boundaries.value");c.boundaries.push_back(bc);
+            }
+        }
+    }
+    if(const auto f=root["scalar3d"]) {
+        keys(f,{"degree","assembly","diffusivity","manufactured","source","boundaries"},"scalar3d");
+        auto& c=config.scalar3d;
+        if(f["degree"])c.degree=f["degree"].as<int>();
+        if(c.degree<1||c.degree>3)throw std::runtime_error("scalar3d.degree must be 1, 2 or 3");
+        if(f["assembly"]) {
+            const auto assembly=f["assembly"].as<std::string>();
+            if(assembly=="partial_assembly")c.assembly=Scalar3DAssembly::partial_assembly;
+            else if(assembly!="assembled")throw std::runtime_error("Unknown scalar3d assembly mode");
+        }
+        if(c.degree==1&&c.assembly!=Scalar3DAssembly::assembled)
+            throw std::runtime_error("scalar3d partial_assembly requires Hex degree 2 or 3");
+        if(f["diffusivity"])c.diffusivity=f["diffusivity"].as<double>();
+        if(!(c.diffusivity>0)||!std::isfinite(c.diffusivity))throw std::runtime_error("scalar3d.diffusivity must be positive and finite");
+        if(f["manufactured"])c.manufactured=f["manufactured"].as<std::string>();
+        if(!c.manufactured.empty()&&c.manufactured!="linear"&&c.manufactured!="quadratic"&&
+           !(c.degree>1&&(c.manufactured=="cubic"||c.manufactured=="sine")))
+            throw std::runtime_error("Unknown or unsupported scalar3d manufactured solution for the selected degree");
+        if(!c.manufactured.empty()&&f["source"])throw std::runtime_error("Manufactured scalar3d supplies its own source");
+        if(f["source"])c.source.polynomial=static_polynomial<10>(f["source"],"scalar3d.source");
+        if(!f["boundaries"].IsSequence()||!f["boundaries"].size())throw std::runtime_error("scalar3d.boundaries must be nonempty");
+        std::set<std::string> seen;
+        for(const auto& b:f["boundaries"]) {
+            keys(b,{"region","type","value","coefficient"},"scalar3d.boundaries");
+            ScalarBoundary3D bc;bc.region=b["region"].as<std::string>();
+            if(bc.region.empty()||!seen.insert(bc.region).second)throw std::runtime_error("Duplicate or empty scalar3d boundary region");
+            const auto type=b["type"].as<std::string>();
+            if(type=="neumann")bc.type=ScalarBoundary3D::Type::neumann;
+            else if(type=="robin")bc.type=ScalarBoundary3D::Type::robin;
+            else if(type!="dirichlet")throw std::runtime_error("Unknown scalar3d boundary type");
+            if(bc.type==ScalarBoundary3D::Type::robin) {
+                bc.coefficient=b["coefficient"].as<double>();
+                if(!(bc.coefficient>0)||!std::isfinite(bc.coefficient))throw std::runtime_error("scalar3d Robin coefficient must be positive and finite");
+            } else if(b["coefficient"])throw std::runtime_error("scalar3d coefficient requires Robin boundary");
+            if(c.manufactured.empty())bc.value.polynomial=static_polynomial<10>(b["value"],"scalar3d.boundaries.value");
+            else if(b["value"])throw std::runtime_error("Manufactured scalar3d supplies boundary values");
+            c.boundaries.push_back(bc);
+        }
+    }
     if(const auto f=root["scalar2d"]) {
-        keys(f,{"degree","mode","diffusivity","capacity","dt","steps","manufactured","manufactured_rate","source","initial","boundaries","regions"},"scalar2d");
+        keys(f,{"degree","mode","diffusivity","capacity","reaction","dt","steps","manufactured","manufactured_rate","source","initial","boundaries","regions","capacity_regions","reaction_regions","source_regions"},"scalar2d");
         auto& c=config.scalar2d;
         if(f["degree"])c.degree=f["degree"].as<int>();
         if(c.degree!=1&&c.degree!=2)throw std::runtime_error("scalar2d.degree must be 1 or 2");
         const auto mode=f["mode"].as<std::string>();
         if(mode=="diffusion")c.transient=true;
         else if(mode!="poisson")throw std::runtime_error("scalar2d.mode must be poisson or diffusion");
-        if(f["diffusivity"])c.diffusivity=f["diffusivity"].as<double>();
-        if(f["capacity"])c.capacity=f["capacity"].as<double>();
+        if(f["diffusivity"])c.diffusivity=scalar_diffusivity(f["diffusivity"],"scalar2d.diffusivity");
+        if(f["capacity"])c.capacity=scalar_capacity(f["capacity"],"scalar2d.capacity","Invalid scalar2d coefficients/time");
+        if(f["reaction"])c.reaction=scalar_reaction(f["reaction"],"scalar2d.reaction",
+            "scalar2d.reaction must be a nonnegative finite number or an affine reaction");
         if(f["dt"])c.dt=f["dt"].as<double>();
         if(f["steps"])c.steps=f["steps"].as<int>();
-        if(!(c.diffusivity>0&&c.capacity>0&&c.dt>0&&c.steps>0)||!std::isfinite(c.diffusivity+c.capacity+c.dt))throw std::runtime_error("Invalid scalar2d coefficients/time");
+        const double coefficient_sum=c.capacity.is_constant()?(c.diffusivity.is_constant()&&c.diffusivity.is_isotropic()?
+            c.diffusivity.constant()[0]+c.capacity.constant()+c.dt:c.capacity.constant()+c.dt):c.dt;
+        if(!(c.dt>0&&c.steps>0)||!std::isfinite(coefficient_sum))throw std::runtime_error("Invalid scalar2d coefficients/time");
         if(f["manufactured"])c.manufactured=f["manufactured"].as<std::string>();
         if(!c.manufactured.empty()&&c.manufactured!="affine"&&c.manufactured!="quadratic"&&c.manufactured!="sine")throw std::runtime_error("Unknown scalar2d manufactured solution");
         if(f["manufactured_rate"])c.manufactured_rate=f["manufactured_rate"].as<double>();
         if(!std::isfinite(c.manufactured_rate)||(!c.transient&&c.manufactured_rate!=0))throw std::runtime_error("Invalid manufactured time rate");
-        if(!c.manufactured.empty()&&(f["source"]||f["initial"]||f["regions"]))throw std::runtime_error("Manufactured scalar2d selects its own forcing/initial state and uniform material");
+        if(!c.manufactured.empty()&&f["source_regions"])
+            throw std::runtime_error("Manufactured scalar2d cannot use source_regions");
+        if(!c.manufactured.empty()&&(f["source"]||f["initial"]||f["regions"]))throw std::runtime_error("Manufactured scalar2d selects its own forcing/initial state and one diffusivity law");
         if(f["source"])c.source=scalar_function(f["source"],"scalar2d.source");
         if(f["initial"])c.initial=scalar_function(f["initial"],"scalar2d.initial");
+        if(const auto sources=f["source_regions"]) {
+            if(!sources.IsMap())throw std::runtime_error("scalar2d.source_regions must map tags/names to source functions");
+            for(const auto& entry:sources) {
+                const auto name=entry.first.as<std::string>();
+                const auto source=scalar_function(entry.second,"scalar2d.source_regions."+name);
+                if(!c.source_regions.emplace(name,source).second)throw std::runtime_error("Duplicate scalar2d source region");
+            }
+        }
         if(f["regions"]) {
             if(!f["regions"].IsMap())throw std::runtime_error("scalar2d.regions must map tags/names to diffusivity");
             for(const auto& entry:f["regions"]) {
-                const auto name=entry.first.as<std::string>();const double k=entry.second.as<double>();
-                if(!(k>0)||!std::isfinite(k)||!c.regions.emplace(name,k).second)throw std::runtime_error("Invalid scalar2d material region");
+                const auto name=entry.first.as<std::string>();
+                const auto material=scalar_diffusivity(entry.second,"scalar2d.regions."+name);
+                if(!c.regions.emplace(name,material).second)throw std::runtime_error("Invalid scalar2d material region");
+            }
+        }
+        if(const auto capacities=f["capacity_regions"]) {
+            if(!capacities.IsMap())throw std::runtime_error("scalar2d.capacity_regions must map tags/names to positive capacity");
+            for(const auto& entry:capacities) {
+                const auto name=entry.first.as<std::string>();
+                const auto capacity=scalar_capacity(entry.second,"scalar2d.capacity_regions."+name,
+                    "scalar2d.capacity_regions values must be positive finite numbers or affine capacities");
+                if(!c.capacity_regions.emplace(name,capacity).second)throw std::runtime_error("Duplicate scalar2d capacity region");
+            }
+        }
+        if(const auto reactions=f["reaction_regions"]) {
+            if(!reactions.IsMap())throw std::runtime_error("scalar2d.reaction_regions must map tags/names to nonnegative reaction");
+            for(const auto& entry:reactions) {
+                const auto name=entry.first.as<std::string>();
+                const auto reaction=scalar_reaction(entry.second,"scalar2d.reaction_regions."+name,
+                    "scalar2d.reaction_regions values must be nonnegative finite numbers or affine reactions");
+                if(!c.reaction_regions.emplace(name,reaction).second)throw std::runtime_error("Duplicate scalar2d reaction region");
             }
         }
         if(!f["boundaries"].IsSequence()||f["boundaries"].size()==0)throw std::runtime_error("scalar2d.boundaries must be nonempty");
@@ -584,17 +1019,34 @@ Config read_config(const std::filesystem::path& path)
             else if(type=="robin")bc.type=ScalarBoundary::Type::robin;
             else if(type!="dirichlet")throw std::runtime_error("Unknown scalar2d boundary type");
             if(bc.type==ScalarBoundary::Type::robin) {
-                bc.robin_coefficient=b["coefficient"].as<double>();
-                if(!(bc.robin_coefficient>0)||!std::isfinite(bc.robin_coefficient))throw std::runtime_error("Robin coefficient must be positive");
+                bc.robin_coefficient=scalar_robin_coefficient(b["coefficient"],"scalar2d.boundaries.coefficient");
             } else if(b["coefficient"])throw std::runtime_error("coefficient requires Robin boundary");
             if(c.manufactured.empty())bc.value=scalar_function(b["value"],"scalar2d boundary value");
             else if(b["value"])throw std::runtime_error("Manufactured boundary values are generated from the exact solution");
             c.boundaries.push_back(bc);
         }
-    }
-    if(config.scalar2d_problem&&config.scalar2d.degree==2) {
-        const auto& c=config.scalar2d;
-        if(!c.regions.empty())throw std::runtime_error("P2 supports uniform-coefficient scalar problems only");
+        if(c.transient&&(c.has_time_series_data()||c.has_time_reaction()||c.has_time_robin())) {
+            const double end=c.dt*c.steps;
+            if(!std::isfinite(end))throw std::runtime_error("Invalid scalar2d final time");
+            auto& events=config.time_control.events;
+            const auto add_events=[&](const std::shared_ptr<const ScalarTimeSeries>& samples) {
+                if(!samples)return;
+                for(const auto& sample:*samples)
+                    if(sample[0]>0&&sample[0]<end)events.push_back(sample[0]);
+            };
+            // All configured loads and operator tables contribute, including unused fallbacks.
+            // Initial data is sampled only at t=0 and adds no future events.
+            add_events(c.source.time_series);
+            for(const auto& region:c.source_regions)add_events(region.second.time_series);
+            for(const auto& boundary:c.boundaries) {
+                add_events(boundary.value.time_series);
+                if(boundary.type==ScalarBoundary::Type::robin)add_events(boundary.robin_coefficient.time_series());
+            }
+            add_events(c.reaction.time_series());
+            for(const auto& region:c.reaction_regions)add_events(region.second.time_series());
+            std::sort(events.begin(),events.end());
+            events.erase(std::unique(events.begin(),events.end()),events.end());
+        }
     }
     if (const auto solver = root["solver"]) {
         keys(solver, {"relative_tolerance", "absolute_tolerance", "maximum_iterations", "fields", "pc_recipe"}, "solver");
@@ -602,17 +1054,17 @@ Config read_config(const std::filesystem::path& path)
         if(!config.solver.pc_recipe.empty()) {
             const auto& recipe=config.solver.pc_recipe;
             if(recipe!="physics"&&recipe!="quantity"&&recipe!="hybrid"&&recipe!="added_mass"&&recipe!="monolithic_mg") throw std::runtime_error("Unknown solver.pc_recipe");
-            if(!config.fluid_problem&&!config.fsi_problem) throw std::runtime_error("solver.pc_recipe currently requires independent fluid or FSI");
-            if(recipe=="added_mass"&&!config.fsi_problem) throw std::runtime_error("solver.pc_recipe added_mass requires FSI");
-            if(recipe=="monolithic_mg"&&!config.fsi_problem) throw std::runtime_error("solver.pc_recipe monolithic_mg requires FSI");
+            if(!config.is(PhysicsModel::fluid)&&!config.is(PhysicsModel::fsi)) throw std::runtime_error("solver.pc_recipe currently requires independent fluid or FSI");
+            if(recipe=="added_mass"&&!config.is(PhysicsModel::fsi)) throw std::runtime_error("solver.pc_recipe added_mass requires FSI");
+            if(recipe=="monolithic_mg"&&!config.is(PhysicsModel::fsi)) throw std::runtime_error("solver.pc_recipe monolithic_mg requires FSI");
         }
         if (solver["relative_tolerance"]) config.solver.relative_tolerance = solver["relative_tolerance"].as<double>();
         if (solver["absolute_tolerance"]) config.solver.absolute_tolerance = solver["absolute_tolerance"].as<double>();
         if (solver["maximum_iterations"]) config.solver.maximum_iterations = solver["maximum_iterations"].as<int>();
         if(const auto fields=solver["fields"]) {
             if(!fields.IsMap()||fields.size()==0) throw std::runtime_error("solver.fields must be a nonempty mapping");
-            if(!(config.fluid_problem||config.solid_problem||config.fsi_problem||
-                (config.motion_problem&&config.motion.mode!=MotionConfig::Mode::rigid)))
+            if(!(config.is(PhysicsModel::fluid)||config.is(PhysicsModel::solid)||config.is(PhysicsModel::fsi)||
+                (config.is(PhysicsModel::motion)&&config.motion.mode!=MotionConfig::Mode::rigid)))
                 throw std::runtime_error("solver.fields requires a nonlinear solver entry");
             for(const auto& entry:fields) {
                 const auto name=entry.first.as<std::string>(); const auto& f=entry.second;
@@ -640,12 +1092,10 @@ Config read_config(const std::filesystem::path& path)
         !std::isfinite(solver.absolute_tolerance) || solver.absolute_tolerance <= 0.0 || solver.maximum_iterations <= 0)
         throw std::runtime_error("Invalid solver tolerances or maximum_iterations");
     if(config.time_integration.scheme==TimeScheme::generalized_alpha&&
-       !((config.scalar2d_problem&&config.scalar2d.transient)||(config.fluid_problem&&config.fluid.mode==FluidConfig::Mode::transient)||(config.solid_problem&&config.solid.transient)||config.fsi_problem||
-         (config.motion_problem&&config.motion.mode!=MotionConfig::Mode::rigid)))
+       !config.transient())
         throw std::runtime_error("generalized_alpha requires transient fluid, solid, ALE or FSI");
     if(config.time_integration.scheme==TimeScheme::bdf2 &&
-       !((config.scalar2d_problem&&config.scalar2d.transient)||(config.fluid_problem&&config.fluid.mode==FluidConfig::Mode::transient)||(config.solid_problem&&config.solid.transient)||config.fsi_problem||
-         (config.motion_problem&&config.motion.mode!=MotionConfig::Mode::rigid)))
+       !config.transient())
         throw std::runtime_error("BDF2 requires transient standalone fluid, solid, ALE or FSI");
     return config;
 }

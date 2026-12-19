@@ -138,6 +138,13 @@ def check_case(executable, work, candidate):
                                "-output", str(work/"part1.vtu")], check=True)
         subprocess.run(prefix+["-restart", restart, "-output", str(work/"resumed.vtu")], check=True)
         compare_endpoints(work, "resumed", "full_step2")
+        cfg["fsi"]["svfsi_time_integration"] = False
+        case.write_text(json.dumps(cfg))
+        mismatch = subprocess.run(prefix+["-restart", restart, "-output", str(work/"mismatch.vtu")],
+                                  stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        if mismatch.returncode == 0 or "Checkpoint mesh/partition/physics mismatch" not in mismatch.stdout:
+            raise AssertionError("Switching the wall time scheme must reject the saved history: "+mismatch.stdout)
+        cfg["fsi"]["svfsi_time_integration"] = True
         verify_cutback(prefix, case, cfg, work)
 
 

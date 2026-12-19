@@ -79,11 +79,14 @@ struct NodalCompliance {
     std::vector<PetscScalar> values;
     PetscOwner<Mat,MatDestroy> inverse;
 
-    void initialize(MPI_Comm comm,Mat matrix,const std::vector<PetscInt>& root_rows,
-                    const std::vector<std::vector<PetscInt>>& root_groups) {
+    // row_layout supplies only the compact output distribution. K is read
+    // directly in root numbering, whereas Fhat exists only in compact order.
+    enum class ReadRows { root, compact };
+    void initialize(MPI_Comm comm,Mat row_layout,const std::vector<PetscInt>& root_rows,
+                    const std::vector<std::vector<PetscInt>>& root_groups,ReadRows read_rows) {
         PetscInt begin=0,end=0,global=0;
-        EONSIM_PETSC(MatGetOwnershipRange(matrix,&begin,&end));
-        EONSIM_PETSC(MatGetSize(matrix,&global,nullptr));
+        EONSIM_PETSC(MatGetOwnershipRange(row_layout,&begin,&end));
+        EONSIM_PETSC(MatGetSize(row_layout,&global,nullptr));
         std::map<PetscInt,PetscInt> compact;
         for(std::size_t i=0;i<root_rows.size();++i) compact.emplace(root_rows[i],begin+i);
         bool valid=static_cast<PetscInt>(root_rows.size())==end-begin;
@@ -100,7 +103,8 @@ struct NodalCompliance {
             }
             offsets.push_back(rows.size());
             for(const auto row:group) for(const auto column:group) {rows.push_back(row);columns.push_back(column);}
-            groups.push_back(std::move(group));
+            if(read_rows==ReadRows::root) groups.push_back(root_group);
+            else groups.push_back(std::move(group));
         }
         common_check(comm,valid&&covered.size()==root_rows.size(),"structural/fluid compliance groups must cover each owned momentum row once");
         EONSIM_PETSC(MatCreate(comm,inverse.put()));
@@ -157,7 +161,7 @@ struct AddedMassPressure {
     PressureComplianceLayout layout;
     std::vector<PetscInt> fluid_rows,solid_rows;
     PetscOwner<IS,ISDestroy> fluid,solid;
-    PetscOwner<Mat,MatDestroy> f,e,g,k,bf,bs,cf,cs;
+    PetscOwner<Mat,MatDestroy> f,e,g,bf,bs,cf,cs;
     PetscOwner<Mat,MatDestroy> hsg,ehsg,fh,hsbs,ehsbs,bh,cshsg,ch,cshsbs,dh,hfbh,chhfbh;
     NodalCompliance hs,hf;
 
@@ -185,20 +189,21 @@ struct AddedMassPressure {
         EONSIM_PETSC(MatCreateSubMatrix(root,fluid.get(),fluid.get(),reuse,f.put()));
         EONSIM_PETSC(MatCreateSubMatrix(root,fluid.get(),solid.get(),reuse,e.put()));
         EONSIM_PETSC(MatCreateSubMatrix(root,solid.get(),fluid.get(),reuse,g.put()));
-        EONSIM_PETSC(MatCreateSubMatrix(root,solid.get(),solid.get(),reuse,k.put()));
         EONSIM_PETSC(MatCreateSubMatrix(root,fluid.get(),pressure,reuse,bf.put()));
         EONSIM_PETSC(MatCreateSubMatrix(root,solid.get(),pressure,reuse,bs.put()));
         EONSIM_PETSC(MatCreateSubMatrix(root,pressure,fluid.get(),reuse,cf.put()));
         EONSIM_PETSC(MatCreateSubMatrix(root,pressure,solid.get(),reuse,cs.put()));
-        if(first) hs.initialize(comm,k.get(),solid_rows,layout.structure_groups);
-        hs.update(comm,k.get());
+        // G and K share structural rows. Only node-local K entries are
+        // needed to invert Hs, including on ranks with no structural rows.
+        if(first) hs.initialize(comm,g.get(),solid_rows,layout.structure_groups,NodalCompliance::ReadRows::root);
+        hs.update(comm,root);
         // Retain all three structural corrections, including direct pressure
         // work on moving interface velocities. E and G, and B and C, are never
         // silently replaced by transposes in this nonsymmetric ALE Jacobian.
         EONSIM_PETSC(MatMatMult(hs.inverse.get(),g.get(),reuse,PETSC_DEFAULT,hsg.put()));
         EONSIM_PETSC(MatMatMult(e.get(),hsg.get(),reuse,PETSC_DEFAULT,ehsg.put()));
         sum_matrix(f.get(),1.,ehsg.get(),-1.,fh);
-        if(first) hf.initialize(comm,fh.get(),fluid_rows,layout.fluid_groups);
+        if(first) hf.initialize(comm,fh.get(),fluid_rows,layout.fluid_groups,NodalCompliance::ReadRows::compact);
         hf.update(comm,fh.get());
         EONSIM_PETSC(MatMatMult(hs.inverse.get(),bs.get(),reuse,PETSC_DEFAULT,hsbs.put()));
         EONSIM_PETSC(MatMatMult(e.get(),hsbs.get(),reuse,PETSC_DEFAULT,ehsbs.put()));

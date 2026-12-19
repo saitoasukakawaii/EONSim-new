@@ -67,7 +67,12 @@ Tet4Vector::State<double> solid_element_action(const Tet4Geometry& geometry,cons
  * Rebuild at every Newton state/time/history change. The linear material uses
  * F^-T=I and the equivalent directional expression. No material history writes.
  */
-struct SolidElementLinearization { std::array<double,27> coefficients{}; };
+struct SolidElementLinearization {
+    std::array<double,27> coefficients{};
+    // Only the M94 law couples the two contractions with F and F^-T.
+    Space3::Tensor<double> weighted_deformation{};
+    bool m94=false;
+};
 SolidElementLinearization solid_prepare_action(const Tet4Geometry& geometry,const SolidParameters& p,
     const Tet4Vector::State<double>& state,const Tet4Vector::State<double>& old_displacement);
 Tet4Vector::State<double> solid_element_action(const SolidElementLinearization& data,const Tet4Vector::State<double>& direction);
