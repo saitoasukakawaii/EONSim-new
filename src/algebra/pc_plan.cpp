@@ -4,6 +4,7 @@
 #include <cmath>
 #include <numeric>
 #include <set>
+#include <fstream>
 
 namespace eonsim {
 namespace {
@@ -39,6 +40,33 @@ PcBlock build(MPI_Comm comm,const AlgebraLayout& layout,const Spec& spec,
     if(spec.name=="root") common_check(comm,node.begin==layout.begin&&node.global==layout.global,
         "root ownership is inconsistent with distributed counts");
     if(node.global==0) throw std::runtime_error("PC plan globally empty block: "+spec.name);
+    if(spec.name=="pressure") {
+        // A rank with no owned pressure rows still participates and writes a header.
+        char prefix[PETSC_MAX_PATH_LEN]{};
+        PetscBool enabled=PETSC_FALSE;
+        const auto error=PetscOptionsGetString(nullptr,nullptr,"-pc_plan_pressure_trace",
+                                               prefix,sizeof(prefix),&enabled);
+        int local=error?4:enabled?2:1,global=0;
+        collective::check(comm,MPI_Allreduce(&local,&global,1,MPI_INT,MPI_BOR,comm));
+        if(global!=1&&global!=2)
+            throw std::runtime_error("Set -pc_plan_pressure_trace on all ranks or none");
+        if(global==2) collective::local_stage(comm,"Pressure row trace",[&] {
+            const std::string base(prefix);
+            if(base.empty()||base.size()+1>=sizeof(prefix))
+                throw std::runtime_error("Expected a nonempty pressure trace file prefix");
+            std::ofstream file(base+"-"+std::to_string(rank)+".csv");
+            file<<"rank,pressure_row,parent_row,root_row,entity,interface\n";
+            for(std::size_t i=0;i<roots.size();++i) {
+                const auto index=roots[i]-layout.begin;
+                const auto& key=layout.owned_semantics.at(index);
+                const int interface_flag=layout.owned_interface.empty()?2:layout.owned_interface.at(index);
+                file<<rank<<','<<node.begin+i<<','<<parent_rows[i]<<','<<roots[i]<<','
+                    <<key.entity<<','<<interface_flag<<'\n';
+            }
+            file.close();
+            if(!file) throw std::runtime_error("Cannot write pressure trace for "+base);
+        });
+    }
     if(spec.children.empty()) return node;
     std::vector<int> hits(roots.size(),0);
     for(const auto& child:spec.children) {

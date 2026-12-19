@@ -1,5 +1,9 @@
 # EONSim Codex Task Queue
 
+## 2026-12-19 | Pressure row provenance
+
+Integrated the row trace from `acfd802` and checked pressure rows under 1, 2 and 4 MPI ranks. Reconstruction of the historical cluster case remains outside this synthetic mapping check.
+
 ## 2026-12-19 | Frozen pressure ownership replay
 
 The synthetic exchange check now covers 154 rows, four overlapping patches and a disjoint restriction. Historical physical replay still requires the original authenticated inputs.

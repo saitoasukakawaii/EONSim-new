@@ -1,5 +1,9 @@
 # EONSim Codex Session Log
 
+## 2026-12-19 | Pressure row provenance
+
+The original diagnostic always opened files for a 1,027-row layout and assumed interface labels were present. The integration at `356b9a5` requires an explicit prefix, handles absent labels and agrees on failures across ranks. In a combined PETSc 3.23.7 Release build, `ctest --test-dir build/release -R '^pc_plan_mpi[124]$' --output-on-failure` passed including empty owners, nested row identities and mismatched enablement.
+
 ## 2026-12-19 | Frozen pressure ownership replay
 
 The PR selection job rejected `tests/verify_frozen_owner_exchange.cpp` because it lacked a mapping and depended on offline records. Added an explicit CTest target, synthetic driver and CI catalog entries. The first policy regression passed a set to the list-only target resolver. Passing the actual selected list fixed the test. All eight mapped Python scripts passed, with four Windows process-group skips covered by rerunning `python3 tests/test_rigid_tube.py` in Linux. On WSL with the PETSc 3.23.7 Release lock, `cmake --build build/release --target verify_frozen_owner_exchange` and `ctest --test-dir build/release --output-on-failure -R '^frozen_owner_exchange_mpi[124]$'` passed. The original 1e-11 bound is unchanged. Target corruption, a truncated stream and duplicate inner rows each failed as expected. No full suite or historical Slurm job was run.

@@ -1,5 +1,9 @@
 # EONSim Knowledge Log
 
+## 2026-12-19 | Pressure row provenance
+
+The [pressure ownership draft](../../website/drafts/pressure-owner-projection.md) records a reproducible mapping check from `acfd802` through `356b9a5`. Synthetic MPI coverage does not establish a performance benefit.
+
 ## 2026-12-19 | Frozen pressure ownership replay
 
 The [pressure ownership draft](../../website/drafts/pressure-owner-projection.md) now records a synthetic check for the diagnostic in `a35ae1f`. The exchange counts and independent tridiagonal oracle distinguish overlap input from restricted output. Reproduction commands and limits are in the [session log](../development/CODEX_SESSION_LOG.md). There is no speedup claim.

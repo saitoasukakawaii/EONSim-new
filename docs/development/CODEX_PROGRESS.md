@@ -1,5 +1,9 @@
 # EONSim Codex Development Progress
 
+## 2026-12-19 | Pressure row provenance
+
+The explicit PETSc option `-pc_plan_pressure_trace PREFIX` writes per-rank pressure row provenance for the current split. Missing interface labels use the same sentinel (2) as the solid candidates. No files are written by default.
+
 ## 2026-12-19 | Frozen pressure ownership replay
 
 Registered the pressure RAS diagnostic from `a35ae1f` as a CTest with 1, 2 and 4 ranks. Three locked Release checks passed against independent tridiagonal solves for eight synthetic snapshots each. The online solver is unchanged.

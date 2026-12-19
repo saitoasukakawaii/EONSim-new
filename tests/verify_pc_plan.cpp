@@ -171,6 +171,8 @@ static PetscErrorCode run() {
 #include <cstdio>
 #include <iostream>
 #include <filesystem>
+#include <fstream>
+#include <sstream>
 #include <limits>
 #include <map>
 #include <numeric>
@@ -2531,6 +2533,35 @@ void run(MPI_Comm comm) {
             EONSIM_PETSC(MatRestoreRow(a,row,&count,&cols,&vals));
         }
         check(comm,exact,"Permutation Jacobian value oracle failed");
+    }
+    // Exercise nested pressure rows, empty owners and missing interface labels.
+    const auto trace_prefix="verify-pressure-"+std::to_string(size);
+    const auto trace_file=trace_prefix+"-"+std::to_string(rank)+".csv";
+    for(bool marked:{false,true}) {
+        auto tracked=l;
+        if(marked) {
+            tracked.owned_interface.assign(l.owned,0);
+            if(l.begin<=7&&7<l.begin+l.owned) tracked.owned_interface[7-l.begin]=1;
+        } else tracked.owned_interface.clear();
+        EONSIM_PETSC(PetscOptionsSetValue(nullptr,"-pc_plan_pressure_trace",trace_prefix.c_str()));
+        make_pc_plan(comm,tracked,"physics");
+        EONSIM_PETSC(PetscOptionsClearValue(nullptr,"-pc_plan_pressure_trace"));
+        std::ifstream input(trace_file);
+        std::ostringstream expected,actual;
+        expected<<"rank,pressure_row,parent_row,root_row,entity,interface\n";
+        if(l.begin<=3&&3<l.begin+l.owned) expected<<rank<<",0,3,3,10,"<<(marked?0:2)<<'\n';
+        if(l.begin<=7&&7<l.begin+l.owned) expected<<rank<<",1,4,7,20,"<<(marked?1:2)<<'\n';
+        actual<<input.rdbuf();
+        input.close();
+        check(comm,actual.str()==expected.str(),"Pressure child, parent, root or interface trace differs");
+        check(comm,std::remove(trace_file.c_str())==0,"Could not clean up pressure trace");
+    }
+    if(size>1) {
+        if(rank==0) EONSIM_PETSC(PetscOptionsSetValue(nullptr,"-pc_plan_pressure_trace",trace_prefix.c_str()));
+        bool rejected=false;
+        try { make_pc_plan(comm,l,"physics"); } catch(const std::runtime_error&) { rejected=true; }
+        if(rank==0) EONSIM_PETSC(PetscOptionsClearValue(nullptr,"-pc_plan_pressure_trace"));
+        check(comm,rejected,"Inconsistent pressure trace setting was accepted");
     }
     // Handwritten independent root-provenance oracle, not generated from the plan.
     const std::vector<PetscInt> v{0,1,2,8,9,10,11,12,13},p{3,7},mesh{4,5,6},solid{8,9,10,11,12,13};
