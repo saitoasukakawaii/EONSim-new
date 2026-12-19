@@ -32,6 +32,44 @@ During preliminary PETSc 3.23.2 development the volume-only stabilization length
 
 Clean 4c6ad91cb35c22ab161afcfca0469642d3bb406e on Linux x86_64, GCC 15.3.0, Open MPI 5.0.8, PETSc 3.23.7 Release. Ran `bash scripts/cloud/restore.sh 3.23.7 "$state"` and `bash scripts/cloud/run.sh 3.23.7 release explicit "$state" "$tests"` with the exact 16 names in [verification.json](../research/data/hex8-mechanics/verification.json). All passed, including both Hex8 element kernels and three Hex8 driver suites (1/2 ranks). Some prior Tet4 cases also exercised 4 ranks. Local `python tests/test_ci_selection.py` passed 44 checks. The full suite, multi-node performance, mixed mechanics and Hex8 FSI were not tested.
 
+## 2026-12-16 | Compact structural correction and reference reuse
+
+Verified 7033ee1 with mpirun -np N verify_pc_plan -skip_petscrc for N in 1, 2, 4 on PETSc 3.23.7 Release. Eleven short comparisons retained all convergence gates. A separate 500-step run with the previous physical model passed all steps. A redundant reference job was stopped at step 130 after reviewing existing histories. Reuse evidence by file and check timing, inputs and outlet parameters before launching a new comparison. Raw case evidence remains private.
+
+## 2026-12-16 | Endpoint RCR, residual VMS and verified Krylov corrections
+
+Tested de0e452 on PETSc 3.23.7 Release with verify_solid_element, verify_fsi_element, mpirun -np {1,2,4} verify_pc_plan -skip_petscrc and python -B tests/test_case_schema.py. The first MPI test launch requested only one Slurm slot. A four-slot allocation passed both parallel runs. A two-rank tube needed explicit offline partitioning. Restart matched the uninterrupted result, and switching the closure was rejected. The benchmark uses private case adapters and a short cold start for the larger mesh. Uncorrected mixed and enlarged HPDDM candidates failed the original residual gate. The opt-in correction qualified both at additional cost.
+
+## 2026-12-16 | Strong scaling and matched boundary diagnostics
+
+The initial link omitted unchanged core objects and the first tube launch omitted Python mesh helpers. The corrected link and helper archive passed, including a second build with RCR face separation. Code commits 4547330 and b33aedc preserve existing defaults. The benchmark uses additional private adapters. The independent whole-system LU comparisons, short-window field integrations and Slurm records are in the local study package. No public article was published.
+
+## 2026-12-16 | Pressure trace and HPDDM runtime checks
+
+The first seven launches exited 127 before entering MPI solver code because the incremental link did not include the yaml-cpp runtime search path. The job-local LD_LIBRARY_PATH was extended to the linked version. Launch failures are excluded from timings. Fresh 32-rank runs showed 33 EPSSolve calls even with 24 controller reuses. PETSc 3.23.7 PCSetUp skips the setup callback on reuse. The wrapped FieldSplit saw the new matrix state and rebuilt its factors. Commit 2450c4a forwards the flag on apply as well.
+
+Job 1442 ran mpirun -np N --bind-to core build/verify_pc_plan -skip_petscrc with N=1,2,4. All returned zero. Jobs 1439 and 1443 used identical options for HPDDM, as did 1440 and 1444 for the balanced variant. The matched logs and profiles in the private benchmark package quantify setup costs and the changed outer iteration counts. See the [benchmark draft](../../website/drafts/nested-fieldsplit-reuse.md). No long-cycle or scaling claim.
+
+## 2026-12-16 | Pressure trace reduction and PETSc domain decomposition
+
+From 5c0fc0a, commit 8dab2ac adds the paired operator/load reduction and HPDDM beneath the structure split. A matrix-only change misses the independent interface load. A first implementation copied the full RHS on every PC application. PETSc 3.23.7 FieldSplit scatters into a private fluid vector before its KSP pre-solve callback. Moving the pressure update there removes the full copy and keeps the pressure leaf's monitoring callback. Explicitly reject inner pressure Krylov solves targeting the fluid-only implicit Schur complement and packed use of HPDDM without a fixed-linearity guarantee.
+
+With NumPy 2.5.3, `python -B docs/research/reproductions/trace_schur.py` passed 16 seeds times three states. The largest relative error across the dense identities was 4.0167e-16. The nonzero-load negative control detected omitted interface loads. These matrices cover the arrowhead model described in the [draft](../../website/drafts/nodal-trace-pressure-hpddm.md).
+
+The build snapshot matches all 232 Git blobs in include, src and tests/verify_pc_plan.cpp after newline normalization. GCC 11.5, Open MPI 4.1.8, PETSc 3.23.7 with HPDDM, SLEPc and hypre. `mpicxx -std=c++17 -O2 -DNDEBUG -fopenmp` compiled 90 translation units, then recompiled the affected factory, option validation and test after the callback change. `mpicxx -fopenmp` linked both eonsim and verify_pc_plan using the remaining objects from the existing core archive. Three existing PetscContainerSetUserDestroy warnings appeared in the initial build. No executable, MPI regression, case or scheduler job was started. No solver performance is claimed.
+
+## 2026-12-16 | PETSc balanced solid integration
+
+Starting at 7f9f47f, commit 7acdc70 adds the shell, option checks and tests/verify_pc_plan.cpp coverage. A source snapshot of include, src and the PC test was checked against all 231 Git blobs after normalizing CRLF. With GCC 11.5, Open MPI 4.1.8 and PETSc 3.23.7 with hypre, mpicxx -std=c++17 -O2 -DNDEBUG -fopenmp compiled the changed objects. Incremental links for eonsim and verify_pc_plan passed against the existing core library. Two pre-existing PetscContainerSetUserDestroy deprecation warnings remain. No binary, simulation, MPI regression or scheduler job was launched.
+
+python docs/research/reproductions/balanced_projection.py passed 48 basic and 256 bounded checks with NumPy 2.5.3. The largest scaled bounded action discrepancy was 6.34e-16. These independent matrices support the algebra. The [draft](../../website/drafts/bounded-balanced-solid-pc.md) records the right residual projection, rank bound, communication and missing runtime evidence.
+
+## 2026-12-16 | Local kernel checks only
+
+Base 80640a6, implementation 4f5d3a7. MSVC 19.35 and clang-cl 15 compiled the C++17 kernels with /O2 /fp:precise. The solid, hyperelastic and fluid verification programs passed without benchmark options. The solid dense check covered 7,776 entries with maximum scaled difference 3.07e-15. A standalone driver used the volume_oracle from tests/verify_fsi_element.cpp on all 28 columns at two metric settings, maximum scaled difference 6.18e-16. The extracted nodal kernels returned 3,904 bitwise identical inverses and 4,288 matching rejections with double scalars. MinGW 8.1 passed the inverse check but its filesystem header failed to compile the element dependencies. No PETSc build, MPI, simulation or timing runs.
+
+Running python docs/research/reproductions/balanced_projection.py checked 48 in-memory partitions and rejected four dependent bases. The distinction between the local Hessian symmetry and the coupled operator, and the fixed-linear-map assumption for packed moments, are recorded in the [algorithm draft](../../website/drafts/tet4-tangents-and-balanced-projection.md).
+
 ## 2026-12-15 | Tube launcher and script inventory
 
 At 14d50b1 all 12 selected Python files returned zero locally with PYTHONUTF8=1. Passing -X utf8 to only the parent caused a Windows child decoding error. Four Linux session cases require hosted Linux. VTK 9.2.6 read a synthetic two-step tetrahedron under 14df43a. The consistent endpoint passed and wrong pressure and nonzero velocity failed.

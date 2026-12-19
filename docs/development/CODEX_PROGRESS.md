@@ -16,6 +16,34 @@ Local source `86b0939` adds native Tet4/Pyramid5/Prism6/Hex8 cell batches and Tr
 
 4c6ad91 adds native Hex8 and Quad4 traction integration to standalone fluid and solid paths. Five new tests and eleven targeted regressions passed under locked PETSc 3.23.7 Release. Hex8 MPI comparisons cover 1 and 2 ranks. The finest straight-pipe flow rate differs from the analytic circular result by 0.868%. See [examples and reproduction](HEX8_MECHANICS.md).
 
+## 2026-12-16 | Compact structural correction and reference reuse
+
+7033ee1 adds an optional compact packed correction, compensated local moments, explicit local Cholesky and PETSc event timings. Direct comparison and non-symmetric coarse identities passed on 1, 2 and 4 ranks. See [the measured example](../../website/drafts/closed-schwarz-levels.md).
+
+## 2026-12-16 | Endpoint RCR, residual VMS and verified Krylov corrections
+
+de0e452 adds opt-in fixed-port endpoint RCR and residual Tet4 VMS, a fixed Schwarz base for bounded balanced correction, and explicit verification for additional PETSc Krylov drivers. Existing defaults remain. See [implementation and evidence](../../website/drafts/endpoint-rcr-vms-and-schwarz.md).
+
+## 2026-12-16 | Structural solve scaling and FSI boundaries
+
+4547330 added an optional three-component Robin exterior support. b33aedc separates RCR backflow from prescribed pressure loads. PETSc 3.23.7 solid and FSI element tests, 1/2/4-rank tube support tests and six schema checks passed. In the private ten-step test, two-layer ASM with local LU reduced median 128-rank wall time from 28.77 s to 17.13 s at fixed physics. See [the benchmark draft](../../website/drafts/structural-scaling-and-outlet-backflow.md).
+
+## 2026-12-16 | Nested FieldSplit reuse confirmed
+
+2450c4a relays the current PC reuse flag before applying the nested FieldSplit. A retained shell skips its setup callback. Both HPDDM configurations went from 33 to 9 spectral solves at 24 requested reuses in a 32-rank short transient. More outer iterations accompanied lower overall cost. No change to solver tolerances or defaults.
+
+## 2026-12-16 | Interface pressure feedback and structural HPDDM
+
+8dab2ac reuses the nodal velocity backsolve product. The optional nodal_trace path reduces the pressure operator and load together, using the private FieldSplit RHS. Structural HPDDM works as a selectable leaf or direct balanced base in the implementation. Linkage and dense identities passed. Distributed application, spectral setup and performance remain unverified. Default options and accuracy gates are unchanged.
+
+## 2026-12-16 | Bounded balanced solid preconditioner
+
+7acdc70 adds -pc_plan_solid_modes balanced to the physics recipe. A bounded block error space augments the constrained rigid basis. A direct composition and a packed fixed-linear variant share the same Galerkin solve. The default recipe is unchanged. Independent algebra and incremental linkage passed. FGMRES effects remain unmeasured.
+
+## 2026-12-16 | Factored solid tangents, fluid fluxes and nodal Schur setup
+
+4f5d3a7 contracts the Tet4 solid Hessian after projecting shape gradients, shares the integrated fluid test flux and eliminates only live columns in each pivoted nodal inverse. The separate balanced projection prototype checks the packed moment formula. Local algebra checks passed. Distributed convergence and timing remain unmeasured.
+
 ## 2026-12-15 | Tube launcher and script inventory
 
 a9c160a restores MPI seed receipts, aligned solver budgets and Linux cleanup confined to the launched session. 876ffc6 and 14d50b1 register the recovered tools while keeping historical imports.

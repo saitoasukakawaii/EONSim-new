@@ -81,8 +81,10 @@ void AdaptivePcState::initialize(MPI_Comm comm,Mat matrix,bool eligible,KSP solv
     bool valid=std::equal(low,low+5,high)&&probe_interval>=1&&probe_interval<=1000&&maximum_reuse>=1&&maximum_reuse<=1000&&
         std::isfinite(change_tolerance)&&change_tolerance>0&&change_tolerance<=1&&
         std::isfinite(iteration_growth)&&iteration_growth>=1;
+    PetscBool post=PETSC_FALSE;
+    EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-nonlinear_verify_postsolve",&post,nullptr));
     valid=valid&&(!requested||(eligible&&type&&
-        (std::strcmp(type,KSPFGMRES)==0||std::strcmp(type,KSPPIPEFGMRES)==0)));
+        (post||std::strcmp(type,KSPFGMRES)==0||std::strcmp(type,KSPPIPEFGMRES)==0)));
     PetscBool seq=PETSC_FALSE,mpi=PETSC_FALSE,optimized=PETSC_TRUE;
     if(requested) {
         EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-nonlinear_pc_aij_probe",&optimized,nullptr));
@@ -94,7 +96,7 @@ void AdaptivePcState::initialize(MPI_Comm comm,Mat matrix,bool eligible,KSP solv
     int bad[]={!valid,!optimized||(!seq&&!mpi)},any[2]{};
     if(MPI_Allreduce(bad,any,2,MPI_INT,MPI_MAX,comm)!=MPI_SUCCESS)
         throw std::runtime_error("Adaptive PC backend agreement failed");
-    if(any[0]) throw std::runtime_error("Adaptive PC requires default Newton, fresh Jacobians, flexible GMRES, no manual PC lag/reuse/EW, and identical valid policy options");
+    if(any[0]) throw std::runtime_error("Adaptive PC requires default Newton, fresh Jacobians, flexible GMRES or verified postsolve, no manual PC lag/reuse/EW, and identical valid policy options");
     enabled=requested;
     cpu_aij=enabled&&!any[1];
     distributed_aij=cpu_aij&&mpi;

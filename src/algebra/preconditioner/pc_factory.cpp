@@ -1,4 +1,6 @@
 #include "pc_internal.hpp"
+#include "solid_balanced.hpp"
+#include "trace_load.hpp"
 #include "eonsim/coupled_velocity_pc.hpp"
 #include "eonsim/rcr_port_pc.hpp"
 #include "eonsim/schur_solver.hpp"
@@ -269,8 +271,8 @@ namespace {
 // The LOWER factor has already computed u0 and p. Finish u=u0-H*B*p
 // without another solve of the unmodified velocity right-hand side.
 struct NodalCorrection {
-    PetscOwner<Vec,VecDestroy> pressure,gradient,delta;
-    PetscOwner<Mat,MatDestroy> inverse;
+    PetscOwner<Vec,VecDestroy> pressure,delta;
+    PetscOwner<Mat,MatDestroy> hb;
 };
 PetscErrorCode destroy_nodal_correction(void* raw) {
     delete static_cast<NodalCorrection*>(raw);
@@ -280,30 +282,24 @@ PetscErrorCode finish_nodal_correction(KSP solver,Vec,Vec x,void* raw) {
     PetscFunctionBeginUser;
     auto& state=*static_cast<NodalCorrection*>(raw);
     PC pc;
-    Mat b=nullptr;
     IS velocity=nullptr,pressure=nullptr;
     PetscCall(KSPGetPC(solver,&pc));
-    // FieldSplit may replace its submatrices on a numerical refresh.
-    PetscCall(PCFieldSplitGetSchurBlocks(pc,nullptr,&b,nullptr,nullptr));
     PetscCall(PCFieldSplitGetISByIndex(pc,0,&velocity));
     PetscCall(PCFieldSplitGetISByIndex(pc,1,&pressure));
     PetscCall(VecISCopy(x,pressure,SCATTER_REVERSE,state.pressure.get()));
-    PetscCall(MatMult(b,state.pressure.get(),state.gradient.get()));
-    PetscCall(MatMult(state.inverse.get(),state.gradient.get(),state.delta.get()));
+    // The same H*B is refreshed in place to construct the USER Schur matrix.
+    PetscCall(MatMult(state.hb.get(),state.pressure.get(),state.delta.get()));
     PetscCall(VecISAXPY(x,velocity,-1.,state.delta.get()));
     PetscFunctionReturn(PETSC_SUCCESS);
 }
-void bind_nodal_correction(MPI_Comm comm,KSP ksp,PC pc,Mat inverse) {
+void bind_nodal_correction(MPI_Comm comm,KSP ksp,Mat hb) {
     PetscBool single=PETSC_FALSE;
     EONSIM_PETSC(PetscObjectTypeCompare(reinterpret_cast<PetscObject>(ksp),KSPPREONLY,&single));
     common_check(comm,single,"nodal_correction requires PREONLY fluid solve");
-    Mat b=nullptr;
-    EONSIM_PETSC(PCFieldSplitGetSchurBlocks(pc,nullptr,&b,nullptr,nullptr));
     auto state=std::make_unique<NodalCorrection>();
-    EONSIM_PETSC(MatCreateVecs(b,state->pressure.put(),state->gradient.put()));
-    EONSIM_PETSC(VecDuplicate(state->gradient.get(),state->delta.put()));
-    EONSIM_PETSC(PetscObjectReference(reinterpret_cast<PetscObject>(inverse)));
-    *state->inverse.put()=inverse;
+    EONSIM_PETSC(MatCreateVecs(hb,state->pressure.put(),state->delta.put()));
+    EONSIM_PETSC(PetscObjectReference(reinterpret_cast<PetscObject>(hb)));
+    *state->hb.put()=hb;
     PetscOwner<PetscContainer,PetscContainerDestroy> holder;
     EONSIM_PETSC(PetscContainerCreate(comm,holder.put()));
     EONSIM_PETSC(PetscContainerSetPointer(holder.get(),state.get()));
@@ -373,6 +369,124 @@ PetscOwner<MatNullSpace,MatNullSpaceDestroy> solid_space(MPI_Comm comm,Mat matri
     EONSIM_PETSC(MatNullSpaceCreate(comm,PETSC_FALSE,static_cast<PetscInt>(vectors.size()),
         vectors.data(),near_nullspace.put()));
     return near_nullspace;
+}
+
+// PETSc HPDDM on the assembled structure P. Harmonic extension builds the
+// auxiliary spectral problems algebraically without a fictitious Neumann Mat.
+void set_structural_hpddm(MPI_Comm comm,PC pc,const std::string& prefix,bool report) {
+#if defined(PETSC_HAVE_HPDDM)
+    int ranks=0;
+    EONSIM_PETSC(MPI_Comm_size(comm,&ranks));
+    const std::string stem="-"+prefix+"pc_hpddm_";
+    if(ranks>1) {
+        option_default(stem+"harmonic_overlap","1");
+        option_default(stem+"levels_1_eps_nev","4");
+        option_default(stem+"levels_1_st_pc_type","lu");
+        option_default(stem+"levels_1_eps_pc_type","lu");
+        option_default(stem+"levels_1_pc_type","asm");
+        option_default(stem+"levels_1_sub_pc_type","lu");
+        option_default(stem+"coarse_mat_type","aij");
+    }
+    EONSIM_PETSC(PCSetType(pc,PCHPDDM));
+    EONSIM_PETSC(PCSetUseAmat(pc,PETSC_FALSE));
+    EONSIM_PETSC(PCHPDDMSetCoarseCorrectionType(pc,PC_HPDDM_COARSE_CORRECTION_BALANCED));
+    if(report) EONSIM_PETSC(PetscPrintf(comm,"solid_hpddm prefix=%s ranks=%d harmonic=%d\n",
+        prefix.c_str(),ranks,int(ranks>1)));
+#else
+    (void)pc; (void)prefix; (void)report;
+    common_check(comm,false,"PETSc HPDDM support is required");
+#endif
+}
+
+void configure_solid_hpddm(MPI_Comm comm,KSP ksp,PC pc,bool report) {
+    const char* prefix=nullptr;
+    EONSIM_PETSC(KSPGetOptionsPrefix(ksp,&prefix));
+    EONSIM_PETSC(KSPSetType(ksp,KSPPREONLY));
+    set_structural_hpddm(comm,pc,prefix?prefix:"",report);
+    EONSIM_PETSC(KSPSetFromOptions(ksp));
+    check_nodal_parent(comm,ksp);
+    PetscBool hpddm=PETSC_FALSE,single=PETSC_FALSE;
+    EONSIM_PETSC(PetscObjectTypeCompare(reinterpret_cast<PetscObject>(pc),PCHPDDM,&hpddm));
+    EONSIM_PETSC(PetscObjectTypeCompare(reinterpret_cast<PetscObject>(ksp),KSPPREONLY,&single));
+    common_check(comm,hpddm&&single,"HPDDM structure requires PREONLY/HPDDM");
+}
+
+void configure_solid_balanced(MPI_Comm comm,KSP ksp,PC pc,const PcBlock& node,bool report) {
+    const char* raw=nullptr;
+    EONSIM_PETSC(KSPGetOptionsPrefix(ksp,&raw));
+    const std::string prefix=raw?raw:"";
+    const auto settings=balanced_options(comm,prefix);
+    EONSIM_PETSC(KSPSetType(ksp,KSPPREONLY));
+    EONSIM_PETSC(PCSetType(pc,PCNONE));
+    EONSIM_PETSC(PCSetType(pc,PCSHELL));
+    EONSIM_PETSC(KSPSetFromOptions(ksp));
+    check_nodal_parent(comm,ksp);
+    PetscBool shell=PETSC_FALSE,single=PETSC_FALSE,reuse=PETSC_FALSE;
+    EONSIM_PETSC(PetscObjectTypeCompare(reinterpret_cast<PetscObject>(pc),PCSHELL,&shell));
+    EONSIM_PETSC(PetscObjectTypeCompare(reinterpret_cast<PetscObject>(ksp),KSPPREONLY,&single));
+    EONSIM_PETSC(KSPGetReusePreconditioner(ksp,&reuse));
+    Mat a=nullptr;
+    EONSIM_PETSC(KSPGetOperators(ksp,nullptr,&a));
+    PetscInt begin,end,cols,n,m;
+    EONSIM_PETSC(MatGetOwnershipRange(a,&begin,&end));
+    EONSIM_PETSC(MatGetSize(a,&m,&n));
+    EONSIM_PETSC(MatGetLocalSize(a,nullptr,&cols));
+    common_check(comm,shell&&single&&!reuse&&m==n&&n==node.global&&begin==node.begin&&
+        cols==end-begin&&static_cast<std::size_t>(cols)==node.solid_candidates.size(),
+        "balanced solid needs matching PREONLY/SHELL rows with numerical refresh enabled");
+    auto state=std::make_unique<balanced::State>();
+    state->options=settings;
+    state->report=report;
+    if(report) {
+        EONSIM_PETSC(PetscLogEventRegister("EonBalBuild",PC_CLASSID,&state->build_event));
+        EONSIM_PETSC(PetscLogEventRegister("EonBalBase",PC_CLASSID,&state->base_event));
+        EONSIM_PETSC(PetscLogEventRegister("EonBalLocal",PC_CLASSID,&state->local_event));
+        EONSIM_PETSC(PetscLogEventRegister("EonBalReduce",PC_CLASSID,&state->reduce_event));
+        EONSIM_PETSC(PetscLogEventRegister("EonBalUpdate",PC_CLASSID,&state->update_event));
+    }
+    state->rows=cols;
+    state->begin=begin;
+    state->global=n;
+    state->seeds=solid_space(comm,a,node);
+    common_check(comm,state->seeds.get()!=nullptr,"empty balanced solid rigid space");
+    PetscInt seeds=0;
+    EONSIM_PETSC(MatNullSpaceGetVecs(state->seeds.get(),nullptr,&seeds,nullptr));
+    common_check(comm,seeds>0&&seeds<=settings.limit&&seeds<n,
+        "balanced_max_modes must fit the independent rigid space and leave a proper complement");
+    EONSIM_PETSC(MatCreateVecs(a,state->work.put(),nullptr));
+    EONSIM_PETSC(PCCreate(comm,state->base.put()));
+    const auto base=state->base.get();
+    const std::string inner=prefix+"balanced_";
+    EONSIM_PETSC(PCSetOptionsPrefix(base,inner.c_str()));
+    if(settings.hpddm) set_structural_hpddm(comm,base,inner,report);
+    else if(settings.asm_lu||settings.asm_cholesky) EONSIM_PETSC(PCSetType(base,PCASM));
+    else if(settings.hypre) {
+#if defined(PETSC_HAVE_HYPRE)
+        EONSIM_PETSC(PCSetType(base,PCHYPRE));
+        EONSIM_PETSC(PCHYPRESetType(base,"boomeramg"));
+        // PETSc 3.23.7 BoomerAMG defaults to one fixed cycle at zero tolerance.
+        // Do not inject defaults into the process-wide options database.
+#endif
+    } else EONSIM_PETSC(PCSetType(base,PCJACOBI));
+    EONSIM_PETSC(PCSetFromOptions(base));
+    EONSIM_PETSC(PCSetErrorIfFailure(base,PETSC_TRUE));
+    PetscBool expected=PETSC_FALSE;
+    EONSIM_PETSC(PetscObjectTypeCompare(reinterpret_cast<PetscObject>(base),
+        settings.hpddm?PCHPDDM:(settings.asm_lu||settings.asm_cholesky)?PCASM:settings.hypre?PCHYPRE:PCJACOBI,&expected));
+    common_check(comm,expected,"unexpected balanced solid base preconditioner");
+#if defined(PETSC_HAVE_HYPRE)
+    if(settings.hypre) {
+        const char* type=nullptr;
+        EONSIM_PETSC(PCHYPREGetType(base,&type));
+        common_check(comm,type&&std::string(type)=="boomeramg","balanced solid requires BoomerAMG");
+    }
+#endif
+    EONSIM_PETSC(PCShellSetContext(pc,state.get()));
+    EONSIM_PETSC(PCShellSetDestroy(pc,balanced::destroy));
+    state.release();
+    EONSIM_PETSC(PCShellSetName(pc,"Balanced solid"));
+    EONSIM_PETSC(PCShellSetSetUp(pc,balanced::setup));
+    EONSIM_PETSC(PCShellSetApply(pc,balanced::apply));
 }
 
 // Two local corrections separated by a projected rigid-mode solve.
@@ -714,6 +828,14 @@ void configure(MPI_Comm comm,KSP ksp,const PcBlock& node,Mat root_matrix,PcSchur
             },updates);
         return;
     }
+    if(node.solid_modes==6) {
+        configure_solid_hpddm(comm,ksp,pc,report);
+        return;
+    }
+    if(node.solid_modes==5) {
+        configure_solid_balanced(comm,ksp,pc,node,report);
+        return;
+    }
     if(node.solid_modes==4) {
         configure_solid_ras(comm,ksp,pc,node);
         return;
@@ -786,9 +908,17 @@ void configure(MPI_Comm comm,KSP ksp,const PcBlock& node,Mat root_matrix,PcSchur
             [&](KSP sub){
                 if(node.pressure_schur) configure_pressure_schur_pc(comm,sub,schur_cache.pressure.at(&node));
                 else configure(comm,sub,node.children.at(1),root_matrix,updates,schur_cache,report,false,true);
+                if(node.nodal_trace) {
+                    PC pressure=nullptr;
+                    PetscBool single=PETSC_FALSE,use_a=PETSC_FALSE;
+                    EONSIM_PETSC(KSPGetPC(sub,&pressure));
+                    EONSIM_PETSC(PCGetUseAmat(pressure,&use_a));
+                    EONSIM_PETSC(PetscObjectTypeCompare(reinterpret_cast<PetscObject>(sub),KSPPREONLY,&single));
+                    common_check(comm,single&&!use_a,"trace pressure must use the assembled USER Schur matrix");
+                }
                 if(node.nodal_correction) bind_pressure_projection(comm,sub,*updates);
             },upper);
-        if(node.nodal_correction) bind_nodal_correction(comm,ksp,pc,schur_cache.nodal_inverse(node));
+        if(node.nodal_correction) bind_nodal_correction(comm,ksp,schur_cache.nodal_backsolve(node));
         return;
     }
     PetscInt count=0; SubSolvers sub;
@@ -808,6 +938,7 @@ void configure_pc_plan(MPI_Comm comm,KSP solver,Mat matrix,const PcBlock& plan,P
     EONSIM_PETSC(KSPSetOperators(solver,matrix,matrix));
     SchurCache schur_cache;
     configure(comm,solver,plan,matrix,updates,schur_cache,report_requested(comm),true);
+    if(plan.nodal_trace) trace_load::bind(comm,solver,matrix,plan,schur_cache.trace_load(plan.children.at(0)));
     measure_outer_orthogonalization(solver);
 }
 } // namespace eonsim

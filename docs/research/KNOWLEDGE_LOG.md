@@ -18,6 +18,34 @@ Review before publication should examine pressure convergence on anisotropic mix
 
 [Draft](../../website/drafts/hex8-mechanics.md) at 4c6ad91 derives the inverse-map correction to the viscous strong residual and the reaction correction after pressure normalization. [Numerical evidence](data/hex8-mechanics/verification.json) covers tangents, warped boundaries, pipe refinement, elastic extension and same-partition restart. Review sensitivity to anisotropy before extending conclusions to thin layers. No scaling claim.
 
+## 2026-12-16 | Compact structural correction and reference reuse
+
+[Redundant columns in balanced Schwarz](../../website/drafts/closed-schwarz-levels.md) documents the exact identity, numerical safeguards, PETSc event interpretation and the boundary between historical timing and physical evidence. Code 7033ee1. Draft only.
+
+## 2026-12-16 | Endpoint RCR, residual VMS and verified Krylov corrections
+
+[Endpoint pressure, residual VMS and Schwarz costs](../../website/drafts/endpoint-rcr-vms-and-schwarz.md) covers the discrete impedance, pressure derivatives, bounded structure projection, verified Krylov variants and timing limits for de0e452. Draft only.
+
+## 2026-12-16 | Structural scaling and RCR face selection
+
+[Structure and boundary checks](../../website/drafts/structural-scaling-and-outlet-backflow.md) records strong scaling, Robin projection, separate RCR backflow, and the evidence boundary for case-specific endpoint and VMS experiments. See [wall support](../development/FSI_WALL_SUPPORT.md) and [port backflow](../development/FSI_RCR_BACKFLOW.md).
+
+## 2026-12-16 | Propagating reuse through nested PETSc PCs
+
+[Checking spectral solves against reuse requests](../../website/drafts/nested-fieldsplit-reuse.md) — benchmark draft for 2450c4a. Compares two matched pairs on one 32-rank partition, including actual EPSSolve counts. Repartitioning and longer histories remain unverified.
+
+## 2026-12-16 | Pressure trace Schur and structural domain decomposition
+
+[Pressure trace reduction and balanced structure](../../website/drafts/nodal-trace-pressure-hpddm.md) — draft for 8dab2ac. Derives the reduced load and a pressure error decomposition. Describes cached backsolve, the private FieldSplit vector, and separate structural and HPDDM coarse budgets. Dense algebra and linkage only.
+
+## 2026-12-16 | Bounded balanced solid PC
+
+[Structure error modes and double-sided projection](../../website/drafts/bounded-balanced-solid-pc.md) — draft for 7acdc70. Provides a right-preconditioned residual identity, software contracts and dense reference checks. Distributed action and time to convergence remain open.
+
+## 2026-12-16 | Tet4 assembly and bounded correction
+
+[Tet4 tangent contraction and balanced projection](../../website/drafts/tet4-tangents-and-balanced-projection.md) — draft for 4f5d3a7. Local tensor checks and dense algebra support the identities. The packed correction has no distributed implementation or measured speedup.
+
 ## 2026-12-15 | Tube launcher and script inventory
 
 The launcher must check both a complete success line and the return code. A successful launcher can still leave ranks in separate process groups. See tests/test_rigid_tube.py at a9c160a.

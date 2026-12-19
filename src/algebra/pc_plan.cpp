@@ -261,7 +261,11 @@ PcBlock make_pc_plan_impl(MPI_Comm comm,const AlgebraLayout& layout,const PlanOp
     std::vector<PetscInt> rows(layout.owned); std::iota(rows.begin(),rows.end(),layout.begin);
     auto plan=build(comm,layout,root,rows,rows);
     decorate(comm,layout,plan,options);
-    if(options.solid_modes) {
+    if(options.solid_modes==6) {
+        common_check(comm,coupled&&!options.patch&&!options.ports,"HPDDM requires the physics structure block");
+        plan.children.at(1).solid_modes=6;
+        plan.requires_unscaled_parent=plan.children.at(1).requires_unscaled_parent=true;
+    } else if(options.solid_modes) {
         common_check(comm,coupled&&!options.patch&&!options.ports,
                      "solid modes require an unwrapped physics split");
         auto& leaf=plan.children.at(1);
@@ -306,6 +310,35 @@ PcBlock make_pc_plan_impl(MPI_Comm comm,const AlgebraLayout& layout,const PlanOp
         fluid.apply_nodal_velocity_inverse=options.local_velocity;
         fluid.nodal_upper=options.nodal_upper;
         fluid.nodal_correction=options.nodal_correction;
+        if(options.nodal_trace) {
+            plan.nodal_trace=fluid.nodal_trace=true;
+            // The reduced fluid interface velocity is an alias of the remaining
+            // structural row. Include that independent row exactly once.
+            bool valid=layout.owned_interface.size()==layout.owned_semantics.size();
+            std::map<DofKey,std::vector<PetscInt>> groups;
+            if(valid) for(const auto row:plan.children.at(1).root_rows) {
+                const auto local=row-layout.begin;
+                if(!layout.owned_interface[local]) continue;
+                auto key=layout.owned_semantics[local];
+                valid=valid&&layout.owned_interface[local]==1&&key.kind==DofEntity::vertex&&
+                    key.mode==0&&key.space==1&&key.component<3;
+                key.component=0;
+                groups[key].push_back(static_cast<PetscInt>(fluid.trace_rows.size()));
+                fluid.trace_rows.push_back(row);
+            }
+            PetscInt count=static_cast<PetscInt>(fluid.trace_rows.size()),begin=0,total=0;
+            int rank=0;
+            collective::check(comm,MPI_Comm_rank(comm,&rank));
+            collective::check(comm,MPI_Exscan(&count,&begin,1,MPIU_INT,MPI_SUM,comm));
+            if(!rank) begin=0;
+            collective::check(comm,MPI_Allreduce(&count,&total,1,MPIU_INT,MPI_SUM,comm));
+            for(auto& group:groups) {
+                valid=valid&&group.second.size()<=3;
+                for(auto& i:group.second) i+=begin;
+                fluid.trace_groups.push_back(std::move(group.second));
+            }
+            common_check(comm,valid&&total>0,"nodal_trace needs independent P1 structure interface rows");
+        }
     }
     if(choice==4) {
         auto& dynamics=plan.children.at(0);

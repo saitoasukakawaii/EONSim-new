@@ -8,6 +8,28 @@ namespace eonsim {
 WallSupportBalance WallSupportFace::evaluate(const Tet4Vector::State<double>& reference_displacement,
     const Tet4Vector::State<double>& velocity,double displacement_dt,SolidElement* assembly,bool compute_tangent) const
 {
+    // The identity projector has no cross-component coupling. Keep the
+    // original normal-only contraction order for existing cases.
+    if(!normal_only) {
+        WallSupportBalance balance;
+        for(int a=0;a<Tri3Topology::nodes;++a) for(int b=0;b<Tri3Topology::nodes;++b) {
+            const double mass=geometry.area*Tri3Topology::mass_weight(a,b);
+            for(int i=0;i<Space3::dimension;++i) {
+                const int row=Tet4Vector::dof(nodes[a],i),col=Tet4Vector::dof(nodes[b],i);
+                const double da=reference_displacement[row]+displacement_dt*velocity[row];
+                const double db=reference_displacement[col]+displacement_dt*velocity[col];
+                const double force=mass*(stiffness*db+damping*velocity[col]);
+                balance.spring_energy+=.5*stiffness*mass*da*db;
+                balance.dissipation+=damping*mass*velocity[row]*velocity[col];
+                balance.power_on_wall-=velocity[row]*force;
+                if(!assembly) continue;
+                assembly->residual[row]+=force;
+                if(compute_tangent) assembly->tangent[Tet4Vector::matrix(row,col)]
+                    +=mass*(stiffness*displacement_dt+damping);
+            }
+        }
+        return balance;
+    }
     Tri3Topology::Nodal<double> d{},v{};
     for(int a=0;a<Tri3Topology::nodes;++a) {
         for(int i=0;i<Space3::dimension;++i) {
@@ -41,17 +63,25 @@ Tet4Vector::State<double> WallSupportFace::action(const Tet4Vector::State<double
 {
     if(!(geometry.area>0)||!std::isfinite(geometry.area))
         throw std::runtime_error("Invalid wall support reference area");
-    Tri3Topology::Nodal<double> normal_direction{};
-    for(int a=0;a<Tri3Topology::nodes;++a) for(int i=0;i<Space3::dimension;++i)
-        normal_direction[a]+=geometry.normal[i]*direction[Tet4Vector::dof(nodes[a],i)];
     Tet4Vector::State<double> result{};
     const double derivative=stiffness*displacement_dt+damping;
-    for(int a=0;a<Tri3Topology::nodes;++a) {
-        double force=0;
-        for(int b=0;b<Tri3Topology::nodes;++b)
-            force+=geometry.area*Tri3Topology::mass_weight(a,b)*derivative*normal_direction[b];
-        for(int i=0;i<Space3::dimension;++i)
-            result[Tet4Vector::dof(nodes[a],i)]+=geometry.normal[i]*force;
+    if(normal_only) {
+        Tri3Topology::Nodal<double> normal_direction{};
+        for(int a=0;a<Tri3Topology::nodes;++a) for(int i=0;i<Space3::dimension;++i)
+            normal_direction[a]+=geometry.normal[i]*direction[Tet4Vector::dof(nodes[a],i)];
+        for(int a=0;a<Tri3Topology::nodes;++a) {
+            double force=0;
+            for(int b=0;b<Tri3Topology::nodes;++b)
+                force+=geometry.area*Tri3Topology::mass_weight(a,b)*derivative*normal_direction[b];
+            for(int i=0;i<Space3::dimension;++i)
+                result[Tet4Vector::dof(nodes[a],i)]+=geometry.normal[i]*force;
+        }
+    } else {
+        for(int a=0;a<Tri3Topology::nodes;++a) for(int b=0;b<Tri3Topology::nodes;++b) {
+            const double weight=geometry.area*Tri3Topology::mass_weight(a,b)*derivative;
+            for(int i=0;i<Space3::dimension;++i)
+                result[Tet4Vector::dof(nodes[a],i)]+=weight*direction[Tet4Vector::dof(nodes[b],i)];
+        }
     }
     for(double value:result) if(!std::isfinite(value))
         throw std::runtime_error("Nonfinite wall support tangent action");
@@ -217,6 +247,57 @@ void solid_element_action_batch(const SolidElementLinearization* const* data,con
         for(std::size_t i=0;i<out.size();++i) result[lane][i]=out[i].values[lane];
         validate_cached_solid_action(result[lane]);
     }
+}
+
+namespace {
+Tet4Topology::Nodal<Point> project_gradients(const Space3::Tensor<double>& matrix,const Tet4Geometry& g)
+{
+    Tet4Topology::Nodal<Point> result{};
+    for(int a=0;a<Tet4Topology::nodes;++a) for(int i=0;i<Space3::dimension;++i)
+        for(int J=0;J<Space3::dimension;++J)
+            result[a][i]+=matrix[Space3::index(i,J)]*g.gradients[a][J];
+    return result;
+}
+
+// Contract the Hessian with the shape gradients before expanding nodal blocks.
+// u_a = F^-T grad(N_a), v_a = c F grad(N_a). Linear elasticity uses u_a =
+// grad(N_a), d = lambda and w = -mu. Only this local Hessian and mass are symmetric.
+template<bool cross>
+void assemble_solid_tangent(SolidElement& e,const Tet4Geometry& g,double chain,
+    double shear,double d,double w,const Tet4Topology::Nodal<Point>& u,const Tet4Topology::Nodal<Point>& v)
+{
+    const double weight=chain*g.volume;
+    for(int a=0;a<Tet4Topology::nodes;++a) for(int b=a;b<Tet4Topology::nodes;++b) {
+        double dot=0;
+        for(int J=0;J<Space3::dimension;++J) dot+=g.gradients[a][J]*g.gradients[b][J];
+        const double diagonal=shear*dot;
+        for(int i=0;i<Space3::dimension;++i) for(int k=(a==b?i:0);k<Space3::dimension;++k) {
+            double stiffness=d*u[a][i]*u[b][k]-w*u[b][i]*u[a][k]+(i==k?diagonal:0);
+            if constexpr(cross) stiffness+=v[a][i]*u[b][k]+u[a][i]*v[b][k];
+            const double entry=weight*stiffness;
+            const auto row=Tet4Vector::dof(a,i),column=Tet4Vector::dof(b,k);
+            e.tangent[Tet4Vector::matrix(row,column)]=entry;
+            e.tangent[Tet4Vector::matrix(column,row)]=entry;
+        }
+    }
+}
+}
+
+SolidPiola solid_detail::affine_material_tangent(SolidElement& e,const Tet4Geometry& g,
+    const SolidParameters& p,const Space3::Tensor<double>& grad,double chain,double lambda,double mu)
+{
+    if(p.law==SolidLaw::linear) {
+        assemble_solid_tangent<false>(e,g,chain,mu,lambda,-mu,g.gradients,{});
+        return solid_response<false>(grad,p,lambda,mu);
+    }
+    M94TangentFactors f;
+    const auto material=neo_hookean_piola(grad,p.young,p.poisson,p.law,&f);
+    const auto u=project_gradients(f.inverse_transpose,g);
+    if(p.law==SolidLaw::nhk_m94)
+        assemble_solid_tangent<true>(e,g,chain,f.shear,f.volume_tangent,f.inverse_weight,u,
+            project_gradients(f.weighted_deformation,g));
+    else assemble_solid_tangent<false>(e,g,chain,f.shear,f.volume_tangent,f.inverse_weight,u,{});
+    return material;
 }
 
 SolidElement solid_element(const Tet4Geometry& g,const SolidParameters& p,

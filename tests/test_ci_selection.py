@@ -44,6 +44,35 @@ class SelectionTests(unittest.TestCase):
         self.assertEqual(got['tests'],['poisson_verification'])
         self.assertEqual(got['python'],['tests/test_ci_selection.py','tests/test_cloud_evidence.py'])
 
+    def test_dense_pc_reproductions(self):
+        balanced = 'docs/research/reproductions/balanced_projection.py'
+        trace = 'docs/research/reproductions/trace_schur.py'
+        # The trace reference imports the balanced correction.
+        for path, scripts in [(balanced, [balanced, trace]), (trace, [trace]),
+                              ('src/algebra/pc_plan.cpp', [balanced, trace]),
+                              ('tests/verify_pc_plan.cpp', [balanced, trace])]:
+            with self.subTest(path=path):
+                selected = s.classify([path], POLICY)
+                self.assertEqual(selected['python'], scripts)
+                if path.endswith('.cpp'):
+                    self.assertTrue({'pc_plan_mpi1', 'pc_plan_mpi2', 'pc_plan_mpi4'} <= set(selected['tests']))
+                else:
+                    self.assertEqual(selected['tests'], [])
+
+    @patch.dict(os.environ, {'GITHUB_ACTIONS':'true', 'GH_TOKEN':'fixture'}, clear=True)
+    @patch.object(s.subprocess, 'run')
+    def test_trace_reference_installs_only_numpy_on_hosted_runner(self, run):
+        trace = 'docs/research/reproductions/trace_schur.py'
+        scripts = s.classify([trace], POLICY)['python']
+        s.check_scripts(scripts)
+        install, execute = run.call_args_list
+        self.assertEqual([arg for arg in install.args[0] if '==' in arg], ['numpy==1.26.4'])
+        self.assertEqual(execute.args[0], [sys.executable, str(ROOT/trace)])
+        self.assertEqual(install.args[0][-2], execute.kwargs['env']['PYTHONPATH'])
+        for call in run.call_args_list:
+            self.assertNotIn('GH_TOKEN', call.kwargs['env'])
+            self.assertTrue(call.kwargs['check'])
+
     def test_form_graph_selects_all_ownership_shapes(self):
         expected={"form_graph_mpi1","form_graph_mpi2","form_graph_mpi4"}
         for path in ("include/eonsim/form_graph.hpp","src/fem/form_graph.cpp","tests/verify_form_graph.cpp"):

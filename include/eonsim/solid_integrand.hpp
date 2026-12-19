@@ -74,22 +74,17 @@ template<bool Tangent>
 inline auto solid_response(Space3::Tensor<double> grad,
     const SolidParameters& p,double lambda,double mu)
 {
-    struct Stress {
-        double energy=0;
-        Space3::Tensor<double> first_piola;
-    };
-    using Response=std::conditional_t<Tangent,HyperelasticResponse,Stress>;
+    using Response=std::conditional_t<Tangent,HyperelasticResponse,SolidPiola>;
     if(p.law!=SolidLaw::linear) {
-        const auto finite_strain=[&] {
+        if constexpr(!Tangent) {
+            return neo_hookean_piola(grad,p.young,p.poisson,p.law,nullptr);
+        } else {
             if(p.law==SolidLaw::nhk_m94)
-                return nhk_m94_from_displacement_gradient(grad,p.young,p.poisson,Tangent);
+                return nhk_m94_from_displacement_gradient(grad,p.young,p.poisson,true);
             if(p.law!=SolidLaw::neo_hookean) throw std::runtime_error("Unsupported solid law");
             for(int i=0;i<3;++i) grad[Space3::index(i,i)]+=1.;
-            return neo_hookean(grad,p.young,p.poisson,Tangent);
-        };
-        const auto full=finite_strain();
-        if constexpr(Tangent) return full;
-        else return Stress{full.energy,full.first_piola};
+            return neo_hookean(grad,p.young,p.poisson,true);
+        }
     }
     Response material;
     const double trace=grad[0]+grad[4]+grad[8];
@@ -101,6 +96,11 @@ inline auto solid_response(Space3::Tensor<double> grad,
     }
     return material;
 }
+
+// On an affine Tet4, project the constitutive factors onto the four gradients
+// once. Mass, energy, residual and finite-value checks stay in the common driver.
+SolidPiola affine_material_tangent(SolidElement& e,const Tet4Geometry& g,
+    const SolidParameters& p,const Space3::Tensor<double>& grad,double chain,double lambda,double mu);
 
 template<class T>
 using State=typename NodalLayout<T,3>::template State<double>;
@@ -139,13 +139,16 @@ auto evaluate(const SolidGeometry<T>& g,const SolidParameters& p,
         Space3::Tensor<double> grad{};
         for(int a=0;a<L::nodes;++a) for(int i=0;i<3;++i) for(int J=0;J<3;++J)
             grad[Space3::index(i,J)]+=d[L::dof(a,i)]*q.gradient[a][J];
-        const auto material=solid_response<Tangent>(grad,p,lambda,mu);
+        const auto material=[&] {
+            if constexpr(T::affine && Tangent) return affine_material_tangent(e,g,p,grad,chain,lambda,mu);
+            else return solid_response<Tangent>(grad,p,lambda,mu);
+        }();
         e.strain_energy+=q.weight*material.energy;
         for(int a=0;a<L::nodes;++a) for(int i=0;i<3;++i) {
             const int row=L::dof(a,i);
             for(int J=0;J<3;++J)
                 e.residual[row]+=q.weight*material.first_piola[Space3::index(i,J)]*q.gradient[a][J];
-            if constexpr(Tangent) for(int b=0;b<L::nodes;++b) for(int k=0;k<3;++k) {
+            if constexpr(Tangent && !T::affine) for(int b=0;b<L::nodes;++b) for(int k=0;k<3;++k) {
                 double stiffness=0;
                 if(p.law==SolidLaw::linear)
                     stiffness=linear_elastic_stiffness(q.gradient[a],q.gradient[b],i,k,lambda,mu);

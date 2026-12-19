@@ -230,6 +230,22 @@ void verify_pressure_face_backflow() {
                 throw std::runtime_error("Pressure-face backflow sign or quadrature mismatch");
         }
         verify_action_columns(corrected,state,with_backflow.tangent);
+        // A nonzero prescribed load elsewhere must never reach a port face.
+        auto rcr=corrected;
+        rcr.inlet_pressure=123.;
+        rcr.rcr_backflow_faces.swap(rcr.inlet_faces);
+        const auto port=fsi_element(rcr,state);
+        if(port.residual!=with_backflow.residual||port.tangent!=with_backflow.tangent||
+           fsi_element_residual(rcr,state)!=fsi_element_residual(corrected,state))
+            throw std::runtime_error("RCR backflow changed the pressure load or tangent");
+        verify_action_columns(rcr,state,port.tangent);
+        const auto reduced=fsi_element_reduced_preconditioner(rcr,state);
+        for(int row=0;row<Tet4Ale::dofs;++row)
+            for(int col=0;col<Tet4Ale::dofs;++col) if(Tet4Ale::component(col)<Tet4Ale::mesh_offset) {
+                const auto entry=Tet4Ale::matrix(row,col);
+                if(port.tangent[entry]!=reduced.tangent[entry])
+                    throw std::runtime_error("Reduced RCR preconditioner dropped backflow columns");
+            }
         const auto finite_difference=fsi_element_tangent_fd(corrected,state);
         double error=0,reference=0;
         for(std::size_t i=0;i<finite_difference.size();++i) {
@@ -950,6 +966,32 @@ int main(int argc,char** argv) {
     verify_dual_lanes<24>();
     verify_dual_lanes<28>();
     verify_regular_metric();
+    {
+        const RcrOutlet outlet{2,3.,7.,.25,11.,20.};
+        RcrStage r(outlet,20.,.5);
+        r.use_endpoint(outlet,20.,2.,.5,.625);
+        const double z=.5/(7.*.25),b=1.-std::exp(-z);
+        const double pc=20.-9.*b+7.*(2.*b+4.*(1.-b/z)),p1=pc+18.;
+        if(std::abs(r.flow(p1)-4.5)>1.e-13||std::abs(r.capacitor_pressure(p1)-pc)>1.e-13||
+           std::abs(r.capacitor_rate(p1)-(6.-(pc-11.)/7.)/.25)>1.e-12||
+           std::abs(RcrStage::weights(1.e-14)[1]-5.e-15)>1.e-28)
+            throw std::runtime_error("Endpoint RCR ramp or small-step weights");
+    }
+    {
+        FsiElementData cell({{{0,0,0},{1,0,0},{.1,1,0},{0,.2,1}}});
+        cell.fluid={1.7,.14,.053,0.,true,0.};
+        cell.regular_metric_dt=.073;
+        cell.residual_vms=true;
+        Tet4Ale::State<double> x{};
+        for(int i=0;i<Tet4Ale::dofs;++i) x[i]=.04*std::sin(.41*i);
+        const auto j=fsi_element_tangent(cell,x),fd=fsi_element_tangent_fd(cell,x);
+        verify_action_columns(cell,x,j);
+        if(fsi_element_reduced_preconditioner(cell,x).tangent!=j)
+            throw std::runtime_error("Residual VMS must retain all pressure and ALE columns");
+        for(std::size_t i=0;i<j.size();++i)
+            if(!(std::abs(j[i]-fd[i])<2e-7*(1+std::abs(j[i]))))
+                throw std::runtime_error("Residual VMS derivative differs from finite differences");
+    }
     verify_mixed_mesh_transport();
     verify_pressure_columns();
     verify_assembly_components();
