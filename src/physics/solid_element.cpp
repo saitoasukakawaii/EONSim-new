@@ -1,4 +1,4 @@
-#include "eonsim/solid_element.hpp"
+#include "eonsim/solid_integrand.hpp"
 #include "eonsim/time_step.hpp"
 #include "eonsim/action_lanes.hpp"
 #include <algorithm>
@@ -263,7 +263,7 @@ Tet4Topology::Nodal<Point> project_gradients(const Space3::Tensor<double>& matri
 // u_a = F^-T grad(N_a), v_a = c F grad(N_a). Linear elasticity uses u_a =
 // grad(N_a), d = lambda and w = -mu. Only this local Hessian and mass are symmetric.
 template<bool cross>
-void assemble_solid_tangent(SolidElement& e,const Tet4Geometry& g,const SolidParameters& p,double chain,
+void assemble_solid_tangent(SolidElement& e,const Tet4Geometry& g,double chain,
     double shear,double d,double w,const Tet4Topology::Nodal<Point>& u,const Tet4Topology::Nodal<Point>& v)
 {
     const double weight=chain*g.volume;
@@ -271,11 +271,10 @@ void assemble_solid_tangent(SolidElement& e,const Tet4Geometry& g,const SolidPar
         double dot=0;
         for(int J=0;J<Space3::dimension;++J) dot+=g.gradients[a][J]*g.gradients[b][J];
         const double diagonal=shear*dot;
-        const double inertia=p.dt>0?p.density*g.volume*Tet4Topology::mass_weight(a,b)/p.dt:0;
         for(int i=0;i<Space3::dimension;++i) for(int k=(a==b?i:0);k<Space3::dimension;++k) {
             double stiffness=d*u[a][i]*u[b][k]-w*u[b][i]*u[a][k]+(i==k?diagonal:0);
             if constexpr(cross) stiffness+=v[a][i]*u[b][k]+u[a][i]*v[b][k];
-            const double entry=weight*stiffness+(i==k?inertia:0);
+            const double entry=weight*stiffness;
             const auto row=Tet4Vector::dof(a,i),column=Tet4Vector::dof(b,k);
             e.tangent[Tet4Vector::matrix(row,column)]=entry;
             e.tangent[Tet4Vector::matrix(column,row)]=entry;
@@ -284,54 +283,26 @@ void assemble_solid_tangent(SolidElement& e,const Tet4Geometry& g,const SolidPar
 }
 }
 
+SolidPiola solid_detail::affine_material_tangent(SolidElement& e,const Tet4Geometry& g,
+    const SolidParameters& p,const Space3::Tensor<double>& grad,double chain,double lambda,double mu)
+{
+    if(p.law==SolidLaw::linear) {
+        assemble_solid_tangent<false>(e,g,chain,mu,lambda,-mu,g.gradients,{});
+        return solid_response<false>(grad,p,lambda,mu);
+    }
+    M94TangentFactors f;
+    const auto material=neo_hookean_piola(grad,p.young,p.poisson,p.law,&f);
+    const auto u=project_gradients(f.inverse_transpose,g);
+    if(p.law==SolidLaw::nhk_m94)
+        assemble_solid_tangent<true>(e,g,chain,f.shear,f.volume_tangent,f.inverse_weight,u,
+            project_gradients(f.weighted_deformation,g));
+    else assemble_solid_tangent<false>(e,g,chain,f.shear,f.volume_tangent,f.inverse_weight,u,{});
+    return material;
+}
+
 SolidElement solid_element(const Tet4Geometry& g,const SolidParameters& p,
     const Tet4Vector::State<double>& x,const Tet4Vector::State<double>& dn,const Tet4Vector::State<double>& vn,bool compute_tangent)
 {
-    if(!(p.young>0 && p.poisson>-1 && p.poisson<.5 && p.density>0 && p.dt>=0&&p.displacement_dt>=0) ||
-        !std::isfinite(p.young+p.poisson+p.density+p.dt+p.displacement_dt)) throw std::runtime_error("Invalid solid material/time parameters");
-    const double chain=p.dt>0?(p.displacement_dt>0?p.displacement_dt:p.dt):1;
-    Space3::Tensor<double> grad{},stress{};
-    for(int a=0;a<Tet4Topology::nodes;++a) for(int i=0;i<Space3::dimension;++i) {
-        const auto row=Tet4Vector::dof(a,i);
-        const double displacement=p.dt>0?dn[row]+chain*x[row]:x[row];
-        for(int j=0;j<Space3::dimension;++j)
-            grad[Space3::index(i,j)]+=displacement*g.gradients[a][j];
-    }
-    SolidElement e;
-    if(p.law==SolidLaw::linear) {
-        const double mu=p.young/(2*(1+p.poisson));
-        const double lambda=p.young*p.poisson/((1+p.poisson)*(1-2*p.poisson));
-        double tr=0;
-        for(int i=0;i<Space3::dimension;++i) tr+=grad[Space3::index(i,i)];
-        for(int i=0;i<Space3::dimension;++i) for(int j=0;j<Space3::dimension;++j) {
-            const auto slot=Space3::index(i,j);
-            stress[slot]=mu*(grad[slot]+grad[Space3::index(j,i)])+(i==j?lambda*tr:0);
-            e.strain_energy+=.5*g.volume*stress[slot]*grad[slot];
-        }
-        if(compute_tangent) assemble_solid_tangent<false>(e,g,p,chain,mu,lambda,-mu,g.gradients,{});
-    } else {
-        M94TangentFactors f;
-        const auto material=neo_hookean_piola(grad,p.young,p.poisson,p.law,compute_tangent?&f:nullptr);
-        e.strain_energy=g.volume*material.energy;
-        stress=material.first_piola;
-        if(compute_tangent) {
-            const auto u=project_gradients(f.inverse_transpose,g);
-            if(p.law==SolidLaw::nhk_m94)
-                assemble_solid_tangent<true>(e,g,p,chain,f.shear,f.volume_tangent,f.inverse_weight,u,
-                    project_gradients(f.weighted_deformation,g));
-            else assemble_solid_tangent<false>(e,g,p,chain,f.shear,f.volume_tangent,f.inverse_weight,u,{});
-        }
-    }
-    for(int a=0;a<Tet4Topology::nodes;++a) for(int i=0;i<Space3::dimension;++i) {
-        const auto row=Tet4Vector::dof(a,i);
-        for(int j=0;j<Space3::dimension;++j) e.residual[row]+=g.volume*stress[Space3::index(i,j)]*g.gradients[a][j];
-        if(p.dt>0) for(int b=0;b<Tet4Topology::nodes;++b) {
-            const double mass=p.density*g.volume*Tet4Topology::mass_weight(a,b);
-            const auto col=Tet4Vector::dof(b,i);
-            e.residual[row]+=mass*(x[col]-vn[col])/p.dt;
-            e.kinetic_energy+=.5*mass*x[row]*x[col];
-        }
-    }
-    return e;
+    return solid_detail::integrate<Tet4Topology>(g,p,x,dn,vn,compute_tangent);
 }
-}
+} // namespace eonsim

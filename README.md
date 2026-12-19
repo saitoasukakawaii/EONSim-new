@@ -1,5 +1,7 @@
 # EONSim
 
+独立流体、固体、给定运动的 ALE、Poisson 和一阶三维标量可直接读取 Tet4、Pyramid5、Prism6、Hex8 纯网格或共形混合网格。方程和边界条件由算例指定，单元类型从 Gmsh 文件自动识别。见[同一混合网格的四个算例](docs/development/VOLUME_FE.md)和[六面体直管与受拉直杆](docs/development/HEX8_MECHANICS.md)。单体 FSI 仍要求 Tet4。
+
 长算例可用 [Slurm 批量运行与 Agent 交接](docs/development/ASYNC_01_12.md)规划计算、分段恢复和核验。首次接入可先回放历史 CSV。
 
 通用 FEM 的时变 Robin、P2/P1 Stokes、Hex/Prism、非匹配单体 FSI 和高阶 Hex 已提供原生算例。配置和适用范围见[阶段验收表](docs/development/FEM_GEN_14_22.md)与[运行配方](cases/recipes/README.md)。
@@ -152,7 +154,7 @@ python3 cases/poisson/generate_mesh.py --subdivisions 8 --output results/cube8.m
 
 ## P1 分布式运行
 
-预处理是单进程离线操作；METIS 按四面体共享面分区，每个 HDF5 文件保存本 rank 单元、
+预处理是单进程离线操作。METIS 按体单元的完整共享面分区，每个 HDF5 文件保存本 rank 单元、
 owned/ghost 节点、边界标签和 owned 行完整邻接。求解时不读取原始 Gmsh 文件，不收集全局场。
 
 ```bash

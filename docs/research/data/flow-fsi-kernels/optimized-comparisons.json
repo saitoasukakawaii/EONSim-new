@@ -1,0 +1,2038 @@
+{
+  "tet": {
+    "base": {
+      "fields": {
+        "fluid/coordinates": 0,
+        "fluid/velocity": 0,
+        "fluid/pressure": 0,
+        "fluid/momentum_residual": 0
+      },
+      "diagnostics": {
+        "fluid_step": 0,
+        "time": 0,
+        "residual": 0,
+        "time_order": 0,
+        "evaluation_time": 0,
+        "velocity_l2_error": 0,
+        "divergence_l2": 0,
+        "pressure_drop": 0,
+        "inlet_flow": 0,
+        "outlet_flow": 0
+      }
+    },
+    "base_reuse": {
+      "fields": {
+        "fluid/coordinates": 0,
+        "fluid/velocity": 1.3877787807814457e-17,
+        "fluid/pressure": 4.440892098500626e-16,
+        "fluid/momentum_residual": 1.830189383088287e-17
+      },
+      "diagnostics": {
+        "fluid_step": 0,
+        "time": 0,
+        "residual": 6.763738599384799e-18,
+        "time_order": 0,
+        "evaluation_time": 0,
+        "velocity_l2_error": 0,
+        "divergence_l2": 1.0408340855860843e-17,
+        "pressure_drop": 1.2212453270876722e-15,
+        "inlet_flow": 0,
+        "outlet_flow": 0
+      }
+    },
+    "fresh": {
+      "fields": {
+        "fluid/coordinates": 0,
+        "fluid/velocity": 1.3877787807814457e-17,
+        "fluid/pressure": 7.771561172376096e-16,
+        "fluid/momentum_residual": 1.8642321666340294e-17
+      },
+      "diagnostics": {
+        "fluid_step": 0,
+        "time": 0,
+        "residual": 2.9970890085552073e-18,
+        "time_order": 0,
+        "evaluation_time": 0,
+        "velocity_l2_error": 0,
+        "divergence_l2": 0,
+        "pressure_drop": 3.3306690738754696e-16,
+        "inlet_flow": 0,
+        "outlet_flow": 0
+      }
+    },
+    "new": {
+      "fields": {
+        "fluid/coordinates": 0,
+        "fluid/velocity": 0,
+        "fluid/pressure": 0,
+        "fluid/momentum_residual": 0
+      },
+      "diagnostics": {
+        "fluid_step": 0,
+        "time": 0,
+        "residual": 0,
+        "time_order": 0,
+        "evaluation_time": 0,
+        "velocity_l2_error": 0,
+        "divergence_l2": 0,
+        "pressure_drop": 0,
+        "inlet_flow": 0,
+        "outlet_flow": 0
+      }
+    },
+    "new_reuse": {
+      "fields": {
+        "fluid/coordinates": 0,
+        "fluid/velocity": 1.3877787807814457e-17,
+        "fluid/pressure": 4.440892098500626e-16,
+        "fluid/momentum_residual": 1.830189383088287e-17
+      },
+      "diagnostics": {
+        "fluid_step": 0,
+        "time": 0,
+        "residual": 6.763604000265003e-18,
+        "time_order": 0,
+        "evaluation_time": 0,
+        "velocity_l2_error": 0,
+        "divergence_l2": 1.0408340855860843e-17,
+        "pressure_drop": 1.2212453270876722e-15,
+        "inlet_flow": 0,
+        "outlet_flow": 0
+      }
+    },
+    "base_to_new": {
+      "fields": {
+        "fluid/coordinates": 0,
+        "fluid/velocity": 0,
+        "fluid/pressure": 0,
+        "fluid/momentum_residual": 0
+      },
+      "diagnostics": {
+        "fluid_step": 0,
+        "time": 0,
+        "snes_iterations": 0,
+        "residual": 0,
+        "time_order": 0,
+        "evaluation_time": 0,
+        "velocity_l2_error": 0,
+        "divergence_l2": 0,
+        "pressure_drop": 0,
+        "inlet_flow": 0,
+        "outlet_flow": 0
+      },
+      "faster": {
+        "physics": 2,
+        "linear": 2,
+        "assembly": 4,
+        "solve": 2,
+        "setup": 3,
+        "finalize": 4,
+        "monitor": 0,
+        "PCSetUp": 2,
+        "PCApply": 5,
+        "MatLUFactorNum": 2,
+        "element": 5,
+        "wall": 1
+      }
+    },
+    "base_reuse_to_new_reuse": {
+      "fields": {
+        "fluid/coordinates": 0,
+        "fluid/velocity": 1.0842021724855044e-19,
+        "fluid/pressure": 0,
+        "fluid/momentum_residual": 4.5263323118901674e-21
+      },
+      "diagnostics": {
+        "fluid_step": 0,
+        "time": 0,
+        "snes_iterations": 0,
+        "residual": 1.3459911979632284e-22,
+        "time_order": 0,
+        "evaluation_time": 0,
+        "velocity_l2_error": 0,
+        "divergence_l2": 0,
+        "pressure_drop": 0,
+        "inlet_flow": 0,
+        "outlet_flow": 0
+      },
+      "faster": {
+        "physics": 3,
+        "linear": 3,
+        "assembly": 3,
+        "solve": 3,
+        "setup": 4,
+        "finalize": 5,
+        "monitor": 6,
+        "PCSetUp": 3,
+        "PCApply": 3,
+        "MatLUFactorNum": 3,
+        "element": 6,
+        "wall": 3
+      }
+    },
+    "fresh_to_new_reuse": {
+      "fields": {
+        "fluid/coordinates": 0,
+        "fluid/velocity": 1.3877787807814457e-17,
+        "fluid/pressure": 1.1102230246251565e-15,
+        "fluid/momentum_residual": 2.1567285251887004e-17
+      },
+      "diagnostics": {
+        "fluid_step": 0,
+        "time": 0,
+        "snes_iterations": 0,
+        "residual": 3.7665149917097956e-18,
+        "time_order": 0,
+        "evaluation_time": 0,
+        "velocity_l2_error": 0,
+        "divergence_l2": 1.0408340855860843e-17,
+        "pressure_drop": 8.881784197001252e-16,
+        "inlet_flow": 0,
+        "outlet_flow": 0
+      },
+      "faster": {
+        "physics": 6,
+        "linear": 6,
+        "assembly": 5,
+        "solve": 6,
+        "setup": 3,
+        "finalize": 4,
+        "monitor": 0,
+        "PCSetUp": 7,
+        "PCApply": 1,
+        "MatLUFactorNum": 7,
+        "element": 8,
+        "wall": 5
+      }
+    }
+  },
+  "hex": {
+    "base": {
+      "fields": {
+        "fluid/coordinates": 0,
+        "fluid/velocity": 0,
+        "fluid/pressure": 0,
+        "fluid/momentum_residual": 0
+      },
+      "diagnostics": {
+        "fluid_step": 0,
+        "time": 0,
+        "residual": 0,
+        "time_order": 0,
+        "evaluation_time": 0,
+        "velocity_l2_error": 0,
+        "divergence_l2": 0,
+        "pressure_drop": 0,
+        "inlet_flow": 0,
+        "outlet_flow": 0
+      }
+    },
+    "base_reuse": {
+      "fields": {
+        "fluid/coordinates": 0,
+        "fluid/velocity": 4.85722573273506e-17,
+        "fluid/pressure": 7.993605777301127e-15,
+        "fluid/momentum_residual": 1.249000902703301e-16
+      },
+      "diagnostics": {
+        "fluid_step": 0,
+        "time": 0,
+        "residual": 3.5786196650651933e-19,
+        "time_order": 0,
+        "evaluation_time": 0,
+        "velocity_l2_error": 0,
+        "divergence_l2": 6.071532165918825e-18,
+        "pressure_drop": 5.551115123125783e-16,
+        "inlet_flow": 0,
+        "outlet_flow": 0
+      }
+    },
+    "fresh": {
+      "fields": {
+        "fluid/coordinates": 0,
+        "fluid/velocity": 4.163336342344337e-17,
+        "fluid/pressure": 3.9968028886505635e-15,
+        "fluid/momentum_residual": 6.938893903907228e-17
+      },
+      "diagnostics": {
+        "fluid_step": 0,
+        "time": 0,
+        "residual": 1.2002417792136055e-18,
+        "time_order": 0,
+        "evaluation_time": 0,
+        "velocity_l2_error": 0,
+        "divergence_l2": 6.938893903907228e-18,
+        "pressure_drop": 2.220446049250313e-16,
+        "inlet_flow": 0,
+        "outlet_flow": 0
+      }
+    },
+    "new": {
+      "fields": {
+        "fluid/coordinates": 0,
+        "fluid/velocity": 0,
+        "fluid/pressure": 0,
+        "fluid/momentum_residual": 0
+      },
+      "diagnostics": {
+        "fluid_step": 0,
+        "time": 0,
+        "residual": 0,
+        "time_order": 0,
+        "evaluation_time": 0,
+        "velocity_l2_error": 0,
+        "divergence_l2": 0,
+        "pressure_drop": 0,
+        "inlet_flow": 0,
+        "outlet_flow": 0
+      }
+    },
+    "new_reuse": {
+      "fields": {
+        "fluid/coordinates": 0,
+        "fluid/velocity": 4.85722573273506e-17,
+        "fluid/pressure": 7.993605777301127e-15,
+        "fluid/momentum_residual": 1.249000902703301e-16
+      },
+      "diagnostics": {
+        "fluid_step": 0,
+        "time": 0,
+        "residual": 3.5786196650651933e-19,
+        "time_order": 0,
+        "evaluation_time": 0,
+        "velocity_l2_error": 0,
+        "divergence_l2": 6.071532165918825e-18,
+        "pressure_drop": 5.551115123125783e-16,
+        "inlet_flow": 0,
+        "outlet_flow": 0
+      }
+    },
+    "uncached": {
+      "fields": {
+        "fluid/coordinates": 0,
+        "fluid/velocity": 0,
+        "fluid/pressure": 0,
+        "fluid/momentum_residual": 0
+      },
+      "diagnostics": {
+        "fluid_step": 0,
+        "time": 0,
+        "residual": 0,
+        "time_order": 0,
+        "evaluation_time": 0,
+        "velocity_l2_error": 0,
+        "divergence_l2": 0,
+        "pressure_drop": 0,
+        "inlet_flow": 0,
+        "outlet_flow": 0
+      }
+    },
+    "base_to_new": {
+      "fields": {
+        "fluid/coordinates": 0,
+        "fluid/velocity": 0,
+        "fluid/pressure": 0,
+        "fluid/momentum_residual": 0
+      },
+      "diagnostics": {
+        "fluid_step": 0,
+        "time": 0,
+        "snes_iterations": 0,
+        "residual": 0,
+        "time_order": 0,
+        "evaluation_time": 0,
+        "velocity_l2_error": 0,
+        "divergence_l2": 0,
+        "pressure_drop": 0,
+        "inlet_flow": 0,
+        "outlet_flow": 0
+      },
+      "faster": {
+        "physics": 8,
+        "linear": 4,
+        "assembly": 8,
+        "solve": 8,
+        "setup": 2,
+        "finalize": 8,
+        "monitor": 0,
+        "PCSetUp": 3,
+        "PCApply": 6,
+        "MatLUFactorNum": 2,
+        "element": 8,
+        "wall": 8
+      }
+    },
+    "base_reuse_to_new_reuse": {
+      "fields": {
+        "fluid/coordinates": 0,
+        "fluid/velocity": 0,
+        "fluid/pressure": 0,
+        "fluid/momentum_residual": 0
+      },
+      "diagnostics": {
+        "fluid_step": 0,
+        "time": 0,
+        "snes_iterations": 0,
+        "residual": 0,
+        "time_order": 0,
+        "evaluation_time": 0,
+        "velocity_l2_error": 0,
+        "divergence_l2": 0,
+        "pressure_drop": 0,
+        "inlet_flow": 0,
+        "outlet_flow": 0
+      },
+      "faster": {
+        "physics": 8,
+        "linear": 4,
+        "assembly": 8,
+        "solve": 8,
+        "setup": 2,
+        "finalize": 8,
+        "monitor": 8,
+        "PCSetUp": 5,
+        "PCApply": 4,
+        "MatLUFactorNum": 5,
+        "element": 8,
+        "wall": 8
+      }
+    },
+    "fresh_to_new_reuse": {
+      "fields": {
+        "fluid/coordinates": 0,
+        "fluid/velocity": 3.3285006695304986e-17,
+        "fluid/pressure": 4.440892098500626e-15,
+        "fluid/momentum_residual": 7.28583859910259e-17
+      },
+      "diagnostics": {
+        "fluid_step": 0,
+        "time": 0,
+        "snes_iterations": 0,
+        "residual": 8.423798127070862e-19,
+        "time_order": 0,
+        "evaluation_time": 0,
+        "velocity_l2_error": 0,
+        "divergence_l2": 8.673617379884035e-19,
+        "pressure_drop": 7.771561172376096e-16,
+        "inlet_flow": 0,
+        "outlet_flow": 0
+      },
+      "faster": {
+        "physics": 8,
+        "linear": 8,
+        "assembly": 6,
+        "solve": 8,
+        "setup": 3,
+        "finalize": 2,
+        "monitor": 0,
+        "PCSetUp": 8,
+        "PCApply": 0,
+        "MatLUFactorNum": 8,
+        "element": 5,
+        "wall": 8
+      }
+    },
+    "uncached_to_new": {
+      "fields": {
+        "fluid/coordinates": 0,
+        "fluid/velocity": 0,
+        "fluid/pressure": 0,
+        "fluid/momentum_residual": 0
+      },
+      "diagnostics": {
+        "fluid_step": 0,
+        "time": 0,
+        "snes_iterations": 0,
+        "residual": 0,
+        "time_order": 0,
+        "evaluation_time": 0,
+        "velocity_l2_error": 0,
+        "divergence_l2": 0,
+        "pressure_drop": 0,
+        "inlet_flow": 0,
+        "outlet_flow": 0
+      },
+      "faster": {
+        "physics": 6,
+        "linear": 3,
+        "assembly": 8,
+        "solve": 6,
+        "setup": 5,
+        "finalize": 8,
+        "monitor": 0,
+        "PCSetUp": 3,
+        "PCApply": 6,
+        "MatLUFactorNum": 3,
+        "element": 8,
+        "wall": 6
+      }
+    }
+  },
+  "hybrid": {
+    "base": {
+      "fields": {
+        "fluid/coordinates": 0,
+        "fluid/velocity": 0,
+        "fluid/pressure": 0,
+        "fluid/momentum_residual": 0
+      },
+      "diagnostics": {
+        "fluid_step": 0,
+        "time": 0,
+        "residual": 0,
+        "time_order": 0,
+        "evaluation_time": 0,
+        "velocity_l2_error": 0,
+        "divergence_l2": 0,
+        "pressure_drop": 0,
+        "inlet_flow": 0,
+        "outlet_flow": 0
+      }
+    },
+    "base_reuse": {
+      "fields": {
+        "fluid/coordinates": 0,
+        "fluid/velocity": 4.515702048402126e-17,
+        "fluid/pressure": 1.3322676295501878e-14,
+        "fluid/momentum_residual": 2.185751579730777e-16
+      },
+      "diagnostics": {
+        "fluid_step": 0,
+        "time": 0,
+        "residual": 4.928255941326697e-18,
+        "time_order": 0,
+        "evaluation_time": 0,
+        "velocity_l2_error": 0,
+        "divergence_l2": 0,
+        "pressure_drop": 6.661338147750939e-16,
+        "inlet_flow": 0,
+        "outlet_flow": 0
+      }
+    },
+    "fresh": {
+      "fields": {
+        "fluid/coordinates": 0,
+        "fluid/velocity": 1.6317242695906842e-17,
+        "fluid/pressure": 5.329070518200751e-15,
+        "fluid/momentum_residual": 8.847089727481716e-17
+      },
+      "diagnostics": {
+        "fluid_step": 0,
+        "time": 0,
+        "residual": 9.948433307172073e-19,
+        "time_order": 0,
+        "evaluation_time": 0,
+        "velocity_l2_error": 1.3010426069826053e-18,
+        "divergence_l2": 3.469446951953614e-18,
+        "pressure_drop": 1.1102230246251565e-16,
+        "inlet_flow": 0,
+        "outlet_flow": 0
+      }
+    },
+    "new": {
+      "fields": {
+        "fluid/coordinates": 0,
+        "fluid/velocity": 0,
+        "fluid/pressure": 0,
+        "fluid/momentum_residual": 0
+      },
+      "diagnostics": {
+        "fluid_step": 0,
+        "time": 0,
+        "residual": 0,
+        "time_order": 0,
+        "evaluation_time": 0,
+        "velocity_l2_error": 0,
+        "divergence_l2": 0,
+        "pressure_drop": 0,
+        "inlet_flow": 0,
+        "outlet_flow": 0
+      }
+    },
+    "new_reuse": {
+      "fields": {
+        "fluid/coordinates": 0,
+        "fluid/velocity": 4.515702048402126e-17,
+        "fluid/pressure": 1.3322676295501878e-14,
+        "fluid/momentum_residual": 2.185751579730777e-16
+      },
+      "diagnostics": {
+        "fluid_step": 0,
+        "time": 0,
+        "residual": 4.928255941326697e-18,
+        "time_order": 0,
+        "evaluation_time": 0,
+        "velocity_l2_error": 0,
+        "divergence_l2": 0,
+        "pressure_drop": 6.661338147750939e-16,
+        "inlet_flow": 0,
+        "outlet_flow": 0
+      }
+    },
+    "uncached": {
+      "fields": {
+        "fluid/coordinates": 0,
+        "fluid/velocity": 0,
+        "fluid/pressure": 0,
+        "fluid/momentum_residual": 0
+      },
+      "diagnostics": {
+        "fluid_step": 0,
+        "time": 0,
+        "residual": 0,
+        "time_order": 0,
+        "evaluation_time": 0,
+        "velocity_l2_error": 0,
+        "divergence_l2": 0,
+        "pressure_drop": 0,
+        "inlet_flow": 0,
+        "outlet_flow": 0
+      }
+    },
+    "base_to_new": {
+      "fields": {
+        "fluid/coordinates": 0,
+        "fluid/velocity": 0,
+        "fluid/pressure": 0,
+        "fluid/momentum_residual": 0
+      },
+      "diagnostics": {
+        "fluid_step": 0,
+        "time": 0,
+        "snes_iterations": 0,
+        "residual": 0,
+        "time_order": 0,
+        "evaluation_time": 0,
+        "velocity_l2_error": 0,
+        "divergence_l2": 0,
+        "pressure_drop": 0,
+        "inlet_flow": 0,
+        "outlet_flow": 0
+      },
+      "faster": {
+        "physics": 8,
+        "linear": 2,
+        "assembly": 8,
+        "solve": 8,
+        "setup": 4,
+        "finalize": 8,
+        "monitor": 0,
+        "PCSetUp": 4,
+        "PCApply": 1,
+        "MatLUFactorNum": 4,
+        "element": 8,
+        "wall": 8
+      }
+    },
+    "base_reuse_to_new_reuse": {
+      "fields": {
+        "fluid/coordinates": 0,
+        "fluid/velocity": 0,
+        "fluid/pressure": 0,
+        "fluid/momentum_residual": 0
+      },
+      "diagnostics": {
+        "fluid_step": 0,
+        "time": 0,
+        "snes_iterations": 0,
+        "residual": 0,
+        "time_order": 0,
+        "evaluation_time": 0,
+        "velocity_l2_error": 0,
+        "divergence_l2": 0,
+        "pressure_drop": 0,
+        "inlet_flow": 0,
+        "outlet_flow": 0
+      },
+      "faster": {
+        "physics": 8,
+        "linear": 5,
+        "assembly": 8,
+        "solve": 8,
+        "setup": 5,
+        "finalize": 8,
+        "monitor": 7,
+        "PCSetUp": 4,
+        "PCApply": 3,
+        "MatLUFactorNum": 4,
+        "element": 8,
+        "wall": 8
+      }
+    },
+    "fresh_to_new_reuse": {
+      "fields": {
+        "fluid/coordinates": 0,
+        "fluid/velocity": 4.163336342344337e-17,
+        "fluid/pressure": 8.215650382226158e-15,
+        "fluid/momentum_residual": 1.3183898417423734e-16
+      },
+      "diagnostics": {
+        "fluid_step": 0,
+        "time": 0,
+        "snes_iterations": 0,
+        "residual": 3.9334126106094896e-18,
+        "time_order": 0,
+        "evaluation_time": 0,
+        "velocity_l2_error": 1.3010426069826053e-18,
+        "divergence_l2": 3.469446951953614e-18,
+        "pressure_drop": 7.771561172376096e-16,
+        "inlet_flow": 0,
+        "outlet_flow": 0
+      },
+      "faster": {
+        "physics": 7,
+        "linear": 7,
+        "assembly": 2,
+        "solve": 7,
+        "setup": 5,
+        "finalize": 3,
+        "monitor": 0,
+        "PCSetUp": 8,
+        "PCApply": 1,
+        "MatLUFactorNum": 8,
+        "element": 0,
+        "wall": 7
+      }
+    },
+    "uncached_to_new": {
+      "fields": {
+        "fluid/coordinates": 0,
+        "fluid/velocity": 0,
+        "fluid/pressure": 0,
+        "fluid/momentum_residual": 0
+      },
+      "diagnostics": {
+        "fluid_step": 0,
+        "time": 0,
+        "snes_iterations": 0,
+        "residual": 0,
+        "time_order": 0,
+        "evaluation_time": 0,
+        "velocity_l2_error": 0,
+        "divergence_l2": 0,
+        "pressure_drop": 0,
+        "inlet_flow": 0,
+        "outlet_flow": 0
+      },
+      "faster": {
+        "physics": 6,
+        "linear": 3,
+        "assembly": 8,
+        "solve": 6,
+        "setup": 2,
+        "finalize": 8,
+        "monitor": 0,
+        "PCSetUp": 2,
+        "PCApply": 2,
+        "MatLUFactorNum": 2,
+        "element": 8,
+        "wall": 6
+      }
+    }
+  },
+  "transient": {
+    "base": {
+      "fields": {
+        "fluid/coordinates": 0,
+        "fluid/velocity": 0,
+        "fluid/pressure": 0,
+        "fluid/momentum_residual": 0
+      },
+      "diagnostics": {
+        "fluid_step": 0,
+        "time": 0,
+        "residual": 0,
+        "time_order": 0,
+        "evaluation_time": 0,
+        "velocity_l2_error": 0,
+        "divergence_l2": 0,
+        "pressure_drop": 0,
+        "inlet_flow": 0,
+        "outlet_flow": 0
+      }
+    },
+    "base_reuse": {
+      "fields": {
+        "fluid/coordinates": 0,
+        "fluid/velocity": 2.7755575615628914e-17,
+        "fluid/pressure": 2.886579864025407e-15,
+        "fluid/momentum_residual": 1.214306433183765e-16
+      },
+      "diagnostics": {
+        "fluid_step": 0,
+        "time": 0,
+        "residual": 1.2275852785162512e-15,
+        "time_order": 0,
+        "evaluation_time": 0,
+        "velocity_l2_error": 0,
+        "divergence_l2": 0,
+        "pressure_drop": 1.5543122344752192e-15,
+        "inlet_flow": 0,
+        "outlet_flow": 0
+      }
+    },
+    "fresh": {
+      "fields": {
+        "fluid/coordinates": 0,
+        "fluid/velocity": 3.258027528318941e-17,
+        "fluid/pressure": 2.220446049250313e-15,
+        "fluid/momentum_residual": 9.367506770274758e-17
+      },
+      "diagnostics": {
+        "fluid_step": 0,
+        "time": 0,
+        "residual": 3.146339532577032e-17,
+        "time_order": 0,
+        "evaluation_time": 0,
+        "velocity_l2_error": 0,
+        "divergence_l2": 0,
+        "pressure_drop": 4.440892098500626e-16,
+        "inlet_flow": 0,
+        "outlet_flow": 0
+      }
+    },
+    "native_probe": {
+      "fields": {
+        "fluid/coordinates": 0,
+        "fluid/velocity": 2.7755575615628914e-17,
+        "fluid/pressure": 2.886579864025407e-15,
+        "fluid/momentum_residual": 1.214306433183765e-16
+      },
+      "diagnostics": {
+        "fluid_step": 0,
+        "time": 0,
+        "residual": 1.2275852785162512e-15,
+        "time_order": 0,
+        "evaluation_time": 0,
+        "velocity_l2_error": 0,
+        "divergence_l2": 0,
+        "pressure_drop": 1.5543122344752192e-15,
+        "inlet_flow": 0,
+        "outlet_flow": 0
+      }
+    },
+    "new": {
+      "fields": {
+        "fluid/coordinates": 0,
+        "fluid/velocity": 0,
+        "fluid/pressure": 0,
+        "fluid/momentum_residual": 0
+      },
+      "diagnostics": {
+        "fluid_step": 0,
+        "time": 0,
+        "residual": 0,
+        "time_order": 0,
+        "evaluation_time": 0,
+        "velocity_l2_error": 0,
+        "divergence_l2": 0,
+        "pressure_drop": 0,
+        "inlet_flow": 0,
+        "outlet_flow": 0
+      }
+    },
+    "new_reuse": {
+      "fields": {
+        "fluid/coordinates": 0,
+        "fluid/velocity": 2.7755575615628914e-17,
+        "fluid/pressure": 2.886579864025407e-15,
+        "fluid/momentum_residual": 1.214306433183765e-16
+      },
+      "diagnostics": {
+        "fluid_step": 0,
+        "time": 0,
+        "residual": 1.2275852785162512e-15,
+        "time_order": 0,
+        "evaluation_time": 0,
+        "velocity_l2_error": 0,
+        "divergence_l2": 0,
+        "pressure_drop": 1.5543122344752192e-15,
+        "inlet_flow": 0,
+        "outlet_flow": 0
+      }
+    },
+    "uncached": {
+      "fields": {
+        "fluid/coordinates": 0,
+        "fluid/velocity": 0,
+        "fluid/pressure": 0,
+        "fluid/momentum_residual": 0
+      },
+      "diagnostics": {
+        "fluid_step": 0,
+        "time": 0,
+        "residual": 0,
+        "time_order": 0,
+        "evaluation_time": 0,
+        "velocity_l2_error": 0,
+        "divergence_l2": 0,
+        "pressure_drop": 0,
+        "inlet_flow": 0,
+        "outlet_flow": 0
+      }
+    },
+    "base_to_new": {
+      "fields": {
+        "fluid/coordinates": 0,
+        "fluid/velocity": 0,
+        "fluid/pressure": 0,
+        "fluid/momentum_residual": 0
+      },
+      "diagnostics": {
+        "fluid_step": 0,
+        "time": 0,
+        "snes_iterations": 0,
+        "residual": 0,
+        "time_order": 0,
+        "evaluation_time": 0,
+        "velocity_l2_error": 0,
+        "divergence_l2": 0,
+        "pressure_drop": 0,
+        "inlet_flow": 0,
+        "outlet_flow": 0
+      },
+      "faster": {
+        "physics": 8,
+        "linear": 5,
+        "assembly": 8,
+        "solve": 8,
+        "setup": 8,
+        "finalize": 8,
+        "monitor": 0,
+        "PCSetUp": 5,
+        "PCApply": 6,
+        "MatLUFactorNum": 5,
+        "element": 8,
+        "wall": 8
+      }
+    },
+    "base_reuse_to_new_reuse": {
+      "fields": {
+        "fluid/coordinates": 0,
+        "fluid/velocity": 0,
+        "fluid/pressure": 0,
+        "fluid/momentum_residual": 0
+      },
+      "diagnostics": {
+        "fluid_step": 0,
+        "time": 0,
+        "snes_iterations": 0,
+        "residual": 0,
+        "time_order": 0,
+        "evaluation_time": 0,
+        "velocity_l2_error": 0,
+        "divergence_l2": 0,
+        "pressure_drop": 0,
+        "inlet_flow": 0,
+        "outlet_flow": 0
+      },
+      "faster": {
+        "physics": 8,
+        "linear": 5,
+        "assembly": 8,
+        "solve": 8,
+        "setup": 4,
+        "finalize": 8,
+        "monitor": 8,
+        "PCSetUp": 5,
+        "PCApply": 6,
+        "MatLUFactorNum": 5,
+        "element": 8,
+        "wall": 8
+      }
+    },
+    "fresh_to_new_reuse": {
+      "fields": {
+        "fluid/coordinates": 0,
+        "fluid/velocity": 2.7755575615628914e-17,
+        "fluid/pressure": 8.881784197001252e-16,
+        "fluid/momentum_residual": 4.163336342344337e-17
+      },
+      "diagnostics": {
+        "fluid_step": 0,
+        "time": 0,
+        "snes_iterations": 0,
+        "residual": 1.2238784649895902e-15,
+        "time_order": 0,
+        "evaluation_time": 0,
+        "velocity_l2_error": 0,
+        "divergence_l2": 0,
+        "pressure_drop": 1.1102230246251565e-15,
+        "inlet_flow": 0,
+        "outlet_flow": 0
+      },
+      "faster": {
+        "physics": 8,
+        "linear": 8,
+        "assembly": 6,
+        "solve": 8,
+        "setup": 4,
+        "finalize": 4,
+        "monitor": 0,
+        "PCSetUp": 8,
+        "PCApply": 0,
+        "MatLUFactorNum": 8,
+        "element": 5,
+        "wall": 7
+      }
+    },
+    "uncached_to_new": {
+      "fields": {
+        "fluid/coordinates": 0,
+        "fluid/velocity": 0,
+        "fluid/pressure": 0,
+        "fluid/momentum_residual": 0
+      },
+      "diagnostics": {
+        "fluid_step": 0,
+        "time": 0,
+        "snes_iterations": 0,
+        "residual": 0,
+        "time_order": 0,
+        "evaluation_time": 0,
+        "velocity_l2_error": 0,
+        "divergence_l2": 0,
+        "pressure_drop": 0,
+        "inlet_flow": 0,
+        "outlet_flow": 0
+      },
+      "faster": {
+        "physics": 8,
+        "linear": 4,
+        "assembly": 8,
+        "solve": 8,
+        "setup": 3,
+        "finalize": 8,
+        "monitor": 0,
+        "PCSetUp": 3,
+        "PCApply": 4,
+        "MatLUFactorNum": 3,
+        "element": 8,
+        "wall": 7
+      }
+    },
+    "native_probe_to_new_reuse": {
+      "fields": {
+        "fluid/coordinates": 0,
+        "fluid/velocity": 0,
+        "fluid/pressure": 0,
+        "fluid/momentum_residual": 0
+      },
+      "diagnostics": {
+        "fluid_step": 0,
+        "time": 0,
+        "snes_iterations": 0,
+        "residual": 0,
+        "time_order": 0,
+        "evaluation_time": 0,
+        "velocity_l2_error": 0,
+        "divergence_l2": 0,
+        "pressure_drop": 0,
+        "inlet_flow": 0,
+        "outlet_flow": 0
+      },
+      "faster": {
+        "physics": 4,
+        "linear": 5,
+        "assembly": 3,
+        "solve": 4,
+        "setup": 5,
+        "finalize": 4,
+        "monitor": 8,
+        "PCSetUp": 3,
+        "PCApply": 6,
+        "MatLUFactorNum": 3,
+        "element": 4,
+        "wall": 4
+      }
+    }
+  },
+  "rigid": {
+    "base": {
+      "fields": {
+        "fluid/coordinates": 0,
+        "fluid/velocity": 0,
+        "fluid/pressure": 0,
+        "fluid/mesh_displacement": 0
+      },
+      "diagnostics": {
+        "fsi_step": 0,
+        "time": 0,
+        "accepted_dt": 0,
+        "evaluation_time": 0,
+        "applied_pressure": 0,
+        "position": 0,
+        "velocity": 0,
+        "fluid_force": 0,
+        "body_balance": 0,
+        "interface_power": 0,
+        "body_power": 0,
+        "power_balance": 0,
+        "area_displacement_x": 0,
+        "area_displacement_y": 0,
+        "endpoint_min_fluid_j": 0,
+        "endpoint_min_solid_j": 0,
+        "residual": 0,
+        "time_order": 0
+      }
+    },
+    "base_reuse": {
+      "fields": {
+        "fluid/coordinates": 0,
+        "fluid/velocity": 8.951173136040325e-16,
+        "fluid/pressure": 2.375877272697835e-14,
+        "fluid/mesh_displacement": 2.168404344971009e-18
+      },
+      "diagnostics": {
+        "fsi_step": 0,
+        "time": 0,
+        "accepted_dt": 0,
+        "evaluation_time": 0,
+        "applied_pressure": 0,
+        "position": 2.168404344971009e-18,
+        "velocity": 4.85722573273506e-17,
+        "fluid_force": 5.551115123125783e-15,
+        "body_balance": 1.1102230246251565e-15,
+        "interface_power": 2.3592239273284576e-16,
+        "body_power": 2.0469737016526324e-16,
+        "power_balance": 4.163336342344337e-17,
+        "area_displacement_x": 3.903127820947816e-18,
+        "area_displacement_y": 0,
+        "endpoint_min_fluid_j": 0,
+        "endpoint_min_solid_j": 0,
+        "residual": 1.2692983274716525e-15,
+        "time_order": 0
+      }
+    },
+    "fresh": {
+      "fields": {
+        "fluid/coordinates": 0,
+        "fluid/velocity": 1.3877787807814457e-17,
+        "fluid/pressure": 2.220446049250313e-16,
+        "fluid/mesh_displacement": 4.336808689942018e-19
+      },
+      "diagnostics": {
+        "fsi_step": 0,
+        "time": 0,
+        "accepted_dt": 0,
+        "evaluation_time": 0,
+        "applied_pressure": 0,
+        "position": 1.0842021724855044e-19,
+        "velocity": 3.469446951953614e-18,
+        "fluid_force": 1.1102230246251565e-16,
+        "body_balance": 4.440892098500626e-16,
+        "interface_power": 6.938893903907228e-18,
+        "body_power": 1.3877787807814457e-17,
+        "power_balance": 1.3877787807814457e-17,
+        "area_displacement_x": 1.0842021724855044e-19,
+        "area_displacement_y": 0,
+        "endpoint_min_fluid_j": 0,
+        "endpoint_min_solid_j": 0,
+        "residual": 1.3747205777229848e-16,
+        "time_order": 0
+      }
+    },
+    "new": {
+      "fields": {
+        "fluid/coordinates": 0,
+        "fluid/velocity": 1.3877787807814457e-17,
+        "fluid/pressure": 1.1102230246251565e-16,
+        "fluid/mesh_displacement": 4.336808689942018e-19
+      },
+      "diagnostics": {
+        "fsi_step": 0,
+        "time": 0,
+        "accepted_dt": 0,
+        "evaluation_time": 0,
+        "applied_pressure": 0,
+        "position": 0,
+        "velocity": 3.469446951953614e-18,
+        "fluid_force": 1.1102230246251565e-16,
+        "body_balance": 3.3306690738754696e-16,
+        "interface_power": 6.938893903907228e-18,
+        "body_power": 1.3877787807814457e-17,
+        "power_balance": 1.3877787807814457e-17,
+        "area_displacement_x": 0,
+        "area_displacement_y": 0,
+        "endpoint_min_fluid_j": 0,
+        "endpoint_min_solid_j": 0,
+        "residual": 1.0078109101664985e-16,
+        "time_order": 0
+      }
+    },
+    "new_reuse": {
+      "fields": {
+        "fluid/coordinates": 0,
+        "fluid/velocity": 8.951173136040325e-16,
+        "fluid/pressure": 2.3647750424515834e-14,
+        "fluid/mesh_displacement": 1.734723475976807e-18
+      },
+      "diagnostics": {
+        "fsi_step": 0,
+        "time": 0,
+        "accepted_dt": 0,
+        "evaluation_time": 0,
+        "applied_pressure": 0,
+        "position": 1.734723475976807e-18,
+        "velocity": 4.85722573273506e-17,
+        "fluid_force": 5.440092820663267e-15,
+        "body_balance": 6.661338147750939e-16,
+        "interface_power": 2.3245294578089215e-16,
+        "body_power": 2.0469737016526324e-16,
+        "power_balance": 2.949029909160572e-17,
+        "area_displacement_x": 3.469446951953614e-18,
+        "area_displacement_y": 0,
+        "endpoint_min_fluid_j": 0,
+        "endpoint_min_solid_j": 0,
+        "residual": 1.2421599504918142e-15,
+        "time_order": 0
+      }
+    },
+    "base_to_new": {
+      "fields": {
+        "fluid/coordinates": 0,
+        "fluid/velocity": 1.3877787807814457e-17,
+        "fluid/pressure": 1.1102230246251565e-16,
+        "fluid/mesh_displacement": 4.336808689942018e-19
+      },
+      "diagnostics": {
+        "fsi_step": 0,
+        "time": 0,
+        "accepted_dt": 0,
+        "evaluation_time": 0,
+        "applied_pressure": 0,
+        "position": 0,
+        "velocity": 3.469446951953614e-18,
+        "fluid_force": 1.1102230246251565e-16,
+        "body_balance": 3.3306690738754696e-16,
+        "snes_iterations": 0,
+        "interface_power": 6.938893903907228e-18,
+        "body_power": 1.3877787807814457e-17,
+        "power_balance": 1.3877787807814457e-17,
+        "area_displacement_x": 0,
+        "area_displacement_y": 0,
+        "endpoint_min_fluid_j": 0,
+        "endpoint_min_solid_j": 0,
+        "residual": 1.0078109101664985e-16,
+        "time_order": 0
+      },
+      "faster": {
+        "physics": 6,
+        "linear": 3,
+        "assembly": 8,
+        "solve": 6,
+        "setup": 3,
+        "finalize": 4,
+        "monitor": 0,
+        "PCSetUp": 3,
+        "PCApply": 5,
+        "MatLUFactorNum": 2,
+        "FSIFluidRes": 3,
+        "FSIFluidAleJac": 8,
+        "FSISolidRes": 0,
+        "FSISolidJac": 0,
+        "element": 8,
+        "tangent": 8,
+        "wall": 6
+      }
+    },
+    "base_reuse_to_new_reuse": {
+      "fields": {
+        "fluid/coordinates": 0,
+        "fluid/velocity": 1.3877787807814457e-17,
+        "fluid/pressure": 1.1102230246251565e-16,
+        "fluid/mesh_displacement": 6.505213034913027e-19
+      },
+      "diagnostics": {
+        "fsi_step": 0,
+        "time": 0,
+        "accepted_dt": 0,
+        "evaluation_time": 0,
+        "applied_pressure": 0,
+        "position": 4.336808689942018e-19,
+        "velocity": 3.469446951953614e-18,
+        "fluid_force": 1.1102230246251565e-16,
+        "body_balance": 4.440892098500626e-16,
+        "snes_iterations": 0,
+        "interface_power": 3.469446951953614e-18,
+        "body_power": 1.214306433183765e-17,
+        "power_balance": 1.214306433183765e-17,
+        "area_displacement_x": 4.336808689942018e-19,
+        "area_displacement_y": 0,
+        "endpoint_min_fluid_j": 0,
+        "endpoint_min_solid_j": 0,
+        "residual": 8.097763930966981e-17,
+        "time_order": 0
+      },
+      "faster": {
+        "physics": 8,
+        "linear": 6,
+        "assembly": 8,
+        "solve": 7,
+        "setup": 5,
+        "finalize": 4,
+        "monitor": 8,
+        "PCSetUp": 5,
+        "PCApply": 5,
+        "MatLUFactorNum": 5,
+        "FSIFluidRes": 4,
+        "FSIFluidAleJac": 8,
+        "FSISolidRes": 0,
+        "FSISolidJac": 0,
+        "element": 8,
+        "tangent": 8,
+        "wall": 7
+      }
+    },
+    "fresh_to_new_reuse": {
+      "fields": {
+        "fluid/coordinates": 0,
+        "fluid/velocity": 9.08995101411847e-16,
+        "fluid/pressure": 2.353672812205332e-14,
+        "fluid/mesh_displacement": 1.734723475976807e-18
+      },
+      "diagnostics": {
+        "fsi_step": 0,
+        "time": 0,
+        "accepted_dt": 0,
+        "evaluation_time": 0,
+        "applied_pressure": 0,
+        "position": 1.734723475976807e-18,
+        "velocity": 4.85722573273506e-17,
+        "fluid_force": 5.329070518200751e-15,
+        "body_balance": 8.881784197001252e-16,
+        "snes_iterations": 0,
+        "interface_power": 2.255140518769849e-16,
+        "body_power": 1.942890293094024e-16,
+        "power_balance": 3.469446951953614e-17,
+        "area_displacement_x": 3.469446951953614e-18,
+        "area_displacement_y": 0,
+        "endpoint_min_fluid_j": 0,
+        "endpoint_min_solid_j": 0,
+        "residual": 1.2533123617529604e-15,
+        "time_order": 0
+      },
+      "faster": {
+        "physics": 8,
+        "linear": 8,
+        "assembly": 8,
+        "solve": 8,
+        "setup": 5,
+        "finalize": 6,
+        "monitor": 0,
+        "PCSetUp": 8,
+        "PCApply": 2,
+        "MatLUFactorNum": 8,
+        "FSIFluidRes": 7,
+        "FSIFluidAleJac": 5,
+        "FSISolidRes": 0,
+        "FSISolidJac": 0,
+        "element": 7,
+        "tangent": 5,
+        "wall": 8
+      }
+    }
+  },
+  "elastic": {
+    "base": {
+      "fields": {
+        "fluid/coordinates": 0,
+        "fluid/velocity": 0,
+        "fluid/pressure": 0,
+        "fluid/mesh_displacement": 0,
+        "solid/coordinates": 0,
+        "solid/velocity": 0,
+        "solid/displacement": 0
+      },
+      "diagnostics": {
+        "fsi_step": 0,
+        "time": 0,
+        "accepted_dt": 0,
+        "evaluation_time": 0,
+        "applied_pressure": 0,
+        "position": 0,
+        "velocity": 0,
+        "fluid_force": 0,
+        "body_balance": 0,
+        "interface_power": 0,
+        "body_power": 0,
+        "power_balance": 0,
+        "area_displacement_x": 0,
+        "area_displacement_y": 0,
+        "endpoint_min_fluid_j": 0,
+        "endpoint_min_solid_j": 0,
+        "residual": 0,
+        "time_order": 0
+      }
+    },
+    "base_reuse": {
+      "fields": {
+        "fluid/coordinates": 2.7755575615628914e-17,
+        "fluid/velocity": 4.163336342344337e-17,
+        "fluid/pressure": 4.440892098500626e-16,
+        "fluid/mesh_displacement": 8.673617379884035e-19,
+        "solid/coordinates": 2.7755575615628914e-17,
+        "solid/velocity": 5.204170427930421e-17,
+        "solid/displacement": 8.673617379884035e-19
+      },
+      "diagnostics": {
+        "fsi_step": 0,
+        "time": 0,
+        "accepted_dt": 0,
+        "evaluation_time": 0,
+        "applied_pressure": 0,
+        "position": 1.0842021724855044e-19,
+        "velocity": 1.0408340855860843e-17,
+        "fluid_force": 2.220446049250313e-16,
+        "body_balance": 1.344279403775201e-15,
+        "interface_power": 1.3877787807814457e-17,
+        "body_power": 1.734723475976807e-17,
+        "power_balance": 1.3877787807814457e-17,
+        "area_displacement_x": 4.336808689942018e-19,
+        "area_displacement_y": 5.32472703912635e-20,
+        "endpoint_min_fluid_j": 0,
+        "endpoint_min_solid_j": 0,
+        "residual": 1.662011233838378e-16,
+        "time_order": 0
+      }
+    },
+    "fresh": {
+      "fields": {
+        "fluid/coordinates": 0,
+        "fluid/velocity": 2.42861286636753e-17,
+        "fluid/pressure": 2.220446049250313e-16,
+        "fluid/mesh_displacement": 8.673617379884035e-19,
+        "solid/coordinates": 0,
+        "solid/velocity": 4.163336342344337e-17,
+        "solid/displacement": 8.673617379884035e-19
+      },
+      "diagnostics": {
+        "fsi_step": 0,
+        "time": 0,
+        "accepted_dt": 0,
+        "evaluation_time": 0,
+        "applied_pressure": 0,
+        "position": 4.336808689942018e-19,
+        "velocity": 6.938893903907228e-18,
+        "fluid_force": 2.220446049250313e-16,
+        "body_balance": 1.503114386769617e-15,
+        "interface_power": 3.469446951953614e-18,
+        "body_power": 6.591949208711867e-17,
+        "power_balance": 6.591949208711867e-17,
+        "area_displacement_x": 4.336808689942018e-19,
+        "area_displacement_y": 1.3195185131445897e-20,
+        "endpoint_min_fluid_j": 0,
+        "endpoint_min_solid_j": 0,
+        "residual": 2.1048366388769385e-16,
+        "time_order": 0
+      }
+    },
+    "native_probe": {
+      "fields": {
+        "fluid/coordinates": 2.7755575615628914e-17,
+        "fluid/velocity": 4.85722573273506e-17,
+        "fluid/pressure": 4.440892098500626e-16,
+        "fluid/mesh_displacement": 8.673617379884035e-19,
+        "solid/coordinates": 1.1102230246251565e-16,
+        "solid/velocity": 4.85722573273506e-17,
+        "solid/displacement": 8.673617379884035e-19
+      },
+      "diagnostics": {
+        "fsi_step": 0,
+        "time": 0,
+        "accepted_dt": 0,
+        "evaluation_time": 0,
+        "applied_pressure": 0,
+        "position": 1.0842021724855044e-19,
+        "velocity": 1.0408340855860843e-17,
+        "fluid_force": 2.220446049250313e-16,
+        "body_balance": 1.4086217205145322e-15,
+        "interface_power": 1.3877787807814457e-17,
+        "body_power": 4.5102810375396984e-17,
+        "power_balance": 4.163336342344337e-17,
+        "area_displacement_x": 4.336808689942018e-19,
+        "area_displacement_y": 5.574535584117364e-20,
+        "endpoint_min_fluid_j": 0,
+        "endpoint_min_solid_j": 0,
+        "residual": 1.9411684278926767e-16,
+        "time_order": 0
+      }
+    },
+    "new": {
+      "fields": {
+        "fluid/coordinates": 0,
+        "fluid/velocity": 3.122502256758253e-17,
+        "fluid/pressure": 2.220446049250313e-16,
+        "fluid/mesh_displacement": 4.336808689942018e-19,
+        "solid/coordinates": 0,
+        "solid/velocity": 3.8163916471489756e-17,
+        "solid/displacement": 8.673617379884035e-19
+      },
+      "diagnostics": {
+        "fsi_step": 0,
+        "time": 0,
+        "accepted_dt": 0,
+        "evaluation_time": 0,
+        "applied_pressure": 0,
+        "position": 4.336808689942018e-19,
+        "velocity": 3.469446951953614e-18,
+        "fluid_force": 2.220446049250313e-16,
+        "body_balance": 1.307112021566156e-15,
+        "interface_power": 6.938893903907228e-18,
+        "body_power": 2.7755575615628914e-17,
+        "power_balance": 2.42861286636753e-17,
+        "area_displacement_x": 0,
+        "area_displacement_y": 2.064642808932357e-20,
+        "endpoint_min_fluid_j": 0,
+        "endpoint_min_solid_j": 0,
+        "residual": 1.2418505619787134e-16,
+        "time_order": 0
+      }
+    },
+    "new_reuse": {
+      "fields": {
+        "fluid/coordinates": 2.7755575615628914e-17,
+        "fluid/velocity": 4.85722573273506e-17,
+        "fluid/pressure": 4.440892098500626e-16,
+        "fluid/mesh_displacement": 8.673617379884035e-19,
+        "solid/coordinates": 1.1102230246251565e-16,
+        "solid/velocity": 4.85722573273506e-17,
+        "solid/displacement": 8.673617379884035e-19
+      },
+      "diagnostics": {
+        "fsi_step": 0,
+        "time": 0,
+        "accepted_dt": 0,
+        "evaluation_time": 0,
+        "applied_pressure": 0,
+        "position": 1.0842021724855044e-19,
+        "velocity": 1.0408340855860843e-17,
+        "fluid_force": 2.220446049250313e-16,
+        "body_balance": 1.4086217205145322e-15,
+        "interface_power": 1.3877787807814457e-17,
+        "body_power": 4.5102810375396984e-17,
+        "power_balance": 4.163336342344337e-17,
+        "area_displacement_x": 4.336808689942018e-19,
+        "area_displacement_y": 5.574535584117364e-20,
+        "endpoint_min_fluid_j": 0,
+        "endpoint_min_solid_j": 0,
+        "residual": 1.9411684278926767e-16,
+        "time_order": 0
+      }
+    },
+    "base_to_new": {
+      "fields": {
+        "fluid/coordinates": 0,
+        "fluid/velocity": 3.122502256758253e-17,
+        "fluid/pressure": 2.220446049250313e-16,
+        "fluid/mesh_displacement": 4.336808689942018e-19,
+        "solid/coordinates": 0,
+        "solid/velocity": 3.8163916471489756e-17,
+        "solid/displacement": 8.673617379884035e-19
+      },
+      "diagnostics": {
+        "fsi_step": 0,
+        "time": 0,
+        "accepted_dt": 0,
+        "evaluation_time": 0,
+        "applied_pressure": 0,
+        "position": 4.336808689942018e-19,
+        "velocity": 3.469446951953614e-18,
+        "fluid_force": 2.220446049250313e-16,
+        "body_balance": 1.307112021566156e-15,
+        "snes_iterations": 0,
+        "interface_power": 6.938893903907228e-18,
+        "body_power": 2.7755575615628914e-17,
+        "power_balance": 2.42861286636753e-17,
+        "area_displacement_x": 0,
+        "area_displacement_y": 2.064642808932357e-20,
+        "endpoint_min_fluid_j": 0,
+        "endpoint_min_solid_j": 0,
+        "residual": 1.2418505619787134e-16,
+        "time_order": 0
+      },
+      "faster": {
+        "physics": 8,
+        "linear": 7,
+        "assembly": 8,
+        "solve": 8,
+        "setup": 6,
+        "finalize": 2,
+        "monitor": 0,
+        "PCSetUp": 8,
+        "PCApply": 7,
+        "MatLUFactorNum": 8,
+        "FSIFluidRes": 3,
+        "FSIFluidAleJac": 8,
+        "FSISolidRes": 3,
+        "FSISolidJac": 6,
+        "element": 8,
+        "tangent": 8,
+        "wall": 7
+      }
+    },
+    "base_reuse_to_new_reuse": {
+      "fields": {
+        "fluid/coordinates": 0,
+        "fluid/velocity": 2.7755575615628914e-17,
+        "fluid/pressure": 2.220446049250313e-16,
+        "fluid/mesh_displacement": 4.336808689942018e-19,
+        "solid/coordinates": 1.1102230246251565e-16,
+        "solid/velocity": 5.551115123125783e-17,
+        "solid/displacement": 8.673617379884035e-19
+      },
+      "diagnostics": {
+        "fsi_step": 0,
+        "time": 0,
+        "accepted_dt": 0,
+        "evaluation_time": 0,
+        "applied_pressure": 0,
+        "position": 5.421010862427522e-20,
+        "velocity": 6.938893903907228e-18,
+        "fluid_force": 2.220446049250313e-16,
+        "body_balance": 2.7529011242897333e-15,
+        "snes_iterations": 0,
+        "interface_power": 6.938893903907228e-18,
+        "body_power": 3.469446951953614e-17,
+        "power_balance": 2.7755575615628914e-17,
+        "area_displacement_x": 2.168404344971009e-19,
+        "area_displacement_y": 2.6363900483290098e-20,
+        "endpoint_min_fluid_j": 0,
+        "endpoint_min_solid_j": 0,
+        "residual": 2.904722975600577e-16,
+        "time_order": 0
+      },
+      "faster": {
+        "physics": 5,
+        "linear": 2,
+        "assembly": 7,
+        "solve": 7,
+        "setup": 3,
+        "finalize": 4,
+        "monitor": 7,
+        "PCSetUp": 1,
+        "PCApply": 4,
+        "MatLUFactorNum": 1,
+        "FSIFluidRes": 2,
+        "FSIFluidAleJac": 8,
+        "FSISolidRes": 4,
+        "FSISolidJac": 2,
+        "element": 8,
+        "tangent": 8,
+        "wall": 3
+      }
+    },
+    "fresh_to_new_reuse": {
+      "fields": {
+        "fluid/coordinates": 2.7755575615628914e-17,
+        "fluid/velocity": 2.7755575615628914e-17,
+        "fluid/pressure": 4.440892098500626e-16,
+        "fluid/mesh_displacement": 8.673617379884035e-19,
+        "solid/coordinates": 1.1102230246251565e-16,
+        "solid/velocity": 4.683753385137379e-17,
+        "solid/displacement": 1.3010426069826053e-18
+      },
+      "diagnostics": {
+        "fsi_step": 0,
+        "time": 0,
+        "accepted_dt": 0,
+        "evaluation_time": 0,
+        "applied_pressure": 0,
+        "position": 4.336808689942018e-19,
+        "velocity": 3.469446951953614e-18,
+        "fluid_force": 1.1102230246251565e-16,
+        "body_balance": 5.628940510319508e-16,
+        "snes_iterations": 0,
+        "interface_power": 1.0408340855860843e-17,
+        "body_power": 2.42861286636753e-17,
+        "power_balance": 2.42861286636753e-17,
+        "area_displacement_x": 4.336808689942018e-19,
+        "area_displacement_y": 6.24819147498055e-20,
+        "endpoint_min_fluid_j": 0,
+        "endpoint_min_solid_j": 0,
+        "residual": 8.621248971147395e-17,
+        "time_order": 0
+      },
+      "faster": {
+        "physics": 7,
+        "linear": 8,
+        "assembly": 5,
+        "solve": 7,
+        "setup": 5,
+        "finalize": 4,
+        "monitor": 0,
+        "PCSetUp": 8,
+        "PCApply": 0,
+        "MatLUFactorNum": 8,
+        "FSIFluidRes": 5,
+        "FSIFluidAleJac": 5,
+        "FSISolidRes": 5,
+        "FSISolidJac": 3,
+        "element": 5,
+        "tangent": 5,
+        "wall": 7
+      }
+    },
+    "native_probe_to_new_reuse": {
+      "fields": {
+        "fluid/coordinates": 0,
+        "fluid/velocity": 0,
+        "fluid/pressure": 0,
+        "fluid/mesh_displacement": 0,
+        "solid/coordinates": 0,
+        "solid/velocity": 0,
+        "solid/displacement": 0
+      },
+      "diagnostics": {
+        "fsi_step": 0,
+        "time": 0,
+        "accepted_dt": 0,
+        "evaluation_time": 0,
+        "applied_pressure": 0,
+        "position": 0,
+        "velocity": 0,
+        "fluid_force": 0,
+        "body_balance": 0,
+        "snes_iterations": 0,
+        "interface_power": 0,
+        "body_power": 0,
+        "power_balance": 0,
+        "area_displacement_x": 0,
+        "area_displacement_y": 0,
+        "endpoint_min_fluid_j": 0,
+        "endpoint_min_solid_j": 0,
+        "residual": 0,
+        "time_order": 0
+      },
+      "faster": {
+        "physics": 4,
+        "linear": 4,
+        "assembly": 3,
+        "solve": 4,
+        "setup": 5,
+        "finalize": 2,
+        "monitor": 8,
+        "PCSetUp": 6,
+        "PCApply": 4,
+        "MatLUFactorNum": 6,
+        "FSIFluidRes": 4,
+        "FSIFluidAleJac": 3,
+        "FSISolidRes": 3,
+        "FSISolidJac": 5,
+        "element": 3,
+        "tangent": 3,
+        "wall": 4
+      }
+    }
+  },
+  "neo": {
+    "base": {
+      "fields": {
+        "fluid/coordinates": 0,
+        "fluid/velocity": 0,
+        "fluid/pressure": 0,
+        "fluid/mesh_displacement": 0,
+        "solid/coordinates": 0,
+        "solid/velocity": 0,
+        "solid/displacement": 0
+      },
+      "diagnostics": {
+        "fsi_step": 0,
+        "time": 0,
+        "accepted_dt": 0,
+        "evaluation_time": 0,
+        "applied_pressure": 0,
+        "position": 0,
+        "velocity": 0,
+        "fluid_force": 0,
+        "body_balance": 0,
+        "interface_power": 0,
+        "body_power": 0,
+        "power_balance": 0,
+        "area_displacement_x": 0,
+        "area_displacement_y": 0,
+        "endpoint_min_fluid_j": 0,
+        "endpoint_min_solid_j": 0,
+        "residual": 0,
+        "time_order": 0
+      }
+    },
+    "base_reuse": {
+      "fields": {
+        "fluid/coordinates": 1.1102230246251565e-16,
+        "fluid/velocity": 3.0531133177191805e-16,
+        "fluid/pressure": 3.552713678800501e-15,
+        "fluid/mesh_displacement": 9.540979117872439e-18,
+        "solid/coordinates": 1.1102230246251565e-16,
+        "solid/velocity": 4.649058915617843e-16,
+        "solid/displacement": 1.1275702593849246e-17
+      },
+      "diagnostics": {
+        "fsi_step": 0,
+        "time": 0,
+        "accepted_dt": 0,
+        "evaluation_time": 0,
+        "applied_pressure": 0,
+        "position": 6.938893903907228e-18,
+        "velocity": 1.5265566588595902e-16,
+        "fluid_force": 4.496403249731884e-15,
+        "body_balance": 3.639646364243104e-15,
+        "interface_power": 2.914335439641036e-16,
+        "body_power": 2.498001805406602e-16,
+        "power_balance": 1.6653345369377348e-16,
+        "area_displacement_x": 7.806255641895632e-18,
+        "area_displacement_y": 7.102768309421334e-19,
+        "endpoint_min_fluid_j": 0,
+        "endpoint_min_solid_j": 0,
+        "residual": 1.5298117564210406e-15,
+        "time_order": 0
+      }
+    },
+    "fresh": {
+      "fields": {
+        "fluid/coordinates": 1.1102230246251565e-16,
+        "fluid/velocity": 1.8041124150158794e-16,
+        "fluid/pressure": 2.220446049250313e-15,
+        "fluid/mesh_displacement": 6.071532165918825e-18,
+        "solid/coordinates": 1.1102230246251565e-16,
+        "solid/velocity": 3.5388358909926865e-16,
+        "solid/displacement": 7.806255641895632e-18
+      },
+      "diagnostics": {
+        "fsi_step": 0,
+        "time": 0,
+        "accepted_dt": 0,
+        "evaluation_time": 0,
+        "applied_pressure": 0,
+        "position": 8.673617379884035e-19,
+        "velocity": 1.3877787807814457e-17,
+        "fluid_force": 8.881784197001252e-16,
+        "body_balance": 3.510992223950543e-15,
+        "interface_power": 5.551115123125783e-17,
+        "body_power": 1.5265566588595902e-16,
+        "power_balance": 1.249000902703301e-16,
+        "area_displacement_x": 8.673617379884035e-19,
+        "area_displacement_y": 2.217108739438131e-19,
+        "endpoint_min_fluid_j": 0,
+        "endpoint_min_solid_j": 0,
+        "residual": 9.941852074607599e-16,
+        "time_order": 0
+      }
+    },
+    "new": {
+      "fields": {
+        "fluid/coordinates": 0,
+        "fluid/velocity": 1.8735013540549517e-16,
+        "fluid/pressure": 1.7763568394002505e-15,
+        "fluid/mesh_displacement": 4.336808689942018e-18,
+        "solid/coordinates": 0,
+        "solid/velocity": 3.642919299551295e-16,
+        "solid/displacement": 7.806255641895632e-18
+      },
+      "diagnostics": {
+        "fsi_step": 0,
+        "time": 0,
+        "accepted_dt": 0,
+        "evaluation_time": 0,
+        "applied_pressure": 0,
+        "position": 4.336808689942018e-19,
+        "velocity": 6.938893903907228e-18,
+        "fluid_force": 8.881784197001252e-16,
+        "body_balance": 2.303777150601191e-15,
+        "interface_power": 5.551115123125783e-17,
+        "body_power": 1.3877787807814457e-16,
+        "power_balance": 1.249000902703301e-16,
+        "area_displacement_x": 4.336808689942018e-19,
+        "area_displacement_y": 2.6120378510954487e-19,
+        "endpoint_min_fluid_j": 0,
+        "endpoint_min_solid_j": 0,
+        "residual": 4.64780280360778e-16,
+        "time_order": 0
+      }
+    },
+    "new_reuse": {
+      "fields": {
+        "fluid/coordinates": 1.1102230246251565e-16,
+        "fluid/velocity": 2.983724378680108e-16,
+        "fluid/pressure": 3.552713678800501e-15,
+        "fluid/mesh_displacement": 1.1275702593849246e-17,
+        "solid/coordinates": 2.220446049250313e-16,
+        "solid/velocity": 4.163336342344337e-16,
+        "solid/displacement": 1.1275702593849246e-17
+      },
+      "diagnostics": {
+        "fsi_step": 0,
+        "time": 0,
+        "accepted_dt": 0,
+        "evaluation_time": 0,
+        "applied_pressure": 0,
+        "position": 6.938893903907228e-18,
+        "velocity": 1.5265566588595902e-16,
+        "fluid_force": 4.496403249731884e-15,
+        "body_balance": 3.3404539984821513e-15,
+        "interface_power": 2.706168622523819e-16,
+        "body_power": 2.7755575615628914e-16,
+        "power_balance": 1.3877787807814457e-16,
+        "area_displacement_x": 8.673617379884035e-18,
+        "area_displacement_y": 6.47344929939099e-19,
+        "endpoint_min_fluid_j": 0,
+        "endpoint_min_solid_j": 0,
+        "residual": 1.5290776347558054e-15,
+        "time_order": 0
+      }
+    },
+    "base_to_new": {
+      "fields": {
+        "fluid/coordinates": 0,
+        "fluid/velocity": 1.8735013540549517e-16,
+        "fluid/pressure": 1.7763568394002505e-15,
+        "fluid/mesh_displacement": 4.336808689942018e-18,
+        "solid/coordinates": 0,
+        "solid/velocity": 3.642919299551295e-16,
+        "solid/displacement": 7.806255641895632e-18
+      },
+      "diagnostics": {
+        "fsi_step": 0,
+        "time": 0,
+        "accepted_dt": 0,
+        "evaluation_time": 0,
+        "applied_pressure": 0,
+        "position": 4.336808689942018e-19,
+        "velocity": 6.938893903907228e-18,
+        "fluid_force": 8.881784197001252e-16,
+        "body_balance": 2.303777150601191e-15,
+        "snes_iterations": 0,
+        "interface_power": 5.551115123125783e-17,
+        "body_power": 1.3877787807814457e-16,
+        "power_balance": 1.249000902703301e-16,
+        "area_displacement_x": 4.336808689942018e-19,
+        "area_displacement_y": 2.6120378510954487e-19,
+        "endpoint_min_fluid_j": 0,
+        "endpoint_min_solid_j": 0,
+        "residual": 4.64780280360778e-16,
+        "time_order": 0
+      },
+      "faster": {
+        "physics": 5,
+        "linear": 4,
+        "assembly": 7,
+        "solve": 5,
+        "setup": 4,
+        "finalize": 3,
+        "monitor": 0,
+        "PCSetUp": 4,
+        "PCApply": 3,
+        "MatLUFactorNum": 4,
+        "FSIFluidRes": 1,
+        "FSIFluidAleJac": 8,
+        "FSISolidRes": 4,
+        "FSISolidJac": 2,
+        "element": 7,
+        "tangent": 7,
+        "wall": 4
+      }
+    },
+    "base_reuse_to_new_reuse": {
+      "fields": {
+        "fluid/coordinates": 5.551115123125783e-17,
+        "fluid/velocity": 2.498001805406602e-16,
+        "fluid/pressure": 1.7763568394002505e-15,
+        "fluid/mesh_displacement": 6.071532165918825e-18,
+        "solid/coordinates": 2.220446049250313e-16,
+        "solid/velocity": 3.5735303605122226e-16,
+        "solid/displacement": 7.806255641895632e-18
+      },
+      "diagnostics": {
+        "fsi_step": 0,
+        "time": 0,
+        "accepted_dt": 0,
+        "evaluation_time": 0,
+        "applied_pressure": 0,
+        "position": 1.734723475976807e-18,
+        "velocity": 2.7755575615628914e-17,
+        "fluid_force": 8.881784197001252e-16,
+        "body_balance": 3.3336574061133828e-15,
+        "snes_iterations": 0,
+        "interface_power": 1.1102230246251565e-16,
+        "body_power": 3.3306690738754696e-16,
+        "power_balance": 2.220446049250313e-16,
+        "area_displacement_x": 8.673617379884035e-19,
+        "area_displacement_y": 3.765061450545365e-19,
+        "endpoint_min_fluid_j": 0,
+        "endpoint_min_solid_j": 0,
+        "residual": 3.342373045580787e-16,
+        "time_order": 0
+      },
+      "faster": {
+        "physics": 5,
+        "linear": 5,
+        "assembly": 8,
+        "solve": 6,
+        "setup": 4,
+        "finalize": 4,
+        "monitor": 7,
+        "PCSetUp": 6,
+        "PCApply": 3,
+        "MatLUFactorNum": 6,
+        "FSIFluidRes": 3,
+        "FSIFluidAleJac": 8,
+        "FSISolidRes": 3,
+        "FSISolidJac": 4,
+        "element": 8,
+        "tangent": 8,
+        "wall": 5
+      }
+    },
+    "fresh_to_new_reuse": {
+      "fields": {
+        "fluid/coordinates": 2.7755575615628914e-17,
+        "fluid/velocity": 2.7755575615628914e-16,
+        "fluid/pressure": 3.9968028886505635e-15,
+        "fluid/mesh_displacement": 1.0408340855860843e-17,
+        "solid/coordinates": 2.220446049250313e-16,
+        "solid/velocity": 4.718447854656915e-16,
+        "solid/displacement": 1.0408340855860843e-17
+      },
+      "diagnostics": {
+        "fsi_step": 0,
+        "time": 0,
+        "accepted_dt": 0,
+        "evaluation_time": 0,
+        "applied_pressure": 0,
+        "position": 6.5052130349130266e-18,
+        "velocity": 1.5265566588595902e-16,
+        "fluid_force": 4.551914400963142e-15,
+        "body_balance": 4.467278868873492e-15,
+        "snes_iterations": 0,
+        "interface_power": 2.914335439641036e-16,
+        "body_power": 3.7470027081099033e-16,
+        "power_balance": 1.457167719820518e-16,
+        "area_displacement_x": 7.806255641895632e-18,
+        "area_displacement_y": 4.479877848689189e-19,
+        "endpoint_min_fluid_j": 0,
+        "endpoint_min_solid_j": 0,
+        "residual": 1.3356619769832631e-15,
+        "time_order": 0
+      },
+      "faster": {
+        "physics": 7,
+        "linear": 8,
+        "assembly": 5,
+        "solve": 7,
+        "setup": 5,
+        "finalize": 7,
+        "monitor": 0,
+        "PCSetUp": 8,
+        "PCApply": 2,
+        "MatLUFactorNum": 8,
+        "FSIFluidRes": 6,
+        "FSIFluidAleJac": 4,
+        "FSISolidRes": 6,
+        "FSISolidJac": 5,
+        "element": 5,
+        "tangent": 5,
+        "wall": 8
+      }
+    }
+  }
+}

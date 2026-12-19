@@ -1,5 +1,21 @@
 # EONSim Codex Development Progress
 
+## 2026-12-19 | Fluid and FSI kernels
+
+Local source `cfa8fcc` against `cf243c0` reuses fixed maps, vectorizes flow tangents, specializes affine FSI velocity columns and reduces CPU AIJ monitoring cost. The [Release comparison](FLOW_FSI_PERFORMANCE.md) covers 33 passing selected tests and 432 measured solves across the main study, a Tet4 repeat and a vectorization control. At fixed direct solver settings the three mapped flow cases took 16.2%–23.1% less time overall. FSI medians fell 1.6%–12.9%. Tet4 flow gave inconsistent total timings. The largest direct field difference was 1.78e-15.
+
+## 2026-12-19 | FE specialization P0 and P1
+
+Local source `0d7f51e` on `34c2907` specializes scalar volume, trace and tensor work and separates fluid and ALE residual callbacks from tangent evaluation. The [Release study](FE_SPECIALIZATION.md) records 31 distinct selected checks, a 14-test follow-up and 16 measured pairs on each of eight cases. VTU output matched byte for byte in all eight uninstrumented comparisons and a separate ALE case. Mixed first-order scalar solve time fell 36.48%. Pure Tet4 and Hex8 flow solve medians rose 2.14% and 1.90%.
+
+## 2026-12-18 | VOLUME-FE
+
+Local source `86b0939` adds native Tet4/Pyramid5/Prism6/Hex8 cell batches and Tri3/Quad4 traces for independent mechanics and prescribed ALE. The Poisson and degree-one scalar3d paths preserve all four volume shapes. The new examples use the same 133-cell mesh for four equations. Monolithic FSI retains Tet4 physics. [Verification and commands](VOLUME_FE.md) cover 46 selected PETSc 3.23.7 Release tests, 105 Linux Python checks, mixed refinement and paired measurements against 4c6ad91. No full suite or cluster qualification.
+
+## 2026-12-18 | HEX8-01
+
+4c6ad91 adds native Hex8 and Quad4 traction integration to standalone fluid and solid paths. Five new tests and eleven targeted regressions passed under locked PETSc 3.23.7 Release. Hex8 MPI comparisons cover 1 and 2 ranks. The finest straight-pipe flow rate differs from the analytic circular result by 0.868%. See [examples and reproduction](HEX8_MECHANICS.md).
+
 ## 2026-12-16 | Compact structural correction and reference reuse
 
 7033ee1 adds an optional compact packed correction, compensated local moments, explicit local Cholesky and PETSc event timings. Direct comparison and non-symmetric coarse identities passed on 1, 2 and 4 ranks. See [the measured example](../../website/drafts/closed-schwarz-levels.md).

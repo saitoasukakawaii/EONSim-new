@@ -109,20 +109,26 @@ eonsim::Config read_case(MPI_Comm comm,int rank,int size,const std::string& path
     return config;
 }
 
-// All ranks already need the owner offsets. Gather two more words per
-// rank in the same operation instead of three additional global reductions.
-void verify_partition(MPI_Comm comm,const eonsim::MeshPartition& mesh,int rank,int size) {
+// Include the cell inventory in the existing owner-offset exchange.
+void verify_partition(MPI_Comm comm,const eonsim::MeshPartition& mesh,int rank,int size,bool report_volumes) {
     using Count=std::uint64_t;
     const Count cells=mesh.topological_dimension==2?mesh.cells2.size():
                       (mesh.general3d?mesh.cells3.size():mesh.cells.size());
-    const Count local[]={mesh.owned_nodes,cells,mesh.fingerprint};
-    std::vector<Count> data(3*static_cast<std::size_t>(size));
-    check(comm,MPI_Allgather(local,3,MPI_UINT64_T,data.data(),3,MPI_UINT64_T,comm));
+    std::array<Count,3+eonsim::volume_types.size()> local{mesh.owned_nodes,cells,mesh.fingerprint};
+    std::array<Count,eonsim::volume_types.size()> totals{};
+    const int width=report_volumes?static_cast<int>(local.size()):3;
+    if(report_volumes) {
+        const auto counts=eonsim::volume_counts(mesh);
+        for(std::size_t k=0;k<counts.size();++k)local[3+k]=counts[k];
+    }
+    std::vector<Count> data(width*static_cast<std::size_t>(size));
+    check(comm,MPI_Allgather(local.data(),width,MPI_UINT64_T,data.data(),width,MPI_UINT64_T,comm));
     local_stage(comm,"Partition coverage",[&] {
         std::vector<Count> offsets(size+1,0);
         Count total_cells=0;
         for(int r=0;r<size;++r) {
-            const auto i=3*static_cast<std::size_t>(r);
+            const auto i=width*static_cast<std::size_t>(r);
+            if(report_volumes)for(std::size_t k=0;k<totals.size();++k)totals[k]+=data[i+3+k];
             offsets[r+1]=offsets[r]+data[i];
             total_cells+=data[i+1];
             if(data[i+2]!=mesh.fingerprint) throw std::runtime_error("Inconsistent partition set");
@@ -138,6 +144,12 @@ void verify_partition(MPI_Comm comm,const eonsim::MeshPartition& mesh,int rank,i
                 throw std::runtime_error("Ghost ID does not belong to its declared owner");
         }
     });
+    if(report_volumes&&rank==0) {
+        std::cout<<"volume_cells";
+        for(std::size_t k=0;k<totals.size();++k)if(totals[k])
+            std::cout<<' '<<eonsim::volume_types[k].name<<'='<<totals[k];
+        std::cout<<'\n';
+    }
 }
 
 std::optional<std::string> option(const char* name)
@@ -315,10 +327,14 @@ int main(int argc, char* argv[])
                 throw std::runtime_error("output must have a .vtu extension (also .h5/.xdmf with -vtu_format hdf5)");
             const auto diagnostics = option("-diagnostics").value_or("basic");
             if (diagnostics != "basic" && diagnostics != "full") throw std::runtime_error("diagnostics must be basic or full");
+            const bool volume_problem=!config.fixed_interface &&
+                (config.is(PhysicsModel::poisson)||config.is(PhysicsModel::fluid)||config.is(PhysicsModel::solid)||
+                 config.is(PhysicsModel::motion));
             const auto read_mesh=[&] {
                 if(config.dimension()==2)return eonsim::read_gmsh2d(config.mesh);
                 if(config.is(PhysicsModel::scalar3d))return eonsim::read_gmsh3d(config.mesh);
                 if(config.fixed_interface)return eonsim::read_fsi_domains(config.mesh,config.fixed_interface->domains);
+                if(volume_problem)return eonsim::read_mechanics_mesh(config.mesh);
                 return config.is(PhysicsModel::fsi)&&!config.fsi.domains.solid_mesh.empty()?eonsim::read_fsi_domains(config.mesh,config.fsi.domains):eonsim::read_gmsh22(config.mesh);
             };
             if (prepare) {
@@ -350,8 +366,11 @@ int main(int argc, char* argv[])
             eonsim::MeshPartition mesh;
             local_stage(PETSC_COMM_WORLD,"Mesh input",[&] {
                 mesh=partition?eonsim::read_partition(*partition,rank,size):read_mesh();
-                if(mesh.topological_dimension!=config.dimension()||mesh.general3d!=config.is(PhysicsModel::scalar3d))
+                if(mesh.topological_dimension!=config.dimension() ||
+                   (!volume_problem && mesh.general3d!=config.is(PhysicsModel::scalar3d)))
                     throw std::runtime_error("Partition topology does not match selected physics");
+                if(volume_problem && mesh.general3d && vtu_options.hdf5)
+                    throw std::runtime_error("General 3D volume fields require ASCII or binary VTU output");
                 if(mesh.general3d&&mesh.reference_projection)
                     throw std::runtime_error("Nonmatching interfaces currently require Tet4 domains");
                 if(config.fixed_interface&&!mesh.reference_projection)throw std::runtime_error("fixed_interface requires a reference_projection partition");
@@ -360,7 +379,8 @@ int main(int argc, char* argv[])
                 if(config.is(PhysicsModel::fsi)&&mesh.reference_projection!=config.fsi.domains.reference_projection)
                     throw std::runtime_error("Partition interface method does not match the FSI configuration");
             });
-            verify_partition(PETSC_COMM_WORLD,mesh,rank,size);
+            verify_partition(PETSC_COMM_WORLD,mesh,rank,size,
+                !config.inspect&&(volume_problem||config.is(PhysicsModel::scalar3d)));
             const double input_seconds = std::chrono::duration<double>(Clock::now()-begin).count();
             if(config.fixed_interface) {
                 eonsim::run_fixed_interface(PETSC_COMM_WORLD,mesh,config);
@@ -468,9 +488,9 @@ int main(int argc, char* argv[])
             if (MPI_Get_library_version(mpi_version.data(), &mpi_length) != MPI_SUCCESS)
                 throw std::runtime_error("MPI_Get_library_version failed");
             EONSIM_PETSC(PetscSynchronizedPrintf(PETSC_COMM_WORLD, "rank=%d local_nodes=%zu local_cells=%zu owned=%zu ghost=%zu\n",
-                rank, mesh.nodes.size(), mesh.cells.size(), mesh.owned_nodes, mesh.nodes.size()-mesh.owned_nodes));
+                rank, mesh.nodes.size(), mesh.general3d?mesh.cells3.size():mesh.cells.size(), mesh.owned_nodes, mesh.nodes.size()-mesh.owned_nodes));
             EONSIM_PETSC(PetscSynchronizedFlush(PETSC_COMM_WORLD, PETSC_STDOUT));
-            eonsim::GlobalId boundary_faces = mesh.boundary.size(), total_faces = 0;
+            eonsim::GlobalId boundary_faces = mesh.general3d?mesh.faces3.size():mesh.boundary.size(), total_faces = 0;
             MPI_Allreduce(&boundary_faces, &total_faces, 1, MPI_INT64_T, MPI_SUM, PETSC_COMM_WORLD);
             double local_times[] = {input_seconds, result.prepare_seconds, result.assembly_seconds, result.solve_seconds, result.error_seconds, output_seconds};
             double max_times[6]{};

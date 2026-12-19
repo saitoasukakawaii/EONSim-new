@@ -1,5 +1,21 @@
 # EONSim Codex Task Queue
 
+## 2026-12-19 | Fluid and FSI kernels
+
+Completed locally at `cfa8fcc`. The [paired measurements](FLOW_FSI_PERFORMANCE.md) separate kernel changes from the existing opt-in adaptive LU reuse policy. Follow-up candidates include pressure-face Jv preparation (+6.9% in the longer microbenchmark), standalone Tet4 solve variance and larger distributed runs with low map reuse. Default solver selection and nonlinear acceptance remain unchanged.
+
+## 2026-12-19 | FE specialization P0 and P1
+
+Completed locally at `0d7f51e`. [Evidence and reproduction](FE_SPECIALIZATION.md) cover mixed scalar3d, Tri3/Quad4 and P2 assembly, Q2/Q3 partial assembly, fixed flow and prescribed ALE. The two pure-topology flow cases have no demonstrated overall speedup. For further work, measure mapped tangents and the linear solver separately on larger workloads. P2 architecture changes and mixed-topology monolithic FSI remain outside this task.
+
+## 2026-12-18 | VOLUME-FE
+
+Completed in 86b0939 on 93bc61b. [Four native volume families](VOLUME_FE.md) share geometry, quadrature, flow, solids, prescribed ALE and Poisson assembly. Locked Release passed 46 selected CTests. Preserve the tetrahedral-only monolithic FSI guard until interface projection, coupled geometry derivatives, pressure faces and Jv have independent mapped-cell checks. The measured channel pressure error and Tet4 timing variation remain visible in the report.
+
+## 2026-12-18 | HEX8-01
+
+Completed in 4c6ad91 on 80640a6. Standalone Hex8 fixed-grid flow and solids passed mapped tangent, boundary integral, physical field, restart and 1/2-rank checks. Follow up separately on stretched meshes, mixed topology, ALE mesh motion and monolithic FSI cross-field derivatives. [Evidence](../research/data/hex8-mechanics/verification.json)
+
 ## 2026-12-16 | Compact structural correction and reference reuse
 
 Completed the compact balanced update and local backsolve measurements in 7033ee1. Open questions include rank imbalance during coarse reductions, interface velocity near low reference speeds and the provenance of sparse historical fields. The historical data do not establish same-configuration agreement at every step.

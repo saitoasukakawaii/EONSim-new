@@ -1,5 +1,23 @@
 # EONSim Knowledge Log
 
+## 2026-12-19 | Current-geometry velocity derivatives and factor reuse
+
+The [draft](../../website/drafts/flow-fsi-kernels.md) at `cfa8fcc` explains which mapped values can be shared, how the moving-grid columns differ from fixed-geometry velocity derivatives, and how CPU AIJ monitoring differs from adaptive reuse. [Release evidence](../development/FLOW_FSI_PERFORMANCE.md) covers 33 checks and seven small single-core cases compared with `cf243c0`. [Paired data](data/flow-fsi-kernels/optimized-runs.csv) and [per-field deltas](data/flow-fsi-kernels/optimized-comparisons.json) support the timing and consistency claims. Review low-hit-rate cache memory, pressure-face action preparation and PC behaviour on larger distributed problems before publication. Draft only.
+
+## 2026-12-19 | Static finite-element kernels and measured solve cost
+
+Source `0d7f51e` against `34c2907`. [Draft](../../website/drafts/fe-specialization.md) links local operator identities to the implemented specialization boundaries. [Verification and timings](../development/FE_SPECIALIZATION.md) cover 31 distinct Release checks, first-round and final measurements and a byte comparison of output fields. [Paired measurements](data/fe-specialization/paired.json) include all eight cases. Scaling and stable flow speedups remain unverified.
+
+## 2026-12-18 | Native volume integration and mixed mechanics
+
+Source `86b0939`. [Draft](../../website/drafts/volume-fe-dispatch.md) explains topology batches, affine moments, the scaled Pyramid5 Jacobian, cyclic Prism6 numbering and the derivative of stabilization at zero. [Commands and limits](../development/VOLUME_FE.md) and [evidence](data/volume-fe/verification.json) include the 46 selected PETSc 3.23.7 Release tests and paired single-core measurements. Mixed-mesh verification covers standalone models and prescribed motion. Monolithic FSI remains Tet4. Draft only.
+
+Review before publication should examine pressure convergence on anisotropic mixed meshes, quadrature sensitivity near the collapsed vertex and time spent in the linear solver at larger problem sizes. The draft separates mathematical derivations, source implementation, small-mesh verification and measured single-core timings. No multi-node scaling or mixed FSI result is available.
+
+## 2026-12-18 | Mapped Hex8 flow and mechanics
+
+[Draft](../../website/drafts/hex8-mechanics.md) at 4c6ad91 derives the inverse-map correction to the viscous strong residual and the reaction correction after pressure normalization. [Numerical evidence](data/hex8-mechanics/verification.json) covers tangents, warped boundaries, pipe refinement, elastic extension and same-partition restart. Review sensitivity to anisotropy before extending conclusions to thin layers. No scaling claim.
+
 ## 2026-12-16 | Compact structural correction and reference reuse
 
 [Redundant columns in balanced Schwarz](../../website/drafts/closed-schwarz-levels.md) documents the exact identity, numerical safeguards, PETSc event interpretation and the boundary between historical timing and physical evidence. Code 7033ee1. Draft only.

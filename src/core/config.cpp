@@ -612,10 +612,10 @@ Config parse_config(const std::filesystem::path& path,const std::string& yaml)
             const auto name=model.as<std::string>();
             v.residual_vms=name=="svfsi_vms";
             if(name!="volume"&&name!="regular_tet"&&!v.residual_vms)
-                throw std::runtime_error("Unknown FSI stabilization_model");
+                throw std::runtime_error("fsi.stabilization_model requires volume or regular_tet or svfsi_vms");
             v.regular_tet_stabilization=name!="volume";
             if(v.regular_tet_stabilization&&(v.stabilization_tau||f["grad_div_viscosity"]))
-                throw std::runtime_error("FSI regular_tet computes both stabilization_tau and grad_div_viscosity");
+                throw std::runtime_error("FSI "+name+" computes both stabilization_tau and grad_div_viscosity");
         }
         if(const auto scale=f["stabilization_time_scale"]) {
             if(v.stabilization_tau) throw std::runtime_error("fsi.stabilization_time_scale excludes stabilization_tau");

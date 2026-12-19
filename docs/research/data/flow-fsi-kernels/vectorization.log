@@ -1,0 +1,144 @@
+fluid_element.cpp -DEONSIM_ELEMENT_SIMD=1 -O3 -std=c++17 -fopenmp -fopt-info-vec-optimized
+fluid_residual.hpp:107:18: optimized: loop vectorized using 16 byte vectors
+fluid_residual.hpp:110:18: optimized: loop vectorized using 16 byte vectors
+fluid_residual.hpp:117:44: optimized: basic block part vectorized using 16 byte vectors
+fluid_residual.hpp:119:18: optimized: loop vectorized using 16 byte vectors
+fluid_residual.hpp:26:18: optimized: loop vectorized using 16 byte vectors
+fluid_residual.hpp:45:18: optimized: loop vectorized using 16 byte vectors
+fluid_residual.hpp:50:28: optimized: basic block part vectorized using 16 byte vectors
+fluid_residual.hpp:74:25: optimized: basic block part vectorized using 16 byte vectors
+fluid_residual.hpp:84:18: optimized: loop vectorized using 16 byte vectors
+fluid_residual.hpp:95:18: optimized: loop vectorized using 16 byte vectors
+fluid_element.cpp:131:18: optimized: loop vectorized using 16 byte vectors
+fluid_element.cpp:140:27: optimized: basic block part vectorized using 16 byte vectors
+fluid_element.cpp:155:43: optimized: loop vectorized using 16 byte vectors
+fluid_element.cpp:172:6: optimized: basic block part vectorized using 16 byte vectors
+fluid_element.cpp:185:56: optimized: basic block part vectorized using 16 byte vectors
+fluid_element.cpp:209:22: optimized: loop vectorized using 16 byte vectors
+fluid_element.cpp:214:22: optimized: loop vectorized using 16 byte vectors
+fluid_element.cpp:227:9: optimized: loop vectorized using 16 byte vectors
+fluid_element.cpp:229:86: optimized: loop vectorized using 16 byte vectors
+fluid_element.cpp:25:22: optimized: loop vectorized using 16 byte vectors
+fluid_element.cpp:31:22: optimized: loop vectorized using 16 byte vectors
+fluid_element.cpp:48:22: optimized: loop vectorized using 16 byte vectors
+fluid_element.cpp:50:22: optimized: loop vectorized using 16 byte vectors
+fluid_element.cpp:94:17: optimized: basic block part vectorized using 16 byte vectors
+fluid_element.cpp:96:43: optimized: basic block part vectorized using 16 byte vectors
+fluid_element.cpp:97:29: optimized: basic block part vectorized using 16 byte vectors
+fluid_element.cpp:98:31: optimized: basic block part vectorized using 16 byte vectors
+fluid_element.cpp:9:6: optimized: basic block part vectorized using 16 byte vectors
+fsi_element.cpp -DEONSIM_ELEMENT_SIMD=1 -O3 -std=c++17 -fopenmp -fopt-info-vec-optimized
+action_lanes.hpp:22:67: optimized: loop vectorized using 16 byte vectors
+action_lanes.hpp:28:67: optimized: loop vectorized using 16 byte vectors
+action_lanes.hpp:34:67: optimized: loop vectorized using 16 byte vectors
+action_lanes.hpp:40:67: optimized: loop vectorized using 16 byte vectors
+action_lanes.hpp:45:51: optimized: loop vectorized using 16 byte vectors
+action_lanes.hpp:50:51: optimized: loop vectorized using 16 byte vectors
+dual.hpp:100:63: optimized: loop vectorized using 16 byte vectors
+dual.hpp:106:74: optimized: loop vectorized using 16 byte vectors
+dual.hpp:110:14: optimized: basic block part vectorized using 16 byte vectors
+dual.hpp:112:61: optimized: loop vectorized using 16 byte vectors
+dual.hpp:118:61: optimized: loop vectorized using 16 byte vectors
+dual.hpp:145:40: optimized: loop vectorized using 16 byte vectors
+dual.hpp:146:14: optimized: basic block part vectorized using 16 byte vectors
+dual.hpp:151:59: optimized: loop vectorized using 16 byte vectors
+dual.hpp:21:20: optimized: basic block part vectorized using 16 byte vectors
+dual.hpp:25:62: optimized: loop vectorized using 16 byte vectors
+dual.hpp:31:62: optimized: loop vectorized using 16 byte vectors
+dual.hpp:43:62: optimized: loop vectorized using 16 byte vectors
+dual.hpp:49:63: optimized: loop vectorized using 16 byte vectors
+dual.hpp:67:65: optimized: loop vectorized using 16 byte vectors
+dual.hpp:86:62: optimized: loop vectorized using 16 byte vectors
+dual.hpp:93:72: optimized: loop vectorized using 16 byte vectors
+fluid_residual.hpp:100:13: optimized: basic block part vectorized using 16 byte vectors
+fluid_residual.hpp:107:18: optimized: loop vectorized using 16 byte vectors
+fluid_residual.hpp:107:25: optimized: basic block part vectorized using 16 byte vectors
+fluid_residual.hpp:110:18: optimized: loop vectorized using 16 byte vectors
+fluid_residual.hpp:111:9: optimized: basic block part vectorized using 16 byte vectors
+fluid_residual.hpp:118:46: optimized: basic block part vectorized using 16 byte vectors
+fluid_residual.hpp:119:18: optimized: loop vectorized using 16 byte vectors
+fluid_residual.hpp:45:18: optimized: loop vectorized using 16 byte vectors
+fluid_residual.hpp:47:13: optimized: basic block part vectorized using 16 byte vectors
+fluid_residual.hpp:50:28: optimized: basic block part vectorized using 16 byte vectors
+fluid_residual.hpp:51:9: optimized: basic block part vectorized using 16 byte vectors
+fluid_residual.hpp:60:18: optimized: loop vectorized using 16 byte vectors
+fluid_residual.hpp:74:25: optimized: basic block part vectorized using 16 byte vectors
+fluid_residual.hpp:84:18: optimized: loop vectorized using 16 byte vectors
+fluid_residual.hpp:95:18: optimized: loop vectorized using 16 byte vectors
+fluid_residual.hpp:99:29: optimized: basic block part vectorized using 16 byte vectors
+fsi_element.cpp:119:44: optimized: loop vectorized using 16 byte vectors
+fsi_element.cpp:120:9: optimized: basic block part vectorized using 16 byte vectors
+fsi_element.cpp:124:18: optimized: basic block part vectorized using 16 byte vectors
+fsi_element.cpp:124:63: optimized: basic block part vectorized using 16 byte vectors
+fsi_element.cpp:13:70: optimized: basic block part vectorized using 16 byte vectors
+fsi_element.cpp:140:13: optimized: basic block part vectorized using 16 byte vectors
+fsi_element.cpp:141:13: optimized: basic block part vectorized using 16 byte vectors
+fsi_element.cpp:147:13: optimized: basic block part vectorized using 16 byte vectors
+fsi_element.cpp:154:56: optimized: basic block part vectorized using 16 byte vectors
+fsi_element.cpp:166:51: optimized: basic block part vectorized using 16 byte vectors
+fsi_element.cpp:178:18: optimized: loop vectorized using 16 byte vectors
+fsi_element.cpp:180:13: optimized: basic block part vectorized using 16 byte vectors
+fsi_element.cpp:184:74: optimized: basic block part vectorized using 16 byte vectors
+fsi_element.cpp:230:27: optimized: basic block part vectorized using 16 byte vectors
+fsi_element.cpp:232:69: optimized: basic block part vectorized using 16 byte vectors
+fsi_element.cpp:241:22: optimized: loop vectorized using 16 byte vectors
+fsi_element.cpp:241:72: optimized: basic block part vectorized using 16 byte vectors
+fsi_element.cpp:249:18: optimized: loop vectorized using 16 byte vectors
+fsi_element.cpp:254:19: optimized: basic block part vectorized using 16 byte vectors
+fsi_element.cpp:267:69: optimized: basic block part vectorized using 16 byte vectors
+fsi_element.cpp:26:82: optimized: basic block part vectorized using 16 byte vectors
+fsi_element.cpp:302:18: optimized: loop vectorized using 16 byte vectors
+fsi_element.cpp:317:71: optimized: basic block part vectorized using 16 byte vectors
+fsi_element.cpp:32:67: optimized: basic block part vectorized using 16 byte vectors
+fsi_element.cpp:342:27: optimized: basic block part vectorized using 16 byte vectors
+fsi_element.cpp:355:66: optimized: basic block part vectorized using 16 byte vectors
+fsi_element.cpp:356:87: optimized: basic block part vectorized using 16 byte vectors
+fsi_element.cpp:363:22: optimized: loop vectorized using 16 byte vectors
+fsi_element.cpp:363:88: optimized: basic block part vectorized using 16 byte vectors
+fsi_element.cpp:366:61: optimized: basic block part vectorized using 16 byte vectors
+fsi_element.cpp:391:18: optimized: loop vectorized using 16 byte vectors
+fsi_element.cpp:392:74: optimized: basic block part vectorized using 16 byte vectors
+fsi_element.cpp:394:27: optimized: basic block part vectorized using 16 byte vectors
+fsi_element.cpp:402:60: optimized: basic block part vectorized using 16 byte vectors
+fsi_element.cpp:40:20: optimized: basic block part vectorized using 16 byte vectors
+fsi_element.cpp:424:18: optimized: loop vectorized using 16 byte vectors
+fsi_element.cpp:429:37: optimized: loop vectorized using 16 byte vectors
+fsi_element.cpp:431:41: optimized: basic block part vectorized using 16 byte vectors
+fsi_element.cpp:433:54: optimized: basic block part vectorized using 16 byte vectors
+fsi_element.cpp:439:22: optimized: loop vectorized using 16 byte vectors
+fsi_element.cpp:439:80: optimized: basic block part vectorized using 16 byte vectors
+fsi_element.cpp:450:38: optimized: basic block part vectorized using 16 byte vectors
+fsi_element.cpp:452:58: optimized: basic block part vectorized using 16 byte vectors
+fsi_element.cpp:454:44: optimized: basic block part vectorized using 16 byte vectors
+fsi_element.cpp:456:88: optimized: basic block part vectorized using 16 byte vectors
+fsi_element.cpp:487:18: optimized: loop vectorized using 16 byte vectors
+fsi_element.cpp:490:18: optimized: loop vectorized using 16 byte vectors
+fsi_element.cpp:501:71: optimized: basic block part vectorized using 16 byte vectors
+fsi_element.cpp:505:63: optimized: basic block part vectorized using 16 byte vectors
+fsi_element.cpp:50:18: optimized: loop vectorized using 16 byte vectors
+fsi_element.cpp:511:22: optimized: loop vectorized using 16 byte vectors
+fsi_element.cpp:513:63: optimized: basic block part vectorized using 16 byte vectors
+fsi_element.cpp:521:64: optimized: basic block part vectorized using 16 byte vectors
+fsi_element.cpp:567:18: optimized: loop vectorized using 16 byte vectors
+fsi_element.cpp:609:18: optimized: loop vectorized using 16 byte vectors
+fsi_element.cpp:617:18: optimized: loop vectorized using 16 byte vectors
+fsi_element.cpp:618:31: optimized: basic block part vectorized using 16 byte vectors
+fsi_element.cpp:625:18: optimized: loop vectorized using 16 byte vectors
+fsi_element.cpp:62:18: optimized: loop vectorized using 16 byte vectors
+fsi_element.cpp:62:44: optimized: basic block part vectorized using 16 byte vectors
+fsi_element.cpp:636:18: optimized: loop vectorized using 16 byte vectors
+fsi_element.cpp:665:22: optimized: loop vectorized using 16 byte vectors
+fsi_element.cpp:666:56: optimized: basic block part vectorized using 16 byte vectors
+fsi_element.cpp:67:18: optimized: loop vectorized using 16 byte vectors
+fsi_element.cpp:705:25: optimized: basic block part vectorized using 16 byte vectors
+fsi_element.cpp:733:15: optimized: basic block part vectorized using 16 byte vectors
+fsi_element.cpp:734:25: optimized: basic block part vectorized using 16 byte vectors
+fsi_element.cpp:744:18: optimized: loop vectorized using 16 byte vectors
+fsi_element.cpp:752:22: optimized: loop vectorized using 16 byte vectors
+fsi_element.cpp:755:25: optimized: loop vectorized using 16 byte vectors
+fsi_element.cpp:802:24: optimized: basic block part vectorized using 16 byte vectors
+fsi_element.cpp:807:60: optimized: basic block part vectorized using 16 byte vectors
+fsi_element.cpp:833:30: optimized: loop vectorized using 16 byte vectors
+fsi_element.cpp:834:30: optimized: loop vectorized using 16 byte vectors
+fsi_element.cpp:850:22: optimized: loop vectorized using 16 byte vectors
+fsi_element.cpp:93:55: optimized: loop vectorized using 16 byte vectors

@@ -44,6 +44,35 @@ class SelectionTests(unittest.TestCase):
         self.assertEqual(got['tests'],['poisson_verification'])
         self.assertEqual(got['python'],['tests/test_ci_selection.py','tests/test_cloud_evidence.py'])
 
+    def test_dense_pc_reproductions(self):
+        balanced = 'docs/research/reproductions/balanced_projection.py'
+        trace = 'docs/research/reproductions/trace_schur.py'
+        # The trace reference imports the balanced correction.
+        for path, scripts in [(balanced, [balanced, trace]), (trace, [trace]),
+                              ('src/algebra/pc_plan.cpp', [balanced, trace]),
+                              ('tests/verify_pc_plan.cpp', [balanced, trace])]:
+            with self.subTest(path=path):
+                selected = s.classify([path], POLICY)
+                self.assertEqual(selected['python'], scripts)
+                if path.endswith('.cpp'):
+                    self.assertTrue({'pc_plan_mpi1', 'pc_plan_mpi2', 'pc_plan_mpi4'} <= set(selected['tests']))
+                else:
+                    self.assertEqual(selected['tests'], [])
+
+    @patch.dict(os.environ, {'GITHUB_ACTIONS':'true', 'GH_TOKEN':'fixture'}, clear=True)
+    @patch.object(s.subprocess, 'run')
+    def test_trace_reference_installs_only_numpy_on_hosted_runner(self, run):
+        trace = 'docs/research/reproductions/trace_schur.py'
+        scripts = s.classify([trace], POLICY)['python']
+        s.check_scripts(scripts)
+        install, execute = run.call_args_list
+        self.assertEqual([arg for arg in install.args[0] if '==' in arg], ['numpy==1.26.4'])
+        self.assertEqual(execute.args[0], [sys.executable, str(ROOT/trace)])
+        self.assertEqual(install.args[0][-2], execute.kwargs['env']['PYTHONPATH'])
+        for call in run.call_args_list:
+            self.assertNotIn('GH_TOKEN', call.kwargs['env'])
+            self.assertTrue(call.kwargs['check'])
+
     def test_form_graph_selects_all_ownership_shapes(self):
         expected={"form_graph_mpi1","form_graph_mpi2","form_graph_mpi4"}
         for path in ("include/eonsim/form_graph.hpp","src/fem/form_graph.cpp","tests/verify_form_graph.cpp"):
@@ -483,18 +512,25 @@ class SelectionTests(unittest.TestCase):
         self.assertEqual(plan['python'],[])
         self.assertEqual(plan['disposition'],'reused')
 
+    def test_volume_shapes_cover_each_equation(self):
+        required={f'generic_{name}_verification' for name in ('fluid','solid','ale','poisson')}
+        for path in ('include/eonsim/volume_fe.hpp','include/eonsim/mechanics_cells.hpp',
+                     'cases/mechanics/generate.py'):
+            with self.subTest(path=path):
+                self.assertTrue(required.issubset(s.classify([path],POLICY)['tests']))
+
     def test_changed_relevant_code_is_retested(self):
         plan=s.make_plan(CONTEXT,POLICY,['src/physics/poisson.cpp'],['src/physics/poisson.cpp'],receipt())
-        self.assertEqual(plan['tests'],['case_schema','poisson_parallel','poisson_verification'])
+        self.assertEqual(plan['tests'],['case_schema','generic_poisson_verification','poisson_parallel','poisson_verification'])
         self.assertEqual(plan['reused'],[])
 
     def test_new_coverage_and_reverted_paths(self):
         plan=s.make_plan(CONTEXT,POLICY,['src/physics/poisson.cpp'],['README.md'],receipt())
-        self.assertEqual(plan['tests'],['case_schema','poisson_parallel'])
+        self.assertEqual(plan['tests'],['case_schema','generic_poisson_verification','poisson_parallel'])
         self.assertEqual(plan['reused'],['poisson_verification'])
         # Reverting an earlier source edit can still affect an executed path.
         plan=s.make_plan(CONTEXT,POLICY,['README.md'],['src/physics/poisson.cpp'],receipt())
-        self.assertEqual(plan['tests'],['case_schema','poisson_parallel','poisson_verification'])
+        self.assertEqual(plan['tests'],['case_schema','generic_poisson_verification','poisson_parallel','poisson_verification'])
 
     def test_no_receipt_selects_pr_subset_not_all(self):
         plan=s.make_plan(CONTEXT,POLICY,['scripts/cloud/validate.py'])

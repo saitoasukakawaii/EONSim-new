@@ -88,6 +88,13 @@ int main() {
     // acceleration everywhere, including at quadrature points.
     const Tet4Topology::Nodal<Point> unit{Point{0,0,0},Point{1,0,0},Point{0,1,0},Point{0,0,1}};
     const auto unit_geometry=tet4_geometry(unit);
+    // Zero state keeps the residual finite, while mu*|grad N0|^2 overflows.
+    const FluidParameters huge_viscosity{1.,1.e308,0.,0.,false};
+    (void)fluid_element(unit_geometry,huge_viscosity,{},{},{},false);
+    bool rejected=false;
+    try { (void)fluid_element(unit_geometry,huge_viscosity,{},{},{}); }
+    catch(const std::runtime_error&) { rejected=true; }
+    if(!rejected)throw std::runtime_error("Nonfinite affine tangent accepted");
     const double initial=1.5,updated=std::nextafter(initial,2.);
     Tet4Flow::State<double> uniform{},previous{};
     for(int a=0;a<Tet4Topology::nodes;++a) {
@@ -133,11 +140,12 @@ int main() {
         velocity[a][i]=w[a][i];
     }
     for(int i=0;i<16;++i) state[i]=x[i];
-    for(bool convection:{false,true}) for(double dt:{0.,.07}) {
-        D tau(.02),gd(.7);
+    // An active coefficient can vanish while its derivative is nonzero.
+    for(bool convection:{false,true}) for(double dt:{0.,.07}) for(bool zero:{false,true}) {
+        const FluidParameters p{1.3,.6,dt,zero?0.:.02,convection,zero?0.:.7};
+        D tau(p.tau),gd(p.grad_div_viscosity);
         tau.derivative[0]=1;
         gd.derivative[1]=1;
-        const FluidParameters p{1.3,.6,dt,.02,convection,.7};
         const auto active=fluid_residual(geometry,p,state,old,velocity,tau,gd);
         const auto base_weak=integrate_weak_form(g,p,x,old,w);
         for(int column=0;column<2;++column) {
