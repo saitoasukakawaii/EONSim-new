@@ -170,6 +170,8 @@ static PetscErrorCode run() {
 #include <cstdio>
 #include <iostream>
 #include <filesystem>
+#include <fstream>
+#include <sstream>
 #include <limits>
 #include <map>
 #include <numeric>
@@ -1972,7 +1974,7 @@ void verify_ras_scratch(MPI_Comm comm,int rank) {
 
 
 // Test the pressure action without the surrounding fluid factorization.
-void verify_projection(MPI_Comm comm,bool enrich) {
+void verify_projection(MPI_Comm comm,bool enrich,bool adjoint=false) {
     int rank=0,size=0;
     MPI_Comm_rank(comm,&rank);
     MPI_Comm_size(comm,&size);
@@ -2011,6 +2013,15 @@ void verify_projection(MPI_Comm comm,bool enrich) {
     }
     ScopedOptions enable;
     enable.set("-nodal_pressure_projection","true");
+    if(adjoint&&size>1) {
+        ScopedOptions mixed;
+        if(!rank) mixed.set("-nodal_pressure_adjoint_projection","true");
+        bool rejected=false;
+        try { pc_detail::bind_pressure_projection(comm,ksp.get(),updates); }
+        catch(const std::runtime_error&) { rejected=true; }
+        check(comm,rejected&&updates.refreshers.empty(),"adjoint option veto ignored");
+    }
+    if(adjoint) enable.set("-nodal_pressure_adjoint_projection","true");
     if(enrich) enable.set("-nodal_pressure_enrich","true");
     pc_detail::bind_pressure_projection(comm,ksp.get(),updates);
     for(int step=0;step<2;++step) {
@@ -2027,6 +2038,36 @@ void verify_projection(MPI_Comm comm,bool enrich) {
         EONSIM_PETSC(VecRestoreArrayRead(r.get(),&data));
         check(comm,PetscAbsScalar(moment)<1.e-11,"pressure moment not eliminated");
     }
+    if(adjoint) {
+        // A zero right hand side after nonzero solves must not retain moments.
+        EONSIM_PETSC(VecSet(b.get(),0.));
+        EONSIM_PETSC(KSPSolve(ksp.get(),b.get(),x.get()));
+        PetscReal norm=0.;
+        EONSIM_PETSC(VecNorm(x.get(),NORM_2,&norm));
+        check(comm,norm==0.,"stale pressure moments");
+        EONSIM_PETSC(VecSet(b.get(),1.+rank));
+    }
+    if(adjoint&&enrich) {
+        // Weak coupling gives nonzero smoothed columns, but their energy
+        // is quadratic in the coupling. Reject before publishing this LU.
+        PetscOwner<Mat,MatDestroy> saved;
+        EONSIM_PETSC(MatDuplicate(a.get(),MAT_COPY_VALUES,saved.put()));
+        EONSIM_PETSC(MatScale(a.get(),1.e-6));
+        EONSIM_PETSC(MatShift(a.get(),1.));
+        updates.refresh(a.get());
+        EONSIM_PETSC(PetscPushErrorHandler(PetscReturnErrorHandler,nullptr));
+        const auto error=KSPSolve(ksp.get(),b.get(),x.get());
+        EONSIM_PETSC(PetscPopErrorHandler());
+        check(comm,error==PETSC_ERR_MAT_LU_ZRPVT,"weak enrichment accepted");
+        EONSIM_PETSC(MatCopy(saved.get(),a.get(),SAME_NONZERO_PATTERN));
+        updates.refresh(a.get());
+        EONSIM_PETSC(KSPSolve(ksp.get(),b.get(),x.get()));
+        EONSIM_PETSC(MatMult(a.get(),x.get(),r.get()));
+        EONSIM_PETSC(VecAXPY(r.get(),-1.,b.get()));
+        PetscScalar sum=0.;
+        EONSIM_PETSC(VecSum(r.get(),&sum));
+        check(comm,PetscAbsScalar(sum)<1.e-10,"failed pressure generation reused");
+    }
     if(enrich) {
         // Exact block solves of the identity annihilate every smoothed column.
         EONSIM_PETSC(MatZeroEntries(a.get()));
@@ -2041,6 +2082,8 @@ void verify_projection(MPI_Comm comm,bool enrich) {
 void run(MPI_Comm comm) {
     verify_projection(comm,false);
     verify_projection(comm,true);
+    verify_projection(comm,false,true);
+    verify_projection(comm,true,true);
     verify_factor_actions();
     int rank,size; MPI_Comm_rank(comm,&rank); MPI_Comm_size(comm,&size);
     check(comm,size==1||size==2||size==4,"Expected 1/2/4 ranks");
@@ -2235,6 +2278,35 @@ void run(MPI_Comm comm) {
             EONSIM_PETSC(MatRestoreRow(a,row,&count,&cols,&vals));
         }
         check(comm,exact,"Permutation Jacobian value oracle failed");
+    }
+    // Exercise nested pressure rows, empty owners and missing interface labels.
+    const auto trace_prefix="verify-pressure-"+std::to_string(size);
+    const auto trace_file=trace_prefix+"-"+std::to_string(rank)+".csv";
+    for(bool marked:{false,true}) {
+        auto tracked=l;
+        if(marked) {
+            tracked.owned_interface.assign(l.owned,0);
+            if(l.begin<=7&&7<l.begin+l.owned) tracked.owned_interface[7-l.begin]=1;
+        } else tracked.owned_interface.clear();
+        EONSIM_PETSC(PetscOptionsSetValue(nullptr,"-pc_plan_pressure_trace",trace_prefix.c_str()));
+        make_pc_plan(comm,tracked,"physics");
+        EONSIM_PETSC(PetscOptionsClearValue(nullptr,"-pc_plan_pressure_trace"));
+        std::ifstream input(trace_file);
+        std::ostringstream expected,actual;
+        expected<<"rank,pressure_row,parent_row,root_row,entity,interface\n";
+        if(l.begin<=3&&3<l.begin+l.owned) expected<<rank<<",0,3,3,10,"<<(marked?0:2)<<'\n';
+        if(l.begin<=7&&7<l.begin+l.owned) expected<<rank<<",1,4,7,20,"<<(marked?1:2)<<'\n';
+        actual<<input.rdbuf();
+        input.close();
+        check(comm,actual.str()==expected.str(),"Pressure child, parent, root or interface trace differs");
+        check(comm,std::remove(trace_file.c_str())==0,"Could not clean up pressure trace");
+    }
+    if(size>1) {
+        if(rank==0) EONSIM_PETSC(PetscOptionsSetValue(nullptr,"-pc_plan_pressure_trace",trace_prefix.c_str()));
+        bool rejected=false;
+        try { make_pc_plan(comm,l,"physics"); } catch(const std::runtime_error&) { rejected=true; }
+        if(rank==0) EONSIM_PETSC(PetscOptionsClearValue(nullptr,"-pc_plan_pressure_trace"));
+        check(comm,rejected,"Inconsistent pressure trace setting was accepted");
     }
     // Handwritten independent root-provenance oracle, not generated from the plan.
     const std::vector<PetscInt> v{0,1,2,8,9,10,11,12,13},p{3,7},mesh{4,5,6},solid{8,9,10,11,12,13};

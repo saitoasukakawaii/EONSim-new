@@ -1,5 +1,27 @@
 # EONSim Codex Development Progress
 
+## 2026-12-15 | Tube launcher and script inventory
+
+a9c160a restores MPI seed receipts, aligned solver budgets and Linux cleanup confined to the launched session. 876ffc6 and 14d50b1 register the recovered tools while keeping historical imports.
+
+## 2026-12-15 | Compensated restart clock
+
+197fc91 retains v3 clock dimensions and adds an optional scalar correction. Native restart restores it after rank agreement. Legacy and neutral input default to zero.
+
+## FSI | 2026-12-15 | Coarse conditioning
+
+Reject poorly conditioned adjoint pressure generations before reuse.
+Release PETSc 3.23.7 f3a3057, 1337 `mpirun -np N ./verify_pc_plan` (N=1,2,4), 1338 residual and field gates passed.
+
+## FSI | 2026-12-15 | Adjoint pressure projection
+
+Opt-in real pressure transpose columns and fused moments passed 1/2/4 ranks. Keep default explicit.
+Release PETSc 3.23.7, c8af325, job 1329 `mpirun -np N ./verify_pc_plan` (N=1,2,4), job 1330 four ranks 308/238/243, independent residuals and fields passed.
+
+## 2026-12-15 | Velocity block metadata
+
+788fc92 ports opt-in -schur_pc -schur_velocity_block3 for standalone Tet4/P1 velocity triples. Default ordering and the original operator stay unchanged.
+
 ## FSI | 2026-12-14 | Volume-model pressure audit
 
 The independent volume-model Tet4 pressure audit now returns nodal continuity
@@ -19,6 +41,10 @@ Vec storage lives with the shell. Direction filtering, projections and coarse
 factorization still run on each setup. In a four-step 1027-row regression the
 per-rank direction workspace took 25 creations instead of 200. Keep it off by
 default. No throughput qualification.
+
+## 2026-12-15 | Transient fluid diagnostics
+
+From 5d86e3f, b6653f6 adds optional transient stabilization time and checkpoint cadence. fd6ed81 connects the existing adaptive PC to the fluid time map. 28ed42c restores phase and field comparison tools.
 
 ## FSI-08 · 2026-12-14 · Explicit Schwarz leaf
 
@@ -1331,3 +1357,7 @@ with changing numeric values in verify_pc_plan.
 ## FSI · 2026-12-14 · Shared trace audit
 
 Offline same-correction action attribution is available for an independently verified conforming Tet4 bundle. It makes no preconditioner decision.
+
+## 2026-12-15 | Snapshot evidence tools
+
+The pressure tube generator, field audit, native svFSI export, convergence/restart checks and analytic Womersley reference from 5d86e3f passed their 44 local tests at 2babf4b.

@@ -1,5 +1,27 @@
 # EONSim Codex Task Queue
 
+## 2026-12-15 | Tube launcher and script inventory
+
+Verify the isolated launcher on Linux including timeout, interruption and a surviving rank. Retain the historical snapshot as recoverable evidence. Do not infer a production pass from synthetic VTU cases.
+
+## 2026-12-15 | Compensated restart clock
+
+Validate time_integration and checkpoint_publication(_mpi) on Linux. Keep snapshot 5d86e3f while independent ports remain under review. No historical production qualification inferred.
+
+## FSI | 2026-12-15 | Coarse conditioning
+
+Keep structural retention interaction open. Job 1335 missed the 3% goal with 245 vs 232.
+Release PETSc 3.23.7 f3a3057, 1337 `mpirun -np N ./verify_pc_plan` (N=1,2,4), 1338 residual and field gates passed.
+
+## FSI | 2026-12-15 | Adjoint pressure projection
+
+Track correction 3 sensitivity on two ranks with four ASM blocks. Require matched larger pressure operators before extrapolating.
+Release PETSc 3.23.7, c8af325, job 1329 `mpirun -np N ./verify_pc_plan` (N=1,2,4), job 1330 four ranks 308/238/243, independent residuals and fields passed.
+
+## 2026-12-15 | Velocity block metadata
+
+Require schur_vector_mpi1, mpi2, mpi4 and schur_vector_verification for 788fc92. No performance or long-run claim.
+
 ## FSI | 2026-12-14 | Volume-model pressure audit
 
 Extend stage checks to archived non-volume metrics only with their actual
@@ -18,6 +40,10 @@ Test whether subdomain boundaries, local order or coarse work explain the
 remaining 220 vs 308 iterations with four fluid blocks and eight solid blocks.
 Hold membership fixed before attributing any difference to MPI. Keep the
 scratch option experimental and the numerical refresh mandatory.
+
+## 2026-12-15 | Transient fluid diagnostics
+
+Require the MPI field, factor, cadence and restart tests. Historical long cycles, real VTK svFSI output and the performance of alternative preconditioners remain unqualified.
 
 ## FSI-08 · 2026-12-14 · Explicit Schwarz leaf
 
@@ -1225,3 +1251,7 @@ with changing numeric values in verify_pc_plan.
 ## FSI · 2026-12-14 · Shared trace audit
 
 Before applying the row audit to a new partition, check the state lift, row order and shared velocity aliases against that capture. Keep unrepresented rows separate.
+
+## 2026-12-15 | Snapshot evidence tools
+
+Keep 5d86e3f until remaining solver ports are reconciled. The 44 tests at 2babf4b do not qualify a production trajectory or the optional VTK reader.

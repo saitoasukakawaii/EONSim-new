@@ -56,6 +56,16 @@ struct FsiElementData {
 };
 /// 节点优先 [ux,uy,uz,p,dmx,dmy,dmz]，无约束投影，无通信或历史写入。
 Tet4Ale::State<double> fsi_element_residual(const FsiElementData& data,const Tet4Ale::State<double>& state);
+/** Frozen-state partials: reference velocity/mesh displacement, actual
+ * accepted geometry of the optional incremental mesh elasticity, and fixed tau.
+ * Pressure-reference columns are identically zero. The caller applies the
+ * time map and, for the legacy history-dependent tau, its coefficient chain.
+ */
+struct FsiElementHistory {
+    Tet4Ale::Matrix<double> reference{},accepted_mesh{};
+    Tet4Ale::State<double> tau{};
+};
+FsiElementHistory fsi_element_history(const FsiElementData&,const Tet4Ale::State<double>&);
 struct FsiElementResult {
     Tet4Ale::State<double> residual{};
     Tet4Ale::Matrix<double> tangent{};

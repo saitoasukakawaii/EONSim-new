@@ -1,5 +1,27 @@
 # EONSim Codex Session Log
 
+## 2026-12-15 | Tube launcher and script inventory
+
+At 14d50b1 all 12 selected Python files returned zero locally with PYTHONUTF8=1. Passing -X utf8 to only the parent caused a Windows child decoding error. Four Linux session cases require hosted Linux. VTK 9.2.6 read a synthetic two-step tetrahedron under 14df43a. The consistent endpoint passed and wrong pressure and nonzero velocity failed.
+
+## 2026-12-15 | Compensated restart clock
+
+Ported the 5d86e3f clock regression in 197fc91. MinGW 8.1 failed inside filesystem headers. MSVC 2022 /std:c++17 /EHsc /Iinclude passed the standalone 12800-step block from tests/verify_time_integration.cpp. The zero-correction control diverged. HDF5/MPI validation belongs to checkpoint_publication and checkpoint_publication_mpi.
+
+## FSI | 2026-12-15 | Coarse conditioning
+
+Job 1336 demonstrated a 0.00435 gap at nearly dependent synthetic columns. Stream one-norm probes through existing LU. Job 1338 confirmed 40 refreshes and 923 applications.
+Release PETSc 3.23.7 f3a3057, 1337 `mpirun -np N ./verify_pc_plan` (N=1,2,4), 1338 residual and field gates passed.
+
+## FSI | 2026-12-15 | Adjoint pressure projection
+
+First version 2b7fc16 missed the two-rank four-block goal (209 vs 199). Compensated sums gave 208, still 34 vs 25 at correction 3. Job 1332 independently replayed all 239 adjoint returns below 1.67e-13. No speed claim.
+Release PETSc 3.23.7, c8af325, job 1329 `mpirun -np N ./verify_pc_plan` (N=1,2,4), job 1330 four ranks 308/238/243, independent residuals and fields passed.
+
+## 2026-12-15 | Velocity block metadata
+
+Adapted 5d86e3f to the split inverse KSP callbacks at 788fc92. python -B tests/test_ci_selection.py found alias coverage differences. Mapping both entrypoints and extracted algebra modules restored all 44 checks.
+
 ## FSI | 2026-12-14 | Volume-model pressure audit
 
 Job 1300 captured every endpoint in two diagnostic four-rank trajectories
@@ -31,6 +53,10 @@ and convergence separately. Job 1270 completed all solves but interleaved RSS
 labels broke the parser. Job 1271 rechecked the original streams without a
 new solve. See the draft for numerical scope. Fault injection in 1265 used
 3391aca and matched the prescribed reduced first step. No performance claim.
+
+## 2026-12-15 | Transient fluid diagnostics
+
+At fd6ed81, MSVC 2022 compiled boundary_waveforms.cpp and an 11-step driver using TimeStepper, time_derivative and AlphaStep. The maximum absolute discrepancy across 33 velocity/pressure pairs versus tests/verify_fluid_pressure_time.py expected() was 1.84e-16. Six schema acceptance/rejection examples passed. python -B tests/test_womersley_checkpoints.py passed four local tests with NumPy/SciPy/h5py.
 
 ## FSI-08 · 2026-12-14 · Explicit Schwarz leaf
 
@@ -2504,3 +2530,7 @@ with changing numeric values in verify_pc_plan.
 ## FSI · 2026-12-14 · Shared trace audit
 
 At ec4df8c the weak bundle suite passed 9 tests. In job 1277 all 12 current and 8 lagged action records matched the separate owner/trace analysis from 1260 within 1e-12 relative. Direct endpoint comparisons had failed because the solver stores stage values. Shared mesh trace slots refer to velocity.
+
+## 2026-12-15 | Snapshot evidence tools
+
+Recovered 11 files from 5d86e3f at 2babf4b. Ran python -B -X utf8 tests/test_NAME.py for pressure_tube_audit (11), svfsi_convergence (7), svfsi_export (7), svfsi_restart_evidence (16) and womersley_reference (3). All 44 cases passed in the checkout.

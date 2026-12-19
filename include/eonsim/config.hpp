@@ -82,6 +82,8 @@ struct FluidConfig {
     // Fixed SUPG/PSPG coefficient (units time/density) for a time-step-independent
     // spatial discretization. Unset preserves the original transient estimate.
     std::optional<double> stabilization_tau;
+    std::optional<double> stabilization_time_scale; ///< Only the transient term in the SUPG/PSPG estimate, seconds.
+    int checkpoint_interval=1; ///< Always publish the requested endpoint as well.
     double grad_div_viscosity=0; ///< Optional spatially uniform grad-div coefficient, Pa s.
     double density=1, viscosity=1, pressure_drop=1, dt=.05, ramp_time=.1;
     int steps=10;
@@ -183,6 +185,11 @@ struct FsiConfig {
     bool svfsi_time_integration=false; ///< Elastic FSI shares fluid alpha_m from the cold start, including wall displacement.
     SolidLaw solid_law=SolidLaw::linear;
     double young=100, poisson=.3, solid_density=1, thickness=.25;
+    // Optional bounded piecewise-constant material parameter basis, on
+    // stable JOINED mesh Tet4 global IDs (not raw independent Gmsh IDs).
+    // A cell belongs to at most one group. Unassigned cells use young.
+    struct YoungGroup {double value=100;std::vector<std::int64_t> cells;};
+    std::vector<YoungGroup> young_groups;
     double dt=.02, mass=2, damping=.3, stiffness=5, pressure=1, density=1, viscosity=1;
     int steps=5;
 };
