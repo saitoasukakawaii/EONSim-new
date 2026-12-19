@@ -1,8 +1,8 @@
 # Linux 云端依赖锁
 
 主验证组合使用 `petsc-3.23.7-linux-64.lock`；`petsc-3.19.6-linux-64.lock` 仅用于按需故障兼容检查；PR #24 后只由手动 workflow_dispatch 显式启用，不参与自动 PR 增量矩阵；数值 CI 不再由 Push 触发。
-两者采用同一恢复方法：micromamba 2.10.0-0（恢复脚本固定下载地址与SHA256），
-conda-forge显式包URL与SHA256。恢复不重新求解依赖，不使用系统MPI或旧oneAPI/PARDISO流程。
+两者都通过 [conda-forge 的 micromamba 2.10.0-0 压缩包](https://api.anaconda.org/release/conda-forge/micromamba/2.10.0)恢复。脚本先校验压缩包的 SHA-256，再单独校验解出的可执行文件与原始锁定值相同。已有可执行文件也按原始值核验。
+PETSc 环境使用带 SHA-256 的 conda-forge 显式包 URL。恢复不重新求解依赖，不使用系统 MPI 或旧 oneAPI/PARDISO 流程。
 
 | 组件 | 主环境 | 旧版故障复现 |
 |---|---|---|
