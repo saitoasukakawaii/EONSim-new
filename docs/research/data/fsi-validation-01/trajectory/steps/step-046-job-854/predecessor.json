@@ -1,0 +1,30 @@
+{
+  "archive_relative": "a82ca9d839f7e8a780e71fabab9af6aae99dec7e/step-045-job-854",
+  "evidence_sha256": "6f37febb67a4a456c60c8980a216077bde406de266b297bfd49254d74343f619",
+  "files": [
+    {
+      "file": "operators.petsc.gz",
+      "native_sha256": "6b2290e839145f5c1e3063efe47aabfe9dc623ac9a67f79483503b90da61b881",
+      "sha256": "807a6f90f8344e61936c044ddf3fbea4a55899dec85d37238621d89a5b12d827",
+      "size": 488163143
+    },
+    {
+      "file": "rhs-stream.petsc.gz",
+      "native_sha256": "5b917189a3c9d829cb31062a9335c86665aa111a8876cc6d2c76403f95de1d38",
+      "sha256": "82486194111d17d72f4ea462d4a76f5c34f95a0f0037955f934b135470c06dca",
+      "size": 4748310
+    },
+    {
+      "file": "direct-stream.petsc.gz",
+      "native_sha256": "c32bc4df854f24842bec20842d6b73360b7e57a632b922e940b60720540ad872",
+      "sha256": "bb30ce3eed4b84118cacafdbcd22e0e1d952070931a4c8aa80f7049e20503a4a",
+      "size": 6733254
+    }
+  ],
+  "job": 854,
+  "schema": "fsi-val01-publication-v1",
+  "scratch_marker_sha256": "c1732e6fa54624427d0639743dc1794ff78f19791519bcd2dd3cbcd2d0afc831",
+  "server_directory": "/home/shuoxing/workspace/EONSim-fsi-val-01-production.DVN0v9sH/runs/a82ca9d839f7e8a780e71fabab9af6aae99dec7e/phase-80/step-045-job-854",
+  "source_sha": "a82ca9d839f7e8a780e71fabab9af6aae99dec7e",
+  "step": 45
+}

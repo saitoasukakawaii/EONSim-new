@@ -1,0 +1,84 @@
+{
+  "repository": "https://github.com/saitoasukakawaii/EONSim-new",
+  "branch": "codex/fsi-validation-01",
+  "checked_remote_at_start": {
+    "main": "aadcccc8a2ca415e7c3b23b6bab54e58d2612455",
+    "codex/fsi-validation-01": "aadcccc8a2ca415e7c3b23b6bab54e58d2612455"
+  },
+  "open_pull_requests_at_start": {
+    "count": 0,
+    "closed": 107,
+    "source": "https://github.com/saitoasukakawaii/EONSim-new/pulls"
+  },
+  "ordered_changes_since_pr_91": [
+    "22c732039e16cc8ba6000b8262e6345537a32cd3 FSI-SCALABLE-10：减少 MG setup 归约并验证 C409 粗层布局 (#91)",
+    "81954438b33376b9dd080334b4d2dd733d889a27 FSI-BENCHMARK-01：官方 ALE pipe_3D 基准与 nHK/M94 材料适配 (#92)",
+    "4d4fddd2e047c997e2cee6a02a28467bc145e553 ARCH-01: separate waveform, solver diagnostics, MG options and FSI output modules (#93)",
+    "aa492c334b619259eec320a2801bbd6061f67f7f ARCH-02–06: complete solver lifetimes, FSI/MG modules and build boundaries (#94)",
+    "ee3f75561c73d2749d1555b0146fc9707197b102 FEM-GEN-01: share 2D H1 scalar spaces and local operators (#95)",
+    "3304fc5898063237de5c33d4d745bd0cb09ad26f FEM-GEN-02: support regional anisotropic diffusion in 2D scalar solvers (#96)",
+    "c6a8d7ee4fa1fb99e04bfd834fc02b05673987f1 FEM-GEN-03: share scalar assembly and synchronized constraints (#97)",
+    "c3007380e88b015986564b564fb23ad65e4ca314 FEM-GEN-04: add regional scalar capacity (#98)",
+    "d8571036491501dc73b39cea4126320d5c1e6c3d FEM-GEN-05: add regional scalar reaction (#99)",
+    "9362bd2c2ab80f9400b73ad1d7a44b7afb69dd88 FEM-GEN-06: add affine spatial capacity and pointwise mass assembly (#100)",
+    "51e1916007040269653c1e560a30a94ee3b26769 docs: complete FEM-GEN-06 affine-capacity evidence after source merge (#101)",
+    "f17d0f220a7c2092f3f501961d0264a1acd57b08 FEM-GEN-07: add static affine spatial reaction (#102)",
+    "0986f25b1f36e8d3ddc1463c742cd972812a1af1 FEM-GEN-08: add static affine spatial diffusion tensors (#103)",
+    "a53ecaea29a6812231101e552d14235c2f1d737f feat(scalar): add static affine Robin boundary coefficients (FEM-GEN-09) (#104)",
+    "9430d775ef4d498e978cc92cd995fdf26064b7fe feat(scalar): support explicit cubic input data (FEM-GEN-10) (#105)",
+    "008b580de52b711be246fd3cde7d1e78743e5f8e feat(scalar): support independent regional sources (FEM-GEN-11) (#106)",
+    "2057ba9ba775d8756970782d41e59980de8608b8 feat(scalar): support tabulated time-series loads (#107)",
+    "aadcccc8a2ca415e7c3b23b6bab54e58d2612455 feat(scalar): support time-dependent reaction coefficients (FEM-GEN-13) (#108)"
+  ],
+  "fem_gen_changes_after_arch02_to_06_shared_sources": [
+    "include/eonsim/config.hpp",
+    "include/eonsim/field_layout.hpp",
+    "include/eonsim/scalar_element.hpp",
+    "include/eonsim/scalar_material.hpp",
+    "include/eonsim/scalar_operators.hpp",
+    "include/eonsim/scalar_space.hpp",
+    "include/eonsim/scalar_time_series.hpp",
+    "src/core/config.cpp",
+    "src/fem/scalar_element.cpp",
+    "src/fem/scalar_space.cpp",
+    "src/physics/scalar2d.cpp",
+    "src/physics/scalar_assembly.cpp",
+    "src/physics/scalar_assembly.hpp",
+    "src/physics/scalar_material_plan.cpp",
+    "src/physics/scalar_material_plan.hpp",
+    "src/physics/scalar_operators.cpp",
+    "src/physics/scalar_p2.cpp"
+  ],
+  "historical_opt_in_implementation": {
+    "sha": "926c8bae0cb66c1130a8bd296fc998d366a83d05",
+    "ancestor_of_validation_head": false
+  },
+  "svfsi_sha": "7bdb74cdd517310d6bf32c0bb7d42072aeac8658",
+  "svfsi_tests_sha": "c38514ff7d7128583ec530971080dd0fac8026bf",
+  "model_requests": [
+    {
+      "model": "gpt-6.2-astra",
+      "effort": "ultra",
+      "role": "implementation, equation and source audit",
+      "agent": "01a250ed-cb1f-7393-9feb-f65ea52cbdfd"
+    },
+    {
+      "model": "gpt-6.2-sol",
+      "effort": "low",
+      "role": "HPC and Slurm",
+      "agent": "01a250ed-ca38-77e1-b27f-1145b75f16f6"
+    },
+    {
+      "model": "gpt-6.2-sol",
+      "effort": "ultra",
+      "role": "independent verification",
+      "agent": "01a250ed-c97b-79b1-ad88-91fad3f89aba"
+    },
+    {
+      "model": "gpt-6.2-sol",
+      "effort": "low",
+      "role": "Windows targeted builds",
+      "agent": "01a250f8-ca1d-76a2-9efc-50e7eb289662"
+    }
+  ]
+}

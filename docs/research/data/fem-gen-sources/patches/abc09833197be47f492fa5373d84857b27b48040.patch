@@ -1,0 +1,21 @@
+diff --git a/src/physics/scalar_hex.cpp b/src/physics/scalar_hex.cpp
+index 412ecc7f6fc871098f26e8f2274005656f0f11fe..abc09833197be47f492fa5373d84857b27b48040 100644
+--- a/src/physics/scalar_hex.cpp
++++ b/src/physics/scalar_hex.cpp
+@@ -363 +363,8 @@ void solve_scalar_hex(MPI_Comm comm,const MeshPartition& mesh,const ScalarHexSpa
+-    const std::string pc_name=!pc.active?"Qp Jacobi; empty free Q1 space":pc.diagonal_coarse?"Q1 diagonal inverse plus Qp Jacobi":"Q1 coarse GAMG plus Qp Jacobi";
++    std::string pc_name="Qp Jacobi; empty free Q1 space";
++    if(pc.active) {
++        PC coarse_pc=nullptr;
++        PCType coarse_type=nullptr;
++        EONSIM_PETSC(KSPGetPC(pc.solver.get(),&coarse_pc));
++        EONSIM_PETSC(PCGetType(coarse_pc,&coarse_type));
++        pc_name=std::string("Q1 coarse ")+coarse_type+" plus Qp Jacobi";
++    }
+@@ -369 +376,5 @@ void solve_scalar_hex(MPI_Comm comm,const MeshPartition& mesh,const ScalarHexSpa
+-        plan.preconditioner=pc_name;plan.gauge=nullspace?"physical_volume_mean":"none";
++        PCType outer_type=nullptr;
++        EONSIM_PETSC(PCGetType(shell,&outer_type));
++        plan.preconditioner=std::string(outer_type)==PCSHELL ? pc_name : outer_type;
++        plan.gauge=nullspace?"physical_volume_mean":"none";
++        plan.stages_evaluated=1;

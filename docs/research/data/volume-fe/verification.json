@@ -1,0 +1,736 @@
+{
+  "source": "86b09390bbd7dcd995728516e31c5796aac34206",
+  "dirty": false,
+  "mode": "release",
+  "petsc": "3.23.7",
+  "lock_sha256": "4b83ceb31a805aab979b5f14fd6cb22ccf777659767f27b44c08ed73ac186892",
+  "mpi": "Open MPI 5.0.8",
+  "compiler": "GCC 15.3.0",
+  "openblas": "0.3.34",
+  "binary_sha256": "acb91b92defce50a25e36526204fe6edfe00e7aa575a3eca8eeadef3518d1129",
+  "status": "passed",
+  "tests": [
+    "runtime_mpi",
+    "scalar3d_element",
+    "scalar3d_mesh",
+    "scalar_hex_element",
+    "scalar_hex_verification",
+    "fsi_stabilization_time",
+    "fluid_pressure_time",
+    "fluid_stabilization_time",
+    "case_schema",
+    "scalar3d_verification",
+    "sampled_output_ascii_mpi2",
+    "sampled_output_binary_mpi2",
+    "hyperelastic_element_jacobian",
+    "fsi_metric_stabilization",
+    "fsi_element_jacobian",
+    "solid_element_jacobian",
+    "fluid_element_jacobian",
+    "hex_fluid_element_jacobian",
+    "hex_solid_element_jacobian",
+    "hex_mechanics_verification",
+    "hex_boundary_verification",
+    "hex_pipe_verification",
+    "generic_fluid_verification",
+    "generic_solid_verification",
+    "generic_ale_verification",
+    "generic_poisson_verification",
+    "mesh_import_verification",
+    "fluid_alpha_verification",
+    "solid_alpha_verification",
+    "ale_time_verification",
+    "ale_alpha_verification",
+    "solid_time_verification",
+    "fluid_time_verification",
+    "fluid_coo_verification",
+    "fsi_coo_verification",
+    "domains_verification",
+    "regions_verification",
+    "tagged_fluid_verification",
+    "hyperelastic_verification",
+    "elastic_fsi_verification",
+    "rigid_fsi_verification",
+    "motion_verification",
+    "solid_verification",
+    "fluid_verification",
+    "poisson_verification",
+    "poisson_parallel"
+  ],
+  "python": {
+    "passed": 105,
+    "skipped": 0,
+    "commands": [
+      "python3 tests/test_case_schema.py",
+      "python3 tests/test_ci_async_selection.py",
+      "python3 tests/test_ci_selection.py",
+      "python3 tests/test_cloud_evidence.py",
+      "python3 tests/test_lame_wall.py",
+      "python3 tests/test_rigid_tube.py",
+      "python3 tests/test_scalar3d_reference.py",
+      "python3 tests/test_scalar_hex_reference.py",
+      "python3 tests/test_womersley.py"
+    ]
+  },
+  "hybrid": {
+    "ranks": [
+      1,
+      2
+    ],
+    "n": 4,
+    "nodes": 126,
+    "volumes": {
+      "Tet4": 48,
+      "Pyramid5": 6,
+      "Prism6": 48,
+      "Hex8": 31
+    },
+    "shear_uvwp_max_error": [
+      4.440892098500626e-15,
+      7.160816850229465e-15
+    ],
+    "two_material_displacement_max_error": [
+      1.3917990111936926e-17,
+      2.950868032096522e-17
+    ],
+    "ale_shear_max_error": [
+      2.1260770921571748e-14,
+      2.120525977034049e-14
+    ],
+    "gmsh41_robin_scalar_max_error": [
+      1.6848744621711376e-12,
+      1.687538997430238e-12
+    ]
+  },
+  "hybrid_poisson_quadratic": {
+    "n": [
+      4,
+      8,
+      16
+    ],
+    "ranks": [
+      1
+    ],
+    "l2": [
+      0.06465418500701897,
+      0.01622395328740967,
+      0.004055775495112087
+    ],
+    "h1_seminorm": [
+      0.5330947687515692,
+      0.269096969369249,
+      0.1348973383995974
+    ],
+    "rates_l2": [
+      1.9946183538050082,
+      2.000075703407999
+    ],
+    "rates_h1_seminorm": [
+      0.9862658819063407,
+      0.9962642597310085
+    ]
+  },
+  "hybrid_steady_channel": {
+    "ranks": [
+      1
+    ],
+    "target_flow": 0.08333333333333333,
+    "target_pressure_drop": 1,
+    "samples": [
+      {
+        "n": 4,
+        "Tet4": 48,
+        "Pyramid5": 6,
+        "Prism6": 48,
+        "Hex8": 31,
+        "inlet_flow": 0.078125,
+        "outlet_flow": 0.078125,
+        "pressure_drop": 0.7206795262803825,
+        "velocity_l2_error": 0.0106674041959829,
+        "divergence_l2": 0.01902244239386109
+      },
+      {
+        "n": 8,
+        "Tet4": 1296,
+        "Pyramid5": 6,
+        "Prism6": 432,
+        "Hex8": 79,
+        "inlet_flow": 0.08203124999999999,
+        "outlet_flow": 0.08203124999999999,
+        "pressure_drop": 0.8672484578041264,
+        "velocity_l2_error": 0.003643840118434177,
+        "divergence_l2": 0.00860229144769798
+      },
+      {
+        "n": 12,
+        "Tet4": 6000,
+        "Pyramid5": 6,
+        "Prism6": 1200,
+        "Hex8": 127,
+        "inlet_flow": 0.08275462962962923,
+        "outlet_flow": 0.08275462962962923,
+        "pressure_drop": 0.9160356000477534,
+        "velocity_l2_error": 0.001842171217766583,
+        "divergence_l2": 0.005079715118807077
+      }
+    ]
+  },
+  "paired_comparison": {
+    "hardware": "Intel Core i9-12900K, WSL Ubuntu 24.04",
+    "cpu": 0,
+    "threads": {
+      "OMP_NUM_THREADS": "1",
+      "OPENBLAS_NUM_THREADS": "1",
+      "MKL_NUM_THREADS": "1",
+      "BLIS_NUM_THREADS": "1",
+      "VECLIB_MAXIMUM_THREADS": "1"
+    },
+    "baseline": "4c6ad91cb35c22ab161afcfca0469642d3bb406e",
+    "baseline_sha256": "3aa46cb67169f6258666c157a8a0658e3fe361803a5decb08bbde556718d6f6f",
+    "change_percent": "100 * (candidate median / baseline median - 1)",
+    "studies": [
+      {
+        "n": 7,
+        "measured_pairs": 10,
+        "warmup_pairs": 1,
+        "results": {
+          "tet-fluid": {
+            "cells": 2058,
+            "nodes": 512,
+            "case_sha256": "828016543aee763e65502ec3e59a8ab041db632fc4eda79bbd4d1647efe213fb",
+            "mesh_sha256": "475fdb7cfc9008dcf79d0f98f7ae8e02c0cccb9b09f7ac1a6b69e1ef067971bb",
+            "medians": {
+              "solve_seconds": {
+                "baseline": 0.08603430000000001,
+                "candidate": 0.08238145,
+                "change_percent": -4.24580661433871
+              },
+              "assembly_seconds": {
+                "baseline": 0.01825315,
+                "candidate": 0.0146787,
+                "change_percent": -19.582647378671624
+              },
+              "linear_seconds": {
+                "baseline": 0.0671055,
+                "candidate": 0.0670451,
+                "change_percent": -0.09000752546364232
+              },
+              "kernel_seconds": {
+                "baseline": 0.006904950000000977,
+                "candidate": 0.0034263494999987685,
+                "change_percent": -50.37835900334855
+              },
+              "insert_seconds": {
+                "baseline": 0.010557499999999135,
+                "candidate": 0.010560399999999127,
+                "change_percent": 0.027468624200732705
+              },
+              "wall_seconds": {
+                "baseline": 0.1695421484999997,
+                "candidate": 0.1688824489999945,
+                "change_percent": -0.3891064881752504
+              }
+            },
+            "identical_counts": true,
+            "counts": {
+              "snes_iterations": [
+                3
+              ],
+              "linear_iterations": [
+                3
+              ],
+              "jacobian_assemblies": [
+                3
+              ],
+              "residual_elements": 10290,
+              "jacobian_elements": 6174
+            },
+            "max_abs_field_delta": {
+              "velocity": 2.7755575615628914e-17,
+              "pressure": 8.881784197001252e-16,
+              "momentum_residual": 3.240639530098586e-17
+            },
+            "max_abs_diagnostic_delta": {
+              "inlet_flow": 0,
+              "outlet_flow": 0,
+              "pressure_drop": 1.1102230246251565e-16,
+              "velocity_l2_error": 0,
+              "divergence_l2": 0,
+              "residual_1": 9.570334322601704e-18
+            }
+          },
+          "tet-solid": {
+            "cells": 2058,
+            "nodes": 512,
+            "case_sha256": "95dddcfb5cc22a79d28d08fe71eca97fed67a8b2af80a47af3ac449d0de64b51",
+            "mesh_sha256": "475fdb7cfc9008dcf79d0f98f7ae8e02c0cccb9b09f7ac1a6b69e1ef067971bb",
+            "medians": {
+              "solve_seconds": {
+                "baseline": 0.059657849,
+                "candidate": 0.061621599,
+                "change_percent": 3.291687569895463
+              },
+              "assembly_seconds": {
+                "baseline": 0.010520100000000001,
+                "candidate": 0.0107605,
+                "change_percent": 2.285149380709295
+              },
+              "linear_seconds": {
+                "baseline": 0.048530249,
+                "candidate": 0.0499558485,
+                "change_percent": 2.9375482907577855
+              },
+              "wall_seconds": {
+                "baseline": 0.16815344549999622,
+                "candidate": 0.16836719500000186,
+                "change_percent": 0.12711574203552178
+              }
+            },
+            "identical_counts": true,
+            "counts": {
+              "snes_iterations": [
+                1,
+                1,
+                1,
+                1
+              ],
+              "linear_iterations": [
+                1,
+                1,
+                1,
+                1
+              ],
+              "jacobian_assemblies": [
+                1,
+                1,
+                1,
+                1
+              ]
+            },
+            "max_abs_field_delta": {
+              "displacement": 1.734723475976807e-18,
+              "velocity": 2.0816681711721685e-16,
+              "acceleration": 4.579669976578771e-14,
+              "momentum_residual": 9.638557313396134e-17
+            },
+            "max_abs_diagnostic_delta": {
+              "reaction_x": 2.220446049250313e-16,
+              "tip_displacement": 8.673617379884035e-19,
+              "residual_0": 3.235840607479487e-17,
+              "total_energy_0": 8.673617379884035e-19,
+              "residual_1": 2.664208696525446e-19,
+              "total_energy_1": 1.734723475976807e-18,
+              "residual_2": 1.4362071636468502e-17,
+              "total_energy_2": 0,
+              "residual_3": 2.331132148550233e-17,
+              "total_energy_3": 8.673617379884035e-19
+            }
+          },
+          "hex-fluid": {
+            "cells": 343,
+            "nodes": 512,
+            "case_sha256": "828016543aee763e65502ec3e59a8ab041db632fc4eda79bbd4d1647efe213fb",
+            "mesh_sha256": "118412bcc541ec8290321d056ff5847f63dab341f3a11a4a97966db947816378",
+            "medians": {
+              "solve_seconds": {
+                "baseline": 0.271166,
+                "candidate": 0.2028295,
+                "change_percent": -25.20098389916141
+              },
+              "assembly_seconds": {
+                "baseline": 0.185926,
+                "candidate": 0.1103705,
+                "change_percent": -40.63740412852426
+              },
+              "linear_seconds": {
+                "baseline": 0.08289145,
+                "candidate": 0.0900193,
+                "change_percent": 8.599017148330734
+              },
+              "kernel_seconds": {
+                "baseline": 0.19191483950000146,
+                "candidate": 0.10647264349999891,
+                "change_percent": -44.520890736019346
+              },
+              "insert_seconds": {
+                "baseline": 0.007641900000000116,
+                "candidate": 0.007413648500000121,
+                "change_percent": -2.9868422774439796
+              },
+              "wall_seconds": {
+                "baseline": 0.41943032899999366,
+                "candidate": 0.3205328374999965,
+                "change_percent": -23.579003391525998
+              }
+            },
+            "identical_counts": true,
+            "counts": {
+              "snes_iterations": [
+                3
+              ],
+              "linear_iterations": [
+                3
+              ],
+              "jacobian_assemblies": [
+                3
+              ],
+              "residual_elements": 1715,
+              "jacobian_elements": 1029
+            },
+            "max_abs_field_delta": {
+              "velocity": 5.971243464963916e-17,
+              "pressure": 7.771561172376096e-16,
+              "momentum_residual": 3.2959746043559335e-17
+            },
+            "max_abs_diagnostic_delta": {
+              "inlet_flow": 9.992007221626409e-16,
+              "outlet_flow": 9.298117831235686e-16,
+              "pressure_drop": 1.1879386363489175e-14,
+              "velocity_l2_error": 3.0357660829594124e-18,
+              "divergence_l2": 1.6479873021779667e-17,
+              "residual_1": 7.722975914868427e-17
+            }
+          },
+          "hex-solid": {
+            "cells": 343,
+            "nodes": 512,
+            "case_sha256": "95dddcfb5cc22a79d28d08fe71eca97fed67a8b2af80a47af3ac449d0de64b51",
+            "mesh_sha256": "118412bcc541ec8290321d056ff5847f63dab341f3a11a4a97966db947816378",
+            "medians": {
+              "solve_seconds": {
+                "baseline": 0.2485396955,
+                "candidate": 0.1198977005,
+                "change_percent": -51.75913438744838
+              },
+              "assembly_seconds": {
+                "baseline": 0.1849539965,
+                "candidate": 0.0549811495,
+                "change_percent": -70.27306760576
+              },
+              "linear_seconds": {
+                "baseline": 0.06251669900000001,
+                "candidate": 0.0640156,
+                "change_percent": 2.397600999374583
+              },
+              "wall_seconds": {
+                "baseline": 0.4692214505000152,
+                "candidate": 0.2687602004999974,
+                "change_percent": -42.72209844336844
+              }
+            },
+            "identical_counts": true,
+            "counts": {
+              "snes_iterations": [
+                1,
+                1,
+                1,
+                1
+              ],
+              "linear_iterations": [
+                1,
+                1,
+                1,
+                1
+              ],
+              "jacobian_assemblies": [
+                1,
+                1,
+                1,
+                1
+              ]
+            },
+            "max_abs_field_delta": {
+              "displacement": 3.2959746043559335e-17,
+              "velocity": 5.273559366969494e-16,
+              "acceleration": 4.707345624410664e-14,
+              "momentum_residual": 9.020562075079397e-17
+            },
+            "max_abs_diagnostic_delta": {
+              "reaction_x": 3.219646771412954e-15,
+              "tip_displacement": 1.5612511283791264e-17,
+              "residual_0": 1.0585174177235984e-16,
+              "total_energy_0": 2.862293735361732e-17,
+              "residual_1": 4.4829052237195184e-18,
+              "total_energy_1": 1.9081958235744878e-17,
+              "residual_2": 7.547419626402196e-18,
+              "total_energy_2": 2.168404344971009e-17,
+              "residual_3": 2.5131232868783945e-18,
+              "total_energy_3": 1.8214596497756474e-17
+            }
+          }
+        }
+      },
+      {
+        "n": 10,
+        "measured_pairs": 6,
+        "warmup_pairs": 1,
+        "results": {
+          "tet-fluid": {
+            "cells": 6000,
+            "nodes": 1331,
+            "case_sha256": "828016543aee763e65502ec3e59a8ab041db632fc4eda79bbd4d1647efe213fb",
+            "mesh_sha256": "35b9959760035ce668d3ea0dab4007740252be398efb3f311d9aab705db6e4e7",
+            "medians": {
+              "solve_seconds": {
+                "baseline": 0.32390949999999996,
+                "candidate": 0.33757550000000003,
+                "change_percent": 4.219079712080087
+              },
+              "assembly_seconds": {
+                "baseline": 0.05141105,
+                "candidate": 0.04175495,
+                "change_percent": -18.78214897381011
+              },
+              "linear_seconds": {
+                "baseline": 0.271472,
+                "candidate": 0.2950955,
+                "change_percent": 8.702002416455489
+              },
+              "kernel_seconds": {
+                "baseline": 0.02013614949999301,
+                "candidate": 0.009830599499993433,
+                "change_percent": -51.179347868882054
+              },
+              "insert_seconds": {
+                "baseline": 0.029509198999994976,
+                "candidate": 0.02934069949999355,
+                "change_percent": -0.5710066884616283
+              },
+              "wall_seconds": {
+                "baseline": 0.41970798450000757,
+                "candidate": 0.44502228400000376,
+                "change_percent": 6.031407653622023
+              }
+            },
+            "identical_counts": true,
+            "counts": {
+              "snes_iterations": [
+                3
+              ],
+              "linear_iterations": [
+                3
+              ],
+              "jacobian_assemblies": [
+                3
+              ],
+              "residual_elements": 30000,
+              "jacobian_elements": 18000
+            },
+            "max_abs_field_delta": {
+              "velocity": 2.7755575615628914e-17,
+              "pressure": 3.3306690738754696e-15,
+              "momentum_residual": 3.642919299551295e-17
+            },
+            "max_abs_diagnostic_delta": {
+              "inlet_flow": 0,
+              "outlet_flow": 0,
+              "pressure_drop": 7.771561172376096e-15,
+              "velocity_l2_error": 0,
+              "divergence_l2": 1.734723475976807e-18,
+              "residual_1": 1.1689757262182145e-18
+            }
+          },
+          "tet-solid": {
+            "cells": 6000,
+            "nodes": 1331,
+            "case_sha256": "95dddcfb5cc22a79d28d08fe71eca97fed67a8b2af80a47af3ac449d0de64b51",
+            "mesh_sha256": "35b9959760035ce668d3ea0dab4007740252be398efb3f311d9aab705db6e4e7",
+            "medians": {
+              "solve_seconds": {
+                "baseline": 0.23334639550000003,
+                "candidate": 0.219287646,
+                "change_percent": -6.024841082235621
+              },
+              "assembly_seconds": {
+                "baseline": 0.03119785,
+                "candidate": 0.030441099,
+                "change_percent": -2.42565112660007
+              },
+              "linear_seconds": {
+                "baseline": 0.2000180465,
+                "candidate": 0.188080497,
+                "change_percent": -5.968236221125167
+              },
+              "wall_seconds": {
+                "baseline": 0.3438670419999994,
+                "candidate": 0.3180653920000225,
+                "change_percent": -7.503379751054173
+              }
+            },
+            "identical_counts": true,
+            "counts": {
+              "snes_iterations": [
+                1,
+                1,
+                1,
+                1
+              ],
+              "linear_iterations": [
+                1,
+                1,
+                1,
+                1
+              ],
+              "jacobian_assemblies": [
+                1,
+                1,
+                1,
+                1
+              ]
+            },
+            "max_abs_field_delta": {
+              "displacement": 2.6020852139652106e-18,
+              "velocity": 3.469446951953614e-16,
+              "acceleration": 4.8627768478581856e-14,
+              "momentum_residual": 1.193232253456078e-16
+            },
+            "max_abs_diagnostic_delta": {
+              "reaction_x": 1.1102230246251565e-16,
+              "tip_displacement": 0,
+              "residual_0": 6.572630702821686e-17,
+              "total_energy_0": 8.673617379884035e-19,
+              "residual_1": 5.8710778708416755e-18,
+              "total_energy_1": 0,
+              "residual_2": 1.956372671909356e-17,
+              "total_energy_2": 8.673617379884035e-19,
+              "residual_3": 2.7204696536041724e-17,
+              "total_energy_3": 1.734723475976807e-18
+            }
+          },
+          "hex-fluid": {
+            "cells": 1000,
+            "nodes": 1331,
+            "case_sha256": "828016543aee763e65502ec3e59a8ab041db632fc4eda79bbd4d1647efe213fb",
+            "mesh_sha256": "43b2c7cf52e398bf974971b4f1905946eb5f5b9acfab4de8ef9d3d04f9c4bc64",
+            "medians": {
+              "solve_seconds": {
+                "baseline": 0.9069195,
+                "candidate": 0.6641440000000001,
+                "change_percent": -26.76924467937892
+              },
+              "assembly_seconds": {
+                "baseline": 0.544616,
+                "candidate": 0.301242,
+                "change_percent": -44.68726589009504
+              },
+              "linear_seconds": {
+                "baseline": 0.369176,
+                "candidate": 0.3612155,
+                "change_percent": -2.1562885994755865
+              },
+              "kernel_seconds": {
+                "baseline": 0.5645196874999788,
+                "candidate": 0.2896966435000156,
+                "change_percent": -48.68263234840211
+              },
+              "insert_seconds": {
+                "baseline": 0.021515549999998523,
+                "candidate": 0.021028449499998523,
+                "change_percent": -2.2639463086002176
+              },
+              "wall_seconds": {
+                "baseline": 1.147169775000009,
+                "candidate": 0.8680422784999848,
+                "change_percent": -24.331838458699096
+              }
+            },
+            "identical_counts": true,
+            "counts": {
+              "snes_iterations": [
+                3
+              ],
+              "linear_iterations": [
+                3
+              ],
+              "jacobian_assemblies": [
+                3
+              ],
+              "residual_elements": 5000,
+              "jacobian_elements": 3000
+            },
+            "max_abs_field_delta": {
+              "velocity": 4.2948146990716405e-17,
+              "pressure": 3.9968028886505635e-15,
+              "momentum_residual": 4.163336342344337e-17
+            },
+            "max_abs_diagnostic_delta": {
+              "inlet_flow": 4.718447854656915e-16,
+              "outlet_flow": 4.163336342344337e-16,
+              "pressure_drop": 5.062616992290714e-14,
+              "velocity_l2_error": 4.9873299934333204e-18,
+              "divergence_l2": 7.806255641895632e-18,
+              "residual_1": 7.157684578075989e-17
+            }
+          },
+          "hex-solid": {
+            "cells": 1000,
+            "nodes": 1331,
+            "case_sha256": "95dddcfb5cc22a79d28d08fe71eca97fed67a8b2af80a47af3ac449d0de64b51",
+            "mesh_sha256": "43b2c7cf52e398bf974971b4f1905946eb5f5b9acfab4de8ef9d3d04f9c4bc64",
+            "medians": {
+              "solve_seconds": {
+                "baseline": 0.7812390405,
+                "candidate": 0.40220314700000004,
+                "change_percent": -48.517274976096125
+              },
+              "assembly_seconds": {
+                "baseline": 0.537102941,
+                "candidate": 0.1607057985,
+                "change_percent": -70.0791438228226
+              },
+              "linear_seconds": {
+                "baseline": 0.2467308975,
+                "candidate": 0.240760848,
+                "change_percent": -2.4196602697479364
+              },
+              "wall_seconds": {
+                "baseline": 1.270536082999996,
+                "candidate": 0.6204385904999867,
+                "change_percent": -51.16718062544088
+              }
+            },
+            "identical_counts": true,
+            "counts": {
+              "snes_iterations": [
+                1,
+                1,
+                1,
+                1
+              ],
+              "linear_iterations": [
+                1,
+                1,
+                1,
+                1
+              ],
+              "jacobian_assemblies": [
+                1,
+                1,
+                1,
+                1
+              ]
+            },
+            "max_abs_field_delta": {
+              "displacement": 5.898059818321144e-17,
+              "velocity": 9.853229343548264e-16,
+              "acceleration": 5.551115123125783e-14,
+              "momentum_residual": 6.591949208711867e-17
+            },
+            "max_abs_diagnostic_delta": {
+              "reaction_x": 3.774758283725532e-15,
+              "tip_displacement": 3.0357660829594124e-17,
+              "residual_0": 4.586869748849696e-17,
+              "total_energy_0": 8.239936510889834e-17,
+              "residual_1": 1.7360942651449834e-17,
+              "total_energy_1": 2.949029909160572e-17,
+              "residual_2": 1.619529425641518e-18,
+              "total_energy_2": 3.0357660829594124e-17,
+              "residual_3": 4.837155048111902e-18,
+              "total_energy_3": 3.469446951953614e-17
+            }
+          }
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,1139 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="(empty)"
+	tests="104"
+	failures="0"
+	disabled="0"
+	skipped="0"
+	hostname=""
+	time="585"
+	timestamp="2026-12-07T08:50:53"
+	>
+	<testcase name="runtime_mpi" classname="runtime_mpi" time="0.130721" status="run">
+		<properties>
+			<property name="cmake_labels" value="core;mpi-failure;rank-2"/>
+		</properties>
+		<system-out>runtime scalar=real precision=double int_bits=32 ranks=2 valid=1
+PETSc Release Version 3.23.7, Sep 29, 2025
+Open MPI v5.0.8, package: Open MPI conda@e2c916615969 Distribution, ident: 5.0.8, repo rev: v5.0.8, May 30, 2025
+</system-out>
+	</testcase>
+	<testcase name="pressure_schur_mpi1" classname="pressure_schur_mpi1" time="0.12818" status="run">
+		<properties>
+			<property name="cmake_labels" value="core;mpi-failure;rank-1"/>
+		</properties>
+		<system-out>pressure_schur_oracles passed: LSC/BFBt/PCD, stabilization, shared refresh, empty owners, compact auxiliaries
+WARNING! There are options you set that were not used!
+WARNING! could be spelling mistake, etc!
+There are 10 unused database options. They are:
+Option left: name:-fieldsplit_pressure_pressure_aux_mg_coarse_ksp_max_it value: 200 source: code
+Option left: name:-fieldsplit_pressure_pressure_aux_mg_coarse_ksp_norm_type value: unpreconditioned source: code
+Option left: name:-fieldsplit_pressure_pressure_aux_mg_coarse_ksp_rtol value: 1e-10 source: code
+Option left: name:-fieldsplit_pressure_pressure_aux_mg_coarse_ksp_type value: gmres source: code
+Option left: name:-fieldsplit_pressure_pressure_aux_mg_coarse_pc_type value: jacobi source: code
+Option left: name:-fieldsplit_velocity_mg_coarse_ksp_max_it value: 200 source: code
+Option left: name:-fieldsplit_velocity_mg_coarse_ksp_norm_type value: unpreconditioned source: code
+Option left: name:-fieldsplit_velocity_mg_coarse_ksp_rtol value: 1e-10 source: code
+O...
+[This part of the test output was removed since it exceeds the threshold of 1024 bytes.]
+</system-out>
+	</testcase>
+	<testcase name="pressure_schur_mpi2" classname="pressure_schur_mpi2" time="0.135278" status="run">
+		<properties>
+			<property name="cmake_labels" value="core;mpi-failure;rank-2"/>
+		</properties>
+		<system-out>pressure_schur_oracles passed: LSC/BFBt/PCD, stabilization, shared refresh, empty owners, compact auxiliaries
+WARNING! There are options you set that were not used!
+WARNING! could be spelling mistake, etc!
+There are 10 unused database options. They are:
+Option left: name:-fieldsplit_pressure_pressure_aux_mg_coarse_ksp_max_it value: 200 source: code
+Option left: name:-fieldsplit_pressure_pressure_aux_mg_coarse_ksp_norm_type value: unpreconditioned source: code
+Option left: name:-fieldsplit_pressure_pressure_aux_mg_coarse_ksp_rtol value: 1e-10 source: code
+Option left: name:-fieldsplit_pressure_pressure_aux_mg_coarse_ksp_type value: gmres source: code
+Option left: name:-fieldsplit_pressure_pressure_aux_mg_coarse_pc_type value: jacobi source: code
+Option left: name:-fieldsplit_velocity_mg_coarse_ksp_max_it value: 200 source: code
+Option left: name:-fieldsplit_velocity_mg_coarse_ksp_norm_type value: unpreconditioned source: code
+Option left: name:-fieldsplit_velocity_mg_coarse_ksp_rtol value: 1e-10 source: code
+O...
+[This part of the test output was removed since it exceeds the threshold of 1024 bytes.]
+</system-out>
+	</testcase>
+	<testcase name="pressure_schur_mpi4" classname="pressure_schur_mpi4" time="0.155264" status="run">
+		<properties>
+			<property name="cmake_labels" value="core;mpi-failure;rank-4"/>
+		</properties>
+		<system-out>pressure_schur_oracles passed: LSC/BFBt/PCD, stabilization, shared refresh, empty owners, compact auxiliaries
+WARNING! There are options you set that were not used!
+WARNING! could be spelling mistake, etc!
+There are 10 unused database options. They are:
+Option left: name:-fieldsplit_pressure_pressure_aux_mg_coarse_ksp_max_it value: 200 source: code
+Option left: name:-fieldsplit_pressure_pressure_aux_mg_coarse_ksp_norm_type value: unpreconditioned source: code
+Option left: name:-fieldsplit_pressure_pressure_aux_mg_coarse_ksp_rtol value: 1e-10 source: code
+Option left: name:-fieldsplit_pressure_pressure_aux_mg_coarse_ksp_type value: gmres source: code
+Option left: name:-fieldsplit_pressure_pressure_aux_mg_coarse_pc_type value: jacobi source: code
+Option left: name:-fieldsplit_velocity_mg_coarse_ksp_max_it value: 200 source: code
+Option left: name:-fieldsplit_velocity_mg_coarse_ksp_norm_type value: unpreconditioned source: code
+Option left: name:-fieldsplit_velocity_mg_coarse_ksp_rtol value: 1e-10 source: code
+O...
+[This part of the test output was removed since it exceeds the threshold of 1024 bytes.]
+</system-out>
+	</testcase>
+	<testcase name="interface_patch_mpi1" classname="interface_patch_mpi1" time="0.130249" status="run">
+		<properties>
+			<property name="cmake_labels" value="core;mpi-failure;rank-1"/>
+		</properties>
+		<system-out>Interface mixed patches: exact weighted action, distributed conflict coloring, multiplicative per-color residual oracle, ghost rows, empty ranks, batched LU, exact factor cache, FP32 refinement/fallback and failed-generation recovery passed
+</system-out>
+	</testcase>
+	<testcase name="interface_patch_mpi2" classname="interface_patch_mpi2" time="0.129354" status="run">
+		<properties>
+			<property name="cmake_labels" value="core;mpi-failure;rank-2"/>
+		</properties>
+		<system-out>Interface mixed patches: exact weighted action, distributed conflict coloring, multiplicative per-color residual oracle, ghost rows, empty ranks, batched LU, exact factor cache, FP32 refinement/fallback and failed-generation recovery passed
+</system-out>
+	</testcase>
+	<testcase name="interface_patch_mpi4" classname="interface_patch_mpi4" time="0.144444" status="run">
+		<properties>
+			<property name="cmake_labels" value="core;mpi-failure;rank-4"/>
+		</properties>
+		<system-out>Interface mixed patches: exact weighted action, distributed conflict coloring, multiplicative per-color residual oracle, ghost rows, empty ranks, batched LU, exact factor cache, FP32 refinement/fallback and failed-generation recovery passed
+</system-out>
+	</testcase>
+	<testcase name="field_amg_mpi1" classname="field_amg_mpi1" time="0.156283" status="run">
+		<properties>
+			<property name="cmake_labels" value="core;mpi-failure;rank-1"/>
+		</properties>
+		<system-out>field_amg_verified n=4 dofs=385 ranks=1 phase=0 levels=3 iterations=6
+field_amg_verified n=4 dofs=385 ranks=1 phase=1 levels=3 iterations=6
+field_amg_verified n=6 dofs=1297 ranks=1 phase=0 levels=4 iterations=8
+field_amg_verified n=6 dofs=1297 ranks=1 phase=1 levels=4 iterations=8
+</system-out>
+	</testcase>
+	<testcase name="field_amg_mpi2" classname="field_amg_mpi2" time="0.157517" status="run">
+		<properties>
+			<property name="cmake_labels" value="core;mpi-failure;rank-2"/>
+		</properties>
+		<system-out>field_amg_verified n=4 dofs=385 ranks=2 phase=0 levels=3 iterations=6
+field_amg_verified n=4 dofs=385 ranks=2 phase=1 levels=3 iterations=7
+field_amg_verified n=6 dofs=1297 ranks=2 phase=0 levels=4 iterations=8
+field_amg_verified n=6 dofs=1297 ranks=2 phase=1 levels=4 iterations=8
+</system-out>
+	</testcase>
+	<testcase name="field_amg_mpi4" classname="field_amg_mpi4" time="0.180763" status="run">
+		<properties>
+			<property name="cmake_labels" value="core;mpi-failure;rank-4"/>
+		</properties>
+		<system-out>field_amg_verified n=4 dofs=385 ranks=4 phase=0 levels=3 iterations=7
+field_amg_verified n=4 dofs=385 ranks=4 phase=1 levels=3 iterations=8
+field_amg_verified n=6 dofs=1297 ranks=4 phase=0 levels=4 iterations=8
+field_amg_verified n=6 dofs=1297 ranks=4 phase=1 levels=4 iterations=8
+</system-out>
+	</testcase>
+	<testcase name="monolithic_fsi_mg_mpi1" classname="monolithic_fsi_mg_mpi1" time="0.272758" status="run">
+		<properties>
+			<property name="cmake_labels" value="core;mpi-failure;rank-1"/>
+		</properties>
+		<system-out>compressed_pressure_rows=8 fine_pressure_rows=24 projected_divergence_defect=0.195272123 coarse_processes=1
+compressed_pressure_rows=8 fine_pressure_rows=24 projected_divergence_defect=0.195272123 coarse_processes=1
+saddle_extension combined=0 levels=6 supremizer_modes=21 intermediate_supremizer_modes=10 cut_aggregates=0 closure_modes=0 fine_actions=0 hierarchy_reuses=0
+saddle_extension combined=1 levels=6 supremizer_modes=22 intermediate_supremizer_modes=10 cut_aggregates=0 closure_modes=63 fine_actions=12 hierarchy_reuses=1
+mg_solid_block rows=35 nnz=147 solver=mumps
+mg_solid_block rows=35 nnz=147 solver=mumps
+mg_solid_block rows=35 nnz=147 solver=gmres_gamg rtol=9.9999999999999998e-13 near_null_modes=0
+mg_solid_block rows=35 nnz=147 solver=gmres_gamg rtol=9.9999999999999998e-13 near_null_modes=0
+mg_solid_block rows=35 nnz=147 solver=gmres_gamg rtol=9.9999999999999998e-13 near_null_modes=3
+mg_solid_block rows=35 nnz=147 solver=gmres_gamg rtol=9.9999999999999998e-13 near_null_modes=3
+mg_solid_block rows=35 n...
+[This part of the test output was removed since it exceeds the threshold of 1024 bytes.]
+</system-out>
+	</testcase>
+	<testcase name="monolithic_fsi_mg_mpi2" classname="monolithic_fsi_mg_mpi2" time="0.386645" status="run">
+		<properties>
+			<property name="cmake_labels" value="core;mpi-failure;rank-2"/>
+		</properties>
+		<system-out>compressed_pressure_rows=8 fine_pressure_rows=24 projected_divergence_defect=0.195272123 coarse_processes=2
+compressed_pressure_rows=8 fine_pressure_rows=24 projected_divergence_defect=0.195272123 coarse_processes=2
+saddle_extension combined=0 levels=6 supremizer_modes=21 intermediate_supremizer_modes=10 cut_aggregates=0 closure_modes=0 fine_actions=0 hierarchy_reuses=0
+saddle_extension combined=1 levels=6 supremizer_modes=29 intermediate_supremizer_modes=17 cut_aggregates=2 closure_modes=74 fine_actions=12 hierarchy_reuses=1
+mg_solid_block rows=35 nnz=147 solver=mumps
+mg_solid_block rows=35 nnz=147 solver=mumps
+mg_solid_block rows=35 nnz=147 solver=gmres_gamg rtol=9.9999999999999998e-13 near_null_modes=0
+mg_solid_block rows=35 nnz=147 solver=gmres_gamg rtol=9.9999999999999998e-13 near_null_modes=0
+mg_solid_block rows=35 nnz=147 solver=gmres_gamg rtol=9.9999999999999998e-13 near_null_modes=3
+mg_solid_block rows=35 nnz=147 solver=gmres_gamg rtol=9.9999999999999998e-13 near_null_modes=3
+mg_solid_block rows=35 n...
+[This part of the test output was removed since it exceeds the threshold of 1024 bytes.]
+</system-out>
+	</testcase>
+	<testcase name="monolithic_fsi_mg_mpi4" classname="monolithic_fsi_mg_mpi4" time="0.520065" status="run">
+		<properties>
+			<property name="cmake_labels" value="core;mpi-failure;rank-4"/>
+		</properties>
+		<system-out>compressed_pressure_rows=8 fine_pressure_rows=24 projected_divergence_defect=0.195272123 coarse_processes=4
+compressed_pressure_rows=8 fine_pressure_rows=24 projected_divergence_defect=0.195272123 coarse_processes=2
+saddle_extension combined=0 levels=6 supremizer_modes=32 intermediate_supremizer_modes=21 cut_aggregates=0 closure_modes=0 fine_actions=0 hierarchy_reuses=0
+saddle_extension combined=1 levels=6 supremizer_modes=28 intermediate_supremizer_modes=16 cut_aggregates=4 closure_modes=71 fine_actions=12 hierarchy_reuses=1
+mg_solid_block rows=35 nnz=147 solver=mumps
+mg_solid_block rows=35 nnz=147 solver=mumps
+mg_solid_block rows=35 nnz=147 solver=gmres_gamg rtol=9.9999999999999998e-13 near_null_modes=0
+mg_solid_block rows=35 nnz=147 solver=gmres_gamg rtol=9.9999999999999998e-13 near_null_modes=0
+mg_solid_block rows=35 nnz=147 solver=gmres_gamg rtol=9.9999999999999998e-13 near_null_modes=3
+mg_solid_block rows=35 nnz=147 solver=gmres_gamg rtol=9.9999999999999998e-13 near_null_modes=3
+mg_solid_block rows=35 n...
+[This part of the test output was removed since it exceeds the threshold of 1024 bytes.]
+</system-out>
+	</testcase>
+	<testcase name="matrix_free_mpi1" classname="matrix_free_mpi1" time="0.140003" status="run">
+		<properties>
+			<property name="cmake_labels" value="core;mpi-failure;rank-1"/>
+		</properties>
+		<system-out>matrix_free_oracle method=fgmres residual_coo=0 ranks=1 p_assemblies=3 p_reuses=3 actions=30 passed=1
+matrix_free_oracle method=fgmres residual_coo=1 ranks=1 p_assemblies=3 p_reuses=3 actions=30 passed=1
+matrix_free_oracle method=pipefgmres residual_coo=0 ranks=1 p_assemblies=3 p_reuses=3 actions=37 passed=1
+matrix_free_oracle method=pipefgmres residual_coo=1 ranks=1 p_assemblies=3 p_reuses=3 actions=37 passed=1
+deflated_fgmres_oracle ranks=1 empty_owner=0 varying_pc_applications=38 generations=3 passed=1
+</system-out>
+	</testcase>
+	<testcase name="matrix_free_mpi2" classname="matrix_free_mpi2" time="0.147749" status="run">
+		<properties>
+			<property name="cmake_labels" value="core;mpi-failure;rank-2"/>
+		</properties>
+		<system-out>matrix_free_oracle method=fgmres residual_coo=0 ranks=2 p_assemblies=3 p_reuses=3 actions=30 passed=1
+matrix_free_oracle method=fgmres residual_coo=1 ranks=2 p_assemblies=3 p_reuses=3 actions=30 passed=1
+matrix_free_oracle method=pipefgmres residual_coo=0 ranks=2 p_assemblies=3 p_reuses=3 actions=37 passed=1
+matrix_free_oracle method=pipefgmres residual_coo=1 ranks=2 p_assemblies=3 p_reuses=3 actions=37 passed=1
+deflated_fgmres_oracle ranks=2 empty_owner=1 varying_pc_applications=38 generations=3 passed=1
+</system-out>
+	</testcase>
+	<testcase name="matrix_free_mpi4" classname="matrix_free_mpi4" time="0.186911" status="run">
+		<properties>
+			<property name="cmake_labels" value="core;mpi-failure;rank-4"/>
+		</properties>
+		<system-out>matrix_free_oracle method=fgmres residual_coo=0 ranks=4 p_assemblies=3 p_reuses=3 actions=30 passed=1
+matrix_free_oracle method=fgmres residual_coo=1 ranks=4 p_assemblies=3 p_reuses=3 actions=30 passed=1
+matrix_free_oracle method=pipefgmres residual_coo=0 ranks=4 p_assemblies=3 p_reuses=3 actions=37 passed=1
+matrix_free_oracle method=pipefgmres residual_coo=1 ranks=4 p_assemblies=3 p_reuses=3 actions=37 passed=1
+deflated_fgmres_oracle ranks=4 empty_owner=1 varying_pc_applications=38 generations=3 passed=1
+</system-out>
+	</testcase>
+	<testcase name="added_mass_pressure_mpi1" classname="added_mass_pressure_mpi1" time="0.126336" status="run">
+		<properties>
+			<property name="cmake_labels" value="core;mpi-failure;rank-1"/>
+		</properties>
+		<system-out>added_mass_pressure empty_owners=0 generations=4 max_error=1.3736638022162252e-16
+added_mass_pressure empty_owners=1 generations=4 max_error=1.3736638022162252e-16
+</system-out>
+	</testcase>
+	<testcase name="added_mass_pressure_mpi2" classname="added_mass_pressure_mpi2" time="0.129875" status="run">
+		<properties>
+			<property name="cmake_labels" value="core;mpi-failure;rank-2"/>
+		</properties>
+		<system-out>added_mass_pressure empty_owners=0 generations=4 max_error=4.7655695959050482e-16
+added_mass_pressure empty_owners=1 generations=4 max_error=1.3736638022162252e-16
+</system-out>
+	</testcase>
+	<testcase name="added_mass_pressure_mpi4" classname="added_mass_pressure_mpi4" time="0.144633" status="run">
+		<properties>
+			<property name="cmake_labels" value="core;mpi-failure;rank-4"/>
+		</properties>
+		<system-out>added_mass_pressure empty_owners=0 generations=4 max_error=8.1172675550792795e-14
+added_mass_pressure empty_owners=1 generations=4 max_error=1.3736638022162252e-16
+</system-out>
+	</testcase>
+	<testcase name="fsi_level_smoother_mpi1" classname="fsi_level_smoother_mpi1" time="0.129686" status="run">
+		<properties>
+			<property name="cmake_labels" value="core;mpi-failure;rank-1"/>
+		</properties>
+		<system-out>Coupled level smoothers: mixed/aggregate additive/multiplicative/colored Vanka, native residuals after source release, coupled Braess-Sarazin block oracle, identity/port/empty ranks, numeric refresh and normal/block Chebyshev passed
+</system-out>
+	</testcase>
+	<testcase name="fsi_level_smoother_mpi2" classname="fsi_level_smoother_mpi2" time="0.141529" status="run">
+		<properties>
+			<property name="cmake_labels" value="core;mpi-failure;rank-2"/>
+		</properties>
+		<system-out>Coupled level smoothers: mixed/aggregate additive/multiplicative/colored Vanka, native residuals after source release, coupled Braess-Sarazin block oracle, identity/port/empty ranks, numeric refresh and normal/block Chebyshev passed
+</system-out>
+	</testcase>
+	<testcase name="fsi_level_smoother_mpi4" classname="fsi_level_smoother_mpi4" time="0.161823" status="run">
+		<properties>
+			<property name="cmake_labels" value="core;mpi-failure;rank-4"/>
+		</properties>
+		<system-out>Coupled level smoothers: mixed/aggregate additive/multiplicative/colored Vanka, native residuals after source release, coupled Braess-Sarazin block oracle, identity/port/empty ranks, numeric refresh and normal/block Chebyshev passed
+</system-out>
+	</testcase>
+	<testcase name="distributed_mg_layout_mpi1" classname="distributed_mg_layout_mpi1" time="0.125686" status="run">
+		<properties>
+			<property name="cmake_labels" value="core;mpi-failure;rank-1"/>
+		</properties>
+		<system-out>distributed_mg_layout empty_last=0 moved_rows=0 inverse_error=0 action_error=0
+distributed_mg_layout empty_last=1 moved_rows=0 inverse_error=0 action_error=0
+</system-out>
+	</testcase>
+	<testcase name="distributed_mg_layout_mpi2" classname="distributed_mg_layout_mpi2" time="0.126272" status="run">
+		<properties>
+			<property name="cmake_labels" value="core;mpi-failure;rank-2"/>
+		</properties>
+		<system-out>distributed_mg_layout empty_last=0 moved_rows=4 inverse_error=0 action_error=8.88178e-16
+distributed_mg_layout empty_last=1 moved_rows=0 inverse_error=0 action_error=0
+</system-out>
+	</testcase>
+	<testcase name="distributed_mg_layout_mpi4" classname="distributed_mg_layout_mpi4" time="0.140563" status="run">
+		<properties>
+			<property name="cmake_labels" value="core;mpi-failure;rank-4"/>
+		</properties>
+		<system-out>distributed_mg_layout empty_last=0 moved_rows=8 inverse_error=0 action_error=8.88178e-16
+distributed_mg_layout empty_last=1 moved_rows=4 inverse_error=0 action_error=8.88178e-16
+</system-out>
+	</testcase>
+	<testcase name="monolithic_fsi_solid_status_mpi2" classname="monolithic_fsi_solid_status_mpi2" time="0.130969" status="run">
+		<properties>
+			<property name="cmake_labels" value="core;mpi-failure;rank-2"/>
+		</properties>
+		<system-out>mg_solid_block rows=35 nnz=147 solver=gmres_gamg rtol=9.9999999999999998e-13 near_null_modes=3
+mg_solid_failure rhs=13.434974509516534 residual=1.2744456012510079e-11 its=10 reason=-3 pc_failure=0 application=1
+mg_solid_failure rhs=13.434974509516534 residual=1.2744456012510079e-11 its=10 reason=2 pc_failure=6 application=2
+WARNING! There are options you set that were not used!
+WARNING! could be spelling mistake, etc!
+There are 4 unused database options. They are:
+Option left: name:-solid_return_test_monolithic_mg_coarse_telescope_ksp_max_it value: 200 source: code
+Option left: name:-solid_return_test_monolithic_mg_coarse_telescope_ksp_rtol value: 1e-12 source: code
+Option left: name:-solid_return_test_monolithic_mg_coarse_telescope_sub_ksp_type value: preonly source: code
+Option left: name:-solid_return_test_monolithic_mg_coarse_telescope_sub_pc_type value: lu source: code
+</system-out>
+	</testcase>
+	<testcase name="monolithic_fsi_solid_status_mpi4" classname="monolithic_fsi_solid_status_mpi4" time="0.143148" status="run">
+		<properties>
+			<property name="cmake_labels" value="core;mpi-failure;rank-4"/>
+		</properties>
+		<system-out>mg_solid_block rows=35 nnz=147 solver=gmres_gamg rtol=9.9999999999999998e-13 near_null_modes=3
+mg_solid_failure rhs=13.434974509515408 residual=5.2014963702586582e-13 its=11 reason=-3 pc_failure=0 application=1
+mg_solid_failure rhs=13.434974509515408 residual=5.2014963702586582e-13 its=11 reason=2 pc_failure=6 application=2
+WARNING! There are options you set that were not used!
+WARNING! could be spelling mistake, etc!
+There are 4 unused database options. They are:
+Option left: name:-solid_return_test_monolithic_mg_coarse_telescope_ksp_max_it value: 200 source: code
+Option left: name:-solid_return_test_monolithic_mg_coarse_telescope_ksp_rtol value: 1e-12 source: code
+Option left: name:-solid_return_test_monolithic_mg_coarse_telescope_sub_ksp_type value: preonly source: code
+Option left: name:-solid_return_test_monolithic_mg_coarse_telescope_sub_pc_type value: lu source: code
+</system-out>
+	</testcase>
+	<testcase name="fsi_pressure_operators" classname="fsi_pressure_operators" time="0.0716999" status="run">
+		<properties>
+			<property name="cmake_labels" value="core;rank-1"/>
+		</properties>
+		<system-out>PCD physical matrices: four ALE/time generations including disabled convection, stable handles, exact mass/Laplace/convection, max_error=3.97763e-16, independent Stokes mass-limit actions=6 max_error=2.06789e-15
+PCD enhancements: exact Robin quadrature, ALE velocity mass, stabilized blended action max_error=8.46431e-16, Robin=1.29694e-16, enhanced Stokes=7.64809e-13
+PCD uniform-viscosity collectives and empty fluid owners passed
+WARNING! There are options you set that were not used!
+WARNING! could be spelling mistake, etc!
+There are 5 unused database options. They are:
+Option left: name:-enhanced_pressure_aux_mg_coarse_ksp_max_it value: 200 source: code
+Option left: name:-enhanced_pressure_aux_mg_coarse_ksp_norm_type value: unpreconditioned source: code
+Option left: name:-enhanced_pressure_aux_mg_coarse_ksp_rtol value: 1e-10 source: code
+Option left: name:-enhanced_pressure_aux_mg_coarse_ksp_type value: gmres source: code
+Option left: name:-enhanced_pressure_aux_mg_coarse_pc_type value: jacobi source: code
+</system-out>
+	</testcase>
+	<testcase name="fsi_pressure_operators_mpi2" classname="fsi_pressure_operators_mpi2" time="0.129891" status="run">
+		<properties>
+			<property name="cmake_labels" value="core;mpi-failure;rank-2"/>
+		</properties>
+		<system-out>PCD physical matrices: four ALE/time generations including disabled convection, stable handles, exact mass/Laplace/convection, max_error=3.97763e-16, independent Stokes mass-limit actions=6 max_error=2.06789e-15
+PCD physical matrices: four ALE/time generations including disabled convection, stable handles, exact mass/Laplace/convection, max_error=3.97763e-16, independent Stokes mass-limit actions=6 max_error=2.06789e-15
+PCD enhancements: exact Robin quadrature, ALE velocity mass, stabilized blended action max_error=8.46431e-16, Robin=1.29694e-16, enhanced Stokes=7.64809e-13
+PCD enhancements: exact Robin quadrature, ALE velocity mass, stabilized blended action max_error=8.46431e-16, Robin=1.29694e-16, enhanced Stokes=7.64809e-13
+PCD uniform-viscosity collectives and empty fluid owners passed
+WARNING! There are options you set that were not used!
+WARNING! could be spelling mistake, etc!
+There are 5 unused database options. They are:
+Option left: name:-enhanced_pressure_aux_mg_coarse_ksp_max_it value: 200 source...
+[This part of the test output was removed since it exceeds the threshold of 1024 bytes.]
+</system-out>
+	</testcase>
+	<testcase name="pc_rcr_port_mpi1" classname="pc_rcr_port_mpi1" time="0.128458" status="run">
+		<properties>
+			<property name="cmake_labels" value="core;mpi-failure;rank-1"/>
+		</properties>
+		<system-out>rcr_adaptive_verification reused_generation=1 fresh_jacobians=2 reused_user_updates=0 recovered_generation=2
+RCR single/multi-port full inverse, nontranspose coupling, port-only/empty ranks and refresh passed
+</system-out>
+	</testcase>
+	<testcase name="pc_rcr_port_mpi2" classname="pc_rcr_port_mpi2" time="0.135632" status="run">
+		<properties>
+			<property name="cmake_labels" value="core;mpi-failure;rank-2"/>
+		</properties>
+		<system-out>rcr_adaptive_verification reused_generation=1 fresh_jacobians=2 reused_user_updates=0 recovered_generation=2
+RCR single/multi-port full inverse, nontranspose coupling, port-only/empty ranks and refresh passed
+</system-out>
+	</testcase>
+	<testcase name="pc_rcr_port_mpi4" classname="pc_rcr_port_mpi4" time="0.155599" status="run">
+		<properties>
+			<property name="cmake_labels" value="core;mpi-failure;rank-4"/>
+		</properties>
+		<system-out>rcr_adaptive_verification reused_generation=1 fresh_jacobians=2 reused_user_updates=0 recovered_generation=2
+RCR single/multi-port full inverse, nontranspose coupling, port-only/empty ranks and refresh passed
+</system-out>
+	</testcase>
+	<testcase name="ghost_overlap_mpi1" classname="ghost_overlap_mpi1" time="0.13125" status="run">
+		<properties>
+			<property name="cmake_labels" value="rank-1"/>
+		</properties>
+		<system-out>ghost_overlap coo=0 empty_owner=0 ranks=1 passed
+ghost_overlap coo=1 empty_owner=0 ranks=1 passed
+</system-out>
+	</testcase>
+	<testcase name="adaptive_pc_mpi1" classname="adaptive_pc_mpi1" time="0.126776" status="run">
+		<properties>
+			<property name="cmake_labels" value="rank-1"/>
+		</properties>
+		<system-out>pc_rebuild_retry previous_ksp_reason=-3 retained_acceptance=1 newton_used=0 newton_remaining=1000 snes_functions_used=0 snes_functions_remaining=10000
+pc_rebuild_retry previous_ksp_reason=-3 retained_acceptance=1 newton_used=1 newton_remaining=3 snes_functions_used=1 snes_functions_remaining=9
+pc_rebuild_retry previous_ksp_reason=-3 retained_acceptance=1 newton_used=1 newton_remaining=9 snes_functions_used=1 snes_functions_remaining=3
+pc_rebuild_retry previous_ksp_reason=-3 retained_acceptance=1 newton_used=1 newton_remaining=4 snes_functions_used=1 snes_functions_remaining=4
+pc_rebuild_retry previous_ksp_reason=-3 retained_acceptance=1 newton_used=1 newton_remaining=4 snes_functions_used=1 snes_functions_remaining=4
+linear_residual solve=1 norm=7.6918507455342553e-16 rhs_norm=3.4641016151377544 protocol_hash=cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc step=1 newton=1 attempt=1 pc_attempt=1 requested_rtol=0.0001 requested_atol=1e-14 base_rtol=9.9999999999999998e-13 forcing=1 ksp_reason=3 ...
+[This part of the test output was removed since it exceeds the threshold of 1024 bytes.]
+</system-out>
+	</testcase>
+	<testcase name="ghost_overlap_mpi2" classname="ghost_overlap_mpi2" time="0.148764" status="run">
+		<properties>
+			<property name="cmake_labels" value="rank-2"/>
+		</properties>
+		<system-out>ghost_overlap coo=0 empty_owner=0 ranks=2 passed
+ghost_overlap coo=0 empty_owner=1 ranks=2 passed
+ghost_overlap coo=1 empty_owner=0 ranks=2 passed
+ghost_overlap coo=1 empty_owner=1 ranks=2 passed
+</system-out>
+	</testcase>
+	<testcase name="adaptive_pc_mpi2" classname="adaptive_pc_mpi2" time="0.128899" status="run">
+		<properties>
+			<property name="cmake_labels" value="rank-2"/>
+		</properties>
+		<system-out>pc_rebuild_retry previous_ksp_reason=-3 retained_acceptance=1 newton_used=0 newton_remaining=1000 snes_functions_used=0 snes_functions_remaining=10000
+pc_rebuild_retry previous_ksp_reason=-3 retained_acceptance=1 newton_used=1 newton_remaining=3 snes_functions_used=1 snes_functions_remaining=9
+pc_rebuild_retry previous_ksp_reason=-3 retained_acceptance=1 newton_used=1 newton_remaining=9 snes_functions_used=1 snes_functions_remaining=3
+pc_rebuild_retry previous_ksp_reason=-3 retained_acceptance=1 newton_used=1 newton_remaining=4 snes_functions_used=1 snes_functions_remaining=4
+pc_rebuild_retry previous_ksp_reason=-3 retained_acceptance=1 newton_used=1 newton_remaining=4 snes_functions_used=1 snes_functions_remaining=4
+linear_residual solve=1 norm=7.6918507455342553e-16 rhs_norm=3.4641016151377544 protocol_hash=cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc step=1 newton=1 attempt=1 pc_attempt=1 requested_rtol=0.0001 requested_atol=1e-14 base_rtol=9.9999999999999998e-13 forcing=1 ksp_reason=3 ...
+[This part of the test output was removed since it exceeds the threshold of 1024 bytes.]
+</system-out>
+	</testcase>
+	<testcase name="ghost_overlap_mpi4" classname="ghost_overlap_mpi4" time="0.189011" status="run">
+		<properties>
+			<property name="cmake_labels" value="rank-4"/>
+		</properties>
+		<system-out>ghost_overlap coo=0 empty_owner=0 ranks=4 passed
+ghost_overlap coo=0 empty_owner=1 ranks=4 passed
+ghost_overlap coo=1 empty_owner=0 ranks=4 passed
+ghost_overlap coo=1 empty_owner=1 ranks=4 passed
+</system-out>
+	</testcase>
+	<testcase name="adaptive_pc_mpi4" classname="adaptive_pc_mpi4" time="0.147595" status="run">
+		<properties>
+			<property name="cmake_labels" value="rank-4"/>
+		</properties>
+		<system-out>pc_rebuild_retry previous_ksp_reason=-3 retained_acceptance=1 newton_used=0 newton_remaining=1000 snes_functions_used=0 snes_functions_remaining=10000
+pc_rebuild_retry previous_ksp_reason=-3 retained_acceptance=1 newton_used=1 newton_remaining=3 snes_functions_used=1 snes_functions_remaining=9
+pc_rebuild_retry previous_ksp_reason=-3 retained_acceptance=1 newton_used=1 newton_remaining=9 snes_functions_used=1 snes_functions_remaining=3
+pc_rebuild_retry previous_ksp_reason=-3 retained_acceptance=1 newton_used=1 newton_remaining=4 snes_functions_used=1 snes_functions_remaining=4
+pc_rebuild_retry previous_ksp_reason=-3 retained_acceptance=1 newton_used=1 newton_remaining=4 snes_functions_used=1 snes_functions_remaining=4
+linear_residual solve=1 norm=7.6918507455342553e-16 rhs_norm=3.4641016151377544 protocol_hash=cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc step=1 newton=1 attempt=1 pc_attempt=1 requested_rtol=0.0001 requested_atol=1e-14 base_rtol=9.9999999999999998e-13 forcing=1 ksp_reason=3 ...
+[This part of the test output was removed since it exceeds the threshold of 1024 bytes.]
+</system-out>
+	</testcase>
+	<testcase name="parallel_hdf5" classname="parallel_hdf5" time="0.0692542" status="run">
+		<properties>
+			<property name="cmake_labels" value="rank-1"/>
+		</properties>
+		<system-out>Parallel HDF5 ownership, empty selections, mixed topology, collective failures and publication passed on 1 ranks
+</system-out>
+	</testcase>
+	<testcase name="parallel_hdf5_mpi" classname="parallel_hdf5_mpi" time="0.126799" status="run">
+		<properties>
+			<property name="cmake_labels" value="rank-2"/>
+		</properties>
+		<system-out>Parallel HDF5 ownership, empty selections, mixed topology, collective failures and publication passed on 2 ranks
+</system-out>
+	</testcase>
+	<testcase name="scalar_p2_verification" classname="scalar_p2_verification" time="3.54195" status="run">
+		<properties>
+			<property name="cmake_labels" value="core;rank-1;rank-2"/>
+		</properties>
+		<system-out>[
+  {
+    "degree": 2.0,
+    "dofs": 81.0,
+    "area": 0.9999999999999994,
+    "integral": 3.4999999999994866,
+    "true_residual": 1.1606196656951106e-10,
+    "scalar_step": 0.0,
+    "time": 0.0,
+    "accepted_dt": 0.0,
+    "evaluation_time": 0.0,
+    "time_order": 1.0,
+    "l2_error": 3.953788284423985e-12,
+    "h1_error": 6.11817876006853e-11
+  },
+  {
+    "degree": 2.0,
+    "dofs": 81.0,
+    "area": 1.0000000000000004,
+    "integral": 3.4999999999995737,
+    "true_residual": 1.1628028791992495e-10,
+    "scalar_step": 0.0,
+    "time": 0.0,
+    "accepted_dt": 0.0,
+    "evaluation_time": 0.0,
+    "time_order": 1.0,
+    "l2_error": 4.502884698313514e-12,
+    "h1_error": 6.701317217749032e-11
+  },
+  {
+    "degree": 2.0,
+    "dofs": 81.0,
+    "area": 0.9999999999999981,
+    "integral": 0.4049647187125892,
+    "true_residual": 9.733177299554194e-12,
+    "scalar_step": 0.0,
+    "time": 0.0,
+    "accepted_dt": 0.0,
+    "evaluation_time": 0.0,
+    "time_order": 1.0,
+    "l2_error": 0.004035944397612729,
+    "h1_erro...
+[This part of the test output was removed since it exceeds the threshold of 1024 bytes.]
+</system-out>
+	</testcase>
+	<testcase name="scalar_p2_time" classname="scalar_p2_time" time="7.16459" status="run">
+		<properties>
+			<property name="cmake_labels" value="core;rank-1;rank-2"/>
+		</properties>
+		<system-out>[
+  {
+    "case": "order-be-0.5-8",
+    "ranks": 1,
+    "degree": 2.0,
+    "dofs": 81.0,
+    "area": 0.9999999999999994,
+    "integral": 2.547050625584239,
+    "true_residual": 1.369756811211989e-10,
+    "scalar_step": 8.0,
+    "time": 0.32,
+    "accepted_dt": 0.03999999999999998,
+    "evaluation_time": 0.32,
+    "time_order": 1.0,
+    "l2_error": 0.006501504763245402,
+    "h1_error": 0.015729817776065982
+  },
+  {
+    "case": "order-be-0.5-16",
+    "ranks": 1,
+    "degree": 2.0,
+    "dofs": 81.0,
+    "area": 0.9999999999999994,
+    "integral": 2.544332633145759,
+    "true_residual": 1.2004246011362443e-10,
+    "scalar_step": 16.0,
+    "time": 0.32,
+    "accepted_dt": 0.02,
+    "evaluation_time": 0.32,
+    "time_order": 1.0,
+    "l2_error": 0.0033066414921004454,
+    "h1_error": 0.00799895337344281,
+    "l2_order": 0.9754070301160188
+  },
+  {
+    "case": "order-be-0.5-32",
+    "ranks": 1,
+    "degree": 2.0,
+    "dofs": 81.0,
+    "area": 0.9999999999999994,
+    "integral": 2.5429389128644875,
+    "true_residual...
+[This part of the test output was removed since it exceeds the threshold of 1024 bytes.]
+</system-out>
+	</testcase>
+	<testcase name="scalar_p2_restart" classname="scalar_p2_restart" time="6.95231" status="run">
+		<properties>
+			<property name="cmake_labels" value="core;rank-1;rank-2"/>
+		</properties>
+		<system-out>[
+  {
+    "case": "be-1",
+    "ranks": 1,
+    "degree": 2.0,
+    "dofs": 81.0,
+    "area": 0.9999999999999994,
+    "integral": 2.5466045197942884,
+    "true_residual": 1.2003695879455177e-10,
+    "scalar_step": 9.0,
+    "time": 0.32,
+    "accepted_dt": 0.020000000000000018,
+    "evaluation_time": 0.32,
+    "time_order": 1.0,
+    "l2_error": 0.005995543974597906,
+    "h1_error": 0.014499780906825332
+  },
+  {
+    "case": "be-1-partial2",
+    "ranks": 1,
+    "degree": 2.0,
+    "dofs": 81.0,
+    "area": 0.9999999999999994,
+    "integral": 3.234279922093644,
+    "true_residual": 1.4358185390875035e-10,
+    "scalar_step": 2.0,
+    "time": 0.08,
+    "accepted_dt": 0.05,
+    "evaluation_time": 0.08,
+    "time_order": 1.0,
+    "l2_error": 0.003899905508176794,
+    "h1_error": 0.009579066239931227
+  },
+  {
+    "case": "be-1",
+    "ranks": 1,
+    "degree": 2.0,
+    "dofs": 81.0,
+    "area": 0.9999999999999994,
+    "integral": 2.5466045197942884,
+    "true_residual": 1.2003695879455177e-10,
+    "scalar_step": 9.0,
+    "t...
+[This part of the test output was removed since it exceeds the threshold of 1024 bytes.]
+</system-out>
+	</testcase>
+	<testcase name="scalar_p2_failure" classname="scalar_p2_failure" time="4.40659" status="run">
+		<properties>
+			<property name="cmake_labels" value="core;rank-1;rank-2"/>
+		</properties>
+		<system-out>[
+  {
+    "case": "be-1",
+    "ranks": 1,
+    "degree": 2.0,
+    "dofs": 81.0,
+    "area": 0.9999999999999994,
+    "integral": 3.2340331388414745,
+    "true_residual": 1.7472373422275598e-10,
+    "scalar_step": 2.0,
+    "time": 0.08,
+    "accepted_dt": 0.04,
+    "evaluation_time": 0.08,
+    "time_order": 1.0,
+    "l2_error": 0.0036218499022545357,
+    "h1_error": 0.008870066443290553
+  },
+  {
+    "case": "be-1",
+    "ranks": 1,
+    "degree": 2.0,
+    "dofs": 81.0,
+    "area": 0.9999999999999994,
+    "integral": 3.225903253656121,
+    "true_residual": 1.375729739995894e-09,
+    "scalar_step": 3.0,
+    "time": 0.0825,
+    "accepted_dt": 0.0025,
+    "evaluation_time": 0.0825,
+    "time_order": 1.0,
+    "l2_error": 0.0035613118916115773,
+    "h1_error": 0.008690311289046881
+  },
+  {
+    "case": "replay-be-1",
+    "ranks": 1,
+    "degree": 2.0,
+    "dofs": 81.0,
+    "area": 0.9999999999999994,
+    "integral": 3.225903253656121,
+    "true_residual": 1.375729739995894e-09,
+    "scalar_step": 3.0,
+    "time": 0.0825,...
+[This part of the test output was removed since it exceeds the threshold of 1024 bytes.]
+</system-out>
+	</testcase>
+	<testcase name="scalar_materials_space" classname="scalar_materials_space" time="5.8948" status="run">
+		<properties>
+			<property name="cmake_labels" value="core;rank-1;rank-2"/>
+		</properties>
+		<system-out>{"status": "passed", "checks": "space", "cases": 27, "commands": 54, "evidence": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/scalar-materials-space/evidence.json"}
+</system-out>
+	</testcase>
+	<testcase name="scalar_materials_restart" classname="scalar_materials_restart" time="1.43884" status="run">
+		<properties>
+			<property name="cmake_labels" value="core;rank-1;rank-2"/>
+		</properties>
+		<system-out>{"status": "passed", "checks": "restart", "cases": 2, "commands": 10, "evidence": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/scalar-materials-restart/evidence.json"}
+</system-out>
+	</testcase>
+	<testcase name="scalar_materials_failure" classname="scalar_materials_failure" time="2.33393" status="run">
+		<properties>
+			<property name="cmake_labels" value="core;rank-1;rank-2"/>
+		</properties>
+		<system-out>{"status": "passed", "checks": "failure", "cases": 14, "commands": 17, "evidence": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/scalar-materials-failure/evidence.json"}
+</system-out>
+	</testcase>
+	<testcase name="scalar_assembly" classname="scalar_assembly" time="2.00065" status="run">
+		<properties>
+			<property name="cmake_labels" value="core;mpi-failure;rank-1;rank-2"/>
+		</properties>
+		<system-out>{"status": "passed", "checks": "assembly", "cases": 12, "commands": 15, "evidence": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/scalar-assembly/evidence.json"}
+</system-out>
+	</testcase>
+	<testcase name="scalar_capacity" classname="scalar_capacity" time="1.36398" status="run">
+		<properties>
+			<property name="cmake_labels" value="core;rank-1;rank-2"/>
+		</properties>
+		<system-out>{"status": "passed", "cases": 6, "commands": 12, "evidence": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/scalar_capacity/evidence.json"}
+</system-out>
+	</testcase>
+	<testcase name="scalar_capacity_restart" classname="scalar_capacity_restart" time="3.49158" status="run">
+		<properties>
+			<property name="cmake_labels" value="core;rank-1;rank-2"/>
+		</properties>
+		<system-out>{"status": "passed", "checks": "capacity-restart", "cases": 20, "commands": 29, "evidence": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/scalar_capacity_restart/evidence.json"}
+</system-out>
+	</testcase>
+	<testcase name="scalar_reaction" classname="scalar_reaction" time="2.40037" status="run">
+		<properties>
+			<property name="cmake_labels" value="core;rank-1;rank-2"/>
+		</properties>
+		<system-out>{"status": "passed", "cases": 10, "commands": 22, "evidence": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/scalar_reaction/evidence.json"}
+</system-out>
+	</testcase>
+	<testcase name="scalar_reaction_restart" classname="scalar_reaction_restart" time="4.80498" status="run">
+		<properties>
+			<property name="cmake_labels" value="core;rank-1;rank-2"/>
+		</properties>
+		<system-out>{"status": "passed", "checks": "reaction-restart", "cases": 26, "commands": 37, "evidence": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/scalar_reaction_restart/evidence.json"}
+</system-out>
+	</testcase>
+	<testcase name="scalar_affine_capacity" classname="scalar_affine_capacity" time="1.37369" status="run">
+		<properties>
+			<property name="cmake_labels" value="core;rank-1;rank-2"/>
+		</properties>
+		<system-out>{"status": "passed", "cases": 6, "commands": 12, "evidence": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/scalar_affine_capacity/evidence.json"}
+</system-out>
+	</testcase>
+	<testcase name="scalar_affine_capacity_restart" classname="scalar_affine_capacity_restart" time="5.75348" status="run">
+		<properties>
+			<property name="cmake_labels" value="core;rank-1;rank-2"/>
+		</properties>
+		<system-out>{"status": "passed", "checks": "affine-capacity-restart", "cases": 33, "commands": 43, "evidence": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/scalar_affine_capacity_restart/evidence.json"}
+</system-out>
+	</testcase>
+	<testcase name="scalar_affine_reaction" classname="scalar_affine_reaction" time="2.97132" status="run">
+		<properties>
+			<property name="cmake_labels" value="core;rank-1;rank-2"/>
+		</properties>
+		<system-out>{"status": "passed", "cases": 11, "commands": 24, "evidence": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/scalar_affine_reaction/evidence.json"}
+</system-out>
+	</testcase>
+	<testcase name="scalar_affine_reaction_restart" classname="scalar_affine_reaction_restart" time="13.9948" status="run">
+		<properties>
+			<property name="cmake_labels" value="core;rank-1;rank-2"/>
+		</properties>
+		<system-out>{"status": "passed", "checks": "affine-reaction-restart", "cases": 55, "commands": 97, "evidence": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/scalar_affine_reaction_restart/evidence.json"}
+</system-out>
+	</testcase>
+	<testcase name="scalar_affine_diffusion" classname="scalar_affine_diffusion" time="3.00066" status="run">
+		<properties>
+			<property name="cmake_labels" value="core;rank-1;rank-2"/>
+		</properties>
+		<system-out>{"status": "passed", "cases": 13, "commands": 26, "evidence": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/scalar_affine_diffusion/evidence.json"}
+</system-out>
+	</testcase>
+	<testcase name="scalar_affine_diffusion_restart" classname="scalar_affine_diffusion_restart" time="18.6475" status="run">
+		<properties>
+			<property name="cmake_labels" value="core;rank-1;rank-2"/>
+		</properties>
+		<system-out>{"status": "passed", "checks": "affine-diffusion-restart", "cases": 95, "commands": 143, "evidence": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/scalar_affine_diffusion_restart/evidence.json"}
+</system-out>
+	</testcase>
+	<testcase name="scalar_affine_robin" classname="scalar_affine_robin" time="2.76741" status="run">
+		<properties>
+			<property name="cmake_labels" value="core;rank-1;rank-2"/>
+		</properties>
+		<system-out>{"status": "passed", "cases": 12, "commands": 24, "evidence": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/scalar_affine_robin/evidence.json"}
+</system-out>
+	</testcase>
+	<testcase name="scalar_affine_robin_restart" classname="scalar_affine_robin_restart" time="28.2847" status="run">
+		<properties>
+			<property name="cmake_labels" value="core;rank-1;rank-2"/>
+		</properties>
+		<system-out>{"status": "passed", "checks": "affine-robin-restart", "cases": 139, "commands": 193, "evidence": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/scalar_affine_robin_restart/evidence.json"}
+</system-out>
+	</testcase>
+	<testcase name="scalar_cubic_data" classname="scalar_cubic_data" time="1.67371" status="run">
+		<properties>
+			<property name="cmake_labels" value="core;rank-1;rank-2"/>
+		</properties>
+		<system-out>{"status": "passed", "checks": "cubic-data", "cases": 7, "commands": 14, "evidence": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/scalar_cubic_data/evidence.json"}
+</system-out>
+	</testcase>
+	<testcase name="scalar_cubic_data_restart" classname="scalar_cubic_data_restart" time="22.3365" status="run">
+		<properties>
+			<property name="cmake_labels" value="core;rank-1;rank-2"/>
+		</properties>
+		<system-out>{"status": "passed", "checks": "cubic-data-restart", "cases": 104, "commands": 146, "evidence": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/scalar_cubic_data_restart/evidence.json"}
+</system-out>
+	</testcase>
+	<testcase name="p2_space_oracles" classname="p2_space_oracles" time="0.00180547" status="run">
+		<properties>
+			<property name="cmake_labels" value="rank-1"/>
+		</properties>
+		<system-out>P2 entity identities, shared owners, remote adjacency and boundary tags passed
+</system-out>
+	</testcase>
+	<testcase name="tri_p2_oracles" classname="tri_p2_oracles" time="0.00126521" status="run">
+		<properties>
+			<property name="cmake_labels" value="core;rank-1"/>
+		</properties>
+		<system-out>P2 nodal interpolation, six polynomial values/gradients edge traces and consistent mass passed
+</system-out>
+	</testcase>
+	<testcase name="scalar_operator_oracles" classname="scalar_operator_oracles" time="0.00157796" status="run">
+		<properties>
+			<property name="cmake_labels" value="core;rank-1"/>
+		</properties>
+		<system-out>Scalar P1/P2/Q1 basis, isotropic/tensor cell/trace operators, affine diffusion/capacity/Robin, geometry and rejected inputs passed
+</system-out>
+	</testcase>
+	<testcase name="scalar_space_oracles" classname="scalar_space_oracles" time="0.0751755" status="run">
+		<properties>
+			<property name="cmake_labels" value="core;rank-1"/>
+		</properties>
+		<system-out>Scalar space independent entity/layout oracles passed on 1 rank(s)
+</system-out>
+	</testcase>
+	<testcase name="scalar_space_oracles_mpi2" classname="scalar_space_oracles_mpi2" time="0.132033" status="run">
+		<properties>
+			<property name="cmake_labels" value="core;rank-2"/>
+		</properties>
+		<system-out>Scalar space independent entity/layout oracles passed on 2 rank(s)
+</system-out>
+	</testcase>
+	<testcase name="element2d_oracles" classname="element2d_oracles" time="0.00172172" status="run">
+		<properties>
+			<property name="cmake_labels" value="core;rank-1"/>
+		</properties>
+		<system-out>Tri3 map, Quad4 exact matrices and corner inversion passed
+</system-out>
+	</testcase>
+	<testcase name="fsi_diagnostics" classname="fsi_diagnostics" time="0.073906" status="run">
+		<properties>
+			<property name="cmake_labels" value="rank-1"/>
+		</properties>
+		<system-out>FSI geometry, affine surface and distributed face cancellation passed
+</system-out>
+	</testcase>
+	<testcase name="fsi_diagnostics_mpi" classname="fsi_diagnostics_mpi" time="0.132866" status="run">
+		<properties>
+			<property name="cmake_labels" value="rank-2"/>
+		</properties>
+		<system-out>FSI geometry, affine surface and distributed face cancellation passed
+</system-out>
+	</testcase>
+	<testcase name="fsi_periodic" classname="fsi_periodic" time="5.50238" status="run">
+		<properties>
+			<property name="cmake_labels" value="rank-1;rank-2;rank-4"/>
+		</properties>
+		<system-out>1/2/4 rank fields, nonconvergence, definition rejection and cycle continuation passed
+</system-out>
+	</testcase>
+	<testcase name="fsi_tube" classname="fsi_tube" time="129.046" status="run">
+		<properties>
+			<property name="cmake_labels" value="rank-1;rank-2;rank-4"/>
+		</properties>
+		<system-out>arterial_block_run {"grid": "s24-r3-w2-a6", "mode": "direct", "label": "full-direct", "steps_requested": 32, "execution_budget_seconds": 130, "exit_code": 0, "wall_seconds": 0.8156281089999879, "log_sha256": "5815ee43e054105802da93562a2d1f12458be1e42848f4f1f061f90831608f38", "steps": 32, "corrections": 64, "worst_ratio": 0.01462178568612555, "within_target": 64, "outer_iterations": 64, "linear_seconds": 0.285893672, "status": "passed"}
+arterial_block_run {"grid": "s24-r3-w2-a6", "mode": "physics_lower", "label": "full-physics_lower", "steps_requested": 32, "execution_budget_seconds": 130, "exit_code": 0, "wall_seconds": 2.3182416039999794, "log_sha256": "ee6b1b4b3217ba802e00c8f57408c22c309ca38a1f90be8fe977641581512f05", "steps": 32, "corrections": 64, "worst_ratio": 0.49945346949932173, "within_target": 64, "outer_iterations": 3078, "linear_seconds": 1.772103088, "field_relative_peaks": {"fluid_velocity": 4.290296087515529e-12, "fluid_pressure": 2.397964694697102e-15, "fluid_mesh_displacement": 2.996395751061...
+[This part of the test output was removed since it exceeds the threshold of 1024 bytes.]
+</system-out>
+	</testcase>
+	<testcase name="fsi_tube_wall_support" classname="fsi_tube_wall_support" time="5.54486" status="run">
+		<properties>
+			<property name="cmake_labels" value="rank-1;rank-2;rank-4"/>
+		</properties>
+		<system-out>{"wall_support": {"be": {"peak_energy": 6.46764845565027e-09, "mpi_error": 1.713039432527097e-17}, "bdf2": {"peak_energy": 4.1872880502459304e-09, "mpi_error": 3.469446951953614e-17}, "generalized_alpha": {"peak_energy": 4.111038449667598e-09, "mpi_error": 9.728329253277934e-15}}}
+</system-out>
+	</testcase>
+	<testcase name="fsi_tube_rcr" classname="fsi_tube_rcr" time="9.41536" status="run">
+		<properties>
+			<property name="cmake_labels" value="rank-1;rank-2;rank-4"/>
+		</properties>
+		<system-out>{"rcr": {"be": {"mpi": 1.214306433183765e-17, "restart": 0.0, "circuit_residual": 6.071532165918825e-18}, "bdf2": {"mpi": 6.938893903907228e-17, "restart": 0.0, "circuit_residual": 6.938893903907228e-18}, "generalized_alpha": {"mpi": 1.0505485370515544e-14, "restart": 0.0, "circuit_residual": 1.3877787807814457e-17}, "jacobian_relative_error": 8.77631e-09, "hybrid_field_error": 3.6807223935397815e-12, "nodal_coupled_field_error": 2.368105711525459e-12, "added-mass": {"field_error": 9.17052545013064e-12, "restart_error": 1.03711483845359e-12, "true_residual_checks": {"full": 4, "start": 2, "resumed": 2}}, "added-mass-nodal": {"field_error": 5.900613331277782e-12, "restart_error": 6.689926390635037e-13, "true_residual_checks": {"full": 4, "start": 2, "resumed": 2}}, "twolevel": {"field_error": 1.9727247613232635e-11, "restart_error": 2.009614696873996e-12, "true_residual_checks": {"full": 4, "start": 2, "resumed": 2}}, "twolevel-rigid": {"field_error": 1.9733797929077923e-11, "restart_error": 2.0088375407567582...
+[This part of the test output was removed since it exceeds the threshold of 1024 bytes.]
+</system-out>
+	</testcase>
+	<testcase name="fsi_tube_rcr_response" classname="fsi_tube_rcr_response" time="3.85476" status="run">
+		<properties>
+			<property name="cmake_labels" value="rank-1;rank-2"/>
+		</properties>
+		<system-out>{"rcr_harmonic": {"be": {"max_pressure_errors": [0.003954973749030685, 0.0020091997165730333, 0.0010130453206664072], "observed_orders": [0.9770471422939535, 0.9879222590958886], "impedance": [{"real": 6.113560487966516, "imag": -3.584919940928705, "amplitude_error_fraction": -0.021188661082475968, "phase_error_degrees": 2.1836828434913635}, {"real": 6.108093255009594, "imag": -3.740782995029531, "amplitude_error_fraction": -0.010769623054520117, "phase_error_degrees": 1.0859646868797261}, {"real": 6.105088732859634, "imag": -3.8191573106523546, "amplitude_error_fraction": -0.005425381830456266, "phase_error_degrees": 0.5416994371162266}]}, "bdf2": {"max_pressure_errors": [0.0006356239736436675, 0.0002016851082820288, 5.7986160375212076e-05], "observed_orders": [1.65606897505654, 1.7983240476407758], "impedance": [{"real": 6.075559573142879, "imag": -3.8699952254371555, "amplitude_error_fraction": -0.0051260827909650475, "phase_error_degrees": 0.07431832542005572}, {"real": 6.09486402360406, "imag": -3.890993...
+[This part of the test output was removed since it exceeds the threshold of 1024 bytes.]
+</system-out>
+	</testcase>
+	<testcase name="fsi_block_efficiency" classname="fsi_block_efficiency" time="137.391" status="run">
+		<properties>
+			<property name="cmake_labels" value="rank-1;rank-2"/>
+		</properties>
+		<system-out>fsi_block_efficiency_run {"grid": "s24-r3-w2-a6", "scenario": "baseline", "mode": "direct", "label": "quick-direct", "steps_requested": 4, "output_directory": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/fsi_block_efficiency/quick/1796633760077710637/s24-r3-w2-a6/quick-direct", "execution_budget_seconds": 130.0, "status": "passed", "exit_code": 0, "timeout": false, "wall_seconds": 0.2347640919999776, "steps": 4, "corrections": 8, "within_target": 8, "worst_ratio": 0.01462178568612555, "outer_iterations": 8, "omitted_node_observations": 0, "inner_iteration_semantics": "last-call snapshots, not accumulated inner iterations", "linear_seconds": 0.039983251, "setup_seconds": 0.000719888, "schur_setup_seconds": 0.0, "assembly_seconds": 0.040601839, "solve_seconds": 0.08162222400000001, "linear_diagnostic_seconds": 0.00055715, "field_relative_peaks": {"fluid_velocity": 0.0, "fluid_pressure": 0.0, "fluid_mesh_displacement": 0.0, "wall_velocity": 0.0, "wall_displacement": 0.0}, "log_sha256": "fb...
+[This part of the test output was removed since it exceeds the threshold of 1024 bytes.]
+</system-out>
+	</testcase>
+	<testcase name="fsi_flow" classname="fsi_flow" time="4.99585" status="run">
+		<properties>
+			<property name="cmake_labels" value="rank-1;rank-2"/>
+		</properties>
+		<system-out>{"be": {"stage_mass_residual": 5.637851296924623e-18, "secant_mass_residual": 2.298001199052546e-13, "area_displacement_y": 0.00015738422347693612}, "bdf2": {"stage_mass_residual": 5.637851296924623e-18, "secant_mass_residual": 0.0013851289786423375, "area_displacement_y": 0.000155048868787154}, "generalized_alpha": {"stage_mass_residual": 8.673617379884035e-18, "secant_mass_residual": 0.0006625033902744517, "area_displacement_y": 0.00015435041230509253}, "jacobian_relative_error": 1.03742e-07, "retry_accepted_dt": 7.8125e-06}
+</system-out>
+	</testcase>
+	<testcase name="fsi_branched_rcr" classname="fsi_branched_rcr" time="5.74563" status="run">
+		<properties>
+			<property name="cmake_labels" value="rank-1;rank-2"/>
+		</properties>
+		<system-out></system-out>
+	</testcase>
+	<testcase name="fsi_curved_inlet" classname="fsi_curved_inlet" time="2.27253" status="run">
+		<properties>
+			<property name="cmake_labels" value="rank-1;rank-2"/>
+		</properties>
+		<system-out>({'velocity': 2.589942149633373e-15, 'pressure': 1.5459855617905305e-14, 'mesh_displacement': 5.3007321839174115e-18, 'mesh_velocity': 6.158268339717665e-16, 'fluid_algorithmic_acceleration': 1.3153367284246542e-13, 'mesh_algorithmic_acceleration': 9.420242363944453e-14, 'displacement': 8.810413200865605e-18, 'algorithmic_acceleration': 5.72410174815019e-13}, 0.0)
+</system-out>
+	</testcase>
+	<testcase name="fsi_sampled_inlet" classname="fsi_sampled_inlet" time="2.61887" status="run">
+		<properties>
+			<property name="cmake_labels" value="rank-1;rank-2"/>
+		</properties>
+		<system-out>{'be': {'ranks': 1, 'stage_error': 2.168404344971009e-19, 'endpoint_error': 1.734723475976807e-18, 'final_cap_error': 2.168404344971009e-19, 'circuit_residual': 4.336808689942018e-19}, 'bdf2': {'ranks': 2, 'stage_error': 2.168404344971009e-19, 'endpoint_error': 1.734723475976807e-18, 'final_cap_error': 2.168404344971009e-19, 'circuit_residual': 1.3010426069826053e-18}, 'generalized_alpha': {'ranks': 2, 'stage_error': 8.673617379884035e-19, 'endpoint_error': 1.734723475976807e-18, 'final_cap_error': 4.336808689942018e-19, 'circuit_residual': 1.0842021724855044e-18}, 'equivalent_closure_restart_error': 0.0, 'constant_wave_field_error': 0.0}
+</system-out>
+	</testcase>
+	<testcase name="fsi_metric_stabilization" classname="fsi_metric_stabilization" time="2.32456" status="run">
+		<properties>
+			<property name="cmake_labels" value="rank-1;rank-2"/>
+		</properties>
+		<system-out>{'be': {'field_difference': 5.551115123125783e-17, 'stage_mass_residual': 2.6020852139652106e-18}, 'bdf2': {'field_difference': 7.771561172376096e-16, 'stage_mass_residual': 2.6020852139652106e-18}, 'generalized_alpha': {'field_difference': 3.688022109926692e-15, 'stage_mass_residual': 2.6020852139652106e-18}, 'variable_restart_difference': 0.0}
+</system-out>
+	</testcase>
+	<testcase name="fsi_moving_plane_rcr" classname="fsi_moving_plane_rcr" time="8.23845" status="run">
+		<properties>
+			<property name="cmake_labels" value="rank-1;rank-2"/>
+		</properties>
+		<system-out>{'be': {'area_change_fraction': 0.001271270507249067, 'reference_flux_error': 9.282665299353583e-07, 'raw_flux_error': 1.0842021724855044e-19, 'raw_area_error': 0.0, 'field_mpi_error': 5.464378949326942e-15, 'circuit_defect': 3.2959746043559335e-17, 'restart_error': 0.0, 'restart_pressure_error': 0.0}, 'bdf2': {'area_change_fraction': 0.0017682938758329936, 'reference_flux_error': 1.24488232490093e-06, 'raw_flux_error': 0.0, 'raw_area_error': 0.0, 'field_mpi_error': 7.69870278638507e-15, 'circuit_defect': 3.2959746043559335e-17, 'restart_error': 0.0, 'restart_pressure_error': 0.0}, 'generalized_alpha': {'area_change_fraction': 0.001844886255282896, 'reference_flux_error': 1.4481992986865259e-06, 'raw_flux_error': 0.0, 'raw_area_error': 0.0, 'field_mpi_error': 3.702094186763816e-12, 'circuit_defect': 3.2959746043559335e-17, 'restart_error': 0.0, 'restart_pressure_error': 0.0}, 'jacobian_frobenius_ratio': 1.98731e-08, 'axis_1': {'max_field_change': 2.70371919297574e-12, 'raw_flux': -0.0007819224071487821}, 'axi...
+[This part of the test output was removed since it exceeds the threshold of 1024 bytes.]
+</system-out>
+	</testcase>
+	<testcase name="rcr_port_fsi" classname="rcr_port_fsi" time="3.5331" status="run">
+		<properties>
+			<property name="cmake_labels" value="core;rank-1;rank-2"/>
+		</properties>
+		<system-out>{
+  "single": {
+    "direct_circuit_defect": 3.2959746043559335e-17,
+    "moving_area_change": -0.0005197351140650008,
+    "gamg-baseline-two": {
+      "field_error": 2.4075408333601445e-11,
+      "history_error": 6.029621246739225e-13,
+      "circuit_defect": 7.679620828149325e-15,
+      "corrections": 12,
+      "worst_true_residual_ratio": 0.09507589982241775,
+      "outer_iterations": 145,
+      "linear_seconds": 0.022434873,
+      "schur_setup_seconds": 0.005116707999999999,
+      "solve_seconds": 0.053244264,
+      "pc_refreshes": 0,
+      "pc_reuses": 0,
+      "pc_context_refreshes": 0
+    },
+    "split-one": {
+      "field_error": 2.7922997247742387e-11,
+      "history_error": 2.510214258677479e-13,
+      "circuit_defect": 3.903127820947816e-17,
+      "corrections": 12,
+      "worst_true_residual_ratio": 0.09758365456373759,
+      "outer_iterations": 208,
+      "linear_seconds": 0.011748188,
+      "schur_setup_seconds": 0.004338773,
+      "solve_seconds": 0.048102641,
+      "pc_refreshes": 0,
+      "pc...
+[This part of the test output was removed since it exceeds the threshold of 1024 bytes.]
+</system-out>
+	</testcase>
+	<testcase name="advanced_fsi_pc" classname="advanced_fsi_pc" time="4.38907" status="run">
+		<properties>
+			<property name="cmake_labels" value="core;rank-1;rank-2"/>
+		</properties>
+		<system-out>advanced_fsi_run {"mode": "direct", "ranks": 1, "status": "passed", "dofs": 307, "outer_iterations": 6, "linear_seconds": 0.005198573, "max_true_residual_ratio": 9.182731068993757e-06, "field_max_difference": 0.0}
+advanced_fsi_run {"mode": "nodal_field", "ranks": 1, "status": "passed", "dofs": 307, "outer_iterations": 73, "linear_seconds": 0.009211542999999999, "max_true_residual_ratio": 0.002494238981548343, "field_max_difference": 2.831901380062618e-13}
+advanced_fsi_run {"mode": "lsc_field", "ranks": 1, "status": "passed", "dofs": 307, "outer_iterations": 105, "linear_seconds": 0.012203255, "max_true_residual_ratio": 0.0053989860054673875, "field_max_difference": 7.429612480791548e-13}
+advanced_fsi_run {"mode": "bfbt_field", "ranks": 1, "status": "passed", "dofs": 307, "outer_iterations": 88, "linear_seconds": 0.01079414, "max_true_residual_ratio": 0.009257947264879914, "field_max_difference": 5.586642259913788e-13}
+advanced_fsi_run {"mode": "pcd_field", "ranks": 1, "status": "passed", "dofs": 307, "outer_i...
+[This part of the test output was removed since it exceeds the threshold of 1024 bytes.]
+</system-out>
+	</testcase>
+	<testcase name="monolithic_fsi_physical" classname="monolithic_fsi_physical" time="7.76269" status="run">
+		<properties>
+			<property name="cmake_labels" value="core;rank-1;rank-2"/>
+		</properties>
+		<system-out>monolithic_fsi_receipt /home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/monolithic_fsi_physical/1796633931598170554/results.json passed
+</system-out>
+	</testcase>
+	<testcase name="fsi_reservoir_pressure" classname="fsi_reservoir_pressure" time="9.7311" status="run">
+		<properties>
+			<property name="cmake_labels" value="rank-1;rank-2"/>
+		</properties>
+		<system-out>{'manufactured': {'distal_exact': [0.3877266367391514, -0.4872316614323186], 'inlet_exact': [4.093411987980873, -2.748044055030177], 'schemes': {'be': {'max_pressure_errors': [0.0023057918913216707, 0.0011654548786687383, 0.0005859425114665279], 'orders': [0.9843691580938927, 0.9920621210127901], 'frequency_response': [{'steps': 64, 'stage_defect': 1.3877787807814457e-17, 'distal_amplitude': 0.6077187849030203, 'distal_phase_deg': -50.51494397568021, 'distal_complex_error': 0.029302385489811872, 'inlet_complex_error': 0.039213692659863714}, {'steps': 128, 'stage_defect': 1.3877787807814457e-17, 'distal_amplitude': 0.6152125996104285, 'distal_phase_deg': -51.00745960337964, 'distal_complex_error': 0.014602503818425695, 'inlet_complex_error': 0.01950142478174234}, {'steps': 256, 'stage_defect': 1.5612511283791264e-17, 'distal_amplitude': 0.618949113609029, 'distal_phase_deg': -51.249181404513685, 'distal_complex_error': 0.007288922208531617, 'inlet_complex_error': 0.009729949921293543}]}, 'bdf2': {'max_pressure...
+[This part of the test output was removed since it exceeds the threshold of 1024 bytes.]
+</system-out>
+	</testcase>
+	<testcase name="fsi_inlet" classname="fsi_inlet" time="7.4843" status="run">
+		<properties>
+			<property name="cmake_labels" value="rank-1"/>
+		</properties>
+		<system-out>FSI inlet three schemes, startup/endpoints, MPI, histories, diagnostics and Jacobians passed
+</system-out>
+	</testcase>
+	<testcase name="layout_policy_verification" classname="layout_policy_verification" time="0.895563" status="run">
+		<properties>
+			<property name="cmake_labels" value="core;rank-1;rank-2"/>
+		</properties>
+		<system-out>Independent semantic/storage policy and three PC recipes verified
+</system-out>
+	</testcase>
+	<testcase name="scalar2d_space" classname="scalar2d_space" time="7.32126" status="run">
+		<properties>
+			<property name="cmake_labels" value="core;rank-1;rank-2;rank-4"/>
+		</properties>
+		<system-out></system-out>
+	</testcase>
+	<testcase name="scalar2d_time" classname="scalar2d_time" time="23.734" status="run">
+		<properties>
+			<property name="cmake_labels" value="core;rank-1;rank-2;rank-4"/>
+		</properties>
+		<system-out>{'case': 'time-tri-be-0.05', 'scalar_step': 4.0, 'time': 0.2, 'accepted_dt': 0.04999999999999999, 'evaluation_time': 0.2, 'time_order': 1.0, 'area': 0.9999999999999981, 'integral': 2.0510359531255156, 'true_residual': 3.3549636468320304e-11, 'stage_rate_integral': -2.0897782359750225, 'stage_source_integral': -2.0468268826949525, 'stage_boundary_flux': -0.0319081970795938, 'stage_flux_balance': -0.011043156200476245, 'l2_error': 0.004895542601857975, 'h1_error': 0.012069254102430399}
+{'case': 'time-tri-be-0.025', 'scalar_step': 8.0, 'time': 0.2, 'accepted_dt': 0.024999999999999994, 'evaluation_time': 0.2, 'time_order': 1.0, 'area': 0.9999999999999981, 'integral': 2.0490115607010653, 'true_residual': 2.067019949577564e-10, 'stage_rate_integral': -2.0689211762160604, 'stage_source_integral': -2.0468268826949525, 'stage_boundary_flux': -0.016520354966021222, 'stage_flux_balance': -0.005573938555086699, 'l2_error': 0.00254295553348516, 'h1_error': 0.006265714887686238, 'order': 0.9449625360313981}
+{'case': 'time-...
+[This part of the test output was removed since it exceeds the threshold of 1024 bytes.]
+</system-out>
+	</testcase>
+	<testcase name="scalar2d_failure" classname="scalar2d_failure" time="10.1578" status="run">
+		<properties>
+			<property name="cmake_labels" value="core;mpi-failure;rank-1;rank-2;rank-4"/>
+		</properties>
+		<system-out></system-out>
+	</testcase>
+	<testcase name="fsi_pressure_state" classname="fsi_pressure_state" time="9.89154" status="run">
+		<properties>
+			<property name="cmake_labels" value="core;rank-1;rank-2"/>
+		</properties>
+		<system-out>FSI pressure state/history/MPI/Jacobian/retry checks passed
+</system-out>
+	</testcase>
+	<testcase name="fsi_pressure_convergence" classname="fsi_pressure_convergence" time="8.77329" status="run">
+		<properties>
+			<property name="cmake_labels" value="core;rank-1;rank-2"/>
+		</properties>
+		<system-out>{'scheme': 'be', 'h': 0.00025, 'velocity': 5.4353716714869886e-05, 'pressure': 0.005023864660922176, 'mesh_displacement': 2.4163790230630083e-06}
+{'scheme': 'be', 'h': 0.000125, 'velocity': 2.8294466241689493e-05, 'velocity_order': 0.9418587682256824, 'pressure': 0.002607903467534421, 'pressure_order': 0.9459071309581151, 'mesh_displacement': 1.2114592257024088e-06, 'mesh_displacement_order': 0.9961009189324063}
+{'scheme': 'be', 'h': 6.25e-05, 'velocity': 1.4434483247029189e-05, 'velocity_order': 0.9710004619230197, 'pressure': 0.0013295966788537431, 'pressure_order': 0.9719017851168574, 'mesh_displacement': 6.065940852689569e-07, 'mesh_displacement_order': 0.9979425127407913}
+{'scheme': 'bdf2', 'h': 0.0005, 'velocity': 1.4973262525103561e-05, 'pressure': 0.00017720825917542156, 'mesh_displacement': 2.810831082352844e-08}
+{'scheme': 'bdf2', 'h': 0.00025, 'velocity': 3.8371499150404475e-06, 'velocity_order': 1.9642815682155021, 'pressure': 4.930436492691176e-05, 'pressure_order': 1.845658565894802, 'mesh_displ...
+[This part of the test output was removed since it exceeds the threshold of 1024 bytes.]
+</system-out>
+	</testcase>
+	<testcase name="fsi_coo_verification" classname="fsi_coo_verification" time="8.72228" status="run">
+		<properties>
+			<property name="cmake_labels" value="rank-1;rank-2"/>
+		</properties>
+		<system-out>PASS: FSI sparse assembly, 2 threads, solver reuse, MPI, ports, Jacobian, restart and cutback; 37 solves
+</system-out>
+	</testcase>
+	<testcase name="domains_verification" classname="domains_verification" time="2.15569" status="run">
+		<properties>
+			<property name="cmake_labels" value="rank-1;rank-2"/>
+		</properties>
+		<system-out>assembled Jacobian 1 relative Frobenius error 3.78107e-10
+domains 1 cells 48 51 interface nodes 9
+assembled Jacobian 2 relative Frobenius error 4.09238e-10
+domains 2 cells 48 51 interface nodes 9
+independent FSI domains passed
+</system-out>
+	</testcase>
+	<testcase name="rigid_tube_verification" classname="rigid_tube_verification" time="0.585448" status="run">
+		<properties>
+			<property name="cmake_labels" value="rank-1;rank-2"/>
+		</properties>
+		<system-out>{"sectors": 12, "level": 0, "nodes": 75, "tetrahedra": 216, "ranks": 1, "flow": 0.004191612973856333, "circle_flow_relative_error": 0.06738547890776769, "polygon_continuum_flow_lower_bound": 0.0034184953864014977, "polygon_continuum_flow_upper_bound": 0.003926990816987242, "net_outward_flux": 2.6020852139652106e-18, "volume": 6.0, "measured_pressure_drop": 0.006854964534201897, "measured_pressure_drop_relative_error": 0.6572517732899051, "volume_average_flow": 0.003368511478753651, "mean_to_end_flow_relative_difference": 0.20960107457907412, "maximum_transverse_velocity": 4.839165853735451e-05}
+{"sectors": 12, "level": 1, "nodes": 425, "tetrahedra": 1728, "ranks": 1, "flow": 0.003874577198518746, "circle_flow_relative_error": 0.013347018343350059, "polygon_continuum_flow_lower_bound": 0.0034184953864014977, "polygon_continuum_flow_upper_bound": 0.003926990816987242, "net_outward_flux": -1.734723475976807e-18, "volume": 6.0, "measured_pressure_drop": 0.014490647289322634, "measured_pressure_drop_relative_error...
+[This part of the test output was removed since it exceeds the threshold of 1024 bytes.]
+</system-out>
+	</testcase>
+	<testcase name="womersley_flow" classname="womersley_flow" time="3.3355" status="run">
+		<properties>
+			<property name="cmake_labels" value="rank-1;rank-2"/>
+		</properties>
+		<system-out>Evidence in /home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/womersley_flow/tmpyiroo3ly
+Womersley smoke, exact uniform pressure and restart passed. MPI max field difference 5.149960319306146e-19 restart 0.0
+</system-out>
+	</testcase>
+	<testcase name="elastic_fsi_verification" classname="elastic_fsi_verification" time="0.880838" status="run">
+		<properties>
+			<property name="cmake_labels" value="rank-1;rank-2"/>
+		</properties>
+		<system-out>elastic FSI passed: common interface geometry/velocity, force balance, load response, full Jacobian, MPI
+</system-out>
+	</testcase>
+	<testcase name="rigid_fsi_verification" classname="rigid_fsi_verification" time="0.515186" status="run">
+		<properties>
+			<property name="cmake_labels" value="core;rank-1;rank-2"/>
+		</properties>
+		<system-out>FSI passed: added mass, body balance, pressure-driven motion, full Jv and 1/2 rank
+</system-out>
+	</testcase>
+	<testcase name="solid_verification" classname="solid_verification" time="0.662512" status="run">
+		<properties>
+			<property name="cmake_labels" value="core;rank-1;rank-2"/>
+		</properties>
+		<system-out>static tip_displacement=0.009999999999999983 reaction_x=-0.9999999999999979 displacement_max_error=2.255140518769849e-17
+unload tip_displacement=-0.005896875360863303 reaction_x=0.7247877437468887
+solid verification passed
+</system-out>
+	</testcase>
+	<testcase name="lame_wall" classname="lame_wall" time="0.80629" status="run">
+		<properties>
+			<property name="cmake_labels" value="core;rank-1;rank-2"/>
+		</properties>
+		<system-out>Evidence in /home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/lame_wall/tmpfi7xc33p
+Hydrostatic patch 1 rank(s), max displacement error 6.572975670693371e-18
+Hydrostatic patch 2 rank(s), max displacement error 1.691355389077387e-17
+</system-out>
+	</testcase>
+	<testcase name="fluid_verification" classname="fluid_verification" time="1.53253" status="run">
+		<properties>
+			<property name="cmake_labels" value="core;rank-1;rank-2"/>
+		</properties>
+		<system-out>stokes 4 inlet_flow=0.07812499999999999 outlet_flow=0.07812499999999999 pressure_drop=0.5022123340017299 velocity_l2_error=0.01420832527905367 divergence_l2=0.03225095805868305
+steady 4 inlet_flow=0.07812499999999999 outlet_flow=0.07812499999999999 pressure_drop=0.5022094352373334 velocity_l2_error=0.01420827778727165 divergence_l2=0.03225087623144599
+transient 4 inlet_flow=0.07812499999999999 outlet_flow=0.07812499999999999 pressure_drop=0.5357968943956015 velocity_l2_error=0.01332090246552728 divergence_l2=0.02926634085554222
+stokes 8 inlet_flow=0.08203124999999994 outlet_flow=0.08203124999999994 pressure_drop=0.7640606573335536 velocity_l2_error=0.004598439995645432 divergence_l2=0.01260033070318551
+fluid verification passed
+</system-out>
+	</testcase>
+	<testcase name="poisson_verification" classname="poisson_verification" time="0.762783" status="run">
+		<properties>
+			<property name="cmake_labels" value="core;rank-1"/>
+		</properties>
+		<system-out>PASS: L2 order=2.000000, H1 order=1.000000, affine L2=1.060e-11
+PASS: true residual, nonzero lifting, VTU tags, 64-bit IDs, solver/geometry failure propagation
+PASS: independent UInt64/LittleEndian binary decoder, exact arrays, compact/full boundary maps, volume-only, mixed 2D offsets
+</system-out>
+	</testcase>
+	<testcase name="poisson_parallel" classname="poisson_parallel" time="1.63479" status="run">
+		<properties>
+			<property name="cmake_labels" value="core;rank-1;rank-2"/>
+		</properties>
+		<system-out>PASS: 1/2 rank max difference=3.553e-15; local HDF5 input, topology/owner/numbering/order, weighted partition reports/identity, ghost values, field IS, integrals and MPI failure exit
+</system-out>
+	</testcase>
+</testsuite>

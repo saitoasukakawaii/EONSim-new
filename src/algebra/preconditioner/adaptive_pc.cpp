@@ -1,0 +1,224 @@
+#include "adaptive_pc.hpp"
+#include <algorithm>
+#include <chrono>
+#include <cmath>
+#include <cstring>
+#include <limits>
+#include <stdexcept>
+
+namespace eonsim::nonlinear_detail {
+namespace {
+// The diagonal block uses the same local numbering for rows and columns.
+// For MPIAIJ keep the two sums separate, matching PETSc's abs(A) row sum
+// plus abs(B) row sum, including the order at a drift threshold.
+template<bool Diagonal>
+PetscErrorCode sample_block(Mat block,AdaptivePcState& pc) {
+    PetscObjectId id=0;
+    PetscObjectState graph=0;
+    if constexpr(Diagonal) {
+        PetscCall(PetscObjectGetId(reinterpret_cast<PetscObject>(block),&id));
+        PetscCall(MatGetNonzeroState(block,&graph));
+    }
+    const bool locate=Diagonal&&(graph!=pc.diagonal_graph||id!=pc.diagonal_id);
+    const PetscInt *offsets=nullptr,*columns=nullptr;
+    PetscInt rows=0;
+    PetscBool done=PETSC_FALSE;
+    PetscCall(MatGetRowIJ(block,0,PETSC_FALSE,PETSC_FALSE,&rows,&offsets,&columns,&done));
+    if(!done)return PETSC_ERR_SUP;
+    const PetscScalar* values=nullptr;
+    // No allocation or throwing calls while either array is borrowed.
+    PetscErrorCode error=static_cast<std::size_t>(rows)==pc.current_row_sum.size()?
+        MatSeqAIJGetArrayRead(block,&values):PETSC_ERR_ARG_SIZ;
+    if(!error) {
+        for(PetscInt i=0;i<rows;++i) {
+            const PetscInt begin=offsets[i],end=offsets[i+1];
+            double sum=0;
+            for(PetscInt p=begin;p<end;++p) sum+=std::abs(values[p]);
+            if constexpr(Diagonal) {
+                if(locate) {
+                    PetscInt p=begin;
+                    while(p<end&&columns[p]!=i) ++p;
+                    pc.diagonal_slots[i]=p==end?-1:p;
+                }
+                const auto slot=pc.diagonal_slots[i];
+                pc.current_diagonal[i]=slot<0?0.:values[slot];
+                pc.current_row_sum[i]=sum;
+            } else pc.current_row_sum[i]+=sum;
+        }
+        error=MatSeqAIJRestoreArrayRead(block,&values);
+    }
+    PetscCall(MatRestoreRowIJ(block,0,PETSC_FALSE,PETSC_FALSE,&rows,&offsets,&columns,&done));
+    if(error)return error;
+    if constexpr(Diagonal) {
+        pc.diagonal_graph=graph;
+        pc.diagonal_id=id;
+    }
+    return PETSC_SUCCESS;
+}
+
+PetscErrorCode sample_cpu_aij(Mat matrix,AdaptivePcState& pc) {
+    Mat owned=matrix,remote=nullptr;
+    if(pc.distributed_aij) PetscCall(MatMPIAIJGetSeqAIJ(matrix,&owned,&remote,nullptr));
+    PetscCall(sample_block<true>(owned,pc));
+    if(remote) PetscCall(sample_block<false>(remote,pc));
+    return PETSC_SUCCESS;
+}
+}
+
+void AdaptivePcState::initialize(MPI_Comm comm,Mat matrix,bool eligible,KSP solver) {
+    PetscBool requested=PETSC_FALSE;
+    EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-nonlinear_adaptive_pc",&requested,nullptr));
+    EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-nonlinear_pc_max_reuse",&maximum_reuse,nullptr));
+    EONSIM_PETSC(PetscOptionsGetReal(nullptr,nullptr,"-nonlinear_pc_change_tolerance",&change_tolerance,nullptr));
+    EONSIM_PETSC(PetscOptionsGetReal(nullptr,nullptr,"-nonlinear_pc_iteration_growth",&iteration_growth,nullptr));
+    EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-nonlinear_pc_probe_interval",&probe_interval,nullptr));
+    KSPType type=nullptr; EONSIM_PETSC(KSPGetType(solver,&type));
+    const double settings[]={static_cast<double>(requested),static_cast<double>(maximum_reuse),
+        change_tolerance,iteration_growth,static_cast<double>(probe_interval)};
+    double low[5]{},high[5]{};
+    MPI_Allreduce(settings,low,5,MPI_DOUBLE,MPI_MIN,comm);
+    MPI_Allreduce(settings,high,5,MPI_DOUBLE,MPI_MAX,comm);
+    bool valid=std::equal(low,low+5,high)&&probe_interval>=1&&probe_interval<=1000&&maximum_reuse>=1&&maximum_reuse<=1000&&
+        std::isfinite(change_tolerance)&&change_tolerance>0&&change_tolerance<=1&&
+        std::isfinite(iteration_growth)&&iteration_growth>=1;
+    PetscBool post=PETSC_FALSE;
+    EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-nonlinear_verify_postsolve",&post,nullptr));
+    valid=valid&&(!requested||(eligible&&type&&
+        (post||std::strcmp(type,KSPFGMRES)==0||std::strcmp(type,KSPPIPEFGMRES)==0)));
+    PetscBool seq=PETSC_FALSE,mpi=PETSC_FALSE,optimized=PETSC_TRUE;
+    if(requested) {
+        EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-nonlinear_pc_aij_probe",&optimized,nullptr));
+        EONSIM_PETSC(PetscObjectTypeCompare(reinterpret_cast<PetscObject>(matrix),MATSEQAIJ,&seq));
+        EONSIM_PETSC(PetscObjectTypeCompare(reinterpret_cast<PetscObject>(matrix),MATMPIAIJ,&mpi));
+    }
+    // One rank requesting the reference code, or a different backend, keeps
+    // every rank on the collective PETSc implementation.
+    int bad[]={!valid,!optimized||(!seq&&!mpi)},any[2]{};
+    if(MPI_Allreduce(bad,any,2,MPI_INT,MPI_MAX,comm)!=MPI_SUCCESS)
+        throw std::runtime_error("Adaptive PC backend agreement failed");
+    if(any[0]) throw std::runtime_error("Adaptive PC requires default Newton, fresh Jacobians, flexible GMRES or verified postsolve, no manual PC lag/reuse/EW, and identical valid policy options");
+    enabled=requested;
+    cpu_aij=enabled&&!any[1];
+    distributed_aij=cpu_aij&&mpi;
+    if(cpu_aij) {
+        PetscInt rows=0;
+        EONSIM_PETSC(MatGetLocalSize(matrix,&rows,nullptr));
+        diagonal_slots.resize(rows);
+        current_diagonal.resize(rows); current_row_sum.resize(rows);
+        reference_diagonal.resize(rows); reference_row_sum.resize(rows);
+    } else if(enabled) {
+        EONSIM_PETSC(MatCreateVecs(matrix,diagonal.put(),nullptr));
+        EONSIM_PETSC(VecDuplicate(diagonal.get(),row_sum.put()));
+    }
+}
+
+void AdaptivePcState::begin_solve(const std::vector<double>& context) {
+    rebuilds=reuses=drift_rebuilds=age_rebuilds=iteration_rebuilds=context_rebuilds=0;
+    matrix_probes=deferred_probes=0;
+    monitor_seconds=0; pending=false; failed_reuse=false;
+    if(!enabled) return;
+    // Without a physical time-coefficient token only intra-solve reuse is
+    // permitted. A new caller cannot accidentally reuse unknown history.
+    if(context.empty()||context!=time_context) {
+        force=true;
+        context_trigger=ready;
+    }
+    time_context=context;
+}
+
+bool AdaptivePcState::decide(Mat matrix) {
+    const auto start=std::chrono::steady_clock::now();
+    const bool mandatory=!ready||force||age>=maximum_reuse||iteration_trigger;
+    if(probe_interval>1) {
+        // Any rank may invalidate its physical context. Reach agreement before
+        // skipping the matrix sample or entering a collective PETSc operation.
+        const int need_probe=mandatory||(age+1)%probe_interval==0;
+        int any_probe=0;
+        MPI_Allreduce(&need_probe,&any_probe,1,MPI_INT,MPI_MAX,PetscObjectComm(reinterpret_cast<PetscObject>(matrix)));
+        if(!any_probe) {
+            ++deferred_probes; ++reuses;
+            pending=true; pending_rebuild=false;
+            monitor_seconds+=std::chrono::duration<double>(std::chrono::steady_clock::now()-start).count();
+            return false;
+        }
+    }
+    ++matrix_probes;
+    PetscInt local_size=0;
+    const PetscScalar *diag=nullptr,*rows=nullptr;
+    PetscErrorCode sample_error=PETSC_SUCCESS;
+    if(cpu_aij) {
+        sample_error=sample_cpu_aij(matrix,*this);
+        local_size=static_cast<PetscInt>(current_diagonal.size());
+        diag=current_diagonal.data(); rows=current_row_sum.data();
+    } else {
+        EONSIM_PETSC(MatGetDiagonal(matrix,diagonal.get()));
+        EONSIM_PETSC(MatGetRowSumAbs(matrix,row_sum.get()));
+        EONSIM_PETSC(VecGetLocalSize(diagonal.get(),&local_size));
+        EONSIM_PETSC(VecGetArrayRead(diagonal.get(),&diag));
+        EONSIM_PETSC(VecGetArrayRead(row_sum.get(),&rows));
+    }
+    double drift=0;
+    if(ready) for(PetscInt i=0;i<local_size;++i) {
+        const auto relative=[](double value,double reference,double scale) {
+            if(!std::isfinite(value)||!std::isfinite(reference)) return std::numeric_limits<double>::infinity();
+            if(!std::isfinite(scale)) return std::numeric_limits<double>::infinity();
+            return scale>0?std::abs(value/scale-reference/scale):0.;
+        };
+        // Stabilized pressure diagonals may be tiny compared with the
+        // velocity-pressure couplings in the same row. Normalize both
+        // samples by that row's absolute sum, not by a near-zero diagonal;
+        // unrelated physical fields still never share one global scale.
+        const double scale=std::max(std::abs(rows[i]),std::abs(reference_row_sum[i]));
+        drift=std::max({drift,relative(diag[i],reference_diagonal[i],scale),
+                       relative(rows[i],reference_row_sum[i],scale)});
+    }
+    double local[]={drift,static_cast<double>(mandatory),static_cast<double>(sample_error!=PETSC_SUCCESS)},global[3]{};
+    if(MPI_Allreduce(local,global,3,MPI_DOUBLE,MPI_MAX,PetscObjectComm(reinterpret_cast<PetscObject>(matrix)))!=MPI_SUCCESS)
+        throw std::runtime_error("Adaptive PC drift reduction failed");
+    if(global[2])throw std::runtime_error("Adaptive PC could not read assembled AIJ coefficients");
+    const bool rebuild=global[1]!=0||global[0]>change_tolerance;
+    if(rebuild) {
+        if(cpu_aij) {
+            reference_diagonal.swap(current_diagonal);
+            reference_row_sum.swap(current_row_sum);
+        } else {
+            reference_diagonal.resize(local_size); reference_row_sum.resize(local_size);
+            for(PetscInt i=0;i<local_size;++i) {
+                reference_diagonal[i]=diag[i]; reference_row_sum[i]=rows[i];
+            }
+        }
+        if(ready&&global[0]>change_tolerance) ++drift_rebuilds;
+        if(ready&&age>=maximum_reuse) ++age_rebuilds;
+        if(iteration_trigger) ++iteration_rebuilds;
+        if(context_trigger) ++context_rebuilds;
+        ++rebuilds;
+        age=0; force=false; iteration_trigger=false; context_trigger=false;
+    } else ++reuses;
+    if(!cpu_aij) {
+        EONSIM_PETSC(VecRestoreArrayRead(row_sum.get(),&rows));
+        EONSIM_PETSC(VecRestoreArrayRead(diagonal.get(),&diag));
+    }
+    pending=true; pending_rebuild=rebuild;
+    monitor_seconds+=std::chrono::duration<double>(std::chrono::steady_clock::now()-start).count();
+    return rebuild;
+}
+
+PetscErrorCode AdaptivePcState::complete(KSP solver) {
+    if(!enabled||!pending) return PETSC_SUCCESS;
+    KSPConvergedReason reason; PetscInt iterations=0;
+    PetscCall(KSPGetConvergedReason(solver,&reason));
+    PetscCall(KSPGetIterationNumber(solver,&iterations));
+    pending=false;
+    failed_reuse=!pending_rebuild&&reason==KSP_DIVERGED_ITS;
+    if(reason<=0) { ready=false; force=true; return PETSC_SUCCESS; }
+    ready=true;
+    if(pending_rebuild) reference_iterations=iterations;
+    else {
+        ++age;
+        const double threshold=std::max(static_cast<double>(reference_iterations+2),
+                                         iteration_growth*reference_iterations);
+        if(iterations>threshold) iteration_trigger=true;
+    }
+    return PETSC_SUCCESS;
+}
+}

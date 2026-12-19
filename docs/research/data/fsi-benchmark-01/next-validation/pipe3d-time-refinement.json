@@ -1,0 +1,2867 @@
+{
+  "raw_script_output_sha256": "19ef2fe1aabde49bb35c2f0f61cd41a96ff4dbe60d4a320830c0f4f006417539",
+  "eonsim_source_commit": "926c8bae0cb66c1130a8bd296fc998d366a83d05",
+  "verification_dispatch": {
+    "model": "gpt-6.2-sol",
+    "reasoning_effort": "ultra",
+    "existing_dispatch_receipt": "772-vs-926c8ba-endpoints.json"
+  },
+  "slurm_candidates": {
+    "h": {
+      "job_id": 816,
+      "state": "COMPLETED",
+      "exit_code": "0:0",
+      "elapsed": "00:05:05"
+    },
+    "h2": {
+      "job_id": 828,
+      "state": "COMPLETED",
+      "exit_code": "0:0",
+      "elapsed": "00:10:07"
+    },
+    "h4": {
+      "job_id": 829,
+      "state": "COMPLETED",
+      "exit_code": "0:0",
+      "elapsed": "00:14:08"
+    }
+  },
+  "matched_time_grid_monotone_rms_reduction_pairs": 0,
+  "matched_time_grid_pairs": 48,
+  "svfsi": {
+    "official": {
+      "job": 772,
+      "directory": "/home/shuoxing/workspace/fsi-benchmark-01-sol-evidence/official-pipe3d-bound.3ft7xbS0/07-fsi/ale/03-pipe_3D/32-procs",
+      "dt": 0.0001,
+      "native_endpoint_roster": 80,
+      "raw_deck_sha256": "7020b3da010b238ee16dd8de0fa43fb513fd988b40727f47a83bd42f4ee96798",
+      "deck_with_time_grid_masked_sha256": "73017e37ff07f65b3ee32bb81ef86c482617b7f44150c78f7c07661f8c231ef9",
+      "elf": "cece46d013002e20e03b68db88a0d596a75d5568b0f62d30ec7c7d6ae1dcfa26",
+      "solver_source": "7bdb74cdd517310d6bf32c0bb7d42072aeac8658",
+      "mesh_source": "c38514ff7d7128583ec530971080dd0fac8026bf"
+    },
+    "h": {
+      "job": 779,
+      "directory": "/home/shuoxing/workspace/fsi-benchmark-01-sol-evidence/svfsi-772-reference-A.dHUMkysY/07-fsi/ale/03-pipe_3D/32-procs",
+      "dt": 0.0001,
+      "native_endpoint_roster": 80,
+      "raw_deck_sha256": "9ebf7ed84cea3aa3eb243d58c2854f73e8c241d3811a6d3480a4c9a1651f24fe",
+      "deck_with_time_grid_masked_sha256": "5fb3b1d00eb0cb622d2d3e3001cf0afdeb432c3a12b4b59022eb90375edb24b5",
+      "elf": "cece46d013002e20e03b68db88a0d596a75d5568b0f62d30ec7c7d6ae1dcfa26",
+      "solver_source": "7bdb74cdd517310d6bf32c0bb7d42072aeac8658",
+      "mesh_source": "c38514ff7d7128583ec530971080dd0fac8026bf"
+    },
+    "h2": {
+      "job": 780,
+      "directory": "/home/shuoxing/workspace/fsi-benchmark-01-sol-evidence/svfsi-772-reference-B.4Dsd0oLS/07-fsi/ale/03-pipe_3D/32-procs",
+      "dt": 5e-05,
+      "native_endpoint_roster": 160,
+      "raw_deck_sha256": "408ae1abca9e31a862abae890ac8b5ebac105ce02e28a1149b1f9ef7db1b9439",
+      "deck_with_time_grid_masked_sha256": "5fb3b1d00eb0cb622d2d3e3001cf0afdeb432c3a12b4b59022eb90375edb24b5",
+      "elf": "cece46d013002e20e03b68db88a0d596a75d5568b0f62d30ec7c7d6ae1dcfa26",
+      "solver_source": "7bdb74cdd517310d6bf32c0bb7d42072aeac8658",
+      "mesh_source": "c38514ff7d7128583ec530971080dd0fac8026bf"
+    },
+    "h4": {
+      "job": 798,
+      "directory": "/home/shuoxing/workspace/fsi-benchmark-01-sol-evidence/svfsi-772-reference-full-dt4.OMVDqn3p/07-fsi/ale/03-pipe_3D/32-procs",
+      "dt": 2.5e-05,
+      "native_endpoint_roster": 320,
+      "raw_deck_sha256": "cfc9bb18a6cc42bb1f01e39327b81a64cbce3aa564c3c2e169308b99a30e5e8c",
+      "deck_with_time_grid_masked_sha256": "5fb3b1d00eb0cb622d2d3e3001cf0afdeb432c3a12b4b59022eb90375edb24b5",
+      "elf": "cece46d013002e20e03b68db88a0d596a75d5568b0f62d30ec7c7d6ae1dcfa26",
+      "solver_source": "7bdb74cdd517310d6bf32c0bb7d42072aeac8658",
+      "mesh_source": "c38514ff7d7128583ec530971080dd0fac8026bf"
+    }
+  },
+  "eonsim": {
+    "h": {
+      "directory": "/home/shuoxing/workspace/EONSim-pipe3d-next-run.nqgwoIvH/runs/startup-svfsi8",
+      "dt": 0.0001,
+      "native_endpoint_roster": 8,
+      "verified_declared_rank_vtu_files": 512,
+      "field_acceptance_count": 32,
+      "raw_deck_sha256": "cc089897ff256393edb0e09212be19a4e7b0b4050d4550c16b36d753455d966e",
+      "deck_with_time_grid_masked_sha256": "1a914549f48980ebb3530e220e09df317c15175809931fbbc25d23619cd5f140",
+      "launch_with_stop_masked": [
+        "mpirun",
+        "-n",
+        "32",
+        "--map-by",
+        "core",
+        "--bind-to",
+        "core",
+        "--report-bindings",
+        "/home/shuoxing/workspace/EONSim-pipe3d-next-run.nqgwoIvH/build-startup-fixed/eonsim",
+        "-case",
+        "official_pipe3d_comparison.yaml",
+        "-partition",
+        "/home/shuoxing/workspace/EONSim-pipe3d-next-run.nqgwoIvH/case/part32",
+        "-ksp_type",
+        "preonly",
+        "-pc_type",
+        "lu",
+        "-pc_factor_mat_solver_type",
+        "superlu_dist",
+        "-solver_report",
+        "-linear_report",
+        "-snes_monitor",
+        "-snes_converged_reason",
+        "-ksp_converged_reason",
+        "-stop_after"
+      ],
+      "elf": "ee24bf0c8929ea0d10e43b9838d76a8e2b40b4f53c71ce8f263a226df7bb869b",
+      "partition_check_sha256": "adec4c63223794d94e31442def293e9b8e84c4e596cca20703ed372cf18eb7eb"
+    },
+    "h2": {
+      "directory": "/home/shuoxing/workspace/EONSim-pipe3d-next-run.nqgwoIvH/runs/startup-half16",
+      "dt": 5e-05,
+      "native_endpoint_roster": 16,
+      "verified_declared_rank_vtu_files": 1024,
+      "field_acceptance_count": 64,
+      "raw_deck_sha256": "470635246dd32d450f485d8a7044622d8ae1e8ff0905647224827b3188df11d6",
+      "deck_with_time_grid_masked_sha256": "1a914549f48980ebb3530e220e09df317c15175809931fbbc25d23619cd5f140",
+      "launch_with_stop_masked": [
+        "mpirun",
+        "-n",
+        "32",
+        "--map-by",
+        "core",
+        "--bind-to",
+        "core",
+        "--report-bindings",
+        "/home/shuoxing/workspace/EONSim-pipe3d-next-run.nqgwoIvH/build-startup-fixed/eonsim",
+        "-case",
+        "official_pipe3d_comparison.yaml",
+        "-partition",
+        "/home/shuoxing/workspace/EONSim-pipe3d-next-run.nqgwoIvH/case/part32",
+        "-ksp_type",
+        "preonly",
+        "-pc_type",
+        "lu",
+        "-pc_factor_mat_solver_type",
+        "superlu_dist",
+        "-solver_report",
+        "-linear_report",
+        "-snes_monitor",
+        "-snes_converged_reason",
+        "-ksp_converged_reason",
+        "-stop_after"
+      ],
+      "elf": "ee24bf0c8929ea0d10e43b9838d76a8e2b40b4f53c71ce8f263a226df7bb869b",
+      "partition_check_sha256": "adec4c63223794d94e31442def293e9b8e84c4e596cca20703ed372cf18eb7eb"
+    },
+    "h4": {
+      "directory": "/home/shuoxing/workspace/EONSim-pipe3d-next-run.nqgwoIvH/runs/startup-quarter32",
+      "dt": 2.5e-05,
+      "native_endpoint_roster": 32,
+      "verified_declared_rank_vtu_files": 2048,
+      "field_acceptance_count": 128,
+      "raw_deck_sha256": "d014aed27dbe6e4d4aa1e8a52bd5f04349be9cefa5c0412dcd1fa868d69b8bcf",
+      "deck_with_time_grid_masked_sha256": "1a914549f48980ebb3530e220e09df317c15175809931fbbc25d23619cd5f140",
+      "launch_with_stop_masked": [
+        "mpirun",
+        "-n",
+        "32",
+        "--map-by",
+        "core",
+        "--bind-to",
+        "core",
+        "--report-bindings",
+        "/home/shuoxing/workspace/EONSim-pipe3d-next-run.nqgwoIvH/build-startup-fixed/eonsim",
+        "-case",
+        "official_pipe3d_comparison.yaml",
+        "-partition",
+        "/home/shuoxing/workspace/EONSim-pipe3d-next-run.nqgwoIvH/case/part32",
+        "-ksp_type",
+        "preonly",
+        "-pc_type",
+        "lu",
+        "-pc_factor_mat_solver_type",
+        "superlu_dist",
+        "-solver_report",
+        "-linear_report",
+        "-snes_monitor",
+        "-snes_converged_reason",
+        "-ksp_converged_reason",
+        "-stop_after"
+      ],
+      "elf": "ee24bf0c8929ea0d10e43b9838d76a8e2b40b4f53c71ce8f263a226df7bb869b",
+      "partition_check_sha256": "adec4c63223794d94e31442def293e9b8e84c4e596cca20703ed372cf18eb7eb"
+    }
+  },
+  "common_endpoints": [
+    {
+      "step": 1,
+      "time": 0.0001,
+      "sv_native_steps": {
+        "official": 1,
+        "h": 1,
+        "h2": 2,
+        "h4": 4
+      },
+      "sv_restart_times": {
+        "official": 0.0001,
+        "h": 0.0001,
+        "h2": 0.0001,
+        "h4": 0.0001
+      },
+      "official_772_to_tight_779": {
+        "fluid_velocity": {
+          "absolute_rms": 3.2625856917247255e-10,
+          "relative_l2": 1.966185806695857e-10,
+          "absolute_l2": 1.82750934726502e-09
+        },
+        "pressure": {
+          "absolute_rms": 1.503859586321315e-07,
+          "relative_l2": 1.3823011709884678e-11,
+          "absolute_l2": 8.423740280438259e-07
+        },
+        "wall_velocity": {
+          "absolute_rms": 6.710382511647119e-11,
+          "relative_l2": 5.112622981269796e-11,
+          "absolute_l2": 2.494864784922949e-10
+        },
+        "wall_displacement": {
+          "absolute_rms": 3.425090483104687e-15,
+          "relative_l2": 5.112622099759808e-11,
+          "absolute_l2": 1.2734203477433569e-14
+        },
+        "ale_displacement": {
+          "absolute_rms": 3.333405874671636e-13,
+          "relative_l2": 6.346685541236318e-09,
+          "absolute_l2": 1.8671786643464906e-12
+        },
+        "interface_displacement": {
+          "absolute_rms": 5.6041493601018714e-15,
+          "relative_l2": 6.096568561540407e-11,
+          "absolute_l2": 4.4415082222089327e-14
+        }
+      },
+      "sv_h_to_h2": {
+        "fluid_velocity": {
+          "absolute_rms": 0.21840117413867613,
+          "relative_l2": 0.11797982049800289,
+          "absolute_l2": 1.223355414708175
+        },
+        "pressure": {
+          "absolute_rms": 4551.406196368619,
+          "relative_l2": 0.6872283976319128,
+          "absolute_l2": 25494.31081047411
+        },
+        "wall_velocity": {
+          "absolute_rms": 0.3427690551974179,
+          "relative_l2": 0.21137355721211729,
+          "absolute_l2": 1.2743870318704706
+        },
+        "wall_displacement": {
+          "absolute_rms": 6.217349893971198e-06,
+          "relative_l2": 0.09128575804411744,
+          "absolute_l2": 2.3115593304986962e-05
+        },
+        "ale_displacement": {
+          "absolute_rms": 4.753822910418196e-06,
+          "relative_l2": 0.08359881447056117,
+          "absolute_l2": 2.6628130645173133e-05
+        },
+        "interface_displacement": {
+          "absolute_rms": 1.0978840817465323e-05,
+          "relative_l2": 0.1076770822104737,
+          "absolute_l2": 8.70116205471884e-05
+        }
+      },
+      "sv_h2_to_h4": {
+        "fluid_velocity": {
+          "absolute_rms": 0.13010464182159343,
+          "relative_l2": 0.07003434484774301,
+          "absolute_l2": 0.7287699742403903
+        },
+        "pressure": {
+          "absolute_rms": 1306.7556610366278,
+          "relative_l2": 0.1657775096163125,
+          "absolute_l2": 7319.67957559905
+        },
+        "wall_velocity": {
+          "absolute_rms": 0.31255417528562063,
+          "relative_l2": 0.17170986690699933,
+          "absolute_l2": 1.162050604339284
+        },
+        "wall_displacement": {
+          "absolute_rms": 4.648007625270076e-06,
+          "relative_l2": 0.06447341129618916,
+          "absolute_l2": 1.7280908389666873e-05
+        },
+        "ale_displacement": {
+          "absolute_rms": 3.2921257669908412e-06,
+          "relative_l2": 0.054880103502494934,
+          "absolute_l2": 1.8440559666548697e-05
+        },
+        "interface_displacement": {
+          "absolute_rms": 5.550768774215739e-06,
+          "relative_l2": 0.05200293214270999,
+          "absolute_l2": 4.399202013739985e-05
+        }
+      },
+      "sv_adjacency": {
+        "fluid_velocity": {
+          "adjacent_difference_ratio": 1.6786578178983018,
+          "observed_order_indicator": 0.7473081774263899
+        },
+        "pressure": {
+          "adjacent_difference_ratio": 3.4829818091303038,
+          "observed_order_indicator": 1.800322938056409
+        },
+        "wall_velocity": {
+          "adjacent_difference_ratio": 1.096670856769666,
+          "observed_order_indicator": 0.13313059542410485
+        },
+        "wall_displacement": {
+          "adjacent_difference_ratio": 1.3376376278233697,
+          "observed_order_indicator": 0.4196873361966853
+        },
+        "ale_displacement": {
+          "adjacent_difference_ratio": 1.4439979657166668,
+          "observed_order_indicator": 0.530068709778724
+        },
+        "interface_displacement": {
+          "adjacent_difference_ratio": 1.9778955427694804,
+          "observed_order_indicator": 0.98396623605264
+        }
+      },
+      "eon_native_steps": {
+        "h": 1,
+        "h2": 2,
+        "h4": 4
+      },
+      "eon_h_to_h2": {
+        "fluid_velocity": {
+          "absolute_rms": 0.21923117419252963,
+          "relative_l2": 0.11845386842582967,
+          "absolute_l2": 1.228004588706869
+        },
+        "pressure": {
+          "absolute_rms": 4554.139611485428,
+          "relative_l2": 0.6881488642098642,
+          "absolute_l2": 25509.621800430923
+        },
+        "wall_velocity": {
+          "absolute_rms": 0.33958383369971606,
+          "relative_l2": 0.2099825550102713,
+          "absolute_l2": 1.2625446414657464
+        },
+        "wall_displacement": {
+          "absolute_rms": 6.146677820976282e-06,
+          "relative_l2": 0.09051333176281368,
+          "absolute_l2": 2.285284037564726e-05
+        },
+        "ale_displacement": {
+          "absolute_rms": 4.673576884832867e-06,
+          "relative_l2": 0.0823400957370331,
+          "absolute_l2": 2.6178639426566914e-05
+        },
+        "interface_displacement": {
+          "absolute_rms": 1.0758274243616537e-05,
+          "relative_l2": 0.10581917626758845,
+          "absolute_l2": 8.526354391977313e-05
+        }
+      },
+      "eon_h2_to_h4": {
+        "fluid_velocity": {
+          "absolute_rms": 0.13269685564969333,
+          "relative_l2": 0.07146958513023954,
+          "absolute_l2": 0.7432900373087044
+        },
+        "pressure": {
+          "absolute_rms": 1303.752210988118,
+          "relative_l2": 0.1655739285586571,
+          "absolute_l2": 7302.856008170255
+        },
+        "wall_velocity": {
+          "absolute_rms": 0.30992133902540675,
+          "relative_l2": 0.17096875436143383,
+          "absolute_l2": 1.1522619366162818
+        },
+        "wall_displacement": {
+          "absolute_rms": 4.528426052309501e-06,
+          "relative_l2": 0.06309766506421023,
+          "absolute_l2": 1.683631397975476e-05
+        },
+        "ale_displacement": {
+          "absolute_rms": 3.2441981093419735e-06,
+          "relative_l2": 0.054227870414791296,
+          "absolute_l2": 1.8172097009558618e-05
+        },
+        "interface_displacement": {
+          "absolute_rms": 5.442602662097533e-06,
+          "relative_l2": 0.05121074174686345,
+          "absolute_l2": 4.313476126461233e-05
+        }
+      },
+      "eon_adjacency": {
+        "fluid_velocity": {
+          "adjacent_difference_ratio": 1.652120339394314,
+          "observed_order_indicator": 0.7243187755735296
+        },
+        "pressure": {
+          "adjacent_difference_ratio": 3.4931021194846763,
+          "observed_order_indicator": 1.8045088199788617
+        },
+        "wall_velocity": {
+          "adjacent_difference_ratio": 1.0957097525700792,
+          "observed_order_indicator": 0.13186568699950113
+        },
+        "wall_displacement": {
+          "adjacent_difference_ratio": 1.3573541336379935,
+          "observed_order_indicator": 0.4407971689437686
+        },
+        "ale_displacement": {
+          "adjacent_difference_ratio": 1.4405954036453148,
+          "observed_order_indicator": 0.5266652063556918
+        },
+        "interface_displacement": {
+          "adjacent_difference_ratio": 1.9766782386187254,
+          "observed_order_indicator": 0.9830780499602311
+        }
+      },
+      "matched_time_grid_eon_vs_sv": {
+        "h": {
+          "fluid_velocity": {
+            "absolute_rms": 0.01069391919139312,
+            "relative_l2": 0.006444652836376813,
+            "absolute_l2": 0.05990106966611632
+          },
+          "pressure": {
+            "absolute_rms": 6.702886499868891,
+            "relative_l2": 0.0006161085743684933,
+            "absolute_l2": 37.54564290291887
+          },
+          "wall_velocity": {
+            "absolute_rms": 0.002022144792927976,
+            "relative_l2": 0.001540666857908972,
+            "absolute_l2": 0.007518167295433333
+          },
+          "wall_displacement": {
+            "absolute_rms": 1.0321364047237227e-07,
+            "relative_l2": 0.0015406668579090743,
+            "absolute_l2": 3.8373978903776845e-07
+          },
+          "ale_displacement": {
+            "absolute_rms": 6.149560811723773e-08,
+            "relative_l2": 0.0011708543750014835,
+            "absolute_l2": 3.444623659542511e-07
+          },
+          "interface_displacement": {
+            "absolute_rms": 1.7159630925175802e-07,
+            "relative_l2": 0.0018667394407590433,
+            "absolute_l2": 1.3599680691389278e-06
+          }
+        },
+        "h2": {
+          "fluid_velocity": {
+            "absolute_rms": 0.01585619633768475,
+            "relative_l2": 0.008565481413178255,
+            "absolute_l2": 0.08881712162438175
+          },
+          "pressure": {
+            "absolute_rms": 15.006705174552987,
+            "relative_l2": 0.0022659005823455025,
+            "absolute_l2": 84.05876985149192
+          },
+          "wall_velocity": {
+            "absolute_rms": 0.005365614681491002,
+            "relative_l2": 0.003308784864500389,
+            "absolute_l2": 0.019948912144848275
+          },
+          "wall_displacement": {
+            "absolute_rms": 2.577856053488665e-07,
+            "relative_l2": 0.0037849171750734974,
+            "absolute_l2": 9.584255856184687e-07
+          },
+          "ale_displacement": {
+            "absolute_rms": 1.4477622570247605e-07,
+            "relative_l2": 0.0025459763773961587,
+            "absolute_l2": 8.109515909547139e-07
+          },
+          "interface_displacement": {
+            "absolute_rms": 4.157683135816183e-07,
+            "relative_l2": 0.004077727296202264,
+            "absolute_l2": 3.2951269936765773e-06
+          }
+        },
+        "h4": {
+          "fluid_velocity": {
+            "absolute_rms": 0.019008224786531146,
+            "relative_l2": 0.010231983663340712,
+            "absolute_l2": 0.10647293819871026
+          },
+          "pressure": {
+            "absolute_rms": 20.60193790189522,
+            "relative_l2": 0.0026136010430111906,
+            "absolute_l2": 115.39998530301798
+          },
+          "wall_velocity": {
+            "absolute_rms": 0.009252041411055172,
+            "relative_l2": 0.005082852589822427,
+            "absolute_l2": 0.034398325676705074
+          },
+          "wall_displacement": {
+            "absolute_rms": 4.189105271161229e-07,
+            "relative_l2": 0.0058107888128715885,
+            "absolute_l2": 1.5574747345945123e-06
+          },
+          "ale_displacement": {
+            "absolute_rms": 2.262628866700574e-07,
+            "relative_l2": 0.0037718275418669863,
+            "absolute_l2": 1.2673921220751307e-06
+          },
+          "interface_displacement": {
+            "absolute_rms": 6.44816297945512e-07,
+            "relative_l2": 0.006041025946232406,
+            "absolute_l2": 5.110422126735137e-06
+          }
+        }
+      }
+    },
+    {
+      "step": 2,
+      "time": 0.0002,
+      "sv_native_steps": {
+        "official": 2,
+        "h": 2,
+        "h2": 4,
+        "h4": 8
+      },
+      "sv_restart_times": {
+        "official": 0.0002,
+        "h": 0.0002,
+        "h2": 0.0002,
+        "h4": 0.00020000000000000004
+      },
+      "official_772_to_tight_779": {
+        "fluid_velocity": {
+          "absolute_rms": 8.009144420496128e-09,
+          "relative_l2": 2.283574738209782e-09,
+          "absolute_l2": 4.48625344283742e-08
+        },
+        "pressure": {
+          "absolute_rms": 4.5789392746841784e-06,
+          "relative_l2": 7.061213149859989e-10,
+          "absolute_l2": 2.564853498336952e-05
+        },
+        "wall_velocity": {
+          "absolute_rms": 1.2767865764042682e-09,
+          "relative_l2": 3.705359563101308e-10,
+          "absolute_l2": 4.746987018704926e-09
+        },
+        "wall_displacement": {
+          "absolute_rms": 6.541387647379135e-14,
+          "relative_l2": 2.1583232037687387e-10,
+          "absolute_l2": 2.432033890415337e-13
+        },
+        "ale_displacement": {
+          "absolute_rms": 4.76103667412774e-12,
+          "relative_l2": 2.2881608829364307e-08,
+          "absolute_l2": 2.6668537922878025e-11
+        },
+        "interface_displacement": {
+          "absolute_rms": 1.0194692360080702e-13,
+          "relative_l2": 2.9660170170309345e-10,
+          "absolute_l2": 8.079693639600987e-13
+        }
+      },
+      "sv_h_to_h2": {
+        "fluid_velocity": {
+          "absolute_rms": 0.1955256239307553,
+          "relative_l2": 0.053646093763434696,
+          "absolute_l2": 1.0952199853925828
+        },
+        "pressure": {
+          "absolute_rms": 1302.7469729644315,
+          "relative_l2": 0.19577448553472906,
+          "absolute_l2": 7297.225253737743
+        },
+        "wall_velocity": {
+          "absolute_rms": 0.2579113761896602,
+          "relative_l2": 0.07233151500877305,
+          "absolute_l2": 0.9588931912149034
+        },
+        "wall_displacement": {
+          "absolute_rms": 3.371748397191037e-05,
+          "relative_l2": 0.10077285812258022,
+          "absolute_l2": 0.0001253588200847213
+        },
+        "ale_displacement": {
+          "absolute_rms": 8.901998669434409e-06,
+          "relative_l2": 0.04108597355684085,
+          "absolute_l2": 4.986378080120868e-05
+        },
+        "interface_displacement": {
+          "absolute_rms": 1.4368904371617284e-05,
+          "relative_l2": 0.040273997698595854,
+          "absolute_l2": 0.00011387920415724242
+        }
+      },
+      "sv_h2_to_h4": {
+        "fluid_velocity": {
+          "absolute_rms": 0.2498599577765361,
+          "relative_l2": 0.06551605376959006,
+          "absolute_l2": 1.3995690887201668
+        },
+        "pressure": {
+          "absolute_rms": 719.3630278260748,
+          "relative_l2": 0.10814598501660132,
+          "absolute_l2": 4029.450201916532
+        },
+        "wall_velocity": {
+          "absolute_rms": 0.39042797881880387,
+          "relative_l2": 0.11777223182118991,
+          "absolute_l2": 1.4515789729020747
+        },
+        "wall_displacement": {
+          "absolute_rms": 1.2599688595047462e-05,
+          "relative_l2": 0.03657796264543888,
+          "absolute_l2": 4.6844601365449375e-05
+        },
+        "ale_displacement": {
+          "absolute_rms": 6.7192354781157396e-06,
+          "relative_l2": 0.030191669622799504,
+          "absolute_l2": 3.763722030007393e-05
+        },
+        "interface_displacement": {
+          "absolute_rms": 1.213830310580039e-05,
+          "relative_l2": 0.03313037856911264,
+          "absolute_l2": 9.620081404664176e-05
+        }
+      },
+      "sv_adjacency": {
+        "fluid_velocity": {
+          "adjacent_difference_ratio": 0.7825408507657915,
+          "observed_order_indicator": -0.353762028262032
+        },
+        "pressure": {
+          "adjacent_difference_ratio": 1.8109729337930407,
+          "observed_order_indicator": 0.8567649844027381
+        },
+        "wall_velocity": {
+          "adjacent_difference_ratio": 0.660586305750787,
+          "observed_order_indicator": -0.5981810326666016
+        },
+        "wall_displacement": {
+          "adjacent_difference_ratio": 2.676056929308843,
+          "observed_order_indicator": 1.4201088075929487
+        },
+        "ale_displacement": {
+          "adjacent_difference_ratio": 1.3248529089995187,
+          "observed_order_indicator": 0.4058321942142363
+        },
+        "interface_displacement": {
+          "adjacent_difference_ratio": 1.1837654939388509,
+          "observed_order_indicator": 0.24338330880450082
+        }
+      },
+      "eon_native_steps": {
+        "h": 2,
+        "h2": 4,
+        "h4": 8
+      },
+      "eon_h_to_h2": {
+        "fluid_velocity": {
+          "absolute_rms": 0.20039123913107637,
+          "relative_l2": 0.05500217091125382,
+          "absolute_l2": 1.1224743109458863
+        },
+        "pressure": {
+          "absolute_rms": 1305.4623830023015,
+          "relative_l2": 0.19625679100349847,
+          "absolute_l2": 7312.435389791644
+        },
+        "wall_velocity": {
+          "absolute_rms": 0.25531542154023873,
+          "relative_l2": 0.0717536195993789,
+          "absolute_l2": 0.9492416462741234
+        },
+        "wall_displacement": {
+          "absolute_rms": 3.3104446921620826e-05,
+          "relative_l2": 0.0991776047867084,
+          "absolute_l2": 0.00012307959897330808
+        },
+        "ale_displacement": {
+          "absolute_rms": 8.595708569354e-06,
+          "relative_l2": 0.039747012695232585,
+          "absolute_l2": 4.814812311812794e-05
+        },
+        "interface_displacement": {
+          "absolute_rms": 1.371850290760889e-05,
+          "relative_l2": 0.03854162535072716,
+          "absolute_l2": 0.00010872451739836292
+        }
+      },
+      "eon_h2_to_h4": {
+        "fluid_velocity": {
+          "absolute_rms": 0.25219500111840454,
+          "relative_l2": 0.0662083991583457,
+          "absolute_l2": 1.4126486334026473
+        },
+        "pressure": {
+          "absolute_rms": 720.3225935897151,
+          "relative_l2": 0.10842541966809967,
+          "absolute_l2": 4034.825127107971
+        },
+        "wall_velocity": {
+          "absolute_rms": 0.392353129547551,
+          "relative_l2": 0.11880847603237984,
+          "absolute_l2": 1.4587365242793375
+        },
+        "wall_displacement": {
+          "absolute_rms": 1.2286201004460066e-05,
+          "relative_l2": 0.03580418611940673,
+          "absolute_l2": 4.5679080400125354e-05
+        },
+        "ale_displacement": {
+          "absolute_rms": 6.425951698015459e-06,
+          "relative_l2": 0.028965667747818644,
+          "absolute_l2": 3.599441640102556e-05
+        },
+        "interface_displacement": {
+          "absolute_rms": 1.153842133151954e-05,
+          "relative_l2": 0.03161976533468379,
+          "absolute_l2": 9.144651564804724e-05
+        }
+      },
+      "eon_adjacency": {
+        "fluid_velocity": {
+          "adjacent_difference_ratio": 0.7945884662360675,
+          "observed_order_indicator": -0.3317202425949946
+        },
+        "pressure": {
+          "adjacent_difference_ratio": 1.8123301901396047,
+          "observed_order_indicator": 0.8578458252957097
+        },
+        "wall_velocity": {
+          "adjacent_difference_ratio": 0.6507286480285254,
+          "observed_order_indicator": -0.6198720257742822
+        },
+        "wall_displacement": {
+          "adjacent_difference_ratio": 2.6944412605331327,
+          "observed_order_indicator": 1.4299861359719508
+        },
+        "ale_displacement": {
+          "adjacent_difference_ratio": 1.3376553346967472,
+          "observed_order_indicator": 0.41970643363294347
+        },
+        "interface_displacement": {
+          "adjacent_difference_ratio": 1.1889410616454104,
+          "observed_order_indicator": 0.24967719937338276
+        }
+      },
+      "matched_time_grid_eon_vs_sv": {
+        "h": {
+          "fluid_velocity": {
+            "absolute_rms": 0.023171074337721514,
+            "relative_l2": 0.006606558357538953,
+            "absolute_l2": 0.1297907823410252
+          },
+          "pressure": {
+            "absolute_rms": 7.991893227859864,
+            "relative_l2": 0.001232435246422302,
+            "absolute_l2": 44.76590335482353
+          },
+          "wall_velocity": {
+            "absolute_rms": 0.0027884629700656157,
+            "relative_l2": 0.0008092392355267409,
+            "absolute_l2": 0.010367274974270799
+          },
+          "wall_displacement": {
+            "absolute_rms": 2.8341443515582417e-07,
+            "relative_l2": 0.0009351226139940617,
+            "absolute_l2": 1.0537114577027823e-06
+          },
+          "ale_displacement": {
+            "absolute_rms": 1.6090778657717997e-07,
+            "relative_l2": 0.0007733250579022498,
+            "absolute_l2": 9.013111433774168e-07
+          },
+          "interface_displacement": {
+            "absolute_rms": 3.642782956025254e-07,
+            "relative_l2": 0.0010598217046248566,
+            "absolute_l2": 2.887048401332155e-06
+          }
+        },
+        "h2": {
+          "fluid_velocity": {
+            "absolute_rms": 0.03063551619953722,
+            "relative_l2": 0.00840542401293463,
+            "absolute_l2": 0.17160221218081337
+          },
+          "pressure": {
+            "absolute_rms": 14.148101129147499,
+            "relative_l2": 0.002126151338159966,
+            "absolute_l2": 79.24937305140787
+          },
+          "wall_velocity": {
+            "absolute_rms": 0.0089947124934612,
+            "relative_l2": 0.0025225765196256983,
+            "absolute_l2": 0.03344159801843339
+          },
+          "wall_displacement": {
+            "absolute_rms": 9.161513604168852e-07,
+            "relative_l2": 0.002738139985148743,
+            "absolute_l2": 3.406175076899308e-06
+          },
+          "ale_displacement": {
+            "absolute_rms": 4.7141284035765446e-07,
+            "relative_l2": 0.002175742348714641,
+            "absolute_l2": 2.6405785275142882e-06
+          },
+          "interface_displacement": {
+            "absolute_rms": 1.011276048409083e-06,
+            "relative_l2": 0.002834463101217534,
+            "absolute_l2": 8.014759413639633e-06
+          }
+        },
+        "h4": {
+          "fluid_velocity": {
+            "absolute_rms": 0.04067044620467222,
+            "relative_l2": 0.010664242338348583,
+            "absolute_l2": 0.22781201053200942
+          },
+          "pressure": {
+            "absolute_rms": 26.44125124569829,
+            "relative_l2": 0.003975065509940055,
+            "absolute_l2": 148.10839735937125
+          },
+          "wall_velocity": {
+            "absolute_rms": 0.015340236860076906,
+            "relative_l2": 0.004627367990231563,
+            "absolute_l2": 0.0570337334245179
+          },
+          "wall_displacement": {
+            "absolute_rms": 1.509324004968678e-06,
+            "relative_l2": 0.0043816953615273485,
+            "absolute_l2": 5.61154196873188e-06
+          },
+          "ale_displacement": {
+            "absolute_rms": 8.074969406058207e-07,
+            "relative_l2": 0.0036283414878963333,
+            "absolute_l2": 4.523124743016111e-06
+          },
+          "interface_displacement": {
+            "absolute_rms": 1.7431441776397633e-06,
+            "relative_l2": 0.0047577512278592785,
+            "absolute_l2": 1.3815101454294395e-05
+          }
+        }
+      }
+    },
+    {
+      "step": 3,
+      "time": 0.00030000000000000003,
+      "sv_native_steps": {
+        "official": 3,
+        "h": 3,
+        "h2": 6,
+        "h4": 12
+      },
+      "sv_restart_times": {
+        "official": 0.00030000000000000003,
+        "h": 0.00030000000000000003,
+        "h2": 0.00030000000000000003,
+        "h4": 0.0003000000000000001
+      },
+      "official_772_to_tight_779": {
+        "fluid_velocity": {
+          "absolute_rms": 4.96111031283963e-08,
+          "relative_l2": 9.231206384894876e-09,
+          "absolute_l2": 2.7789233222359997e-07
+        },
+        "pressure": {
+          "absolute_rms": 1.9715043400334162e-05,
+          "relative_l2": 2.487621495378284e-09,
+          "absolute_l2": 0.0001104321219431319
+        },
+        "wall_velocity": {
+          "absolute_rms": 8.164973697161812e-09,
+          "relative_l2": 1.6854907272864422e-09,
+          "absolute_l2": 3.035669771658223e-08
+        },
+        "wall_displacement": {
+          "absolute_rms": 4.867607735323257e-13,
+          "relative_l2": 6.810073107941329e-10,
+          "absolute_l2": 1.8097363458190835e-12
+        },
+        "ale_displacement": {
+          "absolute_rms": 1.785078887061722e-11,
+          "relative_l2": 3.765516252127083e-08,
+          "absolute_l2": 9.998966034777737e-11
+        },
+        "interface_displacement": {
+          "absolute_rms": 6.882696520885578e-13,
+          "relative_l2": 9.100634449676957e-10,
+          "absolute_l2": 5.454807005344772e-12
+        }
+      },
+      "sv_h_to_h2": {
+        "fluid_velocity": {
+          "absolute_rms": 0.34199261098707573,
+          "relative_l2": 0.06072397462211302,
+          "absolute_l2": 1.915642230822311
+        },
+        "pressure": {
+          "absolute_rms": 993.6945673967851,
+          "relative_l2": 0.1293026746214653,
+          "absolute_l2": 5566.094753772112
+        },
+        "wall_velocity": {
+          "absolute_rms": 0.42455529702547007,
+          "relative_l2": 0.09160089331299238,
+          "absolute_l2": 1.5784615228161663
+        },
+        "wall_displacement": {
+          "absolute_rms": 2.5778224428969877e-05,
+          "relative_l2": 0.03494717658100644,
+          "absolute_l2": 9.584130894781323e-05
+        },
+        "ale_displacement": {
+          "absolute_rms": 2.4560902308538398e-05,
+          "relative_l2": 0.049297243292347255,
+          "absolute_l2": 0.00013757578432335024
+        },
+        "interface_displacement": {
+          "absolute_rms": 4.1500705662409276e-05,
+          "relative_l2": 0.052088459553855236,
+          "absolute_l2": 0.00032890937336422626
+        }
+      },
+      "sv_h2_to_h4": {
+        "fluid_velocity": {
+          "absolute_rms": 0.31261355123279755,
+          "relative_l2": 0.05601367883145102,
+          "absolute_l2": 1.7510779514809827
+        },
+        "pressure": {
+          "absolute_rms": 1230.6063341219199,
+          "relative_l2": 0.14694798754244,
+          "absolute_l2": 6893.135662660471
+        },
+        "wall_velocity": {
+          "absolute_rms": 0.450570362894103,
+          "relative_l2": 0.09232213167574345,
+          "absolute_l2": 1.675183388671727
+        },
+        "wall_displacement": {
+          "absolute_rms": 1.0975929878906865e-05,
+          "relative_l2": 0.014793149162471795,
+          "absolute_l2": 4.080760059376533e-05
+        },
+        "ale_displacement": {
+          "absolute_rms": 8.184372110340376e-06,
+          "relative_l2": 0.016281618232326284,
+          "absolute_l2": 4.584405727971955e-05
+        },
+        "interface_displacement": {
+          "absolute_rms": 1.5042149763621563e-05,
+          "relative_l2": 0.018792103773697444,
+          "absolute_l2": 0.0001192149380073069
+        }
+      },
+      "sv_adjacency": {
+        "fluid_velocity": {
+          "adjacent_difference_ratio": 1.093978842690668,
+          "observed_order_indicator": 0.12958483699664028
+        },
+        "pressure": {
+          "adjacent_difference_ratio": 0.8074837093259565,
+          "observed_order_indicator": -0.30849494060616256
+        },
+        "wall_velocity": {
+          "adjacent_difference_ratio": 0.9422619239722448,
+          "observed_order_indicator": -0.08579994811603417
+        },
+        "wall_displacement": {
+          "adjacent_difference_ratio": 2.3486141687648274,
+          "observed_order_indicator": 1.231809726321862
+        },
+        "ale_displacement": {
+          "adjacent_difference_ratio": 3.0009513225220332,
+          "observed_order_indicator": 1.5854199176280954
+        },
+        "interface_displacement": {
+          "adjacent_difference_ratio": 2.7589610736874834,
+          "observed_order_indicator": 1.4641251017820887
+        }
+      },
+      "eon_native_steps": {
+        "h": 3,
+        "h2": 6,
+        "h4": 12
+      },
+      "eon_h_to_h2": {
+        "fluid_velocity": {
+          "absolute_rms": 0.35080993861236437,
+          "relative_l2": 0.06231457163600442,
+          "absolute_l2": 1.9650317340435883
+        },
+        "pressure": {
+          "absolute_rms": 987.7075326985793,
+          "relative_l2": 0.12862718444483365,
+          "absolute_l2": 5532.558893239397
+        },
+        "wall_velocity": {
+          "absolute_rms": 0.4287263553157784,
+          "relative_l2": 0.09271517295779944,
+          "absolute_l2": 1.5939691729781194
+        },
+        "wall_displacement": {
+          "absolute_rms": 2.4258529319837744e-05,
+          "relative_l2": 0.03296165917442744,
+          "absolute_l2": 9.01912080705344e-05
+        },
+        "ale_displacement": {
+          "absolute_rms": 2.3576248423673738e-05,
+          "relative_l2": 0.04741276424458649,
+          "absolute_l2": 0.00013206033017612226
+        },
+        "interface_displacement": {
+          "absolute_rms": 3.957964963712158e-05,
+          "relative_l2": 0.04979222583998171,
+          "absolute_l2": 0.0003136842507213775
+        }
+      },
+      "eon_h2_to_h4": {
+        "fluid_velocity": {
+          "absolute_rms": 0.32864386224416325,
+          "relative_l2": 0.05895530732863857,
+          "absolute_l2": 1.8408703614922872
+        },
+        "pressure": {
+          "absolute_rms": 1227.439060635292,
+          "relative_l2": 0.1467785969105513,
+          "absolute_l2": 6875.394452316668
+        },
+        "wall_velocity": {
+          "absolute_rms": 0.44263504491513594,
+          "relative_l2": 0.09110244907761292,
+          "absolute_l2": 1.6456805319440686
+        },
+        "wall_displacement": {
+          "absolute_rms": 1.0373508572917236e-05,
+          "relative_l2": 0.014038733173916733,
+          "absolute_l2": 3.8567847942717274e-05
+        },
+        "ale_displacement": {
+          "absolute_rms": 7.984456659096183e-06,
+          "relative_l2": 0.015937895152022874,
+          "absolute_l2": 4.472424805374845e-05
+        },
+        "interface_displacement": {
+          "absolute_rms": 1.5159057366199742e-05,
+          "relative_l2": 0.019015018912182522,
+          "absolute_l2": 0.00012014147662133179
+        }
+      },
+      "eon_adjacency": {
+        "fluid_velocity": {
+          "adjacent_difference_ratio": 1.0674471028207824,
+          "observed_order_indicator": 0.09416457908325539
+        },
+        "pressure": {
+          "adjacent_difference_ratio": 0.8046896700414327,
+          "observed_order_indicator": -0.3134955822334284
+        },
+        "wall_velocity": {
+          "adjacent_difference_ratio": 0.968577522816739,
+          "observed_order_indicator": -0.046060571296458054
+        },
+        "wall_displacement": {
+          "adjacent_difference_ratio": 2.338507665879893,
+          "observed_order_indicator": 1.2255881580742702
+        },
+        "ale_displacement": {
+          "adjacent_difference_ratio": 2.9527680379872585,
+          "observed_order_indicator": 1.5620680264380846
+        },
+        "interface_displacement": {
+          "adjacent_difference_ratio": 2.6109571776786464,
+          "observed_order_indicator": 1.3845787961964167
+        }
+      },
+      "matched_time_grid_eon_vs_sv": {
+        "h": {
+          "fluid_velocity": {
+            "absolute_rms": 0.035091434556455144,
+            "relative_l2": 0.00652951162889528,
+            "absolute_l2": 0.19656165606169568
+          },
+          "pressure": {
+            "absolute_rms": 9.23105128133263,
+            "relative_l2": 0.001164763429730268,
+            "absolute_l2": 51.706940738773646
+          },
+          "wall_velocity": {
+            "absolute_rms": 0.004649082624310806,
+            "relative_l2": 0.0009597073958577441,
+            "absolute_l2": 0.01728490514729714
+          },
+          "wall_displacement": {
+            "absolute_rms": 4.843553106925073e-07,
+            "relative_l2": 0.000677641924660109,
+            "absolute_l2": 1.8007930336903232e-06
+          },
+          "ale_displacement": {
+            "absolute_rms": 2.663430355633829e-07,
+            "relative_l2": 0.0005618345573636587,
+            "absolute_l2": 1.4918976329284103e-06
+          },
+          "interface_displacement": {
+            "absolute_rms": 5.787290809095867e-07,
+            "relative_l2": 0.0007652235996944164,
+            "absolute_l2": 4.5866550052916925e-06
+          }
+        },
+        "h2": {
+          "fluid_velocity": {
+            "absolute_rms": 0.04824444281547558,
+            "relative_l2": 0.008566250343039239,
+            "absolute_l2": 0.27023710188671207
+          },
+          "pressure": {
+            "absolute_rms": 17.11475217431986,
+            "relative_l2": 0.002227025591395274,
+            "absolute_l2": 95.86681402430682
+          },
+          "wall_velocity": {
+            "absolute_rms": 0.012153106942450942,
+            "relative_l2": 0.002622121217792862,
+            "absolute_l2": 0.04518424767216599
+          },
+          "wall_displacement": {
+            "absolute_rms": 1.8847413423572111e-06,
+            "relative_l2": 0.0025551173503966834,
+            "absolute_l2": 7.007312616790345e-06
+          },
+          "ale_displacement": {
+            "absolute_rms": 1.0752802020388783e-06,
+            "relative_l2": 0.0021582411371314715,
+            "absolute_l2": 6.023089677427756e-06
+          },
+          "interface_displacement": {
+            "absolute_rms": 2.093593310011386e-06,
+            "relative_l2": 0.002627715570377101,
+            "absolute_l2": 1.6592548311753338e-05
+          }
+        },
+        "h4": {
+          "fluid_velocity": {
+            "absolute_rms": 0.062721282290916,
+            "relative_l2": 0.011238315640142847,
+            "absolute_l2": 0.3513278745438945
+          },
+          "pressure": {
+            "absolute_rms": 25.875061524285954,
+            "relative_l2": 0.0030897681192610673,
+            "absolute_l2": 144.93693427464402
+          },
+          "wall_velocity": {
+            "absolute_rms": 0.02364242657353083,
+            "relative_l2": 0.004844347074307262,
+            "absolute_l2": 0.0879005889545786
+          },
+          "wall_displacement": {
+            "absolute_rms": 3.3459880415780644e-06,
+            "relative_l2": 0.004509658930131654,
+            "absolute_l2": 1.2440107134306095e-05
+          },
+          "ale_displacement": {
+            "absolute_rms": 1.8695399090519099e-06,
+            "relative_l2": 0.003719177801168583,
+            "absolute_l2": 1.0472067193647308e-05
+          },
+          "interface_displacement": {
+            "absolute_rms": 3.606500390987177e-06,
+            "relative_l2": 0.004505588009183214,
+            "absolute_l2": 2.8582930451514767e-05
+          }
+        }
+      }
+    },
+    {
+      "step": 4,
+      "time": 0.0004,
+      "sv_native_steps": {
+        "official": 4,
+        "h": 4,
+        "h2": 8,
+        "h4": 16
+      },
+      "sv_restart_times": {
+        "official": 0.0004,
+        "h": 0.0004,
+        "h2": 0.0004000000000000001,
+        "h4": 0.00040000000000000013
+      },
+      "official_772_to_tight_779": {
+        "fluid_velocity": {
+          "absolute_rms": 4.476149119667401e-08,
+          "relative_l2": 6.185336248576736e-09,
+          "absolute_l2": 2.507276476045569e-07
+        },
+        "pressure": {
+          "absolute_rms": 2.638143371001164e-05,
+          "relative_l2": 3.540303992684635e-09,
+          "absolute_l2": 0.00014777333457197846
+        },
+        "wall_velocity": {
+          "absolute_rms": 9.299384191883442e-09,
+          "relative_l2": 1.5886952819475721e-09,
+          "absolute_l2": 3.45743422249477e-08
+        },
+        "wall_displacement": {
+          "absolute_rms": 1.1580396768865629e-12,
+          "relative_l2": 9.288284561887269e-10,
+          "absolute_l2": 4.305495855702971e-12
+        },
+        "ale_displacement": {
+          "absolute_rms": 1.936916756281801e-11,
+          "relative_l2": 2.281724178494295e-08,
+          "absolute_l2": 1.0849472815250403e-10
+        },
+        "interface_displacement": {
+          "absolute_rms": 1.2228240964940222e-12,
+          "relative_l2": 9.216128717303464e-10,
+          "absolute_l2": 9.69136068635166e-12
+        }
+      },
+      "sv_h_to_h2": {
+        "fluid_velocity": {
+          "absolute_rms": 0.32213550471138874,
+          "relative_l2": 0.04451365959336077,
+          "absolute_l2": 1.804414355887112
+        },
+        "pressure": {
+          "absolute_rms": 1005.7997775406433,
+          "relative_l2": 0.12504617278820626,
+          "absolute_l2": 5633.901048468431
+        },
+        "wall_velocity": {
+          "absolute_rms": 0.5876801331481346,
+          "relative_l2": 0.09393018024239204,
+          "absolute_l2": 2.184946188157349
+        },
+        "wall_displacement": {
+          "absolute_rms": 3.916903572493083e-05,
+          "relative_l2": 0.03052858549045819,
+          "absolute_l2": 0.00014562723916245474
+        },
+        "ale_displacement": {
+          "absolute_rms": 2.3352393015244968e-05,
+          "relative_l2": 0.026822856506912202,
+          "absolute_l2": 0.00013080642333659602
+        },
+        "interface_displacement": {
+          "absolute_rms": 3.776050077965439e-05,
+          "relative_l2": 0.027751993443714824,
+          "absolute_l2": 0.00029926678236233357
+        }
+      },
+      "sv_h2_to_h4": {
+        "fluid_velocity": {
+          "absolute_rms": 0.37181235874365387,
+          "relative_l2": 0.05052565991676159,
+          "absolute_l2": 2.0826749861502583
+        },
+        "pressure": {
+          "absolute_rms": 1480.9613971161323,
+          "relative_l2": 0.1993046879532226,
+          "absolute_l2": 8295.478040724358
+        },
+        "wall_velocity": {
+          "absolute_rms": 0.5214666720615363,
+          "relative_l2": 0.08760744273554154,
+          "absolute_l2": 1.938770009577222
+        },
+        "wall_displacement": {
+          "absolute_rms": 2.0195542864377233e-05,
+          "relative_l2": 0.015672069352293528,
+          "absolute_l2": 7.508536006298284e-05
+        },
+        "ale_displacement": {
+          "absolute_rms": 8.139477637843092e-06,
+          "relative_l2": 0.009301047896161877,
+          "absolute_l2": 4.559258474878367e-05
+        },
+        "interface_displacement": {
+          "absolute_rms": 1.6850099143276982e-05,
+          "relative_l2": 0.012329417632218839,
+          "absolute_l2": 0.0001335436461110665
+        }
+      },
+      "sv_adjacency": {
+        "fluid_velocity": {
+          "adjacent_difference_ratio": 0.866392676671313,
+          "observed_order_indicator": -0.20690704651018038
+        },
+        "pressure": {
+          "adjacent_difference_ratio": 0.6791532713136422,
+          "observed_order_indicator": -0.5581908962485498
+        },
+        "wall_velocity": {
+          "adjacent_difference_ratio": 1.1269754418337683,
+          "observed_order_indicator": 0.17245607777218924
+        },
+        "wall_displacement": {
+          "adjacent_difference_ratio": 1.9394891233164522,
+          "observed_order_indicator": 0.9556766852369876
+        },
+        "ale_displacement": {
+          "adjacent_difference_ratio": 2.8690284627937377,
+          "observed_order_indicator": 1.5205622807338646
+        },
+        "interface_displacement": {
+          "adjacent_difference_ratio": 2.240966089194819,
+          "observed_order_indicator": 1.1641208178261635
+        }
+      },
+      "eon_native_steps": {
+        "h": 4,
+        "h2": 8,
+        "h4": 16
+      },
+      "eon_h_to_h2": {
+        "fluid_velocity": {
+          "absolute_rms": 0.3558393392355264,
+          "relative_l2": 0.04919181234145842,
+          "absolute_l2": 1.9932034895725912
+        },
+        "pressure": {
+          "absolute_rms": 1005.5109979672578,
+          "relative_l2": 0.12505443366168412,
+          "absolute_l2": 5632.283474496352
+        },
+        "wall_velocity": {
+          "absolute_rms": 0.5759945217143221,
+          "relative_l2": 0.09223694808159955,
+          "absolute_l2": 2.1415000501675854
+        },
+        "wall_displacement": {
+          "absolute_rms": 3.609179368527535e-05,
+          "relative_l2": 0.028191459547992497,
+          "absolute_l2": 0.00013418630746281536
+        },
+        "ale_displacement": {
+          "absolute_rms": 2.1687436058960165e-05,
+          "relative_l2": 0.024957949195949267,
+          "absolute_l2": 0.00012148030997772853
+        },
+        "interface_displacement": {
+          "absolute_rms": 3.49477033242323e-05,
+          "relative_l2": 0.025740294264649712,
+          "absolute_l2": 0.00027697425904985983
+        }
+      },
+      "eon_h2_to_h4": {
+        "fluid_velocity": {
+          "absolute_rms": 0.3893152112662903,
+          "relative_l2": 0.05297903771561109,
+          "absolute_l2": 2.180715710935053
+        },
+        "pressure": {
+          "absolute_rms": 1484.0307129195814,
+          "relative_l2": 0.20010625411132882,
+          "absolute_l2": 8312.670549521104
+        },
+        "wall_velocity": {
+          "absolute_rms": 0.5272125707998909,
+          "relative_l2": 0.08894908308357251,
+          "absolute_l2": 1.9601327864311087
+        },
+        "wall_displacement": {
+          "absolute_rms": 2.0324736507002098e-05,
+          "relative_l2": 0.015837038105962598,
+          "absolute_l2": 7.55656913538761e-05
+        },
+        "ale_displacement": {
+          "absolute_rms": 7.329859131677733e-06,
+          "relative_l2": 0.008406984659277979,
+          "absolute_l2": 4.105757623854353e-05
+        },
+        "interface_displacement": {
+          "absolute_rms": 1.582853656194991e-05,
+          "relative_l2": 0.011630817337631563,
+          "absolute_l2": 0.00012544736188857978
+        }
+      },
+      "eon_adjacency": {
+        "fluid_velocity": {
+          "adjacent_difference_ratio": 0.9140134496109722,
+          "observed_order_indicator": -0.1297127003433071
+        },
+        "pressure": {
+          "adjacent_difference_ratio": 0.6775540352457285,
+          "observed_order_indicator": -0.561592088240138
+        },
+        "wall_velocity": {
+          "adjacent_difference_ratio": 1.092528049626015,
+          "observed_order_indicator": 0.12767032003422105
+        },
+        "wall_displacement": {
+          "adjacent_difference_ratio": 1.775757027543325,
+          "observed_order_indicator": 0.8284341947856232
+        },
+        "ale_displacement": {
+          "adjacent_difference_ratio": 2.9587793802520355,
+          "observed_order_indicator": 1.5650021267844658
+        },
+        "interface_displacement": {
+          "adjacent_difference_ratio": 2.207892257597762,
+          "observed_order_indicator": 1.1426697721061336
+        }
+      },
+      "matched_time_grid_eon_vs_sv": {
+        "h": {
+          "fluid_velocity": {
+            "absolute_rms": 0.047760988991871964,
+            "relative_l2": 0.006599819814874902,
+            "absolute_l2": 0.26752907682595245
+          },
+          "pressure": {
+            "absolute_rms": 10.642115440765455,
+            "relative_l2": 0.0014281378443024358,
+            "absolute_l2": 59.61089540728974
+          },
+          "wall_velocity": {
+            "absolute_rms": 0.008714705309733502,
+            "relative_l2": 0.001488809464263766,
+            "absolute_l2": 0.03240055444007528
+          },
+          "wall_displacement": {
+            "absolute_rms": 9.467475086110625e-07,
+            "relative_l2": 0.000759357424192454,
+            "absolute_l2": 3.5199290284086983e-06
+          },
+          "ale_displacement": {
+            "absolute_rms": 5.246233666353975e-07,
+            "relative_l2": 0.0006180161323718866,
+            "absolute_l2": 2.938632719292651e-06
+          },
+          "interface_displacement": {
+            "absolute_rms": 1.0842755589013341e-06,
+            "relative_l2": 0.0008171921977371451,
+            "absolute_l2": 8.593309172460957e-06
+          }
+        },
+        "h2": {
+          "fluid_velocity": {
+            "absolute_rms": 0.06255505995537489,
+            "relative_l2": 0.008644047625829387,
+            "absolute_l2": 0.3503967944110535
+          },
+          "pressure": {
+            "absolute_rms": 14.462398325631264,
+            "relative_l2": 0.001798039331824841,
+            "absolute_l2": 81.00988179712493
+          },
+          "wall_velocity": {
+            "absolute_rms": 0.013389391997726385,
+            "relative_l2": 0.00214005533409016,
+            "absolute_l2": 0.0497806533810503
+          },
+          "wall_displacement": {
+            "absolute_rms": 3.0608432849296854e-06,
+            "relative_l2": 0.0023856399364305713,
+            "absolute_l2": 1.1379962484231823e-05
+          },
+          "ale_displacement": {
+            "absolute_rms": 1.8114532754043445e-06,
+            "relative_l2": 0.002080658339529798,
+            "absolute_l2": 1.0146699905329532e-05
+          },
+          "interface_displacement": {
+            "absolute_rms": 3.264839313298592e-06,
+            "relative_l2": 0.0023994861653493737,
+            "absolute_l2": 2.58751323750284e-05
+          }
+        },
+        "h4": {
+          "fluid_velocity": {
+            "absolute_rms": 0.08450347675384198,
+            "relative_l2": 0.011483195294194783,
+            "absolute_l2": 0.47333896558100996
+          },
+          "pressure": {
+            "absolute_rms": 31.532254466908768,
+            "relative_l2": 0.004243544868371777,
+            "absolute_l2": 176.62521454923672
+          },
+          "wall_velocity": {
+            "absolute_rms": 0.027951356931452107,
+            "relative_l2": 0.004695883808014303,
+            "absolute_l2": 0.10392083607462617
+          },
+          "wall_displacement": {
+            "absolute_rms": 5.686149774669012e-06,
+            "relative_l2": 0.004412544600290395,
+            "absolute_l2": 2.1140635142626418e-05
+          },
+          "ale_displacement": {
+            "absolute_rms": 3.4833323531123247e-06,
+            "relative_l2": 0.0039804324670561315,
+            "absolute_l2": 1.9511586932689015e-05
+          },
+          "interface_displacement": {
+            "absolute_rms": 6.251514749387915e-06,
+            "relative_l2": 0.0045743075766965235,
+            "absolute_l2": 4.9545706897722853e-05
+          }
+        }
+      }
+    },
+    {
+      "step": 5,
+      "time": 0.0005,
+      "sv_native_steps": {
+        "official": 5,
+        "h": 5,
+        "h2": 10,
+        "h4": 20
+      },
+      "sv_restart_times": {
+        "official": 0.0005,
+        "h": 0.0005,
+        "h2": 0.0005000000000000001,
+        "h4": 0.0005000000000000001
+      },
+      "official_772_to_tight_779": {
+        "fluid_velocity": {
+          "absolute_rms": 3.0912233906605784e-08,
+          "relative_l2": 3.5145621402106055e-09,
+          "absolute_l2": 1.7315222264491924e-07
+        },
+        "pressure": {
+          "absolute_rms": 1.8344731770623358e-05,
+          "relative_l2": 2.0223364157933375e-09,
+          "absolute_l2": 0.00010275643906891868
+        },
+        "wall_velocity": {
+          "absolute_rms": 9.324444152277584e-09,
+          "relative_l2": 1.302153527241677e-09,
+          "absolute_l2": 3.466751308754814e-08
+        },
+        "wall_displacement": {
+          "absolute_rms": 1.4140885298874068e-12,
+          "relative_l2": 7.471586101529194e-10,
+          "absolute_l2": 5.257464339560559e-12
+        },
+        "ale_displacement": {
+          "absolute_rms": 2.4639576443934712e-11,
+          "relative_l2": 1.8763663160177484e-08,
+          "absolute_l2": 1.3801647073409934e-10
+        },
+        "interface_displacement": {
+          "absolute_rms": 1.4275278128042688e-12,
+          "relative_l2": 7.086086404826884e-10,
+          "absolute_l2": 1.131371794467455e-11
+        }
+      },
+      "sv_h_to_h2": {
+        "fluid_velocity": {
+          "absolute_rms": 0.38571987424191573,
+          "relative_l2": 0.04293080651329074,
+          "absolute_l2": 2.160576739458294
+        },
+        "pressure": {
+          "absolute_rms": 1528.4908612139022,
+          "relative_l2": 0.19048963477526493,
+          "absolute_l2": 8561.71025074565
+        },
+        "wall_velocity": {
+          "absolute_rms": 0.3856628841611676,
+          "relative_l2": 0.05541099340767765,
+          "absolute_l2": 1.4338627445983574
+        },
+        "wall_displacement": {
+          "absolute_rms": 4.9756097449932756e-05,
+          "relative_l2": 0.025673191418128575,
+          "absolute_l2": 0.00018498906008349424
+        },
+        "ale_displacement": {
+          "absolute_rms": 2.966315610498321e-05,
+          "relative_l2": 0.02211860196645455,
+          "absolute_l2": 0.0001661556206438856
+        },
+        "interface_displacement": {
+          "absolute_rms": 4.7552545001979894e-05,
+          "relative_l2": 0.02312674253585512,
+          "absolute_l2": 0.0003768725743052193
+        }
+      },
+      "sv_h2_to_h4": {
+        "fluid_velocity": {
+          "absolute_rms": 0.46393049817395926,
+          "relative_l2": 0.05189367222293354,
+          "absolute_l2": 2.5986668305592584
+        },
+        "pressure": {
+          "absolute_rms": 1716.5328358254835,
+          "relative_l2": 0.19463775920971674,
+          "absolute_l2": 9615.01121737611
+        },
+        "wall_velocity": {
+          "absolute_rms": 0.48270941519678695,
+          "relative_l2": 0.06839106639934671,
+          "absolute_l2": 1.7946737302008293
+        },
+        "wall_displacement": {
+          "absolute_rms": 1.6369859865884948e-05,
+          "relative_l2": 0.008481658661662141,
+          "absolute_l2": 6.086178670535312e-05
+        },
+        "ale_displacement": {
+          "absolute_rms": 1.2806889616468794e-05,
+          "relative_l2": 0.009556794363330767,
+          "absolute_l2": 7.173669198284088e-05
+        },
+        "interface_displacement": {
+          "absolute_rms": 2.6150569251851225e-05,
+          "relative_l2": 0.012769256304171563,
+          "absolute_l2": 0.0002072535203548358
+        }
+      },
+      "sv_adjacency": {
+        "fluid_velocity": {
+          "adjacent_difference_ratio": 0.8314173691104977,
+          "observed_order_indicator": -0.2663552073197949
+        },
+        "pressure": {
+          "adjacent_difference_ratio": 0.8904524453672035,
+          "observed_order_indicator": -0.16738952866417278
+        },
+        "wall_velocity": {
+          "adjacent_difference_ratio": 0.7989545511639622,
+          "observed_order_indicator": -0.32381465766062345
+        },
+        "wall_displacement": {
+          "adjacent_difference_ratio": 3.0394944035913993,
+          "observed_order_indicator": 1.6038313624534577
+        },
+        "ale_displacement": {
+          "adjacent_difference_ratio": 2.3161873798645374,
+          "observed_order_indicator": 1.2117519722676022
+        },
+        "interface_displacement": {
+          "adjacent_difference_ratio": 1.8184133792274368,
+          "observed_order_indicator": 0.86268020413535
+        }
+      },
+      "eon_native_steps": {
+        "h": 5,
+        "h2": 10,
+        "h4": 20
+      },
+      "eon_h_to_h2": {
+        "fluid_velocity": {
+          "absolute_rms": 0.4205895761152276,
+          "relative_l2": 0.04683109238769129,
+          "absolute_l2": 2.355896378943793
+        },
+        "pressure": {
+          "absolute_rms": 1539.2701139529934,
+          "relative_l2": 0.1920017091533976,
+          "absolute_l2": 8622.08930894843
+        },
+        "wall_velocity": {
+          "absolute_rms": 0.39952753787807327,
+          "relative_l2": 0.057509759225382616,
+          "absolute_l2": 1.4854103817910522
+        },
+        "wall_displacement": {
+          "absolute_rms": 4.543541740357969e-05,
+          "relative_l2": 0.023491530647555457,
+          "absolute_l2": 0.00016892512859247169
+        },
+        "ale_displacement": {
+          "absolute_rms": 2.65593237313778e-05,
+          "relative_l2": 0.019841964117435724,
+          "absolute_l2": 0.0001487697702446304
+        },
+        "interface_displacement": {
+          "absolute_rms": 4.2614033672591166e-05,
+          "relative_l2": 0.020767993741994503,
+          "absolute_l2": 0.0003377329346105462
+        }
+      },
+      "eon_h2_to_h4": {
+        "fluid_velocity": {
+          "absolute_rms": 0.49536719284098846,
+          "relative_l2": 0.05548876622758253,
+          "absolute_l2": 2.774756775098743
+        },
+        "pressure": {
+          "absolute_rms": 1712.573190790641,
+          "relative_l2": 0.19448949304943,
+          "absolute_l2": 9592.83160587539
+        },
+        "wall_velocity": {
+          "absolute_rms": 0.47525881603415077,
+          "relative_l2": 0.06762449157422482,
+          "absolute_l2": 1.7669730179907963
+        },
+        "wall_displacement": {
+          "absolute_rms": 1.892471217543146e-05,
+          "relative_l2": 0.009846309063310516,
+          "absolute_l2": 7.036051654184659e-05
+        },
+        "ale_displacement": {
+          "absolute_rms": 1.3929481563882773e-05,
+          "relative_l2": 0.010433753840790629,
+          "absolute_l2": 7.80247943375685e-05
+        },
+        "interface_displacement": {
+          "absolute_rms": 2.8844197550979827e-05,
+          "relative_l2": 0.014143310389105514,
+          "absolute_l2": 0.000228601581352869
+        }
+      },
+      "eon_adjacency": {
+        "fluid_velocity": {
+          "adjacent_difference_ratio": 0.8490460857997024,
+          "observed_order_indicator": -0.23608523021365124
+        },
+        "pressure": {
+          "adjacent_difference_ratio": 0.8988054479834294,
+          "observed_order_indicator": -0.15391922564896365
+        },
+        "wall_velocity": {
+          "adjacent_difference_ratio": 0.8406525547742061,
+          "observed_order_indicator": -0.25041844312974865
+        },
+        "wall_displacement": {
+          "adjacent_difference_ratio": 2.400851171864326,
+          "observed_order_indicator": 1.2635459740522261
+        },
+        "ale_displacement": {
+          "adjacent_difference_ratio": 1.9066986527511884,
+          "observed_order_indicator": 0.931076848613863
+        },
+        "interface_displacement": {
+          "adjacent_difference_ratio": 1.477386694404455,
+          "observed_order_indicator": 0.5630474896657619
+        }
+      },
+      "matched_time_grid_eon_vs_sv": {
+        "h": {
+          "fluid_velocity": {
+            "absolute_rms": 0.060295583747274874,
+            "relative_l2": 0.006855298018568466,
+            "absolute_l2": 0.33774053253661723
+          },
+          "pressure": {
+            "absolute_rms": 13.036139721718113,
+            "relative_l2": 0.0014371134115872407,
+            "absolute_l2": 73.02081675316421
+          },
+          "wall_velocity": {
+            "absolute_rms": 0.014189945790794661,
+            "relative_l2": 0.001981618170883908,
+            "absolute_l2": 0.05275704625179335
+          },
+          "wall_displacement": {
+            "absolute_rms": 1.945457487876441e-06,
+            "relative_l2": 0.0010279167684028655,
+            "absolute_l2": 7.233050230211435e-06
+          },
+          "ale_displacement": {
+            "absolute_rms": 1.0938385656550244e-06,
+            "relative_l2": 0.0008329858329765118,
+            "absolute_l2": 6.127042756926861e-06
+          },
+          "interface_displacement": {
+            "absolute_rms": 2.163674317022119e-06,
+            "relative_l2": 0.001074023428217762,
+            "absolute_l2": 1.7147967785536233e-05
+          }
+        },
+        "h2": {
+          "fluid_velocity": {
+            "absolute_rms": 0.07734556005524236,
+            "relative_l2": 0.008608597832610419,
+            "absolute_l2": 0.43324451011026344
+          },
+          "pressure": {
+            "absolute_rms": 17.48043534538644,
+            "relative_l2": 0.0021785159657485877,
+            "absolute_l2": 97.91515689222518
+          },
+          "wall_velocity": {
+            "absolute_rms": 0.014667148079496874,
+            "relative_l2": 0.0021073359115439247,
+            "absolute_l2": 0.05453124494061825
+          },
+          "wall_displacement": {
+            "absolute_rms": 4.2772195500289485e-06,
+            "relative_l2": 0.0022069632039721674,
+            "absolute_l2": 1.5902348955859896e-05
+          },
+          "ale_displacement": {
+            "absolute_rms": 2.744582835807189e-06,
+            "relative_l2": 0.002046523137805422,
+            "absolute_l2": 1.5373544975394222e-05
+          },
+          "interface_displacement": {
+            "absolute_rms": 4.652979009799386e-06,
+            "relative_l2": 0.0022629335102861085,
+            "absolute_l2": 3.687668404579047e-05
+          }
+        },
+        "h4": {
+          "fluid_velocity": {
+            "absolute_rms": 0.10497105388238501,
+            "relative_l2": 0.01174170157924346,
+            "absolute_l2": 0.5879863405546512
+          },
+          "pressure": {
+            "absolute_rms": 29.59981280933699,
+            "relative_l2": 0.0033563245153220914,
+            "absolute_l2": 165.80080861496737
+          },
+          "wall_velocity": {
+            "absolute_rms": 0.0319363379091137,
+            "relative_l2": 0.004524793048844403,
+            "absolute_l2": 0.11873666615957224
+          },
+          "wall_displacement": {
+            "absolute_rms": 8.502364044222992e-06,
+            "relative_l2": 0.004405300364884354,
+            "absolute_l2": 3.161108715592472e-05
+          },
+          "ale_displacement": {
+            "absolute_rms": 5.334448838462225e-06,
+            "relative_l2": 0.003980687904527187,
+            "absolute_l2": 2.9880456901173944e-05
+          },
+          "interface_displacement": {
+            "absolute_rms": 9.055731471299295e-06,
+            "relative_l2": 0.00442189059309244,
+            "absolute_l2": 7.177022453084812e-05
+          }
+        }
+      }
+    },
+    {
+      "step": 6,
+      "time": 0.0006000000000000001,
+      "sv_native_steps": {
+        "official": 6,
+        "h": 6,
+        "h2": 12,
+        "h4": 24
+      },
+      "sv_restart_times": {
+        "official": 0.0006000000000000001,
+        "h": 0.0006000000000000001,
+        "h2": 0.0006000000000000002,
+        "h4": 0.0006
+      },
+      "official_772_to_tight_779": {
+        "fluid_velocity": {
+          "absolute_rms": 3.0262662362037495e-08,
+          "relative_l2": 2.9340885141548558e-09,
+          "absolute_l2": 1.6951370344088147e-07
+        },
+        "pressure": {
+          "absolute_rms": 1.2780035577017062e-05,
+          "relative_l2": 1.5237734824883512e-09,
+          "absolute_l2": 7.158627138780688e-05
+        },
+        "wall_velocity": {
+          "absolute_rms": 1.0579809620155384e-08,
+          "relative_l2": 1.3171977722874964e-09,
+          "absolute_l2": 3.933485819429955e-08
+        },
+        "wall_displacement": {
+          "absolute_rms": 1.467560064052617e-12,
+          "relative_l2": 5.552994461772843e-10,
+          "absolute_l2": 5.456267086427879e-12
+        },
+        "ale_displacement": {
+          "absolute_rms": 3.4360930575978286e-11,
+          "relative_l2": 1.8542200713668426e-08,
+          "absolute_l2": 1.9246980077059367e-10
+        },
+        "interface_displacement": {
+          "absolute_rms": 1.666089162356464e-12,
+          "relative_l2": 5.964922340851374e-10,
+          "absolute_l2": 1.3204410229003805e-11
+        }
+      },
+      "sv_h_to_h2": {
+        "fluid_velocity": {
+          "absolute_rms": 0.42057774956214244,
+          "relative_l2": 0.040371483247993126,
+          "absolute_l2": 2.355830133522672
+        },
+        "pressure": {
+          "absolute_rms": 1216.7992898652863,
+          "relative_l2": 0.1308413593549309,
+          "absolute_l2": 6815.796690381215
+        },
+        "wall_velocity": {
+          "absolute_rms": 0.29719187161883837,
+          "relative_l2": 0.037093502800455896,
+          "absolute_l2": 1.104934828350323
+        },
+        "wall_displacement": {
+          "absolute_rms": 4.0335816590318746e-05,
+          "relative_l2": 0.015062838204868551,
+          "absolute_l2": 0.0001499652340349165
+        },
+        "ale_displacement": {
+          "absolute_rms": 3.2712552818146547e-05,
+          "relative_l2": 0.017363291396912173,
+          "absolute_l2": 0.00018323655436758876
+        },
+        "interface_displacement": {
+          "absolute_rms": 5.0090301542813895e-05,
+          "relative_l2": 0.01765515151323522,
+          "absolute_l2": 0.00039698529046929
+        }
+      },
+      "sv_h2_to_h4": {
+        "fluid_velocity": {
+          "absolute_rms": 0.5089507560881391,
+          "relative_l2": 0.048685443564939625,
+          "absolute_l2": 2.8508439377020043
+        },
+        "pressure": {
+          "absolute_rms": 1690.2969419162082,
+          "relative_l2": 0.19999324681261021,
+          "absolute_l2": 9468.05311149504
+        },
+        "wall_velocity": {
+          "absolute_rms": 0.5481141670200349,
+          "relative_l2": 0.07025931001903796,
+          "absolute_l2": 2.0378431945454087
+        },
+        "wall_displacement": {
+          "absolute_rms": 2.9043312972000512e-05,
+          "relative_l2": 0.010886561297625122,
+          "absolute_l2": 0.00010798063842943919
+        },
+        "ale_displacement": {
+          "absolute_rms": 1.260561827427892e-05,
+          "relative_l2": 0.006719568245383866,
+          "absolute_l2": 7.060928785021831e-05
+        },
+        "interface_displacement": {
+          "absolute_rms": 2.260483085777956e-05,
+          "relative_l2": 0.008004447105276693,
+          "absolute_l2": 0.0001791521525661926
+        }
+      },
+      "sv_adjacency": {
+        "fluid_velocity": {
+          "adjacent_difference_ratio": 0.8263623632171354,
+          "observed_order_indicator": -0.27515354692409083
+        },
+        "pressure": {
+          "adjacent_difference_ratio": 0.7198730943013241,
+          "observed_order_indicator": -0.4741854971646824
+        },
+        "wall_velocity": {
+          "adjacent_difference_ratio": 0.5422079732669549,
+          "observed_order_indicator": -0.8830817664625338
+        },
+        "wall_displacement": {
+          "adjacent_difference_ratio": 1.388815960121522,
+          "observed_order_indicator": 0.4738554322843354
+        },
+        "ale_displacement": {
+          "adjacent_difference_ratio": 2.595077219250303,
+          "observed_order_indicator": 1.3757774681292017
+        },
+        "interface_displacement": {
+          "adjacent_difference_ratio": 2.2159113623969047,
+          "observed_order_indicator": 1.1479001739918118
+        }
+      },
+      "eon_native_steps": {
+        "h": 6,
+        "h2": 12,
+        "h4": 24
+      },
+      "eon_h_to_h2": {
+        "fluid_velocity": {
+          "absolute_rms": 0.47572221743037935,
+          "relative_l2": 0.04568290538369716,
+          "absolute_l2": 2.664717132980712
+        },
+        "pressure": {
+          "absolute_rms": 1207.6596968109893,
+          "relative_l2": 0.12992040174006433,
+          "absolute_l2": 6764.602045044263
+        },
+        "wall_velocity": {
+          "absolute_rms": 0.2994941209311387,
+          "relative_l2": 0.03744120393511381,
+          "absolute_l2": 1.1134944011100008
+        },
+        "wall_displacement": {
+          "absolute_rms": 3.416450961631874e-05,
+          "relative_l2": 0.012782913999734292,
+          "absolute_l2": 0.00012702082450288403
+        },
+        "ale_displacement": {
+          "absolute_rms": 2.837447057323715e-05,
+          "relative_l2": 0.01508825983467967,
+          "absolute_l2": 0.00015893715934515374
+        },
+        "interface_displacement": {
+          "absolute_rms": 4.379731166930749e-05,
+          "relative_l2": 0.015466873737801862,
+          "absolute_l2": 0.00034711087694197425
+        }
+      },
+      "eon_h2_to_h4": {
+        "fluid_velocity": {
+          "absolute_rms": 0.5453204536961468,
+          "relative_l2": 0.0522410218332781,
+          "absolute_l2": 3.054565674434994
+        },
+        "pressure": {
+          "absolute_rms": 1694.4706269677315,
+          "relative_l2": 0.20092312430509268,
+          "absolute_l2": 9491.431649761624
+        },
+        "wall_velocity": {
+          "absolute_rms": 0.5538958478787175,
+          "relative_l2": 0.07129375225946796,
+          "absolute_l2": 2.0593390063667973
+        },
+        "wall_displacement": {
+          "absolute_rms": 3.2812756199672396e-05,
+          "relative_l2": 0.01235006759170022,
+          "absolute_l2": 0.00012199511696499517
+        },
+        "ale_displacement": {
+          "absolute_rms": 1.5779669046154862e-05,
+          "relative_l2": 0.008444244770790983,
+          "absolute_l2": 8.83884605751211e-05
+        },
+        "interface_displacement": {
+          "absolute_rms": 2.740886623153665e-05,
+          "relative_l2": 0.009746141926283057,
+          "absolute_l2": 0.00021722601755671603
+        }
+      },
+      "eon_adjacency": {
+        "fluid_velocity": {
+          "adjacent_difference_ratio": 0.8723718580624749,
+          "observed_order_indicator": -0.19698486421241865
+        },
+        "pressure": {
+          "adjacent_difference_ratio": 0.7127061853955567,
+          "observed_order_indicator": -0.4886206496831025
+        },
+        "wall_velocity": {
+          "adjacent_difference_ratio": 0.540704758986958,
+          "observed_order_indicator": -0.8870870406004822
+        },
+        "wall_displacement": {
+          "adjacent_difference_ratio": 1.04119597294481,
+          "observed_order_indicator": 0.05824163692401793
+        },
+        "ale_displacement": {
+          "adjacent_difference_ratio": 1.798166393112747,
+          "observed_order_indicator": 0.8465265266429873
+        },
+        "interface_displacement": {
+          "adjacent_difference_ratio": 1.5979249670281612,
+          "observed_order_indicator": 0.6761996659393259
+        }
+      },
+      "matched_time_grid_eon_vs_sv": {
+        "h": {
+          "fluid_velocity": {
+            "absolute_rms": 0.07306907949203556,
+            "relative_l2": 0.0070843451999186005,
+            "absolute_l2": 0.40929017161585857
+          },
+          "pressure": {
+            "absolute_rms": 13.76046507318529,
+            "relative_l2": 0.0016406708455856324,
+            "absolute_l2": 77.07806298465714
+          },
+          "wall_velocity": {
+            "absolute_rms": 0.01914214215123881,
+            "relative_l2": 0.002383217458815753,
+            "absolute_l2": 0.07116890323051431
+          },
+          "wall_displacement": {
+            "absolute_rms": 3.497741574921213e-06,
+            "relative_l2": 0.0013234851548710506,
+            "absolute_l2": 1.3004314235269883e-05
+          },
+          "ale_displacement": {
+            "absolute_rms": 2.0012495562633423e-06,
+            "relative_l2": 0.0010799349660900214,
+            "absolute_l2": 1.120982746769739e-05
+          },
+          "interface_displacement": {
+            "absolute_rms": 3.786449952715625e-06,
+            "relative_l2": 0.0013556225210432202,
+            "absolute_l2": 3.0009101323565305e-05
+          }
+        },
+        "h2": {
+          "fluid_velocity": {
+            "absolute_rms": 0.09043636659436165,
+            "relative_l2": 0.008681035225412408,
+            "absolute_l2": 0.506571538344828
+          },
+          "pressure": {
+            "absolute_rms": 15.073573948650138,
+            "relative_l2": 0.0016208481729117444,
+            "absolute_l2": 84.4333295450891
+          },
+          "wall_velocity": {
+            "absolute_rms": 0.01488320930552629,
+            "relative_l2": 0.001857622696903249,
+            "absolute_l2": 0.05533454273068083
+          },
+          "wall_displacement": {
+            "absolute_rms": 5.534842661518271e-06,
+            "relative_l2": 0.0020669084339267852,
+            "absolute_l2": 2.057808779506027e-05
+          },
+          "ale_displacement": {
+            "absolute_rms": 3.6489160223500535e-06,
+            "relative_l2": 0.0019367853230879526,
+            "absolute_l2": 2.043908963109759e-05
+          },
+          "interface_displacement": {
+            "absolute_rms": 5.869396603627115e-06,
+            "relative_l2": 0.002068765472288742,
+            "absolute_l2": 4.651727068520018e-05
+          }
+        },
+        "h4": {
+          "fluid_velocity": {
+            "absolute_rms": 0.12471871716888115,
+            "relative_l2": 0.011930399932770109,
+            "absolute_l2": 0.6986011799878369
+          },
+          "pressure": {
+            "absolute_rms": 33.597511504620655,
+            "relative_l2": 0.00397520414550108,
+            "absolute_l2": 188.1935744255657
+          },
+          "wall_velocity": {
+            "absolute_rms": 0.035023951271934264,
+            "relative_l2": 0.004489500178192916,
+            "absolute_l2": 0.13021615758198854
+          },
+          "wall_displacement": {
+            "absolute_rms": 1.147053098489908e-05,
+            "relative_l2": 0.0042996003521980665,
+            "absolute_l2": 4.264648664799867e-05
+          },
+          "ale_displacement": {
+            "absolute_rms": 7.614028735331868e-06,
+            "relative_l2": 0.004058744648310635,
+            "absolute_l2": 4.2649327861202046e-05
+          },
+          "interface_displacement": {
+            "absolute_rms": 1.2374645426415762e-05,
+            "relative_l2": 0.00438190382336835,
+            "absolute_l2": 9.80739196561076e-05
+          }
+        }
+      }
+    },
+    {
+      "step": 7,
+      "time": 0.0007,
+      "sv_native_steps": {
+        "official": 7,
+        "h": 7,
+        "h2": 14,
+        "h4": 28
+      },
+      "sv_restart_times": {
+        "official": 0.0007000000000000001,
+        "h": 0.0007000000000000001,
+        "h2": 0.0007000000000000002,
+        "h4": 0.0006999999999999998
+      },
+      "official_772_to_tight_779": {
+        "fluid_velocity": {
+          "absolute_rms": 6.59031761030058e-08,
+          "relative_l2": 5.592198194130838e-09,
+          "absolute_l2": 3.6915097938478176e-07
+        },
+        "pressure": {
+          "absolute_rms": 2.9092784011614973e-05,
+          "relative_l2": 3.192053363858383e-09,
+          "absolute_l2": 0.00016296073036194318
+        },
+        "wall_velocity": {
+          "absolute_rms": 1.3886372114939116e-08,
+          "relative_l2": 1.6438268178666824e-09,
+          "absolute_l2": 5.1628384402476944e-08
+        },
+        "wall_displacement": {
+          "absolute_rms": 1.9015842133944166e-12,
+          "relative_l2": 5.506021909485262e-10,
+          "absolute_l2": 7.069933019956316e-12
+        },
+        "ale_displacement": {
+          "absolute_rms": 5.4128424602893794e-11,
+          "relative_l2": 2.1963348104057936e-08,
+          "absolute_l2": 3.031957203926354e-10
+        },
+        "interface_displacement": {
+          "absolute_rms": 2.1019157222465298e-12,
+          "relative_l2": 5.750150406833926e-10,
+          "absolute_l2": 1.6658506693651875e-11
+        }
+      },
+      "sv_h_to_h2": {
+        "fluid_velocity": {
+          "absolute_rms": 0.4624345361310568,
+          "relative_l2": 0.03904335686181525,
+          "absolute_l2": 2.590287327689825
+        },
+        "pressure": {
+          "absolute_rms": 427.0574763438574,
+          "relative_l2": 0.0479021929334125,
+          "absolute_l2": 2392.1257664353743
+        },
+        "wall_velocity": {
+          "absolute_rms": 0.3070689921335202,
+          "relative_l2": 0.03614968353789599,
+          "absolute_l2": 1.1416571464979828
+        },
+        "wall_displacement": {
+          "absolute_rms": 4.688085407613076e-05,
+          "relative_l2": 0.013421664512968631,
+          "absolute_l2": 0.00017429914273685867
+        },
+        "ale_displacement": {
+          "absolute_rms": 3.0400559171384313e-05,
+          "relative_l2": 0.012199900088105802,
+          "absolute_l2": 0.00017028612057211126
+        },
+        "interface_displacement": {
+          "absolute_rms": 4.6925848109108254e-05,
+          "relative_l2": 0.012699655476952907,
+          "absolute_l2": 0.000371905755572052
+        }
+      },
+      "sv_h2_to_h4": {
+        "fluid_velocity": {
+          "absolute_rms": 0.592144266663981,
+          "relative_l2": 0.05010293993597385,
+          "absolute_l2": 3.316845240272451
+        },
+        "pressure": {
+          "absolute_rms": 1530.0874769878008,
+          "relative_l2": 0.15895377913801878,
+          "absolute_l2": 8570.653556842379
+        },
+        "wall_velocity": {
+          "absolute_rms": 0.48312771466183274,
+          "relative_l2": 0.057379618925592665,
+          "absolute_l2": 1.7962289330571246
+        },
+        "wall_displacement": {
+          "absolute_rms": 3.3584072849239576e-05,
+          "relative_l2": 0.00969133589666435,
+          "absolute_l2": 0.0001248628085514135
+        },
+        "ale_displacement": {
+          "absolute_rms": 2.208586578769407e-05,
+          "relative_l2": 0.008906027859501571,
+          "absolute_l2": 0.0001237120798752559
+        },
+        "interface_displacement": {
+          "absolute_rms": 4.1640075145925135e-05,
+          "relative_l2": 0.011351469893579056,
+          "absolute_l2": 0.0003300139311966204
+        }
+      },
+      "sv_adjacency": {
+        "fluid_velocity": {
+          "adjacent_difference_ratio": 0.7809491067714256,
+          "observed_order_indicator": -0.3566995616300582
+        },
+        "pressure": {
+          "adjacent_difference_ratio": 0.27910657577864895,
+          "observed_order_indicator": -1.8411119800445055
+        },
+        "wall_velocity": {
+          "adjacent_difference_ratio": 0.6355855456324927,
+          "observed_order_indicator": -0.6538417793284326
+        },
+        "wall_displacement": {
+          "adjacent_difference_ratio": 1.39592521391259,
+          "observed_order_indicator": 0.48122165185733845
+        },
+        "ale_displacement": {
+          "adjacent_difference_ratio": 1.376471244714485,
+          "observed_order_indicator": 0.460974471509113
+        },
+        "interface_displacement": {
+          "adjacent_difference_ratio": 1.1269395635012531,
+          "observed_order_indicator": 0.1724101474755482
+        }
+      },
+      "eon_native_steps": {
+        "h": 7,
+        "h2": 14,
+        "h4": 28
+      },
+      "eon_h_to_h2": {
+        "fluid_velocity": {
+          "absolute_rms": 0.5322678573377463,
+          "relative_l2": 0.0449571363984338,
+          "absolute_l2": 2.981452677245197
+        },
+        "pressure": {
+          "absolute_rms": 433.13199431543404,
+          "relative_l2": 0.048623207840461806,
+          "absolute_l2": 2426.1516570084345
+        },
+        "wall_velocity": {
+          "absolute_rms": 0.3082938502164894,
+          "relative_l2": 0.03634603595237057,
+          "absolute_l2": 1.1462110676677881
+        },
+        "wall_displacement": {
+          "absolute_rms": 3.9796370025958194e-05,
+          "relative_l2": 0.01141389794238282,
+          "absolute_l2": 0.0001479596162710486
+        },
+        "ale_displacement": {
+          "absolute_rms": 2.4863030150884247e-05,
+          "relative_l2": 0.009995585951903722,
+          "absolute_l2": 0.0001392681274772987
+        },
+        "interface_displacement": {
+          "absolute_rms": 3.918949908202316e-05,
+          "relative_l2": 0.01062535560600189,
+          "absolute_l2": 0.00031059215451368917
+        }
+      },
+      "eon_h2_to_h4": {
+        "fluid_velocity": {
+          "absolute_rms": 0.6385290985282548,
+          "relative_l2": 0.05410619303586551,
+          "absolute_l2": 3.5766658911699447
+        },
+        "pressure": {
+          "absolute_rms": 1521.7966478949138,
+          "relative_l2": 0.15838248099057256,
+          "absolute_l2": 8524.213189920343
+        },
+        "wall_velocity": {
+          "absolute_rms": 0.48159194699781643,
+          "relative_l2": 0.05742660431735239,
+          "absolute_l2": 1.7905190757485028
+        },
+        "wall_displacement": {
+          "absolute_rms": 4.096855904829908e-05,
+          "relative_l2": 0.011870498275373183,
+          "absolute_l2": 0.00015231771822430624
+        },
+        "ale_displacement": {
+          "absolute_rms": 2.618812454292587e-05,
+          "relative_l2": 0.010601566862196635,
+          "absolute_l2": 0.0001466905298791935
+        },
+        "interface_displacement": {
+          "absolute_rms": 4.870143105721344e-05,
+          "relative_l2": 0.013330993544358363,
+          "absolute_l2": 0.00038597794700821997
+        }
+      },
+      "eon_adjacency": {
+        "fluid_velocity": {
+          "adjacent_difference_ratio": 0.8335843402666692,
+          "observed_order_indicator": -0.2625999195164134
+        },
+        "pressure": {
+          "adjacent_difference_ratio": 0.2846188384726575,
+          "observed_order_indicator": -1.8128969401500896
+        },
+        "wall_velocity": {
+          "adjacent_difference_ratio": 0.6401557420931859,
+          "observed_order_indicator": -0.6435051569445502
+        },
+        "wall_displacement": {
+          "adjacent_difference_ratio": 0.9713880827256103,
+          "observed_order_indicator": -0.04188030782377843
+        },
+        "ale_displacement": {
+          "adjacent_difference_ratio": 0.9494009435509743,
+          "observed_order_indicator": -0.07491061131378708
+        },
+        "interface_displacement": {
+          "adjacent_difference_ratio": 0.8046888609080939,
+          "observed_order_indicator": -0.31349703289606967
+        }
+      },
+      "matched_time_grid_eon_vs_sv": {
+        "h": {
+          "fluid_velocity": {
+            "absolute_rms": 0.08609359356784864,
+            "relative_l2": 0.007305451220704261,
+            "absolute_l2": 0.4822458683122122
+          },
+          "pressure": {
+            "absolute_rms": 15.5606320266656,
+            "relative_l2": 0.0017073088559162602,
+            "absolute_l2": 87.1615435273053
+          },
+          "wall_velocity": {
+            "absolute_rms": 0.02263761925943275,
+            "relative_l2": 0.0026797730407192794,
+            "absolute_l2": 0.08416479836555452
+          },
+          "wall_displacement": {
+            "absolute_rms": 5.47313947109192e-06,
+            "relative_l2": 0.0015847431641682406,
+            "absolute_l2": 2.0348680430211984e-05
+          },
+          "ale_displacement": {
+            "absolute_rms": 3.2105105794433455e-06,
+            "relative_l2": 0.0013027085246959458,
+            "absolute_l2": 1.7983399204832247e-05
+          },
+          "interface_displacement": {
+            "absolute_rms": 5.856467453581047e-06,
+            "relative_l2": 0.001602136962241724,
+            "absolute_l2": 4.6414802098897656e-05
+          }
+        },
+        "h2": {
+          "fluid_velocity": {
+            "absolute_rms": 0.10352770097985123,
+            "relative_l2": 0.008740845803294598,
+            "absolute_l2": 0.57990152326549
+          },
+          "pressure": {
+            "absolute_rms": 17.334220691988975,
+            "relative_l2": 0.001944345269509881,
+            "absolute_l2": 97.09614807210826
+          },
+          "wall_velocity": {
+            "absolute_rms": 0.014789740980661336,
+            "relative_l2": 0.001741121603792166,
+            "absolute_l2": 0.054987035220033606
+          },
+          "wall_displacement": {
+            "absolute_rms": 6.664009248393582e-06,
+            "relative_l2": 0.0019078597906516822,
+            "absolute_l2": 2.4776235887240142e-05
+          },
+          "ale_displacement": {
+            "absolute_rms": 4.705570898427505e-06,
+            "relative_l2": 0.0018883697005267854,
+            "absolute_l2": 2.6357851145201698e-05
+          },
+          "interface_displacement": {
+            "absolute_rms": 7.2128234837558816e-06,
+            "relative_l2": 0.001952023819511861,
+            "absolute_l2": 5.716445574509293e-05
+          }
+        },
+        "h4": {
+          "fluid_velocity": {
+            "absolute_rms": 0.14359081192249537,
+            "relative_l2": 0.012149609867274123,
+            "absolute_l2": 0.8043115975017106
+          },
+          "pressure": {
+            "absolute_rms": 34.13756057788429,
+            "relative_l2": 0.0035463947950807382,
+            "absolute_l2": 191.21861291535743
+          },
+          "wall_velocity": {
+            "absolute_rms": 0.03583154211535313,
+            "relative_l2": 0.0042556039939343855,
+            "absolute_l2": 0.13321871362462076
+          },
+          "wall_displacement": {
+            "absolute_rms": 1.4652739060516614e-05,
+            "relative_l2": 0.004228332182314685,
+            "absolute_l2": 5.4477673398345156e-05
+          },
+          "ale_displacement": {
+            "absolute_rms": 1.0039504122457402e-05,
+            "relative_l2": 0.004048385708293385,
+            "absolute_l2": 5.623541987642794e-05
+          },
+          "interface_displacement": {
+            "absolute_rms": 1.5656234524426836e-05,
+            "relative_l2": 0.0042680344410530174,
+            "absolute_l2": 0.00012408180064602903
+          }
+        }
+      }
+    },
+    {
+      "step": 8,
+      "time": 0.0008,
+      "sv_native_steps": {
+        "official": 8,
+        "h": 8,
+        "h2": 16,
+        "h4": 32
+      },
+      "sv_restart_times": {
+        "official": 0.0008000000000000001,
+        "h": 0.0008000000000000001,
+        "h2": 0.0008000000000000003,
+        "h4": 0.0007999999999999996
+      },
+      "official_772_to_tight_779": {
+        "fluid_velocity": {
+          "absolute_rms": 1.0326642264067383e-07,
+          "relative_l2": 7.933273728036678e-09,
+          "absolute_l2": 5.784379950942739e-07
+        },
+        "pressure": {
+          "absolute_rms": 2.899998038395448e-05,
+          "relative_l2": 2.7771217528115155e-09,
+          "absolute_l2": 0.00016244089881410116
+        },
+        "wall_velocity": {
+          "absolute_rms": 2.182578525580648e-08,
+          "relative_l2": 2.4182292908547305e-09,
+          "absolute_l2": 8.114646660378876e-08
+        },
+        "wall_displacement": {
+          "absolute_rms": 2.8138448614941197e-12,
+          "relative_l2": 6.529294216923296e-10,
+          "absolute_l2": 1.0461642749863026e-11
+        },
+        "ale_displacement": {
+          "absolute_rms": 7.842726989077861e-11,
+          "relative_l2": 2.5088849438577876e-08,
+          "absolute_l2": 4.3930361482737505e-10
+        },
+        "interface_displacement": {
+          "absolute_rms": 3.1916446401660207e-12,
+          "relative_l2": 6.990667627237941e-10,
+          "absolute_l2": 2.5295035875718998e-11
+        }
+      },
+      "sv_h_to_h2": {
+        "fluid_velocity": {
+          "absolute_rms": 0.5152373997323337,
+          "relative_l2": 0.03936132133188154,
+          "absolute_l2": 2.886058032007115
+        },
+        "pressure": {
+          "absolute_rms": 432.86439863235313,
+          "relative_l2": 0.041900728959939876,
+          "absolute_l2": 2424.652742778048
+        },
+        "wall_velocity": {
+          "absolute_rms": 0.26508123154131447,
+          "relative_l2": 0.029583942667231883,
+          "absolute_l2": 0.9855501211272979
+        },
+        "wall_displacement": {
+          "absolute_rms": 4.580522586026311e-05,
+          "relative_l2": 0.01053942450980904,
+          "absolute_l2": 0.00017030004588540511
+        },
+        "ale_displacement": {
+          "absolute_rms": 3.3485929544533226e-05,
+          "relative_l2": 0.010616774746716252,
+          "absolute_l2": 0.00018756855766182784
+        },
+        "interface_displacement": {
+          "absolute_rms": 4.9316739116256006e-05,
+          "relative_l2": 0.010719006531893694,
+          "absolute_l2": 0.0003908545047653802
+        }
+      },
+      "sv_h2_to_h4": {
+        "fluid_velocity": {
+          "absolute_rms": 0.6417209470570766,
+          "relative_l2": 0.04913416511174671,
+          "absolute_l2": 3.594544756501424
+        },
+        "pressure": {
+          "absolute_rms": 1356.1044739008435,
+          "relative_l2": 0.13878836474849898,
+          "absolute_l2": 7596.10271144046
+        },
+        "wall_velocity": {
+          "absolute_rms": 0.4843116529267472,
+          "relative_l2": 0.05472754667027856,
+          "absolute_l2": 1.8006307177236933
+        },
+        "wall_displacement": {
+          "absolute_rms": 4.507345761285352e-05,
+          "relative_l2": 0.010450728443256523,
+          "absolute_l2": 0.0001675793919912073
+        },
+        "ale_displacement": {
+          "absolute_rms": 3.154248015899615e-05,
+          "relative_l2": 0.010086327065049609,
+          "absolute_l2": 0.0001766824928850038
+        },
+        "interface_displacement": {
+          "absolute_rms": 4.732911526468264e-05,
+          "relative_l2": 0.010375578752836779,
+          "absolute_l2": 0.00037510180598423776
+        }
+      },
+      "sv_adjacency": {
+        "fluid_velocity": {
+          "adjacent_difference_ratio": 0.8028994566800497,
+          "observed_order_indicator": -0.3167087577436291
+        },
+        "pressure": {
+          "adjacent_difference_ratio": 0.3191969401791116,
+          "observed_order_indicator": -1.6474812729310504
+        },
+        "wall_velocity": {
+          "adjacent_difference_ratio": 0.547336059207744,
+          "observed_order_indicator": -0.8695011885950213
+        },
+        "wall_displacement": {
+          "adjacent_difference_ratio": 1.0162350147107622,
+          "observed_order_indicator": 0.02323407863549014
+        },
+        "ale_displacement": {
+          "adjacent_difference_ratio": 1.0616137150833014,
+          "observed_order_indicator": 0.08625891424844814
+        },
+        "interface_displacement": {
+          "adjacent_difference_ratio": 1.0419957956208945,
+          "observed_order_indicator": 0.05934945645603471
+        }
+      },
+      "eon_native_steps": {
+        "h": 8,
+        "h2": 16,
+        "h4": 32
+      },
+      "eon_h_to_h2": {
+        "fluid_velocity": {
+          "absolute_rms": 0.5954227938684301,
+          "relative_l2": 0.0455036072582367,
+          "absolute_l2": 3.3352096287591366
+        },
+        "pressure": {
+          "absolute_rms": 442.8688569415118,
+          "relative_l2": 0.042897996413075,
+          "absolute_l2": 2480.69185654197
+        },
+        "wall_velocity": {
+          "absolute_rms": 0.2736428537028551,
+          "relative_l2": 0.03058218887959667,
+          "absolute_l2": 1.0173815250682348
+        },
+        "wall_displacement": {
+          "absolute_rms": 3.781907327201413e-05,
+          "relative_l2": 0.008716603712940264,
+          "absolute_l2": 0.00014060819027976538
+        },
+        "ale_displacement": {
+          "absolute_rms": 2.7425366910632237e-05,
+          "relative_l2": 0.008710290598117149,
+          "absolute_l2": 0.0001536208367138943
+        },
+        "interface_displacement": {
+          "absolute_rms": 4.265482132550412e-05,
+          "relative_l2": 0.009286819889313623,
+          "absolute_l2": 0.0003380561927611359
+        }
+      },
+      "eon_h2_to_h4": {
+        "fluid_velocity": {
+          "absolute_rms": 0.6941922379575858,
+          "relative_l2": 0.05322776978488944,
+          "absolute_l2": 3.8884581848198403
+        },
+        "pressure": {
+          "absolute_rms": 1358.4030050772915,
+          "relative_l2": 0.13931148870216936,
+          "absolute_l2": 7608.9777363649955
+        },
+        "wall_velocity": {
+          "absolute_rms": 0.489711084393038,
+          "relative_l2": 0.05554954329659382,
+          "absolute_l2": 1.8207053578809014
+        },
+        "wall_displacement": {
+          "absolute_rms": 5.405338690177891e-05,
+          "relative_l2": 0.012582792239791153,
+          "absolute_l2": 0.00020096602727638264
+        },
+        "ale_displacement": {
+          "absolute_rms": 3.8123330696575525e-05,
+          "relative_l2": 0.012238398224158023,
+          "absolute_l2": 0.00021354456182892366
+        },
+        "interface_displacement": {
+          "absolute_rms": 5.745640353327092e-05,
+          "relative_l2": 0.012646469824956517,
+          "absolute_l2": 0.0004553645385121183
+        }
+      },
+      "eon_adjacency": {
+        "fluid_velocity": {
+          "adjacent_difference_ratio": 0.857720327758562,
+          "observed_order_indicator": -0.2214207822781691
+        },
+        "pressure": {
+          "adjacent_difference_ratio": 0.32602169995664365,
+          "observed_order_indicator": -1.616960101664326
+        },
+        "wall_velocity": {
+          "adjacent_difference_ratio": 0.5587842759205991,
+          "observed_order_indicator": -0.8396366707229277
+        },
+        "wall_displacement": {
+          "adjacent_difference_ratio": 0.699661490976239,
+          "observed_order_indicator": -0.5152710062738396
+        },
+        "ale_displacement": {
+          "adjacent_difference_ratio": 0.7193853844752278,
+          "observed_order_indicator": -0.4751632458940579
+        },
+        "interface_displacement": {
+          "adjacent_difference_ratio": 0.7423858561005172,
+          "observed_order_indicator": -0.42975887031630366
+        }
+      },
+      "matched_time_grid_eon_vs_sv": {
+        "h": {
+          "fluid_velocity": {
+            "absolute_rms": 0.0982455388587594,
+            "relative_l2": 0.007547552552676688,
+            "absolute_l2": 0.5503139459198618
+          },
+          "pressure": {
+            "absolute_rms": 17.018064008569198,
+            "relative_l2": 0.0016296988880177895,
+            "absolute_l2": 95.32522357006243
+          },
+          "wall_velocity": {
+            "absolute_rms": 0.025775823389429683,
+            "relative_l2": 0.002855881262946485,
+            "absolute_l2": 0.09583238208114708
+          },
+          "wall_displacement": {
+            "absolute_rms": 7.769576848853994e-06,
+            "relative_l2": 0.0018028660312739463,
+            "absolute_l2": 2.8886644897386738e-05
+          },
+          "ale_displacement": {
+            "absolute_rms": 4.696067179528362e-06,
+            "relative_l2": 0.001502269811242783,
+            "absolute_l2": 2.6304616880225864e-05
+          },
+          "interface_displacement": {
+            "absolute_rms": 8.313955504900924e-06,
+            "relative_l2": 0.0018210078548730301,
+            "absolute_l2": 6.589135899373216e-05
+          }
+        },
+        "h2": {
+          "fluid_velocity": {
+            "absolute_rms": 0.11572541952065192,
+            "relative_l2": 0.008840789559114999,
+            "absolute_l2": 0.6482259958001471
+          },
+          "pressure": {
+            "absolute_rms": 15.878516004164037,
+            "relative_l2": 0.0015370203636026572,
+            "absolute_l2": 88.94214331874579
+          },
+          "wall_velocity": {
+            "absolute_rms": 0.017013207927713526,
+            "relative_l2": 0.0018987303061504257,
+            "absolute_l2": 0.06325370165374639
+          },
+          "wall_displacement": {
+            "absolute_rms": 7.795521375439687e-06,
+            "relative_l2": 0.0017936885477149221,
+            "absolute_l2": 2.8983104504015417e-05
+          },
+          "ale_displacement": {
+            "absolute_rms": 5.6915528473586935e-06,
+            "relative_l2": 0.0018045171617254282,
+            "absolute_l2": 3.18807443292081e-05
+          },
+          "interface_displacement": {
+            "absolute_rms": 8.306205971507069e-06,
+            "relative_l2": 0.0018053561054382607,
+            "absolute_l2": 6.582994090139482e-05
+          }
+        },
+        "h4": {
+          "fluid_velocity": {
+            "absolute_rms": 0.16087960153926506,
+            "relative_l2": 0.012317947452694268,
+            "absolute_l2": 0.9011532673088338
+          },
+          "pressure": {
+            "absolute_rms": 35.771604174318504,
+            "relative_l2": 0.0036609881785164408,
+            "absolute_l2": 200.3715677447015
+          },
+          "wall_velocity": {
+            "absolute_rms": 0.037545987559737315,
+            "relative_l2": 0.004242722168751973,
+            "absolute_l2": 0.13959288016049498
+          },
+          "wall_displacement": {
+            "absolute_rms": 1.774112516427491e-05,
+            "relative_l2": 0.0041134559270374115,
+            "absolute_l2": 6.596003780773361e-05
+          },
+          "ale_displacement": {
+            "absolute_rms": 1.2580921743646499e-05,
+            "relative_l2": 0.004022996633320265,
+            "absolute_l2": 7.047095235549017e-05
+          },
+          "interface_displacement": {
+            "absolute_rms": 1.897522761943216e-05,
+            "relative_l2": 0.00415978552350702,
+            "absolute_l2": 0.00015038612298595477
+          }
+        }
+      }
+    }
+  ],
+  "raw_receipt": {
+    "file_count": 1776,
+    "by_suffix": {
+      ".vtu": 1570,
+      ".vtp": 7,
+      ".inp": 4,
+      ".dat": 4,
+      ".exit": 7,
+      ".id": 4,
+      ".log": 7,
+      ".commit": 8,
+      ".sha256": 3,
+      ".csv": 3,
+      ".stdout": 3,
+      ".pvd": 6,
+      ".pvtu": 112,
+      ".yaml": 3,
+      ".txt": 3,
+      ".bin": 32
+    },
+    "rank_vtu_files": 1536,
+    "manifest_sha256": "905b1a8e063b8a91124b3db8fc877c8b6f5b1b99f7b989c22cdcc397dd0670fb",
+    "manifest_serialization": "sort_keys=True,separators=(',',':'),ensure_ascii=True,UTF8"
+  }
+}

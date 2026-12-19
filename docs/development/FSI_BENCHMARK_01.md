@@ -37,6 +37,8 @@
 
 ## 证据与推进条件
 
+启用可选时间积分的 `926c8ba` 在作业 827 完成官方 80 步。相对 772 的六场误差在 80 个共同端点均低于 796。828、829 的步长加密短窗显示跨程序误差仍随时间层与物理场变化。[全窗与时间加密](../research/data/fsi-benchmark-01/next-validation/926c8ba-full80-time-refinement.md)
+
 | 交付物 | 状态 | 证据 |
 |---|---|---|
 | 官方输入和源码追溯 | PASS | [原件指纹与网格审计](../research/data/fsi-benchmark-01/) |

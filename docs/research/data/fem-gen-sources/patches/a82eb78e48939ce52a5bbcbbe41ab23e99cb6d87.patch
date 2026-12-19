@@ -1,0 +1,52 @@
+diff --git a/src/fem/scalar_hex_layout.cpp b/src/fem/scalar_hex_layout.cpp
+index ab82ffeceea381dc42e3ee1cc00cd7db9c3c29e7..a82eb78e48939ce52a5bbcbbe41ab23e99cb6d87 100644
+--- a/src/fem/scalar_hex_layout.cpp
++++ b/src/fem/scalar_hex_layout.cpp
+@@ -41,47 +40,0 @@ AlgebraLayout make_scalar_hex_layout(MPI_Comm comm,const MeshPartition& mesh,con
+-    // Owner ranges alone do not establish identity: permuting two ghost rows
+-    // within one owner range would silently connect distinct Qp entities.
+-    // Ask each owner only for the keys of its requested ghost rows.
+-    constexpr int record=19;const auto ghosts=s.points.size()-s.owned;
+-    valid=ghosts<=static_cast<std::size_t>(std::numeric_limits<int>::max()/record);
+-    local=valid?0:1;MPI_Allreduce(&local,&failed,1,MPI_INT,MPI_MAX,comm);
+-    if(failed)throw std::runtime_error("Hex ghost identity exchange exceeds MPI count range");
+-    std::vector<int> send(ranks),receive(ranks),send_offset(ranks),receive_offset(ranks);
+-    for(std::size_t i=s.owned;i<s.points.size();++i)++send[s.owners[i]];
+-    MPI_Alltoall(send.data(),1,MPI_INT,receive.data(),1,MPI_INT,comm);
+-    GlobalId received=0,sent=0;
+-    for(int r=0;r<ranks;++r) {
+-        send_offset[r]=sent;
+-        if(received<=std::numeric_limits<int>::max())receive_offset[r]=received;
+-        sent+=send[r];received+=receive[r];
+-    }
+-    valid=received<=std::numeric_limits<int>::max()/record;
+-    local=valid?0:1;MPI_Allreduce(&local,&failed,1,MPI_INT,MPI_MAX,comm);
+-    if(failed)throw std::runtime_error("Hex ghost identity exchange exceeds MPI count range");
+-    std::vector<GlobalId> requests(ghosts),incoming(received);std::vector<std::size_t> positions(ghosts);
+-    auto cursor=send_offset;
+-    for(std::size_t i=s.owned;i<s.points.size();++i) {
+-        const auto at=cursor[s.owners[i]]++;requests[at]=s.algebra_ids[i];positions[at]=i;
+-    }
+-    MPI_Alltoallv(requests.data(),send.data(),send_offset.data(),MPI_INT64_T,
+-                  incoming.data(),receive.data(),receive_offset.data(),MPI_INT64_T,comm);
+-    const auto pack=[&](std::size_t i,GlobalId* out) {
+-        const auto& key=s.entities[i];out[0]=key.dimension;out[1]=key.cell;
+-        for(int v=0;v<8;++v){out[2+v]=key.vertices[v];out[10+v]=key.weights[v];}
+-        out[18]=s.entity_ids[i];
+-    };
+-    std::vector<GlobalId> answers(record*received),replies(record*ghosts);
+-    for(std::size_t i=0;i<incoming.size();++i) {
+-        if(incoming[i]<s.begin||incoming[i]>=s.begin+static_cast<GlobalId>(s.owned))valid=false;
+-        else pack(incoming[i]-s.begin,answers.data()+record*i);
+-    }
+-    local=valid?0:1;MPI_Allreduce(&local,&failed,1,MPI_INT,MPI_MAX,comm);
+-    if(failed)throw std::runtime_error("Hex ghost request does not belong to its algebra owner");
+-    for(int r=0;r<ranks;++r){send[r]*=record;receive[r]*=record;send_offset[r]*=record;receive_offset[r]*=record;}
+-    MPI_Alltoallv(answers.data(),receive.data(),receive_offset.data(),MPI_INT64_T,
+-                  replies.data(),send.data(),send_offset.data(),MPI_INT64_T,comm);
+-    for(std::size_t i=0;i<ghosts;++i) {
+-        std::array<GlobalId,record> expected{};pack(positions[i],expected.data());
+-        for(int v=0;v<record;++v)valid=valid&&expected[v]==replies[record*i+v];
+-    }
+-    local=valid?0:1;MPI_Allreduce(&local,&failed,1,MPI_INT,MPI_MAX,comm);
+-    if(failed)throw std::runtime_error("Hex ghost entity does not match its algebra owner");

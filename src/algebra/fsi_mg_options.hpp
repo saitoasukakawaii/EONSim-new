@@ -17,7 +17,7 @@ struct Options {
     PetscInt spectral_refresh_period=0,coarse_patch_overlap=0,pressure_image_modes=0,coarse_rows_per_rank=0;
     double spectral_tolerance=.1,max_coarse_ratio=1.,solid_rtol=1e-12;
     bool single_precision=false,report=false,field_scaling=false,fsi_candidates=false,native_fp32=false,w_cycle=false,k_cycle=false;
-    bool pressure_supremizers=false,saddle_point=false,divergence_preserving=false,divergence_commuting=false;
+    bool complement_spectral=false,pressure_supremizers=false,saddle_point=false,divergence_preserving=false,divergence_commuting=false;
     bool distributed_aggregation=false,adaptive_hierarchy=false,reuse_hierarchy=false;
     bool matrix_free_fine=false,communication_avoiding=false;
     bool profile_levels=false,probe_first_cycle=false,minimize_prolongation=false,solid_block_return=false,solid_iterative=false,solid_near_nullspace=false;

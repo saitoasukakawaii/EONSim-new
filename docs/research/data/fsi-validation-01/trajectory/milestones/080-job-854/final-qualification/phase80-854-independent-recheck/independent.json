@@ -1,0 +1,478 @@
+{
+  "decision": "PASS",
+  "steps": [
+    {
+      "step": 21,
+      "decision": "PASS",
+      "file": "step-021.independent.json",
+      "sha256": "2c69ac8e1f144fe2c94440d31cad4c4ba4a8239770df952d9e14e8c96ef6fc99",
+      "error": null
+    },
+    {
+      "step": 22,
+      "decision": "PASS",
+      "file": "step-022.independent.json",
+      "sha256": "e4440156afdbd94b730330c971f03ee6e2994d8111f7ffb5a32c4bcdd7d19559",
+      "error": null
+    },
+    {
+      "step": 23,
+      "decision": "PASS",
+      "file": "step-023.independent.json",
+      "sha256": "43a4dd99e68199d245f76abb35e2f30672851e301361d95e66112fb696f60cd4",
+      "error": null
+    },
+    {
+      "step": 24,
+      "decision": "PASS",
+      "file": "step-024.independent.json",
+      "sha256": "33f8b39b48e561921e6a69c641f777ac9723e6ec3fc029455237962fa114a967",
+      "error": null
+    },
+    {
+      "step": 25,
+      "decision": "PASS",
+      "file": "step-025.independent.json",
+      "sha256": "f7b5eceae55b5f3919ef00284c60d039d121049a001709c5eea1c3b11e2bf4a0",
+      "error": null
+    },
+    {
+      "step": 26,
+      "decision": "PASS",
+      "file": "step-026.independent.json",
+      "sha256": "cbb23c1088bafa3a8d1a1d3e9c30485e82e42fe296294f9425d643ad95975ad4",
+      "error": null
+    },
+    {
+      "step": 27,
+      "decision": "PASS",
+      "file": "step-027.independent.json",
+      "sha256": "2e08d153d7937ab2c274a8e47ec4cbde3d0257ff2f773a0be61aac436faf0ee1",
+      "error": null
+    },
+    {
+      "step": 28,
+      "decision": "PASS",
+      "file": "step-028.independent.json",
+      "sha256": "1209d5a1b719580fcbc0c25f5fa13cf39b95f1df7727325fec8325e162478ea3",
+      "error": null
+    },
+    {
+      "step": 29,
+      "decision": "PASS",
+      "file": "step-029.independent.json",
+      "sha256": "1a32771e10f70800b3a97e35a415fb46e9309faa976fe61d91e55a51cb4811ec",
+      "error": null
+    },
+    {
+      "step": 30,
+      "decision": "PASS",
+      "file": "step-030.independent.json",
+      "sha256": "093b4eba5aa8ea02af9c55e70bd25be20f532bf5a8704de20592980a471882f4",
+      "error": null
+    },
+    {
+      "step": 31,
+      "decision": "PASS",
+      "file": "step-031.independent.json",
+      "sha256": "5586bcbe3341e785e0869e09d52779ddb336424f2402af9ee200094c408a7aee",
+      "error": null
+    },
+    {
+      "step": 32,
+      "decision": "PASS",
+      "file": "step-032.independent.json",
+      "sha256": "b38b673138f3657df9d79e0e00bc0950fb5a7d118b3ca02571114464dc06475f",
+      "error": null
+    },
+    {
+      "step": 33,
+      "decision": "PASS",
+      "file": "step-033.independent.json",
+      "sha256": "e51cbe37a38a341584b188c649425d97441a9ea48019476aeab62fe598bc6e96",
+      "error": null
+    },
+    {
+      "step": 34,
+      "decision": "PASS",
+      "file": "step-034.independent.json",
+      "sha256": "ac5db91348746cc26ab5d41f3d0e249201d2a2b89b6cd31a25e26d6fb0a651f5",
+      "error": null
+    },
+    {
+      "step": 35,
+      "decision": "PASS",
+      "file": "step-035.independent.json",
+      "sha256": "3d7b1faf152b6eb6215d350c7b5b4feb0b381edeedc2f27da1390a30f5b634f6",
+      "error": null
+    },
+    {
+      "step": 36,
+      "decision": "PASS",
+      "file": "step-036.independent.json",
+      "sha256": "826e7f66008b74758300d6bafd55f0cd7bf50bd818de98720a81ce06024e997b",
+      "error": null
+    },
+    {
+      "step": 37,
+      "decision": "PASS",
+      "file": "step-037.independent.json",
+      "sha256": "946fa34e7cccd1edebb07997c445a5ed4ae7064c51a945ed752ebf752ee3c206",
+      "error": null
+    },
+    {
+      "step": 38,
+      "decision": "PASS",
+      "file": "step-038.independent.json",
+      "sha256": "11341e0e68fab9aa0a08474f66343bdbbd602cf39cefe4d3381b8cffd6b1f31d",
+      "error": null
+    },
+    {
+      "step": 39,
+      "decision": "PASS",
+      "file": "step-039.independent.json",
+      "sha256": "272d32138fe8ec3a36f24efe8181486f30334b876f39146ae5fd82fd8553cd11",
+      "error": null
+    },
+    {
+      "step": 40,
+      "decision": "PASS",
+      "file": "step-040.independent.json",
+      "sha256": "2e664d4d0e95fdff7e5701c633c9832a12f7e34e060ec9d593394ea49d779381",
+      "error": null
+    },
+    {
+      "step": 41,
+      "decision": "PASS",
+      "file": "step-041.independent.json",
+      "sha256": "2db5f3ec76ff91d32ccae57b5357909b2c8c5d8f4f615521296c36f541b598cf",
+      "error": null
+    },
+    {
+      "step": 42,
+      "decision": "PASS",
+      "file": "step-042.independent.json",
+      "sha256": "692ad31423f95d83e1d47ccaaa64de8d36993f0d263bef76276fab58e5fb0a20",
+      "error": null
+    },
+    {
+      "step": 43,
+      "decision": "PASS",
+      "file": "step-043.independent.json",
+      "sha256": "5f1fc3a7a72e60e8dfba94398837da41cf449f9ec54b06701a88da639fa3d79a",
+      "error": null
+    },
+    {
+      "step": 44,
+      "decision": "PASS",
+      "file": "step-044.independent.json",
+      "sha256": "8fbf353f4c0919c34d4f06070b9f2416a6a997d82c328d79af27f8c4a4f0c489",
+      "error": null
+    },
+    {
+      "step": 45,
+      "decision": "PASS",
+      "file": "step-045.independent.json",
+      "sha256": "2d6c057871dbe871ca7bfbb575df6d05b41ac61044635dbbb788f3a0f6eb8e51",
+      "error": null
+    },
+    {
+      "step": 46,
+      "decision": "PASS",
+      "file": "step-046.independent.json",
+      "sha256": "605050522e23f11f3dea34f4fa0fed8268ffe861b97f7128bbca8570ca8e1eb9",
+      "error": null
+    },
+    {
+      "step": 47,
+      "decision": "PASS",
+      "file": "step-047.independent.json",
+      "sha256": "a7affe7eafa740dc195bb57b75e54237fe1e5c94d2649722a9f9cd62864bc9ba",
+      "error": null
+    },
+    {
+      "step": 48,
+      "decision": "PASS",
+      "file": "step-048.independent.json",
+      "sha256": "b21d608d890bf56f3dc63351d825abe90125f038941c248a9f6ac8f3eaac8365",
+      "error": null
+    },
+    {
+      "step": 49,
+      "decision": "PASS",
+      "file": "step-049.independent.json",
+      "sha256": "b02e118f2242659bb6bc046f00ebe8623e8632651124109522a68d582a8718b0",
+      "error": null
+    },
+    {
+      "step": 50,
+      "decision": "PASS",
+      "file": "step-050.independent.json",
+      "sha256": "c8214b2614abf941f2e7cedc6d0d9a8263bacc0dd4829ae2cdf183e38189e594",
+      "error": null
+    },
+    {
+      "step": 51,
+      "decision": "PASS",
+      "file": "step-051.independent.json",
+      "sha256": "1989c60b73d9edf1d89d9d164af699cf80a95f6ea2e17f4d91e5478d5d21deb6",
+      "error": null
+    },
+    {
+      "step": 52,
+      "decision": "PASS",
+      "file": "step-052.independent.json",
+      "sha256": "a6c1c024cce93b452befd6333c6e0f6ac7a5c0dcbde881039f3e52147a8fbec1",
+      "error": null
+    },
+    {
+      "step": 53,
+      "decision": "PASS",
+      "file": "step-053.independent.json",
+      "sha256": "7b8474dc3f0c0ead0b58bd4888a19310ee32c34df0d745a0d845bc538ade799f",
+      "error": null
+    },
+    {
+      "step": 54,
+      "decision": "PASS",
+      "file": "step-054.independent.json",
+      "sha256": "e984f3132a5dbddcc06fd1c96bbc1050271fc6e36acd478c2e4cd9fa63c011bd",
+      "error": null
+    },
+    {
+      "step": 55,
+      "decision": "PASS",
+      "file": "step-055.independent.json",
+      "sha256": "cf46cb87f000892b02b2f57f8cb9da634f9d4b918fea89cff099bc311d2a6332",
+      "error": null
+    },
+    {
+      "step": 56,
+      "decision": "PASS",
+      "file": "step-056.independent.json",
+      "sha256": "eeb627ba69384e12703b12627f91d33bced59dd4867d8df9dca0b947ee192ede",
+      "error": null
+    },
+    {
+      "step": 57,
+      "decision": "PASS",
+      "file": "step-057.independent.json",
+      "sha256": "a2cf77bdc9fd4b98dffa1c8d46443ee818c4d8524340069369e1bde601f6aadd",
+      "error": null
+    },
+    {
+      "step": 58,
+      "decision": "PASS",
+      "file": "step-058.independent.json",
+      "sha256": "1eea581c0f29a06a41c57cb6279c58dbf5a02921cb6fc9e82cebd3b0345b96b0",
+      "error": null
+    },
+    {
+      "step": 59,
+      "decision": "PASS",
+      "file": "step-059.independent.json",
+      "sha256": "54116219fd781ec8548bfc626b1d05becdd76564eab3920e375195dcdcaa086d",
+      "error": null
+    },
+    {
+      "step": 60,
+      "decision": "PASS",
+      "file": "step-060.independent.json",
+      "sha256": "a8960fe787fdc3ac7b23e6fd70bffbdce7218d6f9665e593f90cf657799e7624",
+      "error": null
+    },
+    {
+      "step": 61,
+      "decision": "PASS",
+      "file": "step-061.independent.json",
+      "sha256": "1fda30925cee73fdef0ffe16fc795034a52e001fb926cb06033f6f58d51aaf64",
+      "error": null
+    },
+    {
+      "step": 62,
+      "decision": "PASS",
+      "file": "step-062.independent.json",
+      "sha256": "3b0b38d0ab52b3a08f2c1b648f1c2ef5d3f8a20e2e5740f822a109fd8ab89bef",
+      "error": null
+    },
+    {
+      "step": 63,
+      "decision": "PASS",
+      "file": "step-063.independent.json",
+      "sha256": "db067ab75641db7080072618031c35f76cb2d5285cf430f2f2d0ab3a0c88a27d",
+      "error": null
+    },
+    {
+      "step": 64,
+      "decision": "PASS",
+      "file": "step-064.independent.json",
+      "sha256": "40af2ae437b2361cbb6a554d0782cfb738c2d7a837d1be3ba737d46758c24c8d",
+      "error": null
+    },
+    {
+      "step": 65,
+      "decision": "PASS",
+      "file": "step-065.independent.json",
+      "sha256": "4f3cea18cf1067f62b29d503b519b8e7d5583370c61980aae09ece703f73752d",
+      "error": null
+    },
+    {
+      "step": 66,
+      "decision": "PASS",
+      "file": "step-066.independent.json",
+      "sha256": "e0cc6f02208e4a4867f19d4b16aaabf9139e834e06ef104013d11553d02c644a",
+      "error": null
+    },
+    {
+      "step": 67,
+      "decision": "PASS",
+      "file": "step-067.independent.json",
+      "sha256": "8dc270b1252bbb04f8ee731c74e746b39d2d0300b9ea59f5c6e379f731dff582",
+      "error": null
+    },
+    {
+      "step": 68,
+      "decision": "PASS",
+      "file": "step-068.independent.json",
+      "sha256": "7471d5f62fc7ad3daf437dd2b3bd7a56eb4cb10c20abfde6c9a89b06d094a686",
+      "error": null
+    },
+    {
+      "step": 69,
+      "decision": "PASS",
+      "file": "step-069.independent.json",
+      "sha256": "f5741a5207b84b4b377ff8150ad06257d43b82f1a4e67121f473bf39d065e77b",
+      "error": null
+    },
+    {
+      "step": 70,
+      "decision": "PASS",
+      "file": "step-070.independent.json",
+      "sha256": "8e47e3d32168d5a2fd5b4258bdcfc9f20dccee28fab01347e94c6c886f937137",
+      "error": null
+    },
+    {
+      "step": 71,
+      "decision": "PASS",
+      "file": "step-071.independent.json",
+      "sha256": "f04659ed89bce094a62ee1cb5da0cccb5a0e47fca486895560f0195988c96564",
+      "error": null
+    },
+    {
+      "step": 72,
+      "decision": "PASS",
+      "file": "step-072.independent.json",
+      "sha256": "fe9ebf0bbe4285b5773b11aaf0412c64d096d15e326ad94289489098ed85d232",
+      "error": null
+    },
+    {
+      "step": 73,
+      "decision": "PASS",
+      "file": "step-073.independent.json",
+      "sha256": "8c69f1afb46780274f6a14856cf0cb1809df220c7786df501beb0cac0e0fc0f4",
+      "error": null
+    },
+    {
+      "step": 74,
+      "decision": "PASS",
+      "file": "step-074.independent.json",
+      "sha256": "f5d76c02c535c6fdbde2e86a2953c31c7626107acb4383976ecc2b877f8fe659",
+      "error": null
+    },
+    {
+      "step": 75,
+      "decision": "PASS",
+      "file": "step-075.independent.json",
+      "sha256": "4f5b2cf292aafb9836ca4d9313b479674ecc478d658f227c31b026fe7d1696e2",
+      "error": null
+    },
+    {
+      "step": 76,
+      "decision": "PASS",
+      "file": "step-076.independent.json",
+      "sha256": "ed3740044cd159647a9fb1f9e63b316c5e5624fb78cb38063baaf9308638c7d0",
+      "error": null
+    },
+    {
+      "step": 77,
+      "decision": "PASS",
+      "file": "step-077.independent.json",
+      "sha256": "0364fad4fd31e6a09244760bad1ee07d5116bbe4a5bec190ab9144ed5da4e713",
+      "error": null
+    },
+    {
+      "step": 78,
+      "decision": "PASS",
+      "file": "step-078.independent.json",
+      "sha256": "dc4ea262a81654326763eac310b18bef7f341e1ee2a9d65974ff486cf1f56658",
+      "error": null
+    },
+    {
+      "step": 79,
+      "decision": "PASS",
+      "file": "step-079.independent.json",
+      "sha256": "acd3045a5abe8c36118848830dc5fbfb2558bc602c4afaad7c6aa4ae44c7ca67",
+      "error": null
+    },
+    {
+      "step": 80,
+      "decision": "PASS",
+      "file": "step-080.independent.json",
+      "sha256": "e788831f00b0328b0a2069c36f25c84f4e73de86c3dcd9cffe0ae01140a699c8",
+      "error": null
+    }
+  ],
+  "verifier_cli": [
+    "C:\\Program Files\\Python313\\python.exe",
+    "-B",
+    "fsi-val01-independent/docs/research/data/fsi-validation-01/verify_stage.py",
+    "D:/EONSim-validation-data/FSI-VAL-01/independent-mirrors/a82ca9d839f7e8a780e71fabab9af6aae99dec7e/854/EONSim-fsi-val-01-production.DVN0v9sH/runs/a82ca9d839f7e8a780e71fabab9af6aae99dec7e/phase-80/stage-job-854",
+    "--through",
+    "80",
+    "--source-sha",
+    "a82ca9d839f7e8a780e71fabab9af6aae99dec7e",
+    "--binary-sha256",
+    "2589f97fbfe58ccb4bb32401854fc005f47fb2ce7262e3aa409b354f280819b2",
+    "--output-dir",
+    "FSI-VAL-01-evidence/phase80-854-independent-recheck",
+    "--archive-root",
+    "D:/EONSim-validation-data/FSI-VAL-01",
+    "--mirror-root",
+    "D:/EONSim-validation-data/FSI-VAL-01/independent-mirrors/a82ca9d839f7e8a780e71fabab9af6aae99dec7e/854",
+    "--remote-prefix",
+    "/home/shuoxing/workspace",
+    "--official",
+    "fsi-benchmark-01-svFSI-Tests/07-fsi/ale/03-pipe_3D",
+    "--partition",
+    "D:/EONSim-validation-data/FSI-VAL-01/independent-mirrors/a82ca9d839f7e8a780e71fabab9af6aae99dec7e/854/fsi-benchmark-01-sol-evidence/ad02a929-candidate.1pQFzsed/case/part32",
+    "--capture-receipt",
+    "D:/EONSim-validation-data/FSI-VAL-01/independent-mirrors/a82ca9d839f7e8a780e71fabab9af6aae99dec7e/854/EONSim-pipe3d-next-run.nqgwoIvH/artifacts/schema2-snapshot/capture.json",
+    "--row-map",
+    "D:/EONSim-validation-data/FSI-VAL-01/independent-mirrors/a82ca9d839f7e8a780e71fabab9af6aae99dec7e/854/EONSim-pipe3d-next-run.nqgwoIvH/runs/replay-schema2-diagonal",
+    "--follow"
+  ],
+  "scope": {
+    "linear_original_equations": "Independent J*delta-b at every actual returned correction",
+    "nonlinear_stopping": "Native SNES vectors on mapped free owner rows, four field RMS tests",
+    "native_solution": "Registered stage and endpoint geometry, interface and checkpoint",
+    "full_domain_nonlinear_weak_form": "NOT RUN"
+  },
+  "verifier_runtime": {
+    "python": "3.13.15",
+    "numpy": "2.5.3",
+    "scipy": "1.18.1",
+    "optimization": 0
+  },
+  "verifier_sha256": {
+    "verify_stage.py": "758dd1ab731468133420021b4eadeb648ce0ececd94de00ac240c008afda4005",
+    "verify_direct_step.py": "ba0d135bd1f73013764c0de42307f8fedd0bad4c39ab39b9527c8f99b20fc38e",
+    "verify_native_step.py": "6ee592c8995cdc0453a23401d57f8d2c8d3c6858eeb68163a198438d22a123b8"
+  },
+  "job": 854,
+  "step": 80,
+  "from_step": 20,
+  "through_step": 80,
+  "source_sha": "a82ca9d839f7e8a780e71fabab9af6aae99dec7e",
+  "binary_sha256": "2589f97fbfe58ccb4bb32401854fc005f47fb2ce7262e3aa409b354f280819b2",
+  "publication_sha256": "1670d1820537367303699faed83bd03ec079ad9ff1920305add3ca13724a733c"
+}

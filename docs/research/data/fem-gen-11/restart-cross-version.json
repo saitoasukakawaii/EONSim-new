@@ -1,0 +1,1476 @@
+{
+  "checks": "source-regions-restart",
+  "status": "passed",
+  "binary": "<BUILD>/release/eonsim",
+  "binary_sha256": "878e5ffbf11cecd3590ec8603d569d026e1f8a897fa62acd6ada1285829da5a6",
+  "commands": [
+    {
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed"
+    },
+    {
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed"
+    },
+    {
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed"
+    },
+    {
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed"
+    },
+    {
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed"
+    },
+    {
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed"
+    },
+    {
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed"
+    },
+    {
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed"
+    },
+    {
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed"
+    },
+    {
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed"
+    },
+    {
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed"
+    },
+    {
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed"
+    },
+    {
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed"
+    },
+    {
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed"
+    },
+    {
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed"
+    },
+    {
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed"
+    },
+    {
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed"
+    },
+    {
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed"
+    },
+    {
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed"
+    },
+    {
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed"
+    },
+    {
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed"
+    },
+    {
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed"
+    }
+  ],
+  "results": [
+    {
+      "case": "gen10-cross-version-quad_q1-cubic-data",
+      "ranks": 2,
+      "scheme": "generalized_alpha",
+      "legacy_domain": "cubic-data",
+      "comparisons": {
+        "uninterrupted": {
+          "final_fields": {
+            "max_abs": 0.0,
+            "scalar_pairs": 18,
+            "tolerance": 2e-09
+          },
+          "history": {
+            "max_abs": 0.0,
+            "per_column_max_abs": {
+              "scalar_step": 0.0,
+              "time": 0.0,
+              "accepted_dt": 0.0,
+              "evaluation_time": 0.0,
+              "time_order": 0.0,
+              "area": 0.0,
+              "integral": 0.0,
+              "true_residual": 0.0,
+              "stage_rate_integral": 0.0,
+              "stage_source_integral": 0.0,
+              "stage_boundary_flux": 0.0,
+              "stage_reaction_integral": 0.0,
+              "stage_flux_balance": 0.0
+            },
+            "rows": 4,
+            "scalar_pairs": 52,
+            "tolerance": 2e-09
+          },
+          "accepted_snapshots": [
+            {
+              "max_abs": 0.0,
+              "scalar_pairs": 18,
+              "tolerance": 2e-09
+            },
+            {
+              "max_abs": 0.0,
+              "scalar_pairs": 18,
+              "tolerance": 2e-09
+            },
+            {
+              "max_abs": 0.0,
+              "scalar_pairs": 18,
+              "tolerance": 2e-09
+            },
+            {
+              "max_abs": 0.0,
+              "scalar_pairs": 18,
+              "tolerance": 2e-09
+            }
+          ]
+        },
+        "partial": {
+          "final_fields": {
+            "max_abs": 0.0,
+            "scalar_pairs": 18,
+            "tolerance": 2e-09
+          },
+          "history": {
+            "max_abs": 0.0,
+            "per_column_max_abs": {
+              "scalar_step": 0.0,
+              "time": 0.0,
+              "accepted_dt": 0.0,
+              "evaluation_time": 0.0,
+              "time_order": 0.0,
+              "area": 0.0,
+              "integral": 0.0,
+              "true_residual": 0.0,
+              "stage_rate_integral": 0.0,
+              "stage_source_integral": 0.0,
+              "stage_boundary_flux": 0.0,
+              "stage_reaction_integral": 0.0,
+              "stage_flux_balance": 0.0
+            },
+            "rows": 2,
+            "scalar_pairs": 26,
+            "tolerance": 2e-09
+          },
+          "accepted_snapshots": [
+            {
+              "max_abs": 0.0,
+              "scalar_pairs": 18,
+              "tolerance": 2e-09
+            },
+            {
+              "max_abs": 0.0,
+              "scalar_pairs": 18,
+              "tolerance": 2e-09
+            }
+          ]
+        },
+        "baseline-to-candidate": {
+          "final_fields": {
+            "max_abs": 0.0,
+            "scalar_pairs": 18,
+            "tolerance": 2e-09
+          },
+          "history": {
+            "max_abs": 0.0,
+            "per_column_max_abs": {
+              "scalar_step": 0.0,
+              "time": 0.0,
+              "accepted_dt": 0.0,
+              "evaluation_time": 0.0,
+              "time_order": 0.0,
+              "area": 0.0,
+              "integral": 0.0,
+              "true_residual": 0.0,
+              "stage_rate_integral": 0.0,
+              "stage_source_integral": 0.0,
+              "stage_boundary_flux": 0.0,
+              "stage_reaction_integral": 0.0,
+              "stage_flux_balance": 0.0
+            },
+            "rows": 2,
+            "scalar_pairs": 26,
+            "tolerance": 2e-09
+          },
+          "accepted_snapshots": [
+            {
+              "max_abs": 0.0,
+              "scalar_pairs": 18,
+              "tolerance": 2e-09
+            },
+            {
+              "max_abs": 0.0,
+              "scalar_pairs": 18,
+              "tolerance": 2e-09
+            }
+          ]
+        },
+        "candidate-to-baseline": {
+          "final_fields": {
+            "max_abs": 0.0,
+            "scalar_pairs": 18,
+            "tolerance": 2e-09
+          },
+          "history": {
+            "max_abs": 0.0,
+            "per_column_max_abs": {
+              "scalar_step": 0.0,
+              "time": 0.0,
+              "accepted_dt": 0.0,
+              "evaluation_time": 0.0,
+              "time_order": 0.0,
+              "area": 0.0,
+              "integral": 0.0,
+              "true_residual": 0.0,
+              "stage_rate_integral": 0.0,
+              "stage_source_integral": 0.0,
+              "stage_boundary_flux": 0.0,
+              "stage_reaction_integral": 0.0,
+              "stage_flux_balance": 0.0
+            },
+            "rows": 2,
+            "scalar_pairs": 26,
+            "tolerance": 2e-09
+          },
+          "accepted_snapshots": [
+            {
+              "max_abs": 0.0,
+              "scalar_pairs": 18,
+              "tolerance": 2e-09
+            },
+            {
+              "max_abs": 0.0,
+              "scalar_pairs": 18,
+              "tolerance": 2e-09
+            }
+          ]
+        }
+      },
+      "checkpoint_comparison": {
+        "schema_identical": true,
+        "manifest_identical": true,
+        "integer_metadata_identical": true,
+        "ranks": [
+          {
+            "rank": 0,
+            "dataset_max_abs": {
+              "clock": 0.0,
+              "metadata": 0,
+              "rate": 0.0,
+              "scalar": 0.0,
+              "time_metadata": 0.0
+            },
+            "scalar_pairs": 24
+          },
+          {
+            "rank": 1,
+            "dataset_max_abs": {
+              "clock": 0.0,
+              "metadata": 0,
+              "rate": 0.0,
+              "scalar": 0.0,
+              "time_metadata": 0.0
+            },
+            "scalar_pairs": 24
+          }
+        ],
+        "tolerance": 2e-09
+      },
+      "checkpoints": {
+        "baseline": {
+          "manifest": [
+            "EONSim_checkpoint_v3",
+            "2",
+            "2",
+            "0.080000000000000002",
+            "0.02"
+          ],
+          "ranks": [
+            {
+              "rank": 0,
+              "schema": {
+                "clock": {
+                  "shape": [
+                    2
+                  ],
+                  "kind": "float",
+                  "ByteOrder": "LE",
+                  "Size": "8",
+                  "SignBitLocation": "63",
+                  "ExponentBits": "11",
+                  "ExponentLocation": "52",
+                  "MantissaBits": "52",
+                  "MantissaLocation": "0"
+                },
+                "metadata": {
+                  "shape": [
+                    9
+                  ],
+                  "kind": "integer",
+                  "ByteOrder": "LE",
+                  "Sign": "false",
+                  "Size": "8"
+                },
+                "rate": {
+                  "shape": [
+                    6
+                  ],
+                  "kind": "float",
+                  "ByteOrder": "LE",
+                  "Size": "8",
+                  "SignBitLocation": "63",
+                  "ExponentBits": "11",
+                  "ExponentLocation": "52",
+                  "MantissaBits": "52",
+                  "MantissaLocation": "0"
+                },
+                "scalar": {
+                  "shape": [
+                    6
+                  ],
+                  "kind": "float",
+                  "ByteOrder": "LE",
+                  "Size": "8",
+                  "SignBitLocation": "63",
+                  "ExponentBits": "11",
+                  "ExponentLocation": "52",
+                  "MantissaBits": "52",
+                  "MantissaLocation": "0"
+                },
+                "time_metadata": {
+                  "shape": [
+                    1
+                  ],
+                  "kind": "float",
+                  "ByteOrder": "LE",
+                  "Size": "8",
+                  "SignBitLocation": "63",
+                  "ExponentBits": "11",
+                  "ExponentLocation": "52",
+                  "MantissaBits": "52",
+                  "MantissaLocation": "0"
+                }
+              },
+              "values": {
+                "clock": [
+                  0.08,
+                  0.02
+                ],
+                "metadata": [
+                  3,
+                  0,
+                  2,
+                  6,
+                  0,
+                  9,
+                  4,
+                  7056514255247112703,
+                  2
+                ],
+                "rate": [
+                  -4.662029006940971,
+                  -3.2647013387054553,
+                  -2.318252934994937,
+                  -2.7819035219939297,
+                  -1.6227770544964497,
+                  -0.927301173997968
+                ],
+                "scalar": [
+                  4.598609992771853,
+                  3.2387222789323187,
+                  2.307790865966589,
+                  2.7693490391599074,
+                  1.6154536061766125,
+                  0.923116346386636
+                ],
+                "time_metadata": [
+                  1.0
+                ]
+              },
+              "dump": "<BUILD>/release/gen11-source-regions-cross-version-run1/gen10-cross-version-quad_q1-cubic-data/baseline-checkpoint-rank0.xml"
+            },
+            {
+              "rank": 1,
+              "schema": {
+                "clock": {
+                  "shape": [
+                    2
+                  ],
+                  "kind": "float",
+                  "ByteOrder": "LE",
+                  "Size": "8",
+                  "SignBitLocation": "63",
+                  "ExponentBits": "11",
+                  "ExponentLocation": "52",
+                  "MantissaBits": "52",
+                  "MantissaLocation": "0"
+                },
+                "metadata": {
+                  "shape": [
+                    9
+                  ],
+                  "kind": "integer",
+                  "ByteOrder": "LE",
+                  "Sign": "false",
+                  "Size": "8"
+                },
+                "rate": {
+                  "shape": [
+                    6
+                  ],
+                  "kind": "float",
+                  "ByteOrder": "LE",
+                  "Size": "8",
+                  "SignBitLocation": "63",
+                  "ExponentBits": "11",
+                  "ExponentLocation": "52",
+                  "MantissaBits": "52",
+                  "MantissaLocation": "0"
+                },
+                "scalar": {
+                  "shape": [
+                    6
+                  ],
+                  "kind": "float",
+                  "ByteOrder": "LE",
+                  "Size": "8",
+                  "SignBitLocation": "63",
+                  "ExponentBits": "11",
+                  "ExponentLocation": "52",
+                  "MantissaBits": "52",
+                  "MantissaLocation": "0"
+                },
+                "time_metadata": {
+                  "shape": [
+                    1
+                  ],
+                  "kind": "float",
+                  "ByteOrder": "LE",
+                  "Size": "8",
+                  "SignBitLocation": "63",
+                  "ExponentBits": "11",
+                  "ExponentLocation": "52",
+                  "MantissaBits": "52",
+                  "MantissaLocation": "0"
+                }
+              },
+              "values": {
+                "clock": [
+                  0.08,
+                  0.02
+                ],
+                "metadata": [
+                  3,
+                  1,
+                  2,
+                  3,
+                  6,
+                  9,
+                  4,
+                  4226453700581301774,
+                  2
+                ],
+                "rate": [
+                  -7.458865215793519,
+                  -5.732444553406625,
+                  -4.636505869989874,
+                  -4.662029006940971,
+                  -3.2647013387054553,
+                  -2.318252934994937
+                ],
+                "scalar": [
+                  7.41328440606101,
+                  5.781153701334018,
+                  4.615581731933178,
+                  4.598609992771853,
+                  3.2387222789323187,
+                  2.307790865966589
+                ],
+                "time_metadata": [
+                  1.0
+                ]
+              },
+              "dump": "<BUILD>/release/gen11-source-regions-cross-version-run1/gen10-cross-version-quad_q1-cubic-data/baseline-checkpoint-rank1.xml"
+            }
+          ]
+        },
+        "candidate": {
+          "manifest": [
+            "EONSim_checkpoint_v3",
+            "2",
+            "2",
+            "0.080000000000000002",
+            "0.02"
+          ],
+          "ranks": [
+            {
+              "rank": 0,
+              "schema": {
+                "clock": {
+                  "shape": [
+                    2
+                  ],
+                  "kind": "float",
+                  "ByteOrder": "LE",
+                  "Size": "8",
+                  "SignBitLocation": "63",
+                  "ExponentBits": "11",
+                  "ExponentLocation": "52",
+                  "MantissaBits": "52",
+                  "MantissaLocation": "0"
+                },
+                "metadata": {
+                  "shape": [
+                    9
+                  ],
+                  "kind": "integer",
+                  "ByteOrder": "LE",
+                  "Sign": "false",
+                  "Size": "8"
+                },
+                "rate": {
+                  "shape": [
+                    6
+                  ],
+                  "kind": "float",
+                  "ByteOrder": "LE",
+                  "Size": "8",
+                  "SignBitLocation": "63",
+                  "ExponentBits": "11",
+                  "ExponentLocation": "52",
+                  "MantissaBits": "52",
+                  "MantissaLocation": "0"
+                },
+                "scalar": {
+                  "shape": [
+                    6
+                  ],
+                  "kind": "float",
+                  "ByteOrder": "LE",
+                  "Size": "8",
+                  "SignBitLocation": "63",
+                  "ExponentBits": "11",
+                  "ExponentLocation": "52",
+                  "MantissaBits": "52",
+                  "MantissaLocation": "0"
+                },
+                "time_metadata": {
+                  "shape": [
+                    1
+                  ],
+                  "kind": "float",
+                  "ByteOrder": "LE",
+                  "Size": "8",
+                  "SignBitLocation": "63",
+                  "ExponentBits": "11",
+                  "ExponentLocation": "52",
+                  "MantissaBits": "52",
+                  "MantissaLocation": "0"
+                }
+              },
+              "values": {
+                "clock": [
+                  0.08,
+                  0.02
+                ],
+                "metadata": [
+                  3,
+                  0,
+                  2,
+                  6,
+                  0,
+                  9,
+                  4,
+                  7056514255247112703,
+                  2
+                ],
+                "rate": [
+                  -4.662029006940971,
+                  -3.2647013387054553,
+                  -2.318252934994937,
+                  -2.7819035219939297,
+                  -1.6227770544964497,
+                  -0.927301173997968
+                ],
+                "scalar": [
+                  4.598609992771853,
+                  3.2387222789323187,
+                  2.307790865966589,
+                  2.7693490391599074,
+                  1.6154536061766125,
+                  0.923116346386636
+                ],
+                "time_metadata": [
+                  1.0
+                ]
+              },
+              "dump": "<BUILD>/release/gen11-source-regions-cross-version-run1/gen10-cross-version-quad_q1-cubic-data/candidate-checkpoint-rank0.xml"
+            },
+            {
+              "rank": 1,
+              "schema": {
+                "clock": {
+                  "shape": [
+                    2
+                  ],
+                  "kind": "float",
+                  "ByteOrder": "LE",
+                  "Size": "8",
+                  "SignBitLocation": "63",
+                  "ExponentBits": "11",
+                  "ExponentLocation": "52",
+                  "MantissaBits": "52",
+                  "MantissaLocation": "0"
+                },
+                "metadata": {
+                  "shape": [
+                    9
+                  ],
+                  "kind": "integer",
+                  "ByteOrder": "LE",
+                  "Sign": "false",
+                  "Size": "8"
+                },
+                "rate": {
+                  "shape": [
+                    6
+                  ],
+                  "kind": "float",
+                  "ByteOrder": "LE",
+                  "Size": "8",
+                  "SignBitLocation": "63",
+                  "ExponentBits": "11",
+                  "ExponentLocation": "52",
+                  "MantissaBits": "52",
+                  "MantissaLocation": "0"
+                },
+                "scalar": {
+                  "shape": [
+                    6
+                  ],
+                  "kind": "float",
+                  "ByteOrder": "LE",
+                  "Size": "8",
+                  "SignBitLocation": "63",
+                  "ExponentBits": "11",
+                  "ExponentLocation": "52",
+                  "MantissaBits": "52",
+                  "MantissaLocation": "0"
+                },
+                "time_metadata": {
+                  "shape": [
+                    1
+                  ],
+                  "kind": "float",
+                  "ByteOrder": "LE",
+                  "Size": "8",
+                  "SignBitLocation": "63",
+                  "ExponentBits": "11",
+                  "ExponentLocation": "52",
+                  "MantissaBits": "52",
+                  "MantissaLocation": "0"
+                }
+              },
+              "values": {
+                "clock": [
+                  0.08,
+                  0.02
+                ],
+                "metadata": [
+                  3,
+                  1,
+                  2,
+                  3,
+                  6,
+                  9,
+                  4,
+                  4226453700581301774,
+                  2
+                ],
+                "rate": [
+                  -7.458865215793519,
+                  -5.732444553406625,
+                  -4.636505869989874,
+                  -4.662029006940971,
+                  -3.2647013387054553,
+                  -2.318252934994937
+                ],
+                "scalar": [
+                  7.41328440606101,
+                  5.781153701334018,
+                  4.615581731933178,
+                  4.598609992771853,
+                  3.2387222789323187,
+                  2.307790865966589
+                ],
+                "time_metadata": [
+                  1.0
+                ]
+              },
+              "dump": "<BUILD>/release/gen11-source-regions-cross-version-run1/gen10-cross-version-quad_q1-cubic-data/candidate-checkpoint-rank1.xml"
+            }
+          ]
+        }
+      },
+      "source_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "gen10-cross-version-tri_p2-uniform",
+      "ranks": 2,
+      "scheme": "bdf2",
+      "legacy_domain": "uniform",
+      "comparisons": {
+        "uninterrupted": {
+          "final_fields": {
+            "max_abs": 0.0,
+            "scalar_pairs": 25,
+            "tolerance": 2e-08
+          },
+          "history": {
+            "max_abs": 0.0,
+            "per_column_max_abs": {
+              "degree": 0.0,
+              "dofs": 0.0,
+              "area": 0.0,
+              "integral": 0.0,
+              "true_residual": 0.0,
+              "scalar_step": 0.0,
+              "time": 0.0,
+              "accepted_dt": 0.0,
+              "evaluation_time": 0.0,
+              "time_order": 0.0
+            },
+            "rows": 4,
+            "scalar_pairs": 40,
+            "tolerance": 2e-09
+          },
+          "accepted_snapshots": [
+            {
+              "max_abs": 0.0,
+              "scalar_pairs": 25,
+              "tolerance": 2e-08
+            },
+            {
+              "max_abs": 0.0,
+              "scalar_pairs": 25,
+              "tolerance": 2e-08
+            },
+            {
+              "max_abs": 0.0,
+              "scalar_pairs": 25,
+              "tolerance": 2e-08
+            },
+            {
+              "max_abs": 0.0,
+              "scalar_pairs": 25,
+              "tolerance": 2e-08
+            }
+          ]
+        },
+        "partial": {
+          "final_fields": {
+            "max_abs": 0.0,
+            "scalar_pairs": 25,
+            "tolerance": 2e-08
+          },
+          "history": {
+            "max_abs": 0.0,
+            "per_column_max_abs": {
+              "degree": 0.0,
+              "dofs": 0.0,
+              "area": 0.0,
+              "integral": 0.0,
+              "true_residual": 0.0,
+              "scalar_step": 0.0,
+              "time": 0.0,
+              "accepted_dt": 0.0,
+              "evaluation_time": 0.0,
+              "time_order": 0.0
+            },
+            "rows": 2,
+            "scalar_pairs": 20,
+            "tolerance": 2e-09
+          },
+          "accepted_snapshots": [
+            {
+              "max_abs": 0.0,
+              "scalar_pairs": 25,
+              "tolerance": 2e-08
+            },
+            {
+              "max_abs": 0.0,
+              "scalar_pairs": 25,
+              "tolerance": 2e-08
+            }
+          ]
+        },
+        "baseline-to-candidate": {
+          "final_fields": {
+            "max_abs": 0.0,
+            "scalar_pairs": 25,
+            "tolerance": 2e-08
+          },
+          "history": {
+            "max_abs": 0.0,
+            "per_column_max_abs": {
+              "degree": 0.0,
+              "dofs": 0.0,
+              "area": 0.0,
+              "integral": 0.0,
+              "true_residual": 0.0,
+              "scalar_step": 0.0,
+              "time": 0.0,
+              "accepted_dt": 0.0,
+              "evaluation_time": 0.0,
+              "time_order": 0.0
+            },
+            "rows": 2,
+            "scalar_pairs": 20,
+            "tolerance": 2e-09
+          },
+          "accepted_snapshots": [
+            {
+              "max_abs": 0.0,
+              "scalar_pairs": 25,
+              "tolerance": 2e-08
+            },
+            {
+              "max_abs": 0.0,
+              "scalar_pairs": 25,
+              "tolerance": 2e-08
+            }
+          ]
+        },
+        "candidate-to-baseline": {
+          "final_fields": {
+            "max_abs": 0.0,
+            "scalar_pairs": 25,
+            "tolerance": 2e-08
+          },
+          "history": {
+            "max_abs": 0.0,
+            "per_column_max_abs": {
+              "degree": 0.0,
+              "dofs": 0.0,
+              "area": 0.0,
+              "integral": 0.0,
+              "true_residual": 0.0,
+              "scalar_step": 0.0,
+              "time": 0.0,
+              "accepted_dt": 0.0,
+              "evaluation_time": 0.0,
+              "time_order": 0.0
+            },
+            "rows": 2,
+            "scalar_pairs": 20,
+            "tolerance": 2e-09
+          },
+          "accepted_snapshots": [
+            {
+              "max_abs": 0.0,
+              "scalar_pairs": 25,
+              "tolerance": 2e-08
+            },
+            {
+              "max_abs": 0.0,
+              "scalar_pairs": 25,
+              "tolerance": 2e-08
+            }
+          ]
+        }
+      },
+      "checkpoint_comparison": {
+        "schema_identical": true,
+        "manifest_identical": true,
+        "integer_metadata_identical": true,
+        "ranks": [
+          {
+            "rank": 0,
+            "dataset_max_abs": {
+              "clock": 0.0,
+              "metadata": 0,
+              "previous": 0.0,
+              "scalar": 0.0,
+              "time_metadata": 0.0
+            },
+            "scalar_pairs": 42
+          },
+          {
+            "rank": 1,
+            "dataset_max_abs": {
+              "clock": 0.0,
+              "metadata": 0,
+              "previous": 0.0,
+              "scalar": 0.0,
+              "time_metadata": 0.0
+            },
+            "scalar_pairs": 42
+          }
+        ],
+        "tolerance": 2e-08
+      },
+      "checkpoints": {
+        "baseline": {
+          "manifest": [
+            "EONSim_checkpoint_v3",
+            "2",
+            "2",
+            "0.080000000000000002",
+            "0.02"
+          ],
+          "ranks": [
+            {
+              "rank": 0,
+              "schema": {
+                "clock": {
+                  "shape": [
+                    2
+                  ],
+                  "kind": "float",
+                  "ByteOrder": "LE",
+                  "Size": "8",
+                  "SignBitLocation": "63",
+                  "ExponentBits": "11",
+                  "ExponentLocation": "52",
+                  "MantissaBits": "52",
+                  "MantissaLocation": "0"
+                },
+                "metadata": {
+                  "shape": [
+                    9
+                  ],
+                  "kind": "integer",
+                  "ByteOrder": "LE",
+                  "Sign": "false",
+                  "Size": "8"
+                },
+                "previous": {
+                  "shape": [
+                    15
+                  ],
+                  "kind": "float",
+                  "ByteOrder": "LE",
+                  "Size": "8",
+                  "SignBitLocation": "63",
+                  "ExponentBits": "11",
+                  "ExponentLocation": "52",
+                  "MantissaBits": "52",
+                  "MantissaLocation": "0"
+                },
+                "scalar": {
+                  "shape": [
+                    15
+                  ],
+                  "kind": "float",
+                  "ByteOrder": "LE",
+                  "Size": "8",
+                  "SignBitLocation": "63",
+                  "ExponentBits": "11",
+                  "ExponentLocation": "52",
+                  "MantissaBits": "52",
+                  "MantissaLocation": "0"
+                },
+                "time_metadata": {
+                  "shape": [
+                    1
+                  ],
+                  "kind": "float",
+                  "ByteOrder": "LE",
+                  "Size": "8",
+                  "SignBitLocation": "63",
+                  "ExponentBits": "11",
+                  "ExponentLocation": "52",
+                  "MantissaBits": "52",
+                  "MantissaLocation": "0"
+                }
+              },
+              "values": {
+                "clock": [
+                  0.08,
+                  0.02
+                ],
+                "metadata": [
+                  3,
+                  0,
+                  2,
+                  6,
+                  0,
+                  9,
+                  8,
+                  6740992107232831552,
+                  2
+                ],
+                "previous": [
+                  0.9704455335481977,
+                  1.27370976278201,
+                  2.112080717771028,
+                  1.6982796837093463,
+                  2.2441552963302085,
+                  2.687294632892411,
+                  3.4653326753181894,
+                  2.911336600644593,
+                  5.084747178350041,
+                  3.8393931840166524,
+                  4.7239716536493255,
+                  6.361230359083034,
+                  6.557576531495358,
+                  8.38320909273831,
+                  11.105429465914868
+                ],
+                "scalar": [
+                  0.9231163463862498,
+                  1.211590204631953,
+                  2.232563590051373,
+                  1.6154536061759373,
+                  2.134706551018203,
+                  2.9486280558005338,
+                  4.000041276046897,
+                  2.7693490391587487,
+                  5.698358516374717,
+                  4.353544356835282,
+                  5.693047014127281,
+                  7.888825916324525,
+                  7.644804676368753,
+                  9.869779487376015,
+                  13.210989775133328
+                ],
+                "time_metadata": [
+                  0.05
+                ]
+              },
+              "dump": "<BUILD>/release/gen11-source-regions-cross-version-run1/gen10-cross-version-tri_p2-uniform/baseline-checkpoint-rank0.xml"
+            },
+            {
+              "rank": 1,
+              "schema": {
+                "clock": {
+                  "shape": [
+                    2
+                  ],
+                  "kind": "float",
+                  "ByteOrder": "LE",
+                  "Size": "8",
+                  "SignBitLocation": "63",
+                  "ExponentBits": "11",
+                  "ExponentLocation": "52",
+                  "MantissaBits": "52",
+                  "MantissaLocation": "0"
+                },
+                "metadata": {
+                  "shape": [
+                    9
+                  ],
+                  "kind": "integer",
+                  "ByteOrder": "LE",
+                  "Sign": "false",
+                  "Size": "8"
+                },
+                "previous": {
+                  "shape": [
+                    15
+                  ],
+                  "kind": "float",
+                  "ByteOrder": "LE",
+                  "Size": "8",
+                  "SignBitLocation": "63",
+                  "ExponentBits": "11",
+                  "ExponentLocation": "52",
+                  "MantissaBits": "52",
+                  "MantissaLocation": "0"
+                },
+                "scalar": {
+                  "shape": [
+                    15
+                  ],
+                  "kind": "float",
+                  "ByteOrder": "LE",
+                  "Size": "8",
+                  "SignBitLocation": "63",
+                  "ExponentBits": "11",
+                  "ExponentLocation": "52",
+                  "MantissaBits": "52",
+                  "MantissaLocation": "0"
+                },
+                "time_metadata": {
+                  "shape": [
+                    1
+                  ],
+                  "kind": "float",
+                  "ByteOrder": "LE",
+                  "Size": "8",
+                  "SignBitLocation": "63",
+                  "ExponentBits": "11",
+                  "ExponentLocation": "52",
+                  "MantissaBits": "52",
+                  "MantissaLocation": "0"
+                }
+              },
+              "values": {
+                "clock": [
+                  0.08,
+                  0.02
+                ],
+                "metadata": [
+                  3,
+                  1,
+                  2,
+                  3,
+                  6,
+                  9,
+                  8,
+                  10293897700468310977,
+                  2
+                ],
+                "previous": [
+                  1.5769739920158217,
+                  2.426113833870494,
+                  3.123055007644337,
+                  3.517865059112217,
+                  4.474367211409286,
+                  5.307747606690615,
+                  4.852227667740988,
+                  6.861121356218945,
+                  7.952929901822023,
+                  9.222191646521877,
+                  0.9704455335481977,
+                  2.112080717771028,
+                  3.8393931840166524,
+                  6.361230359083034,
+                  11.105429465914868
+                ],
+                "scalar": [
+                  1.5000640628776556,
+                  2.3077908659656248,
+                  3.385326339193012,
+                  3.346296755650155,
+                  5.063618971375005,
+                  6.37813656575136,
+                  4.6155817319312495,
+                  7.749016884839462,
+                  9.541687653801137,
+                  11.21172475718023,
+                  0.9231163463862498,
+                  2.232563590051373,
+                  4.353544356835282,
+                  7.888825916324525,
+                  13.210989775133328
+                ],
+                "time_metadata": [
+                  0.05
+                ]
+              },
+              "dump": "<BUILD>/release/gen11-source-regions-cross-version-run1/gen10-cross-version-tri_p2-uniform/baseline-checkpoint-rank1.xml"
+            }
+          ]
+        },
+        "candidate": {
+          "manifest": [
+            "EONSim_checkpoint_v3",
+            "2",
+            "2",
+            "0.080000000000000002",
+            "0.02"
+          ],
+          "ranks": [
+            {
+              "rank": 0,
+              "schema": {
+                "clock": {
+                  "shape": [
+                    2
+                  ],
+                  "kind": "float",
+                  "ByteOrder": "LE",
+                  "Size": "8",
+                  "SignBitLocation": "63",
+                  "ExponentBits": "11",
+                  "ExponentLocation": "52",
+                  "MantissaBits": "52",
+                  "MantissaLocation": "0"
+                },
+                "metadata": {
+                  "shape": [
+                    9
+                  ],
+                  "kind": "integer",
+                  "ByteOrder": "LE",
+                  "Sign": "false",
+                  "Size": "8"
+                },
+                "previous": {
+                  "shape": [
+                    15
+                  ],
+                  "kind": "float",
+                  "ByteOrder": "LE",
+                  "Size": "8",
+                  "SignBitLocation": "63",
+                  "ExponentBits": "11",
+                  "ExponentLocation": "52",
+                  "MantissaBits": "52",
+                  "MantissaLocation": "0"
+                },
+                "scalar": {
+                  "shape": [
+                    15
+                  ],
+                  "kind": "float",
+                  "ByteOrder": "LE",
+                  "Size": "8",
+                  "SignBitLocation": "63",
+                  "ExponentBits": "11",
+                  "ExponentLocation": "52",
+                  "MantissaBits": "52",
+                  "MantissaLocation": "0"
+                },
+                "time_metadata": {
+                  "shape": [
+                    1
+                  ],
+                  "kind": "float",
+                  "ByteOrder": "LE",
+                  "Size": "8",
+                  "SignBitLocation": "63",
+                  "ExponentBits": "11",
+                  "ExponentLocation": "52",
+                  "MantissaBits": "52",
+                  "MantissaLocation": "0"
+                }
+              },
+              "values": {
+                "clock": [
+                  0.08,
+                  0.02
+                ],
+                "metadata": [
+                  3,
+                  0,
+                  2,
+                  6,
+                  0,
+                  9,
+                  8,
+                  6740992107232831552,
+                  2
+                ],
+                "previous": [
+                  0.9704455335481977,
+                  1.27370976278201,
+                  2.112080717771028,
+                  1.6982796837093463,
+                  2.2441552963302085,
+                  2.687294632892411,
+                  3.4653326753181894,
+                  2.911336600644593,
+                  5.084747178350041,
+                  3.8393931840166524,
+                  4.7239716536493255,
+                  6.361230359083034,
+                  6.557576531495358,
+                  8.38320909273831,
+                  11.105429465914868
+                ],
+                "scalar": [
+                  0.9231163463862498,
+                  1.211590204631953,
+                  2.232563590051373,
+                  1.6154536061759373,
+                  2.134706551018203,
+                  2.9486280558005338,
+                  4.000041276046897,
+                  2.7693490391587487,
+                  5.698358516374717,
+                  4.353544356835282,
+                  5.693047014127281,
+                  7.888825916324525,
+                  7.644804676368753,
+                  9.869779487376015,
+                  13.210989775133328
+                ],
+                "time_metadata": [
+                  0.05
+                ]
+              },
+              "dump": "<BUILD>/release/gen11-source-regions-cross-version-run1/gen10-cross-version-tri_p2-uniform/candidate-checkpoint-rank0.xml"
+            },
+            {
+              "rank": 1,
+              "schema": {
+                "clock": {
+                  "shape": [
+                    2
+                  ],
+                  "kind": "float",
+                  "ByteOrder": "LE",
+                  "Size": "8",
+                  "SignBitLocation": "63",
+                  "ExponentBits": "11",
+                  "ExponentLocation": "52",
+                  "MantissaBits": "52",
+                  "MantissaLocation": "0"
+                },
+                "metadata": {
+                  "shape": [
+                    9
+                  ],
+                  "kind": "integer",
+                  "ByteOrder": "LE",
+                  "Sign": "false",
+                  "Size": "8"
+                },
+                "previous": {
+                  "shape": [
+                    15
+                  ],
+                  "kind": "float",
+                  "ByteOrder": "LE",
+                  "Size": "8",
+                  "SignBitLocation": "63",
+                  "ExponentBits": "11",
+                  "ExponentLocation": "52",
+                  "MantissaBits": "52",
+                  "MantissaLocation": "0"
+                },
+                "scalar": {
+                  "shape": [
+                    15
+                  ],
+                  "kind": "float",
+                  "ByteOrder": "LE",
+                  "Size": "8",
+                  "SignBitLocation": "63",
+                  "ExponentBits": "11",
+                  "ExponentLocation": "52",
+                  "MantissaBits": "52",
+                  "MantissaLocation": "0"
+                },
+                "time_metadata": {
+                  "shape": [
+                    1
+                  ],
+                  "kind": "float",
+                  "ByteOrder": "LE",
+                  "Size": "8",
+                  "SignBitLocation": "63",
+                  "ExponentBits": "11",
+                  "ExponentLocation": "52",
+                  "MantissaBits": "52",
+                  "MantissaLocation": "0"
+                }
+              },
+              "values": {
+                "clock": [
+                  0.08,
+                  0.02
+                ],
+                "metadata": [
+                  3,
+                  1,
+                  2,
+                  3,
+                  6,
+                  9,
+                  8,
+                  10293897700468310977,
+                  2
+                ],
+                "previous": [
+                  1.5769739920158217,
+                  2.426113833870494,
+                  3.123055007644337,
+                  3.517865059112217,
+                  4.474367211409286,
+                  5.307747606690615,
+                  4.852227667740988,
+                  6.861121356218945,
+                  7.952929901822023,
+                  9.222191646521877,
+                  0.9704455335481977,
+                  2.112080717771028,
+                  3.8393931840166524,
+                  6.361230359083034,
+                  11.105429465914868
+                ],
+                "scalar": [
+                  1.5000640628776556,
+                  2.3077908659656248,
+                  3.385326339193012,
+                  3.346296755650155,
+                  5.063618971375005,
+                  6.37813656575136,
+                  4.6155817319312495,
+                  7.749016884839462,
+                  9.541687653801137,
+                  11.21172475718023,
+                  0.9231163463862498,
+                  2.232563590051373,
+                  4.353544356835282,
+                  7.888825916324525,
+                  13.210989775133328
+                ],
+                "time_metadata": [
+                  0.05
+                ]
+              },
+              "dump": "<BUILD>/release/gen11-source-regions-cross-version-run1/gen10-cross-version-tri_p2-uniform/candidate-checkpoint-rank1.xml"
+            }
+          ]
+        }
+      },
+      "source_checkpoint_output_partition_unchanged": true
+    }
+  ],
+  "baseline": {
+    "path": "<BASELINE_BUILD>/release/eonsim",
+    "sha256": "59255bb1a6d02d9f0c5fc7e5732a43dc7115e8649d277270051ddd79b2657674",
+    "commit": "9430d775ef4d498e978cc92cd995fdf26064b7fe"
+  },
+  "public_command_record_policy": "Command order, expected diagnostics, return codes and statuses are preserved. Full arguments and stdout/log references remain in the local originals."
+}

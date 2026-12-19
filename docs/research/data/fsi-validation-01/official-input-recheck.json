@@ -1,0 +1,78 @@
+{
+  "schema": 1,
+  "svfsi_tests_sha": "c38514ff7d7128583ec530971080dd0fac8026bf",
+  "compared_against": "fsi-benchmark-01-sol-evidence/official-inputs.json",
+  "comparison_manifest_sha256": "1e55bb932e974703467ebe8918a09d1654587d3dcc2c6df9ffa5dea6e7de0202",
+  "files": [
+    {
+      "path": "07-fsi/ale/03-pipe_3D/svFSI.inp",
+      "git_blob_sha256": "7020b3da010b238ee16dd8de0fa43fb513fd988b40727f47a83bd42f4ee96798",
+      "local_sha256": "7020b3da010b238ee16dd8de0fa43fb513fd988b40727f47a83bd42f4ee96798",
+      "recorded_run_input_sha256": "7020b3da010b238ee16dd8de0fa43fb513fd988b40727f47a83bd42f4ee96798",
+      "identical": true
+    },
+    {
+      "path": "07-fsi/ale/03-pipe_3D/mesh/lumen/mesh-complete.mesh.vtu",
+      "git_blob_sha256": "b17ce54f45897364ffd47a674babdbb8c31a6fbee6f5ca8cd8f51d519bed0c0f",
+      "local_sha256": "b17ce54f45897364ffd47a674babdbb8c31a6fbee6f5ca8cd8f51d519bed0c0f",
+      "recorded_run_input_sha256": "b17ce54f45897364ffd47a674babdbb8c31a6fbee6f5ca8cd8f51d519bed0c0f",
+      "identical": true
+    },
+    {
+      "path": "07-fsi/ale/03-pipe_3D/mesh/lumen/mesh-surfaces/lumen_inlet.vtp",
+      "git_blob_sha256": "7b9d5c89052c532707a46ee8f17c44f8e02c9f32027defcabdc94607f574f933",
+      "local_sha256": "7b9d5c89052c532707a46ee8f17c44f8e02c9f32027defcabdc94607f574f933",
+      "recorded_run_input_sha256": "7b9d5c89052c532707a46ee8f17c44f8e02c9f32027defcabdc94607f574f933",
+      "identical": true
+    },
+    {
+      "path": "07-fsi/ale/03-pipe_3D/mesh/lumen/mesh-surfaces/lumen_outlet.vtp",
+      "git_blob_sha256": "10a754666241edb2264c7a66629d9563a3ea59a623509f82433eeea8f9f35a17",
+      "local_sha256": "10a754666241edb2264c7a66629d9563a3ea59a623509f82433eeea8f9f35a17",
+      "recorded_run_input_sha256": "10a754666241edb2264c7a66629d9563a3ea59a623509f82433eeea8f9f35a17",
+      "identical": true
+    },
+    {
+      "path": "07-fsi/ale/03-pipe_3D/mesh/lumen/mesh-surfaces/lumen_wall.vtp",
+      "git_blob_sha256": "cc8c27708bf6692084cf445f11c5fac2f8ee3fd5df1d92d73c9715e4b15aeee5",
+      "local_sha256": "cc8c27708bf6692084cf445f11c5fac2f8ee3fd5df1d92d73c9715e4b15aeee5",
+      "recorded_run_input_sha256": "cc8c27708bf6692084cf445f11c5fac2f8ee3fd5df1d92d73c9715e4b15aeee5",
+      "identical": true
+    },
+    {
+      "path": "07-fsi/ale/03-pipe_3D/mesh/wall/mesh-complete.mesh.vtu",
+      "git_blob_sha256": "6d3bc04390b0cd0f5d30fb2b480540f97ff7552e50a53ca8b1b2fec3fc88596b",
+      "local_sha256": "6d3bc04390b0cd0f5d30fb2b480540f97ff7552e50a53ca8b1b2fec3fc88596b",
+      "recorded_run_input_sha256": "6d3bc04390b0cd0f5d30fb2b480540f97ff7552e50a53ca8b1b2fec3fc88596b",
+      "identical": true
+    },
+    {
+      "path": "07-fsi/ale/03-pipe_3D/mesh/wall/mesh-surfaces/wall_inlet.vtp",
+      "git_blob_sha256": "6e2c643068ed312f266010df0b7c8a61f8256d18b21e5a2e06977584757fcf2c",
+      "local_sha256": "6e2c643068ed312f266010df0b7c8a61f8256d18b21e5a2e06977584757fcf2c",
+      "recorded_run_input_sha256": "6e2c643068ed312f266010df0b7c8a61f8256d18b21e5a2e06977584757fcf2c",
+      "identical": true
+    },
+    {
+      "path": "07-fsi/ale/03-pipe_3D/mesh/wall/mesh-surfaces/wall_outlet.vtp",
+      "git_blob_sha256": "95125b6b85e47f84d7729407a5fdf0d2d4406aeb57215c9172ea4e1a7b1d84ac",
+      "local_sha256": "95125b6b85e47f84d7729407a5fdf0d2d4406aeb57215c9172ea4e1a7b1d84ac",
+      "recorded_run_input_sha256": "95125b6b85e47f84d7729407a5fdf0d2d4406aeb57215c9172ea4e1a7b1d84ac",
+      "identical": true
+    },
+    {
+      "path": "07-fsi/ale/03-pipe_3D/mesh/wall/mesh-surfaces/wall_inner.vtp",
+      "git_blob_sha256": "132e26fef1142c10e8bcca6b848e8fada56c84d2eb6f012e52f7abb2723a5cf0",
+      "local_sha256": "132e26fef1142c10e8bcca6b848e8fada56c84d2eb6f012e52f7abb2723a5cf0",
+      "recorded_run_input_sha256": "132e26fef1142c10e8bcca6b848e8fada56c84d2eb6f012e52f7abb2723a5cf0",
+      "identical": true
+    },
+    {
+      "path": "07-fsi/ale/03-pipe_3D/mesh/wall/mesh-surfaces/wall_outer.vtp",
+      "git_blob_sha256": "c49c012717c3667c9339cf35577c92c55704e7fa00d12f5d38bec9b832bd9a78",
+      "local_sha256": "c49c012717c3667c9339cf35577c92c55704e7fa00d12f5d38bec9b832bd9a78",
+      "recorded_run_input_sha256": "c49c012717c3667c9339cf35577c92c55704e7fa00d12f5d38bec9b832bd9a78",
+      "identical": true
+    }
+  ]
+}

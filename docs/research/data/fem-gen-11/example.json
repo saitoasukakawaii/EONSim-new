@@ -1,0 +1,52 @@
+{
+  "checks": "regional-source-real-mixed-example",
+  "status": "passed",
+  "binary": "<BUILD>/release/eonsim",
+  "binary_sha256": "878e5ffbf11cecd3590ec8603d569d026e1f8a897fa62acd6ada1285829da5a6",
+  "commands": [
+    {
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed"
+    },
+    {
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed"
+    }
+  ],
+  "results": [
+    {
+      "case": "real-regional-source-yaml",
+      "ranks": 2,
+      "cells": 24,
+      "triangles": 16,
+      "quadrilaterals": 8,
+      "vertices": 25,
+      "input_sha256": "5e2ff7b2defb4fa42df3b3686107d598b180f7ea6cf83341ef8e50c164b3b036",
+      "mesh_sha256": "c5db664894c85b374e42ac4995568d68ca41311e5eeb37fb97fc795a02226309",
+      "independent_dense_comparison": {
+        "max_abs": 4.440892098500626e-16,
+        "scalar_pairs": 25,
+        "tolerance": 2e-09
+      },
+      "source_integral": 3.9999999999999982,
+      "integral": 0.20595163051550014,
+      "continuum_integral": 0.21875,
+      "integral_discretization_difference": 0.01279836948449986,
+      "continuous_norms": {
+        "l2_error": 0.014412440142919251,
+        "h1_error": 0.18249962207834713,
+        "area": 1.000000000000001,
+        "integral": 0.2059516305155
+      },
+      "output_hashes": {
+        "regional_source_rank1_boundary.vtu": "17d0092819457536e4f70eea5135ba1082a5cf67083bb5e7827c045c553408c2",
+        "regional_source_rank1.vtu": "e5a4893c3e503ff2dbc7cd6d3486eab0f8b2aa91e1f17e7de8fb2db9971cc34e",
+        "regional_source_rank0_boundary.vtu": "cca5d2f73890c7e54f7be18ba0697211d6d1e95a8890496bf024822687647666",
+        "regional_source_rank0.vtu": "ef9af80589d33dddaab186b266a9a2a9f6f5c101204adce15c89ef92fe84f03e"
+      }
+    }
+  ],
+  "public_command_record_policy": "Command order, expected diagnostics, return codes and statuses are preserved. Full arguments and stdout/log references remain in the local originals."
+}

@@ -1,0 +1,11 @@
+diff --git a/tests/verify_reference_interface.py b/tests/verify_reference_interface.py
+index 630ad1e30e115dbac9f5a0a5df7a3ee8065d63a5..4840b8f29d21dc32e3c0c4fedb9a0d4637681400 100644
+--- a/tests/verify_reference_interface.py
++++ b/tests/verify_reference_interface.py
+@@ -11,0 +12,2 @@ from pathlib import Path
++from verification_workdir import parse_work_args
++
+@@ -105,2 +107 @@ def main():
+-    parser.add_argument("--work", required=True, type=Path)
+-    args = parser.parse_args()
++    args = parse_work_args(parser)

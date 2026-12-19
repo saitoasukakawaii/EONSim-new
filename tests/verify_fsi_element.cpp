@@ -7,9 +7,11 @@
 #include "eonsim/dual.hpp"
 #include "eonsim/quadrature.hpp"
 #include "eonsim/time_step.hpp"
+#include "../src/physics/fsi/rcr_coupling.hpp"
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <complex>
 #include <ctime>
 #include <iomanip>
 #include <iostream>
@@ -18,6 +20,103 @@
 #include <string>
 namespace {
 using namespace eonsim;
+// Independent volume oracle for positive orientation and nodal mesh time scales.
+// Reconstruct the physical P1 basis by cofactors and integrate at four points.
+// No production residual, geometry, AD or action enters this calculation.
+Tet4Flow::State<double> volume_oracle(const FsiElementData& d,
+    const Tet4Ale::State<double>& x,const Tet4Ale::State<double>& v) {
+    using Z=std::complex<double>;
+    using V=std::array<Z,3>;
+    constexpr double h=1e-25;
+    const auto dot=[](const V& a,const V& b) {
+        return a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+    };
+    const auto cross=[](const V& a,const V& b) {
+        return V{a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]};
+    };
+    auto value=[&](int a,int i) {
+        const auto j=Tet4Ale::dof(a,i);
+        return Z(x[j],h*v[j]);
+    };
+    V edge[3]{},g[4]{},du[3]{},dp{};
+    for(int a=0;a<3;++a) for(int i=0;i<3;++i)
+        edge[a][i]=d.reference[a+1][i]-d.reference[0][i]+value(a+1,4+i)-value(0,4+i);
+    const Z det=dot(edge[0],cross(edge[1],edge[2]));
+    if(!(det.real()>0)) throw std::runtime_error("Expected positive oracle volume");
+    for(int a=0;a<3;++a) {
+        g[a+1]=cross(edge[(a+1)%3],edge[(a+2)%3]);
+        for(int i=0;i<3;++i) {
+            g[a+1][i]/=det;
+            g[0][i]-=g[a+1][i];
+        }
+    }
+    for(int a=0;a<4;++a) for(int j=0;j<3;++j) {
+        dp[j]+=value(a,3)*g[a][j];
+        for(int i=0;i<3;++i) du[i][j]+=value(a,i)*g[a][j];
+    }
+    const Z div=du[0][0]+du[1][1]+du[2][2];
+    const auto& f=d.fluid;
+    Z tau=f.tau,grad_div=f.grad_div_viscosity;
+    if(d.regular_metric_dt>0) {
+        // Integrate projected transport directly, without nodal moment formulas.
+        const double scale=std::cbrt(.25);
+        Z trace{},square{},transport{};
+        for(const auto& normal:g) {
+            trace+=scale*dot(normal,normal);
+            for(const auto& other:g) {
+                const Z entry=scale*dot(normal,other);
+                square+=entry*entry;
+            }
+        }
+        for(int q=0;q<4;++q) {
+            V relative{};
+            for(int a=0;a<4;++a) {
+                const double weight=(1.+(a==q?3.:-1.)/std::sqrt(5.))/4.;
+                for(int i=0;i<3;++i) {
+                    const Z mesh=(value(a,4+i)-d.previous_mesh[a][i])/d.node_mesh_dt[a];
+                    relative[i]+=weight*(value(a,i)-mesh);
+                }
+            }
+            for(const auto& normal:g) {
+                const Z projection=dot(normal,relative);
+                transport+=.25*scale*projection*projection;
+            }
+        }
+        const double nu=f.viscosity/f.density;
+        const double frequency=2./d.regular_metric_dt;
+        tau=1./(f.density*std::sqrt(frequency*frequency+transport+36.*nu*nu*square));
+        grad_div=1./(tau*trace);
+    }
+    Tet4Flow::State<double> result{};
+    for(int q=0;q<4;++q) {
+        Z pressure{};
+        V b{},m{},strong{};
+        auto shape=[q](int a){return (1.+(a==q?3.:-1.)/std::sqrt(5.))/4.;};
+        for(int a=0;a<4;++a) {
+            pressure+=shape(a)*value(a,3);
+            for(int i=0;i<3;++i) {
+                const Z w=(value(a,4+i)-d.previous_mesh[a][i])/d.node_mesh_dt[a];
+                b[i]+=shape(a)*f.density*(value(a,i)-w);
+                m[i]+=shape(a)*f.density*(value(a,i)-d.previous_fluid[Tet4Flow::dof(a,i)])/f.dt;
+            }
+        }
+        for(int i=0;i<3;++i) {
+            m[i]+=dot(b,du[i]);
+            strong[i]=m[i]+dp[i];
+        }
+        for(int a=0;a<4;++a) {
+            auto add=[&](int i,Z z){result[Tet4Flow::dof(a,i)]+=std::imag(det*z)/(24.*h);};
+            add(3,shape(a)*div+tau*dot(g[a],strong));
+            for(int i=0;i<3;++i) {
+                Z r=shape(a)*m[i]+(grad_div*div-pressure)*g[a][i]
+                    +tau*dot(b,g[a])*strong[i];
+                for(int j=0;j<3;++j) r+=f.viscosity*(du[i][j]+du[j][i])*g[a][j];
+                add(i,r);
+            }
+        }
+    }
+    return result;
+}
 
 bool same_fp(double a,double b) {
     if(std::isnan(a)||std::isnan(b)) return std::isnan(a)&&std::isnan(b);
@@ -88,6 +187,30 @@ void verify_dual_lanes() {
     }
 }
 
+// Compare every velocity, pressure and ALE column, including cross-component
+// mesh couplings and the inactive side of the one-sided backflow derivative.
+void verify_action_columns(const FsiElementData& cell,const Tet4Ale::State<double>& state,
+                          const Tet4Ale::Matrix<double>& jacobian) {
+    auto cache=fsi_prepare_action(cell,state);
+    const FsiElementLinearization* caches[]{&cache,&cache};
+    for(int column=0;column<Tet4Ale::dofs;column+=2) {
+        std::array<Tet4Ale::State<double>,2> directions{},batch{};
+        directions[0][column]=1.;
+        directions[1][column+1]=1.;
+        fsi_element_action_batch(caches,directions.data(),batch.data(),2);
+        for(int lane=0;lane<2;++lane) {
+            const auto direct=fsi_element_action(cell,state,directions[lane]);
+            const auto cached=fsi_element_action(cache,directions[lane]);
+            for(int row=0;row<Tet4Ale::dofs;++row) {
+                const double ref=jacobian[Tet4Ale::matrix(row,column+lane)];
+                for(double value:{direct[row],cached[row],batch[lane][row]})
+                    if(!(std::abs(value-ref)<3e-12*(1+std::abs(ref))))
+                        throw std::runtime_error("Exact FSI action column differs from assembled tangent");
+            }
+        }
+    }
+}
+
 void verify_pressure_face_backflow() {
     const Tet4Topology::Nodal<Point> xyz{{{0,0,0},{1,0,0},{0,1,0},{0,0,1}}};
     FsiElementData plain(xyz),corrected(xyz);
@@ -106,6 +229,23 @@ void verify_pressure_face_backflow() {
             if(std::abs(with_backflow.residual[i]-uncorrected[i]-expected)>1e-13)
                 throw std::runtime_error("Pressure-face backflow sign or quadrature mismatch");
         }
+        verify_action_columns(corrected,state,with_backflow.tangent);
+        // A nonzero prescribed load elsewhere must never reach a port face.
+        auto rcr=corrected;
+        rcr.inlet_pressure=123.;
+        rcr.rcr_backflow_faces.swap(rcr.inlet_faces);
+        const auto port=fsi_element(rcr,state);
+        if(port.residual!=with_backflow.residual||port.tangent!=with_backflow.tangent||
+           fsi_element_residual(rcr,state)!=fsi_element_residual(corrected,state))
+            throw std::runtime_error("RCR backflow changed the pressure load or tangent");
+        verify_action_columns(rcr,state,port.tangent);
+        const auto reduced=fsi_element_reduced_preconditioner(rcr,state);
+        for(int row=0;row<Tet4Ale::dofs;++row)
+            for(int col=0;col<Tet4Ale::dofs;++col) if(Tet4Ale::component(col)<Tet4Ale::mesh_offset) {
+                const auto entry=Tet4Ale::matrix(row,col);
+                if(port.tangent[entry]!=reduced.tangent[entry])
+                    throw std::runtime_error("Reduced RCR preconditioner dropped backflow columns");
+            }
         const auto finite_difference=fsi_element_tangent_fd(corrected,state);
         double error=0,reference=0;
         for(std::size_t i=0;i<finite_difference.size();++i) {
@@ -114,6 +254,57 @@ void verify_pressure_face_backflow() {
         }
         if(error>1e-7*reference) throw std::runtime_error("Pressure-face backflow ALE tangent mismatch");
     }
+    // On the unit xy face with r=(1,0,s), outward flux is -s. The
+    // tangential load is beta*max(s,0)/6 per node. Its two limiting
+    // slopes differ, and the frozen tangent at zero uses the inactive side.
+    plain.node_mesh_dt=corrected.node_mesh_dt={.125,.25,.125,.25};
+    for(double speed:{-.5,-0x1p-20,0.,0x1p-20,.5}) {
+        Tet4Ale::State<double> base{},normal{},tilt{};
+        for(int a=0;a<4;++a) {
+            base[Tet4Ale::dof(a,0)]=1.;
+            base[Tet4Ale::dof(a,2)]=speed;
+            normal[Tet4Ale::dof(a,2)]=1.;
+        }
+        tilt[Tet4Ale::dof(1,Tet4Ale::mesh_offset+2)]=1.;
+        const auto cache=fsi_prepare_action(corrected,base);
+        for(bool moving:{false,true}) {
+            const auto& v=moving?tilt:normal;
+            const auto volume=fsi_element_action(plain,base,v);
+            const auto direct=fsi_element_action(corrected,base,v);
+            const auto cached=fsi_element_action(cache,v);
+            for(int row=0;row<Tet4Ale::dofs;++row) {
+                const int a=Tet4Ale::node(row),c=Tet4Ale::component(row);
+                double expected=0.;
+                if(a<3&&speed>0.) {
+                    // Tilt changes the outward area vector by e_x and
+                    // relative speed by -4*N1. Integrate Na*N1 exactly.
+                    const double moment=(a==1?2.:1.)/24.;
+                    const double dz=moving?-4.*moment:1./6.;
+                    const double flux_change=moving?1./6.-dz:-dz;
+                    if(c==0) expected=-.2*flux_change;
+                    if(c==2) expected=.2*speed*(dz-flux_change);
+                }
+                for(double value:{direct[row],cached[row]})
+                    if(!(std::abs(value-volume[row]-expected)<=1e-13))
+                        throw std::runtime_error("One-sided backflow or moving-area action mismatch");
+            }
+        }
+    }
+    // Mixed active/inactive quadrature points, reversed face order, time maps
+    // varying across the wall, and boundary backflow with Stokes volume terms.
+    corrected.fluid.convection=false;
+    corrected.inlet_faces={{2,1,0},{0,1,3}};
+    corrected.node_mesh_dt={.05,.08,.07,.09};
+    Tet4Ale::State<double> state{};
+    for(int a=0;a<4;++a) {
+        state[Tet4Ale::dof(a,2)]=a==1?-4.:1.;
+        state[Tet4Ale::dof(a,0)]=.2*(1+a);
+        state[Tet4Ale::dof(a,Tet4Ale::mesh_offset+1)]=.01*(1+a);
+    }
+    verify_action_columns(corrected,state,fsi_element_tangent(corrected,state));
+    state={};
+    state[Tet4Ale::dof(1,0)]=.3; // tangential velocity at zero flux on the xy face
+    verify_action_columns(corrected,state,fsi_element_tangent(corrected,state));
 }
 
 void verify_step_mesh_elasticity() {
@@ -148,6 +339,7 @@ void verify_step_mesh_elasticity() {
             direction[k]=std::sin(k+.3);
         }
         const auto assembled=fsi_element(data,x);
+        verify_action_columns(data,x,assembled.tangent);
         const auto reduced=fsi_element_reduced_preconditioner(data,x);
         const auto residual=fsi_element_residual(data,x);
         const double mu=.5/(1+nu),lambda=nu/((1+nu)*(1-2*nu));
@@ -206,6 +398,78 @@ void verify_step_mesh_elasticity() {
     }
 }
 
+void verify_assembly_components() {
+    // Local slot arithmetic only. The monolithic solver still uses Tet4.
+    static_assert(Tet4Ale::dofs==28 && Tet4Elastic::dofs==40);
+    static_assert(CoupledLayout<Prism6Topology,true>::structure_offset==7);
+    static_assert(CoupledLayout<Hex8Topology,true>::dofs==80);
+    const FsiDomains domains{};
+    for(int nodes:{4,5,6,8}) {
+        const auto fluid=fsi_cell_components(10,&domains,domains.fluid_region,nodes);
+        const auto solid=fsi_cell_components(10,&domains,domains.solid_region,nodes);
+        if(fluid.dofs()!=7*nodes || solid.dofs()!=3*nodes ||
+           fluid.index(nodes-1,6)!=fluid.dofs()-1 || solid.index(nodes-1,9)!=solid.dofs()-1 ||
+           fsi_cell_components(10,nullptr,0,nodes).dofs()!=10*nodes)
+            throw std::runtime_error("FSI active slots do not span the local node count");
+    }
+    for(int invalid:{0,7,9}) {
+        try { (void)fsi_cell_components(7,nullptr,0,invalid); }
+        catch(const std::invalid_argument&) { continue; }
+        throw std::runtime_error("Invalid FSI node count was accepted");
+    }
+    for(int width:{0,4}) {
+        try { (void)FsiCellComponents(7,width,8); }
+        catch(const std::invalid_argument&) { continue; }
+        throw std::runtime_error("Invalid FSI structure slot width was accepted");
+    }
+}
+
+void verify_moving_port_coupling() {
+    // A prescribed third velocity contributes to flux but has no free row.
+    // The second node's tangential displacement follows a wall velocity.
+    constexpr int nc=Tet4Ale::components;
+    ReducedLayout layout;
+    layout.interface_nodes={false,true,false};
+    layout.global.assign(3*nc,-1);
+    layout.local.assign(3*nc,-1);
+    const int grid=nc+Tet4Ale::mesh_offset;
+    layout.global[2]=0;
+    layout.global[nc+2]=1;
+    layout.global[grid]=2;
+    layout.local=layout.global;
+    std::vector<double> state(3*nc);
+    state[2]=1.;
+    state[nc+2]=2.;
+    state[2*nc+2]=3.;
+    state[grid]=1.;
+    const double direction[]={2.,-1.,3.,2.};
+    for(double sign:{-1.,1.}) {
+        OutletTrace trace;
+        trace.normal_axis=2;
+        trace.pressure=3;
+        trace.moving_faces.push_back({{0,1,2},{2.,0.},{0.,2.*sign}});
+        for(bool owner:{false,true}) {
+            double residual[4]{},action[4]{};
+            int diagonals=0;
+            fsi_detail::outlet_residual_entries(layout,trace,&state,4.,owner?7.:0.,
+                [&](PetscInt row,double value){residual[row]+=value;});
+            fsi_detail::outlet_jacobian_entries(layout,trace,&state,.5,4.,.25,owner,
+                [&](PetscInt row,PetscInt column,double value) {
+                    if(row==3&&column==3) ++diagonals;
+                    action[row]+=value*direction[column];
+                });
+            // Current edges (3,0),(0,+/-2) give w=+/-1 per node.
+            // dx=3/2 gives dw=+/-1/2. Thus d(w*p)=+/-4 and
+            // d(w*sum(u))=+/-[1+6/2], including the fixed velocity.
+            if(diagonals!=int(owner)||residual[0]!=4.*sign||residual[1]!=4.*sign||
+               residual[2]!=0.||residual[3]!=(owner?7.:0.)-6.*sign||
+               action[0]!=4.*sign||action[1]!=4.*sign||action[2]!=0.||
+               action[3]!=(owner?.5:0.)-4.*sign)
+                throw std::runtime_error("Moving RCR flux, traction or owner diagonal mismatch");
+        }
+    }
+}
+
 void verify_planar_area_tangent() {
     // A translated, sheared cap with nonzero normal velocities. Differentiate the
     // signed current area on both outward orientations and all coordinate planes.
@@ -229,6 +493,34 @@ void verify_planar_area_tangent() {
     }
     std::cout<<"moving_RCR_signed_area_derivative_error="<<worst<<'\n';
     if(worst>2e-10) throw std::runtime_error("Moving port geometry tangent differs from finite differences");
+}
+
+void verify_mixed_mesh_transport() {
+    const Tet4Topology::Nodal<Point> xyz{{{0,0,0},{1,0,0},{0,1,0},{0,0,1}}};
+    FsiElementData cell(xyz);
+    cell.fluid={1.7,.14,.053,0.,true,0.};
+    constexpr double h=.013;
+    cell.mesh_dt=(8./15)*h;
+    cell.node_mesh_dt[0]=cell.node_mesh_dt[2]=(49./96)*h;
+    Tet4Ale::State<double> state{};
+    state[Tet4Ale::dof(1,0)]=1.; // u=(x,0,0) on the unit tetrahedron.
+    const auto stationary=fsi_element_residual(cell,state);
+    const std::array<double,4> speed{.4,-.3,.7,.2};
+    for(int b=0;b<4;++b) {
+        const double q=(b==0||b==2)?49./96:8./15;
+        cell.previous_mesh[b][0]=-h*q*speed[b];
+    }
+    const auto moving=fsi_element_residual(cell,state);
+    // Difference of weak x momentum is -rho * integral N_a w_x.
+    // For this tetrahedron integral N_a N_b = (1 + delta_ab)/120.
+    for(int a=0;a<4;++a) for(int c=0;c<Tet4Ale::components;++c) {
+        double expected=0.;
+        if(c==0) for(int b=0;b<4;++b)
+            expected-=cell.fluid.density*(1.+(a==b))*speed[b]/120.;
+        const auto row=Tet4Ale::dof(a,c);
+        if(std::abs(moving[row]-stationary[row]-expected)>2e-14)
+            throw std::runtime_error("Mixed interface/interior ALE transport moment mismatch");
+    }
 }
 
 void verify_regular_metric() {
@@ -315,6 +607,7 @@ void verify_pressure_columns() {
         data.fluid.tau=stabilization==0?0.:.02;
         data.regular_metric_dt=stabilization==2?.011:0.;
         const auto element=fsi_element(data,x);
+        verify_action_columns(data,x,element.tangent);
         auto coordinates=data.reference;
         Tet4Topology::Nodal<Point> relative{};
         for(int a=0;a<Tet4Topology::nodes;++a) for(int i=0;i<Space3::dimension;++i) {
@@ -399,6 +692,82 @@ void verify_pressure_columns() {
              <<" kinematic_column_fd_error="<<worst_kinematic_fd<<'\n';
 }
 
+void verify_hyperelastic_mesh_block() {
+    const Tet4Topology::Nodal<Point> reference{{{0,0,0},{1,0,0},{0,1,0},{0,0,1}}};
+    Tet4Vector::State<double> accepted{};
+    for(int k=0;k<12;++k)accepted[k]=.02*std::sin(k+.4);
+    FsiStepMeshHyperelastic step(reference,accepted,.23,.4,.001);
+    FsiElementData cell(reference);cell.step_mesh_hyperelastic=&step;
+    cell.fluid={1.3,.6,.07,.02,true};cell.mesh_dt=.043;
+    Tet4Ale::State<double> x{},direction{};
+    for(int i=0;i<Tet4Ale::dofs;++i){x[i]=.018*std::sin(i+.3);direction[i]=.1*std::cos(i+.7);}
+    for(int k=0;k<12;++k)x[Tet4Ale::dof(k/3,Tet4Ale::mesh_offset+k%3)]+=accepted[k];
+    const auto e=fsi_element(cell,x);
+    const auto fd=fsi_element_tangent_fd(cell,x);
+    const auto action=fsi_element_action(cell,x,direction);
+    const auto cache=fsi_prepare_action(cell,x);
+    const auto cached=fsi_element_action(cache,direction);
+    const auto reduced=fsi_element_reduced_preconditioner(cell,x);
+    const FsiElementLinearization* ptr[]{&cache};
+    Tet4Ale::State<double> batch{};
+    fsi_element_action_batch(ptr,&direction,&batch,1);
+    double error=0,norm=0;
+    for(int i=0;i<Tet4Ale::dofs;++i) {
+        double jv=0;
+        for(int j=0;j<Tet4Ale::dofs;++j) {
+            const auto index=Tet4Ale::matrix(i,j);
+            const auto v=e.tangent[index];
+            const auto diff=v-fd[index];error+=diff*diff;norm+=v*v;
+            jv+=v*direction[j];
+            if(Tet4Ale::component(i)>=Tet4Ale::mesh_offset) {
+                if(std::abs(reduced.tangent[index]-v)>2e-13*(1+std::abs(v)))
+                    throw std::runtime_error("Reduced P lost nonlinear mesh coupling");
+                if(Tet4Ale::component(j)<Tet4Ale::mesh_offset&&v!=0)
+                    throw std::runtime_error("Nonlinear mesh row gained a fluid unknown derivative");
+            }
+        }
+        for(double value:{action[i],cached[i],batch[i]})
+            if(!std::isfinite(value)||std::abs(value-jv)>3e-12*(1+std::abs(jv)))
+                throw std::runtime_error("Nonlinear FSI mesh action mismatch");
+    }
+    if(!(std::sqrt(error/norm)<2e-7))throw std::runtime_error("Nonlinear FSI full tangent FD mismatch");
+}
+void verify_tensor_mesh_diffusion() {
+    const Tet4Topology::Nodal<Point> reference{{{0,0,0},{1,0,0},{0,1,0},{0,0,1}}};
+    const Space3::Tensor<double> tensor{{3,.4,.2,.4,2,.1,.2,.1,1}};
+    constexpr double weight=1.7;
+    FsiElementData cell(reference,tensor,weight);
+    cell.fluid={1.3,.6,.07,.02,true};
+    cell.mesh_dt=.043;
+    Tet4Ale::State<double> x{};
+    for(int i=0;i<Tet4Ale::dofs;++i)x[i]=.018*std::sin(i+.3);
+    const auto e=fsi_element(cell,x);
+    // Unit right tetrahedron gradients are known without production geometry.
+    const double grad[4][3]={{-1,-1,-1},{1,0,0},{0,1,0},{0,0,1}};
+    for(int a=0;a<4;++a)for(int c=0;c<3;++c) {
+        const int row=Tet4Ale::dof(a,Tet4Ale::mesh_offset+c);
+        double residual=0;
+        for(int j=0;j<Tet4Ale::dofs;++j) {
+            double expected=0;
+            if(Tet4Ale::component(j)==Tet4Ale::mesh_offset+c) {
+                for(int i=0;i<3;++i)for(int k=0;k<3;++k)
+                    expected+=weight/6*grad[a][i]*tensor[3*i+k]*grad[Tet4Ale::node(j)][k];
+            }
+            if(std::abs(e.tangent[Tet4Ale::matrix(row,j)]-expected)>2e-14)
+                throw std::runtime_error("FSI tensor diffusion tangent oracle mismatch");
+            residual+=expected*x[j];
+        }
+        if(std::abs(e.residual[row]-residual)>2e-14)
+            throw std::runtime_error("FSI tensor diffusion residual oracle mismatch");
+    }
+    verify_action_columns(cell,x,e.tangent);
+    const auto fd=fsi_element_tangent_fd(cell,x);
+    double num=0,den=0;
+    for(std::size_t i=0;i<fd.size();++i) {
+        const auto error=fd[i]-e.tangent[i];num+=error*error;den+=e.tangent[i]*e.tangent[i];
+    }
+    if(!(std::sqrt(num/den)<2e-7))throw std::runtime_error("FSI weighted tensor full tangent FD mismatch");
+}
 void verify_mesh_and_pressure_blocks() {
     FsiElementData data({Point{0,0,0},Point{1,0,0},Point{0,1,0},Point{0,0,1}});
     data.fluid={1.3,.6,.07,.02,true};
@@ -515,11 +884,43 @@ int main(int argc,char** argv) {
     for(int i=0;i<Tet4Ale::dofs;++i) { x[i]=.015*std::sin(i+1); direction[i]=std::sin(3*i+.7); }
     for(int i=0;i<Tet4Flow::dofs;++i) data.previous_fluid[i]=.03*std::cos(i+.2);
     for(int a=0;a<Tet4Topology::nodes;++a) for(int c=0;c<Space3::dimension;++c) data.previous_mesh[a][c]=.002*std::sin(a+c+.1);
+    if(argc==1) for(double metric_dt:{0.,.011}) {
+        auto cell=data;
+        cell.regular_metric_dt=metric_dt;
+        cell.inlet_faces.clear();
+        cell.node_mesh_dt={.041,.053,.041,.053};
+        cell.fluid.grad_div_viscosity=.17;
+        const auto cache=fsi_prepare_action(cell,x);
+        const auto assembled=fsi_element(cell,x);
+        auto unmoved=x;
+        for(int a=0;a<4;++a)for(int i=0;i<3;++i)unmoved[Tet4Ale::dof(a,Tet4Ale::mesh_offset+i)]=0.;
+        // Identical current and reference coordinates do not imply zero
+        // relative transport, nor do they remove ALE derivative columns.
+        verify_action_columns(cell,unmoved,fsi_element_tangent(cell,unmoved));
+        for(int field:{3,0,1,2}) {
+            auto v=direction;
+            for(int a=0;a<4;++a) for(int i=0;i<7;++i)
+                if(field && field!=(i<3?1:i==3?2:3)) v[Tet4Ale::dof(a,i)]=0.;
+            const auto ref=volume_oracle(cell,x,v);
+            const auto direct=fsi_element_action(cell,x,v);
+            const auto cached=fsi_element_action(cache,v);
+            for(int a=0;a<4;++a) for(int i=0;i<4;++i) {
+                const double expected=ref[Tet4Flow::dof(a,i)];
+                const auto row=Tet4Ale::dof(a,i);
+                double product=0;
+                for(int j=0;j<Tet4Ale::dofs;++j) product+=assembled.tangent[Tet4Ale::matrix(row,j)]*v[j];
+                for(double observed:{direct[row],cached[row],product})
+                    if(!(std::abs(observed-expected)<=3e-13*(1+std::abs(expected))))
+                        throw std::runtime_error("ALE volume action differs from independent complex-step quadrature");
+            }
+        }
+    }
     if(argc!=1) {
         const std::string option=argv[1];
-        if(argc!=3 || (option!="--kernel-samples"&&option!="--metric-kernel-samples"))
-            throw std::runtime_error("Expected --kernel-samples count or --metric-kernel-samples count");
-        if(option=="--metric-kernel-samples") data.regular_metric_dt=.011;
+        const bool prepare=option=="--prepare-action-samples"||option=="--metric-prepare-action-samples";
+        if(argc!=3 || (!prepare&&option!="--kernel-samples"&&option!="--metric-kernel-samples"))
+            throw std::runtime_error("Expected a tangent or prepare-action sampling option followed by a count");
+        if(option=="--metric-kernel-samples"||option=="--metric-prepare-action-samples") data.regular_metric_dt=.011;
         const std::string count=argv[2];
         std::size_t consumed=0;
         const int samples=std::stoi(count,&consumed);
@@ -533,8 +934,13 @@ int main(int argc,char** argv) {
             const auto start=std::chrono::steady_clock::now();
             for(int iteration=0;iteration<samples;++iteration) {
                 sample[0]=x[0]+1e-6*(iteration%97);
-                const auto jac=fsi_element_tangent(data,sample);
-                checksum+=jac[static_cast<std::size_t>(iteration)%jac.size()];
+                if(prepare) {
+                    const auto cache=fsi_prepare_action(data,sample);
+                    checksum+=cache.coefficients[static_cast<std::size_t>(iteration)%cache.coefficients.size()];
+                } else {
+                    const auto jac=fsi_element_tangent(data,sample);
+                    checksum+=jac[static_cast<std::size_t>(iteration)%jac.size()];
+                }
             }
             const double seconds=std::chrono::duration<double>(std::chrono::steady_clock::now()-start).count();
             const double cpu_seconds=static_cast<double>(std::clock()-cpu)/CLOCKS_PER_SEC;
@@ -543,14 +949,57 @@ int main(int argc,char** argv) {
         }
         return 0;
     }
+    // Removing the unused residual evaluation from cache preparation must still
+    // reject invalid materials and the effective (fixed or metric) stabilization.
+    for(bool metric:{false,true}) {
+        auto invalid=data;
+        invalid.regular_metric_dt=metric?.011:0.;
+        if(metric) invalid.fluid.viscosity=-1.;
+        else invalid.fluid.grad_div_viscosity=-1.;
+        bool rejected=false;
+        try { (void)fsi_prepare_action(invalid,x); } catch(const std::runtime_error&) {rejected=true;}
+        if(!rejected) throw std::runtime_error("Partial FSI action accepted invalid fluid coefficients");
+    }
     verify_dual_lanes<1>();
     verify_dual_lanes<7>();
+    verify_dual_lanes<12>();
     verify_dual_lanes<24>();
     verify_dual_lanes<28>();
     verify_regular_metric();
+    {
+        const RcrOutlet outlet{2,3.,7.,.25,11.,20.};
+        RcrStage r(outlet,20.,.5);
+        r.use_endpoint(outlet,20.,2.,.5,.625);
+        const double z=.5/(7.*.25),b=1.-std::exp(-z);
+        const double pc=20.-9.*b+7.*(2.*b+4.*(1.-b/z)),p1=pc+18.;
+        if(std::abs(r.flow(p1)-4.5)>1.e-13||std::abs(r.capacitor_pressure(p1)-pc)>1.e-13||
+           std::abs(r.capacitor_rate(p1)-(6.-(pc-11.)/7.)/.25)>1.e-12||
+           std::abs(RcrStage::weights(1.e-14)[1]-5.e-15)>1.e-28)
+            throw std::runtime_error("Endpoint RCR ramp or small-step weights");
+    }
+    {
+        FsiElementData cell({{{0,0,0},{1,0,0},{.1,1,0},{0,.2,1}}});
+        cell.fluid={1.7,.14,.053,0.,true,0.};
+        cell.regular_metric_dt=.073;
+        cell.residual_vms=true;
+        Tet4Ale::State<double> x{};
+        for(int i=0;i<Tet4Ale::dofs;++i) x[i]=.04*std::sin(.41*i);
+        const auto j=fsi_element_tangent(cell,x),fd=fsi_element_tangent_fd(cell,x);
+        verify_action_columns(cell,x,j);
+        if(fsi_element_reduced_preconditioner(cell,x).tangent!=j)
+            throw std::runtime_error("Residual VMS must retain all pressure and ALE columns");
+        for(std::size_t i=0;i<j.size();++i)
+            if(!(std::abs(j[i]-fd[i])<2e-7*(1+std::abs(j[i]))))
+                throw std::runtime_error("Residual VMS derivative differs from finite differences");
+    }
+    verify_mixed_mesh_transport();
     verify_pressure_columns();
+    verify_assembly_components();
+    verify_moving_port_coupling();
     verify_planar_area_tangent();
     verify_mesh_and_pressure_blocks();
+    verify_tensor_mesh_diffusion();
+    verify_hyperelastic_mesh_block();
     verify_pressure_face_backflow();
     verify_step_mesh_elasticity();
     {
@@ -595,6 +1044,19 @@ int main(int argc,char** argv) {
     // Directional differences below check the derivative of that double path.
     const auto element=fsi_element(data,x);
     const auto expected=fsi_element_residual(data,x);
+    if(convection&&metric_dt==0) {
+        // With frozen state and geometry the residual is exactly affine in tau.
+        auto off=data,on=data;
+        off.fluid.tau=0.;
+        on.fluid.tau=.125;
+        const auto derivative=fsi_element_history(off,x).tau;
+        const auto r0=fsi_element_residual(off,x),r1=fsi_element_residual(on,x);
+        for(int i=0;i<Tet4Ale::dofs;++i) {
+            const double slope=(r1[i]-r0[i])/on.fluid.tau;
+            if(!std::isfinite(derivative[i])||std::abs(derivative[i]-slope)>2e-12*(1+std::abs(slope)))
+                throw std::runtime_error("Incorrect FSI stabilization sensitivity at zero tau");
+        }
+    }
     for(int i=0;i<Tet4Ale::dofs;++i)
         if(!std::isfinite(element.residual[i]) || std::abs(element.residual[i]-expected[i])>2e-13*(1+std::abs(expected[i])))
             throw std::runtime_error("Fused FSI residual differs from the double evaluation");
@@ -608,6 +1070,38 @@ int main(int argc,char** argv) {
             const double retained=fsi_cell_coupling(Tet4Ale::component(i),Tet4Ale::component(j),true)?jac[Tet4Ale::matrix(i,j)]:0.;
             if(std::abs(reduced.tangent[Tet4Ale::matrix(i,j)]-retained)>3e-13*(1+std::abs(retained)))
                 throw std::runtime_error("Reduced P must retain u/p/mesh blocks and omit only fluid/ALE columns");
+        }
+    }
+    // Isolate pressure from velocity. Retain the combined check below.
+    for (int input=0;input<3;++input) {
+        const auto field_of=[](int index) {
+            const int c=Tet4Ale::component(index);
+            return Tet4Ale::is_mesh(c)?2:(c==Tet4Ale::pressure?1:0);
+        };
+        for (double h : {2e-6,2e-7,2e-8}) {
+            auto hi=x,lo=x;
+            for (int j=0;j<Tet4Ale::dofs;++j) if (field_of(j)==input) {
+                hi[j]+=h*direction[j];
+                lo[j]-=h*direction[j];
+            }
+            const auto rp=fsi_element_residual(data,hi),rm=fsi_element_residual(data,lo);
+            std::array<double,3> err{},scale{};
+            for (int i=0;i<Tet4Ale::dofs;++i) {
+                double action=0;
+                for (int j=0;j<Tet4Ale::dofs;++j) if (field_of(j)==input)
+                    action+=jac[Tet4Ale::matrix(i,j)]*direction[j];
+                const double diff=(rp[i]-rm[i])/(2*h)-action;
+                const int row=field_of(i);
+                err[row]+=diff*diff;
+                scale[row]+=action*action;
+            }
+            for (int row=0;row<3;++row) {
+                const double defect=std::sqrt(err[row])/(1+std::sqrt(scale[row]));
+                std::cout<<"ale_block input="<<input<<" output="<<row<<" h="<<h
+                         <<" defect="<<defect<<'\n';
+                if (!std::isfinite(defect)||(h==2e-7 && defect>2e-8))
+                    throw std::runtime_error("ALE field tangent mismatch");
+            }
         }
     }
     for(int field=0;field<2;++field) {

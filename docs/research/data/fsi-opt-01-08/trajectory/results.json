@@ -1,0 +1,251 @@
+{
+  "scope": "Generated coupled slabs with fixture boundary conditions, 2 local ranks.",
+  "binary_sha256": "fbbc8a4b09fb4cfc8827e28f3a157f48a6ec57cfeebcb44a5b4d22e8d1272986",
+  "case_sha256": "c3acb4e166d6da6e58cf63ea257e4eff335cad2d3aafe9a87a6673ce806eb823",
+  "mesh_sha256": {
+    "fluid.msh": "cff2ae349652d0b34c4c47c5313e010b399a5236ccf749ee8d65915f271c3ef8",
+    "solid.msh": "ca72cd254eff1c78261c6bd748196349477c1070b0592bd0cb3b2efa71c44d89"
+  },
+  "solver_options": {
+    "direct": [
+      "-ksp_type",
+      "preonly",
+      "-pc_type",
+      "lu",
+      "-pc_factor_mat_solver_type",
+      "superlu_dist"
+    ],
+    "iterative": [
+      "-pc_recipe",
+      "physics",
+      "-pc_plan_schur_approx",
+      "nodal",
+      "-ksp_type",
+      "fgmres",
+      "-ksp_pc_side",
+      "right",
+      "-ksp_norm_type",
+      "unpreconditioned",
+      "-ksp_rtol",
+      "1e-8",
+      "-ksp_atol",
+      "1e-12",
+      "-ksp_max_it",
+      "100"
+    ]
+  },
+  "ladder": [
+    {
+      "steps": 4,
+      "arms": {
+        "direct": {
+          "dofs": 99,
+          "nnz": 2464,
+          "newton_corrections": 9,
+          "linear_iterations": 9,
+          "max_true_residual_to_gate": 4.9723208243364723e-08,
+          "outer_iterations_per_correction_range": [
+            1,
+            1
+          ]
+        },
+        "iterative": {
+          "dofs": 99,
+          "nnz": 2464,
+          "newton_corrections": 9,
+          "linear_iterations": 90,
+          "max_true_residual_to_gate": 0.8666294770723401,
+          "outer_iterations_per_correction_range": [
+            7,
+            11
+          ]
+        }
+      },
+      "field_max_relative_l2": {
+        "fluid.velocity": {
+          "step": 4,
+          "value": 1.3002609322794791e-11
+        },
+        "fluid.pressure": {
+          "step": 2,
+          "value": 2.275420385368637e-11
+        },
+        "fluid.fluid_algorithmic_acceleration": {
+          "step": 3,
+          "value": 2.1925347131429848e-10
+        },
+        "fluid.mesh_displacement": {
+          "step": 2,
+          "value": 6.469470667738432e-12
+        },
+        "fluid.mesh_velocity": {
+          "step": 2,
+          "value": 1.3111519915297313e-11
+        },
+        "fluid.mesh_algorithmic_acceleration": {
+          "step": 3,
+          "value": 3.249411234651895e-10
+        },
+        "solid.displacement": {
+          "step": 2,
+          "value": 6.433131714682078e-12
+        },
+        "solid.velocity": {
+          "step": 4,
+          "value": 1.904628720734831e-11
+        },
+        "solid.algorithmic_acceleration": {
+          "step": 3,
+          "value": 1.5204000652074074e-10
+        }
+      },
+      "observed_gamg_levels": {
+        "fluid_fieldsplit_velocity": [
+          2
+        ],
+        "fluid_fieldsplit_pressure": [
+          2
+        ],
+        "solid": [
+          2
+        ],
+        "mesh": [
+          2
+        ]
+      },
+      "final_time": 0.0004
+    },
+    {
+      "steps": 20,
+      "arms": {
+        "direct": {
+          "dofs": 99,
+          "nnz": 2464,
+          "newton_corrections": 41,
+          "linear_iterations": 41,
+          "max_true_residual_to_gate": 7.776073226597705e-08,
+          "outer_iterations_per_correction_range": [
+            1,
+            1
+          ]
+        },
+        "iterative": {
+          "dofs": 99,
+          "nnz": 2464,
+          "newton_corrections": 41,
+          "linear_iterations": 431,
+          "max_true_residual_to_gate": 0.9760569883356793,
+          "outer_iterations_per_correction_range": [
+            7,
+            11
+          ]
+        }
+      },
+      "field_max_relative_l2": {
+        "fluid.velocity": {
+          "step": 5,
+          "value": 1.7451448189311916e-10
+        },
+        "fluid.pressure": {
+          "step": 18,
+          "value": 2.4927216663186295e-11
+        },
+        "fluid.fluid_algorithmic_acceleration": {
+          "step": 12,
+          "value": 1.0076035714191827e-09
+        },
+        "fluid.mesh_displacement": {
+          "step": 19,
+          "value": 4.034052592362142e-10
+        },
+        "fluid.mesh_velocity": {
+          "step": 5,
+          "value": 1.5429009238668522e-10
+        },
+        "fluid.mesh_algorithmic_acceleration": {
+          "step": 12,
+          "value": 6.915033351279565e-10
+        },
+        "solid.displacement": {
+          "step": 19,
+          "value": 4.3709286087187924e-10
+        },
+        "solid.velocity": {
+          "step": 5,
+          "value": 1.4800882098789313e-10
+        },
+        "solid.algorithmic_acceleration": {
+          "step": 12,
+          "value": 6.182020219787701e-10
+        }
+      },
+      "final_time": 0.002
+    },
+    {
+      "steps": 80,
+      "arms": {
+        "direct": {
+          "dofs": 99,
+          "nnz": 2464,
+          "newton_corrections": 161,
+          "linear_iterations": 161,
+          "max_true_residual_to_gate": 7.806186975831431e-08,
+          "outer_iterations_per_correction_range": [
+            1,
+            1
+          ]
+        },
+        "iterative": {
+          "dofs": 99,
+          "nnz": 2464,
+          "newton_corrections": 161,
+          "linear_iterations": 1704,
+          "max_true_residual_to_gate": 0.9760569883356793,
+          "outer_iterations_per_correction_range": [
+            7,
+            11
+          ]
+        }
+      },
+      "field_max_relative_l2": {
+        "fluid.velocity": {
+          "step": 70,
+          "value": 9.671322346477971e-10
+        },
+        "fluid.pressure": {
+          "step": 67,
+          "value": 4.06051716727348e-11
+        },
+        "fluid.fluid_algorithmic_acceleration": {
+          "step": 26,
+          "value": 1.577898098380183e-09
+        },
+        "fluid.mesh_displacement": {
+          "step": 19,
+          "value": 4.034052592362142e-10
+        },
+        "fluid.mesh_velocity": {
+          "step": 70,
+          "value": 1.1004001268186985e-09
+        },
+        "fluid.mesh_algorithmic_acceleration": {
+          "step": 40,
+          "value": 1.2224512919892195e-09
+        },
+        "solid.displacement": {
+          "step": 28,
+          "value": 4.38635948997231e-10
+        },
+        "solid.velocity": {
+          "step": 70,
+          "value": 1.0521127825336552e-09
+        },
+        "solid.algorithmic_acceleration": {
+          "step": 26,
+          "value": 1.3501627800934007e-09
+        }
+      },
+      "final_time": 0.008
+    }
+  ]
+}

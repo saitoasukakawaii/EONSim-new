@@ -1,0 +1,1124 @@
+{
+  "origin": "paired cold starts",
+  "binary_sha256": "0cba7f6e4f7d6dcd56d0e1c4ff7bc456bfabe62c9109f5b2fe445608203da732",
+  "case_sha256": "c3acb4e166d6da6e58cf63ea257e4eff335cad2d3aafe9a87a6673ce806eb823",
+  "partition_sha256": {
+    "manifest.yaml": "ca8ec61ee4922dbead1bfec2d05565ad576bb80b503d6143bf6e88719a56d85e",
+    "rank_0.h5": "dd2671dc762d01700625a1990924b29570ba43eed0a984c360cd865acfe60731",
+    "rank_1.h5": "3f69da15544ee0d884fa1af7da436b2ec150c9e3cb17470fe9120cf9d1196e74"
+  },
+  "solver_options": {
+    "direct": [
+      "-ksp_type",
+      "preonly",
+      "-pc_type",
+      "lu",
+      "-pc_factor_mat_solver_type",
+      "superlu_dist"
+    ],
+    "iterative": [
+      "-pc_recipe",
+      "physics",
+      "-pc_plan_schur_approx",
+      "nodal",
+      "-ksp_type",
+      "fgmres",
+      "-ksp_pc_side",
+      "right",
+      "-ksp_norm_type",
+      "unpreconditioned",
+      "-ksp_rtol",
+      "1e-8",
+      "-ksp_atol",
+      "1e-12",
+      "-ksp_max_it",
+      "100"
+    ]
+  },
+  "windows": [
+    {
+      "steps": 1,
+      "arms": {
+        "direct": {
+          "dofs": 99,
+          "nnz": 2464,
+          "newton_corrections": 3,
+          "linear_iterations": 3,
+          "max_true_residual_to_gate": 3.221427943670058e-08,
+          "outer_iterations_per_correction_range": [
+            1,
+            1
+          ],
+          "steps": 1,
+          "ranks": 2,
+          "ksp_iterations": 3,
+          "sum_of_step_rank_max_seconds": {
+            "solve_seconds": 0.00519886,
+            "assembly_seconds": 0.00205716,
+            "ghost_seconds": 1.8698e-05,
+            "setup_seconds": 0.000848617,
+            "schur_setup_seconds": 0.0,
+            "linear_seconds": 0.00288056,
+            "linear_diagnostic_seconds": 0.000154422,
+            "finalize_seconds": 6.9204e-05
+          },
+          "maximum_rank_peak_rss_bytes": 45744100.0,
+          "max_step_sum_of_rank_peaks_bytes": 90509300.0,
+          "launcher_wall_seconds": 0.16216393899958348,
+          "events": {
+            "summary": {
+              "max_rank_time_seconds": 0.0118571,
+              "mean_rank_time_seconds": 0.011852850000000002,
+              "max_over_mean_time": 1.0003585635522259,
+              "max_rank_calls": 1,
+              "max_rank_messages": 61,
+              "max_rank_message_bytes": 31669,
+              "max_rank_reductions": 143
+            },
+            "VecDot": {
+              "max_rank_time_seconds": 4.177e-06,
+              "mean_rank_time_seconds": 3.941e-06,
+              "max_over_mean_time": 1.0598832783557472,
+              "max_rank_calls": 3,
+              "max_rank_messages": 0,
+              "max_rank_message_bytes": 0,
+              "max_rank_reductions": 3
+            },
+            "VecMDot": {
+              "max_rank_time_seconds": 0.0,
+              "mean_rank_time_seconds": 0.0,
+              "max_over_mean_time": null,
+              "max_rank_calls": 0,
+              "max_rank_messages": 0,
+              "max_rank_message_bytes": 0,
+              "max_rank_reductions": 0
+            },
+            "VecNorm": {
+              "max_rank_time_seconds": 1.6745e-05,
+              "mean_rank_time_seconds": 1.609e-05,
+              "max_over_mean_time": 1.040708514605345,
+              "max_rank_calls": 11,
+              "max_rank_messages": 0,
+              "max_rank_message_bytes": 0,
+              "max_rank_reductions": 11
+            },
+            "MatMult": {
+              "max_rank_time_seconds": 0.000138518,
+              "mean_rank_time_seconds": 9.45675e-05,
+              "max_over_mean_time": 1.4647526898776007,
+              "max_rank_calls": 6,
+              "max_rank_messages": 12,
+              "max_rank_message_bytes": 1392,
+              "max_rank_reductions": 0
+            },
+            "FSIFluidAleJac": {
+              "max_rank_time_seconds": 0.000923819,
+              "mean_rank_time_seconds": 0.0004619095,
+              "max_over_mean_time": 2.0,
+              "max_rank_calls": 144,
+              "max_rank_messages": 0,
+              "max_rank_message_bytes": 0,
+              "max_rank_reductions": 0
+            },
+            "FSISolidJac": {
+              "max_rank_time_seconds": 0.000136159,
+              "mean_rank_time_seconds": 7.2626e-05,
+              "max_over_mean_time": 1.8747969046897806,
+              "max_rank_calls": 147,
+              "max_rank_messages": 0,
+              "max_rank_message_bytes": 0,
+              "max_rank_reductions": 0
+            },
+            "FSIInsert": {
+              "max_rank_time_seconds": 0.000546979,
+              "mean_rank_time_seconds": 0.0003335915,
+              "max_over_mean_time": 1.6396670778482063,
+              "max_rank_calls": 400,
+              "max_rank_messages": 0,
+              "max_rank_message_bytes": 0,
+              "max_rank_reductions": 0
+            },
+            "PCSetUp": {
+              "max_rank_time_seconds": 0.00265238,
+              "mean_rank_time_seconds": 0.002631495,
+              "max_over_mean_time": 1.0079365531760462,
+              "max_rank_calls": 3,
+              "max_rank_messages": 0,
+              "max_rank_message_bytes": 0,
+              "max_rank_reductions": 2
+            },
+            "PCApply": {
+              "max_rank_time_seconds": 0.000142615,
+              "mean_rank_time_seconds": 0.000121829,
+              "max_over_mean_time": 1.1706161915471684,
+              "max_rank_calls": 3,
+              "max_rank_messages": 0,
+              "max_rank_message_bytes": 0,
+              "max_rank_reductions": 0
+            }
+          },
+          "sum_rank0_phase_seconds": {
+            "before_attempt_seconds": 7.510000000002237e-07,
+            "prepare_seconds": 1.438100000000081e-05,
+            "nonlinear_seconds": 0.006241429999999999,
+            "observe_commit_seconds": 3.03860000000003e-05,
+            "checkpoint_seconds": 0.00048098400000000027,
+            "output_report_seconds": 0.000695717999999998
+          }
+        },
+        "iterative": {
+          "dofs": 99,
+          "nnz": 2464,
+          "newton_corrections": 3,
+          "linear_iterations": 27,
+          "max_true_residual_to_gate": 0.8448443772035406,
+          "outer_iterations_per_correction_range": [
+            7,
+            10
+          ],
+          "steps": 1,
+          "ranks": 2,
+          "ksp_iterations": 27,
+          "sum_of_step_rank_max_seconds": {
+            "solve_seconds": 0.0135469,
+            "assembly_seconds": 0.00238086,
+            "ghost_seconds": 1.6054e-05,
+            "setup_seconds": 0.000878523,
+            "schur_setup_seconds": 0.00173385,
+            "linear_seconds": 0.00900637,
+            "linear_diagnostic_seconds": 0.00022596,
+            "finalize_seconds": 7.6035e-05
+          },
+          "maximum_rank_peak_rss_bytes": 46555100.0,
+          "max_step_sum_of_rank_peaks_bytes": 92426200.0,
+          "launcher_wall_seconds": 0.1656624989991542,
+          "events": {
+            "summary": {
+              "max_rank_time_seconds": 0.0210181,
+              "mean_rank_time_seconds": 0.021014650000000003,
+              "max_over_mean_time": 1.0001641711853397,
+              "max_rank_calls": 1,
+              "max_rank_messages": 755,
+              "max_rank_message_bytes": 113997,
+              "max_rank_reductions": 2071
+            },
+            "VecDot": {
+              "max_rank_time_seconds": 2.022e-06,
+              "mean_rank_time_seconds": 1.943e-06,
+              "max_over_mean_time": 1.0406587750900669,
+              "max_rank_calls": 3,
+              "max_rank_messages": 0,
+              "max_rank_message_bytes": 0,
+              "max_rank_reductions": 3
+            },
+            "VecMDot": {
+              "max_rank_time_seconds": 0.000334779,
+              "mean_rank_time_seconds": 0.000297872,
+              "max_over_mean_time": 1.1239022130311005,
+              "max_rank_calls": 417,
+              "max_rank_messages": 0,
+              "max_rank_message_bytes": 0,
+              "max_rank_reductions": 417
+            },
+            "VecNorm": {
+              "max_rank_time_seconds": 0.000485048,
+              "mean_rank_time_seconds": 0.0004439485,
+              "max_over_mean_time": 1.092577179560242,
+              "max_rank_calls": 578,
+              "max_rank_messages": 0,
+              "max_rank_message_bytes": 0,
+              "max_rank_reductions": 578
+            },
+            "MatMult": {
+              "max_rank_time_seconds": 0.00107437,
+              "mean_rank_time_seconds": 0.00107211,
+              "max_over_mean_time": 1.002107992650008,
+              "max_rank_calls": 1071,
+              "max_rank_messages": 450,
+              "max_rank_message_bytes": 52200,
+              "max_rank_reductions": 0
+            },
+            "FSIFluidAleJac": {
+              "max_rank_time_seconds": 0.00126869,
+              "mean_rank_time_seconds": 0.000634345,
+              "max_over_mean_time": 2.0,
+              "max_rank_calls": 144,
+              "max_rank_messages": 0,
+              "max_rank_message_bytes": 0,
+              "max_rank_reductions": 0
+            },
+            "FSISolidJac": {
+              "max_rank_time_seconds": 0.000158743,
+              "mean_rank_time_seconds": 9.30975e-05,
+              "max_over_mean_time": 1.7051263460350707,
+              "max_rank_calls": 147,
+              "max_rank_messages": 0,
+              "max_rank_message_bytes": 0,
+              "max_rank_reductions": 0
+            },
+            "FSIInsert": {
+              "max_rank_time_seconds": 0.000652152,
+              "mean_rank_time_seconds": 0.000391334,
+              "max_over_mean_time": 1.666484384183332,
+              "max_rank_calls": 350,
+              "max_rank_messages": 0,
+              "max_rank_message_bytes": 0,
+              "max_rank_reductions": 0
+            },
+            "PCSetUp": {
+              "max_rank_time_seconds": 0.000921788,
+              "mean_rank_time_seconds": 0.0009213575,
+              "max_over_mean_time": 1.0004672453417918,
+              "max_rank_calls": 4,
+              "max_rank_messages": 70,
+              "max_rank_message_bytes": 5448,
+              "max_rank_reductions": 151
+            },
+            "PCApply": {
+              "max_rank_time_seconds": 0.00302227,
+              "mean_rank_time_seconds": 0.003020085,
+              "max_over_mean_time": 1.0007234895706578,
+              "max_rank_calls": 27,
+              "max_rank_messages": 378,
+              "max_rank_message_bytes": 38880,
+              "max_rank_reductions": 837
+            }
+          },
+          "sum_rank0_phase_seconds": {
+            "before_attempt_seconds": 9.209999999974794e-07,
+            "prepare_seconds": 1.3480000000003212e-05,
+            "nonlinear_seconds": 0.015048473,
+            "observe_commit_seconds": 2.7260999999997176e-05,
+            "checkpoint_seconds": 0.0006753570000000049,
+            "output_report_seconds": 0.0005984509999999998
+          }
+        }
+      },
+      "max_endpoint_relative_l2_by_field": {
+        "fluid.velocity": 1.1151989017970516e-15,
+        "fluid.pressure": 4.634224902876636e-16,
+        "fluid.fluid_algorithmic_acceleration": 1.0995149479638842e-15,
+        "fluid.mesh_displacement": 8.272747901093091e-16,
+        "fluid.mesh_velocity": 8.247913347552164e-16,
+        "fluid.mesh_algorithmic_acceleration": 8.094361067480795e-16,
+        "solid.displacement": 8.509357482572977e-16,
+        "solid.velocity": 8.4417856569468e-16,
+        "solid.algorithmic_acceleration": 8.312355095680947e-16
+      },
+      "failed_endpoint_field_checks": []
+    },
+    {
+      "steps": 4,
+      "arms": {
+        "direct": {
+          "dofs": 99,
+          "nnz": 2464,
+          "newton_corrections": 9,
+          "linear_iterations": 9,
+          "max_true_residual_to_gate": 4.9723208243364723e-08,
+          "outer_iterations_per_correction_range": [
+            1,
+            1
+          ],
+          "steps": 4,
+          "ranks": 2,
+          "ksp_iterations": 9,
+          "sum_of_step_rank_max_seconds": {
+            "solve_seconds": 0.011707365,
+            "assembly_seconds": 0.005544697,
+            "ghost_seconds": 9.1934e-05,
+            "setup_seconds": 0.00095608,
+            "schur_setup_seconds": 0.0,
+            "linear_seconds": 0.0054356479999999995,
+            "linear_diagnostic_seconds": 0.000666074,
+            "finalize_seconds": 0.000261894
+          },
+          "maximum_rank_peak_rss_bytes": 45129728.0,
+          "max_step_sum_of_rank_peaks_bytes": 89407488.0,
+          "launcher_wall_seconds": 0.16879400300240377,
+          "events": {
+            "summary": {
+              "max_rank_time_seconds": 0.0234565,
+              "mean_rank_time_seconds": 0.02345245,
+              "max_over_mean_time": 1.000172689846903,
+              "max_rank_calls": 1,
+              "max_rank_messages": 142,
+              "max_rank_message_bytes": 92620,
+              "max_rank_reductions": 281
+            },
+            "VecDot": {
+              "max_rank_time_seconds": 7.09e-06,
+              "mean_rank_time_seconds": 6.7195e-06,
+              "max_over_mean_time": 1.0551380311035048,
+              "max_rank_calls": 9,
+              "max_rank_messages": 0,
+              "max_rank_message_bytes": 0,
+              "max_rank_reductions": 9
+            },
+            "VecMDot": {
+              "max_rank_time_seconds": 0.0,
+              "mean_rank_time_seconds": 0.0,
+              "max_over_mean_time": null,
+              "max_rank_calls": 0,
+              "max_rank_messages": 0,
+              "max_rank_message_bytes": 0,
+              "max_rank_reductions": 0
+            },
+            "VecNorm": {
+              "max_rank_time_seconds": 3.6808e-05,
+              "mean_rank_time_seconds": 3.6487e-05,
+              "max_over_mean_time": 1.0087976539589443,
+              "max_rank_calls": 35,
+              "max_rank_messages": 0,
+              "max_rank_message_bytes": 0,
+              "max_rank_reductions": 35
+            },
+            "MatMult": {
+              "max_rank_time_seconds": 0.000638689,
+              "mean_rank_time_seconds": 0.0003722995,
+              "max_over_mean_time": 1.7155247321041258,
+              "max_rank_calls": 18,
+              "max_rank_messages": 36,
+              "max_rank_message_bytes": 4176,
+              "max_rank_reductions": 0
+            },
+            "FSIFluidAleJac": {
+              "max_rank_time_seconds": 0.00268201,
+              "mean_rank_time_seconds": 0.001341005,
+              "max_over_mean_time": 2.0,
+              "max_rank_calls": 432,
+              "max_rank_messages": 0,
+              "max_rank_message_bytes": 0,
+              "max_rank_reductions": 0
+            },
+            "FSISolidJac": {
+              "max_rank_time_seconds": 0.000616003,
+              "mean_rank_time_seconds": 0.0003215165,
+              "max_over_mean_time": 1.9159296645739798,
+              "max_rank_calls": 441,
+              "max_rank_messages": 0,
+              "max_rank_message_bytes": 0,
+              "max_rank_reductions": 0
+            },
+            "FSIInsert": {
+              "max_rank_time_seconds": 0.00147132,
+              "mean_rank_time_seconds": 0.0009095864999999999,
+              "max_over_mean_time": 1.6175701816154924,
+              "max_rank_calls": 1300,
+              "max_rank_messages": 0,
+              "max_rank_message_bytes": 0,
+              "max_rank_reductions": 0
+            },
+            "PCSetUp": {
+              "max_rank_time_seconds": 0.00455764,
+              "mean_rank_time_seconds": 0.004498415,
+              "max_over_mean_time": 1.0131657483802627,
+              "max_rank_calls": 9,
+              "max_rank_messages": 0,
+              "max_rank_message_bytes": 0,
+              "max_rank_reductions": 2
+            },
+            "PCApply": {
+              "max_rank_time_seconds": 0.000390497,
+              "mean_rank_time_seconds": 0.0003310975,
+              "max_over_mean_time": 1.1794018378272262,
+              "max_rank_calls": 9,
+              "max_rank_messages": 0,
+              "max_rank_message_bytes": 0,
+              "max_rank_reductions": 0
+            }
+          },
+          "sum_rank0_phase_seconds": {
+            "before_attempt_seconds": 3.680600000000034e-05,
+            "prepare_seconds": 5.42210000000036e-05,
+            "nonlinear_seconds": 0.013489364,
+            "observe_commit_seconds": 0.00010014099999999457,
+            "checkpoint_seconds": 0.001953191,
+            "output_report_seconds": 0.0033788489999999997
+          }
+        },
+        "iterative": {
+          "dofs": 99,
+          "nnz": 2464,
+          "newton_corrections": 9,
+          "linear_iterations": 90,
+          "max_true_residual_to_gate": 0.8666294770723401,
+          "outer_iterations_per_correction_range": [
+            7,
+            11
+          ],
+          "steps": 4,
+          "ranks": 2,
+          "ksp_iterations": 90,
+          "sum_of_step_rank_max_seconds": {
+            "solve_seconds": 0.026129218,
+            "assembly_seconds": 0.005673083000000001,
+            "ghost_seconds": 7.397e-05,
+            "setup_seconds": 0.001084264,
+            "schur_setup_seconds": 0.0016395790000000002,
+            "linear_seconds": 0.017466316000000003,
+            "linear_diagnostic_seconds": 0.000429348,
+            "finalize_seconds": 0.000254493
+          },
+          "maximum_rank_peak_rss_bytes": 47247360.0,
+          "max_step_sum_of_rank_peaks_bytes": 94253056.0,
+          "launcher_wall_seconds": 0.1857785510001122,
+          "events": {
+            "summary": {
+              "max_rank_time_seconds": 0.0387284,
+              "mean_rank_time_seconds": 0.03872445,
+              "max_over_mean_time": 1.000102002739871,
+              "max_rank_calls": 1,
+              "max_rank_messages": 1988,
+              "max_rank_message_bytes": 298068,
+              "max_rank_reductions": 5053
+            },
+            "VecDot": {
+              "max_rank_time_seconds": 7.272e-06,
+              "mean_rank_time_seconds": 7.181500000000001e-06,
+              "max_over_mean_time": 1.0126018241314487,
+              "max_rank_calls": 9,
+              "max_rank_messages": 0,
+              "max_rank_message_bytes": 0,
+              "max_rank_reductions": 9
+            },
+            "VecMDot": {
+              "max_rank_time_seconds": 0.000948077,
+              "mean_rank_time_seconds": 0.0008789105000000001,
+              "max_over_mean_time": 1.0786957261291108,
+              "max_rank_calls": 1350,
+              "max_rank_messages": 0,
+              "max_rank_message_bytes": 0,
+              "max_rank_reductions": 1350
+            },
+            "VecNorm": {
+              "max_rank_time_seconds": 0.00137255,
+              "mean_rank_time_seconds": 0.0010739105,
+              "max_over_mean_time": 1.278086022997261,
+              "max_rank_calls": 1880,
+              "max_rank_messages": 0,
+              "max_rank_message_bytes": 0,
+              "max_rank_reductions": 1880
+            },
+            "MatMult": {
+              "max_rank_time_seconds": 0.00332425,
+              "mean_rank_time_seconds": 0.00319619,
+              "max_over_mean_time": 1.0400664541219389,
+              "max_rank_calls": 3528,
+              "max_rank_messages": 1476,
+              "max_rank_message_bytes": 171216,
+              "max_rank_reductions": 0
+            },
+            "FSIFluidAleJac": {
+              "max_rank_time_seconds": 0.00273561,
+              "mean_rank_time_seconds": 0.001367805,
+              "max_over_mean_time": 2.0,
+              "max_rank_calls": 432,
+              "max_rank_messages": 0,
+              "max_rank_message_bytes": 0,
+              "max_rank_reductions": 0
+            },
+            "FSISolidJac": {
+              "max_rank_time_seconds": 0.000432725,
+              "mean_rank_time_seconds": 0.0002384105,
+              "max_over_mean_time": 1.815041703280686,
+              "max_rank_calls": 441,
+              "max_rank_messages": 0,
+              "max_rank_message_bytes": 0,
+              "max_rank_reductions": 0
+            },
+            "FSIInsert": {
+              "max_rank_time_seconds": 0.00156073,
+              "mean_rank_time_seconds": 0.000947907,
+              "max_over_mean_time": 1.6465011862978118,
+              "max_rank_calls": 1250,
+              "max_rank_messages": 0,
+              "max_rank_message_bytes": 0,
+              "max_rank_reductions": 0
+            },
+            "PCSetUp": {
+              "max_rank_time_seconds": 0.00145712,
+              "mean_rank_time_seconds": 0.00145674,
+              "max_over_mean_time": 1.0002608564328568,
+              "max_rank_calls": 10,
+              "max_rank_messages": 70,
+              "max_rank_message_bytes": 5448,
+              "max_rank_reductions": 259
+            },
+            "PCApply": {
+              "max_rank_time_seconds": 0.00906525,
+              "mean_rank_time_seconds": 0.009064985000000001,
+              "max_over_mean_time": 1.0000292333633205,
+              "max_rank_calls": 90,
+              "max_rank_messages": 1260,
+              "max_rank_message_bytes": 129600,
+              "max_rank_reductions": 2790
+            }
+          },
+          "sum_rank0_phase_seconds": {
+            "before_attempt_seconds": 2.2103999999995017e-05,
+            "prepare_seconds": 7.61150000000016e-05,
+            "nonlinear_seconds": 0.029165019,
+            "observe_commit_seconds": 0.0001491360000000011,
+            "checkpoint_seconds": 0.001959400999999996,
+            "output_report_seconds": 0.002819175000000007
+          }
+        }
+      },
+      "max_endpoint_relative_l2_by_field": {
+        "fluid.velocity": 1.3002609322794791e-11,
+        "fluid.pressure": 2.275420385368637e-11,
+        "fluid.fluid_algorithmic_acceleration": 2.1925347131429848e-10,
+        "fluid.mesh_displacement": 6.469470667738432e-12,
+        "fluid.mesh_velocity": 1.3111519915297313e-11,
+        "fluid.mesh_algorithmic_acceleration": 3.249411234651895e-10,
+        "solid.displacement": 6.433131714682078e-12,
+        "solid.velocity": 1.904628720734831e-11,
+        "solid.algorithmic_acceleration": 1.5204000652074074e-10
+      },
+      "failed_endpoint_field_checks": []
+    },
+    {
+      "steps": 20,
+      "arms": {
+        "direct": {
+          "dofs": 99,
+          "nnz": 2464,
+          "newton_corrections": 41,
+          "linear_iterations": 41,
+          "max_true_residual_to_gate": 7.776073226597705e-08,
+          "outer_iterations_per_correction_range": [
+            1,
+            1
+          ],
+          "steps": 20,
+          "ranks": 2,
+          "ksp_iterations": 41,
+          "sum_of_step_rank_max_seconds": {
+            "solve_seconds": 0.051722627,
+            "assembly_seconds": 0.025880633,
+            "ghost_seconds": 0.000629004,
+            "setup_seconds": 0.001255,
+            "schur_setup_seconds": 0.0,
+            "linear_seconds": 0.02260515,
+            "linear_diagnostic_seconds": 0.003032513,
+            "finalize_seconds": 0.001388381
+          },
+          "maximum_rank_peak_rss_bytes": 46415872.0,
+          "max_step_sum_of_rank_peaks_bytes": 91996160.0,
+          "launcher_wall_seconds": 0.2431050570012303,
+          "events": {
+            "summary": {
+              "max_rank_time_seconds": 0.0884653,
+              "mean_rank_time_seconds": 0.08845965,
+              "max_over_mean_time": 1.0000638709287228,
+              "max_rank_calls": 1,
+              "max_rank_messages": 574,
+              "max_rank_message_bytes": 417692,
+              "max_rank_reductions": 1017
+            },
+            "VecDot": {
+              "max_rank_time_seconds": 8.8733e-05,
+              "mean_rank_time_seconds": 7.6624e-05,
+              "max_over_mean_time": 1.1580314261850073,
+              "max_rank_calls": 41,
+              "max_rank_messages": 0,
+              "max_rank_message_bytes": 0,
+              "max_rank_reductions": 41
+            },
+            "VecMDot": {
+              "max_rank_time_seconds": 0.0,
+              "mean_rank_time_seconds": 0.0,
+              "max_over_mean_time": null,
+              "max_rank_calls": 0,
+              "max_rank_messages": 0,
+              "max_rank_message_bytes": 0,
+              "max_rank_reductions": 0
+            },
+            "VecNorm": {
+              "max_rank_time_seconds": 0.000233813,
+              "mean_rank_time_seconds": 0.000207824,
+              "max_over_mean_time": 1.1250529294018015,
+              "max_rank_calls": 163,
+              "max_rank_messages": 0,
+              "max_rank_message_bytes": 0,
+              "max_rank_reductions": 163
+            },
+            "MatMult": {
+              "max_rank_time_seconds": 0.00294223,
+              "mean_rank_time_seconds": 0.0017857365000000002,
+              "max_over_mean_time": 1.6476283035039043,
+              "max_rank_calls": 82,
+              "max_rank_messages": 164,
+              "max_rank_message_bytes": 19024,
+              "max_rank_reductions": 0
+            },
+            "FSIFluidAleJac": {
+              "max_rank_time_seconds": 0.0126523,
+              "mean_rank_time_seconds": 0.00632615,
+              "max_over_mean_time": 2.0,
+              "max_rank_calls": 1968,
+              "max_rank_messages": 0,
+              "max_rank_message_bytes": 0,
+              "max_rank_reductions": 0
+            },
+            "FSISolidJac": {
+              "max_rank_time_seconds": 0.00204043,
+              "mean_rank_time_seconds": 0.0011053735000000002,
+              "max_over_mean_time": 1.8459190490816,
+              "max_rank_calls": 2009,
+              "max_rank_messages": 0,
+              "max_rank_message_bytes": 0,
+              "max_rank_reductions": 0
+            },
+            "FSIInsert": {
+              "max_rank_time_seconds": 0.00695774,
+              "mean_rank_time_seconds": 0.004280715,
+              "max_over_mean_time": 1.6253686592076322,
+              "max_rank_calls": 6100,
+              "max_rank_messages": 0,
+              "max_rank_message_bytes": 0,
+              "max_rank_reductions": 0
+            },
+            "PCSetUp": {
+              "max_rank_time_seconds": 0.0184575,
+              "mean_rank_time_seconds": 0.018200800000000003,
+              "max_over_mean_time": 1.0141037756582127,
+              "max_rank_calls": 41,
+              "max_rank_messages": 0,
+              "max_rank_message_bytes": 0,
+              "max_rank_reductions": 2
+            },
+            "PCApply": {
+              "max_rank_time_seconds": 0.00205235,
+              "mean_rank_time_seconds": 0.00178291,
+              "max_over_mean_time": 1.1511237246972648,
+              "max_rank_calls": 41,
+              "max_rank_messages": 0,
+              "max_rank_message_bytes": 0,
+              "max_rank_reductions": 0
+            }
+          },
+          "sum_rank0_phase_seconds": {
+            "before_attempt_seconds": 0.00027056699999998546,
+            "prepare_seconds": 0.00031617500000000534,
+            "nonlinear_seconds": 0.05697730500000003,
+            "observe_commit_seconds": 0.0006025689999999799,
+            "checkpoint_seconds": 0.009317091000000007,
+            "output_report_seconds": 0.01611885399999999
+          }
+        },
+        "iterative": {
+          "dofs": 99,
+          "nnz": 2464,
+          "newton_corrections": 41,
+          "linear_iterations": 431,
+          "max_true_residual_to_gate": 0.9760569883356793,
+          "outer_iterations_per_correction_range": [
+            7,
+            11
+          ],
+          "steps": 20,
+          "ranks": 2,
+          "ksp_iterations": 431,
+          "sum_of_step_rank_max_seconds": {
+            "solve_seconds": 0.117845176,
+            "assembly_seconds": 0.024951376,
+            "ghost_seconds": 0.000397772,
+            "setup_seconds": 0.002271211,
+            "schur_setup_seconds": 0.0018087040000000002,
+            "linear_seconds": 0.084894775,
+            "linear_diagnostic_seconds": 0.002616295,
+            "finalize_seconds": 0.001390773
+          },
+          "maximum_rank_peak_rss_bytes": 48295936.0,
+          "max_step_sum_of_rank_peaks_bytes": 95592448.0,
+          "launcher_wall_seconds": 0.3176265770016471,
+          "events": {
+            "summary": {
+              "max_rank_time_seconds": 0.166967,
+              "mean_rank_time_seconds": 0.1669635,
+              "max_over_mean_time": 1.0000209626654928,
+              "max_rank_calls": 1,
+              "max_rank_messages": 8644,
+              "max_rank_message_bytes": 1288140,
+              "max_rank_reductions": 21122
+            },
+            "VecDot": {
+              "max_rank_time_seconds": 3.6746e-05,
+              "mean_rank_time_seconds": 3.6522e-05,
+              "max_over_mean_time": 1.0061332895241224,
+              "max_rank_calls": 41,
+              "max_rank_messages": 0,
+              "max_rank_message_bytes": 0,
+              "max_rank_reductions": 41
+            },
+            "VecMDot": {
+              "max_rank_time_seconds": 0.00648448,
+              "mean_rank_time_seconds": 0.00592998,
+              "max_over_mean_time": 1.0935079039052409,
+              "max_rank_calls": 6381,
+              "max_rank_messages": 0,
+              "max_rank_message_bytes": 0,
+              "max_rank_reductions": 6381
+            },
+            "VecNorm": {
+              "max_rank_time_seconds": 0.00858104,
+              "mean_rank_time_seconds": 0.008503525,
+              "max_over_mean_time": 1.0091156314587186,
+              "max_rank_calls": 8904,
+              "max_rank_messages": 0,
+              "max_rank_message_bytes": 0,
+              "max_rank_reductions": 8904
+            },
+            "MatMult": {
+              "max_rank_time_seconds": 0.0202355,
+              "mean_rank_time_seconds": 0.0192414,
+              "max_over_mean_time": 1.0516646397871257,
+              "max_rank_calls": 16807,
+              "max_rank_messages": 7018,
+              "max_rank_message_bytes": 814088,
+              "max_rank_reductions": 0
+            },
+            "FSIFluidAleJac": {
+              "max_rank_time_seconds": 0.0121899,
+              "mean_rank_time_seconds": 0.00609495,
+              "max_over_mean_time": 2.0,
+              "max_rank_calls": 1968,
+              "max_rank_messages": 0,
+              "max_rank_message_bytes": 0,
+              "max_rank_reductions": 0
+            },
+            "FSISolidJac": {
+              "max_rank_time_seconds": 0.00197297,
+              "mean_rank_time_seconds": 0.0010623695,
+              "max_over_mean_time": 1.8571410417938392,
+              "max_rank_calls": 2009,
+              "max_rank_messages": 0,
+              "max_rank_message_bytes": 0,
+              "max_rank_reductions": 0
+            },
+            "FSIInsert": {
+              "max_rank_time_seconds": 0.00688769,
+              "mean_rank_time_seconds": 0.00420247,
+              "max_over_mean_time": 1.6389623245377125,
+              "max_rank_calls": 6050,
+              "max_rank_messages": 0,
+              "max_rank_message_bytes": 0,
+              "max_rank_reductions": 0
+            },
+            "PCSetUp": {
+              "max_rank_time_seconds": 0.00379507,
+              "mean_rank_time_seconds": 0.0037896550000000003,
+              "max_over_mean_time": 1.0014288899649175,
+              "max_rank_calls": 42,
+              "max_rank_messages": 70,
+              "max_rank_message_bytes": 5448,
+              "max_rank_reductions": 835
+            },
+            "PCApply": {
+              "max_rank_time_seconds": 0.0505354,
+              "mean_rank_time_seconds": 0.05048465,
+              "max_over_mean_time": 1.0010052560530776,
+              "max_rank_calls": 431,
+              "max_rank_messages": 6034,
+              "max_rank_message_bytes": 620640,
+              "max_rank_reductions": 13361
+            }
+          },
+          "sum_rank0_phase_seconds": {
+            "before_attempt_seconds": 0.0003897560000000605,
+            "prepare_seconds": 0.00031239899999994936,
+            "nonlinear_seconds": 0.12883794600000004,
+            "observe_commit_seconds": 0.0006299989999999922,
+            "checkpoint_seconds": 0.01084845800000002,
+            "output_report_seconds": 0.020811147999999925
+          }
+        }
+      },
+      "max_endpoint_relative_l2_by_field": {
+        "fluid.velocity": 1.7451448189311916e-10,
+        "fluid.pressure": 2.4927216663186295e-11,
+        "fluid.fluid_algorithmic_acceleration": 1.0076035714191827e-09,
+        "fluid.mesh_displacement": 4.034052592362142e-10,
+        "fluid.mesh_velocity": 1.5429009238668522e-10,
+        "fluid.mesh_algorithmic_acceleration": 6.915033351279565e-10,
+        "solid.displacement": 4.3709286087187924e-10,
+        "solid.velocity": 1.4800882098789313e-10,
+        "solid.algorithmic_acceleration": 6.182020219787701e-10
+      },
+      "failed_endpoint_field_checks": []
+    },
+    {
+      "steps": 80,
+      "arms": {
+        "direct": {
+          "dofs": 99,
+          "nnz": 2464,
+          "newton_corrections": 161,
+          "linear_iterations": 161,
+          "max_true_residual_to_gate": 7.806186975831431e-08,
+          "outer_iterations_per_correction_range": [
+            1,
+            1
+          ],
+          "steps": 80,
+          "ranks": 2,
+          "ksp_iterations": 161,
+          "sum_of_step_rank_max_seconds": {
+            "solve_seconds": 0.193767706,
+            "assembly_seconds": 0.09797859,
+            "ghost_seconds": 0.001972969,
+            "setup_seconds": 0.0027351240000000002,
+            "schur_setup_seconds": 0.0,
+            "linear_seconds": 0.077070473,
+            "linear_diagnostic_seconds": 0.012808761,
+            "finalize_seconds": 0.005242205
+          },
+          "maximum_rank_peak_rss_bytes": 45785088.0,
+          "max_step_sum_of_rank_peaks_bytes": 90804224.0,
+          "launcher_wall_seconds": 0.49661679299970274,
+          "events": {
+            "summary": {
+              "max_rank_time_seconds": 0.351074,
+              "mean_rank_time_seconds": 0.351068,
+              "max_over_mean_time": 1.0000170907060741,
+              "max_rank_calls": 1,
+              "max_rank_messages": 2194,
+              "max_rank_message_bytes": 1636710,
+              "max_rank_reductions": 3777
+            },
+            "VecDot": {
+              "max_rank_time_seconds": 0.000237458,
+              "mean_rank_time_seconds": 0.0002000675,
+              "max_over_mean_time": 1.1868894248191235,
+              "max_rank_calls": 161,
+              "max_rank_messages": 0,
+              "max_rank_message_bytes": 0,
+              "max_rank_reductions": 161
+            },
+            "VecMDot": {
+              "max_rank_time_seconds": 0.0,
+              "mean_rank_time_seconds": 0.0,
+              "max_over_mean_time": null,
+              "max_rank_calls": 0,
+              "max_rank_messages": 0,
+              "max_rank_message_bytes": 0,
+              "max_rank_reductions": 0
+            },
+            "VecNorm": {
+              "max_rank_time_seconds": 0.00254259,
+              "mean_rank_time_seconds": 0.0016218195,
+              "max_over_mean_time": 1.5677391966245318,
+              "max_rank_calls": 643,
+              "max_rank_messages": 0,
+              "max_rank_message_bytes": 0,
+              "max_rank_reductions": 643
+            },
+            "MatMult": {
+              "max_rank_time_seconds": 0.00999266,
+              "mean_rank_time_seconds": 0.009587825000000001,
+              "max_over_mean_time": 1.04222386203336,
+              "max_rank_calls": 322,
+              "max_rank_messages": 644,
+              "max_rank_message_bytes": 74704,
+              "max_rank_reductions": 0
+            },
+            "FSIFluidAleJac": {
+              "max_rank_time_seconds": 0.0474986,
+              "mean_rank_time_seconds": 0.0237493,
+              "max_over_mean_time": 2.0,
+              "max_rank_calls": 7728,
+              "max_rank_messages": 0,
+              "max_rank_message_bytes": 0,
+              "max_rank_reductions": 0
+            },
+            "FSISolidJac": {
+              "max_rank_time_seconds": 0.0074438,
+              "mean_rank_time_seconds": 0.0039596515,
+              "max_over_mean_time": 1.8799129165786432,
+              "max_rank_calls": 7889,
+              "max_rank_messages": 0,
+              "max_rank_message_bytes": 0,
+              "max_rank_reductions": 0
+            },
+            "FSIInsert": {
+              "max_rank_time_seconds": 0.027208,
+              "mean_rank_time_seconds": 0.01658009,
+              "max_over_mean_time": 1.6410043612549752,
+              "max_rank_calls": 24100,
+              "max_rank_messages": 0,
+              "max_rank_message_bytes": 0,
+              "max_rank_reductions": 0
+            },
+            "PCSetUp": {
+              "max_rank_time_seconds": 0.0663325,
+              "mean_rank_time_seconds": 0.06531615,
+              "max_over_mean_time": 1.0155604701134406,
+              "max_rank_calls": 161,
+              "max_rank_messages": 0,
+              "max_rank_message_bytes": 0,
+              "max_rank_reductions": 2
+            },
+            "PCApply": {
+              "max_rank_time_seconds": 0.00712663,
+              "mean_rank_time_seconds": 0.00604969,
+              "max_over_mean_time": 1.1780157330375607,
+              "max_rank_calls": 161,
+              "max_rank_messages": 0,
+              "max_rank_message_bytes": 0,
+              "max_rank_reductions": 0
+            }
+          },
+          "sum_rank0_phase_seconds": {
+            "before_attempt_seconds": 0.0005784860000002251,
+            "prepare_seconds": 0.0011832019999999076,
+            "nonlinear_seconds": 0.21210054499999972,
+            "observe_commit_seconds": 0.0032576550000002306,
+            "checkpoint_seconds": 0.037039443000000075,
+            "output_report_seconds": 0.09260185499999979
+          }
+        },
+        "iterative": {
+          "dofs": 99,
+          "nnz": 2464,
+          "newton_corrections": 161,
+          "linear_iterations": 1704,
+          "max_true_residual_to_gate": 0.9760569883356793,
+          "outer_iterations_per_correction_range": [
+            7,
+            11
+          ],
+          "steps": 80,
+          "ranks": 2,
+          "ksp_iterations": 1704,
+          "sum_of_step_rank_max_seconds": {
+            "solve_seconds": 0.438112038,
+            "assembly_seconds": 0.103034159,
+            "ghost_seconds": 0.0024203280000000002,
+            "setup_seconds": 0.004208241,
+            "schur_setup_seconds": 0.003802034,
+            "linear_seconds": 0.307636981,
+            "linear_diagnostic_seconds": 0.007454414,
+            "finalize_seconds": 0.005571802
+          },
+          "maximum_rank_peak_rss_bytes": 48422912.0,
+          "max_step_sum_of_rank_peaks_bytes": 96526336.0,
+          "launcher_wall_seconds": 0.8241789400017296,
+          "events": {
+            "summary": {
+              "max_rank_time_seconds": 0.604876,
+              "mean_rank_time_seconds": 0.6048564999999999,
+              "max_over_mean_time": 1.0000322390517422,
+              "max_rank_calls": 1,
+              "max_rank_messages": 33512,
+              "max_rank_message_bytes": 4991300,
+              "max_rank_reductions": 81191
+            },
+            "VecDot": {
+              "max_rank_time_seconds": 0.000200604,
+              "mean_rank_time_seconds": 0.000198899,
+              "max_over_mean_time": 1.0085721899054294,
+              "max_rank_calls": 161,
+              "max_rank_messages": 0,
+              "max_rank_message_bytes": 0,
+              "max_rank_reductions": 161
+            },
+            "VecMDot": {
+              "max_rank_time_seconds": 0.0281855,
+              "mean_rank_time_seconds": 0.0269662,
+              "max_over_mean_time": 1.0452158628208645,
+              "max_rank_calls": 25184,
+              "max_rank_messages": 0,
+              "max_rank_message_bytes": 0,
+              "max_rank_reductions": 25184
+            },
+            "VecNorm": {
+              "max_rank_time_seconds": 0.0345347,
+              "mean_rank_time_seconds": 0.0313869,
+              "max_over_mean_time": 1.1002902484794612,
+              "max_rank_calls": 35152,
+              "max_rank_messages": 0,
+              "max_rank_message_bytes": 0,
+              "max_rank_reductions": 35152
+            },
+            "MatMult": {
+              "max_rank_time_seconds": 0.0748342,
+              "mean_rank_time_seconds": 0.07342314999999999,
+              "max_over_mean_time": 1.0192180531617072,
+              "max_rank_calls": 66402,
+              "max_rank_messages": 27720,
+              "max_rank_message_bytes": 3215520,
+              "max_rank_reductions": 0
+            },
+            "FSIFluidAleJac": {
+              "max_rank_time_seconds": 0.0482439,
+              "mean_rank_time_seconds": 0.02412195,
+              "max_over_mean_time": 2.0,
+              "max_rank_calls": 7728,
+              "max_rank_messages": 0,
+              "max_rank_message_bytes": 0,
+              "max_rank_reductions": 0
+            },
+            "FSISolidJac": {
+              "max_rank_time_seconds": 0.00812353,
+              "mean_rank_time_seconds": 0.0043277115,
+              "max_over_mean_time": 1.8770960125230158,
+              "max_rank_calls": 7889,
+              "max_rank_messages": 0,
+              "max_rank_message_bytes": 0,
+              "max_rank_reductions": 0
+            },
+            "FSIInsert": {
+              "max_rank_time_seconds": 0.0290027,
+              "mean_rank_time_seconds": 0.017743494999999998,
+              "max_over_mean_time": 1.6345539590706342,
+              "max_rank_calls": 24050,
+              "max_rank_messages": 0,
+              "max_rank_message_bytes": 0,
+              "max_rank_reductions": 0
+            },
+            "PCSetUp": {
+              "max_rank_time_seconds": 0.0133122,
+              "mean_rank_time_seconds": 0.0133022,
+              "max_over_mean_time": 1.0007517553487393,
+              "max_rank_calls": 162,
+              "max_rank_messages": 70,
+              "max_rank_message_bytes": 5448,
+              "max_rank_reductions": 2995
+            },
+            "PCApply": {
+              "max_rank_time_seconds": 0.208979,
+              "mean_rank_time_seconds": 0.20893499999999998,
+              "max_over_mean_time": 1.0002105918108504,
+              "max_rank_calls": 1704,
+              "max_rank_messages": 23856,
+              "max_rank_message_bytes": 2453760,
+              "max_rank_reductions": 52824
+            }
+          },
+          "sum_rank0_phase_seconds": {
+            "before_attempt_seconds": 0.0006425920000003305,
+            "prepare_seconds": 0.0011117730000002046,
+            "nonlinear_seconds": 0.4718029249999998,
+            "observe_commit_seconds": 0.0032255269999995756,
+            "checkpoint_seconds": 0.04640457700000043,
+            "output_report_seconds": 0.07106017699999959
+          }
+        }
+      },
+      "max_endpoint_relative_l2_by_field": {
+        "fluid.velocity": 9.671322346477971e-10,
+        "fluid.pressure": 4.06051716727348e-11,
+        "fluid.fluid_algorithmic_acceleration": 1.577898098380183e-09,
+        "fluid.mesh_displacement": 4.034052592362142e-10,
+        "fluid.mesh_velocity": 1.1004001268186985e-09,
+        "fluid.mesh_algorithmic_acceleration": 1.2224512919892195e-09,
+        "solid.displacement": 4.38635948997231e-10,
+        "solid.velocity": 1.0521127825336552e-09,
+        "solid.algorithmic_acceleration": 1.3501627800934007e-09
+      },
+      "failed_endpoint_field_checks": []
+    }
+  ]
+}

@@ -1,0 +1,43 @@
+{
+  "accepted_endpoints": 80,
+  "end_time": 0.008,
+  "direct_source": "a82ca9d839f7e8a780e71fabab9af6aae99dec7e",
+  "direct_binary_sha256": "2589f97fbfe58ccb4bb32401854fc005f47fb2ce7262e3aa409b354f280819b2",
+  "direct_ranks": 32,
+  "iterative_ranks": 8,
+  "replay_inputs_sha256": "dcaecdf441730e518319d6751bdde82f91c935cf994fb8e63c62150e00ee02dc",
+  "input_file_count": 1449,
+  "sorted_input_basenames_and_digests_sha256": "d13eed5bc9831556ec7f884afe24f2b35839417c22eae3fa6836db5dea743abb",
+  "mixed_relative_tolerance": 1e-08,
+  "mixed_absolute_tolerance": 1e-09,
+  "balance_absolute_tolerance": {
+    "evaluation_body_balance": 1e-08,
+    "evaluation_power_balance": 1e-07
+  },
+  "schedule_absolute_tolerance": 1e-14,
+  "pressure_slice_values": 330018,
+  "pressure_slice_missing_steps": [
+    2,
+    3
+  ],
+  "max_pressure_slice_abs_difference": 1.6298145055770874e-09,
+  "max_original_physical_ratio": 0.03156040692014386,
+  "max_solver_csv_ratio": 1.6670674062328403,
+  "max_slice_ratio": 0.029442321252569553,
+  "max_interface_ratio": 1.930262565477322e-06,
+  "max_interface_jump": 0.0,
+  "failed_quantities": [
+    "solver_csv/evaluation_power_balance"
+  ],
+  "threshold_1000_first_steps": {
+    "1": 1,
+    "5": 21,
+    "9": 35
+  },
+  "direct_threshold_1000_first_steps": {
+    "1": 1,
+    "5": 21,
+    "9": 35
+  },
+  "status": "failed"
+}

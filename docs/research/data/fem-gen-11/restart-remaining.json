@@ -1,0 +1,659 @@
+{
+  "checks": "source-regions-restart-remaining",
+  "status": "passed",
+  "binary": "<BUILD>/release/eonsim",
+  "binary_sha256": "878e5ffbf11cecd3590ec8603d569d026e1f8a897fa62acd6ada1285829da5a6",
+  "commands": [
+    {
+      "expected_error": "Incompatible pure Neumann load",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "expected_error": "Incompatible pure Neumann load",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed"
+    },
+    {
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed"
+    },
+    {
+      "expected_error": "Non-finite scalar function",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed"
+    },
+    {
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed"
+    },
+    {
+      "expected_error": "Non-finite P2 input function",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed"
+    },
+    {
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed"
+    },
+    {
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed"
+    },
+    {
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed"
+    },
+    {
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed"
+    },
+    {
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed"
+    },
+    {
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed"
+    },
+    {
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed"
+    },
+    {
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed"
+    },
+    {
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed"
+    },
+    {
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed"
+    },
+    {
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed"
+    },
+    {
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed"
+    },
+    {
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed"
+    },
+    {
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed"
+    },
+    {
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed"
+    },
+    {
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed"
+    },
+    {
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed"
+    },
+    {
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed"
+    },
+    {
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed"
+    }
+  ],
+  "results": [
+    {
+      "case": "quad_q1-source-regions-generalized_alpha-source-does-not-anchor-pure-neumann",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Incompatible pure Neumann load",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "tri_p2-source-regions-bdf2-source-does-not-anchor-pure-neumann",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Incompatible pure Neumann load",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "singleton-source-tri_p1-finite-rate-stage-overflow",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Non-finite scalar function",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "singleton-source-tri_p1-collective-error",
+      "ranks": 2,
+      "failing_rank": 1,
+      "source_cells_by_rank": [
+        0,
+        1
+      ],
+      "finite_input_rate": 30000.0,
+      "evaluation_time": 0.03,
+      "source_at_initial_time": 1.0,
+      "no_failed_step_published": true
+    },
+    {
+      "case": "singleton-source-tri_p2-finite-rate-stage-overflow",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Non-finite P2 input function",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "singleton-source-tri_p2-collective-error",
+      "ranks": 2,
+      "failing_rank": 1,
+      "source_cells_by_rank": [
+        0,
+        1
+      ],
+      "finite_input_rate": 30000.0,
+      "evaluation_time": 0.03,
+      "source_at_initial_time": 1.0,
+      "no_failed_step_published": true
+    },
+    {
+      "case": "empty-map-quad_q1-uniform",
+      "ranks": 2,
+      "legacy_domain": "uniform",
+      "omitted_and_empty_source_map_compatible": true,
+      "partial_comparisons": [
+        {
+          "max_abs": 0.0,
+          "scalar_pairs": 18,
+          "tolerance": 2e-09
+        },
+        {
+          "max_abs": 0.0,
+          "scalar_pairs": 18,
+          "tolerance": 2e-09
+        }
+      ],
+      "partial_history": {
+        "max_abs": 0.0,
+        "scalar_pairs": 24,
+        "tolerance": 2e-09
+      },
+      "restored_comparisons": [
+        {
+          "variant": "empty-source-map",
+          "fields": [
+            {
+              "max_abs": 0.0,
+              "scalar_pairs": 18,
+              "tolerance": 2e-09
+            },
+            {
+              "max_abs": 0.0,
+              "scalar_pairs": 18,
+              "tolerance": 2e-09
+            }
+          ],
+          "history": {
+            "max_abs": 0.0,
+            "scalar_pairs": 24,
+            "tolerance": 2e-09
+          }
+        }
+      ],
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "empty-map-quad_q1-cubic-data",
+      "ranks": 2,
+      "legacy_domain": "cubic-data",
+      "omitted_and_empty_source_map_compatible": true,
+      "partial_comparisons": [
+        {
+          "max_abs": 0.0,
+          "scalar_pairs": 18,
+          "tolerance": 2e-09
+        },
+        {
+          "max_abs": 0.0,
+          "scalar_pairs": 18,
+          "tolerance": 2e-09
+        }
+      ],
+      "partial_history": {
+        "max_abs": 0.0,
+        "scalar_pairs": 26,
+        "tolerance": 2e-09
+      },
+      "restored_comparisons": [
+        {
+          "variant": "empty-source-map",
+          "fields": [
+            {
+              "max_abs": 0.0,
+              "scalar_pairs": 18,
+              "tolerance": 2e-09
+            },
+            {
+              "max_abs": 0.0,
+              "scalar_pairs": 18,
+              "tolerance": 2e-09
+            }
+          ],
+          "history": {
+            "max_abs": 0.0,
+            "scalar_pairs": 26,
+            "tolerance": 2e-09
+          }
+        }
+      ],
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "empty-map-quad_q1-cubic-data-fallback-equal-map-is-distinct",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "empty-map-quad_q1-cubic-data-removed-fallback-equal-map-is-distinct",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "empty-map-quad_q1-cubic-data-moved-equal-source-tag",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "empty-map-quad_q1-cubic-data-added-equal-source-count",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "empty-map-quad_q1-cubic-data-fallback-equal-map",
+      "ranks": 2,
+      "fields": {
+        "max_abs": 0.0,
+        "scalar_pairs": 18,
+        "tolerance": 2e-09
+      },
+      "history": {
+        "max_abs": 0.0,
+        "scalar_pairs": 52,
+        "tolerance": 2e-09
+      },
+      "same_load_different_configured_identity": true,
+      "moved_tag_and_added_count_rejected": true
+    },
+    {
+      "case": "empty-map-tri_p2-uniform",
+      "ranks": 2,
+      "legacy_domain": "uniform",
+      "omitted_and_empty_source_map_compatible": true,
+      "partial_comparisons": [
+        {
+          "max_abs": 0.0,
+          "scalar_pairs": 25,
+          "tolerance": 2e-08
+        },
+        {
+          "max_abs": 0.0,
+          "scalar_pairs": 25,
+          "tolerance": 2e-08
+        }
+      ],
+      "partial_history": {
+        "max_abs": 0.0,
+        "scalar_pairs": 20,
+        "tolerance": 2e-09
+      },
+      "restored_comparisons": [
+        {
+          "variant": "empty-source-map",
+          "fields": [
+            {
+              "max_abs": 0.0,
+              "scalar_pairs": 25,
+              "tolerance": 2e-08
+            },
+            {
+              "max_abs": 0.0,
+              "scalar_pairs": 25,
+              "tolerance": 2e-08
+            }
+          ],
+          "history": {
+            "max_abs": 0.0,
+            "scalar_pairs": 20,
+            "tolerance": 2e-09
+          }
+        }
+      ],
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "empty-map-tri_p2-uniform-zero-map-is-distinct",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "empty-map-tri_p2-uniform-removed-zero-map-is-distinct",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "empty-map-tri_p2-uniform-moved-equal-source-tag",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "empty-map-tri_p2-uniform-added-equal-source-count",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "empty-map-tri_p2-uniform-zero-map",
+      "ranks": 2,
+      "fields": {
+        "max_abs": 0.0,
+        "scalar_pairs": 25,
+        "tolerance": 2e-08
+      },
+      "history": {
+        "max_abs": 0.0,
+        "scalar_pairs": 40,
+        "tolerance": 2e-09
+      },
+      "same_load_different_configured_identity": true,
+      "moved_tag_and_added_count_rejected": true
+    },
+    {
+      "case": "empty-map-tri_p2-cubic-data",
+      "ranks": 2,
+      "legacy_domain": "cubic-data",
+      "omitted_and_empty_source_map_compatible": true,
+      "partial_comparisons": [
+        {
+          "max_abs": 0.0,
+          "scalar_pairs": 25,
+          "tolerance": 2e-08
+        },
+        {
+          "max_abs": 0.0,
+          "scalar_pairs": 25,
+          "tolerance": 2e-08
+        }
+      ],
+      "partial_history": {
+        "max_abs": 0.0,
+        "scalar_pairs": 20,
+        "tolerance": 2e-09
+      },
+      "restored_comparisons": [
+        {
+          "variant": "empty-source-map",
+          "fields": [
+            {
+              "max_abs": 0.0,
+              "scalar_pairs": 25,
+              "tolerance": 2e-08
+            },
+            {
+              "max_abs": 0.0,
+              "scalar_pairs": 25,
+              "tolerance": 2e-08
+            }
+          ],
+          "history": {
+            "max_abs": 0.0,
+            "scalar_pairs": 20,
+            "tolerance": 2e-09
+          }
+        }
+      ],
+      "original_checkpoint_output_partition_unchanged": true
+    }
+  ],
+  "test_script_sha256": "968bd17def03e9cbe9f7bc816e4610fe47f72fe56141a2cbaa819a4a34028351",
+  "scope": [
+    "pure-neumann-rejection",
+    "single-rank-stage-overflow",
+    "empty-and-noop-compatibility"
+  ],
+  "reused_input_provenance": [
+    {
+      "label": "quad_q1-source-regions-generalized_alpha",
+      "source_case": "<BUILD>/release/gen11-source-regions-restart-run2/quad_q1-source-regions-generalized_alpha/full/case.json",
+      "source_case_sha256": "3d01a812908298d5acf4acbec7179e9718415c0bda74e400a4b798d35a2f871e",
+      "checkpoint_output_partition_hashes": {
+        "partition": {
+          "manifest.yaml": "529da59a7d0a8b409083adc737ce96d261e9ac0628266b93b964190e8f72daab",
+          "rank_0.h5": "1925a03d8deee30a23a840941fbe151e471a79ea5843fd4b06d631be6f6d77a0",
+          "rank_1.h5": "2208ae49c20753037ffb718074053bbc409fa56853072504b377089f4f764644"
+        },
+        "checkpoint": {
+          "current": "1ef072c8e37b0e7fcfe6bfe91aa8e0bf1e3bcfc7c60db5ccbc131aef8de85368",
+          "generation_1796643670494619947/manifest": "78bb123539db8950530a7b5b45e707eea217df8258da4317921bbbb0d57697a5",
+          "generation_1796643670494619947/state_rank0.h5": "22cb49a15d1b7a037a92554bc051037d4a58cae0ad97d9f577aeb90475729bcc",
+          "generation_1796643670494619947/state_rank1.h5": "005b6b67ae288003391d13d78a07948cfa082cee08062946e850b411c26a0c2c",
+          "generation_1796643670497441672/manifest": "07ac3f0d741374f6ef8e6e96964186e28601d146f1525a74b3f06e8760be883b",
+          "generation_1796643670497441672/state_rank0.h5": "38b152e72977525c00a05f08773e1c81f83b64424e264b30ea4276d3227b492b",
+          "generation_1796643670497441672/state_rank1.h5": "8f871154e1a5853140daec23dc7fbd7804a13d0bfc20c2d7dc7e0697cebe35ba"
+        },
+        "source_output": {
+          "case.json": "8fd9ab8e143f949c0ea326e158af6133d63dd5a2ac67516d7133914c08dd0f66",
+          "run.log": "0245fae970f81595bb93348e3b488808be4da5e2e86f455329dd33f49387f865",
+          "solution.pvd": "10f7e9f90511473d690743d5045b6eb12db92b90dbe4c30ac62559fb10e8b233",
+          "solution.pvtu": "a54a59a0b394c278c7b447876cf31f5bbe867844e5c4f048d4a85b784c52d813",
+          "solution_boundary.pvtu": "b0cdc58f7b8e25ebaf1f506b52b48d1a0f92f45f84e77569354b85a284d53b69",
+          "solution_rank0.vtu": "01452051a75bb3e432edbe2c3a58bf1b0dde9e6bf13d1b53da013cefbd0626bf",
+          "solution_rank0_boundary.vtu": "a97a8e1cb94d8cebe9d189d77b5ed56cc4c85bb6b0602c7a00daa56884b4e27e",
+          "solution_rank1.vtu": "7ad871d5cd42c3d1c79c1b6d08d066095f5e1ae99d2aed673cce773caf4fa3d8",
+          "solution_rank1_boundary.vtu": "433bb8884decc5b2e503dfadc098a57956cf801006befd2fed86fef5b1b338f4",
+          "solution_step1.pvtu": "e29f6bef9bf17e6bcfe3a52c544e25afd9fca63813d3d2c1ce46b1e4c1d8edfe",
+          "solution_step1_boundary.pvtu": "d3fb47cbee1811f42175ab9c99226e2ba441c92227fd940ef90feedce9b37e83",
+          "solution_step1_rank0.vtu": "f68b42ae02265bc6ff18abe3012137e0a9c98079f85f249e11de4380346341a7",
+          "solution_step1_rank0_boundary.vtu": "4bfe87b2b4b99604da4c4431b65d7dce0c0945b741be4a5bef7dc728fb2d033b",
+          "solution_step1_rank1.vtu": "fdbb2a11b9d5324bfd9544ca223297ae108b028d36f40835c0081a0a80867e6b",
+          "solution_step1_rank1_boundary.vtu": "0dbb475dd96ee7035805a2f9bf7407907a7d2db043a96a099e847e61b39c9a34",
+          "solution_step2.pvtu": "c918d833542f3d1af3674c491c004cb90c16f449de18b85379f1eb153db8186b",
+          "solution_step2_boundary.pvtu": "e624cd5c325f9a61807c067d06dd6dcec1835c68c24fabfe4c77a15c7bf3396c",
+          "solution_step2_rank0.vtu": "01452051a75bb3e432edbe2c3a58bf1b0dde9e6bf13d1b53da013cefbd0626bf",
+          "solution_step2_rank0_boundary.vtu": "a97a8e1cb94d8cebe9d189d77b5ed56cc4c85bb6b0602c7a00daa56884b4e27e",
+          "solution_step2_rank1.vtu": "7ad871d5cd42c3d1c79c1b6d08d066095f5e1ae99d2aed673cce773caf4fa3d8",
+          "solution_step2_rank1_boundary.vtu": "433bb8884decc5b2e503dfadc098a57956cf801006befd2fed86fef5b1b338f4"
+        },
+        "full_output": {
+          "case.json": "3d01a812908298d5acf4acbec7179e9718415c0bda74e400a4b798d35a2f871e",
+          "run.log": "06bd0262b8544c6965f7a34e0bfe932aa2c89d67ac5b8a93cf5a9bc8eae7dd85",
+          "solution.pvd": "7822c7c8e775dcf7140a5d04c1291c2e71bde6e2e4aca2dc112b166375942526",
+          "solution.pvtu": "a54a59a0b394c278c7b447876cf31f5bbe867844e5c4f048d4a85b784c52d813",
+          "solution_boundary.pvtu": "b0cdc58f7b8e25ebaf1f506b52b48d1a0f92f45f84e77569354b85a284d53b69",
+          "solution_rank0.vtu": "15022fd3f30a730c27e9011c18b4bb7dba2764630838a102f00a6b6f42c62f50",
+          "solution_rank0_boundary.vtu": "255da0d32b299cd28684c22e94f7fb49e16fc8c668042337365cbd6514386024",
+          "solution_rank1.vtu": "82a44ed144b249b984ce5a51aaa0d35e04b618badb70adc18831aaa2f9a81353",
+          "solution_rank1_boundary.vtu": "9d914b8210a286f6901d3c07eb6fb0f518a0d65b07aad8dd9656967e23eeefb7",
+          "solution_step1.pvtu": "e29f6bef9bf17e6bcfe3a52c544e25afd9fca63813d3d2c1ce46b1e4c1d8edfe",
+          "solution_step1_boundary.pvtu": "d3fb47cbee1811f42175ab9c99226e2ba441c92227fd940ef90feedce9b37e83",
+          "solution_step1_rank0.vtu": "f68b42ae02265bc6ff18abe3012137e0a9c98079f85f249e11de4380346341a7",
+          "solution_step1_rank0_boundary.vtu": "4bfe87b2b4b99604da4c4431b65d7dce0c0945b741be4a5bef7dc728fb2d033b",
+          "solution_step1_rank1.vtu": "fdbb2a11b9d5324bfd9544ca223297ae108b028d36f40835c0081a0a80867e6b",
+          "solution_step1_rank1_boundary.vtu": "0dbb475dd96ee7035805a2f9bf7407907a7d2db043a96a099e847e61b39c9a34",
+          "solution_step2.pvtu": "c918d833542f3d1af3674c491c004cb90c16f449de18b85379f1eb153db8186b",
+          "solution_step2_boundary.pvtu": "e624cd5c325f9a61807c067d06dd6dcec1835c68c24fabfe4c77a15c7bf3396c",
+          "solution_step2_rank0.vtu": "01452051a75bb3e432edbe2c3a58bf1b0dde9e6bf13d1b53da013cefbd0626bf",
+          "solution_step2_rank0_boundary.vtu": "a97a8e1cb94d8cebe9d189d77b5ed56cc4c85bb6b0602c7a00daa56884b4e27e",
+          "solution_step2_rank1.vtu": "7ad871d5cd42c3d1c79c1b6d08d066095f5e1ae99d2aed673cce773caf4fa3d8",
+          "solution_step2_rank1_boundary.vtu": "433bb8884decc5b2e503dfadc098a57956cf801006befd2fed86fef5b1b338f4",
+          "solution_step3.pvtu": "4f4c93f36953b7fbc79935fcf630b56f7361e7137c293e95f71da50adcb6d1e6",
+          "solution_step3_boundary.pvtu": "1adf5dd663e721afaded402f07e59ff4196f5652a0915d72833b8d00a75335ae",
+          "solution_step3_rank0.vtu": "96d989eded38d7526367b72986a67050401933100e914619e1a3399534f74164",
+          "solution_step3_rank0_boundary.vtu": "a1291c935860d89db8f44091613540128c88f12d23baa48420c5ff942fa9536f",
+          "solution_step3_rank1.vtu": "9eb0e7927f1e07f8181cbb059230a5bdfb6da212c3d7e9586bdce93d15a57156",
+          "solution_step3_rank1_boundary.vtu": "ea4b06280edbd90bd250d9b58467a8e3656e2d6389964f0bf244d2fb3aa3fde3",
+          "solution_step4.pvtu": "617adc596bc24700e0f67c06d0d3d6bdb259adfc09422ea297dba62b3f937883",
+          "solution_step4_boundary.pvtu": "6ac27ca2a36b618037abea08081fbd2556c42a7f8674a1594f675c8e6347b9ec",
+          "solution_step4_rank0.vtu": "15022fd3f30a730c27e9011c18b4bb7dba2764630838a102f00a6b6f42c62f50",
+          "solution_step4_rank0_boundary.vtu": "255da0d32b299cd28684c22e94f7fb49e16fc8c668042337365cbd6514386024",
+          "solution_step4_rank1.vtu": "82a44ed144b249b984ce5a51aaa0d35e04b618badb70adc18831aaa2f9a81353",
+          "solution_step4_rank1_boundary.vtu": "9d914b8210a286f6901d3c07eb6fb0f518a0d65b07aad8dd9656967e23eeefb7"
+        }
+      }
+    },
+    {
+      "label": "tri_p2-source-regions-bdf2",
+      "source_case": "<BUILD>/release/gen11-source-regions-restart-run2/tri_p2-source-regions-bdf2/full/case.json",
+      "source_case_sha256": "088b69afe61d08b8da8076645ef45380a6da49b4df64b0291bad09fdf4eba1b3",
+      "checkpoint_output_partition_hashes": {
+        "partition": {
+          "manifest.yaml": "99ccd1a9b2978a9855e1c04f10b7db942945de315188029b2148b723847840d1",
+          "rank_0.h5": "ced351f7781c644d4018e31e8fcb4273d53d21311b37807702e4e54a7c7b7956",
+          "rank_1.h5": "b8a6df3710273df8c8ed3cea17852c657e54af75c1b2ce53cc35099ad8c0348c"
+        },
+        "checkpoint": {
+          "current": "4ebb6441364f3b3748bc6a324e240ba924f68606ef2d367b2be49636787aca25",
+          "generation_1796643675979748188/manifest": "78bb123539db8950530a7b5b45e707eea217df8258da4317921bbbb0d57697a5",
+          "generation_1796643675979748188/state_rank0.h5": "d77b6be16fe3e64130b45226f3373665c59a694f519da2a17feacdeb91b4106d",
+          "generation_1796643675979748188/state_rank1.h5": "cf0a3a73568fe79fccb20809c418bf6ac07a81b4948876508e4870b2160cac45",
+          "generation_1796643675981015128/manifest": "07ac3f0d741374f6ef8e6e96964186e28601d146f1525a74b3f06e8760be883b",
+          "generation_1796643675981015128/state_rank0.h5": "1eea8443e869db142eaa56df59f24aa7d1e46fdaf7f8805079b636ac39d974b7",
+          "generation_1796643675981015128/state_rank1.h5": "a941be035af04072e13eb3b8ec5b9e0a992ace150b42276989fb8a162d1b0bd4"
+        },
+        "source_output": {
+          "case.json": "1991943fc9f2c4934dbad8a5fe9d8e2fbb8720f2a685e2d814d3c2f959c28213",
+          "run.log": "d83b827d860497b1c3bb749ef1c960ce6f5715199d25410c8750c8ff6183494a",
+          "solution.pvd": "c309e9e7a1d0b4945a6ed6d03699c1c7652a9da42fcad6e5fb2a3dc06bc44ecf",
+          "solution.pvtu": "74eea2c552f2b5a6e17544020f1cba9e846e576b1ce4f3639a5f1b5dcfe07e09",
+          "solution_rank0.vtu": "99baa9ad0757f21decc367e6e432734f487aed5e1c711f3be3296a75a8de61fd",
+          "solution_rank1.vtu": "5d736a9f2bc550ec173056022a4e82dff99b989983c72e80105e4040372e3262",
+          "solution_step1.pvtu": "b89a6f64adca53b4e6539fa1149606db107834405e935f85d0b06a592c023bcc",
+          "solution_step1_rank0.vtu": "51b9b35bf961c4f6d9fe0ec69c2dc2aa0a3490500440b902dca50967baaa7b76",
+          "solution_step1_rank1.vtu": "f12e2495afdc4022d36007040beeefe3747b22393c9c168afe87e1f13372dacd",
+          "solution_step2.pvtu": "4104e2375e72c3117bd88f5b3a18472f35bdc603c88390cc8821fb39701583b7",
+          "solution_step2_rank0.vtu": "99baa9ad0757f21decc367e6e432734f487aed5e1c711f3be3296a75a8de61fd",
+          "solution_step2_rank1.vtu": "5d736a9f2bc550ec173056022a4e82dff99b989983c72e80105e4040372e3262"
+        },
+        "full_output": {
+          "case.json": "088b69afe61d08b8da8076645ef45380a6da49b4df64b0291bad09fdf4eba1b3",
+          "run.log": "0f414166e4fc0e0ff03036d500d5c12fbb79a3999235b39265959f6bfc4f68f4",
+          "solution.pvd": "7d98702ffb53282cc4654ec53b151fdd47c9acb79926272cb57588591e4b34bf",
+          "solution.pvtu": "74eea2c552f2b5a6e17544020f1cba9e846e576b1ce4f3639a5f1b5dcfe07e09",
+          "solution_rank0.vtu": "110307ebf6238db0cb85817c96475493f28fc5accfaa0a752e7b8dc3bdafff32",
+          "solution_rank1.vtu": "c5e5d6dc1478183999222301c2a84357a2b6e137cb3fad24c504e5672aa35b5a",
+          "solution_step1.pvtu": "b89a6f64adca53b4e6539fa1149606db107834405e935f85d0b06a592c023bcc",
+          "solution_step1_rank0.vtu": "51b9b35bf961c4f6d9fe0ec69c2dc2aa0a3490500440b902dca50967baaa7b76",
+          "solution_step1_rank1.vtu": "f12e2495afdc4022d36007040beeefe3747b22393c9c168afe87e1f13372dacd",
+          "solution_step2.pvtu": "4104e2375e72c3117bd88f5b3a18472f35bdc603c88390cc8821fb39701583b7",
+          "solution_step2_rank0.vtu": "99baa9ad0757f21decc367e6e432734f487aed5e1c711f3be3296a75a8de61fd",
+          "solution_step2_rank1.vtu": "5d736a9f2bc550ec173056022a4e82dff99b989983c72e80105e4040372e3262",
+          "solution_step3.pvtu": "260fc553df05e2c8e9397b6ea91ff992cd08ef6a423b42d003d5596a78b5b472",
+          "solution_step3_rank0.vtu": "bf15610ff941beae46df06170e774f768d2fc2d4db8e264bb290a6f0cd07dac6",
+          "solution_step3_rank1.vtu": "3ef52a55d3d7c37263b8de93de5bf94cab09829aacf4cfa495574a84797ae6a6",
+          "solution_step4.pvtu": "29ebb120c4db8a05f0c96f1c35eeacaf29e65174c23ec70c47517dde5f83ae06",
+          "solution_step4_rank0.vtu": "110307ebf6238db0cb85817c96475493f28fc5accfaa0a752e7b8dc3bdafff32",
+          "solution_step4_rank1.vtu": "c5e5d6dc1478183999222301c2a84357a2b6e137cb3fad24c504e5672aa35b5a"
+        }
+      }
+    }
+  ],
+  "public_command_record_policy": "Command order, expected diagnostics, return codes and statuses are preserved. Full arguments and stdout/log references remain in the local originals."
+}

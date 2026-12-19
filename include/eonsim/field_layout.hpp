@@ -14,4 +14,12 @@ namespace eonsim {
 AlgebraLayout make_field_layout(const MeshPartition& mesh, int components,
                                const std::map<std::string, std::vector<int>>& groups,
                                const std::vector<ComponentMeaning>& meanings = {});
+class ScalarSpace2D;
+/** Existing scalar numbering adapted to PETSc without changing its identities.
+ * P1/Q1 delegates to make_field_layout with semantic space 2 and performs no
+ * communication. P2 uses semantic space 3, preserves vertex/edge identities and
+ * the complete owned-row CSR, and collectively verifies the original partition
+ * counts and ghost owners before constructing the layout.
+ */
+AlgebraLayout make_scalar_layout(MPI_Comm comm,const ScalarSpace2D& space);
 } // namespace eonsim

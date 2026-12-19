@@ -1,0 +1,57 @@
+{
+  "completed_requested_run": true,
+  "audited_steps": 1,
+  "ranks": 8,
+  "protocol_sha256": "f23ca298ac6da31ec9fe4418a252bd8a5a56f43249f194d2e127cd0545b84316",
+  "evidence_log_sha256": "f8d73c32f944133dc067fd4d9953b968aebc7ada810aaa12c353b59c1c4fb986",
+  "endpoint_csv_sha256": "231b1e16003f7ca26900329aa53522daf3b3761ddd89ebac14f4e75fae301f58",
+  "dofs": 288326,
+  "reported_nnz": [
+    "2.01445e+07"
+  ],
+  "newton_corrections": 3,
+  "field_checks": 4,
+  "total_ksp_iterations": 147,
+  "per_correction_ksp_range": [
+    43,
+    57
+  ],
+  "worst_original_residual_to_gate": 0.9538188139156684,
+  "accepted_loop_seconds": 7.807016305,
+  "peak_rank_rss_bytes": 405135000,
+  "max_sum_rank_peaks_bytes": 3107650000,
+  "note": "Per-rank peaks can occur at different times. Nested phase times can overlap.",
+  "policy_counts": {
+    "recycle_projections": 0,
+    "recycle_dot_batches": 0,
+    "recycle_dot_products": 0,
+    "recycle_vector_creations": 0,
+    "pc_matrix_probes": 0,
+    "pc_deferred_probes": 0,
+    "pc_reuses": 0,
+    "pc_refreshes": 0,
+    "pc_rebuild_retries": 0
+  },
+  "binary_sha256": "0cba7f6e4f7d6dcd56d0e1c4ff7bc456bfabe62c9109f5b2fe445608203da732",
+  "tested_source_tree": "fcd93b04dea6e16af018cc0e4ab05c8415238a4c",
+  "scope": "Independent cold start, one 8-rank step, original residual and four fields. Native VTUs; no checkpoint prefix.",
+  "mpiexec_sha256": "176d8e0dc9c7e4fd37864e8b24e36384e16960e7a21c762c0337db2575739d04",
+  "input_sha256": {
+    "case.yaml": "ea4b3625b427c1f6c47c1721cbf89e68d524b9e34a55758495f3451fe485b728",
+    "lumen.msh": "e38befa2d4016443d02191d56a91471c6ce249c24d477a324cad2a5171e78c7a",
+    "wall.msh": "cd56f7f26ace3fc7d95a0f056cc942a3e457a90ec3d95ec831ad91de17bb22a6"
+  },
+  "partition_sha256": {
+    "manifest.yaml": "c759d9d4a6000155d1ee52a65c17fca444bd508e45f129a397b79f0edb33046e",
+    "rank_0.h5": "1b1b745a584e4730d628811218ceb9dbd8502ebd7d3c2c8aa689dc5871e114a0",
+    "rank_1.h5": "879d85243d84bb921017703a16e49065d47f83b16f4bb3f65a734819ab0d4dd7",
+    "rank_2.h5": "8d83b8bad3a218f33f26898e8849d970ae6b1c1829425129e368028dc3b0979f",
+    "rank_3.h5": "6db05ba501644ed06737eb3b45a886b98b60ff8a1bea261a136ca633f7d4c29c",
+    "rank_4.h5": "62dfed7897efb425ab9319517bbf4bdeb9cb67a35e20a0d4ba4cb7f632f1f497",
+    "rank_5.h5": "0fbeb273800daa5172863c826bbe33f97c46ba547494a387f1924186f08be4ba",
+    "rank_6.h5": "518613050acc9a4f39189820132b29ca8f9aa2fccad6dd1f08bd7962be45d660",
+    "rank_7.h5": "9801f08b641c82cd0d73400d427f9c2aafb4200784a0f856ff0fda9e8024f690"
+  },
+  "preparation_log_sha256": "e915fbc89db9c984ed588276271e8656c378e73ad506e965c51e23d2e33d5b3f",
+  "execution_note": "Both processes returned zero. The initial evidence parser rejected rounded first-step MatInfo. Re-audited original stdout and CSV with audit.py; process wall time and host guard samples from this standalone run were not retained."
+}

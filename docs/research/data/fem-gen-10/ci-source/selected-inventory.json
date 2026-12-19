@@ -1,0 +1,4199 @@
+[
+  {
+    "backtrace": 3,
+    "command": [
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/mpiexec",
+      "-n",
+      "2",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/verify_runtime"
+    ],
+    "name": "runtime_mpi",
+    "properties": [
+      {
+        "name": "LABELS",
+        "value": [
+          "core",
+          "mpi-failure",
+          "rank-2"
+        ]
+      },
+      {
+        "name": "PROCESSORS",
+        "value": 2
+      },
+      {
+        "name": "TIMEOUT",
+        "value": 30.0
+      },
+      {
+        "name": "WORKING_DIRECTORY",
+        "value": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release"
+      }
+    ]
+  },
+  {
+    "backtrace": 7,
+    "command": [
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/mpiexec",
+      "-n",
+      "1",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/verify_pressure_schur"
+    ],
+    "name": "pressure_schur_mpi1",
+    "properties": [
+      {
+        "name": "ENVIRONMENT",
+        "value": [
+          "OMP_NUM_THREADS=1",
+          "OPENBLAS_NUM_THREADS=1",
+          "MKL_NUM_THREADS=1"
+        ]
+      },
+      {
+        "name": "LABELS",
+        "value": [
+          "core",
+          "mpi-failure",
+          "rank-1"
+        ]
+      },
+      {
+        "name": "TIMEOUT",
+        "value": 120.0
+      },
+      {
+        "name": "WORKING_DIRECTORY",
+        "value": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release"
+      }
+    ]
+  },
+  {
+    "backtrace": 11,
+    "command": [
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/mpiexec",
+      "-n",
+      "2",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/verify_pressure_schur"
+    ],
+    "name": "pressure_schur_mpi2",
+    "properties": [
+      {
+        "name": "ENVIRONMENT",
+        "value": [
+          "OMP_NUM_THREADS=1",
+          "OPENBLAS_NUM_THREADS=1",
+          "MKL_NUM_THREADS=1"
+        ]
+      },
+      {
+        "name": "LABELS",
+        "value": [
+          "core",
+          "mpi-failure",
+          "rank-2"
+        ]
+      },
+      {
+        "name": "PROCESSORS",
+        "value": 2
+      },
+      {
+        "name": "TIMEOUT",
+        "value": 120.0
+      },
+      {
+        "name": "WORKING_DIRECTORY",
+        "value": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release"
+      }
+    ]
+  },
+  {
+    "backtrace": 15,
+    "command": [
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/mpiexec",
+      "-n",
+      "4",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/verify_pressure_schur"
+    ],
+    "name": "pressure_schur_mpi4",
+    "properties": [
+      {
+        "name": "ENVIRONMENT",
+        "value": [
+          "OMP_NUM_THREADS=1",
+          "OPENBLAS_NUM_THREADS=1",
+          "MKL_NUM_THREADS=1"
+        ]
+      },
+      {
+        "name": "LABELS",
+        "value": [
+          "core",
+          "mpi-failure",
+          "rank-4"
+        ]
+      },
+      {
+        "name": "PROCESSORS",
+        "value": 4
+      },
+      {
+        "name": "TIMEOUT",
+        "value": 120.0
+      },
+      {
+        "name": "WORKING_DIRECTORY",
+        "value": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release"
+      }
+    ]
+  },
+  {
+    "backtrace": 19,
+    "command": [
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/mpiexec",
+      "-n",
+      "1",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/verify_interface_patch"
+    ],
+    "name": "interface_patch_mpi1",
+    "properties": [
+      {
+        "name": "ENVIRONMENT",
+        "value": [
+          "OMP_NUM_THREADS=1",
+          "OPENBLAS_NUM_THREADS=1",
+          "MKL_NUM_THREADS=1"
+        ]
+      },
+      {
+        "name": "LABELS",
+        "value": [
+          "core",
+          "mpi-failure",
+          "rank-1"
+        ]
+      },
+      {
+        "name": "TIMEOUT",
+        "value": 120.0
+      },
+      {
+        "name": "WORKING_DIRECTORY",
+        "value": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release"
+      }
+    ]
+  },
+  {
+    "backtrace": 23,
+    "command": [
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/mpiexec",
+      "-n",
+      "2",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/verify_interface_patch"
+    ],
+    "name": "interface_patch_mpi2",
+    "properties": [
+      {
+        "name": "ENVIRONMENT",
+        "value": [
+          "OMP_NUM_THREADS=1",
+          "OPENBLAS_NUM_THREADS=1",
+          "MKL_NUM_THREADS=1"
+        ]
+      },
+      {
+        "name": "LABELS",
+        "value": [
+          "core",
+          "mpi-failure",
+          "rank-2"
+        ]
+      },
+      {
+        "name": "PROCESSORS",
+        "value": 2
+      },
+      {
+        "name": "TIMEOUT",
+        "value": 120.0
+      },
+      {
+        "name": "WORKING_DIRECTORY",
+        "value": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release"
+      }
+    ]
+  },
+  {
+    "backtrace": 27,
+    "command": [
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/mpiexec",
+      "-n",
+      "4",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/verify_interface_patch"
+    ],
+    "name": "interface_patch_mpi4",
+    "properties": [
+      {
+        "name": "ENVIRONMENT",
+        "value": [
+          "OMP_NUM_THREADS=1",
+          "OPENBLAS_NUM_THREADS=1",
+          "MKL_NUM_THREADS=1"
+        ]
+      },
+      {
+        "name": "LABELS",
+        "value": [
+          "core",
+          "mpi-failure",
+          "rank-4"
+        ]
+      },
+      {
+        "name": "PROCESSORS",
+        "value": 4
+      },
+      {
+        "name": "TIMEOUT",
+        "value": 120.0
+      },
+      {
+        "name": "WORKING_DIRECTORY",
+        "value": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release"
+      }
+    ]
+  },
+  {
+    "backtrace": 31,
+    "command": [
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/mpiexec",
+      "-n",
+      "1",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/verify_field_amg"
+    ],
+    "name": "field_amg_mpi1",
+    "properties": [
+      {
+        "name": "ENVIRONMENT",
+        "value": [
+          "OMP_NUM_THREADS=1",
+          "OPENBLAS_NUM_THREADS=1",
+          "MKL_NUM_THREADS=1"
+        ]
+      },
+      {
+        "name": "LABELS",
+        "value": [
+          "core",
+          "mpi-failure",
+          "rank-1"
+        ]
+      },
+      {
+        "name": "TIMEOUT",
+        "value": 120.0
+      },
+      {
+        "name": "WORKING_DIRECTORY",
+        "value": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release"
+      }
+    ]
+  },
+  {
+    "backtrace": 35,
+    "command": [
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/mpiexec",
+      "-n",
+      "2",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/verify_field_amg"
+    ],
+    "name": "field_amg_mpi2",
+    "properties": [
+      {
+        "name": "ENVIRONMENT",
+        "value": [
+          "OMP_NUM_THREADS=1",
+          "OPENBLAS_NUM_THREADS=1",
+          "MKL_NUM_THREADS=1"
+        ]
+      },
+      {
+        "name": "LABELS",
+        "value": [
+          "core",
+          "mpi-failure",
+          "rank-2"
+        ]
+      },
+      {
+        "name": "PROCESSORS",
+        "value": 2
+      },
+      {
+        "name": "TIMEOUT",
+        "value": 120.0
+      },
+      {
+        "name": "WORKING_DIRECTORY",
+        "value": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release"
+      }
+    ]
+  },
+  {
+    "backtrace": 39,
+    "command": [
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/mpiexec",
+      "-n",
+      "4",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/verify_field_amg"
+    ],
+    "name": "field_amg_mpi4",
+    "properties": [
+      {
+        "name": "ENVIRONMENT",
+        "value": [
+          "OMP_NUM_THREADS=1",
+          "OPENBLAS_NUM_THREADS=1",
+          "MKL_NUM_THREADS=1"
+        ]
+      },
+      {
+        "name": "LABELS",
+        "value": [
+          "core",
+          "mpi-failure",
+          "rank-4"
+        ]
+      },
+      {
+        "name": "PROCESSORS",
+        "value": 4
+      },
+      {
+        "name": "TIMEOUT",
+        "value": 120.0
+      },
+      {
+        "name": "WORKING_DIRECTORY",
+        "value": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release"
+      }
+    ]
+  },
+  {
+    "backtrace": 43,
+    "command": [
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/mpiexec",
+      "-n",
+      "1",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/verify_monolithic_fsi_mg"
+    ],
+    "name": "monolithic_fsi_mg_mpi1",
+    "properties": [
+      {
+        "name": "ENVIRONMENT",
+        "value": [
+          "OMP_NUM_THREADS=1",
+          "OPENBLAS_NUM_THREADS=1",
+          "MKL_NUM_THREADS=1"
+        ]
+      },
+      {
+        "name": "LABELS",
+        "value": [
+          "core",
+          "mpi-failure",
+          "rank-1"
+        ]
+      },
+      {
+        "name": "TIMEOUT",
+        "value": 120.0
+      },
+      {
+        "name": "WORKING_DIRECTORY",
+        "value": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release"
+      }
+    ]
+  },
+  {
+    "backtrace": 47,
+    "command": [
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/mpiexec",
+      "-n",
+      "2",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/verify_monolithic_fsi_mg"
+    ],
+    "name": "monolithic_fsi_mg_mpi2",
+    "properties": [
+      {
+        "name": "ENVIRONMENT",
+        "value": [
+          "OMP_NUM_THREADS=1",
+          "OPENBLAS_NUM_THREADS=1",
+          "MKL_NUM_THREADS=1"
+        ]
+      },
+      {
+        "name": "LABELS",
+        "value": [
+          "core",
+          "mpi-failure",
+          "rank-2"
+        ]
+      },
+      {
+        "name": "PROCESSORS",
+        "value": 2
+      },
+      {
+        "name": "TIMEOUT",
+        "value": 120.0
+      },
+      {
+        "name": "WORKING_DIRECTORY",
+        "value": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release"
+      }
+    ]
+  },
+  {
+    "backtrace": 51,
+    "command": [
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/mpiexec",
+      "-n",
+      "4",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/verify_monolithic_fsi_mg"
+    ],
+    "name": "monolithic_fsi_mg_mpi4",
+    "properties": [
+      {
+        "name": "ENVIRONMENT",
+        "value": [
+          "OMP_NUM_THREADS=1",
+          "OPENBLAS_NUM_THREADS=1",
+          "MKL_NUM_THREADS=1"
+        ]
+      },
+      {
+        "name": "LABELS",
+        "value": [
+          "core",
+          "mpi-failure",
+          "rank-4"
+        ]
+      },
+      {
+        "name": "PROCESSORS",
+        "value": 4
+      },
+      {
+        "name": "TIMEOUT",
+        "value": 120.0
+      },
+      {
+        "name": "WORKING_DIRECTORY",
+        "value": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release"
+      }
+    ]
+  },
+  {
+    "backtrace": 55,
+    "command": [
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/mpiexec",
+      "-n",
+      "1",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/verify_matrix_free"
+    ],
+    "name": "matrix_free_mpi1",
+    "properties": [
+      {
+        "name": "ENVIRONMENT",
+        "value": [
+          "OMP_NUM_THREADS=1",
+          "OPENBLAS_NUM_THREADS=1",
+          "MKL_NUM_THREADS=1"
+        ]
+      },
+      {
+        "name": "LABELS",
+        "value": [
+          "core",
+          "mpi-failure",
+          "rank-1"
+        ]
+      },
+      {
+        "name": "TIMEOUT",
+        "value": 120.0
+      },
+      {
+        "name": "WORKING_DIRECTORY",
+        "value": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release"
+      }
+    ]
+  },
+  {
+    "backtrace": 59,
+    "command": [
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/mpiexec",
+      "-n",
+      "2",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/verify_matrix_free"
+    ],
+    "name": "matrix_free_mpi2",
+    "properties": [
+      {
+        "name": "ENVIRONMENT",
+        "value": [
+          "OMP_NUM_THREADS=1",
+          "OPENBLAS_NUM_THREADS=1",
+          "MKL_NUM_THREADS=1"
+        ]
+      },
+      {
+        "name": "LABELS",
+        "value": [
+          "core",
+          "mpi-failure",
+          "rank-2"
+        ]
+      },
+      {
+        "name": "PROCESSORS",
+        "value": 2
+      },
+      {
+        "name": "TIMEOUT",
+        "value": 120.0
+      },
+      {
+        "name": "WORKING_DIRECTORY",
+        "value": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release"
+      }
+    ]
+  },
+  {
+    "backtrace": 63,
+    "command": [
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/mpiexec",
+      "-n",
+      "4",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/verify_matrix_free"
+    ],
+    "name": "matrix_free_mpi4",
+    "properties": [
+      {
+        "name": "ENVIRONMENT",
+        "value": [
+          "OMP_NUM_THREADS=1",
+          "OPENBLAS_NUM_THREADS=1",
+          "MKL_NUM_THREADS=1"
+        ]
+      },
+      {
+        "name": "LABELS",
+        "value": [
+          "core",
+          "mpi-failure",
+          "rank-4"
+        ]
+      },
+      {
+        "name": "PROCESSORS",
+        "value": 4
+      },
+      {
+        "name": "TIMEOUT",
+        "value": 120.0
+      },
+      {
+        "name": "WORKING_DIRECTORY",
+        "value": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release"
+      }
+    ]
+  },
+  {
+    "backtrace": 67,
+    "command": [
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/mpiexec",
+      "-n",
+      "1",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/verify_added_mass_pressure"
+    ],
+    "name": "added_mass_pressure_mpi1",
+    "properties": [
+      {
+        "name": "ENVIRONMENT",
+        "value": [
+          "OMP_NUM_THREADS=1",
+          "OPENBLAS_NUM_THREADS=1",
+          "MKL_NUM_THREADS=1"
+        ]
+      },
+      {
+        "name": "LABELS",
+        "value": [
+          "core",
+          "mpi-failure",
+          "rank-1"
+        ]
+      },
+      {
+        "name": "TIMEOUT",
+        "value": 120.0
+      },
+      {
+        "name": "WORKING_DIRECTORY",
+        "value": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release"
+      }
+    ]
+  },
+  {
+    "backtrace": 71,
+    "command": [
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/mpiexec",
+      "-n",
+      "2",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/verify_added_mass_pressure"
+    ],
+    "name": "added_mass_pressure_mpi2",
+    "properties": [
+      {
+        "name": "ENVIRONMENT",
+        "value": [
+          "OMP_NUM_THREADS=1",
+          "OPENBLAS_NUM_THREADS=1",
+          "MKL_NUM_THREADS=1"
+        ]
+      },
+      {
+        "name": "LABELS",
+        "value": [
+          "core",
+          "mpi-failure",
+          "rank-2"
+        ]
+      },
+      {
+        "name": "PROCESSORS",
+        "value": 2
+      },
+      {
+        "name": "TIMEOUT",
+        "value": 120.0
+      },
+      {
+        "name": "WORKING_DIRECTORY",
+        "value": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release"
+      }
+    ]
+  },
+  {
+    "backtrace": 75,
+    "command": [
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/mpiexec",
+      "-n",
+      "4",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/verify_added_mass_pressure"
+    ],
+    "name": "added_mass_pressure_mpi4",
+    "properties": [
+      {
+        "name": "ENVIRONMENT",
+        "value": [
+          "OMP_NUM_THREADS=1",
+          "OPENBLAS_NUM_THREADS=1",
+          "MKL_NUM_THREADS=1"
+        ]
+      },
+      {
+        "name": "LABELS",
+        "value": [
+          "core",
+          "mpi-failure",
+          "rank-4"
+        ]
+      },
+      {
+        "name": "PROCESSORS",
+        "value": 4
+      },
+      {
+        "name": "TIMEOUT",
+        "value": 120.0
+      },
+      {
+        "name": "WORKING_DIRECTORY",
+        "value": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release"
+      }
+    ]
+  },
+  {
+    "backtrace": 79,
+    "command": [
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/mpiexec",
+      "-n",
+      "1",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/verify_fsi_level_smoother"
+    ],
+    "name": "fsi_level_smoother_mpi1",
+    "properties": [
+      {
+        "name": "ENVIRONMENT",
+        "value": [
+          "OMP_NUM_THREADS=1",
+          "OPENBLAS_NUM_THREADS=1",
+          "MKL_NUM_THREADS=1"
+        ]
+      },
+      {
+        "name": "LABELS",
+        "value": [
+          "core",
+          "mpi-failure",
+          "rank-1"
+        ]
+      },
+      {
+        "name": "TIMEOUT",
+        "value": 120.0
+      },
+      {
+        "name": "WORKING_DIRECTORY",
+        "value": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release"
+      }
+    ]
+  },
+  {
+    "backtrace": 83,
+    "command": [
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/mpiexec",
+      "-n",
+      "2",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/verify_fsi_level_smoother"
+    ],
+    "name": "fsi_level_smoother_mpi2",
+    "properties": [
+      {
+        "name": "ENVIRONMENT",
+        "value": [
+          "OMP_NUM_THREADS=1",
+          "OPENBLAS_NUM_THREADS=1",
+          "MKL_NUM_THREADS=1"
+        ]
+      },
+      {
+        "name": "LABELS",
+        "value": [
+          "core",
+          "mpi-failure",
+          "rank-2"
+        ]
+      },
+      {
+        "name": "PROCESSORS",
+        "value": 2
+      },
+      {
+        "name": "TIMEOUT",
+        "value": 120.0
+      },
+      {
+        "name": "WORKING_DIRECTORY",
+        "value": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release"
+      }
+    ]
+  },
+  {
+    "backtrace": 87,
+    "command": [
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/mpiexec",
+      "-n",
+      "4",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/verify_fsi_level_smoother"
+    ],
+    "name": "fsi_level_smoother_mpi4",
+    "properties": [
+      {
+        "name": "ENVIRONMENT",
+        "value": [
+          "OMP_NUM_THREADS=1",
+          "OPENBLAS_NUM_THREADS=1",
+          "MKL_NUM_THREADS=1"
+        ]
+      },
+      {
+        "name": "LABELS",
+        "value": [
+          "core",
+          "mpi-failure",
+          "rank-4"
+        ]
+      },
+      {
+        "name": "PROCESSORS",
+        "value": 4
+      },
+      {
+        "name": "TIMEOUT",
+        "value": 120.0
+      },
+      {
+        "name": "WORKING_DIRECTORY",
+        "value": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release"
+      }
+    ]
+  },
+  {
+    "backtrace": 91,
+    "command": [
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/mpiexec",
+      "-n",
+      "1",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/verify_distributed_mg_layout"
+    ],
+    "name": "distributed_mg_layout_mpi1",
+    "properties": [
+      {
+        "name": "ENVIRONMENT",
+        "value": [
+          "OMP_NUM_THREADS=1",
+          "OPENBLAS_NUM_THREADS=1",
+          "MKL_NUM_THREADS=1"
+        ]
+      },
+      {
+        "name": "LABELS",
+        "value": [
+          "core",
+          "mpi-failure",
+          "rank-1"
+        ]
+      },
+      {
+        "name": "TIMEOUT",
+        "value": 120.0
+      },
+      {
+        "name": "WORKING_DIRECTORY",
+        "value": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release"
+      }
+    ]
+  },
+  {
+    "backtrace": 95,
+    "command": [
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/mpiexec",
+      "-n",
+      "2",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/verify_distributed_mg_layout"
+    ],
+    "name": "distributed_mg_layout_mpi2",
+    "properties": [
+      {
+        "name": "ENVIRONMENT",
+        "value": [
+          "OMP_NUM_THREADS=1",
+          "OPENBLAS_NUM_THREADS=1",
+          "MKL_NUM_THREADS=1"
+        ]
+      },
+      {
+        "name": "LABELS",
+        "value": [
+          "core",
+          "mpi-failure",
+          "rank-2"
+        ]
+      },
+      {
+        "name": "PROCESSORS",
+        "value": 2
+      },
+      {
+        "name": "TIMEOUT",
+        "value": 120.0
+      },
+      {
+        "name": "WORKING_DIRECTORY",
+        "value": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release"
+      }
+    ]
+  },
+  {
+    "backtrace": 99,
+    "command": [
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/mpiexec",
+      "-n",
+      "4",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/verify_distributed_mg_layout"
+    ],
+    "name": "distributed_mg_layout_mpi4",
+    "properties": [
+      {
+        "name": "ENVIRONMENT",
+        "value": [
+          "OMP_NUM_THREADS=1",
+          "OPENBLAS_NUM_THREADS=1",
+          "MKL_NUM_THREADS=1"
+        ]
+      },
+      {
+        "name": "LABELS",
+        "value": [
+          "core",
+          "mpi-failure",
+          "rank-4"
+        ]
+      },
+      {
+        "name": "PROCESSORS",
+        "value": 4
+      },
+      {
+        "name": "TIMEOUT",
+        "value": 120.0
+      },
+      {
+        "name": "WORKING_DIRECTORY",
+        "value": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release"
+      }
+    ]
+  },
+  {
+    "backtrace": 103,
+    "command": [
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/mpiexec",
+      "-n",
+      "2",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/verify_monolithic_fsi_mg",
+      "-mgverify_solid_status_failure"
+    ],
+    "name": "monolithic_fsi_solid_status_mpi2",
+    "properties": [
+      {
+        "name": "ENVIRONMENT",
+        "value": [
+          "OMP_NUM_THREADS=1",
+          "OPENBLAS_NUM_THREADS=1",
+          "MKL_NUM_THREADS=1"
+        ]
+      },
+      {
+        "name": "LABELS",
+        "value": [
+          "core",
+          "mpi-failure",
+          "rank-2"
+        ]
+      },
+      {
+        "name": "PROCESSORS",
+        "value": 2
+      },
+      {
+        "name": "TIMEOUT",
+        "value": 45.0
+      },
+      {
+        "name": "WORKING_DIRECTORY",
+        "value": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release"
+      }
+    ]
+  },
+  {
+    "backtrace": 107,
+    "command": [
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/mpiexec",
+      "-n",
+      "4",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/verify_monolithic_fsi_mg",
+      "-mgverify_solid_status_failure"
+    ],
+    "name": "monolithic_fsi_solid_status_mpi4",
+    "properties": [
+      {
+        "name": "ENVIRONMENT",
+        "value": [
+          "OMP_NUM_THREADS=1",
+          "OPENBLAS_NUM_THREADS=1",
+          "MKL_NUM_THREADS=1"
+        ]
+      },
+      {
+        "name": "LABELS",
+        "value": [
+          "core",
+          "mpi-failure",
+          "rank-4"
+        ]
+      },
+      {
+        "name": "PROCESSORS",
+        "value": 4
+      },
+      {
+        "name": "TIMEOUT",
+        "value": 45.0
+      },
+      {
+        "name": "WORKING_DIRECTORY",
+        "value": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release"
+      }
+    ]
+  },
+  {
+    "backtrace": 111,
+    "name": "fsi_pressure_operators",
+    "properties": [
+      {
+        "name": "ENVIRONMENT",
+        "value": [
+          "OMP_NUM_THREADS=1",
+          "OPENBLAS_NUM_THREADS=1",
+          "MKL_NUM_THREADS=1"
+        ]
+      },
+      {
+        "name": "LABELS",
+        "value": [
+          "core",
+          "rank-1"
+        ]
+      },
+      {
+        "name": "TIMEOUT",
+        "value": 30.0
+      },
+      {
+        "name": "WORKING_DIRECTORY",
+        "value": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release"
+      }
+    ]
+  },
+  {
+    "backtrace": 115,
+    "command": [
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/mpiexec",
+      "-n",
+      "2",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/verify_fsi_pressure_operators"
+    ],
+    "name": "fsi_pressure_operators_mpi2",
+    "properties": [
+      {
+        "name": "ENVIRONMENT",
+        "value": [
+          "OMP_NUM_THREADS=1",
+          "OPENBLAS_NUM_THREADS=1",
+          "MKL_NUM_THREADS=1"
+        ]
+      },
+      {
+        "name": "LABELS",
+        "value": [
+          "core",
+          "mpi-failure",
+          "rank-2"
+        ]
+      },
+      {
+        "name": "PROCESSORS",
+        "value": 2
+      },
+      {
+        "name": "TIMEOUT",
+        "value": 30.0
+      },
+      {
+        "name": "WORKING_DIRECTORY",
+        "value": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release"
+      }
+    ]
+  },
+  {
+    "backtrace": 119,
+    "command": [
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/mpiexec",
+      "-n",
+      "1",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/verify_rcr_port"
+    ],
+    "name": "pc_rcr_port_mpi1",
+    "properties": [
+      {
+        "name": "ENVIRONMENT",
+        "value": [
+          "OMP_NUM_THREADS=1",
+          "OPENBLAS_NUM_THREADS=1",
+          "MKL_NUM_THREADS=1"
+        ]
+      },
+      {
+        "name": "LABELS",
+        "value": [
+          "core",
+          "mpi-failure",
+          "rank-1"
+        ]
+      },
+      {
+        "name": "TIMEOUT",
+        "value": 60.0
+      },
+      {
+        "name": "WORKING_DIRECTORY",
+        "value": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release"
+      }
+    ]
+  },
+  {
+    "backtrace": 123,
+    "command": [
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/mpiexec",
+      "-n",
+      "2",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/verify_rcr_port"
+    ],
+    "name": "pc_rcr_port_mpi2",
+    "properties": [
+      {
+        "name": "ENVIRONMENT",
+        "value": [
+          "OMP_NUM_THREADS=1",
+          "OPENBLAS_NUM_THREADS=1",
+          "MKL_NUM_THREADS=1"
+        ]
+      },
+      {
+        "name": "LABELS",
+        "value": [
+          "core",
+          "mpi-failure",
+          "rank-2"
+        ]
+      },
+      {
+        "name": "PROCESSORS",
+        "value": 2
+      },
+      {
+        "name": "TIMEOUT",
+        "value": 60.0
+      },
+      {
+        "name": "WORKING_DIRECTORY",
+        "value": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release"
+      }
+    ]
+  },
+  {
+    "backtrace": 127,
+    "command": [
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/mpiexec",
+      "-n",
+      "4",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/verify_rcr_port"
+    ],
+    "name": "pc_rcr_port_mpi4",
+    "properties": [
+      {
+        "name": "ENVIRONMENT",
+        "value": [
+          "OMP_NUM_THREADS=1",
+          "OPENBLAS_NUM_THREADS=1",
+          "MKL_NUM_THREADS=1"
+        ]
+      },
+      {
+        "name": "LABELS",
+        "value": [
+          "core",
+          "mpi-failure",
+          "rank-4"
+        ]
+      },
+      {
+        "name": "PROCESSORS",
+        "value": 4
+      },
+      {
+        "name": "TIMEOUT",
+        "value": 60.0
+      },
+      {
+        "name": "WORKING_DIRECTORY",
+        "value": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release"
+      }
+    ]
+  },
+  {
+    "backtrace": 187,
+    "command": [
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/mpiexec",
+      "-n",
+      "1",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/verify_ghost_overlap"
+    ],
+    "name": "ghost_overlap_mpi1",
+    "properties": [
+      {
+        "name": "ENVIRONMENT",
+        "value": [
+          "OMP_NUM_THREADS=1",
+          "OPENBLAS_NUM_THREADS=1",
+          "MKL_NUM_THREADS=1"
+        ]
+      },
+      {
+        "name": "LABELS",
+        "value": [
+          "rank-1"
+        ]
+      },
+      {
+        "name": "TIMEOUT",
+        "value": 60.0
+      },
+      {
+        "name": "WORKING_DIRECTORY",
+        "value": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release"
+      }
+    ]
+  },
+  {
+    "backtrace": 191,
+    "command": [
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/mpiexec",
+      "-n",
+      "1",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/verify_adaptive_pc"
+    ],
+    "name": "adaptive_pc_mpi1",
+    "properties": [
+      {
+        "name": "ENVIRONMENT",
+        "value": [
+          "OMP_NUM_THREADS=1",
+          "OPENBLAS_NUM_THREADS=1",
+          "MKL_NUM_THREADS=1"
+        ]
+      },
+      {
+        "name": "LABELS",
+        "value": [
+          "rank-1"
+        ]
+      },
+      {
+        "name": "TIMEOUT",
+        "value": 60.0
+      },
+      {
+        "name": "WORKING_DIRECTORY",
+        "value": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release"
+      }
+    ]
+  },
+  {
+    "backtrace": 195,
+    "command": [
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/mpiexec",
+      "-n",
+      "2",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/verify_ghost_overlap"
+    ],
+    "name": "ghost_overlap_mpi2",
+    "properties": [
+      {
+        "name": "ENVIRONMENT",
+        "value": [
+          "OMP_NUM_THREADS=1",
+          "OPENBLAS_NUM_THREADS=1",
+          "MKL_NUM_THREADS=1"
+        ]
+      },
+      {
+        "name": "LABELS",
+        "value": [
+          "rank-2"
+        ]
+      },
+      {
+        "name": "PROCESSORS",
+        "value": 2
+      },
+      {
+        "name": "TIMEOUT",
+        "value": 60.0
+      },
+      {
+        "name": "WORKING_DIRECTORY",
+        "value": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release"
+      }
+    ]
+  },
+  {
+    "backtrace": 199,
+    "command": [
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/mpiexec",
+      "-n",
+      "2",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/verify_adaptive_pc"
+    ],
+    "name": "adaptive_pc_mpi2",
+    "properties": [
+      {
+        "name": "ENVIRONMENT",
+        "value": [
+          "OMP_NUM_THREADS=1",
+          "OPENBLAS_NUM_THREADS=1",
+          "MKL_NUM_THREADS=1"
+        ]
+      },
+      {
+        "name": "LABELS",
+        "value": [
+          "rank-2"
+        ]
+      },
+      {
+        "name": "PROCESSORS",
+        "value": 2
+      },
+      {
+        "name": "TIMEOUT",
+        "value": 60.0
+      },
+      {
+        "name": "WORKING_DIRECTORY",
+        "value": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release"
+      }
+    ]
+  },
+  {
+    "backtrace": 203,
+    "command": [
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/mpiexec",
+      "-n",
+      "4",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/verify_ghost_overlap"
+    ],
+    "name": "ghost_overlap_mpi4",
+    "properties": [
+      {
+        "name": "ENVIRONMENT",
+        "value": [
+          "OMP_NUM_THREADS=1",
+          "OPENBLAS_NUM_THREADS=1",
+          "MKL_NUM_THREADS=1"
+        ]
+      },
+      {
+        "name": "LABELS",
+        "value": [
+          "rank-4"
+        ]
+      },
+      {
+        "name": "PROCESSORS",
+        "value": 4
+      },
+      {
+        "name": "TIMEOUT",
+        "value": 60.0
+      },
+      {
+        "name": "WORKING_DIRECTORY",
+        "value": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release"
+      }
+    ]
+  },
+  {
+    "backtrace": 207,
+    "command": [
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/mpiexec",
+      "-n",
+      "4",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/verify_adaptive_pc"
+    ],
+    "name": "adaptive_pc_mpi4",
+    "properties": [
+      {
+        "name": "ENVIRONMENT",
+        "value": [
+          "OMP_NUM_THREADS=1",
+          "OPENBLAS_NUM_THREADS=1",
+          "MKL_NUM_THREADS=1"
+        ]
+      },
+      {
+        "name": "LABELS",
+        "value": [
+          "rank-4"
+        ]
+      },
+      {
+        "name": "PROCESSORS",
+        "value": 4
+      },
+      {
+        "name": "TIMEOUT",
+        "value": 60.0
+      },
+      {
+        "name": "WORKING_DIRECTORY",
+        "value": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release"
+      }
+    ]
+  },
+  {
+    "backtrace": 211,
+    "name": "parallel_hdf5",
+    "properties": [
+      {
+        "name": "ENVIRONMENT",
+        "value": [
+          "OMP_NUM_THREADS=1",
+          "OPENBLAS_NUM_THREADS=1",
+          "MKL_NUM_THREADS=1"
+        ]
+      },
+      {
+        "name": "LABELS",
+        "value": [
+          "rank-1"
+        ]
+      },
+      {
+        "name": "TIMEOUT",
+        "value": 60.0
+      },
+      {
+        "name": "WORKING_DIRECTORY",
+        "value": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release"
+      }
+    ]
+  },
+  {
+    "backtrace": 215,
+    "command": [
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/mpiexec",
+      "-n",
+      "2",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/verify_parallel_hdf5",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/parallel_hdf5_mpi"
+    ],
+    "name": "parallel_hdf5_mpi",
+    "properties": [
+      {
+        "name": "ENVIRONMENT",
+        "value": [
+          "OMP_NUM_THREADS=1",
+          "OPENBLAS_NUM_THREADS=1",
+          "MKL_NUM_THREADS=1"
+        ]
+      },
+      {
+        "name": "LABELS",
+        "value": [
+          "rank-2"
+        ]
+      },
+      {
+        "name": "TIMEOUT",
+        "value": 60.0
+      },
+      {
+        "name": "WORKING_DIRECTORY",
+        "value": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release"
+      }
+    ]
+  },
+  {
+    "backtrace": 223,
+    "command": [
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/python3.15",
+      "/home/runner/work/EONSim-new/EONSim-new/tests/verify_scalar_p2.py",
+      "--executable",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/eonsim",
+      "--mpiexec",
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/mpiexec",
+      "--work",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/scalar-p2"
+    ],
+    "name": "scalar_p2_verification",
+    "properties": [
+      {
+        "name": "ENVIRONMENT",
+        "value": [
+          "OMP_NUM_THREADS=1",
+          "OPENBLAS_NUM_THREADS=1",
+          "MKL_NUM_THREADS=1"
+        ]
+      },
+      {
+        "name": "LABELS",
+        "value": [
+          "core",
+          "rank-1",
+          "rank-2"
+        ]
+      },
+      {
+        "name": "PROCESSORS",
+        "value": 2
+      },
+      {
+        "name": "TIMEOUT",
+        "value": 240.0
+      },
+      {
+        "name": "WORKING_DIRECTORY",
+        "value": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release"
+      }
+    ]
+  },
+  {
+    "backtrace": 227,
+    "command": [
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/python3.15",
+      "/home/runner/work/EONSim-new/EONSim-new/tests/verify_scalar_p2_time.py",
+      "--executable",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/eonsim",
+      "--mpiexec",
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/mpiexec",
+      "--work",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/scalar-p2-time",
+      "--checks",
+      "time"
+    ],
+    "name": "scalar_p2_time",
+    "properties": [
+      {
+        "name": "ENVIRONMENT",
+        "value": [
+          "OMP_NUM_THREADS=1",
+          "OPENBLAS_NUM_THREADS=1",
+          "MKL_NUM_THREADS=1"
+        ]
+      },
+      {
+        "name": "LABELS",
+        "value": [
+          "core",
+          "rank-1",
+          "rank-2"
+        ]
+      },
+      {
+        "name": "PROCESSORS",
+        "value": 2
+      },
+      {
+        "name": "TIMEOUT",
+        "value": 240.0
+      },
+      {
+        "name": "WORKING_DIRECTORY",
+        "value": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release"
+      }
+    ]
+  },
+  {
+    "backtrace": 231,
+    "command": [
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/python3.15",
+      "/home/runner/work/EONSim-new/EONSim-new/tests/verify_scalar_p2_time.py",
+      "--executable",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/eonsim",
+      "--mpiexec",
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/mpiexec",
+      "--work",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/scalar-p2-restart",
+      "--checks",
+      "restart"
+    ],
+    "name": "scalar_p2_restart",
+    "properties": [
+      {
+        "name": "ENVIRONMENT",
+        "value": [
+          "OMP_NUM_THREADS=1",
+          "OPENBLAS_NUM_THREADS=1",
+          "MKL_NUM_THREADS=1"
+        ]
+      },
+      {
+        "name": "LABELS",
+        "value": [
+          "core",
+          "rank-1",
+          "rank-2"
+        ]
+      },
+      {
+        "name": "PROCESSORS",
+        "value": 2
+      },
+      {
+        "name": "TIMEOUT",
+        "value": 240.0
+      },
+      {
+        "name": "WORKING_DIRECTORY",
+        "value": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release"
+      }
+    ]
+  },
+  {
+    "backtrace": 235,
+    "command": [
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/python3.15",
+      "/home/runner/work/EONSim-new/EONSim-new/tests/verify_scalar_p2_time.py",
+      "--executable",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/eonsim",
+      "--mpiexec",
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/mpiexec",
+      "--work",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/scalar-p2-failure",
+      "--checks",
+      "failure"
+    ],
+    "name": "scalar_p2_failure",
+    "properties": [
+      {
+        "name": "ENVIRONMENT",
+        "value": [
+          "OMP_NUM_THREADS=1",
+          "OPENBLAS_NUM_THREADS=1",
+          "MKL_NUM_THREADS=1"
+        ]
+      },
+      {
+        "name": "LABELS",
+        "value": [
+          "core",
+          "rank-1",
+          "rank-2"
+        ]
+      },
+      {
+        "name": "PROCESSORS",
+        "value": 2
+      },
+      {
+        "name": "TIMEOUT",
+        "value": 240.0
+      },
+      {
+        "name": "WORKING_DIRECTORY",
+        "value": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release"
+      }
+    ]
+  },
+  {
+    "backtrace": 239,
+    "command": [
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/python3.15",
+      "/home/runner/work/EONSim-new/EONSim-new/tests/verify_scalar_materials.py",
+      "--executable",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/eonsim",
+      "--mpiexec",
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/mpiexec",
+      "--work",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/scalar-materials-space",
+      "--checks",
+      "space"
+    ],
+    "name": "scalar_materials_space",
+    "properties": [
+      {
+        "name": "ENVIRONMENT",
+        "value": [
+          "OMP_NUM_THREADS=1",
+          "OPENBLAS_NUM_THREADS=1",
+          "MKL_NUM_THREADS=1"
+        ]
+      },
+      {
+        "name": "LABELS",
+        "value": [
+          "core",
+          "rank-1",
+          "rank-2"
+        ]
+      },
+      {
+        "name": "PROCESSORS",
+        "value": 2
+      },
+      {
+        "name": "TIMEOUT",
+        "value": 300.0
+      },
+      {
+        "name": "WORKING_DIRECTORY",
+        "value": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release"
+      }
+    ]
+  },
+  {
+    "backtrace": 243,
+    "command": [
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/python3.15",
+      "/home/runner/work/EONSim-new/EONSim-new/tests/verify_scalar_materials.py",
+      "--executable",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/eonsim",
+      "--mpiexec",
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/mpiexec",
+      "--work",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/scalar-materials-restart",
+      "--checks",
+      "restart"
+    ],
+    "name": "scalar_materials_restart",
+    "properties": [
+      {
+        "name": "ENVIRONMENT",
+        "value": [
+          "OMP_NUM_THREADS=1",
+          "OPENBLAS_NUM_THREADS=1",
+          "MKL_NUM_THREADS=1"
+        ]
+      },
+      {
+        "name": "LABELS",
+        "value": [
+          "core",
+          "rank-1",
+          "rank-2"
+        ]
+      },
+      {
+        "name": "PROCESSORS",
+        "value": 2
+      },
+      {
+        "name": "TIMEOUT",
+        "value": 300.0
+      },
+      {
+        "name": "WORKING_DIRECTORY",
+        "value": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release"
+      }
+    ]
+  },
+  {
+    "backtrace": 247,
+    "command": [
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/python3.15",
+      "/home/runner/work/EONSim-new/EONSim-new/tests/verify_scalar_materials.py",
+      "--executable",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/eonsim",
+      "--mpiexec",
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/mpiexec",
+      "--work",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/scalar-materials-failure",
+      "--checks",
+      "failure"
+    ],
+    "name": "scalar_materials_failure",
+    "properties": [
+      {
+        "name": "ENVIRONMENT",
+        "value": [
+          "OMP_NUM_THREADS=1",
+          "OPENBLAS_NUM_THREADS=1",
+          "MKL_NUM_THREADS=1"
+        ]
+      },
+      {
+        "name": "LABELS",
+        "value": [
+          "core",
+          "rank-1",
+          "rank-2"
+        ]
+      },
+      {
+        "name": "PROCESSORS",
+        "value": 2
+      },
+      {
+        "name": "TIMEOUT",
+        "value": 300.0
+      },
+      {
+        "name": "WORKING_DIRECTORY",
+        "value": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release"
+      }
+    ]
+  },
+  {
+    "backtrace": 251,
+    "command": [
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/python3.15",
+      "/home/runner/work/EONSim-new/EONSim-new/tests/verify_scalar_assembly.py",
+      "--executable",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/eonsim",
+      "--mpiexec",
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/mpiexec",
+      "--work",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/scalar-assembly"
+    ],
+    "name": "scalar_assembly",
+    "properties": [
+      {
+        "name": "ENVIRONMENT",
+        "value": [
+          "OMP_NUM_THREADS=1",
+          "OPENBLAS_NUM_THREADS=1",
+          "MKL_NUM_THREADS=1"
+        ]
+      },
+      {
+        "name": "LABELS",
+        "value": [
+          "core",
+          "mpi-failure",
+          "rank-1",
+          "rank-2"
+        ]
+      },
+      {
+        "name": "PROCESSORS",
+        "value": 2
+      },
+      {
+        "name": "TIMEOUT",
+        "value": 300.0
+      },
+      {
+        "name": "WORKING_DIRECTORY",
+        "value": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release"
+      }
+    ]
+  },
+  {
+    "backtrace": 255,
+    "command": [
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/python3.15",
+      "/home/runner/work/EONSim-new/EONSim-new/tests/verify_scalar_capacity.py",
+      "--executable",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/eonsim",
+      "--mpiexec",
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/mpiexec",
+      "--work",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/scalar_capacity"
+    ],
+    "name": "scalar_capacity",
+    "properties": [
+      {
+        "name": "ENVIRONMENT",
+        "value": [
+          "OMP_NUM_THREADS=1",
+          "OPENBLAS_NUM_THREADS=1",
+          "MKL_NUM_THREADS=1"
+        ]
+      },
+      {
+        "name": "LABELS",
+        "value": [
+          "core",
+          "rank-1",
+          "rank-2"
+        ]
+      },
+      {
+        "name": "PROCESSORS",
+        "value": 2
+      },
+      {
+        "name": "TIMEOUT",
+        "value": 300.0
+      },
+      {
+        "name": "WORKING_DIRECTORY",
+        "value": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release"
+      }
+    ]
+  },
+  {
+    "backtrace": 259,
+    "command": [
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/python3.15",
+      "/home/runner/work/EONSim-new/EONSim-new/tests/verify_scalar_capacity_restart.py",
+      "--executable",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/eonsim",
+      "--mpiexec",
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/mpiexec",
+      "--work",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/scalar_capacity_restart"
+    ],
+    "name": "scalar_capacity_restart",
+    "properties": [
+      {
+        "name": "ENVIRONMENT",
+        "value": [
+          "OMP_NUM_THREADS=1",
+          "OPENBLAS_NUM_THREADS=1",
+          "MKL_NUM_THREADS=1"
+        ]
+      },
+      {
+        "name": "LABELS",
+        "value": [
+          "core",
+          "rank-1",
+          "rank-2"
+        ]
+      },
+      {
+        "name": "PROCESSORS",
+        "value": 2
+      },
+      {
+        "name": "TIMEOUT",
+        "value": 300.0
+      },
+      {
+        "name": "WORKING_DIRECTORY",
+        "value": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release"
+      }
+    ]
+  },
+  {
+    "backtrace": 263,
+    "command": [
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/python3.15",
+      "/home/runner/work/EONSim-new/EONSim-new/tests/verify_scalar_reaction.py",
+      "--executable",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/eonsim",
+      "--mpiexec",
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/mpiexec",
+      "--work",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/scalar_reaction"
+    ],
+    "name": "scalar_reaction",
+    "properties": [
+      {
+        "name": "ENVIRONMENT",
+        "value": [
+          "OMP_NUM_THREADS=1",
+          "OPENBLAS_NUM_THREADS=1",
+          "MKL_NUM_THREADS=1"
+        ]
+      },
+      {
+        "name": "LABELS",
+        "value": [
+          "core",
+          "rank-1",
+          "rank-2"
+        ]
+      },
+      {
+        "name": "PROCESSORS",
+        "value": 2
+      },
+      {
+        "name": "TIMEOUT",
+        "value": 300.0
+      },
+      {
+        "name": "WORKING_DIRECTORY",
+        "value": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release"
+      }
+    ]
+  },
+  {
+    "backtrace": 267,
+    "command": [
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/python3.15",
+      "/home/runner/work/EONSim-new/EONSim-new/tests/verify_scalar_reaction_restart.py",
+      "--executable",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/eonsim",
+      "--mpiexec",
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/mpiexec",
+      "--work",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/scalar_reaction_restart"
+    ],
+    "name": "scalar_reaction_restart",
+    "properties": [
+      {
+        "name": "ENVIRONMENT",
+        "value": [
+          "OMP_NUM_THREADS=1",
+          "OPENBLAS_NUM_THREADS=1",
+          "MKL_NUM_THREADS=1"
+        ]
+      },
+      {
+        "name": "LABELS",
+        "value": [
+          "core",
+          "rank-1",
+          "rank-2"
+        ]
+      },
+      {
+        "name": "PROCESSORS",
+        "value": 2
+      },
+      {
+        "name": "TIMEOUT",
+        "value": 300.0
+      },
+      {
+        "name": "WORKING_DIRECTORY",
+        "value": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release"
+      }
+    ]
+  },
+  {
+    "backtrace": 271,
+    "command": [
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/python3.15",
+      "/home/runner/work/EONSim-new/EONSim-new/tests/verify_scalar_affine_capacity.py",
+      "--executable",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/eonsim",
+      "--mpiexec",
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/mpiexec",
+      "--work",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/scalar_affine_capacity"
+    ],
+    "name": "scalar_affine_capacity",
+    "properties": [
+      {
+        "name": "ENVIRONMENT",
+        "value": [
+          "OMP_NUM_THREADS=1",
+          "OPENBLAS_NUM_THREADS=1",
+          "MKL_NUM_THREADS=1"
+        ]
+      },
+      {
+        "name": "LABELS",
+        "value": [
+          "core",
+          "rank-1",
+          "rank-2"
+        ]
+      },
+      {
+        "name": "PROCESSORS",
+        "value": 2
+      },
+      {
+        "name": "TIMEOUT",
+        "value": 300.0
+      },
+      {
+        "name": "WORKING_DIRECTORY",
+        "value": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release"
+      }
+    ]
+  },
+  {
+    "backtrace": 275,
+    "command": [
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/python3.15",
+      "/home/runner/work/EONSim-new/EONSim-new/tests/verify_scalar_affine_capacity_restart.py",
+      "--executable",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/eonsim",
+      "--mpiexec",
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/mpiexec",
+      "--work",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/scalar_affine_capacity_restart"
+    ],
+    "name": "scalar_affine_capacity_restart",
+    "properties": [
+      {
+        "name": "ENVIRONMENT",
+        "value": [
+          "OMP_NUM_THREADS=1",
+          "OPENBLAS_NUM_THREADS=1",
+          "MKL_NUM_THREADS=1"
+        ]
+      },
+      {
+        "name": "LABELS",
+        "value": [
+          "core",
+          "rank-1",
+          "rank-2"
+        ]
+      },
+      {
+        "name": "PROCESSORS",
+        "value": 2
+      },
+      {
+        "name": "TIMEOUT",
+        "value": 300.0
+      },
+      {
+        "name": "WORKING_DIRECTORY",
+        "value": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release"
+      }
+    ]
+  },
+  {
+    "backtrace": 279,
+    "command": [
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/python3.15",
+      "/home/runner/work/EONSim-new/EONSim-new/tests/verify_scalar_affine_reaction.py",
+      "--executable",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/eonsim",
+      "--mpiexec",
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/mpiexec",
+      "--work",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/scalar_affine_reaction"
+    ],
+    "name": "scalar_affine_reaction",
+    "properties": [
+      {
+        "name": "ENVIRONMENT",
+        "value": [
+          "OMP_NUM_THREADS=1",
+          "OPENBLAS_NUM_THREADS=1",
+          "MKL_NUM_THREADS=1"
+        ]
+      },
+      {
+        "name": "LABELS",
+        "value": [
+          "core",
+          "rank-1",
+          "rank-2"
+        ]
+      },
+      {
+        "name": "PROCESSORS",
+        "value": 2
+      },
+      {
+        "name": "TIMEOUT",
+        "value": 300.0
+      },
+      {
+        "name": "WORKING_DIRECTORY",
+        "value": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release"
+      }
+    ]
+  },
+  {
+    "backtrace": 283,
+    "command": [
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/python3.15",
+      "/home/runner/work/EONSim-new/EONSim-new/tests/verify_scalar_affine_reaction_restart.py",
+      "--executable",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/eonsim",
+      "--mpiexec",
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/mpiexec",
+      "--work",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/scalar_affine_reaction_restart"
+    ],
+    "name": "scalar_affine_reaction_restart",
+    "properties": [
+      {
+        "name": "ENVIRONMENT",
+        "value": [
+          "OMP_NUM_THREADS=1",
+          "OPENBLAS_NUM_THREADS=1",
+          "MKL_NUM_THREADS=1"
+        ]
+      },
+      {
+        "name": "LABELS",
+        "value": [
+          "core",
+          "rank-1",
+          "rank-2"
+        ]
+      },
+      {
+        "name": "PROCESSORS",
+        "value": 2
+      },
+      {
+        "name": "TIMEOUT",
+        "value": 300.0
+      },
+      {
+        "name": "WORKING_DIRECTORY",
+        "value": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release"
+      }
+    ]
+  },
+  {
+    "backtrace": 287,
+    "command": [
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/python3.15",
+      "/home/runner/work/EONSim-new/EONSim-new/tests/verify_scalar_affine_diffusion.py",
+      "--executable",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/eonsim",
+      "--mpiexec",
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/mpiexec",
+      "--work",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/scalar_affine_diffusion"
+    ],
+    "name": "scalar_affine_diffusion",
+    "properties": [
+      {
+        "name": "ENVIRONMENT",
+        "value": [
+          "OMP_NUM_THREADS=1",
+          "OPENBLAS_NUM_THREADS=1",
+          "MKL_NUM_THREADS=1"
+        ]
+      },
+      {
+        "name": "LABELS",
+        "value": [
+          "core",
+          "rank-1",
+          "rank-2"
+        ]
+      },
+      {
+        "name": "PROCESSORS",
+        "value": 2
+      },
+      {
+        "name": "TIMEOUT",
+        "value": 300.0
+      },
+      {
+        "name": "WORKING_DIRECTORY",
+        "value": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release"
+      }
+    ]
+  },
+  {
+    "backtrace": 291,
+    "command": [
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/python3.15",
+      "/home/runner/work/EONSim-new/EONSim-new/tests/verify_scalar_affine_diffusion_restart.py",
+      "--executable",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/eonsim",
+      "--mpiexec",
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/mpiexec",
+      "--work",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/scalar_affine_diffusion_restart"
+    ],
+    "name": "scalar_affine_diffusion_restart",
+    "properties": [
+      {
+        "name": "ENVIRONMENT",
+        "value": [
+          "OMP_NUM_THREADS=1",
+          "OPENBLAS_NUM_THREADS=1",
+          "MKL_NUM_THREADS=1"
+        ]
+      },
+      {
+        "name": "LABELS",
+        "value": [
+          "core",
+          "rank-1",
+          "rank-2"
+        ]
+      },
+      {
+        "name": "PROCESSORS",
+        "value": 2
+      },
+      {
+        "name": "TIMEOUT",
+        "value": 300.0
+      },
+      {
+        "name": "WORKING_DIRECTORY",
+        "value": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release"
+      }
+    ]
+  },
+  {
+    "backtrace": 295,
+    "command": [
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/python3.15",
+      "/home/runner/work/EONSim-new/EONSim-new/tests/verify_scalar_affine_robin.py",
+      "--executable",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/eonsim",
+      "--mpiexec",
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/mpiexec",
+      "--work",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/scalar_affine_robin"
+    ],
+    "name": "scalar_affine_robin",
+    "properties": [
+      {
+        "name": "ENVIRONMENT",
+        "value": [
+          "OMP_NUM_THREADS=1",
+          "OPENBLAS_NUM_THREADS=1",
+          "MKL_NUM_THREADS=1"
+        ]
+      },
+      {
+        "name": "LABELS",
+        "value": [
+          "core",
+          "rank-1",
+          "rank-2"
+        ]
+      },
+      {
+        "name": "PROCESSORS",
+        "value": 2
+      },
+      {
+        "name": "TIMEOUT",
+        "value": 300.0
+      },
+      {
+        "name": "WORKING_DIRECTORY",
+        "value": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release"
+      }
+    ]
+  },
+  {
+    "backtrace": 299,
+    "command": [
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/python3.15",
+      "/home/runner/work/EONSim-new/EONSim-new/tests/verify_scalar_affine_robin_restart.py",
+      "--executable",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/eonsim",
+      "--mpiexec",
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/mpiexec",
+      "--work",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/scalar_affine_robin_restart"
+    ],
+    "name": "scalar_affine_robin_restart",
+    "properties": [
+      {
+        "name": "ENVIRONMENT",
+        "value": [
+          "OMP_NUM_THREADS=1",
+          "OPENBLAS_NUM_THREADS=1",
+          "MKL_NUM_THREADS=1"
+        ]
+      },
+      {
+        "name": "LABELS",
+        "value": [
+          "core",
+          "rank-1",
+          "rank-2"
+        ]
+      },
+      {
+        "name": "PROCESSORS",
+        "value": 2
+      },
+      {
+        "name": "TIMEOUT",
+        "value": 300.0
+      },
+      {
+        "name": "WORKING_DIRECTORY",
+        "value": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release"
+      }
+    ]
+  },
+  {
+    "backtrace": 303,
+    "command": [
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/python3.15",
+      "/home/runner/work/EONSim-new/EONSim-new/tests/verify_scalar_cubic_data.py",
+      "--executable",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/eonsim",
+      "--mpiexec",
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/mpiexec",
+      "--work",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/scalar_cubic_data"
+    ],
+    "name": "scalar_cubic_data",
+    "properties": [
+      {
+        "name": "ENVIRONMENT",
+        "value": [
+          "OMP_NUM_THREADS=1",
+          "OPENBLAS_NUM_THREADS=1",
+          "MKL_NUM_THREADS=1"
+        ]
+      },
+      {
+        "name": "LABELS",
+        "value": [
+          "core",
+          "rank-1",
+          "rank-2"
+        ]
+      },
+      {
+        "name": "PROCESSORS",
+        "value": 2
+      },
+      {
+        "name": "TIMEOUT",
+        "value": 300.0
+      },
+      {
+        "name": "WORKING_DIRECTORY",
+        "value": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release"
+      }
+    ]
+  },
+  {
+    "backtrace": 307,
+    "command": [
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/python3.15",
+      "/home/runner/work/EONSim-new/EONSim-new/tests/verify_scalar_cubic_data_restart.py",
+      "--executable",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/eonsim",
+      "--mpiexec",
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/mpiexec",
+      "--work",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/scalar_cubic_data_restart"
+    ],
+    "name": "scalar_cubic_data_restart",
+    "properties": [
+      {
+        "name": "ENVIRONMENT",
+        "value": [
+          "OMP_NUM_THREADS=1",
+          "OPENBLAS_NUM_THREADS=1",
+          "MKL_NUM_THREADS=1"
+        ]
+      },
+      {
+        "name": "LABELS",
+        "value": [
+          "core",
+          "rank-1",
+          "rank-2"
+        ]
+      },
+      {
+        "name": "PROCESSORS",
+        "value": 2
+      },
+      {
+        "name": "TIMEOUT",
+        "value": 300.0
+      },
+      {
+        "name": "WORKING_DIRECTORY",
+        "value": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release"
+      }
+    ]
+  },
+  {
+    "backtrace": 311,
+    "name": "p2_space_oracles",
+    "properties": [
+      {
+        "name": "LABELS",
+        "value": [
+          "rank-1"
+        ]
+      },
+      {
+        "name": "TIMEOUT",
+        "value": 30.0
+      },
+      {
+        "name": "WORKING_DIRECTORY",
+        "value": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release"
+      }
+    ]
+  },
+  {
+    "backtrace": 315,
+    "name": "tri_p2_oracles",
+    "properties": [
+      {
+        "name": "LABELS",
+        "value": [
+          "core",
+          "rank-1"
+        ]
+      },
+      {
+        "name": "TIMEOUT",
+        "value": 30.0
+      },
+      {
+        "name": "WORKING_DIRECTORY",
+        "value": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release"
+      }
+    ]
+  },
+  {
+    "backtrace": 319,
+    "name": "scalar_operator_oracles",
+    "properties": [
+      {
+        "name": "ENVIRONMENT",
+        "value": [
+          "OMP_NUM_THREADS=1",
+          "OPENBLAS_NUM_THREADS=1",
+          "MKL_NUM_THREADS=1"
+        ]
+      },
+      {
+        "name": "LABELS",
+        "value": [
+          "core",
+          "rank-1"
+        ]
+      },
+      {
+        "name": "TIMEOUT",
+        "value": 30.0
+      },
+      {
+        "name": "WORKING_DIRECTORY",
+        "value": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release"
+      }
+    ]
+  },
+  {
+    "backtrace": 323,
+    "name": "scalar_space_oracles",
+    "properties": [
+      {
+        "name": "ENVIRONMENT",
+        "value": [
+          "OMP_NUM_THREADS=1",
+          "OPENBLAS_NUM_THREADS=1",
+          "MKL_NUM_THREADS=1"
+        ]
+      },
+      {
+        "name": "LABELS",
+        "value": [
+          "core",
+          "rank-1"
+        ]
+      },
+      {
+        "name": "TIMEOUT",
+        "value": 30.0
+      },
+      {
+        "name": "WORKING_DIRECTORY",
+        "value": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release"
+      }
+    ]
+  },
+  {
+    "backtrace": 327,
+    "command": [
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/mpiexec",
+      "-n",
+      "2",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/verify_scalar_space"
+    ],
+    "name": "scalar_space_oracles_mpi2",
+    "properties": [
+      {
+        "name": "ENVIRONMENT",
+        "value": [
+          "OMP_NUM_THREADS=1",
+          "OPENBLAS_NUM_THREADS=1",
+          "MKL_NUM_THREADS=1"
+        ]
+      },
+      {
+        "name": "LABELS",
+        "value": [
+          "core",
+          "rank-2"
+        ]
+      },
+      {
+        "name": "PROCESSORS",
+        "value": 2
+      },
+      {
+        "name": "TIMEOUT",
+        "value": 30.0
+      },
+      {
+        "name": "WORKING_DIRECTORY",
+        "value": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release"
+      }
+    ]
+  },
+  {
+    "backtrace": 331,
+    "name": "element2d_oracles",
+    "properties": [
+      {
+        "name": "LABELS",
+        "value": [
+          "core",
+          "rank-1"
+        ]
+      },
+      {
+        "name": "TIMEOUT",
+        "value": 30.0
+      },
+      {
+        "name": "WORKING_DIRECTORY",
+        "value": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release"
+      }
+    ]
+  },
+  {
+    "backtrace": 343,
+    "name": "fsi_diagnostics",
+    "properties": [
+      {
+        "name": "LABELS",
+        "value": [
+          "rank-1"
+        ]
+      },
+      {
+        "name": "TIMEOUT",
+        "value": 60.0
+      },
+      {
+        "name": "WORKING_DIRECTORY",
+        "value": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release"
+      }
+    ]
+  },
+  {
+    "backtrace": 347,
+    "command": [
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/mpiexec",
+      "-n",
+      "2",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/verify_fsi_diagnostics"
+    ],
+    "name": "fsi_diagnostics_mpi",
+    "properties": [
+      {
+        "name": "LABELS",
+        "value": [
+          "rank-2"
+        ]
+      },
+      {
+        "name": "TIMEOUT",
+        "value": 60.0
+      },
+      {
+        "name": "WORKING_DIRECTORY",
+        "value": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release"
+      }
+    ]
+  },
+  {
+    "backtrace": 351,
+    "command": [
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/python3.15",
+      "/home/runner/work/EONSim-new/EONSim-new/tests/verify_fsi_periodic.py",
+      "--executable",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/eonsim",
+      "--mpiexec",
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/mpiexec",
+      "--work",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/fsi_periodic"
+    ],
+    "name": "fsi_periodic",
+    "properties": [
+      {
+        "name": "ENVIRONMENT",
+        "value": [
+          "OMP_NUM_THREADS=1",
+          "OPENBLAS_NUM_THREADS=1",
+          "MKL_NUM_THREADS=1"
+        ]
+      },
+      {
+        "name": "LABELS",
+        "value": [
+          "rank-1",
+          "rank-2",
+          "rank-4"
+        ]
+      },
+      {
+        "name": "PROCESSORS",
+        "value": 4
+      },
+      {
+        "name": "TIMEOUT",
+        "value": 600.0
+      },
+      {
+        "name": "WORKING_DIRECTORY",
+        "value": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release"
+      }
+    ]
+  },
+  {
+    "backtrace": 355,
+    "command": [
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/python3.15",
+      "/home/runner/work/EONSim-new/EONSim-new/tests/verify_fsi_tube.py",
+      "--executable",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/eonsim",
+      "--mpiexec",
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/mpiexec",
+      "--work",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/fsi_tube",
+      "--group",
+      "tube"
+    ],
+    "name": "fsi_tube",
+    "properties": [
+      {
+        "name": "ENVIRONMENT",
+        "value": [
+          "OMP_NUM_THREADS=1",
+          "OPENBLAS_NUM_THREADS=1",
+          "MKL_NUM_THREADS=1"
+        ]
+      },
+      {
+        "name": "LABELS",
+        "value": [
+          "rank-1",
+          "rank-2",
+          "rank-4"
+        ]
+      },
+      {
+        "name": "PROCESSORS",
+        "value": 4
+      },
+      {
+        "name": "TIMEOUT",
+        "value": 1200.0
+      },
+      {
+        "name": "WORKING_DIRECTORY",
+        "value": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release"
+      }
+    ]
+  },
+  {
+    "backtrace": 359,
+    "command": [
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/python3.15",
+      "/home/runner/work/EONSim-new/EONSim-new/tests/verify_fsi_tube.py",
+      "--executable",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/eonsim",
+      "--mpiexec",
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/mpiexec",
+      "--work",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/fsi_tube_wall_support",
+      "--group",
+      "tube_wall_support"
+    ],
+    "name": "fsi_tube_wall_support",
+    "properties": [
+      {
+        "name": "ENVIRONMENT",
+        "value": [
+          "OMP_NUM_THREADS=1",
+          "OPENBLAS_NUM_THREADS=1",
+          "MKL_NUM_THREADS=1"
+        ]
+      },
+      {
+        "name": "LABELS",
+        "value": [
+          "rank-1",
+          "rank-2",
+          "rank-4"
+        ]
+      },
+      {
+        "name": "PROCESSORS",
+        "value": 4
+      },
+      {
+        "name": "TIMEOUT",
+        "value": 300.0
+      },
+      {
+        "name": "WORKING_DIRECTORY",
+        "value": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release"
+      }
+    ]
+  },
+  {
+    "backtrace": 363,
+    "command": [
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/python3.15",
+      "/home/runner/work/EONSim-new/EONSim-new/tests/verify_fsi_tube.py",
+      "--executable",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/eonsim",
+      "--mpiexec",
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/mpiexec",
+      "--work",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/fsi_tube_rcr",
+      "--group",
+      "tube_rcr"
+    ],
+    "name": "fsi_tube_rcr",
+    "properties": [
+      {
+        "name": "ENVIRONMENT",
+        "value": [
+          "OMP_NUM_THREADS=1",
+          "OPENBLAS_NUM_THREADS=1",
+          "MKL_NUM_THREADS=1"
+        ]
+      },
+      {
+        "name": "LABELS",
+        "value": [
+          "rank-1",
+          "rank-2",
+          "rank-4"
+        ]
+      },
+      {
+        "name": "PROCESSORS",
+        "value": 4
+      },
+      {
+        "name": "TIMEOUT",
+        "value": 300.0
+      },
+      {
+        "name": "WORKING_DIRECTORY",
+        "value": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release"
+      }
+    ]
+  },
+  {
+    "backtrace": 367,
+    "command": [
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/python3.15",
+      "/home/runner/work/EONSim-new/EONSim-new/tests/verify_fsi_tube.py",
+      "--executable",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/eonsim",
+      "--mpiexec",
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/mpiexec",
+      "--work",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/fsi_tube_rcr_response",
+      "--group",
+      "tube_rcr_response"
+    ],
+    "name": "fsi_tube_rcr_response",
+    "properties": [
+      {
+        "name": "ENVIRONMENT",
+        "value": [
+          "OMP_NUM_THREADS=1",
+          "OPENBLAS_NUM_THREADS=1",
+          "MKL_NUM_THREADS=1"
+        ]
+      },
+      {
+        "name": "LABELS",
+        "value": [
+          "rank-1",
+          "rank-2"
+        ]
+      },
+      {
+        "name": "PROCESSORS",
+        "value": 2
+      },
+      {
+        "name": "TIMEOUT",
+        "value": 300.0
+      },
+      {
+        "name": "WORKING_DIRECTORY",
+        "value": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release"
+      }
+    ]
+  },
+  {
+    "backtrace": 371,
+    "command": [
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/python3.15",
+      "/home/runner/work/EONSim-new/EONSim-new/tests/verify_fsi_block_efficiency.py",
+      "--executable",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/eonsim",
+      "--mpiexec",
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/mpiexec",
+      "--work",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/fsi_block_efficiency",
+      "--stage",
+      "quick"
+    ],
+    "name": "fsi_block_efficiency",
+    "properties": [
+      {
+        "name": "ENVIRONMENT",
+        "value": [
+          "OMP_NUM_THREADS=1",
+          "OPENBLAS_NUM_THREADS=1",
+          "MKL_NUM_THREADS=1"
+        ]
+      },
+      {
+        "name": "LABELS",
+        "value": [
+          "rank-1",
+          "rank-2"
+        ]
+      },
+      {
+        "name": "PROCESSORS",
+        "value": 2
+      },
+      {
+        "name": "TIMEOUT",
+        "value": 600.0
+      },
+      {
+        "name": "WORKING_DIRECTORY",
+        "value": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release"
+      }
+    ]
+  },
+  {
+    "backtrace": 375,
+    "command": [
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/python3.15",
+      "/home/runner/work/EONSim-new/EONSim-new/tests/verify_fsi_flow.py",
+      "--executable",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/eonsim",
+      "--mpiexec",
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/mpiexec",
+      "--work",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/fsi_flow"
+    ],
+    "name": "fsi_flow",
+    "properties": [
+      {
+        "name": "ENVIRONMENT",
+        "value": [
+          "OMP_NUM_THREADS=1",
+          "OPENBLAS_NUM_THREADS=1",
+          "MKL_NUM_THREADS=1"
+        ]
+      },
+      {
+        "name": "LABELS",
+        "value": [
+          "rank-1",
+          "rank-2"
+        ]
+      },
+      {
+        "name": "PROCESSORS",
+        "value": 2
+      },
+      {
+        "name": "TIMEOUT",
+        "value": 600.0
+      },
+      {
+        "name": "WORKING_DIRECTORY",
+        "value": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release"
+      }
+    ]
+  },
+  {
+    "backtrace": 379,
+    "command": [
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/python3.15",
+      "/home/runner/work/EONSim-new/EONSim-new/tests/verify_branched_fsi.py",
+      "--executable",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/eonsim",
+      "--mpiexec",
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/mpiexec",
+      "--work",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/fsi_branched_rcr"
+    ],
+    "name": "fsi_branched_rcr",
+    "properties": [
+      {
+        "name": "ENVIRONMENT",
+        "value": [
+          "OMP_NUM_THREADS=1",
+          "OPENBLAS_NUM_THREADS=1",
+          "MKL_NUM_THREADS=1"
+        ]
+      },
+      {
+        "name": "LABELS",
+        "value": [
+          "rank-1",
+          "rank-2"
+        ]
+      },
+      {
+        "name": "PROCESSORS",
+        "value": 2
+      },
+      {
+        "name": "TIMEOUT",
+        "value": 600.0
+      },
+      {
+        "name": "WORKING_DIRECTORY",
+        "value": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release"
+      }
+    ]
+  },
+  {
+    "backtrace": 383,
+    "command": [
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/python3.15",
+      "/home/runner/work/EONSim-new/EONSim-new/tests/verify_curved_fsi.py",
+      "--executable",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/eonsim",
+      "--mpiexec",
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/mpiexec",
+      "--mesh",
+      "8",
+      "1",
+      "3",
+      "--ranks",
+      "2",
+      "--steps",
+      "3",
+      "--work",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/fsi_curved_inlet"
+    ],
+    "name": "fsi_curved_inlet",
+    "properties": [
+      {
+        "name": "ENVIRONMENT",
+        "value": [
+          "OMP_NUM_THREADS=1",
+          "OPENBLAS_NUM_THREADS=1",
+          "MKL_NUM_THREADS=1"
+        ]
+      },
+      {
+        "name": "LABELS",
+        "value": [
+          "rank-1",
+          "rank-2"
+        ]
+      },
+      {
+        "name": "PROCESSORS",
+        "value": 2
+      },
+      {
+        "name": "TIMEOUT",
+        "value": 600.0
+      },
+      {
+        "name": "WORKING_DIRECTORY",
+        "value": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release"
+      }
+    ]
+  },
+  {
+    "backtrace": 387,
+    "command": [
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/python3.15",
+      "/home/runner/work/EONSim-new/EONSim-new/tests/verify_curved_fsi.py",
+      "--executable",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/eonsim",
+      "--mpiexec",
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/mpiexec",
+      "--mesh",
+      "8",
+      "1",
+      "3",
+      "--ranks",
+      "2",
+      "--sampled",
+      "--work",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/fsi_sampled_inlet"
+    ],
+    "name": "fsi_sampled_inlet",
+    "properties": [
+      {
+        "name": "ENVIRONMENT",
+        "value": [
+          "OMP_NUM_THREADS=1",
+          "OPENBLAS_NUM_THREADS=1",
+          "MKL_NUM_THREADS=1"
+        ]
+      },
+      {
+        "name": "LABELS",
+        "value": [
+          "rank-1",
+          "rank-2"
+        ]
+      },
+      {
+        "name": "PROCESSORS",
+        "value": 2
+      },
+      {
+        "name": "TIMEOUT",
+        "value": 600.0
+      },
+      {
+        "name": "WORKING_DIRECTORY",
+        "value": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release"
+      }
+    ]
+  },
+  {
+    "backtrace": 391,
+    "command": [
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/python3.15",
+      "/home/runner/work/EONSim-new/EONSim-new/tests/verify_fsi_metric.py",
+      "--executable",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/eonsim",
+      "--mpiexec",
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/mpiexec",
+      "--work",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/fsi_metric"
+    ],
+    "name": "fsi_metric_stabilization",
+    "properties": [
+      {
+        "name": "ENVIRONMENT",
+        "value": [
+          "OMP_NUM_THREADS=1",
+          "OPENBLAS_NUM_THREADS=1",
+          "MKL_NUM_THREADS=1"
+        ]
+      },
+      {
+        "name": "LABELS",
+        "value": [
+          "rank-1",
+          "rank-2"
+        ]
+      },
+      {
+        "name": "PROCESSORS",
+        "value": 2
+      },
+      {
+        "name": "TIMEOUT",
+        "value": 600.0
+      },
+      {
+        "name": "WORKING_DIRECTORY",
+        "value": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release"
+      }
+    ]
+  },
+  {
+    "backtrace": 395,
+    "command": [
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/python3.15",
+      "/home/runner/work/EONSim-new/EONSim-new/tests/verify_fsi_moving_port.py",
+      "--executable",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/eonsim",
+      "--mpiexec",
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/mpiexec",
+      "--work",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/fsi_moving_plane_rcr"
+    ],
+    "name": "fsi_moving_plane_rcr",
+    "properties": [
+      {
+        "name": "ENVIRONMENT",
+        "value": [
+          "OMP_NUM_THREADS=1",
+          "OPENBLAS_NUM_THREADS=1",
+          "MKL_NUM_THREADS=1"
+        ]
+      },
+      {
+        "name": "LABELS",
+        "value": [
+          "rank-1",
+          "rank-2"
+        ]
+      },
+      {
+        "name": "PROCESSORS",
+        "value": 2
+      },
+      {
+        "name": "TIMEOUT",
+        "value": 600.0
+      },
+      {
+        "name": "WORKING_DIRECTORY",
+        "value": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release"
+      }
+    ]
+  },
+  {
+    "backtrace": 399,
+    "command": [
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/python3.15",
+      "/home/runner/work/EONSim-new/EONSim-new/tests/verify_rcr_port_fsi.py",
+      "--executable",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/eonsim",
+      "--mpiexec",
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/mpiexec",
+      "--work",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/rcr_port_fsi"
+    ],
+    "name": "rcr_port_fsi",
+    "properties": [
+      {
+        "name": "ENVIRONMENT",
+        "value": [
+          "OMP_NUM_THREADS=1",
+          "OPENBLAS_NUM_THREADS=1",
+          "MKL_NUM_THREADS=1"
+        ]
+      },
+      {
+        "name": "LABELS",
+        "value": [
+          "core",
+          "rank-1",
+          "rank-2"
+        ]
+      },
+      {
+        "name": "PROCESSORS",
+        "value": 2
+      },
+      {
+        "name": "TIMEOUT",
+        "value": 600.0
+      },
+      {
+        "name": "WORKING_DIRECTORY",
+        "value": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release"
+      }
+    ]
+  },
+  {
+    "backtrace": 403,
+    "command": [
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/python3.15",
+      "/home/runner/work/EONSim-new/EONSim-new/tests/verify_fsi_advanced_pc.py",
+      "--executable",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/eonsim",
+      "--mpiexec",
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/mpiexec",
+      "--work",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/advanced_fsi_pc"
+    ],
+    "name": "advanced_fsi_pc",
+    "properties": [
+      {
+        "name": "ENVIRONMENT",
+        "value": [
+          "OMP_NUM_THREADS=1",
+          "OPENBLAS_NUM_THREADS=1",
+          "MKL_NUM_THREADS=1"
+        ]
+      },
+      {
+        "name": "LABELS",
+        "value": [
+          "core",
+          "rank-1",
+          "rank-2"
+        ]
+      },
+      {
+        "name": "PROCESSORS",
+        "value": 2
+      },
+      {
+        "name": "TIMEOUT",
+        "value": 900.0
+      },
+      {
+        "name": "WORKING_DIRECTORY",
+        "value": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release"
+      }
+    ]
+  },
+  {
+    "backtrace": 407,
+    "command": [
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/python3.15",
+      "/home/runner/work/EONSim-new/EONSim-new/tests/verify_fsi_multigrid.py",
+      "--executable",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/eonsim",
+      "--mpiexec",
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/mpiexec",
+      "--work",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/monolithic_fsi_physical"
+    ],
+    "name": "monolithic_fsi_physical",
+    "properties": [
+      {
+        "name": "ENVIRONMENT",
+        "value": [
+          "OMP_NUM_THREADS=1",
+          "OPENBLAS_NUM_THREADS=1",
+          "MKL_NUM_THREADS=1"
+        ]
+      },
+      {
+        "name": "LABELS",
+        "value": [
+          "core",
+          "rank-1",
+          "rank-2"
+        ]
+      },
+      {
+        "name": "PROCESSORS",
+        "value": 2
+      },
+      {
+        "name": "TIMEOUT",
+        "value": 1200.0
+      },
+      {
+        "name": "WORKING_DIRECTORY",
+        "value": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release"
+      }
+    ]
+  },
+  {
+    "backtrace": 411,
+    "command": [
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/python3.15",
+      "/home/runner/work/EONSim-new/EONSim-new/tests/verify_fsi_reservoir.py",
+      "--executable",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/eonsim",
+      "--mpiexec",
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/mpiexec",
+      "--work",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/fsi_reservoir_pressure"
+    ],
+    "name": "fsi_reservoir_pressure",
+    "properties": [
+      {
+        "name": "ENVIRONMENT",
+        "value": [
+          "OMP_NUM_THREADS=1",
+          "OPENBLAS_NUM_THREADS=1",
+          "MKL_NUM_THREADS=1"
+        ]
+      },
+      {
+        "name": "LABELS",
+        "value": [
+          "rank-1",
+          "rank-2"
+        ]
+      },
+      {
+        "name": "PROCESSORS",
+        "value": 2
+      },
+      {
+        "name": "TIMEOUT",
+        "value": 600.0
+      },
+      {
+        "name": "WORKING_DIRECTORY",
+        "value": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release"
+      }
+    ]
+  },
+  {
+    "backtrace": 415,
+    "command": [
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/python3.15",
+      "/home/runner/work/EONSim-new/EONSim-new/tests/verify_fsi_inlet.py",
+      "--executable",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/eonsim",
+      "--mpiexec",
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/mpiexec",
+      "--work",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/fsi_inlet"
+    ],
+    "name": "fsi_inlet",
+    "properties": [
+      {
+        "name": "ENVIRONMENT",
+        "value": [
+          "OMP_NUM_THREADS=1",
+          "OPENBLAS_NUM_THREADS=1",
+          "MKL_NUM_THREADS=1"
+        ]
+      },
+      {
+        "name": "LABELS",
+        "value": [
+          "rank-1"
+        ]
+      },
+      {
+        "name": "PROCESSORS",
+        "value": 2
+      },
+      {
+        "name": "TIMEOUT",
+        "value": 600.0
+      },
+      {
+        "name": "WORKING_DIRECTORY",
+        "value": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release"
+      }
+    ]
+  },
+  {
+    "backtrace": 435,
+    "command": [
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/python3.15",
+      "/home/runner/work/EONSim-new/EONSim-new/tests/verify_layout_policy.py",
+      "--executable",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/eonsim",
+      "--mpiexec",
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/mpiexec",
+      "--work",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/layout_policy_verification"
+    ],
+    "name": "layout_policy_verification",
+    "properties": [
+      {
+        "name": "ENVIRONMENT",
+        "value": [
+          "OMP_NUM_THREADS=1",
+          "OPENBLAS_NUM_THREADS=1",
+          "MKL_NUM_THREADS=1"
+        ]
+      },
+      {
+        "name": "LABELS",
+        "value": [
+          "core",
+          "rank-1",
+          "rank-2"
+        ]
+      },
+      {
+        "name": "PROCESSORS",
+        "value": 2
+      },
+      {
+        "name": "TIMEOUT",
+        "value": 120.0
+      },
+      {
+        "name": "WORKING_DIRECTORY",
+        "value": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release"
+      }
+    ]
+  },
+  {
+    "backtrace": 443,
+    "command": [
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/python3.15",
+      "/home/runner/work/EONSim-new/EONSim-new/tests/verify_scalar2d.py",
+      "--executable",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/eonsim",
+      "--mpiexec",
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/mpiexec",
+      "--checks",
+      "space",
+      "--work",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/scalar2d_space"
+    ],
+    "name": "scalar2d_space",
+    "properties": [
+      {
+        "name": "ENVIRONMENT",
+        "value": [
+          "OMP_NUM_THREADS=1",
+          "OPENBLAS_NUM_THREADS=1",
+          "MKL_NUM_THREADS=1"
+        ]
+      },
+      {
+        "name": "LABELS",
+        "value": [
+          "core",
+          "rank-1",
+          "rank-2",
+          "rank-4"
+        ]
+      },
+      {
+        "name": "PROCESSORS",
+        "value": 4
+      },
+      {
+        "name": "TIMEOUT",
+        "value": 300.0
+      },
+      {
+        "name": "WORKING_DIRECTORY",
+        "value": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release"
+      }
+    ]
+  },
+  {
+    "backtrace": 447,
+    "command": [
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/python3.15",
+      "/home/runner/work/EONSim-new/EONSim-new/tests/verify_scalar2d.py",
+      "--executable",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/eonsim",
+      "--mpiexec",
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/mpiexec",
+      "--checks",
+      "time",
+      "--work",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/scalar2d_time"
+    ],
+    "name": "scalar2d_time",
+    "properties": [
+      {
+        "name": "ENVIRONMENT",
+        "value": [
+          "OMP_NUM_THREADS=1",
+          "OPENBLAS_NUM_THREADS=1",
+          "MKL_NUM_THREADS=1"
+        ]
+      },
+      {
+        "name": "LABELS",
+        "value": [
+          "core",
+          "rank-1",
+          "rank-2",
+          "rank-4"
+        ]
+      },
+      {
+        "name": "PROCESSORS",
+        "value": 4
+      },
+      {
+        "name": "TIMEOUT",
+        "value": 300.0
+      },
+      {
+        "name": "WORKING_DIRECTORY",
+        "value": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release"
+      }
+    ]
+  },
+  {
+    "backtrace": 451,
+    "command": [
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/python3.15",
+      "/home/runner/work/EONSim-new/EONSim-new/tests/verify_scalar2d.py",
+      "--executable",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/eonsim",
+      "--mpiexec",
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/mpiexec",
+      "--checks",
+      "failure",
+      "--work",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/scalar2d_failure"
+    ],
+    "name": "scalar2d_failure",
+    "properties": [
+      {
+        "name": "ENVIRONMENT",
+        "value": [
+          "OMP_NUM_THREADS=1",
+          "OPENBLAS_NUM_THREADS=1",
+          "MKL_NUM_THREADS=1"
+        ]
+      },
+      {
+        "name": "LABELS",
+        "value": [
+          "core",
+          "mpi-failure",
+          "rank-1",
+          "rank-2",
+          "rank-4"
+        ]
+      },
+      {
+        "name": "PROCESSORS",
+        "value": 4
+      },
+      {
+        "name": "TIMEOUT",
+        "value": 300.0
+      },
+      {
+        "name": "WORKING_DIRECTORY",
+        "value": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release"
+      }
+    ]
+  },
+  {
+    "backtrace": 471,
+    "command": [
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/python3.15",
+      "/home/runner/work/EONSim-new/EONSim-new/tests/verify_fsi_pressure.py",
+      "--executable",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/eonsim",
+      "--mpiexec",
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/mpiexec",
+      "--checks",
+      "state",
+      "--work",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/fsi_pressure_state"
+    ],
+    "name": "fsi_pressure_state",
+    "properties": [
+      {
+        "name": "ENVIRONMENT",
+        "value": [
+          "OMP_NUM_THREADS=1",
+          "OPENBLAS_NUM_THREADS=1",
+          "MKL_NUM_THREADS=1"
+        ]
+      },
+      {
+        "name": "LABELS",
+        "value": [
+          "core",
+          "rank-1",
+          "rank-2"
+        ]
+      },
+      {
+        "name": "PROCESSORS",
+        "value": 2
+      },
+      {
+        "name": "TIMEOUT",
+        "value": 1200.0
+      },
+      {
+        "name": "WORKING_DIRECTORY",
+        "value": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release"
+      }
+    ]
+  },
+  {
+    "backtrace": 475,
+    "command": [
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/python3.15",
+      "/home/runner/work/EONSim-new/EONSim-new/tests/verify_fsi_pressure.py",
+      "--executable",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/eonsim",
+      "--mpiexec",
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/mpiexec",
+      "--checks",
+      "convergence",
+      "--work",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/fsi_pressure_convergence"
+    ],
+    "name": "fsi_pressure_convergence",
+    "properties": [
+      {
+        "name": "ENVIRONMENT",
+        "value": [
+          "OMP_NUM_THREADS=1",
+          "OPENBLAS_NUM_THREADS=1",
+          "MKL_NUM_THREADS=1"
+        ]
+      },
+      {
+        "name": "LABELS",
+        "value": [
+          "core",
+          "rank-1",
+          "rank-2"
+        ]
+      },
+      {
+        "name": "PROCESSORS",
+        "value": 2
+      },
+      {
+        "name": "TIMEOUT",
+        "value": 1200.0
+      },
+      {
+        "name": "WORKING_DIRECTORY",
+        "value": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release"
+      }
+    ]
+  },
+  {
+    "backtrace": 507,
+    "command": [
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/python3.15",
+      "/home/runner/work/EONSim-new/EONSim-new/tests/verify_fsi_coo.py",
+      "--executable",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/eonsim",
+      "--mpiexec",
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/mpiexec",
+      "--work",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/fsi_coo_verification",
+      "--threads",
+      "2",
+      "--overlap"
+    ],
+    "name": "fsi_coo_verification",
+    "properties": [
+      {
+        "name": "ENVIRONMENT",
+        "value": [
+          "OMP_NUM_THREADS=1",
+          "OPENBLAS_NUM_THREADS=1",
+          "MKL_NUM_THREADS=1"
+        ]
+      },
+      {
+        "name": "LABELS",
+        "value": [
+          "rank-1",
+          "rank-2"
+        ]
+      },
+      {
+        "name": "PROCESSORS",
+        "value": 4
+      },
+      {
+        "name": "TIMEOUT",
+        "value": 600.0
+      },
+      {
+        "name": "WORKING_DIRECTORY",
+        "value": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release"
+      }
+    ]
+  },
+  {
+    "backtrace": 559,
+    "command": [
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/python3.15",
+      "/home/runner/work/EONSim-new/EONSim-new/tests/verify_domains.py",
+      "--executable",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/eonsim",
+      "--mpiexec",
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/mpiexec",
+      "--work",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/domains_verification"
+    ],
+    "name": "domains_verification",
+    "properties": [
+      {
+        "name": "ENVIRONMENT",
+        "value": [
+          "OMP_NUM_THREADS=1",
+          "OPENBLAS_NUM_THREADS=1",
+          "MKL_NUM_THREADS=1"
+        ]
+      },
+      {
+        "name": "LABELS",
+        "value": [
+          "rank-1",
+          "rank-2"
+        ]
+      },
+      {
+        "name": "TIMEOUT",
+        "value": 240.0
+      },
+      {
+        "name": "WORKING_DIRECTORY",
+        "value": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release"
+      }
+    ]
+  },
+  {
+    "backtrace": 571,
+    "command": [
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/python3.15",
+      "/home/runner/work/EONSim-new/EONSim-new/scripts/study_rigid_tube.py",
+      "--executable",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/eonsim",
+      "--mpiexec",
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/mpiexec",
+      "--work",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/rigid_tube_verification"
+    ],
+    "name": "rigid_tube_verification",
+    "properties": [
+      {
+        "name": "ENVIRONMENT",
+        "value": [
+          "OMP_NUM_THREADS=1",
+          "OPENBLAS_NUM_THREADS=1",
+          "MKL_NUM_THREADS=1"
+        ]
+      },
+      {
+        "name": "LABELS",
+        "value": [
+          "rank-1",
+          "rank-2"
+        ]
+      },
+      {
+        "name": "PROCESSORS",
+        "value": 2
+      },
+      {
+        "name": "TIMEOUT",
+        "value": 300.0
+      },
+      {
+        "name": "WORKING_DIRECTORY",
+        "value": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release"
+      }
+    ]
+  },
+  {
+    "backtrace": 575,
+    "command": [
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/python3.15",
+      "/home/runner/work/EONSim-new/EONSim-new/tests/verify_womersley.py",
+      "--executable",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/eonsim",
+      "--mpiexec",
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/mpiexec",
+      "--work",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/womersley_flow"
+    ],
+    "name": "womersley_flow",
+    "properties": [
+      {
+        "name": "ENVIRONMENT",
+        "value": [
+          "OMP_NUM_THREADS=1",
+          "OPENBLAS_NUM_THREADS=1",
+          "MKL_NUM_THREADS=1"
+        ]
+      },
+      {
+        "name": "LABELS",
+        "value": [
+          "rank-1",
+          "rank-2"
+        ]
+      },
+      {
+        "name": "PROCESSORS",
+        "value": 2
+      },
+      {
+        "name": "TIMEOUT",
+        "value": 180.0
+      },
+      {
+        "name": "WORKING_DIRECTORY",
+        "value": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release"
+      }
+    ]
+  },
+  {
+    "backtrace": 587,
+    "command": [
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/python3.15",
+      "/home/runner/work/EONSim-new/EONSim-new/tests/verify_elastic_fsi.py",
+      "--executable",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/eonsim",
+      "--mpiexec",
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/mpiexec",
+      "--case",
+      "/home/runner/work/EONSim-new/EONSim-new/cases/fsi/elastic.yaml",
+      "--work",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/elastic_fsi_verification"
+    ],
+    "name": "elastic_fsi_verification",
+    "properties": [
+      {
+        "name": "ENVIRONMENT",
+        "value": [
+          "OMP_NUM_THREADS=1",
+          "OPENBLAS_NUM_THREADS=1",
+          "MKL_NUM_THREADS=1"
+        ]
+      },
+      {
+        "name": "LABELS",
+        "value": [
+          "rank-1",
+          "rank-2"
+        ]
+      },
+      {
+        "name": "TIMEOUT",
+        "value": 240.0
+      },
+      {
+        "name": "WORKING_DIRECTORY",
+        "value": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release"
+      }
+    ]
+  },
+  {
+    "backtrace": 591,
+    "command": [
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/python3.15",
+      "/home/runner/work/EONSim-new/EONSim-new/tests/verify_fsi.py",
+      "--executable",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/eonsim",
+      "--mpiexec",
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/mpiexec",
+      "--case",
+      "/home/runner/work/EONSim-new/EONSim-new/cases/fsi/rigid.yaml",
+      "--work",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/fsi_verification"
+    ],
+    "name": "rigid_fsi_verification",
+    "properties": [
+      {
+        "name": "ENVIRONMENT",
+        "value": [
+          "OMP_NUM_THREADS=1",
+          "OPENBLAS_NUM_THREADS=1",
+          "MKL_NUM_THREADS=1"
+        ]
+      },
+      {
+        "name": "LABELS",
+        "value": [
+          "core",
+          "rank-1",
+          "rank-2"
+        ]
+      },
+      {
+        "name": "TIMEOUT",
+        "value": 240.0
+      },
+      {
+        "name": "WORKING_DIRECTORY",
+        "value": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release"
+      }
+    ]
+  },
+  {
+    "backtrace": 599,
+    "command": [
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/python3.15",
+      "/home/runner/work/EONSim-new/EONSim-new/tests/verify_solid.py",
+      "--executable",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/eonsim",
+      "--mpiexec",
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/mpiexec",
+      "--case",
+      "/home/runner/work/EONSim-new/EONSim-new/cases/solid",
+      "--work",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/solid_verification"
+    ],
+    "name": "solid_verification",
+    "properties": [
+      {
+        "name": "ENVIRONMENT",
+        "value": [
+          "OMP_NUM_THREADS=1",
+          "OPENBLAS_NUM_THREADS=1",
+          "MKL_NUM_THREADS=1"
+        ]
+      },
+      {
+        "name": "LABELS",
+        "value": [
+          "core",
+          "rank-1",
+          "rank-2"
+        ]
+      },
+      {
+        "name": "TIMEOUT",
+        "value": 180.0
+      },
+      {
+        "name": "WORKING_DIRECTORY",
+        "value": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release"
+      }
+    ]
+  },
+  {
+    "backtrace": 603,
+    "command": [
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/python3.15",
+      "/home/runner/work/EONSim-new/EONSim-new/tests/verify_lame_wall.py",
+      "--executable",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/eonsim",
+      "--mpiexec",
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/mpiexec",
+      "--work",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/lame_wall"
+    ],
+    "name": "lame_wall",
+    "properties": [
+      {
+        "name": "ENVIRONMENT",
+        "value": [
+          "OMP_NUM_THREADS=1",
+          "OPENBLAS_NUM_THREADS=1",
+          "MKL_NUM_THREADS=1"
+        ]
+      },
+      {
+        "name": "LABELS",
+        "value": [
+          "core",
+          "rank-1",
+          "rank-2"
+        ]
+      },
+      {
+        "name": "PROCESSORS",
+        "value": 2
+      },
+      {
+        "name": "TIMEOUT",
+        "value": 180.0
+      },
+      {
+        "name": "WORKING_DIRECTORY",
+        "value": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release"
+      }
+    ]
+  },
+  {
+    "backtrace": 607,
+    "command": [
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/python3.15",
+      "/home/runner/work/EONSim-new/EONSim-new/tests/verify_fluid.py",
+      "--executable",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/eonsim",
+      "--mpiexec",
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/mpiexec",
+      "--work",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/fluid_verification"
+    ],
+    "name": "fluid_verification",
+    "properties": [
+      {
+        "name": "ENVIRONMENT",
+        "value": [
+          "OMP_NUM_THREADS=1",
+          "OPENBLAS_NUM_THREADS=1",
+          "MKL_NUM_THREADS=1"
+        ]
+      },
+      {
+        "name": "LABELS",
+        "value": [
+          "core",
+          "rank-1",
+          "rank-2"
+        ]
+      },
+      {
+        "name": "TIMEOUT",
+        "value": 180.0
+      },
+      {
+        "name": "WORKING_DIRECTORY",
+        "value": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release"
+      }
+    ]
+  },
+  {
+    "backtrace": 611,
+    "command": [
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/python3.15",
+      "/home/runner/work/EONSim-new/EONSim-new/tests/verify_poisson.py",
+      "--executable",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/eonsim",
+      "--case",
+      "/home/runner/work/EONSim-new/EONSim-new/cases/poisson/case.yaml",
+      "--work",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/verification"
+    ],
+    "name": "poisson_verification",
+    "properties": [
+      {
+        "name": "ENVIRONMENT",
+        "value": [
+          "OMP_NUM_THREADS=1",
+          "OPENBLAS_NUM_THREADS=1",
+          "MKL_NUM_THREADS=1"
+        ]
+      },
+      {
+        "name": "LABELS",
+        "value": [
+          "core",
+          "rank-1"
+        ]
+      },
+      {
+        "name": "TIMEOUT",
+        "value": 90.0
+      },
+      {
+        "name": "WORKING_DIRECTORY",
+        "value": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release"
+      }
+    ]
+  },
+  {
+    "backtrace": 615,
+    "command": [
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/python3.15",
+      "/home/runner/work/EONSim-new/EONSim-new/tests/verify_parallel.py",
+      "--executable",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/eonsim",
+      "--mpiexec",
+      "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/mpiexec",
+      "--case",
+      "/home/runner/work/EONSim-new/EONSim-new/cases/poisson/case.yaml",
+      "--work",
+      "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/parallel_verification"
+    ],
+    "name": "poisson_parallel",
+    "properties": [
+      {
+        "name": "ENVIRONMENT",
+        "value": [
+          "OMP_NUM_THREADS=1",
+          "OPENBLAS_NUM_THREADS=1",
+          "MKL_NUM_THREADS=1"
+        ]
+      },
+      {
+        "name": "LABELS",
+        "value": [
+          "core",
+          "rank-1",
+          "rank-2"
+        ]
+      },
+      {
+        "name": "TIMEOUT",
+        "value": 120.0
+      },
+      {
+        "name": "WORKING_DIRECTORY",
+        "value": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release"
+      }
+    ]
+  }
+]

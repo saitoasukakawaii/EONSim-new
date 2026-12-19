@@ -1,0 +1,7 @@
+diff --git a/src/mesh/mesh_import.cpp b/src/mesh/mesh_import.cpp
+index 6330fa84179f875247289edb3dd25fb79f830f73..b1057a0599007a6c69ff01786ae232aa0d1108f5 100644
+--- a/src/mesh/mesh_import.cpp
++++ b/src/mesh/mesh_import.cpp
+@@ -39 +39 @@ CellType topology(int code) {
+-        case 5:return CellType::hex8; case 6:return CellType::prism6; }
++        case 5:return CellType::hex8; }

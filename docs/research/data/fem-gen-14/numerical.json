@@ -1,0 +1,213 @@
+{
+  "schema": "fem-gen-14-time-robin-local-compact-v1",
+  "status": "passed",
+  "first_attempt": true,
+  "candidate_sha256": "71df8ee9a23545ea61903c2f7b5ad47908788a70ab983805fbcd9cb4323dc71a",
+  "unit_tests": {
+    "passed": 9,
+    "failed": 0
+  },
+  "cases": {
+    "total": 10,
+    "transient": 8,
+    "steady": 2
+  },
+  "commands": {
+    "total": 20,
+    "passed": 20,
+    "failed": 0
+  },
+  "comparisons": {
+    "accepted_transient_steps": 86,
+    "endpoint_and_steady_states": 88,
+    "field_and_rate_scalar_pairs": 1784,
+    "field_and_rate_max_abs": 4.440892098500626e-10,
+    "p1_q1_max_abs": 1.0955680807001045e-12,
+    "p2_max_abs": 4.440892098500626e-10,
+    "diagnostic_values": 302,
+    "diagnostic_max_abs": 2.141398169897002e-12,
+    "storage_balances": 44,
+    "storage_balance_max_abs": 4.3520742565306136e-14,
+    "mpi_scalar_pairs": 99,
+    "mpi_max_abs": 1.3322676295501878e-15,
+    "reference_only_counterfactuals": 27,
+    "counterfactual_min_gap": 0.0035166100883134987
+  },
+  "tolerances": {
+    "p1_q1": 2e-09,
+    "p2": 2e-08,
+    "diagnostics_and_balance": 2e-09,
+    "clock": 2e-14,
+    "counterfactual_gap_lower_bound": 2e-06
+  },
+  "scenarios": [
+    {
+      "case": "p1-be-mpi1",
+      "ranks": 1,
+      "scheme": "be",
+      "accepted_steps": 11,
+      "cell_types": [
+        5
+      ],
+      "field_and_rate_max_abs": 2.220446049250313e-15,
+      "diagnostic_max_abs": 5.46229728115577e-14,
+      "storage_balance_max_abs": 1.6653345369377348e-14,
+      "reference_only_sensitivity": {
+        "frozen_robin": 0.7413743643710248,
+        "robin_in_history": 33504603.80775447
+      }
+    },
+    {
+      "case": "p1-be-mpi2",
+      "ranks": 2,
+      "scheme": "be",
+      "accepted_steps": 11,
+      "cell_types": [
+        5
+      ],
+      "field_and_rate_max_abs": 2.4424906541753444e-15,
+      "diagnostic_max_abs": 3.68594044175552e-14,
+      "storage_balance_max_abs": 2.7533531010703882e-14,
+      "reference_only_sensitivity": {
+        "frozen_robin": 0.7413743643710247,
+        "robin_in_history": 33504603.807754442
+      }
+    },
+    {
+      "case": "q1-alpha",
+      "ranks": 2,
+      "scheme": "generalized_alpha",
+      "accepted_steps": 11,
+      "cell_types": [
+        9
+      ],
+      "field_and_rate_max_abs": 1.3322676295501878e-13,
+      "diagnostic_max_abs": 2.398081733190338e-14,
+      "storage_balance_max_abs": 2.220446049250313e-14,
+      "reference_only_sensitivity": {
+        "frozen_robin": 6.306735425623678,
+        "robin_in_history": 2282131655.1964035,
+        "omitted_event_restart": 0.7314459984806492,
+        "robin_at_endpoint": 3.0604280392371965
+      }
+    },
+    {
+      "case": "mixed-bdf2",
+      "ranks": 2,
+      "scheme": "bdf2",
+      "accepted_steps": 11,
+      "cell_types": [
+        5,
+        9
+      ],
+      "field_and_rate_max_abs": 2.886579864025407e-15,
+      "diagnostic_max_abs": 5.617728504603292e-14,
+      "storage_balance_max_abs": 4.3520742565306136e-14,
+      "reference_only_sensitivity": {
+        "frozen_robin": 0.6605344242916759,
+        "robin_in_history": 146627395.21838832,
+        "omitted_event_restart": 0.03434689997928331
+      }
+    },
+    {
+      "case": "p2-alpha",
+      "ranks": 2,
+      "scheme": "generalized_alpha",
+      "accepted_steps": 11,
+      "cell_types": [
+        22
+      ],
+      "field_and_rate_max_abs": 4.440892098500626e-10,
+      "diagnostic_max_abs": 1.8141044222375058e-13,
+      "storage_balance_max_abs": null,
+      "reference_only_sensitivity": {
+        "frozen_robin": 6.788676828150659,
+        "robin_in_history": 6018631428.922768,
+        "omitted_event_restart": 0.9607657777478358,
+        "robin_at_endpoint": 3.794767080235106
+      }
+    },
+    {
+      "case": "p2-bdf2",
+      "ranks": 2,
+      "scheme": "bdf2",
+      "accepted_steps": 11,
+      "cell_types": [
+        22
+      ],
+      "field_and_rate_max_abs": 1.2862599874097214e-11,
+      "diagnostic_max_abs": 2.682298827494378e-13,
+      "storage_balance_max_abs": null,
+      "reference_only_sensitivity": {
+        "frozen_robin": 0.665384635066003,
+        "robin_in_history": 414399189.7982654,
+        "omitted_event_restart": 0.028085236815246217
+      }
+    },
+    {
+      "case": "q1-mms-alpha",
+      "ranks": 2,
+      "scheme": "generalized_alpha",
+      "accepted_steps": 10,
+      "cell_types": [
+        9
+      ],
+      "field_and_rate_max_abs": 1.0955680807001045e-12,
+      "diagnostic_max_abs": 1.8740564655672642e-13,
+      "storage_balance_max_abs": null,
+      "reference_only_sensitivity": {
+        "frozen_robin": 16.009837374359797,
+        "robin_in_history": 778340457.507126,
+        "omitted_event_restart": 0.04364353161719414,
+        "robin_at_endpoint": 7.376635918508663,
+        "frozen_robin_in_mms": 20.463949273472366
+      }
+    },
+    {
+      "case": "p2-mms-bdf2",
+      "ranks": 2,
+      "scheme": "bdf2",
+      "accepted_steps": 10,
+      "cell_types": [
+        22
+      ],
+      "field_and_rate_max_abs": 2.4297008849316626e-11,
+      "diagnostic_max_abs": 2.141398169897002e-12,
+      "storage_balance_max_abs": null,
+      "reference_only_sensitivity": {
+        "frozen_robin": 1.5611173917747192,
+        "robin_in_history": 122930660.23680133,
+        "omitted_event_restart": 0.0035166100883134987,
+        "frozen_robin_in_mms": 2.1444592606580875
+      }
+    },
+    {
+      "case": "steady-all-robin-closed",
+      "ranks": 2,
+      "field_max_abs": 2.4406595571729245e-17,
+      "effective_robin_positive_at_origin": false,
+      "integral": 9.906897351086297e-18,
+      "boundary_balance_abs": 6.245004513516506e-17
+    },
+    {
+      "case": "steady-positive-robin-origin",
+      "ranks": 2,
+      "field_max_abs": 5.329070518200751e-15,
+      "effective_robin_positive_at_origin": true,
+      "integral": 1.9999999999999953,
+      "boundary_balance_abs": 1.0658141036401503e-14
+    }
+  ],
+  "files_sha256": {
+    "tests/verify_scalar_time_robin.py": "152dc430bc5320e459156f5b90eb10018b3e04c1bbf3d9e45a200f45c92a855c",
+    "tests/test_scalar_time_robin_reference.py": "c6668c7f58c2bca25598cee8a03f9b9fa776bbfa0f83eb3c77273f7eba8469ac",
+    "cases/scalar2d/time_robin.yaml": "b0035c307c8d2ab7c572948636146d6579a255dd492c2452cc072d10c24524fb"
+  },
+  "evidence_sha256": "0cf5487f4523d188571ba5cd1bba4a109fa688bbd7aead89516d7d3e147eb9e8",
+  "production_source": {
+    "commit": "4b9e6d8b8c1f04a03accffd27661ee8868e67d09",
+    "tree": "6783947a834d4ba8bba6b073c0eb55753d1919ed",
+    "mode": "Release",
+    "petsc": "3.23.7"
+  }
+}

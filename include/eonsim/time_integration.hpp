@@ -36,11 +36,17 @@ struct TimeHistory {
     std::vector<double> previous;
     double previous_dt=0;
     explicit TimeHistory(std::size_t size):previous(size,0) {}
-    std::vector<double> reference(const std::vector<double>& accepted,const TimeDerivative& derivative) const {
+    void reference_into(const std::vector<double>& accepted,const TimeDerivative& derivative,
+        std::vector<double>& result) const {
         if(accepted.size()!=previous.size()) throw std::runtime_error("Time history size mismatch");
-        auto result=accepted;
-        if(derivative.order==2) for(std::size_t i=0;i<result.size();++i)
+        if(derivative.order!=2) { result=accepted; return; }
+        result.resize(accepted.size());
+        for(std::size_t i=0;i<result.size();++i)
             result[i]=derivative.reference(accepted[i],previous[i]);
+    }
+    std::vector<double> reference(const std::vector<double>& accepted,const TimeDerivative& derivative) const {
+        std::vector<double> result;
+        reference_into(accepted,derivative,result);
         return result;
     }
     void commit(const std::vector<double>& accepted,double h) {
@@ -96,6 +102,11 @@ struct AlphaStep {
     double displacement_reference(double d,double v,double a) const {
         if(!(p.beta>0)) throw std::runtime_error("Displacement mapping requires second-order alpha parameters");
         return d+h*(p.alpha_f-p.beta/p.gamma)*v+p.alpha_f*h*h*(.5-p.beta/p.gamma)*a;
+    }
+    /// Gradient only. The element adds displacement_dt()*stage_velocity.
+    double relative_displacement_reference(double d,double v,double a,
+            double d0,double v0,double a0,double stage_velocity0) const {
+        return displacement_reference(d-d0,v-v0,a-a0)-displacement_dt()*stage_velocity0;
     }
 };
 }

@@ -1,4 +1,23 @@
+#include "../src/algebra/multigrid/patch_energy.hpp"
+#include <iostream>
+using eonsim::fsi_mg_detail::patch_energy_delta;
+
+static int patch_energy_checks() {
+    const auto d=patch_energy_delta(2,1,2,{2,1,1,2},{1,-1},{3,1,1,5});
+    const double expected[]={-1,2,1,-2};
+    for (int i=0;i<4;++i) if (std::abs(d[i]-expected[i])>1e-13) return 1;
+    if (patch_energy_delta(1,0,1,{1},{},{1})[0]!=0) return 2;
+    try { patch_energy_delta(1,1,1,{-1},{1},{1}); return 3; }
+    catch (const std::domain_error&) {}
+    try { patch_energy_delta(2,1,1,{1,0,1,1},{1,0},{1,1}); return 4; }
+    catch (const std::invalid_argument&) {}
+    try { patch_energy_delta(1,1,1,{1},{},{1}); return 5; }
+    catch (const std::invalid_argument&) {}
+    return 0;
+}
+
 #include "eonsim/monolithic_fsi_mg.hpp"
+#include "../src/algebra/multigrid/coarse_space.hpp"
 #include <algorithm>
 #include <cmath>
 #include <iostream>
@@ -747,6 +766,9 @@ void verify_solid_return(MPI_Comm comm,bool iterative,bool scaling,bool near_nul
         check(comm,query_monolithic_fsi_mg_stats(pc,refreshed)&&
             refreshed.solid_near_null_modes==initial.solid_near_null_modes,
             "Structural near-nullspace was lost or changed during numeric refresh");
+        check(comm,refreshed.solid_near_null_builds==
+              (iterative&&near_nullspace?refreshed.hierarchy_rebuilds:0),
+              "Structural rigid modes must be built exactly once per enabled hierarchy generation");
         EONSIM_PETSC(VecSet(b.get(),1.));
         EONSIM_PETSC(PCApply(pc,b.get(),x.get()));
         EONSIM_PETSC(MatMult(problem.matrix.get(),x.get(),r.get()));
@@ -759,6 +781,31 @@ void verify_solid_return(MPI_Comm comm,bool iterative,bool scaling,bool near_nul
                 valid=valid&&std::abs(value[i-problem.begin])<1e-10;
         EONSIM_PETSC(VecRestoreArrayRead(r.get(),&value));
         check(comm,valid,"Solid principal correction left a free structure or constraint residual");
+    }
+}
+
+void verify_complement_energy(MPI_Comm comm) {
+    PetscOwner<Mat,MatDestroy> matrix;
+    EONSIM_PETSC(MatCreateSeqDense(PETSC_COMM_SELF,4,4,nullptr,matrix.put()));
+    const PetscInt indices[]={0,1,2,3};
+    const PetscScalar coefficients[]={1., .1, 0., 0., 1., -.1, 0., 0.,
+                                       0., 0., 1., .5, 0., 0., 1., -.5};
+    EONSIM_PETSC(MatSetValues(matrix.get(),4,indices,4,indices,coefficients,INSERT_VALUES));
+    EONSIM_PETSC(MatAssemblyBegin(matrix.get(),MAT_FINAL_ASSEMBLY));
+    EONSIM_PETSC(MatAssemblyEnd(matrix.get(),MAT_FINAL_ASSEMBLY));
+    // B^T B = diag(2,.02,2,.5). Projecting its lowest unconstrained mode
+    // off (e1+e2)/sqrt(2) gives energy 1.01. In the complement the true
+    // minimizer is e4 with energy .5. Both methods get exactly one slot.
+    const double h=std::sqrt(.5);
+    for(bool complement:{false,true}) {
+        std::vector<std::vector<double>> basis={{h,h,0.,0.}};
+        const auto count=fsi_mg_detail::spectral_enrichment(matrix.get(),0,{0,1,2,3},1,.3,basis,complement);
+        check(comm,count==1&&basis.size()==2,"Spectral enrichment missed the available slot");
+        const auto& q=basis.back();
+        const double energy=2*q[0]*q[0]+.02*q[1]*q[1]+2*q[2]*q[2]+.5*q[3]*q[3];
+        check(comm,std::abs(energy-(complement?.5:1.01))<1e-12&&
+            std::abs(q[0]+q[1])<1e-12&&std::abs(fsi_mg_detail::dot(q,q)-1.)<1e-12,
+            "Coarse spectral mode violated the independently known energy, orthogonality or norm");
     }
 }
 
@@ -806,6 +853,7 @@ void run(MPI_Comm comm) {
     verify_compressed_pressure_image(comm,false);
     verify_compressed_pressure_image(comm,true);
     if(image_only) return;
+    verify_complement_energy(comm);
     verify_saddle_extensions(comm,false);
     verify_saddle_extensions(comm,true);
     verify_adaptive_hierarchy(comm);
@@ -841,7 +889,10 @@ void run(MPI_Comm comm) {
 int main(int argc,char** argv) {
     PetscInitialize(&argc,&argv,nullptr,nullptr);
     int result=0;
-    try {run(PETSC_COMM_WORLD);}
+    try {
+        if(patch_energy_checks()) throw std::runtime_error("Patch energy verification failed");
+        run(PETSC_COMM_WORLD);
+    }
     catch(const std::exception& error) {std::cerr<<"Monolithic FSI MG verification failed: "<<error.what()<<'\n';result=1;}
     PetscFinalize(); return result;
 }

@@ -22,6 +22,7 @@
     {"work": "frozen Schur design, replay implementation, tests and code review", "model": "gpt-6.2-astra", "reasoning_effort": "ultra"},
     {"work": "build, test execution, Slurm submission, monitoring and raw data collection", "model": "gpt-6.2-sol", "reasoning_effort": "low"},
     {"work": "independent startup reconstruction and comparison", "model": "gpt-6.2-sol", "reasoning_effort": "ultra"},
-    {"work": "independent Schur reconstruction and comparison", "model": "gpt-6.2-sol", "reasoning_effort": "ultra"}
+    {"work": "independent Schur reconstruction and comparison", "model": "gpt-6.2-sol", "reasoning_effort": "ultra"},
+    {"work": "independent final source review of startup, retry, frozen capture and replay", "model": "gpt-6.2-astra", "reasoning_effort": "ultra", "reviewed_commit": "7187d720b23829281be18eb313513eb5ebf3115e"}
   ]
 }

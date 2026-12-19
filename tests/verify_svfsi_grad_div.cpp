@@ -38,6 +38,7 @@ void verify_config(const std::filesystem::path& sample) {
     require(parse(model+"\n  svfsi_grad_div: true"),"Explicit true ignored");
     require(!parse(model+"\n  svfsi_grad_div: false"),"Explicit false ignored");
     for(const auto& bad:{std::string("  stabilization_model: volume\n  svfsi_grad_div: true"),
+                         std::string("  stabilization_model: svfsi_vms\n  svfsi_grad_div: true"),
                          model+"\n  svfsi_grad_div: nonsense",model+"\n  svfsi_grad_div: true\n  grad_div_viscosity: 1"}) {
         bool rejected=false;
         try {(void)parse(bad);} catch(const std::exception&) {rejected=true;}
@@ -80,6 +81,11 @@ void verify_cell(const std::filesystem::path& path) {
     }
     const auto baseline=fsi_element(data,x);
     data.svfsi_grad_div_dt=h;
+    auto incompatible=data;
+    incompatible.residual_vms=true;
+    bool mixed=false;
+    try { (void)fsi_element_residual(incompatible,x); } catch(const std::runtime_error&) { mixed=true; }
+    require(mixed,"Incompatible VMS and svFSI grad-div terms accepted");
     const auto result=fsi_element(data,x);
     const auto residual=fsi_element_residual(data,x);
     // Recorded in receipts/1-common/103000.{svfsi,eon-volume}.txt at the

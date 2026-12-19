@@ -7,6 +7,7 @@ struct DeflatedFgmresStats {
     PetscInt capacity=0,vectors=0,refreshes=0,projections=0,applications=0;
     PetscInt projected_applications=0,candidates=0,rank_drops=0,spectral_updates=0;
     PetscInt operator_actions=0,projection_reductions=0,failure_reductions=0;
+    PetscInt batched_norms=0; ///< Initial QR column norms queued with their first multi-dot.
     double smallest_retained_response=0,largest_retained_response=0;
 };
 /** Install after the original PC recipe has been configured. Retains that PC

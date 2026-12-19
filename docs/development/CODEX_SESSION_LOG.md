@@ -1,5 +1,682 @@
 # EONSim Codex Session Log
 
+## 2026-12-19 | Isolated svFSI grad-div coefficient
+
+The first three historical commits are shared with #198. Ported the final coefficient to the current metric kernel and preserved the VMS law, current-history derivatives, checkpoint signature and MPI configuration checks. A redundant local test variable failed the first combined build. Replaced the duplicate with a VMS incompatibility test. In the integrated PETSc 3.23.7 Release preview, `ctest --test-dir build/release -R '^(case_schema|fsi_svfsi_time_integration|fsi_metric_stabilization|fsi_svfsi_grad_div|pc_plan_mpi[124])$' --output-on-failure` passed 7/7. A follow-up `tests/verify_fsi_metric.py` run with the same executable measured a 1.12e-14 maximum difference between 1 and 2 ranks and refused a mismatched restart and partial assembly.
+
+## 2026-12-19 | Pressure row provenance
+
+The original diagnostic always opened files for a 1,027-row layout and assumed interface labels were present. The integration at `356b9a5` requires an explicit prefix, handles absent labels and agrees on failures across ranks. In a combined PETSc 3.23.7 Release build, `ctest --test-dir build/release -R '^pc_plan_mpi[124]$' --output-on-failure` passed including empty owners, nested row identities and mismatched enablement.
+
+## 2026-12-19 | Frozen pressure ownership replay
+
+The PR selection job rejected `tests/verify_frozen_owner_exchange.cpp` because it lacked a mapping and depended on offline records. Added an explicit CTest target, synthetic driver and CI catalog entries. The first policy regression passed a set to the list-only target resolver. Passing the actual selected list fixed the test. All eight mapped Python scripts passed, with four Windows process-group skips covered by rerunning `python3 tests/test_rigid_tube.py` in Linux. On WSL with the PETSc 3.23.7 Release lock, `cmake --build build/release --target verify_frozen_owner_exchange` and `ctest --test-dir build/release --output-on-failure -R '^frozen_owner_exchange_mpi[124]$'` passed. The original 1e-11 bound is unchanged. Target corruption, a truncated stream and duplicate inner rows each failed as expected. No full suite or historical Slurm job was run.
+## 2026-12-19 | Fluid and FSI kernels
+
+Baseline `cf243c07d588776320cb54da8ebf0b454e6138c5`, local source `cfa8fccc11badcd84c8de855d4c753ee7a9c9fdf`. See the [implementation, Release commands and results](FLOW_FSI_PERFORMANCE.md) and the [draft](../../website/drafts/flow-fsi-kernels.md). The WSL build used the locked PETSc 3.23.7 environment. A first 31-test selection passed 30. The fluid_lu_reuse harness could not import study_rigid_tube.py from the partial source export. Restoring research/experiments and its entrypoints from the baseline fixed the fixture. The follow-up six checks passed. After the last kernel change the complete selected set of 33 passed together.
+
+The first timed harness looked for the outer timer in clean executables. The parser now omits that field only for uninstrumented runs. The exploratory clean and timed FGMRES comparison showed a 2.22e-16 difference. Four repeats of each binary reproduced their own fields. We kept exact direct comparisons, recorded clean and timed FGMRES deltas separately and required them below 1e-13. Physics tolerances, residual gates and PC policy were unchanged. In the final run the largest clean versus timed FGMRES field delta was 2.07e-25.
+
+The initial standalone Tet4 median rose from 5.314 to 5.657 ms across 24 pairs. We replaced the branch per tangent entry with a SIMD integer reduction, added an overflow rejection case and sized fixed quadrature tables from their reference rule. The final 8 and 24 pair Tet4 studies disagree in sign, so no stable solve improvement is claimed. Source comparisons covered all 12 changed files. The final 320 main runs, 48 Tet4 follow-up runs and 64 scalar versus vectorized runs passed field and diagnostic checks. Longer pressure-face action preparation took 6.9% more time. The measured effect of enabling adaptive reuse is separate from the smaller reduction in monitoring cost. No full-suite, Debug, legacy or multi-node checks were run.
+
+## 2026-12-19 | FE specialization P0 and P1
+
+Base `34c2907`, local source `0d7f51e8f191c285c49a7970381002391ac97384`. The [study](FE_SPECIALIZATION.md) gives the exact Release flags, filters, problem definitions and timing boundaries. The WSL bootstrap initially read CRLF shell input, then the first source export lacked the case schema required by CMake. Normalizing the environment script and including docs/schema resolved both setup errors. A clean Release build used the existing PETSc 3.23.7 lock. No changes to the providers were needed.
+
+The first 31 selected checks passed. In ten exploratory pairs, Tri3/P2 local assembly took 7.00% longer at the median and Hex setup barely changed. We moved symmetric updates to the end of each zeroed volume matrix, kept cached matrices untouched, shared Q1 geometry basis data and fused the diagonal evaluation with gradient generation. Of 14 affected checks, 13 passed immediately. The remaining scalar_time_reaction fixture refused a nonempty directory before solving. Preserving the first run in another directory and rerunning that check succeeded. The other 17 checks use the first run. All test gates were retained.
+
+The final comparison isolated residual-only flow timings and recorded 16 alternating pairs per case on one logical CPU. The largest change was the 43.39% reduction in mixed 3D scalar volume time. Both pure fluid meshes had higher total solve medians. All compared field and diagnostic differences were zero, including comparisons of the two uninstrumented executables. Separate ALE output also matched. [Draft](../../website/drafts/fe-specialization.md) kept for review. No full-suite, Debug, compatibility or multi-node validation.
+
+## 2026-12-18 | VOLUME-FE
+
+Base 93bc61b, source `86b09390bbd7dcd995728516e31c5796aac34206`. Replaced repeated whole-equation dispatch with topology batches and common physics terms. The first timing exercise found that revisiting all quadrature points for an affine element increased Tet4 flow kernel time by about 63%. Restored exact affine moments, reused reference tables and removed dense tangent storage from solid residual callbacks. A review exposed a dependence on the first triangular vertex of a Prism6. The metric now includes all three barycentric gradients symmetrically. Added two cyclic permutations and checked all tangent entries. An active tau at zero must preserve its SUPG derivative. A frozen-state residual difference now checks that history lane. Two selection-policy expectations initially missed the new Poisson test. Updated the exact expected sets and added batch coverage assertions.
+
+Rebuilt in a clean local Linux checkout with the existing locked environment. Ran `bash scripts/cloud/run.sh 3.23.7 release explicit "$state" "$tests"` with [these exact 46 names](../research/data/volume-fe/verification.json). All 46 passed, including mixed 1/2-rank runs and legacy 4-rank cases. The build log has the same warning categories and counts as the 4c6ad91 baseline, including GCC's array-bounds diagnostic on the three-entry outlet sort. The moving-face loop inserts at most one entry for each of three nodes. No warning flags were changed. Windows skipped four Linux-only solver-session checks. Reran all nine Python scripts under Linux, 105 passed without skips. Ran the four examples, the mesh override and two-rank COO example using the copied executable.
+
+See [the paired benchmark commands, accuracy and timing tables](VOLUME_FE.md). The two sizes produced identical step and iteration counts across versions, with a maximum field difference below 5.56e-14. Tet4 solve times varied in both directions. A separate steady hybrid channel study showed decreasing velocity and pressure errors, though the mean pressure drop still fell 8.40% short at n=12. Time and accuracy claims are limited to these tests. No mixed monolithic FSI, full regression, multi-node run or public publication.
+
+## 2026-12-18 | HEX8-01
+
+Started at main 80640a6. The general 3D reader already preserved Hex8 but only scalar3d selected it. The early in-progress link lacked the new solid object. Registered both element sources and their tests in CMake. Added input and partition guards, distributed boundary integration, and topology-aware checkpoint identity. The selection test exposed different coverage for CMakeLists.txt and EONSimModules.cmake. Both now select the same five new tests.
+
+During preliminary PETSc 3.23.2 development the volume-only stabilization length produced a 0.152813 Pa mean pressure difference for a 0.2 Pa straight pipe with 96 cells. Refinement and fixed-parameter probes distinguished stabilization sensitivity from net flow imbalance. Switched to the volume mean inverse-map metric for diffusion and transport. Kept the original 15% coarse pressure threshold, added a third refinement and checked centerline velocity. Added a negative test for incompatible Q1 end profiles.
+
+Clean 4c6ad91cb35c22ab161afcfca0469642d3bb406e on Linux x86_64, GCC 15.3.0, Open MPI 5.0.8, PETSc 3.23.7 Release. Ran `bash scripts/cloud/restore.sh 3.23.7 "$state"` and `bash scripts/cloud/run.sh 3.23.7 release explicit "$state" "$tests"` with the exact 16 names in [verification.json](../research/data/hex8-mechanics/verification.json). All passed, including both Hex8 element kernels and three Hex8 driver suites (1/2 ranks). Some prior Tet4 cases also exercised 4 ranks. Local `python tests/test_ci_selection.py` passed 44 checks. The full suite, multi-node performance, mixed mechanics and Hex8 FSI were not tested.
+
+## 2026-12-16 | Compact structural correction and reference reuse
+
+Verified 7033ee1 with mpirun -np N verify_pc_plan -skip_petscrc for N in 1, 2, 4 on PETSc 3.23.7 Release. Eleven short comparisons retained all convergence gates. A separate 500-step run with the previous physical model passed all steps. A redundant reference job was stopped at step 130 after reviewing existing histories. Reuse evidence by file and check timing, inputs and outlet parameters before launching a new comparison. Raw case evidence remains private.
+
+## 2026-12-16 | Endpoint RCR, residual VMS and verified Krylov corrections
+
+Tested de0e452 on PETSc 3.23.7 Release with verify_solid_element, verify_fsi_element, mpirun -np {1,2,4} verify_pc_plan -skip_petscrc and python -B tests/test_case_schema.py. The first MPI test launch requested only one Slurm slot. A four-slot allocation passed both parallel runs. A two-rank tube needed explicit offline partitioning. Restart matched the uninterrupted result, and switching the closure was rejected. The benchmark uses private case adapters and a short cold start for the larger mesh. Uncorrected mixed and enlarged HPDDM candidates failed the original residual gate. The opt-in correction qualified both at additional cost.
+
+## 2026-12-16 | Strong scaling and matched boundary diagnostics
+
+The initial link omitted unchanged core objects and the first tube launch omitted Python mesh helpers. The corrected link and helper archive passed, including a second build with RCR face separation. Code commits 4547330 and b33aedc preserve existing defaults. The benchmark uses additional private adapters. The independent whole-system LU comparisons, short-window field integrations and Slurm records are in the local study package. No public article was published.
+
+## 2026-12-16 | Pressure trace and HPDDM runtime checks
+
+The first seven launches exited 127 before entering MPI solver code because the incremental link did not include the yaml-cpp runtime search path. The job-local LD_LIBRARY_PATH was extended to the linked version. Launch failures are excluded from timings. Fresh 32-rank runs showed 33 EPSSolve calls even with 24 controller reuses. PETSc 3.23.7 PCSetUp skips the setup callback on reuse. The wrapped FieldSplit saw the new matrix state and rebuilt its factors. Commit 2450c4a forwards the flag on apply as well.
+
+Job 1442 ran mpirun -np N --bind-to core build/verify_pc_plan -skip_petscrc with N=1,2,4. All returned zero. Jobs 1439 and 1443 used identical options for HPDDM, as did 1440 and 1444 for the balanced variant. The matched logs and profiles in the private benchmark package quantify setup costs and the changed outer iteration counts. See the [benchmark draft](../../website/drafts/nested-fieldsplit-reuse.md). No long-cycle or scaling claim.
+
+## 2026-12-16 | Pressure trace reduction and PETSc domain decomposition
+
+From 5c0fc0a, commit 8dab2ac adds the paired operator/load reduction and HPDDM beneath the structure split. A matrix-only change misses the independent interface load. A first implementation copied the full RHS on every PC application. PETSc 3.23.7 FieldSplit scatters into a private fluid vector before its KSP pre-solve callback. Moving the pressure update there removes the full copy and keeps the pressure leaf's monitoring callback. Explicitly reject inner pressure Krylov solves targeting the fluid-only implicit Schur complement and packed use of HPDDM without a fixed-linearity guarantee.
+
+With NumPy 2.5.3, `python -B docs/research/reproductions/trace_schur.py` passed 16 seeds times three states. The largest relative error across the dense identities was 4.0167e-16. The nonzero-load negative control detected omitted interface loads. These matrices cover the arrowhead model described in the [draft](../../website/drafts/nodal-trace-pressure-hpddm.md).
+
+The build snapshot matches all 232 Git blobs in include, src and tests/verify_pc_plan.cpp after newline normalization. GCC 11.5, Open MPI 4.1.8, PETSc 3.23.7 with HPDDM, SLEPc and hypre. `mpicxx -std=c++17 -O2 -DNDEBUG -fopenmp` compiled 90 translation units, then recompiled the affected factory, option validation and test after the callback change. `mpicxx -fopenmp` linked both eonsim and verify_pc_plan using the remaining objects from the existing core archive. Three existing PetscContainerSetUserDestroy warnings appeared in the initial build. No executable, MPI regression, case or scheduler job was started. No solver performance is claimed.
+
+## 2026-12-16 | PETSc balanced solid integration
+
+Starting at 7f9f47f, commit 7acdc70 adds the shell, option checks and tests/verify_pc_plan.cpp coverage. A source snapshot of include, src and the PC test was checked against all 231 Git blobs after normalizing CRLF. With GCC 11.5, Open MPI 4.1.8 and PETSc 3.23.7 with hypre, mpicxx -std=c++17 -O2 -DNDEBUG -fopenmp compiled the changed objects. Incremental links for eonsim and verify_pc_plan passed against the existing core library. Two pre-existing PetscContainerSetUserDestroy deprecation warnings remain. No binary, simulation, MPI regression or scheduler job was launched.
+
+python docs/research/reproductions/balanced_projection.py passed 48 basic and 256 bounded checks with NumPy 2.5.3. The largest scaled bounded action discrepancy was 6.34e-16. These independent matrices support the algebra. The [draft](../../website/drafts/bounded-balanced-solid-pc.md) records the right residual projection, rank bound, communication and missing runtime evidence.
+
+## 2026-12-16 | Local kernel checks only
+
+Base 80640a6, implementation 4f5d3a7. MSVC 19.35 and clang-cl 15 compiled the C++17 kernels with /O2 /fp:precise. The solid, hyperelastic and fluid verification programs passed without benchmark options. The solid dense check covered 7,776 entries with maximum scaled difference 3.07e-15. A standalone driver used the volume_oracle from tests/verify_fsi_element.cpp on all 28 columns at two metric settings, maximum scaled difference 6.18e-16. The extracted nodal kernels returned 3,904 bitwise identical inverses and 4,288 matching rejections with double scalars. MinGW 8.1 passed the inverse check but its filesystem header failed to compile the element dependencies. No PETSc build, MPI, simulation or timing runs.
+
+Running python docs/research/reproductions/balanced_projection.py checked 48 in-memory partitions and rejected four dependent bases. The distinction between the local Hessian symmetry and the coupled operator, and the fixed-linear-map assumption for packed moments, are recorded in the [algorithm draft](../../website/drafts/tet4-tangents-and-balanced-projection.md).
+
+## 2026-12-15 | Tube launcher and script inventory
+
+At 14d50b1 all 12 selected Python files returned zero locally with PYTHONUTF8=1. Passing -X utf8 to only the parent caused a Windows child decoding error. Four Linux session cases require hosted Linux. VTK 9.2.6 read a synthetic two-step tetrahedron under 14df43a. The consistent endpoint passed and wrong pressure and nonzero velocity failed.
+
+## 2026-12-15 | Compensated restart clock
+
+Ported the 5d86e3f clock regression in 197fc91. MinGW 8.1 failed inside filesystem headers. MSVC 2022 /std:c++17 /EHsc /Iinclude passed the standalone 12800-step block from tests/verify_time_integration.cpp. The zero-correction control diverged. HDF5/MPI validation belongs to checkpoint_publication and checkpoint_publication_mpi.
+
+## FSI | 2026-12-15 | Coarse conditioning
+
+Job 1336 demonstrated a 0.00435 gap at nearly dependent synthetic columns. Stream one-norm probes through existing LU. Job 1338 confirmed 40 refreshes and 923 applications.
+Release PETSc 3.23.7 f3a3057, 1337 `mpirun -np N ./verify_pc_plan` (N=1,2,4), 1338 residual and field gates passed.
+
+## FSI | 2026-12-15 | Adjoint pressure projection
+
+First version 2b7fc16 missed the two-rank four-block goal (209 vs 199). Compensated sums gave 208, still 34 vs 25 at correction 3. Job 1332 independently replayed all 239 adjoint returns below 1.67e-13. No speed claim.
+Release PETSc 3.23.7, c8af325, job 1329 `mpirun -np N ./verify_pc_plan` (N=1,2,4), job 1330 four ranks 308/238/243, independent residuals and fields passed.
+
+## 2026-12-15 | Velocity block metadata
+
+Adapted 5d86e3f to the split inverse KSP callbacks at 788fc92. python -B tests/test_ci_selection.py found alias coverage differences. Mapping both entrypoints and extracted algebra modules restored all 44 checks.
+
+## FSI | 2026-12-14 | Volume-model pressure audit
+
+Job 1300 captured every endpoint in two diagnostic four-rank trajectories
+with output_interval=1. Job 1303 recovered the missing moving boundary from
+solid connectivity. Job 1304 tested 0582041 against all eight stages and
+five synthetic or row attribution checks. The original output cadence in
+1291 remains the acceptance run. No mass tolerance was inferred.
+
+## FSI | 2026-12-14 | Pressure owner projection
+
+Built 08a89bf with Release PETSc 3.23.7 in job 1290. Direct moments
+and rank veto were exercised in verify_pc_plan on 1/2/4 ranks. Job 1291
+checked ten four-step trajectories against independent replay and five
+final fields. Jobs 1292 and 1293 checked restart, rebuild and injected
+batch failures. Job 1295 corrected the RSS parser. Discard the result of
+1289 because projecting before all columns were ready used stale vectors.
+Job 1283 used the wrong recipe and left the option unused.
+
+## FSI · 2026-12-14 · Rigid RAS workspace
+
+At a39c118 the same rigid RAS shell received eight setups. Implemented opt-in
+storage at 3391aca and direct action regression at 96da27c. Release PETSc
+3.23.7 job 1268 passed verify_pc_plan and verify_adaptive_pc on 1/2/4 ranks
+and verify_nonlinear_acceptance on 1/2. Earlier build 1257 had only one MPI
+slot. The new test compares a changing operator against a fresh shell and
+exercises a one-rank opt-out. A byte comparison failed in 1262. Even a fresh
+control differed from the earlier executable. Compare true residuals, fields
+and convergence separately. Job 1270 completed all solves but interleaved RSS
+labels broke the parser. Job 1271 rechecked the original streams without a
+new solve. See the draft for numerical scope. Fault injection in 1265 used
+3391aca and matched the prescribed reduced first step. No performance claim.
+
+## 2026-12-15 | Transient fluid diagnostics
+
+At fd6ed81, MSVC 2022 compiled boundary_waveforms.cpp and an 11-step driver using TimeStepper, time_derivative and AlphaStep. The maximum absolute discrepancy across 33 velocity/pressure pairs versus tests/verify_fluid_pressure_time.py expected() was 1.84e-16. Six schema acceptance/rejection examples passed. python -B tests/test_womersley_checkpoints.py passed four local tests with NumPy/SciPy/h5py.
+
+## FSI-08 · 2026-12-14 · Explicit Schwarz leaf
+
+Skip GAMG-only option injection for an explicit ASM leaf. Reuse the
+collective vote to reject inconsistent LU/ASM requests. Check
+verify_pc_plan on 1/2/4 ranks and separate the monolithic RAS control
+from the frozen spectral diagnostic. No change to the production default.
+
+## FSI-07 · 2026-12-14 · Rigid-mode Schwarz residual correction
+
+With rigid_ras, form E Q through E^4 Q for E = I - BA from constrained
+rigid seeds Q and restricted Schwarz B. Reorthogonalize twice and project
+onto at most 24 directions. Refresh on numeric setup. Reject whole-domain
+patches. Only the projected solve is replicated. No default change.
+
+Slurm 1213 and 1215, 397c1432, 1027 unknowns, four steps and 2+2 restart
+on 1/2/4 ranks, eight patches with overlap two and local LU. Independent
+residual ratios below 0.494. Continuous Krylov totals 386/436/536.
+1214 rejected strict two-rank rollback parity with fluid GAMG, last step
+107 vs 106. Investigate fluid leaves. No performance qualification.
+
+
+## FSI-03 - Selected linear operator evidence
+
+Use -linear_operator_step N with -linear_evidence_prefix and optionally
+matching -fsi_weak_form_step N. Keep the original PETSc four-vector record.
+Require every rank's .rows file and the final .petsc marker. EONSimRows1
+stores global size, local half-open range, P alias flag, local initial guess
+then J rows and distinct P rows as row, count and column/value pairs.
+Only assembled unscaled equations without late guess plugins are eligible.
+P describes the KSP matrix, not the internal preconditioner factors.
+Historical four-vector archives remain incomplete.
+
+## FSI-14 · 2026-12-14 · Swept Tet4 balance
+
+Check signed determinant Bernstein coefficients before integrating moving
+face flux over linear segments. Uniform dilation gives 7 versus 6.75 with
+midpoint quadrature. Run tests/test_async_fsi_stage_geometry.py. This
+diagnostic does not certify the generalized-alpha trajectory or MASS_LIMITS.
+
+
+
+## FSI-19 - Reuse the initial Jacobian policy vote
+
+Retain the collective permission in the nonlinear workspace. A successful
+reuse already requires unchanged options on all ranks. Save one policy
+Allreduce on each retained Schur solve. Neither a tangent nor an acceptance
+decision crosses the solve boundary. Keep the configuration safety check.
+Exercise a single-rank veto, unchanged veto, removal and subsequent reuse.
+
+## FSI-01 · 2026-12-14 · ALE block derivatives
+
+Separate velocity, pressure and mesh directions and output rows in
+verify_fsi_element. Record three central difference scales, gate the
+original step and retain the combined regression. Global constraints,
+solid interface and history assembly require separate tests.
+
+## MOPT-01～15 · 2026-12-13
+
+CI selector fix 5692021 passed selection in run 49095643893; subsequent source commits d035742 (MPI/Huang), a340c22 (FSI tensor), b68a125 (curved Q2/Q3). Added MPI CLI and independent tests; no local compiled evidence. Formula checks are not production kernel evidence.
+
+
+## FSI-11 · 2026-12-14 · Packed nodal Schur read map
+
+Store compact node groups in one private vector and reserve the exact
+COO pattern size. Preserve the plan, collective coverage validation and
+fresh numerical inversion. Check verify_pc_plan on 1/2/4 ranks including
+partial groups, empty owners and singular updates. Timing remains unmeasured.
+
+## PC-II B · 结构单层与局部聚合
+
+PC-II B（2026-12-13）a073278d 在 1111 通过 1/2/4 秩回归，1113 实际结构误差刚体投影范数比 0.9084。1114 rigid 和 1122 restart 60 均首校正触顶，1116 复核原门槛未过。1121 检查结构主块与消元响应。新增 -pc_plan_solid_modes aggregate，仅未缩放 physics；保持默认关闭，不作性能推荐。 1124 和 1126 的四秩单层 GMRES 发生 breakdown。仅对各秩一致确认的可逆数值对角阵用精确对角逆。非对角粗层仍用 GMRES。1131 的 1/2/4 秩回归通过。1133–1137 的 55 行聚合粗层能重现刚体方向，但外层仍触顶。点平滑器不再注入无效 ASM 子选项。 b50918e9 在 1139 通过 1/2/4 秩，1141 未消费选项归零，真残量仍未达标。
+
+
+## FSI-17 / FSI-18 - Two adjacent correction directions
+
+Optional -nonlinear_step_predict_history 2 with a positive prediction
+ordinal. Reapply the current Jacobian, use two projection passes and
+discard dependent history. Recheck the original residual. Preserve the
+single-direction default and existing retry and context invalidation.
+Slurm 1239 motivates a first-correction experiment. No timing claim.
+
+## FSI-13 · 2026-12-14 · Incremental M94 diagnostic
+
+Use invariants of the displacement gradient to avoid subtracting unit
+determinants. Jobs 1175–1176 isolated the expression on eight B80 cells.
+Check the standalone function against a 70-digit direct law. Keep the
+original FP64 failures, solver and qualification paths unchanged.
+
+## PC-II A · 冻结方程重放
+
+a444a738 在 Slurm 1117 通过直接脚本回归，与 1109 输出一致。1075 和 1106 首次 J、b 字节相同。原结构方案 100 次触顶，局部算例整块 LU 八次残量比最高 0.496394。未恢复 P、初值或许可计时。
+
+
+## FSI-10 / FSI-12 - Reuse the lower velocity response
+
+Experimental nodal_correction in the unscaled physics split. Apply LOWER
+once, then subtract H B p from the velocity in the PREONLY fluid result.
+Reuse the current nodal inverse and reacquire B after numeric updates.
+Reject FULL and auxiliary solves. Slurm 1230 found two velocity actions
+per outer step even with an independent FULL upper solve. Validate this
+replacement with per-object counters and independent residual replay.
+
+## FSI-06 · 2026-12-14 · Local constrained interpolation
+
+Preserve coarse moments by solving in the patch constraint nullspace. Job 1161
+reproduced 1157 and reduced noncontracting RHS counts from 6/2/0 to 0/0/0
+on one 357-row block (1113/1134/1141). Relative solution errors were
+0.08480/0.10938/0.12562. These are Python diagnostics with a frozen
+partition. Check the optional C++ setup kernel with verify_monolithic_fsi_mg
+before PETSc integration. MPI and production speed remain untested.
+
+## PC-II D · B80 舍入归因
+
+b5f440bf 在 1115 通过 19 项回归，旧字段与 1071 一致。行 93410 在阶段位移舍入出现显著放大，单元 43544 的 M94 偏差最大。1.14925、1.29383 两处 FAIL 均保留。 关联结构证据 431bc885 的 1146 多秩回归通过，1148 仍触顶。1150–1152 在 100 组小例真实结构输入上验证前后平滑和 24 维粗校正，局部基底加一层重叠后仍有 8 组残量未收缩。未推广。
+
+
+## FSI-07 · 2026-12-14 · Frozen structure PETSc regression
+
+The optional verify_pc_plan -pc_test_frozen_spectral replay reads the fixed 357-row
+block, 24 moment-preserving modes and 300 RHS via fsi_spectral.py.
+Job 1193 passed the prototype at 1/2/4 ranks with one residual restart
+inside the shared 100-iteration cap. Keep the negative controls 1187–1192.
+Eight overlapping local factors reached 307 rows. This is a small
+algebraic diagnostic, not evidence for production scale or FSI acceptance.
+
+## FSI Block PC 验证进展 · 2026-12-13
+
+1104 四步五场与同分区重启通过，1105 回滚通过，1106 独立重算八次校正通过。保留 1071 和 1100 失败。 [PC-01～18](FSI_PC_8W.md)
+
+## PC-II D · ALE 阶段几何
+
+84ecad4f 在 1120 对 204705 个四面体与 38214 条压力行复核 B80 瞬时关系。末态体积导数与面通量差峰值 3.60e−20。跨时间步质量预算仍待独立审查。
+
+## FSI Block PC 初始记录 · 2026-12-13
+
+只读核实 868、869～870 回收记录及 1044 输入，推送 deb41d3d、53f0be2c、7c9828e7，新增 Slurm 作业 0。 [PC-01～18](FSI_PC_8W.md)
+
+## STABILIZE-01～08 · 2026-12-13
+
+1022～1036 分项记录保留失败与补验。1031 只做真实筛查，未重跑 80 步。[验收记录](STABILIZE_01_08.md)
+
+## FSI-QUAL-04～11 · 2026-12-13
+
+985 以单核离线复算 320 个已接受区间。987 将四份原件持久保存并核对 53,416 个清单条目。988 在 PETSc 3.23.7 Release 编译两个受影响对象。PR #126 覆盖生产 MPI 错误处理。原始输出留在计算服务器。[结论与边界](FSI_QUAL_04_11_SUMMARY.md)
+
+## FSI DEV-04～12 · 2026-12-12
+
+Windows 管理源码，Linux Release 使用 GCC 11.5.0、Open MPI 4.1.8、PETSc 3.23.7。958～980 的局部公式、轨迹和域拒绝证据见[验证记录](FSI_DEV_04_09.md)和[决策表](FSI_DEV_12.md)。981 用单任务八核编译后仅 MPI1 通过，Open MPI 无足够进程槽。982 改为四任务，仅重试 ctest --test-dir R/release -R "^(matrix_free_mpi[24]|solver_failures_mpi)$" -j1 -V --timeout 120，三项通过。983、984 分开计时和统计行，见[诊断记录](FSI_DEV_10_11.md)。未注入 MPI 传输故障。
+
+## ASYNC-19～22 与 FSI-QUAL-04 · 2026-12-12
+
+75ae599b Windows 108 项、Linux 43 项通过。现场 Release 两个对象编译通过。未提交物理计算。 [技术记录](../development/ASYNC_19_22_FSI_QUAL_04.md)
+
+## ASYNC-18 · 946 核账 · 2026-12-12
+
+核对 43ea664a 和原账户。946 只读 reconcile 返回 marker_absent，无自动启动回执，未提交新作业。 [现场交接](ASYNC_18_946.md)
+
+## ASYNC-13～18 · 2026-12-12
+
+从 2e0bb5ed 开发。Windows CLI 的独立 stdio 将活动桌面轮次读为 interrupted，已按 BUSY 阻断。4078fe88 修复原子写入，27719f86 完成 Linux 56 项定向验证，583df16a 补交付时间记录。[验收和恢复](ASYNC_13_18.md)
+
+## FSI-AUTO 接续 · 2026-12-12
+
+03143ae2 原批完成 REVIEWING → ACCEPTED。f1ee0daf 绑定暂存前二进制，0042cad4 处理 Windows 导入故障，6b85831b 验证旧探针三项 REUSE、首步取证两项 RUN。详见现场预算与原件边界。[阶段记录](FSI_AUTO_01_12.md)
+
+## FSI-AUTO-01～12 · 2026-12-12
+
+从已合并 #118 的 8d4276c5 开发。938 发现旧 sacct 不接受 --array，a7f556c6 在原批次恢复，未重提。03143ae2 完成 941 三项参数探针。4f6a8ea4 修复范围、串臂、分区、暂存及直接解选项问题。b05ff71a 统一分片快照并纳入探针收据，规划 24 项、外部核验 22 项、驱动 25 项通过。Linux 早期 45/46，旧 Git 无 worktree。[实际命令、失败与交接](FSI_AUTO_01_12.md)
+
+## ASYNC-01～12 · 2026-12-11
+
+以 f56e065 为基线，先上传四批实现至 fc17679 后审查。复现作业 854 最后一步因终点裁剪触发严格步长比较误报，bb5f5d4 将时钟误差限制在浮点舍入范围，保留原数值门槛。首次 9 项端到端测试通过后查出 Slurm 分配仅来自计划、分区与实际任务数未核对，SPECIAL_EXIT 可能被误判为终态。a774e30 增加分配核对、同节点配对与挂起保护，12 项端到端测试通过。另用本地替身检查受限写入模式只修改新工作树以及损坏收据阻断后继。[完整命令与证据](ASYNC_01_12.md)
+
+## REFINE-01～15 · 2026-12-11
+
+从 e422e6d 开始先上传代码，随后运行 Release 选测。审查补充了各 rank 的 KSP、块预条件及报告分歧拒绝，补齐求解期间矩阵被改写时的失效策略。增量选测第一次在 schema 清单提取时报错，注册表取代了原来的根键字面量。df97d7d 修复检查器后 7 个脚本通过。命令、测试范围和不同阶段的提交见[验收记录](REFINE_01_15.md)及[计数复现](REFINE_PROBES.md)。
+
+PR #117 交叉审查补丁 d9403c9 修复 MPI 参数分界、单进程非法 PC 选项、未完成组装及零空间残留，并恢复对角缩放前的系统用于真残差验收。10 项相关测试及标量计数复核通过。
+
+## FSI OPT-09～13 · 2026-12-08
+
+首先从已合入 #111 的主线推送代码，再补测试。回归中发现接受几何与回流边界需要一致的速度映射和法向量舍入顺序。原尺寸首步旧式输出把非零元数四舍五入成科学计数法，现按整数输出，并保留旧日志的原始精度。完整命令与数值范围见[开发记录](FSI_OPT_09_13.md)。
+
+## FSI OPT-01～08 · 2026-12-08
+
+从已合入 #110 的 0a8adf1 开发，先推送生产变更，之后上传原始计数、配对计时和跨版本检查点对照。复核发现六个物理刚体模态已经存在，这次将其创建与层级寿命绑定。分区 HDF5 中有空名称数组，比较同时核对 schema 与非空数据。一次本地 Stokes 测试漏建专用可执行文件，补建后原命令通过。[复现命令、源码与结果](FSI_OPT_01_08.md)
+
+
+## FSI-VAL-01 · 官方 ALE pipe_3D 固定步长验证
+
+从已合入 FEM-GEN-13 的 `aadcccc8` 接续，生产代码 `21b749d8`、定向回归 `a82ca9d8` 依次推送。审计、Slurm 执行、原始方程与跨软件比较的实际人员分工、构建、失败和大文件位置见[执行记录](FSI_VALIDATION_01_SESSION.md)。
+
+## 2026-12-08 · 接续 PR #109 完成 GEN14–22 集成
+
+原 PR 位于 `e6a4464`，已含时变边界、混合空间与非匹配求解的初始增量。续开发将保留的数值实现整合上传到同一分支，补齐固定扩散与弹性用户入口、真实阶段预检、独立通量、矩阵作用及求解成本证据。[阶段入口与数据](FEM_GEN_14_22.md)。
+
+- 匹配 FSI 曾在 inspect 调用中进入步进。入口现于原生支持边界拒绝；投影 FSI 和静态原生模型使用各自的计划。曾被常规时钟拒绝的最终 checkpoint 现可只读检查，恢复推进仍保留原条件。高阶预检报告实际 PC 和阶段。
+- 对自交的 Quad4，旧实现仅按点集匹配，会吞掉错误环序。现先验证边界环与单元面一致，再处理外向绕序。节点和区域重排、合法反向及交换顺序均有对应正例。高阶 Hex 还共同拒绝全域没有匹配面的边界输入。
+- 首次续跑的 14 项选测中，历史工作目录占用使 `stokes2d_layout` 在运行算例前退出。保留旧目录后该项单独通过。原生门槛现向 CTest 提供独立的每次运行目录，并保留显式目录的保护。随后同一集成树的 25 项定向 Release 检查全部通过。[运行记录](../research/data/fem-gen-14-22/integration.json)。
+- 初次远端源码上传缺少 4 个新 Hex 测试文件的增量选测映射，选择器按设计拒绝。补齐相应目标、运行和公共图使用者映射，并核对选测单测。最终远端状态及合并提交以 [PR #109](https://github.com/saitoasukakawaii/EONSim-new/pull/109) 为准。
+
+## 2026-12-07 · FEM-GEN-10 显式三次数据与兼容性验收
+
+核对最新 main 为 GEN09 的 `a53ecae`，无开放 PR；队列没有预设 GEN10。独立审查指出现有仿射反应/Robin 乘二次场产生三次已知载荷，而显式配置仅支持二次，因此领取这一有界缺口。生产、独立 GL5/Fraction/endpoint 参考和只读审查并行；先上传生产 `6ba2d85c`，最终源码/测试 `df3edcaa` 跟踪 [PR #105](https://github.com/saitoasukakawaii/EONSim-new/pull/105)。普通 Git push 因没有终端凭据失败，使用已授权 GitHub 连接创建同树提交和有 expected SHA 的非强制分支更新；没有改动权限或 main 保护。各次远端完整 tree 与本地相同。
+
+### 实现、检查与实际失败
+
+只扩展 ScalarFunction 的已知数据：原六项后增加四个三次单项式，两驱动共享求值；不改变空间、积分、阶段时间和材料。新签名完整记录所有函数/边界/K/c/r，零高阶分支保持旧参数次序及旧算术。静态审查核查了 Duffy Jacobian、Q1 载荷次数、完整恢复身份和 stage/endpoint 语义；不把载荷积分结论推广到畸变 Q1 刚度。
+
+锁定 PETSc 3.23.7 Release 的基线和候选构建成功，候选 `runtime_mpi`、`scalar_assembly` 两项 CTest 通过；37 个选测 unittest 和 4 个精确有理参考通过。新数值首次 7 场景/14 命令通过：480 场/率值最大差 `1.976062646846799e-09`，P2 二次 patch 节点误差 `4.440892098500626e-15`。独立数值参考不是生产装配或内部 MMS 的自比较。
+
+首次恢复运行完成 82 条结果后，在 zero-tail 夹具构造失败：旧夹具共享 Python 字典，原地扩充系数导致其他槽也被改变。逐槽复制后仅补尚未覆盖的 22 条结果；收尾发现 initial/left 的 PROFILE 列表别名让 16 条变更同时改两槽，再以独立列表构造补 16 条单槽拒绝。原失败状态、原耦合变更记录和补测均留档，生产程序没有为这些夹具错误修改，容差未调整。原始 120 条结果/163 应用命令；有效目标 104 条结果内含 12 条轨迹记录（14 次恢复）和 92 个拒绝，不把轨迹条数与恢复次数混加。最终脚本的完整运行留给当前源码 CI。
+
+两代表族 GEN09 双向探针另有 4 次恢复，快照、末场、历史及检查点 dataset 全零差。真实 mixed YAML 已用独立 VTU 读取和稠密 FE 复查，误差 `7.210676500335467e-12`；其积分 `3.777846512838877` 与连续解 `3.75` 的差属于现有 P1/Q1 空间的离散误差，未写成精确解。精确命令、二进制/输入/日志指纹、适用驱动/历史域及未执行范围见[证据](../research/data/fem-gen-10/validation.json)。本地没有为提交号变化或文档收尾重复数值。
+
+### 知识沉淀与交付
+
+使用 `eonsim-knowledge-capture` 与 algorithm-note 模板，新增[输入次数与积分草稿](../../website/drafts/cubic-input-data-and-quadrature.md)，更新输入说明、离散契约、进度、队列和知识索引。文章说明高次已知载荷与场次数的区别，以及完整配置身份和输入样本等价的区别，保留未发布。最终源码 [源码 run 47782258534](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47782258534) 已实际通过 **104/104 项 Release CTest 与 69 项 Python**，数值失败、跳过、超时和历史复用均为零。plan、summary、selected inventory、JUnit、CTest dashboard 与 receipt 六路名称集合完全一致；全部来源指向该 run 的实际 checkout `aaa4288812783feb334baf3874a7b991353f0dbb`，其 tree 与源码 head 相同。最终恢复脚本在该次 CI 完整通过 **104 场景/146 命令**，数值脚本通过 7 场景/14 命令；本地分次覆盖及原失败记录继续独立保留。旧 head 的 run 47781873001 虽完成 104 项数值检查，整体被后续提交取消，最终选测没有复用它。最终文档 head 的数值来源复用、完整网站/草稿隔离与合并事实以 PR #105 为准。 原本地网站 source-only 检查因 sparse checkout 未物化历史证据链接而失败；169 处引用的 79 个唯一目标均在 Git 树中，新 18 处链接和 4 个锚点实际存在。没有修改 checker 或历史链接；最终完整 checkout 的网站 CI 负责真实构建与隔离。
+
+## 2026-12-07 · FEM-GEN-09 仿射 Robin、优先上传与边界验收
+
+用户再次要求直接开发下一步、优先上传代码、最后 PR 合并。核对 GitHub main 已含 GEN08 合并 `0986f25b1f36e8d3ddc1463c742cd972812a1af1` 且没有开放 PR后，在隔离 worktree/分支 `codex/fem-gen-09-affine-robin` 领取静态仿射 Robin 增量。按当前 FEM 路线扩展既有边界定律，不增加通用表达式或材料框架。独立代理分别完成材料/解析/局部算子、数值参考和恢复验证；两次只读交叉审查覆盖生产集成、身份/拒绝测试和增量选测，没有发现阻塞问题。
+
+### 实现与数学边界
+
+`ScalarRobinCoefficient2D` 保存物理 XY 截距和两梯度；默认零构造仅供非 Robin sentinel，显式正标量或零梯度对象继续要求正有限。非零梯度允许非正截距，但实际闭 Robin 直边上必须严格正。端点凸组合论证依赖直边几何，不依赖可能为负的 P2 场迹基；四个实际边积分点仍复验有限性。检查位于原 geometry `local_stage`，没有新增可能与异常错序的 collective，标签存在性仍在同步之后检查。
+
+四点 alpha 缓存同供边矩阵和 MMS；显式 g 是完整 conormal 加 alpha*u。BE、变步 BDF2 与 generalized-alpha 保留原 stage/端点时刻、lifting、历史接受和恢复，Robin 没有历史项或 grad(alpha)。新最高优先级身份保存全部规范边界 tag/type/alpha/value/rate 和完整 K/c/r 配置，包含未使用材料默认值；即使 a0/ax 同时变化而 x=1 整条边的 alpha 不变，也必须拒绝旧 checkpoint。所有 Robin 梯度为零保留七类旧域的原参数次序及常量算术。
+
+### 本地真实验证
+
+锁定 PETSc 3.23.7、Open MPI 5.0.8、GNU 15.3.0、Release，构建 eonsim/verify_runtime 成功。实际 CTest 是 runtime_mpi、scalar_p2_verification、scalar_affine_diffusion 三项；新数值/恢复脚本直接执行，不另算 CTest。standalone C++ 算子编译/执行和配置语法编译通过；选测 36 项与精确 Fraction 参考 4 项 unittest 通过。命令、源码/helper/锁/二进制与原日志指纹见[validation.json](../research/data/fem-gen-09/validation.json)。
+
+独立数值使用 GL5 边积分加既有 volume/time oracle，不调用生产 kernel。724 个场/率对最大差 `3.2473357336471054e-11`，144 个必需诊断值最大差 `1.6009416015094757e-12`；32 个 Robin 交换比较最大差 `3.8898662069186685e-11`。8 个瞬态场景的中心采样错误参考均可被原容差区分。全自然 alpha 的实际输出弱式交换平衡最大差 `1.2878587085651816e-14`；梯度重构 flux_balance 最大约 `1.076e-3`，未将其替换为边界施加载荷或误报为弱式守恒误差。
+
+恢复 gate 首次完整 139 结果/193 命令：72 个 rc0、121 个预期 rc1（86 身份、29 输入、6 单 rank 几何）。4 次新域恢复比较 172 场/率和 92 历史值，14 次七域同版恢复比较 602 场/率和 316 历史值，均零差。唯一 Robin 边在 rank 1、两 rank 各有单元的实际断言成立；负/零端点但内部 Gauss4/5 正、有限系数求值溢出都共同拒绝，原 checkpoint/输出/分区不变。负截距仅实际边支撑正的对照成功。
+
+另以既有 GEN08 binary 做 Q1 仿射扩散与 P2 统一系数两场 MPI2 双向探针，22 命令全成功、4 次恢复；完整比较组 602 场/率、230 历史值和 20 对 HDF5 dataset 共 132 数值全零差，metadata/schema 一致。七域同版与两代表跨版范围分开，不重建旧基线。真实 mixed 示例 24 单元/25 节点，prepare 与 MPI2 两命令成功，最大节点误差 `1.0191625321454012e-11`；输出积分 u=`2.5000000000003832`、alpha*u=`15.333333333326728`，分别对应 2.5 和 46/3。
+
+### 保留的失败与修正范围
+
+- 数值主脚本首轮前 10 场景通过，随后 n=1 的 singleton 夹具虽然求解成功，却没有使两 rank 都持有单元，因此 owner 断言正确失败。保留原失败 receipt/日志和 22 个成功生产命令；仅将这两个目标场景改为 n=2 八三角、单独重标记一条左上外边为 Robin，补跑 2 场景/4 命令通过。目标 12 场景的有效覆盖是 24 命令，实际数值命令共 26；不是本地一次完整绿跑。前十个输入、积分、时间方程与容差未改，不为这次夹具修正重复运行。
+- 真实 YAML 示例的 prepare/solve 首次成功；初次后处理误用要求 ID 大于 2^53 的测试 helper，而示例网格使用普通整数 ID。保留该后处理失败，换用原整数 ID 读取已有 VTU/PVTU，输出六文件哈希前后相同；没有新增生产命令。
+- 初次全历史路径选测审计假定每个旧文件都已映射，在原有 docs/research/fem_g0a/check_artifacts.py 处停止。修正审计自身，明确报告四个既有未映射研究源码；2781 个原可分类路径覆盖均不减，166 条旧规则和 150 项旧 catalog 完整保留。生产选测策略未因此改变。
+
+MPI 本地运行按窗口串行，避免混入 GEN08 记录中尚未确证根因的并发运行环境问题。本轮没有该 OpenMP 中止。未运行 Debug、旧 PETSc、本地全量、性能、收敛阶或多节点验证。
+
+### 上传、远端证据与交付
+
+生产本地 `4b464ccb06294de6523726a472b4183fee77bbe6` 同树上传为 `f25ed2da38282a302aac3b7beb47345913dcfac9`，tree `3940905f2da2857b6b8f530129bc95cf03fbd25d`；测试本地 `1436cbb61938b443a4f9706300df7bdb8fcd64eb` 同树上传为 `208f302b33c5c9ed89401b045e737b44aa6fe71d`，tree `680c3f8377bfe43a246fa1574f5962c6c06d53e7`。GitHub API 构树均核对完整 tree，更新分支限制 expected SHA，随后 fetch 同树对齐；[PR #104](https://github.com/saitoasukakawaii/EONSim-new/pull/104) 非 draft。没有修改工作流、保护、审批规则或跳过 CI。
+
+远端[源码 run 47773363736](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47773363736)已实际通过 **102/102 项 Release 与 68 项 Python**，数值失败/跳过/旧复用均为零。选测、Release 和证据收据三个 job 均成功，102 个名称的计划与收据集合相同，所有来源指向本 run 的 Release。最终修正后的数值脚本由该次 CI 完整执行；本地分次覆盖和失败记录继续保留。 Python 实际分组为 36+6+6+3+4+13。根代理从原日志重新提取 receipt/Release notice，并从累计 diff 重算 102 项清单与策略指纹；每项 origin 均为 run47773363736 / preview `06fce52bdd1e5b6a5252baa875ba3273dcdd42a6`。该 preview 的 tree 为 `680c3f8377bfe43a246fa1574f5962c6c06d53e7`，与源码 head 相同，parents 为指定基线和源码 head。三份 artifact 的 ID/字节数/digest 与上传日志一致；未下载 ZIP，未声称独立读取 JUnit/Test.xml/summary 内容。源码网站 run47773363723 只完成范围判定，完整构建与草稿隔离按路径规则跳过；最终文档 head 单独验证。
+
+按 eonsim-knowledge-capture Skill 形成[未发布算法草稿](../../website/drafts/affine-robin-traces-and-boundary-heat-balance.md)，同步架构、输入、进度、任务和知识索引。草稿保持 website/drafts/，不进入公开栏目。本节是合并前检查点；最终 head 四项必需检查和锁定 SHA 的 squash 合并事实从 PR 元数据核实，未执行项不预报通过。
+
+## 2026-12-07 · FEM-GEN-08 仿射扩散、优先上传与闭域正定
+
+用户再次要求直接执行下一步、优先上传代码、最后 PR 合并。核实 GEN07 已由 #102 合入 `main@f17d0f220a7c2092f3f501961d0264a1acd57b08` 且无开放 PR，从此建立隔离工作树 `codex/fem-gen-08-affine-diffusion`。材料/输入、独立 FE 参考、恢复/拒绝验证并行实现，装配和两个驱动由主任务集成；独立交叉审查未发现阻塞问题。生产代码先于测试和文档上传。
+
+### 实现与决定
+
+使用具体 `ScalarDiffusionLaw2D` 保存 K0/Gx/Gy，继续以 `ScalarDiffusion2D` 表示有限 SPD 点值。严格仿射对象与旧输入并存，常量法则保留原构造、缓存求值和算术。非零梯度允许非 SPD 截距和导数，只对实际使用的几何闭支撑要求严格 SPD。每个几何顶点、16 个体积分点和 4 个边积分点的检查均置于既有 geometry local_stage；先同步本地错误，再进行 tag 全局存在性检查。SPD 锥的凸性与非负 Tri3/Q1 几何形函数给出闭域依据，不能用可能为负的 P2 场形函数论证。
+
+共用装配按点 K 形成弱式刚度，源回调与自然边界读取同一缓存。MMS 强式增加 `-div(K)·grad(u)`，显式 forcing 不计算未使用的导数和；溢出只在实际所需路径拒绝。显式 Neumann/Robin 数据已经是完整 conormal，不再乘材料。诊断边缓存顺序由 Gmsh 的 CCW 外边重排与 partition 顺序保留保证。质量历史、alpha 阶段、BDF2 接受状态、lifting、P2 整数身份和 checkpoint dataset 沿用。
+
+任一配置 K 梯度非零即选择仿射扩散最高优先级签名，保存全部默认/规范 tag 排序覆盖的九个 K 系数及 c/r 三元组，包括未使用默认值和非本地区域。所有 K 梯度为零保持六类旧域、参数顺序和常量计算；同版六域验证与跨 GEN07 两类探针分别记录，未扩大跨版本资格。
+
+### 真实执行与证据
+
+锁定 PETSc 3.23.7、Open MPI 5.0.8、GNU 15.3.0、Release。正式 CMake 构建目标是 eonsim 和 verify_runtime，共 77 个任务通过；局部 verify_scalar_operators 由锁定编译器单独编译执行，另有 config.cpp 语法编译，不把它们记作 CMake 目标或 CTest。实际三项 CTest 是 runtime_mpi、scalar_materials_space、scalar_affine_reaction。新增 numerical/restart gate 各直接调用，最终成功的命令数分别为 26 和 143，不另计本地 CTest。精确有理参考 4 项、选测 35 项，共 39 项唯一 Python 检查通过。150 项 catalog/inventory 一致；全部 2779 条基线路径中，442 条显式匹配（441 条有测试/Python 覆盖）保留，没有削减旧映射。
+
+数值 gate 13 场景含 8 个瞬态的 32 个接受步和 5 个稳态；681 个场/率比较最大差 `2.141931076948822e-10`，112 个诊断值最大差 `7.918998790046317e-12`，原门槛不变。独立 Gauss5 FE 与稠密时间轨迹由四项 Fraction 有理参考进一步约束；畸变 Q1 不声称刚度积分解析精确。P1 affine K 的中心平均可精确得到常梯度刚度，不能把此特例当作实现错误；Q1/P2、MMS 散度和边通量另有可区分错误参考。80 个分层界面 conormal 点最大差 `1.5765166949677223e-14`，两侧积分均 1.5；36 个 MPI1/2 场对最大差 `2.220446049250313e-15`。
+
+恢复 gate 最终 95 结果/143 命令，64 命令成功、79 命令预期拒绝（52 身份、21 输入、6 几何）。新域 4 次恢复的 172 个场/率及 92 个历史值零差；六类旧域的 12 次同版恢复分别比较 516 与 270 个值，全部零差。单 rank 单例坏角点行列式约 `-0.002001`，而 Gauss4/5 最小值约 `0.09725049/0.06613370` 仍为正；奇异角点与坐标求值溢出也共同失败，不发布字段/checkpoint，原结果和分区保留。两项实际支撑合法的非 SPD 截距正对照通过。
+
+跨 GEN07 另有 2 场景/22 命令/4 次双向恢复，602 个场/率、230 个历史值和 20 对 HDF5 dataset 共 132 值全零差，metadata/schema 精确一致。基线 binary 复用此前 GEN07 构建，候选 binary 的生产源码自正式构建起没有修改。mixed 示例复用 24 单元/25 节点网格，MPI2 两条命令成功；`u=1+x+2*y` 最大节点误差 `2.7342572650468355e-12`，独立 conormal 积分 `3.50000000000089`，阶段平衡 `-8.899547765395255e-13` 与真残量 `1.0793897281415803e-11` 分开报告。完整来源见[validation.json](../research/data/fem-gen-08/validation.json)。
+
+### 保留的失败与验证边界
+
+- 恢复 gate 初次在首个 prepare、任何结果产生前以返回码 -6 中止，报告 OpenMP Error #15。同期跨版本探针首次 22 命令均通过。保留原失败目录和日志，以同配置、同环境作最小 LD_DEBUG 重放成功，随后顺序完整 gate 通过；没有改源码、依赖、容差或设置 KMP_DUPLICATE_LIB_OK。锁定 libgomp.so.1 指向 libomp.so，单凭该名称关系不能认定加载了两份库；并发只是待证假设，根因仍未知。
+- 初次选测 unittest 的两个 subtest 仍期待旧集合，遗漏新增两个 gate；修正预期精确集合，35 项通过。没有改成子集断言，也未减少任何旧映射。
+- 数值 gate 后续审查发现诊断列条件判断可能容许缺列，最终测试改为要求全部 P1/Q1 五列和 P2 integral。对原八场日志核对 20×5+12×1 共 112 个值均存在，原日志哈希不变；本地未重跑 26 命令，最终脚本交由源码远端 CI 新执行。
+
+未运行 Debug、旧 PETSc、本地全量、性能、收敛阶或多节点验证。范围限于现有二维空间和静态物理 XY 仿射 SPD 系数；未实现时变/非线性/更高次 K、半正定或不定扩散、新拓扑和分连通分量零空间。
+
+### 上传与最终交付
+
+生产本地 `94bd56931f0767dd6113e5a1bdeb7da7fd3d6401` 同树上传为 `6b2f2296b9539828f53a6f433576d7dd7d333ee2`，tree `99248bd647722010aca85908567f9a568832e01c`；验证本地 `7020545eb98c4d82ea03fd137c14122fca12d780` 同树上传为 `f5514687500557061227dc81b49249959e449f2a`，tree `3c1f509fd82dc69053fbf50533e534c082137475`。每次 GitHub API 构树核对完整 tree，移动分支时限制 expected SHA，随后 fetch 同树对齐；创建 [PR #103](https://github.com/saitoasukakawaii/EONSim-new/pull/103)。选测 JSON 上传前保留原格式，只增加依赖与 gate，没有 workflow 或保护变更。
+
+源码 [run 47765497815](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47765497815) 的 100/100 项 Release 已全部本次实际通过，失败/跳过/旧数值复用均为零，六组 Python 实际 35+6+6+3+4+13=67 项通过；选测、Release 与收据三个 job 均成功。最终诊断列必需断言由此 run 完整执行。预览提交 `c7426000464dd09b9ad57520da9fae10a5627e34` 的 tree 与源码 head 相同，父提交精确为基线和源码 head。源网站 run 47765497842 仅完成范围判定，完整构建按路径规则跳过。文档收尾须在最终 head 核对来源复用、完整网站和草稿隔离，以及四项分支必需检查，再依据用户授权锁定 SHA squash 合并；此处保存合并前检查点，最终结果由 PR 元数据确认。
+
+按 eonsim-knowledge-capture Skill 完成[未发布算法草稿](../../website/drafts/affine-diffusion-spd-support-and-conormal-flux.md)，同步架构、输入、进度、任务与知识索引。草稿不进入公开网站栏目。
+
+## 2026-12-07 · FEM-GEN-07 仿射反应、优先上传与独立验收
+
+用户要求直接开发下一步并优先上传代码、最后 PR 合并。重新读取 GitHub main、任务队列和工作规范，确认 GEN06 及文档补充已由 #100/#101 合入 `51e1916007040269653c1e560a30a94ee3b26769`，无开放 PR；从该基线创建隔离工作树 `codex/fem-gen-07-affine-reaction`。材料/配置、独立数值、恢复/拒绝验证并行实现；两次只读交叉审查未发现阻塞问题。
+
+### 实现与决定
+
+`ScalarReaction2D` 与已有容量/扩散值类型并列，保留具体 API，不新增通用材料框架。零梯度必须非负；非零梯度允许负截距，实际反应支撑在 solve 的 geometry local_stage 检查。角点非负论证使用 Tri3/Q1 几何形函数，不误用可能为负的 P2 场基。16 个积分点的 r 缓存同时用于矩阵、MMS 和 P1/Q1 阶段诊断；反应不进入 reference 历史，也不生成 grad(r)。全 Neumann 在同步局部错误与标签存在性之后对实际正积分点反应归约。新身份优先于仿射容量，保存完整 K/c/r 默认及排序覆盖，包括未使用默认值；旧零梯度保留所有历史域。
+
+### 真实验证与归档
+
+锁定 PETSc 3.23.7、Open MPI 5.0.8、GNU 15.3.0、Release，构建 eonsim/verify_scalar_operators/verify_runtime 成功。实际 CTest 为 runtime_mpi、scalar_operator_oracles、scalar_reaction、scalar_affine_capacity_restart 四项；新 numerical/restart gate 各直接运行一次，不另计 CTest。精确有理矩阵参考 3 项、增量选测 34 项 unittest 通过。源码/命令/binary/锁/原始日志 SHA256 及各结果汇总见[validation.json](../research/data/fem-gen-07/validation.json)。
+
+新数值 gate 11 场景/24 命令：7 个瞬态场景有 28 个接受步，加 4 个稳态场景；520 对场/率最大差 3.1664448840729165e-11。显式载荷与 MMS 并用，独立五点 FE oracle 能区分单元中心取值、忽略梯度、省略反应及错误历史加权。负截距的平移域、零边界正内部、仅 rank 1 单例反应区和未使用默认被零覆盖均有实际场景。P1/P2 精确参考与畸变 Q1 的全部局部反应矩阵项由有理多项式积分另行校验。
+
+恢复 gate 的 55 项结果/97 命令包括新仿射域四次恢复、五类旧域的十次零梯度同版恢复，以及 41 条预期拒绝；跨 GEN06 两场景另执行 22 命令、四次双向恢复。后者 602 个场/率、230 个历史值、20 对 dataset 的 132 个值全零差；完整 metadata/schema 一致。未把同版归一化冒充跨版本范围。单 rank 负角点约 -0.001，但独立 Gauss4/5 最小值仍为 0.10073737580974751/0.06826483788249038，证明只检查内部积分点会漏错。失败无字段/checkpoint 发布，原接受结果及分区不变。未使用容量 fallback 的完整序列化经源码审查，本轮未另作该特定动态用例。
+
+mixed 示例复用原网格，16 Tri3+8 Quad4、25 节点、MPI2，独立输出积分 integral(r*u)=1.0000000000000033，真残量 1.9505680073109146e-12。stage_flux_balance=-0.007608626901327353 来自重构边界梯度，是独立诊断；没有将它误作弱式源汇误差。没有测试新收敛阶或性能，也没有扩展到时变、非线性反应与分连通分量零空间。
+
+### 过程中的错误与修正
+
+- 首次数值脚本启动误填不存在的 MPI 路径，在任何 MPI 求解前失败。按 CMakeCache 中实际锁定路径纠正，首次实际数值运行全部通过；启动失败记录单独保留，未计入成功命令。
+- 材料局部独立编译首次列入两个不存在的 .cpp（对应实现实际位于头文件），改用真实源码后通过；正式锁定 Release 构建首次成功。
+- Git 命令行推送因缺少 HTTPS 凭据失败，改用已授权 GitHub 连接器创建同树提交/分支。初次全文件读取超过输出预算，调整为有界分片后逐文件长度及完整 tree 核验；没有修改代码规避上传。
+- 构建完成后仅修正 reactions 字段的一条说明注释，没有改动可执行 token；原 binary 的证据对应同一实现，收据明确记录该差异。
+
+### 上传与 PR 接续
+
+先将本地 `5a42b02804d4499658c79bd94e3664daf2deb191` 的同树生产代码上传为 `2ecfaec43ad14d0e794ff71c5d94362bef6244df`（tree c3461e40003710f855d0e1e856a0949e996e575f），后将本地 `dc4196a29b6834d961e10d5ad2bbdaa365018fd5` 的同树测试/示例上传为 `2a65ee6f806092f7306623921d86f12f79d5debc`（tree af326f60bf6731bdc345bc58c48a411ebf7b74be），再创建 [PR #102](https://github.com/saitoasukakawaii/EONSim-new/pull/102)。实际源码选测 run 47759771619 的预览提交 00838b63e8b15782849cf279ca17be369d2a76a8 的 tree 与上传源码相同，父提交精确为基线和源码 head。已从原始 job 日志核实 65 项 Python 与 98/98 项 Release 全部通过，失败、跳过、旧数值复用均为零；98 个选测名称与结果/收据覆盖一致，全部 origin 指向本次 run 和预览提交。已读取三个 artifact 的 ID、大小和 digest，未声称下载 ZIP。源码网站 run 47759771596 只完成范围检查，按路径规则跳过完整构建；草稿提交后必须重新核对完整网站和隔离步骤。此文档为合并前检查点，最终 head 与合并事实跟踪 PR 元数据。
+
+按 eonsim-knowledge-capture Skill 形成[未发布草稿](../../website/drafts/affine-reaction-and-nonnegative-cell-support.md)，知识索引同步。选测文件仅增加依赖与新 gate，148 项 catalog/inventory 一致、437 条历史映射覆盖未减少；没有改变 workflow、保护、容差或跳过 CI。该 PR 最终 head 满足四项必需检查后，按用户已明确授权锁定 SHA 合并；合并事实由 GitHub 元数据确认。
+
+## 2026-12-07 · FEM-GEN-06 工作区恢复、优先上传与 PR 接续
+
+用户已明确允许将本次改动公开上传至 `saitoasukakawaii/EONSim-new`，并要求重新接续 FEM-GEN-06、优先上传代码、最后完成 PR 合并。此前两次自动审批拒绝的原始记录保留在下节和验证归档的 `delivery_history`；该公开授权阻塞现已解除。
+
+中间会话无法访问上一轮的开发目录，因而只做只读恢复检查并报告源码尚未在远端。本轮实际工作区重新可读，确认原实现 `fdeef04685f63b743fa39c3450e2ad4eae7807da`、原文档 `0dfcfdb67a2a9354b40b4c546afc52a5d2d31686`、完整 patch 和原始数值证据均保留。根代理与独立代理逐字节核实 16 源码文件、33 条/31 个独立证据文件指纹、新数值/恢复/跨版本 commands/results、两个完整探针及 GEN05/06 双二进制身份。所有内容与原归档一致；直接接续已有真实实现，没有根据摘要另写替代实现。复用原 6 项唯一 CTest 和 33 项 Python 通过证据，本轮未重新运行本地数值或 Python。
+
+先通过 GitHub connector 上传源码树，远端得到实现 `63cd861f73f98e9443d80d33f3537b45e81473f3`，tree `c174320bbd45188854f826680511b5cbc6837d7d`，唯一父提交仍为 `d8571036491501dc73b39cea4126320d5c1e6c3d`。随后 fetch 该远端提交，本地 Git 确认它与原实现完整 diff 为空。再创建 [PR #100](https://github.com/saitoasukakawaii/EONSim-new/pull/100)，包含 16 文件、922 行新增、54 行删除。未修改源码、容差、分支保护或工作流。源码远端 CI 已完成并核验，随后只补文档。
+
+实现提交 `63cd861f73f98e9443d80d33f3537b45e81473f3` 的[源码增量 CI](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47754037574) 已实际通过 **96/96 Release CTest、61/61 Python**，0 数值跳过、0 历史复用。plan/summary/selected-inventory/JUnit/CTest dashboard/receipt 六路 96 项名称集合相同，全部来源指向本 run 与 checkout `70f53398abcbd68acfac6c892d1640a69656fad5`，其 tree 与源码相同；合并预览的父提交精确为基线与源码 head。三个 artifact ZIP 的字节数和 SHA256 与 API 元数据相符，运行时锁一致。远端 JUnit 实际记录新增 affine gate 的 6 场景/12 命令（1.41102 秒）、restart 的 33 项结果/43 命令（6.45282 秒）；精细误差仍引用原本地独立证据。源码阶段网站任务只执行范围判定，完整构建与隔离步骤跳过。[PR #100](https://github.com/saitoasukakawaii/EONSim-new/pull/100) 已合并，其 96 项数值与 61 项 Python 资格固定于上述源码 run。后续文档独立成 PR，不改变已验证源码，按纯文档范围预期 required/new numerical 均为 0；不将源码资格计作跨 PR 复用。完整网站、Markdown、草稿隔离、最终 head 四项保护检查及合并事实见该文档补充 PR 的记录。
+
+只读审查现有自动合并控制器确认，源码 PR 中的 `scripts/cloud/selection.json` 命中 `scripts/cloud/` 路径人工审查 hold。这只是控制器的静态规则审查，不能据此推断其他授权账户不会合并。远端 API 实际记录 PR #100 于 2026-12-07T05:27:49Z（北京时间 13:27:49）由账户 `saitoasukakawaii` 合并为 `9362bd2c2ab80f9400b73ad1d7a44b7afb69dd88`，随后源码分支被删除；本轮代理没有发起该源码 PR 的合并。合并提交唯一父为原基线 `d8571036491501dc73b39cea4126320d5c1e6c3d`，完整 tree 与已验证源码相同，main 四项保护及 everyone enforcement 未变。
+
+文档树上传后更新旧分支时收到 GitHub 查询错误；立即只读复核，确认此时源码 PR 已合并且分支已删除，没有强制更新或重建旧分支。此前创建的文档 commit `5297b9d555266accfd343cd6ab7b0d170621d2a5` 未绑定分支。改为从最新 main `9362bd2c2ab80f9400b73ad1d7a44b7afb69dd88` 创建独立纯文档补充 PR，只提交 8 份文档与证据文件；源码 16 文件保持不变。新 PR 的 required/new numerical 应为 0，既有 96 项保留为 PR #100 的独立源码资格，不冒充跨 PR 复用。最终完整网站、Markdown、草稿隔离和四项必需检查，以及锁定 head 的合并结果，记录在对应补充 PR；不改变保护或控制器。
+
+## 2026-12-07 · FEM-GEN-06 静态物理坐标仿射容量
+
+用户要求直接进入下一阶段。先核实 GEN05 的 PR #99 于北京时间 12:11:03 合入 `d8571036491501dc73b39cea4126320d5c1e6c3d`，从该基线建立 `codex/fem-gen-06-affine-capacity`。本地实现提交 `fdeef04685f63b743fa39c3450e2ad4eae7807da`，tree `c174320bbd45188854f826680511b5cbc6837d7d`；16 个实现/测试/示例文件，共 922 行新增、54 行删除。本节只记录本地新执行证据；本次公开上传被自动审批阻止，PR、远端 CI 和合并尚未执行。
+
+### 实现与审查决策
+
+在现有 `ScalarDiffusion2D` 同一头文件加入具体容量值类型 `ScalarCapacity2D`。旧正数与严格的 `{constant, gradient: [gx, gy]}` 映射并存；所有系数有限，零梯度规范化后要求正数。非零梯度允许负截距，由实际单元支撑决定有效性；地区覆盖完整替换容量定律。没有添加通用材料框架、时变回调或隐式向 double 的转换。
+
+物理坐标容量为 `c0+gx*x+gy*y`。Tri3/P2 使用直边三角形的几何重心坐标，Q1 使用非负几何形函数，仿射 c 因此也是角点值的凸组合；只要有效几何的所有角点严格正有限，数学上的整个闭单元为正。P2 场基函数可能为负，不参与这个几何论证。生产准备先检查实际角点，再在既有积分顺序缓存每个 `c_q`；后者也显式检查正有限以捕获实际浮点求值溢出。检查放在原 geometry local_stage 内，在既有 MPI 标签集合操作前共同拒绝，不新增 collective。未使用 fallback 不在虚构区域上求值，但仍属于完整配置身份。`-prepare` 对容量仅做语法/系数检查，solve 才验证容量的实际网格支撑；既有网格有效性检查和分区行为不变。
+
+共享装配向 source evaluator 传递同一缓存 c_q。矩阵、历史质量载荷、MMS 源项和既有 P1/Q1 stage rate 诊断统一使用 c_q；r 仍只进入反应矩阵，时间状态接受/重试协议不变。零梯度走原单元容量除 effective_dt 的位置和旧签名序列；任一配置含非零梯度则进入 `scalar2d-affine-capacity-v1-` 或 `scalar-p2-affine-capacity-v1-`，记录完整 K/c/r 默认及区域声明，包括未使用 fallback 与冗余覆盖。+0/-0 规范化，checkpoint dataset 不变。每单元容量缓存增加 16 个 double，容量描述符增加两个梯度 double；没有性能或内存收益实测。
+
+### 实际构建和数值验证
+
+锁定 PETSc 3.23.7 Release 构建成功；6 项不同 CTest 均只运行一次并通过：`scalar_operator_oracles`、`scalar_capacity`、`scalar_capacity_restart`、`scalar_reaction`、`scalar_affine_capacity`、`scalar_affine_capacity_restart`。新增两个 gate 的 JUnit 时间为 1.5915 秒和 8.15738 秒。33 项 Python 选测测试通过；146 项 CTest inventory/catalog 一致，434 条原测试映射路径覆盖不减。没有调整门槛或重新运行已经通过的数值项。
+
+独立解析 oracle 给出 c=1+x+2y 的 P1/P2/Q1 有理质量/历史矩阵，并在物理平移后改用负截距检查相同结果；畸变 Q1 梯形单独用精确多项式积分验证加权质量，未把其一般映射刚度误当多项式积分。独立稠密轨迹 gate 的 6 场景、12 prepare/solve 命令、24 接受步覆盖 BDF2/alpha、非零 D/N/Robin、MMS、区域标量/仿射混合及 K/c/r 组合。416 个字段/率对最大差 3.185229857649574e-11，80 个诊断值最大差 1.1022294188478554e-12；8 个实际输出储量点对 E=5+t 最大差 1.7763568394002505e-15，36 个 MPI1/2 对最大差 3.1086244689504383e-15。P1/Q1 2e-9、P2 2e-8 门槛不变，整数身份保留到超过 2^53 的节点。
+
+六场景的参考中心采样误差范围为 0.0037064997491391694 至 0.24470943483490615；五个合法场景忽略梯度误差范围为 0.031773335369612354 至 1.22620230370908。这些是只修改独立参考质量矩阵的灵敏度检查，不能称作生产故障注入。负截距场景不求解非正常数容量反例。MMS 为离散/源项一致性证据，不构成空间或时间收敛阶研究。
+
+恢复 gate 首次 33 项结果、43 命令通过，其中 14 命令成功、29 命令按预期以非零码拒绝。Q1-alpha/P2-BDF2 的 4 次正常/名称别名恢复在 172 个场/率值和 92 个历史值上零差，断点前 86 个场/率与 46 个历史也零差。12 项签名变化拒绝覆盖未使用默认值、区域定律及既有 K/r；13 项无效配置拒绝；4 项实际单 rank 几何拒绝覆盖 P1 零角点、P2 负角点和两空间有限系数求值溢出。实际 singleton 区域只在 rank 1 有一个单元，rank 0 没有；角点非法时 Gauss4/5 内部仍为正，证明仅检查内部积分点不足。两项合法对照成功，拒绝不发布字段或检查点；签名拒绝复用原输出目录并核对保护文件，其他非法配置/几何例使用新目的目录，二者没有混淆。
+
+保留 GEN05 二进制 SHA256 `292911bf54cbde2a5dd8e6bdba15b22e1e14f3dc1bc286e59597f75dca59d79a`，其构建源码与 main 基线的相关实现/build/test/config 文件一致。新零梯度跨版本探针覆盖 Q1-alpha 旧容量域与 P2-BDF2 旧反应域，均为 MPI2、固定旧版准备的分区。两个场景新执行 22 命令：GEN05 2 prepare+6 solve、GEN06 6 solve、8 h5dump。602 个字段/率、308 个历史及 20 对 dataset 共 132 值全零差；4 次双向恢复、manifest、签名和整数元数据精确相同，原文件与双方二进制保持不变。探针完整源码及原始当时 dirty/source 元数据收入归档，未追改运行历史。
+
+新增 mixed P1/Q1 可运行示例使用 c=1+x+2y、初值 2、单位源项、全 Neumann 零通量，24 单元/25 节点，MPI2 四个接受端点为 .03/.08/.10/.14。实际 VTU/PVD 读取后独立 Gauss5 积分得到 ∫c=2.5、E0=5、E(t)=5+t；终值 5.139999999999994，四点最大误差 6.217248937900877e-15，BE/变步 BDF2 储量率误差最大 4.598543767997398e-13。最终日志的物理 FE 边界梯度通量约 .002256073796911784、stage_flux_balance 约 -.002256073797067215、true_residual 约 1.8588248594322246e-10，是不同定义的量。独立 checker 验证体积储量、BDF 储量率、身份及场积分；它只保存边界梯度通量日志，没有独立重积分该边界通量。求解器使用原相对收敛准则，不能把 true_residual 报成低于绝对 1e-12。
+
+主要实际构建/验收命令如下；原日志、JUnit、source/binary SHA、完整恢复和跨版 argv 见[结构化归档](../research/data/fem-gen-06/validation.json)。普通 Python 选测使用执行器默认解释器，CTest 使用锁定环境的 Python 3.15.2。
+
+```sh
+source /workspace/scratch/0d5888815205/eonsim-env.sh
+cmake --preset release -B build/fem-gen-06-release -DBUILD_TESTING=ON -DEONSIM_VERIFY_LOCKED_RUNTIME=ON -DEONSIM_ENABLE_OPENMP=ON -DEONSIM_BLAS_LAPACK_PROVIDER=OPENBLAS -DCMAKE_PREFIX_PATH="$EONSIM_ARCH_DEPS" -DEONSIM_PETSC_ROOT="$EONSIM_ARCH_DEPS"
+cmake --build build/fem-gen-06-release --target eonsim verify_scalar_operators --parallel 4
+ctest --test-dir build/fem-gen-06-release -R '^(scalar_operator_oracles|scalar_capacity|scalar_capacity_restart|scalar_reaction)$' --output-on-failure --output-junit /workspace/scratch/758429c874c8/fem-gen-06-regression.xml
+ctest --test-dir build/fem-gen-06-release -R '^scalar_affine_capacity$' --output-on-failure --output-junit /workspace/scratch/758429c874c8/fem-gen-06-affine-capacity.xml
+ctest --test-dir build/fem-gen-06-release -R '^scalar_affine_capacity_restart$' --output-on-failure --output-junit /workspace/scratch/758429c874c8/fem-gen-06-affine-capacity-restart.xml
+python -m unittest discover -s tests -p test_ci_selection.py -v
+```
+
+### 提交整理与交付阻塞
+
+源码提交前发现用通用 JSON pretty-printer 写选测策略导致无关格式变化。按基线单行对象风格恢复，仅保留两个测试定义和三个映射规则，共 5 条新增行；解析后的 JSON 与已通过测试的策略严格相同，144 个旧测试定义和 155 个旧规则完整保留。格式前 SHA256 d6a70418a9dbec0239d7b1e440831cd5b22c31b56e790973584bfc2ada41f6e7，最终为 5a6073daa940581a0afb7b713a8cd1784d07391e1cf47f9463acca0e75da3439。保留原覆盖证明并追加语义等价记录；没有为纯格式或提交号变化重跑数值。只 amend 本次未发布源码提交。
+
+GitHub connector 的 create_tree 上传遭自动审批拒绝，理由是未有显式授权将本次新增源码公开到指定仓库。随后只读核实该目的地为配置中的公开 origin `saitoasukakawaii/EONSim-new`，当前连接有 push/admin 权限，上一阶段 #99 已在同一仓库合并，受保护 main 未改变，16 个源文件新增行未命中凭据格式。按审批提示完成这些核实后正常重试，仍被拒绝，审核明确不接受一般开发授权或 AGENTS 派生授权替代针对该公开目的地的分享确认。因此停止上传，未创建远端分支/PR、未运行远端 CI、未合并、未变更保护规则；没有换通道绕过拒绝。待用户明确同意公开上传后接续当前同树源码，再按最新 head 四项保护门槛及锁定 SHA 合并流程完成。
+
+遵循 eonsim-knowledge-capture Skill 的 algorithm-note 模板完成[未发布草稿](../../website/drafts/affine-capacity-and-positive-cell-support.md)，同步输入文档、离散契约、知识索引、进度和队列。独立代理交叉审查新数值参考与恢复/拒绝脚本，主代理复审生产 diff；未发现阻断项。环境为 PETSc3.23.7/OpenMPI5.0.8/GCC15.3.0，每 rank 单线程，候选 binary SHA256 `73166911b873f6c07dc41c0227a0129446bbd263fc7faf26fe3419cd33f61989`。未运行 Debug、旧 PETSc、全量、性能或新收敛阶研究。
+
+## 2026-12-07 · FEM-GEN-05 静态区域反应与实际 Neumann 定解
+
+用户要求直接进入下一阶段。核实 #98 于北京时间 11:30:13 合入 `c3007380e88b015986564b564fb23ad65e4ca314`，从干净主线领取队列中的反应项候选并创建 `codex/fem-gen-05-reaction`。实现提交 `10bccaa49642b9d48317e61ca80bbfdf9be4d396`、tree `61da93dfb104482273a2575b40e2553723e239e2` 已推送 [PR #99](https://github.com/saitoasukakawaii/EONSim-new/pull/99)。独立生产审查、离散参考、恢复/拒绝和跨版本兼容分别完成。
+
+方程为 `c*u_dot-div(K*grad(u))+r*u=f`。新增默认零、有限非负的 reaction 与独立 reaction_regions；K/c/r 各自默认回退，准备期缓存本地单元 r，按配置标签排序并集统一检查存在。关键约束是旧质量参数同时控制矩阵与 reference RHS，不能简单将 r 加到该参数；局部 kernel 使用独立反应系数，仅增加矩阵，旧 r=0 路径跳过新增乘加。制造源项增加 r*u，P1/Q1 的反应积分使用 solved stage 场，历史和 checkpoint dataset 不增加反应状态。
+
+稳态全 Neumann 的判断使用实际系数。正默认值可能被全部实际区域的零覆盖替代，另一个 rank 也可能独占所有正反应单元；因此在统一区域检查之后，仅对稳态全 Neumann 的反应声明归约实际 `any(cell_r>0)`。这个事实统一控制相容性检查、常数零空间及解/MMS 的减均值；原连通域范围保持。新反应签名域记录完整 K/c/r 默认与规范覆盖，包括冗余零声明和实际未使用的默认值。+0/-0 统一，默认零与空映射继续走 GEN04 身份序列。
+
+Release 新构建与 6 项唯一 CTest、32 Python 检查通过。局部算子的有理质量/刚度矩阵验证新增 r*M 且历史 RHS 不变。独立反应 gate 首次10场景/22命令通过，6条四步轨迹加4个稳态，共28个接受状态；484个字段/率对最大差5.761169319384862e-11、36个MPI对最大差1.5543122344752192e-15、88个诊断值最大差3.869793374633446e-12。两条绝热轨迹和两个稳态的实际输出重积分共10点，汇项平衡最大9.636735853746359e-14。参考独立组合M/K/R、端点alpha和标准变步BDF2，不调用生产装配/时间公式。去除参考R的对照只证明夹具灵敏度，不是生产故障注入；没有空间/时间收敛阶主张。
+
+单例P2反应区在rank0/1的实际计数为0/1，两者均有普通材料单元，证明全局定解不能依赖本地存在。P1/P2的默认r=7被两区零覆盖后，实际仿射解按FE体积零均值恢复，不相容source=1均被正确拒绝。恢复gate首次26场景/37命令通过：5次正常、别名或旧域显式零恢复的208个字段/率和116个历史值零差；10个签名拒绝保持原检查点/输出/分区不变；13个非法输入未发布字段或检查点。
+
+已有GEN04 binary保留不动，SHA256为61158692c2a5832fc4efd07336010320a7fedff238f7999a850f8743a2aefce7。其实际源码b9d61323与合并基线c3007380的相关实现/build/test/selection/环境文件经git diff确认相同。原GEN03命名的兼容探针本次新执行3场景/31命令；1,810个快照字段、340个历史值和25对HDF5 dataset共350值均零差，6次双向恢复成功。该历史任务名不代表引用旧运行。
+
+为覆盖GEN04新容量签名域，另以Q1-alpha/P2-BDF2两个MPI2场景新执行22命令（14准备/求解、8 h5dump），新版显式reaction=-0.0/空映射、旧版省略反应。602个快照字段、308个历史值及20对dataset共132值均零差，4次双向恢复成功，整数metadata/签名和manifest精确相同；临时探针全文、身份和命令收入结构化证据，不修改既有注册测试。
+
+新增可运行 mixed P1/Q1 分层稳态例，全Neumann、r左1右4、source=1。MPI2实际积分 ∫r*u=1.0000000000000044，与单位源项误差4.440892098500626e-15；∫u=.41016327065087216，场值范围.37351625673433947至.44752922308757104。实际FE边界梯度重构给出通量-.005595450885184511，因此stage_flux_balance=.0055954508851889795。它反映另一种离散通量重构，不能要求与弱式自然边界平衡或KSP残量相等；本次没有为让该诊断归零而修改通量定义或求解器。
+
+主要实际命令（每条数值gate只运行一次；Python选测在精化独立脚本依赖后重跑）：
+
+```sh
+source /workspace/scratch/0d5888815205/eonsim-env.sh
+cmake --preset release -B build/fem-gen-05-release -DBUILD_TESTING=ON -DEONSIM_VERIFY_LOCKED_RUNTIME=ON -DEONSIM_ENABLE_OPENMP=ON -DEONSIM_BLAS_LAPACK_PROVIDER=OPENBLAS -DCMAKE_PREFIX_PATH="$EONSIM_ARCH_DEPS" -DEONSIM_PETSC_ROOT="$EONSIM_ARCH_DEPS"
+cmake --build build/fem-gen-05-release --target eonsim verify_scalar_operators --parallel 4
+ctest --test-dir build/fem-gen-05-release -R '^(scalar_operator_oracles|scalar_assembly|scalar_capacity|scalar_materials_failure)$' --output-on-failure
+ctest --test-dir build/fem-gen-05-release -R '^scalar_reaction$' --output-on-failure
+ctest --test-dir build/fem-gen-05-release -R '^scalar_reaction_restart$' --output-on-failure
+python -m unittest discover -s tests -p test_ci_selection.py -v
+python tests/verify_scalar_assembly_compatibility.py --baseline build/fem-gen-04-release/eonsim --baseline-commit b9d61323ab0f6f70799334d03979fd14d0541811 --executable build/fem-gen-05-release/eonsim --mpiexec "$EONSIM_ARCH_DEPS/bin/mpiexec" --work /workspace/scratch/758429c874c8/fem-gen-05-compatibility
+```
+
+环境为PETSc3.23.7、OpenMPI5.0.8、GCC15.3.0、CTest Python3.15.2、每rank单线程；候选binary SHA256为292911bf54cbde2a5dd8e6bdba15b22e1e14f3dc1bc286e59597f75dca59d79a。144项CTest inventory/catalog精确一致，431条完整基线测试映射路径覆盖保留。普通独立Python选测使用执行器默认解释器，远端版本/分组另以实际CI日志记录。没有数值失败、容差调整、Debug/旧PETSc/全量或性能运行；首次读取inventory时未激活环境导致ctest不可定位，激活已有环境后仅重新读取inventory，没有重跑数值。
+
+按照仓库 eonsim-knowledge-capture Skill 的algorithm-note模板形成[未发布算法草稿](../../website/drafts/regional-reaction-and-neumann-anchoring.md)，区分弱式推导、源码、独立数值与未测性能。[结构化证据](../research/data/fem-gen-05/validation.json)保存原始测试结果、命令、SHA、跨版探针及示例差异。实现提交 `10bccaa49642b9d48317e61ca80bbfdf9be4d396` 的[远端增量 CI](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47745259936) 已实际通过 **94/94 Release CTest、60/60 Python**，0 数值跳过、0 历史复用。plan/summary/selected-inventory/JUnit/CTest dashboard/receipt 六路 94 项名称集合一致，全部来源指向本 run 与 checkout `e5724262ae88415455f3adaa3e2d363d484de945`，其 tree 与实现相同。三个 artifact ZIP 的字节数与 SHA256 已按 API 元数据核对；远端 JUnit 实际报告新增 reaction 10 场景/22 命令、restart 26 场景/37 命令。源码阶段网站任务仅执行改动判定，构建步骤跳过；最终文档 head 仍需完整网站检查。精细误差继续引用本地独立证据。文档收尾不改变已验证源码，最终 head 的四项必需检查及锁定 SHA 合并状态以 PR #99 为准。
+
+## 2026-12-07 · FEM-GEN-04 区域容量与瞬态独立验收
+
+用户要求直接执行下一阶段。通过 GitHub 核实 #97 已于北京时间 10:47:41 合入 `c6a8d7ee4fa1fb99e04bfd834fc02b05673987f1`，在干净基线上创建 `codex/fem-gen-04-capacity`，领取区域静态容量这一具体切片。实现 `b9d61323ab0f6f70799334d03979fd14d0541811`、tree `1c625d8bbded884db36e1767608d342f97be3190` 已提交 [PR #98](https://github.com/saitoasukakawaii/EONSim-new/pull/98)。独立生产审查、稠密 FE oracle 和恢复/非法输入验证并行完成。
+
+容量只改变 `c(x)*u_dot`。新增独立 capacity_regions，保留原扩散 regions 格式；每单元缓存 c，排序 K/c 标签并集统一做存在性归约，不按本地是否含该区域决定 collective。质量矩阵与历史载荷继续使用同一个 c/effective_dt，避免改写为 c*(1/effective_dt) 造成旧路径舍入变化。MMS 和 P1/Q1 阶段容量率/源积分同步改用单元 c。历史仍是 u/du_dt，原 integral 仍是 ∫u；储能量 ∫cu 由独立外部积分检查。新容量域同时记录完整 K/c 配置，旧无覆盖域保持逐字参数序列和前缀。
+
+最重要的验证设计是防止自洽假通过：若生产质量矩阵与 MMS 同时误用 fallback c，简单解析 patch 可能看似正确。因此独立代码用 Gauss5 重组一致 M/K/Robin/载荷，自由子矩阵 lifting、普通稠密消元及 endpoint 形式 alpha/标准变步 BDF2 计算参考轨迹；实际输出场另核对绝热 E=7+t，并要求故意忽略区域质量的参考轨迹显著不同。该反例是 oracle 灵敏度检查，不是生产二进制故障注入。
+
+实际构建采用 PETSc 3.23.7 / Release / Open MPI 5.0.8 / GCC 15.3.0，每 rank 单线程，最多 MPI2。4 项唯一 CTest、31 Python 通过，142 项 inventory/catalog 一致，427 条基线已映射路径覆盖不减。既有装配与材料非法输入两项通过；capacity 最终 6 场景/12 命令/24 步中 416 场/率数值对最大差 7.423128778327737e-11，MPI 对照最大 2.220446049250313e-15，储能最大 5.329070518200751e-15。
+
+第一次 capacity gate 已成功。复核发现本次新增的 K/c 标签并集只被单独系数场景间接覆盖，于是在既有 P2 BDF2 例中加入 K 独有 tag10 和 K/c 交叠 tag20，独立 dense oracle 按单元解析 K。场景总数与门槛均不变；保留第一次 184 个原始文件、脚本、stdout/JUnit 及逐文件 SHA 清单，再次执行该唯一 gate 通过。公共 make_problem AST 不变，不重复运行已不受影响的恢复 gate。
+
+恢复 gate 的 20 个结果、29 条命令一次通过。Q1-alpha/P2-BDF2 共 4 次正常与名称别名恢复零差；7 个配置身份变更、10 个非法容量/区域拒绝均验证原 checkpoint、已接受输出和输入分区不变。P2 单例材料区域实证两个 rank 的 tag20 单元数分别为 0 和 1。旧已构建 FEM-GEN-03 二进制保持不动；3 个四步跨版本场景的 31 条新命令通过，1,810 对快照字段、340 对历史、25 对 checkpoint dataset 全部零差，6 次双向读取对方检查点恢复成功。基线实际实现 2852a887 的相关源码与合并 c6a8d7e 经 git diff 确认相同。
+
+新增可运行 mixed P1/Q1 分层示例。初次示例使用 nominal dt=.03、steps=4，TimeStepper 正确将终时定为 .12，故第四步被截短；外部检查误按 .14 比较，产生 0.02 的储能目标差。实际四个时刻的储能都守恒。只把示例 nominal dt 修正为 .035（目标终时 .14），保留原输入/日志/失败记录，复制到新目录重新准备与求解；最终四步 E=7+t 最大误差 1.1546319456101628e-14。没有修改求解算法或放宽数值阈值。
+
+本地验收命令与完整指纹见 [结构化记录](../research/data/fem-gen-04/validation.json)。主要命令：
+
+```sh
+source /workspace/scratch/0d5888815205/eonsim-env.sh
+cmake --preset release -B build/fem-gen-04-release -DBUILD_TESTING=ON -DEONSIM_VERIFY_LOCKED_RUNTIME=ON -DEONSIM_ENABLE_OPENMP=ON -DEONSIM_BLAS_LAPACK_PROVIDER=OPENBLAS -DCMAKE_PREFIX_PATH="$EONSIM_ARCH_DEPS" -DEONSIM_PETSC_ROOT="$EONSIM_ARCH_DEPS"
+cmake --build build/fem-gen-04-release --target eonsim --parallel 4
+ctest --test-dir build/fem-gen-04-release -R '^(scalar_assembly|scalar_materials_failure)$' --output-on-failure
+ctest --test-dir build/fem-gen-04-release -R '^scalar_capacity$' --output-on-failure
+ctest --test-dir build/fem-gen-04-release -R '^scalar_capacity_restart$' --output-on-failure
+python -m unittest discover -s tests -p test_ci_selection.py -v
+python tests/verify_scalar_assembly_compatibility.py --baseline build/fem-gen-03-release/eonsim --baseline-commit 2852a887437292fe0f7ff2ed11cbae0c2cab9b9b --executable build/fem-gen-04-release/eonsim --mpiexec "$EONSIM_ARCH_DEPS/bin/mpiexec" --work /workspace/scratch/758429c874c8/fem-gen-04-compatibility
+```
+
+按照仓库 eonsim-knowledge-capture Skill 新增[未发布草稿](../../website/drafts/regional-capacity-and-transient-conservation.md)，说明储能、时间层、签名及独立验证的区别。未新增一般材料框架、时变容量或材料历史；未运行 Debug、旧 PETSc 或全量检查，未测性能、未验证新收敛阶。源码远端资格见下段；四项最终门槛与合并状态以 PR 实时记录为准。
+
+实现提交 `b9d61323ab0f6f70799334d03979fd14d0541811` 的[远端增量 CI](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47740298063) 已实际通过 **92/92 Release CTest、59/59 Python**，0 数值跳过、0 历史复用。plan/summary/selected-inventory/JUnit/CTest dashboard/receipt 六路 92 项集合一致，全部来源指向本 run 与 checkout `85d269d0934885284172256bb524dd8f8a5bacb6`，其 tree 与实现相同。三个 artifact ZIP 的字节数与 SHA256 已按 API 元数据核对；远端 JUnit 实际报告新增 capacity 6 场景/12 命令、restart 20 场景/29 命令。精细误差继续引用本地独立证据。文档收尾不改变已验证源码，最终 head 的四项必需检查及合并状态以 PR #98 为准。
+
+## 2026-12-07 · FEM-GEN-03 共享装配与约束
+
+用户要求直接执行下一阶段。先通过 GitHub 核实 #96 已合入 `3304fc5898063237de5c33d4d745bd0cb09ad26f`，创建独立 `codex/fem-gen-03-assembly` worktree，并复用锁定依赖；旧 FEM-GEN-02 已构建二进制保持不动。代码审查确认 `LinearSystem` 已提供对称非零 lifting 与零空间，不再引入新的代数策略类。独立审查、MPI 故障测试和跨版本验证分别并行完成。
+
+新增 physics 私有装配计划与工作区，两条真实驱动保留具体 source/flux evaluator，避免改变 P2 边向量表达与 P1/Q1 单位法向表达的浮点次序。缓存原序几何/trace/代数编号和 owned 约束来源；每次尝试完整清零贡献，源项/自然边界用 stage 时间，Dirichlet 仍从 endpoint 映射，试算缓冲不提交时间历史。P1/Q1 从即时插入变为 O(local cells) 暂存，获得与 P2 一致的数据错误同步边界；没有实测加速或内存收益。
+
+审查发现一处非显然的准备次序问题：外边 owner 不一定拥有它的端点。若在同一个本地阶段同时检查缺外边 BC 与查询 owned 端点标签，另一个 rank 的 `map::at` 可能抢先成为首错误。已把 owned 约束支撑放在全部 rank 完成几何检查后的独立阶段；没有依赖 METIS 固定分配，也没有修改分区文件。该问题在数值验证前修正，只重编受影响目标。
+
+实际执行 PETSc 3.23.7 Release 构建，4 项唯一 CTest（scalar_assembly、scalar2d_space、scalar_p2_verification、scalar_p2_failure）和 30 项 Python 选测/收据测试全部通过。没有数值失败或失败后重试。140 项 CTest inventory 与选测 catalog 一致，423 条完整基线已映射路径覆盖不减。新增测试通过真实输出确定单边与单角点 owner：三空间 MPI2 的非零 D/N/Robin 张量仿射解通过独立五点积分，9 个局部自然数据溢出、角点冲突和缺外边条件拒绝例均在预期 rank/phase 报错，0 输出/0 checkpoint，输入分区不变。
+
+跨版本脚本显式使用基线 binary `49376483...` 和候选 `3fd906c8...`，本次新执行 31 条命令。基线构建来源为 `574ac73`，与 main `3304fc5` 的 src/include/cmake/tests/selection/cases 比较为空。三个四步场景分别为 P1 区域张量 generalized-alpha/MPI1、扭曲 Q1 张量 alpha/MPI2、P2 区域张量 BDF2/MPI2，包含 >2^53 的整数节点身份。30 对快照的 1,810 个字段标量、340 个历史值和 25 对 HDF5 dataset（350 个值）均零差；6 次双向恢复零差，原检查点、输出与分区不变。endpoint Dirichlet 最大误差 6.0393e-11，小于原 2e-9 门槛。区域场景是轨迹等价验证，不冒充区域 PDE 的完整解析真解。
+
+CLI 推送缺少凭据入口，改用 GitHub connector 上传完整文件树；本地临时提交 `2b6b770` 与远端实现 `2852a887437292fe0f7ff2ed11cbae0c2cab9b9b` 的 tree 同为 `ae7cd89b0e3396ba438afbb739e66b45fd78008d`，核对相同后接续远端提交。[PR #97](https://github.com/saitoasukakawaii/EONSim-new/pull/97) 已创建，源码远端检查已通过，随后只补文档记录。本地原命令、日志哈希、生产指纹及完整新故障记录归档在 [FEM-GEN-03 验证记录](../research/data/fem-gen-03/validation.json)。未运行全量、Debug、旧版 PETSc 或性能实验。
+
+按 eonsim-knowledge-capture skill 的 development-log 模板形成[共享装配草稿](../../website/drafts/shared-scalar-assembly-and-constraints.md)，区分弱式/非零消元理论、具体生产模块、独立解析 patch 与跨版本等价证据。草稿保持未发布，公开站点内容和工作流未修改。
+
+实现提交 `2852a887437292fe0f7ff2ed11cbae0c2cab9b9b` 的[远端增量 CI](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47735647385) 已实际通过 **89/89 Release CTest、58/58 Python**，0 数值跳过、0 历史复用。plan/summary/selected-inventory/JUnit/CTest dashboard/receipt 六路测试集合一致，三份 ZIP 字节数和 SHA256 与 API 元数据相符；实际 checkout `617c1fdd941983b6611a630357f292ef2f65aafb` 的 tree 与实现一致。新增 gate 在远端 JUnit 实际报告 12 场景/15 命令；精细误差继续标明来自本地证据。文档收尾不改变已验证生产代码，最终 head 的四项必需检查及锁定 SHA 合并状态以 PR #97 为准。
+
+文档 head `23e52c2` 的[检查 47737061760](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47737061760)在选测阶段失败：新增 `docs/development/FEM_GEN_03_VALIDATION.json` 未登记，未执行新的数值测试；网站构建已成功。将纯证据 JSON 归入仓库既有 `docs/research/data/fem-gen-03/validation.json` 数据目录并更新全部引用，保留失败记录。没有修改选测规则、生产代码或容差；再次按累计 PR 差异及成功实现 head 之后的文档差异验证选测与证据复用。
+
+## 2026-12-07 · FEM-GEN-02 合并冲突处理
+
+用户明确要求解决合并冲突并直接合并。GitHub 核实 #95 已 squash 合入 `ee3f75561c73d2749d1555b0146fc9707197b102`，其完整 tree `a60d7ab9fd1c05a4f05cbe196f3c6c8918ab9a52` 与原 #95 head `190ba7a2a0ce0f4351335a52b72b8bd06a58a44a` 相同；#96 原 head `e1f010f3f0336622a5c52bf417e3c74872023ca8` 仍沿旧历史，导致 GitHub 判定冲突。采用双父提交接续 main，不强推、不覆盖任何主线独有内容，保留已验收的材料源码、测试及 CI 配置；仅补记依赖合并状态。main 变更后须按当前 head 的四项必需检查验证并以锁定 SHA squash 合并；实际合并状态及新验证来源以 [PR #96](https://github.com/saitoasukakawaii/EONSim-new/pull/96) 为准。不伪造批准、不更改保护规则。
+
+## 2026-12-07 · FEM-GEN-02 静态区域张量与 P2 材料
+
+从 PR #95 已验证的 `190ba7a2a0ce0f4351335a52b72b8bd06a58a44a` 创建 `codex/fem-gen-02-materials`；核实该 PR 未合入，main 仍 `aa492c334b619259eec320a2801bbd6061f67f7f`。下一纵向增量选择现有三个二维标量空间的真实材料能力：P1/Q1 原有标量 regions，P2 原来只接受均匀系数，统一扩展为静态 SPD 张量。没有把 3D 已共用的 Tet4 Poisson kernel 重复包装，也没有给 FSI 强加未实际需要的一般约束框架。
+
+新增无 MPI/PETSc 的 `ScalarDiffusion2D` 值类型和 physics 私有材料计划；默认与覆盖值同型，按已有本地单元缓存。frexp/FMA 乘积比较避免正定校验溢出、下溢或将舍入相同的正/零行列式混淆。独立源码复审发现 parser 曾改变极大旧标量的接受边界，恢复原 `finite(k+capacity+dt)` 后增量重编 config/link，再开始全部数值验收。两个驱动保留原 state commit、重试和输出尾段；新签名域包含完整 K 与区域身份，kI 保留原路径。
+
+实际执行锁定 PETSc 3.23.7 Release 构建与 11 项唯一 CTest，35 项选测/收据 Python；原有 364 条被跟踪路径的选测覆盖无删除，139 项 CTest 与 catalog 完全一致。新 27 个空间正例由独立 Gauss5 后处理从实际 VTU 恢复场和梯度，包含非零张量 D/N/Robin、二次 patch、双材料界面、P2 部分覆盖、quartic 加密和两驱动的 sine Hessian 交叉项。Int64 身份未经过 float，包含 >2^53 的输入 ID。
+
+首次 `scalar_materials_space` 在 13 个成功求解后因夹具覆盖断言失败：METIS 将左/右材料均分给两个 rank，无法证明局部空区域。保留该失败证据，新增一个仅单个三角形属于 region20 的 P2/MPI2 常数解；实际 rank 区域计数为 [4,0]/[3,1]，不依赖分割方向。修后空间组通过；因共用 fixture helper 返回接口变化，仅补跑另外两个材料模式。没有改生产分区、阈值或把未覆盖写成通过。
+
+新材料 MPI2 的 Q1 generalized-alpha 与 P2 BDF2 四步完整轨迹/第 2 步恢复零差；改变 Kxy 或区域系数被拒绝且原 checkpoint/输出不变。14 个 malformed、非对称、非正定、非有限及无效区域输入拒绝例通过。用户示例 `anisotropic.yaml` 原样在 2 rank 跑通，独立 L2/H1 半范数误差约 1.02e-12/2.31e-11。
+
+保留上一阶段二进制后，四组 MPI1 固定分区跨版本探针实际执行 24 次求解、8 次 HDF5 读取（另有此前 4 次 prepare）。40 对接受步快照中的 1,940 个字段标量对、460 个历史数值对、20 个 dataset 对均零差；8 次双向恢复没有改动输入检查点。基线/候选 binary SHA256 分别为 `c7bcc055...` / `49376483...`；完整身份和命令见 [版本化证据](FEM_GEN_02_VALIDATION.json)。未运行 Debug、旧 PETSc、全量或性能实验。
+
+按 eonsim-knowledge-capture 的 development-log 模板形成[静态张量材料草稿](../../website/drafts/static-anisotropic-scalar-materials.md)，分别说明弱式/通量理论、构造校验、真实生产消费和独立场证据。草稿未发布。实现以 `574ac739a787342b015dcd117d0542de90e5882a` 提交 [PR #96](https://github.com/saitoasukakawaii/EONSim-new/pull/96)，API tree 与本地 index 同为 `81e82154efa70991f12ca47e9c844fbe2ba0f8f5`。本次[远端 CI](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47729778434) 实际执行 91/91 Release CTest、57/57 Python，0 数值跳过、0 旧结果复用。独立核对 plan、receipt、summary、selected-inventory、JUnit 和 CTest dashboard 六路集合及三份 ZIP API digest；实际 checkout `73c31d7` 对应相同实现 tree。远端三材料 gate 的 27/2/14 case、54/10/17 command 数由 JUnit 原输出确认；详细误差 JSON 未被现有 artifact glob 收录，继续明确引用保留的本地数据。
+
+完整本地网站检查最初因稀疏检出缺少 72 个历史资料路径而阻塞，所有目标均证实存在 Git index，未改链接/检查器。随后完整 checkout 的[网站构建](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47729778432) 通过 11 份 Markdown 与草稿隔离检查。四项必需检查成功；[自动合并作业](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47730879292) 明确输出 PR #96 因 CI/权限/agent-policy 变更类别需人工审查，PR 保持 open/unmerged。此次只更新选测映射，未修改工作流或权限；文档收尾不改已验证生产源码。
+
+## 2026-12-06 · FEM-GEN-01 共用二维 H1 空间与局部算子
+
+确认 PR #94 已合入 `aa492c334b619259eec320a2801bbd6061f67f7f`，从最新主线建立 `codex/fem-g2-space-operators`。现有 G2A/B/C 已提供二维 P2，所以下一增量聚焦两个真实驱动中的重复空间访问与积分装配，不把已有 P2 重新当成新增功能。
+
+新增纯本地 `ScalarElementSpec`、参考/物理 basis 与 trace、固定积分缓存和 `ScalarLocalSystem`；以 `ScalarSpace2D` 借用原网格/P2 实体，通过 `make_scalar_layout` 复用原所有权、语义与完整 CSR。`scalar2d` 和 `scalar_p2` 均接入共用体/边局部算子。三种支持组合、原质量乘法结合和边界累加次序、P2 局部失败汇总、时间接受/回滚、整数签名及输出格式保留。
+
+在已锁定 PETSc 3.23.7 的 Release 目录增量构建，先保留源码等同当前 main 的旧版二进制作为对照。13 项唯一 CTest 全通过，覆盖新解析算子、MPI 空间 oracle 与原 scalar2d/P2 空间、时间、失败和重启脚本；35 项选测/收据 Python 通过。早期选测检查曾在空间测试文件未落盘时报告目标缺失，完成文件后原检查通过。最终注册与选测目录均为 136 项，没有降低阈值或替换原回归。
+
+三组 `n=3`、高整数 ID、非零 D/N/Robin 的四步 generalized-alpha 对照共 27 条命令成功，完整字段、每步历史与第 2 步检查点双向恢复零差。五个 v3 dataset 的 schema、manifest、整数签名和全部数值一致。该追加探针为单 rank 固定分区，MPI 1/2/4 的其他覆盖由既有测试提供；不据此声称跨分区恢复或性能资格。详细命令、摘要与软件身份见[验证记录](FEM_GEN_01_VALIDATION.json)。
+
+按 development-log 模板形成[空间与局部算子知识草稿](../../website/drafts/shared-scalar-finite-element-operators.md)，区分理论、实际接口、独立 oracle 与完整求解证据；未做性能测量，草稿未发布。以实现提交 `063d2c5fba38bff5255e37dfda5a14f920885c5f` 创建 [PR #95](https://github.com/saitoasukakawaii/EONSim-new/pull/95)，API tree 与本地 index 同为 `18d37d8c45cf3e6736d5133f8e5260a1023a8cf7`。本次[远端 CI](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47660000661)实际执行 88/88 Release CTest、57/57 Python，0 跳过、0 旧收据复用；独立核对 plan/receipt/summary/JUnit 的唯一测试集合及三份 ZIP 的 API digest。网站和四项必需检查成功。`Agent PR Auto Merge` 实际输出 CI 变更需人工审查，PR 保持 open/unmerged；文档收尾不改变已验证生产源码。
+
+## 2026-12-06 · ARCH-02–ARCH-06 完整实现
+
+读取用户分享的阶段计划、仓库契约和 PR #94 的实际差异，从 ARCH-01 主线 `4d4fddd` 完成剩余职责拆分，并保留既有 `6dd3666`/`ee5ecea` 历史、兼容脚本和测试。没有改变公共头文件、物理公式、默认配置、容差、DoF 编号、checkpoint 布局或集合通信顺序。
+
+用仓库锁文件恢复 PETSc 3.23.7、GCC 15.3.0、Open MPI 5.0.8，分别编译基线与候选 Release。首次整合暴露私有 boundary 头缺 MPI 声明和局部验证程序对 physics 符号的真实依赖；修正 include 与链接目标后完成构建。独立审查发现 FEM 的 `check_petsc` 定义原在 algebra，将原函数体下移 runtime 消除反向链接；HDF5 target 正确传递 MPI 使用要求。五个仓库外消费程序编译、链接、运行通过，完整归档与模块归档合计均为同一组 67 个对象。
+
+本次已执行 23 项定向 CTest，全部通过，包括失败传播、nonlinear acceptance、adaptive PC、matrix-free、MG、FSI COO、RCR、时间重试、HDF5 与 checkpoint。脚本与 CI 选测的 12 个 Python 模块共 124 项唯一测试通过，另有 19 项 FSI runner 测试；重复执行的 profile 子类只计一次。72 个所需历史日志按基线 blob SHA 原样恢复。4 步 generalized-alpha 弹性壁+RCR 同分区对照中，837 个字段标量与 4×40 列历史零差；第 2 步 checkpoint 的双向跨版本恢复零差，12 个 dataset 的布局与值相同。详见[结构化证据](ARCH_02_06_VALIDATION.json)。没有运行 Debug、旧 PETSc、全量测试或性能实验。
+
+本次远端[数值 CI](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47650572680)以 merge `005a62f` 检出与实现相同的 tree，实际通过 95/95 Release CTest、124/124 Python，0 skipped、0 reused；[网站构建](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47650572683)和验证记录归档通过。仅文档收尾继续保留原执行来源，未重跑已验证的生产代码。
+
+补齐源码移动的 CI 映射，逐个继承原文件的测试集合；保留旧 PR 被替代文件路径的增量分类。实现提交 `49a1b29fdf528056c729482eb30afe5bb3c5ed93` 的 GitHub tree 与本地 index 均为 `8c98b19587b2404baa74564e8f026e0e0e660595`，普通快进接续既有 PR，无强推。四份研发记录与架构契约一起更新。知识沉淀选择 development-log 模板，记录生命周期与编译依赖应分别验收的经验，文章保持在 [drafts](../../website/drafts/solver-modules-and-state-lifetimes.md)，待人工审阅。
+
+## ARCH-02–06 · bounded refactor · 2026-12-04
+
+Static refactoring from #93 main 4d4fddd; implementation 6dd3666. Checked moved method bodies, COO assembly constructor, inherited CI rules and relocated benchmark bodies. Local clone blocked by DNS; no compiler, CTest or server run in this session. GitHub CI pending. [Scope and validation](../architecture/ARCH_02_06_REFACTOR.md).
+
+## 2026-12-19 · 合并 pipe_3D 回放与当前求解会话
+
+`d19745f` 以 `4d4fddd` 为基础，旧的工作区、KSP 前后回调和报告都在同一文件。与 `80640a6` 整合时，将仅捕获标识的约束和输出移到当前的工作区与线性回调，保留原方程残量门槛以及 svFSI 时间格式不匹配时的重启拒绝检查。旧的作业日志和 PETSc 树输出保留原字节。恢复回放入口登记、选测映射和独立稀疏检查依赖。[四项 Release 选测与 Python 核对](PIPE3D_FROZEN_SCHUR.md)通过。正式集群结果沿用下列历史记录。
+
+## 2026-12-06 · 官方管道的同状态残量重放
+
+从交付树 `d4eddde` 接续 816/827 的 `926c8ba` 轨迹。将 772 的原生 restart 与 VTU 配准到官方节点后，对照共同阶段和两套端点重建，记录真实体单元、边界面、带符号的共享节点行和约束投影。初次构建 839 时补齐历史 HDF5、METIS 路径，独立的编译及定向回归通过。839 的八步负结果保留在试验补丁和运行收据中，后续预算优先检验入口压力面积法向的时间层。[报告与原始记录](../research/data/fsi-benchmark-01/residual-replay/README.md)
+
+## 2026-12-06 · pipe_3D 启动积分和压力 Schur
+
+全窗 827（80 步，54 分 12 秒）和加密 828/829（16/32 步）均完成。831 的初次后处理检测到参考与候选时刻数组不一致，改为抽取共同端点后完成对照。程序内层差和跨程序匹配误差分别记录。全窗的 320 条字段接受记录通过原始日志核对，首校正以外的原始矩阵和右端仍需单独重建。[最终收据](../research/data/fsi-benchmark-01/next-validation/pipe3d-full80-comparison.json)
+
+从 `8f994cf` 接续，主线为 `4d4fddd`，#94 为开放 PR。源码推导和原件拟合将壁的首步关系定位到端点时间积分。作业 815/816 的构建、CTests 和八步运行使用 `926c8ba`，819 用 `2bf8080` 的回归脚本验证缩步及重启。构建与复现命令、原输入和候选单项差异见[启动记录](../research/data/fsi-benchmark-01/next-run-receipts/startup-case.diff)。
+
+原型 807/813/814 可回放系统，但主程序与后处理尚未共同记录捕获输入的身份。正式实现为 assembled PREONLY/LU 增加仅记录身份的模式；原 true-residual 协议及 refinement 的条件保留。821 验证同 ELF 打开记录前后三流逐字节一致，822/823/824/825 完成捕获、回放和独立直接法复核。[运行收据](../research/data/fsi-benchmark-01/next-run-receipts/compact/821.out) · [分工](../research/data/fsi-benchmark-01/next-stage-execution.json)
+
 ## 2026-12-06 · pipe_3D 验收恢复
 
 基于 `4d4fddd` 读取 796（`ad02a929`）原输出。797 的硬编码步长判据拒收了正确的终点截步；803 重查输出，804 规范化、比较全场，805 重建通量与合力，三项 Slurm 作业均正常结束。独立实现的时钟复算首版在第 7 步发现输出端点与内部补偿时钟相差一个 ULP，核对 FSI 输出位置后改为分别计算。node01 对 796 运行 `python -B audit_eonsim_history.py <run-superlu-dist>`，全部 80 步通过。`python -B -W error -m unittest discover -s docs/research/data/fsi-benchmark-01 -v` 在开发机通过 17 项，服务器对新时钟运行 3 项。当前代码改动属于后处理。[数值结果与后续验收](FSI_BENCHMARK_01_VALIDATION.md)
@@ -1896,3 +2573,65 @@ unmerged and the knowledge article unpublished.
 ## 2026-12-02 · B416 同网格布局补测
 
 768 保留系统加载库诊断误判和原始退出日志。769 以同一锁定 Release、B416 原始物理输入与独立 608 直接法补齐四档启动强扩展。在归档 32-rank 排序下首个 RHS 字节完全一致。其他布局在 101,085 个物理自由行的规范顺序上做同一首校正的 RHS 对照。[验收与原件](FSI_SCALABLE_10_VALIDATION.md)
+
+### 2026-12-12 · FSI DEV 01–03
+
+[约束方向展开与 MPI 失败传播](../development/FSI_DEV_01_03.md) · dfb5186 已上传。待核对 Release、独立方向导数和单因素计时。
+
+## PERSIST-01～18 · 2026-12-13
+
+当前执行环境的 git ls-remote 因 DNS 无法解析 github.com 失败，未连接用户本地 Windows/WSL 与 HPC。经 GitHub 连接器从 cbdd3204 创建独立分支，先上传生产代码，再上传测试并建立 draft PR #127；未触碰 main、#126 或旧 946。首轮 CI 选测日志 150909280853 显示 Python 各组 16、8、12、28、12、42、6 共 124 项通过，精确 head fd859ea3；新增 test_async_persist 12 项包含临时 Git commit/push、Git-free snapshot、替身 Slurm 丢失提交回复恢复和模型替身失败修复。选测 JSON 首次编辑格式错误，随后 1d4a2e89 修复并解析验证。33fe5dd7 增加账本合法转换与 PASS/审查双门禁，59d7161d 添加反例测试。未执行真实站点、实际模型调用、C++ 全量计算或原始计算结果传输。
+
+## CLOSURE-01/02 · 2026-12-13
+
+06ad2ee 在 89d2641 的 ALE 三次通量制造例上增加弱式舍入顺序对照。Job 1038 离线复核仍 FAIL，未改生产代码或门槛。继续检查阶段位移增量表达及区间质量预算。详见 [诊断记录](../development/CLOSURE_01_02.md)。
+
+## CLOSURE-03/04 · 2026-12-13
+
+Job 1039 在 2e726cf 上复核四个 32 秩功率重放步。缺历史 8 秩逐项证据，保留跨布局 FAIL。独立反推 C4 加速度系数，C20 逐步历史仍有缺口。[范围及误差表](../development/CLOSURE_03_04.md)
+
+## CLOSURE-05/06 · 2026-12-13
+
+89fb413，Job 1040 复核五截面和单步 RCR 端口。静压差误差 2.644% 仍 FAIL，端口功率误差 −1.80e−19。继续审查端部离散残量及含支承、非零边界的全系统预算。[核验记录](../development/CLOSURE_05_06.md)
+
+## CLOSURE-07～12 · 2026-12-13
+
+a764ffb8 的证据冲突检查和四任务账本回归通过。862～865 的分区身份缺失，941 仅复用配置检查。保留 946 UNKNOWN，生产双轮未运行，正式性能未放行。参见[阶段资格审查](../development/FSI_QUAL_12_FINAL.md)。
+
+## CLOSURE-01 追加 · 2026-12-13
+
+86209c4，Job 1041。先对节点历史取差再作时间映射，候选相对高精度偏差约 −1.57e−15，历史 RHS 仍 FAIL。下一步须检查生产 M94、切线、Jv 与重启。补齐阶段审查索引。[候选比较](../development/CLOSURE_01_02.md)
+
+## CLOSURE-01 C++ 材料核 · 2026-12-13
+
+4b07150，Job 1042。生产 FP64 材料核相对参考量方案误差 −1.6784e−13。局部 Jv 对照完成，历史 B80 仍 FAIL。[支撑单元复核](../development/CLOSURE_01_02.md)
+
+## CLOSURE-01 生产候选 · 2026-12-13
+
+84dbf2ee 的 M94 相对参考量经 1043～1051 验证。B79 到 B80 的第二校正 93410 行独立 60 位差降至 −1.81e−14，扩展精度四次全行检查通过，原 FP64 核验两项仍 FAIL。保留历史和限定窗口，未放行整轨迹或性能。[计算记录](../development/CLOSURE_01_02.md)
+
+## CLOSURE-02 区间复核 · 2026-12-13
+
+cc6e5ba9，Job 1052 使用原件重新积分 320 个区间。累计有符号缺陷约 −3.72018e−6，累计绝对缺陷约 6.52079e−6。未批准质量限值。[数据与方法](../development/CLOSURE_02_INTERVALS.md)。另附 [Tet4 阶段梯度草稿](../../website/drafts/tet4-relative-stage-gradients.md)，未发布。
+
+## CLOSURE-05 离散残量 · 2026-12-13
+
+97f8e996，Job 1053。原生数值解的自由动量残量约 1.13e−16，解析插值的端面 PSPG 残量约 3.92e−7。保留静压差 FAIL 和原边界实现。[核验记录](../development/CLOSURE_05_06.md)
+
+PC-II C/D（2026-12-13）新增路径 A 独立 GAMG 回代与 nodal_upper 的身份核验，要求固定主速度、预登记协议和实际 shell。仅结构检查，站点禁筛，未签发资格。
+
+## FSI-09 - 2026-12-14 - Per-object Krylov totals
+
+Read the PETSc object ID and total iterations in existing rank reports.
+Difference totals only within one process lifetime and object ID. A shared
+Schur velocity KSP includes its other uses. Do not add totals across ranks
+or treat Krylov steps as timings. Verify against four successive solves
+with changing numeric values in verify_pc_plan.
+
+## FSI · 2026-12-14 · Shared trace audit
+
+At ec4df8c the weak bundle suite passed 9 tests. In job 1277 all 12 current and 8 lagged action records matched the separate owner/trace analysis from 1260 within 1e-12 relative. Direct endpoint comparisons had failed because the solver stores stage values. Shared mesh trace slots refer to velocity.
+
+## 2026-12-15 | Snapshot evidence tools
+
+Recovered 11 files from 5d86e3f at 2babf4b. Ran python -B -X utf8 tests/test_NAME.py for pressure_tube_audit (11), svfsi_convergence (7), svfsi_export (7), svfsi_restart_evidence (16) and womersley_reference (3). All 44 cases passed in the checkout.

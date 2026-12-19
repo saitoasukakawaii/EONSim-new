@@ -1,0 +1,61 @@
+{
+  "artifacts": [
+    {
+      "id": 16044725627,
+      "name": "numerics-3.23.7-release-aaa4288812783feb334baf3874a7b991353f0dbb",
+      "size_in_bytes": 4009771,
+      "url": "https://api.github.com/repos/saitoasukakawaii/EONSim-new/actions/artifacts/16044725627",
+      "archive_download_url": "https://api.github.com/repos/saitoasukakawaii/EONSim-new/actions/artifacts/16044725627/zip",
+      "expired": false,
+      "created_at": "2026-12-07T09:00:44Z",
+      "expires_at": "2026-12-21T09:00:41Z",
+      "updated_at": "2026-12-07T09:00:44Z",
+      "digest": "sha256:e581e061d4c6d221d5da8cbdda502fbe9e87f45ec260df82ea9e1f08c98b330a",
+      "workflow_run": {
+        "id": 47782258534,
+        "repository_id": 1439324333,
+        "head_repository_id": 1439324333,
+        "head_branch": "codex/fem-gen-10-cubic-data",
+        "head_sha": "df3edcaaabc1b855ac7c7608d4c3ec0be725b811"
+      }
+    },
+    {
+      "id": 16044298458,
+      "name": "incremental-receipt",
+      "size_in_bytes": 1700,
+      "url": "https://api.github.com/repos/saitoasukakawaii/EONSim-new/actions/artifacts/16044298458",
+      "archive_download_url": "https://api.github.com/repos/saitoasukakawaii/EONSim-new/actions/artifacts/16044298458/zip",
+      "expired": false,
+      "created_at": "2026-12-07T09:01:09Z",
+      "expires_at": "2026-12-21T09:01:08Z",
+      "updated_at": "2026-12-07T09:01:09Z",
+      "digest": "sha256:364bbb169e844aeab748926ee21eedb36874dd16ab31e6e44596a2d745cce59d",
+      "workflow_run": {
+        "id": 47782258534,
+        "repository_id": 1439324333,
+        "head_repository_id": 1439324333,
+        "head_branch": "codex/fem-gen-10-cubic-data",
+        "head_sha": "df3edcaaabc1b855ac7c7608d4c3ec0be725b811"
+      }
+    },
+    {
+      "id": 16043162182,
+      "name": "incremental-plan",
+      "size_in_bytes": 1919,
+      "url": "https://api.github.com/repos/saitoasukakawaii/EONSim-new/actions/artifacts/16043162182",
+      "archive_download_url": "https://api.github.com/repos/saitoasukakawaii/EONSim-new/actions/artifacts/16043162182/zip",
+      "expired": false,
+      "created_at": "2026-12-07T08:49:05Z",
+      "expires_at": "2026-12-21T08:49:04Z",
+      "updated_at": "2026-12-07T08:49:05Z",
+      "digest": "sha256:75dc8d84d7d1f0bc4bd363f5b943fc7f5797c5242924d5d4d2922a16172e32cd",
+      "workflow_run": {
+        "id": 47782258534,
+        "repository_id": 1439324333,
+        "head_repository_id": 1439324333,
+        "head_branch": "codex/fem-gen-10-cubic-data",
+        "head_sha": "df3edcaaabc1b855ac7c7608d4c3ec0be725b811"
+      }
+    }
+  ]
+}

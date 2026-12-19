@@ -1,0 +1,49 @@
+name: MOPT planar tangential elliptic contracts
+on:
+  push:
+    branches: [codex/mopt-planar-slide-pde]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: mopt-planar-slide-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  slide-contracts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/cache@v4
+        with:
+          path: .cloud/mamba/pkgs
+          key: deps-${{ runner.os }}-${{ runner.arch }}-gcc-15.3.0-openmpi-5-real-double-int32-v3-${{ hashFiles('environments/petsc-3.23.7-linux-64.lock') }}
+      - name: Restore locked environment
+        shell: bash
+        run: |
+          mkdir -p build/restore-evidence build/ci
+          set -o pipefail
+          scripts/cloud/restore.sh '3.23.7' 2>&1 | tee build/restore-evidence/restore.log
+      - name: Explicit mesh optimization regression contracts
+        shell: bash
+        run: |
+          set -eu
+          printf '%s\n' '{"tests":["meshopt_planar_slide","meshopt_elliptic_tensor"]}' > build/ci/mopt-planar-slide-plan.json
+          scripts/cloud/run.sh '3.23.7' 'release' explicit .cloud build/ci/mopt-planar-slide-plan.json
+      - name: Preserve evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mopt-planar-slide-evidence
+          path: |
+            build/ci
+            build/restore-evidence
+            build/cloud-*/evidence/
+            build/cloud-*/Testing/
+            build/cloud-*/CMakeCache.txt
+            build/cloud-*/CMakeFiles/CMakeConfigureLog.yaml
+            build/cloud-*/**/results.json
+          if-no-files-found: warn
+          retention-days: 14

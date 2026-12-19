@@ -1,0 +1,655 @@
+{
+  "scope": "Tet4 ALE exact action preparation and finite moving-plane RCR actions. Timings are for local cache setup only. The official nHK/M94 pipe uses assembled operators.",
+  "source": {
+    "baseline": "0a8adf1708a11451c4d78ae5daf58d4119f123be",
+    "candidate_kernel": "b8d729bfa541f02cd790dbe4b49ebde2e99c3bee",
+    "candidate_port": "309f7a114b40373afe32d205fcbd746a430bffba",
+    "harness": "a2b97723baaa2cd84f2d1c694fa699eca0811473"
+  },
+  "environment": {
+    "cpu": "AMD EPYC 9V74 80-Core Processor",
+    "compiler": "conda-forge GCC 15.3.0-7",
+    "petsc": "3.23.7 real double",
+    "build": "Release, -O3 -DNDEBUG",
+    "omp_threads": 1,
+    "openblas_threads": 1
+  },
+  "kernel": {
+    "method": "The same verify_fsi_element.cpp harness was linked separately against baseline and candidate libeonsim_core.a. Each flag runs pressure-face absent and present. Pin the process to a single logical CPU. Run six times, alternating baseline/candidate order, starting with baseline. Discard the first pair. Seconds aggregate 500000 perturbed-state preparations per variant and repetition. CPU time is std::clock, wall time steady_clock.",
+    "reproduce": [
+      "In each clean checkout, build the Release eonsim target with the locked environment. Use the harness from the harness revision above, even for the baseline (its default numerical tests are not part of the timed run).",
+      "g++ -O3 -DNDEBUG -std=c++17 -fopenmp \"$HARNESS/tests/verify_fsi_element.cpp\" -I\"$SRC/include\" -I\"$PETSC_DIR/include\" \"$BUILD/libeonsim_core.a\" -L\"$PETSC_DIR/lib\" -lpetsc -lmpi -lyaml-cpp -lmetis -lhdf5 -lopenblas -o \"$BIN\"",
+      "taskset -c 8 \"$BIN\" --prepare-action-samples 500000",
+      "taskset -c 8 \"$BIN\" --metric-prepare-action-samples 500000"
+    ],
+    "binaries_sha256": {
+      "baseline": "6e89bdc58f5290346f9ff3f3cc159d5a21c10296e20a87fe308654ea984cd353",
+      "candidate": "e5a1a5ab9307f2bb2c7309cad224f3f3a7d862d23436e9d9a3801d2ac3fb814f"
+    },
+    "medians": [
+      {
+        "stabilization": "fixed",
+        "pressure_face": false,
+        "baseline": {
+          "cpu_median": 0.145929,
+          "wall_median": 0.148483636,
+          "checksum": 272697.5750509308
+        },
+        "candidate": {
+          "cpu_median": 0.097151,
+          "wall_median": 0.105124522,
+          "checksum": 272697.5750509308
+        },
+        "cpu_reduction_fraction": 0.33425844074858324
+      },
+      {
+        "stabilization": "fixed",
+        "pressure_face": true,
+        "baseline": {
+          "cpu_median": 0.167423,
+          "wall_median": 0.16893329,
+          "checksum": 272697.5750509308
+        },
+        "candidate": {
+          "cpu_median": 0.125259,
+          "wall_median": 0.134597208,
+          "checksum": 272697.5750509308
+        },
+        "cpu_reduction_fraction": 0.2518411448845139
+      },
+      {
+        "stabilization": "metric",
+        "pressure_face": false,
+        "baseline": {
+          "cpu_median": 0.203816,
+          "wall_median": 0.203813463,
+          "checksum": 513820.93084839644
+        },
+        "candidate": {
+          "cpu_median": 0.115903,
+          "wall_median": 0.118392194,
+          "checksum": 513820.93084839644
+        },
+        "cpu_reduction_fraction": 0.43133512579974087
+      },
+      {
+        "stabilization": "metric",
+        "pressure_face": true,
+        "baseline": {
+          "cpu_median": 0.22131,
+          "wall_median": 0.242911661,
+          "checksum": 513820.93084839644
+        },
+        "candidate": {
+          "cpu_median": 0.138843,
+          "wall_median": 0.153009904,
+          "checksum": 513820.93084839644
+        },
+        "cpu_reduction_fraction": 0.3726311508743392
+      }
+    ],
+    "columns": [
+      "rep (zero-based, zero is warmup)",
+      "build",
+      "stabilization",
+      "pressure_face (0/1)",
+      "cpu_seconds",
+      "wall_seconds",
+      "checksum"
+    ],
+    "observations": [
+      [
+        0,
+        "baseline",
+        "fixed",
+        0,
+        0.136381,
+        0.165512327,
+        272697.5750509308
+      ],
+      [
+        0,
+        "baseline",
+        "fixed",
+        1,
+        0.181816,
+        0.199633375,
+        272697.5750509308
+      ],
+      [
+        0,
+        "candidate",
+        "fixed",
+        0,
+        0.08464,
+        0.101053621,
+        272697.5750509308
+      ],
+      [
+        0,
+        "candidate",
+        "fixed",
+        1,
+        0.120585,
+        0.136668358,
+        272697.5750509308
+      ],
+      [
+        1,
+        "candidate",
+        "fixed",
+        0,
+        0.106198,
+        0.112390127,
+        272697.5750509308
+      ],
+      [
+        1,
+        "candidate",
+        "fixed",
+        1,
+        0.109601,
+        0.113386708,
+        272697.5750509308
+      ],
+      [
+        1,
+        "baseline",
+        "fixed",
+        0,
+        0.130762,
+        0.130768441,
+        272697.5750509308
+      ],
+      [
+        1,
+        "baseline",
+        "fixed",
+        1,
+        0.167708,
+        0.188492853,
+        272697.5750509308
+      ],
+      [
+        2,
+        "baseline",
+        "fixed",
+        0,
+        0.132829,
+        0.137368453,
+        272697.5750509308
+      ],
+      [
+        2,
+        "baseline",
+        "fixed",
+        1,
+        0.157932,
+        0.166341696,
+        272697.5750509308
+      ],
+      [
+        2,
+        "candidate",
+        "fixed",
+        0,
+        0.096513,
+        0.11545932,
+        272697.5750509308
+      ],
+      [
+        2,
+        "candidate",
+        "fixed",
+        1,
+        0.125259,
+        0.131490764,
+        272697.5750509308
+      ],
+      [
+        3,
+        "candidate",
+        "fixed",
+        0,
+        0.097151,
+        0.099167109,
+        272697.5750509308
+      ],
+      [
+        3,
+        "candidate",
+        "fixed",
+        1,
+        0.125892,
+        0.134597208,
+        272697.5750509308
+      ],
+      [
+        3,
+        "baseline",
+        "fixed",
+        0,
+        0.145929,
+        0.148483636,
+        272697.5750509308
+      ],
+      [
+        3,
+        "baseline",
+        "fixed",
+        1,
+        0.167423,
+        0.169951825,
+        272697.5750509308
+      ],
+      [
+        4,
+        "baseline",
+        "fixed",
+        0,
+        0.149982,
+        0.165912029,
+        272697.5750509308
+      ],
+      [
+        4,
+        "baseline",
+        "fixed",
+        1,
+        0.168467,
+        0.16893329,
+        272697.5750509308
+      ],
+      [
+        4,
+        "candidate",
+        "fixed",
+        0,
+        0.090623,
+        0.096975147,
+        272697.5750509308
+      ],
+      [
+        4,
+        "candidate",
+        "fixed",
+        1,
+        0.119467,
+        0.150429056,
+        272697.5750509308
+      ],
+      [
+        5,
+        "candidate",
+        "fixed",
+        0,
+        0.099016,
+        0.105124522,
+        272697.5750509308
+      ],
+      [
+        5,
+        "candidate",
+        "fixed",
+        1,
+        0.139241,
+        0.146735422,
+        272697.5750509308
+      ],
+      [
+        5,
+        "baseline",
+        "fixed",
+        0,
+        0.151495,
+        0.16189323,
+        272697.5750509308
+      ],
+      [
+        5,
+        "baseline",
+        "fixed",
+        1,
+        0.164017,
+        0.167275117,
+        272697.5750509308
+      ],
+      [
+        0,
+        "baseline",
+        "metric",
+        0,
+        0.206276,
+        0.214969254,
+        513820.93084839644
+      ],
+      [
+        0,
+        "baseline",
+        "metric",
+        1,
+        0.254435,
+        0.284191675,
+        513820.93084839644
+      ],
+      [
+        0,
+        "candidate",
+        "metric",
+        0,
+        0.111269,
+        0.111276409,
+        513820.93084839644
+      ],
+      [
+        0,
+        "candidate",
+        "metric",
+        1,
+        0.147077,
+        0.147075112,
+        513820.93084839644
+      ],
+      [
+        1,
+        "candidate",
+        "metric",
+        0,
+        0.115903,
+        0.115897044,
+        513820.93084839644
+      ],
+      [
+        1,
+        "candidate",
+        "metric",
+        1,
+        0.166358,
+        0.166358281,
+        513820.93084839644
+      ],
+      [
+        1,
+        "baseline",
+        "metric",
+        0,
+        0.203816,
+        0.203813463,
+        513820.93084839644
+      ],
+      [
+        1,
+        "baseline",
+        "metric",
+        1,
+        0.220062,
+        0.242911661,
+        513820.93084839644
+      ],
+      [
+        2,
+        "baseline",
+        "metric",
+        0,
+        0.189315,
+        0.191382993,
+        513820.93084839644
+      ],
+      [
+        2,
+        "baseline",
+        "metric",
+        1,
+        0.23845,
+        0.271719432,
+        513820.93084839644
+      ],
+      [
+        2,
+        "candidate",
+        "metric",
+        0,
+        0.108086,
+        0.118392194,
+        513820.93084839644
+      ],
+      [
+        2,
+        "candidate",
+        "metric",
+        1,
+        0.138843,
+        0.162869696,
+        513820.93084839644
+      ],
+      [
+        3,
+        "candidate",
+        "metric",
+        0,
+        0.100471,
+        0.100476824,
+        513820.93084839644
+      ],
+      [
+        3,
+        "candidate",
+        "metric",
+        1,
+        0.136004,
+        0.153009904,
+        513820.93084839644
+      ],
+      [
+        3,
+        "baseline",
+        "metric",
+        0,
+        0.209638,
+        0.209635881,
+        513820.93084839644
+      ],
+      [
+        3,
+        "baseline",
+        "metric",
+        1,
+        0.22131,
+        0.238147261,
+        513820.93084839644
+      ],
+      [
+        4,
+        "baseline",
+        "metric",
+        0,
+        0.190548,
+        0.194039841,
+        513820.93084839644
+      ],
+      [
+        4,
+        "baseline",
+        "metric",
+        1,
+        0.235069,
+        0.26545529,
+        513820.93084839644
+      ],
+      [
+        4,
+        "candidate",
+        "metric",
+        0,
+        0.139526,
+        0.147335721,
+        513820.93084839644
+      ],
+      [
+        4,
+        "candidate",
+        "metric",
+        1,
+        0.134393,
+        0.137462083,
+        513820.93084839644
+      ],
+      [
+        5,
+        "candidate",
+        "metric",
+        0,
+        0.126221,
+        0.12657435,
+        513820.93084839644
+      ],
+      [
+        5,
+        "candidate",
+        "metric",
+        1,
+        0.138929,
+        0.143948383,
+        513820.93084839644
+      ],
+      [
+        5,
+        "baseline",
+        "metric",
+        0,
+        0.240587,
+        0.24563724,
+        513820.93084839644
+      ],
+      [
+        5,
+        "baseline",
+        "metric",
+        1,
+        0.216533,
+        0.224150455,
+        513820.93084839644
+      ]
+    ]
+  },
+  "moving_rcr": {
+    "mesh": "circular_case((1,0,0),(0,0,0)) from tests/verify_fsi_moving_port.py",
+    "dt": [
+      0.015,
+      0.013,
+      0.017
+    ],
+    "rho_infinity": 0.5,
+    "scheme": "generalized_alpha",
+    "steps": 3,
+    "direct_reference": "An assembled direct solve for each rank count, with every saved physical field and history compared.",
+    "executable_sha256": "0fdc22f7d13dcbb09ae6009486934de359bcb0d3cb030449b3587aed2abfc5fb",
+    "campaign_driver_sha256": "756cada773473054ff2c342182e1dff3da31d2f241fe576c22c097b637aef5e8",
+    "linear_gate": "1e-12 + 1e-10*rhs_norm",
+    "field_absolute_limit": 2e-09,
+    "reproduce": [
+      "python tests/verify_fsi_multigrid.py --executable \"$BUILD/eonsim\" --mpiexec \"$PETSC_DIR/bin/mpiexec\" --work \"$WORK\" --sections moving --modes mono_partial mono_overlap",
+      "Rank 1 used the identical moving section setup and campaign() routine: set ranks=1 in its moving campaign call (the standalone driver defaults to 2), and choose the same two modes in the same order."
+    ],
+    "results": [
+      {
+        "ranks": 1,
+        "mode": "direct",
+        "status": "passed",
+        "dofs": 350,
+        "accepted_steps": 3,
+        "corrections": 9,
+        "max_true_residual_ratio": 3.254940207328818e-05,
+        "outer_iterations": 9,
+        "jacobian_callbacks": 9,
+        "jacobian_assemblies": 9,
+        "field_max_difference": 0.0,
+        "history_max_difference": 0.0,
+        "circuit_defect": 3.2959746043559335e-17
+      },
+      {
+        "ranks": 1,
+        "mode": "mono_partial",
+        "status": "passed",
+        "dofs": 350,
+        "accepted_steps": 3,
+        "corrections": 9,
+        "max_true_residual_ratio": 0.0051633160733876885,
+        "outer_iterations": 157,
+        "jacobian_callbacks": 9,
+        "jacobian_assemblies": 6,
+        "matrix_free_actions": 184,
+        "assembled_pc_reuses": 3,
+        "field_max_difference": 3.4813818494683346e-13,
+        "history_max_difference": 4.270889197854899e-15,
+        "circuit_defect": 4.119968255444917e-17
+      },
+      {
+        "ranks": 1,
+        "mode": "mono_overlap",
+        "status": "passed",
+        "dofs": 350,
+        "accepted_steps": 3,
+        "corrections": 9,
+        "max_true_residual_ratio": 0.005163057011522374,
+        "outer_iterations": 157,
+        "jacobian_callbacks": 9,
+        "jacobian_assemblies": 6,
+        "matrix_free_actions": 184,
+        "assembled_pc_reuses": 3,
+        "field_max_difference": 2.5693336347387685e-13,
+        "history_max_difference": 4.270889197854899e-15,
+        "circuit_defect": 3.729655473350135e-17
+      },
+      {
+        "ranks": 2,
+        "mode": "direct",
+        "status": "passed",
+        "dofs": 350,
+        "accepted_steps": 3,
+        "corrections": 9,
+        "max_true_residual_ratio": 4.050982713843283e-05,
+        "outer_iterations": 9,
+        "jacobian_callbacks": 9,
+        "jacobian_assemblies": 9,
+        "field_max_difference": 0.0,
+        "history_max_difference": 0.0,
+        "circuit_defect": 3.2959746043559335e-17
+      },
+      {
+        "ranks": 2,
+        "mode": "mono_partial",
+        "status": "passed",
+        "dofs": 350,
+        "accepted_steps": 3,
+        "corrections": 9,
+        "max_true_residual_ratio": 0.007208108385565633,
+        "outer_iterations": 154,
+        "jacobian_callbacks": 9,
+        "jacobian_assemblies": 6,
+        "matrix_free_actions": 181,
+        "assembled_pc_reuses": 3,
+        "field_max_difference": 4.1455727739503345e-13,
+        "history_max_difference": 3.264749581788351e-15,
+        "circuit_defect": 3.903127820947816e-17
+      },
+      {
+        "ranks": 2,
+        "mode": "mono_overlap",
+        "status": "passed",
+        "dofs": 350,
+        "accepted_steps": 3,
+        "corrections": 9,
+        "max_true_residual_ratio": 0.0071982631516647015,
+        "outer_iterations": 154,
+        "jacobian_callbacks": 9,
+        "jacobian_assemblies": 6,
+        "matrix_free_actions": 181,
+        "assembled_pc_reuses": 3,
+        "field_max_difference": 4.189981694935341e-13,
+        "history_max_difference": 3.264749581788351e-15,
+        "circuit_defect": 3.8163916471489756e-17
+      }
+    ]
+  }
+}

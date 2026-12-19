@@ -1,0 +1,429 @@
+{
+  "decision": "PASS",
+  "source_sha": "a82ca9d839f7e8a780e71fabab9af6aae99dec7e",
+  "step": 1,
+  "job": 848,
+  "publication_sha256": "9b0c180a4441f3070113a0db06b7a28e8122b4cbfd9ca0c00c0db40afd66a56d",
+  "binary_sha256": "2589f97fbfe58ccb4bb32401854fc005f47fb2ce7262e3aa409b354f280819b2",
+  "through_step": 1,
+  "manifest_sha256": "6de3bf41c959d62d82f01a3ef11e510d800cb910b6566be368a1fc1097bd7988",
+  "publication_evidence_sha256": "807fad75673cce1f582c835341abf0ecadd52c4f0174f4d14162e95098f6e5c5",
+  "scope": "Official pipe_3D; one accepted fixed 1e-4 step with the svFSI-compatible generalized-alpha setting",
+  "evidence": {
+    "server_directory": "/home/shuoxing/workspace/EONSim-fsi-val-01-production.DVN0v9sH/runs/a82ca9d839f7e8a780e71fabab9af6aae99dec7e/stage-1-848/step-001",
+    "mpi_ranks": 32,
+    "solver": "PETSc PREONLY / LU / SuperLU_DIST",
+    "accepted_steps": 1,
+    "step_manifest_files_verified": 322,
+    "linear_relative_limit": 1e-10,
+    "line_search_factors": [
+      1,
+      1,
+      1
+    ],
+    "snes_reason": "CONVERGED_FNORM_RELATIVE",
+    "field_limit": "atol + rtol * initial RMS",
+    "comparison_row_archive_job": 823,
+    "comparison_row_archive_sha256": "16183ac190a674870656303a3fdcaea8f9e02c12f5222d0fb980343539703617",
+    "comparison_row_archive_capture_sha256": "f81d437f2643acc4a69d5c7560efc44fcfdc97971652ad62db011776ee2ed529",
+    "corrections_and_snes": {
+      "n": 288326,
+      "newton_residual_l2": [
+        7768.595612630055,
+        8.461525355783042,
+        0.00014161747407735053,
+        4.519032159551903e-12
+      ],
+      "time": {
+        "fsi_step": "1",
+        "time": "0.0001",
+        "accepted_dt": "0.0001",
+        "evaluation_time": "6.666666666666667e-05",
+        "applied_pressure": "50000",
+        "position": "-1.0906041708462874e-07",
+        "velocity": "-0.0021366938857395154",
+        "stage_fluid_force": "-86.239947940386941",
+        "stage_body_balance": "-8.8703298178893775e-12",
+        "snes_iterations": "3",
+        "stage_interface_power": "276268.10823719838",
+        "stage_body_power": "276268.10823719861",
+        "stage_power_balance": "2.3283064365386963e-10",
+        "area_displacement_x": "-3.94916216975371e-08",
+        "area_displacement_y": "-1.721276551839336e-08",
+        "endpoint_min_fluid_j": "0.99916045017969413",
+        "endpoint_min_solid_j": "0.9977102179704519",
+        "residual": "4.5190321595519453e-12",
+        "time_order": "2"
+      },
+      "field_stop": {
+        "mesh": {
+          "row_count": 90666,
+          "rms": 6.723169009787966e-19,
+          "initial_rms": 0,
+          "limit": 1e-12,
+          "constraint_max": 0,
+          "constraint_limit": 1e-12,
+          "accepted": 1
+        },
+        "pressure": {
+          "row_count": 38214,
+          "rms": 1.893066732610295e-17,
+          "initial_rms": 0,
+          "limit": 1e-12,
+          "constraint_max": 0,
+          "constraint_limit": 1e-12,
+          "accepted": 1
+        },
+        "structure": {
+          "row_count": 66686,
+          "rms": 8.278157877465818e-15,
+          "initial_rms": 0,
+          "limit": 1e-12,
+          "constraint_max": 0,
+          "constraint_limit": 1e-12,
+          "accepted": 1
+        },
+        "velocity": {
+          "row_count": 92760,
+          "rms": 1.30725026216008e-14,
+          "initial_rms": 25.50716228135585,
+          "limit": 2.550726228135585e-7,
+          "constraint_max": 0,
+          "constraint_limit": 1e-12,
+          "accepted": 1
+        }
+      },
+      "field_relative_threshold": 0.00007768595612630056,
+      "corrections": [
+        {
+          "step": 1,
+          "attempt": 1,
+          "newton": 1,
+          "nnz": 20144546,
+          "ranges": [
+            [
+              0,
+              242887872
+            ],
+            [
+              0,
+              2306616
+            ],
+            [
+              0,
+              2306616
+            ]
+          ],
+          "rhs_l2": 7768.595612630055,
+          "logged_l2": 6.718533668986533e-12,
+          "fp64_l2": 7.033058723949907e-12,
+          "wide_l2": 5.981737561167633e-12,
+          "fp64_relative": 9.053191946966162e-16,
+          "wide_relative": 7.699895656098539e-16,
+          "max_componentwise_backward_error": 1.1120373451395952e-15,
+          "top_row": 104146,
+          "top_signed_wide_residual": 9.781251329721297e-13,
+          "state_linf": 0,
+          "rhs_equal": true,
+          "update_equal": true,
+          "accumulation_allowance": 4.75566972196343e-9
+        },
+        {
+          "step": 1,
+          "attempt": 1,
+          "newton": 2,
+          "nnz": 20144546,
+          "ranges": [
+            [
+              242887872,
+              485775744
+            ],
+            [
+              2306616,
+              4613232
+            ],
+            [
+              2306616,
+              4613232
+            ]
+          ],
+          "rhs_l2": 8.461525355783042,
+          "logged_l2": 8.368135340075066e-15,
+          "fp64_l2": 8.923572003571008e-15,
+          "wide_l2": 7.572977482873729e-15,
+          "fp64_relative": 1.0546055974969311e-15,
+          "wide_relative": 8.949896341914245e-16,
+          "max_componentwise_backward_error": 2.264480446303273e-15,
+          "top_row": 105679,
+          "top_signed_wide_residual": 1.1302536597618262e-15,
+          "state_linf": 0,
+          "rhs_equal": true,
+          "update_equal": true,
+          "accumulation_allowance": 5.623600046071733e-12
+        },
+        {
+          "step": 1,
+          "attempt": 1,
+          "newton": 3,
+          "nnz": 20144546,
+          "ranges": [
+            [
+              485775744,
+              728663616
+            ],
+            [
+              4613232,
+              6919848
+            ],
+            [
+              4613232,
+              6919848
+            ]
+          ],
+          "rhs_l2": 0.00014161747407735053,
+          "logged_l2": 1.0478506429301244e-19,
+          "fp64_l2": 1.1175659711528891e-19,
+          "wide_l2": 9.133937306228496e-20,
+          "fp64_relative": 7.891441211149423e-16,
+          "wide_relative": 6.44972477142164e-16,
+          "max_componentwise_backward_error": 1.3206237770843258e-15,
+          "top_row": 85734,
+          "top_signed_wide_residual": 1.565304892407065e-20,
+          "state_linf": 0,
+          "rhs_equal": true,
+          "update_equal": true,
+          "accumulation_allowance": 7.406991762209361e-17
+        }
+      ],
+      "sha256": {
+        "operators.petsc.gz": "8bc811500d31da5e4121952b5b30f6a68339891a0f96b107eb289b4a2048d76e",
+        "rhs-stream.petsc.gz": "48950cacb62fccdb77e9eadb19eeb64703a6a9f0b19be40d17d2476df23ca67a",
+        "direct-stream.petsc.gz": "ddf51130352e4322ddef512a9476a219ea13f37d54a5c0794c56f75f3ff0b728",
+        "snes-residual.petsc": "cee526927bceb058f9d52d7f0c096d23d37cbdc3bdd49e6f4d89500e673c5724",
+        "snes-state.petsc": "1d534d95f997896e37d82a4af09933092eddd769ec7dea2bb0acbe4e8adc27b6",
+        "snes-update.petsc": "2aa22cee7e873261e0b6c8dc2d929d7d387be55ae9af56864c7f2c16503f7453",
+        "solver.stdout": "06668b208c07fabd13dc99d4a6a2bac2ba8ac847f1fda3aa845752477d35a752",
+        "solver.stderr": "5916ee1c995e767984a91ae3b5ed2c2c94b9504ad8319311ffa07bfa62e73233",
+        "run.exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+        "launch-command.txt": "f43d3bcf94aa73e9076341cbeb18c9d836283207ccc634c81ced6c27a2569933",
+        "official_pipe3d_comparison.yaml": "ea4b3625b427c1f6c47c1721cbf89e68d524b9e34a55758495f3451fe485b728",
+        "eonsim_pipe3d.csv": "18208b9e4238d78f6219a2d726bf6e1ffd3f4c3a8642de006f3ec57f6723af77",
+        "step-evidence.sha256": "807fad75673cce1f582c835341abf0ecadd52c4f0174f4d14162e95098f6e5c5"
+      },
+      "manifest_matches": {
+        "operators.petsc.gz": true,
+        "rhs-stream.petsc.gz": true,
+        "direct-stream.petsc.gz": true,
+        "snes-residual.petsc": true,
+        "snes-state.petsc": true,
+        "snes-update.petsc": true,
+        "solver.stdout": true,
+        "solver.stderr": true,
+        "run.exit": true,
+        "launch-command.txt": true,
+        "official_pipe3d_comparison.yaml": true,
+        "eonsim_pipe3d.csv": true,
+        "step-evidence.sha256": null
+      },
+      "decoded_native_sha256": {
+        "operators.petsc": "32fd483663b6b1edd116a34a3ba4f5111c88ea8b2e904ee0e36f367c6f124f09",
+        "rhs-stream.petsc": "e519f0746dda6d935ba2a5ceac29308d88b93f3343254718de7233705910279b",
+        "direct-stream.petsc": "4b24cdb2a57695cb9a1f6ab67319330f0d104efead4db784c96833840d954cf5"
+      }
+    },
+    "native_fields": {
+      "jacobian": {
+        "lumen": {
+          "min": 0.9991604501796947,
+          "max": 1.0111803542605036,
+          "nonpositive": 0,
+          "argmin_official_cell_1based": 114266
+        },
+        "wall": {
+          "min": 0.9977102179704513,
+          "max": 1.00028281996991,
+          "nonpositive": 0,
+          "argmin_official_cell_1based": 22127
+        }
+      },
+      "stage_jacobian": {
+        "lumen": {
+          "min": 0.9994403001197963,
+          "max": 1.0074516761932784,
+          "nonpositive": 0,
+          "argmin_official_cell_1based": 114266
+        },
+        "wall": {
+          "min": 0.9984737918054643,
+          "max": 1.000188589388669,
+          "nonpositive": 0,
+          "argmin_official_cell_1based": 22127
+        }
+      },
+      "native_rank_pieces": 64,
+      "domains": {
+        "lumen": [
+          38214,
+          204705
+        ],
+        "wall": [
+          22377,
+          85220
+        ]
+      },
+      "interface": {
+        "interface_all": {
+          "nodes": 7294,
+          "wall_displacement_max": 0.0006985167951712236,
+          "ale_displacement_max": 0.0006985167951712236,
+          "wall_speed_max": 13.685227007436215,
+          "ale_wall_displacement_jump_max": 0,
+          "fluid_wall_velocity_jump_max": 0,
+          "wall_axial_displacement_max": 0.00003223262571625502,
+          "ale_wall_velocity_jump_max": 0
+        },
+        "interface_without_rims": {
+          "nodes": 7166,
+          "wall_displacement_max": 0.0006012384578709405,
+          "ale_displacement_max": 0.0006012384578709405,
+          "wall_speed_max": 11.779365705226589,
+          "ale_wall_displacement_jump_max": 0,
+          "fluid_wall_velocity_jump_max": 0,
+          "wall_axial_displacement_max": 0.00003223262571625502,
+          "ale_wall_velocity_jump_max": 0
+        },
+        "inlet_rim": {
+          "nodes": 64,
+          "wall_displacement_max": 0.0006985167951712236,
+          "ale_displacement_max": 0.0006985167951712236,
+          "wall_speed_max": 13.685227007436215,
+          "ale_wall_displacement_jump_max": 0,
+          "fluid_wall_velocity_jump_max": 0,
+          "wall_axial_displacement_max": 0,
+          "ale_wall_velocity_jump_max": 0
+        },
+        "outlet_rim": {
+          "nodes": 64,
+          "wall_displacement_max": 9.466659120712768e-14,
+          "ale_displacement_max": 9.466659120712768e-14,
+          "wall_speed_max": 1.8546923991600523e-9,
+          "ale_wall_displacement_jump_max": 0,
+          "fluid_wall_velocity_jump_max": 0,
+          "wall_axial_displacement_max": 0,
+          "ale_wall_velocity_jump_max": 0
+        }
+      },
+      "wall_fit": {
+        "nodes": 22377,
+        "components": 67131,
+        "nonzero_velocity_nodes": 22377,
+        "c": 0.5104166666666665,
+        "normalized_remainder": 4.415364772560828e-16,
+        "displacement_l2_nodes": 0.011874729396612091,
+        "dt_times_velocity_l2_nodes": 0.023264775960709385
+      }
+    },
+    "checkpoint": {
+      "current": "generation_1796655719720042186",
+      "ranks": 32,
+      "checkpoint_datasets_per_rank": 11,
+      "reduced_owner_rows": 288326,
+      "partition_sha256": "5ae4c77643a0e2a60b9dfc5e2c7d81fb0625b8639fdefa252a9f5da5169344e4",
+      "checkpoint_field_max_difference": {
+        "velocity": 0,
+        "pressure": 0,
+        "ale_displacement": 0,
+        "wall_velocity": 0,
+        "wall_displacement": 0,
+        "ale_velocity": 0
+      },
+      "rank_signatures": [
+        15124916379262771000,
+        11459709278378080000,
+        13438556883180814000,
+        12774780327739884000,
+        18097206352419342000,
+        3521833573379517000,
+        2543532113836005000,
+        17696546237121962000,
+        9698874092272280000,
+        7637852023090361000,
+        5386564093895387000,
+        4808240803517983000,
+        5910410197267751000,
+        7333671403986280000,
+        3819380883399205000,
+        9116878684444932000,
+        1613931341550091500,
+        6654730495662227000,
+        4456608222614027300,
+        6846918079371676000,
+        15042280372087867000,
+        11469039600873210000,
+        4639241137653135000,
+        4413378093602503000,
+        5407276668200067000,
+        12275360710744633000,
+        7274371844611196000,
+        5753286757484730000,
+        4015888605233757000,
+        4906048614997377000,
+        5713113267526875000,
+        5016103888881128000
+      ],
+      "field_residuals": {
+        "mesh": {
+          "initial_rms": 0,
+          "final_rms": 6.7231690097879605e-19,
+          "limit": 1e-12,
+          "fraction_of_gate": 6.72316900978796e-7,
+          "rows": 90666
+        },
+        "pressure": {
+          "initial_rms": 0,
+          "final_rms": 1.8930667326102948e-17,
+          "limit": 1e-12,
+          "fraction_of_gate": 0.00001893066732610295,
+          "rows": 38214
+        },
+        "structure": {
+          "initial_rms": 0,
+          "final_rms": 8.27815787746582e-15,
+          "limit": 1e-12,
+          "fraction_of_gate": 0.00827815787746582,
+          "rows": 66686
+        },
+        "velocity": {
+          "initial_rms": 25.507162281355853,
+          "final_rms": 1.3072502621600814e-14,
+          "limit": 2.550726228135585e-7,
+          "fraction_of_gate": 5.125012036731187e-8,
+          "rows": 92760
+        }
+      },
+      "largest_linear_defect_rows": {
+        "85734": {
+          "rank": 8,
+          "field": "structure",
+          "node": 47537,
+          "component": 0,
+          "interface": 0
+        },
+        "104146": {
+          "rank": 10,
+          "field": "structure",
+          "node": 50526,
+          "component": 1,
+          "interface": 0
+        },
+        "105679": {
+          "rank": 11,
+          "field": "structure",
+          "node": 6407,
+          "component": 1,
+          "interface": 1
+        }
+      }
+    }
+  }
+}

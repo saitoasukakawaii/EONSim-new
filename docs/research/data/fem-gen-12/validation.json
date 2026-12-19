@@ -1,0 +1,226 @@
+{
+  "schema": 1,
+  "task": "FEM-GEN-12",
+  "title": "Piecewise-linear scalar time-series loads",
+  "status": "Implementation, local validation and source CI passed; pre-merge archive. Final documentation checks and merged state are recorded by PR #107.",
+  "repository": "saitoasukakawaii/EONSim-new",
+  "pull_request": 107,
+  "pull_request_url": "https://github.com/saitoasukakawaii/EONSim-new/pull/107",
+  "base_commit": "008b580de52b711be246fd3cde7d1e78743e5f8e",
+  "production_uploaded_first": "e369ad53b25b17967d00f0a3b9ca6999e37da7ea",
+  "production_tree": "fc6710457b3b217f90205a973f0d6879f2709f80",
+  "source_and_tests_commit": "15dea3e93bb9ab286ad62056c371a2c5521a52a3",
+  "source_and_tests_tree": "5be33491884d656fbe3e5888e36bf2a821cf191c",
+  "input_manifest": "input-manifest.json",
+  "environment": "environment.json",
+  "local": {
+    "build": {
+      "mode": "Release",
+      "petsc": "3.23.7",
+      "status": "passed",
+      "commands": [
+        "source build/gen12-env.sh",
+        "cmake --build build/gen12-release --parallel 2 --target eonsim verify_runtime",
+        "cmake --build build/gen12-release --parallel 2 --target verify_scalar_time_series"
+      ],
+      "original_logs_kept_locally": true
+    },
+    "ctest": {
+      "unique_passed": [
+        "runtime_mpi",
+        "scalar_time_series_oracles"
+      ],
+      "count": 2,
+      "initial_command": "ctest --test-dir build/gen12-release -R '^(runtime_mpi|scalar_time_series_oracles)$' --output-on-failure",
+      "initial_result": {
+        "runtime_mpi": "passed",
+        "scalar_time_series_oracles": "failed: overstrict exact-equality assertion at finite extreme values"
+      },
+      "corrected_command": "ctest --test-dir build/gen12-release -R '^scalar_time_series_oracles$' --output-on-failure",
+      "corrected_result": "passed",
+      "correction": "Test requires normalized error below 4e-16 for rounded extreme interpolation instead of exact equality. Production unchanged; existing FE tolerances unchanged.",
+      "original_logs_kept_locally": true
+    },
+    "python": {
+      "unique_passed": 45,
+      "reference_checks": {
+        "count": 6,
+        "status": "passed on first execution",
+        "command": "python -m unittest discover -s tests -p test_scalar_time_series_reference.py -v",
+        "execution_receipt": "numerical_gate sub-agent executed and reported six successful checks; no separate local stdout archive"
+      },
+      "selection_checks": {
+        "count": 39,
+        "status": "passed",
+        "command": "python -m unittest discover -s tests -p test_ci_selection.py -v",
+        "initial_count": 38,
+        "initial_failed_assertions": 9,
+        "initial_failure_reason": "Existing exact expected check sets did not yet include newly registered affected checks. Expected sets were extended without removing old coverage.",
+        "original_logs_kept_locally": true
+      }
+    },
+    "numeric": {
+      "status": "passed",
+      "first_complete_attempt_passed": true,
+      "scenarios": 10,
+      "application_commands": 20,
+      "command": "python tests/verify_scalar_time_series.py --executable build/gen12-release/eonsim --mpiexec \"$CONDA_PREFIX/bin/mpiexec\" --work build/gen12-validation/time-series",
+      "evidence": "numeric.json",
+      "primary_field_rate_pairs": 1705,
+      "primary_max_abs": 4.266740738501085e-09,
+      "diagnostic_values": 362,
+      "diagnostic_max_abs": 1.6358026044827056e-12,
+      "mpi_pairs": 99,
+      "mpi_max_abs": 1.1102230246251565e-15,
+      "tolerances": {
+        "P1_Q1": 2e-09,
+        "P2": 2e-08
+      },
+      "continuous_storage_is_reported_separately_from_discrete_trajectory": true,
+      "original_command_logs_kept_locally": true
+    },
+    "restart": {
+      "status": "passed",
+      "first_complete_attempt_passed": true,
+      "records": 106,
+      "application_commands": 122,
+      "command": "python tests/verify_scalar_time_series_restart.py --executable build/gen12-release/eonsim --mpiexec \"$CONDA_PREFIX/bin/mpiexec\" --work build/gen12-validation/time-series-restart",
+      "evidence": "restart.json",
+      "main_table_restores": 4,
+      "initial_only_restores": 2,
+      "all_restore_differences_zero": true,
+      "expected_rejections": 100,
+      "main_identity_rejections": 60,
+      "invalid_input_rejections": 34,
+      "initial_only_identity_rejections": 4,
+      "single_rank_overflow_rejections": 2,
+      "additional_single_rank_audit_records": 2,
+      "original_checkpoint_output_partition_unchanged": true,
+      "original_command_logs_kept_locally": true,
+      "trajectory_records": 4
+    },
+    "cross_version": {
+      "status": "passed",
+      "evidence": "compatibility.json",
+      "summary": "compatibility-summary.json",
+      "command": "python tests/verify_scalar_time_series_restart.py --executable build/gen12-release/eonsim --mpiexec \"$CONDA_PREFIX/bin/mpiexec\" --work build/gen12-validation/gen11-compatibility --baseline-executable <GEN11_REPO>/build/release/eonsim --baseline-commit 4dabe326d902c11a42710c30e3f51e9f3773c862",
+      "baseline_audit": "baseline-audit.json",
+      "representative_families": [
+        "Q1 generalized-alpha / source-regions-v1",
+        "P2 BDF2 / source-regions-v1"
+      ],
+      "bidirectional_restores": 4,
+      "runner_commands": 22,
+      "eonsim_commands": 14,
+      "h5dump_commands": 8,
+      "snapshot_values": 430,
+      "final_field_values": 172,
+      "history_values": 220,
+      "hdf5_dataset_pairs": 20,
+      "hdf5_values": 132,
+      "maximum_difference": 0,
+      "scope": "Actual GEN11 binary, two representative no-table families; not all historical families across versions",
+      "original_command_logs_kept_locally": true
+    },
+    "example": {
+      "status": "passed",
+      "first_complete_attempt_passed": true,
+      "evidence": "example.json",
+      "driver": "verify-example.py",
+      "original_driver": "build/gen12-validation/example/verify_example.py",
+      "application_commands": 2,
+      "commands": [
+        "eonsim -case time_series.yaml -prepare part -parts 2",
+        "mpiexec -n 2 eonsim -case time_series.yaml -partition part",
+        "python build/gen12-validation/example/verify_example.py"
+      ],
+      "ranks": 2,
+      "vertices": 25,
+      "triangles": 16,
+      "quadrilaterals": 8,
+      "accepted_steps": 9,
+      "field_pairs": 225,
+      "field_max_abs": 3.0824232055692846e-11,
+      "measured_final_storage": 2.1941111111111136,
+      "independent_discrete_final_storage": 2.1941111111111105,
+      "continuous_final_storage": 2.165
+    },
+    "inventory": {
+      "registered": 159,
+      "catalog": 159,
+      "prior_catalog_entries_preserved": 156,
+      "prior_rules_preserved": 178,
+      "added_rules": 5
+    },
+    "no_local_full_suite": true,
+    "no_debug": true,
+    "no_legacy_petsc": true
+  },
+  "ci": {
+    "source_run_id": 47819882194,
+    "source_run_url": "https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47819882194",
+    "status": "completed/success",
+    "source_head": "15dea3e93bb9ab286ad62056c371a2c5521a52a3",
+    "actual_checkout": "ea9c6c9b0d422a035d3b1928945d8faf80688bf7",
+    "source_tree": "5be33491884d656fbe3e5888e36bf2a821cf191c",
+    "release_passed": 109,
+    "python_passed": 73,
+    "failed": 0,
+    "skipped": 0,
+    "timeouts": 0,
+    "historical_reused": 0,
+    "exact_six_way_test_names": true,
+    "evidence_audit": "ci-source/audit-summary.json",
+    "new_numeric": {
+      "scenarios": 10,
+      "commands": 20,
+      "status": "passed"
+    },
+    "new_restart": {
+      "records": 106,
+      "commands": 122,
+      "status": "passed"
+    },
+    "artifact_sizes_and_sha256_match_API": true,
+    "final_documentation": "This archival commit changes documentation only. Its four required checks, actual website build/draft isolation and exact-head squash merge are tracked on PR #107; not claimed in advance.",
+    "public_archive_scope": "Only the concise audit summary is republished. Full plan, inventory, JUnit, dashboard, receipt and logs remain in local audit storage and the original GitHub Actions artifacts; they are not added to this repository commit."
+  },
+  "historical_archive": {
+    "task": "FEM-GEN-11",
+    "source_merge": "008b580de52b711be246fd3cde7d1e78743e5f8e",
+    "evidence": "../fem-gen-11/validation.json",
+    "source_ci_run": 47813343767,
+    "note": "Previously unsubmitted documents and structured evidence recovered from the preserved worktree, with full local logs excluded from public publication and private roots redacted. No historical numerical checks rerun or relabeled as this task."
+  },
+  "limitations": [
+    "Continuous piecewise-linear scalar load factors only, with final-value hold; not discontinuous pulses or periodic tables.",
+    "No time-dependent K/c/r/Robin coefficient, new field space, geometry, quadrature or checkpoint datasets.",
+    "Initial tables are sampled only at zero. All configured source/boundary tables contribute runtime knots, including unused source defaults.",
+    "Knots closer than the existing 32*epsilon*final_time clock tolerance are not guaranteed separate event landings.",
+    "Extending the final time can add effective events and change restart identity; same-configuration stop/resume is the qualified use.",
+    "Small single-node MPI1/2 cases; no performance, convergence-order or multi-node claim. Knowledge articles remain drafts."
+  ],
+  "publication": {
+    "redaction_manifest": "publication-redaction.json",
+    "note": "Public archive contains structured numerical and validation results plus evidence from public GitHub Actions. Full local stdout, command-log bundles and original host/environment logs remain local and are not published. Private roots in structured copies use documented placeholders; nonessential host/package inventory is omitted.",
+    "omitted_local_output_files": [
+      "build.log",
+      "compatibility-command-logs.json",
+      "compatibility.log",
+      "configure.log",
+      "example-prepare.log",
+      "example-solve.log",
+      "numeric-command-logs.json",
+      "numeric.log",
+      "oracle-build.log",
+      "oracle-corrected.log",
+      "restart-command-logs.json",
+      "restart.log",
+      "runtime-and-oracle-first.log",
+      "selection-final.log",
+      "selection-first.log"
+    ],
+    "session_note": "A concise task-scoped session record is added. The existing historical CODEX_SESSION_LOG.md is inherited unchanged from the source parent, avoiding republication of the complete historical session payload."
+  },
+  "session_record": "../../../development/FEM_GEN_12_SESSION.md"
+}

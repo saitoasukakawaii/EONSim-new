@@ -1,0 +1,153 @@
+{
+  "status": "passed",
+  "scope": "Fresh source-run artifact consistency; no numerical execution by this audit",
+  "workflow_qualification": "verified completed/success",
+  "run_id": 47782258534,
+  "source_head": "df3edcaaabc1b855ac7c7608d4c3ec0be725b811",
+  "base": "a53ecaea29a6812231101e552d14235c2f1d737f",
+  "checkout": "aaa4288812783feb334baf3874a7b991353f0dbb",
+  "source_tree": "a7fb017cc6436808cdff011040223a2c978b0ab0",
+  "exact_six_way_names": true,
+  "test_count": 104,
+  "passed": 104,
+  "failed": 0,
+  "skipped": 0,
+  "reused": 0,
+  "names_sha256": "a3d23eda1de498b956934466454c0b1ddc4e8417c832f68fbdc8427934a50d9f",
+  "lock_sha256": "4b83ceb31a805aab979b5f14fd6cb22ccf777659767f27b44c08ed73ac186892",
+  "verified_locked_packages": 101,
+  "actual_dependency_count": 101,
+  "fingerprint": "311103395894bfe6da1cb51398f6d79d5590f8902cc41d0fe678cc5ad8dcdd3b",
+  "origins_all_this_run": true,
+  "gates": {
+    "scalar_cubic_data": {
+      "status": "passed",
+      "checks": "cubic-data",
+      "cases": 7,
+      "commands": 14,
+      "evidence": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/scalar_cubic_data/evidence.json",
+      "seconds": 1.67371,
+      "command": "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/python3.15 \"/home/runner/work/EONSim-new/EONSim-new/tests/verify_scalar_cubic_data.py\" \"--executable\" \"/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/eonsim\" \"--mpiexec\" \"/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/mpiexec\" \"--work\" \"/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/scalar_cubic_data\""
+    },
+    "scalar_cubic_data_restart": {
+      "status": "passed",
+      "checks": "cubic-data-restart",
+      "cases": 104,
+      "commands": 146,
+      "evidence": "/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/scalar_cubic_data_restart/evidence.json",
+      "seconds": 22.3365,
+      "command": "/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/python3.15 \"/home/runner/work/EONSim-new/EONSim-new/tests/verify_scalar_cubic_data_restart.py\" \"--executable\" \"/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/eonsim\" \"--mpiexec\" \"/home/runner/work/EONSim-new/EONSim-new/.cloud/petsc-3.23.7/bin/mpiexec\" \"--work\" \"/home/runner/work/EONSim-new/EONSim-new/build/cloud-3.23.7-release/scalar_cubic_data_restart\""
+    }
+  },
+  "selected_python_modules": [
+    "tests/test_ci_selection.py",
+    "tests/test_cloud_evidence.py",
+    "tests/test_lame_wall.py",
+    "tests/test_rigid_tube.py",
+    "tests/test_scalar_cubic_data_reference.py",
+    "tests/test_womersley.py"
+  ],
+  "python_verification": {
+    "modules": [
+      "tests/test_ci_selection.py",
+      "tests/test_cloud_evidence.py",
+      "tests/test_lame_wall.py",
+      "tests/test_rigid_tube.py",
+      "tests/test_scalar_cubic_data_reference.py",
+      "tests/test_womersley.py"
+    ],
+    "per_module_counts": [
+      37,
+      6,
+      6,
+      3,
+      4,
+      13
+    ],
+    "total": 69,
+    "successful_modules": 6,
+    "log_sha256": "14e30bb284bb05215db4351bb9ee85bb0d1ed14bb2583deaf7534ae901a3a8c7"
+  },
+  "metadata_checks": {
+    "workflow_success": true,
+    "preview_tree_and_parents": true
+  },
+  "zip_artifacts": {
+    "plan": {
+      "file": "/workspace/scratch/8ef7e52acc1f/gen10-source-plan.zip",
+      "bytes": 1919,
+      "sha256": "75dc8d84d7d1f0bc4bd363f5b943fc7f5797c5242924d5d4d2922a16172e32cd",
+      "api_metadata_verified": true,
+      "id": 16043162182,
+      "name": "incremental-plan"
+    },
+    "numerics": {
+      "file": "/workspace/scratch/8ef7e52acc1f/gen10-source-numerics.zip",
+      "bytes": 4009771,
+      "sha256": "e581e061d4c6d221d5da8cbdda502fbe9e87f45ec260df82ea9e1f08c98b330a",
+      "api_metadata_verified": true,
+      "id": 16044725627,
+      "name": "numerics-3.23.7-release-aaa4288812783feb334baf3874a7b991353f0dbb"
+    },
+    "receipt": {
+      "file": "/workspace/scratch/8ef7e52acc1f/gen10-source-receipt.zip",
+      "bytes": 1700,
+      "sha256": "364bbb169e844aeab748926ee21eedb36874dd16ab31e6e44596a2d745cce59d",
+      "api_metadata_verified": true,
+      "id": 16044298458,
+      "name": "incremental-receipt"
+    }
+  },
+  "raw_members": {
+    "plan.json": {
+      "member": "plan.json",
+      "bytes": 23058,
+      "sha256": "e1c307baf8ede4fac814d724e028353ab2cb2f932acbbef39566c717358c6a7c"
+    },
+    "receipt.json": {
+      "member": "receipt.json",
+      "bytes": 22400,
+      "sha256": "eb1d073b43b96ca5bf28f75f07e710f85e77da33be6a32984d254d63315f0282"
+    },
+    "summary.json": {
+      "member": "cloud-3.23.7-release/evidence/summary.json",
+      "bytes": 67983,
+      "sha256": "b0c4f5e18a049334c242022f6adac82149c940c763967dd2846e761313430ed8"
+    },
+    "selected-inventory.json": {
+      "member": "cloud-3.23.7-release/evidence/selected-inventory.json",
+      "bytes": 104398,
+      "sha256": "0f66d7dab93fbb092366c7aa844c84a81b3d87bf9c38cd8b0aa3ae73fb0e9cb5"
+    },
+    "junit.xml": {
+      "member": "cloud-3.23.7-release/evidence/junit.xml",
+      "bytes": 70680,
+      "sha256": "c66ae6a7f6bd99d6a97fd8f2c554b466751e52d209aacdaf580594689336dc88"
+    },
+    "Test.xml": {
+      "member": "cloud-3.23.7-release/Testing/20261207-0850/Test.xml",
+      "bytes": 218924,
+      "sha256": "4de19b12a687f785ac9147e322f1da124c1d7d40681f0bdee4f0563fc42f9124"
+    },
+    "workflow.json": {
+      "member": null,
+      "bytes": 15333,
+      "sha256": "ddaeaed282e5bdf3adfde94e9a624382252483d327eb98a225765b197627daf6"
+    },
+    "checkout.json": {
+      "member": null,
+      "bytes": 2999,
+      "sha256": "342a95e2e509d2c1410822bb0f682d4511b38db58fe78cfbd3f55246ef06db9f"
+    },
+    "artifacts.json": {
+      "member": null,
+      "bytes": 2568,
+      "sha256": "549ca45ea916592f5cc5ee229dc71e6ef14db9a0618758c0f40bd99e2ed270f7"
+    },
+    "selection-job.log": {
+      "member": null,
+      "bytes": 70674,
+      "sha256": "14e30bb284bb05215db4351bb9ee85bb0d1ed14bb2583deaf7534ae901a3a8c7"
+    }
+  }
+}

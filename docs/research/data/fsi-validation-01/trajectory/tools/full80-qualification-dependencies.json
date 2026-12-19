@@ -1,0 +1,29 @@
+{
+  "runtime": {
+    "python": "3.13.15",
+    "optimize": 0,
+    "numpy": "2.5.3",
+    "h5py": "3.16.0"
+  },
+  "source_sha256": {
+    "check_full80_qualification.py": "8023c499e76564d7dbb8e539fe9936386d84879b651ad0cc403f635cdef23486",
+    "section_pressure.py": "fb7b22252a8723c5f7c2604900fa350f63f1a2177ad834cea45a21c9df99ba21"
+  },
+  "requirements": {
+    "uri": "file:///C:/Users/tfblab633/Documents/ChatGPT/%E6%95%B0%E5%80%BC%E8%AE%A1%E7%AE%97/fsi-val01-independent/docs/research/data/fsi-validation-01/requirements-windows.txt",
+    "bytes": 113,
+    "sha256": "c0e2852b033b3bb98d764a9e54bd92ab9c9869966b1678dd6612d97e59101c63",
+    "member": "tools/requirements-windows.txt"
+  },
+  "startup_signature": {
+    "uri": "file:///C:/Users/tfblab633/Documents/ChatGPT/%E6%95%B0%E5%80%BC%E8%AE%A1%E7%AE%97/FSI-VAL-01-evidence/848/checkpoint-signature-correction.json",
+    "bytes": 11476,
+    "sha256": "d335eb01f8031a582103138f4cf133d2b6c2d2129b1d2545e0fc1ae510841c59",
+    "member": "sources/848-checkpoint-signature-correction.json"
+  },
+  "field_history_reference": {
+    "uri": "file:///C:/Users/tfblab633/Documents/ChatGPT/%E6%95%B0%E5%80%BC%E8%AE%A1%E7%AE%97/FSI-VAL-01-evidence/field-comparison/results/observables.json",
+    "bytes": 1709911,
+    "sha256": "09bbd2b5abae830e365815f3e6a0db19df2ab308d3fe314e5819370e125554a5"
+  }
+}

@@ -1,0 +1,4 @@
+{
+  "partition": "debug", "nodes": 1, "cpus_per_node": 8,
+  "mem_mb": 16384, "max_minutes": 60, "free_disk_mb": 8192
+}

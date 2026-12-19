@@ -1,5 +1,6 @@
 /** @file @brief Solid tangents/direct actions, time-map derivatives and wall supports. */
 #include "eonsim/solid_element.hpp"
+#include "eonsim/time_integration.hpp"
 #include "eonsim/time_step.hpp"
 #include <algorithm>
 #include <chrono>
@@ -28,6 +29,64 @@ double difference(const State& actual,const State& reference) {
         error+=(actual[i]-reference[i])*(actual[i]-reference[i]);norm+=reference[i]*reference[i];
     }
     return std::sqrt(error/std::max(1.,norm));
+}
+// Retain the dense material contraction as an independent assembly oracle.
+// Exercise both compensated and large-gradient paths with a nontrivial dt map.
+void verify_factored_tangent() {
+    const auto g=tet4_geometry(coordinates);
+    int entries=0;
+    double worst=0.;
+    for(auto law:{SolidLaw::linear,SolidLaw::neo_hookean,SolidLaw::nhk_m94})
+    for(double dt:{0.,.043}) for(double nu:{-.1,.28,.4999}) for(double scale:{1e-17,.08,.72}) {
+        const SolidParameters p{120,nu,1.3,dt,law,.019};
+        const double chain=dt>0?p.displacement_dt:1.;
+        State x{},dn{},vn{};
+        Space3::Tensor<double> h{};
+        for(int a=0;a<4;++a) for(int i=0;i<3;++i) {
+            const auto row=Tet4Vector::dof(a,i);
+            const double target=scale*(coordinates[a][i]+.3*coordinates[a][(i+1)%3]);
+            dn[row]=dt>0?.45*target:0.;
+            vn[row]=.03*std::sin(row+.7);
+            x[row]=(target-dn[row])/chain;
+            for(int j=0;j<3;++j) h[3*i+j]+=(dn[row]+chain*x[row])*g.gradients[a][j];
+        }
+        const auto e=solid_element(g,p,x,dn,vn,true);
+        const auto r=solid_element(g,p,x,dn,vn,false);
+        if(e.residual!=r.residual || e.kinetic_energy!=r.kinetic_energy || e.strain_energy!=r.strain_energy ||
+           r.tangent!=Tet4Vector::Matrix<double>{}) throw std::runtime_error("Residual-only solid mismatch");
+        HyperelasticResponse m;
+        const double mu=p.young/(2*(1+nu)),lambda=2*mu*nu/(1-2*nu);
+        if(law==SolidLaw::linear) {
+            for(int i=0;i<3;++i) for(int j=0;j<3;++j) for(int k=0;k<3;++k) for(int l=0;l<3;++l)
+                m.tangent[Space3::derivative(i,j,k,l)]=lambda*(i==j && k==l)
+                    +mu*((i==k && j==l)+(i==l && j==k));
+        } else {
+            if(law==SolidLaw::nhk_m94) m=nhk_m94_from_displacement_gradient(h,p.young,nu);
+            else {
+                for(int i=0;i<3;++i) h[4*i]+=1.;
+                m=neo_hookean(h,p.young,nu);
+            }
+            if(e.strain_energy!=g.volume*m.energy) throw std::runtime_error("Solid energy changed");
+        }
+        for(int a=0;a<4;++a) for(int b=0;b<4;++b) for(int i=0;i<3;++i) for(int k=0;k<3;++k) {
+            double stiffness=0.,sum_abs=0.;
+            for(int j=0;j<3;++j) for(int l=0;l<3;++l) {
+                const double term=g.gradients[a][j]*m.tangent[Space3::derivative(i,j,k,l)]*g.gradients[b][l];
+                stiffness+=term;
+                sum_abs+=std::abs(term);
+            }
+            const double mass=dt>0 && i==k?p.density*g.volume*(a==b?2.:1.)/20./dt:0.;
+            const double expected=chain*g.volume*stiffness+mass;
+            const auto row=3*a+i,col=3*b+k;
+            const double actual=e.tangent[12*row+col];
+            const double error=std::abs(actual-expected)/(1.+chain*g.volume*sum_abs+mass);
+            if(!(error<=64*std::numeric_limits<double>::epsilon()) || actual!=e.tangent[12*col+row])
+                throw std::runtime_error("Factored tangent differs from dense contraction or loses symmetry");
+            worst=std::max(worst,error);
+            ++entries;
+        }
+    }
+    std::cout<<"dense_entries="<<entries<<" max_scaled_error="<<worst<<'\n';
 }
 struct ActionAudit { int cases=0; double tangent_error=0,fd_error=0; };
 void check_action(const Tet4Geometry& geometry,const SolidParameters& parameters,const State& state,
@@ -61,8 +120,8 @@ void verify_direct_actions() {
     ActionAudit audit;
     // The static map ignores both time-reference displacement and displacement_dt.
     // The last two dynamic maps distinguish inertia from the displacement chain.
-    for(bool nonlinear:{false,true}) for(const auto time:std::array<std::array<double,2>,4>{{{0.,.017},{.03,0.},{.03,.017},{.08,.12}}}) {
-        SolidParameters p{120,.28,1.3,time[0],nonlinear?SolidLaw::neo_hookean:SolidLaw::linear,time[1]};
+    for(auto law:{SolidLaw::linear,SolidLaw::neo_hookean,SolidLaw::nhk_m94}) for(const auto time:std::array<std::array<double,2>,4>{{{0.,.017},{.03,0.},{.03,.017},{.08,.12}}}) {
+        SolidParameters p{120,.28,1.3,time[0],law,time[1]};
         check_action(geometry,p,state,direction,dn,vn,audit);
     }
     const double c=std::cos(.7),s=std::sin(.7);
@@ -70,8 +129,8 @@ void verify_direct_actions() {
         Space3::Tensor<double>{1.,0.,0.,0.,1.,0.,0.,0.,1.},
         Space3::Tensor<double>{c,-s,0.,s,c,0.,0.,0.,1.},
         Space3::Tensor<double>{.70,.17,-.05,.08,1.15,.12,.02,-.06,.85}};
-    for(const auto& F:gradients) for(const auto time:std::array<std::array<double,2>,2>{{{0.,.2},{.03,.017}}}) {
-        const SolidParameters p{240,.32,2.1,time[0],SolidLaw::neo_hookean,time[1]};
+    for(auto law:{SolidLaw::neo_hookean,SolidLaw::nhk_m94}) for(const auto& F:gradients) for(const auto time:std::array<std::array<double,2>,2>{{{0.,.2},{.03,.017}}}) {
+        const SolidParameters p{240,.32,2.1,time[0],law,time[1]};
         const double chain=p.dt>0?p.displacement_dt:1.;
         State affine{};
         for(int a=0;a<4;++a) for(int i=0;i<3;++i) {
@@ -110,6 +169,65 @@ void verify_direct_actions() {
     std::cout<<"solid_direct_action cases="<<audit.cases<<" tangent_error="<<audit.tangent_error
              <<" residual_fd_error="<<audit.fd_error<<" invalid_zero_direction=passed\n";
 }
+void verify_support_time_maps() {
+    // Area 6 gives a unit diagonal and half-unit off-diagonals in the
+    // consistent face mass. Only node 1 moves in the normal direction.
+    const WallSupportFace face{{0,1,2},{6.,{0,0,1}},12.,2.};
+    State direction{};
+    direction[5]=1.;
+    auto check=[&](double chain,double expected_chain) {
+        const auto action=face.action(direction,chain);
+        for(int row=0;row<12;++row) {
+            const double mass=row==5?1.:(row==2||row==8?.5:0.);
+            const double expected=mass*(12.*expected_chain+2.);
+            if(!(std::abs(action[row]-expected)<=2e-13))
+                throw std::runtime_error("Support displacement chain or damping mismatch");
+        }
+    };
+    constexpr double h=.125;
+    const auto startup=time_derivative(TimeScheme::bdf2,h,0.);
+    const auto variable=time_derivative(TimeScheme::bdf2,h,2*h);
+    // At ratio 1/2 the derivative stencil is (4/3,-3/2,1/6)/h.
+    if(startup.order!=1||startup.reference(3.,-5.)!=3.||
+       variable.order!=2||variable.reference(3.,-5.)!=4.)
+        throw std::runtime_error("BDF2 support history mismatch");
+    check(startup.effective_dt,h);
+    check(variable.effective_dt,.75*h);
+    // rho=1/2: conventional second-order and svFSI wall maps have
+    // different inertia and displacement weights at the same stage.
+    const AlphaStep wall(h,.5,true);
+    const auto svfsi=AlphaStep::svfsi_wall(h,.5);
+    if(!(std::abs(wall.effective_dt()-5.*h/9.)<=1e-15&&
+         std::abs(svfsi.effective_dt()-8.*h/15.)<=1e-15))
+        throw std::runtime_error("Wall inertia time coefficient mismatch");
+    check(wall.displacement_dt(),8.*h/15.);
+    check(svfsi.displacement_dt(),49.*h/96.);
+}
+
+void verify_vector_support() {
+    // One tangential and one normal component on a nonconsecutive face.
+    // With area 6, the diagonal and off-diagonal weights are 1 and 1/2.
+    const WallSupportFace face{{3,0,2},{6.,{0,0,1}},8.,2.,false};
+    State d{},v{};
+    d[9]=1.; v[9]=2.; v[11]=-1.;
+    SolidElement assembled;
+    const auto balance=face.evaluate(d,v,.25,&assembled,true);
+    const auto action=face.action(v,.25);
+    if(balance.spring_energy!=9.25||balance.dissipation!=10.||balance.power_on_wall!=-36.)
+        throw std::runtime_error("Vector wall work or energy mismatch");
+    for(int row=0;row<12;++row) {
+        const double weight=row/3==3?1.:(row/3==1?0.:.5);
+        if(assembled.residual[row]!=weight*(row%3==0?16.:row%3==2?-4.:0.)||
+           action[row]!=weight*(row%3==0?8.:row%3==2?-4.:0.))
+            throw std::runtime_error("Vector wall residual or action mismatch");
+        for(int col=0;col<12;++col) {
+            const bool active=row/3!=1&&col/3!=1&&row%3==col%3;
+            if(assembled.tangent[Tet4Vector::matrix(row,col)]!=(active?(row==col?4.:2.):0.))
+                throw std::runtime_error("Vector wall tangent mismatch");
+        }
+    }
+}
+
 void verify_normal_support() {
     using namespace eonsim;
     // Oblique facet and nonconsecutive local nodes exercise the projection and indexing.
@@ -266,18 +384,32 @@ void benchmark_actions() {
 }
 int main(int argc,char** argv) {
     using namespace eonsim;
+    for(const auto& m : {AlphaStep(.125,.5,true),AlphaStep::svfsi_wall(.125,.5)}) {
+        const double h=m.displacement_dt();
+        const double d=1.e8, v=0.25, a=-0.5, delta=1.e-9;
+        const double ref=m.relative_displacement_reference(d,v+delta,a,d,v,a,v);
+        const double expected=m.displacement_reference(0,(v+delta)-v,0)+h*delta;
+        const double measured=ref+h*(v+delta);
+        if(std::abs(measured-expected)>1.e-16 || !(measured>0))
+            throw std::runtime_error("Relative wall stage lost a translated velocity increment");
+        if(m.relative_displacement_reference(d,v,a,d,v,a,v)+h*v!=0)
+            throw std::runtime_error("Relative wall stage changed a rigid translation");
+    }
     const bool benchmark=argc==2&&std::string(argv[1])=="--benchmark-actions";
     if(argc!=1&&!benchmark) throw std::runtime_error("Usage: verify_solid_element [--benchmark-actions]");
     std::cout<<std::setprecision(17);
+    verify_support_time_maps();
     verify_normal_support();
+    verify_vector_support();
     verify_support_actions();
+    verify_factored_tangent();
     verify_direct_actions();
     {
         std::array<SolidElementLinearization,7> caches;
         std::array<State,7> changes{},oracle{};
         const auto geometry=tet4_geometry(coordinates);
         for(std::size_t k=0;k<caches.size();++k) {
-            SolidParameters p{120.+k*17,.28,1.+.3*k,k%3==0?0.:.013+.001*k,k%2?SolidLaw::neo_hookean:SolidLaw::linear,.023};
+            SolidParameters p{120.+k*17,.28,1.+.3*k,k%3==0?0.:.013+.001*k,std::array{SolidLaw::linear,SolidLaw::nhk_m94,SolidLaw::neo_hookean}[k%3],.023};
             State state{},dn{};
             for(int i=0;i<12;++i) {state[i]=.02*std::sin(i+k);dn[i]=.003*std::cos(i-k*.2);changes[k][i]=std::cos(3*i+.3*k);}
             caches[k]=solid_prepare_action(geometry,p,state,dn);

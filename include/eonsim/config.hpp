@@ -4,11 +4,18 @@
 
 #include "eonsim/discretization.hpp"
 #include "eonsim/hyperelastic.hpp"
+#include "eonsim/scalar_material.hpp"
+#include "eonsim/stokes2d_config.hpp"
+#include "eonsim/scalar3d_config.hpp"
+#include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstdint>
 #include <optional>
 #include <map>
+#include <memory>
 #include <string>
+#include <stdexcept>
 #include <filesystem>
 #include <vector>
 
@@ -75,6 +82,8 @@ struct FluidConfig {
     // Fixed SUPG/PSPG coefficient (units time/density) for a time-step-independent
     // spatial discretization. Unset preserves the original transient estimate.
     std::optional<double> stabilization_tau;
+    std::optional<double> stabilization_time_scale; ///< Only the transient term in the SUPG/PSPG estimate, seconds.
+    int checkpoint_interval=1; ///< Always publish the requested endpoint as well.
     double grad_div_viscosity=0; ///< Optional spatially uniform grad-div coefficient, Pa s.
     double density=1, viscosity=1, pressure_drop=1, dt=.05, ramp_time=.1;
     int steps=10;
@@ -97,8 +106,9 @@ struct MotionConfig {
 
 struct ComponentConstraint { int tag; std::vector<int> components; };
 struct WallSupport {
-    double stiffness=0; ///< Normal traction per unit reference-normal displacement, Pa/m.
-    double damping=0;   ///< Normal traction per unit reference-normal velocity, Pa s/m.
+    double stiffness=0; ///< Traction per unit supported displacement, Pa/m.
+    double damping=0;   ///< Traction per unit supported velocity, Pa s/m.
+    bool normal_only=true; ///< Project onto the reference normal, or support all components.
 };
 /** Outward flow is positive. Rp/Rd [Pa s/m³], C [m³/Pa], pressures [Pa]. */
 struct RcrOutlet {
@@ -120,6 +130,15 @@ struct FsiDomains {
     std::map<int,WallSupport> wall_supports; ///< Solid exterior physical tags.
     std::vector<RcrOutlet> rcr_outlets; ///< Sorted by boundary tag for stable layout and restart.
     bool mesh_interface_overrides_constraints=false; ///< Preserve interface motion where a mesh Dirichlet face meets it.
+    bool reference_projection=false; ///< Fixed reference Tri3 interpolation for geometrically compatible nonmatching traces.
+};
+/// Two compatible Tet4 traces. The top-level mesh is the slave; master_mesh supplies the donor mesh.
+struct FixedInterfaceConfig {
+    FsiDomains domains;
+    bool elastic=false;
+    std::map<int,double> diffusivity;
+    std::map<int,SolidMaterial> materials;
+    std::map<int,Space3::Vector<double>> volume_load,dirichlet,natural;
 };
 using FsiPressureTime=PressureTime;
 struct FsiFlowRate {
@@ -133,6 +152,18 @@ struct FsiFlowRate {
     int axis=0; ///< Cartesian axis, or -1 for an oriented circle with unit direction in inlet.value.
     Space3::Vector<double> lower{},upper{}; ///< Fixed axis-aligned rectangular inlet bounds.
 };
+/// Opt-in nonlinear ALE on the accepted mesh, independent of wall material.
+struct FsiMeshHyperelasticConfig {
+    double poisson=.25,weight_power=0,min_relative_volume=1e-6,min_mean_ratio=0;
+    bool linear_path_guard=false;
+    double soft_min_mean_ratio=0,quality_step_reduction=.5;
+    bool valid() const noexcept {
+        return poisson>=0&&poisson<.49&&weight_power>=0&&weight_power<=2&&
+            min_relative_volume>0&&min_relative_volume<=1&&min_mean_ratio>=0&&min_mean_ratio<=1&&
+             (soft_min_mean_ratio==0||(soft_min_mean_ratio>=min_mean_ratio&&soft_min_mean_ratio<=1))&&
+             quality_step_reduction>0&&quality_step_reduction<1;
+    }
+};
 struct FsiConfig {
     std::optional<FsiFlowRate> inlet_flow;
     std::optional<FluidBoundary> inlet; ///< Fixed external affine velocity, smooth startup.
@@ -143,15 +174,27 @@ struct FsiConfig {
     FsiDomains domains;
     std::optional<double> stabilization_tau;
     std::optional<double> stabilization_time_scale; ///< Fixed time in the cellwise model, in seconds.
-    bool svfsi_grad_div=false; ///< Replace only the regular-Tet grad-div penalty with the mean svFSI Tet4 tauC.
+    bool svfsi_grad_div=false; ///< Replace only the regular-Tet penalty with the four-point svFSI mean.
     bool regular_tet_stabilization=false; ///< Current, permutation-invariant metric for SUPG/PSPG and grad-div.
+    bool residual_vms=false; ///< Reference-simplex metric and nonlinear fine-scale stresses.
+    bool endpoint_rcr=false; ///< Fixed ports, constant Pd, piecewise linear flux over the step.
     double grad_div_viscosity=0; ///< Optional spatially uniform grad-div coefficient, Pa s.
+    std::optional<FsiMeshHyperelasticConfig> mesh_hyperelastic;
     std::optional<double> mesh_elasticity_poisson; ///< Enable step-increment ALE elasticity with E=1.
+    /// Alternative to increment elasticity: fixed reference ALE diffusion.
+    std::optional<double> mesh_diffusion_power; ///< (mean fluid reference volume / cell volume)^power.
+    std::optional<Space3::Tensor<double>> mesh_diffusion_tensor; ///< Row-major SPD tensor.
     double backflow_stabilization=0;
+    bool backflow_on_rcr=false; ///< Also apply relative-velocity backflow stabilization on RCR ports.
     bool elastic=false;
     bool svfsi_time_integration=false; ///< Elastic FSI shares fluid alpha_m from the cold start, including wall displacement.
     SolidLaw solid_law=SolidLaw::linear;
     double young=100, poisson=.3, solid_density=1, thickness=.25;
+    // Optional bounded piecewise-constant material parameter basis, on
+    // stable JOINED mesh Tet4 global IDs (not raw independent Gmsh IDs).
+    // A cell belongs to at most one group. Unassigned cells use young.
+    struct YoungGroup {double value=100;std::vector<std::int64_t> cells;};
+    std::vector<YoungGroup> young_groups;
     double dt=.02, mass=2, damping=.3, stiffness=5, pressure=1, density=1, viscosity=1;
     int steps=5;
 };
@@ -164,44 +207,129 @@ struct TimeControl {
 enum class TimeScheme { backward_euler, bdf2, generalized_alpha };
 struct TimeIntegration { TimeScheme scheme=TimeScheme::backward_euler; double rho_infinity=.5; };
 
-/// (c0+c1*x+c2*y+c3*x*x+c4*x*y+c5*y*y)*exp(rate*t).
-struct ScalarFunction { std::array<double,6> polynomial{}; double rate=0; };
+/// Physical-XY polynomial times exp(rate*t), or a continuous piecewise-linear
+/// time factor. The original six coefficients are ordered [1,x,y,x^2,xy,y^2];
+/// cubic adds [x^3,x^2*y,x*y^2,y^3]. Validated tables start at zero and hold
+/// their last value after the final sample; they are neither periodic nor steps.
+struct ScalarFunction {
+    std::array<double,6> polynomial{};
+    double rate=0;
+    std::array<double,4> cubic{};
+    /// Immutable samples shared by prepared per-cell copies. Null selects exp(rate*t).
+    std::shared_ptr<const ScalarTimeSeries> time_series;
+
+    bool has_cubic() const {
+        return cubic[0]!=0||cubic[1]!=0||cubic[2]!=0||cubic[3]!=0;
+    }
+    double time_factor(double time) const {
+        if(!time_series)return std::exp(rate*time);
+        return evaluate_scalar_time_series(*time_series,time);
+    }
+    /// Preserve the historical six-term arithmetic when cubic is all zero.
+    /// Callers validate the result in their existing synchronized input stage.
+    double evaluate(double x,double y,double time) const {
+        const auto& c=polynomial;
+        double spatial=c[0]+c[1]*x+c[2]*y+c[3]*x*x+c[4]*x*y+c[5]*y*y;
+        if(has_cubic())
+            spatial+=cubic[0]*x*x*x+cubic[1]*x*x*y+cubic[2]*x*y*y+cubic[3]*y*y*y;
+        return spatial*time_factor(time);
+    }
+};
 struct ScalarBoundary {
     enum class Type { dirichlet,neumann,robin };
     std::string region; ///< Numeric physical tag or unique physical name, dimension 1.
     Type type=Type::dirichlet;
     ScalarFunction value;
-    double robin_coefficient=0; ///< k grad(u).n + coefficient*u = value.
+    ScalarRobinCoefficient2D robin_coefficient; ///< n.K.grad(u)+coefficient*u=value; non-Robin uses the zero sentinel.
 };
 struct Scalar2DConfig {
     int degree=1;
     bool transient=false;
-    double diffusivity=1,capacity=1,dt=.01;
+    ScalarDiffusionLaw2D diffusivity;
+    ScalarCapacity2D capacity;
+    double dt=.01;
+    ScalarReaction2D reaction; ///< Nonnegative spatial sink law with an optional nonnegative time factor.
     int steps=10;
     std::string manufactured; ///< Empty: user forcing; affine/quadratic/sine: analytical oracle.
     double manufactured_rate=0;
     ScalarFunction source,initial;
     std::vector<ScalarBoundary> boundaries;
-    std::map<std::string,double> regions; ///< Diffusivity by dimension-2 name/tag.
+    std::map<std::string,ScalarDiffusionLaw2D> regions; ///< Static XY diffusivity laws by dimension-2 name/tag.
+    std::map<std::string,ScalarCapacity2D> capacity_regions; ///< Static XY capacity laws; unspecified tags use capacity.
+    std::map<std::string,ScalarReaction2D> reaction_regions; ///< Independent reaction laws/time factors; unspecified tags use reaction.
+    std::map<std::string,ScalarFunction> source_regions; ///< Independent dimension-2 source overrides; unspecified tags use source.
+
+    /// Configuration identity, including initial data unused by a steady solve.
+    bool has_cubic_data() const {
+        if(source.has_cubic()||initial.has_cubic())return true;
+        for(const auto& region:source_regions)if(region.second.has_cubic())return true;
+        for(const auto& boundary:boundaries)if(boundary.value.has_cubic())return true;
+        return false;
+    }
+    bool has_time_series_data() const {
+        if(source.time_series||initial.time_series)return true;
+        for(const auto& region:source_regions)if(region.second.time_series)return true;
+        for(const auto& boundary:boundaries)if(boundary.value.time_series)return true;
+        return false;
+    }
+    bool has_time_reaction() const {
+        if(reaction.time_series())return true;
+        for(const auto& region:reaction_regions)if(region.second.time_series())return true;
+        return false;
+    }
+    bool has_time_robin() const {
+        for(const auto& boundary:boundaries)
+            if(boundary.type==ScalarBoundary::Type::robin&&boundary.robin_coefficient.time_series())return true;
+        return false;
+    }
 };
 
+/// A case has one entry model. Coupled FSI may still contain both sets of
+/// material parameters, without enabling the standalone fluid/solid drivers.
+enum class PhysicsModel { poisson, fluid, solid, motion, fsi, scalar2d, stokes2d, scalar3d, fixed_interface };
+
 struct Config {
+    PhysicsModel model=PhysicsModel::poisson;
+    bool is(PhysicsModel kind) const noexcept { return model==kind; }
+    bool transient() const noexcept {
+        switch(model) {
+        case PhysicsModel::scalar2d: return scalar2d.transient;
+        case PhysicsModel::fluid: return fluid.mode==FluidConfig::Mode::transient;
+        case PhysicsModel::solid: return solid.transient;
+        case PhysicsModel::fsi: return true;
+        case PhysicsModel::motion: return motion.mode!=MotionConfig::Mode::rigid;
+        default: return false;
+        }
+    }
+    int partition_degree() const noexcept {
+        switch(model) {
+        case PhysicsModel::stokes2d: return 2;
+        case PhysicsModel::scalar2d: return scalar2d.degree;
+        case PhysicsModel::scalar3d: return scalar3d.degree;
+        default: return 1;
+        }
+    }
+    int dimension() const noexcept {
+        return is(PhysicsModel::scalar2d)||is(PhysicsModel::stokes2d)?2:3;
+    }
+    bool inspect=false; ///< Runtime preflight: validate the actual native plan without advancing or publishing.
     // Independent policy declarations. Only the current policies are supported;
     // neither option requests or implies a storage permutation.
     std::string semantic_order="entity_first",storage_order="owner_node";
-    bool scalar2d_problem=false;
     Scalar2DConfig scalar2d;
+    Stokes2DConfig stokes2d;
+    Scalar3DConfig scalar3d;
     TimeIntegration time_integration;
     TimeControl time_control;
     std::filesystem::path checkpoint, restart;
+    // Opt-in conforming elastic FSI transfer, distinct from native v3 restart.
+    std::filesystem::path fsi_import_state;
+    bool fsi_transfer_export=false;
     int stop_after=0;
-    bool fsi_problem=false;
+    std::optional<FixedInterfaceConfig> fixed_interface;
     FsiConfig fsi;
-    bool motion_problem=false;
     MotionConfig motion;
-    bool solid_problem=false;
     SolidConfig solid;
-    bool fluid_problem=false;
     FluidConfig fluid;
     std::filesystem::path mesh;
     std::filesystem::path output;
@@ -213,5 +341,9 @@ struct Config {
 
 // Relative paths are resolved against the YAML file, never the working directory.
 Config read_config(const std::filesystem::path& path);
+/// Load the unparsed input so an MPI driver can distribute one file snapshot.
+std::string read_case_yaml(const std::filesystem::path& path);
+/// Parse one immutable case snapshot. The origin still anchors relative paths.
+Config parse_config(const std::filesystem::path& origin,const std::string& yaml);
 
 } // namespace eonsim

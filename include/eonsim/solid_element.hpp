@@ -30,6 +30,10 @@ struct WallSupportFace {
     Tri3Topology::Nodal<int> nodes;
     TriangleGeometry geometry; ///< Normal and area in the reference configuration.
     double stiffness, damping;
+    bool normal_only=true;
+    double projector(int i,int j) const {
+        return normal_only?geometry.normal[i]*geometry.normal[j]:double(i==j);
+    }
     /// d_stage = reference_displacement + displacement_dt * velocity.
     /// A supplied solid element receives the internal restoring residual and optional velocity tangent.
     WallSupportBalance evaluate(const Tet4Vector::State<double>& reference_displacement,
@@ -67,7 +71,12 @@ Tet4Vector::State<double> solid_element_action(const Tet4Geometry& geometry,cons
  * Rebuild at every Newton state/time/history change. The linear material uses
  * F^-T=I and the equivalent directional expression. No material history writes.
  */
-struct SolidElementLinearization { std::array<double,27> coefficients{}; };
+struct SolidElementLinearization {
+    std::array<double,27> coefficients{};
+    // Only the M94 law couples the two contractions with F and F^-T.
+    Space3::Tensor<double> weighted_deformation{};
+    bool m94=false;
+};
 SolidElementLinearization solid_prepare_action(const Tet4Geometry& geometry,const SolidParameters& p,
     const Tet4Vector::State<double>& state,const Tet4Vector::State<double>& old_displacement);
 Tet4Vector::State<double> solid_element_action(const SolidElementLinearization& data,const Tet4Vector::State<double>& direction);

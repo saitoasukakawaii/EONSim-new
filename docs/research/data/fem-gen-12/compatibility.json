@@ -1,0 +1,1713 @@
+{
+  "checks": "all",
+  "status": "passed",
+  "binary": "<REPO>/build/gen12-release/eonsim",
+  "binary_sha256": "41e931ce5d0ffcb46d477aa5dcd3ff7c1557d24d614baca71dc5195c824453d1",
+  "commands": [
+    {
+      "argv": [
+        "build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/gen11-compatibility/gen11-no-table-quad_q1/case.json",
+        "-prepare",
+        "<REPO>/build/gen12-validation/gen11-compatibility/gen11-no-table-quad_q1/part",
+        "-parts",
+        "2"
+      ],
+      "log": "<REPO>/build/gen12-validation/gen11-compatibility/gen11-no-table-quad_q1/prepare.log",
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "<GEN11_REPO>/build/release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/gen11-compatibility/gen11-no-table-quad_q1/baseline-full/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/gen11-compatibility/gen11-no-table-quad_q1/part"
+      ],
+      "log": "<REPO>/build/gen12-validation/gen11-compatibility/gen11-no-table-quad_q1/baseline-full/run.log",
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "<GEN11_REPO>/build/release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/gen11-compatibility/gen11-no-table-quad_q1/baseline-partial/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/gen11-compatibility/gen11-no-table-quad_q1/part",
+        "-stop_after",
+        "2",
+        "-checkpoint",
+        "<REPO>/build/gen12-validation/gen11-compatibility/gen11-no-table-quad_q1/baseline-checkpoint"
+      ],
+      "log": "<REPO>/build/gen12-validation/gen11-compatibility/gen11-no-table-quad_q1/baseline-partial/run.log",
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "<REPO>/build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/gen11-compatibility/gen11-no-table-quad_q1/candidate-full/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/gen11-compatibility/gen11-no-table-quad_q1/part"
+      ],
+      "log": "<REPO>/build/gen12-validation/gen11-compatibility/gen11-no-table-quad_q1/candidate-full/run.log",
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "<REPO>/build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/gen11-compatibility/gen11-no-table-quad_q1/candidate-partial/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/gen11-compatibility/gen11-no-table-quad_q1/part",
+        "-stop_after",
+        "2",
+        "-checkpoint",
+        "<REPO>/build/gen12-validation/gen11-compatibility/gen11-no-table-quad_q1/candidate-checkpoint"
+      ],
+      "log": "<REPO>/build/gen12-validation/gen11-compatibility/gen11-no-table-quad_q1/candidate-partial/run.log",
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "<REPO>/build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/gen11-compatibility/gen11-no-table-quad_q1/baseline-to-candidate/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/gen11-compatibility/gen11-no-table-quad_q1/part",
+        "-restart",
+        "<REPO>/build/gen12-validation/gen11-compatibility/gen11-no-table-quad_q1/baseline-checkpoint"
+      ],
+      "log": "<REPO>/build/gen12-validation/gen11-compatibility/gen11-no-table-quad_q1/baseline-to-candidate/run.log",
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "<GEN11_REPO>/build/release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/gen11-compatibility/gen11-no-table-quad_q1/candidate-to-baseline/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/gen11-compatibility/gen11-no-table-quad_q1/part",
+        "-restart",
+        "<REPO>/build/gen12-validation/gen11-compatibility/gen11-no-table-quad_q1/candidate-checkpoint"
+      ],
+      "log": "<REPO>/build/gen12-validation/gen11-compatibility/gen11-no-table-quad_q1/candidate-to-baseline/run.log",
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/h5dump",
+        "-x",
+        "-m",
+        "%.17g",
+        "<REPO>/build/gen12-validation/gen11-compatibility/gen11-no-table-quad_q1/baseline-checkpoint/generation_1796646183458798359/state_rank0.h5"
+      ],
+      "log": "<REPO>/build/gen12-validation/gen11-compatibility/gen11-no-table-quad_q1/baseline-checkpoint-rank0.xml",
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/h5dump",
+        "-x",
+        "-m",
+        "%.17g",
+        "<REPO>/build/gen12-validation/gen11-compatibility/gen11-no-table-quad_q1/baseline-checkpoint/generation_1796646183458798359/state_rank1.h5"
+      ],
+      "log": "<REPO>/build/gen12-validation/gen11-compatibility/gen11-no-table-quad_q1/baseline-checkpoint-rank1.xml",
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/h5dump",
+        "-x",
+        "-m",
+        "%.17g",
+        "<REPO>/build/gen12-validation/gen11-compatibility/gen11-no-table-quad_q1/candidate-checkpoint/generation_1796646183776785693/state_rank0.h5"
+      ],
+      "log": "<REPO>/build/gen12-validation/gen11-compatibility/gen11-no-table-quad_q1/candidate-checkpoint-rank0.xml",
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/h5dump",
+        "-x",
+        "-m",
+        "%.17g",
+        "<REPO>/build/gen12-validation/gen11-compatibility/gen11-no-table-quad_q1/candidate-checkpoint/generation_1796646183776785693/state_rank1.h5"
+      ],
+      "log": "<REPO>/build/gen12-validation/gen11-compatibility/gen11-no-table-quad_q1/candidate-checkpoint-rank1.xml",
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<REPO>/build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/gen11-compatibility/gen11-no-table-tri_p2/case.json",
+        "-prepare",
+        "<REPO>/build/gen12-validation/gen11-compatibility/gen11-no-table-tri_p2/part",
+        "-parts",
+        "2"
+      ],
+      "log": "<REPO>/build/gen12-validation/gen11-compatibility/gen11-no-table-tri_p2/prepare.log",
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "<GEN11_REPO>/build/release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/gen11-compatibility/gen11-no-table-tri_p2/baseline-full/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/gen11-compatibility/gen11-no-table-tri_p2/part"
+      ],
+      "log": "<REPO>/build/gen12-validation/gen11-compatibility/gen11-no-table-tri_p2/baseline-full/run.log",
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "<GEN11_REPO>/build/release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/gen11-compatibility/gen11-no-table-tri_p2/baseline-partial/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/gen11-compatibility/gen11-no-table-tri_p2/part",
+        "-stop_after",
+        "2",
+        "-checkpoint",
+        "<REPO>/build/gen12-validation/gen11-compatibility/gen11-no-table-tri_p2/baseline-checkpoint"
+      ],
+      "log": "<REPO>/build/gen12-validation/gen11-compatibility/gen11-no-table-tri_p2/baseline-partial/run.log",
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "<REPO>/build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/gen11-compatibility/gen11-no-table-tri_p2/candidate-full/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/gen11-compatibility/gen11-no-table-tri_p2/part"
+      ],
+      "log": "<REPO>/build/gen12-validation/gen11-compatibility/gen11-no-table-tri_p2/candidate-full/run.log",
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "<REPO>/build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/gen11-compatibility/gen11-no-table-tri_p2/candidate-partial/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/gen11-compatibility/gen11-no-table-tri_p2/part",
+        "-stop_after",
+        "2",
+        "-checkpoint",
+        "<REPO>/build/gen12-validation/gen11-compatibility/gen11-no-table-tri_p2/candidate-checkpoint"
+      ],
+      "log": "<REPO>/build/gen12-validation/gen11-compatibility/gen11-no-table-tri_p2/candidate-partial/run.log",
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "<REPO>/build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/gen11-compatibility/gen11-no-table-tri_p2/baseline-to-candidate/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/gen11-compatibility/gen11-no-table-tri_p2/part",
+        "-restart",
+        "<REPO>/build/gen12-validation/gen11-compatibility/gen11-no-table-tri_p2/baseline-checkpoint"
+      ],
+      "log": "<REPO>/build/gen12-validation/gen11-compatibility/gen11-no-table-tri_p2/baseline-to-candidate/run.log",
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "<GEN11_REPO>/build/release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/gen11-compatibility/gen11-no-table-tri_p2/candidate-to-baseline/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/gen11-compatibility/gen11-no-table-tri_p2/part",
+        "-restart",
+        "<REPO>/build/gen12-validation/gen11-compatibility/gen11-no-table-tri_p2/candidate-checkpoint"
+      ],
+      "log": "<REPO>/build/gen12-validation/gen11-compatibility/gen11-no-table-tri_p2/candidate-to-baseline/run.log",
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/h5dump",
+        "-x",
+        "-m",
+        "%.17g",
+        "<REPO>/build/gen12-validation/gen11-compatibility/gen11-no-table-tri_p2/baseline-checkpoint/generation_1796646184681031982/state_rank0.h5"
+      ],
+      "log": "<REPO>/build/gen12-validation/gen11-compatibility/gen11-no-table-tri_p2/baseline-checkpoint-rank0.xml",
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/h5dump",
+        "-x",
+        "-m",
+        "%.17g",
+        "<REPO>/build/gen12-validation/gen11-compatibility/gen11-no-table-tri_p2/baseline-checkpoint/generation_1796646184681031982/state_rank1.h5"
+      ],
+      "log": "<REPO>/build/gen12-validation/gen11-compatibility/gen11-no-table-tri_p2/baseline-checkpoint-rank1.xml",
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/h5dump",
+        "-x",
+        "-m",
+        "%.17g",
+        "<REPO>/build/gen12-validation/gen11-compatibility/gen11-no-table-tri_p2/candidate-checkpoint/generation_1796646184990184338/state_rank0.h5"
+      ],
+      "log": "<REPO>/build/gen12-validation/gen11-compatibility/gen11-no-table-tri_p2/candidate-checkpoint-rank0.xml",
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/h5dump",
+        "-x",
+        "-m",
+        "%.17g",
+        "<REPO>/build/gen12-validation/gen11-compatibility/gen11-no-table-tri_p2/candidate-checkpoint/generation_1796646184990184338/state_rank1.h5"
+      ],
+      "log": "<REPO>/build/gen12-validation/gen11-compatibility/gen11-no-table-tri_p2/candidate-checkpoint-rank1.xml",
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed"
+    }
+  ],
+  "results": [
+    {
+      "case": "gen11-no-table-quad_q1",
+      "ranks": 2,
+      "scheme": "generalized_alpha",
+      "legacy_domain": "source-regions-v1",
+      "no_time_series": true,
+      "comparisons": {
+        "uninterrupted": {
+          "final_fields": {
+            "max_abs": 0.0,
+            "scalar_pairs": 18,
+            "tolerance": 2e-09
+          },
+          "history": {
+            "max_abs": 0.0,
+            "per_column_max_abs": {
+              "scalar_step": 0.0,
+              "time": 0.0,
+              "accepted_dt": 0.0,
+              "evaluation_time": 0.0,
+              "time_order": 0.0,
+              "area": 0.0,
+              "integral": 0.0,
+              "true_residual": 0.0,
+              "stage_rate_integral": 0.0,
+              "stage_source_integral": 0.0,
+              "stage_boundary_flux": 0.0,
+              "stage_flux_balance": 0.0
+            },
+            "rows": 4,
+            "scalar_pairs": 48,
+            "tolerance": 2e-09
+          },
+          "accepted_snapshots": [
+            {
+              "max_abs": 0.0,
+              "scalar_pairs": 18,
+              "tolerance": 2e-09
+            },
+            {
+              "max_abs": 0.0,
+              "scalar_pairs": 18,
+              "tolerance": 2e-09
+            },
+            {
+              "max_abs": 0.0,
+              "scalar_pairs": 18,
+              "tolerance": 2e-09
+            },
+            {
+              "max_abs": 0.0,
+              "scalar_pairs": 18,
+              "tolerance": 2e-09
+            }
+          ]
+        },
+        "partial": {
+          "final_fields": {
+            "max_abs": 0.0,
+            "scalar_pairs": 18,
+            "tolerance": 2e-09
+          },
+          "history": {
+            "max_abs": 0.0,
+            "per_column_max_abs": {
+              "scalar_step": 0.0,
+              "time": 0.0,
+              "accepted_dt": 0.0,
+              "evaluation_time": 0.0,
+              "time_order": 0.0,
+              "area": 0.0,
+              "integral": 0.0,
+              "true_residual": 0.0,
+              "stage_rate_integral": 0.0,
+              "stage_source_integral": 0.0,
+              "stage_boundary_flux": 0.0,
+              "stage_flux_balance": 0.0
+            },
+            "rows": 2,
+            "scalar_pairs": 24,
+            "tolerance": 2e-09
+          },
+          "accepted_snapshots": [
+            {
+              "max_abs": 0.0,
+              "scalar_pairs": 18,
+              "tolerance": 2e-09
+            },
+            {
+              "max_abs": 0.0,
+              "scalar_pairs": 18,
+              "tolerance": 2e-09
+            }
+          ]
+        },
+        "baseline-to-candidate": {
+          "final_fields": {
+            "max_abs": 0.0,
+            "scalar_pairs": 18,
+            "tolerance": 2e-09
+          },
+          "history": {
+            "max_abs": 0.0,
+            "per_column_max_abs": {
+              "scalar_step": 0.0,
+              "time": 0.0,
+              "accepted_dt": 0.0,
+              "evaluation_time": 0.0,
+              "time_order": 0.0,
+              "area": 0.0,
+              "integral": 0.0,
+              "true_residual": 0.0,
+              "stage_rate_integral": 0.0,
+              "stage_source_integral": 0.0,
+              "stage_boundary_flux": 0.0,
+              "stage_flux_balance": 0.0
+            },
+            "rows": 2,
+            "scalar_pairs": 24,
+            "tolerance": 2e-09
+          },
+          "accepted_snapshots": [
+            {
+              "max_abs": 0.0,
+              "scalar_pairs": 18,
+              "tolerance": 2e-09
+            },
+            {
+              "max_abs": 0.0,
+              "scalar_pairs": 18,
+              "tolerance": 2e-09
+            }
+          ]
+        },
+        "candidate-to-baseline": {
+          "final_fields": {
+            "max_abs": 0.0,
+            "scalar_pairs": 18,
+            "tolerance": 2e-09
+          },
+          "history": {
+            "max_abs": 0.0,
+            "per_column_max_abs": {
+              "scalar_step": 0.0,
+              "time": 0.0,
+              "accepted_dt": 0.0,
+              "evaluation_time": 0.0,
+              "time_order": 0.0,
+              "area": 0.0,
+              "integral": 0.0,
+              "true_residual": 0.0,
+              "stage_rate_integral": 0.0,
+              "stage_source_integral": 0.0,
+              "stage_boundary_flux": 0.0,
+              "stage_flux_balance": 0.0
+            },
+            "rows": 2,
+            "scalar_pairs": 24,
+            "tolerance": 2e-09
+          },
+          "accepted_snapshots": [
+            {
+              "max_abs": 0.0,
+              "scalar_pairs": 18,
+              "tolerance": 2e-09
+            },
+            {
+              "max_abs": 0.0,
+              "scalar_pairs": 18,
+              "tolerance": 2e-09
+            }
+          ]
+        }
+      },
+      "checkpoint_comparison": {
+        "schema_identical": true,
+        "manifest_identical": true,
+        "integer_metadata_identical": true,
+        "ranks": [
+          {
+            "rank": 0,
+            "dataset_max_abs": {
+              "clock": 0.0,
+              "metadata": 0,
+              "rate": 0.0,
+              "scalar": 0.0,
+              "time_metadata": 0.0
+            },
+            "scalar_pairs": 24
+          },
+          {
+            "rank": 1,
+            "dataset_max_abs": {
+              "clock": 0.0,
+              "metadata": 0,
+              "rate": 0.0,
+              "scalar": 0.0,
+              "time_metadata": 0.0
+            },
+            "scalar_pairs": 24
+          }
+        ],
+        "tolerance": 2e-09
+      },
+      "checkpoints": {
+        "baseline": {
+          "manifest": [
+            "EONSim_checkpoint_v3",
+            "2",
+            "2",
+            "0.080000000000000002",
+            "0.02"
+          ],
+          "ranks": [
+            {
+              "rank": 0,
+              "schema": {
+                "clock": {
+                  "shape": [
+                    2
+                  ],
+                  "kind": "float",
+                  "ByteOrder": "LE",
+                  "Size": "8",
+                  "SignBitLocation": "63",
+                  "ExponentBits": "11",
+                  "ExponentLocation": "52",
+                  "MantissaBits": "52",
+                  "MantissaLocation": "0"
+                },
+                "metadata": {
+                  "shape": [
+                    9
+                  ],
+                  "kind": "integer",
+                  "ByteOrder": "LE",
+                  "Sign": "false",
+                  "Size": "8"
+                },
+                "rate": {
+                  "shape": [
+                    6
+                  ],
+                  "kind": "float",
+                  "ByteOrder": "LE",
+                  "Size": "8",
+                  "SignBitLocation": "63",
+                  "ExponentBits": "11",
+                  "ExponentLocation": "52",
+                  "MantissaBits": "52",
+                  "MantissaLocation": "0"
+                },
+                "scalar": {
+                  "shape": [
+                    6
+                  ],
+                  "kind": "float",
+                  "ByteOrder": "LE",
+                  "Size": "8",
+                  "SignBitLocation": "63",
+                  "ExponentBits": "11",
+                  "ExponentLocation": "52",
+                  "MantissaBits": "52",
+                  "MantissaLocation": "0"
+                },
+                "time_metadata": {
+                  "shape": [
+                    1
+                  ],
+                  "kind": "float",
+                  "ByteOrder": "LE",
+                  "Size": "8",
+                  "SignBitLocation": "63",
+                  "ExponentBits": "11",
+                  "ExponentLocation": "52",
+                  "MantissaBits": "52",
+                  "MantissaLocation": "0"
+                }
+              },
+              "values": {
+                "clock": [
+                  0.08,
+                  0.02
+                ],
+                "metadata": [
+                  3,
+                  0,
+                  2,
+                  6,
+                  0,
+                  9,
+                  4,
+                  2417048542760530057,
+                  2
+                ],
+                "rate": [
+                  -0.476262976010668,
+                  2.1166316420483735,
+                  -2.318252934994937,
+                  -2.7819035219939297,
+                  -1.6227770544964533,
+                  -0.927301173997968
+                ],
+                "scalar": [
+                  5.409680864277691,
+                  3.882150611492034,
+                  2.307790865966589,
+                  2.7693490391599074,
+                  1.6154536061766125,
+                  0.923116346386636
+                ],
+                "time_metadata": [
+                  1.0
+                ]
+              },
+              "dump": "<REPO>/build/gen12-validation/gen11-compatibility/gen11-no-table-quad_q1/baseline-checkpoint-rank0.xml"
+            },
+            {
+              "rank": 1,
+              "schema": {
+                "clock": {
+                  "shape": [
+                    2
+                  ],
+                  "kind": "float",
+                  "ByteOrder": "LE",
+                  "Size": "8",
+                  "SignBitLocation": "63",
+                  "ExponentBits": "11",
+                  "ExponentLocation": "52",
+                  "MantissaBits": "52",
+                  "MantissaLocation": "0"
+                },
+                "metadata": {
+                  "shape": [
+                    9
+                  ],
+                  "kind": "integer",
+                  "ByteOrder": "LE",
+                  "Sign": "false",
+                  "Size": "8"
+                },
+                "rate": {
+                  "shape": [
+                    6
+                  ],
+                  "kind": "float",
+                  "ByteOrder": "LE",
+                  "Size": "8",
+                  "SignBitLocation": "63",
+                  "ExponentBits": "11",
+                  "ExponentLocation": "52",
+                  "MantissaBits": "52",
+                  "MantissaLocation": "0"
+                },
+                "scalar": {
+                  "shape": [
+                    6
+                  ],
+                  "kind": "float",
+                  "ByteOrder": "LE",
+                  "Size": "8",
+                  "SignBitLocation": "63",
+                  "ExponentBits": "11",
+                  "ExponentLocation": "52",
+                  "MantissaBits": "52",
+                  "MantissaLocation": "0"
+                },
+                "time_metadata": {
+                  "shape": [
+                    1
+                  ],
+                  "kind": "float",
+                  "ByteOrder": "LE",
+                  "Size": "8",
+                  "SignBitLocation": "63",
+                  "ExponentBits": "11",
+                  "ExponentLocation": "52",
+                  "MantissaBits": "52",
+                  "MantissaLocation": "0"
+                }
+              },
+              "values": {
+                "clock": [
+                  0.08,
+                  0.02
+                ],
+                "metadata": [
+                  3,
+                  1,
+                  2,
+                  3,
+                  6,
+                  9,
+                  4,
+                  15231553515656366652,
+                  2
+                ],
+                "rate": [
+                  -1.0360113335163699,
+                  -0.09152201686420636,
+                  -4.636505869989874,
+                  -0.476262976010668,
+                  2.1166316420483735,
+                  -2.318252934994937
+                ],
+                "scalar": [
+                  8.36965793909292,
+                  6.370102142709365,
+                  4.615581731933178,
+                  5.409680864277691,
+                  3.882150611492034,
+                  2.307790865966589
+                ],
+                "time_metadata": [
+                  1.0
+                ]
+              },
+              "dump": "<REPO>/build/gen12-validation/gen11-compatibility/gen11-no-table-quad_q1/baseline-checkpoint-rank1.xml"
+            }
+          ]
+        },
+        "candidate": {
+          "manifest": [
+            "EONSim_checkpoint_v3",
+            "2",
+            "2",
+            "0.080000000000000002",
+            "0.02"
+          ],
+          "ranks": [
+            {
+              "rank": 0,
+              "schema": {
+                "clock": {
+                  "shape": [
+                    2
+                  ],
+                  "kind": "float",
+                  "ByteOrder": "LE",
+                  "Size": "8",
+                  "SignBitLocation": "63",
+                  "ExponentBits": "11",
+                  "ExponentLocation": "52",
+                  "MantissaBits": "52",
+                  "MantissaLocation": "0"
+                },
+                "metadata": {
+                  "shape": [
+                    9
+                  ],
+                  "kind": "integer",
+                  "ByteOrder": "LE",
+                  "Sign": "false",
+                  "Size": "8"
+                },
+                "rate": {
+                  "shape": [
+                    6
+                  ],
+                  "kind": "float",
+                  "ByteOrder": "LE",
+                  "Size": "8",
+                  "SignBitLocation": "63",
+                  "ExponentBits": "11",
+                  "ExponentLocation": "52",
+                  "MantissaBits": "52",
+                  "MantissaLocation": "0"
+                },
+                "scalar": {
+                  "shape": [
+                    6
+                  ],
+                  "kind": "float",
+                  "ByteOrder": "LE",
+                  "Size": "8",
+                  "SignBitLocation": "63",
+                  "ExponentBits": "11",
+                  "ExponentLocation": "52",
+                  "MantissaBits": "52",
+                  "MantissaLocation": "0"
+                },
+                "time_metadata": {
+                  "shape": [
+                    1
+                  ],
+                  "kind": "float",
+                  "ByteOrder": "LE",
+                  "Size": "8",
+                  "SignBitLocation": "63",
+                  "ExponentBits": "11",
+                  "ExponentLocation": "52",
+                  "MantissaBits": "52",
+                  "MantissaLocation": "0"
+                }
+              },
+              "values": {
+                "clock": [
+                  0.08,
+                  0.02
+                ],
+                "metadata": [
+                  3,
+                  0,
+                  2,
+                  6,
+                  0,
+                  9,
+                  4,
+                  2417048542760530057,
+                  2
+                ],
+                "rate": [
+                  -0.476262976010668,
+                  2.1166316420483735,
+                  -2.318252934994937,
+                  -2.7819035219939297,
+                  -1.6227770544964533,
+                  -0.927301173997968
+                ],
+                "scalar": [
+                  5.409680864277691,
+                  3.882150611492034,
+                  2.307790865966589,
+                  2.7693490391599074,
+                  1.6154536061766125,
+                  0.923116346386636
+                ],
+                "time_metadata": [
+                  1.0
+                ]
+              },
+              "dump": "<REPO>/build/gen12-validation/gen11-compatibility/gen11-no-table-quad_q1/candidate-checkpoint-rank0.xml"
+            },
+            {
+              "rank": 1,
+              "schema": {
+                "clock": {
+                  "shape": [
+                    2
+                  ],
+                  "kind": "float",
+                  "ByteOrder": "LE",
+                  "Size": "8",
+                  "SignBitLocation": "63",
+                  "ExponentBits": "11",
+                  "ExponentLocation": "52",
+                  "MantissaBits": "52",
+                  "MantissaLocation": "0"
+                },
+                "metadata": {
+                  "shape": [
+                    9
+                  ],
+                  "kind": "integer",
+                  "ByteOrder": "LE",
+                  "Sign": "false",
+                  "Size": "8"
+                },
+                "rate": {
+                  "shape": [
+                    6
+                  ],
+                  "kind": "float",
+                  "ByteOrder": "LE",
+                  "Size": "8",
+                  "SignBitLocation": "63",
+                  "ExponentBits": "11",
+                  "ExponentLocation": "52",
+                  "MantissaBits": "52",
+                  "MantissaLocation": "0"
+                },
+                "scalar": {
+                  "shape": [
+                    6
+                  ],
+                  "kind": "float",
+                  "ByteOrder": "LE",
+                  "Size": "8",
+                  "SignBitLocation": "63",
+                  "ExponentBits": "11",
+                  "ExponentLocation": "52",
+                  "MantissaBits": "52",
+                  "MantissaLocation": "0"
+                },
+                "time_metadata": {
+                  "shape": [
+                    1
+                  ],
+                  "kind": "float",
+                  "ByteOrder": "LE",
+                  "Size": "8",
+                  "SignBitLocation": "63",
+                  "ExponentBits": "11",
+                  "ExponentLocation": "52",
+                  "MantissaBits": "52",
+                  "MantissaLocation": "0"
+                }
+              },
+              "values": {
+                "clock": [
+                  0.08,
+                  0.02
+                ],
+                "metadata": [
+                  3,
+                  1,
+                  2,
+                  3,
+                  6,
+                  9,
+                  4,
+                  15231553515656366652,
+                  2
+                ],
+                "rate": [
+                  -1.0360113335163699,
+                  -0.09152201686420636,
+                  -4.636505869989874,
+                  -0.476262976010668,
+                  2.1166316420483735,
+                  -2.318252934994937
+                ],
+                "scalar": [
+                  8.36965793909292,
+                  6.370102142709365,
+                  4.615581731933178,
+                  5.409680864277691,
+                  3.882150611492034,
+                  2.307790865966589
+                ],
+                "time_metadata": [
+                  1.0
+                ]
+              },
+              "dump": "<REPO>/build/gen12-validation/gen11-compatibility/gen11-no-table-quad_q1/candidate-checkpoint-rank1.xml"
+            }
+          ]
+        }
+      },
+      "source_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "gen11-no-table-tri_p2",
+      "ranks": 2,
+      "scheme": "bdf2",
+      "legacy_domain": "source-regions-v1",
+      "no_time_series": true,
+      "comparisons": {
+        "uninterrupted": {
+          "final_fields": {
+            "max_abs": 0.0,
+            "scalar_pairs": 25,
+            "tolerance": 2e-08
+          },
+          "history": {
+            "max_abs": 0.0,
+            "per_column_max_abs": {
+              "degree": 0.0,
+              "dofs": 0.0,
+              "area": 0.0,
+              "integral": 0.0,
+              "true_residual": 0.0,
+              "scalar_step": 0.0,
+              "time": 0.0,
+              "accepted_dt": 0.0,
+              "evaluation_time": 0.0,
+              "time_order": 0.0
+            },
+            "rows": 4,
+            "scalar_pairs": 40,
+            "tolerance": 2e-09
+          },
+          "accepted_snapshots": [
+            {
+              "max_abs": 0.0,
+              "scalar_pairs": 25,
+              "tolerance": 2e-08
+            },
+            {
+              "max_abs": 0.0,
+              "scalar_pairs": 25,
+              "tolerance": 2e-08
+            },
+            {
+              "max_abs": 0.0,
+              "scalar_pairs": 25,
+              "tolerance": 2e-08
+            },
+            {
+              "max_abs": 0.0,
+              "scalar_pairs": 25,
+              "tolerance": 2e-08
+            }
+          ]
+        },
+        "partial": {
+          "final_fields": {
+            "max_abs": 0.0,
+            "scalar_pairs": 25,
+            "tolerance": 2e-08
+          },
+          "history": {
+            "max_abs": 0.0,
+            "per_column_max_abs": {
+              "degree": 0.0,
+              "dofs": 0.0,
+              "area": 0.0,
+              "integral": 0.0,
+              "true_residual": 0.0,
+              "scalar_step": 0.0,
+              "time": 0.0,
+              "accepted_dt": 0.0,
+              "evaluation_time": 0.0,
+              "time_order": 0.0
+            },
+            "rows": 2,
+            "scalar_pairs": 20,
+            "tolerance": 2e-09
+          },
+          "accepted_snapshots": [
+            {
+              "max_abs": 0.0,
+              "scalar_pairs": 25,
+              "tolerance": 2e-08
+            },
+            {
+              "max_abs": 0.0,
+              "scalar_pairs": 25,
+              "tolerance": 2e-08
+            }
+          ]
+        },
+        "baseline-to-candidate": {
+          "final_fields": {
+            "max_abs": 0.0,
+            "scalar_pairs": 25,
+            "tolerance": 2e-08
+          },
+          "history": {
+            "max_abs": 0.0,
+            "per_column_max_abs": {
+              "degree": 0.0,
+              "dofs": 0.0,
+              "area": 0.0,
+              "integral": 0.0,
+              "true_residual": 0.0,
+              "scalar_step": 0.0,
+              "time": 0.0,
+              "accepted_dt": 0.0,
+              "evaluation_time": 0.0,
+              "time_order": 0.0
+            },
+            "rows": 2,
+            "scalar_pairs": 20,
+            "tolerance": 2e-09
+          },
+          "accepted_snapshots": [
+            {
+              "max_abs": 0.0,
+              "scalar_pairs": 25,
+              "tolerance": 2e-08
+            },
+            {
+              "max_abs": 0.0,
+              "scalar_pairs": 25,
+              "tolerance": 2e-08
+            }
+          ]
+        },
+        "candidate-to-baseline": {
+          "final_fields": {
+            "max_abs": 0.0,
+            "scalar_pairs": 25,
+            "tolerance": 2e-08
+          },
+          "history": {
+            "max_abs": 0.0,
+            "per_column_max_abs": {
+              "degree": 0.0,
+              "dofs": 0.0,
+              "area": 0.0,
+              "integral": 0.0,
+              "true_residual": 0.0,
+              "scalar_step": 0.0,
+              "time": 0.0,
+              "accepted_dt": 0.0,
+              "evaluation_time": 0.0,
+              "time_order": 0.0
+            },
+            "rows": 2,
+            "scalar_pairs": 20,
+            "tolerance": 2e-09
+          },
+          "accepted_snapshots": [
+            {
+              "max_abs": 0.0,
+              "scalar_pairs": 25,
+              "tolerance": 2e-08
+            },
+            {
+              "max_abs": 0.0,
+              "scalar_pairs": 25,
+              "tolerance": 2e-08
+            }
+          ]
+        }
+      },
+      "checkpoint_comparison": {
+        "schema_identical": true,
+        "manifest_identical": true,
+        "integer_metadata_identical": true,
+        "ranks": [
+          {
+            "rank": 0,
+            "dataset_max_abs": {
+              "clock": 0.0,
+              "metadata": 0,
+              "previous": 0.0,
+              "scalar": 0.0,
+              "time_metadata": 0.0
+            },
+            "scalar_pairs": 42
+          },
+          {
+            "rank": 1,
+            "dataset_max_abs": {
+              "clock": 0.0,
+              "metadata": 0,
+              "previous": 0.0,
+              "scalar": 0.0,
+              "time_metadata": 0.0
+            },
+            "scalar_pairs": 42
+          }
+        ],
+        "tolerance": 2e-08
+      },
+      "checkpoints": {
+        "baseline": {
+          "manifest": [
+            "EONSim_checkpoint_v3",
+            "2",
+            "2",
+            "0.080000000000000002",
+            "0.02"
+          ],
+          "ranks": [
+            {
+              "rank": 0,
+              "schema": {
+                "clock": {
+                  "shape": [
+                    2
+                  ],
+                  "kind": "float",
+                  "ByteOrder": "LE",
+                  "Size": "8",
+                  "SignBitLocation": "63",
+                  "ExponentBits": "11",
+                  "ExponentLocation": "52",
+                  "MantissaBits": "52",
+                  "MantissaLocation": "0"
+                },
+                "metadata": {
+                  "shape": [
+                    9
+                  ],
+                  "kind": "integer",
+                  "ByteOrder": "LE",
+                  "Sign": "false",
+                  "Size": "8"
+                },
+                "previous": {
+                  "shape": [
+                    15
+                  ],
+                  "kind": "float",
+                  "ByteOrder": "LE",
+                  "Size": "8",
+                  "SignBitLocation": "63",
+                  "ExponentBits": "11",
+                  "ExponentLocation": "52",
+                  "MantissaBits": "52",
+                  "MantissaLocation": "0"
+                },
+                "scalar": {
+                  "shape": [
+                    15
+                  ],
+                  "kind": "float",
+                  "ByteOrder": "LE",
+                  "Size": "8",
+                  "SignBitLocation": "63",
+                  "ExponentBits": "11",
+                  "ExponentLocation": "52",
+                  "MantissaBits": "52",
+                  "MantissaLocation": "0"
+                },
+                "time_metadata": {
+                  "shape": [
+                    1
+                  ],
+                  "kind": "float",
+                  "ByteOrder": "LE",
+                  "Size": "8",
+                  "SignBitLocation": "63",
+                  "ExponentBits": "11",
+                  "ExponentLocation": "52",
+                  "MantissaBits": "52",
+                  "MantissaLocation": "0"
+                }
+              },
+              "values": {
+                "clock": [
+                  0.08,
+                  0.02
+                ],
+                "metadata": [
+                  3,
+                  0,
+                  2,
+                  6,
+                  0,
+                  9,
+                  8,
+                  4923846684387216486,
+                  2
+                ],
+                "previous": [
+                  0.970445533548508,
+                  1.273709762782417,
+                  2.012853331839756,
+                  1.6982796837098897,
+                  2.2441552963309253,
+                  2.6218427481581474,
+                  3.3238975915307476,
+                  2.9113366006455244,
+                  4.018409233597902,
+                  3.6476788287982886,
+                  4.448120527453822,
+                  5.760236600919554,
+                  5.213449570849468,
+                  6.605130696064928,
+                  8.201170518178518
+                ],
+                "scalar": [
+                  0.9231163463866358,
+                  1.2115902046324594,
+                  2.0284368329981364,
+                  1.6154536061766127,
+                  2.134706551019095,
+                  2.7019558428875228,
+                  3.408335902730347,
+                  2.7693490391599074,
+                  4.015302736697357,
+                  3.774753052992987,
+                  4.626694675317542,
+                  5.932123454130222,
+                  5.3224759146184235,
+                  6.723755216892055,
+                  8.269837583790867
+                ],
+                "time_metadata": [
+                  0.05
+                ]
+              },
+              "dump": "<REPO>/build/gen12-validation/gen11-compatibility/gen11-no-table-tri_p2/baseline-checkpoint-rank0.xml"
+            },
+            {
+              "rank": 1,
+              "schema": {
+                "clock": {
+                  "shape": [
+                    2
+                  ],
+                  "kind": "float",
+                  "ByteOrder": "LE",
+                  "Size": "8",
+                  "SignBitLocation": "63",
+                  "ExponentBits": "11",
+                  "ExponentLocation": "52",
+                  "MantissaBits": "52",
+                  "MantissaLocation": "0"
+                },
+                "metadata": {
+                  "shape": [
+                    9
+                  ],
+                  "kind": "integer",
+                  "ByteOrder": "LE",
+                  "Sign": "false",
+                  "Size": "8"
+                },
+                "previous": {
+                  "shape": [
+                    15
+                  ],
+                  "kind": "float",
+                  "ByteOrder": "LE",
+                  "Size": "8",
+                  "SignBitLocation": "63",
+                  "ExponentBits": "11",
+                  "ExponentLocation": "52",
+                  "MantissaBits": "52",
+                  "MantissaLocation": "0"
+                },
+                "scalar": {
+                  "shape": [
+                    15
+                  ],
+                  "kind": "float",
+                  "ByteOrder": "LE",
+                  "Size": "8",
+                  "SignBitLocation": "63",
+                  "ExponentBits": "11",
+                  "ExponentLocation": "52",
+                  "MantissaBits": "52",
+                  "MantissaLocation": "0"
+                },
+                "time_metadata": {
+                  "shape": [
+                    1
+                  ],
+                  "kind": "float",
+                  "ByteOrder": "LE",
+                  "Size": "8",
+                  "SignBitLocation": "63",
+                  "ExponentBits": "11",
+                  "ExponentLocation": "52",
+                  "MantissaBits": "52",
+                  "MantissaLocation": "0"
+                }
+              },
+              "values": {
+                "clock": [
+                  0.08,
+                  0.02
+                ],
+                "metadata": [
+                  3,
+                  1,
+                  2,
+                  3,
+                  6,
+                  9,
+                  8,
+                  5246424250075702315,
+                  2
+                ],
+                "previous": [
+                  1.5769739920163255,
+                  2.42611383387127,
+                  2.9414755253587264,
+                  3.5178650591133436,
+                  4.0911554290269905,
+                  4.87518281376185,
+                  4.85222766774254,
+                  5.4594984326913965,
+                  6.279133097703707,
+                  7.265033250204391,
+                  0.970445533548508,
+                  2.012853331839756,
+                  3.6476788287982886,
+                  5.760236600919554,
+                  8.201170518178518
+                ],
+                "scalar": [
+                  1.5000640628782833,
+                  2.3077908659665898,
+                  2.9508366922672127,
+                  3.346296755651555,
+                  4.041755032251883,
+                  4.964103205104169,
+                  4.6155817319331796,
+                  5.29831236323945,
+                  6.247768236670602,
+                  7.347523602616428,
+                  0.9231163463866358,
+                  2.0284368329981364,
+                  3.774753052992987,
+                  5.932123454130222,
+                  8.269837583790867
+                ],
+                "time_metadata": [
+                  0.05
+                ]
+              },
+              "dump": "<REPO>/build/gen12-validation/gen11-compatibility/gen11-no-table-tri_p2/baseline-checkpoint-rank1.xml"
+            }
+          ]
+        },
+        "candidate": {
+          "manifest": [
+            "EONSim_checkpoint_v3",
+            "2",
+            "2",
+            "0.080000000000000002",
+            "0.02"
+          ],
+          "ranks": [
+            {
+              "rank": 0,
+              "schema": {
+                "clock": {
+                  "shape": [
+                    2
+                  ],
+                  "kind": "float",
+                  "ByteOrder": "LE",
+                  "Size": "8",
+                  "SignBitLocation": "63",
+                  "ExponentBits": "11",
+                  "ExponentLocation": "52",
+                  "MantissaBits": "52",
+                  "MantissaLocation": "0"
+                },
+                "metadata": {
+                  "shape": [
+                    9
+                  ],
+                  "kind": "integer",
+                  "ByteOrder": "LE",
+                  "Sign": "false",
+                  "Size": "8"
+                },
+                "previous": {
+                  "shape": [
+                    15
+                  ],
+                  "kind": "float",
+                  "ByteOrder": "LE",
+                  "Size": "8",
+                  "SignBitLocation": "63",
+                  "ExponentBits": "11",
+                  "ExponentLocation": "52",
+                  "MantissaBits": "52",
+                  "MantissaLocation": "0"
+                },
+                "scalar": {
+                  "shape": [
+                    15
+                  ],
+                  "kind": "float",
+                  "ByteOrder": "LE",
+                  "Size": "8",
+                  "SignBitLocation": "63",
+                  "ExponentBits": "11",
+                  "ExponentLocation": "52",
+                  "MantissaBits": "52",
+                  "MantissaLocation": "0"
+                },
+                "time_metadata": {
+                  "shape": [
+                    1
+                  ],
+                  "kind": "float",
+                  "ByteOrder": "LE",
+                  "Size": "8",
+                  "SignBitLocation": "63",
+                  "ExponentBits": "11",
+                  "ExponentLocation": "52",
+                  "MantissaBits": "52",
+                  "MantissaLocation": "0"
+                }
+              },
+              "values": {
+                "clock": [
+                  0.08,
+                  0.02
+                ],
+                "metadata": [
+                  3,
+                  0,
+                  2,
+                  6,
+                  0,
+                  9,
+                  8,
+                  4923846684387216486,
+                  2
+                ],
+                "previous": [
+                  0.970445533548508,
+                  1.273709762782417,
+                  2.012853331839756,
+                  1.6982796837098897,
+                  2.2441552963309253,
+                  2.6218427481581474,
+                  3.3238975915307476,
+                  2.9113366006455244,
+                  4.018409233597902,
+                  3.6476788287982886,
+                  4.448120527453822,
+                  5.760236600919554,
+                  5.213449570849468,
+                  6.605130696064928,
+                  8.201170518178518
+                ],
+                "scalar": [
+                  0.9231163463866358,
+                  1.2115902046324594,
+                  2.0284368329981364,
+                  1.6154536061766127,
+                  2.134706551019095,
+                  2.7019558428875228,
+                  3.408335902730347,
+                  2.7693490391599074,
+                  4.015302736697357,
+                  3.774753052992987,
+                  4.626694675317542,
+                  5.932123454130222,
+                  5.3224759146184235,
+                  6.723755216892055,
+                  8.269837583790867
+                ],
+                "time_metadata": [
+                  0.05
+                ]
+              },
+              "dump": "<REPO>/build/gen12-validation/gen11-compatibility/gen11-no-table-tri_p2/candidate-checkpoint-rank0.xml"
+            },
+            {
+              "rank": 1,
+              "schema": {
+                "clock": {
+                  "shape": [
+                    2
+                  ],
+                  "kind": "float",
+                  "ByteOrder": "LE",
+                  "Size": "8",
+                  "SignBitLocation": "63",
+                  "ExponentBits": "11",
+                  "ExponentLocation": "52",
+                  "MantissaBits": "52",
+                  "MantissaLocation": "0"
+                },
+                "metadata": {
+                  "shape": [
+                    9
+                  ],
+                  "kind": "integer",
+                  "ByteOrder": "LE",
+                  "Sign": "false",
+                  "Size": "8"
+                },
+                "previous": {
+                  "shape": [
+                    15
+                  ],
+                  "kind": "float",
+                  "ByteOrder": "LE",
+                  "Size": "8",
+                  "SignBitLocation": "63",
+                  "ExponentBits": "11",
+                  "ExponentLocation": "52",
+                  "MantissaBits": "52",
+                  "MantissaLocation": "0"
+                },
+                "scalar": {
+                  "shape": [
+                    15
+                  ],
+                  "kind": "float",
+                  "ByteOrder": "LE",
+                  "Size": "8",
+                  "SignBitLocation": "63",
+                  "ExponentBits": "11",
+                  "ExponentLocation": "52",
+                  "MantissaBits": "52",
+                  "MantissaLocation": "0"
+                },
+                "time_metadata": {
+                  "shape": [
+                    1
+                  ],
+                  "kind": "float",
+                  "ByteOrder": "LE",
+                  "Size": "8",
+                  "SignBitLocation": "63",
+                  "ExponentBits": "11",
+                  "ExponentLocation": "52",
+                  "MantissaBits": "52",
+                  "MantissaLocation": "0"
+                }
+              },
+              "values": {
+                "clock": [
+                  0.08,
+                  0.02
+                ],
+                "metadata": [
+                  3,
+                  1,
+                  2,
+                  3,
+                  6,
+                  9,
+                  8,
+                  5246424250075702315,
+                  2
+                ],
+                "previous": [
+                  1.5769739920163255,
+                  2.42611383387127,
+                  2.9414755253587264,
+                  3.5178650591133436,
+                  4.0911554290269905,
+                  4.87518281376185,
+                  4.85222766774254,
+                  5.4594984326913965,
+                  6.279133097703707,
+                  7.265033250204391,
+                  0.970445533548508,
+                  2.012853331839756,
+                  3.6476788287982886,
+                  5.760236600919554,
+                  8.201170518178518
+                ],
+                "scalar": [
+                  1.5000640628782833,
+                  2.3077908659665898,
+                  2.9508366922672127,
+                  3.346296755651555,
+                  4.041755032251883,
+                  4.964103205104169,
+                  4.6155817319331796,
+                  5.29831236323945,
+                  6.247768236670602,
+                  7.347523602616428,
+                  0.9231163463866358,
+                  2.0284368329981364,
+                  3.774753052992987,
+                  5.932123454130222,
+                  8.269837583790867
+                ],
+                "time_metadata": [
+                  0.05
+                ]
+              },
+              "dump": "<REPO>/build/gen12-validation/gen11-compatibility/gen11-no-table-tri_p2/candidate-checkpoint-rank1.xml"
+            }
+          ]
+        }
+      },
+      "source_checkpoint_output_partition_unchanged": true
+    }
+  ],
+  "baseline": {
+    "path": "<GEN11_REPO>/build/release/eonsim",
+    "sha256": "878e5ffbf11cecd3590ec8603d569d026e1f8a897fa62acd6ada1285829da5a6",
+    "commit": "4dabe326d902c11a42710c30e3f51e9f3773c862"
+  }
+}

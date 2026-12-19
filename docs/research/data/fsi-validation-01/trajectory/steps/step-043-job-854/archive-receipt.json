@@ -1,0 +1,28 @@
+{
+  "files": [
+    {
+      "archive_path": "D:\\EONSim-validation-data\\FSI-VAL-01\\a82ca9d839f7e8a780e71fabab9af6aae99dec7e\\step-043-job-854\\operators.petsc.gz",
+      "file": "operators.petsc.gz",
+      "native_sha256": "a27c96534ea2771e8b281f5845cedb2ce3d69f02edc2843afc3f8ba565c51c0c",
+      "sha256": "794f9e17cdd4d949b8a84847820b83a0292d54dc3eb5ea615c6ed6b61aca15c2",
+      "size": 488155722
+    },
+    {
+      "archive_path": "D:\\EONSim-validation-data\\FSI-VAL-01\\a82ca9d839f7e8a780e71fabab9af6aae99dec7e\\step-043-job-854\\rhs-stream.petsc.gz",
+      "file": "rhs-stream.petsc.gz",
+      "native_sha256": "a21c866d3242c6e8146ae92241eb04dfdb78452ec17c6654a314040f2c439943",
+      "sha256": "035e06890d1320247ef9a01cc065ea26097f1ee958675e773f007410e68d94c8",
+      "size": 4754667
+    },
+    {
+      "archive_path": "D:\\EONSim-validation-data\\FSI-VAL-01\\a82ca9d839f7e8a780e71fabab9af6aae99dec7e\\step-043-job-854\\direct-stream.petsc.gz",
+      "file": "direct-stream.petsc.gz",
+      "native_sha256": "cf7f9340631700ada376b1cf80f4a6d54c36740601f6a8ecf26ae7af6b7af343",
+      "sha256": "7241a499642f9f01488ddf31a87e57e937fd1783b5d9089553677a5bb25aaada",
+      "size": 6733278
+    }
+  ],
+  "independent_sha256": null,
+  "publication_sha256": "e187e64b7cd2106092df966a1692fb656af92a54c09b3a5a73c8a5cb4add997c",
+  "schema": "fsi-val01-archive-receipt-v1"
+}

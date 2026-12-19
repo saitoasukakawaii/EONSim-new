@@ -1,0 +1,452 @@
+{
+  "ranks": 8,
+  "requested_steps": 4,
+  "input_sha256": {
+    "case.yaml": "ea4b3625b427c1f6c47c1721cbf89e68d524b9e34a55758495f3451fe485b728",
+    "lumen.msh": "e38befa2d4016443d02191d56a91471c6ce249c24d477a324cad2a5171e78c7a",
+    "wall.msh": "cd56f7f26ace3fc7d95a0f056cc942a3e457a90ec3d95ec831ad91de17bb22a6"
+  },
+  "options": [
+    "-pc_recipe",
+    "physics",
+    "-pc_plan_schur_approx",
+    "nodal",
+    "-ksp_type",
+    "fgmres",
+    "-ksp_pc_side",
+    "right",
+    "-ksp_norm_type",
+    "unpreconditioned",
+    "-ksp_rtol",
+    "1e-8",
+    "-ksp_atol",
+    "1e-12",
+    "-ksp_max_it",
+    "100",
+    "-nonlinear_true_residual",
+    "true",
+    "-ksp_converged_reason",
+    "-solver_report",
+    "-solver_rank_report",
+    "-linear_report",
+    "-fsi_step_timing",
+    "-nonlinear_krylov_recycle",
+    "4",
+    "-nonlinear_adaptive_pc",
+    "true",
+    "-nonlinear_pc_probe_interval",
+    "4",
+    "-nonlinear_pc_max_reuse",
+    "8"
+  ],
+  "protocol_sha256": "6ec783ad16492f500f71faa5ae595348aca5ccf026c459b18fec322948d3253e",
+  "binary_sha256": "0cba7f6e4f7d6dcd56d0e1c4ff7bc456bfabe62c9109f5b2fe445608203da732",
+  "reserve_bytes": 1503238553,
+  "prepare": {
+    "reused": true
+  },
+  "trajectory": {
+    "exit_code": 0,
+    "memory_guard_stopped": false,
+    "wall_seconds": 25.007318101001147,
+    "min_host_mem_available_bytes": 6562635776,
+    "stdout_sha256": "f5ab3a668a42a2576a12f638ebcfce638df028f6ade5d47f91ec745277b56270"
+  },
+  "partition_sha256": {
+    "manifest.yaml": "c759d9d4a6000155d1ee52a65c17fca444bd508e45f129a397b79f0edb33046e",
+    "rank_0.h5": "c8bf1302417239e79d5b1023be20f375a856a89dffdee8b2dd805d02fce259d5",
+    "rank_1.h5": "8f99fc7f9de22fa1f1421f83d56290f52c2d051dcb0afc705b545bc54494db94",
+    "rank_2.h5": "ebd8145e2515b25f0fed5e3ce45efa8756627ac8feb99f6d95e8a907d3eae0ce",
+    "rank_3.h5": "3c7516e381ab50eed5654f025860dbcf1352af6922072af99c80f93c793c658f",
+    "rank_4.h5": "b20b20a8585f01f0a2bc648ee5c165382250babc49768d347a82145a740e5550",
+    "rank_5.h5": "7f4324ebaf0eed15fb962f19bd6aac8925d80b83ed9089a2725d302bb0e69c27",
+    "rank_6.h5": "06ba194dd0b82f5312de3ceeabcc00e877a19944fab0f706b2455d034bba2ac4",
+    "rank_7.h5": "c8a91f4c85a45691a68e4a4bd93c87df77e2229b1fce568232e19593b75e7bf2"
+  },
+  "runtime": {
+    "build": "Release",
+    "mpi": "Open MPI 5.0.8",
+    "petsc": "3.23.7",
+    "threads_per_rank": 1,
+    "mpiexec_sha256": "176d8e0dc9c7e4fd37864e8b24e36384e16960e7a21c762c0337db2575739d04",
+    "production_tree": "fcd93b04dea6e16af018cc0e4ab05c8415238a4c"
+  },
+  "io": "Native VTU and diagnostics each endpoint. No checkpoint prefix.",
+  "qualification": {
+    "completed_requested_run": true,
+    "audited_steps": 4,
+    "ranks": 8,
+    "protocol_sha256": "6ec783ad16492f500f71faa5ae595348aca5ccf026c459b18fec322948d3253e",
+    "evidence_log_sha256": "f5ab3a668a42a2576a12f638ebcfce638df028f6ade5d47f91ec745277b56270",
+    "endpoint_csv_sha256": "3a4b298293e2ea4c6f70c42f2b8ab4ae20a746acb1450863bf471108dd8de221",
+    "dofs": 288326,
+    "reported_nnz": [
+      "2.01445e+07",
+      "20144546"
+    ],
+    "failed_ksp_attempts": 0,
+    "newton_corrections": 12,
+    "field_checks": 16,
+    "total_ksp_iterations": 648,
+    "per_correction_ksp_range": [
+      43,
+      62
+    ],
+    "worst_original_residual_to_gate": 0.9897436601323353,
+    "accepted_loop_seconds": 22.938196691,
+    "peak_rank_rss_bytes": 439853056,
+    "max_sum_rank_peaks_bytes": 3272450048,
+    "note": "Per-rank peaks can occur at different times. Nested phase times can overlap.",
+    "policy_counts": {
+      "recycle_projections": 11,
+      "recycle_dot_batches": 87,
+      "recycle_dot_products": 202,
+      "recycle_vector_creations": 13,
+      "pc_matrix_probes": 3,
+      "pc_deferred_probes": 9,
+      "pc_reuses": 9,
+      "pc_refreshes": 3,
+      "pc_rebuild_retries": 0
+    }
+  },
+  "endpoint_comparison": {
+    "mixed_absolute": 1e-12,
+    "mixed_relative": 1e-08,
+    "reference_stdout_sha256": "a275c52e0d5e8f3192479d99c4e2c3458f36d3ebd7f2dad88b7075eb23b6b426",
+    "passed": true,
+    "endpoints": {
+      "1": {
+        "fluid.velocity": {
+          "nodes": 38214,
+          "components": 114642,
+          "error_l2": 8.091995662911902e-13,
+          "reference_l2": 409.31856425902504,
+          "relative_l2": 1.9769432343144652e-15,
+          "limit_l2": 4.093524230835764e-06,
+          "passed": true
+        },
+        "fluid.pressure": {
+          "nodes": 38214,
+          "components": 38214,
+          "error_l2": 2.7456235470595224e-09,
+          "reference_l2": 2332260.5436637294,
+          "relative_l2": 1.1772370606357916e-15,
+          "limit_l2": 0.02332260563212131,
+          "passed": true
+        },
+        "fluid.fluid_algorithmic_acceleration": {
+          "nodes": 38214,
+          "components": 114642,
+          "error_l2": 1.2131882384799684e-08,
+          "reference_l2": 6139778.463885373,
+          "relative_l2": 1.975947903684197e-15,
+          "limit_l2": 0.061397784977441985,
+          "passed": true
+        },
+        "fluid.mesh_displacement": {
+          "nodes": 38214,
+          "components": 114642,
+          "error_l2": 2.9886055312474016e-13,
+          "reference_l2": 0.012327650692694266,
+          "relative_l2": 2.424310686397481e-11,
+          "limit_l2": 4.6186475244057537e-10,
+          "passed": true
+        },
+        "fluid.mesh_velocity": {
+          "nodes": 38214,
+          "components": 114642,
+          "error_l2": 5.603635362905441e-09,
+          "reference_l2": 236.56551929707493,
+          "relative_l2": 2.368745614135123e-11,
+          "limit_l2": 2.3659937812162633e-06,
+          "passed": true
+        },
+        "fluid.mesh_algorithmic_acceleration": {
+          "nodes": 38214,
+          "components": 114642,
+          "error_l2": 6.724362448189936e-05,
+          "reference_l2": 3240591.939908451,
+          "relative_l2": 2.075041403818311e-11,
+          "limit_l2": 0.032405919737672755,
+          "passed": true
+        },
+        "solid.displacement": {
+          "nodes": 22377,
+          "components": 67131,
+          "error_l2": 4.842098600140813e-18,
+          "reference_l2": 0.011874729396612108,
+          "relative_l2": 4.0776496359759374e-16,
+          "limit_l2": 3.778438010826779e-10,
+          "passed": true
+        },
+        "solid.velocity": {
+          "nodes": 22377,
+          "components": 67131,
+          "error_l2": 9.39210920649949e-14,
+          "reference_l2": 232.64775960709432,
+          "relative_l2": 4.0370512152626333e-16,
+          "limit_l2": 2.32673669257806e-06,
+          "passed": true
+        },
+        "solid.algorithmic_acceleration": {
+          "nodes": 22377,
+          "components": 67131,
+          "error_l2": 1.4124108925622907e-09,
+          "reference_l2": 3489716.394106414,
+          "relative_l2": 4.0473515124255713e-16,
+          "limit_l2": 0.03489716420016065,
+          "passed": true
+        }
+      },
+      "2": {
+        "fluid.velocity": {
+          "nodes": 38214,
+          "components": 114642,
+          "error_l2": 3.7648879382863666e-12,
+          "reference_l2": 812.4210570964055,
+          "relative_l2": 4.634158488877779e-15,
+          "limit_l2": 8.124549159209569e-06,
+          "passed": true
+        },
+        "fluid.pressure": {
+          "nodes": 38214,
+          "components": 38214,
+          "error_l2": 7.687436646532546e-09,
+          "reference_l2": 1375106.2588047918,
+          "relative_l2": 5.59043099201241e-15,
+          "limit_l2": 0.013751062783531933,
+          "passed": true
+        },
+        "fluid.fluid_algorithmic_acceleration": {
+          "nodes": 38214,
+          "components": 114642,
+          "error_l2": 5.6326644670315594e-08,
+          "reference_l2": 3504194.469168161,
+          "relative_l2": 1.6074063573214482e-14,
+          "limit_l2": 0.03504194503026986,
+          "passed": true
+        },
+        "fluid.mesh_displacement": {
+          "nodes": 38214,
+          "components": 114642,
+          "error_l2": 1.5480784325446383e-12,
+          "reference_l2": 0.047211611657584925,
+          "relative_l2": 3.2790205167586714e-11,
+          "limit_l2": 8.107043620894819e-10,
+          "passed": true
+        },
+        "fluid.mesh_velocity": {
+          "nodes": 38214,
+          "components": 114642,
+          "error_l2": 3.433371446828075e-08,
+          "reference_l2": 467.48776845216423,
+          "relative_l2": 7.344302201094691e-11,
+          "limit_l2": 4.675216272767156e-06,
+          "passed": true
+        },
+        "fluid.mesh_algorithmic_acceleration": {
+          "nodes": 38214,
+          "components": 114642,
+          "error_l2": 0.0004672340213662739,
+          "reference_l2": 2274547.488275659,
+          "relative_l2": 2.0541845082359015e-10,
+          "limit_l2": 0.022745475221344832,
+          "passed": true
+        },
+        "solid.displacement": {
+          "nodes": 22377,
+          "components": 67131,
+          "error_l2": 1.723039585441252e-17,
+          "reference_l2": 0.051041600187994696,
+          "relative_l2": 3.375755421254449e-16,
+          "limit_l2": 7.695125089965037e-10,
+          "passed": true
+        },
+        "solid.velocity": {
+          "nodes": 22377,
+          "components": 67131,
+          "error_l2": 2.853978726742003e-13,
+          "reference_l2": 564.4642042437907,
+          "relative_l2": 5.056084522782913e-16,
+          "limit_l2": 5.644901138945024e-06,
+          "passed": true
+        },
+        "solid.algorithmic_acceleration": {
+          "nodes": 22377,
+          "components": 67131,
+          "error_l2": 4.948993759337917e-09,
+          "reference_l2": 3883133.4075168143,
+          "relative_l2": 1.2744846081666554e-15,
+          "limit_l2": 0.03883133433426465,
+          "passed": true
+        }
+      },
+      "3": {
+        "fluid.velocity": {
+          "nodes": 38214,
+          "components": 114642,
+          "error_l2": 5.1389425886897105e-12,
+          "reference_l2": 1230.0683510614635,
+          "relative_l2": 4.177769946080769e-15,
+          "limit_l2": 1.230102209886015e-05,
+          "passed": true
+        },
+        "fluid.pressure": {
+          "nodes": 38214,
+          "components": 38214,
+          "error_l2": 1.715860310779575e-08,
+          "reference_l2": 1705113.468112763,
+          "relative_l2": 1.0063027140819588e-14,
+          "limit_l2": 0.017051134876611643,
+          "passed": true
+        },
+        "fluid.fluid_algorithmic_acceleration": {
+          "nodes": 38214,
+          "components": 114642,
+          "error_l2": 3.0773533398421675e-08,
+          "reference_l2": 4735485.178558766,
+          "relative_l2": 6.498496402809464e-15,
+          "limit_l2": 0.04735485212417591,
+          "passed": true
+        },
+        "fluid.mesh_displacement": {
+          "nodes": 38214,
+          "components": 114642,
+          "error_l2": 1.4124898074618495e-12,
+          "reference_l2": 0.1056233300679756,
+          "relative_l2": 1.3372895993269848e-11,
+          "limit_l2": 1.3948215461933887e-09,
+          "passed": true
+        },
+        "fluid.mesh_velocity": {
+          "nodes": 38214,
+          "components": 114642,
+          "error_l2": 3.035385856809523e-08,
+          "reference_l2": 704.9397541272378,
+          "relative_l2": 4.305879813187061e-11,
+          "limit_l2": 7.0497361295178926e-06,
+          "passed": true
+        },
+        "fluid.mesh_algorithmic_acceleration": {
+          "nodes": 38214,
+          "components": 114642,
+          "error_l2": 0.0008671512503732086,
+          "reference_l2": 2687433.6638873923,
+          "relative_l2": 3.226688948738061e-10,
+          "limit_l2": 0.02687433697746217,
+          "passed": true
+        },
+        "solid.displacement": {
+          "nodes": 22377,
+          "components": 67131,
+          "error_l2": 3.421238211220772e-17,
+          "reference_l2": 0.118326549943973,
+          "relative_l2": 2.8913529658734326e-16,
+          "limit_l2": 1.4423620065562869e-09,
+          "passed": true
+        },
+        "solid.velocity": {
+          "nodes": 22377,
+          "components": 67131,
+          "error_l2": 4.753716503502783e-13,
+          "reference_l2": 792.0805104043004,
+          "relative_l2": 6.001557216799024e-16,
+          "limit_l2": 7.92106420055012e-06,
+          "passed": true
+        },
+        "solid.algorithmic_acceleration": {
+          "nodes": 22377,
+          "components": 67131,
+          "error_l2": 1.0693555442975079e-08,
+          "reference_l2": 2283366.4847754645,
+          "relative_l2": 4.683240957715394e-15,
+          "limit_l2": 0.022833665106851152,
+          "passed": true
+        }
+      },
+      "4": {
+        "fluid.velocity": {
+          "nodes": 38214,
+          "components": 114642,
+          "error_l2": 7.504097794038204e-12,
+          "reference_l2": 1633.6327695798655,
+          "relative_l2": 4.593503468939408e-15,
+          "limit_l2": 1.633666628404417e-05,
+          "passed": true
+        },
+        "fluid.pressure": {
+          "nodes": 38214,
+          "components": 38214,
+          "error_l2": 7.782892046518733e-09,
+          "reference_l2": 1589484.1576586885,
+          "relative_l2": 4.8964892220020234e-15,
+          "limit_l2": 0.0158948417720709,
+          "passed": true
+        },
+        "fluid.fluid_algorithmic_acceleration": {
+          "nodes": 38214,
+          "components": 114642,
+          "error_l2": 5.8737539062223757e-08,
+          "reference_l2": 3888401.8490953348,
+          "relative_l2": 1.5105830452140504e-14,
+          "limit_l2": 0.038884018829541594,
+          "passed": true
+        },
+        "fluid.mesh_displacement": {
+          "nodes": 38214,
+          "components": 114642,
+          "error_l2": 2.4733381753860193e-12,
+          "reference_l2": 0.18720094214215358,
+          "relative_l2": 1.3212210083365159e-11,
+          "limit_l2": 2.2105976669351684e-09,
+          "passed": true
+        },
+        "fluid.mesh_velocity": {
+          "nodes": 38214,
+          "components": 114642,
+          "error_l2": 4.391524494687258e-08,
+          "reference_l2": 932.6406527070623,
+          "relative_l2": 4.7086994137994256e-11,
+          "limit_l2": 9.326745115316136e-06,
+          "passed": true
+        },
+        "fluid.mesh_algorithmic_acceleration": {
+          "nodes": 38214,
+          "components": 114642,
+          "error_l2": 0.0009890271355972025,
+          "reference_l2": 2284572.3465458676,
+          "relative_l2": 4.3291565578676045e-10,
+          "limit_l2": 0.02284572380404692,
+          "passed": true
+        },
+        "solid.displacement": {
+          "nodes": 22377,
+          "components": 67131,
+          "error_l2": 5.513820342832285e-17,
+          "reference_l2": 0.20489500615537595,
+          "relative_l2": 2.691046720119204e-16,
+          "limit_l2": 2.308046568670316e-09,
+          "passed": true
+        },
+        "solid.velocity": {
+          "nodes": 22377,
+          "components": 67131,
+          "error_l2": 1.005678168840019e-12,
+          "reference_l2": 949.680699650374,
+          "relative_l2": 1.0589645227182785e-15,
+          "limit_l2": 9.497066093010856e-06,
+          "passed": true
+        },
+        "solid.algorithmic_acceleration": {
+          "nodes": 22377,
+          "components": 67131,
+          "error_l2": 2.3474472691642874e-08,
+          "reference_l2": 1872666.4640391662,
+          "relative_l2": 1.2535319632419024e-14,
+          "limit_l2": 0.018726664899488172,
+          "passed": true
+        }
+      }
+    }
+  }
+}

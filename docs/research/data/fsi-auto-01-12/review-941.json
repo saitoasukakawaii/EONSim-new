@@ -1,0 +1,319 @@
+{
+  "array_id": 941,
+  "source_sha": "03143ae2363d153b9e188631101479aaca559722",
+  "event_sha256": "559e3fdada648cabf5c14500c1104057172112af620c0fa2e8c415d04cd7e06f",
+  "event_files_verified": 7,
+  "resume_to_server_copies_verified": true,
+  "source_blobs_confirmed": {
+    "src/algebra/linear/krylov_convergence.cpp": "2758f2520c591f13aece250575823c9d818768ef",
+    "src/algebra/linear/linear_callbacks.cpp": "938e5ee6c335f44eb74641b5d6475791af10a112",
+    "src/algebra/nonlinear_system.cpp": "e490571ab2fbabf119bf7cddff404d0b7b0d3090"
+  },
+  "external_verifier_source_sha256": "07d9680306281856db2020960af5160ed09cc25be32a0b56bea15c1f0cad2cab",
+  "staged_binary_sha256": "6df1409e48802f20d83b53ffb042f866c6c5cfdc25c484147a886a14a89be041",
+  "status": "PASS_ONE_COLD_STEP_OPTION_PROBE",
+  "production_qualification": "HOLD_INSUFFICIENT_EVIDENCE",
+  "residual_gate": "Recorded ||Ax-b||_2 <= max(1e-12, 1e-8 * ||b||_2), zero slack",
+  "cases": {
+    "restart-30-probe": {
+      "outer_ksp_view_lines": [
+        8,
+        537,
+        1176
+      ],
+      "ranks": 32,
+      "host": "node01",
+      "dofs": 288326,
+      "restart": 30,
+      "linear_solves": [
+        {
+          "solve": 1,
+          "stdout_line": 3,
+          "iterations": 42,
+          "reason": "CONVERGED_RTOL",
+          "residual_norm": 7.630088689802752e-05,
+          "rhs_norm": 7768.595612630055,
+          "limit": 7.768595612630056e-05,
+          "fraction_of_limit": 0.9821709186919035
+        },
+        {
+          "solve": 2,
+          "stdout_line": 532,
+          "iterations": 47,
+          "reason": "CONVERGED_RTOL",
+          "residual_norm": 7.348131584030535e-08,
+          "rhs_norm": 8.46146975197087,
+          "limit": 8.46146975197087e-08,
+          "fraction_of_limit": 0.8684226026239692
+        },
+        {
+          "solve": 3,
+          "stdout_line": 1171,
+          "iterations": 58,
+          "reason": "CONVERGED_RTOL",
+          "residual_norm": 1.193726615894182e-12,
+          "rhs_norm": 0.00014134510227816323,
+          "limit": 1.4134510227816322e-12,
+          "fraction_of_limit": 0.8445475624227582
+        }
+      ],
+      "krylov_iterations": 147,
+      "true_residual_checks": 3,
+      "true_residual_rejections": 0,
+      "newton_iterations": 3,
+      "snes_reason": "CONVERGED_FNORM_RELATIVE",
+      "reported_nonlinear_fields_pass": 4,
+      "accepted_step": 1,
+      "dt": 0.0001,
+      "final_nonlinear_norm": 4.6997266868838594e-12,
+      "report_line": 1815,
+      "step_line": 2520,
+      "peak_rank": 15,
+      "max_rank_peak_rss_bytes": 136892416,
+      "max_rank_peak_rss_mib": 130.55078125,
+      "sum_rank_peaks_bytes": 3930529792,
+      "sum_rank_peaks_gib": 3.6605911254882812,
+      "job_id": "941_0",
+      "slurm_allocated_cpus": 128,
+      "batch_wrapper_rss_kib": 1276,
+      "summary_max_rss_mb": 2,
+      "elapsed_s": 4.09914378169924,
+      "requested_schur": "nodal",
+      "effective_pc_view": "multiplicative fieldsplit; fluid FULL user-matrix Schur",
+      "staged_input_set": "restart-30-probe",
+      "sealed_raw": {
+        "launch.json": {
+          "bytes": 5874,
+          "sha256": "df610c15b47cd1fbe43f545c291c4c9082d39273bbe41df5eef8fba370d804ab"
+        },
+        "run.exit": {
+          "bytes": 2,
+          "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+        },
+        "solver.stdout": {
+          "bytes": 444015,
+          "sha256": "86a680fd40bce023e0dc0cb9aee41ef7af54a6ecefb1eb51dc9cff67cf06a196"
+        }
+      },
+      "manifest_sha256": "8809275881c8c81263e67d64d84b2c618addd3f8982eb7985e651537c5c175ac",
+      "result_sha256": "629b1b894c52c896f1cd1045278e57ca575e760ef0c9e7ec7ff226ea50389781",
+      "server_verdict": {
+        "status": "PASS",
+        "reason": "restart60 A: option probe only",
+        "metrics": {}
+      },
+      "server_verdict_file": "audit-a9ufi7y7/verdict.json",
+      "server_verdict_local_sha256": "bed8abc52e46999f98c366030dd24e19d6e89dda2f9e8b5ae82f640a1a00ba66",
+      "missing_raw_manifest_entries": 303,
+      "missing_log_files": [
+        "petsc-profile.txt",
+        "solver.stderr"
+      ]
+    },
+    "restart-60-probe": {
+      "outer_ksp_view_lines": [
+        8,
+        537,
+        1176
+      ],
+      "ranks": 32,
+      "host": "node01",
+      "dofs": 288326,
+      "restart": 60,
+      "linear_solves": [
+        {
+          "solve": 1,
+          "stdout_line": 3,
+          "iterations": 38,
+          "reason": "CONVERGED_RTOL",
+          "residual_norm": 6.324015175974961e-05,
+          "rhs_norm": 7768.595612630055,
+          "limit": 7.768595612630056e-05,
+          "fraction_of_limit": 0.8140487021481052
+        },
+        {
+          "solve": 2,
+          "stdout_line": 532,
+          "iterations": 41,
+          "reason": "CONVERGED_RTOL",
+          "residual_norm": 7.168495723547782e-08,
+          "rhs_norm": 8.461535770771258,
+          "limit": 8.461535770771258e-08,
+          "fraction_of_limit": 0.8471861276424508
+        },
+        {
+          "solve": 3,
+          "stdout_line": 1171,
+          "iterations": 54,
+          "reason": "CONVERGED_RTOL",
+          "residual_norm": 1.3795725206639222e-12,
+          "rhs_norm": 0.00014158049063991746,
+          "limit": 1.4158049063991745e-12,
+          "fraction_of_limit": 0.9744086310398498
+        }
+      ],
+      "krylov_iterations": 133,
+      "true_residual_checks": 3,
+      "true_residual_rejections": 0,
+      "newton_iterations": 3,
+      "snes_reason": "CONVERGED_FNORM_RELATIVE",
+      "reported_nonlinear_fields_pass": 4,
+      "accepted_step": 1,
+      "dt": 0.0001,
+      "final_nonlinear_norm": 4.83009096236776e-12,
+      "report_line": 1815,
+      "step_line": 2520,
+      "peak_rank": 15,
+      "max_rank_peak_rss_bytes": 139108352,
+      "max_rank_peak_rss_mib": 132.6640625,
+      "sum_rank_peaks_bytes": 3974041600,
+      "sum_rank_peaks_gib": 3.7011146545410156,
+      "job_id": "941_1",
+      "slurm_allocated_cpus": 128,
+      "batch_wrapper_rss_kib": 1276,
+      "summary_max_rss_mb": 2,
+      "elapsed_s": 3.8355925725772977,
+      "requested_schur": "nodal",
+      "effective_pc_view": "multiplicative fieldsplit; fluid FULL user-matrix Schur",
+      "staged_input_set": "restart-30-probe",
+      "sealed_raw": {
+        "launch.json": {
+          "bytes": 5874,
+          "sha256": "8918057b62214bed12b57862b9b7fc009cd7f2ab4eeb178207f4a9eb06cda897"
+        },
+        "run.exit": {
+          "bytes": 2,
+          "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+        },
+        "solver.stdout": {
+          "bytes": 444040,
+          "sha256": "66511e08bf669efd0d0f6d4ce7280fe09bb38a739c67f492b57e12de7f50a822"
+        }
+      },
+      "manifest_sha256": "7397b07fc113405ee08c921cf31379acfdb1c921acb9eef2c50cba6dc4bec618",
+      "result_sha256": "96d20ad9630f3d20a9dfd5f3fe45198cc807a5dc8ccb1c32958189ec8ddcc9c3",
+      "server_verdict": {
+        "status": "PASS",
+        "reason": "restart60 B: option probe only",
+        "metrics": {}
+      },
+      "server_verdict_file": "audit-0hcx7u4r/verdict.json",
+      "server_verdict_local_sha256": "9b76f43f0589cec3581664138e4caf50901fb9d7d309348498c4d48c0b5841f4",
+      "missing_raw_manifest_entries": 303,
+      "missing_log_files": [
+        "petsc-profile.txt",
+        "solver.stderr"
+      ]
+    },
+    "restart-90-probe": {
+      "outer_ksp_view_lines": [
+        8,
+        537,
+        1176
+      ],
+      "ranks": 32,
+      "host": "node01",
+      "dofs": 288326,
+      "restart": 90,
+      "linear_solves": [
+        {
+          "solve": 1,
+          "stdout_line": 3,
+          "iterations": 38,
+          "reason": "CONVERGED_RTOL",
+          "residual_norm": 6.324015164172393e-05,
+          "rhs_norm": 7768.595612630055,
+          "limit": 7.768595612630056e-05,
+          "fraction_of_limit": 0.8140487006288386
+        },
+        {
+          "solve": 2,
+          "stdout_line": 532,
+          "iterations": 41,
+          "reason": "CONVERGED_RTOL",
+          "residual_norm": 7.168495738130895e-08,
+          "rhs_norm": 8.461535770767103,
+          "limit": 8.461535770767103e-08,
+          "fraction_of_limit": 0.8471861293663262
+        },
+        {
+          "solve": 3,
+          "stdout_line": 1171,
+          "iterations": 54,
+          "reason": "CONVERGED_RTOL",
+          "residual_norm": 1.3795724497501884e-12,
+          "rhs_norm": 0.0001415804906366469,
+          "limit": 1.4158049063664692e-12,
+          "fraction_of_limit": 0.9744085809751373
+        }
+      ],
+      "krylov_iterations": 133,
+      "true_residual_checks": 3,
+      "true_residual_rejections": 0,
+      "newton_iterations": 3,
+      "snes_reason": "CONVERGED_FNORM_RELATIVE",
+      "reported_nonlinear_fields_pass": 4,
+      "accepted_step": 1,
+      "dt": 0.0001,
+      "final_nonlinear_norm": 4.8174044541181205e-12,
+      "report_line": 1815,
+      "step_line": 2520,
+      "peak_rank": 15,
+      "max_rank_peak_rss_bytes": 139120640,
+      "max_rank_peak_rss_mib": 132.67578125,
+      "sum_rank_peaks_bytes": 3989639168,
+      "sum_rank_peaks_gib": 3.7156410217285156,
+      "job_id": "941_2",
+      "slurm_allocated_cpus": 128,
+      "batch_wrapper_rss_kib": 1272,
+      "summary_max_rss_mb": 2,
+      "elapsed_s": 3.809872208163142,
+      "requested_schur": "nodal",
+      "effective_pc_view": "multiplicative fieldsplit; fluid FULL user-matrix Schur",
+      "staged_input_set": "restart-30-probe",
+      "sealed_raw": {
+        "launch.json": {
+          "bytes": 5874,
+          "sha256": "97dff6def0d21cb3dc5ccf559b5e1b268481aed2d0288212f1cdd63b43ac8549"
+        },
+        "run.exit": {
+          "bytes": 2,
+          "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+        },
+        "solver.stdout": {
+          "bytes": 443966,
+          "sha256": "fc07a827e5ed3a86d14f3743de933244920661c57718030c7fe8bfaaeb1a1778"
+        }
+      },
+      "manifest_sha256": "972d95e0d9d1752b3dc7de6421dcfccc862cea0fd0b786cac993520ccc14c3f5",
+      "result_sha256": "4a4bf6f9e5e74b2c165e9ee8cbddbda9b2edaeb5993e23a74746de1b0e2f6013",
+      "server_verdict": {
+        "status": "PASS",
+        "reason": "restart90 B: option probe only",
+        "metrics": {}
+      },
+      "server_verdict_file": "audit-0lynfy0e/verdict.json",
+      "server_verdict_local_sha256": "f54ba0fff720cee46279864037d5932ccc44edd3db0fc525f2aecafc78097bc9",
+      "missing_raw_manifest_entries": 303,
+      "missing_log_files": [
+        "petsc-profile.txt",
+        "solver.stderr"
+      ]
+    }
+  },
+  "boundaries": [
+    "One official Pipe3D-A cold step on node01, one attempt per restart value, diagnostics enabled.",
+    "All gate comparisons use sealed post-solve scalar diagnostics; no matrix/vector replay.",
+    "This untagged probe enabled KSPBuildResidual and delegated the checked norm to the configured PETSc convergence test; the explicit offline RHS threshold is checked separately.",
+    "Only three manifest raw members per attempt are present locally; solver.stderr/bindings, PETSc profile, field and checkpoint payloads are unavailable.",
+    "Verdict content and indexed size agree with the linked result; verdict bytes have no upstream case-manifest digest.",
+    "Sum of rank high-water marks is not a simultaneous node peak. Slurm batch-wrapper RSS is not solver RSS.",
+    "No replicated paired timing, later-step numerical or physical acceptance, or production memory accounting."
+  ],
+  "next_diagnostics": [
+    "Recover existing sealed stderr, PETSc profiles, and relevant input and field receipts without rerunning this probe.",
+    "Use 30 as control and prioritize 60 in identical representative multi-step windows; inspect 90 if 60 actually restarts or loses convergence.",
+    "Gate each step and every Newton correction with tagged true residual/reason/iteration evidence, then compare field, conservation/interface balance and physical outputs against the frozen reference.",
+    "If numerical checks pass, collect balanced paired repeats without KSP-view output and measure concurrent run-level or cgroup peak RSS under the intended memory policy."
+  ]
+}

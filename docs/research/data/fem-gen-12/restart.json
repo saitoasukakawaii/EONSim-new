@@ -1,0 +1,3402 @@
+{
+  "checks": "all",
+  "status": "passed",
+  "binary": "<REPO>/build/gen12-release/eonsim",
+  "binary_sha256": "41e931ce5d0ffcb46d477aa5dcd3ff7c1557d24d614baca71dc5195c824453d1",
+  "commands": [
+    {
+      "argv": [
+        "build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/case.json",
+        "-prepare",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/part",
+        "-parts",
+        "2"
+      ],
+      "log": "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/prepare.log",
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/full/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/part"
+      ],
+      "log": "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/full/run.log",
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/partial/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/part",
+        "-stop_after",
+        "2",
+        "-checkpoint",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/checkpoint"
+      ],
+      "log": "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/partial/run.log",
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/restored/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/part",
+        "-restart",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/checkpoint"
+      ],
+      "log": "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/restored/run.log",
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/normalized-names-events-and-signed-zero/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/part",
+        "-restart",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/checkpoint"
+      ],
+      "log": "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/normalized-names-events-and-signed-zero/run.log",
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/changed-region-constant/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/part",
+        "-restart",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/checkpoint",
+        "-checkpoint",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/checkpoint"
+      ],
+      "log": "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/changed-region-constant/run.log",
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/changed-region-cubic/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/part",
+        "-restart",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/checkpoint",
+        "-checkpoint",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/checkpoint"
+      ],
+      "log": "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/changed-region-cubic/run.log",
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/changed-region-knot-time/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/part",
+        "-restart",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/checkpoint",
+        "-checkpoint",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/checkpoint"
+      ],
+      "log": "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/changed-region-knot-time/run.log",
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/changed-region-first-factor/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/part",
+        "-restart",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/checkpoint",
+        "-checkpoint",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/checkpoint"
+      ],
+      "log": "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/changed-region-first-factor/run.log",
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/changed-region-knot-factor/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/part",
+        "-restart",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/checkpoint",
+        "-checkpoint",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/checkpoint"
+      ],
+      "log": "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/changed-region-knot-factor/run.log",
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/changed-region-future-time/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/part",
+        "-restart",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/checkpoint",
+        "-checkpoint",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/checkpoint"
+      ],
+      "log": "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/changed-region-future-time/run.log",
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/changed-region-future-factor/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/part",
+        "-restart",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/checkpoint",
+        "-checkpoint",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/checkpoint"
+      ],
+      "log": "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/changed-region-future-factor/run.log",
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/changed-unused-source-cubic/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/part",
+        "-restart",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/checkpoint",
+        "-checkpoint",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/checkpoint"
+      ],
+      "log": "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/changed-unused-source-cubic/run.log",
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/changed-unused-source-future-time/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/part",
+        "-restart",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/checkpoint",
+        "-checkpoint",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/checkpoint"
+      ],
+      "log": "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/changed-unused-source-future-time/run.log",
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/changed-unused-source-future-factor/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/part",
+        "-restart",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/checkpoint",
+        "-checkpoint",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/checkpoint"
+      ],
+      "log": "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/changed-unused-source-future-factor/run.log",
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/changed-initial-cubic/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/part",
+        "-restart",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/checkpoint",
+        "-checkpoint",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/checkpoint"
+      ],
+      "log": "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/changed-initial-cubic/run.log",
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/changed-initial-first-factor/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/part",
+        "-restart",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/checkpoint",
+        "-checkpoint",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/checkpoint"
+      ],
+      "log": "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/changed-initial-first-factor/run.log",
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/changed-initial-unvisited-time/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/part",
+        "-restart",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/checkpoint",
+        "-checkpoint",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/checkpoint"
+      ],
+      "log": "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/changed-initial-unvisited-time/run.log",
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/changed-initial-unvisited-factor/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/part",
+        "-restart",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/checkpoint",
+        "-checkpoint",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/checkpoint"
+      ],
+      "log": "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/changed-initial-unvisited-factor/run.log",
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/changed-dirichlet-factor/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/part",
+        "-restart",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/checkpoint",
+        "-checkpoint",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/checkpoint"
+      ],
+      "log": "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/changed-dirichlet-factor/run.log",
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/changed-neumann-factor/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/part",
+        "-restart",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/checkpoint",
+        "-checkpoint",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/checkpoint"
+      ],
+      "log": "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/changed-neumann-factor/run.log",
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/changed-robin-factor/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/part",
+        "-restart",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/checkpoint",
+        "-checkpoint",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/checkpoint"
+      ],
+      "log": "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/changed-robin-factor/run.log",
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/changed-exponential-robin-rate/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/part",
+        "-restart",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/checkpoint",
+        "-checkpoint",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/checkpoint"
+      ],
+      "log": "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/changed-exponential-robin-rate/run.log",
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/changed-unused-diffusion-gx/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/part",
+        "-restart",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/checkpoint",
+        "-checkpoint",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/checkpoint"
+      ],
+      "log": "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/changed-unused-diffusion-gx/run.log",
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/changed-regional-diffusion-gy/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/part",
+        "-restart",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/checkpoint",
+        "-checkpoint",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/checkpoint"
+      ],
+      "log": "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/changed-regional-diffusion-gy/run.log",
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/changed-unused-capacity-gx/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/part",
+        "-restart",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/checkpoint",
+        "-checkpoint",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/checkpoint"
+      ],
+      "log": "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/changed-unused-capacity-gx/run.log",
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/changed-regional-capacity-gy/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/part",
+        "-restart",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/checkpoint",
+        "-checkpoint",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/checkpoint"
+      ],
+      "log": "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/changed-regional-capacity-gy/run.log",
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/changed-unused-reaction-gy/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/part",
+        "-restart",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/checkpoint",
+        "-checkpoint",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/checkpoint"
+      ],
+      "log": "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/changed-unused-reaction-gy/run.log",
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/changed-regional-reaction-constant/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/part",
+        "-restart",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/checkpoint",
+        "-checkpoint",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/checkpoint"
+      ],
+      "log": "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/changed-regional-reaction-constant/run.log",
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/changed-robin-constant/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/part",
+        "-restart",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/checkpoint",
+        "-checkpoint",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/checkpoint"
+      ],
+      "log": "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/changed-robin-constant/run.log",
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/changed-robin-gradient/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/part",
+        "-restart",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/checkpoint",
+        "-checkpoint",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/checkpoint"
+      ],
+      "log": "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/changed-robin-gradient/run.log",
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/added-unused-future-knot/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/part",
+        "-restart",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/checkpoint",
+        "-checkpoint",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/checkpoint"
+      ],
+      "log": "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/added-unused-future-knot/run.log",
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/removed-initial-table-same-initial-value/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/part",
+        "-restart",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/checkpoint",
+        "-checkpoint",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/checkpoint"
+      ],
+      "log": "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/removed-initial-table-same-initial-value/run.log",
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/removed-source-region/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/part",
+        "-restart",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/checkpoint",
+        "-checkpoint",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/checkpoint"
+      ],
+      "log": "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/removed-source-region/run.log",
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/changed-boundary-kind/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/part",
+        "-restart",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/checkpoint",
+        "-checkpoint",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/checkpoint"
+      ],
+      "log": "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/changed-boundary-kind/run.log",
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/case.json",
+        "-prepare",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/part",
+        "-parts",
+        "2"
+      ],
+      "log": "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/prepare.log",
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/full/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/part"
+      ],
+      "log": "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/full/run.log",
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/partial/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/part",
+        "-stop_after",
+        "2",
+        "-checkpoint",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/checkpoint"
+      ],
+      "log": "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/partial/run.log",
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/restored/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/part",
+        "-restart",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/checkpoint"
+      ],
+      "log": "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/restored/run.log",
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/normalized-names-events-and-signed-zero/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/part",
+        "-restart",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/checkpoint"
+      ],
+      "log": "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/normalized-names-events-and-signed-zero/run.log",
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/changed-region-constant/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/part",
+        "-restart",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/checkpoint",
+        "-checkpoint",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/checkpoint"
+      ],
+      "log": "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/changed-region-constant/run.log",
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/changed-region-cubic/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/part",
+        "-restart",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/checkpoint",
+        "-checkpoint",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/checkpoint"
+      ],
+      "log": "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/changed-region-cubic/run.log",
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/changed-region-knot-time/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/part",
+        "-restart",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/checkpoint",
+        "-checkpoint",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/checkpoint"
+      ],
+      "log": "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/changed-region-knot-time/run.log",
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/changed-region-first-factor/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/part",
+        "-restart",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/checkpoint",
+        "-checkpoint",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/checkpoint"
+      ],
+      "log": "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/changed-region-first-factor/run.log",
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/changed-region-knot-factor/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/part",
+        "-restart",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/checkpoint",
+        "-checkpoint",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/checkpoint"
+      ],
+      "log": "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/changed-region-knot-factor/run.log",
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/changed-region-future-time/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/part",
+        "-restart",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/checkpoint",
+        "-checkpoint",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/checkpoint"
+      ],
+      "log": "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/changed-region-future-time/run.log",
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/changed-region-future-factor/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/part",
+        "-restart",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/checkpoint",
+        "-checkpoint",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/checkpoint"
+      ],
+      "log": "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/changed-region-future-factor/run.log",
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/changed-unused-source-cubic/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/part",
+        "-restart",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/checkpoint",
+        "-checkpoint",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/checkpoint"
+      ],
+      "log": "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/changed-unused-source-cubic/run.log",
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/changed-unused-source-future-time/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/part",
+        "-restart",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/checkpoint",
+        "-checkpoint",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/checkpoint"
+      ],
+      "log": "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/changed-unused-source-future-time/run.log",
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/changed-unused-source-future-factor/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/part",
+        "-restart",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/checkpoint",
+        "-checkpoint",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/checkpoint"
+      ],
+      "log": "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/changed-unused-source-future-factor/run.log",
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/changed-initial-cubic/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/part",
+        "-restart",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/checkpoint",
+        "-checkpoint",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/checkpoint"
+      ],
+      "log": "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/changed-initial-cubic/run.log",
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/changed-initial-first-factor/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/part",
+        "-restart",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/checkpoint",
+        "-checkpoint",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/checkpoint"
+      ],
+      "log": "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/changed-initial-first-factor/run.log",
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/changed-initial-unvisited-time/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/part",
+        "-restart",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/checkpoint",
+        "-checkpoint",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/checkpoint"
+      ],
+      "log": "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/changed-initial-unvisited-time/run.log",
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/changed-initial-unvisited-factor/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/part",
+        "-restart",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/checkpoint",
+        "-checkpoint",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/checkpoint"
+      ],
+      "log": "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/changed-initial-unvisited-factor/run.log",
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/changed-dirichlet-factor/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/part",
+        "-restart",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/checkpoint",
+        "-checkpoint",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/checkpoint"
+      ],
+      "log": "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/changed-dirichlet-factor/run.log",
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/changed-neumann-factor/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/part",
+        "-restart",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/checkpoint",
+        "-checkpoint",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/checkpoint"
+      ],
+      "log": "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/changed-neumann-factor/run.log",
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/changed-robin-factor/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/part",
+        "-restart",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/checkpoint",
+        "-checkpoint",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/checkpoint"
+      ],
+      "log": "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/changed-robin-factor/run.log",
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/changed-exponential-robin-rate/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/part",
+        "-restart",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/checkpoint",
+        "-checkpoint",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/checkpoint"
+      ],
+      "log": "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/changed-exponential-robin-rate/run.log",
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/changed-unused-diffusion-gx/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/part",
+        "-restart",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/checkpoint",
+        "-checkpoint",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/checkpoint"
+      ],
+      "log": "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/changed-unused-diffusion-gx/run.log",
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/changed-regional-diffusion-gy/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/part",
+        "-restart",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/checkpoint",
+        "-checkpoint",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/checkpoint"
+      ],
+      "log": "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/changed-regional-diffusion-gy/run.log",
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/changed-unused-capacity-gx/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/part",
+        "-restart",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/checkpoint",
+        "-checkpoint",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/checkpoint"
+      ],
+      "log": "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/changed-unused-capacity-gx/run.log",
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/changed-regional-capacity-gy/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/part",
+        "-restart",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/checkpoint",
+        "-checkpoint",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/checkpoint"
+      ],
+      "log": "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/changed-regional-capacity-gy/run.log",
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/changed-unused-reaction-gy/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/part",
+        "-restart",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/checkpoint",
+        "-checkpoint",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/checkpoint"
+      ],
+      "log": "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/changed-unused-reaction-gy/run.log",
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/changed-regional-reaction-constant/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/part",
+        "-restart",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/checkpoint",
+        "-checkpoint",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/checkpoint"
+      ],
+      "log": "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/changed-regional-reaction-constant/run.log",
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/changed-robin-constant/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/part",
+        "-restart",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/checkpoint",
+        "-checkpoint",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/checkpoint"
+      ],
+      "log": "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/changed-robin-constant/run.log",
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/changed-robin-gradient/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/part",
+        "-restart",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/checkpoint",
+        "-checkpoint",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/checkpoint"
+      ],
+      "log": "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/changed-robin-gradient/run.log",
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/added-unused-future-knot/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/part",
+        "-restart",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/checkpoint",
+        "-checkpoint",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/checkpoint"
+      ],
+      "log": "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/added-unused-future-knot/run.log",
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/removed-initial-table-same-initial-value/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/part",
+        "-restart",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/checkpoint",
+        "-checkpoint",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/checkpoint"
+      ],
+      "log": "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/removed-initial-table-same-initial-value/run.log",
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/removed-source-region/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/part",
+        "-restart",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/checkpoint",
+        "-checkpoint",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/checkpoint"
+      ],
+      "log": "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/removed-source-region/run.log",
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/changed-boundary-kind/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/part",
+        "-restart",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/checkpoint",
+        "-checkpoint",
+        "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/checkpoint"
+      ],
+      "log": "<REPO>/build/gen12-validation/time-series-restart/tri_p2-time-series-bdf2/changed-boundary-kind/run.log",
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/invalid-table-null/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/part",
+        "-checkpoint",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/checkpoint"
+      ],
+      "log": "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/invalid-table-null/run.log",
+      "expected_error": "time_series",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/invalid-table-scalar/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/part",
+        "-checkpoint",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/checkpoint"
+      ],
+      "log": "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/invalid-table-scalar/run.log",
+      "expected_error": "time_series",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/invalid-table-mapping/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/part",
+        "-checkpoint",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/checkpoint"
+      ],
+      "log": "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/invalid-table-mapping/run.log",
+      "expected_error": "time_series",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/invalid-table-empty/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/part",
+        "-checkpoint",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/checkpoint"
+      ],
+      "log": "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/invalid-table-empty/run.log",
+      "expected_error": "time_series",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/invalid-table-single-sample/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/part",
+        "-checkpoint",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/checkpoint"
+      ],
+      "log": "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/invalid-table-single-sample/run.log",
+      "expected_error": "time_series",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/invalid-table-flat-pair/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/part",
+        "-checkpoint",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/checkpoint"
+      ],
+      "log": "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/invalid-table-flat-pair/run.log",
+      "expected_error": "time_series",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/invalid-table-scalar-row/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/part",
+        "-checkpoint",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/checkpoint"
+      ],
+      "log": "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/invalid-table-scalar-row/run.log",
+      "expected_error": "time_series",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/invalid-table-short-row/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/part",
+        "-checkpoint",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/checkpoint"
+      ],
+      "log": "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/invalid-table-short-row/run.log",
+      "expected_error": "time_series",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/invalid-table-long-row/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/part",
+        "-checkpoint",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/checkpoint"
+      ],
+      "log": "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/invalid-table-long-row/run.log",
+      "expected_error": "time_series",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/invalid-table-nested-value/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/part",
+        "-checkpoint",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/checkpoint"
+      ],
+      "log": "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/invalid-table-nested-value/run.log",
+      "expected_error": "time_series",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/invalid-table-positive-start/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/part",
+        "-checkpoint",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/checkpoint"
+      ],
+      "log": "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/invalid-table-positive-start/run.log",
+      "expected_error": "time_series",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/invalid-table-negative-start/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/part",
+        "-checkpoint",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/checkpoint"
+      ],
+      "log": "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/invalid-table-negative-start/run.log",
+      "expected_error": "time_series",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/invalid-table-negative-later-time/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/part",
+        "-checkpoint",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/checkpoint"
+      ],
+      "log": "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/invalid-table-negative-later-time/run.log",
+      "expected_error": "time_series",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/invalid-table-repeated-time/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/part",
+        "-checkpoint",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/checkpoint"
+      ],
+      "log": "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/invalid-table-repeated-time/run.log",
+      "expected_error": "time_series",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/invalid-table-decreasing-time/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/part",
+        "-checkpoint",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/checkpoint"
+      ],
+      "log": "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/invalid-table-decreasing-time/run.log",
+      "expected_error": "time_series",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/invalid-table-nan-time/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/part",
+        "-checkpoint",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/checkpoint"
+      ],
+      "log": "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/invalid-table-nan-time/run.log",
+      "expected_error": "time_series",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/invalid-table-infinite-time/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/part",
+        "-checkpoint",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/checkpoint"
+      ],
+      "log": "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/invalid-table-infinite-time/run.log",
+      "expected_error": "time_series",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/invalid-table-nan-factor/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/part",
+        "-checkpoint",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/checkpoint"
+      ],
+      "log": "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/invalid-table-nan-factor/run.log",
+      "expected_error": "time_series",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/invalid-table-infinite-factor/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/part",
+        "-checkpoint",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/checkpoint"
+      ],
+      "log": "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/invalid-table-infinite-factor/run.log",
+      "expected_error": "time_series",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/invalid-table-text-time/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/part",
+        "-checkpoint",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/checkpoint"
+      ],
+      "log": "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/invalid-table-text-time/run.log",
+      "expected_error": "bad conversion",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/invalid-table-text-factor/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/part",
+        "-checkpoint",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/checkpoint"
+      ],
+      "log": "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/invalid-table-text-factor/run.log",
+      "expected_error": "bad conversion",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/rate-table-conflict-source-0.0/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/part",
+        "-checkpoint",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/checkpoint"
+      ],
+      "log": "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/rate-table-conflict-source-0.0/run.log",
+      "expected_error": "time_series and rate are mutually exclusive",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/rate-table-conflict-source--0.7/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/part",
+        "-checkpoint",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/checkpoint"
+      ],
+      "log": "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/rate-table-conflict-source--0.7/run.log",
+      "expected_error": "time_series and rate are mutually exclusive",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/rate-table-conflict-initial-0.0/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/part",
+        "-checkpoint",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/checkpoint"
+      ],
+      "log": "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/rate-table-conflict-initial-0.0/run.log",
+      "expected_error": "time_series and rate are mutually exclusive",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/rate-table-conflict-initial--0.7/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/part",
+        "-checkpoint",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/checkpoint"
+      ],
+      "log": "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/rate-table-conflict-initial--0.7/run.log",
+      "expected_error": "time_series and rate are mutually exclusive",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/rate-table-conflict-region-0.0/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/part",
+        "-checkpoint",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/checkpoint"
+      ],
+      "log": "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/rate-table-conflict-region-0.0/run.log",
+      "expected_error": "time_series and rate are mutually exclusive",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/rate-table-conflict-region--0.7/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/part",
+        "-checkpoint",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/checkpoint"
+      ],
+      "log": "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/rate-table-conflict-region--0.7/run.log",
+      "expected_error": "time_series and rate are mutually exclusive",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/rate-table-conflict-dirichlet-0.0/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/part",
+        "-checkpoint",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/checkpoint"
+      ],
+      "log": "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/rate-table-conflict-dirichlet-0.0/run.log",
+      "expected_error": "time_series and rate are mutually exclusive",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/rate-table-conflict-dirichlet--0.7/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/part",
+        "-checkpoint",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/checkpoint"
+      ],
+      "log": "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/rate-table-conflict-dirichlet--0.7/run.log",
+      "expected_error": "time_series and rate are mutually exclusive",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/rate-table-conflict-neumann-0.0/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/part",
+        "-checkpoint",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/checkpoint"
+      ],
+      "log": "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/rate-table-conflict-neumann-0.0/run.log",
+      "expected_error": "time_series and rate are mutually exclusive",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/rate-table-conflict-neumann--0.7/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/part",
+        "-checkpoint",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/checkpoint"
+      ],
+      "log": "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/rate-table-conflict-neumann--0.7/run.log",
+      "expected_error": "time_series and rate are mutually exclusive",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/rate-table-conflict-robin-0.0/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/part",
+        "-checkpoint",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/checkpoint"
+      ],
+      "log": "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/rate-table-conflict-robin-0.0/run.log",
+      "expected_error": "time_series and rate are mutually exclusive",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/rate-table-conflict-robin--0.7/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/part",
+        "-checkpoint",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/checkpoint"
+      ],
+      "log": "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/rate-table-conflict-robin--0.7/run.log",
+      "expected_error": "time_series and rate are mutually exclusive",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/duplicate-time-series-key/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/part",
+        "-checkpoint",
+        "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/checkpoint"
+      ],
+      "log": "<REPO>/build/gen12-validation/time-series-restart/quad_q1-time-series-generalized_alpha/duplicate-time-series-key/run.log",
+      "expected_error": "Duplicate key: scalar2d.source.time_series",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/time-series-restart/initial-only-table-quad_q1/case.json",
+        "-prepare",
+        "<REPO>/build/gen12-validation/time-series-restart/initial-only-table-quad_q1/part",
+        "-parts",
+        "2"
+      ],
+      "log": "<REPO>/build/gen12-validation/time-series-restart/initial-only-table-quad_q1/prepare.log",
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/time-series-restart/initial-only-table-quad_q1/full/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/time-series-restart/initial-only-table-quad_q1/part"
+      ],
+      "log": "<REPO>/build/gen12-validation/time-series-restart/initial-only-table-quad_q1/full/run.log",
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/time-series-restart/initial-only-table-quad_q1/partial/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/time-series-restart/initial-only-table-quad_q1/part",
+        "-stop_after",
+        "2",
+        "-checkpoint",
+        "<REPO>/build/gen12-validation/time-series-restart/initial-only-table-quad_q1/checkpoint"
+      ],
+      "log": "<REPO>/build/gen12-validation/time-series-restart/initial-only-table-quad_q1/partial/run.log",
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/time-series-restart/initial-only-table-quad_q1/restored/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/time-series-restart/initial-only-table-quad_q1/part",
+        "-restart",
+        "<REPO>/build/gen12-validation/time-series-restart/initial-only-table-quad_q1/checkpoint"
+      ],
+      "log": "<REPO>/build/gen12-validation/time-series-restart/initial-only-table-quad_q1/restored/run.log",
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/time-series-restart/initial-only-table-quad_q1/removed-only-table-same-initial-value/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/time-series-restart/initial-only-table-quad_q1/part",
+        "-restart",
+        "<REPO>/build/gen12-validation/time-series-restart/initial-only-table-quad_q1/checkpoint",
+        "-checkpoint",
+        "<REPO>/build/gen12-validation/time-series-restart/initial-only-table-quad_q1/checkpoint"
+      ],
+      "log": "<REPO>/build/gen12-validation/time-series-restart/initial-only-table-quad_q1/removed-only-table-same-initial-value/run.log",
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/time-series-restart/initial-only-table-quad_q1/changed-only-table-future-factor/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/time-series-restart/initial-only-table-quad_q1/part",
+        "-restart",
+        "<REPO>/build/gen12-validation/time-series-restart/initial-only-table-quad_q1/checkpoint",
+        "-checkpoint",
+        "<REPO>/build/gen12-validation/time-series-restart/initial-only-table-quad_q1/checkpoint"
+      ],
+      "log": "<REPO>/build/gen12-validation/time-series-restart/initial-only-table-quad_q1/changed-only-table-future-factor/run.log",
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/time-series-restart/initial-only-table-tri_p2/case.json",
+        "-prepare",
+        "<REPO>/build/gen12-validation/time-series-restart/initial-only-table-tri_p2/part",
+        "-parts",
+        "2"
+      ],
+      "log": "<REPO>/build/gen12-validation/time-series-restart/initial-only-table-tri_p2/prepare.log",
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/time-series-restart/initial-only-table-tri_p2/full/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/time-series-restart/initial-only-table-tri_p2/part"
+      ],
+      "log": "<REPO>/build/gen12-validation/time-series-restart/initial-only-table-tri_p2/full/run.log",
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/time-series-restart/initial-only-table-tri_p2/partial/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/time-series-restart/initial-only-table-tri_p2/part",
+        "-stop_after",
+        "2",
+        "-checkpoint",
+        "<REPO>/build/gen12-validation/time-series-restart/initial-only-table-tri_p2/checkpoint"
+      ],
+      "log": "<REPO>/build/gen12-validation/time-series-restart/initial-only-table-tri_p2/partial/run.log",
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/time-series-restart/initial-only-table-tri_p2/restored/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/time-series-restart/initial-only-table-tri_p2/part",
+        "-restart",
+        "<REPO>/build/gen12-validation/time-series-restart/initial-only-table-tri_p2/checkpoint"
+      ],
+      "log": "<REPO>/build/gen12-validation/time-series-restart/initial-only-table-tri_p2/restored/run.log",
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/time-series-restart/initial-only-table-tri_p2/removed-only-table-same-initial-value/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/time-series-restart/initial-only-table-tri_p2/part",
+        "-restart",
+        "<REPO>/build/gen12-validation/time-series-restart/initial-only-table-tri_p2/checkpoint",
+        "-checkpoint",
+        "<REPO>/build/gen12-validation/time-series-restart/initial-only-table-tri_p2/checkpoint"
+      ],
+      "log": "<REPO>/build/gen12-validation/time-series-restart/initial-only-table-tri_p2/removed-only-table-same-initial-value/run.log",
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/time-series-restart/initial-only-table-tri_p2/changed-only-table-future-factor/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/time-series-restart/initial-only-table-tri_p2/part",
+        "-restart",
+        "<REPO>/build/gen12-validation/time-series-restart/initial-only-table-tri_p2/checkpoint",
+        "-checkpoint",
+        "<REPO>/build/gen12-validation/time-series-restart/initial-only-table-tri_p2/checkpoint"
+      ],
+      "log": "<REPO>/build/gen12-validation/time-series-restart/initial-only-table-tri_p2/changed-only-table-future-factor/run.log",
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/time-series-restart/singleton-table-tri_p1/case.json",
+        "-prepare",
+        "<REPO>/build/gen12-validation/time-series-restart/singleton-table-tri_p1/part",
+        "-parts",
+        "2"
+      ],
+      "log": "<REPO>/build/gen12-validation/time-series-restart/singleton-table-tri_p1/prepare.log",
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/time-series-restart/singleton-table-tri_p1/control/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/time-series-restart/singleton-table-tri_p1/part",
+        "-stop_after",
+        "1",
+        "-checkpoint",
+        "<REPO>/build/gen12-validation/time-series-restart/singleton-table-tri_p1/accepted-checkpoint"
+      ],
+      "log": "<REPO>/build/gen12-validation/time-series-restart/singleton-table-tri_p1/control/run.log",
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/time-series-restart/singleton-table-tri_p1/finite-table-stage-product-overflow/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/time-series-restart/singleton-table-tri_p1/part",
+        "-checkpoint",
+        "<REPO>/build/gen12-validation/time-series-restart/singleton-table-tri_p1/accepted-checkpoint"
+      ],
+      "log": "<REPO>/build/gen12-validation/time-series-restart/singleton-table-tri_p1/finite-table-stage-product-overflow/run.log",
+      "expected_error": "Non-finite scalar function",
+      "returncode": 1,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/time-series-restart/singleton-table-tri_p2/case.json",
+        "-prepare",
+        "<REPO>/build/gen12-validation/time-series-restart/singleton-table-tri_p2/part",
+        "-parts",
+        "2"
+      ],
+      "log": "<REPO>/build/gen12-validation/time-series-restart/singleton-table-tri_p2/prepare.log",
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/time-series-restart/singleton-table-tri_p2/control/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/time-series-restart/singleton-table-tri_p2/part",
+        "-stop_after",
+        "1",
+        "-checkpoint",
+        "<REPO>/build/gen12-validation/time-series-restart/singleton-table-tri_p2/accepted-checkpoint"
+      ],
+      "log": "<REPO>/build/gen12-validation/time-series-restart/singleton-table-tri_p2/control/run.log",
+      "expected_error": null,
+      "returncode": 0,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "<LOCKED_PREFIX>/bin/mpiexec",
+        "-n",
+        "2",
+        "build/gen12-release/eonsim",
+        "-case",
+        "<REPO>/build/gen12-validation/time-series-restart/singleton-table-tri_p2/finite-table-stage-product-overflow/case.json",
+        "-partition",
+        "<REPO>/build/gen12-validation/time-series-restart/singleton-table-tri_p2/part",
+        "-checkpoint",
+        "<REPO>/build/gen12-validation/time-series-restart/singleton-table-tri_p2/accepted-checkpoint"
+      ],
+      "log": "<REPO>/build/gen12-validation/time-series-restart/singleton-table-tri_p2/finite-table-stage-product-overflow/run.log",
+      "expected_error": "Non-finite P2 input function",
+      "returncode": 1,
+      "status": "passed"
+    }
+  ],
+  "results": [
+    {
+      "case": "quad_q1-time-series-generalized_alpha",
+      "ranks": 2,
+      "scheme": "generalized_alpha",
+      "accepted_times": [
+        0.03,
+        0.04,
+        0.06,
+        0.09,
+        0.1,
+        0.15,
+        0.18,
+        0.2
+      ],
+      "time_orders": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        2,
+        1
+      ],
+      "checkpoint_time": 0.04,
+      "unused_source_and_material_defaults": true,
+      "initial_only_knot_excluded": 0.025,
+      "unused_default_source_knot_included": 0.06,
+      "future_knot_excluded": 0.5,
+      "partial_comparisons": [
+        {
+          "max_abs": 0.0,
+          "scalar_pairs": 18,
+          "tolerance": 2e-09
+        },
+        {
+          "max_abs": 0.0,
+          "scalar_pairs": 18,
+          "tolerance": 2e-09
+        }
+      ],
+      "partial_history": {
+        "max_abs": 0.0,
+        "scalar_pairs": 26,
+        "tolerance": 2e-09
+      },
+      "restored_comparisons": [
+        {
+          "variant": "restored",
+          "fields": [
+            {
+              "max_abs": 0.0,
+              "scalar_pairs": 18,
+              "tolerance": 2e-09
+            },
+            {
+              "max_abs": 0.0,
+              "scalar_pairs": 18,
+              "tolerance": 2e-09
+            },
+            {
+              "max_abs": 0.0,
+              "scalar_pairs": 18,
+              "tolerance": 2e-09
+            },
+            {
+              "max_abs": 0.0,
+              "scalar_pairs": 18,
+              "tolerance": 2e-09
+            },
+            {
+              "max_abs": 0.0,
+              "scalar_pairs": 18,
+              "tolerance": 2e-09
+            },
+            {
+              "max_abs": 0.0,
+              "scalar_pairs": 18,
+              "tolerance": 2e-09
+            }
+          ],
+          "history": {
+            "max_abs": 0.0,
+            "scalar_pairs": 78,
+            "tolerance": 2e-09
+          }
+        },
+        {
+          "variant": "normalized-names-events-and-signed-zero",
+          "fields": [
+            {
+              "max_abs": 0.0,
+              "scalar_pairs": 18,
+              "tolerance": 2e-09
+            },
+            {
+              "max_abs": 0.0,
+              "scalar_pairs": 18,
+              "tolerance": 2e-09
+            },
+            {
+              "max_abs": 0.0,
+              "scalar_pairs": 18,
+              "tolerance": 2e-09
+            },
+            {
+              "max_abs": 0.0,
+              "scalar_pairs": 18,
+              "tolerance": 2e-09
+            },
+            {
+              "max_abs": 0.0,
+              "scalar_pairs": 18,
+              "tolerance": 2e-09
+            },
+            {
+              "max_abs": 0.0,
+              "scalar_pairs": 18,
+              "tolerance": 2e-09
+            }
+          ],
+          "history": {
+            "max_abs": 0.0,
+            "scalar_pairs": 78,
+            "tolerance": 2e-09
+          }
+        }
+      ],
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "quad_q1-time-series-generalized_alpha-changed-region-constant",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "quad_q1-time-series-generalized_alpha-changed-region-cubic",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "quad_q1-time-series-generalized_alpha-changed-region-knot-time",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "quad_q1-time-series-generalized_alpha-changed-region-first-factor",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "quad_q1-time-series-generalized_alpha-changed-region-knot-factor",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "quad_q1-time-series-generalized_alpha-changed-region-future-time",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "quad_q1-time-series-generalized_alpha-changed-region-future-factor",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "quad_q1-time-series-generalized_alpha-changed-unused-source-cubic",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "quad_q1-time-series-generalized_alpha-changed-unused-source-future-time",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "quad_q1-time-series-generalized_alpha-changed-unused-source-future-factor",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "quad_q1-time-series-generalized_alpha-changed-initial-cubic",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "quad_q1-time-series-generalized_alpha-changed-initial-first-factor",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "quad_q1-time-series-generalized_alpha-changed-initial-unvisited-time",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "quad_q1-time-series-generalized_alpha-changed-initial-unvisited-factor",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "quad_q1-time-series-generalized_alpha-changed-dirichlet-factor",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "quad_q1-time-series-generalized_alpha-changed-neumann-factor",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "quad_q1-time-series-generalized_alpha-changed-robin-factor",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "quad_q1-time-series-generalized_alpha-changed-exponential-robin-rate",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "quad_q1-time-series-generalized_alpha-changed-unused-diffusion-gx",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "quad_q1-time-series-generalized_alpha-changed-regional-diffusion-gy",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "quad_q1-time-series-generalized_alpha-changed-unused-capacity-gx",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "quad_q1-time-series-generalized_alpha-changed-regional-capacity-gy",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "quad_q1-time-series-generalized_alpha-changed-unused-reaction-gy",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "quad_q1-time-series-generalized_alpha-changed-regional-reaction-constant",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "quad_q1-time-series-generalized_alpha-changed-robin-constant",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "quad_q1-time-series-generalized_alpha-changed-robin-gradient",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "quad_q1-time-series-generalized_alpha-added-unused-future-knot",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "quad_q1-time-series-generalized_alpha-removed-initial-table-same-initial-value",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "quad_q1-time-series-generalized_alpha-removed-source-region",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "quad_q1-time-series-generalized_alpha-changed-boundary-kind",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "tri_p2-time-series-bdf2",
+      "ranks": 2,
+      "scheme": "bdf2",
+      "accepted_times": [
+        0.03,
+        0.04,
+        0.06,
+        0.09,
+        0.1,
+        0.15,
+        0.18,
+        0.2
+      ],
+      "time_orders": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        2,
+        1
+      ],
+      "checkpoint_time": 0.04,
+      "unused_source_and_material_defaults": true,
+      "initial_only_knot_excluded": 0.025,
+      "unused_default_source_knot_included": 0.06,
+      "future_knot_excluded": 0.5,
+      "partial_comparisons": [
+        {
+          "max_abs": 0.0,
+          "scalar_pairs": 25,
+          "tolerance": 2e-08
+        },
+        {
+          "max_abs": 0.0,
+          "scalar_pairs": 25,
+          "tolerance": 2e-08
+        }
+      ],
+      "partial_history": {
+        "max_abs": 0.0,
+        "scalar_pairs": 20,
+        "tolerance": 2e-09
+      },
+      "restored_comparisons": [
+        {
+          "variant": "restored",
+          "fields": [
+            {
+              "max_abs": 0.0,
+              "scalar_pairs": 25,
+              "tolerance": 2e-08
+            },
+            {
+              "max_abs": 0.0,
+              "scalar_pairs": 25,
+              "tolerance": 2e-08
+            },
+            {
+              "max_abs": 0.0,
+              "scalar_pairs": 25,
+              "tolerance": 2e-08
+            },
+            {
+              "max_abs": 0.0,
+              "scalar_pairs": 25,
+              "tolerance": 2e-08
+            },
+            {
+              "max_abs": 0.0,
+              "scalar_pairs": 25,
+              "tolerance": 2e-08
+            },
+            {
+              "max_abs": 0.0,
+              "scalar_pairs": 25,
+              "tolerance": 2e-08
+            }
+          ],
+          "history": {
+            "max_abs": 0.0,
+            "scalar_pairs": 60,
+            "tolerance": 2e-09
+          }
+        },
+        {
+          "variant": "normalized-names-events-and-signed-zero",
+          "fields": [
+            {
+              "max_abs": 0.0,
+              "scalar_pairs": 25,
+              "tolerance": 2e-08
+            },
+            {
+              "max_abs": 0.0,
+              "scalar_pairs": 25,
+              "tolerance": 2e-08
+            },
+            {
+              "max_abs": 0.0,
+              "scalar_pairs": 25,
+              "tolerance": 2e-08
+            },
+            {
+              "max_abs": 0.0,
+              "scalar_pairs": 25,
+              "tolerance": 2e-08
+            },
+            {
+              "max_abs": 0.0,
+              "scalar_pairs": 25,
+              "tolerance": 2e-08
+            },
+            {
+              "max_abs": 0.0,
+              "scalar_pairs": 25,
+              "tolerance": 2e-08
+            }
+          ],
+          "history": {
+            "max_abs": 0.0,
+            "scalar_pairs": 60,
+            "tolerance": 2e-09
+          }
+        }
+      ],
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "tri_p2-time-series-bdf2-changed-region-constant",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "tri_p2-time-series-bdf2-changed-region-cubic",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "tri_p2-time-series-bdf2-changed-region-knot-time",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "tri_p2-time-series-bdf2-changed-region-first-factor",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "tri_p2-time-series-bdf2-changed-region-knot-factor",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "tri_p2-time-series-bdf2-changed-region-future-time",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "tri_p2-time-series-bdf2-changed-region-future-factor",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "tri_p2-time-series-bdf2-changed-unused-source-cubic",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "tri_p2-time-series-bdf2-changed-unused-source-future-time",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "tri_p2-time-series-bdf2-changed-unused-source-future-factor",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "tri_p2-time-series-bdf2-changed-initial-cubic",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "tri_p2-time-series-bdf2-changed-initial-first-factor",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "tri_p2-time-series-bdf2-changed-initial-unvisited-time",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "tri_p2-time-series-bdf2-changed-initial-unvisited-factor",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "tri_p2-time-series-bdf2-changed-dirichlet-factor",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "tri_p2-time-series-bdf2-changed-neumann-factor",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "tri_p2-time-series-bdf2-changed-robin-factor",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "tri_p2-time-series-bdf2-changed-exponential-robin-rate",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "tri_p2-time-series-bdf2-changed-unused-diffusion-gx",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "tri_p2-time-series-bdf2-changed-regional-diffusion-gy",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "tri_p2-time-series-bdf2-changed-unused-capacity-gx",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "tri_p2-time-series-bdf2-changed-regional-capacity-gy",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "tri_p2-time-series-bdf2-changed-unused-reaction-gy",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "tri_p2-time-series-bdf2-changed-regional-reaction-constant",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "tri_p2-time-series-bdf2-changed-robin-constant",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "tri_p2-time-series-bdf2-changed-robin-gradient",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "tri_p2-time-series-bdf2-added-unused-future-knot",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "tri_p2-time-series-bdf2-removed-initial-table-same-initial-value",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "tri_p2-time-series-bdf2-removed-source-region",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "tri_p2-time-series-bdf2-changed-boundary-kind",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "quad_q1-time-series-generalized_alpha-invalid-table-null",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "time_series",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "quad_q1-time-series-generalized_alpha-invalid-table-scalar",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "time_series",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "quad_q1-time-series-generalized_alpha-invalid-table-mapping",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "time_series",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "quad_q1-time-series-generalized_alpha-invalid-table-empty",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "time_series",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "quad_q1-time-series-generalized_alpha-invalid-table-single-sample",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "time_series",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "quad_q1-time-series-generalized_alpha-invalid-table-flat-pair",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "time_series",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "quad_q1-time-series-generalized_alpha-invalid-table-scalar-row",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "time_series",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "quad_q1-time-series-generalized_alpha-invalid-table-short-row",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "time_series",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "quad_q1-time-series-generalized_alpha-invalid-table-long-row",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "time_series",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "quad_q1-time-series-generalized_alpha-invalid-table-nested-value",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "time_series",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "quad_q1-time-series-generalized_alpha-invalid-table-positive-start",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "time_series",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "quad_q1-time-series-generalized_alpha-invalid-table-negative-start",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "time_series",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "quad_q1-time-series-generalized_alpha-invalid-table-negative-later-time",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "time_series",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "quad_q1-time-series-generalized_alpha-invalid-table-repeated-time",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "time_series",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "quad_q1-time-series-generalized_alpha-invalid-table-decreasing-time",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "time_series",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "quad_q1-time-series-generalized_alpha-invalid-table-nan-time",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "time_series",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "quad_q1-time-series-generalized_alpha-invalid-table-infinite-time",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "time_series",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "quad_q1-time-series-generalized_alpha-invalid-table-nan-factor",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "time_series",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "quad_q1-time-series-generalized_alpha-invalid-table-infinite-factor",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "time_series",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "quad_q1-time-series-generalized_alpha-invalid-table-text-time",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "bad conversion",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "quad_q1-time-series-generalized_alpha-invalid-table-text-factor",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "bad conversion",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "quad_q1-time-series-generalized_alpha-rate-table-conflict-source-0.0",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "time_series and rate are mutually exclusive",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "quad_q1-time-series-generalized_alpha-rate-table-conflict-source--0.7",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "time_series and rate are mutually exclusive",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "quad_q1-time-series-generalized_alpha-rate-table-conflict-initial-0.0",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "time_series and rate are mutually exclusive",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "quad_q1-time-series-generalized_alpha-rate-table-conflict-initial--0.7",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "time_series and rate are mutually exclusive",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "quad_q1-time-series-generalized_alpha-rate-table-conflict-region-0.0",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "time_series and rate are mutually exclusive",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "quad_q1-time-series-generalized_alpha-rate-table-conflict-region--0.7",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "time_series and rate are mutually exclusive",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "quad_q1-time-series-generalized_alpha-rate-table-conflict-dirichlet-0.0",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "time_series and rate are mutually exclusive",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "quad_q1-time-series-generalized_alpha-rate-table-conflict-dirichlet--0.7",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "time_series and rate are mutually exclusive",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "quad_q1-time-series-generalized_alpha-rate-table-conflict-neumann-0.0",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "time_series and rate are mutually exclusive",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "quad_q1-time-series-generalized_alpha-rate-table-conflict-neumann--0.7",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "time_series and rate are mutually exclusive",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "quad_q1-time-series-generalized_alpha-rate-table-conflict-robin-0.0",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "time_series and rate are mutually exclusive",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "quad_q1-time-series-generalized_alpha-rate-table-conflict-robin--0.7",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "time_series and rate are mutually exclusive",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "quad_q1-time-series-generalized_alpha-duplicate-time-series-key",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Duplicate key: scalar2d.source.time_series",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "initial-only-table-quad_q1",
+      "ranks": 2,
+      "scheme": "generalized_alpha",
+      "only_initial_function_has_table": true,
+      "no_table_knots_scheduled": true,
+      "partial_comparisons": [
+        {
+          "max_abs": 0.0,
+          "scalar_pairs": 18,
+          "tolerance": 2e-09
+        },
+        {
+          "max_abs": 0.0,
+          "scalar_pairs": 18,
+          "tolerance": 2e-09
+        }
+      ],
+      "partial_history": {
+        "max_abs": 0.0,
+        "scalar_pairs": 24,
+        "tolerance": 2e-09
+      },
+      "restored_comparisons": [
+        {
+          "variant": "restored",
+          "fields": [
+            {
+              "max_abs": 0.0,
+              "scalar_pairs": 18,
+              "tolerance": 2e-09
+            },
+            {
+              "max_abs": 0.0,
+              "scalar_pairs": 18,
+              "tolerance": 2e-09
+            }
+          ],
+          "history": {
+            "max_abs": 0.0,
+            "scalar_pairs": 24,
+            "tolerance": 2e-09
+          }
+        }
+      ],
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "initial-only-table-quad_q1-removed-only-table-same-initial-value",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "initial-only-table-quad_q1-changed-only-table-future-factor",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "initial-only-table-tri_p2",
+      "ranks": 2,
+      "scheme": "bdf2",
+      "only_initial_function_has_table": true,
+      "no_table_knots_scheduled": true,
+      "partial_comparisons": [
+        {
+          "max_abs": 0.0,
+          "scalar_pairs": 25,
+          "tolerance": 2e-08
+        },
+        {
+          "max_abs": 0.0,
+          "scalar_pairs": 25,
+          "tolerance": 2e-08
+        }
+      ],
+      "partial_history": {
+        "max_abs": 0.0,
+        "scalar_pairs": 20,
+        "tolerance": 2e-09
+      },
+      "restored_comparisons": [
+        {
+          "variant": "restored",
+          "fields": [
+            {
+              "max_abs": 0.0,
+              "scalar_pairs": 25,
+              "tolerance": 2e-08
+            },
+            {
+              "max_abs": 0.0,
+              "scalar_pairs": 25,
+              "tolerance": 2e-08
+            }
+          ],
+          "history": {
+            "max_abs": 0.0,
+            "scalar_pairs": 20,
+            "tolerance": 2e-09
+          }
+        }
+      ],
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "initial-only-table-tri_p2-removed-only-table-same-initial-value",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "initial-only-table-tri_p2-changed-only-table-future-factor",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Checkpoint mesh/partition/physics mismatch",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "singleton-table-tri_p1-finite-table-stage-product-overflow",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Non-finite scalar function",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "singleton-table-tri_p1-collective-error",
+      "ranks": 2,
+      "failing_rank": 1,
+      "source_cells_by_rank": [
+        0,
+        1
+      ],
+      "finite_polynomial_constant": 1e+308,
+      "finite_time_factor": 4.0,
+      "evaluation_time": 0.03,
+      "source_at_initial_time": 0.0,
+      "no_failed_step_published": true
+    },
+    {
+      "case": "singleton-table-tri_p2-finite-table-stage-product-overflow",
+      "ranks": 2,
+      "rejected": true,
+      "expected_error": "Non-finite P2 input function",
+      "original_checkpoint_output_partition_unchanged": true
+    },
+    {
+      "case": "singleton-table-tri_p2-collective-error",
+      "ranks": 2,
+      "failing_rank": 1,
+      "source_cells_by_rank": [
+        0,
+        1
+      ],
+      "finite_polynomial_constant": 1e+308,
+      "finite_time_factor": 4.0,
+      "evaluation_time": 0.03,
+      "source_at_initial_time": 0.0,
+      "no_failed_step_published": true
+    }
+  ]
+}

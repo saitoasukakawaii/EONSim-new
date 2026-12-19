@@ -1,0 +1,74 @@
+{
+  "job": 852,
+  "last_publication": "/home/shuoxing/workspace/EONSim-fsi-val-01-production.DVN0v9sH/runs/a82ca9d839f7e8a780e71fabab9af6aae99dec7e/phase-20/step-020-job-852/publication.json",
+  "last_publication_sha256": "5b64e84bbd75eeff0888ad964f60462328ef6865870dfc66bca008b082c38d41",
+  "schema": "fsi-val01-phase-publication-v1",
+  "source_sha": "a82ca9d839f7e8a780e71fabab9af6aae99dec7e",
+  "step": 20,
+  "step_publications": [
+    {
+      "path": "/home/shuoxing/workspace/EONSim-fsi-val-01-production.DVN0v9sH/runs/a82ca9d839f7e8a780e71fabab9af6aae99dec7e/phase-20/step-005-job-852/publication.json",
+      "sha256": "d0ef37feb94950cbcce129324aa59838122a99b297c698ee0a275c10f5305892"
+    },
+    {
+      "path": "/home/shuoxing/workspace/EONSim-fsi-val-01-production.DVN0v9sH/runs/a82ca9d839f7e8a780e71fabab9af6aae99dec7e/phase-20/step-006-job-852/publication.json",
+      "sha256": "4be56c4b2e23a22bca205ef7c0dcd87fe402233e3df64f02a64473dfdb168d30"
+    },
+    {
+      "path": "/home/shuoxing/workspace/EONSim-fsi-val-01-production.DVN0v9sH/runs/a82ca9d839f7e8a780e71fabab9af6aae99dec7e/phase-20/step-007-job-852/publication.json",
+      "sha256": "1e21b928af24a71f411bca224f13fa625e88770d4299513a8e7024dc4db54a0d"
+    },
+    {
+      "path": "/home/shuoxing/workspace/EONSim-fsi-val-01-production.DVN0v9sH/runs/a82ca9d839f7e8a780e71fabab9af6aae99dec7e/phase-20/step-008-job-852/publication.json",
+      "sha256": "3ff76ec74ffd2a9bee78610f5cf55659f5f9e78b9db2803404fd42597cba83f0"
+    },
+    {
+      "path": "/home/shuoxing/workspace/EONSim-fsi-val-01-production.DVN0v9sH/runs/a82ca9d839f7e8a780e71fabab9af6aae99dec7e/phase-20/step-009-job-852/publication.json",
+      "sha256": "07526a0eddfa0829ff034a05d170d4dcb70513a94c8e6cbc876eb4ca9adcbe31"
+    },
+    {
+      "path": "/home/shuoxing/workspace/EONSim-fsi-val-01-production.DVN0v9sH/runs/a82ca9d839f7e8a780e71fabab9af6aae99dec7e/phase-20/step-010-job-852/publication.json",
+      "sha256": "737c8f4869942664e89d5f60ee2c4d0478c7780fc8ecfd846fc0123592c76c0b"
+    },
+    {
+      "path": "/home/shuoxing/workspace/EONSim-fsi-val-01-production.DVN0v9sH/runs/a82ca9d839f7e8a780e71fabab9af6aae99dec7e/phase-20/step-011-job-852/publication.json",
+      "sha256": "c834122b85e15e87603ee59f56d9df2cc623b63ba81baf0153d7b8e229abf6fa"
+    },
+    {
+      "path": "/home/shuoxing/workspace/EONSim-fsi-val-01-production.DVN0v9sH/runs/a82ca9d839f7e8a780e71fabab9af6aae99dec7e/phase-20/step-012-job-852/publication.json",
+      "sha256": "97615aed117cec59c76173bb1d43a7df4502bad28ec3c43e816a362ba657fe83"
+    },
+    {
+      "path": "/home/shuoxing/workspace/EONSim-fsi-val-01-production.DVN0v9sH/runs/a82ca9d839f7e8a780e71fabab9af6aae99dec7e/phase-20/step-013-job-852/publication.json",
+      "sha256": "77ec385761280ba423e3be838646f85a6781aef4ea1b6d7ecabd694959f3b00f"
+    },
+    {
+      "path": "/home/shuoxing/workspace/EONSim-fsi-val-01-production.DVN0v9sH/runs/a82ca9d839f7e8a780e71fabab9af6aae99dec7e/phase-20/step-014-job-852/publication.json",
+      "sha256": "a97c4a1d190678b7031d9aedcca1c43ad75d322f9e2fb49916c244f3fd730e40"
+    },
+    {
+      "path": "/home/shuoxing/workspace/EONSim-fsi-val-01-production.DVN0v9sH/runs/a82ca9d839f7e8a780e71fabab9af6aae99dec7e/phase-20/step-015-job-852/publication.json",
+      "sha256": "98e379dd4c89a7fdadb9bb09428d54f4b341da713a9493d794d8b06efc2194ed"
+    },
+    {
+      "path": "/home/shuoxing/workspace/EONSim-fsi-val-01-production.DVN0v9sH/runs/a82ca9d839f7e8a780e71fabab9af6aae99dec7e/phase-20/step-016-job-852/publication.json",
+      "sha256": "106efeb02bdd2c536a638942932414695eaee023a1817b6d2a594f666aa56119"
+    },
+    {
+      "path": "/home/shuoxing/workspace/EONSim-fsi-val-01-production.DVN0v9sH/runs/a82ca9d839f7e8a780e71fabab9af6aae99dec7e/phase-20/step-017-job-852/publication.json",
+      "sha256": "a478b37babb68713dd28d48ae8bd2716d63707848496863f06a0f9fddf98bbc5"
+    },
+    {
+      "path": "/home/shuoxing/workspace/EONSim-fsi-val-01-production.DVN0v9sH/runs/a82ca9d839f7e8a780e71fabab9af6aae99dec7e/phase-20/step-018-job-852/publication.json",
+      "sha256": "dbfe65ce931e2b1a4401f43556c31d6f43e2e2d0e64af268c5ccb6b8c195a1ed"
+    },
+    {
+      "path": "/home/shuoxing/workspace/EONSim-fsi-val-01-production.DVN0v9sH/runs/a82ca9d839f7e8a780e71fabab9af6aae99dec7e/phase-20/step-019-job-852/publication.json",
+      "sha256": "dd7777f7ba96d8f348c5e285ef84cdc018b4020effd0274b38e1f40216005d98"
+    },
+    {
+      "path": "/home/shuoxing/workspace/EONSim-fsi-val-01-production.DVN0v9sH/runs/a82ca9d839f7e8a780e71fabab9af6aae99dec7e/phase-20/step-020-job-852/publication.json",
+      "sha256": "5b64e84bbd75eeff0888ad964f60462328ef6865870dfc66bca008b082c38d41"
+    }
+  ]
+}

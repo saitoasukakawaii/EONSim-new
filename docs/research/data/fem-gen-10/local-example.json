@@ -1,0 +1,13 @@
+{
+  "checks": "cubic-data-real-mixed-example",
+  "status": "passed",
+  "binary": "/workspace/scratch/8ef7e52acc1f/EONSim-new/build/release/eonsim",
+  "binary_sha256": "65ee3848297ae640f86a393f7039059e85d74f2524d4c26ada496a1001bef725",
+  "commands": [
+    {"argv":["/workspace/scratch/8ef7e52acc1f/EONSim-new/build/release/eonsim","-case","/workspace/scratch/8ef7e52acc1f/EONSim-new/build/fem-gen-10/cubic-example/cubic_data.yaml","-prepare","/workspace/scratch/8ef7e52acc1f/EONSim-new/build/fem-gen-10/cubic-example/part","-parts","2"],"log":"/workspace/scratch/8ef7e52acc1f/EONSim-new/build/fem-gen-10/cubic-example/prepare.log","expected_error":null,"returncode":0,"status":"passed"},
+    {"argv":["/workspace/scratch/0d5888815205/eonsim-deps/petsc-3.23.7/bin/mpiexec","-n","2","/workspace/scratch/8ef7e52acc1f/EONSim-new/build/release/eonsim","-case","/workspace/scratch/8ef7e52acc1f/EONSim-new/build/fem-gen-10/cubic-example/cubic_data.yaml","-partition","/workspace/scratch/8ef7e52acc1f/EONSim-new/build/fem-gen-10/cubic-example/part"],"log":"/workspace/scratch/8ef7e52acc1f/EONSim-new/build/fem-gen-10/cubic-example/run.log","expected_error":null,"returncode":0,"status":"passed"}
+  ],
+  "results": [
+    {"case":"real-cubic-data-yaml","ranks":2,"cells":24,"triangles":16,"quadrilaterals":8,"vertices":25,"input_sha256":"b39ac27725ffc52f6c0f0062de05c6ba0cb3b81b316e0e8ae9007de5164520b5","mesh_sha256":"c5db664894c85b374e42ac4995568d68ca41311e5eeb37fb97fc795a02226309","independent_dense_comparison":{"max_abs":7.210676500335467e-12,"scalar_pairs":25,"tolerance":2e-09},"integral":3.777846512838877,"continuum_integral":3.75,"integral_discretization_difference":0.027846512838876958,"boundary_integrals":{"natural_load":56.18750000000001,"robin_exchange":16.705379621572643},"output_hashes":{"cubic_data_rank0_boundary.vtu":"655acce82ddf03b91634eff282771dcf02abda562d4b0eea81bf2c15b9ffb525","cubic_data_rank1.vtu":"d1b7ca7cdd12fa591291b86153ab33e65fc249dbd10821a12bb61b46bbac944f","cubic_data_rank0.vtu":"52d3bbdd400e70a637e5e37b8c792ef31fb75c3b737e7f7ec67412554bb342c9","cubic_data_rank1_boundary.vtu":"00c21e0df670ac59acacecd505f71440fd5572181322f94d051397ffe593d646"}}
+  ]
+}

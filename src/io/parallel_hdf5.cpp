@@ -1,3 +1,4 @@
+#include "../core/collective_stage.hpp"
 #include "parallel_hdf5.hpp"
 #include <hdf5.h>
 
@@ -51,18 +52,8 @@ std::map<std::filesystem::path,std::filesystem::path> published_payloads;
 // Local validation, allocation and rank-zero publication must finish on every
 // rank before the next collective HDF5 call. No rank returns early on an error.
 template<class Work> void local_stage(MPI_Comm comm,const char* phase,const Work& work) {
-    int rank; MPI_Comm_rank(comm,&rank);
-    std::string error;
-    try {work();} catch(const std::exception& e) {error=e.what();}
-    int failed=error.empty()?std::numeric_limits<int>::max():rank,first=0;
-    MPI_Allreduce(&failed,&first,1,MPI_INT,MPI_MIN,comm);
-    if(first==std::numeric_limits<int>::max()) return;
-    int length=static_cast<int>(std::min<std::size_t>(error.size(),4096));
-    MPI_Bcast(&length,1,MPI_INT,first,comm);
-    error.resize(length);MPI_Bcast(error.data(),length,MPI_CHAR,first,comm);
-    throw std::runtime_error(std::string("Parallel HDF5 ")+phase+" failed on rank "+std::to_string(first)+": "+error);
+    collective::local_stage(comm,std::string("Parallel HDF5 ")+phase,work);
 }
-
 void broadcast_string(MPI_Comm comm,int rank,std::string& value) {
     int length=rank==0?static_cast<int>(value.size()):0;
     MPI_Bcast(&length,1,MPI_INT,0,comm);
@@ -260,8 +251,13 @@ void write_parallel_hdf5(MPI_Comm comm,const std::filesystem::path& path,
     local_stage(comm,"schema agreement",[&] {if(schema!=expected)throw std::runtime_error("Output path, dimensions or fields differ across ranks");});
     const std::array<Count,5> counts{{mesh.owned_nodes,volume.ids.size(),volume.connectivity.size(),faces.ids.size(),faces.connectivity.size()}};
     std::array<Count,5> begins{},totals{};
-    MPI_Exscan(counts.data(),begins.data(),5,MPI_UINT64_T,MPI_SUM,comm);if(rank==0)begins.fill(0);
-    MPI_Allreduce(counts.data(),totals.data(),5,MPI_UINT64_T,MPI_SUM,comm);
+    // The prefix and global sizes are independent. Keep counts immutable
+    // until both operations complete, including on ranks with no cells.
+    MPI_Request offsets=MPI_REQUEST_NULL;
+    collective::check(comm,MPI_Iexscan(counts.data(),begins.data(),5,MPI_UINT64_T,MPI_SUM,comm,&offsets));
+    collective::check(comm,MPI_Allreduce(counts.data(),totals.data(),5,MPI_UINT64_T,MPI_SUM,comm));
+    collective::check(comm,MPI_Wait(&offsets,MPI_STATUS_IGNORE));
+    if(rank==0)begins.fill(0);
     local_stage(comm,"ownership coverage",[&] {
         if(begins[0]!=static_cast<Count>(mesh.owned_begin)||totals[0]!=static_cast<Count>(mesh.global_nodes))
             throw std::runtime_error("Owned points do not cover the global HDF5 dataset exactly once");

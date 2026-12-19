@@ -1,0 +1,22 @@
+# Copy this file and layered_capacity.msh into a writable run directory.
+# Unit square, insulated boundary, r=1 on the left and r=4 on the right.
+# Steady balance: integral(r*u) = integral(source) = 1. The field is not uniform.
+# Positive reaction fixes the physical mean despite the all-Neumann boundary.
+mesh: layered_capacity.msh
+output: layered_reaction.vtu
+scalar2d:
+  mode: poisson
+  degree: 1
+  diffusivity: [[3, 1], [1, 2]]
+  reaction: 1
+  reaction_regions:
+    right_material: 4
+  source: 1
+  boundaries:
+    - {region: left, type: neumann, value: 0}
+    - {region: right, type: neumann, value: 0}
+    - {region: bottom, type: neumann, value: 0}
+    - {region: top, type: neumann, value: 0}
+solver:
+  relative_tolerance: 1.0e-11
+  absolute_tolerance: 1.0e-12

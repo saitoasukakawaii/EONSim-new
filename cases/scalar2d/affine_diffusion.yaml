@@ -1,0 +1,33 @@
+# Copy this file and layered_capacity.msh into a writable run directory.
+# Mixed Tri3/P1 and Quad4/Q1 on the unit square; exact u=1+x+2*y.
+# K=K0+x*Gx+y*Gy is SPD throughout this physical-XY domain.
+# K*grad(u)=(5+1.4*x+0.7*y, 5+1.2*x+2.1*y), hence source=-3.5.
+# Neumann/Robin values are outward conormal data; Robin adds 0.75*u.
+mesh: layered_capacity.msh
+output: affine_diffusion.vtu
+scalar2d:
+  mode: poisson
+  degree: 1
+  diffusivity:
+    constant: [[3, 1], [1, 2]]
+    gradient:
+      - [[1, 0.2], [0.2, 0.5]]
+      - [[0.5, 0.1], [0.1, 1]]
+  source: -3.5
+  boundaries:
+    - region: left
+      type: dirichlet
+      value: {polynomial: [1, 1, 2, 0, 0, 0]}
+    - region: bottom
+      type: neumann
+      value: {polynomial: [-5, -1.2, -2.1, 0, 0, 0]}
+    - region: top
+      type: neumann
+      value: {polynomial: [5, 1.2, 2.1, 0, 0, 0]}
+    - region: right
+      type: robin
+      coefficient: 0.75
+      value: {polynomial: [5.75, 2.15, 2.2, 0, 0, 0]}
+solver:
+  relative_tolerance: 1.0e-11
+  absolute_tolerance: 1.0e-12

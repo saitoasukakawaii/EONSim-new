@@ -37,6 +37,8 @@ struct MonolithicFsiMgStats {
     double coarse_krylov_max_residual_ratio=0.;
     /// Orthonormal rigid-body near modes attached to optional ragged structural A_ss; not an exact nullspace.
     PetscInt solid_near_null_modes=0;
+    /// Lifetime basis constructions, including generations where constraints remove all modes.
+    PetscInt solid_near_null_builds=0;
     bool single_precision=false,native_fp32=false,field_scaling=false,fsi_candidates=false,w_cycle=false,k_cycle=false;
     bool pressure_supremizers=false,saddle_point=false,divergence_preserving=false,divergence_commuting=false,matrix_free_fine=false;
     bool distributed_aggregation=false,adaptive_hierarchy=false,reuse_hierarchy=false;
@@ -58,7 +60,11 @@ void validate_monolithic_fsi_mg_options(MPI_Comm comm,const std::string& prefix)
  * Every Galerkin operator includes fluid velocity, pressure, structural and ALE
  * couplings. Physical candidate modes are retained by local rank-revealing QR;
  * aggregate-local low normal-energy eigenvectors enrich their span. Optional
- * constrained energy descent minimizes ||D_row^-1 J P||_F while preserving
+ * complement_spectral selects low-energy directions in the orthogonal complement
+ * of the retained aggregate basis (primal only on typed saddle levels).
+ * Its spectral_tolerance is relative to the largest eigenvalue in that
+ * complement. The coarse-row and mode budgets also apply in this mode.
+ * Optional constrained energy descent minimizes ||D_row^-1 J P||_F while preserving
  * P N_coarse=N_fine and fixed rank-revealing interpolation anchor rows. These
  * anchors retain independent spectral columns throughout energy descent.
  * This positive energy does not assert that J is SPD or
