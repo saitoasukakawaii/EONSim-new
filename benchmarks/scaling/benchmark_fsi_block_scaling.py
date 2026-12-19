@@ -585,7 +585,7 @@ def main():
                                  (ROOT / 'cases/fsi/generate_domains.py',
                                   Path(assembly.__file__),
                                   ROOT / 'tests/verify_fsi_block_efficiency.py')},
-                  environment=environment, cpu_affinity=sorted(os.sched_getaffinity(0)),
+                  environment=environment, cpu_affinity=sorted(os.sched_getaffinity(0)) if hasattr(os,'sched_getaffinity') else None,
                   steps=args.steps, timing_repeats=args.timing_repeats,
                   per_command_timeout_seconds=args.timeout, modes=['direct', *args.modes],
                   linear_gate='1e-12 + 1e-10 * rhs_norm',

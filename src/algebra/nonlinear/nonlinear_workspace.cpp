@@ -77,8 +77,8 @@ void NonlinearSystem::Workspace::initialize(MPI_Comm comm,const AlgebraLayout& l
             reinterpret_cast<void(*)(void)>(matrix_free_multiply)));
         EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-nonlinear_matrix_free_pc_interval",&assembled_pc_interval,nullptr));
         PetscInt low=0,high=0;
-        MPI_Allreduce(&assembled_pc_interval,&low,1,MPIU_INT,MPI_MIN,comm);
-        MPI_Allreduce(&assembled_pc_interval,&high,1,MPIU_INT,MPI_MAX,comm);
+        collective::check(comm,MPI_Allreduce(&assembled_pc_interval,&low,1,MPIU_INT,MPI_MIN,comm));
+        collective::check(comm,MPI_Allreduce(&assembled_pc_interval,&high,1,MPIU_INT,MPI_MAX,comm));
         if(low!=high||low<1||high>1000) throw std::runtime_error("Matrix-free P interval must be identical and between 1 and 1000");
     }
     EONSIM_PETSC(SNESSetJacobian(snes.get(),matrix_free?action_matrix.get():j,j,jacobian,&callbacks));
@@ -93,8 +93,10 @@ void NonlinearSystem::Workspace::initialize(MPI_Comm comm,const AlgebraLayout& l
         EONSIM_PETSC(KSPSetTolerances(ksp,1e-9,1e-13,PETSC_DEFAULT,500));
     }
     block=PETSC_FALSE; schur=PETSC_FALSE;
+    PetscBool vector_schur=PETSC_FALSE;
     char recipe_option[32]{}; PetscBool recipe_set=PETSC_FALSE;
     collective::local_stage(comm,"Nonlinear PC options",[&] {
+        EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-schur_velocity_block3",&vector_schur,nullptr));
         EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-schur_pc",&schur,nullptr));
         EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-block_pc",&block,nullptr));
         EONSIM_PETSC(PetscOptionsGetString(nullptr,nullptr,"-pc_recipe",recipe_option,sizeof(recipe_option),&recipe_set));
@@ -106,9 +108,11 @@ void NonlinearSystem::Workspace::initialize(MPI_Comm comm,const AlgebraLayout& l
     // Library clients bypass the CLI. Check positive and negative votes in
     // one round before any rank creates a fieldsplit or report callback.
     const bool conflict=(block&&schur)||(semantic&&(block||schur));
-    const int mode[]={conflict,semantic,!semantic,block,!block,schur,!schur,report,!report,rank_report,!rank_report};
-    int flags[11]{};
-    collective::check(comm,MPI_Allreduce(mode,flags,11,MPI_INT,MPI_MAX,comm));
+    const int mode[]={conflict,semantic,!semantic,block,!block,schur,!schur,report,!report,rank_report,!rank_report,vector_schur,!vector_schur};
+    int flags[13]{};
+    collective::check(comm,MPI_Allreduce(mode,flags,13,MPI_INT,MPI_MAX,comm));
+    if(flags[11]&&flags[12]) throw std::runtime_error("Schur velocity block3 option differs between ranks");
+    if(flags[11]&&flags[6]) throw std::runtime_error("Schur velocity block3 requires -schur_pc");
     if(flags[0]) throw std::runtime_error("Choose only one PC recipe, block_pc or schur_pc");
     if(flags[1]&&flags[2]) throw std::runtime_error("PC recipe enablement differs between ranks");
     if((flags[3]&&flags[4])||(flags[5]&&flags[6]))
@@ -131,7 +135,7 @@ void NonlinearSystem::Workspace::initialize(MPI_Comm comm,const AlgebraLayout& l
         interface_option=interface_option||found;
     }
     int unused=!semantic&&(nodal_option||velocity_option||structure_option||coarse_option||aggregate_option||port_option||interface_option),any_unused=0;
-    MPI_Allreduce(&unused,&any_unused,1,MPI_INT,MPI_MAX,comm);
+    collective::check(comm,MPI_Allreduce(&unused,&any_unused,1,MPI_INT,MPI_MAX,comm));
     if(any_unused) throw std::runtime_error("pc_plan Schur, velocity and structure options require -pc_recipe");
     if(semantic) plan=make_pc_plan(comm,l,recipe);
     if(block||schur||semantic) {
@@ -139,6 +143,23 @@ void NonlinearSystem::Workspace::initialize(MPI_Comm comm,const AlgebraLayout& l
         EONSIM_PETSC(KSPSetTolerances(ksp,1e-9,1e-13,PETSC_DEFAULT,500));
         EONSIM_PETSC(PCSetType(pc,PCFIELDSPLIT));
         EONSIM_PETSC(PCFieldSplitSetType(pc,PC_COMPOSITE_MULTIPLICATIVE));
+    }
+    // Divergent outer methods may enter incompatible collectives during setup.
+    {
+        const char* keys[]={"-ksp_type","-ksp_pc_side","-ksp_norm_type","-ksp_rtol",
+                            "-ksp_atol","-ksp_divtol","-ksp_max_it","-ksp_gmres_restart"};
+        constexpr auto count=sizeof(keys)/sizeof(*keys);
+        char local[count][128]{},root[count][128]{};
+        int bad=0;
+        for(size_t i=0;i<count;++i) {
+            EONSIM_PETSC(PetscOptionsGetString(nullptr,nullptr,keys[i],local[i],sizeof(local[i]),nullptr));
+            bad|=std::strlen(local[i])==sizeof(local[i])-1;
+        }
+        std::memcpy(root,local,sizeof(root));
+        collective::check(comm,MPI_Bcast(root,sizeof(root),MPI_CHAR,0,comm));
+        bad|=std::memcmp(root,local,sizeof(root))!=0;
+        collective::check(comm,MPI_Allreduce(MPI_IN_PLACE,&bad,1,MPI_INT,MPI_MAX,comm));
+        if(bad) throw std::runtime_error("Outer KSP options must be identical on all ranks");
     }
     EONSIM_PETSC(SNESSetFromOptions(snes.get()));
     if(semantic) validate_pc_plan_options(comm,ksp,plan);
@@ -190,29 +211,42 @@ void NonlinearSystem::Workspace::initialize(MPI_Comm comm,const AlgebraLayout& l
     if(MPI_Bcast(root_hash,sizeof(root_hash),MPI_CHAR,0,comm)!=MPI_SUCCESS)
         throw std::runtime_error("Linear protocol broadcast failed");
     const bool malformed=has_hash&&(std::strlen(hash)!=64||std::strspn(hash,"0123456789abcdef")!=64);
+    const auto capture_error=PetscOptionsGetInt(nullptr,nullptr,"-linear_operator_step",&diagnostics.operator_step,nullptr);
     const int protocol_bad[]={int(malformed||std::strcmp(root_hash,hash)!=0||
         (diagnostics.componentwise&&!has_hash)),int(diagnostics.componentwise),int(!diagnostics.componentwise),
-        int(has_evidence),int(!has_evidence||!*evidence_prefix),int(linear_report),int(!linear_report)};
-    int protocol_flags[7]{};
-    if(MPI_Allreduce(protocol_bad,protocol_flags,7,MPI_INT,MPI_MAX,comm)!=MPI_SUCCESS)
+        int(has_evidence),int(!has_evidence||!*evidence_prefix),int(linear_report),int(!linear_report),
+        int(capture_error||diagnostics.operator_step<0||(diagnostics.operator_step&&!has_evidence))};
+    int protocol_flags[8]{};
+    if(MPI_Allreduce(protocol_bad,protocol_flags,8,MPI_INT,MPI_MAX,comm)!=MPI_SUCCESS)
         throw std::runtime_error("Linear protocol check failed");
     if(protocol_flags[0]||(protocol_flags[1]&&protocol_flags[2])||(protocol_flags[5]&&protocol_flags[6]))
         throw std::runtime_error("Linear protocol requires a consistent lowercase SHA-256 and diagnostic options");
+    if(protocol_flags[7]) throw std::runtime_error("Operator capture requires a positive step and -linear_evidence_prefix");
     if(protocol_flags[3]) {
+        PetscInt root_step=diagnostics.operator_step;
+        if(MPI_Bcast(&root_step,1,MPIU_INT,0,comm)!=MPI_SUCCESS)
+            throw std::runtime_error("Operator step broadcast failed");
         char root_prefix[PETSC_MAX_PATH_LEN]{};
         std::copy(std::begin(evidence_prefix),std::end(evidence_prefix),root_prefix);
         if(MPI_Bcast(root_prefix,sizeof(root_prefix),MPI_CHAR,0,comm)!=MPI_SUCCESS)
             throw std::runtime_error("Linear evidence prefix broadcast failed");
-        const int different=protocol_flags[4]||std::strcmp(root_prefix,evidence_prefix)!=0;
+        const int different=root_step!=diagnostics.operator_step||protocol_flags[4]||std::strcmp(root_prefix,evidence_prefix)!=0;
         int any_different=0;
         if(MPI_Allreduce(&different,&any_different,1,MPI_INT,MPI_MAX,comm)!=MPI_SUCCESS||any_different)
             throw std::runtime_error("Linear evidence requires the same nonempty path prefix on every rank");
         PetscBool diagonal_scale=PETSC_FALSE;
         EONSIM_PETSC(KSPGetDiagonalScale(ksp,&diagonal_scale));
-        const int scaled=diagonal_scale;
+        // KSPGuess and Knoll may replace the candidate after the pre-solve callback.
+        PetscBool knoll=PETSC_FALSE,guess=PETSC_FALSE,fischer=PETSC_FALSE;
+        if(root_step) {
+            EONSIM_PETSC(KSPGetInitialGuessKnoll(ksp,&knoll));
+            EONSIM_PETSC(PetscOptionsHasName(nullptr,nullptr,"-ksp_guess_type",&guess));
+            EONSIM_PETSC(PetscOptionsHasName(nullptr,nullptr,"-ksp_fischer_guess",&fischer));
+        }
+        const int scaled=diagonal_scale||(root_step&&(matrix_free||knoll||guess||fischer));
         int any_scaled=0;
         if(MPI_Allreduce(&scaled,&any_scaled,1,MPI_INT,MPI_MAX,comm)!=MPI_SUCCESS||any_scaled)
-            throw std::runtime_error("Linear evidence requires unscaled original equations");
+            throw std::runtime_error("Linear evidence requires unscaled original equations and operator capture requires assembled matrices without external guesses");
         diagnostics.evidence_prefix=evidence_prefix;
         linear_report=PETSC_TRUE;
     }
@@ -249,11 +283,11 @@ void NonlinearSystem::Workspace::initialize(MPI_Comm comm,const AlgebraLayout& l
             incompatible=static_cast<PetscBool>(incompatible||found);
         }
         int bad=incompatible||jacobian_lag!=1||preconditioner_lag!=1||reuse_preconditioner||eisenstat_walker,any=0;
-        MPI_Allreduce(&bad,&any,1,MPI_INT,MPI_MAX,comm);
+        collective::check(comm,MPI_Allreduce(&bad,&any,1,MPI_INT,MPI_MAX,comm));
         if(any) throw std::runtime_error("Exact matrix-free action requires fresh Newton linearizations and its own P interval, without SNES FD/MF, manual lag, PC reuse or EW overrides");
         KSPType method=nullptr; EONSIM_PETSC(KSPGetType(ksp,&method));
         bad=!method||(std::strcmp(method,KSPFGMRES)!=0&&std::strcmp(method,KSPPIPEFGMRES)!=0);
-        MPI_Allreduce(&bad,&any,1,MPI_INT,MPI_MAX,comm);
+        collective::check(comm,MPI_Allreduce(&bad,&any,1,MPI_INT,MPI_MAX,comm));
         if(any) throw std::runtime_error("Exact matrix-free operator requires fgmres or pipefgmres");
     }
     PetscInt deflation_capacity=0;

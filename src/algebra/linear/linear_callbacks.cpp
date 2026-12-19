@@ -6,6 +6,8 @@
 #include <algorithm>
 #include <cmath>
 #include <filesystem>
+#include <fstream>
+#include <locale>
 #include <iomanip>
 #include <iostream>
 #include <sstream>
@@ -13,7 +15,64 @@
 
 namespace eonsim::nonlinear_detail {
 namespace {
-void write_linear_evidence(const LinearDiagnostics& diagnostics, Vec rhs, Vec correction, Vec action) {
+// Sparse owner rows for one requested physical step. A complete capture
+// also requires the unchanged four-vector file, published last.
+void write_operator_rows(const LinearDiagnostics& d,KSP ksp,const std::string& path,int rank) {
+    MPI_Comm comm=d.fields->comm;
+    const auto target=path+".rank-"+std::to_string(rank)+".rows";
+    const auto partial=target+".partial";
+    auto agree=[&](bool ok) {
+        int local=ok,all=0;
+        if(MPI_Allreduce(&local,&all,1,MPI_INT,MPI_MIN,comm)!=MPI_SUCCESS||!all)
+            throw std::runtime_error("Incomplete linear operator capture: "+path);
+    };
+    Mat a=nullptr,p=nullptr;
+    EONSIM_PETSC(KSPGetOperators(ksp,&a,&p));
+    bool ok=true;
+    try {
+        if(std::filesystem::exists(target)||std::filesystem::exists(partial))
+            throw std::runtime_error("Refusing to replace operator evidence");
+        PetscInt lo,hi,n;
+        EONSIM_PETSC(VecGetOwnershipRange(d.initial_guess.get(),&lo,&hi));
+        EONSIM_PETSC(VecGetSize(d.initial_guess.get(),&n));
+        std::ofstream out(partial);
+        out.imbue(std::locale::classic());
+        out<<std::setprecision(17)<<"EONSimRows1 "<<n<<" "<<lo<<" "<<hi<<" "<<(p==a)<<"\n";
+        const PetscScalar* guess=nullptr;
+        EONSIM_PETSC(VecGetArrayRead(d.initial_guess.get(),&guess));
+        for(PetscInt i=lo;i<hi;++i) out<<guess[i-lo]<<"\n";
+        EONSIM_PETSC(VecRestoreArrayRead(d.initial_guess.get(),&guess));
+        auto emit=[&](Mat matrix) {
+            PetscInt first,last,m,k;
+            PetscBool supported=PETSC_FALSE,assembled=PETSC_FALSE;
+            EONSIM_PETSC(MatHasOperation(matrix,MATOP_GET_ROW,&supported));
+            EONSIM_PETSC(MatAssembled(matrix,&assembled));
+            EONSIM_PETSC(MatGetOwnershipRange(matrix,&first,&last));
+            EONSIM_PETSC(MatGetSize(matrix,&m,&k));
+            if(!supported||!assembled||lo!=first||hi!=last||n!=m||n!=k)
+                throw std::runtime_error("Expected assembled square matrices on solution rows");
+            for(PetscInt i=lo;i<hi;++i) {
+                const PetscInt* columns=nullptr;
+                const PetscScalar* values=nullptr;
+                PetscInt nz;
+                EONSIM_PETSC(MatGetRow(matrix,i,&nz,&columns,&values));
+                out<<i<<" "<<nz;
+                for(PetscInt j=0;j<nz;++j) out<<" "<<columns[j]<<" "<<values[j];
+                out<<"\n";
+                EONSIM_PETSC(MatRestoreRow(matrix,i,&nz,&columns,&values));
+            }
+        };
+        emit(a);
+        if(p!=a) emit(p);
+        out.close();
+        ok=out.good();
+    } catch(...) { ok=false; }
+    agree(ok);
+    std::error_code error;
+    std::filesystem::rename(partial,target,error);
+    agree(!error);
+}
+void write_linear_evidence(const LinearDiagnostics& diagnostics,KSP ksp, Vec rhs, Vec correction, Vec action) {
     const auto path=diagnostics.evidence_prefix+".step-"+std::to_string(diagnostics.step)+
         ".attempt-"+std::to_string(diagnostics.attempt)+".solve-"+
         std::to_string(diagnostics.completed)+".petsc";
@@ -52,6 +111,8 @@ void write_linear_evidence(const LinearDiagnostics& diagnostics, Vec rhs, Vec co
         EONSIM_PETSC(PetscViewerFileSetMode(viewer.get(),FILE_MODE_WRITE));
         EONSIM_PETSC(PetscViewerFileSetName(viewer.get(),partial.c_str()));
     });
+    if(diagnostics.operator_step&&diagnostics.step==diagnostics.operator_step)
+        write_operator_rows(diagnostics,ksp,path,rank);
     // The sequential copy isolates solver vectors from PETSc binary I/O failures.
     for(Vec vector:{state,rhs,correction,action}) {
         EONSIM_PETSC(VecScatterBegin(gather.get(),vector,snapshot.get(),INSERT_VALUES,SCATTER_FORWARD));
@@ -99,6 +160,21 @@ PetscErrorCode linear_begin(KSP ksp,Vec b,Vec x,void* pointer)
             d.policy->selected=d.policy->writing_step>0&&index==d.policy->predict_newton-1;
         }
         if(d.policy) d.policy->before(ksp,b,x);
+        if(d.operator_step) {
+            const int selected=d.step==d.operator_step;
+            int ranks=0,count=0;
+            if(MPI_Comm_size(d.fields->comm,&ranks)!=MPI_SUCCESS||
+               MPI_Allreduce(&selected,&count,1,MPI_INT,MPI_SUM,d.fields->comm)!=MPI_SUCCESS||
+               (count!=0&&count!=ranks))
+                throw std::runtime_error("Inconsistent operator capture step");
+            if(selected) {
+                PetscBool nonzero=PETSC_FALSE;
+                EONSIM_PETSC(KSPGetInitialGuessNonzero(ksp,&nonzero));
+                if(!d.initial_guess.get()) EONSIM_PETSC(VecDuplicate(x,d.initial_guess.put()));
+                if(nonzero) EONSIM_PETSC(VecCopy(x,d.initial_guess.get()));
+                else EONSIM_PETSC(VecSet(d.initial_guess.get(),0.));
+            }
+        }
         if(!d.protocol_hash.empty()) {
             EONSIM_PETSC(SNESGetIterationNumber(d.snes,&d.newton));
             ++d.newton;
@@ -138,7 +214,7 @@ PetscErrorCode linear_end(KSP ksp,Vec b,Vec x,void* pointer)
         } else {
             Mat a; EONSIM_PETSC(KSPGetOperators(ksp,&a,nullptr));
             EONSIM_PETSC(MatMult(a,x,d.residual.get()));
-            if(!d.evidence_prefix.empty()) write_linear_evidence(d,b,x,d.residual.get());
+            if(!d.evidence_prefix.empty()) write_linear_evidence(d,ksp,b,x,d.residual.get());
             EONSIM_PETSC(VecAXPY(d.residual.get(),-1.,b));
             PetscReal norm,rhs;
             EONSIM_PETSC(VecNorm(d.residual.get(),NORM_2,&norm));

@@ -1,3 +1,4 @@
+#include "../core/collective_stage.hpp"
 #include "eonsim/reduced_layout.hpp"
 #include "eonsim/fsi_coupling_pattern.hpp"
 #include "eonsim/fsi_domains.hpp"
@@ -431,21 +432,91 @@ ReducedLayout make_dual_fsi_layout(MPI_Comm comm,const MeshPartition& mesh,const
     }
     if(mesh.reference_projection) {for(const auto& r:mesh.trace_projection)if(static_cast<std::size_t>(r.slave)<mesh.owned_nodes)++counts[2];}
     else for(std::size_t n=0;n<mesh.owned_nodes;++n) if(node_in_region(mesh,n,domains.fluid_region)&&node_in_region(mesh,n,domains.solid_region)) ++counts[2];
-    MPI_Allreduce(counts,all,4,MPI_INT,MPI_SUM,comm);
+    collective::check(comm,MPI_Allreduce(counts,all,4,MPI_INT,MPI_SUM,comm));
     if(all[3]) throw std::runtime_error("Unexpected FSI partition region");
     for(int i=0;i<3;++i) if(all[i]==0) throw std::runtime_error("FSI partition missing domain or shared interface");
-    std::set<int> required(domains.pressure_tags.begin(),domains.pressure_tags.end());
-    auto require_exterior=[&](const auto& entries,int interface_tag) {
-        for(const auto& bc:entries) if(bc.tag!=interface_tag) required.insert(bc.tag);
-    };
-    require_exterior(domains.fluid_constraints,domains.fluid_interface);
-    require_exterior(domains.mesh_constraints,domains.fluid_interface);
-    require_exterior(domains.solid_constraints,domains.solid_interface);
-    for(int tag:required) {
-        int local=0,global=0; for(const auto& face:mesh.boundary) if(face.physical_tag==tag) local=1;
-        MPI_Allreduce(&local,&global,1,MPI_INT,MPI_MAX,comm);
-        if(!global) throw std::runtime_error("FSI partition boundary tag missing");
-    }
+    // A shared rim node can belong to both regions. Classify the entire
+    // triangle by its owning tetrahedron, never by a node's region tags.
+    constexpr int fluid=1,solid=2;
+    int ranks=0;
+    collective::check(comm,MPI_Comm_size(comm,&ranks));
+    std::vector<int> local,sizes,offsets,records;
+    collective::local_stage(comm,"FSI boundary incidence",[&] {
+        sizes.resize(ranks);
+        offsets.resize(ranks);
+        using Face=Tri3Topology::Nodal<LocalId>;
+        std::map<Face,int> owners;
+        for(const auto& face:mesh.boundary) {
+            auto key=face.nodes;
+            std::sort(key.begin(),key.end());
+            if(!owners.emplace(key,0).second) throw std::runtime_error("Duplicate FSI boundary face");
+        }
+        for(const auto& cell:mesh.cells) for(int skip=0;skip<4;++skip) {
+            Face key;
+            int i=0;
+            for(int a=0;a<4;++a) if(a!=skip) key[i++]=cell.nodes[a];
+            std::sort(key.begin(),key.end());
+            const auto it=owners.find(key);
+            if(it==owners.end()) continue;
+            if(it->second) throw std::runtime_error("Multiple local parents for FSI boundary face");
+            it->second=cell.physical_tag==domains.fluid_region?fluid:solid;
+        }
+        std::map<int,int> masks;
+        for(const auto& face:mesh.boundary) {
+            auto key=face.nodes;
+            std::sort(key.begin(),key.end());
+            const int side=owners.at(key);
+            if(!side) throw std::runtime_error("Missing local parent for FSI boundary face");
+            masks[face.physical_tag]|=side;
+        }
+        if(masks.size()>std::numeric_limits<int>::max()/2) throw std::runtime_error("Too many FSI boundary tags");
+        for(const auto& item:masks) {
+            local.push_back(item.first);
+            local.push_back(item.second);
+        }
+    });
+    const int length=static_cast<int>(local.size());
+    collective::check(comm,MPI_Allgather(&length,1,MPI_INT,sizes.data(),1,MPI_INT,comm));
+    collective::local_stage(comm,"FSI boundary tag exchange",[&] {
+        int total=0;
+        for(int r=0;r<ranks;++r) {
+            offsets[r]=total;
+            if(sizes[r]>std::numeric_limits<int>::max()-total) throw std::runtime_error("FSI boundary tag overflow");
+            total+=sizes[r];
+        }
+        records.resize(total);
+    });
+    collective::check(comm,MPI_Allgatherv(local.data(),length,MPI_INT,records.data(),sizes.data(),offsets.data(),MPI_INT,comm));
+    collective::local_stage(comm,"FSI boundary validation",[&] {
+        std::map<int,int> sides;
+        for(std::size_t i=0;i<records.size();i+=2) sides[records[i]]|=records[i+1];
+        for(const auto& item:sides) if(item.second==(fluid|solid))
+            throw std::runtime_error("Independent FSI boundary tags must be disjoint: "+std::to_string(item.first));
+        const auto require=[&](int tag,int side,const char* reason) {
+            const auto it=sides.find(tag);
+            if(it==sides.end()) throw std::runtime_error("FSI partition boundary tag missing: "+std::to_string(tag)+" ("+reason+")");
+            if(it->second!=side) throw std::runtime_error(std::string(reason)+": "+std::to_string(tag));
+        };
+        if(mesh.reference_projection) {
+            require(domains.fluid_interface,fluid,"Invalid fluid interface");
+            require(domains.solid_interface,solid,"Invalid solid interface");
+        } else if(domains.fluid_interface==domains.solid_interface||
+                  sides.count(domains.fluid_interface)||sides.count(domains.solid_interface)) {
+            throw std::runtime_error("Invalid FSI conforming interface tags");
+        }
+        for(int tag:domains.pressure_tags) require(tag,fluid,"FSI pressure tag missing on fluid exterior");
+        for(const auto& support:domains.wall_supports) {
+            if(support.first==domains.solid_interface) throw std::runtime_error("FSI wall support requires a solid exterior tag");
+            require(support.first,solid,"FSI wall support requires a solid exterior tag");
+        }
+        const auto constraints=[&](const auto& entries,int side,int interface_tag) {
+            for(const auto& bc:entries) if(bc.tag!=interface_tag)
+                require(bc.tag,side,"FSI constraint tag missing on requested domain");
+        };
+        constraints(domains.fluid_constraints,fluid,domains.fluid_interface);
+        constraints(domains.mesh_constraints,fluid,domains.fluid_interface);
+        constraints(domains.solid_constraints,solid,domains.solid_interface);
+    });
     return build_layout<true>(comm,mesh,&domains,build_pattern,reduced_pc,coupled_mesh);
 }
 }

@@ -100,15 +100,38 @@ def recorded_steps(raw, lock):
 
 def correction_factor(before, after, delta, update):
     """Reconstruct the signed, possibly damped, SNES correction (QUAL-01)."""
-    pivot = int(np.argmax(np.abs(delta)))
-    require(delta[pivot] != 0, "missing Newton update")
-    factor = (1. if np.array_equal(before - delta, after)
-              else float((before[pivot] - after[pivot]) / delta[pivot]))
+    require(delta.ndim == 1 and delta.size and all(
+        x.shape == delta.shape and np.isfinite(x).all() for x in (before, after, delta, update)),
+        "invalid Newton update vectors")
+    magnitude = np.abs(delta)
+    require(magnitude.any(), "missing Newton update")
+    raw = np.array_equal(update, delta)
     rounding = 16 * np.finfo(float).eps
-    gate(0 < factor <= 1 + rounding and np.all(np.abs(before - factor*delta - after)
-         <= rounding*(np.abs(before) + np.abs(delta) + np.abs(after)))
-         and (np.array_equal(update, delta) or np.all(np.abs(update - factor*delta) <= rounding*np.abs(delta))),
-         "correction does not explain the signed state change and SNES update")
+    with np.errstate(over="raise", invalid="raise"):
+        if not raw:
+            # The scaled monitor is independent of cancellation in x - x_next.
+            pivot = int(np.argmax(magnitude))
+            factor = float(update[pivot] / delta[pivot])
+        elif np.array_equal(before - delta, after):
+            # A completely invisible update does not establish a full step.
+            require(np.any(before != after), "Newton damping is unobservable")
+            factor = 1.
+        else:
+            # Prefer the best resolved change, even for a small correction.
+            scale = np.maximum(np.abs(before), np.abs(after))
+            changed = (before != after) & (magnitude > 0)
+            gate(changed.any(), "no resolvable signed Newton change")
+            score = np.divide(magnitude, np.maximum(scale, magnitude),
+                              out=np.zeros_like(delta), where=changed)
+            pivot = int(np.argmax(score))
+            factor = float((before[pivot] - after[pivot]) / delta[pivot])
+        gate(math.isfinite(factor) and 0 < factor <= 1 + rounding,
+             "invalid Newton damping factor")
+        scaled = factor * delta
+        bound = rounding*np.abs(before) + rounding*magnitude + rounding*np.abs(after)
+        gate(np.all(np.abs(before - scaled - after) <= bound)
+             and (raw or np.all(np.abs(update - scaled) <= rounding*magnitude)),
+             "correction does not explain the signed state change and SNES update")
     return factor
 
 
@@ -128,27 +151,37 @@ def step_equations(weak, direct, raw, entry, settings, count, step, prefix, free
     for index, correction in enumerate(captures, 1):
         require(Path(correction["capture"]).name == f"{prefix}.step-{step}.attempt-1.solve-{index}.petsc",
                 f"step {step}: capture does not fix step, attempt and solve ordinal")
-        data, (state, rhs, delta, action) = independent_equations(weak, raw, correction, settings, metrics)
-        require(np.array_equal(data["free_row"], free_map) and
-                all(np.array_equal(data[key], values) for key, values in history.items()),
-                "frozen row map, mesh or predecessor differs from authenticated inputs")
-        require(np.array_equal(state, states[index-1]) and np.array_equal(rhs, residuals[index-1]),
-                f"step {step}: frozen state or RHS differs from the actual SNES record")
-        factor = correction_factor(state, states[index], delta, updates[index])
-        metrics["min_step_factor"] = min(factor, metrics.get("min_step_factor", 1.))
+        # Never associate an earlier row with a later rejected state binding.
+        for key in tuple(metrics):
+            if key.startswith("weak_"):
+                del metrics[key]
+        metrics.update(weak_step=step, weak_correction=index)
+
+        def bind(data, vectors):
+            state, rhs, delta, _ = vectors
+            require(np.array_equal(data["free_row"], free_map) and
+                    all(np.array_equal(data[key], values) for key, values in history.items()),
+                    "frozen row map, mesh or predecessor differs from authenticated inputs")
+            require(np.array_equal(state, states[index-1]) and np.array_equal(rhs, residuals[index-1]),
+                    f"step {step}: frozen state or RHS differs from the actual SNES record")
+            factor = correction_factor(state, states[index], delta, updates[index])
+            metrics["weak_factor"] = factor
+            metrics["min_step_factor"] = min(factor, metrics.get("min_step_factor", 1.))
+
+        data, (_, rhs, _, action) = independent_equations(
+            weak, raw, correction, settings, metrics, bind=bind)
         gate(return_ratio(np.linalg.norm(action - rhs), np.linalg.norm(rhs)) <= 1,
              f"step {step}: actual KSP return violates the original equation gate")
     check_snes_rms(residuals[0], residuals[-1], data["representative"][:, 1], step, metrics)
     physics = weak.weak.Physics(**settings["physics"])
     protocol = weak.Protocol(**settings["protocol"])
     batches = weak.make_batches(data, states[-1], physics, 4096)
-    ratio = endpoint_residual(weak, batches, residuals[-1], protocol)
-    metrics["max_endpoint_row_ratio"] = max(metrics.get("max_endpoint_row_ratio", 0.), ratio)
+    endpoint_residual(weak, batches, residuals[-1], protocol, metrics, data["representative"])
     metrics["raw_snes_rms_steps"] = metrics.get("raw_snes_rms_steps", 0) + 1
     return states[-1], data["representative"]
 
 
-def endpoint_residual(weak, batches, captured, protocol):
+def endpoint_residual(weak, batches, captured, protocol, metrics=None, representatives=None):
     """Reassemble the accepted SNES residual independently, including boundary rows."""
     result = np.zeros_like(captured)
     scale = np.zeros_like(captured)
@@ -157,9 +190,18 @@ def endpoint_residual(weak, batches, captured, protocol):
             weak.scatter(result, batch.test[:, :, cols], term)
             weak.scatter(scale, batch.test[:, :, cols], abs(term))
     require(np.isfinite(result).all() and np.isfinite(scale).all(), "nonfinite terminal weak form")
-    error = abs(result - protocol.rhs_sign * captured)
-    ratio = float(np.max(error / (protocol.residual_atol + protocol.residual_rtol * scale)))
-    gate(math.isfinite(ratio) and ratio <= 1, "accepted residual differs from independent weak form")
+    error = result - protocol.rhs_sign * captured
+    limits = protocol.residual_atol + protocol.residual_rtol * scale
+    ratios = abs(error) / limits
+    require(np.isfinite(limits).all() and np.isfinite(ratios).all(), "invalid endpoint ratios")
+    row = int(np.argmax(ratios))
+    ratio = float(ratios[row])
+    if metrics is not None and ratio >= metrics.get("max_endpoint_row_ratio", 0.):
+        node, slot = representatives[row]
+        metrics.update(max_endpoint_row_ratio=ratio, endpoint_row=row, endpoint_node=int(node),
+                       endpoint_slot=int(slot), endpoint_signed_error=float(error[row]),
+                       endpoint_limit=float(limits[row]), endpoint_step=metrics["weak_step"])
+    gate(ratio <= 1, f"accepted residual differs from independent weak form at row {row}")
     return ratio
 
 

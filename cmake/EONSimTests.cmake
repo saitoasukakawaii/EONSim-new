@@ -7,6 +7,14 @@
             ${MPIEXEC_PREFLAGS} $<TARGET_FILE:verify_runtime> ${MPIEXEC_POSTFLAGS})
         set_tests_properties(runtime_mpi PROPERTIES TIMEOUT 30 PROCESSORS 2 LABELS "core;mpi-failure")
     endif()
+    add_executable(verify_schur_vector tests/verify_schur_vector.cpp)
+    target_link_libraries(verify_schur_vector PRIVATE EONSim::algebra)
+    foreach(ranks IN ITEMS 1 2 4)
+        add_test(NAME schur_vector_mpi${ranks} COMMAND "${MPIEXEC_EXECUTABLE}" "${MPIEXEC_NUMPROC_FLAG}" ${ranks}
+            ${MPIEXEC_PREFLAGS} $<TARGET_FILE:verify_schur_vector> ${MPIEXEC_POSTFLAGS})
+        set_tests_properties(schur_vector_mpi${ranks} PROPERTIES TIMEOUT 60 PROCESSORS ${ranks}
+            LABELS "core;mpi-failure;rank-${ranks}" ENVIRONMENT "OMP_NUM_THREADS=1;OPENBLAS_NUM_THREADS=1;MKL_NUM_THREADS=1")
+    endforeach()
     add_executable(verify_pc_plan tests/verify_pc_plan.cpp)
     target_link_libraries(verify_pc_plan PRIVATE EONSim::algebra)
     add_executable(verify_form_graph tests/verify_form_graph.cpp)
@@ -47,6 +55,30 @@
         --exe $<TARGET_FILE:eonsim> --mpiexec "${MPIEXEC_EXECUTABLE}" --checks numerical
         --work-parent "${CMAKE_CURRENT_BINARY_DIR}/scalar-hex-verification")
     set_tests_properties(scalar_hex_verification PROPERTIES TIMEOUT 600 PROCESSORS 2 LABELS "core;rank-1;rank-2"
+        ENVIRONMENT "OMP_NUM_THREADS=1;OPENBLAS_NUM_THREADS=1;MKL_NUM_THREADS=1")
+    add_test(NAME fluid_lu_reuse
+        COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_fluid_lu_reuse.py"
+        --executable $<TARGET_FILE:eonsim> --mpiexec "${MPIEXEC_EXECUTABLE}"
+        --work "${CMAKE_CURRENT_BINARY_DIR}/fluid_lu_reuse")
+    set_tests_properties(fluid_lu_reuse PROPERTIES TIMEOUT 300 PROCESSORS 4
+        LABELS "core;rank-1;rank-2;rank-4" ENVIRONMENT "OMP_NUM_THREADS=1;OPENBLAS_NUM_THREADS=1;MKL_NUM_THREADS=1")
+    add_test(NAME fsi_stabilization_time
+        COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_fsi_stabilization_time.py"
+            --executable $<TARGET_FILE:eonsim> --mpiexec "${MPIEXEC_EXECUTABLE}"
+            --work "${CMAKE_CURRENT_BINARY_DIR}/fsi_stabilization_time")
+    set_tests_properties(fsi_stabilization_time PROPERTIES TIMEOUT 300 PROCESSORS 2 LABELS "rank-1;rank-2"
+        ENVIRONMENT "OMP_NUM_THREADS=1;OPENBLAS_NUM_THREADS=1;MKL_NUM_THREADS=1")
+    add_test(NAME fluid_pressure_time
+        COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_fluid_pressure_time.py"
+            --executable $<TARGET_FILE:eonsim> --mpiexec "${MPIEXEC_EXECUTABLE}"
+            --work "${CMAKE_CURRENT_BINARY_DIR}/fluid_pressure_time")
+    set_tests_properties(fluid_pressure_time PROPERTIES TIMEOUT 300 PROCESSORS 4 LABELS "rank-1;rank-2;rank-4"
+        ENVIRONMENT "OMP_NUM_THREADS=1;OPENBLAS_NUM_THREADS=1;MKL_NUM_THREADS=1")
+    add_test(NAME fluid_stabilization_time
+        COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_fluid_stabilization_time.py"
+            --executable $<TARGET_FILE:eonsim> --mpiexec "${MPIEXEC_EXECUTABLE}"
+            --work "${CMAKE_CURRENT_BINARY_DIR}/fluid_stabilization_time")
+    set_tests_properties(fluid_stabilization_time PROPERTIES TIMEOUT 180 PROCESSORS 2 LABELS "rank-1;rank-2"
         ENVIRONMENT "OMP_NUM_THREADS=1;OPENBLAS_NUM_THREADS=1;MKL_NUM_THREADS=1")
     add_test(NAME case_schema COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_case_schema.py"
         --exe $<TARGET_FILE:eonsim> --mpiexec "${MPIEXEC_EXECUTABLE}" --work-parent "${CMAKE_CURRENT_BINARY_DIR}/case-schema")
@@ -498,6 +530,12 @@
         set_tests_properties(pc_recipe_${recipe} PROPERTIES TIMEOUT 300 PROCESSORS 4
             LABELS "core;rank-1;rank-2;rank-4" ENVIRONMENT "OMP_NUM_THREADS=1;OPENBLAS_NUM_THREADS=1;MKL_NUM_THREADS=1")
     endforeach()
+    add_test(NAME schur_vector_verification
+        COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_schur_vector.py"
+        --executable $<TARGET_FILE:eonsim> --mpiexec "${MPIEXEC_EXECUTABLE}"
+        --work "${CMAKE_CURRENT_BINARY_DIR}/schur_vector_verification")
+    set_tests_properties(schur_vector_verification PROPERTIES TIMEOUT 300 PROCESSORS 4
+        LABELS "core;rank-1;rank-2;rank-4" ENVIRONMENT "OMP_NUM_THREADS=1;OPENBLAS_NUM_THREADS=1;MKL_NUM_THREADS=1")
     add_test(NAME schur_verification
         COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_schur.py"
         --executable $<TARGET_FILE:eonsim> --mpiexec "${MPIEXEC_EXECUTABLE}"
@@ -603,4 +641,73 @@
             --work "${CMAKE_CURRENT_BINARY_DIR}/parallel_verification")
     set_tests_properties(poisson_parallel PROPERTIES
         TIMEOUT 120 ENVIRONMENT "OMP_NUM_THREADS=1;OPENBLAS_NUM_THREADS=1;MKL_NUM_THREADS=1")
+    add_executable(verify_meshopt_kernels tests/verify_meshopt_kernels.cpp)
+    target_link_libraries(verify_meshopt_kernels PRIVATE EONSim::meshopt_kernels)
+    add_test(NAME meshopt_kernels COMMAND verify_meshopt_kernels)
+    set_tests_properties(meshopt_kernels PROPERTIES LABELS "core;rank-1")
+    add_executable(verify_meshopt_extension tests/verify_meshopt_extension.cpp)
+    target_link_libraries(verify_meshopt_extension PRIVATE EONSim::meshopt)
+    foreach(ranks 1 2)
+        add_test(NAME meshopt_extension_mpi${ranks} COMMAND "${MPIEXEC_EXECUTABLE}" -n ${ranks}
+            $<TARGET_FILE:verify_meshopt_extension> "${CMAKE_CURRENT_SOURCE_DIR}/cases/poisson/cube.msh"
+            "${CMAKE_CURRENT_BINARY_DIR}/meshopt_partition_${ranks}")
+        set_tests_properties(meshopt_extension_mpi${ranks} PROPERTIES TIMEOUT 60 PROCESSORS ${ranks} LABELS "core;rank-${ranks}")
+    endforeach()
+    add_executable(verify_meshopt_hex tests/verify_meshopt_hex.cpp)
+    target_link_libraries(verify_meshopt_hex PRIVATE EONSim::meshopt)
+    add_test(NAME meshopt_curved_hex COMMAND verify_meshopt_hex)
+    set_tests_properties(meshopt_curved_hex PROPERTIES TIMEOUT 120 LABELS "core;rank-1")
+    add_executable(verify_meshopt_hex_mpi tests/verify_meshopt_hex_mpi.cpp)
+    target_link_libraries(verify_meshopt_hex_mpi PRIVATE EONSim::meshopt)
+    add_test(NAME meshopt_curved_hex_mpi2 COMMAND "${MPIEXEC_EXECUTABLE}" -n 2
+        $<TARGET_FILE:verify_meshopt_hex_mpi> "${CMAKE_CURRENT_BINARY_DIR}/meshopt_hex_mpi_partitions")
+    set_tests_properties(meshopt_curved_hex_mpi2 PROPERTIES TIMEOUT 240 PROCESSORS 2 LABELS "core;rank-2")
+    add_test(NAME meshopt_hex_transport COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_meshopt_hex_io.py" $<TARGET_FILE:eonsim-meshopt-hex>)
+    set_tests_properties(meshopt_hex_transport PROPERTIES TIMEOUT 240 LABELS "core;rank-1")
+    add_test(NAME meshopt_hex_transport_mpi2 COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_meshopt_hex_cli_mpi.py" $<TARGET_FILE:eonsim-meshopt-hex> "${MPIEXEC_EXECUTABLE}")
+    set_tests_properties(meshopt_hex_transport_mpi2 PROPERTIES TIMEOUT 480 PROCESSORS 2 LABELS "core;rank-1;rank-2")
+    add_test(NAME meshopt_cell_metric COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_meshopt_metric.py" $<TARGET_FILE:eonsim-meshopt> "${MPIEXEC_EXECUTABLE}")
+    set_tests_properties(meshopt_cell_metric PROPERTIES TIMEOUT 180 PROCESSORS 2 LABELS "core;rank-1;rank-2")
+    add_test(NAME meshopt_elliptic_tensor COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_meshopt_elliptic.py" $<TARGET_FILE:eonsim-meshopt> "${MPIEXEC_EXECUTABLE}")
+    set_tests_properties(meshopt_elliptic_tensor PROPERTIES TIMEOUT 240 PROCESSORS 2 LABELS "core;rank-1;rank-2")
+    add_test(NAME meshopt_planar_slide COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_meshopt_slide.py" $<TARGET_FILE:eonsim-meshopt> "${MPIEXEC_EXECUTABLE}")
+    set_tests_properties(meshopt_planar_slide PROPERTIES TIMEOUT 480 PROCESSORS 2 LABELS "core;rank-1;rank-2")
+    add_test(NAME meshopt_mixed_cli COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_meshopt_mixed_cli.py" $<TARGET_FILE:eonsim-meshopt-mixed> "${MPIEXEC_EXECUTABLE}")
+    set_tests_properties(meshopt_mixed_cli PROPERTIES TIMEOUT 480 PROCESSORS 2 LABELS "core;rank-1;rank-2")
+    add_test(NAME meshopt_velocity_kkt COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_meshopt_kkt.py" $<TARGET_FILE:eonsim-meshopt-kkt> "${MPIEXEC_EXECUTABLE}")
+    set_tests_properties(meshopt_velocity_kkt PROPERTIES TIMEOUT 180 PROCESSORS 2 LABELS "core;rank-1;rank-2")
+    add_executable(verify_meshopt_mixed tests/verify_meshopt_mixed.cpp)
+    target_link_libraries(verify_meshopt_mixed PRIVATE EONSim::meshopt)
+    foreach(ranks 1 2)
+        add_test(NAME meshopt_mixed_elliptic_mpi${ranks} COMMAND "${MPIEXEC_EXECUTABLE}" -n ${ranks}
+            $<TARGET_FILE:verify_meshopt_mixed> "${CMAKE_CURRENT_BINARY_DIR}/meshopt_mixed_partition_${ranks}")
+        set_tests_properties(meshopt_mixed_elliptic_mpi${ranks} PROPERTIES TIMEOUT 240 PROCESSORS ${ranks} LABELS "core;rank-${ranks}")
+    endforeach()
+    add_executable(verify_meshopt_ale tests/verify_meshopt_ale.cpp)
+    target_link_libraries(verify_meshopt_ale PRIVATE EONSim::meshopt)
+    foreach(ranks 1 2)
+        add_test(NAME meshopt_nonlinear_ale_mpi${ranks} COMMAND "${MPIEXEC_EXECUTABLE}" -n ${ranks}
+            $<TARGET_FILE:verify_meshopt_ale> "${CMAKE_CURRENT_SOURCE_DIR}/cases/poisson/cube.msh"
+            "${CMAKE_CURRENT_BINARY_DIR}/meshopt_ale_partition_${ranks}")
+        set_tests_properties(meshopt_nonlinear_ale_mpi${ranks} PROPERTIES TIMEOUT 120 PROCESSORS ${ranks} LABELS "core;rank-${ranks}")
+    endforeach()
+    add_test(NAME meshopt_fsi_nonlinear COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_meshopt_fsi_nonlinear.py" $<TARGET_FILE:eonsim> "${MPIEXEC_EXECUTABLE}")
+    set_tests_properties(meshopt_fsi_nonlinear PROPERTIES TIMEOUT 180 PROCESSORS 2 LABELS "core;rank-1;rank-2")
+    add_test(NAME meshopt_fsi_tensor COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_meshopt_fsi.py" $<TARGET_FILE:eonsim> "${MPIEXEC_EXECUTABLE}")
+    set_tests_properties(meshopt_fsi_tensor PROPERTIES TIMEOUT 180 PROCESSORS 2 LABELS "core;rank-1;rank-2")
+    add_test(NAME meshopt_tet4_cli COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_meshopt.py" $<TARGET_FILE:eonsim-meshopt>)
+    set_tests_properties(meshopt_tet4_cli PROPERTIES TIMEOUT 180 LABELS "core;rank-1")
+    add_test(NAME meshopt_cli_mpi2 COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_meshopt.py" $<TARGET_FILE:eonsim-meshopt> "${MPIEXEC_EXECUTABLE}")
+    set_tests_properties(meshopt_cli_mpi2 PROPERTIES TIMEOUT 240 PROCESSORS 2 LABELS "core;rank-1;rank-2")
     include("${CMAKE_CURRENT_LIST_DIR}/EONSimTestLabels.cmake")

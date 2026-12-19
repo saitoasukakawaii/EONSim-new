@@ -2,6 +2,7 @@
 #include "eonsim/time_step.hpp"
 #include "eonsim/time_integration.hpp"
 #include "eonsim/checkpoint.hpp"
+#include "../core/collective_stage.hpp"
 #include "eonsim/motion.hpp"
 #include "eonsim/fluid_element.hpp"
 #include "eonsim/field_layout.hpp"
@@ -55,9 +56,11 @@ AleResult solve_ale(MPI_Comm comm,const MeshPartition& mesh,const Config& config
         std::map<std::string,std::size_t> sizes{{"fluid",accepted.size()},{"mesh",dn.size()}};
         if(bdf2) { sizes["previous_fluid"]=accepted.size(); sizes["previous_mesh"]=dn.size(); sizes["time_metadata"]=1; }
         if(alpha) { sizes["fluid_rate"]=fluid_rate.size(); sizes["mesh_velocity"]=mesh_rate.size(); sizes["mesh_acceleration"]=mesh_acceleration.size(); sizes["time_metadata"]=1; }
-        const auto saved=read_checkpoint(config.restart,mesh,signature,sizes);
+        const auto saved=read_standalone_checkpoint(comm,config.time_integration.scheme,false,[&] {
+            return read_checkpoint(config.restart,mesh,signature,sizes);
+        });
         accepted=saved.fields.at("fluid"); dn=saved.fields.at("mesh");
-        clock.restore(saved.step,saved.time,saved.next_dt);
+        clock.restore(saved.step,saved.time,saved.next_dt,false,saved.time_correction);
         if(bdf2) {
             fluid_history.previous=saved.fields.at("previous_fluid"); mesh_history.previous=saved.fields.at("previous_mesh");
             const double previous_dt=saved.fields.at("time_metadata")[0];
@@ -134,7 +137,7 @@ AleResult solve_ale(MPI_Comm comm,const MeshPartition& mesh,const Config& config
             geometry.push_back(tet4_geometry(xyz));
         }
         } catch(const StepRejected&) { invalid=1; }
-        MPI_Allreduce(&invalid,&any_invalid,1,MPI_INT,MPI_MAX,comm);
+        collective::check(comm,MPI_Allreduce(&invalid,&any_invalid,1,MPI_INT,MPI_MAX,comm));
         if(any_invalid) throw StepRejected("Invalid trial ALE geometry");
         const auto assemble=[&](const std::vector<double>& x,Vec r,Mat j) {
             for(std::size_t e=0;e<mesh.cells.size();++e) {
@@ -165,7 +168,7 @@ AleResult solve_ale(MPI_Comm comm,const MeshPartition& mesh,const Config& config
                     endpoint_geometry.push_back(tet4_geometry(xyz));
                 }
             } catch(const StepRejected&) { invalid=1; }
-            MPI_Allreduce(&invalid,&any_invalid,1,MPI_INT,MPI_MAX,comm);
+            collective::check(comm,MPI_Allreduce(&invalid,&any_invalid,1,MPI_INT,MPI_MAX,comm));
             if(any_invalid) throw StepRejected("Invalid generalized-alpha ALE endpoint geometry");
             geometry=std::move(endpoint_geometry);
         }
@@ -186,7 +189,7 @@ AleResult solve_ale(MPI_Comm comm,const MeshPartition& mesh,const Config& config
         if(bdf2&&clock.at_event()) fluid_history.previous_dt=mesh_history.previous_dt=0;
         if(alpha&&clock.at_event()) alpha_ready=false;
         if(!config.checkpoint.empty()) {
-            Checkpoint saved{step,{{"fluid",accepted},{"mesh",dn}},clock.time,clock.next_dt};
+            Checkpoint saved{step,{{"fluid",accepted},{"mesh",dn}},clock.time,clock.next_dt,clock.correction()};
             if(bdf2) { saved.fields["previous_fluid"]=fluid_history.previous; saved.fields["previous_mesh"]=mesh_history.previous; saved.fields["time_metadata"]={fluid_history.previous_dt}; }
             if(alpha) { saved.fields["fluid_rate"]=fluid_rate; saved.fields["mesh_velocity"]=mesh_rate; saved.fields["mesh_acceleration"]=mesh_acceleration; saved.fields["time_metadata"]={alpha_ready?1.:0.}; }
             write_checkpoint(comm,config.checkpoint,mesh,signature,saved);

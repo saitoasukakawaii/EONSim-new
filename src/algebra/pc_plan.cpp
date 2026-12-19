@@ -1,3 +1,4 @@
+#include "../core/collective_stage.hpp"
 #include "preconditioner/pc_internal.hpp"
 #include <algorithm>
 #include <cmath>
@@ -139,6 +140,8 @@ void decorate(MPI_Comm comm,const AlgebraLayout& layout,PcBlock& node,const Plan
 PcBlock make_pc_plan_impl(MPI_Comm comm,const AlgebraLayout& layout,const PlanOptions& options,
                           bool allow_ports,bool allow_interface=true) {
     const auto choice=options.choice;
+    if(options.nodal_upper||options.nodal_correction) common_check(comm,choice==1&&!options.ports&&!options.patch,
+        "nodal_upper or nodal_correction requires the unwrapped physics recipe");
     common_check(comm,layout.owned>=0&&layout.begin>=0&&layout.global>0&&
         static_cast<long long>(layout.begin)+layout.owned<=layout.global,"invalid root ownership range");
     bool owned_order=layout.local_to_global.size()>=static_cast<std::size_t>(layout.owned);
@@ -182,7 +185,7 @@ PcBlock make_pc_plan_impl(MPI_Comm comm,const AlgebraLayout& layout,const PlanOp
         int rank=0; MPI_Comm_rank(comm,&rank);
         MPI_Exscan(&bulk.owned,&bulk.begin,1,MPIU_INT,MPI_SUM,comm);
         if(rank==0) bulk.begin=0;
-        MPI_Allreduce(&bulk.owned,&bulk.global,1,MPIU_INT,MPI_SUM,comm);
+        collective::check(comm,MPI_Allreduce(&bulk.owned,&bulk.global,1,MPIU_INT,MPI_SUM,comm));
         common_check(comm,bulk.global>0&&bulk.global<layout.global,
             "RCR port correction requires boundary-pressure ports and a nonempty bulk");
         bulk.local_to_global.resize(bulk.owned);
@@ -194,7 +197,7 @@ PcBlock make_pc_plan_impl(MPI_Comm comm,const AlgebraLayout& layout,const PlanOp
     if(choice==5) {
         int counts[3]{},global_counts[3]{};
         for(const auto& key:layout.owned_semantics) ++counts[static_cast<int>(key.domain)];
-        MPI_Allreduce(counts,global_counts,3,MPI_INT,MPI_SUM,comm);
+        collective::check(comm,MPI_Allreduce(counts,global_counts,3,MPI_INT,MPI_SUM,comm));
         common_check(comm,global_counts[0]>0&&global_counts[1]>0&&global_counts[2]>0,
                      "monolithic_mg requires complete fluid/structure/ALE semantics");
         common_check(comm,layout.owned_reference_coordinates.size()==layout.owned_semantics.size()&&
@@ -230,11 +233,12 @@ PcBlock make_pc_plan_impl(MPI_Comm comm,const AlgebraLayout& layout,const PlanOp
     }
     int local[3]{},global[3]{};
     for(const auto& key:layout.owned_semantics) ++local[static_cast<int>(key.domain)];
-    MPI_Allreduce(local,global,3,MPI_INT,MPI_SUM,comm);
+    collective::check(comm,MPI_Allreduce(local,global,3,MPI_INT,MPI_SUM,comm));
     const bool coupled=global[1]||global[2];
     common_check(comm,global[0]>0&&(!coupled||(global[1]>0&&global[2]>0)),"recipes require independent fluid or complete FSI layout");
     const bool combined=options.velocity_solver!=1;
     const auto pressure_approx=options.pressure_approx;
+    if(options.nodal_upper||options.nodal_correction) common_check(comm,coupled,"nodal_upper or nodal_correction requires coupled FSI");
     if(options.local_velocity) common_check(comm,coupled&&choice==1,"nodal_local_velocity requires the coupled physics recipe");
     common_check(comm,choice!=4||coupled,"added_mass requires a complete FSI layout");
     common_check(comm,pressure_approx!=6||(coupled&&choice==3),
@@ -257,11 +261,51 @@ PcBlock make_pc_plan_impl(MPI_Comm comm,const AlgebraLayout& layout,const PlanOp
     std::vector<PetscInt> rows(layout.owned); std::iota(rows.begin(),rows.end(),layout.begin);
     auto plan=build(comm,layout,root,rows,rows);
     decorate(comm,layout,plan,options);
-    if(options.local_velocity) {
+    if(options.solid_modes) {
+        common_check(comm,coupled&&!options.patch&&!options.ports,
+                     "solid modes require an unwrapped physics split");
+        auto& leaf=plan.children.at(1);
+        // Reuse the field hierarchy on the solid principal block only.
+        // Its aggregate QR retains ragged nodal components without assuming
+        // packed triples. Keep native GAMG and the diagnostic path separate.
+        if(options.solid_modes==3) {
+            leaf.field_amg_velocity=true;
+            leaf.rigid_velocity_modes=true;
+            leaf.velocity_aggregate_nodes=16;
+        } else leaf.solid_modes=options.solid_modes;
+        plan.requires_unscaled_parent=leaf.requires_unscaled_parent=true;
+        bool valid=layout.owned_reference_coordinates.size()==layout.owned_semantics.size();
+        if(valid) for(auto row:leaf.root_rows) {
+            const auto i=row-layout.begin;
+            const auto& k=layout.owned_semantics.at(i);
+            const auto& x=layout.owned_reference_coordinates.at(i);
+            valid=valid&&k.kind==DofEntity::vertex&&k.space==1&&k.mode==0&&k.component<3&&
+                std::all_of(x.begin(),x.end(),[](double v){return std::isfinite(v);});
+            if(!valid) break;
+            // Only independent solid rows enter this IS. With diagonal scaling
+            // rejected at both levels the right scale is the identity.
+            if(leaf.field_amg_velocity) {
+                leaf.velocity_semantics.push_back(k);
+                leaf.velocity_reference_coordinates.push_back(x);
+                continue;
+            }
+            std::array<double,6> q{};
+            const int c=k.component;
+            q[c]=1.;
+            q[3+(c+1)%3]=x[(c+2)%3];
+            q[3+(c+2)%3]=-x[(c+1)%3];
+            leaf.solid_candidates.push_back(q);
+            leaf.solid_interface.push_back(layout.owned_interface.empty()?2:layout.owned_interface[i]);
+        }
+        common_check(comm,valid,"solid modes require finite P1 vertex reference geometry");
+    }
+    if(options.local_velocity||options.nodal_upper||options.nodal_correction) {
         auto& fluid=plan.children.at(0);
         plan.requires_unscaled_parent=true;
         fluid.requires_unscaled_parent=true;
-        fluid.apply_nodal_velocity_inverse=true;
+        fluid.apply_nodal_velocity_inverse=options.local_velocity;
+        fluid.nodal_upper=options.nodal_upper;
+        fluid.nodal_correction=options.nodal_correction;
     }
     if(choice==4) {
         auto& dynamics=plan.children.at(0);

@@ -48,7 +48,7 @@ class SelectionTests(unittest.TestCase):
         expected={"form_graph_mpi1","form_graph_mpi2","form_graph_mpi4"}
         for path in ("include/eonsim/form_graph.hpp","src/fem/form_graph.cpp","tests/verify_form_graph.cpp"):
             self.assertEqual(set(s.classify([path],POLICY)["tests"]),
-                             expected if path.startswith("tests/") else expected|{"stokes2d_verification","stokes2d_layout","reference_interface","nonmatching_fsi","scalar_hex_verification"})
+                             expected if path.startswith("tests/") else expected|{"stokes2d_verification","stokes2d_layout","reference_interface","nonmatching_fsi","scalar_hex_verification","meshopt_curved_hex_mpi2"})
 
     def test_scalar_does_not_run_unrelated_fsi(self):
         got=s.classify(['src/physics/scalar2d.cpp'],POLICY)['tests']
@@ -325,7 +325,7 @@ class SelectionTests(unittest.TestCase):
         # reaction material values; retain both pre-existing consumer sets.
         existing=s.classify(['include/eonsim/config.hpp','include/eonsim/scalar_material.hpp'],POLICY)
         shared=s.classify(['include/eonsim/scalar_time_series.hpp'],POLICY)
-        self.assertEqual(set(shared['tests']),set(existing['tests'])-{'stokes2d_verification','stokes2d_layout','scalar3d_verification','scalar_hex_verification','reference_interface','nonmatching_output'})
+        self.assertEqual(set(shared['tests']),set(existing['tests'])-{'stokes2d_verification','stokes2d_layout','scalar3d_verification','scalar_hex_verification','reference_interface','nonmatching_output','meshopt_fsi_tensor','meshopt_fsi_nonlinear'})
         self.assertIn('scalar_time_series_oracles',shared['tests'])
         self.assertEqual(s.classify(['tests/verify_scalar_time_reaction.py'],POLICY)['tests'],
                          ['scalar_time_reaction', 'scalar_time_robin'])
@@ -402,6 +402,36 @@ class SelectionTests(unittest.TestCase):
                 for kind in ('tests','python'):
                     self.assertEqual(actual[kind],expected[kind])
 
+    def test_meshopt_contract_coverage(self):
+        for path in ('src/physics/fsi.cpp','src/physics/fsi/assembly.cpp',
+                     'src/physics/fsi/assembly_workspace.cpp','src/physics/fsi/state.hpp',
+                     'src/core/config.cpp','include/eonsim/meshopt_kernels.hpp',
+                     'cases/fsi/generate_domains.py','cases/poisson/generate_mesh.py'):
+            with self.subTest(path=path):
+                self.assertIn('meshopt_fsi_tensor',s.classify([path],POLICY)['tests'])
+        self.assertNotIn('meshopt_fsi_tensor',
+                         s.classify(['include/eonsim/scalar_time_series.hpp'],POLICY)['tests'])
+        self.assertEqual(s.targets_for(['meshopt_tet4_cli'],POLICY['tests']),
+                         ['eonsim-meshopt'])
+        self.assertIn('meshopt_curved_hex',
+                      s.classify(['src/meshopt/hex_kernels.cpp'],POLICY)['tests'])
+
+    def test_mopt_integrated_workflow_contracts(self):
+        contracts = {
+            "mopt-hex-transport-contract.yml": {"meshopt_curved_hex", "meshopt_hex_transport"},
+            "mopt-hex-mpi-contract.yml": {"meshopt_curved_hex_mpi2"},
+            "mopt-hex-cli-mpi-contract.yml": {"meshopt_hex_transport_mpi2"},
+            "mopt-cell-metric-contract.yml": {"meshopt_cell_metric"},
+            "mopt-elliptic-contract.yml": {"meshopt_elliptic_tensor"},
+            "mopt-ale-contract.yml": {"meshopt_nonlinear_ale_mpi1", "meshopt_nonlinear_ale_mpi2"},
+            "mopt-ale-quality-gcl-contract.yml": {"meshopt_fsi_nonlinear"},
+        }
+        for workflow, required in contracts.items():
+            with self.subTest(workflow=workflow):
+                path = ".github/workflows/" + workflow
+                self.assertTrue((ROOT/path).is_file())
+                self.assertTrue(required <= set(s.classify([path], POLICY)["tests"]))
+
     def test_script_relocations_keep_checks_and_add_entrypoint_regressions(self):
         manifest=json.loads((ROOT/'research/entrypoints.json').read_text())
         for entry in manifest['relocations']+manifest['additional_aliases']:
@@ -423,7 +453,15 @@ class SelectionTests(unittest.TestCase):
             self.assertTrue(entry['ranks'])
             self.assertTrue(set(entry['ranks']) <= {1,2,4})
             for target in entry['targets']:
-                self.assertTrue(target=='eonsim' or (ROOT/'tests'/f'{target}.cpp').exists(),target)
+                # Installed applications have explicit source paths; keep all
+                # verification executables subject to the existing source check.
+                applications = {'eonsim': 'src/main.cpp',
+                                'eonsim-meshopt': 'apps/meshopt_main.cpp',
+                                'eonsim-meshopt-hex': 'apps/meshopt_hex_main.cpp',
+                                'eonsim-meshopt-mixed': 'apps/meshopt_mixed_main.cpp',
+                                'eonsim-meshopt-kkt': 'apps/meshopt_kkt_main.cpp'}
+                source = applications.get(target, f'tests/{target}.cpp')
+                self.assertTrue((ROOT/source).is_file(), target)
 
     def test_exact_names_reject_empty_duplicate_and_unknown(self):
         for names in ([], ['poisson_verification']*2, ['poisson.*'], 'poisson_verification'):

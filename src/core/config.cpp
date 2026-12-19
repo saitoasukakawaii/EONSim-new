@@ -1,4 +1,5 @@
 #include "eonsim/config.hpp"
+#include "eonsim/meshopt_kernels.hpp"
 
 #include <yaml-cpp/yaml.h>
 #include <cmath>
@@ -443,7 +444,7 @@ Config parse_config(const std::filesystem::path& path,const std::string& yaml)
     if (tags.empty()) throw std::runtime_error("At least one Dirichlet physical tag is required");
     } else if(config.is(PhysicsModel::fluid)) {
         const auto f=root["fluid"];
-        keys(f,{"mode","density","viscosity","pressure_drop","dt","steps","ramp_time","outlet","boundaries","pressure_gauge","pressure_normalization","regions","stabilization_tau","grad_div_viscosity"},"fluid");
+        keys(f,{"mode","density","viscosity","pressure_drop","dt","steps","ramp_time","outlet","boundaries","pressure_gauge","pressure_normalization","regions","stabilization_tau","grad_div_viscosity","stabilization_time_scale","checkpoint_interval"},"fluid");
         const auto mode=f["mode"].as<std::string>();
         if(mode=="stokes") config.fluid.mode=FluidConfig::Mode::stokes;
         else if(mode=="steady") config.fluid.mode=FluidConfig::Mode::steady;
@@ -456,6 +457,18 @@ Config parse_config(const std::filesystem::path& path,const std::string& yaml)
             if(!(*v.stabilization_tau>0)||!std::isfinite(*v.stabilization_tau))
                 throw std::runtime_error("fluid.stabilization_tau must be finite and positive");
         }
+        if(const auto scale=f["stabilization_time_scale"]) {
+            const double seconds=scale.as<double>();
+            if(!(seconds>0)||!std::isfinite(seconds))
+                throw std::runtime_error("fluid.stabilization_time_scale must be finite and positive");
+            if(v.mode!=FluidConfig::Mode::transient)
+                throw std::runtime_error("fluid.stabilization_time_scale requires transient fluid");
+            if(v.stabilization_tau)
+                throw std::runtime_error("Use only one of fluid.stabilization_tau and stabilization_time_scale");
+            v.stabilization_time_scale=seconds;
+        }
+        if(f["checkpoint_interval"]) v.checkpoint_interval=f["checkpoint_interval"].as<int>();
+        if(v.checkpoint_interval<=0) throw std::runtime_error("fluid.checkpoint_interval must be positive");
         if(f["boundaries"]) fluid_boundaries(f,v);
         else if(f["pressure_gauge"]||f["pressure_normalization"]) throw std::runtime_error("Pressure normalization requires tagged boundaries");
         if(f["outlet"]) {
@@ -541,7 +554,7 @@ Config parse_config(const std::filesystem::path& path,const std::string& yaml)
     }
     if(config.is(PhysicsModel::fsi)) {
         const auto f=root["fsi"];
-        keys(f,{"dt","steps","mass","damping","stiffness","pressure","density","viscosity","body","young","poisson","solid_density","thickness","material","domains","mesh_elasticity_poisson","backflow_stabilization","stabilization_tau","stabilization_time_scale","stabilization_model","grad_div_viscosity","pressure_time","output_interval","pressure_face_history","checkpoint_interval","inlet","svfsi_time_integration"},"fsi");
+        keys(f,{"dt","steps","mass","damping","stiffness","pressure","density","viscosity","body","young","poisson","solid_density","thickness","material","domains","mesh_elasticity_poisson","mesh_hyperelastic","mesh_diffusion_power","mesh_diffusion_tensor","backflow_stabilization","stabilization_tau","stabilization_time_scale","stabilization_model","grad_div_viscosity","pressure_time","output_interval","pressure_face_history","checkpoint_interval","inlet","svfsi_time_integration","young_groups"},"fsi");
         if(f["stabilization_tau"]) {
             config.fsi.stabilization_tau=f["stabilization_tau"].as<double>();
             if(!(*config.fsi.stabilization_tau>0)||!std::isfinite(*config.fsi.stabilization_tau))
@@ -559,6 +572,41 @@ Config parse_config(const std::filesystem::path& path,const std::string& yaml)
                 throw std::runtime_error("fsi.mesh_elasticity_poisson must be in (-1, 0.5)");
             v.mesh_elasticity_poisson=nu;
         }
+        if(const auto power=f["mesh_diffusion_power"]) {
+            const double p=power.as<double>();
+            if(!(p>=0&&p<=2)||!std::isfinite(p))
+                throw std::runtime_error("fsi.mesh_diffusion_power must be in [0,2]");
+            v.mesh_diffusion_power=p;
+        }
+        if(const auto tensor=f["mesh_diffusion_tensor"]) {
+            if(!tensor.IsSequence()||tensor.size()!=3)
+                throw std::runtime_error("fsi.mesh_diffusion_tensor requires a symmetric SPD 3x3 matrix");
+            Space3::Tensor<double> metric{};
+            for(int i=0;i<3;++i) {
+                const auto row=vector3(tensor[i],"fsi.mesh_diffusion_tensor");
+                for(int j=0;j<3;++j)metric[3*i+j]=row[j];
+            }
+            meshopt::validate_metric(metric);
+            v.mesh_diffusion_tensor=metric;
+        }
+        if(const auto model=f["mesh_hyperelastic"]) {
+            keys(model,{"poisson","weight_power","min_relative_volume","min_mean_ratio","linear_path_guard",
+                        "soft_min_mean_ratio","quality_step_reduction"},"fsi.mesh_hyperelastic");
+            FsiMeshHyperelasticConfig m;
+            m.poisson=model["poisson"].as<double>(m.poisson);
+            m.weight_power=model["weight_power"].as<double>(m.weight_power);
+            m.min_relative_volume=model["min_relative_volume"].as<double>(m.min_relative_volume);
+            m.min_mean_ratio=model["min_mean_ratio"].as<double>(m.min_mean_ratio);
+            m.linear_path_guard=model["linear_path_guard"].as<bool>(m.linear_path_guard);
+            m.soft_min_mean_ratio=model["soft_min_mean_ratio"].as<double>(m.soft_min_mean_ratio);
+            m.quality_step_reduction=model["quality_step_reduction"].as<double>(m.quality_step_reduction);
+            if(!m.valid())throw std::runtime_error("Invalid fsi.mesh_hyperelastic controls");
+            if(v.mesh_elasticity_poisson||v.mesh_diffusion_power||v.mesh_diffusion_tensor)
+                throw std::runtime_error("fsi.mesh_hyperelastic excludes other mesh models");
+            v.mesh_hyperelastic=m;
+        }
+        if(v.mesh_elasticity_poisson&&(v.mesh_diffusion_power||v.mesh_diffusion_tensor))
+            throw std::runtime_error("fsi mesh diffusion and step elasticity are mutually exclusive");
         if(const auto model=f["stabilization_model"]) {
             const auto name=model.as<std::string>();
             if(name!="volume"&&name!="regular_tet") throw std::runtime_error("FSI stabilization_model requires volume or regular_tet");
@@ -731,6 +779,20 @@ Config parse_config(const std::filesystem::path& path,const std::string& yaml)
                 throw std::runtime_error("fsi.svfsi_time_integration requires elastic FSI with generalized_alpha");
         }
         if(f["young"]) v.young=f["young"].as<double>();
+        if(const auto groups=f["young_groups"]){
+            if(!groups.IsSequence()||groups.size()==0||groups.size()>4096)
+                throw std::runtime_error("fsi.young_groups requires 1..4096 groups");
+            for(const auto& entry:groups){
+                keys(entry,{"value","cells"},"fsi.young_groups");
+                FsiConfig::YoungGroup g;g.value=entry["value"].as<double>();
+                auto cells=entry["cells"];
+                if(!cells.IsSequence()||cells.size()==0||cells.size()>100000)
+                    throw std::runtime_error("young group requires nonempty bounded cell IDs");
+                for(const auto& cell:cells)g.cells.push_back(cell.as<std::int64_t>());
+                std::sort(g.cells.begin(),g.cells.end());
+                v.young_groups.push_back(std::move(g));
+            }
+        }
         if(f["poisson"]) v.poisson=f["poisson"].as<double>();
         if(f["solid_density"]) v.solid_density=f["solid_density"].as<double>();
         if(f["thickness"]) v.thickness=f["thickness"].as<double>();

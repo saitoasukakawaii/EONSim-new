@@ -37,9 +37,36 @@ std::vector<double> FsiStepAssembly<Elastic>::expand(const std::vector<double>& 
     return full;
 }
 
+// This shift is spatially constant. Its derivative cancels by partition
+// of unity. Wall springs and ALE lifts still consume absolute references.
+template<bool Elastic>
+Tet4Vector::State<double> FsiStepAssembly<Elastic>::gradient_reference(std::size_t e,
+    const Tet4Vector::State<double>& stage,const Tet4Vector::State<double>& absolute) const {
+    if constexpr(Elastic) {
+        if(maps.alpha_step && f.solid_law==SolidLaw::nhk_m94) {
+            Tet4Vector::State<double> result{};
+            const auto& nodes=mesh.cells[e].nodes;
+            const auto& old=accepted_state;
+            for(int c=0;c<3;++c) {
+                const auto k0=Tet4Vector::dof(nodes[0],c);
+                const auto i0=Layout::dof(nodes[0],Layout::structure_offset+c);
+                for(int a=0;a<4;++a) {
+                    const auto k=Tet4Vector::dof(nodes[a],c);
+                    const auto i=Layout::dof(nodes[a],Layout::structure_offset+c);
+                    result[Tet4Vector::dof(a,c)]=maps.solid_map.relative_displacement_reference(
+                        old.solid_d[k],old.physical[i],old.solid_acceleration[k],
+                        old.solid_d[k0],old.physical[i0],old.solid_acceleration[k0],stage[c]);
+                }
+            }
+            return result;
+        }
+    }
+    return absolute;
+}
+
 template<bool Elastic>
 void FsiStepAssembly<Elastic>::local_residual(std::size_t e,const std::vector<double>& full,bool tangent,
-    FsiCellComponents active,std::vector<double>& r,std::vector<double>& j,const FsiAssemblyEvents& log,bool exact_tangent) const {
+    FsiCellComponents active,std::vector<double>& r,std::vector<double>& j,const FsiAssemblyEvents& log,bool exact_tangent,const FsiStageParameters* parameters) const {
     Tet4Ale::State<double> state;
     Tet4Vector::State<double> vs,dn,vn;
     const int nd=active.dofs();
@@ -55,6 +82,9 @@ void FsiStepAssembly<Elastic>::local_residual(std::size_t e,const std::vector<do
         }
     }
     if(fluid_cell[e]) {
+        std::optional<FsiElementData> modified;
+        if(parameters){modified.emplace(data[e]);modified->inlet_pressure=parameters->applied_pressure;}
+        const auto& fluid_data=modified?*modified:data[e];
         const auto copy_residual=[&](const Tet4Ale::State<double>& fr) {
             if(active.count==Tet4Ale::components) std::copy(fr.begin(),fr.end(),r.begin());
             else for(int i=0;i<Tet4Ale::dofs;++i)
@@ -66,16 +96,17 @@ void FsiStepAssembly<Elastic>::local_residual(std::size_t e,const std::vector<do
                 j[active.index(Tet4Ale::node(i),Tet4Ale::component(i))*nd+active.index(Tet4Ale::node(k),Tet4Ale::component(k))]=fj[Tet4Ale::matrix(i,k)];
         };
         if(tangent&&!options.finite_difference) measured(log.fluid_ale_tangent,[&] {
-            const auto element=options.reduced_pc&&!exact_tangent?fsi_element_reduced_preconditioner(data[e],state):fsi_element(data[e],state);
+            const auto element=options.reduced_pc&&!exact_tangent?fsi_element_reduced_preconditioner(fluid_data,state):fsi_element(fluid_data,state);
             copy_residual(element.residual); copy_tangent(element.tangent);
         });
         else {
-            measured(log.fluid_residual,[&] {copy_residual(fsi_element_residual(data[e],state));});
-            if(tangent) measured(log.fluid_ale_tangent,[&] {copy_tangent(fsi_element_tangent_fd(data[e],state));});
+            measured(log.fluid_residual,[&] {copy_residual(fsi_element_residual(fluid_data,state));});
+            if(tangent) measured(log.fluid_ale_tangent,[&] {copy_tangent(fsi_element_tangent_fd(fluid_data,state));});
         }
     }
     if(solid_cell[e]) measured(tangent?log.solid_tangent:log.solid_residual,[&] {
-        auto sr=solid_element(solid_geometry[e],{f.young,f.poisson,f.solid_density,solid_dt,f.solid_law,mesh_dt},vs,dn,vn,tangent);
+        auto sr=solid_element(solid_geometry[e],{cell_young(e,parameters?parameters->young:f.young),f.poisson,parameters?parameters->solid_density:f.solid_density,solid_dt,f.solid_law,mesh_dt},vs,
+            gradient_reference(e,vs,dn),vn,tangent);
         if(!f.domains.wall_supports.empty())
             for(std::size_t i=support_offsets[e];i<support_offsets[e+1];++i)
                 support_faces[i].face.evaluate(dn,vs,mesh_dt,&sr,tangent);
@@ -369,7 +400,7 @@ void FsiStepAssembly<Elastic>::prepare_action(const std::vector<double>& x) {
                 dn[Tet4Vector::dof(a,c)]=reference_d[Tet4Vector::dof(node,c)];
             }
             workspace.solid_action_cache[workspace.solid_cache_slot[e]]=solid_prepare_action(solid_geometry[e],
-                {f.young,f.poisson,f.solid_density,solid_dt,f.solid_law,mesh_dt},state,dn);
+                {cell_young(e,f.young),f.poisson,f.solid_density,solid_dt,f.solid_law,mesh_dt},state,gradient_reference(e,state,dn));
             ++workspace.prepared_action_cells;
         }
     }
@@ -483,7 +514,8 @@ void FsiStepAssembly<Elastic>::action_phase(const std::vector<double>& direction
                         dn[Tet4Vector::dof(a,c)]=reference_d[Tet4Vector::dof(node,c)];
                     }
                     solid_responses[ns]=solid_element_action(solid_geometry[e],
-                        {f.young,f.poisson,f.solid_density,solid_dt,f.solid_law,mesh_dt},state,solid_directions[ns],dn);
+                        {cell_young(e,f.young),f.poisson,f.solid_density,solid_dt,f.solid_law,mesh_dt},state,solid_directions[ns],
+                        gradient_reference(e,state,dn));
                 }
                 ++ns;
             }

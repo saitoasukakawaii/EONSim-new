@@ -117,6 +117,7 @@ eonsim_module(kernels SOURCES
     src/physics/fsi_element.cpp
     src/physics/hyperelastic.cpp
     src/physics/solid_element.cpp
+    src/meshopt/ale_kernels.cpp
     PUBLIC_DEPS eonsim_geometry)
 
 eonsim_module(io SOURCES
@@ -138,6 +139,8 @@ eonsim_module(physics SOURCES
     src/physics/fsi/boundary.cpp
     src/physics/fsi/state.cpp
     src/physics/fsi/assembly.cpp
+    src/physics/fsi/stage_sensitivity.cpp
+    src/physics/fsi/history_sensitivity.cpp
     src/physics/motion.cpp
     src/physics/ale.cpp
     src/physics/solid.cpp
@@ -153,6 +156,23 @@ eonsim_module(physics SOURCES
     src/physics/scalar_hex.cpp
     src/physics/reference_interface.cpp
     PUBLIC_DEPS eonsim_algebra eonsim_kernels eonsim_config eonsim_io)
+
+# Independent mesh optimization consumes existing FEM/algebra and local kernels.
+eonsim_module(meshopt_kernels SOURCES
+    src/meshopt/kernels.cpp
+    src/meshopt/hex_kernels.cpp
+    PUBLIC_DEPS eonsim_geometry eonsim_kernels)
+
+eonsim_module(meshopt SOURCES
+    src/meshopt/optimizer.cpp
+    src/meshopt/hex_optimizer.cpp
+    src/meshopt/hex_transport.cpp
+    src/meshopt/metric_deck.cpp
+    src/meshopt/planar_slide.cpp
+    src/meshopt/mixed_optimizer.cpp
+    src/meshopt/velocity_kkt.cpp
+    src/meshopt/ale_optimizer.cpp
+    PUBLIC_DEPS eonsim_algebra eonsim_kernels eonsim_meshopt_kernels)
 
 get_property(_eonsim_objects GLOBAL PROPERTY EONSIM_MODULE_OBJECTS)
 add_library(eonsim_core ${_eonsim_objects})

@@ -163,6 +163,20 @@ class RegistryTests(unittest.TestCase):
         return classify(self.history, dict(identity=self.value, scopes=[name],
                                           fresh_inputs_ready=ready))["decision"]
 
+    def test_registry_identity_conflicts(self):
+        record = self.history["runs"][0]
+        record["terminal"] = ["862", "case", "COMPLETED", "0:0"]
+        self.assertEqual(self.decision("native"), "REUSE")
+        for index, bad in [(0, "863"), (2, "FAILED"), (3, "1:0")]:
+            altered = record["terminal"].copy()
+            altered[index] = bad
+            with patch.dict(record, terminal=altered):
+                self.assertEqual(self.decision("native", True), "BLOCKED")
+        with patch.dict(self.history, runs=[record, copy.deepcopy(record)]):
+            self.assertEqual(self.decision("native", True), "BLOCKED")
+        with patch.dict(self.history, schema=2):
+            self.assertEqual(self.decision("native", True), "BLOCKED")
+
     def test_git_sha_alone_does_not_require_run(self):
         self.value["source_sha"] = "b" * 40
         self.assertEqual(self.decision("native"), "REUSE")
@@ -189,6 +203,7 @@ class RegistryTests(unittest.TestCase):
 
     def test_matching_failure_blocks_reuse_even_if_pass_appears_first(self):
         other = copy.deepcopy(self.history["runs"][0])
+        other["run_id"] = "different-attempt"
         other["qualification"]["native"] = "FAIL"
         self.history["runs"].append(other)
         self.assertEqual(self.decision("native", True), "BLOCKED")

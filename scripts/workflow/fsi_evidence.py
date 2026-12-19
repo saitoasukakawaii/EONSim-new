@@ -114,8 +114,15 @@ def classify(registry, request):
         if candidate["case_id"].startswith("official-pipe3d-"):
             require(digest(candidate["dependencies"].get("partition_tree")),
                     "unverified partition shard inventory")
+        require(type(registry.get("schema", 1)) is int and registry.get("schema", 1) == 1
+                and isinstance(registry["runs"], list), "unsupported registry schema")
         matches = []
+        seen = set()
         for historical in registry["runs"]:
+            key = historical["run_id"]
+            require(isinstance(key, str) and key.strip() and key not in seen,
+                    "missing or duplicate run identity")
+            seen.add(key)
             archived = identity(historical["identity"])
             if archived["case_id"] == candidate["case_id"] and not archived["dependencies"].get("partition_tree"):
                 # A missing job inventory must not be mistaken for a novel run.
@@ -131,6 +138,11 @@ def classify(registry, request):
             require(all(result in {"PASS", "FAIL", "BLOCKED", "NOT RUN"}
                         for result in historical["qualification"].values()),
                     "matching historical record has an unknown qualification status")
+            if "terminal" in historical:
+                terminal = historical["terminal"]
+                require(isinstance(terminal, list) and len(terminal) >= 4
+                        and terminal[:1] == [key] and terminal[2:4] == ["COMPLETED", "0:0"],
+                        "historical scheduler receipt does not match a successful run")
             matches.append(historical)
         for historical in matches:
             if any(historical["qualification"].get(scope) == "FAIL" for scope in required):

@@ -126,6 +126,12 @@ PetscErrorCode describe_solver(KSP ksp,int rank,const std::string& path,
     PetscInt max_it=0,calls=-1,pairs=-1,retained=-1;
     PetscCall(KSPGetTolerances(ksp,&rtol,&atol,&dtol,&max_it));
     PetscCall(measured_coarse_calls(ksp,&calls,&pairs,&retained));
+    // KSP totals belong to this local object, even if a replacement
+    // later receives the same prefix. Shared Schur handles are visited once.
+    PetscObjectId id;
+    PetscInt total;
+    PetscCall(PetscObjectGetId(reinterpret_cast<PetscObject>(ksp),&id));
+    PetscCall(KSPGetTotalIterations(ksp,&total));
     out<<"solver_node rank="<<rank<<" path="<<path<<" prefix="<<(prefix&&*prefix?prefix:"-")
        <<" ksp="<<(kt?kt:"unset")<<" pc="<<(pt?pt:"unset")
        <<" ksp_reason="<<reason<<" ksp_reason_name="<<KSPConvergedReasons[reason]
@@ -133,6 +139,7 @@ PetscErrorCode describe_solver(KSP ksp,int rank,const std::string& path,
        <<" comm_size="<<comm_size<<" operator_set="<<operator_set<<" operator_rows="<<rows<<" operator_columns="<<columns
        <<" operator_local_rows="<<local_rows<<" operator_local_columns="<<local_columns
        <<" rtol="<<rtol<<" atol="<<atol<<" dtol="<<dtol<<" max_it="<<max_it<<" measured_calls="<<calls<<" verified_child_calls="<<pairs<<" retained_coarse_calls="<<retained
+       <<" ksp_object_id="<<id<<" total_iterations="<<total
        <<" last_iterations="<<iterations<<" reported_norm="<<norm<<" norm_type="<<norm_type<<'\n';
     if(!pt) return PETSC_SUCCESS;
     std::vector<std::pair<std::string,KSP>> children;

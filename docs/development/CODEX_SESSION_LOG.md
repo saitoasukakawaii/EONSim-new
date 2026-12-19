@@ -1,5 +1,204 @@
 # EONSim Codex Session Log
 
+## 2026-12-15 | Tube launcher and script inventory
+
+At 14d50b1 all 12 selected Python files returned zero locally with PYTHONUTF8=1. Passing -X utf8 to only the parent caused a Windows child decoding error. Four Linux session cases require hosted Linux. VTK 9.2.6 read a synthetic two-step tetrahedron under 14df43a. The consistent endpoint passed and wrong pressure and nonzero velocity failed.
+
+## 2026-12-15 | Compensated restart clock
+
+Ported the 5d86e3f clock regression in 197fc91. MinGW 8.1 failed inside filesystem headers. MSVC 2022 /std:c++17 /EHsc /Iinclude passed the standalone 12800-step block from tests/verify_time_integration.cpp. The zero-correction control diverged. HDF5/MPI validation belongs to checkpoint_publication and checkpoint_publication_mpi.
+
+## FSI | 2026-12-15 | Coarse conditioning
+
+Job 1336 demonstrated a 0.00435 gap at nearly dependent synthetic columns. Stream one-norm probes through existing LU. Job 1338 confirmed 40 refreshes and 923 applications.
+Release PETSc 3.23.7 f3a3057, 1337 `mpirun -np N ./verify_pc_plan` (N=1,2,4), 1338 residual and field gates passed.
+
+## FSI | 2026-12-15 | Adjoint pressure projection
+
+First version 2b7fc16 missed the two-rank four-block goal (209 vs 199). Compensated sums gave 208, still 34 vs 25 at correction 3. Job 1332 independently replayed all 239 adjoint returns below 1.67e-13. No speed claim.
+Release PETSc 3.23.7, c8af325, job 1329 `mpirun -np N ./verify_pc_plan` (N=1,2,4), job 1330 four ranks 308/238/243, independent residuals and fields passed.
+
+## 2026-12-15 | Velocity block metadata
+
+Adapted 5d86e3f to the split inverse KSP callbacks at 788fc92. python -B tests/test_ci_selection.py found alias coverage differences. Mapping both entrypoints and extracted algebra modules restored all 44 checks.
+
+## FSI | 2026-12-14 | Volume-model pressure audit
+
+Job 1300 captured every endpoint in two diagnostic four-rank trajectories
+with output_interval=1. Job 1303 recovered the missing moving boundary from
+solid connectivity. Job 1304 tested 0582041 against all eight stages and
+five synthetic or row attribution checks. The original output cadence in
+1291 remains the acceptance run. No mass tolerance was inferred.
+
+## FSI | 2026-12-14 | Pressure owner projection
+
+Built 08a89bf with Release PETSc 3.23.7 in job 1290. Direct moments
+and rank veto were exercised in verify_pc_plan on 1/2/4 ranks. Job 1291
+checked ten four-step trajectories against independent replay and five
+final fields. Jobs 1292 and 1293 checked restart, rebuild and injected
+batch failures. Job 1295 corrected the RSS parser. Discard the result of
+1289 because projecting before all columns were ready used stale vectors.
+Job 1283 used the wrong recipe and left the option unused.
+
+## FSI · 2026-12-14 · Rigid RAS workspace
+
+At a39c118 the same rigid RAS shell received eight setups. Implemented opt-in
+storage at 3391aca and direct action regression at 96da27c. Release PETSc
+3.23.7 job 1268 passed verify_pc_plan and verify_adaptive_pc on 1/2/4 ranks
+and verify_nonlinear_acceptance on 1/2. Earlier build 1257 had only one MPI
+slot. The new test compares a changing operator against a fresh shell and
+exercises a one-rank opt-out. A byte comparison failed in 1262. Even a fresh
+control differed from the earlier executable. Compare true residuals, fields
+and convergence separately. Job 1270 completed all solves but interleaved RSS
+labels broke the parser. Job 1271 rechecked the original streams without a
+new solve. See the draft for numerical scope. Fault injection in 1265 used
+3391aca and matched the prescribed reduced first step. No performance claim.
+
+## 2026-12-15 | Transient fluid diagnostics
+
+At fd6ed81, MSVC 2022 compiled boundary_waveforms.cpp and an 11-step driver using TimeStepper, time_derivative and AlphaStep. The maximum absolute discrepancy across 33 velocity/pressure pairs versus tests/verify_fluid_pressure_time.py expected() was 1.84e-16. Six schema acceptance/rejection examples passed. python -B tests/test_womersley_checkpoints.py passed four local tests with NumPy/SciPy/h5py.
+
+## FSI-08 · 2026-12-14 · Explicit Schwarz leaf
+
+Skip GAMG-only option injection for an explicit ASM leaf. Reuse the
+collective vote to reject inconsistent LU/ASM requests. Check
+verify_pc_plan on 1/2/4 ranks and separate the monolithic RAS control
+from the frozen spectral diagnostic. No change to the production default.
+
+## FSI-07 · 2026-12-14 · Rigid-mode Schwarz residual correction
+
+With rigid_ras, form E Q through E^4 Q for E = I - BA from constrained
+rigid seeds Q and restricted Schwarz B. Reorthogonalize twice and project
+onto at most 24 directions. Refresh on numeric setup. Reject whole-domain
+patches. Only the projected solve is replicated. No default change.
+
+Slurm 1213 and 1215, 397c1432, 1027 unknowns, four steps and 2+2 restart
+on 1/2/4 ranks, eight patches with overlap two and local LU. Independent
+residual ratios below 0.494. Continuous Krylov totals 386/436/536.
+1214 rejected strict two-rank rollback parity with fluid GAMG, last step
+107 vs 106. Investigate fluid leaves. No performance qualification.
+
+
+## FSI-03 - Selected linear operator evidence
+
+Use -linear_operator_step N with -linear_evidence_prefix and optionally
+matching -fsi_weak_form_step N. Keep the original PETSc four-vector record.
+Require every rank's .rows file and the final .petsc marker. EONSimRows1
+stores global size, local half-open range, P alias flag, local initial guess
+then J rows and distinct P rows as row, count and column/value pairs.
+Only assembled unscaled equations without late guess plugins are eligible.
+P describes the KSP matrix, not the internal preconditioner factors.
+Historical four-vector archives remain incomplete.
+
+## FSI-14 · 2026-12-14 · Swept Tet4 balance
+
+Check signed determinant Bernstein coefficients before integrating moving
+face flux over linear segments. Uniform dilation gives 7 versus 6.75 with
+midpoint quadrature. Run tests/test_async_fsi_stage_geometry.py. This
+diagnostic does not certify the generalized-alpha trajectory or MASS_LIMITS.
+
+
+
+## FSI-19 - Reuse the initial Jacobian policy vote
+
+Retain the collective permission in the nonlinear workspace. A successful
+reuse already requires unchanged options on all ranks. Save one policy
+Allreduce on each retained Schur solve. Neither a tangent nor an acceptance
+decision crosses the solve boundary. Keep the configuration safety check.
+Exercise a single-rank veto, unchanged veto, removal and subsequent reuse.
+
+## FSI-01 · 2026-12-14 · ALE block derivatives
+
+Separate velocity, pressure and mesh directions and output rows in
+verify_fsi_element. Record three central difference scales, gate the
+original step and retain the combined regression. Global constraints,
+solid interface and history assembly require separate tests.
+
+## MOPT-01～15 · 2026-12-13
+
+CI selector fix 5692021 passed selection in run 49095643893; subsequent source commits d035742 (MPI/Huang), a340c22 (FSI tensor), b68a125 (curved Q2/Q3). Added MPI CLI and independent tests; no local compiled evidence. Formula checks are not production kernel evidence.
+
+
+## FSI-11 · 2026-12-14 · Packed nodal Schur read map
+
+Store compact node groups in one private vector and reserve the exact
+COO pattern size. Preserve the plan, collective coverage validation and
+fresh numerical inversion. Check verify_pc_plan on 1/2/4 ranks including
+partial groups, empty owners and singular updates. Timing remains unmeasured.
+
+## PC-II B · 结构单层与局部聚合
+
+PC-II B（2026-12-13）a073278d 在 1111 通过 1/2/4 秩回归，1113 实际结构误差刚体投影范数比 0.9084。1114 rigid 和 1122 restart 60 均首校正触顶，1116 复核原门槛未过。1121 检查结构主块与消元响应。新增 -pc_plan_solid_modes aggregate，仅未缩放 physics；保持默认关闭，不作性能推荐。 1124 和 1126 的四秩单层 GMRES 发生 breakdown。仅对各秩一致确认的可逆数值对角阵用精确对角逆。非对角粗层仍用 GMRES。1131 的 1/2/4 秩回归通过。1133–1137 的 55 行聚合粗层能重现刚体方向，但外层仍触顶。点平滑器不再注入无效 ASM 子选项。 b50918e9 在 1139 通过 1/2/4 秩，1141 未消费选项归零，真残量仍未达标。
+
+
+## FSI-17 / FSI-18 - Two adjacent correction directions
+
+Optional -nonlinear_step_predict_history 2 with a positive prediction
+ordinal. Reapply the current Jacobian, use two projection passes and
+discard dependent history. Recheck the original residual. Preserve the
+single-direction default and existing retry and context invalidation.
+Slurm 1239 motivates a first-correction experiment. No timing claim.
+
+## FSI-13 · 2026-12-14 · Incremental M94 diagnostic
+
+Use invariants of the displacement gradient to avoid subtracting unit
+determinants. Jobs 1175–1176 isolated the expression on eight B80 cells.
+Check the standalone function against a 70-digit direct law. Keep the
+original FP64 failures, solver and qualification paths unchanged.
+
+## PC-II A · 冻结方程重放
+
+a444a738 在 Slurm 1117 通过直接脚本回归，与 1109 输出一致。1075 和 1106 首次 J、b 字节相同。原结构方案 100 次触顶，局部算例整块 LU 八次残量比最高 0.496394。未恢复 P、初值或许可计时。
+
+
+## FSI-10 / FSI-12 - Reuse the lower velocity response
+
+Experimental nodal_correction in the unscaled physics split. Apply LOWER
+once, then subtract H B p from the velocity in the PREONLY fluid result.
+Reuse the current nodal inverse and reacquire B after numeric updates.
+Reject FULL and auxiliary solves. Slurm 1230 found two velocity actions
+per outer step even with an independent FULL upper solve. Validate this
+replacement with per-object counters and independent residual replay.
+
+## FSI-06 · 2026-12-14 · Local constrained interpolation
+
+Preserve coarse moments by solving in the patch constraint nullspace. Job 1161
+reproduced 1157 and reduced noncontracting RHS counts from 6/2/0 to 0/0/0
+on one 357-row block (1113/1134/1141). Relative solution errors were
+0.08480/0.10938/0.12562. These are Python diagnostics with a frozen
+partition. Check the optional C++ setup kernel with verify_monolithic_fsi_mg
+before PETSc integration. MPI and production speed remain untested.
+
+## PC-II D · B80 舍入归因
+
+b5f440bf 在 1115 通过 19 项回归，旧字段与 1071 一致。行 93410 在阶段位移舍入出现显著放大，单元 43544 的 M94 偏差最大。1.14925、1.29383 两处 FAIL 均保留。 关联结构证据 431bc885 的 1146 多秩回归通过，1148 仍触顶。1150–1152 在 100 组小例真实结构输入上验证前后平滑和 24 维粗校正，局部基底加一层重叠后仍有 8 组残量未收缩。未推广。
+
+
+## FSI-07 · 2026-12-14 · Frozen structure PETSc regression
+
+The optional verify_pc_plan -pc_test_frozen_spectral replay reads the fixed 357-row
+block, 24 moment-preserving modes and 300 RHS via fsi_spectral.py.
+Job 1193 passed the prototype at 1/2/4 ranks with one residual restart
+inside the shared 100-iteration cap. Keep the negative controls 1187–1192.
+Eight overlapping local factors reached 307 rows. This is a small
+algebraic diagnostic, not evidence for production scale or FSI acceptance.
+
+## FSI Block PC 验证进展 · 2026-12-13
+
+1104 四步五场与同分区重启通过，1105 回滚通过，1106 独立重算八次校正通过。保留 1071 和 1100 失败。 [PC-01～18](FSI_PC_8W.md)
+
+## PC-II D · ALE 阶段几何
+
+84ecad4f 在 1120 对 204705 个四面体与 38214 条压力行复核 B80 瞬时关系。末态体积导数与面通量差峰值 3.60e−20。跨时间步质量预算仍待独立审查。
+
+## FSI Block PC 初始记录 · 2026-12-13
+
+只读核实 868、869～870 回收记录及 1044 输入，推送 deb41d3d、53f0be2c、7c9828e7，新增 Slurm 作业 0。 [PC-01～18](FSI_PC_8W.md)
+
+## STABILIZE-01～08 · 2026-12-13
+
+1022～1036 分项记录保留失败与补验。1031 只做真实筛查，未重跑 80 步。[验收记录](STABILIZE_01_08.md)
+
 ## FSI-QUAL-04～11 · 2026-12-13
 
 985 以单核离线复算 320 个已接受区间。987 将四份原件持久保存并核对 53,416 个清单条目。988 在 PETSc 3.23.7 Release 编译两个受影响对象。PR #126 覆盖生产 MPI 错误处理。原始输出留在计算服务器。[结论与边界](FSI_QUAL_04_11_SUMMARY.md)
@@ -2277,3 +2476,65 @@ unmerged and the knowledge article unpublished.
 ### 2026-12-12 · FSI DEV 01–03
 
 [约束方向展开与 MPI 失败传播](../development/FSI_DEV_01_03.md) · dfb5186 已上传。待核对 Release、独立方向导数和单因素计时。
+
+## PERSIST-01～18 · 2026-12-13
+
+当前执行环境的 git ls-remote 因 DNS 无法解析 github.com 失败，未连接用户本地 Windows/WSL 与 HPC。经 GitHub 连接器从 cbdd3204 创建独立分支，先上传生产代码，再上传测试并建立 draft PR #127；未触碰 main、#126 或旧 946。首轮 CI 选测日志 150909280853 显示 Python 各组 16、8、12、28、12、42、6 共 124 项通过，精确 head fd859ea3；新增 test_async_persist 12 项包含临时 Git commit/push、Git-free snapshot、替身 Slurm 丢失提交回复恢复和模型替身失败修复。选测 JSON 首次编辑格式错误，随后 1d4a2e89 修复并解析验证。33fe5dd7 增加账本合法转换与 PASS/审查双门禁，59d7161d 添加反例测试。未执行真实站点、实际模型调用、C++ 全量计算或原始计算结果传输。
+
+## CLOSURE-01/02 · 2026-12-13
+
+06ad2ee 在 89d2641 的 ALE 三次通量制造例上增加弱式舍入顺序对照。Job 1038 离线复核仍 FAIL，未改生产代码或门槛。继续检查阶段位移增量表达及区间质量预算。详见 [诊断记录](../development/CLOSURE_01_02.md)。
+
+## CLOSURE-03/04 · 2026-12-13
+
+Job 1039 在 2e726cf 上复核四个 32 秩功率重放步。缺历史 8 秩逐项证据，保留跨布局 FAIL。独立反推 C4 加速度系数，C20 逐步历史仍有缺口。[范围及误差表](../development/CLOSURE_03_04.md)
+
+## CLOSURE-05/06 · 2026-12-13
+
+89fb413，Job 1040 复核五截面和单步 RCR 端口。静压差误差 2.644% 仍 FAIL，端口功率误差 −1.80e−19。继续审查端部离散残量及含支承、非零边界的全系统预算。[核验记录](../development/CLOSURE_05_06.md)
+
+## CLOSURE-07～12 · 2026-12-13
+
+a764ffb8 的证据冲突检查和四任务账本回归通过。862～865 的分区身份缺失，941 仅复用配置检查。保留 946 UNKNOWN，生产双轮未运行，正式性能未放行。参见[阶段资格审查](../development/FSI_QUAL_12_FINAL.md)。
+
+## CLOSURE-01 追加 · 2026-12-13
+
+86209c4，Job 1041。先对节点历史取差再作时间映射，候选相对高精度偏差约 −1.57e−15，历史 RHS 仍 FAIL。下一步须检查生产 M94、切线、Jv 与重启。补齐阶段审查索引。[候选比较](../development/CLOSURE_01_02.md)
+
+## CLOSURE-01 C++ 材料核 · 2026-12-13
+
+4b07150，Job 1042。生产 FP64 材料核相对参考量方案误差 −1.6784e−13。局部 Jv 对照完成，历史 B80 仍 FAIL。[支撑单元复核](../development/CLOSURE_01_02.md)
+
+## CLOSURE-01 生产候选 · 2026-12-13
+
+84dbf2ee 的 M94 相对参考量经 1043～1051 验证。B79 到 B80 的第二校正 93410 行独立 60 位差降至 −1.81e−14，扩展精度四次全行检查通过，原 FP64 核验两项仍 FAIL。保留历史和限定窗口，未放行整轨迹或性能。[计算记录](../development/CLOSURE_01_02.md)
+
+## CLOSURE-02 区间复核 · 2026-12-13
+
+cc6e5ba9，Job 1052 使用原件重新积分 320 个区间。累计有符号缺陷约 −3.72018e−6，累计绝对缺陷约 6.52079e−6。未批准质量限值。[数据与方法](../development/CLOSURE_02_INTERVALS.md)。另附 [Tet4 阶段梯度草稿](../../website/drafts/tet4-relative-stage-gradients.md)，未发布。
+
+## CLOSURE-05 离散残量 · 2026-12-13
+
+97f8e996，Job 1053。原生数值解的自由动量残量约 1.13e−16，解析插值的端面 PSPG 残量约 3.92e−7。保留静压差 FAIL 和原边界实现。[核验记录](../development/CLOSURE_05_06.md)
+
+PC-II C/D（2026-12-13）新增路径 A 独立 GAMG 回代与 nodal_upper 的身份核验，要求固定主速度、预登记协议和实际 shell。仅结构检查，站点禁筛，未签发资格。
+
+## FSI-09 - 2026-12-14 - Per-object Krylov totals
+
+Read the PETSc object ID and total iterations in existing rank reports.
+Difference totals only within one process lifetime and object ID. A shared
+Schur velocity KSP includes its other uses. Do not add totals across ranks
+or treat Krylov steps as timings. Verify against four successive solves
+with changing numeric values in verify_pc_plan.
+
+## FSI · 2026-12-14 · Shared trace audit
+
+At ec4df8c the weak bundle suite passed 9 tests. In job 1277 all 12 current and 8 lagged action records matched the separate owner/trace analysis from 1260 within 1e-12 relative. Direct endpoint comparisons had failed because the solver stores stage values. Shared mesh trace slots refer to velocity.
+
+## 2026-12-15 | Snapshot evidence tools
+
+Recovered 11 files from 5d86e3f at 2babf4b. Ran python -B -X utf8 tests/test_NAME.py for pressure_tube_audit (11), svfsi_convergence (7), svfsi_export (7), svfsi_restart_evidence (16) and womersley_reference (3). All 44 cases passed in the checkout.
+
+## 2026-12-19 | M94 cofactor audit
+
+Compared `b5b9c8c` with `80640a6`. The first six commits are already represented by #126. The forward endpoint check in `1a8b661` and its cancellation test also match #126. Kept the newer FSI solver and verification history. Reintroduced the independent cofactor calculation as an explicit mode while preserving the ALE interface lift. In WSL, `python3 docs/research/data/fsi-qual-01/weak-form/test_verify.py -v` passed four manufactured checks. The eight selected `tests/test_async_fsi_*.py` files covered 67 tests, including two in `python3 -m unittest discover -s tests -p test_async_fsi_spectral.py`. Windows NumPy has 52 explicit mantissa bits, so two extended tests skipped there and the unavailable-mode guard passed. No B80 production capture was rerun.

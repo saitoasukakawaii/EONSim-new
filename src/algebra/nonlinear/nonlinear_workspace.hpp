@@ -39,6 +39,8 @@ struct NonlinearSystem::Workspace {
     nonlinear_detail::ActiveContext callbacks;
     PetscBool block=PETSC_FALSE,schur=PETSC_FALSE,report=PETSC_FALSE,rank_report=PETSC_FALSE;
     bool semantic=false,pc_configured=false,reusable=false;
+    // Collective option policy only. Numeric tangents remain solve-local.
+    bool allow_initial_reuse=false;
     bool matrix_free=false;
     bool verify_true_residual=false;
     PetscInt assembled_pc_interval=1;

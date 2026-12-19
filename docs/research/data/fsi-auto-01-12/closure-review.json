@@ -1,0 +1,227 @@
+{
+  "schema": 1,
+  "scope": "review_only",
+  "base": "aff38707f63529156d4c9ae4a1f7d0a49fac372e",
+  "classifier": "a764ffb8b3b3f7d69b01a9d1060318ba268168b6",
+  "registry": "registry.json",
+  "decisions": [
+    {
+      "run_id": "865",
+      "case": "official-pipe3d-R",
+      "scopes": [
+        "matched_continuous_timing",
+        "original_logged_gates",
+        "native_nine_fields",
+        "positive_jacobian_and_interface"
+      ],
+      "result": {
+        "decision": "BLOCKED",
+        "reason": "unverified partition shard inventory"
+      }
+    },
+    {
+      "run_id": "862",
+      "case": "official-pipe3d-A",
+      "scopes": [
+        "matched_continuous_timing",
+        "original_logged_gates",
+        "native_nine_fields",
+        "positive_jacobian_and_interface"
+      ],
+      "result": {
+        "decision": "BLOCKED",
+        "reason": "unverified partition shard inventory"
+      }
+    },
+    {
+      "run_id": "863",
+      "case": "official-pipe3d-B",
+      "scopes": [
+        "matched_continuous_timing",
+        "original_logged_gates",
+        "native_nine_fields",
+        "positive_jacobian_and_interface"
+      ],
+      "result": {
+        "decision": "BLOCKED",
+        "reason": "unverified partition shard inventory"
+      }
+    },
+    {
+      "run_id": "864",
+      "case": "official-pipe3d-C",
+      "scopes": [
+        "matched_continuous_timing",
+        "original_logged_gates",
+        "native_nine_fields",
+        "positive_jacobian_and_interface"
+      ],
+      "result": {
+        "decision": "BLOCKED",
+        "reason": "unverified partition shard inventory"
+      }
+    },
+    {
+      "run_id": "941_0",
+      "case": "official-pipe3d-A",
+      "scopes": [
+        "effective_restart"
+      ],
+      "result": {
+        "decision": "REUSE",
+        "run": "941_0",
+        "reason": "matching identity and prior scoped acceptance"
+      }
+    },
+    {
+      "run_id": "941_1",
+      "case": "official-pipe3d-A",
+      "scopes": [
+        "effective_restart"
+      ],
+      "result": {
+        "decision": "REUSE",
+        "run": "941_1",
+        "reason": "matching identity and prior scoped acceptance"
+      }
+    },
+    {
+      "run_id": "941_2",
+      "case": "official-pipe3d-A",
+      "scopes": [
+        "effective_restart"
+      ],
+      "result": {
+        "decision": "REUSE",
+        "run": "941_2",
+        "reason": "matching identity and prior scoped acceptance"
+      }
+    }
+  ],
+  "diagnostics": [
+    {
+      "job": 1038,
+      "source": "06ad2eeadf7ca6b768abf8e982b46bbe3eeaa620",
+      "execution": "FAILED",
+      "action": "REVERIFY",
+      "qualification": "FAIL",
+      "scope": "B80 solve 2 row 93410",
+      "report": "CLOSURE_01_02.md",
+      "summary_sha256": "5a549ef457a60bff36205cd5d090ce1f8b801ef4c3b415ddeed78a706fe7aabb"
+    },
+    {
+      "job": 1039,
+      "source": "2e726cf61c338ea0fb5d6d1e6be7b9e27bb6c971",
+      "execution": "COMPLETED",
+      "action": "REVERIFY",
+      "qualification": "INCOMPLETE",
+      "scope": "A replay 32 ranks, steps 13/51/64/80",
+      "report": "CLOSURE_03_04.md",
+      "summary_list_sha256": "0ca3dc5943290560c70dc8346f33ee3b0e7f4bd6a16f908ce8225da56b56e25d"
+    },
+    {
+      "job": 1040,
+      "source": "89fb41302c74ccbc7400152893b005d2b86fa2f6",
+      "execution": "COMPLETED",
+      "action": "REVERIFY",
+      "qualification": "FAIL",
+      "scope": "Poiseuille end pressure drop",
+      "report": "CLOSURE_05_06.md",
+      "summary_sha256": "14832331755e620d905d503fbb62c6968824bb9a431e1087f2f7b24571ff2a64"
+    },
+    {
+      "job": 1041,
+      "source": "86209c4126cd3a1b10f5fc3ac428c333654f1523",
+      "execution": "FAILED",
+      "action": "REVERIFY",
+      "qualification": "FAIL",
+      "scope": "B80 solve 2 row 93410 relative candidates",
+      "report": "CLOSURE_01_02.md",
+      "summary_sha256": "123e7ac24c1648ccc805482436537568678d4408ee2c469de6caa12735ae72af"
+    },
+    {
+      "job": 1042,
+      "source": "4b07150ae189df3c7f0cfe0345df917925c53b69",
+      "execution": "FAILED",
+      "action": "REVERIFY",
+      "qualification": "FAIL",
+      "scope": "B80 solve 2 row 93410 FP64 element kernels and historical RHS",
+      "report": "CLOSURE_01_02.md",
+      "summary_sha256": "08178143d887d0cc0c64957b064c39ebf8877ebb30c0f444104624e2fcaa9496"
+    },
+    {
+      "job": 1044,
+      "source": "84dbf2eecae5791a6c5637cbcc16bfa44f120cd4",
+      "execution": "COMPLETED",
+      "action": "RUN",
+      "qualification": "INCOMPLETE",
+      "scope": "B79 to B80 production capture manifest",
+      "report": "CLOSURE_01_02.md",
+      "summary_sha256": "49ca30d46ceb01082b469f392855871f2a4cadfb52df630edde6d31fcaab2761"
+    },
+    {
+      "job": 1049,
+      "source": "fdf87dadd46260fdd3bab4bab975e4576c4c9acd",
+      "execution": "FAILED",
+      "action": "REVERIFY",
+      "qualification": "FAIL",
+      "scope": "B80 FP64 actual coefficients",
+      "report": "CLOSURE_01_02.md",
+      "summary_sha256": "4c63f40034603d3935a4d08eba6afb8c90ed385708057da2bd16d5c1479e66f0"
+    },
+    {
+      "job": 1050,
+      "source": "7dc8687f3065b8f2a08510c0ad6e54b026c6295f",
+      "execution": "FAILED",
+      "action": "REVERIFY",
+      "qualification": "FAIL",
+      "scope": "B80 combined gate, FP64 failed and extended wall passed",
+      "report": "CLOSURE_01_02.md",
+      "summary_sha256": "53e1795ac31de885bbd7925ca7229eef630caa95d0e1c59cb3e405afc40256c4"
+    },
+    {
+      "job": 1051,
+      "source": "7dc8687f3065b8f2a08510c0ad6e54b026c6295f",
+      "execution": "COMPLETED",
+      "action": "REVERIFY",
+      "qualification": "FAIL",
+      "scope": "Historical B80 negative control detected",
+      "report": "CLOSURE_01_02.md",
+      "summary_sha256": "88b59be69f7c9a90ccdb6f6a3e3387ac712ff1d60e1e2260770d2ff65d243e5e"
+    },
+    {
+      "job": 1052,
+      "source": "cc6e5ba93a09d7fbd1d2f29934c8dfcacc51c29b",
+      "execution": "COMPLETED",
+      "action": "REVERIFY",
+      "qualification": "BLOCKED",
+      "scope": "RABC 320 endpoint paths, no physical budget",
+      "report": "CLOSURE_02_INTERVALS.md",
+      "summary_list_sha256": "1457e9e1d1b12b3436cfbf274f41f68f06279551347a2d639867d6b0dc8fe751"
+    },
+    {
+      "job": 1053,
+      "source": "97f8e99663766ed61375b03fdbc99b806d442487",
+      "execution": "COMPLETED",
+      "action": "REVERIFY",
+      "qualification": "FAIL",
+      "scope": "Poiseuille end pressure, discrete residual attribution",
+      "report": "CLOSURE_05_06.md",
+      "summary_sha256": "1bda7cf86643954b35a978b6b39c05ff1115d1a69777a069f399d978f8fe12d0"
+    }
+  ],
+  "qualification": {
+    "A": "INCOMPLETE",
+    "B": "INCOMPLETE",
+    "C": "FAIL",
+    "D": "INCOMPLETE",
+    "E": "FAIL",
+    "F": "INCOMPLETE",
+    "G": "INCOMPLETE",
+    "H": "BLOCKED",
+    "I": "NOT RUN",
+    "J": "BLOCKED",
+    "K": "BLOCKED"
+  },
+  "performance_authorized": false
+}

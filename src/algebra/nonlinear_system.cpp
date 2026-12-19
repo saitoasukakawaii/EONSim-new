@@ -1,5 +1,6 @@
 #include "eonsim/nonlinear_system.hpp"
 #include "nonlinear/nonlinear_workspace.hpp"
+#include "nonlinear/block_trace.hpp"
 #include "linear/krylov_convergence.hpp"
 #include "solver_diagnostics.hpp"
 #include "eonsim/schur_solver.hpp"
@@ -244,16 +245,20 @@ NonlinearResult NonlinearSystem::solve(const SolverConfig& config,
     const double setup_seconds=std::chrono::duration<double>(solve_begin-setup_begin).count();
     PetscBool verify_permutation=PETSC_FALSE;
     EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-verify_operator_permutation",&verify_permutation,nullptr));
-    bool reuse_initial_jacobian=false;
-    if(schur||semantic) {
+    // The collective workspace vote above already invalidates every rank
+    // on a changed options snapshot, layout policy, or non-reusable SNES.
+    // A retained Schur solver can therefore keep its unanimous policy.
+    // Configuration still rechecks eligibility before arming a fresh token.
+    if((schur||semantic)&&!solver_reused) {
         PetscBool requested=PETSC_TRUE;
         EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-nonlinear_initial_jacobian_reuse",&requested,nullptr));
         const int local=requested&&workspace.reusable&&!verify_permutation;
         int all=0;
         if(MPI_Allreduce(&local,&all,1,MPI_INT,MPI_MIN,comm)!=MPI_SUCCESS)
             throw std::runtime_error("Initial Jacobian policy communication failed");
-        reuse_initial_jacobian=all!=0;
+        workspace.allow_initial_reuse=all!=0;
     }
+    const bool reuse_initial_jacobian=workspace.allow_initial_reuse;
     const bool initial_jacobian_deferred=(schur||semantic)&&workspace.pc_configured&&reuse_initial_jacobian;
     const bool initial_jacobian_assembled=verify_permutation||((schur||semantic)&&!initial_jacobian_deferred);
     // A retained PC already knows its symbolic blocks. Its numerical update
@@ -326,7 +331,7 @@ NonlinearResult NonlinearSystem::solve(const SolverConfig& config,
             guarded.release();
         }
     }
-    auto error=SNESSolve(snes.get(),nullptr,x.get());
+    auto error=traced_solve(snes.get(),ksp,x.get());
     PetscInt pc_rebuild_retries=0,prior_nonlinear_iterations=0,prior_linear_iterations=0;
     if(workspace.adaptive_pc.enabled) {
         SNESConvergedReason first_reason; KSPConvergedReason first_linear_reason; PCFailedReason first_pc_failure;
@@ -385,7 +390,7 @@ NonlinearResult NonlinearSystem::solve(const SolverConfig& config,
             ++diagnostics.pc_attempt;
             workspace.linear_policy.invalidate_prediction();
             workspace.linear_policy.reset_forcing(ksp);
-            error=SNESSolve(snes.get(),nullptr,x.get());
+            error=traced_solve(snes.get(),ksp,x.get());
             EONSIM_PETSC(SNESSetTolerances(snes.get(),budget.absolute,budget.relative,budget.step,
                 budget.iterations,budget.functions));
             budget.active=false;

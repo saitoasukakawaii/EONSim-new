@@ -3,6 +3,11 @@
 #include "eonsim/rcr_port_pc.hpp"
 #include "eonsim/schur_solver.hpp"
 #include "eonsim/monolithic_fsi_mg.hpp"
+#include <petscblaslapack.h>
+#include <cmath>
+#include <memory>
+#include <limits>
+#include <cstdio>
 
 namespace eonsim {
 namespace {
@@ -17,12 +22,611 @@ PetscErrorCode apply_nodal_velocity(PC pc,Vec rhs,Vec solution) {
     PetscCall(PCShellGetContext(pc,&inverse));
     return MatMult(inverse,rhs,solution);
 }
+// The Schur Amat is implicit. Project only the USER approximation D-C H B.
+// One indicator per pressure owner, independent of the number of local ASM blocks.
+struct PressureProjection {
+    static constexpr int cap=16;
+    PetscOwner<Vec,VecDestroy> columns[cap],work;
+    Vec basis[cap]{};
+    int owners=0;
+    PetscBLASInt pivots[cap]{},dim=0;
+    PetscScalar lu[cap*cap]{},rhs[cap]{};
+    int rank=0;
+    bool dirty=true,adjoint=false,report=false;
+    PetscInt generation=0,applications=0;
+    PetscOwner<Vec,VecDestroy> dual[cap];
+    PetscInt rows=0;
+    MPI_Comm comm=MPI_COMM_NULL;
+
+    // Use only owned entries. Fold read errors into the same reduction
+    // as the moments so no peer proceeds with a partial local product.
+    PetscErrorCode dot(Vec a,Vec b,PetscScalar& sum) const {
+        PetscInt m=0,n=0;
+        if(VecGetLocalSize(a,&m)||VecGetLocalSize(b,&n)||m!=rows||n!=rows)
+            return PETSC_ERR_ARG_SIZ;
+        const PetscScalar *x=nullptr,*y=nullptr;
+        PetscErrorCode err=VecGetArrayRead(a,&x);
+        if(err) return err;
+        err=VecGetArrayRead(b,&y);
+        if(!err) {
+            // Compensate the signed products before the two moments cancel.
+            PetscScalar lost=0.;
+            for(PetscInt k=0;k<rows;++k) {
+                const auto term=x[k]*y[k]-lost;
+                const auto next=sum+term;
+                lost=(next-sum)-term;
+                sum=next;
+            }
+            err=VecRestoreArrayRead(b,&y);
+        }
+        const auto restore=VecRestoreArrayRead(a,&x);
+        return err?err:restore;
+    }
+    PetscErrorCode moments(Vec b,Vec y,PetscScalar* result,PC pc) {
+        PetscFunctionBeginUser;
+        const int count=b?dim:dim*dim;
+        PetscScalar local[cap*cap+1]{},global[cap*cap+1]{};
+        PCFailedReason failure=PC_NOERROR;
+        if(PCGetFailedReason(pc,&failure)||failure!=PC_NOERROR) local[count]=1.;
+        for(int k=0;k<count;++k) {
+            const int i=k%dim;
+            PetscScalar value=0.,subtract=0.;
+            const auto err=b?dot(basis[i],b,value):dot(dual[i].get(),basis[k/dim],value);
+            if(err||(b&&dot(dual[i].get(),y,subtract))) local[count]=1.;
+            local[k]=value-subtract;
+        }
+        PetscCallMPI(MPI_Allreduce(local,global,count+1,MPIU_SCALAR,MPI_SUM,comm));
+        PetscCheck(global[count]==0.,comm,PETSC_ERR_LIB,"Failed pressure PC or invalid pressure vectors");
+        for(int k=0;k<count;++k) {
+            PetscCheck(!PetscIsInfOrNanScalar(global[k]),comm,PETSC_ERR_FP,"Invalid adjoint moment");
+            result[k]=global[k];
+        }
+        PetscFunctionReturn(PETSC_SUCCESS);
+    }
+    PetscErrorCode project(Vec v,PetscScalar* dst) {
+        PetscFunctionBeginUser;
+        PetscCall(VecMDot(v,dim,basis,dst));
+        for(int i=0;i<dim;++i)
+            PetscCheck(!PetscIsInfOrNanScalar(dst[i]),PETSC_COMM_SELF,PETSC_ERR_FP,"nonfinite pressure moment");
+        PetscFunctionReturn(PETSC_SUCCESS);
+    }
+    // Small pivots alone miss nearly parallel columns. Measure the induced
+    // one-norm with one streamed solve per direction, without storing an inverse.
+    PetscReal column_norm(const PetscScalar* values) const {
+        PetscReal sum=0.;
+        for(int i=0;i<dim;++i) sum+=PetscAbsScalar(values[i]);
+        return sum;
+    }
+    PetscErrorCode check_condition(PetscReal norm) {
+        PetscFunctionBeginUser;
+        PetscReal response=0.;
+        for(int j=0;j<dim;++j) {
+            PetscScalar probe[cap]{};
+            probe[j]=1.;
+            PetscBLASInt one=1,info=0;
+            LAPACKgetrs_("N",&dim,&one,lu,&dim,pivots,probe,&dim,&info);
+            const auto length=column_norm(probe);
+            PetscCheck(!info&&!PetscIsInfOrNanReal(length),comm,PETSC_ERR_FP,
+                       "Invalid pressure condition probe");
+            response=PetscMax(response,length);
+        }
+        // This is a roundoff risk screen, not an error guarantee for Q or P.
+        const auto risk=dim*PETSC_MACHINE_EPSILON*norm*response;
+        if(report) PetscCall(PetscPrintf(comm,
+            "pressure_adjoint refresh=%" PetscInt_FMT " dim=%d transpose=%d risk=%g accepted=%d\n",
+            generation+1,int(dim),int(dim),double(risk),int(risk<=1.e-10)));
+        PetscCheck(!PetscIsInfOrNanReal(risk)&&risk<=1.e-10,comm,PETSC_ERR_MAT_LU_ZRPVT,
+                   "Ill-conditioned adjoint pressure projection");
+        PetscFunctionReturn(PETSC_SUCCESS);
+    }
+    PetscErrorCode factor(Mat p,PC pc) {
+        PetscFunctionBeginUser;
+        // Form the complete current basis before any dot product reads it.
+        for(int j=0;j<owners;++j) {
+            PetscCall(VecSet(basis[j],rank==j?1.:0.));
+            if(dim>owners) {
+                PetscCall(MatMult(p,basis[j],work.get()));
+                const auto error=PCApply(pc,work.get(),basis[j+owners]);
+                if(adjoint) {
+                    // A subsequent column may enter a neighbor exchange.
+                    PCFailedReason reason=PC_NOERROR;
+                    const int bad=error||PCGetFailedReason(pc,&reason)||reason!=PC_NOERROR;
+                    int any=0;
+                    PetscCallMPI(MPI_Allreduce(&bad,&any,1,MPI_INT,MPI_MAX,comm));
+                    PetscCheck(!any,comm,PETSC_ERR_LIB,"Pressure enrichment PC failed");
+                } else PetscCall(error);
+                PetscCall(VecAYPX(basis[j+owners],-1.,basis[j]));
+            }
+        }
+        if(adjoint) {
+            // P need not be symmetric. T^T Q is stored column-major for LAPACK.
+            for(int j=0;j<dim;++j)
+                PetscCall(MatMultTranspose(p,basis[j],dual[j].get()));
+            PetscCall(moments(nullptr,nullptr,lu,pc));
+        } else for(int j=0;j<dim;++j) {
+            PetscCall(MatMult(p,basis[j],work.get()));
+            PetscCall(project(work.get(),lu+j*dim));
+        }
+
+        PetscReal scale=0.,norm=0.;
+        if(adjoint) for(int j=0;j<dim;++j) {
+            const auto length=column_norm(lu+j*dim);
+            PetscCheck(!PetscIsInfOrNanReal(length),comm,PETSC_ERR_FP,"Invalid pressure column norm");
+            norm=PetscMax(norm,length);
+        }
+        for(int i=0;i<dim*dim;++i) scale=PetscMax(scale,PetscAbsScalar(lu[i]));
+        PetscBLASInt info=0;
+        LAPACKgetrf_(&dim,&dim,lu,&dim,pivots,&info);
+        PetscCheck(!info,PETSC_COMM_SELF,PETSC_ERR_MAT_LU_ZRPVT,"singular pressure coarse matrix");
+        for(int i=0;i<dim;++i)
+            PetscCheck(PetscAbsScalar(lu[i*(dim+1)])>dim*PETSC_MACHINE_EPSILON*scale,
+                       PETSC_COMM_SELF,PETSC_ERR_MAT_LU_ZRPVT,"degenerate pressure coarse pivot");
+        if(adjoint) PetscCall(check_condition(norm));
+        if(report) { ++generation; applications=0; }
+        dirty=false;
+        PetscFunctionReturn(PETSC_SUCCESS);
+    }
+};
+using ProjectionHandle=std::shared_ptr<PressureProjection>;
+PetscErrorCode destroy_projection(void* raw) {
+    delete static_cast<ProjectionHandle*>(raw);
+    return PETSC_SUCCESS;
+}
+PetscErrorCode correct_pressure(KSP ksp,Vec b,Vec y,void* raw) {
+    PetscFunctionBeginUser;
+    auto& s=*static_cast<PressureProjection*>(raw);
+    Mat p=nullptr;
+    PetscCall(KSPGetOperators(ksp,nullptr,&p));
+    if(s.dirty) {
+        PC pc;
+        PetscCall(KSPGetPC(ksp,&pc));
+        PetscCall(s.factor(p,pc));
+    }
+    if(s.adjoint) {
+        PC pc=nullptr;
+        PetscCall(KSPGetPC(ksp,&pc));
+        PetscCall(s.moments(b,y,s.rhs,pc));
+    } else {
+        PetscCall(MatMult(p,y,s.work.get()));
+        PetscCall(VecAYPX(s.work.get(),-1.,b));
+        PetscCall(s.project(s.work.get(),s.rhs));
+    }
+    PetscBLASInt one=1,info=0;
+    LAPACKgetrs_("N",&s.dim,&one,s.lu,&s.dim,s.pivots,s.rhs,&s.dim,&info);
+    PetscCheck(!info,PETSC_COMM_SELF,PETSC_ERR_LIB,"pressure coarse solve failed");
+    for(int i=0;i<s.dim;++i)
+        PetscCheck(!PetscIsInfOrNanScalar(s.rhs[i]),PETSC_COMM_SELF,PETSC_ERR_FP,"nonfinite pressure correction");
+    PetscCall(VecMAXPY(y,s.dim,s.rhs,s.basis));
+    if(s.report) {
+        ++s.applications;
+        PetscCall(PetscPrintf(s.comm,"pressure_adjoint generation=%" PetscInt_FMT
+            " apply=%" PetscInt_FMT " explicit_recomputes=0\n",s.generation,s.applications));
+    }
+    PetscFunctionReturn(PETSC_SUCCESS);
+}
+}
+void pc_detail::bind_pressure_projection(MPI_Comm comm,KSP sub,PcSchurUpdates& updates) {
+    PetscBool enabled=PETSC_FALSE;
+    PetscBool enrich=PETSC_FALSE,adjoint=PETSC_FALSE;
+    const auto a=PetscOptionsGetBool(nullptr,nullptr,"-nodal_pressure_projection",&enabled,nullptr);
+    const auto b=PetscOptionsGetBool(nullptr,nullptr,"-nodal_pressure_enrich",&enrich,nullptr);
+    const auto c=PetscOptionsGetBool(nullptr,nullptr,"-nodal_pressure_adjoint_projection",&adjoint,nullptr);
+    PetscBool report=PETSC_FALSE;
+    const auto d=PetscOptionsGetBool(nullptr,nullptr,"-nodal_pressure_adjoint_report",&report,nullptr);
+    int local=(a||b||c||d)?16:enabled+2*enrich+4*adjoint+8*report,votes=0,size=0;
+    MPI_Comm_size(comm,&size);
+    if(MPI_Allreduce(&local,&votes,1,MPI_INT,MPI_MAX,comm)!=MPI_SUCCESS)
+        throw std::runtime_error("pressure projection option vote failed");
+    if(!votes) return;
+    common_check(comm,votes<16&&local==votes&&(!report||adjoint)&&enabled&&size*(1+enrich)<=PressureProjection::cap,
+                 "pressure projection requires unanimous enable and at most 16 columns");
+    PetscBool single=PETSC_FALSE,asmpc=PETSC_FALSE;
+    PC pc=nullptr;
+    EONSIM_PETSC(KSPGetPC(sub,&pc));
+    EONSIM_PETSC(PetscObjectTypeCompare(reinterpret_cast<PetscObject>(sub),KSPPREONLY,&single));
+    EONSIM_PETSC(PetscObjectTypeCompare(reinterpret_cast<PetscObject>(pc),PCASM,&asmpc));
+    common_check(comm,single&&asmpc,"pressure projection requires PREONLY ASM");
+    Mat p=nullptr;
+    EONSIM_PETSC(KSPGetOperators(sub,nullptr,&p));
+    PetscInt m,n;
+    EONSIM_PETSC(MatGetLocalSize(p,&m,&n));
+    common_check(comm,m==n&&m>0,"pressure projection requires nonempty matching ownership");
+    auto state=std::make_shared<PressureProjection>();
+#if defined(PETSC_USE_COMPLEX) || !defined(PETSC_USE_REAL_DOUBLE)
+    if(adjoint) throw std::runtime_error("adjoint projection requires real double precision");
+#endif
+    if(adjoint) {
+        PetscBool supported=PETSC_FALSE;
+        EONSIM_PETSC(MatHasOperation(p,MATOP_MULT_TRANSPOSE,&supported));
+        common_check(comm,supported,"pressure transpose operation unavailable");
+    }
+    state->comm=PetscObjectComm(reinterpret_cast<PetscObject>(sub));
+    state->adjoint=adjoint;
+    state->report=report;
+    if(report) EONSIM_PETSC(PetscPrintf(comm,"pressure_adjoint setup owners=%d rows=%" PetscInt_FMT "\n",size,m));
+    state->rows=m;
+    state->owners=size;
+    state->dim=size*(1+enrich);
+    MPI_Comm_rank(comm,&state->rank);
+    EONSIM_PETSC(MatCreateVecs(p,nullptr,state->work.put()));
+    for(int j=0;j<state->dim;++j) {
+        EONSIM_PETSC(VecDuplicate(state->work.get(),state->columns[j].put()));
+        if(adjoint) EONSIM_PETSC(VecDuplicate(state->work.get(),state->dual[j].put()));
+        state->basis[j]=state->columns[j].get();
+    }
+    PetscOwner<PetscContainer,PetscContainerDestroy> holder;
+    EONSIM_PETSC(PetscContainerCreate(comm,holder.put()));
+    auto ref=std::make_unique<ProjectionHandle>(state);
+    EONSIM_PETSC(PetscContainerSetPointer(holder.get(),ref.get()));
+    EONSIM_PETSC(PetscContainerSetUserDestroy(holder.get(),destroy_projection));
+    ref.release();
+    EONSIM_PETSC(PetscObjectCompose(reinterpret_cast<PetscObject>(sub),"EONSimPressureProjection",
+                                  reinterpret_cast<PetscObject>(holder.get())));
+    updates.refreshers.push_back([state](Mat){state->dirty=true;});
+    EONSIM_PETSC(KSPSetPostSolve(sub,correct_pressure,state.get()));
+}
+namespace {
+// The LOWER factor has already computed u0 and p. Finish u=u0-H*B*p
+// without another solve of the unmodified velocity right-hand side.
+struct NodalCorrection {
+    PetscOwner<Vec,VecDestroy> pressure,gradient,delta;
+    PetscOwner<Mat,MatDestroy> inverse;
+};
+PetscErrorCode destroy_nodal_correction(void* raw) {
+    delete static_cast<NodalCorrection*>(raw);
+    return PETSC_SUCCESS;
+}
+PetscErrorCode finish_nodal_correction(KSP solver,Vec,Vec x,void* raw) {
+    PetscFunctionBeginUser;
+    auto& state=*static_cast<NodalCorrection*>(raw);
+    PC pc;
+    Mat b=nullptr;
+    IS velocity=nullptr,pressure=nullptr;
+    PetscCall(KSPGetPC(solver,&pc));
+    // FieldSplit may replace its submatrices on a numerical refresh.
+    PetscCall(PCFieldSplitGetSchurBlocks(pc,nullptr,&b,nullptr,nullptr));
+    PetscCall(PCFieldSplitGetISByIndex(pc,0,&velocity));
+    PetscCall(PCFieldSplitGetISByIndex(pc,1,&pressure));
+    PetscCall(VecISCopy(x,pressure,SCATTER_REVERSE,state.pressure.get()));
+    PetscCall(MatMult(b,state.pressure.get(),state.gradient.get()));
+    PetscCall(MatMult(state.inverse.get(),state.gradient.get(),state.delta.get()));
+    PetscCall(VecISAXPY(x,velocity,-1.,state.delta.get()));
+    PetscFunctionReturn(PETSC_SUCCESS);
+}
+void bind_nodal_correction(MPI_Comm comm,KSP ksp,PC pc,Mat inverse) {
+    PetscBool single=PETSC_FALSE;
+    EONSIM_PETSC(PetscObjectTypeCompare(reinterpret_cast<PetscObject>(ksp),KSPPREONLY,&single));
+    common_check(comm,single,"nodal_correction requires PREONLY fluid solve");
+    Mat b=nullptr;
+    EONSIM_PETSC(PCFieldSplitGetSchurBlocks(pc,nullptr,&b,nullptr,nullptr));
+    auto state=std::make_unique<NodalCorrection>();
+    EONSIM_PETSC(MatCreateVecs(b,state->pressure.put(),state->gradient.put()));
+    EONSIM_PETSC(VecDuplicate(state->gradient.get(),state->delta.put()));
+    EONSIM_PETSC(PetscObjectReference(reinterpret_cast<PetscObject>(inverse)));
+    *state->inverse.put()=inverse;
+    PetscOwner<PetscContainer,PetscContainerDestroy> holder;
+    EONSIM_PETSC(PetscContainerCreate(comm,holder.put()));
+    EONSIM_PETSC(PetscContainerSetPointer(holder.get(),state.get()));
+    EONSIM_PETSC(PetscContainerSetUserDestroy(holder.get(),destroy_nodal_correction));
+    auto* context=state.release();
+    EONSIM_PETSC(PetscObjectCompose(reinterpret_cast<PetscObject>(ksp),"EONSimNodalCorrection",
+                                  reinterpret_cast<PetscObject>(holder.get())));
+    EONSIM_PETSC(KSPSetPostSolve(ksp,finish_nodal_correction,context));
+}
 void check_nodal_parent(MPI_Comm comm,KSP solver) {
     PetscBool scaled=PETSC_FALSE;
     const char* prefix=nullptr;
     EONSIM_PETSC(KSPGetDiagonalScale(solver,&scaled));
     EONSIM_PETSC(KSPGetOptionsPrefix(solver,&prefix));
     check_nodal_parent_scale(comm,prefix?prefix:"",scaled);
+}
+PetscOwner<MatNullSpace,MatNullSpaceDestroy> solid_space(MPI_Comm comm,Mat matrix,const PcBlock& node) {
+    std::vector<PetscOwner<Vec,VecDestroy>> basis;
+    for(int j=0;j<6;++j) {
+        PetscOwner<Vec,VecDestroy> mode;
+        EONSIM_PETSC(MatCreateVecs(matrix,mode.put(),nullptr));
+        PetscScalar* values=nullptr;
+        EONSIM_PETSC(VecGetArray(mode.get(),&values));
+        for(std::size_t i=0;i<node.solid_candidates.size();++i) values[i]=node.solid_candidates[i][j];
+        EONSIM_PETSC(VecRestoreArray(mode.get(),&values));
+        // Same two-pass distributed MGS and rank threshold as solid_return.cpp.
+        PetscReal original_norm=0.;
+        EONSIM_PETSC(VecNorm(mode.get(),NORM_2,&original_norm));
+        common_check(comm,std::isfinite(original_norm),"nonfinite structural rigid-body candidate");
+        if(original_norm==0.) continue;
+
+        // Two-pass distributed modified Gram-Schmidt removes modes made
+        // dependent by ragged components, constraints, or degenerate geometry.
+        for(int pass=0;pass<2;++pass) for(const auto& q:basis) {
+            PetscScalar coefficient=0.;
+            EONSIM_PETSC(VecDot(q.get(),mode.get(),&coefficient));
+            EONSIM_PETSC(VecAXPY(mode.get(),-coefficient,q.get()));
+        }
+        PetscReal norm=0.;
+        EONSIM_PETSC(VecNorm(mode.get(),NORM_2,&norm));
+        common_check(comm,std::isfinite(norm),"nonfinite orthogonalized structural rigid-body candidate");
+        if(norm<=256.*std::numeric_limits<double>::epsilon()*original_norm) continue;
+        EONSIM_PETSC(VecScale(mode.get(),1./norm));
+        basis.push_back(std::move(mode));
+    }
+
+    if(basis.empty()) return {};
+
+    bool orthonormal=true;
+    for(std::size_t i=0;i<basis.size();++i) {
+        PetscReal norm=0.;
+        EONSIM_PETSC(VecNorm(basis[i].get(),NORM_2,&norm));
+        orthonormal=orthonormal&&std::isfinite(norm)&&std::abs(norm-1.)<=1e-12;
+        for(std::size_t j=0;j<i;++j) {
+            PetscScalar product=0.;
+            EONSIM_PETSC(VecDot(basis[i].get(),basis[j].get(),&product));
+            orthonormal=orthonormal&&std::isfinite(PetscRealPart(product))&&
+                std::abs(PetscRealPart(product))<=1e-12;
+        }
+    }
+    common_check(comm,orthonormal,"structural near-nullspace basis is not globally orthonormal");
+
+    std::vector<Vec> vectors;
+    vectors.reserve(basis.size());
+    for(const auto& mode:basis) vectors.push_back(mode.get());
+    PetscOwner<MatNullSpace,MatNullSpaceDestroy> near_nullspace;
+    EONSIM_PETSC(MatNullSpaceCreate(comm,PETSC_FALSE,static_cast<PetscInt>(vectors.size()),
+        vectors.data(),near_nullspace.put()));
+    return near_nullspace;
+}
+
+// Two local corrections separated by a projected rigid-mode solve.
+// The owner follows the field split generation, including its row map.
+struct SolidRas {
+    struct Scratch {
+        PetscOwner<Vec,VecDestroy> mode;
+        std::array<PetscOwner<Vec,VecDestroy>,24> trial;
+    } scratch;
+    PetscBool retain=PETSC_FALSE;
+    PetscInt setups=0;
+    PetscBool audit=PETSC_FALSE;
+    PetscOwner<PC,PCDestroy> local;
+    PetscOwner<KSP,KSPDestroy> coarse;
+    PetscOwner<Mat,MatDestroy> seeds,basis;
+    PetscOwner<Vec,VecDestroy> residual,post,small_rhs,small_solution;
+};
+
+PetscErrorCode solid_ras_destroy(PC pc) {
+    PetscFunctionBeginUser;
+    SolidRas* state=nullptr;
+    PetscCall(PCShellGetContext(pc,&state));
+    delete state;
+    PetscFunctionReturn(PETSC_SUCCESS);
+}
+
+PetscErrorCode solid_ras_setup(PC pc) {
+    PetscFunctionBeginUser;
+    SolidRas* s=nullptr;
+    Mat a=nullptr;
+    PetscCall(PCShellGetContext(pc,&s));
+    PetscCall(PCGetOperators(pc,nullptr,&a));
+    PetscCall(PCSetOperators(s->local.get(),a,a));
+    PetscCall(PCSetUp(s->local.get()));
+    // Block Krylov space E Q,...,E^4 Q for the error propagator E=I-BA.
+    // Reject dependent directions after two batched projection passes.
+    const auto comm=PetscObjectComm((PetscObject)pc);
+    PetscInt begin,end,n,global;
+    PetscCall(MatGetOwnershipRange(a,&begin,&end));
+    PetscCall(MatGetSize(s->seeds.get(),&global,&n));
+    PetscInt patches=0;
+    Mat* blocks=nullptr;
+    PetscCall(PCASMGetLocalSubmatrices(s->local.get(),&patches,&blocks));
+    PetscInt largest=0;
+    for(PetscInt i=0;i<patches;++i) {
+        PetscInt rows;
+        PetscCall(MatGetSize(blocks[i],&rows,nullptr));
+        largest=PetscMax(largest,rows);
+    }
+    bool retain=s->retain==PETSC_TRUE;
+    PetscCall(ras_setup_vote(comm,largest,retain));
+    PetscCheck(largest<global,comm,PETSC_ERR_ARG_INCOMP,"RAS patch covers the entire structure");
+    // Only storage survives setup. The owning shell fixes the row layout.
+    // All seeds, trials and projections below overwrite their previous data.
+    SolidRas::Scratch transient;
+    auto& work=retain?s->scratch:transient;
+    std::array<Vec,24> vectors{};
+    std::array<PetscScalar,24> dots{};
+    PetscInt count=0,trials=0;
+    auto& mode=work.mode;
+    PetscInt created=0;
+    if(!mode.get()) {
+        PetscCall(VecDuplicate(s->post.get(),mode.put()));
+        ++created;
+    }
+    for(PetscInt j=0;j<n;++j) {
+        PetscCall(MatGetColumnVector(s->seeds.get(),mode.get(),j));
+        for(int degree=1;degree<=4&&count<global-1;++degree) {
+            PetscCall(MatMult(a,mode.get(),s->residual.get()));
+            PetscCall(PCApply(s->local.get(),s->residual.get(),s->post.get()));
+            PetscCall(VecAXPY(mode.get(),-1.,s->post.get()));
+            PetscReal length;
+            PetscCall(VecNormalize(mode.get(),&length));
+            PetscCheck(!PetscIsInfOrNanReal(length),comm,PETSC_ERR_FP,"Invalid RAS mode");
+            if(length<=256.*PETSC_MACHINE_EPSILON) break;
+            // A rejected direction does not consume a slot. VecCopy resets
+            // that same slot before any projection in the next attempt.
+            auto& trial=work.trial[count];
+            if(!trial.get()) {
+                PetscCall(VecDuplicate(mode.get(),trial.put()));
+                ++created;
+            }
+            ++trials;
+            PetscCall(VecCopy(mode.get(),trial.get()));
+            for(int pass=0;count&&pass<2;++pass) {
+                PetscCall(VecMDot(trial.get(),count,vectors.data(),dots.data()));
+                for(PetscInt k=0;k<count;++k) dots[k]=-dots[k];
+                PetscCall(VecMAXPY(trial.get(),count,dots.data(),vectors.data()));
+            }
+            PetscCall(VecNormalize(trial.get(),&length));
+            PetscCheck(!PetscIsInfOrNanReal(length),comm,PETSC_ERR_FP,"Invalid RAS projection");
+            if(length<=1e-12) {
+                if(!retain) trial={};
+                continue;
+            }
+            vectors[count++]=trial.get();
+        }
+    }
+    PetscCheck(count>0,comm,PETSC_ERR_ARG_WRONGSTATE,"Empty RAS error space");
+    PetscOwner<Mat,MatDestroy> filtered;
+    PetscCall(MatCreateAIJ(comm,end-begin,PETSC_DECIDE,global,count,count,nullptr,count,nullptr,filtered.put()));
+    for(PetscInt j=0;j<count;++j) {
+        const PetscScalar* values=nullptr;
+        PetscCall(VecGetArrayRead(vectors[j],&values));
+        for(PetscInt i=begin;i<end;++i)
+            PetscCall(MatSetValue(filtered.get(),i,j,values[i-begin],INSERT_VALUES));
+        PetscCall(VecRestoreArrayRead(vectors[j],&values));
+    }
+    PetscCall(MatAssemblyBegin(filtered.get(),MAT_FINAL_ASSEMBLY));
+    PetscCall(MatAssemblyEnd(filtered.get(),MAT_FINAL_ASSEMBLY));
+    s->basis=std::move(filtered);
+    s->small_rhs={};
+    s->small_solution={};
+    PetscCall(MatCreateVecs(s->basis.get(),s->small_rhs.put(),nullptr));
+    PetscCall(VecDuplicate(s->small_rhs.get(),s->small_solution.put()));
+    PetscCall(KSPReset(s->coarse.get()));
+
+    // A numerical refresh must never retain the previous coarse factors.
+    PetscOwner<Mat,MatDestroy> projected;
+    PetscCall(MatPtAP(a,s->basis.get(),MAT_INITIAL_MATRIX,PETSC_DEFAULT,projected.put()));
+    PetscCall(KSPSetOperators(s->coarse.get(),projected.get(),projected.get()));
+    PetscCall(KSPSetUp(s->coarse.get()));
+    if(s->audit) {
+        PetscMPIInt rank;
+        PetscCallMPI(MPI_Comm_rank(comm,&rank));
+        PetscObjectId id;
+        PetscCall(PetscObjectGetId((PetscObject)pc,&id));
+        std::printf("ras_setup rank=%d pc=%llu setup=%lld rows=%lld seeds=%lld columns=%lld trials=%lld created=%lld retain=%d\n",
+            int(rank),static_cast<unsigned long long>(id),static_cast<long long>(++s->setups),
+            static_cast<long long>(end-begin),static_cast<long long>(n),
+            static_cast<long long>(count),static_cast<long long>(trials),
+            static_cast<long long>(created),int(retain));
+    }
+    PetscFunctionReturn(PETSC_SUCCESS);
+}
+
+PetscErrorCode solid_ras_apply(PC pc,Vec rhs,Vec solution) {
+    PetscFunctionBeginUser;
+    SolidRas* s=nullptr;
+    Mat a=nullptr;
+    PetscCall(PCShellGetContext(pc,&s));
+    PetscCall(PCGetOperators(pc,nullptr,&a));
+    PetscCall(PCApply(s->local.get(),rhs,solution));
+    PetscCall(MatMult(a,solution,s->residual.get()));
+    PetscCall(VecAYPX(s->residual.get(),-1.,rhs));
+    PetscCall(MatMultTranspose(s->basis.get(),s->residual.get(),s->small_rhs.get()));
+    PetscCall(KSPSolve(s->coarse.get(),s->small_rhs.get(),s->small_solution.get()));
+    PetscCall(KSPCheckSolve(s->coarse.get(),pc,s->small_solution.get()));
+    PetscCall(MatMultAdd(s->basis.get(),s->small_solution.get(),solution,solution));
+    PetscCall(MatMult(a,solution,s->residual.get()));
+    PetscCall(VecAYPX(s->residual.get(),-1.,rhs));
+    PetscCall(PCApply(s->local.get(),s->residual.get(),s->post.get()));
+    PetscCall(VecAXPY(solution,1.,s->post.get()));
+    PetscFunctionReturn(PETSC_SUCCESS);
+}
+
+void configure_solid_ras(MPI_Comm comm,KSP ksp,PC pc,const PcBlock& node) {
+    EONSIM_PETSC(KSPSetType(ksp,KSPPREONLY));
+    EONSIM_PETSC(PCSetType(pc,PCNONE));
+    EONSIM_PETSC(PCSetType(pc,PCSHELL));
+    EONSIM_PETSC(KSPSetFromOptions(ksp));
+    check_nodal_parent(comm,ksp);
+    PetscBool shell=PETSC_FALSE,single=PETSC_FALSE;
+    EONSIM_PETSC(PetscObjectTypeCompare(reinterpret_cast<PetscObject>(pc),PCSHELL,&shell));
+    EONSIM_PETSC(PetscObjectTypeCompare(reinterpret_cast<PetscObject>(ksp),KSPPREONLY,&single));
+    Mat a=nullptr;
+    PetscInt begin,end,local;
+    EONSIM_PETSC(KSPGetOperators(ksp,nullptr,&a));
+    EONSIM_PETSC(MatGetOwnershipRange(a,&begin,&end));
+    EONSIM_PETSC(MatGetLocalSize(a,nullptr,&local));
+    common_check(comm,shell&&single&&begin==node.begin&&local==end-begin&&
+        static_cast<std::size_t>(local)==node.solid_candidates.size(),
+        "rigid RAS requires matching unscaled PREONLY/SHELL structure rows");
+    auto modes=solid_space(comm,a,node);
+    common_check(comm,modes.get()!=nullptr,"empty solid coarse basis");
+    PetscInt n=0;
+    const Vec* vectors=nullptr;
+    EONSIM_PETSC(MatNullSpaceGetVecs(modes.get(),nullptr,&n,&vectors));
+    common_check(comm,n>0&&n<=6&&n<node.global,"rigid RAS needs a proper coarse space");
+    auto state=std::make_unique<SolidRas>();
+    EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-solid_ras_retain_vectors",&state->retain,nullptr));
+    EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-solid_ras_audit",&state->audit,nullptr));
+    EONSIM_PETSC(MatCreateAIJ(comm,local,PETSC_DECIDE,node.global,n,n,nullptr,n,nullptr,state->seeds.put()));
+    for(PetscInt j=0;j<n;++j) {
+        const PetscScalar* values=nullptr;
+        EONSIM_PETSC(VecGetArrayRead(vectors[j],&values));
+        for(PetscInt i=0;i<local;++i)
+            EONSIM_PETSC(MatSetValue(state->seeds.get(),begin+i,j,values[i],INSERT_VALUES));
+        EONSIM_PETSC(VecRestoreArrayRead(vectors[j],&values));
+    }
+    EONSIM_PETSC(MatAssemblyBegin(state->seeds.get(),MAT_FINAL_ASSEMBLY));
+    EONSIM_PETSC(MatAssemblyEnd(state->seeds.get(),MAT_FINAL_ASSEMBLY));
+    EONSIM_PETSC(MatCreateVecs(a,state->post.put(),state->residual.put()));
+    const char* prefix=nullptr;
+    EONSIM_PETSC(KSPGetOptionsPrefix(ksp,&prefix));
+    EONSIM_PETSC(PCCreate(comm,state->local.put()));
+    EONSIM_PETSC(PCSetOptionsPrefix(state->local.get(),prefix));
+    EONSIM_PETSC(PCAppendOptionsPrefix(state->local.get(),"ras_"));
+    EONSIM_PETSC(PCSetType(state->local.get(),PCASM));
+    EONSIM_PETSC(PCASMSetType(state->local.get(),PC_ASM_RESTRICT));
+    EONSIM_PETSC(PCSetFromOptions(state->local.get()));
+    PetscBool is_asm=PETSC_FALSE;
+    EONSIM_PETSC(PetscObjectTypeCompare(reinterpret_cast<PetscObject>(state->local.get()),PCASM,&is_asm));
+    common_check(comm,is_asm,"rigid RAS requires ASM local solves");
+    PCASMType variant;
+    EONSIM_PETSC(PCASMGetType(state->local.get(),&variant));
+    common_check(comm,variant==PC_ASM_RESTRICT,"rigid RAS requires restricted corrections");
+    EONSIM_PETSC(KSPCreate(comm,state->coarse.put()));
+    EONSIM_PETSC(KSPSetType(state->coarse.get(),KSPPREONLY));
+    PC factor=nullptr;
+    EONSIM_PETSC(KSPGetPC(state->coarse.get(),&factor));
+    // At most 24 rows. Replicate just this operator with sequential LU.
+    PetscMPIInt ranks;
+    EONSIM_PETSC(MPI_Comm_size(comm,&ranks));
+    EONSIM_PETSC(PCSetType(factor,PCREDUNDANT));
+    EONSIM_PETSC(PCRedundantSetNumber(factor,ranks));
+    EONSIM_PETSC(PCShellSetContext(pc,state.get()));
+    EONSIM_PETSC(PCShellSetDestroy(pc,solid_ras_destroy));
+    state.release();
+    EONSIM_PETSC(PCShellSetName(pc,"Rigid RAS"));
+    EONSIM_PETSC(PCShellSetSetUp(pc,solid_ras_setup));
+    EONSIM_PETSC(PCShellSetApply(pc,solid_ras_apply));
+}
+
+void configure_solid_modes(MPI_Comm comm,KSP ksp,PC pc,const PcBlock& node) {
+    check_nodal_parent(comm,ksp);
+    Mat p=nullptr;
+    EONSIM_PETSC(KSPGetOperators(ksp,nullptr,&p));
+    PetscInt begin=0,end=0,local=0;
+    EONSIM_PETSC(MatGetOwnershipRange(p,&begin,&end));
+    EONSIM_PETSC(MatGetLocalSize(p,nullptr,&local));
+    PetscBool gamg=PETSC_FALSE;
+    EONSIM_PETSC(PetscObjectTypeCompare(reinterpret_cast<PetscObject>(pc),PCGAMG,&gamg));
+    common_check(comm,gamg&&begin==node.begin&&local==end-begin&&
+        static_cast<std::size_t>(local)==node.solid_candidates.size(),
+        "solid modes require matching GAMG ownership");
+    if(node.solid_modes==1) {
+        for(PetscInt i=0;i<local;++i) {
+            const auto& q=node.solid_candidates[i];
+            EONSIM_PETSC(PetscSynchronizedPrintf(comm,
+                "solid_probe %" PetscInt_FMT " %" PetscInt_FMT " %d %.17g %.17g %.17g %.17g %.17g %.17g\n",
+                begin+i,node.root_rows[i],int(node.solid_interface[i]),q[0],q[1],q[2],q[3],q[4],q[5]));
+        }
+        EONSIM_PETSC(PetscSynchronizedFlush(comm,PETSC_STDOUT));
+        return;
+    }
+    auto space=solid_space(comm,p,node);
+    EONSIM_PETSC(MatSetNearNullSpace(p,space.get()));
+    MatNullSpace attached=nullptr;
+    EONSIM_PETSC(MatGetNearNullSpace(p,&attached));
+    common_check(comm,attached&&attached==space.get(),"solid near-nullspace attachment failed");
+    PetscInt count=0;
+    EONSIM_PETSC(MatNullSpaceGetVecs(attached,nullptr,&count,nullptr));
+    EONSIM_PETSC(PetscPrintf(comm,"solid_near_modes=%" PetscInt_FMT "\n",count));
 }
 void configure_nodal_velocity(MPI_Comm comm,KSP solver,Mat inverse) {
     PC pc=nullptr;
@@ -110,12 +714,16 @@ void configure(MPI_Comm comm,KSP ksp,const PcBlock& node,Mat root_matrix,PcSchur
             },updates);
         return;
     }
+    if(node.solid_modes==4) {
+        configure_solid_ras(comm,ksp,pc,node);
+        return;
+    }
     if(node.children.empty()) {
         // Raw stabilized J_pp may have a constant nullspace even when the full
         // traction-coupled system is nonsingular. Do not invert that block with
         // an AMG coarse solve; the quantity recipe uses its diagonal action.
         if(node.field_amg_velocity) configure_coupled_velocity_field_amg(comm,ksp,node.velocity_semantics,
-            node.velocity_reference_coordinates,node.rigid_velocity_modes,node.velocity_aggregate_nodes);
+            node.velocity_reference_coordinates,node.rigid_velocity_modes,node.velocity_aggregate_nodes,node.name=="solid");
         else if(node.twolevel_velocity) configure_coupled_velocity_twolevel(comm,ksp,node.velocity_semantics,
             node.velocity_reference_coordinates,node.rigid_velocity_modes,node.velocity_aggregate_nodes);
         else if(node.gamg_velocity) configure_coupled_velocity_gamg(comm,ksp,node.velocity_semantics,
@@ -131,6 +739,7 @@ void configure(MPI_Comm comm,KSP ksp,const PcBlock& node,Mat root_matrix,PcSchur
             EONSIM_PETSC(KSPSetFromOptions(ksp));
         } else if(node.coupled_velocity) coupled_velocity_defaults(ksp);
         else configure_leaf_defaults(comm,ksp,node.structure_response);
+        if(node.solid_modes) configure_solid_modes(comm,ksp,pc,node);
         return;
     }
     if(!root) EONSIM_PETSC(KSPSetType(ksp,KSPPREONLY));
@@ -145,7 +754,8 @@ void configure(MPI_Comm comm,KSP ksp,const PcBlock& node,Mat root_matrix,PcSchur
     EONSIM_PETSC(PCSetType(pc,PCFIELDSPLIT));
     EONSIM_PETSC(PCFieldSplitSetType(pc,node.schur?PC_COMPOSITE_SCHUR:PC_COMPOSITE_MULTIPLICATIVE));
     if(node.schur) {
-        EONSIM_PETSC(PCFieldSplitSetSchurFactType(pc,PC_FIELDSPLIT_SCHUR_FACT_FULL));
+        EONSIM_PETSC(PCFieldSplitSetSchurFactType(pc,node.nodal_correction?
+            PC_FIELDSPLIT_SCHUR_FACT_LOWER:PC_FIELDSPLIT_SCHUR_FACT_FULL));
         schur_cache.set_preconditioner(comm,pc,node,root_matrix,updates);
     }
     for(const auto& child:node.children) {
@@ -163,6 +773,10 @@ void configure(MPI_Comm comm,KSP ksp,const PcBlock& node,Mat root_matrix,PcSchur
                  "options changed recipe split type at "+node.name);
     EONSIM_PETSC(PCSetUp(pc));
     if(node.schur) {
+        std::function<void(KSP)> upper;
+        if(node.nodal_upper) upper=[&](KSP sub) {
+            configure_nodal_velocity(comm,sub,schur_cache.nodal_inverse(node));
+        };
         configure_schur_subsolvers(comm,pc,
             [&](KSP sub){
                 if(node.apply_nodal_velocity_inverse)
@@ -172,7 +786,9 @@ void configure(MPI_Comm comm,KSP ksp,const PcBlock& node,Mat root_matrix,PcSchur
             [&](KSP sub){
                 if(node.pressure_schur) configure_pressure_schur_pc(comm,sub,schur_cache.pressure.at(&node));
                 else configure(comm,sub,node.children.at(1),root_matrix,updates,schur_cache,report,false,true);
-            });
+                if(node.nodal_correction) bind_pressure_projection(comm,sub,*updates);
+            },upper);
+        if(node.nodal_correction) bind_nodal_correction(comm,ksp,pc,schur_cache.nodal_inverse(node));
         return;
     }
     PetscInt count=0; SubSolvers sub;

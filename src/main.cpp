@@ -225,7 +225,7 @@ int main(int argc, char* argv[])
                          "       [-fsi_assembly_report] [-fsi_residual_coo true|false] [-fsi_threads N] [-fsi_overlap true|false]\n"
                          "       [-nonlinear_fused_reductions true|false] [-nonlinear_adaptive_pc true|false]\n"
                          "       [-vtu_format ascii|binary|hdf5] [-vtu_boundary true|false] [-vtu_compact_boundary true|false]\n"
-                         "       [-checkpoint dir] [-restart dir] [-stop_after N] [-inspect|-dry_run] [PETSc options]\n";
+                         "       [-checkpoint dir] [-restart dir] [-fsi_import_state dir] [-fsi_transfer_export] [-stop_after N] [-inspect|-dry_run] [PETSc options]\n";
         } else {
             using Clock = std::chrono::steady_clock;
             const auto begin = Clock::now();
@@ -287,6 +287,20 @@ int main(int argc, char* argv[])
                 throw std::runtime_error("FSI assembly options require the monolithic FSI problem");
             if(auto path=option("-checkpoint")) config.checkpoint=std::filesystem::absolute(*path);
             if(auto path=option("-restart")) config.restart=std::filesystem::absolute(*path);
+            if(auto path=option("-fsi_import_state")) config.fsi_import_state=std::filesystem::absolute(*path);
+            PetscBool transfer_export=PETSC_FALSE;
+            EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-fsi_transfer_export",&transfer_export,nullptr));
+            config.fsi_transfer_export=transfer_export;
+            if(config.fsi_transfer_export||!config.fsi_import_state.empty()) {
+                if(!config.is(PhysicsModel::fsi)||!config.fsi.elastic||config.fsi.domains.solid_mesh.empty()
+                    ||config.fsi.domains.reference_projection
+                    ||prepare||config.inspect)
+                    throw std::runtime_error("FSI transfer requires a conforming dual elastic solve");
+                if(!config.fsi_import_state.empty()&&!config.restart.empty())
+                    throw std::runtime_error("FSI transfer import and native restart are mutually exclusive");
+                if(config.fsi_transfer_export&&config.checkpoint.empty())
+                    throw std::runtime_error("FSI transfer export requires -checkpoint");
+            }
             PetscInt stop=0;
             EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-stop_after",&stop,nullptr));
             if(stop<0 || stop>1000000000) throw std::runtime_error("Invalid -stop_after");

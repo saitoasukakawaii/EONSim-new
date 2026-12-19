@@ -1,3 +1,4 @@
+#include "../../core/collective_stage.hpp"
 #include "pc_internal.hpp"
 #include "eonsim/coupled_velocity_pc.hpp"
 #include "eonsim/schur_solver.hpp"
@@ -14,8 +15,8 @@ int velocity_solver_requested(MPI_Comm comm) {
     EONSIM_PETSC(PetscOptionsGetString(nullptr,nullptr,"-pc_plan_velocity_solver",value,sizeof(value),&set));
     const std::string name=set?value:"split";
     int local=name=="split"?1:name=="coupled"?2:name=="twolevel"?3:name=="gamg"?4:name=="aggregate"?5:name=="boomeramg"?6:name=="field_amg"?7:0,lo=0,hi=0;
-    MPI_Allreduce(&local,&lo,1,MPI_INT,MPI_MIN,comm);
-    MPI_Allreduce(&local,&hi,1,MPI_INT,MPI_MAX,comm);
+    collective::check(comm,MPI_Allreduce(&local,&lo,1,MPI_INT,MPI_MIN,comm));
+    collective::check(comm,MPI_Allreduce(&local,&hi,1,MPI_INT,MPI_MAX,comm));
     common_check(comm,lo==hi&&lo!=0,"velocity solver must be split, coupled, twolevel, gamg, aggregate, boomeramg or field_amg and identical on every rank");
     return local;
 }
@@ -24,8 +25,8 @@ bool rigid_velocity_modes_requested(MPI_Comm comm,int velocity_solver) {
     EONSIM_PETSC(PetscOptionsGetString(nullptr,nullptr,"-pc_plan_velocity_coarse_space",value,sizeof(value),&set));
     const std::string name=set?value:"constants";
     int local=name=="constants"?1:name=="rigid"?2:0,lo=0,hi=0;
-    MPI_Allreduce(&local,&lo,1,MPI_INT,MPI_MIN,comm);
-    MPI_Allreduce(&local,&hi,1,MPI_INT,MPI_MAX,comm);
+    collective::check(comm,MPI_Allreduce(&local,&lo,1,MPI_INT,MPI_MIN,comm));
+    collective::check(comm,MPI_Allreduce(&local,&hi,1,MPI_INT,MPI_MAX,comm));
     common_check(comm,lo==hi&&lo!=0,"velocity coarse space must be constants or rigid and identical on every rank");
     common_check(comm,!set||velocity_solver==3||velocity_solver==4||velocity_solver==5||velocity_solver==6||velocity_solver==7,
                  "velocity coarse space requires the twolevel, gamg, aggregate or boomeramg velocity solver");
@@ -37,10 +38,10 @@ int pressure_schur_requested(MPI_Comm comm) {
     char value[32]{}; PetscBool set=PETSC_FALSE;
     EONSIM_PETSC(PetscOptionsGetString(nullptr,nullptr,"-pc_plan_schur_approx",value,sizeof(value),&set));
     const std::string name=set?value:"diagonal";
-    int local=name=="diagonal"?1:name=="nodal"?2:name=="lsc"?3:name=="bfbt"?4:name=="pcd"?5:name=="added_mass"?6:name=="nodal_local_velocity"?7:0,lo=0,hi=0;
-    MPI_Allreduce(&local,&lo,1,MPI_INT,MPI_MIN,comm);
-    MPI_Allreduce(&local,&hi,1,MPI_INT,MPI_MAX,comm);
-    common_check(comm,lo==hi&&lo!=0,"Schur approximation must be diagonal, nodal, lsc, bfbt, pcd, added_mass or nodal_local_velocity and identical on every rank");
+    int local=name=="diagonal"?1:name=="nodal"?2:name=="lsc"?3:name=="bfbt"?4:name=="pcd"?5:name=="added_mass"?6:name=="nodal_local_velocity"?7:name=="nodal_upper"?8:name=="nodal_correction"?9:0,lo=0,hi=0;
+    collective::check(comm,MPI_Allreduce(&local,&lo,1,MPI_INT,MPI_MIN,comm));
+    collective::check(comm,MPI_Allreduce(&local,&hi,1,MPI_INT,MPI_MAX,comm));
+    common_check(comm,lo==hi&&lo!=0,"Schur approximation must be diagonal, nodal, lsc, bfbt, pcd, added_mass, nodal_correction, nodal_upper or nodal_local_velocity and identical on every rank");
     return local;
 }
 bool nodal_structure_requested(MPI_Comm comm,bool added_mass) {
@@ -48,8 +49,8 @@ bool nodal_structure_requested(MPI_Comm comm,bool added_mass) {
     EONSIM_PETSC(PetscOptionsGetString(nullptr,nullptr,"-pc_plan_structure_approx",value,sizeof(value),&set));
     const std::string name=set?value:"a11";
     int local=name=="a11"?1:name=="nodal"?2:0,lo=0,hi=0;
-    MPI_Allreduce(&local,&lo,1,MPI_INT,MPI_MIN,comm);
-    MPI_Allreduce(&local,&hi,1,MPI_INT,MPI_MAX,comm);
+    collective::check(comm,MPI_Allreduce(&local,&lo,1,MPI_INT,MPI_MIN,comm));
+    collective::check(comm,MPI_Allreduce(&local,&hi,1,MPI_INT,MPI_MAX,comm));
     common_check(comm,lo==hi&&lo!=0,"structure approximation must be a11 or nodal and identical on every rank");
     common_check(comm,!set||added_mass,"structure approximation option requires the added_mass recipe");
     return local==2;
@@ -73,10 +74,21 @@ bool report_requested(MPI_Comm comm) { return uniform_switch(comm,"-pc_plan_repo
 
 PlanOptions read_plan_options(MPI_Comm comm,const std::string& recipe) {
     int choice=recipe=="physics"?1:recipe=="quantity"?2:recipe=="hybrid"?3:recipe=="added_mass"?4:recipe=="monolithic_mg"?5:0;
+    // Include the optional solid mode in the existing collective recipe vote.
+    char mode[24]{};
+    PetscBool set=PETSC_FALSE;
+    const auto err=PetscOptionsGetString(nullptr,nullptr,"-pc_plan_solid_modes",mode,sizeof(mode),&set);
+    const std::string name=set?mode:"off";
+    const int solid=err?-1:name=="off"?0:name=="probe"?1:name=="rigid"?2:name=="aggregate"?3:name=="rigid_ras"?4:-1;
+    if(solid<0||(solid&&choice!=1)) choice=0;
+    else choice+=solid*10;
     int lo=0,hi=0;
-    MPI_Allreduce(&choice,&lo,1,MPI_INT,MPI_MIN,comm); MPI_Allreduce(&choice,&hi,1,MPI_INT,MPI_MAX,comm);
-    common_check(comm,lo==hi&&lo!=0,"recipe must be physics, quantity, hybrid, added_mass or monolithic_mg and identical on every rank");
+    collective::check(comm,MPI_Allreduce(&choice,&lo,1,MPI_INT,MPI_MIN,comm));
+    collective::check(comm,MPI_Allreduce(&choice,&hi,1,MPI_INT,MPI_MAX,comm));
+    common_check(comm,lo==hi&&lo!=0,"invalid or inconsistent recipe or solid mode (off, probe, rigid, aggregate, rigid_ras, physics only)");
     PlanOptions result;
+    choice%=10;
+    result.solid_modes=solid;
     result.choice=choice;
     result.ports=uniform_switch(comm,"-pc_plan_rcr_ports");
     if(choice==5) {
@@ -95,7 +107,8 @@ PlanOptions read_plan_options(MPI_Comm comm,const std::string& recipe) {
     EONSIM_PETSC(PetscOptionsGetString(nullptr,nullptr,"-pc_plan_interface_smoother",smoother,sizeof(smoother),&smoother_set));
     const std::string smoother_name=smoother_set?smoother:"none";
     int patch=smoother_name=="none"?0:(smoother_name=="vanka"||smoother_name=="patch"?1:-1),patch_lo=0,patch_hi=0;
-    MPI_Allreduce(&patch,&patch_lo,1,MPI_INT,MPI_MIN,comm); MPI_Allreduce(&patch,&patch_hi,1,MPI_INT,MPI_MAX,comm);
+    collective::check(comm,MPI_Allreduce(&patch,&patch_lo,1,MPI_INT,MPI_MIN,comm));
+    collective::check(comm,MPI_Allreduce(&patch,&patch_hi,1,MPI_INT,MPI_MAX,comm));
     common_check(comm,patch_lo==patch_hi&&patch>=0,"interface smoother must be none, vanka or patch and identical on every rank");
     bool patch_parameters=false;
     for(const char* option:{"-pc_plan_patch_precision","-pc_plan_patch_overlap","-pc_plan_patch_max_size",
@@ -105,6 +118,8 @@ PlanOptions read_plan_options(MPI_Comm comm,const std::string& recipe) {
     }
     common_check(comm,!patch_parameters||patch==1,"patch parameters require an interface smoother");
     result.patch=patch!=0;
+    if(result.solid_modes) common_check(comm,!result.ports&&!result.patch,
+                                      "solid modes require unwrapped physics");
     if(result.patch) {
         auto& wrapper=result.interface;
         char precision[32]{}; PetscBool precision_set=PETSC_FALSE;
@@ -125,7 +140,9 @@ PlanOptions read_plan_options(MPI_Comm comm,const std::string& recipe) {
     const bool rigid_modes=rigid_velocity_modes_requested(comm,velocity_solver);
     const int requested_pressure=pressure_schur_requested(comm);
     const bool local_velocity=requested_pressure==7;
-    const int pressure_approx=local_velocity?2:requested_pressure;
+    result.nodal_upper=requested_pressure==8;
+    result.nodal_correction=requested_pressure==9;
+    const int pressure_approx=(local_velocity||result.nodal_upper||result.nodal_correction)?2:requested_pressure;
     bool pcd_option=false;
     for(const char* option:{"-pc_plan_pcd_robin","-pc_plan_pcd_velocity_mass","-pc_plan_pcd_velocity_mass_weight"}) {
         PetscBool found=PETSC_FALSE; EONSIM_PETSC(PetscOptionsHasName(nullptr,nullptr,option,&found)); pcd_option=pcd_option||found;
@@ -135,8 +152,8 @@ PlanOptions read_plan_options(MPI_Comm comm,const std::string& recipe) {
     PetscInt aggregate_nodes=16; PetscBool aggregate_set=PETSC_FALSE;
     const auto error=PetscOptionsGetInt(nullptr,nullptr,"-pc_plan_velocity_aggregate_nodes",&aggregate_nodes,&aggregate_set);
     PetscInt minimum=0,maximum=0;
-    MPI_Allreduce(&aggregate_nodes,&minimum,1,MPIU_INT,MPI_MIN,comm);
-    MPI_Allreduce(&aggregate_nodes,&maximum,1,MPIU_INT,MPI_MAX,comm);
+    collective::check(comm,MPI_Allreduce(&aggregate_nodes,&minimum,1,MPIU_INT,MPI_MIN,comm));
+    collective::check(comm,MPI_Allreduce(&aggregate_nodes,&maximum,1,MPIU_INT,MPI_MAX,comm));
     common_check(comm,!error&&minimum==maximum&&aggregate_nodes>=2&&aggregate_nodes<=4096&&
                  (!aggregate_set||velocity_solver==5||velocity_solver==7),
                  "velocity aggregate nodes must be identical in [2,4096] and require aggregate solver");
@@ -161,7 +178,7 @@ void check_nodal_parent_scale(MPI_Comm comm,const std::string& prefix,PetscBool 
     common_check(comm,!scaled,"nodal_local_velocity requires an unscaled parent: -"+prefix+"ksp_diagonal_scale");
 }
 bool requires_flexible_outer(const PcBlock& node) {
-    return node.monolithic_mg||node.rcr_ports||node.interface_patch||node.pressure_schur||node.field_amg_velocity||node.added_mass_schur||node.twolevel_velocity||node.gamg_velocity||node.boomeramg_velocity||
+    return node.solid_modes==4||node.nodal_correction||node.nodal_upper||node.coupled_velocity||node.monolithic_mg||node.rcr_ports||node.interface_patch||node.pressure_schur||node.field_amg_velocity||node.added_mass_schur||node.twolevel_velocity||node.gamg_velocity||node.boomeramg_velocity||
         std::any_of(node.children.begin(),node.children.end(),requires_flexible_outer);
 }
 } // namespace pc_detail
@@ -227,6 +244,24 @@ void validate_options(MPI_Comm comm,const PcBlock& node,const std::string& prefi
     if(node.schur) {
         const auto auxiliary=validate_schur_auxiliary_options(comm,prefix,node.children.at(1).name);
         const auto second=prefix+"fieldsplit_"+node.children.at(1).name;
+        if(node.nodal_correction) {
+            char factor[32]{},method[32]{};
+            PetscBool given=PETSC_FALSE,selected=PETSC_FALSE;
+            const auto err=PetscOptionsGetString(options,prefix.c_str(),"-pc_fieldsplit_schur_fact_type",
+                factor,sizeof(factor),&given);
+            const auto kerr=PetscOptionsGetString(options,prefix.c_str(),"-ksp_type",method,sizeof(method),&selected);
+            common_check(comm,!err&&!kerr&&!auxiliary.upper&&!auxiliary.inner&&node.nodal_schur&&
+                (!given||std::string(factor)=="lower")&&(!selected||std::string(method)==KSPPREONLY),
+                "nodal_correction requires PREONLY LOWER without auxiliary solvers at "+prefix);
+        }
+        if(node.nodal_upper) {
+            common_check(comm,auxiliary.upper&&node.nodal_schur,
+                         "nodal_upper requires an independent FULL upper solver at "+prefix);
+            const std::string upper=second+"_upper_";
+            PetscBool scale=PETSC_FALSE;
+            const auto error=PetscOptionsGetBool(options,upper.c_str(),"-ksp_diagonal_scale",&scale,nullptr);
+            common_check(comm,!error&&!scale,"nodal_upper rejects scaled upper solve at "+upper);
+        }
         if(auxiliary.inner) validate_options(comm,node.children.at(0),second+"_inner_",tokens,options);
         if(auxiliary.upper) validate_options(comm,node.children.at(0),second+"_upper_",tokens,options);
     }
@@ -256,7 +291,7 @@ void validate_pc_plan_options(MPI_Comm comm,KSP solver,const PcBlock& plan) {
         if(MPI_Allreduce(&local,&methods,1,MPI_INT,MPI_BOR,comm)!=MPI_SUCCESS)
             throw std::runtime_error("PC plan: flexible method communication failed");
         if(methods!=local||requested==3||configured==3)
-            throw std::runtime_error("PC plan: RCR ports, added_mass, twolevel and AMG require outer FGMRES or PIPEFGMRES for variable inner actions, identical on all ranks");
+            throw std::runtime_error("PC plan: coupled_velocity, RCR ports, added_mass, twolevel and AMG require outer FGMRES or PIPEFGMRES for variable inner actions, identical on all ranks");
         if(requested==2||configured==2) {
             char side[32]{}; PetscBool side_set=PETSC_FALSE;
             EONSIM_PETSC(PetscOptionsGetString(nullptr,nullptr,("-"+std::string(prefix?prefix:"")+"ksp_pc_side").c_str(),side,sizeof(side),&side_set));

@@ -1,3 +1,4 @@
+#include "../../core/collective_stage.hpp"
 #include "linear_policy.hpp"
 #include "eonsim/deflated_fgmres.hpp"
 #include <algorithm>
@@ -28,10 +29,11 @@ void LinearPolicy::initialize(MPI_Comm comm,KSP ksp,Vec prototype,bool eligible,
     EONSIM_PETSC(PetscOptionsGetReal(nullptr,nullptr,"-nonlinear_forcing_gamma",&gamma,nullptr));
     EONSIM_PETSC(PetscOptionsGetReal(nullptr,nullptr,"-nonlinear_forcing_alpha",&alpha,nullptr));
     EONSIM_PETSC(KSPGetTolerances(ksp,&base_rtol,&base_atol,&base_dtol,&maximum_iterations));
-    const double values[]={double(requested),double(capacity),initial_eta,maximum_eta,gamma,alpha,double(deflation_capacity),double(predict_newton)};
-    double low[8]{},high[8]{};
-    MPI_Allreduce(values,low,8,MPI_DOUBLE,MPI_MIN,comm);
-    MPI_Allreduce(values,high,8,MPI_DOUBLE,MPI_MAX,comm);
+    EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-nonlinear_step_predict_history",&history_depth,nullptr));
+    const double values[]={double(requested),double(capacity),initial_eta,maximum_eta,gamma,alpha,double(deflation_capacity),double(predict_newton),double(history_depth)};
+    double low[9]{},high[9]{};
+    collective::check(comm,MPI_Allreduce(values,low,9,MPI_DOUBLE,MPI_MIN,comm));
+    collective::check(comm,MPI_Allreduce(values,high,9,MPI_DOUBLE,MPI_MAX,comm));
     KSPType type=nullptr; PetscBool scaled=PETSC_FALSE,nonzero=PETSC_FALSE,knoll=PETSC_FALSE;
     EONSIM_PETSC(KSPGetType(ksp,&type)); EONSIM_PETSC(KSPGetDiagonalScale(ksp,&scaled));
     EONSIM_PETSC(KSPGetInitialGuessNonzero(ksp,&nonzero)); EONSIM_PETSC(KSPGetInitialGuessKnoll(ksp,&knoll));
@@ -40,7 +42,8 @@ void LinearPolicy::initialize(MPI_Comm comm,KSP ksp,Vec prototype,bool eligible,
         PetscBool found=PETSC_FALSE; EONSIM_PETSC(PetscOptionsHasName(nullptr,nullptr,name,&found));
         other_guess=other_guess||found;
     }
-    bool valid=std::equal(low,low+8,high)&&capacity>=0&&capacity<=max_recycle&&
+    bool valid=std::equal(low,low+9,high)&&(history_depth==1||(history_depth==2&&predict_newton>0))&&
+        capacity>=0&&capacity<=max_recycle&&
         deflation_capacity>=0&&deflation_capacity<=max_recycle&&!(capacity&&deflation_capacity)&&
         std::isfinite(initial_eta)&&std::isfinite(maximum_eta)&&std::isfinite(gamma)&&std::isfinite(alpha)&&
         initial_eta>0&&initial_eta<=maximum_eta&&maximum_eta<1&&gamma>0&&gamma<=1&&alpha>1&&alpha<=2;
@@ -51,7 +54,8 @@ void LinearPolicy::initialize(MPI_Comm comm,KSP ksp,Vec prototype,bool eligible,
         (prediction_eligible&&!requested&&!capacity&&!deflation_capacity));
     if(requested) valid=valid&&base_rtol>0&&base_rtol<=initial_eta;
     if(capacity||deflation_capacity||predict_newton) valid=valid&&!nonzero&&!knoll&&!other_guess;
-    int invalid=!valid,any=0; MPI_Allreduce(&invalid,&any,1,MPI_INT,MPI_MAX,comm);
+    int invalid=!valid,any=0; collective::check(comm,MPI_Allreduce(&invalid,&any,1,MPI_INT,MPI_MAX,comm));
+    if(any&&(high[8]!=1||low[8]!=1)) throw std::runtime_error("History depth two requires a consistent eligible step predictor");
     if(any&&(high[7]!=0||low[7]!=0)) throw std::runtime_error("Step prediction requires one consistent positive Newton index, fresh assembled unscaled flexible GMRES with original-residual verification and no competing forcing/guess");
     if(any) throw std::runtime_error("Inexact Newton/recycling requires ordinary fresh Newton, flexible GMRES, identical bounded forcing options, no diagonal scaling or conflicting initial-guess policy; deflation requires fgmres and cannot combine with correction warm starts");
     inexact=requested;
@@ -72,7 +76,7 @@ void LinearPolicy::begin_solve(KSP ksp) {
 
 void LinearPolicy::invalidate_prediction() {
     writing_step=stored_step=0;
-    can_predict=selected=false;
+    can_predict=selected=keep_previous=have_pair=false;
 }
 
 void LinearPolicy::begin_prediction(MPI_Comm comm,const NonlinearAssemblyPhases& phases,
@@ -86,14 +90,16 @@ void LinearPolicy::begin_prediction(MPI_Comm comm,const NonlinearAssemblyPhases&
     const bool adjacent=eligible&&stored_step>0&&stored_step==phases.step-1&&
         previous_time==phases.preconditioner_context&&previous_prescribed==prescribed&&
         previous_context==phases.prediction_context;
-    const int local[]={eligible,adjacent};
-    int all[2]{};
-    if(MPI_Allreduce(local,all,2,MPI_INT,MPI_MIN,comm)!=MPI_SUCCESS)
+    const int local[]={eligible,adjacent,adjacent&&have_pair};
+    int all[3]{};
+    if(MPI_Allreduce(local,all,3,MPI_INT,MPI_MIN,comm)!=MPI_SUCCESS)
         throw std::runtime_error("Step prediction context check failed");
     invalidate_prediction();
     prediction_rhs=prediction_residual=-1;
     if(!all[0]) return;
     can_predict=all[1];
+    keep_previous=history_depth==2&&can_predict;
+    have_pair=all[2];
     writing_step=phases.step;
     previous_time=phases.preconditioner_context;
     previous_prescribed=prescribed;
@@ -137,6 +143,41 @@ void LinearPolicy::before(KSP ksp,Vec b,Vec x) {
             if(!PetscIsInfOrNanScalar(scale)) {
                 EONSIM_PETSC(VecCopy(previous_step_direction.get(),x));
                 EONSIM_PETSC(VecScale(x,scale));
+                if(have_pair) {
+                    // Reapply the current A. Residual contains q1=A*d1/||A*d1||.
+                    // Orthogonalize twice and accumulate the matching d1 coefficient.
+                    if(!older_image.get()) {
+                        EONSIM_PETSC(VecDuplicate(x,older_image.put()));
+                        ++vector_creations;
+                    }
+                    Vec w=older_image.get();
+                    EONSIM_PETSC(MatMult(a,older_direction.get(),w));
+                    PetscReal original=0,length=0;
+                    EONSIM_PETSC(VecNorm(w,NORM_2,&original));
+                    if(std::isfinite(original)&&original>std::numeric_limits<PetscReal>::min()) {
+                        PetscScalar beta=0;
+                        for(int pass=0;pass<2;++pass) {
+                            PetscScalar part=0;
+                            EONSIM_PETSC(VecDot(w,residual.get(),&part));
+                            ++dot_batches; ++dot_products;
+                            beta+=part;
+                            EONSIM_PETSC(VecAXPY(w,-part,residual.get()));
+                        }
+                        EONSIM_PETSC(VecNorm(w,NORM_2,&length));
+                        if(std::isfinite(length)&&length>std::sqrt(PETSC_MACHINE_EPSILON)*original) {
+                            EONSIM_PETSC(VecScale(w,1./length));
+                            PetscScalar gamma=0;
+                            EONSIM_PETSC(VecDot(b,w,&gamma));
+                            ++dot_batches; ++dot_products;
+                            gamma/=length;
+                            const auto adjust=-gamma*(beta/image_norm);
+                            if(!PetscIsInfOrNanScalar(gamma)&&!PetscIsInfOrNanScalar(adjust)) {
+                                EONSIM_PETSC(VecAXPY(x,gamma,older_direction.get()));
+                                EONSIM_PETSC(VecAXPY(x,adjust,previous_step_direction.get()));
+                            }
+                        }
+                    }
+                }
                 accept_guess(ksp,a,b,x,rhs,true);
             }
         }
@@ -232,6 +273,11 @@ void LinearPolicy::after(KSP ksp,Vec b,Vec x) {
            error>limit)
             throw std::runtime_error("Inexact/recycled correction failed current-operator true residual gate");
         if(predict_newton) {
+            // Only a verified correction on an adjacent trajectory may
+            // promote its predecessor. A missing ordinal breaks the chain.
+            have_pair=keep_previous;
+            if(keep_previous) std::swap(previous_step_direction,older_direction);
+            keep_previous=false;
             if(!previous_step_direction.get()) {
                 EONSIM_PETSC(VecDuplicate(x,previous_step_direction.put()));
                 ++vector_creations;

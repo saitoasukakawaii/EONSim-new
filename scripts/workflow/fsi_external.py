@@ -97,7 +97,36 @@ def raw_returns(raw, config, metrics):
         gate(ratio <= 1, f"DUT action violates the original linear residual gate: {name}")
 
 
-def independent_equations(weak, raw, entry, settings, metrics):
+def weak_scalars(report, representatives, rhs, protocol, metrics):
+    """Only numeric summaries leave the host. Keep entity contributions private."""
+    residual = report["residual"]
+    worst = residual["worst"]
+    row = int(worst["row"])
+    node, slot = representatives[row]
+    ratio = float(residual["max_row_ratio"])
+    linear = report["independent_linear"]
+    csr = report["independent_csr"]
+    dut = report["dut_cross_check"]
+    values = dict(weak_row=row, weak_node=int(node), weak_slot=int(slot),
+                  weak_signed_error=float(worst["signed_error"]), weak_limit=float(worst["limit"]),
+                  weak_rhs=float(protocol.rhs_sign * rhs[row]),
+                  weak_first_failed_row=int(residual["first_failed"]["row"]) if residual["first_failed"] else -1,
+                  weak_linear_ratio=float(linear["l2_true_residual"] / linear["limit"]),
+                  weak_csr_ratio=float(csr["l2_true_residual"] / linear["limit"]),
+                  weak_csr_action_ratio=float(csr["difference_from_direction_l2"] / dut["limit"]),
+                  weak_dut_ratio=float(dut["difference_l2"] / dut["limit"]),
+                  weak_row_ratio=ratio)
+    terms = worst["contributions"]
+    for key in ("solid_inertia", "solid_m94"):
+        values["weak_" + key] = math.fsum(t["value"] for t in terms if t["term"] == key)
+    values["weak_term_sum"] = math.fsum(t["value"] for t in terms)
+    values["weak_term_abs_sum"] = math.fsum(abs(t["value"]) for t in terms)
+    require(all(math.isfinite(x) for x in values.values()), "nonfinite weak audit scalar")
+    metrics.update(values)
+    metrics["max_weak_row_ratio"] = max(ratio, metrics.get("max_weak_row_ratio", 0.))
+
+
+def independent_equations(weak, raw, entry, settings, metrics, *, bind=None):
     import numpy as np
 
     vectors = weak.read_capture(raw.file(entry["capture"]))
@@ -107,8 +136,11 @@ def independent_equations(weak, raw, entry, settings, metrics):
             and protocol.residual_atol == 2e-12
             and protocol.residual_rtol == 2048 * np.finfo(float).eps,
             "settings differ from the FSI-QUAL-01 residual gates")
+    if bind is not None:
+        bind(data, vectors)
     report = weak.check_equations(data, counts, vectors, weak.weak.Physics(**settings["physics"]),
                                   protocol, 4096, True)
+    weak_scalars(report, data["representative"], vectors[1], protocol, metrics)
     metrics["independent_corrections"] = metrics.get("independent_corrections", 0) + 1
     linear = report["independent_linear"]
     require(math.isfinite(linear["l2_true_residual"]) and math.isfinite(linear["limit"]),
@@ -116,7 +148,8 @@ def independent_equations(weak, raw, entry, settings, metrics):
     metrics["max_independent_linear_gate_ratio"] = max(
         metrics.get("max_independent_linear_gate_ratio", 0.0),
         linear["l2_true_residual"] / linear["limit"])
-    gate(report["passed"], f"frozen weak form or original Jacobian action failed: {entry['capture']}")
+    gate(report["passed"], f"frozen weak form or original Jacobian action failed: "
+         f"row={metrics['weak_row']} slot={metrics['weak_slot']} ratio={metrics['weak_row_ratio']:.17g}")
     return data, vectors
 
 
@@ -279,7 +312,7 @@ def verify(args):
         require(type(spec["schema"]) is int and spec["schema"] == 1, "unknown verifier specification")
         profile = spec["profile"]
         require(profile == args.profile, "spec profile differs from the verifier invocation")
-        if profile == "pipe":
+        if profile in ("pipe", "pipe_timing"):
             manifest = read(args.work.parent / "manifest.json")
             require(manifest["schema"] == 1, "unknown ASYNC raw manifest")
             expected = {name: item["sha256"] for name, item in manifest["files"].items()}
@@ -298,6 +331,16 @@ def verify(args):
             power(repo, raw, assets, config, config["ranks"], config["step"], config["time"], config["dt"], metrics)
         elif profile == "svfsi_frozen":
             native_svfsi(repo, raw, config, metrics)
+        elif profile == "pipe_timing":
+            sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+            try:
+                from scripts.workflow.fsi_timing import verify_timing
+                verify_timing(raw, assets, args.spec, spec, metrics, require, gate)
+            finally:
+                sys.path.pop(0)
+            proof = dict(scope=dict(profile=profile, case=spec["async_case_id"],
+                                    first=1, last=spec["identity"]["last_step"]),
+                         manifest_sha256=sha256(args.work.parent / "manifest.json"))
         elif profile == "pipe":
             from fsi_pipe_audit import verify_pipe
 
@@ -337,7 +380,7 @@ def main():
     parser.add_argument("--spec", required=True, type=Path)
     parser.add_argument("--repo", required=True, type=Path)
     parser.add_argument("--assets", type=Path)
-    parser.add_argument("--profile", default="pipe", choices=sorted(DIAGNOSTICS | {"pipe"}))
+    parser.add_argument("--profile", default="pipe", choices=sorted(DIAGNOSTICS | {"pipe", "pipe_timing"}))
     args = parser.parse_args()
     require(not args.verdict.resolve().is_relative_to(args.work.resolve()), "verdict must be outside raw")
     verdict = verify(args)

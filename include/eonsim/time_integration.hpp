@@ -103,5 +103,10 @@ struct AlphaStep {
         if(!(p.beta>0)) throw std::runtime_error("Displacement mapping requires second-order alpha parameters");
         return d+h*(p.alpha_f-p.beta/p.gamma)*v+p.alpha_f*h*h*(.5-p.beta/p.gamma)*a;
     }
+    /// Gradient only. The element adds displacement_dt()*stage_velocity.
+    double relative_displacement_reference(double d,double v,double a,
+            double d0,double v0,double a0,double stage_velocity0) const {
+        return displacement_reference(d-d0,v-v0,a-a0)-displacement_dt()*stage_velocity0;
+    }
 };
 }

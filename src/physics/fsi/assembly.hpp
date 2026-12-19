@@ -2,6 +2,7 @@
 #include "assembly_events.hpp"
 #include "assembly_plan.hpp"
 #include "boundary.hpp"
+#include "state.hpp"
 #include "rcr_coupling.hpp"
 #include "eonsim/fsi_element.hpp"
 #include "eonsim/motion.hpp"
@@ -84,13 +85,24 @@ template<bool Elastic> struct FsiStepAssembly {
     const FsiExecutionOptions& options;
     NonlinearSystem& system;
     FsiAssemblyWorkspace& workspace;
+    const FsiAcceptedState& accepted_state;
+    const FsiKinematics& maps;
+    const std::vector<int>& young_group; // -1 = fallback scalar, otherwise index into f.young_groups.
+    const std::vector<double>* owned_young=nullptr; // rank-local physical coefficients in mesh cell order
+    double cell_young(std::size_t e,double fallback) const {
+        if(owned_young)return owned_young->at(e);
+        const int group=young_group.empty()?-1:young_group[e];
+        return group<0?fallback:f.young_groups.at(static_cast<std::size_t>(group)).value;
+    }
 
+    Tet4Vector::State<double> gradient_reference(std::size_t e,
+        const Tet4Vector::State<double>& stage,const Tet4Vector::State<double>& absolute) const;
     void expand_slot(const std::vector<double>& x,std::vector<double>& full,std::size_t i) const;
     void expand_into(const std::vector<double>& x,std::vector<double>& full,bool owned_only=false) const;
     std::vector<double> expand(const std::vector<double>& x) const;
     void local_residual(std::size_t e,const std::vector<double>& full,bool tangent,
         FsiCellComponents active,std::vector<double>& r,std::vector<double>& j,const FsiAssemblyEvents& log,
-        bool exact_tangent=false) const;
+        bool exact_tangent=false,const FsiStageParameters* parameters=nullptr) const;
     void assemble_phase(const std::vector<double>& x,Vec r,Mat j,
         const std::vector<std::size_t>* cells,bool owned_phase);
     void prepare_action(const std::vector<double>& x);
@@ -100,6 +112,20 @@ template<bool Elastic> struct FsiStepAssembly {
     /// action versus assembled element tangents and an independent central residual difference.
     std::array<double,3> verify_projected_action(MPI_Comm,const std::vector<double>& x,const std::string& field);
 };
+// Reference-only stage observer. Reassemble exact reduced derivatives, with
+// frozen time/history and no dependence on the nonlinear PC's stored matrix.
+struct FsiHistoryInputs {
+    const TimeDerivative& derivative;
+    const FsiTrialState<true>& trial;
+    const std::vector<double>& endpoint_physical;
+    const std::vector<OutletState>& endpoint_outlets;
+    bool local_actions=false,recompute=false;
+};
+void observe_history_linearization(MPI_Comm,const FsiStepAssembly<true>&,
+    const std::vector<double>&,const FsiHistoryInputs&,FsiStageLinearizationView,const FsiStageObserver&);
+void observe_stage_linearization(MPI_Comm,const FsiStepAssembly<true>&,
+    const std::vector<double>&,int step,int attempt,double evaluation_time,double dt,
+    double pressure,const FsiStageObserver&,const FsiHistoryInputs* history=nullptr);
 extern template struct FsiStepAssembly<false>;
 extern template struct FsiStepAssembly<true>;
 

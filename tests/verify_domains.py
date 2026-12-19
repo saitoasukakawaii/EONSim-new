@@ -4,6 +4,103 @@ from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'cases/fsi'))
 from generate_domains import generate
 p=argparse.ArgumentParser();p.add_argument('--executable',required=True);p.add_argument('--mpiexec',required=True);p.add_argument('--work',type=Path,required=True);p.add_argument('--scheme',choices=['be','bdf2','generalized_alpha'],default='be');a=p.parse_args();a.work.mkdir(parents=True,exist_ok=True)
+import copy,shutil,struct,tempfile
+def run_boundary(command, failure=None):
+    result = subprocess.run(list(map(str, command)), text=True, stdout=subprocess.PIPE,
+                            stderr=subprocess.STDOUT, timeout=90)
+    if failure is None:
+        if result.returncode or "status=success" not in result.stdout:
+            raise RuntimeError(result.stdout)
+    elif (not result.returncode or failure not in result.stdout or
+          "fsi_step=" in result.stdout or "status=success" in result.stdout):
+        raise RuntimeError(f"Expected pre-solve rejection {failure!r}\n{result.stdout}")
+    return result.stdout
+
+
+def verify_boundary_tags(args):
+    root = Path(tempfile.mkdtemp(prefix="fsi-tags-", dir=args.work)).resolve()
+    case = generate(root)
+    base = json.loads(case.read_text())
+    # A clamped x=1 interface gives u=0, p=constant. The force replay on
+    # that interface must measure +p A, independent of the input load echo.
+    base["fsi"].update(steps=1, pressure=1.75)
+    base["fsi"]["domains"]["solid_constraints"].append(dict(tag=11, components=[0, 1, 2]))
+    case.write_text(json.dumps(base))
+    part = root / "part"
+    run_boundary([args.executable, "-case", case, "-prepare", part, "-parts", 2])
+
+    def check(label, cfg, failure=None, partition=part):
+        path = root / (label + ".yaml")
+        path.write_text(json.dumps(cfg))
+        for mode in ("direct", "mpi"):
+            command = [args.executable, "-case", path, "-output", root / f"{label}-{mode}.vtu"]
+            if mode == "mpi":
+                command = [args.mpiexec, "-n", 2, *command, "-partition", partition]
+            log = run_boundary(command, failure)
+            if failure is None:
+                values = re.findall(r"^fsi_step=1\s.*?\bfluid_force=(\S+)", log, re.M)
+                if len(values) != 1 or not math.isclose(float(values[0]), 1.75, rel_tol=0, abs_tol=2e-9):
+                    raise AssertionError((mode, values, log))
+                print(mode, "pressure reaction", values[0])
+            else:
+                print(mode, label, "rejected", failure)
+
+    check("clamped", base)
+    for key, tag in (("pressure_tags", 12), ("pressure_tags", 99),
+                     ("fluid_constraints", 13), ("mesh_constraints", 14),
+                     ("solid_constraints", 3)):
+        cfg = copy.deepcopy(base)
+        domains = cfg["fsi"]["domains"]
+        if key == "pressure_tags":
+            domains[key] = [tag]
+            failure = "FSI pressure tag missing"
+        else:
+            domains[key][0]["tag"] = tag
+            failure = "FSI constraint tag missing"
+        check(f"{key}-{tag}", cfg, failure)
+
+    # The valid pressure tag remains present on fluid faces. Relabel one
+    # solid face as well, leaving the original prepared files untouched.
+    mixed = root / "mixed"
+    shutil.copytree(part, mixed)
+    for rank in range(2):
+        # Modify only the disposable copy. Verify the fixed-width, contiguous
+        # HDF5 layout before addressing the dataset in the file.
+        shard = mixed / f"rank_{rank}.h5"
+        header = subprocess.check_output(["h5dump", "-pH", "-d", "/face_tags", shard], text=True)
+        if "H5T_STD_I32LE" not in header or "CONTIGUOUS" not in header:
+            raise AssertionError("unexpected face_tags storage")
+        size = int(re.search(r"\bSIZE\s+(\d+)", header)[1])
+        offset = int(re.search(r"\bOFFSET\s+(\d+)", header)[1])
+        if not size:
+            continue
+        with shard.open("r+b") as stream:
+            if not 0 < offset <= shard.stat().st_size-size:
+                raise AssertionError("invalid face_tags offset")
+            stream.seek(offset)
+            tags = struct.unpack(f"<{size//4}i", stream.read(size))
+            if 12 in tags:
+                stream.seek(offset+4*tags.index(12))
+                stream.write(struct.pack("<i", 1))
+                break
+    else:
+        raise AssertionError("Missing solid cap")
+    lines = (root / "solid.msh").read_text().splitlines()
+    for index in range(lines.index("$Elements") + 2, lines.index("$EndElements")):
+        row = lines[index].split()
+        if row[1] == "2" and row[3] == "12":
+            row[3] = "1"
+            lines[index] = " ".join(row)
+            break
+    else:
+        raise AssertionError("Missing Gmsh solid cap")
+    (root / "mixed.msh").write_text("\n".join(lines) + "\n")
+    cfg = copy.deepcopy(base)
+    cfg["fsi"]["domains"]["solid_mesh"] = "mixed.msh"
+    check("mixed", cfg, "Independent FSI boundary tags must be disjoint", mixed)
+
+
+if a.scheme=='be': verify_boundary_tags(a)
 case=generate(a.work)
 if a.scheme!='be':
  cfg=json.loads(case.read_text());cfg['time']=dict(scheme=a.scheme);cfg['fsi']['stabilization_tau']=.05;case.write_text(json.dumps(cfg))
@@ -142,7 +239,7 @@ if a.scheme == 'generalized_alpha':
   run([a.executable, '-case', deck, '-prepare', root/'part', '-parts', 2])
   text = run([a.mpiexec, '-n', 2, a.executable, '-case', deck, '-partition', root/'part',
               '-output', root/'sample.vtu', '-stop_after', 1, '-solver_report',
-              '-linear_evidence_prefix', root/'correction', '-fsi_weak_form_step', 1])
+              '-linear_evidence_prefix', root/'correction', '-fsi_weak_form_step', 1, '-linear_operator_step', 1])
   assert 'fsi_step=1 ' in text and not list(root.glob('*.partial'))
   # The locked Release CTest environment uses only the Python standard library.
   # Independently enumerate the owner shards and inspect all four PETSc headers.
@@ -169,8 +266,32 @@ if a.scheme == 'generalized_alpha':
     roots.extend(j for j in slots if j >= 0)
   assert tags == {1} and roots == list(range(rows))
   with (root/'correction.step-1.attempt-1.solve-1.petsc').open('rb') as stream:
+   vectors=[]
    for _ in range(4):
     assert struct.unpack(">ii", stream.read(8)) == (1211214, rows)
-    assert len(stream.read(8*rows)) == 8*rows
+    vectors.append(struct.unpack(f">{rows}d",stream.read(8*rows)))
    assert not stream.read(1)
+  import math
+  _,rhs,delta,action=vectors
+  covered=0
+  for rank in range(2):
+   with (root/f'correction.step-1.attempt-1.solve-1.petsc.rank-{rank}.rows').open() as shard:
+    version,n,first,last,alias=shard.readline().split()
+    assert version=='EONSimRows1' and int(n)==rows and int(first)==covered and alias in ('0','1')
+    covered=int(last)
+    assert covered>=int(first)
+    assert all(float(shard.readline())==0 for i in range(int(first),covered))
+    for block in range(2-int(alias)):
+     for i in range(int(first),covered):
+      row,nz,*pairs=shard.readline().split()
+      assert int(row)==i and len(pairs)==2*int(nz)
+      indices=list(map(int,pairs[::2]))
+      assert len(set(indices))==len(indices) and all(0<=j<rows for j in indices)
+      values=list(map(float,pairs[1::2]))
+      assert all(map(math.isfinite,values))
+      if block==0:
+       terms=[v*delta[j] for j,v in zip(indices,values)]
+       assert abs(math.fsum(terms)-action[i])<=1e-13*math.fsum(map(abs,terms))+1e-28
+    assert not shard.read()
+  assert covered==rows
 print('independent FSI domains passed')
