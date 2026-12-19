@@ -1,5 +1,9 @@
 # EONSim Knowledge Log
 
+## 2026-12-19 | Current-geometry velocity derivatives and factor reuse
+
+The [draft](../../website/drafts/flow-fsi-kernels.md) at `cfa8fcc` explains which mapped values can be shared, how the moving-grid columns differ from fixed-geometry velocity derivatives, and how CPU AIJ monitoring differs from adaptive reuse. [Release evidence](../development/FLOW_FSI_PERFORMANCE.md) covers 33 checks and seven small single-core cases compared with `cf243c0`. [Paired data](data/flow-fsi-kernels/optimized-runs.csv) and [per-field deltas](data/flow-fsi-kernels/optimized-comparisons.json) support the timing and consistency claims. Review low-hit-rate cache memory, pressure-face action preparation and PC behaviour on larger distributed problems before publication. Draft only.
+
 ## 2026-12-19 | Static finite-element kernels and measured solve cost
 
 Source `0d7f51e` against `34c2907`. [Draft](../../website/drafts/fe-specialization.md) links local operator identities to the implemented specialization boundaries. [Verification and timings](../development/FE_SPECIALIZATION.md) cover 31 distinct Release checks, first-round and final measurements and a byte comparison of output fields. [Paired measurements](data/fe-specialization/paired.json) include all eight cases. Scaling and stable flow speedups remain unverified.

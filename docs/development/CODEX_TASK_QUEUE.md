@@ -1,5 +1,9 @@
 # EONSim Codex Task Queue
 
+## 2026-12-19 | Fluid and FSI kernels
+
+Completed locally at `cfa8fcc`. The [paired measurements](FLOW_FSI_PERFORMANCE.md) separate kernel changes from the existing opt-in adaptive LU reuse policy. Follow-up candidates include pressure-face Jv preparation (+6.9% in the longer microbenchmark), standalone Tet4 solve variance and larger distributed runs with low map reuse. Default solver selection and nonlinear acceptance remain unchanged.
+
 ## 2026-12-19 | FE specialization P0 and P1
 
 Completed locally at `0d7f51e`. [Evidence and reproduction](FE_SPECIALIZATION.md) cover mixed scalar3d, Tri3/Quad4 and P2 assembly, Q2/Q3 partial assembly, fixed flow and prescribed ALE. The two pure-topology flow cases have no demonstrated overall speedup. For further work, measure mapped tangents and the linear solver separately on larger workloads. P2 architecture changes and mixed-topology monolithic FSI remain outside this task.

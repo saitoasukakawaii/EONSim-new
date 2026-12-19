@@ -1,5 +1,13 @@
 # EONSim Codex Session Log
 
+## 2026-12-19 | Fluid and FSI kernels
+
+Baseline `cf243c07d588776320cb54da8ebf0b454e6138c5`, local source `cfa8fccc11badcd84c8de855d4c753ee7a9c9fdf`. See the [implementation, Release commands and results](FLOW_FSI_PERFORMANCE.md) and the [draft](../../website/drafts/flow-fsi-kernels.md). The WSL build used the locked PETSc 3.23.7 environment. A first 31-test selection passed 30. The fluid_lu_reuse harness could not import study_rigid_tube.py from the partial source export. Restoring research/experiments and its entrypoints from the baseline fixed the fixture. The follow-up six checks passed. After the last kernel change the complete selected set of 33 passed together.
+
+The first timed harness looked for the outer timer in clean executables. The parser now omits that field only for uninstrumented runs. The exploratory clean and timed FGMRES comparison showed a 2.22e-16 difference. Four repeats of each binary reproduced their own fields. We kept exact direct comparisons, recorded clean and timed FGMRES deltas separately and required them below 1e-13. Physics tolerances, residual gates and PC policy were unchanged. In the final run the largest clean versus timed FGMRES field delta was 2.07e-25.
+
+The initial standalone Tet4 median rose from 5.314 to 5.657 ms across 24 pairs. We replaced the branch per tangent entry with a SIMD integer reduction, added an overflow rejection case and sized fixed quadrature tables from their reference rule. The final 8 and 24 pair Tet4 studies disagree in sign, so no stable solve improvement is claimed. Source comparisons covered all 12 changed files. The final 320 main runs, 48 Tet4 follow-up runs and 64 scalar versus vectorized runs passed field and diagnostic checks. Longer pressure-face action preparation took 6.9% more time. The measured effect of enabling adaptive reuse is separate from the smaller reduction in monitoring cost. No full-suite, Debug, legacy or multi-node checks were run.
+
 ## 2026-12-19 | FE specialization P0 and P1
 
 Base `34c2907`, local source `0d7f51e8f191c285c49a7970381002391ac97384`. The [study](FE_SPECIALIZATION.md) gives the exact Release flags, filters, problem definitions and timing boundaries. The WSL bootstrap initially read CRLF shell input, then the first source export lacked the case schema required by CMake. Normalizing the environment script and including docs/schema resolved both setup errors. A clean Release build used the existing PETSc 3.23.7 lock. No changes to the providers were needed.
