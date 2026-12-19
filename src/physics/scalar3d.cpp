@@ -1,4 +1,5 @@
 #include "eonsim/scalar3d.hpp"
+#include "../core/solve_log.hpp"
 #include "eonsim/problem_plan.hpp"
 #include "eonsim/scalar3d_element.hpp"
 #include "eonsim/field_layout.hpp"
@@ -282,7 +283,11 @@ void solve_scalar3d(MPI_Comm comm,const MeshPartition& mesh,const Scalar3DConfig
         // atomic publication. Do not put its collectives inside a local stage.
         write_sampled_fields(comm,output,grid,fields);
     }
-    if(mesh.rank==0) {
+    if(mesh.rank==0&&solver.table_interval) {
+        console::linear(mesh.global_nodes,solved.iterations,solved.true_residual);
+        console::summary("Scalar",{{"Integral",metrics[0]},{"Flux balance",metrics[3]+metrics[4]}});
+        if(!config.manufactured.empty()) console::summary("Error",{{"L2",std::sqrt(metrics[1])},{"H1 seminorm",std::sqrt(metrics[2])}});
+    } else if(mesh.rank==0) {
         std::cout<<std::setprecision(17)<<"scalar3d cells="<<mesh.global_cells<<" dofs="<<mesh.global_nodes
                  <<" volume="<<moments[0]<<" integral="<<metrics[0]<<" boundary_flux="<<metrics[3]
                  <<" source_integral="<<metrics[4]<<" flux_balance="<<metrics[3]+metrics[4]

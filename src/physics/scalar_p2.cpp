@@ -240,7 +240,7 @@ void solve_scalar_p2(MPI_Comm comm,const MeshPartition& mesh,const ScalarP2Space
                 out<<"</Collection></VTKFile>\n";out.close();std::filesystem::rename(series_path.string()+".tmp",series_path);
             });
         }
-        if(mesh.rank==0) {
+        if(mesh.rank==0&&!config.solver.table_interval) {
             std::cout<<std::setprecision(17)<<"scalar_p2 degree=2 dofs="<<s.global<<" area="<<total[0]<<" integral="<<(nullspace?0:total[1])<<" true_residual="<<solution.true_residual
                 <<" scalar_step="<<clock.step<<" time="<<end<<" accepted_dt="<<(c.transient?h:0)<<" evaluation_time="<<evaluation_time<<" time_order="<<trial.order;
             if(!c.manufactured.empty())std::cout<<" l2_error="<<std::sqrt(all_norms[0])<<" h1_error="<<std::sqrt(all_norms[1]);

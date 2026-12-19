@@ -500,7 +500,7 @@ NonlinearResult NonlinearSystem::solve(const SolverConfig& config,
     EONSIM_PETSC(VecNorm(r.get(),NORM_2,&result.residual_norm));
     if(!std::isfinite(result.residual_norm)) throw std::runtime_error("Nonfinite nonlinear residual");
     acceptance.measure(r.get());
-    if(report||!config.fields.empty()||!acceptance.passes()) acceptance.report();
+    if(report||(!config.table_interval&&!config.fields.empty())||!acceptance.passes()) acceptance.report();
     if(!acceptance.passes()) {
         const auto& failed=*std::find_if(acceptance.values.begin(),acceptance.values.end(),[](const auto& f){return !accepted(f);});
         throw StepRejected("Field acceptance failed: "+failed.name+" (SNES reason="+std::to_string(reason)+")");

@@ -229,6 +229,7 @@
     "time_integration": {"targets": ["verify_time_integration"], "ranks": [1]},
     "time_retry_verification": {"targets": ["eonsim"], "ranks": [1, 2]},
     "case_schema": {"targets": ["eonsim"], "ranks": [1, 2]},
+    "console_output": {"targets": ["eonsim"], "ranks": [1, 2]},
     "nonmatching_output": {"targets": ["eonsim", "verify_nonmatching_output"], "ranks": [1, 2]}
   },
   "rules": [
@@ -450,7 +451,8 @@
     {"paths": ["CMakeLists.txt", "cmake/EONSimModules.cmake", "cmake/EONSimSources.cmake", "cmake/EONSimTests.cmake", "cmake/EONSimTestLabels.cmake", "CMakePresets.json", "cmake/*", "environments/petsc-3.23.7-linux-64.lock"], "tests": ["domains_verification", "fluid_verification", "poisson_parallel", "rigid_fsi_verification", "runtime_mpi", "scalar2d_space", "solid_verification"], "python": ["tests/test_ci_selection.py", "tests/test_cloud_evidence.py"]},
     {"paths": ["environments/petsc-3.19.6-linux-64.lock"], "tests": [], "python": []},
     {"paths": ["include/eonsim/config.hpp", "src/core/config.cpp", "src/core/boundary_waveforms.cpp"], "tests": ["domains_verification", "fluid_verification", "layout_policy_verification", "poisson_parallel", "rigid_fsi_verification", "scalar2d_space", "solid_verification"], "python": []},
-    {"paths": ["src/main.cpp"], "tests": ["domains_verification", "fluid_verification", "poisson_parallel", "rigid_fsi_verification", "scalar2d_space", "solid_verification"], "python": []},
+    {"paths": ["src/main.cpp", "src/core/solve_log.hpp"], "tests": ["domains_verification", "fluid_verification", "poisson_parallel", "rigid_fsi_verification", "scalar2d_space", "solid_verification"], "python": []},
+    {"paths": ["src/main.cpp", "src/core/solve_log.hpp", "src/physics/fluid.cpp", "src/physics/fsi.cpp", "src/physics/fsi/*", "src/algebra/nonlinear_system.cpp", "src/algebra/nonlinear/*", "src/algebra/linear/*", "src/algebra/preconditioner/*", "cases/fsi/domains/*", "cases/fluid/transient.yaml", "cases/poisson/cube.msh", "cases/poisson/case.yaml", "tests/verify_console.py", "CMakeLists.txt", "cmake/EONSimModules.cmake", "cmake/EONSimTests.cmake"], "tests": ["console_output"], "python": []},
     {"paths": ["include/eonsim/mesh.hpp", "src/mesh/partition.cpp"], "tests": ["checkpoint_publication_mpi", "domains_verification", "fluid_verification", "mesh_import_verification", "poisson_parallel", "rigid_fsi_verification", "scalar2d_space", "solid_verification"], "python": []},
     {"paths": ["src/mesh/gmsh.cpp"], "tests": ["domains_verification", "mesh_import_verification", "poisson_parallel"], "python": []},
     {"paths": ["include/eonsim/mesh_import.hpp", "src/mesh/mesh_import.cpp"], "tests": ["domains_verification", "mesh_import_verification", "poisson_parallel", "scalar2d_space"], "python": []},

@@ -1,4 +1,5 @@
 #include "eonsim/fsi.hpp"
+#include "../core/solve_log.hpp"
 #include "fsi/assembly.hpp"
 #include "fsi/power_audit.hpp"
 #include "fsi/state.hpp"
@@ -677,6 +678,7 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
     std::vector<FsiStepMeshHyperelastic> step_mesh_hyperelastic;
     FsiTrialState<Elastic> trial(accepted_state,config.time_integration.scheme);
     int prepared_mesh_step=0;
+    console::StepTable table(config,clock,mesh.rank);
     while(clock.active(config.stop_after)) {
         const double attempt_start=phase_clock();
         if(bdf2&&physical_history.previous_dt>0) clock.next_dt=std::min(clock.next_dt,2*physical_history.previous_dt);
@@ -1022,7 +1024,8 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
             body_power=Elastic?global[3]:(trial.balance+trial.fluid_force)*solved.values[reduced.body_local];
         } catch(const StepRejected& error) {
             clock.reject(error.what());
-            if(mesh.rank==0) std::cout << "step_retry=" << clock.retries << " time=" << clock.time << " next_dt=" << clock.next_dt << '\n';
+            if(table.enabled()) table.retry(error.what());
+            else if(mesh.rank==0) std::cout << "step_retry=" << clock.retries << " time=" << clock.time << " next_dt=" << clock.next_dt << '\n';
             continue;
         }
         // No retry scope spans observer publication, commit, checkpoint or I/O.
@@ -1111,7 +1114,11 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
                 step,time,dt,evaluation_time,loads,pressure_history);
         }
         const std::string stage=alpha?"stage_":"";
-        if(mesh.rank==0) std::cout << std::setprecision(17) << "fsi_step=" << step << " time=" << time << " accepted_dt=" << dt << " evaluation_time=" << evaluation_time << " applied_pressure=" << applied
+        if(table.enabled())
+            table.row(dt,
+                {solved.iterations,solved.linear_iterations,solved.residual_norm},
+                {{Elastic?"Mean dx":"Position",result.position},{alpha?"Stage force":"Fluid force",result.fluid_force}});
+        else if(mesh.rank==0) std::cout << std::setprecision(17) << "fsi_step=" << step << " time=" << time << " accepted_dt=" << dt << " evaluation_time=" << evaluation_time << " applied_pressure=" << applied
             << " position=" << result.position << " velocity=" << result.velocity << " " << stage << "fluid_force=" << result.fluid_force
             << " " << stage << "body_balance=" << result.balance << " snes_iterations=" << solved.iterations
             << " " << stage << "interface_power=" << global[2] << " " << stage << "body_power=" << body_power << " " << stage << "power_balance=" << body_power-global[2]
@@ -1120,7 +1127,7 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
             << " residual=" << solved.residual_norm << " time_order=" << (alpha_step?2:derivative.order) << '\n';
         if(time_rank_zero) {
             const double now=MPI_Wtime();
-            std::cout << "fsi_step_timing step=" << step << " elapsed=" << now-loop_start
+            std::cout << std::setprecision(17) << "fsi_step_timing step=" << step << " elapsed=" << now-loop_start
                       << " step_seconds=" << now-last_accept
                       << " before_attempt_seconds=" << attempt_start-last_accept
                       << " prepare_seconds=" << solve_start-attempt_start

@@ -28,6 +28,7 @@ public:
         return false;
     }
     bool active(int stop_after=0) const { return time<end_-32*std::numeric_limits<double>::epsilon()*end_ && (!stop_after||step<stop_after); }
+    double end_time() const { return end_; }
     double correction() const { return time_correction_; }
     /// Inspection may read the final accepted checkpoint without scheduling a step.
     void restore(int accepted_step,double accepted_time,double saved_dt,bool allow_completed=false,double saved_correction=0) {

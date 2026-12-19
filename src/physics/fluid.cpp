@@ -1,4 +1,5 @@
 #include "eonsim/fluid.hpp"
+#include "../core/solve_log.hpp"
 #include "eonsim/time_step.hpp"
 #include "eonsim/time_integration.hpp"
 #include "eonsim/regions.hpp"
@@ -198,6 +199,7 @@ FluidResult solve_fluid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
             mesh.rank,cells.size(),rows.size(),(rows.size()+static_cast<std::size_t>(layout.owned))*sizeof(PetscScalar),seconds));
         EONSIM_PETSC(PetscSynchronizedFlush(comm,PETSC_STDOUT));
     }
+    console::StepTable table(config,clock,mesh.rank);
     while(clock.active(config.stop_after)) {
         if(bdf2&&history.previous_dt>0) clock.next_dt=std::min(clock.next_dt,2*history.previous_dt);
         const int step=clock.step+1; const double dt=clock.dt(),time=clock.time+dt;
@@ -380,13 +382,17 @@ FluidResult solve_fluid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
                     << " tag=" << b.tag << " area=" << b.area << " outward_flow=" << b.flow
                     << " mean_pressure=" << b.pressure << '\n';
         }
-        if(mesh.rank==0) std::cout << std::setprecision(16) << "fluid_step=" << step << " time=" << (transient?time:0)
+        if(table.enabled())
+            table.row(dt,
+                {result.nonlinear.iterations,result.nonlinear.linear_iterations,result.nonlinear.residual_norm});
+        else if(mesh.rank==0) std::cout << std::setprecision(16) << "fluid_step=" << step << " time=" << (transient?time:0)
             << " snes_iterations=" << result.nonlinear.iterations << " residual=" << result.nonlinear.residual_norm
             << " time_order=" << (alpha_step?2:derivative.order) << " evaluation_time=" << evaluation_time << '\n';
         } catch(const StepRejected& error) {
             if(!transient) throw;
             clock.reject(error.what());
-            if(mesh.rank==0) std::cout << "step_retry=" << clock.retries << " time=" << clock.time << " next_dt=" << clock.next_dt << '\n';
+            if(table.enabled()) table.retry(error.what());
+            else if(mesh.rank==0) std::cout << "step_retry=" << clock.retries << " time=" << clock.time << " next_dt=" << clock.next_dt << '\n';
         }
     }
     result.fields={{"velocity",Space3::dimension,{}},{"pressure",1,{}},{alpha?"stage_momentum_residual":"momentum_residual",Space3::dimension,{}}};

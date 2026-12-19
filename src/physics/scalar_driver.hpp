@@ -3,9 +3,11 @@
  * and Tri3/P2. Space-dependent forcing, signatures and writers stay native.
  */
 #include "scalar_assembly.hpp"
+#include "../core/solve_log.hpp"
 #include "eonsim/checkpoint.hpp"
 #include "eonsim/time_integration.hpp"
 #include "eonsim/time_step.hpp"
+#include "eonsim/vtu.hpp"
 #include <array>
 #include <iostream>
 #include <optional>
@@ -136,6 +138,9 @@ void run_scalar_driver(MPI_Comm comm,const ScalarSpace2D& space,const Config& co
     std::optional<LinearSystem> system;
     ScalarTrial trial;
     std::vector<double> next(space.size()),next_rate(space.size());
+    console::StepTable table(config,clock,mesh.rank);
+    if(table.enabled()&&c.transient&&!clock.active(config.stop_after))
+        std::cout<<"No steps requested after restart. No new output.\n";
     double previous_effective_dt=0;
     while(!c.transient||clock.active(config.stop_after)) {
         if(state.bdf&&state.history.previous_dt>0)clock.next_dt=std::min(clock.next_dt,2*state.history.previous_dt);
@@ -175,7 +180,8 @@ void run_scalar_driver(MPI_Comm comm,const ScalarSpace2D& space,const Config& co
             system.reset();
             previous_effective_dt=0;
             clock.reject(error.what());
-            if(mesh.rank==0)std::cout<<"step_retry="<<clock.retries<<" time="<<clock.time<<" next_dt="<<clock.next_dt<<" reason="<<error.what()<<'\n';
+            if(table.enabled()) table.retry(error.what());
+            else if(mesh.rank==0)std::cout<<"step_retry="<<clock.retries<<" time="<<clock.time<<" next_dt="<<clock.next_dt<<" reason="<<error.what()<<'\n';
             continue;
         }
         previous_effective_dt=trial.effective_dt;
@@ -200,10 +206,20 @@ void run_scalar_driver(MPI_Comm comm,const ScalarSpace2D& space,const Config& co
         state.accepted.swap(next);
         state.checkpoint(comm,mesh,config,signature);
         publish(state,trial,series);
+        if(table.enabled()) {
+            const auto integral=plan.nullspace?0:trial.moments[1];
+            const console::Iterations its{-1,trial.solved.iterations,trial.solved.true_residual};
+            if(c.manufactured.empty())
+                table.row(h,its,{{"Integral",integral}});
+            else table.row(h,its,
+                {{"Integral",integral},{"L2 error",std::sqrt(trial.norms[0])}});
+            if(!c.transient||!clock.active(config.stop_after))
+                std::cout<<"Output  |  "<<output_dataset_path(config.output,mesh.ranks).string()<<'\n';
+        }
         if(!c.transient)break;
     }
     if(config.inspect) {emit_scalar_plan(comm,space,config,plan,layout,clock.time,signature,false);return;}
-    if(mesh.rank==0)std::cout<<"status=success\n";
+    if(mesh.rank==0&&!config.solver.table_interval)std::cout<<"status=success\n";
 }
 
 } // namespace eonsim::scalar_detail

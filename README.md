@@ -72,11 +72,39 @@ cmake --build --preset release --parallel 2
 预设生成 `build/debug` 和 `build/release`。Debug 设置 `MHPC_DEBUG=1`，Release 设置为 `0`；
 两者使用相同方程、约束和停止准则。输入/几何有效性、非有限值、KSP 不收敛和真实残量检查
 在 Release 中保留。应用默认将尚未设置的 `OMP_NUM_THREADS`、`OPENBLAS_NUM_THREADS`、
-`MKL_NUM_THREADS` 设为 `1`，已有环境设置会保留并在摘要中显示。
+`MKL_NUM_THREADS` 设为 `1`，已有环境设置会保留，可在 Poisson 的 `kv` 摘要中查看。
 
 P0–B5 历史验证环境使用 GCC 13.3、PETSc 3.23.2（优化构建、实数双精度、32 位 PetscInt）、
 OpenMPI 4.1.6、OpenBLAS 0.3.26。应用网格 ID 使用 64 位，进入 PETSc 前检查代数编号范围。
 当时的 Debug 应用也链接这套优化 PETSc；它不等同于 PETSc 自身的调试构建。
+
+## 求解日志
+
+直接在终端启动 `eonsim` 时，默认显示简表。管道、文件重定向、MPI 多进程以及识别到的 MPI 或 Slurm 启动作业默认保留全精度的 `key=value` 日志。需要在作业日志中看简表时，用 `-log_format table` 明确指定。MPI 简表只由 rank 0 输出。
+
+```bash
+# 每四步显示一次，保留本次运行的首末步
+./build/release/eonsim -case cases/fsi/elastic.yaml -log_format table -log_interval 4
+
+# 脚本需要原始字段和 status=success
+./build/release/eonsim -case cases/fluid/transient.yaml -log_format kv > flow.log
+```
+
+弹性 FSI 的进度行示例（耗时随机器和负载变化）
+
+```text
+ Step       Time        dt SNES  KSP   Residual     Mean dx Fluid force Wall (s)
+--------------------------------------------------------------------------------
+    1       0.02      0.02    2    2  4.925e-12  3.0900e-04  2.2743e-01    0.003
+    4       0.08      0.02    2    2  3.769e-13  1.9933e-03  1.0677e+00    0.007
+    8       0.16      0.02    2    2  3.641e-13  2.7382e-03  1.4374e+00    0.013
+   10        0.2      0.02    2    2  7.114e-14  2.2329e-03  1.1866e+00    0.016
+```
+
+- `Time` 和 `dt` 是已接受的物理时间和本步步长。`SNES`、`KSP` 是本步非线性与累计线性迭代次数。`Residual` 是施加约束后的非线性残差二范数。线性问题显示真实残差。
+- `Mean dx` 表示界面平均 x 向位移。广义 α 方法下，`Stage force` 表示在积分阶段评价的流体力。`Wall (s)` 是 rank 0 进入时间循环以来的累计秒数，末行总耗时还包括算例读取、求解准备和最终输出。
+- `-log_interval N` 取正整数，默认 1。它只控制简表中的进度行，保留重启后首步、步号为 N 倍数的步和实际末步（含 `-stop_after`）。缩步重试、失败信息、显式诊断和结果文件不受采样影响。
+- `-log_format auto` 恢复默认选择。用于定量分析时请选 `kv`，简表对显示值做了舍入。`-schema`、`-prepare`、`-inspect` 和 `-dry_run` 保持原输出。
 
 ## 算例与运行
 
@@ -107,7 +135,7 @@ YAML 中的路径相对 YAML 文件；命令行覆盖路径相对当前目录：
 ```
 
 `-diagnostics full` 额外检查约束后矩阵的对称性。默认求解器为 CG/Jacobi；
-`-ksp_*`、`-pc_*` 通过 PETSc options 覆盖默认设置。摘要显示实际求解器、容差、停止原因、
+`-ksp_*`、`-pc_*` 通过 PETSc options 覆盖默认设置。`kv` 摘要显示实际求解器、容差、停止原因、
 迭代数和真实残量 `||Au-b||₂`。收敛失败返回非零退出码，不输出新的结果文件。
 
 输出文件可直接在 ParaView 打开：
@@ -116,7 +144,7 @@ YAML 中的路径相对 YAML 文件；命令行覆盖路径相对当前目录：
 - `results/poisson/solution_boundary.vtu`：带 physical tags 的边界三角形及相同节点场。
 
 节点误差与 FEM 场的 L2 误差不同：二次函数在 P1 单元内部仍有插值误差，即使某些节点值精确。
-L2 和 H1 半范误差使用单元内积分计算；摘要还包含体积、解的积分以及输入、准备、装配、
+L2 和 H1 半范误差使用单元内积分计算。`kv` 摘要还包含体积、解的积分以及输入、准备、装配、
 求解、误差评价和输出耗时。该小算例的耗时不代表 HPC 性能结果。
 
 ## 验证与网格加密
@@ -232,7 +260,7 @@ solver:
 物理容差及约束绝对容差继承外层 solver。字段内未写的物理容差也继承外层；
 `constraint_scale` 默认 1，`constraint_tolerance` 默认外层绝对容差，`relative_tolerance` 可为 0。
 独立流体为 velocity/pressure，独立固体为 structure，FSI 再含 mesh 和 structure 或 rigid。
-显式配置会输出每字段的行数、初始/最终范数、阈值和接受状态；默认配置可用 `-solver_report` 查看。
+显式配置后，`kv` 日志会输出每字段的行数、初始和最终范数、阈值与接受状态。简表默认仅在字段未通过时展开详情。两种模式都可用 `-solver_report` 查看完整报告。
 
 独立流体入口可显式启用 `-fluid_element_report`，按 rank/步输出单元 kernel 与 Vec/Mat 插入时间及残量/Jacobian 单元计数；默认关闭。它包含最终验收/反力回调，与 `solver_report` 的累计区间不同，不能直接相减。详见[计时契约](docs/architecture/L2_DISCRETIZATION_AND_OPERATORS.md)。
 

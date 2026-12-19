@@ -93,6 +93,10 @@
     add_test(NAME case_schema COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_case_schema.py"
         --exe $<TARGET_FILE:eonsim> --mpiexec "${MPIEXEC_EXECUTABLE}" --work-parent "${CMAKE_CURRENT_BINARY_DIR}/case-schema")
     set_tests_properties(case_schema PROPERTIES TIMEOUT 300 PROCESSORS 2 LABELS "core;rank-1;rank-2")
+    add_test(NAME console_output COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_console.py"
+        --executable $<TARGET_FILE:eonsim> --mpiexec "${MPIEXEC_EXECUTABLE}" --work "${CMAKE_CURRENT_BINARY_DIR}/console-output")
+    set_tests_properties(console_output PROPERTIES TIMEOUT 120 PROCESSORS 2 LABELS "core;rank-1;rank-2"
+        ENVIRONMENT "OMP_NUM_THREADS=1;OPENBLAS_NUM_THREADS=1;MKL_NUM_THREADS=1")
     add_test(NAME nonmatching_output COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_nonmatching_output.py"
         --executable $<TARGET_FILE:eonsim> --output-executable $<TARGET_FILE:verify_nonmatching_output>
         --mpiexec "${MPIEXEC_EXECUTABLE}" --work-parent "${CMAKE_CURRENT_BINARY_DIR}/nonmatching-output")

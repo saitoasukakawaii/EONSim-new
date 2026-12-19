@@ -1,5 +1,6 @@
 #include "eonsim/config.hpp"
 #include "core/collective_stage.hpp"
+#include "core/solve_log.hpp"
 #include <limits>
 #include "eonsim/time_step.hpp"
 #include "eonsim/poisson.hpp"
@@ -23,11 +24,18 @@
 #include <charconv>
 #include <chrono>
 #include <cstdlib>
+#include <cstdio>
+#ifdef _WIN32
+#include <io.h>
+#else
+#include <unistd.h>
+#endif
 #include <iomanip>
 #include <iostream>
 #include <map>
 #include <optional>
 #include <stdexcept>
+#include <sstream>
 #include <string_view>
 
 namespace {
@@ -184,6 +192,83 @@ std::map<int,int> partition_weights(std::string_view text)
     } while(true);
     return weights;
 }
+// Check before PETSc initializes MPI. Open MPI can give even a single
+// launched process a PTY when mpiexec itself is writing to a pipe.
+bool direct_terminal() {
+    if(std::getenv("OMPI_COMM_WORLD_RANK")||std::getenv("PMI_RANK")||
+       std::getenv("PMIX_RANK")||std::getenv("SLURM_PROCID")) return false;
+#ifdef _WIN32
+    return _isatty(_fileno(stdout))!=0;
+#else
+    return isatty(fileno(stdout))!=0;
+#endif
+}
+
+int console_interval(bool interactive) {
+    const char* raw=nullptr;
+    PetscBool found=PETSC_FALSE;
+    EONSIM_PETSC(PetscOptionsFindPair(nullptr,nullptr,"-log_format",&raw,&found));
+    const std::string_view format=found?(raw?raw:""):"auto";
+    if(format!="auto"&&format!="table"&&format!="kv")
+        throw std::runtime_error("-log_format must be auto, table or kv");
+    int interval=1;
+    EONSIM_PETSC(PetscOptionsFindPair(nullptr,nullptr,"-log_interval",&raw,&found));
+    if(found) {
+        const std::string_view value=raw?raw:"";
+        const auto [end,error]=std::from_chars(value.data(),value.data()+value.size(),interval);
+        if(error!=std::errc{}||end!=value.data()+value.size()||interval<1)
+            throw std::runtime_error("-log_interval must be a positive integer");
+    }
+    if(format=="kv") return 0;
+    return (format=="table"||interactive)?interval:0;
+}
+
+std::string_view model_name(const eonsim::Config& config) {
+    switch(config.model) {
+    case PhysicsModel::poisson: return "Poisson";
+    case PhysicsModel::fluid: return config.transient()?"Transient flow":"Steady flow";
+    case PhysicsModel::solid: return config.transient()?"Transient solid":"Static solid";
+    case PhysicsModel::motion: return config.transient()?"ALE":"Rigid motion";
+    case PhysicsModel::fsi: return config.fsi.elastic?"Elastic FSI":"Rigid FSI";
+    case PhysicsModel::scalar2d: return "2D scalar";
+    case PhysicsModel::stokes2d: return "2D Stokes";
+    case PhysicsModel::scalar3d: return "3D scalar";
+    case PhysicsModel::fixed_interface: return "Fixed interface";
+    }
+    throw std::logic_error("Unknown physics model");
+}
+
+void flow_summary(const eonsim::FluidResult& flow) {
+    using eonsim::console::summary;
+    if(flow.boundaries.empty()) {
+        summary("Flow",{{"Inlet",flow.inlet_flow},{"Outlet",flow.outlet_flow},{"Pressure drop",flow.pressure_drop}});
+        summary("L2",{{"Velocity vs steady",flow.velocity_error},{"Divergence",flow.divergence}});
+    } else {
+        double net=0;
+        for(const auto& b:flow.boundaries) {
+            net+=b.flow;
+            summary("Tag "+std::to_string(b.tag),{{"Area",b.area},{"Flow out",b.flow},{"Mean p",b.pressure}});
+        }
+        summary("Flow",{{"Net outward",net},{"Divergence L2",flow.divergence}});
+    }
+}
+
+void solid_summary(const eonsim::SolidResult& solid,const eonsim::SolidConfig& config) {
+    using eonsim::console::summary;
+    if(config.boundaries.empty()) {
+        summary("Solid",{{"Tip displacement",solid.tip_displacement},{"Reaction x",solid.reaction_x}});
+        if(!config.transient&&!config.neo_hookean&&config.regions.empty())
+            summary("Error",{{"Max displacement",solid.displacement_error}});
+    } else {
+        for(const auto& b:solid.boundaries) {
+            const auto& d=b.mean_displacement;
+            summary("Tag "+std::to_string(b.tag)+" mean displacement",{{"x",d[0]},{"y",d[1]},{"z",d[2]}});
+        }
+        const auto& f=solid.support_reaction;
+        summary("Support reaction",{{"x",f[0]},{"y",f[1]},{"z",f[2]}});
+    }
+}
+
 void default_threads(const char* name)
 {
     if (std::getenv(name)) return;
@@ -205,8 +290,9 @@ int main(int argc, char* argv[])
         std::cerr << "EONSim: " << error.what() << '\n';
         return 1;
     }
+    const bool interactive=direct_terminal();
     if (PetscInitialize(&argc, &argv, nullptr,
-        "EONSim: eonsim -case case.yaml [-mesh mesh.msh] [-output result.vtu] [-diagnostics basic|full]\n")) return 1;
+        "EONSim: eonsim -case case.yaml [-mesh mesh.msh] [-output result.vtu] [-diagnostics basic|full] [-log_format auto|table|kv] [-log_interval N]\n")) return 1;
     int status = 0, rank = 0, size = 0;
     if (MPI_Comm_rank(PETSC_COMM_WORLD, &rank) != MPI_SUCCESS || MPI_Comm_size(PETSC_COMM_WORLD, &size) != MPI_SUCCESS) {
         MPI_Abort(PETSC_COMM_WORLD, 1);
@@ -215,6 +301,9 @@ int main(int argc, char* argv[])
     try {
         EONSIM_PETSC(PetscPushErrorHandler(PetscReturnErrorHandler, nullptr));
         if(size>1) agree_options(PETSC_COMM_WORLD,rank,argc,argv);
+        // Consume log flags even on early exits so PETSc cannot append
+        // unused-option warnings to the JSON schema on stdout.
+        const int interval=console_interval(size==1&&interactive);
         PetscBool schema=PETSC_FALSE;
         EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-schema",&schema,nullptr));
         if(schema) {
@@ -232,6 +321,7 @@ int main(int argc, char* argv[])
                          "       eonsim -case case.yaml [-mesh mesh.msh] [-output result.vtu]\n"
                          "       [-partition directory] [-prepare directory -parts N]\n"
                          "       [-partition_cell_weights tag:cost,...] [-partition_trials N] [-partition_report]\n"
+                         "       [-log_format auto|table|kv] [-log_interval N] (table only)\n"
                          "       [-diagnostics basic|full] [-block_pc] [-solver_report] [-fluid_coo|-fsi_coo]\n"
                          "       [-solver_rank_report] [-nonlinear_initial_jacobian_reuse true|false]\n"
                          "       [-fsi_assembly_report] [-fsi_residual_coo true|false] [-fsi_threads N] [-fsi_overlap true|false]\n"
@@ -283,7 +373,9 @@ int main(int argc, char* argv[])
             if(!prepare && (weight_text || partition_report_set || trials_set))
                 throw std::runtime_error("-partition_cell_weights, -partition_trials and -partition_report require offline -prepare");
             const auto weights=weight_text?partition_weights(*weight_text):std::map<int,int>{};
-            if(rank==0)std::cout << "layout_policy semantic_order=" << config.semantic_order << " storage_order=" << config.storage_order << '\n';
+            config.solver.table_interval=(config.inspect||prepare)?0:interval;
+            const bool table=config.solver.table_interval>0;
+            if(rank==0&&!table)std::cout << "layout_policy semantic_order=" << config.semantic_order << " storage_order=" << config.storage_order << '\n';
             PetscBool fluid_coo=PETSC_FALSE;
             EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-fluid_coo",&fluid_coo,nullptr));
             if(fluid_coo&&!config.is(PhysicsModel::fluid))
@@ -363,6 +455,14 @@ int main(int argc, char* argv[])
                 }
                 std::cout << "Prepared " << parts << " HDF5 partitions in " << *prepare << "\nstatus=success\n";
             } else {
+            if(table&&rank==0) {
+                std::cout<<"EONSim  |  "<<model_name(config)<<"  |  MPI ranks "<<size<<"  |  "<<EONSIM_BUILD_TYPE
+                         <<"\nCase    |  "<<*case_file<<'\n';
+                if(!config.solver.fields.empty())
+                    std::cout<<"Checks  |  "<<config.solver.fields.size()<<" field tolerances  |  -solver_report for details\n";
+                if(!config.restart.empty()) std::cout<<"Restart |  "<<config.restart<<'\n';
+                std::cout<<std::flush;
+            }
             eonsim::MeshPartition mesh;
             local_stage(PETSC_COMM_WORLD,"Mesh input",[&] {
                 mesh=partition?eonsim::read_partition(*partition,rank,size):read_mesh();
@@ -380,8 +480,10 @@ int main(int argc, char* argv[])
                     throw std::runtime_error("Partition interface method does not match the FSI configuration");
             });
             verify_partition(PETSC_COMM_WORLD,mesh,rank,size,
-                !config.inspect&&(volume_problem||config.is(PhysicsModel::scalar3d)));
+                !table&&!config.inspect&&(volume_problem||config.is(PhysicsModel::scalar3d)));
             const double input_seconds = std::chrono::duration<double>(Clock::now()-begin).count();
+            if(table&&rank==0)
+                std::cout<<"Mesh    |  "<<mesh.global_nodes<<" nodes  |  "<<mesh.global_cells<<" cells"<<std::endl;
             if(config.fixed_interface) {
                 eonsim::run_fixed_interface(PETSC_COMM_WORLD,mesh,config);
             } else if(config.is(PhysicsModel::stokes2d)) {
@@ -402,32 +504,41 @@ int main(int argc, char* argv[])
                 const auto fsi=eonsim::solve_fsi(PETSC_COMM_WORLD,mesh,config);
                 if(!config.inspect) {
                     eonsim::write_fsi_fields(PETSC_COMM_WORLD,config.output,fsi);
-                    if(rank==0) std::cout << "status=success\n";
+                    if(table&&rank==0&&!fsi.solid_fields.empty()) {
+                        const auto solid=config.output.parent_path()/(config.output.stem().string()+"_solid.vtu");
+                        std::cout<<"Solid   |  "<<eonsim::output_dataset_path(solid,size).string()<<'\n';
+                    }
+                    if(rank==0&&!table) std::cout << "status=success\n";
                 }
             } else if(config.is(PhysicsModel::motion)) {
                 if(config.motion.mode==eonsim::MotionConfig::Mode::rigid) {
                     const auto& m=config.motion;
                     eonsim::RigidState state;
                     eonsim::TimeStepper clock(m.dt,m.steps,config.time_control);
+                    eonsim::console::StepTable progress(config,clock,rank);
                     while(clock.active()) {
-                        state=eonsim::rigid_step({m.mass,m.damping,m.stiffness},state,clock.dt(),m.force); clock.accept();
+                        const double dt=clock.dt();
+                        state=eonsim::rigid_step({m.mass,m.damping,m.stiffness},state,dt,m.force); clock.accept();
                         const int step=clock.step;
-                        if(rank==0) std::cout << std::setprecision(16) << "rigid_step=" << step
+                        if(progress.enabled()) progress.row(dt,{},
+                            {{"Position",state.position},{"Velocity",state.velocity}});
+                        else if(rank==0) std::cout << std::setprecision(16) << "rigid_step=" << step
                             << " time=" << clock.time << " position=" << state.position << " velocity=" << state.velocity << '\n';
                     }
-                    if(rank==0) std::cout << "status=success\n";
+                    if(rank==0&&!table) std::cout << "status=success\n";
                 } else {
                     const auto ale=eonsim::solve_ale(PETSC_COMM_WORLD,mesh,config);
                     eonsim::write_fields(config.output,ale.current_mesh,ale.fields);
                     MPI_Barrier(PETSC_COMM_WORLD);
-                    if(rank==0) { eonsim::write_field_index(config.output,size,ale.fields); std::cout << "status=success\n"; }
+                    if(rank==0) { eonsim::write_field_index(config.output,size,ale.fields); if(!table) std::cout << "status=success\n"; }
                 }
             } else if(config.is(PhysicsModel::solid)) {
                 const auto solid=eonsim::solve_solid(PETSC_COMM_WORLD,mesh,config);
                 eonsim::write_fields(config.output,mesh,solid.fields);
                 MPI_Barrier(PETSC_COMM_WORLD);
-                if(rank==0) {
-                    eonsim::write_field_index(config.output,size,solid.fields);
+                if(rank==0) eonsim::write_field_index(config.output,size,solid.fields);
+                if(rank==0&&table) solid_summary(solid,config.solid);
+                else if(rank==0) {
                     std::cout << std::setprecision(16);
                     if(config.solid.boundaries.empty()) {
                         std::cout << "tip_displacement=" << solid.tip_displacement << " reaction_x=" << solid.reaction_x;
@@ -455,8 +566,9 @@ int main(int argc, char* argv[])
                 const auto fluid=eonsim::solve_fluid(PETSC_COMM_WORLD,mesh,config);
                 eonsim::write_fields(config.output,mesh,fluid.fields);
                 MPI_Barrier(PETSC_COMM_WORLD);
-                if(rank==0) {
-                    eonsim::write_field_index(config.output,size,fluid.fields);
+                if(rank==0) eonsim::write_field_index(config.output,size,fluid.fields);
+                if(rank==0&&table) flow_summary(fluid);
+                else if(rank==0) {
                     std::cout << std::setprecision(16);
                     if(config.fluid.boundaries.empty()) {
                         std::cout << std::setprecision(16) << "inlet_flow=" << fluid.inlet_flow
@@ -487,15 +599,24 @@ int main(int argc, char* argv[])
             int mpi_length = 0;
             if (MPI_Get_library_version(mpi_version.data(), &mpi_length) != MPI_SUCCESS)
                 throw std::runtime_error("MPI_Get_library_version failed");
-            EONSIM_PETSC(PetscSynchronizedPrintf(PETSC_COMM_WORLD, "rank=%d local_nodes=%zu local_cells=%zu owned=%zu ghost=%zu\n",
-                rank, mesh.nodes.size(), mesh.general3d?mesh.cells3.size():mesh.cells.size(), mesh.owned_nodes, mesh.nodes.size()-mesh.owned_nodes));
-            EONSIM_PETSC(PetscSynchronizedFlush(PETSC_COMM_WORLD, PETSC_STDOUT));
+            if(!table) {
+                EONSIM_PETSC(PetscSynchronizedPrintf(PETSC_COMM_WORLD, "rank=%d local_nodes=%zu local_cells=%zu owned=%zu ghost=%zu\n",
+                    rank, mesh.nodes.size(), mesh.general3d?mesh.cells3.size():mesh.cells.size(), mesh.owned_nodes, mesh.nodes.size()-mesh.owned_nodes));
+                EONSIM_PETSC(PetscSynchronizedFlush(PETSC_COMM_WORLD, PETSC_STDOUT));
+            }
             eonsim::GlobalId boundary_faces = mesh.general3d?mesh.faces3.size():mesh.boundary.size(), total_faces = 0;
             MPI_Allreduce(&boundary_faces, &total_faces, 1, MPI_INT64_T, MPI_SUM, PETSC_COMM_WORLD);
             double local_times[] = {input_seconds, result.prepare_seconds, result.assembly_seconds, result.solve_seconds, result.error_seconds, output_seconds};
             double max_times[6]{};
             MPI_Allreduce(local_times, max_times, 6, MPI_DOUBLE, MPI_MAX, PETSC_COMM_WORLD);
-            if (rank == 0) std::cout << std::setprecision(16)
+            if(rank==0&&table) {
+                using eonsim::console::summary;
+                eonsim::console::linear(mesh.global_nodes,result.linear.iterations,result.linear.true_residual);
+                std::cout<<"Solver  |  "<<result.linear.ksp_type<<" + "<<result.linear.pc_type
+                         <<"  |  "<<result.linear.reason<<'\n';
+                summary("Error",{{"L2",result.l2_error},{"H1 seminorm",result.h1_seminorm_error},{"Boundary max",result.boundary_max_error}});
+                summary("Max rank (s)",{{"Assembly",max_times[2]},{"Solve",max_times[3]},{"Output",max_times[5]}});
+            } else if (rank == 0) std::cout << std::setprecision(16)
                 << "EONSim P1 | build=" << EONSIM_BUILD_TYPE << " MHPC_DEBUG=" << MHPC_DEBUG << " ranks=" << size << '\n'
                 << version << '\n' << mpi_version.data() << '\n'
                 << "PETSc scalar=real-double index_bits=" << 8*sizeof(PetscInt)
@@ -518,6 +639,15 @@ int main(int argc, char* argv[])
                 << " error=" << max_times[4] << " output=" << max_times[5] << '\n'
                 << "output=" << config.output << "\nstatus=success\n";
             }
+            }
+            if(table&&rank==0) {
+                if(!config.is(PhysicsModel::scalar2d)&&
+                   (!config.is(PhysicsModel::motion)||config.motion.mode!=eonsim::MotionConfig::Mode::rigid))
+                    std::cout<<(config.is(PhysicsModel::fsi)?"Fluid   |  ":"Output  |  ")<<eonsim::output_dataset_path(config.output,size).string()<<'\n';
+                const double elapsed=std::chrono::duration<double>(Clock::now()-begin).count();
+                std::ostringstream done;
+                done<<"[OK] Completed in "<<std::fixed<<std::setprecision(3)<<elapsed<<" s";
+                std::cout<<done.str()<<std::endl;
             }
             }
         }

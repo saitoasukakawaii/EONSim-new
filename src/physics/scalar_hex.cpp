@@ -1,4 +1,5 @@
 #include "eonsim/scalar_hex.hpp"
+#include "../core/solve_log.hpp"
 #include "eonsim/scalar_hex_element.hpp"
 #include "eonsim/scalar_hex_layout.hpp"
 #include "eonsim/scalar3d_element.hpp"
@@ -480,7 +481,12 @@ void solve_scalar_hex(MPI_Comm comm,const MeshPartition& mesh,const ScalarHexSpa
     MPI_Allreduce(&local_rss,&rss,1,MPI_UINT64_T,MPI_MAX,comm);
     std::uint64_t local_storage=op.cells.size()*(sizeof(Cell)+n*n*n*sizeof(LocalId))+op.traces.size()*(sizeof(Trace)+n*n*sizeof(LocalId));
     std::uint64_t storage=0;MPI_Allreduce(&local_storage,&storage,1,MPI_UINT64_T,MPI_SUM,comm);
-    if(rank==0)std::cout<<std::setprecision(17)<<"scalar_hex degree="<<space.degree<<" assembly="<<(partial?"partial_assembly":"assembled")
+    if(rank==0&&options.table_interval) {
+        console::linear(space.global,iterations,residual);
+        if(!config.manufactured.empty())
+            console::summary("Error",{{"L2",std::sqrt(errors[0])},{"H1 seminorm",std::sqrt(errors[1])},{"Max nodal",global_maximum}});
+        console::summary("Max rank (s)",{{"Setup",times[0]},{"Solve",times[1]},{"Write",times[8]}});
+    } else if(rank==0)std::cout<<std::setprecision(17)<<"scalar_hex degree="<<space.degree<<" assembly="<<(partial?"partial_assembly":"assembled")
         <<" dofs="<<space.global<<" cells="<<mesh.global_cells<<" visual_subcells="<<mesh.global_cells*space.degree*space.degree*space.degree
         <<" iterations="<<iterations<<" true_residual="<<residual<<" rhs_norm="<<rhs_norm
         <<" volume="<<totals[0]<<" source_integral="<<totals[1]<<" solution_integral="<<totals[2]-shift*totals[0]

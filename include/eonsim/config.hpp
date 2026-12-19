@@ -37,6 +37,7 @@ struct SolverConfig {
     double absolute_tolerance = 1e-12;
     int maximum_iterations = 1000;
     std::map<std::string,FieldTolerance> fields; ///< 非空时须覆盖该非线性布局的全部字段。
+    int table_interval=0; ///< CLI display only. Zero preserves full key=value output, positive values sample the console table.
 };
 
 using PeriodicSamples=std::vector<std::array<double,2>>;

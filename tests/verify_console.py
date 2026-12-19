@@ -1,0 +1,118 @@
+"""Run the same transient flow through the machine and terminal log paths."""
+import argparse
+import math
+import os
+from pathlib import Path
+import re
+import select
+import subprocess
+import sys
+
+CASE = Path(__file__).resolve().parents[1] / 'cases/fluid/transient.yaml'
+
+
+def run(command, *, failure=False):
+    result = subprocess.run(command, capture_output=True, text=True, timeout=30)
+    if (result.returncode != 0) != failure:
+        raise RuntimeError(result.stdout + result.stderr)
+    if failure:
+        assert '[OK]' not in result.stdout and 'status=success' not in result.stdout
+        return result.stdout + result.stderr
+    return result.stdout
+
+
+def terminal(command):
+    # Keep the slave open while draining this small, two-step transcript.
+    master, slave = os.openpty()
+    try:
+        env = os.environ.copy()
+        for key in ('OMPI_COMM_WORLD_RANK', 'PMI_RANK', 'PMIX_RANK', 'SLURM_PROCID'):
+            env.pop(key, None)
+        subprocess.run(command, stdout=slave, check=True, timeout=30, env=env)
+        chunks = []
+        while select.select([master], [], [], 0)[0]:
+            chunks.append(os.read(master, 4096))
+        return b''.join(chunks).decode()
+    finally:
+        os.close(slave)
+        os.close(master)
+
+
+def check_table(log, steps):
+    lines = log.strip().splitlines()
+    assert lines[0].startswith('EONSim') and lines[-1].startswith('[OK]'), log
+    assert log.count('[OK]') == 1 and 'fluid_step=' not in log and 'status=success' not in log, log
+    headers = [line.split()[:6] for line in lines if line.lstrip().startswith('Step ')]
+    assert headers == [['Step', 'Time', 'dt', 'SNES', 'KSP', 'Residual']], log
+    rows = [line.split() for line in lines if re.match(r'^\s*\d+\s', line)]
+    assert [int(row[0]) for row in rows] == steps, log
+    for row in rows:
+        step, time, dt, snes, ksp, residual = row[:6]
+        assert math.isclose(float(time), .05 * int(step)) and float(dt) == .05, row
+        assert int(snes) >= 0 and int(ksp) >= 0 and math.isfinite(float(residual)), row
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--executable', required=True)
+    parser.add_argument('--mpiexec', required=True)
+    parser.add_argument('--work', required=True, type=Path)
+    args = parser.parse_args()
+    args.work.mkdir(parents=True, exist_ok=True)
+    flags = ['-log_format', 'table', '-log_interval', '4']
+    schema = [args.executable, '-schema']
+    assert run(schema + flags) == run(schema)
+    for option in ('-inspect', '-dry_run'):
+        inspect = [args.executable, '-case', CASE.parents[1] / 'poisson/case.yaml', option]
+        assert run(inspect + flags) == run(inspect)
+    base = [args.executable, '-case', CASE]
+    output = args.work / 'flow.vtu'
+    serial = base + ['-output', output]
+    legacy = run(serial)
+    fields = output.read_bytes()
+    assert legacy.rstrip().endswith('status=success'), legacy
+    assert re.findall(r'^fluid_step=(\d+) time=', legacy, re.M) == [str(i) for i in range(1, 11)], legacy
+    assert run(serial + ['-log_format', 'auto']) == legacy
+    assert run(serial + ['-log_format', 'kv', '-log_interval', '4']) == legacy
+
+    table_output = args.work / 'table.vtu'
+    log = run(base + ['-output', table_output, '-log_format', 'table', '-log_interval', '4'])
+    check_table(log, [1, 4, 8, 10])
+    assert table_output.read_bytes() == fields, 'Log mode changed the serial solution'
+    if sys.platform.startswith('linux'):
+        check_table(terminal(serial + ['-stop_after', '2']), [1, 2])
+
+    checkpoint = args.work / 'checkpoint'
+    run(serial + ['-stop_after', '4', '-checkpoint', checkpoint])
+    resume = run(serial + ['-restart', checkpoint, '-log_format', 'table', '-log_interval', '4'])
+    check_table(resume, [5, 8, 10])
+
+    fsi = [args.executable, '-case', CASE.parents[1] / 'fsi/domains/case.yaml',
+           '-output', args.work / 'fsi.vtu', '-stop_after', '1']
+    assert 'field_residual ' in run(fsi)
+    pretty = run(fsi + ['-log_format', 'table'])
+    assert 'Mean dx' in pretty and 'Fluid force' in pretty and 'field_residual ' not in pretty, pretty
+    assert 'fsi_solid.vtu' in pretty and 'fsi.vtu' in pretty, pretty
+    verbose = run(fsi + ['-log_format', 'table', '-solver_report'])
+    assert 'solver_report ' in verbose and 'field_residual ' in verbose, verbose
+    failed = run(fsi + ['-log_format', 'table', '-snes_max_it', '0'], failure=True)
+    assert 'status=failed' in failed, failed
+
+    parts = args.work / 'parts'
+    prepared = run(base + ['-prepare', parts, '-parts', '2', '-log_format', 'table'])
+    assert prepared.rstrip().endswith('status=success'), prepared
+    mpi = [args.mpiexec, '-n', '2', *serial, '-partition', parts]
+    # Open MPI can give its children a terminal even when our pipe captures mpiexec.
+    assert run([args.mpiexec, '-n', '1', *serial]).rstrip().endswith('status=success')
+    assert run(mpi).rstrip().endswith('status=success')
+    check_table(run(mpi + ['-log_format', 'table', '-log_interval', '3', '-stop_after', '5']), [1, 3, 5])
+    for key in ('-log_format', '-log_interval'):
+        assert key in run(serial + [key], failure=True)
+    for key, value in (('-log_format', 'unknown'), ('-log_interval', '0'), ('-log_interval', '2x'),
+                       ('-log_interval', '2147483648'), ('-log_interval', '-2')):
+        error = run(serial + [key, value], failure=True)
+        assert key in error, error
+
+
+if __name__ == '__main__':
+    main()

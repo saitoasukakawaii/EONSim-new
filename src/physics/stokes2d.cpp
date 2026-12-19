@@ -1,4 +1,5 @@
 #include "eonsim/stokes2d.hpp"
+#include "../core/solve_log.hpp"
 #include "eonsim/stokes2d_config.hpp"
 #include "eonsim/stokes2d_element.hpp"
 #include "eonsim/taylor_hood_space.hpp"
@@ -319,7 +320,12 @@ void solve_stokes2d(MPI_Comm comm,const MeshPartition& mesh,const ScalarP2Space&
         for(double v:total)if(!std::isfinite(v))throw std::runtime_error("Non-finite Stokes diagnostic");
     });
     write_solution(comm,mesh,s,space,coefficients,config.output,c.velocity_basis);
-    if(mesh.rank==0)std::cout<<std::setprecision(16)<<"stokes2d dofs="<<space.layout.global<<" velocity_dofs="<<2*s.global
+    if(mesh.rank==0&&config.solver.table_interval) {
+        console::linear(space.layout.global,iterations,residual);
+        if(!c.manufactured.empty())
+            console::summary("L2 error",{{"Velocity",std::sqrt(total[0])},{"Pressure",std::sqrt(total[2])}});
+        console::summary("Divergence",{{"L2",std::sqrt(total[3])},{"Weak residual",weak_divergence}});
+    } else if(mesh.rank==0)std::cout<<std::setprecision(16)<<"stokes2d dofs="<<space.layout.global<<" velocity_dofs="<<2*s.global
         <<" pressure_dofs="<<mesh.global_nodes<<" iterations="<<iterations<<" true_residual="<<residual
         <<" weak_divergence_residual="<<weak_divergence<<" velocity_l2_error="<<std::sqrt(total[0])
         <<" velocity_h1_error="<<std::sqrt(total[1])<<" pressure_l2_error="<<std::sqrt(total[2])
