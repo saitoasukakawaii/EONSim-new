@@ -1,6 +1,7 @@
 #pragma once
 /** @file Equal-order incompressible flow with SUPG/PSPG and optional grad-div. */
 #include "eonsim/volume_fe.hpp"
+#include <type_traits>
 
 namespace eonsim {
 struct FluidParameters {
@@ -14,6 +15,22 @@ template<class Element> struct FluidElementResult {
     typename Layout::template Matrix<double> tangent{};
 };
 using FluidElement=FluidElementResult<Tet4Topology>;
+
+namespace fluid_detail {
+template<class T> struct ResidualOnly {
+    typename FluidLayout<T>::template State<double> residual{};
+};
+
+/// The assembly callback selects its mode before visiting any cells. Both
+/// modes use the same geometry and weak form. Only the Newton mode stores K.
+template<class T,bool Tangent> struct VolumeKernel {
+    using State=typename FluidLayout<T>::template State<double>;
+    using Result=std::conditional_t<Tangent,FluidElementResult<T>,ResidualOnly<T>>;
+    static Result evaluate(const VolumeGeometry<T>& geometry,const FluidParameters& parameters,
+                           const State& state,const State& previous,
+                           const std::array<Point,T::nodes>& mesh_velocity);
+};
+} // namespace fluid_detail
 
 /** Current geometry, nodal [ux,uy,uz,p] in SI units, positive compressive pressure.
  * The integrator supplies previous and the effective dt. dt=0 omits inertia.

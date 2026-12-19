@@ -163,7 +163,10 @@ void check_newton(const VolumeGeometry<T>& g,const FluidParameters& p,bool movin
         x[i]=.37*std::sin(.2+i);
         old[i]=.23*std::cos(2*i+.8);
     }
-    const auto full=volume_fluid_element<T>(g,p,x,old,w);
+    using ResidualKernel=fluid_detail::VolumeKernel<T,false>;
+    static_assert(sizeof(typename ResidualKernel::Result)==sizeof(State),
+                  "Residual callbacks must store only the local vector");
+    const auto full=fluid_detail::VolumeKernel<T,true>::evaluate(g,p,x,old,w);
     const auto only=volume_fluid_element<T>(g,p,x,old,w,false);
     for(double entry:only.tangent)check(entry,0,"residual-only tangent",0.);
     for(int i=0;i<Flow::dofs;++i)check(only.residual[i],full.residual[i],"residual-only mismatch");
@@ -205,8 +208,8 @@ void check_newton(const VolumeGeometry<T>& g,const FluidParameters& p,bool movin
         auto plus=x,minus=x;
         plus[j]+=h;
         minus[j]-=h;
-        const auto rp=volume_fluid_element<T>(g,p,plus,old,w,false);
-        const auto rm=volume_fluid_element<T>(g,p,minus,old,w,false);
+        const auto rp=ResidualKernel::evaluate(g,p,plus,old,w);
+        const auto rm=ResidualKernel::evaluate(g,p,minus,old,w);
         for(int i=0;i<Flow::dofs;++i)check(full.tangent[Flow::matrix(i,j)],
             (rp.residual[i]-rm.residual[i])/(2*h),"volume Newton column",2e-9);
     }

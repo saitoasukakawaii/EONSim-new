@@ -79,6 +79,44 @@ struct Scalar3DTraceQuadrature {
  * directional limits at the apex, without inverting the singular top chart.
  */
 void validate_scalar3d_geometry(const std::array<Point,8>& coordinates,int vertices);
+/** A shared first-order scalar rule for each volume topology. All four shapes
+ * use 64 points, including the Duffy rule for polynomial sources on Tet4.
+ * Map one point at a time after certifying the cell with validate_scalar3d_geometry.
+ * The coordinates must remain unchanged. The point is valid only in the callback.
+ */
+template<class Topology> class Scalar3DVolumeRule {
+    struct Entry { Scalar3DBasis basis; double weight; };
+    std::array<Entry,64> points_;
+    Scalar3DVolumeRule();
+public:
+    static constexpr int nodes=Topology::nodes;
+    static const Scalar3DVolumeRule& get() {
+        static const Scalar3DVolumeRule rule;
+        return rule;
+    }
+    template<class Work>
+    void visit_validated(const std::array<Point,8>& x,Work&& work) const {
+        Scalar3DPoint point;
+        double det=0;
+        if constexpr(Topology::affine)
+            det=map_volume_basis(x,nodes,points_.front().basis,point,nullptr,nullptr);
+        for(const auto& ref:points_) {
+            if constexpr(Topology::affine) {
+                // P1 gradients and det(J) are constant. Keep the original
+                // coordinate accumulation order for spatial source functions.
+                point.position=x[0];point.value=ref.basis.value;
+                for(int a=1;a<nodes;++a)for(int i=0;i<3;++i)
+                    point.position[i]+=point.value[a]*(x[a][i]-x[0][i]);
+                for(double value:point.position)if(!std::isfinite(value))
+                    throw std::runtime_error("Non-finite scalar 3D mapped point");
+            } else det=map_volume_basis(x,nodes,ref.basis,point,nullptr,nullptr);
+            point.weight=ref.weight*det;
+            if(!(point.weight>0)||!std::isfinite(point.weight))
+                throw std::runtime_error("Scalar 3D integration weight must be positive and finite");
+            work(static_cast<const Scalar3DPoint&>(point));
+        }
+    }
+};
 /// Gauss-4 tensor/Duffy integration with physical gradients at each point.
 Scalar3DQuadrature make_scalar3d_quadrature(const std::array<Point,8>& coordinates,int vertices);
 /// Restriction of the actual adjacent cell basis, including physical gradients.

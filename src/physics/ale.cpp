@@ -14,6 +14,7 @@
 #include <iomanip>
 #include <limits>
 #include <stdexcept>
+#include <type_traits>
 namespace eonsim {
 namespace {
 constexpr int pressure=AleComponents::pressure;
@@ -152,7 +153,8 @@ AleResult solve_ale(MPI_Comm comm,const MeshPartition& mesh,const Config& config
             w[i]=(stage_d-reference_mesh[i])/mesh_dt;
         }
         prepare_trial_cells(comm,geometry,result.current_mesh,"Invalid trial ALE geometry");
-        const auto assemble=[&](const std::vector<double>& x,Vec r,Mat j) {
+        const auto assemble_cells=[&](const std::vector<double>& x,Vec r,Mat j,auto with_tangent) {
+            constexpr bool tangent=decltype(with_tangent)::value;
             geometry.visit([&](auto tag,std::size_t,const auto& nodes,const auto& g) {
                 using T=decltype(tag);
                 using Flow=FluidLayout<T>;
@@ -175,12 +177,16 @@ AleResult solve_ale(MPI_Comm comm,const MeshPartition& mesh,const Config& config
                 // Newton solve. The advective residual uses the actual u-w.
                 const double spatial=volume_inverse_time<T>(g,Point{m.speed,0,0},1.,1.,true);
                 const double tau=1/std::hypot(2/integration_dt,spatial);
-                const auto element=volume_fluid_element<T>(g,{1,1,integration_dt,tau,true},
-                    state,old,mesh_velocity,j!=nullptr);
+                const auto element=fluid_detail::VolumeKernel<T,tangent>::evaluate(
+                    g,{1,1,integration_dt,tau,true},state,old,mesh_velocity);
                 EONSIM_PETSC(VecSetValues(r,Flow::dofs,ids.data(),element.residual.data(),ADD_VALUES));
-                if(j) EONSIM_PETSC(MatSetValues(j,Flow::dofs,ids.data(),Flow::dofs,ids.data(),
-                                                element.tangent.data(),ADD_VALUES));
+                if constexpr(tangent)
+                    EONSIM_PETSC(MatSetValues(j,Flow::dofs,ids.data(),Flow::dofs,ids.data(),element.tangent.data(),ADD_VALUES));
             });
+        };
+        const auto assemble=[&](const std::vector<double>& x,Vec r,Mat j) {
+            if(j) assemble_cells(x,r,j,std::true_type{});
+            else assemble_cells(x,r,j,std::false_type{});
         };
         auto solved=system.solve(config.solver,accepted,fluid_bc,fluid_values,assemble);
         if(alpha_step) {

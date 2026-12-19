@@ -46,6 +46,29 @@ struct Contribution {
     std::array<double,8> rhs{};
 };
 struct Trace {std::size_t cell=0;int face=0,tag=0;};
+
+// Keep each consecutive run of like cells together. Even interleaved input
+// retains its original floating-point reduction and PETSc insertion order.
+template<class Work> void visit_volume_cells(const std::vector<Cell3D>& cells,Work work) {
+    std::size_t ci=0;
+    const auto batch=[&](auto tag) {
+        using T=decltype(tag);
+        const auto& rule=Scalar3DVolumeRule<T>::get();
+        do {
+            work(tag,ci,cells[ci],rule);
+            ++ci;
+        } while(ci<cells.size()&&cells[ci].vertices==T::nodes);
+    };
+    while(ci<cells.size()) {
+        switch(cells[ci].vertices) {
+        case 4:batch(Tet4Topology{});break;
+        case 5:batch(Pyramid5Topology{});break;
+        case 6:batch(Prism6Topology{});break;
+        case 8:batch(Hex8Topology{});break;
+        default:throw std::runtime_error("Scalar 3D supports Tet4, Pyramid5, Prism6 and Hex8 only");
+        }
+    }
+}
 } // namespace
 
 void solve_scalar3d(MPI_Comm comm,const MeshPartition& mesh,const Scalar3DConfig& config,
@@ -79,33 +102,34 @@ void solve_scalar3d(MPI_Comm comm,const MeshPartition& mesh,const Scalar3DConfig
         layout=make_field_layout(mesh,1,{{"scalar",{0}}},{{DofDomain::scalar,DofQuantity::scalar_value,0,4}});
         coordinates.resize(mesh.cells3.size());contributions.reserve(mesh.cells3.size()+mesh.faces3.size());
         std::map<std::vector<LocalId>,std::pair<std::size_t,int>> adjacent;
-        for(std::size_t ci=0;ci<mesh.cells3.size();++ci) {
-            const auto& cell=mesh.cells3[ci];const auto& topology=cell_topology3d(cell.vertices);
-            auto& xyz=coordinates[ci];Contribution contribution;contribution.dofs=cell.vertices;
-            std::set<LocalId> unique;
-            for(int a=0;a<cell.vertices;++a) {
-                if(cell.nodes[a]<0||static_cast<std::size_t>(cell.nodes[a])>=mesh.nodes.size()||!unique.insert(cell.nodes[a]).second)
+        visit_volume_cells(mesh.cells3,[&](auto tag,std::size_t ci,const Cell3D& cell,const auto& rule) {
+            constexpr int N=decltype(tag)::nodes;
+            const auto& topology=cell_topology3d(N);
+            auto& xyz=coordinates[ci];Contribution contribution;contribution.dofs=N;
+            for(int a=0;a<N;++a) {
+                if(cell.nodes[a]<0||static_cast<std::size_t>(cell.nodes[a])>=mesh.nodes.size()||
+                   std::find(cell.nodes.begin(),cell.nodes.begin()+a,cell.nodes[a])!=cell.nodes.begin()+a)
                     throw std::runtime_error("Invalid scalar 3D cell connectivity");
                 xyz[a]=mesh.nodes[cell.nodes[a]].position;contribution.ids[a]=mesh.algebra_ids[cell.nodes[a]];
             }
-            const auto quadrature=make_scalar3d_quadrature(xyz,cell.vertices);
-            for(const auto& point:quadrature.points) {
+            validate_scalar3d_geometry(xyz,N);
+            rule.visit_validated(xyz,[&](const Scalar3DPoint& point) {
                 const double source=config.manufactured.empty()?config.source.evaluate(point.position):-config.diffusivity*exact.laplacian();
                 finite(source,"Non-finite scalar 3D source value");
                 local_volume+=point.weight;local_source+=point.weight*source;
-                for(int a=0;a<cell.vertices;++a) {
+                for(int a=0;a<N;++a) {
                     contribution.rhs[a]+=point.weight*point.value[a]*source;
-                    for(int b=0;b<cell.vertices;++b)
-                        contribution.matrix[a*cell.vertices+b]+=point.weight*config.diffusivity*dot(point.gradient[a],point.gradient[b]);
+                    for(int b=0;b<N;++b)
+                        contribution.matrix[a*N+b]+=point.weight*config.diffusivity*dot(point.gradient[a],point.gradient[b]);
                 }
-            }
+            });
             contributions.push_back(contribution);
             for(int f=0;f<topology.faces;++f) {
                 std::vector<LocalId> key;
                 for(int a=0;a<topology.face_vertices[f];++a)key.push_back(cell.nodes[topology.face_nodes[f][a]]);
                 std::sort(key.begin(),key.end());adjacent[key]={ci,f};
             }
-        }
+        });
         std::set<std::vector<LocalId>> seen_faces;
         for(const auto& face:mesh.faces3) {
             if(face.vertices!=3&&face.vertices!=4)throw std::runtime_error("Invalid scalar 3D face topology");
@@ -185,14 +209,14 @@ void solve_scalar3d(MPI_Comm comm,const MeshPartition& mesh,const Scalar3DConfig
     // Physical means use the same volume measure, not algebra-node averages.
     std::array<double,3> local_moments{{local_volume,0,0}},moments{};
     local_stage(comm,"Scalar 3D mean",[&] {
-        for(std::size_t ci=0;ci<mesh.cells3.size();++ci) {
-            const auto& cell=mesh.cells3[ci];const auto quadrature=make_scalar3d_quadrature(coordinates[ci],cell.vertices);
-            for(const auto& point:quadrature.points) {
-                double u=0;for(int a=0;a<cell.vertices;++a)u+=point.value[a]*solved.values[cell.nodes[a]];
+        visit_volume_cells(mesh.cells3,[&](auto tag,std::size_t ci,const Cell3D& cell,const auto& rule) {
+            constexpr int N=decltype(tag)::nodes;
+            rule.visit_validated(coordinates[ci],[&](const Scalar3DPoint& point) {
+                double u=0;for(int a=0;a<N;++a)u+=point.value[a]*solved.values[cell.nodes[a]];
                 local_moments[1]+=point.weight*u;
                 if(!config.manufactured.empty())local_moments[2]+=point.weight*exact.evaluate(point.position);
-            }
-        }
+            });
+        });
         for(double value:local_moments)finite(value,"Non-finite scalar 3D mean integral");
     });
     MPI_Allreduce(local_moments.data(),moments.data(),moments.size(),MPI_DOUBLE,MPI_SUM,comm);
@@ -203,11 +227,11 @@ void solve_scalar3d(MPI_Comm comm,const MeshPartition& mesh,const Scalar3DConfig
     std::array<double,5> local_metrics{{0,0,0,0,local_source}},metrics{};
     double local_max_error=0,max_error=0;
     local_stage(comm,"Scalar 3D diagnostics",[&] {
-        for(std::size_t ci=0;ci<mesh.cells3.size();++ci) {
-            const auto& cell=mesh.cells3[ci];const auto quadrature=make_scalar3d_quadrature(coordinates[ci],cell.vertices);
-            for(const auto& point:quadrature.points) {
+        visit_volume_cells(mesh.cells3,[&](auto tag,std::size_t ci,const Cell3D& cell,const auto& rule) {
+            constexpr int N=decltype(tag)::nodes;
+            rule.visit_validated(coordinates[ci],[&](const Scalar3DPoint& point) {
                 double u=0;Point gradient{};
-                for(int a=0;a<cell.vertices;++a) {
+                for(int a=0;a<N;++a) {
                     const double coefficient=solved.values[cell.nodes[a]];u+=point.value[a]*coefficient;
                     for(int d=0;d<3;++d)gradient[d]+=point.gradient[a][d]*coefficient;
                 }
@@ -218,8 +242,8 @@ void solve_scalar3d(MPI_Comm comm,const MeshPartition& mesh,const Scalar3DConfig
                     for(int d=0;d<3;++d)gradient[d]-=expected[d];
                     local_metrics[1]+=point.weight*error*error;local_metrics[2]+=point.weight*dot(gradient,gradient);
                 }
-            }
-        }
+            });
+        });
         for(const auto& trace:traces) {
             const auto& cell=mesh.cells3[trace.cell];
             const auto quadrature=make_scalar3d_trace_quadrature(coordinates[trace.cell],cell.vertices,trace.face);

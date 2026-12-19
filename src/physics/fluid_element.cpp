@@ -120,24 +120,25 @@ void add_tangent(FluidElementResult<T>& result,const FluidParameters& p,double m
 }
 } // namespace
 
-template<class T>
-FluidElementResult<T> volume_fluid_element(const VolumeGeometry<T>& geometry,
-    const FluidParameters& p,const typename FluidLayout<T>::template State<double>& x,
-    const typename FluidLayout<T>::template State<double>& previous,
-    const std::array<Point,T::nodes>& mesh_velocity,bool compute_tangent)
+namespace fluid_detail {
+template<class T,bool Tangent>
+auto VolumeKernel<T,Tangent>::evaluate(const VolumeGeometry<T>& geometry,
+    const FluidParameters& p,const State& x,const State& previous,
+    const std::array<Point,T::nodes>& mesh_velocity) -> Result
 {
     using Flow=FluidLayout<T>;
     if constexpr(!T::affine)validate_fluid_coefficients(p,p.tau,p.grad_div_viscosity);
-    const double mass=p.dt>0?p.density/p.dt:0;
-    FluidElementResult<T> result;
+    // The affine residual computes its own time coefficient in fluid_residual.
+    [[maybe_unused]] const double mass=p.dt>0?p.density/p.dt:0;
+    Result result;
     if constexpr(T::affine) {
         result.residual=fluid_residual(geometry,p,x,previous,mesh_velocity);
-        if(compute_tangent)affine_tangent(result,geometry,p,x,previous,mesh_velocity,mass);
+        if constexpr(Tangent)affine_tangent(result,geometry,p,x,previous,mesh_velocity,mass);
     } else for_each_volume_point<T>(geometry,[&](const auto& q) {
         const auto& N=q.value;
         const auto& G=q.gradient;
-        const auto visc=p.tau>0?viscous_operators<T>(geometry,q):std::array<Matrix,T::nodes>{};
-        Matrix grad{};
+        const auto visc=p.tau>0?viscous_operators<T>(geometry,q):std::array<Matrix<double>,T::nodes>{};
+        Matrix<double> grad{};
         Point transport{},inertia{},strong{};
         double pressure=0;
         for(int b=0;b<T::nodes;++b) {
@@ -157,7 +158,7 @@ FluidElementResult<T> volume_fluid_element(const VolumeGeometry<T>& geometry,
         }
         if(p.convection)fluid_detail::add_convection(inertia,transport,grad);
         const double div=grad[0][0]+grad[1][1]+grad[2][2];
-        Matrix supg{};
+        Matrix<double> supg{};
         for(int i=0;i<3;++i) {
             strong[i]+=inertia[i];
             for(int j=0;j<3;++j)supg[i][j]=strong[i]*transport[j];
@@ -168,11 +169,32 @@ FluidElementResult<T> volume_fluid_element(const VolumeGeometry<T>& geometry,
             for(int i=0;i<3;++i)tested[i]=N[a]*inertia[i];
             fluid_detail::add_test(result.residual.data()+Flow::dof(a),q.weight,tested,N[a]*div,G[a],flux);
         }
-        if(compute_tangent)add_tangent(result,p,mass,q,visc,grad,transport,strong);
+        if constexpr(Tangent)add_tangent(result,p,mass,q,visc,grad,transport,strong);
     });
     for(double v:result.residual)if(!std::isfinite(v))throw std::runtime_error("Nonfinite fluid residual");
-    if(compute_tangent)for(double v:result.tangent)if(!std::isfinite(v))throw std::runtime_error("Nonfinite fluid tangent");
+    if constexpr(Tangent)for(double v:result.tangent)if(!std::isfinite(v))throw std::runtime_error("Nonfinite fluid tangent");
     return result;
+}
+
+template struct VolumeKernel<Tet4Topology,false>;
+template struct VolumeKernel<Tet4Topology,true>;
+template struct VolumeKernel<Pyramid5Topology,false>;
+template struct VolumeKernel<Pyramid5Topology,true>;
+template struct VolumeKernel<Prism6Topology,false>;
+template struct VolumeKernel<Prism6Topology,true>;
+template struct VolumeKernel<Hex8Topology,false>;
+template struct VolumeKernel<Hex8Topology,true>;
+} // namespace fluid_detail
+
+template<class T>
+FluidElementResult<T> volume_fluid_element(const VolumeGeometry<T>& geometry,
+    const FluidParameters& p,const typename FluidLayout<T>::template State<double>& x,
+    const typename FluidLayout<T>::template State<double>& previous,
+    const std::array<Point,T::nodes>& mesh_velocity,bool compute_tangent)
+{
+    if(compute_tangent)return fluid_detail::VolumeKernel<T,true>::evaluate(geometry,p,x,previous,mesh_velocity);
+    // Preserve the zero tangent promised by the public, runtime-selected API.
+    return {fluid_detail::VolumeKernel<T,false>::evaluate(geometry,p,x,previous,mesh_velocity).residual,{}};
 }
 
 template FluidElementResult<Tet4Topology> volume_fluid_element<Tet4Topology>(

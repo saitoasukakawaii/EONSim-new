@@ -15,6 +15,31 @@ template<class Work>void rejected(Work work) {
     try {work();}catch(const std::exception&){return;}
     throw std::runtime_error("Invalid geometry was accepted");
 }
+template<class T> void verify_streamed() {
+    const auto& rule=Scalar3DVolumeRule<T>::get();
+    auto x=cell_topology3d(T::nodes).reference;
+    for(int pass=0;pass<2;++pass) {
+        // The second cell keeps the same table but has different physical
+        // gradients and weights. Check both cells in exact point order.
+        if(pass) {
+            for(auto& p:x) p={.17+p[0]+.12*p[1],-.23+1.3*p[1],.8*p[2]+.11*p[0]};
+            x[T::nodes-1][2]+=.13;
+        }
+        const auto expected=make_scalar3d_quadrature(x,T::nodes);
+        std::size_t slot=0;
+        rule.visit_validated(x,[&](const Scalar3DPoint& q) {
+            const auto& point=expected.points.at(slot++);
+            close(q.weight,point.weight,"streamed weight",1e-14);
+            for(int d=0;d<3;++d)close(q.position[d],point.position[d],"streamed position",1e-14);
+            for(int a=0;a<T::nodes;++a) {
+                close(q.value[a],point.value[a],"streamed shape",1e-14);
+                for(int d=0;d<3;++d)
+                    close(q.gradient[a][d],point.gradient[a][d],"streamed gradient",1e-14);
+            }
+        });
+        if(slot!=64)throw std::runtime_error("Incomplete streamed scalar volume rule");
+    }
+}
 void verify(int vertices) {
     const auto& topology=cell_topology3d(vertices);const auto x=topology.reference;
     const auto q=make_scalar3d_quadrature(x,vertices);
@@ -167,6 +192,8 @@ void verify_pyramid() {
 }
 int main() {
     try {
+        verify_streamed<Tet4Topology>();verify_streamed<Pyramid5Topology>();
+        verify_streamed<Prism6Topology>();verify_streamed<Hex8Topology>();
         verify(4);verify(8);verify(6);verify_pyramid();warped(8);warped(6);warped(5);
         auto x=cell_topology3d(8).reference;
         // z=t*(1-1.1*r*s): positive at every Gauss-4 point, negative at (1,1,1).

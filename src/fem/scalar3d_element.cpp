@@ -203,17 +203,36 @@ void validate_scalar3d_geometry(const std::array<Point,8>& x,int vertices) {
     else if(!certified(jacobian_bound(x,4,std::array<Point,1>{{{0,0,0}}}),0,budget))
         throw std::runtime_error("Scalar 3D Tet4 Jacobian is too ill-conditioned to certify");
 }
-Scalar3DQuadrature make_scalar3d_quadrature(const std::array<Point,8>& x,int vertices) {
-    validate_scalar3d_geometry(x,vertices);
-    Scalar3DQuadrature result;result.dofs=vertices;std::size_t slot=0;
+namespace {
+template<class Work> void visit_reference_rule(int vertices,Work work) {
     for(int i=0;i<4;++i)for(int j=0;j<4;++j)for(int k=0;k<4;++k) {
         Point p{gauss_x[i],gauss_x[j],gauss_x[k]};double weight=gauss_w[i]*gauss_w[j]*gauss_w[k];
         if(vertices==6) {p[1]*=1-p[0];weight*=1-p[0];}
         else if(vertices==4) {p[2]*=(1-p[0])*(1-p[1]);p[1]*=1-p[0];weight*=(1-gauss_x[i])*(1-gauss_x[i])*(1-gauss_x[j]);}
+        work(p,weight);
+    }
+}
+} // namespace
+template<class Topology>
+Scalar3DVolumeRule<Topology>::Scalar3DVolumeRule() {
+    std::size_t slot=0;
+    visit_reference_rule(nodes,[&](const Point& p,double weight) {
+        points_[slot++]={tabulate_scalar3d(nodes,p),weight};
+    });
+}
+template class Scalar3DVolumeRule<Tet4Topology>;
+template class Scalar3DVolumeRule<Pyramid5Topology>;
+template class Scalar3DVolumeRule<Prism6Topology>;
+template class Scalar3DVolumeRule<Hex8Topology>;
+
+Scalar3DQuadrature make_scalar3d_quadrature(const std::array<Point,8>& x,int vertices) {
+    validate_scalar3d_geometry(x,vertices);
+    Scalar3DQuadrature result;result.dofs=vertices;std::size_t slot=0;
+    visit_reference_rule(vertices,[&](const Point& p,double weight) {
         const auto mapped=map_point(x,vertices,p);
         auto& point=result.points[slot++];point=mapped.point;point.weight=weight*mapped.determinant;
         if(!(point.weight>0)||!std::isfinite(point.weight))throw std::runtime_error("Scalar 3D integration weight must be positive and finite");
-    }
+    });
     return result;
 }
 Scalar3DTraceQuadrature make_scalar3d_trace_quadrature(const std::array<Point,8>& x,int vertices,int face) {

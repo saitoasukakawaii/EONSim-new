@@ -227,7 +227,8 @@ FluidResult solve_fluid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
         using Timer=std::chrono::steady_clock;
         double kernel_seconds=0,insert_seconds=0;
         PetscInt residual_elements=0,jacobian_elements=0;
-        const auto assemble=[&](const std::vector<double>& x,Vec r,Mat j) {
+        const auto assemble_cells=[&](const std::vector<double>& x,Vec r,Mat j,auto with_tangent) {
+            constexpr bool tangent=decltype(with_tangent)::value;
             std::size_t offset=0;
             cells.visit([&](auto tag,std::size_t e,const auto& nodes,const auto& geometry) {
                 using T=decltype(tag);
@@ -239,10 +240,10 @@ FluidResult solve_fluid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
                     state[i]=x[local];old[i]=previous[local];ids[i]=layout.local_to_global[local];
                 }
                 const auto kernel_begin=element_report?Timer::now():Timer::time_point{};
-                const auto element=volume_fluid_element<T>(geometry,parameters[e],state,old,{},j!=nullptr);
+                const auto element=fluid_detail::VolumeKernel<T,tangent>::evaluate(geometry,parameters[e],state,old,{});
                 const auto insert_begin=element_report?Timer::now():Timer::time_point{};
                 EONSIM_PETSC(VecSetValues(r,Flow::dofs,ids.data(),element.residual.data(),ADD_VALUES));
-                if(j) {
+                if constexpr(tangent) {
                     if(coo) {
                         // Same batch traversal as the COO plan. Mixed cells
                         // have differently sized blocks, not e*dofs*dofs.
@@ -254,9 +255,13 @@ FluidResult solve_fluid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
                     const auto insert_end=Timer::now();
                     kernel_seconds+=std::chrono::duration<double>(insert_begin-kernel_begin).count();
                     insert_seconds+=std::chrono::duration<double>(insert_end-insert_begin).count();
-                    if(j) ++jacobian_elements; else ++residual_elements;
+                    if constexpr(tangent) ++jacobian_elements; else ++residual_elements;
                 }
             });
+        };
+        const auto assemble=[&](const std::vector<double>& x,Vec r,Mat j) {
+            if(j) assemble_cells(x,r,j,std::true_type{});
+            else assemble_cells(x,r,j,std::false_type{});
             if(!tagged&&f.traction_outlet)for(const auto& end:ends)if(end.side==1) {
                 const auto id=layout.local_to_global[FlowNode::dof(end.node,1)];
                 EONSIM_PETSC(VecSetValue(r,id,-scale*end.traction,ADD_VALUES));
