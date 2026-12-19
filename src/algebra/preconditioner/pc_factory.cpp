@@ -32,12 +32,91 @@ struct PressureProjection {
     PetscBLASInt pivots[cap]{},dim=0;
     PetscScalar lu[cap*cap]{},rhs[cap]{};
     int rank=0;
-    bool dirty=true;
+    bool dirty=true,adjoint=false,report=false;
+    PetscInt generation=0,applications=0;
+    PetscOwner<Vec,VecDestroy> dual[cap];
+    PetscInt rows=0;
+    MPI_Comm comm=MPI_COMM_NULL;
+
+    // Use only owned entries. Fold read errors into the same reduction
+    // as the moments so no peer proceeds with a partial local product.
+    PetscErrorCode dot(Vec a,Vec b,PetscScalar& sum) const {
+        PetscInt m=0,n=0;
+        if(VecGetLocalSize(a,&m)||VecGetLocalSize(b,&n)||m!=rows||n!=rows)
+            return PETSC_ERR_ARG_SIZ;
+        const PetscScalar *x=nullptr,*y=nullptr;
+        PetscErrorCode err=VecGetArrayRead(a,&x);
+        if(err) return err;
+        err=VecGetArrayRead(b,&y);
+        if(!err) {
+            // Compensate the signed products before the two moments cancel.
+            PetscScalar lost=0.;
+            for(PetscInt k=0;k<rows;++k) {
+                const auto term=x[k]*y[k]-lost;
+                const auto next=sum+term;
+                lost=(next-sum)-term;
+                sum=next;
+            }
+            err=VecRestoreArrayRead(b,&y);
+        }
+        const auto restore=VecRestoreArrayRead(a,&x);
+        return err?err:restore;
+    }
+    PetscErrorCode moments(Vec b,Vec y,PetscScalar* result,PC pc) {
+        PetscFunctionBeginUser;
+        const int count=b?dim:dim*dim;
+        PetscScalar local[cap*cap+1]{},global[cap*cap+1]{};
+        PCFailedReason failure=PC_NOERROR;
+        if(PCGetFailedReason(pc,&failure)||failure!=PC_NOERROR) local[count]=1.;
+        for(int k=0;k<count;++k) {
+            const int i=k%dim;
+            PetscScalar value=0.,subtract=0.;
+            const auto err=b?dot(basis[i],b,value):dot(dual[i].get(),basis[k/dim],value);
+            if(err||(b&&dot(dual[i].get(),y,subtract))) local[count]=1.;
+            local[k]=value-subtract;
+        }
+        PetscCallMPI(MPI_Allreduce(local,global,count+1,MPIU_SCALAR,MPI_SUM,comm));
+        PetscCheck(global[count]==0.,comm,PETSC_ERR_LIB,"Failed pressure PC or invalid pressure vectors");
+        for(int k=0;k<count;++k) {
+            PetscCheck(!PetscIsInfOrNanScalar(global[k]),comm,PETSC_ERR_FP,"Invalid adjoint moment");
+            result[k]=global[k];
+        }
+        PetscFunctionReturn(PETSC_SUCCESS);
+    }
     PetscErrorCode project(Vec v,PetscScalar* dst) {
         PetscFunctionBeginUser;
         PetscCall(VecMDot(v,dim,basis,dst));
         for(int i=0;i<dim;++i)
             PetscCheck(!PetscIsInfOrNanScalar(dst[i]),PETSC_COMM_SELF,PETSC_ERR_FP,"nonfinite pressure moment");
+        PetscFunctionReturn(PETSC_SUCCESS);
+    }
+    // Small pivots alone miss nearly parallel columns. Measure the induced
+    // one-norm with one streamed solve per direction, without storing an inverse.
+    PetscReal column_norm(const PetscScalar* values) const {
+        PetscReal sum=0.;
+        for(int i=0;i<dim;++i) sum+=PetscAbsScalar(values[i]);
+        return sum;
+    }
+    PetscErrorCode check_condition(PetscReal norm) {
+        PetscFunctionBeginUser;
+        PetscReal response=0.;
+        for(int j=0;j<dim;++j) {
+            PetscScalar probe[cap]{};
+            probe[j]=1.;
+            PetscBLASInt one=1,info=0;
+            LAPACKgetrs_("N",&dim,&one,lu,&dim,pivots,probe,&dim,&info);
+            const auto length=column_norm(probe);
+            PetscCheck(!info&&!PetscIsInfOrNanReal(length),comm,PETSC_ERR_FP,
+                       "Invalid pressure condition probe");
+            response=PetscMax(response,length);
+        }
+        // This is a roundoff risk screen, not an error guarantee for Q or P.
+        const auto risk=dim*PETSC_MACHINE_EPSILON*norm*response;
+        if(report) PetscCall(PetscPrintf(comm,
+            "pressure_adjoint refresh=%" PetscInt_FMT " dim=%d transpose=%d risk=%g accepted=%d\n",
+            generation+1,int(dim),int(dim),double(risk),int(risk<=1.e-10)));
+        PetscCheck(!PetscIsInfOrNanReal(risk)&&risk<=1.e-10,comm,PETSC_ERR_MAT_LU_ZRPVT,
+                   "Ill-conditioned adjoint pressure projection");
         PetscFunctionReturn(PETSC_SUCCESS);
     }
     PetscErrorCode factor(Mat p,PC pc) {
@@ -47,16 +126,34 @@ struct PressureProjection {
             PetscCall(VecSet(basis[j],rank==j?1.:0.));
             if(dim>owners) {
                 PetscCall(MatMult(p,basis[j],work.get()));
-                PetscCall(PCApply(pc,work.get(),basis[j+owners]));
+                const auto error=PCApply(pc,work.get(),basis[j+owners]);
+                if(adjoint) {
+                    // A subsequent column may enter a neighbor exchange.
+                    PCFailedReason reason=PC_NOERROR;
+                    const int bad=error||PCGetFailedReason(pc,&reason)||reason!=PC_NOERROR;
+                    int any=0;
+                    PetscCallMPI(MPI_Allreduce(&bad,&any,1,MPI_INT,MPI_MAX,comm));
+                    PetscCheck(!any,comm,PETSC_ERR_LIB,"Pressure enrichment PC failed");
+                } else PetscCall(error);
                 PetscCall(VecAYPX(basis[j+owners],-1.,basis[j]));
             }
         }
-        for(int j=0;j<dim;++j) {
+        if(adjoint) {
+            // P need not be symmetric. T^T Q is stored column-major for LAPACK.
+            for(int j=0;j<dim;++j)
+                PetscCall(MatMultTranspose(p,basis[j],dual[j].get()));
+            PetscCall(moments(nullptr,nullptr,lu,pc));
+        } else for(int j=0;j<dim;++j) {
             PetscCall(MatMult(p,basis[j],work.get()));
             PetscCall(project(work.get(),lu+j*dim));
         }
 
-        PetscReal scale=0;
+        PetscReal scale=0.,norm=0.;
+        if(adjoint) for(int j=0;j<dim;++j) {
+            const auto length=column_norm(lu+j*dim);
+            PetscCheck(!PetscIsInfOrNanReal(length),comm,PETSC_ERR_FP,"Invalid pressure column norm");
+            norm=PetscMax(norm,length);
+        }
         for(int i=0;i<dim*dim;++i) scale=PetscMax(scale,PetscAbsScalar(lu[i]));
         PetscBLASInt info=0;
         LAPACKgetrf_(&dim,&dim,lu,&dim,pivots,&info);
@@ -64,6 +161,8 @@ struct PressureProjection {
         for(int i=0;i<dim;++i)
             PetscCheck(PetscAbsScalar(lu[i*(dim+1)])>dim*PETSC_MACHINE_EPSILON*scale,
                        PETSC_COMM_SELF,PETSC_ERR_MAT_LU_ZRPVT,"degenerate pressure coarse pivot");
+        if(adjoint) PetscCall(check_condition(norm));
+        if(report) { ++generation; applications=0; }
         dirty=false;
         PetscFunctionReturn(PETSC_SUCCESS);
     }
@@ -83,29 +182,43 @@ PetscErrorCode correct_pressure(KSP ksp,Vec b,Vec y,void* raw) {
         PetscCall(KSPGetPC(ksp,&pc));
         PetscCall(s.factor(p,pc));
     }
-    PetscCall(MatMult(p,y,s.work.get()));
-    PetscCall(VecAYPX(s.work.get(),-1.,b));
-    PetscCall(s.project(s.work.get(),s.rhs));
+    if(s.adjoint) {
+        PC pc=nullptr;
+        PetscCall(KSPGetPC(ksp,&pc));
+        PetscCall(s.moments(b,y,s.rhs,pc));
+    } else {
+        PetscCall(MatMult(p,y,s.work.get()));
+        PetscCall(VecAYPX(s.work.get(),-1.,b));
+        PetscCall(s.project(s.work.get(),s.rhs));
+    }
     PetscBLASInt one=1,info=0;
     LAPACKgetrs_("N",&s.dim,&one,s.lu,&s.dim,s.pivots,s.rhs,&s.dim,&info);
     PetscCheck(!info,PETSC_COMM_SELF,PETSC_ERR_LIB,"pressure coarse solve failed");
     for(int i=0;i<s.dim;++i)
         PetscCheck(!PetscIsInfOrNanScalar(s.rhs[i]),PETSC_COMM_SELF,PETSC_ERR_FP,"nonfinite pressure correction");
     PetscCall(VecMAXPY(y,s.dim,s.rhs,s.basis));
+    if(s.report) {
+        ++s.applications;
+        PetscCall(PetscPrintf(s.comm,"pressure_adjoint generation=%" PetscInt_FMT
+            " apply=%" PetscInt_FMT " explicit_recomputes=0\n",s.generation,s.applications));
+    }
     PetscFunctionReturn(PETSC_SUCCESS);
 }
 }
 void pc_detail::bind_pressure_projection(MPI_Comm comm,KSP sub,PcSchurUpdates& updates) {
     PetscBool enabled=PETSC_FALSE;
-    EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-nodal_pressure_projection",&enabled,nullptr));
-    PetscBool enrich=PETSC_FALSE;
-    EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-nodal_pressure_enrich",&enrich,nullptr));
-    int local=enabled+2*enrich,votes=0,size=0;
+    PetscBool enrich=PETSC_FALSE,adjoint=PETSC_FALSE;
+    const auto a=PetscOptionsGetBool(nullptr,nullptr,"-nodal_pressure_projection",&enabled,nullptr);
+    const auto b=PetscOptionsGetBool(nullptr,nullptr,"-nodal_pressure_enrich",&enrich,nullptr);
+    const auto c=PetscOptionsGetBool(nullptr,nullptr,"-nodal_pressure_adjoint_projection",&adjoint,nullptr);
+    PetscBool report=PETSC_FALSE;
+    const auto d=PetscOptionsGetBool(nullptr,nullptr,"-nodal_pressure_adjoint_report",&report,nullptr);
+    int local=(a||b||c||d)?16:enabled+2*enrich+4*adjoint+8*report,votes=0,size=0;
     MPI_Comm_size(comm,&size);
     if(MPI_Allreduce(&local,&votes,1,MPI_INT,MPI_MAX,comm)!=MPI_SUCCESS)
         throw std::runtime_error("pressure projection option vote failed");
     if(!votes) return;
-    common_check(comm,local==votes&&enabled&&size*(1+enrich)<=PressureProjection::cap,
+    common_check(comm,votes<16&&local==votes&&(!report||adjoint)&&enabled&&size*(1+enrich)<=PressureProjection::cap,
                  "pressure projection requires unanimous enable and at most 16 columns");
     PetscBool single=PETSC_FALSE,asmpc=PETSC_FALSE;
     PC pc=nullptr;
@@ -119,12 +232,26 @@ void pc_detail::bind_pressure_projection(MPI_Comm comm,KSP sub,PcSchurUpdates& u
     EONSIM_PETSC(MatGetLocalSize(p,&m,&n));
     common_check(comm,m==n&&m>0,"pressure projection requires nonempty matching ownership");
     auto state=std::make_shared<PressureProjection>();
+#if defined(PETSC_USE_COMPLEX) || !defined(PETSC_USE_REAL_DOUBLE)
+    if(adjoint) throw std::runtime_error("adjoint projection requires real double precision");
+#endif
+    if(adjoint) {
+        PetscBool supported=PETSC_FALSE;
+        EONSIM_PETSC(MatHasOperation(p,MATOP_MULT_TRANSPOSE,&supported));
+        common_check(comm,supported,"pressure transpose operation unavailable");
+    }
+    state->comm=PetscObjectComm(reinterpret_cast<PetscObject>(sub));
+    state->adjoint=adjoint;
+    state->report=report;
+    if(report) EONSIM_PETSC(PetscPrintf(comm,"pressure_adjoint setup owners=%d rows=%" PetscInt_FMT "\n",size,m));
+    state->rows=m;
     state->owners=size;
     state->dim=size*(1+enrich);
     MPI_Comm_rank(comm,&state->rank);
     EONSIM_PETSC(MatCreateVecs(p,nullptr,state->work.put()));
     for(int j=0;j<state->dim;++j) {
         EONSIM_PETSC(VecDuplicate(state->work.get(),state->columns[j].put()));
+        if(adjoint) EONSIM_PETSC(VecDuplicate(state->work.get(),state->dual[j].put()));
         state->basis[j]=state->columns[j].get();
     }
     PetscOwner<PetscContainer,PetscContainerDestroy> holder;

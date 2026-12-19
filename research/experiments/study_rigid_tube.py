@@ -12,6 +12,9 @@ if str(_REPOSITORY_ROOT / 'scripts') not in _sys.path:
     _sys.path.insert(0, str(_REPOSITORY_ROOT / 'scripts'))
 
 import argparse
+import os
+import signal
+import time
 import hashlib
 import json
 import math
@@ -118,14 +121,91 @@ def make_case(directory, sectors, level):
     (directory/'case.json').write_text(json.dumps(case_config(),indent=2)+'\n')
 
 
+def _session_members(session):
+    """Linux solver session members, including ranks in separate process groups."""
+    result = {}
+    for path in Path('/proc').iterdir():
+        if not path.name.isdigit():
+            continue
+        try:
+            fields = (path/'stat').read_text(errors='replace').rsplit(')',1)[1].split()
+            if int(fields[3]) == session and fields[0] != 'Z':
+                result[int(path.name)] = fields[19]  # start identity, not just PID
+        except (FileNotFoundError, ProcessLookupError, PermissionError):
+            pass
+    return result
+
+
+def _stop_session(process):
+    """Bound cleanup to the new Linux session owned by this one invocation."""
+    session = process.pid
+    record = dict(session=session, before=_session_members(session), signals=[])
+    if process.poll() is None:
+        # Give mpiexec a chance to relay cancellation and reap its ranks.
+        process.send_signal(signal.SIGINT)
+        record['signals'].append(dict(pid=process.pid, signal='SIGINT'))
+        try:
+            process.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            pass
+    for sig, grace in ((signal.SIGTERM,2.), (signal.SIGKILL,5.)):
+        for pid, start in _session_members(session).items():
+            # OpenMPI gives ranks their own process groups. Enumerate the
+            # entire session even if the launcher has already exited.
+            if _session_members(session).get(pid) != start:
+                continue
+            try:
+                # Pin the process before the final ownership check on Linux.
+                if hasattr(os, 'pidfd_open') and hasattr(signal, 'pidfd_send_signal'):
+                    fd = os.pidfd_open(pid)
+                    try:
+                        if _session_members(session).get(pid) != start:
+                            continue
+                        signal.pidfd_send_signal(fd, sig)
+                    finally:
+                        os.close(fd)
+                else:
+                    os.kill(pid,sig)
+                record['signals'].append(dict(pid=pid,start=start,signal=sig.name))
+            except ProcessLookupError:
+                pass
+        deadline = time.monotonic()+grace
+        while _session_members(session) and time.monotonic()<deadline:
+            time.sleep(.05)
+    process.wait(timeout=5)
+    record['after'] = _session_members(session)
+    if record['after']:
+        raise RuntimeError(f'Solver session {session} did not exit: {record["after"]}')
+    return record
+
+
 def run(command, directory, name, timeout=900):
-    path = directory/name
-    with path.open('w') as log:
-        result = subprocess.run(list(map(str,command)), cwd=directory, stdout=log,
-                                stderr=subprocess.STDOUT, timeout=timeout)
-    with path.open() as log:
+    # Stream to disk so long solves and interrupted attempts leave live evidence.
+    command = list(map(str,command))
+    linux_session = sys.platform.startswith('linux')
+    with (directory/name).open('w') as log:
+        if not linux_session:
+            # Preserve the existing non-Linux runner; the MPI session cleanup
+            # contract below is specifically for the Linux/WSL production path.
+            result = subprocess.run(command,cwd=directory,text=True,stdout=log,
+                                    stderr=subprocess.STDOUT,timeout=timeout)
+        else:
+            result = subprocess.Popen(command,cwd=directory,text=True,stdout=log,
+                                      stderr=subprocess.STDOUT,start_new_session=True)
+            def cleanup():
+                record = _stop_session(result)
+                (directory/(str(name)+'.cleanup.json')).write_text(json.dumps(record,indent=2)+'\n')
+            try:
+                result.wait(timeout=timeout)
+            except BaseException:
+                cleanup()
+                raise
+            if _session_members(result.pid):
+                cleanup()
+                raise RuntimeError(f'{directory/name}: solver launcher left running child processes')
+    with (directory/name).open() as log:
         if result.returncode or not any(line.rstrip()=='status=success' for line in log):
-            raise RuntimeError(f'{path}: solver failed ({result.returncode})')
+            raise RuntimeError(f'{directory/name}: solver failed ({result.returncode})')
 
 
 def fields(directory, ranks):

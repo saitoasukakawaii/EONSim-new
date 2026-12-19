@@ -35,7 +35,7 @@ struct ScalarState {
             if(alpha)sizes.insert({{"rate",rate.size()},{"time_metadata",1}});
             const auto saved=read_checkpoint(config.restart,space.mesh(),signature,sizes);
             accepted=saved.fields.at("scalar");
-            clock.restore(saved.step,saved.time,saved.next_dt,config.inspect);
+            clock.restore(saved.step,saved.time,saved.next_dt,config.inspect,saved.time_correction);
             if(bdf) {
                 history.previous=saved.fields.at("previous");
                 history.previous_dt=saved.fields.at("time_metadata")[0];
@@ -49,15 +49,15 @@ struct ScalarState {
                 ready=r==1;
             }
         });
-        double times[]{double(clock.step),clock.time,clock.next_dt,bdf?history.previous_dt:double(ready)},lo[4],hi[4];
-        MPI_Allreduce(times,lo,4,MPI_DOUBLE,MPI_MIN,comm);
-        MPI_Allreduce(times,hi,4,MPI_DOUBLE,MPI_MAX,comm);
-        for(int i=0;i<4;++i)if(lo[i]!=hi[i])throw std::runtime_error("Inconsistent "+label+" restart clock/history across ranks");
+        double times[]{double(clock.step),clock.time,clock.next_dt,bdf?history.previous_dt:double(ready),clock.correction()},lo[5],hi[5];
+        MPI_Allreduce(times,lo,5,MPI_DOUBLE,MPI_MIN,comm);
+        MPI_Allreduce(times,hi,5,MPI_DOUBLE,MPI_MAX,comm);
+        for(int i=0;i<5;++i)if(lo[i]!=hi[i])throw std::runtime_error("Inconsistent "+label+" restart clock/history across ranks");
     }
 
     void checkpoint(MPI_Comm comm,const MeshPartition& mesh,const Config& config,std::uint64_t signature) const {
         if(config.checkpoint.empty())return;
-        Checkpoint saved{clock.step,{{"scalar",accepted}},clock.time,clock.next_dt};
+        Checkpoint saved{clock.step,{{"scalar",accepted}},clock.time,clock.next_dt,clock.correction()};
         if(bdf) {saved.fields["previous"]=history.previous;saved.fields["time_metadata"]={history.previous_dt};}
         if(alpha) {saved.fields["rate"]=rate;saved.fields["time_metadata"]={ready?1.:0.};}
         write_checkpoint(comm,config.checkpoint,mesh,signature,saved);

@@ -1,5 +1,31 @@
 # EONSim Knowledge Log
 
+## 2026-12-19 | Frozen pressure ownership replay
+
+The [pressure ownership draft](../../website/drafts/pressure-owner-projection.md) now records a synthetic check for the diagnostic in `a35ae1f`. The exchange counts and independent tridiagonal oracle distinguish overlap input from restricted output. Reproduction commands and limits are in the [session log](../development/CODEX_SESSION_LOG.md). There is no speedup claim.
+
+## 2026-12-15 | Tube launcher and script inventory
+
+The launcher must check both a complete success line and the return code. A successful launcher can still leave ranks in separate process groups. See tests/test_rigid_tube.py at a9c160a.
+
+## 2026-12-15 | Compensated restart clock
+
+[Compensated time across restarts](../../website/drafts/compensated-restart-clock.md) — draft, 197fc91. Local standalone clock check passed. No speed claim.
+
+## FSI | 2026-12-15 | Coarse conditioning
+
+Updated [draft](../../website/drafts/adjoint-pressure-moments.md) with the near-dependence counterexample and risk screen.
+Release PETSc 3.23.7 f3a3057, 1337 `mpirun -np N ./verify_pc_plan` (N=1,2,4), 1338 residual and field gates passed.
+
+## FSI | 2026-12-15 | Adjoint pressure projection
+
+Draft [Adjoint pressure moments](../../website/drafts/adjoint-pressure-moments.md) covers nonsymmetry, refresh cost and cancellation.
+Release PETSc 3.23.7, c8af325, job 1329 `mpirun -np N ./verify_pc_plan` (N=1,2,4), job 1330 four ranks 308/238/243, independent residuals and fields passed.
+
+## 2026-12-15 | Velocity block metadata
+
+788fc92 applies block metadata only after rank agreement and semantic checks. Compare matrix entries and direct fields separately. The four-rank fixture includes two empty owners.
+
 ## FSI | 2026-12-14 | Volume-model pressure audit
 
 [Pressure tests on moving Tet4](../../website/drafts/pressure-stage-audit.md)
@@ -19,6 +45,10 @@ comparisons still change ownership and partitions.
 explains the scope of the collective opt-in, storage accounting and the
 difference between a stable outer iteration count and identical arithmetic.
 Check rejected modes and a new layout before extending the lifetime.
+
+## 2026-12-15 | Transient fluid diagnostics
+
+[Transient diagnostics](FLUID_SNAPSHOT_PORT.md) — numerical controls and independent field checks from 5d86e3f. Synthetic pressure recurrence does not certify a reference execution.
 
 ## FSI-08 · 2026-12-14 · Explicit Schwarz leaf
 
@@ -1135,3 +1165,7 @@ with changing numeric values in verify_pc_plan.
 ## FSI · 2026-12-14 · Shared trace audit
 
 [Shared trace attribution](../../website/drafts/fsi-shared-trace-actions.md) explains why summing nominal field residuals double counts wall rows and how to isolate a stale Jacobian action.
+
+## 2026-12-15 | Snapshot evidence tools
+
+Snapshot evidence tools (2babf4b). Use scripts/svfsi_restart_evidence.py together with scripts/audit_svfsi_convergence.py. Native record identity and residual acceptance are separate checks. Synthetic tests passed, no reference solver rerun.

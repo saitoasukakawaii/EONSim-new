@@ -1842,6 +1842,14 @@
           },
           "minItems": 1
         },
+        "checkpoint_interval": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "stabilization_time_scale": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
         "stabilization_tau": {
           "type": "number",
           "exclusiveMinimum": 0
@@ -1856,6 +1864,13 @@
         "mode"
       ],
       "allOf": [
+        {
+          "if": {"required": ["stabilization_time_scale"]},
+          "then": {
+            "properties": {"mode": {"const": "transient"}},
+            "not": {"required": ["stabilization_tau"]}
+          }
+        },
         {
           "if": {
             "required": [
@@ -2609,6 +2624,33 @@
           "type": "number",
           "exclusiveMinimum": 0
         },
+        "young_groups": {
+          "description": "Piecewise constant Young moduli on stable joined solid-cell IDs; cross-group overlap and mesh ownership checked by the native solver.",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 4096,
+          "items": {
+            "type": "object",
+            "properties": {
+              "value": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "cells": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 100000,
+                "uniqueItems": true,
+                "items": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            },
+            "required": ["value", "cells"],
+            "additionalProperties": false
+          }
+        },
         "poisson": {
           "type": "number",
           "exclusiveMinimum": -1,
@@ -2715,6 +2757,17 @@
       },
       "additionalProperties": false,
       "allOf": [
+        {
+          "if": {
+            "required": ["young_groups"]
+          },
+          "then": {
+            "required": ["body", "domains"],
+            "properties": {
+              "body": {"const": "elastic"}
+            }
+          }
+        },
         {
           "if": {
             "anyOf": [

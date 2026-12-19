@@ -1,5 +1,7 @@
 # L3：构建模式与最小验证
 
+启动服务器算例时遵循 [Slurm 算例启动与排队规则](SLURM_CASE_START.md)。独立算例在预算内可批量提交，资源暂时不足时由 Slurm 排队。
+
 2026-11-13 策略更新：PR 默认 Release 增量数值验收；Debug 仅供故障定位，不重复运行相同数值测试。Debug 构建和断言保留，性能评估另使用 Release Benchmark。
 
 状态：采用。适用范围：构建、诊断、错误传播和验证。实际入口为现有debug/release presets、eonsim及CTest目标；INFRA-01新增锁定云环境入口，复用原provider与测试。

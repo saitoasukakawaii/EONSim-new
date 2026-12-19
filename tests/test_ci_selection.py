@@ -34,6 +34,13 @@ def summary(mode, names=('poisson_verification',)):
 
 
 class SelectionTests(unittest.TestCase):
+    def test_frozen_pressure_map_selects_all_ownership_counts(self):
+        names = {f'frozen_owner_exchange_mpi{r}' for r in (1, 2, 4)}
+        for suffix in ('cpp', 'py'):
+            selected = s.classify([f'tests/verify_frozen_owner_exchange.{suffix}'], POLICY)
+            self.assertEqual(set(selected['tests']), names)
+            self.assertEqual(s.targets_for(selected['tests'], POLICY['tests']), ['verify_frozen_owner_exchange'])
+
     def test_docs_and_website_do_not_run_numerics(self):
         got=s.classify(['README.md','docs/development/CODEX_PROGRESS.md','website/package.json'],POLICY)
         self.assertEqual(got['tests'],[])

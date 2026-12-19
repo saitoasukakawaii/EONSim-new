@@ -71,6 +71,7 @@ void verify(MPI_Comm comm,int rank) {
                         if(fault=="step") ++copy.step;
                         if(fault=="time") copy.time=.5;
                         if(fault=="next_dt") copy.next_dt=.25;
+                        if(fault=="time_correction") copy.time_correction=1e-18;
                         if(fault=="energy") copy.fields.at("energy")[0]=std::nextafter(1.,2.);
                         if(fault=="time_metadata")
                             copy.fields.at("time_metadata")[0]=scheme==TimeScheme::bdf2?.25:0.;
@@ -80,7 +81,7 @@ void verify(MPI_Comm comm,int rank) {
             };
             require(restore("").fields.at("local")[0]==rank);
             expect_fatal([&]{restore("read");},"missing rank file");
-            for(const auto* fault:{"step","time","next_dt","energy","time_metadata"}) {
+            for(const auto* fault:{"step","time","next_dt","energy","time_metadata","time_correction"}) {
                 if(std::string(fault)=="energy" && !solid) continue;
                 if(std::string(fault)=="time_metadata" && scheme==TimeScheme::backward_euler) continue;
                 expect_fatal([&]{restore(fault);},std::string("across ranks: ")+fault);
@@ -110,7 +111,7 @@ void verify(const std::filesystem::path& dir) {
     MPI_Barrier(MPI_COMM_WORLD);
     const std::uint64_t signature=1357+mesh.rank;
     const std::map<std::string,std::size_t> sizes{{"empty",0},{"u",2}};
-    const Checkpoint first{1,{{"empty",{}},{"u",{double(mesh.rank),2}}},.125,.0625};
+    const Checkpoint first{1,{{"empty",{}},{"u",{double(mesh.rank),2}}},.125,.0625,-1e-18};
     auto put=[&](const Checkpoint& state){write_checkpoint(MPI_COMM_WORLD,dir,mesh,signature,state);};
     auto get=[&](const std::filesystem::path& path){return read_checkpoint(path,mesh,signature,sizes);};
     put(first);
@@ -121,16 +122,17 @@ void verify(const std::filesystem::path& dir) {
         require(bytes(rankfile)==contents,"Failed generation overwrote prior rank data");
         const auto restored=get(dir);
         require(restored.step==first.step&&restored.time==first.time&&restored.next_dt==first.next_dt&&
-            restored.fields==first.fields,"Previous accepted state was not recovered");
+            restored.time_correction==first.time_correction&&restored.fields==first.fields,"Previous accepted state was not recovered");
     };
     Checkpoint next{2,{{"empty",{}},{"u",{double(mesh.rank)+3,4}}},.1875,.03125};
     if(mesh.ranks>1) {
-        for(int field=0;field<3;++field) {
+        for(int field=0;field<4;++field) {
             auto different=next;
             if(mesh.rank==mesh.ranks-1) {
                 if(field==0) ++different.step;
                 if(field==1) different.time+=.03125;
                 if(field==2) different.next_dt*=.5;
+                if(field==3) different.time_correction=1e-18;
             }
             bool refused=false;
             try { put(different); }
@@ -155,7 +157,7 @@ void verify(const std::filesystem::path& dir) {
     if(mesh.rank==0) std::filesystem::remove(dir/"current.tmp");
     MPI_Barrier(MPI_COMM_WORLD);
     put(next); const auto second=current(dir);
-    require(second!=old&&get(dir).fields==next.fields,"New generation did not publish");
+    require(second!=old&&get(dir).time_correction==0&&get(dir).fields==next.fields,"New generation did not publish");
     require(get(old).fields==first.fields,"Explicit previous generation cannot be recovered");
     put(next); require(current(dir)!=second,"Repeated accepted step overwrote a generation");
     require(bytes(rankfile)==contents,"Successful publication overwrote prior rank data");
