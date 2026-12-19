@@ -1,5 +1,62 @@
 # EONSim Knowledge Log
 
+## 2026-12-19 | Isolated svFSI grad-div coefficient
+
+The [draft](../../website/drafts/isolated-grad-div.md) explains the specific local ordering and derivative terms restored from `8277b85`, plus the distinction from the full VMS law. Further review should cover sensitivity to vertex ordering and broader flow regimes.
+
+## 2026-12-19 | Pressure row provenance
+
+The [pressure ownership draft](../../website/drafts/pressure-owner-projection.md) records a reproducible mapping check from `acfd802` through `356b9a5`. Synthetic MPI coverage does not establish a performance benefit.
+
+## 2026-12-19 | Frozen pressure ownership replay
+
+The [pressure ownership draft](../../website/drafts/pressure-owner-projection.md) now records a synthetic check for the diagnostic in `a35ae1f`. The exchange counts and independent tridiagonal oracle distinguish overlap input from restricted output. Reproduction commands and limits are in the [session log](../development/CODEX_SESSION_LOG.md). There is no speedup claim.
+## 2026-12-19 | Current-geometry velocity derivatives and factor reuse
+
+The [draft](../../website/drafts/flow-fsi-kernels.md) at `cfa8fcc` explains which mapped values can be shared, how the moving-grid columns differ from fixed-geometry velocity derivatives, and how CPU AIJ monitoring differs from adaptive reuse. [Release evidence](../development/FLOW_FSI_PERFORMANCE.md) covers 33 checks and seven small single-core cases compared with `cf243c0`. [Paired data](data/flow-fsi-kernels/optimized-runs.csv) and [per-field deltas](data/flow-fsi-kernels/optimized-comparisons.json) support the timing and consistency claims. Review low-hit-rate cache memory, pressure-face action preparation and PC behaviour on larger distributed problems before publication. Draft only.
+
+## 2026-12-19 | Static finite-element kernels and measured solve cost
+
+Source `0d7f51e` against `34c2907`. [Draft](../../website/drafts/fe-specialization.md) links local operator identities to the implemented specialization boundaries. [Verification and timings](../development/FE_SPECIALIZATION.md) cover 31 distinct Release checks, first-round and final measurements and a byte comparison of output fields. [Paired measurements](data/fe-specialization/paired.json) include all eight cases. Scaling and stable flow speedups remain unverified.
+
+## 2026-12-18 | Native volume integration and mixed mechanics
+
+Source `86b0939`. [Draft](../../website/drafts/volume-fe-dispatch.md) explains topology batches, affine moments, the scaled Pyramid5 Jacobian, cyclic Prism6 numbering and the derivative of stabilization at zero. [Commands and limits](../development/VOLUME_FE.md) and [evidence](data/volume-fe/verification.json) include the 46 selected PETSc 3.23.7 Release tests and paired single-core measurements. Mixed-mesh verification covers standalone models and prescribed motion. Monolithic FSI remains Tet4. Draft only.
+
+Review before publication should examine pressure convergence on anisotropic mixed meshes, quadrature sensitivity near the collapsed vertex and time spent in the linear solver at larger problem sizes. The draft separates mathematical derivations, source implementation, small-mesh verification and measured single-core timings. No multi-node scaling or mixed FSI result is available.
+
+## 2026-12-18 | Mapped Hex8 flow and mechanics
+
+[Draft](../../website/drafts/hex8-mechanics.md) at 4c6ad91 derives the inverse-map correction to the viscous strong residual and the reaction correction after pressure normalization. [Numerical evidence](data/hex8-mechanics/verification.json) covers tangents, warped boundaries, pipe refinement, elastic extension and same-partition restart. Review sensitivity to anisotropy before extending conclusions to thin layers. No scaling claim.
+
+## 2026-12-16 | Compact structural correction and reference reuse
+
+[Redundant columns in balanced Schwarz](../../website/drafts/closed-schwarz-levels.md) documents the exact identity, numerical safeguards, PETSc event interpretation and the boundary between historical timing and physical evidence. Code 7033ee1. Draft only.
+
+## 2026-12-16 | Endpoint RCR, residual VMS and verified Krylov corrections
+
+[Endpoint pressure, residual VMS and Schwarz costs](../../website/drafts/endpoint-rcr-vms-and-schwarz.md) covers the discrete impedance, pressure derivatives, bounded structure projection, verified Krylov variants and timing limits for de0e452. Draft only.
+
+## 2026-12-16 | Structural scaling and RCR face selection
+
+[Structure and boundary checks](../../website/drafts/structural-scaling-and-outlet-backflow.md) records strong scaling, Robin projection, separate RCR backflow, and the evidence boundary for case-specific endpoint and VMS experiments. See [wall support](../development/FSI_WALL_SUPPORT.md) and [port backflow](../development/FSI_RCR_BACKFLOW.md).
+
+## 2026-12-16 | Propagating reuse through nested PETSc PCs
+
+[Checking spectral solves against reuse requests](../../website/drafts/nested-fieldsplit-reuse.md) — benchmark draft for 2450c4a. Compares two matched pairs on one 32-rank partition, including actual EPSSolve counts. Repartitioning and longer histories remain unverified.
+
+## 2026-12-16 | Pressure trace Schur and structural domain decomposition
+
+[Pressure trace reduction and balanced structure](../../website/drafts/nodal-trace-pressure-hpddm.md) — draft for 8dab2ac. Derives the reduced load and a pressure error decomposition. Describes cached backsolve, the private FieldSplit vector, and separate structural and HPDDM coarse budgets. Dense algebra and linkage only.
+
+## 2026-12-16 | Bounded balanced solid PC
+
+[Structure error modes and double-sided projection](../../website/drafts/bounded-balanced-solid-pc.md) — draft for 7acdc70. Provides a right-preconditioned residual identity, software contracts and dense reference checks. Distributed action and time to convergence remain open.
+
+## 2026-12-16 | Tet4 assembly and bounded correction
+
+[Tet4 tangent contraction and balanced projection](../../website/drafts/tet4-tangents-and-balanced-projection.md) — draft for 4f5d3a7. Local tensor checks and dense algebra support the identities. The packed correction has no distributed implementation or measured speedup.
+
 ## 2026-12-15 | Tube launcher and script inventory
 
 The launcher must check both a complete success line and the return code. A successful launcher can still leave ranks in separate process groups. See tests/test_rigid_tube.py at a9c160a.
@@ -325,6 +382,16 @@ Release 构建、2 项不同 CTest、45 项不同 Python、新数值 10 场景/2
 ## ARCH-02–06 · bounded refactor · 2026-12-04
 
 ARCH-02–06: behavior-preserving extraction across nonlinear, FSI and MG code; a private config OBJECT target and backward-compatible benchmark package. No new numerical or performance result. [Engineering record](../architecture/ARCH_02_06_REFACTOR.md).
+
+## 2026-12-19 · 冻结原式与独立压力算子重建
+
+[整合核验](../development/PIPE3D_FROZEN_SCHUR.md)按 `d19745f` 的证据定义和 `80640a6` 的重构求解器区分普通直接解捕获与带容差的残量验收。审核[原始草稿](../../website/drafts/pipe3d-common-state-residual.md)时，应继续区分同一状态下的残量差与不同求解轨迹之间的场误差。
+
+2026-12-06，参考域逐单元平方积分能同时定位误差贡献和相对误差的分母效应。在选出的 ALE patch 上，要用相同阶段量和实际端点历史依次重放体核与面核，才能区分稳定化定义与入口面积法向的时间层。[审核草稿](../../website/drafts/pipe3d-common-state-residual.md) · [原始数据与受控试验](data/fsi-benchmark-01/residual-replay/README.md)
+
+2026-12-06，官方位移型 FSI 在壁和共享交线的首步端点满足 d₁=(49/96)Δt v₁，内部 ALE 满足 d₁=(8/15)Δt w₁。验证压力块近似时，配置的内层速度响应和独立直接速度响应需分别作为两种参照量。三流回放与独立显式矩阵重建已在同一真实系统核验。[启动推导](../development/PIPE3D_STARTUP.md) · [冻结核验](../development/PIPE3D_FROZEN_SCHUR.md)
+
+2026-12-06，FSI 原生日志的 `time` 写出步首内部时钟加实际步长，下一步起点使用补偿累加结果；终步还会受剩余时间裁剪。独立验收应分别重建这三个量。原管道首步的壁速度和壁位移映射提供了可复算的启动诊断。[实测数据](../development/FSI_BENCHMARK_01_VALIDATION.md)
 
 2026-12-02，官方 ALE pipe_3D 的 nHK/M94 用等容不变量和体积罚能分开控制剪切与体积响应。纯体积路径和等容剪切可独立核验两个系数。统一小应变材料常数后，有限变形响应仍依赖所选能量。 [源码审计](../development/FSI_BENCHMARK_01_CODE_AUDIT.md) · [本构说明草稿](../../website/drafts/svfsi-nhk-m94-consistent-tangent.md)
 

@@ -16,19 +16,27 @@ PetscInt fsi_local_index(const AlgebraLayout& algebra,PetscInt global) {
 FsiAssemblyPlan::FsiAssemblyPlan(const MeshPartition& mesh,const ReducedLayout& reduced,const FsiDomains* domains,
                     bool coo,FsiCouplingPattern blocks,std::vector<PetscInt>& coo_rows,std::vector<PetscInt>& coo_columns,
                     std::vector<PetscInt>* residual_rows) {
-    static_assert(Tet4Elastic::dofs*Tet4Elastic::dofs<=std::numeric_limits<std::uint16_t>::max());
+    constexpr std::size_t max_dofs=FsiCellComponents::max_dofs;
+    static_assert(max_dofs*max_dofs-1<=std::numeric_limits<std::uint16_t>::max(),
+                  "The largest local tangent index must fit the COO slot type");
+    if(mesh.general3d || mesh.topological_dimension!=3)
+        throw std::runtime_error("Monolithic FSI assembly requires a native Tet4 partition");
     const int nc=reduced.components;
     weighted=mesh.reference_projection;
     std::size_t slots=0;
-    for(const auto& cell:mesh.cells) slots+=fsi_cell_components(nc,domains,cell.physical_tag).dofs();
+    for(const auto& cell:mesh.cells) {
+        const auto active=fsi_cell_components(nc,domains,cell.physical_tag,cell.nodes.size());
+        if(slots>std::numeric_limits<std::size_t>::max()-active.dofs())
+            throw std::overflow_error("Too many local FSI assembly slots");
+        slots+=active.dofs();
+    }
     cells.reserve(mesh.cells.size()); rows.reserve(slots); columns.reserve(slots); mesh_trace.reserve(slots);
     for(std::size_t e=0;e<mesh.cells.size();++e) {
         const auto& cell=mesh.cells[e];
-        const auto active=fsi_cell_components(nc,domains,cell.physical_tag);
+        const auto active=fsi_cell_components(nc,domains,cell.physical_tag,cell.nodes.size());
         const auto offset=rows.size();
         bool touches_interface=false;
-        for(int a=0;a<Tet4Topology::nodes;++a) {
-            const auto node=cell.nodes[a];
+        for(const auto node:cell.nodes) {
             touches_interface=touches_interface||reduced.interface_nodes[node];
             for(int c=active.first;c<active.first+active.count;++c) {
                 const auto map=reduced.slot(static_cast<std::size_t>(nc)*node+c,1.);
@@ -45,7 +53,7 @@ FsiAssemblyPlan::FsiAssemblyPlan(const MeshPartition& mesh,const ReducedLayout& 
             // Columns within each block retain physical order, including
             // duplicates. This stronger row check also preserves each
             // (row,column) accumulation order under interface/rigid aliases.
-            std::array<std::size_t,Tet4Elastic::dofs> row_blocks;
+            std::array<std::size_t,max_dofs> row_blocks;
             const int nd=active.dofs();
             for(int row=0;row<nd;++row) {
                 const int component=active.first+row%active.count;

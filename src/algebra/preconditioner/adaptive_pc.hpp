@@ -11,6 +11,13 @@ struct AdaptivePcState {
     double change_tolerance=.1,iteration_growth=1.5,monitor_seconds=0;
     bool iteration_trigger=false,context_trigger=false;
     std::vector<double> time_context,reference_diagonal,reference_row_sum;
+    // Host AIJ owns its coefficient memory. Cache only column locations, never
+    // borrowed CSR pointers or matrix values used in a subsequent probe.
+    bool cpu_aij=false,distributed_aij=false;
+    PetscObjectId diagonal_id=0;
+    PetscObjectState diagonal_graph=-1;
+    std::vector<PetscInt> diagonal_slots;
+    std::vector<double> current_diagonal,current_row_sum;
     PetscOwner<Vec,VecDestroy> diagonal,row_sum;
     void initialize(MPI_Comm comm,Mat matrix,bool eligible,KSP solver);
     void begin_solve(const std::vector<double>& context);

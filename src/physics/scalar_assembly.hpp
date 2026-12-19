@@ -135,23 +135,27 @@ void evaluate_scalar_assembly(MPI_Comm comm,const ScalarSpace2D& space,
                 if(!(value>=0)||!std::isfinite(value))
                     throw std::runtime_error("Scalar reaction must be nonnegative and finite at the solve stage");
             }
-            for(std::size_t qi=0;qi<data.quadrature.points.size();++qi) {
-                const auto& point=data.quadrature.points[qi];
-                const double point_capacity=data.capacities[qi];
-                double point_reaction=data.reactions[qi];
-                if(timed_reaction) {
-                    point_reaction*=reaction_factor;
-                    if(!(point_reaction>=0)||!std::isfinite(point_reaction))
-                        throw std::runtime_error("Scalar reaction must be nonnegative and finite at the solve stage");
+            scalar_point::with_volume_size(element.dofs,[&](auto size) {
+                constexpr int N=decltype(size)::value;
+                for(std::size_t qi=0;qi<data.quadrature.points.size();++qi) {
+                    const auto& point=data.quadrature.points[qi];
+                    const double point_capacity=data.capacities[qi];
+                    double point_reaction=data.reactions[qi];
+                    if(timed_reaction) {
+                        point_reaction*=reaction_factor;
+                        if(!(point_reaction>=0)||!std::isfinite(point_reaction))
+                            throw std::runtime_error("Scalar reaction must be nonnegative and finite at the solve stage");
+                    }
+                    if(!workspace.reactions.empty())workspace.reactions[ci][qi]=point_reaction;
+                    const double mass_coefficient=constant_capacity?constant_mass:
+                        (reference?point_capacity/effective_dt:0);
+                    const auto& point_diffusivity=data.diffusivities[qi];
+                    const double forcing=source(ci,point,point_diffusivity,point_capacity,point_reaction);
+                    scalar_point::add_volume<N,false>(element,point,point_diffusivity,mass_coefficient,forcing,
+                                                       reference?local_reference.data():nullptr,point_reaction);
                 }
-                if(!workspace.reactions.empty())workspace.reactions[ci][qi]=point_reaction;
-                const double mass_coefficient=constant_capacity?constant_mass:
-                    (reference?point_capacity/effective_dt:0);
-                const auto& point_diffusivity=data.diffusivities[qi];
-                add_scalar_volume_point(element,point,point_diffusivity,mass_coefficient,
-                                        source(ci,point,point_diffusivity,point_capacity,point_reaction),reference?local_reference.data():nullptr,
-                                        point_reaction);
-            }
+                scalar_point::finish_volume<N>(element);
+            });
         }
         for(std::size_t ei=0;ei<plan.traces.size();++ei) {
             const auto& trace=plan.traces[ei];const auto& bc=plan.boundaries.at(trace.tag);
@@ -166,16 +170,19 @@ void evaluate_scalar_assembly(MPI_Comm comm,const ScalarSpace2D& space,
                 if(!(value>=0)||!std::isfinite(value))
                     throw std::runtime_error("Scalar Robin coefficient must be nonnegative and finite at the solve stage");
             }
-            for(std::size_t qi=0;qi<trace.quadrature.points.size();++qi) {
-                const auto& point=trace.quadrature.points[qi];
-                double robin=trace.robin_coefficients[qi];
-                if(timed_robin) {
-                    robin*=robin_factor;
-                    if(!(robin>=0)||!std::isfinite(robin))
-                        throw std::runtime_error("Scalar Robin coefficient must be nonnegative and finite at the solve stage");
+            scalar_point::with_trace_size(element.dofs,[&](auto size) {
+                constexpr int N=decltype(size)::value;
+                for(std::size_t qi=0;qi<trace.quadrature.points.size();++qi) {
+                    const auto& point=trace.quadrature.points[qi];
+                    double robin=trace.robin_coefficients[qi];
+                    if(timed_robin) {
+                        robin*=robin_factor;
+                        if(!(robin>=0)||!std::isfinite(robin))
+                            throw std::runtime_error("Scalar Robin coefficient must be nonnegative and finite at the solve stage");
+                    }
+                    scalar_point::boundary<N>(element,point,natural(ei,point,trace.diffusivities[qi],robin),robin);
                 }
-                add_scalar_boundary_point(element,point,natural(ei,point,trace.diffusivities[qi],robin),robin);
-            }
+            });
         }
         for(std::size_t i=0;i<plan.dirichlet.size();++i) {
             const auto& dof=plan.dirichlet[i];bool prescribed=false;double value=0;

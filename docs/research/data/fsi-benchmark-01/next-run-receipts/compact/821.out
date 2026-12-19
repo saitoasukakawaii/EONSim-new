@@ -1,0 +1,113 @@
+7187d720b23829281be18eb313513eb5ebf3115e
+-- The C compiler identification is GNU 11.3.0
+-- The CXX compiler identification is GNU 11.5.0
+-- Detecting C compiler ABI info
+-- Detecting C compiler ABI info - done
+-- Check for working C compiler: /opt/software/gcc-11.3.0/bin/gcc - skipped
+-- Detecting C compile features
+-- Detecting C compile features - done
+-- Detecting CXX compiler ABI info
+-- Detecting CXX compiler ABI info - done
+-- Check for working CXX compiler: /opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+-- Performing Test EONSIM_SELECTED_CBLAS_WORKS
+-- Performing Test EONSIM_SELECTED_CBLAS_WORKS - Success
+-- EONSim BLAS/LAPACK provider: OPENBLAS
+-- EONSim Level-1 kernels: GENERIC_CBLAS
+-- EONSim PETSc runtime: ON (pkg-config); root='/home/shuoxing/software/petsc-3.23.7', arch='arch-linux-c-opt'
+-- Found MPI_C: /opt/software/openmpi-4.1.8-gcc-11.5.0/lib/libmpi.so (found version "3.1") 
+-- Found MPI_CXX: /opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpicxx (found version "3.1") 
+-- Found MPI: TRUE (found version "3.1") found components: C CXX 
+-- Found Python3: /home/shuoxing/miniforge/bin/python3 (found version "3.12.7") found components: Interpreter 
+-- Configuring done
+-- Generating done
+-- Build files have been written to: /home/shuoxing/workspace/EONSim-pipe3d-next-run.nqgwoIvH/build-schema2
+[  2%] Building CXX object CMakeFiles/eonsim_core.dir/src/core/config.cpp.o
+[  4%] Building CXX object CMakeFiles/eonsim_core.dir/src/mesh/gmsh.cpp.o
+[  4%] Building CXX object CMakeFiles/eonsim_core.dir/src/fem/boundary_geometry.cpp.o
+[  7%] Building CXX object CMakeFiles/eonsim_core.dir/src/fem/tet4.cpp.o
+[ 11%] Building CXX object CMakeFiles/eonsim_core.dir/src/fem/field_layout.cpp.o
+[ 11%] Building CXX object CMakeFiles/eonsim_core.dir/src/mesh/partition.cpp.o
+[ 16%] Building CXX object CMakeFiles/eonsim_core.dir/src/core/boundary_waveforms.cpp.o
+[ 16%] Building CXX object CMakeFiles/eonsim_core.dir/src/mesh/mesh_import.cpp.o
+[ 19%] Building CXX object CMakeFiles/eonsim_core.dir/src/algebra/linear_system.cpp.o
+[ 21%] Building CXX object CMakeFiles/eonsim_core.dir/src/mesh/fsi_domains.cpp.o
+[ 23%] Building CXX object CMakeFiles/eonsim_core.dir/src/fem/scalar_p2_space.cpp.o
+[ 26%] Building CXX object CMakeFiles/eonsim_core.dir/src/algebra/schur_solver.cpp.o
+[ 28%] Building CXX object CMakeFiles/eonsim_core.dir/src/algebra/nonlinear_system.cpp.o
+[ 30%] Building CXX object CMakeFiles/eonsim_core.dir/src/algebra/rcr_port_pc.cpp.o
+[ 33%] Building CXX object CMakeFiles/eonsim_core.dir/src/algebra/solver_diagnostics.cpp.o
+[ 35%] Building CXX object CMakeFiles/eonsim_core.dir/src/algebra/pc_plan.cpp.o
+[ 40%] Building CXX object CMakeFiles/eonsim_core.dir/src/algebra/coupled_velocity_pc.cpp.o
+[ 40%] Building CXX object CMakeFiles/eonsim_core.dir/src/algebra/pressure_schur_pc.cpp.o
+[ 40%] Building CXX object CMakeFiles/eonsim_core.dir/src/algebra/interface_patch_pc.cpp.o
+[ 42%] Building CXX object CMakeFiles/eonsim_core.dir/src/algebra/monolithic_fsi_mg.cpp.o
+[ 45%] Building CXX object CMakeFiles/eonsim_core.dir/src/algebra/fsi_mg_options.cpp.o
+[ 47%] Building CXX object CMakeFiles/eonsim_core.dir/src/algebra/distributed_mg_layout.cpp.o
+[ 50%] Building CXX object CMakeFiles/eonsim_core.dir/src/algebra/deflated_fgmres.cpp.o
+[ 52%] Building CXX object CMakeFiles/eonsim_core.dir/src/algebra/fsi_level_smoother.cpp.o
+[ 54%] Building CXX object CMakeFiles/eonsim_core.dir/src/physics/fsi_pressure_operators.cpp.o
+[ 57%] Building CXX object CMakeFiles/eonsim_core.dir/src/physics/fluid_element.cpp.o
+[ 59%] Building CXX object CMakeFiles/eonsim_core.dir/src/fem/reduced_layout.cpp.o
+[ 61%] Building CXX object CMakeFiles/eonsim_core.dir/src/physics/fsi_diagnostics.cpp.o
+[ 61%] Building CXX object CMakeFiles/eonsim_core.dir/src/physics/fsi.cpp.o
+[ 64%] Building CXX object CMakeFiles/eonsim_core.dir/src/physics/fsi_output.cpp.o
+[ 66%] Building CXX object CMakeFiles/eonsim_core.dir/src/physics/fsi_element.cpp.o
+[ 69%] Building CXX object CMakeFiles/eonsim_core.dir/src/physics/motion.cpp.o
+[ 71%] Building CXX object CMakeFiles/eonsim_core.dir/src/physics/ale.cpp.o
+[ 73%] Building CXX object CMakeFiles/eonsim_core.dir/src/physics/solid.cpp.o
+[ 76%] Building CXX object CMakeFiles/eonsim_core.dir/src/physics/hyperelastic.cpp.o
+[ 78%] Building CXX object CMakeFiles/eonsim_core.dir/src/physics/solid_element.cpp.o
+[ 80%] Building CXX object CMakeFiles/eonsim_core.dir/src/physics/fluid.cpp.o
+[ 83%] Building CXX object CMakeFiles/eonsim_core.dir/src/physics/fluid_boundary.cpp.o
+[ 83%] Building CXX object CMakeFiles/eonsim_core.dir/src/physics/poisson.cpp.o
+[ 85%] Building CXX object CMakeFiles/eonsim_core.dir/src/physics/scalar_p2.cpp.o
+[ 88%] Building CXX object CMakeFiles/eonsim_core.dir/src/physics/scalar2d.cpp.o
+[ 90%] Building CXX object CMakeFiles/eonsim_core.dir/src/io/checkpoint.cpp.o
+[ 92%] Building CXX object CMakeFiles/eonsim_core.dir/src/io/vtu.cpp.o
+[ 95%] Building CXX object CMakeFiles/eonsim_core.dir/src/io/parallel_hdf5.cpp.o
+[ 97%] Linking CXX static library libeonsim_core.a
+[ 97%] Built target eonsim_core
+[ 97%] Building CXX object CMakeFiles/eonsim.dir/src/main.cpp.o
+[100%] Linking CXX executable eonsim
+[100%] Built target eonsim
+[ 95%] Built target eonsim_core
+[ 97%] Building CXX object CMakeFiles/pipe3d_frozen_schur.dir/tests/pipe3d_frozen_schur.cpp.o
+[100%] Linking CXX executable pipe3d_frozen_schur
+[100%] Built target pipe3d_frozen_schur
+606913d605debf29d9e6cf6d177a9f7b7d0e820972c78e0a43ae3fb95c96e9d1  /home/shuoxing/workspace/EONSim-pipe3d-next-run.nqgwoIvH/build-schema2/eonsim
+6bdd434ebd9f741c07d887f8d24f2c7298038ce60adbe27048c0dc448a676af3  /home/shuoxing/workspace/EONSim-pipe3d-next-run.nqgwoIvH/build-schema2/pipe3d_frozen_schur
+Internal ctest changing into directory: /home/shuoxing/workspace/EONSim-pipe3d-next-run.nqgwoIvH/build-schema2
+UpdateCTestConfiguration  from :/home/shuoxing/workspace/EONSim-pipe3d-next-run.nqgwoIvH/build-schema2/DartConfiguration.tcl
+UpdateCTestConfiguration  from :/home/shuoxing/workspace/EONSim-pipe3d-next-run.nqgwoIvH/build-schema2/DartConfiguration.tcl
+Test project /home/shuoxing/workspace/EONSim-pipe3d-next-run.nqgwoIvH/build-schema2
+Constructing a list of tests
+Done constructing a list of tests
+Updating test list for fixtures
+Added 0 tests to meet fixture requirements
+Checking test dependency graph...
+Checking test dependency graph end
+test 134
+    Start 134: pipe3d_frozen_schur_mpi2
+
+134: Test command: /home/shuoxing/miniforge/bin/python3 "/home/shuoxing/workspace/EONSim-pipe3d-next-run.nqgwoIvH/schema2-source/tests/verify_pipe3d_frozen_schur.py" "/home/shuoxing/workspace/EONSim-pipe3d-next-run.nqgwoIvH/build-schema2/eonsim" "/home/shuoxing/workspace/EONSim-pipe3d-next-run.nqgwoIvH/build-schema2/pipe3d_frozen_schur" "/opt/software/openmpi-4.1.8-gcc-11.5.0/bin/mpiexec"
+134: Working Directory: /home/shuoxing/workspace/EONSim-pipe3d-next-run.nqgwoIvH/build-schema2
+134: Environment variables: 
+134:  OMP_NUM_THREADS=1
+134:  OPENBLAS_NUM_THREADS=1
+134:  MKL_NUM_THREADS=1
+134: Test timeout computed to be: 300
+1/1 Test #134: pipe3d_frozen_schur_mpi2 .........   Passed    1.15 sec
+
+The following tests passed:
+	pipe3d_frozen_schur_mpi2
+
+100% tests passed, 0 tests failed out of 1
+
+Label Time Summary:
+core      =   2.30 sec*proc (1 test)
+rank-1    =   2.30 sec*proc (1 test)
+rank-2    =   2.30 sec*proc (1 test)
+
+Total Test time (real) =   1.15 sec

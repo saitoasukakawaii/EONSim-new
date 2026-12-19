@@ -176,6 +176,14 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
     const bool coupled_mesh=f.mesh_elasticity_poisson.has_value()||f.mesh_hyperelastic.has_value();
     const auto& outlets=f.domains.rcr_outlets;
     const bool moving_port=std::any_of(outlets.begin(),outlets.end(),[](const auto& outlet){return outlet.moving_plane_axis>=0;});
+    collective::local_stage(comm,"FSI closure compatibility",[&]{
+        if((f.endpoint_rcr||f.residual_vms)&&(history_mode||execution.weak_form_step))
+            throw std::runtime_error("Endpoint RCR and residual VMS do not support history sensitivities or weak-form export");
+        if(f.residual_vms&&!f.regular_tet_stabilization)
+            throw std::runtime_error("Residual VMS requires a positive metric time step");
+        if(f.endpoint_rcr&&(moving_port||outlets.empty()||!f.svfsi_time_integration))
+            throw std::runtime_error("Endpoint RCR requires fixed outlets and svfsi_time_integration");
+    });
     std::map<int,std::size_t> outlet_by_tag;
     for(std::size_t i=0;i<outlets.size();++i) outlet_by_tag.emplace(outlets[i].tag,i);
     const bool bdf2=config.time_integration.scheme==TimeScheme::bdf2;
@@ -362,7 +370,8 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
                             Tri3Topology::Nodal<Point> points;
                             for(int a=0;a<Tri3Topology::nodes;++a) points[a]=reference[face[a]];
                             support_faces.push_back({element,{face,triangle_geometry(points,reference[skip]),
-                                                                support->second.stiffness,support->second.damping}});
+                                                                support->second.stiffness,support->second.damping,
+                                                                support->second.normal_only}});
                         }
                     }
                 }
@@ -370,11 +379,12 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
                 const auto tag=std::find(pressure_tags.begin(),pressure_tags.end(),boundary_face->second);
                 if(tag==pressure_tags.end()) continue;
                 if(!outlet_by_tag.count(*tag)) e.inlet_faces.push_back(face);
+                else if(f.backflow_on_rcr&&f.backflow_stabilization>0) e.rcr_backflow_faces.push_back(face);
                 if(f.pressure_face_history)
                     pressure_faces.push_back({element,static_cast<std::size_t>(tag-pressure_tags.begin()),skip});
             }
             e.inlet_pressure=f.pressure;
-            if(!e.inlet_faces.empty()) e.backflow_stabilization=f.backflow_stabilization;
+            if(!e.inlet_faces.empty()||!e.rcr_backflow_faces.empty()) e.backflow_stabilization=f.backflow_stabilization;
         }
     });
     if(!supports.empty()) {
@@ -686,7 +696,17 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
         const double solid_dt=alpha_step?solid_map.effective_dt():derivative.effective_dt;
         const double mesh_dt=alpha_step?solid_map.displacement_dt():derivative.effective_dt;
         const double interior_mesh_dt=alpha_step?interior_mesh_map.displacement_dt():derivative.effective_dt;
-        const auto outlet_stages=rcr_stages(outlets,outlet_state,alpha_step,fluid_map,derivative,integration_dt,evaluation_time);
+        auto outlet_stages=rcr_stages(outlets,outlet_state,alpha_step,fluid_map,derivative,integration_dt,evaluation_time);
+        if(f.endpoint_rcr) {
+            if(!alpha_step) throw std::runtime_error("Endpoint RCR requires an active generalized-alpha stage");
+            // Always rebuild from accepted fields, including retries and restart.
+            std::vector<double> q0(outlets.size());
+            for(std::size_t i=0;i<outlets.size();++i)
+                q0[i]=outlet_flux(reduced.outlets[i],physical,reduced.components);
+            collective::check(comm,MPI_Allreduce(MPI_IN_PLACE,q0.data(),static_cast<int>(q0.size()),MPI_DOUBLE,MPI_SUM,comm));
+            for(std::size_t i=0;i<outlets.size();++i)
+                outlet_stages[i].use_endpoint(outlets[i],outlet_state[i].capacitor,q0[i],dt,fluid_map.p.alpha_f);
+        }
         const FsiKinematics maps{fluid_map,solid_map,interior_mesh_map,alpha_step,dt,mesh_dt,interior_mesh_dt};
         trial.prepare(accepted_state,interface,derivative,maps);
         const bool use_reference=derivative.order==2||alpha_step;
@@ -734,6 +754,8 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
             data[e].fluid={f.density,f.viscosity,integration_dt,0.,true,f.grad_div_viscosity};
             if(f.regular_tet_stabilization) {
                 data[e].regular_metric_dt=stabilization_dt;
+                data[e].svfsi_grad_div_dt=f.svfsi_grad_div?dt:0.;
+                data[e].residual_vms=f.residual_vms;
             } else if(f.stabilization_tau) {
                 data[e].fluid.tau=*f.stabilization_tau;
             } else {

@@ -114,9 +114,11 @@ eonsim_module(kernels SOURCES
     src/physics/stokes2d_element.cpp
     src/physics/scalar_hex_element.cpp
     src/physics/fluid_element.cpp
+    src/physics/hex_fluid_element.cpp
     src/physics/fsi_element.cpp
     src/physics/hyperelastic.cpp
     src/physics/solid_element.cpp
+    src/physics/hex_solid_element.cpp
     src/meshopt/ale_kernels.cpp
     PUBLIC_DEPS eonsim_geometry)
 

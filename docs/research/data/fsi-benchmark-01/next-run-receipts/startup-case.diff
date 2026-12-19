@@ -1,0 +1,10 @@
+--- artifacts/compact/original-case.yaml	2026-12-06 20:42:27.274198884 +0800
++++ artifacts/compact/trial-case.yaml	2026-12-06 20:42:27.276198957 +0800
+@@ -9,6 +9,7 @@
+ time_control:
+   max_retries: 0
+ fsi:
++  svfsi_time_integration: true
+   body: elastic
+   material: nhk_m94
+   young: 1.0e7

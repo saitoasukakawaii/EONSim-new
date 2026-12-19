@@ -50,9 +50,8 @@ void validate_topology(const MeshPartition& mesh)
 }
 } // namespace
 
-MeshPartition read_gmsh22(const std::filesystem::path& path)
+static MeshPartition build_tet4(const MeshImportData& input)
 {
-    const auto input=read_gmsh(path);
     if(input.topological_dimension!=3) throw std::runtime_error("Tet4 solver requires a three-dimensional mesh");
     MeshPartition mesh; mesh.nodes=input.nodes; mesh.physical_names=input.physical_names;
     for(const auto& e:input.elements) {
@@ -66,6 +65,19 @@ MeshPartition read_gmsh22(const std::filesystem::path& path)
     initialize_serial_partition(mesh);
     return mesh;
 }
+MeshPartition read_gmsh22(const std::filesystem::path& path) {
+    return build_tet4(read_gmsh(path));
+}
+
+MeshPartition read_mechanics_mesh(const std::filesystem::path& path) {
+    const auto input=read_gmsh(path);
+    // Retain established Tet4 ordering and checkpoint/partition fingerprints.
+    const bool general=std::any_of(input.elements.begin(),input.elements.end(),[](const auto& e) {
+        return cell_dimension(e.type)==3 && e.type!=CellType::tet4;
+    });
+    return general?build_general3d(input):build_tet4(input);
+}
+
 MeshPartition read_gmsh2d(const std::filesystem::path& path) {
     const auto input=read_gmsh(path);
     if(input.topological_dimension!=2) throw std::runtime_error("Scalar 2D requires Tri3/Quad4 domain cells");

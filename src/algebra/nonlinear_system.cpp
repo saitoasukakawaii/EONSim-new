@@ -279,6 +279,8 @@ NonlinearResult NonlinearSystem::solve(const SolverConfig& config,
             if(schur) configure_schur_solver(comm,ksp,l,j.get());
             else {
                 configure_pc_plan(comm,ksp,j.get(),workspace.plan,&workspace.pc_updates);
+                // Interface load elimination can wrap the original FieldSplit PC.
+                EONSIM_PETSC(KSPGetPC(ksp,&pc));
                 context.user_schur_updates+=static_cast<PetscInt>(workspace.pc_updates.refreshers.size());
             }
             workspace.options=petsc_options_snapshot();
@@ -312,7 +314,7 @@ NonlinearResult NonlinearSystem::solve(const SolverConfig& config,
         configure_deflated_fgmres(ksp,workspace.linear_policy.deflation_capacity);
         EONSIM_PETSC(KSPGetPC(ksp,&pc));
     }
-    if(workspace.matrix_free||workspace.verify_true_residual) {
+    if(workspace.matrix_free||(workspace.verify_true_residual&&!diagnostics.postsolve_gate)) {
         // Recipe setup can call KSPSetFromOptions, so wrap only its final
         // configured convergence test and retain the wrapper on session reuse.
         decltype(KrylovConvergence::original) current=nullptr;
@@ -508,7 +510,7 @@ NonlinearResult NonlinearSystem::solve(const SolverConfig& config,
     EONSIM_PETSC(SNESGetIterationNumber(snes.get(),&result.iterations));
     EONSIM_PETSC(SNESGetLinearSolveIterations(snes.get(),&result.linear_iterations));
     result.iterations+=prior_nonlinear_iterations;
-    result.linear_iterations+=prior_linear_iterations;
+    result.linear_iterations+=prior_linear_iterations+diagnostics.correction_iterations;
     const double finalize_seconds=std::chrono::duration<double>(std::chrono::steady_clock::now()-finalize_begin).count();
     if(report) {
         EONSIM_PETSC(PetscPrintf(comm,
@@ -557,6 +559,7 @@ NonlinearResult NonlinearSystem::solve(const SolverConfig& config,
                 <<" snes_atol="<<absolute<<" snes_rtol="<<relative<<" snes_stol="<<stol
                 <<" snes_max_it="<<max_it<<" linesearch="<<(ls_type?ls_type:"unset")
                 <<" final_lambda="<<lambda;
+            if(diagnostics.capture_only) effective<<" identity_mode=capture";
         }
         if(rank==0) std::cout << "solver_report ranks=" << ranks << " dofs=" << l.global << " nnz=" << static_cast<PetscInt64>(info.nz_used)
             << " nnz_allocated=" << info.nz_allocated << " nnz_unneeded=" << info.nz_unneeded

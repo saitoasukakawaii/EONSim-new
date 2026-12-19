@@ -4,8 +4,18 @@
 
 #include "eonsim/mesh.hpp"
 #include <mpi.h>
+#include <stdexcept>
 
 namespace eonsim {
+inline unsigned char vtk_volume_type(int vertices) {
+    switch(vertices) {
+    case 4:return 10;
+    case 5:return 14;
+    case 6:return 13;
+    case 8:return 12;
+    default:throw std::runtime_error("Unsupported VTK volume connectivity");
+    }
+}
 struct VtuOptions {
     bool binary=false;
     bool boundary=true;

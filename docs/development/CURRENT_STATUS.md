@@ -1,5 +1,23 @@
 # EONSim-new 当前实现、验证与开发边界
 
+## 2026-12-19 · 流体与单体 FSI 内核和预条件器
+
+本地源码 `cfa8fcc` 在 `cf243c0` 上加入固定网格几何复用、连续测试节点向量化、单体 Tet4 FSI 的解析速度列和 CPU AIJ 探测。33 项锁定 Release 选测通过。[七组单核对照](FLOW_FSI_PERFORMANCE.md)中直接解场最大绝对差为 1.78e-15。映射流体单元耗时下降 31.3%–33.1%，三组 FSI 下降 18.1%–30.6%。稳态 Tet4 总耗时变化方向不稳定，带压力面 Jv 准备加长实测增加 6.9%。自适应预条件器维持显式启用，单体 FSI 拓扑范围不变。
+
+## 2026-12-19 · 有限元局部内核特化
+
+本地源码 `0d7f51e` 已实现三维一阶标量逐点映射、独立流体与给定 ALE 残量特化、二维标量按单元和边分派、Hex Q2/Q3 固定长度张量收缩。[对照与复现](FE_SPECIALIZATION.md)包含 31 项不同的 Release 选测、8 组单核求解和额外的 ALE 场核对。三维混合一阶标量求解中位数下降 36.48%，纯 Tet4 和纯 Hex8 流体求解中位数分别上升 2.14% 和 1.90%。单体 FSI 的范围未变。
+
+## 2026-12-18 · 一阶三维单元自动识别
+
+源码 `86b0939`。[共形混合网格算例与复现实验](VOLUME_FE.md)覆盖 Tet4、Pyramid5、Prism6、Hex8。独立流体、固体、给定运动的 ALE、Poisson 和一阶三维标量直接读取这些单元。单体 FSI 的物理算子仍限 Tet4。以下 `4c6ad91` 是重构前的历史基准。
+
+PETSc 3.23.7 Release 通过 46 项选测，Linux Python 通过 105 项。[记录](../research/data/volume-fe/verification.json)包含三级加密误差以及两种规模的单核计时。Hex8 求解耗时下降，Tet4 不同规模的求解耗时变化在 −6.02% 至 +4.22% 之间。最细混合通道网格流量误差为 0.69%，端面均压差仍偏低 8.40%。
+
+## 2026-12-18 · 原生 Hex8 独立流体与固体
+
+源码 `4c6ad91`。纯 Hex8 + Quad4 支持固定网格不可压流、线弹性和可压缩 Neo-Hookean，保留三线性映射、一致质量、标记面载荷、分区与同分区重启。PETSc 3.23.7 Release 的 16 项选测通过。新增六面体测试覆盖 1、2 进程，尚未接入 ALE、单体 FSI 或混合体流固求解。见[使用说明](HEX8_MECHANICS.md)和[数值记录](../research/data/hex8-mechanics/verification.json)。
+
 ## FSI-08 · 2026-12-14 · Explicit Schwarz leaf
 
 Skip GAMG-only option injection for an explicit ASM leaf. Reuse the
@@ -146,6 +164,14 @@ PC-01～07 已上传三条开发分支。868 历史 PCApply 80.920 秒，当前�
 2026-12-07，FEM-GEN-13 已完成既有二维空间的规定时程非负反应实现与源码验证。矩阵、MMS 和诊断共用 stage 系数，质量历史保持静态容量语义；新表参与事件与完整恢复身份。原源码 CI 111 Release / 74 Python 通过；补充 CI 完整 12 场景反应 gate 与 9 Python 通过，其余 110 CTest 按原来源复用。最终文档及合并状态见 [PR #108](https://github.com/saitoasukakawaii/EONSim-new/pull/108)，[输入、证据和边界](FEM_GEN_13_TIME_REACTION.md)不扩大为时变容量、非线性反应或性能资格。
 
 2026-12-06，ARCH-02–06 已由 [PR #94](https://github.com/saitoasukakawaii/EONSim-new/pull/94) 合入 `aa492c3`。接续的 **FEM-GEN-01** 在开发分支完成共用二维 H1 空间、基/trace 与局部质量/扩散/边界算子，`scalar2d` 和 `scalar_p2` 两条生产路径均已接入。13 项本地 Release CTest 和 35 项 Python 通过，三种空间四步新旧版本及双向重启对照零差；实现提交 `063d2c5` 的[远端 CI](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/47660000661)实际通过 88/88 Release CTest 和 57/57 Python，四项必需检查成功；[PR #95](https://github.com/saitoasukakawaii/EONSim-new/pull/95) 因选测映射变更保留人工审查，尚未计入下表的已合入能力。该阶段整合已有 P1/Q1/P2，不增加一般混合空间、通用多物理或三维高阶。见[实现契约](SCALAR_2D.md#共用空间与局部算子fem-gen-01)与[实际验证](FEM_GEN_01_VALIDATION.json)。
+
+## 2026-12-19 · pipe_3D 启动及冻结压力 Schur
+
+[冻结回放](PIPE3D_FROZEN_SCHUR.md)保留 Newton 校正、分区与输入摘要的对应关系。2026-12-19 的整合验证限小型一、二进程算例。下列时间加密与全窗数据出自原作业。
+
+2026-12-06，官方 pipe_3D 候选完成 80 步与两个时间加密短窗。以同一官方参考为基准，六个物理场在全部 80 个端点均比 796 接近；时间加密尚未给出统一的时间阶。[独立报告](../research/data/fsi-benchmark-01/next-validation/926c8ba-full80-time-refinement.md)
+
+2026-12-06，官方 pipe_3D 已在 32 ranks 验证显式选择的 svFSI 时间积分和八步六场对照。默认启动同一首步冻结系统的 physics 压力 Schur 也已在 diagonal/nodal 两臂独立核验，验证启动的作业为 816，冻结比较采用 822–825。[数值范围](FSI_BENCHMARK_01_VALIDATION.md)
 
 2026-12-02，当前整体 pressure-MG 路径在同一 128×1 Release 和同分区的三个正式 C20 配对全部物理合格，单 rank MUMPS 相对 64-rank 终层的配对中位耗时降幅 38.5312%。同一构建的 legacy 正式 A/B 对照由未缩域 64×2 至 128×1 实测缩域子 LU 和 restart 180，中位总耗时 435.44→302.46 秒，达到 30.5401% 的累计降幅。两条已验收路径在同一 128×1 分配直接配对，整体耦合 MG 与 legacy 中位总耗时分别为 817.33 s 和 307.22 s。C224 的新配置从零状态连续验收到第 224 步和 7 s。时间步比较已覆盖 A 网格启动周期和稳定周期。固定 B416、C409 网格各自的 16–128 rank 四步窗均通过。B416 的 32 与 64 rank 启动耗时接近，C409 测得最短时间位于 128 rank。原生 svFSI 完整 B4 仍受流体 FS 校正和全窗时限限制。[范围与证据](FSI_SCALABLE_10.md)
 

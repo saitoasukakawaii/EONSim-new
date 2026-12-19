@@ -95,7 +95,7 @@ void write_piece(const std::filesystem::path& path,const MeshPartition& mesh,
         });
         writer.array<std::uint8_t>("UInt8","types",1,count,[&](const auto& emit) {
             for(std::size_t i=0;i<count;++i) emit(planar?(boundary?3:(arity(i)==3?5:9)):
-                (boundary?(arity(i)==3?5:9):(arity(i)==4?10:(arity(i)==6?13:12))));
+                (boundary?(arity(i)==3?5:9):vtk_volume_type(arity(i))));
         });
         writer.markup("</Cells>\n<PointData>\n");
         for(const auto& field:fields) writer.array<double>("Float64",field.name,field.components,product(points,field.components),[&](const auto& emit) {

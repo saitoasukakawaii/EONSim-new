@@ -1,0 +1,251 @@
+{
+  "schema": 1,
+  "status": "PASS_EONSIM_PATCH_PETSC_OWNER_AND_GHOST",
+  "scope": "selected fluid rows on two original partition classes, compact patch Vec",
+  "capture_sha256": "5d6b9fe428ed1d23d8db3cc7673269d1bbc1d9a4d76e211f73b01247db6b73c9",
+  "raw_manifest_sha256": "501dd20763115d1553fa68feffad3fc8b26ba60a75506e1cf025d3a089a99e65",
+  "independent_replay_sha256": "5a5e6121450a2f0009e8632d79d93b6f5a6c9937cd1079c55af5a34abd336925",
+  "owner_map_sha256": "d16b4cd0ad533c92123d5ad56bf2919c310f34427d903ed462db556a6e557261",
+  "cases": {
+    "inlet": {
+      "native_stage_reconstruction": {
+        "status": "PASS",
+        "original_ranks": [
+          8,
+          9
+        ],
+        "runtime": [
+          "PETSc Release Version 3.25.5, Aug 30, 2026",
+          "Intel(R) MPI Library 2021.5 for Windows* OS"
+        ],
+        "physical_owner_rows": {
+          "pass": true,
+          "absolute_max": 4.263256414560601e-14,
+          "maximum_ratio_to_tolerance": 2.043943776809957e-05,
+          "rows": 20
+        },
+        "projected_owner_rows": {
+          "pass": true,
+          "absolute_max": 4.263256414560601e-14,
+          "maximum_ratio_to_tolerance": 8.480622441316263e-06,
+          "rows": 19
+        },
+        "live_cell_rows": {
+          "102956": {
+            "pass": true,
+            "absolute_max": 4.973799150320701e-14,
+            "maximum_ratio_to_tolerance": 2.043943776809957e-05
+          },
+          "114365": {
+            "pass": true,
+            "absolute_max": 4.263256414560601e-14,
+            "maximum_ratio_to_tolerance": 8.438535158486027e-06
+          }
+        },
+        "ghost_rows": {
+          "physical": {
+            "pass": true,
+            "absolute_max": 4.263256414560601e-14,
+            "maximum_ratio_to_tolerance": 8.266203141837954e-06,
+            "rows": 4
+          },
+          "projected": {
+            "pass": true,
+            "absolute_max": 4.263256414560601e-14,
+            "maximum_ratio_to_tolerance": 8.266203141837954e-06,
+            "rows": 4
+          }
+        },
+        "coo_counts": {
+          "physical": {
+            "8": {
+              "entries": 0,
+              "off_rank": 0,
+              "negative": 0,
+              "ghost_rows": 0
+            },
+            "9": {
+              "entries": 32,
+              "off_rank": 8,
+              "negative": 0,
+              "ghost_rows": 4
+            }
+          },
+          "projected": {
+            "8": {
+              "entries": 0,
+              "off_rank": 0,
+              "negative": 0,
+              "ghost_rows": 0
+            },
+            "9": {
+              "entries": 32,
+              "off_rank": 8,
+              "negative": 1,
+              "ghost_rows": 4
+            }
+          }
+        },
+        "native_capture_hashes": {
+          "mpi_input": "d1b0e65d0cd63a120c8a7dd93175b4ef1bde412705a69830a44277ef4488add0",
+          "history": "9ec04dbdc982a806464f0faba80d3a0e36b5787c519685b391ff202f439fd42a",
+          "owners": "d16b4cd0ad533c92123d5ad56bf2919c310f34427d903ed462db556a6e557261",
+          "stage_tet_by_cell": {
+            "102956": "b5002a900b4ed3891a3894039835b0348c74d00c36d42badf7bea47957047266",
+            "114365": "6a58891c2cd018d4bbdb4c42a1c3aa0671dd951117d085aeb246bd24c8e6c62d"
+          },
+          "cached_raw_by_cell": {
+            "102956": "31024791f9542b2f2c917c164fb4f79ba757b3fd2f7bba23b87078c74cf54c71",
+            "114365": "c574c4f800b079c7b5ab844449d7caf37ebe415212d78fc89d95484038dd5941"
+          },
+          "live_raw_by_original_rank": {
+            "8": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "9": "3bbd71f14e23541155a41827c964b44db77d452c78558e35521ff75e38cb84f1"
+          },
+          "independent_replay": "5a5e6121450a2f0009e8632d79d93b6f5a6c9937cd1079c55af5a34abd336925",
+          "acceptance": "ac3b5ae72276673b92814ad13b014cd658cd039708d976e742c5b2f8a10876a0",
+          "mpi_executable": "b0e8b2544dab626c0de1716945dbd44ad69164c364b4462965ddd3b3d6c39fc4",
+          "cached_eon_face_executable": "740d1085dd618be2b01165a2bef19fd999f122960d93420464dcbfc9229862e4"
+        },
+        "raw_petsc_capture": {
+          "physical": {
+            "pass": true,
+            "absolute_max": 0.0,
+            "maximum_ratio_to_tolerance": 0.0,
+            "insertion_entries": 32,
+            "owner_rows": 20,
+            "ghost_rows": 4
+          },
+          "projected": {
+            "pass": true,
+            "absolute_max": 0.0,
+            "maximum_ratio_to_tolerance": 0.0,
+            "insertion_entries": 32,
+            "owner_rows": 19,
+            "ghost_rows": 4
+          }
+        }
+      }
+    },
+    "wall": {
+      "native_stage_reconstruction": {
+        "status": "PASS",
+        "original_ranks": [
+          8,
+          9
+        ],
+        "runtime": [
+          "PETSc Release Version 3.25.5, Aug 30, 2026",
+          "Intel(R) MPI Library 2021.5 for Windows* OS"
+        ],
+        "physical_owner_rows": {
+          "pass": true,
+          "absolute_max": 4.263256414560601e-14,
+          "maximum_ratio_to_tolerance": 1.2279417239908677e-05,
+          "rows": 20
+        },
+        "projected_owner_rows": {
+          "pass": true,
+          "absolute_max": 4.263256414560601e-14,
+          "maximum_ratio_to_tolerance": 1.2279417239908677e-05,
+          "rows": 18
+        },
+        "live_cell_rows": {
+          "103002": {
+            "pass": true,
+            "absolute_max": 2.842170943040401e-14,
+            "maximum_ratio_to_tolerance": 1.1511688777530984e-05
+          },
+          "103050": {
+            "pass": true,
+            "absolute_max": 4.973799150320701e-14,
+            "maximum_ratio_to_tolerance": 1.0298818311271147e-05
+          }
+        },
+        "ghost_rows": {
+          "physical": {
+            "pass": true,
+            "absolute_max": 0.0,
+            "maximum_ratio_to_tolerance": 0.0,
+            "rows": 0
+          },
+          "projected": {
+            "pass": true,
+            "absolute_max": 0.0,
+            "maximum_ratio_to_tolerance": 0.0,
+            "rows": 0
+          }
+        },
+        "coo_counts": {
+          "physical": {
+            "8": {
+              "entries": 32,
+              "off_rank": 0,
+              "negative": 0,
+              "ghost_rows": 0
+            },
+            "9": {
+              "entries": 0,
+              "off_rank": 0,
+              "negative": 0,
+              "ghost_rows": 0
+            }
+          },
+          "projected": {
+            "8": {
+              "entries": 32,
+              "off_rank": 0,
+              "negative": 3,
+              "ghost_rows": 0
+            },
+            "9": {
+              "entries": 0,
+              "off_rank": 0,
+              "negative": 0,
+              "ghost_rows": 0
+            }
+          }
+        },
+        "native_capture_hashes": {
+          "mpi_input": "5ec3f85c85b12a6999d4c9afbed3fd05061a8fbc13d83cb2c6077e4034ffab69",
+          "history": "9ec04dbdc982a806464f0faba80d3a0e36b5787c519685b391ff202f439fd42a",
+          "owners": "d16b4cd0ad533c92123d5ad56bf2919c310f34427d903ed462db556a6e557261",
+          "stage_tet_by_cell": {
+            "103002": "5db8b3c070520d68721d921160b5b7965812dd67caf6b8fbd357ef6922c8870b",
+            "103050": "8945a119346b1da2413c31dc7a7221c56371ef2d136bc5d19dc5c1de2e82cb71"
+          },
+          "cached_raw_by_cell": {
+            "103002": "551b7427e8b080f38e1dd4cf74999f69e1c69da38adbc423946870c1c5c2bc26",
+            "103050": "b63f9fa9195187d98272503c7ffa9db287c95ace7dc68c6ef4d12b0a8fdcf488"
+          },
+          "live_raw_by_original_rank": {
+            "8": "5e1454f1b12768f39f2ad0e606410ef3791c0f1189cf9d77c0de6921f78c8186",
+            "9": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          },
+          "independent_replay": "5a5e6121450a2f0009e8632d79d93b6f5a6c9937cd1079c55af5a34abd336925",
+          "acceptance": "ac3b5ae72276673b92814ad13b014cd658cd039708d976e742c5b2f8a10876a0",
+          "mpi_executable": "b0e8b2544dab626c0de1716945dbd44ad69164c364b4462965ddd3b3d6c39fc4",
+          "cached_eon_face_executable": "740d1085dd618be2b01165a2bef19fd999f122960d93420464dcbfc9229862e4"
+        },
+        "raw_petsc_capture": {
+          "physical": {
+            "pass": true,
+            "absolute_max": 0.0,
+            "maximum_ratio_to_tolerance": 0.0,
+            "insertion_entries": 32,
+            "owner_rows": 20,
+            "ghost_rows": 0
+          },
+          "projected": {
+            "pass": true,
+            "absolute_max": 0.0,
+            "maximum_ratio_to_tolerance": 0.0,
+            "insertion_entries": 32,
+            "owner_rows": 18,
+            "ghost_rows": 0
+          }
+        }
+      }
+    }
+  }
+}

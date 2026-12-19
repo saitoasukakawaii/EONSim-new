@@ -41,9 +41,15 @@ struct FsiElementData {
     const FsiStepMeshElasticity* step_mesh_elasticity=nullptr;
     const FsiStepMeshHyperelastic* step_mesh_hyperelastic=nullptr;
     std::vector<Tri3Topology::Nodal<int>> inlet_faces;
+    /// Pressure on these faces comes from the port unknown. Only backflow is assembled here.
+    std::vector<Tri3Topology::Nodal<int>> rcr_backflow_faces;
     FluidParameters fluid;
     /// Positive time (s) selects current regular-Tet4 cell metric coefficients, differentiated in Newton.
     double regular_metric_dt=0;
+    /// Positive physical step selects svFSI's four-point grad-div coefficient.
+    /// Its reference origin is the fourth local vertex, unlike regular Tet4.
+    double svfsi_grad_div_dt=0;
+    bool residual_vms=false; ///< Four-point residual VMS with the reference-simplex metric.
     double mesh_dt=0; ///< 正值指定网格位移到stage速度的链分母；0沿用fluid.dt（BE/BDF2）。
     /// Optional nodal displacement-to-velocity denominators for mixed wall/interior ALE cells.
     Tet4Topology::Nodal<double> node_mesh_dt{};
@@ -70,7 +76,8 @@ struct FsiElementResult {
     Tet4Ale::State<double> residual{};
     Tet4Ale::Matrix<double> tangent{};
 };
-/// 一次当前几何求值返回完整残量/切线：速度/ALE保留24方向链式导数，四个压力列、网格方程和压力面积块解析计算。
+/// 固定稳定化且无回流面时使用解析速度块和 12 个 ALE 导数方向。
+/// 当前度量或回流面保留 24 个速度/ALE 导数方向。压力列、网格方程与压力面积块单独计算。
 /// 无共享可写状态，可对不同单元并行求值；调用方独占各返回结果，材料/历史输入在求值期间只读。
 FsiElementResult fsi_element(const FsiElementData& data,const Tet4Ale::State<double>& state);
 /// Same physical residual; P freezes current geometry/ALE transport while
@@ -84,13 +91,14 @@ Tet4Ale::Matrix<double> fsi_element_tangent(const FsiElementData& data,const Tet
  */
 Tet4Ale::State<double> fsi_element_action(const FsiElementData& data,
     const Tet4Ale::State<double>& state,const Tet4Ale::State<double>& direction);
-/** Frozen Newton quadrature data, not a dense element Jacobian. Stores current
+/** Frozen Newton quadrature data. Only residual VMS stores a dense tangent.
  * geometry, primitive gradients, transport, strong residual and metric factors.
  * Rebuild whenever state, history, material or time coefficients change, even
  * when the assembled preconditioner is reused. No history ownership or MPI.
  */
 struct FsiElementLinearization {
     static constexpr int coefficient_count=135;
+    std::shared_ptr<const Tet4Ale::Matrix<double>> vms_tangent;
     std::array<double,coefficient_count> coefficients{};
     bool mesh_elasticity=false;
     // Allocate compact factors only for the opt-in nonlinear mesh law.

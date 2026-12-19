@@ -1,0 +1,135 @@
+"""Analytic shear and nonlinear dynamics on the same unconstrained cell inventory."""
+import argparse
+from collections import Counter
+import json
+import math
+from pathlib import Path
+import re
+import subprocess
+import sys
+import xml.etree.ElementTree as ET
+
+from verification_workdir import parse_work_args
+
+CASES = Path(__file__).resolve().parents[1]/"cases/mechanics"
+sys.path.insert(0, str(CASES))
+from generate import write_mesh
+
+
+def run(args, reject=None):
+    p = subprocess.run(list(map(str, args)), text=True, stdout=subprocess.PIPE,
+                       stderr=subprocess.STDOUT, timeout=75)
+    if reject is None:
+        if p.returncode or "status=success" not in p.stdout:
+            raise RuntimeError(p.stdout)
+    elif not p.returncode or reject not in p.stdout:
+        raise AssertionError(f"Expected {reject}\n{p.stdout}")
+    return p.stdout
+
+
+def read_output(output, ranks, counts):
+    vtk = {4: 10, 5: 12, 6: 13, 7: 14}
+    expected = Counter({vtk[k]: v for k, v in counts.items()})
+    seen, boundary, fields, ghosts = Counter(), set(), {}, []
+    for rank in range(ranks):
+        piece = output if ranks == 1 else output.with_name(f"{output.stem}_rank{rank}.vtu")
+        tree = ET.parse(piece)
+        surface = ET.parse(piece.with_name(piece.stem+"_boundary.vtu"))
+        seen.update(map(int, tree.find(".//Cells/DataArray[@Name='types']").text.split()))
+        boundary.update(map(int, surface.find(".//Cells/DataArray[@Name='types']").text.split()))
+        data = {a.get("Name"): a.text.split() for a in tree.findall(".//PointData/DataArray")}
+        xyz = list(map(float, tree.find(".//Points/DataArray").text.split()))
+        for i, node in enumerate(map(int, data["mesh_node_id"])):
+            values = tuple(map(float, data["velocity"][3*i:3*i+3]+[data["pressure"][i]]+
+                               data["momentum_residual"][3*i:3*i+3]))
+            if len(values) != 7 or not all(map(math.isfinite, values)):
+                raise AssertionError("Missing or nonfinite nodal data")
+            if int(data["owner"][i]) == rank:
+                if node in fields:
+                    raise AssertionError("Duplicate owner")
+                fields[node] = (xyz[3*i+1], *values)
+            else:
+                ghosts.append((node, values))
+    if seen != expected or boundary != ({5, 9} if counts[6] else {9}) or len(fields) != 125+counts[7]//6:
+        raise AssertionError((seen, expected, boundary, len(fields)))
+    for node, ghost in ghosts:
+        if math.dist(fields[node][1:], ghost) > 1e-10:
+            raise AssertionError("Inconsistent ghost values")
+    return fields
+
+
+def compare(actual, expected):
+    error = max(math.dist(row, expected[node]) for node, row in actual.items())
+    if error > 2e-9:
+        raise AssertionError(f"Serial/MPI field mismatch {error}")
+    print("max nodal difference", error, flush=True)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--executable", required=True)
+    parser.add_argument("--mpiexec", required=True)
+    args = parse_work_args(parser)
+    root = args.work.resolve()
+    root.mkdir(exist_ok=True, parents=True)
+    for kind in ("prism", "mixed", "pyramid", "hybrid"):
+        mesh = root/f"{kind}.msh"
+        counts = write_mesh(mesh, kind, 4)
+        part = root/f"{kind}-parts"
+        base = [args.executable, "-case", CASES/"shear.yaml", "-mesh", mesh]
+        run([*base, "-prepare", part, "-parts", 2])
+        mpi = [args.mpiexec, "-n", 2, *base, "-partition", part, "-fluid_coo"]
+        for ranks, cmd in ((1, base), (2, mpi)):
+            output = root/f"{kind}-{ranks}.vtu"
+            log = run([*cmd, "-output", output])
+            inventory = re.search(r"^volume_cells (.*)$", log, re.M)
+            names = {4: "Tet4", 5: "Hex8", 6: "Prism6", 7: "Pyramid5"}
+            if not inventory or set(inventory[1].split()) != {f"{names[k]}={v}" for k, v in counts.items()}:
+                raise AssertionError(log)
+            fields = read_output(output, ranks, counts)
+            err = max(math.dist(row[1:5], (row[0], 0, 0, 2)) for row in fields.values())
+            print(kind, ranks, "shear max error", err, flush=True)
+            rows = re.findall(r"boundary_tag=(\d+) area=(\S+) outward_flow=(\S+) mean_pressure=(\S+)", log)
+            if err > 2e-9 or len(rows) != 6:
+                raise AssertionError(log)
+            for tag, area, flux, pressure in rows:
+                target = {"1": -.5, "2": .5}.get(tag, 0.)
+                if not math.dist(tuple(map(float, (area, flux, pressure))), (1., target, 2.)) < 2e-9:
+                    raise AssertionError(log)
+            if ranks == 1:
+                reference = fields
+            else:
+                compare(fields, reference)
+                entries = sum(map(int, re.findall(r"fluid_coo_plan .*?entries=(\d+)", log)))
+                if entries != sum(counts[k]*(4*v)**2 for k, v in ((4, 4), (5, 8), (6, 6), (7, 5))):
+                    raise AssertionError("Variable COO block sizes were not respected")
+    # A genuinely time-dependent solve: all four cell shapes participate in
+    # every solve. Compare the standard matrix path with a partitioned COO restart.
+    case = root/"pulse.yaml"
+    out = root/"transient.vtu"
+    case.write_text(json.dumps(dict(mesh=str(mesh), output=str(out), time=dict(scheme="bdf2"),
+        fluid=dict(mode="transient", dt=.03, steps=4, ramp_time=.09, outlet="traction",
+                   density=1, viscosity=.6, grad_div_viscosity=.1))))
+    base = [args.executable, "-case", case]
+    run(base)
+    full = read_output(out, 1, counts)
+    cmd = [args.mpiexec, "-n", 2, *base, "-partition", part, "-fluid_coo"]
+    run([*cmd, "-checkpoint", root/"checkpoint", "-stop_after", 2])
+    run([*cmd, "-restart", root/"checkpoint"])
+    compare(full, read_output(out, 2, counts))
+    # Unsupported second-order geometry must not be silently linearized.
+    bad = mesh.read_text().splitlines()
+    start = bad.index("$Elements")+2
+    for i in range(start, bad.index("$EndElements")):
+        words = bad[i].split()
+        if words[1] == "5":
+            words[1] = "17"
+            bad[i] = " ".join(words+words[-8:]+words[-4:])
+            break
+    malformed = root/"unsupported.msh"
+    malformed.write_text("\n".join(bad)+"\n")
+    run([*base, "-mesh", malformed], "Unsupported Gmsh topology/order")
+
+
+if __name__ == "__main__":
+    main()

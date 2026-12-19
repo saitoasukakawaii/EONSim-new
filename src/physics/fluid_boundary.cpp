@@ -1,9 +1,9 @@
 #include "eonsim/fluid_boundary.hpp"
-#include "eonsim/quadrature.hpp"
+#include "eonsim/mechanics_faces.hpp"
+#include "../core/collective_stage.hpp"
 #include <algorithm>
 #include <cmath>
 #include <map>
-#include <set>
 #include <limits>
 #include <stdexcept>
 namespace eonsim {
@@ -22,6 +22,8 @@ struct NodalBoundary {
 NodalBoundary merged_boundary(const MeshPartition& mesh,std::size_t node,const std::vector<FluidBoundary>& boundaries,
                               const std::map<int,std::vector<std::size_t>>& lookup,bool transient) {
     NodalBoundary result;
+    for(int tag:mesh.node_boundary_tags[node]) if(!lookup.count(tag))
+        throw std::runtime_error("Missing condition for boundary tag "+std::to_string(tag));
     for(int tag:mesh.node_boundary_tags[node]) for(auto index:lookup.at(tag)) {
         const auto& b=boundaries.at(index);
         if(b.type!=FluidBoundary::Type::velocity) continue;
@@ -37,91 +39,100 @@ NodalBoundary merged_boundary(const MeshPartition& mesh,std::size_t node,const s
 }
 double boundary_scale(double ramp_time,double t,bool transient) { return transient&&ramp_time>0?std::min(t/ramp_time,1.):1.; }
 FluidBoundaryPlan prepare_vector_boundaries(MPI_Comm comm,const MeshPartition& mesh,
-    const AlgebraLayout& layout,const std::vector<FluidBoundary>& boundaries,const std::vector<TriangleGeometry>& surfaces,
+    const AlgebraLayout& layout,const std::vector<FluidBoundary>& boundaries,
     int stride,bool transient,std::optional<PressureGauge> gauge)
 {
     std::map<int,std::vector<std::size_t>> lookup;
     for(std::size_t i=0;i<boundaries.size();++i) lookup[boundaries[i].tag].push_back(i);
     std::vector<int> seen(boundaries.size(),0),all(seen.size());
-    for(const auto& f:mesh.boundary) {
-        const auto b=lookup.find(f.physical_tag);
-        if(b==lookup.end()) throw std::runtime_error("Missing condition for boundary tag "+std::to_string(f.physical_tag));
-        for(auto index:b->second) seen[index]=1;
-    }
+    std::map<double,std::size_t> ramps;
+    if(gauge) for(const auto& b:boundaries) ramps.emplace(transient?b.ramp_time:0,ramps.size());
+    std::vector<double> local(2*ramps.size(),0),global(local.size());
+    int gauge_count=0,gauge_total=0;
+    double free_normal=0,total_free=0;
+    FluidBoundaryPlan plan;
+    collective::local_stage(comm,"Vector boundary preparation",[&] {
+        visit_mechanics_faces(mesh,[&](const auto& face,const auto& rule) {
+            const auto matches=lookup.find(face.physical_tag);
+            if(matches==lookup.end()) throw std::runtime_error("Missing condition for boundary tag "+std::to_string(face.physical_tag));
+            const int nodes=static_cast<int>(face.nodes.size());
+            for(int a=0;a<nodes;++a) {
+                // A shared edge can combine several component constraints. Use
+                // the final nodal data to test each independent ramp's net flux.
+                BoundaryMoment moment{face.physical_tag,face.nodes[a]};
+                for(const auto& q:rule) {
+                    const double w=q.weight*q.value[a];
+                    moment.weight+=w;
+                    for(int c=0;c<3;++c)moment.outward[c]+=w*q.normal[c];
+                }
+                plan.moments.push_back(moment);
+                if(stride!=FlowNode::components)continue;
+                const auto b=merged_boundary(mesh,face.nodes[a],boundaries,lookup,transient);
+                for(int c=0;c<3;++c) {
+                    if(!b.fixed[c]) {
+                        for(const auto& q:rule) free_normal+=q.weight*q.normal[c]*q.normal[c];
+                    } else if(gauge) {
+                        const auto offset=2*ramps.at(transient?b.ramp[c]:0);
+                        const double flux=moment.outward[c]*b.value[c];
+                        local[offset]+=flux;
+                        local[offset+1]+=std::abs(flux);
+                    }
+                }
+            }
+            for(auto index:matches->second) {
+                seen[index]=1;
+                const auto& b=boundaries[index];
+                if(b.type==FluidBoundary::Type::velocity) continue;
+                SurfaceLoad load{};
+                load.boundary_index=index;
+                load.dofs=3*nodes;
+                for(int a=0;a<nodes;++a) for(int c=0;c<3;++c)
+                    load.ids[3*a+c]=layout.local_to_global[stride*face.nodes[a]+c];
+                for(const auto& q:rule) {
+                    Point traction{};
+                    if(b.type==FluidBoundary::Type::pressure) {
+                        // Integrate the unit shape for a time-varying pressure.
+                        // Its absolute value is supplied at the time integrator stage.
+                        const double pressure=b.pressure_time?1.:b.pressure;
+                        for(int c=0;c<3;++c) traction[c]=-pressure*q.normal[c];
+                    } else traction=evaluate(b,q.position);
+                    for(int a=0;a<nodes;++a) for(int c:b.components)
+                        load.residual[3*a+c]-=q.weight*q.value[a]*traction[c];
+                }
+                for(double value:load.residual) if(!std::isfinite(value))
+                    throw std::runtime_error("Nonfinite integrated surface load");
+                plan.loads.push_back(load);
+            }
+        });
+        for(std::size_t n=0;n<mesh.owned_nodes;++n) {
+            const auto b=merged_boundary(mesh,n,boundaries,lookup,transient);
+            for(int c=0;c<Space3::dimension;++c) if(b.fixed[c])
+                plan.constraints.push_back({layout.local_to_global[stride*n+c],b.value[c],b.ramp[c]});
+            if(gauge&&mesh.nodes[n].global_id==gauge->node) {
+                ++gauge_count;
+                plan.constraints.push_back({layout.local_to_global[FlowNode::dof(n,FlowNode::pressure)],gauge->value,0});
+            }
+        }
+    });
     MPI_Allreduce(seen.data(),all.data(),static_cast<int>(all.size()),MPI_INT,MPI_MAX,comm);
     for(std::size_t i=0;i<all.size();++i) if(!all[i]) throw std::runtime_error("Configured boundary tag not found: "+std::to_string(boundaries[i].tag));
-    FluidBoundaryPlan plan;
-    if(stride==Tet4Flow::components) {
-        double free_normal=0,total_free=0;
-        for(std::size_t f=0;f<mesh.boundary.size();++f) for(auto n:mesh.boundary[f].nodes) {
-            const auto b=merged_boundary(mesh,n,boundaries,lookup,transient);
-            for(int c=0;c<Space3::dimension;++c) if(!b.fixed[c]) free_normal+=surfaces[f].area*surfaces[f].normal[c]*surfaces[f].normal[c];
-        }
+    if(stride==FlowNode::components) {
         MPI_Allreduce(&free_normal,&total_free,1,MPI_DOUBLE,MPI_SUM,comm);
         if(total_free<1e-20&&!gauge) throw std::runtime_error("Closed normal-velocity boundary requires pressure_gauge or mean normalization");
         if(total_free>=1e-20&&gauge) throw std::runtime_error("Pressure gauge conflicts with free normal boundary");
     }
-    // 全速度边界的每个独立 ramp 分量都须满足不可压体积通量相容性。
-    // 不能用替换一条压力方程的规范点掩盖不相容的净流入。
     if(gauge) {
-        std::map<double,std::size_t> ramps;
-        for(const auto& b:boundaries) ramps.emplace(transient?b.ramp_time:0,ramps.size());
-        std::vector<double> local(2*ramps.size(),0),global(local.size());
-        for(std::size_t f=0;f<mesh.boundary.size();++f) {
-            for(auto n:mesh.boundary[f].nodes) {
-                // 面节点的最终速度可能由相交标签共同约束；只能使用已合并的分量及各自 ramp。
-                const auto b=merged_boundary(mesh,n,boundaries,lookup,transient);
-                for(int c=0;c<Space3::dimension;++c) if(b.fixed[c]) {
-                    const auto offset=2*ramps.at(transient?b.ramp[c]:0);
-                    const double flux=surfaces[f].area*Tri3Topology::mean_weight*surfaces[f].normal[c]*b.value[c];
-                    local[offset]+=flux; local[offset+1]+=std::abs(flux);
-                }
-            }
-        }
         MPI_Allreduce(local.data(),global.data(),static_cast<int>(global.size()),MPI_DOUBLE,MPI_SUM,comm);
         for(std::size_t i=0;i<global.size();i+=2)
-            if(std::abs(global[i])>1e-11*std::max(1.,global[i+1])) throw std::runtime_error("Incompatible prescribed net boundary flux");
-    }
-    int gauge_count=0,gauge_total=0;
-    for(std::size_t n=0;n<mesh.owned_nodes;++n) {
-        const auto b=merged_boundary(mesh,n,boundaries,lookup,transient);
-        for(int c=0;c<Space3::dimension;++c) if(b.fixed[c])
-            plan.constraints.push_back({layout.local_to_global[stride*n+c],b.value[c],b.ramp[c]});
-        if(gauge&&mesh.nodes[n].global_id==gauge->node) {
-            ++gauge_count;
-            plan.constraints.push_back({layout.local_to_global[Tet4Flow::dof(n,Tet4Flow::pressure)],gauge->value,0});
-        }
-    }
-    MPI_Allreduce(&gauge_count,&gauge_total,1,MPI_INT,MPI_SUM,comm);
-    if(gauge_total!=(gauge?1:0)) throw std::runtime_error("Pressure gauge must name exactly one mesh node");
-    for(std::size_t f=0;f<mesh.boundary.size();++f) {
-        const auto& face=mesh.boundary[f]; const auto& g=surfaces[f];
-        for(auto index:lookup.at(face.physical_tag)) {
-        const auto& b=boundaries[index];
-        if(b.type==FluidBoundary::Type::velocity) continue;
-        SurfaceLoad load{}; load.boundary_index=index;
-        for(int a=0;a<Tri3Topology::nodes;++a) for(int c=0;c<Space3::dimension;++c)
-            load.ids[TriangleVector::dof(a,c)]=layout.local_to_global[stride*face.nodes[a]+c];
-        for(const auto& q:BoundaryQuadrature::points) {
-            Point x{},traction{};
-            for(int a=0;a<Tri3Topology::nodes;++a) for(int c=0;c<Space3::dimension;++c) x[c]+=q.shape[a]*mesh.nodes[face.nodes[a]].position[c];
-            if(b.type==FluidBoundary::Type::pressure) {
-                // The periodic load can have zero mean. Integrate a unit pressure
-                // shape and supply its absolute value at the solver stage.
-                const double pressure=b.pressure_time?1.:b.pressure;
-                for(int c=0;c<Space3::dimension;++c) traction[c]=-pressure*g.normal[c];
-            }
-            else traction=evaluate(b,x);
-            for(int a=0;a<Tri3Topology::nodes;++a) for(int c:b.components)
-                load.residual[TriangleVector::dof(a,c)]-=g.area*q.weight*q.shape[a]*traction[c];
-        }
-        plan.loads.push_back(load);
-        }
+            if(!std::isfinite(global[i])||!std::isfinite(global[i+1])||std::abs(global[i])>1e-11*std::max(1.,global[i+1]))
+                throw std::runtime_error("Incompatible prescribed net boundary flux");
+        MPI_Allreduce(&gauge_count,&gauge_total,1,MPI_INT,MPI_SUM,comm);
+        if(gauge_total!=1) throw std::runtime_error("Pressure gauge must name exactly one mesh node");
     }
     return plan;
 }
 FluidBoundaryPlan prepare_fluid_boundaries(MPI_Comm comm,const MeshPartition& mesh,
-    const AlgebraLayout& layout,const FluidConfig& config,const std::vector<TriangleGeometry>& surfaces)
+    const AlgebraLayout& layout,const FluidConfig& config)
 {
     auto gauge=config.pressure_gauge;
     if(config.mean_pressure) {
@@ -130,7 +141,7 @@ FluidBoundaryPlan prepare_fluid_boundaries(MPI_Comm comm,const MeshPartition& me
         MPI_Allreduce(&local,&global,1,MPI_INT64_T,MPI_MIN,comm);
         gauge=PressureGauge{global,0};
     }
-    return prepare_vector_boundaries(comm,mesh,layout,config.boundaries,surfaces,Tet4Flow::components,
+    return prepare_vector_boundaries(comm,mesh,layout,config.boundaries,FlowNode::components,
         config.mode==FluidConfig::Mode::transient,gauge);
 }
 std::vector<double> fluid_boundary_signature(const FluidConfig& config)
@@ -156,23 +167,26 @@ std::vector<double> fluid_boundary_signature(const FluidConfig& config)
     }
     return values;
 }
-std::vector<BoundarySummary> summarize_fluid_boundaries(MPI_Comm comm,const MeshPartition& mesh,
-    const FluidConfig& config,const std::vector<TriangleGeometry>& surfaces,const std::vector<double>& state)
+std::vector<BoundarySummary> summarize_fluid_boundaries(MPI_Comm comm,const FluidBoundaryPlan& plan,
+    const FluidConfig& config,const std::vector<double>& state)
 {
-    std::vector<BoundarySummary> result;
-    std::set<int> tags;
-    for(const auto& b:config.boundaries) tags.insert(b.tag);
-    for(int tag:tags) {
-        double local[3]{},sum[3]{};
-        for(std::size_t f=0;f<mesh.boundary.size();++f) if(mesh.boundary[f].physical_tag==tag) {
-            const auto& g=surfaces[f]; local[0]+=g.area;
-            for(auto n:mesh.boundary[f].nodes) {
-                for(int c=0;c<Space3::dimension;++c) local[1]+=g.area*Tri3Topology::mean_weight*g.normal[c]*state[Tet4Flow::dof(n,c)];
-                local[2]+=g.area*Tri3Topology::mean_weight*state[Tet4Flow::dof(n,Tet4Flow::pressure)];
-            }
+    std::map<int,std::size_t> offsets;
+    for(const auto& b:config.boundaries) offsets.emplace(b.tag,3*offsets.size());
+    std::vector<double> local(3*offsets.size(),0),sum(local.size());
+    collective::local_stage(comm,"Fluid boundary diagnostics",[&] {
+        for(const auto& m:plan.moments) {
+            const auto i=offsets.at(m.tag);
+            local[i]+=m.weight;
+            for(int c=0;c<3;++c)local[i+1]+=m.outward[c]*state[FlowNode::dof(m.node,c)];
+            local[i+2]+=m.weight*state[FlowNode::dof(m.node,FlowNode::pressure)];
         }
-        MPI_Allreduce(local,sum,3,MPI_DOUBLE,MPI_SUM,comm);
-        result.push_back({tag,sum[0],sum[1],sum[2]/sum[0]});
+    });
+    MPI_Allreduce(local.data(),sum.data(),static_cast<int>(sum.size()),MPI_DOUBLE,MPI_SUM,comm);
+    std::vector<BoundarySummary> result;
+    for(const auto& [tag,i]:offsets) {
+        if(!(sum[i]>0)||!std::isfinite(sum[i])||!std::isfinite(sum[i+1])||!std::isfinite(sum[i+2]))
+            throw std::runtime_error("Invalid boundary integral for tag "+std::to_string(tag));
+        result.push_back({tag,sum[i],sum[i+1],sum[i+2]/sum[i]});
     }
     return result;
 }

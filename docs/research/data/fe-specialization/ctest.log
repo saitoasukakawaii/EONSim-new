@@ -1,0 +1,74 @@
+Test project build/release
+      Start   6: scalar3d_element
+      Start   7: scalar3d_mesh
+      Start   8: scalar_hex_element
+      Start 119: scalar_operator_oracles
+ 1/31 Test   #6: scalar3d_element .................   Passed    0.01 sec
+      Start 147: fluid_element_jacobian
+ 2/31 Test #119: scalar_operator_oracles ..........   Passed    0.00 sec
+      Start 148: hex_fluid_element_jacobian
+ 3/31 Test   #8: scalar_hex_element ...............   Passed    0.01 sec
+      Start 192: tagged_fluid_verification
+ 4/31 Test #147: fluid_element_jacobian ...........   Passed    0.00 sec
+      Start 202: fluid_verification
+ 5/31 Test #148: hex_fluid_element_jacobian .......   Passed    0.01 sec
+ 6/31 Test   #7: scalar3d_mesh ....................   Passed    0.10 sec
+      Start  11: scalar_hex_verification
+ 7/31 Test #202: fluid_verification ...............   Passed    1.61 sec
+ 8/31 Test #192: tagged_fluid_verification ........   Passed    7.25 sec
+      Start  22: scalar3d_verification
+ 9/31 Test  #22: scalar3d_verification ............   Passed    6.39 sec
+      Start  86: scalar_p2_verification
+10/31 Test  #86: scalar_p2_verification ...........   Passed    4.20 sec
+      Start  87: scalar_p2_time
+11/31 Test  #87: scalar_p2_time ...................   Passed    8.20 sec
+      Start  88: scalar_p2_restart
+12/31 Test  #11: scalar_hex_verification ..........   Passed   26.76 sec
+      Start  93: scalar_assembly
+13/31 Test  #93: scalar_assembly ..................   Passed    3.95 sec
+      Start 102: scalar_affine_diffusion
+14/31 Test #102: scalar_affine_diffusion ..........   Passed    3.12 sec
+      Start 104: scalar_affine_robin
+15/31 Test  #88: scalar_p2_restart ................   Passed    8.63 sec
+      Start 112: scalar_time_reaction
+16/31 Test #104: scalar_affine_robin ..............   Passed    2.99 sec
+      Start 114: scalar_time_robin
+17/31 Test #112: scalar_time_reaction .............   Passed    3.34 sec
+      Start 150: hex_mechanics_verification
+18/31 Test #114: scalar_time_robin ................   Passed    2.93 sec
+      Start 151: hex_boundary_verification
+19/31 Test #151: hex_boundary_verification ........   Passed    1.03 sec
+      Start 153: generic_fluid_verification
+20/31 Test #150: hex_mechanics_verification .......   Passed    4.25 sec
+      Start 155: generic_ale_verification
+21/31 Test #153: generic_fluid_verification .......   Passed    2.33 sec
+      Start 156: generic_poisson_verification
+22/31 Test #155: generic_ale_verification .........   Passed    3.30 sec
+      Start 178: fluid_element_report
+23/31 Test #156: generic_poisson_verification .....   Passed    3.11 sec
+24/31 Test #178: fluid_element_report .............   Passed    2.52 sec
+      Start 159: scalar2d_space
+25/31 Test #159: scalar2d_space ...................   Passed    7.53 sec
+      Start 160: scalar2d_time
+26/31 Test #160: scalar2d_time ....................   Passed   25.25 sec
+      Start 161: scalar2d_failure
+27/31 Test #161: scalar2d_failure .................   Passed   10.21 sec
+      Start 164: ale_time_verification
+28/31 Test #164: ale_time_verification ............   Passed    4.35 sec
+      Start 165: ale_alpha_verification
+29/31 Test #165: ale_alpha_verification ...........   Passed    8.15 sec
+      Start 174: fluid_time_verification
+30/31 Test #174: fluid_time_verification ..........   Passed    4.20 sec
+      Start 175: fluid_coo_verification
+31/31 Test #175: fluid_coo_verification ...........   Passed   12.53 sec
+
+100% tests passed out of 31
+
+Label Time Summary:
+core           = 459.71 sec*proc (28 tests)
+mpi-failure    =  48.76 sec*proc (2 tests)
+rank-1         = 472.01 sec*proc (31 tests)
+rank-2         = 471.89 sec*proc (25 tests)
+rank-4         = 288.92 sec*proc (7 tests)
+
+Total Test time (real) = 120.34 sec
