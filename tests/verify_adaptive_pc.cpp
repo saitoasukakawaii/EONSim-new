@@ -1,5 +1,6 @@
 #include "eonsim/nonlinear_system.hpp"
 #include "eonsim/time_step.hpp"
+#include "../src/algebra/preconditioner/adaptive_pc.hpp"
 #include <algorithm>
 #include <charconv>
 #include <cmath>
@@ -45,6 +46,54 @@ void check(MPI_Comm comm,bool good,const char* message) {
     if(any) throw std::runtime_error(message);
 }
 void option(const char* name,const char* value) { EONSIM_PETSC(PetscOptionsSetValue(nullptr,name,value)); }
+
+void verify_aij_probes(MPI_Comm comm,const AlgebraLayout& layout,int rank,int size) {
+    PetscOwner<Mat,MatDestroy> matrix;
+    PetscOwner<KSP,KSPDestroy> ksp;
+    const auto n=layout.owned,total=layout.global;
+    EONSIM_PETSC(MatCreateAIJ(comm,n,n,total,total,n,nullptr,total-n,nullptr,matrix.put()));
+    EONSIM_PETSC(MatSetOption(matrix.get(),MAT_NEW_NONZERO_ALLOCATION_ERR,PETSC_FALSE));
+    EONSIM_PETSC(KSPCreate(comm,ksp.put()));
+    EONSIM_PETSC(KSPSetType(ksp.get(),KSPFGMRES));
+    nonlinear_detail::AdaptivePcState fast,reference;
+    option("-nonlinear_pc_aij_probe","true");
+    fast.initialize(comm,matrix.get(),true,ksp.get());
+    // On four ranks the last rank has no rows. It must still take part in
+    // selecting the collective fallback, just as it does in the refresh vote.
+    if(rank==size-1) option("-nonlinear_pc_aij_probe","false");
+    reference.initialize(comm,matrix.get(),true,ksp.get());
+    EONSIM_PETSC(PetscOptionsClearValue(nullptr,"-nonlinear_pc_aij_probe"));
+    check(comm,fast.cpu_aij&&!reference.cpu_aij,"Adaptive PC probe backend disagreement");
+    const auto sample=[&](bool rebuild) {
+        EONSIM_PETSC(MatAssemblyBegin(matrix.get(),MAT_FINAL_ASSEMBLY));
+        EONSIM_PETSC(MatAssemblyEnd(matrix.get(),MAT_FINAL_ASSEMBLY));
+        const bool a=fast.decide(matrix.get());
+        const bool b=reference.decide(matrix.get());
+        check(comm,a==rebuild&&a==b&&fast.reference_diagonal==reference.reference_diagonal&&
+              fast.reference_row_sum==reference.reference_row_sum&&fast.drift_rebuilds==reference.drift_rebuilds,
+              "AIJ probe samples or drift decision differ from PETSc");
+        // Here we exercise sampling directly. Solver-level setup, completion
+        // and rejection are exercised by the nonlinear test below.
+        fast.ready=reference.ready=true;
+    };
+    // Row zero is empty, row one lacks its diagonal. The last column of row
+    // one is off-process in the MPI cases and changes without a diagonal edit.
+    for(PetscInt i=0;i<n;++i) {
+        const auto row=layout.begin+i;
+        if(row>=2) EONSIM_PETSC(MatSetValue(matrix.get(),row,row,1.+row,INSERT_VALUES));
+        if(row==1) EONSIM_PETSC(MatSetValue(matrix.get(),row,total-1,-.25,INSERT_VALUES));
+        if(row>=3) EONSIM_PETSC(MatSetValue(matrix.get(),row,0,-.125*row,INSERT_VALUES));
+    }
+    sample(true);
+    if(!rank) EONSIM_PETSC(MatSetValue(matrix.get(),1,total-1,-.251,INSERT_VALUES));
+    sample(false);
+    if(!rank) EONSIM_PETSC(MatSetValue(matrix.get(),1,total-1,-1.,INSERT_VALUES));
+    sample(true);
+    // A new entry shifts the cached diagonal slots of all following rows.
+    if(!rank) EONSIM_PETSC(MatSetValue(matrix.get(),0,0,3.,INSERT_VALUES));
+    sample(true);
+}
+
 void verify(MPI_Comm comm) {
     int rank=0,size=0; MPI_Comm_rank(comm,&rank); MPI_Comm_size(comm,&size);
     check(comm,size==1||size==2||size==4,"Expected 1/2/4 ranks");
@@ -61,6 +110,7 @@ void verify(MPI_Comm comm) {
         layout.fields["state"].push_back(layout.begin+i);
     }
     layout.fields["state"]; layout.diagonal.assign(layout.owned,1); layout.off_diagonal.assign(layout.owned,0);
+    verify_aij_probes(comm,layout,rank,size);
     NonlinearSystem system(comm,layout);
     SolverConfig config; config.absolute_tolerance=1e-11; config.relative_tolerance=1e-11;
     NonlinearAssemblyPhases phases; phases.preconditioner_context={.1,.1};

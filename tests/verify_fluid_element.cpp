@@ -87,6 +87,13 @@ int main() {
     // acceleration everywhere, including at quadrature points.
     const Tet4Topology::Nodal<Point> unit{Point{0,0,0},Point{1,0,0},Point{0,1,0},Point{0,0,1}};
     const auto unit_geometry=tet4_geometry(unit);
+    // Zero state keeps the residual finite, while mu*|grad N0|^2 overflows.
+    const FluidParameters huge_viscosity{1.,1.e308,0.,0.,false};
+    (void)fluid_element(unit_geometry,huge_viscosity,{},{},{},false);
+    bool rejected=false;
+    try { (void)fluid_element(unit_geometry,huge_viscosity,{},{},{}); }
+    catch(const std::runtime_error&) { rejected=true; }
+    if(!rejected)throw std::runtime_error("Nonfinite affine tangent accepted");
     const double initial=1.5,updated=std::nextafter(initial,2.);
     Tet4Flow::State<double> uniform{},previous{};
     for(int a=0;a<Tet4Topology::nodes;++a) {

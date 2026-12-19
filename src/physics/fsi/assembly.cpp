@@ -70,7 +70,14 @@ void FsiStepAssembly<Elastic>::local_residual(std::size_t e,const std::vector<do
     Tet4Ale::State<double> state;
     Tet4Vector::State<double> vs,dn,vn;
     const int nd=active.dofs();
-    r.assign(nd,0); if(tangent) j.assign(nd*nd,0);
+    // A single-domain local block is copied in full. Only overlapping
+    // fluid/structure storage has untouched cross-blocks that must be zero.
+    if((active.count==Tet4Ale::components&&fluid_cell[e])||
+       (active.count==Tet4Vector::components&&solid_cell[e])) {
+        r.resize(nd); if(tangent) j.resize(nd*nd);
+    } else {
+        r.assign(nd,0); if(tangent) j.assign(nd*nd,0);
+    }
     for(int a=0;a<Tet4Topology::nodes;++a) {
         const auto n=mesh.cells[e].nodes[a];
         if(fluid_cell[e]) for(int c=0;c<Tet4Ale::components;++c)

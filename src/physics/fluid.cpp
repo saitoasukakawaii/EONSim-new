@@ -14,9 +14,22 @@
 #include <cmath>
 #include <iostream>
 #include <iomanip>
+#include <limits>
 #include <stdexcept>
+#include <tuple>
 #include <type_traits>
 namespace eonsim {
+namespace fluid_detail {
+// The typed tables live for exactly one fixed-mesh solve. Store one pointer
+// per mapped cell; affine cells already have their constant gradients.
+template<class T> struct FixedCell : VolumeGeometry<T> {
+    const FixedVolumeRule<T>* rule=nullptr;
+};
+template<> struct FixedCell<Tet4Topology> : Tet4Geometry {
+    static constexpr const FixedVolumeRule<Tet4Topology>* rule=nullptr;
+};
+} // namespace fluid_detail
+
 FluidResult solve_fluid(MPI_Comm comm,const MeshPartition& mesh,const Config& config)
 {
     const auto& f=config.fluid;
@@ -33,14 +46,33 @@ FluidResult solve_fluid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
     const auto layout=make_field_layout(mesh,FlowNode::components,{{"velocity",{0,1,2}},{"pressure",{FlowNode::pressure}}},
         {{DofDomain::fluid,DofQuantity::velocity,0},{DofDomain::fluid,DofQuantity::velocity,1},
          {DofDomain::fluid,DofQuantity::velocity,2},{DofDomain::fluid,DofQuantity::pressure,0}});
-    MechanicsCells<> cells;
+    PetscInt cache_mb=32;
+    EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-fluid_geometry_cache_mb",&cache_mb,nullptr));
+    constexpr std::size_t mib=1024*1024;
+    if(cache_mb<0||static_cast<std::size_t>(cache_mb)>std::numeric_limits<std::size_t>::max()/mib)
+        throw std::runtime_error("-fluid_geometry_cache_mb requires a nonnegative, addressable size");
+    const std::size_t budget=static_cast<std::size_t>(cache_mb)*mib;
+    std::size_t remaining=budget,cached_cells=0;
+    using fluid_detail::FixedCell;
+    using fluid_detail::FixedVolumeTable;
+    std::tuple<FixedVolumeTable<Pyramid5Topology>,FixedVolumeTable<Prism6Topology>,
+               FixedVolumeTable<Hex8Topology>> tables;
+    MechanicsCells<FixedCell> cells;
     // Accumulate rank-local nodal moments once. The volume mean and the
     // pressure shift in reaction rows both use the original physical map.
     struct Moment { double weight=0; Point gradient{}; };
     std::vector<Moment> moments;
     double local_volume=0;
     collective::local_stage(comm,"Fixed fluid geometry",[&] {
-        cells.prepare(mesh);
+        cells.prepare(mesh,[&](auto tag,const auto& xyz) {
+            using T=decltype(tag);
+            FixedCell<T> g{make_volume_geometry<T>(xyz)};
+            if constexpr(!T::affine) {
+                g.rule=std::get<FixedVolumeTable<T>>(tables).acquire(g,remaining);
+                if(g.rule)++cached_cells;
+            }
+            return g;
+        });
         if(!f.mean_pressure)return;
         moments.resize(mesh.nodes.size());
         cells.visit([&](auto tag,std::size_t,const auto& nodes,const auto& g) {
@@ -240,7 +272,8 @@ FluidResult solve_fluid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
                     state[i]=x[local];old[i]=previous[local];ids[i]=layout.local_to_global[local];
                 }
                 const auto kernel_begin=element_report?Timer::now():Timer::time_point{};
-                const auto element=fluid_detail::VolumeKernel<T,tangent>::evaluate(geometry,parameters[e],state,old,{});
+                const auto element=fluid_detail::VolumeKernel<T,tangent>::evaluate(
+                    geometry,parameters[e],state,old,{},geometry.rule);
                 const auto insert_begin=element_report?Timer::now():Timer::time_point{};
                 EONSIM_PETSC(VecSetValues(r,Flow::dofs,ids.data(),element.residual.data(),ADD_VALUES));
                 if constexpr(tangent) {
@@ -280,10 +313,13 @@ FluidResult solve_fluid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
         result.nonlinear=system.solve(config.solver,accepted,bc,prescribed,assemble,phases);
         if(element_report) {
             // Rank-local totals for this completed solve, including final acceptance/reaction callbacks.
+            const auto rules=std::apply([](const auto&... t){return (t.size()+...);},tables);
             EONSIM_PETSC(PetscSynchronizedPrintf(comm,
                 "fluid_element_report rank=%d step=%d local_cells=%zu residual_elements=%" PetscInt_FMT
-                " jacobian_elements=%" PetscInt_FMT " kernel_seconds=%.17g insert_seconds=%.17g\n",
-                mesh.rank,step,cells.size(),residual_elements,jacobian_elements,kernel_seconds,insert_seconds));
+                " jacobian_elements=%" PetscInt_FMT " kernel_seconds=%.17g insert_seconds=%.17g"
+                " geometry_cached_cells=%zu geometry_rules=%zu geometry_bytes=%zu\n",
+                mesh.rank,step,cells.size(),residual_elements,jacobian_elements,kernel_seconds,insert_seconds,
+                cached_cells,rules,budget-remaining));
             EONSIM_PETSC(PetscSynchronizedFlush(comm,PETSC_STDOUT));
         }
         if(bdf2) history.commit(accepted,dt);

@@ -170,6 +170,19 @@ void check_newton(const VolumeGeometry<T>& g,const FluidParameters& p,bool movin
     const auto only=volume_fluid_element<T>(g,p,x,old,w,false);
     for(double entry:only.tangent)check(entry,0,"residual-only tangent",0.);
     for(int i=0;i<Flow::dofs;++i)check(only.residual[i],full.residual[i],"residual-only mismatch");
+    if constexpr(!T::affine) {
+        // Reuse one validated map with different material, time and stabilization
+        // coefficients. Mesh velocity in this test is an independent input.
+        fluid_detail::FixedVolumeRule<T> fixed(g);
+        const FluidParameters unstabilized{.9,.37,.13,0,true,.04};
+        for(const auto& params:{p,unstabilized}) {
+            const auto ref=fluid_detail::VolumeKernel<T,true>::evaluate(g,params,x,old,w);
+            const auto cached=fluid_detail::VolumeKernel<T,true>::evaluate(g,params,x,old,w,&fixed);
+            const auto residual=ResidualKernel::evaluate(g,params,x,old,w,&fixed);
+            if(cached.tangent!=ref.tangent||cached.residual!=ref.residual||residual.residual!=ref.residual)
+                throw std::runtime_error("Cached mapped fluid residual or tangent changed");
+        }
+    }
     if(moving) {
         // When u=w, the residual loses advection, including the SUPG test term.
         auto stokes=p;
@@ -214,12 +227,34 @@ void check_newton(const VolumeGeometry<T>& g,const FluidParameters& p,bool movin
             (rp.residual[i]-rm.residual[i])/(2*h),"volume Newton column",2e-9);
     }
 }
+
+void check_geometry_budget() {
+    using Table=fluid_detail::FixedVolumeTable<Hex8Topology>;
+    Table table;
+    std::size_t remaining=Table::entry_bytes;
+    auto xyz=cell_topology3d(8).reference;
+    const auto* first=table.acquire(make_hex_fluid_geometry(xyz),remaining);
+    if(!first||remaining!=0)throw std::runtime_error("Incorrect fixed rule budget");
+    for(auto& x:xyz)x[1]-=4.;
+    if(first!=table.acquire(make_hex_fluid_geometry(xyz),remaining))
+        throw std::runtime_error("Exactly translated Hex8 should reuse its fixed rule");
+    xyz[6][0]=std::nextafter(xyz[6][0],2.);
+    if(table.acquire(make_hex_fluid_geometry(xyz),remaining)||table.size()!=1)
+        throw std::runtime_error("Different Hex8 must stream at the cache limit");
+    remaining=Table::entry_bytes;
+    const auto* warped=table.acquire(make_hex_fluid_geometry(xyz),remaining);
+    if(!warped||warped==first||remaining!=0||table.size()!=2)
+        throw std::runtime_error("Distinct fixed rules aliased");
+    check(first->points[0].value[0],fe_detail::reference_rule<Hex8Topology>()[0].basis.value[0],
+          "Fixed reference table lifetime",0.);
+}
 } // namespace
 
 int main() {
     using namespace eonsim;
     auto xyz=cell_topology3d(8).reference;
     const auto unit=make_hex_fluid_geometry(xyz);
+    check_geometry_budget();
     check(unit.volume,1,"unit volume");
     auto stretched=xyz;
     // J = [[2,1,0],[0,1,0],[0,0,4]], determinant 8.

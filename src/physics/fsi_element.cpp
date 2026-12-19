@@ -302,10 +302,16 @@ Tet4Topology::Nodal<Point> current_coordinates(const FsiElementData& data,const 
     for(int a=0;a<Tet4Topology::nodes;++a) for(int c=0;c<Space3::dimension;++c) coordinates[a][c]+=x[Tet4Ale::dof(a,Tet4Ale::mesh_offset+c)];
     return coordinates;
 }
+Tet4Geometry current_geometry(const FsiElementData& data,const Tet4Topology::Nodal<Point>& coordinates) {
+    // The reference geometry is certified by the constructor. An exact
+    // coordinate match is safe even when the current mesh speed is nonzero.
+    // Never reuse it for a small but nonzero change to the current geometry.
+    return coordinates==data.reference?data.reference_geometry:tet4_geometry(coordinates);
+}
 }
 Tet4Ale::State<double> fsi_element_residual(const FsiElementData& data,const Tet4Ale::State<double>& x) {
     const auto coordinates=current_coordinates(data,x);
-    const auto fluid=fluid_ale_residual(data,x,tet4_geometry(coordinates));
+    const auto fluid=fluid_ale_residual(data,x,current_geometry(data,coordinates));
     Tet4Ale::State<double> result{};
     for(int i=0;i<Tet4Flow::dofs;++i)
         result[Tet4Ale::dof(Tet4Flow::node(i),Tet4Flow::component(i))]=fluid[i];
@@ -319,7 +325,7 @@ FsiElementHistory fsi_element_history(const FsiElementData& data,const Tet4Ale::
     // passive-cell tau lane (zero for current-metric stabilization).
     using D=Dual<25>;
     const auto coordinates=current_coordinates(data,x);
-    const auto g=tet4_geometry(coordinates);
+    const auto g=current_geometry(data,coordinates);
     SimplexGeometry<Tet4Topology,D> geometry{};geometry.volume=g.volume;
     Tet4Ale::State<D> trial{};Tet4Flow::State<D> fluid{},old{};
     Tet4Topology::Nodal<Space3::Vector<D>> velocity{};
@@ -373,36 +379,93 @@ FsiElementHistory fsi_element_history(const FsiElementData& data,const Tet4Ale::
     }
     return out;
 }
-FsiElementResult fsi_element(const FsiElementData& data,const Tet4Ale::State<double>& x)
-{
-    using D=Dual<kinematic_dofs>;
-    const auto coordinates=current_coordinates(data,x);
-    const auto g=tet4_geometry(coordinates);
-    SimplexGeometry<Tet4Topology,D> geometry{}; geometry.volume=g.volume;
-    Tet4Ale::State<D> trial{};
-    for(int i=0;i<Tet4Ale::dofs;++i) trial[i]=x[i];
-    for(int i=0;i<kinematic_dofs;++i) trial[kinematic_column(i)].derivative[i]=1;
-    for(int b=0;b<Tet4Topology::nodes;++b) for(int j=0;j<Space3::dimension;++j) geometry.gradients[b][j]=g.gradients[b][j];
-    // dV/dx_ai = V grad(Na)_i; d grad(Nb)_j/dx_ai = -grad(Nb)_i grad(Na)_j.
-    // 仿射几何精确导数作为种子，普通求值和切线共享同一个残量表达。
-    for(int a=0;a<Tet4Topology::nodes;++a) for(int i=0;i<Space3::dimension;++i) {
-        const int column=a*kinematic_components+Space3::dimension+i;
-        geometry.volume.derivative[column]=g.volume*g.gradients[a][i];
-        for(int b=0;b<Tet4Topology::nodes;++b) for(int j=0;j<Space3::dimension;++j)
-            geometry.gradients[b][j].derivative[column]=-g.gradients[b][i]*g.gradients[a][j];
+namespace {
+// At fixed tau and without pressure-face backflow the velocity columns are
+// precisely those of the independent affine element on the CURRENT geometry.
+// Its mesh velocity is held fixed only for these partial derivatives. The
+// displacement columns below still differentiate both x = X + d and w(d).
+void add_velocity_columns(const FsiElementData& data,const Tet4Ale::State<double>& x,
+                          const Tet4Geometry& g,Tet4Ale::Matrix<double>& tangent) {
+    Tet4Flow::State<double> fluid;
+    Tet4Topology::Nodal<Point> velocity{};
+    for(int a=0;a<Tet4Topology::nodes;++a) {
+        for(int i=0;i<Tet4Flow::components;++i) fluid[Tet4Flow::dof(a,i)]=x[Tet4Ale::dof(a,i)];
+        if(data.fluid.convection) for(int i=0;i<Space3::dimension;++i)
+            velocity[a][i]=(x[Tet4Ale::dof(a,Tet4Ale::mesh_offset+i)]-data.previous_mesh[a][i])/data.mesh_velocity_dt(a);
     }
-    PressureColumnData pressure_columns;
-    const auto r=fluid_ale_residual(data,trial,geometry,&pressure_columns);
-    FsiElementResult result;
+    FluidElement local;
+    const auto& p=data.fluid;
+    fluid_detail::affine_tangent(local,g,p,fluid,data.previous_fluid,velocity,p.dt>0?p.density/p.dt:0.);
+    for(int i=0;i<Tet4Flow::dofs;++i) {
+        const int row=Tet4Ale::dof(Tet4Flow::node(i),Tet4Flow::component(i));
+        for(int a=0;a<Tet4Topology::nodes;++a) for(int k=0;k<Space3::dimension;++k)
+            tangent[Tet4Ale::matrix(row,Tet4Ale::dof(a,k))]=local.tangent[Tet4Flow::matrix(i,Tet4Flow::dof(a,k))];
+    }
+}
+
+// Only seed the columns not already available from the affine velocity
+// tangent. Current-metric and backflow laws have additional velocity
+// derivatives, so they require the complete chain even at zero relative flux.
+template<bool Velocity,bool Mesh>
+void add_active_columns(const FsiElementData& data,const Tet4Ale::State<double>& x,
+                        const Tet4Geometry& g,PressureColumnData& pressure,FsiElementResult& result)
+{
+    static_assert(Velocity||Mesh);
+    constexpr int width=Velocity&&Mesh?kinematic_dofs:Tet4Vector::dofs;
+    constexpr auto column=[](int lane) {
+        if constexpr(Velocity&&Mesh) return kinematic_column(lane);
+        else if constexpr(Mesh) return mesh_dof(lane);
+        else return Tet4Ale::dof(Tet4Vector::node(lane),Tet4Vector::component(lane));
+    };
+    using D=Dual<width>;
+    SimplexGeometry<Tet4Topology,D> geometry{};
+    geometry.volume.value=g.volume;
+    Tet4Ale::State<D> trial{};
+    for(int i=0;i<Tet4Ale::dofs;++i) trial[i].value=x[i];
+    for(int i=0;i<width;++i) trial[column(i)].derivative[i]=1.;
+    for(int b=0;b<Tet4Topology::nodes;++b) for(int j=0;j<Space3::dimension;++j)
+        geometry.gradients[b][j].value=g.gradients[b][j];
+    // dV/dx_ai = V grad(Na)_i; d grad(Nb)_j/dx_ai = -grad(Nb)_i grad(Na)_j.
+    if constexpr(Mesh) for(int a=0;a<Tet4Topology::nodes;++a) for(int i=0;i<Space3::dimension;++i) {
+        const int lane=Velocity?a*kinematic_components+Space3::dimension+i:Tet4Vector::dof(a,i);
+        geometry.volume.derivative[lane]=g.volume*g.gradients[a][i];
+        for(int b=0;b<Tet4Topology::nodes;++b) for(int j=0;j<Space3::dimension;++j)
+            geometry.gradients[b][j].derivative[lane]=-g.gradients[b][i]*g.gradients[a][j];
+    }
+    const auto r=fluid_ale_residual(data,trial,geometry,&pressure);
     for(int i=0;i<Tet4Flow::dofs;++i) {
         const int row=Tet4Ale::dof(Tet4Flow::node(i),Tet4Flow::component(i));
         result.residual[row]=r[i].value;
-        for(int j=0;j<kinematic_dofs;++j) result.tangent[Tet4Ale::matrix(row,kinematic_column(j))]=r[i].derivative[j];
+        for(int j=0;j<width;++j) result.tangent[Tet4Ale::matrix(row,column(j))]=r[i].derivative[j];
     }
-    add_pressure_columns(g,pressure_columns,result.tangent);
+}
+
+template<bool Mesh>
+FsiElementResult assemble_element(const FsiElementData& data,const Tet4Ale::State<double>& x) {
+    const auto coordinates=current_coordinates(data,x);
+    const auto g=current_geometry(data,coordinates);
+    FsiElementResult result;
+    PressureColumnData pressure;
+    if(data.regular_metric_dt>0 || (data.backflow_stabilization>0&&!data.inlet_faces.empty())) {
+        add_active_columns<true,Mesh>(data,x,g,pressure,result);
+    } else {
+        if constexpr(Mesh) add_active_columns<false,true>(data,x,g,pressure,result);
+        else {
+            const auto r=fluid_ale_residual(data,x,g,&pressure);
+            for(int i=0;i<Tet4Flow::dofs;++i)
+                result.residual[Tet4Ale::dof(Tet4Flow::node(i),Tet4Flow::component(i))]=r[i];
+        }
+        add_velocity_columns(data,x,g,result.tangent);
+    }
+    add_pressure_columns(g,pressure,result.tangent);
     add_mesh(data,x,result.residual,&result.tangent);
-    add_inlet_pressure(data,coordinates,result.residual,&result.tangent);
+    add_inlet_pressure(data,coordinates,result.residual,Mesh?&result.tangent:nullptr);
     return result;
+}
+} // namespace
+FsiElementResult fsi_element(const FsiElementData& data,const Tet4Ale::State<double>& x)
+{
+    return assemble_element<true>(data,x);
 }
 Tet4Ale::Matrix<double> fsi_element_tangent(const FsiElementData& data,const Tet4Ale::State<double>& x)
 {
@@ -410,37 +473,14 @@ Tet4Ale::Matrix<double> fsi_element_tangent(const FsiElementData& data,const Tet
 }
 FsiElementResult fsi_element_reduced_preconditioner(const FsiElementData& data,const Tet4Ale::State<double>& x)
 {
-    using D=Dual<Tet4Vector::dofs>;
-    const auto coordinates=current_coordinates(data,x);
-    const auto g=tet4_geometry(coordinates);
-    SimplexGeometry<Tet4Topology,D> geometry{};
-    geometry.volume=g.volume;
-    for(int a=0;a<Tet4Topology::nodes;++a) for(int j=0;j<Space3::dimension;++j)
-        geometry.gradients[a][j]=g.gradients[a][j];
-    Tet4Ale::State<D> trial{};
-    for(int i=0;i<Tet4Ale::dofs;++i) trial[i]=x[i];
-    for(int a=0;a<Tet4Topology::nodes;++a) for(int j=0;j<Space3::dimension;++j)
-        trial[Tet4Ale::dof(a,j)].derivative[Tet4Vector::dof(a,j)]=1.;
-    PressureColumnData pressure_columns;
-    const auto fluid=fluid_ale_residual(data,trial,geometry,&pressure_columns);
-    FsiElementResult result;
-    for(int i=0;i<Tet4Flow::dofs;++i) {
-        const int row=Tet4Ale::dof(Tet4Flow::node(i),Tet4Flow::component(i));
-        result.residual[row]=fluid[i].value;
-        for(int k=0;k<Tet4Vector::dofs;++k)
-            result.tangent[Tet4Ale::matrix(row,Tet4Ale::dof(Tet4Vector::node(k),Tet4Vector::component(k)))]=fluid[i].derivative[k];
-    }
-    add_pressure_columns(g,pressure_columns,result.tangent);
-    add_mesh(data,x,result.residual,&result.tangent);
-    add_inlet_pressure(data,coordinates,result.residual,nullptr);
-    return result;
+    return assemble_element<false>(data,x);
 }
 Tet4Ale::State<double> fsi_element_action(const FsiElementData& data,
     const Tet4Ale::State<double>& x,const Tet4Ale::State<double>& direction)
 {
     using D=Dual<1>;
     const auto coordinates=current_coordinates(data,x);
-    const auto g=tet4_geometry(coordinates);
+    const auto g=current_geometry(data,coordinates);
     SimplexGeometry<Tet4Topology,D> geometry{};
     geometry.volume=g.volume;
     Tet4Ale::State<D> trial{};
@@ -513,7 +553,7 @@ enum ActionCoefficient : int {
 
 template<class S>
 Tet4Ale::State<S> cached_fluid_action(const std::array<S,FsiElementLinearization::coefficient_count>& c,
-    const Tet4Ale::State<S>& direction,bool elastic_mesh) {
+    const Tet4Ale::State<S>& direction,bool elastic_mesh,bool current_metric) {
     std::array<S,12> dg{},dt{},dm{};
     std::array<S,9> du{},dsupg{};
     Space3::Vector<S> dp{},dsum{},dstrong{},drsum{};
@@ -535,33 +575,36 @@ Tet4Ale::State<S> cached_fluid_action(const std::array<S,FsiElementLinearization
         }
     }
     for(int i=0;i<3;++i) ddiv+=du[3*i+i];
-    // The current regular-Tet metric is differentiated at the frozen state.
-    // Fixed-tau cells have metric_factor=inverse_trace=trace_factor=0.
-    std::array<S,12> dr{};
-    for(int a=0;a<4;++a) for(int i=0;i<3;++i) {
-        // For Stokes, all cached relative velocities are zero, so the
-        // quadratic advection derivative below vanishes as required.
-        dr[3*a+i]=direction[Tet4Ale::dof(a,i)]-
-            c[inverse_mesh_dt+a]*direction[Tet4Ale::dof(a,Tet4Ale::mesh_offset+i)];
-        drsum[i]+=dr[3*a+i];
-    }
-    S dadvection{},dsquare{},dtrace{};
-    const double metric_scale=std::cbrt(.25);
-    for(int i=0;i<3;++i) for(int j=0;j<3;++j) {
-        S dmetric{},moment=c[relative_sum+i]*c[relative_sum+j];
-        S dmoment=drsum[i]*c[relative_sum+j]+c[relative_sum+i]*drsum[j];
-        for(int a=0;a<4;++a) {
-            dmetric+=metric_scale*(dg[3*a+i]*c[gradient+3*a+j]+c[gradient+3*a+i]*dg[3*a+j]);
-            moment+=c[relative+3*a+i]*c[relative+3*a+j];
-            dmoment+=dr[3*a+i]*c[relative+3*a+j]+c[relative+3*a+i]*dr[3*a+j];
+    // Fixed-tau cells have no metric derivatives. A mixed SIMD batch
+    // evaluates the complete formula, whose fixed lanes carry zero factors.
+    S dtau{},dgraddiv{};
+    if(current_metric) {
+        std::array<S,12> dr{};
+        for(int a=0;a<4;++a) for(int i=0;i<3;++i) {
+            // For Stokes, all cached relative velocities are zero, so the
+            // quadratic advection derivative below vanishes as required.
+            dr[3*a+i]=direction[Tet4Ale::dof(a,i)]-
+                c[inverse_mesh_dt+a]*direction[Tet4Ale::dof(a,Tet4Ale::mesh_offset+i)];
+            drsum[i]+=dr[3*a+i];
         }
-        dadvection+=(dmetric*moment+c[metric+3*i+j]*dmoment)/20.;
-        dsquare+=2.*c[metric+3*i+j]*dmetric;
-        if(i==j) dtrace+=dmetric;
+        S dadvection{},dsquare{},dtrace{};
+        const double metric_scale=std::cbrt(.25);
+        for(int i=0;i<3;++i) for(int j=0;j<3;++j) {
+            S dmetric{},moment=c[relative_sum+i]*c[relative_sum+j];
+            S dmoment=drsum[i]*c[relative_sum+j]+c[relative_sum+i]*drsum[j];
+            for(int a=0;a<4;++a) {
+                dmetric+=metric_scale*(dg[3*a+i]*c[gradient+3*a+j]+c[gradient+3*a+i]*dg[3*a+j]);
+                moment+=c[relative+3*a+i]*c[relative+3*a+j];
+                dmoment+=dr[3*a+i]*c[relative+3*a+j]+c[relative+3*a+i]*dr[3*a+j];
+            }
+            dadvection+=(dmetric*moment+c[metric+3*i+j]*dmoment)/20.;
+            dsquare+=2.*c[metric+3*i+j]*dmetric;
+            if(i==j) dtrace+=dmetric;
+        }
+        const S dinverse=c[metric_factor]*(dadvection+c[viscous_metric_factor]*dsquare);
+        dtau=(0.-c[tau]*c[tau])*dinverse;
+        dgraddiv=c[inverse_trace]*dinverse+c[trace_factor]*dtrace;
     }
-    const S dinverse=c[metric_factor]*(dadvection+c[viscous_metric_factor]*dsquare);
-    const S dtau=(0.-c[tau]*c[tau])*dinverse;
-    const S dgraddiv=c[inverse_trace]*dinverse+c[trace_factor]*dtrace;
     Tet4Ale::State<S> out{};
     for(int i=0;i<3;++i) for(int j=0;j<3;++j) {
         const auto stress=c[viscosity]*(c[velocity_gradient+3*i+j]+c[velocity_gradient+3*j+i]);
@@ -661,7 +704,7 @@ void cached_face_action(const FsiElementLinearization& cache,const Tet4Ale::Stat
 
 FsiElementLinearization fsi_prepare_action(const FsiElementData& data,const Tet4Ale::State<double>& x) {
     const auto coordinates=current_coordinates(data,x);
-    const auto g=tet4_geometry(coordinates);
+    const auto g=current_geometry(data,coordinates);
     FsiElementLinearization out;
     auto& c=out.coefficients;
     const auto& p=data.fluid;
@@ -757,7 +800,8 @@ FsiElementLinearization fsi_prepare_action(const FsiElementData& data,const Tet4
 }
 
 Tet4Ale::State<double> fsi_element_action(const FsiElementLinearization& cache,const Tet4Ale::State<double>& direction) {
-    auto out=cached_fluid_action(cache.coefficients,direction,cache.mesh_elasticity);
+    // inverse_trace is positive for a current metric and exactly zero otherwise.
+    auto out=cached_fluid_action(cache.coefficients,direction,cache.mesh_elasticity,cache.coefficients[inverse_trace]!=0.);
     if(cache.mesh_hyperelastic) {
         const auto a=meshopt::ale_hyperelastic_action(*cache.mesh_hyperelastic,mesh_components(direction));
         for(int k=0;k<Tet4Vector::dofs;++k)out[mesh_dof(k)]+=a[k];
@@ -782,12 +826,14 @@ void fsi_element_action_batch(const FsiElementLinearization* const* data,const T
     }
     std::array<ActionLanes,FsiElementLinearization::coefficient_count> coefficients;
     Tet4Ale::State<ActionLanes> direction;
+    bool current_metric=false;
+    for(std::size_t lane=0;lane<count;++lane) current_metric|=data[lane]->coefficients[inverse_trace]!=0.;
     for(std::size_t lane=0;lane<ActionLanes::width;++lane) {
         const auto source=lane<count?lane:0;
         for(std::size_t i=0;i<coefficients.size();++i) coefficients[i].values[lane]=data[source]->coefficients[i];
         for(std::size_t i=0;i<direction.size();++i) direction[i].values[lane]=lane<count?directions[lane][i]:0.;
     }
-    const auto out=cached_fluid_action(coefficients,direction,data[0]->mesh_elasticity);
+    const auto out=cached_fluid_action(coefficients,direction,data[0]->mesh_elasticity,current_metric);
     for(std::size_t lane=0;lane<count;++lane) {
         for(std::size_t i=0;i<out.size();++i) result[lane][i]=out[i].values[lane];
         cached_face_action(*data[lane],directions[lane],result[lane]);
