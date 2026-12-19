@@ -40,6 +40,16 @@
     add_executable(verify_sampled_output tests/verify_sampled_output.cpp)
     target_link_libraries(verify_sampled_output PRIVATE EONSim::io)
     find_package(Python3 REQUIRED COMPONENTS Interpreter)
+    add_executable(verify_frozen_owner_exchange tests/verify_frozen_owner_exchange.cpp)
+    target_link_libraries(verify_frozen_owner_exchange PRIVATE MPI::MPI_CXX PETSc::PETSc EONSimBLAS::BLASLAPACK)
+    foreach(ranks IN ITEMS 1 2 4)
+        add_test(NAME frozen_owner_exchange_mpi${ranks}
+            COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_frozen_owner_exchange.py"
+            --ranks ${ranks} -- "${MPIEXEC_EXECUTABLE}" "${MPIEXEC_NUMPROC_FLAG}" ${ranks}
+            ${MPIEXEC_PREFLAGS} $<TARGET_FILE:verify_frozen_owner_exchange> ${MPIEXEC_POSTFLAGS})
+        set_tests_properties(frozen_owner_exchange_mpi${ranks} PROPERTIES TIMEOUT 90 PROCESSORS ${ranks}
+            LABELS "core;rank-${ranks}" ENVIRONMENT "OMP_NUM_THREADS=1;OPENBLAS_NUM_THREADS=1;MKL_NUM_THREADS=1")
+    endforeach()
     add_executable(verify_scalar_hex_element tests/verify_scalar_hex_element.cpp)
     target_link_libraries(verify_scalar_hex_element PRIVATE EONSim::kernels)
     add_test(NAME scalar_hex_element COMMAND verify_scalar_hex_element)

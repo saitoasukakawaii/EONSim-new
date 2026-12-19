@@ -1,5 +1,8 @@
 # EONSim Codex Task Queue
 
+## 2026-12-19 | Frozen pressure ownership replay
+
+The synthetic exchange check now covers 154 rows, four overlapping patches and a disjoint restriction. Historical physical replay still requires the original authenticated inputs.
 ## 2026-12-19 | Fluid and FSI kernels
 
 Completed locally at `cfa8fcc`. The [paired measurements](FLOW_FSI_PERFORMANCE.md) separate kernel changes from the existing opt-in adaptive LU reuse policy. Follow-up candidates include pressure-face Jv preparation (+6.9% in the longer microbenchmark), standalone Tet4 solve variance and larger distributed runs with low map reuse. Default solver selection and nonlinear acceptance remain unchanged.

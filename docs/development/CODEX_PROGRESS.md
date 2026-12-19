@@ -1,5 +1,8 @@
 # EONSim Codex Development Progress
 
+## 2026-12-19 | Frozen pressure ownership replay
+
+Registered the pressure RAS diagnostic from `a35ae1f` as a CTest with 1, 2 and 4 ranks. Three locked Release checks passed against independent tridiagonal solves for eight synthetic snapshots each. The online solver is unchanged.
 ## 2026-12-19 | Fluid and FSI kernels
 
 Local source `cfa8fcc` against `cf243c0` reuses fixed maps, vectorizes flow tangents, specializes affine FSI velocity columns and reduces CPU AIJ monitoring cost. The [Release comparison](FLOW_FSI_PERFORMANCE.md) covers 33 passing selected tests and 432 measured solves across the main study, a Tet4 repeat and a vectorization control. At fixed direct solver settings the three mapped flow cases took 16.2%–23.1% less time overall. FSI medians fell 1.6%–12.9%. Tet4 flow gave inconsistent total timings. The largest direct field difference was 1.78e-15.

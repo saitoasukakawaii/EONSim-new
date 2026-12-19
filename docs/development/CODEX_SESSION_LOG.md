@@ -1,5 +1,8 @@
 # EONSim Codex Session Log
 
+## 2026-12-19 | Frozen pressure ownership replay
+
+The PR selection job rejected `tests/verify_frozen_owner_exchange.cpp` because it lacked a mapping and depended on offline records. Added an explicit CTest target, synthetic driver and CI catalog entries. The first policy regression passed a set to the list-only target resolver. Passing the actual selected list fixed the test. All eight mapped Python scripts passed, with four Windows process-group skips covered by rerunning `python3 tests/test_rigid_tube.py` in Linux. On WSL with the PETSc 3.23.7 Release lock, `cmake --build build/release --target verify_frozen_owner_exchange` and `ctest --test-dir build/release --output-on-failure -R '^frozen_owner_exchange_mpi[124]$'` passed. The original 1e-11 bound is unchanged. Target corruption, a truncated stream and duplicate inner rows each failed as expected. No full suite or historical Slurm job was run.
 ## 2026-12-19 | Fluid and FSI kernels
 
 Baseline `cf243c07d588776320cb54da8ebf0b454e6138c5`, local source `cfa8fccc11badcd84c8de855d4c753ee7a9c9fdf`. See the [implementation, Release commands and results](FLOW_FSI_PERFORMANCE.md) and the [draft](../../website/drafts/flow-fsi-kernels.md). The WSL build used the locked PETSc 3.23.7 environment. A first 31-test selection passed 30. The fluid_lu_reuse harness could not import study_rigid_tube.py from the partial source export. Restoring research/experiments and its entrypoints from the baseline fixed the fixture. The follow-up six checks passed. After the last kernel change the complete selected set of 33 passed together.

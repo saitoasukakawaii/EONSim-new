@@ -1,5 +1,8 @@
 # EONSim Knowledge Log
 
+## 2026-12-19 | Frozen pressure ownership replay
+
+The [pressure ownership draft](../../website/drafts/pressure-owner-projection.md) now records a synthetic check for the diagnostic in `a35ae1f`. The exchange counts and independent tridiagonal oracle distinguish overlap input from restricted output. Reproduction commands and limits are in the [session log](../development/CODEX_SESSION_LOG.md). There is no speedup claim.
 ## 2026-12-19 | Current-geometry velocity derivatives and factor reuse
 
 The [draft](../../website/drafts/flow-fsi-kernels.md) at `cfa8fcc` explains which mapped values can be shared, how the moving-grid columns differ from fixed-geometry velocity derivatives, and how CPU AIJ monitoring differs from adaptive reuse. [Release evidence](../development/FLOW_FSI_PERFORMANCE.md) covers 33 checks and seven small single-core cases compared with `cf243c0`. [Paired data](data/flow-fsi-kernels/optimized-runs.csv) and [per-field deltas](data/flow-fsi-kernels/optimized-comparisons.json) support the timing and consistency claims. Review low-hit-rate cache memory, pressure-face action preparation and PC behaviour on larger distributed problems before publication. Draft only.
