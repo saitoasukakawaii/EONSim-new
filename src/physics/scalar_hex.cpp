@@ -79,6 +79,23 @@ struct Operator {
     std::vector<Trace> traces;
     std::vector<unsigned char> fixed;
     PetscOwner<Vec,VecDestroy> input,output;
+    // make_scalar_hex_layout validated uniform Q2/Q3 connectivity, with
+    // N^3 cell entries and N^2 trace entries, before constructing this operator.
+    template<int N>
+    void apply_elements(const PetscScalar* a,PetscScalar* b,bool constrained) const {
+        for(const auto& cell:cells) {
+            std::array<double,64> u{},v;
+            for(int i=0;i<N*N*N;++i){const auto node=cell.dofs[i];u[i]=constrained&&fixed[node]?0.:a[node];}
+            hex_detail::Tensor<N>::apply(basis,cell.quadrature,u,v);
+            for(int i=0;i<N*N*N;++i)b[cell.dofs[i]]+=v[i];
+        }
+        for(const auto& trace:traces) {
+            std::array<double,16> u{},v;
+            for(int i=0;i<N*N;++i){const auto node=trace.dofs[i];u[i]=constrained&&fixed[node]?0.:a[node];}
+            hex_detail::Tensor<N>::trace_apply(basis,trace.quadrature,u,v);
+            for(int i=0;i<N*N;++i)b[trace.dofs[i]]+=v[i];
+        }
+    }
     PetscErrorCode apply(Vec x,Vec y,bool constrained) {
         PetscFunctionBeginUser;
         PetscCall(VecCopy(x,input.get()));PetscCall(VecGhostUpdateBegin(input.get(),INSERT_VALUES,SCATTER_FORWARD));
@@ -86,18 +103,8 @@ struct Operator {
         Vec in=nullptr,out=nullptr;PetscCall(VecGhostGetLocalForm(input.get(),&in));PetscCall(VecGhostGetLocalForm(output.get(),&out));
         PetscCall(VecSet(out,0.));const PetscScalar* a=nullptr;PetscScalar* b=nullptr;
         PetscCall(VecGetArrayRead(in,&a));PetscCall(VecGetArray(out,&b));
-        for(const auto& cell:cells) {
-            std::array<double,64> u{},v{};
-            for(std::size_t i=0;i<cell.dofs.size();++i){const auto node=cell.dofs[i];u[i]=constrained&&fixed[node]?0.:a[node];}
-            hex_apply(basis,cell.quadrature,u,v);
-            for(std::size_t i=0;i<cell.dofs.size();++i)b[cell.dofs[i]]+=v[i];
-        }
-        for(const auto& trace:traces) {
-            std::array<double,16> u{},v{};
-            for(std::size_t i=0;i<trace.dofs.size();++i){const auto node=trace.dofs[i];u[i]=constrained&&fixed[node]?0.:a[node];}
-            hex_trace_apply(basis,trace.quadrature,u,v);
-            for(std::size_t i=0;i<trace.dofs.size();++i)b[trace.dofs[i]]+=v[i];
-        }
+        if(basis.nodes==3)apply_elements<3>(a,b,constrained);
+        else apply_elements<4>(a,b,constrained);
         PetscCall(VecRestoreArray(out,&b));PetscCall(VecRestoreArrayRead(in,&a));
         PetscCall(VecGhostRestoreLocalForm(input.get(),&in));PetscCall(VecGhostRestoreLocalForm(output.get(),&out));
         PetscCall(VecGhostUpdateBegin(output.get(),ADD_VALUES,SCATTER_REVERSE));

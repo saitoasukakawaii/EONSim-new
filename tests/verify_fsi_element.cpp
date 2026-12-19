@@ -382,6 +382,32 @@ void verify_step_mesh_elasticity() {
     }
 }
 
+void verify_assembly_components() {
+    // Local slot arithmetic only. The monolithic solver still uses Tet4.
+    static_assert(Tet4Ale::dofs==28 && Tet4Elastic::dofs==40);
+    static_assert(CoupledLayout<Prism6Topology,true>::structure_offset==7);
+    static_assert(CoupledLayout<Hex8Topology,true>::dofs==80);
+    const FsiDomains domains{};
+    for(int nodes:{4,5,6,8}) {
+        const auto fluid=fsi_cell_components(10,&domains,domains.fluid_region,nodes);
+        const auto solid=fsi_cell_components(10,&domains,domains.solid_region,nodes);
+        if(fluid.dofs()!=7*nodes || solid.dofs()!=3*nodes ||
+           fluid.index(nodes-1,6)!=fluid.dofs()-1 || solid.index(nodes-1,9)!=solid.dofs()-1 ||
+           fsi_cell_components(10,nullptr,0,nodes).dofs()!=10*nodes)
+            throw std::runtime_error("FSI active slots do not span the local node count");
+    }
+    for(int invalid:{0,7,9}) {
+        try { (void)fsi_cell_components(7,nullptr,0,invalid); }
+        catch(const std::invalid_argument&) { continue; }
+        throw std::runtime_error("Invalid FSI node count was accepted");
+    }
+    for(int width:{0,4}) {
+        try { (void)FsiCellComponents(7,width,8); }
+        catch(const std::invalid_argument&) { continue; }
+        throw std::runtime_error("Invalid FSI structure slot width was accepted");
+    }
+}
+
 void verify_moving_port_coupling() {
     // A prescribed third velocity contributes to flux but has no free row.
     // The second node's tangential displacement follows a wall velocity.
@@ -565,6 +591,7 @@ void verify_pressure_columns() {
         data.fluid.tau=stabilization==0?0.:.02;
         data.regular_metric_dt=stabilization==2?.011:0.;
         const auto element=fsi_element(data,x);
+        verify_action_columns(data,x,element.tangent);
         auto coordinates=data.reference;
         Tet4Topology::Nodal<Point> relative{};
         for(int a=0;a<Tet4Topology::nodes;++a) for(int i=0;i<Space3::dimension;++i) {
@@ -848,6 +875,12 @@ int main(int argc,char** argv) {
         cell.node_mesh_dt={.041,.053,.041,.053};
         cell.fluid.grad_div_viscosity=.17;
         const auto cache=fsi_prepare_action(cell,x);
+        const auto assembled=fsi_element(cell,x);
+        auto unmoved=x;
+        for(int a=0;a<4;++a)for(int i=0;i<3;++i)unmoved[Tet4Ale::dof(a,Tet4Ale::mesh_offset+i)]=0.;
+        // Identical current and reference coordinates do not imply zero
+        // relative transport, nor do they remove ALE derivative columns.
+        verify_action_columns(cell,unmoved,fsi_element_tangent(cell,unmoved));
         for(int field:{3,0,1,2}) {
             auto v=direction;
             for(int a=0;a<4;++a) for(int i=0;i<7;++i)
@@ -858,7 +891,9 @@ int main(int argc,char** argv) {
             for(int a=0;a<4;++a) for(int i=0;i<4;++i) {
                 const double expected=ref[Tet4Flow::dof(a,i)];
                 const auto row=Tet4Ale::dof(a,i);
-                for(double observed:{direct[row],cached[row]})
+                double product=0;
+                for(int j=0;j<Tet4Ale::dofs;++j) product+=assembled.tangent[Tet4Ale::matrix(row,j)]*v[j];
+                for(double observed:{direct[row],cached[row],product})
                     if(!(std::abs(observed-expected)<=3e-13*(1+std::abs(expected))))
                         throw std::runtime_error("ALE volume action differs from independent complex-step quadrature");
             }
@@ -911,11 +946,13 @@ int main(int argc,char** argv) {
     }
     verify_dual_lanes<1>();
     verify_dual_lanes<7>();
+    verify_dual_lanes<12>();
     verify_dual_lanes<24>();
     verify_dual_lanes<28>();
     verify_regular_metric();
     verify_mixed_mesh_transport();
     verify_pressure_columns();
+    verify_assembly_components();
     verify_moving_port_coupling();
     verify_planar_area_tangent();
     verify_mesh_and_pressure_blocks();
@@ -965,6 +1002,19 @@ int main(int argc,char** argv) {
     // Directional differences below check the derivative of that double path.
     const auto element=fsi_element(data,x);
     const auto expected=fsi_element_residual(data,x);
+    if(convection&&metric_dt==0) {
+        // With frozen state and geometry the residual is exactly affine in tau.
+        auto off=data,on=data;
+        off.fluid.tau=0.;
+        on.fluid.tau=.125;
+        const auto derivative=fsi_element_history(off,x).tau;
+        const auto r0=fsi_element_residual(off,x),r1=fsi_element_residual(on,x);
+        for(int i=0;i<Tet4Ale::dofs;++i) {
+            const double slope=(r1[i]-r0[i])/on.fluid.tau;
+            if(!std::isfinite(derivative[i])||std::abs(derivative[i]-slope)>2e-12*(1+std::abs(slope)))
+                throw std::runtime_error("Incorrect FSI stabilization sensitivity at zero tau");
+        }
+    }
     for(int i=0;i<Tet4Ale::dofs;++i)
         if(!std::isfinite(element.residual[i]) || std::abs(element.residual[i]-expected[i])>2e-13*(1+std::abs(expected[i])))
             throw std::runtime_error("Fused FSI residual differs from the double evaluation");

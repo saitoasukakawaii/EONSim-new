@@ -2,7 +2,7 @@
 /** @file Format-independent first-order mesh input; no ownership or FE DoFs. */
 #include "eonsim/mesh.hpp"
 namespace eonsim {
-enum class CellType { point1=15, line2=1, tri3=2, quad4=3, tet4=4, hex8=5, prism6=6 };
+enum class CellType { point1=15, line2=1, tri3=2, quad4=3, tet4=4, hex8=5, prism6=6, pyramid5=7 };
 int cell_dimension(CellType type);
 int cell_vertices(CellType type);
 struct ImportElement {
@@ -25,4 +25,6 @@ struct MeshImportData {
     int coordinate_dimension=3;
 };
 MeshImportData read_gmsh(const std::filesystem::path& path);
+/// Build an oriented conforming volume mesh from already parsed Gmsh entities.
+MeshPartition build_general3d(const MeshImportData& input);
 }

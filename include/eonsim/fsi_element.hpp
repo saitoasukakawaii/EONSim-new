@@ -70,7 +70,8 @@ struct FsiElementResult {
     Tet4Ale::State<double> residual{};
     Tet4Ale::Matrix<double> tangent{};
 };
-/// 一次当前几何求值返回完整残量/切线：速度/ALE保留24方向链式导数，四个压力列、网格方程和压力面积块解析计算。
+/// 固定稳定化且无回流面时使用解析速度块和 12 个 ALE 导数方向。
+/// 当前度量或回流面保留 24 个速度/ALE 导数方向。压力列、网格方程与压力面积块单独计算。
 /// 无共享可写状态，可对不同单元并行求值；调用方独占各返回结果，材料/历史输入在求值期间只读。
 FsiElementResult fsi_element(const FsiElementData& data,const Tet4Ale::State<double>& state);
 /// Same physical residual; P freezes current geometry/ALE transport while

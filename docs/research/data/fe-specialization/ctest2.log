@@ -1,0 +1,55 @@
+Test project build/release
+      Start  11: scalar_hex_verification
+      Start  88: scalar_p2_restart
+ 1/14 Test  #88: scalar_p2_restart ................   Passed    9.16 sec
+      Start  87: scalar_p2_time
+ 2/14 Test  #87: scalar_p2_time ...................   Passed    8.40 sec
+      Start  86: scalar_p2_verification
+ 3/14 Test  #86: scalar_p2_verification ...........   Passed    4.87 sec
+      Start  93: scalar_assembly
+ 4/14 Test  #93: scalar_assembly ..................   Passed    3.22 sec
+      Start 112: scalar_time_reaction
+ 5/14 Test #112: scalar_time_reaction .............***Failed    0.32 sec
+Traceback (most recent call last):
+  File "tests/verify_scalar_time_reaction.py", line 486, in <module>
+    main()
+    ~~~~^^
+  File "tests/verify_scalar_time_reaction.py", line 471, in main
+    require(not args.work.exists() or not any(args.work.iterdir()), 'Use an empty work directory; preserve earlier evidence')
+    ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "tests/verify_scalar_materials.py", line 37, in require
+    raise AssertionError(message)
+AssertionError: Use an empty work directory; preserve earlier evidence
+
+      Start 102: scalar_affine_diffusion
+ 6/14 Test  #11: scalar_hex_verification ..........   Passed   28.38 sec
+      Start 104: scalar_affine_robin
+ 7/14 Test #102: scalar_affine_diffusion ..........   Passed    3.61 sec
+      Start 114: scalar_time_robin
+ 8/14 Test #104: scalar_affine_robin ..............   Passed    3.38 sec
+      Start   8: scalar_hex_element
+      Start 119: scalar_operator_oracles
+ 9/14 Test #119: scalar_operator_oracles ..........   Passed    0.00 sec
+10/14 Test   #8: scalar_hex_element ...............   Passed    0.00 sec
+11/14 Test #114: scalar_time_robin ................   Passed    3.16 sec
+      Start 160: scalar2d_time
+12/14 Test #160: scalar2d_time ....................   Passed   26.29 sec
+      Start 161: scalar2d_failure
+13/14 Test #161: scalar2d_failure .................   Passed   12.97 sec
+      Start 159: scalar2d_space
+14/14 Test #159: scalar2d_space ...................   Passed    8.19 sec
+
+93% tests passed, 1 tests failed out of 14
+
+Label Time Summary:
+core           = 318.76 sec*proc (14 tests)
+mpi-failure    =  58.31 sec*proc (2 tests)
+rank-1         = 318.76 sec*proc (14 tests)
+rank-2         = 318.75 sec*proc (12 tests)
+rank-4         = 189.78 sec*proc (3 tests)
+
+Total Test time (real) =  80.20 sec
+
+The following tests FAILED:
+	112 - scalar_time_reaction (Failed)                     core rank-1 rank-2
+Errors while running CTest
