@@ -1,0 +1,158 @@
+"""Verify two-material axial extension on prism, pyramid and conforming mixed bars."""
+import argparse
+from collections import Counter
+import json
+import math
+from pathlib import Path
+import re
+import subprocess
+import sys
+import xml.etree.ElementTree as ET
+
+from verification_workdir import parse_work_args
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "cases/mechanics"))
+from generate import write_mesh
+
+VTK = {4: 10, 5: 12, 6: 13, 7: 14}
+# Expected left/right element counts of each Gmsh type at n=4. The hybrid
+# mesh replaces one brick in the lower left corner with six pyramids.
+COUNTS = {
+    "prism": {6: (64, 64)},
+    "mixed": {4: (24, 24), 5: (16, 16), 6: (24, 24)},
+    "pyramid": {7: (192, 192)},
+    "hybrid": {4: (24, 24), 5: (15, 16), 6: (24, 24), 7: (6, 0)},
+}
+YOUNG = {10: 100., 20: 400.}
+TRACTION = 2.
+
+
+def displacement(x):
+    # Perfect bond, zero Poisson ratio and unit cross-section give constant axial stress.
+    return TRACTION * (min(x, .5) / YOUNG[10] + max(0., x-.5) / YOUNG[20])
+
+
+def bar(path, kind):
+    counts = write_mesh(path, kind, n=4)
+    if counts != {code: sum(pair) for code, pair in COUNTS[kind].items()}:
+        raise AssertionError(counts)
+    lines = path.read_text().splitlines()
+    x = {}
+    for line in lines[lines.index("$Nodes")+2:lines.index("$EndNodes")]:
+        node, coord, _, _ = line.split()
+        x[int(node)] = float(coord)
+    cells = {}
+    # Keep the generator's spatial order. The two materials share topologies,
+    # so a material index taken from a topology batch gives the wrong stiffness.
+    for i in range(lines.index("$Elements")+2, lines.index("$EndElements")):
+        row = list(map(int, lines[i].split()))
+        cell, code, ntags = row[:3]
+        if code not in VTK:
+            continue
+        xx = [x[n] for n in row[3+ntags:]]
+        if min(xx) < .5 < max(xx):
+            raise AssertionError("Cell crosses the material interface")
+        tag = 10 if max(xx) <= .5 else 20
+        row[3:5] = [tag, tag]
+        lines[i] = " ".join(map(str, row))
+        cells[cell] = (VTK[code], tag)
+    expected = Counter({(VTK[code], tag): n for code, pair in COUNTS[kind].items()
+                        for tag, n in zip((10, 20), pair) if n})
+    if Counter(cells.values()) != expected:
+        raise AssertionError("Incomplete two-region test")
+    path.write_text("\n".join(lines)+"\n")
+    return x, cells
+
+
+def run(args):
+    p = subprocess.run(list(map(str, args)), stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                       text=True, timeout=75)
+    if p.returncode or "status=success" not in p.stdout:
+        raise RuntimeError(f"{args}\n{p.stdout}")
+    return p.stdout
+
+
+def check_metric(text, name, exact):
+    value = float(re.search(r"\b"+name+r"=(\S+)", text)[1])
+    if not math.isclose(value, exact, rel_tol=1e-9, abs_tol=1e-11):
+        raise AssertionError(f"{name} {value} != {exact}")
+
+
+def check(path, ranks, text, x, cells):
+    check_metric(text, "strain_energy", .5*TRACTION*displacement(1.))
+    check_metric(text, "kinetic_energy", 0.)
+    check_metric(text, "support_reaction_x", -TRACTION)
+    for axis in "yz":
+        check_metric(text, "support_reaction_"+axis, 0.)
+    boundaries = {int(line.split()[0].split("=")[1]): line for line in text.splitlines()
+                  if line.startswith("solid_boundary_tag=")}
+    for tag in range(1, 7):
+        check_metric(boundaries[tag], "reference_area", 1.)
+    check_metric(boundaries[1], "reaction_x", -TRACTION)
+    check_metric(boundaries[2], "mean_displacement_x", displacement(1.))
+    # Each half has linear displacement. Integrating the side surfaces must
+    # include both the triangle and quadrilateral traces of the mixed bar.
+    for tag in range(3, 7):
+        check_metric(boundaries[tag], "mean_displacement_x", (2*displacement(.5)+displacement(1.))/4)
+    owned, ghost, actual = {}, [], {}
+    for rank in range(ranks):
+        piece = path if ranks == 1 else path.with_name(f"{path.stem}_rank{rank}.vtu")
+        root = ET.parse(piece)
+        arrays = {a.get("Name"): a.text.split() for a in root.findall(".//DataArray") if a.text}
+        for i, cell in enumerate(map(int, arrays["mesh_element_id"])):
+            if cell in actual:
+                raise AssertionError("Repeated volume ID")
+            actual[cell] = int(arrays["types"][i]), int(arrays["physical_tag"][i])
+        for i, node in enumerate(map(int, arrays["mesh_node_id"])):
+            row = tuple(float(arrays[name][3*i+c]) for name in ("displacement", "momentum_residual")
+                        for c in range(3))
+            if not all(map(math.isfinite, row)):
+                raise AssertionError("Nonfinite node field")
+            if int(arrays["owner"][i]) == rank:
+                if node in owned:
+                    raise AssertionError("Repeated node owner")
+                owned[node] = row
+            else:
+                ghost.append((node, row))
+    if actual != cells or owned.keys() != x.keys():
+        raise AssertionError("Native topology, region or node identity changed")
+    err = max(math.dist(row[:3], (displacement(x[node]), 0., 0.)) for node, row in owned.items())
+    if err > 1e-10 or any(math.dist(owned[n], row) > 1e-9 for n, row in ghost):
+        raise AssertionError(f"Displacement/ghost mismatch, max displacement error {err}")
+    print(path.stem, "ranks", ranks, "max displacement error", err, flush=True)
+    return owned
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--executable", required=True)
+    parser.add_argument("--mpiexec", required=True)
+    args = parse_work_args(parser)
+    work = args.work.resolve()
+    work.mkdir(parents=True, exist_ok=True)
+    boundaries = []
+    for i in range(3):
+        boundaries.append(dict(tag=2*i+1, type="displacement", components=[i], value=[0, 0, 0]))
+        boundaries.append(dict(tag=2*i+2, type="traction", value=[TRACTION if i == 0 else 0., 0., 0.]))
+    regions = [dict(tag=t, young=e, density=1., poisson=0.) for t, e in YOUNG.items()]
+    for kind in COUNTS:
+        mesh, case, output = (work/f"{kind}.{ext}" for ext in ("msh", "yaml", "vtu"))
+        x, cells = bar(mesh, kind)
+        case.write_text(json.dumps(dict(mesh=str(mesh), output=str(output),
+            solid=dict(mode="static", boundaries=boundaries, regions=regions),
+            solver=dict(relative_tolerance=1.e-11, absolute_tolerance=1.e-13))))
+        cmd = [args.executable, "-case", case]
+        serial = check(output, 1, run(cmd), x, cells)
+        parts = work/f"{kind}-parts"
+        run([*cmd, "-prepare", parts, "-parts", 2])
+        parallel = work/f"{kind}-mpi.vtu"
+        text = run([args.mpiexec, "-n", 2, *cmd, "-partition", parts, "-output", parallel])
+        mpi = check(parallel, 2, text, x, cells)
+        error = max(math.dist(serial[n], mpi[n]) for n in x)
+        if error > 1.e-9:
+            raise AssertionError(f"{kind} MPI mismatch {error}")
+        print(kind, "max MPI field difference", error, flush=True)
+
+
+if __name__ == "__main__":
+    main()

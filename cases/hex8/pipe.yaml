@@ -1,0 +1,25 @@
+# Run python3 cases/hex8/generate_pipe.py before eonsim -case cases/hex8/pipe.yaml
+# Straight pipe along +z, R=5 mm, L=20 mm. Pin=0.2 Pa, Pout=0 Pa.
+# u_z = (Pin-Pout)*(R^2-x^2-y^2)/(4*mu*L). Q = 6.135923151542565e-7 m^3/s.
+# Full Cauchy traction sigma*n has tangential components
+# -n_z*(Pin-Pout)/(2*L) * [x,y] at the two cuts.
+mesh: pipe.msh
+output: ../../results/hex8/pipe.vtu
+fluid:
+  mode: stokes
+  density: 1060
+  viscosity: 0.004
+  boundaries:
+    - tag: 1
+      type: traction
+      value: [0, 0, 0.2]
+      gradient: [[5, 0, 0], [0, 5, 0], [0, 0, 0]]
+    - tag: 2
+      type: traction
+      value: [0, 0, 0]
+      gradient: [[-5, 0, 0], [0, -5, 0], [0, 0, 0]]
+    - {tag: 3, type: velocity, value: [0, 0, 0]}
+solver:
+  relative_tolerance: 1.e-10
+  absolute_tolerance: 1.e-14
+  maximum_iterations: 30

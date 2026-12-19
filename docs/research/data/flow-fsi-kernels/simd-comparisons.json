@@ -1,0 +1,310 @@
+{
+  "tet": {
+    "base": {
+      "fields": {
+        "fluid/coordinates": 0,
+        "fluid/velocity": 0,
+        "fluid/pressure": 0,
+        "fluid/momentum_residual": 0
+      },
+      "diagnostics": {
+        "fluid_step": 0,
+        "time": 0,
+        "residual": 0,
+        "time_order": 0,
+        "evaluation_time": 0,
+        "velocity_l2_error": 0,
+        "divergence_l2": 0,
+        "pressure_drop": 0,
+        "inlet_flow": 0,
+        "outlet_flow": 0
+      }
+    },
+    "new": {
+      "fields": {
+        "fluid/coordinates": 0,
+        "fluid/velocity": 0,
+        "fluid/pressure": 0,
+        "fluid/momentum_residual": 0
+      },
+      "diagnostics": {
+        "fluid_step": 0,
+        "time": 0,
+        "residual": 0,
+        "time_order": 0,
+        "evaluation_time": 0,
+        "velocity_l2_error": 0,
+        "divergence_l2": 0,
+        "pressure_drop": 0,
+        "inlet_flow": 0,
+        "outlet_flow": 0
+      }
+    },
+    "base_to_new": {
+      "fields": {
+        "fluid/coordinates": 0,
+        "fluid/velocity": 0,
+        "fluid/pressure": 0,
+        "fluid/momentum_residual": 0
+      },
+      "diagnostics": {
+        "fluid_step": 0,
+        "time": 0,
+        "snes_iterations": 0,
+        "residual": 0,
+        "time_order": 0,
+        "evaluation_time": 0,
+        "velocity_l2_error": 0,
+        "divergence_l2": 0,
+        "pressure_drop": 0,
+        "inlet_flow": 0,
+        "outlet_flow": 0
+      },
+      "faster": {
+        "physics": 3,
+        "linear": 3,
+        "assembly": 3,
+        "solve": 3,
+        "setup": 3,
+        "finalize": 5,
+        "monitor": 0,
+        "PCSetUp": 3,
+        "PCApply": 3,
+        "MatLUFactorNum": 3,
+        "element": 6,
+        "wall": 2
+      }
+    }
+  },
+  "hex": {
+    "base": {
+      "fields": {
+        "fluid/coordinates": 0,
+        "fluid/velocity": 0,
+        "fluid/pressure": 0,
+        "fluid/momentum_residual": 0
+      },
+      "diagnostics": {
+        "fluid_step": 0,
+        "time": 0,
+        "residual": 0,
+        "time_order": 0,
+        "evaluation_time": 0,
+        "velocity_l2_error": 0,
+        "divergence_l2": 0,
+        "pressure_drop": 0,
+        "inlet_flow": 0,
+        "outlet_flow": 0
+      }
+    },
+    "new": {
+      "fields": {
+        "fluid/coordinates": 0,
+        "fluid/velocity": 0,
+        "fluid/pressure": 0,
+        "fluid/momentum_residual": 0
+      },
+      "diagnostics": {
+        "fluid_step": 0,
+        "time": 0,
+        "residual": 0,
+        "time_order": 0,
+        "evaluation_time": 0,
+        "velocity_l2_error": 0,
+        "divergence_l2": 0,
+        "pressure_drop": 0,
+        "inlet_flow": 0,
+        "outlet_flow": 0
+      }
+    },
+    "base_to_new": {
+      "fields": {
+        "fluid/coordinates": 0,
+        "fluid/velocity": 0,
+        "fluid/pressure": 0,
+        "fluid/momentum_residual": 0
+      },
+      "diagnostics": {
+        "fluid_step": 0,
+        "time": 0,
+        "snes_iterations": 0,
+        "residual": 0,
+        "time_order": 0,
+        "evaluation_time": 0,
+        "velocity_l2_error": 0,
+        "divergence_l2": 0,
+        "pressure_drop": 0,
+        "inlet_flow": 0,
+        "outlet_flow": 0
+      },
+      "faster": {
+        "physics": 4,
+        "linear": 3,
+        "assembly": 7,
+        "solve": 4,
+        "setup": 2,
+        "finalize": 5,
+        "monitor": 0,
+        "PCSetUp": 3,
+        "PCApply": 4,
+        "MatLUFactorNum": 3,
+        "element": 7,
+        "wall": 5
+      }
+    }
+  },
+  "hybrid": {
+    "base": {
+      "fields": {
+        "fluid/coordinates": 0,
+        "fluid/velocity": 0,
+        "fluid/pressure": 0,
+        "fluid/momentum_residual": 0
+      },
+      "diagnostics": {
+        "fluid_step": 0,
+        "time": 0,
+        "residual": 0,
+        "time_order": 0,
+        "evaluation_time": 0,
+        "velocity_l2_error": 0,
+        "divergence_l2": 0,
+        "pressure_drop": 0,
+        "inlet_flow": 0,
+        "outlet_flow": 0
+      }
+    },
+    "new": {
+      "fields": {
+        "fluid/coordinates": 0,
+        "fluid/velocity": 0,
+        "fluid/pressure": 0,
+        "fluid/momentum_residual": 0
+      },
+      "diagnostics": {
+        "fluid_step": 0,
+        "time": 0,
+        "residual": 0,
+        "time_order": 0,
+        "evaluation_time": 0,
+        "velocity_l2_error": 0,
+        "divergence_l2": 0,
+        "pressure_drop": 0,
+        "inlet_flow": 0,
+        "outlet_flow": 0
+      }
+    },
+    "base_to_new": {
+      "fields": {
+        "fluid/coordinates": 0,
+        "fluid/velocity": 0,
+        "fluid/pressure": 0,
+        "fluid/momentum_residual": 0
+      },
+      "diagnostics": {
+        "fluid_step": 0,
+        "time": 0,
+        "snes_iterations": 0,
+        "residual": 0,
+        "time_order": 0,
+        "evaluation_time": 0,
+        "velocity_l2_error": 0,
+        "divergence_l2": 0,
+        "pressure_drop": 0,
+        "inlet_flow": 0,
+        "outlet_flow": 0
+      },
+      "faster": {
+        "physics": 5,
+        "linear": 2,
+        "assembly": 6,
+        "solve": 5,
+        "setup": 5,
+        "finalize": 6,
+        "monitor": 0,
+        "PCSetUp": 2,
+        "PCApply": 1,
+        "MatLUFactorNum": 2,
+        "element": 6,
+        "wall": 6
+      }
+    }
+  },
+  "transient": {
+    "base": {
+      "fields": {
+        "fluid/coordinates": 0,
+        "fluid/velocity": 0,
+        "fluid/pressure": 0,
+        "fluid/momentum_residual": 0
+      },
+      "diagnostics": {
+        "fluid_step": 0,
+        "time": 0,
+        "residual": 0,
+        "time_order": 0,
+        "evaluation_time": 0,
+        "velocity_l2_error": 0,
+        "divergence_l2": 0,
+        "pressure_drop": 0,
+        "inlet_flow": 0,
+        "outlet_flow": 0
+      }
+    },
+    "new": {
+      "fields": {
+        "fluid/coordinates": 0,
+        "fluid/velocity": 0,
+        "fluid/pressure": 0,
+        "fluid/momentum_residual": 0
+      },
+      "diagnostics": {
+        "fluid_step": 0,
+        "time": 0,
+        "residual": 0,
+        "time_order": 0,
+        "evaluation_time": 0,
+        "velocity_l2_error": 0,
+        "divergence_l2": 0,
+        "pressure_drop": 0,
+        "inlet_flow": 0,
+        "outlet_flow": 0
+      }
+    },
+    "base_to_new": {
+      "fields": {
+        "fluid/coordinates": 0,
+        "fluid/velocity": 0,
+        "fluid/pressure": 0,
+        "fluid/momentum_residual": 0
+      },
+      "diagnostics": {
+        "fluid_step": 0,
+        "time": 0,
+        "snes_iterations": 0,
+        "residual": 0,
+        "time_order": 0,
+        "evaluation_time": 0,
+        "velocity_l2_error": 0,
+        "divergence_l2": 0,
+        "pressure_drop": 0,
+        "inlet_flow": 0,
+        "outlet_flow": 0
+      },
+      "faster": {
+        "physics": 3,
+        "linear": 2,
+        "assembly": 5,
+        "solve": 3,
+        "setup": 4,
+        "finalize": 5,
+        "monitor": 0,
+        "PCSetUp": 2,
+        "PCApply": 1,
+        "MatLUFactorNum": 3,
+        "element": 7,
+        "wall": 3
+      }
+    }
+  }
+}

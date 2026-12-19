@@ -64,6 +64,13 @@ def verify_wall_support(run, base):
     four, _, log = run.solve('support-four', cfg, 4, ['-snes_test_jacobian'])
     ratios = [float(v) for v in re.findall(r'\|\|J - Jfd\|\|_F/\|\|J\|\|_F\s*=\s*([\deE.+-]+)', log)]
     assert ratios and max(ratios) < 1e-6 and error(four, two) < 2e-9
+    vector = copy.deepcopy(cfg)
+    vector['fsi']['domains']['wall_supports'][0]['normal_only'] = False
+    run.solve('support-restart-direction', vector, 2, ['-restart', checkpoint],
+              fail='Checkpoint mesh/partition/physics mismatch')
+    full_one, _, _ = run.solve('support-vector-one', vector, 1)
+    full_two, _, _ = run.solve('support-vector-two', vector, 2)
+    assert error(full_one, full_two) < 2e-9 and error(full_two, two) > 1e-10
     cfg['fsi']['domains']['wall_supports'][0]['damping'] = 16
     run.solve('support-restart-change', cfg, 2, ['-restart', checkpoint], fail='Checkpoint mesh/partition/physics mismatch')
     cfg['fsi']['domains']['wall_supports'] = [dict(tag=14, damping=15)]

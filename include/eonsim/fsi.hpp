@@ -28,8 +28,34 @@ struct RcrStage {
         if(!std::isfinite(offset)||!std::isfinite(total_impedance)||!(total_impedance>0))
             throw std::runtime_error("Nonfinite RCR stage relation");
     }
+    // Exact convolution of linear Q over dt. b-w and w weight old and new flow.
+    static std::array<double,2> weights(double z) {
+        if(!(z>0)||!std::isfinite(z)) throw std::runtime_error("Invalid RCR relaxation step");
+        const double b=-std::expm1(-z);
+        const double w=z<1.e-4?z*(.5+z*(-1./6+z*(1./24-z/120))):1.-b/z;
+        return {b,w};
+    }
+    double previous_flow=0.,capacitor_offset=0.;
+    bool endpoint=false;
+    void use_endpoint(const RcrOutlet& o,double pc0,double q0,double dt,double af) {
+        if(!(af>0&&af<=1)||o.moving_plane_axis>=0||o.distal_pressure_time)
+            throw std::runtime_error("Invalid endpoint RCR port or stage");
+        const double rd=o.distal_resistance,rp=o.proximal_resistance;
+        const auto [b,w]=weights(dt/(rd*o.compliance));
+        // Q1=Q0+(Qs-Q0)/af. The monolithic traction is P1, the flux is Qs.
+        previous_flow=q0;
+        endpoint=true;
+        capacitance_impedance=rd*w/af;
+        capacitor_offset=pc0+(o.distal_pressure-pc0)*b+rd*(b-w/af)*q0;
+        offset=capacitor_offset+rp*(1-1/af)*q0;
+        total_impedance=capacitance_impedance+rp/af;
+        rate_offset=((1-1/af)*q0-(capacitor_offset-o.distal_pressure)/rd)/o.compliance;
+        rate_impedance=(1/af-capacitance_impedance/rd)/o.compliance;
+        if(!std::isfinite(offset)||!std::isfinite(total_impedance)||!(total_impedance>0))
+            throw std::runtime_error("Invalid endpoint RCR impedance");
+    }
     double flow(double outlet_pressure) const { return (outlet_pressure-offset)/total_impedance; }
-    double capacitor_pressure(double outlet_pressure) const { return std::fma(capacitance_impedance,flow(outlet_pressure),offset); }
+    double capacitor_pressure(double outlet_pressure) const { return std::fma(capacitance_impedance,flow(outlet_pressure),endpoint?capacitor_offset:offset); }
     // Subtracting nearly equal absolute capacitor pressures before dividing by dt loses the rate on short steps.
     double capacitor_rate(double outlet_pressure) const { return static_cast<double>(rate_offset+rate_impedance*flow(outlet_pressure)); }
 };

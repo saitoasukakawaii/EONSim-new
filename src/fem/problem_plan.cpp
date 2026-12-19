@@ -29,10 +29,12 @@ void emit_problem_plan(MPI_Comm comm,const MeshPartition& mesh,const ProblemPlan
     MPI_Allreduce(&count,&lo,1,MPI_INT,MPI_MIN,comm);MPI_Allreduce(&count,&hi,1,MPI_INT,MPI_MAX,comm);
     if(lo!=hi)throw std::runtime_error("Prepared field schemas disagree across ranks");
     global.resize(local.size());MPI_Allreduce(local.data(),global.data(),count,MPI_INT64_T,MPI_SUM,comm);
-    std::array<GlobalId,5> types{},all_types{}; // Tri3, Quad4, Tet4, Hex8, Prism6.
+    std::array<GlobalId,2+volume_types.size()> types{},all_types{};
     if(mesh.topological_dimension==2)for(const auto& c:mesh.cells2)++types[c.vertices==3?0:1];
-    else if(mesh.general3d)for(const auto& c:mesh.cells3)++types[c.vertices==4?2:(c.vertices==8?3:4)];
-    else types[2]=mesh.cells.size();
+    else {
+        const auto counts=volume_counts(mesh);
+        for(std::size_t i=0;i<counts.size();++i)types[2+i]=counts[i];
+    }
     MPI_Allreduce(types.data(),all_types.data(),types.size(),MPI_INT64_T,MPI_SUM,comm);
     if(rank)return;
     std::ostringstream s;s<<std::setprecision(17);
@@ -40,13 +42,23 @@ void emit_problem_plan(MPI_Comm comm,const MeshPartition& mesh,const ProblemPlan
      <<",\"native_entry\":"<<quote(plan.native_entry)<<",\"ranks\":"<<ranks
      <<",\"mesh\":{\"dimension\":"<<mesh.topological_dimension<<",\"nodes\":"<<mesh.global_nodes
      <<",\"cells\":"<<mesh.global_cells<<",\"fingerprint\":"<<quote(std::to_string(mesh.fingerprint))<<",\"cell_types\":{";
-    const char* names[]={"Tri3","Quad4","Tet4","Hex8","Prism6"};bool first=true;
-    for(std::size_t i=0;i<all_types.size();++i)if(all_types[i]){if(!first)s<<',';first=false;s<<quote(names[i])<<':'<<all_types[i];}
+    std::string volume_basis;
+    bool first=true;
+    for(std::size_t i=0;i<all_types.size();++i)if(all_types[i]) {
+        if(!first)s<<',';
+        first=false;
+        s<<quote(i<2?(i==0?"Tri3":"Quad4"):volume_types[i-2].name)<<':'<<all_types[i];
+        if(i>=2) {
+            if(!volume_basis.empty())volume_basis+=", ";
+            volume_basis+=volume_types[i-2].basis;
+        }
+    }
     s<<"}},\"fields\":[";
     for(std::size_t i=0;i<plan.fields.size();++i) {
         if(i)s<<',';
         const auto& field=plan.fields[i];
-        s<<"{\"name\":"<<quote(field.name)<<",\"basis\":"<<quote(field.basis)<<",\"components\":"<<field.components<<",\"dofs\":"<<global[i]<<'}';
+        s<<"{\"name\":"<<quote(field.name)<<",\"basis\":"<<quote(field.native_volume_basis?volume_basis:field.basis)
+         <<",\"components\":"<<field.components<<",\"dofs\":"<<global[i]<<'}';
     }
     const auto n=plan.fields.size();
     s<<"],\"constraints\":"<<global[n]<<",\"graph_entries\":"<<global[n+1]<<",\"boundary_facets\":"<<global[n+2]

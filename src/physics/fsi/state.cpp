@@ -228,6 +228,8 @@ static std::vector<double> fsi_signature_values(const Config& config,bool Elasti
     if(bdf2) signature_values.insert(signature_values.end(),{20501.,2.});
     if(alpha) signature_values.insert(signature_values.end(),{20501.,3.,config.time_integration.rho_infinity});
     if(f.svfsi_time_integration) signature_values.push_back(20520.);
+    if(f.endpoint_rcr) signature_values.push_back(20532.);
+    if(f.residual_vms) signature_values.push_back(20533.);
     if(f.stabilization_tau) signature_values.insert(signature_values.end(),{20503.,*f.stabilization_tau});
     if(f.stabilization_time_scale) signature_values.insert(signature_values.end(),{20512.,*f.stabilization_time_scale});
     if(f.regular_tet_stabilization) signature_values.insert(signature_values.end(),{20514.,1.});
@@ -239,6 +241,8 @@ static std::vector<double> fsi_signature_values(const Config& config,bool Elasti
     if(f.mesh_diffusion_power)signature_values.insert(signature_values.end(),{20541.,*f.mesh_diffusion_power});
     if(f.mesh_diffusion_tensor){signature_values.push_back(20542.);signature_values.insert(signature_values.end(),f.mesh_diffusion_tensor->begin(),f.mesh_diffusion_tensor->end());}
     if(f.backflow_stabilization>0) signature_values.insert(signature_values.end(),{20519.,f.backflow_stabilization});
+    if(f.backflow_on_rcr&&f.backflow_stabilization>0&&!f.domains.rcr_outlets.empty())
+        signature_values.push_back(20529.);
     if(f.grad_div_viscosity>0) signature_values.insert(signature_values.end(),{20509.,f.grad_div_viscosity});
     for(const auto& outlet:outlets) signature_values.insert(signature_values.end(),{20511.,double(outlet.tag),outlet.proximal_resistance,
         outlet.distal_resistance,outlet.compliance,outlet.distal_pressure,outlet.initial_capacitor_pressure});
@@ -251,7 +255,7 @@ static std::vector<double> fsi_signature_values(const Config& config,bool Elasti
     }
     for(const auto& [tag,support]:supports)
         if(support.stiffness>0||support.damping>0)
-            signature_values.insert(signature_values.end(),{20510.,double(tag),support.stiffness,support.damping});
+            signature_values.insert(signature_values.end(),{support.normal_only?20510.:20528.,double(tag),support.stiffness,support.damping});
     if(!config.time_control.events.empty()) {
         signature_values.push_back(20502.);
         signature_values.insert(signature_values.end(),config.time_control.events.begin(),config.time_control.events.end());
