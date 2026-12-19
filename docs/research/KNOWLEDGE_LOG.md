@@ -1232,3 +1232,7 @@ with changing numeric values in verify_pc_plan.
 ## 2026-12-15 | Snapshot evidence tools
 
 Snapshot evidence tools (2babf4b). Use scripts/svfsi_restart_evidence.py together with scripts/audit_svfsi_convergence.py. Native record identity and residual acceptance are separate checks. Synthetic tests passed, no reference solver rerun.
+
+## 2026-12-19 | M94 cofactor audit
+
+The [M94 draft](../../website/drafts/svfsi-nhk-m94-consistent-tangent.md) now distinguishes the cofactor calculation in `b5b9c8c` from the existing four-node comparison. See [the audit instructions](data/fsi-qual-01/weak-form/README.md). Review the contribution of inertia and the effect of retaining FP64 global accumulation before drawing any conclusion about the archived B80 result.

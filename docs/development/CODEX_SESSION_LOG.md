@@ -1,5 +1,17 @@
 # EONSim Codex Session Log
 
+## 2026-12-19 | Integration of PRs #194 through #200
+
+The GitHub executable attached to the old micromamba tag no longer matched the pinned SHA-256. The conda-forge 2.10.0-0 archive supplied the exact original binary. In #194 (`d931805`), `scripts/cloud/restore.sh` now checks the archive before extraction and verifies the original binary digest. The local bootstrap test rejected a damaged archive and reproduced the cached executable byte for byte. The [Release run](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/50458297542) verified a clean restoration.
+
+The combined preview at Git tree `6df8d6b0a4eeebce8eafba1753f0a903ca77aa28` includes the RCR and VMS derivatives, mapped cells, pressure diagnostics, frozen Schur replay, grad-div and the optional M94 cofactor audit. We checked that the original benchmark files and tests survived all overlays. A policy test caught missing coverage for extracted FSI modules and shared configuration inputs. Extending the paths retained the existing rules and brought the selector tests to 50/50. The incremental command `python scripts/cloud/selection.py --base 80640a6 --selection incremental --offline --output build/review-plan.json` ran 26 Python scripts in Windows. Two extended precision cases and four process-group cases skipped there were exercised on Linux.
+
+The combined WSL build used the PETSc 3.23.7 Release lock with OpenBLAS and one thread per process. All 35 focused tests passed with the filter below. The PR checks on GitHub separately select the affected contracts for each base and head. The local pass does not replace those checks.
+
+```sh
+ctest --test-dir build/release --output-on-failure -j 4 -R '^(case_schema|pc_plan_mpi[124]|fsi_svfsi_grad_div|fsi_svfsi_time_integration|fsi_metric_stabilization|nonlinear_acceptance|nonlinear_acceptance_mpi|pipe3d_frozen_schur_mpi2|frozen_owner_exchange_mpi[124]|fsi_element_jacobian|solid_element_jacobian|hex_solid_element_jacobian|fluid_element_jacobian|hex_fluid_element_jacobian|adaptive_pc_mpi[124]|matrix_free_mpi[124]|fluid_verification|fsi_coo_verification|advanced_fsi_pc|fsi_branched_rcr|fsi_moving_plane_rcr|fsi_pressure_state|elastic_fsi_verification|hyperelastic_verification|nonmatching_fsi|generic_ale_verification|hex_mechanics_verification)$'
+```
+
 ## 2026-12-19 | Isolated svFSI grad-div coefficient
 
 The first three historical commits are shared with #198. Ported the final coefficient to the current metric kernel and preserved the VMS law, current-history derivatives, checkpoint signature and MPI configuration checks. A redundant local test variable failed the first combined build. Replaced the duplicate with a VMS incompatibility test. In the integrated PETSc 3.23.7 Release preview, `ctest --test-dir build/release -R '^(case_schema|fsi_svfsi_time_integration|fsi_metric_stabilization|fsi_svfsi_grad_div|pc_plan_mpi[124])$' --output-on-failure` passed 7/7. A follow-up `tests/verify_fsi_metric.py` run with the same executable measured a 1.12e-14 maximum difference between 1 and 2 ranks and refused a mismatched restart and partial assembly.
@@ -2635,3 +2647,7 @@ At ec4df8c the weak bundle suite passed 9 tests. In job 1277 all 12 current and 
 ## 2026-12-15 | Snapshot evidence tools
 
 Recovered 11 files from 5d86e3f at 2babf4b. Ran python -B -X utf8 tests/test_NAME.py for pressure_tube_audit (11), svfsi_convergence (7), svfsi_export (7), svfsi_restart_evidence (16) and womersley_reference (3). All 44 cases passed in the checkout.
+
+## 2026-12-19 | M94 cofactor audit
+
+Compared `b5b9c8c` with `80640a6`. The first six commits are already represented by #126. The forward endpoint check in `1a8b661` and its cancellation test also match #126. Kept the newer FSI solver and verification history. Reintroduced the independent cofactor calculation as an explicit mode while preserving the ALE interface lift. In WSL, `python3 docs/research/data/fsi-qual-01/weak-form/test_verify.py -v` passed four manufactured checks. The eight selected `tests/test_async_fsi_*.py` files covered 67 tests, including two in `python3 -m unittest discover -s tests -p test_async_fsi_spectral.py`. Windows NumPy has 52 explicit mantissa bits, so two extended tests skipped there and the unavailable-mode guard passed. No B80 production capture was rerun.

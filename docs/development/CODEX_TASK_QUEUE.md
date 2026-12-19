@@ -1326,3 +1326,7 @@ Before applying the row audit to a new partition, check the state lift, row orde
 ## 2026-12-15 | Snapshot evidence tools
 
 Keep 5d86e3f until remaining solver ports are reconciled. The 44 tests at 2babf4b do not qualify a production trajectory or the optional VTK reader.
+
+## 2026-12-19 | M94 cofactor audit
+
+Recovered the optional cofactor audit and its synthetic regression. A comparison on the authenticated B80 capture still requires the original inputs. Retain the recorded row failures until that case has independent evidence.

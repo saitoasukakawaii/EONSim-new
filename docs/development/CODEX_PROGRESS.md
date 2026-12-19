@@ -1426,3 +1426,7 @@ Offline same-correction action attribution is available for an independently ver
 ## 2026-12-15 | Snapshot evidence tools
 
 The pressure tube generator, field audit, native svFSI export, convergence/restart checks and analytic Womersley reference from 5d86e3f passed their 44 local tests at 2babf4b.
+
+## 2026-12-19 | M94 cofactor audit
+
+The independent weak-form verifier now offers an explicit `--cofactor-wall` audit recovered from `b5b9c8c`. It keeps the wall time lift, inertia, relative displacement gradient and M94 inverse transpose in extended precision. The default and the prior extended-wall comparison remain available. Production assembly and acceptance thresholds are unchanged.

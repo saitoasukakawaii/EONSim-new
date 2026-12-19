@@ -9,6 +9,7 @@ from tempfile import TemporaryDirectory
 import unittest
 
 import numpy as np
+import verify
 
 
 def make_case(directory):
@@ -37,7 +38,6 @@ def make_case(directory):
 class FourVectorGate(unittest.TestCase):
     @unittest.skipUnless(np.finfo(np.longdouble).nmant > 52, "requires extended precision")
     def test_extended_wall_still_rejects_wrong_action(self):
-        import verify
         with TemporaryDirectory() as folder:
             directory = Path(folder)
             make_case(directory)
@@ -50,6 +50,52 @@ class FourVectorGate(unittest.TestCase):
                     verify.Protocol(**settings["protocol"]), 4, False, extended_wall=True)
                 self.assertEqual(result["passed"], expected)
 
+    def test_cofactor_mode_requires_extended_precision_and_is_exclusive(self):
+        with self.assertRaisesRegex(ValueError, "Choose one"):
+            verify.make_batches({}, None, None, 1, extended_wall=True, cofactor_wall=True)
+        with TemporaryDirectory() as folder:
+            directory = Path(folder)
+            make_case(directory)
+            settings = json.loads((directory / "settings.json").read_text())
+            data, _ = verify.bundle(directory / "input.npz", 1, settings["expected_counts"])
+            p = verify.weak.Physics(**settings["physics"])
+            args = (data, np.zeros(1), p, 4)
+            if np.finfo(np.longdouble).nmant <= 52:
+                with self.assertRaisesRegex(ValueError, "extended precision unavailable"):
+                    verify.make_batches(*args, cofactor_wall=True)
+                return
+            reference = verify.make_batches(*args)
+            batches = verify.make_batches(*args, cofactor_wall=True)
+            for baseline, current in zip(reference, batches):
+                np.testing.assert_array_equal(baseline.local, current.local)
+                if current.kind != "solid_tets":
+                    np.testing.assert_array_equal(baseline.apply(baseline.local), current.apply(current.local))
+                    continue
+                for value in current.args:
+                    self.assertEqual(value.dtype, np.longdouble)
+                self.assertEqual(current.apply(current.local).dtype, np.longdouble)
+
+    @unittest.skipUnless(np.finfo(np.longdouble).nmant > 52, "requires extended precision")
+    def test_cofactor_m94_translation_and_complex_step(self):
+        # A nonsymmetric affine deformation tests both the determinant and
+        # inverse transpose. The translated increment 2^-48 is lost in FP64.
+        p = verify.weak.Physics(1, 1, 1, 1, 1, 1, 3, 1, 6, 12, .3, 1, 0, 2, .4)
+        xyz = np.vstack((np.zeros(3), np.eye(3)))[None, ...]
+        det, grad = verify.weak.tetrahedron(xyz)
+        volume = verify.weak.volume(det)
+        old = np.zeros_like(xyz)
+        direction = np.arange(12).reshape(xyz.shape) / 16
+        affine = np.array([[.125, 0., .25], [.25, .125, -.0625], [0., .5, .25]])
+        for displacement in (xyz @ affine, xyz * 2.**-48):
+            shifted = displacement.astype(np.longdouble) + 4096
+            for v in (old, 1j*1e-28*direction):
+                expected = verify.weak.solid(v, p, volume, grad, old, displacement, 1.)
+                actual = verify.weak.solid(v, p, volume, grad, old, shifted, 1., cofactor=True)
+                np.testing.assert_allclose(actual.real, expected.real, rtol=2e-14, atol=1e-29)
+                np.testing.assert_allclose(actual.imag / 1e-28, expected.imag / 1e-28, rtol=2e-14, atol=1e-15)
+        with self.assertRaisesRegex(ValueError, "Nonpositive solid"):
+            verify.weak.solid(old, p, volume, grad, old, -2*xyz, 1., cofactor=True)
+
     def test_wrong_operator_action_fails_even_when_the_equation_passes(self):
         verifier = Path(__file__).resolve().with_name("verify.py")
         with TemporaryDirectory() as name:
@@ -57,17 +103,22 @@ class FourVectorGate(unittest.TestCase):
             make_case(directory)
             # Only the opposite wall vertex can move tangentially. At F=I,
             # R=rho*V/10=0.1 and J=rho*V/10+mu*V=1.1 for that row.
-            for dut, expected in ((.1, 0), (4.1, 1)):
-                with self.subTest(dut=dut):
+            modes = ([], ["--cofactor-wall"]) if np.finfo(np.longdouble).nmant > 52 else ([],)
+            for flags in modes:
+                for dut, expected in ((.1, 0), (4.1, 1)):
                     capture = b"".join(struct.pack(">iid", 1211214, 1, value)
                                        for value in (0., .1, 1/11, dut))
                     (directory / "four.petsc").write_bytes(capture)
                     process = subprocess.run([
                         sys.executable, str(verifier), "--bundle", "input.npz", "--capture", "four.petsc",
-                        "--settings", "settings.json", "--output", "result.json", "--assemble",
+                        "--settings", "settings.json", "--output", "result.json", "--assemble", *flags,
                     ], cwd=directory, capture_output=True, text=True, check=False)
                     self.assertEqual(process.returncode, expected, process.stderr)
                     result = json.loads((directory / "result.json").read_text(encoding="utf-8"))
+                    if flags:
+                        self.assertEqual(result["wall_arithmetic"], "cofactor_longdouble")
+                    else:
+                        self.assertNotIn("wall_arithmetic", result)
                     self.assertTrue(result["independent_passed"])
                     self.assertTrue(result["independent_csr"]["passed"])
                     self.assertEqual(result["dut_cross_check"]["agrees"], expected == 0)
