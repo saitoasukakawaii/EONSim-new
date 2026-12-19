@@ -30,6 +30,10 @@ struct WallSupportFace {
     Tri3Topology::Nodal<int> nodes;
     TriangleGeometry geometry; ///< Normal and area in the reference configuration.
     double stiffness, damping;
+    bool normal_only=true;
+    double projector(int i,int j) const {
+        return normal_only?geometry.normal[i]*geometry.normal[j]:double(i==j);
+    }
     /// d_stage = reference_displacement + displacement_dt * velocity.
     /// A supplied solid element receives the internal restoring residual and optional velocity tangent.
     WallSupportBalance evaluate(const Tet4Vector::State<double>& reference_displacement,

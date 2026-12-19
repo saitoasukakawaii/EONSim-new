@@ -1,0 +1,197 @@
+#pragma once
+/** @file Common total-Lagrangian solid integration on prepared 3D volume cells. */
+#include "eonsim/solid_element.hpp"
+#include "eonsim/volume_fe.hpp"
+#include "eonsim/time_step.hpp"
+#include <cmath>
+#include <stdexcept>
+#include <string>
+#include <type_traits>
+
+namespace eonsim {
+/** Gmsh node order, SI coordinates. Retain only the FE map and unit-density
+ * consistent mass. The same mass drives transient steps and endpoint recovery. */
+template<class T> class MappedSolidGeometry {
+public:
+    explicit MappedSolidGeometry(const std::array<Point,T::nodes>& coordinates);
+    const auto& coordinates() const { return volume_.coordinates; }
+    const auto& volume_geometry() const { return volume_; }
+    double mass(int a,int b) const { return mass_[T::nodes*a+b]; }
+private:
+    VolumeGeometry<T> volume_;
+    std::array<double,T::nodes*T::nodes> mass_{};
+};
+template<class T>
+using SolidGeometry=std::conditional_t<T::affine,VolumeGeometry<T>,MappedSolidGeometry<T>>;
+template<class T>
+SolidGeometry<T> make_solid_geometry(const std::array<Point,T::nodes>& xyz) {
+    if constexpr(T::affine) return make_volume_geometry<T>(xyz);
+    else return MappedSolidGeometry<T>(xyz);
+}
+
+inline double solid_mass(const Tet4Geometry& g,double density,int a,int b) {
+    return density*g.volume*Tet4Topology::mass_weight(a,b);
+}
+template<class T>
+double solid_mass(const MappedSolidGeometry<T>& g,double density,int a,int b) {
+    return density*g.mass(a,b);
+}
+
+namespace solid_detail {
+template<class T>
+const VolumeGeometry<T>& volume(const SolidGeometry<T>& g) {
+    if constexpr(T::affine) return g;
+    else return g.volume_geometry();
+}
+// The affine material law evaluates the single exact deformation gradient
+// and checks its determinant. Preserve the direct-action arithmetic there.
+inline void prepare_gradient(const Tet4Geometry&,Tet4Vector::State<double>&,bool) {}
+template<class T>
+void prepare_gradient(const MappedSolidGeometry<T>& g,std::array<double,3*T::nodes>& d,bool finite_strain) {
+    // Remove the common translation before forming gradients. A translation
+    // alone leaves the entire previously certified reference Jacobian intact.
+    bool changed=false;
+    for(int i=0;i<3;++i) {
+        const double shift=d[i];
+        for(int a=0;a<T::nodes;++a) {
+            d[3*a+i]-=shift;
+            changed|=d[3*a+i]!=0.;
+        }
+    }
+    if(!finite_strain || !changed) return;
+    // A local inversion near a corner can escape all volume Gauss points.
+    auto deformed=g.coordinates();
+    for(int a=1;a<T::nodes;++a) for(int i=0;i<3;++i) deformed[a][i]+=d[3*a+i];
+    try { validate_volume_geometry<T>(deformed); }
+    catch(const std::runtime_error& error) {
+        throw StepRejected(std::string("Invalid solid deformation: ")+error.what());
+    }
+}
+
+// Material response and element assembly share the same physical gradient and
+// total-Lagrangian chain, regardless of the interpolation used by the FE layer.
+template<bool Tangent>
+inline auto solid_response(Space3::Tensor<double> grad,
+    const SolidParameters& p,double lambda,double mu)
+{
+    using Response=std::conditional_t<Tangent,HyperelasticResponse,SolidPiola>;
+    if(p.law!=SolidLaw::linear) {
+        if constexpr(!Tangent) {
+            return neo_hookean_piola(grad,p.young,p.poisson,p.law,nullptr);
+        } else {
+            if(p.law==SolidLaw::nhk_m94)
+                return nhk_m94_from_displacement_gradient(grad,p.young,p.poisson,true);
+            if(p.law!=SolidLaw::neo_hookean) throw std::runtime_error("Unsupported solid law");
+            for(int i=0;i<3;++i) grad[Space3::index(i,i)]+=1.;
+            return neo_hookean(grad,p.young,p.poisson,true);
+        }
+    }
+    Response material;
+    const double trace=grad[0]+grad[4]+grad[8];
+    for(int i=0;i<3;++i) for(int J=0;J<3;++J) {
+        const auto ij=Space3::index(i,J);
+        const double stress=mu*(grad[ij]+grad[Space3::index(J,i)])+(i==J?lambda*trace:0.);
+        material.first_piola[ij]=stress;
+        material.energy+=.5*stress*grad[ij];
+    }
+    return material;
+}
+
+// On an affine Tet4, project the constitutive factors onto the four gradients
+// once. Mass, energy, residual and finite-value checks stay in the common driver.
+SolidPiola affine_material_tangent(SolidElement& e,const Tet4Geometry& g,
+    const SolidParameters& p,const Space3::Tensor<double>& grad,double chain,double lambda,double mu);
+
+template<class T>
+using State=typename NodalLayout<T,3>::template State<double>;
+
+template<class T> struct SolidResidual {
+    State<T> residual{};
+    double strain_energy=0,kinetic_energy=0;
+};
+
+/** Assemble the physical momentum, optional tangent and two energies.
+ * Static x is displacement. Dynamic x is stage velocity with two distinct
+ * chain factors for the rate and displacement. The reference data never mutate.
+ */
+template<class T,bool Tangent>
+auto evaluate(const SolidGeometry<T>& g,const SolidParameters& p,
+    const State<T>& x,const State<T>& dn,const State<T>& vn)
+{
+    using L=NodalLayout<T,3>;
+    if(!(p.young>0 && p.poisson>-1 && p.poisson<.5 && p.density>0 && p.dt>=0 && p.displacement_dt>=0) ||
+       !std::isfinite(p.young+p.poisson+p.density+p.dt+p.displacement_dt))
+        throw std::runtime_error("Invalid solid material/time parameters");
+    const double mu=p.young/(2*(1+p.poisson));
+    const double lambda=p.young*p.poisson/((1+p.poisson)*(1-2*p.poisson));
+    const double chain=p.dt>0?(p.displacement_dt>0?p.displacement_dt:p.dt):1.;
+    State<T> d{};
+    for(int i=0;i<L::dofs;++i) {
+        d[i]=p.dt>0?dn[i]+chain*x[i]:x[i];
+        if(!std::isfinite(d[i])) throw std::runtime_error("Nonfinite solid displacement");
+    }
+    prepare_gradient(g,d,p.law!=SolidLaw::linear);
+
+    // A residual callback and an endpoint evaluation never materialize a
+    // dense element matrix. Both paths run the same quadrature and checks.
+    std::conditional_t<Tangent,SolidElementResult<T>,SolidResidual<T>> e;
+    for_each_gradient_point<T>(volume<T>(g),[&](const auto& q) {
+        Space3::Tensor<double> grad{};
+        for(int a=0;a<L::nodes;++a) for(int i=0;i<3;++i) for(int J=0;J<3;++J)
+            grad[Space3::index(i,J)]+=d[L::dof(a,i)]*q.gradient[a][J];
+        const auto material=[&] {
+            if constexpr(T::affine && Tangent) return affine_material_tangent(e,g,p,grad,chain,lambda,mu);
+            else return solid_response<Tangent>(grad,p,lambda,mu);
+        }();
+        e.strain_energy+=q.weight*material.energy;
+        for(int a=0;a<L::nodes;++a) for(int i=0;i<3;++i) {
+            const int row=L::dof(a,i);
+            for(int J=0;J<3;++J)
+                e.residual[row]+=q.weight*material.first_piola[Space3::index(i,J)]*q.gradient[a][J];
+            if constexpr(Tangent && !T::affine) for(int b=0;b<L::nodes;++b) for(int k=0;k<3;++k) {
+                double stiffness=0;
+                if(p.law==SolidLaw::linear)
+                    stiffness=linear_elastic_stiffness(q.gradient[a],q.gradient[b],i,k,lambda,mu);
+                else for(int J=0;J<3;++J) for(int K=0;K<3;++K)
+                    stiffness+=q.gradient[a][J]*material.tangent[Space3::derivative(i,J,k,K)]*q.gradient[b][K];
+                e.tangent[L::matrix(row,L::dof(b,k))]+=chain*q.weight*stiffness;
+            }
+        }
+    });
+    if(p.dt>0) for(int a=0;a<L::nodes;++a) for(int i=0;i<3;++i) for(int b=0;b<L::nodes;++b) {
+        const double mass=solid_mass(g,p.density,a,b);
+        const int row=L::dof(a,i),col=L::dof(b,i);
+        e.residual[row]+=mass*(x[col]-vn[col])/p.dt;
+        e.kinetic_energy+=.5*mass*x[row]*x[col];
+        if constexpr(Tangent) e.tangent[L::matrix(row,col)]+=mass/p.dt;
+    }
+    if(!std::isfinite(e.strain_energy)||!std::isfinite(e.kinetic_energy))
+        throw std::runtime_error("Nonfinite solid energy");
+    for(double r:e.residual) if(!std::isfinite(r)) throw std::runtime_error("Nonfinite solid residual");
+    if constexpr(Tangent) {
+        bool finite=true;
+        for(double k:e.tangent) finite&=std::isfinite(k);
+        if(!finite) throw std::runtime_error("Nonfinite solid tangent");
+    }
+    return e;
+}
+
+// ABI-facing callers still receive a zero matrix when they ask for the residual.
+template<class T>
+SolidElementResult<T> integrate(const SolidGeometry<T>& g,const SolidParameters& p,
+    const State<T>& x,const State<T>& dn,const State<T>& vn,bool compute_tangent)
+{
+    if(compute_tangent) return evaluate<T,true>(g,p,x,dn,vn);
+    const auto r=evaluate<T,false>(g,p,x,dn,vn);
+    return {r.residual,{},r.strain_energy,r.kinetic_energy};
+}
+} // namespace solid_detail
+
+/** Shared mapped-cell entry for all supported nonaffine nodal spaces. */
+template<class T>
+SolidElementResult<T> solid_element(const MappedSolidGeometry<T>& g,const SolidParameters& p,
+    const solid_detail::State<T>& x,const solid_detail::State<T>& dn,
+    const solid_detail::State<T>& vn,bool compute_tangent=true) {
+    return solid_detail::integrate<T>(g,p,x,dn,vn,compute_tangent);
+}
+} // namespace eonsim

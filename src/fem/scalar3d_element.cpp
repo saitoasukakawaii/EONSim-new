@@ -10,6 +10,9 @@ using Matrix=std::array<Point,3>;
 const CellTopology3D tet{
     4,4,{{{0,0,0},{1,0,0},{0,1,0},{0,0,1}}},
     {{{1,2,3,0},{0,3,2,0},{0,1,3,0},{0,2,1,0}}},{{3,3,3,3}}};
+const CellTopology3D pyramid{
+    5,5,{{{0,0,0},{1,0,0},{1,1,0},{0,1,0},{.5,.5,1}}},
+    {{{0,3,2,1},{0,1,4,0},{1,2,4,0},{2,3,4,0},{3,0,4,0}}},{{4,3,3,3,3}}};
 const CellTopology3D prism{
     6,5,{{{0,0,0},{1,0,0},{0,1,0},{0,0,1},{1,0,1},{0,1,1}}},
     {{{0,2,1,0},{3,4,5,0},{0,1,4,3},{1,2,5,4},{2,0,3,5}}},{{3,3,4,4,4}}};
@@ -29,23 +32,7 @@ struct Mapped { Scalar3DPoint point; Matrix jacobian{}; double determinant=0; };
 Mapped map_point(const std::array<Point,8>& x,int vertices,const Point& reference) {
     const auto basis=tabulate_scalar3d(vertices,reference);
     Mapped mapped;
-    mapped.point.position=x[0];mapped.point.value=basis.value;
-    for(int a=1;a<vertices;++a)for(int i=0;i<3;++i) {
-        const double dx=x[a][i]-x[0][i];
-        mapped.point.position[i]+=basis.value[a]*dx;
-        for(int j=0;j<3;++j)mapped.jacobian[i][j]+=basis.gradient[a][j]*dx;
-    }
-    const auto& j=mapped.jacobian;
-    const Matrix cofactor{{cross(j[1],j[2]),cross(j[2],j[0]),cross(j[0],j[1])}};
-    mapped.determinant=dot(j[0],cofactor[0]);
-    if(!(mapped.determinant>0)||!std::isfinite(mapped.determinant))
-        throw std::runtime_error("Scalar 3D Jacobian must be positive and finite");
-    for(int a=0;a<vertices;++a)for(int i=0;i<3;++i) {
-        mapped.point.gradient[a][i]=dot(cofactor[i],basis.gradient[a])/mapped.determinant;
-        if(!std::isfinite(mapped.point.gradient[a][i]))throw std::runtime_error("Non-finite scalar 3D gradient");
-    }
-    for(double value:mapped.point.position)if(!std::isfinite(value))
-        throw std::runtime_error("Non-finite scalar 3D mapped point");
+    mapped.determinant=map_volume_basis(x,vertices,basis,mapped.point,&mapped.jacobian,nullptr);
     return mapped;
 }
 
@@ -92,6 +79,25 @@ Interval determinant(const IntervalMatrix& j) {
     return j[0][0]*(j[1][1]*j[2][2]-j[1][2]*j[2][1])
           -j[0][1]*(j[1][0]*j[2][2]-j[1][2]*j[2][0])
           +j[0][2]*(j[1][0]*j[2][1]-j[1][1]*j[2][0]);
+}
+// x = (1-t) B(r,s) + t A. The chart collapses at t=1, so certify the
+// scaled determinant det(B_r,B_s,A-B) instead. For bilinear B the scalar
+// triple product is bilinear in (r,s) and is bounded by its four corner
+// values. The two cyclic edges at each corner give the same orientation.
+void certify_pyramid(const std::array<Point,8>& x) {
+    double scale=0;
+    for(int a=1;a<5;++a)for(int i=0;i<3;++i)scale=std::max(scale,std::abs(x[a][i]-x[0][i]));
+    const double threshold=128*std::numeric_limits<double>::epsilon()*scale*scale*scale;
+    for(int a=0;a<4;++a) {
+        IntervalMatrix j{};
+        for(int i=0;i<3;++i) {
+            const auto edge=[&](int b){return Interval(x[b][i])-Interval(x[a][i]);};
+            j[i]={edge((a+1)%4),edge((a+3)%4),edge(4)};
+        }
+        const auto range=determinant(j);
+        if(!(range.lo>threshold)||!std::isfinite(range.hi))
+            throw std::runtime_error("Pyramid5 requires a positive, well-resolved scaled Jacobian");
+    }
 }
 template<std::size_t N>
 Interval jacobian_bound(const std::array<Point,8>& x,int vertices,const std::array<Point,N>& corners) {
@@ -142,9 +148,10 @@ void certify_prism(const std::array<Point,8>& x,const std::array<Point,3>& trian
 
 const CellTopology3D& cell_topology3d(int vertices) {
     if(vertices==4)return tet;
+    if(vertices==5)return pyramid;
     if(vertices==6)return prism;
     if(vertices==8)return hex;
-    throw std::runtime_error("Scalar 3D supports Tet4, Prism6 and Hex8 only");
+    throw std::runtime_error("Scalar 3D supports Tet4, Pyramid5, Prism6 and Hex8 only");
 }
 Scalar3DBasis tabulate_scalar3d(int vertices,const Point& p) {
     (void)cell_topology3d(vertices);
@@ -154,6 +161,15 @@ Scalar3DBasis tabulate_scalar3d(int vertices,const Point& p) {
     if(vertices==4) {
         basis.value={1-r-s-t,r,s,t};
         basis.gradient={{{-1,-1,-1},{1,0,0},{0,1,0},{0,0,1}}};
+    } else if(vertices==5) {
+        const std::array<double,4> base{{(1-r)*(1-s),r*(1-s),r*s,(1-r)*s}};
+        const std::array<double,4> dr{{s-1,1-s,s,-s}},ds{{r-1,-r,r,1-r}};
+        for(int a=0;a<4;++a) {
+            basis.value[a]=(1-t)*base[a];
+            basis.gradient[a]={(1-t)*dr[a],(1-t)*ds[a],-base[a]};
+        }
+        basis.value[4]=t;
+        basis.gradient[4]={0,0,1};
     } else if(vertices==6) {
         const std::array<double,3> lambda{{1-r-s,r,s}};
         const std::array<std::array<double,2>,3> derivative{{{{-1,-1}},{{1,0}},{{0,1}}}};
@@ -174,6 +190,12 @@ void validate_scalar3d_geometry(const std::array<Point,8>& x,int vertices) {
     const auto& topology=cell_topology3d(vertices);
     for(int a=0;a<vertices;++a)for(double value:x[a])if(!std::isfinite(value))
         throw std::runtime_error("Scalar 3D geometry requires finite coordinates");
+    if(vertices==5) {
+        certify_pyramid(x);
+        // The apex has a single nodal value but no unique physical gradient.
+        for(int a=0;a<4;++a)(void)map_point(x,vertices,topology.reference[a]);
+        return;
+    }
     for(int a=0;a<vertices;++a)(void)map_point(x,vertices,topology.reference[a]);
     int budget=4096;
     if(vertices==8)certify_hex(x,{0,0,0},{1,1,1},0,budget);
@@ -181,33 +203,63 @@ void validate_scalar3d_geometry(const std::array<Point,8>& x,int vertices) {
     else if(!certified(jacobian_bound(x,4,std::array<Point,1>{{{0,0,0}}}),0,budget))
         throw std::runtime_error("Scalar 3D Tet4 Jacobian is too ill-conditioned to certify");
 }
-Scalar3DQuadrature make_scalar3d_quadrature(const std::array<Point,8>& x,int vertices) {
-    validate_scalar3d_geometry(x,vertices);
-    Scalar3DQuadrature result;result.dofs=vertices;std::size_t slot=0;
+namespace {
+template<class Work> void visit_reference_rule(int vertices,Work work) {
     for(int i=0;i<4;++i)for(int j=0;j<4;++j)for(int k=0;k<4;++k) {
         Point p{gauss_x[i],gauss_x[j],gauss_x[k]};double weight=gauss_w[i]*gauss_w[j]*gauss_w[k];
         if(vertices==6) {p[1]*=1-p[0];weight*=1-p[0];}
         else if(vertices==4) {p[2]*=(1-p[0])*(1-p[1]);p[1]*=1-p[0];weight*=(1-gauss_x[i])*(1-gauss_x[i])*(1-gauss_x[j]);}
+        work(p,weight);
+    }
+}
+} // namespace
+template<class Topology>
+Scalar3DVolumeRule<Topology>::Scalar3DVolumeRule() {
+    std::size_t slot=0;
+    visit_reference_rule(nodes,[&](const Point& p,double weight) {
+        points_[slot++]={tabulate_scalar3d(nodes,p),weight};
+    });
+}
+template class Scalar3DVolumeRule<Tet4Topology>;
+template class Scalar3DVolumeRule<Pyramid5Topology>;
+template class Scalar3DVolumeRule<Prism6Topology>;
+template class Scalar3DVolumeRule<Hex8Topology>;
+
+Scalar3DQuadrature make_scalar3d_quadrature(const std::array<Point,8>& x,int vertices) {
+    validate_scalar3d_geometry(x,vertices);
+    Scalar3DQuadrature result;result.dofs=vertices;std::size_t slot=0;
+    visit_reference_rule(vertices,[&](const Point& p,double weight) {
         const auto mapped=map_point(x,vertices,p);
         auto& point=result.points[slot++];point=mapped.point;point.weight=weight*mapped.determinant;
         if(!(point.weight>0)||!std::isfinite(point.weight))throw std::runtime_error("Scalar 3D integration weight must be positive and finite");
-    }
+    });
     return result;
 }
 Scalar3DTraceQuadrature make_scalar3d_trace_quadrature(const std::array<Point,8>& x,int vertices,int face) {
     const auto& topology=cell_topology3d(vertices);
     if(face<0||face>=topology.faces)throw std::runtime_error("Invalid scalar 3D local face");
+    if(vertices==5)certify_pyramid(x);
     Scalar3DTraceQuadrature result;result.dofs=vertices;std::size_t slot=0;
     for(int i=0;i<4;++i)for(int j=0;j<4;++j) {
         double r=gauss_x[i],s=gauss_x[j],weight=gauss_w[i]*gauss_w[j];
         const int count=topology.face_vertices[face];
-        std::array<double,4> shape{},dr{},ds{};
-        if(count==3) {s*=1-r;weight*=1-r;shape={1-r-s,r,s,0};dr={-1,1,0,0};ds={-1,0,1,0};}
-        else {shape={(1-r)*(1-s),r*(1-s),r*s,(1-r)*s};dr={s-1,1-s,s,-s};ds={r-1,-r,r,1-r};}
         Point reference{},reference_r{},reference_s{};
-        for(int a=0;a<count;++a)for(int d=0;d<3;++d) {
-            const double value=topology.reference[topology.face_nodes[face][a]][d];
-            reference[d]+=shape[a]*value;reference_r[d]+=dr[a]*value;reference_s[d]+=ds[a]*value;
+        if(vertices==5&&count==3) {
+            // A side is a whole cube face. Its mapped edge already contracts
+            // by (1-s) towards the apex, so no second Duffy factor is needed.
+            const auto& a=topology.reference[topology.face_nodes[face][0]];
+            const auto& b=topology.reference[topology.face_nodes[face][1]];
+            reference_r={b[0]-a[0],b[1]-a[1],0};
+            reference_s={0,0,1};
+            reference={a[0]+r*reference_r[0],a[1]+r*reference_r[1],s};
+        } else {
+            std::array<double,4> shape{},dr{},ds{};
+            if(count==3) {s*=1-r;weight*=1-r;shape={1-r-s,r,s,0};dr={-1,1,0,0};ds={-1,0,1,0};}
+            else {shape={(1-r)*(1-s),r*(1-s),r*s,(1-r)*s};dr={s-1,1-s,s,-s};ds={r-1,-r,r,1-r};}
+            for(int a=0;a<count;++a)for(int d=0;d<3;++d) {
+                const double value=topology.reference[topology.face_nodes[face][a]][d];
+                reference[d]+=shape[a]*value;reference_r[d]+=dr[a]*value;reference_s[d]+=ds[a]*value;
+            }
         }
         const auto mapped=map_point(x,vertices,reference);
         auto& point=result.points[slot++];static_cast<Scalar3DPoint&>(point)=mapped.point;

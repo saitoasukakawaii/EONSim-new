@@ -1,0 +1,78 @@
+Test project build/release
+      Start 175: fluid_coo_verification
+ 1/33 Test #175: fluid_coo_verification ...........   Passed   13.60 sec
+      Start 166: fsi_pressure_state
+      Start 190: domains_verification
+      Start 202: fluid_verification
+ 2/33 Test #202: fluid_verification ...............   Passed    1.69 sec
+      Start 196: hyperelastic_verification
+ 3/33 Test #196: hyperelastic_verification ........   Passed    1.66 sec
+      Start 197: elastic_fsi_verification
+ 4/33 Test #197: elastic_fsi_verification .........   Passed    1.07 sec
+      Start 198: rigid_fsi_verification
+ 5/33 Test #198: rigid_fsi_verification ...........   Passed    0.58 sec
+      Start  44: matrix_free_mpi1
+ 6/33 Test  #44: matrix_free_mpi1 .................   Passed    0.16 sec
+      Start  78: adaptive_pc_mpi1
+ 7/33 Test  #78: adaptive_pc_mpi1 .................   Passed    0.20 sec
+      Start 144: fsi_element_jacobian
+ 8/33 Test #144: fsi_element_jacobian .............   Passed    0.08 sec
+      Start 148: hex_fluid_element_jacobian
+ 9/33 Test #148: hex_fluid_element_jacobian .......   Passed    0.01 sec
+      Start 147: fluid_element_jacobian
+10/33 Test #147: fluid_element_jacobian ...........   Passed    0.00 sec
+11/33 Test #190: domains_verification .............   Passed    6.35 sec
+      Start 152: hex_pipe_verification
+12/33 Test #152: hex_pipe_verification ............   Passed    4.83 sec
+      Start 150: hex_mechanics_verification
+13/33 Test #166: fsi_pressure_state ...............   Passed   13.32 sec
+      Start  19: nonmatching_fsi
+14/33 Test #150: hex_mechanics_verification .......   Passed    4.32 sec
+      Start 155: generic_ale_verification
+15/33 Test  #19: nonmatching_fsi ..................   Passed    4.20 sec
+      Start 178: fluid_element_report
+16/33 Test #155: generic_ale_verification .........   Passed    3.43 sec
+      Start 137: fsi_metric_stabilization
+17/33 Test #178: fluid_element_report .............   Passed    2.78 sec
+      Start  15: fluid_stabilization_time
+18/33 Test #137: fsi_metric_stabilization .........   Passed    2.72 sec
+      Start 153: generic_fluid_verification
+19/33 Test  #15: fluid_stabilization_time .........   Passed    2.48 sec
+      Start 221: meshopt_fsi_nonlinear
+20/33 Test #153: generic_fluid_verification .......   Passed    2.35 sec
+      Start 222: meshopt_fsi_tensor
+21/33 Test #221: meshopt_fsi_nonlinear ............   Passed    1.77 sec
+      Start 151: hex_boundary_verification
+22/33 Test #222: meshopt_fsi_tensor ...............   Passed    1.21 sec
+      Start  45: matrix_free_mpi2
+23/33 Test  #45: matrix_free_mpi2 .................   Passed    0.18 sec
+      Start  80: adaptive_pc_mpi2
+24/33 Test #151: hex_boundary_verification ........   Passed    0.87 sec
+25/33 Test  #80: adaptive_pc_mpi2 .................   Passed    0.15 sec
+      Start 176: fsi_coo_verification
+26/33 Test #176: fsi_coo_verification .............   Passed    8.66 sec
+      Start 162: fluid_alpha_verification
+27/33 Test #162: fluid_alpha_verification .........   Passed    8.67 sec
+      Start 165: ale_alpha_verification
+28/33 Test #165: ale_alpha_verification ...........   Passed    8.26 sec
+      Start 174: fluid_time_verification
+29/33 Test #174: fluid_time_verification ..........   Passed    4.38 sec
+      Start 164: ale_time_verification
+30/33 Test #164: ale_time_verification ............   Passed    4.12 sec
+      Start  12: fluid_lu_reuse
+31/33 Test  #12: fluid_lu_reuse ...................   Passed    2.03 sec
+      Start  46: matrix_free_mpi4
+32/33 Test  #46: matrix_free_mpi4 .................   Passed    0.18 sec
+      Start  82: adaptive_pc_mpi4
+33/33 Test  #82: adaptive_pc_mpi4 .................   Passed    0.15 sec
+
+100% tests passed out of 33
+
+Label Time Summary:
+core           = 240.35 sec*proc (21 tests)
+mpi-failure    =   1.23 sec*proc (3 tests)
+rank-1         = 299.26 sec*proc (29 tests)
+rank-2         = 299.46 sec*proc (26 tests)
+rank-4         = 165.57 sec*proc (8 tests)
+
+Total Test time (real) =  75.62 sec

@@ -233,7 +233,7 @@ void observe_history_linearization(MPI_Comm comm,const Stage& a,const std::vecto
                 if(!a.f.domains.wall_supports.empty())for(std::size_t k=a.support_offsets.at(e);k<a.support_offsets.at(e+1);++k){
                     const auto& face=a.support_faces[k].face;
                     for(int i=0;i<3;++i)for(int j=0;j<3;++j)for(int c=0;c<3;++c)for(int d=0;d<3;++d){
-                        double v=face.geometry.area*Tri3Topology::mass_weight(i,j)*face.stiffness*face.geometry.normal[c]*face.geometry.normal[d];
+                        double v=face.geometry.area*Tri3Topology::mass_weight(i,j)*face.stiffness*face.projector(c,d);
                         add(rows[active.index(face.nodes[i],Layout::structure_offset+c)],map.refd(nodes[face.nodes[j]],d),v);
                     }
                 }

@@ -1,5 +1,58 @@
 # EONSim Knowledge Log
 
+## 2026-12-19 | Pressure row provenance
+
+The [pressure ownership draft](../../website/drafts/pressure-owner-projection.md) records a reproducible mapping check from `acfd802` through `356b9a5`. Synthetic MPI coverage does not establish a performance benefit.
+
+## 2026-12-19 | Frozen pressure ownership replay
+
+The [pressure ownership draft](../../website/drafts/pressure-owner-projection.md) now records a synthetic check for the diagnostic in `a35ae1f`. The exchange counts and independent tridiagonal oracle distinguish overlap input from restricted output. Reproduction commands and limits are in the [session log](../development/CODEX_SESSION_LOG.md). There is no speedup claim.
+## 2026-12-19 | Current-geometry velocity derivatives and factor reuse
+
+The [draft](../../website/drafts/flow-fsi-kernels.md) at `cfa8fcc` explains which mapped values can be shared, how the moving-grid columns differ from fixed-geometry velocity derivatives, and how CPU AIJ monitoring differs from adaptive reuse. [Release evidence](../development/FLOW_FSI_PERFORMANCE.md) covers 33 checks and seven small single-core cases compared with `cf243c0`. [Paired data](data/flow-fsi-kernels/optimized-runs.csv) and [per-field deltas](data/flow-fsi-kernels/optimized-comparisons.json) support the timing and consistency claims. Review low-hit-rate cache memory, pressure-face action preparation and PC behaviour on larger distributed problems before publication. Draft only.
+
+## 2026-12-19 | Static finite-element kernels and measured solve cost
+
+Source `0d7f51e` against `34c2907`. [Draft](../../website/drafts/fe-specialization.md) links local operator identities to the implemented specialization boundaries. [Verification and timings](../development/FE_SPECIALIZATION.md) cover 31 distinct Release checks, first-round and final measurements and a byte comparison of output fields. [Paired measurements](data/fe-specialization/paired.json) include all eight cases. Scaling and stable flow speedups remain unverified.
+
+## 2026-12-18 | Native volume integration and mixed mechanics
+
+Source `86b0939`. [Draft](../../website/drafts/volume-fe-dispatch.md) explains topology batches, affine moments, the scaled Pyramid5 Jacobian, cyclic Prism6 numbering and the derivative of stabilization at zero. [Commands and limits](../development/VOLUME_FE.md) and [evidence](data/volume-fe/verification.json) include the 46 selected PETSc 3.23.7 Release tests and paired single-core measurements. Mixed-mesh verification covers standalone models and prescribed motion. Monolithic FSI remains Tet4. Draft only.
+
+Review before publication should examine pressure convergence on anisotropic mixed meshes, quadrature sensitivity near the collapsed vertex and time spent in the linear solver at larger problem sizes. The draft separates mathematical derivations, source implementation, small-mesh verification and measured single-core timings. No multi-node scaling or mixed FSI result is available.
+
+## 2026-12-18 | Mapped Hex8 flow and mechanics
+
+[Draft](../../website/drafts/hex8-mechanics.md) at 4c6ad91 derives the inverse-map correction to the viscous strong residual and the reaction correction after pressure normalization. [Numerical evidence](data/hex8-mechanics/verification.json) covers tangents, warped boundaries, pipe refinement, elastic extension and same-partition restart. Review sensitivity to anisotropy before extending conclusions to thin layers. No scaling claim.
+
+## 2026-12-16 | Compact structural correction and reference reuse
+
+[Redundant columns in balanced Schwarz](../../website/drafts/closed-schwarz-levels.md) documents the exact identity, numerical safeguards, PETSc event interpretation and the boundary between historical timing and physical evidence. Code 7033ee1. Draft only.
+
+## 2026-12-16 | Endpoint RCR, residual VMS and verified Krylov corrections
+
+[Endpoint pressure, residual VMS and Schwarz costs](../../website/drafts/endpoint-rcr-vms-and-schwarz.md) covers the discrete impedance, pressure derivatives, bounded structure projection, verified Krylov variants and timing limits for de0e452. Draft only.
+
+## 2026-12-16 | Structural scaling and RCR face selection
+
+[Structure and boundary checks](../../website/drafts/structural-scaling-and-outlet-backflow.md) records strong scaling, Robin projection, separate RCR backflow, and the evidence boundary for case-specific endpoint and VMS experiments. See [wall support](../development/FSI_WALL_SUPPORT.md) and [port backflow](../development/FSI_RCR_BACKFLOW.md).
+
+## 2026-12-16 | Propagating reuse through nested PETSc PCs
+
+[Checking spectral solves against reuse requests](../../website/drafts/nested-fieldsplit-reuse.md) — benchmark draft for 2450c4a. Compares two matched pairs on one 32-rank partition, including actual EPSSolve counts. Repartitioning and longer histories remain unverified.
+
+## 2026-12-16 | Pressure trace Schur and structural domain decomposition
+
+[Pressure trace reduction and balanced structure](../../website/drafts/nodal-trace-pressure-hpddm.md) — draft for 8dab2ac. Derives the reduced load and a pressure error decomposition. Describes cached backsolve, the private FieldSplit vector, and separate structural and HPDDM coarse budgets. Dense algebra and linkage only.
+
+## 2026-12-16 | Bounded balanced solid PC
+
+[Structure error modes and double-sided projection](../../website/drafts/bounded-balanced-solid-pc.md) — draft for 7acdc70. Provides a right-preconditioned residual identity, software contracts and dense reference checks. Distributed action and time to convergence remain open.
+
+## 2026-12-16 | Tet4 assembly and bounded correction
+
+[Tet4 tangent contraction and balanced projection](../../website/drafts/tet4-tangents-and-balanced-projection.md) — draft for 4f5d3a7. Local tensor checks and dense algebra support the identities. The packed correction has no distributed implementation or measured speedup.
+
 ## 2026-12-15 | Tube launcher and script inventory
 
 The launcher must check both a complete success line and the return code. A successful launcher can still leave ranks in separate process groups. See tests/test_rigid_tube.py at a9c160a.

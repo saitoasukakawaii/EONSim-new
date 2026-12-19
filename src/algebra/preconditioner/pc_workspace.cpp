@@ -9,8 +9,8 @@ namespace {
 using SmallBlock=std::array<PetscScalar,16>;
 // Invert only a 1--4 component local block, using pivoted elimination.
 // The inverse is needed for sparse matrix products, never for the physical solve.
-bool invert_small(PetscInt n,SmallBlock& a,SmallBlock& h,bool equilibrate) {
-    if(n<1||n>4) return false;
+template<int n>
+bool invert_block(SmallBlock& a,SmallBlock& h,bool equilibrate) {
     double scale=0;
     for(PetscInt i=0;i<n*n;++i) {
         if(!std::isfinite(a[i])) return false;
@@ -40,15 +40,20 @@ bool invert_small(PetscInt n,SmallBlock& a,SmallBlock& h,bool equilibrate) {
         PetscInt pivot=k;
         for(PetscInt i=k+1;i<n;++i) if(std::abs(a[i*n+k])>std::abs(a[pivot*n+k])) pivot=i;
         if(std::abs(a[pivot*n+k])<=32*std::numeric_limits<double>::epsilon()*scale) return false;
-        for(PetscInt j=0;j<n;++j) {
-            std::swap(a[k*n+j],a[pivot*n+j]);
-            std::swap(h[k*n+j],h[pivot*n+j]);
+        // In [A | H], future pivots read only the trailing columns of A.
+        // Column k supplies the elimination factors once. Earlier columns
+        // are dead scratch. Keep every column of H and its arithmetic order.
+        if(k!=pivot) {
+            for(PetscInt j=k;j<n;++j) std::swap(a[k*n+j],a[pivot*n+j]);
+            for(PetscInt j=0;j<n;++j) std::swap(h[k*n+j],h[pivot*n+j]);
         }
         const double diagonal=a[k*n+k];
-        for(PetscInt j=0;j<n;++j) { a[k*n+j]/=diagonal; h[k*n+j]/=diagonal; }
+        for(PetscInt j=k+1;j<n;++j) a[k*n+j]/=diagonal;
+        for(PetscInt j=0;j<n;++j) h[k*n+j]/=diagonal;
         for(PetscInt i=0;i<n;++i) if(i!=k) {
             const double factor=a[i*n+k];
-            for(PetscInt j=0;j<n;++j) { a[i*n+j]-=factor*a[k*n+j]; h[i*n+j]-=factor*h[k*n+j]; }
+            for(PetscInt j=k+1;j<n;++j) a[i*n+j]-=factor*a[k*n+j];
+            for(PetscInt j=0;j<n;++j) h[i*n+j]-=factor*h[k*n+j];
         }
     }
     if(equilibrate) for(PetscInt i=0;i<n;++i) for(PetscInt j=0;j<n;++j) {
@@ -56,6 +61,15 @@ bool invert_small(PetscInt n,SmallBlock& a,SmallBlock& h,bool equilibrate) {
         h[i*n+j]=static_cast<PetscScalar>(static_cast<long double>(h[i*n+j])/columns[i]/rows[j]);
     }
     return std::all_of(h.begin(),h.begin()+n*n,[](double v){return std::isfinite(v);});
+}
+bool invert_small(PetscInt n,SmallBlock& a,SmallBlock& h,bool equilibrate) {
+    switch(n) {
+        case 1: return invert_block<1>(a,h,equilibrate);
+        case 2: return invert_block<2>(a,h,equilibrate);
+        case 3: return invert_block<3>(a,h,equilibrate);
+        case 4: return invert_block<4>(a,h,equilibrate);
+        default: return false;
+    }
 }
 } // namespace
 // The root graph and index sets are immutable for a NonlinearSystem. Retain
@@ -89,7 +103,9 @@ struct NodalSchur {
     MPI_Comm comm;
     bool mixed_fluid;
     PetscOwner<IS,ISDestroy> first_block,second_block;
-    PetscOwner<Mat,MatDestroy> b,c,d,h,hb,chb,p;
+    PetscOwner<Mat,MatDestroy> b,c,d,h,hb,chb,p,ch;
+    bool trace_only=false;
+    std::unique_ptr<NodalSchur> trace;
     // The plan owns compact indices. Keep one packed private copy for
     // translation to root rows, without a heap allocation per node.
     struct ReadBlock {
@@ -98,9 +114,10 @@ struct NodalSchur {
     };
     std::vector<ReadBlock> groups;
     std::vector<PetscScalar> inverse_values;
-    NodalSchur(MPI_Comm communicator,const PcBlock& node):comm(communicator),mixed_fluid(node.nodal_structure_schur) {
+    NodalSchur(MPI_Comm communicator,const PcBlock& node,bool wall=false):
+        comm(communicator),mixed_fluid(node.nodal_structure_schur),trace_only(wall) {
         const auto& child=node.children.at(0);
-        const auto& compact=mixed_fluid?child.fluid_groups:child.velocity_groups;
+        const auto& compact=wall?node.trace_groups:(mixed_fluid?child.fluid_groups:child.velocity_groups);
         groups.reserve(compact.size());
         for(const auto& indices:compact) {
             auto& block=groups.emplace_back();
@@ -112,10 +129,12 @@ struct NodalSchur {
         PetscBool profile=PETSC_FALSE;
         EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-pc_nodal_events",&profile,nullptr));
         if(profile) events.enable(mixed_fluid);
-        const auto& first=node.children.at(0).root_rows;
+        const auto& first=wall?node.trace_rows:child.root_rows;
         const auto& second=node.children.at(1).root_rows;
         EONSIM_PETSC(ISCreateGeneral(comm,first.size(),first.data(),PETSC_COPY_VALUES,first_block.put()));
         EONSIM_PETSC(ISCreateGeneral(comm,second.size(),second.data(),PETSC_COPY_VALUES,second_block.put()));
+        // A flag on the plan makes this collective even on empty trace owners.
+        if(!wall&&node.nodal_trace) trace=std::make_unique<NodalSchur>(comm,node,true);
     }
     void prepare_inverse_pattern(Mat root) {
         // B has the same row ownership as A. Only the local diagonal nodal
@@ -182,13 +201,21 @@ struct NodalSchur {
         events.measure(events.extract,[&]{
             EONSIM_PETSC(MatCreateSubMatrix(root,first_block.get(),second_block.get(),reuse,b.put()));
             EONSIM_PETSC(MatCreateSubMatrix(root,second_block.get(),first_block.get(),reuse,c.put()));
-            EONSIM_PETSC(MatCreateSubMatrix(root,second_block.get(),second_block.get(),reuse,d.put()));
+            if(!trace_only) EONSIM_PETSC(MatCreateSubMatrix(root,second_block.get(),second_block.get(),reuse,d.put()));
         });
         // Group membership, ownership and graph are fixed for this PC plan.
         // Validate and prepare the inverse scatter once, but extract/invert the
         // current nodal values on every requested numerical refresh.
         if(first) events.measure(events.pattern,[&]{prepare_inverse_pattern(root);});
         events.measure(events.invert,[&]{update_inverse(root);});
+        if(trace_only) {
+            // L = D_gamma H_gamma is also needed to project the pressure load.
+            // Do not infer D_gamma from the transpose of the traction block.
+            EONSIM_PETSC(MatMatMult(c.get(),h.get(),reuse,PETSC_DEFAULT,ch.put()));
+            EONSIM_PETSC(MatMatMult(ch.get(),b.get(),reuse,PETSC_DEFAULT,chb.put()));
+            return;
+        }
+        if(trace) trace->update_matrix(root,first);
         events.measure(events.hb,[&]{
             EONSIM_PETSC(MatMatMult(h.get(),b.get(),reuse,PETSC_DEFAULT,hb.put()));
         });
@@ -209,7 +236,8 @@ struct NodalSchur {
             std::copy_n(inverse.data(),n*n,inverse_values.data()+offset);
             offset+=static_cast<std::size_t>(n*n);
         }
-        common_check(comm,valid,mixed_fluid?"singular, nonfinite or incomplete nodal fluid block":
+        common_check(comm,valid,trace_only?"singular, nonfinite or incomplete interface node block":
+                               mixed_fluid?"singular, nonfinite or incomplete nodal fluid block":
                                           "singular, nonfinite or incomplete nodal velocity block");
         // INSERT_VALUES overwrites every prepared slot, so a newly zero
         // off-diagonal cannot retain an inverse from the preceding Jacobian.
@@ -226,7 +254,9 @@ struct NodalSchur {
             EONSIM_PETSC(MatAXPY(p.get(),-1.,chb.get(),SUBSET_NONZERO_PATTERN));
             EONSIM_PETSC(MatAXPY(p.get(),1.,d.get(),SUBSET_NONZERO_PATTERN));
         }
-        if(mixed_fluid) {
+        if(trace) EONSIM_PETSC(MatAXPY(p.get(),-1.,trace->chb.get(),
+            first?DIFFERENT_NONZERO_PATTERN:SUBSET_NONZERO_PATTERN));
+        if(mixed_fluid||trace) {
             bool finite=true;
             PetscInt begin,end;
             EONSIM_PETSC(MatGetOwnershipRange(p.get(),&begin,&end));
@@ -236,12 +266,14 @@ struct NodalSchur {
                 for(PetscInt j=0;j<count;++j) finite=finite&&std::isfinite(values[j]);
                 EONSIM_PETSC(MatRestoreRow(p.get(),row,&count,&columns,&values));
             }
-            common_check(comm,finite,"nonfinite nodal structure Schur approximation");
+            common_check(comm,finite,trace?"nonfinite trace Schur approximation":"nonfinite nodal structure Schur approximation");
         }
     }
 };
 
 Mat SchurCache::nodal_inverse(const PcBlock& node) const { return nodal.at(&node)->h.get(); }
+Mat SchurCache::nodal_backsolve(const PcBlock& node) const { return nodal.at(&node)->hb.get(); }
+Mat SchurCache::trace_load(const PcBlock& node) const { return nodal.at(&node)->trace->ch.get(); }
 
 void SchurCache::set_preconditioner(MPI_Comm comm,PC pc,const PcBlock& node,Mat root_matrix,PcSchurUpdates* updates) {
     if(node.pressure_schur) {

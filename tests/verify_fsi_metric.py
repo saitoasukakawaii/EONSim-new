@@ -34,13 +34,17 @@ def verify(executable, mpi, work):
     resumed,_,_=run.solve('restart',cfg,2,['-restart',checkpoint])
     result['variable_restart_difference']=error(baseline,resumed)
     if result['variable_restart_difference']>=2e-9:raise ValueError('Metric restart changed the endpoint')
-    for name,change in (('model',dict(stabilization_model='volume')),('time',dict(stabilization_time_scale=.004))):
+    for name,change in (('model',dict(stabilization_model='volume')),
+                        ('vms',dict(stabilization_model='svfsi_vms')),
+                        ('time',dict(stabilization_time_scale=.004))):
         changed=copy.deepcopy(cfg)
         changed['fsi'].update(change)
         run.solve('restart-'+name,changed,2,['-restart',checkpoint],fail='Checkpoint mesh/partition/physics mismatch')
     for name,change,reason in (
             ('tau',dict(stabilization_tau=.025),'computes both'),('div',dict(grad_div_viscosity=0.),'computes both'),
-            ('unknown',dict(stabilization_model='other'),'requires volume or regular_tet')):
+            ('vms-tau',dict(stabilization_model='svfsi_vms',stabilization_tau=.025),'svfsi_vms computes both'),
+            ('vms-div',dict(stabilization_model='svfsi_vms',grad_div_viscosity=0.),'svfsi_vms computes both'),
+            ('unknown',dict(stabilization_model='other'),'requires volume or regular_tet or svfsi_vms')):
         invalid=copy.deepcopy(cfg)
         invalid['fsi'].update(change)
         case=work/('invalid-'+name+'.json')

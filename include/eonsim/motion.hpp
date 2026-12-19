@@ -12,7 +12,8 @@ struct RigidParameters { double mass=1,damping=.1,stiffness=10; };
 double rigid_residual(const RigidParameters& p,const RigidState& accepted,double dt,double velocity,double force,double displacement_dt=0);
 /// 给定外力的闭式 BE 步，与未来单体刚体行使用同一离散。
 RigidState rigid_step(const RigidParameters& p,const RigidState& accepted,double dt,double force);
-/// collective。节点优先 xyz 约束仅 owned，单位 m；参考几何不变，返回 owned+ghost 位移。
+/// Collective vector Laplace extension on a conforming Tet4/Pyramid5/Prism6/Hex8 reference mesh.
+/// Supply owned xyz constraints in metres. Returns node-major owned+ghost values.
 std::vector<double> extend_mesh(MPI_Comm comm,const MeshPartition& reference,
     const std::vector<PetscInt>& dofs,const std::vector<double>& prescribed,const SolverConfig& solver);
 }
