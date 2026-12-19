@@ -1,5 +1,13 @@
 # EONSim Codex Session Log
 
+## 2026-12-19 | FE specialization P0 and P1
+
+Base `34c2907`, local source `0d7f51e8f191c285c49a7970381002391ac97384`. The [study](FE_SPECIALIZATION.md) gives the exact Release flags, filters, problem definitions and timing boundaries. The WSL bootstrap initially read CRLF shell input, then the first source export lacked the case schema required by CMake. Normalizing the environment script and including docs/schema resolved both setup errors. A clean Release build used the existing PETSc 3.23.7 lock. No changes to the providers were needed.
+
+The first 31 selected checks passed. In ten exploratory pairs, Tri3/P2 local assembly took 7.00% longer at the median and Hex setup barely changed. We moved symmetric updates to the end of each zeroed volume matrix, kept cached matrices untouched, shared Q1 geometry basis data and fused the diagonal evaluation with gradient generation. Of 14 affected checks, 13 passed immediately. The remaining scalar_time_reaction fixture refused a nonempty directory before solving. Preserving the first run in another directory and rerunning that check succeeded. The other 17 checks use the first run. All test gates were retained.
+
+The final comparison isolated residual-only flow timings and recorded 16 alternating pairs per case on one logical CPU. The largest change was the 43.39% reduction in mixed 3D scalar volume time. Both pure fluid meshes had higher total solve medians. All compared field and diagnostic differences were zero, including comparisons of the two uninstrumented executables. Separate ALE output also matched. [Draft](../../website/drafts/fe-specialization.md) kept for review. No full-suite, Debug, compatibility or multi-node validation.
+
 ## 2026-12-18 | VOLUME-FE
 
 Base 93bc61b, source `86b09390bbd7dcd995728516e31c5796aac34206`. Replaced repeated whole-equation dispatch with topology batches and common physics terms. The first timing exercise found that revisiting all quadrature points for an affine element increased Tet4 flow kernel time by about 63%. Restored exact affine moments, reused reference tables and removed dense tangent storage from solid residual callbacks. A review exposed a dependence on the first triangular vertex of a Prism6. The metric now includes all three barycentric gradients symmetrically. Added two cyclic permutations and checked all tangent entries. An active tau at zero must preserve its SUPG derivative. A frozen-state residual difference now checks that history lane. Two selection-policy expectations initially missed the new Poisson test. Updated the exact expected sets and added batch coverage assertions.

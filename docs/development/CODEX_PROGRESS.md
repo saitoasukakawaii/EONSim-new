@@ -1,5 +1,9 @@
 # EONSim Codex Development Progress
 
+## 2026-12-19 | FE specialization P0 and P1
+
+Local source `0d7f51e` on `34c2907` specializes scalar volume, trace and tensor work and separates fluid and ALE residual callbacks from tangent evaluation. The [Release study](FE_SPECIALIZATION.md) records 31 distinct selected checks, a 14-test follow-up and 16 measured pairs on each of eight cases. VTU output matched byte for byte in all eight uninstrumented comparisons and a separate ALE case. Mixed first-order scalar solve time fell 36.48%. Pure Tet4 and Hex8 flow solve medians rose 2.14% and 1.90%.
+
 ## 2026-12-18 | VOLUME-FE
 
 Local source `86b0939` adds native Tet4/Pyramid5/Prism6/Hex8 cell batches and Tri3/Quad4 traces for independent mechanics and prescribed ALE. The Poisson and degree-one scalar3d paths preserve all four volume shapes. The new examples use the same 133-cell mesh for four equations. Monolithic FSI retains Tet4 physics. [Verification and commands](VOLUME_FE.md) cover 46 selected PETSc 3.23.7 Release tests, 105 Linux Python checks, mixed refinement and paired measurements against 4c6ad91. No full suite or cluster qualification.

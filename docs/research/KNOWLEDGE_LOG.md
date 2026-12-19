@@ -1,5 +1,9 @@
 # EONSim Knowledge Log
 
+## 2026-12-19 | Static finite-element kernels and measured solve cost
+
+Source `0d7f51e` against `34c2907`. [Draft](../../website/drafts/fe-specialization.md) links local operator identities to the implemented specialization boundaries. [Verification and timings](../development/FE_SPECIALIZATION.md) cover 31 distinct Release checks, first-round and final measurements and a byte comparison of output fields. [Paired measurements](data/fe-specialization/paired.json) include all eight cases. Scaling and stable flow speedups remain unverified.
+
 ## 2026-12-18 | Native volume integration and mixed mechanics
 
 Source `86b0939`. [Draft](../../website/drafts/volume-fe-dispatch.md) explains topology batches, affine moments, the scaled Pyramid5 Jacobian, cyclic Prism6 numbering and the derivative of stabilization at zero. [Commands and limits](../development/VOLUME_FE.md) and [evidence](data/volume-fe/verification.json) include the 46 selected PETSc 3.23.7 Release tests and paired single-core measurements. Mixed-mesh verification covers standalone models and prescribed motion. Monolithic FSI remains Tet4. Draft only.

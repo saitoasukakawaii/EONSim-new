@@ -1,5 +1,9 @@
 # EONSim Codex Task Queue
 
+## 2026-12-19 | FE specialization P0 and P1
+
+Completed locally at `0d7f51e`. [Evidence and reproduction](FE_SPECIALIZATION.md) cover mixed scalar3d, Tri3/Quad4 and P2 assembly, Q2/Q3 partial assembly, fixed flow and prescribed ALE. The two pure-topology flow cases have no demonstrated overall speedup. For further work, measure mapped tangents and the linear solver separately on larger workloads. P2 architecture changes and mixed-topology monolithic FSI remain outside this task.
+
 ## 2026-12-18 | VOLUME-FE
 
 Completed in 86b0939 on 93bc61b. [Four native volume families](VOLUME_FE.md) share geometry, quadrature, flow, solids, prescribed ALE and Poisson assembly. Locked Release passed 46 selected CTests. Preserve the tetrahedral-only monolithic FSI guard until interface projection, coupled geometry derivatives, pressure faces and Jv have independent mapped-cell checks. The measured channel pressure error and Tet4 timing variation remain visible in the report.
