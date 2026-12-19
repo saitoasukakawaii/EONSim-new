@@ -1,5 +1,9 @@
 # EONSim Knowledge Log
 
+## 2026-12-19 | Isolated svFSI grad-div coefficient
+
+The [draft](../../website/drafts/isolated-grad-div.md) explains the specific local ordering and derivative terms restored from `8277b85`, plus the distinction from the full VMS law. Further review should cover sensitivity to vertex ordering and broader flow regimes.
+
 ## 2026-12-19 | Pressure row provenance
 
 The [pressure ownership draft](../../website/drafts/pressure-owner-projection.md) records a reproducible mapping check from `acfd802` through `356b9a5`. Synthetic MPI coverage does not establish a performance benefit.

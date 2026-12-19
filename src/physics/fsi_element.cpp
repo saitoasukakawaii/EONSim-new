@@ -78,6 +78,38 @@ struct PressureColumnData {
     double tau=0;
     Point mean_transport{}; // Cell mean of rho (u-w), zero when convection is disabled.
 };
+// svFSI GETGNN(TET4) takes vertex four as origin. CHECKIEN may exchange
+// the first two vertices; this leaves the three gradient dyads unchanged.
+// div(u) and the test gradient are constant on Tet4, so the original
+// four quadrature contributions use the mean of tauC(q) in fluid_residual.
+template<class S>
+S svfsi_grad_div(const SimplexGeometry<Tet4Topology,S>& geometry,
+    const Tet4Topology::Nodal<Space3::Vector<S>>& relative,double h,double density,double viscosity)
+{
+    S trace{},square{};
+    for(int i=0;i<3;++i) for(int j=0;j<3;++j) {
+        S gij{};
+        for(int a=0;a<3;++a) add_product(gij,geometry.gradients[a][i],geometry.gradients[a][j]);
+        if(i==j) trace+=gij;
+        add_product(square,gij,gij);
+    }
+    const double nu=viscosity/density;
+    const S base=4./(h*h)+36.*nu*nu*square;
+    using std::sqrt;
+    S mean{};
+    for(const auto& point:FluidQuadrature::points) {
+        Space3::Vector<S> transport{};
+        for(int a=0;a<4;++a) for(int i=0;i<3;++i) transport[i]+=point.shape[a]*relative[a][i];
+        S advection{};
+        for(int a=0;a<3;++a) {
+            S projection{};
+            for(int i=0;i<3;++i) add_product(projection,geometry.gradients[a][i],transport[i]);
+            add_product(advection,projection,projection);
+        }
+        mean+=point.weight*density*sqrt(base+advection)/trace;
+    }
+    return mean;
+}
 // Integral mean of the quadratic relative transport speed on an affine P1 cell.
 // The four barycentric gradient dyads give the same metric under any vertex order.
 // Both coefficients remain functions of the current fluid and ALE Newton unknowns.
@@ -192,7 +224,10 @@ auto metric_fluid_residual(const FsiElementData& data,const SimplexGeometry<Tet4
         sum[i]+=relative[a][i];
     }
     const auto value=regular_metric(data,geometry,[&](int a,int i)->const S& {return relative[a][i];},sum.data());
-    const S tau=1/value.inverse_tau,grad_div=value.inverse_tau/value.trace;
+    const S tau=1/value.inverse_tau;
+    const S grad_div=data.svfsi_grad_div_dt>0?
+        svfsi_grad_div(geometry,relative,data.svfsi_grad_div_dt,data.fluid.density,data.fluid.viscosity):
+        value.inverse_tau/value.trace;
     if(evaluated_tau) *evaluated_tau=primal(tau);
     return fluid_residual(geometry,data.fluid,fluid,old,mesh_velocity,tau,grad_div);
 }
@@ -368,6 +403,9 @@ void add_inlet_pressure(const FsiElementData& data,const Tet4Topology::Nodal<Poi
     }
 }
 Tet4Topology::Nodal<Point> current_coordinates(const FsiElementData& data,const Tet4Ale::State<double>& x) {
+    if(!(data.svfsi_grad_div_dt>=0)||!std::isfinite(data.svfsi_grad_div_dt)||
+       (data.svfsi_grad_div_dt>0&&(!(data.regular_metric_dt>0)||data.residual_vms)))
+        throw std::runtime_error("Invalid svFSI grad-div time or incompatible stabilization");
     if(!(data.fluid.dt>0)||!(data.mesh_dt>=0&&data.regular_metric_dt>=0)||!std::isfinite(data.mesh_dt+data.regular_metric_dt)) throw std::runtime_error("FSI requires valid inertia and mesh time coefficients");
     if(data.residual_vms&&(!(data.regular_metric_dt>0)||!data.fluid.convection||!(data.fluid.density>0)))
         throw std::runtime_error("Residual VMS requires transient convective flow with a positive metric step and density");
@@ -785,6 +823,8 @@ void cached_face_action(const FsiElementLinearization& cache,const Tet4Ale::Stat
 }
 
 FsiElementLinearization fsi_prepare_action(const FsiElementData& data,const Tet4Ale::State<double>& x) {
+    if(data.svfsi_grad_div_dt>0)
+        throw std::runtime_error("svFSI grad-div is unsupported in the partial assembly cache");
     if(data.residual_vms) {
         FsiElementLinearization out;
         out.vms_tangent=std::make_shared<Tet4Ale::Matrix<double>>(fsi_element_tangent(data,x));

@@ -1,5 +1,9 @@
 # EONSim Codex Session Log
 
+## 2026-12-19 | Isolated svFSI grad-div coefficient
+
+The first three historical commits are shared with #198. Ported the final coefficient to the current metric kernel and preserved the VMS law, current-history derivatives, checkpoint signature and MPI configuration checks. A redundant local test variable failed the first combined build. Replaced the duplicate with a VMS incompatibility test. In the integrated PETSc 3.23.7 Release preview, `ctest --test-dir build/release -R '^(case_schema|fsi_svfsi_time_integration|fsi_metric_stabilization|fsi_svfsi_grad_div|pc_plan_mpi[124])$' --output-on-failure` passed 7/7. A follow-up `tests/verify_fsi_metric.py` run with the same executable measured a 1.12e-14 maximum difference between 1 and 2 ranks and refused a mismatched restart and partial assembly.
+
 ## 2026-12-19 | Pressure row provenance
 
 The original diagnostic always opened files for a 1,027-row layout and assumed interface labels were present. The integration at `356b9a5` requires an explicit prefix, handles absent labels and agrees on failures across ranks. In a combined PETSc 3.23.7 Release build, `ctest --test-dir build/release -R '^pc_plan_mpi[124]$' --output-on-failure` passed including empty owners, nested row identities and mismatched enablement.

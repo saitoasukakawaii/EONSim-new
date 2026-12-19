@@ -36,10 +36,22 @@ def verify(executable, mpi, work):
     if result['variable_restart_difference']>=2e-9:raise ValueError('Metric restart changed the endpoint')
     for name,change in (('model',dict(stabilization_model='volume')),
                         ('vms',dict(stabilization_model='svfsi_vms')),
+                        ('svfsi-grad-div',dict(svfsi_grad_div=True)),
                         ('time',dict(stabilization_time_scale=.004))):
         changed=copy.deepcopy(cfg)
         changed['fsi'].update(change)
         run.solve('restart-'+name,changed,2,['-restart',checkpoint],fail='Checkpoint mesh/partition/physics mismatch')
+    experiment=copy.deepcopy(cfg)
+    experiment['fsi']['svfsi_grad_div']=True
+    single,_,_=run.solve('grad-div-single',experiment)
+    parallel,_,_=run.solve('grad-div-pair',experiment,2)
+    difference=error(single,parallel)
+    effect=error(baseline,parallel)
+    if not (difference<2e-9 and effect>1e-12):
+        raise ValueError('svFSI grad-div not active or inconsistent across partitions')
+    result['svfsi_grad_div']=dict(field_difference=difference,change_from_regular=effect)
+    run.solve('grad-div-cache',experiment,2,['-fsi_matrix_free','-fsi_partial_assembly'],
+              fail='fsi.svfsi_grad_div does not support -fsi_partial_assembly')
     for name,change,reason in (
             ('tau',dict(stabilization_tau=.025),'computes both'),('div',dict(grad_div_viscosity=0.),'computes both'),
             ('vms-tau',dict(stabilization_model='svfsi_vms',stabilization_tau=.025),'svfsi_vms computes both'),

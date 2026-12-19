@@ -174,6 +174,7 @@ struct FsiConfig {
     FsiDomains domains;
     std::optional<double> stabilization_tau;
     std::optional<double> stabilization_time_scale; ///< Fixed time in the cellwise model, in seconds.
+    bool svfsi_grad_div=false; ///< Replace only the regular-Tet penalty with the four-point svFSI mean.
     bool regular_tet_stabilization=false; ///< Current, permutation-invariant metric for SUPG/PSPG and grad-div.
     bool residual_vms=false; ///< Reference-simplex metric and nonlinear fine-scale stresses.
     bool endpoint_rcr=false; ///< Fixed ports, constant Pd, piecewise linear flux over the step.

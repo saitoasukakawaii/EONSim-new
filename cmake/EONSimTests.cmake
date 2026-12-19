@@ -377,6 +377,12 @@
         --executable $<TARGET_FILE:eonsim> --mpiexec "${MPIEXEC_EXECUTABLE}" --work "${CMAKE_CURRENT_BINARY_DIR}/fsi_inlet")
     set_tests_properties(fsi_inlet PROPERTIES TIMEOUT 600 PROCESSORS 2
         ENVIRONMENT "OMP_NUM_THREADS=1;OPENBLAS_NUM_THREADS=1;MKL_NUM_THREADS=1")
+    add_executable(verify_svfsi_grad_div tests/verify_svfsi_grad_div.cpp)
+    target_link_libraries(verify_svfsi_grad_div PRIVATE eonsim_core)
+    add_test(NAME fsi_svfsi_grad_div COMMAND verify_svfsi_grad_div
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/data/svfsi_grad_div_lumen.tet"
+        "${CMAKE_CURRENT_SOURCE_DIR}/cases/fsi/official_pipe3d_comparison.yaml")
+    set_tests_properties(fsi_svfsi_grad_div PROPERTIES TIMEOUT 60 LABELS "core;rank-1")
     add_executable(verify_fsi_element tests/verify_fsi_element.cpp)
     target_link_libraries(verify_fsi_element PRIVATE EONSim::physics)
     add_test(NAME fsi_element_jacobian COMMAND verify_fsi_element)

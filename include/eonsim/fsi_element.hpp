@@ -46,6 +46,9 @@ struct FsiElementData {
     FluidParameters fluid;
     /// Positive time (s) selects current regular-Tet4 cell metric coefficients, differentiated in Newton.
     double regular_metric_dt=0;
+    /// Positive physical step selects svFSI's four-point grad-div coefficient.
+    /// Its reference origin is the fourth local vertex, unlike regular Tet4.
+    double svfsi_grad_div_dt=0;
     bool residual_vms=false; ///< Four-point residual VMS with the reference-simplex metric.
     double mesh_dt=0; ///< 正值指定网格位移到stage速度的链分母；0沿用fluid.dt（BE/BDF2）。
     /// Optional nodal displacement-to-velocity denominators for mixed wall/interior ALE cells.

@@ -2762,6 +2762,11 @@
         "inlet": {
           "$ref": "#/$defs/fsiInlet"
         },
+        "svfsi_grad_div": {
+          "type": "boolean",
+          "default": false,
+          "description": "Use the four-point svFSI grad-div coefficient with regular_tet."
+        },
         "svfsi_time_integration": {
           "type": "boolean",
           "default": false
@@ -2769,6 +2774,16 @@
       },
       "additionalProperties": false,
       "allOf": [
+        {
+          "if": {
+            "required": ["svfsi_grad_div"],
+            "properties": {"svfsi_grad_div": {"const": true}}
+          },
+          "then": {
+            "required": ["stabilization_model"],
+            "properties": {"stabilization_model": {"const": "regular_tet"}}
+          }
+        },
         {
           "if": {
             "required": ["young_groups"]

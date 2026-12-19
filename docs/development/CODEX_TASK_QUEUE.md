@@ -1,5 +1,9 @@
 # EONSim Codex Task Queue
 
+## 2026-12-19 | Isolated svFSI grad-div coefficient
+
+Integrated the independent delta from `8277b85` after the shared startup and Schur series. The 839 study is an isolated experiment. No new cluster trajectory or change to the default stabilization law.
+
 ## 2026-12-19 | Pressure row provenance
 
 Integrated the row trace from `acfd802` and checked pressure rows under 1, 2 and 4 MPI ranks. Reconstruction of the historical cluster case remains outside this synthetic mapping check.

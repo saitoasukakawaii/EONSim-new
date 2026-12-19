@@ -754,6 +754,7 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
             data[e].fluid={f.density,f.viscosity,integration_dt,0.,true,f.grad_div_viscosity};
             if(f.regular_tet_stabilization) {
                 data[e].regular_metric_dt=stabilization_dt;
+                data[e].svfsi_grad_div_dt=f.svfsi_grad_div?dt:0.;
                 data[e].residual_vms=f.residual_vms;
             } else if(f.stabilization_tau) {
                 data[e].fluid.tau=*f.stabilization_tau;

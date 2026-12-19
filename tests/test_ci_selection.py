@@ -34,6 +34,13 @@ def summary(mode, names=('poisson_verification',)):
 
 
 class SelectionTests(unittest.TestCase):
+    def test_isolated_grad_div_verification(self):
+        for path in ('tests/data/svfsi_grad_div_lumen.tet','tests/verify_svfsi_grad_div.cpp',
+                     'src/physics/fsi_element.cpp','src/physics/fsi/state.cpp'):
+            selected=s.classify([path],POLICY)['tests']
+            self.assertIn('fsi_svfsi_grad_div',selected)
+            self.assertIn('verify_svfsi_grad_div',s.targets_for(selected,POLICY['tests']))
+
     def test_frozen_pressure_map_selects_all_ownership_counts(self):
         names = {f'frozen_owner_exchange_mpi{r}' for r in (1, 2, 4)}
         for suffix in ('cpp', 'py'):

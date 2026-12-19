@@ -554,7 +554,7 @@ Config parse_config(const std::filesystem::path& path,const std::string& yaml)
     }
     if(config.is(PhysicsModel::fsi)) {
         const auto f=root["fsi"];
-        keys(f,{"dt","steps","mass","damping","stiffness","pressure","density","viscosity","body","young","poisson","solid_density","thickness","material","domains","mesh_elasticity_poisson","mesh_hyperelastic","mesh_diffusion_power","mesh_diffusion_tensor","backflow_stabilization","backflow_on_rcr","stabilization_tau","stabilization_time_scale","stabilization_model","rcr_integration","grad_div_viscosity","pressure_time","output_interval","pressure_face_history","checkpoint_interval","inlet","svfsi_time_integration","young_groups"},"fsi");
+        keys(f,{"dt","steps","mass","damping","stiffness","pressure","density","viscosity","body","young","poisson","solid_density","thickness","material","domains","mesh_elasticity_poisson","mesh_hyperelastic","mesh_diffusion_power","mesh_diffusion_tensor","backflow_stabilization","backflow_on_rcr","stabilization_tau","stabilization_time_scale","stabilization_model","rcr_integration","grad_div_viscosity","pressure_time","output_interval","pressure_face_history","checkpoint_interval","inlet","svfsi_time_integration","svfsi_grad_div","young_groups"},"fsi");
         if(f["stabilization_tau"]) {
             config.fsi.stabilization_tau=f["stabilization_tau"].as<double>();
             if(!(*config.fsi.stabilization_tau>0)||!std::isfinite(*config.fsi.stabilization_tau))
@@ -616,6 +616,11 @@ Config parse_config(const std::filesystem::path& path,const std::string& yaml)
             v.regular_tet_stabilization=name!="volume";
             if(v.regular_tet_stabilization&&(v.stabilization_tau||f["grad_div_viscosity"]))
                 throw std::runtime_error("FSI "+name+" computes both stabilization_tau and grad_div_viscosity");
+        }
+        if(f["svfsi_grad_div"]) {
+            v.svfsi_grad_div=f["svfsi_grad_div"].as<bool>();
+            if(v.svfsi_grad_div&&(!v.regular_tet_stabilization||v.residual_vms))
+                throw std::runtime_error("fsi.svfsi_grad_div requires stabilization_model: regular_tet");
         }
         if(const auto scale=f["stabilization_time_scale"]) {
             if(v.stabilization_tau) throw std::runtime_error("fsi.stabilization_time_scale excludes stabilization_tau");

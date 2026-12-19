@@ -1,5 +1,9 @@
 # EONSim Codex Development Progress
 
+## 2026-12-19 | Isolated svFSI grad-div coefficient
+
+The opt-in `fsi.svfsi_grad_div` replaces the grad-div coefficient alone for `regular_tet` on monolithic Tet4. The independent single-cell test checks the pressure columns, on/off residual difference, three directional sensitivities and rejection of unsupported partial assembly.
+
 ## 2026-12-19 | Pressure row provenance
 
 The explicit PETSc option `-pc_plan_pressure_trace PREFIX` writes per-rank pressure row provenance for the current split. Missing interface labels use the same sentinel (2) as the solid candidates. No files are written by default.
