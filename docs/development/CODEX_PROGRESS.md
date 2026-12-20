@@ -1,5 +1,9 @@
 # EONSim Codex Development Progress
 
+## 2026-12-20 | 流体矩阵写入、LU 复用与 ALE 解析切线
+
+本地实现 `5dad8e9`，旧版 `83c00e1`。多步瞬态固定流体按预算自动压缩 COO，固定稳定化 Tet4 自动走解析 ALE，整体 LU 预条件器复用按需添加 `-nonlinear_lu_reuse`。38 个关联测试通过。加密后的流体与双域 FSI 相对旧版直接法整体加速比为 3.48× 和 2.76×。详见[大网格对照草稿](../../website/drafts/lu-reuse-fluid-blocks-ale-tangent.md)和[会话记录](CODEX_SESSION_LOG.md)。
+
 ## 2026-12-20 | SOLVER-PHASES 流体和 FSI 分阶段日志
 
 本地实现 `cbb738e` 提供按步采样和全步归档、阶段与进程耗时、非线性收敛、长步进度提示以及 FSI 物理量。三个单进程算例的解文件与 `b640c35` 一致，37 项 CTest 通过。详见[使用说明](../../README.md#求解日志)、[计时对照草稿](../../website/drafts/solver-phase-profiling.md)与[测试记录](CODEX_SESSION_LOG.md)。

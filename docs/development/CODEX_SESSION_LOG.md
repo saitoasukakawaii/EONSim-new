@@ -1,5 +1,27 @@
 # EONSim Codex Session Log
 
+## 2026-12-20 | 流体矩阵写入、LU 复用与 ALE 解析切线
+
+从 `83c00e1` 保留旧 Release 程序，`5dad8e9` 实现多步流体压缩 COO、常规 Tet4 的 12 列解析 ALE 导数和可选 `-nonlinear_lu_reuse`。单机 WSL、GCC 15.3.0、Open MPI 5.0.8、OpenBLAS、PETSc 3.23.7 双精度。两档网格、选项与计时边界见[大网格对照草稿](../../website/drafts/lu-reuse-fluid-blocks-ale-tangent.md)。
+
+旧版已有通用自适应 PC。试跑发现 MUMPS 仅做一次符号分解，数值分解仍昂贵。刚建立的 LU 一般只用一次 FGMRES 迭代，按此判断迭代增长容易过早重建。新策略以首次使用旧因子的成功校正为参照并限制其上界，保留实际残差、时间系数、漂移和失败门槛。第一档旧版调参也可达到相同分解数，报告单列这个对照。新流体图启用后，原基准与重启测试中的隐式默认路径不再等于逐单元写入，已把原参考明确指定为 `-fluid_coo false`。首轮本地试跑脚本在两个求解结束后因对 FSI 输出检索独立流体计时行返回非零。核查两个输出后，正式脚本分物理类型解析。
+
+```bash
+export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
+cmake --build build/release --parallel 7 --target eonsim verify_fsi_element verify_adaptive_pc verify_solver_failures verify_nonlinear_acceptance verify_fluid_element
+ctest --test-dir build/release -j 6 --output-on-failure -R '^(fluid_element_report|fluid_coo_verification|generic_fluid_verification|fluid_lu_reuse|fsi_element_jacobian|fluid_element_jacobian|elastic_fsi_verification|fsi_alpha_verification|domains_verification|adaptive_pc_mpi1|adaptive_pc_mpi2|adaptive_pc_mpi4|fluid_verification|fluid_time_verification|fluid_alpha_verification|fluid_stabilization_time|tagged_fluid_verification|rigid_fsi_verification|fsi_coo_verification|fsi_metric_stabilization|hyperelastic_verification|nonmatching_fsi|solver_failures|solver_failures_mpi|nonlinear_acceptance|nonlinear_acceptance_mpi|console_output|fsi_time_verification)$'
+cmake --build build/release --parallel 7 --target eonsim
+ctest --test-dir build/release -j 6 --output-on-failure -R '^(fluid_coo_verification|fluid_lu_reuse|fluid_element_report|generic_fluid_verification|fluid_time_verification|fluid_alpha_verification|fluid_stabilization_time|tagged_fluid_verification|fluid_verification|console_output)$'
+cmake --build build/release --parallel 6 --target verify_matrix_free
+ctest --test-dir build/release -j 6 --output-on-failure -R '^(matrix_free_mpi1|matrix_free_mpi2|matrix_free_mpi4|rcr_port_fsi|meshopt_fsi_nonlinear|meshopt_fsi_tensor|fsi_pressure_state|generic_ale_verification|ale_time_verification|ale_alpha_verification)$'
+```
+
+第一组选测 28/28。补齐库入口的跨进程写入模式一致性检查、旧路径对照和拒绝测试后，第二组受影响项 10/10。追加 matrix-free、RCR、ALE、网格运动和压力状态等第三组 10/10。共 38 个不同测试，覆盖本机 1/2/4 rank。其余不受影响的单元及 FSI 项复用第一组通过证据。另单独核对 PREONLY、关闭残差检查、非 LU、关闭自适应、手工滞后、对角缩放和 Schur 七个互斥组合均失败退出。Windows 的 `python tests/test_ci_selection.py`、`python tests/test_ci_async_selection.py`、`python tests/test_cloud_evidence.py` 分别通过 50、6、6 项。
+
+固定 CPU 2。第一档用 `taskset -c 2 python3 benchmarks/kernels/benchmark_flow_fsi_reuse.py --baseline "$OLD" --candidate "$NEW" --work "$WORK" --repeats 6`。第二档同一脚本使用 `--fluid 16 --fsi 12 --repeats 4`，调用时只取 `old_direct` 和 `new_reuse` 两组。之后将这个选择做成 `--pair-only`，对 `--fluid 4 --fsi 3 --repeats 1` 验证命令行和逐步有限值检查。另用 `build/largeflow-mpi.py` 核对第一档同分区 2/4 rank 的场，`build/largeflow-daily.py` 复测第一档普通简表。补充脚本和原始输出仅本地保存。正式求解前后未修改物理公式、时间步、非线性和字段容差。
+
+证据在 `results/large-flow/` 下。测试记录为 `tests-A.log`、`tests-C.log`、`tests-D.log`。两档的 82 个正式样本生成 `report.html`，另有 16 个简表样本。本地报告用 `python build/largeflow-report.py` 汇总，`node build/largeflow-check.cjs` 通过 1685 种模拟页面渲染组合，未做浏览器截图验收。安装前比对 Linux 构建源和工作区，另存新旧 Release 可执行程序，复验无开发环境下的两个小算例。未运行 Debug、全量测试、远程 CI、生产网站构建或多节点测试。
+
 ## 2026-12-20 | SOLVER-PHASES 流体和 FSI 分阶段日志
 
 基线 `b640c35`，实现 `cbb738e`。原有 `solver_report` 可以比较装配和线性回调时间，FSI 的装配计划只计初始化。核对 PETSc CSV 和内核调用处后，选用单线程流体与固体的 4 个独立事件统计 FSI 单元时间，插入与力回算分列。单独计时 KSP 和 PC，保留原有线性回调总时长。新增收敛、心跳、逐步键值记录、MPI 耗时分布及 FSI 质量监控。实现和观测边界见[计时对照草稿](../../website/drafts/solver-phase-profiling.md)。

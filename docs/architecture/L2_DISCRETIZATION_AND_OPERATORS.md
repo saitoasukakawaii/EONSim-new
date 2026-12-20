@@ -527,7 +527,12 @@ FSI 阶段必须增加已明确需要的接口运动学映射：弹性界面速�
 
 ## 求解 operator 与预条件器各有职责
 
-### 独立流体的可选固定 COO Jacobian
+### 独立流体的固定 COO Jacobian
+
+多步瞬态固定网格默认在本地构建有向节点对图，逐单元按原顺序累加每对节点的 4×4 密集块，
+包括本地单元触及的 ghost 行。每个单元节点对只缓存一个 32 位槽位，块数值和槽位合计
+每 rank 至多 64 MiB，建图临时数组和 PETSc 内部存储另计。任一 rank 超预算时全体回退。
+显式 `-fluid_coo false` 使用逐单元写入，`-fluid_coo true` 选用未压缩贡献序列。
 
 `-fluid_coo` 只在固定网格独立流体中启用。`NonlinearSystem::set_jacobian_coo` 在首次
 solve 前 collective 调用一次，接收本 rank 的全局行/列贡献序列，允许重复项、远程行和空序列。
@@ -545,9 +550,10 @@ COO collective。驱动在每次 Jacobian 评价前清零整个缓冲；所有 r
 普通路径的 `assembly_finalize_seconds` 包含 Vec/Mat 最终装配；COO 路径改为包含 Vec
 最终装配及集体 COO 数值更新。`callback_seconds` 仍包括局部物理计算和残量插入，COO
 下还包含切线缓冲写入。`fluid_element_report.insert_seconds` 在 COO 下测量 Vec 插入及
-局部切线复制，**不包含**后续 COO collective。这些指标不可称为纯通信成本，也不可通过
+局部切线复制或块累加，**不包含**后续 COO collective。这些指标不可称为纯通信成本，也不可通过
 两种路径的 insert 时间直接推导总加速。一次性图准备在 solve/这些阶段计时之外，单独记录
-在 `fluid_coo_plan.setup_seconds`，端到端墙钟包括该准备成本。
+在 `fluid_element_report.matrix_setup_seconds`，全贡献模式还输出 `fluid_coo_plan.setup_seconds`。
+同一图的准备时间只计一次，端到端墙钟包括该准备成本。
 
 此扩展采用 PETSc 的[固定 COO 图](https://petsc.org/release/manualpages/Mat/MatSetPreallocationCOO/)
 和[批量数值更新](https://petsc.org/release/manualpages/Mat/MatSetValuesCOO/)，不新增另一套 MPI
@@ -609,10 +615,10 @@ FSI 残量默认独立启用固定 Vec COO 计划，`-fsi_residual_coo false` �
 不建立 COO 计划、不发布该残量或替换其约束；物理回调、零缓冲和矩阵约束仍保留。
 普通 Vec 插入模式仍共同排空 stash，初始化需要 J 和 R 时仍发布完整残量。
 
-解析 FSI 单元的流体部分由一次 24 方向 Dual 评价同时输出 primal 残量和速度/ALE 导数；
-四个节点压力列直接按精确 P1 积分填写。固定和当前 metric 稳定化都与压力无关，
-压力 primal 仍参与所有速度/ALE 方向；当前 metric 的 tau 从同一次求值传出，不另算一遍。
-若材料或稳定化将来依赖压力，必须同时扩展解析列或恢复相应 AD 方向。
+仿射 Tet4 固定稳定化且无活动回流面时，FSI 流体块复用当前几何上的解析速度与压力切线。
+12 列 ALE 导数按 P1 一、二阶矩计算，保留体积、梯度以及逐节点网格速度对位移的导数。
+当前度量或回流面保留速度与 ALE 的 Dual 路径和解析压力列，残量 VMS 仍传播全部 28 列。
+若材料或稳定化依赖压力，必须同时扩展解析列或恢复相应 AD 方向。
 参考网格 Laplace 系数按单元缓存并直接填写同分量切线，当前压力面积项直接使用解析导数。
 当前体积和面几何有效性仍检查，零压力不能绕过面检查；FD 参考路径保留。
 界面力从接口相邻流体/结构单元的原始物理残量重放，端口牵引另外纳入，不能用已投影残量替代。
@@ -731,7 +737,7 @@ SNESSolve 返回后始终做一次独立的全新原始残量组装，不复用 
 
 `-fluid_element_report` 默认关闭，只作用于 `solve_fluid`，不覆盖 FSI/ALE 驱动。启用后每次成功返回的非线性 solve 输出每 rank 的 `rank`、`step`、`local_cells`、`residual_elements`、`jacobian_elements`、`kernel_seconds` 和 `insert_seconds`。两项计数分别是无切线/有切线的已完成单元计算及插入次数；有切线调用同样计算残量，不能把 residual_elements 当作所有残量调用总数。
 
-kernel 区间仅包围 `fluid_element` 调用；insert 区间包围对应体单元 VecSetValues 与可选 MatSetValues，包含本地插入及远程 stash 准备，未拆分 owned/remote 成本。排除状态/编号 gather、参数/几何准备、面载荷计算及插入、最终 Vec/MatAssembly、约束、压力归一化后的反力修正与 I/O。计时在物理驱动层，不向 kernel 引入 MPI/PETSc 或输出。
+kernel 区间仅包围 `fluid_element` 调用。insert 区间包围对应体单元 VecSetValues 与可选 MatSetValues 或 COO 缓冲写入，未拆分 owned/remote 成本。排除状态/编号 gather、参数/几何准备、面载荷计算及插入、最终 Vec/MatAssembly、COO 集体更新、约束、压力归一化后的反力修正与 I/O。计时在物理驱动层，不向 kernel 引入 MPI/PETSc 或输出。
 
 统计在每个时间步尝试前重置，覆盖该次 solve 中的全部已完成单元调用，**包含最终物理验收和原始反力重装配**；因此不能与 `callback_seconds` 直接相减。若同次 solve 有被拒绝的试探评价，已完成单元工作仍计入；整个 solve 抛错时不输出该次计数，重试重新计数。输出表示非线性 solve 成功，不代替随后时间提交/checkpoint 的成功状态。
 
@@ -841,6 +847,12 @@ P2 几何继续使用 Tri3，ScalarP2Space 独立持有顶点/边中点的 cell-
 重试只使用原求解尚未消耗的 Newton 迭代与 PETSc 计数的函数评价预算；以实际 SNES
 设置为准，保留命令行覆盖和无限函数评价设置。重试退出后恢复原始上限，成功保留的
 会话不会将减少后的预算带入下一时间步。显式初始/重试起点及最终物理验收组装不属于 SNES 函数计数。
+
+`-nonlinear_lu_reuse` 是显式的整体 LU 复用策略，使用已装配的当前 Jacobian、FGMRES 右预条件和真实残差检查。
+每代数值分解默认允许再用 16 次。新鲜因子通常只需一次迭代，故首次复用校正完成后，
+以其迭代数截到 [1, 4] 作为该代增长基准，包含首次复用在内的迭代数超过
+`max(基准 + 2, 基准 × 增长系数)` 时下一次重建。沿用时间系数、矩阵漂移和失败恢复检查。
+普通 `-nonlinear_adaptive_pc` 的上限与增长策略保持原值，PREONLY 直接解不使用过期数值因子。
 
 ### RCR 端口低秩响应（RCR-PC-01）
 

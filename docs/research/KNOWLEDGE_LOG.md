@@ -1,5 +1,9 @@
 # EONSim Knowledge Log
 
+## 2026-12-20 | 流体矩阵写入、LU 复用与 ALE 解析切线
+
+[大网格对照草稿](../../website/drafts/lu-reuse-fluid-blocks-ale-tangent.md)基于 `83c00e1` 与 `5dad8e9`。包含位移导数关系、代码路径、误差验证、MUMPS 符号和数值分解次数，以及普通简表与分阶段耗时。草稿未发布。评审重点为强变形下的复用界限、不同内存预算和多节点适用性。
+
 ## 2026-12-20 | SOLVER-PHASES 流体和 FSI 分阶段日志
 
 [计时对照草稿](../../website/drafts/solver-phase-profiling.md)记录了 `b640c35` 到 `cbb738e` 的实现、数值回归和单机性能实测。重点是单元内核与装配回调的范围、PC 与 KSP 包含关系、按步和按进程最大值的差异，以及启用日志后的额外开销。草稿未发布。评审应核查长任务的采样密度和多节点环境下的成本。

@@ -309,20 +309,38 @@ solver:
 但任何正停止原因仍须通过最终重新装配后的字段验收；失败进入既有有限缩步流程，不能提交状态。
 当前尺度用于接受检查，尚未对 Newton 方程、未知量或线搜索实施对角缩放，也不保证网格无关误差。
 
-## P2 独立流体
+### 数值 LU 分解复用
 
-固定网格独立流体可用 `-fluid_coo` 选择缓存 COO Jacobian 装配：
+多步流体和单体 FSI 可以显式使用 `-nonlinear_lu_reuse`。下面两条命令均使用 MUMPS，便于在 PETSc 日志中分别检查符号和数值分解次数。
 
 ```bash
-./build/release/eonsim -case cases/fluid/transient.yaml -fluid_coo -solver_report
+./build/release/eonsim -case cases/fluid/transient.yaml -pc_factor_mat_solver_type mumps -nonlinear_lu_reuse -log_phases -solver_report
+./build/release/eonsim -case cases/fsi/domains/case.yaml -fsi_coo -pc_factor_mat_solver_type mumps -nonlinear_lu_reuse -log_phases -solver_report
 ```
 
-默认仍逐单元调用 `MatSetValues`。COO 在每个 `NonlinearSystem` 生命周期开始时准备一次
+默认仍按原配置进行线性求解。启用复用时，每次 Newton 校正都重新组装 Jacobian，用先前的 LU 因子做 FGMRES 右预条件，并以当前算子的真实残差核验收敛。线性相对、绝对容差默认分别为 `1e-11`、`1e-14`，可用 PETSc 选项指定。非线性和物理验收阈值沿用算例配置。
+
+每个因子默认最多复用 16 次，可用 `-nonlinear_pc_max_reuse N` 限制。矩阵变化、时间系数改变或迭代次数增长会提前触发重建。查看 `solver_report` 的 `pc_refreshes`、`pc_reuses` 和 `true_residual_checks`，并结合 `-log_view` 检查后端实际分解次数。限已装配的整体 LU，不与 `-ksp_type preonly`、分块预条件、手动滞后、对角缩放或关闭真实残差检查混用。小问题或快速变化的系统应按实际总耗时选择。
+
+## P2 独立流体
+
+固定网格独立流体有三种 Jacobian 写入方式。
+
+```bash
+./build/release/eonsim -case cases/fluid/transient.yaml -fluid_element_report
+```
+
+多步瞬态默认按节点对合并 4×4 速度与压力块，复用压缩 COO 图。应用层持久数值和槽位缓存的预算为每个 rank 64 MiB，不含建图临时数组及 PETSc 内部开销。任一 rank 超出预算时全体回退到逐单元写入。稳态和单步问题默认逐单元写入。
+
+显式 `-fluid_coo false` 选择逐单元 `MatSetValues`，`-fluid_coo` 选择原有未压缩的全贡献 COO。
+COO 在每个 `NonlinearSystem` 生命周期开始时准备一次
 本地单元贡献图，后续 Newton、时间步及重试只更新数值；PETSc 汇总重复坐标和远程行贡献。
 残量、边界载荷、约束、字段验收及原始反力使用原路径。此选项仅用于独立固定网格流体，
-FSI、给定运动 ALE 和其它物理入口会明确拒绝。两种装配方式可交换同分区 checkpoint。
+FSI、给定运动 ALE 和其它物理入口会明确拒绝。装配方式不改变同分区 checkpoint 的结构。
 
-每 rank 的 `fluid_coo_plan` 报告贡献条目、持久数值缓冲字节数及一次性准备耗时；
+`-fluid_element_report` 显示 `matrix_mode=block_coo|coo|values`、条目数、缓存字节数和一次性准备耗时。每步重复的 `matrix_setup_seconds` 只计一次。局部写入耗时不含后续 COO 集体更新，比较性能时请同时查看总装配与整体耗时。
+
+显式全贡献模式下每 rank 的 `fluid_coo_plan` 报告贡献条目、持久数值缓冲字节数及一次性准备耗时；
 `value_bytes` 不含 PETSc 内部图/通信缓存及准备阶段的临时索引数组。该路径需要额外内存，
 是否更快取决于规模、分区和后端；[HPC-02 记录](docs/research/FLUID_COO_ASSEMBLY_2026-10-30.md)
 给出实际验证、配对测量与限制，不承诺 GPU 或大规模扩展性。
