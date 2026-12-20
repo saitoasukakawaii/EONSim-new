@@ -1,5 +1,9 @@
 # EONSim Knowledge Log
 
+## 2026-12-20 | SOLVER-CONSOLE 日志与线程默认值复查
+
+[复现方法与数据](../../website/drafts/solver-console.md)关联 `0fded33`、`ca441bc` 和 `afb5f21`，区分日志密集型刚体测量、短有限元算例及缺省线程实验。重点记录进程退出与成功标记的时序、OpenMP 默认值和显式线程设置的区别。需进一步验证不同数学库和多节点启动器。草稿未发布。
+
 ## 2026-12-19 | SOLVER-CONSOLE 求解日志
 
 [终端简表与批处理日志草稿](../../website/drafts/solver-console.md) 记录了 `0fded33` 的实现、MPI 伪终端复现和本地数值对照。证据限于实现与验证。待审阅的问题是实际长算例中显示哪些量最便于定位异常。未做性能评估，草稿未发布。

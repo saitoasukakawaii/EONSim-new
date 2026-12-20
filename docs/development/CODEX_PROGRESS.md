@@ -1,5 +1,9 @@
 # EONSim Codex Development Progress
 
+## 2026-12-20 | SOLVER-CONSOLE 日志与线程默认值复查
+
+本地 `ca441bc` 优化简表采样、ALE 诊断和求解成功标记。`afb5f21` 让 OpenMP 的缺省线程数与应用声明一致。六类算例的最终 VTU 和双进程 ALE 重启结果与显式单线程基线一致。详见[求解日志](../../README.md#求解日志)和[回归记录](CODEX_SESSION_LOG.md)。
+
 ## 2026-12-19 | SOLVER-CONSOLE 求解日志
 
 本地提交 `0fded33` 为交互终端增加简表。重定向和 MPI 作业默认保留键值记录，`-log_format table -log_interval N` 可显式启用按步采样。缩步、重启和求解失败已在本地 Release 环境检查。[使用说明](../../README.md#求解日志) · [验证记录](CODEX_SESSION_LOG.md)

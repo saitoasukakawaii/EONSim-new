@@ -71,8 +71,18 @@ cmake --build --preset release --parallel 2
 
 预设生成 `build/debug` 和 `build/release`。Debug 设置 `MHPC_DEBUG=1`，Release 设置为 `0`；
 两者使用相同方程、约束和停止准则。输入/几何有效性、非有限值、KSP 不收敛和真实残量检查
-在 Release 中保留。应用默认将尚未设置的 `OMP_NUM_THREADS`、`OPENBLAS_NUM_THREADS`、
-`MKL_NUM_THREADS` 设为 `1`，已有环境设置会保留，可在 Poisson 的 `kv` 摘要中查看。
+在 Release 中保留。应用将未设置的 `OMP_NUM_THREADS`、`OPENBLAS_NUM_THREADS`、
+`MKL_NUM_THREADS` 设为 `1`，保留已有设置。启用 OpenMP 的构建还会在未指定
+`OMP_NUM_THREADS` 时将运行时默认值设为 1。简表中的 `OMP default` 显示 rank 0 的
+OpenMP 默认团队大小上限。显式的 `-fsi_threads` 仍控制 FSI 单元装配。
+
+复现实验时建议在启动进程前设置线程数，部分数学库会在进入 `main` 前读取环境。
+Poisson 的 `kv` 摘要记录环境变量，实际进程还可能有 MPI 等库的辅助线程。
+
+```bash
+OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 \
+  ./build/release/eonsim -case cases/fsi/elastic.yaml -log_format table -log_interval 4
+```
 
 P0–B5 历史验证环境使用 GCC 13.3、PETSc 3.23.2（优化构建、实数双精度、32 位 PetscInt）、
 OpenMPI 4.1.6、OpenBLAS 0.3.26。应用网格 ID 使用 64 位，进入 PETSc 前检查代数编号范围。
@@ -93,18 +103,20 @@ OpenMPI 4.1.6、OpenBLAS 0.3.26。应用网格 ID 使用 64 位，进入 PETSc �
 弹性 FSI 的进度行示例（耗时随机器和负载变化）
 
 ```text
- Step       Time        dt SNES  KSP   Residual     Mean dx Fluid force Wall (s)
+ Step       Time        dt SNES  KSP   Residual     Mean dx    Fluid Fx Wall (s)
 --------------------------------------------------------------------------------
     1       0.02      0.02    2    2  4.925e-12  3.0900e-04  2.2743e-01    0.003
     4       0.08      0.02    2    2  3.769e-13  1.9933e-03  1.0677e+00    0.007
     8       0.16      0.02    2    2  3.641e-13  2.7382e-03  1.4374e+00    0.013
-   10        0.2      0.02    2    2  7.114e-14  2.2329e-03  1.1866e+00    0.016
+   10        0.2      0.02    2    2  7.114e-14  2.2329e-03  1.1866e+00    0.017
 ```
 
-- `Time` 和 `dt` 是已接受的物理时间和本步步长。`SNES`、`KSP` 是本步非线性与累计线性迭代次数。`Residual` 是施加约束后的非线性残差二范数。线性问题显示真实残差。
-- `Mean dx` 表示界面平均 x 向位移。广义 α 方法下，`Stage force` 表示在积分阶段评价的流体力。`Wall (s)` 是 rank 0 进入时间循环以来的累计秒数，末行总耗时还包括算例读取、求解准备和最终输出。
+- `Time` 和 `dt` 是已接受的物理时间和实际步长。小步长时，时间列会增加有效数字。`SNES`、`KSP` 是本次成功求解的非线性与累计线性迭代次数。ALE 的 `KSP` 只计流体，`MeshKSP` 单列本步网格延拓的迭代次数。
+- `Residual` 是施加约束后的非线性残差二范数。线性问题显示真实残差。弹性 FSI 的 `Mean dx` 表示步末界面平均 x 向位移，`Fluid Fx` 表示带符号的流体力 x 分量。广义 α 方法用 `Stage Fx` 标记积分阶段评价的力。
+- `Wall (s)` 是 rank 0 进入时间循环以来的累计秒数。末行耗时从读取算例前计到最终输出，排除 PETSc 初始化和收尾。若 `-stop_after` 提前结束，简表会注明停步位置。
 - `-log_interval N` 取正整数，默认 1。它只控制简表中的进度行，保留重启后首步、步号为 N 倍数的步和实际末步（含 `-stop_after`）。缩步重试、失败信息、显式诊断和结果文件不受采样影响。
 - `-log_format auto` 恢复默认选择。用于定量分析时请选 `kv`，简表对显示值做了舍入。`-schema`、`-prepare`、`-inspect` 和 `-dry_run` 保持原输出。
+- 求解成功标记 `[OK]` 或 `status=success` 在 PETSc 收尾成功后写出。批处理请同时检查进程退出码。重试耗尽时，可从标准错误查看失败步号、最后接受的时间、本次尝试的步长和重试次数。
 
 ## 算例与运行
 

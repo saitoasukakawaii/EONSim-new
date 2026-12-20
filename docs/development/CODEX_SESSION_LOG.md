@@ -1,5 +1,27 @@
 # EONSim Codex Session Log
 
+## 2026-12-20 | SOLVER-CONSOLE 日志与线程默认值复查
+
+日志基线 `0fded33`。复现了时间列舍入、ALE 未展示网格求解、PETSc 收尾失败前已写成功和标准输出写满后返回 0 的问题。`ca441bc` 在进度采样后才格式化，合并 ALE 诊断归约，准确区分 FSI 力的方向和评价阶段，统一由主程序在收尾后写成功标记。高阶 Hex 的解析器要求状态与指标在同一行，单独暂存整行。细节见[复现方法与数据](../../website/drafts/solver-console.md)。
+
+在已激活的环境里比较通过，直接在 WSL 清空环境运行同一程序时弹性 FSI 变慢且 VTU 末位变化。先只指定 OpenBLAS 仍可复现，再仅指定 OpenMP 单线程，恢复与基准逐字节一致的输出。此前只在 `main` 中补写环境变量。`afb5f21` 同步运行时默认值，已有用户设置优先。对照无指定线程的三轮交错实测，整进程中位数为 5.156 → 1.327 s。显式单线程下七对实测，10 万步逐行输出为 321.57 → 177.75 ms，100 万步稀疏输出为 167.54 → 104.40 ms。三种短有限元算例未观察到稳定提速。计时不拆分装配与线性求解。
+
+本地 WSL、PETSc 3.23.7、GCC 15.3.0、Open MPI 5.0.8、OpenBLAS、Release，除单独的环境实验外均显式设置 OMP、OpenBLAS、MKL 各一线程。关联回归命令如下。
+
+```sh
+cmake --build build/release --parallel 8 --target eonsim verify_reference_interface verify_solver_failures verify_nonlinear_acceptance
+ctest --test-dir build/release --output-on-failure -j 6 -R '^(console_output|case_schema|fluid_time_verification|fluid_verification|elastic_fsi_verification|rigid_fsi_verification|fsi_coo_verification|fsi_alpha_verification|time_retry_verification|nonlinear_acceptance|nonlinear_acceptance_mpi|solver_failures|solver_failures_mpi|motion_verification|ale_alpha_verification|ale_time_verification|generic_ale_verification|scalar2d_space|scalar2d_time|scalar_p2_time|scalar_hex_verification|reference_interface|poisson_parallel|solid_time_verification|stokes2d_verification|scalar3d_verification|fsi_time_verification|fsi_diagnostics_mpi|domains_verification|nonmatching_fsi|scalar_p2_verification|solid_verification|poisson_verification)$'
+python3 tests/verify_scalar_time_series_restart.py --executable "$PWD/build/release/eonsim" --mpiexec "$CONDA_PREFIX/bin/mpiexec" --work "$(mktemp -d)"
+python tests/test_ci_selection.py
+python tests/test_ci_async_selection.py
+python tests/test_cloud_evidence.py
+node website/scripts/check-content.mjs --source-only
+```
+
+两次 33 项 CTest 均通过，含 1、2、4 进程测试。单独的标量时间序列重启在 `ca441bc` 通过 106 个案例、122 条命令。三组 Python 检查通过 50、6、6 项。网站仅做源码结构和本地链接检查。测试目录为本地 `results/console-review/`，包括 `tests.log`、`final-tests.log`、`scalar-restart.log`、`omp-samples.csv`、`final-samples.csv`、`final-fem-samples.csv`。测量辅助脚本见本地 `build/review-omp-tests.sh`、`build/review-final-verify.sh`。
+
+最终程序用间隔 4 的简表对照旧版键值运行，瞬态流体、弹性 FSI 两域、ALE 剪切、二维时间序列、三维高阶 Hex 和 Poisson 的最终 VTU 逐字节一致。前四种键值日志相同，后两种排除计时和内存字段后相同。双进程 ALE 直接运行、停在第 3 步后重启，两份分区 VTU 均与旧版连续运行一致。保留原可执行文件，验证了新 `build/console-release/eonsim` 在相同输入和空白线程设置下的双域输出。
+
 ## 2026-12-19 | SOLVER-CONSOLE 求解日志
 
 基线 `ae1aa61`，本地实现 `0fded33`。直接启动时根据标准输出选择简表或全量键值。Open MPI 在管道内也可能为子进程分配伪终端，初版仅检查 `isatty`，30 项选测中有 23 项读不到原字段。检查 `mpiexec -n 1` 和 `-n 2` 的输出和进程环境后，改为初始化前检测启动器环境，结合 MPI 进程数选择模式。保留显式覆盖。第二轮 36 项通过。
