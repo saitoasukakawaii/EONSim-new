@@ -1,5 +1,19 @@
 # EONSim Codex Session Log
 
+## 2026-12-20 | 流体与 FSI 大网格迭代预条件器和装配
+
+在上一轮本地提交 `63f524c` 的相同 Release 环境保留基线。初版 `7ef7524` 的 BoomerAMG 在十万级试跑减少了迭代，但 PCApply 代价高。一次 998,250 单元的流体试跑到 574 秒仍在第一轮线性求解，终止并保留记录。压力 Jacobi 试跑也增加了迭代数。改为 `2344c65` 的向量子块局部 ILU 和压力 GAMG，明确拒绝缩放方程或关闭真实残差。修正了初次 PC 设置清空刚标记的步号问题，改在成功返回后记录历史所属步。增加重试、跳步、两条独立修正方向及 MPI 数值对照。
+
+以 1、2、4 进程检查流体、双域 FSI、预测、错误路径与写入。试验分支先后完成 5 项、25 项和 17 项本地关联检查。最终局部 ILU 实现重新编译后以下 15 项 Release 关联测试全部通过。各组有重叠。Python 选测、异步选测、证据及基准布局检查共 64 项通过。
+
+```bash
+export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
+cmake --build build/release --parallel 5 --target eonsim verify_adaptive_pc verify_schur_vector verify_solver_failures verify_nonlinear_acceptance
+ctest --test-dir build/release -j 4 --output-on-failure -R '^(schur_vector_verification|adaptive_pc_mpi1|adaptive_pc_mpi2|adaptive_pc_mpi4|fluid_lu_reuse|fluid_element_report|fsi_coo_verification|solver_failures|solver_failures_mpi|schur_verification|schur_vector_mpi1|schur_vector_mpi2|schur_vector_mpi4|nonlinear_acceptance|nonlinear_acceptance_mpi)$'
+```
+
+前期并发测量与调参造成明显资源争用。正式对照依次运行每个算例，固定 CPU 集合、网格分区和线性容差。四组均通过两步验收、原方程线性校验和网格一致性检查。整体墙钟加速比依次为流体 105,456 单元 2.04×、流体 998,250 单元 2.79×、FSI 111,135 单元 3.01× 和 FSI 954,087 单元 4.45×。两组近百万单元末场最大绝对差分别为 8.603e-9 和 1.646e-11。三角求解另在小网格相同 LU 复用条件下预热并交替测量。完整计时口径、峰值 RSS、逐场差异与复现入口见[大网格试验草稿](../../website/drafts/flow-fsi-krylov-assembly-scale.md)。本次没有做多节点扩展验收。
+
 ## 2026-12-20 | 流体矩阵写入、LU 复用与 ALE 解析切线
 
 从 `83c00e1` 保留旧 Release 程序，`5dad8e9` 实现多步流体压缩 COO、常规 Tet4 的 12 列解析 ALE 导数和可选 `-nonlinear_lu_reuse`。单机 WSL、GCC 15.3.0、Open MPI 5.0.8、OpenBLAS、PETSc 3.23.7 双精度。两档网格、选项与计时边界见[大网格对照草稿](../../website/drafts/lu-reuse-fluid-blocks-ale-tangent.md)。

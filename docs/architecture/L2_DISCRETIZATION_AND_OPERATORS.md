@@ -531,7 +531,7 @@ FSI 阶段必须增加已明确需要的接口运动学映射：弹性界面速�
 
 多步瞬态固定网格默认在本地构建有向节点对图，逐单元按原顺序累加每对节点的 4×4 密集块，
 包括本地单元触及的 ghost 行。每个单元节点对只缓存一个 32 位槽位，块数值和槽位合计
-每 rank 至多 64 MiB，建图临时数组和 PETSc 内部存储另计。任一 rank 超预算时全体回退。
+每 rank 默认至多 64 MiB，`-fluid_matrix_cache_mb` 可调。建图临时数组、线程工作区和 PETSc 内部存储另计。任一 rank 超预算时全体回退。
 显式 `-fluid_coo false` 使用逐单元写入，`-fluid_coo true` 选用未压缩贡献序列。
 
 `-fluid_coo` 只在固定网格独立流体中启用。`NonlinearSystem::set_jacobian_coo` 在首次
@@ -737,7 +737,7 @@ SNESSolve 返回后始终做一次独立的全新原始残量组装，不复用 
 
 `-fluid_element_report` 默认关闭，只作用于 `solve_fluid`，不覆盖 FSI/ALE 驱动。启用后每次成功返回的非线性 solve 输出每 rank 的 `rank`、`step`、`local_cells`、`residual_elements`、`jacobian_elements`、`kernel_seconds` 和 `insert_seconds`。两项计数分别是无切线/有切线的已完成单元计算及插入次数；有切线调用同样计算残量，不能把 residual_elements 当作所有残量调用总数。
 
-kernel 区间仅包围 `fluid_element` 调用。insert 区间包围对应体单元 VecSetValues 与可选 MatSetValues 或 COO 缓冲写入，未拆分 owned/remote 成本。排除状态/编号 gather、参数/几何准备、面载荷计算及插入、最终 Vec/MatAssembly、COO 集体更新、约束、压力归一化后的反力修正与 I/O。计时在物理驱动层，不向 kernel 引入 MPI/PETSc 或输出。
+`kernel_scope=cell` 仅测量单元调用，不含状态和编号收集。`-fluid_threads N` 大于 1 时使用有界的同类型单元批次，`kernel_scope=tile` 包括收集、并行求值、暂存和线程汇合。主线程按原顺序写入，节点对的四个分量独立累加，允许 SIMD。insert 区间包含体单元 VecSetValues 与可选 MatSetValues 或 COO 缓冲写入。两段都排除面载荷、最终 Vec/MatAssembly、COO 集体更新、约束、压力归一化后的反力修正与 I/O。跨线程模式应比较 `phase_total.assembly_seconds`。计时在物理驱动层，工作线程不调用 MPI/PETSc。
 
 统计在每个时间步尝试前重置，覆盖该次 solve 中的全部已完成单元调用，**包含最终物理验收和原始反力重装配**；因此不能与 `callback_seconds` 直接相减。若同次 solve 有被拒绝的试探评价，已完成单元工作仍计入；整个 solve 抛错时不输出该次计数，重试重新计数。输出表示非线性 solve 成功，不代替随后时间提交/checkpoint 的成功状态。
 

@@ -1,5 +1,9 @@
 # EONSim Codex Task Queue
 
+## 2026-12-20 | 流体与 FSI 大网格迭代预条件器和装配
+
+P0 和 P1 已完成。下一轮优先分别控制节点块预算、线程数及局部 ILU 三个因素，量化峰值 RSS 与设置成本。需要在长时程大变形和跨进程网格上跟踪压力粗层代价与局部 ILU 迭代增长。现有[大网格试验草稿](../../website/drafts/flow-fsi-krylov-assembly-scale.md)覆盖单机、单 MPI 进程的短算例。
+
 ## 2026-12-20 | 流体矩阵写入、LU 复用与 ALE 解析切线
 
 P0、P1 已在 `5dad8e9` 落地，完成两档网格、原直接法、原自适应及调参对照。后续可在长时程非线性强变形网格复查因子重建频率，测量多进程三角求解及 FSI 写入的占比，评估 64 MiB 本地预算触发回退时的表现。现有数据只支持[大网格对照草稿](../../website/drafts/lu-reuse-fluid-blocks-ale-tangent.md)所列单机场景。

@@ -1,5 +1,9 @@
 # EONSim Codex Development Progress
 
+## 2026-12-20 | 流体与 FSI 大网格迭代预条件器和装配
+
+在 `2344c65` 实现了可选的局部 ILU 与压力 GAMG、按 Newton 次序验证的 Krylov 预测、流体并行求值和 SIMD 累加、共形 FSI 连续段 COO。对照基线为 `63f524c`。近百万单元流体与双域 FSI 的单机两步加速比分别为 2.79× 和 4.45×。近百万流体峰值 RSS 增长，保留 64 MiB 默认缓存预算。验证及范围见[大网格试验草稿](../../website/drafts/flow-fsi-krylov-assembly-scale.md)。
+
 ## 2026-12-20 | 流体矩阵写入、LU 复用与 ALE 解析切线
 
 本地实现 `5dad8e9`，旧版 `83c00e1`。多步瞬态固定流体按预算自动压缩 COO，固定稳定化 Tet4 自动走解析 ALE，整体 LU 预条件器复用按需添加 `-nonlinear_lu_reuse`。38 个关联测试通过。加密后的流体与双域 FSI 相对旧版直接法整体加速比为 3.48× 和 2.76×。详见[大网格对照草稿](../../website/drafts/lu-reuse-fluid-blocks-ale-tangent.md)和[会话记录](CODEX_SESSION_LOG.md)。

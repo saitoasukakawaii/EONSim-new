@@ -1,5 +1,9 @@
 # EONSim Knowledge Log
 
+## 2026-12-20 | 流体与 FSI 大网格迭代预条件器和装配
+
+[大网格试验草稿](../../website/drafts/flow-fsi-krylov-assembly-scale.md)给出当前矩阵重投影、向量子块局部 ILU、压力 SELFP 与 GAMG、连续段散射及串行对照方法。记录 BoomerAMG 试跑的效率问题、原始压力差、单元写入和峰值 RSS。初稿未发布，待复核长期稳定性与多进程可扩展性。
+
 ## 2026-12-20 | 流体矩阵写入、LU 复用与 ALE 解析切线
 
 [大网格对照草稿](../../website/drafts/lu-reuse-fluid-blocks-ale-tangent.md)基于 `83c00e1` 与 `5dad8e9`。包含位移导数关系、代码路径、误差验证、MUMPS 符号和数值分解次数，以及普通简表与分阶段耗时。草稿未发布。评审重点为强变形下的复用界限、不同内存预算和多节点适用性。

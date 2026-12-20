@@ -330,7 +330,18 @@ solver:
 ./build/release/eonsim -case cases/fluid/transient.yaml -fluid_element_report
 ```
 
-多步瞬态默认按节点对合并 4×4 速度与压力块，复用压缩 COO 图。应用层持久数值和槽位缓存的预算为每个 rank 64 MiB，不含建图临时数组及 PETSc 内部开销。任一 rank 超出预算时全体回退到逐单元写入。稳态和单步问题默认逐单元写入。
+多步瞬态默认按节点对合并 4×4 速度与压力块，复用压缩 COO 图。应用层持久数值和槽位缓存的预算默认为每个 rank 64 MiB，可用 `-fluid_matrix_cache_mb N` 调整，不含建图临时数组及 PETSc 内部开销。任一 rank 超出预算时全体回退到逐单元写入。稳态和单步问题默认逐单元写入。
+
+大规模迭代求解可按需组合以下选项。先在目标网格上比较总时间和峰值 RSS，再决定是否采用。
+
+| 选项 | 生效范围 |
+| --- | --- |
+| `-schur_pc -schur_local_ilu` | 速度、网格和结构块使用局部 ILU(0)，多 rank 采用每进程块 Jacobi。压力保留 SELFP 和 GAMG。不与 `-schur_velocity_block3` 共用。 |
+| `-nonlinear_krylov_predict` | 仅用于新鲜装配的 FGMRES 和原方程残差校验。例如与上行选项或 `-nonlinear_lu_reuse` 配合。按 Newton 次序保留最近两次修正，重算当前矩阵作用。不与已有的初猜、回收或非精确 Newton 策略混用。 |
+| `-fluid_threads 4` | 固定网格流体分批并行求值，按原顺序写入。默认 1，多线程要求 OpenMP。 |
+| `-fsi_coo -fsi_threads 4` | 合资格的共形 FSI 用连续段映射写入，可用 `-fsi_coo_runs false` 对照原标量映射。非匹配投影保留加权路径。 |
+
+用 `-log_format kv -log_phases -solver_report -linear_report` 复核阶段计时、迭代和真实残差。[十万到近百万单元对照](benchmarks/kernels/benchmark_million_flow.py)在 Linux 上同时采集末场和峰值内存。[三角求解对照](benchmarks/kernels/benchmark_flow_fsi_reuse.py)可加 `--triangular-only`，保持 LU 复用策略一致并记录 PETSc 的 MatSolve 次数和时间。
 
 显式 `-fluid_coo false` 选择逐单元 `MatSetValues`，`-fluid_coo` 选择原有未压缩的全贡献 COO。
 COO 在每个 `NonlinearSystem` 生命周期开始时准备一次
