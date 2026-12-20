@@ -293,7 +293,7 @@ void solve_scalar3d(MPI_Comm comm,const MeshPartition& mesh,const Scalar3DConfig
                  <<" source_integral="<<metrics[4]<<" flux_balance="<<metrics[3]+metrics[4]
                  <<" true_residual="<<solved.true_residual<<" nullspace="<<nullspace;
         if(!config.manufactured.empty())std::cout<<" nodal_error="<<max_error<<" l2_error="<<std::sqrt(metrics[1])<<" h1_error="<<std::sqrt(metrics[2]);
-        std::cout<<"\nstatus=success\n";
+        std::cout<<'\n';
     }
 }
 } // namespace eonsim

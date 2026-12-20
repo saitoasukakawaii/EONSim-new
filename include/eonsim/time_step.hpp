@@ -6,6 +6,7 @@
 #include <stdexcept>
 #include <string>
 #include <limits>
+#include <sstream>
 namespace eonsim {
 /// 仅可重试的数值失败；输入/通信/I/O 错误不转换为此类型。
 struct StepRejected : std::runtime_error { using std::runtime_error::runtime_error; };
@@ -51,7 +52,13 @@ public:
     }
     void reject(const std::string& reason) {
         const double reduced=dt()*options_.reduction;
-        if(retries>=options_.max_retries || reduced<options_.minimum_dt) throw StepRejected("Time-step retries exhausted: "+reason);
+        if(retries>=options_.max_retries || reduced<options_.minimum_dt) {
+            std::ostringstream message;
+            message.precision(std::numeric_limits<double>::max_digits10);
+            message<<"Time-step retries exhausted: "<<reason<<" (step="<<static_cast<long long>(step)+1
+                   <<" accepted_time="<<time<<" attempted_dt="<<dt()<<" retries="<<retries<<')';
+            throw StepRejected(message.str());
+        }
         next_dt=reduced; ++retries;
     }
 private:

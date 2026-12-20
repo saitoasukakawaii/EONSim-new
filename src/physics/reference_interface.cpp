@@ -200,9 +200,10 @@ void run_fixed_interface(MPI_Comm comm,const MeshPartition& mesh,const Config& c
         if(mesh.rank==0) {
             console::linear(result.independent_dofs,result.linear.iterations,result.linear.true_residual);
             console::summary("Interface",{{"Trace jump",result.trace_jump},{"Residual",result.interface_residual}});
-            console::summary("Work",{{"Virtual work error",result.virtual_work_error},{"Strain energy",result.strain_energy}});
+            console::summary("Work",{{"Virtual work error",result.virtual_work_error},
+                                     {fixed.elastic?"Strain energy":"Diffusion energy",result.strain_energy}});
         }
-    } else EONSIM_PETSC(PetscPrintf(comm,"fixed_interface independent_dofs=%lld trace_jump=%.17g interface_residual=%.17g virtual_work_error=%.17g strain_energy=%.17g true_residual=%.17g\nstatus=success\n",
+    } else EONSIM_PETSC(PetscPrintf(comm,"fixed_interface independent_dofs=%lld trace_jump=%.17g interface_residual=%.17g virtual_work_error=%.17g strain_energy=%.17g true_residual=%.17g\n",
         static_cast<long long>(result.independent_dofs),result.trace_jump,result.interface_residual,
         result.virtual_work_error,result.strain_energy,result.linear.true_residual));
 }

@@ -269,6 +269,11 @@ void solid_summary(const eonsim::SolidResult& solid,const eonsim::SolidConfig& c
     }
 }
 
+bool stdout_ok() {
+    std::cout.flush();
+    return std::cout.good()&&std::fflush(stdout)==0&&!std::ferror(stdout);
+}
+
 void default_threads(const char* name)
 {
     if (std::getenv(name)) return;
@@ -294,6 +299,7 @@ int main(int argc, char* argv[])
     if (PetscInitialize(&argc, &argv, nullptr,
         "EONSim: eonsim -case case.yaml [-mesh mesh.msh] [-output result.vtu] [-diagnostics basic|full] [-log_format auto|table|kv] [-log_interval N]\n")) return 1;
     int status = 0, rank = 0, size = 0;
+    std::string completion;
     if (MPI_Comm_rank(PETSC_COMM_WORLD, &rank) != MPI_SUCCESS || MPI_Comm_size(PETSC_COMM_WORLD, &size) != MPI_SUCCESS) {
         MPI_Abort(PETSC_COMM_WORLD, 1);
         return 1;
@@ -308,6 +314,7 @@ int main(int argc, char* argv[])
         EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-schema",&schema,nullptr));
         if(schema) {
             if(rank==0)std::cout << eonsim::case_schema;
+            if(!stdout_ok()) throw std::runtime_error("Cannot write schema to stdout");
             EONSIM_PETSC(PetscPopErrorHandler());
             return PetscFinalize()?1:0;
         }
@@ -453,7 +460,7 @@ int main(int argc, char* argv[])
                             std::cout << "partition_tag rank=" << local.rank << " tag=" << tag << " cells=" << cells << '\n';
                     }
                 }
-                std::cout << "Prepared " << parts << " HDF5 partitions in " << *prepare << "\nstatus=success\n";
+                std::cout << "Prepared " << parts << " HDF5 partitions in " << *prepare << '\n';
             } else {
             if(table&&rank==0) {
                 std::cout<<"EONSim  |  "<<model_name(config)<<"  |  MPI ranks "<<size<<"  |  "<<EONSIM_BUILD_TYPE
@@ -493,7 +500,10 @@ int main(int argc, char* argv[])
                 if(config.scalar3d.degree>1) {
                     const auto space=partition?eonsim::read_scalar_hex_space(*partition,mesh,config.scalar3d.degree):
                         eonsim::prepare_scalar_hex_space(mesh,std::vector<int>(mesh.cells3.size(),0),mesh,config.scalar3d.degree);
-                    eonsim::solve_scalar_hex(PETSC_COMM_WORLD,mesh,space,config.scalar3d,config.solver,config.output,config.inspect);
+                    // The Hex parser expects status on the same line as its metrics.
+                    std::ostringstream receipt;
+                    eonsim::solve_scalar_hex(PETSC_COMM_WORLD,mesh,space,config.scalar3d,config.solver,config.output,config.inspect,receipt);
+                    completion=receipt.str();
                 } else eonsim::solve_scalar3d(PETSC_COMM_WORLD,mesh,config.scalar3d,config.solver,config.output,config.inspect);
             } else if(config.is(PhysicsModel::scalar2d)) {
                 if(config.scalar2d.degree==2) {
@@ -508,7 +518,6 @@ int main(int argc, char* argv[])
                         const auto solid=config.output.parent_path()/(config.output.stem().string()+"_solid.vtu");
                         std::cout<<"Solid   |  "<<eonsim::output_dataset_path(solid,size).string()<<'\n';
                     }
-                    if(rank==0&&!table) std::cout << "status=success\n";
                 }
             } else if(config.is(PhysicsModel::motion)) {
                 if(config.motion.mode==eonsim::MotionConfig::Mode::rigid) {
@@ -525,12 +534,11 @@ int main(int argc, char* argv[])
                         else if(rank==0) std::cout << std::setprecision(16) << "rigid_step=" << step
                             << " time=" << clock.time << " position=" << state.position << " velocity=" << state.velocity << '\n';
                     }
-                    if(rank==0&&!table) std::cout << "status=success\n";
                 } else {
                     const auto ale=eonsim::solve_ale(PETSC_COMM_WORLD,mesh,config);
                     eonsim::write_fields(config.output,ale.current_mesh,ale.fields);
                     MPI_Barrier(PETSC_COMM_WORLD);
-                    if(rank==0) { eonsim::write_field_index(config.output,size,ale.fields); if(!table) std::cout << "status=success\n"; }
+                    if(rank==0) eonsim::write_field_index(config.output,size,ale.fields);
                 }
             } else if(config.is(PhysicsModel::solid)) {
                 const auto solid=eonsim::solve_solid(PETSC_COMM_WORLD,mesh,config);
@@ -560,7 +568,6 @@ int main(int argc, char* argv[])
                             std::cout << (c?" ":"") << "support_reaction_" << axes[c] << '=' << solid.support_reaction[c];
                         std::cout << '\n';
                     }
-                    std::cout << "status=success\n";
                 }
             } else if(config.is(PhysicsModel::fluid)) {
                 const auto fluid=eonsim::solve_fluid(PETSC_COMM_WORLD,mesh,config);
@@ -574,7 +581,7 @@ int main(int argc, char* argv[])
                         std::cout << std::setprecision(16) << "inlet_flow=" << fluid.inlet_flow
                             << " outlet_flow=" << fluid.outlet_flow << " pressure_drop=" << fluid.pressure_drop
                             << " velocity_l2_error=" << fluid.velocity_error << " divergence_l2=" << fluid.divergence
-                            << "\nstatus=success\n";
+                            << '\n';
                     } else {
                         double net=0;
                         for(const auto& b:fluid.boundaries) {
@@ -582,7 +589,7 @@ int main(int argc, char* argv[])
                             std::cout << "boundary_tag=" << b.tag << " area=" << b.area << " outward_flow=" << b.flow
                                 << " mean_pressure=" << b.pressure << '\n';
                         }
-                        std::cout << "net_outward_flow=" << net << " divergence_l2=" << fluid.divergence << "\nstatus=success\n";
+                        std::cout << "net_outward_flow=" << net << " divergence_l2=" << fluid.divergence << '\n';
                     }
                 }
             } else {
@@ -594,18 +601,18 @@ int main(int argc, char* argv[])
             if (rank == 0) eonsim::write_pvtu(config.output, size);
             const double output_seconds = std::chrono::duration<double>(Clock::now()-output_begin).count();
             char version[256]{};
-            EONSIM_PETSC(PetscGetVersion(version, sizeof(version)));
             std::array<char, MPI_MAX_LIBRARY_VERSION_STRING> mpi_version{};
-            int mpi_length = 0;
-            if (MPI_Get_library_version(mpi_version.data(), &mpi_length) != MPI_SUCCESS)
-                throw std::runtime_error("MPI_Get_library_version failed");
+            eonsim::GlobalId total_faces=0;
             if(!table) {
+                EONSIM_PETSC(PetscGetVersion(version, sizeof(version)));
+                int mpi_length=0;
+                check(PETSC_COMM_WORLD,MPI_Get_library_version(mpi_version.data(),&mpi_length));
                 EONSIM_PETSC(PetscSynchronizedPrintf(PETSC_COMM_WORLD, "rank=%d local_nodes=%zu local_cells=%zu owned=%zu ghost=%zu\n",
                     rank, mesh.nodes.size(), mesh.general3d?mesh.cells3.size():mesh.cells.size(), mesh.owned_nodes, mesh.nodes.size()-mesh.owned_nodes));
                 EONSIM_PETSC(PetscSynchronizedFlush(PETSC_COMM_WORLD, PETSC_STDOUT));
+                const eonsim::GlobalId faces=mesh.general3d?mesh.faces3.size():mesh.boundary.size();
+                check(PETSC_COMM_WORLD,MPI_Allreduce(&faces,&total_faces,1,MPI_INT64_T,MPI_SUM,PETSC_COMM_WORLD));
             }
-            eonsim::GlobalId boundary_faces = mesh.general3d?mesh.faces3.size():mesh.boundary.size(), total_faces = 0;
-            MPI_Allreduce(&boundary_faces, &total_faces, 1, MPI_INT64_T, MPI_SUM, PETSC_COMM_WORLD);
             double local_times[] = {input_seconds, result.prepare_seconds, result.assembly_seconds, result.solve_seconds, result.error_seconds, output_seconds};
             double max_times[6]{};
             MPI_Allreduce(local_times, max_times, 6, MPI_DOUBLE, MPI_MAX, PETSC_COMM_WORLD);
@@ -637,7 +644,7 @@ int main(int argc, char* argv[])
                 << "seconds(max_rank) input=" << max_times[0] << " prepare=" << max_times[1]
                 << " assembly=" << max_times[2] << " solve=" << max_times[3]
                 << " error=" << max_times[4] << " output=" << max_times[5] << '\n'
-                << "output=" << config.output << "\nstatus=success\n";
+                << "output=" << config.output << '\n';
             }
             }
             if(table&&rank==0) {
@@ -646,17 +653,32 @@ int main(int argc, char* argv[])
                     std::cout<<(config.is(PhysicsModel::fsi)?"Fluid   |  ":"Output  |  ")<<eonsim::output_dataset_path(config.output,size).string()<<'\n';
                 const double elapsed=std::chrono::duration<double>(Clock::now()-begin).count();
                 std::ostringstream done;
-                done<<"[OK] Completed in "<<std::fixed<<std::setprecision(3)<<elapsed<<" s";
-                std::cout<<done.str()<<std::endl;
+                done<<(config.stop_after?"[OK] Elapsed ":"[OK] Completed in ")
+                    <<std::fixed<<std::setprecision(3)<<elapsed<<" s\n";
+                completion=done.str();
             }
             }
+            if(rank==0&&!config.inspect&&!table&&completion.empty()) completion="status=success\n";
         }
+        if(!stdout_ok()) throw std::runtime_error("Cannot write solver log to stdout");
     } catch (const std::exception& error) {
-        std::cerr << "EONSim rank " << rank << ": " << error.what() << "\nstatus=failed\n";
+        std::cerr << "EONSim rank "+std::to_string(rank)+": "+error.what()+"\nstatus=failed\n";
         status = 1;
         if (size > 1) MPI_Abort(PETSC_COMM_WORLD, status);
     }
     // Successful ranks finalize together; unrecoverable distributed failures abort the job.
-    if (PetscFinalize()) status = 1;
+    // PETSc may fail while closing viewers. Never promise success before that.
+    const auto finalize_error=PetscFinalize();
+    if(!status&&finalize_error) {
+        std::cerr<<"EONSim rank "<<rank<<": PetscFinalize failed (code "<<finalize_error<<")\nstatus=failed\n";
+        return 1;
+    }
+    if(!status&&!completion.empty()) {
+        if(stdout_ok()) std::cout<<completion;
+        if(!stdout_ok()) {
+            std::cerr<<"EONSim rank "<<rank<<": Cannot write final log to stdout\nstatus=failed\n";
+            return 1;
+        }
+    }
     return status;
 }

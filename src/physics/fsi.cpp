@@ -1041,7 +1041,9 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
            mesh_shape_min<f.mesh_hyperelastic->soft_min_mean_ratio) {
             const double cap=std::max(config.time_control.minimum_dt,dt*f.mesh_hyperelastic->quality_step_reduction);
             clock.next_dt=std::min(clock.next_dt,cap);
-            if(mesh.rank==0)std::cout << "mesh_quality_dt_cap=" << clock.next_dt
+            if(table.enabled()) console::summary("Mesh at step "+std::to_string(step),
+                {{"Next dt cap",clock.next_dt},{"Min mean ratio",mesh_shape_min}});
+            else if(mesh.rank==0)std::cout << "mesh_quality_dt_cap=" << clock.next_dt
                 << " mesh_mean_ratio_min=" << mesh_shape_min << '\n';
         }
         result.fluid_force=trial.fluid_force;
@@ -1117,7 +1119,7 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
         if(table.enabled())
             table.row(dt,
                 {solved.iterations,solved.linear_iterations,solved.residual_norm},
-                {{Elastic?"Mean dx":"Position",result.position},{alpha?"Stage force":"Fluid force",result.fluid_force}});
+                {{Elastic?"Mean dx":"Position",result.position},{alpha?"Stage Fx":"Fluid Fx",result.fluid_force}});
         else if(mesh.rank==0) std::cout << std::setprecision(17) << "fsi_step=" << step << " time=" << time << " accepted_dt=" << dt << " evaluation_time=" << evaluation_time << " applied_pressure=" << applied
             << " position=" << result.position << " velocity=" << result.velocity << " " << stage << "fluid_force=" << result.fluid_force
             << " " << stage << "body_balance=" << result.balance << " snes_iterations=" << solved.iterations

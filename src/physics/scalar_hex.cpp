@@ -233,7 +233,7 @@ void prepare_pc(MPI_Comm comm,const MeshPartition& mesh,const ScalarHexSpace& sp
 } // namespace
 
 void solve_scalar_hex(MPI_Comm comm,const MeshPartition& mesh,const ScalarHexSpace& space,const Scalar3DConfig& config,
-                      const SolverConfig& options,const std::filesystem::path& output,bool inspect) {
+                      const SolverConfig& options,const std::filesystem::path& output,bool inspect,std::ostream& receipt) {
     const double started=MPI_Wtime();int rank=0;MPI_Comm_rank(comm,&rank);
     auto layout=make_scalar_hex_layout(comm,mesh,space);Operator op;op.space=&space;op.basis=make_hex_basis(space.degree);
     const int n=space.degree+1;std::map<int,ScalarBoundary3D> boundaries;
@@ -474,6 +474,15 @@ void solve_scalar_hex(MPI_Comm comm,const MeshPartition& mesh,const ScalarHexSpa
         geometry_done-geometry_started,pc_started-operator_started,prepared-pc_started,
         apply_done-apply_started,ended-io_started},times[9]{};
     MPI_Allreduce(local_times,times,9,MPI_DOUBLE,MPI_MAX,comm);
+    if(options.table_interval) {
+        if(rank==0) {
+            console::linear(space.global,iterations,residual);
+            if(!config.manufactured.empty())
+                console::summary("Error",{{"L2",std::sqrt(errors[0])},{"H1 seminorm",std::sqrt(errors[1])},{"Max nodal",global_maximum}});
+            console::summary("Max rank (s)",{{"Setup",times[0]},{"Solve",times[1]},{"Write",times[8]}});
+        }
+        return;
+    }
     MatInfo matrix_info{},coarse_info{},interpolation_info{};
     if(!partial)EONSIM_PETSC(MatGetInfo(matrix.get(),MAT_GLOBAL_SUM,&matrix_info));
     EONSIM_PETSC(MatGetInfo(pc.coarse.get(),MAT_GLOBAL_SUM,&coarse_info));EONSIM_PETSC(MatGetInfo(pc.interpolation.get(),MAT_GLOBAL_SUM,&interpolation_info));
@@ -481,12 +490,7 @@ void solve_scalar_hex(MPI_Comm comm,const MeshPartition& mesh,const ScalarHexSpa
     MPI_Allreduce(&local_rss,&rss,1,MPI_UINT64_T,MPI_MAX,comm);
     std::uint64_t local_storage=op.cells.size()*(sizeof(Cell)+n*n*n*sizeof(LocalId))+op.traces.size()*(sizeof(Trace)+n*n*sizeof(LocalId));
     std::uint64_t storage=0;MPI_Allreduce(&local_storage,&storage,1,MPI_UINT64_T,MPI_SUM,comm);
-    if(rank==0&&options.table_interval) {
-        console::linear(space.global,iterations,residual);
-        if(!config.manufactured.empty())
-            console::summary("Error",{{"L2",std::sqrt(errors[0])},{"H1 seminorm",std::sqrt(errors[1])},{"Max nodal",global_maximum}});
-        console::summary("Max rank (s)",{{"Setup",times[0]},{"Solve",times[1]},{"Write",times[8]}});
-    } else if(rank==0)std::cout<<std::setprecision(17)<<"scalar_hex degree="<<space.degree<<" assembly="<<(partial?"partial_assembly":"assembled")
+    if(rank==0)receipt<<std::setprecision(17)<<"scalar_hex degree="<<space.degree<<" assembly="<<(partial?"partial_assembly":"assembled")
         <<" dofs="<<space.global<<" cells="<<mesh.global_cells<<" visual_subcells="<<mesh.global_cells*space.degree*space.degree*space.degree
         <<" iterations="<<iterations<<" true_residual="<<residual<<" rhs_norm="<<rhs_norm
         <<" volume="<<totals[0]<<" source_integral="<<totals[1]<<" solution_integral="<<totals[2]-shift*totals[0]

@@ -43,11 +43,12 @@ double rigid_residual(const RigidParameters& p,const RigidState& old,double dt,d
 RigidState rigid_step(const RigidParameters& p,const RigidState& old,double dt,double force) {
     validate(p,dt);
     const double v=(force+p.mass*old.velocity/dt-p.stiffness*old.position)/(p.mass/dt+p.damping+dt*p.stiffness);
-    if(!std::isfinite(v)) throw std::runtime_error("Nonfinite rigid state");
-    return {old.position+dt*v,v};
+    const double position=old.position+dt*v;
+    if(!std::isfinite(v)||!std::isfinite(position)) throw std::runtime_error("Nonfinite rigid state");
+    return {position,v};
 }
 std::vector<double> extend_mesh(MPI_Comm comm,const MeshPartition& mesh,
-    const std::vector<PetscInt>& dofs,const std::vector<double>& prescribed,const SolverConfig& solver)
+    const std::vector<PetscInt>& dofs,const std::vector<double>& prescribed,const SolverConfig& solver,PetscInt* iterations)
 {
     const auto layout=make_field_layout(mesh,Space3::dimension,{{"mesh",{0,1,2}}});
     LinearSystem system(comm,layout);
@@ -66,6 +67,8 @@ std::vector<double> extend_mesh(MPI_Comm comm,const MeshPartition& mesh,
         });
     });
     system.constrain(dofs,prescribed);
-    return system.solve(solver,false).values;
+    auto solved=system.solve(solver,false);
+    if(iterations) *iterations=solved.iterations;
+    return std::move(solved.values);
 }
 }

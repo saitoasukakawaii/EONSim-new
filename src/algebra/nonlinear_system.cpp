@@ -445,7 +445,8 @@ NonlinearResult NonlinearSystem::solve(const SolverConfig& config,
     EONSIM_PETSC(error);
     if(reason==SNES_DIVERGED_INNER||reason==SNES_CONVERGED_ITERATING)
         throw std::runtime_error("SNES solver failure: reason="+std::to_string(reason));
-    if(reason<0) throw StepRejected("SNES did not converge: reason="+std::to_string(reason)+(context.error.empty()?"":": "+context.error));
+    if(reason<0) throw StepRejected("SNES did not converge: reason="+std::to_string(reason)+
+        " ("+SNESConvergedReasons[reason]+")"+(context.error.empty()?"":": "+context.error));
     NonlinearResult result;
     result.domain_rejections=context.domain_rejections;
     result.solver_reused=solver_reused; result.solver_generation=solver_generation_;
@@ -561,6 +562,8 @@ NonlinearResult NonlinearSystem::solve(const SolverConfig& config,
                 <<" final_lambda="<<lambda;
             if(diagnostics.capture_only) effective<<" identity_mode=capture";
         }
+        const auto precision=std::cout.precision();
+        if(rank==0&&config.table_interval) std::cout.precision(std::numeric_limits<double>::max_digits10);
         if(rank==0) std::cout << "solver_report ranks=" << ranks << " dofs=" << l.global << " nnz=" << static_cast<PetscInt64>(info.nz_used)
             << " nnz_allocated=" << info.nz_allocated << " nnz_unneeded=" << info.nz_unneeded
             << " matrix_mallocs=" << info.mallocs << effective.str()
@@ -608,6 +611,7 @@ NonlinearResult NonlinearSystem::solve(const SolverConfig& config,
             << " linear_completed=" << diagnostics.completed
             << " rss_max_bytes=" << maxima[3] << " rss_sum_bytes=" << memory_sum
             << " peak_rss_max_bytes=" << maxima[4] << " peak_rss_sum_bytes=" << peak_sum << '\n';
+        if(rank==0&&config.table_interval) std::cout.precision(precision);
         char processor[MPI_MAX_PROCESSOR_NAME+1]{}; int processor_length=0;
         MPI_Get_processor_name(processor,&processor_length);
         for(int i=0;i<processor_length;++i)

@@ -330,6 +330,6 @@ void solve_stokes2d(MPI_Comm comm,const MeshPartition& mesh,const ScalarP2Space&
         <<" weak_divergence_residual="<<weak_divergence<<" velocity_l2_error="<<std::sqrt(total[0])
         <<" velocity_h1_error="<<std::sqrt(total[1])<<" pressure_l2_error="<<std::sqrt(total[2])
         <<" divergence_l2="<<std::sqrt(total[3])<<" pressure_integral="<<total[4]<<" area="<<global[1]
-        <<" nnz="<<nonzeros<<"\nstatus=success\n";
+        <<" nnz="<<nonzeros<<'\n';
 }
 } // namespace eonsim
