@@ -493,10 +493,11 @@ FluidResult solve_fluid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
     if(low!=high) throw std::runtime_error("Fluid assembly options must agree on every rank");
     const auto matrix_budget=static_cast<std::size_t>(matrix_cache_mb)*mib;
     PetscOwner<Mat,MatDestroy> pattern;
-    auto plan_begin=std::chrono::steady_clock::now();
+    const auto direct_begin=std::chrono::steady_clock::now();
     if(aij_slots) direct.prepare(comm,mesh,cells,layout,matrix_budget,pattern,matrix_entries,matrix_cache_bytes);
+    const auto direct_end=std::chrono::steady_clock::now();
     NonlinearSystem system(comm,layout,std::move(pattern));
-    if(!aij_slots) plan_begin=std::chrono::steady_clock::now();
+    const auto plan_begin=std::chrono::steady_clock::now();
     const bool block_coo=use_blocks&&blocks.prepare(comm,cells,layout,matrix_budget,system,matrix_entries,matrix_cache_bytes);
     if(coo) {
         std::vector<PetscInt> rows,columns;
@@ -513,7 +514,8 @@ FluidResult solve_fluid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
         matrix_entries=rows.size();
         matrix_cache_bytes=(rows.size()+static_cast<std::size_t>(layout.owned))*sizeof(PetscScalar);
     }
-    const double setup_seconds=std::chrono::duration<double>(std::chrono::steady_clock::now()-plan_begin).count();
+    const auto elapsed=aij_slots?direct_end-direct_begin:std::chrono::steady_clock::now()-plan_begin;
+    const double setup_seconds=std::chrono::duration<double>(elapsed).count();
     if(coo) {
         EONSIM_PETSC(PetscSynchronizedPrintf(comm,
             "fluid_coo_plan rank=%d local_cells=%zu entries=%zu value_bytes=%zu setup_seconds=%.17g\n",

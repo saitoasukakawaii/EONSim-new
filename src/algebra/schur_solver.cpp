@@ -219,8 +219,9 @@ bool validated_schur_options(MPI_Comm comm,KSP solver,const AlgebraLayout& layou
     if(sweep) {
         // A different distributed PC type or overlap depth can send ranks
         // into incompatible setup collectives. Local sub-KSPs are independent.
-        constexpr const char* keys[]{"pc_type","pc_asm_type","pc_asm_overlap"};
-        char values[3][128]{},reference[3][128]{};
+        constexpr const char* keys[]{"ksp_type","pc_type","pc_asm_type","pc_asm_overlap",
+                                     "pc_asm_local_type","pc_asm_blocks"};
+        char values[std::size(keys)][128]{},reference[std::size(keys)][128]{};
         collective::local_stage(comm,"FSI structure PC options",[&] {
             for(std::size_t i=0;i<std::size(keys);++i) {
                 const auto name="-"+root+"fieldsplit_structure_"+keys[i];
