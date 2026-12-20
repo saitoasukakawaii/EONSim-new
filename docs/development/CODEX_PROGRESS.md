@@ -1,5 +1,9 @@
 # EONSim Codex Development Progress
 
+## 2026-12-20 | SOLVER-PHASES 流体和 FSI 分阶段日志
+
+本地实现 `cbb738e` 提供按步采样和全步归档、阶段与进程耗时、非线性收敛、长步进度提示以及 FSI 物理量。三个单进程算例的解文件与 `b640c35` 一致，37 项 CTest 通过。详见[使用说明](../../README.md#求解日志)、[计时对照草稿](../../website/drafts/solver-phase-profiling.md)与[测试记录](CODEX_SESSION_LOG.md)。
+
 ## 2026-12-20 | SOLVER-CONSOLE 日志与线程默认值复查
 
 本地 `ca441bc` 优化简表采样、ALE 诊断和求解成功标记。`afb5f21` 让 OpenMP 的缺省线程数与应用声明一致。六类算例的最终 VTU 和双进程 ALE 重启结果与显式单线程基线一致。详见[求解日志](../../README.md#求解日志)和[回归记录](CODEX_SESSION_LOG.md)。

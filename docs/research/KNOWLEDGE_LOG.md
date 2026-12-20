@@ -1,5 +1,9 @@
 # EONSim Knowledge Log
 
+## 2026-12-20 | SOLVER-PHASES 流体和 FSI 分阶段日志
+
+[计时对照草稿](../../website/drafts/solver-phase-profiling.md)记录了 `b640c35` 到 `cbb738e` 的实现、数值回归和单机性能实测。重点是单元内核与装配回调的范围、PC 与 KSP 包含关系、按步和按进程最大值的差异，以及启用日志后的额外开销。草稿未发布。评审应核查长任务的采样密度和多节点环境下的成本。
+
 ## 2026-12-20 | SOLVER-CONSOLE 日志与线程默认值复查
 
 [复现方法与数据](../../website/drafts/solver-console.md)关联 `0fded33`、`ca441bc` 和 `afb5f21`，区分日志密集型刚体测量、短有限元算例及缺省线程实验。重点记录进程退出与成功标记的时序、OpenMP 默认值和显式线程设置的区别。需进一步验证不同数学库和多节点启动器。草稿未发布。

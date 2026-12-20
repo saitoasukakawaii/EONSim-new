@@ -118,6 +118,31 @@ OpenMPI 4.1.6、OpenBLAS 0.3.26。应用网格 ID 使用 64 位，进入 PETSc �
 - `-log_format auto` 恢复默认选择。用于定量分析时请选 `kv`，简表对显示值做了舍入。`-schema`、`-prepare`、`-inspect` 和 `-dry_run` 保持原输出。
 - 求解成功标记 `[OK]` 或 `status=success` 在 PETSc 收尾成功后写出。批处理请同时检查进程退出码。重试耗尽时，可从标准错误查看失败步号、最后接受的时间、本次尝试的步长和重试次数。
 
+### 流体和 FSI 的分阶段统计
+
+```bash
+# 看装配、预条件器、线性求解和总耗时，显示第 1、4、8、10 步
+./build/release/eonsim -case cases/fluid/transient.yaml -log_format table -log_interval 4 -log_phases
+
+# 同时生成每步记录。使用新文件，父目录须已存在
+./build/release/eonsim -case cases/fsi/elastic.yaml -log_format table -log_interval 4 \
+  -log_phases -log_physics -log_heartbeat 15 -log_file elastic-run.log
+```
+
+| 选项 | 作用 |
+|---|---|
+| `-log_phases` | 显示采样步的毫秒数、SNES 末次与首次范数之比，以及全程分项秒数。单进程列出各项占比。MPI 列出每项的最小值、均值、最大值和最慢进程编号。 |
+| `-log_convergence` | 逐次显示 SNES 范数、相对首个范数的比值和增长提示。独立于步采样，可与 PETSc 的 `-snes_monitor` 同用。 |
+| `-log_heartbeat S` | 按墙钟时间向标准错误提示当前步、阶段和最近一次 SNES 状态。分阶段模式默认 30 秒，其他模式默认关闭。用 0 关闭，非零范围为 0.001 至 86400 秒。MPI 仅支持单线程时，在阶段切换和迭代边界检查时间。 |
+| `-log_physics` | FSI 的界面面积加权位移、步末最小流体与固体体积比，以及积分阶段的有符号净流入体积流量。刚体无固体体积比。 |
+| `-log_file PATH` | rank 0 另写全步键值文件，含收敛、接受步、拒绝尝试、分项耗时、各进程总计和求解状态。自动采集分阶段数据与适用的 FSI 物理量。使用独立的新路径，不覆盖已有文件。PETSc 自身的输出仍由对应 viewer 控制。 |
+
+`phase_step` 给出各项跨进程最大值，同一步的缩步重试计入耗时。`phase_total` 先在本地累积，再分别取最大值。`phase_rank` 给出每个进程的本地总计。表中的 `Run` 从读取算例计到写完结果，排除 PETSc 启动、收尾和最后的统计汇总。定量分析使用文件中的秒数字段。
+
+**各计时区间存在重叠，不能相加。** `Assembly` 包含 Jacobian 和纯残差装配，融合计算归到 Jacobian。单元内核和单元写入还覆盖最终验收回调。多线程 FSI 以含写入的 `Thread batch` 代替单元内核分计。`Linear (hooks)` 是 KSP 前后回调间隔，常含预条件器建立。`PC setup` 和 `KSP solve` 分别来自 PETSc 主阶段事件。开启统计会引入计时开销，日常批处理可保持默认设置。
+
+FSI 的 `stage_mass_residual` 以流入为正、单位为体积每时间。指定入口流量时由入口减出口及壁面通量得到，另列流体体积差商的平衡检查。其余算例使用阶段速度散度体积分的相反数。该全局量可能因局部误差抵消而接近零。广义 α 的积分阶段与步末时刻可分别从 `evaluation_time` 和 `time` 读取。
+
 ## 算例与运行
 
 `cases/poisson/case.yaml` 配置单位立方体上的问题：

@@ -1,5 +1,27 @@
 # EONSim Codex Session Log
 
+## 2026-12-20 | SOLVER-PHASES 流体和 FSI 分阶段日志
+
+基线 `b640c35`，实现 `cbb738e`。原有 `solver_report` 可以比较装配和线性回调时间，FSI 的装配计划只计初始化。核对 PETSc CSV 和内核调用处后，选用单线程流体与固体的 4 个独立事件统计 FSI 单元时间，插入与力回算分列。单独计时 KSP 和 PC，保留原有线性回调总时长。新增收敛、心跳、逐步键值记录、MPI 耗时分布及 FSI 质量监控。实现和观测边界见[计时对照草稿](../../website/drafts/solver-phase-profiling.md)。
+
+使用锁定的 WSL Release、PETSc 3.23.7、Open MPI 5.0.8、GCC 15.3.0、OpenBLAS。测试前保存旧可执行文件，校验二进制与源文件。35 项关联 CTest 与另两项单元 Jacobian 测试全部通过，覆盖单机 1/2/4 进程。命令如下。
+
+```sh
+export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
+cmake --build build/release --parallel 7 --target eonsim verify_solver_failures verify_nonlinear_acceptance verify_reference_interface verify_fsi_diagnostics verify_fluid_element verify_fsi_element
+ctest --test-dir build/release --output-on-failure -j 6 -R '^(console_output|case_schema|fluid_time_verification|fluid_verification|fluid_element_report|elastic_fsi_verification|rigid_fsi_verification|fsi_coo_verification|fsi_alpha_verification|time_retry_verification|nonlinear_acceptance|nonlinear_acceptance_mpi|solver_failures|solver_failures_mpi|motion_verification|ale_alpha_verification|ale_time_verification|generic_ale_verification|scalar2d_space|reference_interface|poisson_parallel|solid_time_verification|fsi_time_verification|fsi_diagnostics|fsi_diagnostics_mpi|domains_verification|nonmatching_fsi|solid_verification|poisson_verification|fsi_flow|fsi_inlet|fluid_alpha_verification|tagged_fluid_verification|fluid_element|fsi_element|fluid_pressure_time|fluid_stabilization_time)$'
+ctest --test-dir build/release -R '^(fluid|fsi)_element_jacobian$' --output-on-failure
+python3 tests/test_profile_validation.py
+python3 benchmarks/kernels/benchmark_solver_log.py --baseline "$base/before" --candidate build/release/eonsim --work "$work" --repeats 7
+taskset -c 2 python3 benchmarks/kernels/benchmark_solver_log.py --baseline "$base/before" --candidate build/release/eonsim --work "$fresh" --repeats 15
+```
+
+`python tests/test_ci_selection.py`、`python tests/test_ci_async_selection.py`、`python tests/test_cloud_evidence.py` 在 Windows 分别通过 50、6、6 项。原有 `tests/test_profile_validation.py` 在 Windows 的 2 项路径比较使用 POSIX 分隔符而失败，锁定 Linux 环境重跑 30/30 通过。未调整这两项既有断言。`node website/scripts/check-content.mjs --source-only` 通过，未做生产站点检查。
+
+初版 4 进程逐字节比较在压力字段发现末位差异。追加旧版自对照后，新旧程序最大绝对差为流体 3.33e-16、双域 FSI 2.22e-16，旧版重复运行分别为 4.44e-16、2.22e-16。2 进程逐字节一致。另查 5 次拒绝后的 32 步轨迹、双域重启和字段验收、双线程装配、MPI 负载及 PETSc 失败收尾。早期本地验证脚本的测试正则引号错误在开始测试前退出，修正后重新运行完整检查。
+
+`results/phase-log/` 下留存 `tests.log`、`elements.log`、`profile-tests.log`、`*.precision`、`retry.kv` 和 `restart.kv`。7 轮和固定逻辑 CPU 2 的 15 轮分别记录在根目录及 `pinned/`。增加 100 步单线程对照，8 轮普通简表、分阶段、全步文件与旧版场文件一致。原始值见 `long.csv`。本地脚本 `build/phase-suite.sh`、`phase-complete.sh`、`phase-pinned.sh`、`phase-long.sh`、`phase-post.sh`，交互对照为 `results/phase-log/report.html`。保留 `build/console-release/eonsim-b640c35` 并更新本地 `eonsim`。本地验证未涉及多节点、生产环境和远端 CI。
+
 ## 2026-12-20 | SOLVER-CONSOLE 日志与线程默认值复查
 
 日志基线 `0fded33`。复现了时间列舍入、ALE 未展示网格求解、PETSc 收尾失败前已写成功和标准输出写满后返回 0 的问题。`ca441bc` 在进度采样后才格式化，合并 ALE 诊断归约，准确区分 FSI 力的方向和评价阶段，统一由主程序在收尾后写成功标记。高阶 Hex 的解析器要求状态与指标在同一行，单独暂存整行。细节见[复现方法与数据](../../website/drafts/solver-console.md)。
