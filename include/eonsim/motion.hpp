@@ -15,5 +15,6 @@ RigidState rigid_step(const RigidParameters& p,const RigidState& accepted,double
 /// Collective vector Laplace extension on a conforming Tet4/Pyramid5/Prism6/Hex8 reference mesh.
 /// Supply owned xyz constraints in metres. Returns node-major owned+ghost values.
 std::vector<double> extend_mesh(MPI_Comm comm,const MeshPartition& reference,
-    const std::vector<PetscInt>& dofs,const std::vector<double>& prescribed,const SolverConfig& solver);
+    const std::vector<PetscInt>& dofs,const std::vector<double>& prescribed,const SolverConfig& solver,
+    PetscInt* iterations=nullptr);
 }

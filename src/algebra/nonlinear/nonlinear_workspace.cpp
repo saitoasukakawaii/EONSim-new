@@ -64,7 +64,9 @@ using namespace nonlinear_detail;
 
 NonlinearSystem::Workspace::Workspace(MPI_Comm comm,const AlgebraLayout& layout,const SolverConfig& settings,
               const std::vector<PetscInt>& constraints)
-        :config(settings),constraint_rows(constraints),acceptance(comm,layout,config,constraints) {}
+        :config(settings),constraint_rows(constraints),acceptance(comm,layout,config,constraints) {
+    config.progress=nullptr; // Never retain a caller's observer across solves.
+}
 
 void NonlinearSystem::Workspace::initialize(MPI_Comm comm,const AlgebraLayout& l,Vec r,Mat j,bool use_matrix_free) {
     matrix_free=use_matrix_free;
@@ -93,11 +95,13 @@ void NonlinearSystem::Workspace::initialize(MPI_Comm comm,const AlgebraLayout& l
         EONSIM_PETSC(KSPSetTolerances(ksp,1e-9,1e-13,PETSC_DEFAULT,500));
     }
     block=PETSC_FALSE; schur=PETSC_FALSE;
-    PetscBool vector_schur=PETSC_FALSE;
+    PetscBool vector_schur=PETSC_FALSE,lu_reuse=PETSC_FALSE,local_ilu=PETSC_FALSE;
     char recipe_option[32]{}; PetscBool recipe_set=PETSC_FALSE;
     collective::local_stage(comm,"Nonlinear PC options",[&] {
+        EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-nonlinear_lu_reuse",&lu_reuse,nullptr));
         EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-schur_velocity_block3",&vector_schur,nullptr));
         EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-schur_pc",&schur,nullptr));
+        EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-schur_local_ilu",&local_ilu,nullptr));
         EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-block_pc",&block,nullptr));
         EONSIM_PETSC(PetscOptionsGetString(nullptr,nullptr,"-pc_recipe",recipe_option,sizeof(recipe_option),&recipe_set));
         EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-solver_report",&report,nullptr));
@@ -108,9 +112,20 @@ void NonlinearSystem::Workspace::initialize(MPI_Comm comm,const AlgebraLayout& l
     // Library clients bypass the CLI. Check positive and negative votes in
     // one round before any rank creates a fieldsplit or report callback.
     const bool conflict=(block&&schur)||(semantic&&(block||schur));
-    const int mode[]={conflict,semantic,!semantic,block,!block,schur,!schur,report,!report,rank_report,!rank_report,vector_schur,!vector_schur};
-    int flags[13]{};
-    collective::check(comm,MPI_Allreduce(mode,flags,13,MPI_INT,MPI_MAX,comm));
+    const int mode[]={conflict,semantic,!semantic,block,!block,schur,!schur,report,!report,rank_report,!rank_report,
+                      vector_schur,!vector_schur,lu_reuse,!lu_reuse,matrix_free,local_ilu,!local_ilu};
+    int flags[18]{};
+    collective::check(comm,MPI_Allreduce(mode,flags,18,MPI_INT,MPI_MAX,comm));
+    if(flags[16]&&(flags[17]||flags[6]||flags[11]))
+        throw std::runtime_error("-schur_local_ilu requires -schur_pc on all ranks without -schur_velocity_block3");
+    if(flags[13]&&(flags[14]||flags[15]||flags[1]||flags[3]||flags[5]))
+        throw std::runtime_error("-nonlinear_lu_reuse requires the same assembled, unsplit LU policy on every rank");
+    if(lu_reuse) {
+        // Only P may lag. A right-preconditioned Krylov solve and the true
+        // residual gate below always use the current constrained Jacobian.
+        EONSIM_PETSC(KSPSetType(ksp,KSPFGMRES));
+        EONSIM_PETSC(KSPSetTolerances(ksp,1e-11,1e-14,PETSC_DEFAULT,500));
+    }
     if(flags[11]&&flags[12]) throw std::runtime_error("Schur velocity block3 option differs between ranks");
     if(flags[11]&&flags[6]) throw std::runtime_error("Schur velocity block3 requires -schur_pc");
     if(flags[0]) throw std::runtime_error("Choose only one PC recipe, block_pc or schur_pc");
@@ -262,7 +277,6 @@ void NonlinearSystem::Workspace::initialize(MPI_Comm comm,const AlgebraLayout& l
         diagnostics.fields.emplace(comm,l,config,constraint_rows);
         EONSIM_PETSC(VecDuplicate(r,diagnostics.residual.put()));
     }
-    diagnostics.enabled=report;
     EONSIM_PETSC(KSPSetPostSolve(ksp,linear_complete,&diagnostics));
     if(report) {
         EONSIM_PETSC(KSPSetPreSolve(ksp,linear_begin,&diagnostics));
@@ -295,7 +309,7 @@ void NonlinearSystem::Workspace::initialize(MPI_Comm comm,const AlgebraLayout& l
     }
     PetscInt deflation_capacity=0;
     EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-nonlinear_krylov_deflation",&deflation_capacity,nullptr));
-    PetscBool true_residual=recipe=="monolithic_mg"||deflation_capacity>0?PETSC_TRUE:PETSC_FALSE;
+    PetscBool true_residual=lu_reuse||local_ilu||recipe=="monolithic_mg"||deflation_capacity>0?PETSC_TRUE:PETSC_FALSE;
     EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-nonlinear_true_residual",&true_residual,nullptr));
     PetscBool converge_at_limit=PETSC_FALSE,convergence_test_set=PETSC_FALSE;
     char convergence_test[32]{};
@@ -348,11 +362,18 @@ void NonlinearSystem::Workspace::initialize(MPI_Comm comm,const AlgebraLayout& l
     collective::check(comm,MPI_Allreduce(&vote,&min_vote,1,MPI_INT,MPI_MIN,comm));
     collective::check(comm,MPI_Allreduce(&vote,&max_vote,1,MPI_INT,MPI_MAX,comm));
     if(min_vote!=max_vote) throw std::runtime_error("Inconsistent Krylov postsolve verification");
+    if(lu_reuse) {
+        int bad=!true_residual||scaled||!method||std::strcmp(method,KSPFGMRES)||!type||
+            std::strcmp(type,PCLU)||side!=PC_RIGHT||deflation_capacity||post;
+        collective::check(comm,MPI_Allreduce(MPI_IN_PLACE,&bad,1,MPI_INT,MPI_MAX,comm));
+        if(bad) throw std::runtime_error("-nonlinear_lu_reuse requires unscaled FGMRES with right LU preconditioning and true residual verification");
+    }
     const bool invalid_post=(diagnostics.refine_krylov&&(!post||variant!=4))||
         (post&&(!true_residual||!variant||matrix_free||scaled||side!=PC_RIGHT||
         deflation_capacity||eisenstat_walker||!diagnostics.protocol_hash.empty()));
     const int residual_policy[]={int(true_residual),int(!true_residual),
-        invalid_post||(deflation_capacity>0&&!true_residual)||(true_residual&&(!method||(!post&&std::strcmp(method,KSPFGMRES)!=0&&std::strcmp(method,KSPPIPEFGMRES)!=0)||
+        invalid_post||(local_ilu&&scaled)||((deflation_capacity>0||local_ilu)&&!true_residual)||
+        (true_residual&&(!method||(!post&&std::strcmp(method,KSPFGMRES)!=0&&std::strcmp(method,KSPPIPEFGMRES)!=0)||
                         norm_type!=KSP_NORM_UNPRECONDITIONED||converge_at_limit||
                         (convergence_test_set&&std::strcmp(convergence_test,"default")!=0))),
         invalid_refinement,invalid_refinement?0:int(diagnostics.lu_refinement_steps),
@@ -388,7 +409,7 @@ void NonlinearSystem::Workspace::initialize(MPI_Comm comm,const AlgebraLayout& l
         EONSIM_PETSC(SNESLineSearchSetPreCheck(search,check_refined_step,&diagnostics));
     }
     if((global_residual_policy[0]&&global_residual_policy[1])||global_residual_policy[2])
-        throw std::runtime_error("True residual verification requires consistent unpreconditioned FGMRES/PIPEFGMRES or an eligible right-preconditioned postsolve method, a residual-based convergence test and no converged_maxits");
+        throw std::runtime_error("True residual verification requires consistent unpreconditioned FGMRES/PIPEFGMRES or an eligible right-preconditioned postsolve method, a residual-based convergence test and no converged_maxits. -schur_local_ilu also requires unscaled equations");
     diagnostics.postsolve_gate=post?&callbacks:nullptr;
     verify_true_residual=true_residual;
     // Retain fresh-solver semantics for history-carrying nonlinear algorithms
@@ -397,7 +418,7 @@ void NonlinearSystem::Workspace::initialize(MPI_Comm comm,const AlgebraLayout& l
     reusable=nonlinear_type&&std::strcmp(nonlinear_type,SNESNEWTONLS)==0&&
         jacobian_lag==1&&preconditioner_lag==1&&!reuse_preconditioner&&!eisenstat_walker&&!permutation&&
         options.text.find("_reuse_preconditioner")==std::string::npos;
-    adaptive_pc.initialize(comm,j,reusable&&!matrix_free,ksp);
+    adaptive_pc.initialize(comm,j,reusable&&!matrix_free,ksp,lu_reuse);
     diagnostics.adaptive_pc=&adaptive_pc;
     linear_policy.initialize(comm,ksp,r,reusable,verify_true_residual&&!matrix_free);
     diagnostics.policy=&linear_policy;

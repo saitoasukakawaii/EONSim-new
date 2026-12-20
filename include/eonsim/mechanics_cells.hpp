@@ -30,10 +30,6 @@ class MechanicsCells {
         }
         batch.push_back({e,nodes,make(T{},xyz)});
     }
-    template<class T,class Action>
-    static void visit_batch(const std::vector<Cell<T>>& batch,Action& action) {
-        for(const auto& c:batch)action(T{},c.source,c.nodes,c.geometry);
-    }
 public:
     template<class Prepare> void prepare(const MeshPartition& mesh,Prepare make) {
         tetra_.clear();pyramids_.clear();prisms_.clear();bricks_.clear();
@@ -64,11 +60,18 @@ public:
         prepare(mesh,[](auto t,const auto& xyz){return make_volume_geometry<decltype(t)>(xyz);});
     }
     std::size_t size() const noexcept { return tetra_.size()+pyramids_.size()+prisms_.size()+bricks_.size(); }
+    /// Immutable, topology-homogeneous ranges in the same order as visit().
+    /// The ranges and their entries remain valid until the next prepare().
+    template<class Action> void visit_batches(Action&& action) const {
+        action(Tet4Topology{},tetra_);
+        action(Pyramid5Topology{},pyramids_);
+        action(Prism6Topology{},prisms_);
+        action(Hex8Topology{},bricks_);
+    }
     template<class Action> void visit(Action&& action) const {
-        visit_batch(tetra_,action);
-        visit_batch(pyramids_,action);
-        visit_batch(prisms_,action);
-        visit_batch(bricks_,action);
+        visit_batches([&](auto tag,const auto& batch) {
+            for(const auto& c:batch)action(decltype(tag){},c.source,c.nodes,c.geometry);
+        });
     }
 };
 } // namespace eonsim

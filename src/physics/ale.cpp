@@ -1,4 +1,5 @@
 #include "eonsim/ale.hpp"
+#include "../core/solve_log.hpp"
 #include "eonsim/time_step.hpp"
 #include "eonsim/time_integration.hpp"
 #include "eonsim/checkpoint.hpp"
@@ -99,6 +100,7 @@ AleResult solve_ale(MPI_Comm comm,const MeshPartition& mesh,const Config& config
     }
     NonlinearSystem system(comm,layout);
     MechanicsCells<> geometry;
+    console::StepTable table(config,clock,mesh.rank);
     while(clock.active(config.stop_after)) {
         if(bdf2&&fluid_history.previous_dt>0) clock.next_dt=std::min(clock.next_dt,2*fluid_history.previous_dt);
         const int step=clock.step+1; const double dt=clock.dt(),time=clock.time+dt;
@@ -145,7 +147,8 @@ AleResult solve_ale(MPI_Comm comm,const MeshPartition& mesh,const Config& config
         MPI_Allreduce(&anchor,&all_anchor,1,MPI_INT,MPI_SUM,comm);
         MPI_Allreduce(&gauge,&all_gauge,1,MPI_INT,MPI_SUM,comm);
         if((!shear&&all_anchor!=1)||all_gauge!=1) throw std::runtime_error("ALE cube needs center anchor and origin pressure gauge");
-        const auto d=extend_mesh(comm,mesh,mesh_bc,mesh_values,config.solver);
+        PetscInt mesh_iterations=0;
+        const auto d=extend_mesh(comm,mesh,mesh_bc,mesh_values,config.solver,&mesh_iterations);
         for(std::size_t n=0;n<mesh.nodes.size();++n) for(int c=0;c<Space3::dimension;++c) {
             const auto i=Space3::dimension*n+c;
             const double stage_d=alpha_step?dn[i]+af*(d[i]-dn[i]):d[i];
@@ -218,6 +221,9 @@ AleResult solve_ale(MPI_Comm comm,const MeshPartition& mesh,const Config& config
             if(alpha) { saved.fields["fluid_rate"]=fluid_rate; saved.fields["mesh_velocity"]=mesh_rate; saved.fields["mesh_acceleration"]=mesh_acceleration; saved.fields["time_metadata"]={alpha_ready?1.:0.}; }
             write_checkpoint(comm,config.checkpoint,mesh,signature,saved);
         }
+        // Geometry validation, history and checkpoint publication are complete.
+        // These diagnostics are consumed only by the log and the final AleResult.
+        if(!table.sampled()) continue;
         double error=0,mesh_error=0,min_volume=std::numeric_limits<double>::max();
         for(std::size_t n=0;n<mesh.owned_nodes;++n) {
             for(int c=0;c<Space3::dimension;++c) error=std::max(error,std::abs(accepted[flow_components*n+c]-(c==0?m.speed*(shear?mesh.nodes[n].position[1]:1):0)));
@@ -226,15 +232,23 @@ AleResult solve_ale(MPI_Comm comm,const MeshPartition& mesh,const Config& config
         geometry.visit([&](auto,std::size_t,const auto&,const auto& g) {
             min_volume=std::min(min_volume,g.volume);
         });
-        MPI_Allreduce(&error,&result.velocity_error,1,MPI_DOUBLE,MPI_MAX,comm);
-        MPI_Allreduce(&mesh_error,&result.mesh_error,1,MPI_DOUBLE,MPI_MAX,comm);
-        MPI_Allreduce(&min_volume,&result.min_volume,1,MPI_DOUBLE,MPI_MIN,comm);
-        if(mesh.rank==0) std::cout << std::setprecision(16) << "ale_step=" << step << " time=" << time
+        const double local[]{error,mesh_error,-min_volume};
+        double global[3];
+        collective::check(comm,MPI_Allreduce(local,global,3,MPI_DOUBLE,MPI_MAX,comm));
+        result.velocity_error=global[0];
+        result.mesh_error=global[1];
+        result.min_volume=-global[2];
+        if(table.enabled())
+            table.row(dt,
+                {solved.iterations,solved.linear_iterations,solved.residual_norm,mesh_iterations},
+                {{"Vel max err",result.velocity_error},{"Min volume",result.min_volume}});
+        else if(mesh.rank==0) std::cout << std::setprecision(16) << "ale_step=" << step << " time=" << time
             << " velocity_max_error=" << result.velocity_error << " mesh_max_error=" << result.mesh_error
             << " min_volume=" << result.min_volume << " time_order=" << (alpha_step?2:derivative.order) << " evaluation_time=" << time-(1-af)*dt << '\n';
         } catch(const StepRejected& error) {
             clock.reject(error.what());
-            if(mesh.rank==0) std::cout << "step_retry=" << clock.retries << " time=" << clock.time << " next_dt=" << clock.next_dt << " reason=" << error.what() << '\n';
+            if(table.enabled()) table.retry(error.what());
+            else if(mesh.rank==0) std::cout << "step_retry=" << clock.retries << " time=" << clock.time << " next_dt=" << clock.next_dt << " reason=" << error.what() << '\n';
         }
     }
     result.fields={{"velocity",Space3::dimension,{}},{"pressure",1,{}},{"mesh_displacement",Space3::dimension,dn},{"mesh_velocity",Space3::dimension,w}};

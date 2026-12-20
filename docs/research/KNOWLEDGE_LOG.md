@@ -1,5 +1,25 @@
 # EONSim Knowledge Log
 
+## 2026-12-20 | 流体与 FSI 大网格迭代预条件器和装配
+
+[大网格试验草稿](../../website/drafts/flow-fsi-krylov-assembly-scale.md)给出当前矩阵重投影、向量子块局部 ILU、压力 SELFP 与 GAMG、连续段散射及串行对照方法。记录 BoomerAMG 试跑的效率问题、原始压力差、单元写入和峰值 RSS。初稿未发布，待复核长期稳定性与多进程可扩展性。
+
+## 2026-12-20 | 流体矩阵写入、LU 复用与 ALE 解析切线
+
+[大网格对照草稿](../../website/drafts/lu-reuse-fluid-blocks-ale-tangent.md)基于 `83c00e1` 与 `5dad8e9`。包含位移导数关系、代码路径、误差验证、MUMPS 符号和数值分解次数，以及普通简表与分阶段耗时。草稿未发布。评审重点为强变形下的复用界限、不同内存预算和多节点适用性。
+
+## 2026-12-20 | SOLVER-PHASES 流体和 FSI 分阶段日志
+
+[计时对照草稿](../../website/drafts/solver-phase-profiling.md)记录了 `b640c35` 到 `cbb738e` 的实现、数值回归和单机性能实测。重点是单元内核与装配回调的范围、PC 与 KSP 包含关系、按步和按进程最大值的差异，以及启用日志后的额外开销。草稿未发布。评审应核查长任务的采样密度和多节点环境下的成本。
+
+## 2026-12-20 | SOLVER-CONSOLE 日志与线程默认值复查
+
+[复现方法与数据](../../website/drafts/solver-console.md)关联 `0fded33`、`ca441bc` 和 `afb5f21`，区分日志密集型刚体测量、短有限元算例及缺省线程实验。重点记录进程退出与成功标记的时序、OpenMP 默认值和显式线程设置的区别。需进一步验证不同数学库和多节点启动器。草稿未发布。
+
+## 2026-12-19 | SOLVER-CONSOLE 求解日志
+
+[终端简表与批处理日志草稿](../../website/drafts/solver-console.md) 记录了 `0fded33` 的实现、MPI 伪终端复现和本地数值对照。证据限于实现与验证。待审阅的问题是实际长算例中显示哪些量最便于定位异常。未做性能评估，草稿未发布。
+
 ## 2026-12-19 | Isolated svFSI grad-div coefficient
 
 The [draft](../../website/drafts/isolated-grad-div.md) explains the specific local ordering and derivative terms restored from `8277b85`, plus the distinction from the full VMS law. Further review should cover sensitivity to vertex ordering and broader flow regimes.

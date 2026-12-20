@@ -73,7 +73,7 @@ def main():
                 for coo in ((False, True) if repeat % 2 else (True, False)):
                     stem = prefix+f'-repeat{repeat}-coo{int(coo)}'; output = work/(stem+'.vtu')
                     command = [args.mpiexec, '-n', ranks, exe, '-case', case, '-partition', part,
-                               '-output', output, '-solver_report']+(['-fluid_coo'] if coo else [])
+                               '-output', output, '-solver_report', '-fluid_coo', str(coo).lower()]
                     wall, text = run(command, stem)
                     steps = parse(text, 'fluid_step'); check_plan(text, ranks, coo)
                     physical = fields(output, ranks)

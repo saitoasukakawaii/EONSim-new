@@ -1,5 +1,25 @@
 # EONSim Codex Task Queue
 
+## 2026-12-20 | 流体与 FSI 大网格迭代预条件器和装配
+
+P0 和 P1 已完成。下一轮优先分别控制节点块预算、线程数及局部 ILU 三个因素，量化峰值 RSS 与设置成本。需要在长时程大变形和跨进程网格上跟踪压力粗层代价与局部 ILU 迭代增长。现有[大网格试验草稿](../../website/drafts/flow-fsi-krylov-assembly-scale.md)覆盖单机、单 MPI 进程的短算例。
+
+## 2026-12-20 | 流体矩阵写入、LU 复用与 ALE 解析切线
+
+P0、P1 已在 `5dad8e9` 落地，完成两档网格、原直接法、原自适应及调参对照。后续可在长时程非线性强变形网格复查因子重建频率，测量多进程三角求解及 FSI 写入的占比，评估 64 MiB 本地预算触发回退时的表现。现有数据只支持[大网格对照草稿](../../website/drafts/lu-reuse-fluid-blocks-ale-tangent.md)所列单机场景。
+
+## 2026-12-20 | SOLVER-PHASES 流体和 FSI 分阶段日志
+
+计算日志 P0 和 P1 本地完成，含流体与 FSI 的分阶段统计。下一个性能实验建议在较大网格检查 PC 建立次数及数值重用的适用性，分别分析流体写入和 FSI 流体与网格切线成本。直接法小算例的计时尚不能解释迭代预条件器或多节点作业的耗时。
+
+## 2026-12-20 | SOLVER-CONSOLE 日志与线程默认值复查
+
+本地实现、故障复现、数值对照和计时已完成。后续优先在长步 FSI 中测量相邻进度行的最长间隔，评估按墙钟时间提示当前求解阶段。另可检查线性失败时同一诊断树重复输出的问题，并评估同时保留全量键值文件和稀疏终端简表的需求。多节点日志转发和真实终端渲染开销尚未测试。
+
+## 2026-12-19 | SOLVER-CONSOLE 求解日志
+
+本地实现与验证已完成。使用示例见 [README](../../README.md#求解日志)。多节点调度器输出和日志开销未测量。若在其他 MPI 启动器上使用单进程脚本，可显式选择 `-log_format kv`。
+
 ## 2026-12-19 | Isolated svFSI grad-div coefficient
 
 Integrated the independent delta from `8277b85` after the shared startup and Schur series. The 839 study is an isolated experiment. No new cluster trajectory or change to the default stabilization law.

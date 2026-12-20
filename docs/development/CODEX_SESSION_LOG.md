@@ -1,5 +1,102 @@
 # EONSim Codex Session Log
 
+## 2026-12-20 | 流体与 FSI 大网格迭代预条件器和装配
+
+在上一轮本地提交 `63f524c` 的相同 Release 环境保留基线。初版 `7ef7524` 的 BoomerAMG 在十万级试跑减少了迭代，但 PCApply 代价高。一次 998,250 单元的流体试跑到 574 秒仍在第一轮线性求解，终止并保留记录。压力 Jacobi 试跑也增加了迭代数。改为 `2344c65` 的向量子块局部 ILU 和压力 GAMG，明确拒绝缩放方程或关闭真实残差。修正了初次 PC 设置清空刚标记的步号问题，改在成功返回后记录历史所属步。增加重试、跳步、两条独立修正方向及 MPI 数值对照。
+
+以 1、2、4 进程检查流体、双域 FSI、预测、错误路径与写入。试验分支先后完成 5 项、25 项和 17 项本地关联检查。最终局部 ILU 实现重新编译后以下 15 项 Release 关联测试全部通过。各组有重叠。Python 选测、异步选测、证据及基准布局检查共 64 项通过。
+
+```bash
+export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
+cmake --build build/release --parallel 5 --target eonsim verify_adaptive_pc verify_schur_vector verify_solver_failures verify_nonlinear_acceptance
+ctest --test-dir build/release -j 4 --output-on-failure -R '^(schur_vector_verification|adaptive_pc_mpi1|adaptive_pc_mpi2|adaptive_pc_mpi4|fluid_lu_reuse|fluid_element_report|fsi_coo_verification|solver_failures|solver_failures_mpi|schur_verification|schur_vector_mpi1|schur_vector_mpi2|schur_vector_mpi4|nonlinear_acceptance|nonlinear_acceptance_mpi)$'
+```
+
+前期并发测量与调参造成明显资源争用。正式对照依次运行每个算例，固定 CPU 集合、网格分区和线性容差。四组均通过两步验收、原方程线性校验和网格一致性检查。整体墙钟加速比依次为流体 105,456 单元 2.04×、流体 998,250 单元 2.79×、FSI 111,135 单元 3.01× 和 FSI 954,087 单元 4.45×。两组近百万单元末场最大绝对差分别为 8.603e-9 和 1.646e-11。三角求解另在小网格相同 LU 复用条件下预热并交替测量。完整计时口径、峰值 RSS、逐场差异与复现入口见[大网格试验草稿](../../website/drafts/flow-fsi-krylov-assembly-scale.md)。本次没有做多节点扩展验收。
+
+## 2026-12-20 | 流体矩阵写入、LU 复用与 ALE 解析切线
+
+从 `83c00e1` 保留旧 Release 程序，`5dad8e9` 实现多步流体压缩 COO、常规 Tet4 的 12 列解析 ALE 导数和可选 `-nonlinear_lu_reuse`。单机 WSL、GCC 15.3.0、Open MPI 5.0.8、OpenBLAS、PETSc 3.23.7 双精度。两档网格、选项与计时边界见[大网格对照草稿](../../website/drafts/lu-reuse-fluid-blocks-ale-tangent.md)。
+
+旧版已有通用自适应 PC。试跑发现 MUMPS 仅做一次符号分解，数值分解仍昂贵。刚建立的 LU 一般只用一次 FGMRES 迭代，按此判断迭代增长容易过早重建。新策略以首次使用旧因子的成功校正为参照并限制其上界，保留实际残差、时间系数、漂移和失败门槛。第一档旧版调参也可达到相同分解数，报告单列这个对照。新流体图启用后，原基准与重启测试中的隐式默认路径不再等于逐单元写入，已把原参考明确指定为 `-fluid_coo false`。首轮本地试跑脚本在两个求解结束后因对 FSI 输出检索独立流体计时行返回非零。核查两个输出后，正式脚本分物理类型解析。
+
+```bash
+export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
+cmake --build build/release --parallel 7 --target eonsim verify_fsi_element verify_adaptive_pc verify_solver_failures verify_nonlinear_acceptance verify_fluid_element
+ctest --test-dir build/release -j 6 --output-on-failure -R '^(fluid_element_report|fluid_coo_verification|generic_fluid_verification|fluid_lu_reuse|fsi_element_jacobian|fluid_element_jacobian|elastic_fsi_verification|fsi_alpha_verification|domains_verification|adaptive_pc_mpi1|adaptive_pc_mpi2|adaptive_pc_mpi4|fluid_verification|fluid_time_verification|fluid_alpha_verification|fluid_stabilization_time|tagged_fluid_verification|rigid_fsi_verification|fsi_coo_verification|fsi_metric_stabilization|hyperelastic_verification|nonmatching_fsi|solver_failures|solver_failures_mpi|nonlinear_acceptance|nonlinear_acceptance_mpi|console_output|fsi_time_verification)$'
+cmake --build build/release --parallel 7 --target eonsim
+ctest --test-dir build/release -j 6 --output-on-failure -R '^(fluid_coo_verification|fluid_lu_reuse|fluid_element_report|generic_fluid_verification|fluid_time_verification|fluid_alpha_verification|fluid_stabilization_time|tagged_fluid_verification|fluid_verification|console_output)$'
+cmake --build build/release --parallel 6 --target verify_matrix_free
+ctest --test-dir build/release -j 6 --output-on-failure -R '^(matrix_free_mpi1|matrix_free_mpi2|matrix_free_mpi4|rcr_port_fsi|meshopt_fsi_nonlinear|meshopt_fsi_tensor|fsi_pressure_state|generic_ale_verification|ale_time_verification|ale_alpha_verification)$'
+```
+
+第一组选测 28/28。补齐库入口的跨进程写入模式一致性检查、旧路径对照和拒绝测试后，第二组受影响项 10/10。追加 matrix-free、RCR、ALE、网格运动和压力状态等第三组 10/10。共 38 个不同测试，覆盖本机 1/2/4 rank。其余不受影响的单元及 FSI 项复用第一组通过证据。另单独核对 PREONLY、关闭残差检查、非 LU、关闭自适应、手工滞后、对角缩放和 Schur 七个互斥组合均失败退出。Windows 的 `python tests/test_ci_selection.py`、`python tests/test_ci_async_selection.py`、`python tests/test_cloud_evidence.py` 分别通过 50、6、6 项。
+
+固定 CPU 2。第一档用 `taskset -c 2 python3 benchmarks/kernels/benchmark_flow_fsi_reuse.py --baseline "$OLD" --candidate "$NEW" --work "$WORK" --repeats 6`。第二档同一脚本使用 `--fluid 16 --fsi 12 --repeats 4`，调用时只取 `old_direct` 和 `new_reuse` 两组。之后将这个选择做成 `--pair-only`，对 `--fluid 4 --fsi 3 --repeats 1` 验证命令行和逐步有限值检查。另用 `build/largeflow-mpi.py` 核对第一档同分区 2/4 rank 的场，`build/largeflow-daily.py` 复测第一档普通简表。补充脚本和原始输出仅本地保存。正式求解前后未修改物理公式、时间步、非线性和字段容差。
+
+证据在 `results/large-flow/` 下。测试记录为 `tests-A.log`、`tests-C.log`、`tests-D.log`。两档的 82 个正式样本生成 `report.html`，另有 16 个简表样本。本地报告用 `python build/largeflow-report.py` 汇总，`node build/largeflow-check.cjs` 通过 1685 种模拟页面渲染组合，未做浏览器截图验收。安装前比对 Linux 构建源和工作区，另存新旧 Release 可执行程序，复验无开发环境下的两个小算例。未运行 Debug、全量测试、远程 CI、生产网站构建或多节点测试。
+
+## 2026-12-20 | SOLVER-PHASES 流体和 FSI 分阶段日志
+
+基线 `b640c35`，实现 `cbb738e`。原有 `solver_report` 可以比较装配和线性回调时间，FSI 的装配计划只计初始化。核对 PETSc CSV 和内核调用处后，选用单线程流体与固体的 4 个独立事件统计 FSI 单元时间，插入与力回算分列。单独计时 KSP 和 PC，保留原有线性回调总时长。新增收敛、心跳、逐步键值记录、MPI 耗时分布及 FSI 质量监控。实现和观测边界见[计时对照草稿](../../website/drafts/solver-phase-profiling.md)。
+
+使用锁定的 WSL Release、PETSc 3.23.7、Open MPI 5.0.8、GCC 15.3.0、OpenBLAS。测试前保存旧可执行文件，校验二进制与源文件。35 项关联 CTest 与另两项单元 Jacobian 测试全部通过，覆盖单机 1/2/4 进程。命令如下。
+
+```sh
+export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
+cmake --build build/release --parallel 7 --target eonsim verify_solver_failures verify_nonlinear_acceptance verify_reference_interface verify_fsi_diagnostics verify_fluid_element verify_fsi_element
+ctest --test-dir build/release --output-on-failure -j 6 -R '^(console_output|case_schema|fluid_time_verification|fluid_verification|fluid_element_report|elastic_fsi_verification|rigid_fsi_verification|fsi_coo_verification|fsi_alpha_verification|time_retry_verification|nonlinear_acceptance|nonlinear_acceptance_mpi|solver_failures|solver_failures_mpi|motion_verification|ale_alpha_verification|ale_time_verification|generic_ale_verification|scalar2d_space|reference_interface|poisson_parallel|solid_time_verification|fsi_time_verification|fsi_diagnostics|fsi_diagnostics_mpi|domains_verification|nonmatching_fsi|solid_verification|poisson_verification|fsi_flow|fsi_inlet|fluid_alpha_verification|tagged_fluid_verification|fluid_element|fsi_element|fluid_pressure_time|fluid_stabilization_time)$'
+ctest --test-dir build/release -R '^(fluid|fsi)_element_jacobian$' --output-on-failure
+python3 tests/test_profile_validation.py
+python3 benchmarks/kernels/benchmark_solver_log.py --baseline "$base/before" --candidate build/release/eonsim --work "$work" --repeats 7
+taskset -c 2 python3 benchmarks/kernels/benchmark_solver_log.py --baseline "$base/before" --candidate build/release/eonsim --work "$fresh" --repeats 15
+```
+
+`python tests/test_ci_selection.py`、`python tests/test_ci_async_selection.py`、`python tests/test_cloud_evidence.py` 在 Windows 分别通过 50、6、6 项。原有 `tests/test_profile_validation.py` 在 Windows 的 2 项路径比较使用 POSIX 分隔符而失败，锁定 Linux 环境重跑 30/30 通过。未调整这两项既有断言。`node website/scripts/check-content.mjs --source-only` 通过，未做生产站点检查。
+
+初版 4 进程逐字节比较在压力字段发现末位差异。追加旧版自对照后，新旧程序最大绝对差为流体 3.33e-16、双域 FSI 2.22e-16，旧版重复运行分别为 4.44e-16、2.22e-16。2 进程逐字节一致。另查 5 次拒绝后的 32 步轨迹、双域重启和字段验收、双线程装配、MPI 负载及 PETSc 失败收尾。早期本地验证脚本的测试正则引号错误在开始测试前退出，修正后重新运行完整检查。
+
+`results/phase-log/` 下留存 `tests.log`、`elements.log`、`profile-tests.log`、`*.precision`、`retry.kv` 和 `restart.kv`。7 轮和固定逻辑 CPU 2 的 15 轮分别记录在根目录及 `pinned/`。增加 100 步单线程对照，8 轮普通简表、分阶段、全步文件与旧版场文件一致。原始值见 `long.csv`。本地脚本 `build/phase-suite.sh`、`phase-complete.sh`、`phase-pinned.sh`、`phase-long.sh`、`phase-post.sh`，交互对照为 `results/phase-log/report.html`。保留 `build/console-release/eonsim-b640c35` 并更新本地 `eonsim`。本地验证未涉及多节点、生产环境和远端 CI。
+
+## 2026-12-20 | SOLVER-CONSOLE 日志与线程默认值复查
+
+日志基线 `0fded33`。复现了时间列舍入、ALE 未展示网格求解、PETSc 收尾失败前已写成功和标准输出写满后返回 0 的问题。`ca441bc` 在进度采样后才格式化，合并 ALE 诊断归约，准确区分 FSI 力的方向和评价阶段，统一由主程序在收尾后写成功标记。高阶 Hex 的解析器要求状态与指标在同一行，单独暂存整行。细节见[复现方法与数据](../../website/drafts/solver-console.md)。
+
+在已激活的环境里比较通过，直接在 WSL 清空环境运行同一程序时弹性 FSI 变慢且 VTU 末位变化。先只指定 OpenBLAS 仍可复现，再仅指定 OpenMP 单线程，恢复与基准逐字节一致的输出。此前只在 `main` 中补写环境变量。`afb5f21` 同步运行时默认值，已有用户设置优先。对照无指定线程的三轮交错实测，整进程中位数为 5.156 → 1.327 s。显式单线程下七对实测，10 万步逐行输出为 321.57 → 177.75 ms，100 万步稀疏输出为 167.54 → 104.40 ms。三种短有限元算例未观察到稳定提速。计时不拆分装配与线性求解。
+
+本地 WSL、PETSc 3.23.7、GCC 15.3.0、Open MPI 5.0.8、OpenBLAS、Release，除单独的环境实验外均显式设置 OMP、OpenBLAS、MKL 各一线程。关联回归命令如下。
+
+```sh
+cmake --build build/release --parallel 8 --target eonsim verify_reference_interface verify_solver_failures verify_nonlinear_acceptance
+ctest --test-dir build/release --output-on-failure -j 6 -R '^(console_output|case_schema|fluid_time_verification|fluid_verification|elastic_fsi_verification|rigid_fsi_verification|fsi_coo_verification|fsi_alpha_verification|time_retry_verification|nonlinear_acceptance|nonlinear_acceptance_mpi|solver_failures|solver_failures_mpi|motion_verification|ale_alpha_verification|ale_time_verification|generic_ale_verification|scalar2d_space|scalar2d_time|scalar_p2_time|scalar_hex_verification|reference_interface|poisson_parallel|solid_time_verification|stokes2d_verification|scalar3d_verification|fsi_time_verification|fsi_diagnostics_mpi|domains_verification|nonmatching_fsi|scalar_p2_verification|solid_verification|poisson_verification)$'
+python3 tests/verify_scalar_time_series_restart.py --executable "$PWD/build/release/eonsim" --mpiexec "$CONDA_PREFIX/bin/mpiexec" --work "$(mktemp -d)"
+python tests/test_ci_selection.py
+python tests/test_ci_async_selection.py
+python tests/test_cloud_evidence.py
+node website/scripts/check-content.mjs --source-only
+```
+
+两次 33 项 CTest 均通过，含 1、2、4 进程测试。单独的标量时间序列重启在 `ca441bc` 通过 106 个案例、122 条命令。三组 Python 检查通过 50、6、6 项。网站仅做源码结构和本地链接检查。测试目录为本地 `results/console-review/`，包括 `tests.log`、`final-tests.log`、`scalar-restart.log`、`omp-samples.csv`、`final-samples.csv`、`final-fem-samples.csv`。测量辅助脚本见本地 `build/review-omp-tests.sh`、`build/review-final-verify.sh`。
+
+最终程序用间隔 4 的简表对照旧版键值运行，瞬态流体、弹性 FSI 两域、ALE 剪切、二维时间序列、三维高阶 Hex 和 Poisson 的最终 VTU 逐字节一致。前四种键值日志相同，后两种排除计时和内存字段后相同。双进程 ALE 直接运行、停在第 3 步后重启，两份分区 VTU 均与旧版连续运行一致。保留原可执行文件，验证了新 `build/console-release/eonsim` 在相同输入和空白线程设置下的双域输出。
+
+## 2026-12-19 | SOLVER-CONSOLE 求解日志
+
+基线 `ae1aa61`，本地实现 `0fded33`。直接启动时根据标准输出选择简表或全量键值。Open MPI 在管道内也可能为子进程分配伪终端，初版仅检查 `isatty`，30 项选测中有 23 项读不到原字段。检查 `mpiexec -n 1` 和 `-n 2` 的输出和进程环境后，改为初始化前检测启动器环境，结合 MPI 进程数选择模式。保留显式覆盖。第二轮 36 项通过。
+
+为简表增加目标时间、双域结果路径和稳态摘要，并为缩步、重启和字段报告补充验证。手工比较发现 `-schema -log_format table` 的 JSON 尾部出现 PETSc 未用参数警告。提前读取日志选项后，带参数的导出与基线文件逐字节相同。关联复测 7/7，见本地 `build/console-last.log`。
+
+WSL 使用 PETSc 3.23.7 锁定环境、Release、OpenBLAS，每进程一线程，覆盖本地 1/2/4 进程。以下 39 项第一次运行全部通过，记录见 `build/console-final.log`。修正 schema 后以 `-j 6` 复跑，38 项通过，`scalar_time_series_restart` 因上轮证据目录非空拒绝启动。保留原证据，另建空目录执行相同脚本后通过。见 `build/console-confirm.log` 和 `build/console-restart.log`。
+
+```sh
+ctest --test-dir build/release --output-on-failure -j 4 -R '^(console_output|case_schema|fluid_time_verification|fsi_time_verification|fsi_diagnostics_mpi|fsi_coo_verification|solid_time_verification|ale_time_verification|motion_verification|time_retry_verification|poisson_verification|poisson_parallel|fluid_verification|solid_verification|rigid_fsi_verification|elastic_fsi_verification|domains_verification|layout_policy_verification|fluid_alpha_verification|fsi_alpha_verification|scalar2d_space|scalar2d_time|scalar_p2_time|scalar3d_verification|scalar_hex_verification|stokes2d_verification|nonmatching_fsi|fsi_flow|fluid_element_report|tagged_fluid_verification|nonlinear_acceptance|nonlinear_acceptance_mpi|generic_ale_verification|generic_solid_verification|generic_fluid_verification|generic_poisson_verification|reference_interface|scalar_p2_verification|scalar_time_series_restart)$'
+python3 tests/verify_scalar_time_series_restart.py --executable "$PWD/build/release/eonsim" --mpiexec "$CONDA_PREFIX/bin/mpiexec" --work "$(mktemp -d)"
+```
+
+对照基线使用 `eeb7ec5` 的 Release 程序，源码树与 `ae1aa61` 仅会话记录不同。同一锁定环境下，`cases/fluid/transient.yaml` 和 `cases/fsi/elastic.yaml` 重定向日志与旧版逐字节一致，`-log_format table -log_interval 4` 的最终 VTU 与旧版逐字节一致，包括弹性固体输出。按 `tests/verify_time_retry.py` 构造缩步，设间隔 10000，5 次重试均保留，显示第 1 步与第 32 步，终止时间为 0.04。本地样例保存在 `results/console/`。
+
+选测策略测试发现 FSI 与非线性求解器拆分模块没有同步选中新回归。补齐对应目录后，`python tests/test_ci_selection.py`、`python tests/test_ci_async_selection.py`、`python tests/test_cloud_evidence.py` 分别通过 50、6、6 项。知识记录见[未发布草稿](../../website/drafts/solver-console.md)。本次仅做本地相关验证，未测性能与多节点运行。
+
 ## 2026-12-19 | Integration of PRs #194 through #200
 
 The GitHub executable attached to the old micromamba tag no longer matched the pinned SHA-256. The conda-forge 2.10.0-0 archive supplied the exact original binary. In #194 (`d931805`), `scripts/cloud/restore.sh` now checks the archive before extraction and verifies the original binary digest. The local bootstrap test rejected a damaged archive and reproduced the cached executable byte for byte. The [Release run](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/50458297542) verified a clean restoration.

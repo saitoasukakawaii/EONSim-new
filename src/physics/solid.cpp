@@ -1,4 +1,5 @@
 #include "eonsim/solid.hpp"
+#include "../core/solve_log.hpp"
 #include "eonsim/time_step.hpp"
 #include "eonsim/time_integration.hpp"
 #include "eonsim/regions.hpp"
@@ -128,6 +129,7 @@ SolidResult solve_solid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
     }
     int step=first;
     NonlinearSystem system(comm,layout);
+    console::StepTable table(config,clock,mesh.rank);
     while(step==0 || (s.transient&&clock.active(config.stop_after))) {
         if(bdf2&&velocity_history.previous_dt>0) clock.next_dt=std::min(clock.next_dt,2*velocity_history.previous_dt);
         const double dt=step?clock.dt():0,time=clock.time+dt;
@@ -220,7 +222,11 @@ SolidResult solve_solid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
             if(alpha) saved.fields["time_metadata"]={alpha_ready?1.:0.};
             write_checkpoint(comm,config.checkpoint,mesh,signature,saved);
         }
-        if(mesh.rank==0) std::cout << std::setprecision(16) << "solid_step=" << step << " time=" << time
+        if(table.enabled())
+            table.row(dt,
+                {result.nonlinear.iterations,result.nonlinear.linear_iterations,result.nonlinear.residual_norm},
+                {{"Strain E",energy[0]},{"Kinetic E",energy[1]}});
+        else if(mesh.rank==0) std::cout << std::setprecision(16) << "solid_step=" << step << " time=" << time
             << " evaluation_time=" << (alpha_step?time-(1-alpha_map.p.alpha_f)*dt:time)
             << " strain_energy=" << energy[0] << " kinetic_energy=" << energy[1]
             << " total_energy=" << total << " residual=" << result.nonlinear.residual_norm
@@ -229,7 +235,8 @@ SolidResult solve_solid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
         } catch(const StepRejected& error) {
             if(step==0) throw;
             clock.reject(error.what());
-            if(mesh.rank==0) std::cout << "step_retry=" << clock.retries << " time=" << clock.time << " next_dt=" << clock.next_dt << '\n';
+            if(table.enabled()) table.retry(error.what());
+            else if(mesh.rank==0) std::cout << "step_retry=" << clock.retries << " time=" << clock.time << " next_dt=" << clock.next_dt << '\n';
         }
     }
     const auto stage_residual=result.nonlinear.raw_residual;

@@ -23,6 +23,16 @@ struct LinearPolicy {
     PetscInt history_depth=1;
     bool keep_previous=false,have_pair=false;
     PetscOwner<Vec,VecDestroy> previous_step_direction,older_direction,older_image;
+    // Only algebraic starting directions. Recompute images under the current
+    // Jacobian and never mix the first two Newton histories on later steps.
+    struct Recent {
+        PetscOwner<Vec,VecDestroy> last,prior;
+        int count=0;
+        bool updated=false;
+    };
+    std::array<Recent,2> recent;
+    bool krylov_predict=false;
+    PetscInt ordinal=-1;
     std::vector<double> previous_time,previous_prescribed;
     std::optional<std::array<double,5>> previous_context;
     void begin_prediction(MPI_Comm comm,const NonlinearAssemblyPhases& phases,const std::vector<double>& prescribed);

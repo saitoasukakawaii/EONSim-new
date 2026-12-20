@@ -3,9 +3,11 @@
  * and Tri3/P2. Space-dependent forcing, signatures and writers stay native.
  */
 #include "scalar_assembly.hpp"
+#include "../core/solve_log.hpp"
 #include "eonsim/checkpoint.hpp"
 #include "eonsim/time_integration.hpp"
 #include "eonsim/time_step.hpp"
+#include "eonsim/vtu.hpp"
 #include <array>
 #include <iostream>
 #include <optional>
@@ -84,12 +86,12 @@ struct ScalarSample {double u,dx,dy;};
 
 template<class Exact>
 void scalar_diagnostics(MPI_Comm comm,const ScalarSpace2D& space,const ScalarAssemblyPlan& plan,
-                        const Exact& exact,ScalarTrial& trial,std::vector<double>& next) {
+                        const Exact& exact,ScalarTrial& trial,std::vector<double>& next,bool report_error) {
     double moments[3]{};
     local_stage(comm,"Scalar moments",[&] {
         for(std::size_t ci=0;ci<space.cell_count();++ci)for(const auto& p:plan.cells[ci].quadrature.points) {
             moments[0]+=p.weight;
-            moments[2]+=p.weight*exact(p.position,trial.end).u;
+            if(plan.nullspace) moments[2]+=p.weight*exact(p.position,trial.end).u;
             const auto dofs=space.cell_dofs(ci);
             for(std::size_t i=0;i<dofs.size();++i)moments[1]+=p.weight*p.value[i]*next[dofs[i]];
         }
@@ -101,6 +103,7 @@ void scalar_diagnostics(MPI_Comm comm,const ScalarSpace2D& space,const ScalarAss
         trial.exact_shift=trial.moments[2]/trial.moments[0];
         for(auto& u:next)u-=trial.moments[1]/trial.moments[0];
     }
+    if(!report_error) return;
     double norms[2]{};
     for(std::size_t ci=0;ci<space.cell_count();++ci)for(const auto& p:plan.cells[ci].quadrature.points) {
         const auto e=exact(p.position,trial.end);
@@ -136,6 +139,9 @@ void run_scalar_driver(MPI_Comm comm,const ScalarSpace2D& space,const Config& co
     std::optional<LinearSystem> system;
     ScalarTrial trial;
     std::vector<double> next(space.size()),next_rate(space.size());
+    console::StepTable table(config,clock,mesh.rank);
+    if(table.enabled()&&c.transient&&!clock.active(config.stop_after))
+        std::cout<<"No steps requested after restart. No new output.\n";
     double previous_effective_dt=0;
     while(!c.transient||clock.active(config.stop_after)) {
         if(state.bdf&&state.history.previous_dt>0)clock.next_dt=std::min(clock.next_dt,2*state.history.previous_dt);
@@ -175,7 +181,8 @@ void run_scalar_driver(MPI_Comm comm,const ScalarSpace2D& space,const Config& co
             system.reset();
             previous_effective_dt=0;
             clock.reject(error.what());
-            if(mesh.rank==0)std::cout<<"step_retry="<<clock.retries<<" time="<<clock.time<<" next_dt="<<clock.next_dt<<" reason="<<error.what()<<'\n';
+            if(table.enabled()) table.retry(error.what());
+            else if(mesh.rank==0)std::cout<<"step_retry="<<clock.retries<<" time="<<clock.time<<" next_dt="<<clock.next_dt<<" reason="<<error.what()<<'\n';
             continue;
         }
         previous_effective_dt=trial.effective_dt;
@@ -187,8 +194,11 @@ void run_scalar_driver(MPI_Comm comm,const ScalarSpace2D& space,const Config& co
                 if(!std::isfinite(next[i])||!std::isfinite(next_rate[i]))throw std::runtime_error("Non-finite scalar endpoint or rate");
             }
         });
-        scalar_diagnostics(comm,space,plan,exact,trial,next);
-        measure(trial,workspace);
+        // Keep the area check and mean constraint even on undisplayed steps.
+        // Error norms require a manufactured reference. Only KV uses the
+        // independent stage balance integration and its MPI reduction.
+        scalar_diagnostics(comm,space,plan,exact,trial,next,!c.manufactured.empty());
+        if(!config.solver.table_interval) measure(trial,workspace);
 
         if(c.transient) {
             clock.accept();
@@ -200,10 +210,19 @@ void run_scalar_driver(MPI_Comm comm,const ScalarSpace2D& space,const Config& co
         state.accepted.swap(next);
         state.checkpoint(comm,mesh,config,signature);
         publish(state,trial,series);
+        if(table.enabled()) {
+            const auto integral=plan.nullspace?0:trial.moments[1];
+            const console::Iterations its{-1,trial.solved.iterations,trial.solved.true_residual};
+            if(c.manufactured.empty())
+                table.row(h,its,{{"Integral",integral}});
+            else table.row(h,its,
+                {{"Integral",integral},{"L2 error",std::sqrt(trial.norms[0])}});
+            if(!c.transient||!clock.active(config.stop_after))
+                std::cout<<"Output  |  "<<output_dataset_path(config.output,mesh.ranks).string()<<'\n';
+        }
         if(!c.transient)break;
     }
     if(config.inspect) {emit_scalar_plan(comm,space,config,plan,layout,clock.time,signature,false);return;}
-    if(mesh.rank==0)std::cout<<"status=success\n";
 }
 
 } // namespace eonsim::scalar_detail

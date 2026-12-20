@@ -6,6 +6,7 @@
 #include "eonsim/schur_solver.hpp"
 #include "eonsim/pc_plan.hpp"
 #include "eonsim/deflated_fgmres.hpp"
+#include "eonsim/solve_progress.hpp"
 #include "eonsim/time_step.hpp"
 #include <algorithm>
 #include <chrono>
@@ -27,6 +28,12 @@ using solver_diagnostics::verify_operator_permutation;
 using solver_diagnostics::local_solver_report;
 
 namespace {
+PetscErrorCode report_iteration(SNES,PetscInt iteration,PetscReal norm,void* pointer) {
+    const auto& diagnostics=*static_cast<LinearDiagnostics*>(pointer);
+    if(diagnostics.progress) diagnostics.progress->iteration(iteration,norm);
+    return PETSC_SUCCESS;
+}
+
 void require_prediction_jacobian(MPI_Comm comm,SNES snes,Mat assembled,const ActiveContext& callbacks) {
     Mat a=nullptr,p=nullptr;
     decltype(&jacobian) effective=nullptr;
@@ -123,15 +130,45 @@ NonlinearResult NonlinearSystem::solve(const SolverConfig& config,
     struct SolveScope {
         bool& running;
         std::unique_ptr<Workspace>& workspace;
+        SolveProgress* profile;
+        std::chrono::steady_clock::time_point begin;
+        double assembly=0,callback=0,ghost=0,finalize_assembly=0,constraints=0,linear=0,jacobian=0,residual=0;
+        bool captured=false;
         bool keep_workspace=false;
+        // Capture before the final reaction check, exactly like solver_report.
+        // On rejection snapshot the completed evaluations before Context expires.
+        void capture(const Context& c) noexcept {
+            if(!profile||captured) return;
+            captured=true;
+            assembly=c.assembly_seconds;
+            callback=c.callback_seconds;
+            ghost=c.ghost_seconds;
+            finalize_assembly=c.assembly_finalize_seconds;
+            constraints=c.constraint_seconds;
+            jacobian=c.jacobian_seconds;
+            residual=c.residual_seconds;
+            const auto& d=workspace->diagnostics;
+            linear=d.solve_seconds;
+            // A PETSc error may skip the post-solve hook.
+            if(d.started>d.completed)
+                linear+=std::chrono::duration<double>(std::chrono::steady_clock::now()-d.begin).count();
+        }
         ~SolveScope() {
-            if(workspace) workspace->callbacks.current=nullptr;
+            if(workspace) {
+                workspace->callbacks.current=nullptr;
+                workspace->diagnostics.progress=nullptr;
+            }
             // A failure may leave PETSc algorithm/PC state or callback locks.
             // Keep the graph and owned work vectors, rebuild the solver next time.
             if(!keep_workspace) workspace.reset();
+            if(profile) {
+                const auto wall=std::chrono::duration<double>(std::chrono::steady_clock::now()-begin).count();
+                profile->nonlinear(wall,assembly,callback,ghost,finalize_assembly,constraints,linear,jacobian,residual);
+            }
             running=false;
         }
-    } scope{solving_,workspace_};
+    } scope{solving_,workspace_,config.progress&&config.progress->profiling()?config.progress:nullptr,setup_begin};
+    if(config.progress) config.progress->stage("nonlinear setup");
     const auto comm=communicator_;
     const auto& l=layout_;
     auto& x=solution_; auto& r=residual_; auto& scratch=scratch_; auto& j=matrix_;
@@ -201,7 +238,27 @@ NonlinearResult NonlinearSystem::solve(const SolverConfig& config,
     const bool semantic=workspace.semantic;
     KSP ksp; PC pc;
     EONSIM_PETSC(SNESGetKSP(snes.get(),&ksp)); EONSIM_PETSC(KSPGetPC(ksp,&pc));
+    diagnostics.enabled=report||scope.profile;
+    diagnostics.progress=config.progress;
+    // SNES owns a list of monitors. Append once to the retained workspace
+    // and resolve its borrowed observer afresh for each solve.
+    if(config.progress&&!diagnostics.monitor_installed) {
+        EONSIM_PETSC(SNESMonitorSet(snes.get(),report_iteration,&diagnostics,nullptr));
+        if(!report&&!workspace.linear_policy.active())
+            EONSIM_PETSC(KSPSetPreSolve(ksp,linear_begin,&diagnostics));
+        diagnostics.monitor_installed=true;
+    }
     workspace.linear_policy.begin_solve(ksp);
+    if(workspace.linear_policy.krylov_predict) {
+        // A physical step can still be rejected after a successful SNES solve.
+        // Discard predictions on a retry, a gap, or an unnumbered solve.
+        auto& policy=workspace.linear_policy;
+        int adjacent=phases.attempt==1&&phases.step>1&&policy.stored_step==phases.step-1;
+        int keep=0;
+        if(MPI_Allreduce(&adjacent,&keep,1,MPI_INT,MPI_MIN,comm)!=MPI_SUCCESS)
+            throw std::runtime_error("Krylov history agreement failed");
+        if(!keep) policy.invalidate_prediction();
+    }
     if(workspace.linear_policy.predict_newton)
         workspace.linear_policy.begin_prediction(comm,phases,prescribed);
     if(solver_reused) {
@@ -220,6 +277,7 @@ NonlinearResult NonlinearSystem::solve(const SolverConfig& config,
         residual_coo_enabled_?&residual_coo_values_:nullptr,residual_coo_vectors_,
         workspace.operator_state,workspace.direction,{}};
     context.phases=&phases;
+    context.progress=config.progress;
     context.adaptive_pc=&workspace.adaptive_pc;
     context.matrix_free=workspace.matrix_free;
     context.direction_ghost=workspace.direction_ghost.get();
@@ -227,10 +285,11 @@ NonlinearResult NonlinearSystem::solve(const SolverConfig& config,
     if(workspace.matrix_free) EONSIM_PETSC(SNESSetLagPreconditioner(snes.get(),1));
     struct CallbackScope {
         ActiveContext& callbacks;
-        CallbackScope(ActiveContext& target,Context& value):callbacks(target) { callbacks.current=&value; }
-        ~CallbackScope() { callbacks.current=nullptr; }
-    } callback_scope{workspace.callbacks,context};
-    if(workspace.linear_policy.predict_newton) {
+        SolveScope& solve;
+        CallbackScope(ActiveContext& target,Context& value,SolveScope& scope):callbacks(target),solve(scope) { callbacks.current=&value; }
+        ~CallbackScope() { solve.capture(*callbacks.current); callbacks.current=nullptr; }
+    } callback_scope{workspace.callbacks,context,scope};
+    if(workspace.linear_policy.predict_newton||workspace.linear_policy.krylov_predict) {
         require_prediction_jacobian(comm,snes.get(),j.get(),workspace.callbacks);
         if(!solver_reused) {
             // SNES setup can still install MFFD or change the Jacobian on the shared DM.
@@ -272,6 +331,7 @@ NonlinearResult NonlinearSystem::solve(const SolverConfig& config,
     if(schur||semantic) EONSIM_PETSC(VecNorm(r.get(),NORM_2,&initial_norm));
     // An exactly converged initial state must not factor an unused/singular PC.
     if((schur||semantic)&&initial_norm>0) {
+        if(config.progress) config.progress->stage("preconditioner setup");
         if(!workspace.pc_configured) {
             // Default options may be inserted while preparing child solvers.
             // A callback's unrelated options change must still invalidate reuse.
@@ -325,7 +385,7 @@ NonlinearResult NonlinearSystem::solve(const SolverConfig& config,
             auto guarded=std::make_unique<KrylovConvergence>();
             guarded->callbacks=&workspace.callbacks;
             guarded->verify_residual=workspace.verify_true_residual;
-            guarded->rhs_gate=!diagnostics.protocol_hash.empty();
+            guarded->rhs_gate=!diagnostics.protocol_hash.empty()||workspace.linear_policy.krylov_predict;
             EONSIM_PETSC(KSPGetAndClearConvergenceTest(ksp,&guarded->original,
                 &guarded->original_context,&guarded->original_destroy));
             EONSIM_PETSC(KSPSetConvergenceTest(ksp,guarded_krylov_convergence,guarded.get(),
@@ -333,6 +393,7 @@ NonlinearResult NonlinearSystem::solve(const SolverConfig& config,
             guarded.release();
         }
     }
+    if(config.progress) config.progress->stage("nonlinear solve");
     auto error=traced_solve(snes.get(),ksp,x.get());
     PetscInt pc_rebuild_retries=0,prior_nonlinear_iterations=0,prior_linear_iterations=0;
     if(workspace.adaptive_pc.enabled) {
@@ -399,6 +460,8 @@ NonlinearResult NonlinearSystem::solve(const SolverConfig& config,
         }
     }
     const auto finalize_begin=std::chrono::steady_clock::now();
+    scope.capture(context);
+    if(config.progress) config.progress->stage("nonlinear acceptance");
     const double solve_seconds=std::chrono::duration<double>(finalize_begin-solve_begin).count();
     const double assembly_seconds=context.assembly_seconds,ghost_seconds=context.ghost_seconds;
     // Freeze before final physical acceptance/reaction assembly, matching existing assembly timers.
@@ -445,7 +508,11 @@ NonlinearResult NonlinearSystem::solve(const SolverConfig& config,
     EONSIM_PETSC(error);
     if(reason==SNES_DIVERGED_INNER||reason==SNES_CONVERGED_ITERATING)
         throw std::runtime_error("SNES solver failure: reason="+std::to_string(reason));
-    if(reason<0) throw StepRejected("SNES did not converge: reason="+std::to_string(reason)+(context.error.empty()?"":": "+context.error));
+    if(reason<0) throw StepRejected("SNES did not converge: reason="+std::to_string(reason)+
+        " ("+SNESConvergedReasons[reason]+")"+(context.error.empty()?"":": "+context.error));
+    // Initial PC setup can invalidate old directions during the solve.
+    // Associate the newly verified corrections with this completed step.
+    if(workspace.linear_policy.krylov_predict) workspace.linear_policy.stored_step=phases.step;
     NonlinearResult result;
     result.domain_rejections=context.domain_rejections;
     result.solver_reused=solver_reused; result.solver_generation=solver_generation_;
@@ -478,6 +545,8 @@ NonlinearResult NonlinearSystem::solve(const SolverConfig& config,
     result.inexact_linear_solves=workspace.linear_policy.forcing_solves;
     result.recycle_projections=workspace.linear_policy.projections;
     result.recycle_vectors=static_cast<PetscInt>(workspace.linear_policy.basis.size());
+    if(workspace.linear_policy.krylov_predict)
+        for(const auto& slot:workspace.linear_policy.recent) if(slot.updated) result.recycle_vectors+=slot.count;
     result.recycle_dot_batches=workspace.linear_policy.dot_batches;
     result.recycle_dot_products=workspace.linear_policy.dot_products;
     result.recycle_vector_creations=workspace.linear_policy.vector_creations;
@@ -500,7 +569,8 @@ NonlinearResult NonlinearSystem::solve(const SolverConfig& config,
     EONSIM_PETSC(VecNorm(r.get(),NORM_2,&result.residual_norm));
     if(!std::isfinite(result.residual_norm)) throw std::runtime_error("Nonfinite nonlinear residual");
     acceptance.measure(r.get());
-    if(report||!config.fields.empty()||!acceptance.passes()) acceptance.report();
+    if(report||(!config.table_interval&&!config.fields.empty())||!acceptance.passes()) acceptance.report(std::cout);
+    if(config.progress&&config.progress->file()) acceptance.report(*config.progress->file());
     if(!acceptance.passes()) {
         const auto& failed=*std::find_if(acceptance.values.begin(),acceptance.values.end(),[](const auto& f){return !accepted(f);});
         throw StepRejected("Field acceptance failed: "+failed.name+" (SNES reason="+std::to_string(reason)+")");
@@ -541,6 +611,7 @@ NonlinearResult NonlinearSystem::solve(const SolverConfig& config,
         KSPType kt; EONSIM_PETSC(KSPGetType(ksp,&kt));
         PCType type; EONSIM_PETSC(PCGetType(pc,&type));
         std::ostringstream effective;
+        if(workspace.linear_policy.krylov_predict) effective<<" krylov_predict=1";
         if(workspace.linear_policy.predict_newton)
             effective<<std::setprecision(17)<<" predict_newton="<<workspace.linear_policy.predict_newton
                 <<" predict_rhs_norm="<<workspace.linear_policy.prediction_rhs
@@ -561,7 +632,10 @@ NonlinearResult NonlinearSystem::solve(const SolverConfig& config,
                 <<" final_lambda="<<lambda;
             if(diagnostics.capture_only) effective<<" identity_mode=capture";
         }
-        if(rank==0) std::cout << "solver_report ranks=" << ranks << " dofs=" << l.global << " nnz=" << static_cast<PetscInt64>(info.nz_used)
+        const auto precision=std::cout.precision();
+        if(rank==0&&config.table_interval) std::cout.precision(std::numeric_limits<double>::max_digits10);
+        const auto write_report=[&](std::ostream& out) {
+            out << "solver_report ranks=" << ranks << " dofs=" << l.global << " nnz=" << static_cast<PetscInt64>(info.nz_used)
             << " nnz_allocated=" << info.nz_allocated << " nnz_unneeded=" << info.nz_unneeded
             << " matrix_mallocs=" << info.mallocs << effective.str()
             << " solver_reused=" << result.solver_reused << " solver_generation=" << result.solver_generation
@@ -591,6 +665,7 @@ NonlinearResult NonlinearSystem::solve(const SolverConfig& config,
             << " deflation_applications=" << result.deflation_applications
             << " deflation_spectral_updates=" << result.deflation_spectral_updates
             << " deflation_operator_actions=" << result.deflation_operator_actions
+            << " lu_reuse=" << workspace.adaptive_pc.lu_reuse
             << " pc_refreshes=" << result.pc_refreshes << " pc_reuses=" << result.pc_reuses
             << " pc_rebuild_retries=" << result.pc_rebuild_retries
             << " pc_drift_refreshes=" << result.pc_drift_refreshes << " pc_age_refreshes=" << result.pc_age_refreshes
@@ -608,6 +683,10 @@ NonlinearResult NonlinearSystem::solve(const SolverConfig& config,
             << " linear_completed=" << diagnostics.completed
             << " rss_max_bytes=" << maxima[3] << " rss_sum_bytes=" << memory_sum
             << " peak_rss_max_bytes=" << maxima[4] << " peak_rss_sum_bytes=" << peak_sum << '\n';
+        };
+        if(rank==0) write_report(std::cout);
+        if(config.progress&&config.progress->file()) write_report(*config.progress->file());
+        if(rank==0&&config.table_interval) std::cout.precision(precision);
         char processor[MPI_MAX_PROCESSOR_NAME+1]{}; int processor_length=0;
         MPI_Get_processor_name(processor,&processor_length);
         for(int i=0;i<processor_length;++i)

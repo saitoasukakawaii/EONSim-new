@@ -1,6 +1,7 @@
 #pragma once
 // Private field acceptance and collective norm storage; never commits physical state.
 #include "eonsim/nonlinear_system.hpp"
+#include <iosfwd>
 
 namespace eonsim::nonlinear_detail {
 bool accepted(const FieldResidual& f);
@@ -24,6 +25,6 @@ struct FieldAcceptance {
     FieldAcceptance& operator=(const FieldAcceptance&)=delete;
     void measure(Vec r,bool initial=false);
     bool passes() const;
-    void report() const;
+    void report(std::ostream& destination) const;
 };
 }

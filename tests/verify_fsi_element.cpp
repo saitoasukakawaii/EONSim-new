@@ -523,6 +523,36 @@ void verify_mixed_mesh_transport() {
     }
 }
 
+void verify_zero_relative_transport_tangent() {
+    // u = w = (x,0,0), p = y, zero inertia. Double each mesh time scale
+    // while preserving w. Geometric derivatives cancel in the difference,
+    // isolating dw/dd in the convective, SUPG and PSPG terms at zero flux.
+    FsiElementData cell({Point{0,0,0},Point{1,0,0},Point{0,1,0},Point{0,0,1}});
+    cell.fluid={1.5,.14,.053,.125,true,.3};
+    cell.node_mesh_dt={.03125,.0625,.09375,.125};
+    Tet4Ale::State<double> x{};
+    x[Tet4Ale::dof(1,0)]=cell.previous_fluid[Tet4Flow::dof(1,0)]=1.;
+    x[Tet4Ale::dof(2,3)]=1.;
+    cell.previous_mesh[1][0]=-cell.node_mesh_dt[1];
+    const auto fast=fsi_element(cell,x);
+    for(auto& dt:cell.node_mesh_dt) dt*=2;
+    cell.previous_mesh[1][0]*=2;
+    const auto slow=fsi_element(cell,x);
+    if(fast.residual!=slow.residual) throw std::runtime_error("Mesh rate changed with constant relative transport");
+    for(int a=0;a<4;++a) for(int b=0;b<4;++b) for(int k=0;k<3;++k) {
+        const auto gradient=[a](int i){return a==0?-1.:a==i+1?1.:0.;};
+        const double scale=-cell.fluid.density/(6*cell.node_mesh_dt[b]);
+        const double stabilized=.25*cell.fluid.tau;
+        const std::array<double,4> expected{{k==0?(1.+(a==b))/20.:0.,stabilized*gradient(k),0.,
+                                             k==0?stabilized*gradient(0):0.}};
+        for(int i=0;i<4;++i) {
+            const int index=Tet4Ale::matrix(Tet4Ale::dof(a,i),Tet4Ale::dof(b,Tet4Ale::mesh_offset+k));
+            if(!(std::abs(fast.tangent[index]-slow.tangent[index]-scale*expected[i])<2e-14))
+                throw std::runtime_error("Missing nodal mesh-speed derivative at zero relative transport");
+        }
+    }
+}
+
 void verify_regular_metric() {
     const Tet4Topology::Nodal<Point> xyz{{{0,0,0},{1,0,0},{0,1,0},{0,0,1}}};
     FsiElementData cell(xyz);
@@ -993,6 +1023,7 @@ int main(int argc,char** argv) {
                 throw std::runtime_error("Residual VMS derivative differs from finite differences");
     }
     verify_mixed_mesh_transport();
+    verify_zero_relative_transport_tangent();
     verify_pressure_columns();
     verify_assembly_components();
     verify_moving_port_coupling();

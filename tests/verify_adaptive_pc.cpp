@@ -470,6 +470,37 @@ void verify_step_prediction(MPI_Comm comm) {
     };
     const auto cold=solve(1,0);
     check(comm,cold.recycle_vector_creations==0,"Default allocated a predictor");
+    // Parallel Newton corrections allow the second correction of the very
+    // first physical step to converge without applying the preconditioner.
+    curvature=.1;
+    const auto plain=solve(1,0);
+    EONSIM_PETSC(PetscOptionsSetValue(nullptr,"-nonlinear_krylov_predict","true"));
+    const auto first=solve(1,1);
+    check(comm,first.recycle_vectors==2&&first.iterations==plain.iterations&&first.linear_iterations<plain.linear_iterations&&
+          first.true_residual_checks>=first.iterations,"First-step Krylov prediction failed");
+    const auto both=solve(2,2);
+    check(comm,both.recycle_vectors==4&&both.linear_iterations<first.linear_iterations&&both.true_residual_checks>=both.iterations,
+          "Krylov prediction lost the matching Newton correction");
+    curvature=0.;
+    diag[0]=2.; diag[1]=4.; target[0]=target[1]=3.;
+    check(comm,solve(3,1).linear_iterations==0,"Prediction ignored a change in the current Jacobian");
+    target[0]=4.; target[1]=-1.;
+    check(comm,solve(4,0).linear_iterations>0,"Orthogonal predictor was not discarded");
+    diag[0]=3.; diag[1]=7.; target[0]=2.; target[1]=4.;
+    check(comm,solve(5,1).linear_iterations==0,"Two Krylov images did not span the new RHS");
+    phases.attempt=2;
+    check(comm,solve(5,0).linear_iterations>0,"Retry retained a rejected correction");
+    phases.attempt=1;
+    check(comm,solve(7,0).linear_iterations>0,"Skipped step retained an old correction");
+    EONSIM_PETSC(PetscOptionsSetValue(nullptr,"-nonlinear_true_residual","false"));
+    bool blocked=false;
+    try { solve(5,0); } catch(const std::runtime_error& e) {
+        blocked=std::string(e.what()).find("-nonlinear_krylov_predict requires")!=std::string::npos;
+    }
+    check(comm,blocked,"Krylov prediction accepted a disabled true-residual guard");
+    EONSIM_PETSC(PetscOptionsSetValue(nullptr,"-nonlinear_true_residual","true"));
+    EONSIM_PETSC(PetscOptionsClearValue(nullptr,"-nonlinear_krylov_predict"));
+    target[0]=target[1]=diag[0]=diag[1]=1.;
     EONSIM_PETSC(PetscOptionsSetValue(nullptr,"-nonlinear_step_predict_newton","1"));
     EONSIM_PETSC(PetscOptionsSetValue(nullptr,"-nonlinear_step_predict_history","2"));
     target[0]=1.; target[1]=0.; solve(1,0);
