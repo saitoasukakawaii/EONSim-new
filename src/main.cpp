@@ -401,7 +401,7 @@ int main(int argc, char* argv[])
                          "       [-log_physics] (FSI)\n"
                          "       [-diagnostics basic|full] [-block_pc] [-solver_report] [-fluid_coo|-fsi_coo]\n"
                          "       [-fluid_threads N] [-fluid_matrix_cache_mb N] [-fluid_element_report]\n"
-                         "       [-fsi_coo_runs true|false] [-nonlinear_krylov_predict] [-schur_pc [-schur_fast]]\n"
+                         "       [-fsi_coo_runs true|false] [-nonlinear_krylov_predict] [-schur_pc [-schur_local_ilu]]\n"
                          "       [-solver_rank_report] [-nonlinear_initial_jacobian_reuse true|false]\n"
                          "       [-fsi_assembly_report] [-fsi_residual_coo true|false] [-fsi_threads N] [-fsi_overlap true|false]\n"
                          "       [-nonlinear_fused_reductions true|false] [-nonlinear_adaptive_pc true|false]\n"

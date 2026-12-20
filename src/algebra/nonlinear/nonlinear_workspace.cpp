@@ -95,13 +95,13 @@ void NonlinearSystem::Workspace::initialize(MPI_Comm comm,const AlgebraLayout& l
         EONSIM_PETSC(KSPSetTolerances(ksp,1e-9,1e-13,PETSC_DEFAULT,500));
     }
     block=PETSC_FALSE; schur=PETSC_FALSE;
-    PetscBool vector_schur=PETSC_FALSE,lu_reuse=PETSC_FALSE,fast_schur=PETSC_FALSE;
+    PetscBool vector_schur=PETSC_FALSE,lu_reuse=PETSC_FALSE,local_ilu=PETSC_FALSE;
     char recipe_option[32]{}; PetscBool recipe_set=PETSC_FALSE;
     collective::local_stage(comm,"Nonlinear PC options",[&] {
         EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-nonlinear_lu_reuse",&lu_reuse,nullptr));
         EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-schur_velocity_block3",&vector_schur,nullptr));
         EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-schur_pc",&schur,nullptr));
-        EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-schur_fast",&fast_schur,nullptr));
+        EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-schur_local_ilu",&local_ilu,nullptr));
         EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-block_pc",&block,nullptr));
         EONSIM_PETSC(PetscOptionsGetString(nullptr,nullptr,"-pc_recipe",recipe_option,sizeof(recipe_option),&recipe_set));
         EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-solver_report",&report,nullptr));
@@ -113,11 +113,11 @@ void NonlinearSystem::Workspace::initialize(MPI_Comm comm,const AlgebraLayout& l
     // one round before any rank creates a fieldsplit or report callback.
     const bool conflict=(block&&schur)||(semantic&&(block||schur));
     const int mode[]={conflict,semantic,!semantic,block,!block,schur,!schur,report,!report,rank_report,!rank_report,
-                      vector_schur,!vector_schur,lu_reuse,!lu_reuse,matrix_free,fast_schur,!fast_schur};
+                      vector_schur,!vector_schur,lu_reuse,!lu_reuse,matrix_free,local_ilu,!local_ilu};
     int flags[18]{};
     collective::check(comm,MPI_Allreduce(mode,flags,18,MPI_INT,MPI_MAX,comm));
     if(flags[16]&&(flags[17]||flags[6]||flags[11]))
-        throw std::runtime_error("-schur_fast requires -schur_pc on all ranks without -schur_velocity_block3");
+        throw std::runtime_error("-schur_local_ilu requires -schur_pc on all ranks without -schur_velocity_block3");
     if(flags[13]&&(flags[14]||flags[15]||flags[1]||flags[3]||flags[5]))
         throw std::runtime_error("-nonlinear_lu_reuse requires the same assembled, unsplit LU policy on every rank");
     if(lu_reuse) {
@@ -309,7 +309,7 @@ void NonlinearSystem::Workspace::initialize(MPI_Comm comm,const AlgebraLayout& l
     }
     PetscInt deflation_capacity=0;
     EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-nonlinear_krylov_deflation",&deflation_capacity,nullptr));
-    PetscBool true_residual=lu_reuse||fast_schur||recipe=="monolithic_mg"||deflation_capacity>0?PETSC_TRUE:PETSC_FALSE;
+    PetscBool true_residual=lu_reuse||local_ilu||recipe=="monolithic_mg"||deflation_capacity>0?PETSC_TRUE:PETSC_FALSE;
     EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-nonlinear_true_residual",&true_residual,nullptr));
     PetscBool converge_at_limit=PETSC_FALSE,convergence_test_set=PETSC_FALSE;
     char convergence_test[32]{};
@@ -372,7 +372,7 @@ void NonlinearSystem::Workspace::initialize(MPI_Comm comm,const AlgebraLayout& l
         (post&&(!true_residual||!variant||matrix_free||scaled||side!=PC_RIGHT||
         deflation_capacity||eisenstat_walker||!diagnostics.protocol_hash.empty()));
     const int residual_policy[]={int(true_residual),int(!true_residual),
-        invalid_post||(fast_schur&&scaled)||((deflation_capacity>0||fast_schur)&&!true_residual)||
+        invalid_post||(local_ilu&&scaled)||((deflation_capacity>0||local_ilu)&&!true_residual)||
         (true_residual&&(!method||(!post&&std::strcmp(method,KSPFGMRES)!=0&&std::strcmp(method,KSPPIPEFGMRES)!=0)||
                         norm_type!=KSP_NORM_UNPRECONDITIONED||converge_at_limit||
                         (convergence_test_set&&std::strcmp(convergence_test,"default")!=0))),
@@ -409,11 +409,8 @@ void NonlinearSystem::Workspace::initialize(MPI_Comm comm,const AlgebraLayout& l
         EONSIM_PETSC(SNESLineSearchSetPreCheck(search,check_refined_step,&diagnostics));
     }
     if((global_residual_policy[0]&&global_residual_policy[1])||global_residual_policy[2])
-        throw std::runtime_error("True residual verification requires consistent unpreconditioned FGMRES/PIPEFGMRES or an eligible right-preconditioned postsolve method, a residual-based convergence test and no converged_maxits. -schur_fast also requires unscaled equations");
+        throw std::runtime_error("True residual verification requires consistent unpreconditioned FGMRES/PIPEFGMRES or an eligible right-preconditioned postsolve method, a residual-based convergence test and no converged_maxits. -schur_local_ilu also requires unscaled equations");
     diagnostics.postsolve_gate=post?&callbacks:nullptr;
-#if !defined(PETSC_HAVE_HYPRE)
-    if(fast_schur) throw std::runtime_error("-schur_fast requires PETSc configured with hypre");
-#endif
     verify_true_residual=true_residual;
     // Retain fresh-solver semantics for history-carrying nonlinear algorithms
     // or explicit lagged PCs (including prefixed child PCs). The ordinary

@@ -62,14 +62,14 @@ def fields(folder, fluid):
     return structure, data
 
 
-def run(exe, case, mode, index, reference):
+def run(exe, case, mode, flags, index, reference):
     fluid = case.name == 'fluid'
     out = case / f'{index:02}-{mode}'
     out.mkdir()
     cmd = [exe, '-case', case/'case.yaml', '-partition', case/'parts',
            '-output', out/'solution.vtu', '-pc_type', 'lu', '-pc_factor_mat_solver_type', 'mumps',
            '-log_format', 'kv', '-log_phases', '-solver_report', '-linear_report',
-           '-log_view', ':petsc.csv:ascii_csv', *MODES[mode]]
+           '-log_view', ':petsc.csv:ascii_csv', *flags]
     cmd += ['-fluid_element_report'] if fluid else ['-fsi_coo', '-fsi_assembly_report']
     start = time.perf_counter()
     result = subprocess.run(cmd, cwd=out, text=True, stdout=subprocess.PIPE,
@@ -86,7 +86,7 @@ def run(exe, case, mode, index, reference):
     history = [(float(s['time']), int(s['snes_iterations']), int(r['jacobian_assemblies']))
                for s, r in zip(steps, reports)]
     require(reference.setdefault('history', history) == history, 'Time grid or Newton work changed')
-    reuse = mode in ('old_adaptive', 'old_tuned', 'new_reuse')
+    reuse = mode in ('old_adaptive', 'old_tuned', 'new_reuse', 'old_reuse', 'new_predict')
     require(all(r['pc'] == 'lu' and r['ksp'] == ('fgmres' if reuse else 'preonly') and
                 min(int(r['snes_reason']), int(r['ksp_reason'])) > 0 and r['ranks'] == '1'
                 for r in reports), 'Unexpected solver or convergence')
@@ -102,11 +102,15 @@ def run(exe, case, mode, index, reference):
     if reuse:
         require(sum(int(r['true_residual_checks']) for r in reports) >= len(corrections) and
                 sum(int(r['pc_reuses']) for r in reports) + numeric == len(corrections), 'Reuse checks')
-    if mode == 'new_reuse':
+    if mode in ('new_reuse', 'old_reuse', 'new_predict'):
         require(all(r['lu_reuse'] == '1' for r in reports), 'Inactive LU reuse')
+    if mode == 'new_predict':
+        require(all(r.get('krylov_predict') == '1' for r in reports), 'Inactive prediction')
     timing = {k: seconds(x) for k, x in total.items() if k.endswith('_seconds')}
     timing['process_seconds'] = elapsed
     timing['factor_seconds'] = seconds(events['MatLUFactorNum']['Time'])
+    timing['mat_solve_count'] = int(events['MatSolve']['Count'])
+    timing['mat_solve_seconds'] = seconds(events['MatSolve']['Time'])
     timing['ale_seconds'] = 0 if fluid else seconds(events['FSIFluidAleJac']['Time'])
     metric = 'velocity_l2_error' if fluid else 'position'
     if fluid:
@@ -143,8 +147,11 @@ def main():
     p.add_argument('--repeats', type=int, default=6)
     p.add_argument('--fluid', type=int, default=12)
     p.add_argument('--fsi', type=int, default=9)
-    p.add_argument('--pair-only', action='store_true',
-                   help='Run just old_direct and new_reuse for the larger validation pair')
+    choice = p.add_mutually_exclusive_group()
+    choice.add_argument('--pair-only', action='store_true',
+                        help='Run just old_direct and new_reuse for the larger validation pair')
+    choice.add_argument('--triangular-only', action='store_true',
+                        help='Compare reused LU with and without verified Krylov prediction')
     args = p.parse_args()
     os.environ.update(THREADS)
     require(args.repeats > 0, 'Specify at least one repeat')
@@ -153,6 +160,9 @@ def main():
     require(not any(work.iterdir()), 'Select an empty work directory')
     old, new = args.baseline.resolve(), args.candidate.resolve()
     modes = {k: MODES[k] for k in ('old_direct', 'new_reuse')} if args.pair_only else MODES
+    if args.triangular_only:
+        modes = {'old_reuse': MODES['new_reuse'],
+                 'new_predict': MODES['new_reuse'] + ['-nonlinear_krylov_predict']}
     meta = dict(baseline=digest(old), candidate=digest(new), flags=modes, repeats=args.repeats)
     with (work/'samples.csv').open('w', newline='') as samples, (work/'summary.csv').open('w', newline='') as summary:
         writer = totals = None
@@ -167,7 +177,7 @@ def main():
                 if i and i % 2 == 0:
                     order.reverse()
                 for mode in order:
-                    row = run(old if mode.startswith('old') else new, folder, mode, i, reference)
+                    row = run(old if mode.startswith('old') else new, folder, mode, modes[mode], i, reference)
                     print(name, i, mode, round(row['wall_seconds'], 4), row['numeric'], row['field_max'], flush=True)
                     if i == 0:
                         continue

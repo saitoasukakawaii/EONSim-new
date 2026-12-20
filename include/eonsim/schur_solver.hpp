@@ -30,7 +30,7 @@ void configure_schur_subsolvers(MPI_Comm comm,PC pc,
 /// Validate topology and option conflicts even if the initial residual is zero.
 void validate_schur_solver_options(MPI_Comm comm,KSP solver,const AlgebraLayout& layout);
 /// collective；matrix 已装配。独立流体为 u/p Schur，FSI 为 flow/mesh/structure 外层分裂。
-/// SELFP 使用 D-C diag(A)^-1 B。子块默认 GAMG，-schur_fast 选用 BoomerAMG。
+/// SELFP 使用 D-C diag(A)^-1 B。子块默认 GAMG，-schur_local_ilu 选用 向量块局部 ILU 和压力 GAMG。
 /// 显式子块选项优先。两种模式均不显式形成 A^-1。
 void configure_schur_solver(MPI_Comm comm,KSP solver,const AlgebraLayout& layout,Mat matrix);
 }

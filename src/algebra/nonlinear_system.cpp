@@ -258,7 +258,6 @@ NonlinearResult NonlinearSystem::solve(const SolverConfig& config,
         if(MPI_Allreduce(&adjacent,&keep,1,MPI_INT,MPI_MIN,comm)!=MPI_SUCCESS)
             throw std::runtime_error("Krylov history agreement failed");
         if(!keep) policy.invalidate_prediction();
-        policy.stored_step=phases.step;
     }
     if(workspace.linear_policy.predict_newton)
         workspace.linear_policy.begin_prediction(comm,phases,prescribed);
@@ -511,6 +510,9 @@ NonlinearResult NonlinearSystem::solve(const SolverConfig& config,
         throw std::runtime_error("SNES solver failure: reason="+std::to_string(reason));
     if(reason<0) throw StepRejected("SNES did not converge: reason="+std::to_string(reason)+
         " ("+SNESConvergedReasons[reason]+")"+(context.error.empty()?"":": "+context.error));
+    // Initial PC setup can invalidate old directions during the solve.
+    // Associate the newly verified corrections with this completed step.
+    if(workspace.linear_policy.krylov_predict) workspace.linear_policy.stored_step=phases.step;
     NonlinearResult result;
     result.domain_rejections=context.domain_rejections;
     result.solver_reused=solver_reused; result.solver_generation=solver_generation_;

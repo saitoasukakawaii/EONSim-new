@@ -72,7 +72,7 @@ def measure(args, key, candidate):
     cores = args.fluid_cores if fluid else args.fsi_cores
     flags = ['-fluid_element_report'] if fluid else ['-fsi_coo', '-fsi_threads', '4', '-fsi_assembly_report']
     if candidate:
-        flags += ['-schur_fast', '-nonlinear_krylov_predict']
+        flags += ['-schur_local_ilu', '-nonlinear_krylov_predict']
         if fluid:
             flags += ['-fluid_threads', '4', '-fluid_matrix_cache_mb', '768']
     cmd = [str(exe), '-case', str(root/'case.yaml'), '-partition', str(root/'parts'),
@@ -244,6 +244,15 @@ def read_run(args, key, tag):
     row['physical_metric'] = trajectory[-1][row['metric']]
     row['krylov_predict'] = int(reports[0].get('krylov_predict', 0))
     row['recycle_seconds'] = sum(seconds(r['recycle_seconds_rank0']) for r in reports)
+    prefix = '' if fluid else 'fieldsplit_flow_'
+    nodes = records(log, 'solver_node ')
+    for field in (['velocity', 'pressure'] if fluid else ['velocity', 'pressure', 'mesh', 'structure']):
+        name = (prefix if field in ('velocity', 'pressure') else '') + 'fieldsplit_' + field + '_'
+        expected = 'ilu' if tag == args.new_tag and field != 'pressure' else 'gamg'
+        actual = [n['pc'] for n in nodes if n['prefix'] == name]
+        require(actual == [expected]*len(steps), f'Unexpected {field} preconditioner in {stem}: {actual}')
+        row[field+'_pc'] = expected
+    require(row['krylov_predict'] == int(tag == args.new_tag), f'Unexpected predictor in {stem}')
     if fluid:
         row.update(kernel_scope=plan.get('kernel_scope', 'cell'),
                    threads_requested=int(plan.get('threads_requested', 1)),
@@ -264,7 +273,7 @@ def report(args):
     for key in args.cases:
         a, old_steps, old_linear = read_run(args, key, args.old_tag)
         b, new_steps, new_linear = read_run(args, key, args.new_tag)
-        require(all(a[k] == b[k] for k in ('dofs', 'ksp_rtol', 'ksp_atol')), f'Inconsistent settings {key}')
+        require(all(a[k] == b[k] for k in ('dofs', 'ksp_rtol', 'ksp_atol', 'cores')), f'Inconsistent settings {key}')
         differences = []
         for left, right in zip(old_steps, new_steps, strict=True):
             for k in ('step', 'time', 'dt', 'time_order', 'evaluation_time'):
@@ -299,7 +308,7 @@ def main():
     parser.add_argument('--report-dir', type=Path, help='CSV destination (default: archive)')
     parser.add_argument('--cases', nargs='+', choices=CASES, default=CASES)
     parser.add_argument('--old-tag', default='old')
-    parser.add_argument('--new-tag', default='new')
+    parser.add_argument('--new-tag', default='opt')
     parser.add_argument('--baseline', type=Path)
     parser.add_argument('--candidate', type=Path)
     parser.add_argument('--fluid-cores', default='2,4,6,8')
@@ -311,6 +320,8 @@ def main():
     args.report_dir = args.report_dir or args.archive
     if args.old_tag == args.new_tag or not all(re.fullmatch(r'[\w-][\w.-]*', t) for t in (args.old_tag, args.new_tag)):
         parser.error('Provide distinct output tags without path separators')
+    if len(set(args.cases)) != len(args.cases):
+        parser.error('Select each case only once')
     if not args.read_only:
         if not args.baseline or not args.candidate:
             parser.error('Fresh runs require --baseline and --candidate')
