@@ -1,4 +1,5 @@
 #include "eonsim/fsi.hpp"
+#include "eonsim/solve_progress.hpp"
 #include "../core/solve_log.hpp"
 #include "fsi/assembly.hpp"
 #include "fsi/power_audit.hpp"
@@ -285,7 +286,9 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
     };
     const auto interface_faces=fsi_interface_faces(comm,mesh,interface,dual?f.domains.fluid_region:0,
         mesh.reference_projection?f.domains.fluid_interface:0);
-    const bool mass_history=f.inlet_flow&&f.output_interval>0;
+    auto* progress=config.solver.progress;
+    const bool log_physics=progress&&progress->physics();
+    const bool mass_history=f.inlet_flow&&(f.output_interval>0||log_physics);
     enum MassFace : unsigned char { interior=0, inward_inlet=1, outward_outlet=2, outward_wall=3 };
     std::vector<std::array<MassFace,4>> mass_faces(mass_history?mesh.cells.size():0);
     std::set<Tri3Topology::Nodal<LocalId>> interface_keys;
@@ -486,6 +489,14 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
                 xyz[a][c]=mesh.nodes[n].position[c]+state[Layout::dof(n,Layout::mesh_offset+c)];
                 u[a][c]=state[Layout::dof(n,c)];
             }
+            // Without a prescribed flow, inlet/outlet tags need not identify a
+            // complete flux partition. Integrate div(u) on the stage domain.
+            if(!mass_history) {
+                const auto g=tet4_geometry(xyz);
+                for(int a=0;a<Tet4Topology::nodes;++a) for(int c=0;c<Space3::dimension;++c)
+                    local[4]+=g.volume*g.gradients[a][c]*u[a][c];
+                continue;
+            }
             const auto values=fsi_tet_mass_observation(xyz,u);
             local[0]+=values[0];
             local[4]+=values[1];
@@ -669,6 +680,8 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
             int(execution.coo),counts[0],counts[1],counts[2],counts[3],max_value_bytes,times[0],times[1],times[2],times[3]));
     }
     FsiAssemblyWorkspace workspace(comm,mesh,reduced,fluid_cell,solid_cell,assembly_plan,execution,execution.assembly_report);
+    const bool profile=progress&&progress->profiling();
+    if(profile) workspace.events.register_for_log_view(true);
     std::optional<double> accepted_mass_volume;
     const bool time_rank_zero=execution.step_timing&&mesh.rank==0;
     const auto phase_clock=[&] { return time_rank_zero?MPI_Wtime():0.; };
@@ -683,6 +696,13 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
         const double attempt_start=phase_clock();
         if(bdf2&&physical_history.previous_dt>0) clock.next_dt=std::min(clock.next_dt,2*physical_history.previous_dt);
         const int step=clock.step+1; const double dt=clock.dt(),time=clock.time+dt;
+        if(progress) progress->begin(step,dt);
+        const auto before_elements=profile?workspace.events.times():std::array<double,3>{};
+        const auto record_elements=[&] {
+            if(!profile) return;
+            const auto after=workspace.events.times();
+            progress->elements(after[0]-before_elements[0],after[1]-before_elements[1],after[2]-before_elements[2]);
+        };
         const auto derivative=time_derivative(alpha?TimeScheme::backward_euler:config.time_integration.scheme,dt,physical_history.previous_dt);
         const bool alpha_step=alpha&&alpha_ready;
         const double rho=config.time_integration.rho_infinity;
@@ -834,8 +854,10 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
         }
         const double solve_start=phase_clock();
         try {
+            if(progress) progress->stage("nonlinear solve");
             solved=system.solve(config.solver,accepted,{}, {},assemble,phases);
             solve_end=phase_clock();
+            if(progress) progress->stage("observe");
             if(execution.verify_projection_action) {
                 for(const std::string field:{"all","velocity","pressure","mesh","structure","interface"}) {
                     const auto errors=assembly.verify_projected_action(comm,solved.values,field);
@@ -946,7 +968,9 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
             if(f.mesh_hyperelastic&&f.mesh_hyperelastic->soft_min_mean_ratio>0)
                 collective::check(comm,MPI_Allreduce(MPI_IN_PLACE,&mesh_shape_min,1,MPI_DOUBLE,MPI_MIN,comm));
             min_quality=trial.validate_geometry(comm,mesh,f,fluid_cell,solid_cell,reference_d,mesh_dt,next,next_physical);
-            double local_surface[8]{};
+            // Piggyback the optional volume integral on the surface reduction.
+            // Flow-rate inlets already have an independent balance below.
+            double local_surface[9]{};
             output_stage(comm,"interface observation",[&] {
                 for(const auto& face:interface_faces) {
                     Tri3Topology::Nodal<Point> ref,current,displacement,velocity;
@@ -958,8 +982,11 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
                     const auto obs=fsi_surface_observation(ref,current,displacement,velocity);
                     for(int i=0;i<8;++i) local_surface[i]+=obs[i];
                 }
+                if(log_physics&&!mass_history) local_surface[8]=local_mass_observation(next)[4];
             });
-            collective::check(comm,MPI_Allreduce(local_surface,surface,8,MPI_DOUBLE,MPI_SUM,comm));
+            collective::check(comm,MPI_Allreduce(MPI_IN_PLACE,local_surface,log_physics&&!mass_history?9:8,MPI_DOUBLE,MPI_SUM,comm));
+            std::copy_n(local_surface,8,surface);
+            stage_mass[4]=local_surface[8];
             if(!(surface[0]>0)) throw std::runtime_error("Empty FSI observation interface");
             for(int i=2;i<8;++i) surface[i]/=surface[0];
             if(Elastic) {
@@ -1023,6 +1050,8 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
             }
             body_power=Elastic?global[3]:(trial.balance+trial.fluid_force)*solved.values[reduced.body_local];
         } catch(const StepRejected& error) {
+            record_elements();
+            if(progress) progress->reject(error.what());
             clock.reject(error.what());
             if(table.enabled()) table.retry(error.what());
             else if(mesh.rank==0) std::cout << "step_retry=" << clock.retries << " time=" << clock.time << " next_dt=" << clock.next_dt << '\n';
@@ -1054,9 +1083,12 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
         const auto& outlet_flow=rcr_trial.flow;
         const auto& port_values=rcr_trial.observations;
         const double commit_end=phase_clock();
-        if(!config.checkpoint.empty()&&(step%f.checkpoint_interval==0||!clock.active(config.stop_after)))
+        if(!config.checkpoint.empty()&&(step%f.checkpoint_interval==0||!clock.active(config.stop_after))) {
+            if(progress) progress->stage("checkpoint");
             accepted_state.checkpoint(comm,config,mesh,reduced,signature,clock,step,Elastic);
+        }
         const double checkpoint_end=phase_clock();
+        if(progress) progress->stage("output");
         if(audit_power) output_stage(comm,"signed interface power audit",[&] {
             const auto prefix=history_path("_power_step"+std::to_string(step)+"_rank"+std::to_string(mesh.rank));
             write_power_audit(prefix,step,time,dt,evaluation_time,mesh.rank,mesh.ranks,power_terms,local,global);
@@ -1115,18 +1147,52 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
             write_pressure_faces<Layout>(comm,mesh,pressure_tags,pressure_faces,alpha_step?next:physical,physical,alpha_step,f.viscosity,
                 step,time,dt,evaluation_time,loads,pressure_history);
         }
-        const std::string stage=alpha?"stage_":"";
+        if(progress) progress->stage("report");
         if(table.enabled())
             table.row(dt,
                 {solved.iterations,solved.linear_iterations,solved.residual_norm},
                 {{Elastic?"Mean dx":"Position",result.position},{alpha?"Stage Fx":"Fluid Fx",result.fluid_force}});
-        else if(mesh.rank==0) std::cout << std::setprecision(17) << "fsi_step=" << step << " time=" << time << " accepted_dt=" << dt << " evaluation_time=" << evaluation_time << " applied_pressure=" << applied
-            << " position=" << result.position << " velocity=" << result.velocity << " " << stage << "fluid_force=" << result.fluid_force
-            << " " << stage << "body_balance=" << result.balance << " snes_iterations=" << solved.iterations
-            << " " << stage << "interface_power=" << global[2] << " " << stage << "body_power=" << body_power << " " << stage << "power_balance=" << body_power-global[2]
-            << " area_displacement_x=" << surface[2] << " area_displacement_y=" << surface[3]
-            << " endpoint_min_fluid_j=" << min_quality[2] << " endpoint_min_solid_j=" << min_quality[3]
-            << " residual=" << solved.residual_norm << " time_order=" << (alpha_step?2:derivative.order) << '\n';
+        if(mesh.rank==0) {
+            // Signed net inflow (volume / time). The volume secant is a
+            // separate check and generally differs from the stage wall flux.
+            const double net=mass_history?stage_mass[1]-stage_mass[2]-stage_mass[3]:-stage_mass[4];
+            const auto write_step=[&](std::ostream& out) {
+                const auto stage=alpha?"stage_":"";
+                out << std::setprecision(17) << "fsi_step=" << step << " time=" << time << " accepted_dt=" << dt
+                    << " evaluation_time=" << evaluation_time << " applied_pressure=" << applied
+                    << " position=" << result.position << " velocity=" << result.velocity << " " << stage << "fluid_force=" << result.fluid_force
+                    << " " << stage << "body_balance=" << result.balance << " snes_iterations=" << solved.iterations
+                    << " " << stage << "interface_power=" << global[2] << " " << stage << "body_power=" << body_power << " " << stage << "power_balance=" << body_power-global[2]
+                    << " area_displacement_x=" << surface[2] << " area_displacement_y=" << surface[3]
+                    << " endpoint_min_fluid_j=" << min_quality[2] << " endpoint_min_solid_j=" << min_quality[3]
+                    << " residual=" << solved.residual_norm << " time_order=" << (alpha_step?2:derivative.order) << '\n';
+                if(!log_physics) return;
+                out << "fsi_physics step=" << step << " time=" << time << " evaluation_time=" << evaluation_time
+                    << " area_displacement_x=" << surface[2] << " area_displacement_y=" << surface[3]
+                    << " area_displacement_z=" << surface[4] << " endpoint_min_fluid_j=" << min_quality[2];
+                if constexpr(Elastic) out << " endpoint_min_solid_j=" << min_quality[3];
+                out << " mass_source=" << (mass_history?"flux":"divergence")
+                    << " stage_divergence=" << stage_mass[4] << " stage_mass_residual=" << net;
+                if(mass_history) {
+                    const double rate=(endpoint_mass[0]-old_volume)/dt;
+                    out << " stage_inlet_flow=" << stage_mass[1] << " stage_outlet_flow=" << stage_mass[2]
+                        << " stage_wall_flux=" << stage_mass[3] << " volume_secant_rate=" << rate
+                        << " secant_mass_residual=" << stage_mass[1]-stage_mass[2]-rate;
+                }
+                out << '\n';
+            };
+            if(!table.enabled()) write_step(std::cout);
+            if(progress&&progress->file()) write_step(*progress->file());
+            if(log_physics&&table.enabled()&&table.sampled()) {
+                console::summary("Interface",{{"Area dx",surface[2]},{"Area dy",surface[3]},{"Area dz",surface[4]}});
+                if constexpr(Elastic)
+                    console::summary("FSI",{{"Min fluid J",min_quality[2]},{"Min solid J",min_quality[3]},{"Stage net inflow",net}});
+                else
+                    console::summary("FSI",{{"Min fluid J",min_quality[2]},{"Stage net inflow",net}});
+            }
+        }
+        record_elements();
+        if(progress) progress->accepted(comm,clock.time,solved.iterations,solved.linear_iterations,solved.residual_norm,table.sampled());
         if(time_rank_zero) {
             const double now=MPI_Wtime();
             std::cout << std::setprecision(17) << "fsi_step_timing step=" << step << " elapsed=" << now-loop_start
@@ -1140,6 +1206,7 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
             last_accept=now;
         }
     }
+    if(progress) progress->stage("output");
     if(f.output_interval>0||f.pressure_face_history) output_stage(comm,"history close",[&] {
         if(history.is_open()) history.close();
         if(pressure_history.is_open()) pressure_history.close();

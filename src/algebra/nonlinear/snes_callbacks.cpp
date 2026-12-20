@@ -2,6 +2,7 @@
 #include "../../core/collective_stage.hpp"
 #include "../preconditioner/adaptive_pc.hpp"
 #include "eonsim/pc_plan.hpp"
+#include "eonsim/solve_progress.hpp"
 #include "eonsim/time_step.hpp"
 #include <algorithm>
 #include <chrono>
@@ -67,6 +68,7 @@ void Context::refresh_user_schur(Mat j) {
 }
 
 void Context::prepare_preconditioner(SNES snes,Mat j,bool user_current) {
+    if(progress) progress->stage("preconditioner setup");
     bool refresh=true;
     if(adaptive_pc&&adaptive_pc->enabled) {
         // A rejected trial cannot authorize retaining its prior factors.
@@ -95,6 +97,7 @@ void Context::apply_constraints(Vec r,Mat j) {
 
 void Context::evaluate(Vec x, Vec r, Mat j, bool constrain,bool publish_residual) {
     if(!action_error.empty()) throw std::runtime_error(action_error);
+    if(progress) progress->stage(j?"assembly Jacobian":"assembly residual");
     // A residual evaluation, rejected trial or new tangent must not leave
     // a startup Jacobian eligible for a later line-search/Newton state.
     initial_trial=nullptr; initial_jacobian=nullptr;
@@ -204,7 +207,13 @@ void Context::evaluate(Vec x, Vec r, Mat j, bool constrain,bool publish_residual
     failure_sync_seconds+=sync_time;
     assembly_finalize_seconds+=assembly_time;
     constraint_seconds+=std::chrono::duration<double>(end-constraint_begin).count();
-    assembly_seconds+=std::chrono::duration<double>(end-begin).count();
+    const auto elapsed=std::chrono::duration<double>(end-begin).count();
+    assembly_seconds+=elapsed;
+    // Fused residual + tangent evaluations count once as Jacobian assembly.
+    if(progress) {
+        if(progress->profiling()) (j?jacobian_seconds:residual_seconds)+=elapsed;
+        progress->stage("nonlinear solve");
+    }
     if(j) ++jacobian_assemblies;
 }
 
@@ -225,6 +234,7 @@ PetscErrorCode jacobian(SNES snes,Vec x,Mat j,Mat p,void* pointer)
     auto& c=*active->current;
     try {
         ++c.jacobian_callbacks;
+        if(c.progress) c.progress->stage("Jacobian update");
         if(c.matrix_free) {
             const bool startup=c.consume_initial_jacobian(x,p);
             const bool refresh=startup||c.jacobian_callbacks==1||c.domain_rejections||
@@ -236,6 +246,7 @@ PetscErrorCode jacobian(SNES snes,Vec x,Mat j,Mat p,void* pointer)
                 ++c.assembled_pc_reuses;
             }
             c.prepare_direction();
+            if(c.progress) c.progress->stage("preconditioner setup");
             if(refresh&&!startup) c.refresh_user_schur(p);
             EONSIM_PETSC(SNESSetLagPreconditioner(snes,refresh?1:-1));
             // Increase shell state after a new linearization even when P is

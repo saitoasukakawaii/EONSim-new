@@ -1,6 +1,7 @@
 #include "eonsim/config.hpp"
 #include "core/collective_stage.hpp"
 #include "core/solve_log.hpp"
+#include "eonsim/solve_progress.hpp"
 #include <limits>
 #include "eonsim/time_step.hpp"
 #include "eonsim/poisson.hpp"
@@ -207,6 +208,54 @@ bool direct_terminal() {
 #endif
 }
 
+eonsim::ProgressOptions progress_options() {
+    eonsim::ProgressOptions options;
+    const auto flag=[](const char* key) {
+        PetscBool value=PETSC_FALSE;
+        EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,key,&value,nullptr));
+        return value==PETSC_TRUE;
+    };
+    options.phases=flag("-log_phases");
+    options.convergence=flag("-log_convergence");
+    options.physics=flag("-log_physics");
+    if(auto path=option("-log_file")) {
+        if(path->empty()) throw std::runtime_error("-log_file requires a new file path");
+        options.path=*path;
+    }
+    if(auto period=option("-log_heartbeat")) {
+        const char* end=period->data()+period->size();
+        const auto parsed=std::from_chars(period->data(),end,options.heartbeat);
+        if(parsed.ec!=std::errc{}||parsed.ptr!=end||!std::isfinite(options.heartbeat)||
+           (options.heartbeat!=0&&options.heartbeat<.001)||options.heartbeat>86400)
+            throw std::runtime_error("-log_heartbeat requires 0 (off) or 0.001 to 86400 seconds");
+    } else if(options.phases) options.heartbeat=30;
+    return options;
+}
+
+void check_log_destination(const std::string& filename,const std::filesystem::path& output) {
+    namespace fs=std::filesystem;
+    const auto canonical=[](const fs::path& p){return fs::weakly_canonical(fs::absolute(p));};
+    const auto path=canonical(filename),out=canonical(output);
+    // A new file may still be overwritten later by snapshot writers or a
+    // PETSc viewer that only opens its destination during finalization.
+    if(path.parent_path()==out.parent_path()) {
+        const auto stem=out.stem().string(),other=path.stem().string();
+        const auto ext=path.extension();
+        if((other==stem||other.rfind(stem+"_",0)==0)&&
+           (ext==".vtu"||ext==".pvtu"||ext==".pvd"||ext==".xdmf"||ext==".h5"||ext==".csv"))
+            throw std::runtime_error("-log_file conflicts with field output or history");
+    }
+    if(auto viewer=option("-log_view")) {
+        const auto start=viewer->find(':');
+        if(start!=std::string::npos) {
+            auto dest=viewer->substr(start+1);
+            dest=dest.substr(0,dest.find(':'));
+            if(!dest.empty()&&canonical(dest)==path)
+                throw std::runtime_error("-log_file conflicts with -log_view");
+        }
+    }
+}
+
 int console_interval(bool interactive) {
     const char* raw=nullptr;
     PetscBool found=PETSC_FALSE;
@@ -308,6 +357,16 @@ int main(int argc, char* argv[])
         "EONSim: eonsim -case case.yaml [-mesh mesh.msh] [-output result.vtu] [-diagnostics basic|full] [-log_format auto|table|kv] [-log_interval N]\n")) return 1;
     int status = 0, rank = 0, size = 0;
     std::string completion;
+    std::unique_ptr<eonsim::SolveProgress> progress;
+    const auto close_log=[&](bool success,std::string_view reason={}) {
+        if(!progress) return true;
+        try { progress->close(success,reason); }
+        catch(const std::exception& error) {
+            std::cerr<<"EONSim rank "<<rank<<": "<<error.what()<<"\nstatus=failed\n";
+            return false;
+        }
+        return true;
+    };
     if (MPI_Comm_rank(PETSC_COMM_WORLD, &rank) != MPI_SUCCESS || MPI_Comm_size(PETSC_COMM_WORLD, &size) != MPI_SUCCESS) {
         MPI_Abort(PETSC_COMM_WORLD, 1);
         return 1;
@@ -318,6 +377,7 @@ int main(int argc, char* argv[])
         // Consume log flags even on early exits so PETSc cannot append
         // unused-option warnings to the JSON schema on stdout.
         const int interval=console_interval(size==1&&interactive);
+        auto log=progress_options();
         PetscBool schema=PETSC_FALSE;
         EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-schema",&schema,nullptr));
         if(schema) {
@@ -337,6 +397,8 @@ int main(int argc, char* argv[])
                          "       [-partition directory] [-prepare directory -parts N]\n"
                          "       [-partition_cell_weights tag:cost,...] [-partition_trials N] [-partition_report]\n"
                          "       [-log_format auto|table|kv] [-log_interval N] (table only)\n"
+                         "       [-log_phases] [-log_convergence] [-log_heartbeat seconds] [-log_file new.log] (fluid/FSI)\n"
+                         "       [-log_physics] (FSI)\n"
                          "       [-diagnostics basic|full] [-block_pc] [-solver_report] [-fluid_coo|-fsi_coo]\n"
                          "       [-solver_rank_report] [-nonlinear_initial_jacobian_reuse true|false]\n"
                          "       [-fsi_assembly_report] [-fsi_residual_coo true|false] [-fsi_threads N] [-fsi_overlap true|false]\n"
@@ -429,6 +491,19 @@ int main(int argc, char* argv[])
                 throw std::runtime_error("Checkpoint/restart/stop_after require transient fluid/solid, ALE or FSI");
             if (auto mesh = option("-mesh")) config.mesh = std::filesystem::absolute(*mesh);
             if (auto output = option("-output")) config.output = std::filesystem::absolute(*output);
+            if(log.enabled()&&!config.inspect&&!prepare) {
+                const bool fsi=config.is(PhysicsModel::fsi)&&!config.fixed_interface;
+                if(!fsi&&!config.is(PhysicsModel::fluid))
+                    throw std::runtime_error("Detailed logging requires a fluid or FSI solve");
+                if(log.physics&&!fsi) throw std::runtime_error("-log_physics requires FSI");
+                log.table=table;
+                if(!log.path.empty()) {
+                    check_log_destination(log.path,config.output);
+                    if(fsi) log.physics=true;
+                }
+                progress=std::make_unique<eonsim::SolveProgress>(PETSC_COMM_WORLD,std::move(log),fsi?"fsi":"fluid");
+                config.solver.progress=progress.get();
+            }
             if (config.output.extension() != ".vtu" &&
                 !(vtu_options.hdf5&&(config.output.extension()==".h5"||config.output.extension()==".xdmf")))
                 throw std::runtime_error("output must have a .vtu extension (also .h5/.xdmf with -vtu_format hdf5)");
@@ -500,6 +575,13 @@ int main(int argc, char* argv[])
             verify_partition(PETSC_COMM_WORLD,mesh,rank,size,
                 !table&&!config.inspect&&(volume_problem||config.is(PhysicsModel::scalar3d)));
             const double input_seconds = std::chrono::duration<double>(Clock::now()-begin).count();
+            if(progress) {
+                progress->input_complete(input_seconds);
+                if(auto* out=progress->file()) {
+                    *out<<"case="<<std::quoted(*case_file)<<" nodes="<<mesh.global_nodes<<" cells="<<mesh.global_cells<<'\n'
+                        <<"layout_policy semantic_order="<<config.semantic_order<<" storage_order="<<config.storage_order<<'\n';
+                }
+            }
             if(table&&rank==0)
                 std::cout<<"Mesh    |  "<<mesh.global_nodes<<" nodes  |  "<<mesh.global_cells<<" cells"<<std::endl;
             if(config.fixed_interface) {
@@ -524,10 +606,12 @@ int main(int argc, char* argv[])
             } else if(config.is(PhysicsModel::fsi)) {
                 const auto fsi=eonsim::solve_fsi(PETSC_COMM_WORLD,mesh,config);
                 if(!config.inspect) {
+                    if(progress) progress->stage("output");
                     eonsim::write_fsi_fields(PETSC_COMM_WORLD,config.output,fsi);
-                    if(table&&rank==0&&!fsi.solid_fields.empty()) {
+                    if(rank==0&&!fsi.solid_fields.empty()) {
                         const auto solid=config.output.parent_path()/(config.output.stem().string()+"_solid.vtu");
-                        std::cout<<"Solid   |  "<<eonsim::output_dataset_path(solid,size).string()<<'\n';
+                        if(table) std::cout<<"Solid   |  "<<eonsim::output_dataset_path(solid,size).string()<<'\n';
+                        if(progress&&progress->file()) *progress->file()<<"solid_output="<<eonsim::output_dataset_path(solid,size)<<'\n';
                     }
                 }
             } else if(config.is(PhysicsModel::motion)) {
@@ -582,14 +666,15 @@ int main(int argc, char* argv[])
                 }
             } else if(config.is(PhysicsModel::fluid)) {
                 const auto fluid=eonsim::solve_fluid(PETSC_COMM_WORLD,mesh,config);
+                if(progress) progress->stage("output");
                 eonsim::write_fields(config.output,mesh,fluid.fields);
                 MPI_Barrier(PETSC_COMM_WORLD);
                 if(rank==0) eonsim::write_field_index(config.output,size,fluid.fields);
                 if(rank==0&&table) flow_summary(fluid);
-                else if(rank==0) {
-                    std::cout << std::setprecision(16);
+                const auto write_flow=[&](std::ostream& out) {
+                    out << std::setprecision(16);
                     if(config.fluid.boundaries.empty()) {
-                        std::cout << std::setprecision(16) << "inlet_flow=" << fluid.inlet_flow
+                        out << "inlet_flow=" << fluid.inlet_flow
                             << " outlet_flow=" << fluid.outlet_flow << " pressure_drop=" << fluid.pressure_drop
                             << " velocity_l2_error=" << fluid.velocity_error << " divergence_l2=" << fluid.divergence
                             << '\n';
@@ -597,12 +682,14 @@ int main(int argc, char* argv[])
                         double net=0;
                         for(const auto& b:fluid.boundaries) {
                             net+=b.flow;
-                            std::cout << "boundary_tag=" << b.tag << " area=" << b.area << " outward_flow=" << b.flow
+                            out << "boundary_tag=" << b.tag << " area=" << b.area << " outward_flow=" << b.flow
                                 << " mean_pressure=" << b.pressure << '\n';
                         }
-                        std::cout << "net_outward_flow=" << net << " divergence_l2=" << fluid.divergence << '\n';
+                        out << "net_outward_flow=" << net << " divergence_l2=" << fluid.divergence << '\n';
                     }
-                }
+                };
+                if(rank==0&&!table) write_flow(std::cout);
+                if(progress&&progress->file()) write_flow(*progress->file());
             } else {
             const auto result = eonsim::solve_poisson(PETSC_COMM_WORLD, mesh, config, diagnostics == "full");
             if(!config.inspect) {
@@ -658,6 +745,10 @@ int main(int argc, char* argv[])
                 << "output=" << config.output << '\n';
             }
             }
+            if(progress) {
+                if(auto* out=progress->file()) *out<<"output="<<eonsim::output_dataset_path(config.output,size)<<'\n';
+                progress->finish(PETSC_COMM_WORLD,std::chrono::duration<double>(Clock::now()-begin).count());
+            }
             if(table&&rank==0) {
                 if(!config.is(PhysicsModel::scalar2d)&&
                    (!config.is(PhysicsModel::motion)||config.motion.mode!=eonsim::MotionConfig::Mode::rigid))
@@ -673,6 +764,7 @@ int main(int argc, char* argv[])
         }
         if(!stdout_ok()) throw std::runtime_error("Cannot write solver log to stdout");
     } catch (const std::exception& error) {
+        close_log(false,error.what());
         std::cerr << "EONSim rank "+std::to_string(rank)+": "+error.what()+"\nstatus=failed\n";
         status = 1;
         if (size > 1) MPI_Abort(PETSC_COMM_WORLD, status);
@@ -681,11 +773,18 @@ int main(int argc, char* argv[])
     // PETSc may fail while closing viewers. Never promise success before that.
     const auto finalize_error=PetscFinalize();
     if(!status&&finalize_error) {
+        close_log(false,"PetscFinalize failed");
         std::cerr<<"EONSim rank "<<rank<<": PetscFinalize failed (code "<<finalize_error<<")\nstatus=failed\n";
         return 1;
     }
     if(!status&&!completion.empty()) {
-        if(stdout_ok()) std::cout<<completion;
+        if(!stdout_ok()) {
+            close_log(false,"Cannot write final log to stdout");
+            std::cerr<<"EONSim rank "<<rank<<": Cannot write final log to stdout\nstatus=failed\n";
+            return 1;
+        }
+        if(!close_log(true)) return 1;
+        std::cout<<completion;
         if(!stdout_ok()) {
             std::cerr<<"EONSim rank "<<rank<<": Cannot write final log to stdout\nstatus=failed\n";
             return 1;

@@ -31,6 +31,7 @@ struct FieldTolerance {
     double residual_scale=1,absolute_tolerance=1e-12,relative_tolerance=1e-10;
     double constraint_scale=1,constraint_tolerance=1e-12;
 };
+class SolveProgress;
 struct SolverConfig {
     std::string pc_recipe; ///< Empty preserves legacy/default; physics, quantity, hybrid, added_mass, monolithic_mg opt in.
     double relative_tolerance = 1e-10;
@@ -38,6 +39,7 @@ struct SolverConfig {
     int maximum_iterations = 1000;
     std::map<std::string,FieldTolerance> fields; ///< 非空时须覆盖该非线性布局的全部字段。
     int table_interval=0; ///< Same on all ranks. Zero preserves full key=value output, positive values sample the table.
+    SolveProgress* progress=nullptr; ///< Borrowed for one CLI run. Absent for normal library solves.
 };
 
 using PeriodicSamples=std::vector<std::array<double,2>>;

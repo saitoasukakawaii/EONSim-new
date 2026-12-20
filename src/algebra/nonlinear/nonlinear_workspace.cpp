@@ -64,7 +64,9 @@ using namespace nonlinear_detail;
 
 NonlinearSystem::Workspace::Workspace(MPI_Comm comm,const AlgebraLayout& layout,const SolverConfig& settings,
               const std::vector<PetscInt>& constraints)
-        :config(settings),constraint_rows(constraints),acceptance(comm,layout,config,constraints) {}
+        :config(settings),constraint_rows(constraints),acceptance(comm,layout,config,constraints) {
+    config.progress=nullptr; // Never retain a caller's observer across solves.
+}
 
 void NonlinearSystem::Workspace::initialize(MPI_Comm comm,const AlgebraLayout& l,Vec r,Mat j,bool use_matrix_free) {
     matrix_free=use_matrix_free;
@@ -262,7 +264,6 @@ void NonlinearSystem::Workspace::initialize(MPI_Comm comm,const AlgebraLayout& l
         diagnostics.fields.emplace(comm,l,config,constraint_rows);
         EONSIM_PETSC(VecDuplicate(r,diagnostics.residual.put()));
     }
-    diagnostics.enabled=report;
     EONSIM_PETSC(KSPSetPostSolve(ksp,linear_complete,&diagnostics));
     if(report) {
         EONSIM_PETSC(KSPSetPreSolve(ksp,linear_begin,&diagnostics));

@@ -26,6 +26,8 @@ struct Context {
     bool recoverable=false;
     PetscInt domain_rejections=0;
     double assembly_seconds=0,ghost_seconds=0;
+    double jacobian_seconds=0,residual_seconds=0;
+    SolveProgress* progress=nullptr;
     double ghost_overlap_seconds=0;
     PetscInt ghost_exchanges=0;
     const NonlinearAssemblyPhases* phases=nullptr;

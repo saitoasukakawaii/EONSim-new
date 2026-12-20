@@ -1,4 +1,5 @@
 #include "eonsim/fluid.hpp"
+#include "eonsim/solve_progress.hpp"
 #include "../core/solve_log.hpp"
 #include "eonsim/time_step.hpp"
 #include "eonsim/time_integration.hpp"
@@ -36,6 +37,8 @@ FluidResult solve_fluid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
     const auto& f=config.fluid;
     PetscBool element_report=PETSC_FALSE,coo=PETSC_FALSE;
     EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-fluid_element_report",&element_report,nullptr));
+    auto* progress=config.solver.progress;
+    const bool measure_elements=element_report||(progress&&progress->profiling());
     EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-fluid_coo",&coo,nullptr));
     PetscBool boundary_history=PETSC_FALSE;
     EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-fluid_boundary_history",&boundary_history,nullptr));
@@ -203,6 +206,7 @@ FluidResult solve_fluid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
     while(clock.active(config.stop_after)) {
         if(bdf2&&history.previous_dt>0) clock.next_dt=std::min(clock.next_dt,2*history.previous_dt);
         const int step=clock.step+1; const double dt=clock.dt(),time=clock.time+dt;
+        if(progress) progress->begin(step,dt);
         const auto derivative=time_derivative(alpha?TimeScheme::backward_euler:config.time_integration.scheme,dt,history.previous_dt);
         const bool alpha_step=alpha&&alpha_ready;
         const AlphaStep alpha_map(dt,config.time_integration.rho_infinity,false);
@@ -273,10 +277,10 @@ FluidResult solve_fluid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
                     const auto local=Flow::dof(nodes[a],c),i=Flow::dof(a,c);
                     state[i]=x[local];old[i]=previous[local];ids[i]=layout.local_to_global[local];
                 }
-                const auto kernel_begin=element_report?Timer::now():Timer::time_point{};
+                const auto kernel_begin=measure_elements?Timer::now():Timer::time_point{};
                 const auto element=fluid_detail::VolumeKernel<T,tangent>::evaluate(
                     geometry,parameters[e],state,old,{},geometry.rule);
-                const auto insert_begin=element_report?Timer::now():Timer::time_point{};
+                const auto insert_begin=measure_elements?Timer::now():Timer::time_point{};
                 EONSIM_PETSC(VecSetValues(r,Flow::dofs,ids.data(),element.residual.data(),ADD_VALUES));
                 if constexpr(tangent) {
                     if(coo) {
@@ -286,7 +290,7 @@ FluidResult solve_fluid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
                         offset+=element.tangent.size();
                     } else EONSIM_PETSC(MatSetValues(j,Flow::dofs,ids.data(),Flow::dofs,ids.data(),element.tangent.data(),ADD_VALUES));
                 }
-                if(element_report) {
+                if(measure_elements) {
                     const auto insert_end=Timer::now();
                     kernel_seconds+=std::chrono::duration<double>(insert_begin-kernel_begin).count();
                     insert_seconds+=std::chrono::duration<double>(insert_end-insert_begin).count();
@@ -312,7 +316,17 @@ FluidResult solve_fluid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
         NonlinearAssemblyPhases phases;
         if(transient) phases.preconditioner_context={dt,integration_dt,af,
             f.stabilization_time_scale.value_or(integration_dt)};
-        result.nonlinear=system.solve(config.solver,accepted,bc,prescribed,assemble,phases);
+        if(progress) progress->stage("nonlinear solve");
+        try {
+            result.nonlinear=system.solve(config.solver,accepted,bc,prescribed,assemble,phases);
+        } catch(const StepRejected&) {
+            if(progress) progress->elements(kernel_seconds,insert_seconds);
+            throw;
+        }
+        if(progress) {
+            progress->elements(kernel_seconds,insert_seconds);
+            progress->stage("observe");
+        }
         if(element_report) {
             // Rank-local totals for this completed solve, including final acceptance/reaction callbacks.
             const auto rules=std::apply([](const auto&... t){return (t.size()+...);},tables);
@@ -370,10 +384,12 @@ FluidResult solve_fluid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
         if(bdf2&&clock.at_event()) history.previous_dt=0;
         if(alpha&&clock.at_event()) alpha_ready=false;
         if(!config.checkpoint.empty()&&(step%f.checkpoint_interval==0||!clock.active(config.stop_after))) {
+            if(progress) progress->stage("checkpoint");
             Checkpoint saved{step,{{"fluid",accepted}},clock.time,clock.next_dt,clock.correction()};
             if(bdf2) { saved.fields["time_previous"]=history.previous; saved.fields["time_metadata"]={history.previous_dt}; }
             if(alpha) { saved.fields["time_rate"]=accepted_rate; saved.fields["time_metadata"]={alpha_ready?1.:0.}; }
             write_checkpoint(comm,config.checkpoint,mesh,signature,saved);
+            if(progress) progress->stage("observe");
         }
         if(boundary_history) {
             result.boundaries=summarize_fluid_boundaries(comm,boundary_plan,f,accepted);
@@ -382,19 +398,30 @@ FluidResult solve_fluid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
                     << " tag=" << b.tag << " area=" << b.area << " outward_flow=" << b.flow
                     << " mean_pressure=" << b.pressure << '\n';
         }
+        if(progress) progress->stage("report");
         if(table.enabled())
             table.row(dt,
                 {result.nonlinear.iterations,result.nonlinear.linear_iterations,result.nonlinear.residual_norm});
-        else if(mesh.rank==0) std::cout << std::setprecision(16) << "fluid_step=" << step << " time=" << (transient?time:0)
-            << " snes_iterations=" << result.nonlinear.iterations << " residual=" << result.nonlinear.residual_norm
-            << " time_order=" << (alpha_step?2:derivative.order) << " evaluation_time=" << evaluation_time << '\n';
+        const auto write_step=[&](std::ostream& out) {
+            out << std::setprecision(16) << "fluid_step=" << step << " time=" << (transient?time:0)
+                << " snes_iterations=" << result.nonlinear.iterations << " residual=" << result.nonlinear.residual_norm
+                << " time_order=" << (alpha_step?2:derivative.order) << " evaluation_time=" << evaluation_time << '\n';
+        };
+        if(!table.enabled()&&mesh.rank==0) write_step(std::cout);
+        if(progress) {
+            if(auto* out=progress->file()) write_step(*out);
+            progress->accepted(comm,transient?clock.time:0,result.nonlinear.iterations,
+                               result.nonlinear.linear_iterations,result.nonlinear.residual_norm,table.sampled());
+        }
         } catch(const StepRejected& error) {
+            if(progress) progress->reject(error.what());
             if(!transient) throw;
             clock.reject(error.what());
             if(table.enabled()) table.retry(error.what());
             else if(mesh.rank==0) std::cout << "step_retry=" << clock.retries << " time=" << clock.time << " next_dt=" << clock.next_dt << '\n';
         }
     }
+    if(progress) progress->stage("observe");
     result.fields={{"velocity",Space3::dimension,{}},{"pressure",1,{}},{alpha?"stage_momentum_residual":"momentum_residual",Space3::dimension,{}}};
     for(std::size_t n=0;n<mesh.nodes.size();++n) {
         for(int c=0;c<Space3::dimension;++c) {

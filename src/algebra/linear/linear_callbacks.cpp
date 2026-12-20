@@ -3,6 +3,7 @@
 #include "linear_policy.hpp"
 #include "iterative_refinement.hpp"
 #include "../preconditioner/adaptive_pc.hpp"
+#include "eonsim/solve_progress.hpp"
 #include <petscviewer.h>
 #include <algorithm>
 #include <cmath>
@@ -150,7 +151,8 @@ PetscErrorCode check_refined_step(SNESLineSearch search,Vec state,Vec step,Petsc
 PetscErrorCode linear_begin(KSP ksp,Vec b,Vec x,void* pointer)
 {
     auto& d=*static_cast<LinearDiagnostics*>(pointer);
-    ++d.started; d.begin=std::chrono::steady_clock::now();
+    if(d.progress) d.progress->stage("linear solve");
+    if(d.enabled) { ++d.started; d.begin=std::chrono::steady_clock::now(); }
     try {
         if(!d.evidence_prefix.empty()&&d.step<1)
             throw std::runtime_error("Linear evidence requires a positive physical step number");
@@ -195,6 +197,7 @@ PetscErrorCode linear_end(KSP ksp,Vec b,Vec x,void* pointer)
     const auto end=std::chrono::steady_clock::now();
     const double linear_seconds=std::chrono::duration<double>(end-d.begin).count();
     d.solve_seconds+=linear_seconds;
+    if(d.progress) d.progress->stage("nonlinear solve");
     ++d.completed;
     if(!d.fields) return PETSC_SUCCESS;
     // 使用实际 KSP 算子和右端项；独立副本不改变非线性验收基线。
@@ -367,6 +370,7 @@ PetscErrorCode linear_complete(KSP ksp,Vec b,Vec x,void* pointer)
         return PETSC_ERR_LIB;
     }
     if(d.enabled) return linear_end(ksp,b,x,pointer);
+    if(d.progress) d.progress->stage("nonlinear solve");
     return PETSC_SUCCESS;
 }
 }

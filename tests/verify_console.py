@@ -1,5 +1,6 @@
 """Check interactive progress, batch logs and failure reporting on native solves."""
 import argparse
+import csv
 import json
 import math
 import os
@@ -8,6 +9,7 @@ import re
 import select
 import subprocess
 import sys
+import tempfile
 
 CASES = Path(__file__).resolve().parents[1] / 'cases'
 
@@ -89,6 +91,51 @@ def check_rigid(args):
     assert 'status=failed' in error and 'rigid' in error.lower(), error
 
 
+def check_fsi_physics(args):
+    with tempfile.TemporaryDirectory(dir=args.work) as tmp:
+        work = Path(tmp).resolve()
+        run([sys.executable, CASES / 'fsi/generate_wall.py', '--output', work, '--periodic-flow'])
+        case = work / 'case.json'
+        cfg = json.loads(case.read_text())
+        cfg['fsi'].update(steps=5, output_interval=5)
+        case.write_text(json.dumps(cfg))
+        command = [args.executable, '-case', case]
+        legacy = run(command + ['-log_format', 'kv'])
+        assert 'fsi_physics ' not in legacy, legacy
+        with (work / 'solution.csv').open() as stream:
+            history = list(csv.DictReader(stream))
+        assert len(history) == 5 and float(history[1]['evaluation_time']) < float(history[1]['time'])
+
+        # Turning off history must not disable the inlet balance in the log.
+        cfg['fsi']['output_interval'] = 0
+        cfg['output'] = 'logged.vtu'
+        case.write_text(json.dumps(cfg))
+        path = work / 'steps.log'
+        table = run(command + ['-log_format', 'table', '-log_interval', '4',
+                               '-log_file', path, '-log_physics'])
+        assert [int(row[0]) for row in data_rows(table)] == [1, 4, 5], table
+        for label in ('Area dx', 'Min fluid J', 'Min solid J', 'Stage net inflow'):
+            assert table.count(label) == 3, table
+        assert 'fsi_step=' not in table and 'fsi_physics ' not in table, table
+        assert not (work / 'logged.csv').exists()
+        for suffix in ('.vtu', '_solid.vtu'):
+            assert (work / ('logged' + suffix)).read_bytes() == (work / ('solution' + suffix)).read_bytes()
+        log = path.read_text()
+        steps = re.findall(r'^fsi_step=.*', log, re.M)
+        assert len(steps) == 5 and steps == re.findall(r'^fsi_step=.*', legacy, re.M), log
+        physical = re.findall(r'^fsi_physics (.*)', log, re.M)
+        assert len(physical) == len(history), log
+        for line, reference in zip(physical, history):
+            row = dict(field.split('=', 1) for field in line.split())
+            assert row['mass_source'] == 'flux', row
+            for key in ('step', 'time', 'evaluation_time', 'area_displacement_x', 'area_displacement_y',
+                        'area_displacement_z', 'endpoint_min_fluid_j', 'endpoint_min_solid_j',
+                        'stage_inlet_flow', 'stage_outlet_flow', 'stage_wall_flux', 'stage_divergence',
+                        'stage_mass_residual', 'volume_secant_rate', 'secant_mass_residual'):
+                assert row[key] == reference[key], (key, row, reference)
+            assert abs(float(row['stage_mass_residual']) + float(row['stage_divergence'])) < 1e-12, row
+
+
 def check_output_failures(args, schema, short):
     table = short + ['-log_format', 'table']
     # PETSc opens this viewer during finalization, after the solve itself.
@@ -108,6 +155,69 @@ def check_output_failures(args, schema, short):
                 result = subprocess.run(command, stdout=full, stderr=subprocess.PIPE,
                                         text=True, timeout=30)
             assert result.returncode != 0 and 'status=failed' in result.stderr, result
+
+
+def records(log, label):
+    return [dict(re.findall(r'(\w+)=(\S+)', line)) for line in log.splitlines()
+            if line.startswith(label + ' ')]
+
+
+def check_profile(args, serial, mpi, legacy, fields):
+    with tempfile.TemporaryDirectory(dir=args.work) as tmp:
+        path = Path(tmp).resolve() / 'steps.log'
+        flags = ['-log_format', 'table', '-log_interval', '4', '-log_phases']
+        result = subprocess.run(serial + flags + ['-log_file', path, '-log_heartbeat', '.001'],
+                                capture_output=True, text=True, check=True, timeout=30)
+        check_table(result.stdout, [1, 4, 8, 10])
+        assert '[Progress]' in result.stderr and '[Progress]' not in result.stdout, result
+        assert result.stdout.count('SNES final/initial') == 4 and 'Profile' in result.stdout
+        assert (args.work / 'flow.vtu').read_bytes() == fields
+        log = path.read_text()
+        assert log.rstrip().endswith('status=success') and 'status=failed' not in log
+        assert re.findall(r'^fluid_step=.*', log, re.M) == re.findall(r'^fluid_step=.*', legacy, re.M)
+        steps = records(log, 'phase_step')
+        assert [int(row['step']) for row in steps] == list(range(1, 11)), steps
+        monitors = records(log, 'snes_progress')
+        for row in steps:
+            norms = [item for item in monitors if item['step'] == row['step']]
+            assert [int(n['iteration']) for n in norms] == list(range(int(row['snes']) + 1)), norms
+            assert norms[0]['norm'] == row['initial_norm'] and norms[-1]['norm'] == row['last_norm']
+            assert all(math.isfinite(float(v)) and float(v) >= 0
+                       for k, v in row.items() if k.endswith('_seconds')), row
+            assert math.isclose(float(row['jacobian_seconds']) + float(row['residual_assembly_seconds']),
+                                float(row['assembly_seconds']), abs_tol=1e-10), row
+        total, = records(log, 'phase_total')
+        for key in ('assembly_seconds', 'kernel_seconds', 'insert_seconds', 'linear_seconds',
+                    'nonlinear_seconds', 'jacobian_seconds', 'residual_assembly_seconds'):
+            assert float(total[key]) > 0 and math.isclose(
+                sum(float(row[key]) for row in steps), float(total[key])), key
+        assert float(total['wall_seconds']) >= float(total['nonlinear_seconds'])
+        assert float(total['input_seconds']) > 0 and float(total['setup_seconds']) > 0
+        assert math.isclose(float(total['step_work_seconds']), sum(float(r['wall_seconds']) for r in steps))
+        assert float(total['pc_setup_seconds']) > 0 and float(total['output_seconds']) > 0
+        # Fresh files only. A failed launch must not truncate a prior run.
+        run(serial + ['-log_file', path], failure=True)
+        assert path.read_text() == log
+        failure = path.with_name('failed.log')
+        run(serial + flags + ['-log_file', failure, '-snes_max_it', '0'], failure=True)
+        failed = failure.read_text()
+        assert 'step_rejected' in failed and failed.rstrip().endswith('status=failed'), failed
+        assert 'status=success' not in failed and 'fluid_step=' not in failed
+        detail = run(serial + ['-log_convergence', '-snes_monitor', '-stop_after', '2'])
+        iterations = re.findall(r'^fluid_step=.*?snes_iterations=(\d+)', detail, re.M)
+        assert 'SNES Function norm' in detail and len(records(detail, 'snes_progress')) == sum(
+            int(it) + 1 for it in iterations), detail
+        parallel = run(mpi + ['-log_phases', '-log_heartbeat', '0', '-stop_after', '2'])
+        overall, = records(parallel, 'phase_total')
+        ranks = records(parallel, 'phase_rank')
+        assert [r['rank'] for r in ranks] == ['0', '1'] and overall['steps'] == '2', parallel
+        for key in ('wall_seconds', 'assembly_seconds', 'linear_seconds', 'kernel_seconds'):
+            assert float(overall[key]) == max(float(r[key]) for r in ranks), ranks
+        viewer = path.with_name('events.log')
+        for option in (['-log_heartbeat', 'bad'], ['-log_heartbeat', '-1'], ['-log_physics'],
+                       ['-log_file', args.work / 'flow.vtu'], ['-log_file', args.work / 'flow_boundary.vtu'],
+                       ['-log_file', viewer, '-log_view', ':' + str(viewer)]):
+            assert option[0] in run(serial + option, failure=True)
 
 
 def main():
@@ -176,8 +286,11 @@ def main():
     alpha['fsi']['domains']['solid_mesh'] = str(domains / 'solid.msh')
     alpha_case = args.work / 'alpha.json'
     alpha_case.write_text(json.dumps(alpha))
-    staged = run([args.executable, '-case', alpha_case, '-stop_after', '2', '-log_format', 'table'])
+    staged = run([args.executable, '-case', alpha_case, '-stop_after', '2', '-log_format', 'table',
+                  '-log_physics'])
     assert 'Stage Fx' in staged and len(data_rows(staged)) == 2, staged
+    assert staged.count('Stage net inflow') == 2, staged
+    check_fsi_physics(args)
 
     parts = args.work / 'parts'
     prepared = run(base + ['-prepare', parts, '-parts', '2', '-log_format', 'table'])
@@ -186,6 +299,7 @@ def main():
     # Open MPI can give its children a terminal even when our pipe captures mpiexec.
     assert run([args.mpiexec, '-n', '1', *serial]).rstrip().endswith('status=success')
     assert run(mpi).rstrip().endswith('status=success')
+    check_profile(args, serial, mpi, legacy, fields)
     sampled = ['-log_format', 'table', '-log_interval', '3']
     check_table(run(mpi + sampled + ['-stop_after', '5']), [1, 3, 5], stopped=True)
     ale = [args.executable, '-case', CASES / 'motion/shear.yaml']
