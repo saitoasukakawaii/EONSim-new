@@ -30,7 +30,7 @@ eonsim::Point mapped(double x,double y,double z){return {x+.12*x*y*z,y+.06*x*z,z
 int main() {
     try {
         using namespace eonsim;double matrix_error=0,apply_error=0,trace_error=0,constant_error=0;int transforms=0;
-        for(int p:{2,3}) {
+        for(int p:{1,2,3}) {
             const int n=p+1,count=n*n*n;const auto basis=make_hex_basis(p);std::vector<std::vector<double>> mass(n,std::vector<double>(n)),stiffness=mass;
             for(int i=0;i<n;++i)for(int j=0;j<n;++j) {
                 mass[i][j]=integral(polynomial(p,i),polynomial(p,j));stiffness[i][j]=integral(derivative(polynomial(p,i)),derivative(polynomial(p,j)));
@@ -58,11 +58,23 @@ int main() {
                         source[q]=(1+x[0])*(2+x[1])*(3+x[2]);
                     }
                     const auto load=hex_load(basis,data,source);
+                    std::array<double,64> nodal{},values{};
                     for(int k=0;k<n;++k)for(int j=0;j<n;++j)for(int i=0;i<n;++i) {
+                        nodal[i+n*(j+n*k)]=(1.+double(i)/p)*(2.+double(j)/p)*(3.+double(k)/p);
                         const double expected=integral(polynomial(p,i),{1.,1.})*
                             integral(polynomial(p,j),{2.,1.})*integral(polynomial(p,k),{3.,1.});
                         require(std::abs(load[i+n*(j+n*k)]-expected)<2e-13,
                                 "Volume load differs from exact tensor moments");
+                    }
+                    hex_values(basis,nodal,values);
+                    std::array<std::array<double,64>,3> grad{};
+                    hex_reference_gradients(basis,nodal,grad);
+                    for(int q=0;q<64;++q) {
+                        const auto& x=data.position[q];
+                        require(std::abs(values[q]-source[q])<2e-13,"Tensor interpolation lost trilinear exactness");
+                        for(int d=0;d<3;++d)
+                            require(std::abs(grad[d][q]-source[q]/(1+d+x[d]))<3e-13,
+                                    "Tensor reference derivative lost trilinear exactness");
                     }
                 }
                 for(int face=0;face<6;++face) {
@@ -85,6 +97,7 @@ int main() {
                         trace_error=std::max(trace_error,std::abs(matrix_trace[(i+n*j)*n*n+a+n*b]-2.3*mass[i][a]*mass[j][b]));
                 }
             }
+            if(p==1)continue; // The Q1 coarse basis uses mesh vertices, not Qp field identities.
             std::array<GlobalId,8> ids{{101,203,307,409,503,607,709,811}};std::set<HexDofKey> original;
             for(int k=0;k<n;++k)for(int j=0;j<n;++j)for(int i=0;i<n;++i)original.insert(make_hex_dof_key(ids,9101,p,{i,j,k}));
             require(original.size()==static_cast<std::size_t>(count),"Qp local modes alias");
@@ -110,7 +123,7 @@ int main() {
         }
         require(matrix_error<3e-11,"Assembled matrix differs from exact polynomial moments");
         require(apply_error<2e-12&&trace_error<3e-12&&constant_error<2e-13,"Tensor application or trace/reference moments failed");
-        std::cout.precision(17);std::cout<<"scalar_hex_element degrees=2 geometries=2 faces=6 orientation_transforms="<<transforms
+        std::cout.precision(17);std::cout<<"scalar_hex_element degrees=3 geometries=2 faces=6 orientation_transforms="<<transforms
             <<" matrix_moment_max_abs="<<matrix_error<<" apply_max_abs="<<apply_error<<" trace_max_abs="<<trace_error
             <<" constant_max_abs="<<constant_error<<" status=passed\n";return 0;
     }catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}

@@ -1,5 +1,6 @@
 #include "eonsim/nonlinear_system.hpp"
 #include "eonsim/time_step.hpp"
+#include "../src/algebra/preconditioner/adaptive_pc.hpp"
 #include <algorithm>
 #include <charconv>
 #include <cmath>
@@ -45,6 +46,54 @@ void check(MPI_Comm comm,bool good,const char* message) {
     if(any) throw std::runtime_error(message);
 }
 void option(const char* name,const char* value) { EONSIM_PETSC(PetscOptionsSetValue(nullptr,name,value)); }
+
+void verify_aij_probes(MPI_Comm comm,const AlgebraLayout& layout,int rank,int size) {
+    PetscOwner<Mat,MatDestroy> matrix;
+    PetscOwner<KSP,KSPDestroy> ksp;
+    const auto n=layout.owned,total=layout.global;
+    EONSIM_PETSC(MatCreateAIJ(comm,n,n,total,total,n,nullptr,total-n,nullptr,matrix.put()));
+    EONSIM_PETSC(MatSetOption(matrix.get(),MAT_NEW_NONZERO_ALLOCATION_ERR,PETSC_FALSE));
+    EONSIM_PETSC(KSPCreate(comm,ksp.put()));
+    EONSIM_PETSC(KSPSetType(ksp.get(),KSPFGMRES));
+    nonlinear_detail::AdaptivePcState fast,reference;
+    option("-nonlinear_pc_aij_probe","true");
+    fast.initialize(comm,matrix.get(),true,ksp.get());
+    // On four ranks the last rank has no rows. It must still take part in
+    // selecting the collective fallback, just as it does in the refresh vote.
+    if(rank==size-1) option("-nonlinear_pc_aij_probe","false");
+    reference.initialize(comm,matrix.get(),true,ksp.get());
+    EONSIM_PETSC(PetscOptionsClearValue(nullptr,"-nonlinear_pc_aij_probe"));
+    check(comm,fast.cpu_aij&&!reference.cpu_aij,"Adaptive PC probe backend disagreement");
+    const auto sample=[&](bool rebuild) {
+        EONSIM_PETSC(MatAssemblyBegin(matrix.get(),MAT_FINAL_ASSEMBLY));
+        EONSIM_PETSC(MatAssemblyEnd(matrix.get(),MAT_FINAL_ASSEMBLY));
+        const bool a=fast.decide(matrix.get());
+        const bool b=reference.decide(matrix.get());
+        check(comm,a==rebuild&&a==b&&fast.reference_diagonal==reference.reference_diagonal&&
+              fast.reference_row_sum==reference.reference_row_sum&&fast.drift_rebuilds==reference.drift_rebuilds,
+              "AIJ probe samples or drift decision differ from PETSc");
+        // Here we exercise sampling directly. Solver-level setup, completion
+        // and rejection are exercised by the nonlinear test below.
+        fast.ready=reference.ready=true;
+    };
+    // Row zero is empty, row one lacks its diagonal. The last column of row
+    // one is off-process in the MPI cases and changes without a diagonal edit.
+    for(PetscInt i=0;i<n;++i) {
+        const auto row=layout.begin+i;
+        if(row>=2) EONSIM_PETSC(MatSetValue(matrix.get(),row,row,1.+row,INSERT_VALUES));
+        if(row==1) EONSIM_PETSC(MatSetValue(matrix.get(),row,total-1,-.25,INSERT_VALUES));
+        if(row>=3) EONSIM_PETSC(MatSetValue(matrix.get(),row,0,-.125*row,INSERT_VALUES));
+    }
+    sample(true);
+    if(!rank) EONSIM_PETSC(MatSetValue(matrix.get(),1,total-1,-.251,INSERT_VALUES));
+    sample(false);
+    if(!rank) EONSIM_PETSC(MatSetValue(matrix.get(),1,total-1,-1.,INSERT_VALUES));
+    sample(true);
+    // A new entry shifts the cached diagonal slots of all following rows.
+    if(!rank) EONSIM_PETSC(MatSetValue(matrix.get(),0,0,3.,INSERT_VALUES));
+    sample(true);
+}
+
 void verify(MPI_Comm comm) {
     int rank=0,size=0; MPI_Comm_rank(comm,&rank); MPI_Comm_size(comm,&size);
     check(comm,size==1||size==2||size==4,"Expected 1/2/4 ranks");
@@ -61,6 +110,7 @@ void verify(MPI_Comm comm) {
         layout.fields["state"].push_back(layout.begin+i);
     }
     layout.fields["state"]; layout.diagonal.assign(layout.owned,1); layout.off_diagonal.assign(layout.owned,0);
+    verify_aij_probes(comm,layout,rank,size);
     NonlinearSystem system(comm,layout);
     SolverConfig config; config.absolute_tolerance=1e-11; config.relative_tolerance=1e-11;
     NonlinearAssemblyPhases phases; phases.preconditioner_context={.1,.1};
@@ -420,6 +470,65 @@ void verify_step_prediction(MPI_Comm comm) {
     };
     const auto cold=solve(1,0);
     check(comm,cold.recycle_vector_creations==0,"Default allocated a predictor");
+    // Parallel Newton corrections allow the second correction of the very
+    // first physical step to converge without applying the preconditioner.
+    curvature=.1;
+    const auto plain=solve(1,0);
+    EONSIM_PETSC(PetscOptionsSetValue(nullptr,"-nonlinear_krylov_predict","true"));
+    const auto first=solve(1,1);
+    check(comm,first.recycle_vectors==2&&first.iterations==plain.iterations&&first.linear_iterations<plain.linear_iterations&&
+          first.true_residual_checks>=first.iterations,"First-step Krylov prediction failed");
+    const auto both=solve(2,2);
+    check(comm,both.recycle_vectors==4&&both.linear_iterations<first.linear_iterations&&both.true_residual_checks>=both.iterations,
+          "Krylov prediction lost the matching Newton correction");
+    curvature=0.;
+    diag[0]=2.; diag[1]=4.; target[0]=target[1]=3.;
+    check(comm,solve(3,1).linear_iterations==0,"Prediction ignored a change in the current Jacobian");
+    target[0]=4.; target[1]=-1.;
+    check(comm,solve(4,0).linear_iterations>0,"Orthogonal predictor was not discarded");
+    diag[0]=3.; diag[1]=7.; target[0]=2.; target[1]=4.;
+    check(comm,solve(5,1).linear_iterations==0,"Two Krylov images did not span the new RHS");
+    phases.attempt=2;
+    check(comm,solve(5,0).linear_iterations>0,"Retry retained a rejected correction");
+    phases.attempt=1;
+    check(comm,solve(7,0).linear_iterations>0,"Skipped step retained an old correction");
+    EONSIM_PETSC(PetscOptionsSetValue(nullptr,"-nonlinear_krylov_history","4"));
+    target[0]=1.; target[1]=0.; solve(1,0);
+    target[0]=0.; target[1]=1.; solve(2,0);
+    // The last two corrections are collinear. Step four needs the oldest
+    // direction to obtain a zero-iteration solve with the new diagonal.
+    target[0]=0.; target[1]=2.; solve(3,1);
+    diag[0]=7.; diag[1]=2.; target[0]=3.; target[1]=4.;
+    const auto fourth=solve(4,1);
+    check(comm,fourth.linear_iterations==0&&fourth.recycle_vectors==4,
+          "Dependent longer history did not retain its span under the new Jacobian");
+    solve(5,1);
+    const auto sixth=solve(6,1);
+    check(comm,sixth.linear_iterations==0&&sixth.recycle_vectors==4&&sixth.recycle_vector_creations==0,
+          "Bounded correction history did not reuse storage");
+    EONSIM_PETSC(PetscOptionsSetValue(nullptr,"-nonlinear_krylov_history",size==1?"7":rank?"4":"3"));
+    bool bad_depth=false;
+    try { solve(7,0); } catch(const std::runtime_error& e) {
+        bad_depth=std::string(e.what()).find("-nonlinear_krylov_history requires")!=std::string::npos;
+    }
+    check(comm,bad_depth,"Invalid or inconsistent history depth was accepted");
+    EONSIM_PETSC(PetscOptionsClearValue(nullptr,"-nonlinear_krylov_history"));
+    EONSIM_PETSC(PetscOptionsSetValue(nullptr,"-nonlinear_true_residual","false"));
+    bool blocked=false;
+    try { solve(5,0); } catch(const std::runtime_error& e) {
+        blocked=std::string(e.what()).find("-nonlinear_krylov_predict requires")!=std::string::npos;
+    }
+    check(comm,blocked,"Krylov prediction accepted a disabled true-residual guard");
+    EONSIM_PETSC(PetscOptionsSetValue(nullptr,"-nonlinear_true_residual","true"));
+    EONSIM_PETSC(PetscOptionsClearValue(nullptr,"-nonlinear_krylov_predict"));
+    EONSIM_PETSC(PetscOptionsSetValue(nullptr,"-nonlinear_krylov_history","2"));
+    bad_depth=false;
+    try { solve(1,0); } catch(const std::runtime_error& e) {
+        bad_depth=std::string(e.what()).find("-nonlinear_krylov_history requires")!=std::string::npos;
+    }
+    check(comm,bad_depth,"Explicit default Krylov history was accepted without a predictor");
+    EONSIM_PETSC(PetscOptionsClearValue(nullptr,"-nonlinear_krylov_history"));
+    target[0]=target[1]=diag[0]=diag[1]=1.;
     EONSIM_PETSC(PetscOptionsSetValue(nullptr,"-nonlinear_step_predict_newton","1"));
     EONSIM_PETSC(PetscOptionsSetValue(nullptr,"-nonlinear_step_predict_history","2"));
     target[0]=1.; target[1]=0.; solve(1,0);

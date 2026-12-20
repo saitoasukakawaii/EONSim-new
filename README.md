@@ -1,5 +1,7 @@
 # EONSim
 
+独立流体、固体、给定运动的 ALE、Poisson 和一阶三维标量可直接读取 Tet4、Pyramid5、Prism6、Hex8 纯网格或共形混合网格。方程和边界条件由算例指定，单元类型从 Gmsh 文件自动识别。见[同一混合网格的四个算例](docs/development/VOLUME_FE.md)和[六面体直管与受拉直杆](docs/development/HEX8_MECHANICS.md)。单体 FSI 仍要求 Tet4。
+
 长算例可用 [Slurm 批量运行与 Agent 交接](docs/development/ASYNC_01_12.md)规划计算、分段恢复和核验。首次接入可先回放历史 CSV。
 
 通用 FEM 的时变 Robin、P2/P1 Stokes、Hex/Prism、非匹配单体 FSI 和高阶 Hex 已提供原生算例。配置和适用范围见[阶段验收表](docs/development/FEM_GEN_14_22.md)与[运行配方](cases/recipes/README.md)。
@@ -69,12 +71,77 @@ cmake --build --preset release --parallel 2
 
 预设生成 `build/debug` 和 `build/release`。Debug 设置 `MHPC_DEBUG=1`，Release 设置为 `0`；
 两者使用相同方程、约束和停止准则。输入/几何有效性、非有限值、KSP 不收敛和真实残量检查
-在 Release 中保留。应用默认将尚未设置的 `OMP_NUM_THREADS`、`OPENBLAS_NUM_THREADS`、
-`MKL_NUM_THREADS` 设为 `1`，已有环境设置会保留并在摘要中显示。
+在 Release 中保留。应用将未设置的 `OMP_NUM_THREADS`、`OPENBLAS_NUM_THREADS`、
+`MKL_NUM_THREADS` 设为 `1`，保留已有设置。启用 OpenMP 的构建还会在未指定
+`OMP_NUM_THREADS` 时将运行时默认值设为 1。简表中的 `OMP default` 显示 rank 0 的
+OpenMP 默认团队大小上限。显式的 `-fsi_threads` 仍控制 FSI 单元装配。
+
+复现实验时建议在启动进程前设置线程数，部分数学库会在进入 `main` 前读取环境。
+Poisson 的 `kv` 摘要记录环境变量，实际进程还可能有 MPI 等库的辅助线程。
+
+```bash
+OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 \
+  ./build/release/eonsim -case cases/fsi/elastic.yaml -log_format table -log_interval 4
+```
 
 P0–B5 历史验证环境使用 GCC 13.3、PETSc 3.23.2（优化构建、实数双精度、32 位 PetscInt）、
 OpenMPI 4.1.6、OpenBLAS 0.3.26。应用网格 ID 使用 64 位，进入 PETSc 前检查代数编号范围。
 当时的 Debug 应用也链接这套优化 PETSc；它不等同于 PETSc 自身的调试构建。
+
+## 求解日志
+
+直接在终端启动 `eonsim` 时，默认显示简表。管道、文件重定向、MPI 多进程以及识别到的 MPI 或 Slurm 启动作业默认保留全精度的 `key=value` 日志。需要在作业日志中看简表时，用 `-log_format table` 明确指定。MPI 简表只由 rank 0 输出。
+
+```bash
+# 每四步显示一次，保留本次运行的首末步
+./build/release/eonsim -case cases/fsi/elastic.yaml -log_format table -log_interval 4
+
+# 脚本需要原始字段和 status=success
+./build/release/eonsim -case cases/fluid/transient.yaml -log_format kv > flow.log
+```
+
+弹性 FSI 的进度行示例（耗时随机器和负载变化）
+
+```text
+ Step       Time        dt SNES  KSP   Residual     Mean dx    Fluid Fx Wall (s)
+--------------------------------------------------------------------------------
+    1       0.02      0.02    2    2  4.925e-12  3.0900e-04  2.2743e-01    0.003
+    4       0.08      0.02    2    2  3.769e-13  1.9933e-03  1.0677e+00    0.007
+    8       0.16      0.02    2    2  3.641e-13  2.7382e-03  1.4374e+00    0.013
+   10        0.2      0.02    2    2  7.114e-14  2.2329e-03  1.1866e+00    0.017
+```
+
+- `Time` 和 `dt` 是已接受的物理时间和实际步长。小步长时，时间列会增加有效数字。`SNES`、`KSP` 是本次成功求解的非线性与累计线性迭代次数。ALE 的 `KSP` 只计流体，`MeshKSP` 单列本步网格延拓的迭代次数。
+- `Residual` 是施加约束后的非线性残差二范数。线性问题显示真实残差。弹性 FSI 的 `Mean dx` 表示步末界面平均 x 向位移，`Fluid Fx` 表示带符号的流体力 x 分量。广义 α 方法用 `Stage Fx` 标记积分阶段评价的力。
+- `Wall (s)` 是 rank 0 进入时间循环以来的累计秒数。末行耗时从读取算例前计到最终输出，排除 PETSc 初始化和收尾。若 `-stop_after` 提前结束，简表会注明停步位置。
+- `-log_interval N` 取正整数，默认 1。它只控制简表中的进度行，保留重启后首步、步号为 N 倍数的步和实际末步（含 `-stop_after`）。缩步重试、失败信息、显式诊断和结果文件不受采样影响。
+- `-log_format auto` 恢复默认选择。用于定量分析时请选 `kv`，简表对显示值做了舍入。`-schema`、`-prepare`、`-inspect` 和 `-dry_run` 保持原输出。
+- 求解成功标记 `[OK]` 或 `status=success` 在 PETSc 收尾成功后写出。批处理请同时检查进程退出码。重试耗尽时，可从标准错误查看失败步号、最后接受的时间、本次尝试的步长和重试次数。
+
+### 流体和 FSI 的分阶段统计
+
+```bash
+# 看装配、预条件器、线性求解和总耗时，显示第 1、4、8、10 步
+./build/release/eonsim -case cases/fluid/transient.yaml -log_format table -log_interval 4 -log_phases
+
+# 同时生成每步记录。使用新文件，父目录须已存在
+./build/release/eonsim -case cases/fsi/elastic.yaml -log_format table -log_interval 4 \
+  -log_phases -log_physics -log_heartbeat 15 -log_file elastic-run.log
+```
+
+| 选项 | 作用 |
+|---|---|
+| `-log_phases` | 显示采样步的毫秒数、SNES 末次与首次范数之比，以及全程分项秒数。单进程列出各项占比。MPI 列出每项的最小值、均值、最大值和最慢进程编号。 |
+| `-log_convergence` | 逐次显示 SNES 范数、相对首个范数的比值和增长提示。独立于步采样，可与 PETSc 的 `-snes_monitor` 同用。 |
+| `-log_heartbeat S` | 按墙钟时间向标准错误提示当前步、阶段和最近一次 SNES 状态。分阶段模式默认 30 秒，其他模式默认关闭。用 0 关闭，非零范围为 0.001 至 86400 秒。MPI 仅支持单线程时，在阶段切换和迭代边界检查时间。 |
+| `-log_physics` | FSI 的界面面积加权位移、步末最小流体与固体体积比，以及积分阶段的有符号净流入体积流量。刚体无固体体积比。 |
+| `-log_file PATH` | rank 0 另写全步键值文件，含收敛、接受步、拒绝尝试、分项耗时、各进程总计和求解状态。自动采集分阶段数据与适用的 FSI 物理量。使用独立的新路径，不覆盖已有文件。PETSc 自身的输出仍由对应 viewer 控制。 |
+
+`phase_step` 给出各项跨进程最大值，同一步的缩步重试计入耗时。`phase_total` 先在本地累积，再分别取最大值。`phase_rank` 给出每个进程的本地总计。表中的 `Run` 从读取算例计到写完结果，排除 PETSc 启动、收尾和最后的统计汇总。定量分析使用文件中的秒数字段。
+
+**各计时区间存在重叠，不能相加。** `Assembly` 包含 Jacobian 和纯残差装配，融合计算归到 Jacobian。单元内核和单元写入还覆盖最终验收回调。多线程 FSI 以含写入的 `Thread batch` 代替单元内核分计。`Linear (hooks)` 是 KSP 前后回调间隔，常含预条件器建立。`PC setup` 和 `KSP solve` 分别来自 PETSc 主阶段事件。开启统计会引入计时开销，日常批处理可保持默认设置。
+
+FSI 的 `stage_mass_residual` 以流入为正、单位为体积每时间。指定入口流量时由入口减出口及壁面通量得到，另列流体体积差商的平衡检查。其余算例使用阶段速度散度体积分的相反数。该全局量可能因局部误差抵消而接近零。广义 α 的积分阶段与步末时刻可分别从 `evaluation_time` 和 `time` 读取。
 
 ## 算例与运行
 
@@ -105,7 +172,7 @@ YAML 中的路径相对 YAML 文件；命令行覆盖路径相对当前目录：
 ```
 
 `-diagnostics full` 额外检查约束后矩阵的对称性。默认求解器为 CG/Jacobi；
-`-ksp_*`、`-pc_*` 通过 PETSc options 覆盖默认设置。摘要显示实际求解器、容差、停止原因、
+`-ksp_*`、`-pc_*` 通过 PETSc options 覆盖默认设置。`kv` 摘要显示实际求解器、容差、停止原因、
 迭代数和真实残量 `||Au-b||₂`。收敛失败返回非零退出码，不输出新的结果文件。
 
 输出文件可直接在 ParaView 打开：
@@ -114,7 +181,7 @@ YAML 中的路径相对 YAML 文件；命令行覆盖路径相对当前目录：
 - `results/poisson/solution_boundary.vtu`：带 physical tags 的边界三角形及相同节点场。
 
 节点误差与 FEM 场的 L2 误差不同：二次函数在 P1 单元内部仍有插值误差，即使某些节点值精确。
-L2 和 H1 半范误差使用单元内积分计算；摘要还包含体积、解的积分以及输入、准备、装配、
+L2 和 H1 半范误差使用单元内积分计算。`kv` 摘要还包含体积、解的积分以及输入、准备、装配、
 求解、误差评价和输出耗时。该小算例的耗时不代表 HPC 性能结果。
 
 ## 验证与网格加密
@@ -152,7 +219,7 @@ python3 cases/poisson/generate_mesh.py --subdivisions 8 --output results/cube8.m
 
 ## P1 分布式运行
 
-预处理是单进程离线操作；METIS 按四面体共享面分区，每个 HDF5 文件保存本 rank 单元、
+预处理是单进程离线操作。METIS 按体单元的完整共享面分区，每个 HDF5 文件保存本 rank 单元、
 owned/ghost 节点、边界标签和 owned 行完整邻接。求解时不读取原始 Gmsh 文件，不收集全局场。
 
 ```bash
@@ -230,7 +297,7 @@ solver:
 物理容差及约束绝对容差继承外层 solver。字段内未写的物理容差也继承外层；
 `constraint_scale` 默认 1，`constraint_tolerance` 默认外层绝对容差，`relative_tolerance` 可为 0。
 独立流体为 velocity/pressure，独立固体为 structure，FSI 再含 mesh 和 structure 或 rigid。
-显式配置会输出每字段的行数、初始/最终范数、阈值和接受状态；默认配置可用 `-solver_report` 查看。
+显式配置后，`kv` 日志会输出每字段的行数、初始和最终范数、阈值与接受状态。简表默认仅在字段未通过时展开详情。两种模式都可用 `-solver_report` 查看完整报告。
 
 独立流体入口可显式启用 `-fluid_element_report`，按 rank/步输出单元 kernel 与 Vec/Mat 插入时间及残量/Jacobian 单元计数；默认关闭。它包含最终验收/反力回调，与 `solver_report` 的累计区间不同，不能直接相减。详见[计时契约](docs/architecture/L2_DISCRETIZATION_AND_OPERATORS.md)。
 
@@ -242,20 +309,59 @@ solver:
 但任何正停止原因仍须通过最终重新装配后的字段验收；失败进入既有有限缩步流程，不能提交状态。
 当前尺度用于接受检查，尚未对 Newton 方程、未知量或线搜索实施对角缩放，也不保证网格无关误差。
 
-## P2 独立流体
+### 数值 LU 分解复用
 
-固定网格独立流体可用 `-fluid_coo` 选择缓存 COO Jacobian 装配：
+多步流体和单体 FSI 可以显式使用 `-nonlinear_lu_reuse`。下面两条命令均使用 MUMPS，便于在 PETSc 日志中分别检查符号和数值分解次数。
 
 ```bash
-./build/release/eonsim -case cases/fluid/transient.yaml -fluid_coo -solver_report
+./build/release/eonsim -case cases/fluid/transient.yaml -pc_factor_mat_solver_type mumps -nonlinear_lu_reuse -log_phases -solver_report
+./build/release/eonsim -case cases/fsi/domains/case.yaml -fsi_coo -pc_factor_mat_solver_type mumps -nonlinear_lu_reuse -log_phases -solver_report
 ```
 
-默认仍逐单元调用 `MatSetValues`。COO 在每个 `NonlinearSystem` 生命周期开始时准备一次
+默认仍按原配置进行线性求解。启用复用时，每次 Newton 校正都重新组装 Jacobian，用先前的 LU 因子做 FGMRES 右预条件，并以当前算子的真实残差核验收敛。线性相对、绝对容差默认分别为 `1e-11`、`1e-14`，可用 PETSc 选项指定。非线性和物理验收阈值沿用算例配置。
+
+每个因子默认最多复用 16 次，可用 `-nonlinear_pc_max_reuse N` 限制。矩阵变化、时间系数改变或迭代次数增长会提前触发重建。查看 `solver_report` 的 `pc_refreshes`、`pc_reuses` 和 `true_residual_checks`，并结合 `-log_view` 检查后端实际分解次数。限已装配的整体 LU，不与 `-ksp_type preonly`、分块预条件、手动滞后、对角缩放或关闭真实残差检查混用。小问题或快速变化的系统应按实际总耗时选择。
+
+## P2 独立流体
+
+固定网格独立流体有三种 Jacobian 写入方式。
+
+```bash
+./build/release/eonsim -case cases/fluid/transient.yaml -fluid_element_report
+```
+
+多步瞬态默认按节点对合并 4×4 速度与压力块，复用压缩 COO 图。应用层持久数值和槽位缓存的预算默认为每个 rank 64 MiB，可用 `-fluid_matrix_cache_mb N` 调整，不含建图临时数组及 PETSc 内部开销。任一 rank 超出预算时全体回退到逐单元写入。稳态和单步问题默认逐单元写入。
+
+大规模迭代求解可按需组合以下选项。先在目标网格上比较总时间和峰值 RSS，再决定是否采用。
+
+| 选项 | 生效范围 |
+| --- | --- |
+| `-schur_pc -schur_local_ilu` | 速度、网格和结构块使用局部 ILU(0)，多 rank 采用每进程块 Jacobi。压力保留 SELFP 和 GAMG。不与 `-schur_velocity_block3` 共用。 |
+| `-schur_pc -schur_local_ilu -schur_fsi_sweep` | 弹性 FSI 在多个 MPI 进程上仅给结构块增加一层 ASM 重叠，单进程保持 ILU。显式子求解器选项优先。 |
+| `-nonlinear_krylov_predict` | 仅用于新鲜装配的 FGMRES 和原方程残差校验。可配合 Schur 或 `-nonlinear_lu_reuse`。前两个 Newton 序号各保留两次修正，可加 `-nonlinear_krylov_history 1..6` 改变深度，重算当前矩阵作用。不与其它初猜、回收或非精确 Newton 策略混用。 |
+| `-fluid_aij_slots` | 单 MPI 进程固定网格流体，校验图后把贡献直接写入 CPU SeqAIJ。沿用 `-fluid_matrix_cache_mb` 限制槽位表。与显式 `-fluid_coo` 互斥，超预算会报错。 |
+| `-fluid_threads 4` | 固定网格流体分批并行求值，按原顺序写入。默认 1，多线程要求 OpenMP。 |
+| `-fsi_coo -fsi_threads 4` | 合资格的共形 FSI 用连续段映射写入，可用 `-fsi_coo_runs false` 对照原标量映射。非匹配投影保留加权路径。 |
+
+用 `-log_format kv -log_phases -solver_report -linear_report` 复核阶段计时、迭代和真实残差。[十万到近百万单元对照](benchmarks/kernels/benchmark_million_flow.py)在 Linux 上同时采集末场和峰值内存。[三角求解对照](benchmarks/kernels/benchmark_flow_fsi_reuse.py)可加 `--triangular-only`，保持 LU 复用策略一致并记录 PETSc 的 MatSolve 次数和时间。
+
+复现 32 步长时程对照可用 [Linux 驱动](benchmarks/kernels/run_long_flow.py) 和[结果核验](benchmarks/kernels/benchmark_long_flow.py)。下列命令要求独立工作目录、PETSc Release 新旧两个程序以及可用的四个 CPU。默认逻辑 CPU 为 2、4、6、8，可在第二行用 `--cores` 指定。
+
+```bash
+python3 benchmarks/kernels/run_long_flow.py --prepare --work "$WORK" --archive "$LOG" --exe "$OLD"
+python3 benchmarks/kernels/run_long_flow.py --study --work "$WORK" --archive "$LOG" --exe "$OLD" --candidate "$NEW"
+python3 benchmarks/kernels/benchmark_long_flow.py --work "$WORK" --archive "$LOG" --old-tag ref --new-tag opt
+```
+
+显式 `-fluid_coo false` 选择逐单元 `MatSetValues`，`-fluid_coo` 选择原有未压缩的全贡献 COO。
+COO 在每个 `NonlinearSystem` 生命周期开始时准备一次
 本地单元贡献图，后续 Newton、时间步及重试只更新数值；PETSc 汇总重复坐标和远程行贡献。
 残量、边界载荷、约束、字段验收及原始反力使用原路径。此选项仅用于独立固定网格流体，
-FSI、给定运动 ALE 和其它物理入口会明确拒绝。两种装配方式可交换同分区 checkpoint。
+FSI、给定运动 ALE 和其它物理入口会明确拒绝。装配方式不改变同分区 checkpoint 的结构。
 
-每 rank 的 `fluid_coo_plan` 报告贡献条目、持久数值缓冲字节数及一次性准备耗时；
+`-fluid_element_report` 显示 `matrix_mode=block_coo|coo|values`、条目数、缓存字节数和一次性准备耗时。每步重复的 `matrix_setup_seconds` 只计一次。局部写入耗时不含后续 COO 集体更新，比较性能时请同时查看总装配与整体耗时。
+
+显式全贡献模式下每 rank 的 `fluid_coo_plan` 报告贡献条目、持久数值缓冲字节数及一次性准备耗时；
 `value_bytes` 不含 PETSc 内部图/通信缓存及准备阶段的临时索引数组。该路径需要额外内存，
 是否更快取决于规模、分区和后端；[HPC-02 记录](docs/research/FLUID_COO_ASSEMBLY_2026-10-30.md)
 给出实际验证、配对测量与限制，不承诺 GPU 或大规模扩展性。

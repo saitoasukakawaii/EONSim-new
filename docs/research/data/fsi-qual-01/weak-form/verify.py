@@ -2,6 +2,7 @@
 
 import argparse
 from dataclasses import dataclass
+from functools import partial
 import hashlib
 import json
 import math
@@ -137,7 +138,8 @@ class Batch:
         return self.evaluator(q, self.physics, *self.args, split=split)
 
 
-def make_batches(data, state, physics, size, *, extended_wall=False):
+def make_batches(data, state, physics, size, *, extended_wall=False, cofactor_wall=False):
+    require(not (extended_wall and cofactor_wall), "Choose one extended wall audit")
     x, old, root, interface = (data[k] for k in ("xyz", "previous", "free_row", "interface"))
     u_ref, ale_ref, ale_factor, v_ref, d_ref, mass = weak.time_lifts(physics, old, data, interface)
     stage = np.where(root >= 0, state[root], 0.)
@@ -147,17 +149,25 @@ def make_batches(data, state, physics, size, *, extended_wall=False):
     stage[interface,4:7] += d_ref[interface]
     test = root.copy()
     test[interface,4:7] = -1
-    # Keep the ALE interface lift above unchanged in both comparisons.
-    if extended_wall:
+    # Keep the ALE interface lift and fluid mass factor unchanged in every audit.
+    wall_mass = mass
+    wall_evaluator = weak.solid
+    if extended_wall or cofactor_wall:
         require(np.finfo(np.longdouble).nmant > 52, "extended precision unavailable")
         h, af, q = map(np.longdouble, (physics.dt, physics.alpha_f, physics.wall_beta_over_gamma))
         d_ref = (data["solid_displacement"].astype(np.longdouble)
                  + h*(af-q)*old[:, 7:10].astype(np.longdouble)
                  + af*h*h*(np.longdouble("0.5")-q)*data["solid_acceleration"].astype(np.longdouble))
+        if cofactor_wall:
+            am, gamma = map(np.longdouble, (physics.alpha_m, physics.gamma))
+            v_ref = (old[:, 7:10].astype(np.longdouble)
+                     + af*h*(1 - gamma/am)*data["solid_acceleration"].astype(np.longdouble))
+            wall_mass = am / (af*gamma*h)
+            wall_evaluator = partial(weak.solid, cofactor=True)
     accepted = x + old[:,4:7]
     deformed = x + stage[:,4:7]
     batches = []
-    for key, end, evaluator in (("fluid_tets", slice(0,7), weak.fluid), ("solid_tets", slice(7,10), weak.solid),
+    for key, end, evaluator in (("fluid_tets", slice(0,7), weak.fluid), ("solid_tets", slice(7,10), wall_evaluator),
                                 ("pressure_faces", slice(0,7), weak.pressure_face)):
         elems = data[key]
         for i in range(0,len(elems),size):
@@ -170,10 +180,11 @@ def make_batches(data, state, physics, size, *, extended_wall=False):
                 require(np.all((previous/base > 0) & (current/base > 0)), "Inverted accepted or stage ALE cell")
                 args = (x[nodes], old[nodes,4:7], grad, (u_ref[nodes],ale_ref[nodes],ale_factor[nodes],mass))
             elif key == "solid_tets":
-                det, grad = weak.tetrahedron(x[nodes])
+                coordinates = x[nodes].astype(np.longdouble) if cofactor_wall else x[nodes]
+                det, grad = weak.tetrahedron(coordinates)
                 if extended_wall:
                     _, grad = weak.tetrahedron(x[nodes].astype(np.longdouble))
-                args = (weak.volume(det), grad, v_ref[nodes], d_ref[nodes], mass)
+                args = (weak.volume(det), grad, v_ref[nodes], d_ref[nodes], wall_mass)
             else:
                 test_slots = test[nodes,:3]
                 other = data["pressure_opposite"][i:i+size]
@@ -215,9 +226,11 @@ def sparse_piece(batch, rows, step):
     return coo_matrix((values[a,b,c], (test[a,b],trial[a,c])), shape=(rows,rows)).tocsr()
 
 
-def check_equations(data, counts, vectors, physics, protocol, batch_size, assemble, *, extended_wall=False):
+def check_equations(data, counts, vectors, physics, protocol, batch_size, assemble, *,
+                    extended_wall=False, cofactor_wall=False):
     state, b, delta, dut_action = vectors
-    batches = make_batches(data,state,physics,batch_size,extended_wall=extended_wall)
+    batches = make_batches(data, state, physics, batch_size,
+                           extended_wall=extended_wall, cofactor_wall=cofactor_wall)
     complex_step = 1e-28
     residual, scale, action = (np.zeros_like(state) for _ in range(3))
     sparse_levels = {}
@@ -275,6 +288,8 @@ def check_equations(data, counts, vectors, physics, protocol, batch_size, assemb
                                          passed=true_residual <= linear_limit and difference <= action_limit)
         accepted = accepted and result["independent_csr"]["passed"]
     result["independent_passed"] = accepted
+    if cofactor_wall:
+        result["wall_arithmetic"] = "cofactor_longdouble"
     result["passed"] = accepted and result["dut_cross_check"]["agrees"]
     return result
 
@@ -287,6 +302,8 @@ def main():
     parser.add_argument("--output", type=Path, required=True, help="Write the private verification receipt here")
     parser.add_argument("--batch-size", type=int, default=4096)
     parser.add_argument("--assemble", action="store_true", help="Independently assemble the CSR operator (requires SciPy)")
+    parser.add_argument("--cofactor-wall", action="store_true",
+                        help="Audit wall inertia and M94 stress with extended precision and relative displacements")
     args = parser.parse_args()
     if args.batch_size <= 0:
         parser.error("--batch-size must be positive")
@@ -298,7 +315,8 @@ def main():
     vectors = read_capture(args.capture)
     data, counts = bundle(args.bundle,len(vectors[0]),settings["expected_counts"])
     result = check_equations(data,counts,vectors,weak.Physics(**settings["physics"]),
-                             Protocol(**settings["protocol"]),args.batch_size,args.assemble)
+                             Protocol(**settings["protocol"]),args.batch_size,args.assemble,
+                             cofactor_wall=args.cofactor_wall)
     require(all(fingerprints[name] == sha256(path) for name,path in inputs.items()), "An input changed during verification")
     result["inputs_sha256"] = fingerprints
     args.output.write_text(json.dumps(result,indent=2,allow_nan=False)+"\n",encoding="utf-8")

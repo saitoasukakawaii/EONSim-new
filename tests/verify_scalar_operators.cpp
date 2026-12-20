@@ -261,6 +261,20 @@ void exact_cell_operators(ScalarElementSpec spec,const std::array<Point,4>& coor
         add_scalar_volume_point(reactive,point,ScalarDiffusion2D(2.5),1.75,-.6,reference,.8);
         add_scalar_volume_point(cached,point,ScalarDiffusion2D(2.5),1.75,-.6,reference,.8);
     }
+    ScalarLocalSystem cell(n);
+    scalar_point::with_volume_size(n,[&](auto size) {
+        require(decltype(size)::value==n,"Wrong volume kernel size");
+        for(const auto& point:q.points)
+            scalar_point::add_volume<decltype(size)::value,false>(cell,point,ScalarDiffusion2D(2.5),1.75,-.6,reference,.8);
+        scalar_point::finish_volume<decltype(size)::value>(cell);
+        auto untouched=cell;
+        untouched.load_only=true;
+        untouched.matrix[1]=-71.;
+        const auto saved=untouched.matrix;
+        scalar_point::finish_volume<decltype(size)::value>(untouched);
+        require(untouched.matrix==saved,"Cached cell matrix was touched");
+    });
+    require(cell.matrix==reactive.matrix&&cell.rhs==reactive.rhs,"Cell dispatch changed volume arithmetic");
     require(cached.rhs==reactive.rhs,"Cached volume load changed");
     for(double x:cached.matrix)require(x==73.,"Cached volume matrix was touched");
     for(int i=0;i<n;++i) {
@@ -601,6 +615,14 @@ void affine_robin_trace_matrices() {
             add_scalar_boundary_point(zero_gradient,point,2,constant.evaluate(point.position[0],point.position[1]));
             add_scalar_boundary_point(neumann,point,2,0);
         }
+        ScalarLocalSystem trace(n);
+        scalar_point::with_trace_size(n,[&](auto size) {
+            require(decltype(size)::value==n,"Wrong trace kernel size");
+            for(const auto& point:quadrature.points)
+                scalar_point::boundary<decltype(size)::value>(trace,point,2,
+                    coefficient.evaluate(point.position[0],point.position[1]));
+        });
+        require(trace.matrix==local.matrix&&trace.rhs==local.rhs,"Trace dispatch changed Robin arithmetic");
         for(const auto& point:reversed.points)
             add_scalar_boundary_point(reverse,point,2,coefficient.evaluate(point.position[0],point.position[1]));
         require(midpoint.matrix==zero_gradient.matrix&&midpoint.rhs==zero_gradient.rhs,

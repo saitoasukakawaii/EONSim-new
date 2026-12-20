@@ -1,5 +1,84 @@
 # EONSim Codex Development Progress
 
+## 2026-12-20 | 流体装配内存与 FSI 三角求解、多进程长时程对照
+
+以 `a35bbcb` 为基线，`1230582` 实现单进程固定流体 SeqAIJ 行内序号、弹性结构块 ASM(1) 和可调的当前 Jacobian 历史投影。默认开关不变。十万到近百万单元的 16 次同机运行共 512 个接受步、912 次线性修正。998,250 单元流体峰值 RSS 下降 21.4%。954,087 单元 FSI 四进程新旧耗时比为 973.34 / 3907.29，优化版单进程到四进程的固定 CPU 预算加速比为 1.50×。详细误差、额外内存和适用条件见[32 步长时程试验草稿](../../website/drafts/flow-memory-fsi-parallel-long.md)。
+
+## 2026-12-20 | 流体与 FSI 大网格迭代预条件器和装配
+
+在 `2344c65` 实现了可选的局部 ILU 与压力 GAMG、按 Newton 次序验证的 Krylov 预测、流体并行求值和 SIMD 累加、共形 FSI 连续段 COO。对照基线为 `63f524c`。近百万单元流体与双域 FSI 的单机两步加速比分别为 2.79× 和 4.45×。近百万流体峰值 RSS 增长，保留 64 MiB 默认缓存预算。验证及范围见[大网格试验草稿](../../website/drafts/flow-fsi-krylov-assembly-scale.md)。
+
+## 2026-12-20 | 流体矩阵写入、LU 复用与 ALE 解析切线
+
+本地实现 `5dad8e9`，旧版 `83c00e1`。多步瞬态固定流体按预算自动压缩 COO，固定稳定化 Tet4 自动走解析 ALE，整体 LU 预条件器复用按需添加 `-nonlinear_lu_reuse`。38 个关联测试通过。加密后的流体与双域 FSI 相对旧版直接法整体加速比为 3.48× 和 2.76×。详见[大网格对照草稿](../../website/drafts/lu-reuse-fluid-blocks-ale-tangent.md)和[会话记录](CODEX_SESSION_LOG.md)。
+
+## 2026-12-20 | SOLVER-PHASES 流体和 FSI 分阶段日志
+
+本地实现 `cbb738e` 提供按步采样和全步归档、阶段与进程耗时、非线性收敛、长步进度提示以及 FSI 物理量。三个单进程算例的解文件与 `b640c35` 一致，37 项 CTest 通过。详见[使用说明](../../README.md#求解日志)、[计时对照草稿](../../website/drafts/solver-phase-profiling.md)与[测试记录](CODEX_SESSION_LOG.md)。
+
+## 2026-12-20 | SOLVER-CONSOLE 日志与线程默认值复查
+
+本地 `ca441bc` 优化简表采样、ALE 诊断和求解成功标记。`afb5f21` 让 OpenMP 的缺省线程数与应用声明一致。六类算例的最终 VTU 和双进程 ALE 重启结果与显式单线程基线一致。详见[求解日志](../../README.md#求解日志)和[回归记录](CODEX_SESSION_LOG.md)。
+
+## 2026-12-19 | SOLVER-CONSOLE 求解日志
+
+本地提交 `0fded33` 为交互终端增加简表。重定向和 MPI 作业默认保留键值记录，`-log_format table -log_interval N` 可显式启用按步采样。缩步、重启和求解失败已在本地 Release 环境检查。[使用说明](../../README.md#求解日志) · [验证记录](CODEX_SESSION_LOG.md)
+
+## 2026-12-19 | Isolated svFSI grad-div coefficient
+
+The opt-in `fsi.svfsi_grad_div` replaces the grad-div coefficient alone for `regular_tet` on monolithic Tet4. The independent single-cell test checks the pressure columns, on/off residual difference, three directional sensitivities and rejection of unsupported partial assembly.
+
+## 2026-12-19 | Pressure row provenance
+
+The explicit PETSc option `-pc_plan_pressure_trace PREFIX` writes per-rank pressure row provenance for the current split. Missing interface labels use the same sentinel (2) as the solid candidates. No files are written by default.
+
+## 2026-12-19 | Frozen pressure ownership replay
+
+Registered the pressure RAS diagnostic from `a35ae1f` as a CTest with 1, 2 and 4 ranks. Three locked Release checks passed against independent tridiagonal solves for eight synthetic snapshots each. The online solver is unchanged.
+## 2026-12-19 | Fluid and FSI kernels
+
+Local source `cfa8fcc` against `cf243c0` reuses fixed maps, vectorizes flow tangents, specializes affine FSI velocity columns and reduces CPU AIJ monitoring cost. The [Release comparison](FLOW_FSI_PERFORMANCE.md) covers 33 passing selected tests and 432 measured solves across the main study, a Tet4 repeat and a vectorization control. At fixed direct solver settings the three mapped flow cases took 16.2%–23.1% less time overall. FSI medians fell 1.6%–12.9%. Tet4 flow gave inconsistent total timings. The largest direct field difference was 1.78e-15.
+
+## 2026-12-19 | FE specialization P0 and P1
+
+Local source `0d7f51e` on `34c2907` specializes scalar volume, trace and tensor work and separates fluid and ALE residual callbacks from tangent evaluation. The [Release study](FE_SPECIALIZATION.md) records 31 distinct selected checks, a 14-test follow-up and 16 measured pairs on each of eight cases. VTU output matched byte for byte in all eight uninstrumented comparisons and a separate ALE case. Mixed first-order scalar solve time fell 36.48%. Pure Tet4 and Hex8 flow solve medians rose 2.14% and 1.90%.
+
+## 2026-12-18 | VOLUME-FE
+
+Local source `86b0939` adds native Tet4/Pyramid5/Prism6/Hex8 cell batches and Tri3/Quad4 traces for independent mechanics and prescribed ALE. The Poisson and degree-one scalar3d paths preserve all four volume shapes. The new examples use the same 133-cell mesh for four equations. Monolithic FSI retains Tet4 physics. [Verification and commands](VOLUME_FE.md) cover 46 selected PETSc 3.23.7 Release tests, 105 Linux Python checks, mixed refinement and paired measurements against 4c6ad91. No full suite or cluster qualification.
+
+## 2026-12-18 | HEX8-01
+
+4c6ad91 adds native Hex8 and Quad4 traction integration to standalone fluid and solid paths. Five new tests and eleven targeted regressions passed under locked PETSc 3.23.7 Release. Hex8 MPI comparisons cover 1 and 2 ranks. The finest straight-pipe flow rate differs from the analytic circular result by 0.868%. See [examples and reproduction](HEX8_MECHANICS.md).
+
+## 2026-12-16 | Compact structural correction and reference reuse
+
+7033ee1 adds an optional compact packed correction, compensated local moments, explicit local Cholesky and PETSc event timings. Direct comparison and non-symmetric coarse identities passed on 1, 2 and 4 ranks. See [the measured example](../../website/drafts/closed-schwarz-levels.md).
+
+## 2026-12-16 | Endpoint RCR, residual VMS and verified Krylov corrections
+
+de0e452 adds opt-in fixed-port endpoint RCR and residual Tet4 VMS, a fixed Schwarz base for bounded balanced correction, and explicit verification for additional PETSc Krylov drivers. Existing defaults remain. See [implementation and evidence](../../website/drafts/endpoint-rcr-vms-and-schwarz.md).
+
+## 2026-12-16 | Structural solve scaling and FSI boundaries
+
+4547330 added an optional three-component Robin exterior support. b33aedc separates RCR backflow from prescribed pressure loads. PETSc 3.23.7 solid and FSI element tests, 1/2/4-rank tube support tests and six schema checks passed. In the private ten-step test, two-layer ASM with local LU reduced median 128-rank wall time from 28.77 s to 17.13 s at fixed physics. See [the benchmark draft](../../website/drafts/structural-scaling-and-outlet-backflow.md).
+
+## 2026-12-16 | Nested FieldSplit reuse confirmed
+
+2450c4a relays the current PC reuse flag before applying the nested FieldSplit. A retained shell skips its setup callback. Both HPDDM configurations went from 33 to 9 spectral solves at 24 requested reuses in a 32-rank short transient. More outer iterations accompanied lower overall cost. No change to solver tolerances or defaults.
+
+## 2026-12-16 | Interface pressure feedback and structural HPDDM
+
+8dab2ac reuses the nodal velocity backsolve product. The optional nodal_trace path reduces the pressure operator and load together, using the private FieldSplit RHS. Structural HPDDM works as a selectable leaf or direct balanced base in the implementation. Linkage and dense identities passed. Distributed application, spectral setup and performance remain unverified. Default options and accuracy gates are unchanged.
+
+## 2026-12-16 | Bounded balanced solid preconditioner
+
+7acdc70 adds -pc_plan_solid_modes balanced to the physics recipe. A bounded block error space augments the constrained rigid basis. A direct composition and a packed fixed-linear variant share the same Galerkin solve. The default recipe is unchanged. Independent algebra and incremental linkage passed. FGMRES effects remain unmeasured.
+
+## 2026-12-16 | Factored solid tangents, fluid fluxes and nodal Schur setup
+
+4f5d3a7 contracts the Tet4 solid Hessian after projecting shape gradients, shares the integrated fluid test flux and eliminates only live columns in each pivoted nodal inverse. The separate balanced projection prototype checks the packed moment formula. Local algebra checks passed. Distributed convergence and timing remain unmeasured.
+
 ## 2026-12-15 | Tube launcher and script inventory
 
 a9c160a restores MPI seed receipts, aligned solver budgets and Linux cleanup confined to the launched session. 876ffc6 and 14d50b1 register the recovered tools while keeping historical imports.
@@ -449,6 +528,16 @@ PETSc 3.23.7 Release 的 13/13 定向 CTest 与 35/35 Python 通过，注册与�
 ## ARCH-02–06 · bounded refactor · 2026-12-04
 
 ARCH-02–06 bounded source refactor pushed; nonlinear policies, FSI port/assembly plan, MG transfer, config object build and benchmark layout are implemented. Runtime CI pending; remaining callbacks, state driver, hierarchy and dependency splits OPEN. See [architecture note](../architecture/ARCH_02_06_REFACTOR.md).
+
+## 2026-12-19 · pipe_3D 回放整合
+
+在 `80640a6` 的 svFSI 时间映射与线性回调上恢复 `d19745f` 的原生冻结压力 Schur 回放。两进程验证三条流完全相同，单进程与双进程检查拒绝错误协议。[验证范围](PIPE3D_FROZEN_SCHUR.md)
+
+2026-12-06，772/827 的 80 步速度误差定位到首步入口，随后向管内传播。839 隔离 grad-div 系数，前八步中流速改善 3 项、退化 5 项，其余五场共退化 40 项。生产离散维持原实现。[流速、残量和六场配对](../research/data/fsi-benchmark-01/residual-replay/README.md)
+
+2026-12-06，`926c8ba` 的启动候选完成官方八个端点，`2bf8080` 的拒步、重启及实际步长重放测试在作业 819 通过。`7187d72` 的无干扰捕获 fixture 通过，822–825 完成同方程 Schur 回放及独立验收。[启动](PIPE3D_STARTUP.md) · [Schur](PIPE3D_FROZEN_SCHUR.md)
+
+2026-12-06，803 复核 796 的 80 个接受步及体分片，804 和 805 完成 772–796 全场与端点平衡对照。800 的第三档参考全窗已复核。六场差值均在首步达峰。[数值结果](FSI_BENCHMARK_01_VALIDATION.md)
 
 2026-12-02，788、789、792 在首步超出 Newton 预算。794 定位结构块近零应变的拒收，795 测试稳定本构 `ad02a92` 通过，796 使用原物理参数和接受阈值重新计算。790 完成第三档时间步的初始八个共同端点。 [物理验证](FSI_BENCHMARK_01_VALIDATION.md)
 
@@ -1361,3 +1450,7 @@ Offline same-correction action attribution is available for an independently ver
 ## 2026-12-15 | Snapshot evidence tools
 
 The pressure tube generator, field audit, native svFSI export, convergence/restart checks and analytic Womersley reference from 5d86e3f passed their 44 local tests at 2babf4b.
+
+## 2026-12-19 | M94 cofactor audit
+
+The independent weak-form verifier now offers an explicit `--cofactor-wall` audit recovered from `b5b9c8c`. It keeps the wall time lift, inertia, relative displacement gradient and M94 inverse transpose in extended precision. The default and the prior extended-wall comparison remain available. Production assembly and acceptance thresholds are unchanged.

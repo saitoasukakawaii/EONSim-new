@@ -27,6 +27,16 @@ struct M94TangentFactors {
 };
 M94TangentFactors nhk_m94_tangent_factors(const Space3::Tensor<double>& H,double young,double poisson);
 
+/// First Piola stress and energy for solid assembly. With a non-null factors
+/// pointer, also return the factored tangent for either Neo-Hookean law.
+/// No Cauchy stress or dense material tensor is formed.
+struct SolidPiola {
+    double energy=0;
+    Space3::Tensor<double> first_piola{};
+};
+SolidPiola neo_hookean_piola(const Space3::Tensor<double>& H,double young,double poisson,
+    SolidLaw law,M94TangentFactors* factors);
+
 /** svFSI nHK with M94 dilation, using W=mu/2*(J^(-2/3)*tr(F^T F)-3)
  * + kappa*(J-1-ln(J)). Stress, tangent, and Jacobian follow the conventions above.
  */

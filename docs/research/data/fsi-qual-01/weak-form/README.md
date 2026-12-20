@@ -41,4 +41,6 @@ Set `rhs_sign` to `+1` if the exported right-hand side equals the nonlinear resi
 
 ## Submission boundary
 
+For the optional wall audit, append `--cofactor-wall`. This requires NumPy long double with more than 52 explicit mantissa bits. The wall reference gradients, velocity and displacement lifts, mass coefficient, inertia and M94 stress use extended precision. Subtracting a common displacement before taking the gradient removes the rigid translation. Cofactors retain the complex-step perturbation without a LAPACK downcast. The receipt identifies the mode as `wall_arithmetic=cofactor_longdouble`. Fluid, ALE, pressure faces, global storage and acceptance limits stay unchanged. The existing Python `extended_wall=True` comparison uses a different four-node gradient with an FP64 constitutive calculation. These two audits are mutually exclusive.
+
 Run `python test_verify.py` to check CLI acceptance with a manufactured weak form and a deliberately changed fourth vector. Both cases use synthetic inputs generated in a temporary directory. Keep runtime bundles, captures, native archive adapters and generated receipts outside the repository. A receipt can contain artifact hashes, row identities and values derived from its input.

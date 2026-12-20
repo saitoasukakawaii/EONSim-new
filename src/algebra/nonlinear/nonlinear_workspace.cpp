@@ -64,7 +64,9 @@ using namespace nonlinear_detail;
 
 NonlinearSystem::Workspace::Workspace(MPI_Comm comm,const AlgebraLayout& layout,const SolverConfig& settings,
               const std::vector<PetscInt>& constraints)
-        :config(settings),constraint_rows(constraints),acceptance(comm,layout,config,constraints) {}
+        :config(settings),constraint_rows(constraints),acceptance(comm,layout,config,constraints) {
+    config.progress=nullptr; // Never retain a caller's observer across solves.
+}
 
 void NonlinearSystem::Workspace::initialize(MPI_Comm comm,const AlgebraLayout& l,Vec r,Mat j,bool use_matrix_free) {
     matrix_free=use_matrix_free;
@@ -93,11 +95,15 @@ void NonlinearSystem::Workspace::initialize(MPI_Comm comm,const AlgebraLayout& l
         EONSIM_PETSC(KSPSetTolerances(ksp,1e-9,1e-13,PETSC_DEFAULT,500));
     }
     block=PETSC_FALSE; schur=PETSC_FALSE;
-    PetscBool vector_schur=PETSC_FALSE;
+    PetscBool vector_schur=PETSC_FALSE,lu_reuse=PETSC_FALSE,local_ilu=PETSC_FALSE;
+    PetscBool fsi_sweep=PETSC_FALSE;
     char recipe_option[32]{}; PetscBool recipe_set=PETSC_FALSE;
     collective::local_stage(comm,"Nonlinear PC options",[&] {
+        EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-nonlinear_lu_reuse",&lu_reuse,nullptr));
         EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-schur_velocity_block3",&vector_schur,nullptr));
         EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-schur_pc",&schur,nullptr));
+        EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-schur_local_ilu",&local_ilu,nullptr));
+        EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-schur_fsi_sweep",&fsi_sweep,nullptr));
         EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-block_pc",&block,nullptr));
         EONSIM_PETSC(PetscOptionsGetString(nullptr,nullptr,"-pc_recipe",recipe_option,sizeof(recipe_option),&recipe_set));
         EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-solver_report",&report,nullptr));
@@ -108,9 +114,23 @@ void NonlinearSystem::Workspace::initialize(MPI_Comm comm,const AlgebraLayout& l
     // Library clients bypass the CLI. Check positive and negative votes in
     // one round before any rank creates a fieldsplit or report callback.
     const bool conflict=(block&&schur)||(semantic&&(block||schur));
-    const int mode[]={conflict,semantic,!semantic,block,!block,schur,!schur,report,!report,rank_report,!rank_report,vector_schur,!vector_schur};
-    int flags[13]{};
-    collective::check(comm,MPI_Allreduce(mode,flags,13,MPI_INT,MPI_MAX,comm));
+    const int mode[]={conflict,semantic,!semantic,block,!block,schur,!schur,report,!report,rank_report,!rank_report,
+                      vector_schur,!vector_schur,lu_reuse,!lu_reuse,matrix_free,local_ilu,!local_ilu,
+                      fsi_sweep,!fsi_sweep};
+    int flags[20]{};
+    collective::check(comm,MPI_Allreduce(mode,flags,20,MPI_INT,MPI_MAX,comm));
+    if(flags[18]&&(flags[19]||flags[17]||flags[6]))
+        throw std::runtime_error("-schur_fsi_sweep requires -schur_pc -schur_local_ilu on all ranks");
+    if(flags[16]&&(flags[17]||flags[6]||flags[11]))
+        throw std::runtime_error("-schur_local_ilu requires -schur_pc on all ranks without -schur_velocity_block3");
+    if(flags[13]&&(flags[14]||flags[15]||flags[1]||flags[3]||flags[5]))
+        throw std::runtime_error("-nonlinear_lu_reuse requires the same assembled, unsplit LU policy on every rank");
+    if(lu_reuse) {
+        // Only P may lag. A right-preconditioned Krylov solve and the true
+        // residual gate below always use the current constrained Jacobian.
+        EONSIM_PETSC(KSPSetType(ksp,KSPFGMRES));
+        EONSIM_PETSC(KSPSetTolerances(ksp,1e-11,1e-14,PETSC_DEFAULT,500));
+    }
     if(flags[11]&&flags[12]) throw std::runtime_error("Schur velocity block3 option differs between ranks");
     if(flags[11]&&flags[6]) throw std::runtime_error("Schur velocity block3 requires -schur_pc");
     if(flags[0]) throw std::runtime_error("Choose only one PC recipe, block_pc or schur_pc");
@@ -204,6 +224,7 @@ void NonlinearSystem::Workspace::initialize(MPI_Comm comm,const AlgebraLayout& l
     char evidence_prefix[PETSC_MAX_PATH_LEN]{};
     PetscBool has_hash=PETSC_FALSE,has_evidence=PETSC_FALSE;
     EONSIM_PETSC(PetscOptionsGetString(nullptr,nullptr,"-linear_protocol_hash",hash,sizeof(hash),&has_hash));
+    EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-linear_capture_only",&diagnostics.capture_only,nullptr));
     EONSIM_PETSC(PetscOptionsGetString(nullptr,nullptr,"-linear_evidence_prefix",evidence_prefix,
         sizeof(evidence_prefix),&has_evidence));
     EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-linear_componentwise_error",&diagnostics.componentwise,nullptr));
@@ -213,13 +234,15 @@ void NonlinearSystem::Workspace::initialize(MPI_Comm comm,const AlgebraLayout& l
     const bool malformed=has_hash&&(std::strlen(hash)!=64||std::strspn(hash,"0123456789abcdef")!=64);
     const auto capture_error=PetscOptionsGetInt(nullptr,nullptr,"-linear_operator_step",&diagnostics.operator_step,nullptr);
     const int protocol_bad[]={int(malformed||std::strcmp(root_hash,hash)!=0||
-        (diagnostics.componentwise&&!has_hash)),int(diagnostics.componentwise),int(!diagnostics.componentwise),
+        ((diagnostics.componentwise||diagnostics.capture_only)&&!has_hash)),int(diagnostics.componentwise),int(!diagnostics.componentwise),
         int(has_evidence),int(!has_evidence||!*evidence_prefix),int(linear_report),int(!linear_report),
-        int(capture_error||diagnostics.operator_step<0||(diagnostics.operator_step&&!has_evidence))};
-    int protocol_flags[8]{};
-    if(MPI_Allreduce(protocol_bad,protocol_flags,8,MPI_INT,MPI_MAX,comm)!=MPI_SUCCESS)
+        int(capture_error||diagnostics.operator_step<0||(diagnostics.operator_step&&!has_evidence)),
+        int(diagnostics.capture_only),int(!diagnostics.capture_only)};
+    int protocol_flags[10]{};
+    if(MPI_Allreduce(protocol_bad,protocol_flags,10,MPI_INT,MPI_MAX,comm)!=MPI_SUCCESS)
         throw std::runtime_error("Linear protocol check failed");
-    if(protocol_flags[0]||(protocol_flags[1]&&protocol_flags[2])||(protocol_flags[5]&&protocol_flags[6]))
+    if(protocol_flags[0]||(protocol_flags[1]&&protocol_flags[2])||(protocol_flags[5]&&protocol_flags[6])||
+       (protocol_flags[8]&&protocol_flags[9]))
         throw std::runtime_error("Linear protocol requires a consistent lowercase SHA-256 and diagnostic options");
     if(protocol_flags[7]) throw std::runtime_error("Operator capture requires a positive step and -linear_evidence_prefix");
     if(protocol_flags[3]) {
@@ -259,7 +282,6 @@ void NonlinearSystem::Workspace::initialize(MPI_Comm comm,const AlgebraLayout& l
         diagnostics.fields.emplace(comm,l,config,constraint_rows);
         EONSIM_PETSC(VecDuplicate(r,diagnostics.residual.put()));
     }
-    diagnostics.enabled=report;
     EONSIM_PETSC(KSPSetPostSolve(ksp,linear_complete,&diagnostics));
     if(report) {
         EONSIM_PETSC(KSPSetPreSolve(ksp,linear_begin,&diagnostics));
@@ -292,7 +314,7 @@ void NonlinearSystem::Workspace::initialize(MPI_Comm comm,const AlgebraLayout& l
     }
     PetscInt deflation_capacity=0;
     EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-nonlinear_krylov_deflation",&deflation_capacity,nullptr));
-    PetscBool true_residual=recipe=="monolithic_mg"||deflation_capacity>0?PETSC_TRUE:PETSC_FALSE;
+    PetscBool true_residual=lu_reuse||local_ilu||recipe=="monolithic_mg"||deflation_capacity>0?PETSC_TRUE:PETSC_FALSE;
     EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-nonlinear_true_residual",&true_residual,nullptr));
     PetscBool converge_at_limit=PETSC_FALSE,convergence_test_set=PETSC_FALSE;
     char convergence_test[32]{};
@@ -306,11 +328,20 @@ void NonlinearSystem::Workspace::initialize(MPI_Comm comm,const AlgebraLayout& l
     if(has_hash) {
         PetscBool scaled;
         EONSIM_PETSC(KSPGetDiagonalScale(ksp,&scaled));
-        const int bad=scaled||matrix_free||eisenstat_walker||(!true_residual&&!diagnostics.lu_refinement_steps);
+        // Capture labels an ordinary direct solve. Never silently downgrade
+        // a verified correction, or bind stale factors to the current Jacobian.
+        const bool invalid_mode=diagnostics.capture_only
+            ? true_residual||diagnostics.lu_refinement_steps||diagnostics.componentwise||
+                !method||std::strcmp(method,KSPPREONLY)||!type||std::strcmp(type,PCLU)||
+                preconditioner_lag!=1||jacobian_lag!=1||reuse_preconditioner
+            : !true_residual&&!diagnostics.lu_refinement_steps;
+        const int bad=scaled||matrix_free||eisenstat_walker||invalid_mode;
         int any=0;
         if(MPI_Allreduce(&bad,&any,1,MPI_INT,MPI_MAX,comm)!=MPI_SUCCESS)
             throw std::runtime_error("Linear protocol solver check failed");
-        if(any) throw std::runtime_error("Linear protocol requires assembled unscaled equations, explicit LU refinement or original-residual verification");
+        if(any) throw std::runtime_error(diagnostics.capture_only?
+            "Capture-only identity requires fresh assembled unscaled PREONLY/LU without refinement or a residual gate":
+            "Linear protocol requires assembled unscaled equations, explicit LU refinement or original-residual verification");
     }
     int invalid_refinement=0;
     if(diagnostics.lu_refinement_steps) {
@@ -324,8 +355,30 @@ void NonlinearSystem::Workspace::initialize(MPI_Comm comm,const AlgebraLayout& l
            reuse_preconditioner||eisenstat_walker)
             invalid_refinement=1;
     }
+    PetscBool post=PETSC_FALSE,scaled=PETSC_FALSE;
+    EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-nonlinear_verify_postsolve",&post,nullptr));
+    EONSIM_PETSC(KSPGetDiagonalScale(ksp,&scaled));
+    PCSide side;
+    EONSIM_PETSC(KSPGetPCSide(ksp,&side));
+    const std::string name=method?method:"";
+    const int variant=name=="gmres"?1:name=="lgmres"?2:name=="dgmres"?3:name=="hpddm"?4:0;
+    EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-nonlinear_postsolve_refine",&diagnostics.refine_krylov,nullptr));
+    int vote=(post?variant+1:0)+8*int(diagnostics.refine_krylov),min_vote,max_vote;
+    collective::check(comm,MPI_Allreduce(&vote,&min_vote,1,MPI_INT,MPI_MIN,comm));
+    collective::check(comm,MPI_Allreduce(&vote,&max_vote,1,MPI_INT,MPI_MAX,comm));
+    if(min_vote!=max_vote) throw std::runtime_error("Inconsistent Krylov postsolve verification");
+    if(lu_reuse) {
+        int bad=!true_residual||scaled||!method||std::strcmp(method,KSPFGMRES)||!type||
+            std::strcmp(type,PCLU)||side!=PC_RIGHT||deflation_capacity||post;
+        collective::check(comm,MPI_Allreduce(MPI_IN_PLACE,&bad,1,MPI_INT,MPI_MAX,comm));
+        if(bad) throw std::runtime_error("-nonlinear_lu_reuse requires unscaled FGMRES with right LU preconditioning and true residual verification");
+    }
+    const bool invalid_post=(diagnostics.refine_krylov&&(!post||variant!=4))||
+        (post&&(!true_residual||!variant||matrix_free||scaled||side!=PC_RIGHT||
+        deflation_capacity||eisenstat_walker||!diagnostics.protocol_hash.empty()));
     const int residual_policy[]={int(true_residual),int(!true_residual),
-        (deflation_capacity>0&&!true_residual)||(true_residual&&(!method||(std::strcmp(method,KSPFGMRES)!=0&&std::strcmp(method,KSPPIPEFGMRES)!=0)||
+        invalid_post||(local_ilu&&scaled)||((deflation_capacity>0||local_ilu)&&!true_residual)||
+        (true_residual&&(!method||(!post&&std::strcmp(method,KSPFGMRES)!=0&&std::strcmp(method,KSPPIPEFGMRES)!=0)||
                         norm_type!=KSP_NORM_UNPRECONDITIONED||converge_at_limit||
                         (convergence_test_set&&std::strcmp(convergence_test,"default")!=0))),
         invalid_refinement,invalid_refinement?0:int(diagnostics.lu_refinement_steps),
@@ -361,7 +414,8 @@ void NonlinearSystem::Workspace::initialize(MPI_Comm comm,const AlgebraLayout& l
         EONSIM_PETSC(SNESLineSearchSetPreCheck(search,check_refined_step,&diagnostics));
     }
     if((global_residual_policy[0]&&global_residual_policy[1])||global_residual_policy[2])
-        throw std::runtime_error("True residual verification requires the same option on all ranks, unpreconditioned flexible GMRES, and a residual-based convergence test without converged_maxits");
+        throw std::runtime_error("True residual verification requires consistent unpreconditioned FGMRES/PIPEFGMRES or an eligible right-preconditioned postsolve method, a residual-based convergence test and no converged_maxits. -schur_local_ilu also requires unscaled equations");
+    diagnostics.postsolve_gate=post?&callbacks:nullptr;
     verify_true_residual=true_residual;
     // Retain fresh-solver semantics for history-carrying nonlinear algorithms
     // or explicit lagged PCs (including prefixed child PCs). The ordinary
@@ -369,7 +423,7 @@ void NonlinearSystem::Workspace::initialize(MPI_Comm comm,const AlgebraLayout& l
     reusable=nonlinear_type&&std::strcmp(nonlinear_type,SNESNEWTONLS)==0&&
         jacobian_lag==1&&preconditioner_lag==1&&!reuse_preconditioner&&!eisenstat_walker&&!permutation&&
         options.text.find("_reuse_preconditioner")==std::string::npos;
-    adaptive_pc.initialize(comm,j,reusable&&!matrix_free,ksp);
+    adaptive_pc.initialize(comm,j,reusable&&!matrix_free,ksp,lu_reuse);
     diagnostics.adaptive_pc=&adaptive_pc;
     linear_policy.initialize(comm,ksp,r,reusable,verify_true_residual&&!matrix_free);
     diagnostics.policy=&linear_policy;

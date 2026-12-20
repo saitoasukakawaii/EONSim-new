@@ -1,0 +1,4 @@
+926c8bae0cb66c1130a8bd296fc998d366a83d05 Add opt-in svFSI generalized-alpha startup and accepted history integration
+5a02a7f91051f45ccccbdb347635f1e3522ba667 Capture accepted Newton systems and replay both pipe pressure Schur approximations
+2bf808012940bb4492bea36d71f763be078b9739 Check startup history after cutback, restart and accepted-step replay
+7187d720b23829281be18eb313513eb5ebf3115e Bind frozen systems and Schur arms to the actual solve and check the capture-only protocol

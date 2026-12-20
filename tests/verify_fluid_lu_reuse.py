@@ -62,6 +62,29 @@ def main():
         reference=tube.fields(direct,ranks);actual=tube.fields(cached,ranks)
         if serial is None:serial=reference
         result=dict(ranks=ranks,cached_vs_direct=compare(reference,actual),direct_vs_serial=compare(serial,reference))
+        # A fresh LU commonly takes just one FGMRES iteration. Exercise the
+        # separate reuse policy without setting any Krylov or guard options.
+        optimized=a.work/f'r{ranks}-lu'
+        optimized.mkdir()
+        lu_profile=a.work/f'r{ranks}-lu-profile.txt'
+        lu=run(f'r{ranks}-lu',base+['-nonlinear_lu_reuse','-output',optimized/'solution.vtu',
+                                    '-checkpoint',optimized/'checkpoint','-log_view',':'+str(lu_profile)])
+        reports=rows(lu,'solver_report ')
+        assert len(reports)==8 and all(r['lu_reuse']=='1' and r['ksp']=='fgmres' and r['pc']=='lu'
+            and int(r['true_residual_checks'])>=int(r['pc_refreshes'])+int(r['pc_reuses'])
+            for r in reports),reports
+        assert all(int(r['pc_context_refreshes'])==1 for r in reports[1:6]),reports
+        assert sum(int(r['pc_reuses']) for r in reports)>0
+        factorizations(lu_profile,sum(int(r['pc_refreshes']) for r in reports))
+        result['lu_vs_direct']=compare(reference,tube.fields(optimized,ranks))
+        if ranks==1:
+            for flag,value in [('-ksp_type','preonly'),('-nonlinear_true_residual','false'),
+                               ('-pc_type','jacobi')]:
+                failed=optimized/(flag+'.vtu')
+                child=subprocess.run(base+['-nonlinear_lu_reuse',flag,value,'-output',failed],
+                                     stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,timeout=30)
+                assert child.returncode!=0 and '-nonlinear_lu_reuse requires' in child.stdout,child.stdout
+                assert not failed.exists() and 'status=success' not in child.stdout
         run(f'r{ranks}-split',base+['-output',restart/'solution.vtu','-checkpoint',restart/'checkpoint','-stop_after',3]+adaptive)
         marker,generation=(restart/'checkpoint/current').read_text().split()
         assert marker=='EONSim_checkpoint_v3'

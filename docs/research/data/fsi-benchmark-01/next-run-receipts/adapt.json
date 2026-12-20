@@ -1,0 +1,54 @@
+{
+  "ranks": 32,
+  "normalized": "candidate.npz",
+  "endpoints": [
+    {
+      "step": 1,
+      "fluid_timestep": "0.0001",
+      "solid_timestep": "0.0001",
+      "canonical_time": 0.0001
+    },
+    {
+      "step": 2,
+      "fluid_timestep": "0.00020000000000000001",
+      "solid_timestep": "0.00020000000000000001",
+      "canonical_time": 0.0002
+    },
+    {
+      "step": 3,
+      "fluid_timestep": "0.00030000000000000003",
+      "solid_timestep": "0.00030000000000000003",
+      "canonical_time": 0.0003
+    },
+    {
+      "step": 4,
+      "fluid_timestep": "0.00040000000000000002",
+      "solid_timestep": "0.00040000000000000002",
+      "canonical_time": 0.0004
+    },
+    {
+      "step": 5,
+      "fluid_timestep": "0.00050000000000000001",
+      "solid_timestep": "0.00050000000000000001",
+      "canonical_time": 0.0005
+    },
+    {
+      "step": 6,
+      "fluid_timestep": "0.00060000000000000006",
+      "solid_timestep": "0.00060000000000000006",
+      "canonical_time": 0.0006
+    },
+    {
+      "step": 7,
+      "fluid_timestep": "0.0007000000000000001",
+      "solid_timestep": "0.0007000000000000001",
+      "canonical_time": 0.0007
+    },
+    {
+      "step": 8,
+      "fluid_timestep": "0.00080000000000000004",
+      "solid_timestep": "0.00080000000000000004",
+      "canonical_time": 0.0008
+    }
+  ]
+}

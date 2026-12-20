@@ -1,0 +1,18 @@
+# u=(y,0,0), p=2. Exact shear stress sigma_xy=1; outward fluxes -1/2 and 1/2.
+mesh: mixed.msh
+output: ../../results/mechanics/shear.vtu
+fluid:
+  mode: steady
+  density: 1
+  viscosity: 1
+  boundaries:
+    - {tag: 1, type: traction, value: [2, -1, 0]}
+    - {tag: 2, type: traction, value: [-2, 1, 0]}
+    - {tag: 3, type: velocity, value: [0, 0, 0]}
+    - {tag: 4, type: velocity, value: [1, 0, 0]}
+    - {tag: 5, type: traction, value: [0, 0, 2]}
+    - {tag: 6, type: traction, value: [0, 0, -2]}
+solver:
+  relative_tolerance: 1.e-11
+  absolute_tolerance: 1.e-13
+  maximum_iterations: 30

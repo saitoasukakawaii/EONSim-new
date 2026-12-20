@@ -177,7 +177,7 @@ void FieldAcceptance::measure(Vec r,bool initial) {
 
 bool FieldAcceptance::passes() const { return std::all_of(values.begin(),values.end(),accepted); }
 
-void FieldAcceptance::report() const {
+void FieldAcceptance::report(std::ostream& destination) const {
     int rank; MPI_Comm_rank(comm,&rank);
     if(rank) return;
     std::ostringstream out; out<<std::setprecision(16);
@@ -186,6 +186,6 @@ void FieldAcceptance::report() const {
         <<" initial_rms="<<f.initial_rms<<" rms="<<f.rms<<" limit="<<f.limit
         <<" constraint_scale="<<f.tolerance.constraint_scale<<" constraint_max="<<f.constraint_max
         <<" constraint_limit="<<f.tolerance.constraint_tolerance<<" accepted="<<accepted(f)<<'\n';
-    std::cout<<out.str();
+    destination<<out.str();
 }
 }

@@ -30,9 +30,11 @@ function(eonsim_module name)
     set_property(GLOBAL APPEND PROPERTY EONSIM_MODULE_OBJECTS $<TARGET_OBJECTS:eonsim_${name}_objects>)
 endfunction()
 
+find_package(Threads REQUIRED)
 eonsim_module(runtime SOURCES
     src/core/petsc_runtime.cpp
-    PUBLIC_DEPS PETSc::PETSc MPI::MPI_CXX)
+    src/core/solve_progress.cpp
+    PUBLIC_DEPS PETSc::PETSc MPI::MPI_CXX Threads::Threads)
 
 # Local geometry and kernels do not acquire PETSc, MPI, YAML, HDF5 or METIS.
 eonsim_module(geometry SOURCES
@@ -114,9 +116,11 @@ eonsim_module(kernels SOURCES
     src/physics/stokes2d_element.cpp
     src/physics/scalar_hex_element.cpp
     src/physics/fluid_element.cpp
+    src/physics/hex_fluid_element.cpp
     src/physics/fsi_element.cpp
     src/physics/hyperelastic.cpp
     src/physics/solid_element.cpp
+    src/physics/hex_solid_element.cpp
     src/meshopt/ale_kernels.cpp
     PUBLIC_DEPS eonsim_geometry)
 
@@ -177,6 +181,6 @@ eonsim_module(meshopt SOURCES
 get_property(_eonsim_objects GLOBAL PROPERTY EONSIM_MODULE_OBJECTS)
 add_library(eonsim_core ${_eonsim_objects})
 target_link_libraries(eonsim_core
-    PUBLIC eonsim_headers eonsim_build_options PETSc::PETSc MPI::MPI_CXX
+    PUBLIC eonsim_headers eonsim_build_options PETSc::PETSc MPI::MPI_CXX Threads::Threads
     PRIVATE EONSimBLAS::BLASLAPACK yaml-cpp::yaml-cpp EONSimMetis EONSimHDF5)
 add_library(EONSim::core ALIAS eonsim_core)

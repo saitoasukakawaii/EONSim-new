@@ -1,0 +1,20 @@
+{
+  "accepted_steps": 16,
+  "final_time": 0.0008,
+  "last_dt": 5e-05,
+  "fields_checked_per_step": [
+    "mesh",
+    "pressure",
+    "structure",
+    "velocity"
+  ],
+  "minimum": {
+    "endpoint_min_fluid_j": 0.9721899880073729,
+    "endpoint_min_solid_j": 0.9971657302746952
+  },
+  "sha256": {
+    "eonsim_pipe3d.csv": "f011bf5d28c684bc96c67b4ebb421fa376260c4df82294252403e59974519e35",
+    "solver.stdout": "3b4bffb4bd50ee2c1813be3d96d12a792d8b3a4bcaaf19d59ac73ee13cac4b93",
+    "run.exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+  }
+}

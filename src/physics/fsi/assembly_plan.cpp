@@ -15,20 +15,28 @@ PetscInt fsi_local_index(const AlgebraLayout& algebra,PetscInt global) {
 
 FsiAssemblyPlan::FsiAssemblyPlan(const MeshPartition& mesh,const ReducedLayout& reduced,const FsiDomains* domains,
                     bool coo,FsiCouplingPattern blocks,std::vector<PetscInt>& coo_rows,std::vector<PetscInt>& coo_columns,
-                    std::vector<PetscInt>* residual_rows) {
-    static_assert(Tet4Elastic::dofs*Tet4Elastic::dofs<=std::numeric_limits<std::uint16_t>::max());
+                    std::vector<PetscInt>* residual_rows,bool use_runs) {
+    constexpr std::size_t max_dofs=FsiCellComponents::max_dofs;
+    static_assert(max_dofs*max_dofs-1<=std::numeric_limits<std::uint16_t>::max(),
+                  "The largest local tangent index must fit the COO slot type");
+    if(mesh.general3d || mesh.topological_dimension!=3)
+        throw std::runtime_error("Monolithic FSI assembly requires a native Tet4 partition");
     const int nc=reduced.components;
     weighted=mesh.reference_projection;
     std::size_t slots=0;
-    for(const auto& cell:mesh.cells) slots+=fsi_cell_components(nc,domains,cell.physical_tag).dofs();
+    for(const auto& cell:mesh.cells) {
+        const auto active=fsi_cell_components(nc,domains,cell.physical_tag,cell.nodes.size());
+        if(slots>std::numeric_limits<std::size_t>::max()-active.dofs())
+            throw std::overflow_error("Too many local FSI assembly slots");
+        slots+=active.dofs();
+    }
     cells.reserve(mesh.cells.size()); rows.reserve(slots); columns.reserve(slots); mesh_trace.reserve(slots);
     for(std::size_t e=0;e<mesh.cells.size();++e) {
         const auto& cell=mesh.cells[e];
-        const auto active=fsi_cell_components(nc,domains,cell.physical_tag);
+        const auto active=fsi_cell_components(nc,domains,cell.physical_tag,cell.nodes.size());
         const auto offset=rows.size();
         bool touches_interface=false;
-        for(int a=0;a<Tet4Topology::nodes;++a) {
-            const auto node=cell.nodes[a];
+        for(const auto node:cell.nodes) {
             touches_interface=touches_interface||reduced.interface_nodes[node];
             for(int c=active.first;c<active.first+active.count;++c) {
                 const auto map=reduced.slot(static_cast<std::size_t>(nc)*node+c,1.);
@@ -45,7 +53,7 @@ FsiAssemblyPlan::FsiAssemblyPlan(const MeshPartition& mesh,const ReducedLayout& 
             // Columns within each block retain physical order, including
             // duplicates. This stronger row check also preserves each
             // (row,column) accumulation order under interface/rigid aliases.
-            std::array<std::size_t,Tet4Elastic::dofs> row_blocks;
+            std::array<std::size_t,max_dofs> row_blocks;
             const int nd=active.dofs();
             for(int row=0;row<nd;++row) {
                 const int component=active.first+row%active.count;
@@ -81,6 +89,10 @@ FsiAssemblyPlan::FsiAssemblyPlan(const MeshPartition& mesh,const ReducedLayout& 
             outlet_residual_entries(reduced,outlet,nullptr,0.,0.,append);
         if(reduced.body>=0&&mesh.rank==mesh.ranks-1) append(reduced.body,0.);
         residual_entries=residual_rows->size();
+    }
+    if(coo&&use_runs&&!weighted&&static_cast<std::uint64_t>(reduced.algebra.global)<=std::numeric_limits<std::uint32_t>::max()) {
+        prepare_runs(mesh,reduced,blocks,coo_rows,coo_columns);
+        return;
     }
     if(coo) {
         const auto visit_cell=[&](const FsiCellAssembly& cell,const auto& visit) {
@@ -180,5 +192,113 @@ FsiAssemblyPlan::FsiAssemblyPlan(const MeshPartition& mesh,const ReducedLayout& 
         coo_columns=std::move(unique_columns);
         coo_entries=coo_rows.size();
     }
+}
+
+void FsiAssemblyPlan::prepare_runs(const MeshPartition& mesh,const ReducedLayout& reduced,
+        FsiCouplingPattern blocks,std::vector<PetscInt>& coo_rows,std::vector<PetscInt>& coo_columns) {
+    // Build a row list of intervals instead of allocating scalar contribution
+    // rows, columns, order, sources and targets for every cell. During setup
+    // target is the first global column, then the first local COO value slot.
+    constexpr int fields=ElasticComponents::components;
+    constexpr int max_dofs=Tet4Topology::nodes*fields;
+    static_assert(max_dofs<=std::numeric_limits<std::uint8_t>::max());
+    bool allowed[fields][fields]{};
+    for(int i=0;i<fields;++i)for(int j=0;j<fields;++j) allowed[i][j]=fsi_cell_coupling(i,j,blocks);
+    const auto visit=[&](const FsiCellAssembly& cell,const auto& emit) {
+        const auto active=cell.active;
+        const int nd=active.dofs();
+        // The four test nodes share the same trial map per component.
+        std::array<std::array<Run,max_dofs>,fields> segments;
+        std::array<int,fields> counts;
+        counts.fill(-1);
+        for(int i=0;i<nd;++i) {
+            const auto row=rows[cell.offset+i];
+            if(row<0) continue;
+            const auto c=active.first+i%active.count;
+            auto& span=segments[c];
+            auto& n=counts[c];
+            if(n<0) {
+                n=0;
+                for(int j=0;j<nd;++j) {
+                    const auto column=columns[cell.offset+j];
+                    if(column<0||!allowed[c][active.first+j%active.count]) continue;
+                    const auto trace=mesh_trace[cell.offset+j];
+                    const auto target=static_cast<std::uint32_t>(column);
+                    if(n&&span[n-1].source+span[n-1].length==j&&
+                       span[n-1].target+span[n-1].length==target&&span[n-1].trace==trace)
+                        ++span[n-1].length;
+                    else span[n++]={target,static_cast<std::uint16_t>(j),1,trace};
+                }
+            }
+            if(n) emit(row,i*nd,span.data(),n);
+        }
+    };
+    const auto ports=[&](const auto& append) {
+        for(const auto& outlet:reduced.outlets)
+            outlet_jacobian_entries(reduced,outlet,nullptr,1.,0.,0.,mesh.rank==mesh.ranks-1,append);
+        if(reduced.body>=0&&mesh.rank==mesh.ranks-1) append(reduced.body,reduced.body,0.);
+    };
+
+    std::size_t count=0;
+    for(auto& cell:cells) {
+        cell.coo_begin=count;
+        visit(cell,[&](PetscInt,int,const Run*,int n){count+=n;});
+        cell.coo_end=count;
+    }
+    const auto cell_runs=count;
+    ports([&](PetscInt,PetscInt,double){++count;});
+    constexpr auto none=std::numeric_limits<std::uint32_t>::max();
+    if(count>none) throw std::overflow_error("Too many local FSI COO segments");
+    runs.reserve(count);
+    const auto& algebra=reduced.algebra;
+    const auto& ids=algebra.local_to_global;
+    std::vector<std::uint32_t> head(ids.size(),none),next;
+    next.reserve(count);
+    const auto append=[&](PetscInt row,int offset,const Run* span,int n) {
+        auto& first=head[fsi_local_index(algebra,row)];
+        for(int k=0;k<n;++k) {
+            auto run=span[k];
+            run.source=static_cast<std::uint16_t>(run.source+offset);
+            next.push_back(first);
+            first=static_cast<std::uint32_t>(runs.size());
+            runs.push_back(run);
+            coo_contributions+=run.length;
+        }
+    };
+    for(const auto& cell:cells) visit(cell,append);
+    ports([&](PetscInt row,PetscInt column,double) {
+        const Run run{static_cast<std::uint32_t>(column),0,1,0};
+        append(row,0,&run,1);
+    });
+
+    // Merge overlapping column intervals per row. Preserve global row order
+    // for preconditioner graph consumers and original physical addition order
+    // for the subsequent numerical scatter, including repeated trace aliases.
+    std::vector<std::size_t> order(ids.size());
+    std::iota(order.begin(),order.end(),std::size_t(0));
+    std::sort(order.begin(),order.end(),[&](auto a,auto b){return ids[a]<ids[b];});
+    std::vector<std::pair<std::uint32_t,std::uint32_t>> intervals;
+    for(const auto local:order) {
+        intervals.clear();
+        for(auto s=head[local];s!=none;s=next[s]) intervals.emplace_back(runs[s].target,s);
+        std::sort(intervals.begin(),intervals.end(),[](const auto& a,const auto& b){return a.first<b.first;});
+        std::uint32_t end=0;
+        for(const auto& [column,s]:intervals) {
+            auto& run=runs[s];
+            end=std::max(end,column);
+            while(end<column+run.length) {
+                coo_rows.push_back(ids[local]);
+                coo_columns.push_back(static_cast<PetscInt>(end++));
+            }
+            if(coo_rows.size()>none) throw std::overflow_error("Too many local FSI COO coordinates");
+            run.target=static_cast<std::uint32_t>(coo_rows.size()-(end-column));
+        }
+    }
+    // Scalar outlets and rigid body terms keep their original callback order.
+    value_slots.reserve(count-cell_runs);
+    for(auto k=cell_runs;k<count;++k) value_slots.push_back(runs[k].target);
+    runs.resize(cell_runs);
+    coo_entries=coo_rows.size();
+    run_scatter=true;
 }
 } // namespace eonsim::fsi_detail

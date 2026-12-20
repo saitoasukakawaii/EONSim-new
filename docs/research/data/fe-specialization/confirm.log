@@ -1,0 +1,40 @@
+model name	: 12th Gen Intel(R) Core(TM) i9-12900K
+PRETTY_NAME="Ubuntu 24.04.2 LTS"
+15.3.0
+mpiexec (Open MPI) 5.0.8
+
+Report bugs to https://www.open-mpi.org/community/help/
+
+libopenblas 0.3.34
+openblas 0.3.34
+openmpi 5.0.8
+petsc 3.23.7
+base-clean 5762728 bytes
+clean2 5954528 bytes
+scalar3d-hybrid clean and timed field files identical
+6d77ba68e3079c680904bd3d148b6fc936885f7244e6c8700d58bd2f88db3fb2  confirm/scalar3d-hybrid-clean2.vtu
+scalar2d-mixed clean and timed field files identical
+8cab5471b2a1548441dc4c0fdc6a6a76c4879ab8df5b82d8c0eeb9f814070527  confirm/scalar2d-mixed-clean2.vtu
+scalar2d-p2 clean and timed field files identical
+acc6cea6daef0fede8c90d96c8b864564175aca65c0c98c9f7333180d638117a  confirm/scalar2d-p2-clean2.vtu
+hex-q2 clean and timed field files identical
+219b14afb1e2018da0a0976e4234312d2a6a378210ce322023b3251079544793  confirm/hex-q2-clean2.vtu
+hex-q3 clean and timed field files identical
+8c8402fa975e31fd0591686868170df1cda494506c8f22df948c13a566163f7f  confirm/hex-q3-clean2.vtu
+fluid-tet clean and timed field files identical
+15dcbeb4cd8e836eeea94ceec9ad890618f1c65bcde3cb401b685f9a5e05d62f  confirm/fluid-tet-clean2.vtu
+fluid-hex clean and timed field files identical
+3dabbbba506a7484ffae29476fb208db7fb3a3a100b15a6a9ece33a51f82ad48  confirm/fluid-hex-clean2.vtu
+fluid-hybrid clean and timed field files identical
+a8a08c5fffc9c6e8e870a3fe01be7de459b8aca68c1782a8780e7a522233f4e3  confirm/fluid-hybrid-clean2.vtu
+Gmsh volume counts {7: 6, 5: 31, 6: 48, 4: 48}
+ale_step=1 time=0.04 velocity_max_error=0 mesh_max_error=8.517492267046123e-16 min_volume=0.002604166666666663 time_order=1 evaluation_time=0.04
+ale_step=2 time=0.08 velocity_max_error=0 mesh_max_error=1.703498453409225e-15 min_volume=0.002604166666666659 time_order=2 evaluation_time=0.08
+ale_step=3 time=0.12 velocity_max_error=0 mesh_max_error=2.556982403589814e-15 min_volume=0.002604166666666657 time_order=2 evaluation_time=0.12
+status=success
+ale_step=1 time=0.04 velocity_max_error=0 mesh_max_error=8.517492267046123e-16 min_volume=0.002604166666666663 time_order=1 evaluation_time=0.04
+ale_step=2 time=0.08 velocity_max_error=0 mesh_max_error=1.703498453409225e-15 min_volume=0.002604166666666659 time_order=2 evaluation_time=0.08
+ale_step=3 time=0.12 velocity_max_error=0 mesh_max_error=2.556982403589814e-15 min_volume=0.002604166666666657 time_order=2 evaluation_time=0.12
+status=success
+ALE clean field files identical
+b90cb6bc4588b6311dc66c8a410d0bed1137f470bce13e10e09e36eb38041e3e  confirm/ale-clean2.vtu

@@ -1,0 +1,65 @@
+{
+  "operators.petsc": [
+    {
+      "ordinal": 1,
+      "relative_l2": 3.402961036536058e-18,
+      "max_abs": 1.1368683772161603e-13
+    },
+    {
+      "ordinal": 2,
+      "relative_l2": 3.101534981941687e-16,
+      "max_abs": 1.3073986337985843e-12
+    },
+    {
+      "ordinal": 3,
+      "relative_l2": 3.7983667861130404e-16,
+      "max_abs": 1.5063505998114124e-12
+    }
+  ],
+  "rhs-stream.petsc": [
+    {
+      "ordinal": 1,
+      "relative_l2": 0.0,
+      "max_abs": 0.0
+    },
+    {
+      "ordinal": 2,
+      "relative_l2": 2.8334239897018185e-13,
+      "max_abs": 9.71667191151937e-13
+    },
+    {
+      "ordinal": 3,
+      "relative_l2": 2.4452091976500848e-09,
+      "max_abs": 1.0598188993071744e-12
+    }
+  ],
+  "direct-stream.petsc": [
+    {
+      "ordinal": 1,
+      "relative_l2": 9.663078951759249e-17,
+      "max_abs": 2.1827872842550278e-11
+    },
+    {
+      "ordinal": 2,
+      "relative_l2": 3.931126262042099e-14,
+      "max_abs": 2.234301632597635e-11
+    },
+    {
+      "ordinal": 3,
+      "relative_l2": 3.3640738416789183e-10,
+      "max_abs": 1.1589357945540613e-11
+    }
+  ],
+  "runs/freeze-796": [
+    "linear_residual solve=1 norm=2.154203673993755e-11 rhs_norm=7768.5956126300553",
+    "linear_residual solve=2 norm=7.6140203700530331e-14 rhs_norm=24.868238401659017",
+    "linear_residual solve=3 norm=6.0369649512566048e-18 rhs_norm=0.002692543106204238",
+    "fsi_step=1 time=0.0001 accepted_dt=0.0001 evaluation_time=0.0001 applied_pressure=50000 position=-2.2204221388486025e-07 velocity=-0.0022204221388486909 stage_fluid_force=-97.067504468519999 stage_body_balance=6.4681100753194443e-11 snes_iterations=3 stage_interface_power=496921.77336083387 stage_body_power=496921.77336083428 stage_power_balance=4.0745362639427185e-10 area_displacement_x=-8.5580029832271865e-08 area_displacement_y=1.1314474587819352e-08 endpoint_min_fluid_j=0.99834893262319735 endpoint_min_solid_j=0.99843495799681559 residual=3.0466134030097991e-11 time_order=1"
+  ],
+  "runs/freeze-schema2": [
+    "linear_residual solve=1 norm=2.1169236730223737e-11 rhs_norm=7768.5956126300553 protocol_hash=969c45701ae8ac05e0e30b6a90e231f7dafa2e4fc89eb71a6dd3d9dad91b5793 step=1 newton=1 attempt=1 pc_attempt=1 identity_mode=capture ksp_reason=4 ksp_iterations=1",
+    "linear_residual solve=2 norm=7.5634563279634398e-14 rhs_norm=24.868238401659031 protocol_hash=969c45701ae8ac05e0e30b6a90e231f7dafa2e4fc89eb71a6dd3d9dad91b5793 step=1 newton=2 attempt=1 pc_attempt=1 identity_mode=capture ksp_reason=4 ksp_iterations=1",
+    "linear_residual solve=3 norm=6.3096199178088975e-18 rhs_norm=0.0026925431061255271 protocol_hash=969c45701ae8ac05e0e30b6a90e231f7dafa2e4fc89eb71a6dd3d9dad91b5793 step=1 newton=3 attempt=1 pc_attempt=1 identity_mode=capture ksp_reason=4 ksp_iterations=1",
+    "fsi_step=1 time=0.0001 accepted_dt=0.0001 evaluation_time=0.0001 applied_pressure=50000 position=-2.2204221388486001e-07 velocity=-0.00222042213884872 stage_fluid_force=-97.067504468516319 stage_body_balance=6.1517419630563452e-11 snes_iterations=3 stage_interface_power=496921.77336083382 stage_body_power=496921.77336083434 stage_power_balance=5.2386894822120667e-10 area_displacement_x=-8.5580029832271865e-08 area_displacement_y=1.1314474587818394e-08 endpoint_min_fluid_j=0.99834893262319735 endpoint_min_solid_j=0.99843495799681559 residual=3.0496363671449967e-11 time_order=1"
+  ]
+}

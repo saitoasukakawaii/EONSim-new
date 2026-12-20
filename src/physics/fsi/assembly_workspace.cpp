@@ -32,6 +32,7 @@ FsiExecutionOptions read_fsi_execution(MPI_Comm comm,const MeshPartition& mesh,c
         };
         flag("-fsi_fd_tangent",o.finite_difference);
         flag("-fsi_coo",o.coo);
+        flag("-fsi_coo_runs",o.coo_runs);
         flag("-fsi_residual_coo",o.residual_coo);
         flag("-fsi_assembly_report",o.assembly_report);
         flag("-fsi_step_timing",o.step_timing);
@@ -39,6 +40,8 @@ FsiExecutionOptions read_fsi_execution(MPI_Comm comm,const MeshPartition& mesh,c
         flag("-fsi_matrix_free",o.matrix_free);
         flag("-fsi_reduced_pc",o.reduced_pc);
         flag("-fsi_partial_assembly",o.partial_assembly);
+        if(o.partial_assembly&&f.svfsi_grad_div)
+            throw std::runtime_error("fsi.svfsi_grad_div does not support -fsi_partial_assembly");
         flag("-fsi_matrix_free_simd",o.action_simd);
         flag("-verify_reference_projection_action",o.verify_projection_action);
         flag("-snes_mf",snes_mf);
@@ -60,7 +63,7 @@ FsiExecutionOptions read_fsi_execution(MPI_Comm comm,const MeshPartition& mesh,c
                !f.domains.rcr_outlets.empty()||!f.domains.wall_supports.empty()||f.domains.pressure_tags.empty()||
                config.time_integration.scheme!=TimeScheme::generalized_alpha||!f.svfsi_time_integration||
                f.solid_law!=SolidLaw::nhk_m94||!f.mesh_elasticity_poisson||!f.regular_tet_stabilization||
-               f.grad_div_viscosity!=0)
+               f.grad_div_viscosity!=0||f.svfsi_grad_div)
                 throw std::runtime_error("FSI weak-form export requires conforming dual-domain svFSI alpha, nHK/M94, "
                     "regular Tet, elastic ALE and pressure loading without inlet velocity, RCR or wall supports");
         }
@@ -87,16 +90,16 @@ FsiExecutionOptions read_fsi_execution(MPI_Comm comm,const MeshPartition& mesh,c
         }
     });
     const std::int64_t local[]{
-        o.finite_difference,o.coo,o.residual_coo,o.assembly_report,o.step_timing,o.overlap,
+        o.finite_difference,o.coo,o.coo_runs,o.residual_coo,o.assembly_report,o.step_timing,o.overlap,
         o.matrix_free,o.reduced_pc,o.partial_assembly,o.action_simd,o.action_overlap,action_overlap_set,
         o.verify_projection_action,o.power_audit_step,o.weak_form_step,o.threads,static_cast<int>(o.batch_failure),
         o.pcd,snes_mf,snes_mf_operator,mesh.reference_projection,f.elastic,config.inspect,
         static_cast<int>(config.time_integration.scheme),!config.restart.empty(),!config.checkpoint.empty(),
         config.stop_after,f.steps,config.time_control.max_retries,f.output_interval,f.checkpoint_interval,f.pressure_face_history,
         static_cast<std::int64_t>(config.time_control.events.size()),static_cast<std::int64_t>(config.time_control.step_sizes.size()),
-        !f.domains.solid_mesh.empty(),f.mesh_elasticity_poisson.has_value(),f.backflow_stabilization>0,
+        !f.domains.solid_mesh.empty(),f.mesh_elasticity_poisson.has_value(),f.backflow_stabilization>0,f.backflow_on_rcr,
         f.mesh_diffusion_power.has_value(),f.mesh_diffusion_tensor.has_value(),f.mesh_hyperelastic.has_value(),
-        f.inlet.has_value(),f.inlet_flow.has_value(),f.svfsi_time_integration,
+        f.inlet.has_value(),f.inlet_flow.has_value(),f.svfsi_time_integration,f.svfsi_grad_div,f.endpoint_rcr,f.residual_vms,
         std::any_of(f.domains.rcr_outlets.begin(),f.domains.rcr_outlets.end(),[](const auto& outlet){return outlet.moving_plane_axis>=0;}),
         static_cast<std::int64_t>(f.domains.rcr_outlets.size()),
         static_cast<std::int64_t>(f.domains.wall_supports.size()),static_cast<std::int64_t>(f.domains.pressure_tags.size())};
@@ -201,13 +204,18 @@ FsiAssemblyWorkspace::FsiAssemblyWorkspace(MPI_Comm comm,const MeshPartition& me
         MPI_Reduce(&bytes,&maximum,1,MPI_UNSIGNED_LONG_LONG,MPI_MAX,0,comm);
         const auto compact=options.coo?0:std::count_if(assembly_plan.cells.begin(),assembly_plan.cells.end(),
             [](const auto& cell) {return cell.compact_aij;});
+        const unsigned long long scatter=assembly_plan.value_slots.size()*sizeof(std::uint32_t)
+            +assembly_plan.runs.capacity()*sizeof(FsiAssemblyPlan::Run);
+        const unsigned long long map_bytes=scatter+assembly_plan.tangent_slots.size()*sizeof(std::uint16_t)
+            +assembly_plan.tangent_weights.size()*sizeof(double);
         const unsigned long long contribution_counts[]{static_cast<unsigned long long>(assembly_plan.coo_contributions),
-            static_cast<unsigned long long>(assembly_plan.value_slots.size()*sizeof(std::uint32_t)),
-            static_cast<unsigned long long>(compact),options.coo?0:static_cast<unsigned long long>(assembly_plan.cells.size()-compact)};
-        unsigned long long totals[4]{};
-        MPI_Reduce(contribution_counts,totals,4,MPI_UNSIGNED_LONG_LONG,MPI_SUM,0,comm);
-        EONSIM_PETSC(PetscPrintf(comm,"fsi_execution_plan residual_coo=%d residual_value_bytes=%llu residual_value_bytes_max=%llu threads_requested=%d batch_cells=%zu coo_contributions=%llu coo_scatter_bytes=%llu aij_block_cells=%llu aij_dense_fallback_cells=%llu\n",
-            int(options.residual_coo),total,maximum,int(options.threads),options.threads>1?batch_size:std::size_t(1),totals[0],totals[1],totals[2],totals[3]));
+            scatter,static_cast<unsigned long long>(compact),options.coo?0:static_cast<unsigned long long>(assembly_plan.cells.size()-compact),
+            static_cast<unsigned long long>(assembly_plan.runs.size()),map_bytes};
+        unsigned long long totals[6]{};
+        MPI_Reduce(contribution_counts,totals,6,MPI_UNSIGNED_LONG_LONG,MPI_SUM,0,comm);
+        EONSIM_PETSC(PetscPrintf(comm,"fsi_execution_plan residual_coo=%d residual_value_bytes=%llu residual_value_bytes_max=%llu threads_requested=%d batch_cells=%zu coo_contributions=%llu coo_scatter_bytes=%llu aij_block_cells=%llu aij_dense_fallback_cells=%llu coo_runs=%d coo_segments=%llu coo_map_bytes=%llu\n",
+            int(options.residual_coo),total,maximum,int(options.threads),options.threads>1?batch_size:std::size_t(1),totals[0],totals[1],totals[2],totals[3],
+            int(assembly_plan.run_scatter),totals[4],totals[5]));
     }
     events.register_for_log_view();
 }

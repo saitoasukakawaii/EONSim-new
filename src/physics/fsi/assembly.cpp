@@ -70,7 +70,14 @@ void FsiStepAssembly<Elastic>::local_residual(std::size_t e,const std::vector<do
     Tet4Ale::State<double> state;
     Tet4Vector::State<double> vs,dn,vn;
     const int nd=active.dofs();
-    r.assign(nd,0); if(tangent) j.assign(nd*nd,0);
+    // A single-domain local block is copied in full. Only overlapping
+    // fluid/structure storage has untouched cross-blocks that must be zero.
+    if((active.count==Tet4Ale::components&&fluid_cell[e])||
+       (active.count==Tet4Vector::components&&solid_cell[e])) {
+        r.resize(nd); if(tangent) j.resize(nd*nd);
+    } else {
+        r.assign(nd,0); if(tangent) j.assign(nd*nd,0);
+    }
     for(int a=0;a<Tet4Topology::nodes;++a) {
         const auto n=mesh.cells[e].nodes[a];
         if(fluid_cell[e]) for(int c=0;c<Tet4Ale::components;++c)
@@ -139,6 +146,19 @@ void FsiStepAssembly<Elastic>::assemble_phase(const std::vector<double>& x,Vec r
     auto* coo_values=j?system.jacobian_coo_values():nullptr;
     auto* residual_values=system.residual_coo_values();
     const auto pack_tangent=[&](const FsiCellAssembly& cell,const double* tangent) {
+        if(assembly_plan.run_scatter) {
+            for(std::size_t k=cell.coo_begin;k<cell.coo_end;++k) {
+                const auto& run=assembly_plan.runs[k];
+                const auto* source=tangent+run.source;
+                auto* target=coo_values+run.target;
+                if(run.trace) {
+                    for(int i=0;i<run.length;++i) target[i]+=source[i]*mesh_dt;
+                } else {
+                    for(int i=0;i<run.length;++i) target[i]+=source[i];
+                }
+            }
+            return;
+        }
         const int nd=cell.active.dofs();
         const auto* trace=assembly_plan.mesh_trace.data()+cell.offset;
         for(std::size_t k=cell.coo_begin;k<cell.coo_end;++k) {
@@ -372,7 +392,7 @@ void FsiStepAssembly<Elastic>::assemble_phase(const std::vector<double>& x,Vec r
         if(j) add_entry(reduced.body,reduced.body,f.mass/solid_dt+f.damping+mesh_dt*f.stiffness);
     }
 #ifndef NDEBUG
-    if(coo_jacobian&&coo_cursor!=assembly_plan.coo_contributions) throw std::logic_error("FSI COO contribution count changed");
+    if(coo_jacobian&&coo_cursor!=assembly_plan.value_slots.size()) throw std::logic_error("FSI COO contribution count changed");
     if(options.residual_coo&&residual_cursor!=assembly_plan.residual_entries) throw std::logic_error("FSI residual COO contribution count changed");
 #endif
 }

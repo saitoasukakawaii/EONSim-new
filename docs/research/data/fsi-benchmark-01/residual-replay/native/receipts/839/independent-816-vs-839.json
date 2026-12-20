@@ -1,0 +1,1760 @@
+{
+  "schema": 1,
+  "status": "PASS_REFERENCE_AND_ACCEPTED_ENDPOINTS",
+  "baseline_sha256": "c752fdbcf201da0521c0d6d4464a840513fb12e967848334b640f13c0d7c7b3d",
+  "candidate_sha256": "b1e91aee62d3f1438a4c9a4872af440ffb5f58c20df1420c198649536dc76bce",
+  "identical_reference_files_verified": 28,
+  "field_summary": {
+    "fluid_velocity": {
+      "improved_steps": [
+        1,
+        2,
+        3
+      ],
+      "regressed_steps": [
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "equal_steps": []
+    },
+    "pressure": {
+      "improved_steps": [],
+      "regressed_steps": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "equal_steps": []
+    },
+    "wall_velocity": {
+      "improved_steps": [],
+      "regressed_steps": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "equal_steps": []
+    },
+    "wall_displacement": {
+      "improved_steps": [],
+      "regressed_steps": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "equal_steps": []
+    },
+    "ale_displacement": {
+      "improved_steps": [],
+      "regressed_steps": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "equal_steps": []
+    },
+    "interface_displacement": {
+      "improved_steps": [],
+      "regressed_steps": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "equal_steps": []
+    }
+  },
+  "steps": [
+    {
+      "step": 1,
+      "time": 0.0001,
+      "fields": {
+        "fluid_velocity": {
+          "baseline_absolute_rms": 0.010693919102765516,
+          "candidate_absolute_rms": 0.005451702345194779,
+          "baseline_relative_l2": 0.006444652782957555,
+          "candidate_relative_l2": 0.003285449268241579,
+          "absolute_rms_delta": -0.005242216757570737,
+          "absolute_rms_percent_change": -49.0205387491202,
+          "status": "improved"
+        },
+        "pressure": {
+          "baseline_absolute_rms": 6.702886468833375,
+          "candidate_absolute_rms": 8.260554185639569,
+          "baseline_relative_l2": 0.0006161085715147,
+          "candidate_relative_l2": 0.000759284565373214,
+          "absolute_rms_delta": 1.5576677168061934,
+          "absolute_rms_percent_change": 23.23876025722546,
+          "status": "regressed"
+        },
+        "wall_velocity": {
+          "baseline_absolute_rms": 0.0020221447725166292,
+          "candidate_absolute_rms": 0.0028225420909690846,
+          "baseline_relative_l2": 0.0015406668423862235,
+          "candidate_relative_l2": 0.002150487477404282,
+          "absolute_rms_delta": 0.0008003973184524554,
+          "absolute_rms_percent_change": 39.58160312410932,
+          "status": "regressed"
+        },
+        "wall_displacement": {
+          "baseline_absolute_rms": 1.0321363943054358e-07,
+          "candidate_absolute_rms": 1.4406725255986996e-07,
+          "baseline_relative_l2": 0.0015406668423863321,
+          "candidate_relative_l2": 0.002150487477404126,
+          "absolute_rms_delta": 4.085361312932638e-08,
+          "absolute_rms_percent_change": 39.581603124089376,
+          "status": "regressed"
+        },
+        "ale_displacement": {
+          "baseline_absolute_rms": 6.149545511247031e-08,
+          "candidate_absolute_rms": 9.157446185227154e-08,
+          "baseline_relative_l2": 0.0011708514669024781,
+          "candidate_relative_l2": 0.0017435449952267223,
+          "absolute_rms_delta": 3.007900673980123e-08,
+          "absolute_rms_percent_change": 48.91256871713384,
+          "status": "regressed"
+        },
+        "interface_displacement": {
+          "baseline_absolute_rms": 1.7159630818700354e-07,
+          "candidate_absolute_rms": 2.0084644829449404e-07,
+          "baseline_relative_l2": 0.0018667394292115507,
+          "candidate_relative_l2": 0.002184942020080286,
+          "absolute_rms_delta": 2.9250140107490498e-08,
+          "absolute_rms_percent_change": 17.045902919784297,
+          "status": "regressed"
+        }
+      },
+      "baseline_accepted": {
+        "stage_min_j": {
+          "lumen": 0.9994403001197961,
+          "wall": 0.9984737918054655
+        },
+        "endpoint_min_j": {
+          "lumen": 0.9991604501796947,
+          "wall": 0.9977102179704513
+        },
+        "residuals": {
+          "mesh": {
+            "rms": 6.926855927382026e-19,
+            "limit": 1e-12,
+            "fraction": 6.926855927382026e-07
+          },
+          "pressure": {
+            "rms": 1.893169070614925e-17,
+            "limit": 1e-12,
+            "fraction": 1.893169070614925e-05
+          },
+          "structure": {
+            "rms": 8.649067434297434e-15,
+            "limit": 1e-12,
+            "fraction": 0.008649067434297435
+          },
+          "velocity": {
+            "rms": 1.31573828807627e-14,
+            "limit": 2.550726228135585e-07,
+            "fraction": 5.158288935767085e-08
+          }
+        },
+        "interface_motion": {
+          "interface_all": {
+            "nodes": 7294,
+            "wall_displacement_max": 0.0006985167951712235,
+            "ale_displacement_max": 0.0006985167951712235,
+            "wall_speed_max": 13.685227007436215,
+            "ale_wall_displacement_jump_max": 0.0,
+            "fluid_wall_velocity_jump_max": 0.0,
+            "wall_axial_displacement_max": 3.2232625716255026e-05,
+            "ale_wall_velocity_jump_max": 0.0
+          },
+          "interface_without_rims": {
+            "nodes": 7166,
+            "wall_displacement_max": 0.0006012384578709405,
+            "ale_displacement_max": 0.0006012384578709405,
+            "wall_speed_max": 11.779365705226589,
+            "ale_wall_displacement_jump_max": 0.0,
+            "fluid_wall_velocity_jump_max": 0.0,
+            "wall_axial_displacement_max": 3.2232625716255026e-05,
+            "ale_wall_velocity_jump_max": 0.0
+          },
+          "inlet_rim": {
+            "nodes": 64,
+            "wall_displacement_max": 0.0006985167951712235,
+            "ale_displacement_max": 0.0006985167951712235,
+            "wall_speed_max": 13.685227007436215,
+            "ale_wall_displacement_jump_max": 0.0,
+            "fluid_wall_velocity_jump_max": 0.0,
+            "wall_axial_displacement_max": 0.0,
+            "ale_wall_velocity_jump_max": 0.0
+          },
+          "outlet_rim": {
+            "nodes": 64,
+            "wall_displacement_max": 9.466659120712772e-14,
+            "ale_displacement_max": 9.466659120712772e-14,
+            "wall_speed_max": 1.8546923991600526e-09,
+            "ale_wall_displacement_jump_max": 0.0,
+            "fluid_wall_velocity_jump_max": 0.0,
+            "wall_axial_displacement_max": 0.0,
+            "ale_wall_velocity_jump_max": 0.0
+          }
+        }
+      },
+      "candidate_accepted": {
+        "stage_min_j": {
+          "lumen": 0.9994346198628539,
+          "wall": 0.9984719838122562
+        },
+        "endpoint_min_j": {
+          "lumen": 0.9991519297942815,
+          "wall": 0.9977074956454328
+        },
+        "residuals": {
+          "mesh": {
+            "rms": 6.84501225336131e-19,
+            "limit": 1e-12,
+            "fraction": 6.84501225336131e-07
+          },
+          "pressure": {
+            "rms": 1.893574237602528e-17,
+            "limit": 1e-12,
+            "fraction": 1.893574237602528e-05
+          },
+          "structure": {
+            "rms": 8.742075165020097e-15,
+            "limit": 1e-12,
+            "fraction": 0.008742075165020097
+          },
+          "velocity": {
+            "rms": 1.285697247409744e-14,
+            "limit": 2.550726228135585e-07,
+            "fraction": 5.040514474771779e-08
+          }
+        },
+        "interface_motion": {
+          "interface_all": {
+            "nodes": 7294,
+            "wall_displacement_max": 0.0007009582578817759,
+            "ale_displacement_max": 0.0007009582578817759,
+            "wall_speed_max": 13.733059746255199,
+            "ale_wall_displacement_jump_max": 0.0,
+            "fluid_wall_velocity_jump_max": 0.0,
+            "wall_axial_displacement_max": 3.206182142203761e-05,
+            "ale_wall_velocity_jump_max": 0.0
+          },
+          "interface_without_rims": {
+            "nodes": 7166,
+            "wall_displacement_max": 0.0006040022901642258,
+            "ale_displacement_max": 0.0006040022901642258,
+            "wall_speed_max": 11.83351425627871,
+            "ale_wall_displacement_jump_max": 0.0,
+            "fluid_wall_velocity_jump_max": 0.0,
+            "wall_axial_displacement_max": 3.206182142203761e-05,
+            "ale_wall_velocity_jump_max": 0.0
+          },
+          "inlet_rim": {
+            "nodes": 64,
+            "wall_displacement_max": 0.0007009582578817759,
+            "ale_displacement_max": 0.0007009582578817759,
+            "wall_speed_max": 13.733059746255199,
+            "ale_wall_displacement_jump_max": 0.0,
+            "fluid_wall_velocity_jump_max": 0.0,
+            "wall_axial_displacement_max": 0.0,
+            "ale_wall_velocity_jump_max": 0.0
+          },
+          "outlet_rim": {
+            "nodes": 64,
+            "wall_displacement_max": 9.451476880102015e-14,
+            "ale_displacement_max": 9.451476880102015e-14,
+            "wall_speed_max": 1.8517179193669251e-09,
+            "ale_wall_displacement_jump_max": 0.0,
+            "fluid_wall_velocity_jump_max": 0.0,
+            "wall_axial_displacement_max": 0.0,
+            "ale_wall_velocity_jump_max": 0.0
+          }
+        }
+      }
+    },
+    {
+      "step": 2,
+      "time": 0.0002,
+      "fields": {
+        "fluid_velocity": {
+          "baseline_absolute_rms": 0.02317107435901105,
+          "candidate_absolute_rms": 0.01787767561371523,
+          "baseline_relative_l2": 0.006606558364462649,
+          "candidate_relative_l2": 0.005097299569840956,
+          "absolute_rms_delta": -0.005293398745295819,
+          "absolute_rms_percent_change": -22.84485675234674,
+          "status": "improved"
+        },
+        "pressure": {
+          "baseline_absolute_rms": 7.991894340445264,
+          "candidate_absolute_rms": 14.009584855038414,
+          "baseline_relative_l2": 0.0012324354184176426,
+          "candidate_relative_l2": 0.002160427532843821,
+          "absolute_rms_delta": 6.017690514593149,
+          "absolute_rms_percent_change": 75.29742334228453,
+          "status": "regressed"
+        },
+        "wall_velocity": {
+          "baseline_absolute_rms": 0.002788462744113164,
+          "candidate_absolute_rms": 0.009697375227579748,
+          "baseline_relative_l2": 0.0008092391701320591,
+          "candidate_relative_l2": 0.0028142731683229315,
+          "absolute_rms_delta": 0.006908912483466584,
+          "absolute_rms_percent_change": 247.767788831042,
+          "status": "regressed"
+        },
+        "wall_displacement": {
+          "baseline_absolute_rms": 2.8341441139261066e-07,
+          "candidate_absolute_rms": 7.689534178255724e-07,
+          "baseline_relative_l2": 0.000935122535714901,
+          "candidate_relative_l2": 0.002537152808815971,
+          "absolute_rms_delta": 4.855390064329617e-07,
+          "absolute_rms_percent_change": 171.31768425154294,
+          "status": "regressed"
+        },
+        "ale_displacement": {
+          "baseline_absolute_rms": 1.6090619938506603e-07,
+          "candidate_absolute_rms": 4.5058279655628585e-07,
+          "baseline_relative_l2": 0.000773317444193667,
+          "candidate_relative_l2": 0.0021655072207421825,
+          "absolute_rms_delta": 2.8967659717121985e-07,
+          "absolute_rms_percent_change": 180.02823898536826,
+          "status": "regressed"
+        },
+        "interface_displacement": {
+          "baseline_absolute_rms": 3.6427827398900066e-07,
+          "candidate_absolute_rms": 9.174345575966128e-07,
+          "baseline_relative_l2": 0.0010598216419131653,
+          "candidate_relative_l2": 0.0026691600037867733,
+          "absolute_rms_delta": 5.531562836076122e-07,
+          "absolute_rms_percent_change": 151.8499243861891,
+          "status": "regressed"
+        }
+      },
+      "baseline_accepted": {
+        "stage_min_j": {
+          "lumen": 0.9977456681781194,
+          "wall": 0.997942088803136
+        },
+        "endpoint_min_j": {
+          "lumen": 0.9970380910076113,
+          "wall": 0.9980358677678884
+        },
+        "residuals": {
+          "mesh": {
+            "rms": 3.250168125445547e-18,
+            "limit": 5.466646964060366e-11,
+            "fraction": 5.945450925975795e-08
+          },
+          "pressure": {
+            "rms": 1.815971583446408e-17,
+            "limit": 1.162488085372608e-10,
+            "fraction": 1.562142103903234e-07
+          },
+          "structure": {
+            "rms": 3.708915593626486e-14,
+            "limit": 2.074646446833913e-07,
+            "fraction": 1.7877338084696824e-07
+          },
+          "velocity": {
+            "rms": 1.477080541332596e-14,
+            "limit": 1.967763045798845e-07,
+            "fraction": 7.506394352135784e-08
+          }
+        },
+        "interface_motion": {
+          "interface_all": {
+            "nodes": 7294,
+            "wall_displacement_max": 0.002226909750384675,
+            "ale_displacement_max": 0.002226909750384675,
+            "wall_speed_max": 18.83885806756636,
+            "ale_wall_displacement_jump_max": 0.0,
+            "fluid_wall_velocity_jump_max": 0.0,
+            "wall_axial_displacement_max": 0.0001358641290375754,
+            "ale_wall_velocity_jump_max": 0.0
+          },
+          "interface_without_rims": {
+            "nodes": 7166,
+            "wall_displacement_max": 0.002095195012089051,
+            "ale_displacement_max": 0.002095195012089051,
+            "wall_speed_max": 18.83885806756636,
+            "ale_wall_displacement_jump_max": 0.0,
+            "fluid_wall_velocity_jump_max": 0.0,
+            "wall_axial_displacement_max": 0.0001358641290375754,
+            "ale_wall_velocity_jump_max": 0.0
+          },
+          "inlet_rim": {
+            "nodes": 64,
+            "wall_displacement_max": 0.002226909750384675,
+            "ale_displacement_max": 0.002226909750384675,
+            "wall_speed_max": 18.55522839395122,
+            "ale_wall_displacement_jump_max": 0.0,
+            "fluid_wall_velocity_jump_max": 0.0,
+            "wall_axial_displacement_max": 0.0,
+            "ale_wall_velocity_jump_max": 0.0
+          },
+          "outlet_rim": {
+            "nodes": 64,
+            "wall_displacement_max": 7.559272148410604e-13,
+            "ale_displacement_max": 7.559272148410604e-13,
+            "wall_speed_max": 1.1233263985362224e-08,
+            "ale_wall_displacement_jump_max": 0.0,
+            "fluid_wall_velocity_jump_max": 0.0,
+            "wall_axial_displacement_max": 0.0,
+            "ale_wall_velocity_jump_max": 0.0
+          }
+        }
+      },
+      "candidate_accepted": {
+        "stage_min_j": {
+          "lumen": 0.997737421234868,
+          "wall": 0.9979354675282703
+        },
+        "endpoint_min_j": {
+          "lumen": 0.997027332483984,
+          "wall": 0.9980326122384051
+        },
+        "residuals": {
+          "mesh": {
+            "rms": 3.249137682475311e-18,
+            "limit": 5.480059911525306e-11,
+            "fraction": 5.9290185416439255e-08
+          },
+          "pressure": {
+            "rms": 1.864804464850321e-17,
+            "limit": 1.164261995600651e-10,
+            "fraction": 1.6017051762376343e-07
+          },
+          "structure": {
+            "rms": 3.689200370875414e-14,
+            "limit": 2.080641683273644e-07,
+            "fraction": 1.773107018153598e-07
+          },
+          "velocity": {
+            "rms": 1.455634121353239e-14,
+            "limit": 1.967248960949992e-07,
+            "fraction": 7.399338620823609e-08
+          }
+        },
+        "interface_motion": {
+          "interface_all": {
+            "nodes": 7294,
+            "wall_displacement_max": 0.0022337761143902167,
+            "ale_displacement_max": 0.0022337761143902167,
+            "wall_speed_max": 18.89741917450103,
+            "ale_wall_displacement_jump_max": 0.0,
+            "fluid_wall_velocity_jump_max": 0.0,
+            "wall_axial_displacement_max": 0.00013574738919035095,
+            "ale_wall_velocity_jump_max": 0.0
+          },
+          "interface_without_rims": {
+            "nodes": 7166,
+            "wall_displacement_max": 0.0021015693845700826,
+            "ale_displacement_max": 0.0021015693845700826,
+            "wall_speed_max": 18.89741917450103,
+            "ale_wall_displacement_jump_max": 0.0,
+            "fluid_wall_velocity_jump_max": 0.0,
+            "wall_axial_displacement_max": 0.00013574738919035095,
+            "ale_wall_velocity_jump_max": 0.0
+          },
+          "inlet_rim": {
+            "nodes": 64,
+            "wall_displacement_max": 0.0022337761143902167,
+            "ale_displacement_max": 0.0022337761143902167,
+            "wall_speed_max": 18.57025214859961,
+            "ale_wall_displacement_jump_max": 0.0,
+            "fluid_wall_velocity_jump_max": 0.0,
+            "wall_axial_displacement_max": 0.0,
+            "ale_wall_velocity_jump_max": 0.0
+          },
+          "outlet_rim": {
+            "nodes": 64,
+            "wall_displacement_max": 7.552507407765666e-13,
+            "ale_displacement_max": 7.552507407765666e-13,
+            "wall_speed_max": 1.1225771986553804e-08,
+            "ale_wall_displacement_jump_max": 0.0,
+            "fluid_wall_velocity_jump_max": 0.0,
+            "wall_axial_displacement_max": 0.0,
+            "ale_wall_velocity_jump_max": 0.0
+          }
+        }
+      }
+    },
+    {
+      "step": 3,
+      "time": 0.00030000000000000003,
+      "fields": {
+        "fluid_velocity": {
+          "baseline_absolute_rms": 0.03509143085599305,
+          "candidate_absolute_rms": 0.03474758914306278,
+          "baseline_relative_l2": 0.006529510939004421,
+          "candidate_relative_l2": 0.006465531837237987,
+          "absolute_rms_delta": -0.0003438417129302679,
+          "absolute_rms_percent_change": -0.9798452344143878,
+          "status": "improved"
+        },
+        "pressure": {
+          "baseline_absolute_rms": 9.231058141206452,
+          "candidate_absolute_rms": 17.708421848055178,
+          "baseline_relative_l2": 0.0011647642965250918,
+          "candidate_relative_l2": 0.0022344282963993687,
+          "absolute_rms_delta": 8.477363706848726,
+          "absolute_rms_percent_change": 91.83523250716713,
+          "status": "regressed"
+        },
+        "wall_velocity": {
+          "baseline_absolute_rms": 0.004649086615671786,
+          "candidate_absolute_rms": 0.017920915351588386,
+          "baseline_relative_l2": 0.0009597082209572991,
+          "candidate_relative_l2": 0.0036994040360579486,
+          "absolute_rms_delta": 0.0132718287359166,
+          "absolute_rms_percent_change": 285.4717460237905,
+          "status": "regressed"
+        },
+        "wall_displacement": {
+          "baseline_absolute_rms": 4.843552977797144e-07,
+          "candidate_absolute_rms": 2.139800042027931e-06,
+          "baseline_relative_l2": 0.0006776419069601744,
+          "candidate_relative_l2": 0.002993707692762219,
+          "absolute_rms_delta": 1.6554447442482166e-06,
+          "absolute_rms_percent_change": 341.7831397399344,
+          "status": "regressed"
+        },
+        "ale_displacement": {
+          "baseline_absolute_rms": 2.6634594259961695e-07,
+          "candidate_absolute_rms": 1.2382786201741756e-06,
+          "baseline_relative_l2": 0.0005618407022884065,
+          "candidate_relative_l2": 0.0026120740672712535,
+          "absolute_rms_delta": 9.719326775745588e-07,
+          "absolute_rms_percent_change": 364.91364129229896,
+          "status": "regressed"
+        },
+        "interface_displacement": {
+          "baseline_absolute_rms": 5.787291316846684e-07,
+          "candidate_absolute_rms": 2.3695457446673894e-06,
+          "baseline_relative_l2": 0.0007652236673313994,
+          "candidate_relative_l2": 0.003133128065223897,
+          "absolute_rms_delta": 1.7908166129827208e-06,
+          "absolute_rms_percent_change": 309.43951409007025,
+          "status": "regressed"
+        }
+      },
+      "baseline_accepted": {
+        "stage_min_j": {
+          "lumen": 0.9948024938541958,
+          "wall": 0.9988285493678163
+        },
+        "endpoint_min_j": {
+          "lumen": 0.9936846952774896,
+          "wall": 0.9991000076738741
+        },
+        "residuals": {
+          "mesh": {
+            "rms": 6.111741970622554e-18,
+            "limit": 1.055363296173599e-10,
+            "fraction": 5.791126139009879e-08
+          },
+          "pressure": {
+            "rms": 1.881896291448972e-17,
+            "limit": 3.405445498065798e-11,
+            "fraction": 5.526138334963337e-07
+          },
+          "structure": {
+            "rms": 8.373732757094795e-14,
+            "limit": 1.278356530569556e-07,
+            "fraction": 6.550389157369096e-07
+          },
+          "velocity": {
+            "rms": 1.528795898891263e-14,
+            "limit": 1.142862035699653e-07,
+            "fraction": 1.3376906845587392e-07
+          }
+        },
+        "interface_motion": {
+          "interface_all": {
+            "nodes": 7294,
+            "wall_displacement_max": 0.004501694116263977,
+            "ale_displacement_max": 0.004501694116263977,
+            "wall_speed_max": 27.509219263855666,
+            "ale_wall_displacement_jump_max": 0.0,
+            "fluid_wall_velocity_jump_max": 0.0,
+            "wall_axial_displacement_max": 0.0004732009755446256,
+            "ale_wall_velocity_jump_max": 0.0
+          },
+          "interface_without_rims": {
+            "nodes": 7166,
+            "wall_displacement_max": 0.004343074270129089,
+            "ale_displacement_max": 0.004343074270129089,
+            "wall_speed_max": 26.3437821246481,
+            "ale_wall_displacement_jump_max": 0.0,
+            "fluid_wall_velocity_jump_max": 0.0,
+            "wall_axial_displacement_max": 0.0004732009755446256,
+            "ale_wall_velocity_jump_max": 0.0
+          },
+          "inlet_rim": {
+            "nodes": 64,
+            "wall_displacement_max": 0.004501694116263977,
+            "ale_displacement_max": 0.004501694116263977,
+            "wall_speed_max": 27.509219263855666,
+            "ale_wall_displacement_jump_max": 0.0,
+            "fluid_wall_velocity_jump_max": 0.0,
+            "wall_axial_displacement_max": 0.0,
+            "ale_wall_velocity_jump_max": 0.0
+          },
+          "outlet_rim": {
+            "nodes": 64,
+            "wall_displacement_max": 2.9174598152424392e-12,
+            "ale_displacement_max": 2.9174598152424392e-12,
+            "wall_speed_max": 3.193223760261915e-08,
+            "ale_wall_displacement_jump_max": 0.0,
+            "fluid_wall_velocity_jump_max": 0.0,
+            "wall_axial_displacement_max": 0.0,
+            "ale_wall_velocity_jump_max": 0.0
+          }
+        }
+      },
+      "candidate_accepted": {
+        "stage_min_j": {
+          "lumen": 0.9947834241935924,
+          "wall": 0.9988332161821356
+        },
+        "endpoint_min_j": {
+          "lumen": 0.9936614700483981,
+          "wall": 0.9990841834877375
+        },
+        "residuals": {
+          "mesh": {
+            "rms": 5.969783465513875e-18,
+            "limit": 1.058160571930609e-10,
+            "fraction": 5.6416612221924244e-08
+          },
+          "pressure": {
+            "rms": 1.889812992854337e-17,
+            "limit": 3.400265216167832e-11,
+            "fraction": 5.557839970448525e-07
+          },
+          "structure": {
+            "rms": 8.393839114099844e-14,
+            "limit": 1.281697057794117e-07,
+            "fraction": 6.54900396552847e-07
+          },
+          "velocity": {
+            "rms": 1.441560175326604e-14,
+            "limit": 1.143394741422156e-07,
+            "fraction": 1.260772087803718e-07
+          }
+        },
+        "interface_motion": {
+          "interface_all": {
+            "nodes": 7294,
+            "wall_displacement_max": 0.004514403849395522,
+            "ale_displacement_max": 0.004514403849395522,
+            "wall_speed_max": 27.612094852289253,
+            "ale_wall_displacement_jump_max": 0.0,
+            "fluid_wall_velocity_jump_max": 0.0,
+            "wall_axial_displacement_max": 0.0004754431892052488,
+            "ale_wall_velocity_jump_max": 0.0
+          },
+          "interface_without_rims": {
+            "nodes": 7166,
+            "wall_displacement_max": 0.004357427902488818,
+            "ale_displacement_max": 0.004357427902488818,
+            "wall_speed_max": 26.4207588751263,
+            "ale_wall_displacement_jump_max": 0.0,
+            "fluid_wall_velocity_jump_max": 0.0,
+            "wall_axial_displacement_max": 0.0004754431892052488,
+            "ale_wall_velocity_jump_max": 0.0
+          },
+          "inlet_rim": {
+            "nodes": 64,
+            "wall_displacement_max": 0.004514403849395522,
+            "ale_displacement_max": 0.004514403849395522,
+            "wall_speed_max": 27.612094852289253,
+            "ale_wall_displacement_jump_max": 0.0,
+            "fluid_wall_velocity_jump_max": 0.0,
+            "wall_axial_displacement_max": 0.0,
+            "ale_wall_velocity_jump_max": 0.0
+          },
+          "outlet_rim": {
+            "nodes": 64,
+            "wall_displacement_max": 2.9211331870267036e-12,
+            "ale_displacement_max": 2.9211331870267036e-12,
+            "wall_speed_max": 3.1974067610248113e-08,
+            "ale_wall_displacement_jump_max": 0.0,
+            "fluid_wall_velocity_jump_max": 0.0,
+            "wall_axial_displacement_max": 0.0,
+            "ale_wall_velocity_jump_max": 0.0
+          }
+        }
+      }
+    },
+    {
+      "step": 4,
+      "time": 0.0004,
+      "fields": {
+        "fluid_velocity": {
+          "baseline_absolute_rms": 0.04776098797379402,
+          "candidate_absolute_rms": 0.05611670914847252,
+          "baseline_relative_l2": 0.006599819672765877,
+          "candidate_relative_l2": 0.0077544493261358285,
+          "absolute_rms_delta": 0.008355721174678497,
+          "absolute_rms_percent_change": 17.494866687563494,
+          "status": "regressed"
+        },
+        "pressure": {
+          "baseline_absolute_rms": 10.642106504826941,
+          "candidate_absolute_rms": 23.4387889954821,
+          "baseline_relative_l2": 0.001428136641994402,
+          "candidate_relative_l2": 0.0031454104874105776,
+          "absolute_rms_delta": 12.796682490655158,
+          "absolute_rms_percent_change": 120.24576605064951,
+          "status": "regressed"
+        },
+        "wall_velocity": {
+          "baseline_absolute_rms": 0.008714710803800946,
+          "candidate_absolute_rms": 0.026765400806150506,
+          "baseline_relative_l2": 0.0014888104042007546,
+          "candidate_relative_l2": 0.004572567935980155,
+          "absolute_rms_delta": 0.01805069000234956,
+          "absolute_rms_percent_change": 207.1289616917259,
+          "status": "regressed"
+        },
+        "wall_displacement": {
+          "baseline_absolute_rms": 9.467480724435152e-07,
+          "candidate_absolute_rms": 4.3541679202437094e-06,
+          "baseline_relative_l2": 0.0007593578770043322,
+          "candidate_relative_l2": 0.0034923458565941676,
+          "absolute_rms_delta": 3.407419847800194e-06,
+          "absolute_rms_percent_change": 359.907767121806,
+          "status": "regressed"
+        },
+        "ale_displacement": {
+          "baseline_absolute_rms": 5.246329451439269e-07,
+          "candidate_absolute_rms": 2.5962331077610643e-06,
+          "baseline_relative_l2": 0.0006180274252299401,
+          "candidate_relative_l2": 0.0030584111763055748,
+          "absolute_rms_delta": 2.0716001626171374e-06,
+          "absolute_rms_percent_change": 394.86657896576014,
+          "status": "regressed"
+        },
+        "interface_displacement": {
+          "baseline_absolute_rms": 1.0842761487722764e-06,
+          "candidate_absolute_rms": 4.752354791650097e-06,
+          "baseline_relative_l2": 0.0008171926429024396,
+          "candidate_relative_l2": 0.0035817345761926,
+          "absolute_rms_delta": 3.668078642877821e-06,
+          "absolute_rms_percent_change": 338.29745743565223,
+          "status": "regressed"
+        }
+      },
+      "baseline_accepted": {
+        "stage_min_j": {
+          "lumen": 0.9908839770921597,
+          "wall": 0.9983496216560158
+        },
+        "endpoint_min_j": {
+          "lumen": 0.9894836179994965,
+          "wall": 0.9979736341522671
+        },
+        "residuals": {
+          "mesh": {
+            "rms": 1.085645860052675e-17,
+            "limit": 1.554724150975053e-10,
+            "fraction": 6.982884130099908e-08
+          },
+          "pressure": {
+            "rms": 1.988779679770334e-17,
+            "limit": 9.017424324194911e-11,
+            "fraction": 2.205485300757315e-07
+          },
+          "structure": {
+            "rms": 1.490703288159085e-13,
+            "limit": 1.176957961978425e-07,
+            "fraction": 1.266573094635653e-06
+          },
+          "velocity": {
+            "rms": 1.698321045400339e-14,
+            "limit": 1.432799778801701e-07,
+            "fraction": 1.1853163788318714e-07
+          }
+        },
+        "interface_motion": {
+          "interface_all": {
+            "nodes": 7294,
+            "wall_displacement_max": 0.007503135211598315,
+            "ale_displacement_max": 0.007503135211598315,
+            "wall_speed_max": 32.88002446590294,
+            "ale_wall_displacement_jump_max": 0.0,
+            "fluid_wall_velocity_jump_max": 0.0,
+            "wall_axial_displacement_max": 0.000945222535806745,
+            "ale_wall_velocity_jump_max": 0.0
+          },
+          "interface_without_rims": {
+            "nodes": 7166,
+            "wall_displacement_max": 0.007287633515966585,
+            "ale_displacement_max": 0.007287633515966585,
+            "wall_speed_max": 32.88002446590294,
+            "ale_wall_displacement_jump_max": 0.0,
+            "fluid_wall_velocity_jump_max": 0.0,
+            "wall_axial_displacement_max": 0.000945222535806745,
+            "ale_wall_velocity_jump_max": 0.0
+          },
+          "inlet_rim": {
+            "nodes": 64,
+            "wall_displacement_max": 0.007503135211598315,
+            "ale_displacement_max": 0.007503135211598315,
+            "wall_speed_max": 32.784541793984005,
+            "ale_wall_displacement_jump_max": 0.0,
+            "fluid_wall_velocity_jump_max": 0.0,
+            "wall_axial_displacement_max": 0.0,
+            "ale_wall_velocity_jump_max": 0.0
+          },
+          "outlet_rim": {
+            "nodes": 64,
+            "wall_displacement_max": 7.446926539002376e-12,
+            "ale_displacement_max": 7.446926539002376e-12,
+            "wall_speed_max": 5.861951473499278e-08,
+            "ale_wall_displacement_jump_max": 0.0,
+            "fluid_wall_velocity_jump_max": 0.0,
+            "wall_axial_displacement_max": 0.0,
+            "ale_wall_velocity_jump_max": 0.0
+          }
+        }
+      },
+      "candidate_accepted": {
+        "stage_min_j": {
+          "lumen": 0.9908488130983695,
+          "wall": 0.9983294089335218
+        },
+        "endpoint_min_j": {
+          "lumen": 0.9894424846233562,
+          "wall": 0.9979512257847308
+        },
+        "residuals": {
+          "mesh": {
+            "rms": 1.130571850148644e-17,
+            "limit": 1.558697084865368e-10,
+            "fraction": 7.253313431623546e-08
+          },
+          "pressure": {
+            "rms": 2.062981184836945e-17,
+            "limit": 9.043201105465977e-11,
+            "fraction": 2.2812510313300658e-07
+          },
+          "structure": {
+            "rms": 1.444280641931762e-13,
+            "limit": 1.181008690146588e-07,
+            "fraction": 1.2229212655094828e-06
+          },
+          "velocity": {
+            "rms": 1.623166905493745e-14,
+            "limit": 1.433795256012229e-07,
+            "fraction": 1.132077190719831e-07
+          }
+        },
+        "interface_motion": {
+          "interface_all": {
+            "nodes": 7294,
+            "wall_displacement_max": 0.0075248061929998646,
+            "ale_displacement_max": 0.0075248061929998646,
+            "wall_speed_max": 32.98210692749622,
+            "ale_wall_displacement_jump_max": 0.0,
+            "fluid_wall_velocity_jump_max": 0.0,
+            "wall_axial_displacement_max": 0.0009491166716292003,
+            "ale_wall_velocity_jump_max": 0.0
+          },
+          "interface_without_rims": {
+            "nodes": 7166,
+            "wall_displacement_max": 0.007317718102669759,
+            "ale_displacement_max": 0.007317718102669759,
+            "wall_speed_max": 32.98210692749622,
+            "ale_wall_displacement_jump_max": 0.0,
+            "fluid_wall_velocity_jump_max": 0.0,
+            "wall_axial_displacement_max": 0.0009491166716292003,
+            "ale_wall_velocity_jump_max": 0.0
+          },
+          "inlet_rim": {
+            "nodes": 64,
+            "wall_displacement_max": 0.0075248061929998646,
+            "ale_displacement_max": 0.0075248061929998646,
+            "wall_speed_max": 32.90685845236579,
+            "ale_wall_displacement_jump_max": 0.0,
+            "fluid_wall_velocity_jump_max": 0.0,
+            "wall_axial_displacement_max": 0.0,
+            "ale_wall_velocity_jump_max": 0.0
+          },
+          "outlet_rim": {
+            "nodes": 64,
+            "wall_displacement_max": 7.457854770828279e-12,
+            "ale_displacement_max": 7.457854770828279e-12,
+            "wall_speed_max": 5.872175341722039e-08,
+            "ale_wall_displacement_jump_max": 0.0,
+            "fluid_wall_velocity_jump_max": 0.0,
+            "wall_axial_displacement_max": 0.0,
+            "ale_wall_velocity_jump_max": 0.0
+          }
+        }
+      }
+    },
+    {
+      "step": 5,
+      "time": 0.0005,
+      "fields": {
+        "fluid_velocity": {
+          "baseline_absolute_rms": 0.06029558467406868,
+          "candidate_absolute_rms": 0.07813458511409827,
+          "baseline_relative_l2": 0.006855298124282761,
+          "candidate_relative_l2": 0.008883500801421836,
+          "absolute_rms_delta": 0.017839000440029583,
+          "absolute_rms_percent_change": 29.5859150159325,
+          "status": "regressed"
+        },
+        "pressure": {
+          "baseline_absolute_rms": 13.036140244416059,
+          "candidate_absolute_rms": 24.878904632119877,
+          "baseline_relative_l2": 0.001437113470358243,
+          "candidate_relative_l2": 0.0027426683285255607,
+          "absolute_rms_delta": 11.842764387703818,
+          "absolute_rms_percent_change": 90.84563502434385,
+          "status": "regressed"
+        },
+        "wall_velocity": {
+          "baseline_absolute_rms": 0.014189943957386921,
+          "candidate_absolute_rms": 0.035370510608754936,
+          "baseline_relative_l2": 0.0019816179145606015,
+          "candidate_relative_l2": 0.004939472465849801,
+          "absolute_rms_delta": 0.021180566651368013,
+          "absolute_rms_percent_change": 149.26462511038991,
+          "status": "regressed"
+        },
+        "wall_displacement": {
+          "baseline_absolute_rms": 1.9454584585084126e-06,
+          "candidate_absolute_rms": 7.42066686441715e-06,
+          "baseline_relative_l2": 0.0010279172818728139,
+          "candidate_relative_l2": 0.003920840190442102,
+          "absolute_rms_delta": 5.475208405908737e-06,
+          "absolute_rms_percent_change": 281.43538002382184,
+          "status": "regressed"
+        },
+        "ale_displacement": {
+          "baseline_absolute_rms": 1.0938556777150039e-06,
+          "candidate_absolute_rms": 4.552175262071418e-06,
+          "baseline_relative_l2": 0.0008329988759828853,
+          "candidate_relative_l2": 0.0034665970601384555,
+          "absolute_rms_delta": 3.458319584356414e-06,
+          "absolute_rms_percent_change": 316.1586720087816,
+          "status": "regressed"
+        },
+        "interface_displacement": {
+          "baseline_absolute_rms": 2.1636752454948727e-06,
+          "candidate_absolute_rms": 8.027800918612093e-06,
+          "baseline_relative_l2": 0.0010740238896952325,
+          "candidate_relative_l2": 0.003984909466547368,
+          "absolute_rms_delta": 5.864125673117221e-06,
+          "absolute_rms_percent_change": 271.0261480010595,
+          "status": "regressed"
+        }
+      },
+      "baseline_accepted": {
+        "stage_min_j": {
+          "lumen": 0.9865964373256,
+          "wall": 0.9978669560870262
+        },
+        "endpoint_min_j": {
+          "lumen": 0.9851528469886525,
+          "wall": 0.9978119247070526
+        },
+        "residuals": {
+          "mesh": {
+            "rms": 1.739210473055719e-17,
+            "limit": 2.031495056910483e-10,
+            "fraction": 8.561234087867912e-08
+          },
+          "pressure": {
+            "rms": 2.074913036121292e-17,
+            "limit": 4.925402030895157e-11,
+            "fraction": 4.212677509584311e-07
+          },
+          "structure": {
+            "rms": 2.200615486746333e-13,
+            "limit": 1.460862089307219e-07,
+            "fraction": 1.5063814050989064e-06
+          },
+          "velocity": {
+            "rms": 1.934130301883778e-14,
+            "limit": 1.160633095992436e-07,
+            "fraction": 1.6664442092528292e-07
+          }
+        },
+        "interface_motion": {
+          "interface_all": {
+            "nodes": 7294,
+            "wall_displacement_max": 0.010842479498488317,
+            "ale_displacement_max": 0.010842479498488317,
+            "wall_speed_max": 34.04595836904761,
+            "ale_wall_displacement_jump_max": 0.0,
+            "fluid_wall_velocity_jump_max": 0.0,
+            "wall_axial_displacement_max": 0.0014855202444554417,
+            "ale_wall_velocity_jump_max": 0.0
+          },
+          "interface_without_rims": {
+            "nodes": 7166,
+            "wall_displacement_max": 0.010611494647733255,
+            "ale_displacement_max": 0.010611494647733255,
+            "wall_speed_max": 33.76918831853361,
+            "ale_wall_displacement_jump_max": 0.0,
+            "fluid_wall_velocity_jump_max": 0.0,
+            "wall_axial_displacement_max": 0.0014855202444554417,
+            "ale_wall_velocity_jump_max": 0.0
+          },
+          "inlet_rim": {
+            "nodes": 64,
+            "wall_displacement_max": 0.010842479498488317,
+            "ale_displacement_max": 0.010842479498488317,
+            "wall_speed_max": 34.04595836904761,
+            "ale_wall_displacement_jump_max": 0.0,
+            "fluid_wall_velocity_jump_max": 0.0,
+            "wall_axial_displacement_max": 0.0,
+            "ale_wall_velocity_jump_max": 0.0
+          },
+          "outlet_rim": {
+            "nodes": 64,
+            "wall_displacement_max": 1.48473859786675e-11,
+            "ale_displacement_max": 1.48473859786675e-11,
+            "wall_speed_max": 8.933031489145589e-08,
+            "ale_wall_displacement_jump_max": 0.0,
+            "fluid_wall_velocity_jump_max": 0.0,
+            "wall_axial_displacement_max": 0.0,
+            "ale_wall_velocity_jump_max": 0.0
+          }
+        }
+      },
+      "candidate_accepted": {
+        "stage_min_j": {
+          "lumen": 0.986543704734414,
+          "wall": 0.9978469381932904
+        },
+        "endpoint_min_j": {
+          "lumen": 0.9850943147899445,
+          "wall": 0.9977930981304547
+        },
+        "residuals": {
+          "mesh": {
+            "rms": 1.711529083236118e-17,
+            "limit": 2.037369696035724e-10,
+            "fraction": 8.400679987369889e-08
+          },
+          "pressure": {
+            "rms": 2.109000898438241e-17,
+            "limit": 4.928890511080093e-11,
+            "fraction": 4.278855238713925e-07
+          },
+          "structure": {
+            "rms": 2.262377199489252e-13,
+            "limit": 1.467216700671908e-07,
+            "fraction": 1.5419516411264961e-06
+          },
+          "velocity": {
+            "rms": 1.888414754296756e-14,
+            "limit": 1.16168381392489e-07,
+            "fraction": 1.6255841147657187e-07
+          }
+        },
+        "interface_motion": {
+          "interface_all": {
+            "nodes": 7294,
+            "wall_displacement_max": 0.010872338459149243,
+            "ale_displacement_max": 0.010872338459149243,
+            "wall_speed_max": 34.12000130274021,
+            "ale_wall_displacement_jump_max": 0.0,
+            "fluid_wall_velocity_jump_max": 0.0,
+            "wall_axial_displacement_max": 0.0014943893686174164,
+            "ale_wall_velocity_jump_max": 0.0
+          },
+          "interface_without_rims": {
+            "nodes": 7166,
+            "wall_displacement_max": 0.010654318548631227,
+            "ale_displacement_max": 0.010654318548631227,
+            "wall_speed_max": 33.877911306975825,
+            "ale_wall_displacement_jump_max": 0.0,
+            "fluid_wall_velocity_jump_max": 0.0,
+            "wall_axial_displacement_max": 0.0014943893686174164,
+            "ale_wall_velocity_jump_max": 0.0
+          },
+          "inlet_rim": {
+            "nodes": 64,
+            "wall_displacement_max": 0.010872338459149243,
+            "ale_displacement_max": 0.010872338459149243,
+            "wall_speed_max": 34.12000130274021,
+            "ale_wall_displacement_jump_max": 0.0,
+            "fluid_wall_velocity_jump_max": 0.0,
+            "wall_axial_displacement_max": 0.0,
+            "ale_wall_velocity_jump_max": 0.0
+          },
+          "outlet_rim": {
+            "nodes": 64,
+            "wall_displacement_max": 1.487399214605345e-11,
+            "ale_displacement_max": 1.487399214605345e-11,
+            "wall_speed_max": 8.954017307915206e-08,
+            "ale_wall_displacement_jump_max": 0.0,
+            "fluid_wall_velocity_jump_max": 0.0,
+            "wall_axial_displacement_max": 0.0,
+            "ale_wall_velocity_jump_max": 0.0
+          }
+        }
+      }
+    },
+    {
+      "step": 6,
+      "time": 0.0006000000000000001,
+      "fields": {
+        "fluid_velocity": {
+          "baseline_absolute_rms": 0.07306908098870182,
+          "candidate_absolute_rms": 0.09908439456315293,
+          "baseline_relative_l2": 0.007084345346222429,
+          "candidate_relative_l2": 0.009606636076554372,
+          "absolute_rms_delta": 0.02601531357445111,
+          "absolute_rms_percent_change": 35.6037235208606,
+          "status": "regressed"
+        },
+        "pressure": {
+          "baseline_absolute_rms": 13.760468796205581,
+          "candidate_absolute_rms": 25.872881944459944,
+          "baseline_relative_l2": 0.0016406712901467905,
+          "candidate_relative_l2": 0.0030848436363837906,
+          "absolute_rms_delta": 12.112413148254364,
+          "absolute_rms_percent_change": 88.02325943716637,
+          "status": "regressed"
+        },
+        "wall_velocity": {
+          "baseline_absolute_rms": 0.019142140493346168,
+          "candidate_absolute_rms": 0.041533978102312644,
+          "baseline_relative_l2": 0.0023832172524744857,
+          "candidate_relative_l2": 0.005171025320378146,
+          "absolute_rms_delta": 0.022391837608966476,
+          "absolute_rms_percent_change": 116.97666526243451,
+          "status": "regressed"
+        },
+        "wall_displacement": {
+          "baseline_absolute_rms": 3.4977424566103082e-06,
+          "candidate_absolute_rms": 1.1188261421228024e-05,
+          "baseline_relative_l2": 0.0013234854890115356,
+          "candidate_relative_l2": 0.004233445378540797,
+          "absolute_rms_delta": 7.690518964617715e-06,
+          "absolute_rms_percent_change": 219.870932752169,
+          "status": "regressed"
+        },
+        "ale_displacement": {
+          "baseline_absolute_rms": 2.0012771027380143e-06,
+          "candidate_absolute_rms": 7.040528751187937e-06,
+          "baseline_relative_l2": 0.0010799498471260652,
+          "candidate_relative_l2": 0.0037992829369454103,
+          "absolute_rms_delta": 5.039251648449922e-06,
+          "absolute_rms_percent_change": 251.801794042192,
+          "status": "regressed"
+        },
+        "interface_displacement": {
+          "baseline_absolute_rms": 3.786450982490432e-06,
+          "candidate_absolute_rms": 1.2005032049198574e-05,
+          "baseline_relative_l2": 0.0013556228903170492,
+          "candidate_relative_l2": 0.004298034312378556,
+          "absolute_rms_delta": 8.218581066708142e-06,
+          "absolute_rms_percent_change": 217.05235601129056,
+          "status": "regressed"
+        }
+      },
+      "baseline_accepted": {
+        "stage_min_j": {
+          "lumen": 0.9821522155482965,
+          "wall": 0.9984001096314814
+        },
+        "endpoint_min_j": {
+          "lumen": 0.9806518998281207,
+          "wall": 0.9986924922753269
+        },
+        "residuals": {
+          "mesh": {
+            "rms": 2.413374851897651e-17,
+            "limit": 2.303013097373091e-10,
+            "fraction": 1.047920593526126e-07
+          },
+          "pressure": {
+            "rms": 2.166418420302506e-17,
+            "limit": 4.139112277311248e-11,
+            "fraction": 5.234017043166085e-07
+          },
+          "structure": {
+            "rms": 3.20839263868929e-13,
+            "limit": 9.825263477354391e-08,
+            "fraction": 3.265452011627072e-06
+          },
+          "velocity": {
+            "rms": 2.130861843979157e-14,
+            "limit": 1.065429493066316e-07,
+            "fraction": 2.0000026823422325e-07
+          }
+        },
+        "interface_motion": {
+          "interface_all": {
+            "nodes": 7294,
+            "wall_displacement_max": 0.014398832539979109,
+            "ale_displacement_max": 0.014398832539979109,
+            "wall_speed_max": 37.308526902288584,
+            "ale_wall_displacement_jump_max": 0.0,
+            "fluid_wall_velocity_jump_max": 0.0,
+            "wall_axial_displacement_max": 0.0020897067153866264,
+            "ale_wall_velocity_jump_max": 0.0
+          },
+          "interface_without_rims": {
+            "nodes": 7166,
+            "wall_displacement_max": 0.014131651909476966,
+            "ale_displacement_max": 0.014131651909476966,
+            "wall_speed_max": 36.745242428994636,
+            "ale_wall_displacement_jump_max": 0.0,
+            "fluid_wall_velocity_jump_max": 0.0,
+            "wall_axial_displacement_max": 0.0020897067153866264,
+            "ale_wall_velocity_jump_max": 0.0
+          },
+          "inlet_rim": {
+            "nodes": 64,
+            "wall_displacement_max": 0.014398832539979109,
+            "ale_displacement_max": 0.014398832539979109,
+            "wall_speed_max": 37.308526902288584,
+            "ale_wall_displacement_jump_max": 0.0,
+            "fluid_wall_velocity_jump_max": 0.0,
+            "wall_axial_displacement_max": 0.0,
+            "ale_wall_velocity_jump_max": 0.0
+          },
+          "outlet_rim": {
+            "nodes": 64,
+            "wall_displacement_max": 2.6530315975242196e-11,
+            "ale_displacement_max": 2.6530315975242196e-11,
+            "wall_speed_max": 1.4386693605276857e-07,
+            "ale_wall_displacement_jump_max": 0.0,
+            "fluid_wall_velocity_jump_max": 0.0,
+            "wall_axial_displacement_max": 0.0,
+            "ale_wall_velocity_jump_max": 0.0
+          }
+        }
+      },
+      "candidate_accepted": {
+        "stage_min_j": {
+          "lumen": 0.9820826492461189,
+          "wall": 0.9983803393299344
+        },
+        "endpoint_min_j": {
+          "lumen": 0.9805768164742078,
+          "wall": 0.9986722328163398
+        },
+        "residuals": {
+          "mesh": {
+            "rms": 2.417396269267366e-17,
+            "limit": 2.309335971145431e-10,
+            "fraction": 1.046792800818989e-07
+          },
+          "pressure": {
+            "rms": 2.191787274876037e-17,
+            "limit": 4.145476477386639e-11,
+            "fraction": 5.287178173201859e-07
+          },
+          "structure": {
+            "rms": 3.147289214912903e-13,
+            "limit": 9.860302453750569e-08,
+            "fraction": 3.1918789810709777e-06
+          },
+          "velocity": {
+            "rms": 2.036487536746661e-14,
+            "limit": 1.066485500686393e-07,
+            "fraction": 1.9095313864426398e-07
+          }
+        },
+        "interface_motion": {
+          "interface_all": {
+            "nodes": 7294,
+            "wall_displacement_max": 0.014437875109851643,
+            "ale_displacement_max": 0.014437875109851643,
+            "wall_speed_max": 37.4372046687373,
+            "ale_wall_displacement_jump_max": 0.0,
+            "fluid_wall_velocity_jump_max": 0.0,
+            "wall_axial_displacement_max": 0.0021012916781865745,
+            "ale_wall_velocity_jump_max": 0.0
+          },
+          "interface_without_rims": {
+            "nodes": 7166,
+            "wall_displacement_max": 0.014185817742426967,
+            "ale_displacement_max": 0.014185817742426967,
+            "wall_speed_max": 36.8407874612405,
+            "ale_wall_displacement_jump_max": 0.0,
+            "fluid_wall_velocity_jump_max": 0.0,
+            "wall_axial_displacement_max": 0.0021012916781865745,
+            "ale_wall_velocity_jump_max": 0.0
+          },
+          "inlet_rim": {
+            "nodes": 64,
+            "wall_displacement_max": 0.014437875109851643,
+            "ale_displacement_max": 0.014437875109851643,
+            "wall_speed_max": 37.4372046687373,
+            "ale_wall_displacement_jump_max": 0.0,
+            "fluid_wall_velocity_jump_max": 0.0,
+            "wall_axial_displacement_max": 0.0,
+            "ale_wall_velocity_jump_max": 0.0
+          },
+          "outlet_rim": {
+            "nodes": 64,
+            "wall_displacement_max": 2.6584374419998686e-11,
+            "ale_displacement_max": 2.6584374419998686e-11,
+            "wall_speed_max": 1.442056294437756e-07,
+            "ale_wall_displacement_jump_max": 0.0,
+            "fluid_wall_velocity_jump_max": 0.0,
+            "wall_axial_displacement_max": 0.0,
+            "ale_wall_velocity_jump_max": 0.0
+          }
+        }
+      }
+    },
+    {
+      "step": 7,
+      "time": 0.0007,
+      "fields": {
+        "fluid_velocity": {
+          "baseline_absolute_rms": 0.0860935918968075,
+          "candidate_absolute_rms": 0.11990884189355983,
+          "baseline_relative_l2": 0.007305451081432863,
+          "candidate_relative_l2": 0.010174836005618528,
+          "absolute_rms_delta": 0.033815249996752325,
+          "absolute_rms_percent_change": 39.277313504684024,
+          "status": "regressed"
+        },
+        "pressure": {
+          "baseline_absolute_rms": 15.56062328922606,
+          "candidate_absolute_rms": 29.353271500719448,
+          "baseline_relative_l2": 0.0017073078978717474,
+          "candidate_relative_l2": 0.003220633989401355,
+          "absolute_rms_delta": 13.792648211493388,
+          "absolute_rms_percent_change": 88.63814742590169,
+          "status": "regressed"
+        },
+        "wall_velocity": {
+          "baseline_absolute_rms": 0.02263761733258604,
+          "candidate_absolute_rms": 0.046053844810092656,
+          "baseline_relative_l2": 0.002679772812934714,
+          "candidate_relative_l2": 0.0054517151447538055,
+          "absolute_rms_delta": 0.023416227477506615,
+          "absolute_rms_percent_change": 103.43945271925678,
+          "status": "regressed"
+        },
+        "wall_displacement": {
+          "baseline_absolute_rms": 5.473140141992145e-06,
+          "candidate_absolute_rms": 1.5442415452904567e-05,
+          "baseline_relative_l2": 0.0015847433588912288,
+          "candidate_relative_l2": 0.004471339066666437,
+          "absolute_rms_delta": 9.969275310912423e-06,
+          "absolute_rms_percent_change": 182.1490963555658,
+          "status": "regressed"
+        },
+        "ale_displacement": {
+          "baseline_absolute_rms": 3.2105565251276423e-06,
+          "candidate_absolute_rms": 1.000180949356808e-05,
+          "baseline_relative_l2": 0.0013027271916087359,
+          "candidate_relative_l2": 0.004058370905662071,
+          "absolute_rms_delta": 6.791252968440437e-06,
+          "absolute_rms_percent_change": 211.52883979111493,
+          "status": "regressed"
+        },
+        "interface_displacement": {
+          "baseline_absolute_rms": 5.856468099736981e-06,
+          "candidate_absolute_rms": 1.655008521627104e-05,
+          "baseline_relative_l2": 0.001602137139462472,
+          "candidate_relative_l2": 0.004527559227625172,
+          "absolute_rms_delta": 1.069361711653406e-05,
+          "absolute_rms_percent_change": 182.59498616605322,
+          "status": "regressed"
+        }
+      },
+      "baseline_accepted": {
+        "stage_min_j": {
+          "lumen": 0.9776429081573681,
+          "wall": 0.9985951745282263
+        },
+        "endpoint_min_j": {
+          "lumen": 0.9761384123219928,
+          "wall": 0.9985443167886773
+        },
+        "residuals": {
+          "mesh": {
+            "rms": 3.266995831657712e-17,
+            "limit": 2.566911345494573e-10,
+            "fraction": 1.2727341898238607e-07
+          },
+          "pressure": {
+            "rms": 2.275487240335628e-17,
+            "limit": 4.788519707622095e-11,
+            "fraction": 4.7519638202880026e-07
+          },
+          "structure": {
+            "rms": 4.020078642018054e-13,
+            "limit": 8.933066922513025e-08,
+            "fraction": 4.500222238217753e-06
+          },
+          "velocity": {
+            "rms": 2.338113653042871e-14,
+            "limit": 1.082403071084268e-07,
+            "fraction": 2.1601136540574748e-07
+          }
+        },
+        "interface_motion": {
+          "interface_all": {
+            "nodes": 7294,
+            "wall_displacement_max": 0.018146774913531026,
+            "ale_displacement_max": 0.018146774913531026,
+            "wall_speed_max": 38.09563084227317,
+            "ale_wall_displacement_jump_max": 0.0,
+            "fluid_wall_velocity_jump_max": 0.0,
+            "wall_axial_displacement_max": 0.0027514271220527814,
+            "ale_wall_velocity_jump_max": 0.0
+          },
+          "interface_without_rims": {
+            "nodes": 7166,
+            "wall_displacement_max": 0.017864551021800464,
+            "ale_displacement_max": 0.017864551021800464,
+            "wall_speed_max": 38.09563084227317,
+            "ale_wall_displacement_jump_max": 0.0,
+            "fluid_wall_velocity_jump_max": 0.0,
+            "wall_axial_displacement_max": 0.0027514271220527814,
+            "ale_wall_velocity_jump_max": 0.0
+          },
+          "inlet_rim": {
+            "nodes": 64,
+            "wall_displacement_max": 0.018146774913531026,
+            "ale_displacement_max": 0.018146774913531026,
+            "wall_speed_max": 37.970251500080934,
+            "ale_wall_displacement_jump_max": 0.0,
+            "fluid_wall_velocity_jump_max": 0.0,
+            "wall_axial_displacement_max": 0.0,
+            "ale_wall_velocity_jump_max": 0.0
+          },
+          "outlet_rim": {
+            "nodes": 64,
+            "wall_displacement_max": 4.577720994341711e-11,
+            "ale_displacement_max": 4.577720994341711e-11,
+            "wall_speed_max": 2.404292927307882e-07,
+            "ale_wall_displacement_jump_max": 0.0,
+            "fluid_wall_velocity_jump_max": 0.0,
+            "wall_axial_displacement_max": 0.0,
+            "ale_wall_velocity_jump_max": 0.0
+          }
+        }
+      },
+      "candidate_accepted": {
+        "stage_min_j": {
+          "lumen": 0.977557147517097,
+          "wall": 0.9985758311578902
+        },
+        "endpoint_min_j": {
+          "lumen": 0.9760473130385433,
+          "wall": 0.9985254185145993
+        },
+        "residuals": {
+          "mesh": {
+            "rms": 3.259934035382167e-17,
+            "limit": 2.573846203966383e-10,
+            "fraction": 1.2665613160407562e-07
+          },
+          "pressure": {
+            "rms": 2.290938118716797e-17,
+            "limit": 4.7991155992556e-11,
+            "fraction": 4.773667296266315e-07
+          },
+          "structure": {
+            "rms": 3.85704759628809e-13,
+            "limit": 8.962095498853439e-08,
+            "fraction": 4.303734095203002e-06
+          },
+          "velocity": {
+            "rms": 2.160579960838007e-14,
+            "limit": 1.083569574146899e-07,
+            "fraction": 1.9939466854623017e-07
+          }
+        },
+        "interface_motion": {
+          "interface_all": {
+            "nodes": 7294,
+            "wall_displacement_max": 0.018195717565388608,
+            "ale_displacement_max": 0.018195717565388608,
+            "wall_speed_max": 38.19906885827706,
+            "ale_wall_displacement_jump_max": 0.0,
+            "fluid_wall_velocity_jump_max": 0.0,
+            "wall_axial_displacement_max": 0.0027662847943946724,
+            "ale_wall_velocity_jump_max": 0.0
+          },
+          "interface_without_rims": {
+            "nodes": 7166,
+            "wall_displacement_max": 0.017914849511199354,
+            "ale_displacement_max": 0.017914849511199354,
+            "wall_speed_max": 38.19906885827706,
+            "ale_wall_displacement_jump_max": 0.0,
+            "fluid_wall_velocity_jump_max": 0.0,
+            "wall_axial_displacement_max": 0.0027662847943946724,
+            "ale_wall_velocity_jump_max": 0.0
+          },
+          "inlet_rim": {
+            "nodes": 64,
+            "wall_displacement_max": 0.018195717565388608,
+            "ale_displacement_max": 0.018195717565388608,
+            "wall_speed_max": 38.059949526156565,
+            "ale_wall_displacement_jump_max": 0.0,
+            "fluid_wall_velocity_jump_max": 0.0,
+            "wall_axial_displacement_max": 0.0,
+            "ale_wall_velocity_jump_max": 0.0
+          },
+          "outlet_rim": {
+            "nodes": 64,
+            "wall_displacement_max": 4.5871155348579713e-11,
+            "ale_displacement_max": 4.5871155348579713e-11,
+            "wall_speed_max": 2.408884319112074e-07,
+            "ale_wall_displacement_jump_max": 0.0,
+            "fluid_wall_velocity_jump_max": 0.0,
+            "wall_axial_displacement_max": 0.0,
+            "ale_wall_velocity_jump_max": 0.0
+          }
+        }
+      }
+    },
+    {
+      "step": 8,
+      "time": 0.0008,
+      "fields": {
+        "fluid_velocity": {
+          "baseline_absolute_rms": 0.09824552852380977,
+          "candidate_absolute_rms": 0.1384053740967124,
+          "baseline_relative_l2": 0.007547551763723346,
+          "candidate_relative_l2": 0.01063276610211591,
+          "absolute_rms_delta": 0.04015984557290264,
+          "absolute_rms_percent_change": 40.87702125106886,
+          "status": "regressed"
+        },
+        "pressure": {
+          "baseline_absolute_rms": 17.01804634417794,
+          "candidate_absolute_rms": 29.70541398772824,
+          "baseline_relative_l2": 0.0016296971952063934,
+          "candidate_relative_l2": 0.0028446761090650786,
+          "absolute_rms_delta": 12.6873676435503,
+          "absolute_rms_percent_change": 74.55243326382636,
+          "status": "regressed"
+        },
+        "wall_velocity": {
+          "baseline_absolute_rms": 0.025775811872595554,
+          "candidate_absolute_rms": 0.04913538964215317,
+          "baseline_relative_l2": 0.0028558799848582344,
+          "candidate_relative_l2": 0.005444048727575748,
+          "absolute_rms_delta": 0.02335957776955762,
+          "absolute_rms_percent_change": 90.62596315110898,
+          "status": "regressed"
+        },
+        "wall_displacement": {
+          "baseline_absolute_rms": 7.769576744194913e-06,
+          "candidate_absolute_rms": 2.001484020566209e-05,
+          "baseline_relative_l2": 0.0018028660072210447,
+          "candidate_relative_l2": 0.00464427809065785,
+          "absolute_rms_delta": 1.2245263461467177e-05,
+          "absolute_rms_percent_change": 157.60528359046458,
+          "status": "regressed"
+        },
+        "ale_displacement": {
+          "baseline_absolute_rms": 4.696135170139095e-06,
+          "candidate_absolute_rms": 1.3302840846519978e-05,
+          "baseline_relative_l2": 0.0015022915931016394,
+          "candidate_relative_l2": 0.004255572985882372,
+          "absolute_rms_delta": 8.606705676380883e-06,
+          "absolute_rms_percent_change": 183.27210279439126,
+          "status": "regressed"
+        },
+        "interface_displacement": {
+          "baseline_absolute_rms": 8.313955173518718e-06,
+          "candidate_absolute_rms": 2.1401840369477268e-05,
+          "baseline_relative_l2": 0.0018210077824579321,
+          "candidate_relative_l2": 0.004687650709962384,
+          "absolute_rms_delta": 1.308788519595855e-05,
+          "absolute_rms_percent_change": 157.42068513486296,
+          "status": "regressed"
+        }
+      },
+      "baseline_accepted": {
+        "stage_min_j": {
+          "lumen": 0.9733845218643803,
+          "wall": 0.9986147232025875
+        },
+        "endpoint_min_j": {
+          "lumen": 0.9720075766355751,
+          "wall": 0.9985248924768564
+        },
+        "residuals": {
+          "mesh": {
+            "rms": 4.168405386302023e-17,
+            "limit": 2.800323708375115e-10,
+            "fraction": 1.4885441186086076e-07
+          },
+          "pressure": {
+            "rms": 2.523855881464779e-17,
+            "limit": 3.836432929390318e-11,
+            "fraction": 6.57865243030814e-07
+          },
+          "structure": {
+            "rms": 5.182282952251696e-13,
+            "limit": 1.083837812994872e-07,
+            "fraction": 4.781419221693288e-06
+          },
+          "velocity": {
+            "rms": 2.682384078895708e-14,
+            "limit": 1.063193368712694e-07,
+            "fraction": 2.522950347351693e-07
+          }
+        },
+        "interface_motion": {
+          "interface_all": {
+            "nodes": 7294,
+            "wall_displacement_max": 0.021843248776880146,
+            "ale_displacement_max": 0.021843248776880146,
+            "wall_speed_max": 36.354760167333325,
+            "ale_wall_displacement_jump_max": 0.0,
+            "fluid_wall_velocity_jump_max": 0.0,
+            "wall_axial_displacement_max": 0.0033719938115369863,
+            "ale_wall_velocity_jump_max": 0.0
+          },
+          "interface_without_rims": {
+            "nodes": 7166,
+            "wall_displacement_max": 0.02155723300490935,
+            "ale_displacement_max": 0.02155723300490935,
+            "wall_speed_max": 36.354760167333325,
+            "ale_wall_displacement_jump_max": 0.0,
+            "fluid_wall_velocity_jump_max": 0.0,
+            "wall_axial_displacement_max": 0.0033719938115369863,
+            "ale_wall_velocity_jump_max": 0.0
+          },
+          "inlet_rim": {
+            "nodes": 64,
+            "wall_displacement_max": 0.021843248776880146,
+            "ale_displacement_max": 0.021843248776880146,
+            "wall_speed_max": 36.016255490824605,
+            "ale_wall_displacement_jump_max": 0.0,
+            "fluid_wall_velocity_jump_max": 0.0,
+            "wall_axial_displacement_max": 0.0,
+            "ale_wall_velocity_jump_max": 0.0
+          },
+          "outlet_rim": {
+            "nodes": 64,
+            "wall_displacement_max": 7.616312666465568e-11,
+            "ale_displacement_max": 7.616312666465568e-11,
+            "wall_speed_max": 3.669887674219595e-07,
+            "ale_wall_displacement_jump_max": 0.0,
+            "fluid_wall_velocity_jump_max": 0.0,
+            "wall_axial_displacement_max": 0.0,
+            "ale_wall_velocity_jump_max": 0.0
+          }
+        }
+      },
+      "candidate_accepted": {
+        "stage_min_j": {
+          "lumen": 0.9732854182625624,
+          "wall": 0.9986038936865778
+        },
+        "endpoint_min_j": {
+          "lumen": 0.9719044708745732,
+          "wall": 0.9985128589842392
+        },
+        "residuals": {
+          "mesh": {
+            "rms": 4.181913548515075e-17,
+            "limit": 2.807810915026498e-10,
+            "fraction": 1.4893857439383908e-07
+          },
+          "pressure": {
+            "rms": 2.562423315422887e-17,
+            "limit": 3.838025550751885e-11,
+            "fraction": 6.676410257146146e-07
+          },
+          "structure": {
+            "rms": 5.318952281743093e-13,
+            "limit": 1.089907632388991e-07,
+            "fraction": 4.880186287056612e-06
+          },
+          "velocity": {
+            "rms": 2.466728370802504e-14,
+            "limit": 1.064451150700666e-07,
+            "fraction": 2.3173711345784173e-07
+          }
+        },
+        "interface_motion": {
+          "interface_all": {
+            "nodes": 7294,
+            "wall_displacement_max": 0.02190041827144862,
+            "ale_displacement_max": 0.02190041827144862,
+            "wall_speed_max": 36.43916334454278,
+            "ale_wall_displacement_jump_max": 0.0,
+            "fluid_wall_velocity_jump_max": 0.0,
+            "wall_axial_displacement_max": 0.0033900012413502914,
+            "ale_wall_velocity_jump_max": 0.0
+          },
+          "interface_without_rims": {
+            "nodes": 7166,
+            "wall_displacement_max": 0.021615479403282248,
+            "ale_displacement_max": 0.021615479403282248,
+            "wall_speed_max": 36.43916334454278,
+            "ale_wall_displacement_jump_max": 0.0,
+            "fluid_wall_velocity_jump_max": 0.0,
+            "wall_axial_displacement_max": 0.0033900012413502914,
+            "ale_wall_velocity_jump_max": 0.0
+          },
+          "inlet_rim": {
+            "nodes": 64,
+            "wall_displacement_max": 0.02190041827144862,
+            "ale_displacement_max": 0.02190041827144862,
+            "wall_speed_max": 36.09039225848225,
+            "ale_wall_displacement_jump_max": 0.0,
+            "fluid_wall_velocity_jump_max": 0.0,
+            "wall_axial_displacement_max": 0.0,
+            "ale_wall_velocity_jump_max": 0.0
+          },
+          "outlet_rim": {
+            "nodes": 64,
+            "wall_displacement_max": 7.631370679433504e-11,
+            "ale_displacement_max": 7.631370679433504e-11,
+            "wall_speed_max": 3.676598660277007e-07,
+            "ale_wall_displacement_jump_max": 0.0,
+            "fluid_wall_velocity_jump_max": 0.0,
+            "wall_axial_displacement_max": 0.0,
+            "ale_wall_velocity_jump_max": 0.0
+          }
+        }
+      }
+    }
+  ]
+}

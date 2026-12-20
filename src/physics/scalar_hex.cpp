@@ -1,4 +1,5 @@
 #include "eonsim/scalar_hex.hpp"
+#include "../core/solve_log.hpp"
 #include "eonsim/scalar_hex_element.hpp"
 #include "eonsim/scalar_hex_layout.hpp"
 #include "eonsim/scalar3d_element.hpp"
@@ -79,6 +80,23 @@ struct Operator {
     std::vector<Trace> traces;
     std::vector<unsigned char> fixed;
     PetscOwner<Vec,VecDestroy> input,output;
+    // make_scalar_hex_layout validated uniform Q2/Q3 connectivity, with
+    // N^3 cell entries and N^2 trace entries, before constructing this operator.
+    template<int N>
+    void apply_elements(const PetscScalar* a,PetscScalar* b,bool constrained) const {
+        for(const auto& cell:cells) {
+            std::array<double,64> u{},v;
+            for(int i=0;i<N*N*N;++i){const auto node=cell.dofs[i];u[i]=constrained&&fixed[node]?0.:a[node];}
+            hex_detail::Tensor<N>::apply(basis,cell.quadrature,u,v);
+            for(int i=0;i<N*N*N;++i)b[cell.dofs[i]]+=v[i];
+        }
+        for(const auto& trace:traces) {
+            std::array<double,16> u{},v;
+            for(int i=0;i<N*N;++i){const auto node=trace.dofs[i];u[i]=constrained&&fixed[node]?0.:a[node];}
+            hex_detail::Tensor<N>::trace_apply(basis,trace.quadrature,u,v);
+            for(int i=0;i<N*N;++i)b[trace.dofs[i]]+=v[i];
+        }
+    }
     PetscErrorCode apply(Vec x,Vec y,bool constrained) {
         PetscFunctionBeginUser;
         PetscCall(VecCopy(x,input.get()));PetscCall(VecGhostUpdateBegin(input.get(),INSERT_VALUES,SCATTER_FORWARD));
@@ -86,18 +104,8 @@ struct Operator {
         Vec in=nullptr,out=nullptr;PetscCall(VecGhostGetLocalForm(input.get(),&in));PetscCall(VecGhostGetLocalForm(output.get(),&out));
         PetscCall(VecSet(out,0.));const PetscScalar* a=nullptr;PetscScalar* b=nullptr;
         PetscCall(VecGetArrayRead(in,&a));PetscCall(VecGetArray(out,&b));
-        for(const auto& cell:cells) {
-            std::array<double,64> u{},v{};
-            for(std::size_t i=0;i<cell.dofs.size();++i){const auto node=cell.dofs[i];u[i]=constrained&&fixed[node]?0.:a[node];}
-            hex_apply(basis,cell.quadrature,u,v);
-            for(std::size_t i=0;i<cell.dofs.size();++i)b[cell.dofs[i]]+=v[i];
-        }
-        for(const auto& trace:traces) {
-            std::array<double,16> u{},v{};
-            for(std::size_t i=0;i<trace.dofs.size();++i){const auto node=trace.dofs[i];u[i]=constrained&&fixed[node]?0.:a[node];}
-            hex_trace_apply(basis,trace.quadrature,u,v);
-            for(std::size_t i=0;i<trace.dofs.size();++i)b[trace.dofs[i]]+=v[i];
-        }
+        if(basis.nodes==3)apply_elements<3>(a,b,constrained);
+        else apply_elements<4>(a,b,constrained);
         PetscCall(VecRestoreArray(out,&b));PetscCall(VecRestoreArrayRead(in,&a));
         PetscCall(VecGhostRestoreLocalForm(input.get(),&in));PetscCall(VecGhostRestoreLocalForm(output.get(),&out));
         PetscCall(VecGhostUpdateBegin(output.get(),ADD_VALUES,SCATTER_REVERSE));
@@ -225,7 +233,7 @@ void prepare_pc(MPI_Comm comm,const MeshPartition& mesh,const ScalarHexSpace& sp
 } // namespace
 
 void solve_scalar_hex(MPI_Comm comm,const MeshPartition& mesh,const ScalarHexSpace& space,const Scalar3DConfig& config,
-                      const SolverConfig& options,const std::filesystem::path& output,bool inspect) {
+                      const SolverConfig& options,const std::filesystem::path& output,bool inspect,std::ostream& receipt) {
     const double started=MPI_Wtime();int rank=0;MPI_Comm_rank(comm,&rank);
     auto layout=make_scalar_hex_layout(comm,mesh,space);Operator op;op.space=&space;op.basis=make_hex_basis(space.degree);
     const int n=space.degree+1;std::map<int,ScalarBoundary3D> boundaries;
@@ -466,6 +474,15 @@ void solve_scalar_hex(MPI_Comm comm,const MeshPartition& mesh,const ScalarHexSpa
         geometry_done-geometry_started,pc_started-operator_started,prepared-pc_started,
         apply_done-apply_started,ended-io_started},times[9]{};
     MPI_Allreduce(local_times,times,9,MPI_DOUBLE,MPI_MAX,comm);
+    if(options.table_interval) {
+        if(rank==0) {
+            console::linear(space.global,iterations,residual);
+            if(!config.manufactured.empty())
+                console::summary("Error",{{"L2",std::sqrt(errors[0])},{"H1 seminorm",std::sqrt(errors[1])},{"Max nodal",global_maximum}});
+            console::summary("Max rank (s)",{{"Setup",times[0]},{"Solve",times[1]},{"Write",times[8]}});
+        }
+        return;
+    }
     MatInfo matrix_info{},coarse_info{},interpolation_info{};
     if(!partial)EONSIM_PETSC(MatGetInfo(matrix.get(),MAT_GLOBAL_SUM,&matrix_info));
     EONSIM_PETSC(MatGetInfo(pc.coarse.get(),MAT_GLOBAL_SUM,&coarse_info));EONSIM_PETSC(MatGetInfo(pc.interpolation.get(),MAT_GLOBAL_SUM,&interpolation_info));
@@ -473,7 +490,7 @@ void solve_scalar_hex(MPI_Comm comm,const MeshPartition& mesh,const ScalarHexSpa
     MPI_Allreduce(&local_rss,&rss,1,MPI_UINT64_T,MPI_MAX,comm);
     std::uint64_t local_storage=op.cells.size()*(sizeof(Cell)+n*n*n*sizeof(LocalId))+op.traces.size()*(sizeof(Trace)+n*n*sizeof(LocalId));
     std::uint64_t storage=0;MPI_Allreduce(&local_storage,&storage,1,MPI_UINT64_T,MPI_SUM,comm);
-    if(rank==0)std::cout<<std::setprecision(17)<<"scalar_hex degree="<<space.degree<<" assembly="<<(partial?"partial_assembly":"assembled")
+    if(rank==0)receipt<<std::setprecision(17)<<"scalar_hex degree="<<space.degree<<" assembly="<<(partial?"partial_assembly":"assembled")
         <<" dofs="<<space.global<<" cells="<<mesh.global_cells<<" visual_subcells="<<mesh.global_cells*space.degree*space.degree*space.degree
         <<" iterations="<<iterations<<" true_residual="<<residual<<" rhs_norm="<<rhs_norm
         <<" volume="<<totals[0]<<" source_integral="<<totals[1]<<" solution_integral="<<totals[2]-shift*totals[0]

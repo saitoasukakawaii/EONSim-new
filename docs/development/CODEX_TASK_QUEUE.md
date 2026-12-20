@@ -1,5 +1,84 @@
 # EONSim Codex Task Queue
 
+## 2026-12-20 | 流体装配内存与 FSI 三角求解、多进程长时程对照
+
+已完成[32 步长时程试验草稿](../../website/drafts/flow-memory-fsi-parallel-long.md)中的 1、2、4 进程对照。下一步优先调查近百万单元 FSI 单进程装配增长与多进程迭代数仍偏高的原因，分离压力粗层、结构重叠和预测各自的通信及向量代价。在不同主机负载下按交错顺序重复验证，再考虑自动选型。分布式流体的直接装配仍需设计远程行汇总和本地槽位映射，保留原有 MPI 写入作为参照。
+
+## 2026-12-20 | 流体与 FSI 大网格迭代预条件器和装配
+
+P0 和 P1 已完成。下一轮优先分别控制节点块预算、线程数及局部 ILU 三个因素，量化峰值 RSS 与设置成本。需要在长时程大变形和跨进程网格上跟踪压力粗层代价与局部 ILU 迭代增长。现有[大网格试验草稿](../../website/drafts/flow-fsi-krylov-assembly-scale.md)覆盖单机、单 MPI 进程的短算例。
+
+## 2026-12-20 | 流体矩阵写入、LU 复用与 ALE 解析切线
+
+P0、P1 已在 `5dad8e9` 落地，完成两档网格、原直接法、原自适应及调参对照。后续可在长时程非线性强变形网格复查因子重建频率，测量多进程三角求解及 FSI 写入的占比，评估 64 MiB 本地预算触发回退时的表现。现有数据只支持[大网格对照草稿](../../website/drafts/lu-reuse-fluid-blocks-ale-tangent.md)所列单机场景。
+
+## 2026-12-20 | SOLVER-PHASES 流体和 FSI 分阶段日志
+
+计算日志 P0 和 P1 本地完成，含流体与 FSI 的分阶段统计。下一个性能实验建议在较大网格检查 PC 建立次数及数值重用的适用性，分别分析流体写入和 FSI 流体与网格切线成本。直接法小算例的计时尚不能解释迭代预条件器或多节点作业的耗时。
+
+## 2026-12-20 | SOLVER-CONSOLE 日志与线程默认值复查
+
+本地实现、故障复现、数值对照和计时已完成。后续优先在长步 FSI 中测量相邻进度行的最长间隔，评估按墙钟时间提示当前求解阶段。另可检查线性失败时同一诊断树重复输出的问题，并评估同时保留全量键值文件和稀疏终端简表的需求。多节点日志转发和真实终端渲染开销尚未测试。
+
+## 2026-12-19 | SOLVER-CONSOLE 求解日志
+
+本地实现与验证已完成。使用示例见 [README](../../README.md#求解日志)。多节点调度器输出和日志开销未测量。若在其他 MPI 启动器上使用单进程脚本，可显式选择 `-log_format kv`。
+
+## 2026-12-19 | Isolated svFSI grad-div coefficient
+
+Integrated the independent delta from `8277b85` after the shared startup and Schur series. The 839 study is an isolated experiment. No new cluster trajectory or change to the default stabilization law.
+
+## 2026-12-19 | Pressure row provenance
+
+Integrated the row trace from `acfd802` and checked pressure rows under 1, 2 and 4 MPI ranks. Reconstruction of the historical cluster case remains outside this synthetic mapping check.
+
+## 2026-12-19 | Frozen pressure ownership replay
+
+The synthetic exchange check now covers 154 rows, four overlapping patches and a disjoint restriction. Historical physical replay still requires the original authenticated inputs.
+## 2026-12-19 | Fluid and FSI kernels
+
+Completed locally at `cfa8fcc`. The [paired measurements](FLOW_FSI_PERFORMANCE.md) separate kernel changes from the existing opt-in adaptive LU reuse policy. Follow-up candidates include pressure-face Jv preparation (+6.9% in the longer microbenchmark), standalone Tet4 solve variance and larger distributed runs with low map reuse. Default solver selection and nonlinear acceptance remain unchanged.
+
+## 2026-12-19 | FE specialization P0 and P1
+
+Completed locally at `0d7f51e`. [Evidence and reproduction](FE_SPECIALIZATION.md) cover mixed scalar3d, Tri3/Quad4 and P2 assembly, Q2/Q3 partial assembly, fixed flow and prescribed ALE. The two pure-topology flow cases have no demonstrated overall speedup. For further work, measure mapped tangents and the linear solver separately on larger workloads. P2 architecture changes and mixed-topology monolithic FSI remain outside this task.
+
+## 2026-12-18 | VOLUME-FE
+
+Completed in 86b0939 on 93bc61b. [Four native volume families](VOLUME_FE.md) share geometry, quadrature, flow, solids, prescribed ALE and Poisson assembly. Locked Release passed 46 selected CTests. Preserve the tetrahedral-only monolithic FSI guard until interface projection, coupled geometry derivatives, pressure faces and Jv have independent mapped-cell checks. The measured channel pressure error and Tet4 timing variation remain visible in the report.
+
+## 2026-12-18 | HEX8-01
+
+Completed in 4c6ad91 on 80640a6. Standalone Hex8 fixed-grid flow and solids passed mapped tangent, boundary integral, physical field, restart and 1/2-rank checks. Follow up separately on stretched meshes, mixed topology, ALE mesh motion and monolithic FSI cross-field derivatives. [Evidence](../research/data/hex8-mechanics/verification.json)
+
+## 2026-12-16 | Compact structural correction and reference reuse
+
+Completed the compact balanced update and local backsolve measurements in 7033ee1. Open questions include rank imbalance during coarse reductions, interface velocity near low reference speeds and the provenance of sparse historical fields. The historical data do not establish same-configuration agreement at every step.
+
+## 2026-12-16 | Endpoint RCR, residual VMS and verified Krylov corrections
+
+Completed the assembled fixed-port closure, full Tet4 residual stress, Krylov residual repair and ASM/LU bounded projection in de0e452. Open work includes nonconstant reservoirs, moving port geometry, weak-form and history derivatives, compact VMS caches, long-window validation and multi-node scaling. Keep the new controls opt-in.
+
+## 2026-12-16 | Follow-up for RCR and VMS
+
+Retain the opt-in boundary flags. Before generalizing the separate fixed-port, endpoint-traction prototype, check moving faces, time-dependent distal pressure, restart and energy diagnostics. The quadrature VMS experiment requires matrix-free and sensitivity parity as well as mesh-ordering tests. Check ASM overlap on longer histories and new partitions.
+
+## 2026-12-16 | Nested PC reuse
+
+2450c4a passed the 1/2/4-rank PC plan regression. Paired 32-rank tests confirm the trace shell now propagates reuse to the inner split. The pressure trace and HPDDM integration tasks below have runtime evidence. Future work should test repartitioning, longer time histories and memory growth with subdomains before promoting any defaults.
+
+## 2026-12-16 | Interface-aware pressure reduction and HPDDM
+
+8dab2ac implements the paired reduction and structural HPDDM options. Independent dense algebra and incremental links passed. Once solver runs resume, verify repeated RHS and refresh on 1/2/4 ranks. Inspect the actual HPDDM hierarchy and local factorizations. Compare nodal, cached correction, trace with balanced hypre, direct HPDDM and balanced HPDDM at unchanged true residual gates. Record setup, peak memory, PC apply and time to solution alongside FGMRES iterations. Nothing scheduled.
+
+## 2026-12-16 | Bounded two-sided structure PC
+
+7acdc70 integrates the optional balanced structure shell. Local algebra checks and PETSc linkage completed. When simulation work resumes, first validate direct and packed actions on 1/2/4 ranks, then compare rigid-only and enriched spaces with identical outer tolerances. Record iterations, coarse rank, setup cost and true residuals. No run is scheduled.
+
+## 2026-12-16 | Tet4 assembly cost
+
+Local kernel work completed at 4f5d3a7. Simulation runs are deferred by request. When resumed, compare unchanged tolerances, true residuals, physical outputs and assembly times on matched builds. Review the fixed-linearity and basis-rank assumptions before integrating the balanced projection prototype.
+
 ## 2026-12-15 | Tube launcher and script inventory
 
 Verify the isolated launcher on Linux including timeout, interruption and a surviving rank. Retain the historical snapshot as recoverable evidence. Do not infer a production pass from synthetic VTU cases.
@@ -392,6 +471,22 @@ OPT-01～08 本批实现及本地验收已完成，[PR #111](https://github.com/
 ## ARCH-02–06 · bounded refactor · 2026-12-04
 
 Qualify ARCH-02–06 PR Release/CLI checks; finish remaining SNES workspace/callback and FSI state driver, MG hierarchy/cycle, narrower dependency targets and evidence-safe research separation as independent tasks. Official pipe_3D accuracy/performance remain open. [Scope](../architecture/ARCH_02_06_REFACTOR.md).
+
+## 2026-12-19 · pipe_3D 冻结回放
+
+已恢复原始方程捕获、两种压力 Schur 回放和独立稀疏重建测试。保留已验证的启动及重启路径。下列原始研究任务按 2026-12-06 的状态归档，整合时没有重跑 32 进程正式轨迹。
+
+## 官方 ALE pipe_3D 入口牵引几何
+
+839 的 grad-div 单因素实验只改善了前 3 步流速，其余五场各退化 8 步。保留 816/827 默认离散。下一项固定体积分，在首步入口面 52 对照步首和阶段面积法向，再决定是否支付新的轨迹成本。[同状态及轨迹证据](../research/data/fsi-benchmark-01/residual-replay/README.md)
+
+## 官方管道候选的全窗与时间加密
+
+816 通过原始八步对照，822–825 完成默认时间路径的冻结 Schur 验证。827–829 完成官方全窗和两档加密短窗。下一项以剩余流速误差为对象，固定时间层和网格，分别对照稳定化、边界残量及界面功；结合可注册的空间序列建立独立误差预算。正式性能比较仍取决于同精度资格。[正式全窗与加密](../research/data/fsi-benchmark-01/next-validation/926c8ba-full80-time-refinement.md)
+
+## FSI-BENCHMARK-01 · 下一项为启动时间层对照 · 2026-12-06
+
+796 全窗及 772–796 六场比较已归档。以首步壁节点 d 与 Δt v 的实测关系为小算例目标，查明两个程序的初始加速度和阶段权重，再在相同步长、边界及空间离散下逐项隔离影响。独立原式与误差预算通过后进入 P1。[实施顺序与验收](FSI_BENCHMARK_01_VALIDATION.md)
 
 ## FSI-BENCHMARK-01 · 官方 ALE pipe_3D · 2026-12-02
 
@@ -1255,3 +1350,7 @@ Before applying the row audit to a new partition, check the state lift, row orde
 ## 2026-12-15 | Snapshot evidence tools
 
 Keep 5d86e3f until remaining solver ports are reconciled. The 44 tests at 2babf4b do not qualify a production trajectory or the optional VTK reader.
+
+## 2026-12-19 | M94 cofactor audit
+
+Recovered the optional cofactor audit and its synthetic regression. A comparison on the authenticated B80 capture still requires the original inputs. Retain the recorded row failures until that case has independent evidence.

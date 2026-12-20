@@ -1,7 +1,9 @@
 #include "eonsim/schur_solver.hpp"
+#include "../core/collective_stage.hpp"
 #include <algorithm>
 #include <array>
 #include <cstring>
+#include <iterator>
 #include <stdexcept>
 #include <sstream>
 namespace eonsim {
@@ -19,13 +21,17 @@ PetscErrorCode check_schur_inner_solve(KSP solver,Vec,Vec solution,void* context
     // flag breakdown/PC failures before the subsequent Schur matrix product.
     return KSPCheckSolve(solver,static_cast<PC>(context),solution);
 }
-bool velocity_block3(MPI_Comm comm,const AlgebraLayout& layout) {
+bool velocity_block3(MPI_Comm comm,const AlgebraLayout& layout,PetscBool& local_ilu) {
     PetscBool enabled=PETSC_FALSE;
-    EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-schur_velocity_block3",&enabled,nullptr));
-    int votes[]={enabled,!enabled},any[2]{};
-    if(MPI_Allreduce(votes,any,2,MPI_INT,MPI_MAX,comm)!=MPI_SUCCESS)
+    collective::local_stage(comm,"Schur subsolver options",[&] {
+        EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-schur_velocity_block3",&enabled,nullptr));
+        EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-schur_local_ilu",&local_ilu,nullptr));
+    });
+    int votes[]={enabled,!enabled,local_ilu,!local_ilu},any[4]{};
+    if(MPI_Allreduce(votes,any,4,MPI_INT,MPI_MAX,comm)!=MPI_SUCCESS)
         throw std::runtime_error("Schur option validation communication failed");
     if(any[0]&&any[1]) throw std::runtime_error("Schur velocity block3 option differs between ranks");
+    if(any[2]&&(any[3]||any[0])) throw std::runtime_error("-schur_local_ilu must be consistent and excludes -schur_velocity_block3");
     if(!enabled) return false;
     collective_check(comm,layout.fields.size()==2&&layout.fields.count("velocity")&&layout.fields.count("pressure"),
                  "Schur velocity block3 requires standalone velocity/pressure fields");
@@ -65,16 +71,39 @@ void option_default(const std::string& name,const char* value) {
     PetscBool found=PETSC_FALSE; EONSIM_PETSC(PetscOptionsHasName(nullptr,nullptr,name.c_str(),&found));
     if(!found) EONSIM_PETSC(PetscOptionsSetValue(nullptr,name.c_str(),value));
 }
-void multigrid(KSP solver) {
+void configure_block(KSP solver,bool local_ilu,bool vector_field,bool sweep_structure=false) {
     PC pc; EONSIM_PETSC(KSPGetPC(solver,&pc));
-    EONSIM_PETSC(KSPSetType(solver,KSPPREONLY)); EONSIM_PETSC(PCSetType(pc,PCGAMG));
+    EONSIM_PETSC(KSPSetType(solver,KSPPREONLY));
+    const char* prefix=nullptr; EONSIM_PETSC(KSPGetOptionsPrefix(solver,&prefix));
+    const std::string base="-"+std::string(prefix?prefix:"");
+    // Factor only the local vector blocks. Keep a global pressure coarse
+    // correction on the explicit SELFP Pmat, never the implicit Schur A.
+    if(local_ilu&&vector_field) {
+        int ranks=1;
+        collective::check(PetscObjectComm((PetscObject)solver),
+            MPI_Comm_size(PetscObjectComm((PetscObject)solver),&ranks));
+        // The structural rows have already been reduced by the physical
+        // constraints. Overlap just their algebraic graph by one layer,
+        // including ranks with no local structural unknowns. The flow and
+        // mesh blocks retain the nonoverlapping local factorization.
+        if(sweep_structure&&ranks>1) {
+            EONSIM_PETSC(PCSetType(pc,PCASM));
+            EONSIM_PETSC(PCASMSetOverlap(pc,1));
+        } else EONSIM_PETSC(PCSetType(pc,ranks==1?PCILU:PCBJACOBI));
+        EONSIM_PETSC(PCSetUseAmat(pc,PETSC_FALSE));
+        if(ranks>1) {
+            option_default(base+"sub_ksp_type","preonly");
+            option_default(base+"sub_pc_type","ilu");
+        }
+        EONSIM_PETSC(KSPSetFromOptions(solver));
+        return;
+    }
+    EONSIM_PETSC(PCSetType(pc,PCGAMG));
     // The declared Pmat supplies preconditioning blocks; Amat can be an
     // implicit Schur operator. GAMG's MG constructor enables useAmat, and
     // that flag survives a user PC-type change (for example to BJacobi).
     // Reset the default before options, preserving explicit -pc_use_amat.
     EONSIM_PETSC(PCSetUseAmat(pc,PETSC_FALSE));
-    const char* prefix=nullptr; EONSIM_PETSC(KSPGetOptionsPrefix(solver,&prefix));
-    const std::string base="-"+std::string(prefix?prefix:"");
     // 避免多个 SuperLU_DIST 子因子的 communicator 问题；粗层使用迭代解。
     option_default(base+"mg_coarse_ksp_type","gmres"); option_default(base+"mg_coarse_pc_type","jacobi");
     option_default(base+"mg_coarse_ksp_rtol","1e-10"); option_default(base+"mg_coarse_ksp_max_it","200");
@@ -86,7 +115,7 @@ void split_is(MPI_Comm comm,PC pc,const char* name,const std::vector<PetscInt>& 
     PetscOwner<IS,ISDestroy> is; EONSIM_PETSC(ISCreateGeneral(comm,rows.size(),rows.data(),PETSC_COPY_VALUES,is.put()));
     EONSIM_PETSC(PCFieldSplitSetIS(pc,name,is.get()));
 }
-void schur(MPI_Comm comm,KSP solver,const std::vector<PetscInt>& velocity,const std::vector<PetscInt>& pressure,bool block3=false) {
+void schur(MPI_Comm comm,KSP solver,const std::vector<PetscInt>& velocity,const std::vector<PetscInt>& pressure,bool block3,bool local_ilu) {
     PC pc; EONSIM_PETSC(KSPGetPC(solver,&pc)); EONSIM_PETSC(PCSetType(pc,PCFIELDSPLIT));
     EONSIM_PETSC(PCFieldSplitSetType(pc,PC_COMPOSITE_SCHUR));
     EONSIM_PETSC(PCFieldSplitSetSchurFactType(pc,PC_FIELDSPLIT_SCHUR_FACT_FULL));
@@ -98,8 +127,8 @@ void schur(MPI_Comm comm,KSP solver,const std::vector<PetscInt>& velocity,const 
     EONSIM_PETSC(PCSetUp(pc));
     configure_schur_subsolvers(comm,pc,[&](KSP inverse) {
         if(block3) set_velocity_block3(comm,inverse,static_cast<PetscInt>(velocity.size()));
-        multigrid(inverse);
-    },multigrid);
+        configure_block(inverse,local_ilu,true);
+    },[&](KSP pressure_solver) { configure_block(pressure_solver,local_ilu,false); });
 }
 }
 SchurAuxiliaryOptions validate_schur_auxiliary_options(MPI_Comm comm,
@@ -165,15 +194,47 @@ void configure_schur_subsolvers(MPI_Comm comm,PC pc,
     // the main A00 solve. EONSim owns child postsolve callbacks in this setup.
     EONSIM_PETSC(KSPSetPostSolve(inner,check_schur_inner_solve,pc));
 }
-// Old entry point keeps its flow/structure/rigid prefixes. Its topology is fixed.
-void validate_schur_solver_options(MPI_Comm comm,KSP solver,const AlgebraLayout& layout) {
+namespace {
+// Check the public setup path too. Library callers can bypass the nonlinear
+// workspace, including with a locally empty field on one of the ranks.
+bool validated_schur_options(MPI_Comm comm,KSP solver,const AlgebraLayout& layout) {
+    PetscBool sweep=PETSC_FALSE,local_ilu=PETSC_FALSE;
+    collective::local_stage(comm,"FSI Schur sweep options",[&] {
+        EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-schur_fsi_sweep",&sweep,nullptr));
+        EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-schur_local_ilu",&local_ilu,nullptr));
+    });
+    const bool elastic=layout.fields.size()==4&&layout.fields.count("mesh")&&layout.fields.count("structure");
+    const bool independent=layout.fields.size()==2;
     int valid=layout.fields.count("velocity")&&layout.fields.count("pressure"),all=0;
-    MPI_Allreduce(&valid,&all,1,MPI_INT,MPI_MIN,comm);
-    if(!all) throw std::runtime_error("Schur solver requires velocity and pressure fields");
+    const int local[]{!valid,independent,!independent,sweep,!sweep,sweep&&(!local_ilu||!elastic)};
+    int any[6]{};
+    collective::check(comm,MPI_Allreduce(local,any,6,MPI_INT,MPI_MAX,comm));
+    if(any[0]) throw std::runtime_error("Schur solver requires velocity and pressure fields");
+    if(any[3]&&(any[4]||any[5]))
+        throw std::runtime_error("-schur_fsi_sweep requires -schur_local_ilu and elastic FSI fields on all ranks");
+    if(any[1]&&any[2]) throw std::runtime_error("Schur field topology differs between ranks");
     const char* prefix=nullptr;
     EONSIM_PETSC(KSPGetOptionsPrefix(solver,&prefix));
     const std::string root=prefix?prefix:"";
-    const bool independent=layout.fields.size()==2;
+    if(sweep) {
+        // A different distributed PC type or overlap depth can send ranks
+        // into incompatible setup collectives. Local sub-KSPs are independent.
+        constexpr const char* keys[]{"ksp_type","pc_type","pc_asm_type","pc_asm_overlap",
+                                     "pc_asm_local_type","pc_asm_blocks"};
+        char values[std::size(keys)][128]{},reference[std::size(keys)][128]{};
+        collective::local_stage(comm,"FSI structure PC options",[&] {
+            for(std::size_t i=0;i<std::size(keys);++i) {
+                const auto name="-"+root+"fieldsplit_structure_"+keys[i];
+                EONSIM_PETSC(PetscOptionsGetString(nullptr,nullptr,name.c_str(),values[i],sizeof(values[i]),nullptr));
+                if(std::strlen(values[i])==sizeof(values[i])-1)
+                    throw std::runtime_error("Oversized structural preconditioner option");
+            }
+        });
+        std::memcpy(reference,values,sizeof(values));
+        collective::check(comm,MPI_Bcast(reference,sizeof(reference),MPI_CHAR,0,comm));
+        collective_check(comm,!std::memcmp(reference,values,sizeof(values)),
+                         "distributed structure PC options must agree on every rank");
+    }
     const auto check_node=[&](const std::string& node,bool schur_node) {
         const std::string base="-"+node;
         for(const auto& option:std::vector<std::pair<std::string,std::string>>{
@@ -188,15 +249,21 @@ void validate_schur_solver_options(MPI_Comm comm,KSP solver,const AlgebraLayout&
     };
     check_node(root,independent);
     if(!independent) check_node(root+"fieldsplit_flow_",true);
-    MPI_Allreduce(&valid,&all,1,MPI_INT,MPI_MIN,comm);
+    collective::check(comm,MPI_Allreduce(&valid,&all,1,MPI_INT,MPI_MIN,comm));
     if(!all) throw std::runtime_error("Legacy Schur options changed fixed topology");
+    return sweep;
+}
+}
+void validate_schur_solver_options(MPI_Comm comm,KSP solver,const AlgebraLayout& layout) {
+    validated_schur_options(comm,solver,layout);
 }
 void configure_schur_solver(MPI_Comm comm,KSP solver,const AlgebraLayout& layout,Mat matrix)
 {
-    const bool block3=velocity_block3(comm,layout);
-    validate_schur_solver_options(comm,solver,layout);
+    PetscBool local_ilu=PETSC_FALSE;
+    const bool block3=velocity_block3(comm,layout,local_ilu);
+    const bool sweep=validated_schur_options(comm,solver,layout);
     EONSIM_PETSC(KSPSetOperators(solver,matrix,matrix));
-    if(layout.fields.size()==2) { schur(comm,solver,layout.fields.at("velocity"),layout.fields.at("pressure"),block3); return; }
+    if(layout.fields.size()==2) { schur(comm,solver,layout.fields.at("velocity"),layout.fields.at("pressure"),block3,local_ilu); return; }
     auto fields=layout.fields;
     auto& flow=fields["flow"]; flow=fields.at("velocity"); flow.insert(flow.end(),fields.at("pressure").begin(),fields.at("pressure").end()); std::sort(flow.begin(),flow.end());
     fields.erase("velocity"); fields.erase("pressure");
@@ -205,7 +272,11 @@ void configure_schur_solver(MPI_Comm comm,KSP solver,const AlgebraLayout& layout
     for(const auto& field:fields) split_is(comm,pc,field.first.c_str(),field.second);
     EONSIM_PETSC(KSPSetFromOptions(solver));
     EONSIM_PETSC(PCSetUp(pc));
-    PetscInt count=0; KSP* sub=nullptr; EONSIM_PETSC(PCFieldSplitGetSubKSP(pc,&count,&sub));
+    PetscInt count=0; SubSolvers children;
+    EONSIM_PETSC(PCFieldSplitGetSubKSP(pc,&count,&children.values));
+    collective_check(comm,children.values&&count==static_cast<PetscInt>(fields.size()),
+                     "unexpected outer field split count");
+    auto* sub=children.values;
     PetscInt offset=0,owned=flow.size();
     if(MPI_Exscan(&owned,&offset,1,MPIU_INT,MPI_SUM,comm)!=MPI_SUCCESS) throw std::runtime_error("Flow split numbering failed");
     int rank=0; MPI_Comm_rank(comm,&rank); if(rank==0) offset=0;
@@ -217,13 +288,12 @@ void configure_schur_solver(MPI_Comm comm,KSP solver,const AlgebraLayout& layout
     int i=0;
     for(const auto& field:fields) {
         if(field.first=="flow") {
-            EONSIM_PETSC(KSPSetType(sub[i],KSPPREONLY)); schur(comm,sub[i],velocity,pressure);
+            EONSIM_PETSC(KSPSetType(sub[i],KSPPREONLY)); schur(comm,sub[i],velocity,pressure,false,local_ilu);
         } else if(field.first=="rigid") {
             PC scalar; EONSIM_PETSC(KSPSetType(sub[i],KSPPREONLY)); EONSIM_PETSC(KSPGetPC(sub[i],&scalar)); EONSIM_PETSC(PCSetType(scalar,PCJACOBI));
             EONSIM_PETSC(KSPSetFromOptions(sub[i]));
-        } else multigrid(sub[i]);
+        } else configure_block(sub[i],local_ilu,true,sweep&&field.first=="structure");
         ++i;
     }
-    EONSIM_PETSC(PetscFree(sub));
 }
 }
