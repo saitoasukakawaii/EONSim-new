@@ -400,8 +400,9 @@ int main(int argc, char* argv[])
                          "       [-log_phases] [-log_convergence] [-log_heartbeat seconds] [-log_file new.log] (fluid/FSI)\n"
                          "       [-log_physics] (FSI)\n"
                          "       [-diagnostics basic|full] [-block_pc] [-solver_report] [-fluid_coo|-fsi_coo]\n"
-                         "       [-fluid_threads N] [-fluid_matrix_cache_mb N] [-fluid_element_report]\n"
-                         "       [-fsi_coo_runs true|false] [-nonlinear_krylov_predict] [-schur_pc [-schur_local_ilu]]\n"
+                         "       [-fluid_threads N] [-fluid_matrix_cache_mb N] [-fluid_aij_slots] [-fluid_element_report]\n"
+                         "       [-fsi_coo_runs true|false] [-nonlinear_krylov_predict [-nonlinear_krylov_history 1..6]]\n"
+                         "       [-schur_pc [-schur_local_ilu [-schur_fsi_sweep]]]\n"
                          "       [-solver_rank_report] [-nonlinear_initial_jacobian_reuse true|false]\n"
                          "       [-fsi_assembly_report] [-fsi_residual_coo true|false] [-fsi_threads N] [-fsi_overlap true|false]\n"
                          "       [-nonlinear_fused_reductions true|false] [-nonlinear_adaptive_pc true|false]\n"
@@ -460,10 +461,11 @@ int main(int argc, char* argv[])
             EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-fluid_coo",&fluid_coo,nullptr));
             if(fluid_coo&&!config.is(PhysicsModel::fluid))
                 throw std::runtime_error("-fluid_coo requires the standalone fixed-mesh fluid problem");
-            PetscBool fluid_threads=PETSC_FALSE,fluid_budget=PETSC_FALSE;
+            PetscBool fluid_threads=PETSC_FALSE,fluid_budget=PETSC_FALSE,fluid_slots=PETSC_FALSE;
             EONSIM_PETSC(PetscOptionsHasName(nullptr,nullptr,"-fluid_threads",&fluid_threads));
             EONSIM_PETSC(PetscOptionsHasName(nullptr,nullptr,"-fluid_matrix_cache_mb",&fluid_budget));
-            if((fluid_threads||fluid_budget)&&!config.is(PhysicsModel::fluid))
+            EONSIM_PETSC(PetscOptionsHasName(nullptr,nullptr,"-fluid_aij_slots",&fluid_slots));
+            if((fluid_threads||fluid_budget||fluid_slots)&&!config.is(PhysicsModel::fluid))
                 throw std::runtime_error("Fluid assembly options require the standalone fixed-mesh fluid problem");
             PetscBool fsi_coo=PETSC_FALSE,fsi_assembly_report=PETSC_FALSE,fsi_runs_option=PETSC_FALSE;
             EONSIM_PETSC(PetscOptionsHasName(nullptr,nullptr,"-fsi_coo_runs",&fsi_runs_option));

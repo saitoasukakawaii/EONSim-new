@@ -18,6 +18,22 @@ def require(condition, message):
         raise RuntimeError(message)
 
 
+def write_high_valence_mesh(path):
+    """Cone the cube boundary onto one node with 296 distinct neighbors."""
+    write_mesh(path,7)
+    lines=path.read_text().splitlines()
+    nodes,elems=lines.index('$Nodes'),lines.index('$Elements')
+    faces=[line for line in lines[elems+2:-1] if line.split()[1]=='2']
+    surface={node for face in faces for node in face.split()[-3:]}
+    points=[line for line in lines[nodes+2:elems-1] if line.split()[0] in surface]
+    points.append('1 0.5 0.5 0.5')
+    cells=[f'{i} 4 2 10 1 1 ' + ' '.join(face.split()[-3:])
+           for i,face in enumerate(faces,len(faces)+1)]
+    path.write_text('\n'.join(lines[:nodes+1]+[str(len(points))]+points+
+                    ['$EndNodes','$Elements',str(len(faces)+len(cells))]+faces+cells+['$EndElements','']))
+    return len(cells)
+
+
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('--executable',required=True)
@@ -25,12 +41,29 @@ def main():
     p.add_argument('--work',type=Path,required=True)
     p.add_argument('--threads',type=int,default=1)
     a=p.parse_args(); a.work.mkdir(parents=True,exist_ok=True)
-    def run(cmd, label):
+    def run(cmd, label, error=None):
         result=subprocess.run(list(map(str,cmd)),text=True,stdout=subprocess.PIPE,
                               stderr=subprocess.STDOUT,timeout=60)
         (a.work/(label+'.log')).write_text(result.stdout)
-        require(result.returncode==0,result.stdout)
+        if error:
+            require(result.returncode!=0 and error in result.stdout,result.stdout)
+        else:
+            require(result.returncode==0,result.stdout)
         return result.stdout
+    def compare_slots(base,stem,reference,steps,expected_bytes):
+        out=a.work/(stem+'-slots.vtu')
+        log=run(base+['-fluid_aij_slots','-fluid_threads',a.threads,'-fluid_element_report',
+                      '-output',out],stem+'-slots')
+        reports=[dict(re.findall(r'(\w+)=([^\s]+)',line)) for line in log.splitlines()
+                 if line.startswith('fluid_element_report ')]
+        require(len(reports)==steps and all(r['matrix_mode']=='aij_slots' and
+                int(r['matrix_cache_bytes'])==expected_bytes and int(r['threads_used'])==a.threads
+                and int(r['matrix_entries'])>0 and int(r['jacobian_elements'])>0 for r in reports),
+                'Unexpected direct SeqAIJ plan, slot width or thread count')
+        actual=fields(out,1)
+        require(reference and reference.keys()==actual.keys() and all(
+                math.dist(reference[n],actual[n])<2e-9 for n in actual),
+                'Direct SeqAIJ assembly changed velocity/pressure/reaction fields')
     for name,steps in [('steady',1),('transient',10),('rotated_channel',1)]:
         case=ROOT/'cases/fluid'/f'{name}.yaml'
         serial=None
@@ -93,12 +126,30 @@ def main():
                 values=fields(out,ranks)
                 require(reference.keys()==values.keys() and all(
                     math.dist(reference[n],values[n])<2e-9 for n in reference),'Budget fallback changed fields')
+                if ranks==1:
+                    compare_slots(base,stem,reference,steps,cells*16)
+                    for option,reason in [(['-fluid_coo','false'],'cannot be combined'),
+                                          (['-fluid_matrix_cache_mb',0],'exceeds -fluid_matrix_cache_mb')]:
+                        run(base+['-fluid_aij_slots',*option],stem+option[0],reason)
+                else:
+                    run(base+['-fluid_aij_slots'],stem+'-slots-mpi','requires one MPI rank')
             if serial is None:serial=x
             require(serial.keys()==x.keys(),'Rank node sets differ')
             require(all(len(serial[node])==len(x[node]) and
                         all(abs(v-w)<2e-8 for v,w in zip(serial[node],x[node])) for node in x),
                     'Rank output mismatch')
             print(name,ranks,'on/off fields, counts and timers passed',flush=True)
+    for kind,model in [('star','fluid/stokes'),('mixed','mechanics/shear')]:
+        mesh=a.work/(kind+'-slots.msh')
+        if kind=='star':
+            expected_bytes=write_high_valence_mesh(mesh)*16*4
+        else:
+            counts=write_mixed(mesh,'hybrid',4)
+            expected_bytes=sum(counts[t]*n*n for t,n in ((4,4),(5,8),(6,6),(7,5)))
+        base=[a.executable,'-case',ROOT/'cases'/(model+'.yaml'),'-mesh',mesh]
+        out=a.work/(kind+'-reference.vtu')
+        run(base+['-output',out],kind+'-reference')
+        compare_slots(base,kind,fields(out,1),1,expected_bytes)
     if a.threads>1:
         # Cover a second Jacobian tile, different topology strides, and
         # batched off-process contributions in the two COO representations.

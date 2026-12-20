@@ -96,12 +96,14 @@ void NonlinearSystem::Workspace::initialize(MPI_Comm comm,const AlgebraLayout& l
     }
     block=PETSC_FALSE; schur=PETSC_FALSE;
     PetscBool vector_schur=PETSC_FALSE,lu_reuse=PETSC_FALSE,local_ilu=PETSC_FALSE;
+    PetscBool fsi_sweep=PETSC_FALSE;
     char recipe_option[32]{}; PetscBool recipe_set=PETSC_FALSE;
     collective::local_stage(comm,"Nonlinear PC options",[&] {
         EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-nonlinear_lu_reuse",&lu_reuse,nullptr));
         EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-schur_velocity_block3",&vector_schur,nullptr));
         EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-schur_pc",&schur,nullptr));
         EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-schur_local_ilu",&local_ilu,nullptr));
+        EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-schur_fsi_sweep",&fsi_sweep,nullptr));
         EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-block_pc",&block,nullptr));
         EONSIM_PETSC(PetscOptionsGetString(nullptr,nullptr,"-pc_recipe",recipe_option,sizeof(recipe_option),&recipe_set));
         EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-solver_report",&report,nullptr));
@@ -113,9 +115,12 @@ void NonlinearSystem::Workspace::initialize(MPI_Comm comm,const AlgebraLayout& l
     // one round before any rank creates a fieldsplit or report callback.
     const bool conflict=(block&&schur)||(semantic&&(block||schur));
     const int mode[]={conflict,semantic,!semantic,block,!block,schur,!schur,report,!report,rank_report,!rank_report,
-                      vector_schur,!vector_schur,lu_reuse,!lu_reuse,matrix_free,local_ilu,!local_ilu};
-    int flags[18]{};
-    collective::check(comm,MPI_Allreduce(mode,flags,18,MPI_INT,MPI_MAX,comm));
+                      vector_schur,!vector_schur,lu_reuse,!lu_reuse,matrix_free,local_ilu,!local_ilu,
+                      fsi_sweep,!fsi_sweep};
+    int flags[20]{};
+    collective::check(comm,MPI_Allreduce(mode,flags,20,MPI_INT,MPI_MAX,comm));
+    if(flags[18]&&(flags[19]||flags[17]||flags[6]))
+        throw std::runtime_error("-schur_fsi_sweep requires -schur_pc -schur_local_ilu on all ranks");
     if(flags[16]&&(flags[17]||flags[6]||flags[11]))
         throw std::runtime_error("-schur_local_ilu requires -schur_pc on all ranks without -schur_velocity_block3");
     if(flags[13]&&(flags[14]||flags[15]||flags[1]||flags[3]||flags[5]))

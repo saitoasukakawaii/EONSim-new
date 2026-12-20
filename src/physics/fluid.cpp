@@ -116,6 +116,144 @@ struct BlockCoo {
     }
 };
 
+// On one rank, each row of the partition graph is the exact sorted node
+// star. Expand one star at a time into PETSc's own SeqAIJ storage. Only
+// the ordinal of each trial node in that star survives setup. In particular
+// no second scalar graph, coordinate list or numerical buffer is needed.
+struct AijSlots {
+    static constexpr int width=FlowNode::components;
+    static constexpr int block=width*width;
+    std::vector<std::uint8_t> narrow;
+    std::vector<std::uint32_t> wide;
+    PetscObjectId id=0;
+    PetscObjectState graph=0;
+
+    // A node pair maps to four contiguous columns in each of four
+    // consecutive CSR rows. Verify the actual matrix, including diagonals
+    // needed for row replacement, before using this address calculation.
+    void verify(Mat j,const MeshPartition& mesh) {
+        PetscBool seq=PETSC_FALSE,done=PETSC_FALSE;
+        EONSIM_PETSC(PetscObjectTypeCompare(reinterpret_cast<PetscObject>(j),MATSEQAIJ,&seq));
+        if(!seq) throw std::runtime_error("-fluid_aij_slots requires a CPU SeqAIJ Jacobian");
+        PetscInt size=0;
+        const PetscInt *offsets=nullptr,*columns=nullptr;
+        EONSIM_PETSC(MatGetRowIJ(j,0,PETSC_FALSE,PETSC_FALSE,&size,&offsets,&columns,&done));
+        if(!done) throw std::runtime_error("Cannot inspect fluid SeqAIJ graph");
+        bool valid=size==static_cast<PetscInt>(mesh.owned_nodes*width)&&offsets[0]==0;
+        PetscInt next=0;
+        for(std::size_t a=0;valid&&a<mesh.owned_nodes;++a) for(int i=0;valid&&i<width;++i) {
+            const auto row=FlowNode::dof(a,i);
+            const auto begin=mesh.row_offsets[a],end=mesh.row_offsets[a+1];
+            valid=offsets[row+1]-offsets[row]==(end-begin)*width;
+            for(auto b=begin;valid&&b<end;++b) for(int k=0;k<width;++k)
+                valid&=columns[next++]==mesh.row_columns[b]*width+k;
+        }
+        EONSIM_PETSC(MatRestoreRowIJ(j,0,PETSC_FALSE,PETSC_FALSE,&size,&offsets,&columns,&done));
+        if(!valid) throw std::runtime_error("Fluid SeqAIJ graph differs from the fixed node layout");
+        EONSIM_PETSC(MatGetNonzeroState(j,&graph));
+    }
+
+    void prepare(MPI_Comm comm,const MeshPartition& mesh,const MechanicsCells<FixedCell>& cells,
+                 const AlgebraLayout& layout,std::size_t budget,PetscOwner<Mat,MatDestroy>& matrix,
+                 std::size_t& entries,std::size_t& bytes) {
+        if(layout.begin||layout.owned!=layout.global||mesh.owned_nodes!=mesh.nodes.size()||
+           mesh.row_columns.size()>std::size_t(std::numeric_limits<PetscInt>::max())/block)
+            throw std::runtime_error("-fluid_aij_slots requires a local graph addressable by PetscInt");
+        std::size_t max_neighbors=0;
+        for(std::size_t a=0;a<mesh.owned_nodes;++a) {
+            const auto first=mesh.row_columns.begin()+mesh.row_offsets[a];
+            const auto last=mesh.row_columns.begin()+mesh.row_offsets[a+1];
+            if(mesh.algebra_ids[a]!=static_cast<GlobalId>(a)||!std::is_sorted(first,last)||
+               std::adjacent_find(first,last)!=last||!std::binary_search(first,last,mesh.algebra_ids[a]))
+                throw std::runtime_error("Fluid SeqAIJ requires sorted unique node stars with a diagonal");
+            max_neighbors=std::max(max_neighbors,static_cast<std::size_t>(last-first));
+        }
+        const bool small=max_neighbors<=256;
+        std::size_t pairs=0;
+        cells.visit_batches([&](auto tag,const auto& batch) {
+            pairs+=batch.size()*decltype(tag)::nodes*decltype(tag)::nodes;
+        });
+        const auto slot_bytes=small?sizeof(narrow[0]):sizeof(wide[0]);
+        if(pairs>budget/slot_bytes)
+            throw std::runtime_error("-fluid_aij_slots exceeds -fluid_matrix_cache_mb");
+        if(small) narrow.reserve(pairs); else wide.reserve(pairs);
+        cells.visit([&](auto,std::size_t,const auto& nodes,const auto&) {
+            for(auto a:nodes) {
+                const auto first=mesh.row_columns.begin()+mesh.row_offsets[a];
+                const auto last=mesh.row_columns.begin()+mesh.row_offsets[a+1];
+                for(auto b:nodes) {
+                    const auto found=std::lower_bound(first,last,b);
+                    if(found==last||*found!=b) throw std::runtime_error("Missing node pair in fluid SeqAIJ graph");
+                    if(small) narrow.push_back(static_cast<std::uint8_t>(found-first));
+                    else wide.push_back(static_cast<std::uint32_t>(found-first));
+                }
+            }
+        });
+        entries=mesh.row_columns.size()*block;
+        bytes=pairs*slot_bytes;
+        EONSIM_PETSC(MatCreateSeqAIJ(comm,layout.owned,layout.owned,0,layout.diagonal.data(),matrix.put()));
+        auto j=matrix.get();
+        EONSIM_PETSC(MatSetOption(j,MAT_IGNORE_ZERO_ENTRIES,PETSC_FALSE));
+        std::vector<PetscInt> columns(max_neighbors*width);
+        const std::vector<PetscScalar> zeros(max_neighbors*block,0.);
+        for(std::size_t a=0;a<mesh.owned_nodes;++a) {
+            PetscInt n=0;
+            for(auto b=mesh.row_offsets[a];b<mesh.row_offsets[a+1];++b)
+                for(int k=0;k<width;++k) columns[n++]=static_cast<PetscInt>(mesh.row_columns[b]*width+k);
+            EONSIM_PETSC(MatSetValues(j,width,layout.local_to_global.data()+a*width,n,columns.data(),
+                                      zeros.data(),INSERT_VALUES));
+        }
+        EONSIM_PETSC(MatAssemblyBegin(j,MAT_FINAL_ASSEMBLY));
+        EONSIM_PETSC(MatAssemblyEnd(j,MAT_FINAL_ASSEMBLY));
+        EONSIM_PETSC(PetscObjectGetId(reinterpret_cast<PetscObject>(j),&id));
+        verify(j,mesh);
+    }
+
+    // Context clears all values before the callback and handles final assembly
+    // and constraints after it. Restore the writable array first on either
+    // exit so PETSc sees the updated numerical state, including after retries.
+    template<class Action> void update(Mat j,const MeshPartition& mesh,const Action& action) {
+        PetscObjectId current=0;
+        PetscObjectState state=0;
+        EONSIM_PETSC(PetscObjectGetId(reinterpret_cast<PetscObject>(j),&current));
+        EONSIM_PETSC(MatGetNonzeroState(j,&state));
+        if(current!=id) throw std::runtime_error("Fluid SeqAIJ Jacobian object changed");
+        if(state!=graph) verify(j,mesh);
+        PetscScalar* values=nullptr;
+        EONSIM_PETSC(MatSeqAIJGetArray(j,&values));
+        try { action(values); }
+        catch(...) {
+            EONSIM_PETSC(MatSeqAIJRestoreArray(j,&values));
+            throw;
+        }
+        EONSIM_PETSC(MatSeqAIJRestoreArray(j,&values));
+    }
+
+    template<class Flow,class Slot>
+    static void add(const MeshPartition& mesh,PetscScalar* values,const Slot* slots,std::size_t& offset,
+                    const PetscInt* ids,const double* matrix,int count) {
+        static_assert(Flow::components==width);
+        for(int cell=0;cell<count;++cell) {
+            const auto* tangent=matrix+cell*Flow::dofs*Flow::dofs;
+            for(int a=0;a<Flow::nodes;++a) {
+                const auto node=ids[cell*Flow::dofs+Flow::dof(a)]/width;
+                auto* base=values+mesh.row_offsets[node]*block;
+                const auto stride=(mesh.row_offsets[node+1]-mesh.row_offsets[node])*width;
+                for(int b=0;b<Flow::nodes;++b) {
+                    auto* target=base+slots[offset++]*width;
+                    for(int i=0;i<width;++i) {
+                        const auto* source=tangent+Flow::matrix(Flow::dof(a,i),Flow::dof(b));
+#if EONSIM_ELEMENT_SIMD && defined(_OPENMP)
+#pragma omp simd
+#endif
+                        for(int k=0;k<width;++k) target[i*stride+k]+=source[k];
+                    }
+                }
+            }
+        }
+    }
+};
+
 // A rank owns one bounded tile reused across all topology batches, Newton
 // calls and retries. Workers only fill disjoint slices. The main thread
 // publishes the tile in source order, including duplicate and ghost rows.
@@ -313,10 +451,17 @@ FluidResult solve_fluid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
         }
         if(!clock.active(config.stop_after)) throw std::runtime_error("Restart must precede requested final step");
     }
-    NonlinearSystem system(comm,layout);
     PetscInt threads=1,matrix_cache_mb=64;
+    PetscBool aij_slots=PETSC_FALSE;
     fluid_detail::ThreadTile tile;
     collective::local_stage(comm,"Fluid assembly options",[&] {
+        EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-fluid_aij_slots",&aij_slots,nullptr));
+        if(aij_slots) {
+            int ranks=0;
+            collective::check(comm,MPI_Comm_size(comm,&ranks));
+            if(ranks!=1) throw std::runtime_error("-fluid_aij_slots requires one MPI rank");
+            if(coo_set) throw std::runtime_error("-fluid_aij_slots cannot be combined with -fluid_coo");
+        }
         EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-fluid_threads",&threads,nullptr));
         EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-fluid_matrix_cache_mb",&matrix_cache_mb,nullptr));
         if(matrix_cache_mb<0||static_cast<std::uintmax_t>(matrix_cache_mb)>std::numeric_limits<std::size_t>::max()/mib)
@@ -336,17 +481,22 @@ FluidResult solve_fluid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
     // Explicit -fluid_coo true/false keeps the full COO/reference paths.
     // Only amortize a new plan by default across multiple transient steps.
     fluid_detail::BlockCoo blocks;
+    fluid_detail::AijSlots direct;
     std::size_t matrix_entries=0,matrix_cache_bytes=0;
-    const auto plan_begin=std::chrono::steady_clock::now();
     // Library clients may bypass CLI option agreement. All ranks must enter
     // the same collective plan, including ranks with no local elements.
-    const bool use_blocks=!coo_set&&transient&&steps>1;
-    const std::array<std::int64_t,4> choices{coo?1:use_blocks?2:0,threads,matrix_cache_mb,element_report};
+    const bool use_blocks=!aij_slots&&!coo_set&&transient&&steps>1;
+    const std::array<std::int64_t,4> choices{aij_slots?3:coo?1:use_blocks?2:0,threads,matrix_cache_mb,element_report};
     std::array<std::int64_t,4> low{},high{};
     collective::check(comm,MPI_Allreduce(choices.data(),low.data(),choices.size(),MPI_INT64_T,MPI_MIN,comm));
     collective::check(comm,MPI_Allreduce(choices.data(),high.data(),choices.size(),MPI_INT64_T,MPI_MAX,comm));
     if(low!=high) throw std::runtime_error("Fluid assembly options must agree on every rank");
     const auto matrix_budget=static_cast<std::size_t>(matrix_cache_mb)*mib;
+    PetscOwner<Mat,MatDestroy> pattern;
+    auto plan_begin=std::chrono::steady_clock::now();
+    if(aij_slots) direct.prepare(comm,mesh,cells,layout,matrix_budget,pattern,matrix_entries,matrix_cache_bytes);
+    NonlinearSystem system(comm,layout,std::move(pattern));
+    if(!aij_slots) plan_begin=std::chrono::steady_clock::now();
     const bool block_coo=use_blocks&&blocks.prepare(comm,cells,layout,matrix_budget,system,matrix_entries,matrix_cache_bytes);
     if(coo) {
         std::vector<PetscInt> rows,columns;
@@ -434,7 +584,7 @@ FluidResult solve_fluid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
         double kernel_seconds=0,insert_seconds=0;
         PetscInt residual_elements=0,jacobian_elements=0;
         int threads_used=1;
-        const auto assemble_cells=[&](const std::vector<double>& x,Vec r,Mat j,auto with_tangent) {
+        const auto assemble_cells=[&](const std::vector<double>& x,Vec r,Mat j,auto with_tangent,PetscScalar* aij) {
             constexpr bool tangent=decltype(with_tangent)::value;
             std::size_t offset=0;
             const auto gather=[&](auto tag,const auto& nodes,auto& state,auto& old,PetscInt* ids) {
@@ -449,7 +599,11 @@ FluidResult solve_fluid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
                 constexpr int n=Flow::dofs;
                 EONSIM_PETSC(VecSetValues(r,count*n,ids,residual,ADD_VALUES));
                 if constexpr(tangent) {
-                    if(coo) {
+                    if(aij_slots) {
+                        if(direct.wide.empty())
+                            direct.add<Flow>(mesh,aij,direct.narrow.data(),offset,ids,matrix,count);
+                        else direct.add<Flow>(mesh,aij,direct.wide.data(),offset,ids,matrix,count);
+                    } else if(coo) {
                         std::copy_n(matrix,count*n*n,system.jacobian_coo_values()+offset);
                         offset+=count*n*n;
                     } else if(block_coo) {
@@ -508,8 +662,11 @@ FluidResult solve_fluid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
             });
         };
         const auto assemble=[&](const std::vector<double>& x,Vec r,Mat j) {
-            if(j) assemble_cells(x,r,j,std::true_type{});
-            else assemble_cells(x,r,j,std::false_type{});
+            if(j&&aij_slots) direct.update(j,mesh,[&](PetscScalar* values) {
+                assemble_cells(x,r,j,std::true_type{},values);
+            });
+            else if(j) assemble_cells(x,r,j,std::true_type{},nullptr);
+            else assemble_cells(x,r,j,std::false_type{},nullptr);
             if(!tagged&&f.traction_outlet)for(const auto& end:ends)if(end.side==1) {
                 const auto id=layout.local_to_global[FlowNode::dof(end.node,1)];
                 EONSIM_PETSC(VecSetValue(r,id,-scale*end.traction,ADD_VALUES));
@@ -548,7 +705,7 @@ FluidResult solve_fluid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
                 " matrix_mode=%s matrix_entries=%zu matrix_cache_bytes=%zu matrix_setup_seconds=%.17g"
                 " threads_requested=%d threads_used=%d kernel_scope=%s thread_scratch_bytes=%zu\n",
                 mesh.rank,step,cells.size(),residual_elements,jacobian_elements,kernel_seconds,insert_seconds,
-                cached_cells,rules,budget-remaining,block_coo?"block_coo":coo?"coo":"values",
+                cached_cells,rules,budget-remaining,aij_slots?"aij_slots":block_coo?"block_coo":coo?"coo":"values",
                 matrix_entries,matrix_cache_bytes,setup_seconds,int(threads),threads_used,threads==1?"cell":"tile",
                 tile.ids.size()*sizeof(PetscInt)+(tile.residual.size()+tile.tangent.size())*sizeof(double)));
             EONSIM_PETSC(PetscSynchronizedFlush(comm,PETSC_STDOUT));
