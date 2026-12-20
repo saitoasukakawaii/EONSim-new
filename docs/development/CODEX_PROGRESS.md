@@ -1,5 +1,9 @@
 # EONSim Codex Development Progress
 
+## 2026-12-20 | 流体装配内存与 FSI 三角求解、多进程长时程对照
+
+以 `a35bbcb` 为基线，`1230582` 实现单进程固定流体 SeqAIJ 行内序号、弹性结构块 ASM(1) 和可调的当前 Jacobian 历史投影。默认开关不变。十万到近百万单元的 16 次同机运行共 512 个接受步、912 次线性修正。998,250 单元流体峰值 RSS 下降 21.4%。954,087 单元 FSI 四进程新旧耗时比为 973.34 / 3907.29，优化版单进程到四进程的固定 CPU 预算加速比为 1.50×。详细误差、额外内存和适用条件见[32 步长时程试验草稿](../../website/drafts/flow-memory-fsi-parallel-long.md)。
+
 ## 2026-12-20 | 流体与 FSI 大网格迭代预条件器和装配
 
 在 `2344c65` 实现了可选的局部 ILU 与压力 GAMG、按 Newton 次序验证的 Krylov 预测、流体并行求值和 SIMD 累加、共形 FSI 连续段 COO。对照基线为 `63f524c`。近百万单元流体与双域 FSI 的单机两步加速比分别为 2.79× 和 4.45×。近百万流体峰值 RSS 增长，保留 64 MiB 默认缓存预算。验证及范围见[大网格试验草稿](../../website/drafts/flow-fsi-krylov-assembly-scale.md)。

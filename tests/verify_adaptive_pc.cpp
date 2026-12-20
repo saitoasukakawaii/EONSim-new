@@ -492,6 +492,27 @@ void verify_step_prediction(MPI_Comm comm) {
     check(comm,solve(5,0).linear_iterations>0,"Retry retained a rejected correction");
     phases.attempt=1;
     check(comm,solve(7,0).linear_iterations>0,"Skipped step retained an old correction");
+    EONSIM_PETSC(PetscOptionsSetValue(nullptr,"-nonlinear_krylov_history","4"));
+    target[0]=1.; target[1]=0.; solve(1,0);
+    target[0]=0.; target[1]=1.; solve(2,0);
+    // The last two corrections are collinear. Step four needs the oldest
+    // direction to obtain a zero-iteration solve with the new diagonal.
+    target[0]=0.; target[1]=2.; solve(3,1);
+    diag[0]=7.; diag[1]=2.; target[0]=3.; target[1]=4.;
+    const auto fourth=solve(4,1);
+    check(comm,fourth.linear_iterations==0&&fourth.recycle_vectors==4,
+          "Dependent longer history did not retain its span under the new Jacobian");
+    solve(5,1);
+    const auto sixth=solve(6,1);
+    check(comm,sixth.linear_iterations==0&&sixth.recycle_vectors==4&&sixth.recycle_vector_creations==0,
+          "Bounded correction history did not reuse storage");
+    EONSIM_PETSC(PetscOptionsSetValue(nullptr,"-nonlinear_krylov_history",size==1?"7":rank?"4":"3"));
+    bool bad_depth=false;
+    try { solve(7,0); } catch(const std::runtime_error& e) {
+        bad_depth=std::string(e.what()).find("-nonlinear_krylov_history requires")!=std::string::npos;
+    }
+    check(comm,bad_depth,"Invalid or inconsistent history depth was accepted");
+    EONSIM_PETSC(PetscOptionsClearValue(nullptr,"-nonlinear_krylov_history"));
     EONSIM_PETSC(PetscOptionsSetValue(nullptr,"-nonlinear_true_residual","false"));
     bool blocked=false;
     try { solve(5,0); } catch(const std::runtime_error& e) {
@@ -500,6 +521,13 @@ void verify_step_prediction(MPI_Comm comm) {
     check(comm,blocked,"Krylov prediction accepted a disabled true-residual guard");
     EONSIM_PETSC(PetscOptionsSetValue(nullptr,"-nonlinear_true_residual","true"));
     EONSIM_PETSC(PetscOptionsClearValue(nullptr,"-nonlinear_krylov_predict"));
+    EONSIM_PETSC(PetscOptionsSetValue(nullptr,"-nonlinear_krylov_history","2"));
+    bad_depth=false;
+    try { solve(1,0); } catch(const std::runtime_error& e) {
+        bad_depth=std::string(e.what()).find("-nonlinear_krylov_history requires")!=std::string::npos;
+    }
+    check(comm,bad_depth,"Explicit default Krylov history was accepted without a predictor");
+    EONSIM_PETSC(PetscOptionsClearValue(nullptr,"-nonlinear_krylov_history"));
     target[0]=target[1]=diag[0]=diag[1]=1.;
     EONSIM_PETSC(PetscOptionsSetValue(nullptr,"-nonlinear_step_predict_newton","1"));
     EONSIM_PETSC(PetscOptionsSetValue(nullptr,"-nonlinear_step_predict_history","2"));

@@ -611,7 +611,8 @@ NonlinearResult NonlinearSystem::solve(const SolverConfig& config,
         KSPType kt; EONSIM_PETSC(KSPGetType(ksp,&kt));
         PCType type; EONSIM_PETSC(PCGetType(pc,&type));
         std::ostringstream effective;
-        if(workspace.linear_policy.krylov_predict) effective<<" krylov_predict=1";
+        if(workspace.linear_policy.krylov_predict)
+            effective<<" krylov_predict=1 krylov_history="<<workspace.linear_policy.prediction_depth;
         if(workspace.linear_policy.predict_newton)
             effective<<std::setprecision(17)<<" predict_newton="<<workspace.linear_policy.predict_newton
                 <<" predict_rhs_norm="<<workspace.linear_policy.prediction_rhs

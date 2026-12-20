@@ -19,9 +19,11 @@ using DotValues=std::array<PetscScalar,max_recycle>;
 bool LinearPolicy::active() const { return inexact||capacity>0||deflation_capacity>0||predict_newton>0||krylov_predict; }
 
 void LinearPolicy::initialize(MPI_Comm comm,KSP ksp,Vec prototype,bool eligible,bool prediction_eligible) {
-    PetscBool requested=PETSC_FALSE,predict=PETSC_FALSE;
+    PetscBool requested=PETSC_FALSE,predict=PETSC_FALSE,depth_set=PETSC_FALSE;
     collective::local_stage(comm,"Krylov policy options",[&] {
         EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-nonlinear_krylov_predict",&predict,nullptr));
+        EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-nonlinear_krylov_history",&prediction_depth,&depth_set));
+        if(!depth_set) prediction_depth=2;
         EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-nonlinear_inexact_newton",&requested,nullptr));
         EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-nonlinear_step_predict_newton",&predict_newton,nullptr));
         EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-nonlinear_krylov_recycle",&capacity,nullptr));
@@ -33,10 +35,15 @@ void LinearPolicy::initialize(MPI_Comm comm,KSP ksp,Vec prototype,bool eligible,
         EONSIM_PETSC(KSPGetTolerances(ksp,&base_rtol,&base_atol,&base_dtol,&maximum_iterations));
         EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-nonlinear_step_predict_history",&history_depth,nullptr));
     });
-    const double values[]={double(requested),double(capacity),initial_eta,maximum_eta,gamma,alpha,double(deflation_capacity),double(predict_newton),double(history_depth),double(predict)};
-    double low[10]{},high[10]{};
-    collective::check(comm,MPI_Allreduce(values,low,10,MPI_DOUBLE,MPI_MIN,comm));
-    collective::check(comm,MPI_Allreduce(values,high,10,MPI_DOUBLE,MPI_MAX,comm));
+    const double values[]={double(requested),double(capacity),initial_eta,maximum_eta,gamma,alpha,
+                           double(deflation_capacity),double(predict_newton),double(history_depth),
+                           double(predict),double(prediction_depth),double(depth_set)};
+    constexpr int n=sizeof(values)/sizeof(values[0]);
+    double low[n]{},high[n]{};
+    collective::check(comm,MPI_Allreduce(values,low,n,MPI_DOUBLE,MPI_MIN,comm));
+    collective::check(comm,MPI_Allreduce(values,high,n,MPI_DOUBLE,MPI_MAX,comm));
+    if(low[10]!=high[10]||low[10]<1||high[10]>max_history||(high[11]&&!low[9]))
+        throw std::runtime_error("-nonlinear_krylov_history requires -nonlinear_krylov_predict and a consistent depth in 1..6");
     KSPType type=nullptr; PetscBool scaled=PETSC_FALSE,nonzero=PETSC_FALSE,knoll=PETSC_FALSE;
     EONSIM_PETSC(KSPGetType(ksp,&type)); EONSIM_PETSC(KSPGetDiagonalScale(ksp,&scaled));
     EONSIM_PETSC(KSPGetInitialGuessNonzero(ksp,&nonzero)); EONSIM_PETSC(KSPGetInitialGuessKnoll(ksp,&knoll));
@@ -139,11 +146,23 @@ void LinearPolicy::before(KSP ksp,Vec b,Vec x) {
         if(krylov_predict) {
             if(ordinal<0||ordinal>1) return;
             auto& slot=recent[ordinal];
-            if(slot.count) first=slot.last.get();
-            if(slot.count==2) second=slot.prior.get();
+            if(slot.count>2) {
+                // Older time steps may be almost dependent. Use the same
+                // reorthogonalization as recycling, with a stricter rank cut.
+                const auto start=std::chrono::steady_clock::now();
+                PetscReal rhs=0;
+                EONSIM_PETSC(VecNorm(b,NORM_2,&rhs));
+                EONSIM_PETSC(VecSet(x,0.));
+                if(std::isfinite(rhs)&&rhs>0)
+                    project(ksp,b,x,rhs,slot.corrections.data(),slot.count,std::sqrt(PETSC_MACHINE_EPSILON));
+                seconds+=std::chrono::duration<double>(std::chrono::steady_clock::now()-start).count();
+                return;
+            }
+            if(slot.count) first=slot.corrections[0].get();
+            if(slot.count==2) second=slot.corrections[1].get();
             // The very first time step has no prior second correction.
             // Try its first verified update under the new Newton Jacobian.
-            if(!first&&ordinal==1&&recent[0].updated) first=recent[0].last.get();
+            if(!first&&ordinal==1&&recent[0].updated) first=recent[0].corrections[0].get();
             if(!first) return;
         } else {
             if(!selected||!can_predict) return;
@@ -236,39 +255,48 @@ void LinearPolicy::before(KSP ksp,Vec b,Vec x) {
     const auto start=std::chrono::steady_clock::now();
     EONSIM_PETSC(KSPSetInitialGuessNonzero(ksp,PETSC_FALSE));
     EONSIM_PETSC(VecSet(x,0.));
-    if(rhs>0&&!basis.empty()) {
-        Mat a=nullptr; EONSIM_PETSC(KSPGetOperators(ksp,&a,nullptr));
-        VecHandles u_basis{},c_basis{};
-        PetscInt used=0;
-        for(const auto& stored:basis) {
-            if(static_cast<std::size_t>(used)==directions.size()) {
-                directions.emplace_back(); images.emplace_back();
-                EONSIM_PETSC(VecDuplicate(x,directions.back().put()));
-                EONSIM_PETSC(VecDuplicate(x,images.back().put()));
-                vector_creations+=2;
-            }
-            const Vec u=directions[used].get(),c=images[used].get();
-            EONSIM_PETSC(VecCopy(stored.get(),u)); EONSIM_PETSC(MatMult(a,u,c));
-            PetscReal original=0; EONSIM_PETSC(VecNorm(c,NORM_2,&original));
-            if(!std::isfinite(original)) throw std::runtime_error("Nonfinite current recycled operator image");
-            subtract_projection(c,c_basis.data(),used,u,u_basis.data());
-            PetscReal norm=0; EONSIM_PETSC(VecNorm(c,NORM_2,&norm));
-            if(!std::isfinite(norm)) throw std::runtime_error("Nonfinite orthogonalized recycled operator image");
-            if(norm<=128*std::numeric_limits<double>::epsilon()*original||norm==0) continue;
-            EONSIM_PETSC(VecScale(c,1./norm)); EONSIM_PETSC(VecScale(u,1./norm));
-            c_basis[used]=c; u_basis[used]=u; ++used;
-        }
-        if(used) {
-            DotValues coefficients{};
-            EONSIM_PETSC(VecMDot(b,used,c_basis.data(),coefficients.data()));
-            ++dot_batches; dot_products+=used;
-            EONSIM_PETSC(VecMAXPY(x,used,coefficients.data(),u_basis.data()));
-        }
-        // Reject a numerically harmful projection; this is only a starting
-        // guess, so zero is always a safe fallback for the same equations.
-        accept_guess(ksp,a,b,x,rhs,used>0);
-    }
+    if(rhs>0&&!basis.empty())
+        project(ksp,b,x,rhs,basis.data(),static_cast<PetscInt>(basis.size()),128*std::numeric_limits<double>::epsilon());
     seconds+=std::chrono::duration<double>(std::chrono::steady_clock::now()-start).count();
+}
+
+void LinearPolicy::project(KSP ksp,Vec b,Vec x,PetscReal rhs,const PetscOwner<Vec,VecDestroy>* history,
+                           PetscInt count,double rank_tolerance) {
+    Mat a=nullptr; EONSIM_PETSC(KSPGetOperators(ksp,&a,nullptr));
+    VecHandles u_basis{},c_basis{};
+    PetscInt used=0;
+    for(PetscInt i=0;i<count;++i) {
+        const auto& stored=history[i];
+        if(static_cast<std::size_t>(used)==directions.size()) {
+            directions.emplace_back(); images.emplace_back();
+            EONSIM_PETSC(VecDuplicate(x,directions.back().put()));
+            EONSIM_PETSC(VecDuplicate(x,images.back().put()));
+            vector_creations+=2;
+        }
+        const Vec u=directions[used].get(),c=images[used].get();
+        EONSIM_PETSC(VecCopy(stored.get(),u)); EONSIM_PETSC(MatMult(a,u,c));
+        PetscReal original=0; EONSIM_PETSC(VecNorm(c,NORM_2,&original));
+        // A past correction may be poorly scaled for the current Jacobian.
+        // Drop unusable predictor directions before normalizing either vector.
+        if(krylov_predict&&(!std::isfinite(original)||original<std::numeric_limits<PetscReal>::min())) continue;
+        if(!std::isfinite(original)) throw std::runtime_error("Nonfinite current recycled operator image");
+        subtract_projection(c,c_basis.data(),used,u,u_basis.data());
+        PetscReal norm=0; EONSIM_PETSC(VecNorm(c,NORM_2,&norm));
+        if(krylov_predict&&(!std::isfinite(norm)||norm<std::numeric_limits<PetscReal>::min())) continue;
+        if(!std::isfinite(norm)) throw std::runtime_error("Nonfinite orthogonalized recycled operator image");
+        if(norm<=rank_tolerance*original||norm==0) continue;
+        EONSIM_PETSC(VecScale(c,1./norm)); EONSIM_PETSC(VecScale(u,1./norm));
+        c_basis[used]=c; u_basis[used]=u; ++used;
+    }
+    if(used) {
+        DotValues coefficients{};
+        EONSIM_PETSC(VecMDot(b,used,c_basis.data(),coefficients.data()));
+        ++dot_batches; dot_products+=used;
+        EONSIM_PETSC(VecMAXPY(x,used,coefficients.data(),u_basis.data()));
+    }
+    // Reject a numerically harmful projection; this is only a starting
+    // guess, so zero is always a safe fallback for the same equations.
+    accept_guess(ksp,a,b,x,rhs,used>0);
 }
 
 // Twice-applied classical Gram-Schmidt batches all independent dot products in
@@ -296,13 +324,15 @@ void LinearPolicy::after(KSP ksp,Vec b,Vec x) {
             // this correction against max(atol, rtol*||b||). Avoid another SpMV.
             const auto start=std::chrono::steady_clock::now();
             auto& slot=recent[ordinal];
-            if(slot.count) std::swap(slot.last,slot.prior);
-            if(!slot.last.get()) {
-                EONSIM_PETSC(VecDuplicate(x,slot.last.put()));
+            // Rotate handles only, reusing the oldest allocation at capacity.
+            slot.count=std::min<int>(slot.count+1,prediction_depth);
+            for(int i=slot.count-1;i>0;--i) std::swap(slot.corrections[i],slot.corrections[i-1]);
+            auto& newest=slot.corrections.front();
+            if(!newest.get()) {
+                EONSIM_PETSC(VecDuplicate(x,newest.put()));
                 ++vector_creations;
             }
-            EONSIM_PETSC(VecCopy(x,slot.last.get()));
-            slot.count=std::min(slot.count+1,2);
+            EONSIM_PETSC(VecCopy(x,newest.get()));
             slot.updated=true;
             seconds+=std::chrono::duration<double>(std::chrono::steady_clock::now()-start).count();
             return;

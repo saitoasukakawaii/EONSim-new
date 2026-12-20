@@ -337,11 +337,21 @@ solver:
 | 选项 | 生效范围 |
 | --- | --- |
 | `-schur_pc -schur_local_ilu` | 速度、网格和结构块使用局部 ILU(0)，多 rank 采用每进程块 Jacobi。压力保留 SELFP 和 GAMG。不与 `-schur_velocity_block3` 共用。 |
-| `-nonlinear_krylov_predict` | 仅用于新鲜装配的 FGMRES 和原方程残差校验。例如与上行选项或 `-nonlinear_lu_reuse` 配合。按 Newton 次序保留最近两次修正，重算当前矩阵作用。不与已有的初猜、回收或非精确 Newton 策略混用。 |
+| `-schur_pc -schur_local_ilu -schur_fsi_sweep` | 弹性 FSI 在多个 MPI 进程上仅给结构块增加一层 ASM 重叠，单进程保持 ILU。显式子求解器选项优先。 |
+| `-nonlinear_krylov_predict` | 仅用于新鲜装配的 FGMRES 和原方程残差校验。可配合 Schur 或 `-nonlinear_lu_reuse`。前两个 Newton 序号各保留两次修正，可加 `-nonlinear_krylov_history 1..6` 改变深度，重算当前矩阵作用。不与其它初猜、回收或非精确 Newton 策略混用。 |
+| `-fluid_aij_slots` | 单 MPI 进程固定网格流体，校验图后把贡献直接写入 CPU SeqAIJ。沿用 `-fluid_matrix_cache_mb` 限制槽位表。与显式 `-fluid_coo` 互斥，超预算会报错。 |
 | `-fluid_threads 4` | 固定网格流体分批并行求值，按原顺序写入。默认 1，多线程要求 OpenMP。 |
 | `-fsi_coo -fsi_threads 4` | 合资格的共形 FSI 用连续段映射写入，可用 `-fsi_coo_runs false` 对照原标量映射。非匹配投影保留加权路径。 |
 
 用 `-log_format kv -log_phases -solver_report -linear_report` 复核阶段计时、迭代和真实残差。[十万到近百万单元对照](benchmarks/kernels/benchmark_million_flow.py)在 Linux 上同时采集末场和峰值内存。[三角求解对照](benchmarks/kernels/benchmark_flow_fsi_reuse.py)可加 `--triangular-only`，保持 LU 复用策略一致并记录 PETSc 的 MatSolve 次数和时间。
+
+复现 32 步长时程对照可用 [Linux 驱动](benchmarks/kernels/run_long_flow.py) 和[结果核验](benchmarks/kernels/benchmark_long_flow.py)。下列命令要求独立工作目录、PETSc Release 新旧两个程序以及可用的四个 CPU。默认逻辑 CPU 为 2、4、6、8，可在第二行用 `--cores` 指定。
+
+```bash
+python3 benchmarks/kernels/run_long_flow.py --prepare --work "$WORK" --archive "$LOG" --exe "$OLD"
+python3 benchmarks/kernels/run_long_flow.py --study --work "$WORK" --archive "$LOG" --exe "$OLD" --candidate "$NEW"
+python3 benchmarks/kernels/benchmark_long_flow.py --work "$WORK" --archive "$LOG" --old-tag ref --new-tag opt
+```
 
 显式 `-fluid_coo false` 选择逐单元 `MatSetValues`，`-fluid_coo` 选择原有未压缩的全贡献 COO。
 COO 在每个 `NonlinearSystem` 生命周期开始时准备一次
