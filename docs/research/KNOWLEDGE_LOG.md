@@ -1,5 +1,9 @@
 # EONSim Knowledge Log
 
+## 2026-12-20 | 流体装配内存与 FSI 三角求解、多进程长时程对照
+
+[32 步长时程试验草稿](../../website/drafts/flow-memory-fsi-parallel-long.md)记录 SeqAIJ 行内寻址、基于当前 Jacobian 的预测、结构子域一层重叠及 1、2、4 进程的计时和精度核验。强调装配缓存与进程 RSS、PETSc 事件与完整线性耗时、相同布局下的版本差异与进程扩展三组区别。仅有单机合成算例证据，草稿待人工审核，未发布。
+
 ## 2026-12-20 | 流体与 FSI 大网格迭代预条件器和装配
 
 [大网格试验草稿](../../website/drafts/flow-fsi-krylov-assembly-scale.md)给出当前矩阵重投影、向量子块局部 ILU、压力 SELFP 与 GAMG、连续段散射及串行对照方法。记录 BoomerAMG 试跑的效率问题、原始压力差、单元写入和峰值 RSS。初稿未发布，待复核长期稳定性与多进程可扩展性。
