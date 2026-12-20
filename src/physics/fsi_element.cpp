@@ -491,12 +491,85 @@ FsiElementHistory fsi_element_history(const FsiElementData& data,const Tet4Ale::
     return out;
 }
 namespace {
-// At fixed tau and without pressure-face backflow the velocity columns are
-// precisely those of the independent affine element on the CURRENT geometry.
-// Its mesh velocity is held fixed only for these partial derivatives. The
-// displacement columns below still differentiate both x = X + d and w(d).
-void add_velocity_columns(const FsiElementData& data,const Tet4Ale::State<double>& x,
-                          const Tet4Geometry& g,Tet4Ale::Matrix<double>& tangent) {
+// Fixed stabilization, affine Tet4. Write G_a = grad(N_a), U = grad(u),
+// c = rho (u-w), s_a = G_a.c and f = rho (u-u_old)/dt + U c. In direction
+// d_{bk}, dG_a = -G_ak G_b, dV = V G_bk. With h_b = s_b + rho N_b/dt_b,
+// ds_a = -G_ak h_b and df = -U[:,k] h_b. Thus all 12 displacement columns
+// use the same P1 moments, including the product of the SUPG test and f.
+void add_ale_columns(const FsiElementData& data,const Tet4Geometry& g,
+                     const Tet4Flow::State<double>& fluid,const Tet4Topology::Nodal<Point>& velocity,
+                     FsiElementResult& result) {
+    using Cell=Tet4Topology;
+    constexpr double mean=Cell::mean_weight,off=Cell::mass_weight(0,1);
+    const auto& G=g.gradients;
+    const auto& p=data.fluid;
+    const double mass=p.density/p.dt;
+    fluid_detail::Matrix<double> grad{};
+    Point gradp{},sum{};
+    Cell::Nodal<Point> transport{},inertia{},projected{},flux{};
+    Cell::Nodal<double> speed_factor{},mean_stream{},pressure_flux{};
+    Cell::Nodal<Cell::Nodal<double>> stream{},tested_stream{};
+    for(int a=0;a<Cell::nodes;++a) {
+        if(p.convection) speed_factor[a]=p.density/data.mesh_velocity_dt(a);
+        for(int k=0;k<3;++k) {
+            gradp[k]+=fluid[Tet4Flow::dof(a,3)]*G[a][k];
+            for(int i=0;i<3;++i) grad[i][k]+=fluid[Tet4Flow::dof(a,i)]*G[a][k];
+            const int row=Tet4Flow::dof(a,k);
+            if(p.convection) transport[a][k]=p.density*(fluid[row]-velocity[a][k]);
+            inertia[a][k]=mass*(fluid[row]-data.previous_fluid[row]);
+        }
+    }
+    for(int a=0;a<Cell::nodes;++a) {
+        if(p.convection) fluid_detail::add_convection(inertia[a],transport[a],grad);
+        for(int i=0;i<3;++i) sum[i]+=inertia[a][i];
+    }
+    const double div=grad[0][0]+grad[1][1]+grad[2][2];
+    for(int a=0;a<Cell::nodes;++a) {
+        double total=0.;
+        for(int b=0;b<Cell::nodes;++b) {
+            stream[a][b]=volume_dot(G[a],transport[b]);
+            total+=stream[a][b];
+        }
+        mean_stream[a]=mean*total;
+        for(int b=0;b<Cell::nodes;++b) tested_stream[a][b]=off*(total+stream[a][b]);
+        // The volume residual has no face terms yet. Remove the N_a part
+        // to isolate the flux tested with G_a, then include dw/dd_a in SUPG.
+        for(int k=0;k<3;++k) {
+            for(int i=0;i<3;++i) projected[a][k]+=G[a][i]*grad[i][k];
+            const double tested=off*(sum[k]+inertia[a][k]);
+            flux[a][k]=result.residual[Tet4Ale::dof(a,k)]-g.volume*tested
+                       +g.volume*p.tau*speed_factor[a]*(tested+mean*gradp[k]);
+        }
+        pressure_flux[a]=result.residual[Tet4Ale::dof(a,3)]-g.volume*mean*div;
+    }
+    for(int a=0;a<Cell::nodes;++a) for(int b=0;b<Cell::nodes;++b) {
+        const double laplace=volume_dot(G[a],G[b]);
+        double product=0.;
+        for(int c=0;c<Cell::nodes;++c) product+=tested_stream[a][c]*stream[b][c];
+        // <N_a h_b> + tau <s_a h_b> + mu G_a.G_b
+        const double factor=tested_stream[b][a]+p.tau*product+p.viscosity*laplace
+                           +speed_factor[b]*(Cell::mass_weight(a,b)+p.tau*tested_stream[a][b]);
+        const double mean_h=mean_stream[b]+mean*speed_factor[b];
+        const int column=Tet4Ale::dof(b,Tet4Ale::mesh_offset);
+        for(int k=0;k<3;++k) {
+            const double shear=p.viscosity*projected[a][k]+p.tau*mean_stream[a]*gradp[k];
+            for(int i=0;i<3;++i) {
+                const int row=Tet4Ale::dof(a,i);
+                result.tangent[Tet4Ale::matrix(row,column+k)]=G[b][k]*result.residual[row]-G[a][k]*flux[b][i]
+                    -g.volume*(factor*grad[i][k]+shear*G[b][i]+p.grad_div_viscosity*projected[b][k]*G[a][i]);
+            }
+            const int row=Tet4Ale::dof(a,3);
+            result.tangent[Tet4Ale::matrix(row,column+k)]=G[b][k]*result.residual[row]-G[a][k]*pressure_flux[b]
+                -g.volume*(mean*projected[b][k]+p.tau*(mean_h*projected[a][k]+laplace*gradp[k]));
+        }
+    }
+}
+
+// At fixed tau the fluid partials hold current geometry and mesh speed
+// constant. Only the full Jacobian needs the additional ALE columns.
+template<bool Mesh>
+void add_affine_columns(const FsiElementData& data,const Tet4Ale::State<double>& x,
+                        const Tet4Geometry& g,FsiElementResult& result) {
     Tet4Flow::State<double> fluid;
     Tet4Topology::Nodal<Point> velocity{};
     for(int a=0;a<Tet4Topology::nodes;++a) {
@@ -506,29 +579,28 @@ void add_velocity_columns(const FsiElementData& data,const Tet4Ale::State<double
     }
     FluidElement local;
     const auto& p=data.fluid;
-    fluid_detail::affine_tangent(local,g,p,fluid,data.previous_fluid,velocity,p.dt>0?p.density/p.dt:0.);
+    const auto residual=fluid_residual(g,p,fluid,data.previous_fluid,velocity);
+    fluid_detail::affine_tangent(local,g,p,fluid,data.previous_fluid,velocity,p.density/p.dt);
     for(int i=0;i<Tet4Flow::dofs;++i) {
         const int row=Tet4Ale::dof(Tet4Flow::node(i),Tet4Flow::component(i));
-        for(int a=0;a<Tet4Topology::nodes;++a) for(int k=0;k<Space3::dimension;++k)
-            tangent[Tet4Ale::matrix(row,Tet4Ale::dof(a,k))]=local.tangent[Tet4Flow::matrix(i,Tet4Flow::dof(a,k))];
+        result.residual[row]=residual[i];
+        for(int a=0;a<Tet4Topology::nodes;++a) for(int k=0;k<Tet4Flow::components;++k)
+            result.tangent[Tet4Ale::matrix(row,Tet4Ale::dof(a,k))]=local.tangent[Tet4Flow::matrix(i,Tet4Flow::dof(a,k))];
     }
+    if constexpr(Mesh) add_ale_columns(data,g,fluid,velocity,result);
 }
 
-// Only seed the columns not already available from the affine velocity
-// tangent. Current-metric and backflow laws have additional velocity
-// derivatives, so they require the complete chain even at zero relative flux.
-template<bool Velocity,bool Mesh,bool Vms=false>
+// Current-metric and backflow laws require the complete chain even at zero relative flux.
+template<bool Mesh,bool Vms=false>
 void add_active_columns(const FsiElementData& data,const Tet4Ale::State<double>& x,
                         const Tet4Geometry& g,PressureColumnData& pressure,FsiElementResult& result)
 {
-    static_assert(Velocity||Mesh);
     // Residual VMS is nonlinear in pressure and requires all 28 columns.
-    static_assert(!Vms||(Velocity&&Mesh));
-    constexpr int width=Vms?Tet4Ale::dofs:(Velocity&&Mesh?kinematic_dofs:Tet4Vector::dofs);
+    static_assert(!Vms||Mesh);
+    constexpr int width=Vms?Tet4Ale::dofs:(Mesh?kinematic_dofs:Tet4Vector::dofs);
     constexpr auto column=[](int lane) {
         if constexpr(Vms) return lane;
-        else if constexpr(Velocity&&Mesh) return kinematic_column(lane);
-        else if constexpr(Mesh) return mesh_dof(lane);
+        else if constexpr(Mesh) return kinematic_column(lane);
         else return Tet4Ale::dof(Tet4Vector::node(lane),Tet4Vector::component(lane));
     };
     using D=Dual<width>;
@@ -542,7 +614,7 @@ void add_active_columns(const FsiElementData& data,const Tet4Ale::State<double>&
     // dV/dx_ai = V grad(Na)_i; d grad(Nb)_j/dx_ai = -grad(Nb)_i grad(Na)_j.
     if constexpr(Mesh) for(int a=0;a<Tet4Topology::nodes;++a) for(int i=0;i<Space3::dimension;++i) {
         const int lane=Vms?Tet4Ale::dof(a,Tet4Ale::mesh_offset+i):
-            (Velocity?a*kinematic_components+Space3::dimension+i:Tet4Vector::dof(a,i));
+            a*kinematic_components+Space3::dimension+i;
         geometry.volume.derivative[lane]=g.volume*g.gradients[a][i];
         for(int b=0;b<Tet4Topology::nodes;++b) for(int j=0;j<Space3::dimension;++j)
             geometry.gradients[b][j].derivative[lane]=-g.gradients[b][i]*g.gradients[a][j];
@@ -564,19 +636,13 @@ FsiElementResult assemble_element(const FsiElementData& data,const Tet4Ale::Stat
     const bool backflow=data.backflow_stabilization>0 &&
         (!data.inlet_faces.empty()||!data.rcr_backflow_faces.empty());
     if(data.residual_vms) {
-        add_active_columns<true,true,true>(data,x,g,pressure,result);
+        add_active_columns<true,true>(data,x,g,pressure,result);
     } else if(data.regular_metric_dt>0 || backflow) {
-        add_active_columns<true,Mesh>(data,x,g,pressure,result);
+        add_active_columns<Mesh>(data,x,g,pressure,result);
+        add_pressure_columns(g,pressure,result.tangent);
     } else {
-        if constexpr(Mesh) add_active_columns<false,true>(data,x,g,pressure,result);
-        else {
-            const auto r=fluid_ale_residual(data,x,g,&pressure);
-            for(int i=0;i<Tet4Flow::dofs;++i)
-                result.residual[Tet4Ale::dof(Tet4Flow::node(i),Tet4Flow::component(i))]=r[i];
-        }
-        add_velocity_columns(data,x,g,result.tangent);
+        add_affine_columns<Mesh>(data,x,g,result);
     }
-    if(!data.residual_vms) add_pressure_columns(g,pressure,result.tangent);
     add_mesh(data,x,result.residual,&result.tangent);
     add_inlet_pressure(data,coordinates,result.residual,Mesh?&result.tangent:nullptr);
     return result;

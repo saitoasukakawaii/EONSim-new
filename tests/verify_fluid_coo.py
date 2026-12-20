@@ -37,7 +37,7 @@ def records(text, marker):
 def check_plan(text, ranks, enabled):
     plans = records(text, 'fluid_coo_plan')
     if not enabled:
-        require(not plans, 'Default path constructed a COO plan')
+        require(not plans, 'Explicit MatSetValues path constructed a COO plan')
         return
     require(len(plans) == ranks and {int(p['rank']) for p in plans} == set(range(ranks)),
             'Expected exactly one COO plan per rank, reused across time steps')
@@ -90,7 +90,7 @@ def main():
             modes = {}
             for coo in (False, True):
                 label = stem+('-coo' if coo else '-values'); output = work/(label+'.vtu')
-                text = run(base+['-output', output, '-solver_report']+(['-fluid_coo'] if coo else []), label)
+                text = run(base+['-output', output, '-solver_report', '-fluid_coo', str(coo).lower()], label)
                 check_plan(text, ranks, coo)
                 reports = records(text, 'solver_report')
                 require(len(reports) == (10 if name == 'transient' else 1), 'Missing accepted steps')
@@ -116,10 +116,10 @@ def main():
                 # Restart in both directions: the assembly representation is not physical checkpoint state.
                 for source_coo in (False, True):
                     label = stem+f'-restart{int(source_coo)}'; checkpoint = work/(label+'-checkpoint')
-                    run(base+(['-fluid_coo'] if source_coo else [])+['-checkpoint', checkpoint,
+                    run(base+['-fluid_coo', str(source_coo).lower(), '-checkpoint', checkpoint,
                         '-stop_after', 3, '-output', work/(label+'-partial.vtu')], label+'-save')
                     output = work/(label+'.vtu')
-                    run(base+([] if source_coo else ['-fluid_coo'])+['-restart', checkpoint, '-output', output], label)
+                    run(base+['-fluid_coo', str(not source_coo).lower(), '-restart', checkpoint, '-output', output], label)
                     max_delta = max(max_delta, compare(modes[False], fields(output, ranks)))
                 failed = work/(stem+'-failed.vtu')
                 text = run(base+['-fluid_coo', '-snes_max_it', 0, '-output', failed], stem+'-failure', False)

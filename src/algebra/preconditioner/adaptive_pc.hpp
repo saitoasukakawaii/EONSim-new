@@ -5,6 +5,7 @@
 namespace eonsim::nonlinear_detail {
 struct AdaptivePcState {
     bool enabled=false,ready=false,force=true,pending=false,pending_rebuild=false,failed_reuse=false;
+    bool lu_reuse=false;
     PetscInt maximum_reuse=4,probe_interval=1,age=0,reference_iterations=0;
     PetscInt rebuilds=0,reuses=0,drift_rebuilds=0,age_rebuilds=0,iteration_rebuilds=0,context_rebuilds=0;
     PetscInt matrix_probes=0,deferred_probes=0;
@@ -19,7 +20,7 @@ struct AdaptivePcState {
     std::vector<PetscInt> diagonal_slots;
     std::vector<double> current_diagonal,current_row_sum;
     PetscOwner<Vec,VecDestroy> diagonal,row_sum;
-    void initialize(MPI_Comm comm,Mat matrix,bool eligible,KSP solver);
+    void initialize(MPI_Comm comm,Mat matrix,bool eligible,KSP solver,bool verified_lu=false);
     void begin_solve(const std::vector<double>& context);
     bool decide(Mat matrix);
     PetscErrorCode complete(KSP solver);

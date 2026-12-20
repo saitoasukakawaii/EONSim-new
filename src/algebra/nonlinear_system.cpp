@@ -649,6 +649,7 @@ NonlinearResult NonlinearSystem::solve(const SolverConfig& config,
             << " deflation_applications=" << result.deflation_applications
             << " deflation_spectral_updates=" << result.deflation_spectral_updates
             << " deflation_operator_actions=" << result.deflation_operator_actions
+            << " lu_reuse=" << workspace.adaptive_pc.lu_reuse
             << " pc_refreshes=" << result.pc_refreshes << " pc_reuses=" << result.pc_reuses
             << " pc_rebuild_retries=" << result.pc_rebuild_retries
             << " pc_drift_refreshes=" << result.pc_drift_refreshes << " pc_age_refreshes=" << result.pc_age_refreshes

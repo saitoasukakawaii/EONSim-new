@@ -50,13 +50,31 @@ def main():
                     cells=int(r['local_cells']);res=int(r['residual_elements']);jac=int(r['jacobian_elements'])
                     require(cells>0 and res>0 and jac>0,'Expected residual and Jacobian evaluations')
                     require(res%cells==0 and jac%cells==0,'Incomplete cell traversal')
-                    for key in ('kernel_seconds','insert_seconds'):
+                    for key in ('kernel_seconds','insert_seconds','matrix_setup_seconds'):
                         require(math.isfinite(float(r[key])) and float(r[key])>=0,'Invalid timer')
+                    if name=='transient':
+                        require(r['matrix_mode']=='block_coo','Missing fixed block graph')
+                        entries=int(r['matrix_entries'])
+                        require(0<entries<cells*16*16 and entries%16==0,'Uncompressed Tet4 graph')
+                        require(entries*8+cells*16*4<=int(r['matrix_cache_bytes'])<=64*1024**2,
+                                'Unexpected persistent block storage')
+                    else:
+                        require(r['matrix_mode']=='values' and int(r['matrix_cache_bytes'])==0,
+                                'Unexpected graph for a one-step solve')
             x,y=outputs
             require(x.keys()==y.keys(),'On/off node sets differ')
             require(all(len(x[node])==len(y[node]) and
                         all(abs(v-w)<1e-12 for v,w in zip(x[node],y[node])) for node in x),
                     'Timing changed velocity/pressure/reaction output')
+            if name=='transient':
+                out=a.work/(stem+'-reference.vtu')
+                log=run(base+['-fluid_coo','false','-fluid_element_report','-output',out],stem+'-reference')
+                require(log.count('matrix_mode=values ')==steps*ranks,'Explicit reference path ignored')
+                reference=fields(out,ranks)
+                require(reference.keys()==x.keys() and all(
+                    len(x[n])==len(reference[n]) and
+                    all(abs(v-w)<2e-9 for v,w in zip(x[n],reference[n])) for n in x),
+                    'Block assembly changed velocity/pressure/reaction output')
             if serial is None:serial=x
             require(serial.keys()==x.keys(),'Rank node sets differ')
             require(all(len(serial[node])==len(x[node]) and

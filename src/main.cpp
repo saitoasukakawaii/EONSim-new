@@ -403,6 +403,7 @@ int main(int argc, char* argv[])
                          "       [-solver_rank_report] [-nonlinear_initial_jacobian_reuse true|false]\n"
                          "       [-fsi_assembly_report] [-fsi_residual_coo true|false] [-fsi_threads N] [-fsi_overlap true|false]\n"
                          "       [-nonlinear_fused_reductions true|false] [-nonlinear_adaptive_pc true|false]\n"
+                         "       [-nonlinear_lu_reuse true|false] [-nonlinear_pc_max_reuse N]\n"
                          "       [-vtu_format ascii|binary|hdf5] [-vtu_boundary true|false] [-vtu_compact_boundary true|false]\n"
                          "       [-checkpoint dir] [-restart dir] [-fsi_import_state dir] [-fsi_transfer_export] [-stop_after N] [-inspect|-dry_run] [PETSc options]\n";
         } else {

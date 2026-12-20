@@ -166,6 +166,10 @@ public:
  * permits reuse only within this solve. Optional -nonlinear_pc_probe_interval N
  * samples drift every Nth reuse opportunity (default 1). Mandatory refreshes
  * always sample, and the existing age limit and same-state retry still apply. Manual Jacobian/PC lag and EW conflict.
+ * -nonlinear_lu_reuse selects verified right-preconditioned FGMRES with LU.
+ * It defaults to at most 16 reuses per numerical factor and learns iteration
+ * growth from the first reused correction (reference clamped to 1..4).
+ * It never uses old factors as a PREONLY solution of a new Jacobian.
  * -nonlinear_inexact_newton enables bounded EW-II-style forcing based on the
  * current Newton RHS norm, with the requested KSP rtol as its lower bound.
  * Every resulting correction is checked with the current exact operator;

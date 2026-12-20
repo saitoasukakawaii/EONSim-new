@@ -65,8 +65,10 @@ PetscErrorCode sample_cpu_aij(Mat matrix,AdaptivePcState& pc) {
 }
 }
 
-void AdaptivePcState::initialize(MPI_Comm comm,Mat matrix,bool eligible,KSP solver) {
-    PetscBool requested=PETSC_FALSE;
+void AdaptivePcState::initialize(MPI_Comm comm,Mat matrix,bool eligible,KSP solver,bool verified_lu) {
+    lu_reuse=verified_lu;
+    PetscBool requested=lu_reuse?PETSC_TRUE:PETSC_FALSE;
+    if(lu_reuse) maximum_reuse=16;
     EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-nonlinear_adaptive_pc",&requested,nullptr));
     EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-nonlinear_pc_max_reuse",&maximum_reuse,nullptr));
     EONSIM_PETSC(PetscOptionsGetReal(nullptr,nullptr,"-nonlinear_pc_change_tolerance",&change_tolerance,nullptr));
@@ -83,7 +85,7 @@ void AdaptivePcState::initialize(MPI_Comm comm,Mat matrix,bool eligible,KSP solv
         std::isfinite(iteration_growth)&&iteration_growth>=1;
     PetscBool post=PETSC_FALSE;
     EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-nonlinear_verify_postsolve",&post,nullptr));
-    valid=valid&&(!requested||(eligible&&type&&
+    valid=valid&&(!lu_reuse||requested)&&(!requested||(eligible&&type&&
         (post||std::strcmp(type,KSPFGMRES)==0||std::strcmp(type,KSPPIPEFGMRES)==0)));
     PetscBool seq=PETSC_FALSE,mpi=PETSC_FALSE,optimized=PETSC_TRUE;
     if(requested) {
@@ -215,6 +217,12 @@ PetscErrorCode AdaptivePcState::complete(KSP solver) {
     if(pending_rebuild) reference_iterations=iterations;
     else {
         ++age;
+        // A newly factored LU usually solves in one iteration, which is a
+        // poor predictor for subsequent, slightly different Jacobians. Learn
+        // from the first reuse per factor instead. Cap that sample so a bad
+        // first reuse can itself trigger a rebuild, even on a long horizon.
+        if(lu_reuse&&age==1)
+            reference_iterations=std::clamp(iterations,PetscInt{1},PetscInt{4});
         const double threshold=std::max(static_cast<double>(reference_iterations+2),
                                          iteration_growth*reference_iterations);
         if(iterations>threshold) iteration_trigger=true;
