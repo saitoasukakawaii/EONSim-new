@@ -25,6 +25,9 @@
 #include <chrono>
 #include <cstdlib>
 #include <cstdio>
+#ifdef _OPENMP
+#include <omp.h>
+#endif
 #ifdef _WIN32
 #include <io.h>
 #else
@@ -288,6 +291,11 @@ void default_threads(const char* name)
 int main(int argc, char* argv[])
 {
     try {
+#ifdef _OPENMP
+        // libgomp can read the environment before main. Keep explicit user
+        // settings and per-region thread counts (e.g. -fsi_threads) intact.
+        if(!std::getenv("OMP_NUM_THREADS")) omp_set_num_threads(1);
+#endif
         default_threads("OMP_NUM_THREADS");
         default_threads("OPENBLAS_NUM_THREADS");
         default_threads("MKL_NUM_THREADS");
@@ -463,8 +471,11 @@ int main(int argc, char* argv[])
                 std::cout << "Prepared " << parts << " HDF5 partitions in " << *prepare << '\n';
             } else {
             if(table&&rank==0) {
-                std::cout<<"EONSim  |  "<<model_name(config)<<"  |  MPI ranks "<<size<<"  |  "<<EONSIM_BUILD_TYPE
-                         <<"\nCase    |  "<<*case_file<<'\n';
+                std::cout<<"EONSim  |  "<<model_name(config)<<"  |  MPI ranks "<<size;
+#ifdef _OPENMP
+                std::cout<<"  |  OMP default "<<omp_get_max_threads();
+#endif
+                std::cout<<"  |  "<<EONSIM_BUILD_TYPE<<"\nCase    |  "<<*case_file<<'\n';
                 if(!config.solver.fields.empty())
                     std::cout<<"Checks  |  "<<config.solver.fields.size()<<" field tolerances  |  -solver_report for details\n";
                 if(!config.restart.empty()) std::cout<<"Restart |  "<<config.restart<<'\n';

@@ -12,8 +12,8 @@ import sys
 CASES = Path(__file__).resolve().parents[1] / 'cases'
 
 
-def run(command, *, failure=False):
-    result = subprocess.run(command, capture_output=True, text=True, timeout=30)
+def run(command, *, failure=False, env=None):
+    result = subprocess.run(command, capture_output=True, text=True, timeout=30, env=env)
     if (result.returncode != 0) != failure:
         raise RuntimeError(result.stdout + result.stderr)
     if failure:
@@ -138,6 +138,12 @@ def main():
     check_table(log, [1, 4, 8, 10])
     assert table_output.read_bytes() == fields, 'Log mode changed the serial solution'
     short = serial + ['-stop_after', '2']
+    if 'OMP default' in log:
+        env = os.environ.copy()
+        env.pop('OMP_NUM_THREADS', None)
+        assert 'OMP default 1  |' in run(short + flags, env=env)
+        env['OMP_NUM_THREADS'] = '2'
+        assert 'OMP default 2  |' in run(short + flags, env=env)
     if sys.platform.startswith('linux'):
         check_table(terminal(short), [1, 2], stopped=True)
         assert terminal(short + ['-log_format', 'kv']).rstrip().endswith('status=success')
