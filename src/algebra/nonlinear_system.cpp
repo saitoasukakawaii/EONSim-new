@@ -249,6 +249,17 @@ NonlinearResult NonlinearSystem::solve(const SolverConfig& config,
         diagnostics.monitor_installed=true;
     }
     workspace.linear_policy.begin_solve(ksp);
+    if(workspace.linear_policy.krylov_predict) {
+        // A physical step can still be rejected after a successful SNES solve.
+        // Discard predictions on a retry, a gap, or an unnumbered solve.
+        auto& policy=workspace.linear_policy;
+        int adjacent=phases.attempt==1&&phases.step>1&&policy.stored_step==phases.step-1;
+        int keep=0;
+        if(MPI_Allreduce(&adjacent,&keep,1,MPI_INT,MPI_MIN,comm)!=MPI_SUCCESS)
+            throw std::runtime_error("Krylov history agreement failed");
+        if(!keep) policy.invalidate_prediction();
+        policy.stored_step=phases.step;
+    }
     if(workspace.linear_policy.predict_newton)
         workspace.linear_policy.begin_prediction(comm,phases,prescribed);
     if(solver_reused) {
@@ -279,7 +290,7 @@ NonlinearResult NonlinearSystem::solve(const SolverConfig& config,
         CallbackScope(ActiveContext& target,Context& value,SolveScope& scope):callbacks(target),solve(scope) { callbacks.current=&value; }
         ~CallbackScope() { solve.capture(*callbacks.current); callbacks.current=nullptr; }
     } callback_scope{workspace.callbacks,context,scope};
-    if(workspace.linear_policy.predict_newton) {
+    if(workspace.linear_policy.predict_newton||workspace.linear_policy.krylov_predict) {
         require_prediction_jacobian(comm,snes.get(),j.get(),workspace.callbacks);
         if(!solver_reused) {
             // SNES setup can still install MFFD or change the Jacobian on the shared DM.
@@ -375,7 +386,7 @@ NonlinearResult NonlinearSystem::solve(const SolverConfig& config,
             auto guarded=std::make_unique<KrylovConvergence>();
             guarded->callbacks=&workspace.callbacks;
             guarded->verify_residual=workspace.verify_true_residual;
-            guarded->rhs_gate=!diagnostics.protocol_hash.empty();
+            guarded->rhs_gate=!diagnostics.protocol_hash.empty()||workspace.linear_policy.krylov_predict;
             EONSIM_PETSC(KSPGetAndClearConvergenceTest(ksp,&guarded->original,
                 &guarded->original_context,&guarded->original_destroy));
             EONSIM_PETSC(KSPSetConvergenceTest(ksp,guarded_krylov_convergence,guarded.get(),
@@ -532,6 +543,8 @@ NonlinearResult NonlinearSystem::solve(const SolverConfig& config,
     result.inexact_linear_solves=workspace.linear_policy.forcing_solves;
     result.recycle_projections=workspace.linear_policy.projections;
     result.recycle_vectors=static_cast<PetscInt>(workspace.linear_policy.basis.size());
+    if(workspace.linear_policy.krylov_predict)
+        for(const auto& slot:workspace.linear_policy.recent) if(slot.updated) result.recycle_vectors+=slot.count;
     result.recycle_dot_batches=workspace.linear_policy.dot_batches;
     result.recycle_dot_products=workspace.linear_policy.dot_products;
     result.recycle_vector_creations=workspace.linear_policy.vector_creations;
@@ -596,6 +609,7 @@ NonlinearResult NonlinearSystem::solve(const SolverConfig& config,
         KSPType kt; EONSIM_PETSC(KSPGetType(ksp,&kt));
         PCType type; EONSIM_PETSC(PCGetType(pc,&type));
         std::ostringstream effective;
+        if(workspace.linear_policy.krylov_predict) effective<<" krylov_predict=1";
         if(workspace.linear_policy.predict_newton)
             effective<<std::setprecision(17)<<" predict_newton="<<workspace.linear_policy.predict_newton
                 <<" predict_rhs_norm="<<workspace.linear_policy.prediction_rhs

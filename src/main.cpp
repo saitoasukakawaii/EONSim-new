@@ -400,6 +400,8 @@ int main(int argc, char* argv[])
                          "       [-log_phases] [-log_convergence] [-log_heartbeat seconds] [-log_file new.log] (fluid/FSI)\n"
                          "       [-log_physics] (FSI)\n"
                          "       [-diagnostics basic|full] [-block_pc] [-solver_report] [-fluid_coo|-fsi_coo]\n"
+                         "       [-fluid_threads N] [-fluid_matrix_cache_mb N] [-fluid_element_report]\n"
+                         "       [-fsi_coo_runs true|false] [-nonlinear_krylov_predict] [-schur_pc [-schur_fast]]\n"
                          "       [-solver_rank_report] [-nonlinear_initial_jacobian_reuse true|false]\n"
                          "       [-fsi_assembly_report] [-fsi_residual_coo true|false] [-fsi_threads N] [-fsi_overlap true|false]\n"
                          "       [-nonlinear_fused_reductions true|false] [-nonlinear_adaptive_pc true|false]\n"
@@ -458,14 +460,20 @@ int main(int argc, char* argv[])
             EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-fluid_coo",&fluid_coo,nullptr));
             if(fluid_coo&&!config.is(PhysicsModel::fluid))
                 throw std::runtime_error("-fluid_coo requires the standalone fixed-mesh fluid problem");
-            PetscBool fsi_coo=PETSC_FALSE,fsi_assembly_report=PETSC_FALSE;
+            PetscBool fluid_threads=PETSC_FALSE,fluid_budget=PETSC_FALSE;
+            EONSIM_PETSC(PetscOptionsHasName(nullptr,nullptr,"-fluid_threads",&fluid_threads));
+            EONSIM_PETSC(PetscOptionsHasName(nullptr,nullptr,"-fluid_matrix_cache_mb",&fluid_budget));
+            if((fluid_threads||fluid_budget)&&!config.is(PhysicsModel::fluid))
+                throw std::runtime_error("Fluid assembly options require the standalone fixed-mesh fluid problem");
+            PetscBool fsi_coo=PETSC_FALSE,fsi_assembly_report=PETSC_FALSE,fsi_runs_option=PETSC_FALSE;
+            EONSIM_PETSC(PetscOptionsHasName(nullptr,nullptr,"-fsi_coo_runs",&fsi_runs_option));
             EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-fsi_coo",&fsi_coo,nullptr));
             EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-fsi_assembly_report",&fsi_assembly_report,nullptr));
             PetscBool fsi_residual_option=PETSC_FALSE,fsi_thread_option=PETSC_FALSE,fsi_overlap_option=PETSC_FALSE;
             EONSIM_PETSC(PetscOptionsHasName(nullptr,nullptr,"-fsi_residual_coo",&fsi_residual_option));
             EONSIM_PETSC(PetscOptionsHasName(nullptr,nullptr,"-fsi_threads",&fsi_thread_option));
             EONSIM_PETSC(PetscOptionsHasName(nullptr,nullptr,"-fsi_overlap",&fsi_overlap_option));
-            if((fsi_coo||fsi_assembly_report||fsi_residual_option||fsi_thread_option||fsi_overlap_option)&&!config.is(PhysicsModel::fsi))
+            if((fsi_coo||fsi_runs_option||fsi_assembly_report||fsi_residual_option||fsi_thread_option||fsi_overlap_option)&&!config.is(PhysicsModel::fsi))
                 throw std::runtime_error("FSI assembly options require the monolithic FSI problem");
             if(auto path=option("-checkpoint")) config.checkpoint=std::filesystem::absolute(*path);
             if(auto path=option("-restart")) config.restart=std::filesystem::absolute(*path);

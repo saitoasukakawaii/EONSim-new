@@ -526,9 +526,9 @@
     add_test(NAME fluid_element_report
         COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_fluid_element_report.py"
         --executable $<TARGET_FILE:eonsim> --mpiexec "${MPIEXEC_EXECUTABLE}"
-        --work "${CMAKE_CURRENT_BINARY_DIR}/fluid_element_report")
-    set_tests_properties(fluid_element_report PROPERTIES TIMEOUT 120 PROCESSORS 2
-        ENVIRONMENT "OMP_NUM_THREADS=1;OPENBLAS_NUM_THREADS=1;MKL_NUM_THREADS=1")
+        --work "${CMAKE_CURRENT_BINARY_DIR}/fluid_element_report" --threads "${EONSIM_FSI_TEST_THREADS}")
+    set_tests_properties(fluid_element_report PROPERTIES TIMEOUT 120 PROCESSORS ${EONSIM_FSI_TEST_PROCESSORS}
+        ENVIRONMENT "OMP_NUM_THREADS=1;OMP_DYNAMIC=FALSE;OPENBLAS_NUM_THREADS=1;MKL_NUM_THREADS=1")
     add_test(NAME pc_recipe_retry
         COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_time_retry.py"
         --executable $<TARGET_FILE:eonsim> --mpiexec "${MPIEXEC_EXECUTABLE}" --recipe hybrid

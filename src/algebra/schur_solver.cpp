@@ -1,4 +1,5 @@
 #include "eonsim/schur_solver.hpp"
+#include "../core/collective_stage.hpp"
 #include <algorithm>
 #include <array>
 #include <cstring>
@@ -19,13 +20,20 @@ PetscErrorCode check_schur_inner_solve(KSP solver,Vec,Vec solution,void* context
     // flag breakdown/PC failures before the subsequent Schur matrix product.
     return KSPCheckSolve(solver,static_cast<PC>(context),solution);
 }
-bool velocity_block3(MPI_Comm comm,const AlgebraLayout& layout) {
+bool velocity_block3(MPI_Comm comm,const AlgebraLayout& layout,PetscBool& fast) {
     PetscBool enabled=PETSC_FALSE;
-    EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-schur_velocity_block3",&enabled,nullptr));
-    int votes[]={enabled,!enabled},any[2]{};
-    if(MPI_Allreduce(votes,any,2,MPI_INT,MPI_MAX,comm)!=MPI_SUCCESS)
+    collective::local_stage(comm,"Schur subsolver options",[&] {
+        EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-schur_velocity_block3",&enabled,nullptr));
+        EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-schur_fast",&fast,nullptr));
+    });
+    int votes[]={enabled,!enabled,fast,!fast},any[4]{};
+    if(MPI_Allreduce(votes,any,4,MPI_INT,MPI_MAX,comm)!=MPI_SUCCESS)
         throw std::runtime_error("Schur option validation communication failed");
     if(any[0]&&any[1]) throw std::runtime_error("Schur velocity block3 option differs between ranks");
+    if(any[2]&&(any[3]||any[0])) throw std::runtime_error("-schur_fast must be consistent and excludes -schur_velocity_block3");
+#if !defined(PETSC_HAVE_HYPRE)
+    if(fast) throw std::runtime_error("-schur_fast requires PETSc configured with hypre");
+#endif
     if(!enabled) return false;
     collective_check(comm,layout.fields.size()==2&&layout.fields.count("velocity")&&layout.fields.count("pressure"),
                  "Schur velocity block3 requires standalone velocity/pressure fields");
@@ -65,16 +73,52 @@ void option_default(const std::string& name,const char* value) {
     PetscBool found=PETSC_FALSE; EONSIM_PETSC(PetscOptionsHasName(nullptr,nullptr,name.c_str(),&found));
     if(!found) EONSIM_PETSC(PetscOptionsSetValue(nullptr,name.c_str(),value));
 }
-void multigrid(KSP solver) {
+#if defined(PETSC_HAVE_HYPRE)
+// Child defaults are needed only while KSPSetFromOptions configures BoomerAMG.
+// Keep explicit user options, including on a later solver in the same process.
+struct TemporaryDefaults {
+    std::vector<std::string> added;
+    void set(const std::string& name,const char* value) {
+        PetscBool found=PETSC_FALSE;
+        EONSIM_PETSC(PetscOptionsHasName(nullptr,nullptr,name.c_str(),&found));
+        if(found) return;
+        added.push_back(name);
+        EONSIM_PETSC(PetscOptionsSetValue(nullptr,name.c_str(),value));
+    }
+    ~TemporaryDefaults() {
+        for(const auto& name:added) PetscOptionsClearValue(nullptr,name.c_str());
+    }
+};
+#endif
+void multigrid(KSP solver,bool fast,bool vector_field) {
     PC pc; EONSIM_PETSC(KSPGetPC(solver,&pc));
-    EONSIM_PETSC(KSPSetType(solver,KSPPREONLY)); EONSIM_PETSC(PCSetType(pc,PCGAMG));
+    EONSIM_PETSC(KSPSetType(solver,KSPPREONLY));
+    const char* prefix=nullptr; EONSIM_PETSC(KSPGetOptionsPrefix(solver,&prefix));
+    const std::string base="-"+std::string(prefix?prefix:"");
+    // One algebraic V-cycle per block. A user-specified child type still
+    // takes priority. The pressure PC acts on the assembled Schur Pmat,
+    // never on the implicit matrix which invokes the velocity solves.
+    if(fast) {
+#if defined(PETSC_HAVE_HYPRE)
+        EONSIM_PETSC(PCSetType(pc,PCHYPRE));
+        EONSIM_PETSC(PCHYPRESetType(pc,"boomeramg"));
+        EONSIM_PETSC(PCSetUseAmat(pc,PETSC_FALSE));
+        TemporaryDefaults defaults;
+        defaults.set(base+"pc_hypre_boomeramg_max_iter","1");
+        defaults.set(base+"pc_hypre_boomeramg_tol","0");
+        if(vector_field) defaults.set(base+"pc_hypre_boomeramg_strong_threshold","0.5");
+        EONSIM_PETSC(KSPSetFromOptions(solver));
+        return;
+#else
+        throw std::runtime_error("-schur_fast requires PETSc configured with hypre");
+#endif
+    }
+    EONSIM_PETSC(PCSetType(pc,PCGAMG));
     // The declared Pmat supplies preconditioning blocks; Amat can be an
     // implicit Schur operator. GAMG's MG constructor enables useAmat, and
     // that flag survives a user PC-type change (for example to BJacobi).
     // Reset the default before options, preserving explicit -pc_use_amat.
     EONSIM_PETSC(PCSetUseAmat(pc,PETSC_FALSE));
-    const char* prefix=nullptr; EONSIM_PETSC(KSPGetOptionsPrefix(solver,&prefix));
-    const std::string base="-"+std::string(prefix?prefix:"");
     // 避免多个 SuperLU_DIST 子因子的 communicator 问题；粗层使用迭代解。
     option_default(base+"mg_coarse_ksp_type","gmres"); option_default(base+"mg_coarse_pc_type","jacobi");
     option_default(base+"mg_coarse_ksp_rtol","1e-10"); option_default(base+"mg_coarse_ksp_max_it","200");
@@ -86,7 +130,7 @@ void split_is(MPI_Comm comm,PC pc,const char* name,const std::vector<PetscInt>& 
     PetscOwner<IS,ISDestroy> is; EONSIM_PETSC(ISCreateGeneral(comm,rows.size(),rows.data(),PETSC_COPY_VALUES,is.put()));
     EONSIM_PETSC(PCFieldSplitSetIS(pc,name,is.get()));
 }
-void schur(MPI_Comm comm,KSP solver,const std::vector<PetscInt>& velocity,const std::vector<PetscInt>& pressure,bool block3=false) {
+void schur(MPI_Comm comm,KSP solver,const std::vector<PetscInt>& velocity,const std::vector<PetscInt>& pressure,bool block3,bool fast) {
     PC pc; EONSIM_PETSC(KSPGetPC(solver,&pc)); EONSIM_PETSC(PCSetType(pc,PCFIELDSPLIT));
     EONSIM_PETSC(PCFieldSplitSetType(pc,PC_COMPOSITE_SCHUR));
     EONSIM_PETSC(PCFieldSplitSetSchurFactType(pc,PC_FIELDSPLIT_SCHUR_FACT_FULL));
@@ -98,8 +142,8 @@ void schur(MPI_Comm comm,KSP solver,const std::vector<PetscInt>& velocity,const 
     EONSIM_PETSC(PCSetUp(pc));
     configure_schur_subsolvers(comm,pc,[&](KSP inverse) {
         if(block3) set_velocity_block3(comm,inverse,static_cast<PetscInt>(velocity.size()));
-        multigrid(inverse);
-    },multigrid);
+        multigrid(inverse,fast,true);
+    },[&](KSP pressure_solver) { multigrid(pressure_solver,fast,false); });
 }
 }
 SchurAuxiliaryOptions validate_schur_auxiliary_options(MPI_Comm comm,
@@ -193,10 +237,11 @@ void validate_schur_solver_options(MPI_Comm comm,KSP solver,const AlgebraLayout&
 }
 void configure_schur_solver(MPI_Comm comm,KSP solver,const AlgebraLayout& layout,Mat matrix)
 {
-    const bool block3=velocity_block3(comm,layout);
+    PetscBool fast=PETSC_FALSE;
+    const bool block3=velocity_block3(comm,layout,fast);
     validate_schur_solver_options(comm,solver,layout);
     EONSIM_PETSC(KSPSetOperators(solver,matrix,matrix));
-    if(layout.fields.size()==2) { schur(comm,solver,layout.fields.at("velocity"),layout.fields.at("pressure"),block3); return; }
+    if(layout.fields.size()==2) { schur(comm,solver,layout.fields.at("velocity"),layout.fields.at("pressure"),block3,fast); return; }
     auto fields=layout.fields;
     auto& flow=fields["flow"]; flow=fields.at("velocity"); flow.insert(flow.end(),fields.at("pressure").begin(),fields.at("pressure").end()); std::sort(flow.begin(),flow.end());
     fields.erase("velocity"); fields.erase("pressure");
@@ -217,11 +262,11 @@ void configure_schur_solver(MPI_Comm comm,KSP solver,const AlgebraLayout& layout
     int i=0;
     for(const auto& field:fields) {
         if(field.first=="flow") {
-            EONSIM_PETSC(KSPSetType(sub[i],KSPPREONLY)); schur(comm,sub[i],velocity,pressure);
+            EONSIM_PETSC(KSPSetType(sub[i],KSPPREONLY)); schur(comm,sub[i],velocity,pressure,false,fast);
         } else if(field.first=="rigid") {
             PC scalar; EONSIM_PETSC(KSPSetType(sub[i],KSPPREONLY)); EONSIM_PETSC(KSPGetPC(sub[i],&scalar)); EONSIM_PETSC(PCSetType(scalar,PCJACOBI));
             EONSIM_PETSC(KSPSetFromOptions(sub[i]));
-        } else multigrid(sub[i]);
+        } else multigrid(sub[i],fast,true);
         ++i;
     }
     EONSIM_PETSC(PetscFree(sub));

@@ -590,7 +590,7 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
     std::optional<FsiAssemblyPlan> plan_storage;
     output_stage(comm,"assembly plan",[&] {
         plan_storage.emplace(mesh,reduced,dual?&domains:nullptr,execution.coo,cell_blocks,coo_rows,coo_columns,
-                             execution.residual_coo?&residual_rows:nullptr);
+                             execution.residual_coo?&residual_rows:nullptr,execution.coo_runs);
     });
     const auto& assembly_plan=*plan_storage;
     std::vector<std::size_t> owned_cells,halo_cells,halo_slots;
