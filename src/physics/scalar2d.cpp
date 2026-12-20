@@ -254,7 +254,7 @@ void solve_scalar2d(MPI_Comm comm,const MeshPartition& mesh,const Config& config
                 write_output_time_series(series_path,series);
             });
         }
-        if(mesh.rank==0) {
+        if(mesh.rank==0&&!config.solver.table_interval) {
             std::cout << std::setprecision(17) << "scalar_step=" << clock.step << " time=" << end << " accepted_dt=" << (c.transient?h:0) << " evaluation_time=" << trial.evaluation_time << " time_order=" << trial.order
                       << " area=" << global[0] << " integral=" << (nullspace?0:global[1]) << " true_residual=" << solved.true_residual
                       << " stage_rate_integral=" << all_balance[0] << " stage_source_integral=" << all_balance[1] << " stage_boundary_flux=" << all_balance[2];

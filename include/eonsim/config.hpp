@@ -31,12 +31,15 @@ struct FieldTolerance {
     double residual_scale=1,absolute_tolerance=1e-12,relative_tolerance=1e-10;
     double constraint_scale=1,constraint_tolerance=1e-12;
 };
+class SolveProgress;
 struct SolverConfig {
     std::string pc_recipe; ///< Empty preserves legacy/default; physics, quantity, hybrid, added_mass, monolithic_mg opt in.
     double relative_tolerance = 1e-10;
     double absolute_tolerance = 1e-12;
     int maximum_iterations = 1000;
     std::map<std::string,FieldTolerance> fields; ///< 非空时须覆盖该非线性布局的全部字段。
+    int table_interval=0; ///< Same on all ranks. Zero preserves full key=value output, positive values sample the table.
+    SolveProgress* progress=nullptr; ///< Borrowed for one CLI run. Absent for normal library solves.
 };
 
 using PeriodicSamples=std::vector<std::array<double,2>>;
@@ -106,8 +109,9 @@ struct MotionConfig {
 
 struct ComponentConstraint { int tag; std::vector<int> components; };
 struct WallSupport {
-    double stiffness=0; ///< Normal traction per unit reference-normal displacement, Pa/m.
-    double damping=0;   ///< Normal traction per unit reference-normal velocity, Pa s/m.
+    double stiffness=0; ///< Traction per unit supported displacement, Pa/m.
+    double damping=0;   ///< Traction per unit supported velocity, Pa s/m.
+    bool normal_only=true; ///< Project onto the reference normal, or support all components.
 };
 /** Outward flow is positive. Rp/Rd [Pa s/m³], C [m³/Pa], pressures [Pa]. */
 struct RcrOutlet {
@@ -173,7 +177,10 @@ struct FsiConfig {
     FsiDomains domains;
     std::optional<double> stabilization_tau;
     std::optional<double> stabilization_time_scale; ///< Fixed time in the cellwise model, in seconds.
+    bool svfsi_grad_div=false; ///< Replace only the regular-Tet penalty with the four-point svFSI mean.
     bool regular_tet_stabilization=false; ///< Current, permutation-invariant metric for SUPG/PSPG and grad-div.
+    bool residual_vms=false; ///< Reference-simplex metric and nonlinear fine-scale stresses.
+    bool endpoint_rcr=false; ///< Fixed ports, constant Pd, piecewise linear flux over the step.
     double grad_div_viscosity=0; ///< Optional spatially uniform grad-div coefficient, Pa s.
     std::optional<FsiMeshHyperelasticConfig> mesh_hyperelastic;
     std::optional<double> mesh_elasticity_poisson; ///< Enable step-increment ALE elasticity with E=1.
@@ -181,6 +188,7 @@ struct FsiConfig {
     std::optional<double> mesh_diffusion_power; ///< (mean fluid reference volume / cell volume)^power.
     std::optional<Space3::Tensor<double>> mesh_diffusion_tensor; ///< Row-major SPD tensor.
     double backflow_stabilization=0;
+    bool backflow_on_rcr=false; ///< Also apply relative-velocity backflow stabilization on RCR ports.
     bool elastic=false;
     bool svfsi_time_integration=false; ///< Elastic FSI shares fluid alpha_m from the cold start, including wall displacement.
     SolidLaw solid_law=SolidLaw::linear;

@@ -624,7 +624,7 @@ MeshPartition read_partition(const std::filesystem::path& directory, int rank, i
     check_nodes();
     for(std::size_t i=0;i<ids.size();++i) {
         const int n=cell_offsets[i+1]-cell_offsets[i];
-        if((mesh.general3d&&n!=4&&n!=6&&n!=8)||(!mesh.general3d&&mesh.topological_dimension==3&&n!=4)||(mesh.topological_dimension==2&&n!=3&&n!=4)) throw std::runtime_error("Invalid partition cell topology");
+        if((mesh.general3d&&n!=4&&n!=5&&n!=6&&n!=8)||(!mesh.general3d&&mesh.topological_dimension==3&&n!=4)||(mesh.topological_dimension==2&&n!=3&&n!=4)) throw std::runtime_error("Invalid partition cell topology");
         append_cell(mesh,{ids[i],{nodes.begin()+cell_offsets[i],nodes.begin()+cell_offsets[i+1]},tags[i]});
     }
     ids=input.array<GlobalId>("face_ids"); nodes=input.array<int>("face_nodes"); tags=input.array<int>("face_tags");

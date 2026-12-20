@@ -22,6 +22,15 @@ struct FsiAssemblyPlan {
     std::vector<unsigned char> mesh_trace;
     std::vector<std::uint16_t> tangent_slots;
     std::vector<std::uint32_t> value_slots;
+    // One contiguous segment of a physical tangent row. No segment spans
+    // a discarded column, a reduced alias, or a change in the ALE time map.
+    struct Run {
+        std::uint32_t target;
+        std::uint16_t source;
+        std::uint8_t length,trace;
+    };
+    std::vector<Run> runs;
+    bool run_scatter=false;
     bool weighted=false;
     std::vector<ReducedSlot> maps; ///< Unit-time primal/dual stencils, physical slot order.
     std::vector<PetscInt> test_rows;
@@ -32,7 +41,10 @@ struct FsiAssemblyPlan {
 
     FsiAssemblyPlan(const MeshPartition& mesh,const ReducedLayout& reduced,const FsiDomains* domains,
                     bool coo,FsiCouplingPattern blocks,std::vector<PetscInt>& coo_rows,std::vector<PetscInt>& coo_columns,
-                    std::vector<PetscInt>* residual_rows);
+                    std::vector<PetscInt>* residual_rows,bool use_runs=true);
+private:
+    void prepare_runs(const MeshPartition& mesh,const ReducedLayout& reduced,FsiCouplingPattern blocks,
+                      std::vector<PetscInt>& coo_rows,std::vector<PetscInt>& coo_columns);
 };
 
 } // namespace eonsim::fsi_detail

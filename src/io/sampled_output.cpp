@@ -26,7 +26,7 @@ std::string broadcast(MPI_Comm comm,std::string value) {
 }
 int arity(unsigned char type) {
     switch(type) {case 3:return 2;case 5:return 3;case 9:case 10:return 4;
-        case 12:return 8;case 13:case 22:return 6;default:return 0;}
+        case 12:return 8;case 13:case 22:return 6;case 14:return 5;default:return 0;}
 }
 void validate(const SampledGrid& grid,const std::vector<PointField>& fields,int ranks) {
     if(grid.owners.size()!=grid.points.size())throw std::runtime_error("Sample owners have the wrong length");

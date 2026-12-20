@@ -12,7 +12,9 @@ struct PcBlock {
     bool schur=false, nodal_schur=false, coupled_velocity=false, twolevel_velocity=false;
     bool gamg_velocity=false, boomeramg_velocity=false, rigid_velocity_modes=false;
     bool field_amg_velocity=false;
-    // 1 emits row provenance for offline projection, 2 installs the rigid basis.
+    // 1 probes row provenance, 2 attaches rigid modes, 3 selects aggregate AMG
+    // during planning, 4 uses rigid RAS, 5 applies bounded two-sided correction,
+    // 6 selects PETSc HPDDM on the structure principal block.
     int solid_modes=0;
     std::vector<std::array<double,6>> solid_candidates;
     std::vector<unsigned char> solid_interface;
@@ -49,6 +51,10 @@ struct PcBlock {
     std::vector<DofKey> velocity_semantics; ///< Leaf row order, for the coupled coarse space.
     std::vector<std::array<double,3>> velocity_reference_coordinates; ///< Same owned row order; reference geometry only.
     bool nodal_correction=false; ///< Correct LOWER fluid velocity with the current nodal H.
+    bool nodal_trace=false; ///< Root applies the matching interface pressure load reduction.
+    // Stored on the fluid Schur node. Rows index the root, groups index the compact trace.
+    std::vector<PetscInt> trace_rows;
+    std::vector<std::vector<PetscInt>> trace_groups;
     bool nodal_upper=false; ///< Apply current H only to the independent FULL backsolve.
     bool apply_nodal_velocity_inverse=false; ///< Physics fluid Schur uses its current H for A00 solves.
     bool requires_unscaled_parent=false; ///< H is formed from the original matrix on this node's path.

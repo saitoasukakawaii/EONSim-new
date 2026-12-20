@@ -84,3 +84,14 @@ endif()
 if(BUILD_TESTING)
     include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/EONSimTests.cmake")
 endif()
+
+add_executable(pipe3d_frozen_schur EXCLUDE_FROM_ALL tests/pipe3d_frozen_schur.cpp)
+target_link_libraries(pipe3d_frozen_schur PRIVATE eonsim_core)
+if(BUILD_TESTING)
+    set_property(TARGET pipe3d_frozen_schur PROPERTY EXCLUDE_FROM_ALL FALSE)
+    add_test(NAME pipe3d_frozen_schur_mpi2
+        COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_pipe3d_frozen_schur.py"
+        $<TARGET_FILE:eonsim> $<TARGET_FILE:pipe3d_frozen_schur> "${MPIEXEC_EXECUTABLE}")
+    set_tests_properties(pipe3d_frozen_schur_mpi2 PROPERTIES TIMEOUT 300 PROCESSORS 2
+        LABELS "core;rank-1;rank-2" ENVIRONMENT "OMP_NUM_THREADS=1;OPENBLAS_NUM_THREADS=1;MKL_NUM_THREADS=1")
+endif()

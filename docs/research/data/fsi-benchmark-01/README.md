@@ -1,5 +1,7 @@
 # FSI-BENCHMARK-01 原始证据与工具
 
+从此目录运行 `python -B audit_eonsim_history.py <run-superlu-dist>`，读取 796 型固定步长冷启动的 `run.exit`、`solver.stdout` 和 `eonsim_pipe3d.csv`。遇到步号、时间、字段接受或端点 Jacobian 异常时退出失败。该检查与 `adapt_eonsim_fields.py` 的原始分片、网格及字段核验配合使用。[796 复算结果](accepted-history-796.json) · [完整场比较](772-vs-796-fields.json) · [第三档时间步](B-vs-C-full-fields.json) · [两域端点平衡](interface-balances-772-vs-796.json)
+
 | 文件 | 用途 |
 |---|---|
 | [official-inputs.json](official-inputs.json) | 独立执行方记录的固定测试提交、官方文件字节数与 SHA-256 |

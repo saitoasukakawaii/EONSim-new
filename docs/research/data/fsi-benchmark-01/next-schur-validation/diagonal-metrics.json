@@ -1,0 +1,5 @@
+{
+  "approx":"diagonal", "ranks":32, "iterations":50, "reason":2, "rtol":1e-08, "atol":9.9999999999999998e-13, "max_it":100, "rhs_norm":7768.5956126300553, "true_norm":6.5207278349306292e-05,
+  "setup_seconds":0.56005413599999998, "outer_seconds":0.640770811, "outer_pc_apply_seconds":0.45728527100000005, "outer_pc_apply_calls":50,
+  "velocity_handle_ids":[0,0,0], "outer_velocity_calls":[100,0,0], "probe_velocity_calls":[3,0,0]
+}

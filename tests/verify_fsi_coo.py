@@ -234,6 +234,12 @@ class AssemblyRunner(Runner):
         compact, fallback = (int(execution[key]) for key in ('aij_block_cells', 'aij_dense_fallback_cells'))
         require(compact == (0 if coo else int(plan['cells'])) and fallback == 0,
                 'Expected compact physical-block AIJ insertion for the supported interface aliases')
+        runs = coo and '-fsi_coo_runs' not in extra
+        require(int(execution['coo_runs']) == int(runs), 'Requested COO scatter path was not used')
+        segments, contributions, storage = (int(execution[k]) for k in
+            ('coo_segments', 'coo_contributions', 'coo_map_bytes'))
+        require((0 < segments <= contributions) if runs else segments == 0, 'Invalid COO segment count')
+        require(storage > 0 if coo else storage == 0, 'Invalid COO scatter storage')
         evidence['execution_plan'] = execution
         evidence['solver_sessions'] = check_reuse(text, reference)
         if fail:
@@ -381,6 +387,22 @@ def main():
         run = AssemblyRunner(args.executable, args.mpiexec, directory, threads=args.threads, overlap=args.overlap)
         runners.append(run)
         observations, report[body] = parity(run, cfg, body)
+        if body == 'shared-elastic':
+            for ranks in (1, 2):
+                expected, history, stem = observations[ranks, True]
+                original = (directory/(stem+'.log')).read_text()
+                fields, rows, text = run.solve(f'scalar-coo-r{ranks}', cfg, ranks, True,
+                                               ['-fsi_coo_runs', 'false'])
+                packed, scalar = (records(log, 'fsi_execution_plan')[0] for log in (original, text))
+                require(packed['coo_contributions'] == scalar['coo_contributions'] and
+                        int(packed['coo_map_bytes']) < int(scalar['coo_map_bytes']),
+                        'COO segments must compress the same physical tangent contributions')
+                require(matrix_trajectory(text) == matrix_trajectory(original) and
+                        solver_trajectory(text) == solver_trajectory(original),
+                        'Segmented COO changed sparsity or nonlinear/linear iterations')
+                report[body].append(dict(label=f'scalar-coo-r{ranks}',
+                    field_difference=compare_fields(expected, fields),
+                    history_difference=compare_histories(history, rows)))
         if body == 'rigid':
             expected = owned_fields(directory/'rigid-r2-values_step1.vtu', 2, False)
             for coo in (False, True):
@@ -479,7 +501,7 @@ def main():
               ['-restart', checkpoint, '-checkpoint', checkpoint, '-snes_max_it', 0], fail='retries exhausted')
     require(before and digest() == before, 'Failed COO solve changed the accepted checkpoint')
 
-    for option in (['-fsi_coo'], ['-fsi_threads', 1], ['-fsi_residual_coo', 'false']):
+    for option in (['-fsi_coo'], ['-fsi_coo_runs', 'false'], ['-fsi_threads', 1], ['-fsi_residual_coo', 'false']):
         run.command([run.exe, '-case', ROOT/'cases/fluid/stokes.yaml', *option],
                     'unsupported-fluid-'+option[0][1:], fail='require the monolithic FSI problem')
 

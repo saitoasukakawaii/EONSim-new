@@ -58,6 +58,16 @@ class WorkflowSelection(unittest.TestCase):
 
     @patch.dict(os.environ, {"GITHUB_ACTIONS": "true", "GH_TOKEN": "fixture"}, clear=True)
     @patch.object(ci.subprocess, "run")
+    def test_pipe3d_schur_checker_has_yaml_and_scientific_wheels(self, run):
+        checker = "docs/research/data/fsi-benchmark-01/next-schur-validation/test_frozen_schur.py"
+        ci.check_scripts([checker])
+        install, test = run.call_args_list
+        for name in ("numpy", "scipy", "PyYAML"):
+            self.assertTrue(any(arg.startswith(name + "==") for arg in install.args[0]))
+        self.assertNotIn("GH_TOKEN", test.kwargs["env"])
+
+    @patch.dict(os.environ, {"GITHUB_ACTIONS": "true", "GH_TOKEN": "fixture"}, clear=True)
+    @patch.object(ci.subprocess, "run")
     def test_wheels_installed_once_only_for_scientific_checks(self, run):
         ci.check_scripts(["tests/test_async_persist.py"])
         self.assertEqual(run.call_count, 1)

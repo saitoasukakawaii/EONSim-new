@@ -1,5 +1,201 @@
 # EONSim Codex Session Log
 
+## 2026-12-20 | 流体装配内存与 FSI 三角求解、多进程长时程对照
+
+从已合并的 `a35bbcb` 留存 Release 程序。以 `1230582` 为计时版本，新增单进程流体 SeqAIJ 槽位、FSI 结构子域一层重叠和 1–6 列预测。选择结构块前，短测比较了下三角因子、压力子求解器及全部子域重叠。全部子域重叠只在结构重叠基础上少量减少迭代，增加通信。保留显式开关和子求解器覆盖。随后 `4acb72a` 收紧参数和异常方向校验，改进计时范围和回归，并为新基准添加选测映射。
+
+固定四个逻辑 CPU，10 万至近百万 Tet4 的 16 个主运行各 32 步。记录 `phase_total`、每进程 PETSc 事件、RSS、分片 VTU、线性修正和物理量。在小网格以反向顺序补测，含仅重叠方案。四进程 FSI 的结构重叠把 12,911 次迭代降到 6,475 次，完整方案复测为 4,805 次。小流体两轮耗时变化方向不同。各项结果、局限及复现见[32 步长时程试验草稿](../../website/drafts/flow-memory-fsi-parallel-long.md)。两次本地 Release 关联检查各通过 16 项，Python 选测及布局检查通过 64 项，代码提交的远端 PETSc 3.23.7 Release 选测通过 76 项。草稿只用于人工审阅。
+
+## 2026-12-20 | 流体与 FSI 大网格迭代预条件器和装配
+
+在上一轮本地提交 `63f524c` 的相同 Release 环境保留基线。初版 `7ef7524` 的 BoomerAMG 在十万级试跑减少了迭代，但 PCApply 代价高。一次 998,250 单元的流体试跑到 574 秒仍在第一轮线性求解，终止并保留记录。压力 Jacobi 试跑也增加了迭代数。改为 `2344c65` 的向量子块局部 ILU 和压力 GAMG，明确拒绝缩放方程或关闭真实残差。修正了初次 PC 设置清空刚标记的步号问题，改在成功返回后记录历史所属步。增加重试、跳步、两条独立修正方向及 MPI 数值对照。
+
+以 1、2、4 进程检查流体、双域 FSI、预测、错误路径与写入。试验分支先后完成 5 项、25 项和 17 项本地关联检查。最终局部 ILU 实现重新编译后以下 15 项 Release 关联测试全部通过。各组有重叠。Python 选测、异步选测、证据及基准布局检查共 64 项通过。
+
+```bash
+export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
+cmake --build build/release --parallel 5 --target eonsim verify_adaptive_pc verify_schur_vector verify_solver_failures verify_nonlinear_acceptance
+ctest --test-dir build/release -j 4 --output-on-failure -R '^(schur_vector_verification|adaptive_pc_mpi1|adaptive_pc_mpi2|adaptive_pc_mpi4|fluid_lu_reuse|fluid_element_report|fsi_coo_verification|solver_failures|solver_failures_mpi|schur_verification|schur_vector_mpi1|schur_vector_mpi2|schur_vector_mpi4|nonlinear_acceptance|nonlinear_acceptance_mpi)$'
+```
+
+前期并发测量与调参造成明显资源争用。正式对照依次运行每个算例，固定 CPU 集合、网格分区和线性容差。四组均通过两步验收、原方程线性校验和网格一致性检查。整体墙钟加速比依次为流体 105,456 单元 2.04×、流体 998,250 单元 2.79×、FSI 111,135 单元 3.01× 和 FSI 954,087 单元 4.45×。两组近百万单元末场最大绝对差分别为 8.603e-9 和 1.646e-11。三角求解另在小网格相同 LU 复用条件下预热并交替测量。完整计时口径、峰值 RSS、逐场差异与复现入口见[大网格试验草稿](../../website/drafts/flow-fsi-krylov-assembly-scale.md)。本次没有做多节点扩展验收。
+
+## 2026-12-20 | 流体矩阵写入、LU 复用与 ALE 解析切线
+
+从 `83c00e1` 保留旧 Release 程序，`5dad8e9` 实现多步流体压缩 COO、常规 Tet4 的 12 列解析 ALE 导数和可选 `-nonlinear_lu_reuse`。单机 WSL、GCC 15.3.0、Open MPI 5.0.8、OpenBLAS、PETSc 3.23.7 双精度。两档网格、选项与计时边界见[大网格对照草稿](../../website/drafts/lu-reuse-fluid-blocks-ale-tangent.md)。
+
+旧版已有通用自适应 PC。试跑发现 MUMPS 仅做一次符号分解，数值分解仍昂贵。刚建立的 LU 一般只用一次 FGMRES 迭代，按此判断迭代增长容易过早重建。新策略以首次使用旧因子的成功校正为参照并限制其上界，保留实际残差、时间系数、漂移和失败门槛。第一档旧版调参也可达到相同分解数，报告单列这个对照。新流体图启用后，原基准与重启测试中的隐式默认路径不再等于逐单元写入，已把原参考明确指定为 `-fluid_coo false`。首轮本地试跑脚本在两个求解结束后因对 FSI 输出检索独立流体计时行返回非零。核查两个输出后，正式脚本分物理类型解析。
+
+```bash
+export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
+cmake --build build/release --parallel 7 --target eonsim verify_fsi_element verify_adaptive_pc verify_solver_failures verify_nonlinear_acceptance verify_fluid_element
+ctest --test-dir build/release -j 6 --output-on-failure -R '^(fluid_element_report|fluid_coo_verification|generic_fluid_verification|fluid_lu_reuse|fsi_element_jacobian|fluid_element_jacobian|elastic_fsi_verification|fsi_alpha_verification|domains_verification|adaptive_pc_mpi1|adaptive_pc_mpi2|adaptive_pc_mpi4|fluid_verification|fluid_time_verification|fluid_alpha_verification|fluid_stabilization_time|tagged_fluid_verification|rigid_fsi_verification|fsi_coo_verification|fsi_metric_stabilization|hyperelastic_verification|nonmatching_fsi|solver_failures|solver_failures_mpi|nonlinear_acceptance|nonlinear_acceptance_mpi|console_output|fsi_time_verification)$'
+cmake --build build/release --parallel 7 --target eonsim
+ctest --test-dir build/release -j 6 --output-on-failure -R '^(fluid_coo_verification|fluid_lu_reuse|fluid_element_report|generic_fluid_verification|fluid_time_verification|fluid_alpha_verification|fluid_stabilization_time|tagged_fluid_verification|fluid_verification|console_output)$'
+cmake --build build/release --parallel 6 --target verify_matrix_free
+ctest --test-dir build/release -j 6 --output-on-failure -R '^(matrix_free_mpi1|matrix_free_mpi2|matrix_free_mpi4|rcr_port_fsi|meshopt_fsi_nonlinear|meshopt_fsi_tensor|fsi_pressure_state|generic_ale_verification|ale_time_verification|ale_alpha_verification)$'
+```
+
+第一组选测 28/28。补齐库入口的跨进程写入模式一致性检查、旧路径对照和拒绝测试后，第二组受影响项 10/10。追加 matrix-free、RCR、ALE、网格运动和压力状态等第三组 10/10。共 38 个不同测试，覆盖本机 1/2/4 rank。其余不受影响的单元及 FSI 项复用第一组通过证据。另单独核对 PREONLY、关闭残差检查、非 LU、关闭自适应、手工滞后、对角缩放和 Schur 七个互斥组合均失败退出。Windows 的 `python tests/test_ci_selection.py`、`python tests/test_ci_async_selection.py`、`python tests/test_cloud_evidence.py` 分别通过 50、6、6 项。
+
+固定 CPU 2。第一档用 `taskset -c 2 python3 benchmarks/kernels/benchmark_flow_fsi_reuse.py --baseline "$OLD" --candidate "$NEW" --work "$WORK" --repeats 6`。第二档同一脚本使用 `--fluid 16 --fsi 12 --repeats 4`，调用时只取 `old_direct` 和 `new_reuse` 两组。之后将这个选择做成 `--pair-only`，对 `--fluid 4 --fsi 3 --repeats 1` 验证命令行和逐步有限值检查。另用 `build/largeflow-mpi.py` 核对第一档同分区 2/4 rank 的场，`build/largeflow-daily.py` 复测第一档普通简表。补充脚本和原始输出仅本地保存。正式求解前后未修改物理公式、时间步、非线性和字段容差。
+
+证据在 `results/large-flow/` 下。测试记录为 `tests-A.log`、`tests-C.log`、`tests-D.log`。两档的 82 个正式样本生成 `report.html`，另有 16 个简表样本。本地报告用 `python build/largeflow-report.py` 汇总，`node build/largeflow-check.cjs` 通过 1685 种模拟页面渲染组合，未做浏览器截图验收。安装前比对 Linux 构建源和工作区，另存新旧 Release 可执行程序，复验无开发环境下的两个小算例。未运行 Debug、全量测试、远程 CI、生产网站构建或多节点测试。
+
+## 2026-12-20 | SOLVER-PHASES 流体和 FSI 分阶段日志
+
+基线 `b640c35`，实现 `cbb738e`。原有 `solver_report` 可以比较装配和线性回调时间，FSI 的装配计划只计初始化。核对 PETSc CSV 和内核调用处后，选用单线程流体与固体的 4 个独立事件统计 FSI 单元时间，插入与力回算分列。单独计时 KSP 和 PC，保留原有线性回调总时长。新增收敛、心跳、逐步键值记录、MPI 耗时分布及 FSI 质量监控。实现和观测边界见[计时对照草稿](../../website/drafts/solver-phase-profiling.md)。
+
+使用锁定的 WSL Release、PETSc 3.23.7、Open MPI 5.0.8、GCC 15.3.0、OpenBLAS。测试前保存旧可执行文件，校验二进制与源文件。35 项关联 CTest 与另两项单元 Jacobian 测试全部通过，覆盖单机 1/2/4 进程。命令如下。
+
+```sh
+export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
+cmake --build build/release --parallel 7 --target eonsim verify_solver_failures verify_nonlinear_acceptance verify_reference_interface verify_fsi_diagnostics verify_fluid_element verify_fsi_element
+ctest --test-dir build/release --output-on-failure -j 6 -R '^(console_output|case_schema|fluid_time_verification|fluid_verification|fluid_element_report|elastic_fsi_verification|rigid_fsi_verification|fsi_coo_verification|fsi_alpha_verification|time_retry_verification|nonlinear_acceptance|nonlinear_acceptance_mpi|solver_failures|solver_failures_mpi|motion_verification|ale_alpha_verification|ale_time_verification|generic_ale_verification|scalar2d_space|reference_interface|poisson_parallel|solid_time_verification|fsi_time_verification|fsi_diagnostics|fsi_diagnostics_mpi|domains_verification|nonmatching_fsi|solid_verification|poisson_verification|fsi_flow|fsi_inlet|fluid_alpha_verification|tagged_fluid_verification|fluid_element|fsi_element|fluid_pressure_time|fluid_stabilization_time)$'
+ctest --test-dir build/release -R '^(fluid|fsi)_element_jacobian$' --output-on-failure
+python3 tests/test_profile_validation.py
+python3 benchmarks/kernels/benchmark_solver_log.py --baseline "$base/before" --candidate build/release/eonsim --work "$work" --repeats 7
+taskset -c 2 python3 benchmarks/kernels/benchmark_solver_log.py --baseline "$base/before" --candidate build/release/eonsim --work "$fresh" --repeats 15
+```
+
+`python tests/test_ci_selection.py`、`python tests/test_ci_async_selection.py`、`python tests/test_cloud_evidence.py` 在 Windows 分别通过 50、6、6 项。原有 `tests/test_profile_validation.py` 在 Windows 的 2 项路径比较使用 POSIX 分隔符而失败，锁定 Linux 环境重跑 30/30 通过。未调整这两项既有断言。`node website/scripts/check-content.mjs --source-only` 通过，未做生产站点检查。
+
+初版 4 进程逐字节比较在压力字段发现末位差异。追加旧版自对照后，新旧程序最大绝对差为流体 3.33e-16、双域 FSI 2.22e-16，旧版重复运行分别为 4.44e-16、2.22e-16。2 进程逐字节一致。另查 5 次拒绝后的 32 步轨迹、双域重启和字段验收、双线程装配、MPI 负载及 PETSc 失败收尾。早期本地验证脚本的测试正则引号错误在开始测试前退出，修正后重新运行完整检查。
+
+`results/phase-log/` 下留存 `tests.log`、`elements.log`、`profile-tests.log`、`*.precision`、`retry.kv` 和 `restart.kv`。7 轮和固定逻辑 CPU 2 的 15 轮分别记录在根目录及 `pinned/`。增加 100 步单线程对照，8 轮普通简表、分阶段、全步文件与旧版场文件一致。原始值见 `long.csv`。本地脚本 `build/phase-suite.sh`、`phase-complete.sh`、`phase-pinned.sh`、`phase-long.sh`、`phase-post.sh`，交互对照为 `results/phase-log/report.html`。保留 `build/console-release/eonsim-b640c35` 并更新本地 `eonsim`。本地验证未涉及多节点、生产环境和远端 CI。
+
+## 2026-12-20 | SOLVER-CONSOLE 日志与线程默认值复查
+
+日志基线 `0fded33`。复现了时间列舍入、ALE 未展示网格求解、PETSc 收尾失败前已写成功和标准输出写满后返回 0 的问题。`ca441bc` 在进度采样后才格式化，合并 ALE 诊断归约，准确区分 FSI 力的方向和评价阶段，统一由主程序在收尾后写成功标记。高阶 Hex 的解析器要求状态与指标在同一行，单独暂存整行。细节见[复现方法与数据](../../website/drafts/solver-console.md)。
+
+在已激活的环境里比较通过，直接在 WSL 清空环境运行同一程序时弹性 FSI 变慢且 VTU 末位变化。先只指定 OpenBLAS 仍可复现，再仅指定 OpenMP 单线程，恢复与基准逐字节一致的输出。此前只在 `main` 中补写环境变量。`afb5f21` 同步运行时默认值，已有用户设置优先。对照无指定线程的三轮交错实测，整进程中位数为 5.156 → 1.327 s。显式单线程下七对实测，10 万步逐行输出为 321.57 → 177.75 ms，100 万步稀疏输出为 167.54 → 104.40 ms。三种短有限元算例未观察到稳定提速。计时不拆分装配与线性求解。
+
+本地 WSL、PETSc 3.23.7、GCC 15.3.0、Open MPI 5.0.8、OpenBLAS、Release，除单独的环境实验外均显式设置 OMP、OpenBLAS、MKL 各一线程。关联回归命令如下。
+
+```sh
+cmake --build build/release --parallel 8 --target eonsim verify_reference_interface verify_solver_failures verify_nonlinear_acceptance
+ctest --test-dir build/release --output-on-failure -j 6 -R '^(console_output|case_schema|fluid_time_verification|fluid_verification|elastic_fsi_verification|rigid_fsi_verification|fsi_coo_verification|fsi_alpha_verification|time_retry_verification|nonlinear_acceptance|nonlinear_acceptance_mpi|solver_failures|solver_failures_mpi|motion_verification|ale_alpha_verification|ale_time_verification|generic_ale_verification|scalar2d_space|scalar2d_time|scalar_p2_time|scalar_hex_verification|reference_interface|poisson_parallel|solid_time_verification|stokes2d_verification|scalar3d_verification|fsi_time_verification|fsi_diagnostics_mpi|domains_verification|nonmatching_fsi|scalar_p2_verification|solid_verification|poisson_verification)$'
+python3 tests/verify_scalar_time_series_restart.py --executable "$PWD/build/release/eonsim" --mpiexec "$CONDA_PREFIX/bin/mpiexec" --work "$(mktemp -d)"
+python tests/test_ci_selection.py
+python tests/test_ci_async_selection.py
+python tests/test_cloud_evidence.py
+node website/scripts/check-content.mjs --source-only
+```
+
+两次 33 项 CTest 均通过，含 1、2、4 进程测试。单独的标量时间序列重启在 `ca441bc` 通过 106 个案例、122 条命令。三组 Python 检查通过 50、6、6 项。网站仅做源码结构和本地链接检查。测试目录为本地 `results/console-review/`，包括 `tests.log`、`final-tests.log`、`scalar-restart.log`、`omp-samples.csv`、`final-samples.csv`、`final-fem-samples.csv`。测量辅助脚本见本地 `build/review-omp-tests.sh`、`build/review-final-verify.sh`。
+
+最终程序用间隔 4 的简表对照旧版键值运行，瞬态流体、弹性 FSI 两域、ALE 剪切、二维时间序列、三维高阶 Hex 和 Poisson 的最终 VTU 逐字节一致。前四种键值日志相同，后两种排除计时和内存字段后相同。双进程 ALE 直接运行、停在第 3 步后重启，两份分区 VTU 均与旧版连续运行一致。保留原可执行文件，验证了新 `build/console-release/eonsim` 在相同输入和空白线程设置下的双域输出。
+
+## 2026-12-19 | SOLVER-CONSOLE 求解日志
+
+基线 `ae1aa61`，本地实现 `0fded33`。直接启动时根据标准输出选择简表或全量键值。Open MPI 在管道内也可能为子进程分配伪终端，初版仅检查 `isatty`，30 项选测中有 23 项读不到原字段。检查 `mpiexec -n 1` 和 `-n 2` 的输出和进程环境后，改为初始化前检测启动器环境，结合 MPI 进程数选择模式。保留显式覆盖。第二轮 36 项通过。
+
+为简表增加目标时间、双域结果路径和稳态摘要，并为缩步、重启和字段报告补充验证。手工比较发现 `-schema -log_format table` 的 JSON 尾部出现 PETSc 未用参数警告。提前读取日志选项后，带参数的导出与基线文件逐字节相同。关联复测 7/7，见本地 `build/console-last.log`。
+
+WSL 使用 PETSc 3.23.7 锁定环境、Release、OpenBLAS，每进程一线程，覆盖本地 1/2/4 进程。以下 39 项第一次运行全部通过，记录见 `build/console-final.log`。修正 schema 后以 `-j 6` 复跑，38 项通过，`scalar_time_series_restart` 因上轮证据目录非空拒绝启动。保留原证据，另建空目录执行相同脚本后通过。见 `build/console-confirm.log` 和 `build/console-restart.log`。
+
+```sh
+ctest --test-dir build/release --output-on-failure -j 4 -R '^(console_output|case_schema|fluid_time_verification|fsi_time_verification|fsi_diagnostics_mpi|fsi_coo_verification|solid_time_verification|ale_time_verification|motion_verification|time_retry_verification|poisson_verification|poisson_parallel|fluid_verification|solid_verification|rigid_fsi_verification|elastic_fsi_verification|domains_verification|layout_policy_verification|fluid_alpha_verification|fsi_alpha_verification|scalar2d_space|scalar2d_time|scalar_p2_time|scalar3d_verification|scalar_hex_verification|stokes2d_verification|nonmatching_fsi|fsi_flow|fluid_element_report|tagged_fluid_verification|nonlinear_acceptance|nonlinear_acceptance_mpi|generic_ale_verification|generic_solid_verification|generic_fluid_verification|generic_poisson_verification|reference_interface|scalar_p2_verification|scalar_time_series_restart)$'
+python3 tests/verify_scalar_time_series_restart.py --executable "$PWD/build/release/eonsim" --mpiexec "$CONDA_PREFIX/bin/mpiexec" --work "$(mktemp -d)"
+```
+
+对照基线使用 `eeb7ec5` 的 Release 程序，源码树与 `ae1aa61` 仅会话记录不同。同一锁定环境下，`cases/fluid/transient.yaml` 和 `cases/fsi/elastic.yaml` 重定向日志与旧版逐字节一致，`-log_format table -log_interval 4` 的最终 VTU 与旧版逐字节一致，包括弹性固体输出。按 `tests/verify_time_retry.py` 构造缩步，设间隔 10000，5 次重试均保留，显示第 1 步与第 32 步，终止时间为 0.04。本地样例保存在 `results/console/`。
+
+选测策略测试发现 FSI 与非线性求解器拆分模块没有同步选中新回归。补齐对应目录后，`python tests/test_ci_selection.py`、`python tests/test_ci_async_selection.py`、`python tests/test_cloud_evidence.py` 分别通过 50、6、6 项。知识记录见[未发布草稿](../../website/drafts/solver-console.md)。本次仅做本地相关验证，未测性能与多节点运行。
+
+## 2026-12-19 | Integration of PRs #194 through #200
+
+The GitHub executable attached to the old micromamba tag no longer matched the pinned SHA-256. The conda-forge 2.10.0-0 archive supplied the exact original binary. In #194 (`d931805`), `scripts/cloud/restore.sh` now checks the archive before extraction and verifies the original binary digest. The local bootstrap test rejected a damaged archive and reproduced the cached executable byte for byte. The [Release run](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/50458297542) verified a clean restoration.
+
+The combined preview at Git tree `6df8d6b0a4eeebce8eafba1753f0a903ca77aa28` includes the RCR and VMS derivatives, mapped cells, pressure diagnostics, frozen Schur replay, grad-div and the optional M94 cofactor audit. We checked that the original benchmark files and tests survived all overlays. A policy test caught missing coverage for extracted FSI modules and shared configuration inputs. Extending the paths retained the existing rules and brought the selector tests to 50/50. The incremental command `python scripts/cloud/selection.py --base 80640a6 --selection incremental --offline --output build/review-plan.json` ran 26 Python scripts in Windows. Two extended precision cases and four process-group cases skipped there were exercised on Linux.
+
+The combined WSL build used the PETSc 3.23.7 Release lock with OpenBLAS and one thread per process. All 35 focused tests passed with the filter below. The PR checks on GitHub separately select the affected contracts for each base and head. The local pass does not replace those checks.
+
+```sh
+ctest --test-dir build/release --output-on-failure -j 4 -R '^(case_schema|pc_plan_mpi[124]|fsi_svfsi_grad_div|fsi_svfsi_time_integration|fsi_metric_stabilization|nonlinear_acceptance|nonlinear_acceptance_mpi|pipe3d_frozen_schur_mpi2|frozen_owner_exchange_mpi[124]|fsi_element_jacobian|solid_element_jacobian|hex_solid_element_jacobian|fluid_element_jacobian|hex_fluid_element_jacobian|adaptive_pc_mpi[124]|matrix_free_mpi[124]|fluid_verification|fsi_coo_verification|advanced_fsi_pc|fsi_branched_rcr|fsi_moving_plane_rcr|fsi_pressure_state|elastic_fsi_verification|hyperelastic_verification|nonmatching_fsi|generic_ale_verification|hex_mechanics_verification)$'
+```
+
+## 2026-12-19 | Isolated svFSI grad-div coefficient
+
+The first three historical commits are shared with #198. Ported the final coefficient to the current metric kernel and preserved the VMS law, current-history derivatives, checkpoint signature and MPI configuration checks. A redundant local test variable failed the first combined build. Replaced the duplicate with a VMS incompatibility test. In the integrated PETSc 3.23.7 Release preview, `ctest --test-dir build/release -R '^(case_schema|fsi_svfsi_time_integration|fsi_metric_stabilization|fsi_svfsi_grad_div|pc_plan_mpi[124])$' --output-on-failure` passed 7/7. A follow-up `tests/verify_fsi_metric.py` run with the same executable measured a 1.12e-14 maximum difference between 1 and 2 ranks and refused a mismatched restart and partial assembly.
+
+## 2026-12-19 | Pressure row provenance
+
+The original diagnostic always opened files for a 1,027-row layout and assumed interface labels were present. The integration at `356b9a5` requires an explicit prefix, handles absent labels and agrees on failures across ranks. In a combined PETSc 3.23.7 Release build, `ctest --test-dir build/release -R '^pc_plan_mpi[124]$' --output-on-failure` passed including empty owners, nested row identities and mismatched enablement.
+
+## 2026-12-19 | Frozen pressure ownership replay
+
+The PR selection job rejected `tests/verify_frozen_owner_exchange.cpp` because it lacked a mapping and depended on offline records. Added an explicit CTest target, synthetic driver and CI catalog entries. The first policy regression passed a set to the list-only target resolver. Passing the actual selected list fixed the test. All eight mapped Python scripts passed, with four Windows process-group skips covered by rerunning `python3 tests/test_rigid_tube.py` in Linux. On WSL with the PETSc 3.23.7 Release lock, `cmake --build build/release --target verify_frozen_owner_exchange` and `ctest --test-dir build/release --output-on-failure -R '^frozen_owner_exchange_mpi[124]$'` passed. The original 1e-11 bound is unchanged. Target corruption, a truncated stream and duplicate inner rows each failed as expected. No full suite or historical Slurm job was run.
+## 2026-12-19 | Fluid and FSI kernels
+
+Baseline `cf243c07d588776320cb54da8ebf0b454e6138c5`, local source `cfa8fccc11badcd84c8de855d4c753ee7a9c9fdf`. See the [implementation, Release commands and results](FLOW_FSI_PERFORMANCE.md) and the [draft](../../website/drafts/flow-fsi-kernels.md). The WSL build used the locked PETSc 3.23.7 environment. A first 31-test selection passed 30. The fluid_lu_reuse harness could not import study_rigid_tube.py from the partial source export. Restoring research/experiments and its entrypoints from the baseline fixed the fixture. The follow-up six checks passed. After the last kernel change the complete selected set of 33 passed together.
+
+The first timed harness looked for the outer timer in clean executables. The parser now omits that field only for uninstrumented runs. The exploratory clean and timed FGMRES comparison showed a 2.22e-16 difference. Four repeats of each binary reproduced their own fields. We kept exact direct comparisons, recorded clean and timed FGMRES deltas separately and required them below 1e-13. Physics tolerances, residual gates and PC policy were unchanged. In the final run the largest clean versus timed FGMRES field delta was 2.07e-25.
+
+The initial standalone Tet4 median rose from 5.314 to 5.657 ms across 24 pairs. We replaced the branch per tangent entry with a SIMD integer reduction, added an overflow rejection case and sized fixed quadrature tables from their reference rule. The final 8 and 24 pair Tet4 studies disagree in sign, so no stable solve improvement is claimed. Source comparisons covered all 12 changed files. The final 320 main runs, 48 Tet4 follow-up runs and 64 scalar versus vectorized runs passed field and diagnostic checks. Longer pressure-face action preparation took 6.9% more time. The measured effect of enabling adaptive reuse is separate from the smaller reduction in monitoring cost. No full-suite, Debug, legacy or multi-node checks were run.
+
+## 2026-12-19 | FE specialization P0 and P1
+
+Base `34c2907`, local source `0d7f51e8f191c285c49a7970381002391ac97384`. The [study](FE_SPECIALIZATION.md) gives the exact Release flags, filters, problem definitions and timing boundaries. The WSL bootstrap initially read CRLF shell input, then the first source export lacked the case schema required by CMake. Normalizing the environment script and including docs/schema resolved both setup errors. A clean Release build used the existing PETSc 3.23.7 lock. No changes to the providers were needed.
+
+The first 31 selected checks passed. In ten exploratory pairs, Tri3/P2 local assembly took 7.00% longer at the median and Hex setup barely changed. We moved symmetric updates to the end of each zeroed volume matrix, kept cached matrices untouched, shared Q1 geometry basis data and fused the diagonal evaluation with gradient generation. Of 14 affected checks, 13 passed immediately. The remaining scalar_time_reaction fixture refused a nonempty directory before solving. Preserving the first run in another directory and rerunning that check succeeded. The other 17 checks use the first run. All test gates were retained.
+
+The final comparison isolated residual-only flow timings and recorded 16 alternating pairs per case on one logical CPU. The largest change was the 43.39% reduction in mixed 3D scalar volume time. Both pure fluid meshes had higher total solve medians. All compared field and diagnostic differences were zero, including comparisons of the two uninstrumented executables. Separate ALE output also matched. [Draft](../../website/drafts/fe-specialization.md) kept for review. No full-suite, Debug, compatibility or multi-node validation.
+
+## 2026-12-18 | VOLUME-FE
+
+Base 93bc61b, source `86b09390bbd7dcd995728516e31c5796aac34206`. Replaced repeated whole-equation dispatch with topology batches and common physics terms. The first timing exercise found that revisiting all quadrature points for an affine element increased Tet4 flow kernel time by about 63%. Restored exact affine moments, reused reference tables and removed dense tangent storage from solid residual callbacks. A review exposed a dependence on the first triangular vertex of a Prism6. The metric now includes all three barycentric gradients symmetrically. Added two cyclic permutations and checked all tangent entries. An active tau at zero must preserve its SUPG derivative. A frozen-state residual difference now checks that history lane. Two selection-policy expectations initially missed the new Poisson test. Updated the exact expected sets and added batch coverage assertions.
+
+Rebuilt in a clean local Linux checkout with the existing locked environment. Ran `bash scripts/cloud/run.sh 3.23.7 release explicit "$state" "$tests"` with [these exact 46 names](../research/data/volume-fe/verification.json). All 46 passed, including mixed 1/2-rank runs and legacy 4-rank cases. The build log has the same warning categories and counts as the 4c6ad91 baseline, including GCC's array-bounds diagnostic on the three-entry outlet sort. The moving-face loop inserts at most one entry for each of three nodes. No warning flags were changed. Windows skipped four Linux-only solver-session checks. Reran all nine Python scripts under Linux, 105 passed without skips. Ran the four examples, the mesh override and two-rank COO example using the copied executable.
+
+See [the paired benchmark commands, accuracy and timing tables](VOLUME_FE.md). The two sizes produced identical step and iteration counts across versions, with a maximum field difference below 5.56e-14. Tet4 solve times varied in both directions. A separate steady hybrid channel study showed decreasing velocity and pressure errors, though the mean pressure drop still fell 8.40% short at n=12. Time and accuracy claims are limited to these tests. No mixed monolithic FSI, full regression, multi-node run or public publication.
+
+## 2026-12-18 | HEX8-01
+
+Started at main 80640a6. The general 3D reader already preserved Hex8 but only scalar3d selected it. The early in-progress link lacked the new solid object. Registered both element sources and their tests in CMake. Added input and partition guards, distributed boundary integration, and topology-aware checkpoint identity. The selection test exposed different coverage for CMakeLists.txt and EONSimModules.cmake. Both now select the same five new tests.
+
+During preliminary PETSc 3.23.2 development the volume-only stabilization length produced a 0.152813 Pa mean pressure difference for a 0.2 Pa straight pipe with 96 cells. Refinement and fixed-parameter probes distinguished stabilization sensitivity from net flow imbalance. Switched to the volume mean inverse-map metric for diffusion and transport. Kept the original 15% coarse pressure threshold, added a third refinement and checked centerline velocity. Added a negative test for incompatible Q1 end profiles.
+
+Clean 4c6ad91cb35c22ab161afcfca0469642d3bb406e on Linux x86_64, GCC 15.3.0, Open MPI 5.0.8, PETSc 3.23.7 Release. Ran `bash scripts/cloud/restore.sh 3.23.7 "$state"` and `bash scripts/cloud/run.sh 3.23.7 release explicit "$state" "$tests"` with the exact 16 names in [verification.json](../research/data/hex8-mechanics/verification.json). All passed, including both Hex8 element kernels and three Hex8 driver suites (1/2 ranks). Some prior Tet4 cases also exercised 4 ranks. Local `python tests/test_ci_selection.py` passed 44 checks. The full suite, multi-node performance, mixed mechanics and Hex8 FSI were not tested.
+
+## 2026-12-16 | Compact structural correction and reference reuse
+
+Verified 7033ee1 with mpirun -np N verify_pc_plan -skip_petscrc for N in 1, 2, 4 on PETSc 3.23.7 Release. Eleven short comparisons retained all convergence gates. A separate 500-step run with the previous physical model passed all steps. A redundant reference job was stopped at step 130 after reviewing existing histories. Reuse evidence by file and check timing, inputs and outlet parameters before launching a new comparison. Raw case evidence remains private.
+
+## 2026-12-16 | Endpoint RCR, residual VMS and verified Krylov corrections
+
+Tested de0e452 on PETSc 3.23.7 Release with verify_solid_element, verify_fsi_element, mpirun -np {1,2,4} verify_pc_plan -skip_petscrc and python -B tests/test_case_schema.py. The first MPI test launch requested only one Slurm slot. A four-slot allocation passed both parallel runs. A two-rank tube needed explicit offline partitioning. Restart matched the uninterrupted result, and switching the closure was rejected. The benchmark uses private case adapters and a short cold start for the larger mesh. Uncorrected mixed and enlarged HPDDM candidates failed the original residual gate. The opt-in correction qualified both at additional cost.
+
+## 2026-12-16 | Strong scaling and matched boundary diagnostics
+
+The initial link omitted unchanged core objects and the first tube launch omitted Python mesh helpers. The corrected link and helper archive passed, including a second build with RCR face separation. Code commits 4547330 and b33aedc preserve existing defaults. The benchmark uses additional private adapters. The independent whole-system LU comparisons, short-window field integrations and Slurm records are in the local study package. No public article was published.
+
+## 2026-12-16 | Pressure trace and HPDDM runtime checks
+
+The first seven launches exited 127 before entering MPI solver code because the incremental link did not include the yaml-cpp runtime search path. The job-local LD_LIBRARY_PATH was extended to the linked version. Launch failures are excluded from timings. Fresh 32-rank runs showed 33 EPSSolve calls even with 24 controller reuses. PETSc 3.23.7 PCSetUp skips the setup callback on reuse. The wrapped FieldSplit saw the new matrix state and rebuilt its factors. Commit 2450c4a forwards the flag on apply as well.
+
+Job 1442 ran mpirun -np N --bind-to core build/verify_pc_plan -skip_petscrc with N=1,2,4. All returned zero. Jobs 1439 and 1443 used identical options for HPDDM, as did 1440 and 1444 for the balanced variant. The matched logs and profiles in the private benchmark package quantify setup costs and the changed outer iteration counts. See the [benchmark draft](../../website/drafts/nested-fieldsplit-reuse.md). No long-cycle or scaling claim.
+
+## 2026-12-16 | Pressure trace reduction and PETSc domain decomposition
+
+From 5c0fc0a, commit 8dab2ac adds the paired operator/load reduction and HPDDM beneath the structure split. A matrix-only change misses the independent interface load. A first implementation copied the full RHS on every PC application. PETSc 3.23.7 FieldSplit scatters into a private fluid vector before its KSP pre-solve callback. Moving the pressure update there removes the full copy and keeps the pressure leaf's monitoring callback. Explicitly reject inner pressure Krylov solves targeting the fluid-only implicit Schur complement and packed use of HPDDM without a fixed-linearity guarantee.
+
+With NumPy 2.5.3, `python -B docs/research/reproductions/trace_schur.py` passed 16 seeds times three states. The largest relative error across the dense identities was 4.0167e-16. The nonzero-load negative control detected omitted interface loads. These matrices cover the arrowhead model described in the [draft](../../website/drafts/nodal-trace-pressure-hpddm.md).
+
+The build snapshot matches all 232 Git blobs in include, src and tests/verify_pc_plan.cpp after newline normalization. GCC 11.5, Open MPI 4.1.8, PETSc 3.23.7 with HPDDM, SLEPc and hypre. `mpicxx -std=c++17 -O2 -DNDEBUG -fopenmp` compiled 90 translation units, then recompiled the affected factory, option validation and test after the callback change. `mpicxx -fopenmp` linked both eonsim and verify_pc_plan using the remaining objects from the existing core archive. Three existing PetscContainerSetUserDestroy warnings appeared in the initial build. No executable, MPI regression, case or scheduler job was started. No solver performance is claimed.
+
+## 2026-12-16 | PETSc balanced solid integration
+
+Starting at 7f9f47f, commit 7acdc70 adds the shell, option checks and tests/verify_pc_plan.cpp coverage. A source snapshot of include, src and the PC test was checked against all 231 Git blobs after normalizing CRLF. With GCC 11.5, Open MPI 4.1.8 and PETSc 3.23.7 with hypre, mpicxx -std=c++17 -O2 -DNDEBUG -fopenmp compiled the changed objects. Incremental links for eonsim and verify_pc_plan passed against the existing core library. Two pre-existing PetscContainerSetUserDestroy deprecation warnings remain. No binary, simulation, MPI regression or scheduler job was launched.
+
+python docs/research/reproductions/balanced_projection.py passed 48 basic and 256 bounded checks with NumPy 2.5.3. The largest scaled bounded action discrepancy was 6.34e-16. These independent matrices support the algebra. The [draft](../../website/drafts/bounded-balanced-solid-pc.md) records the right residual projection, rank bound, communication and missing runtime evidence.
+
+## 2026-12-16 | Local kernel checks only
+
+Base 80640a6, implementation 4f5d3a7. MSVC 19.35 and clang-cl 15 compiled the C++17 kernels with /O2 /fp:precise. The solid, hyperelastic and fluid verification programs passed without benchmark options. The solid dense check covered 7,776 entries with maximum scaled difference 3.07e-15. A standalone driver used the volume_oracle from tests/verify_fsi_element.cpp on all 28 columns at two metric settings, maximum scaled difference 6.18e-16. The extracted nodal kernels returned 3,904 bitwise identical inverses and 4,288 matching rejections with double scalars. MinGW 8.1 passed the inverse check but its filesystem header failed to compile the element dependencies. No PETSc build, MPI, simulation or timing runs.
+
+Running python docs/research/reproductions/balanced_projection.py checked 48 in-memory partitions and rejected four dependent bases. The distinction between the local Hessian symmetry and the coupled operator, and the fixed-linear-map assumption for packed moments, are recorded in the [algorithm draft](../../website/drafts/tet4-tangents-and-balanced-projection.md).
+
 ## 2026-12-15 | Tube launcher and script inventory
 
 At 14d50b1 all 12 selected Python files returned zero locally with PYTHONUTF8=1. Passing -X utf8 to only the parent caused a Windows child decoding error. Four Linux session cases require hosted Linux. VTK 9.2.6 read a synthetic two-step tetrahedron under 14df43a. The consistent endpoint passed and wrong pressure and nonzero velocity failed.
@@ -579,6 +775,26 @@ CLI 推送缺少凭据入口，改用 GitHub connector 上传完整文件树；�
 ## ARCH-02–06 · bounded refactor · 2026-12-04
 
 Static refactoring from #93 main 4d4fddd; implementation 6dd3666. Checked moved method bodies, COO assembly constructor, inherited CI rules and relocated benchmark bodies. Local clone blocked by DNS; no compiler, CTest or server run in this session. GitHub CI pending. [Scope and validation](../architecture/ARCH_02_06_REFACTOR.md).
+
+## 2026-12-19 · 合并 pipe_3D 回放与当前求解会话
+
+`d19745f` 以 `4d4fddd` 为基础，旧的工作区、KSP 前后回调和报告都在同一文件。与 `80640a6` 整合时，将仅捕获标识的约束和输出移到当前的工作区与线性回调，保留原方程残量门槛以及 svFSI 时间格式不匹配时的重启拒绝检查。旧的作业日志和 PETSc 树输出保留原字节。恢复回放入口登记、选测映射和独立稀疏检查依赖。[四项 Release 选测与 Python 核对](PIPE3D_FROZEN_SCHUR.md)通过。正式集群结果沿用下列历史记录。
+
+## 2026-12-06 · 官方管道的同状态残量重放
+
+从交付树 `d4eddde` 接续 816/827 的 `926c8ba` 轨迹。将 772 的原生 restart 与 VTU 配准到官方节点后，对照共同阶段和两套端点重建，记录真实体单元、边界面、带符号的共享节点行和约束投影。初次构建 839 时补齐历史 HDF5、METIS 路径，独立的编译及定向回归通过。839 的八步负结果保留在试验补丁和运行收据中，后续预算优先检验入口压力面积法向的时间层。[报告与原始记录](../research/data/fsi-benchmark-01/residual-replay/README.md)
+
+## 2026-12-06 · pipe_3D 启动积分和压力 Schur
+
+全窗 827（80 步，54 分 12 秒）和加密 828/829（16/32 步）均完成。831 的初次后处理检测到参考与候选时刻数组不一致，改为抽取共同端点后完成对照。程序内层差和跨程序匹配误差分别记录。全窗的 320 条字段接受记录通过原始日志核对，首校正以外的原始矩阵和右端仍需单独重建。[最终收据](../research/data/fsi-benchmark-01/next-validation/pipe3d-full80-comparison.json)
+
+从 `8f994cf` 接续，主线为 `4d4fddd`，#94 为开放 PR。源码推导和原件拟合将壁的首步关系定位到端点时间积分。作业 815/816 的构建、CTests 和八步运行使用 `926c8ba`，819 用 `2bf8080` 的回归脚本验证缩步及重启。构建与复现命令、原输入和候选单项差异见[启动记录](../research/data/fsi-benchmark-01/next-run-receipts/startup-case.diff)。
+
+原型 807/813/814 可回放系统，但主程序与后处理尚未共同记录捕获输入的身份。正式实现为 assembled PREONLY/LU 增加仅记录身份的模式；原 true-residual 协议及 refinement 的条件保留。821 验证同 ELF 打开记录前后三流逐字节一致，822/823/824/825 完成捕获、回放和独立直接法复核。[运行收据](../research/data/fsi-benchmark-01/next-run-receipts/compact/821.out) · [分工](../research/data/fsi-benchmark-01/next-stage-execution.json)
+
+## 2026-12-06 · pipe_3D 验收恢复
+
+基于 `4d4fddd` 读取 796（`ad02a929`）原输出。797 的硬编码步长判据拒收了正确的终点截步；803 重查输出，804 规范化、比较全场，805 重建通量与合力，三项 Slurm 作业均正常结束。独立实现的时钟复算首版在第 7 步发现输出端点与内部补偿时钟相差一个 ULP，核对 FSI 输出位置后改为分别计算。node01 对 796 运行 `python -B audit_eonsim_history.py <run-superlu-dist>`，全部 80 步通过。`python -B -W error -m unittest discover -s docs/research/data/fsi-benchmark-01 -v` 在开发机通过 17 项，服务器对新时钟运行 3 项。当前代码改动属于后处理。[数值结果与后续验收](FSI_BENCHMARK_01_VALIDATION.md)
 
 ## 2026-12-02 · FSI-BENCHMARK-01
 
@@ -2534,3 +2750,7 @@ At ec4df8c the weak bundle suite passed 9 tests. In job 1277 all 12 current and 
 ## 2026-12-15 | Snapshot evidence tools
 
 Recovered 11 files from 5d86e3f at 2babf4b. Ran python -B -X utf8 tests/test_NAME.py for pressure_tube_audit (11), svfsi_convergence (7), svfsi_export (7), svfsi_restart_evidence (16) and womersley_reference (3). All 44 cases passed in the checkout.
+
+## 2026-12-19 | M94 cofactor audit
+
+Compared `b5b9c8c` with `80640a6`. The first six commits are already represented by #126. The forward endpoint check in `1a8b661` and its cancellation test also match #126. Kept the newer FSI solver and verification history. Reintroduced the independent cofactor calculation as an explicit mode while preserving the ALE interface lift. In WSL, `python3 docs/research/data/fsi-qual-01/weak-form/test_verify.py -v` passed four manufactured checks. The eight selected `tests/test_async_fsi_*.py` files covered 67 tests, including two in `python3 -m unittest discover -s tests -p test_async_fsi_spectral.py`. Windows NumPy has 52 explicit mantissa bits, so two extended tests skipped there and the unavailable-mode guard passed. No B80 production capture was rerun.

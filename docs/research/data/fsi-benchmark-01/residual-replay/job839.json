@@ -1,0 +1,78 @@
+{
+  "server_directory": "/home/shuoxing/workspace/pipe3d-residual-ops.Po78DDCf",
+  "model": {"actual": "gpt-6.2-sol", "requested_reasoning_effort": "low", "dispatch_recorded_by_user": true},
+  "factor": {"key": "fsi.svfsi_grad_div", "value": true, "scope": "Replace the grad-div tau_C coefficient only"},
+  "patch": {
+    "path": "pipe3d-residual-astra/patches/eonsim-svfsi-grad-div.patch",
+    "archived_path": "pipe3d-residual-ops/grad-div839/eonsim-svfsi-grad-div.patch",
+    "sha256": "3d9816db2c6f31142eb07e2e7c8b5c1d453ae0bf7cef530e49a5f3b54b642045",
+    "base_commit": "926c8bae0cb66c1130a8bd296fc998d366a83d05",
+    "server_trial_commit": "8277b857a79e16ab515054b9a342feb4035670a2"
+  },
+  "trial_bundle": {
+    "path": "pipe3d-residual-ops/trial839.bundle",
+    "sha256": "26e9822d7bc1d353341d1834955cf1160da948ff7c98c3ae87c7071f54525a8e",
+    "bytes": 6169,
+    "advertised_ref": "HEAD",
+    "verified_in_server_and_local_repositories": true
+  },
+  "build": {
+    "state": "passed",
+    "directory": "grad-div/build",
+    "log": "grad-div/build-retry.log",
+    "initial_configure_recovery": "Pinned HDF5 and METIS include and library paths to the historical PETSc build.",
+    "solver_elf_sha256": "05ac3ea0a46580f60d11e0209f87673f71d729bb995aa8cfcac936d46ba57f1f",
+    "unit_test_elf_sha256": "5d1bbf1edf7436c3b6a1d57832c1592d3ab548a89a2204cd6c87741e21b120bd"
+  },
+  "gates": {
+    "ctest_passed": 5,
+    "ctest_failed": 0,
+    "ctest_log": "grad-div/tests.log",
+    "actual_inlet_cells": [102956, 114365],
+    "actual_inlet_face_vtp": 52,
+    "patch_test_log": "grad-div/patch-test.log",
+    "patch_test_elf_sha256": "3fae031ad0e8ca5b99b202259f31e829bfe04230ffd338af22724a7d5cbe69d6",
+    "patch_max_node_delta_error": 1.298960939e-14,
+    "directional_delta_max_absolute_error_by_cell": {"102956": 5.899296329e-11, "114365": 4.027367329e-11}
+  },
+  "slurm": {
+    "job_id": 839,
+    "state": "COMPLETED",
+    "exit_code": "0:0",
+    "elapsed": "00:04:58",
+    "accepted_steps_last_observed": 8,
+    "requested_steps": 8,
+    "ranks": 32,
+    "node": "node01",
+    "run_directory": "grad-div/trial-eight",
+    "postprocess_log": "grad-div/post839.log",
+    "local_raw_comparison": "pipe3d-residual-ops/grad-div839/772-vs-grad-div-endpoints.json",
+    "raw_endpoint_comparison_sha256": "b1e91aee62d3f1438a4c9a4872af440ffb5f58c20df1420c198649536dc76bce",
+    "receipt_archive_sha256": "ca5b1299fa39d1220a693c2f70e218dacf6587c94e92828bf8ad8c75d10991db",
+    "local_paired_comparison": "pipe3d-residual-ops/grad-div839/816-vs-839-paired-endpoints.json",
+    "local_paired_comparison_sha256": "06a8920e8648a9a5d1df2671f69b79c78cb16e07dbaeacbd8f687494e27feeef",
+    "matching_772_input_fingerprints": 28,
+    "minimum_trial_endpoint_jacobian": 0.9719044708745732,
+    "maximum_trial_accepted_residual": 1.375599779732207e-10,
+    "independent_same_stage_signoff": "pipe3d-residual-independent/residual-acceptance/grad-div-single-factor.json",
+    "disposition": "Archive reproducible trial only. No production merge, no 80-step extension.",
+    "fluid_velocity_rms_improved_steps": [1, 2, 3],
+    "other_five_fields_rms_improved_step_count_each": 0
+  },
+  "svfsi_native_patch": {
+    "state": "passed",
+    "steps": [1, 8, 34, 80],
+    "modes": ["common_geometry", "native_face_Do"],
+    "archive": "pipe3d-residual-independent/server-Po78DDCf/native-patch-receipts.tar.gz",
+    "archive_sha256": "0fd4b2f41174fd0be1babdc34cb94fd51ccb9bdf77dbd0fcd4edc906113bfeb5"
+  },
+  "eonsim_historical_32rank_raw_residual_capture": "Not recorded in historical outputs; no additional diagnostic Slurm job submitted.",
+  "eonsim_patch_capture_handoff": {
+    "status": "Accepted patch-only scope: two-process raw PETSc COO reproduction using historical ranks 8 and 9.",
+    "astra_receipt": "pipe3d-residual-astra/eonsim/tests/pipe3d_replay/eon_patch_step1.json",
+    "independent_receipt": "pipe3d-residual-independent/residual-acceptance/eonsim-owner-step1.json",
+    "max_absolute_physical_and_projected_error": 4.263256414560601e-14,
+    "first_sample": {"step": 1, "cells": [102956, 114365], "face_vtp": 52},
+    "scope": "Actual post-routing owned vector rows, owner/ghost and constraint projection for selected cells. Historical full-domain R is outside this capture."
+  }
+}

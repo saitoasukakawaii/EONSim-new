@@ -16,7 +16,7 @@ namespace eonsim {
 PlanarOutletFace::Geometry PlanarOutletFace::geometry(const std::vector<double>& state,int components,int axis) const {
     auto e1=edge1,e2=edge2;
     for(int t=0;t<2;++t) {
-        const int component=Tet4Ale::mesh_offset+(axis+1+t)%3;
+        const int component=AleComponents::mesh_offset+(axis+1+t)%3;
         const double d0=state[components*nodes[0]+component];
         e1[t]+=state[components*nodes[1]+component]-d0;
         e2[t]+=state[components*nodes[2]+component]-d0;
@@ -57,7 +57,7 @@ void build_outlet_traces(MPI_Comm comm,const MeshPartition& mesh,const FsiDomain
                 if(!fluid) local[count]=1;
                 for(auto node:face.nodes) for(int c=0;c<Space3::dimension;++c) {
                     const auto offset=static_cast<std::size_t>(node)*reduced.components;
-                    if(reduced.global[offset+Tet4Ale::mesh_offset+c]>=0) local[count]=1;
+                    if(reduced.global[offset+AleComponents::mesh_offset+c]>=0) local[count]=1;
                     weights[index][offset+c]+=g.area*Tri3Topology::mean_weight*g.normal[c];
                 }
                 continue;
@@ -66,7 +66,7 @@ void build_outlet_traces(MPI_Comm comm,const MeshPartition& mesh,const FsiDomain
             if(!fluid||std::hypot(g.normal[s],g.normal[t])>1e-12) local[count+1]=1;
             for(auto node:face.nodes) {
                 const auto offset=static_cast<std::size_t>(node)*reduced.components;
-                if(reduced.global[offset+Tet4Ale::mesh_offset+axis]>=0) local[count+1]=1;
+                if(reduced.global[offset+AleComponents::mesh_offset+axis]>=0) local[count+1]=1;
                 if(reduced.global[offset+axis]>=0) local[index]=1;
                 const double position=mesh.nodes[node].position[axis];
                 low[2*index]=std::min(low[2*index],position);
@@ -111,8 +111,10 @@ void build_outlet_traces(MPI_Comm comm,const MeshPartition& mesh,const FsiDomain
 template<bool Elastic>
 ReducedLayout build_layout(MPI_Comm comm,const MeshPartition& mesh,const FsiDomains* domains,bool build_pattern,bool reduced_pc,bool coupled_mesh)
 {
-    using Layout=CoupledLayout<Tet4Topology,Elastic>;
+    using Layout=CoupledComponents<Space3::dimension,Elastic>;
     constexpr int nc=Layout::components;
+    if(mesh.general3d || mesh.topological_dimension!=3)
+        throw std::runtime_error("Monolithic FSI requires a native Tet4 partition");
     const bool projected=domains&&mesh.reference_projection;
     // alias 为同一 rank 的节点主分量索引；-1 固定，-2 为唯一刚体速度。
     int conflict=0,any_conflict=0;
@@ -302,7 +304,8 @@ ReducedLayout build_layout(MPI_Comm comm,const MeshPartition& mesh,const FsiDoma
         std::vector<FormSupport> forms;
         const auto blocks=fsi_blocks(reduced_pc,coupled_mesh);
         for(const auto& cell:mesh.cells) {
-            const auto active=fsi_cell_components(nc,domains,cell.physical_tag);const int end=active.first+active.count;
+            const auto active=fsi_cell_components(nc,domains,cell.physical_tag,cell.nodes.size());
+            const int end=active.first+active.count;
             for(const auto& block:blocks) {
                 FormSupport support;
                 for(auto n:cell.nodes) {
@@ -340,10 +343,10 @@ ReducedLayout build_layout(MPI_Comm comm,const MeshPartition& mesh,const FsiDoma
     };
     const auto blocks=fsi_blocks(reduced_pc,coupled_mesh);
     for(const auto& cell:mesh.cells) {
-        std::array<PetscInt,Layout::dofs> test_rows,trial_columns,rows,columns;
-        const auto active=fsi_cell_components(nc,domains,cell.physical_tag);
+        std::array<PetscInt,FsiCellComponents::max_dofs> test_rows,trial_columns,rows,columns;
+        const auto active=fsi_cell_components(nc,domains,cell.physical_tag,cell.nodes.size());
         const int end=active.first+active.count;
-        for(int a=0;a<Tet4Topology::nodes;++a) for(int c=active.first;c<end;++c) {
+        for(int a=0;a<active.nodes;++a) for(int c=active.first;c<end;++c) {
             const auto map=reduced.slot(static_cast<std::size_t>(nc)*cell.nodes[a]+c,1.);
             test_rows[active.index(a,c)]=map.test_row;
             trial_columns[active.index(a,c)]=map.column;
@@ -353,7 +356,7 @@ ReducedLayout build_layout(MPI_Comm comm,const MeshPartition& mesh,const FsiDoma
             const int col_begin=std::max(active.first,block.column_first),col_end=std::min(end,block.column_first+block.column_count);
             if(row_begin>=row_end||col_begin>=col_end) continue;
             PetscInt row_count=0,column_count=0;
-            for(int a=0;a<Tet4Topology::nodes;++a) {
+            for(int a=0;a<active.nodes;++a) {
                 for(int c=row_begin;c<row_end;++c) {
                     const auto id=test_rows[active.index(a,c)];
                     if(id>=0) rows[row_count++]=id;
@@ -386,7 +389,7 @@ ReducedLayout build_layout(MPI_Comm comm,const MeshPartition& mesh,const FsiDoma
             EONSIM_PETSC(MatSetValues(graph.get(),row_count,velocity_rows.data(),1,&pressure,nullptr,INSERT_VALUES));
             EONSIM_PETSC(MatSetValues(graph.get(),1,&pressure,row_count,velocity_rows.data(),nullptr,INSERT_VALUES));
             for(auto node:face.nodes) for(int t=1;t<=2;++t) {
-                const auto slot=static_cast<std::size_t>(node)*nc+Tet4Ale::mesh_offset+(port.normal_axis+t)%3;
+                const auto slot=static_cast<std::size_t>(node)*nc+Layout::mesh_offset+(port.normal_axis+t)%3;
                 const auto geometry=reduced.slot(slot,1.).column;
                 if(geometry<0) continue;
                 EONSIM_PETSC(MatSetValue(graph.get(),pressure,geometry,0,INSERT_VALUES));

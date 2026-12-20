@@ -39,10 +39,21 @@ RcrTrial evaluate_rcr_trial(MPI_Comm comm,const ReducedLayout& reduced,
         const double pb=solved_values[port.local];
         const double pc=outlet_stages[i].capacitor_pressure(pb);
         const double stage_rate=outlet_stages[i].capacitor_rate(pb);
-        const double rate=alpha_step?state.rate+(stage_rate-state.rate)/fluid_map.p.alpha_m:stage_rate;
-        const double endpoint=alpha_step?std::fma(dt,(1-fluid_map.p.gamma)*state.rate+fluid_map.p.gamma*rate,state.capacitor):pc;
-        next_outlet_state[i]={endpoint,state.capacitor,rate};
-        port_values.push_back({pb,next_reduced[port.local],pc,stage_rate});
+        if(f.endpoint_rcr) {
+            const auto& o=outlets[i];
+            const double q0=outlet_stages[i].previous_flow,qs=outlet_stages[i].flow(pb);
+            const auto [b,w]=RcrStage::weights(dt*fluid_map.p.alpha_f/(o.distal_resistance*o.compliance));
+            const double pcs=state.capacitor+(o.distal_pressure-state.capacitor)*b+
+                o.distal_resistance*((b-w)*q0+w*qs);
+            next_outlet_state[i]={pc,state.capacitor,stage_rate};
+            next_reduced[port.local]=pb;
+            port_values.push_back({pb,pb,pcs,(qs-(pcs-o.distal_pressure)/o.distal_resistance)/o.compliance});
+        } else {
+            const double rate=alpha_step?state.rate+(stage_rate-state.rate)/fluid_map.p.alpha_m:stage_rate;
+            const double endpoint=alpha_step?std::fma(dt,(1-fluid_map.p.gamma)*state.rate+fluid_map.p.gamma*rate,state.capacitor):pc;
+            next_outlet_state[i]={endpoint,state.capacitor,rate};
+            port_values.push_back({pb,next_reduced[port.local],pc,stage_rate});
+        }
         if(f.output_interval>0) outlet_flow[2*i]=outlet_flux(port,next,nc);
         if(port.normal_axis>=0||f.output_interval>0) outlet_flow[2*i+1]=outlet_flux(port,next_physical,nc);
     }

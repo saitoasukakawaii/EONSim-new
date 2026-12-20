@@ -40,6 +40,16 @@
     add_executable(verify_sampled_output tests/verify_sampled_output.cpp)
     target_link_libraries(verify_sampled_output PRIVATE EONSim::io)
     find_package(Python3 REQUIRED COMPONENTS Interpreter)
+    add_executable(verify_frozen_owner_exchange tests/verify_frozen_owner_exchange.cpp)
+    target_link_libraries(verify_frozen_owner_exchange PRIVATE MPI::MPI_CXX PETSc::PETSc EONSimBLAS::BLASLAPACK)
+    foreach(ranks IN ITEMS 1 2 4)
+        add_test(NAME frozen_owner_exchange_mpi${ranks}
+            COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_frozen_owner_exchange.py"
+            --ranks ${ranks} -- "${MPIEXEC_EXECUTABLE}" "${MPIEXEC_NUMPROC_FLAG}" ${ranks}
+            ${MPIEXEC_PREFLAGS} $<TARGET_FILE:verify_frozen_owner_exchange> ${MPIEXEC_POSTFLAGS})
+        set_tests_properties(frozen_owner_exchange_mpi${ranks} PROPERTIES TIMEOUT 90 PROCESSORS ${ranks}
+            LABELS "core;rank-${ranks}" ENVIRONMENT "OMP_NUM_THREADS=1;OPENBLAS_NUM_THREADS=1;MKL_NUM_THREADS=1")
+    endforeach()
     add_executable(verify_scalar_hex_element tests/verify_scalar_hex_element.cpp)
     target_link_libraries(verify_scalar_hex_element PRIVATE EONSim::kernels)
     add_test(NAME scalar_hex_element COMMAND verify_scalar_hex_element)
@@ -83,6 +93,10 @@
     add_test(NAME case_schema COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_case_schema.py"
         --exe $<TARGET_FILE:eonsim> --mpiexec "${MPIEXEC_EXECUTABLE}" --work-parent "${CMAKE_CURRENT_BINARY_DIR}/case-schema")
     set_tests_properties(case_schema PROPERTIES TIMEOUT 300 PROCESSORS 2 LABELS "core;rank-1;rank-2")
+    add_test(NAME console_output COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_console.py"
+        --executable $<TARGET_FILE:eonsim> --mpiexec "${MPIEXEC_EXECUTABLE}" --work "${CMAKE_CURRENT_BINARY_DIR}/console-output")
+    set_tests_properties(console_output PROPERTIES TIMEOUT 120 PROCESSORS 2 LABELS "core;rank-1;rank-2"
+        ENVIRONMENT "OMP_NUM_THREADS=1;OPENBLAS_NUM_THREADS=1;MKL_NUM_THREADS=1")
     add_test(NAME nonmatching_output COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_nonmatching_output.py"
         --executable $<TARGET_FILE:eonsim> --output-executable $<TARGET_FILE:verify_nonmatching_output>
         --mpiexec "${MPIEXEC_EXECUTABLE}" --work-parent "${CMAKE_CURRENT_BINARY_DIR}/nonmatching-output")
@@ -367,6 +381,12 @@
         --executable $<TARGET_FILE:eonsim> --mpiexec "${MPIEXEC_EXECUTABLE}" --work "${CMAKE_CURRENT_BINARY_DIR}/fsi_inlet")
     set_tests_properties(fsi_inlet PROPERTIES TIMEOUT 600 PROCESSORS 2
         ENVIRONMENT "OMP_NUM_THREADS=1;OPENBLAS_NUM_THREADS=1;MKL_NUM_THREADS=1")
+    add_executable(verify_svfsi_grad_div tests/verify_svfsi_grad_div.cpp)
+    target_link_libraries(verify_svfsi_grad_div PRIVATE eonsim_core)
+    add_test(NAME fsi_svfsi_grad_div COMMAND verify_svfsi_grad_div
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/data/svfsi_grad_div_lumen.tet"
+        "${CMAKE_CURRENT_SOURCE_DIR}/cases/fsi/official_pipe3d_comparison.yaml")
+    set_tests_properties(fsi_svfsi_grad_div PROPERTIES TIMEOUT 60 LABELS "core;rank-1")
     add_executable(verify_fsi_element tests/verify_fsi_element.cpp)
     target_link_libraries(verify_fsi_element PRIVATE EONSim::physics)
     add_test(NAME fsi_element_jacobian COMMAND verify_fsi_element)
@@ -380,6 +400,20 @@
     add_executable(verify_fluid_element tests/verify_fluid_element.cpp)
     target_link_libraries(verify_fluid_element PRIVATE EONSim::kernels)
     add_test(NAME fluid_element_jacobian COMMAND verify_fluid_element)
+    foreach(model IN ITEMS fluid solid)
+        add_executable(verify_hex_${model}_element tests/verify_hex_${model}_element.cpp)
+        target_link_libraries(verify_hex_${model}_element PRIVATE EONSim::kernels)
+        add_test(NAME hex_${model}_element_jacobian COMMAND verify_hex_${model}_element)
+        set_tests_properties(hex_${model}_element_jacobian PROPERTIES TIMEOUT 30 LABELS "core;rank-1")
+    endforeach()
+    foreach(suite IN ITEMS hex_mechanics hex_boundary hex_pipe generic_fluid generic_solid generic_ale generic_poisson)
+        add_test(NAME ${suite}_verification
+            COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_${suite}.py"
+            --executable $<TARGET_FILE:eonsim> --mpiexec "${MPIEXEC_EXECUTABLE}"
+            --work-parent "${CMAKE_CURRENT_BINARY_DIR}/${suite}_verification")
+        set_tests_properties(${suite}_verification PROPERTIES TIMEOUT 240 PROCESSORS 2
+            LABELS "core;rank-1;rank-2" ENVIRONMENT "OMP_NUM_THREADS=1;OPENBLAS_NUM_THREADS=1;MKL_NUM_THREADS=1")
+    endforeach()
     find_package(Python3 REQUIRED COMPONENTS Interpreter)
     add_test(NAME layout_policy_verification
         COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_layout_policy.py"
@@ -492,9 +526,9 @@
     add_test(NAME fluid_element_report
         COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_fluid_element_report.py"
         --executable $<TARGET_FILE:eonsim> --mpiexec "${MPIEXEC_EXECUTABLE}"
-        --work "${CMAKE_CURRENT_BINARY_DIR}/fluid_element_report")
-    set_tests_properties(fluid_element_report PROPERTIES TIMEOUT 120 PROCESSORS 2
-        ENVIRONMENT "OMP_NUM_THREADS=1;OPENBLAS_NUM_THREADS=1;MKL_NUM_THREADS=1")
+        --work "${CMAKE_CURRENT_BINARY_DIR}/fluid_element_report" --threads "${EONSIM_FSI_TEST_THREADS}")
+    set_tests_properties(fluid_element_report PROPERTIES TIMEOUT 120 PROCESSORS ${EONSIM_FSI_TEST_PROCESSORS}
+        ENVIRONMENT "OMP_NUM_THREADS=1;OMP_DYNAMIC=FALSE;OPENBLAS_NUM_THREADS=1;MKL_NUM_THREADS=1")
     add_test(NAME pc_recipe_retry
         COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_time_retry.py"
         --executable $<TARGET_FILE:eonsim> --mpiexec "${MPIEXEC_EXECUTABLE}" --recipe hybrid

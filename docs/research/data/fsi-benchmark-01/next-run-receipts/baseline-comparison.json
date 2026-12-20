@@ -1,0 +1,1586 @@
+{
+  "schema_version": 1,
+  "method": "same_topology_p1_consistent_mass_on_reference_mesh",
+  "inputs": {
+    "reference": {
+      "run_id": "node01-slurm-772",
+      "audit_id": "node01-784-9d5c082-772",
+      "sha256": "24d7f622d37bb5bfb1362f940f8de6d4f92f152bf5fc0fc244d37a1d773164fd"
+    },
+    "candidate": {
+      "run_id": "node01-slurm-796",
+      "audit_id": "node01-804-577625c",
+      "sha256": "a800d84c3b6c7a44cb45f2ebd0e25c8b9eda7766b8e049d94f22904c6bdf29a4"
+    }
+  },
+  "registration": {
+    "coordinate_frame": "official global x,y,z",
+    "coordinate_unit": "native length",
+    "reference_configuration": "svFSI-Tests c38514ff7d7128583ec530971080dd0fac8026bf 07-fsi/ale/03-pipe_3D",
+    "time_origin": "cold start 0",
+    "time_unit": "native time"
+  },
+  "times": [
+    0.0001,
+    0.0002,
+    0.0003,
+    0.0004,
+    0.0005,
+    0.0006,
+    0.0007,
+    0.0008
+  ],
+  "meshes": {
+    "fluid": {
+      "node_id_namespace": "official 1-based lumen point row",
+      "original_topology_id": "c38514ff7d7128583ec530971080dd0fac8026bf:07-fsi/ale/03-pipe_3D:fluid",
+      "nodes": 38214,
+      "cells": 204705,
+      "reference_measure": 31.375839839209657
+    },
+    "wall": {
+      "node_id_namespace": "official 1-based wall point row",
+      "original_topology_id": "c38514ff7d7128583ec530971080dd0fac8026bf:07-fsi/ale/03-pipe_3D:wall",
+      "nodes": 22377,
+      "cells": 85220,
+      "reference_measure": 13.822909736178381
+    },
+    "interface": {
+      "node_id_namespace": "official 1-based lumen point row",
+      "original_topology_id": "c38514ff7d7128583ec530971080dd0fac8026bf:07-fsi/ale/03-pipe_3D:interface",
+      "nodes": 7294,
+      "cells": 14460,
+      "reference_measure": 62.81184320927369
+    }
+  },
+  "fields": {
+    "fluid_velocity": {
+      "domain": "fluid",
+      "components": [
+        "x",
+        "y",
+        "z"
+      ],
+      "unit": "native length/time",
+      "definition": "lumen endpoint material velocity",
+      "series": [
+        {
+          "reference_l2": 9.294693009386151,
+          "absolute_l2": 1.8812588644862978,
+          "rms": 0.3358542741731443,
+          "maximum_absolute_error": 5.034009562490801,
+          "maximum_node_id": 1136,
+          "relative_l2": 0.20240139858159142,
+          "relative_l2_status": "defined"
+        },
+        {
+          "reference_l2": 19.645748255011988,
+          "absolute_l2": 1.770365327530351,
+          "rms": 0.31605685603579387,
+          "maximum_absolute_error": 4.536999401484588,
+          "maximum_node_id": 1216,
+          "relative_l2": 0.09011442600964299,
+          "relative_l2_status": "defined"
+        },
+        {
+          "reference_l2": 30.103577001411132,
+          "absolute_l2": 1.603751067543901,
+          "rms": 0.2863118207240667,
+          "maximum_absolute_error": 4.459157257214474,
+          "maximum_node_id": 1061,
+          "relative_l2": 0.05327443537585994,
+          "relative_l2_status": "defined"
+        },
+        {
+          "reference_l2": 40.53581527798922,
+          "absolute_l2": 1.3784925457692032,
+          "rms": 0.24609723954115498,
+          "maximum_absolute_error": 3.7390699130750504,
+          "maximum_node_id": 1061,
+          "relative_l2": 0.034006779839400904,
+          "relative_l2_status": "defined"
+        },
+        {
+          "reference_l2": 49.26708242368532,
+          "absolute_l2": 1.4543681121648984,
+          "rms": 0.2596430272901796,
+          "maximum_absolute_error": 3.8087652054832515,
+          "maximum_node_id": 1036,
+          "relative_l2": 0.029520077922570585,
+          "relative_l2_status": "defined"
+        },
+        {
+          "reference_l2": 57.773888764125836,
+          "absolute_l2": 1.4483484535696494,
+          "rms": 0.25856835962671076,
+          "maximum_absolute_error": 3.7259071347698782,
+          "maximum_node_id": 1233,
+          "relative_l2": 0.025069256796661887,
+          "relative_l2_status": "defined"
+        },
+        {
+          "reference_l2": 66.01178401942491,
+          "absolute_l2": 1.41739947996408,
+          "rms": 0.253043152403546,
+          "maximum_absolute_error": 3.7351313231500316,
+          "maximum_node_id": 1233,
+          "relative_l2": 0.021471915977107812,
+          "relative_l2_status": "defined"
+        },
+        {
+          "reference_l2": 72.91290013730907,
+          "absolute_l2": 1.355759679093202,
+          "rms": 0.24203882388051803,
+          "maximum_absolute_error": 3.9958627818637655,
+          "maximum_node_id": 1233,
+          "relative_l2": 0.018594236089087734,
+          "relative_l2_status": "defined"
+        }
+      ],
+      "representation": "nodal_p1",
+      "probes": [
+        {
+          "name": "Velocity on the centerline at z=5",
+          "node_ids": [
+            33928,
+            8240,
+            11240,
+            258
+          ],
+          "weights": [
+            2.886579864025407e-15,
+            5.865327444700614e-16,
+            4.476019059289974e-16,
+            0.9999999999999961
+          ],
+          "reference_xyz": [
+            3.2008001426962964e-18,
+            1.584168542521843e-17,
+            5.000000000000001
+          ],
+          "series": [
+            {
+              "reference": [
+                -7.412805843358215e-07,
+                1.5421912802935133e-07,
+                0.00039733779869820257
+              ],
+              "candidate": [
+                -5.605866616059046e-07,
+                -1.6957100265278832e-07,
+                0.0006754718407439491
+              ],
+              "difference": [
+                1.8069392272991693e-07,
+                -3.237901306821396e-07,
+                0.0002781340420457465
+              ],
+              "absolute_error": 0.0002781342892112505
+            },
+            {
+              "reference": [
+                -1.0583382019484597e-06,
+                3.728596768598102e-08,
+                0.001337403707178369
+              ],
+              "candidate": [
+                -8.135932640988727e-07,
+                -6.232756804123859e-07,
+                0.0015377122419243706
+              ],
+              "difference": [
+                2.447449378495867e-07,
+                -6.605616480983671e-07,
+                0.00020030853474600177
+              ],
+              "absolute_error": 0.00020030977343571068
+            },
+            {
+              "reference": [
+                -4.178146519051297e-07,
+                -4.0643542069011304e-07,
+                0.002363404112340999
+              ],
+              "candidate": [
+                -7.877097236916535e-07,
+                -1.4236879643847622e-06,
+                0.002591331908362855
+              ],
+              "difference": [
+                -3.6989507178652394e-07,
+                -1.017252543694649e-06,
+                0.0002279277960218562
+              ],
+              "absolute_error": 0.00022793036617459
+            },
+            {
+              "reference": [
+                -2.9994670846266227e-07,
+                -8.335628159372865e-07,
+                0.003272180112331714
+              ],
+              "candidate": [
+                -9.443307491849442e-07,
+                -2.3455212836835086e-06,
+                0.0037896555129022626
+              ],
+              "difference": [
+                -6.443840407222819e-07,
+                -1.5119584677462221e-06,
+                0.0005174754005705487
+              ],
+              "absolute_error": 0.0005174780105906433
+            },
+            {
+              "reference": [
+                -1.5761606566989179e-06,
+                -1.0368075045998133e-06,
+                0.004766202734922042
+              ],
+              "candidate": [
+                -1.4236087997218991e-06,
+                -3.2449426035149724e-06,
+                0.005407881797322505
+              ],
+              "difference": [
+                1.5255185697701895e-07,
+                -2.2081350989151595e-06,
+                0.0006416790624004633
+              ],
+              "absolute_error": 0.0006416828798213505
+            },
+            {
+              "reference": [
+                -1.8725988580481252e-06,
+                -1.2621614724952597e-06,
+                0.007105036639712588
+              ],
+              "candidate": [
+                -1.5832361721398511e-06,
+                -4.215926048371101e-06,
+                0.007683208780183415
+              ],
+              "difference": [
+                2.893626859082739e-07,
+                -2.9537645758758405e-06,
+                0.0005781721404708269
+              ],
+              "absolute_error": 0.0005781797579235641
+            },
+            {
+              "reference": [
+                -6.488826153667184e-07,
+                -1.306597592069677e-06,
+                0.009672581320118482
+              ],
+              "candidate": [
+                -1.0952191374634217e-06,
+                -5.266120190001136e-06,
+                0.010563370912898494
+              ],
+              "difference": [
+                -4.463365220967034e-07,
+                -3.959522597931458e-06,
+                0.000890789592780012
+              ],
+              "absolute_error": 0.0008907985045119206
+            },
+            {
+              "reference": [
+                -8.531736113655915e-07,
+                -9.675999823315018e-07,
+                0.012807832349223698
+              ],
+              "candidate": [
+                -4.154753950512573e-07,
+                -6.316585859073987e-06,
+                0.014157637583908825
+              ],
+              "difference": [
+                4.3769821631433435e-07,
+                -5.348985876742485e-06,
+                0.0013498052346851263
+              ],
+              "absolute_error": 0.0013498159040450691
+            }
+          ]
+        }
+      ]
+    },
+    "fluid_pressure": {
+      "domain": "fluid",
+      "components": [
+        "value"
+      ],
+      "unit": "native force/area",
+      "definition": "lumen endpoint Cauchy pressure",
+      "gauge": "native pressure with zero prescribed outlet traction",
+      "series": [
+        {
+          "reference_l2": 60939.977895081734,
+          "absolute_l2": 19398.22280829621,
+          "rms": 3463.0938700231745,
+          "maximum_absolute_error": 26226.50011747505,
+          "maximum_node_id": 665,
+          "relative_l2": 0.3183168665025357,
+          "relative_l2_status": "defined"
+        },
+        {
+          "reference_l2": 36323.1281070706,
+          "absolute_l2": 8264.116850867136,
+          "rms": 1475.3625984310936,
+          "maximum_absolute_error": 13976.529071671277,
+          "maximum_node_id": 640,
+          "relative_l2": 0.2275166617397816,
+          "relative_l2_status": "defined"
+        },
+        {
+          "reference_l2": 44392.65464955279,
+          "absolute_l2": 4300.857025526477,
+          "rms": 767.8162967886358,
+          "maximum_absolute_error": 7576.890008298178,
+          "maximum_node_id": 665,
+          "relative_l2": 0.09688217700605124,
+          "relative_l2_status": "defined"
+        },
+        {
+          "reference_l2": 41740.29543150092,
+          "absolute_l2": 2872.021121730194,
+          "rms": 512.731441407467,
+          "maximum_absolute_error": 4490.182896078739,
+          "maximum_node_id": 640,
+          "relative_l2": 0.06880691887874643,
+          "relative_l2_status": "defined"
+        },
+        {
+          "reference_l2": 50810.75446520552,
+          "absolute_l2": 3053.0392658226397,
+          "rms": 545.0479495414706,
+          "maximum_absolute_error": 3255.9991904324997,
+          "maximum_node_id": 3032,
+          "relative_l2": 0.06008647771434525,
+          "relative_l2_status": "defined"
+        },
+        {
+          "reference_l2": 46979.60176528692,
+          "absolute_l2": 3398.47828918684,
+          "rms": 606.7179167390701,
+          "maximum_absolute_error": 5258.234521158607,
+          "maximum_node_id": 6417,
+          "relative_l2": 0.07233944438622221,
+          "relative_l2_status": "defined"
+        },
+        {
+          "reference_l2": 51052.006901590605,
+          "absolute_l2": 2561.3024430584087,
+          "rms": 457.25997053902444,
+          "maximum_absolute_error": 2732.389454948797,
+          "maximum_node_id": 1378,
+          "relative_l2": 0.050170455551250964,
+          "relative_l2_status": "defined"
+        },
+        {
+          "reference_l2": 58492.5376965014,
+          "absolute_l2": 2025.3150204391095,
+          "rms": 361.5720935604917,
+          "maximum_absolute_error": 2987.333100363583,
+          "maximum_node_id": 7261,
+          "relative_l2": 0.03462518639467833,
+          "relative_l2_status": "defined"
+        }
+      ],
+      "representation": "nodal_p1",
+      "probes": [
+        {
+          "name": "Pressure on the centerline at z=0",
+          "node_ids": [
+            9092,
+            8097,
+            209,
+            10
+          ],
+          "weights": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "reference_xyz": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "series": [
+            {
+              "reference": [
+                75006.50900933614
+              ],
+              "candidate": [
+                50002.668355712194
+              ],
+              "difference": [
+                -25003.84065362394
+              ],
+              "absolute_error": 25003.84065362394
+            },
+            {
+              "reference": [
+                37490.9480152293
+              ],
+              "candidate": [
+                49992.19104753774
+              ],
+              "difference": [
+                12501.243032308434
+              ],
+              "absolute_error": 12501.243032308434
+            },
+            {
+              "reference": [
+                56224.922143380514
+              ],
+              "candidate": [
+                49969.93714389165
+              ],
+              "difference": [
+                -6254.984999488865
+              ],
+              "absolute_error": 6254.984999488865
+            },
+            {
+              "reference": [
+                46813.86069175105
+              ],
+              "candidate": [
+                49937.776501794906
+              ],
+              "difference": [
+                3123.915810043858
+              ],
+              "absolute_error": 3123.915810043858
+            },
+            {
+              "reference": [
+                51462.157177022185
+              ],
+              "candidate": [
+                49896.96344441871
+              ],
+              "difference": [
+                -1565.193732603475
+              ],
+              "absolute_error": 1565.193732603475
+            },
+            {
+              "reference": [
+                49071.723818488215
+              ],
+              "candidate": [
+                49850.62596585404
+              ],
+              "difference": [
+                778.9021473658213
+              ],
+              "absolute_error": 778.9021473658213
+            },
+            {
+              "reference": [
+                50187.80265841921
+              ],
+              "candidate": [
+                49797.9370535304
+              ],
+              "difference": [
+                -389.86560488881514
+              ],
+              "absolute_error": 389.86560488881514
+            },
+            {
+              "reference": [
+                49545.4963555089
+              ],
+              "candidate": [
+                49742.15210591463
+              ],
+              "difference": [
+                196.65575040573458
+              ],
+              "absolute_error": 196.65575040573458
+            }
+          ]
+        },
+        {
+          "name": "Pressure on the centerline at z=5",
+          "node_ids": [
+            33928,
+            8240,
+            11240,
+            258
+          ],
+          "weights": [
+            2.886579864025407e-15,
+            5.865327444700614e-16,
+            4.476019059289974e-16,
+            0.9999999999999961
+          ],
+          "reference_xyz": [
+            3.2008001426962964e-18,
+            1.584168542521843e-17,
+            5.000000000000001
+          ],
+          "series": [
+            {
+              "reference": [
+                3.5819771387383947
+              ],
+              "candidate": [
+                3.3701356376430103
+              ],
+              "difference": [
+                -0.21184150109538444
+              ],
+              "absolute_error": 0.21184150109538444
+            },
+            {
+              "reference": [
+                6.055796227199956
+              ],
+              "candidate": [
+                5.29017886057758
+              ],
+              "difference": [
+                -0.7656173666223758
+              ],
+              "absolute_error": 0.7656173666223758
+            },
+            {
+              "reference": [
+                4.950352198576625
+              ],
+              "candidate": [
+                5.843109714626782
+              ],
+              "difference": [
+                0.8927575160501577
+              ],
+              "absolute_error": 0.8927575160501577
+            },
+            {
+              "reference": [
+                4.493365560524592
+              ],
+              "candidate": [
+                6.823604166829835
+              ],
+              "difference": [
+                2.330238606305243
+              ],
+              "absolute_error": 2.330238606305243
+            },
+            {
+              "reference": [
+                10.747728761114306
+              ],
+              "candidate": [
+                10.40032060116728
+              ],
+              "difference": [
+                -0.3474081599470278
+              ],
+              "absolute_error": 0.3474081599470278
+            },
+            {
+              "reference": [
+                15.120266471649153
+              ],
+              "candidate": [
+                14.586149117138953
+              ],
+              "difference": [
+                -0.5341173545101991
+              ],
+              "absolute_error": 0.5341173545101991
+            },
+            {
+              "reference": [
+                14.211044212914006
+              ],
+              "candidate": [
+                17.7864966991233
+              ],
+              "difference": [
+                3.5754524862092953
+              ],
+              "absolute_error": 3.5754524862092953
+            },
+            {
+              "reference": [
+                20.294758904163643
+              ],
+              "candidate": [
+                22.798933294294674
+              ],
+              "difference": [
+                2.5041743901310305
+              ],
+              "absolute_error": 2.5041743901310305
+            }
+          ]
+        },
+        {
+          "name": "Pressure on the centerline at z=10",
+          "node_ids": [
+            5,
+            11092,
+            698,
+            530
+          ],
+          "weights": [
+            0.9999999999999939,
+            0.0,
+            5.439515643889666e-29,
+            6.12303167787153e-15
+          ],
+          "reference_xyz": [
+            9.860761315262648e-32,
+            7.006492321624085e-46,
+            10.0
+          ],
+          "series": [
+            {
+              "reference": [
+                5.2862667196152884e-08
+              ],
+              "candidate": [
+                9.47654425234058e-08
+              ],
+              "difference": [
+                4.190277532725291e-08
+              ],
+              "absolute_error": 4.190277532725291e-08
+            },
+            {
+              "reference": [
+                2.0019041064850833e-07
+              ],
+              "candidate": [
+                2.2467419502521528e-07
+              ],
+              "difference": [
+                2.4483784376706938e-08
+              ],
+              "absolute_error": 2.4483784376706938e-08
+            },
+            {
+              "reference": [
+                3.9123450790515866e-07
+              ],
+              "candidate": [
+                4.1440979584000603e-07
+              ],
+              "difference": [
+                2.3175287934847374e-08
+              ],
+              "absolute_error": 2.3175287934847374e-08
+            },
+            {
+              "reference": [
+                5.825920428627572e-07
+              ],
+              "candidate": [
+                6.728970355724503e-07
+              ],
+              "difference": [
+                9.030499270969301e-08
+              ],
+              "absolute_error": 9.030499270969301e-08
+            },
+            {
+              "reference": [
+                9.339596437728438e-07
+              ],
+              "candidate": [
+                1.0672914465687935e-06
+              ],
+              "difference": [
+                1.3333180279594973e-07
+              ],
+              "absolute_error": 1.3333180279594973e-07
+            },
+            {
+              "reference": [
+                1.5748398933642705e-06
+              ],
+              "candidate": [
+                1.676409039856201e-06
+              ],
+              "difference": [
+                1.0156914649193053e-07
+              ],
+              "absolute_error": 1.0156914649193053e-07
+            },
+            {
+              "reference": [
+                2.379642991639002e-06
+              ],
+              "candidate": [
+                2.536717980933706e-06
+              ],
+              "difference": [
+                1.5707498929470432e-07
+              ],
+              "absolute_error": 1.5707498929470432e-07
+            },
+            {
+              "reference": [
+                3.397927219263101e-06
+              ],
+              "candidate": [
+                3.7177842933701914e-06
+              ],
+              "difference": [
+                3.1985707410709073e-07
+              ],
+              "absolute_error": 3.1985707410709073e-07
+            }
+          ]
+        }
+      ]
+    },
+    "wall_velocity": {
+      "domain": "wall",
+      "components": [
+        "x",
+        "y",
+        "z"
+      ],
+      "unit": "native length/time",
+      "definition": "wall endpoint material velocity",
+      "series": [
+        {
+          "reference_l2": 4.879813735655728,
+          "absolute_l2": 1.6181177327977763,
+          "rms": 0.43522153992356044,
+          "maximum_absolute_error": 2.779551004111378,
+          "maximum_node_id": 8080,
+          "relative_l2": 0.3315941592144276,
+          "relative_l2_status": "defined"
+        },
+        {
+          "reference_l2": 12.811137321128967,
+          "absolute_l2": 0.734051098776211,
+          "rms": 0.19743609696408312,
+          "maximum_absolute_error": 2.672814870296556,
+          "maximum_node_id": 493,
+          "relative_l2": 0.057297887016289004,
+          "relative_l2_status": "defined"
+        },
+        {
+          "reference_l2": 18.010599064792878,
+          "absolute_l2": 0.684242725098246,
+          "rms": 0.18403924909953953,
+          "maximum_absolute_error": 1.1990946352749368,
+          "maximum_node_id": 5643,
+          "relative_l2": 0.037991114156541515,
+          "relative_l2_status": "defined"
+        },
+        {
+          "reference_l2": 21.762727325886722,
+          "absolute_l2": 1.1956032477333682,
+          "rms": 0.3215787554076311,
+          "maximum_absolute_error": 1.9966939354428705,
+          "maximum_node_id": 8080,
+          "relative_l2": 0.05493811643319174,
+          "relative_l2_status": "defined"
+        },
+        {
+          "reference_l2": 26.623214822436168,
+          "absolute_l2": 0.8359923828979385,
+          "rms": 0.22485501819457449,
+          "maximum_absolute_error": 1.8443508222294738,
+          "maximum_node_id": 12379,
+          "relative_l2": 0.031400880339718516,
+          "relative_l2_status": "defined"
+        },
+        {
+          "reference_l2": 29.86253015444229,
+          "absolute_l2": 0.7017157050255574,
+          "rms": 0.1887389177805503,
+          "maximum_absolute_error": 1.1677579432671361,
+          "maximum_node_id": 3657,
+          "relative_l2": 0.023498199964853663,
+          "relative_l2_status": "defined"
+        },
+        {
+          "reference_l2": 31.407435285353838,
+          "absolute_l2": 0.8779334848638183,
+          "rms": 0.23613582342505673,
+          "maximum_absolute_error": 1.1476933961330351,
+          "maximum_node_id": 8681,
+          "relative_l2": 0.027953046050634485,
+          "relative_l2_status": "defined"
+        },
+        {
+          "reference_l2": 33.55615073833935,
+          "absolute_l2": 0.8947148490766584,
+          "rms": 0.24064946976035909,
+          "maximum_absolute_error": 1.6467247244751682,
+          "maximum_node_id": 12377,
+          "relative_l2": 0.026663214623553595,
+          "relative_l2_status": "defined"
+        }
+      ],
+      "representation": "nodal_p1",
+      "probes": []
+    },
+    "wall_displacement": {
+      "domain": "wall",
+      "components": [
+        "x",
+        "y",
+        "z"
+      ],
+      "unit": "native length",
+      "definition": "wall endpoint displacement from source configuration",
+      "series": [
+        {
+          "reference_l2": 0.0002490738260907612,
+          "absolute_l2": 0.00038271374217676624,
+          "rms": 0.00010293766692247054,
+          "maximum_absolute_error": 0.000598199252009998,
+          "maximum_node_id": 7914,
+          "relative_l2": 1.5365474091898652,
+          "relative_l2_status": "defined"
+        },
+        {
+          "reference_l2": 0.0011268163573317754,
+          "absolute_l2": 0.0004632231155079698,
+          "rms": 0.00012459209461290998,
+          "maximum_absolute_error": 0.0006397355904858783,
+          "maximum_node_id": 7929,
+          "relative_l2": 0.41109015900767604,
+          "relative_l2_status": "defined"
+        },
+        {
+          "reference_l2": 0.0026574404079579166,
+          "absolute_l2": 0.0004868612430732339,
+          "rms": 0.0001309499893886355,
+          "maximum_absolute_error": 0.0006884889401737438,
+          "maximum_node_id": 479,
+          "relative_l2": 0.18320683376955102,
+          "relative_l2_status": "defined"
+        },
+        {
+          "reference_l2": 0.004635404769326047,
+          "absolute_l2": 0.0005449705730391877,
+          "rms": 0.00014657952706633015,
+          "maximum_absolute_error": 0.0006532870183833212,
+          "maximum_node_id": 5614,
+          "relative_l2": 0.11756698716915334,
+          "relative_l2_status": "defined"
+        },
+        {
+          "reference_l2": 0.007036610792030525,
+          "absolute_l2": 0.0005870859003561633,
+          "rms": 0.00015790719330331443,
+          "maximum_absolute_error": 0.0006571625230275372,
+          "maximum_node_id": 479,
+          "relative_l2": 0.08343305004464377,
+          "relative_l2_status": "defined"
+        },
+        {
+          "reference_l2": 0.009825810423527629,
+          "absolute_l2": 0.0005827691923756349,
+          "rms": 0.000156746137926066,
+          "maximum_absolute_error": 0.0006683970173020425,
+          "maximum_node_id": 5610,
+          "relative_l2": 0.0593100382824617,
+          "relative_l2_status": "defined"
+        },
+        {
+          "reference_l2": 0.012840364851757843,
+          "absolute_l2": 0.0005990012395716355,
+          "rms": 0.00016111203568094722,
+          "maximum_absolute_error": 0.0006097900549690797,
+          "maximum_node_id": 5834,
+          "relative_l2": 0.04664986131524389,
+          "relative_l2_status": "defined"
+        },
+        {
+          "reference_l2": 0.016022624195349437,
+          "absolute_l2": 0.0006157700601025509,
+          "rms": 0.0001656223081699262,
+          "maximum_absolute_error": 0.0005734397450105074,
+          "maximum_node_id": 16997,
+          "relative_l2": 0.03843128644815111,
+          "relative_l2_status": "defined"
+        }
+      ],
+      "representation": "nodal_p1",
+      "probes": [
+        {
+          "name": "Wall displacement at the mid-pipe interface",
+          "node_ids": [
+            157
+          ],
+          "weights": [
+            1.0
+          ],
+          "reference_xyz": [
+            1.0,
+            0.0,
+            5.0
+          ],
+          "series": [
+            {
+              "reference": [
+                1.1445340341880504e-08,
+                2.4943271727159892e-11,
+                1.082124379378251e-10
+              ],
+              "candidate": [
+                3.819623392116725e-08,
+                -1.2237295454081643e-11,
+                -8.70751155491296e-10
+              ],
+              "difference": [
+                2.6750893579286744e-08,
+                -3.718056718124153e-11,
+                -9.78963593429121e-10
+              ],
+              "absolute_error": 2.6768826261197188e-08
+            },
+            {
+              "reference": [
+                6.086827047344973e-08,
+                4.6098886835038096e-11,
+                -9.726391254819787e-10
+              ],
+              "candidate": [
+                1.0113867837579548e-07,
+                -7.517161693523633e-11,
+                -2.841247381200646e-09
+              ],
+              "difference": [
+                4.027040790234576e-08,
+                -1.2127050377027444e-10,
+                -1.868608255718667e-09
+              ],
+              "absolute_error": 4.0313920126548556e-08
+            },
+            {
+              "reference": [
+                1.6559277198045536e-07,
+                -1.1822288863157635e-10,
+                -6.753162375676382e-09
+              ],
+              "candidate": [
+                2.1802948140603284e-07,
+                -3.047055917568411e-10,
+                -7.265054227778075e-09
+              ],
+              "difference": [
+                5.2436709425577475e-08,
+                -1.8648270312526477e-10,
+                -5.118918521016932e-10
+              ],
+              "absolute_error": 5.243953951408478e-08
+            },
+            {
+              "reference": [
+                3.241070441011901e-07,
+                -5.635437462738412e-10,
+                -1.609928275879088e-08
+              ],
+              "candidate": [
+                3.980347439577718e-07,
+                -7.858729455537931e-10,
+                -1.2193542638129648e-08
+              ],
+              "difference": [
+                7.39276998565817e-08,
+                -2.2232919927995184e-10,
+                3.9057401206612315e-09
+              ],
+              "absolute_error": 7.403113562716584e-08
+            },
+            {
+              "reference": [
+                5.505808809446468e-07,
+                -1.1649905061851445e-09,
+                -1.969861999463986e-08
+              ],
+              "candidate": [
+                6.578772152244435e-07,
+                -1.5518380924229721e-09,
+                -1.1692300914372078e-08
+              ],
+              "difference": [
+                1.0729633427979674e-07,
+                -3.8684758623782766e-10,
+                8.006319080267783e-09
+              ],
+              "absolute_error": 1.0759532585643265e-07
+            },
+            {
+              "reference": [
+                8.863181293804761e-07,
+                -2.0746890113193745e-09,
+                -1.4350612813417074e-08
+              ],
+              "candidate": [
+                1.0282487492057285e-06,
+                -2.7453856881121317e-09,
+                7.688672952855859e-10
+              ],
+              "difference": [
+                1.4193061982525242e-07,
+                -6.706966767927572e-10,
+                1.5119480108702662e-08
+              ],
+              "absolute_error": 1.4273524216804357e-07
+            },
+            {
+              "reference": [
+                1.3601538628375104e-06,
+                -3.911939878873703e-09,
+                -3.4087381460841148e-09
+              ],
+              "candidate": [
+                1.5440509761341673e-06,
+                -4.642199165969999e-09,
+                3.458341451499687e-08
+              ],
+              "difference": [
+                1.8389711329665683e-07,
+                -7.302592870962956e-10,
+                3.799215266108099e-08
+              ],
+              "absolute_error": 1.8778201516996434e-07
+            },
+            {
+              "reference": [
+                1.9941152174464814e-06,
+                -6.880278383974682e-09,
+                3.5987717835052815e-08
+              ],
+              "candidate": [
+                2.242378713415955e-06,
+                -7.297594153035135e-09,
+                1.1390587697428166e-07
+              ],
+              "difference": [
+                2.4826349596947373e-07,
+                -4.1731576906045263e-10,
+                7.791815913922885e-08
+              ],
+              "absolute_error": 2.6020410662993425e-07
+            }
+          ]
+        }
+      ]
+    },
+    "ale_displacement": {
+      "domain": "fluid",
+      "components": [
+        "x",
+        "y",
+        "z"
+      ],
+      "unit": "native length",
+      "definition": "lumen endpoint ALE displacement from source configuration",
+      "series": [
+        {
+          "reference_l2": 0.00029419744403828905,
+          "absolute_l2": 0.0003733253963035771,
+          "rms": 6.664841950933572e-05,
+          "maximum_absolute_error": 0.000565025522289142,
+          "maximum_node_id": 615,
+          "relative_l2": 1.2689620656765113,
+          "relative_l2_status": "defined"
+        },
+        {
+          "reference_l2": 0.0011655009978430322,
+          "absolute_l2": 0.0004732430706712949,
+          "rms": 8.448635698584661e-05,
+          "maximum_absolute_error": 0.0006264292160138941,
+          "maximum_node_id": 615,
+          "relative_l2": 0.4060426130454764,
+          "relative_l2_status": "defined"
+        },
+        {
+          "reference_l2": 0.002655403765454332,
+          "absolute_l2": 0.000556076848629169,
+          "rms": 9.927436883165806e-05,
+          "maximum_absolute_error": 0.0006884889401737438,
+          "maximum_node_id": 616,
+          "relative_l2": 0.2094132937007513,
+          "relative_l2_status": "defined"
+        },
+        {
+          "reference_l2": 0.0047549449304648,
+          "absolute_l2": 0.0006047008765556192,
+          "rms": 0.0001079550389482993,
+          "maximum_absolute_error": 0.0006532870183833212,
+          "maximum_node_id": 6411,
+          "relative_l2": 0.12717305571328857,
+          "relative_l2_status": "defined"
+        },
+        {
+          "reference_l2": 0.007355518459050922,
+          "absolute_l2": 0.0006550308742503398,
+          "rms": 0.00011694026961697294,
+          "maximum_absolute_error": 0.0006571625230275372,
+          "maximum_node_id": 616,
+          "relative_l2": 0.08905298489793444,
+          "relative_l2_status": "defined"
+        },
+        {
+          "reference_l2": 0.010380094776382933,
+          "absolute_l2": 0.0007042206157696681,
+          "rms": 0.0001257219345152004,
+          "maximum_absolute_error": 0.0006683970173020425,
+          "maximum_node_id": 6407,
+          "relative_l2": 0.06784337050292928,
+          "relative_l2_status": "defined"
+        },
+        {
+          "reference_l2": 0.013804622089316933,
+          "absolute_l2": 0.0007193708155023421,
+          "rms": 0.00012842664434054642,
+          "maximum_absolute_error": 0.0006097900549690797,
+          "maximum_node_id": 6631,
+          "relative_l2": 0.05211086626261547,
+          "relative_l2_status": "defined"
+        },
+        {
+          "reference_l2": 0.01750991474929415,
+          "absolute_l2": 0.0007362687365480246,
+          "rms": 0.00013144336846871818,
+          "maximum_absolute_error": 0.000570874265371047,
+          "maximum_node_id": 6634,
+          "relative_l2": 0.042048676255131666,
+          "relative_l2_status": "defined"
+        }
+      ],
+      "representation": "nodal_p1",
+      "probes": [
+        {
+          "name": "Ale displacement at the mid-pipe interface",
+          "node_ids": [
+            159
+          ],
+          "weights": [
+            1.0
+          ],
+          "reference_xyz": [
+            1.0,
+            0.0,
+            5.0
+          ],
+          "series": [
+            {
+              "reference": [
+                1.1445340341880504e-08,
+                2.4943271727159892e-11,
+                1.082124379378251e-10
+              ],
+              "candidate": [
+                3.819623392116725e-08,
+                -1.2237295454081643e-11,
+                -8.70751155491296e-10
+              ],
+              "difference": [
+                2.6750893579286744e-08,
+                -3.718056718124153e-11,
+                -9.78963593429121e-10
+              ],
+              "absolute_error": 2.6768826261197188e-08
+            },
+            {
+              "reference": [
+                6.086827047344973e-08,
+                4.6098886835038096e-11,
+                -9.726391254819787e-10
+              ],
+              "candidate": [
+                1.0113867837579548e-07,
+                -7.517161693523633e-11,
+                -2.841247381200646e-09
+              ],
+              "difference": [
+                4.027040790234576e-08,
+                -1.2127050377027444e-10,
+                -1.868608255718667e-09
+              ],
+              "absolute_error": 4.0313920126548556e-08
+            },
+            {
+              "reference": [
+                1.6559277198045536e-07,
+                -1.1822288863157635e-10,
+                -6.753162375676382e-09
+              ],
+              "candidate": [
+                2.1802948140603284e-07,
+                -3.047055917568411e-10,
+                -7.265054227778075e-09
+              ],
+              "difference": [
+                5.2436709425577475e-08,
+                -1.8648270312526477e-10,
+                -5.118918521016932e-10
+              ],
+              "absolute_error": 5.243953951408478e-08
+            },
+            {
+              "reference": [
+                3.241070441011901e-07,
+                -5.635437462738412e-10,
+                -1.609928275879088e-08
+              ],
+              "candidate": [
+                3.980347439577718e-07,
+                -7.858729455537931e-10,
+                -1.2193542638129648e-08
+              ],
+              "difference": [
+                7.39276998565817e-08,
+                -2.2232919927995184e-10,
+                3.9057401206612315e-09
+              ],
+              "absolute_error": 7.403113562716584e-08
+            },
+            {
+              "reference": [
+                5.505808809446468e-07,
+                -1.1649905061851445e-09,
+                -1.969861999463986e-08
+              ],
+              "candidate": [
+                6.578772152244435e-07,
+                -1.5518380924229721e-09,
+                -1.1692300914372078e-08
+              ],
+              "difference": [
+                1.0729633427979674e-07,
+                -3.8684758623782766e-10,
+                8.006319080267783e-09
+              ],
+              "absolute_error": 1.0759532585643265e-07
+            },
+            {
+              "reference": [
+                8.863181293804761e-07,
+                -2.0746890113193745e-09,
+                -1.4350612813417074e-08
+              ],
+              "candidate": [
+                1.0282487492057285e-06,
+                -2.7453856881121317e-09,
+                7.688672952855859e-10
+              ],
+              "difference": [
+                1.4193061982525242e-07,
+                -6.706966767927572e-10,
+                1.5119480108702662e-08
+              ],
+              "absolute_error": 1.4273524216804357e-07
+            },
+            {
+              "reference": [
+                1.3601538628375104e-06,
+                -3.911939878873703e-09,
+                -3.4087381460841148e-09
+              ],
+              "candidate": [
+                1.5440509761341673e-06,
+                -4.642199165969999e-09,
+                3.458341451499687e-08
+              ],
+              "difference": [
+                1.8389711329665683e-07,
+                -7.302592870962956e-10,
+                3.799215266108099e-08
+              ],
+              "absolute_error": 1.8778201516996434e-07
+            },
+            {
+              "reference": [
+                1.9941152174464814e-06,
+                -6.880278383974682e-09,
+                3.5987717835052815e-08
+              ],
+              "candidate": [
+                2.242378713415955e-06,
+                -7.297594153035135e-09,
+                1.1390587697428166e-07
+              ],
+              "difference": [
+                2.4826349596947373e-07,
+                -4.1731576906045263e-10,
+                7.791815913922885e-08
+              ],
+              "absolute_error": 2.6020410662993425e-07
+            }
+          ]
+        }
+      ]
+    },
+    "interface_motion": {
+      "domain": "interface",
+      "components": [
+        "x",
+        "y",
+        "z"
+      ],
+      "unit": "native length",
+      "definition": "wall-side endpoint displacement on the lumen-wall interface",
+      "series": [
+        {
+          "reference_l2": 0.0007285259203394748,
+          "absolute_l2": 0.0008162229536912377,
+          "rms": 0.00010298833447513614,
+          "maximum_absolute_error": 0.000565025522289142,
+          "maximum_node_id": 615,
+          "relative_l2": 1.1203759961085504,
+          "relative_l2_status": "defined"
+        },
+        {
+          "reference_l2": 0.002724088767261688,
+          "absolute_l2": 0.0010002491355557842,
+          "rms": 0.00012620815435932133,
+          "maximum_absolute_error": 0.0006264292160138941,
+          "maximum_node_id": 615,
+          "relative_l2": 0.36718668920662817,
+          "relative_l2_status": "defined"
+        },
+        {
+          "reference_l2": 0.00599387552099557,
+          "absolute_l2": 0.0011553142861102667,
+          "rms": 0.00014577376632664112,
+          "maximum_absolute_error": 0.0006884889401737438,
+          "maximum_node_id": 616,
+          "relative_l2": 0.19274912901734262,
+          "relative_l2_status": "defined"
+        },
+        {
+          "reference_l2": 0.010515652486662802,
+          "absolute_l2": 0.001215559632988293,
+          "rms": 0.00015337532654592385,
+          "maximum_absolute_error": 0.0006532870183833212,
+          "maximum_node_id": 6411,
+          "relative_l2": 0.11559526472846167,
+          "relative_l2_status": "defined"
+        },
+        {
+          "reference_l2": 0.015966102158968733,
+          "absolute_l2": 0.0012839361621651958,
+          "rms": 0.00016200285267132074,
+          "maximum_absolute_error": 0.0006571625230275372,
+          "maximum_node_id": 616,
+          "relative_l2": 0.0804163814925838,
+          "relative_l2_status": "defined"
+        },
+        {
+          "reference_l2": 0.022136768049052482,
+          "absolute_l2": 0.0013559376391966288,
+          "rms": 0.00017108776282446272,
+          "maximum_absolute_error": 0.0006683970173020425,
+          "maximum_node_id": 6407,
+          "relative_l2": 0.06125273735497566,
+          "relative_l2_status": "defined"
+        },
+        {
+          "reference_l2": 0.02897055818549304,
+          "absolute_l2": 0.0013505204021797559,
+          "rms": 0.0001704042336302619,
+          "maximum_absolute_error": 0.0006097900549690797,
+          "maximum_node_id": 6631,
+          "relative_l2": 0.046616996246072566,
+          "relative_l2_status": "defined"
+        },
+        {
+          "reference_l2": 0.0361840059126273,
+          "absolute_l2": 0.0013501912364096535,
+          "rms": 0.00017036270057330024,
+          "maximum_absolute_error": 0.000570874265371047,
+          "maximum_node_id": 6634,
+          "relative_l2": 0.03731458699376542,
+          "relative_l2_status": "defined"
+        }
+      ],
+      "representation": "nodal_p1",
+      "probes": [
+        {
+          "name": "Interface motion at the mid-pipe interface",
+          "node_ids": [
+            159
+          ],
+          "weights": [
+            1.0
+          ],
+          "reference_xyz": [
+            1.0,
+            0.0,
+            5.0
+          ],
+          "series": [
+            {
+              "reference": [
+                1.1445340341880504e-08,
+                2.4943271727159892e-11,
+                1.082124379378251e-10
+              ],
+              "candidate": [
+                3.819623392116725e-08,
+                -1.2237295454081643e-11,
+                -8.70751155491296e-10
+              ],
+              "difference": [
+                2.6750893579286744e-08,
+                -3.718056718124153e-11,
+                -9.78963593429121e-10
+              ],
+              "absolute_error": 2.6768826261197188e-08
+            },
+            {
+              "reference": [
+                6.086827047344973e-08,
+                4.6098886835038096e-11,
+                -9.726391254819787e-10
+              ],
+              "candidate": [
+                1.0113867837579548e-07,
+                -7.517161693523633e-11,
+                -2.841247381200646e-09
+              ],
+              "difference": [
+                4.027040790234576e-08,
+                -1.2127050377027444e-10,
+                -1.868608255718667e-09
+              ],
+              "absolute_error": 4.0313920126548556e-08
+            },
+            {
+              "reference": [
+                1.6559277198045536e-07,
+                -1.1822288863157635e-10,
+                -6.753162375676382e-09
+              ],
+              "candidate": [
+                2.1802948140603284e-07,
+                -3.047055917568411e-10,
+                -7.265054227778075e-09
+              ],
+              "difference": [
+                5.2436709425577475e-08,
+                -1.8648270312526477e-10,
+                -5.118918521016932e-10
+              ],
+              "absolute_error": 5.243953951408478e-08
+            },
+            {
+              "reference": [
+                3.241070441011901e-07,
+                -5.635437462738412e-10,
+                -1.609928275879088e-08
+              ],
+              "candidate": [
+                3.980347439577718e-07,
+                -7.858729455537931e-10,
+                -1.2193542638129648e-08
+              ],
+              "difference": [
+                7.39276998565817e-08,
+                -2.2232919927995184e-10,
+                3.9057401206612315e-09
+              ],
+              "absolute_error": 7.403113562716584e-08
+            },
+            {
+              "reference": [
+                5.505808809446468e-07,
+                -1.1649905061851445e-09,
+                -1.969861999463986e-08
+              ],
+              "candidate": [
+                6.578772152244435e-07,
+                -1.5518380924229721e-09,
+                -1.1692300914372078e-08
+              ],
+              "difference": [
+                1.0729633427979674e-07,
+                -3.8684758623782766e-10,
+                8.006319080267783e-09
+              ],
+              "absolute_error": 1.0759532585643265e-07
+            },
+            {
+              "reference": [
+                8.863181293804761e-07,
+                -2.0746890113193745e-09,
+                -1.4350612813417074e-08
+              ],
+              "candidate": [
+                1.0282487492057285e-06,
+                -2.7453856881121317e-09,
+                7.688672952855859e-10
+              ],
+              "difference": [
+                1.4193061982525242e-07,
+                -6.706966767927572e-10,
+                1.5119480108702662e-08
+              ],
+              "absolute_error": 1.4273524216804357e-07
+            },
+            {
+              "reference": [
+                1.3601538628375104e-06,
+                -3.911939878873703e-09,
+                -3.4087381460841148e-09
+              ],
+              "candidate": [
+                1.5440509761341673e-06,
+                -4.642199165969999e-09,
+                3.458341451499687e-08
+              ],
+              "difference": [
+                1.8389711329665683e-07,
+                -7.302592870962956e-10,
+                3.799215266108099e-08
+              ],
+              "absolute_error": 1.8778201516996434e-07
+            },
+            {
+              "reference": [
+                1.9941152174464814e-06,
+                -6.880278383974682e-09,
+                3.5987717835052815e-08
+              ],
+              "candidate": [
+                2.242378713415955e-06,
+                -7.297594153035135e-09,
+                1.1390587697428166e-07
+              ],
+              "difference": [
+                2.4826349596947373e-07,
+                -4.1731576906045263e-10,
+                7.791815913922885e-08
+              ],
+              "absolute_error": 2.6020410662993425e-07
+            }
+          ]
+        }
+      ]
+    },
+    "interface_traction": {
+      "status": "NOT RUN",
+      "reason": "field absent in both inputs"
+    },
+    "interface_force": {
+      "status": "NOT RUN",
+      "reason": "field absent in both inputs"
+    }
+  }
+}
