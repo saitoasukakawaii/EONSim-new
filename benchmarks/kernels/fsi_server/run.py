@@ -31,6 +31,7 @@ def run():
                         help='test Fischer projection on this child instead of a zero-start PREONLY apply')
     parser.add_argument('--inner-step', choices=('richardson', 'gmres'), default='richardson')
     parser.add_argument('--profile', type=Path)
+    parser.add_argument('--tuning', type=Path, help='small two-column overlay on the selected profile')
     args = parser.parse_args()
     if args.steps < 1 or args.reuse < 1:
         parser.error('positive steps and reuse required')
@@ -52,6 +53,8 @@ def run():
     out.mkdir()
     (out/'case.json').write_text(json.dumps(cfg, indent=1))
     opts = dict(line.split() for line in profile.read_text().splitlines() if line.strip())
+    if args.tuning:
+        opts.update(line.split() for line in args.tuning.read_text().splitlines() if line.strip())
     opts.update({'-pc_plan_report': 'false', '-nonlinear_krylov_predict': 'true' if args.history else 'false',
                  '-nonlinear_initial_jacobian_reuse': 'true', '-nonlinear_pc_max_reuse': str(args.reuse),
                  '-nonlinear_pc_probe_interval': str(args.reuse), '-nonlinear_pc_iteration_growth': str(args.growth)})

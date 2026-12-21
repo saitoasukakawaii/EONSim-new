@@ -1,0 +1,6 @@
+-pc_trace_compact true
+-ksp_gmres_preallocate true
+-nonlinear_krylov_batched true
+-nonlinear_krylov_ordinals 3
+-fieldsplit_solid_sub_pc_factor_mat_solver_type eon_icc
+-fieldsplit_mesh_sub_pc_factor_mat_solver_type eon_icc
