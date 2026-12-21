@@ -343,6 +343,18 @@ PcBlock make_pc_plan_impl(MPI_Comm comm,const AlgebraLayout& layout,const PlanOp
             // The reduced fluid interface velocity is an alias of the remaining
             // structural row. Include that independent row exactly once.
             bool valid=layout.owned_interface.size()==layout.owned_semantics.size();
+            const bool geometry=layout.owned_reference_coordinates.size()==layout.owned_semantics.size();
+            if(geometry) {
+                const auto& pressure=fluid.children.at(1).root_rows;
+                fluid.trace_pressure_coordinates.reserve(pressure.size());
+                fluid.trace_pressure_vertex.reserve(pressure.size());
+                for(auto row:pressure) {
+                    const auto i=row-layout.begin;
+                    const auto& key=layout.owned_semantics[i];
+                    fluid.trace_pressure_coordinates.push_back(layout.owned_reference_coordinates[i]);
+                    fluid.trace_pressure_vertex.push_back(key.kind==DofEntity::vertex&&key.mode==0&&key.space==1);
+                }
+            }
             std::map<DofKey,std::vector<PetscInt>> groups;
             if(valid) for(const auto row:plan.children.at(1).root_rows) {
                 const auto local=row-layout.begin;
@@ -350,6 +362,8 @@ PcBlock make_pc_plan_impl(MPI_Comm comm,const AlgebraLayout& layout,const PlanOp
                 auto key=layout.owned_semantics[local];
                 valid=valid&&layout.owned_interface[local]==1&&key.kind==DofEntity::vertex&&
                     key.mode==0&&key.space==1&&key.component<3;
+                fluid.trace_components.push_back(static_cast<unsigned char>(key.component));
+                if(geometry) fluid.trace_reference_coordinates.push_back(layout.owned_reference_coordinates[local]);
                 key.component=0;
                 groups[key].push_back(static_cast<PetscInt>(fluid.trace_rows.size()));
                 fluid.trace_rows.push_back(row);
