@@ -17,6 +17,10 @@ SOLVES = {
     ('fieldsplit_solid_', 'KSPSolve'): 'solid',
     ('fieldsplit_mesh_', 'KSPSolve'): 'ale',
 }
+INNER = {'fieldsplit_solid_': 'solid', 'fieldsplit_mesh_': 'ale'}
+TRAINERS = {prefix+'seed_': name for prefix, name in INNER.items()}
+COUNTS = tuple(name + suffix for name in INNER.values()
+               for suffix in ('_iterations', '_pc_calls', '_seed_solves', '_seed_iterations'))
 
 
 def correction(events, shells):
@@ -33,6 +37,8 @@ def correction(events, shells):
         seen.add(identity)
         own += local
         calls = int(row['calls'])
+        if calls <= 0 or int(row['its']) < 0:
+            raise ValueError('invalid call or iteration count')
         if key in SOLVES:
             name = SOLVES[key]
             if name in cost or (name == 'outer' and calls != 1):
@@ -42,6 +48,18 @@ def correction(events, shells):
                 cost['iterations'] = int(row['its'])
             elif calls != cost['iterations']:
                 raise ValueError('expected one child solve per outer iteration')
+            if row['prefix'] in INNER:
+                cost[name+'_iterations'] = int(row['its'])
+        elif row['prefix'] in TRAINERS and row['role'] == 'KSPSolve':
+            # Already timed inside the named child. Break out the training
+            # work without adding its inclusive time twice.
+            name = TRAINERS[row['prefix']]
+            for suffix, count in [('_seed_solves', calls), ('_seed_iterations', int(row['its']))]:
+                cost[name+suffix] = cost.get(name+suffix, 0) + count
+        elif row['prefix'] in INNER and row['role'] == 'PCApply':
+            # An optional shell encloses the physical PC. Count the latter
+            # (last in first-entry order), including extra training actions.
+            cost[INNER[row['prefix']]+'_pc_calls'] = calls
         elif key == ('-', 'PCApply'):
             if calls != cost['iterations']:
                 raise ValueError('unexpected PCApply count')
@@ -50,6 +68,8 @@ def correction(events, shells):
             raise ValueError('expected only the LOWER velocity solve')
     if not set(SOLVES.values()).issubset(cost) or len(pc) != shells:
         raise ValueError('incomplete tree')
+    for label in COUNTS:
+        cost.setdefault(label, 0)
     # In the original path both the shell and its nested FieldSplit have prefix "-".
     # The shell encloses all other PC applications. Compact mode calls the children directly.
     cost['pc'] = max(pc)
@@ -94,10 +114,15 @@ def parse(folder):
         if any(p['iterations'] != int(s['ksp']) for p, s in zip(sample, steps)):
             raise ValueError('iteration mismatch')
         samples.append(sample)
-    labels = sorted(set(samples[0][0]) - {'iterations'})
+    labels = sorted(set(samples[0][0]) - {'iterations'} - set(COUNTS))
     per_step = []
     for j, step in enumerate(steps):
         stats = dict(size=meta['size'], name=folder.name, step=j+1, ksp=int(step['ksp']))
+        for key in COUNTS:
+            values = {rank[j][key] for rank in samples}
+            if len(values) != 1:
+                raise ValueError('inconsistent inner operation counts across ranks: ' + key)
+            stats[key] = values.pop()
         for label in labels:
             stats[label+'_s'] = sum(rank[j][label] for rank in samples) / len(samples)
         per_step.append(stats)
@@ -106,6 +131,8 @@ def parse(folder):
         meta[label+'_mean_s'] = sum(totals) / len(totals)
         meta[label+'_max_s'] = max(totals)
     meta['pc_layers'] = shells
+    for key in COUNTS:
+        meta[key] = sum(step[key] for step in per_step)
     return meta, per_step
 
 
