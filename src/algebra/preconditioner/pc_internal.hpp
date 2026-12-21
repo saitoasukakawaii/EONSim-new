@@ -47,6 +47,7 @@ struct PlanOptions {
 PlanOptions read_plan_options(MPI_Comm comm,const std::string& recipe);
 bool requires_flexible_outer(const PcBlock& node);
 bool report_requested(MPI_Comm comm);
+bool solid_audit_requested(MPI_Comm comm);
 bool compact_trace_requested(MPI_Comm comm);
 InterfacePatchOptions patch_options(const PcBlock& node);
 void check_nodal_parent_scale(MPI_Comm comm,const std::string& prefix,PetscBool scaled);
@@ -58,7 +59,9 @@ void configure_leaf_defaults(MPI_Comm comm,KSP ksp,bool structure_response);
 // The cache is local to one recursive construction. Node addresses are only
 // lookup keys here. Captures in PcSchurUpdates own the numerical state later.
 struct NodalSchur;
+struct TraceResponse;
 struct SchurCache {
+    std::shared_ptr<TraceResponse> response;
     std::map<const PcBlock*,std::shared_ptr<NodalSchur>> nodal;
     std::map<const PcBlock*,PressureSchurHandle> pressure;
     void set_preconditioner(MPI_Comm comm,PC pc,const PcBlock& node,Mat root_matrix,PcSchurUpdates* updates);

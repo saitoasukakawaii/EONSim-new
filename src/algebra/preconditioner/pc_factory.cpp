@@ -15,6 +15,35 @@
 namespace eonsim {
 namespace {
 using namespace pc_detail;
+// Adaptive BDDC needs a positive definite symmetric subdomain operator.
+// Measure the actual unmodified solid block, independently of any SPD hints
+// attached by the local ICC solver. A small skew is not a proof of positivity.
+void bind_solid_audit(MPI_Comm comm,Mat matrix,const PcBlock& plan,PcSchurUpdates* updates) {
+    common_check(comm,plan.nodal_trace&&plan.children.size()==3&&updates,
+                 "-pc_trace_solid_audit requires nodal_trace and numeric updates");
+    auto audit=[comm,indices=plan.children[1].root_rows,first=true](Mat p) mutable {
+        PetscOwner<IS,ISDestroy> solid;
+        PetscOwner<Mat,MatDestroy> s,skew;
+        EONSIM_PETSC(ISCreateGeneral(comm,indices.size(),indices.data(),PETSC_COPY_VALUES,solid.put()));
+        EONSIM_PETSC(MatCreateSubMatrix(p,solid.get(),solid.get(),MAT_INITIAL_MATRIX,s.put()));
+        if(first) {
+            EONSIM_PETSC(MatViewFromOptions(s.get(),nullptr,"-pc_trace_solid_view"));
+            first=false;
+        }
+        PetscInt n=0;
+        PetscReal norm=0.,delta=0.;
+        EONSIM_PETSC(MatGetSize(s.get(),&n,nullptr));
+        EONSIM_PETSC(MatNorm(s.get(),NORM_FROBENIUS,&norm));
+        EONSIM_PETSC(MatTranspose(s.get(),MAT_INITIAL_MATRIX,skew.put()));
+        EONSIM_PETSC(MatAXPY(skew.get(),-1.,s.get(),DIFFERENT_NONZERO_PATTERN));
+        EONSIM_PETSC(MatNorm(skew.get(),NORM_FROBENIUS,&delta));
+        common_check(comm,norm>0.&&std::isfinite(norm)&&std::isfinite(delta),"invalid solid audit matrix");
+        EONSIM_PETSC(PetscPrintf(comm,"solid_audit rows=%" PetscInt_FMT " frobenius=%.12e relative_skew=%.12e\n",
+                                  n,static_cast<double>(norm),static_cast<double>(delta/norm)));
+    };
+    audit(matrix);
+    updates->refreshers.emplace_back(std::move(audit));
+}
 void option_default(const std::string& name,const char* value) {
     PetscBool found=PETSC_FALSE;
     EONSIM_PETSC(PetscOptionsHasName(nullptr,nullptr,name.c_str(),&found));
@@ -916,6 +945,7 @@ void configure(MPI_Comm comm,KSP ksp,const PcBlock& node,Mat root_matrix,PcSchur
                     EONSIM_PETSC(PCGetUseAmat(pressure,&use_a));
                     EONSIM_PETSC(PetscObjectTypeCompare(reinterpret_cast<PetscObject>(sub),KSPPREONLY,&single));
                     common_check(comm,single&&!use_a,"trace pressure must use the assembled USER Schur matrix");
+                    TraceResponse::bind(sub,schur_cache.response);
                 }
                 if(node.nodal_correction) bind_pressure_projection(comm,sub,*updates);
             },upper);
@@ -933,14 +963,17 @@ void configure_pc_plan(MPI_Comm comm,KSP solver,Mat matrix,const PcBlock& plan,P
     EONSIM_PETSC(packed_icc::register_solver());
     validate_pc_plan_options(comm,solver,plan);
     common_check(comm,!updates||updates->refreshers.empty(),"PC plan numeric state must be fresh");
+    if(solid_audit_requested(comm)) bind_solid_audit(comm,matrix,plan,updates);
     if(requires_flexible_outer(plan)) {
         KSPType method=nullptr; EONSIM_PETSC(KSPGetType(solver,&method));
         if(!method||std::string(method)!=KSPPIPEFGMRES) EONSIM_PETSC(KSPSetType(solver,KSPFGMRES));
     }
     EONSIM_PETSC(KSPSetOperators(solver,matrix,matrix));
     SchurCache schur_cache;
+    schur_cache.response=TraceResponse::create(comm,plan);
     configure(comm,solver,plan,matrix,updates,schur_cache,report_requested(comm),true);
-    if(plan.nodal_trace) trace_load::bind(comm,solver,matrix,plan,schur_cache.trace_load(plan.children.at(0)));
+    if(plan.nodal_trace) trace_load::bind(comm,solver,matrix,plan,schur_cache.trace_load(plan.children.at(0)),
+                                         schur_cache.response);
     measure_outer_orthogonalization(solver);
 }
 } // namespace eonsim

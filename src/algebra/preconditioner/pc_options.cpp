@@ -72,10 +72,16 @@ bool uniform_switch(MPI_Comm comm,const char* name) {
 } // namespace
 
 bool report_requested(MPI_Comm comm) { return uniform_switch(comm,"-pc_plan_report"); }
+bool solid_audit_requested(MPI_Comm comm) { return uniform_switch(comm,"-pc_trace_solid_audit"); }
 bool compact_trace_requested(MPI_Comm comm) {
     const bool compact=uniform_switch(comm,"-pc_trace_compact");
     if(uniform_switch(comm,"-pc_trace_sparse")&&!compact)
         throw std::runtime_error("PC plan: -pc_trace_sparse requires -pc_trace_compact true");
+    const bool direct=uniform_switch(comm,"-pc_trace_direct");
+    if(direct&&!compact)
+        throw std::runtime_error("PC plan: -pc_trace_direct requires -pc_trace_compact true");
+    if(uniform_switch(comm,"-pc_trace_pack")&&!direct)
+        throw std::runtime_error("PC plan: -pc_trace_pack requires -pc_trace_direct true");
     return compact;
 }
 

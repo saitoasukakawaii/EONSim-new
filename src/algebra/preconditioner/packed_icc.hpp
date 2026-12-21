@@ -6,6 +6,9 @@
 #include <limits>
 #include <memory>
 #include <vector>
+#ifdef __AVX2__
+#include <immintrin.h>
+#endif
 #ifdef _OPENMP
 #include <omp.h>
 #endif
@@ -36,8 +39,26 @@ struct Panel {
     PetscInt first,count;
     std::size_t column,value;
     bool triple;
+    std::uint16_t tiles;
     double d0,d1,d2,u01,u02,u12;
 };
+
+// Each tile contains 3 rows by 4 consecutive targets. Keeping the targets
+// adjacent permits unit-stride loads and stores in both triangular solves.
+// Only the backward dot products change summation order.
+#ifdef __AVX2__
+inline __m256d tile_add(__m256d x,const double* a,__m256d sum) {
+#ifdef __FMA__
+    return _mm256_fmadd_pd(x,_mm256_loadu_pd(a),sum);
+#else
+    return _mm256_add_pd(sum,_mm256_mul_pd(x,_mm256_loadu_pd(a)));
+#endif
+}
+inline double tile_sum(__m256d x) {
+    const auto s=_mm_add_pd(_mm256_castpd256_pd128(x),_mm256_extractf128_pd(x,1));
+    return _mm_cvtsd_f64(_mm_add_sd(s,_mm_unpackhi_pd(s,s)));
+}
+#endif
 
 #ifdef _OPENMP
 struct Schedule {
@@ -123,6 +144,8 @@ struct Context {
     std::vector<std::uint16_t> columns;
     std::vector<double> values,work;
     PetscInt threads=1;
+    PetscBool tiles=PETSC_FALSE;
+    std::size_t tile_count=0;
     PetscBool report=PETSC_FALSE;
 #ifdef _OPENMP
     std::unique_ptr<Levels> levels;
@@ -137,6 +160,7 @@ struct Context {
         levels.reset();
 #endif
         panels.clear();
+        tile_count=0;
         columns.clear();
         values.clear();
         if(n<=0||n>std::numeric_limits<std::uint16_t>::max()||
@@ -155,12 +179,29 @@ struct Context {
                 col[row[i+1]]==i+2 &&
                 std::equal(col+b+2,col+end,col+row[i+1]+1) &&
                 std::equal(col+b+2,col+end,col+row[i+2]);
-            Panel p{i,end-b-(triple?2:0),columns.size(),values.size(),triple,a[end],0,0,0,0,0};
+            Panel p{i,end-b-(triple?2:0),columns.size(),values.size(),triple,0,a[end],0,0,0,0,0};
             if(triple) {
                 p.d1=a[row[i+2]-1]; p.d2=a[row[i+3]-1];
                 p.u01=a[b]; p.u02=a[b+1]; p.u12=a[row[i+1]];
             }
+            // Store every full tile first, followed by singleton targets.
+            // Strictly sorted, matching tails prove all four target indices.
+            const bool tiled=tiles&&triple&&threads==1;
+            const auto full=[&](PetscInt j) {
+                return j+4<=p.count&&col[b+2+j+3]-col[b+2+j]==3;
+            };
+            if(tiled) for(PetscInt j=0;j<p.count;) {
+                if(!full(j)) { ++j; continue; }
+                columns.push_back(static_cast<std::uint16_t>(col[b+2+j]));
+                for(int k=0;k<3;++k) {
+                    const auto* src=a+row[i+k]+(2-k)+j;
+                    values.insert(values.end(),src,src+4);
+                }
+                ++p.tiles;
+                j+=4;
+            }
             for(PetscInt j=0;j<p.count;++j) {
+                if(p.tiles&&full(j)) { j+=3; continue; }
                 columns.push_back(static_cast<std::uint16_t>(col[b+(triple?2:0)+j]));
                 values.push_back(a[b+(triple?2:0)+j]);
                 if(triple) {
@@ -168,6 +209,8 @@ struct Context {
                     values.push_back(a[row[i+2]+j]);
                 }
             }
+            p.count-=4*p.tiles;
+            tile_count+=p.tiles;
             panels.push_back(p);
             i+=triple?3:1;
         }
@@ -193,6 +236,26 @@ struct Context {
         if(p.triple) {
             double y=t[i+1],w=t[i+2];
             if constexpr(scale) {y*=p.d1;w*=p.d2;}
+            if(p.tiles) {
+#ifdef __AVX2__
+                auto u0=_mm256_setzero_pd(),u1=u0,u2=u0;
+                for(int j=0;j<p.tiles;++j,a+=12) {
+                    const auto v=_mm256_loadu_pd(t+c[j]);
+                    u0=tile_add(v,a,u0);
+                    u1=tile_add(v,a+4,u1);
+                    u2=tile_add(v,a+8,u2);
+                }
+                z+=tile_sum(u0); y+=tile_sum(u1); w+=tile_sum(u2);
+#else
+                for(int j=0;j<p.tiles;++j,a+=12) for(int k=0;k<4;++k) {
+                    const auto v=t[c[j]+k];
+                    z=add_product(a[k],v,z);
+                    y=add_product(a[k+4],v,y);
+                    w=add_product(a[k+8],v,w);
+                }
+#endif
+                c+=p.tiles;
+            }
             for(PetscInt j=0;j<p.count;++j,a+=3) {
                 const double v=t[c[j]];
                 z=add_product(a[0],v,z);
@@ -260,6 +323,22 @@ struct Context {
                 const double y=t[i+1]+p.u01*z;
                 const double w=t[i+2]+p.u02*z+p.u12*y;
                 t[i+1]=y*p.d1; t[i+2]=w*p.d2;
+                if(p.tiles) {
+#ifdef __AVX2__
+                    const auto u0=_mm256_set1_pd(z),u1=_mm256_set1_pd(y),u2=_mm256_set1_pd(w);
+                    for(int j=0;j<p.tiles;++j,a+=12) {
+                        auto* dst=t+c[j];
+                        const auto v=tile_add(u0,a,_mm256_loadu_pd(dst));
+                        _mm256_storeu_pd(dst,tile_add(u2,a+8,tile_add(u1,a+4,v)));
+                    }
+#else
+                    for(int j=0;j<p.tiles;++j,a+=12) for(int k=0;k<4;++k) {
+                        auto& dst=t[c[j]+k];
+                        dst=add_product(a[k+8],w,add_product(a[k+4],y,add_product(a[k],z,dst)));
+                    }
+#endif
+                    c+=p.tiles;
+                }
                 for(PetscInt j=0;j<p.count;++j,a+=3)
                     t[c[j]]=add_product(a[2],w,add_product(a[1],y,add_product(a[0],z,t[c[j]])));
             } else {
@@ -361,8 +440,8 @@ inline PetscErrorCode numeric(Mat f,Mat a,const MatFactorInfo* info) {
         }
 #endif
         PetscCall(PetscPrintf(PETSC_COMM_SELF,"eon_icc rank=%d packed=%d rows=%zu panels=%zu "
-            "threads=%" PetscInt_FMT " team=%d levels=%zu probe_relative=%.12g\n",
-            rank,int(ok),ctx->order.size(),ctx->panels.size(),ctx->threads,team,depth,relative));
+            "threads=%" PetscInt_FMT " team=%d levels=%zu probe_relative=%.12g tiles=%zu\n",
+            rank,int(ok),ctx->order.size(),ctx->panels.size(),ctx->threads,team,depth,relative,ctx->tile_count));
     }
     PetscCall(PetscInfo(f,"eon_icc: packed=%d rows=%zu panels=%zu\n",int(ok),ctx->order.size(),ctx->panels.size()));
     return PETSC_SUCCESS;
@@ -413,6 +492,7 @@ inline PetscErrorCode create(Mat a,MatFactorType type,Mat* f) {
     auto ctx=std::unique_ptr<Context>(new(std::nothrow) Context);
     if(!ctx) return PETSC_SUCCESS;
     ctx->threads=threads;
+    PetscCall(PetscOptionsGetBool(nullptr,nullptr,"-eon_icc_tiles",&ctx->tiles,nullptr));
     PetscCall(PetscOptionsGetBool(nullptr,nullptr,"-eon_icc_report",&ctx->report,nullptr));
     ctx->symbolic=reinterpret_cast<Symbolic>(op);
     PetscCall(PetscObjectContainerCompose(reinterpret_cast<PetscObject>(*f),key,ctx.get(),[](void** p) {

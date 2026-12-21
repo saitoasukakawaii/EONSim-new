@@ -191,6 +191,74 @@ done
 
 原生内积和范数已包含内部通信，比较时应将 `outer_dot_mean_s`、`outer_norm_mean_s` 和 `outer_reduce_mean_s` 合计。整体切线乘法包括外层内部的残差检验。解重建和基向量写入计入更新。剩余时间包括工作区准备、矩阵打包、Hessenberg 与旋转等。各子项按秩求均值，和最大秩的阶段时间分别报告。所有扩展选项均默认关闭，移除 `-eon_outer` 时要同时去掉对应的扩展参数。
 
+## ALE 层计时、结构响应和打包复用
+
+按上节准备两个输入和相应分区。在同一节点分开跑诊断与关闭跟踪的百步复测。基线可执行文件从 `ecc1882` 构建，候选从当前版本构建。输出目录每次使用新路径。算例使用磁盘，`--retain` 保留双域末场，存储需求见前文。
+
+```bash
+d=benchmarks/kernels/fsi_server
+for s in 34 257; do
+  np=128
+  ov=1
+  if [ "$s" = 34 ]; then np=64; ov=2; fi
+  common=(--steps 100 --ranks "$np" --history 4 --retain --overlap "$ov" --reuse 12)
+  for cfg in outer interface; do
+    exe="$NEW_EXE"
+    if [ "$cfg" = outer ]; then exe="$BASE_EXE"; fi
+    a=("build/$s/metric.json" "build/$s/parts$np")
+    opts="$d/$s-$cfg.opts"
+    run="build/$s-$cfg-case"
+    python3 "$d/run.py" "$s" "$exe" "${a[@]}" "$run" "${common[@]}" --tuning "$opts"
+    cp "$opts" "$run.opts"
+    printf '\n-pc_outer_trace true\n-eon_outer_report true\n' >> "$run.opts"
+    python3 "$d/run.py" "$s" "$exe" "${a[@]}" "$run-trace" "${common[@]}" --block-trace --tuning "$run.opts"
+  done
+  python3 "$d/blocks.py" "build/$s-outer-case-trace" "build/$s-interface-case-trace" --steps-csv "build/$s-detail.csv"
+  python3 "$d/compare_fields.py" "build/$s-outer-case" "build/$s-interface-case" --ranks "$np" --steps 100 --interval 100
+done
+```
+
+下表选项供单项对照，除推荐文件显式启用的项外，无须添加。相同 MPI 作业中所有秩使用相同选项。不可把写出矩阵、测量探针或打开分层剖析的额外耗时计入生产排名。
+
+| 选项 | 范围 |
+| --- | --- |
+| `-eon_icc_tiles true` | 单线程 eon_icc 的三行公共列按四列打包，保留尾项及索引不一致路径。可用 `-eon_icc_report true` 查看命中块数与试向量误差。 |
+| `-eon_outer_reuse true` | 配合 `-eon_outer_spmv true`，结构和数值状态均通过集体检查时跳过数值打包，初始或重启的残差也可用打包乘法。最终验收保持原矩阵。 |
+| `-pc_trace_direct true` | 紧凑下三角预条件器按本地所有权偏移收集、写回向量。 |
+| `-pc_trace_pack true` | 打包矩形耦合乘法，使用额外存储，不支持时回到 PETSc。 |
+| `-pc_trace_response impedance -pc_trace_impedance 0.08` | 界面逆除以正阻抗倍率，示例值依赖尺度。 |
+| `-pc_trace_response coarse` | 由常量压力激励训练单个全局结构响应，刷新时重建低秩校正。 |
+| `-pc_trace_response_report true` | 额外求解独立方向，核对 `reason`、`solve_rel` 及 `schur_rel`。默认辅助容差将从 1e−4 收紧到 1e−9，报告模式要求真相对残差至多 1e−8。 |
+| `-pc_trace_solid_audit true -pc_trace_solid_view binary:solid.petsc` | 在独立试验的首次配置时导出结构块，另报转置差的相对 Frobenius 范数。 |
+
+复现高精度探针时，在启用报告的选项文件末尾追加以下参数。关闭报告后仅做低秩计时，将第一行容差改为 1e−4。
+
+```text
+-trace_response_ksp_rtol 1e-9
+-trace_response_ksp_max_it 300
+-trace_response_ksp_gmres_restart 90
+-trace_response_pc_type asm
+-trace_response_pc_asm_overlap 2
+-trace_response_sub_ksp_type preonly
+-trace_response_sub_pc_type icc
+-trace_response_sub_pc_factor_levels 3
+-trace_response_sub_pc_factor_mat_ordering_type rcm
+```
+
+分层测量用单独的 Linux 构建目录，配置时加 `-DEONSIM_PROFILE_ALE=ON`。要求单线程 CPU、实数、动态链接的 hypre 2.32.0、可用内部头文件和可拦截的动态符号。只在三分量 BoomerAMG 唯一对应 ALE 时使用。按上面的诊断命令运行 257 万算例，取 `blocks.py` 报告的 `ale_pc_calls` 作为 `cycles`，再执行 `python3 "$d/ale_levels.py" "$run-trace" --ranks 128 --cycles "$cycles"`。循环次数或层次校验不符时丢弃本次读数。Waitall 和 Allgatherv 嵌套在分层操作中。
+
+结构独立试验需要同一套带 MUMPS 的 PETSc。除了二进制矩阵，再用完全相同的初始状态、分区和秩数，将 `-pc_trace_solid_view` 的值换为 `ascii:solid.detail:ascii_info_detail`，获取各秩行数。重载二进制矩阵时用 `-ownership` 保留原所有权，否则 PETSc 会重新分配。本试验要求行数文件按秩排序，每行一个非负整数，元素个数与秩数相同。34 万改用 64 进程和 `ppr:4:l3cache`。
+
+```bash
+mpicxx -std=c++17 -O3 "$d/solid_cost.cpp" $(pkg-config --cflags --libs PETSc) -o build/solid_cost
+export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
+awk '/ Local rows / { if ($1 != "[" (k+0) "]") exit 1; print $4; k++ }' solid.detail > counts.txt
+mpirun -np 128 --map-by core --bind-to core build/solid_cost -matrix solid.petsc -ownership counts.txt \
+  -repeats 40 -sub_schurs_mat_mumps_icntl_14 240 -show_pc -options_left
+```
+
+`solid_cost` 测量原结构块 S 的 ASM 和对称正定代理 P 上的两种 PC。独立重复同一个确定性右端的单次校正。需同时检查 P 对 S 的偏差、局部正定性修补、在 S 上的残差、建立和应用成本。该程序未接入 FSI 求解循环。详细结果见[试验记录](../../../website/drafts/fsi-ale-interface.md)。
+
 ## 多步内层和冻结谐 Ritz 子空间
 
 以 `34.opts` 叠加 `34-blocks.opts`、`257.opts` 叠加 `257-blocks.opts` 为本轮 H4 对照。下例仅指定新子块选项，仍由右预条件外层 FGMRES 和原方程真残差决定是否接受修正。每次启动写到新目录。两套固定分区均使用单线程计算。

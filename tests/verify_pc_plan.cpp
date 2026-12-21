@@ -1909,11 +1909,12 @@ void verify_gcro_seed(MPI_Comm comm) {
 
 void verify_icc_levels(MPI_Comm comm) {
     using namespace eonsim::pc_detail::packed_icc;
-    // Fifteen three-component nodes form a reduction tree. Sibling panels
-    // share all target rows, so a parallel forward scatter would race.
+    // Sibling panels in a reduction tree share target rows, so a parallel
+    // forward scatter would race. Add edges from the first node to higher
+    // levels to cover two full tiles, one singleton and a third full tile.
     constexpr PetscInt n=46;
     PetscOwner<Mat,MatDestroy> a;
-    EONSIM_PETSC(MatCreateSeqAIJ(PETSC_COMM_SELF,n,n,12,nullptr,a.put()));
+    EONSIM_PETSC(MatCreateSeqAIJ(PETSC_COMM_SELF,n,n,24,nullptr,a.put()));
     const auto set=[&](PetscInt i,PetscInt j) {
         const auto v=i==j?3.+.01*i:-.03-.001*((i+2*j)%11);
         EONSIM_PETSC(MatSetValue(a.get(),n-1-i,n-1-j,v,INSERT_VALUES));
@@ -1925,6 +1926,10 @@ void verify_icc_levels(MPI_Comm comm) {
         if(node<14) {
             const auto parent=8+node/2;
             for(PetscInt j=3*parent;j<3*(parent+1);++j) set(i,j);
+            if(node==0) {
+                for(PetscInt j=27;j<33;++j) set(i,j);
+                for(PetscInt j=35;j<39;++j) set(i,j);
+            }
         } else set(i,n-1);
     }
     set(n-1,n-1);
@@ -1944,9 +1949,10 @@ void verify_icc_levels(MPI_Comm comm) {
 #ifdef _OPENMP
     check(comm,MPI_Query_thread(&provided)==MPI_SUCCESS,"Cannot query MPI thread support for ICC");
 #endif
-    for(int threads:{1,2,4}) {
+    for(const auto& [threads,tiles]:{std::pair{1,false},std::pair{1,true},std::pair{2,true},std::pair{4,false}}) {
         ScopedOptions options;
         options.set("-eon_icc_threads",std::to_string(threads));
+        options.set("-eon_icc_tiles",tiles?"true":"false");
         PetscOwner<Mat,MatDestroy> factor;
         if(threads>1&&provided<MPI_THREAD_FUNNELED) {
             EONSIM_PETSC(PetscPushErrorHandler(PetscReturnErrorHandler,nullptr));
@@ -1966,6 +1972,8 @@ void verify_icc_levels(MPI_Comm comm) {
             EONSIM_PETSC(MatGetOperation(factor.get(),MATOP_SOLVE,&op));
             check(comm,ctx&&ctx->threads==threads&&op==reinterpret_cast<Operation>(solve),
                   "Packed ICC failed the native factor probe");
+            check(comm,ctx->tile_count==((tiles&&threads==1)?3u:0u),
+                  "ICC consecutive tiles missing or applied to a level-scheduled factor");
 #ifdef _OPENMP
             check(comm,threads==1?!ctx->levels:
                   (ctx->levels&&ctx->levels->forward.offset.size()==6&&ctx->levels->backward.offset.size()==6),
@@ -1981,7 +1989,7 @@ void verify_icc_levels(MPI_Comm comm) {
                 bool same=true;
                 for(PetscInt i=0;i<n;++i)
                     same&=std::abs(actual[i]-reference[i])<1.e-12&&std::abs(actual[i]-serial[i])<1.e-14;
-                check(comm,same,"Threaded ICC differs from native or serial solve of the same factor");
+                check(comm,same,"Packed ICC differs from native or serial solve of the same factor");
             }
         }
     }
@@ -2028,6 +2036,118 @@ void verify_packed_icc(MPI_Comm comm) {
     verify_icc_levels(comm);
 }
 #endif
+// Row 8 is the sole trace component. Row 11 is a solid interior row on
+// a different owner at size 4. H* = (4-a*b/5)^-1 is a true restricted
+// global inverse even though the trace itself is one-dimensional.
+void verify_trace_response(MPI_Comm comm,int rank,int size) {
+    auto layout=pc_test_layout(rank,size);
+    layout.owned_interface.assign(layout.owned,0);
+    for(PetscInt i=0;i<layout.owned;++i) layout.owned_interface[i]=layout.begin+i==8;
+    ScopedOptions opts;
+    opts.set("-pc_plan_schur_approx","nodal_trace");
+    opts.set("-pc_trace_compact","true");
+    opts.set("-response_fieldsplit_solid_pc_type","jacobi");
+    opts.set("-response_fieldsplit_fluid_fieldsplit_velocity_pc_type","jacobi");
+    opts.set("-response_fieldsplit_fluid_fieldsplit_pressure_pc_type","jacobi");
+    opts.set("-response_fieldsplit_mesh_pc_type","jacobi");
+    opts.set("-trace_response_ksp_rtol","1e-12");
+    const auto plan=make_pc_plan(comm,layout,"physics");
+    {
+        ScopedOptions bad;
+        bad.set("-pc_trace_response","impedance");
+        bad.set("-pc_trace_impedance",rank==size-1?(size>1?"3":"0"):"2");
+        bool refused=false;
+        try {(void)pc_detail::TraceResponse::create(comm,plan);}
+        catch(const std::runtime_error& e) {refused=std::string(e.what()).find("-pc_trace_response")!=std::string::npos;}
+        check(comm,refused,"invalid or inconsistent trace impedance accepted");
+    }
+    for(int mode=0;mode<3;++mode) {
+        ScopedOptions options;
+        options.set("-pc_trace_response",mode==0?"nodal":mode==1?"impedance":"coarse");
+        if(mode) options.set("-pc_trace_impedance","2");
+        if(mode==2) options.set("-pc_trace_response_report","true");
+        if(mode==0) options.set("-pc_trace_solid_audit","true");
+        PetscOwner<Mat,MatDestroy> a;
+        EONSIM_PETSC(MatCreateAIJ(comm,layout.owned,layout.owned,14,14,layout.owned,nullptr,
+                                  14-layout.owned,nullptr,a.put()));
+        PetscOwner<KSP,KSPDestroy> outer;
+        EONSIM_PETSC(KSPCreate(comm,outer.put()));
+        EONSIM_PETSC(KSPSetOptionsPrefix(outer.get(),"response_"));
+        EONSIM_PETSC(KSPSetType(outer.get(),KSPFGMRES));
+        PetscOwner<Vec,VecDestroy> rhs,x;
+        EONSIM_PETSC(MatCreateVecs(a.get(),x.put(),rhs.put()));
+        PcSchurUpdates updates;
+        for(int phase=0;phase<2;++phase) {
+            const double ab=phase?1.:2.,ba=1.5;
+            const double star=1./(4.-ab*ba/5.);
+            const double h=mode==0?.25:mode==1?.125:star;
+            for(PetscInt i=layout.begin;i<layout.begin+layout.owned;++i) {
+                EONSIM_PETSC(MatSetValue(a.get(),i,i,i==3?6.:i==11?5.:4.,INSERT_VALUES));
+                if(i==0) EONSIM_PETSC(MatSetValue(a.get(),0,3,-1.,INSERT_VALUES));
+                if(i==3) {
+                    EONSIM_PETSC(MatSetValue(a.get(),3,0,.5,INSERT_VALUES));
+                    EONSIM_PETSC(MatSetValue(a.get(),3,8,1.5,INSERT_VALUES));
+                }
+                if(i==8) {
+                    EONSIM_PETSC(MatSetValue(a.get(),8,3,-2.,INSERT_VALUES));
+                    EONSIM_PETSC(MatSetValue(a.get(),8,11,ab,INSERT_VALUES));
+                }
+                if(i==11) EONSIM_PETSC(MatSetValue(a.get(),11,8,ba,INSERT_VALUES));
+            }
+            EONSIM_PETSC(MatAssemblyBegin(a.get(),MAT_FINAL_ASSEMBLY));
+            EONSIM_PETSC(MatAssemblyEnd(a.get(),MAT_FINAL_ASSEMBLY));
+            if(!phase) configure_pc_plan(comm,outer.get(),a.get(),plan,&updates);
+            else {
+                updates.refresh(a.get());
+                EONSIM_PETSC(KSPSetOperators(outer.get(),a.get(),a.get()));
+            }
+            PC pc=nullptr;
+            EONSIM_PETSC(KSPGetPC(outer.get(),&pc));
+            for(double load:{2.,0.}) {
+                PetscScalar* r=nullptr;
+                EONSIM_PETSC(VecGetArrayWrite(rhs.get(),&r));
+                for(PetscInt j=0;j<layout.owned;++j) {
+                    const auto row=layout.begin+j;
+                    r[j]=row==3?3.:row==8?load:0.;
+                }
+                EONSIM_PETSC(VecRestoreArrayWrite(rhs.get(),&r));
+                EONSIM_PETSC(PCApply(pc,rhs.get(),x.get()));
+                const PetscScalar* result=nullptr;
+                EONSIM_PETSC(VecGetArrayRead(x.get(),&result));
+                // Exact pressure solve with a diagonal base P. H acts on
+                // both the pressure operator and the current structural RHS.
+                const auto expected=(3.-1.5*h*load)/(6.+.5/4.+3.*h);
+                const bool valid=layout.begin>3||layout.begin+layout.owned<=3||
+                                 std::abs(result[3-layout.begin]-expected)<1.e-11;
+                EONSIM_PETSC(VecRestoreArrayRead(x.get(),&result));
+                check(comm,valid,"restricted structural inverse or pressure load response mismatch");
+            }
+            if(mode==2&&phase==1) {
+                // The extra Qd solve may return a finite vector and flag an
+                // error on only one owner. All ranks must reject that cache.
+                pc_detail::trace_load::State* state=nullptr;
+                EONSIM_PETSC(PCShellGetContext(pc,&state));
+                auto& response=*state->response;
+                check(comm,response.prepared,"trace pressure response cache never built");
+                response.prepared=false;
+                const auto pressure=child_solver(comm,state->compact->child[0],1,true);
+                PC shell=nullptr;
+                EONSIM_PETSC(KSPGetPC(pressure,&shell));
+                EONSIM_PETSC(PCSetType(shell,PCSHELL));
+                EONSIM_PETSC(PCShellSetApply(shell,[](PC sub,Vec r,Vec z)->PetscErrorCode {
+                    PetscCall(VecCopy(r,z));
+                    int owner=0;
+                    PetscCallMPI(MPI_Comm_rank(PetscObjectComm(reinterpret_cast<PetscObject>(sub)),&owner));
+                    return PCSetFailedReason(sub,owner==0?PC_SUBPC_ERROR:PC_NOERROR);
+                }));
+                EONSIM_PETSC(PetscPushErrorHandler(PetscReturnErrorHandler,nullptr));
+                const auto error=pc_detail::TraceResponse::correct(pressure,nullptr,state->pressure.get(),&response);
+                EONSIM_PETSC(PetscPopErrorHandler());
+                check(comm,error==PETSC_ERR_LIB&&!response.prepared,"trace pressure response hid a failed Qd solve");
+            }
+        }
+    }
+}
 // Manufactured block identity, no time stepping. Only row 8 is a free trace
 // component. A pressure owner may own no structure rows and conversely.
 void verify_trace_elimination(MPI_Comm comm,int rank,int size,bool compact,bool sparse=false) {
@@ -2754,6 +2874,7 @@ void run(MPI_Comm comm) {
     verify_trace_elimination(comm,rank,size,false);
     verify_trace_elimination(comm,rank,size,true);
     verify_trace_elimination(comm,rank,size,true,true);
+    verify_trace_response(comm,rank,size);
 #if PETSC_VERSION_GE(3,23,0) && defined(PETSC_USE_REAL_DOUBLE) && !defined(PETSC_USE_COMPLEX)
     verify_frozen_ritz(comm,rank,size,false);
     verify_frozen_ritz(comm,rank,size,true);

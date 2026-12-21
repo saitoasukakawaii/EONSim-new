@@ -3,6 +3,7 @@
 #include "../../core/collective_stage.hpp"
 #include <petscsf.h>
 #include <algorithm>
+#include <array>
 #include <cstdint>
 #include <limits>
 #if defined(__AVX2__)
@@ -222,23 +223,45 @@ class OuterSpMV {
     std::vector<double> remote;
     PetscObjectId matrix_id=0;
     PetscInt rows=0;
+    struct Stamp {
+        PetscObjectId id=0;
+        PetscObjectState values=0,pattern=0;
+        void read(Mat a) {
+            EONSIM_PETSC(PetscObjectGetId(reinterpret_cast<PetscObject>(a),&id));
+            EONSIM_PETSC(MatGetState(a,&values));
+            EONSIM_PETSC(MatGetNonzeroState(a,&pattern));
+        }
+        bool operator==(const Stamp& other) const noexcept {
+            return id==other.id&&values==other.values&&pattern==other.pattern;
+        }
+    };
+    std::array<Stamp,3> saved{};
+    bool valid=false,trimmed=false,hit=false;
 
 public:
-    bool prepare(Mat a,Vec prototype,bool skip_zeros=false) {
+    bool cache_hit() const noexcept { return hit; }
+    bool prepare(Mat a,Vec prototype,bool skip_zeros=false,bool reuse=false) {
+        return prepare_rectangular(a,prototype,prototype,skip_zeros,reuse);
+    }
+    bool prepare_rectangular(Mat a,Vec x,Vec y,bool skip_zeros,bool reuse=false) {
+        hit=false;
         const auto obj=reinterpret_cast<PetscObject>(a);
         const auto comm=PetscObjectComm(obj);
-        PetscBool seq=PETSC_FALSE,mpi=PETSC_FALSE,assembled=PETSC_FALSE,cpu=PETSC_FALSE;
+        PetscBool seq=PETSC_FALSE,mpi=PETSC_FALSE,assembled=PETSC_FALSE,cpu_x=PETSC_FALSE,cpu_y=PETSC_FALSE;
         EONSIM_PETSC(PetscObjectTypeCompare(obj,MATSEQAIJ,&seq));
         EONSIM_PETSC(PetscObjectTypeCompare(obj,MATMPIAIJ,&mpi));
         EONSIM_PETSC(MatAssembled(a,&assembled));
-        EONSIM_PETSC(PetscObjectTypeCompare(reinterpret_cast<PetscObject>(prototype),mpi?VECMPI:VECSEQ,&cpu));
-        PetscInt lo=0,hi=0,first=0,last=0,start=0,end=0;
-        if((seq||mpi)&&assembled&&cpu) {
-            EONSIM_PETSC(VecGetOwnershipRange(prototype,&lo,&hi));
+        EONSIM_PETSC(PetscObjectTypeCompare(reinterpret_cast<PetscObject>(x),mpi?VECMPI:VECSEQ,&cpu_x));
+        if(y==x) cpu_y=cpu_x;
+        else EONSIM_PETSC(PetscObjectTypeCompare(reinterpret_cast<PetscObject>(y),mpi?VECMPI:VECSEQ,&cpu_y));
+        PetscInt lo=0,hi=0,left=0,right=0,first=0,last=0,start=0,end=0;
+        if((seq||mpi)&&assembled&&cpu_x&&cpu_y) {
+            EONSIM_PETSC(VecGetOwnershipRange(y,&lo,&hi));
+            EONSIM_PETSC(VecGetOwnershipRange(x,&left,&right));
             EONSIM_PETSC(MatGetOwnershipRange(a,&first,&last));
             EONSIM_PETSC(MatGetOwnershipRangeColumn(a,&start,&end));
         }
-        const bool supported=(seq||mpi)&&assembled&&cpu&&first==lo&&last==hi&&start==lo&&end==hi;
+        const bool supported=(seq||mpi)&&assembled&&cpu_x&&cpu_y&&first==lo&&last==hi&&start==left&&end==right;
         Mat diag=a,off=nullptr;
         const PetscInt* g=nullptr;
         PetscInt ng=0;
@@ -248,16 +271,27 @@ public:
         }
         PetscObjectId id=0;
         EONSIM_PETSC(PetscObjectGetId(obj,&id));
-        constexpr int fallback=1,rebuild=2;
+        // A rank can update a local AIJ block independently of its parent.
+        // Reuse the numeric pack only on unanimous agreement, piggybacking
+        // on the existing halo / fallback decision.
+        std::array<Stamp,3> current{};
+        if(supported&&reuse) {
+            current[0].read(a);
+            if(mpi) { current[1].read(diag); current[2].read(off); }
+        }
+        constexpr int fallback=1,rebuild=2,refresh=4;
         int request=0,decision=0;
         if(!supported||(ng&&!g)) request=fallback;
         else if(mpi&&(id!=matrix_id||!halo.get()||ghosts.size()!=static_cast<std::size_t>(ng)||
                       (ng&&!std::equal(ghosts.begin(),ghosts.end(),g)))) request=rebuild;
+        if(!reuse||!valid||trimmed!=skip_zeros||current!=saved) request|=refresh;
         collective::check(comm,MPI_Allreduce(&request,&decision,1,MPI_INT,MPI_BOR,comm));
+        if(!decision) { hit=true; return true; }
+        valid=false;
         if(decision&fallback) return false;
         rows=hi-lo;
         collective::local_stage(comm,"Outer SpMV packing",[&] {
-            owned.refresh(diag,rows,rows,skip_zeros);
+            owned.refresh(diag,rows,end-start,skip_zeros);
             if(mpi) external.refresh(off,rows,ng,skip_zeros);
             if(decision&rebuild) {
                 ghosts.resize(ng);
@@ -274,6 +308,9 @@ public:
         }
         if(!mpi) halo={};
         matrix_id=id;
+        saved=current;
+        valid=reuse;
+        trimmed=skip_zeros;
         return true;
     }
 

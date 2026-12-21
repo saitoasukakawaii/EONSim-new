@@ -6,7 +6,31 @@ import unittest
 from unittest.mock import patch
 
 from blocks import OUTER, correction, parse
+from ale_levels import PHASES, summarize
 from run import inner_options, run
+
+
+class LevelTimingTest(unittest.TestCase):
+    def test_exclusive_phases_and_inclusive_waits(self):
+        logs = []
+        for rank in range(2):
+            logs.append((rank, 'ale_cycles levels=2 count=3 seconds=12'))
+            for i in range(2):
+                data = ['ale_level', 'index='+str(i), 'min_rows=8', 'max_rows=8',
+                        'waitall=0.5', 'wait_calls=2', 'allgatherv=0', 'gather_calls=0']
+                for phase in PHASES:
+                    present = (phase == 'coarse') == bool(i)
+                    data.extend([phase+'='+str(rank+1 if present else 0),
+                                 phase+'_calls='+str(3 if present else 0)])
+                logs.append((rank, ' '.join(data)))
+        fine, coarse = summarize(logs, 2, 3)
+        self.assertEqual((fine['level_mean_s'], coarse['level_mean_s']), (7.5, 1.5))
+        self.assertEqual(fine['waitall_mean_s'], .5)
+        for invalid in (logs[:-1], logs+logs[:1],
+                        [(r, s.replace('waitall=0.5', 'waitall=100')) for r, s in logs],
+                        [(r, s.replace('restriction_calls=3', 'restriction_calls=0')) for r, s in logs]):
+            with self.assertRaises(ValueError):
+                summarize(invalid, 2, 3)
 
 
 class RunOptionsTest(unittest.TestCase):

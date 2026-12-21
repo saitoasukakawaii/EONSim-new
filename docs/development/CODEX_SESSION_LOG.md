@@ -1,5 +1,9 @@
 # EONSim Codex Session Log
 
+## 2026-12-21 | ALE 通信、结构逆与自适应 BDDC 对照
+
+相对 `ecc1882` 完成 110 次短程筛选与诊断、26 次百步诊断和 27 次关闭跟踪的百步复测。验收 14,470 次修正和所有 5,300 个时间步。原始辅助结构试验未收敛，已加入真残差检查。结构独立试验恢复原矩阵所有权后完成两轮，各重复 40 次。生产组使用固定阻抗倍率 0.04 和 0.10。见[完整记录](../../website/drafts/fsi-ale-interface.md)和[复现说明](../../benchmarks/kernels/fsi_server/README.md)。
+
 ## 2026-12-21 | 分块 Arnoldi 的数值修正和双域 FSI 百步复测
 
 本地 PETSc 3.23.7 Release 的 `adaptive_pc_mpi[124]`、`pc_plan_mpi[124]`、FSI 流程与 COO 检查、结构、超弹性和 FSI 单元切线共 11 项通过。`python -B -m unittest discover -s benchmarks/kernels/fsi_server -p test_inner.py` 的 10 项通过。修复注册方法缺少 setup、延迟归一化误差积累、退化面板前缀验收和旧基再正交问题。首次 CI 的测试选择器未识别独立测试入口，将断言接入既有 MPI 测试。`ac71122` 的 PETSc 3.23.7 Release 与网站检查均已通过，未运行手动兼容版和 Debug 作业。
