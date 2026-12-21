@@ -90,6 +90,7 @@ FsiExecutionOptions read_fsi_execution(MPI_Comm comm,const MeshPartition& mesh,c
         }
     });
     const std::int64_t local[]{
+        !f.initial_field_file.empty(),static_cast<int>(f.solid_law),
         o.finite_difference,o.coo,o.coo_runs,o.residual_coo,o.assembly_report,o.step_timing,o.overlap,
         o.matrix_free,o.reduced_pc,o.partial_assembly,o.action_simd,o.action_overlap,action_overlap_set,
         o.verify_projection_action,o.power_audit_step,o.weak_form_step,o.threads,static_cast<int>(o.batch_failure),

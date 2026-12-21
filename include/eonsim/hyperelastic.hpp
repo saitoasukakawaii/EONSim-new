@@ -3,7 +3,12 @@
  * @brief 可压缩 Neo-Hookean 的参考构形应力与一致材料切线。 */
 #include "eonsim/discretization.hpp"
 namespace eonsim {
-enum class SolidLaw { linear=0, neo_hookean=1, nhk_m94=2 };
+enum class SolidLaw { linear=0, neo_hookean=1, nhk_m94=2, nhk_st91=3, nhk_quad=4 };
+
+/// These laws share isochoric nHK shear and differ only in the dilation energy.
+constexpr bool is_split_nhk(SolidLaw law) {
+    return law==SolidLaw::nhk_m94||law==SolidLaw::nhk_st91||law==SolidLaw::nhk_quad;
+}
 
 template<int Dimension> struct HyperelasticResponseData {
     using Space=CartesianSpace<Dimension>;
@@ -19,16 +24,17 @@ using HyperelasticResponse=HyperelasticResponseData<Space3::dimension>;
  */
 HyperelasticResponse neo_hookean(const Space3::Tensor<double>& F,double young,double poisson,bool compute_tangent=true);
 
-/// Directional tangent data at H=grad(d), shared with the assembled M94 law.
+/// Directional tangent data at H=grad(d), shared with the assembled split nHK laws.
 /// weighted_deformation includes the isochoric cross coefficient.
 struct M94TangentFactors {
     Space3::Tensor<double> inverse_transpose, weighted_deformation;
     double shear, volume_tangent, inverse_weight;
 };
 M94TangentFactors nhk_m94_tangent_factors(const Space3::Tensor<double>& H,double young,double poisson);
+M94TangentFactors split_nhk_tangent_factors(const Space3::Tensor<double>& H,double young,double poisson,SolidLaw law);
 
 /// First Piola stress and energy for solid assembly. With a non-null factors
-/// pointer, also return the factored tangent for either Neo-Hookean law.
+/// pointer, also return the factored tangent for the chosen Neo-Hookean law.
 /// No Cauchy stress or dense material tensor is formed.
 struct SolidPiola {
     double energy=0;
@@ -41,9 +47,15 @@ SolidPiola neo_hookean_piola(const Space3::Tensor<double>& H,double young,double
  * + kappa*(J-1-ln(J)). Stress, tangent, and Jacobian follow the conventions above.
  */
 HyperelasticResponse nhk_m94(const Space3::Tensor<double>& F,double young,double poisson,bool compute_tangent=true);
+/// ST91 dilation energy kappa/4 * (J^2 - 1 - 2 ln J).
+HyperelasticResponse nhk_st91(const Space3::Tensor<double>& F,double young,double poisson,bool compute_tangent=true);
+/// QUAD dilation energy kappa/2 * (J-1)^2.
+HyperelasticResponse nhk_quad(const Space3::Tensor<double>& F,double young,double poisson,bool compute_tangent=true);
 /** Evaluate the same law directly from H=grad(d), retaining strains below the
  * unit-roundoff scale of F=I+H. Its tangent is dP/dH=dP/dF.
  */
 HyperelasticResponse nhk_m94_from_displacement_gradient(const Space3::Tensor<double>& H,double young,
     double poisson,bool compute_tangent=true);
+HyperelasticResponse split_nhk_from_displacement_gradient(const Space3::Tensor<double>& H,double young,
+    double poisson,SolidLaw law,bool compute_tangent=true);
 }

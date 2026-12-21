@@ -43,7 +43,7 @@ template<bool Elastic>
 Tet4Vector::State<double> FsiStepAssembly<Elastic>::gradient_reference(std::size_t e,
     const Tet4Vector::State<double>& stage,const Tet4Vector::State<double>& absolute) const {
     if constexpr(Elastic) {
-        if(maps.alpha_step && f.solid_law==SolidLaw::nhk_m94) {
+        if(maps.alpha_step && is_split_nhk(f.solid_law)) {
             Tet4Vector::State<double> result{};
             const auto& nodes=mesh.cells[e].nodes;
             const auto& old=accepted_state;

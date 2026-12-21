@@ -168,6 +168,7 @@ struct FsiMeshHyperelasticConfig {
     }
 };
 struct FsiConfig {
+    std::filesystem::path initial_field_file; ///< Fluid x y z u v w p and inlet profile weight.
     std::optional<FsiFlowRate> inlet_flow;
     std::optional<FluidBoundary> inlet; ///< Fixed external affine velocity, smooth startup.
     std::optional<FsiPressureTime> pressure_time;

@@ -2672,8 +2672,15 @@
           "enum": [
             "linear",
             "neo_hookean",
-            "nhk_m94"
+            "nhk_m94",
+            "nhk_st91",
+            "nhk_quad"
           ]
+        },
+        "initial_field_file": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Fluid x y z u v w p profile rows for inlet.flow_rate, relative to the case."
         },
         "domains": {
           "$ref": "#/$defs/fsiDomains"
@@ -2816,7 +2823,9 @@
                   "material": {
                     "enum": [
                       "neo_hookean",
-                      "nhk_m94"
+                      "nhk_m94",
+                      "nhk_st91",
+                      "nhk_quad"
                     ]
                   }
                 }
