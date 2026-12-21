@@ -398,6 +398,13 @@ inline PetscErrorCode create(Mat a,MatFactorType type,Mat* f) {
                "-eon_icc_threads must be in 1..256");
 #ifndef _OPENMP
     PetscCheck(threads==1,PETSC_COMM_SELF,PETSC_ERR_SUP,"-eon_icc_threads > 1 requires OpenMP");
+#else
+    if(threads>1) {
+        int provided=MPI_THREAD_SINGLE;
+        PetscCallMPI(MPI_Query_thread(&provided));
+        PetscCheck(provided>=MPI_THREAD_FUNNELED,PETSC_COMM_SELF,PETSC_ERR_SUP,
+                   "-eon_icc_threads > 1 requires at least MPI_THREAD_FUNNELED");
+    }
 #endif
     PetscCall(MatGetFactor(a,MATSOLVERPETSC,type,f));
     Operation op=nullptr;

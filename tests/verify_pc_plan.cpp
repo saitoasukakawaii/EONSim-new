@@ -1940,19 +1940,21 @@ void verify_icc_levels(MPI_Comm comm) {
     EONSIM_PETSC(VecCreateSeqWithArray(PETSC_COMM_SELF,1,n,b.data(),rhs.put()));
     EONSIM_PETSC(VecCreateSeqWithArray(PETSC_COMM_SELF,1,n,reference.data(),ref.put()));
     EONSIM_PETSC(VecCreateSeqWithArray(PETSC_COMM_SELF,1,n,actual.data(),x.put()));
+    int provided=MPI_THREAD_SINGLE;
+#ifdef _OPENMP
+    check(comm,MPI_Query_thread(&provided)==MPI_SUCCESS,"Cannot query MPI thread support for ICC");
+#endif
     for(int threads:{1,2,4}) {
         ScopedOptions options;
         options.set("-eon_icc_threads",std::to_string(threads));
         PetscOwner<Mat,MatDestroy> factor;
-#ifndef _OPENMP
-        if(threads>1) {
+        if(threads>1&&provided<MPI_THREAD_FUNNELED) {
             EONSIM_PETSC(PetscPushErrorHandler(PetscReturnErrorHandler,nullptr));
             const auto error=create(a.get(),MAT_FACTOR_ICC,factor.put());
             EONSIM_PETSC(PetscPopErrorHandler());
-            check(comm,error==PETSC_ERR_SUP,"Threaded ICC accepted without OpenMP");
+            check(comm,error==PETSC_ERR_SUP,"Threaded ICC accepted without OpenMP or MPI thread support");
             continue;
         }
-#endif
         EONSIM_PETSC(MatGetFactor(a.get(),"eon_icc",MAT_FACTOR_ICC,factor.put()));
         EONSIM_PETSC(MatICCFactorSymbolic(factor.get(),a.get(),permutation.get(),&info));
         for(int refresh=0;refresh<2;++refresh) {
@@ -1968,6 +1970,8 @@ void verify_icc_levels(MPI_Comm comm) {
             check(comm,threads==1?!ctx->levels:
                   (ctx->levels&&ctx->levels->forward.offset.size()==6&&ctx->levels->backward.offset.size()==6),
                   "ICC misidentified the panel graph or scheduled a serial factor");
+            if(threads>1&&!omp_get_dynamic()&&omp_get_thread_limit()>=threads)
+                check(comm,ctx->levels->actual_threads==threads,"ICC probe ran with an unexpected team size");
 #endif
             for(PetscInt trial=0;trial<8;++trial) {
                 for(PetscInt i=0;i<n;++i) b[i]=std::sin(.135*(i+1)*(trial+1));
