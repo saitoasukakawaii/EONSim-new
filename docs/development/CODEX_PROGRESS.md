@@ -1,5 +1,9 @@
 # EONSim Codex Development Progress
 
+## 2026-12-21 | FSI 子块 GCRO-DR 与冻结谐 Ritz 校正
+
+在 `183040a` 为结构和 ALE 增加独立的多步内解配置、谐 Ritz 采样、GCRO-DR 训练与冻结融合校正。新增选项默认关闭。完成 79 组筛选与 16 组百步实测。两种规模最快的实测方案均保留 H4 与 PREONLY 子块，34 万和 257 万单元各两轮平均为 37.99 s 和 373.91 s。见[完整对照](../../website/drafts/fsi-inner-recycling.md)。
+
 ## 2026-12-21 | 批量历史投影、紧凑数据传递和局部 ICC
 
 在 `e6110b1` 实现可选的两遍正交与小型回代、紧凑下三角耦合及带数值探针的三行 ICC 内核。[FSI 分块与回收试验](../../website/drafts/fsi-block-krylov-costs.md)给出六组同分区百步数据。34 万、64 进程从 45.40 s 降至 37.98 s，257 万、128 进程从 478.78 s 降至 375.95 s。保留原默认值，用运行参数显式选择。
