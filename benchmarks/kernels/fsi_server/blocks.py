@@ -20,11 +20,13 @@ SOLVES = {
 }
 INNER = {'fieldsplit_solid_': 'solid', 'fieldsplit_mesh_': 'ale'}
 TRAINERS = {prefix+'seed_': name for prefix, name in INNER.items()}
+OUTER = ('spmv', 'dot', 'update', 'norm', 'scale', 'reduce')
 COUNTS = ('outer_pc_calls',) + tuple(name + suffix for name in INNER.values()
                                     for suffix in ('_iterations', '_pc_calls', '_seed_solves', '_seed_iterations'))
+COUNTS += tuple('outer_'+name+'_calls' for name in OUTER)
 
 
-def correction(events, shells, pipeline=False):
+def correction(events, shells, pipeline=False, outer=None):
     cost = {}
     pc = []
     seen = set()
@@ -81,6 +83,20 @@ def correction(events, shells, pipeline=False):
     cost['fluid_other'] = cost['fluid'] - cost['velocity'] - cost['pressure']
     cost['pc_other'] = cost['pc'] - cost['fluid'] - cost['solid'] - cost['ale']
     cost['outer_other'] = cost['outer'] - cost['pc']
+    # Legacy logs have no per-kernel samples. Keep their entire non-PC
+    # time in rest and mark them outer_traced=0 in both CSVs.
+    for name in OUTER:
+        if outer is None:
+            cost['outer_'+name] = 0.
+            continue
+        if name not in outer or name+'_calls' not in outer:
+            raise ValueError('incomplete outer trace')
+        value, calls = float(outer[name]), int(outer[name+'_calls'])
+        if not math.isfinite(value) or value < 0 or calls < 0 or (calls == 0 and value):
+            raise ValueError('invalid outer operation: ' + name)
+        cost['outer_'+name] = value
+        cost['outer_'+name+'_calls'] = calls
+    cost['outer_rest'] = cost['outer_other'] - sum(cost['outer_'+name] for name in OUTER)
     if min(cost.values()) < -1e-8 or not math.isclose(own, cost['outer'], abs_tol=1e-8):
         raise ValueError('non-additive trace')
     return cost
@@ -90,6 +106,11 @@ def parse(folder):
     meta = read(folder)
     command = json.loads((folder/'run.json').read_text())['command']
     pipeline = '-ksp_type' in command and command[command.index('-ksp_type')+1] == 'pipefgmres'
+    detailed = False
+    for pos, arg in enumerate(command):
+        if arg == '-pc_outer_trace':
+            detailed = pos+1 == len(command) or command[pos+1].lower() not in ('0', 'false', 'no', 'off')
+    meta['outer_traced'] = int(detailed)
     with (folder/'run.log').open(errors='replace') as log:
         steps = list(rows(log, 'phase_step'))
     if any(int(s['attempts']) != 1 for s in steps):
@@ -99,36 +120,46 @@ def parse(folder):
     shells = None
     for rank in range(meta['ranks']):
         traces = defaultdict(list)
+        outer = {}
         with (folder/('rank.%d.log' % rank)).open(errors='replace') as log:
             for line in log:
-                if 'block_trace' not in line:
+                if 'block_trace' not in line and 'outer_trace' not in line:
                     continue
-                if not line.startswith('block_trace '):
+                if not line.startswith(('block_trace ', 'outer_trace ')):
                     raise ValueError('invalid or stationary trace')
                 d = dict(token.split('=', 1) for token in line.split()[1:])
                 if int(d['rank']) != rank:
                     raise ValueError('wrong rank')
-                traces[int(d['attempt']), int(d['correction'])].append(d)
+                key = int(d['attempt']), int(d['correction'])
+                if line.startswith('outer_trace '):
+                    if key in outer:
+                        raise ValueError('duplicate outer trace')
+                    outer[key] = d
+                else:
+                    traces[key].append(d)
         if sorted(traces) != expected:
             raise ValueError('missing correction')
+        if sorted(outer) != (expected if detailed else []):
+            raise ValueError('missing or unexpected outer trace')
         sample = [Counter() for _ in steps]
-        for (step, _), events in traces.items():
+        for (step, ordinal), events in traces.items():
             if shells is None:
                 shells = sum((r['prefix'], r['role']) == ('-', 'PCApply') for r in events)
                 if shells not in (1, 2):
                     raise ValueError('invalid shell nesting')
-            sample[step-1].update(correction(events, shells, pipeline))
+            sample[step-1].update(correction(events, shells, pipeline, outer.get((step, ordinal))))
         if any(p['iterations'] != int(s['ksp']) for p, s in zip(sample, steps)):
             raise ValueError('iteration mismatch')
         samples.append(sample)
     labels = sorted(set(samples[0][0]) - {'iterations'} - set(COUNTS))
     per_step = []
     for j, step in enumerate(steps):
-        stats = dict(size=meta['size'], name=folder.name, step=j+1, ksp=int(step['ksp']))
+        stats = dict(size=meta['size'], name=folder.name, step=j+1, ksp=int(step['ksp']),
+                     outer_traced=int(detailed))
         for key in COUNTS:
             values = {rank[j][key] for rank in samples}
             if len(values) != 1:
-                raise ValueError('inconsistent inner operation counts across ranks: ' + key)
+                raise ValueError('inconsistent operation counts across ranks: ' + key)
             stats[key] = values.pop()
         for label in labels:
             stats[label+'_s'] = sum(rank[j][label] for rank in samples) / len(samples)

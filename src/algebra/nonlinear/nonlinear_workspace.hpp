@@ -42,6 +42,7 @@ struct NonlinearSystem::Workspace {
     // Collective option policy only. Numeric tangents remain solve-local.
     bool allow_initial_reuse=false;
     bool matrix_free=false;
+    bool outer_configured=false;
     bool verify_true_residual=false;
     PetscInt assembled_pc_interval=1;
     // Capacity survives successful solves. The per-solve Context invalidates

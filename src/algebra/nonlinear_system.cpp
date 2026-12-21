@@ -2,6 +2,7 @@
 #include "nonlinear/nonlinear_workspace.hpp"
 #include "nonlinear/block_trace.hpp"
 #include "linear/krylov_convergence.hpp"
+#include "linear/outer_fgmres.hpp"
 #include "solver_diagnostics.hpp"
 #include "eonsim/schur_solver.hpp"
 #include "eonsim/pc_plan.hpp"
@@ -373,6 +374,13 @@ NonlinearResult NonlinearSystem::solve(const SolverConfig& config,
     if(workspace.linear_policy.deflation_capacity) {
         configure_deflated_fgmres(ksp,workspace.linear_policy.deflation_capacity);
         EONSIM_PETSC(KSPGetPC(ksp,&pc));
+    }
+    // A stationary first step may defer all FieldSplit setup. Install only
+    // after its final KSPSetFromOptions, otherwise it would undo our method.
+    if(!workspace.outer_configured&&(!(schur||semantic)||workspace.pc_configured)) {
+        configure_outer_fgmres(ksp,workspace.verify_true_residual&&!workspace.matrix_free&&
+            !diagnostics.postsolve_gate&&!workspace.linear_policy.deflation_capacity);
+        workspace.outer_configured=true;
     }
     if(workspace.matrix_free||(workspace.verify_true_residual&&!diagnostics.postsolve_gate)) {
         // Recipe setup can call KSPSetFromOptions, so wrap only its final
