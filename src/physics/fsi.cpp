@@ -294,6 +294,14 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
         for(std::size_t n=0;n<mesh.nodes.size();++n) {
             const auto& tags=mesh.node_boundary_tags[n];
             const auto has=[&](int t){return std::find(tags.begin(),tags.end(),t)!=tags.end();};
+            // The wall and mesh start at rest. An interface velocity would
+            // otherwise seed a shared reduced slot but only one physical field.
+            if(!initial.empty()) for(int c=0;c<3;++c) if(initial[n][c]!=0.) {
+                if(interface[n]) throw std::runtime_error("FSI initial field conflicts with stationary interface");
+                for(const auto& bc:f.domains.fluid_constraints)
+                    if(has(bc.tag)&&std::find(bc.components.begin(),bc.components.end(),c)!=bc.components.end())
+                        throw std::runtime_error("FSI initial field conflicts with homogeneous constraint");
+            }
             if(!has(f.inlet->tag)) continue;
             if(!node_in_region(mesh,n,f.domains.fluid_region)) throw std::runtime_error("FSI inlet must belong to fluid");
             inlet_nodes[n]=true;
@@ -572,7 +580,7 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
         return local;
     };
     auto signature=fsi_state_signature(mesh,config,Elastic);
-    if(!initial.empty()) collective::local_stage(comm,"FSI initial field signature",[&]{
+    if(!f.initial_field_file.empty()) collective::local_stage(comm,"FSI initial field signature",[&]{
         std::vector<double> values{double(signature>>32),double(signature&0xffffffffULL)};
         values.reserve(2+5*initial.size());
         for(const auto& row:initial) values.insert(values.end(),row.begin(),row.end());

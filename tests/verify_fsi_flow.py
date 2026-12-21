@@ -11,7 +11,7 @@ from verify_fsi_inlet import Runner, error, generate
 
 def verify_initial_field(run):
     cfg = json.loads(generate(run.work, n=3, periodic_flow=True).read_text())
-    cfg['fsi'].update(steps=2, initial_field_file='initial.dat')
+    cfg['fsi'].update(steps=2, initial_field_file='initial.dat', material='nhk_st91')
     mesh = (run.work / 'fluid.msh').read_text().splitlines()
     # Reverse the node order. Only one of the four unconstrained inlet
     # vertices carries flow, unlike the built-in rectangular profile.
@@ -27,6 +27,9 @@ def verify_initial_field(run):
 
     write('initial.dat', rows)
     one, history, _ = run.solve('initial-one', cfg)
+    quad = copy.deepcopy(cfg)
+    quad['fsi']['material'] = 'nhk_quad'
+    run.solve('initial-quad', quad, 2)
     two, _, _ = run.solve('initial-two', cfg, 2)
     assert error(one, two) < 2e-9
     assert abs(history[0]['endpoint_inlet_flow'] - history[0]['target_endpoint_flow']) < 1e-12
@@ -50,7 +53,11 @@ def verify_initial_field(run):
     write('initial.dat', rows)
 
     shifted = [math.nextafter(rows[0][0], 2.), *rows[0][1:]]
+    moving = [r[:3] + [1.] + r[4:] if r[1] == 1 else r for r in rows]
+    clamped = [r[:4] + [1.] + r[5:] if r[1] == 0 else r for r in rows]
     for label, values, message in (
+        ('moving-wall', moving, 'FSI initial field conflicts with stationary interface'),
+        ('clamped', clamped, 'FSI initial field conflicts with homogeneous constraint'),
         ('short', [rows[0][:-1], *rows[1:]], 'Invalid FSI initial field value'),
         ('trailing', [rows[0] + [0.], *rows[1:]], 'Invalid FSI initial field profile'),
         ('negative', [rows[0][:-1] + [-1.], *rows[1:]], 'Invalid FSI initial field profile'),

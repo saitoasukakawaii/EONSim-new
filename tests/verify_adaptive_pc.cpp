@@ -514,6 +514,14 @@ void verify_step_prediction(MPI_Comm comm) {
     check(comm,bad_depth,"Invalid or inconsistent history depth was accepted");
     EONSIM_PETSC(PetscOptionsClearValue(nullptr,"-nonlinear_krylov_history"));
     EONSIM_PETSC(PetscOptionsSetValue(nullptr,"-nonlinear_adaptive_pc","true"));
+    EONSIM_PETSC(PetscOptionsSetValue(nullptr,"-nonlinear_krylov_retain_on_refresh",rank?"true":"invalid"));
+    bool malformed=false;
+    EONSIM_PETSC(PetscPushErrorHandler(PetscReturnErrorHandler,nullptr));
+    try { solve(1,0); } catch(const std::runtime_error& e) {
+        malformed=std::string(e.what()).find("Adaptive PC options")!=std::string::npos;
+    }
+    EONSIM_PETSC(PetscPopErrorHandler());
+    check(comm,malformed,"Malformed retention flag did not fail collectively");
     EONSIM_PETSC(PetscOptionsSetValue(nullptr,"-nonlinear_krylov_retain_on_refresh","true"));
     target[0]=1.; target[1]=1.;
     solve(1,0);
@@ -521,11 +529,21 @@ void verify_step_prediction(MPI_Comm comm) {
     const auto refreshed=solve(2,1);
     check(comm,refreshed.pc_drift_refreshes>0&&refreshed.linear_iterations==0,
           "Numeric PC refresh lost the verified current-J projection");
-    if(rank==0) phases.preconditioner_context={.25};
-    check(comm,solve(3,0).linear_iterations>0,"Changed context retained a correction");
+    if(rank==size-1) phases.preconditioner_context={.25};
+    const auto changed_context=solve(3,0);
+    check(comm,changed_context.linear_iterations>0&&changed_context.pc_context_refreshes>0,
+          "Changed context retained a correction or did not report a refresh");
     phases.preconditioner_context={.125};
     solve(4,0);
     phases.attempt=2; solve(4,0); phases.attempt=1;
+    EONSIM_PETSC(PetscOptionsSetValue(nullptr,"-nonlinear_krylov_history","4"));
+    EONSIM_PETSC(PetscOptionsSetValue(nullptr,"-nonlinear_pc_max_reuse","1"));
+    solve(1,0); solve(2,1);
+    const auto aged=solve(3,1);
+    check(comm,aged.pc_age_refreshes==1&&aged.recycle_vectors==3&&aged.linear_iterations==0,
+          "Scheduled refresh discarded verified history");
+    EONSIM_PETSC(PetscOptionsClearValue(nullptr,"-nonlinear_pc_max_reuse"));
+    EONSIM_PETSC(PetscOptionsClearValue(nullptr,"-nonlinear_krylov_history"));
     EONSIM_PETSC(PetscOptionsClearValue(nullptr,"-nonlinear_adaptive_pc"));
     bool incompatible=false;
     try { solve(5,0); } catch(const std::runtime_error& e) {

@@ -1,4 +1,5 @@
 #include "adaptive_pc.hpp"
+#include "../../core/collective_stage.hpp"
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -69,14 +70,16 @@ void AdaptivePcState::initialize(MPI_Comm comm,Mat matrix,bool eligible,KSP solv
     lu_reuse=verified_lu;
     PetscBool requested=lu_reuse?PETSC_TRUE:PETSC_FALSE;
     PetscBool retain=PETSC_FALSE,predict=PETSC_FALSE;
-    EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-nonlinear_krylov_retain_on_refresh",&retain,nullptr));
-    if(retain) EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-nonlinear_krylov_predict",&predict,nullptr));
-    if(lu_reuse) maximum_reuse=16;
-    EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-nonlinear_adaptive_pc",&requested,nullptr));
-    EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-nonlinear_pc_max_reuse",&maximum_reuse,nullptr));
-    EONSIM_PETSC(PetscOptionsGetReal(nullptr,nullptr,"-nonlinear_pc_change_tolerance",&change_tolerance,nullptr));
-    EONSIM_PETSC(PetscOptionsGetReal(nullptr,nullptr,"-nonlinear_pc_iteration_growth",&iteration_growth,nullptr));
-    EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-nonlinear_pc_probe_interval",&probe_interval,nullptr));
+    collective::local_stage(comm,"Adaptive PC options",[&]{
+        EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-nonlinear_krylov_retain_on_refresh",&retain,nullptr));
+        if(retain) EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-nonlinear_krylov_predict",&predict,nullptr));
+        if(lu_reuse) maximum_reuse=16;
+        EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-nonlinear_adaptive_pc",&requested,nullptr));
+        EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-nonlinear_pc_max_reuse",&maximum_reuse,nullptr));
+        EONSIM_PETSC(PetscOptionsGetReal(nullptr,nullptr,"-nonlinear_pc_change_tolerance",&change_tolerance,nullptr));
+        EONSIM_PETSC(PetscOptionsGetReal(nullptr,nullptr,"-nonlinear_pc_iteration_growth",&iteration_growth,nullptr));
+        EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-nonlinear_pc_probe_interval",&probe_interval,nullptr));
+    });
     KSPType type=nullptr; EONSIM_PETSC(KSPGetType(solver,&type));
     const double settings[]={static_cast<double>(requested),static_cast<double>(maximum_reuse),
         change_tolerance,iteration_growth,static_cast<double>(probe_interval),double(retain),double(predict)};
@@ -184,12 +187,12 @@ bool AdaptivePcState::decide(Mat matrix) {
     // A numeric P refresh need not invalidate verified correction vectors.
     // Forced resets, changed time coefficients or a failure on any rank do.
     double local[]={drift,double(mandatory),double(sample_error!=PETSC_SUCCESS),
-                    double(!ready||force||context_trigger)},global[4]{};
-    if(MPI_Allreduce(local,global,4,MPI_DOUBLE,MPI_MAX,PetscObjectComm(reinterpret_cast<PetscObject>(matrix)))!=MPI_SUCCESS)
+                    double(!ready||force),double(context_trigger)},global[5]{};
+    if(MPI_Allreduce(local,global,5,MPI_DOUBLE,MPI_MAX,PetscObjectComm(reinterpret_cast<PetscObject>(matrix)))!=MPI_SUCCESS)
         throw std::runtime_error("Adaptive PC drift reduction failed");
     if(global[2])throw std::runtime_error("Adaptive PC could not read assembled AIJ coefficients");
     const bool rebuild=global[1]!=0||global[0]>change_tolerance;
-    reset_history=!retain_history||global[3]!=0;
+    reset_history=!retain_history||global[3]!=0||global[4]!=0;
     if(rebuild) {
         if(cpu_aij) {
             reference_diagonal.swap(current_diagonal);
@@ -203,7 +206,7 @@ bool AdaptivePcState::decide(Mat matrix) {
         if(ready&&global[0]>change_tolerance) ++drift_rebuilds;
         if(ready&&age>=maximum_reuse) ++age_rebuilds;
         if(iteration_trigger) ++iteration_rebuilds;
-        if(context_trigger) ++context_rebuilds;
+        if(global[4]!=0) ++context_rebuilds;
         ++rebuilds;
         age=0; force=false; iteration_trigger=false; context_trigger=false;
     } else ++reuses;

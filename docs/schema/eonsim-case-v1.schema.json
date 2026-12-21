@@ -2782,6 +2782,13 @@
       "additionalProperties": false,
       "allOf": [
         {
+          "if": {"required": ["initial_field_file"]},
+          "then": {
+            "required": ["inlet"],
+            "properties": {"inlet": {"required": ["flow_rate"]}}
+          }
+        },
+        {
           "if": {
             "required": ["svfsi_grad_div"],
             "properties": {"svfsi_grad_div": {"const": true}}
