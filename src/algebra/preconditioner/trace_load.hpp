@@ -110,6 +110,9 @@ inline void bind(MPI_Comm comm,KSP solver,Mat matrix,const PcBlock& root,Mat loa
     EONSIM_PETSC(PCCreate(comm,shell.put()));
     EONSIM_PETSC(PCSetType(shell.get(),PCSHELL));
     EONSIM_PETSC(PCSetOperators(shell.get(),matrix,matrix));
+    // Keep the live physical split visible to read-only solver diagnostics.
+    EONSIM_PETSC(PetscObjectCompose(reinterpret_cast<PetscObject>(shell.get()),trace_fields_key,
+        reinterpret_cast<PetscObject>(split)));
     EONSIM_PETSC(PCShellSetContext(shell.get(),state.get()));
     EONSIM_PETSC(PCShellSetDestroy(shell.get(),destroy));
     state.release();

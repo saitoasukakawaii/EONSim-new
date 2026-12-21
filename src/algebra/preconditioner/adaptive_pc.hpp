@@ -5,6 +5,7 @@
 namespace eonsim::nonlinear_detail {
 struct AdaptivePcState {
     bool enabled=false,ready=false,force=true,pending=false,pending_rebuild=false,failed_reuse=false;
+    bool retain_history=false,reset_history=true;
     bool lu_reuse=false;
     PetscInt maximum_reuse=4,probe_interval=1,age=0,reference_iterations=0;
     PetscInt rebuilds=0,reuses=0,drift_rebuilds=0,age_rebuilds=0,iteration_rebuilds=0,context_rebuilds=0;

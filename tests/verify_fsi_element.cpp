@@ -1014,13 +1014,32 @@ int main(int argc,char** argv) {
         cell.residual_vms=true;
         Tet4Ale::State<double> x{};
         for(int i=0;i<Tet4Ale::dofs;++i) x[i]=.04*std::sin(.41*i);
-        const auto j=fsi_element_tangent(cell,x),fd=fsi_element_tangent_fd(cell,x);
-        verify_action_columns(cell,x,j);
+        const auto verify_vms=[&](const Tet4Ale::State<double>& state) {
+            const auto assembled=fsi_element(cell,state);
+            const auto scalar=fsi_element_residual(cell,state);
+            for(int i=0;i<Tet4Ale::dofs;++i)
+                if(!(std::abs(assembled.residual[i]-scalar[i])<1.e-12*(1+std::abs(scalar[i]))))
+                    throw std::runtime_error("Assembled VMS residual differs from scalar evaluation");
+            // The direct Jv uses one independent AD direction for each column.
+            verify_action_columns(cell,state,assembled.tangent);
+            return assembled.tangent;
+        };
+        const auto j=verify_vms(x),fd=fsi_element_tangent_fd(cell,x);
         if(fsi_element_reduced_preconditioner(cell,x).tangent!=j)
             throw std::runtime_error("Residual VMS must retain all pressure and ALE columns");
         for(std::size_t i=0;i<j.size();++i)
             if(!(std::abs(j[i]-fd[i])<2e-7*(1+std::abs(j[i]))))
                 throw std::runtime_error("Residual VMS derivative differs from finite differences");
+        verify_vms({}); // Vanishing subgrid velocity disables tau_B and its derivative.
+        cell.node_mesh_dt={.011,.031,.041,.017};
+        cell.backflow_stabilization=.2;
+        cell.inlet_faces={{0,1,2}};
+        cell.rcr_backflow_faces={{0,1,3}};
+        for(int a=0;a<4;++a) for(int c=0;c<3;++c) {
+            cell.previous_fluid[Tet4Flow::dof(a,c)]=.02*(a-c);
+            cell.previous_mesh[a][c]=x[Tet4Ale::dof(a,Tet4Ale::mesh_offset+c)]+.001*(a+c+1);
+        }
+        verify_vms(x); // Nonzero passive history and mixed wall/interior mesh rates.
     }
     verify_mixed_mesh_transport();
     verify_zero_relative_transport_tangent();

@@ -613,6 +613,7 @@ NonlinearResult NonlinearSystem::solve(const SolverConfig& config,
         std::ostringstream effective;
         if(workspace.linear_policy.krylov_predict)
             effective<<" krylov_predict=1 krylov_history="<<workspace.linear_policy.prediction_depth;
+        if(workspace.adaptive_pc.retain_history) effective<<" krylov_retain_on_refresh=1";
         if(workspace.linear_policy.predict_newton)
             effective<<std::setprecision(17)<<" predict_newton="<<workspace.linear_policy.predict_newton
                 <<" predict_rhs_norm="<<workspace.linear_policy.prediction_rhs

@@ -11,6 +11,7 @@ struct FsiCellAssembly {
     FsiCellComponents active;
     std::size_t offset,coo_begin,coo_end;
     bool compact_aij=true;
+    bool has_mesh_trace=false; ///< Topological mask only. The actual time factor changes on retry.
     std::size_t residual_begin=0,residual_end=0;
 };
 

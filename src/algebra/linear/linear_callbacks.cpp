@@ -157,7 +157,8 @@ PetscErrorCode linear_begin(KSP ksp,Vec b,Vec x,void* pointer)
         if(!d.evidence_prefix.empty()&&d.step<1)
             throw std::runtime_error("Linear evidence requires a positive physical step number");
         if(d.policy&&(d.policy->predict_newton||d.policy->krylov_predict)) {
-            if(d.adaptive_pc&&d.adaptive_pc->enabled&&d.adaptive_pc->pending_rebuild)
+            if(d.adaptive_pc&&d.adaptive_pc->enabled&&d.adaptive_pc->pending_rebuild&&
+               (!d.policy->krylov_predict||d.adaptive_pc->reset_history))
                 d.policy->invalidate_prediction();
             PetscInt index=0;
             EONSIM_PETSC(SNESGetIterationNumber(d.snes,&index));

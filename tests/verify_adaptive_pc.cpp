@@ -513,6 +513,26 @@ void verify_step_prediction(MPI_Comm comm) {
     }
     check(comm,bad_depth,"Invalid or inconsistent history depth was accepted");
     EONSIM_PETSC(PetscOptionsClearValue(nullptr,"-nonlinear_krylov_history"));
+    EONSIM_PETSC(PetscOptionsSetValue(nullptr,"-nonlinear_adaptive_pc","true"));
+    EONSIM_PETSC(PetscOptionsSetValue(nullptr,"-nonlinear_krylov_retain_on_refresh","true"));
+    target[0]=1.; target[1]=1.;
+    solve(1,0);
+    diag[0]*=3.;
+    const auto refreshed=solve(2,1);
+    check(comm,refreshed.pc_drift_refreshes>0&&refreshed.linear_iterations==0,
+          "Numeric PC refresh lost the verified current-J projection");
+    if(rank==0) phases.preconditioner_context={.25};
+    check(comm,solve(3,0).linear_iterations>0,"Changed context retained a correction");
+    phases.preconditioner_context={.125};
+    solve(4,0);
+    phases.attempt=2; solve(4,0); phases.attempt=1;
+    EONSIM_PETSC(PetscOptionsClearValue(nullptr,"-nonlinear_adaptive_pc"));
+    bool incompatible=false;
+    try { solve(5,0); } catch(const std::runtime_error& e) {
+        incompatible=std::string(e.what()).find("-nonlinear_krylov_retain_on_refresh requires")!=std::string::npos;
+    }
+    check(comm,incompatible,"Retaining history without adaptive PC was accepted");
+    EONSIM_PETSC(PetscOptionsClearValue(nullptr,"-nonlinear_krylov_retain_on_refresh"));
     EONSIM_PETSC(PetscOptionsSetValue(nullptr,"-nonlinear_true_residual","false"));
     bool blocked=false;
     try { solve(5,0); } catch(const std::runtime_error& e) {

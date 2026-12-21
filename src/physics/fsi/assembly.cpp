@@ -129,6 +129,25 @@ void FsiStepAssembly<Elastic>::local_residual(std::size_t e,const std::vector<do
     });
 }
 
+namespace {
+// Runs already preserve contribution order. Specialize once per cell so interior
+// elements need no trace check in the loop over contiguous row segments.
+template<bool HasTrace>
+void add_tangent_runs(const FsiAssemblyPlan& plan,const FsiCellAssembly& cell,
+                      const double* tangent,double* values,double mesh_dt) {
+    for(std::size_t k=cell.coo_begin;k<cell.coo_end;++k) {
+        const auto& run=plan.runs[k];
+        const auto* source=tangent+run.source;
+        auto* target=values+run.target;
+        if(HasTrace&&run.trace) {
+            for(int i=0;i<run.length;++i) target[i]+=source[i]*mesh_dt;
+        } else {
+            for(int i=0;i<run.length;++i) target[i]+=source[i];
+        }
+    }
+}
+}
+
 template<bool Elastic>
 void FsiStepAssembly<Elastic>::assemble_phase(const std::vector<double>& x,Vec r,Mat j,
     const std::vector<std::size_t>* cells,bool owned_phase) {
@@ -147,16 +166,14 @@ void FsiStepAssembly<Elastic>::assemble_phase(const std::vector<double>& x,Vec r
     auto* residual_values=system.residual_coo_values();
     const auto pack_tangent=[&](const FsiCellAssembly& cell,const double* tangent) {
         if(assembly_plan.run_scatter) {
-            for(std::size_t k=cell.coo_begin;k<cell.coo_end;++k) {
-                const auto& run=assembly_plan.runs[k];
-                const auto* source=tangent+run.source;
-                auto* target=coo_values+run.target;
-                if(run.trace) {
-                    for(int i=0;i<run.length;++i) target[i]+=source[i]*mesh_dt;
-                } else {
-                    for(int i=0;i<run.length;++i) target[i]+=source[i];
-                }
-            }
+            if(cell.has_mesh_trace) add_tangent_runs<true>(assembly_plan,cell,tangent,coo_values,mesh_dt);
+            else add_tangent_runs<false>(assembly_plan,cell,tangent,coo_values,mesh_dt);
+            return;
+        }
+        // Projection weights are independent of the ALE trace mask.
+        if(!cell.has_mesh_trace&&!assembly_plan.weighted) {
+            for(std::size_t k=cell.coo_begin;k<cell.coo_end;++k)
+                coo_values[assembly_plan.value_slots[k]]+=tangent[assembly_plan.tangent_slots[k]];
             return;
         }
         const int nd=cell.active.dofs();
@@ -177,6 +194,7 @@ void FsiStepAssembly<Elastic>::assemble_phase(const std::vector<double>& x,Vec r
         }
     };
     const auto insert_cell=[&](const FsiCellAssembly& cell,const double* residual,double* tangent) {
+        if(options.residual_coo&&(!j||coo_jacobian)) return;
         const int nd=cell.active.dofs();
         if(assembly_plan.weighted) {
             for(int row=0;row<nd;++row)assembly_plan.maps[cell.offset+row].test([&](PetscInt rrow,double rw) {
