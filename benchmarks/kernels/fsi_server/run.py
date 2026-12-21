@@ -25,6 +25,11 @@ def run():
     parser.add_argument('--overlap', type=int, choices=range(4))
     parser.add_argument('--reuse', type=int, default=12)
     parser.add_argument('--inspect-pc', action='store_true')
+    parser.add_argument('--block-trace', action='store_true',
+                        help='record nested solver events in one stderr log per MPI rank')
+    parser.add_argument('--recycle-block', choices=('solid', 'mesh'),
+                        help='test Fischer projection on this child instead of a zero-start PREONLY apply')
+    parser.add_argument('--inner-step', choices=('richardson', 'gmres'), default='richardson')
     parser.add_argument('--profile', type=Path)
     args = parser.parse_args()
     if args.steps < 1 or args.reuse < 1:
@@ -56,6 +61,18 @@ def run():
         opts['-nonlinear_krylov_retain_on_refresh'] = 'true'
     if args.overlap is not None:
         opts['-fieldsplit_solid_pc_asm_overlap'] = str(args.overlap)
+    if args.recycle_block:
+        if opts.get('-ksp_type') != 'fgmres' or opts.get('-nonlinear_true_residual') != 'true':
+            parser.error('block projection requires outer FGMRES with true residual checks')
+        prefix = '-fieldsplit_' + args.recycle_block + '_ksp_'
+        if any(key.startswith(prefix) for key in opts):
+            parser.error('profile already configures the selected child KSP')
+        # This budget is for one approximate inverse application. The outer
+        # residual and Newton stopping criteria still use the original problem.
+        opts.update({prefix+'type': args.inner_step, prefix+'norm_type': 'none', prefix+'max_it': '1',
+                     prefix+'guess_type': 'fischer', prefix+'guess_fischer_model': '1,4'})
+        if args.inner_step == 'gmres':
+            opts[prefix+'convergence_test'] = 'skip'
     extra = []
     if args.inspect_pc:
         extra += ['-solver_report', '-solver_rank_report']
@@ -64,6 +81,12 @@ def run():
            '-output', str(out/'sol.vtu'), '-skip_petscrc', '-linear_report', '-log_format', 'kv',
            '-log_phases', '-fsi_threads', '1', '-fsi_assembly_report', '-options_left']
     cmd += [word for item in opts.items() for word in item] + extra
+    if args.block_trace:
+        pos = cmd.index(str(exe))
+        cmd[pos:pos] = [
+            'bash', '-c', 'dir=$1; shift; exec "$@" 2>"$dir/rank.$OMPI_COMM_WORLD_RANK.log"',
+            'trace', str(out)]
+        cmd += ['-pc_block_trace', 'true', '-log_view', ':' + str(out/'petsc.log')]
     env = dict(os.environ, OMP_NUM_THREADS='1', MKL_NUM_THREADS='1', OPENBLAS_NUM_THREADS='1')
     meta = dict(command=cmd, exe_sha256=hashlib.sha256(exe.read_bytes()).hexdigest(),
                 job=env.get('SLURM_JOB_ID'), host=os.uname().nodename, size=args.size, steps=args.steps)
@@ -108,6 +131,8 @@ def run():
     if int(fields['steps']) != args.steps or int(fields['rejected']) or fields['aggregation'] != 'max_rank':
         raise SystemExit('unexpected trajectory')
     print(totals[0], flush=True)
+    if args.block_trace and len(list(out.glob('rank.*.log'))) != np:
+        raise SystemExit('missing MPI trace files')
 
 
 if __name__ == '__main__':
