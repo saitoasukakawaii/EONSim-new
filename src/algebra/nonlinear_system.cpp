@@ -614,6 +614,11 @@ NonlinearResult NonlinearSystem::solve(const SolverConfig& config,
         if(workspace.linear_policy.krylov_predict)
             effective<<" krylov_predict=1 krylov_history="<<workspace.linear_policy.prediction_depth;
         if(workspace.linear_policy.batched_prediction) effective<<" krylov_batched=1";
+        if(workspace.linear_policy.spmm_prediction)
+            effective<<" krylov_spmm=1 krylov_spmm_calls="<<workspace.linear_policy.spmm_calls;
+        if(workspace.linear_policy.gram_prediction)
+            effective<<" krylov_gram_batches="<<workspace.linear_policy.gram_batches
+                     <<" krylov_gram_fallbacks="<<workspace.linear_policy.gram_fallbacks;
         if(workspace.linear_policy.prediction_ordinals!=2)
             effective<<" krylov_ordinals="<<workspace.linear_policy.prediction_ordinals;
         if(workspace.adaptive_pc.retain_history) effective<<" krylov_retain_on_refresh=1";

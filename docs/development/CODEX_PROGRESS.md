@@ -1,5 +1,9 @@
 # EONSim Codex Development Progress
 
+## 2026-12-21 | FSI 的通信、批量投影与子块成本
+
+在 `8042795` 和 `0e08db9` 接入 PIPEFGMRES、H4 合并归约与四列乘法、稀疏 ALE 耦合和局部 ICC 层调度。新增开关默认关闭。两种网格的最快百步均值分别从 38.19 s 降至 36.60 s、从 375.49 s 降至 346.34 s。保留普通 FGMRES 和单线程 ICC。复现配置位于 `benchmarks/kernels/fsi_server/{34,257}-ca.opts`，详见[本轮数据](../../website/drafts/fsi-communication-kernels.md)。
+
 ## 2026-12-21 | FSI 子块 GCRO-DR 与冻结谐 Ritz 校正
 
 在 `183040a` 为结构和 ALE 增加独立的多步内解配置、谐 Ritz 采样、GCRO-DR 训练与冻结融合校正。新增选项默认关闭。完成 79 组筛选与 16 组百步实测。两种规模最快的实测方案均保留 H4 与 PREONLY 子块，34 万和 257 万单元各两轮平均为 37.99 s 和 373.91 s。见[完整对照](../../website/drafts/fsi-inner-recycling.md)。

@@ -102,6 +102,47 @@ python3 "$d/run.py" 34 "$exe" build/34/metric.json build/34/parts64 build/recycl
 
 对子块投影做消融时，将 `-fieldsplit_mesh_ksp_type gmres`、`-fieldsplit_mesh_ksp_max_it 1`、`-fieldsplit_mesh_ksp_norm_type none` 和 `-fieldsplit_mesh_ksp_convergence_test skip` 各写一行追加到新的紧凑配置副本，去掉 `--recycle-block` 和 `--inner-step`。这样只关闭局部历史，保留相同的一步内层求解。压力块使用用户指定的 Schur 近似，要求 PREONLY，本试验未切换压力 KSP。
 
+## 通信、批量投影和分块传递试验
+
+本轮从 `6debe7d` 的 H4 配置出发，对照使用 `34-blocks.opts`、`257-blocks.opts`。分别用 `34-ca.opts`、`257-ca.opts` 作为 `--tuning` 即可复现实测推荐组合。它们包含需要保留的 blocks 设置，均叠加在同网格原始 `.opts` 上。使用同一分区、独立目录，每条命令单独占用节点。
+
+| 输入 | 推荐配置 | 压力 BoomerAMG | ALE | 100 步整体均值 |
+| --- | --- | --- | --- | ---: |
+| 336,428 单元 | 64 进程，`34-ca.opts` | 关闭 CF 松弛排序，最粗层大小上限 32 | ASM + ICC(1) | 36.60 s |
+| 2,575,978 单元 | 128 进程，`257-ca.opts` | 关闭 CF 松弛排序，激进粗化 3 层 | 三分量 AMG，激进粗化 2 层 | 346.34 s |
+
+这两套配置均保留普通 FGMRES、H4 和每进程一个线程。目标是缩短相同精度要求下的百步总时间。流水线和 ICC 层调度可单独试验，当前两套配置均未启用。数据、误差和逐轮波动见[试验记录](../../../website/drafts/fsi-communication-kernels.md)。
+
+```bash
+d=benchmarks/kernels/fsi_server
+python3 "$d/run.py" 34 "$exe" build/34/metric.json build/34/parts64 build/ca34 \
+  --steps 100 --ranks 64 --history 4 --retain --overlap 2 --reuse 12 --block-trace --tuning "$d/34-ca.opts"
+python3 "$d/run.py" 257 "$exe" build/257/metric.json build/257/parts128 build/ca257 \
+  --steps 100 --ranks 128 --history 4 --retain --overlap 1 --reuse 12 --block-trace --tuning "$d/257-ca.opts"
+python3 "$d/blocks.py" build/ca34 build/ca257 --steps-csv build/ca-steps.csv > build/ca-times.csv
+```
+
+若两套基线目录分别为 `build/base34` 和 `build/base257`，核对 100 步的出口时程和末步完整场可执行
+
+```bash
+python3 "$d/compare_fields.py" build/base34 build/ca34 --ranks 64 --steps 100 --interval 100 > build/check34.json
+python3 "$d/compare_fields.py" build/base257 build/ca257 --ranks 128 --steps 100 --interval 100 > build/check257.json
+```
+
+下列开关可分开在各网格的调参文件副本中设置。所有新算法默认关闭。
+
+| 选项 | 语义与边界 |
+| --- | --- |
+| `-ksp_type pipefgmres` | 在真残差校验下允许流水线 FGMRES 使用 H4。使用右预条件，保持未预条件残差范数。可用 `-ksp_pipefgmres_shift` 指定偏移量，默认 1。外层 `-nonlinear_krylov_deflation` 仍要求普通 FGMRES。 |
+| `-nonlinear_krylov_spmm true` | 在批量预测下，四个已填满的方向共同读取当次 CPU AIJ 数值，用一次 PetscSF 广播发送四列远程分量。列数或布局不符就回到逐列 MatMult。 |
+| `-nonlinear_krylov_gram true` | 在批量预测下，将方向像与右端项的 Gram 内积合并归约。对角归一化后求解小型 Cholesky 系统。退化、非有限或验证不改善则回退到两遍正交化。最终仍要独立核对原方程真残差。 |
+| `-pc_trace_sparse true` | 要求紧凑 nodal_trace。在每次预条件器刷新时精确检查 ALE 行与流体列间的耦合。零块可直接读结构解，出现非零则恢复完整乘法。 |
+| `-eon_icc_threads N` | 对所有使用 eon_icc 的局部因子启用并行层调度。线程数大于 1 需要 OpenMP，且 MPI 线程等级至少为 `MPI_THREAD_FUNNELED`。可用 `-eon_icc_report true` 在诊断轮核对线程组、层数及与原生回代的偏差。 |
+
+`run.py --icc-threads 2` 为每个进程保留两个物理核，适合 64 进程、128 核的节点。也可使用 32 进程、每进程 4 核。128 进程占满物理核时每进程只用一个线程。BLAS 和单元装配在这些实验中仍为单线程。多线程会增加转置存储和层间同步，应按实际因子宽度复测。
+
+开启求解报告时，`krylov_spmm_calls` 只计真正融合的四列乘法，`krylov_gram_batches` 和 `krylov_gram_fallbacks` 分别记录 Gram 批次和回退数。流水线每个周期需要预先应用预条件器，因此 `blocks.py` 按实测 `outer_pc_calls` 核对子块调用次数，分别保留外层迭代与预条件器工作量。
+
 ## 多步内层和冻结谐 Ritz 子空间
 
 以 `34.opts` 叠加 `34-blocks.opts`、`257.opts` 叠加 `257-blocks.opts` 为本轮 H4 对照。下例仅指定新子块选项，仍由右预条件外层 FGMRES 和原方程真残差决定是否接受修正。每次启动写到新目录。两套固定分区均使用单线程计算。

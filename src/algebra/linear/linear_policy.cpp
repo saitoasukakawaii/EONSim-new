@@ -1,5 +1,6 @@
 #include "../../core/collective_stage.hpp"
 #include "linear_policy.hpp"
+#include "history_gram.hpp"
 #include "eonsim/deflated_fgmres.hpp"
 #include <algorithm>
 #include <array>
@@ -20,12 +21,17 @@ bool LinearPolicy::active() const { return inexact||capacity>0||deflation_capaci
 
 void LinearPolicy::initialize(MPI_Comm comm,KSP ksp,Vec prototype,bool eligible,bool prediction_eligible) {
     PetscBool requested=PETSC_FALSE,predict=PETSC_FALSE,depth_set=PETSC_FALSE;
-    PetscBool batched=PETSC_FALSE,ordinals_set=PETSC_FALSE;
+    PetscBool batched=PETSC_FALSE,ordinals_set=PETSC_FALSE,spmm=PETSC_FALSE,gram=PETSC_FALSE;
+    KSPType type=nullptr;
     collective::local_stage(comm,"Krylov policy options",[&] {
+        EONSIM_PETSC(KSPGetType(ksp,&type));
         EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-nonlinear_krylov_predict",&predict,nullptr));
         EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-nonlinear_krylov_history",&prediction_depth,&depth_set));
         if(!depth_set) prediction_depth=2;
         EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-nonlinear_krylov_batched",&batched,nullptr));
+        EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-nonlinear_krylov_spmm",&spmm,nullptr));
+        EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-nonlinear_krylov_gram",&gram,nullptr));
+        if(spmm) spmm_prediction=std::make_unique<HistoryProduct>();
         EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-nonlinear_krylov_ordinals",&prediction_ordinals,&ordinals_set));
         EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-nonlinear_inexact_newton",&requested,nullptr));
         EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-nonlinear_step_predict_newton",&predict_newton,nullptr));
@@ -41,7 +47,8 @@ void LinearPolicy::initialize(MPI_Comm comm,KSP ksp,Vec prototype,bool eligible,
     const double values[]={double(requested),double(capacity),initial_eta,maximum_eta,gamma,alpha,
                            double(deflation_capacity),double(predict_newton),double(history_depth),
                            double(predict),double(prediction_depth),double(depth_set),
-                           double(batched),double(prediction_ordinals),double(ordinals_set)};
+                           double(batched),double(prediction_ordinals),double(ordinals_set),double(spmm),
+                           double(type&&std::strcmp(type,KSPPIPEFGMRES)==0),double(gram)};
     constexpr int n=sizeof(values)/sizeof(values[0]);
     double low[n]{},high[n]{};
     collective::check(comm,MPI_Allreduce(values,low,n,MPI_DOUBLE,MPI_MIN,comm));
@@ -52,8 +59,12 @@ void LinearPolicy::initialize(MPI_Comm comm,KSP ksp,Vec prototype,bool eligible,
         throw std::runtime_error("-nonlinear_krylov_batched requires consistent Krylov prediction");
     if(low[13]!=high[13]||low[13]<1||high[13]>max_ordinals||(high[14]&&!low[9]))
         throw std::runtime_error("-nonlinear_krylov_ordinals requires -nonlinear_krylov_predict and a consistent count in 1..4");
-    KSPType type=nullptr; PetscBool scaled=PETSC_FALSE,nonzero=PETSC_FALSE,knoll=PETSC_FALSE;
-    EONSIM_PETSC(KSPGetType(ksp,&type)); EONSIM_PETSC(KSPGetDiagonalScale(ksp,&scaled));
+    if(low[15]!=high[15]||(high[15]&&!low[12]))
+        throw std::runtime_error("-nonlinear_krylov_spmm requires consistent batched Krylov prediction");
+    if(low[17]!=high[17]||(high[17]&&!low[12]))
+        throw std::runtime_error("-nonlinear_krylov_gram requires consistent batched Krylov prediction");
+    PetscBool scaled=PETSC_FALSE,nonzero=PETSC_FALSE,knoll=PETSC_FALSE;
+    EONSIM_PETSC(KSPGetDiagonalScale(ksp,&scaled));
     EONSIM_PETSC(KSPGetInitialGuessNonzero(ksp,&nonzero)); EONSIM_PETSC(KSPGetInitialGuessKnoll(ksp,&knoll));
     bool other_guess=false;
     for(const char* name:{"-ksp_guess_type","-ksp_fischer_guess"}) {
@@ -72,16 +83,17 @@ void LinearPolicy::initialize(MPI_Comm comm,KSP ksp,Vec prototype,bool eligible,
         (prediction_eligible&&!requested&&!capacity&&!deflation_capacity));
     if(requested) valid=valid&&base_rtol>0&&base_rtol<=initial_eta;
     if(predict) valid=valid&&prediction_eligible&&!requested&&!capacity&&!deflation_capacity&&!predict_newton&&
-        std::strcmp(type,KSPFGMRES)==0;
+        low[16]==high[16];
     if(capacity||deflation_capacity||predict_newton||predict) valid=valid&&!nonzero&&!knoll&&!other_guess;
     int invalid=!valid,any=0; collective::check(comm,MPI_Allreduce(&invalid,&any,1,MPI_INT,MPI_MAX,comm));
-    if(any&&high[9]) throw std::runtime_error("-nonlinear_krylov_predict requires fresh assembled FGMRES, original-residual verification, identical options and no competing forcing or guess");
+    if(any&&high[9]) throw std::runtime_error("-nonlinear_krylov_predict requires fresh assembled FGMRES or PIPEFGMRES, original-residual verification, identical options and no competing forcing or guess");
     if(any&&(high[8]!=1||low[8]!=1)) throw std::runtime_error("History depth two requires a consistent eligible step predictor");
     if(any&&(high[7]!=0||low[7]!=0)) throw std::runtime_error("Step prediction requires one consistent positive Newton index, fresh assembled unscaled flexible GMRES with original-residual verification and no competing forcing/guess");
     if(any) throw std::runtime_error("Inexact Newton/recycling requires ordinary fresh Newton, flexible GMRES, identical bounded forcing options, no diagonal scaling or conflicting initial-guess policy; deflation requires fgmres and cannot combine with correction warm starts");
     inexact=requested;
     krylov_predict=predict;
     batched_prediction=batched;
+    gram_prediction=gram;
     if(active()) EONSIM_PETSC(VecDuplicate(prototype,residual.put()));
 }
 
@@ -93,6 +105,7 @@ void LinearPolicy::reset_forcing(KSP ksp) {
 
 void LinearPolicy::begin_solve(KSP ksp) {
     forcing_solves=projections=dot_batches=dot_products=vector_creations=0; seconds=0;
+    gram_batches=gram_fallbacks=spmm_calls=0;
     if(krylov_predict) for(auto& slot:recent) {
         if(!slot.updated) slot.count=0; // No correction at this ordinal in the previous solve.
         slot.updated=false;
@@ -282,18 +295,29 @@ void LinearPolicy::project_batched(KSP ksp,Vec b,Vec x,const Recent& slot) {
     Mat a=nullptr;
     EONSIM_PETSC(KSPGetOperators(ksp,&a,nullptr));
     EONSIM_PETSC(VecSet(x,0.));
-    Vec q[max_history]{},d[max_history]{};
+    Vec q[max_history]{},d[max_history]{},ad[max_history]{};
     PetscScalar r[max_history][max_history]{},weights[max_history]{};
     PetscInt used=0;
     PetscReal rhs=0;
     for(PetscInt i=0;i<slot.count;++i) {
-        if(static_cast<std::size_t>(used)==images.size()) {
+        if(static_cast<std::size_t>(i)==images.size()) {
             images.emplace_back();
             EONSIM_PETSC(VecDuplicate(x,images.back().put()));
             ++vector_creations;
         }
-        Vec v=images[used].get();
-        EONSIM_PETSC(MatMult(a,slot.corrections[i].get(),v));
+        d[i]=slot.corrections[i].get();
+        ad[i]=images[i].get();
+    }
+    if(spmm_prediction&&slot.count==HistoryProduct::width&&spmm_prediction->apply(a,d,ad))
+        ++spmm_calls;
+    else
+        for(PetscInt i=0;i<slot.count;++i) EONSIM_PETSC(MatMult(a,d[i],ad[i]));
+    if(gram_prediction) {
+        if(history_gram(*this,ksp,a,b,x,slot.count,d,ad)) return;
+        ++gram_fallbacks;
+    }
+    for(PetscInt i=0;i<slot.count;++i) {
+        Vec v=ad[i];
         // Batch the original column norm with its first projection, or with
         // the RHS norm on startup. Finish all operations before any rank drop.
         PetscReal original=0;

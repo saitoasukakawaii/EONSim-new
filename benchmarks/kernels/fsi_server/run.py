@@ -64,6 +64,8 @@ def run():
     parser.add_argument('--ranks', type=int, choices=(32, 64, 128))
     parser.add_argument('--overlap', type=int, choices=range(4))
     parser.add_argument('--reuse', type=int, default=12)
+    parser.add_argument('--icc-threads', type=int, choices=(1, 2, 4),
+                        help='reserve this many physical cores per rank for local ICC')
     parser.add_argument('--inspect-pc', action='store_true')
     parser.add_argument('--screen-only', action='store_true',
                         help='keep time series and logs but discard temporary visualization files')
@@ -103,12 +105,21 @@ def run():
     if args.history:
         opts['-nonlinear_krylov_history'] = str(args.history)
     else:
-        for key in ('history', 'ordinals', 'batched', 'retain_on_refresh'):
+        for key in ('history', 'ordinals', 'batched', 'spmm', 'gram', 'retain_on_refresh'):
             opts.pop('-nonlinear_krylov_'+key, None)
     if args.retain:
         opts['-nonlinear_krylov_retain_on_refresh'] = 'true'
     if args.overlap is not None:
         opts['-fieldsplit_solid_pc_asm_overlap'] = str(args.overlap)
+    if args.icc_threads:
+        opts['-eon_icc_threads'] = str(args.icc_threads)
+    threads = int(opts.get('-eon_icc_threads', 1))
+    if threads not in (1, 2, 4) or threads*np > 128:
+        parser.error('ICC needs 1, 2 or 4 cores per rank and at most 128 cores')
+    if threads > 1:
+        if 'eon_icc' not in opts.values():
+            parser.error('ICC threading requires an eon_icc factor')
+        binding += ':PE={}'.format(threads)
     for field, spec in [('solid', args.solid_inner), ('mesh', args.ale_inner)]:
         if spec is None:
             continue
@@ -160,6 +171,8 @@ def run():
             'trace', str(out)]
         cmd += ['-pc_block_trace', 'true', '-log_view', ':' + str(out/'petsc.log')]
     env = dict(os.environ, OMP_NUM_THREADS='1', MKL_NUM_THREADS='1', OPENBLAS_NUM_THREADS='1')
+    if threads > 1:
+        env.update(OMP_DYNAMIC='FALSE', OMP_PLACES='cores', OMP_PROC_BIND='close')
     meta = dict(command=cmd, exe_sha256=hashlib.sha256(exe.read_bytes()).hexdigest(),
                 job=env.get('SLURM_JOB_ID'), host=os.uname().nodename, size=args.size, steps=args.steps,
                 screen_only=args.screen_only)

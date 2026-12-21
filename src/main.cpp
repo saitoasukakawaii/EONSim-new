@@ -404,6 +404,8 @@ int main(int argc, char* argv[])
                          "       [-fsi_coo_runs true|false] [-nonlinear_krylov_predict [-nonlinear_krylov_history 1..6]]\n"
                          "       [-nonlinear_krylov_retain_on_refresh] (with adaptive PC and Krylov prediction)\n"
                          "       [-nonlinear_krylov_batched true|false] [-nonlinear_krylov_ordinals 1..4]\n"
+                         "       [-nonlinear_krylov_spmm true|false] [-nonlinear_krylov_gram true|false]\n"
+                         "       [-pc_trace_sparse true|false] (with compact nodal_trace) [-eon_icc_threads N]\n"
                          "       [-pc_trace_compact true|false] (with nodal_trace)\n"
                          "       [-fieldsplit_{solid,mesh}_frozen_ritz k] [-fieldsplit_{solid,mesh}_frozen_samples m]\n"
                          "       [-fieldsplit_{solid,mesh}_frozen_fused true] [-fieldsplit_{solid,mesh}_frozen_gcrodr true] [-pc_frozen_report true]\n"

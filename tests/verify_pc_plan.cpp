@@ -1,5 +1,6 @@
 #include "../src/algebra/preconditioner/pc_internal.hpp"
 #include "../src/algebra/preconditioner/frozen_space.hpp"
+#include "../src/algebra/preconditioner/trace_load.hpp"
 #include "../src/algebra/preconditioner/packed_icc.hpp"
 #include "../src/algebra/preconditioner/solid_balanced.hpp"
 #include "../src/algebra/solver_diagnostics.hpp"
@@ -1906,6 +1907,86 @@ void verify_gcro_seed(MPI_Comm comm) {
 }
 #endif
 
+void verify_icc_levels(MPI_Comm comm) {
+    using namespace eonsim::pc_detail::packed_icc;
+    // Fifteen three-component nodes form a reduction tree. Sibling panels
+    // share all target rows, so a parallel forward scatter would race.
+    constexpr PetscInt n=46;
+    PetscOwner<Mat,MatDestroy> a;
+    EONSIM_PETSC(MatCreateSeqAIJ(PETSC_COMM_SELF,n,n,12,nullptr,a.put()));
+    const auto set=[&](PetscInt i,PetscInt j) {
+        const auto v=i==j?3.+.01*i:-.03-.001*((i+2*j)%11);
+        EONSIM_PETSC(MatSetValue(a.get(),n-1-i,n-1-j,v,INSERT_VALUES));
+        if(i!=j) EONSIM_PETSC(MatSetValue(a.get(),n-1-j,n-1-i,v,INSERT_VALUES));
+    };
+    for(PetscInt i=0;i<n-1;++i) {
+        const auto node=i/3;
+        for(PetscInt j=i;j<3*(node+1);++j) set(i,j);
+        if(node<14) {
+            const auto parent=8+node/2;
+            for(PetscInt j=3*parent;j<3*(parent+1);++j) set(i,j);
+        } else set(i,n-1);
+    }
+    set(n-1,n-1);
+    EONSIM_PETSC(MatAssemblyBegin(a.get(),MAT_FINAL_ASSEMBLY));
+    EONSIM_PETSC(MatAssemblyEnd(a.get(),MAT_FINAL_ASSEMBLY));
+    PetscOwner<IS,ISDestroy> permutation;
+    EONSIM_PETSC(ISCreateStride(PETSC_COMM_SELF,n,n-1,-1,permutation.put()));
+    MatFactorInfo info;
+    EONSIM_PETSC(MatFactorInfoInitialize(&info));
+    info.fill=1.;
+    std::vector<double> b(n),reference(n),serial(n),actual(n);
+    PetscOwner<Vec,VecDestroy> rhs,ref,x;
+    EONSIM_PETSC(VecCreateSeqWithArray(PETSC_COMM_SELF,1,n,b.data(),rhs.put()));
+    EONSIM_PETSC(VecCreateSeqWithArray(PETSC_COMM_SELF,1,n,reference.data(),ref.put()));
+    EONSIM_PETSC(VecCreateSeqWithArray(PETSC_COMM_SELF,1,n,actual.data(),x.put()));
+    int provided=MPI_THREAD_SINGLE;
+#ifdef _OPENMP
+    check(comm,MPI_Query_thread(&provided)==MPI_SUCCESS,"Cannot query MPI thread support for ICC");
+#endif
+    for(int threads:{1,2,4}) {
+        ScopedOptions options;
+        options.set("-eon_icc_threads",std::to_string(threads));
+        PetscOwner<Mat,MatDestroy> factor;
+        if(threads>1&&provided<MPI_THREAD_FUNNELED) {
+            EONSIM_PETSC(PetscPushErrorHandler(PetscReturnErrorHandler,nullptr));
+            const auto error=create(a.get(),MAT_FACTOR_ICC,factor.put());
+            EONSIM_PETSC(PetscPopErrorHandler());
+            check(comm,error==PETSC_ERR_SUP,"Threaded ICC accepted without OpenMP or MPI thread support");
+            continue;
+        }
+        EONSIM_PETSC(MatGetFactor(a.get(),"eon_icc",MAT_FACTOR_ICC,factor.put()));
+        EONSIM_PETSC(MatICCFactorSymbolic(factor.get(),a.get(),permutation.get(),&info));
+        for(int refresh=0;refresh<2;++refresh) {
+            if(refresh) EONSIM_PETSC(MatShift(a.get(),.17));
+            EONSIM_PETSC(MatCholeskyFactorNumeric(factor.get(),a.get(),&info));
+            Context* ctx=nullptr;
+            EONSIM_PETSC(PetscObjectContainerQuery(reinterpret_cast<PetscObject>(factor.get()),key,&ctx));
+            Operation op=nullptr;
+            EONSIM_PETSC(MatGetOperation(factor.get(),MATOP_SOLVE,&op));
+            check(comm,ctx&&ctx->threads==threads&&op==reinterpret_cast<Operation>(solve),
+                  "Packed ICC failed the native factor probe");
+#ifdef _OPENMP
+            check(comm,threads==1?!ctx->levels:
+                  (ctx->levels&&ctx->levels->forward.offset.size()==6&&ctx->levels->backward.offset.size()==6),
+                  "ICC misidentified the panel graph or scheduled a serial factor");
+            if(threads>1&&!omp_get_dynamic()&&omp_get_thread_limit()>=threads)
+                check(comm,ctx->levels->actual_threads==threads,"ICC probe ran with an unexpected team size");
+#endif
+            for(PetscInt trial=0;trial<8;++trial) {
+                for(PetscInt i=0;i<n;++i) b[i]=std::sin(.135*(i+1)*(trial+1));
+                EONSIM_PETSC(ctx->original(factor.get(),rhs.get(),ref.get()));
+                ctx->serial_apply(b.data(),serial.data());
+                EONSIM_PETSC(MatSolve(factor.get(),rhs.get(),x.get()));
+                bool same=true;
+                for(PetscInt i=0;i<n;++i)
+                    same&=std::abs(actual[i]-reference[i])<1.e-12&&std::abs(actual[i]-serial[i])<1.e-14;
+                check(comm,same,"Threaded ICC differs from native or serial solve of the same factor");
+            }
+        }
+    }
+}
+
 void verify_packed_icc(MPI_Comm comm) {
     using namespace eonsim::pc_detail::packed_icc;
     ScopedOptions options;
@@ -1944,17 +2025,19 @@ void verify_packed_icc(MPI_Comm comm) {
         EONSIM_PETSC(MatGetOperation(factor,MATOP_SOLVE,&op));
         check(comm,op==reinterpret_cast<Operation>(solve),"Packed ICC was not active after factorization");
     }
+    verify_icc_levels(comm);
 }
 #endif
 // Manufactured block identity, no time stepping. Only row 8 is a free trace
 // component. A pressure owner may own no structure rows and conversely.
-void verify_trace_elimination(MPI_Comm comm,int rank,int size,bool compact) {
+void verify_trace_elimination(MPI_Comm comm,int rank,int size,bool compact,bool sparse=false) {
     auto layout=pc_test_layout(rank,size);
     layout.owned_reference_coordinates.assign(layout.owned,{{0.,0.,0.}});
     layout.owned_interface.assign(layout.owned,0);
     ScopedOptions options;
     options.set("-pc_plan_schur_approx","nodal_trace");
     options.set("-pc_trace_compact",compact?"true":"false");
+    options.set("-pc_trace_sparse",sparse?"true":"false");
     options.set("-pc_plan_solid_modes","balanced");
     options.set("-trace_test_fieldsplit_solid_balanced_pc_type","jacobi");
     options.set("-trace_test_fieldsplit_fluid_fieldsplit_velocity_pc_type","jacobi");
@@ -1996,8 +2079,10 @@ void verify_trace_elimination(MPI_Comm comm,int rank,int size,bool compact) {
             // entries, including a coefficient becoming zero on refresh.
             // Its last equation is an untouched constrained identity row.
             if(i==4) {
-                EONSIM_PETSC(MatSetValue(a.get(),4,0,.2,INSERT_VALUES));
-                EONSIM_PETSC(MatSetValue(a.get(),4,7,-.3,INSERT_VALUES));
+                // On the sparse path, only a remote pressure column switches
+                // on at phase 1. The stored graph is identical in all phases.
+                EONSIM_PETSC(MatSetValue(a.get(),4,0,sparse?0.:.2,INSERT_VALUES));
+                EONSIM_PETSC(MatSetValue(a.get(),4,7,sparse&&phase!=1?0.:-.3,INSERT_VALUES));
                 EONSIM_PETSC(MatSetValue(a.get(),4,8,phase==2?0.:.5,INSERT_VALUES));
             }
             if(i==5) EONSIM_PETSC(MatSetValue(a.get(),5,13,-.2*phase,INSERT_VALUES));
@@ -2041,6 +2126,13 @@ void verify_trace_elimination(MPI_Comm comm,int rank,int size,bool compact) {
         EONSIM_PETSC(MatMult(a.get(),exact.get(),rhs.get()));
         EONSIM_PETSC(VecCopy(rhs.get(),saved.get()));
         EONSIM_PETSC(PCApply(pc,rhs.get(),x.get()));
+        if(sparse) {
+            pc_detail::trace_load::State* state=nullptr;
+            EONSIM_PETSC(PCShellGetContext(pc,&state));
+            check(comm,state&&state->compact&&state->compact->solid_only==(phase!=1)&&
+                       (phase||!state->compact->prior.get()),
+                  "sparse trace missed an ALE coupling change or allocated a redundant gather");
+        }
         PetscBool same=PETSC_FALSE;
         EONSIM_PETSC(VecEqual(rhs.get(),saved.get(),&same));
         EONSIM_PETSC(VecAXPY(x.get(),-1.,exact.get()));
@@ -2098,6 +2190,18 @@ void verify_trace_elimination(MPI_Comm comm,int rank,int size,bool compact) {
 
 void verify_malformed_controls(MPI_Comm comm,int rank,int size) {
     const auto layout=pc_test_layout(rank,size);
+    for(int mode=0;mode<(size>1?3:2);++mode) {
+        ScopedOptions options;
+        options.set("-pc_plan_schur_approx","nodal_trace");
+        options.set("-pc_trace_compact",mode?"true":"false");
+        options.set("-pc_trace_sparse",rank==size-1&&mode?(mode==1?"malformed":"false"):"true");
+        EONSIM_PETSC(PetscPushErrorHandler(PetscReturnErrorHandler,nullptr));
+        bool refused=false;
+        try { (void)make_pc_plan(comm,layout,"physics"); }
+        catch(const std::runtime_error& e) {refused=std::string(e.what()).find("-pc_trace_sparse")!=std::string::npos;}
+        EONSIM_PETSC(PetscPopErrorHandler());
+        check(comm,refused,"sparse trace accepted malformed, incompatible or inconsistent controls");
+    }
     for(bool malformed:{false,true}) {
         ScopedOptions options;
         options.set("-pc_trace_compact",malformed&&rank==size-1?"malformed":"true");
@@ -2649,6 +2753,7 @@ void run(MPI_Comm comm) {
     verify_balanced_solid(comm,rank,size);
     verify_trace_elimination(comm,rank,size,false);
     verify_trace_elimination(comm,rank,size,true);
+    verify_trace_elimination(comm,rank,size,true,true);
 #if PETSC_VERSION_GE(3,23,0) && defined(PETSC_USE_REAL_DOUBLE) && !defined(PETSC_USE_COMPLEX)
     verify_frozen_ritz(comm,rank,size,false);
     verify_frozen_ritz(comm,rank,size,true);

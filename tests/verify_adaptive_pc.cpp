@@ -1,5 +1,6 @@
 #include "eonsim/nonlinear_system.hpp"
 #include "eonsim/time_step.hpp"
+#include "../src/algebra/linear/linear_policy.hpp"
 #include "../src/algebra/preconditioner/adaptive_pc.hpp"
 #include <algorithm>
 #include <charconv>
@@ -64,9 +65,31 @@ void verify_aij_probes(MPI_Comm comm,const AlgebraLayout& layout,int rank,int si
     reference.initialize(comm,matrix.get(),true,ksp.get());
     EONSIM_PETSC(PetscOptionsClearValue(nullptr,"-nonlinear_pc_aij_probe"));
     check(comm,fast.cpu_aij&&!reference.cpu_aij,"Adaptive PC probe backend disagreement");
+    nonlinear_detail::HistoryProduct packed;
+    constexpr int width=nonlinear_detail::HistoryProduct::width;
+    PetscOwner<Vec,VecDestroy> input[width],output[width],expected;
+    Vec d[width]{},ad[width]{};
+    for(int k=0;k<width;++k) {
+        EONSIM_PETSC(MatCreateVecs(matrix.get(),input[k].put(),output[k].put()));
+        d[k]=input[k].get();
+        ad[k]=output[k].get();
+        PetscScalar* values=nullptr;
+        EONSIM_PETSC(VecGetArrayWrite(d[k],&values));
+        for(PetscInt i=0;i<n;++i) values[i]=((layout.begin+i+3)*(k+1)%13)-6.;
+        EONSIM_PETSC(VecRestoreArrayWrite(d[k],&values));
+    }
+    EONSIM_PETSC(VecDuplicate(ad[0],expected.put()));
     const auto sample=[&](bool rebuild) {
         EONSIM_PETSC(MatAssemblyBegin(matrix.get(),MAT_FINAL_ASSEMBLY));
         EONSIM_PETSC(MatAssemblyEnd(matrix.get(),MAT_FINAL_ASSEMBLY));
+        check(comm,packed.apply(matrix.get(),d,ad),"CPU AIJ missed the H4 product");
+        for(int k=0;k<width;++k) {
+            EONSIM_PETSC(MatMult(matrix.get(),d[k],expected.get()));
+            EONSIM_PETSC(VecAXPY(expected.get(),-1.,ad[k]));
+            PetscReal error=0;
+            EONSIM_PETSC(VecNorm(expected.get(),NORM_INFINITY,&error));
+            check(comm,error<1e-13,"Packed H4 column differs from MatMult");
+        }
         const bool a=fast.decide(matrix.get());
         const bool b=reference.decide(matrix.get());
         check(comm,a==rebuild&&a==b&&fast.reference_diagonal==reference.reference_diagonal&&
@@ -92,6 +115,22 @@ void verify_aij_probes(MPI_Comm comm,const AlgebraLayout& layout,int rank,int si
     // A new entry shifts the cached diagonal slots of all following rows.
     if(!rank) EONSIM_PETSC(MatSetValue(matrix.get(),0,0,3.,INSERT_VALUES));
     sample(true);
+    // Only rank zero acquires another halo column. Empty ranks must also
+    // rebuild the communication graph and agree on unsupported operators.
+    if(!rank) EONSIM_PETSC(MatSetValue(matrix.get(),0,total-2,5.,INSERT_VALUES));
+    EONSIM_PETSC(VecScale(d[1],-2.));
+    sample(true);
+    PetscOwner<Mat,MatDestroy> shell;
+    EONSIM_PETSC(MatCreateShell(comm,n,n,total,total,nullptr,shell.put()));
+    check(comm,!packed.apply(shell.get(),d,ad),"Non-AIJ operator used the H4 product");
+    if(size>1) {
+        PetscOwner<Vec,VecDestroy> incompatible;
+        if(!rank) {
+            EONSIM_PETSC(VecCreateSeq(PETSC_COMM_SELF,n,incompatible.put()));
+            d[0]=incompatible.get();
+        }
+        check(comm,!packed.apply(matrix.get(),d,ad),"Rank-local layout mismatch escaped collective fallback");
+    }
 }
 
 void verify(MPI_Comm comm) {
@@ -520,6 +559,44 @@ void verify_step_prediction(MPI_Comm comm) {
     check(comm,compact.linear_iterations==0&&compact.true_residual_checks>0&&
           steady.linear_iterations==0&&steady.recycle_vector_creations==0,
           "Batched predictor failed dependent-column compaction or scratch reuse");
+    // Four directions span only two dimensions. A singular projected Gram
+    // matrix must still leave the current images available for the QR path.
+    option("-nonlinear_krylov_spmm","true");
+    option("-nonlinear_krylov_gram","true");
+    if(size>1) {
+        // Configure independent local KSPs so the negative test itself does
+        // not violate the collective KSPSetType contract.
+        PetscOwner<KSP,KSPDestroy> local;
+        PetscOwner<Vec,VecDestroy> prototype;
+        EONSIM_PETSC(KSPCreate(PETSC_COMM_SELF,local.put()));
+        EONSIM_PETSC(KSPSetType(local.get(),rank?KSPPIPEFGMRES:KSPFGMRES));
+        EONSIM_PETSC(VecCreateSeq(PETSC_COMM_SELF,1,prototype.put()));
+        nonlinear_detail::LinearPolicy policy;
+        bool rejected=false;
+        try { policy.initialize(comm,local.get(),prototype.get(),true,true); }
+        catch(const std::runtime_error& e) {
+            rejected=std::string(e.what()).find("-nonlinear_krylov_predict requires")!=std::string::npos;
+        }
+        check(comm,rejected,"Mixed FGMRES and PIPEFGMRES predictors were accepted");
+    }
+    for(const auto* method:{KSPFGMRES,KSPPIPEFGMRES}) {
+        option("-ksp_type",method);
+        diag[0]=diag[1]=1.;
+        target[0]=1.; target[1]=0.; solve(1,0);
+        target[0]=0.; target[1]=1.; solve(2,0);
+        target[1]=2.;
+        const auto independent=solve(3,1);
+        check(comm,independent.linear_iterations==0&&independent.recycle_dot_batches==1,
+              "Independent history did not use a single Gram reduction");
+        target[1]=3.; solve(4,1);
+        diag[0]=2.; diag[1]=7.; target[0]=3.; target[1]=4.;
+        const auto fused=solve(5,1);
+        check(comm,fused.linear_iterations==0&&fused.true_residual_checks>0&&fused.recycle_dot_batches>1,
+              "Fused rank-deficient H4 lost the oldest independent direction or residual guard");
+    }
+    option("-ksp_type","fgmres");
+    EONSIM_PETSC(PetscOptionsClearValue(nullptr,"-nonlinear_krylov_gram"));
+    EONSIM_PETSC(PetscOptionsClearValue(nullptr,"-nonlinear_krylov_spmm"));
     diag[0]=diag[1]=target[0]=target[1]=1.;
     curvature=.1;
     solve(1,1);
@@ -538,6 +615,15 @@ void verify_step_prediction(MPI_Comm comm) {
     check(comm,bad_ordinals,"Invalid or inconsistent Newton history count was accepted");
     EONSIM_PETSC(PetscOptionsClearValue(nullptr,"-nonlinear_krylov_ordinals"));
     EONSIM_PETSC(PetscOptionsClearValue(nullptr,"-nonlinear_krylov_batched"));
+    for(const auto* name:{"-nonlinear_krylov_spmm","-nonlinear_krylov_gram"}) {
+        option(name,rank?"false":"true");
+        bool rejected=false;
+        try { solve(6,0); } catch(const std::runtime_error& e) {
+            rejected=std::string(e.what()).find(std::string(name)+" requires")!=std::string::npos;
+        }
+        check(comm,rejected,"Unbatched or inconsistent H4 acceleration was accepted");
+        EONSIM_PETSC(PetscOptionsClearValue(nullptr,name));
+    }
     EONSIM_PETSC(PetscOptionsSetValue(nullptr,"-nonlinear_krylov_history",size==1?"7":rank?"4":"3"));
     bool bad_depth=false;
     try { solve(7,0); } catch(const std::runtime_error& e) {
