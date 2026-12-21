@@ -1,4 +1,5 @@
 #include "../src/algebra/preconditioner/pc_internal.hpp"
+#include "../src/algebra/preconditioner/frozen_space.hpp"
 #include "../src/algebra/preconditioner/packed_icc.hpp"
 #include "../src/algebra/preconditioner/solid_balanced.hpp"
 #include "../src/algebra/solver_diagnostics.hpp"
@@ -1713,6 +1714,198 @@ PetscOwner<Mat,MatDestroy> pc_test_matrix(MPI_Comm comm,const AlgebraLayout& l) 
     return matrix;
 }
 #if PETSC_VERSION_GE(3,23,0) && defined(PETSC_USE_REAL_DOUBLE) && !defined(PETSC_USE_COMPLEX)
+// With PCNONE, a frozen inverse corrects only the selected eigendirection.
+// The solid pair spans two owners at size 4. All ALE rows live on rank 0
+// and the last rank owns nothing, including no entries of the coarse vectors.
+void verify_frozen_ritz(MPI_Comm comm,int rank,int size,bool fused) {
+    auto layout=pc_test_layout(rank,size);
+    layout.owned_reference_coordinates.assign(layout.owned,{{0.,0.,0.}});
+    layout.owned_interface.assign(layout.owned,0);
+    for(PetscInt i=0;i<layout.owned;++i) layout.owned_interface[i]=layout.begin+i==8;
+    ScopedOptions options;
+    options.set("-pc_plan_schur_approx","nodal_trace");
+    options.set("-pc_trace_compact","true");
+    options.set("-fieldsplit_fluid_fieldsplit_velocity_pc_type","jacobi");
+    options.set("-fieldsplit_fluid_fieldsplit_pressure_pc_type","jacobi");
+    for(std::string block:{"solid","mesh"}) {
+        const auto prefix="-fieldsplit_"+block+"_";
+        options.set(prefix+"pc_type","none");
+        options.set(prefix+"frozen_ritz","1");
+        if(fused) options.set(prefix+"frozen_fused","true");
+    }
+    const auto plan=make_pc_plan(comm,layout,"physics");
+    auto a=pc_test_matrix(comm,layout);
+    PetscOwner<KSP,KSPDestroy> outer;
+    EONSIM_PETSC(KSPCreate(comm,outer.put()));
+    EONSIM_PETSC(KSPSetType(outer.get(),KSPFGMRES));
+    EONSIM_PETSC(KSPSetTolerances(outer.get(),1.e-12,PETSC_DEFAULT,PETSC_DEFAULT,40));
+    PetscOwner<Vec,VecDestroy> rhs,expected,x;
+    EONSIM_PETSC(MatCreateVecs(a.get(),x.put(),rhs.put()));
+    EONSIM_PETSC(VecDuplicate(rhs.get(),expected.put()));
+    PcSchurUpdates updates;
+    // Each block uses two or three of its global coordinates.
+    const auto index=[](PetscInt row) {
+        if(row==4||row==9) return 0;
+        if(row==5||row==11) return 1;
+        if(row==6||row==12) return 2;
+        return 3;
+    };
+    for(int generation=0;generation<4;++generation) {
+        // Swap which coordinate carries the small eigenvalue. On the third
+        // generation use two collinear samples so that the only mode wins.
+        const bool dependent=generation==2;
+        const bool oblique=generation==3;
+        const auto diagonal=[&](PetscInt row) {
+            if(oblique) return 1.+index(row);
+            const bool small=(row==5||row==9)!=(generation==1);
+            return (small?2.:5.)+generation;
+        };
+        EONSIM_PETSC(MatZeroEntries(a.get()));
+        for(PetscInt i=layout.begin;i<layout.begin+layout.owned;++i)
+            EONSIM_PETSC(MatSetValue(a.get(),i,i,diagonal(i),INSERT_VALUES));
+        EONSIM_PETSC(MatAssemblyBegin(a.get(),MAT_FINAL_ASSEMBLY));
+        EONSIM_PETSC(MatAssemblyEnd(a.get(),MAT_FINAL_ASSEMBLY));
+        if(!generation) {
+            const auto reject=[&](const char* key,const char* value,const char* diagnostic) {
+                ScopedOptions bad;
+                bad.set(key,value);
+                PcSchurUpdates scratch;
+                PetscOwner<KSP,KSPDestroy> invalid;
+                EONSIM_PETSC(KSPCreate(comm,invalid.put()));
+                EONSIM_PETSC(KSPSetType(invalid.get(),KSPFGMRES));
+                bool refused=false;
+                try { configure_pc_plan(comm,invalid.get(),a.get(),plan,&scratch); }
+                catch(const std::runtime_error& e) { refused=std::string(e.what()).find(diagnostic)!=std::string::npos; }
+                check(comm,refused,(std::string("Missing frozen block diagnostic for ")+key).c_str());
+            };
+            // Invalid only on the last rank (an empty owner at size four).
+            reject("-fieldsplit_mesh_frozen_samples",rank==size-1?"17":"2","frozen");
+#if !defined(PETSC_HAVE_HPDDM)
+            reject("-fieldsplit_mesh_frozen_gcrodr","true","HPDDM");
+#else
+            if(size>1) reject("-fieldsplit_mesh_frozen_gcrodr","true","rows per rank");
+#endif
+            options.set("-fieldsplit_mesh_frozen_samples","2");
+            options.set("-fieldsplit_solid_frozen_samples","2");
+            configure_pc_plan(comm,outer.get(),a.get(),plan,&updates);
+        } else {
+            updates.refresh(a.get());
+            EONSIM_PETSC(KSPSetOperators(outer.get(),a.get(),a.get()));
+        }
+        PC pc=nullptr;
+        EONSIM_PETSC(KSPGetPC(outer.get(),&pc));
+        using Values=std::array<double,4>;
+        const auto apply=[&](Values load,Values mesh,Values solid) {
+            PetscScalar *b=nullptr,*target=nullptr;
+            EONSIM_PETSC(VecGetArrayWrite(rhs.get(),&b));
+            EONSIM_PETSC(VecGetArrayWrite(expected.get(),&target));
+            for(PetscInt i=0;i<layout.owned;++i) {
+                const auto row=layout.begin+i;
+                b[i]=load[index(row)];
+                target[i]=(row>=8?solid:mesh)[index(row)];
+            }
+            EONSIM_PETSC(VecRestoreArrayWrite(expected.get(),&target));
+            EONSIM_PETSC(VecRestoreArrayWrite(rhs.get(),&b));
+            EONSIM_PETSC(PCApply(pc,rhs.get(),x.get()));
+            EONSIM_PETSC(VecAXPY(x.get(),-1.,expected.get()));
+            PetscReal error=0;
+            EONSIM_PETSC(VecNorm(x.get(),NORM_2,&error));
+            check(comm,error<1.e-11,"Frozen block action disagrees with diagonal harmonic Ritz oracle");
+        };
+        if(oblique) {
+            // The span of the two samples is not invariant. For A=diag(1,2,3)
+            // and Z=[(1,0,1),(0,1,1)], det(Z' A (A-theta I) Z)=
+            // 11 theta^2 - 48 theta + 49. Ordinary Ritz gives another direction.
+            apply({1.,0.,1.},{1.,0.,1.},{1.,0.,1.});
+            apply({0.,1.,1.},{0.,1.,1.},{0.,1.,1.});
+            const double theta=(24.-std::sqrt(37.))/11.;
+            const double x0=9.-3.*theta,x1=4.*theta-10.,x2=x0+x1;
+            const double alpha=x0/(x0*x0+4.*x1*x1+9.*x2*x2);
+            const Values projected={1.,-alpha*x1,-2.*alpha*x2};
+            apply({1.},projected,projected);
+        } else {
+            const double scale=dependent?0.:1.;
+            apply({1.,scale},{1.,scale},{1.,scale});
+            apply({2.,-scale},{2.,-scale},{2.,-scale});
+            // The two blocks have opposite eigenvalue orderings.
+            if(!generation) apply({3.,-4.},{3.,-2.},{1.5,-4.});
+            else if(dependent) apply({3.,-4.},{3./7.,-4.},{.75,-4.});
+            else apply({3.,-4.},{1.,-4.},{3.,-4./3.});
+        }
+        if(!generation) {
+            EONSIM_PETSC(PCSetReusePreconditioner(pc,PETSC_TRUE));
+            EONSIM_PETSC(MatScale(a.get(),1.5));
+            apply({-1.,2.},{-1.,1.},{-.5,2.});
+            EONSIM_PETSC(PCSetReusePreconditioner(pc,PETSC_FALSE));
+        }
+    }
+    solve_exact(comm,outer.get(),a.get(),"frozen harmonic Ritz");
+}
+
+#if defined(PETSC_HAVE_HPDDM)
+void verify_gcro_seed(MPI_Comm comm) {
+    namespace frozen=pc_detail::frozen_space;
+    PetscOwner<Mat,MatDestroy> a;
+    EONSIM_PETSC(MatCreateAIJ(comm,PETSC_DECIDE,PETSC_DECIDE,16,16,1,nullptr,0,nullptr,a.put()));
+    PetscInt begin,end;
+    EONSIM_PETSC(MatGetOwnershipRange(a.get(),&begin,&end));
+    for(PetscInt i=begin;i<end;++i) EONSIM_PETSC(MatSetValue(a.get(),i,i,1.+i,INSERT_VALUES));
+    EONSIM_PETSC(MatAssemblyBegin(a.get(),MAT_FINAL_ASSEMBLY));
+    EONSIM_PETSC(MatAssemblyEnd(a.get(),MAT_FINAL_ASSEMBLY));
+    PetscOwner<KSP,KSPDestroy> child;
+    EONSIM_PETSC(KSPCreate(comm,child.put()));
+    EONSIM_PETSC(KSPSetType(child.get(),KSPPREONLY));
+    EONSIM_PETSC(KSPSetOperators(child.get(),a.get(),a.get()));
+    PC base=nullptr;
+    EONSIM_PETSC(KSPGetPC(child.get(),&base));
+    EONSIM_PETSC(PCSetType(base,PCNONE));
+    bool refused=false;
+    try { frozen::install(comm,child.get(),1,16,false,true,true); }
+    catch(const std::runtime_error& e) { refused=std::string(e.what()).find("global rows")!=std::string::npos; }
+    check(comm,refused,"GCRO-DR seed accepted a restart spanning the entire block");
+    frozen::install(comm,child.get(),1,2,false,true,true);
+    frozen::State* state=nullptr;
+    EONSIM_PETSC(PetscObjectContainerQuery(reinterpret_cast<PetscObject>(child.get()),frozen::key,&state));
+    check(comm,state&&state->seed,"Missing GCRO-DR seed");
+    PetscOwner<Vec,VecDestroy> b,x,r;
+    EONSIM_PETSC(MatCreateVecs(a.get(),x.put(),b.put()));
+    EONSIM_PETSC(VecDuplicate(b.get(),r.put()));
+    const auto exact=[&] {
+        EONSIM_PETSC(MatMult(a.get(),x.get(),r.get()));
+        EONSIM_PETSC(VecAXPY(r.get(),-1.,b.get()));
+        PetscReal norm=0.;
+        EONSIM_PETSC(VecNorm(r.get(),NORM_2,&norm));
+        check(comm,norm<1.e-10,"Inexact GCRO-DR coarse image or early convergence");
+    };
+    for(int cycle=0;cycle<2;++cycle) {
+        if(cycle) {
+            // An identity block converges before restart. Continuing Arnoldi
+            // through exact breakdown can create a nonfinite recycled vector.
+            EONSIM_PETSC(MatZeroEntries(a.get()));
+            EONSIM_PETSC(MatShift(a.get(),1.));
+            EONSIM_PETSC(KSPSetOperators(child.get(),a.get(),a.get()));
+        }
+        EONSIM_PETSC(VecSet(b.get(),0.));
+        EONSIM_PETSC(KSPSolve(child.get(),b.get(),x.get()));
+        check(comm,!state->active&&!state->seed->solves,"GCRO-DR reused stale modes or trained on zero");
+        for(int j=0;j<2;++j) {
+            for(PetscInt i=begin;i<end;++i) EONSIM_PETSC(VecSetValue(b.get(),i,1.+i+j,INSERT_VALUES));
+            EONSIM_PETSC(VecAssemblyBegin(b.get()));
+            EONSIM_PETSC(VecAssemblyEnd(b.get()));
+            EONSIM_PETSC(KSPSolve(child.get(),b.get(),x.get()));
+            if(cycle) exact();
+        }
+        if(!cycle) {
+            check(comm,state->active==1&&state->seed->solves==2,"GCRO-DR did not retain a harmonic direction");
+            EONSIM_PETSC(VecCopy(state->coarse.images[0],b.get()));
+            EONSIM_PETSC(KSPSolve(child.get(),b.get(),x.get()));
+            exact();
+            check(comm,state->projections==1,"GCRO-DR did not switch to the frozen correction");
+        }
+    }
+}
+#endif
+
 void verify_packed_icc(MPI_Comm comm) {
     using namespace eonsim::pc_detail::packed_icc;
     ScopedOptions options;
@@ -2457,6 +2650,11 @@ void run(MPI_Comm comm) {
     verify_trace_elimination(comm,rank,size,false);
     verify_trace_elimination(comm,rank,size,true);
 #if PETSC_VERSION_GE(3,23,0) && defined(PETSC_USE_REAL_DOUBLE) && !defined(PETSC_USE_COMPLEX)
+    verify_frozen_ritz(comm,rank,size,false);
+    verify_frozen_ritz(comm,rank,size,true);
+#if defined(PETSC_HAVE_HPDDM)
+    verify_gcro_seed(comm);
+#endif
     if(size==1) verify_packed_icc(comm);
 #endif
     PetscBool nodal_only=PETSC_FALSE;

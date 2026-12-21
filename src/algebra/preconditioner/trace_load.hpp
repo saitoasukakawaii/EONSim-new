@@ -1,5 +1,6 @@
 #pragma once
 #include "pc_internal.hpp"
+#include "frozen_space.hpp"
 #include <algorithm>
 #include <memory>
 
@@ -198,6 +199,7 @@ inline void bind(MPI_Comm comm,KSP solver,Mat matrix,const PcBlock& root,Mat loa
     PetscInt count=0;
     EONSIM_PETSC(PCFieldSplitGetSubKSP(split,&count,&children.values));
     common_check(comm,count==3&&fluid.nodal_correction,"trace reduction requires a leading LOWER fluid split");
+    frozen_space::bind(comm,solver,children.values,compact);
     if(compact) {
         state->compact=std::make_unique<CompactSweep>();
         state->compact->prepare(comm,root,children.values);

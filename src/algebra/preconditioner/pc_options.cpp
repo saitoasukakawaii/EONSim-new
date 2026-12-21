@@ -438,6 +438,12 @@ void validate_pc_plan_options(MPI_Comm comm,KSP solver,const PcBlock& plan) {
     std::vector<std::string> tokens; std::string token;
     while(stream>>token) tokens.push_back(token);
     const char* prefix=nullptr; EONSIM_PETSC(KSPGetOptionsPrefix(solver,&prefix));
+    const std::string stem="-"+std::string(prefix?prefix:"")+"fieldsplit_";
+    const bool frozen=std::any_of(tokens.begin(),tokens.end(),[&](const std::string& t) {
+        return t.rfind(stem+"solid_frozen_",0)==0||t.rfind(stem+"mesh_frozen_",0)==0;
+    });
+    pc_detail::common_check(comm,!frozen||plan.nodal_trace,
+                            "frozen block correction requires -pc_plan_schur_approx nodal_trace");
     if(pc_detail::requires_flexible_outer(plan)) {
         char value[32]{}; PetscBool set=PETSC_FALSE;
         const std::string option="-"+std::string(prefix?prefix:"")+"ksp_type";

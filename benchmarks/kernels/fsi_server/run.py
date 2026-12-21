@@ -7,7 +7,47 @@ from pathlib import Path
 import shutil
 import signal
 import subprocess
+import tempfile
 import time
+
+
+def inner_options(field, spec):
+    """Right-preconditioned, fixed-budget child solves; m includes the retained columns."""
+    parts = spec.split(':')
+    method = parts[0]
+    stem = '-fieldsplit_' + field + '_'
+    prefix = stem + 'ksp_'
+    if method in ('frozen', 'fused', 'seed') and len(parts) == 3:
+        k, samples = map(int, parts[1:])
+        if not (1 <= k <= 8 and k <= samples <= 16):
+            raise ValueError('frozen space requires 1 <= k <= 8 and k <= samples <= 16')
+        flags = {stem+'frozen_ritz': str(k), stem+'frozen_samples': str(samples),
+                 stem+'frozen_fused': 'false' if method == 'frozen' else 'true'}
+        if method == 'seed':
+            if k >= samples:
+                raise ValueError('GCRO-DR seed requires k < samples')
+            flags[stem+'frozen_gcrodr'] = 'true'
+        return flags
+    if len(parts) not in (2, 3):
+        raise ValueError('use gmres:m, fgmres:m, hpddm:m, gcrodr:m:k, frozen:k:m, fused:k:m or seed:k:m')
+    m = int(parts[1])
+    if not 2 <= m <= 64:
+        raise ValueError('inner iteration budget must be in 2..64')
+    flags = {prefix+'max_it': str(m), prefix+'gmres_restart': str(m),
+             prefix+'rtol': '1e-12', prefix+'converged_maxits': 'true'}
+    if method in ('gmres', 'fgmres') and len(parts) == 2:
+        flags.update({prefix+'type': method, prefix+'pc_side': 'right'})
+    elif (method == 'gcrodr' and len(parts) == 3) or (method == 'hpddm' and len(parts) == 2):
+        flags.update({prefix+'type': 'hpddm', prefix+'hpddm_variant': 'flexible',
+                      prefix+'hpddm_type': 'gcrodr' if method == 'gcrodr' else 'gmres'})
+        if method == 'gcrodr':
+            k = int(parts[2])
+            if not 1 <= k < m:
+                raise ValueError('GCRO-DR requires 1 <= k < m')
+            flags.update({prefix+'hpddm_recycle': str(k), prefix+'hpddm_recycle_target': 'SM'})
+    else:
+        raise ValueError('invalid inner solver specification ' + spec)
+    return flags
 
 
 def run():
@@ -25,11 +65,15 @@ def run():
     parser.add_argument('--overlap', type=int, choices=range(4))
     parser.add_argument('--reuse', type=int, default=12)
     parser.add_argument('--inspect-pc', action='store_true')
+    parser.add_argument('--screen-only', action='store_true',
+                        help='keep time series and logs but discard temporary visualization files')
     parser.add_argument('--block-trace', action='store_true',
                         help='record nested solver events in one stderr log per MPI rank')
     parser.add_argument('--recycle-block', choices=('solid', 'mesh'),
                         help='test Fischer projection on this child instead of a zero-start PREONLY apply')
     parser.add_argument('--inner-step', choices=('richardson', 'gmres'), default='richardson')
+    parser.add_argument('--solid-inner', help='structure child, e.g. gcrodr:3:1 or fgmres:2')
+    parser.add_argument('--ale-inner', help='mesh child, e.g. frozen:2:4, fused:2:4 or seed:1:3')
     parser.add_argument('--profile', type=Path)
     parser.add_argument('--tuning', type=Path, help='small two-column overlay on the selected profile')
     args = parser.parse_args()
@@ -50,8 +94,6 @@ def run():
     fsi.update(steps=args.steps, output_interval=args.steps, pressure_face_history=True)
     for obj, name in [(cfg, 'mesh'), (fsi['domains'], 'solid_mesh'), (fsi, 'initial_field_file')]:
         obj[name] = str((case.parent / obj[name]).resolve())
-    out.mkdir()
-    (out/'case.json').write_text(json.dumps(cfg, indent=1))
     opts = dict(line.split() for line in profile.read_text().splitlines() if line.strip())
     if args.tuning:
         opts.update(line.split() for line in args.tuning.read_text().splitlines() if line.strip())
@@ -60,10 +102,29 @@ def run():
                  '-nonlinear_pc_probe_interval': str(args.reuse), '-nonlinear_pc_iteration_growth': str(args.growth)})
     if args.history:
         opts['-nonlinear_krylov_history'] = str(args.history)
+    else:
+        for key in ('history', 'ordinals', 'batched', 'retain_on_refresh'):
+            opts.pop('-nonlinear_krylov_'+key, None)
     if args.retain:
         opts['-nonlinear_krylov_retain_on_refresh'] = 'true'
     if args.overlap is not None:
         opts['-fieldsplit_solid_pc_asm_overlap'] = str(args.overlap)
+    for field, spec in [('solid', args.solid_inner), ('mesh', args.ale_inner)]:
+        if spec is None:
+            continue
+        if opts.get('-ksp_type') != 'fgmres' or opts.get('-nonlinear_true_residual') != 'true':
+            parser.error('inner solvers require verified outer FGMRES')
+        stem = '-fieldsplit_' + field + '_'
+        if args.recycle_block == field or any(k.startswith((stem+'ksp_', stem+'frozen_')) for k in opts):
+            parser.error('conflicting child settings for ' + field)
+        if spec.startswith(('frozen:', 'fused:', 'seed:')) and opts.get('-pc_trace_compact') != 'true':
+            parser.error('frozen correction requires compact nodal trace')
+        try:
+            opts.update(inner_options(field, spec))
+        except ValueError as error:
+            parser.error(str(error))
+    if any(k.endswith('_frozen_ritz') for k in opts):
+        opts['-pc_frozen_report'] = 'true'
     if args.recycle_block:
         if opts.get('-ksp_type') != 'fgmres' or opts.get('-nonlinear_true_residual') != 'true':
             parser.error('block projection requires outer FGMRES with true residual checks')
@@ -79,9 +140,17 @@ def run():
     extra = []
     if args.inspect_pc:
         extra += ['-solver_report', '-solver_rank_report']
+        for field in ('solid', 'mesh'):
+            prefix = '-fieldsplit_' + field + '_ksp_'
+            if opts.get(prefix+'type') == 'hpddm':
+                extra.append(prefix+'view')
+    out.mkdir()
+    (out/'case.json').write_text(json.dumps(cfg, indent=1))
+    scratch = tempfile.TemporaryDirectory(dir=str(out)) if args.screen_only else None
+    output_dir = Path(scratch.name) if scratch else out
     cmd = ['mpirun', '-np', str(np), '--map-by', binding, '--bind-to', 'core', str(exe),
            '-case', str(out/'case.json'), '-partition', str(args.partition.resolve()),
-           '-output', str(out/'sol.vtu'), '-skip_petscrc', '-linear_report', '-log_format', 'kv',
+           '-output', str(output_dir/'sol.vtu'), '-skip_petscrc', '-linear_report', '-log_format', 'kv',
            '-log_phases', '-fsi_threads', '1', '-fsi_assembly_report', '-options_left']
     cmd += [word for item in opts.items() for word in item] + extra
     if args.block_trace:
@@ -92,7 +161,8 @@ def run():
         cmd += ['-pc_block_trace', 'true', '-log_view', ':' + str(out/'petsc.log')]
     env = dict(os.environ, OMP_NUM_THREADS='1', MKL_NUM_THREADS='1', OPENBLAS_NUM_THREADS='1')
     meta = dict(command=cmd, exe_sha256=hashlib.sha256(exe.read_bytes()).hexdigest(),
-                job=env.get('SLURM_JOB_ID'), host=os.uname().nodename, size=args.size, steps=args.steps)
+                job=env.get('SLURM_JOB_ID'), host=os.uname().nodename, size=args.size, steps=args.steps,
+                screen_only=args.screen_only)
     (out/'run.json').write_text(json.dumps(meta, indent=1))
     peak = samples = max_ranks = 0
     guard = False
@@ -134,6 +204,10 @@ def run():
     if int(fields['steps']) != args.steps or int(fields['rejected']) or fields['aggregation'] != 'max_rank':
         raise SystemExit('unexpected trajectory')
     print(totals[0], flush=True)
+    if scratch:
+        for name in ('sol.csv', 'sol_pressure_faces.csv'):
+            shutil.copyfile(str(output_dir/name), str(out/name))
+        scratch.cleanup()
     if args.block_trace and len(list(out.glob('rank.*.log'))) != np:
         raise SystemExit('missing MPI trace files')
 

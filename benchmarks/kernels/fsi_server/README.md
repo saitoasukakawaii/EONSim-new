@@ -102,6 +102,39 @@ python3 "$d/run.py" 34 "$exe" build/34/metric.json build/34/parts64 build/recycl
 
 对子块投影做消融时，将 `-fieldsplit_mesh_ksp_type gmres`、`-fieldsplit_mesh_ksp_max_it 1`、`-fieldsplit_mesh_ksp_norm_type none` 和 `-fieldsplit_mesh_ksp_convergence_test skip` 各写一行追加到新的紧凑配置副本，去掉 `--recycle-block` 和 `--inner-step`。这样只关闭局部历史，保留相同的一步内层求解。压力块使用用户指定的 Schur 近似，要求 PREONLY，本试验未切换压力 KSP。
 
+## 多步内层和冻结谐 Ritz 子空间
+
+以 `34.opts` 叠加 `34-blocks.opts`、`257.opts` 叠加 `257-blocks.opts` 为本轮 H4 对照。下例仅指定新子块选项，仍由右预条件外层 FGMRES 和原方程真残差决定是否接受修正。每次启动写到新目录。两套固定分区均使用单线程计算。
+
+```bash
+d=benchmarks/kernels/fsi_server
+python3 "$d/run.py" 34 "$exe" build/34/metric.json build/34/parts64 build/ale-seed \
+  --tuning "$d/34-blocks.opts" --steps 100 --ranks 64 --overlap 2 --reuse 12 \
+  --history 4 --retain --block-trace --ale-inner seed:1:3
+python3 "$d/run.py" 257 "$exe" build/257/metric.json build/257/parts128 build/solid-seed \
+  --tuning "$d/257-blocks.opts" --steps 100 --ranks 128 --overlap 1 --reuse 12 \
+  --history 4 --retain --block-trace --solid-inner seed:1:3
+python3 "$d/blocks.py" build/ale-seed build/solid-seed --steps-csv build/inner-steps.csv
+python3 -B -m unittest discover -s "$d" -p test_inner.py
+```
+
+去掉两个子块开关得到 H4 对照。用 `--history 0` 替换 `--history 4 --retain` 可关闭外层历史。两个子块可分别选择以下方式，同一块不能同时指定 Fischer 初猜。压力 Schur 仍用 PREONLY。
+
+| 子块参数 | 含义 |
+| --- | --- |
+| `gmres:2` 或 `fgmres:2` | 每个右端项最多两步，使用现有的块预条件器 |
+| `hpddm:3` | HPDDM 灵活 GMRES，无回收 |
+| `gcrodr:3:1` | HPDDM 灵活 GCRO-DR，每次最多 3 步，保留 1 个方向，目标 SM |
+| `frozen:2:4` | 对本代最早 4 次普通预条件器输出做成对正交化，最多保留 2 个谐 Ritz 方向 |
+| `fused:2:4` | 预计算线性基算子对粗向量像的作用，重叠投影归约和物理预条件器 |
+| `seed:1:3` | 每次数值刷新后以两个非微小右端项训练最多 3 步的 GCRO-DR，取回至多 1 列，随后冻结并融合 |
+
+内层预算为上限，内层相对容差 1e−12，允许精确收敛时提前结束。达到预算按一次近似逆处理，外层线性和非线性精度门槛保持原值。HPDDM 路径需要启用对应 PETSc 组件。短测可附加 `--inspect-pc` 核对 HPDDM 回收空间和 SM 目标，日志开销会影响计时。仅筛选时才用 `--screen-only`，保留日志和时程，自动清理该次运行的临时可视化文件，不能据此比较末步场。
+
+冻结选项仅用于 PETSc 3.23+ 实双精度、紧凑 nodal_trace 和外层 FGMRES。子块前缀为 `-fieldsplit_solid_` 或 `-fieldsplit_mesh_`，选项为 `frozen_ritz k`、`frozen_samples m`、`frozen_fused true` 和 `frozen_gcrodr true`。默认关闭。启用时 1 ≤ k ≤ 8，k ≤ m ≤ 16。GCRO-DR 训练要求 PREONLY 子块、k < m、全局行数大于 m、每秩至少 k 行。融合版限 NONE、ASM 下 PREONLY + ICC 或受支持的单个 BoomerAMG V 循环。普通版也可组合 GMRES / FGMRES，在下次子求解开始时启用已冻结的校正。
+
+`-pc_frozen_report true` 在建立时记录样本预算、独立列和有效列，`projections` 是截至该次建立的累计次数。`blocks.py` 单独列出结构与 ALE 的子 KSP 迭代数、底层 PCApply 次数、训练调用数及训练迭代数。PREONLY 的一次调用记为一次子迭代。训练已经计入所属子块时间。计数来自各进程嵌套事件，不用预算乘以外层迭代数推算。
+
 ## 仅用于复现实验的正交化
 
 `experimental/callback.patch` 和 `experimental/fused_cgs.cpp` 依赖 PETSc 3.23.7 的 FGMRES 内部结构，限该版实双精度 CPU、单遍经典 Gram–Schmidt 和不超过 128 的重启长度。只在独立源码副本中应用补丁，编译器需能找到 PETSc 源码树的私有头文件。运行时显式加入 `-eon_simd_cgs true` 和 `-log_view :profile.txt`，核对 `EONFusedCGS` 事件。两个生产配置均沿用 PETSc 原生正交化。
