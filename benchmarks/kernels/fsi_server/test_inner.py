@@ -84,5 +84,17 @@ class NestedTraceTest(unittest.TestCase):
             correction(events, shells=1)
 
 
+class PipelineTest(unittest.TestCase):
+    def test_priming_application(self):
+        events = trace()
+        events[0]['its'] = '2'
+        with self.assertRaises(ValueError):
+            correction(events, 1)
+        self.assertEqual(correction(events, 1, True)['outer_pc_calls'], 3)
+        events[2]['calls'] = '2'
+        with self.assertRaises(ValueError):
+            correction(events, 1, True)
+
+
 if __name__ == '__main__':
     unittest.main()

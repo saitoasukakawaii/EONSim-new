@@ -72,7 +72,12 @@ bool uniform_switch(MPI_Comm comm,const char* name) {
 } // namespace
 
 bool report_requested(MPI_Comm comm) { return uniform_switch(comm,"-pc_plan_report"); }
-bool compact_trace_requested(MPI_Comm comm) { return uniform_switch(comm,"-pc_trace_compact"); }
+bool compact_trace_requested(MPI_Comm comm) {
+    const bool compact=uniform_switch(comm,"-pc_trace_compact");
+    if(uniform_switch(comm,"-pc_trace_sparse")&&!compact)
+        throw std::runtime_error("PC plan: -pc_trace_sparse requires -pc_trace_compact true");
+    return compact;
+}
 
 PlanOptions read_plan_options(MPI_Comm comm,const std::string& recipe) {
     int choice=recipe=="physics"?1:recipe=="quantity"?2:recipe=="hybrid"?3:recipe=="added_mass"?4:recipe=="monolithic_mg"?5:0;
@@ -444,6 +449,8 @@ void validate_pc_plan_options(MPI_Comm comm,KSP solver,const PcBlock& plan) {
     });
     pc_detail::common_check(comm,!frozen||plan.nodal_trace,
                             "frozen block correction requires -pc_plan_schur_approx nodal_trace");
+    if(pc_detail::uniform_switch(comm,"-pc_trace_sparse"))
+        pc_detail::common_check(comm,plan.nodal_trace,"-pc_trace_sparse requires nodal_trace");
     if(pc_detail::requires_flexible_outer(plan)) {
         char value[32]{}; PetscBool set=PETSC_FALSE;
         const std::string option="-"+std::string(prefix?prefix:"")+"ksp_type";

@@ -1,6 +1,8 @@
 #pragma once
 // Inexact forcing and bounded correction recycling use the current operator; no physical history is retained.
 #include "eonsim/nonlinear_system.hpp"
+#include "history_product.hpp"
+#include <memory>
 
 namespace eonsim::nonlinear_detail {
 struct LinearPolicy {
@@ -27,7 +29,9 @@ struct LinearPolicy {
     // Jacobian and never mix Newton ordinals on later steps.
     static constexpr PetscInt max_history=6,max_ordinals=4;
     PetscInt prediction_depth=2,prediction_ordinals=2;
-    bool batched_prediction=false;
+    bool batched_prediction=false,gram_prediction=false;
+    PetscInt gram_batches=0,gram_fallbacks=0,spmm_calls=0;
+    std::unique_ptr<HistoryProduct> spmm_prediction;
     struct Recent {
         std::array<PetscOwner<Vec,VecDestroy>,max_history> corrections;
         int count=0;

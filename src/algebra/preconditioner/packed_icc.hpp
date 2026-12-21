@@ -6,6 +6,9 @@
 #include <limits>
 #include <memory>
 #include <vector>
+#ifdef _OPENMP
+#include <omp.h>
+#endif
 
 namespace eonsim::pc_detail::packed_icc {
 #if PETSC_VERSION_GE(3,23,0) && defined(PETSC_USE_REAL_DOUBLE) && !defined(PETSC_USE_COMPLEX)
@@ -36,6 +39,81 @@ struct Panel {
     double d0,d1,d2,u01,u02,u12;
 };
 
+#ifdef _OPENMP
+struct Schedule {
+    std::vector<PetscInt> offset,ids;
+
+    // Stable bucketing preserves row locality within a level.
+    void build(const std::vector<PetscInt>& depth) {
+        offset.assign(*std::max_element(depth.begin(),depth.end())+2,0);
+        ids.resize(depth.size());
+        for(auto l:depth) ++offset[l+1];
+        for(std::size_t i=1;i<offset.size();++i) offset[i]+=offset[i-1];
+        auto next=offset;
+        for(PetscInt i=0;i<static_cast<PetscInt>(depth.size());++i) ids[next[depth[i]]++]=i;
+    }
+};
+
+struct Levels {
+    Schedule forward,backward;
+    int actual_threads=0;
+    std::vector<PetscInt> row;
+    std::vector<std::uint16_t> source;
+    std::vector<double> lower;
+
+    // The serial forward scatter can have many writers to the same target.
+    // Transpose just the inter-panel entries, in source row order, so every
+    // row is reduced by a single owner with the original accumulation order.
+    bool build(const std::vector<Panel>& panels,const std::vector<PetscInt>& order,
+               const PetscInt* ptr,const PetscInt* col,const double* a) {
+        const auto count=static_cast<PetscInt>(panels.size());
+        std::vector<PetscInt> owner(order.size(),-1),f(count),b(count);
+        for(auto i:order) {
+            if(owner[i]!=-1) return false; // output permutation must be injective
+            owner[i]=0;
+        }
+        for(PetscInt p=0;p<count;++p) {
+            const auto& panel=panels[p];
+            for(PetscInt k=0;k<(panel.triple?3:1);++k) owner[panel.first+k]=p;
+        }
+        row.assign(order.size()+1,0);
+        for(PetscInt i=0;i<static_cast<PetscInt>(order.size());++i) {
+            const auto p=owner[i];
+            for(PetscInt j=ptr[i];j<ptr[i+1]-1;++j) {
+                const auto q=owner[col[j]];
+                if(p==q) continue;
+                ++row[col[j]+1];
+                f[q]=std::max(f[q],f[p]+1);
+            }
+        }
+        for(std::size_t i=1;i<row.size();++i) row[i]+=row[i-1];
+        lower.resize(row.back());
+        source.resize(row.back());
+        auto next=row;
+        // Reverse traversal permits computing the independent backward
+        // schedule in this same pass. Fill each lower row from its end.
+        for(auto i=static_cast<PetscInt>(order.size());i-->0;) {
+            const auto p=owner[i];
+            for(PetscInt j=ptr[i];j<ptr[i+1]-1;++j) {
+                const auto q=owner[col[j]];
+                if(p==q) continue;
+                const auto pos=--next[col[j]+1];
+                lower[pos]=a[j];
+                source[pos]=static_cast<std::uint16_t>(i);
+                b[p]=std::max(b[p],b[q]+1);
+            }
+        }
+        forward.build(f);
+        backward.build(b);
+        return true;
+    }
+    double gather(PetscInt i,double v,const double* t) const {
+        for(PetscInt j=row[i];j<row[i+1];++j) v=add_product(lower[j],t[source[j]],v);
+        return v;
+    }
+};
+#endif
+
 struct Context {
     Symbolic symbolic=nullptr;
     Numeric numeric=nullptr;
@@ -44,12 +122,20 @@ struct Context {
     std::vector<Panel> panels;
     std::vector<std::uint16_t> columns;
     std::vector<double> values,work;
+    PetscInt threads=1;
+    PetscBool report=PETSC_FALSE;
+#ifdef _OPENMP
+    std::unique_ptr<Levels> levels;
+#endif
 
     // F = U^T D U. In the scalar SeqSBAIJ ICC representation, each row
     // contains -U above the diagonal followed by the reciprocal pivot.
     // Consecutive rows of vector elements often have identical tails after
     // RCM. Store one column stream and three coefficients per shared entry.
     bool pack(PetscInt n,const PetscInt* row,const PetscInt* col,const double* a) {
+#ifdef _OPENMP
+        levels.reset();
+#endif
         panels.clear();
         columns.clear();
         values.clear();
@@ -85,10 +171,83 @@ struct Context {
             panels.push_back(p);
             i+=triple?3:1;
         }
-        return !values.empty();
+        if(values.empty()) return false;
+#ifdef _OPENMP
+        if(threads>1) {
+            auto plan=std::make_unique<Levels>();
+            if(!plan->build(panels,order,row,col,a)) return false;
+            // A chain has no parallel work in either direction.
+            if(plan->forward.offset.size()<=panels.size()) levels=std::move(plan);
+        }
+#endif
+        return true;
     }
 
-    void apply(const double* rhs,double* x) {
+    template<bool scale>
+    void backward(const Panel& p,double* t) const {
+        const auto i=p.first;
+        const auto* c=columns.data()+p.column;
+        const auto* a=values.data()+p.value;
+        double z=t[i];
+        if constexpr(scale) z*=p.d0;
+        if(p.triple) {
+            double y=t[i+1],w=t[i+2];
+            if constexpr(scale) {y*=p.d1;w*=p.d2;}
+            for(PetscInt j=0;j<p.count;++j,a+=3) {
+                const double v=t[c[j]];
+                z=add_product(a[0],v,z);
+                y=add_product(a[1],v,y);
+                w=add_product(a[2],v,w);
+            }
+            y+=p.u12*w;
+            z+=p.u01*y+p.u02*w;
+            t[i+1]=y; t[i+2]=w;
+        } else {
+            for(PetscInt j=0;j<p.count;++j) z=add_product(a[j],t[c[j]],z);
+        }
+        t[i]=z;
+    }
+
+#ifdef _OPENMP
+    void parallel_apply(const double* rhs,double* x) {
+        auto* t=work.data();
+        const auto& f=levels->forward;
+        const auto& b=levels->backward;
+        // One team, with an implicit barrier after each level. No MPI,
+        // PETSc calls, shared scatters or allocations in the parallel region.
+#pragma omp parallel num_threads(threads)
+        {
+#pragma omp master
+            { levels->actual_threads=omp_get_num_threads(); }
+            for(std::size_t l=1;l<f.offset.size();++l) {
+#pragma omp for schedule(static)
+                for(PetscInt k=f.offset[l-1];k<f.offset[l];++k) {
+                    const auto& p=panels[f.ids[k]];
+                    const auto i=p.first;
+                    const auto z=levels->gather(i,rhs[order[i]],t);
+                    t[i]=z;
+                    if(p.triple) {
+                        const auto y=levels->gather(i+1,rhs[order[i+1]],t)+p.u01*z;
+                        t[i+1]=y;
+                        t[i+2]=levels->gather(i+2,rhs[order[i+2]],t)+p.u02*z+p.u12*y;
+                    }
+                }
+            }
+            // Keep forward values unscaled until their last consumer is
+            // done. Fold D^-1 and the output permutation into backsolve.
+            for(std::size_t l=1;l<b.offset.size();++l) {
+#pragma omp for schedule(static)
+                for(PetscInt k=b.offset[l-1];k<b.offset[l];++k) {
+                    const auto& p=panels[b.ids[k]];
+                    backward<true>(p,t);
+                    for(PetscInt j=p.first;j<=p.first+(p.triple?2:0);++j) x[order[j]]=t[j];
+                }
+            }
+        }
+    }
+#endif
+
+    void serial_apply(const double* rhs,double* x) {
         auto* t=work.data();
         for(std::size_t i=0;i<order.size();++i) t[i]=rhs[order[i]];
         for(const auto& p:panels) {
@@ -107,29 +266,15 @@ struct Context {
                 for(PetscInt j=0;j<p.count;++j) t[c[j]]=add_product(a[j],z,t[c[j]]);
             }
         }
-        for(auto it=panels.rbegin();it!=panels.rend();++it) {
-            const auto& p=*it;
-            const auto i=p.first;
-            const auto* c=columns.data()+p.column;
-            const auto* a=values.data()+p.value;
-            double z=t[i];
-            if(p.triple) {
-                double y=t[i+1],w=t[i+2];
-                for(PetscInt j=0;j<p.count;++j,a+=3) {
-                    const double v=t[c[j]];
-                    z=add_product(a[0],v,z);
-                    y=add_product(a[1],v,y);
-                    w=add_product(a[2],v,w);
-                }
-                y+=p.u12*w;
-                z+=p.u01*y+p.u02*w;
-                t[i+1]=y; t[i+2]=w;
-            } else {
-                for(PetscInt j=0;j<p.count;++j) z=add_product(a[j],t[c[j]],z);
-            }
-            t[i]=z;
-        }
+        for(auto it=panels.rbegin();it!=panels.rend();++it) backward<false>(*it,t);
         for(std::size_t i=0;i<order.size();++i) x[order[i]]=t[i];
+    }
+
+    void apply(const double* rhs,double* x) {
+#ifdef _OPENMP
+        if(levels) return parallel_apply(rhs,x);
+#endif
+        serial_apply(rhs,x);
     }
 };
 
@@ -148,7 +293,7 @@ inline PetscErrorCode solve(Mat f,Vec rhs,Vec x) {
 
 // Probe on every numeric refresh. A backend/layout change or incompatible
 // permutation must leave the native solve in place, never a previous cache.
-inline PetscErrorCode verify(Mat f,Context& ctx,bool& ok) {
+inline PetscErrorCode verify(Mat f,Context& ctx,bool& ok,double& relative) {
     const auto n=static_cast<PetscInt>(ctx.order.size());
     std::vector<double> rhs(n),ref(n),test(n);
     for(PetscInt i=0;i<n;++i)
@@ -167,6 +312,7 @@ inline PetscErrorCode verify(Mat f,Context& ctx,bool& ok) {
         scale=std::max(scale,std::abs(ref[i]));
         diff=std::max(diff,std::abs(ref[i]-test[i]));
     }
+    if(scale>0.) relative=diff/scale;
     ok=scale>0 && diff<=1.e-11*scale;
     return PETSC_SUCCESS;
 }
@@ -199,10 +345,25 @@ inline PetscErrorCode numeric(Mat f,Mat a,const MatFactorInfo* info) {
     PetscCall(MatSeqSBAIJRestoreArray(f,&values));
     PetscCall(MatRestoreRowIJ(f,0,PETSC_FALSE,PETSC_FALSE,&n,&row,&col,&done));
     bool ok=false;
+    double relative=-1.;
     if(packed) {
-        try { PetscCall(verify(f,*ctx,ok)); } catch(...) { ok=false; }
+        try { PetscCall(verify(f,*ctx,ok,relative)); } catch(...) { ok=false; }
     }
     if(ok) PetscCall(MatSetOperation(f,MATOP_SOLVE,reinterpret_cast<Operation>(solve)));
+    if(ctx->report) {
+        int rank=0,team=1;
+        std::size_t depth=0;
+        PetscCallMPI(MPI_Comm_rank(PETSC_COMM_WORLD,&rank));
+#ifdef _OPENMP
+        if(ok&&ctx->levels) {
+            team=ctx->levels->actual_threads;
+            depth=ctx->levels->forward.offset.size()-1;
+        }
+#endif
+        PetscCall(PetscPrintf(PETSC_COMM_SELF,"eon_icc rank=%d packed=%d rows=%zu panels=%zu "
+            "threads=%" PetscInt_FMT " team=%d levels=%zu probe_relative=%.12g\n",
+            rank,int(ok),ctx->order.size(),ctx->panels.size(),ctx->threads,team,depth,relative));
+    }
     PetscCall(PetscInfo(f,"eon_icc: packed=%d rows=%zu panels=%zu\n",int(ok),ctx->order.size(),ctx->panels.size()));
     return PETSC_SUCCESS;
 }
@@ -231,12 +392,21 @@ inline PetscErrorCode symbolic(Mat f,Mat a,IS p,const MatFactorInfo* info) {
 }
 
 inline PetscErrorCode create(Mat a,MatFactorType type,Mat* f) {
+    PetscInt threads=1;
+    PetscCall(PetscOptionsGetInt(nullptr,nullptr,"-eon_icc_threads",&threads,nullptr));
+    PetscCheck(threads>=1&&threads<=256,PETSC_COMM_SELF,PETSC_ERR_ARG_OUTOFRANGE,
+               "-eon_icc_threads must be in 1..256");
+#ifndef _OPENMP
+    PetscCheck(threads==1,PETSC_COMM_SELF,PETSC_ERR_SUP,"-eon_icc_threads > 1 requires OpenMP");
+#endif
     PetscCall(MatGetFactor(a,MATSOLVERPETSC,type,f));
     Operation op=nullptr;
     PetscCall(MatGetOperation(*f,MATOP_ICCFACTOR_SYMBOLIC,&op));
     if(!op) return PETSC_SUCCESS;
     auto ctx=std::unique_ptr<Context>(new(std::nothrow) Context);
     if(!ctx) return PETSC_SUCCESS;
+    ctx->threads=threads;
+    PetscCall(PetscOptionsGetBool(nullptr,nullptr,"-eon_icc_report",&ctx->report,nullptr));
     ctx->symbolic=reinterpret_cast<Symbolic>(op);
     PetscCall(PetscObjectContainerCompose(reinterpret_cast<PetscObject>(*f),key,ctx.get(),[](void** p) {
         delete static_cast<Context*>(*p);

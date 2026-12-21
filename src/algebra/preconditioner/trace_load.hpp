@@ -13,13 +13,17 @@ namespace eonsim::pc_detail::trace_load {
 // All child KSPs, including the fluid pre/post hooks, remain owned by FieldSplit.
 struct CompactSweep {
     PetscOwner<IS,ISDestroy> rows[3],previous;
-    PetscOwner<Mat,MatDestroy> sf,mfs;
+    PetscOwner<Mat,MatDestroy> sf,mfs,mf,ms;
     PetscOwner<Vec,VecDestroy> load[3],solution[3],prior;
     KSP child[3]{};
     PetscInt begin=0;
+    PetscBool sparse=PETSC_FALSE;
+    bool solid_only=false;
 
     void prepare(MPI_Comm comm,const PcBlock& root,KSP* solvers) {
         begin=root.begin;
+        // compact_trace_requested has already checked agreement on both flags.
+        EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-pc_trace_sparse",&sparse,nullptr));
         for(int i=0;i<3;++i) {
             child[i]=solvers[i];
             const auto& indices=root.children.at(i).root_rows;
@@ -36,10 +40,26 @@ struct CompactSweep {
         PetscFunctionBeginUser;
         const auto mode=sf.get()?MAT_REUSE_MATRIX:MAT_INITIAL_MATRIX;
         PetscCall(MatCreateSubMatrix(p,rows[1].get(),rows[0].get(),mode,sf.put()));
-        PetscCall(MatCreateSubMatrix(p,rows[2].get(),previous.get(),mode,mfs.put()));
+        if(sparse) {
+            // ALE normally sees the solid trace alone. Check every numeric
+            // refresh, including explicit zeros and off-rank fluid columns.
+            // A null IS means every row has a nonzero entry.
+            PetscOwner<IS,ISDestroy> nonzero;
+            PetscCall(MatCreateSubMatrix(p,rows[2].get(),rows[0].get(),mode,mf.put()));
+            PetscCall(MatFindNonzeroRows(mf.get(),nonzero.put()));
+            PetscInt count=0;
+            if(nonzero.get()) PetscCall(ISGetSize(nonzero.get(),&count));
+            solid_only=nonzero.get()&&count==0;
+        }
+        // Keep independent symbolic products. The active column set can
+        // change as fluid couplings appear or disappear on the same graph.
+        auto& coupling=solid_only?ms:mfs;
+        const auto reuse=coupling.get()?MAT_REUSE_MATRIX:MAT_INITIAL_MATRIX;
+        PetscCall(MatCreateSubMatrix(p,rows[2].get(),solid_only?rows[1].get():previous.get(),reuse,coupling.put()));
+        if(!solid_only&&!prior.get()) PetscCall(MatCreateVecs(mfs.get(),prior.put(),nullptr));
         if(mode==MAT_INITIAL_MATRIX) {
             PetscCall(MatCreateVecs(sf.get(),solution[0].put(),load[1].put()));
-            PetscCall(MatCreateVecs(mfs.get(),prior.put(),load[2].put()));
+            PetscCall(MatCreateVecs(coupling.get(),nullptr,load[2].put()));
             PetscCall(VecDuplicate(solution[0].get(),load[0].put()));
             for(int i=1;i<3;++i) PetscCall(VecDuplicate(load[i].get(),solution[i].put()));
         }
@@ -53,6 +73,7 @@ struct CompactSweep {
             if(i==0) PetscCall(VecISCopy(rhs,rows[0].get(),SCATTER_REVERSE,b));
             else {
                 if(i==1) PetscCall(MatMult(sf.get(),solution[0].get(),b));
+                else if(solid_only) PetscCall(MatMult(ms.get(),solution[1].get(),b));
                 else {
                     PetscCall(VecISCopy(x,previous.get(),SCATTER_REVERSE,prior.get()));
                     PetscCall(MatMult(mfs.get(),prior.get(),b));

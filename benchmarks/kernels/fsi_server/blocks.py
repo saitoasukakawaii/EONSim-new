@@ -2,6 +2,7 @@
 import argparse
 from collections import Counter, defaultdict
 import csv
+import json
 import math
 from pathlib import Path
 import sys
@@ -19,11 +20,11 @@ SOLVES = {
 }
 INNER = {'fieldsplit_solid_': 'solid', 'fieldsplit_mesh_': 'ale'}
 TRAINERS = {prefix+'seed_': name for prefix, name in INNER.items()}
-COUNTS = tuple(name + suffix for name in INNER.values()
-               for suffix in ('_iterations', '_pc_calls', '_seed_solves', '_seed_iterations'))
+COUNTS = ('outer_pc_calls',) + tuple(name + suffix for name in INNER.values()
+                                    for suffix in ('_iterations', '_pc_calls', '_seed_solves', '_seed_iterations'))
 
 
-def correction(events, shells):
+def correction(events, shells, pipeline=False):
     cost = {}
     pc = []
     seen = set()
@@ -46,8 +47,8 @@ def correction(events, shells):
             cost[name] = inc
             if name == 'outer':
                 cost['iterations'] = int(row['its'])
-            elif calls != cost['iterations']:
-                raise ValueError('expected one child solve per outer iteration')
+            elif calls != cost.get('outer_pc_calls'):
+                raise ValueError('expected one child solve per outer PC application')
             if row['prefix'] in INNER:
                 cost[name+'_iterations'] = int(row['its'])
         elif row['prefix'] in TRAINERS and row['role'] == 'KSPSolve':
@@ -61,8 +62,12 @@ def correction(events, shells):
             # (last in first-entry order), including extra training actions.
             cost[INNER[row['prefix']]+'_pc_calls'] = calls
         elif key == ('-', 'PCApply'):
-            if calls != cost['iterations']:
+            # PIPEFGMRES primes its pipeline once per cycle and can restart
+            # early. Compare all children with the actual outer PC count.
+            if (pipeline and calls <= cost['iterations']) or (not pipeline and calls != cost['iterations']):
                 raise ValueError('unexpected PCApply count')
+            if calls != cost.setdefault('outer_pc_calls', calls):
+                raise ValueError('inconsistent PCApply counts')
             pc.append(inc)
         elif row['role'].startswith('velocity_'):
             raise ValueError('expected only the LOWER velocity solve')
@@ -83,6 +88,8 @@ def correction(events, shells):
 
 def parse(folder):
     meta = read(folder)
+    command = json.loads((folder/'run.json').read_text())['command']
+    pipeline = '-ksp_type' in command and command[command.index('-ksp_type')+1] == 'pipefgmres'
     with (folder/'run.log').open(errors='replace') as log:
         steps = list(rows(log, 'phase_step'))
     if any(int(s['attempts']) != 1 for s in steps):
@@ -110,7 +117,7 @@ def parse(folder):
                 shells = sum((r['prefix'], r['role']) == ('-', 'PCApply') for r in events)
                 if shells not in (1, 2):
                     raise ValueError('invalid shell nesting')
-            sample[step-1].update(correction(events, shells))
+            sample[step-1].update(correction(events, shells, pipeline))
         if any(p['iterations'] != int(s['ksp']) for p, s in zip(sample, steps)):
             raise ValueError('iteration mismatch')
         samples.append(sample)
