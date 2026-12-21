@@ -157,14 +157,10 @@ def run():
             prefix = '-fieldsplit_' + field + '_ksp_'
             if opts.get(prefix+'type') == 'hpddm':
                 extra.append(prefix+'view')
-    out.mkdir()
-    (out/'case.json').write_text(json.dumps(cfg, indent=1))
-    scratch = tempfile.TemporaryDirectory(dir=str(out)) if args.screen_only else None
-    output_dir = Path(scratch.name) if scratch else out
     affinity = []
     local = []
     if args.placement != 'default':
-        if threads != 1:
+        if threads != 1 or opts.pop('-fsi_threads', '1') != '1':
             parser.error('NUMA profiles require one physical core per rank')
         if not shutil.which('numactl'):
             parser.error('NUMA profiles require numactl on the compute node')
@@ -172,6 +168,12 @@ def run():
         if args.placement in ('compact', 'spread'):
             binding = 'ppr:{}:numa'.format(np // 2)
             affinity = ['--rank-by', 'slot' if args.placement == 'compact' else 'numa']
+    if not args.block_trace and opts.get('-pc_outer_trace', 'false').lower() in ('true', 'yes', '1'):
+        parser.error('outer timing requires --block-trace')
+    out.mkdir()
+    (out/'case.json').write_text(json.dumps(cfg, indent=1))
+    scratch = tempfile.TemporaryDirectory(dir=str(out)) if args.screen_only else None
+    output_dir = Path(scratch.name) if scratch else out
     cmd = ['mpirun', '-np', str(np), '--map-by', binding, '--bind-to', 'core'] + affinity + local + [str(exe),
            '-case', str(out/'case.json'), '-partition', str(args.partition.resolve()),
            '-output', str(output_dir/'sol.vtu'), '-skip_petscrc', '-linear_report', '-log_format', 'kv',

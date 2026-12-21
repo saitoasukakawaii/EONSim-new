@@ -6,7 +6,26 @@ import unittest
 from unittest.mock import patch
 
 from blocks import OUTER, correction, parse
-from run import inner_options
+from run import inner_options, run
+
+
+class RunOptionsTest(unittest.TestCase):
+    def test_reject_conflicting_overlays_before_launch(self):
+        with tempfile.TemporaryDirectory() as root:
+            case, opts, out = [Path(root)/name for name in ('case.json', 'options', 'output')]
+            case.write_text(json.dumps(dict(mesh='fluid', fsi=dict(
+                domains=dict(solid_mesh='solid'), initial_field_file='initial'))))
+            args = ['run.py', '34', 'solver', str(case), 'parts', str(out),
+                    '--steps', '1', '--tuning', str(opts)]
+            for overlay, extra, reason in (
+                    ('-fsi_threads 2', ['--placement', 'local'], 'one physical core'),
+                    ('-pc_outer_trace true', [], '--block-trace')):
+                opts.write_text(overlay)
+                with patch('sys.argv', args + extra), patch('sys.stderr') as err:
+                    with self.assertRaises(SystemExit):
+                        run()
+                    self.assertIn(reason, str(err.write.call_args))
+                    self.assertFalse(out.exists())
 
 
 class InnerOptionsTest(unittest.TestCase):
