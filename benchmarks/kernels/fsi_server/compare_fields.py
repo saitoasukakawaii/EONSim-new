@@ -1,4 +1,4 @@
-"""Compare two identically partitioned EONSim elastic FSI runs (Python 3.6+, NumPy).
+"""Compare two EONSim elastic FSI runs (Python 3.6+, NumPy).
 
 python3 compare_fields.py before after --ranks 32 --steps 200 --interval 10
 
@@ -158,7 +158,43 @@ def read_piece(path, ranks, solid, boundary):
     return arrays
 
 
+def canonical(paths, solid, boundary):
+    """Map a repartitioned mesh back to immutable mesh node and element IDs."""
+    schema, elements, nodes, ghosts, fields = None, [], [], [], {}
+    for rank, path in enumerate(paths):
+        a = read_piece(path, len(paths), solid, boundary)
+        spec = {k: (v.dtype, v.shape[1]) for k, v in a.items()}
+        if schema is None:
+            schema = spec
+        require(spec == schema, 'Inconsistent piece schema')
+        ids = a['PointData/mesh_node_id'][:, 0]
+        local = a['Cells/connectivity'].reshape(-1, 3 if boundary else 4)
+        elements.append(np.column_stack((a['CellData/mesh_element_id'], a['CellData/physical_tag'],
+                                         ids[local])))
+        active = np.unique(local)
+        nodes.append(ids[active])
+        ghosts.append(a['PointData/owner'][active, 0] != rank)
+        for key, data in a.items():
+            if data.dtype.kind == 'f':
+                fields.setdefault(key, []).append(data if key.startswith('CellData/') else data[active])
+    elements = np.concatenate(elements)
+    order = np.argsort(elements[:, 0])
+    require(order.size and np.unique(elements[:, 0]).size == order.size, 'Invalid mesh element IDs')
+    active = np.concatenate(nodes)
+    priority = np.argsort(np.concatenate(ghosts), kind='mergesort')
+    unique, first = np.unique(active[priority], return_index=True)
+    arrays = {k: np.concatenate(data)[order if k.startswith('CellData/') else priority[first]]
+              for k, data in fields.items()}
+    return schema, elements[order], unique, arrays
+
+
 def compare_pieces(left, right, solid, boundary):
+    if len(left) != len(right):
+        schema, cells, ids, x = canonical(left, solid, boundary)
+        spec, elements, nodes, y = canonical(right, solid, boundary)
+        require(schema == spec and np.array_equal(cells, elements) and np.array_equal(ids, nodes),
+                'Different physical mesh or field schema')
+        return dict(points=len(ids), cells=len(cells), fields={k: metrics(v, y[k]) for k, v in x.items()})
     # Both dual-region files can contain all the nodes of the joined mesh.
     # Limit each norm to referenced points, then count each algebraic ID once.
     schema, fields, cells, ids, owners, ghosts = None, {}, [], [], [], []
@@ -247,7 +283,8 @@ def inventory(root, stem, ranks, times, interval):
 def compare(args):
     roots = (args.reference, args.candidate)
     history, times = histories(roots, args.stem, args.steps)
-    left, right = [inventory(root, args.stem, args.ranks, times, args.interval) for root in roots]
+    ranks = (args.ranks, args.candidate_ranks or args.ranks)
+    left, right = [inventory(root, args.stem, n, times, args.interval) for root, n in zip(roots, ranks)]
     require(left.keys() == right.keys(), 'Different VTU snapshots or boundary output')
     snapshots = {}
     for (step, solid, boundary), paths in left.items():
@@ -256,7 +293,7 @@ def compare(args):
         snapshots.setdefault(name, {})[region] = compare_pieces(
             paths, right[step, solid, boundary], solid, boundary)
     return dict(reference=str(args.reference), candidate=str(args.candidate), ranks=args.ranks,
-                steps=len(times), snapshots=snapshots, csv=history)
+                candidate_ranks=ranks[1], steps=len(times), snapshots=snapshots, csv=history)
 
 
 def main():
@@ -264,11 +301,12 @@ def main():
     parser.add_argument('reference', type=Path)
     parser.add_argument('candidate', type=Path)
     parser.add_argument('--ranks', type=int, required=True)
+    parser.add_argument('--candidate-ranks', type=int, help='compare after matching original mesh IDs')
     parser.add_argument('--steps', type=int, help='expected number of accepted steps, starting at 1')
     parser.add_argument('--interval', type=int, help='expected fsi.output_interval')
     parser.add_argument('--stem', default='sol', help='output basename without .vtu')
     args = parser.parse_args()
-    if any(n is not None and n < 1 for n in (args.ranks, args.steps, args.interval)):
+    if any(n is not None and n < 1 for n in (args.ranks, args.candidate_ranks, args.steps, args.interval)):
         parser.error('ranks, steps and interval must be positive')
     if not re.fullmatch(r'[\w.-]+', args.stem):
         parser.error('invalid output basename')
