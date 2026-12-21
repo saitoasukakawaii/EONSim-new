@@ -163,20 +163,22 @@ struct State {
             std::fill(col+count,col+count+j,0.);
             subtract(count,vectors[j],col);
         }
+        // Reorthogonalize against the old space. Computing the correction
+        // together with the small Gram matrix avoids a third exchange.
+        products(count,q,true);
         std::array<double,width*width> small{};
-        timed(dot,[&]{
-            const double* data[width]{};
-            for(int j=0;j<q;++j) {
-                EONSIM_PETSC(VecGetArrayRead(vectors[j],&data[j]));
-                for(int t=0;t<=j;++t) {
-                    double d=0.;
-                    for(PetscInt i=0;i<n;++i) d+=data[j][i]*data[t][i];
-                    small[j*q+t]=d;
-                }
+        for(int j=0;j<q;++j) {
+            const double* correction=gram.data()+j*(count+q);
+            auto* col=h.data()+(start+j)*ld;
+            for(int i=0;i<count;++i) col[i]+=correction[i];
+            subtract(count,vectors[j],correction);
+            for(int t=0;t<=j;++t) {
+                const double* prior=gram.data()+t*(count+q);
+                double d=correction[count+t];
+                for(int i=0;i<count;++i) d-=correction[i]*prior[i];
+                small[j*q+t]=d;
             }
-            for(int j=0;j<q;++j) EONSIM_PETSC(VecRestoreArrayRead(vectors[j],&data[j]));
-        });
-        sum(small.data(),q*q);
+        }
         bool repair=false;
         for(int j=0;j<q;++j) {
             const int k=start+j;
@@ -192,7 +194,7 @@ struct State {
             }
             double original=raw;
             for(int i=0;i<count;++i) original+=col[i]*col[i];
-            repair=repair||!std::isfinite(original)||!(pivot>1.e-6*raw&&pivot>1.e-14*original);
+            repair=repair||!std::isfinite(original)||!(pivot>1.e-4*raw&&pivot>1.e-12*original);
             Vec w=vectors[j];
             double length;
             if(repair) {
@@ -382,7 +384,7 @@ struct State {
                     limit=std::clamp(((completed+15)/8)*8,lower,opt.restart);
             }
             if(opt.report) EONSIM_PETSC(PetscPrintf(comm,
-                "outer_cycle cycle=%d used=%d retained=%d budget=%d next=%d batch=%d packed=%d panels=%d fallback=%d\n",
+                "outer_cycle cycle=%d used=%d retained=%d budget=%d next=%d batch=%d packed=%d projection_batches=%d fallback=%d\n",
                 cycles,applied,completed,budget,limit,opt.batch,int(packed),batches,extra));
         }
         if(!ksp->reason) ksp->reason=KSP_DIVERGED_ITS;
