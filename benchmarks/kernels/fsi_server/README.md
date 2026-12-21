@@ -63,6 +63,45 @@ python3 "$tools/run.py" 257 "$exe" build/257/metric.json build/257/parts128 buil
 - `--inspect-pc` 用于另开短作业，核对实际嵌套 PC、重建和投影计数。正常计时保存分阶段统计、原始线性残差、每步动力学和压力面历史、末步双域场。时间取 `phase_total` 中各项的最慢进程累计值，各列最大值可能来自不同进程。线性时间含 PC 建立。进程时间另含启动和退出。峰值内存约每 0.25 秒采样一次，按所有同一可执行文件进程的 RSS 同时求和，共享页可能重复计入。
 - 场比较检查所有快照、边界、拓扑、节点编号和有限性，对各域实际引用的节点去重。相对 L2 为离散数组差范数除以基准范数，零基准非零差另看最大绝对差。跨进程数时先按新分区生成对应基线。用 `--ranks 32 --candidate-ranks 64` 可另查跨布局差异，脚本将按原始网格点、单元 ID 排序并核对连接关系和区域标签。
 
+## 子块对照与局部投影
+
+本轮基线采用前一轮 H4 保留配置。对同一分区、同一输入、相同绑核及相同诊断开关执行下列操作。两版编译选项均包含四列切线。基线程序使用上轮版本，计时脚本使用本目录的新版本。每次运行单独分配节点，设置 `base_exe` 和 `exe` 指向两个可执行文件。
+
+```bash
+d=benchmarks/kernels/fsi_server
+for size in 34 257; do
+  if [ "$size" = 34 ]; then np=64; ov=2; else np=128; ov=1; fi
+  case_file="build/$size/metric.json"
+  parts="build/$size/parts$np"
+  flags=(--steps 100 --ranks "$np" --history 4 --retain --overlap "$ov" --reuse 12 --block-trace)
+  python3 "$d/run.py" "$size" "$base_exe" "$case_file" "$parts" "build/base$size" "${flags[@]}"
+  python3 "$d/run.py" "$size" "$exe" "$case_file" "$parts" "build/fast$size" "${flags[@]}" \
+    --tuning "$d/$size-blocks.opts"
+  python3 "$d/blocks.py" "build/base$size" "build/fast$size" --steps-csv "build/steps$size.csv" > "build/blocks$size.csv"
+  python3 "$d/compare_fields.py" "build/base$size" "build/fast$size" --ranks "$np" --steps 100 --interval 100 > "build/errors$size.json"
+done
+```
+
+`--tuning` 覆盖原 profile 的同名键，历史深度、结构重叠和复用周期仍由显式命令行参数控制。上例选用小网格 B 和大网格 A。去掉 `34-blocks.opts` 副本中的 `-nonlinear_krylov_ordinals 3` 即可复现小网格 A。大网格 B 改用 `--tuning "$d/257-trunc.opts"`，同时选择另一输出目录。大网格 A 对压力和 ALE 都做两层激进粗化，B 对压力做两层激进粗化、ALE 保持一层，两块均设 0.15 插值截断。每种都需与同分区基线核对离散解。
+
+生产运行可移除 `--block-trace`，此时用 `summarize.py` 汇总。分块计时需要启用日志的 PETSc 3.23 以上版本和 Open MPI。每个进程独立写入 `rank.N.log`，发生错误时也检查该文件。
+
+- `-nonlinear_krylov_batched true` 用当前 Jacobian 计算历史向量的像，批量归约、两遍正交并解小型三角系统。仅采用严格降低原残差的初猜。`-nonlinear_krylov_ordinals 1..4` 控制保留几组不同 Newton 序号的修正，默认 2。
+- `-pc_trace_compact true` 用于 `nodal_trace` 三块乘法分解和固定非零图。在结构和 ALE 更新时仅使用已有解分量对应的两块矩形矩阵，数值随 P 刷新，保留每个子求解的失败检查。
+- `-fieldsplit_solid_sub_pc_factor_mat_solver_type eon_icc` 用于 PETSc 3.23 以上的实双精度 CPU 局部 ICC，34 万的网格块也可用 `-fieldsplit_mesh_sub_pc_factor_mat_solver_type eon_icc`。每次刷新用原生解验证重排和系数。局部行数超过 65,535、布局不支持或验证超差时使用原生三角求解。保留原始因子并额外存储紧凑系数和索引。
+- `blocks.py` 只接受这里的三块乘法加流体 LOWER 配置。核对每步牛顿修正、每次迭代的四个子解及事件自耗时之和。所有 `*_mean_s` 是进程累计时间的平均值，包含通信等待。速度与压力已计入流体，流体、结构和网格已计入 PCApply。外层 FGMRES 除 PCApply 外还包括正交化、矩阵乘和其他操作。各阶段最大进程时间不可直接相加。
+
+固定一步的子块投影对照使用共同的紧凑传递和 GMRES 预分配，关闭整体历史。原来的子块 PREONLY 无法使用非零初猜。下列命令测试 ALE 的 Fischer 模型 1，最多保留四个方向。可换成 `--recycle-block solid` 或 `--inner-step richardson`。单步预算仅作用于外层灵活 GMRES 内部的一次近似逆，仍需通过未预条件原方程的残差门槛。
+
+```bash
+printf '%s\n' '-pc_trace_compact true' '-ksp_gmres_preallocate true' > build/compact.opts
+python3 "$d/run.py" 34 "$exe" build/34/metric.json build/34/parts64 build/recycle34 \
+  --steps 14 --ranks 64 --history 0 --overlap 2 --tuning build/compact.opts \
+  --recycle-block mesh --inner-step gmres --block-trace
+```
+
+对子块投影做消融时，将 `-fieldsplit_mesh_ksp_type gmres`、`-fieldsplit_mesh_ksp_max_it 1`、`-fieldsplit_mesh_ksp_norm_type none` 和 `-fieldsplit_mesh_ksp_convergence_test skip` 各写一行追加到新的紧凑配置副本，去掉 `--recycle-block` 和 `--inner-step`。这样只关闭局部历史，保留相同的一步内层求解。压力块使用用户指定的 Schur 近似，要求 PREONLY，本试验未切换压力 KSP。
+
 ## 仅用于复现实验的正交化
 
 `experimental/callback.patch` 和 `experimental/fused_cgs.cpp` 依赖 PETSc 3.23.7 的 FGMRES 内部结构，限该版实双精度 CPU、单遍经典 Gram–Schmidt 和不超过 128 的重启长度。只在独立源码副本中应用补丁，编译器需能找到 PETSc 源码树的私有头文件。运行时显式加入 `-eon_simd_cgs true` 和 `-log_view :profile.txt`，核对 `EONFusedCGS` 事件。两个生产配置均沿用 PETSc 原生正交化。

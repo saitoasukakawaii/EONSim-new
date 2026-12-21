@@ -24,9 +24,10 @@ struct LinearPolicy {
     bool keep_previous=false,have_pair=false;
     PetscOwner<Vec,VecDestroy> previous_step_direction,older_direction,older_image;
     // Only algebraic starting directions. Recompute images under the current
-    // Jacobian and never mix the first two Newton histories on later steps.
-    static constexpr PetscInt max_history=6;
-    PetscInt prediction_depth=2;
+    // Jacobian and never mix Newton ordinals on later steps.
+    static constexpr PetscInt max_history=6,max_ordinals=4;
+    PetscInt prediction_depth=2,prediction_ordinals=2;
+    bool batched_prediction=false;
     struct Recent {
         std::array<PetscOwner<Vec,VecDestroy>,max_history> corrections;
         int count=0;
@@ -34,7 +35,8 @@ struct LinearPolicy {
     };
     void project(KSP ksp,Vec b,Vec x,PetscReal rhs,const PetscOwner<Vec,VecDestroy>* history,
                  PetscInt count,double rank_tolerance);
-    std::array<Recent,2> recent;
+    void project_batched(KSP ksp,Vec b,Vec x,const Recent& slot);
+    std::array<Recent,max_ordinals> recent;
     bool krylov_predict=false;
     PetscInt ordinal=-1;
     std::vector<double> previous_time,previous_prescribed;

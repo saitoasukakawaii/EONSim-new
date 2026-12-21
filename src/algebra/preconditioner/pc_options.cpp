@@ -72,6 +72,7 @@ bool uniform_switch(MPI_Comm comm,const char* name) {
 } // namespace
 
 bool report_requested(MPI_Comm comm) { return uniform_switch(comm,"-pc_plan_report"); }
+bool compact_trace_requested(MPI_Comm comm) { return uniform_switch(comm,"-pc_trace_compact"); }
 
 PlanOptions read_plan_options(MPI_Comm comm,const std::string& recipe) {
     int choice=recipe=="physics"?1:recipe=="quantity"?2:recipe=="hybrid"?3:recipe=="added_mass"?4:recipe=="monolithic_mg"?5:0;
@@ -93,7 +94,7 @@ PlanOptions read_plan_options(MPI_Comm comm,const std::string& recipe) {
     result.choice=choice;
     result.ports=uniform_switch(comm,"-pc_plan_rcr_ports");
     if(choice==5) {
-        bool unused=false;
+        bool unused=compact_trace_requested(comm);
         for(const char* option:{"-pc_plan_velocity_solver","-pc_plan_velocity_coarse_space","-pc_plan_velocity_aggregate_nodes",
             "-pc_plan_schur_approx","-pc_plan_structure_approx","-pc_plan_interface_smoother","-pc_plan_patch_precision",
             "-pc_plan_patch_overlap","-pc_plan_patch_max_size","-pc_plan_patch_refinement_steps",
@@ -143,6 +144,8 @@ PlanOptions read_plan_options(MPI_Comm comm,const std::string& recipe) {
     const bool local_velocity=requested_pressure==7;
     result.nodal_upper=requested_pressure==8;
     result.nodal_trace=requested_pressure==10;
+    common_check(comm,!compact_trace_requested(comm)||result.nodal_trace,
+                 "-pc_trace_compact requires -pc_plan_schur_approx nodal_trace");
     result.nodal_correction=requested_pressure==9||result.nodal_trace;
     const int pressure_approx=(local_velocity||result.nodal_upper||result.nodal_correction)?2:requested_pressure;
     bool pcd_option=false;

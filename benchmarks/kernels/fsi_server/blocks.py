@@ -1,0 +1,127 @@
+"""Check the nodal_trace/LOWER FSI tree, then average cumulative timings over MPI ranks."""
+import argparse
+from collections import Counter, defaultdict
+import csv
+import math
+from pathlib import Path
+import sys
+
+from summarize import read, rows
+
+
+SOLVES = {
+    ('-', 'KSPSolve'): 'outer',
+    ('fieldsplit_fluid_', 'KSPSolve'): 'fluid',
+    ('fieldsplit_fluid_fieldsplit_velocity_', 'velocity_first'): 'velocity',
+    ('fieldsplit_fluid_fieldsplit_pressure_', 'KSPSolve'): 'pressure',
+    ('fieldsplit_solid_', 'KSPSolve'): 'solid',
+    ('fieldsplit_mesh_', 'KSPSolve'): 'ale',
+}
+
+
+def correction(events, shells):
+    cost = {}
+    pc = []
+    seen = set()
+    own = 0.
+    for row in events:
+        key = row['prefix'], row['role']
+        identity = key, int(row['object'])
+        inc, local = float(row['inclusive']), float(row['self'])
+        if identity in seen or not (0 <= local <= inc and math.isfinite(inc)):
+            raise ValueError('duplicate event or invalid time')
+        seen.add(identity)
+        own += local
+        calls = int(row['calls'])
+        if key in SOLVES:
+            name = SOLVES[key]
+            if name in cost or (name == 'outer' and calls != 1):
+                raise ValueError('ambiguous block')
+            cost[name] = inc
+            if name == 'outer':
+                cost['iterations'] = int(row['its'])
+            elif calls != cost['iterations']:
+                raise ValueError('expected one child solve per outer iteration')
+        elif key == ('-', 'PCApply'):
+            if calls != cost['iterations']:
+                raise ValueError('unexpected PCApply count')
+            pc.append(inc)
+        elif row['role'].startswith('velocity_'):
+            raise ValueError('expected only the LOWER velocity solve')
+    if not set(SOLVES.values()).issubset(cost) or len(pc) != shells:
+        raise ValueError('incomplete tree')
+    # In the original path both the shell and its nested FieldSplit have prefix "-".
+    # The shell encloses all other PC applications. Compact mode calls the children directly.
+    cost['pc'] = max(pc)
+    cost['fluid_other'] = cost['fluid'] - cost['velocity'] - cost['pressure']
+    cost['pc_other'] = cost['pc'] - cost['fluid'] - cost['solid'] - cost['ale']
+    cost['outer_other'] = cost['outer'] - cost['pc']
+    if min(cost.values()) < -1e-8 or not math.isclose(own, cost['outer'], abs_tol=1e-8):
+        raise ValueError('non-additive trace')
+    return cost
+
+
+def parse(folder):
+    meta = read(folder)
+    with (folder/'run.log').open(errors='replace') as log:
+        steps = list(rows(log, 'phase_step'))
+    if any(int(s['attempts']) != 1 for s in steps):
+        raise ValueError('requires a single attempt per accepted step')
+    expected = [(int(s['step']), i+1) for s in steps for i in range(int(s['snes']))]
+    samples = []
+    shells = None
+    for rank in range(meta['ranks']):
+        traces = defaultdict(list)
+        with (folder/('rank.%d.log' % rank)).open(errors='replace') as log:
+            for line in log:
+                if 'block_trace' not in line:
+                    continue
+                if not line.startswith('block_trace '):
+                    raise ValueError('invalid or stationary trace')
+                d = dict(token.split('=', 1) for token in line.split()[1:])
+                if int(d['rank']) != rank:
+                    raise ValueError('wrong rank')
+                traces[int(d['attempt']), int(d['correction'])].append(d)
+        if sorted(traces) != expected:
+            raise ValueError('missing correction')
+        sample = [Counter() for _ in steps]
+        for (step, _), events in traces.items():
+            if shells is None:
+                shells = sum((r['prefix'], r['role']) == ('-', 'PCApply') for r in events)
+                if shells not in (1, 2):
+                    raise ValueError('invalid shell nesting')
+            sample[step-1].update(correction(events, shells))
+        if any(p['iterations'] != int(s['ksp']) for p, s in zip(sample, steps)):
+            raise ValueError('iteration mismatch')
+        samples.append(sample)
+    labels = sorted(set(samples[0][0]) - {'iterations'})
+    per_step = []
+    for j, step in enumerate(steps):
+        stats = dict(size=meta['size'], name=folder.name, step=j+1, ksp=int(step['ksp']))
+        for label in labels:
+            stats[label+'_s'] = sum(rank[j][label] for rank in samples) / len(samples)
+        per_step.append(stats)
+    for label in labels:
+        totals = [sum(step[label] for step in rank) for rank in samples]
+        meta[label+'_mean_s'] = sum(totals) / len(totals)
+        meta[label+'_max_s'] = max(totals)
+    meta['pc_layers'] = shells
+    return meta, per_step
+
+
+def table(stream, data):
+    writer = csv.DictWriter(stream, fieldnames=list(data[0]))
+    writer.writeheader()
+    writer.writerows(data)
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('runs', type=Path, nargs='+')
+    parser.add_argument('--steps-csv', type=Path)
+    args = parser.parse_args()
+    results = [parse(folder) for folder in args.runs]
+    table(sys.stdout, [r[0] for r in results])
+    if args.steps_csv:
+        with args.steps_csv.open('w', newline='') as f:
+            table(f, [step for _, steps in results for step in steps])
