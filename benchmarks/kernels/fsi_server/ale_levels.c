@@ -10,6 +10,7 @@
 #include <dlfcn.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 #if HYPRE_RELEASE_NUMBER != 23200 || defined(HYPRE_COMPLEX) || defined(HYPRE_USING_OPENMP)
 #error "ale_levels requires the benchmark's serial CPU hypre 2.32.0 per rank"
@@ -47,7 +48,9 @@ static void report(void)
 #define ORIGINAL(symbol) \
     static __typeof__(&symbol) original; \
     if (!original) { \
-        original=(__typeof__(&symbol))dlsym(RTLD_NEXT,#symbol); \
+        void *address=dlsym(RTLD_NEXT,#symbol); \
+        _Static_assert(sizeof(address)==sizeof(original),"incompatible function pointer"); \
+        memcpy(&original,&address,sizeof(original)); \
         if (!original) { fprintf(stderr,"missing hypre routine %s\n",#symbol); abort(); } \
     }
 

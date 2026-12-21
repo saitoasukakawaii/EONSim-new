@@ -21,11 +21,15 @@ using namespace pc_detail;
 void bind_solid_audit(MPI_Comm comm,Mat matrix,const PcBlock& plan,PcSchurUpdates* updates) {
     common_check(comm,plan.nodal_trace&&plan.children.size()==3&&updates,
                  "-pc_trace_solid_audit requires nodal_trace and numeric updates");
-    auto audit=[comm,indices=plan.children[1].root_rows](Mat p) {
+    auto audit=[comm,indices=plan.children[1].root_rows,first=true](Mat p) mutable {
         PetscOwner<IS,ISDestroy> solid;
         PetscOwner<Mat,MatDestroy> s,skew;
         EONSIM_PETSC(ISCreateGeneral(comm,indices.size(),indices.data(),PETSC_COPY_VALUES,solid.put()));
         EONSIM_PETSC(MatCreateSubMatrix(p,solid.get(),solid.get(),MAT_INITIAL_MATRIX,s.put()));
+        if(first) {
+            EONSIM_PETSC(MatViewFromOptions(s.get(),nullptr,"-pc_trace_solid_view"));
+            first=false;
+        }
         PetscInt n=0;
         PetscReal norm=0.,delta=0.;
         EONSIM_PETSC(MatGetSize(s.get(),&n,nullptr));

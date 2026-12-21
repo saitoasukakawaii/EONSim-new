@@ -92,10 +92,11 @@ struct TraceResponse {
             EONSIM_PETSC(KSPSetType(auxiliary.get(),KSPGMRES));
             EONSIM_PETSC(KSPSetNormType(auxiliary.get(),KSP_NORM_UNPRECONDITIONED));
             EONSIM_PETSC(KSPSetPCSide(auxiliary.get(),PC_RIGHT));
-            EONSIM_PETSC(KSPSetTolerances(auxiliary.get(),1.e-4,1.e-30,PETSC_DEFAULT,60));
+            EONSIM_PETSC(KSPSetTolerances(auxiliary.get(),report?1.e-9:1.e-4,1.e-30,
+                                          PETSC_DEFAULT,report?300:100));
             PC pc=nullptr;
             EONSIM_PETSC(KSPGetPC(auxiliary.get(),&pc));
-            EONSIM_PETSC(PCSetType(pc,PCJACOBI));
+            EONSIM_PETSC(PCSetType(pc,PCASM));
             EONSIM_PETSC(KSPSetFromOptions(auxiliary.get()));
             PetscBool scaled=PETSC_FALSE;
             EONSIM_PETSC(KSPGetDiagonalScale(auxiliary.get(),&scaled));
@@ -141,10 +142,13 @@ struct TraceResponse {
         EONSIM_PETSC(MatMult(structure.get(),solution.get(),residual.get()));
         EONSIM_PETSC(VecAXPY(residual.get(),-1.,rhs.get()));
         const auto relative=length(residual.get())/std::max(size,1.e-30);
-        // A bounded auxiliary iteration is an approximation. Never present it
-        // as an exact inverse or install a correction with a growing residual.
-        common_check(comm,(reason>0||reason==KSP_DIVERGED_ITS)&&relative<1.,
-                     "failed structural solve for the interface response");
+        // Neither a small projected residual nor reaching the iteration limit
+        // guarantees a useful structural response. Refuse unverified probes.
+        PetscReal tol=0.;
+        EONSIM_PETSC(KSPGetTolerances(auxiliary.get(),&tol,nullptr,nullptr,nullptr));
+        const auto gate=report?1.e-8:std::clamp(10.*static_cast<double>(tol),1.e-10,1.e-3);
+        common_check(comm,reason>0&&relative<=gate,
+                     "inaccurate structural inverse for the interface response; check -trace_response_ settings");
         EONSIM_PETSC(VecGetArrayRead(solution.get(),&src));
         EONSIM_PETSC(VecGetArrayWrite(exact.get(),&dst));
         for(std::size_t i=0;i<offsets.size();++i) dst[i]=src[offsets[i]];
