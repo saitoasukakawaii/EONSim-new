@@ -2337,6 +2337,9 @@ void verify_trace_response(MPI_Comm comm,int rank,int size) {
             options.set("-pc_trace_ridge","0");
             options.set("-pc_trace_response_report","true");
             options.set("-pc_trace_spectrum","3");
+            options.set("-pc_trace_samples","3");
+            options.set("-pc_trace_rough","1");
+            options.set("-trace_response_ksp_rtol","1e-4");
         }
         if(mode) options.set("-pc_trace_impedance","2");
         if(mode==2) options.set("-pc_trace_response_report","true");

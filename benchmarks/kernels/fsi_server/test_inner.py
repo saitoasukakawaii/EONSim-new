@@ -7,7 +7,23 @@ from unittest.mock import patch
 
 from blocks import OUTER, correction, parse
 from ale_levels import PHASES, summarize
+from trace_samples import parse as parse_samples
 from run import inner_options, run
+
+
+class InterfaceSampleTest(unittest.TestCase):
+    def test_verified_measurements(self):
+        lines = ['trace_spectrum generation=1 label=error columns=2 index=1 sigma=4 energy=.8 cumulative=.8 tail=.4472135955',
+                 'trace_spectrum generation=1 label=error columns=2 index=2 sigma=2 energy=.2 cumulative=1 tail=0',
+                 'trace_gain generation=1 component=0 gain=10 eta=.1',
+                 'trace_sample generation=1 probe=holdout index=13 reason=2 solve_rel=1e-10 reference=4 error=.25 schur_rel=.0625']
+        records = parse_samples(lines)
+        self.assertEqual(len(records['spectrum']), 2)
+        for invalid in (lines[:1], lines + lines[:1], [lines[2].replace('gain=10', 'gain=20')],
+                        [lines[-1].replace('reason=2', 'reason=-3')], [lines[-1].replace('1e-10', '1e-5')],
+                        [lines[-1].replace('error=.25', 'error=nan')]):
+            with self.assertRaises(ValueError):
+                parse_samples(invalid)
 
 
 class LevelTimingTest(unittest.TestCase):

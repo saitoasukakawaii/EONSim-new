@@ -10,7 +10,7 @@ struct TraceModel {
     using Vector=PetscOwner<Vec,VecDestroy>;
     struct Column {Vector u,exact,t;};
     struct Options {
-        PetscInt samples=1,keep=0,regions=1,period=0,spectrum=0;
+        PetscInt samples=1,keep=0,regions=1,period=0,spectrum=0,rough=0;
         PetscBool directional=PETSC_FALSE,history=PETSC_FALSE,fit=PETSC_FALSE;
         PetscReal blend=1.,ridge=.01,bound=4.;
         bool enabled=false;
@@ -27,6 +27,7 @@ struct TraceModel {
             option("-pc_trace_rank",keep,PetscOptionsGetInt);
             option("-pc_trace_regions",regions,PetscOptionsGetInt);
             option("-pc_trace_period",period,PetscOptionsGetInt);
+            option("-pc_trace_rough",rough,PetscOptionsGetInt);
             option("-pc_trace_directional",directional,PetscOptionsGetBool);
             option("-pc_trace_history",history,PetscOptionsGetBool);
             option("-pc_trace_fit",fit,PetscOptionsGetBool);
@@ -39,15 +40,16 @@ struct TraceModel {
             ok=ok&&samples>=1&&samples<=12&&keep>=0&&keep<=samples&&
                 (mode!=4||keep>0)&&(mode!=3||(fit&&keep==0))&&
                 spectrum>=0&&spectrum<=12&&(!spectrum||(mode!=2&&report))&&
-                regions>=1&&regions<=4&&period>=0&&(!history||period>0)&&
+                regions>=1&&regions<=4&&period>=0&&(!history||(period>0&&samples>1))&&
+                rough>=0&&rough<samples&&(!history||!rough)&&
                 (fit||(!directional&&regions==1))&&
                 blend>=0.&&blend<=1.&&ridge>=0.&&ridge<=1.&&bound>=1.&&bound<=100.;
             double values[]={ok?1.:0.,double(samples),double(keep),double(regions),double(period),
-                             double(spectrum),double(directional),double(history),double(fit),blend,ridge,bound};
-            double low[12],high[12];
-            EONSIM_PETSC(MPI_Allreduce(values,low,12,MPI_DOUBLE,MPI_MIN,comm));
-            EONSIM_PETSC(MPI_Allreduce(values,high,12,MPI_DOUBLE,MPI_MAX,comm));
-            if(!low[0]||!std::equal(low,low+12,high)) throw std::runtime_error(
+                             double(spectrum),double(directional),double(history),double(fit),blend,ridge,bound,double(rough)};
+            double low[13],high[13];
+            EONSIM_PETSC(MPI_Allreduce(values,low,13,MPI_DOUBLE,MPI_MIN,comm));
+            EONSIM_PETSC(MPI_Allreduce(values,high,13,MPI_DOUBLE,MPI_MAX,comm));
+            if(!low[0]||!std::equal(low,low+13,high)) throw std::runtime_error(
                 "PC plan: invalid or inconsistent trace model settings (rank <= samples <= 12, "
                 "regions 1..4, history requires period, spectrum requires reporting)");
         }
@@ -194,7 +196,17 @@ struct TraceModel {
                 // Reserve previous[0] for validation. A constant pressure
                 // keeps the dominant response even with sparse history.
                 if(i&&opt.history&&i<collected) EONSIM_PETSC(VecCopy(previous[i].get(),q));
-                else groups.pressure(q,i);
+                else if(i>=opt.samples-opt.rough) {
+                    // Deterministic high-frequency probes distinct from the
+                    // independent 0.731 validation pattern. Fixed partition.
+                    PetscInt lo,hi;
+                    PetscScalar* a=nullptr;
+                    EONSIM_PETSC(VecGetOwnershipRange(q,&lo,&hi));
+                    EONSIM_PETSC(VecGetArrayWrite(q,&a));
+                    const double omega=1.173+.359*(i-opt.samples+opt.rough);
+                    for(PetscInt j=lo;j<hi;++j) a[j-lo]=std::sin(omega*(j+1));
+                    EONSIM_PETSC(VecRestoreArrayWrite(q,&a));
+                } else groups.pressure(q,i);
                 EONSIM_PETSC(MatMult(b,q,load));
                 const double initial=norm(load);
                 if(initial<=1.e-30) continue;

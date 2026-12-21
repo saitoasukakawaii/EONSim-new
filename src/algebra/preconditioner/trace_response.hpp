@@ -118,7 +118,7 @@ struct TraceResponse {
             return;
         }
         if(model->retrain()||report) start(root,b);
-        model->prepare(b,c,h,probe.get(),load.get(),exact.get(),[&]{return solve_response();});
+        model->prepare(b,c,h,probe.get(),load.get(),exact.get(),[&]{return solve_response(false);});
     }
     void refresh(Mat root,Mat b,Mat c,Mat h,Mat p) {
         if(model) {
@@ -148,7 +148,7 @@ struct TraceResponse {
         if(!std::isfinite(n)) throw std::runtime_error("nonfinite trace response probe");
         return n;
     }
-    std::pair<KSPConvergedReason,double> solve_response() {
+    std::pair<KSPConvergedReason,double> solve_response(bool reference=true) {
         const auto size=length(load.get());
         EONSIM_PETSC(VecSet(rhs.get(),0.));
         const PetscScalar* src=nullptr;
@@ -159,7 +159,15 @@ struct TraceResponse {
         EONSIM_PETSC(VecRestoreArray(rhs.get(),&dst));
         EONSIM_PETSC(VecRestoreArrayRead(load.get(),&src));
         EONSIM_PETSC(VecSet(solution.get(),0.));
+        // The diagnostic reference must not change the production fit. Only
+        // tighten rtol for the independent check, then restore the user's KSP.
+        PetscReal tol=0.,atol=0.,dtol=0.;
+        PetscInt maxit=0;
+        EONSIM_PETSC(KSPGetTolerances(auxiliary.get(),&tol,&atol,&dtol,&maxit));
+        const bool tighten=model&&reference&&tol>1.e-9;
+        if(tighten) EONSIM_PETSC(KSPSetTolerances(auxiliary.get(),1.e-9,atol,dtol,maxit));
         EONSIM_PETSC(KSPSolve(auxiliary.get(),rhs.get(),solution.get()));
+        if(tighten) EONSIM_PETSC(KSPSetTolerances(auxiliary.get(),tol,atol,dtol,maxit));
         KSPConvergedReason reason;
         EONSIM_PETSC(KSPGetConvergedReason(auxiliary.get(),&reason));
         EONSIM_PETSC(MatMult(structure.get(),solution.get(),residual.get()));
@@ -167,9 +175,7 @@ struct TraceResponse {
         const auto relative=length(residual.get())/std::max(size,1.e-30);
         // Neither a small projected residual nor reaching the iteration limit
         // guarantees a useful structural response. Refuse unverified probes.
-        PetscReal tol=0.;
-        EONSIM_PETSC(KSPGetTolerances(auxiliary.get(),&tol,nullptr,nullptr,nullptr));
-        const auto gate=report?1.e-8:std::clamp(10.*static_cast<double>(tol),1.e-10,1.e-3);
+        const auto gate=report&&reference?1.e-8:std::clamp(10.*static_cast<double>(tol),1.e-10,1.e-3);
         common_check(comm,reason>0&&relative<=gate,
                      "inaccurate structural inverse for the interface response; check -trace_response_ settings");
         EONSIM_PETSC(VecGetArrayRead(solution.get(),&src));
