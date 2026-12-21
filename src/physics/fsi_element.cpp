@@ -7,6 +7,12 @@
 #include "eonsim/solid_element.hpp"
 #include "eonsim/meshopt_kernels.hpp"
 #include <cmath>
+#if defined(EONSIM_VMS_PACK4) && EONSIM_VMS_PACK4 && defined(__AVX2__) && (defined(__GNUC__) || defined(__clang__))
+#include "fsi/vms_pack4.hpp"
+#define EONSIM_USE_VMS_PACK4 1
+#elif defined(EONSIM_VMS_CROSSCHECK) && EONSIM_VMS_CROSSCHECK
+#error "VMS cross-check requires the four-column kernel and an AVX2 target"
+#endif
 namespace eonsim {
 FsiElementData::FsiElementData(const Tet4Topology::Nodal<Point>& coordinates)
     :reference(coordinates),reference_geometry(tet4_geometry(reference)),
@@ -211,6 +217,29 @@ auto residual_vms(const FsiElementData& data,const SimplexGeometry<Tet4Topology,
     }
     return r;
 }
+
+#ifdef EONSIM_USE_VMS_PACK4
+// Only the assembled Jacobian has 28 active columns and passive history.
+// Directional actions and history derivatives continue to use residual_vms<S>.
+auto residual_vms(const FsiElementData& data,const SimplexGeometry<Tet4Topology,vms_pack4::D>& geometry,
+                  const Tet4Flow::State<vms_pack4::D>& fluid,
+                  const Tet4Topology::Nodal<Space3::Vector<vms_pack4::D>>& mesh_velocity,
+                  const Tet4Flow::State<double>& old) {
+    const auto packed=vms_pack4::evaluate(data,geometry,fluid,mesh_velocity,old);
+#if defined(EONSIM_VMS_CROSSCHECK) && EONSIM_VMS_CROSSCHECK
+    const auto ref=residual_vms<>(data,geometry,fluid,mesh_velocity,old);
+    const auto check=[](double x,double y) {
+        if(!std::isfinite(x)||!std::isfinite(y)||std::abs(x-y)>1.e-12*(1.+std::abs(y)))
+            throw std::runtime_error("Four-column VMS residual or tangent differs from Dual<28>");
+    };
+    for(int i=0;i<Tet4Flow::dofs;++i) {
+        check(packed[i].value,ref[i].value);
+        for(int k=0;k<Tet4Ale::dofs;++k) check(packed[i].derivative[k],ref[i].derivative[k]);
+    }
+#endif
+    return packed;
+}
+#endif
 
 template<class S,class OldState>
 auto metric_fluid_residual(const FsiElementData& data,const SimplexGeometry<Tet4Topology,S>& geometry,

@@ -9,11 +9,80 @@ from pathlib import Path
 from verify_fsi_inlet import Runner, error, generate
 
 
+def verify_initial_field(run):
+    cfg = json.loads(generate(run.work, n=3, periodic_flow=True).read_text())
+    cfg['fsi'].update(steps=2, initial_field_file='initial.dat', material='nhk_st91')
+    mesh = (run.work / 'fluid.msh').read_text().splitlines()
+    # Reverse the node order. Only one of the four unconstrained inlet
+    # vertices carries flow, unlike the built-in rectangular profile.
+    rows = []
+    for line in reversed(mesh[mesh.index('$Nodes') + 2:mesh.index('$EndNodes')]):
+        x, y, z = map(float, line.split()[1:])
+        weight = int(x == 0 and 0 < y < .5 and .5 < z < 1)
+        u = .001 if 0 < x < 1 and 0 < y < 1 and 0 < z < 1 else 0.
+        rows.append([x, y, z, u, 0., 0., .01, weight])
+
+    def write(name, values):
+        (run.work / name).write_text(''.join(' '.join(map(str, row)) + '\n' for row in values))
+
+    write('initial.dat', rows)
+    one, history, _ = run.solve('initial-one', cfg)
+    quad = copy.deepcopy(cfg)
+    quad['fsi']['material'] = 'nhk_quad'
+    run.solve('initial-quad', quad, 2)
+    two, _, _ = run.solve('initial-two', cfg, 2)
+    assert error(one, two) < 2e-9
+    assert abs(history[0]['endpoint_inlet_flow'] - history[0]['target_endpoint_flow']) < 1e-12
+    active = []
+    for (solid, node, name), xyz in one.items():
+        if not solid and name == 'coordinates' and abs(xyz[0]) < 1e-12:
+            if abs(one[False, node, 'velocity'][0]) > 1e-12:
+                active.append(xyz)
+    assert len(active) == 1 and 0 < active[0][1] < .5 and .5 < active[0][2] < 1, active
+    # Changing the interior history alone must change the accepted solution.
+    checkpoint = run.work / 'field-checkpoint'
+    run.solve('initial-part', cfg, 2, ['-checkpoint', checkpoint, '-stop_after', 1])
+    write('initial.dat', reversed(rows))
+    resumed, _, _ = run.solve('initial-resume', cfg, 2, ['-restart', checkpoint])
+    assert error(two, resumed) < 2e-9
+    write('initial.dat', [row[:3] + [0.] * 4 + row[7:] for row in rows])
+    zero, _, _ = run.solve('initial-cold', cfg)
+    assert error(one, zero) > 1e-8
+    run.solve('initial-mismatch', cfg, 2, ['-restart', checkpoint],
+              fail='Checkpoint mesh/partition/physics mismatch')
+    write('initial.dat', rows)
+
+    shifted = [math.nextafter(rows[0][0], 2.), *rows[0][1:]]
+    moving = [r[:3] + [1.] + r[4:] if r[1] == 1 else r for r in rows]
+    clamped = [r[:4] + [1.] + r[5:] if r[1] == 0 else r for r in rows]
+    for label, values, message in (
+        ('moving-wall', moving, 'FSI initial field conflicts with stationary interface'),
+        ('clamped', clamped, 'FSI initial field conflicts with homogeneous constraint'),
+        ('short', [rows[0][:-1], *rows[1:]], 'Invalid FSI initial field value'),
+        ('trailing', [rows[0] + [0.], *rows[1:]], 'Invalid FSI initial field profile'),
+        ('negative', [rows[0][:-1] + [-1.], *rows[1:]], 'Invalid FSI initial field profile'),
+        ('duplicate', [rows[1], *rows[1:]], 'Duplicate FSI initial field coordinate'),
+        ('missing', rows[1:], 'Incomplete FSI initial field'),
+        ('extra', rows + [[2., *rows[0][1:]]], 'Extra FSI initial field row'),
+        ('one-ulp', [shifted, *rows[1:]], 'Missing FSI initial field coordinate'),
+        ('no-flow-rate', rows, 'FSI initial field requires a file and inlet.flow_rate'),
+    ):
+        bad = copy.deepcopy(cfg)
+        if label == 'no-flow-rate':
+            bad['fsi']['inlet'] = dict(tag=1, value=[0., 0., 0.])
+        name = f'{label}.dat'
+        bad['fsi']['initial_field_file'] = name
+        write(name, values)
+        _, _, log = run.solve('invalid-' + label, bad, 2, fail=message)
+        assert 'fsi_step=' not in log and 'status=success' not in log
+
+
 def main():
     p=argparse.ArgumentParser()
     p.add_argument('--executable',required=True);p.add_argument('--mpiexec',required=True);p.add_argument('--work',required=True)
     a=p.parse_args(); run=Runner(a.executable,a.mpiexec,a.work)
     base=json.loads(generate(run.work,periodic_flow=True).read_text())
+    verify_initial_field(Runner(a.executable, a.mpiexec, run.work / 'initial'))
     base['fsi'].update(steps=20)
     base['fsi']['inlet']['ramp_time']=.004
     base['fsi']['inlet']['flow_rate']['period']=.02

@@ -86,7 +86,7 @@ void verify_reference_columns() {
     // E=120, nu=1/4 give mu=lambda=48, K=80.
     const State x={0,0,0,.15,.04,-.03,.1,-.07,.05,-.02,.06,.12};
     const State history={0,0,0,.06,-.03,.02,.04,.07,-.02,.05,.01,-.04};
-    for(auto law:{SolidLaw::linear,SolidLaw::neo_hookean,SolidLaw::nhk_m94})
+    for(auto law:{SolidLaw::linear,SolidLaw::neo_hookean,SolidLaw::nhk_m94,SolidLaw::nhk_st91,SolidLaw::nhk_quad})
     for(double dt:{0.,.125}) {
         const double chain=dt>0?.0625:1.;
         const SolidParameters p{120,.25,1.5,dt,law,dt/2};
@@ -120,9 +120,13 @@ void verify_reference_columns() {
                     Z stress=48.*(F[i][j]+F[j][i]+(i==j?trace-2.:Z{}));
                     if(law==SolidLaw::neo_hookean)
                         stress=48.*(F[i][j]+(std::log(det)-1.)*inverse_transpose);
-                    if(law==SolidLaw::nhk_m94)
+                    if(law==SolidLaw::nhk_m94||law==SolidLaw::nhk_st91||law==SolidLaw::nhk_quad) {
+                        Z pressure=80.*(det-1.);
+                        if(law==SolidLaw::nhk_st91) pressure=40.*(det*det-1.);
+                        if(law==SolidLaw::nhk_quad) pressure*=det;
                         stress=48.*std::pow(det,-2./3.)*(F[i][j]-invariant*inverse_transpose/3.)
-                              +80.*(det-1.)*inverse_transpose;
+                              +pressure*inverse_transpose;
+                    }
                     expected+=grad[a][j]*stress.imag()/(6.*h);
                 }
                 // Integral of Na Nb is (1+delta_ab)/120 on the unit tet.
@@ -155,6 +159,8 @@ int main() {
     verify_reference_columns();
     verify_hyperelastic(SolidLaw::neo_hookean,neo_hookean);
     verify_hyperelastic(SolidLaw::nhk_m94,nhk_m94);
+    verify_hyperelastic(SolidLaw::nhk_st91,nhk_st91);
+    verify_hyperelastic(SolidLaw::nhk_quad,nhk_quad);
 
     constexpr double young=1e7,poisson=.3,bulk=young/(3*(1-2*poisson)),mu=young/(2*(1+poisson));
     // svFSI GETSVOLP gives p=bulk*(1-1/J). Pure dilation has no nHK deviatoric stress.
@@ -165,6 +171,21 @@ int main() {
             if(std::abs(material.cauchy[i]-(i%4==0?pressure:0))>1e-8)
                 throw std::runtime_error("M94 hydrostatic stress mismatch");
     }
+    // For F=sI, the stress is U'(J) I. Exercise both gradient regimes.
+    for(double stretch:{.8,1.,1.2,1.75}) {
+        const Space3::Tensor<double> F{stretch,0,0,0,stretch,0,0,0,stretch};
+        const double J=stretch*stretch*stretch;
+        const auto st=nhk_st91(F,young,poisson),quad=nhk_quad(F,young,poisson);
+        if(!(std::abs(st.energy/bulk-.25*(J*J-1-2*std::log(J)))<2e-14 &&
+             std::abs(quad.energy/bulk-.5*(J-1)*(J-1))<2e-14))
+            throw std::runtime_error("ST91 or QUAD dilation energy mismatch");
+        for(int i=0;i<9;++i) {
+            const double diagonal=i%4==0?1.:0.;
+            if(!(std::abs(st.cauchy[i]/bulk-.5*(J-1/J)*diagonal)<2e-14 &&
+                 std::abs(quad.cauchy[i]/bulk-(J-1)*diagonal)<2e-14))
+                throw std::runtime_error("ST91 or QUAD hydrostatic stress mismatch");
+        }
+    }
     // Isochoric simple shear has J=1 and no M94 contribution.
     constexpr double shear=.4;
     const auto material=nhk_m94({1,shear,0,0,1,0,0,0,1},young,poisson);
@@ -174,12 +195,12 @@ int main() {
         throw std::runtime_error("nHK isochoric shear response mismatch");
     // In a reference Tet4, grad(d) can be well resolved even when 1+grad(d) rounds to 1.
     constexpr double epsilon=1e-18,lambda=bulk-2*mu/3,uniaxial=lambda+2*mu;
-    for(double strain:{epsilon,-epsilon}) {
-        const auto tiny=nhk_m94_from_displacement_gradient({strain,0,0,0,0,0,0,0,0},young,poisson);
+    for(auto law:{SolidLaw::nhk_m94,SolidLaw::nhk_st91,SolidLaw::nhk_quad}) for(double strain:{epsilon,-epsilon}) {
+        const auto tiny=split_nhk_from_displacement_gradient({strain,0,0,0,0,0,0,0,0},young,poisson,law);
         if(std::abs(tiny.first_piola[0]/(uniaxial*strain)-1)>1e-14 ||
            std::abs(tiny.first_piola[4]/(lambda*strain)-1)>1e-14 ||
            std::abs(tiny.energy/(.5*uniaxial*strain*strain)-1)>1e-14)
-            throw std::runtime_error("nHK/M94 lost a resolved small strain");
+            throw std::runtime_error("Split nHK lost a resolved small strain");
     }
-    std::cout << "Neo-Hookean and nHK/M94 energy, stress, tangents and traction mapping passed\n";
+    std::cout << "Neo-Hookean, M94, ST91 and QUAD energy, stress, tangents and traction mapping passed\n";
 }

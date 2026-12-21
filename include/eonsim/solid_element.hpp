@@ -73,7 +73,7 @@ Tet4Vector::State<double> solid_element_action(const Tet4Geometry& geometry,cons
  */
 struct SolidElementLinearization {
     std::array<double,27> coefficients{};
-    // Only the M94 law couples the two contractions with F and F^-T.
+    // The split nHK laws (M94, ST91 and QUAD) couple contractions with F and F^-T.
     Space3::Tensor<double> weighted_deformation{};
     bool m94=false;
 };

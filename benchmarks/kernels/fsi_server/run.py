@@ -1,0 +1,114 @@
+"""Single-node Open MPI measurement on a prepartitioned case (Linux, Python 3.6+)."""
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import shutil
+import signal
+import subprocess
+import time
+
+
+def run():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('size', choices=('34', '257'))
+    parser.add_argument('exe', type=Path)
+    parser.add_argument('case', type=Path)
+    parser.add_argument('partition', type=Path)
+    parser.add_argument('out', type=Path)
+    parser.add_argument('--steps', type=int, required=True)
+    parser.add_argument('--history', type=int, choices=range(7), default=0)
+    parser.add_argument('--retain', action='store_true', help='keep verified directions during numeric PC refresh')
+    parser.add_argument('--growth', type=float, default=1.5)
+    parser.add_argument('--ranks', type=int, choices=(32, 64, 128))
+    parser.add_argument('--overlap', type=int, choices=range(4))
+    parser.add_argument('--reuse', type=int, default=12)
+    parser.add_argument('--inspect-pc', action='store_true')
+    parser.add_argument('--profile', type=Path)
+    args = parser.parse_args()
+    if args.steps < 1 or args.reuse < 1:
+        parser.error('positive steps and reuse required')
+    exe = args.exe.resolve()
+    out = args.out.resolve()
+    case = args.case.resolve()
+    np, binding = (32, 'ppr:2:l3cache') if args.size == '34' else (128, 'core')
+    if args.ranks:
+        np = args.ranks
+        binding = 'core' if np == 128 else 'ppr:{}:l3cache'.format(np // 16)
+    if args.retain and not args.history:
+        parser.error('--retain requires --history 1..6')
+    profile = args.profile or Path(__file__).with_name(args.size + '.opts')
+    cfg = json.loads(case.read_text())
+    fsi = cfg['fsi']
+    fsi.update(steps=args.steps, output_interval=args.steps, pressure_face_history=True)
+    for obj, name in [(cfg, 'mesh'), (fsi['domains'], 'solid_mesh'), (fsi, 'initial_field_file')]:
+        obj[name] = str((case.parent / obj[name]).resolve())
+    out.mkdir()
+    (out/'case.json').write_text(json.dumps(cfg, indent=1))
+    opts = dict(line.split() for line in profile.read_text().splitlines() if line.strip())
+    opts.update({'-pc_plan_report': 'false', '-nonlinear_krylov_predict': 'true' if args.history else 'false',
+                 '-nonlinear_initial_jacobian_reuse': 'true', '-nonlinear_pc_max_reuse': str(args.reuse),
+                 '-nonlinear_pc_probe_interval': str(args.reuse), '-nonlinear_pc_iteration_growth': str(args.growth)})
+    if args.history:
+        opts['-nonlinear_krylov_history'] = str(args.history)
+    if args.retain:
+        opts['-nonlinear_krylov_retain_on_refresh'] = 'true'
+    if args.overlap is not None:
+        opts['-fieldsplit_solid_pc_asm_overlap'] = str(args.overlap)
+    extra = []
+    if args.inspect_pc:
+        extra += ['-solver_report', '-solver_rank_report']
+    cmd = ['mpirun', '-np', str(np), '--map-by', binding, '--bind-to', 'core', str(exe),
+           '-case', str(out/'case.json'), '-partition', str(args.partition.resolve()),
+           '-output', str(out/'sol.vtu'), '-skip_petscrc', '-linear_report', '-log_format', 'kv',
+           '-log_phases', '-fsi_threads', '1', '-fsi_assembly_report', '-options_left']
+    cmd += [word for item in opts.items() for word in item] + extra
+    env = dict(os.environ, OMP_NUM_THREADS='1', MKL_NUM_THREADS='1', OPENBLAS_NUM_THREADS='1')
+    meta = dict(command=cmd, exe_sha256=hashlib.sha256(exe.read_bytes()).hexdigest(),
+                job=env.get('SLURM_JOB_ID'), host=os.uname().nodename, size=args.size, steps=args.steps)
+    (out/'run.json').write_text(json.dumps(meta, indent=1))
+    peak = samples = max_ranks = 0
+    guard = False
+    start = time.monotonic()
+    with (out/'run.log').open('wb') as log:
+        p = subprocess.Popen(cmd, stdout=log, stderr=subprocess.STDOUT, env=env, start_new_session=True)
+        while p.poll() is None:
+            rss = ranks = 0
+            for status in Path('/proc').glob('[0-9]*/status'):
+                try:
+                    if os.readlink(str(status.parent/'exe')) != str(exe):
+                        continue
+                    rss += int(status.read_text().split('VmRSS:')[1].split()[0])
+                    ranks += 1
+                except (OSError, IndexError):
+                    continue
+            max_ranks = max(max_ranks, ranks)
+            peak = max(peak, rss)
+            samples += 1
+            avail = int(Path('/proc/meminfo').read_text().split('MemAvailable:')[1].split()[0])
+            if avail < 8 * 1024**2 or shutil.disk_usage(str(out)).free < 5 * 1024**3:
+                guard = True
+                os.killpg(p.pid, signal.SIGTERM)
+                break
+            try:
+                p.wait(timeout=.25)
+            except subprocess.TimeoutExpired:
+                pass
+        rc = p.wait()
+    meta.update(process_seconds=time.monotonic()-start, sampled_peak_kib=peak, samples=samples,
+                max_ranks=max_ranks, resource_guard=guard, exit=rc)
+    (out/'run.json').write_text(json.dumps(meta, indent=1))
+    log = (out/'run.log').read_text(errors='replace').splitlines()
+    totals = [line for line in log if line.startswith('phase_total ')]
+    print(out.name, 'rc', rc, 'time', meta['process_seconds'], 'KiB', peak, 'ranks', max_ranks, flush=True)
+    if rc or guard or max_ranks != np or 'status=success' not in log or len(totals) != 1:
+        raise SystemExit('incomplete run, see ' + str(out/'run.log'))
+    fields = dict(pair.split('=', 1) for pair in totals[0].split()[1:])
+    if int(fields['steps']) != args.steps or int(fields['rejected']) or fields['aggregation'] != 'max_rank':
+        raise SystemExit('unexpected trajectory')
+    print(totals[0], flush=True)
+
+
+if __name__ == '__main__':
+    run()

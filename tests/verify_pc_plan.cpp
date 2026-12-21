@@ -1791,6 +1791,12 @@ void verify_trace_elimination(MPI_Comm comm,int rank,int size) {
         // Advance the root matrix state without refreshing P. Both trace and
         // inner FieldSplit must still apply the previous preconditioner.
         if(!phase) {
+            const auto report=eonsim::solver_diagnostics::local_solver_report(outer.get(),rank);
+            check(comm,report.find("prefix=trace_test_fieldsplit_fluid_fieldsplit_velocity_ ksp=preonly pc=jacobi")!=std::string::npos&&
+                       report.find("prefix=trace_test_fieldsplit_fluid_fieldsplit_pressure_ ksp=preonly pc=jacobi")!=std::string::npos&&
+                       report.find("prefix=trace_test_fieldsplit_solid_ ksp=preonly pc=shell")!=std::string::npos&&
+                       report.find("prefix=trace_test_fieldsplit_mesh_ ksp=preonly pc=jacobi")!=std::string::npos,
+                  "trace solver report omitted a physical block");
             EONSIM_PETSC(PCSetReusePreconditioner(pc,PETSC_TRUE));
             EONSIM_PETSC(MatScale(a.get(),1.5));
             EONSIM_PETSC(PCApply(pc,rhs.get(),x.get()));

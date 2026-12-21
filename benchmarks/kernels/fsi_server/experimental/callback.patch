@@ -1,0 +1,25 @@
+--- a/cmake/EONSimModules.cmake
++++ b/cmake/EONSimModules.cmake
+@@ -76,5 +76,6 @@
+ eonsim_module(algebra SOURCES
++    benchmarks/kernels/fsi_server/experimental/fused_cgs.cpp
+     src/algebra/linear_system.cpp
+     src/algebra/nonlinear_system.cpp
+     src/algebra/nonlinear/field_acceptance.cpp
+     src/algebra/nonlinear/snes_callbacks.cpp
+--- a/src/algebra/nonlinear_system.cpp
++++ b/src/algebra/nonlinear_system.cpp
+@@ -1,3 +1,5 @@
++#include <petscksp.h>
++PetscErrorCode install_fused_cgs(KSP);
+ #include "eonsim/nonlinear_system.hpp"
+ #include "nonlinear/nonlinear_workspace.hpp"
+ #include "nonlinear/block_trace.hpp"
+@@ -394,6 +396,7 @@
+         }
+     }
+     if(config.progress) config.progress->stage("nonlinear solve");
++    EONSIM_PETSC(install_fused_cgs(ksp));
+     auto error=traced_solve(snes.get(),ksp,x.get());
+     PetscInt pc_rebuild_retries=0,prior_nonlinear_iterations=0,prior_linear_iterations=0;
+     if(workspace.adaptive_pc.enabled) {

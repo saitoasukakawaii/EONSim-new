@@ -79,8 +79,8 @@ inline auto solid_response(Space3::Tensor<double> grad,
         if constexpr(!Tangent) {
             return neo_hookean_piola(grad,p.young,p.poisson,p.law,nullptr);
         } else {
-            if(p.law==SolidLaw::nhk_m94)
-                return nhk_m94_from_displacement_gradient(grad,p.young,p.poisson,true);
+            if(is_split_nhk(p.law))
+                return split_nhk_from_displacement_gradient(grad,p.young,p.poisson,p.law,true);
             if(p.law!=SolidLaw::neo_hookean) throw std::runtime_error("Unsupported solid law");
             for(int i=0;i<3;++i) grad[Space3::index(i,i)]+=1.;
             return neo_hookean(grad,p.young,p.poisson,true);

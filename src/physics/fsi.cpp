@@ -31,6 +31,7 @@
 #include <numeric>
 #include <set>
 #include <fstream>
+#include <sstream>
 #include <limits>
 #include <locale>
 #include <filesystem>
@@ -40,6 +41,58 @@ namespace eonsim {
 using namespace fsi_detail;
 using fsi_output_detail::output_stage;
 namespace {
+using InitialField=std::vector<std::array<double,5>>;
+// Parse once. A rank retains only the rows for its own nodes and their ghosts.
+InitialField initial_field(MPI_Comm comm,const MeshPartition& mesh,const FsiConfig& f) {
+    if(f.initial_field_file.empty()) return {};
+    using Row=std::array<double,8>;
+    const auto point=[](const Row& r){return Point{r[0],r[1],r[2]};};
+    std::vector<Row> rows;
+    InitialField field;
+    std::int64_t local=0,count=0;
+    for(std::size_t n=0;n<mesh.owned_nodes;++n) local+=node_in_region(mesh,n,f.domains.fluid_region);
+    collective::check(comm,MPI_Allreduce(&local,&count,1,MPI_INT64_T,MPI_SUM,comm));
+    collective::local_stage(comm,"FSI initial field input",[&]{
+        if(count<=0||count>std::numeric_limits<int>::max()/8)
+            throw std::runtime_error("FSI initial field size out of range");
+        field.resize(mesh.nodes.size());
+        rows.resize(count);
+        if(mesh.rank!=0) return;
+        std::ifstream input(f.initial_field_file);
+        if(!input) throw std::runtime_error("Cannot open FSI initial field file");
+        std::string line;
+        std::istringstream row;
+        row.imbue(std::locale::classic());
+        std::size_t i=0;
+        while(std::getline(input,line)) {
+            if(line.find_first_not_of(" \t\r")==std::string::npos) continue;
+            if(i==rows.size()) throw std::runtime_error("Extra FSI initial field row");
+            row.clear(); row.str(line);
+            for(auto& x:rows[i]) if(!(row>>x)||!std::isfinite(x))
+                throw std::runtime_error("Invalid FSI initial field value");
+            if(!(row>>std::ws).eof()||rows[i][7]<0)
+                throw std::runtime_error("Invalid FSI initial field profile or trailing column");
+            ++i;
+        }
+        if(input.bad()||i!=rows.size()) throw std::runtime_error("Incomplete FSI initial field");
+        std::sort(rows.begin(),rows.end());
+        for(i=1;i<rows.size();++i) if(point(rows[i])==point(rows[i-1]))
+            throw std::runtime_error("Duplicate FSI initial field coordinate");
+    });
+    static_assert(sizeof(Row)==8*sizeof(double));
+    collective::check(comm,MPI_Bcast(rows.data(),static_cast<int>(8*count),MPI_DOUBLE,0,comm));
+    collective::local_stage(comm,"FSI initial field mapping",[&]{
+        for(std::size_t n=0;n<field.size();++n) if(node_in_region(mesh,n,f.domains.fluid_region)) {
+            const auto& x=mesh.nodes[n].position;
+            const auto it=std::lower_bound(rows.begin(),rows.end(),x,
+                [&](const Row& r,const Point& p){return point(r)<p;});
+            if(it==rows.end()||point(*it)!=x) throw std::runtime_error("Missing FSI initial field coordinate");
+            std::copy(it->begin()+3,it->end(),field[n].begin());
+        }
+    });
+    return field;
+}
+
 // All Newton solves in an attempt share these inputs. Export only owned nodes and
 // cells, using joined-mesh IDs for connectivity (including remote vertices).
 // This local stage runs before SNES, so even a rejected solve has its predecessor.
@@ -166,6 +219,8 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
     // histories are not differentiated by the fixed-schedule observer.
     collective::local_stage(comm,"FSI transfer and derivative compatibility",[&]{
         const bool transfer=config.fsi_transfer_export||!config.fsi_import_state.empty();
+        if(transfer&&!config.fsi.initial_field_file.empty())
+            throw std::runtime_error("FSI initial field is incompatible with neutral state transfer");
         if(transfer&&(owned_young||!config.fsi.young_groups.empty()))
             throw std::runtime_error("Neutral FSI transfer does not support owned or grouped Young material fields");
         if(observer&&!config.fsi_import_state.empty())
@@ -231,6 +286,7 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
         }
     });
     const auto& interface=reduced.interface_nodes;
+    auto initial=initial_field(comm,mesh,f);
     std::vector<Point> inlet_values(mesh.nodes.size());
     std::vector<bool> inlet_nodes(mesh.nodes.size());
     output_stage(comm,"inlet validation",[&] {
@@ -238,10 +294,19 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
         for(std::size_t n=0;n<mesh.nodes.size();++n) {
             const auto& tags=mesh.node_boundary_tags[n];
             const auto has=[&](int t){return std::find(tags.begin(),tags.end(),t)!=tags.end();};
+            // The wall and mesh start at rest. An interface velocity would
+            // otherwise seed a shared reduced slot but only one physical field.
+            if(!initial.empty()) for(int c=0;c<3;++c) if(initial[n][c]!=0.) {
+                if(interface[n]) throw std::runtime_error("FSI initial field conflicts with stationary interface");
+                for(const auto& bc:f.domains.fluid_constraints)
+                    if(has(bc.tag)&&std::find(bc.components.begin(),bc.components.end(),c)!=bc.components.end())
+                        throw std::runtime_error("FSI initial field conflicts with homogeneous constraint");
+            }
             if(!has(f.inlet->tag)) continue;
             if(!node_in_region(mesh,n,f.domains.fluid_region)) throw std::runtime_error("FSI inlet must belong to fluid");
             inlet_nodes[n]=true;
-            const double shape=f.inlet_flow ? inlet_profile(*f.inlet_flow,mesh.nodes[n].position,f.inlet->value) : 1.;
+            const double shape=!initial.empty()?initial[n][4]:
+                (f.inlet_flow ? inlet_profile(*f.inlet_flow,mesh.nodes[n].position,f.inlet->value) : 1.);
             for(int c=0;c<3;++c) {
                 double value=f.inlet->value[c];
                 for(int j=0;j<3;++j) value+=f.inlet->gradient[3*c+j]*(mesh.nodes[n].position[j]-f.inlet->origin[j]);
@@ -472,6 +537,13 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
     auto& outlet_state=accepted_state.outlet_state;
     auto& alpha_ready=accepted_state.alpha_ready;
     auto& physical_history=accepted_state.physical_history;
+    for(std::size_t n=0;n<initial.size();++n) if(node_in_region(mesh,n,f.domains.fluid_region))
+        for(int c=0;c<4;++c) {
+            const auto i=nc*n+c;
+            physical[i]=initial[n][c];
+            const auto j=reduced.local[i];
+            if(j>=0) accepted[j]=physical[i];
+        }
     // A zero-ramp inlet is present in the initial physical state as well.
     const double initial_inlet_scale=inlet_scale(0);
     for(std::size_t n=0;n<mesh.nodes.size();++n) if(inlet_nodes[n])
@@ -508,6 +580,13 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
         return local;
     };
     auto signature=fsi_state_signature(mesh,config,Elastic);
+    if(!f.initial_field_file.empty()) collective::local_stage(comm,"FSI initial field signature",[&]{
+        std::vector<double> values{double(signature>>32),double(signature&0xffffffffULL)};
+        values.reserve(2+5*initial.size());
+        for(const auto& row:initial) values.insert(values.end(),row.begin(),row.end());
+        signature=state_signature(mesh,"fsi_initial_field_v1",values);
+        InitialField{}.swap(initial);
+    });
     if(owned_young)collective::local_stage(comm,"FSI owned material checkpoint signature",[&]{
         // Existing native checkpoint hashes are per-partition. Canonical
         // mesh order preserves caller-row permutation invariance and binds

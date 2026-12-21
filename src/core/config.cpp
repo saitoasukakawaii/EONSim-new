@@ -554,7 +554,7 @@ Config parse_config(const std::filesystem::path& path,const std::string& yaml)
     }
     if(config.is(PhysicsModel::fsi)) {
         const auto f=root["fsi"];
-        keys(f,{"dt","steps","mass","damping","stiffness","pressure","density","viscosity","body","young","poisson","solid_density","thickness","material","domains","mesh_elasticity_poisson","mesh_hyperelastic","mesh_diffusion_power","mesh_diffusion_tensor","backflow_stabilization","backflow_on_rcr","stabilization_tau","stabilization_time_scale","stabilization_model","rcr_integration","grad_div_viscosity","pressure_time","output_interval","pressure_face_history","checkpoint_interval","inlet","svfsi_time_integration","svfsi_grad_div","young_groups"},"fsi");
+        keys(f,{"initial_field_file","dt","steps","mass","damping","stiffness","pressure","density","viscosity","body","young","poisson","solid_density","thickness","material","domains","mesh_elasticity_poisson","mesh_hyperelastic","mesh_diffusion_power","mesh_diffusion_tensor","backflow_stabilization","backflow_on_rcr","stabilization_tau","stabilization_time_scale","stabilization_model","rcr_integration","grad_div_viscosity","pressure_time","output_interval","pressure_face_history","checkpoint_interval","inlet","svfsi_time_integration","svfsi_grad_div","young_groups"},"fsi");
         if(f["stabilization_tau"]) {
             config.fsi.stabilization_tau=f["stabilization_tau"].as<double>();
             if(!(*config.fsi.stabilization_tau>0)||!std::isfinite(*config.fsi.stabilization_tau))
@@ -640,6 +640,8 @@ Config parse_config(const std::filesystem::path& path,const std::string& yaml)
         if(f["material"]) {
             const auto material=f["material"].as<std::string>();
             if(material=="nhk_m94") v.solid_law=SolidLaw::nhk_m94;
+            else if(material=="nhk_st91") v.solid_law=SolidLaw::nhk_st91;
+            else if(material=="nhk_quad") v.solid_law=SolidLaw::nhk_quad;
             else if(material=="neo_hookean") v.solid_law=SolidLaw::neo_hookean;
             else if(material!="linear") throw std::runtime_error("Unknown FSI material");
         }
@@ -780,6 +782,12 @@ Config parse_config(const std::filesystem::path& path,const std::string& yaml)
                std::find(v.domains.pressure_tags.begin(),v.domains.pressure_tags.end(),inlet.tag)!=v.domains.pressure_tags.end()||
                !std::isfinite(inlet.ramp_time)||inlet.ramp_time<0) throw std::runtime_error("Invalid FSI inlet");
             v.inlet=inlet;
+        }
+        if(const auto initial=f["initial_field_file"]) {
+            const auto file=initial.as<std::string>();
+            if(file.empty()||!v.inlet_flow)
+                throw std::runtime_error("FSI initial field requires a file and inlet.flow_rate");
+            v.initial_field_file=(directory/file).lexically_normal();
         }
         if(v.solid_law!=SolidLaw::linear && !v.elastic) throw std::runtime_error("Neo-Hookean FSI requires an elastic body");
         if(f["svfsi_time_integration"]) {

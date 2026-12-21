@@ -36,7 +36,7 @@ void verify_factored_tangent() {
     const auto g=tet4_geometry(coordinates);
     int entries=0;
     double worst=0.;
-    for(auto law:{SolidLaw::linear,SolidLaw::neo_hookean,SolidLaw::nhk_m94})
+    for(auto law:{SolidLaw::linear,SolidLaw::neo_hookean,SolidLaw::nhk_m94,SolidLaw::nhk_st91,SolidLaw::nhk_quad})
     for(double dt:{0.,.043}) for(double nu:{-.1,.28,.4999}) for(double scale:{1e-17,.08,.72}) {
         const SolidParameters p{120,nu,1.3,dt,law,.019};
         const double chain=dt>0?p.displacement_dt:1.;
@@ -61,7 +61,7 @@ void verify_factored_tangent() {
                 m.tangent[Space3::derivative(i,j,k,l)]=lambda*(i==j && k==l)
                     +mu*((i==k && j==l)+(i==l && j==k));
         } else {
-            if(law==SolidLaw::nhk_m94) m=nhk_m94_from_displacement_gradient(h,p.young,nu);
+            if(is_split_nhk(law)) m=split_nhk_from_displacement_gradient(h,p.young,nu,law);
             else {
                 for(int i=0;i<3;++i) h[4*i]+=1.;
                 m=neo_hookean(h,p.young,nu);
@@ -120,7 +120,8 @@ void verify_direct_actions() {
     ActionAudit audit;
     // The static map ignores both time-reference displacement and displacement_dt.
     // The last two dynamic maps distinguish inertia from the displacement chain.
-    for(auto law:{SolidLaw::linear,SolidLaw::neo_hookean,SolidLaw::nhk_m94}) for(const auto time:std::array<std::array<double,2>,4>{{{0.,.017},{.03,0.},{.03,.017},{.08,.12}}}) {
+    for(auto law:{SolidLaw::linear,SolidLaw::neo_hookean,SolidLaw::nhk_m94,SolidLaw::nhk_st91,SolidLaw::nhk_quad})
+    for(const auto time:std::array<std::array<double,2>,4>{{{0.,.017},{.03,0.},{.03,.017},{.08,.12}}}) {
         SolidParameters p{120,.28,1.3,time[0],law,time[1]};
         check_action(geometry,p,state,direction,dn,vn,audit);
     }
@@ -129,7 +130,8 @@ void verify_direct_actions() {
         Space3::Tensor<double>{1.,0.,0.,0.,1.,0.,0.,0.,1.},
         Space3::Tensor<double>{c,-s,0.,s,c,0.,0.,0.,1.},
         Space3::Tensor<double>{.70,.17,-.05,.08,1.15,.12,.02,-.06,.85}};
-    for(auto law:{SolidLaw::neo_hookean,SolidLaw::nhk_m94}) for(const auto& F:gradients) for(const auto time:std::array<std::array<double,2>,2>{{{0.,.2},{.03,.017}}}) {
+    for(auto law:{SolidLaw::neo_hookean,SolidLaw::nhk_m94,SolidLaw::nhk_st91,SolidLaw::nhk_quad})
+    for(const auto& F:gradients) for(const auto time:std::array<std::array<double,2>,2>{{{0.,.2},{.03,.017}}}) {
         const SolidParameters p{240,.32,2.1,time[0],law,time[1]};
         const double chain=p.dt>0?p.displacement_dt:1.;
         State affine{};
@@ -409,7 +411,9 @@ int main(int argc,char** argv) {
         std::array<State,7> changes{},oracle{};
         const auto geometry=tet4_geometry(coordinates);
         for(std::size_t k=0;k<caches.size();++k) {
-            SolidParameters p{120.+k*17,.28,1.+.3*k,k%3==0?0.:.013+.001*k,std::array{SolidLaw::linear,SolidLaw::nhk_m94,SolidLaw::neo_hookean}[k%3],.023};
+            constexpr std::array laws{SolidLaw::linear,SolidLaw::nhk_m94,SolidLaw::neo_hookean,
+                                      SolidLaw::nhk_st91,SolidLaw::nhk_quad};
+            SolidParameters p{120.+k*17,.28,1.+.3*k,k%3==0?0.:.013+.001*k,laws[k%laws.size()],.023};
             State state{},dn{};
             for(int i=0;i<12;++i) {state[i]=.02*std::sin(i+k);dn[i]=.003*std::cos(i-k*.2);changes[k][i]=std::cos(3*i+.3*k);}
             caches[k]=solid_prepare_action(geometry,p,state,dn);

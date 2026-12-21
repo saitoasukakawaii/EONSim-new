@@ -35,6 +35,7 @@ FsiAssemblyPlan::FsiAssemblyPlan(const MeshPartition& mesh,const ReducedLayout& 
         const auto& cell=mesh.cells[e];
         const auto active=fsi_cell_components(nc,domains,cell.physical_tag,cell.nodes.size());
         const auto offset=rows.size();
+        FsiCellAssembly entry{active,offset,0,0};
         bool touches_interface=false;
         for(const auto node:cell.nodes) {
             touches_interface=touches_interface||reduced.interface_nodes[node];
@@ -42,11 +43,11 @@ FsiAssemblyPlan::FsiAssemblyPlan(const MeshPartition& mesh,const ReducedLayout& 
                 const auto map=reduced.slot(static_cast<std::size_t>(nc)*node+c,1.);
                 rows.push_back(map.test_row); columns.push_back(map.column);
                 mesh_trace.push_back(reduced.is_mesh_trace(static_cast<std::size_t>(nc)*node+c));
+                entry.has_mesh_trace=entry.has_mesh_trace||mesh_trace.back();
                 if(weighted)maps.push_back(map);
             }
         }
         if(touches_interface) interface_cells.push_back(e);
-        FsiCellAssembly entry{active,offset,0,0};
         if(!coo) {
             // A block permutation is safe only if every repeated algebraic
             // test row sees its physical rows in their original order.

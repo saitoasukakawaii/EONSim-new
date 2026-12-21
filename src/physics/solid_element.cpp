@@ -91,7 +91,7 @@ Tet4Vector::State<double> solid_element_action(const Tet4Geometry& g,const Solid
     const Tet4Vector::State<double>& x,const Tet4Vector::State<double>& direction,
     const Tet4Vector::State<double>& dn)
 {
-    if(p.law==SolidLaw::nhk_m94) return solid_element_action(solid_prepare_action(g,p,x,dn),direction);
+    if(is_split_nhk(p.law)) return solid_element_action(solid_prepare_action(g,p,x,dn),direction);
     if(!(p.young>0 && p.poisson>-1 && p.poisson<.5 && p.density>0 && p.dt>=0&&p.displacement_dt>=0) ||
         !std::isfinite(p.young+p.poisson+p.density+p.dt+p.displacement_dt)) throw std::runtime_error("Invalid solid material/time parameters");
     if(!(g.volume>0)||!std::isfinite(g.volume)) throw std::runtime_error("Invalid solid reference volume");
@@ -199,8 +199,8 @@ SolidElementLinearization solid_prepare_action(const Tet4Geometry& g,const Solid
         Space3::Tensor<double> F{};
         for(int a=0;a<4;++a) for(int i=0;i<3;++i) for(int j=0;j<3;++j)
             F[3*i+j]+=(p.dt>0?dn[Tet4Vector::dof(a,i)]+c[15]*x[Tet4Vector::dof(a,i)]:x[Tet4Vector::dof(a,i)])*g.gradients[a][j];
-        if(p.law==SolidLaw::nhk_m94) {
-            const auto material=nhk_m94_tangent_factors(F,p.young,p.poisson);
+        if(is_split_nhk(p.law)) {
+            const auto material=split_nhk_tangent_factors(F,p.young,p.poisson,p.law);
             std::copy(material.inverse_transpose.begin(),material.inverse_transpose.end(),c.begin()+17);
             c[13]=material.shear; c[14]=material.volume_tangent; c[26]=material.inverse_weight;
             out.weighted_deformation=material.weighted_deformation;
@@ -293,7 +293,7 @@ SolidPiola solid_detail::affine_material_tangent(SolidElement& e,const Tet4Geome
     M94TangentFactors f;
     const auto material=neo_hookean_piola(grad,p.young,p.poisson,p.law,&f);
     const auto u=project_gradients(f.inverse_transpose,g);
-    if(p.law==SolidLaw::nhk_m94)
+    if(is_split_nhk(p.law))
         assemble_solid_tangent<true>(e,g,chain,f.shear,f.volume_tangent,f.inverse_weight,u,
             project_gradients(f.weighted_deformation,g));
     else assemble_solid_tangent<false>(e,g,chain,f.shear,f.volume_tangent,f.inverse_weight,u,{});

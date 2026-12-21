@@ -44,8 +44,8 @@ Kinematics kinematics(const Space3::Tensor<double>& F,const Space3::Tensor<doubl
     return r;
 }
 
-struct M94Weights {
-    double bulk, isochoric_scale, shear, inverse_weight, volume_tangent, cross_tangent;
+struct SplitWeights {
+    double bulk, pressure, isochoric_scale, shear, inverse_weight, volume_tangent, cross_tangent;
 };
 M94TangentFactors tangent_factors(const Space3::Tensor<double>& inverse_transpose,Space3::Tensor<double> F,
     double shear,double volume_tangent,double inverse_weight,double cross_tangent)
@@ -55,20 +55,30 @@ M94TangentFactors tangent_factors(const Space3::Tensor<double>& inverse_transpos
 }
 SolidPiola evaluate_piola(const Space3::Tensor<double>& F,double E,double nu,
     const Space3::Tensor<double>* gradient,HyperelasticResponse* response,bool compute_tangent,
-    M94TangentFactors* factors);
+    M94TangentFactors* factors,SolidLaw law);
 
-M94Weights m94_weights(const Kinematics& k,double young,double poisson,double mu) {
+SplitWeights split_weights(const Kinematics& k,double young,double poisson,double mu,SolidLaw law) {
     constexpr double exponent=-2./Space3::dimension;
     const double bulk=young/(3*(1-2*poisson)), scale=std::exp(exponent*k.logJ);
     const double shear=mu*scale, mean=shear*k.invariant/Space3::dimension;
-    return {bulk,scale,shear,bulk*k.volume_change-mean,bulk*k.jacobian-exponent*mean,exponent*shear};
+    // For dilation energy U(J), pressure is J U'(J), and the tangent is
+    // J d(pressure)/dJ. Keep J-1 from H when J itself rounds to unity.
+    const double J=k.jacobian, v=k.volume_change;
+    double pressure,tangent;
+    switch(law) {
+    case SolidLaw::nhk_m94: pressure=bulk*v; tangent=bulk*J; break;
+    case SolidLaw::nhk_st91: pressure=.5*bulk*v*(J+1); tangent=bulk*J*J; break;
+    case SolidLaw::nhk_quad: pressure=bulk*J*v; tangent=bulk*J*(2*J-1); break;
+    default: throw std::invalid_argument("Expected a split Neo-Hookean solid law");
+    }
+    return {bulk,pressure,scale,shear,pressure-mean,tangent-exponent*mean,exponent*shear};
 }
 
 HyperelasticResponse neo_hookean_response(const Space3::Tensor<double>& F,double E,double nu,
-    const Space3::Tensor<double>* gradient,bool compute_tangent)
+    const Space3::Tensor<double>* gradient,bool compute_tangent,SolidLaw law)
 {
     HyperelasticResponse response;
-    const auto piola=evaluate_piola(F,E,nu,gradient,&response,compute_tangent,nullptr);
+    const auto piola=evaluate_piola(F,E,nu,gradient,&response,compute_tangent,nullptr,law);
     response.energy=piola.energy;
     response.first_piola=piola.first_piola;
     for(int i=0;i<Space3::dimension;++i) for(int j=0;j<Space3::dimension;++j) for(int J=0;J<Space3::dimension;++J)
@@ -78,7 +88,7 @@ HyperelasticResponse neo_hookean_response(const Space3::Tensor<double>& F,double
 
 SolidPiola evaluate_piola(const Space3::Tensor<double>& F,double E,double nu,
     const Space3::Tensor<double>* gradient,HyperelasticResponse* response,bool compute_tangent,
-    M94TangentFactors* factors)
+    M94TangentFactors* factors,SolidLaw law)
 {
     auto H=F;
     for(int i=0;i<3;++i) H[4*i]-=1;
@@ -110,11 +120,17 @@ SolidPiola evaluate_piola(const Space3::Tensor<double>& F,double E,double nu,
     }
     if(gradient) {
         constexpr double exponent=-2.0/Space3::dimension;
-        const auto w=m94_weights(kinematics_data,E,nu,mu);
-        const auto bulk=w.bulk, pressure=bulk*volume_change;
+        const auto w=split_weights(kinematics_data,E,nu,mu,law);
+        const auto pressure=w.pressure;
+        const auto dilation_energy=[&](double remainder) {
+            if(law==SolidLaw::nhk_st91) return .5*w.bulk*(remainder+.5*volume_change*volume_change);
+            if(law==SolidLaw::nhk_quad) return .5*w.bulk*volume_change*volume_change;
+            return w.bulk*remainder;
+        };
         shear=w.shear; inverse_weight=w.inverse_weight; volume_tangent=w.volume_tangent; cross_tangent=w.cross_tangent;
-        r.energy=.5*mu*(w.isochoric_scale*invariant-Space3::dimension)+bulk*(volume_change-logJ);
-        if(small_gradient) {
+        if(!small_gradient) {
+            r.energy=.5*mu*(w.isochoric_scale*invariant-Space3::dimension)+dilation_energy(volume_change-logJ);
+        } else {
             const auto& h=*gradient;
             double trace=0,squared_gradient=0;
             for(double value:h) squared_gradient+=value*value;
@@ -135,7 +151,7 @@ SolidPiola evaluate_piola(const Space3::Tensor<double>& F,double E,double nu,
                 power_remainder=v*v*(-1./9+v*(4./81+v*(-7./243+v*14./729)));
                 dilation_remainder=v*v*(.5+v*(-1./3+v*(.25+v*(-.2+v/6))));
             }
-            r.energy=.5*shear*(squared_gradient-2*nonlinear_volume-3*power_remainder)+bulk*dilation_remainder;
+            r.energy=.5*shear*(squared_gradient-2*nonlinear_volume-3*power_remainder)+dilation_energy(dilation_remainder);
         }
     }
     for(int i=0;i<Space3::dimension;++i) for(int J=0;J<Space3::dimension;++J) {
@@ -160,39 +176,58 @@ SolidPiola evaluate_piola(const Space3::Tensor<double>& F,double E,double nu,
 
 HyperelasticResponse neo_hookean(const Space3::Tensor<double>& F,double E,double nu,bool compute_tangent)
 {
-    return neo_hookean_response(F,E,nu,nullptr,compute_tangent);
+    return neo_hookean_response(F,E,nu,nullptr,compute_tangent,SolidLaw::neo_hookean);
 }
 
 SolidPiola neo_hookean_piola(const Space3::Tensor<double>& H,double young,double poisson,
     SolidLaw law,M94TangentFactors* factors)
 {
-    if(law!=SolidLaw::neo_hookean && law!=SolidLaw::nhk_m94)
+    if(law!=SolidLaw::neo_hookean && !is_split_nhk(law))
         throw std::invalid_argument("Expected a Neo-Hookean solid law");
     auto F=H;
     for(int i=0;i<Space3::dimension;++i) F[Space3::index(i,i)]+=1;
-    return evaluate_piola(F,young,poisson,law==SolidLaw::nhk_m94?&H:nullptr,nullptr,false,factors);
+    return evaluate_piola(F,young,poisson,is_split_nhk(law)?&H:nullptr,nullptr,false,factors,law);
 }
 
 M94TangentFactors nhk_m94_tangent_factors(const Space3::Tensor<double>& H,double young,double poisson) {
+    return split_nhk_tangent_factors(H,young,poisson,SolidLaw::nhk_m94);
+}
+
+M94TangentFactors split_nhk_tangent_factors(const Space3::Tensor<double>& H,double young,double poisson,SolidLaw law) {
     auto F=H;
     for(int i=0;i<Space3::dimension;++i) F[Space3::index(i,i)]+=1;
     const auto k=kinematics(F,&H,young,poisson);
-    const auto w=m94_weights(k,young,poisson,young/(2*(1+poisson)));
+    const auto w=split_weights(k,young,poisson,young/(2*(1+poisson)),law);
     return tangent_factors(k.inverse_transpose,F,w.shear,w.volume_tangent,w.inverse_weight,w.cross_tangent);
 }
 
-HyperelasticResponse nhk_m94(const Space3::Tensor<double>& F,double E,double nu,bool compute_tangent)
+static HyperelasticResponse split_nhk(const Space3::Tensor<double>& F,double E,double nu,SolidLaw law,bool compute_tangent)
 {
     auto gradient=F;
     for(int i=0;i<Space3::dimension;++i) gradient[Space3::index(i,i)]-=1;
-    return neo_hookean_response(F,E,nu,&gradient,compute_tangent);
+    return neo_hookean_response(F,E,nu,&gradient,compute_tangent,law);
+}
+HyperelasticResponse nhk_m94(const Space3::Tensor<double>& F,double E,double nu,bool compute_tangent) {
+    return split_nhk(F,E,nu,SolidLaw::nhk_m94,compute_tangent);
+}
+HyperelasticResponse nhk_st91(const Space3::Tensor<double>& F,double E,double nu,bool compute_tangent) {
+    return split_nhk(F,E,nu,SolidLaw::nhk_st91,compute_tangent);
+}
+HyperelasticResponse nhk_quad(const Space3::Tensor<double>& F,double E,double nu,bool compute_tangent) {
+    return split_nhk(F,E,nu,SolidLaw::nhk_quad,compute_tangent);
 }
 
 HyperelasticResponse nhk_m94_from_displacement_gradient(const Space3::Tensor<double>& gradient,double E,
     double nu,bool compute_tangent)
 {
+    return split_nhk_from_displacement_gradient(gradient,E,nu,SolidLaw::nhk_m94,compute_tangent);
+}
+
+HyperelasticResponse split_nhk_from_displacement_gradient(const Space3::Tensor<double>& gradient,double E,
+    double nu,SolidLaw law,bool compute_tangent)
+{
     auto F=gradient;
     for(int i=0;i<Space3::dimension;++i) F[Space3::index(i,i)]+=1;
-    return neo_hookean_response(F,E,nu,&gradient,compute_tangent);
+    return neo_hookean_response(F,E,nu,&gradient,compute_tangent,law);
 }
 }

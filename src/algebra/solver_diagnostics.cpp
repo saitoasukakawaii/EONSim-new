@@ -1,4 +1,5 @@
 #include "solver_diagnostics.hpp"
+#include "preconditioner/pc_internal.hpp"
 #include "eonsim/linear_system.hpp"
 #include "eonsim/pc_plan.hpp"
 #include "eonsim/rcr_port_pc.hpp"
@@ -177,6 +178,13 @@ PetscErrorCode describe_solver(KSP ksp,int rank,const std::string& path,
         PetscCall(PCTelescopeGetKSP(pc,&inner));
         if(inner) children.emplace_back("telescope",inner);
     } else if(std::strcmp(pt,PCSHELL)==0) {
+        PetscObject fields=nullptr;
+        PetscCall(PetscObjectQuery(reinterpret_cast<PetscObject>(pc),pc_detail::trace_fields_key,&fields));
+        if(fields) {
+            PetscCall(PCFieldSplitGetSubKSP(reinterpret_cast<PC>(fields),&count,&sub));
+            for(PetscInt i=0;i<count;++i) children.emplace_back("trace/field"+std::to_string(i),sub[i]);
+            PetscCall(PetscFree(sub));
+        }
         if(KSP bulk=deflated_fgmres_bulk_solver(pc)) children.emplace_back("deflated_bulk",bulk);
         DeflatedFgmresStats deflated;
         if(query_deflated_fgmres_stats(pc,deflated))
