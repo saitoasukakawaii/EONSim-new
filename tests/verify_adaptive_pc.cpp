@@ -83,8 +83,8 @@ void verify_outer_spmv(MPI_Comm comm) {
     EONSIM_PETSC(VecSetType(x.get(),size>1?VECMPI:VECSEQ));
     EONSIM_PETSC(VecDuplicate(x.get(),y.put()));
     EONSIM_PETSC(VecDuplicate(x.get(),ref.put()));
-    const auto compare=[&](Mat a) {
-        if(!product.prepare(a,x.get())) throw std::runtime_error("Packed SpMV rejected AIJ");
+    const auto compare=[&](Mat a,bool skip) {
+        if(!product.prepare(a,x.get(),skip)) throw std::runtime_error("Packed SpMV rejected AIJ");
         for(int k=0;k<3;++k) {
             double* data=nullptr;
             EONSIM_PETSC(VecGetArrayWrite(x.get(),&data));
@@ -104,25 +104,32 @@ void verify_outer_spmv(MPI_Comm comm) {
         EONSIM_PETSC(MatCreateAIJ(comm,n,n,N,N,n,nullptr,N-n,nullptr,matrix.put()));
         Mat a=matrix.get();
         EONSIM_PETSC(MatSetOption(a,MAT_NEW_NONZERO_ALLOCATION_ERR,PETSC_FALSE));
-        for(PetscInt refresh=0;refresh<3;++refresh) {
+        EONSIM_PETSC(MatSetOption(a,MAT_IGNORE_ZERO_ENTRIES,PETSC_FALSE));
+        for(PetscInt refresh=0;refresh<5;++refresh) {
             if(refresh) EONSIM_PETSC(MatZeroEntries(a));
             for(PetscInt i=0;i<n-1;++i) {
                 const PetscInt shift=i<7?0:i<10?i-7:i<14?i-10:0;
                 const PetscInt count=i<4?7:i<7?4:i<10?3:i<14?2:1+i%3;
                 for(PetscInt j=0;j<count;++j) {
                     const auto col=(i<7?2*j:5*j)+shift;
-                    const auto value=(i+2*j-5)*.032*(refresh?2.1:1.);
+                    // Exercise 0 -> nonzero -> 0 at a fixed graph. Only the
+                    // final lane is live in each shared/shifted panel at j=0.
+                    const bool last=i==3||i==6||i==9||i==13||i>=14;
+                    double value=(i+2*j-5)*.032*(refresh?2.1:1.);
+                    if(j==0) value=refresh==1&&last ? .34 : -0.;
+                    if(refresh==3) value=0.;
                     EONSIM_PETSC(MatSetValue(a,rank*stride+i,rank*stride+col,value,INSERT_VALUES));
                     if(rank==0&&active>1)
                         EONSIM_PETSC(MatSetValue(a,i,stride+pass+col,-value,INSERT_VALUES));
                 }
             }
-            if(refresh==2&&rank==0)
+            if(refresh==4&&rank==0)
                 EONSIM_PETSC(MatSetValue(a,1,N-1,1.,INSERT_VALUES));
             EONSIM_PETSC(MatAssemblyBegin(a,MAT_FINAL_ASSEMBLY));
             EONSIM_PETSC(MatAssemblyEnd(a,MAT_FINAL_ASSEMBLY));
-            compare(a);
+            compare(a,pass!=0);
         }
+        compare(a,pass==0); // Toggle packing without changing matrix identity.
     }
     PetscOwner<Mat,MatDestroy> unsupported;
     EONSIM_PETSC(MatCreateShell(comm,n,n,N,N,nullptr,unsupported.put()));
@@ -151,10 +158,13 @@ void verify_outer_fgmres(MPI_Comm comm) {
     EONSIM_PETSC(VecSet(rhs.get(),1.));
     auto set=[](const char* name,const char* value){ EONSIM_PETSC(PetscOptionsSetValue(nullptr,name,value)); };
     set("-eon_outer","true");
-    for(int q:{1,2,4,3}) {
+    for(int choice:{1,2,4,-2,-4,3}) {
+        const int q=std::abs(choice);
         set("-eon_outer_batch",std::to_string(q).c_str());
         set("-eon_outer_adaptive","true");
-        set("-eon_outer_single","true");
+        set("-eon_outer_single",q==1?"true":"false");
+        set("-eon_outer_block_qr",choice<0?"true":"false");
+        set("-eon_outer_trim",choice<0?"true":"false");
         set("-eon_outer_spmv","true");
         PetscOwner<KSP,KSPDestroy> solver;
         EONSIM_PETSC(KSPCreate(comm,solver.put()));
@@ -214,7 +224,8 @@ void verify_outer_fgmres(MPI_Comm comm) {
         if(reason<=0||cost!=q||!(err<1.e-12))
             throw std::runtime_error("Dependent Arnoldi panel lost a valid prefix or exceeded its budget");
     }
-    for(const auto* name:{"-eon_outer","-eon_outer_batch","-eon_outer_spmv","-eon_outer_single","-eon_outer_adaptive"})
+    for(const auto* name:{"-eon_outer","-eon_outer_batch","-eon_outer_spmv","-eon_outer_single",
+                          "-eon_outer_adaptive","-eon_outer_block_qr","-eon_outer_trim"})
         EONSIM_PETSC(PetscOptionsClearValue(nullptr,name));
 #endif
 }

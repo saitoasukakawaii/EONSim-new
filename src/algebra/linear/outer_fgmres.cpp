@@ -21,7 +21,7 @@ namespace eonsim::nonlinear_detail {
 namespace {
 struct Options {
     int batch=1,restart=0;
-    bool single=false,packed=false,adaptive=false,report=false;
+    bool single=false,packed=false,adaptive=false,report=false,block_qr=false,trim=false;
 };
 #ifdef EON_OUTER_KSP_AVAILABLE
 using Owner=PetscOwner<Vec,VecDestroy>;
@@ -72,7 +72,7 @@ struct State {
             for(int i=0;i<m;++i) { make(storage[i]); z[i]=storage[i].get(); }
         }
         EONSIM_PETSC(KSPGetOperators(ksp,&A,nullptr));
-        packed=opt.packed&&op.prepare(A,ksp->vec_rhs);
+        packed=opt.packed&&op.prepare(A,ksp->vec_rhs,opt.trim);
         extra=batches=cycles=cols=0;
     }
     void product(Vec x,Vec w) {
@@ -149,10 +149,74 @@ struct State {
         EONSIM_PETSC(VecNorm(v,NORM_2,&length));
         return length;
     }
+    // Two exchanges per block, irrespective of the number of columns.
+    // Reducing the Gram matrix *after* removing V avoids subtracting two
+    // large, nearly equal inner products for an already well-resolved mode.
+    int residual_qr(int start,int q) {
+        const int count=start+1;
+        products(count,q,false);
+        Vec vectors[width]{};
+        for(int j=0;j<q;++j) {
+            vectors[j]=images[j].get();
+            auto* col=h.data()+(start+j)*ld;
+            std::copy_n(gram.data()+j*count,count,col);
+            std::fill(col+count,col+count+j,0.);
+            subtract(count,vectors[j],col);
+        }
+        std::array<double,width*width> small{};
+        timed(dot,[&]{
+            const double* data[width]{};
+            for(int j=0;j<q;++j) {
+                EONSIM_PETSC(VecGetArrayRead(vectors[j],&data[j]));
+                for(int t=0;t<=j;++t) {
+                    double d=0.;
+                    for(PetscInt i=0;i<n;++i) d+=data[j][i]*data[t][i];
+                    small[j*q+t]=d;
+                }
+            }
+            for(int j=0;j<q;++j) EONSIM_PETSC(VecRestoreArrayRead(vectors[j],&data[j]));
+        });
+        sum(small.data(),q*q);
+        bool repair=false;
+        for(int j=0;j<q;++j) {
+            const int k=start+j;
+            auto* col=h.data()+k*ld;
+            const double raw=small[j*q+j];
+            double pivot=raw;
+            for(int t=0;t<j&&!repair;++t) {
+                const auto* prior=h.data()+(start+t)*ld;
+                double v=small[j*q+t];
+                for(int i=0;i<t;++i) v-=col[count+i]*prior[count+i];
+                col[count+t]=v/prior[count+t];
+                pivot-=col[count+t]*col[count+t];
+            }
+            double original=raw;
+            for(int i=0;i<count;++i) original+=col[i]*col[i];
+            repair=repair||!std::isfinite(original)||!(pivot>1.e-6*raw&&pivot>1.e-14*original);
+            Vec w=vectors[j];
+            double length;
+            if(repair) {
+                std::fill(col+count,col+count+j,0.);
+                length=direct(k+1,w,col);
+            } else {
+                for(int t=0;t<j;++t) work[t]=-col[count+t];
+                if(j) EONSIM_PETSC(VecMAXPY(w,j,work.data(),vectors));
+                length=std::sqrt(pivot);
+            }
+            if(length<=64.*PETSC_MACHINE_EPSILON*std::sqrt(original)) length=0.;
+            col[k+1]=length;
+            if(!std::isfinite(length)||length<=std::numeric_limits<double>::min()) return j+1;
+            EONSIM_PETSC(VecScale(w,1./length));
+            store(k+1,w);
+        }
+        return q;
+    }
+
     // Preserve the unrotated triangular factor until the entire panel is
     // projected. A flexibly preconditioned direction is retained as computed;
     // H represents A*Z, never a polynomial approximation to the true residual.
     int project(int start,int q) {
+        if(opt.block_qr&&q>1) return residual_qr(start,q);
         const bool combined=opt.single||q>1;
         const int count=start+1,stride=count+(combined?q:0);
         products(count,q,combined);
@@ -377,6 +441,7 @@ PetscErrorCode create(KSP ksp) {
 void configure_outer_fgmres(KSP ksp,bool eligible) {
     const auto comm=PetscObjectComm(reinterpret_cast<PetscObject>(ksp));
     PetscBool enabled=PETSC_FALSE,single=PETSC_FALSE,packed=PETSC_FALSE,adaptive=PETSC_FALSE,report=PETSC_FALSE;
+    PetscBool block_qr=PETSC_FALSE,trim=PETSC_FALSE;
     PetscInt batch=1,restart=0;
     collective::local_stage(comm,"Outer FGMRES options",[&] {
         EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-eon_outer",&enabled,nullptr));
@@ -384,6 +449,8 @@ void configure_outer_fgmres(KSP ksp,bool eligible) {
         EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-eon_outer_spmv",&packed,nullptr));
         EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-eon_outer_adaptive",&adaptive,nullptr));
         EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-eon_outer_report",&report,nullptr));
+        EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-eon_outer_block_qr",&block_qr,nullptr));
+        EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-eon_outer_trim",&trim,nullptr));
         EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-eon_outer_batch",&batch,nullptr));
     });
     KSPType type=nullptr;
@@ -396,21 +463,25 @@ void configure_outer_fgmres(KSP ksp,bool eligible) {
         EONSIM_PETSC(KSPGetDiagonalScale(ksp,&scaled));
         eligible=eligible&&side==PC_RIGHT&&!scaled;
     }
-    const PetscInt options[]={enabled,single,packed,adaptive,report,batch,restart,eligible};
-    PetscInt lo[8]{},hi[8]{};
-    collective::check(comm,MPI_Allreduce(options,lo,8,MPIU_INT,MPI_MIN,comm));
-    collective::check(comm,MPI_Allreduce(options,hi,8,MPIU_INT,MPI_MAX,comm));
-    if(!std::equal(lo,lo+7,hi)||(!enabled&&(single||packed||adaptive||report||batch!=1)))
+    const PetscInt options[]={enabled,single,packed,adaptive,report,batch,restart,block_qr,trim,eligible};
+    constexpr int count=sizeof(options)/sizeof(PetscInt);
+    PetscInt lo[count]{},hi[count]{};
+    collective::check(comm,MPI_Allreduce(options,lo,count,MPIU_INT,MPI_MIN,comm));
+    collective::check(comm,MPI_Allreduce(options,hi,count,MPIU_INT,MPI_MAX,comm));
+    if(!std::equal(lo,lo+count-1,hi)||(!enabled&&(single||packed||adaptive||report||block_qr||trim||batch!=1)))
         throw std::runtime_error("Inconsistent or missing -eon_outer option");
     if(!enabled) return;
 #ifdef EON_OUTER_KSP_AVAILABLE
-    if(!lo[7]||restart<2||restart>512||(batch!=1&&batch!=2&&batch!=4)||batch>restart)
+    if((trim&&!packed)||(block_qr&&batch==1)||(single&&batch!=1))
+        throw std::runtime_error("Outer trim needs packed SpMV, block QR needs batch 2 or 4, single reduction needs batch 1");
+    if(!lo[count-1]||restart<2||restart>512||(batch!=1&&batch!=2&&batch!=4)||batch>restart)
         throw std::runtime_error("Outer Arnoldi requires unscaled, right-preconditioned, assembled verified FGMRES, restart 2..512 and batch 1, 2 or 4");
     EONSIM_PETSC(KSPRegister("eon_arnoldi",create));
     EONSIM_PETSC(KSPSetType(ksp,"eon_arnoldi"));
     EONSIM_PETSC(KSPSetPCSide(ksp,PC_RIGHT));
     EONSIM_PETSC(KSPSetNormType(ksp,KSP_NORM_UNPRECONDITIONED));
-    state(ksp).opt={static_cast<int>(batch),static_cast<int>(restart),bool(single),bool(packed),bool(adaptive),bool(report)};
+    state(ksp).opt={static_cast<int>(batch),static_cast<int>(restart),bool(single),bool(packed),
+                    bool(adaptive),bool(report),bool(block_qr),bool(trim)};
 #else
     throw std::runtime_error("Outer Arnoldi requires real double PETSc 3.23+ with solver extension headers");
 #endif

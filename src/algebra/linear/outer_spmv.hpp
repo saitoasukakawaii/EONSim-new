@@ -17,7 +17,8 @@ class OuterSpMV {
         // Consecutive rows with the same graph share one column index. A
         // negative width means that column j in lane k refers to x[j+k].
         struct Panel { PetscInt row,offset,n,index; int width; };
-        std::vector<Panel> panels;
+        std::vector<Panel> panels,graph;
+        bool compressed=false;
         std::vector<std::uint16_t> narrow;
         std::vector<PetscInt> wide;
         std::vector<double> values;
@@ -25,10 +26,12 @@ class OuterSpMV {
         PetscObjectState pattern=0;
 
         template<class Index>
-        void build(PetscInt n,const PetscInt* ia,const PetscInt* ja,std::vector<Index>& columns) {
-            panels.clear();
+        void build(PetscInt n,const PetscInt* ia,const PetscInt* ja,std::vector<Index>& columns,bool skip) {
+            auto& plan=skip?graph:panels;
+            plan.clear();
             columns.clear();
             values.resize(ia[n]);
+            PetscInt total=0;
             for(PetscInt i=0;i<n;) {
                 const auto start=ia[i],len=ia[i+1]-start;
                 if(!len) { ++i; continue; }
@@ -46,10 +49,15 @@ class OuterSpMV {
                     ++width;
                 }
                 if(width<3) width=1;
-                const auto index=static_cast<PetscInt>(columns.size());
-                panels.push_back({i,start,len,index,shifted&&width>1?-width:width});
-                for(PetscInt j=0;j<len;++j) columns.push_back(static_cast<Index>(ja[start+j]));
+                plan.push_back({i,start,len,total,shifted&&width>1?-width:width});
+                if(!skip)
+                    for(PetscInt j=0;j<len;++j) columns.push_back(static_cast<Index>(ja[start+j]));
+                total+=len;
                 i+=width;
+            }
+            if(skip) {
+                columns.resize(total);
+                panels.reserve(plan.size());
             }
         }
 
@@ -59,13 +67,55 @@ class OuterSpMV {
                 for(int k=0;k<Width;++k) dst[Width*j+k]=src[j+k*n];
         }
 
-        void refresh(Mat block,PetscInt rows,PetscInt cols) {
+        // Fuse exact-zero filtering with the transpose. Even for shifted
+        // panels every lane has to be zero before dropping this entry.
+        template<int Width,class Index>
+        static PetscInt compact(const PetscInt* col,const double* src,PetscInt n,
+                                Index* indices,double* dst) noexcept {
+            PetscInt kept=0;
+            for(PetscInt j=0;j<n;++j) {
+                bool any=false;
+                for(int k=0;k<Width;++k) {
+                    const double value=src[j+k*n];
+                    dst[Width*kept+k]=value;
+                    any|=value!=0.;
+                }
+                indices[kept]=static_cast<Index>(col[j]);
+                kept+=any;
+            }
+            return kept;
+        }
+
+        template<class Index>
+        void pack(const PetscInt* ja,const double* a,Index* columns) noexcept {
+            // The unfiltered graph supplies offsets only. Rebuild all active
+            // lengths and indices directly from AIJ on each numeric refresh.
+            panels.clear();
+            PetscInt offset=0,index=0;
+            for(const auto& p:graph) {
+                const auto* col=ja+p.offset;
+                const auto* src=a+p.offset;
+                auto* dst=values.data()+offset;
+                auto* idx=columns+index;
+                const int width=p.width<0?-p.width:p.width;
+                const auto kept=width==4?compact<4>(col,src,p.n,idx,dst):
+                                width==3?compact<3>(col,src,p.n,idx,dst):
+                                         compact<1>(col,src,p.n,idx,dst);
+                if(!kept) continue;
+                panels.push_back({p.row,offset,kept,index,p.width});
+                offset+=width*kept;
+                index+=kept;
+            }
+        }
+
+        void refresh(Mat block,PetscInt rows,PetscInt cols,bool skip) {
             PetscObjectId current=0;
             PetscObjectState nz=0;
             EONSIM_PETSC(PetscObjectGetId(reinterpret_cast<PetscObject>(block),&current));
             EONSIM_PETSC(MatGetNonzeroState(block,&nz));
-            if(!id||id!=current||nz!=pattern) {
-                id=0;
+            const bool rebuild=!id||id!=current||nz!=pattern||compressed!=skip;
+            if(rebuild||skip) {
+                if(rebuild) id=0;
                 PetscInt n=0;
                 const PetscInt *ia=nullptr,*ja=nullptr;
                 PetscBool done=PETSC_FALSE;
@@ -73,10 +123,19 @@ class OuterSpMV {
                 if(!done) throw std::runtime_error("AIJ row access failed for outer SpMV");
                 try {
                     if(n!=rows) throw std::runtime_error("Unexpected outer SpMV block rows");
-                    wide.clear();
-                    narrow.clear();
-                    if(cols<=1+std::numeric_limits<std::uint16_t>::max()) build(n,ia,ja,narrow);
-                    else build(n,ia,ja,wide);
+                    if(rebuild) {
+                        wide.clear();
+                        narrow.clear();
+                        if(cols<=1+std::numeric_limits<std::uint16_t>::max()) build(n,ia,ja,narrow,skip);
+                        else build(n,ia,ja,wide,skip);
+                    }
+                    if(skip) {
+                        const double* a=nullptr;
+                        EONSIM_PETSC(MatSeqAIJGetArrayRead(block,&a));
+                        if(wide.empty()) pack(ja,a,narrow.data());
+                        else pack(ja,a,wide.data());
+                        EONSIM_PETSC(MatSeqAIJRestoreArrayRead(block,&a));
+                    }
                 } catch(...) {
                     (void)MatRestoreRowIJ(block,0,PETSC_FALSE,PETSC_FALSE,&n,&ia,&ja,&done);
                     throw;
@@ -84,7 +143,9 @@ class OuterSpMV {
                 EONSIM_PETSC(MatRestoreRowIJ(block,0,PETSC_FALSE,PETSC_FALSE,&n,&ia,&ja,&done));
                 id=current;
                 pattern=nz;
+                compressed=skip;
             }
+            if(skip) return;
             const double* a=nullptr;
             EONSIM_PETSC(MatSeqAIJGetArrayRead(block,&a));
             for(const auto& p:panels) {
@@ -163,7 +224,7 @@ class OuterSpMV {
     PetscInt rows=0;
 
 public:
-    bool prepare(Mat a,Vec prototype) {
+    bool prepare(Mat a,Vec prototype,bool skip_zeros=false) {
         const auto obj=reinterpret_cast<PetscObject>(a);
         const auto comm=PetscObjectComm(obj);
         PetscBool seq=PETSC_FALSE,mpi=PETSC_FALSE,assembled=PETSC_FALSE,cpu=PETSC_FALSE;
@@ -196,8 +257,8 @@ public:
         if(decision&fallback) return false;
         rows=hi-lo;
         collective::local_stage(comm,"Outer SpMV packing",[&] {
-            owned.refresh(diag,rows,rows);
-            if(mpi) external.refresh(off,rows,ng);
+            owned.refresh(diag,rows,rows,skip_zeros);
+            if(mpi) external.refresh(off,rows,ng,skip_zeros);
             if(decision&rebuild) {
                 ghosts.resize(ng);
                 remote.resize(ng);
