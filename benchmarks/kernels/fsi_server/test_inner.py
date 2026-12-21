@@ -1,7 +1,11 @@
 """Synthetic child-solver option and nested block trace checks. No PETSc required."""
+import json
+from pathlib import Path
+import tempfile
 import unittest
+from unittest.mock import patch
 
-from blocks import correction
+from blocks import OUTER, correction, parse
 from run import inner_options
 
 
@@ -94,6 +98,65 @@ class PipelineTest(unittest.TestCase):
         events[2]['calls'] = '2'
         with self.assertRaises(ValueError):
             correction(events, 1, True)
+
+
+class OuterTraceTest(unittest.TestCase):
+    @staticmethod
+    def detail(dot='1'):
+        return dict(spmv='3', dot=dot, update='1', norm='1', scale='.25', reduce='2',
+                    spmv_calls='4', dot_calls='3', update_calls='4', norm_calls='4',
+                    scale_calls='4', reduce_calls='3')
+
+    def test_exclusive_times_and_legacy(self):
+        old = correction(trace(), 1)
+        self.assertEqual(old['outer_rest'], old['outer_other'])
+        cost = correction(trace(), 1, outer=self.detail())
+        self.assertEqual(cost['outer_rest'], 1.75)
+        self.assertEqual(sum(cost['outer_'+k] for k in OUTER)+cost['outer_rest'], old['outer_other'])
+        self.assertEqual(cost['outer_reduce_calls'], 3)
+
+    def test_invalid_outer_times(self):
+        for row in ({}, self.detail('nan'), self.detail('-1'), self.detail('20'),
+                    dict(self.detail(), reduce_calls='0'), dict(self.detail(), norm_calls='-2')):
+            with self.subTest(row=row), self.assertRaises(ValueError):
+                correction(trace(), 1, outer=row)
+
+    def test_rank_and_correction_alignment(self):
+        def fields(row):
+            return ' '.join(k+'='+v for k, v in row.items())
+
+        def records(rank, dot):
+            lines = []
+            for ordinal in (1, 2):
+                prefix = f'rank={rank} attempt=1 correction={ordinal} '
+                lines.extend('block_trace '+prefix+fields(event) for event in trace())
+                lines.append('outer_trace '+prefix+fields(self.detail(dot)))
+            return '\n'.join(lines)+'\n'
+
+        with tempfile.TemporaryDirectory() as directory, patch('blocks.read', return_value=dict(size='34', ranks=2)):
+            folder = Path(directory)
+            cmd = folder/'run.json'
+            cmd.write_text(json.dumps(dict(command=['-pc_outer_trace', 'true'])))
+            (folder/'run.log').write_text('phase_step step=1 attempts=1 snes=2 ksp=6\n')
+            (folder/'rank.0.log').write_text(records(0, '1'))
+            other = folder/'rank.1.log'
+            report = records(1, '2')
+            other.write_text(report)
+            meta, (step,) = parse(folder)
+            self.assertEqual((meta['outer_traced'], meta['outer_dot_calls']), (1, 6))
+            self.assertEqual((step['outer_dot_s'], meta['outer_dot_mean_s'], meta['outer_dot_max_s']), (3, 3, 4))
+            self.assertEqual(step['outer_rest_s'], 2.5)
+            for invalid in (report+report, report[:report.rfind('outer_trace')],
+                            report.replace('dot_calls=3', 'dot_calls=4')):
+                other.write_text(invalid)
+                with self.assertRaises(ValueError):
+                    parse(folder)
+            for rank in (0, 1):
+                lines = records(rank, '1').splitlines()
+                (folder/f'rank.{rank}.log').write_text('\n'.join(l for l in lines if l.startswith('block_trace ')))
+            cmd.write_text(json.dumps(dict(command=[])))
+            meta, (step,) = parse(folder)
+            self.assertEqual((meta['outer_traced'], step['outer_rest_s']), (0, 20))
 
 
 if __name__ == '__main__':

@@ -62,6 +62,8 @@ def run():
     parser.add_argument('--retain', action='store_true', help='keep verified directions during numeric PC refresh')
     parser.add_argument('--growth', type=float, default=1.5)
     parser.add_argument('--ranks', type=int, choices=(32, 64, 128))
+    parser.add_argument('--placement', choices=('default','local','compact','spread'), default='default',
+                        help='dual NUMA node profiles; local sets first-touch, compact/spread also change rank order')
     parser.add_argument('--overlap', type=int, choices=range(4))
     parser.add_argument('--reuse', type=int, default=12)
     parser.add_argument('--icc-threads', type=int, choices=(1, 2, 4),
@@ -159,7 +161,18 @@ def run():
     (out/'case.json').write_text(json.dumps(cfg, indent=1))
     scratch = tempfile.TemporaryDirectory(dir=str(out)) if args.screen_only else None
     output_dir = Path(scratch.name) if scratch else out
-    cmd = ['mpirun', '-np', str(np), '--map-by', binding, '--bind-to', 'core', str(exe),
+    affinity = []
+    local = []
+    if args.placement != 'default':
+        if threads != 1:
+            parser.error('NUMA profiles require one physical core per rank')
+        if not shutil.which('numactl'):
+            parser.error('NUMA profiles require numactl on the compute node')
+        local = ['numactl', '--localalloc']
+        if args.placement in ('compact', 'spread'):
+            binding = 'ppr:{}:numa'.format(np // 2)
+            affinity = ['--rank-by', 'slot' if args.placement == 'compact' else 'numa']
+    cmd = ['mpirun', '-np', str(np), '--map-by', binding, '--bind-to', 'core'] + affinity + local + [str(exe),
            '-case', str(out/'case.json'), '-partition', str(args.partition.resolve()),
            '-output', str(output_dir/'sol.vtu'), '-skip_petscrc', '-linear_report', '-log_format', 'kv',
            '-log_phases', '-fsi_threads', '1', '-fsi_assembly_report', '-options_left']
@@ -173,7 +186,7 @@ def run():
     env = dict(os.environ, OMP_NUM_THREADS='1', MKL_NUM_THREADS='1', OPENBLAS_NUM_THREADS='1')
     if threads > 1:
         env.update(OMP_DYNAMIC='FALSE', OMP_PLACES='cores', OMP_PROC_BIND='close')
-    meta = dict(command=cmd, exe_sha256=hashlib.sha256(exe.read_bytes()).hexdigest(),
+    meta = dict(command=cmd, placement=args.placement, exe_sha256=hashlib.sha256(exe.read_bytes()).hexdigest(),
                 job=env.get('SLURM_JOB_ID'), host=os.uname().nodename, size=args.size, steps=args.steps,
                 screen_only=args.screen_only)
     (out/'run.json').write_text(json.dumps(meta, indent=1))

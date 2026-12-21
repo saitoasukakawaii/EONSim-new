@@ -7,6 +7,7 @@
 #include <cstring>
 #include <memory>
 #include <stdexcept>
+#include <vector>
 
 namespace eonsim::nonlinear_detail {
 // Diagnostic only. PETSc's flat log suppresses recursively active events, notably
@@ -15,13 +16,15 @@ namespace eonsim::nonlinear_detail {
 #if PETSC_VERSION_GE(3,23,0) && defined(PETSC_USE_LOG)
 class BlockTrace {
     using Clock=std::chrono::steady_clock;
-    enum Event { solve,apply,setup,lower,upper,field0,schur,count };
+    enum Event { solve,apply,setup,lower,upper,field0,schur,count,
+                 spmv=count,dot,update,norm,scale,reduce,limit };
     struct Frame {
         Clock::time_point start;
         double children=0;
         PetscObject object=nullptr;
         int event=-1,slot=-1;
         bool lower_seen=false;
+        double reductions=0;
     };
     struct Stat {
         char prefix[160]{};
@@ -34,10 +37,49 @@ class BlockTrace {
         std::array<Frame,96> stack{};
         std::array<Stat,256> stats{};
         PetscLogEvent events[count]{};
+        std::vector<int> event_map;
+        std::array<double,limit-count> seconds{};
+        std::array<long long,limit-count> calls{};
         PetscObject root=nullptr;
         int attempt=0,depth=0,used=0,rank=0,ordinal=0;
         bool invalid=false,empty=false;
+        void enable_outer() {
+            const auto bind=[&](PetscLogEvent id,int kind) {
+                if(id<0) throw std::runtime_error("Missing PETSc outer trace event");
+                if(static_cast<std::size_t>(id)>=event_map.size()) event_map.resize(id+1,-1);
+                event_map[id]=kind;
+            };
+            for(int i=0;i<count;++i) bind(events[i],i);
+            // Resolve names once. A PC can itself issue many MatMult and Vec
+            // operations per outer iteration, and none should start timers.
+            const struct { const char* name; Event kind; } native[]={
+                {"MatMult",spmv},{"MatMultAdd",spmv},{"VecMDot",dot},{"VecDot",dot},
+                {"VecMTDot",dot},{"VecTDot",dot},{"VecDotNorm2",dot},
+                {"VecMAXPY",update},{"VecAXPY",update},{"VecAYPX",update},{"VecWAXPY",update},
+                {"VecNorm",norm},{"VecScale",scale}
+            };
+            for(const auto& op:native) {
+                PetscLogEvent id;
+                EONSIM_PETSC(PetscLogEventGetId(op.name,&id));
+                bind(id,op.kind);
+            }
+            // Registration by name is idempotent. The custom solver can
+            // initialize its events lazily after this handler has started.
+            const char* custom[]={"EonOuterSpMV","EonOuterDot","EonOuterUpdate",
+                                 "EonOuterNorm","EonOuterScale","EonOuterReduce"};
+            for(int i=0;i<limit-count;++i) {
+                PetscLogEvent id;
+                EONSIM_PETSC(PetscLogEventRegister(custom[i],KSP_CLASSID,&id));
+                bind(id,count+i);
+            }
+        }
         int lookup(PetscLogEvent event) const {
+            if(!event_map.empty()) {
+                if(static_cast<std::size_t>(event)>=event_map.size()) return -1;
+                const int kind=event_map[event];
+                if(kind>=count&&(!depth||(depth>1&&stack[depth-1].event<count))) return -1;
+                return kind;
+            }
             for(int i=0;i<count;++i) if(events[i]==event) return i;
             return -1;
         }
@@ -86,6 +128,11 @@ class BlockTrace {
                     rank,attempt,ordinal,static_cast<unsigned long long>(s.id),*s.prefix?s.prefix:"-",s.role,
                     s.calls,s.iterations,s.inclusive,s.self);
             }
+            if(!event_map.empty())
+                std::fprintf(stderr,"outer_trace rank=%d attempt=%d correction=%d spmv=%.12g dot=%.12g update=%.12g norm=%.12g scale=%.12g reduce=%.12g "
+                             "spmv_calls=%lld dot_calls=%lld update_calls=%lld norm_calls=%lld scale_calls=%lld reduce_calls=%lld\n",
+                             rank,attempt,ordinal,seconds[0],seconds[1],seconds[2],seconds[3],seconds[4],seconds[5],
+                             calls[0],calls[1],calls[2],calls[3],calls[4],calls[5]);
         }
     };
     inline static thread_local State* active=nullptr;
@@ -101,6 +148,8 @@ class BlockTrace {
             if(event!=solve||obj!=s->root) return 0;
             ++s->ordinal;
             s->used=0;
+            s->seconds.fill(0);
+            s->calls.fill(0);
         }
         if(s->depth==static_cast<int>(s->stack.size())) { s->invalid=true; return 0; }
         if(event==lower) {
@@ -124,6 +173,16 @@ class BlockTrace {
         const auto& f=s->stack[--s->depth];
         if(f.event!=event||f.object!=obj) { s->invalid=true; return 0; }
         double charge=f.children;
+        // Keep block self times intact. An outer kernel owns any nested
+        // native events. Only an explicitly timed MPI reduction is removed
+        // from its parent. Native VecMDot and VecNorm include communication.
+        if(event>=count&&(s->depth==1||(event==reduce&&s->stack[1].event!=reduce))) {
+            const auto elapsed=std::chrono::duration<double>(Clock::now()-f.start).count();
+            const auto exclusive=elapsed-f.children-f.reductions;
+            s->seconds[event-count]+=exclusive;
+            ++s->calls[event-count];
+            if(s->depth>1) s->stack[1].reductions+=exclusive;
+        }
         if(f.slot>=0) {
             charge=std::chrono::duration<double>(Clock::now()-f.start).count();
             auto& a=s->stats[f.slot];
@@ -141,7 +200,7 @@ class BlockTrace {
         return 0;
     }
 public:
-    explicit BlockTrace(KSP ksp) {
+    explicit BlockTrace(KSP ksp,bool outer) {
         if(active) throw std::runtime_error("Nested BlockTrace");
         state=std::make_unique<State>();
         state->attempt=++sequence;
@@ -153,6 +212,7 @@ public:
             EONSIM_PETSC(PetscLogEventGetId(names[i],&state->events[i]));
             if(state->events[i]<0) throw std::runtime_error("Missing PETSc BlockTrace event");
         }
+        if(outer) state->enable_outer();
         EONSIM_PETSC(PetscLogHandlerCreateLegacy(PETSC_COMM_SELF,begin,end,nullptr,nullptr,&handler));
         const auto start_error=PetscLogHandlerStart(handler);
         if(start_error) { (void)PetscLogHandlerDestroy(&handler); EONSIM_PETSC(start_error); }
@@ -180,11 +240,13 @@ public:
 #endif
 
 inline PetscErrorCode traced_solve(SNES snes,KSP ksp,Vec x) {
-    PetscBool enabled=PETSC_FALSE;
+    PetscBool enabled=PETSC_FALSE,outer=PETSC_FALSE;
     EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-pc_block_trace",&enabled,nullptr));
+    EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-pc_outer_trace",&outer,nullptr));
+    if(outer&&!enabled) throw std::runtime_error("-pc_outer_trace requires -pc_block_trace");
     if(!enabled) return SNESSolve(snes,nullptr,x);
 #if PETSC_VERSION_GE(3,23,0) && defined(PETSC_USE_LOG)
-    BlockTrace profile(ksp);
+    BlockTrace profile(ksp,outer);
     const auto status=SNESSolve(snes,nullptr,x);
     profile.finish(snes,status);
     return status;

@@ -83,6 +83,7 @@ eonsim_module(algebra SOURCES
     src/algebra/linear/krylov_convergence.cpp
     src/algebra/linear/iterative_refinement.cpp
     src/algebra/linear/linear_policy.cpp
+    src/algebra/linear/outer_fgmres.cpp
     src/algebra/linear/linear_callbacks.cpp
     src/algebra/preconditioner/adaptive_pc.cpp
     src/algebra/solver_diagnostics.cpp

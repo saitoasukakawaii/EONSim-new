@@ -2,6 +2,9 @@
 #include "eonsim/time_step.hpp"
 #include "../src/algebra/linear/linear_policy.hpp"
 #include "../src/algebra/preconditioner/adaptive_pc.hpp"
+#include "outer_fgmres_cases.hpp"
+#include "arnoldi_panel_cases.hpp"
+#include "outer_spmv_cases.hpp"
 #include <algorithm>
 #include <charconv>
 #include <cmath>
@@ -579,8 +582,17 @@ void verify_step_prediction(MPI_Comm comm) {
         }
         check(comm,rejected,"Mixed FGMRES and PIPEFGMRES predictors were accepted");
     }
-    for(const auto* method:{KSPFGMRES,KSPPIPEFGMRES}) {
-        option("-ksp_type",method);
+    std::vector<const char*> methods={KSPFGMRES,KSPPIPEFGMRES};
+#if PETSC_VERSION_GE(3,23,0) && defined(PETSC_USE_REAL_DOUBLE) && !defined(PETSC_USE_COMPLEX) && __has_include(<petsc/private/kspimpl.h>)
+    methods.push_back(nullptr);
+#endif
+    for(const auto* method:methods) {
+        option("-ksp_type",method?method:KSPFGMRES);
+        if(!method) {
+            option("-eon_outer","true");
+            option("-eon_outer_single","true");
+            option("-eon_outer_spmv","true");
+        }
         diag[0]=diag[1]=1.;
         target[0]=1.; target[1]=0.; solve(1,0);
         target[0]=0.; target[1]=1.; solve(2,0);
@@ -593,6 +605,9 @@ void verify_step_prediction(MPI_Comm comm) {
         const auto fused=solve(5,1);
         check(comm,fused.linear_iterations==0&&fused.true_residual_checks>0&&fused.recycle_dot_batches>1,
               "Fused rank-deficient H4 lost the oldest independent direction or residual guard");
+        if(!method)
+            for(const auto* flag:{"-eon_outer","-eon_outer_single","-eon_outer_spmv"})
+                EONSIM_PETSC(PetscOptionsClearValue(nullptr,flag));
     }
     option("-ksp_type","fgmres");
     EONSIM_PETSC(PetscOptionsClearValue(nullptr,"-nonlinear_krylov_gram"));
@@ -759,6 +774,9 @@ int main(int argc,char** argv) {
     PetscInitialize(&argc,&argv,nullptr,nullptr);
     int result=0;
     try {
+        verify_arnoldi_panel(PETSC_COMM_WORLD);
+        verify_outer_spmv(PETSC_COMM_WORLD);
+        verify_outer_fgmres(PETSC_COMM_WORLD);
         verify(PETSC_COMM_WORLD);
         verify_step_prediction(PETSC_COMM_WORLD);
     }
