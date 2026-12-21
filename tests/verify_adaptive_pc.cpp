@@ -2,9 +2,9 @@
 #include "eonsim/time_step.hpp"
 #include "../src/algebra/linear/linear_policy.hpp"
 #include "../src/algebra/preconditioner/adaptive_pc.hpp"
-#include "outer_fgmres_cases.hpp"
-#include "arnoldi_panel_cases.hpp"
-#include "outer_spmv_cases.hpp"
+#include "../src/algebra/linear/outer_fgmres.hpp"
+#include "../src/algebra/linear/arnoldi_panel.hpp"
+#include "../src/algebra/linear/outer_spmv.hpp"
 #include <algorithm>
 #include <charconv>
 #include <cmath>
@@ -15,6 +15,210 @@
 
 using namespace eonsim;
 namespace {
+void verify_arnoldi_panel(MPI_Comm comm) {
+    eonsim::nonlinear_detail::ArnoldiPanel panel;
+    int bad=0;
+    for(int n:{0,1,7,8,13,895,896,897,1819,91}) {
+        const int capacity=n==1819?91:11;
+        panel.resize(n,capacity);
+        std::vector<double> basis(n*capacity),coeff(capacity),out(capacity+2);
+        std::vector<double> seed(n+2,9.);
+        for(int i=0;i<n;++i) seed[i+1]=std::cos(.022*(i+1));
+        for(int j=0;j<capacity;++j) {
+            coeff[j]=std::sin(.437*(j+1));
+            for(int i=0;i<n;++i) basis[n*j+i]=std::sin(.123*(i+1)*(j+1));
+            panel.store(j,n?basis.data()+n*j:nullptr);
+        }
+        // Include an unaligned x, a zero column count, partial tiles, a full
+        // restart and overwriting one column while retaining the others.
+        for(int count:{0,1,2,3,4,5,7,8,9,capacity,capacity}) {
+            auto y=seed;
+            std::fill(out.begin(),out.end(),-7.);
+            panel.dots(count,n?y.data()+1:nullptr,out.data()+1);
+            panel.add(count,coeff.data(),n?y.data()+1:nullptr);
+            if(out.front()!=-7.||out[count+1]!=-7.||y.front()!=9.||y.back()!=9.) bad=1;
+            for(int j=0;j<count;++j) {
+                long double dot=0,scale=0;
+                for(int i=0;i<n;++i) {
+                    const long double product=static_cast<long double>(basis[n*j+i])*seed[i+1];
+                    dot+=product;
+                    scale+=std::abs(product);
+                }
+                if(!(std::abs(out[j+1]-dot)<=1.e-14L*(1+scale))) bad=1;
+            }
+            for(int i=0;i<n;++i) {
+                long double sum=seed[i+1],scale=1;
+                for(int j=0;j<count;++j) {
+                    const long double product=static_cast<long double>(basis[n*j+i])*coeff[j];
+                    sum+=product;
+                    scale+=std::abs(product);
+                }
+                if(!(std::abs(y[i+1]-sum)<=1.e-14L*scale)) bad=1;
+            }
+            if(count==capacity) {
+                for(int i=0;i<n;++i) basis[n+i]*=-2.;
+                panel.store(1,n?basis.data()+n:nullptr);
+            }
+        }
+    }
+    int any=0;
+    if(MPI_Allreduce(&bad,&any,1,MPI_INT,MPI_MAX,comm)!=MPI_SUCCESS||any)
+        throw std::runtime_error("Arnoldi panel product or update disagrees with scalar reference");
+}
+
+void verify_outer_spmv(MPI_Comm comm) {
+    using namespace eonsim;
+    int rank=0,size=1;
+    collective::check(comm,MPI_Comm_rank(comm,&rank));
+    collective::check(comm,MPI_Comm_size(comm,&size));
+    // Include an empty rank, a sender without ghosts and a receiver. Cover
+    // both contiguous component lanes and irregular scalar/empty rows.
+    const PetscInt active=size>2?size-1:size;
+    constexpr PetscInt stride=19;
+    const PetscInt n=rank<active?stride:0,N=stride*active;
+    nonlinear_detail::OuterSpMV product;
+    PetscOwner<Vec,VecDestroy> x,y,ref;
+    EONSIM_PETSC(VecCreate(comm,x.put()));
+    EONSIM_PETSC(VecSetSizes(x.get(),n,N));
+    EONSIM_PETSC(VecSetType(x.get(),size>1?VECMPI:VECSEQ));
+    EONSIM_PETSC(VecDuplicate(x.get(),y.put()));
+    EONSIM_PETSC(VecDuplicate(x.get(),ref.put()));
+    const auto compare=[&](Mat a) {
+        if(!product.prepare(a,x.get())) throw std::runtime_error("Packed SpMV rejected AIJ");
+        for(int k=0;k<3;++k) {
+            double* data=nullptr;
+            EONSIM_PETSC(VecGetArrayWrite(x.get(),&data));
+            for(PetscInt j=0;j<n;++j) data[j]=std::sin((rank*stride+j+1)*.71*(k+1));
+            EONSIM_PETSC(VecRestoreArrayWrite(x.get(),&data));
+            EONSIM_PETSC(VecSet(y.get(),123.));
+            product.apply(a,x.get(),y.get());
+            EONSIM_PETSC(MatMult(a,x.get(),ref.get()));
+            EONSIM_PETSC(VecAXPY(y.get(),-1.,ref.get()));
+            double norm=0;
+            EONSIM_PETSC(VecNorm(y.get(),NORM_INFINITY,&norm));
+            if(!(norm<1.e-13)) throw std::runtime_error("Packed SpMV differs from AIJ");
+        }
+    };
+    for(PetscInt pass=0;pass<2;++pass) {
+        PetscOwner<Mat,MatDestroy> matrix;
+        EONSIM_PETSC(MatCreateAIJ(comm,n,n,N,N,n,nullptr,N-n,nullptr,matrix.put()));
+        Mat a=matrix.get();
+        EONSIM_PETSC(MatSetOption(a,MAT_NEW_NONZERO_ALLOCATION_ERR,PETSC_FALSE));
+        for(PetscInt refresh=0;refresh<3;++refresh) {
+            if(refresh) EONSIM_PETSC(MatZeroEntries(a));
+            for(PetscInt i=0;i<n-1;++i) {
+                const PetscInt shift=i<7?0:i<10?i-7:i<14?i-10:0;
+                const PetscInt count=i<4?7:i<7?4:i<10?3:i<14?2:1+i%3;
+                for(PetscInt j=0;j<count;++j) {
+                    const auto col=(i<7?2*j:5*j)+shift;
+                    const auto value=(i+2*j-5)*.032*(refresh?2.1:1.);
+                    EONSIM_PETSC(MatSetValue(a,rank*stride+i,rank*stride+col,value,INSERT_VALUES));
+                    if(rank==0&&active>1)
+                        EONSIM_PETSC(MatSetValue(a,i,stride+pass+col,-value,INSERT_VALUES));
+                }
+            }
+            if(refresh==2&&rank==0)
+                EONSIM_PETSC(MatSetValue(a,1,N-1,1.,INSERT_VALUES));
+            EONSIM_PETSC(MatAssemblyBegin(a,MAT_FINAL_ASSEMBLY));
+            EONSIM_PETSC(MatAssemblyEnd(a,MAT_FINAL_ASSEMBLY));
+            compare(a);
+        }
+    }
+    PetscOwner<Mat,MatDestroy> unsupported;
+    EONSIM_PETSC(MatCreateShell(comm,n,n,N,N,nullptr,unsupported.put()));
+    if(product.prepare(unsupported.get(),x.get()))
+        throw std::runtime_error("Packed SpMV accepted a matrix shell");
+}
+
+void verify_outer_fgmres(MPI_Comm comm) {
+#if PETSC_VERSION_GE(3,23,0) && defined(PETSC_USE_REAL_DOUBLE) && !defined(PETSC_USE_COMPLEX) && __has_include(<petsc/private/kspimpl.h>)
+    using namespace eonsim;
+    PetscOwner<Mat,MatDestroy> a;
+    PetscOwner<Vec,VecDestroy> rhs,x,r;
+    const PetscInt n=113;
+    EONSIM_PETSC(MatCreateAIJ(comm,PETSC_DECIDE,PETSC_DECIDE,n,n,3,nullptr,3,nullptr,a.put()));
+    PetscInt lo,hi;
+    EONSIM_PETSC(MatGetOwnershipRange(a.get(),&lo,&hi));
+    for(PetscInt i=lo;i<hi;++i) {
+        const PetscInt idx[]={i,(i+n-1)%n,(i+1)%n};
+        const double val[]={2.5+i*.01,-.85,-.4};
+        EONSIM_PETSC(MatSetValues(a.get(),1,&i,3,idx,val,INSERT_VALUES));
+    }
+    EONSIM_PETSC(MatAssemblyBegin(a.get(),MAT_FINAL_ASSEMBLY));
+    EONSIM_PETSC(MatAssemblyEnd(a.get(),MAT_FINAL_ASSEMBLY));
+    EONSIM_PETSC(MatCreateVecs(a.get(),x.put(),rhs.put()));
+    EONSIM_PETSC(VecDuplicate(x.get(),r.put()));
+    EONSIM_PETSC(VecSet(rhs.get(),1.));
+    auto set=[](const char* name,const char* value){ EONSIM_PETSC(PetscOptionsSetValue(nullptr,name,value)); };
+    set("-eon_outer","true");
+    for(int q:{1,2,4,3}) {
+        set("-eon_outer_batch",std::to_string(q).c_str());
+        set("-eon_outer_adaptive","true");
+        set("-eon_outer_single","true");
+        set("-eon_outer_spmv","true");
+        PetscOwner<KSP,KSPDestroy> solver;
+        EONSIM_PETSC(KSPCreate(comm,solver.put()));
+        KSP k=solver.get();
+        EONSIM_PETSC(KSPSetType(k,KSPFGMRES));
+        EONSIM_PETSC(KSPSetPCSide(k,PC_RIGHT));
+        EONSIM_PETSC(KSPGMRESSetRestart(k,9));
+        EONSIM_PETSC(KSPSetOperators(k,a.get(),a.get()));
+        PC pc;
+        EONSIM_PETSC(KSPGetPC(k,&pc));
+        EONSIM_PETSC(PCSetType(pc,PCJACOBI));
+        if(q==3) {
+            bool rejected=false;
+            try { nonlinear_detail::configure_outer_fgmres(k,true); }
+            catch(const std::runtime_error&) { rejected=true; }
+            if(!rejected) throw std::runtime_error("Unsupported Arnoldi batch accepted");
+            continue;
+        }
+        EONSIM_PETSC(KSPSetDiagonalScale(k,PETSC_TRUE));
+        bool refused=false;
+        try { nonlinear_detail::configure_outer_fgmres(k,true); }
+        catch(const std::runtime_error&) { refused=true; }
+        if(!refused) throw std::runtime_error("Outer FGMRES accepted scaled equations");
+        EONSIM_PETSC(KSPSetDiagonalScale(k,PETSC_FALSE));
+        nonlinear_detail::configure_outer_fgmres(k,true);
+        for(int trial=0;trial<3;++trial) {
+            EONSIM_PETSC(KSPSetTolerances(k,1.e-10,1.e-13,1.e6,trial==2?3:90));
+            EONSIM_PETSC(VecSet(x.get(),.1*trial));
+            EONSIM_PETSC(KSPSetInitialGuessNonzero(k,trial?PETSC_TRUE:PETSC_FALSE));
+            EONSIM_PETSC(KSPSolve(k,rhs.get(),x.get()));
+            EONSIM_PETSC(MatMult(a.get(),x.get(),r.get()));
+            EONSIM_PETSC(VecAXPY(r.get(),-1.,rhs.get()));
+            PetscReal residual;
+            EONSIM_PETSC(VecNorm(r.get(),NORM_2,&residual));
+            KSPConvergedReason reason;
+            PetscInt its=0;
+            EONSIM_PETSC(KSPGetConvergedReason(k,&reason));
+            EONSIM_PETSC(KSPGetIterationNumber(k,&its));
+            if(trial==2?(reason!=KSP_DIVERGED_ITS||its!=3):(reason<=0||!(residual<1.1e-9)||its<=9))
+                throw std::runtime_error("Outer FGMRES residual, restart or budget error");
+        }
+        PetscOwner<Mat,MatDestroy> eye;
+        EONSIM_PETSC(MatDuplicate(a.get(),MAT_DO_NOT_COPY_VALUES,eye.put()));
+        EONSIM_PETSC(MatZeroEntries(eye.get()));
+        EONSIM_PETSC(MatShift(eye.get(),1.));
+        EONSIM_PETSC(KSPSetOperators(k,eye.get(),eye.get()));
+        EONSIM_PETSC(KSPSetTolerances(k,1.e-10,1.e-13,1.e6,9));
+        EONSIM_PETSC(KSPSetInitialGuessNonzero(k,PETSC_FALSE));
+        EONSIM_PETSC(KSPSolve(k,rhs.get(),x.get()));
+        PetscInt cost=0;
+        KSPConvergedReason reason;
+        EONSIM_PETSC(KSPGetIterationNumber(k,&cost));
+        EONSIM_PETSC(KSPGetConvergedReason(k,&reason));
+        EONSIM_PETSC(VecAXPY(x.get(),-1.,rhs.get()));
+        PetscReal err;
+        EONSIM_PETSC(VecNorm(x.get(),NORM_2,&err));
+        if(reason<=0||cost!=q||!(err<1.e-12))
+            throw std::runtime_error("Dependent Arnoldi panel lost a valid prefix or exceeded its budget");
+    }
+    for(const auto* name:{"-eon_outer","-eon_outer_batch","-eon_outer_spmv","-eon_outer_single","-eon_outer_adaptive"})
+        EONSIM_PETSC(PetscOptionsClearValue(nullptr,name));
+#endif
+}
+
 int setups=0;
 struct CachedDiagonal { Vec inverse=nullptr; };
 PetscErrorCode setup(PC pc) {

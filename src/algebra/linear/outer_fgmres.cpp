@@ -38,7 +38,8 @@ struct State {
     std::vector<Vec> z;
     std::vector<double> h,g,c,s,y,work,gram;
     int ld=0,cols=0,limit=0,extra=0,batches=0,cycles=0;
-    bool packed=false;
+    bool packed=false,lagged=false;
+    double previous_diag=0.,previous_rhs=0.;
     PetscInt n=0;
     MPI_Comm comm=MPI_COMM_NULL;
     Mat A=nullptr;
@@ -119,9 +120,17 @@ struct State {
                     std::fill(values+count+j+1,values+stride,0.);
                 }
             }
+            if(lagged) {
+                const double* t=nullptr;
+                EONSIM_PETSC(VecGetArrayRead(residual.get(),&t));
+                double d=0.;
+                for(PetscInt i=0;i<n;++i) d+=t[i]*t[i];
+                EONSIM_PETSC(VecRestoreArrayRead(residual.get(),&t));
+                gram[stride*q]=d;
+            }
             for(int j=0;j<q;++j) EONSIM_PETSC(VecRestoreArrayRead(images[j].get(),&a[j]));
         });
-        sum(gram.data(),stride*q);
+        sum(gram.data(),stride*q+int(lagged));
         ++batches;
     }
     double direct(int count,Vec v,double* coeff) {
@@ -147,6 +156,23 @@ struct State {
         const bool combined=opt.single||q>1;
         const int count=start+1,stride=count+(combined?q:0);
         products(count,q,combined);
+        if(lagged) {
+            // The Pythagorean norm from the last column only provided a
+            // provisional scaling. Recover its actual length in this reduction
+            // and repair the last Givens rotation before extending the QR.
+            // Z is kept exactly as applied, a valid flexible search direction.
+            const double d=std::sqrt(gram[stride*q]);
+            if(!(d>0.)||!std::isfinite(d)) return 0;
+            gram[start]/=d;
+            EONSIM_PETSC(VecScale(residual.get(),1./d));
+            store(start,residual.get());
+            auto* last=h.data()+(start-1)*ld;
+            last[start-1]=previous_diag;
+            last[start]*=d;
+            g[start-1]=previous_rhs;
+            if(!finish_rotation(start-1)) return 0;
+        }
+        lagged=false;
         bool retry=false;
         for(int j=0;j<q;++j) {
             const int k=start+j;
@@ -166,7 +192,9 @@ struct State {
                 const double raw=a[count+j];
                 double pivot=raw;
                 for(int i=0;i<=k;++i) pivot-=col[i]*col[i];
-                retry=retry||!std::isfinite(raw)||!(pivot>1.e-3*raw);
+                const bool delayed=opt.single&&opt.batch==1;
+                retry=retry||!std::isfinite(raw)||!(pivot>(delayed?1.e-10:1.e-3)*raw);
+                lagged=delayed&&!retry;
                 length=retry?direct(k+1,w,col):std::sqrt(pivot);
             } else EONSIM_PETSC(VecNorm(w,NORM_2,&length));
             // A dependent Newton direction can terminate the block early,
@@ -186,6 +214,12 @@ struct State {
             const double x=col[i],v=col[i+1];
             col[i]=c[i]*x+s[i]*v; col[i+1]=-s[i]*x+c[i]*v;
         }
+        previous_diag=col[k];
+        previous_rhs=g[k];
+        return finish_rotation(k);
+    }
+    bool finish_rotation(int k) {
+        auto* col=h.data()+k*ld;
         const auto d=std::hypot(col[k],col[k+1]);
         if(!std::isfinite(d)||d==0.) return false;
         c[k]=col[k]/d; s[k]=col[k+1]/d;
@@ -219,6 +253,7 @@ struct State {
         const int lower=std::min(16,opt.restart);
         while(!ksp->reason&&ksp->its<ksp->max_it) {
             ++cycles;
+            lagged=false;
             if(!ksp->its&&ksp->guess_zero) EONSIM_PETSC(VecCopy(ksp->vec_rhs,v));
             else {
                 EONSIM_PETSC(MatMult(A,ksp->vec_sol,v));
@@ -264,7 +299,10 @@ struct State {
                 // Check convergence at block boundaries, never beyond max_it.
                 check(ksp,std::abs(g[cols]));
                 if(ksp->reason||cols<start+q||h[(cols-1)*ld+cols]==0.) break;
-                v=images[used-1].get();
+                if(lagged) {
+                    std::swap(residual,images[0]);
+                    v=residual.get();
+                } else v=images[used-1].get();
             }
             const int completed=cols;
             if(!completed) break;
