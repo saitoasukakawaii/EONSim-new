@@ -143,6 +143,54 @@ python3 "$d/compare_fields.py" build/base257 build/ca257 --ranks 128 --steps 100
 
 开启求解报告时，`krylov_spmm_calls` 只计真正融合的四列乘法，`krylov_gram_batches` 和 `krylov_gram_fallbacks` 分别记录 Gram 批次和回退数。流水线每个周期需要预先应用预条件器，因此 `blocks.py` 按实测 `outer_pc_calls` 核对子块调用次数，分别保留外层迭代与预条件器工作量。
 
+## 外层 FGMRES、整体切线乘法和 NUMA
+
+双路 EPYC 7763 单节点的百步生产复测中，默认绑核、H4 和复用间隔 12，配合单步分块 Arnoldi 与打包切线乘法的平均用时最短。两种网格均保留固定重启上限与直接范数。显式启用 `-eon_outer true` 和 `-eon_outer_spmv true` 才走此路径。
+
+| 单元数 | 进程 | 结构重叠 | Restart | 推荐配置 | 原版 → 推荐的整体均值 | 峰值 RSS 均值 |
+| ---: | ---: | ---: | ---: | --- | ---: | ---: |
+| 336,428 | 64 | 2 | 90 | `34-outer.opts` | 36.470 → 34.651 s，3 轮 | 5.936 → 6.041 GiB |
+| 2,575,978 | 128 | 1 | 64 | `257-outer.opts` | 345.275 → 338.602 s，2 轮 | 33.946 → 35.054 GiB |
+
+[外层操作试验](../../../website/drafts/fsi-outer-arnoldi.md)中的 `34-outer.opts` 和 `257-outer.opts` 包含对应的 `-ca.opts` 设置。生产配置不启用分块或外层诊断。先按上文准备输入、按进程数生成分区，运行时将补充配置作为 `--tuning` 叠加到原始 `34.opts` 或 `257.opts` 上。下例在单节点复现两组带计时的对照，每次运行都需要独占计算资源和独立的输出目录。
+
+```bash
+d=benchmarks/kernels/fsi_server
+exe=$PWD/build/zen3/eonsim
+for size in 34 257; do
+  if [ "$size" = 34 ]; then np=64; ov=2; else np=128; ov=1; fi
+  input=("build/$size/metric.json" "build/$size/parts$np")
+  flags=(--steps 100 --ranks "$np" --history 4 --retain --overlap "$ov" --reuse 12)
+  for profile in ca outer; do
+    tuned="build/$size-$profile-trace.opts"
+    cp "$d/$size-$profile.opts" "$tuned"
+    echo '-pc_outer_trace true' >> "$tuned"
+    if [ "$profile" = outer ]; then echo '-eon_outer_report true' >> "$tuned"; fi
+    python3 "$d/run.py" "$size" "$exe" "${input[@]}" "build/$size-$profile-run" \
+      "${flags[@]}" --block-trace --tuning "$tuned"
+  done
+  python3 "$d/blocks.py" "build/$size-ca-run" "build/$size-outer-run" \
+    --steps-csv "build/$size-steps.csv" > "build/$size-outer.csv"
+  python3 "$d/compare_fields.py" "build/$size-ca-run" "build/$size-outer-run" \
+    --ranks "$np" --steps 100 --interval 100 > "build/$size-outer-errors.json"
+done
+```
+
+生产计时直接使用 `--tuning "$d/$size-outer.opts"`，移除 `--block-trace` 和上面两项诊断，调用 `summarize.py`。原始精度参照使用提交 `6f1f94a`、同分区和对应的 `-ca.opts`，不添加外层诊断。两种网格的 100 步分别覆盖 0.2 和 0.0125 秒。
+
+| 设置 | 行为和限制 |
+| --- | --- |
+| `-pc_outer_trace true` | 配合 `--block-trace` 记录 KSPSolve 内 PCApply 以外的操作，支持原生对照。 `outer_traced=0` 时缺少细分数据，不能把占位值当作实测耗时。 |
+| `-eon_outer true` | 启用分块 Arnoldi，保留原 FGMRES 的右预条件、实际预条件方向及原方程残差验收。需 PETSc 3.23+ 实双精度和 KSP 实现头文件、组装矩阵、无对角缩放及 2 至 512 的重启上限。 |
+| `-eon_outer_spmv true` | 用当前切线的 AIJ 数据打包连续行并重叠远程向量通信。不支持的布局回退到原矩阵乘法。附加 `-eon_outer_trim true` 时，每次刷新重新剔除完全为零的列项。 |
+| `-eon_outer_single true` | 单步延迟归一化，近相关时回退到再正交与直接范数。与两步、四步模式互斥。 |
+| `-eon_outer_batch 2` 或 `4` | 通信规避实验，按实际 PC 次数占用迭代预算，在面板边界检查收敛。可加 `-eon_outer_block_qr true`，增加一次归约并再正交。默认单步。 |
+| `-eon_outer_adaptive true` | 在 `-ksp_gmres_restart` 上限内按前次周期调整，仍预分配上限所需的空间。 |
+| `-eon_outer_report true` | 输出 `outer_cycle`，其中 used 为本周期 PC 调用数，retained 为参与解重建的列数，projection_batches 和 fallback 在每次线性求解内累计。 |
+| `--placement local`、`compact`、`spread` | 双 NUMA 域 Open MPI 试验，需 numactl 和每秩一核。local 仅请求本地页分配，后两者另请求每域各半进程及连续或交错编号。默认不附加内存策略。 |
+
+原生内积和范数已包含内部通信，比较时应将 `outer_dot_mean_s`、`outer_norm_mean_s` 和 `outer_reduce_mean_s` 合计。整体切线乘法包括外层内部的残差检验。解重建和基向量写入计入更新。剩余时间包括工作区准备、矩阵打包、Hessenberg 与旋转等。各子项按秩求均值，和最大秩的阶段时间分别报告。所有扩展选项均默认关闭，移除 `-eon_outer` 时要同时去掉对应的扩展参数。
+
 ## 多步内层和冻结谐 Ritz 子空间
 
 以 `34.opts` 叠加 `34-blocks.opts`、`257.opts` 叠加 `257-blocks.opts` 为本轮 H4 对照。下例仅指定新子块选项，仍由右预条件外层 FGMRES 和原方程真残差决定是否接受修正。每次启动写到新目录。两套固定分区均使用单线程计算。

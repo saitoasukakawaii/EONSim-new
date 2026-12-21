@@ -1,5 +1,9 @@
 # EONSim Codex Development Progress
 
+## 2026-12-21 | 外层操作计时、分块 Arnoldi 与整体切线乘法
+
+在 `2202b96` 至 `ac71122` 中新增嵌套外层计时、SIMD 分块基、当前切线打包、单归约与多步灵活 GMRES、自适应重启及 NUMA 试验。新路径均显式启用。单节点 60 轮百步计算中，关闭跟踪后两套网格均选择分块单步和打包 SpMV。34 万整体均值从 36.470 s 降到 34.651 s，257 万从 345.275 s 降到 338.602 s，采样峰值分别增加约 0.105 和 1.108 GiB。见[实测报告](../../website/drafts/fsi-outer-arnoldi.md)与[复现说明](../../benchmarks/kernels/fsi_server/README.md)。
+
 ## 2026-12-21 | FSI 的通信、批量投影与子块成本
 
 在 `8042795` 和 `0e08db9` 接入 PIPEFGMRES、H4 合并归约与四列乘法、稀疏 ALE 耦合和局部 ICC 层调度。新增开关默认关闭。两种网格的最快百步均值分别从 38.19 s 降至 36.60 s、从 375.49 s 降至 346.34 s。保留普通 FGMRES 和单线程 ICC。复现配置位于 `benchmarks/kernels/fsi_server/{34,257}-ca.opts`，详见[本轮数据](../../website/drafts/fsi-communication-kernels.md)。
