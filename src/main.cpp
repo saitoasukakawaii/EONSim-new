@@ -403,6 +403,8 @@ int main(int argc, char* argv[])
                          "       [-fluid_threads N] [-fluid_matrix_cache_mb N] [-fluid_aij_slots] [-fluid_element_report]\n"
                          "       [-fsi_coo_runs true|false] [-nonlinear_krylov_predict [-nonlinear_krylov_history 1..6]]\n"
                          "       [-nonlinear_krylov_retain_on_refresh] (with adaptive PC and Krylov prediction)\n"
+                         "       [-nonlinear_krylov_batched true|false] [-nonlinear_krylov_ordinals 1..4]\n"
+                         "       [-pc_trace_compact true|false] (with nodal_trace)\n"
                          "       [-schur_pc [-schur_local_ilu [-schur_fsi_sweep]]]\n"
                          "       [-solver_rank_report] [-nonlinear_initial_jacobian_reuse true|false]\n"
                          "       [-fsi_assembly_report] [-fsi_residual_coo true|false] [-fsi_threads N] [-fsi_overlap true|false]\n"

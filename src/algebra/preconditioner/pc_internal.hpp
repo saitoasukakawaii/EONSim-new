@@ -47,6 +47,7 @@ struct PlanOptions {
 PlanOptions read_plan_options(MPI_Comm comm,const std::string& recipe);
 bool requires_flexible_outer(const PcBlock& node);
 bool report_requested(MPI_Comm comm);
+bool compact_trace_requested(MPI_Comm comm);
 InterfacePatchOptions patch_options(const PcBlock& node);
 void check_nodal_parent_scale(MPI_Comm comm,const std::string& prefix,PetscBool scaled);
 

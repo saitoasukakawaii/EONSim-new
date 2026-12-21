@@ -1,4 +1,5 @@
 #include "../src/algebra/preconditioner/pc_internal.hpp"
+#include "../src/algebra/preconditioner/packed_icc.hpp"
 #include "../src/algebra/preconditioner/solid_balanced.hpp"
 #include "../src/algebra/solver_diagnostics.hpp"
 #include <petscksp.h>
@@ -1711,14 +1712,56 @@ PetscOwner<Mat,MatDestroy> pc_test_matrix(MPI_Comm comm,const AlgebraLayout& l) 
     EONSIM_PETSC(MatAssemblyBegin(matrix.get(),MAT_FINAL_ASSEMBLY)); EONSIM_PETSC(MatAssemblyEnd(matrix.get(),MAT_FINAL_ASSEMBLY));
     return matrix;
 }
+#if PETSC_VERSION_GE(3,23,0) && defined(PETSC_USE_REAL_DOUBLE) && !defined(PETSC_USE_COMPLEX)
+void verify_packed_icc(MPI_Comm comm) {
+    using namespace eonsim::pc_detail::packed_icc;
+    ScopedOptions options;
+    options.set("-fieldsplit_solid_pc_type","asm");
+    options.set("-fieldsplit_solid_pc_asm_overlap","1");
+    options.set("-fieldsplit_solid_sub_ksp_type","preonly");
+    options.set("-fieldsplit_solid_sub_pc_type","icc");
+    options.set("-fieldsplit_solid_sub_pc_factor_mat_solver_type","eon_icc");
+    options.set("-fieldsplit_solid_sub_pc_factor_mat_ordering_type","rcm");
+    options.set("-fieldsplit_solid_sub_pc_factor_levels","3");
+    const auto layout=pc_test_layout(0,1);
+    auto matrix=pc_test_matrix(comm,layout);
+    const auto plan=make_pc_plan(comm,layout,"physics");
+    PetscOwner<KSP,KSPDestroy> outer;
+    EONSIM_PETSC(KSPCreate(comm,outer.put()));
+    EONSIM_PETSC(KSPSetType(outer.get(),KSPFGMRES));
+    EONSIM_PETSC(KSPSetTolerances(outer.get(),1.e-12,PETSC_DEFAULT,PETSC_DEFAULT,60));
+    for(int generation=0;generation<2;++generation) {
+        // Two dense SPD vector nodes exercise shared three-row tails and
+        // force a numeric refresh without changing the matrix structure.
+        for(PetscInt i=8;i<14;++i) for(PetscInt j=8;j<14;++j)
+            EONSIM_PETSC(MatSetValue(matrix.get(),i,j,i==j?20.+i+generation:.05*(i+j),INSERT_VALUES));
+        EONSIM_PETSC(MatAssemblyBegin(matrix.get(),MAT_FINAL_ASSEMBLY));
+        EONSIM_PETSC(MatAssemblyEnd(matrix.get(),MAT_FINAL_ASSEMBLY));
+        if(!generation) configure_pc_plan(comm,outer.get(),matrix.get(),plan);
+        solve_exact(comm,outer.get(),matrix.get(),"packed solid ICC");
+        PC solid=nullptr,local=nullptr;
+        EONSIM_PETSC(KSPGetPC(child_solver(comm,outer.get(),1),&solid));
+        KSP* sub=nullptr; PetscInt count=0;
+        EONSIM_PETSC(PCASMGetSubKSP(solid,&count,nullptr,&sub));
+        check(comm,count==1,"Expected one local solid subdomain");
+        EONSIM_PETSC(KSPGetPC(sub[0],&local));
+        Mat factor=nullptr;
+        EONSIM_PETSC(PCFactorGetMatrix(local,&factor));
+        Operation op=nullptr;
+        EONSIM_PETSC(MatGetOperation(factor,MATOP_SOLVE,&op));
+        check(comm,op==reinterpret_cast<Operation>(solve),"Packed ICC was not active after factorization");
+    }
+}
+#endif
 // Manufactured block identity, no time stepping. Only row 8 is a free trace
 // component. A pressure owner may own no structure rows and conversely.
-void verify_trace_elimination(MPI_Comm comm,int rank,int size) {
+void verify_trace_elimination(MPI_Comm comm,int rank,int size,bool compact) {
     auto layout=pc_test_layout(rank,size);
     layout.owned_reference_coordinates.assign(layout.owned,{{0.,0.,0.}});
     layout.owned_interface.assign(layout.owned,0);
     ScopedOptions options;
     options.set("-pc_plan_schur_approx","nodal_trace");
+    options.set("-pc_trace_compact",compact?"true":"false");
     options.set("-pc_plan_solid_modes","balanced");
     options.set("-trace_test_fieldsplit_solid_balanced_pc_type","jacobi");
     options.set("-trace_test_fieldsplit_fluid_fieldsplit_velocity_pc_type","jacobi");
@@ -1755,7 +1798,16 @@ void verify_trace_elimination(MPI_Comm comm,int rank,int size) {
     PcSchurUpdates updates;
     for(int phase=0;phase<3;++phase) {
         for(PetscInt i=layout.begin;i<layout.begin+layout.owned;++i) {
-            EONSIM_PETSC(MatSetValue(a.get(),i,i,4.+.3*phase,INSERT_VALUES));
+            EONSIM_PETSC(MatSetValue(a.get(),i,i,i==6?1.:4.+.3*phase,INSERT_VALUES));
+            // Interleaved rows. The mesh sees fluid, pressure and structure
+            // entries, including a coefficient becoming zero on refresh.
+            // Its last equation is an untouched constrained identity row.
+            if(i==4) {
+                EONSIM_PETSC(MatSetValue(a.get(),4,0,.2,INSERT_VALUES));
+                EONSIM_PETSC(MatSetValue(a.get(),4,7,-.3,INSERT_VALUES));
+                EONSIM_PETSC(MatSetValue(a.get(),4,8,phase==2?0.:.5,INSERT_VALUES));
+            }
+            if(i==5) EONSIM_PETSC(MatSetValue(a.get(),5,13,-.2*phase,INSERT_VALUES));
             if(i==0) EONSIM_PETSC(MatSetValue(a.get(),0,3,-1.-.3*phase,INSERT_VALUES));
             if(i==3) {
                 EONSIM_PETSC(MatSetValue(a.get(),3,0,.5,INSERT_VALUES));
@@ -1765,6 +1817,23 @@ void verify_trace_elimination(MPI_Comm comm,int rank,int size) {
         }
         EONSIM_PETSC(MatAssemblyBegin(a.get(),MAT_FINAL_ASSEMBLY));
         EONSIM_PETSC(MatAssemblyEnd(a.get(),MAT_FINAL_ASSEMBLY));
+        if(compact&&!phase) {
+            // Only rank zero owns mesh rows. Corrupt root provenance without
+            // altering the PETSc split itself. All ranks must reject the map.
+            auto stale=plan;
+            if(rank==0) stale.children.at(2).root_rows.at(0)=layout.global;
+            PcSchurUpdates scratch;
+            PetscOwner<KSP,KSPDestroy> invalid;
+            EONSIM_PETSC(KSPCreate(comm,invalid.put()));
+            EONSIM_PETSC(KSPSetOptionsPrefix(invalid.get(),"trace_test_"));
+            EONSIM_PETSC(KSPSetType(invalid.get(),KSPFGMRES));
+            bool refused=false;
+            try { configure_pc_plan(comm,invalid.get(),a.get(),stale,&scratch); }
+            catch(const std::runtime_error& e) {
+                refused=std::string(e.what()).find("inconsistent nodal trace load ownership")!=std::string::npos;
+            }
+            check(comm,refused,"compact trace accepted an off-owner root row");
+        }
         if(!phase) configure_pc_plan(comm,outer.get(),a.get(),plan,&updates);
         else {
             updates.refresh(a.get());
@@ -1772,6 +1841,10 @@ void verify_trace_elimination(MPI_Comm comm,int rank,int size) {
         }
         PC pc=nullptr;
         EONSIM_PETSC(KSPGetPC(outer.get(),&pc));
+        const char* shell_name=nullptr;
+        EONSIM_PETSC(PCShellGetName(pc,&shell_name));
+        check(comm,shell_name&&(std::string(shell_name).find("compact sweep")!=std::string::npos)==compact,
+              "trace application mode did not match the requested option");
         EONSIM_PETSC(MatMult(a.get(),exact.get(),rhs.get()));
         EONSIM_PETSC(VecCopy(rhs.get(),saved.get()));
         EONSIM_PETSC(PCApply(pc,rhs.get(),x.get()));
@@ -1805,11 +1878,44 @@ void verify_trace_elimination(MPI_Comm comm,int rank,int size) {
             check(comm,error<2.e-11,"trace shell rebuilt FieldSplit during reuse");
             EONSIM_PETSC(PCSetReusePreconditioner(pc,PETSC_FALSE));
         }
+        if(compact&&phase==2) {
+            // A failed child may still finish KSPSolve without an API error.
+            // Its failure flag must survive the compact root callback.
+            PetscObject split=nullptr;
+            EONSIM_PETSC(PetscObjectQuery(reinterpret_cast<PetscObject>(pc),pc_detail::trace_fields_key,&split));
+            PetscInt count=0;
+            KSP* sub=nullptr;
+            EONSIM_PETSC(PCFieldSplitGetSubKSP(reinterpret_cast<PC>(split),&count,&sub));
+            check(comm,count==3,"missing compact trace child");
+            PC mesh=nullptr;
+            EONSIM_PETSC(KSPGetPC(sub[2],&mesh));
+            EONSIM_PETSC(PetscFree(sub));
+            EONSIM_PETSC(PCSetType(mesh,PCSHELL));
+            EONSIM_PETSC(PCShellSetApply(mesh,[](PC shell,Vec r,Vec z)->PetscErrorCode {
+                PetscCall(VecCopy(r,z));
+                return PCSetFailedReason(shell,PC_SUBPC_ERROR);
+            }));
+            EONSIM_PETSC(PCApply(pc,rhs.get(),x.get()));
+            PCFailedReason failure=PC_NOERROR;
+            EONSIM_PETSC(PCGetFailedReason(pc,&failure));
+            check(comm,failure!=PC_NOERROR,"compact trace swallowed a failed mesh PC");
+        }
     }
 }
 
 void verify_malformed_controls(MPI_Comm comm,int rank,int size) {
     const auto layout=pc_test_layout(rank,size);
+    for(bool malformed:{false,true}) {
+        ScopedOptions options;
+        options.set("-pc_trace_compact",malformed&&rank==size-1?"malformed":"true");
+        if(malformed) options.set("-pc_plan_schur_approx","nodal_trace");
+        EONSIM_PETSC(PetscPushErrorHandler(PetscReturnErrorHandler,nullptr));
+        bool refused=false;
+        try { (void)make_pc_plan(comm,layout,"physics"); }
+        catch(const std::runtime_error& e) {refused=std::string(e.what()).find("-pc_trace_compact")!=std::string::npos;}
+        EONSIM_PETSC(PetscPopErrorHandler());
+        check(comm,refused,"compact trace accepted malformed or incompatible controls");
+    }
     auto matrix=pc_test_matrix(comm,layout);
     // Only the last rank rejects the spelling. On four ranks it owns no rows.
     PetscOwner<KSP,KSPDestroy> coarse;
@@ -2348,7 +2454,11 @@ void run(MPI_Comm comm) {
     check(comm,size==1||size==2||size==4,"Expected 1/2/4 ranks");
     verify_ras_scratch(comm,rank);
     verify_balanced_solid(comm,rank,size);
-    verify_trace_elimination(comm,rank,size);
+    verify_trace_elimination(comm,rank,size,false);
+    verify_trace_elimination(comm,rank,size,true);
+#if PETSC_VERSION_GE(3,23,0) && defined(PETSC_USE_REAL_DOUBLE) && !defined(PETSC_USE_COMPLEX)
+    if(size==1) verify_packed_icc(comm);
+#endif
     PetscBool nodal_only=PETSC_FALSE;
     EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-pc_test_nodal_parent_scaling",&nodal_only,nullptr));
     if(nodal_only) {

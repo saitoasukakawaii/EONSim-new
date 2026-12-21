@@ -1,4 +1,5 @@
 #include "pc_internal.hpp"
+#include "packed_icc.hpp"
 #include "solid_balanced.hpp"
 #include "trace_load.hpp"
 #include "eonsim/coupled_velocity_pc.hpp"
@@ -929,6 +930,7 @@ void configure(MPI_Comm comm,KSP ksp,const PcBlock& node,Mat root_matrix,PcSchur
 }
 void configure_pc_plan(MPI_Comm comm,KSP solver,Mat matrix,const PcBlock& plan,PcSchurUpdates* updates) {
     using namespace pc_detail;
+    EONSIM_PETSC(packed_icc::register_solver());
     validate_pc_plan_options(comm,solver,plan);
     common_check(comm,!updates||updates->refreshers.empty(),"PC plan numeric state must be fresh");
     if(requires_flexible_outer(plan)) {

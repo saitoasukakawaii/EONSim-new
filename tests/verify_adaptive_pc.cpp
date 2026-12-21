@@ -506,6 +506,38 @@ void verify_step_prediction(MPI_Comm comm) {
     const auto sixth=solve(6,1);
     check(comm,sixth.linear_iterations==0&&sixth.recycle_vectors==4&&sixth.recycle_vector_creations==0,
           "Bounded correction history did not reuse storage");
+    EONSIM_PETSC(PetscOptionsSetValue(nullptr,"-nonlinear_krylov_batched","true"));
+    EONSIM_PETSC(PetscOptionsSetValue(nullptr,"-nonlinear_krylov_ordinals","3"));
+    // With D = [2e2, e2, e1] the middle image is dependent. R must
+    // compact the surviving columns and use the new diagonal.
+    target[0]=1.; target[1]=0.; solve(1,0);
+    target[0]=0.; target[1]=1.; solve(2,0);
+    target[1]=2.; solve(3,1);
+    diag[0]=2.; diag[1]=7.; target[0]=3.; target[1]=4.;
+    const auto compact=solve(4,1);
+    solve(5,1);
+    const auto steady=solve(6,1);
+    check(comm,compact.linear_iterations==0&&compact.true_residual_checks>0&&
+          steady.linear_iterations==0&&steady.recycle_vector_creations==0,
+          "Batched predictor failed dependent-column compaction or scratch reuse");
+    diag[0]=diag[1]=target[0]=target[1]=1.;
+    curvature=.1;
+    solve(1,1);
+    const auto third=solve(2,3);
+    check(comm,third.recycle_vectors==6&&third.true_residual_checks>=third.iterations&&
+          third.linear_iterations<both.linear_iterations,"Third Newton history was not used");
+    // An intervening one-correction step must retire the third history.
+    curvature=0.; solve(3,1);
+    curvature=.1; solve(4,2);
+    curvature=0.;
+    EONSIM_PETSC(PetscOptionsSetValue(nullptr,"-nonlinear_krylov_ordinals",size==1?"5":rank?"3":"2"));
+    bool bad_ordinals=false;
+    try { solve(5,0); } catch(const std::runtime_error& e) {
+        bad_ordinals=std::string(e.what()).find("-nonlinear_krylov_ordinals requires")!=std::string::npos;
+    }
+    check(comm,bad_ordinals,"Invalid or inconsistent Newton history count was accepted");
+    EONSIM_PETSC(PetscOptionsClearValue(nullptr,"-nonlinear_krylov_ordinals"));
+    EONSIM_PETSC(PetscOptionsClearValue(nullptr,"-nonlinear_krylov_batched"));
     EONSIM_PETSC(PetscOptionsSetValue(nullptr,"-nonlinear_krylov_history",size==1?"7":rank?"4":"3"));
     bool bad_depth=false;
     try { solve(7,0); } catch(const std::runtime_error& e) {
@@ -559,6 +591,13 @@ void verify_step_prediction(MPI_Comm comm) {
     check(comm,blocked,"Krylov prediction accepted a disabled true-residual guard");
     EONSIM_PETSC(PetscOptionsSetValue(nullptr,"-nonlinear_true_residual","true"));
     EONSIM_PETSC(PetscOptionsClearValue(nullptr,"-nonlinear_krylov_predict"));
+    EONSIM_PETSC(PetscOptionsSetValue(nullptr,"-nonlinear_krylov_batched",rank?"false":"true"));
+    bool bad_batch=false;
+    try { solve(1,0); } catch(const std::runtime_error& e) {
+        bad_batch=std::string(e.what()).find("-nonlinear_krylov_batched requires")!=std::string::npos;
+    }
+    check(comm,bad_batch,"Batched projection was accepted without consistent Krylov prediction");
+    EONSIM_PETSC(PetscOptionsClearValue(nullptr,"-nonlinear_krylov_batched"));
     EONSIM_PETSC(PetscOptionsSetValue(nullptr,"-nonlinear_krylov_history","2"));
     bad_depth=false;
     try { solve(1,0); } catch(const std::runtime_error& e) {
