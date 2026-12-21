@@ -1,5 +1,9 @@
 # EONSim Codex Development Progress
 
+## 2026-12-21 | FSI 分层计时、结构求解与界面响应
+
+在 `4a5c608`、`5a1ecaa` 加入 ALE 层诊断、三角分块、切线复用、紧凑传递、界面阻抗与秩一校正。`ae62a31` 增加结构独立基准。53 轮百步对照中，关闭跟踪的三轮均值在 34 万由 34.621 s 降到 32.614 s，在 257 万由 341.533 s 降到 280.770 s。推荐使用分区对应的 `34-interface.opts` 和 `257-interface.opts`。见[完整记录](../../website/drafts/fsi-ale-interface.md)和[复现说明](../../benchmarks/kernels/fsi_server/README.md)。
+
 ## 2026-12-21 | 外层操作计时、分块 Arnoldi 与整体切线乘法
 
 在 `2202b96` 至 `ac71122` 中新增嵌套外层计时、SIMD 分块基、当前切线打包、单归约与多步灵活 GMRES、自适应重启及 NUMA 试验。新路径均显式启用。单节点 60 轮百步计算中，关闭跟踪后两套网格均选择分块单步和打包 SpMV。34 万整体均值从 36.470 s 降到 34.651 s，257 万从 345.275 s 降到 338.602 s，采样峰值分别增加约 0.105 和 1.108 GiB。见[实测报告](../../website/drafts/fsi-outer-arnoldi.md)与[复现说明](../../benchmarks/kernels/fsi_server/README.md)。
