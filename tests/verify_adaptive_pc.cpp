@@ -5,6 +5,7 @@
 #include "../src/algebra/linear/outer_fgmres.hpp"
 #include "../src/algebra/linear/arnoldi_panel.hpp"
 #include "../src/algebra/linear/outer_spmv.hpp"
+#include "../src/algebra/preconditioner/trace_load.hpp"
 #include <algorithm>
 #include <charconv>
 #include <cmath>
@@ -84,7 +85,10 @@ void verify_outer_spmv(MPI_Comm comm) {
     EONSIM_PETSC(VecDuplicate(x.get(),y.put()));
     EONSIM_PETSC(VecDuplicate(x.get(),ref.put()));
     const auto compare=[&](Mat a,bool skip) {
-        if(!product.prepare(a,x.get(),skip)) throw std::runtime_error("Packed SpMV rejected AIJ");
+        if(!product.prepare(a,x.get(),skip,true)||product.cache_hit())
+            throw std::runtime_error("Packed SpMV reused a changed matrix or packing mode");
+        if(!product.prepare(a,x.get(),skip,true)||!product.cache_hit())
+            throw std::runtime_error("Packed SpMV missed an unchanged matrix");
         for(int k=0;k<3;++k) {
             double* data=nullptr;
             EONSIM_PETSC(VecGetArrayWrite(x.get(),&data));
@@ -130,11 +134,103 @@ void verify_outer_spmv(MPI_Comm comm) {
             compare(a,pass!=0);
         }
         compare(a,pass==0); // Toggle packing without changing matrix identity.
+        if(size>1) {
+            // Mutate the local block on just one rank without touching the
+            // parent AIJ state. All ranks must participate in invalidation.
+            Mat diagonal=nullptr,off=nullptr;
+            const PetscInt* ghosts=nullptr;
+            EONSIM_PETSC(MatMPIAIJGetSeqAIJ(a,&diagonal,&off,&ghosts));
+            if(!rank) EONSIM_PETSC(MatScale(off,2.));
+            compare(a,pass==0);
+        }
+        if(!product.prepare(a,x.get(),pass==0)||product.cache_hit())
+            throw std::runtime_error("Packed SpMV reused values with reuse disabled");
     }
     PetscOwner<Mat,MatDestroy> unsupported;
     EONSIM_PETSC(MatCreateShell(comm,n,n,N,N,nullptr,unsupported.put()));
     if(product.prepare(unsupported.get(),x.get()))
         throw std::runtime_error("Packed SpMV accepted a matrix shell");
+}
+
+void verify_compact_transfer(MPI_Comm comm) {
+    int rank=0,size=1;
+    collective::check(comm,MPI_Comm_rank(comm,&rank));
+    collective::check(comm,MPI_Comm_size(comm,&size));
+    // Interleaved owned fields, rectangular products, off-rank columns
+    // and an empty partition. The child solves are identical in all cases.
+    const PetscInt active=size>2?size-1:size;
+    const PetscInt n=rank<active?10:0,N=10*active;
+    PcBlock root;
+    root.begin=std::min<PetscInt>(rank,active)*10;
+    root.children.resize(3);
+    for(PetscInt i=0;i<n;++i) root.children[i%3].root_rows.push_back(root.begin+i);
+    PetscOwner<Mat,MatDestroy> a;
+    PetscOwner<Vec,VecDestroy> rhs,x,ref;
+    PetscOwner<PC,PCDestroy> shell;
+    PetscOwner<KSP,KSPDestroy> children[3];
+    KSP solvers[3]{};
+    EONSIM_PETSC(MatCreateAIJ(comm,n,n,N,N,n,nullptr,N-n,nullptr,a.put()));
+    EONSIM_PETSC(MatSetOption(a.get(),MAT_IGNORE_ZERO_ENTRIES,PETSC_FALSE));
+    EONSIM_PETSC(MatCreateVecs(a.get(),x.put(),rhs.put()));
+    EONSIM_PETSC(VecDuplicate(x.get(),ref.put()));
+    EONSIM_PETSC(PCCreate(comm,shell.put()));
+    for(int i=0;i<3;++i) {
+        EONSIM_PETSC(KSPCreate(comm,children[i].put()));
+        solvers[i]=children[i].get();
+        EONSIM_PETSC(KSPSetType(solvers[i],KSPPREONLY));
+        PC pc=nullptr;
+        EONSIM_PETSC(KSPGetPC(solvers[i],&pc));
+        EONSIM_PETSC(PCSetType(pc,PCNONE));
+    }
+    pc_detail::trace_load::CompactSweep sweeps[3];
+    EONSIM_PETSC(PetscOptionsSetValue(nullptr,"-pc_trace_sparse","true"));
+    for(int k=0;k<3;++k) {
+        EONSIM_PETSC(PetscOptionsSetValue(nullptr,"-pc_trace_direct",k?"true":"false"));
+        EONSIM_PETSC(PetscOptionsSetValue(nullptr,"-pc_trace_pack",k==2?"true":"false"));
+        sweeps[k].prepare(comm,root,solvers);
+    }
+    for(auto name:{"-pc_trace_sparse","-pc_trace_direct","-pc_trace_pack"})
+        EONSIM_PETSC(PetscOptionsClearValue(nullptr,name));
+    for(int step=0;step<3;++step) {
+        if(step) EONSIM_PETSC(MatZeroEntries(a.get()));
+        const PetscInt next=10*((rank+1)%active);
+        for(PetscInt i=0;i<n;++i) {
+            const auto row=root.begin+i;
+            EONSIM_PETSC(MatSetValue(a.get(),row,row,1.,INSERT_VALUES));
+            if(i%3==1) EONSIM_PETSC(MatSetValue(a.get(),row,next+i-1,.15*(1+step),INSERT_VALUES));
+            if(i%3==2) {
+                EONSIM_PETSC(MatSetValue(a.get(),row,next+i-1,-.2*(1+step),INSERT_VALUES));
+                EONSIM_PETSC(MatSetValue(a.get(),row,next+i-2,step==1&&!rank?.35:0.,INSERT_VALUES));
+            }
+        }
+        EONSIM_PETSC(MatAssemblyBegin(a.get(),MAT_FINAL_ASSEMBLY));
+        EONSIM_PETSC(MatAssemblyEnd(a.get(),MAT_FINAL_ASSEMBLY));
+        if(!step) for(int i=0;i<3;++i) {
+            PetscOwner<Mat,MatDestroy> diag;
+            IS is=sweeps[0].rows[i].get();
+            EONSIM_PETSC(MatCreateSubMatrix(a.get(),is,is,MAT_INITIAL_MATRIX,diag.put()));
+            EONSIM_PETSC(KSPSetOperators(solvers[i],diag.get(),diag.get()));
+        }
+        PetscScalar* data=nullptr;
+        EONSIM_PETSC(VecGetArrayWrite(rhs.get(),&data));
+        for(PetscInt i=0;i<n;++i) data[i]=std::sin(.17*(root.begin+i+step+1));
+        EONSIM_PETSC(VecRestoreArrayWrite(rhs.get(),&data));
+        for(int k=0;k<3;++k) {
+            auto& sweep=sweeps[k];
+            EONSIM_PETSC(sweep.refresh(a.get()));
+            if(sweep.solid_only!=(step!=1)||(k==2&&(!sweep.use_sf||!sweep.use_ale)))
+                throw std::runtime_error("Compact sweep missed a coupling or numeric refresh");
+            EONSIM_PETSC(VecSet(x.get(),123.));
+            EONSIM_PETSC(sweep.apply(shell.get(),rhs.get(),x.get()));
+            if(!k) EONSIM_PETSC(VecCopy(x.get(),ref.get()));
+            else {
+                EONSIM_PETSC(VecAXPY(x.get(),-1.,ref.get()));
+                PetscReal error=0;
+                EONSIM_PETSC(VecNorm(x.get(),NORM_INFINITY,&error));
+                if(!(error<1.e-13)) throw std::runtime_error("Direct compact transfer differs from VecISCopy");
+            }
+        }
+    }
 }
 
 void verify_outer_fgmres(MPI_Comm comm) {
@@ -166,6 +262,7 @@ void verify_outer_fgmres(MPI_Comm comm) {
         set("-eon_outer_block_qr",choice<0?"true":"false");
         set("-eon_outer_trim",choice<0?"true":"false");
         set("-eon_outer_spmv","true");
+        set("-eon_outer_reuse",choice==2?"false":"true");
         PetscOwner<KSP,KSPDestroy> solver;
         EONSIM_PETSC(KSPCreate(comm,solver.put()));
         KSP k=solver.get();
@@ -225,7 +322,7 @@ void verify_outer_fgmres(MPI_Comm comm) {
             throw std::runtime_error("Dependent Arnoldi panel lost a valid prefix or exceeded its budget");
     }
     for(const auto* name:{"-eon_outer","-eon_outer_batch","-eon_outer_spmv","-eon_outer_single",
-                          "-eon_outer_adaptive","-eon_outer_block_qr","-eon_outer_trim"})
+                          "-eon_outer_adaptive","-eon_outer_block_qr","-eon_outer_trim","-eon_outer_reuse"})
         EONSIM_PETSC(PetscOptionsClearValue(nullptr,name));
 #endif
 }
@@ -991,6 +1088,7 @@ int main(int argc,char** argv) {
     try {
         verify_arnoldi_panel(PETSC_COMM_WORLD);
         verify_outer_spmv(PETSC_COMM_WORLD);
+        verify_compact_transfer(PETSC_COMM_WORLD);
         verify_outer_fgmres(PETSC_COMM_WORLD);
         verify(PETSC_COMM_WORLD);
         verify_step_prediction(PETSC_COMM_WORLD);

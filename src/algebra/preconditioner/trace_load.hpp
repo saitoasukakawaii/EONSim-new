@@ -1,6 +1,8 @@
 #pragma once
 #include "pc_internal.hpp"
 #include "frozen_space.hpp"
+#include "../linear/outer_spmv.hpp"
+#include "trace_response.hpp"
 #include <algorithm>
 #include <memory>
 
@@ -17,13 +19,17 @@ struct CompactSweep {
     PetscOwner<Vec,VecDestroy> load[3],solution[3],prior;
     KSP child[3]{};
     PetscInt begin=0;
-    PetscBool sparse=PETSC_FALSE;
-    bool solid_only=false;
+    PetscBool sparse=PETSC_FALSE,direct=PETSC_FALSE,pack=PETSC_FALSE;
+    bool solid_only=false,use_sf=false,use_ale=false;
+    std::vector<PetscInt> local_rows[3],prior_rows[2];
+    nonlinear_detail::OuterSpMV sf_product,ale_product;
 
     void prepare(MPI_Comm comm,const PcBlock& root,KSP* solvers) {
         begin=root.begin;
-        // compact_trace_requested has already checked agreement on both flags.
+        // compact_trace_requested has already checked agreement on these flags.
         EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-pc_trace_sparse",&sparse,nullptr));
+        EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-pc_trace_direct",&direct,nullptr));
+        EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-pc_trace_pack",&pack,nullptr));
         for(int i=0;i<3;++i) {
             child[i]=solvers[i];
             const auto& indices=root.children.at(i).root_rows;
@@ -35,6 +41,22 @@ struct CompactSweep {
         std::vector<PetscInt> columns(f.size()+s.size());
         std::merge(f.begin(),f.end(),s.begin(),s.end(),columns.begin());
         EONSIM_PETSC(ISCreateGeneral(comm,columns.size(),columns.data(),PETSC_COPY_VALUES,previous.put()));
+        if(direct) collective::local_stage(comm,"Compact sweep transfer maps",[&] {
+            // bind() verifies a disjoint owned partition. Precompute both
+            // destinations, keeping the exact column order of the ALE matrix.
+            for(int i=0;i<3;++i) {
+                local_rows[i]=root.children[i].root_rows;
+                for(auto& row:local_rows[i]) row-=begin;
+            }
+            prior_rows[0].reserve(f.size());
+            prior_rows[1].reserve(s.size());
+            PetscInt pos=0;
+            for(auto row:columns) {
+                const auto j=prior_rows[0].size();
+                const bool fluid=j<f.size()&&row==f[j];
+                prior_rows[fluid?0:1].push_back(pos++);
+            }
+        });
     }
     PetscErrorCode refresh(Mat p) {
         PetscFunctionBeginUser;
@@ -63,6 +85,28 @@ struct CompactSweep {
             PetscCall(VecDuplicate(solution[0].get(),load[0].put()));
             for(int i=1;i<3;++i) PetscCall(VecDuplicate(load[i].get(),solution[i].put()));
         }
+        if(pack) {
+            // Always re-read numeric values on PC setup, including changes
+            // between a pure solid trace and full fluid/solid coupling.
+            PetscCallCXX(use_sf=sf_product.prepare_rectangular(sf.get(),solution[0].get(),load[1].get(),true));
+            PetscCallCXX(use_ale=ale_product.prepare_rectangular(coupling.get(),
+                solid_only?solution[1].get():prior.get(),load[2].get(),true));
+        }
+        PetscFunctionReturn(PETSC_SUCCESS);
+    }
+    // The destination is fully covered by the selected local fields. Write
+    // once without fetching a previous iterate or touching remote entries.
+    PetscErrorCode scatter(Vec target,const std::vector<PetscInt>* map,int fields) {
+        PetscFunctionBeginUser;
+        PetscScalar* dst=nullptr;
+        PetscCall(VecGetArrayWrite(target,&dst));
+        for(int i=0;i<fields;++i) {
+            const PetscScalar* src=nullptr;
+            PetscCall(VecGetArrayRead(solution[i].get(),&src));
+            for(std::size_t j=0;j<map[i].size();++j) dst[map[i][j]]=src[j];
+            PetscCall(VecRestoreArrayRead(solution[i].get(),&src));
+        }
+        PetscCall(VecRestoreArrayWrite(target,&dst));
         PetscFunctionReturn(PETSC_SUCCESS);
     }
     PetscErrorCode apply(PC pc,Vec rhs,Vec x) {
@@ -70,14 +114,33 @@ struct CompactSweep {
         PetscCall(PCSetFailedReason(pc,PC_NOERROR));
         for(int i=0;i<3;++i) {
             Vec b=load[i].get(),y=solution[i].get();
-            if(i==0) PetscCall(VecISCopy(rhs,rows[0].get(),SCATTER_REVERSE,b));
-            else {
-                if(i==1) PetscCall(MatMult(sf.get(),solution[0].get(),b));
-                else if(solid_only) PetscCall(MatMult(ms.get(),solution[1].get(),b));
-                else {
-                    PetscCall(VecISCopy(x,previous.get(),SCATTER_REVERSE,prior.get()));
-                    PetscCall(MatMult(mfs.get(),prior.get(),b));
+            if(i>0) {
+                if(i==2&&!solid_only) {
+                    if(direct) PetscCall(scatter(prior.get(),prior_rows,2));
+                    else PetscCall(VecISCopy(x,previous.get(),SCATTER_REVERSE,prior.get()));
                 }
+                Mat a=i==1?sf.get():(solid_only?ms.get():mfs.get());
+                Vec input=i==1?solution[0].get():(solid_only?solution[1].get():prior.get());
+                if(i==1?use_sf:use_ale) PetscCallCXX((i==1?sf_product:ale_product).apply(a,input,b));
+                else PetscCall(MatMult(a,input,b));
+            }
+            if(direct) {
+                const PetscScalar* src=nullptr;
+                PetscScalar* dst=nullptr;
+                const auto& map=local_rows[i];
+                PetscCall(VecGetArrayRead(rhs,&src));
+                if(!i) {
+                    PetscCall(VecGetArrayWrite(b,&dst));
+                    for(std::size_t j=0;j<map.size();++j) dst[j]=src[map[j]];
+                    PetscCall(VecRestoreArrayWrite(b,&dst));
+                } else {
+                    PetscCall(VecGetArray(b,&dst));
+                    for(std::size_t j=0;j<map.size();++j) dst[j]=src[map[j]]-dst[j];
+                    PetscCall(VecRestoreArray(b,&dst));
+                }
+                PetscCall(VecRestoreArrayRead(rhs,&src));
+            } else if(i==0) PetscCall(VecISCopy(rhs,rows[0].get(),SCATTER_REVERSE,b));
+            else {
                 // Fuse the owned RHS gather and residual subtraction. Empty
                 // owners still participate in the preceding distributed SpMV.
                 PetscInt n=0;
@@ -95,13 +158,15 @@ struct CompactSweep {
             }
             PetscCall(KSPSolve(child[i],b,y));
             PetscCall(KSPCheckSolve(child[i],pc,y));
-            PetscCall(VecISCopy(x,rows[i].get(),SCATTER_FORWARD,y));
+            if(!direct) PetscCall(VecISCopy(x,rows[i].get(),SCATTER_FORWARD,y));
         }
+        if(direct) PetscCall(scatter(x,local_rows,3));
         PetscFunctionReturn(PETSC_SUCCESS);
     }
 };
 
 struct State {
+    TraceResponse::Handle response;
     PetscOwner<PC,PCDestroy> fields;
     PetscOwner<Mat,MatDestroy> coupling;
     PetscOwner<Vec,VecDestroy> wall,pressure;
@@ -156,6 +221,8 @@ inline PetscErrorCode apply(PC pc,Vec rhs,Vec x) {
     PetscCall(VecRestoreArrayWrite(s->wall.get(),&dst));
     PetscCall(VecRestoreArrayRead(rhs,&src));
     PetscCall(MatMult(s->coupling.get(),s->wall.get(),s->pressure.get()));
+    if(s->response&&s->response->active)
+        s->response->force_status=TraceResponse::local_dot(s->response->u.get(),s->wall.get(),s->response->local_force);
     if(s->compact) {
         PetscCall(s->compact->apply(pc,rhs,x));
         PetscFunctionReturn(PETSC_SUCCESS);
@@ -180,11 +247,13 @@ inline PetscErrorCode view(PC pc,PetscViewer viewer) {
     PetscFunctionReturn(PETSC_SUCCESS);
 }
 
-inline void bind(MPI_Comm comm,KSP solver,Mat matrix,const PcBlock& root,Mat load) {
+inline void bind(MPI_Comm comm,KSP solver,Mat matrix,const PcBlock& root,Mat load,
+                 const TraceResponse::Handle& response) {
     const auto& fluid=root.children.at(0);
     PC split=nullptr;
     EONSIM_PETSC(KSPGetPC(solver,&split));
     auto state=std::make_unique<State>();
+    state->response=response;
     PetscInt rows=0,columns=0,begin=0,end=0;
     EONSIM_PETSC(MatGetLocalSize(load,&rows,&columns));
     EONSIM_PETSC(MatGetOwnershipRange(matrix,&begin,&end));

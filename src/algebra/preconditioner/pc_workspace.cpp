@@ -1,4 +1,5 @@
 #include "pc_internal.hpp"
+#include "trace_response.hpp"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -105,6 +106,7 @@ struct NodalSchur {
     PetscOwner<IS,ISDestroy> first_block,second_block;
     PetscOwner<Mat,MatDestroy> b,c,d,h,hb,chb,p,ch;
     bool trace_only=false;
+    TraceResponse::Handle response;
     std::unique_ptr<NodalSchur> trace;
     // The plan owns compact indices. Keep one packed private copy for
     // translation to root rows, without a heap allocation per node.
@@ -114,8 +116,9 @@ struct NodalSchur {
     };
     std::vector<ReadBlock> groups;
     std::vector<PetscScalar> inverse_values;
-    NodalSchur(MPI_Comm communicator,const PcBlock& node,bool wall=false):
-        comm(communicator),mixed_fluid(node.nodal_structure_schur),trace_only(wall) {
+    NodalSchur(MPI_Comm communicator,const PcBlock& node,TraceResponse::Handle correction,bool wall=false):
+        comm(communicator),mixed_fluid(node.nodal_structure_schur),trace_only(wall),
+        response(std::move(correction)) {
         const auto& child=node.children.at(0);
         const auto& compact=wall?node.trace_groups:(mixed_fluid?child.fluid_groups:child.velocity_groups);
         groups.reserve(compact.size());
@@ -134,7 +137,7 @@ struct NodalSchur {
         EONSIM_PETSC(ISCreateGeneral(comm,first.size(),first.data(),PETSC_COPY_VALUES,first_block.put()));
         EONSIM_PETSC(ISCreateGeneral(comm,second.size(),second.data(),PETSC_COPY_VALUES,second_block.put()));
         // A flag on the plan makes this collective even on empty trace owners.
-        if(!wall&&node.nodal_trace) trace=std::make_unique<NodalSchur>(comm,node,true);
+        if(!wall&&node.nodal_trace) trace=std::make_unique<NodalSchur>(comm,node,response,true);
     }
     void prepare_inverse_pattern(Mat root) {
         // B has the same row ownership as A. Only the local diagonal nodal
@@ -223,6 +226,7 @@ struct NodalSchur {
             EONSIM_PETSC(MatMatMult(c.get(),hb.get(),reuse,PETSC_DEFAULT,chb.put()));
         });
         events.measure(events.compose,[&]{compose(first);});
+        if(trace&&response) response->refresh(root,trace->b.get(),trace->c.get(),trace->h.get(),p.get());
     }
     void update_inverse(Mat root) {
         bool valid=true;
@@ -243,6 +247,9 @@ struct NodalSchur {
         // off-diagonal cannot retain an inverse from the preceding Jacobian.
         // Publish only after every rank has passed the current inverse checks.
         EONSIM_PETSC(MatSetValuesCOO(h.get(),inverse_values.data(),INSERT_VALUES));
+        // Scale both the Schur contribution and the matching interface load.
+        if(trace_only&&response&&response->impedance!=1.)
+            EONSIM_PETSC(MatScale(h.get(),1./response->impedance));
     }
     void compose(bool first) {
         if(first) {
@@ -300,7 +307,7 @@ void SchurCache::set_preconditioner(MPI_Comm comm,PC pc,const PcBlock& node,Mat 
         // the root Jacobian is unchanged.
         auto& state=nodal[&node];
         if(!state) {
-            state=std::make_shared<NodalSchur>(comm,node);
+            state=std::make_shared<NodalSchur>(comm,node,response);
             state->update(root_matrix);
             updates->refreshers.push_back([state](Mat matrix){state->update(matrix);});
         }
