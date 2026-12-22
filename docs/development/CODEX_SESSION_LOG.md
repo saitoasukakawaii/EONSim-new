@@ -21,6 +21,18 @@ mpiexec -n 4 build/release/eonsim -case "$d/chambers.yaml" -partition "$d/parts4
 
 单进程内存测量使用本地辅助脚本，在同一工作区的 `scratch/sparse-fluid` 中分别对两版执行 `./measure.sh before --profiles shared unique --counts 128 512 1024 --repeats 3` 和 `./measure.sh after --profiles shared unique --counts 128 512 1024 --repeats 3`。原始记录为 `before-co7hro0p/samples.csv`、`after-75e0e3ah/samples.csv` 和同目录检查日志。36 次检查均通过。1024 域独立曲线的峰值 RSS 中位数从 135280 降至 53424 KiB。见[数据、实验条件与复现脚本](../../website/drafts/fluid-sparse-ramp-check.md)。只衡量准备阶段。
 
+验证期间主分支合入固体随动压力。`5aee058` 同步 `07ceff2`，保留固体面载荷及流体域索引，仿射边界继续使用带舍入界的求值接口。随后检查共用入口，发现直接给三分量位移布局传入压力基准可能访问空的域编号。现有 YAML 入口不会产生该组合。`1bf4d0d` 在准备阶段拒绝此类调用，另拒绝同时指定点定压和均值归零。增量复核命令如下。
+
+```bash
+cmake --build --preset release --parallel 4 --target eonsim verify_time_integration verify_fsi_diagnostics
+python3 tests/test_case_schema.py
+ctest --preset release -j 4 -R '^(tagged_fluid_verification|generic_fluid_verification|case_schema|fsi_diagnostics|fsi_diagnostics_mpi|solid_verification|generic_solid_verification|solid_time_verification)$' --output-on-failure
+cmake --build --preset release --parallel 4 --target eonsim verify_fsi_diagnostics
+ctest --preset release -j 4 -R '^(fsi_diagnostics|fsi_diagnostics_mpi|tagged_fluid_verification|generic_solid_verification)$' --output-on-failure
+```
+
+合并后 8 项 CTest 和 6 项 Python Schema 单测通过。增加入口检查后重跑 4 项，涵盖单进程和双进程下拒绝固体点定压及均值归零。四轮共 16 项不同 CTest 通过。
+
 ## 2026-12-22 | 独立流体多域验证
 
 基线 `5adfb62` 把两个断开腔体的 +3 和 −3 通量相抵，单个定压点也能通过检查。改用匀加速边界后，两域共用均压使最大节点压力误差在 1 和 2 进程下分别达到 0.99556、1.04441。`2ec34b2` 为各连通域分别检查、定标和校正反力。同步 `a64af82` 的固体材料更新时只在四份日志的新增记录发生冲突，`e9a1335` 保留双方记录。
