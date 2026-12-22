@@ -8,9 +8,10 @@
 
 ```bash
 cmake --preset release -DBUILD_TESTING=ON
-cmake --build --preset release --target eonsim-vem3d verify_vem3d_element
+cmake --build --preset release --target eonsim-vem3d verify_vem3d_element verify_vem3d_contact verify_vem3d_scaling
 mpiexec -n 2 ./build/release/eonsim-vem3d cases/vem3d/oblique.yaml results/oblique.pvtu
-ctest --preset release -R '^vem3d_(element|solid)$' -V
+mpiexec -n 2 ./build/release/eonsim-vem3d cases/vem3d/sliding_impact.yaml results/slide.pvtu
+ctest --preset release -R '^vem3d_.*$' -V
 ```
 
 在 ParaView 中打开 `results/oblique.pvd`，用 `Warp By Vector` 选取 `displacement`，缩放因子设为 1。刚性平面的单位法向为 (0, 0.6, 0.8)，可用平面上的点 (0, −0.0072, −0.0096) 定位。平面不写入实体网格。`results/oblique.csv` 包含 30 个收敛步，峰值接触合力约为 127.199 N，出现在 0.04 s。命令末尾可加 `-snes_monitor`。默认解法沿用仓库的 SNES 回溯 Newton 和 SuperLU_DIST。
@@ -27,16 +28,36 @@ ctest --preset release -R '^vem3d_(element|solid)$' -V
 | `dt`、`density`、`velocity` | 省略 dt 表示静力。正 dt 选择固定步长的隐式 Newmark 法，必须给正密度 (kg/m³)。初始位移为零，初速按 `[节点,vx,vy,vz]` 给定，省略为零。动力学外力从初始时刻起保持全值，按节点质量和初值净力计算初加速度。 |
 | `dirichlet` | 每行 `[节点,分量,位移]`。分量 0/1/2 表示 X/Y/Z，不可重复。动力学约束分量位移、初速必须为零。静力每个连通实体须由位移约束消除六个刚体模态，不依赖接触消除奇异性。 |
 | `loads`、`body`、`traction` | 分别为 `[节点,Fx,Fy,Fz]` 行数组 (N)、常体力向量 (N/m³)、`{face: [节点…], value: [tx,ty,tz]}` 数组 (Pa)。体力不会再乘密度。面力方向固定，按参考面积积分，重复加载会叠加。 |
-| `contact` | 可选单个刚性平面，见[压入算例](../../cases/vem3d/contact.yaml)。`normal` 归一化后使用，`offset` 是沿该单位法向的有符号距离 (m)，`penalty` 是每单位参考面积的正刚度 (N/m³)，`faces` 选取若干不重复的外表面。面选择用节点集合，顺序不影响积分。 |
+| `contact` | 可选单组接触。`type` 为 `plane`（默认）、`deformable` 或 `self`。`penalty` 是每单位参考面积的正刚度 (N/m³)，`faces` 选取若干不重复的从面，用节点集合指定完整外表面。 |
 | `output_interval` | 0 为默认，只输出终态和 CSV。正整数按间隔采样并总是保留最后一步，额外生成 PVD 索引。 |
 
-设 `n` 是允许区域一侧的单位法向，节点间隙为 `g = n·(X+u) − offset`。仅 g < 0 时施加 `−penalty × A × g × n` 的接触力，A 是所选各面分摊给该节点的参考面积之和。罚法允许有限穿透。增大罚刚度通常减小穿透，也增大线性系统条件数和接触频率。冲击需要检查时间步、罚刚度及网格敏感性。
+## 接触和摩擦
+
+[平面压入](../../cases/vem3d/contact.yaml)沿用 `normal` 和 `offset`。法向归一化后指向允许区域，间隙为 `g = n·(X+u) − offset`，距离单位为 m。以下是[自由双体斜撞](../../cases/vem3d/sliding_impact.yaml)的接触段。
+
+```yaml
+contact:
+  type: deformable
+  faces: [[8,9,13,12]]
+  master_faces: [[3,7,6,2]]
+  search_distance: 1
+  penalty: 4000
+  friction: 0.3
+  tangential_penalty: 1000
+```
+
+1. `deformable` 的两片外表面分属不同连通实体。`self` 的两片表面属于同一连通实体，不能共用顶点，也不能同时接触同一单元。每侧只选一个实体。选择初始相对、没有相互穿透的面片，令较细的一侧做从面，主面应覆盖预计滑动范围。法向从实体外表面的真实绕向确定。
+2. `search_distance` 为正，单位 m。按参考构形的包围盒建立候选。每步从面最大位移无穷范数与主面最大位移无穷范数之和不得超过该值，包含两体共同平移。越界会拒绝试算或终止该步。过大的值会增加候选、通信和矩阵空间。
+3. 变形后的多边形主面按顶点平均点分成三角形。每个从节点选取包含正交投影且绝对间隙最小的一个扇区，共边上只计一次。无有效投影时脱开。法向力大小为 `N = penalty × A × max(−g,0)`，A 为从节点分摊的参考面积。罚法允许有限穿透，冲击需检查时间步、刚度和网格敏感性。
+4. 默认无摩擦。有摩擦时同时指定正的 `friction`（无量纲）和 `tangential_penalty` (N/m³)。切向弹簧随主面转动，切向力限制为 `friction × N`。首次闭合只计该增量的闭合部分。每次 Newton 试算从上次收敛状态出发，脱开后清空弹簧。粘滑切换处切线可不连续，避免强制使用对称线性解法。
+5. 这是单向点到面的离散接触。没有全表面自动自碰撞、边对边或连续碰撞检测。时间步过大可能漏碰。主面扇区折叠及持续摩擦时跳到非相邻主面会触发拒绝。面内大滑移和尖角处须细化并核查步长。
 
 ## 输出与接口
 
 - `.pvtu` 引用每个进程的 ASCII `.vtu`，VTK 类型 42，保留参考坐标及向外的原始多面体面环。`GlobalId` 对应输入的节点或单元编号。共享节点会在多个分片出现，跨片求和须按原始编号去重。每个单元只在一个分片出现。
 - 节点场为 `displacement`、`velocity`、`acceleration`、`reaction`、`contact_force`。约束反力是消元前的内力加惯性力减外载和接触力，自由分量记零。单元场 `J` 是投影变形梯度的行列式，`cauchy` 为行主序 9 分量材料应力 (Pa)，不含稳定力。
-- CSV 的 `time` 是静力载荷因子或动力学时间 (s)。`residual` 是约束替换后的残量二范数。`strain_energy` 含稳定能，`kinetic_energy`、`contact_energy` 单独列出 (J)。`contact_force` 为正的法向合力 (N)，`active_nodes` 不重复计数。`domain_rejections` 记录拒绝的试探评价。失败返回非零，重复运行请用不同的输出名。
+- CSV 的 `time` 是静力载荷因子或动力学时间 (s)。`residual` 是约束替换后的残量二范数。`strain_energy` 含稳定能，`kinetic_energy`、`contact_energy` 单独列出 (J)。接触储能包括法向和弹性切向部分。`domain_rejections` 记录拒绝的试探评价。失败返回非零，重复运行请用不同的输出名。
+- CSV 的 `contact_force` 和 `friction_force` 分别将从节点的法向和切向力大小相加 (N)。VTU 的 `contact_force` 是实际节点力向量，含主面的反力。两体合计应平衡。`active_nodes`、`sliding_nodes` 只计从节点。`friction_dissipation` 是本步库仑滑移耗散 (J)，求和得到累计值。
 - C++ 接口见 [vem3d.hpp](../../include/eonsim/vem3d.hpp)。PETSc 初始化后集体调用 `read_case`，再调用 `solve` 读取收敛步或 `run` 写文件。`solve` 的回调仅访问本进程数据，不得包含通信。根进程读入、预处理并散发网格，求解阶段各进程只保存本地单元、拥有节点和共享副本。
 
 ## 回归与限制
@@ -49,5 +70,9 @@ ctest --preset release -R '^vem3d_(element|solid)$' -V
 | [杆振动](../../cases/vem3d/vibration.yaml) | 初速、体力和节点力，逐步对比单自由度 Newmark 离散解 |
 | [垂直冲击](../../cases/vem3d/impact.yaml) | 线弹性体与罚平面，逐步检查开闭、反弹及能量 |
 | [斜面冲击](../../cases/vem3d/oblique.yaml) | 自由超弹性体，检查三维法向、接触冲量、动量、应力与串并行一致性 |
+| [平面摩擦](../../cases/vem3d/friction.yaml) | 法向 50 N，切向从 10 N 升至 15 N，累计耗散 0.375 J |
+| [双体受压](../../cases/vem3d/bodies.yaml) | 两柔性层与罚弹簧串联，接触合力 100 N，1/2/4 进程 |
+| [U 形体自接触](../../cases/vem3d/self_contact.yaml) | 两臂闭合 0.11 m，初始缝宽 0.10 m，最终 50 N。另用等效载荷释放两侧共 8 个法向自由度 |
+| [双体斜撞](../../cases/vem3d/sliding_impact.yaml) | 30 步 Neo-Hookean 自由碰撞，核对逐步力矩、冲量、摩擦限、材料应力、能量和脱离 |
 
-[集成测试](../../tests/verify_vem3d.py)还生成四层正五棱柱，体力使第一层首次 Newton 试算出现非正 J，检验共同回溯。计算采用一阶位移型投影和正的集总质量。近不可压缩时可能锁定。只约束投影 J，不能保证每个局部面始终无翻转。仅支持预选面节点与固定无摩擦平面接触。暂未实现摩擦、自接触、可变形体相互接触、变步长重试、重启或 FSI。MPI 按输入顺序均分单元，未做图划分优化或多节点性能验证。详见[验证记录](CODEX_SESSION_LOG.md#2026-12-22--三维多面体固体-vem)。
+[固体测试](../../tests/verify_vem3d.py)还生成四层正五棱柱，体力使第一层首次 Newton 试算出现非正 J，检验共同回溯。[接触测试](../../tests/verify_vem3d_interfaces.py)另含线弹性自由碰撞、力控自接触和非法输入。计算采用一阶位移型投影和正的集总质量。近不可压缩时可能锁定。投影 J 为正不能保证任意局部面始终无翻转。暂未实现变步长重试、重启或 FSI。普通 YAML 路径仍按输入顺序均分单元。分布式规则网格基准及实际并行边界见[扩展测试](VEM3D_SCALING.md)。

@@ -448,14 +448,14 @@ Debug/Release 的共享界面几何/速度、全局 Jacobian、1/2 rank、零压
 
 ## 三维多面体固体 VEM
 
-独立的 `eonsim-vem3d` 与下文固体 FEM 并列。支持凸多面体上的一阶虚拟元、超弹性、隐式 Newmark 动力学和固定无摩擦平面接触。MPI 按单元分区，输出 PVTU、时间序列和 CSV。
+独立的 `eonsim-vem3d` 与下文固体 FEM 并列。支持凸多面体上的一阶虚拟元、超弹性和隐式 Newmark 动力学。单组接触可选刚性平面、两个可变形体或同一物体的两个分离面片，均可启用库仑摩擦。MPI 按单元分区，输出 PVTU、时间序列和 CSV。
 
 ```bash
 cmake --build --preset release --target eonsim-vem3d
-mpiexec -n 2 ./build/release/eonsim-vem3d cases/vem3d/oblique.yaml results/oblique.pvtu
+mpiexec -n 2 ./build/release/eonsim-vem3d cases/vem3d/sliding_impact.yaml results/slide.pvtu
 ```
 
-[斜面碰撞输入](cases/vem3d/oblique.yaml)可同时检查四项能力。打开 `results/oblique.pvd` 查看采样步，按 `displacement` 显示变形。网格、材料、载荷及适用范围见[三维 VEM 手册](docs/development/VEM3D.md)。
+[双体斜撞](cases/vem3d/sliding_impact.yaml)包含两个自由运动的 Neo-Hookean 块。打开 `results/slide.pvd`，按 `displacement` 显示变形。接触面选择和输出字段见[三维 VEM 手册](docs/development/VEM3D.md)，强弱扩展测试见[MPI 基准](docs/development/VEM3D_SCALING.md)。
 
 ## 独立固体求解与应力输出
 
