@@ -40,6 +40,13 @@
     add_executable(verify_sampled_output tests/verify_sampled_output.cpp)
     target_link_libraries(verify_sampled_output PRIVATE EONSim::io)
     find_package(Python3 REQUIRED COMPONENTS Interpreter)
+    add_executable(verify_vem_element tests/verify_vem_element.cpp)
+    target_link_libraries(verify_vem_element PRIVATE EONSim::geometry)
+    add_test(NAME vem_element COMMAND verify_vem_element)
+    add_test(NAME vem_polygon COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_vem.py"
+        $<TARGET_FILE:eonsim-vem>)
+    set_tests_properties(vem_element vem_polygon PROPERTIES TIMEOUT 120 LABELS "core;rank-1"
+        ENVIRONMENT "OMP_NUM_THREADS=1;OPENBLAS_NUM_THREADS=1;MKL_NUM_THREADS=1")
     add_executable(verify_frozen_owner_exchange tests/verify_frozen_owner_exchange.cpp)
     target_link_libraries(verify_frozen_owner_exchange PRIVATE MPI::MPI_CXX PETSc::PETSc EONSimBLAS::BLASLAPACK)
     foreach(ranks IN ITEMS 1 2 4)

@@ -1,0 +1,25 @@
+# Unit-thickness plate in uniaxial tension (SI). The left edge slides vertically.
+# ux = 0.0001 + 0.001x, uy = -0.00025y, stress (xx, yy, xy) = (1000, 0, 0).
+model: plane_stress
+young: 1000000
+poisson: 0.25
+points:
+  - [0, 0]
+  - [1, 0]
+  - [2, 0]
+  - [2, 0.6]
+  - [2, 1]
+  - [1, 1]
+  - [1.25, 0.4]
+  - [0, 1]
+cells:
+  - [0, 1, 6, 5, 7]
+  - [1, 6, 3, 2]
+  - [6, 3, 4, 5]
+dirichlet:
+  - [0, 0, 0.0001]
+  - [7, 0, 0.0001]
+  - [0, 1, 0]
+traction:
+  - [2, 3, 1000, 0]
+  - [3, 4, 1000, 0]
