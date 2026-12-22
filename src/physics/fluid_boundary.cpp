@@ -244,18 +244,56 @@ void classify_domains(MPI_Comm comm,const MeshPartition& mesh,PetscSF halo,
     collective::check(comm,MPI_Allreduce(open.data(),domains.open.data(),open.size(),MPI_INT,MPI_MAX,comm));
 }
 
-Point evaluate(const FluidBoundary& b,const Point& x,Point* roundoff=nullptr) {
-    Point v=b.value;
-    for(int i=0;i<Space3::dimension;++i) for(int j=0;j<Space3::dimension;++j) {
-        const double term=b.gradient[Space3::index(i,j)]*(x[j]-b.origin[j]);
-        v[i]+=term;
-        if(roundoff) (*roundoff)[i]=std::max((*roundoff)[i],std::abs(term));
+struct DomainBox { Point low,high; };
+std::vector<DomainBox> domain_boxes(MPI_Comm comm,const MeshPartition& mesh,const FluidDomains& domains) {
+    const auto count=domains.minimum.size();
+    if(!count)return {};
+    if(count>std::numeric_limits<int>::max()/6)throw std::runtime_error("Too many fluid domains");
+    std::vector<double> extrema(6*count,std::numeric_limits<double>::infinity());
+    for(std::size_t n=0;n<mesh.owned_nodes;++n) {
+        auto* e=extrema.data()+6*domains.node[n];
+        for(int j=0;j<3;++j) {
+            const double x=mesh.nodes[n].position[j];
+            e[j]=std::min(e[j],x);
+            e[3+j]=std::min(e[3+j],-x);
+        }
     }
-    for(double value:v) if(!std::isfinite(value)) throw std::runtime_error("Nonfinite evaluated boundary value");
-    // Near cancellation, the affine products can be much larger than the
-    // result. Allow for their evaluation in compatibility tests only, without
-    // changing the prescribed values or adding a floor to constant profiles.
-    if(roundoff) for(double& bound:*roundoff) bound*=16*std::numeric_limits<double>::epsilon();
+    collective::check(comm,MPI_Allreduce(MPI_IN_PLACE,extrema.data(),static_cast<int>(extrema.size()),MPI_DOUBLE,MPI_MIN,comm));
+    std::vector<DomainBox> boxes(count);
+    for(std::size_t d=0;d<count;++d)for(int j=0;j<3;++j) {
+        boxes[d].low[j]=extrema[6*d+j];
+        boxes[d].high[j]=-extrema[6*d+3+j];
+    }
+    return boxes;
+}
+
+// Recover the low parts of the coordinate difference, product and sum.
+// For example, x=1 must survive evaluating 2^60 - (x + 2^60).
+double add_with_error(double a,double b,double& error) {
+    const double sum=a+b,part=sum-a;
+    error+=(a-(sum-part))+(b-part);
+    return sum;
+}
+Point evaluate(const FluidBoundary& b,const Point& x,const DomainBox* box=nullptr,Point* roundoff=nullptr) {
+    Point v=b.value;
+    for(int i=0;i<3;++i) {
+        double error=0,scale=0;
+        for(int j=0;j<3;++j) {
+            const double g=b.gradient[Space3::index(i,j)];
+            if(!g)continue;
+            double tail=0;
+            const double dx=add_with_error(x[j],-b.origin[j],tail);
+            const double term=g*dx;
+            error+=std::fma(g,dx,-term)+g*tail;
+            v[i]=add_with_error(v[i],term,error);
+            // A distant affine origin cannot increase the admissible error
+            // beyond the profile variation across this fluid domain.
+            if(box)scale=std::max(scale,std::abs(g)*std::min(std::abs(dx),box->high[j]-box->low[j]));
+        }
+        v[i]+=error;
+        if(!std::isfinite(v[i]))throw std::runtime_error("Nonfinite evaluated boundary value");
+        if(roundoff)(*roundoff)[i]=std::min(std::abs(v[i]),16*std::numeric_limits<double>::epsilon()*scale);
+    }
     return v;
 }
 struct NodalBoundary {
@@ -263,7 +301,8 @@ struct NodalBoundary {
     Point value{},ramp{},roundoff{};
 };
 NodalBoundary merged_boundary(const MeshPartition& mesh,std::size_t node,const std::vector<FluidBoundary>& boundaries,
-                              const std::map<int,std::vector<std::size_t>>& lookup,bool transient,bool fluid) {
+                              const std::map<int,std::vector<std::size_t>>& lookup,bool transient,const DomainBox* box) {
+    const bool fluid=box!=nullptr;
     NodalBoundary result;
     for(int tag:mesh.node_boundary_tags[node]) if(!lookup.count(tag))
         throw std::runtime_error("Missing condition for boundary tag "+std::to_string(tag));
@@ -271,7 +310,7 @@ NodalBoundary merged_boundary(const MeshPartition& mesh,std::size_t node,const s
         const auto& b=boundaries.at(index);
         if(b.type!=FluidBoundary::Type::velocity) continue;
         Point roundoff{};
-        const auto value=evaluate(b,mesh.nodes[node].position,fluid?&roundoff:nullptr);
+        const auto value=evaluate(b,mesh.nodes[node].position,box,fluid?&roundoff:nullptr);
         for(int c:b.components) {
             if(result.fixed[c]) {
                 const double scale=std::max({fluid?0.:1.,std::abs(value[c]),std::abs(result.value[c])});
@@ -284,6 +323,63 @@ NodalBoundary merged_boundary(const MeshPartition& mesh,std::size_t node,const s
         }
     }
     return result;
+}
+
+// The symmetric velocity gradient annihilates u = t + omega x r. Each fixed
+// component contributes a row in these six unknowns. A pressure datum never
+// removes a velocity mode. Test the row span directly, without squaring the
+// condition number in a Gram matrix or gathering all boundary coordinates.
+void check_rigid_modes(MPI_Comm comm,const MeshPartition& mesh,const FluidDomains& domains,
+                       const std::vector<DomainBox>& boxes,const std::vector<Space3::Vector<bool>>& fixed) {
+    using Row=std::array<double,6>;
+    struct Pivot { double norm2; int rank; };
+    const auto count=boxes.size();
+    if(count>std::numeric_limits<int>::max()/6)throw std::runtime_error("Too many domains for velocity constraints");
+    std::vector<double> length(count);
+    for(std::size_t d=0;d<count;++d)for(int c=0;c<3;++c)
+        length[d]=std::max(length[d],boxes[d].high[c]-boxes[d].low[c]);
+    std::vector<std::array<Row,6>> basis(count);
+    std::vector<Pivot> best(count);
+    std::vector<double> rows(6*count);
+    // At most six pivots per domain. Only the winning rank contributes the
+    // new direction. Reorthogonalize to resolve small independent constraints.
+    for(int k=0;k<6;++k) {
+        std::fill(best.begin(),best.end(),Pivot{0.,mesh.rank});
+        for(std::size_t n=0;n<mesh.owned_nodes;++n)for(int c=0;c<3;++c)if(fixed[n][c]) {
+            const auto d=domains.node[n];
+            const auto& x=mesh.nodes[n].position;
+            const int i=(c+1)%3,j=(c+2)%3;
+            Row row{};
+            row[c]=1;
+            row[3+i]=(x[j]-boxes[d].low[j])/length[d];
+            row[3+j]=-(x[i]-boxes[d].low[i])/length[d];
+            for(int pass=0;pass<2;++pass)for(int p=0;p<k;++p) {
+                const auto& q=basis[d][p];
+                const auto product=std::inner_product(row.begin(),row.end(),q.begin(),0.);
+                for(int a=0;a<6;++a)row[a]-=product*q[a];
+            }
+            const auto norm2=std::inner_product(row.begin(),row.end(),row.begin(),0.);
+            if(norm2>best[d].norm2) {
+                best[d].norm2=norm2;
+                std::copy(row.begin(),row.end(),rows.begin()+6*d);
+            }
+        }
+        collective::check(comm,MPI_Allreduce(MPI_IN_PLACE,best.data(),static_cast<int>(count),MPI_DOUBLE_INT,MPI_MAXLOC,comm));
+        constexpr double tol=128*std::numeric_limits<double>::epsilon();
+        for(std::size_t d=0;d<count;++d) {
+            if(!(best[d].norm2>tol*tol))
+                throw std::runtime_error("Underconstrained steady fluid velocity: domain_min_node="+
+                    std::to_string(domains.minimum[d])+" rigid_mode_rank="+std::to_string(k)+
+                    "/6 unconstrained_rigid_modes="+std::to_string(6-k));
+            if(best[d].rank!=mesh.rank)std::fill_n(rows.begin()+6*d,6,0.);
+        }
+        if(k==5)break;
+        collective::check(comm,MPI_Allreduce(MPI_IN_PLACE,rows.data(),static_cast<int>(rows.size()),MPI_DOUBLE,MPI_SUM,comm));
+        for(std::size_t d=0;d<count;++d) {
+            const double norm=std::sqrt(best[d].norm2);
+            for(int a=0;a<6;++a)basis[d][k][a]=rows[6*d+a]/norm;
+        }
+    }
 }
 }
 FollowerPressureResult FollowerPressureLoad::evaluate(const std::vector<double>& x,double factor,bool tangent) const {
@@ -312,6 +408,7 @@ FluidBoundaryPlan prepare_vector_boundaries(MPI_Comm comm,const MeshPartition& m
         fixed.resize(mesh.owned_nodes);
     }
     const auto count=domains.minimum.size();
+    const auto boxes=domain_boxes(comm,mesh,domains);
     std::vector<int> points(count),point_count(count);
     std::map<int,std::vector<std::size_t>> lookup;
     for(std::size_t i=0;i<boundaries.size();++i) lookup[boundaries[i].tag].push_back(i);
@@ -346,7 +443,7 @@ FluidBoundaryPlan prepare_vector_boundaries(MPI_Comm comm,const MeshPartition& m
                 plan.moments.push_back(moment);
                 if(ramps.empty())continue;
                 const auto domain=domains.node[face.nodes[a]];
-                const auto b=merged_boundary(mesh,face.nodes[a],boundaries,lookup,transient,true);
+                const auto b=merged_boundary(mesh,face.nodes[a],boundaries,lookup,transient,&boxes[domain]);
                 for(int c=0;c<3;++c) if(b.fixed[c]) {
                     const auto ramp=ramps.at(transient?b.ramp[c]:0);
                     auto* sums=sparse?contributions[{domain,ramp}].data():local.data()+3*(domain*ramps.size()+ramp);
@@ -406,7 +503,7 @@ FluidBoundaryPlan prepare_vector_boundaries(MPI_Comm comm,const MeshPartition& m
             }
         });
         for(std::size_t n=0;n<mesh.owned_nodes;++n) {
-            const auto b=merged_boundary(mesh,n,boundaries,lookup,transient,stride==FlowNode::components);
+            const auto b=merged_boundary(mesh,n,boundaries,lookup,transient,boxes.empty()?nullptr:&boxes[domains.node[n]]);
             if(stride==FlowNode::components)fixed[n]=b.fixed;
             for(int c=0;c<Space3::dimension;++c) if(b.fixed[c])
                 plan.constraints.push_back({layout.local_to_global[stride*n+c],b.value[c],b.ramp[c]});
@@ -464,6 +561,7 @@ FluidBoundaryPlan prepare_vector_boundaries(MPI_Comm comm,const MeshPartition& m
         if(!domains.open[d]&&mesh.nodes[n].global_id==domains.minimum[d])
             plan.constraints.push_back({layout.local_to_global[FlowNode::dof(n,FlowNode::pressure)],0,0});
     }
+    if(!transient)check_rigid_modes(comm,mesh,domains,boxes,fixed);
     return plan;
 }
 FluidBoundaryPlan prepare_fluid_boundaries(MPI_Comm comm,const MeshPartition& mesh,

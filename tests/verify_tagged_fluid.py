@@ -258,6 +258,22 @@ run([a.executable, '-case', case_file('cancel', cancel)])
 cancel['fluid']['boundaries'][1]['value'][0] += 1e-12
 run([a.executable, '-case', case_file('affine_leak', cancel)], 'Incompatible prescribed net boundary flux')
 
+# All forms prescribe exactly -x. A remote origin must neither relax the
+# compatibility threshold nor lose x when x+offset rounds back to offset.
+for exponent in (50, 60):
+    offset = 2.**exponent
+    remote = copy.deepcopy(corner)
+    remote['fluid']['boundaries'] = [
+        dict(tag=t, type='velocity', origin=[-offset, 0, 0], value=[offset, 0, 0],
+             gradient=[[-1,0,0],[0,0,0],[0,0,0]]) for t in range(1,7)]
+    for ranks in (1,2):
+        cmd = ([a.mpiexec, '-n', ranks] if ranks > 1 else []) + [a.executable, '-inspect']
+        if ranks > 1: cmd += ['-partition', corner_parts]
+        run(cmd+['-case',case_file(f'remote_{exponent}',remote)],'Incompatible prescribed net boundary flux')
+        mixed = copy.deepcopy(remote)
+        mixed['fluid']['boundaries'][1] = dict(tag=2,type='velocity',value=[0,0,0])
+        run(cmd+['-case',case_file(f'remote_corner_{exponent}',mixed)],'Conflicting velocity')
+
 # Keep one normal component free. Shrinking the mesh must not make a
 # pressure gauge legal on this open boundary.
 small_mesh = a.work/'small.msh'
@@ -431,4 +447,6 @@ for ranks in (1, 2):
             assert int(piece.get('NumberOfCells')) > 0
     for state, _ in values(apex_out, ranks).values():
         assert max(abs(v-w) for v, w in zip(state, [.2, 0, 0, 0])) < 2e-9, state
+from fluid_rigid_modes import check_fluid_rigid_modes
+check_fluid_rigid_modes(a, run, case_file)
 print('tagged fluid verification passed')
