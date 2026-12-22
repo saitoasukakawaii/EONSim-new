@@ -1,5 +1,5 @@
 #pragma once
-/** @file @brief 固定网格的标签边界准备、载荷积分和边界通量诊断。 */
+/** @file @brief 标签边界准备、固定及随动载荷积分和流体边界通量诊断。 */
 #include "eonsim/boundary_geometry.hpp"
 #include "eonsim/config.hpp"
 #include "eonsim/linear_system.hpp"
@@ -19,6 +19,24 @@ struct SurfaceLoad {
     std::size_t boundary_index; // Index into the sorted conditions for this face's time dependence.
     int dofs=TriangleVector::dofs; ///< Only these entries participate: 9 on Tri3, 12 on Quad4.
 };
+struct FollowerPressureResult {
+    std::array<double,12> residual{};
+    std::array<double,144> tangent{}; ///< 前 dofs² 项为行主序 dR/du，未请求时全零。
+};
+/** 固体随动压力，正值向内。只读本 rank 的 xyz 位移和方向（含已同步的 ghost）。
+ * 在当前构形积分 R_a=+factor*p*∫N_a n da，当前面退化时抛 StepRejected。
+ * 仅有 3 或 4 个有效节点，顺序按参考构形的外向面定向。无通信或历史更新。
+ */
+struct FollowerPressureLoad {
+    int dofs=0;
+    std::array<PetscInt,12> ids{};
+    std::array<LocalId,4> nodes{};
+    std::array<Point,4> reference{}; ///< 节点相对第一个面节点的位置。
+    double pressure=0;
+    FollowerPressureResult evaluate(const std::vector<double>& x,double factor,bool tangent) const;
+    /// 直接计算 dR/du 作用于 direction，不形成面切线矩阵。
+    std::array<double,12> action(const std::vector<double>& x,const std::vector<double>& direction,double factor) const;
+};
 struct BoundaryMoment {
     int tag;
     LocalId node;
@@ -37,6 +55,7 @@ struct FluidBoundaryPlan {
     std::vector<SurfaceLoad> loads; // 本 rank 面积分，由 PETSc 向行 owner 累加
     std::vector<std::array<int,2>> domain_tags; // 可选，按域序号、边界标签排序
     std::vector<int> moment_slots; // 每个本地面矩对应的 domain_tags 下标
+    std::vector<FollowerPressureLoad> followers; // 只缓存面映射，每次从候选位移恢复面积向量
 };
 /** @brief collective 准备：检查标签覆盖、交线约束相容及压力规范；缓存固定几何的面载荷。
  * 统一在几何层的 Tri3/Quad4 上积分面载荷和边界诊断权重。

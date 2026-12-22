@@ -78,6 +78,31 @@ def check_metric(text, name, exact):
         raise AssertionError(f"{name} {value} != {exact}")
 
 
+def check_cell_fields(path, cells):
+    # Use Gmsh element order, independent of the solver's topology batches.
+    data = {a.get("Name"): a for a in ET.parse(path).findall(".//CellData/DataArray")}
+    if list(map(int, data["mesh_element_id"].text.split())) != list(cells):
+        raise AssertionError("Hybrid volume order changed")
+    strains = [TRACTION/YOUNG[tag] for _, tag in cells.values()]
+    for name, width, exact in (
+        ("cauchy_stress", 9, lambda e: TRACTION),
+        ("strain", 9, lambda e: e),
+        ("von_mises", 1, lambda e: TRACTION),
+        ("jacobian", 1, lambda e: 1+e),
+        ("min_jacobian", 1, lambda e: 1+e),
+        ("strain_energy_density", 1, lambda e: .5*TRACTION*e),
+    ):
+        field = data[name]
+        values = list(map(float, field.text.split()))
+        if int(field.get("NumberOfComponents", "1")) != width or len(values) != width*len(cells):
+            raise AssertionError(f"Invalid CellData shape for {name}")
+        for i, e in enumerate(strains):
+            # With nu=0 the only nonzero tensor entry is xx.
+            expected = [exact(e)] + [0.]*(width-1)
+            if not math.dist(values[i*width:(i+1)*width], expected) <= 1.e-9:
+                raise AssertionError(f"Incorrect {name} at hybrid volume {i}")
+
+
 def check(path, ranks, text, x, cells):
     check_metric(text, "strain_energy", .5*TRACTION*displacement(1.))
     check_metric(text, "kinetic_energy", 0.)
@@ -143,6 +168,20 @@ def main():
             solver=dict(relative_tolerance=1.e-11, absolute_tolerance=1.e-13))))
         cmd = [args.executable, "-case", case]
         serial = check(output, 1, run(cmd), x, cells)
+        if kind == "hybrid":
+            # Reuse the assembled solution for the same Tet/Hex/Prism/Pyramid bar.
+            mf_case, mf_output = work/"hybrid-mf.yaml", work/"hybrid-mf.vtu"
+            config = json.loads(case.read_text())
+            config["solid"].update(matrix_free=True, cell_fields=True)
+            config["output"] = str(mf_output)
+            mf_case.write_text(json.dumps(config))
+            log = run([args.executable, "-case", mf_case, "-solver_report"])
+            if not re.search(r"\bmatrix_free_actions=[1-9]\d*", log):
+                raise AssertionError("No matrix-free solid action")
+            mf = check(mf_output, 1, log, x, cells)
+            if max(math.dist(serial[n], mf[n]) for n in x) > 1.e-9:
+                raise AssertionError("Hybrid matrix-free displacement or residual changed")
+            check_cell_fields(mf_output, cells)
         parts = work/f"{kind}-parts"
         run([*cmd, "-prepare", parts, "-parts", 2])
         parallel = work/f"{kind}-mpi.vtu"

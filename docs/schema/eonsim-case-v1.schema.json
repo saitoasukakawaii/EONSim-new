@@ -2080,6 +2080,31 @@
         "density"
       ]
     },
+    "solidLoadControl": {
+      "type": "object",
+      "description": "Optional continuation of the initial static solve, including preload before unloading. The native parser also checks minimum_increment <= initial_increment <= maximum_increment.",
+      "properties": {
+        "initial_increment": {"type": "number", "exclusiveMinimum": 0, "maximum": 1, "default": 1},
+        "minimum_increment": {"type": "number", "exclusiveMinimum": 0, "maximum": 1, "default": 0.0001},
+        "maximum_increment": {"type": "number", "exclusiveMinimum": 0, "maximum": 1, "default": 1},
+        "growth": {"type": "number", "minimum": 1, "default": 1.5},
+        "reduction": {"type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 1, "default": 0.5},
+        "max_retries": {"type": "integer", "minimum": 0, "default": 8},
+        "max_increments": {"type": "integer", "minimum": 1, "default": 1000}
+      },
+      "additionalProperties": false
+    },
+    "solidFollowerPressure": {
+      "type": "object",
+      "description": "Pressure acting inward on the deformed surface for positive values.",
+      "properties": {
+        "tag": {"type": "integer", "minimum": 1},
+        "type": {"const": "follower_pressure"},
+        "value": {"type": "number"}
+      },
+      "required": ["tag", "type", "value"],
+      "additionalProperties": false
+    },
     "solid": {
       "type": "object",
       "allOf": [{"$ref": "#/$defs/solidConstitutive"}],
@@ -2116,10 +2141,16 @@
         },
         "material": {"type": "string"},
         "material_parameters": {"type": "object"},
+        "cell_fields": {"type": "boolean", "default": false},
+        "matrix_free": {"type": "boolean", "default": false},
+        "load_control": {"$ref": "#/$defs/solidLoadControl"},
         "boundaries": {
           "type": "array",
           "items": {
-            "$ref": "#/$defs/legacyBoundary"
+            "oneOf": [
+              {"$ref": "#/$defs/legacyBoundary"},
+              {"$ref": "#/$defs/solidFollowerPressure"}
+            ]
           },
           "minItems": 1
         },

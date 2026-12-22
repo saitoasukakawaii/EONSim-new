@@ -60,7 +60,7 @@ struct PressureTime {
  * 同一 tag 可按互不重叠的全局分量组合不同条件；所有条目均未选择的分量为零自然牵引。
  */
 struct FluidBoundary {
-    enum class Type { velocity, traction, pressure };
+    enum class Type { velocity, traction, pressure, follower_pressure };
     std::vector<int> components{0,1,2}; // 全局笛卡尔分量；未指定分量为零自然牵引
     int tag=0;
     Type type=Type::velocity;
@@ -96,6 +96,13 @@ struct FluidConfig {
     int steps=10;
 };
 
+/// Optional continuation of the initial static equilibrium, including unload preload.
+struct SolidLoadControl {
+    double initial_increment=1,minimum_increment=1.e-4,maximum_increment=1;
+    double growth=1.5,reduction=.5;
+    int max_retries=8,max_increments=1000;
+};
+
 struct SolidConfig {
     std::vector<FluidBoundary> boundaries; // velocity 类型在此表示位移 Dirichlet
     std::map<int,SolidMaterial> regions;
@@ -104,6 +111,8 @@ struct SolidConfig {
     SolidCoefficients coefficients{};
     double young=100, poisson=.3, density=1, traction=1, dt=.01;
     int steps=20;
+    bool cell_fields=false,matrix_free=false;
+    std::optional<SolidLoadControl> load_control;
 };
 
 struct MotionConfig {
