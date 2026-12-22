@@ -698,9 +698,16 @@ int main(int argc, char* argv[])
                 const auto fluid=eonsim::solve_fluid(PETSC_COMM_WORLD,mesh,config);
                 if(!config.inspect) {
                     if(progress) progress->stage("output");
-                    eonsim::write_fields(config.output,mesh,fluid.fields);
-                    MPI_Barrier(PETSC_COMM_WORLD);
-                    if(rank==0) eonsim::write_field_index(config.output,size,fluid.fields);
+                    if(vtu_options.hdf5||size==1) eonsim::write_fields(config.output,mesh,fluid.fields);
+                    else try {
+                        eonsim::write_parallel_vtu(PETSC_COMM_WORLD,config.output,mesh,fluid.fields);
+                    } catch(const std::exception& error) {
+                        // All ranks have completed rollback. Let rank zero flush
+                        // the failure record before another rank aborts the job.
+                        close_log(false,error.what());
+                        check(PETSC_COMM_WORLD,MPI_Barrier(PETSC_COMM_WORLD));
+                        throw;
+                    }
                     if(rank==0&&table) {
                         flow_summary(fluid);
                         eonsim::write_fluid_domain_report(std::cout,fluid.domains);
