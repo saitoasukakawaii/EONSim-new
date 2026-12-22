@@ -27,7 +27,11 @@ SolidResult solve_solid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
     if(bdf2&&!s.transient) throw std::runtime_error("BDF2 requires transient solid");
     if(alpha&&!s.transient) throw std::runtime_error("generalized_alpha requires transient solid");
     const bool tagged=!s.boundaries.empty();
-    const auto materials=cell_materials(comm,mesh,s.regions,SolidMaterial{s.young,s.poisson,s.density,s.neo_hookean});
+    // Resolve tags once. Keep one coefficient set per region, even for a large mesh.
+    const SolidMaterial fallback{s.young,s.poisson,s.density,s.law,s.coefficients};
+    std::map<int,const SolidMaterial*> regions;
+    for(const auto& r:s.regions) regions.emplace(r.first,&r.second);
+    const auto materials=cell_materials(comm,mesh,regions,&fallback);
     const auto layout=make_field_layout(mesh,components,{{"structure",{0,1,2}}});
     MechanicsCells<SolidGeometry> batches;
     collective::local_stage(comm,"Solid reference geometry",[&] {
@@ -47,12 +51,12 @@ SolidResult solve_solid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
                     values[L::dof(a,c)]=field[L::dof(nodes[a],c)];
                 return values;
             };
-            work(L{},geometry,materials[e],gather);
+            work(L{},geometry,*materials[e],gather);
         });
     };
     const auto parameters=[](const SolidMaterial& m,double rate_dt=0,double displacement_dt=0) {
         return SolidParameters{m.young,m.poisson,m.density,rate_dt,
-            m.neo_hookean?SolidLaw::neo_hookean:SolidLaw::linear,displacement_dt};
+            m.law,displacement_dt,&m.coefficients};
     };
     const auto boundary_plan=tagged?prepare_vector_boundaries(comm,mesh,layout,s.boundaries,components,false):FluidBoundaryPlan{};
     std::vector<std::pair<PetscInt,double>> traction;
@@ -85,8 +89,12 @@ SolidResult solve_solid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
     SolidResult result;
     TimeHistory displacement_history(bdf2?displacement.size():0),velocity_history(bdf2?velocity.size():0);
     double previous_energy=0;
-    std::vector<double> signature_parameters{double(s.neo_hookean),s.young,s.poisson,s.density,s.traction,s.dt};
-    for(const auto& r:s.regions) signature_parameters.insert(signature_parameters.end(),{double(r.first),r.second.young,r.second.poisson,r.second.density,double(r.second.neo_hookean)});
+    std::vector<double> signature_parameters{double(s.law),s.young,s.poisson,s.density,s.traction,s.dt};
+    append_solid_coefficients(signature_parameters,s.law,s.coefficients);
+    for(const auto& [tag,m]:s.regions) {
+        signature_parameters.insert(signature_parameters.end(),{double(tag),m.young,m.poisson,m.density,double(m.law)});
+        append_solid_coefficients(signature_parameters,m.law,m.coefficients);
+    }
     if(tagged) { FluidConfig f; f.boundaries=s.boundaries; const auto values=fluid_boundary_signature(f); signature_parameters.insert(signature_parameters.end(),values.begin(),values.end()); }
     if(bdf2) signature_parameters.insert(signature_parameters.end(),{20501.,2.});
     if(alpha) signature_parameters.insert(signature_parameters.end(),{20501.,3.,config.time_integration.rho_infinity});

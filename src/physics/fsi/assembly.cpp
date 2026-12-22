@@ -43,7 +43,7 @@ template<bool Elastic>
 Tet4Vector::State<double> FsiStepAssembly<Elastic>::gradient_reference(std::size_t e,
     const Tet4Vector::State<double>& stage,const Tet4Vector::State<double>& absolute) const {
     if constexpr(Elastic) {
-        if(maps.alpha_step && is_split_nhk(f.solid_law)) {
+        if(maps.alpha_step && (is_split_nhk(f.solid_law)||is_passive_solid(f.solid_law))) {
             Tet4Vector::State<double> result{};
             const auto& nodes=mesh.cells[e].nodes;
             const auto& old=accepted_state;
@@ -112,7 +112,7 @@ void FsiStepAssembly<Elastic>::local_residual(std::size_t e,const std::vector<do
         }
     }
     if(solid_cell[e]) measured(tangent?log.solid_tangent:log.solid_residual,[&] {
-        auto sr=solid_element(solid_geometry[e],{cell_young(e,parameters?parameters->young:f.young),f.poisson,parameters?parameters->solid_density:f.solid_density,solid_dt,f.solid_law,mesh_dt},vs,
+        auto sr=solid_element(solid_geometry[e],{cell_young(e,parameters?parameters->young:f.young),f.poisson,parameters?parameters->solid_density:f.solid_density,solid_dt,f.solid_law,mesh_dt,&f.solid_coefficients},vs,
             gradient_reference(e,vs,dn),vn,tangent);
         if(!f.domains.wall_supports.empty())
             for(std::size_t i=support_offsets[e];i<support_offsets[e+1];++i)
@@ -438,7 +438,7 @@ void FsiStepAssembly<Elastic>::prepare_action(const std::vector<double>& x) {
                 dn[Tet4Vector::dof(a,c)]=reference_d[Tet4Vector::dof(node,c)];
             }
             workspace.solid_action_cache[workspace.solid_cache_slot[e]]=solid_prepare_action(solid_geometry[e],
-                {cell_young(e,f.young),f.poisson,f.solid_density,solid_dt,f.solid_law,mesh_dt},state,gradient_reference(e,state,dn));
+                {cell_young(e,f.young),f.poisson,f.solid_density,solid_dt,f.solid_law,mesh_dt,&f.solid_coefficients},state,gradient_reference(e,state,dn));
             ++workspace.prepared_action_cells;
         }
     }
@@ -552,7 +552,7 @@ void FsiStepAssembly<Elastic>::action_phase(const std::vector<double>& direction
                         dn[Tet4Vector::dof(a,c)]=reference_d[Tet4Vector::dof(node,c)];
                     }
                     solid_responses[ns]=solid_element_action(solid_geometry[e],
-                        {cell_young(e,f.young),f.poisson,f.solid_density,solid_dt,f.solid_law,mesh_dt},state,solid_directions[ns],
+                        {cell_young(e,f.young),f.poisson,f.solid_density,solid_dt,f.solid_law,mesh_dt,&f.solid_coefficients},state,solid_directions[ns],
                         gradient_reference(e,state,dn));
                 }
                 ++ns;

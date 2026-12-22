@@ -103,7 +103,12 @@ Tet4Vector::State<double> solid_element_action(const Tet4Geometry& g,const Solid
         for(int J=0;J<Space3::dimension;++J)
             change[Space3::index(i,J)]+=chain*direction[Tet4Vector::dof(a,i)]*g.gradients[a][J];
     Space3::Tensor<double> stress_change{};
-    if(p.law==SolidLaw::neo_hookean) {
+    if(is_passive_solid(p.law)) {
+        Space3::Tensor<double> grad{};
+        for(int a=0;a<4;++a) for(int i=0;i<3;++i) for(int j=0;j<3;++j)
+            grad[3*i+j]+=(p.dt>0?dn[3*a+i]+chain*x[3*a+i]:x[3*a+i])*g.gradients[a][j];
+        stress_change=passive_solid_action(grad,change,p.young,p.poisson,p.law,p.material());
+    } else if(p.law==SolidLaw::neo_hookean) {
         Space3::Tensor<double> F{};
         for(int a=0;a<Tet4Topology::nodes;++a) for(int i=0;i<Space3::dimension;++i)
             for(int J=0;J<Space3::dimension;++J)
@@ -134,6 +139,7 @@ Tet4Vector::State<double> solid_element_action(const Tet4Geometry& g,const Solid
             stress_change[slot]=mu*change[slot]+lambda*log_change*inverse_transpose[slot]-coefficient*product;
         }
     } else {
+        if(p.law!=SolidLaw::linear) throw std::invalid_argument("Unknown solid material");
         double trace=0;
         for(int i=0;i<Space3::dimension;++i) trace+=change[Space3::index(i,i)];
         for(int i=0;i<Space3::dimension;++i) for(int J=0;J<Space3::dimension;++J)
@@ -189,6 +195,7 @@ SolidElementLinearization solid_prepare_action(const Tet4Geometry& g,const Solid
         !std::isfinite(p.young+p.poisson+p.density+p.dt+p.displacement_dt)) throw std::runtime_error("Invalid solid material/time parameters");
     if(!(g.volume>0)||!std::isfinite(g.volume)) throw std::runtime_error("Invalid solid reference volume");
     SolidElementLinearization out;
+    out.law=p.law;
     auto& c=out.coefficients;
     c[0]=g.volume; c[13]=p.young/(2*(1+p.poisson)); c[14]=p.young*p.poisson/((1+p.poisson)*(1-2*p.poisson));
     c[15]=p.dt>0?(p.displacement_dt>0?p.displacement_dt:p.dt):1.;
@@ -199,13 +206,21 @@ SolidElementLinearization solid_prepare_action(const Tet4Geometry& g,const Solid
         Space3::Tensor<double> F{};
         for(int a=0;a<4;++a) for(int i=0;i<3;++i) for(int j=0;j<3;++j)
             F[3*i+j]+=(p.dt>0?dn[Tet4Vector::dof(a,i)]+c[15]*x[Tet4Vector::dof(a,i)]:x[Tet4Vector::dof(a,i)])*g.gradients[a][j];
-        if(is_split_nhk(p.law)) {
+        if(is_passive_solid(p.law)) {
+            // Check the frozen trial now, including a zero-direction call.
+            (void)passive_solid_from_gradient(F,p.young,p.poisson,p.law,p.material(),false);
+            std::copy(F.begin(),F.end(),c.begin()+17);
+            c[13]=p.young; c[14]=p.poisson;
+            if(uses_solid_coefficients(p.law))
+                out.material=std::make_shared<const SolidCoefficients>(p.material());
+        } else if(is_split_nhk(p.law)) {
             const auto material=split_nhk_tangent_factors(F,p.young,p.poisson,p.law);
             std::copy(material.inverse_transpose.begin(),material.inverse_transpose.end(),c.begin()+17);
             c[13]=material.shear; c[14]=material.volume_tangent; c[26]=material.inverse_weight;
             out.weighted_deformation=material.weighted_deformation;
             out.m94=true;
         } else {
+            if(p.law!=SolidLaw::neo_hookean) throw std::invalid_argument("Unknown solid material");
             for(int i=0;i<3;++i) F[3*i+i]+=1.;
             for(double value:F) if(!std::isfinite(value)) throw std::runtime_error("Nonfinite deformation gradient");
             const double determinant=F[0]*(F[4]*F[8]-F[5]*F[7])-F[1]*(F[3]*F[8]-F[5]*F[6])+F[2]*(F[3]*F[7]-F[4]*F[6]);
@@ -221,6 +236,22 @@ SolidElementLinearization solid_prepare_action(const Tet4Geometry& g,const Solid
 }
 
 Tet4Vector::State<double> solid_element_action(const SolidElementLinearization& cache,const Tet4Vector::State<double>& direction) {
+    if(is_passive_solid(cache.law)) {
+        const auto& c=cache.coefficients;
+        Space3::Tensor<double> grad{},change{};
+        std::copy_n(c.begin()+17,9,grad.begin());
+        for(int a=0;a<4;++a) for(int i=0;i<3;++i) for(int j=0;j<3;++j)
+            change[3*i+j]+=c[15]*direction[3*a+i]*c[1+3*a+j];
+        static const SolidCoefficients empty{};
+        const auto stress=passive_solid_action(grad,change,c[13],c[14],cache.law,cache.material?*cache.material:empty);
+        Tet4Vector::State<double> out{};
+        for(int a=0;a<4;++a) for(int i=0;i<3;++i) {
+            for(int j=0;j<3;++j) out[3*a+i]+=c[0]*stress[3*i+j]*c[1+3*a+j];
+            for(int b=0;b<4;++b) out[3*a+i]+=c[0]*c[16]*Tet4Topology::mass_weight(a,b)*direction[3*b+i];
+        }
+        validate_cached_solid_action(out);
+        return out;
+    }
     const auto out=cached_solid_action(cache.coefficients,direction,cache.m94?&cache.weighted_deformation:nullptr);
     validate_cached_solid_action(out);
     return out;
@@ -228,6 +259,12 @@ Tet4Vector::State<double> solid_element_action(const SolidElementLinearization& 
 void solid_element_action_batch(const SolidElementLinearization* const* data,const Tet4Vector::State<double>* directions,
     Tet4Vector::State<double>* result,std::size_t count) {
     if(count==0||count>ActionLanes::width) throw std::runtime_error("Solid action batch needs 1..4 cells");
+    // A batch containing a general constitutive response cannot use the
+    // specialized Neo-Hookean factors. Preserve each lane's material.
+    for(std::size_t lane=0;lane<count;++lane) if(is_passive_solid(data[lane]->law)) {
+        for(std::size_t i=0;i<count;++i) result[i]=solid_element_action(*data[i],directions[i]);
+        return;
+    }
     std::array<ActionLanes,27> coefficients;
     Tet4Vector::State<ActionLanes> direction;
     for(std::size_t lane=0;lane<ActionLanes::width;++lane) {
@@ -304,5 +341,20 @@ SolidElement solid_element(const Tet4Geometry& g,const SolidParameters& p,
     const Tet4Vector::State<double>& x,const Tet4Vector::State<double>& dn,const Tet4Vector::State<double>& vn,bool compute_tangent)
 {
     return solid_detail::integrate<Tet4Topology>(g,p,x,dn,vn,compute_tangent);
+}
+
+Tet4Vector::State<double> solid_young_derivative(const Tet4Geometry& g,double nu,
+    SolidLaw law,const SolidCoefficients& p,const Tet4Vector::State<double>& displacement)
+{
+    if(!uses_solid_coefficients(law))
+        return solid_element(g,{1.,nu,1.,0.,law},displacement,{},{},false).residual;
+    Space3::Tensor<double> h{};
+    for(int a=0;a<4;++a) for(int i=0;i<3;++i) for(int j=0;j<3;++j)
+        h[3*i+j]+=displacement[3*a+i]*g.gradients[a][j];
+    const auto stress=passive_young_piola(h,nu,law,p);
+    Tet4Vector::State<double> result{};
+    for(int a=0;a<4;++a) for(int i=0;i<3;++i) for(int j=0;j<3;++j)
+        result[3*a+i]+=g.volume*stress[3*i+j]*g.gradients[a][j];
+    return result;
 }
 } // namespace eonsim

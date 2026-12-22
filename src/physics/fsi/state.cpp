@@ -203,6 +203,7 @@ static std::vector<double> fsi_signature_values(const Config& config,bool Elasti
     const auto& supports=f.domains.wall_supports;
     std::vector<double> signature_values{double(Elastic),double(f.solid_law),f.dt,f.mass,f.damping,
         f.stiffness,f.pressure,f.density,f.viscosity,f.young,f.poisson,f.solid_density,f.thickness};
+    append_solid_coefficients(signature_values,f.solid_law,f.solid_coefficients);
     if(!f.young_groups.empty()){
         signature_values.insert(signature_values.end(),{20531.,double(f.young_groups.size())});
         for(const auto& g:f.young_groups){

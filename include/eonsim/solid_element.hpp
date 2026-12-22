@@ -1,7 +1,8 @@
 #pragma once
 /** @file
- * @brief 参考构形 Tet4 线弹性/Neo-Hookean 与一致质量矩阵。 */
+ * @brief 参考构形 Tet4 线弹性/被动超弹性 与一致质量矩阵。 */
 #include "eonsim/tet4.hpp"
+#include <memory>
 #include "eonsim/boundary_geometry.hpp"
 #include "eonsim/hyperelastic.hpp"
 namespace eonsim {
@@ -9,6 +10,11 @@ struct SolidParameters {
     double young=100, poisson=.3, density=1, dt=0;
     SolidLaw law=SolidLaw::linear;
     double displacement_dt=0; ///< 正值单独指定位移对速度的链系数；0沿用dt（BE/BDF2）。
+    const SolidCoefficients* coefficients=nullptr; ///< 仅借用至本次调用结束。
+    const SolidCoefficients& material() const {
+        static const SolidCoefficients empty{};
+        return coefficients?*coefficients:empty;
+    }
 };
 template<class Element> struct SolidElementResult {
     using Layout=NodalLayout<Element,Element::dimension>;
@@ -76,10 +82,17 @@ struct SolidElementLinearization {
     // The split nHK laws (M94, ST91 and QUAD) couple contractions with F and F^-T.
     Space3::Tensor<double> weighted_deformation{};
     bool m94=false;
+    // Passive laws use the last nine coefficients for grad(d). Copy the
+    // material only on freeze so direct actions never borrow mutable history.
+    SolidLaw law=SolidLaw::linear;
+    std::shared_ptr<const SolidCoefficients> material;
 };
 SolidElementLinearization solid_prepare_action(const Tet4Geometry& geometry,const SolidParameters& p,
     const Tet4Vector::State<double>& state,const Tet4Vector::State<double>& old_displacement);
 Tet4Vector::State<double> solid_element_action(const SolidElementLinearization& data,const Tet4Vector::State<double>& direction);
+/// dR_internal/dYoung at fixed Poisson ratio and fixed dimensional material coefficients.
+Tet4Vector::State<double> solid_young_derivative(const Tet4Geometry& geometry,double poisson,
+    SolidLaw law,const SolidCoefficients& coefficients,const Tet4Vector::State<double>& displacement);
 /// SoA arithmetic on 1..4 independent cells; output must not alias directions.
 void solid_element_action_batch(const SolidElementLinearization* const* data,
     const Tet4Vector::State<double>* directions,Tet4Vector::State<double>* result,std::size_t count);

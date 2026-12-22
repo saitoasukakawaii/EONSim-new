@@ -120,6 +120,7 @@ FsiExecutionOptions read_fsi_execution(MPI_Comm comm,const MeshPartition& mesh,c
     }
     const auto& control=config.time_control;
     std::vector<double> time{f.dt,control.minimum_dt,control.reduction,config.time_integration.rho_infinity};
+    append_solid_coefficients(time,f.solid_law,f.solid_coefficients);
     if(f.mesh_hyperelastic){const auto& m=*f.mesh_hyperelastic;time.insert(time.end(),{m.poisson,m.weight_power,m.min_relative_volume,m.min_mean_ratio,
         double(m.linear_path_guard),m.soft_min_mean_ratio,m.quality_step_reduction});}
     if(f.mesh_diffusion_power)time.push_back(*f.mesh_diffusion_power);

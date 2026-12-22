@@ -407,20 +407,28 @@ int main(int argc,char** argv) {
     verify_factored_tangent();
     verify_direct_actions();
     {
-        std::array<SolidElementLinearization,7> caches;
-        std::array<State,7> changes{},oracle{};
+        // Exercise 1..4 lanes with both the legacy SIMD laws and mixed batches.
+        constexpr std::array laws{SolidLaw::linear,SolidLaw::nhk_m94,SolidLaw::neo_hookean,
+                                  SolidLaw::nhk_st91,SolidLaw::nhk_quad,SolidLaw::stvk,SolidLaw::linear,
+                                  SolidLaw::mooney_rivlin,SolidLaw::guccione,SolidLaw::nhk_m94,SolidLaw::modified_stvk};
+        std::array<SolidElementLinearization,laws.size()> caches;
+        std::array<State,laws.size()> changes{},oracle{};
+        SolidCoefficients m;
+        m.c1=25; m.c2=7; m.volume=VolumeLaw::quad;
+        m.fiber={.8,.6,0}; m.sheet={-.6,.8,0};
+        m.c=200; m.bf=8; m.bs=3; m.bfs=5;
         const auto geometry=tet4_geometry(coordinates);
         for(std::size_t k=0;k<caches.size();++k) {
-            constexpr std::array laws{SolidLaw::linear,SolidLaw::nhk_m94,SolidLaw::neo_hookean,
-                                      SolidLaw::nhk_st91,SolidLaw::nhk_quad};
-            SolidParameters p{120.+k*17,.28,1.+.3*k,k%3==0?0.:.013+.001*k,laws[k%laws.size()],.023};
+            SolidParameters p{120.+k*17,.28,1.+.3*k,k%3==0?0.:.013+.001*k,laws[k],.023,
+                              uses_solid_coefficients(laws[k])?&m:nullptr};
             State state{},dn{};
             for(int i=0;i<12;++i) {state[i]=.02*std::sin(i+k);dn[i]=.003*std::cos(i-k*.2);changes[k][i]=std::cos(3*i+.3*k);}
             caches[k]=solid_prepare_action(geometry,p,state,dn);
             oracle[k]=multiply(solid_element(geometry,p,state,dn,{},true),changes[k]);
         }
-        for(std::size_t start=0;start<caches.size();start+=4) {
-            const auto count=std::min(std::size_t(4),caches.size()-start);
+        m={}; // The frozen action must own its coefficients.
+        for(std::size_t start=0;start<caches.size();start+=4)
+        for(std::size_t count=1;count<=std::min(std::size_t(4),caches.size()-start);++count) {
             std::array<const SolidElementLinearization*,4> pointers{};
             std::array<State,4> output{};
             for(std::size_t k=0;k<count;++k) pointers[k]=&caches[start+k];
@@ -428,7 +436,8 @@ int main(int argc,char** argv) {
             for(std::size_t k=0;k<count;++k) if(difference(output[k],oracle[start+k])>2e-12)
                 throw std::runtime_error("SoA solid lanes/tail disagree with independent full tangents");
         }
-        std::cout<<"solid_partial_assembly mixed_cells=7 simd_tail=3 reference=full_tangent passed\n";
+        std::cout<<"solid_partial_assembly mixed_cells="<<caches.size()<<" simd_tail="<<caches.size()%4
+                 <<" reference=full_tangent passed\n";
     }
     const auto g=tet4_geometry({Point{0,0,0},Point{1.1,.1,0},Point{.2,.9,.1},Point{.1,.2,1.2}});
     std::array<double,12> x{},dn{},vn{},direction{};
