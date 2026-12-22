@@ -1,5 +1,9 @@
 # EONSim Codex Task Queue
 
+## 2026-12-22 | VEM 多边形静力与热弹性
+
+本次认领的二维一阶验证已完成至 `c2781c2`。[实测与复现](../research/data/vem-01/README.md)。下一项建议用 [Newmark 示例](../research/VEMHUB_CODE.md)验证多边形质量矩阵、总质量和无阻尼振动周期，再接时间积分。分区、三维及非线性耦合均未验收。
+
 ## 2026-12-22 | 长复用中的压力误差与跨分区验证
 
 已完成首代采样谱、分区法切向拟合、压力历史、冻结秩二与 H4 联合对照。后续在无需刷新 PC 的中间时间步独立评估当前切线，补齐长复用窗口内的误差变化。可继续对照完整流动周期、跨分区一致的压力探针及多节点通信。见[完整记录](../../website/drafts/fsi-adaptive-trace.md)和[复现说明](../../benchmarks/kernels/fsi_server/README.md)。
