@@ -1,4 +1,5 @@
 #include "eonsim/nonlinear_system.hpp"
+#include "preconditioner/solid_bddc.hpp"
 #include "nonlinear/nonlinear_workspace.hpp"
 #include "nonlinear/block_trace.hpp"
 #include "linear/krylov_convergence.hpp"
@@ -103,6 +104,7 @@ void NonlinearSystem::set_jacobian_coo(const std::vector<PetscInt>& rows,const s
         i.push_back(row); j.push_back(row);
     }
     coo_values_.assign(i.size(),0.);
+    pc_detail::solid_bddc::capture(matrix_.get(),rows,columns,coo_values_);
     EONSIM_PETSC(MatSetPreallocationCOO(matrix_.get(),static_cast<PetscCount>(i.size()),i.data(),j.data()));
     EONSIM_PETSC(MatSetOption(matrix_.get(),MAT_KEEP_NONZERO_PATTERN,PETSC_TRUE));
     EONSIM_PETSC(MatSetOption(matrix_.get(),MAT_NEW_NONZERO_ALLOCATION_ERR,PETSC_TRUE));

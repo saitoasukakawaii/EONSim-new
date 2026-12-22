@@ -391,6 +391,7 @@ struct TraceAudit {
 Mat SchurCache::nodal_inverse(const PcBlock& node) const { return nodal.at(&node)->h.get(); }
 Mat SchurCache::nodal_backsolve(const PcBlock& node) const { return nodal.at(&node)->hb.get(); }
 Mat SchurCache::trace_load(const PcBlock& node) const { return nodal.at(&node)->trace->ch.get(); }
+Mat SchurCache::trace_pressure(const PcBlock& node) const { return nodal.at(&node)->trace->b.get(); }
 
 void SchurCache::set_preconditioner(MPI_Comm comm,PC pc,const PcBlock& node,Mat root_matrix,PcSchurUpdates* updates) {
     if(node.pressure_schur) {

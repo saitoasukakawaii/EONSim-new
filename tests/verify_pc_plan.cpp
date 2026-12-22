@@ -3,6 +3,7 @@
 #include "../src/algebra/preconditioner/trace_load.hpp"
 #include "../src/algebra/preconditioner/packed_icc.hpp"
 #include "../src/algebra/preconditioner/solid_balanced.hpp"
+#include "../src/algebra/preconditioner/solid_coarse.hpp"
 #include "../src/algebra/solver_diagnostics.hpp"
 #include <petscksp.h>
 #include <initializer_list>
@@ -3260,6 +3261,140 @@ void verify_projection(MPI_Comm comm,bool enrich,bool adjoint=false) {
         check(comm,error==PETSC_ERR_MAT_LU_ZRPVT,"degenerate enrichment accepted");
     }
 }
+// Compare the packed / fused code to literal compositions formed with the
+// original nonsymmetric operator. At four ranks two own no structural rows.
+void verify_physical_coarse(MPI_Comm comm,int rank,int size) {
+    using namespace pc_detail::solid_coarse;
+    const PetscInt n=15,owned=size==1?n:rank==0?8:rank==1?n-8:0;
+    PcBlock block;
+    block.name="solid";
+    block.global=n;
+    block.solid_modes=7;
+    Matrix a;
+    EONSIM_PETSC(MatCreateAIJ(comm,owned,owned,n,n,owned,nullptr,n-owned,nullptr,a.put()));
+    PetscInt end;
+    EONSIM_PETSC(MatGetOwnershipRange(a.get(),&block.begin,&end));
+    for(PetscInt i=block.begin;i<end;++i) {
+        block.root_rows.push_back(i);
+        std::array<double,6> q{};
+        q[i%3]=1.;
+        block.solid_candidates.push_back(q);
+        block.solid_interface.push_back(i>=6);
+        const double t=i/3;
+        block.velocity_reference_coordinates.push_back({t,std::sin(t),std::cos(t)});
+        for(PetscInt j=0;j<n;++j)
+            EONSIM_PETSC(MatSetValue(a.get(),i,j,i==j?5.+.2*i:.01*i-.02*j,INSERT_VALUES));
+    }
+    EONSIM_PETSC(MatAssemblyBegin(a.get(),MAT_FINAL_ASSEMBLY));
+    EONSIM_PETSC(MatAssemblyEnd(a.get(),MAT_FINAL_ASSEMBLY));
+    Vector b,x,oracle,tmp,delta,diagonal;
+    EONSIM_PETSC(MatCreateVecs(a.get(),b.put(),x.put()));
+    for(auto v:{&oracle,&tmp,&delta,&diagonal}) EONSIM_PETSC(VecDuplicate(x.get(),v->put()));
+    EONSIM_PETSC(VecSet(b.get(),1.));
+    for(int variant=0;variant<6;++variant) {
+        ScopedOptions controls;
+        controls.set("-two_pc_type","jacobi");
+        controls.set("-eon_solid_coarse_type",variant==0?"additive":variant==1?"post":"balanced");
+        controls.set("-eon_solid_coarse_packed",variant==2?"false":"true");
+        controls.set("-eon_solid_coarse_modes",variant==4?"history":variant==5?"trace":variant==3?"rigid":"geometry");
+        controls.set("-eon_solid_coarse_rank","8");
+        controls.set("-eon_solid_coarse_refresh",variant==4?"periodic":"drift");
+        controls.set("-eon_solid_coarse_threshold","0.01");
+        PetscOwner<KSP,KSPDestroy> ksp;
+        EONSIM_PETSC(KSPCreate(comm,ksp.put()));
+        EONSIM_PETSC(KSPSetOptionsPrefix(ksp.get(),"two_"));
+        EONSIM_PETSC(KSPSetOperators(ksp.get(),a.get(),a.get()));
+        PC pc=nullptr;
+        EONSIM_PETSC(KSPGetPC(ksp.get(),&pc));
+        configure(comm,ksp.get(),pc,block,false);
+        EONSIM_PETSC(KSPGetPC(ksp.get(),&pc));
+        for(int step=0;step<3;++step) {
+            if(step) EONSIM_PETSC(MatScale(a.get(),step==1?1.+1.e-8:1.1));
+            EONSIM_PETSC(KSPSetOperators(ksp.get(),a.get(),a.get()));
+            EONSIM_PETSC(KSPSetUp(ksp.get()));
+            EONSIM_PETSC(PCApply(pc,b.get(),x.get()));
+            auto* s=borrow(ksp.get());
+            check(comm,s&&s->dim>0&&s->dim<=8&&s->fused==(variant>=3)&&
+                s->builds==(variant==4?step+1:step==2?2:1),"invalid solid coarse rank, fusion or drift refresh");
+            if(variant==4&&step>0) check(comm,s->dim==1,"did not retain unique historical response");
+            if(step==1&&variant!=4) continue; // projected operator deliberately retained
+            auto project=[&](Vec rhs,Vec y) {
+                double moments[cap]{};
+                EONSIM_PETSC(VecMDot(rhs,s->dim,s->z,moments));
+                EONSIM_PETSC(s->solve(moments,1));
+                EONSIM_PETSC(VecSet(y,0.));
+                EONSIM_PETSC(VecMAXPY(y,s->dim,moments,s->z));
+            };
+            EONSIM_PETSC(MatGetDiagonal(a.get(),diagonal.get()));
+            EONSIM_PETSC(VecCopy(b.get(),tmp.get()));
+            if(variant>=2) {
+                project(b.get(),delta.get());
+                EONSIM_PETSC(MatMult(a.get(),delta.get(),tmp.get()));
+                EONSIM_PETSC(VecAYPX(tmp.get(),-1.,b.get()));
+            }
+            EONSIM_PETSC(VecPointwiseDivide(oracle.get(),tmp.get(),diagonal.get()));
+            if(variant!=0) {
+                EONSIM_PETSC(MatMult(a.get(),oracle.get(),tmp.get()));
+                EONSIM_PETSC(VecAYPX(tmp.get(),-1.,b.get()));
+            }
+            project(tmp.get(),delta.get());
+            EONSIM_PETSC(VecAXPY(oracle.get(),1.,delta.get()));
+            EONSIM_PETSC(VecAXPY(oracle.get(),-1.,x.get()));
+            double error=0.;
+            EONSIM_PETSC(VecNorm(oracle.get(),NORM_2,&error));
+            check(comm,error<1.e-10,"physical coarse action disagrees with literal two-level formula");
+            if(variant!=0) {
+                EONSIM_PETSC(MatMult(a.get(),x.get(),tmp.get()));
+                EONSIM_PETSC(VecAYPX(tmp.get(),-1.,b.get()));
+                double inner[cap]{};
+                EONSIM_PETSC(VecMDot(tmp.get(),s->dim,s->z,inner));
+                for(int j=0;j<s->dim;++j)
+                    check(comm,std::abs(inner[j])<1.e-10,"solid residual not orthogonal to coarse space");
+            }
+        }
+    }
+    // Compact sweeps lazily set up the solid PC between the outer 0 and
+    // first positive monitors. Distinguish a new solve from a restart.
+    for(auto policy:{Policy::growth,Policy::work}) {
+        State state;
+        state.options.policy=policy;
+        state.comm=comm;
+        state.generation=2;
+        state.rebuild_seconds=.1;
+        state.window=std::make_shared<Window>();
+        state.window->sample(0,1.);
+        state.window->sample(4,1.4);
+        state.window->sample(6,1.6);
+        state.window->sample(0,2.);
+        bool rebuild=false;
+        EONSIM_PETSC(state.refresh_needed(a.get(),rebuild));
+        check(comm,!rebuild&&state.reference_iterations==6.,"incorrect outer reference window");
+        const double base=state.window->last;
+        state.window->sample(6,base+.6);
+        state.window->sample(10,base+1.);
+        EONSIM_PETSC(state.refresh_needed(a.get(),rebuild));
+        check(comm,rebuild,"iteration or work trigger ignored a sustained deterioration");
+    }
+    {
+        State state;
+        state.comm=comm;
+        state.global=n;
+        state.rows=owned;
+        EONSIM_PETSC(VecDuplicate(b.get(),state.buffer.put()));
+        state.dim=2;
+        EONSIM_PETSC(VecCopy(b.get(),tmp.get()));
+        state.z[0]=b.get();
+        state.z[1]=tmp.get();
+        EONSIM_PETSC(state.factor(a.get()));
+        check(comm,!state.dim,"rank-deficient structure projection did not fall back");
+    }
+    ScopedOptions invalid;
+    invalid.set("-eon_solid_coarse_rank",size==1?"65":rank?"6":"7");
+    bool caught=false;
+    try { (void)read_options(comm,"two_"); } catch(const std::runtime_error&) {caught=true;}
+    check(comm,caught,"invalid or inconsistent solid rank accepted");
+}
+
 void run(MPI_Comm comm) {
     verify_projection(comm,false);
     verify_projection(comm,true);
@@ -3270,6 +3405,7 @@ void run(MPI_Comm comm) {
     check(comm,size==1||size==2||size==4,"Expected 1/2/4 ranks");
     verify_ras_scratch(comm,rank);
     verify_balanced_solid(comm,rank,size);
+    verify_physical_coarse(comm,rank,size);
     verify_trace_elimination(comm,rank,size,false);
     verify_trace_elimination(comm,rank,size,true);
     verify_trace_elimination(comm,rank,size,true,true);

@@ -1,6 +1,8 @@
 #include "pc_internal.hpp"
 #include "packed_icc.hpp"
 #include "solid_balanced.hpp"
+#include "solid_bddc.hpp"
+#include "solid_coarse.hpp"
 #include "trace_load.hpp"
 #include "eonsim/coupled_velocity_pc.hpp"
 #include "eonsim/rcr_port_pc.hpp"
@@ -858,6 +860,15 @@ void configure(MPI_Comm comm,KSP ksp,const PcBlock& node,Mat root_matrix,PcSchur
             },updates);
         return;
     }
+    if(node.solid_modes==8) {
+        solid_bddc::configure(comm,root_matrix,ksp,pc,node,solid_space(comm,a,node));
+        check_nodal_parent(comm,ksp);
+        return;
+    }
+    if(node.solid_modes==7) {
+        solid_coarse::configure(comm,ksp,pc,node,report);
+        return;
+    }
     if(node.solid_modes==6) {
         configure_solid_hpddm(comm,ksp,pc,report);
         return;
@@ -955,7 +966,10 @@ void configure(MPI_Comm comm,KSP ksp,const PcBlock& node,Mat root_matrix,PcSchur
     PetscInt count=0; SubSolvers sub;
     EONSIM_PETSC(PCFieldSplitGetSubKSP(pc,&count,&sub.values));
     common_check(comm,count==static_cast<PetscInt>(node.children.size()),"subsolver count changed at "+node.name);
-    for(PetscInt i=0;i<count;++i) configure(comm,sub.values[i],node.children[i],root_matrix,updates,schur_cache,report,false,node.schur);
+    for(PetscInt i=0;i<count;++i) {
+        configure(comm,sub.values[i],node.children[i],root_matrix,updates,schur_cache,report,false,node.schur);
+        if(node.children[i].solid_modes==7) solid_coarse::observe(ksp,sub.values[i],node,schur_cache);
+    }
 }
 }
 void configure_pc_plan(MPI_Comm comm,KSP solver,Mat matrix,const PcBlock& plan,PcSchurUpdates* updates) {
