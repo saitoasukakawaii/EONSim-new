@@ -1,14 +1,17 @@
 #pragma once
+#include "full_schur_reference.hpp"
 // Diagnostic for the frozen block elimination. No coupling between the
 // interiors of the structure and velocity blocks is eliminated here. The
 // independent velocity solve replaces H_v only. No change to production P.
 struct SchurReference {
+    FullSchurReference coupled;
     using Vector=TraceResponse::Vector;
     PetscOwner<KSP,KSPDestroy> solver;
     PetscOwner<Mat,MatDestroy> velocity;
     Vector rhs,x,r,p,y,t,wall;
     static double norm(Vec x) { return TraceResponse::length(x); }
     void update(Mat root,NodalSchur& fresh) {
+        coupled.begin(fresh.comm,root);
         const bool first=!velocity.get();
         auto rows=fresh.first_block.get();
         EONSIM_PETSC(MatCreateSubMatrix(root,rows,rows,first?MAT_INITIAL_MATRIX:MAT_REUSE_MATRIX,velocity.put()));
@@ -78,6 +81,8 @@ struct SchurReference {
         EONSIM_PETSC(VecWAXPY(p.get(),-1.,t.get(),target));
         EONSIM_PETSC(VecWAXPY(y.get(),-1.,t.get(),approx));
         const auto nodal=norm(p.get())/full,combined=norm(y.get())/full;
+        coupled.probe(old.comm,id,name,old.response->have_load,old.response->measured_load.get(),
+                      fresh.second_block.get(),fresh.d.get(),q,approx,target,t.get());
         common_check(old.comm,std::isfinite(pressure+velocity_part+coupling+inverse+response+pc_res+nodal+combined),
                      "nonfinite Schur reference");
         EONSIM_PETSC(PetscPrintf(old.comm,"pressure_audit correction=%" PetscInt_FMT

@@ -110,6 +110,7 @@ def generate(target):
                     chosen['-pc_trace_audit_interval']='17'
                 if diagnostic=='detail':
                     chosen['-eon_pressure_error_report']='true'
+                    chosen['-eon_full_schur_interval']='6'
                 path=target/(size+'-'+diagnostic+name+'.opts')
                 path.write_text(''.join(k+' '+v+'\n' for k,v in chosen.items()))
 

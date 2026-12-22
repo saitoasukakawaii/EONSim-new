@@ -5,6 +5,7 @@
 #include "../src/algebra/preconditioner/solid_balanced.hpp"
 #include "../src/algebra/preconditioner/solid_coarse.hpp"
 #include "../src/algebra/solver_diagnostics.hpp"
+#include "full_schur_reference_test.hpp"
 #include <petscksp.h>
 #include <initializer_list>
 
@@ -3516,6 +3517,7 @@ void run(MPI_Comm comm) {
     verify_trace_elimination(comm,rank,size,true);
     verify_trace_elimination(comm,rank,size,true,true);
     eonsim::pc_detail::check_trace_regions(comm);
+    eonsim::pc_detail::check_full_schur_reference(comm);
     check_trace_spectrum(comm);
     eonsim::verify_trace_history(comm);
     eonsim::verify_trace_woodbury(comm);

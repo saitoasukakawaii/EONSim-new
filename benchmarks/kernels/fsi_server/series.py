@@ -19,7 +19,7 @@ from blocks import parse
 from summarize import read, rows
 
 HERE = Path(__file__).resolve().parent
-EXTRA = ('trace_', 'outer_cycle ', 'solid_coarse', 'solid_bddc', 'selective_', 'pressure_audit ',
+EXTRA = ('trace_', 'outer_cycle ', 'solid_coarse', 'solid_bddc', 'selective_', 'pressure_audit ', 'full_schur_audit ',
          'fsi_assembly_plan ', 'linear_residual ', 'phase_step ', 'phase_total ')
 
 
@@ -67,6 +67,7 @@ def run(a):
                   '-pc_trace_audit_interval', '-pc_trace_adapt_report', '-pc_trace_response_report',
                   '-eon_pressure_error_report', '-eon_solid_bddc_report'):
             opts.pop(k, None)
+        opts = {k:v for k,v in opts.items() if not k.startswith(('-eon_full_schur_', '-full_schur_'))}
     elif a.steps >= 200 and a.profile.stem.split('-', 1)[-1].startswith('detail'):
         opts['-fsi_power_audit_step'] = str(a.steps)
     ranks = a.ranks or (64 if a.size == '34' else 128)
