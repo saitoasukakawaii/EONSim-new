@@ -1,5 +1,6 @@
 #include "eonsim/fluid.hpp"
 #include "eonsim/fluid_pressure_correction.hpp"
+#include "eonsim/fluid_projection.hpp"
 #include "eonsim/solve_progress.hpp"
 #include "../core/solve_log.hpp"
 #include "eonsim/time_step.hpp"
@@ -914,12 +915,44 @@ FluidResult solve_fluid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
             if(monolithic) {
                 result.nonlinear=system.solve(config.solver,accepted,bc,prescribed,assemble,phases);
             } else {
-                if(f.coupling!=Coupling::piso&&f.coupling!=Coupling::simple)
-                    throw std::runtime_error("Unknown pressure correction scheme");
                 fluid_detail::PressureCorrection correction(comm,layout,f);
                 NonlinearSystem::BlockIteration iteration;
                 iteration.advance=[&](Mat j,Vec r,Vec x,const auto&) { return correction.advance(j,r,x); };
-                result.nonlinear=system.solve_blocks(config.solver,accepted,bc,prescribed,assemble,iteration);
+                const bool projection=f.coupling!=Coupling::piso&&f.coupling!=Coupling::simple;
+                // Shift the entire closed component, not only its fixed node.
+                // This also undoes the previous mean normalization before the
+                // next incremental predictor. Open components have no gauge.
+                const auto align_gauges=[&](auto pressure,bool homogeneous) {
+                    const auto domain=[&](std::size_t n){return tagged?domains.node[n]:0;};
+                    std::vector<double> offsets(tagged?domains.minimum.size():1);
+                    for(std::size_t i=0;i<bc.size();++i) {
+                        const auto row=bc[i]-layout.begin;
+                        if(row%FlowNode::components!=FlowNode::pressure)continue;
+                        const auto n=row/FlowNode::components;
+                        offsets[domain(n)]=(homogeneous?0.:prescribed[i])-pressure(n);
+                    }
+                    collective::check(comm,MPI_Allreduce(MPI_IN_PLACE,offsets.data(),offsets.size(),MPI_DOUBLE,MPI_SUM,comm));
+                    for(std::size_t n=0;n<mesh.owned_nodes;++n)pressure(n)+=offsets[domain(n)];
+                };
+                auto initial=accepted;
+                if(f.coupling==Coupling::chorin)
+                    for(std::size_t n=0;n<mesh.owned_nodes;++n)initial[FlowNode::dof(n,FlowNode::pressure)]=0.;
+                align_gauges([&](std::size_t n)->double& {return initial[FlowNode::dof(n,FlowNode::pressure)];},false);
+                if(projection) {
+                    iteration.projected_field="pressure";
+                    iteration.project=[&](Mat j,Vec r,Vec x,const auto& predictor) {
+                        return correction.project(j,r,x,[&](Vec h,Vec rotation) {
+                            fluid_detail::projection_weights(comm,layout,cells,parameters,predictor,h,rotation);
+                            if(rotation) {
+                                PetscScalar* values;
+                                EONSIM_PETSC(VecGetArray(rotation,&values));
+                                align_gauges([&](std::size_t n)->double& {return values[n];},true);
+                                EONSIM_PETSC(VecRestoreArray(rotation,&values));
+                            }
+                        });
+                    };
+                }
+                result.nonlinear=system.solve_blocks(config.solver,initial,bc,prescribed,assemble,iteration);
                 const auto report=[&](std::ostream& out) {
                     out << std::setprecision(16) << "fluid_coupling method=" << method << " step=" << step
                         << " momentum_solves=" << correction.momentum_solves << " pressure_solves=" << correction.pressure_solves

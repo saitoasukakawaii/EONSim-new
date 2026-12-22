@@ -122,6 +122,10 @@ public:
         EONSIM_PETSC(VecScale(ru.get(),-1.));
         PetscInt count=BlockSolver(comm_,a.get(),"fluid_momentum_").solve(ru.get(),du.get());
         ++momentum_solves;
+        if(config_.coupling!=Coupling::piso&&config_.coupling!=Coupling::simple) {
+            add(x,u_.get(),du.get());
+            return count;
+        }
         auto g=block(j,u_.get(),p_.get()),b=block(j,p_.get(),u_.get()),c=block(j,p_.get(),p_.get());
         auto h=duplicate(ru.get());
         EONSIM_PETSC(MatGetDiagonal(a.get(),h.get()));
@@ -157,6 +161,35 @@ public:
         }
         add(x,u_.get(),du.get());
         add(x,p_.get(),dp.get(),simple?config_.pressure_relaxation:1.);
+        return count;
+    }
+    /// Frozen stabilized FE projection. H is the inverse lumped transient
+    /// mass, independent of diffusion, convection and diagonal relaxation.
+    /// The projected pressure equation is the discrete Poisson operator
+    /// C - B H G, retaining the equal-order pressure stabilization.
+    template<class Weights>
+    PetscInt project(Mat j,Vec r,Vec x,const Weights& weights) {
+        auto g=block(j,u_.get(),p_.get()),b=block(j,p_.get(),u_.get()),c=block(j,p_.get(),p_.get());
+        auto rhs=field(r,p_.get()),phi=duplicate(rhs.get()),applied=duplicate(rhs.get());
+        BlockVector h,rotation;
+        EONSIM_PETSC(MatCreateVecs(g.get(),nullptr,h.put()));
+        if(config_.coupling==Coupling::ripcs) rotation=duplicate(rhs.get());
+        weights(h.get(),rotation.get());
+        Correction correction(g.get(),b.get(),c.get(),h.get());
+        EONSIM_PETSC(VecScale(rhs.get(),-1.));
+        BlockSolver pressure(comm_,correction.s.get(),"fluid_pressure_");
+        const auto count=pressure.solve(rhs.get(),phi.get());
+        ++pressure_solves;
+        // Save the actual equation residual before changing the pressure.
+        EONSIM_PETSC(MatMult(correction.s.get(),phi.get(),applied.get()));
+        add(r,p_.get(),applied.get());
+        auto du=duplicate(h.get());
+        EONSIM_PETSC(MatMult(correction.hg.get(),phi.get(),du.get()));
+        add(x,u_.get(),du.get(),-1.);
+        // Only phi corrects velocity. RIPCS also removes the nodal projection
+        // of mu div(u*) from the final physical pressure.
+        if(rotation.get()) EONSIM_PETSC(VecAXPY(phi.get(),-1.,rotation.get()));
+        add(x,p_.get(),phi.get());
         return count;
     }
 };
