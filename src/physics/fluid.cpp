@@ -9,7 +9,7 @@
 #include "eonsim/mechanics_faces.hpp"
 #include "eonsim/checkpoint.hpp"
 #include "../core/collective_stage.hpp"
-#include "../mesh/tet4_topology.hpp"
+#include "eonsim/mesh_import.hpp"
 #include "eonsim/fluid_element.hpp"
 #include "eonsim/field_layout.hpp"
 #include "eonsim/problem_plan.hpp"
@@ -24,6 +24,7 @@
 #include <stdexcept>
 #include <tuple>
 #include <type_traits>
+#include <unordered_map>
 #ifdef _OPENMP
 #include <omp.h>
 #endif
@@ -301,6 +302,74 @@ void evaluate_tile(int count,int threads,int& used,const Action& evaluate) {
     }
     if(error) std::rethrow_exception(error);
 }
+
+void validate_fluid_tet4_partition(MPI_Comm comm,const MeshPartition& mesh) {
+    int ranks=0;
+    collective::check(comm,MPI_Comm_size(comm,&ranks));
+    if(ranks==1) {
+        if(!mesh.verified_tet4_faces)validate_tet4_faces(mesh.cells,mesh.nodes.size(),nullptr,true);
+        return;
+    }
+    // New partitions carry the global import check, independent of the
+    // physics used to prepare them. Older and packed files need a fallback.
+    const int verified=mesh.verified_tet4_faces;
+    int all_verified=0;
+    collective::check(comm,MPI_Allreduce(&verified,&all_verified,1,MPI_INT,MPI_MIN,comm));
+    if(all_verified)return;
+
+    // A rank's local cells can legitimately meet only at a vertex because
+    // the intervening cells belong to a peer. Complete each owned star by
+    // sending just the interface cells, once per remote vertex owner.
+    std::vector<int> counts,offsets,recv_counts,recv_offsets;
+    std::vector<GlobalId> sent,received;
+    constexpr auto limit=std::numeric_limits<int>::max();
+    collective::local_stage(comm,"Tet4 interface cells",[&] {
+        counts.resize(ranks);offsets.resize(ranks);
+        recv_counts.resize(ranks);recv_offsets.resize(ranks);
+        std::vector<std::vector<GlobalId>> buckets(ranks);
+        for(const auto& cell:mesh.cells) {
+            Tet4Topology::Nodal<int> owners{};
+            for(int i=0;i<Tet4Topology::nodes;++i)owners[i]=mesh.owners.at(cell.nodes[i]);
+            std::sort(owners.begin(),owners.end());
+            const auto end=std::unique(owners.begin(),owners.end());
+            for(auto it=owners.begin();it!=end;++it)if(*it!=mesh.rank)
+                for(auto n:cell.nodes)buckets.at(*it).push_back(mesh.algebra_ids.at(n));
+        }
+        for(int r=0;r<ranks;++r) {
+            if(buckets[r].size()>limit-sent.size())throw std::runtime_error("Tet4 interface exceeds MPI count range");
+            offsets[r]=static_cast<int>(sent.size());
+            counts[r]=static_cast<int>(buckets[r].size());
+            sent.insert(sent.end(),buckets[r].begin(),buckets[r].end());
+        }
+    });
+    collective::check(comm,MPI_Alltoall(counts.data(),1,MPI_INT,recv_counts.data(),1,MPI_INT,comm));
+    collective::local_stage(comm,"Tet4 interface sizes",[&] {
+        int total=0;
+        for(int r=0;r<ranks;++r) {
+            if(recv_counts[r]>limit-total)throw std::runtime_error("Tet4 interface exceeds MPI count range");
+            recv_offsets[r]=total;
+            total+=recv_counts[r];
+        }
+        received.resize(total);
+    });
+    collective::check(comm,MPI_Alltoallv(sent.data(),counts.data(),offsets.data(),MPI_INT64_T,
+        received.data(),recv_counts.data(),recv_offsets.data(),MPI_INT64_T,comm));
+    collective::local_stage(comm,"Tet4 fluid topology",[&] {
+        std::unordered_map<GlobalId,LocalId> nodes;
+        for(std::size_t i=0;i<mesh.algebra_ids.size();++i)nodes.emplace(mesh.algebra_ids[i],static_cast<LocalId>(i));
+        auto cells=mesh.cells;
+        for(std::size_t i=0;i<received.size();) {
+            Tet4 cell{};
+            for(auto& node:cell.nodes) {
+                if(nodes.size()>=std::numeric_limits<LocalId>::max())throw std::runtime_error("Tet4 interface exceeds local index range");
+                node=nodes.emplace(received[i++],static_cast<LocalId>(nodes.size())).first->second;
+            }
+            cells.push_back(cell);
+        }
+        validate_tet4_faces(cells,mesh.owned_nodes,nullptr,true);
+    });
+}
+
 } // namespace fluid_detail
 
 FluidResult solve_fluid(MPI_Comm comm,const MeshPartition& mesh,const Config& config)
@@ -338,7 +407,7 @@ FluidResult solve_fluid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
         throw std::runtime_error("-fluid_domain_report requires tagged fluid boundaries");
     if(boundary_history&&(!tagged||!transient))
         throw std::runtime_error("-fluid_boundary_history requires transient fluid with tagged boundaries");
-    if(!mesh.general3d)validate_fluid_tet4_partition(comm,mesh);
+    if(!mesh.general3d)fluid_detail::validate_fluid_tet4_partition(comm,mesh);
     const auto materials=cell_materials(comm,mesh,f.regions,FluidMaterial{f.density,f.viscosity});
     // The implicit channel prescribes a Poiseuille velocity and uses that
     // same reference for its error norm. Both need the actual uniform mu.

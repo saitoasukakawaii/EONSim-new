@@ -3,7 +3,7 @@ title: "稳态流体的速度约束足够吗"
 description: "用六列刚体运动矩阵识别分离腔体和部分速度约束下的非唯一解。"
 contentStatus: draft
 algorithm: "按流体域进行带主元的行正交化"
-sourceReferences: ["src/physics/fluid_boundary.cpp", "tests/fluid_rigid_modes.py", "tests/verify_tagged_fluid.py"]
+sourceReferences: ["src/physics/fluid_boundary.cpp", "tests/verify_tagged_fluid.py"]
 eonsimCommit: "bf124938e1fa838419dc7179b9c2ee7d0fbbc158"
 date: "2026-12-22"
 ---
@@ -38,12 +38,12 @@ $$
 
 在 `735d6a0` 的两个单 Hex8 复现中，第二腔全表面压力均为 1 Pa，单、双进程都报告收敛。两次散度 L² 均小于 $3\times10^{-15}$，按相同节点比较的最大速度分量差约为 8.655。奇异系统上具体数值取决于分区和因子分解。
 
-`bf12493` 在 PETSc 3.23.7 Release 上执行 `ctest --test-dir build/release -R '^tagged_fluid_verification$' --output-on-failure` 对应的选测，覆盖 1、2 进程。`tests/fluid_rigid_modes.py` 将两个立方体平移 $2^{40}$，检查全自然边界秩为 0、只留一个旋转自由度时秩为 5、补齐约束后通过，以及瞬态全自然腔通过这一检查。
+`bf12493` 在 PETSc 3.23.7 Release 上执行 `ctest --test-dir build/release -R '^tagged_fluid_verification$' --output-on-failure` 对应的选测，覆盖 1、2 进程。`tests/verify_tagged_fluid.py` 中的 `check_fluid_rigid_modes` 将两个立方体平移 $2^{40}$，检查全自然边界秩为 0、只留一个旋转自由度时秩为 5、补齐约束后通过，以及瞬态全自然腔通过这一检查。
 
 该检查用于独立稳态 Stokes 及 `steady` 的刚体约束筛查。瞬态方程有质量项，故跳过。通过六列检查不能证明离散系统整体满秩、非线性解唯一或网格质量达标。压力基准和各封闭腔的净通量仍需独立检查。
 
 ## 练习与参考
 
-试把一个立方体的所有外表面只固定 $u_z$。写出余下两个平移和一个转动，再找一组分量条件使秩达到 6。可对照 `tests/fluid_rigid_modes.py` 中的局部坐标构造。
+试把一个立方体的所有外表面只固定 $u_z$。写出余下两个平移和一个转动，再找一组分量条件使秩达到 6。可对照 `tests/verify_tagged_fluid.py` 中的 `check_fluid_rigid_modes` 函数如何构造局部坐标。
 
 刚体零应变关系由上式直接推导。集合通信定义见 Open MPI 文档 [MPI_Reduce 中的 MINLOC 和 MAXLOC](https://docs.open-mpi.org/en/v5.0.x/man-openmpi/man3/MPI_Reduce.3.html) 及 [MPI_Allreduce](https://docs.open-mpi.org/en/v5.0.x/man-openmpi/man3/MPI_Allreduce.3.html)。

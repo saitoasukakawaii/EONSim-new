@@ -1,7 +1,6 @@
 #include "eonsim/mesh.hpp"
 #include "eonsim/mesh_import.hpp"
 #include "eonsim/element2d.hpp"
-#include "tet4_topology.hpp"
 
 #include <algorithm>
 #include <cmath>
