@@ -215,7 +215,13 @@ def main():
                 return
             require(result.returncode == 0, f"{label} failed: {result.stdout}")
             if isinstance(case, dict):
-                return read_vtu(output, case["points"], case["cells"], scalar)
+                fields = read_vtu(output, case["points"], case["cells"], scalar)
+                for i, k, value in case["dirichlet"]:
+                    require(fields[0][i*(1 if scalar else 3)+k] == value, "inexact prescribed value")
+                if "thermal" in case:
+                    for i, _, value in case["thermal"]["dirichlet"]:
+                        require(fields[2][i] == value, "inexact prescribed temperature")
+                return fields
             return read_vtu(output, POINTS, CELLS, scalar)
 
         patches(run)

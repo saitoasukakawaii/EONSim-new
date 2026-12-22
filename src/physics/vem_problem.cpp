@@ -106,7 +106,12 @@ LinearResult solve_field(const VemMesh& mesh,const VemGeometry& geometry,
     LinearSystem system(PETSC_COMM_WORLD,algebra);
     assemble(system,mesh,p,geometry,expansion);
     system.constrain(rows,prescribed);
-    return system.solve(SolverConfig{},false);
+    auto solution=system.solve(SolverConfig{},false);
+    // KSP has already passed the true-residual test. Symmetric elimination
+    // decoupled the identity rows, so restoring their prescribed values cannot
+    // change any free row. Do this before transferring T to the elastic solve.
+    for(std::size_t i=0;i<rows.size();++i)solution.values[rows[i]]=prescribed[i];
+    return solution;
 }
 
 } // namespace

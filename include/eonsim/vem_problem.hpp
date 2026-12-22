@@ -22,7 +22,7 @@ struct VemField {
     std::size_t components() const { return model==VemModel::poisson?1:2; }
 };
 
-/// 先求稳态温度，再以各单元平均温升加载平面应力方程。
+/// 先求稳态温度，再以各单元顶点温升的算术平均加载平面应力方程。
 struct VemThermal {
     VemField heat; ///< 标量导热，边界数据为 k grad(T)·n。
     double expansion=0,reference=0; ///< 线膨胀系数 (1/K) 和无热应变温度。
@@ -34,6 +34,7 @@ struct VemProblem {
     std::optional<VemThermal> thermal;
 };
 
+/// 残量为 KSP 求解后、按输入精确恢复已消元约束值之前的真实二范数。
 struct VemResult {
     std::vector<double> temperature; ///< 无热耦合时为空。
     double thermal_residual=0,thermal_rhs_norm=0;
