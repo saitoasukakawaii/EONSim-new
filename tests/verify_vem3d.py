@@ -1,0 +1,428 @@
+"""Independent static and Newmark references for the distributed polyhedral solver."""
+import argparse
+import csv
+import json
+import math
+from pathlib import Path
+import subprocess
+import tempfile
+import xml.etree.ElementTree as ET
+
+
+CASES = Path(__file__).resolve().parents[1] / "cases/vem3d"
+POINT_FIELDS = ("displacement", "velocity", "acceleration", "reaction", "contact_force")
+HISTORY = ("min_J", "strain_energy", "kinetic_energy", "contact_energy", "contact_force", "active_nodes")
+ZERO = (0, 0, 0)
+
+
+def require(ok, message):
+    if not ok:
+        raise AssertionError(message)
+
+
+def close(actual, expected, label, atol=2e-8):
+    require(len(actual) == len(expected), f"{label}: array length")
+    for a, e in zip(actual, expected):
+        require(math.isclose(a, e, rel_tol=2e-9, abs_tol=atol), f"{label}: got {a}, expected {e}")
+
+
+def mesh(n):
+    """Reference extrusion, specified independently of the YAML face numbering."""
+    if n == "oblique":
+        points, cells = mesh(2)
+        return [(x, .8*y+.6*z, .8*z-.6*y) for x, y, z in points], cells
+    if n == "shaft":
+        ring = [(math.cos(i*math.tau/5), math.sin(i*math.tau/5)) for i in range(5)]
+        points = [(x, y, z/4) for z in range(5) for x, y in ring]
+        n = 4
+    elif n == "prism":
+        ring = [(0, 0), (2, 0), (2, 1), (1, 2), (0, 1)]
+        points = [(x, y, z) for z in (0, 2) for x, y in ring]
+        n = 1
+    else:
+        ring = [(0, 0), (1, 0), (1, 1), (0, 1)]
+        points = [(x, y, z) for x in range(n+1) for y, z in ring]
+    width = len(ring)
+    cells = []
+    for i in range(n):
+        a = list(range(i*width, (i+1)*width))
+        b = [k+width for k in a]
+        cells.append([a, b] + [[a[j-1], a[j], b[j], b[j-1]] for j in range(width)])
+    return points, cells
+
+
+def array(piece, section, name, count, width=1, dtype=float):
+    selector = f"[@Name='{name}']" if name else ""
+    data = piece.find(f"{section}/DataArray{selector}")
+    require(data is not None and data.get("format") == "ascii", f"missing ASCII {section}/{name}")
+    require(int(data.get("NumberOfComponents", "1")) == width, f"{name} width")
+    values = list(map(dtype, (data.text or "").split()))
+    require(len(values) == count*width and all(map(math.isfinite, values)), f"bad {section}/{name}")
+    return values if width == 1 else list(zip(*[iter(values)]*width))
+
+
+def topology(piece, gids, ids, cells, points):
+    """Check VTK_POLYHEDRON face streams in local numbering, including shared faces."""
+    def data(name, n):
+        return array(piece, "Cells", name, n, dtype=int)
+
+    count = len(ids)
+    require(data("types", count) == [42]*count, "lost polyhedra")
+    offsets = data("offsets", count)
+    ends = data("faceoffsets", count)
+    conn = data("connectivity", offsets[-1] if count else 0)
+    faces = data("faces", ends[-1] if count else 0)
+    start = pos = 0
+    for cid, stop, end in zip(ids, offsets, ends):
+        expected = cells[cid]
+        vertices = set().union(*expected)
+        local = conn[start:stop]
+        require(all(0 <= i < len(gids) for i in local) and len(local) == len(vertices)
+                and {gids[i] for i in local} == vertices, f"cell {cid} connectivity")
+        start = stop
+        require(faces[pos] == len(expected), f"cell {cid} face count")
+        pos += 1
+        rings = []
+        for _ in expected:
+            size = faces[pos]
+            indices = faces[pos+1:pos+1+size]
+            pos += 1+size
+            require(size >= 3 and set(indices) <= set(local), f"cell {cid} invalid face")
+            face = [gids[i] for i in indices]
+            rings.append(sorted(face))
+            # Every consecutive triangle of these strictly convex faces must
+            # have outward normal (its dot product with the inward arm is negative).
+            inside = next(i for i in vertices if i not in face)
+            for j in range(size):
+                origin = points[face[j-2]]
+                a, b, c = [[p-q for p, q in zip(points[i], origin)] for i in (face[j-1], face[j], inside)]
+                det = sum(c[k]*(a[k-2]*b[k-1]-a[k-1]*b[k-2]) for k in range(3))
+                require(det < 0, f"cell {cid} invalid winding {face}")
+        require(pos == end and sorted(rings) == sorted(map(sorted, expected)), f"cell {cid} faces")
+
+
+def fields(path, ranks, shape):
+    points, cells = mesh(shape)
+    sources = [p.attrib["Source"] for p in ET.parse(path).findall("PUnstructuredGrid/Piece")]
+    require(len(sources) == len(set(sources)) == ranks, "PVTU partition count")
+    nodes, elements = {}, {}
+    for src in sources:
+        piece = ET.parse(path.parent / src).find("UnstructuredGrid/Piece")
+        n, m = int(piece.get("NumberOfPoints")), int(piece.get("NumberOfCells"))
+        gids = array(piece, "PointData", "GlobalId", n, dtype=int)
+        ids = array(piece, "CellData", "GlobalId", m, dtype=int)
+        require(len(set(gids)) == n and set(gids) <= set(range(len(points))), f"{src} point IDs")
+        require(len(set(ids)) == m and set(ids) <= set(range(len(cells))), f"{src} cell IDs")
+        topology(piece, gids, ids, cells, points)
+        xyz = array(piece, "Points", "", n, 3)
+        vectors = [array(piece, "PointData", name, n, 3) for name in POINT_FIELDS]
+        for i, gid in enumerate(gids):
+            close(xyz[i], points[gid], f"{src} point {gid}", 1e-13)
+            value = tuple(x[i] for x in vectors)
+            if gid in nodes:
+                for actual, other in zip(value, nodes[gid]):
+                    close(actual, other, f"{src} shared node {gid}", 1e-11)
+            nodes[gid] = value
+        jac = array(piece, "CellData", "J", m)
+        stress = array(piece, "CellData", "cauchy", m, 9)
+        for cid, j, s in zip(ids, jac, stress):
+            require(cid not in elements, f"cell {cid} emitted twice")
+            elements[cid] = (j, *s)
+    require(len(nodes) == len(points) and len(elements) == len(cells), "incomplete distributed output")
+    return nodes, elements
+
+
+def history(path, steps, dt):
+    with path.with_suffix(".csv").open(newline="") as f:
+        rows = [{key: float(v) for key, v in r.items()} for r in csv.DictReader(f)]
+    require(len(rows) == steps, f"{path} expects {steps} accepted steps")
+    for i, row in enumerate(rows, 1):
+        require(all(map(math.isfinite, row.values())), f"nonfinite CSV step {i}")
+        close((row["step"], row["time"]), (i, i*dt if dt else i/steps), "step/time", 1e-13)
+        require(0 <= row["residual"] < 1e-6 and row["iterations"] >= 0, f"step {i} convergence")
+    return rows
+
+
+def energies(row, j, strain, kinetic=0, penalty=0, force=0, active=0):
+    close([row[k] for k in HISTORY], (j, strain, kinetic, penalty, force, active), f"step {row['step']}")
+
+
+def cell_check(elements, j, xx=0, yy=0, zz=0):
+    for cid, value in elements.items():
+        close(value, (j, xx, 0, 0, 0, yy, 0, 0, 0, zz), f"cell {cid} J and stress")
+
+
+def node_check(nodes, i, u, v=ZERO, a=ZERO, reaction=ZERO, contact=ZERO):
+    for name, actual, expected in zip(POINT_FIELDS, nodes[i], (u, v, a, reaction, contact)):
+        if expected is not None:
+            close(actual, expected, f"node {i} {name}", 1e-9 if name == "displacement" else 2e-8)
+
+
+def tension(rows, nodes, elements):
+    # Invert the logarithmic Neo-Hookean nominal traction with nu=0.
+    for row in rows:
+        p = 225*row["time"]
+        stretch = p/1000 + math.sqrt(1+(p/1000)**2)
+        energies(row, stretch, 4*250*(stretch**2 - 1 - 2*math.log(stretch)))
+    cell_check(elements, 1.25, xx=225)
+    for i in nodes:
+        node_check(nodes, i, (0.25*(i//4), 0, 0), reaction=(-225/4, 0, 0) if i < 4 else ZERO)
+
+
+def contact(rows, nodes, elements):
+    # For StVK, Pzz = E*stretch*(stretch²-1)/2. Balance it against
+    # the pressure after subtracting the initial clearance.
+    for row in rows:
+        compression = .1271*row["time"] - .01
+        lo, hi = 1-compression, 1
+        for _ in range(60):
+            z = (lo+hi)/2
+            if 500*z*(z*z-1) + 5000*(compression+z-1) > 0:
+                hi = z
+            else:
+                lo = z
+        gap = compression + z - 1
+        energies(row, z, 250*(z*z-1)**2, penalty=5000*gap**2, force=10000*gap, active=6)
+    cell_check(elements, .9, zz=-85.5)
+    for i, (x, _, z) in enumerate(mesh(2)[0]):
+        force = 85.5*(.5 if x == 1 else .25)
+        node_check(nodes, i, (0, 0, -.0271-.1*z), reaction=(0, 0, -z*force), contact=(0, 0, (1-z)*force))
+
+
+def prism(rows, nodes, elements):
+    # Pure dilation gives zero isochoric energy and P = K*(stretch² - 1/stretch) I.
+    j = 1.1**3
+    sigma = 1100*(1 - 1/j)
+    energies(rows[-1], j, 6*1100*(j-1-math.log(j)))
+    cell_check(elements, j, sigma, sigma, sigma)
+    for i, p in enumerate(mesh("prism")[0]):
+        node_check(nodes, i, tuple(.1*x for x in p), reaction=None)
+    reaction = [sum(node[3][k] for node in nodes.values()) for k in range(3)]
+    close(reaction, (-2*331, -4*331, -3*331), "prism reactions")
+
+
+def vibration(rows, nodes, elements):
+    # The trapezoidal rule is an exact rotation by theta about q_eq = F/k.
+    omega = math.sqrt(1000)
+    theta = 2*math.atan(.01*omega/2)
+    for i, row in enumerate(rows, 1):
+        c, s = math.cos(i*theta), math.sin(i*theta)
+        q = .01*(1-c) + .2*s/omega
+        v = .01*omega*s + .2*c
+        energies(row, 1+q, 500*q*q, .5*v*v)
+    cell_check(elements, 1+q, xx=1000*q)
+    for i in nodes:
+        if i < 4:
+            node_check(nodes, i, ZERO, reaction=(-(1000*q+2)/4, 0, 0))
+        else:
+            node_check(nodes, i, (q, 0, 0), (v, 0, 0), (10-1000*q, 0, 0))
+
+
+def impact(rows, snapshots):
+    # Symmetry reduces each unit area to two masses of 1 kg. Solve the
+    # effective 2x2 system exactly on both open and closed branches.
+    dt, k, penalty, gap = .005, 1000, 4000, .012
+    c = 4/dt**2
+    q, v, a = [0, 0], [-1, -1], [0, 0]
+    for step, row in enumerate(rows, 1):
+        pred = [q[j]+dt*v[j]+a[j]/c for j in (0, 1)]
+        for spring in (0, penalty):
+            d, b = c+k, c+k+spring
+            r, s = c*pred[0]-spring*gap, c*pred[1]
+            det = b*d-k*k
+            q = [(d*r+k*s)/det, (k*r+b*s)/det]
+            if q[0] >= -gap:
+                break
+        an = [c*(q[j]-pred[j]) for j in (0, 1)]
+        v = [v[j]+dt*(a[j]+an[j])/2 for j in (0, 1)]
+        a = an
+        e, depth = q[1]-q[0], max(0, -gap-q[0])
+        energies(row, 1+e, k*e*e, v[0]**2+v[1]**2, penalty*depth**2, 2*penalty*depth, 6 if depth else 0)
+        if step in snapshots:
+            nodes, elements = snapshots[step]
+            cell_check(elements, 1+e, zz=k*e)
+            for i, (x, _, z) in enumerate(mesh(2)[0]):
+                f = (1-z)*penalty*depth*(.5 if x == 1 else .25)
+                node_check(nodes, i, (0, 0, q[z]), (0, 0, v[z]), (0, 0, a[z]), contact=(0, 0, f))
+    require(v[0] > 0 and v[1] > 0 and depth == 0, "impact must finish in rebound")
+
+
+def oblique(rows, snapshots):
+    # Free Neo-Hookean block. In a frame normal to the plane the two unknown
+    # displacements are determined by a single nominal stress, even in contact.
+    # Solve for stretch by bisection independently of the 3D Newton tangent.
+    dt, penalty, gap = .005, 4000, .012
+    c = 4/dt**2
+    normal = (0, .6, .8)
+    q, v, a = [0, 0], [-1, -1], [0, 0]
+    impulse, previous_force = 0, 0
+
+    def along(magnitude):
+        return tuple(magnitude*t for t in normal)
+
+    for step, row in enumerate(rows, 1):
+        pred = [q[j]+dt*v[j]+a[j]/c for j in (0, 1)]
+        lo, hi = .5, 1.5
+        for _ in range(60):
+            stretch = (lo+hi)/2
+            p = 500*(stretch-1/stretch)
+            rhs = c*pred[0]+p
+            q = [max(rhs/c, (rhs-penalty*gap)/(c+penalty)), pred[1]-p/c]
+            if 1+q[1]-q[0] > stretch:
+                lo = stretch
+            else:
+                hi = stretch
+        depth = max(0, -gap-q[0])
+        an = [p+penalty*depth, -p]
+        v = [v[j]+dt*(a[j]+an[j])/2 for j in (0, 1)]
+        a = an
+        strain = 500*(stretch**2-1-2*math.log(stretch))
+        energies(row, stretch, strain, sum(t*t for t in v), penalty*depth**2,
+                 2*penalty*depth, 6 if depth else 0)
+        impulse += .5*dt*(previous_force+row["contact_force"])
+        previous_force = row["contact_force"]
+        if step in snapshots:
+            nodes, elements = snapshots[step]
+            for cid, value in elements.items():
+                close(value, (stretch, *(p*i*j for i in normal for j in normal)), f"oblique stress {cid}")
+            momentum = [0., 0., 0.]
+            for i, (x, _, z) in enumerate(mesh(2)[0]):
+                mass = .5 if x == 1 else .25
+                force = (1-z)*penalty*depth*mass
+                node_check(nodes, i, along(q[z]), along(v[z]), along(a[z]), contact=along(force))
+                for k in range(3):
+                    momentum[k] += mass*nodes[i][1][k]
+            close(momentum, along(impulse-4), "oblique momentum and contact impulse")
+    require(min(v) > 0 and depth == 0, "nonlinear impact must finish in rebound")
+
+
+def compare(serial, other):
+    rows, snapshots = serial
+    for a, b in zip(rows, other[0]):
+        close([a[k] for k in HISTORY], [b[k] for k in HISTORY], "MPI step history")
+    for step, (nodes, elements) in snapshots.items():
+        remote, cells = other[1][step]
+        for i, values in nodes.items():
+            node_check(remote, i, *values)
+        for cid, value in elements.items():
+            close(cells[cid], value, f"MPI cell {cid}")
+
+
+def run_case(launch, name, ranks, shape, steps, dt, verify):
+    output = launch(CASES / f"{name}.yaml", ranks)
+    rows = history(output, steps, dt)
+    snapshots = {steps: fields(output, ranks, shape)}
+    series = output.with_suffix(".pvd")
+    if name in ("impact", "oblique"):
+        samples = ET.parse(series).findall("Collection/DataSet")
+        require(len(samples) == 4, "impact output interval")
+        for data, step in zip(samples, (8, 16, 24, 30)):
+            close([float(data.get("timestep"))], [step*dt], "PVD time")
+            frame = series.parent / data.get("file")
+            if step == steps:
+                require(frame == output, "PVD final frame")
+            else:
+                snapshots[step] = fields(frame, ranks, shape)
+        verify(rows, snapshots)
+    else:
+        require(not series.exists(), "unexpected time series")
+        verify(rows, *snapshots[steps])
+    last = rows[-1]
+    print(f"{name} ranks={ranks} steps={steps} min_J={last['min_J']:.10g} "
+          f"strain={last['strain_energy']:.10g} max_contact={max(r['contact_force'] for r in rows):.10g} "
+          f"max_residual={max(r['residual'] for r in rows):.4g}", flush=True)
+    return rows, snapshots
+
+
+def compressed_shaft(launch, work):
+    # The first Newton trial has J < 0 only in the bottom pentagonal prism.
+    # All ranks must backtrack together, including those with admissible J.
+    points, cells = mesh("shaft")
+    geometry = dict(model="neo_hookean", young=1000, poisson=0, points=points, cells=cells,
+                    body=[0, 0, -1000], dirichlet=[[i, d, 0] for i in range(5) for d in range(3)],
+                    traction=[dict(face=cells[-1][1], value=[0, 0, -200])])
+    case = work / "shaft.yaml"
+    case.write_text(json.dumps(geometry))
+    path = launch(case, 4)
+    row, = history(path, 1, 0)
+    require(row["domain_rejections"] > 0, "inverted trial was not rejected")
+    nodes, elements = fields(path, 4, "shaft")
+    area = 2.5*math.sin(math.tau/5)
+    displacement = [0.]
+    energy = 0.
+    for i in range(4):
+        p = -200-1000*(1-(i+.5)/4)
+        stretch = p/1000+math.sqrt(1+(p/1000)**2)
+        cell_check({i: elements[i]}, stretch, zz=p)
+        energy += area/4*250*(stretch**2-1-2*math.log(stretch))
+        displacement.append(displacement[-1]+(stretch-1)/4)
+    energies(row, elements[0][0], energy)
+    for i in nodes:
+        node_check(nodes, i, (0, 0, displacement[i//5]), reaction=(0, 0, 1200*area/5) if i < 5 else ZERO)
+    print(f"shaft ranks=4 min_J={row['min_J']:.10g} rejected_trials={row['domain_rejections']}", flush=True)
+
+
+def rejections(launch, work):
+    points, cells = mesh(2)
+    base = dict(model="neo_hookean", young=1000, poisson=0, points=points, cells=cells,
+                dirichlet=[[i, d, 0] for i in range(4) for d in range(3)])
+    plane = dict(normal=[0, 0, 1], offset=0, penalty=100, faces=[[0, 1, 5, 4], [4, 5, 1, 0]])
+    # The extra tetrahedron touches the block at only one point.
+    hinged = dict(points=points+[(3, 0, 0), (2, -1, 0), (2, 0, -1)],
+                  cells=cells+[[[8, 12, 13], [8, 12, 14], [8, 13, 14], [12, 13, 14]]])
+    for label, change, ranks, why in (
+        ("open_cell", dict(cells=[cells[0][:-1], cells[1]]), 1, "VEM"),
+        ("free_rotation", dict(dirichlet=base["dirichlet"][:3]), 1, "rigid mode"),
+        ("hinged", hinged, 2, "Non-manifold exterior vertex"),
+        ("internal_load", dict(traction=[dict(face=[4, 5, 6, 7], value=[1, 0, 0])]), 2, "exterior face"),
+        ("repeated_contact", dict(contact=plane), 1, "Duplicate contact face"),
+        ("no_density", dict(dt=.01), 1, "density"),
+        ("moving_support", dict(dt=.01, density=2, dirichlet=[[0, 0, 1]]), 1, "zero displacement"),
+        ("nonconvergence", dict(max_iterations=1, traction=[dict(face=[8, 9, 10, 11], value=[225, 0, 0])]),
+         2, "SNES did not converge"),
+    ):
+        case = work / f"{label}.yaml"
+        case.write_text(json.dumps(dict(base, **change)))
+        launch(case, ranks, why)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--executable", type=Path, required=True)
+    parser.add_argument("--mpiexec", required=True)
+    args = parser.parse_args()
+    with tempfile.TemporaryDirectory(prefix="vem3d-") as tmp:
+        work = Path(tmp)
+
+        def launch(case, ranks, error=None):
+            output = work / f"{case.stem}_{ranks}.pvtu"
+            cmd = [args.executable.resolve(), case, output]
+            if ranks > 1:
+                cmd = [args.mpiexec, "-n", str(ranks), *cmd]
+            result = subprocess.run(cmd, cwd=work, text=True, timeout=45,
+                                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+            if error:
+                require(result.returncode > 0 and "eonsim-vem3d:" in result.stdout and error in result.stdout
+                        and not output.exists(), f"expected {case.stem} rejection: {result.stdout}")
+                print(f"rejected {case.stem} ranks={ranks}", flush=True)
+            else:
+                require(result.returncode == 0, f"{case} failed: {result.stdout}")
+            return output
+
+        for name, shape, steps, dt, verify, extra_ranks in (
+            ("tension", 4, 3, 0, tension, (2, 4)),
+            ("contact", 2, 3, 0, contact, (2, 4)),
+            ("prism", "prism", 3, 0, prism, ()),
+            ("vibration", 1, 12, .01, vibration, ()),
+            ("impact", 2, 30, .005, impact, (2,)),
+            ("oblique", "oblique", 30, .005, oblique, (2, 4)),
+        ):
+            serial = run_case(launch, name, 1, shape, steps, dt, verify)
+            for ranks in extra_ranks:
+                compare(serial, run_case(launch, name, ranks, shape, steps, dt, verify))
+        compressed_shaft(launch, work)
+        rejections(launch, work)
+
+
+if __name__ == "__main__":
+    main()

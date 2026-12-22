@@ -1,0 +1,55 @@
+#pragma once
+/** @file
+ * @brief 独立的三维固体虚拟元求解器。与固体 FEM 共用材料与代数后端。
+ */
+#include "eonsim/vem3d_partition.hpp"
+#include <filesystem>
+#include <functional>
+
+namespace eonsim::vem3d {
+
+struct Plane {
+    Vec3 normal{};                   ///< 指向允许区域的单位法向。
+    double offset=0,penalty=0;       ///< n·x >= offset (m)，面罚刚度 (N/m³)。
+};
+
+struct Options {
+    SolidLaw law=SolidLaw::neo_hookean;
+    double young=0,poisson=0,dt=0;   ///< Pa、无量纲、秒。dt=0 表示比例静力加载。
+    Plane contact;
+    int steps=1,max_iterations=40,output_interval=0;
+};
+
+struct Problem {
+    Options options;
+    Partition mesh;
+};
+
+struct Step {
+    int index=0;
+    PetscInt iterations=0,linear_iterations=0,rejections=0;
+    double time=0,residual=0,min_j=0; ///< 静力的 time 为载荷因子。
+    double strain=0,kinetic=0,contact_energy=0,contact_force=0;
+    int active_nodes=0;
+    // 分区局部顺序（含 ghost），节点场按 XYZ 排列，约束以外的反力为零。
+    std::vector<double> displacement,velocity,acceleration,reaction,contact;
+    std::vector<double> jacobian,cauchy; ///< 单元 J 及行主序的 3×3 应力 (Pa)。
+};
+
+/// 集体调用。仅 rank 0 解析和校验 YAML，返回各进程自己的单元、节点和代数布局。
+Problem read_case(MPI_Comm comm,const std::filesystem::path& input);
+
+/**
+ * @brief 求解三维固体静力或隐式动力学，返回末次收敛步。
+ * @ingroup mhpc_numerics
+ * @pre PETSc 已初始化，problem 来自此通信域上的 read_case 或等价分区。
+ * @param[in] accepted 各 rank 一致调用，局部、只读、不可包含通信。引用仅本次有效。
+ * @throws std::runtime_error 输入错误、集体求解失败或步未收敛。失败步不传给 accepted。
+ */
+Step solve(MPI_Comm comm,const Problem& problem,
+           const std::function<void(const Step&)>& accepted={});
+
+/// 集体调用。写出各 rank 的 VTU、PVTU 索引、步历史 CSV 以及可选时间序列 PVD。
+void run(MPI_Comm comm,const Problem& problem,const std::filesystem::path& output);
+
+} // namespace eonsim::vem3d

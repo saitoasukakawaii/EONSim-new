@@ -501,6 +501,13 @@ class SelectionTests(unittest.TestCase):
         self.assertEqual(got['tests'],[])
         self.assertEqual(got['python'],['tests/test_benchmark_layout.py','tests/test_script_entrypoints.py'])
 
+    def test_vem3d_solid(self):
+        for path in ('src/mesh/vem3d_partition.cpp', 'src/physics/vem3d.cpp',
+                     'apps/vem3d_main.cpp', 'cases/vem3d/impact.yaml'):
+            self.assertIn('vem3d_solid', s.classify([path], POLICY)['tests'])
+        self.assertEqual(set(s.classify(['src/physics/vem3d_element.cpp'], POLICY)['tests']),
+                         {'vem3d_element', 'vem3d_solid'})
+
     def test_declared_targets_and_ranks(self):
         self.assertEqual(s.targets_for(['poisson_verification'],POLICY['tests']),['eonsim'])
         self.assertEqual(s.targets_for(['pc_plan_mpi1','pc_plan_mpi2'],POLICY['tests']),['verify_pc_plan'])
@@ -514,6 +521,7 @@ class SelectionTests(unittest.TestCase):
                                 'eonsim-meshopt': 'apps/meshopt_main.cpp',
                                 'eonsim-meshopt-hex': 'apps/meshopt_hex_main.cpp',
                                 'eonsim-meshopt-mixed': 'apps/meshopt_mixed_main.cpp',
+                                'eonsim-vem3d': 'apps/vem3d_main.cpp',
                                 'eonsim-meshopt-kkt': 'apps/meshopt_kkt_main.cpp'}
                 source = applications.get(target, f'tests/{target}.cpp')
                 self.assertTrue((ROOT/source).is_file(), target)

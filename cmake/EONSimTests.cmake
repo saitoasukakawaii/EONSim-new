@@ -50,6 +50,16 @@
         set_tests_properties(frozen_owner_exchange_mpi${ranks} PROPERTIES TIMEOUT 90 PROCESSORS ${ranks}
             LABELS "core;rank-${ranks}" ENVIRONMENT "OMP_NUM_THREADS=1;OPENBLAS_NUM_THREADS=1;MKL_NUM_THREADS=1")
     endforeach()
+
+    add_executable(verify_vem3d_element tests/verify_vem3d_element.cpp)
+    target_link_libraries(verify_vem3d_element PRIVATE EONSim::kernels)
+    add_test(NAME vem3d_element COMMAND verify_vem3d_element)
+    set_tests_properties(vem3d_element PROPERTIES TIMEOUT 30 LABELS "core;rank-1")
+    add_test(NAME vem3d_solid COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_vem3d.py"
+        --executable $<TARGET_FILE:eonsim-vem3d> --mpiexec "${MPIEXEC_EXECUTABLE}")
+    set_tests_properties(vem3d_solid PROPERTIES TIMEOUT 180 PROCESSORS 4 LABELS "core;rank-1;rank-2;rank-4"
+        ENVIRONMENT "OMP_NUM_THREADS=1;OPENBLAS_NUM_THREADS=1;MKL_NUM_THREADS=1")
+
     add_executable(verify_scalar_hex_element tests/verify_scalar_hex_element.cpp)
     target_link_libraries(verify_scalar_hex_element PRIVATE EONSim::kernels)
     add_test(NAME scalar_hex_element COMMAND verify_scalar_hex_element)
