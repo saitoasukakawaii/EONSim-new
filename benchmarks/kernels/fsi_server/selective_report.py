@@ -121,35 +121,58 @@ def window_time(path, steps):
     return round(math.fsum(float(r['accepted_dt']) for r in rows),12)
 
 
+def interface(prefix,path):
+    out = {}
+    if path.is_file():
+        data = json.loads(path.read_text(encoding='utf8')).get('interface',{})
+        for key in ('displacement','velocity','mesh_velocity'):
+            if key in data:
+                out[key] = data[key].get('max_abs')
+    force = path.with_name(prefix+'-force.json')
+    if force.is_file():
+        load = json.loads(force.read_text(encoding='utf8'))
+        for key in ('normalized','net_l2','step'):
+            out[key] = load[key]
+    return out
+
+
 def read_run(path):
     prod = path.name.endswith('-prod.json')
     prefix = path.name.removesuffix('-prod.json' if prod else '-data.json')
     raw = json.loads(path.read_text(encoding='utf8'))
     m = raw.get('meta',raw)
     values = {k:float(m[k]) for k in METRICS if m.get(k) is not None}
-    if (not all(math.isfinite(v) for v in values.values()) or values['wall_s']<=0
-            or not 0 <= values['max_residual_ratio'] <= 1 or int(m.get('rejected',0))):
+    essentials = ('wall_s','assembly_s','linear_s','ksp_solve_s','snes','ksp','peak_rss_gib')
+    if (int(m.get('exit',0)) or m.get('resource_guard') or m.get('trace_error')
+            or m.get('status','success')!='success' or m.get('success') is False
+            or any(values[k]<0 for k in essentials) or values['snes']==0
+            or not all(math.isfinite(v) for v in values.values()) or values['wall_s']<=0
+            or not 0 <= values['max_residual_ratio'] <= 1 or int(m.get('rejected',0))
+            or min(int(m[k]) for k in ('steps','ranks','reuse'))<=0):
         raise ValueError(f'{prefix} has invalid timing or convergence metadata')
     name = str(m['name'])
     scale = name.lower().startswith('scale')
     p = probes(path.with_name(prefix+'-probes.log')) if not prod else {}
     # Diagnostic costs are not comparable across kinds of instrumentation.
     traced = path.with_name(prefix+'-levels.log').is_file()
-    source = 'prod' if prod else ('mg' if traced else 'audit' if p.get('trace_drift') else 'diag')
+    audit = p.get('trace_drift') or p.get('pressure_audit')
+    source = 'prod' if prod else ('mg' if traced else 'audit' if audit else 'diag')
     history = raw.get('steps',[])
     if not isinstance(history,list):
         history = []
-    if history and (len(history) != int(m['steps']) or
+    if not prod and (len(history) != int(m['steps']) or
+                    any(int(x['step'])!=i+1 for i,x in enumerate(history)) or
                     sum(int(x['ksp']) for x in history) != values['ksp']):
         raise ValueError(f'{prefix} has inconsistent per-step history')
-    if all(k+'_mean_s' in values for k in FEATURES) and values.get('outer_traced'):
+    if values.get('outer_traced'):
         total = sum(values[k+'_mean_s'] for k in FEATURES[:-2])
         if not math.isclose(total, values['outer_mean_s'], rel_tol=2e-6, abs_tol=1.e-7):
             raise ValueError(f'{prefix} has inconsistent block and Krylov timing')
     cycles = raw.get('cycles') or []
     return dict(size=str(m['size']), name=name, source=source, scale=scale, profile=str(m['profile']),
                 placement=str(m.get('placement','default')), ranks=int(m['ranks']), steps=int(m['steps']),
-                reuse=int(m['reuse']), sha=str(m.get('sha256',''))[:12], vals=values, probes=p,
+                reuse=int(m['reuse']), sha=str(m['sha256']), profile_sha=str(m.get('profile_sha256','')),
+                vals=values, probes=p, interface=interface(prefix,path.with_name(prefix+'.json')),
                 duration=window_time(path.with_name(prefix+'-sol.csv'),int(m['steps'])),
                 errors=fields(path.with_name(prefix+'.json')),
                 config=configuration(path.with_name(prefix+'-opts.json')),
@@ -190,12 +213,22 @@ def read_levels(aux):
 
 def build(results, aux, out):
     paths = sorted([*results.glob('*-data.json'),*results.glob('*-prod.json')])
-    # Do not load any failed, incomplete or unpaired metadata as a timing run.
-    paths = [t for t in paths if not t.with_name(t.stem.rsplit('-',1)[0]+'-partial.json').exists()]
-    if not paths:
+    partial = {t.name.removesuffix('-partial.json') for t in results.glob('*-partial.json')}
+    runs = []
+    excluded = len(partial)
+    for path in paths:
+        if path.stem.rsplit('-',1)[0] in partial:
+            continue
+        try:
+            runs.append(read_run(path))
+        except (ValueError,KeyError,TypeError) as err:
+            print(f'Excluded {path.name}: {err}')
+            excluded += 1
+    if not runs:
         raise ValueError(f'no result records in {results}')
-    runs = [read_run(path) for path in paths]
-    states = dict(runs=runs,levels=read_levels(aux))
+    manifest = results/'baseline.txt'
+    base = manifest.read_text(encoding='utf8').split() if manifest.is_file() else []
+    states = dict(runs=runs,levels=read_levels(aux),excluded=excluded,baseline=base[0] if base else '')
     payload = json.dumps(states,ensure_ascii=False,allow_nan=False,separators=(',',':'))
     out.parent.mkdir(parents=True,exist_ok=True)
     html = PAGE.replace('/*SCRIPT*/',SCRIPT).replace('/*JSON*/',payload.replace('<',r'\u003c'))
@@ -386,7 +419,7 @@ const buckets=new Map();
 for(const [idx,r] of runs.entries()){
   r.idx=idx;
   r.win=r.source+'-'+r.steps+(r.scale?'-scale':'');
-  const key=JSON.stringify([r.size,r.win,r.ranks,r.profile,r.reuse,r.placement]);
+  const key=JSON.stringify([r.size,r.win,r.ranks,r.profile,r.reuse,r.placement,r.sha,r.profile_sha]);
   if(!buckets.has(key))buckets.set(key,[]);
   buckets.get(key).push(r);
 }
@@ -404,7 +437,19 @@ function shortConfig(r){
   if(c['结构校正'])list.push(c['结构校正']+' '+(c['粗空间秩上限']||''));
   return list.length?' · '+list.join(' / '):'';
 }
-const label=r=>r.profile+shortConfig(r)+' · 复用 '+r.reuse+(r.placement==='default'?'':' · '+r.placement);
+function abbrev(value,digests){
+  if(!value)return '—';
+  let n=8;
+  while(n<value.length&&digests.some(x=>x!==value&&x.startsWith(value.slice(0,n))))++n;
+  return value.slice(0,n);
+}
+const binaries=unique(runs.map(x=>x.sha));
+for(const r of runs){
+  const same=runs.filter(x=>x.win===r.win&&x.profile===r.profile&&x.size===r.size&&x.sha===r.sha&&x.reuse===r.reuse&&x.ranks===r.ranks&&x.placement===r.placement);
+  const signatures=unique(same.map(x=>x.profile_sha||''));
+  r.signature=abbrev(r.sha,binaries)+(signatures.length>1?' / 配置 '+abbrev(r.profile_sha,signatures):'');
+}
+const label=r=>r.profile+shortConfig(r)+' · 复用 '+r.reuse+' · '+r.placement+' · '+runs[r.idx].signature;
 const windowLabel=r=>modes[r.source]+' · '+r.steps+' 步'+(r.scale?' · 扩展':'');
 const trial=r=>label(r)+' / '+r.name+' · '+r.steps+' 步 · '+r.ranks+' 秩';
 const options=rs=>rs.map(r=>[r.idx,trial(r)]);
@@ -414,18 +459,23 @@ function priority(r){
   if(r.name==='ref'||r.name==='sref'||r.name==='ref500')return 2;
   return 3;
 }
-const byRef=(a,b)=>priority(a)-priority(b)||a.profile.localeCompare(b.profile);
+const byRef=(a,b)=>priority(a)-priority(b)||
+  Number(b.placement==='default')-Number(a.placement==='default')||
+  Number(b.sha===data.baseline)-Number(a.sha===data.baseline)||
+  (b.n||1)-(a.n||1)||a.profile.localeCompare(b.profile);
 let pool=[],local=[],aa,bb,diagnostics=[],activeLevels=[],scaleSets=[];
 function setup(){
   const sizes=unique(runs.map(r=>r.size)).sort((a,b)=>Number(b)-Number(a));
   select('mesh',sizes.map(s=>[s,grids[s]||s]),sizes[0]);
-  $('headline').textContent=runs.length+' 轮独立计算　·　'+runs.filter(r=>r.source==='prod').length+' 轮生产计时　·　'+runs.filter(r=>r.steps>=200).length+' 轮至少 200 步';
+  const prod=runs.filter(r=>r.source==='prod'&&!r.scale).length,scale=runs.filter(r=>r.scale).length;
+  $('headline').textContent=runs.length+' 轮有效计算　·　'+prod+' 轮生产计时　·　'+(runs.length-prod-scale)+' 轮诊断　·　'+scale+' 轮扩展试验'+
+    (data.excluded?'　·　已排除 '+data.excluded+' 份不完整或未通过的记录':'');
   meshChanged();
 }
 function meshChanged(){
   local=runs.filter(r=>r.size===$('mesh').value);
   const score=r=>(r.scale?500:0)+['prod','diag','audit','mg'].indexOf(r.source)*100+(r.steps===200?0:r.steps>=500?5:20);
-  const comparable=r=>local.filter(q=>q.win===r.win&&q.ranks===r.ranks).length>1;
+  const comparable=r=>groups.filter(q=>r.size===q.size&&q.win===r.win&&q.ranks===r.ranks).length>1;
   const list=[...local].sort((a,b)=>Math.floor(score(a)/100)-Math.floor(score(b)/100)||Number(comparable(b))-Number(comparable(a))||score(a)-score(b)||b.steps-a.steps);
   select('window',unique(list.map(r=>r.win)).map(k=>[k,windowLabel(list.find(r=>r.win===k))]),list[0].win);
   windowChanged();loadLevels();loadScale();
@@ -438,7 +488,7 @@ function windowChanged(){
 function ranksChanged(){
   pool=groups.filter(g=>g.size===$('mesh').value&&g.win===$('window').value&&g.ranks===+$('ranks').value).sort(byRef);
   const entries=pool.map(g=>[g.id,label(g)+' · '+g.n+' 轮']);
-  const best=[...pool].sort((a,b)=>a.m.wall_s-b.m.wall_s);
+  const best=[...pool].sort((a,b)=>Number(b.n>=3)-Number(a.n>=3)||a.m.wall_s-b.m.wall_s);
   select('baseline',entries,pool[0].id);
   select('candidate',entries,(best.find(g=>g.id!==pool[0].id)||best[0]).id);
   compare();
@@ -448,6 +498,7 @@ function compare(){
   const a=aa.m,b=bb.m;
   const gap=Math.max(aa.lo,bb.lo)<=Math.min(aa.hi,bb.hi);
   let msg=aa.id===bb.id?'当前两列为同一个方案。':aa.source!=='prod'?'当前为诊断轮，计时包含监测开销。不可直接用于生产排名。':
+    aa.scale||aa.steps<200?'该窗口用于筛选或并行扩展，不计入正式的长时程比较。':
     Math.min(aa.n,bb.n)<3?'独立轮数不足三轮，暂不判断稳定提速。':
     gap?'两组用时范围重叠，当前实测表现接近。':'两组用时范围未重叠。差异按各自独立重复的均值计算。';
   const costs=x=>ratio(x.ksp_solve_s*1000,x.ksp);
@@ -464,7 +515,11 @@ function compare(){
   const counts=[['线性修正',a.snes,b.snes],['外层迭代',a.ksp,b.ksp],['迭代 / 修正',ratio(a.ksp,a.snes),ratio(b.ksp,b.snes)],['毫秒 / 迭代',costs(a),costs(b)]];
   text+='<div>'+table(['迭代成本', 'A','B','B / A 变化'],counts.map(([l,x,y])=>[l,nice(x),nice(y),change(x,y)]));
   const d1=(b.ksp-a.ksp)*costs(a)/1000,d2=b.ksp*(costs(b)-costs(a))/1000;
-  if(ok(costs(a))&&ok(costs(b)))text+=note('以 A 的平均单次成本计算，迭代次数变化贡献 '+num(d1)+' s。按 B 的次数计算，单次成本变化贡献 '+num(d2)+' s。二者合计对应 KSP 求解时间差。');
+  if(ok(costs(a))&&ok(costs(b))){
+    text+=note('以 A 的平均单次成本计算，迭代次数变化贡献 '+num(d1)+' s。按 B 的次数计算，单次成本变化贡献 '+num(d2)+' s。二者合计对应 KSP 求解时间差。');
+    if(a.ksp_solve_s>0)text+=stacks([['相对 A 的迭代次数',A],['相对 A 的每次成本',B]],
+      [['次数',[100*b.ksp/a.ksp,0]],['成本',[0,100*costs(b)/costs(a)]]],'%');
+  }
   const dt=unique(vals([...aa.reps,...bb.reps].map(r=>r.duration)));
   const timeRange=dt.length?'接受步时长合计 '+dt.join(' / ')+' s。':'本批未附完整物理时程。';
   text+='</div></div>'+note('每轮 '+aa.steps+' 步。'+timeRange+'每轮从初值重新推进。');
@@ -484,7 +539,17 @@ function ranking(){
   const key=$('order').value||'wall_s';
   const list=[...pool].sort((x,y)=>x.m[key]-y.m[key]);
   const point=g=>[g.m.peak_rss_gib,g.m.wall_s,label(g)+' · '+num(g.m.peak_rss_gib)+' GiB · '+num(g.m.wall_s)+' s',g.id];
-  let text=note('按同一口径排序。点击图中圆点或表格中的方案名切换候选 B。标准差为样本标准差。');
+  let text=note('按同一口径排序。点击图中圆点或表格中的方案名切换候选 B。标准差为样本标准差。每组使用同一程序、配置、布局与复用上限。');
+  if(aa.source==='prod'&&!aa.scale&&aa.steps>=200){
+    const formal=list.filter(g=>g.n>=3);
+    if(!formal.length)text+=callout('还没有配置达到三轮长时程计时，表中仅展示已完成的样本。');
+    else{
+      const fastest=[...formal].sort((x,y)=>x.m.wall_s-y.m.wall_s)[0];
+      const close=formal.filter(g=>g!==fastest&&g.lo<=fastest.hi&&g.hi>=fastest.lo);
+      text+=callout('至少三轮的配置中，整体均值最低为 '+esc(label(fastest))+'，用时 '+num(fastest.m.wall_s)+' s。'+
+        (close.length?'另有 '+close.length+' 个配置的耗时范围与之重叠。':formal.length===1?'目前仅这一组达到三轮。':''));
+    }
+  }
   text+=plot([['其他方案','#99b3bb',list.filter(g=>g!==aa&&g!==bb).map(point)],['对照 A',A,[point(aa)]],['候选 B',B,[point(bb)]]],
     '峰值 RSS 合计均值 · GiB','整体求解均值 · s',true);
   text+=table(['方案与复用上限','轮次','均值 s','中位数','最小','最大','标准差','线性 s','迭代数','RSS GiB'],
@@ -498,7 +563,8 @@ function ranking(){
 }
 function accuracy(){
   const labels=unique([...aa.reps,...bb.reps].flatMap(r=>Object.keys(r.errors)));
-  const record=g=>g.reps.map(r=>esc(r.name)+' · '+esc(r.sha)).join('，');
+  const record=g=>g.reps.map(r=>esc(r.name)).join('，')+'　程序 SHA-256 '+esc(g.sha)+
+    (g.profile_sha?'　配置 SHA-256 '+esc(g.profile_sha):'');
   let text=note('A　'+record(aa))+note('B　'+record(bb));
   text+=table(['验收记录','A','B'],[['最大真残差 / 验收阈值',...[aa,bb].map(g=>num(extrema(g.reps.map(r=>r.vals.max_residual_ratio)),8))],
     ['有差异文件的轮数',...[aa,bb].map(g=>g.reps.filter(r=>Object.keys(r.errors).length).length+' / '+g.n)]]);
@@ -507,10 +573,18 @@ function accuracy(){
     text+=note('显示各自相对同网格参考计算的最坏差异，不能作为 A 与 B 的直接场差。质量残差、通量、压力面及平衡记录来自全历程，其余为末场。参考量近零时优先看绝对差。');
     text+=table(['量','A 相对 L2','B 相对 L2','A 最大绝对差','B 最大绝对差','B 最大相对差','B 近零处绝对差'],labels.map(k=>[esc(k),worst(aa,k,0),worst(bb,k,0),worst(aa,k,1),worst(bb,k,1),worst(bb,k,3),worst(bb,k,4)]));
   }else text+=noRecords('所选记录未附同窗口末场差异文件');
+  const gapLabels={displacement:'界面位移最大差',velocity:'流固速度最大差',mesh_velocity:'网格与结构速度最大差',
+    net_l2:'界面合力残量 L2',normalized:'归一化合力残量'};
+  const peak=(g,k)=>extrema(vals(g.reps.map(r=>r.interface?.[k])));
+  const gaps=Object.keys(gapLabels).filter(k=>[aa,bb].some(g=>ok(peak(g,k))));
+  if(gaps.length){
+    text+='<h3>界面连续性与作用平衡</h3>'+table(['独立核验','A','B'],gaps.map(k=>[gapLabels[k],sci(peak(aa,k)),sci(peak(bb,k))]));
+    text+=note('连续性在末场共用活动节点核对，力残量含约束反力，按各轮观测最大值统计。');
+  }
   html('fieldBody',text);
 }
 
-const byMatch=(r,g)=>r.profile===g.profile&&r.reuse===g.reuse&&r.ranks===g.ranks&&r.placement===g.placement;
+const byMatch=(r,g)=>r.profile===g.profile&&r.reuse===g.reuse&&r.ranks===g.ranks&&r.placement===g.placement&&r.sha===g.sha;
 function loadBlocks(){
   diagnostics=local.filter(r=>!r.scale&&r.vals.outer_traced&&r.source!=='prod').sort(byRef);
   const key=r=>r.win+'/'+r.ranks;
@@ -668,7 +742,7 @@ function showLevels(){
 function loadScale(){
   const map=new Map();
   for(const g of groups.filter(x=>x.scale&&x.size===$('mesh').value)){
-    const key=JSON.stringify([g.profile,g.reuse,g.steps,g.source,g.placement]);
+    const key=JSON.stringify([g.profile,g.reuse,g.steps,g.source,g.placement,g.sha,g.profile_sha]);
     if(!map.has(key))map.set(key,[]);
     map.get(key).push(g);
   }

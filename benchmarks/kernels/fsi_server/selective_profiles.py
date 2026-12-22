@@ -14,6 +14,12 @@ def profiles(size):
                     eon_solid_refresh_interval=s, eon_ale_refresh_interval=a,
                     eon_refresh_report='true')
     yield 'base', ref
+    for threads in (2,4):
+        yield 'omp'+str(threads),opts(eon_icc_threads=threads)
+    for step in (12,24,48,96):
+        yield 'probe'+str(step),schedule(step,.01,limit=192)
+    for step in (48,96,144,240):
+        yield 'split'+str(step),schedule(48,s=step,a=step)
     for n in (32,128,512):
         yield 'cut'+str(n),opts(fieldsplit_fluid_fieldsplit_pressure_pc_hypre_boomeramg_max_coarse_size=n)
         yield 'sor'+str(n),opts(fieldsplit_fluid_fieldsplit_pressure_pc_hypre_boomeramg_max_coarse_size=n,
