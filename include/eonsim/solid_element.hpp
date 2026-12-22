@@ -63,17 +63,15 @@ SolidElement solid_element(const Tet4Geometry& geometry,const SolidParameters& p
 /** Exact derivative of the same solid residual in one supplied direction.
  * Static state is displacement; dynamic state is velocity, with the same
  * displacement_dt/dt chain and consistent mass as solid_element. Accepted
- * displacement enters the Neo-Hookean deformation, while accepted velocity
- * drops out of its derivative. No residual, energy, material tangent or element
- * tangent is formed. Geometry and history are read-only. Nonfinite actions are
- * rejected; Neo-Hookean deformation-gradient and Jacobian checks retain the
- * same fatal/recoverable distinction as the assembled kernel.
+ * displacement enters the finite deformation. Accepted velocity drops out
+ * of its derivative. No dense material or element tangent is formed. Geometry
+ * and history are read-only. Invalid Jacobians are recoverable trial failures.
  */
 Tet4Vector::State<double> solid_element_action(const Tet4Geometry& geometry,const SolidParameters& p,
     const Tet4Vector::State<double>& state,const Tet4Vector::State<double>& direction,
     const Tet4Vector::State<double>& old_displacement);
-/** Frozen material/geometry quadrature data: inverse deformation gradient,
- * Lamé coefficients, time chain and mass; no 9x9 or 12x12 tangent is retained.
+/** Frozen geometry, constitutive data, time chain and mass.
+ * No 9x9 or 12x12 tangent is retained.
  * Rebuild at every Newton state/time/history change. The linear material uses
  * F^-T=I and the equivalent directional expression. No material history writes.
  */
@@ -81,19 +79,21 @@ struct SolidElementLinearization {
     std::array<double,27> coefficients{};
     // The split nHK laws (M94, ST91 and QUAD) couple contractions with F and F^-T.
     Space3::Tensor<double> weighted_deformation{};
-    bool m94=false;
-    // Passive laws use the last nine coefficients for grad(d). Copy the
-    // material only on freeze so direct actions never borrow mutable history.
+    // Slots 17..25 hold grad(d) for the general laws, F^-T otherwise.
     SolidLaw law=SolidLaw::linear;
     std::shared_ptr<const SolidCoefficients> material;
 };
+/// Copy borrowed coefficients unless the caller supplies the same immutable
+/// snapshot as p.coefficients for sharing between cells of a uniform wall.
 SolidElementLinearization solid_prepare_action(const Tet4Geometry& geometry,const SolidParameters& p,
-    const Tet4Vector::State<double>& state,const Tet4Vector::State<double>& old_displacement);
+    const Tet4Vector::State<double>& state,const Tet4Vector::State<double>& old_displacement,
+    const std::shared_ptr<const SolidCoefficients>& snapshot={});
 Tet4Vector::State<double> solid_element_action(const SolidElementLinearization& data,const Tet4Vector::State<double>& direction);
 /// dR_internal/dYoung at fixed Poisson ratio and fixed dimensional material coefficients.
 Tet4Vector::State<double> solid_young_derivative(const Tet4Geometry& geometry,double poisson,
     SolidLaw law,const SolidCoefficients& coefficients,const Tet4Vector::State<double>& displacement);
-/// SoA arithmetic on 1..4 independent cells; output must not alias directions.
+/// 1..4 independent cells. Linear/nHK batches use SoA, other batches use
+/// individual directional derivatives. Output must not alias directions.
 void solid_element_action_batch(const SolidElementLinearization* const* data,
     const Tet4Vector::State<double>* directions,Tet4Vector::State<double>* result,std::size_t count);
 }

@@ -16,7 +16,7 @@ struct Kinematics {
     bool small_gradient=false;
 };
 Kinematics kinematics(const Space3::Tensor<double>& F,const Space3::Tensor<double>* gradient,double E,double nu) {
-    if(!(E>0 && nu>-1 && nu<.5) || !std::isfinite(E+nu)) throw std::runtime_error("Invalid Neo-Hookean material");
+    if(!(E>0 && nu>-1 && nu<.5) || !std::isfinite(E+nu)) throw std::runtime_error("Invalid hyperelastic Young modulus or Poisson ratio");
     for(double value:F) if(!std::isfinite(value)) throw std::runtime_error("Nonfinite deformation gradient");
     Kinematics r;
     r.small_gradient=gradient&&std::all_of(gradient->begin(),gradient->end(),
@@ -58,21 +58,46 @@ SolidPiola evaluate_piola(const Space3::Tensor<double>& F,double E,double nu,
     const Space3::Tensor<double>* gradient,HyperelasticResponse* response,bool compute_tangent,
     M94TangentFactors* factors,SolidLaw law);
 
+SolidLaw split_matrix_law(VolumeLaw volume) {
+    switch(volume) {
+    case VolumeLaw::quad: return SolidLaw::nhk_quad;
+    case VolumeLaw::m94: return SolidLaw::nhk_m94;
+    case VolumeLaw::st91: return SolidLaw::nhk_st91;
+    }
+    throw std::invalid_argument("Invalid solid volume law");
+}
+
+// Keep the pure dilation derivatives separate. The optimized nHK factors
+// also contain the derivative of the isochoric projection.
+struct Dilation {
+    double pressure,tangent; // J U'(J), d(J U'(J))/d(log J)
+};
+Dilation dilation(const Kinematics& k,double bulk,SolidLaw law) {
+    const double J=k.jacobian,v=k.volume_change;
+    switch(law) {
+    case SolidLaw::nhk_m94: return {bulk*v,bulk*J};
+    case SolidLaw::nhk_st91: return {.5*bulk*v*(J+1),bulk*J*J};
+    case SolidLaw::nhk_quad: return {bulk*J*v,bulk*J*(2*J-1)};
+    default: throw std::invalid_argument("Expected a split Neo-Hookean solid law");
+    }
+}
+double log_remainder(double v,double logJ) {
+    return std::abs(v)<1e-4?v*v*(.5+v*(-1./3+v*(.25+v*(-.2+v/6)))):v-logJ;
+}
+double dilation_energy(const Kinematics& k,double bulk,SolidLaw law) {
+    const double v=k.volume_change;
+    if(law==SolidLaw::nhk_quad) return .5*bulk*v*v;
+    const double remainder=log_remainder(v,k.logJ);
+    if(law==SolidLaw::nhk_st91) return .5*bulk*(remainder+.5*v*v);
+    return bulk*remainder;
+}
+
 SplitWeights split_weights(const Kinematics& k,double young,double poisson,double mu,SolidLaw law) {
     constexpr double exponent=-2./Space3::dimension;
     const double bulk=young/(3*(1-2*poisson)), scale=std::exp(exponent*k.logJ);
     const double shear=mu*scale, mean=shear*k.invariant/Space3::dimension;
-    // For dilation energy U(J), pressure is J U'(J), and the tangent is
-    // J d(pressure)/dJ. Keep J-1 from H when J itself rounds to unity.
-    const double J=k.jacobian, v=k.volume_change;
-    double pressure,tangent;
-    switch(law) {
-    case SolidLaw::nhk_m94: pressure=bulk*v; tangent=bulk*J; break;
-    case SolidLaw::nhk_st91: pressure=.5*bulk*v*(J+1); tangent=bulk*J*J; break;
-    case SolidLaw::nhk_quad: pressure=bulk*J*v; tangent=bulk*J*(2*J-1); break;
-    default: throw std::invalid_argument("Expected a split Neo-Hookean solid law");
-    }
-    return {bulk,pressure,scale,shear,pressure-mean,tangent-exponent*mean,exponent*shear};
+    const auto d=dilation(k,bulk,law);
+    return {bulk,d.pressure,scale,shear,d.pressure-mean,d.tangent-exponent*mean,exponent*shear};
 }
 
 HyperelasticResponse neo_hookean_response(const Space3::Tensor<double>& F,double E,double nu,
@@ -106,9 +131,7 @@ SolidPiola evaluate_piola(const Space3::Tensor<double>& F,double E,double nu,
     Space3::Tensor<double> stress_factor{};
     if(!gradient && small_gradient) {
         // tr(H) - log J = (J-1 - log J) - (J-1 - tr(H)).
-        const double v=volume_change;
-        const double remainder=std::abs(v)<1e-4
-            ? v*v*(.5+v*(-1./3+v*(.25+v*(-.2+v/6)))) : v-logJ;
+        const double remainder=log_remainder(volume_change,logJ);
         double norm2=0;
         for(double h:H) norm2+=h*h;
         r.energy=mu*(.5*norm2-nonlinear_volume+remainder)+.5*lambda*logJ*logJ;
@@ -123,14 +146,10 @@ SolidPiola evaluate_piola(const Space3::Tensor<double>& F,double E,double nu,
         constexpr double exponent=-2.0/Space3::dimension;
         const auto w=split_weights(kinematics_data,E,nu,mu,law);
         const auto pressure=w.pressure;
-        const auto dilation_energy=[&](double remainder) {
-            if(law==SolidLaw::nhk_st91) return .5*w.bulk*(remainder+.5*volume_change*volume_change);
-            if(law==SolidLaw::nhk_quad) return .5*w.bulk*volume_change*volume_change;
-            return w.bulk*remainder;
-        };
+        const double volume_energy=dilation_energy(kinematics_data,w.bulk,law);
         shear=w.shear; inverse_weight=w.inverse_weight; volume_tangent=w.volume_tangent; cross_tangent=w.cross_tangent;
         if(!small_gradient) {
-            r.energy=.5*mu*(w.isochoric_scale*invariant-Space3::dimension)+dilation_energy(volume_change-logJ);
+            r.energy=.5*mu*(w.isochoric_scale*invariant-Space3::dimension)+volume_energy;
         } else {
             const auto& h=*gradient;
             double trace=0,squared_gradient=0;
@@ -146,13 +165,11 @@ SolidPiola evaluate_piola(const Space3::Tensor<double>& F,double E,double nu,
             for(int i=0;i<3;++i) stress_factor[4*i]+=pressure-shear*trace/3;
             const double v=volume_change;
             double power_remainder=std::expm1(-exponent*logJ)+exponent*v;
-            double dilation_remainder=v-logJ;
             if(std::abs(v)<1e-4) {
                 // Cancel the constant and linear terms analytically near J=1.
                 power_remainder=v*v*(-1./9+v*(4./81+v*(-7./243+v*14./729)));
-                dilation_remainder=v*v*(.5+v*(-1./3+v*(.25+v*(-.2+v/6))));
             }
-            r.energy=.5*shear*(squared_gradient-2*nonlinear_volume-3*power_remainder)+dilation_energy(dilation_remainder);
+            r.energy=.5*shear*(squared_gradient-2*nonlinear_volume-3*power_remainder)+volume_energy;
         }
     }
     for(int i=0;i<Space3::dimension;++i) for(int J=0;J<Space3::dimension;++J) {
@@ -380,28 +397,23 @@ template<class S> Matrix<S> passive_piola(const Matrix<S>& h,const Kinematics& k
             energy+=.5*bulk*k.logJ*k.logJ;
         }
     } else {
-        const auto volume=p.volume==VolumeLaw::quad?SolidLaw::nhk_quad:
-            p.volume==VolumeLaw::m94?SolidLaw::nhk_m94:SolidLaw::nhk_st91;
-        // The isochoric derivative is carried by the dual lanes, so the
-        // volume factor must exclude the nHK shear contribution.
-        const auto w=split_weights(k,young,nu,0.,volume);
-        pressure=lift(w.pressure,w.volume_tangent,logJ);
-        const double v=k.volume_change;
-        const double remainder=std::abs(v)<1e-4 ?
-            v*v*(.5+v*(-1./3+v*(.25+v*(-.2+v/6)))):v-k.logJ;
-        energy+=p.volume==VolumeLaw::quad?.5*bulk*v*v:
-            p.volume==VolumeLaw::m94?bulk*remainder:.5*bulk*(remainder+.5*v*v);
-        const S scale=lift(w.isochoric_scale,(-2./3)*w.isochoric_scale,logJ);
+        const auto volume=split_matrix_law(p.volume);
+        const auto d=dilation(k,bulk,volume);
+        pressure=lift(d.pressure,d.tangent,logJ);
+        energy+=dilation_energy(k,bulk,volume);
+        const S scale=exponential((-2./3)*logJ);
         Matrix<S> bar{},iso{};
         for(int i=0;i<9;++i) bar[i]=scale*strain[i];
         for(int i=0;i<3;++i) bar[4*i]+=exponential_minus_one((-2./3)*logJ);
         S tr_bar=trace(bar);
-        if(k.small_gradient) {
-            double norm=0;
-            for(const S& entry:h) norm+=primal(entry)*primal(entry);
-            const double rem=std::abs(v)<1e-4 ?
-                v*v*(-1./9+v*(4./81+v*(-7./243+v*14./729))):std::expm1((2./3)*k.logJ)-(2./3)*v;
-            tr_bar=lift(w.isochoric_scale*(norm-2*k.nonlinear_volume-3*rem),1.,tr_bar);
+        // det(I+B)=1 for B=Cbar-I. Recover the trace from the quadratic
+        // minors and determinant near rotations, even for large rotations
+        // where grad(d) is not small. Its differential remains tr(dB).
+        Tensor b{};
+        for(int i=0;i<9;++i) b[i]=primal(bar[i]);
+        if(std::all_of(b.begin(),b.end(),[](double value){return std::abs(value)<.5;})) {
+            const double minors=(b[0]*b[4]-b[1]*b[3])+(b[0]*b[8]-b[2]*b[6])+(b[4]*b[8]-b[5]*b[7]);
+            tr_bar=lift(-minors-determinant(b),1.,tr_bar);
         }
         S isotropic{};
         tissue_stress(law,p,strain,bar,tr_bar,mu,energy,isotropic,iso,full);
@@ -453,6 +465,7 @@ HyperelasticResponse passive_solid_from_gradient(const Tensor& h,double young,do
     } else r.first_piola=passive_piola(h,k,young,nu,law,p,r.energy);
     for(int i=0;i<3;++i) for(int j=0;j<3;++j) for(int t=0;t<3;++t)
         r.cauchy[3*i+j]+=r.first_piola[3*i+t]*F[3*j+t]/r.jacobian;
+    for(double value:r.cauchy) if(!std::isfinite(value)) throw StepRejected("Nonfinite solid Cauchy stress");
     return r;
 }
 
@@ -467,13 +480,12 @@ Tensor passive_young_piola(const Tensor& h,double nu,SolidLaw law,const SolidCoe
     if(!uses_solid_coefficients(law)) throw std::invalid_argument("Expected a parameterized solid law");
     Tensor F;
     const auto k=passive_kinematics(h,F,1.,nu,law,p);
-    const auto volume=p.volume==VolumeLaw::quad?SolidLaw::nhk_quad:
-        p.volume==VolumeLaw::m94?SolidLaw::nhk_m94:SolidLaw::nhk_st91;
+    const auto volume=split_matrix_law(p.volume);
     // HGO also has a Neo-Hookean ground matrix. All other coefficients
     // are dimensional inputs, independent of E at fixed Poisson ratio.
     if(law==SolidLaw::hgo || law==SolidLaw::hgo_ma)
         return neo_hookean_piola(h,1.,nu,volume,nullptr).first_piola;
-    const double pressure=split_weights(k,1.,nu,0.,volume).pressure;
+    const double pressure=dilation(k,1./(3*(1-2*nu)),volume).pressure;
     auto result=k.inverse_transpose;
     for(auto& value:result) value*=pressure;
     return result;

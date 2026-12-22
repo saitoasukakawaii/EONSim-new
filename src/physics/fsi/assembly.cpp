@@ -422,6 +422,9 @@ void FsiStepAssembly<Elastic>::prepare_action(const std::vector<double>& x) {
     // Only the uncached action needs an expanded state after this callback.
     auto& frozen=options.partial_assembly?workspace.assembly_state:workspace.action_state;
     expand_into(x,frozen);
+    // Dimensional coefficients and directions are uniform even when E varies.
+    const auto material=options.partial_assembly && uses_solid_coefficients(f.solid_law)
+        ?std::make_shared<const SolidCoefficients>(f.solid_coefficients):nullptr;
     if(options.partial_assembly) for(std::size_t e=0;e<mesh.cells.size();++e) {
         if(fluid_cell[e]) {
             Tet4Ale::State<double> state{};
@@ -438,7 +441,8 @@ void FsiStepAssembly<Elastic>::prepare_action(const std::vector<double>& x) {
                 dn[Tet4Vector::dof(a,c)]=reference_d[Tet4Vector::dof(node,c)];
             }
             workspace.solid_action_cache[workspace.solid_cache_slot[e]]=solid_prepare_action(solid_geometry[e],
-                {cell_young(e,f.young),f.poisson,f.solid_density,solid_dt,f.solid_law,mesh_dt,&f.solid_coefficients},state,gradient_reference(e,state,dn));
+                {cell_young(e,f.young),f.poisson,f.solid_density,solid_dt,f.solid_law,mesh_dt,material.get()},
+                state,gradient_reference(e,state,dn),material);
             ++workspace.prepared_action_cells;
         }
     }
@@ -561,7 +565,10 @@ void FsiStepAssembly<Elastic>::action_phase(const std::vector<double>& direction
         if(options.partial_assembly) {
             if(options.action_simd) {
                 if(nf) {fsi_element_action_batch(fluid_caches.data(),fluid_directions.data(),fluid_responses.data(),nf);++workspace.simd_action_batches;}
-                if(ns) {solid_element_action_batch(solid_caches.data(),solid_directions.data(),solid_responses.data(),ns);++workspace.simd_action_batches;}
+                if(ns) {
+                    solid_element_action_batch(solid_caches.data(),solid_directions.data(),solid_responses.data(),ns);
+                    if(!is_passive_solid(f.solid_law)) ++workspace.simd_action_batches;
+                }
             } else {
                 for(std::size_t lane=0;lane<nf;++lane) fluid_responses[lane]=fsi_element_action(*fluid_caches[lane],fluid_directions[lane]);
                 for(std::size_t lane=0;lane<ns;++lane) solid_responses[lane]=solid_element_action(*solid_caches[lane],solid_directions[lane]);

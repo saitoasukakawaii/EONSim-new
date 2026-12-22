@@ -133,7 +133,7 @@ FsiExecutionOptions read_fsi_execution(MPI_Comm comm,const MeshPartition& mesh,c
     MPI_Bcast(reference.data(),static_cast<int>(reference.size()),MPI_DOUBLE,0,comm);
     int differ=reference!=time;
     MPI_Allreduce(MPI_IN_PLACE,&differ,1,MPI_INT,MPI_MAX,comm);
-    if(differ) throw std::runtime_error("FSI time controls differ between ranks");
+    if(differ) throw std::runtime_error("FSI time controls differ between ranks or solid coefficients differ");
     if(o.power_audit_step< -1)
         throw std::runtime_error("-fsi_power_audit_step must agree on all ranks (-1 all, 0 off, positive accepted step)");
     if(o.power_audit_step&&(!f.elastic||mesh.reference_projection))

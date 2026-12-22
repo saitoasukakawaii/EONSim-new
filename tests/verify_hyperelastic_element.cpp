@@ -198,6 +198,21 @@ void verify_svfsi_samples() {
     m.sheet={-.6,.8,0};
     check(SolidLaw::guccione,191.7371110905008,52.98900660400359,-25.90667606610397);
 
+    // A rigid rotation can have a large displacement gradient. Do not
+    // amplify O(epsilon) trace cancellation by the material stiffness.
+    m.c1=1.8e8; m.c2=6.e7;
+    for(double angle:{.8,1.2,2.1}) {
+        const double c=std::cos(angle),s=std::sin(angle);
+        const auto rigid=passive_solid({c,-s,0,s,c,0,0,0,1},1.2e9,.25,SolidLaw::mooney_rivlin,m);
+        if(!(std::abs(rigid.energy)<1.e-18)) throw std::runtime_error("Spurious rigid rotation energy");
+    }
+    // Along H11=t the linearized modulus is lambda+2mu=1440.
+    m.c1=180; m.c2=60;
+    constexpr double t=1.e-18;
+    const auto tiny=passive_solid_from_gradient({t,0,0,0,0,0,0,0,0},1200,.25,SolidLaw::mooney_rivlin,m,true);
+    if(!(std::abs(tiny.energy/(t*t)-720)<1.e-10 && std::abs(tiny.first_piola[0]/t-1440)<1.e-10))
+        throw std::runtime_error("Lost sub-roundoff strain in Mooney-Rivlin response");
+
     // c1=mu/2 and c2=0 must recover the complete split nHK Hessian.
     m.c1=240; m.c2=0;
     for(auto volume:{VolumeLaw::st91,VolumeLaw::m94,VolumeLaw::quad}) {

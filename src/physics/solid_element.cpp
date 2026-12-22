@@ -190,7 +190,10 @@ void validate_cached_solid_action(const Tet4Vector::State<double>& values) {
 }
 
 SolidElementLinearization solid_prepare_action(const Tet4Geometry& g,const SolidParameters& p,
-    const Tet4Vector::State<double>& x,const Tet4Vector::State<double>& dn) {
+    const Tet4Vector::State<double>& x,const Tet4Vector::State<double>& dn,
+    const std::shared_ptr<const SolidCoefficients>& snapshot) {
+    if(snapshot && snapshot.get()!=p.coefficients)
+        throw std::invalid_argument("Solid snapshot differs from trial material");
     if(!(p.young>0&&p.poisson>-1&&p.poisson<.5&&p.density>0&&p.dt>=0&&p.displacement_dt>=0)||
         !std::isfinite(p.young+p.poisson+p.density+p.dt+p.displacement_dt)) throw std::runtime_error("Invalid solid material/time parameters");
     if(!(g.volume>0)||!std::isfinite(g.volume)) throw std::runtime_error("Invalid solid reference volume");
@@ -212,13 +215,12 @@ SolidElementLinearization solid_prepare_action(const Tet4Geometry& g,const Solid
             std::copy(F.begin(),F.end(),c.begin()+17);
             c[13]=p.young; c[14]=p.poisson;
             if(uses_solid_coefficients(p.law))
-                out.material=std::make_shared<const SolidCoefficients>(p.material());
+                out.material=snapshot?snapshot:std::make_shared<const SolidCoefficients>(p.material());
         } else if(is_split_nhk(p.law)) {
             const auto material=split_nhk_tangent_factors(F,p.young,p.poisson,p.law);
             std::copy(material.inverse_transpose.begin(),material.inverse_transpose.end(),c.begin()+17);
             c[13]=material.shear; c[14]=material.volume_tangent; c[26]=material.inverse_weight;
             out.weighted_deformation=material.weighted_deformation;
-            out.m94=true;
         } else {
             if(p.law!=SolidLaw::neo_hookean) throw std::invalid_argument("Unknown solid material");
             for(int i=0;i<3;++i) F[3*i+i]+=1.;
@@ -252,7 +254,7 @@ Tet4Vector::State<double> solid_element_action(const SolidElementLinearization& 
         validate_cached_solid_action(out);
         return out;
     }
-    const auto out=cached_solid_action(cache.coefficients,direction,cache.m94?&cache.weighted_deformation:nullptr);
+    const auto out=cached_solid_action(cache.coefficients,direction,is_split_nhk(cache.law)?&cache.weighted_deformation:nullptr);
     validate_cached_solid_action(out);
     return out;
 }
@@ -273,13 +275,13 @@ void solid_element_action_batch(const SolidElementLinearization* const* data,con
         for(std::size_t i=0;i<direction.size();++i) direction[i].values[lane]=lane<count?directions[lane][i]:0.;
     }
     Space3::Tensor<ActionLanes> weighted_deformation{};
-    bool any_m94=false;
-    for(std::size_t lane=0;lane<count;++lane) if(data[lane]->m94) {
-        any_m94=true;
+    bool any_split=false;
+    for(std::size_t lane=0;lane<count;++lane) if(is_split_nhk(data[lane]->law)) {
+        any_split=true;
         for(std::size_t j=0;j<weighted_deformation.size();++j)
             weighted_deformation[j].values[lane]=data[lane]->weighted_deformation[j];
     }
-    const auto out=cached_solid_action(coefficients,direction,any_m94?&weighted_deformation:nullptr);
+    const auto out=cached_solid_action(coefficients,direction,any_split?&weighted_deformation:nullptr);
     for(std::size_t lane=0;lane<count;++lane) {
         for(std::size_t i=0;i<out.size();++i) result[lane][i]=out[i].values[lane];
         validate_cached_solid_action(result[lane]);
