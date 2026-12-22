@@ -347,6 +347,31 @@ SolidLoadControl read_solid_load_control(const YAML::Node& c)
         throw std::runtime_error("Invalid solid.load_control growth, reduction or iteration limits");
     return v;
 }
+SolidArcLength read_solid_arc_length(const YAML::Node& c)
+{
+    keys(c,{"radius","minimum_radius","maximum_radius","load_scale","growth","reduction",
+        "steps","max_retries"},"solid.arc_length");
+    SolidArcLength v;
+    try {
+        if(c["radius"]) v.radius=c["radius"].as<double>();
+        if(c["minimum_radius"]) v.minimum_radius=c["minimum_radius"].as<double>();
+        if(c["maximum_radius"]) v.maximum_radius=c["maximum_radius"].as<double>();
+        if(c["load_scale"]) v.load_scale=c["load_scale"].as<double>();
+        if(c["growth"]) v.growth=c["growth"].as<double>();
+        if(c["reduction"]) v.reduction=c["reduction"].as<double>();
+        if(c["steps"]) v.steps=c["steps"].as<int>();
+        if(c["max_retries"]) v.max_retries=c["max_retries"].as<int>();
+    } catch(const YAML::BadConversion& error) {
+        throw std::runtime_error(std::string("Invalid solid.arc_length value: ")+error.what());
+    }
+    if(!(0<v.minimum_radius&&v.minimum_radius<=v.radius&&v.radius<=v.maximum_radius&&std::isfinite(v.maximum_radius)))
+        throw std::runtime_error("solid.arc_length requires finite 0 < minimum_radius <= radius <= maximum_radius");
+    if(!(v.load_scale>0&&std::isfinite(v.load_scale)))
+        throw std::runtime_error("solid.arc_length.load_scale must be finite and positive");
+    if(!(v.growth>=1&&std::isfinite(v.growth)&&v.reduction>0&&v.reduction<1&&v.steps>0&&v.max_retries>=0))
+        throw std::runtime_error("Invalid solid.arc_length growth, reduction, steps or max_retries");
+    return v;
+}
 void fluid_boundaries(const YAML::Node& f,FluidConfig& config,bool solid=false)
 {
     const auto boundaries=f["boundaries"];
@@ -591,8 +616,17 @@ Config parse_config(const std::filesystem::path& path,const std::string& yaml)
     if(config.is(PhysicsModel::solid)) {
         const auto s=root["solid"];
         keys(s,{"mode","young","poisson","density","traction","dt","steps","material","material_parameters","boundaries","regions",
-                "load_control","matrix_free","cell_fields"},"solid");
+                "load_control","arc_length","matrix_free","cell_fields"},"solid");
         auto& v=config.solid;
+        const auto mode=s["mode"].as<std::string>();
+        if(mode!="static" && mode!="unload") throw std::runtime_error("Solid mode must be static or unload");
+        v.transient=mode=="unload";
+        if(const auto arc=s["arc_length"]) {
+            if(v.transient) throw std::runtime_error("solid.arc_length requires static mode");
+            if(s["load_control"]) throw std::runtime_error("solid.arc_length and solid.load_control are mutually exclusive");
+            if(s["steps"]) throw std::runtime_error("Use solid.arc_length.steps instead of solid.steps for arc-length continuation");
+            v.arc_length=read_solid_arc_length(arc);
+        }
         if(s["load_control"]) v.load_control=read_solid_load_control(s["load_control"]);
         if(s["matrix_free"]) v.matrix_free=s["matrix_free"].as<bool>();
         if(s["cell_fields"]) v.cell_fields=s["cell_fields"].as<bool>();
@@ -612,9 +646,6 @@ Config parse_config(const std::filesystem::path& path,const std::string& yaml)
             }
         }
         v.law=read_solid_material(s,"solid",v.coefficients);
-        const auto mode=s["mode"].as<std::string>();
-        if(mode!="static" && mode!="unload") throw std::runtime_error("Solid mode must be static or unload");
-        v.transient=mode=="unload";
         if(s["young"]) v.young=s["young"].as<double>();
         if(s["poisson"]) v.poisson=s["poisson"].as<double>();
         if(s["density"]) v.density=s["density"].as<double>();
