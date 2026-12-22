@@ -2254,12 +2254,14 @@ void verify_gcro_seed(MPI_Comm comm) {
 }
 #endif
 
-void verify_icc_levels(MPI_Comm comm) {
+void verify_icc_levels(MPI_Comm comm,bool nodes) {
     using namespace eonsim::pc_detail::packed_icc;
     // Sibling panels in a reduction tree share target rows, so a parallel
     // forward scatter would race. Add edges from the first node to higher
     // levels to cover two full tiles, one singleton and a third full tile.
-    constexpr PetscInt n=46;
+    // With 45 rows all panels are aligned triples. The extra row in the
+    // 46-row variant must cause compact packing to fall back cleanly.
+    const PetscInt n=nodes?45:46;
     PetscOwner<Mat,MatDestroy> a;
     EONSIM_PETSC(MatCreateSeqAIJ(PETSC_COMM_SELF,n,n,24,nullptr,a.put()));
     const auto set=[&](PetscInt i,PetscInt j) {
@@ -2277,7 +2279,7 @@ void verify_icc_levels(MPI_Comm comm) {
                 for(PetscInt j=27;j<33;++j) set(i,j);
                 for(PetscInt j=35;j<39;++j) set(i,j);
             }
-        } else set(i,n-1);
+        } else if(!nodes) set(i,n-1);
     }
     set(n-1,n-1);
     EONSIM_PETSC(MatAssemblyBegin(a.get(),MAT_FINAL_ASSEMBLY));
@@ -2305,6 +2307,7 @@ void verify_icc_levels(MPI_Comm comm) {
         options.set("-eon_icc_threads",std::to_string(threads));
         options.set("-eon_icc_tiles",tiles?"true":"false");
         options.set("-eon_icc_stream",stream?"true":"false");
+        options.set("-eon_icc_compact","true");
         PetscOwner<Mat,MatDestroy> factor;
         if(threads>1&&provided<MPI_THREAD_FUNNELED) {
             EONSIM_PETSC(PetscPushErrorHandler(PetscReturnErrorHandler,nullptr));
@@ -2324,13 +2327,17 @@ void verify_icc_levels(MPI_Comm comm) {
             EONSIM_PETSC(MatGetOperation(factor.get(),MATOP_SOLVE,&op));
             check(comm,ctx&&ctx->threads==threads&&op==reinterpret_cast<Operation>(solve),
                   "Packed ICC failed the native factor probe");
-            const bool padded=stream&&threads==1;
-            check(comm,ctx->tile_count==(padded?18u:(tiles&&threads==1)?3u:0u)&&
-                  ctx->padded_columns==(padded?19u:0u),
+            const bool compact=nodes&&threads==1;
+            const bool padded=(compact||stream)&&threads==1;
+            check(comm,ctx->nodal==compact&&ctx->tile_count==(padded?18u:(tiles&&threads==1)?3u:0u)&&
+                  ctx->padded_columns==(compact?2u:padded?19u:0u),
                   "ICC consecutive tiles missing or applied to a level-scheduled factor");
+            if(compact) check(comm,ctx->values.size()==9*ctx->tile_count+1&&ctx->work.size()==60,
+                              "Compact ICC did not split the factor and workspace strides");
 #ifdef _OPENMP
             check(comm,threads==1?!ctx->levels:
-                  (ctx->levels&&ctx->levels->forward.offset.size()==6&&ctx->levels->backward.offset.size()==6),
+                  (ctx->levels&&ctx->levels->forward.offset.size()==(nodes?5u:6u)&&
+                   ctx->levels->backward.offset.size()==(nodes?5u:6u)),
                   "ICC misidentified the panel graph or scheduled a serial factor");
             if(threads>1&&!omp_get_dynamic()&&omp_get_thread_limit()>=threads)
                 check(comm,ctx->levels->actual_threads==threads,"ICC probe ran with an unexpected team size");
@@ -2387,7 +2394,8 @@ void verify_packed_icc(MPI_Comm comm) {
         EONSIM_PETSC(MatGetOperation(factor,MATOP_SOLVE,&op));
         check(comm,op==reinterpret_cast<Operation>(solve),"Packed ICC was not active after factorization");
     }
-    verify_icc_levels(comm);
+    verify_icc_levels(comm,false);
+    verify_icc_levels(comm,true);
 }
 #endif
 // Row 8 is the sole trace component. Row 11 is a solid interior row on

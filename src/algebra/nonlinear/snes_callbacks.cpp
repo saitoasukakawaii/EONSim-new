@@ -237,6 +237,8 @@ PetscErrorCode jacobian(SNES snes,Vec x,Mat j,Mat p,void* pointer)
         ++c.jacobian_callbacks;
         if(c.progress) c.progress->stage("Jacobian update");
         if(c.matrix_free) {
+            if(c.pc_updates&&c.pc_updates->inspect)
+                throw std::runtime_error("-pc_trace_audit_interval requires an assembled Newton tangent");
             const bool startup=c.consume_initial_jacobian(x,p);
             const bool refresh=startup||c.jacobian_callbacks==1||c.domain_rejections||
                 (c.jacobian_callbacks-1)%c.assembled_pc_interval==0;

@@ -146,6 +146,8 @@ struct Context {
     PetscInt threads=1;
     PetscBool tiles=PETSC_FALSE;
     PetscBool stream=PETSC_FALSE;
+    PetscBool compact=PETSC_FALSE;
+    bool nodal=false;
     std::size_t tile_count=0;
     std::size_t padded_columns=0;
     PetscBool report=PETSC_FALSE;
@@ -153,7 +155,7 @@ struct Context {
     std::unique_ptr<Levels> levels;
 #endif
 
-    // Cover a shared tail by disjoint four-column windows. A missing entry
+    // Cover a shared tail by disjoint windows. A missing entry
     // has a zero coefficient in each of the three rows. This trades extra
     // factor storage for eliminating the serial singleton update/dot loops.
     // Every valid target in a window already belongs to this or a later
@@ -161,22 +163,24 @@ struct Context {
     void pack_stream(Panel& p,const PetscInt* row,const PetscInt* col,const double* a) {
         const auto i=p.first;
         const auto* targets=col+row[i]+2;
+        const int width=nodal?3:4;
         for(PetscInt j=0;j<p.count;) {
-            const PetscInt base=targets[j];
-            columns.push_back(static_cast<std::uint16_t>(base));
+            const PetscInt base=nodal?(targets[j]/3)*3:targets[j];
+            columns.push_back(static_cast<std::uint16_t>(nodal?(base/3)*4:base));
             const auto offset=values.size();
-            values.resize(offset+12,0.);
+            values.resize(offset+3*width,0.);
             do {
                 const auto k=offset+(targets[j]-base);
                 values[k]=a[row[i]+2+j];
-                values[k+4]=a[row[i+1]+1+j];
-                values[k+8]=a[row[i+2]+j];
+                values[k+width]=a[row[i+1]+1+j];
+                values[k+2*width]=a[row[i+2]+j];
                 ++j;
-            } while(j<p.count&&targets[j]-base<4);
+            } while(j<p.count&&targets[j]-base<width);
             ++p.tiles;
         }
-        padded_columns+=4*p.tiles-p.count;
+        padded_columns+=width*p.tiles-p.count;
         p.count=0;
+        if(nodal) p.first=(i/3)*4;
     }
 
     // F = U^T D U. In the scalar SeqSBAIJ ICC representation, each row
@@ -190,6 +194,7 @@ struct Context {
         panels.clear();
         tile_count=0;
         padded_columns=0;
+        nodal=false;
         columns.clear();
         values.clear();
         if(n<=0||n>std::numeric_limits<std::uint16_t>::max()||
@@ -199,23 +204,31 @@ struct Context {
             for(PetscInt j=row[i];j<row[i+1]-1;++j)
                 if(col[j]<=i||col[j]>=n||(j>row[i]&&col[j]<=col[j-1])) return false;
         }
-        // The last window may start at n-1. Keep all AVX loads/stores
-        // inside initialized storage even after a numeric resize.
-        if(stream&&threads==1) work.assign(n+3,0.);
-        else work.resize(n);
-        values.reserve(row[n]-n);
-        for(PetscInt i=0;i<n;) {
+        const auto triple_at=[&](PetscInt i) {
             const PetscInt b=row[i],end=row[i+1]-1;
-            const bool triple=i+2<n && end-b>=2 && col[b]==i+1 && col[b+1]==i+2 &&
+            return i+2<n && end-b>=2 && col[b]==i+1 && col[b+1]==i+2 &&
                 row[i+2]-row[i+1]==end-b && row[i+3]-row[i+2]==end-b-1 &&
                 col[row[i+1]]==i+2 &&
                 std::equal(col+b+2,col+end,col+row[i+1]+1) &&
                 std::equal(col+b+2,col+end,col+row[i+2]);
+        };
+        // A pure three-component factor can pad only the work vector.
+        // Its 3x3 blocks need nine doubles instead of twelve. All offsets
+        // into the padded vector must still fit the uint16 column stream.
+        nodal=compact&&threads==1&&n%3==0&&(n/3)*4-1<=std::numeric_limits<std::uint16_t>::max();
+        for(PetscInt i=0;nodal&&i<n;i+=3) nodal=triple_at(i);
+        if(nodal) work.assign((n/3)*4,0.);
+        else if(stream&&threads==1) work.assign(n+3,0.); // Last window can start at n-1.
+        else work.resize(n);
+        values.reserve(row[n]-n);
+        for(PetscInt i=0;i<n;) {
+            const PetscInt b=row[i],end=row[i+1]-1;
+            const bool triple=nodal||triple_at(i);
             Panel p{i,end-b-(triple?2:0),columns.size(),values.size(),triple,0,a[end],0,0,0,0,0};
             if(triple) {
                 p.d1=a[row[i+2]-1]; p.d2=a[row[i+3]-1];
                 p.u01=a[b]; p.u02=a[b+1]; p.u12=a[row[i+1]];
-                if(stream&&threads==1) {
+                if(nodal||(stream&&threads==1)) {
                     pack_stream(p,row,col,a);
                     tile_count+=p.tiles;
                     panels.push_back(p);
@@ -254,6 +267,9 @@ struct Context {
             i+=triple?3:1;
         }
         if(values.empty()) return false;
+        // Each four-lane load from a three-wide coefficient row overlaps
+        // the next row. The corresponding fourth work lane is always zero.
+        if(nodal) values.push_back(0.);
 #ifdef _OPENMP
         if(threads>1) {
             auto plan=std::make_unique<Levels>();
@@ -265,8 +281,9 @@ struct Context {
         return true;
     }
 
-    template<bool scale>
+    template<bool scale,bool nodes=false>
     void backward(const Panel& p,double* t) const {
+        constexpr int width=nodes?3:4;
         const auto i=p.first;
         const auto* c=columns.data()+p.column;
         const auto* a=values.data()+p.value;
@@ -279,37 +296,37 @@ struct Context {
 #ifdef __AVX2__
                 auto u0=_mm256_setzero_pd(),u1=u0,u2=u0;
                 int j=0;
-                if(stream) {
+                if(nodes||stream) {
                     // Two independent sets of sums shorten the FMA chain
                     // before the three coupled diagonal updates.
                     auto v0=u0,v1=u0,v2=u0;
-                    for(;j+1<p.tiles;j+=2,a+=24) {
+                    for(;j+1<p.tiles;j+=2,a+=6*width) {
                         const auto x=_mm256_loadu_pd(t+c[j]);
                         const auto y1=_mm256_loadu_pd(t+c[j+1]);
                         u0=tile_add(x,a,u0);
-                        u1=tile_add(x,a+4,u1);
-                        u2=tile_add(x,a+8,u2);
-                        v0=tile_add(y1,a+12,v0);
-                        v1=tile_add(y1,a+16,v1);
-                        v2=tile_add(y1,a+20,v2);
+                        u1=tile_add(x,a+width,u1);
+                        u2=tile_add(x,a+2*width,u2);
+                        v0=tile_add(y1,a+3*width,v0);
+                        v1=tile_add(y1,a+4*width,v1);
+                        v2=tile_add(y1,a+5*width,v2);
                     }
                     u0=_mm256_add_pd(u0,v0);
                     u1=_mm256_add_pd(u1,v1);
                     u2=_mm256_add_pd(u2,v2);
                 }
-                for(;j<p.tiles;++j,a+=12) {
+                for(;j<p.tiles;++j,a+=3*width) {
                     const auto v=_mm256_loadu_pd(t+c[j]);
                     u0=tile_add(v,a,u0);
-                    u1=tile_add(v,a+4,u1);
-                    u2=tile_add(v,a+8,u2);
+                    u1=tile_add(v,a+width,u1);
+                    u2=tile_add(v,a+2*width,u2);
                 }
                 z+=tile_sum(u0); y+=tile_sum(u1); w+=tile_sum(u2);
 #else
-                for(int j=0;j<p.tiles;++j,a+=12) for(int k=0;k<4;++k) {
+                for(int j=0;j<p.tiles;++j,a+=3*width) for(int k=0;k<width;++k) {
                     const auto v=t[c[j]+k];
                     z=add_product(a[k],v,z);
-                    y=add_product(a[k+4],v,y);
-                    w=add_product(a[k+8],v,w);
+                    y=add_product(a[k+width],v,y);
+                    w=add_product(a[k+2*width],v,w);
                 }
 #endif
                 c+=p.tiles;
@@ -368,9 +385,15 @@ struct Context {
     }
 #endif
 
-    void serial_apply(const double* rhs,double* x) {
+    template<bool nodes>
+    void serial_solve(const double* rhs,double* x) {
+        constexpr int width=nodes?3:4;
         auto* t=work.data();
-        for(std::size_t i=0;i<order.size();++i) t[i]=rhs[order[i]];
+        if constexpr(nodes) {
+            for(std::size_t i=0,j=0;i<order.size();i+=3,j+=4) {
+                t[j]=rhs[order[i]]; t[j+1]=rhs[order[i+1]]; t[j+2]=rhs[order[i+2]];
+            }
+        } else for(std::size_t i=0;i<order.size();++i) t[i]=rhs[order[i]];
         for(const auto& p:panels) {
             const auto i=p.first;
             const auto* c=columns.data()+p.column;
@@ -383,16 +406,19 @@ struct Context {
                 t[i+1]=y*p.d1; t[i+2]=w*p.d2;
                 if(p.tiles) {
 #ifdef __AVX2__
-                    const auto u0=_mm256_set1_pd(z),u1=_mm256_set1_pd(y),u2=_mm256_set1_pd(w);
-                    for(int j=0;j<p.tiles;++j,a+=12) {
+                    const auto broadcast=[](double s) {
+                        return nodes?_mm256_set_pd(0.,s,s,s):_mm256_set1_pd(s);
+                    };
+                    const auto u0=broadcast(z),u1=broadcast(y),u2=broadcast(w);
+                    for(int j=0;j<p.tiles;++j,a+=3*width) {
                         auto* dst=t+c[j];
                         const auto v=tile_add(u0,a,_mm256_loadu_pd(dst));
-                        _mm256_storeu_pd(dst,tile_add(u2,a+8,tile_add(u1,a+4,v)));
+                        _mm256_storeu_pd(dst,tile_add(u2,a+2*width,tile_add(u1,a+width,v)));
                     }
 #else
-                    for(int j=0;j<p.tiles;++j,a+=12) for(int k=0;k<4;++k) {
+                    for(int j=0;j<p.tiles;++j,a+=3*width) for(int k=0;k<width;++k) {
                         auto& dst=t[c[j]+k];
-                        dst=add_product(a[k+8],w,add_product(a[k+4],y,add_product(a[k],z,dst)));
+                        dst=add_product(a[k+2*width],w,add_product(a[k+width],y,add_product(a[k],z,dst)));
                     }
 #endif
                     c+=p.tiles;
@@ -403,8 +429,17 @@ struct Context {
                 for(PetscInt j=0;j<p.count;++j) t[c[j]]=add_product(a[j],z,t[c[j]]);
             }
         }
-        for(auto it=panels.rbegin();it!=panels.rend();++it) backward<false>(*it,t);
-        for(std::size_t i=0;i<order.size();++i) x[order[i]]=t[i];
+        for(auto it=panels.rbegin();it!=panels.rend();++it) backward<false,nodes>(*it,t);
+        if constexpr(nodes) {
+            for(std::size_t i=0,j=0;i<order.size();i+=3,j+=4) {
+                x[order[i]]=t[j]; x[order[i+1]]=t[j+1]; x[order[i+2]]=t[j+2];
+            }
+        } else for(std::size_t i=0;i<order.size();++i) x[order[i]]=t[i];
+    }
+
+    void serial_apply(const double* rhs,double* x) {
+        if(nodal) serial_solve<true>(rhs,x);
+        else serial_solve<false>(rhs,x);
     }
 
     void apply(const double* rhs,double* x) {
@@ -498,9 +533,9 @@ inline PetscErrorCode numeric(Mat f,Mat a,const MatFactorInfo* info) {
         }
 #endif
         PetscCall(PetscPrintf(PETSC_COMM_SELF,"eon_icc rank=%d packed=%d rows=%zu panels=%zu "
-            "threads=%" PetscInt_FMT " team=%d levels=%zu probe_relative=%.12g tiles=%zu stream=%d padded=%zu\n",
+            "threads=%" PetscInt_FMT " team=%d levels=%zu probe_relative=%.12g tiles=%zu stream=%d padded=%zu compact=%d\n",
             rank,int(ok),ctx->order.size(),ctx->panels.size(),ctx->threads,team,depth,relative,ctx->tile_count,
-            int(ok&&ctx->stream&&ctx->threads==1&&ctx->tile_count),ctx->padded_columns));
+            int(ok&&!ctx->nodal&&ctx->stream&&ctx->threads==1&&ctx->tile_count),ctx->padded_columns,int(ok&&ctx->nodal)));
     }
     PetscCall(PetscInfo(f,"eon_icc: packed=%d rows=%zu panels=%zu\n",int(ok),ctx->order.size(),ctx->panels.size()));
     return PETSC_SUCCESS;
@@ -553,6 +588,7 @@ inline PetscErrorCode create(Mat a,MatFactorType type,Mat* f) {
     ctx->threads=threads;
     PetscCall(PetscOptionsGetBool(nullptr,nullptr,"-eon_icc_tiles",&ctx->tiles,nullptr));
     PetscCall(PetscOptionsGetBool(nullptr,nullptr,"-eon_icc_stream",&ctx->stream,nullptr));
+    PetscCall(PetscOptionsGetBool(nullptr,nullptr,"-eon_icc_compact",&ctx->compact,nullptr));
     PetscCall(PetscOptionsGetBool(nullptr,nullptr,"-eon_icc_report",&ctx->report,nullptr));
     ctx->symbolic=reinterpret_cast<Symbolic>(op);
     PetscCall(PetscObjectContainerCompose(reinterpret_cast<PetscObject>(*f),key,ctx.get(),[](void** p) {

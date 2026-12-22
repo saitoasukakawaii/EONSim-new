@@ -285,9 +285,13 @@ struct TraceResponse {
         PetscFunctionBeginUser;
         auto& s=*static_cast<TraceResponse*>(raw);
         if(s.request_load) {
-            PetscCall(VecCopy(rhs,s.measured_load.get()));
+            // The solver can converge in fewer corrections than the
+            // history size. Do not score a load about to enter training.
+            const bool in_training=s.model&&s.model->opt.history&&s.model->collected>0&&
+                s.model->collected<static_cast<int>(s.model->previous.size());
+            if(!in_training) PetscCall(VecCopy(rhs,s.measured_load.get()));
             s.request_load=false;
-            s.have_load=true;
+            s.have_load=!in_training;
         }
         if(s.model) {
             PetscCall(s.model->observe(rhs));
