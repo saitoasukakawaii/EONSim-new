@@ -1,5 +1,6 @@
 """Analytic traction patch, reaction, unloaded BE energy and MPI consistency."""
 import argparse
+import csv
 import json
 import math
 import re
@@ -105,6 +106,169 @@ def continuation():
         if 'max_increments' in params:
             assert 'solid_load_step=1 ' in error
 
+def arc_length():
+    # Homogeneous StVK compression, F=diag(stretch,1,1). The five equally
+    # populated x planes in cube.msh give mean(x^2)=3/8 over physical nodes.
+    rms_x = math.sqrt(3/8)
+    def check_path(log):
+        steps = [line for line in log.splitlines() if line.startswith('solid_arc_step=')]
+        assert len(steps) == 10, log
+        previous_tip = previous_factor = 0.
+        path = []
+        for index, line in enumerate(steps, 1):
+            assert metric(line, 'solid_arc_step') == index, line
+            tip = metric(line, 'tip_displacement')
+            factor = metric(line, 'load_factor')
+            radius = metric(line, 'radius')
+            stretch = 1+tip
+            force = 50*(stretch-stretch**3)
+            assert -1 < tip < previous_tip, line
+            assert abs(40*factor-force) < 1e-8, line
+            assert abs(metric(line, 'reaction_x')-force) < 1e-8, line
+            assert abs(metric(line, 'strain_energy')-12.5*(stretch**2-1)**2) < 1e-9, line
+            assert abs(metric(line, 'displacement_rms')+tip*rms_x) < 1e-9, line
+            assert abs(radius-min(.075, .05*1.2**(index-1))) < 1e-12, line
+            # Reconstruct the sphere directly, independent of the reported error.
+            chord = math.hypot(rms_x*(tip-previous_tip), factor-previous_factor)
+            assert abs(chord-radius) < 1e-9 and abs(metric(line, 'arc_error')) < 1e-9, line
+            assert 0 <= metric(line, 'residual') < 1e-8, line
+            path.append((tip, factor))
+            previous_tip, previous_factor = tip, factor
+        # Both branches are represented, with at least two decreasing loads.
+        peak = max(range(len(path)), key=lambda i: path[i][1])
+        assert 0 < peak < len(path)-2, path
+        assert 1+path[peak][0] > 1/math.sqrt(3) > 1+path[peak+1][0], path
+        assert 0 <= 2.5/(3*math.sqrt(3))-path[peak][1] < .002, path
+        for i in range(1, len(path)):
+            assert (path[i][1]-path[i-1][1])*(1 if i <= peak else -1) > 0, path
+        summary, = [line for line in log.splitlines() if line.startswith('tip_displacement=')]
+        assert abs(metric(summary, 'tip_displacement')-tip) < 1e-10
+        assert abs(metric(summary, 'reaction_x')-force) < 1e-8
+        return path
+
+    case = a.case/'arc_length.yaml'
+    output = a.work/'arc.vtu'
+    path = check_path(run([a.executable, '-case', case, '-output', output]))
+    # At the limit point the homogeneous branch can compete with localized
+    # solutions. Check every node, including the interior x planes.
+    arrays = read_piece(output)['arrays']
+    xyz = arrays['Points','']['values']
+    d = arrays['PointData','displacement']['values']
+    assert max(abs(v-(path[-1][0]*xyz[i] if i%3 == 0 else 0.)) for i,v in enumerate(d)) < 1e-9
+    volume_ratio = arrays['CellData','min_jacobian']['values']
+    stress = arrays['CellData','cauchy_stress']['values']
+    assert min(volume_ratio)>0 and max(abs(v-(1+path[-1][0])) for v in volume_ratio)<1.e-9
+    assert max(abs(v+(40*path[-1][1] if i%9==0 else 0.)) for i,v in enumerate(stress))<1.e-8
+    mf = a.work/'arc-mf.yaml'
+    mf.write_text(case.read_text().replace('../poisson/cube.msh', str(mesh))
+                  .replace('matrix_free: false', 'matrix_free: true'))
+    parallel = a.work/'arc-mf.vtu'
+    log = run([a.mpiexec, '-n', 2, a.executable, '-case', mf, '-partition', partition,
+               '-output', parallel, '-solver_report'])
+    assert re.search(r'\bmatrix_free_actions=[1-9]\d*', log), log
+    other = check_path(log)
+    assert max(math.dist(x,y) for x,y in zip(path,other)) < 1e-9
+    same_solution(values(output,1), values(parallel,2))
+    print('StVK arc peak and final factor', max(f for _,f in path), path[-1][1])
+
+
+
+def arc_curve(output):
+    with output.with_name(output.stem+'_arc.csv').open(newline='') as stream:
+        return [{k:float(v) for k,v in row.items()} for row in csv.DictReader(stream)]
+
+
+def arc_recovery():
+    # A cap of three Newton corrections triggers real cutbacks from nonzero
+    # equilibria. Only accepted states belong to the published curve.
+    base = a.case/'arc_length.yaml'
+    output = a.work/'arc-cut.vtu'
+    log = run([a.executable,'-case',base,'-snes_max_it',3,'-output',output])
+    rows = arc_curve(output)
+    assert len(rows)==10 and sum(row['retries'] for row in rows)==log.count('solid_arc_retry=')>0
+    last_tip = last_factor = 0.
+    for i, row in enumerate(rows,1):
+        assert row['step']==i and row['iterations']<=3
+        tip, factor = row['tip_displacement'],row['load_factor']
+        chord = math.hypot(math.sqrt(3/8)*(tip-last_tip),factor-last_factor)
+        assert abs(chord-row['radius'])<1.e-9
+        assert abs(40*factor-50*((1+tip)-(1+tip)**3))<1.e-8
+        last_tip,last_factor = tip,factor
+    uniaxial = dict(material='stvk',young=100,poisson=0,traction=-40)
+    opts = dict(steps=10,maximum_radius=.075,max_retries=0)
+    failed = write_case('arc-failure', **uniaxial, arc_length=opts)
+    rejected(failed,'Solid arc retries exhausted','-snes_max_it','3')
+    assert not failed.with_suffix('.vtu').exists() and not (a.work/'arc-failure_arc.csv').exists()
+    rejected(write_case('arc-zero',traction=0,arc_length={}), 'effective load')
+    # Scaling stresses must preserve the path. The starting tangent needs a
+    # relative reference residual even if the reference displacement is zero.
+    uniaxial.update(young=1.e8,traction=-4.e7)
+    scaled = write_case('arc-scaled', **uniaxial, arc_length=opts)
+    run([a.executable,'-case',scaled,'-snes_max_it',15])
+    same_solution(values(a.work/'arc.vtu',1),values(scaled.with_suffix('.vtu'),1))
+    # With a loose force tolerance the dimensionless arc field still needs
+    # a well-resolved radius. It must continue Newton at the original radius.
+    short = write_case('arc-loose', material='stvk',poisson=0,traction=-40,
+                       arc_length=dict(steps=1,max_retries=0))
+    params = json.loads(short.read_text())
+    params.update(solver=dict(absolute_tolerance=1.e-4))
+    short.write_text(json.dumps(params))
+    assert metric(run([a.executable,'-case',short]),'arc_error') < 1.e-9
+
+
+def arc_fibers():
+    # Compare the two-fiber HGO equilibrium to a direct static solve at the
+    # actual endpoint load. Arc length does not prescribe a terminal factor.
+    source = (a.case/'hgo.yaml').read_text().replace('../poisson/cube.msh',str(mesh))
+    case = a.work/'fiber-path.yaml'
+    case.write_text(source+'  arc_length: {steps: 6, radius: 0.1, load_scale: 0.5}\n')
+    out = a.work/'fiber-path.vtu'
+    run([a.executable,'-case',case,'-output',out])
+    rows = arc_curve(out)
+    assert len(rows)==6 and rows[-1]['load_factor']>1
+    load = 120*rows[-1]['load_factor']
+    assert abs(rows[-1]['reaction_x']+load)<1.e-8
+    direct = a.work/'fiber-direct.yaml'
+    direct.write_text(source.replace('traction: 120',f'traction: {load}'))
+    reference = a.work/'fiber-direct.vtu'
+    run([a.executable,'-case',direct,'-output',reference])
+    same_solution(values(out,1),values(reference,1))
+
+
+def arc_lifting():
+    # The prescribed x displacement and the z traction both change the
+    # current area under the y pressure. Check K*lift and the direct load
+    # derivative in the same augmented system, including ghost nodes.
+    boundaries = [dict(type='displacement',tag=2*i+1,components=[i],value=[0,0,0]) for i in range(3)]
+    boundaries += [dict(type='displacement',tag=2,components=[0],value=[.1,0,0]),
+                   dict(type='follower_pressure',tag=4,value=10),dict(type='traction',tag=6,value=[0,0,3])]
+    settings = dict(poisson=0,boundaries=boundaries,
+                    arc_length=dict(radius=.04,maximum_radius=.04,load_scale=.2,steps=4))
+    case = write_case('arc-lift',**settings)
+    serial = run([a.executable,'-case',case,'-snes_test_jacobian'])
+    ratios = list(map(float,re.findall(r'\|\|J - Jfd\|\|_F/\|\|J\|\|_F = ([\deE+.-]+)',serial)))
+    assert ratios and max(ratios)<2.e-6
+    mf = write_case('arc-lift-mf',matrix_free=True,**settings)
+    parallel = run([a.mpiexec,'-n',2,a.executable,'-case',mf,'-partition',partition,
+                    '-nonlinear_matrix_free_pc_interval',2])
+    same_solution(values(case.with_suffix('.vtu'),1),values(mf.with_suffix('.vtu'),2))
+    for path, text in ((case,serial),(mf,parallel)):
+        rows = arc_curve(path)
+        assert len(rows)==4 and 'tip_displacement' not in rows[0]
+        previous = [0.]*4
+        for row in rows:
+            f = row['load_factor']
+            ex,ez = .1*f,.03*f
+            ey = -.1*f*(1+ex)*(1+ez)
+            xi = [math.sqrt(3/8)*e for e in (ex,ey,ez)] + [.2*f]
+            assert abs(math.dist(previous,xi)-.04)<1.e-10
+            assert abs(row['strain_energy']-50*(ex*ex+ey*ey+ez*ez))<1.e-9
+            previous = xi
+        assert abs(metric(text,'support_reaction_y')+100*ey)<1.e-9
+        assert abs(metric(text,'support_reaction_z')+100*ez)<1.e-9
+    print('augmented follower tangent max relative discrepancy',max(ratios))
+
+
 def load_types():
     # Orthogonal displacement, reference pressure and traction produce an
     # exactly affine solution at nu=0. Stored energy scales as factor squared.
@@ -196,6 +360,10 @@ def hydrostatic():
     print('hydrostatic pressure, support, max Jacobian discrepancy', p, p*stretch**2, max(ratios))
 
 continuation()
+arc_length()
+arc_recovery()
+arc_fibers()
+arc_lifting()
 load_types()
 hydrostatic()
 print('solid verification passed')

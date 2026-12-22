@@ -468,6 +468,45 @@ Debug/Release 的共享界面几何/速度、全局 Jacobian、1/2 rank、零压
 
 单元场采用参考体积加权，按原网格单元顺序输出。`cauchy_stress`（Pa）和 `strain` 是行优先 3×3 张量，剪切分量采用张量约定。线弹性用小应变，有限应变材料用 Green–Lagrange 应变。`von_mises`（Pa）先在各积分点计算再平均。`jacobian` 与 `min_jacobian` 为 det(F) 的积分平均值与积分点最小值，后者不能证明整个单元处处有效。`strain_energy_density` 为每单位参考体积的应变能（J/m³）。这些选项仅适用于独立三维固体。
 
+## 静力弧长法
+
+[StVK 压缩算例](cases/solid/arc_length.yaml)用位移和载荷因子共同追踪平衡路径。进入下降段后，载荷可以减小，位移仍可继续增大。运行以下命令可得到末态 `arc_length.vtu` 和逐步曲线 `arc_length_arc.csv`。
+
+```bash
+./build/release/eonsim -case cases/solid/arc_length.yaml -solver_report
+```
+
+在 `solid.mode: static` 下增加以下配置。可同时启用 `matrix_free` 和 `cell_fields`。省略整个 `arc_length` 时保留原有求解方式。
+
+```yaml
+solid:
+  mode: static
+  material: stvk
+  young: 100
+  poisson: 0
+  traction: -40
+  arc_length:
+    radius: 0.05
+    maximum_radius: 0.075
+    growth: 1.2
+    load_scale: 1
+    steps: 10
+```
+
+弧长满足 `sum_nodes(|Δu|²)/N + (load_scale × Δλ)² = radius²`，N 为全局节点数。λ 从 0 起步，同时缩放参考牵引、参考压力、随动压力和非零指定位移。首步解单位载荷切线，其后沿上次接受的割线预测，再用增广 Newton 方程校正。λ 可以超过 1 或下降。终点由接受步数决定。需要恰好施加给定满载时，使用 `load_control`。两种控制方式互斥，弧长法也不能与 `solid.steps` 或 `unload` 并用。
+
+| `solid.arc_length` 参数 | 默认值 | 意义 |
+|---|---:|---|
+| `radius` | 0.05 | 首个增量的弧长，单位与位移相同 |
+| `minimum_radius`、`maximum_radius` | 0.00001、0.1 | 正的弧长上下限，初始值须在范围内 |
+| `load_scale` | 1 | 单位载荷因子对应的正位移尺度，可按典型位移选取 |
+| `growth`、`reduction` | 1.2、0.5 | 成功后放大，拒绝后缩小。前者至少为 1，后者在 (0,1) 内 |
+| `steps`、`max_retries` | 20、8 | 接受点数和每个点的重试上限 |
+
+结构残量和无量纲弧长残量分别验收。后者默认绝对容差为 `min(solver.absolute_tolerance, 1e-10)`，可用 `solver.fields.arc_length` 与 `solver.fields.structure` 指定各场尺度和容差。拒绝试探点时保留上一平衡和方向。达到重试上限或无法继续缩小时报错，不发布本次部分曲线。线性求解、配置和 I/O 故障直接报告。
+
+`<输出文件主名>_arc.csv` 按接受顺序记录载荷因子、半径、总位移的节点均方根、相对半径误差、应变能、残量、迭代数与重试数。无标签单位块还包含 `tip_displacement` 和 `reaction_x`。示例在第 8 至第 9 步跨过极限点，随后继续压缩。该算例用于检验平衡路径，不能据此判断物理稳定性。当前没有自动分支切换、弧长中途重启或大规模性能验证。
+
 ## 三维固体材料
 
 在 `solid`、每个 `solid.regions[]` 条目或 `fsi` 下指定 `material`。弹性 FSI 还需 `body: elastic`。省略材料名时使用 `linear`。配置区域后每个体标签都要有对应条目，各条目独立给出 `young`、`poisson`、`density` 和本构参数。独立固体支持 Tet4、Hex8、Prism6、Pyramid5 和共形混合网格，单体 FSI 仍使用 Tet4。

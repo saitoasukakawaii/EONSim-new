@@ -2094,6 +2094,21 @@
       },
       "additionalProperties": false
     },
+    "solidArcLength": {
+      "type": "object",
+      "description": "Static arc-length continuation. The native parser also checks minimum_radius <= radius <= maximum_radius after applying defaults.",
+      "properties": {
+        "radius": {"type": "number", "exclusiveMinimum": 0, "default": 0.05},
+        "minimum_radius": {"type": "number", "exclusiveMinimum": 0, "default": 0.00001},
+        "maximum_radius": {"type": "number", "exclusiveMinimum": 0, "default": 0.1},
+        "load_scale": {"type": "number", "exclusiveMinimum": 0, "default": 1},
+        "growth": {"type": "number", "minimum": 1, "default": 1.2},
+        "reduction": {"type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 1, "default": 0.5},
+        "steps": {"type": "integer", "minimum": 1, "default": 20},
+        "max_retries": {"type": "integer", "minimum": 0, "default": 8}
+      },
+      "additionalProperties": false
+    },
     "solidFollowerPressure": {
       "type": "object",
       "description": "Pressure acting inward on the deformed surface for positive values.",
@@ -2107,7 +2122,16 @@
     },
     "solid": {
       "type": "object",
-      "allOf": [{"$ref": "#/$defs/solidConstitutive"}],
+      "allOf": [
+        {"$ref": "#/$defs/solidConstitutive"},
+        {
+          "if": {"required": ["arc_length"]},
+          "then": {
+            "properties": {"mode": {"const": "static"}},
+            "not": {"anyOf": [{"required": ["load_control"]}, {"required": ["steps"]}]}
+          }
+        }
+      ],
       "properties": {
         "mode": {
           "enum": [
@@ -2144,6 +2168,7 @@
         "cell_fields": {"type": "boolean", "default": false},
         "matrix_free": {"type": "boolean", "default": false},
         "load_control": {"$ref": "#/$defs/solidLoadControl"},
+        "arc_length": {"$ref": "#/$defs/solidArcLength"},
         "boundaries": {
           "type": "array",
           "items": {

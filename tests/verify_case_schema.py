@@ -374,6 +374,16 @@ def qualify_solid_options(runner):
     for key, value in (('initial_increment', 0), ('minimum_increment', -1), ('maximum_increment', 1.1),
                        ('growth', .99), ('reduction', 1), ('max_retries', -1), ('max_increments', 0), ('extra', 1)):
         runner.qualify('load-control-' + key, dict(case, solid=dict(solid, load_control={key: value})), False)
+    arc = dict(mode='static', arc_length={})
+    runner.qualify('arc-length-defaults', dict(case, solid=arc))
+    controls = dict(radius=.25, minimum_radius=.25, maximum_radius=.25, load_scale=2.,
+                    growth=1., reduction=.75, steps=3, max_retries=0)
+    runner.qualify('arc-length-matrix-free', dict(case, solid=dict(arc, matrix_free=True, arc_length=controls)))
+    for key, value in (('mode', 'unload'), ('load_control', {}), ('steps', 1), ('arc_length', True)):
+        runner.qualify('arc-conflict-' + key, dict(case, solid=dict(arc, **{key: value})), False)
+    for key, value in (('radius', 0), ('minimum_radius', -1), ('maximum_radius', 0), ('load_scale', 0),
+                       ('growth', .99), ('reduction', 1), ('steps', 0), ('max_retries', -1), ('extra', 1)):
+        runner.qualify('arc-length-' + key, dict(case, solid=dict(arc, arc_length={key: value})), False)
 
 
 def run_rejections(runner, cases, parts):
@@ -419,6 +429,15 @@ def run_rejections(runner, cases, parts):
         data = dict(mesh='unused.msh', output='solution.vtu', **{physics: value})
         path = runner.case('legacy-' + physics, data, valid_schema=True)
         runner.reject('inspect-unsupported-' + physics, path, 'Native inspect currently supports')
+    # The parser checks radius ordering after applying defaults, before it
+    # reaches the unsupported solid inspection path.
+    for name, settings, valid_schema in (
+            ('arc-minimum', dict(arc_length=dict(minimum_radius=.06)), True),
+            ('arc-maximum', dict(arc_length=dict(radius=.11)), True),
+            ('arc-steps', dict(arc_length={}, steps=1), False)):
+        data = dict(mesh='unused.msh', output='solution.vtu', solid=dict(mode='static', **settings))
+        path = runner.case(name, data, valid_schema=valid_schema)
+        runner.reject(name, path, r'solid\.arc_length')
     case = cases['poisson'][0]
     target = runner.work / 'forbidden-prepare'
     runner.reject('reject-inspect-prepare', case, 'does not create partitions', extra=['-prepare', target, '-parts', 2])

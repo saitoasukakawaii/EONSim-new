@@ -103,6 +103,12 @@ struct SolidLoadControl {
     int max_retries=8,max_increments=1000;
 };
 
+/// Static spherical arc length. Radius and load_scale use displacement units.
+struct SolidArcLength {
+    double radius=.05,minimum_radius=1.e-5,maximum_radius=.1,load_scale=1,growth=1.2,reduction=.5;
+    int steps=20,max_retries=8;
+};
+
 struct SolidConfig {
     std::vector<FluidBoundary> boundaries; // velocity 类型在此表示位移 Dirichlet
     std::map<int,SolidMaterial> regions;
@@ -113,6 +119,7 @@ struct SolidConfig {
     int steps=20;
     bool cell_fields=false,matrix_free=false;
     std::optional<SolidLoadControl> load_control;
+    std::optional<SolidArcLength> arc_length;
 };
 
 struct MotionConfig {
