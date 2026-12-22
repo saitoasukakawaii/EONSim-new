@@ -89,8 +89,7 @@ inline auto solid_response(Space3::Tensor<double> grad,
             if(is_split_nhk(p.law))
                 return split_nhk_from_displacement_gradient(grad,p.young,p.poisson,p.law,Tangent);
             if(p.law!=SolidLaw::neo_hookean) throw std::runtime_error("Unsupported solid law");
-            for(int i=0;i<3;++i) grad[Space3::index(i,i)]+=1.;
-            return neo_hookean(grad,p.young,p.poisson,Tangent);
+            return neo_hookean_from_displacement_gradient(grad,p.young,p.poisson,Tangent);
         }
     }
     Response material;

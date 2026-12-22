@@ -91,7 +91,7 @@ Tet4Vector::State<double> solid_element_action(const Tet4Geometry& g,const Solid
     const Tet4Vector::State<double>& x,const Tet4Vector::State<double>& direction,
     const Tet4Vector::State<double>& dn)
 {
-    if(is_split_nhk(p.law)) return solid_element_action(solid_prepare_action(g,p,x,dn),direction);
+    if(is_split_nhk(p.law)||p.law==SolidLaw::neo_hookean) return solid_element_action(solid_prepare_action(g,p,x,dn),direction);
     if(!(p.young>0 && p.poisson>-1 && p.poisson<.5 && p.density>0 && p.dt>=0&&p.displacement_dt>=0) ||
         !std::isfinite(p.young+p.poisson+p.density+p.dt+p.displacement_dt)) throw std::runtime_error("Invalid solid material/time parameters");
     if(!(g.volume>0)||!std::isfinite(g.volume)) throw std::runtime_error("Invalid solid reference volume");
@@ -108,36 +108,6 @@ Tet4Vector::State<double> solid_element_action(const Tet4Geometry& g,const Solid
         for(int a=0;a<4;++a) for(int i=0;i<3;++i) for(int j=0;j<3;++j)
             grad[3*i+j]+=(p.dt>0?dn[3*a+i]+chain*x[3*a+i]:x[3*a+i])*g.gradients[a][j];
         stress_change=passive_solid_action(grad,change,p.young,p.poisson,p.law,p.material());
-    } else if(p.law==SolidLaw::neo_hookean) {
-        Space3::Tensor<double> F{};
-        for(int a=0;a<Tet4Topology::nodes;++a) for(int i=0;i<Space3::dimension;++i)
-            for(int J=0;J<Space3::dimension;++J)
-                F[Space3::index(i,J)]+=(p.dt>0?dn[Tet4Vector::dof(a,i)]+chain*x[Tet4Vector::dof(a,i)]:x[Tet4Vector::dof(a,i)])*g.gradients[a][J];
-        for(int i=0;i<Space3::dimension;++i) F[Space3::index(i,i)]+=1;
-        for(double value:F) if(!std::isfinite(value)) throw std::runtime_error("Nonfinite deformation gradient");
-        const double jacobian=F[Space3::index(0,0)]*(F[Space3::index(1,1)]*F[Space3::index(2,2)]-F[Space3::index(1,2)]*F[Space3::index(2,1)])
-            -F[Space3::index(0,1)]*(F[Space3::index(1,0)]*F[Space3::index(2,2)]-F[Space3::index(1,2)]*F[Space3::index(2,0)])
-            +F[Space3::index(0,2)]*(F[Space3::index(1,0)]*F[Space3::index(2,1)]-F[Space3::index(1,1)]*F[Space3::index(2,0)]);
-        if(!(jacobian>0)||!std::isfinite(jacobian)) throw StepRejected("Nonpositive solid deformation Jacobian");
-        Space3::Tensor<double> inverse_transpose{};
-        for(int i=0;i<Space3::dimension;++i) for(int J=0;J<Space3::dimension;++J)
-            inverse_transpose[Space3::index(i,J)]=(F[Space3::index((i+1)%Space3::dimension,(J+1)%Space3::dimension)]*F[Space3::index((i+2)%Space3::dimension,(J+2)%Space3::dimension)]
-                -F[Space3::index((i+1)%Space3::dimension,(J+2)%Space3::dimension)]*F[Space3::index((i+2)%Space3::dimension,(J+1)%Space3::dimension)])/jacobian;
-        double log_change=0;
-        for(std::size_t i=0;i<change.size();++i) log_change+=inverse_transpose[i]*change[i];
-        // d(F^-T)=-F^-T dF^T F^-T. Contract the direction before forming
-        // nodal forces, avoiding both the 9x9 and 12x12 dense tangents.
-        Space3::Tensor<double> inverse_change{};
-        for(int i=0;i<Space3::dimension;++i) for(int k=0;k<Space3::dimension;++k)
-            for(int L=0;L<Space3::dimension;++L)
-                inverse_change[Space3::index(i,k)]+=inverse_transpose[Space3::index(i,L)]*change[Space3::index(k,L)];
-        const double coefficient=lambda*std::log(jacobian)-mu;
-        for(int i=0;i<Space3::dimension;++i) for(int J=0;J<Space3::dimension;++J) {
-            const auto slot=Space3::index(i,J);
-            double product=0;
-            for(int k=0;k<Space3::dimension;++k) product+=inverse_change[Space3::index(i,k)]*inverse_transpose[Space3::index(k,J)];
-            stress_change[slot]=mu*change[slot]+lambda*log_change*inverse_transpose[slot]-coefficient*product;
-        }
     } else {
         if(p.law!=SolidLaw::linear) throw std::invalid_argument("Unknown solid material");
         double trace=0;
@@ -222,15 +192,10 @@ SolidElementLinearization solid_prepare_action(const Tet4Geometry& g,const Solid
             c[13]=material.shear; c[14]=material.volume_tangent; c[26]=material.inverse_weight;
             out.weighted_deformation=material.weighted_deformation;
         } else {
-            if(p.law!=SolidLaw::neo_hookean) throw std::invalid_argument("Unknown solid material");
-            for(int i=0;i<3;++i) F[3*i+i]+=1.;
-            for(double value:F) if(!std::isfinite(value)) throw std::runtime_error("Nonfinite deformation gradient");
-            const double determinant=F[0]*(F[4]*F[8]-F[5]*F[7])-F[1]*(F[3]*F[8]-F[5]*F[6])+F[2]*(F[3]*F[7]-F[4]*F[6]);
-            if(!(determinant>0)||!std::isfinite(determinant)) throw StepRejected("Nonpositive solid deformation Jacobian");
-            for(int i=0;i<3;++i) for(int j=0;j<3;++j)
-                c[17+3*i+j]=(F[3*((i+1)%3)+(j+1)%3]*F[3*((i+2)%3)+(j+2)%3]-
-                    F[3*((i+1)%3)+(j+2)%3]*F[3*((i+2)%3)+(j+1)%3])/determinant;
-            c[26]=c[14]*std::log(determinant)-c[13];
+            M94TangentFactors factors;
+            (void)neo_hookean_piola(F,p.young,p.poisson,p.law,&factors);
+            std::copy(factors.inverse_transpose.begin(),factors.inverse_transpose.end(),c.begin()+17);
+            c[26]=factors.inverse_weight;
         }
     }
     for(double value:c) if(!std::isfinite(value)) throw std::runtime_error("Nonfinite solid partial assembly coefficient");

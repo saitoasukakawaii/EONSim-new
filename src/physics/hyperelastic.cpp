@@ -10,25 +10,26 @@ double determinant(const Space3::Tensor<double>& a) {
     return a[0]*(a[4]*a[8]-a[5]*a[7])-a[1]*(a[3]*a[8]-a[5]*a[6])+a[2]*(a[3]*a[7]-a[4]*a[6]);
 }
 
+// det(I+A) = 1 + tr(A) + the principal minors of orders two and three.
+double nonlinear_determinant(const Space3::Tensor<double>& a) {
+    return (a[0]*a[4]-a[1]*a[3])+(a[0]*a[8]-a[2]*a[6])+
+        (a[4]*a[8]-a[5]*a[7])+determinant(a);
+}
+
 struct Kinematics {
     Space3::Tensor<double> inverse_transpose;
-    double jacobian=0, nonlinear_volume=0, volume_change=0, logJ=0, invariant=0;
+    double jacobian=0, volume_change=0, logJ=0, invariant=0;
     bool small_gradient=false;
 };
-Kinematics kinematics(const Space3::Tensor<double>& F,const Space3::Tensor<double>* gradient,double E,double nu) {
+Kinematics kinematics(const Space3::Tensor<double>& F,const Space3::Tensor<double>& gradient,double E,double nu) {
     if(!(E>0 && nu>-1 && nu<.5) || !std::isfinite(E+nu)) throw std::runtime_error("Invalid hyperelastic Young modulus or Poisson ratio");
     for(double value:F) if(!std::isfinite(value)) throw std::runtime_error("Nonfinite deformation gradient");
     Kinematics r;
-    r.small_gradient=gradient&&std::all_of(gradient->begin(),gradient->end(),
+    r.small_gradient=std::all_of(gradient.begin(),gradient.end(),
         [](double value){return std::abs(value)<.5;});
-    auto& nonlinear_volume=r.nonlinear_volume;
     auto& volume_change=r.volume_change;
     if(r.small_gradient) {
-        const auto& h=*gradient;
-        // det(I+H)-1 = tr(H) + sum of principal 2x2 minors of H + det(H).
-        nonlinear_volume=(h[0]*h[4]-h[1]*h[3])+(h[0]*h[8]-h[2]*h[6])+
-            (h[4]*h[8]-h[5]*h[7])+determinant(h);
-        volume_change=h[0]+h[4]+h[8]+nonlinear_volume;
+        volume_change=gradient[0]+gradient[4]+gradient[8]+nonlinear_determinant(gradient);
         r.jacobian=1+volume_change;
     } else {
         r.jacobian=determinant(F);
@@ -55,7 +56,7 @@ M94TangentFactors tangent_factors(const Space3::Tensor<double>& inverse_transpos
     return {inverse_transpose,F,shear,volume_tangent,inverse_weight};
 }
 SolidPiola evaluate_piola(const Space3::Tensor<double>& F,double E,double nu,
-    const Space3::Tensor<double>* gradient,HyperelasticResponse* response,bool compute_tangent,
+    const Space3::Tensor<double>& gradient,HyperelasticResponse* response,bool compute_tangent,
     M94TangentFactors* factors,SolidLaw law);
 
 SolidLaw split_matrix_law(VolumeLaw volume) {
@@ -84,6 +85,15 @@ Dilation dilation(const Kinematics& k,double bulk,SolidLaw law) {
 double log_remainder(double v,double logJ) {
     return std::abs(v)<1e-4?v*v*(.5+v*(-1./3+v*(.25+v*(-.2+v/6)))):v-logJ;
 }
+// For A=C-I or Cbar-I the distortional term tr(A)-log(det(I+A)) is
+// quadratic near rotations, even when H is large. Recover it from minors
+// so that neither tr(C)-3 nor a difference of first-order terms is needed.
+double trace_log_difference(const Space3::Tensor<double>& a,double direct) {
+    if(!std::all_of(a.begin(),a.end(),[](double v){return std::abs(v)<.25;})) return direct;
+    const double nonlinear=nonlinear_determinant(a);
+    const double v=a[0]+a[4]+a[8]+nonlinear;
+    return log_remainder(v,std::log1p(v))-nonlinear;
+}
 double dilation_energy(const Kinematics& k,double bulk,SolidLaw law) {
     const double v=k.volume_change;
     if(law==SolidLaw::nhk_quad) return .5*bulk*v*v;
@@ -101,7 +111,7 @@ SplitWeights split_weights(const Kinematics& k,double young,double poisson,doubl
 }
 
 HyperelasticResponse neo_hookean_response(const Space3::Tensor<double>& F,double E,double nu,
-    const Space3::Tensor<double>* gradient,bool compute_tangent,SolidLaw law)
+    const Space3::Tensor<double>& gradient,bool compute_tangent,SolidLaw law)
 {
     HyperelasticResponse response;
     const auto piola=evaluate_piola(F,E,nu,gradient,&response,compute_tangent,nullptr,law);
@@ -113,68 +123,56 @@ HyperelasticResponse neo_hookean_response(const Space3::Tensor<double>& F,double
 }
 
 SolidPiola evaluate_piola(const Space3::Tensor<double>& F,double E,double nu,
-    const Space3::Tensor<double>* gradient,HyperelasticResponse* response,bool compute_tangent,
+    const Space3::Tensor<double>& gradient,HyperelasticResponse* response,bool compute_tangent,
     M94TangentFactors* factors,SolidLaw law)
 {
-    auto H=F;
-    for(int i=0;i<3;++i) H[4*i]-=1;
-    const auto kinematics_data=kinematics(F,gradient?gradient:&H,E,nu);
-    const auto& inverse_transpose=kinematics_data.inverse_transpose;
-    const auto logJ=kinematics_data.logJ,invariant=kinematics_data.invariant;
-    const auto volume_change=kinematics_data.volume_change,nonlinear_volume=kinematics_data.nonlinear_volume;
-    const bool small_gradient=kinematics_data.small_gradient;
+    const auto k=kinematics(F,gradient,E,nu);
+    const auto& inverse_transpose=k.inverse_transpose;
+    const bool split=is_split_nhk(law);
     const double mu=E/(2*(1+nu)),lambda=E*nu/((1+nu)*(1-2*nu));
     SolidPiola r;
-    if(response) response->jacobian=kinematics_data.jacobian;
-    double shear=mu,inverse_weight=lambda*logJ-mu,volume_tangent=lambda,cross_tangent=0;
-    r.energy=.5*mu*(invariant-Space3::dimension)-mu*logJ+.5*lambda*logJ*logJ;
-    Space3::Tensor<double> stress_factor{};
-    if(!gradient && small_gradient) {
-        // tr(H) - log J = (J-1 - log J) - (J-1 - tr(H)).
-        const double remainder=log_remainder(volume_change,logJ);
-        double norm2=0;
-        for(double h:H) norm2+=h*h;
-        r.energy=mu*(.5*norm2-nonlinear_volume+remainder)+.5*lambda*logJ*logJ;
-        // P = F^{-T} [mu (F^T F - I) + lambda log(J) I].
-        for(int i=0;i<3;++i) for(int j=0;j<3;++j) {
-            double strain=H[3*i+j]+H[3*j+i];
-            for(int k=0;k<3;++k) strain+=H[3*k+i]*H[3*k+j];
-            stress_factor[3*i+j]=mu*strain+(i==j?lambda*logJ:0);
-        }
-    }
-    if(gradient) {
-        constexpr double exponent=-2.0/Space3::dimension;
-        const auto w=split_weights(kinematics_data,E,nu,mu,law);
-        const auto pressure=w.pressure;
-        const double volume_energy=dilation_energy(kinematics_data,w.bulk,law);
+    if(response) response->jacobian=k.jacobian;
+    double shear=mu,inverse_weight=lambda*k.logJ-mu,volume_tangent=lambda,cross_tangent=0;
+    double scale=1,pressure=lambda*k.logJ,volume_energy=.5*lambda*k.logJ*k.logJ;
+    if(split) {
+        const auto w=split_weights(k,E,nu,mu,law);
+        scale=w.isochoric_scale;
+        pressure=w.pressure;
+        volume_energy=dilation_energy(k,w.bulk,law);
         shear=w.shear; inverse_weight=w.inverse_weight; volume_tangent=w.volume_tangent; cross_tangent=w.cross_tangent;
-        if(!small_gradient) {
-            r.energy=.5*mu*(w.isochoric_scale*invariant-Space3::dimension)+volume_energy;
-        } else {
-            const auto& h=*gradient;
-            double trace=0,squared_gradient=0;
-            for(double value:h) squared_gradient+=value*value;
-            // C-I = H + H^T + H^T H. Multiply dev(C-I) by F^-T to avoid
-            // subtracting the two nearly equal stress terms of order mu.
-            for(int i=0;i<3;++i) for(int j=0;j<3;++j) {
-                stress_factor[3*i+j]=h[3*i+j]+h[3*j+i];
-                for(int k=0;k<3;++k) stress_factor[3*i+j]+=h[3*k+i]*h[3*k+j];
-                if(i==j) trace+=stress_factor[3*i+j];
-            }
-            for(double& value:stress_factor) value*=shear;
-            for(int i=0;i<3;++i) stress_factor[4*i]+=pressure-shear*trace/3;
-            const double v=volume_change;
-            double power_remainder=std::expm1(-exponent*logJ)+exponent*v;
-            if(std::abs(v)<1e-4) {
-                // Cancel the constant and linear terms analytically near J=1.
-                power_remainder=v*v*(-1./9+v*(4./81+v*(-7./243+v*14./729)));
-            }
-            r.energy=.5*shear*(squared_gradient-2*nonlinear_volume-3*power_remainder)+volume_energy;
+    }
+
+    Space3::Tensor<double> strain{},stress_factor{};
+    if(k.small_gradient) {
+        // Compute C-I directly from H, retaining strains lost in (I+H)-I.
+        const auto& h=gradient;
+        for(int i=0;i<3;++i) for(int j=0;j<3;++j) {
+            const int ij=3*i+j;
+            strain[ij]=h[ij]+h[3*j+i];
+            for(int t=0;t<3;++t) strain[ij]+=h[3*t+i]*h[3*t+j];
+            stress_factor[ij]=shear*strain[ij];
+        }
+        if(split) {
+            pressure-=shear*(strain[0]+strain[4]+strain[8])/3;
+            const double offset=std::expm1((-2./3)*k.logJ);
+            for(double& v:strain) v*=scale;
+            for(int i=0;i<3;++i) strain[4*i]+=offset;
+        }
+        for(int i=0;i<3;++i) stress_factor[4*i]+=pressure;
+    } else {
+        for(int i=0;i<3;++i) for(int j=0;j<3;++j) {
+            double c=0;
+            for(int t=0;t<3;++t) c+=F[3*t+i]*F[3*t+j];
+            strain[3*i+j]=scale*c-(i==j?1.:0.);
         }
     }
+    // det(C)=J^2, det(Cbar)=1. Away from rotations the direct invariants
+    // avoid magnifying roundoff in minors of highly distorted tensors.
+    const double direct=scale*k.invariant-3-(split?0.:2*k.logJ);
+    r.energy=.5*mu*trace_log_difference(strain,direct)+volume_energy;
     for(int i=0;i<Space3::dimension;++i) for(int J=0;J<Space3::dimension;++J) {
         const auto row=Space3::index(i,J);
-        if(small_gradient) {
+        if(k.small_gradient) {
             for(int k=0;k<Space3::dimension;++k)
                 r.first_piola[row]+=inverse_transpose[Space3::index(i,k)]*stress_factor[Space3::index(k,J)];
         } else r.first_piola[row]=shear*F[row]+inverse_weight*inverse_transpose[row];
@@ -184,7 +182,7 @@ SolidPiola evaluate_piola(const Space3::Tensor<double>& F,double E,double nu,
             response->tangent[entry]=(i==k&&J==L?shear:0)+volume_tangent*inverse_transpose[row]*inverse_transpose[column]
                 -inverse_weight*inverse_transpose[Space3::index(i,L)]*inverse_transpose[Space3::index(k,J)];
             // d(J^(-2/3)) and d(tr(F^T F)) give the two cross terms.
-            if(gradient) response->tangent[entry]+=cross_tangent*(F[row]*inverse_transpose[column]+inverse_transpose[row]*F[column]);
+            if(split) response->tangent[entry]+=cross_tangent*(F[row]*inverse_transpose[column]+inverse_transpose[row]*F[column]);
         }
     }
     if(factors) *factors=tangent_factors(inverse_transpose,F,shear,volume_tangent,inverse_weight,cross_tangent);
@@ -194,7 +192,17 @@ SolidPiola evaluate_piola(const Space3::Tensor<double>& F,double E,double nu,
 
 HyperelasticResponse neo_hookean(const Space3::Tensor<double>& F,double E,double nu,bool compute_tangent)
 {
-    return neo_hookean_response(F,E,nu,nullptr,compute_tangent,SolidLaw::neo_hookean);
+    auto h=F;
+    for(int i=0;i<3;++i) h[4*i]-=1.;
+    return neo_hookean_response(F,E,nu,h,compute_tangent,SolidLaw::neo_hookean);
+}
+
+HyperelasticResponse neo_hookean_from_displacement_gradient(const Space3::Tensor<double>& h,double E,
+    double nu,bool compute_tangent)
+{
+    auto F=h;
+    for(int i=0;i<3;++i) F[4*i]+=1.;
+    return neo_hookean_response(F,E,nu,h,compute_tangent,SolidLaw::neo_hookean);
 }
 
 SolidPiola neo_hookean_piola(const Space3::Tensor<double>& H,double young,double poisson,
@@ -204,7 +212,7 @@ SolidPiola neo_hookean_piola(const Space3::Tensor<double>& H,double young,double
         throw std::invalid_argument("Expected a Neo-Hookean solid law");
     auto F=H;
     for(int i=0;i<Space3::dimension;++i) F[Space3::index(i,i)]+=1;
-    return evaluate_piola(F,young,poisson,is_split_nhk(law)?&H:nullptr,nullptr,false,factors,law);
+    return evaluate_piola(F,young,poisson,H,nullptr,false,factors,law);
 }
 
 M94TangentFactors nhk_m94_tangent_factors(const Space3::Tensor<double>& H,double young,double poisson) {
@@ -214,7 +222,7 @@ M94TangentFactors nhk_m94_tangent_factors(const Space3::Tensor<double>& H,double
 M94TangentFactors split_nhk_tangent_factors(const Space3::Tensor<double>& H,double young,double poisson,SolidLaw law) {
     auto F=H;
     for(int i=0;i<Space3::dimension;++i) F[Space3::index(i,i)]+=1;
-    const auto k=kinematics(F,&H,young,poisson);
+    const auto k=kinematics(F,H,young,poisson);
     const auto w=split_weights(k,young,poisson,young/(2*(1+poisson)),law);
     return tangent_factors(k.inverse_transpose,F,w.shear,w.volume_tangent,w.inverse_weight,w.cross_tangent);
 }
@@ -223,7 +231,7 @@ static HyperelasticResponse split_nhk(const Space3::Tensor<double>& F,double E,d
 {
     auto gradient=F;
     for(int i=0;i<Space3::dimension;++i) gradient[Space3::index(i,i)]-=1;
-    return neo_hookean_response(F,E,nu,&gradient,compute_tangent,law);
+    return neo_hookean_response(F,E,nu,gradient,compute_tangent,law);
 }
 HyperelasticResponse nhk_m94(const Space3::Tensor<double>& F,double E,double nu,bool compute_tangent) {
     return split_nhk(F,E,nu,SolidLaw::nhk_m94,compute_tangent);
@@ -244,9 +252,10 @@ HyperelasticResponse nhk_m94_from_displacement_gradient(const Space3::Tensor<dou
 HyperelasticResponse split_nhk_from_displacement_gradient(const Space3::Tensor<double>& gradient,double E,
     double nu,SolidLaw law,bool compute_tangent)
 {
+    if(!is_split_nhk(law)) throw std::invalid_argument("Expected a split Neo-Hookean solid law");
     auto F=gradient;
     for(int i=0;i<Space3::dimension;++i) F[Space3::index(i,i)]+=1;
-    return neo_hookean_response(F,E,nu,&gradient,compute_tangent,law);
+    return neo_hookean_response(F,E,nu,gradient,compute_tangent,law);
 }
 
 namespace {
@@ -412,8 +421,7 @@ template<class S> Matrix<S> passive_piola(const Matrix<S>& h,const Kinematics& k
         Tensor b{};
         for(int i=0;i<9;++i) b[i]=primal(bar[i]);
         if(std::all_of(b.begin(),b.end(),[](double value){return std::abs(value)<.5;})) {
-            const double minors=(b[0]*b[4]-b[1]*b[3])+(b[0]*b[8]-b[2]*b[6])+(b[4]*b[8]-b[5]*b[7]);
-            tr_bar=lift(-minors-determinant(b),1.,tr_bar);
+            tr_bar=lift(-nonlinear_determinant(b),1.,tr_bar);
         }
         S isotropic{};
         tissue_stress(law,p,strain,bar,tr_bar,mu,energy,isotropic,iso,full);
@@ -440,7 +448,7 @@ Kinematics passive_kinematics(const Tensor& h,Tensor& F,double young,double nu,S
     validate_solid_coefficients(law,p);
     F=h;
     for(int i=0;i<3;++i) F[4*i]+=1.;
-    return kinematics(F,&h,young,nu);
+    return kinematics(F,h,young,nu);
 }
 }
 

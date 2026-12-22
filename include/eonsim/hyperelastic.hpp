@@ -87,6 +87,9 @@ using HyperelasticResponse=HyperelasticResponseData<Space3::dimension>;
  * compute_tangent=false 跳过材料切线，返回的 tangent 保持为零；应力与能量不变。
  */
 HyperelasticResponse neo_hookean(const Space3::Tensor<double>& F,double young,double poisson,bool compute_tangent=true);
+/// Same unsplit law evaluated from H=grad(d), preserving small normal strains when I+H rounds to I.
+HyperelasticResponse neo_hookean_from_displacement_gradient(const Space3::Tensor<double>& H,
+    double young,double poisson,bool compute_tangent=true);
 
 /// Directional tangent data at H=grad(d), shared with the assembled split nHK laws.
 /// weighted_deformation includes the isochoric cross coefficient.

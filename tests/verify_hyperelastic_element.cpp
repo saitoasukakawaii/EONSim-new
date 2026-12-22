@@ -40,6 +40,19 @@ void verify_hyperelastic(eonsim::SolidLaw law,Material material,const eonsim::So
     const auto rotation=material(Q,120,.28,true);
     if(std::abs(rotation.energy)>1e-12) throw std::runtime_error("Rigid rotation stores energy");
     for(double value:rotation.first_piola) if(std::abs(value)>1e-12) throw std::runtime_error("Rigid rotation has stress");
+    if(law==SolidLaw::neo_hookean || is_split_nhk(law)) {
+        // Q times a simple shear has J=1 and W=mu*gamma^2/2. Exercise both
+        // gradient branches at a stiffness where cancellation can reject a step.
+        constexpr double E=2.e11,nu=.3;
+        for(double angle:{.01,.7}) for(double gamma:{0.,1.e-8}) {
+            const double ca=std::cos(angle),sa=std::sin(angle);
+            const std::array<double,9> qf{ca,ca*gamma-sa,0,sa,sa*gamma+ca,0,0,0,1};
+            const double expected=E/(4*(1+nu))*gamma*gamma;
+            const double w=material(qf,E,nu,false).energy;
+            if(!(std::abs(w-expected)<1.e-18+1.e-7*expected))
+                throw std::runtime_error("Neo-Hookean energy lost near a rigid rotation");
+        }
+    }
     // Superpose a spatial rotation while keeping the reference fibers fixed.
     const auto rotate=[&](const auto& tensor) {
         std::array<double,9> rotated{};
@@ -462,12 +475,23 @@ int main() {
         throw std::runtime_error("nHK isochoric shear response mismatch");
     // In a reference Tet4, grad(d) can be well resolved even when 1+grad(d) rounds to 1.
     constexpr double epsilon=1e-18,lambda=bulk-2*mu/3,uniaxial=lambda+2*mu;
-    for(auto law:{SolidLaw::nhk_m94,SolidLaw::nhk_st91,SolidLaw::nhk_quad}) for(double strain:{epsilon,-epsilon}) {
-        const auto tiny=split_nhk_from_displacement_gradient({strain,0,0,0,0,0,0,0,0},young,poisson,law);
-        if(std::abs(tiny.first_piola[0]/(uniaxial*strain)-1)>1e-14 ||
-           std::abs(tiny.first_piola[4]/(lambda*strain)-1)>1e-14 ||
-           std::abs(tiny.energy/(.5*uniaxial*strain*strain)-1)>1e-14)
-            throw std::runtime_error("Split nHK lost a resolved small strain");
+    const auto tet=tet4_geometry({Point{0,0,0},Point{1,0,0},Point{0,1,0},Point{0,0,1}});
+    for(auto law:{SolidLaw::neo_hookean,SolidLaw::nhk_m94,SolidLaw::nhk_st91,SolidLaw::nhk_quad})
+    for(double strain:{epsilon,-epsilon}) {
+        const Space3::Tensor<double> h{strain,0,0,0,0,0,0,0,0};
+        const auto tiny=is_split_nhk(law)?split_nhk_from_displacement_gradient(h,young,poisson,law)
+                                         :neo_hookean_from_displacement_gradient(h,young,poisson);
+        const SolidParameters p{young,poisson,1,0,law};
+        Tet4Vector::State<double> d{};
+        d[3]=strain;
+        const auto element=solid_element(tet,p,d,{},{});
+        const auto field=solid_detail::cell_response<Tet4Topology>(tet,p,d);
+        if(!(std::abs(tiny.first_piola[0]/(uniaxial*strain)-1)<1e-14 &&
+             std::abs(tiny.first_piola[4]/(lambda*strain)-1)<1e-14 &&
+             std::abs(tiny.energy/(.5*uniaxial*strain*strain)-1)<1e-14 &&
+             std::abs(element.residual[3]/(tet.volume*uniaxial*strain)-1)<1e-14 &&
+             std::abs(field.stress[0]/(uniaxial*strain)-1)<1e-14))
+            throw std::runtime_error("Neo-Hookean response lost a resolved small strain");
     }
     std::cout << "Hyperelastic energies, stress, tangents, actions and traction mapping passed\n";
 }
