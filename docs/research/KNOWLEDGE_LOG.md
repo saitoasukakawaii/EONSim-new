@@ -1,5 +1,9 @@
 # EONSim Knowledge Log
 
+## 2026-12-22 | 分域压力与自由速度行
+
+[两个密闭腔体为什么要分别定压](../../website/drafts/fluid-chamber-pressure.md)从常压力对动量行的作用推导开口判据，记录 `a32456d` 的跨进程节点汇总、逐域通量、均值归一化和反力修正。[验证](../development/CODEX_SESSION_LOG.md#2026-12-22--独立流体多域验证)覆盖 1/2/4 进程双腔流动、开闭混合和法向相消。性能未测，草稿待审阅。
+
 ## 2026-12-22 | 固定网格不可压流的边界相容性
 
 [小流量边界与四面体均匀流](../../website/drafts/fluid-flux-compatibility.md)记录 `64e58f4`、`a2c4270` 的通量尺度、仿射求值舍入和常量梯度处理。附单机 Release 回归与检查模式的能力边界，草稿待审阅。

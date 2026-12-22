@@ -597,9 +597,10 @@ B1 固定网格流体现在可使用任意正 physical tag 配置边界；不需
 前两类可增加 `origin: [x0,y0,z0]` 和三行 `gradient`，表示 `value + gradient*(x-origin)`。
 瞬态可在每条条件中配置 `ramp_time`，全局 `dt/steps` 用法不变。标签模式不接受旧通道专用的
 `pressure_drop/outlet/ramp_time` 顶层参数；省略 `boundaries` 时继续运行原有通道基准。
-法向速度封闭时需要 `fluid.pressure_gauge: {node: 原始网格ID, value: 压力}` 或零均压策略；
-压力规范与存在自由法向速度的边界并用会报错。
-法向速度封闭时，程序按 `ramp_time` 分组检查边界通量。若出现 `Incompatible prescribed net boundary flux`，可对照报错中的启动时间、净通量和各分量通量绝对值之和，检查进出口的法向、速度和启动时间。
+标签模式允许多个互不共享节点的流体域。用 `-inspect` 查看连通域总数 `fluid_domains` 和法向速度封闭的域数 `closed_fluid_domains`。
+只有一个封闭域时，可用 `fluid.pressure_gauge: {node: 原始网格ID, value: 压力}` 指定该域内的点，也可选零均压。
+多个封闭域请用 `fluid.pressure_normalization: mean`。所有域都开放时应省略这两项。
+程序对每个封闭域按 `ramp_time` 分组检查净通量。出现 `Incompatible prescribed net boundary flux` 时，`domain_min_node` 是出错域的最小原始节点 ID。可结合启动时间、净通量和各分量通量绝对值之和检查边界数据。
 
 每个标签输出 `area`、`outward_flow` 和 `mean_pressure`，另输出整体 `net_outward_flow` 与 `divergence_l2`。
 通用边界模式没有预设解析解，因此不打印旧通道的速度误差。`tagged_fluid_verification` 验证旋转通道
@@ -629,8 +630,8 @@ solid:
 `support_reaction_x/y/z` 使用已合并的约束，每个自由度只计一次。
 旧 `tip_displacement/reaction_x` 摘要仅在省略标签边界的单位块基准中输出。
 
-`fluid.pressure_normalization: mean` 在一个连通的法向速度封闭流体域中先临时点定标，再减去体积平均压力；
-输出压力及约束反力使用相同基准。它与 `pressure_gauge` 互斥，不是自动多连通域零空间探测。
+`fluid.pressure_normalization: mean` 在每个封闭域分别临时点定标，再减去各自的体积平均压力，同时修正约束反力。开放域保留原压力基准。
+该选项与 `pressure_gauge` 互斥。边界摘要仍按物理标签合计，需要逐域输出时请用不同标签。旧版多域流场需要重新生成检查点。
 双材料精确杆、平移/旋转标签观测、重叠约束反力、混合分量流体及压力归一化见 `tests/verify_regions.py`。
 
 两层 Couette 案例使黏度跳跃直接参与速度梯度和界面牵引：下/上层黏度为 1/4 Pa·s，

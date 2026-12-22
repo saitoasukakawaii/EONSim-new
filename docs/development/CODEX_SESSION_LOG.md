@@ -1,5 +1,25 @@
 # EONSim Codex Session Log
 
+## 2026-12-22 | 独立流体多域验证
+
+基线 `5adfb62` 把两个断开腔体的 +3 和 −3 通量相抵，单个定压点也能通过检查。改用匀加速边界后，两域共用均压使最大节点压力误差在 1 和 2 进程下分别达到 0.99556、1.04441。`2ec34b2` 为各连通域分别检查、定标和校正反力。同步 `a64af82` 的固体材料更新时只在四份日志的新增记录发生冲突，`e9a1335` 保留双方记录。
+
+逐面检查仍会误判四面体上唯一自由的顶点 x 速度。两个面贡献 ±1/6，合计为零。原程序放行无基准输入，拒绝均值归零。`a32456d` 在节点 owner 汇总后判定，并检查域代表 ID。最初把四面体一分为二，METIS 将两个单元分到了同一进程，未覆盖跨进程相消。改用 16 个单元后，两个 VTU 分片各有 8 个单元。测试要求两个分片均非空。见[算法草稿](../../website/drafts/fluid-chamber-pressure.md)。
+
+沿用仓库主锁 Linux Release、PETSc 3.23.7、Open MPI 5.0.8、GCC 15.3.0。首次增量编译期间边界声明先于定义更新，出现重载歧义，统一接口后编译通过。`2ec34b2` 先通过两项流体选测。同步主分支后执行以下命令。
+
+```bash
+cmake --build --preset release --parallel 4 --target eonsim verify_scalar3d_mesh verify_fluid_element verify_fsi_element
+python3 tests/test_case_schema.py
+ctest --preset release -j 4 -R '^(case_schema|scalar3d_mesh|mesh_import_verification|scalar3d_verification|tagged_fluid_verification|generic_fluid_verification|generic_solid_verification|regions_verification|fluid_time_verification|fluid_alpha_verification|fluid_coo_verification|fluid_verification|fluid_pressure_time|fluid_element_jacobian|fsi_element_jacobian)$' --output-on-failure
+ctest --preset release -j 4 -R '^(tagged_fluid_verification|generic_fluid_verification)$' --output-on-failure
+d=build/release/tagged_fluid_verification
+build/release/eonsim -case "$d/chambers.yaml" -prepare "$d/parts4" -parts 4
+mpiexec -n 4 build/release/eonsim -case "$d/chambers.yaml" -partition "$d/parts4" -output "$d/chambers4.vtu"
+```
+
+6 项 Schema 单测和 15 项不同的 CTest 通过。细分四面体并补充 Hex8 封闭域非零点定标后，只重跑两个受影响的流体脚本，均通过。测试还核对双腔反力虚功、同分区重启和开口压力。对 `chambers{1,2,4}` 的 VTU 场另用本地 Python 脚本读取 35 个 owned 节点，逐点比较速度 (0.2,0,0) 和压力 2(x̄−x)，左右两个中心分别为 0.5、3。最大绝对误差依次为 3.16036e−11、3.16023e−11 和 3.16021e−11，ghost 与 owner 一致到 1e−10 以内。未运行全量、Debug、旧 PETSc、多节点或性能测试。
+
 ## 2026-12-22 | 流体边界与均匀流
 
 在 `9e0fa40` 的边界和时间驱动上，单位立方体 8 节点只在入口规定法向速度 1e−12，原程序在净流量 −1e−12、SNES 迭代数 0 时报告成功。稳态给定 `step_sizes: [0.01]` 会在物理时间 0 重复求解五次。`64e58f4` 改为相对通量检查、拒绝稳态时间表，并让检查和求解共用离散准备。偏斜 Tet4 常量场的误差来自分别累加梯度乘积，改成先取节点差，再求梯度。

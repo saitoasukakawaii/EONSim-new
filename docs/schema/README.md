@@ -68,6 +68,10 @@ mpiexec -n 2 eonsim -case run/case.json -partition run/parts -inspect
 
 `-inspect` 通过 `solve_fluid` 准备网格、材料、速度与压力自由度、边界约束和稀疏图。每个节点有三个速度分量和一个压力分量。约束数按节点合并重复的速度条件，并包括实际使用的压力定标行。`gauge` 取 `point`（定点压力）、`mean`（体积均值归零）或 `none`（法向速度开放）。内置通道默认采用定点压力，牵引出口无需定标。`graph_entries` 统计各进程拥有的 AIJ 行中的全局图项总数。
 
+`fluid_domains` 和 `closed_fluid_domains` 分别报告连通域总数和需要定压的域数。标签流体按共享节点识别连通域，重复使用材料或边界标签不会连接两个腔体。通过相邻面的节点法向积分之和判断自由速度分量能否改变净通量。
+
+有多个封闭域时用 `fluid.pressure_normalization: mean`，每个封闭域增加一行临时压力约束。只有一个封闭域时也可用该域内的 `fluid.pressure_gauge`。全开放时不接受额外定标。内置通道只接受一个连通域。
+
 流体检查的 `stages_evaluated` 始终为 `0`。`evaluation_time` 为初始时刻 0 或瞬态 checkpoint 的已接受时间。可检查已到终点的 checkpoint，正常续算仍要求有剩余时间步。检查不评价时间步残量或切线，也不验证实际求解时才建立的预条件器。
 
 ### Stokes2D
