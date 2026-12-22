@@ -216,6 +216,33 @@ def arc_recovery():
     assert metric(run([a.executable,'-case',short]),'arc_error') < 1.e-9
 
 
+def force_units():
+    # A linear predictor can have machine-level imbalance from the outset.
+    # Scaling E and the traction together must not shrink the path.
+    for law in ('linear', 'neo_hookean'):
+        baseline = None
+        for young, mf in ((100.,False), (2.1e11,False), (2.1e11,True)):
+            case = write_case(f'units-{law}-{young:g}-{mf}', material=law, young=young,
+                              poisson=.3, traction=-.01*young, matrix_free=mf,
+                              arc_length=dict(radius=.05, growth=1, steps=6, max_retries=0))
+            log = run([a.executable,'-case',case])
+            rows = arc_curve(case)
+            assert len(rows)==6 and 'solid_arc_retry=' not in log, log
+            for row in rows:
+                assert abs(row['reaction_x']/young-.01*row['load_factor']) < 1.e-11
+                assert row['arc_error'] < 1.e-9
+                if law=='linear':
+                    assert abs(row['tip_displacement']+.01*row['load_factor']) < 1.e-12
+            path = [(row['load_factor'],row['tip_displacement']) for row in rows]
+            if baseline is None:
+                baseline = path
+            assert max(math.dist(x,y) for x,y in zip(path,baseline)) < 1.e-9
+    case = write_case('tiny-load', material='neo_hookean', young=2.e11, poisson=.3, traction=1)
+    text = run([a.executable,'-case',case])
+    assert abs(metric(text,'tip_displacement')/5.e-12-1) < 1.e-8
+    assert abs(metric(text,'reaction_x')+1.) < 1.e-8
+
+
 def arc_fibers():
     # Compare the two-fiber HGO equilibrium to a direct static solve at the
     # actual endpoint load. Arc length does not prescribe a terminal factor.
@@ -362,6 +389,7 @@ def hydrostatic():
 continuation()
 arc_length()
 arc_recovery()
+force_units()
 arc_fibers()
 arc_lifting()
 load_types()

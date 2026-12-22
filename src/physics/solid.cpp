@@ -1,4 +1,5 @@
 #include "eonsim/solid.hpp"
+#include "solid_constraints.hpp"
 #include "../core/solve_log.hpp"
 #include "eonsim/time_step.hpp"
 #include "eonsim/time_integration.hpp"
@@ -73,6 +74,7 @@ class SolidArcPath {
     State lift,unit;
     bool ready=false;
     double slope=0,accepted=0,radius;
+    double reference_force=0,force_unit=1;
     int count=0,retries=0;
 
     State unpack(const State& z) const {
@@ -154,6 +156,7 @@ public:
         return l;
     }
     const State& lifting() const { return lift; }
+    double force_weight() const { return 1./force_unit; }
     // Insert the extra K*lift term in the load column. The direct derivative
     // of the external force is inserted separately, even at lambda=0.
     void lift_column(Mat j,int n,const PetscInt* ids,const double* k,const double* local_lift) const {
@@ -213,6 +216,11 @@ public:
             auto guess=pack(base,0);
             guess[slot]=1;
             const auto start=system.solve(solver,guess,bc,zeros,initial,phases);
+            // The initial free residual at dl=1 includes both external
+            // forces and K*lift. Keep this reference even if the predictor
+            // balances the loads to machine precision.
+            for(const auto& field:start.field_residuals) if(field.name=="structure")
+                reference_force=field.initial_rms*field.tolerance.residual_scale*std::sqrt(double(field.equation_rows));
             auto du=unpack(start.values);
             double local=0,global=0;
             for(PetscInt i=0;i<physical.owned;++i) local+=du[i]*du[i];
@@ -221,6 +229,21 @@ public:
             const double dl=start.values[slot];
             normalize(std::move(du),dl,std::hypot(std::sqrt(weight*global),options.load_scale*dl));
         }
+        // Fix the force unit for this whole Newton solve, including line
+        // searches. Scale the structural rows of R, J and Jv together.
+        // Identity rows and the dimensionless sphere remain unchanged.
+        const double predicted=accepted+radius*slope;
+        const double magnitude=std::max(std::abs(accepted),std::abs(predicted));
+        auto& structure=solver.fields.at("structure");
+        if(config.solver.fields.count("structure")) {
+            force_unit=structure.residual_scale;
+            structure.residual_scale=1.; // already applied during assembly
+        } else {
+            force_unit=reference_force*magnitude;
+            if(force_unit==0) force_unit=1.; // e.g. all displacements prescribed
+        }
+        if(!std::isfinite(force_unit)||!std::isfinite(force_weight()))
+            throw StepRejected("Invalid solid arc force scale");
         auto predictor=base;
         for(std::size_t i=0;i<predictor.size();++i) predictor[i]+=radius*unit[i];
         const auto residual=[&](const State& z,Vec r,Mat j) {
@@ -233,10 +256,12 @@ public:
             action(u,v,y,z[slot],h[slot]);
             sphere(u,base,z[slot]-accepted,y,nullptr,&v,h[slot]);
         };
-        auto result=system.solve(solver,pack(predictor,accepted+radius*slope),bc,zeros,residual,phases);
+        auto result=system.solve(solver,pack(predictor,predicted),bc,zeros,residual,phases);
         factor=result.values[slot];
         result.values=unpack(result.values);
         result.raw_residual.erase(result.raw_residual.begin()+slot);
+        // Boundary reactions and VTU momentum residuals use physical units.
+        for(double& value:result.raw_residual) value*=force_unit;
         return result;
     }
 
@@ -386,6 +411,7 @@ SolidResult solve_solid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
         collective::check(comm,MPI_Allreduce(tags,global_tags,6,MPI_INT,MPI_MAX,comm));
         for(int v:global_tags) if(!v) throw std::runtime_error("Solid boundary missing");
     }
+    if(config.restart.empty()) solid_detail::check_rigid_constraints(comm,mesh,layout,bc);
     SolidResult result;
     TimeHistory displacement_history(bdf2?displacement.size():0),velocity_history(bdf2?velocity.size():0);
     double previous_energy=0;
@@ -469,12 +495,16 @@ SolidResult solve_solid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
         try {
         // External residual at a given factor. The explicit load column
         // differentiates the factor at fixed physical displacement.
+        const auto force_weight=[&] { return arc?arc->force_weight():1.; };
         const auto loads=[&](const std::vector<double>& x,Vec r,Mat j,double scale) {
             const auto insert=[&](int n,const PetscInt* ids,const double* unit) {
                 std::array<double,12> values{};
-                for(int i=0;i<n;++i) values[i]=scale*unit[i];
+                for(int i=0;i<n;++i) values[i]=scale*force_weight()*unit[i];
                 EONSIM_PETSC(VecSetValues(r,n,ids,values.data(),ADD_VALUES));
-                if(j&&arc) EONSIM_PETSC(MatSetValues(j,n,ids,1,&layout.global,unit,ADD_VALUES));
+                if(j&&arc) {
+                    for(int i=0;i<n;++i) values[i]=force_weight()*unit[i];
+                    EONSIM_PETSC(MatSetValues(j,n,ids,1,&layout.global,values.data(),ADD_VALUES));
+                }
             };
             for(const auto& [id,load]:traction) insert(1,&id,&load);
             for(const auto& load:boundary_plan.loads) insert(load.dofs,load.ids.data(),load.residual.data());
@@ -482,7 +512,7 @@ SolidResult solve_solid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
                 auto pressure=load.evaluate(x,1.,j!=nullptr);
                 insert(load.dofs,load.ids.data(),pressure.residual.data());
                 if(!j) continue;
-                for(int i=0;i<load.dofs*load.dofs;++i) pressure.tangent[i]*=scale;
+                for(int i=0;i<load.dofs*load.dofs;++i) pressure.tangent[i]*=scale*force_weight();
                 EONSIM_PETSC(MatSetValues(j,load.dofs,load.ids.data(),load.dofs,load.ids.data(),pressure.tangent.data(),ADD_VALUES));
                 if(arc) {
                     std::array<double,12> lift{};
@@ -499,9 +529,13 @@ SolidResult solve_solid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
                     using L=decltype(layout_tag);
                     using State=typename L::template State<double>;
                     const auto ids=gather(layout.local_to_global);
-                    const auto local=solid_detail::evaluate<typename L::Topology,tangent>(
+                    auto local=solid_detail::evaluate<typename L::Topology,tangent>(
                         geometry,parameters(material,integration_dt,displacement_dt),gather(x),
                         step?gather(reference_d):State{},step?gather(reference_v):State{});
+                    if(arc) {
+                        for(auto& v:local.residual) v*=force_weight();
+                        if constexpr(tangent) for(auto& v:local.tangent) v*=force_weight();
+                    }
                     EONSIM_PETSC(VecSetValues(r,L::dofs,ids.data(),local.residual.data(),ADD_VALUES));
                     if constexpr(tangent) {
                         EONSIM_PETSC(MatSetValues(j,L::dofs,ids.data(),L::dofs,ids.data(),local.tangent.data(),ADD_VALUES));
@@ -518,13 +552,14 @@ SolidResult solve_solid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
                 using L=decltype(layout_tag);
                 using State=typename L::template State<double>;
                 const auto ids=gather(layout.local_to_global);
-                const auto action=solid_element_action(geometry,parameters(m,integration_dt,displacement_dt),
+                auto action=solid_element_action(geometry,parameters(m,integration_dt,displacement_dt),
                     gather(x),gather(direction),step?gather(reference_d):State{});
+                if(arc) for(auto& v:action) v*=force_weight();
                 EONSIM_PETSC(VecSetValues(y,L::dofs,ids.data(),action.data(),ADD_VALUES));
             });
             if(step==0&&dl!=0) loads(x,y,nullptr,dl);
             if(step==0) for(const auto& load:boundary_plan.followers) {
-                const auto action=load.action(x,direction,scale);
+                const auto action=load.action(x,direction,scale*force_weight());
                 EONSIM_PETSC(VecSetValues(y,load.dofs,load.ids.data(),action.data(),ADD_VALUES));
             }
         };
