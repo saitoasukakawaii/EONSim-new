@@ -10,6 +10,7 @@ solid:
   poisson: 0
   traction: -40
   matrix_free: false
+  cell_fields: true
   arc_length:
     radius: 0.05
     maximum_radius: 0.075

@@ -155,6 +155,10 @@ def arc_length():
     xyz = arrays['Points','']['values']
     d = arrays['PointData','displacement']['values']
     assert max(abs(v-(path[-1][0]*xyz[i] if i%3 == 0 else 0.)) for i,v in enumerate(d)) < 1e-9
+    volume_ratio = arrays['CellData','min_jacobian']['values']
+    stress = arrays['CellData','cauchy_stress']['values']
+    assert min(volume_ratio)>0 and max(abs(v-(1+path[-1][0])) for v in volume_ratio)<1.e-9
+    assert max(abs(v+(40*path[-1][1] if i%9==0 else 0.)) for i,v in enumerate(stress))<1.e-8
     mf = a.work/'arc-mf.yaml'
     mf.write_text(case.read_text().replace('../poisson/cube.msh', str(mesh))
                   .replace('matrix_free: false', 'matrix_free: true'))
@@ -210,6 +214,25 @@ def arc_recovery():
     params.update(solver=dict(absolute_tolerance=1.e-4))
     short.write_text(json.dumps(params))
     assert metric(run([a.executable,'-case',short]),'arc_error') < 1.e-9
+
+
+def arc_fibers():
+    # Compare the two-fiber HGO equilibrium to a direct static solve at the
+    # actual endpoint load. Arc length does not prescribe a terminal factor.
+    source = (a.case/'hgo.yaml').read_text().replace('../poisson/cube.msh',str(mesh))
+    case = a.work/'fiber-path.yaml'
+    case.write_text(source+'  arc_length: {steps: 6, radius: 0.1, load_scale: 0.5}\n')
+    out = a.work/'fiber-path.vtu'
+    run([a.executable,'-case',case,'-output',out])
+    rows = arc_curve(out)
+    assert len(rows)==6 and rows[-1]['load_factor']>1
+    load = 120*rows[-1]['load_factor']
+    assert abs(rows[-1]['reaction_x']+load)<1.e-8
+    direct = a.work/'fiber-direct.yaml'
+    direct.write_text(source.replace('traction: 120',f'traction: {load}'))
+    reference = a.work/'fiber-direct.vtu'
+    run([a.executable,'-case',direct,'-output',reference])
+    same_solution(values(out,1),values(reference,1))
 
 
 def arc_lifting():
@@ -339,6 +362,7 @@ def hydrostatic():
 continuation()
 arc_length()
 arc_recovery()
+arc_fibers()
 arc_lifting()
 load_types()
 hydrostatic()
