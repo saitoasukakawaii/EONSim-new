@@ -1,4 +1,6 @@
 #include "eonsim/fluid.hpp"
+#include "eonsim/fluid_pressure_correction.hpp"
+#include "eonsim/fluid_projection.hpp"
 #include "eonsim/solve_progress.hpp"
 #include "../core/solve_log.hpp"
 #include "eonsim/time_step.hpp"
@@ -375,11 +377,26 @@ void validate_fluid_tet4_partition(MPI_Comm comm,const MeshPartition& mesh) {
 FluidResult solve_fluid(MPI_Comm comm,const MeshPartition& mesh,const Config& config)
 {
     const auto& f=config.fluid;
+    using Coupling=FluidConfig::Coupling;
+    const bool monolithic=f.coupling==Coupling::monolithic;
+    const bool iterated=f.coupling==Coupling::piso||f.coupling==Coupling::simple;
+    PetscInt depth=iterated?6:0;
     PetscBool element_report=PETSC_FALSE,coo=PETSC_FALSE,coo_set=PETSC_FALSE;
     PetscBool boundary_history=PETSC_FALSE,domain_report=PETSC_FALSE;
     PetscInt cache_mb=32;
     constexpr std::size_t mib=1024*1024;
     collective::local_stage(comm,"Fluid execution options",[&] {
+        validate_fluid_coupling(config);
+        PetscBool explicit_depth=PETSC_FALSE;
+        EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-fluid_anderson_depth",&depth,&explicit_depth));
+        if(explicit_depth&&(!iterated||depth<0||depth>12))
+            throw std::runtime_error("-fluid_anderson_depth requires PISO or SIMPLE and a depth between 0 and 12");
+        if(!monolithic)for(const char* key:{"-pc_recipe","-schur_pc","-block_pc"}) {
+            PetscBool present=PETSC_FALSE;
+            EONSIM_PETSC(PetscOptionsHasName(nullptr,nullptr,key,&present));
+            if(present)throw std::runtime_error(std::string(key)+
+                " requires monolithic fluid. Use -fluid_momentum_* and -fluid_pressure_* for block solves");
+        }
         EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-fluid_element_report",&element_report,nullptr));
         EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-fluid_coo",&coo,&coo_set));
         EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-fluid_domain_report",&domain_report,nullptr));
@@ -394,13 +411,21 @@ FluidResult solve_fluid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
     const bool transient=f.mode==FluidConfig::Mode::transient;
     // Library calls bypass CLI agreement. A rank-local exception here or
     // a divergent inspect/report path would strand peers in later collectives.
-    const std::array<int,13> execution{domain_report,boundary_history,config.inspect,tagged,mesh.general3d,
+    const std::array<int,16> execution{static_cast<int>(f.coupling),f.piso_correctors,static_cast<int>(depth),domain_report,boundary_history,config.inspect,tagged,mesh.general3d,
         static_cast<int>(f.mode),f.mean_pressure,f.pressure_gauge.has_value(),config.restart.empty(),
         config.checkpoint.empty(),config.stop_after,f.steps,static_cast<int>(config.time_integration.scheme)};
     auto minimum=execution,maximum=execution;
     collective::check(comm,MPI_Allreduce(MPI_IN_PLACE,minimum.data(),execution.size(),MPI_INT,MPI_MIN,comm));
     collective::check(comm,MPI_Allreduce(MPI_IN_PLACE,maximum.data(),execution.size(),MPI_INT,MPI_MAX,comm));
     if(minimum!=maximum)throw std::runtime_error("Fluid execution options differ between ranks");
+    const auto method=fluid_detail::coupling_name(f.coupling);
+    if(f.coupling==Coupling::simple) {
+        double relaxation=f.pressure_relaxation;
+        collective::check(comm,MPI_Bcast(&relaxation,1,MPI_DOUBLE,0,comm));
+        int mismatch=relaxation!=f.pressure_relaxation;
+        collective::check(comm,MPI_Allreduce(MPI_IN_PLACE,&mismatch,1,MPI_INT,MPI_MAX,comm));
+        if(mismatch)throw std::runtime_error("Fluid pressure relaxation differs between ranks");
+    }
     if(!transient&&(!config.time_control.step_sizes.empty()||!config.time_control.events.empty()))
         throw std::runtime_error("Time step sizes and events require transient fluid");
     if(domain_report&&!tagged)
@@ -546,6 +571,12 @@ FluidResult solve_fluid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
         if(domains.minimum.size()>1)signature_parameters.insert(signature_parameters.end(),{20510.,double(domains.minimum.size())});
     }
     for(const auto& r:f.regions) signature_parameters.insert(signature_parameters.end(),{double(r.first),r.second.density,r.second.viscosity});
+    // Preserve the original checkpoint signature for the monolithic default.
+    if(!monolithic) {
+        signature_parameters.insert(signature_parameters.end(),{20511.,double(f.coupling)});
+        if(f.coupling==Coupling::piso)signature_parameters.push_back(f.piso_correctors);
+        if(f.coupling==Coupling::simple)signature_parameters.push_back(f.pressure_relaxation);
+    }
     if(bdf2) signature_parameters.insert(signature_parameters.end(),{20501.,2.});
     if(alpha) signature_parameters.insert(signature_parameters.end(),{20501.,3.,config.time_integration.rho_infinity});
     if(f.stabilization_time_scale) signature_parameters.insert(signature_parameters.end(),{20505.,*f.stabilization_time_scale});
@@ -669,7 +700,8 @@ FluidResult solve_fluid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
         else if(f.pressure_gauge||(!tagged&&!f.traction_outlet)) plan.gauge="point";
         plan.fluid_domains=tagged?domains.minimum.size():1;
         plan.closed_fluid_domains=tagged?std::count(domains.open.begin(),domains.open.end(),0):!f.traction_outlet;
-        plan.preconditioner=config.solver.pc_recipe.empty()?"LU default, PETSc options apply at solve":config.solver.pc_recipe;
+        plan.preconditioner=!monolithic?std::string(method)+" momentum/pressure block solves":
+            config.solver.pc_recipe.empty()?"LU default, PETSc options apply at solve":config.solver.pc_recipe;
         if(transient) {
             plan.time_scheme=alpha?"generalized_alpha":bdf2?"bdf2":"be";
             plan.restart_supported=true;
@@ -892,7 +924,55 @@ FluidResult solve_fluid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
             f.stabilization_time_scale.value_or(integration_dt)};
         if(progress) progress->stage("nonlinear solve");
         try {
-            result.nonlinear=system.solve(config.solver,accepted,bc,prescribed,assemble,phases);
+            if(monolithic) {
+                result.nonlinear=system.solve(config.solver,accepted,bc,prescribed,assemble,phases);
+            } else {
+                fluid_detail::PressureCorrection correction(comm,layout,f,depth);
+                NonlinearSystem::BlockIteration iteration;
+                iteration.advance=[&](Mat j,Vec r,Vec x,const auto&) { return correction.advance(j,r,x); };
+                // Shift the entire closed component, not only its fixed node.
+                // This also undoes the previous mean normalization before the
+                // next incremental predictor. Open components have no gauge.
+                const auto align_gauges=[&](auto pressure,bool homogeneous) {
+                    const auto domain=[&](std::size_t n){return tagged?domains.node[n]:0;};
+                    std::vector<double> offsets(tagged?domains.minimum.size():1);
+                    for(std::size_t i=0;i<bc.size();++i) {
+                        const auto row=bc[i]-layout.begin;
+                        if(row%FlowNode::components!=FlowNode::pressure)continue;
+                        const auto n=row/FlowNode::components;
+                        offsets[domain(n)]=(homogeneous?0.:prescribed[i])-pressure(n);
+                    }
+                    collective::check(comm,MPI_Allreduce(MPI_IN_PLACE,offsets.data(),offsets.size(),MPI_DOUBLE,MPI_SUM,comm));
+                    for(std::size_t n=0;n<mesh.owned_nodes;++n)pressure(n)+=offsets[domain(n)];
+                };
+                auto initial=accepted;
+                if(f.coupling==Coupling::chorin)
+                    for(std::size_t n=0;n<mesh.owned_nodes;++n)initial[FlowNode::dof(n,FlowNode::pressure)]=0.;
+                align_gauges([&](std::size_t n)->double& {return initial[FlowNode::dof(n,FlowNode::pressure)];},false);
+                if(!iterated) {
+                    iteration.projected_field="pressure";
+                    iteration.project=[&](Mat j,Vec r,Vec x,const auto& predictor) {
+                        return correction.project(j,r,x,[&](Mat mass,Vec h,Vec rotation) {
+                            fluid_detail::projection_weights(comm,layout,cells,parameters,predictor,bc,mass,h,rotation);
+                            if(rotation) {
+                                PetscScalar* values;
+                                EONSIM_PETSC(VecGetArray(rotation,&values));
+                                align_gauges([&](std::size_t n)->double& {return values[n];},true);
+                                EONSIM_PETSC(VecRestoreArray(rotation,&values));
+                            }
+                        });
+                    };
+                }
+                result.nonlinear=system.solve_blocks(config.solver,initial,bc,prescribed,assemble,iteration);
+                const auto report=[&](std::ostream& out) {
+                    out << std::setprecision(16) << "fluid_coupling method=" << method << " step=" << step
+                        << " momentum_solves=" << correction.momentum_solves << " pressure_solves=" << correction.pressure_solves
+                        << " anderson_depth=" << depth << " stage_residual=" << result.nonlinear.residual_norm
+                        << " unsplit_residual=" << result.nonlinear.unsplit_residual_norm << '\n';
+                };
+                if(!table.enabled()&&mesh.rank==0) report(std::cout);
+                if(progress&&progress->file()) report(*progress->file());
+            }
         } catch(const StepRejected&) {
             if(progress) progress->elements(kernel_seconds,insert_seconds);
             throw;
@@ -987,12 +1067,14 @@ FluidResult solve_fluid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
                     << " mean_pressure=" << b.pressure << '\n';
         }
         if(progress) progress->stage("report");
-        if(table.enabled())
-            table.row(dt,
-                {result.nonlinear.iterations,result.nonlinear.linear_iterations,result.nonlinear.residual_norm});
+        if(table.enabled()) {
+            const console::Iterations counts{result.nonlinear.iterations,result.nonlinear.linear_iterations,result.nonlinear.residual_norm};
+            if(!monolithic&&!iterated)table.row(dt,counts,{{"Unsplit",result.nonlinear.unsplit_residual_norm}});
+            else table.row(dt,counts);
+        }
         const auto write_step=[&](std::ostream& out) {
             out << std::setprecision(16) << "fluid_step=" << step << " time=" << (transient?time:0)
-                << " snes_iterations=" << result.nonlinear.iterations << " residual=" << result.nonlinear.residual_norm
+                << (monolithic?" snes_iterations=":" block_iterations=") << result.nonlinear.iterations << " residual=" << result.nonlinear.residual_norm
                 << " time_order=" << (alpha_step?2:derivative.order) << " evaluation_time=" << evaluation_time << '\n';
         };
         if(!table.enabled()&&mesh.rank==0) write_step(std::cout);

@@ -4,6 +4,10 @@
 
 257 万相同双内核和 ALE 下，复用上限 48、240、480 的历史方向压力矩阵误差 RMS 分别为 0.357%、1.145%、1.605%。复用 480 最快，复用 240 的均值仅慢 1.147 s。在固定复用期内，低秩界面校正未明显改善真实载荷的整体压力作用误差。见[实验记录](../../website/drafts/fsi-pressure-refresh.md)和[复现说明](../../benchmarks/kernels/fsi_server/README.md)。
 
+## 2026-12-22 | 有限元压力校正的验收与分裂误差
+
+[算法草稿](../../website/drafts/fem-pressure-correction.md)记录 `5154235` 的稳定化压力方程、Anderson 加速、一致质量投影和旋转更新。附[单机验证命令与结果](../development/CODEX_SESSION_LOG.md)。证据包括公式、源码与数值对照。未评估规模性能，变黏度旋转项尚待专题复核。草稿未发布。
+
 ## 2026-12-22 | 稳态流体的六个刚体模态
 
 [算法草稿](../../website/drafts/steady-fluid-velocity-constraints.md)从速度的对称梯度推导逐域秩检验，给出大坐标下的归一化、分布式选行和全自然、部分约束反例。实现见 `915929f`，`bf12493` 的 `tagged_fluid_verification` 在 1、2 进程通过。同步[通量草稿](../../website/drafts/fluid-flux-compatibility.md)的远原点舍入界。两篇均待人工审核。

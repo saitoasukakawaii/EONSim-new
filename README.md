@@ -324,6 +324,31 @@ solver:
 
 ## P2 独立流体
 
+### 速度与压力如何求解
+
+省略 `fluid.coupling` 即用原全耦合算法。运行[牵引出口示例](cases/fluid/piso.yaml)可先检查 PISO，再只改 `coupling` 复算同一问题。用不同的 `-output` 文件保存各次结果。
+
+```bash
+./build/release/eonsim -case cases/fluid/piso.yaml -output results/fluid/piso.vtu
+```
+
+| `fluid.coupling` | `fluid.mode` | 每次迭代或时间步的处理 |
+| --- | --- | --- |
+| `monolithic` | stokes、steady、transient | SNES 同时求速度和压力，保留现有预条件与时间积分选项 |
+| `piso` | transient | 每次动量预测后做多次压力与速度校正，`fluid.piso_correctors` 为 2 到 10，默认 2 |
+| `simple` | stokes、steady、transient | 外迭代每次校正一次，`fluid.pressure_relaxation` 取 (0, 1]，默认 0.3 |
+| `chorin` | transient | 预测时清除旧压力梯度，投影后得到新压力 |
+| `ipcs` | transient | 预测时保留上一步压力，投影求压力增量 |
+| `ripcs` | transient | 在 IPCS 压力更新中减去预测速度散度乘动力黏度的节点投影 |
+
+五个选项限三维独立固定网格流体。瞬态支持 BE 与变步 BDF2，BDF2 首步采用 BE。切换算法请从初始条件重新算，检查点需匹配方法、PISO 校正次数和 SIMPLE 松弛因子。广义 α、`solver.pc_recipe`、`-schur_pc` 和 `-block_pc` 请用全耦合路径。
+
+PISO、SIMPLE 逐字段检查原方程残量，`solver.maximum_iterations` 限制外迭代次数。默认对外迭代做深度 6 的 Anderson 加速，`-fluid_anderson_depth 0` 可关闭，允许 0 到 12。投影法每步求一次压力，迭代上限用于动量预测。`stage_residual` 检查预测和校正方程，`unsplit_residual` 另报校正后原方程的残量。后者含分裂误差，应结合流量、散度和时间步细化判断。VTU 中的 `momentum_residual` 始终取最终场重新装配的结果。
+
+分块子求解使用 PETSc 前缀 `-fluid_momentum_`、`-fluid_pressure_`，投影另有 `-fluid_mass_`。例如 `-fluid_pressure_ksp_monitor` 可观察压力迭代。动量、质量以及 PISO/SIMPLE 压力默认直接求解。投影的压力算子用一致质量逆作用，FGMRES 用集中质量近似构成预条件。实现和量化对照见[算法记录](website/drafts/fem-pressure-correction.md)。
+
+### 固定网格装配
+
 固定网格独立流体有三种 Jacobian 写入方式。
 
 ```bash

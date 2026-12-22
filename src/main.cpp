@@ -543,6 +543,7 @@ int main(int argc, char* argv[])
                     throw std::runtime_error("Detailed logging requires a fluid or FSI solve");
                 if(log.physics&&!fsi) throw std::runtime_error("-log_physics requires FSI");
                 log.table=table;
+                log.block_iterations=eonsim::console::uses_block_iterations(config);
                 if(!log.path.empty()) {
                     check_log_destination(log.path,config.output);
                     if(fsi) log.physics=true;
