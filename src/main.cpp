@@ -34,7 +34,9 @@
 #else
 #include <unistd.h>
 #endif
+#include <fstream>
 #include <iomanip>
+#include <locale>
 #include <iostream>
 #include <map>
 #include <optional>
@@ -305,11 +307,34 @@ void flow_summary(const eonsim::FluidResult& flow) {
     }
 }
 
+// Publish the ordered equilibrium curve after all steps and field pieces
+// succeeded. No path data are gathered here: all diagnostics are reduced.
+void write_solid_arc(const std::filesystem::path& output,const eonsim::SolidResult& solid) {
+    const auto path=output.parent_path()/(output.stem().string()+"_arc.csv");
+    const auto temporary=path.string()+".tmp";
+    std::ofstream out;
+    out.exceptions(std::ios::badbit|std::ios::failbit);
+    out.imbue(std::locale::classic());
+    out.open(temporary);
+    out<<std::setprecision(17)<<"step,load_factor,radius,displacement_rms,arc_error,strain_energy,residual,iterations,retries";
+    if(solid.boundaries.empty()) out<<",tip_displacement,reaction_x";
+    out<<'\n';
+    std::size_t step=0;
+    for(const auto& p:solid.arc_path) {
+        out<<++step<<','<<p.load_factor<<','<<p.radius<<','<<p.displacement_rms<<','<<p.arc_error
+           <<','<<p.strain_energy<<','<<p.residual<<','<<p.iterations<<','<<p.retries;
+        if(solid.boundaries.empty()) out<<','<<p.tip_displacement<<','<<p.reaction_x;
+        out<<'\n';
+    }
+    out.close();
+    std::filesystem::rename(temporary,path);
+}
+
 void solid_summary(const eonsim::SolidResult& solid,const eonsim::SolidConfig& config) {
     using eonsim::console::summary;
     if(config.boundaries.empty()) {
         summary("Solid",{{"Tip displacement",solid.tip_displacement},{"Reaction x",solid.reaction_x}});
-        if(!config.transient&&!config.neo_hookean&&config.regions.empty())
+        if(!config.transient&&config.law==eonsim::SolidLaw::linear&&config.regions.empty())
             summary("Error",{{"Max displacement",solid.displacement_error}});
     } else {
         for(const auto& b:solid.boundaries) {
@@ -401,6 +426,7 @@ int main(int argc, char* argv[])
                          "       [-log_physics] (FSI)\n"
                          "       [-diagnostics basic|full] [-block_pc] [-solver_report] [-fluid_coo|-fsi_coo]\n"
                          "       [-fluid_threads N] [-fluid_matrix_cache_mb N] [-fluid_aij_slots] [-fluid_element_report]\n"
+                         "       [-fluid_domain_report] [-fluid_boundary_history] (tagged flow)\n"
                          "       [-fsi_coo_runs true|false] [-nonlinear_krylov_predict [-nonlinear_krylov_history 1..6]]\n"
                          "       [-nonlinear_krylov_retain_on_refresh] (with adaptive PC and Krylov prediction)\n"
                          "       [-nonlinear_krylov_batched true|false] [-nonlinear_krylov_ordinals 1..4]\n"
@@ -425,14 +451,16 @@ int main(int argc, char* argv[])
             EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-dry_run",&dry_run,nullptr));
             config.inspect=inspect||dry_run;
             if(config.inspect&&prepare)throw std::runtime_error("inspect/dry_run does not create partitions; run -prepare separately");
-            if(config.inspect&&(config.is(PhysicsModel::fluid)||config.is(PhysicsModel::solid)||config.is(PhysicsModel::motion)))
-                throw std::runtime_error("Native inspect currently supports Poisson, scalar2d, stokes2d, scalar3d, fixed_interface and FSI");
+            if(config.inspect&&(config.is(PhysicsModel::solid)||config.is(PhysicsModel::motion)))
+                throw std::runtime_error("Native inspect currently supports Poisson, fluid, scalar2d, stokes2d, scalar3d, fixed_interface and FSI");
             eonsim::VtuOptions vtu_options;
             const auto vtu_format=option("-vtu_format").value_or("ascii");
             if(vtu_format!="ascii" && vtu_format!="binary" && vtu_format!="hdf5")
                 throw std::runtime_error("-vtu_format must be ascii, binary or hdf5");
             vtu_options.binary=vtu_format=="binary";
             vtu_options.hdf5=vtu_format=="hdf5";
+            if(vtu_options.hdf5&&config.is(PhysicsModel::solid)&&config.solid.cell_fields)
+                throw std::runtime_error("solid.cell_fields requires ASCII or binary VTU output");
             if(vtu_options.hdf5&&config.is(PhysicsModel::scalar2d)&&config.scalar2d.degree!=1)
                 throw std::runtime_error("Parallel HDF5 output currently requires a P1 scalar space");
             if(vtu_options.hdf5&&(config.is(PhysicsModel::stokes2d)||config.is(PhysicsModel::scalar3d)||config.fixed_interface))
@@ -530,11 +558,12 @@ int main(int argc, char* argv[])
             const bool volume_problem=!config.fixed_interface &&
                 (config.is(PhysicsModel::poisson)||config.is(PhysicsModel::fluid)||config.is(PhysicsModel::solid)||
                  config.is(PhysicsModel::motion));
+            const bool tagged_fluid=config.is(PhysicsModel::fluid)&&!config.fluid.boundaries.empty();
             const auto read_mesh=[&] {
                 if(config.dimension()==2)return eonsim::read_gmsh2d(config.mesh);
                 if(config.is(PhysicsModel::scalar3d))return eonsim::read_gmsh3d(config.mesh);
                 if(config.fixed_interface)return eonsim::read_fsi_domains(config.mesh,config.fixed_interface->domains);
-                if(volume_problem)return eonsim::read_mechanics_mesh(config.mesh);
+                if(volume_problem)return eonsim::read_mechanics_mesh(config.mesh,tagged_fluid,config.is(PhysicsModel::fluid));
                 return config.is(PhysicsModel::fsi)&&!config.fsi.domains.solid_mesh.empty()?eonsim::read_fsi_domains(config.mesh,config.fsi.domains):eonsim::read_gmsh22(config.mesh);
             };
             if (prepare) {
@@ -577,6 +606,8 @@ int main(int argc, char* argv[])
             eonsim::MeshPartition mesh;
             local_stage(PETSC_COMM_WORLD,"Mesh input",[&] {
                 mesh=partition?eonsim::read_partition(*partition,rank,size):read_mesh();
+                if(mesh.disjoint_volumes&&!tagged_fluid)
+                    throw std::runtime_error("Disjoint volume partitions require tagged standalone fluid");
                 if(mesh.topological_dimension!=config.dimension() ||
                    (!volume_problem && mesh.general3d!=config.is(PhysicsModel::scalar3d)))
                     throw std::runtime_error("Partition topology does not match selected physics");
@@ -655,15 +686,24 @@ int main(int argc, char* argv[])
                 }
             } else if(config.is(PhysicsModel::solid)) {
                 const auto solid=eonsim::solve_solid(PETSC_COMM_WORLD,mesh,config);
-                eonsim::write_fields(config.output,mesh,solid.fields);
-                MPI_Barrier(PETSC_COMM_WORLD);
-                if(rank==0) eonsim::write_field_index(config.output,size,solid.fields);
+                if(vtu_options.hdf5) eonsim::write_fields(config.output,mesh,solid.fields);
+                else {
+                    local_stage(PETSC_COMM_WORLD,"Solid VTU piece write",[&] {
+                        eonsim::write_fields(config.output,mesh,solid.fields,solid.cell_fields);
+                    });
+                    local_stage(PETSC_COMM_WORLD,"Solid PVTU index publication",[&] {
+                        if(rank==0) eonsim::write_field_index(config.output,size,solid.fields,solid.cell_fields);
+                    });
+                }
+                if(config.solid.arc_length) local_stage(PETSC_COMM_WORLD,"Solid arc-length history",[&] {
+                    if(rank==0) write_solid_arc(config.output,solid);
+                });
                 if(rank==0&&table) solid_summary(solid,config.solid);
                 else if(rank==0) {
                     std::cout << std::setprecision(16);
                     if(config.solid.boundaries.empty()) {
                         std::cout << "tip_displacement=" << solid.tip_displacement << " reaction_x=" << solid.reaction_x;
-                        if(!config.solid.transient && !config.solid.neo_hookean && config.solid.regions.empty())
+                        if(!config.solid.transient && config.solid.law==eonsim::SolidLaw::linear && config.solid.regions.empty())
                             std::cout << " displacement_max_error=" << solid.displacement_error;
                         std::cout << '\n';
                     } else {
@@ -684,30 +724,43 @@ int main(int argc, char* argv[])
                 }
             } else if(config.is(PhysicsModel::fluid)) {
                 const auto fluid=eonsim::solve_fluid(PETSC_COMM_WORLD,mesh,config);
-                if(progress) progress->stage("output");
-                eonsim::write_fields(config.output,mesh,fluid.fields);
-                MPI_Barrier(PETSC_COMM_WORLD);
-                if(rank==0) eonsim::write_field_index(config.output,size,fluid.fields);
-                if(rank==0&&table) flow_summary(fluid);
-                const auto write_flow=[&](std::ostream& out) {
-                    out << std::setprecision(16);
-                    if(config.fluid.boundaries.empty()) {
-                        out << "inlet_flow=" << fluid.inlet_flow
-                            << " outlet_flow=" << fluid.outlet_flow << " pressure_drop=" << fluid.pressure_drop
-                            << " velocity_l2_error=" << fluid.velocity_error << " divergence_l2=" << fluid.divergence
-                            << '\n';
-                    } else {
-                        double net=0;
-                        for(const auto& b:fluid.boundaries) {
-                            net+=b.flow;
-                            out << "boundary_tag=" << b.tag << " area=" << b.area << " outward_flow=" << b.flow
-                                << " mean_pressure=" << b.pressure << '\n';
-                        }
-                        out << "net_outward_flow=" << net << " divergence_l2=" << fluid.divergence << '\n';
+                if(!config.inspect) {
+                    if(progress) progress->stage("output");
+                    if(vtu_options.hdf5||size==1) eonsim::write_fields(config.output,mesh,fluid.fields);
+                    else try {
+                        eonsim::write_parallel_vtu(PETSC_COMM_WORLD,config.output,mesh,fluid.fields);
+                    } catch(const std::exception& error) {
+                        // All ranks have completed rollback. Let rank zero flush
+                        // the failure record before another rank aborts the job.
+                        close_log(false,error.what());
+                        check(PETSC_COMM_WORLD,MPI_Barrier(PETSC_COMM_WORLD));
+                        throw;
                     }
-                };
-                if(rank==0&&!table) write_flow(std::cout);
-                if(progress&&progress->file()) write_flow(*progress->file());
+                    if(rank==0&&table) {
+                        flow_summary(fluid);
+                        eonsim::write_fluid_domain_report(std::cout,fluid.domains);
+                    }
+                    const auto write_flow=[&](std::ostream& out) {
+                        out << std::setprecision(16);
+                        if(config.fluid.boundaries.empty()) {
+                            out << "inlet_flow=" << fluid.inlet_flow
+                                << " outlet_flow=" << fluid.outlet_flow << " pressure_drop=" << fluid.pressure_drop
+                                << " velocity_l2_error=" << fluid.velocity_error << " divergence_l2=" << fluid.divergence
+                                << '\n';
+                        } else {
+                            double net=0;
+                            for(const auto& b:fluid.boundaries) {
+                                net+=b.flow;
+                                out << "boundary_tag=" << b.tag << " area=" << b.area << " outward_flow=" << b.flow
+                                    << " mean_pressure=" << b.pressure << '\n';
+                            }
+                            out << "net_outward_flow=" << net << " divergence_l2=" << fluid.divergence << '\n';
+                            eonsim::write_fluid_domain_report(out,fluid.domains);
+                        }
+                    };
+                    if(rank==0&&!table) write_flow(std::cout);
+                    if(progress&&progress->file()) write_flow(*progress->file());
+                }
             } else {
             const auto result = eonsim::solve_poisson(PETSC_COMM_WORLD, mesh, config, diagnostics == "full");
             if(!config.inspect) {

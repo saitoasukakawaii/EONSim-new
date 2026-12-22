@@ -92,7 +92,57 @@ void write_solution(MPI_Comm comm,const MeshPartition& mesh,const ScalarP2Space&
     write_sampled_fields(comm,output,grid,fields);
 }
 
-std::vector<double> solve_system(MPI_Comm comm,const MeshPartition& mesh,const TaylorHoodSpace2D& space,
+void check_boundary_flux(MPI_Comm comm,const ScalarP2Space& s,const TaylorHoodSpace2D& space,
+                         StokesVelocityBasis basis,Vec lifting,Vec rhs) {
+    // Use the imposed coefficients, including the owner's choice at corners.
+    // Each CCW exterior edge is integrated once on its adjacent cell's rank.
+    EONSIM_PETSC(VecGhostUpdateBegin(lifting,INSERT_VALUES,SCATTER_FORWARD));
+    EONSIM_PETSC(VecGhostUpdateEnd(lifting,INSERT_VALUES,SCATTER_FORWARD));
+    Vec local=nullptr;const PetscScalar* values=nullptr;
+    EONSIM_PETSC(VecGhostGetLocalForm(lifting,&local));
+    EONSIM_PETSC(VecGetArrayRead(local,&values));
+    enum {net,absolute_flux,normal_terms,trace_scale,continuity,absolute_rhs,count};
+    long double sums[count]{};
+    for(const auto& edge:s.boundaries) {
+        const auto& a=s.points[edge[0]];const auto& b=s.points[edge[1]];
+        const long double nx=static_cast<long double>(b[1])-a[1],ny=static_cast<long double>(a[0])-b[0];
+        // Simpson's rule is exact for a straight P2 trace. The stored edge
+        // order is endpoint, endpoint, midpoint. (nx,ny) already includes ds.
+        for(int i=0;i<3;++i) {
+            const long double weight=(i==2?4.L:1.L)/6.L;
+            long double u[2]{};
+            for(int d=0;d<2;++d) {
+                u[d]=values[space.velocity_local[edge[i]][d]];
+                if(i==2&&basis==StokesVelocityBasis::hierarchical)
+                    for(int j=0;j<2;++j)u[d]+=.5L*values[space.velocity_local[edge[j]][d]];
+            }
+            const long double x=nx*u[0],y=ny*u[1];
+            sums[net]+=weight*(x+y);
+            sums[absolute_flux]+=weight*std::abs(x+y);
+            sums[normal_terms]+=weight*(std::abs(x)+std::abs(y));
+            sums[trace_scale]+=weight*(std::abs(nx)+std::abs(ny))*(std::abs(u[0])+std::abs(u[1]));
+        }
+    }
+    EONSIM_PETSC(VecRestoreArrayRead(local,&values));
+    EONSIM_PETSC(VecGhostRestoreLocalForm(lifting,&local));
+    EONSIM_PETSC(VecGetArrayRead(rhs,&values));
+    for(auto row:space.layout.fields.at("pressure")) {
+        const double value=values[row-space.layout.begin];
+        sums[continuity]+=value;sums[absolute_rhs]+=std::abs(value);
+    }
+    EONSIM_PETSC(VecRestoreArrayRead(rhs,&values));
+    MPI_Allreduce(MPI_IN_PLACE,sums,count,MPI_LONG_DOUBLE,MPI_SUM,comm);
+    for(auto sum:sums)if(!std::isfinite(sum))throw std::runtime_error("Non-finite Stokes boundary flux");
+    // Only the normal products can cancel in the physical flux. The separate
+    // volume check also allows roundoff from tangential velocities in the
+    // 16-point divergence quadrature, assembly and elimination before projection.
+    constexpr long double eps=std::numeric_limits<double>::epsilon();
+    if(std::abs(sums[net])>1e-11L*sums[absolute_flux]+16*eps*sums[normal_terms]||
+       std::abs(sums[continuity]-sums[net])>1e-11L*sums[absolute_rhs]+64*eps*sums[trace_scale])
+        throw std::runtime_error("Incompatible Stokes velocity boundary flux");
+}
+
+std::vector<double> solve_system(MPI_Comm comm,const MeshPartition& mesh,const ScalarP2Space& s,const TaylorHoodSpace2D& space,
     const std::vector<Stokes2DElement>& elements,const std::vector<PetscInt>& fixed,
     const std::vector<double>& prescribed,const Config& config,
     double& residual,double& divergence_residual,PetscInt& iterations,double& nonzeros) {
@@ -146,17 +196,7 @@ std::vector<double> solve_system(MPI_Comm comm,const MeshPartition& mesh,const T
     EONSIM_PETSC(MatNullSpaceCreate(comm,PETSC_FALSE,1,&basis,nullspace.put()));
     PetscBool valid=PETSC_FALSE;EONSIM_PETSC(MatNullSpaceTest(nullspace.get(),matrix.get(),&valid));
     if(!valid)throw std::runtime_error("Stokes pressure constant is not a discrete nullspace");
-    // Compatibility belongs to continuity alone. Large body forces in the
-    // momentum rows must not hide a finite net prescribed boundary flux.
-    const PetscScalar* pressure_rhs=nullptr;double local_compatibility[2]{},compatibility[2]{};
-    EONSIM_PETSC(VecGetArrayRead(rhs.get(),&pressure_rhs));
-    for(auto row:pfield) {
-        const double value=pressure_rhs[row-layout.begin];
-        local_compatibility[0]+=value;local_compatibility[1]+=std::abs(value);
-    }
-    EONSIM_PETSC(VecRestoreArrayRead(rhs.get(),&pressure_rhs));
-    MPI_Allreduce(local_compatibility,compatibility,2,MPI_DOUBLE,MPI_SUM,comm);
-    if(std::abs(compatibility[0])>1e-11*std::max(1.,compatibility[1]))throw std::runtime_error("Incompatible Stokes velocity boundary flux");
+    check_boundary_flux(comm,s,space,config.stokes2d.velocity_basis,work.get(),rhs.get());
     EONSIM_PETSC(MatSetNullSpace(matrix.get(),nullspace.get()));
     EONSIM_PETSC(MatSetTransposeNullSpace(matrix.get(),nullspace.get()));
     EONSIM_PETSC(MatNullSpaceRemove(nullspace.get(),rhs.get()));
@@ -285,7 +325,7 @@ void solve_stokes2d(MPI_Comm comm,const MeshPartition& mesh,const ScalarP2Space&
     if(2*s.global-global_fixed<mesh.global_nodes-1)
         throw std::runtime_error("Taylor-Hood has insufficient free velocity DoFs for mean-free pressure");
     double residual=0,weak_divergence=0,nonzeros=0;PetscInt iterations=0;
-    auto coefficients=solve_system(comm,mesh,space,elements,fixed,prescribed,config,residual,weak_divergence,iterations,nonzeros);
+    auto coefficients=solve_system(comm,mesh,s,space,elements,fixed,prescribed,config,residual,weak_divergence,iterations,nonzeros);
     if(config.inspect)return;
     double local[3]{},global[3]{};
     for(std::size_t ci=0;ci<quadrature.size();++ci)for(const auto& q:quadrature[ci]) {

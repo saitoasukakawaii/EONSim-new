@@ -64,7 +64,7 @@ void verify(MPI_Comm comm) {
     EONSIM_PETSC(PetscPrintf(comm,"reference_case name=loaded_scalar l2=%.17g h1=%.17g jump=%.17g equilibrium=%.17g work_error=%.17g volume=%.17g\n",
         std::sqrt(norm[0]),std::sqrt(norm[2]),q.trace_jump,q.interface_residual,q.virtual_work_error,norm[1]));
     ReferenceElasticOptions elastic;elastic.slave_tag=scalar.slave_tag;elastic.master_tag=scalar.master_tag;
-    elastic.materials={{10,{100.,.2,1.,false}},{20,{100.,.2,1.,false}}};elastic.solver=scalar.solver;
+    elastic.materials={{10,{100.,.2,1.}},{20,{100.,.2,1.}}};elastic.solver=scalar.solver;
     const auto displacement=[](const Point& p){return Point{.02*p[0]+.01*p[1],-.003*p[1],.004*p[2]};};
     for(int tag:{1,3,4,5,6,12,13,14,15,16})elastic.dirichlet.push_back({tag,{0,1,2},displacement});
     const auto e=solve_reference_elastic(comm,mesh,elastic);error=0;

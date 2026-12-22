@@ -21,7 +21,7 @@
 C++17 / PETSc 多物理场求解器，包含独立流体、独立固体、单体刚体 FSI 和单体弹性 FSI 的可运行基线。
 使用 Tet4 多物理场、Tri3/P1、Quad4/Q1 及直边 Tri3/P2 二维标量、MPI owned/ghost 分区、METIS/HDF5 预处理和 PETSc KSP/SNES。
 时间格式包含BE、变步BDF2及适用的一阶/二阶generalized-alpha；具体支持矩阵见[时间离散](docs/development/TIME_INTEGRATION.md)。
-有限变形固体支持可压缩 Neo-Hookean；耦合流体、结构/刚体和 ALE 同时收敛后提交状态。
+[三维固体材料](#三维固体材料)包含各向同性和纤维增强超弹性。耦合流体、结构/刚体和 ALE 同时收敛后提交状态。
 
 当前验证包括随仓库提供的立方体/旋转通道、弹性块和活塞算例；流体/固体支持区域材料与分量约束，弹性 FSI 支持独立共形双网格。尚不包含通用表达式、非匹配界面、重网格或大规模扩展性保证。
 **截至 PR #65 的功能（2026-11-27）**：固定 AIJ/可选 FSI Jacobian COO、默认残量 COO、合资格 SNES/KSP/PC 复用、可选 ghost overlap、SIMD、自适应 PC、collective HDF5/XDMF 输出；可选联合速度 field AMG/GAMG/BoomerAMG、LSC/BFBt/物理 PCD、RCR 端口 Schur、界面 mixed patch 及局部 FP32。后续 #61–#65 增加可选整体 FSI MG、精确 matrix-free、reduced P、partial assembly、native FP32、逐层鞍点/散度增强、colored Vanka 与 deflated FGMRES。默认求解配置不因新选项自动改变。
@@ -370,10 +370,13 @@ FSI、给定运动 ALE 和其它物理入口会明确拒绝。装配方式不改
 MPI 运行复用 P1 的 `-prepare` / `-partition`。速度/压力节点交错，
 SNES + SuperLU_DIST 为当前小算例基线，PETSc `-snes_*`、`-ksp_*`、`-pc_*` 可覆盖默认值。
 
+可先运行 `./build/release/eonsim -case cases/fluid/transient.yaml -inspect`。程序检查网格、材料、边界、压力定标、字段容差和重启状态，输出[原生执行计划](docs/schema/README.md#独立三维流体)，不迭代或写场文件。
+`stokes` 和 `steady` 模式不接受非空的 `time_control.step_sizes` 或 `time_control.events`。
+
 单位立方体的平面 Poiseuille 基准：x 方向流动、y 无滑移、z 对称。
 默认两端给定抛物线速度并在原点固定压力；`outlet: traction` 改用出口解析牵引并取消压力点约束。
-参考解 `u_x=pressure_drop*y*(1-y)/(2*viscosity)`。
-四点 Tet4 积分用于 SUPG/PSPG 残量与解析切线；tau 由上一步 accepted 速度与当前 dt 冻结，
+参考解 `u_x=pressure_drop*y*(1-y)/(2*viscosity)`。配置 `regions` 时，入口、出口和误差基准使用各区域共同的黏度。若各区黏度不同，请显式设置 `fluid.boundaries`。
+仿射 Tet4 的 SUPG/PSPG 残量与解析切线采用解析矩积分。默认 tau 由上一步已接受速度与当前有效时间步长确定，
 整个 Newton 求解中保持不变，稳态初值为零。BE 每步收敛后才提交速度历史。
 
 VTU 包含 velocity、pressure 和约束替换前的 momentum_residual；后者为离散节点动量残量，
@@ -442,6 +445,105 @@ E=100、nu=.3、入口压力 1：dt=.02 的 10 步后界面平均位移 0.002232
 1D 动态模型只作近似参考（3D Tet4 存在其未描述的横向自由度），静态解析位移
 `P*thickness/(lambda+2*mu)=0.001857142857` 则在 200 步后以 1e-8 误差阈值验证。
 Debug/Release 的共享界面几何/速度、全局 Jacobian、1/2 rank、零压力与刚体回归通过。
+
+## 独立固体求解与应力输出
+
+[随动压力算例](cases/solid/follower_pressure.yaml)把单位立方体沿三个方向均匀压缩。用下列命令运行，检查输出的三个 `support_reaction` 分量。压强为 10 Pa 时，变形后每个受压面的面积约为 0.927231 m²，对应反力约为 9.27231 N。
+
+```bash
+./build/release/eonsim -case cases/solid/follower_pressure.yaml -solver_report
+```
+
+`solid` 下的三个选项可以独立使用，默认均关闭。
+
+| 选项 | 用法 |
+|---|---|
+| `load_control: {}` | 先尝试满载，非线性迭代或试探构形失败后减小增量。也可设置 `initial_increment: 0.25` 主动分级加载。 |
+| `matrix_free: true` | 使用精确切线向量积和 PETSc FGMRES，仍组装预条件矩阵。默认 PC 为 LU，可用 `-pc_type jacobi` 试算。用 `-solver_report` 检查 `matrix_free_actions`，用 `-nonlinear_matrix_free_pc_interval 2` 在一次求解中间隔更新预条件矩阵。 |
+| `cell_fields: true` | 在末次接受状态的体网格写六个单元场，支持 ASCII、二进制 VTU 和并行 PVTU。与 `-vtu_format hdf5` 同用时报错。 |
+
+`load_control` 的 `minimum_increment`、`initial_increment`、`maximum_increment` 默认分别为 0.0001、1、1，要求按此顺序非递减且都在 (0,1]。每次成功后按 `growth` 放大增量，失败后按 `reduction` 缩小，默认分别为 1.5 和 0.5。每个增量最多重试 `max_retries` 次，默认 8 次。最多接受 `max_increments` 个增量，默认 1000 个。最后一步截到满载。在普通日志中检查 `solid_load_step`、`load_factor` 和 `solid_load_retry`。未配置时保持一次满载求解。
+
+初始静力求解用同一载荷因子缩放非零指定位移、参考牵引、压力与随动压力。原有 `type: pressure` 在参考面上积分。新增 `type: follower_pressure` 在当前 Tri3 或 Quad4 面上积分，`value` 单位 Pa，正值向内，只接受 `tag`、`type` 和 `value`。大变形请选有限应变材料。线弹性只适合小应变。撤载模式在满载平衡后移除面载荷、保持位移约束，从零速度开始推进。部分加载不计入时间步，不写检查点，重启直接读取物理状态。该选项适用于比例加载，无法追踪载荷极限点后的回折路径。
+
+单元场采用参考体积加权，按原网格单元顺序输出。`cauchy_stress`（Pa）和 `strain` 是行优先 3×3 张量，剪切分量采用张量约定。线弹性用小应变，有限应变材料用 Green–Lagrange 应变。`von_mises`（Pa）先在各积分点计算再平均。`jacobian` 与 `min_jacobian` 为 det(F) 的积分平均值与积分点最小值，后者不能证明整个单元处处有效。`strain_energy_density` 为每单位参考体积的应变能（J/m³）。这些选项仅适用于独立三维固体。
+
+## 静力弧长法
+
+[StVK 压缩算例](cases/solid/arc_length.yaml)用位移和载荷因子共同追踪平衡路径。进入下降段后，载荷可以减小，位移仍可继续增大。运行以下命令可得到末态 `arc_length.vtu` 和逐步曲线 `arc_length_arc.csv`。
+
+```bash
+./build/release/eonsim -case cases/solid/arc_length.yaml -solver_report
+```
+
+在 `solid.mode: static` 下增加以下配置。可同时启用 `matrix_free` 和 `cell_fields`。省略整个 `arc_length` 时保留原有求解方式。
+
+```yaml
+solid:
+  mode: static
+  material: stvk
+  young: 100
+  poisson: 0
+  traction: -40
+  arc_length:
+    radius: 0.05
+    maximum_radius: 0.075
+    growth: 1.2
+    load_scale: 1
+    steps: 10
+```
+
+弧长满足 `sum_nodes(|Δu|²)/N + (load_scale × Δλ)² = radius²`，N 为全局节点数。λ 从 0 起步，同时缩放参考牵引、参考压力、随动压力和非零指定位移。首步解单位载荷切线，其后沿上次接受的割线预测，再用增广 Newton 方程校正。λ 可以超过 1 或下降。终点由接受步数决定。需要恰好施加给定满载时，使用 `load_control`。两种控制方式互斥，弧长法也不能与 `solid.steps` 或 `unload` 并用。
+
+| `solid.arc_length` 参数 | 默认值 | 意义 |
+|---|---:|---|
+| `radius` | 0.05 | 首个增量的弧长，单位与位移相同 |
+| `minimum_radius`、`maximum_radius` | 0.00001、0.1 | 正的弧长上下限，初始值须在范围内 |
+| `load_scale` | 1 | 单位载荷因子对应的正位移尺度，可按典型位移选取 |
+| `growth`、`reduction` | 1.2、0.5 | 成功后放大，拒绝后缩小。前者至少为 1，后者在 (0,1) 内 |
+| `steps`、`max_retries` | 20、8 | 接受点数和每个点的重试上限 |
+
+结构残量和无量纲弧长残量分别验收。后者默认绝对容差为 `min(solver.absolute_tolerance, 1e-10)`，可用 `solver.fields.arc_length` 与 `solver.fields.structure` 指定各场尺度和容差。拒绝试探点时保留上一平衡和方向。达到重试上限或无法继续缩小时报错，不发布本次部分曲线。线性求解、配置和 I/O 故障直接报告。
+
+`<输出文件主名>_arc.csv` 按接受顺序记录载荷因子、半径、总位移的节点均方根、相对半径误差、应变能、残量、迭代数与重试数。无标签单位块还包含 `tip_displacement` 和 `reaction_x`。示例在第 8 至第 9 步跨过极限点，随后继续压缩。该算例用于检验平衡路径，不能据此判断物理稳定性。当前没有自动分支切换、弧长中途重启或大规模性能验证。
+
+## 三维固体材料
+
+在 `solid`、每个 `solid.regions[]` 条目或 `fsi` 下指定 `material`。弹性 FSI 还需 `body: elastic`。省略材料名时使用 `linear`。配置区域后每个体标签都要有对应条目，各条目独立给出 `young`、`poisson`、`density` 和本构参数。独立固体支持 Tet4、Hex8、Prism6、Pyramid5 和共形混合网格，单体 FSI 仍使用 Tet4。
+
+[双纤维拉伸算例](cases/solid/hgo.yaml)可用 `./build/release/eonsim -case cases/solid/hgo.yaml` 运行。以下为其材料部分。方向在参考构形下给定，数值仅用于演示。
+
+```yaml
+material: hgo
+young: 1200
+poisson: 0.25
+material_parameters:
+  volume: st91
+  fiber: [0.8, 0.6, 0]
+  sheet: [0.8, -0.6, 0]
+  a4: 60
+  b4: 3
+  a6: 60
+  b6: 3
+  kappa: 0.15
+```
+
+| `material` | 模型 | `material_parameters` 必填字段 |
+|---|---|---|
+| `linear` | 小应变各向同性线弹性 | 不使用该映射 |
+| `neo_hookean` | 原有对数型可压缩 Neo-Hookean | 不使用该映射 |
+| `nhk_st91`、`nhk_m94`、`nhk_quad` | 等容 Neo-Hookean 与指定体积能 | 不使用该映射 |
+| `stvk`、`modified_stvk` | Saint-Venant–Kirchhoff 及其修正型 | 不使用该映射 |
+| `mooney_rivlin` | 两参数 Mooney–Rivlin | `c1, c2` |
+| `hgo`、`hgo_ma` | 双纤维族 Holzapfel–Gasser–Ogden | `fiber, sheet, a4, b4, a6, b6, kappa` |
+| `guccione` | 横观各向同性心肌 | `fiber, sheet, c, bf, bs, bfs` |
+| `ho`、`ho_ma` | Holzapfel–Ogden 心肌 | `fiber, sheet, a, b, a4f, b4f, a4s, b4s, afs, bfs, k` |
+
+- `young` 为正，`-1 < poisson < 0.5`。体积模量 K = E / [3(1−2ν)]，剪切模量 μ = E / [2(1+ν)]。MR、Guccione、HO 的 E、ν 只决定 K，HGO 的基质另用 μ。两种 StVK 有各自的体积响应。
+- 表中后四行还可在 `material_parameters` 下指定 `volume`。令 J 为变形梯度行列式，默认 `st91` 使用 K(J²−1−2 ln J)/4，`m94` 使用 K(J−1−ln J)，`quad` 使用 K(J−1)²/2。
+- SI 下 `young`、`c1, c2, c, a, a4, a6, a4f, a4s, afs` 用 Pa。其余材料系数无量纲。`c1,c2` 非负且不同时为零，纤维弥散参数 `kappa` 在 [0,1/3]，其余标量系数为正。
+- `fiber` 和 `sheet` 都是单位向量，HGO 允许两族斜交，Guccione 和 HO 要求正交。`hgo`、`ho` 的方向项使用等容张量，`_ma` 变体使用完整张量。HO 使用平滑开关的精确导数，与 [svFSI 7bdb74c 的近似导数](https://github.com/SimVascular/svFSI/blob/7bdb74cdd517310d6bf32c0bb7d42072aeac8658/Code/Source/svFSI/MATMODELS.f#L348-L518) 有数值差异。
+- 当前支持三维被动响应，方向按区域恒定，FSI 全壁共用方向。严格不可压缩混合格式、空间变化的纤维场、主动收缩和壳材料未接入。更换模型、系数或方向后须重新初始化。C++ 的 `SolidConfig`、`SolidMaterial` 改用 `law` 枚举，既有 YAML 和原有材料的重启签名保留。
 
 ## P7 有限变形 Neo-Hookean
 
@@ -556,11 +658,18 @@ B1 固定网格流体现在可使用任意正 physical tag 配置边界；不需
 前两类可增加 `origin: [x0,y0,z0]` 和三行 `gradient`，表示 `value + gradient*(x-origin)`。
 瞬态可在每条条件中配置 `ramp_time`，全局 `dt/steps` 用法不变。标签模式不接受旧通道专用的
 `pressure_drop/outlet/ramp_time` 顶层参数；省略 `boundaries` 时继续运行原有通道基准。
-法向速度封闭时需要 `fluid.pressure_gauge: {node: 原始网格ID, value: 压力}` 或零均压策略；
-压力规范与存在自由法向速度的边界并用会报错。
-重复/缺失/多余标签、矛盾速度约束和不相容的全速度边界净通量在求解前失败。
+标签模式允许多个互不共享节点的流体域。纯 Tet4 网格会拒绝仅通过点或边连接的腔体和共享面同侧重叠的相邻单元。用 `-inspect` 查看连通域总数 `fluid_domains` 和法向速度封闭的域数 `closed_fluid_domains`。
+只有一个封闭域时，可用 `fluid.pressure_gauge: {node: 原始网格ID, value: 压力}` 指定该域内的点，也可选零均压。
+多个封闭域请用 `fluid.pressure_normalization: mean`。所有域都开放时应省略这两项。
+对 `stokes` 和 `steady`，每个域的速度约束还需消除三种平移和三种刚体转动。若报 `Underconstrained steady fluid velocity`，请按 `domain_min_node` 找到对应腔体，核实壁面和分量条件。`rigid_mode_rank=5/6` 表示仍有一个自由刚体模态。
+程序对每个封闭域按 `ramp_time` 分组检查净通量。出现 `Incompatible prescribed net boundary flux` 时，`domain_min_node` 是出错域的最小原始节点 ID。可结合启动时间、净通量和各分量通量绝对值之和检查边界数据。
 
 每个标签输出 `area`、`outward_flow` 和 `mean_pressure`，另输出整体 `net_outward_flow` 与 `divergence_l2`。
+当不同腔体复用同一标签时，加 `-fluid_domain_report` 可分别查看各域的边界量、体积 `volume`、封闭状态 `closed`、净流量和散度 L2 范数。
+域标识 `fluid_domain_min_node` 取该域最小原始节点 ID。流量以向外为正，压力按面积平均。原全局汇总保留。
+瞬态可同时加 `-fluid_boundary_history`，逐个接受步输出带 `fluid_domain_step` 和 `time` 的记录。重启后只报告新增步，最后仍打印不带步号的最终摘要。
+这两个开关适用于显式标签边界。检查模式不生成流场报告。
+
 通用边界模式没有预设解析解，因此不打印旧通道的速度误差。`tagged_fluid_verification` 验证旋转通道
 的三种边界配置、仿射牵引、1/2 rank、瞬态 ramp、同分区重启和错误输入。
 
@@ -588,8 +697,8 @@ solid:
 `support_reaction_x/y/z` 使用已合并的约束，每个自由度只计一次。
 旧 `tip_displacement/reaction_x` 摘要仅在省略标签边界的单位块基准中输出。
 
-`fluid.pressure_normalization: mean` 在一个连通的法向速度封闭流体域中先临时点定标，再减去体积平均压力；
-输出压力及约束反力使用相同基准。它与 `pressure_gauge` 互斥，不是自动多连通域零空间探测。
+`fluid.pressure_normalization: mean` 在每个封闭域分别临时点定标，再减去各自的体积平均压力，同时修正约束反力。开放域保留原压力基准。
+该选项与 `pressure_gauge` 互斥。旧版多域流场需要重新生成检查点。
 双材料精确杆、平移/旋转标签观测、重叠约束反力、混合分量流体及压力归一化见 `tests/verify_regions.py`。
 
 两层 Couette 案例使黏度跳跃直接参与速度梯度和界面牵引：下/上层黏度为 1/4 Pa·s，

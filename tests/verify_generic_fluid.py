@@ -27,7 +27,7 @@ def run(args, reject=None):
     return p.stdout
 
 
-def read_output(output, ranks, counts):
+def read_output(output, ranks, counts, node_count=None):
     vtk = {4: 10, 5: 12, 6: 13, 7: 14}
     expected = Counter({vtk[k]: v for k, v in counts.items()})
     seen, boundary, fields, ghosts = Counter(), set(), {}, []
@@ -50,7 +50,9 @@ def read_output(output, ranks, counts):
                 fields[node] = (xyz[3*i+1], *values)
             else:
                 ghosts.append((node, values))
-    if seen != expected or boundary != ({5, 9} if counts[6] else {9}) or len(fields) != 125+counts[7]//6:
+    if node_count is None:
+        node_count = 125+counts[7]//6
+    if seen != expected or boundary != ({5, 9} if counts[6] else {9}) or len(fields) != node_count:
         raise AssertionError((seen, expected, boundary, len(fields)))
     for node, ghost in ghosts:
         if math.dist(fields[node][1:], ghost) > 1e-10:
@@ -65,6 +67,88 @@ def compare(actual, expected):
     print("max nodal difference", error, flush=True)
 
 
+def hex_chambers(args, root):
+    # Only the first cube has a pressure face (tag 2). The second reuses wall tags.
+    mesh, case, part = root/"chambers.msh", root/"chambers.yaml", root/"chambers-parts"
+    counts = write_mesh(mesh, "hex", 2)
+    rows = mesh.read_text().splitlines()
+    nodes = rows[rows.index("$Nodes")+2:rows.index("$EndNodes")]
+    elements = rows[rows.index("$Elements")+2:rows.index("$EndElements")]
+
+    def duplicate(touching=False):
+        # In the invalid fixture the last vertex of cube one is also the first of cube two.
+        offset = len(nodes)-int(touching)
+        points, cells = nodes.copy(), elements.copy()
+        for row in nodes[int(touching):]:
+            node, *xyz = row.split()
+            points.append(f"{offset+int(node)} " + " ".join(str(float(x)+(1 if touching else 2)) for x in xyz))
+        for row in elements:
+            _, code, _, tag, _, *ids = map(int, row.split())
+            if tag == 2:
+                tag = 1
+            cells.append(f"{len(cells)+1} {code} 2 {tag} {tag} " + " ".join(str(offset+i) for i in ids))
+        mesh.write_text("\n".join([*rows[:rows.index("$Nodes")+1], str(len(points)), *points, "$EndNodes",
+                                   "$Elements", str(len(cells)), *cells, "$EndElements", ""]))
+
+    def configure(**gauge):
+        boundaries = [dict(tag=t, type="pressure", value=2) if t == 2 else
+                      dict(tag=t, type="velocity", value=[0, 0, 0]) for t in range(1, 7)]
+        case.write_text(json.dumps(dict(mesh=str(mesh), output=str(root/"chambers.vtu"),
+                                        fluid=dict(mode="stokes", boundaries=boundaries, **gauge))))
+
+    def check_report(log, datum):
+        # In the closed box both end faces have tag 1 and tag 2 is absent.
+        second = len(nodes)+1
+        expected = {(1, t): (1., 0., 2.) for t in range(1, 7)}
+        expected.update({(second, t): (2. if t == 1 else 1., 0., datum) for t in (1, 3, 4, 5, 6)})
+        faces = re.findall(r"fluid_domain_min_node=(\d+) tag=(\d+) area=(\S+) outward_flow=(\S+) mean_pressure=(\S+)", log)
+        for node, tag, *metrics in faces:
+            target = expected.pop((int(node), int(tag)), None)
+            if target is None or not math.dist(tuple(map(float, metrics)), target) < 2e-9:
+                raise AssertionError(log)
+        totals = re.findall(r"fluid_domain_min_node=(\d+) closed=(\d+) volume=(\S+) net_outward_flow=(\S+) divergence_l2=(\S+)", log)
+        if expected or sorted(int(row[0]) for row in totals) != [1, second]:
+            raise AssertionError(log)
+        for node, *metrics in totals:
+            if not math.dist(tuple(map(float, metrics)), (int(node) == second, 1., 0., 0.)) < 2e-9:
+                raise AssertionError(log)
+        if sorted(map(int, re.findall(r"boundary_tag=(\d+)", log))) != list(range(1, 7)):
+            raise AssertionError("Missing or repeated global boundary diagnostics")
+        # Tag 1 covers one face in the open box and two in the closed box.
+        tag1 = re.search(r"^boundary_tag=1 area=(\S+) outward_flow=(\S+) mean_pressure=(\S+)", log, re.M)
+        if not tag1 or math.dist(tuple(map(float, tag1.groups())), (3., 0., (2.+2*datum)/3)) > 2e-9:
+            raise AssertionError("Expected area-weighted global pressure")
+
+    base = [args.executable, "-case", case]
+    mpi = [args.mpiexec, "-n", 2, args.executable, "-partition", part]
+    configure(pressure_normalization="mean")
+    duplicate(touching=True)
+    run([*base, "-inspect"], "Disjoint volume domains must not share vertices")
+    duplicate()
+    run([*base, "-prepare", part, "-parts", 2])
+    run([*mpi, "-case", CASES/"poisson.yaml"], "Disjoint volume partitions require tagged standalone fluid")
+    for ranks, cmd in ((1, base), (2, [*mpi, "-case", case])):
+        configure()
+        run([*cmd, "-inspect"], "Closed normal-velocity boundary")
+        configure(pressure_gauge=dict(node=1, value=0))
+        run([*cmd, "-inspect"], "Pressure gauge conflicts with free normal boundary")
+    for name, datum, gauge in (("mean", 0., dict(pressure_normalization="mean")),
+                               ("point", 3., dict(pressure_gauge=dict(node=len(nodes)+1, value=3.)))):
+        configure(**gauge)
+        for ranks, cmd in ((1, base), (2, [*mpi, "-case", case])):
+            output = root/f"chambers-{name}-{ranks}.vtu"
+            check_report(run([*cmd, "-fluid_domain_report", "-output", output]), datum)
+            fields = read_output(output, ranks, counts+counts, 2*len(nodes))
+            for node, row in fields.items():
+                pressure = 2. if node <= len(nodes) else datum
+                if math.dist(row[1:5], (0., 0., 0., pressure)) > 2e-9:
+                    raise AssertionError((ranks, node, row))
+            if ranks == 1:
+                reference = fields
+            else:
+                compare(fields, reference)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--executable", required=True)
@@ -72,6 +156,7 @@ def main():
     args = parse_work_args(parser)
     root = args.work.resolve()
     root.mkdir(exist_ok=True, parents=True)
+    hex_chambers(args, root)
     for kind in ("prism", "mixed", "pyramid", "hybrid"):
         mesh = root/f"{kind}.msh"
         counts = write_mesh(mesh, kind, 4)
@@ -111,6 +196,7 @@ def main():
         fluid=dict(mode="transient", dt=.03, steps=4, ramp_time=.09, outlet="traction",
                    density=1, viscosity=.6, grad_div_viscosity=.1))))
     base = [args.executable, "-case", case]
+    run([*base, "-fluid_domain_report", "-inspect"], "requires tagged fluid boundaries")
     run(base)
     full = read_output(out, 1, counts)
     cmd = [args.mpiexec, "-n", 2, *base, "-partition", part, "-fluid_coo"]

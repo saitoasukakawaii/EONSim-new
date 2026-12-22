@@ -10,6 +10,7 @@ import select
 import subprocess
 import sys
 import tempfile
+import xml.etree.ElementTree as ET
 
 CASES = Path(__file__).resolve().parents[1] / 'cases'
 
@@ -157,6 +158,47 @@ def check_output_failures(args, schema, short):
             assert result.returncode != 0 and 'status=failed' in result.stderr, result
 
 
+def check_parallel_vtu(args, base, parts):
+    with tempfile.TemporaryDirectory(dir=args.work) as tmp:
+        work = Path(tmp)
+        command = [args.mpiexec, '-n', '2', *base, '-partition', parts, '-output', work/'flow.vtu']
+        run(command + ['-stop_after', '1'])
+
+        def snapshot():
+            result = {}
+            for suffix in ('', '_boundary'):
+                index = work/f'flow{suffix}.pvtu'
+                result[index] = index.read_bytes()
+                pieces = [work/p.attrib['Source'] for p in ET.parse(index).findall('.//Piece')]
+                assert pieces == [work/f'flow_rank{rank}{suffix}.vtu' for rank in (0, 1)]
+                for piece in pieces:
+                    result[piece] = piece.read_bytes()
+            return result
+
+        previous = snapshot()
+        retry = command + ['-stop_after', '2', '-vtu_format', 'binary']
+        for target, stage in (('flow_rank1_boundary.vtu', 'VTU piece write failed on rank 1'),
+                              ('flow_boundary.pvtu', 'PVTU index write failed on rank 0')):
+            blocked = work/target
+            mode = blocked.stat().st_mode
+            log = work/(target+'.log')
+            try:
+                blocked.chmod(0o444)
+                message = run(retry + ['-log_file', log], failure=True)
+                assert stage in message and target in message, message
+                record = log.read_text()
+                assert stage in record and record.rstrip().endswith('status=failed'), record
+                assert snapshot() == previous
+                assert not list(work.glob('.eonsim-vtu-*'))
+            finally:
+                blocked.chmod(mode)
+        run(retry)
+        for file, payload in snapshot().items():
+            if file.suffix == '.vtu':
+                assert b'<AppendedData encoding="raw">' in payload and payload != previous[file]
+        assert not list(work.glob('.eonsim-vtu-*'))
+
+
 def records(log, label):
     return [dict(re.findall(r'(\w+)=(\S+)', line)) for line in log.splitlines()
             if line.startswith(label + ' ')]
@@ -299,6 +341,7 @@ def main():
     # Open MPI can give its children a terminal even when our pipe captures mpiexec.
     assert run([args.mpiexec, '-n', '1', *serial]).rstrip().endswith('status=success')
     assert run(mpi).rstrip().endswith('status=success')
+    check_parallel_vtu(args, base, parts)
     check_profile(args, serial, mpi, legacy, fields)
     sampled = ['-log_format', 'table', '-log_interval', '3']
     check_table(run(mpi + sampled + ['-stop_after', '5']), [1, 3, 5], stopped=True)

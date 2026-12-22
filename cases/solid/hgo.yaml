@@ -1,0 +1,20 @@
+# Homogeneous tensile test, two symmetric reference fiber families.
+# Illustrative SI values only. E, a4, a6 and the nominal traction are in Pa.
+mesh: ../poisson/cube.msh
+output: ../../results/solid/hgo.vtu
+solid:
+  mode: static
+  material: hgo
+  young: 1200
+  poisson: 0.25
+  density: 1000
+  traction: 120
+  material_parameters:
+    volume: st91
+    fiber: [0.8, 0.6, 0]
+    sheet: [0.8, -0.6, 0]
+    a4: 60
+    b4: 3
+    a6: 60
+    b6: 3
+    kappa: 0.15

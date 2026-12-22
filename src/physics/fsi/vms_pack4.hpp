@@ -32,14 +32,16 @@ inline Tet4Flow::State<D> evaluate(const FsiElementData& data,
     const double visc=36.*nu*nu, w=geo.volume.value*.25;
     const auto& g=geo.gradients;
     // K uses vertex four as the origin, H is the physical velocity gradient.
+    // Match affine_gradients: only field gradients use node-zero differences.
+    double difference[4][4]{};
+    for(int a=1;a<4;++a) for(int i=0;i<4;++i)
+        difference[a][i]=f[Tet4Flow::dof(a,i)].value-f[Tet4Flow::dof(0,i)].value;
     double K[3][3]{}, H[3][3]{}, dp[3]{}, div=0, trace=0, square=0;
     for(int i=0;i<3;++i) {
-        for(int a=0;a<4;++a) dp[i]+=g[a][i].value*f[Tet4Flow::dof(a,3)].value;
+        for(int a=1;a<4;++a) dp[i]+=g[a][i].value*difference[a][3];
         for(int j=0;j<3;++j) {
-            for(int a=0;a<4;++a) {
-                H[i][j]+=g[a][j].value*f[Tet4Flow::dof(a,i)].value;
-                if(a<3) K[i][j]+=g[a][i].value*g[a][j].value;
-            }
+            for(int a=1;a<4;++a) H[i][j]+=g[a][j].value*difference[a][i];
+            for(int a=0;a<3;++a) K[i][j]+=g[a][i].value*g[a][j].value;
             square+=K[i][j]*K[i][j];
         }
         div+=H[i][i]; trace+=K[i][i];
@@ -102,13 +104,13 @@ inline Tet4Flow::State<D> evaluate(const FsiElementData& data,
             }
         }
         for(int i=0;i<3;++i) {
-            for(int a=0;a<4;++a)
-                ddp[i]+=dg[a][i]*f[Tet4Flow::dof(a,3)].value+g[a][i].value*df[a][3];
+            for(int a=1;a<4;++a)
+                ddp[i]+=g[a][i].value*(df[a][3]-df[0][3])+difference[a][3]*dg[a][i];
             for(int j=0;j<3;++j) {
-                for(int a=0;a<4;++a) {
-                    dH[i][j]+=dg[a][j]*f[Tet4Flow::dof(a,i)].value+g[a][j].value*df[a][i];
-                    if(a<3) dK[i][j]+=dg[a][i]*g[a][j].value+g[a][i].value*dg[a][j];
-                }
+                for(int a=1;a<4;++a)
+                    dH[i][j]+=g[a][j].value*(df[a][i]-df[0][i])+difference[a][i]*dg[a][j];
+                for(int a=0;a<3;++a)
+                    dK[i][j]+=dg[a][i]*g[a][j].value+g[a][i].value*dg[a][j];
                 dsquare+=dK[i][j]*K[i][j]+K[i][j]*dK[i][j];
             }
             ddiv+=dH[i][i]; dtrace+=dK[i][i];

@@ -94,6 +94,8 @@ class SchemaStructure(unittest.TestCase):
         inventory = {site['location']: set(site['keys']) for site in native_keys(self.source)}
         for source_name, schema_name in (
             ('case', None), ('poisson', 'poisson'), ('fluid', 'fluid'), ('solid', 'solid'),
+            ('solid.load_control', 'solidLoadControl'), ('solid.arc_length', 'solidArcLength'),
+            ('solid.boundaries.follower_pressure', 'solidFollowerPressure'),
             ('motion', 'motion'), ('fsi', 'fsi'), ('fsi.domains', 'fsiDomains'),
             ('fsi.inlet', 'fsiInlet'), ('fsi.inlet.flow_rate', 'flowRate'),
             ('fixed_interface', 'fixedInterface'), ('stokes2d', 'stokes2d'), ('scalar3d', 'scalar3d'), ('scalar2d', 'scalar2d'),

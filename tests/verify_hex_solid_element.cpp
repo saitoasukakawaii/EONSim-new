@@ -113,9 +113,13 @@ void derivatives(const std::array<Point,T::nodes>& xyz)
     for(int i=0;i<L::dofs;++i) {
         x[i]=.03*std::sin(1.3*i); dn[i]=.01*std::cos(i); vn[i]=.2*std::sin(i);
     }
-    for(auto law:{SolidLaw::linear,SolidLaw::neo_hookean,SolidLaw::nhk_m94})
+    SolidCoefficients fibers;
+    fibers.fiber={.6,.8,0}; fibers.sheet={.6,-.8,0};
+    fibers.a4=8; fibers.a6=11; fibers.b4=1.2; fibers.b6=1.5; fibers.kappa=.12;
+    fibers.volume=VolumeLaw::m94;
+    for(auto law:{SolidLaw::linear,SolidLaw::neo_hookean,SolidLaw::nhk_m94,SolidLaw::hgo})
         for(double dt:{0.,.12}) {
-            const SolidParameters p{83.,.31,1.82,dt,law,.053};
+            const SolidParameters p{83.,.31,1.82,dt,law,.053,law==SolidLaw::hgo?&fibers:nullptr};
             const auto base=solid_element(geometry,p,x,dn,vn);
             const auto lite=solid_element(geometry,p,x,dn,vn,false);
             if(base.residual!=lite.residual||base.strain_energy!=lite.strain_energy||

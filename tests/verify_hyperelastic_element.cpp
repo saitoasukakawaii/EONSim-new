@@ -1,14 +1,15 @@
-/** @file @brief Neo-Hookean 能量/应力/切线、刚体旋转客观性及 Nanson 牵引映射。 */
+/** @file @brief 超弹性能量/应力/切线、刚体旋转客观性及 Nanson 牵引映射。 */
 #include "eonsim/hyperelastic.hpp"
-#include "eonsim/solid_element.hpp"
+#include "eonsim/solid_integrand.hpp"
+#include "eonsim/time_step.hpp"
 #include <algorithm>
 #include <cmath>
 #include <complex>
 #include <iostream>
 #include <stdexcept>
 #include <string>
-void verify_hyperelastic(eonsim::SolidLaw law,
-    eonsim::HyperelasticResponse (*material)(const std::array<double,9>&,double,double,bool)) {
+template<class Material>
+void verify_hyperelastic(eonsim::SolidLaw law,Material material,const eonsim::SolidCoefficients* coefficients=nullptr) {
     using namespace eonsim;
     std::array<double,9> F={1.2,.1,.03,.02,.9,.04,.01,.03,1.1},D;
     for(int i=0;i<9;++i) D[i]=std::sin(i+.4);
@@ -29,13 +30,28 @@ void verify_hyperelastic(eonsim::SolidLaw law,
         double delta=(rp.first_piola[i]-rm.first_piola[i])/(2*eps)-jv;
         error+=delta*delta; norm+=jv*jv;
     }
-    if(std::abs((rp.energy-rm.energy)/(2*eps)-energy)>1e-7 || std::sqrt(error/norm)>1e-8)
+    if(!(std::abs((rp.energy-rm.energy)/(2*eps)-energy)<=1e-7 && std::sqrt(error/norm)<=1e-8))
         throw std::runtime_error("Hyperelastic derivative mismatch");
+    for(int i=0;i<9;++i) for(int j=0;j<9;++j)
+        if(!(std::abs(response.tangent[9*i+j]-response.tangent[9*j+i])<=2e-12))
+            throw std::runtime_error("Nonsymmetric material Hessian");
     const double c=std::cos(.7),s=std::sin(.7);
     const std::array<double,9> Q={c,-s,0,s,c,0,0,0,1};
     const auto rotation=material(Q,120,.28,true);
     if(std::abs(rotation.energy)>1e-12) throw std::runtime_error("Rigid rotation stores energy");
     for(double value:rotation.first_piola) if(std::abs(value)>1e-12) throw std::runtime_error("Rigid rotation has stress");
+    // Superpose a spatial rotation while keeping the reference fibers fixed.
+    const auto rotate=[&](const auto& tensor) {
+        std::array<double,9> rotated{};
+        for(int i=0;i<3;++i) for(int j=0;j<3;++j) for(int k=0;k<3;++k)
+            rotated[3*i+j]+=Q[3*i+k]*tensor[3*k+j];
+        return rotated;
+    };
+    const auto rotated=material(rotate(F),120,.28,false);
+    const auto expected=rotate(response.first_piola);
+    if(!(std::abs(rotated.energy-response.energy)<=1e-12)) throw std::runtime_error("W(QF) differs from W(F)");
+    for(int i=0;i<9;++i) if(!(std::abs(rotated.first_piola[i]-expected[i])<=2e-12))
+        throw std::runtime_error("P(QF) differs from Q P(F)");
     // N=e_x: deformed oriented area is cofactor(F)*N; sigma*area == P*N.
     std::array<double,3> area;
     for(int i=0;i<3;++i) area[i]=F[3*((i+1)%3)+1]*F[3*((i+2)%3)+2]-F[3*((i+1)%3)+2]*F[3*((i+2)%3)+1];
@@ -48,27 +64,165 @@ void verify_hyperelastic(eonsim::SolidLaw law,
     std::array<double,12> x,dn,vn,direction;
     for(int i=0;i<12;++i) { x[i]=.03*std::sin(i+1); dn[i]=.02*std::cos(i+1); vn[i]=.04*std::sin(2*i); direction[i]=std::sin(3*i+.7); }
     for(double dt:{0.,.03}) {
-        const SolidParameters p{120,.28,1.3,dt,law,dt*.7};
+        const SolidParameters p{120,.28,1.3,dt,law,dt*.7,coefficients};
         const auto e=solid_element(g,p,x,dn,vn);
         const auto only=solid_element(g,p,x,dn,vn,false);
         if(only.residual!=e.residual || only.strain_energy!=e.strain_energy || only.kinetic_energy!=e.kinetic_energy)
             throw std::runtime_error("Residual-only hyperelastic element changed");
         for(double value:only.tangent) if(value!=0) throw std::runtime_error("Residual-only hyperelastic element computed a tangent");
+        if(dt==0) {
+            // Dimensional fiber coefficients stay fixed. The remaining terms
+            // are affine in Young's modulus, so a wide secant suppresses roundoff.
+            const auto derivative=solid_young_derivative(g,p.poisson,law,p.material(),x);
+            auto low=p,high=p;
+            low.young-=10.; high.young+=10.;
+            const auto a=solid_element(g,low,x,dn,vn,false),b=solid_element(g,high,x,dn,vn,false);
+            for(int i=0;i<12;++i)
+                if(!(std::abs(derivative[i]-(b.residual[i]-a.residual[i])/20.)<=2e-13))
+                    throw std::runtime_error("Solid Young derivative changed fixed constitutive coefficients");
+        }
         auto xp=x,xm=x;
         for(int i=0;i<12;++i) { xp[i]+=eps*direction[i]; xm[i]-=eps*direction[i]; }
         const auto ep=solid_element(g,p,xp,dn,vn,false),em=solid_element(g,p,xm,dn,vn,false);
+        const auto direct=solid_element_action(g,p,x,direction,dn);
+        const auto cached=solid_element_action(solid_prepare_action(g,p,x,dn),direction);
         error=norm=0;
         for(int i=0;i<12;++i) {
             double jv=0; for(int j=0;j<12;++j) jv+=e.tangent[12*i+j]*direction[j];
+            for(double result:{direct[i],cached[i]}) if(!(std::abs(result-jv)<=2e-12*(1+std::abs(jv))))
+                throw std::runtime_error("Hyperelastic action differs from assembled tangent");
             const double delta=(ep.residual[i]-em.residual[i])/(2*eps)-jv;
             error+=delta*delta; norm+=jv*jv;
         }
-        if(std::sqrt(error/norm)>1e-8) throw std::runtime_error("Neo-Hookean element tangent mismatch");
+        if(!(std::sqrt(error/norm)<=1e-8)) throw std::runtime_error("Hyperelastic element tangent mismatch");
     }
     for(bool tangent:{false,true}) {
         bool rejected=false;
-        try { (void)material({-1,0,0,0,1,0,0,0,1},120,.28,tangent); } catch(const std::runtime_error&) { rejected=true; }
+        try { (void)material({-1,0,0,0,1,0,0,0,1},120,.28,tangent); } catch(const StepRejected&) { rejected=true; }
         if(!rejected) throw std::runtime_error("Inverted deformation accepted");
+    }
+}
+
+// Independent reductions of the passive 3D laws in svFSI 7bdb74c, MATMODELS.f.
+// F = l [1 t 0; 0 1 t; 0 0 1] separates I1bar and I2bar by t^4. Varying l
+// also distinguishes full fiber invariants from their isochoric counterparts.
+void verify_passive_materials() {
+    using namespace eonsim;
+    using Z=std::complex<double>;
+    SolidCoefficients m;
+    m.c1=14; m.c2=6;
+    m.a4=12; m.a6=7; m.b4=2; m.b6=1.5; m.kappa=.12;
+    m.c=15; m.bf=3; m.bs=1.5; m.bfs=2;
+    m.a=17; m.b=1.6; m.a4f=13; m.b4f=1.8; m.a4s=9; m.b4s=1.2; m.afs=4; m.k=10;
+    m.fiber={.6,.8,0};
+    for(auto law:{SolidLaw::stvk,SolidLaw::modified_stvk,SolidLaw::mooney_rivlin,
+                  SolidLaw::hgo,SolidLaw::hgo_ma,SolidLaw::guccione,SolidLaw::ho,SolidLaw::ho_ma}) {
+        const bool hgo=law==SolidLaw::hgo||law==SolidLaw::hgo_ma;
+        m.sheet=hgo?Point{.6,-.8,0}:Point{-.8,.6,0};
+        m.volume=VolumeLaw::st91;
+        verify_hyperelastic(law,[&](const Space3::Tensor<double>& F,double E,double nu,bool tangent) {
+            return passive_solid(F,E,nu,law,m,tangent);
+        },&m);
+
+        // E=120, nu=.25 give mu=lambda=48 and bulk=80. Complex steps
+        // differentiate the scalar oracle without using production stresses.
+        const auto energy=[&](Z l,Z t) -> Z {
+            const auto sq=[](Z x) {return x*x;};
+            const Z u=l*l,v=t*t,J=l*u;
+            if(law==SolidLaw::stvk||law==SolidLaw::modified_stvk) {
+                const Z a=u-1.,b=u*(1.+v)-1.;
+                return 12.*(sq(a)+2.*sq(b)+4.*u*u*v)
+                    +(law==SolidLaw::stvk?6.*sq(a+2.*b):40.*sq(std::log(J)));
+            }
+            Z W=20.*(J*J-1.-2.*std::log(J));
+            if(m.volume==VolumeLaw::m94) W=80.*(J-1.-std::log(J));
+            if(m.volume==VolumeLaw::quad) W=40.*sq(J-1.);
+            if(law==SolidLaw::mooney_rivlin) return W+2.*m.c1*v+m.c2*(2.*v+v*v);
+
+            const Z ff=.96*t+.64*v,ss=-.96*t+.36*v,fs=-.28*t+.48*v;
+            if(law==SolidLaw::guccione) {
+                const Z Q=.25*(m.bf*sq(ff)+m.bs*(sq(ss)+v*v+2.*sq(.6*t))
+                              +2.*m.bfs*(sq(fs)+sq(.8*t)));
+                return W+.5*m.c*(std::exp(Q)-1.);
+            }
+            const Z scale=(law==SolidLaw::hgo_ma||law==SolidLaw::ho_ma)?u:Z{1};
+            const auto term=[&](double a,double b,Z x) {return .5*a/b*(std::exp(b*sq(x))-1.);};
+            if(hgo) {
+                // The nonorthogonal families have opposite shear projections.
+                const auto strain=[&](Z f) {return scale*(1.+2.*m.kappa*v+(1.-3.*m.kappa)*f)-1.;};
+                return W+48.*v+term(m.a4,m.b4,strain(ff))+term(m.a6,m.b6,strain(-.96*t+.64*v));
+            }
+            const Z f=scale*(1.+ff)-1.,s=scale*(1.+ss)-1.;
+            return W+.5*m.a/m.b*(std::exp(2.*m.b*v)-1.)+term(m.afs,m.bfs,scale*fs)
+                +term(m.a4f,m.b4f,f)/(1.+std::exp(-m.k*f))+term(m.a4s,m.b4s,s)/(1.+std::exp(-m.k*s));
+        };
+        for(auto volume:{VolumeLaw::st91,VolumeLaw::quad,VolumeLaw::m94}) {
+            if((law==SolidLaw::stvk||law==SolidLaw::modified_stvk)&&volume!=VolumeLaw::st91) continue;
+            m.volume=volume;
+            for(double l:{.94,1.09}) {
+                constexpr double t=.28,h=1e-25;
+                const auto r=passive_solid({l,l*t,0,0,l,l*t,0,0,l},120,.25,law,m);
+                const auto& P=r.first_piola;
+                const double Pt=P[1]+P[5];
+                if(!(std::abs(r.energy-energy(l,t).real())<1e-12 &&
+                     std::abs(l*Pt-energy(l,Z{t,h}).imag()/h)<1e-11 &&
+                     std::abs(P[0]+P[4]+P[8]+t*Pt-energy(Z{l,h},t).imag()/h)<1e-11))
+                    throw std::runtime_error("Independent shear/dilation mismatch for solid law "+std::to_string(int(law)));
+            }
+        }
+    }
+}
+
+// Passive GETPK2CC from svFSI 7bdb74c, ST91 for split laws, no active stress.
+// Convert with P=F S and A_iJkL=delta_ik S_LJ+F_iI CC_IJKL F_kK.
+// HO uses exact sigmoid derivatives here and is checked by the energy oracle.
+void verify_svfsi_samples() {
+    using namespace eonsim;
+    const Space3::Tensor<double> F{1.12,.07,-.04,.02,.95,.10,.03,-.06,1.05};
+    SolidCoefficients m;
+    m.c1=180; m.c2=60;
+    m.a4=60; m.b4=3; m.a6=50; m.b6=4; m.kappa=.15;
+    m.c=200; m.bf=8; m.bs=3; m.bfs=5;
+    m.fiber={.8,.6,0}; m.sheet={.8,-.6,0};
+    const auto check=[&](SolidLaw law,double p00,double p01,double a0112) {
+        const auto r=passive_solid(F,1200,.25,law,m);
+        if(!(std::abs(r.first_piola[0]-p00)<1e-11 && std::abs(r.first_piola[1]-p01)<1e-11 &&
+             std::abs(r.tangent[Space3::derivative(0,1,1,2)]-a0112)<1e-11))
+            throw std::runtime_error("svFSI material sample mismatch for solid law "+std::to_string(int(law)));
+    };
+    check(SolidLaw::stvk,216.37248,52.56096,-14.88);
+    check(SolidLaw::modified_stvk,224.2977194390203,46.34747911320144,-16.44444522955282);
+    check(SolidLaw::mooney_rivlin,157.0517664780955,37.51168547224722,-10.80501942318049);
+    check(SolidLaw::hgo,159.3996530491948,40.42876698108206,-13.18355614657655);
+    check(SolidLaw::hgo_ma,173.6868632299426,42.28575696725068,-12.05174885459649);
+    m.sheet={-.6,.8,0};
+    check(SolidLaw::guccione,191.7371110905008,52.98900660400359,-25.90667606610397);
+
+    // A rigid rotation can have a large displacement gradient. Do not
+    // amplify O(epsilon) trace cancellation by the material stiffness.
+    m.c1=1.8e8; m.c2=6.e7;
+    for(double angle:{.8,1.2,2.1}) {
+        const double c=std::cos(angle),s=std::sin(angle);
+        const auto rigid=passive_solid({c,-s,0,s,c,0,0,0,1},1.2e9,.25,SolidLaw::mooney_rivlin,m);
+        if(!(std::abs(rigid.energy)<1.e-18)) throw std::runtime_error("Spurious rigid rotation energy");
+    }
+    // Along H11=t the linearized modulus is lambda+2mu=1440.
+    m.c1=180; m.c2=60;
+    constexpr double t=1.e-18;
+    const auto tiny=passive_solid_from_gradient({t,0,0,0,0,0,0,0,0},1200,.25,SolidLaw::mooney_rivlin,m,true);
+    if(!(std::abs(tiny.energy/(t*t)-720)<1.e-10 && std::abs(tiny.first_piola[0]/t-1440)<1.e-10))
+        throw std::runtime_error("Lost sub-roundoff strain in Mooney-Rivlin response");
+
+    // c1=mu/2 and c2=0 must recover the complete split nHK Hessian.
+    m.c1=240; m.c2=0;
+    for(auto volume:{VolumeLaw::st91,VolumeLaw::m94,VolumeLaw::quad}) {
+        m.volume=volume;
+        const auto nhk=volume==VolumeLaw::st91?nhk_st91:volume==VolumeLaw::m94?nhk_m94:nhk_quad;
+        const auto old=nhk(F,1200,.25,true);
+        const auto mr=passive_solid(F,1200,.25,SolidLaw::mooney_rivlin,m);
+        for(std::size_t i=0;i<mr.tangent.size();++i)
+            if(!(std::abs(mr.tangent[i]-old.tangent[i])<=1e-11))
+                throw std::runtime_error("Mooney-Rivlin failed to recover split nHK tangent");
     }
 }
 
@@ -146,6 +300,116 @@ void verify_reference_columns() {
     }
 }
 
+namespace {
+using namespace eonsim;
+
+void check_field(double actual,double expected,const char* label) {
+    if(!(std::abs(actual-expected)<=2.e-12*(1+std::abs(expected))))
+        throw std::runtime_error(label);
+}
+
+template<class T>
+void verify_solid_volume(const std::array<Point,T::nodes>& xyz) {
+    using State=solid_detail::State<T>;
+    const auto g=make_solid_geometry<T>(xyz);
+    // The fields receive physical displacements even for a dynamic material.
+    // E=120, nu=1/4 give mu=lambda=48. Test tensor shear and true stress.
+    State extension{},shear{};
+    constexpr double e=.125,t=.25;
+    for(int a=0;a<T::nodes;++a) {
+        for(int i=0;i<3;++i) extension[3*a+i]=e*xyz[a][i]*(i==0?1.:-.25);
+        shear[3*a]=.2+t*xyz[a][1];
+    }
+    const auto linear=solid_detail::cell_response<T>(g,{120,.25,1,.2},extension);
+    const auto finite=solid_detail::cell_response<T>(g,{120,.25,1,.2,SolidLaw::nhk_m94},shear);
+    const Space3::Tensor<double> sigma{32*t*t,48*t,0,48*t,-16*t*t,0,0,0,-16*t*t};
+    const Space3::Tensor<double> green{0,t/2,0,t/2,t*t/2,0,0,0,0};
+    for(int i=0;i<9;++i) {
+        check_field(linear.stress[i],i==0?120*e:0.,"Linear axial stress");
+        check_field(linear.strain[i],i==0?e:(i%4==0?-.25*e:0.),"Linear axial strain");
+        check_field(finite.stress[i],sigma[i],"Cauchy shear stress");
+        check_field(finite.strain[i],green[i],"Green-Lagrange shear strain");
+    }
+    check_field(linear.jacobian,(1+e)*(1-.25*e)*(1-.25*e),"Geometric J under linear elasticity");
+    check_field(linear.von_mises,120*e,"Linear axial von Mises");
+    check_field(linear.energy,60*e*e,"Linear energy density");
+    check_field(finite.jacobian,1.,"Finite simple shear J");
+    check_field(finite.min_jacobian,1.,"Finite simple shear minimum J");
+    check_field(finite.von_mises,48*t*std::sqrt(3+t*t),"Finite shear von Mises");
+    check_field(finite.energy,24*t*t,"Finite shear energy density");
+
+    if constexpr(!T::affine) {
+        State x{},dn{},v{};
+        for(int i=0;i<3*T::nodes;++i) {
+            x[i]=.018*std::sin(i+.1);
+            dn[i]=.013*std::cos(1.3*i);
+            v[i]=.7+std::sin(i+.4);
+        }
+        SolidCoefficients m;
+        m.a4=12; m.a6=7; m.b4=2; m.b6=1.5; m.kappa=.12;
+        m.fiber={.6,.8,0}; m.sheet={.6,-.8,0};
+        for(auto law:{SolidLaw::linear,SolidLaw::neo_hookean,SolidLaw::nhk_m94,
+                      SolidLaw::nhk_st91,SolidLaw::nhk_quad,SolidLaw::hgo_ma})
+        for(double dt:{0.,.125}) {
+            const SolidParameters p{120,.25,1.5,dt,law,dt*.6,&m};
+            const auto assembled=solid_element(g,p,x,dn,{});
+            const auto action=solid_element_action(g,p,x,v,dn);
+            for(int i=0;i<3*T::nodes;++i) {
+                double reference=0;
+                for(int j=0;j<3*T::nodes;++j) reference+=assembled.tangent[i*3*T::nodes+j]*v[j];
+                check_field(action[i],reference,"Mapped solid action differs from assembled tangent");
+            }
+            if(dt==0) {
+                const auto fields=solid_detail::cell_response<T>(g,p,x);
+                check_field(fields.energy*g.volume_geometry().volume,assembled.strain_energy,
+                    "Cell recovery ignores physical quadrature weights");
+            }
+        }
+    }
+}
+
+void verify_solid_fields_and_actions() {
+    verify_solid_volume<Tet4Topology>({{{0,0,0},{1,0,0},{0,1,0},{0,0,1}}});
+    verify_solid_volume<Pyramid5Topology>({{{0,0,0},{1,0,0},{1.1,1,0},{0,1,0},{.5,.5,1}}});
+    verify_solid_volume<Prism6Topology>({{{0,0,0},{1,0,0},{0,1,0},{0,0,1},{1.1,0,1},{0,1,1}}});
+    constexpr std::array<Point,8> cube{{
+        {0,0,0},{1,0,0},{1,1,0},{0,1,0},{0,0,1},{1,0,1},{1,1,1},{0,1,1}}};
+    auto warped=cube;
+    warped[6][0]+=.15;
+    verify_solid_volume<Hex8Topology>(warped);
+
+    // u_x = t (x-1/2)(y-1/2) has zero mean linear stress but nonzero
+    // mean equivalent stress. Sample both measures with the same Gauss rule.
+    const auto g=make_solid_geometry<Hex8Topology>(cube);
+    solid_detail::State<Hex8Topology> d{};
+    constexpr double t=.2;
+    for(int a=0;a<8;++a) d[3*a]=t*(cube[a][0]-.5)*(cube[a][1]-.5);
+    const auto r=solid_detail::cell_response<Hex8Topology>(g,{120,.25},d);
+    using Q=GaussLegendre<4>;
+    double vm=0;
+    for(int i=0;i<4;++i) for(int j=0;j<4;++j) {
+        const double x=Q::points[i]-.5,y=Q::points[j]-.5;
+        vm+=Q::weights[i]*Q::weights[j]*48*t*std::sqrt(4*y*y+3*x*x);
+    }
+    for(double s:r.stress) check_field(s,0.,"Mean linear stress");
+    check_field(r.von_mises,vm,"von Mises must precede averaging");
+    check_field(r.jacobian,1.,"Average geometric J");
+    check_field(r.min_jacobian,1+t*(Q::points[0]-.5),"Minimum quadrature J");
+
+    // A corner inversion can escape the quadrature points.
+    d={}; d[3*6]=-1.01;
+    const SolidParameters p{120,.25,1.,0.,SolidLaw::stvk};
+    for(bool recover:{false,true}) {
+        bool rejected=false;
+        try {
+            if(recover) (void)solid_detail::cell_response<Hex8Topology>(g,p,d);
+            else (void)solid_element_action(g,p,d,{},{});
+        } catch(const StepRejected&) { rejected=true; }
+        if(!rejected) throw std::runtime_error("Mapped action or recovery accepted corner inversion");
+    }
+}
+} // namespace
+
 int main() {
     // Simple shear has J=1 exactly, giving a closed-form independent oracle.
     for(double g:{1e-12,-1e-10,1e-8,1e-6}) {
@@ -157,6 +421,9 @@ int main() {
     }
     using namespace eonsim;
     verify_reference_columns();
+    verify_passive_materials();
+    verify_svfsi_samples();
+    verify_solid_fields_and_actions();
     verify_hyperelastic(SolidLaw::neo_hookean,neo_hookean);
     verify_hyperelastic(SolidLaw::nhk_m94,nhk_m94);
     verify_hyperelastic(SolidLaw::nhk_st91,nhk_st91);
@@ -202,5 +469,5 @@ int main() {
            std::abs(tiny.energy/(.5*uniaxial*strain*strain)-1)>1e-14)
             throw std::runtime_error("Split nHK lost a resolved small strain");
     }
-    std::cout << "Neo-Hookean, M94, ST91 and QUAD energy, stress, tangents and traction mapping passed\n";
+    std::cout << "Hyperelastic energies, stress, tangents, actions and traction mapping passed\n";
 }

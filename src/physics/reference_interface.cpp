@@ -71,7 +71,7 @@ ReferenceInterfaceResult solve(MPI_Comm comm,const MeshPartition& mesh,const Opt
                 const auto kernel=poisson_element(geometry,k,0.);system.k.assign(kernel.stiffness.begin(),kernel.stiffness.end());
             } else {
                 const auto& m=options.materials.at(cell.physical_tag);
-                if(!std::isfinite(m.young)||m.young<=0||!std::isfinite(m.poisson)||m.poisson<=-1||m.poisson>=.5||m.neo_hookean)
+                if(!std::isfinite(m.young)||m.young<=0||!std::isfinite(m.poisson)||m.poisson<=-1||m.poisson>=.5||m.law!=SolidLaw::linear)
                     throw std::runtime_error("Reference interface requires finite positive linear elastic material");
                 const auto kernel=solid_element(geometry,{m.young,m.poisson,1.,0.,SolidLaw::linear,0.},{},{},{});
                 system.k.assign(kernel.tangent.begin(),kernel.tangent.end());

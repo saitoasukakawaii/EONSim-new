@@ -33,8 +33,8 @@ void assemble(Vec v){EONSIM_PETSC(VecAssemblyBegin(v));EONSIM_PETSC(VecAssemblyE
 template<class Work> void local_insert(MPI_Comm comm,const char* label,Work work){
     collective::local_stage(comm,label,work);
 }
-// Analytic partials of the SAME frozen local equations: the elastic material
-// stress is linear in E at fixed Poisson ratio for all supported solid laws;
+// Analytic partials of the SAME frozen local equations: only terms scaled by
+// Young's modulus enter its derivative at fixed dimensional coefficients.
 // inertia is linear in density; traction is linear in evaluated pressure.
 void columns(const Stage& a,std::size_t e,const std::vector<double>& full,
         FsiCellComponents active,std::array<std::vector<double>,3>& c){
@@ -51,7 +51,7 @@ void columns(const Stage& a,std::size_t e,const std::vector<double>& full,
         }
     }
     if(a.solid_cell[e]){
-        Tet4Vector::State<double> vs{},dn{},vn{},zero{};
+        Tet4Vector::State<double> vs{},dn{},vn{};
         for(int i=0;i<4;++i)for(int k=0;k<3;++k){
             auto j=Tet4Vector::dof(i,k),node=nodes[i];
             vs[j]=full[Layout::dof(node,Layout::structure_offset+k)];
@@ -62,8 +62,7 @@ void columns(const Stage& a,std::size_t e,const std::vector<double>& full,
         auto displacement=vs;
         for(std::size_t i=0;i<displacement.size();++i)displacement[i]=ref[i]+a.mesh_dt*vs[i];
         const auto& g=a.solid_geometry[e];
-        const SolidParameters unit{1.,a.f.poisson,1.,0.,a.f.solid_law,0.};
-        const auto young=solid_element(g,unit,displacement,zero,zero,false).residual;
+        const auto young=solid_young_derivative(g,a.f.poisson,a.f.solid_law,a.f.solid_coefficients,displacement);
         for(int i=0;i<4;++i)for(int k=0;k<3;++k){
             const int row=active.index(i,Layout::structure_offset+k);
             c[0][row]=young[Tet4Vector::dof(i,k)];

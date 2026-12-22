@@ -60,7 +60,7 @@ struct PressureTime {
  * 同一 tag 可按互不重叠的全局分量组合不同条件；所有条目均未选择的分量为零自然牵引。
  */
 struct FluidBoundary {
-    enum class Type { velocity, traction, pressure };
+    enum class Type { velocity, traction, pressure, follower_pressure };
     std::vector<int> components{0,1,2}; // 全局笛卡尔分量；未指定分量为零自然牵引
     int tag=0;
     Type type=Type::velocity;
@@ -72,7 +72,11 @@ struct FluidBoundary {
 struct PressureGauge { std::int64_t node; double value; }; // 原始网格 ID，非 PETSc 编号
 
 struct FluidMaterial { double density=1,viscosity=1; };
-struct SolidMaterial { double young=100,poisson=.3,density=1; bool neo_hookean=false; };
+struct SolidMaterial {
+    double young=100,poisson=.3,density=1;
+    SolidLaw law=SolidLaw::linear;
+    SolidCoefficients coefficients{};
+};
 
 struct FluidConfig {
     enum class Mode { stokes, steady, transient };
@@ -92,12 +96,30 @@ struct FluidConfig {
     int steps=10;
 };
 
+/// Optional continuation of the initial static equilibrium, including unload preload.
+struct SolidLoadControl {
+    double initial_increment=1,minimum_increment=1.e-4,maximum_increment=1;
+    double growth=1.5,reduction=.5;
+    int max_retries=8,max_increments=1000;
+};
+
+/// Static spherical arc length. Radius and load_scale use displacement units.
+struct SolidArcLength {
+    double radius=.05,minimum_radius=1.e-5,maximum_radius=.1,load_scale=1,growth=1.2,reduction=.5;
+    int steps=20,max_retries=8;
+};
+
 struct SolidConfig {
     std::vector<FluidBoundary> boundaries; // velocity 类型在此表示位移 Dirichlet
     std::map<int,SolidMaterial> regions;
-    bool transient=false, neo_hookean=false;
+    bool transient=false;
+    SolidLaw law=SolidLaw::linear;
+    SolidCoefficients coefficients{};
     double young=100, poisson=.3, density=1, traction=1, dt=.01;
     int steps=20;
+    bool cell_fields=false,matrix_free=false;
+    std::optional<SolidLoadControl> load_control;
+    std::optional<SolidArcLength> arc_length;
 };
 
 struct MotionConfig {
@@ -193,6 +215,7 @@ struct FsiConfig {
     bool elastic=false;
     bool svfsi_time_integration=false; ///< Elastic FSI shares fluid alpha_m from the cold start, including wall displacement.
     SolidLaw solid_law=SolidLaw::linear;
+    SolidCoefficients solid_coefficients{};
     double young=100, poisson=.3, solid_density=1, thickness=.25;
     // Optional bounded piecewise-constant material parameter basis, on
     // stable JOINED mesh Tet4 global IDs (not raw independent Gmsh IDs).
