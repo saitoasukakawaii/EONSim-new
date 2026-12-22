@@ -27,7 +27,8 @@ def main():
         if log:log.write_text(result.stdout)
         if result.returncode: raise RuntimeError(result.stdout[-6000:])
         return result.stdout
-    def solve(scheme, h, label, ranks=1, extra=(), schedule=None,rho=.5,events=None,nonlinear=False,retries=0):
+    def solve(scheme, h, label, ranks=1, extra=(), schedule=None,rho=.5,events=None,nonlinear=False,retries=0,
+              matrix_free=False):
         case=a.work/f'{label}.json'; out=a.work/f'{label}.vtu'
         config=dict(mesh=str(mesh.resolve()), output=str(out.resolve()),
                     solid=dict(mode='unload', young=100, poisson=.3, density=1, traction=1,
@@ -35,6 +36,9 @@ def main():
                     solver=dict(relative_tolerance=1e-11,absolute_tolerance=1e-13))
         if scheme=='generalized_alpha':config['time']['rho_infinity']=rho
         if nonlinear:config['solid']['material']='neo_hookean'
+        if matrix_free:
+            config['solid'].update(matrix_free=True, load_control=dict(initial_increment=.5))
+            extra=[*extra,'-solver_report','-nonlinear_matrix_free_pc_interval',2]
         config['time_control']={}
         if schedule:config['time_control']['step_sizes']=schedule
         if events:config['time_control']['events']=events
@@ -93,6 +97,25 @@ def main():
         for name in next(iter(full.values())):
             assert error(full,resumed,name)<2e-9
             assert error(full,baseline,name)<2e-9
+    # Two static increments must produce just one t=0 state. Restart after
+    # two physical steps, when both second-order schemes already have history.
+    assembled,_=solve(scheme,.025,'assembled-unload',2,nonlinear=True)
+    checkpoint=a.work/'mf-checkpoint'
+    solve(scheme,.025,'mf-partial',2,nonlinear=True,matrix_free=True,
+          extra=['-checkpoint',checkpoint,'-stop_after',2])
+    resumed,_=solve(scheme,.025,'mf-resumed',2,nonlinear=True,matrix_free=True,
+                    extra=['-restart',checkpoint])
+    partial_log=(a.work/'mf-partial.log').read_text()
+    resumed_log=(a.work/'mf-resumed.log').read_text()
+    assert list(map(float,re.findall(r'\bload_factor=(\S+)',partial_log)))==[.5,1.]
+    assert re.findall(r'\bsolid_step=(\d+)',partial_log)==['0','1','2']
+    assert 'solid_load_' not in resumed_log and re.findall(r'\bsolid_step=(\d+)',resumed_log)==['3','4']
+    assert re.search(r'\bassembled_pc_reuses=[1-9]\d*',partial_log)
+    for log in (partial_log,resumed_log):
+        assert re.search(r'\bmatrix_free_actions=[1-9]\d*',log)
+    errors={name:error(assembled,resumed,name) for name in next(iter(assembled.values()))}
+    assert all(value<2e-9 for value in errors.values()), (scheme,errors)
+    evidence.append(dict(scheme=scheme,matrix_free_restart_errors=errors))
     if a.alpha:
         full,_=solve(scheme,.005,'event',events=[.025])
         checkpoint=a.work/'event-checkpoint'

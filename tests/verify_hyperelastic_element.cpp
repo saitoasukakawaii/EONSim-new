@@ -330,7 +330,7 @@ void verify_solid_volume(const std::array<Point,T::nodes>& xyz) {
         check_field(finite.stress[i],sigma[i],"Cauchy shear stress");
         check_field(finite.strain[i],green[i],"Green-Lagrange shear strain");
     }
-    check_field(linear.jacobian,1+.5*e,"Linearized J");
+    check_field(linear.jacobian,(1+e)*(1-.25*e)*(1-.25*e),"Geometric J under linear elasticity");
     check_field(linear.von_mises,120*e,"Linear axial von Mises");
     check_field(linear.energy,60*e*e,"Linear energy density");
     check_field(finite.jacobian,1.,"Finite simple shear J");
@@ -393,7 +393,7 @@ void verify_solid_fields_and_actions() {
     }
     for(double s:r.stress) check_field(s,0.,"Mean linear stress");
     check_field(r.von_mises,vm,"von Mises must precede averaging");
-    check_field(r.jacobian,1.,"Average linearized J");
+    check_field(r.jacobian,1.,"Average geometric J");
     check_field(r.min_jacobian,1+t*(Q::points[0]-.5),"Minimum quadrature J");
 
     // A corner inversion can escape the quadrature points.

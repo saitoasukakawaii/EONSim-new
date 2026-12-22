@@ -103,7 +103,11 @@ inline auto solid_response(Space3::Tensor<double> grad,
     }
     if constexpr(Cauchy) {
         material.cauchy=material.first_piola;
-        material.jacobian=1+trace;
+        // This is a geometric diagnostic even when the stress law is linear.
+        grad[0]+=1; grad[4]+=1; grad[8]+=1;
+        const auto& f=grad;
+        material.jacobian=f[0]*(f[4]*f[8]-f[5]*f[7])-f[1]*(f[3]*f[8]-f[5]*f[6])
+            +f[2]*(f[3]*f[7]-f[4]*f[6]);
     }
     return material;
 }
@@ -153,7 +157,7 @@ struct CellResponse {
 
 /** Recover Cauchy stress (Pa), Green-Lagrange strain and stored energy per
  * reference volume (J/m³) from a physical displacement, independent of dt.
- * Linear elasticity reports small strain and diagnostic J = 1 + div(d).
+ * Linear elasticity reports small strain. All laws use geometric J = det(I + grad d).
  * Evaluate von Mises before averaging. min_jacobian samples integration points.
  */
 template<class T>
