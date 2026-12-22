@@ -1,5 +1,23 @@
 # EONSim Codex Session Log
 
+## 2026-12-22 | 三维固体球面弧长法
+
+基线为 #218 的 `f0aba67`。`9751ec7` 将静力载荷因子加入分布式未知量，按节点均方根度量建立球面约束。`ed01100` 修正起步和弧长场验收，发布 CSV 并验证缩弧及指定位移。`87fb821` 验证峰后应力、最小体积比与 HGO 解。[算法推导与边界](../../website/drafts/solid-arc-length.md)及[用户入口](../../README.md#静力弧长法)。
+
+将示例 E 和名义牵引同乘 10⁶，原起步切线在 15 次迭代内失败。初始载荷增量为零时，结构场的初始残量恰为零，导致只剩绝对容差。改为单位载荷增量、零自由位移起步后通过，末态 λ 为 0.412551175849。放宽全局绝对容差至 1e−4 且禁用重试时，原后验半径门槛会拒绝已被 Newton 接受的点。给无量纲弧长残量单独设定场容差并去除重复门槛后，首步保持原半径通过。
+
+沿用 PETSc 3.23.7、GCC 15.3、Open MPI 5.0.8 Release。分批执行以下命令。8 项不同的 CTest 通过，最多本地 4 进程。后续弧长调整重跑 solid_verification，通过。另有 6 项 Python 测试通过。独立 Draft 2020-12 分类与原生检查通过，61 条记录、74 次命令，使用带 jsonschema 的解释器。
+
+```bash
+cmake --build --preset release --target eonsim -j4
+ctest --preset release -R '^(solid_verification|case_schema|generic_solid_verification|regions_verification|hyperelastic_verification|solid_time_verification|solid_alpha_verification|hex_mechanics_verification)$' -V
+ctest --preset release -R '^solid_verification$' -V
+python3 tests/test_case_schema.py
+python3 tests/verify_case_schema.py --exe "$PWD"/build/release/eonsim --mpiexec "$CONDA_PREFIX"/bin/mpiexec --work-parent "$PWD"/build/release/case-schema --qualify-jsonschema
+```
+
+`build/release/solid_verification/` 中 `arc_arc.csv` 与 `arc-mf_arc.csv` 的 10 步载荷因子最大差为 2.78e−17。组装路径相对弧长误差最大 4.45e−14 以内，反力与解析值差小于 5e−15 N。设置 `-snes_max_it 3` 触发 3 次缩弧并接受 10 步。非零指定位移、牵引和随动压力组合的 PETSc 有限差分最大相对 Frobenius 差为 1.75e−9 以内。HGO 第 6 步 λ 为 1.18810844，直接静力对照逐节点误差小于 2e−10。未运行全量、Debug、历史依赖和多节点性能测试。
+
 ## 2026-12-22 | 独立固体分级加载与随动压力
 
 基线为 #216 的合并提交 `a64af82`。在 `e6b9bc5` 增加静力路径、Tri3/Quad4 随动压力、四类体单元方向导数与 VTU 单元场。在 `3b15166` 把线弹性输出的体积比从一阶近似改为实际 det(F)，补齐回退、输出与撤载重启回归。[算法和算例](../../website/drafts/solid-follower-pressure.md)给出公式、源文件及边界。
