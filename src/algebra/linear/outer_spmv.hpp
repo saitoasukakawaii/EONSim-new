@@ -5,6 +5,8 @@
 #include <algorithm>
 #include <array>
 #include <cstdint>
+#include <cstdlib>
+#include <cstring>
 #include <limits>
 #if defined(__AVX2__)
 #include <immintrin.h>
@@ -17,18 +19,34 @@ class OuterSpMV {
     struct Block {
         // Consecutive rows with the same graph share one column index. A
         // negative width means that column j in lane k refers to x[j+k].
-        struct Panel { PetscInt row,offset,n,index; int width; };
+        struct Panel {
+            PetscInt row,offset,n,index;
+            std::int8_t width;
+            std::uint8_t run=1;
+            bool uniform=false;
+        };
         std::vector<Panel> panels,graph;
-        bool compressed=false;
+        bool compressed=false,streamed=false;
         std::vector<std::uint16_t> narrow;
         std::vector<PetscInt> wide;
         std::vector<double> values;
         PetscObjectId id=0;
         PetscObjectState pattern=0;
 
+        // Full node couplings often give 4 x 7 or 3 x 3 tiles. Verify every
+        // column, since constraints, interface aliases and halo numbering can
+        // interrupt a run even if the row length is divisible by the stride.
+        template<int Run>
+        static bool consecutive(const PetscInt* col,PetscInt n) noexcept {
+            if(n%Run) return false;
+            for(PetscInt i=0;i<n;i+=Run)
+                for(int j=1;j<Run;++j) if(col[i+j]-col[i]!=j) return false;
+            return true;
+        }
+
         template<class Index>
-        void build(PetscInt n,const PetscInt* ia,const PetscInt* ja,std::vector<Index>& columns,bool skip) {
-            auto& plan=skip?graph:panels;
+        void build(PetscInt n,const PetscInt* ia,const PetscInt* ja,std::vector<Index>& columns,bool skip,bool stream) {
+            auto& plan=(skip||stream)?graph:panels;
             plan.clear();
             columns.clear();
             values.resize(ia[n]);
@@ -50,16 +68,20 @@ class OuterSpMV {
                     ++width;
                 }
                 if(width<3) width=1;
-                plan.push_back({i,start,len,total,shifted&&width>1?-width:width});
+                std::uint8_t run=1;
+                if(stream&&!shifted) {
+                    if(width==4&&consecutive<7>(ja+start,len)) run=7;
+                    if(width==3&&consecutive<3>(ja+start,len)) run=3;
+                }
+                const auto lanes=static_cast<std::int8_t>(shifted&&width>1?-width:width);
+                plan.push_back({i,start,len,total,lanes,run});
                 if(!skip)
-                    for(PetscInt j=0;j<len;++j) columns.push_back(static_cast<Index>(ja[start+j]));
-                total+=len;
+                    for(PetscInt j=0;j<len;j+=run) columns.push_back(static_cast<Index>(ja[start+j]));
+                total+=len/run;
                 i+=width;
             }
-            if(skip) {
-                columns.resize(total);
-                panels.reserve(plan.size());
-            }
+            if(skip) columns.resize(total);
+            if(skip||stream) panels.reserve(plan.size());
         }
 
         template<int Width>
@@ -109,12 +131,36 @@ class OuterSpMV {
             }
         }
 
-        void refresh(Mat block,PetscInt rows,PetscInt cols,bool skip) {
+        // Keep graph offsets in AIJ coordinates. Recompute packed offsets
+        // every refresh: shifted components may stop sharing coefficients.
+        void stream_values(const double* a) noexcept {
+            panels.clear();
+            PetscInt offset=0;
+            for(auto p:graph) {
+                const auto* src=a+p.offset;
+                auto* dst=values.data()+offset;
+                p.offset=offset;
+                // Some componentwise operators have identical rows at
+                // shifted columns. Share only bit-identical coefficients.
+                if(p.width==-3) {
+                    const auto bytes=sizeof(double)*p.n;
+                    p.uniform=!std::memcmp(src,src+p.n,bytes)&&!std::memcmp(src,src+2*p.n,bytes);
+                }
+                const int width=p.uniform?1:std::abs(int(p.width));
+                if(width==1) std::copy_n(src,p.n,dst);
+                else if(width==4) transpose<4>(src,dst,p.n);
+                else transpose<3>(src,dst,p.n);
+                panels.push_back(p);
+                offset+=width*p.n;
+            }
+        }
+
+        void refresh(Mat block,PetscInt rows,PetscInt cols,bool skip,bool stream) {
             PetscObjectId current=0;
             PetscObjectState nz=0;
             EONSIM_PETSC(PetscObjectGetId(reinterpret_cast<PetscObject>(block),&current));
             EONSIM_PETSC(MatGetNonzeroState(block,&nz));
-            const bool rebuild=!id||id!=current||nz!=pattern||compressed!=skip;
+            const bool rebuild=!id||id!=current||nz!=pattern||compressed!=skip||streamed!=stream;
             if(rebuild||skip) {
                 if(rebuild) id=0;
                 PetscInt n=0;
@@ -127,8 +173,8 @@ class OuterSpMV {
                     if(rebuild) {
                         wide.clear();
                         narrow.clear();
-                        if(cols<=1+std::numeric_limits<std::uint16_t>::max()) build(n,ia,ja,narrow,skip);
-                        else build(n,ia,ja,wide,skip);
+                        if(cols<=1+std::numeric_limits<std::uint16_t>::max()) build(n,ia,ja,narrow,skip,stream);
+                        else build(n,ia,ja,wide,skip,stream);
                     }
                     if(skip) {
                         const double* a=nullptr;
@@ -145,11 +191,13 @@ class OuterSpMV {
                 id=current;
                 pattern=nz;
                 compressed=skip;
+                streamed=stream;
             }
             if(skip) return;
             const double* a=nullptr;
             EONSIM_PETSC(MatSeqAIJGetArrayRead(block,&a));
-            for(const auto& p:panels) {
+            if(stream) stream_values(a);
+            else for(const auto& p:panels) {
                 auto* dst=values.data()+p.offset;
                 const auto* src=a+p.offset;
                 if(p.width==1) std::copy_n(src,p.n,dst);
@@ -161,17 +209,22 @@ class OuterSpMV {
 
         // Vectorize across outputs, keeping the original order of every dot
         // product. MPIAIJ's off-diagonal phase starts with the owned result.
-        template<int Width,bool Shift,bool Add,class Index>
+        template<int Width,bool Shift,bool Add,int Run=1,bool Uniform=false,class Index>
         static void product(const Index* col,const double* a,PetscInt n,const double* x,double* y) noexcept {
+            static_assert(!Uniform||(Width==3&&Shift&&Run==1));
+            static_assert(!Shift||Run==1);
 #if defined(__AVX2__)
             if constexpr(Width==3) {
                 auto pair=Add?_mm_loadu_pd(y):_mm_setzero_pd();
                 double tail=Add?y[2]:0.;
-                for(PetscInt j=0;j<n;++j) {
-                    const auto* v=x+col[j];
-                    const auto d=Shift?_mm_loadu_pd(v):_mm_load1_pd(v);
-                    pair=_mm_add_pd(pair,_mm_mul_pd(d,_mm_loadu_pd(a+3*j)));
-                    tail+=v[Shift?2:0]*a[3*j+2];
+                for(PetscInt j=0;j<n;j+=Run) {
+                    const auto* v=x+*col++;
+                    for(int k=0;k<Run;++k) {
+                        const auto d=Shift?_mm_loadu_pd(v):_mm_load1_pd(v+k);
+                        const auto b=Uniform?_mm_load1_pd(a+j):_mm_loadu_pd(a+3*(j+k));
+                        pair=_mm_add_pd(pair,_mm_mul_pd(d,b));
+                        tail+=v[Shift?2:k]*a[Uniform?j:3*(j+k)+2];
+                    }
                 }
                 _mm_storeu_pd(y,pair);
                 y[2]=tail;
@@ -179,10 +232,12 @@ class OuterSpMV {
             }
             if constexpr(Width==4) {
                 auto sum=Add?_mm256_loadu_pd(y):_mm256_setzero_pd();
-                for(PetscInt j=0;j<n;++j) {
-                    const auto* v=x+col[j];
-                    const auto d=Shift?_mm256_loadu_pd(v):_mm256_broadcast_sd(v);
-                    sum=_mm256_add_pd(sum,_mm256_mul_pd(d,_mm256_loadu_pd(a+4*j)));
+                for(PetscInt j=0;j<n;j+=Run) {
+                    const auto* v=x+*col++;
+                    for(int k=0;k<Run;++k) {
+                        const auto d=Shift?_mm256_loadu_pd(v):_mm256_broadcast_sd(v+k);
+                        sum=_mm256_add_pd(sum,_mm256_mul_pd(d,_mm256_loadu_pd(a+4*(j+k))));
+                    }
                 }
                 _mm256_storeu_pd(y,sum);
                 return;
@@ -190,17 +245,26 @@ class OuterSpMV {
 #endif
             double sum[Width]{};
             if constexpr(Add) std::copy_n(y,Width,sum);
-            for(PetscInt j=0;j<n;++j)
-                for(int k=0;k<Width;++k) sum[k]+=x[col[j]+(Shift?k:0)]*a[Width*j+k];
+            for(PetscInt j=0;j<n;j+=Run) {
+                const auto* v=x+*col++;
+                for(int k=0;k<Run;++k)
+                    for(int lane=0;lane<Width;++lane)
+                        sum[lane]+=v[Shift?lane:k]*a[Uniform?j:Width*(j+k)+lane];
+            }
             std::copy_n(sum,Width,y);
         }
 
-        template<bool Add,class Index>
+        template<bool Add,bool Stream,class Index>
         void multiply(const Index* col,const double* x,double* y) const noexcept {
             for(const auto& p:panels) {
                 const auto* c=col+p.index;
                 const auto* a=values.data()+p.offset;
                 auto* dst=y+p.row;
+                if constexpr(Stream) {
+                    if(p.run==7) { product<4,false,Add,7>(c,a,p.n,x,dst); continue; }
+                    if(p.run==3) { product<3,false,Add,3>(c,a,p.n,x,dst); continue; }
+                    if(p.uniform) { product<3,true,Add,1,true>(c,a,p.n,x,dst); continue; }
+                }
                 switch(p.width) {
                     case  4: product<4,false,Add>(c,a,p.n,x,dst); break;
                     case  3: product<3,false,Add>(c,a,p.n,x,dst); break;
@@ -212,8 +276,13 @@ class OuterSpMV {
         }
         template<bool Add>
         void multiply(const double* x,double* y) const noexcept {
-            if(wide.empty()) multiply<Add>(narrow.data(),x,y);
-            else multiply<Add>(wide.data(),x,y);
+            if(streamed) {
+                if(wide.empty()) multiply<Add,true>(narrow.data(),x,y);
+                else multiply<Add,true>(wide.data(),x,y);
+            } else {
+                if(wide.empty()) multiply<Add,false>(narrow.data(),x,y);
+                else multiply<Add,false>(wide.data(),x,y);
+            }
         }
     };
 
@@ -240,10 +309,10 @@ class OuterSpMV {
 
 public:
     bool cache_hit() const noexcept { return hit; }
-    bool prepare(Mat a,Vec prototype,bool skip_zeros=false,bool reuse=false) {
-        return prepare_rectangular(a,prototype,prototype,skip_zeros,reuse);
+    bool prepare(Mat a,Vec prototype,bool skip_zeros=false,bool reuse=false,bool stream=false) {
+        return prepare_rectangular(a,prototype,prototype,skip_zeros,reuse,stream);
     }
-    bool prepare_rectangular(Mat a,Vec x,Vec y,bool skip_zeros,bool reuse=false) {
+    bool prepare_rectangular(Mat a,Vec x,Vec y,bool skip_zeros,bool reuse=false,bool stream=false) {
         hit=false;
         const auto obj=reinterpret_cast<PetscObject>(a);
         const auto comm=PetscObjectComm(obj);
@@ -281,18 +350,18 @@ public:
         }
         constexpr int fallback=1,rebuild=2,refresh=4;
         int request=0,decision=0;
-        if(!supported||(ng&&!g)) request=fallback;
+        if(!supported||(ng&&!g)||(skip_zeros&&stream)) request=fallback;
         else if(mpi&&(id!=matrix_id||!halo.get()||ghosts.size()!=static_cast<std::size_t>(ng)||
                       (ng&&!std::equal(ghosts.begin(),ghosts.end(),g)))) request=rebuild;
-        if(!reuse||!valid||trimmed!=skip_zeros||current!=saved) request|=refresh;
+        if(!reuse||!valid||trimmed!=skip_zeros||owned.streamed!=stream||current!=saved) request|=refresh;
         collective::check(comm,MPI_Allreduce(&request,&decision,1,MPI_INT,MPI_BOR,comm));
         if(!decision) { hit=true; return true; }
         valid=false;
         if(decision&fallback) return false;
         rows=hi-lo;
         collective::local_stage(comm,"Outer SpMV packing",[&] {
-            owned.refresh(diag,rows,end-start,skip_zeros);
-            if(mpi) external.refresh(off,rows,ng,skip_zeros);
+            owned.refresh(diag,rows,end-start,skip_zeros,stream);
+            if(mpi) external.refresh(off,rows,ng,skip_zeros,stream);
             if(decision&rebuild) {
                 ghosts.resize(ng);
                 remote.resize(ng);
