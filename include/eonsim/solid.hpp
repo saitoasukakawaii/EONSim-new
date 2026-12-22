@@ -22,6 +22,7 @@ struct SolidArcPoint {
     double load_factor,radius,displacement_rms,arc_error,strain_energy,residual;
     PetscInt iterations;
     int retries;
+    double tip_displacement,reaction_x; ///< Only defined for the unit block benchmark.
 };
 struct SolidResult {
     NonlinearResult nonlinear;

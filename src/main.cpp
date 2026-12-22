@@ -34,7 +34,9 @@
 #else
 #include <unistd.h>
 #endif
+#include <fstream>
 #include <iomanip>
+#include <locale>
 #include <iostream>
 #include <map>
 #include <optional>
@@ -303,6 +305,29 @@ void flow_summary(const eonsim::FluidResult& flow) {
         }
         summary("Flow",{{"Net outward",net},{"Divergence L2",flow.divergence}});
     }
+}
+
+// Publish the ordered equilibrium curve after all steps and field pieces
+// succeeded. No path data are gathered here: all diagnostics are reduced.
+void write_solid_arc(const std::filesystem::path& output,const eonsim::SolidResult& solid) {
+    const auto path=output.parent_path()/(output.stem().string()+"_arc.csv");
+    const auto temporary=path.string()+".tmp";
+    std::ofstream out;
+    out.exceptions(std::ios::badbit|std::ios::failbit);
+    out.imbue(std::locale::classic());
+    out.open(temporary);
+    out<<std::setprecision(17)<<"step,load_factor,radius,displacement_rms,arc_error,strain_energy,residual,iterations,retries";
+    if(solid.boundaries.empty()) out<<",tip_displacement,reaction_x";
+    out<<'\n';
+    std::size_t step=0;
+    for(const auto& p:solid.arc_path) {
+        out<<++step<<','<<p.load_factor<<','<<p.radius<<','<<p.displacement_rms<<','<<p.arc_error
+           <<','<<p.strain_energy<<','<<p.residual<<','<<p.iterations<<','<<p.retries;
+        if(solid.boundaries.empty()) out<<','<<p.tip_displacement<<','<<p.reaction_x;
+        out<<'\n';
+    }
+    out.close();
+    std::filesystem::rename(temporary,path);
 }
 
 void solid_summary(const eonsim::SolidResult& solid,const eonsim::SolidConfig& config) {
@@ -666,6 +691,9 @@ int main(int argc, char* argv[])
                         if(rank==0) eonsim::write_field_index(config.output,size,solid.fields,solid.cell_fields);
                     });
                 }
+                if(config.solid.arc_length) local_stage(PETSC_COMM_WORLD,"Solid arc-length history",[&] {
+                    if(rank==0) write_solid_arc(config.output,solid);
+                });
                 if(rank==0&&table) solid_summary(solid,config.solid);
                 else if(rank==0) {
                     std::cout << std::setprecision(16);

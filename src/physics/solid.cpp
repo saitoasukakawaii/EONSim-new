@@ -167,9 +167,16 @@ public:
                             const std::vector<PetscInt>& bc,const Assemble& assemble,
                             const Action& action,double& factor) {
         SolverConfig solver=config.solver;
-        if(!solver.fields.empty()&&!solver.fields.count("arc_length")) {
+        // Keep the dimensionless sphere constraint accurate when force
+        // tolerances are loose. An explicit field tolerance takes precedence.
+        if(solver.fields.empty()) {
+            auto& t=solver.fields["structure"];
+            t.absolute_tolerance=t.constraint_tolerance=solver.absolute_tolerance;
+            t.relative_tolerance=solver.relative_tolerance;
+        }
+        if(!solver.fields.count("arc_length")) {
             auto& t=solver.fields["arc_length"];
-            t.absolute_tolerance=solver.absolute_tolerance;
+            t.absolute_tolerance=std::min(1.e-10,solver.absolute_tolerance);
             t.relative_tolerance=solver.relative_tolerance;
         }
         const State zeros(bc.size(),0);
@@ -200,7 +207,12 @@ public:
             };
             if(config.solid.matrix_free)
                 phases.jacobian_action=[&](const State&,const State& h,Vec y){tangent(h,y);};
-            const auto start=system.solve(solver,pack(base,0),bc,zeros,initial,phases);
+            // Start with dl=1 so that the initial structural field norm
+            // includes the reference load. Starting at zero would force
+            // absolute-only acceptance even for large SI force scales.
+            auto guess=pack(base,0);
+            guess[slot]=1;
+            const auto start=system.solve(solver,guess,bc,zeros,initial,phases);
             auto du=unpack(start.values);
             double local=0,global=0;
             for(PetscInt i=0;i<physical.owned;++i) local+=du[i]*du[i];
@@ -249,17 +261,18 @@ public:
         if(!(weight*sum[1]+(c*dl)*(c*slope)>0))
             throw StepRejected("Solid arc corrector reversed the accepted path direction");
         const double error=std::abs(length/radius-1);
-        if(!std::isfinite(error)||error>1.e-7)
-            throw StepRejected("Solid arc corrector missed the requested radius");
+        // The collective field test already enforced g within its tolerance.
+        if(!std::isfinite(error)) throw StepRejected("Nonfinite solid arc radius defect");
         normalize(std::move(du),dl,length);
         accepted=factor;
         result.arc_path.push_back({factor,radius,std::sqrt(weight*sum[2]),error,result.strain_energy,
-            result.nonlinear.residual_norm,result.nonlinear.iterations,retries});
+            result.nonlinear.residual_norm,result.nonlinear.iterations,retries,
+            sum[4]>0?sum[3]/sum[4]:0,sum[5]});
         ++count;
         if(mesh.rank==0) {
             std::cout<<std::setprecision(16)<<"solid_arc_step="<<count<<" load_factor="<<factor
                 <<" radius="<<radius<<" displacement_rms="<<result.arc_path.back().displacement_rms;
-            if(!tagged) std::cout<<" tip_displacement="<<sum[3]/sum[4]<<" reaction_x="<<sum[5];
+            if(!tagged) std::cout<<" tip_displacement="<<result.arc_path.back().tip_displacement<<" reaction_x="<<sum[5];
             std::cout<<" arc_error="<<error<<" iterations="<<result.nonlinear.iterations
                 <<" strain_energy="<<result.strain_energy<<" residual="<<result.nonlinear.residual_norm<<'\n';
         }
@@ -428,7 +441,7 @@ SolidResult solve_solid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
         if(s.transient||s.load_control) throw std::runtime_error("Arc length requires static mode without load_control");
         arc.emplace(comm,mesh,layout,*s.arc_length,bc,prescribed);
     }
-    NonlinearSystem system(comm,arc?arc->layout():layout);
+    auto system=arc?NonlinearSystem(comm,arc->layout()):NonlinearSystem(comm,layout);
     console::StepTable table(config,clock,mesh.rank);
     std::optional<StaticLoadPath> loading;
     if(s.load_control) loading.emplace(*s.load_control);
