@@ -1,5 +1,9 @@
 # EONSim Codex Task Queue
 
+## 2026-12-22 | 按压力矩阵漂移触发局部刷新
+
+已完成保留期间独立测量和载荷驱动重训。下一步研究只刷新速度节点逆和压力近似所需的代价与一致性，用采样误差与额外建立成本共同决定触发条件。跨分区、完整流动周期与多节点验证仍待开展。见[实验记录](../../website/drafts/fsi-pressure-refresh.md)和[复现说明](../../benchmarks/kernels/fsi_server/README.md)。
+
 ## 2026-12-22 | 长复用中的压力误差与跨分区验证
 
 已完成首代采样谱、分区法切向拟合、压力历史、冻结秩二与 H4 联合对照。后续在无需刷新 PC 的中间时间步独立评估当前切线，补齐长复用窗口内的误差变化。可继续对照完整流动周期、跨分区一致的压力探针及多节点通信。见[完整记录](../../website/drafts/fsi-adaptive-trace.md)和[复现说明](../../benchmarks/kernels/fsi_server/README.md)。

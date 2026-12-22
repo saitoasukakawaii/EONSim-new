@@ -1,5 +1,9 @@
 # EONSim Codex Session Log
 
+## 2026-12-22 | 200 步压力漂移与 ALE 复测
+
+在 #213 基线上验证 e7e73a9、d752da3 改动。增量构建因归档时间早于旧对象而复用错误二进制，通过哈希和未消费选项发现，重新构建并重跑受影响的 22 轮短测。WSL Release 的 MPI 与 FSI 8 项选测、13 项 Python 测试通过。服务器有效 77 轮短测、61 轮诊断、63 轮生产。全部 24,800 步和 64,356 次线性修正验收通过。见[实验记录](../../website/drafts/fsi-pressure-refresh.md)和[复现说明](../../benchmarks/kernels/fsi_server/README.md)。
+
 ## 2026-12-22 | FSI 界面响应采样与 H4 联合试验
 
 在 #212 基线上新增可选界面响应模型。复测 1、2、4 秩 PC 计划和 12 项 Python 测试。原服务器完成 134 轮短测、90 轮百步诊断和 66 轮百步生产复测。核验 41,048 次修正的原切线真残差、四出口时程、末场与各层计时。257 万网格的均值收益主要来自复用，低秩联合方案未进入速度首选。见[完整记录](../../website/drafts/fsi-adaptive-trace.md)和[复现说明](../../benchmarks/kernels/fsi_server/README.md)。
