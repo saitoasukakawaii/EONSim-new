@@ -433,6 +433,8 @@ int main(int argc, char* argv[])
                 throw std::runtime_error("-vtu_format must be ascii, binary or hdf5");
             vtu_options.binary=vtu_format=="binary";
             vtu_options.hdf5=vtu_format=="hdf5";
+            if(vtu_options.hdf5&&config.is(PhysicsModel::solid)&&config.solid.cell_fields)
+                throw std::runtime_error("solid.cell_fields requires ASCII or binary VTU output");
             if(vtu_options.hdf5&&config.is(PhysicsModel::scalar2d)&&config.scalar2d.degree!=1)
                 throw std::runtime_error("Parallel HDF5 output currently requires a P1 scalar space");
             if(vtu_options.hdf5&&(config.is(PhysicsModel::stokes2d)||config.is(PhysicsModel::scalar3d)||config.fixed_interface))
@@ -655,9 +657,15 @@ int main(int argc, char* argv[])
                 }
             } else if(config.is(PhysicsModel::solid)) {
                 const auto solid=eonsim::solve_solid(PETSC_COMM_WORLD,mesh,config);
-                eonsim::write_fields(config.output,mesh,solid.fields);
-                MPI_Barrier(PETSC_COMM_WORLD);
-                if(rank==0) eonsim::write_field_index(config.output,size,solid.fields);
+                if(vtu_options.hdf5) eonsim::write_fields(config.output,mesh,solid.fields);
+                else {
+                    local_stage(PETSC_COMM_WORLD,"Solid VTU piece write",[&] {
+                        eonsim::write_fields(config.output,mesh,solid.fields,solid.cell_fields);
+                    });
+                    local_stage(PETSC_COMM_WORLD,"Solid PVTU index publication",[&] {
+                        if(rank==0) eonsim::write_field_index(config.output,size,solid.fields,solid.cell_fields);
+                    });
+                }
                 if(rank==0&&table) solid_summary(solid,config.solid);
                 else if(rank==0) {
                     std::cout << std::setprecision(16);

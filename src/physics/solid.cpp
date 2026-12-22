@@ -14,9 +14,51 @@
 #include <cmath>
 #include <iomanip>
 #include <iostream>
+#include <limits>
+#include <sstream>
 #include <stdexcept>
 #include <type_traits>
 namespace eonsim {
+namespace {
+// Only accepted equilibria advance this path. Its parameter is dimensionless
+// and independent of physical time, time integration history and checkpoints.
+class StaticLoadPath {
+    const SolidLoadControl& options;
+    double accepted=0,increment;
+    int count=0,retries=0;
+public:
+    explicit StaticLoadPath(const SolidLoadControl& control)
+        :options(control),increment(control.initial_increment) {}
+    double trial() const {
+        if(count>=options.max_increments) throw StepRejected("Solid load_control exhausted max_increments before full load");
+        const double target=accepted+increment;
+        if(!(target>accepted)) throw StepRejected("Solid load increment cannot advance");
+        return target>=1-32*std::numeric_limits<double>::epsilon()?1:target;
+    }
+    void accept(double factor,const NonlinearResult& result,double energy,bool log) {
+        ++count;
+        if(log) std::cout<<std::setprecision(16)<<"solid_load_step="<<count<<" load_factor="<<factor
+            <<" increment="<<factor-accepted<<" load_energy="<<energy<<" iterations="<<result.iterations<<" residual="<<result.residual_norm<<'\n';
+        accepted=factor;
+        increment=std::min(options.maximum_increment,increment*options.growth);
+        retries=0;
+    }
+    void reject(double factor,const StepRejected& error,bool log) {
+        const double reduced=std::max(options.minimum_increment,(factor-accepted)*options.reduction);
+        if(retries>=options.max_retries||!(accepted+reduced<factor&&accepted+reduced>accepted)) {
+            std::ostringstream msg;
+            msg<<std::setprecision(16)<<"Solid load retries exhausted (accepted_factor="<<accepted
+               <<" attempted_factor="<<factor<<" retries="<<retries<<"): "<<error.what();
+            throw StepRejected(msg.str());
+        }
+        increment=reduced;
+        ++retries;
+        if(log) std::cout<<std::setprecision(16)<<"solid_load_retry="<<retries<<" accepted_factor="<<accepted
+            <<" attempted_factor="<<factor<<" next_increment="<<increment<<'\n';
+    }
+};
+}
+
 SolidResult solve_solid(MPI_Comm comm,const MeshPartition& mesh,const Config& config)
 {
     constexpr int components=Space3::dimension;
@@ -51,7 +93,7 @@ SolidResult solve_solid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
                     values[L::dof(a,c)]=field[L::dof(nodes[a],c)];
                 return values;
             };
-            work(L{},geometry,*materials[e],gather);
+            work(L{},geometry,*materials[e],gather,e);
         });
     };
     const auto parameters=[](const SolidMaterial& m,double rate_dt=0,double displacement_dt=0) {
@@ -59,6 +101,26 @@ SolidResult solve_solid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
             m.law,displacement_dt,&m.coefficients};
     };
     const auto boundary_plan=tagged?prepare_vector_boundaries(comm,mesh,layout,s.boundaries,components,false):FluidBoundaryPlan{};
+    // Finite-strain laws already validate their deformed volumes. With a
+    // current-area load even a small-strain cell needs a valid orientation:
+    // the loaded face can translate through its opposite face without folding.
+    const bool has_linear_follower=std::any_of(s.boundaries.begin(),s.boundaries.end(),[](const auto& b) {
+        return b.type==FluidBoundary::Type::follower_pressure;
+    })&&std::any_of(materials.begin(),materials.end(),[](const auto* m){return m->law==SolidLaw::linear;});
+    const auto check_linear_volumes=[&](const std::vector<double>& d) {
+        batches.visit([&](auto tag,std::size_t e,const auto& nodes,const auto&) {
+            if(materials[e]->law!=SolidLaw::linear) return;
+            using T=decltype(tag);
+            std::array<Point,T::nodes> current{};
+            for(int a=1;a<T::nodes;++a) for(int c=0;c<components;++c)
+                current[a][c]=(mesh.nodes[nodes[a]].position[c]-mesh.nodes[nodes[0]].position[c])
+                    +(d[components*nodes[a]+c]-d[components*nodes[0]+c]);
+            try { validate_volume_geometry<T>(current); }
+            catch(const std::runtime_error& error) {
+                throw StepRejected(std::string("Invalid solid volume under follower pressure: ")+error.what());
+            }
+        });
+    };
     std::vector<std::pair<PetscInt,double>> traction;
     std::vector<PetscInt> bc;
     if(!tagged) for(std::size_t n=0;n<mesh.owned_nodes;++n) for(int c=0;c<Space3::dimension;++c) {
@@ -138,7 +200,11 @@ SolidResult solve_solid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
     int step=first;
     NonlinearSystem system(comm,layout);
     console::StepTable table(config,clock,mesh.rank);
+    std::optional<StaticLoadPath> loading;
+    if(s.load_control) loading.emplace(*s.load_control);
+    const bool log_load=mesh.rank==0&&!table.enabled();
     while(step==0 || (s.transient&&clock.active(config.stop_after))) {
+        const double factor=step==0&&loading?loading->trial():1;
         if(bdf2&&velocity_history.previous_dt>0) clock.next_dt=std::min(clock.next_dt,2*velocity_history.previous_dt);
         const double dt=step?clock.dt():0,time=clock.time+dt;
         const auto derivative=step?time_derivative(alpha?TimeScheme::backward_euler:config.time_integration.scheme,dt,velocity_history.previous_dt):TimeDerivative{};
@@ -159,9 +225,10 @@ SolidResult solve_solid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
         const auto& reference_v=(bdf2&&step)||alpha_step?effective_v:velocity;
         try {
         const auto assemble=[&](const std::vector<double>& x,Vec r,Mat j) {
+            if(step==0&&has_linear_follower) check_linear_volumes(x);
             const auto assemble_cells=[&](auto with_tangent) {
                 constexpr bool tangent=decltype(with_tangent)::value;
-                visit_cells([&](auto layout_tag,const auto& geometry,const auto& material,const auto& gather) {
+                visit_cells([&](auto layout_tag,const auto& geometry,const auto& material,const auto& gather,std::size_t) {
                     using L=decltype(layout_tag);
                     using State=typename L::template State<double>;
                     const auto ids=gather(layout.local_to_global);
@@ -176,12 +243,36 @@ SolidResult solve_solid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
             if(j) assemble_cells(std::true_type{});
             else assemble_cells(std::false_type{});
             if(step==0) for(const auto& [id,load]:traction)
-                EONSIM_PETSC(VecSetValue(r,id,load,ADD_VALUES));
-            if(step==0) for(const auto& load:boundary_plan.loads)
-                EONSIM_PETSC(VecSetValues(r,load.dofs,load.ids.data(),load.residual.data(),ADD_VALUES));
+                EONSIM_PETSC(VecSetValue(r,id,factor*load,ADD_VALUES));
+            if(step==0) for(const auto& load:boundary_plan.loads) {
+                auto residual=load.residual;
+                for(int i=0;i<load.dofs;++i) residual[i]*=factor;
+                EONSIM_PETSC(VecSetValues(r,load.dofs,load.ids.data(),residual.data(),ADD_VALUES));
+            }
+            if(step==0) for(const auto& load:boundary_plan.followers) {
+                const auto pressure=load.evaluate(x,factor,j!=nullptr);
+                EONSIM_PETSC(VecSetValues(r,load.dofs,load.ids.data(),pressure.residual.data(),ADD_VALUES));
+                if(j) EONSIM_PETSC(MatSetValues(j,load.dofs,load.ids.data(),load.dofs,load.ids.data(),pressure.tangent.data(),ADD_VALUES));
+            }
         };
-        const auto step_values=step?std::vector<double>(prescribed.size(),0):prescribed;
-        result.nonlinear=system.solve(config.solver,step?velocity:displacement,bc,step_values,assemble);
+        NonlinearAssemblyPhases phases;
+        if(s.matrix_free) phases.jacobian_action=[&](const auto& x,const auto& direction,Vec y) {
+            visit_cells([&](auto layout_tag,const auto& geometry,const auto& m,const auto& gather,std::size_t) {
+                using L=decltype(layout_tag);
+                using State=typename L::template State<double>;
+                const auto ids=gather(layout.local_to_global);
+                const auto action=solid_element_action(geometry,parameters(m,integration_dt,displacement_dt),
+                    gather(x),gather(direction),step?gather(reference_d):State{});
+                EONSIM_PETSC(VecSetValues(y,L::dofs,ids.data(),action.data(),ADD_VALUES));
+            });
+            if(step==0) for(const auto& load:boundary_plan.followers) {
+                const auto action=load.action(x,direction,factor);
+                EONSIM_PETSC(VecSetValues(y,load.dofs,load.ids.data(),action.data(),ADD_VALUES));
+            }
+        };
+        auto step_values=step?std::vector<double>(prescribed.size(),0):prescribed;
+        if(factor!=1) for(auto& value:step_values) value*=factor;
+        result.nonlinear=system.solve(config.solver,step?velocity:displacement,bc,step_values,assemble,phases);
         // 所有未知量收敛后统一接受；回调从不修改这些历史。
         auto next_d=displacement,next_v=velocity,next_a=acceleration;
         if(step) {
@@ -195,7 +286,8 @@ SolidResult solve_solid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
         } else next_d=result.nonlinear.values;
         double local[2]{},energy[2]{};
         collective::trial_stage<StepRejected>(comm,"Solid endpoint energy",[&] {
-            visit_cells([&](auto layout_tag,const auto& geometry,const auto& m,const auto& gather) {
+            if(step&&has_linear_follower) check_linear_volumes(next_d);
+            visit_cells([&](auto layout_tag,const auto& geometry,const auto& m,const auto& gather,std::size_t) {
                 using L=decltype(layout_tag);
                 local[0]+=solid_detail::evaluate<typename L::Topology,false>(geometry,parameters(m),gather(next_d),{},{}).strain_energy;
                 const auto v=gather(next_v);
@@ -213,6 +305,13 @@ SolidResult solve_solid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
         // stability is in a history-dependent norm, not this instantaneous sum.
         if(step && !bdf2 && !alpha && total>previous_energy+1e-9*std::max(1.,previous_energy))
             throw StepRejected("Unloaded BE solid gained energy");
+        if(step==0&&loading) {
+            loading->accept(factor,result.nonlinear,energy[0],log_load);
+            if(factor<1) {
+                displacement=std::move(next_d);
+                continue;
+            }
+        }
         if(bdf2&&step) { displacement_history.commit(displacement,dt); velocity_history.commit(velocity,dt); }
         displacement=std::move(next_d); velocity=std::move(next_v); acceleration=std::move(next_a);
         if(alpha&&step) alpha_ready=true;
@@ -241,7 +340,11 @@ SolidResult solve_solid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
             << " time_order=" << (step?(alpha_step?2:derivative.order):0) << '\n';
         step=clock.step+1;
         } catch(const StepRejected& error) {
-            if(step==0) throw;
+            if(step==0) {
+                if(!loading) throw;
+                loading->reject(factor,error,log_load);
+                continue;
+            }
             clock.reject(error.what());
             if(table.enabled()) table.retry(error.what());
             else if(mesh.rank==0) std::cout << "step_retry=" << clock.retries << " time=" << clock.time << " next_dt=" << clock.next_dt << '\n';
@@ -254,7 +357,7 @@ SolidResult solve_solid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
         // gamma!=1/2 it is not a second-order endpoint physical acceleration.
         // Recover the latter from M*a+f_int(d)=0 at the accepted endpoint.
         const auto assemble_acceleration=[&](const std::vector<double>& x,Vec r,Mat j) {
-            visit_cells([&](auto layout_tag,const auto& geometry,const auto& m,const auto& gather) {
+            visit_cells([&](auto layout_tag,const auto& geometry,const auto& m,const auto& gather,std::size_t) {
                 using L=decltype(layout_tag);
                 const auto ids=gather(layout.local_to_global);
                 const auto trial=gather(x);
@@ -270,7 +373,21 @@ SolidResult solve_solid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
                 if(j) EONSIM_PETSC(MatSetValues(j,L::dofs,ids.data(),L::dofs,ids.data(),matrix.data(),ADD_VALUES));
             });
         };
-        const auto endpoint=system.solve(config.solver,acceleration,bc,std::vector<double>(bc.size(),0),assemble_acceleration);
+        NonlinearAssemblyPhases phases;
+        if(s.matrix_free) phases.jacobian_action=[&](const auto&,const auto& direction,Vec y) {
+            visit_cells([&](auto layout_tag,const auto& geometry,const auto& m,const auto& gather,std::size_t) {
+                using L=decltype(layout_tag);
+                const auto ids=gather(layout.local_to_global);
+                const auto v=gather(direction);
+                typename L::template State<double> action{};
+                for(int a=0;a<L::nodes;++a) for(int b=0;b<L::nodes;++b) {
+                    const double mass=solid_mass(geometry,m.density,a,b);
+                    for(int c=0;c<components;++c) action[L::dof(a,c)]+=mass*v[L::dof(b,c)];
+                }
+                EONSIM_PETSC(VecSetValues(y,L::dofs,ids.data(),action.data(),ADD_VALUES));
+            });
+        };
+        const auto endpoint=system.solve(config.solver,acceleration,bc,std::vector<double>(bc.size(),0),assemble_acceleration,phases);
         output_acceleration=endpoint.values;
         result.nonlinear.raw_residual=endpoint.raw_residual;
     }
@@ -341,6 +458,22 @@ SolidResult solve_solid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
         result.fields.push_back({"algorithmic_acceleration",Space3::dimension,acceleration});
         result.fields.push_back({"stage_momentum_residual",Space3::dimension,stage_residual});
     }
+    if(s.cell_fields) collective::local_stage(comm,"Solid cell field recovery",[&] {
+        auto& fields=result.cell_fields;
+        fields={{"cauchy_stress",9,{}},{"strain",9,{}},{"von_mises",1,{}},{"jacobian",1,{}},
+                {"min_jacobian",1,{}},{"strain_energy_density",1,{}}};
+        for(auto& f:fields) f.values.resize(batches.size()*f.components);
+        visit_cells([&](auto layout_tag,const auto& geometry,const auto& m,const auto& gather,std::size_t e) {
+            using L=decltype(layout_tag);
+            const auto q=solid_detail::cell_response<typename L::Topology>(geometry,parameters(m),gather(displacement));
+            std::copy(q.stress.begin(),q.stress.end(),fields[0].values.begin()+9*e);
+            std::copy(q.strain.begin(),q.strain.end(),fields[1].values.begin()+9*e);
+            fields[2].values[e]=q.von_mises;
+            fields[3].values[e]=q.jacobian;
+            fields[4].values[e]=q.min_jacobian;
+            fields[5].values[e]=q.energy;
+        });
+    });
     return result;
 }
 } // namespace eonsim

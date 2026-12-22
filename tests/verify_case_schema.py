@@ -321,6 +321,27 @@ def run_high_order(runner):
                 compare_plans(plan, parallel)
 
 
+def qualify_solid_options(runner):
+    case = dict(mesh='cube.msh', output='solid.vtu')
+    pressure = dict(type='follower_pressure', tag=2, value=-1.5)
+    fixed = dict(type='displacement', tag=1, value=[0, 0, 0])
+    solid = dict(mode='static', cell_fields=True, matrix_free=True, boundaries=[fixed, pressure],
+                 load_control=dict(initial_increment=.25, minimum_increment=.1, maximum_increment=1,
+                                   growth=1, reduction=.5, max_retries=0, max_increments=4))
+    runner.qualify('solid-options', dict(case, solid=solid))
+    runner.qualify('solid-preload-defaults', dict(case, solid=dict(mode='unload', load_control={})))
+    fluid = dict(mode='steady', boundaries=[dict(fixed, type='velocity'), pressure])
+    runner.qualify('fluid-no-follower', dict(case, fluid=fluid), False)
+    for key, value in (('cell_fields', 1), ('matrix_free', 'false')):
+        runner.qualify('solid-' + key, dict(case, solid=dict(solid, **{key: value})), False)
+    for key, value in (('components', [0]), ('ramp_time', 1), ('value', [0, 1, 0]), ('tag', 0)):
+        boundary = dict(pressure, **{key: value})
+        runner.qualify('follower-' + key, dict(case, solid=dict(solid, boundaries=[fixed, boundary])), False)
+    for key, value in (('initial_increment', 0), ('minimum_increment', -1), ('maximum_increment', 1.1),
+                       ('growth', .99), ('reduction', 1), ('max_retries', -1), ('max_increments', 0), ('extra', 1)):
+        runner.qualify('load-control-' + key, dict(case, solid=dict(solid, load_control={key: value})), False)
+
+
 def run_rejections(runner, cases, parts):
     def reject(name, base, change, error, valid_schema=False, mpi=False):
         case, model, _ = cases[base]
@@ -398,6 +419,8 @@ def main():
         raw = runner.run('schema-export', [runner.exe, '-schema'], stdout_only=True)
         require(load_json(raw) == runner.schema, 'Embedded native schema differs from its source JSON')
         runner.records.append(dict(name='schema-export', passed=True))
+        if runner.validator is not None:
+            qualify_solid_options(runner)
         if args.checks in ('all', 'basic', 'restart'):
             cases = basic_cases(runner)
             parts = {}

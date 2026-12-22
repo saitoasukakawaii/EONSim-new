@@ -3,7 +3,9 @@
 #include "eonsim/solid_element.hpp"
 #include "eonsim/volume_fe.hpp"
 #include "eonsim/time_step.hpp"
+#include <algorithm>
 #include <cmath>
+#include <limits>
 #include <stdexcept>
 #include <string>
 #include <type_traits>
@@ -70,25 +72,25 @@ void prepare_gradient(const MappedSolidGeometry<T>& g,std::array<double,3*T::nod
 
 // Material response and element assembly share the same physical gradient and
 // total-Lagrangian chain, regardless of the interpolation used by the FE layer.
-template<bool Tangent>
+template<bool Tangent,bool Cauchy=false>
 inline auto solid_response(Space3::Tensor<double> grad,
     const SolidParameters& p,double lambda,double mu)
 {
-    using Response=std::conditional_t<Tangent,HyperelasticResponse,SolidPiola>;
+    using Response=std::conditional_t<Tangent||Cauchy,HyperelasticResponse,SolidPiola>;
     if(is_passive_solid(p.law)) {
         const auto r=passive_solid_from_gradient(grad,p.young,p.poisson,p.law,p.material(),Tangent);
-        if constexpr(Tangent) return r;
+        if constexpr(Tangent||Cauchy) return r;
         else return SolidPiola{r.energy,r.first_piola};
     }
     if(p.law!=SolidLaw::linear) {
-        if constexpr(!Tangent) {
+        if constexpr(!Tangent&&!Cauchy) {
             return neo_hookean_piola(grad,p.young,p.poisson,p.law,nullptr);
         } else {
             if(is_split_nhk(p.law))
-                return split_nhk_from_displacement_gradient(grad,p.young,p.poisson,p.law,true);
+                return split_nhk_from_displacement_gradient(grad,p.young,p.poisson,p.law,Tangent);
             if(p.law!=SolidLaw::neo_hookean) throw std::runtime_error("Unsupported solid law");
             for(int i=0;i<3;++i) grad[Space3::index(i,i)]+=1.;
-            return neo_hookean(grad,p.young,p.poisson,true);
+            return neo_hookean(grad,p.young,p.poisson,Tangent);
         }
     }
     Response material;
@@ -98,6 +100,14 @@ inline auto solid_response(Space3::Tensor<double> grad,
         const double stress=mu*(grad[ij]+grad[Space3::index(J,i)])+(i==J?lambda*trace:0.);
         material.first_piola[ij]=stress;
         material.energy+=.5*stress*grad[ij];
+    }
+    if constexpr(Cauchy) {
+        material.cauchy=material.first_piola;
+        // This is a geometric diagnostic even when the stress law is linear.
+        grad[0]+=1; grad[4]+=1; grad[8]+=1;
+        const auto& f=grad;
+        material.jacobian=f[0]*(f[4]*f[8]-f[5]*f[7])-f[1]*(f[3]*f[8]-f[5]*f[6])
+            +f[2]*(f[3]*f[7]-f[4]*f[6]);
     }
     return material;
 }
@@ -109,6 +119,49 @@ SolidPiola affine_material_tangent(SolidElement& e,const Tet4Geometry& g,
 
 template<class T>
 using State=typename NodalLayout<T,3>::template State<double>;
+
+inline double displacement_chain(const SolidParameters& p) {
+    if(!(p.young>0 && p.poisson>-1 && p.poisson<.5 && p.density>0 && p.dt>=0 && p.displacement_dt>=0) ||
+       !std::isfinite(p.young+p.poisson+p.density+p.dt+p.displacement_dt))
+        throw std::runtime_error("Invalid solid material/time parameters");
+    return p.dt>0?(p.displacement_dt>0?p.displacement_dt:p.dt):1.;
+}
+
+template<class T>
+State<T> stage_displacement(const SolidGeometry<T>& g,const SolidParameters& p,
+    const State<T>& x,const State<T>& dn,double chain)
+{
+    State<T> d{};
+    for(int i=0;i<3*T::nodes;++i) {
+        d[i]=p.dt>0?dn[i]+chain*x[i]:x[i];
+        if(!std::isfinite(d[i])) throw std::runtime_error("Nonfinite solid displacement");
+    }
+    prepare_gradient(g,d,p.law!=SolidLaw::linear);
+    return d;
+}
+
+template<class T,class Q>
+Space3::Tensor<double> gradient(const State<T>& d,const Q& q) {
+    Space3::Tensor<double> grad{};
+    for(int a=0;a<T::nodes;++a) for(int i=0;i<3;++i) for(int J=0;J<3;++J)
+        grad[3*i+J]+=d[3*a+i]*q.gradient[a][J];
+    return grad;
+}
+
+/// Reference-volume means. Tensors use row-major xyz, shear entries are tensorial.
+struct CellResponse {
+    Space3::Tensor<double> stress{},strain{};
+    double jacobian=0,energy=0,von_mises=0;
+    double min_jacobian=std::numeric_limits<double>::infinity();
+};
+
+/** Recover Cauchy stress (Pa), Green-Lagrange strain and stored energy per
+ * reference volume (J/m³) from a physical displacement, independent of dt.
+ * Linear elasticity reports small strain. All laws use geometric J = det(I + grad d).
+ * Evaluate von Mises before averaging. min_jacobian samples integration points.
+ */
+template<class T>
+CellResponse cell_response(const SolidGeometry<T>& g,const SolidParameters& p,const State<T>& displacement);
 
 template<class T> struct SolidResidual {
     State<T> residual{};
@@ -124,26 +177,16 @@ auto evaluate(const SolidGeometry<T>& g,const SolidParameters& p,
     const State<T>& x,const State<T>& dn,const State<T>& vn)
 {
     using L=NodalLayout<T,3>;
-    if(!(p.young>0 && p.poisson>-1 && p.poisson<.5 && p.density>0 && p.dt>=0 && p.displacement_dt>=0) ||
-       !std::isfinite(p.young+p.poisson+p.density+p.dt+p.displacement_dt))
-        throw std::runtime_error("Invalid solid material/time parameters");
+    const double chain=displacement_chain(p);
     const double mu=p.young/(2*(1+p.poisson));
     const double lambda=p.young*p.poisson/((1+p.poisson)*(1-2*p.poisson));
-    const double chain=p.dt>0?(p.displacement_dt>0?p.displacement_dt:p.dt):1.;
-    State<T> d{};
-    for(int i=0;i<L::dofs;++i) {
-        d[i]=p.dt>0?dn[i]+chain*x[i]:x[i];
-        if(!std::isfinite(d[i])) throw std::runtime_error("Nonfinite solid displacement");
-    }
-    prepare_gradient(g,d,p.law!=SolidLaw::linear);
+    const auto d=stage_displacement<T>(g,p,x,dn,chain);
 
     // A residual callback and an endpoint evaluation never materialize a
     // dense element matrix. Both paths run the same quadrature and checks.
     std::conditional_t<Tangent,SolidElementResult<T>,SolidResidual<T>> e;
     for_each_gradient_point<T>(volume<T>(g),[&](const auto& q) {
-        Space3::Tensor<double> grad{};
-        for(int a=0;a<L::nodes;++a) for(int i=0;i<3;++i) for(int J=0;J<3;++J)
-            grad[Space3::index(i,J)]+=d[L::dof(a,i)]*q.gradient[a][J];
+        const auto grad=gradient<T>(d,q);
         // Existing affine laws have a cheaper factored contraction. The
         // general contraction also applies to Tet4 for the tissue laws.
         const auto material=[&]() -> SolidPiola {
@@ -207,4 +250,13 @@ SolidElementResult<T> solid_element(const MappedSolidGeometry<T>& g,const SolidP
     const solid_detail::State<T>& vn,bool compute_tangent=true) {
     return solid_detail::integrate<T>(g,p,x,dn,vn,compute_tangent);
 }
+
+/** Exact action of the mapped element tangent, in the same node-major layout
+ * and stage variables as solid_element. Uses the consistent mass on unshifted
+ * velocity increments. No dense tangent or history update is needed.
+ */
+template<class T>
+solid_detail::State<T> solid_element_action(const MappedSolidGeometry<T>& g,const SolidParameters& p,
+    const solid_detail::State<T>& state,const solid_detail::State<T>& direction,
+    const solid_detail::State<T>& old_displacement);
 } // namespace eonsim

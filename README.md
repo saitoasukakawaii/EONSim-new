@@ -443,6 +443,28 @@ E=100、nu=.3、入口压力 1：dt=.02 的 10 步后界面平均位移 0.002232
 `P*thickness/(lambda+2*mu)=0.001857142857` 则在 200 步后以 1e-8 误差阈值验证。
 Debug/Release 的共享界面几何/速度、全局 Jacobian、1/2 rank、零压力与刚体回归通过。
 
+## 独立固体求解与应力输出
+
+[随动压力算例](cases/solid/follower_pressure.yaml)把单位立方体沿三个方向均匀压缩。用下列命令运行，检查输出的三个 `support_reaction` 分量。压强为 10 Pa 时，变形后每个受压面的面积约为 0.927231 m²，对应反力约为 9.27231 N。
+
+```bash
+./build/release/eonsim -case cases/solid/follower_pressure.yaml -solver_report
+```
+
+`solid` 下的三个选项可以独立使用，默认均关闭。
+
+| 选项 | 用法 |
+|---|---|
+| `load_control: {}` | 先尝试满载，非线性迭代或试探构形失败后减小增量。也可设置 `initial_increment: 0.25` 主动分级加载。 |
+| `matrix_free: true` | 使用精确切线向量积和 PETSc FGMRES，仍组装预条件矩阵。默认 PC 为 LU，可用 `-pc_type jacobi` 试算。用 `-solver_report` 检查 `matrix_free_actions`，用 `-nonlinear_matrix_free_pc_interval 2` 在一次求解中间隔更新预条件矩阵。 |
+| `cell_fields: true` | 在末次接受状态的体网格写六个单元场，支持 ASCII、二进制 VTU 和并行 PVTU。与 `-vtu_format hdf5` 同用时报错。 |
+
+`load_control` 的 `minimum_increment`、`initial_increment`、`maximum_increment` 默认分别为 0.0001、1、1，要求按此顺序非递减且都在 (0,1]。每次成功后按 `growth` 放大增量，失败后按 `reduction` 缩小，默认分别为 1.5 和 0.5。每个增量最多重试 `max_retries` 次，默认 8 次。最多接受 `max_increments` 个增量，默认 1000 个。最后一步截到满载。在普通日志中检查 `solid_load_step`、`load_factor` 和 `solid_load_retry`。未配置时保持一次满载求解。
+
+初始静力求解用同一载荷因子缩放非零指定位移、参考牵引、压力与随动压力。原有 `type: pressure` 在参考面上积分。新增 `type: follower_pressure` 在当前 Tri3 或 Quad4 面上积分，`value` 单位 Pa，正值向内，只接受 `tag`、`type` 和 `value`。大变形请选有限应变材料。线弹性只适合小应变。撤载模式在满载平衡后移除面载荷、保持位移约束，从零速度开始推进。部分加载不计入时间步，不写检查点，重启直接读取物理状态。该选项适用于比例加载，无法追踪载荷极限点后的回折路径。
+
+单元场采用参考体积加权，按原网格单元顺序输出。`cauchy_stress`（Pa）和 `strain` 是行优先 3×3 张量，剪切分量采用张量约定。线弹性用小应变，有限应变材料用 Green–Lagrange 应变。`von_mises`（Pa）先在各积分点计算再平均。`jacobian` 与 `min_jacobian` 为 det(F) 的积分平均值与积分点最小值，后者不能证明整个单元处处有效。`strain_energy_density` 为每单位参考体积的应变能（J/m³）。这些选项仅适用于独立三维固体。
+
 ## 三维固体材料
 
 在 `solid`、每个 `solid.regions[]` 条目或 `fsi` 下指定 `material`。弹性 FSI 还需 `body: elastic`。省略材料名时使用 `linear`。配置区域后每个体标签都要有对应条目，各条目独立给出 `young`、`poisson`、`density` 和本构参数。独立固体支持 Tet4、Hex8、Prism6、Pyramid5 和共形混合网格，单体 FSI 仍使用 Tet4。
