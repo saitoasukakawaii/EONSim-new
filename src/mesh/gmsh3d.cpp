@@ -25,7 +25,7 @@ MeshPartition read_gmsh3d(const std::filesystem::path& path) {
     return build_general3d(read_gmsh(path));
 }
 
-MeshPartition build_general3d(const MeshImportData& input) {
+MeshPartition build_general3d(const MeshImportData& input,bool allow_disjoint) {
     if(input.topological_dimension!=3)throw std::runtime_error("Scalar 3D requires three-dimensional volume cells");
     MeshPartition mesh;mesh.general3d=true;mesh.nodes=input.nodes;mesh.physical_names=input.physical_names;
     std::map<FaceKey,std::vector<FaceOccurrence>> faces;
@@ -100,11 +100,29 @@ MeshPartition build_general3d(const MeshImportData& input) {
             neighbors[a].push_back(b);neighbors[b].push_back(a);
         }
     }
-    std::vector<std::size_t> pending{0};std::vector<bool> visited(mesh.cells3.size(),false);visited[0]=true;
-    for(std::size_t i=0;i<pending.size();++i)for(auto cell:neighbors[pending[i]])if(!visited[cell]) {
-        visited[cell]=true;pending.push_back(cell);
+    std::vector<std::size_t> pending,vertex_domain;
+    std::vector<bool> visited(mesh.cells3.size(),false);
+    for(std::size_t seed=0;seed<mesh.cells3.size();++seed) if(!visited[seed]) {
+        pending.clear();pending.push_back(seed);visited[seed]=true;
+        for(std::size_t i=0;i<pending.size();++i)for(auto cell:neighbors[pending[i]])if(!visited[cell]) {
+            visited[cell]=true;pending.push_back(cell);
+        }
+        if(pending.size()==mesh.cells3.size())break;
+        if(!allow_disjoint)throw std::runtime_error("Scalar 3D currently requires one face-connected volume domain");
+        // Two domains touching only along an edge or vertex would share nodal
+        // unknowns. Only genuinely disjoint components admit independent fields.
+        mesh.disjoint_volumes=true;
+        if(vertex_domain.empty())vertex_domain.assign(mesh.nodes.size(),mesh.cells3.size());
+        for(auto index:pending) {
+            const auto& cell=mesh.cells3[index];
+            for(int a=0;a<cell.vertices;++a) {
+                auto& domain=vertex_domain[cell.nodes[a]];
+                if(domain!=mesh.cells3.size()&&domain!=seed)
+                    throw std::runtime_error("Disjoint volume domains must not share vertices");
+                domain=seed;
+            }
+        }
     }
-    if(pending.size()!=mesh.cells3.size())throw std::runtime_error("Scalar 3D currently requires one face-connected volume domain");
     initialize_serial_partition(mesh);
     return mesh;
 }

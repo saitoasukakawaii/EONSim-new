@@ -24,7 +24,13 @@ struct BoundaryMoment {
     double weight=0; // integral N_a
     Point outward{}; // integral n N_a
 };
+struct FluidDomains {
+    std::vector<LocalId> node; // 本地节点（含 ghost）到全局一致的连通域序号
+    std::vector<GlobalId> minimum; // 每域的最小原始节点 ID，按升序排列
+    std::vector<int> open; // 有可自由变化的法向速度
+};
 struct FluidBoundaryPlan {
+    FluidDomains domains;
     std::vector<BoundaryMoment> moments;
     std::vector<PrescribedDof> constraints; // 仅 owned DoF、已合并相交面的相同条件
     std::vector<SurfaceLoad> loads; // 本 rank 面积分，由 PETSc 向行 owner 累加
@@ -33,14 +39,14 @@ struct FluidBoundaryPlan {
  * 统一在几何层的 Tri3/Quad4 上积分面载荷和边界诊断权重。
  * 全部速度条件与规范点只由节点 owner 施加。
  * 同一节点非零速度要求值与时间 ramp 一致，不允许后读条件覆盖前者。
- * 封闭法向速度时，各 ramp 分别按节点分量通量绝对值之和的 1e-11 加仿射求值舍入界检查净通量。
+ * 每个法向速度封闭的连通域单独定压，逐 ramp 按节点分量通量绝对值之和的 1e-11 加仿射求值舍入界检查净通量。
  */
 FluidBoundaryPlan prepare_fluid_boundaries(MPI_Comm comm,const MeshPartition& mesh,
     const AlgebraLayout& layout,const FluidConfig& config);
 /// collective；流体/固体共用的分量约束与载荷准备。stride 为节点全场分量数。
 FluidBoundaryPlan prepare_vector_boundaries(MPI_Comm comm,const MeshPartition& mesh,
     const AlgebraLayout& layout,const std::vector<FluidBoundary>& boundaries,
-    int stride,bool transient,std::optional<PressureGauge> gauge=std::nullopt);
+    int stride,bool transient,std::optional<PressureGauge> gauge=std::nullopt,bool mean_pressure=false);
 /// t 是当前求解时间；稳态不应用时间 ramp。
 double boundary_scale(double ramp_time,double t,bool transient);
 /// 将所有边界物理参数纳入重启签名；64 位规范点 ID 分为两个精确可表示的整数。

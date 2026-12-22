@@ -221,6 +221,7 @@ void save(const MeshPartition& mesh, const std::filesystem::path& path) {
     H5Owner<H5Fclose> file(H5Fcreate(path.string().c_str(), H5F_ACC_TRUNC, H5P_DEFAULT, H5P_DEFAULT));
     write<GlobalId>(file.id, "meta", {(mesh.general3d||mesh.reference_projection)?4:(mesh.topological_dimension==2?3:2), mesh.rank, mesh.ranks, static_cast<GlobalId>(mesh.owned_nodes), mesh.owned_begin, mesh.global_nodes, mesh.global_cells});
     if(mesh.general3d)write<int>(file.id,"general3d",{1});
+    if(mesh.disjoint_volumes)write<int>(file.id,"disjoint_volumes",{1});
     write<std::uint64_t>(file.id, "fingerprint", {mesh.fingerprint});
     write<int>(file.id,"topological_dimension",{mesh.topological_dimension});
     if(mesh.reference_projection) {
@@ -474,6 +475,7 @@ void prepare_partitions(const MeshPartition& mesh, int ranks, const std::filesys
     if(report) measured.write_seconds+=std::chrono::duration<double>(Clock::now()-directory_begin).count();
     for (int rank = 0; rank < ranks; ++rank) {
         MeshPartition local;local.general3d=mesh.general3d; local.topological_dimension=mesh.topological_dimension; local.physical_names=mesh.physical_names;
+        local.disjoint_volumes=mesh.disjoint_volumes;
         local.rank = rank; local.ranks = ranks; local.global_nodes = nn; local.global_cells = ne;
         local.owned_begin = begins[rank]; local.owned_nodes = begins[rank+1]-begins[rank]; local.fingerprint = mesh_fingerprint;
         // Buckets keep input cell/face order. Sorting only the rank's vertex
@@ -579,6 +581,11 @@ MeshPartition read_partition(const std::filesystem::path& directory, int rank, i
         if(meta[0]!=4||flag.size()!=1||flag[0]!=1||mesh.topological_dimension!=3)
             throw std::runtime_error("Invalid general 3D partition metadata");
         mesh.general3d=true;
+    }
+    if(input.has("disjoint_volumes")) {
+        if(!mesh.general3d||input.array<int>("disjoint_volumes")!=std::vector<int>{1})
+            throw std::runtime_error("Invalid disjoint volume partition metadata");
+        mesh.disjoint_volumes=true;
     }
     if(input.has("name_keys")) {
         const auto keys=input.array<int>("name_keys"),bytes=input.array<int>("name_bytes"),offsets=input.array<int>("name_offsets");

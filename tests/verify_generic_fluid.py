@@ -27,7 +27,7 @@ def run(args, reject=None):
     return p.stdout
 
 
-def read_output(output, ranks, counts):
+def read_output(output, ranks, counts, node_count=None):
     vtk = {4: 10, 5: 12, 6: 13, 7: 14}
     expected = Counter({vtk[k]: v for k, v in counts.items()})
     seen, boundary, fields, ghosts = Counter(), set(), {}, []
@@ -50,7 +50,9 @@ def read_output(output, ranks, counts):
                 fields[node] = (xyz[3*i+1], *values)
             else:
                 ghosts.append((node, values))
-    if seen != expected or boundary != ({5, 9} if counts[6] else {9}) or len(fields) != 125+counts[7]//6:
+    if node_count is None:
+        node_count = 125+counts[7]//6
+    if seen != expected or boundary != ({5, 9} if counts[6] else {9}) or len(fields) != node_count:
         raise AssertionError((seen, expected, boundary, len(fields)))
     for node, ghost in ghosts:
         if math.dist(fields[node][1:], ghost) > 1e-10:
@@ -65,6 +67,62 @@ def compare(actual, expected):
     print("max nodal difference", error, flush=True)
 
 
+def hex_chambers(args, root):
+    # Only the first cube has a pressure face (tag 2). The second reuses wall tags.
+    mesh, case, part = root/"chambers.msh", root/"chambers.yaml", root/"chambers-parts"
+    counts = write_mesh(mesh, "hex", 2)
+    rows = mesh.read_text().splitlines()
+    nodes = rows[rows.index("$Nodes")+2:rows.index("$EndNodes")]
+    elements = rows[rows.index("$Elements")+2:rows.index("$EndElements")]
+
+    def duplicate(touching=False):
+        # In the invalid fixture the last vertex of cube one is also the first of cube two.
+        offset = len(nodes)-int(touching)
+        points, cells = nodes.copy(), elements.copy()
+        for row in nodes[int(touching):]:
+            node, *xyz = row.split()
+            points.append(f"{offset+int(node)} " + " ".join(str(float(x)+(1 if touching else 2)) for x in xyz))
+        for row in elements:
+            _, code, _, tag, _, *ids = map(int, row.split())
+            if tag == 2:
+                tag = 1
+            cells.append(f"{len(cells)+1} {code} 2 {tag} {tag} " + " ".join(str(offset+i) for i in ids))
+        mesh.write_text("\n".join([*rows[:rows.index("$Nodes")+1], str(len(points)), *points, "$EndNodes",
+                                   "$Elements", str(len(cells)), *cells, "$EndElements", ""]))
+
+    def configure(**gauge):
+        boundaries = [dict(tag=t, type="pressure", value=2) if t == 2 else
+                      dict(tag=t, type="velocity", value=[0, 0, 0]) for t in range(1, 7)]
+        case.write_text(json.dumps(dict(mesh=str(mesh), output=str(root/"chambers.vtu"),
+                                        fluid=dict(mode="stokes", boundaries=boundaries, **gauge))))
+
+    base = [args.executable, "-case", case]
+    mpi = [args.mpiexec, "-n", 2, args.executable, "-partition", part]
+    configure(pressure_normalization="mean")
+    duplicate(touching=True)
+    run([*base, "-inspect"], "Disjoint volume domains must not share vertices")
+    duplicate()
+    run([*base, "-prepare", part, "-parts", 2])
+    run([*mpi, "-case", CASES/"poisson.yaml"], "Disjoint volume partitions require tagged standalone fluid")
+    for ranks, cmd in ((1, base), (2, [*mpi, "-case", case])):
+        configure()
+        run([*cmd, "-inspect"], "Closed normal-velocity boundary")
+        configure(pressure_gauge=dict(node=1, value=0))
+        run([*cmd, "-inspect"], "Pressure gauge conflicts with free normal boundary")
+        configure(pressure_normalization="mean")
+        output = root/f"chambers-{ranks}.vtu"
+        run([*cmd, "-output", output])
+        fields = read_output(output, ranks, counts+counts, 2*len(nodes))
+        for node, row in fields.items():
+            pressure = 2. if node <= len(nodes) else 0.
+            if math.dist(row[1:5], (0., 0., 0., pressure)) > 2e-9:
+                raise AssertionError((ranks, node, row))
+        if ranks == 1:
+            reference = fields
+        else:
+            compare(fields, reference)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--executable", required=True)
@@ -72,6 +130,7 @@ def main():
     args = parse_work_args(parser)
     root = args.work.resolve()
     root.mkdir(exist_ok=True, parents=True)
+    hex_chambers(args, root)
     for kind in ("prism", "mixed", "pyramid", "hybrid"):
         mesh = root/f"{kind}.msh"
         counts = write_mesh(mesh, kind, 4)

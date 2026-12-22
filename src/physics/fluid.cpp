@@ -338,7 +338,6 @@ FluidResult solve_fluid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
     // pressure shift in reaction rows both use the original physical map.
     struct Moment { double weight=0; Point gradient{}; };
     std::vector<Moment> moments;
-    double local_volume=0;
     collective::local_stage(comm,"Fixed fluid geometry",[&] {
         cells.prepare(mesh,[&](auto tag,const auto& xyz) {
             using T=decltype(tag);
@@ -349,10 +348,19 @@ FluidResult solve_fluid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
             }
             return g;
         });
-        if(!f.mean_pressure)return;
+    });
+    auto boundary_plan=prepare_fluid_boundaries(comm,mesh,layout,f);
+    const auto& domains=boundary_plan.domains;
+    std::vector<double> local_integrals,integrals,shift;
+    if(f.mean_pressure)collective::local_stage(comm,"Fluid pressure moments",[&] {
+        shift.resize(domains.minimum.size());
+        local_integrals.resize(2*shift.size());
+        integrals.resize(local_integrals.size());
         moments.resize(mesh.nodes.size());
         cells.visit([&](auto tag,std::size_t,const auto& nodes,const auto& g) {
-            local_volume+=g.volume;
+            const auto d=domains.node[nodes[0]];
+            if(domains.open[d])return;
+            local_integrals[2*d+1]+=g.volume;
             for_each_gradient_point<decltype(tag)>(g,[&](const auto& q) {
                 for(std::size_t a=0;a<nodes.size();++a) {
                     auto& m=moments[nodes[a]];
@@ -364,10 +372,7 @@ FluidResult solve_fluid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
     });
     struct ChannelEnd { LocalId node; int side; double weight,traction; };
     std::vector<ChannelEnd> ends;
-    FluidBoundaryPlan boundary_plan;
-    if(tagged) {
-        boundary_plan=prepare_fluid_boundaries(comm,mesh,layout,f);
-    } else {
+    if(!tagged) {
         int seen[6]{},all[6]{};
         // Pressure is fixed by the free outlet trace or by a single point.
         int reference_nodes=0,total_reference_nodes=0;
@@ -444,6 +449,8 @@ FluidResult solve_fluid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
     if(tagged) {
         const auto boundary_parameters=fluid_boundary_signature(f);
         signature_parameters.insert(signature_parameters.end(),boundary_parameters.begin(),boundary_parameters.end());
+        // Older disconnected runs used one pressure datum for the entire mesh.
+        if(domains.minimum.size()>1)signature_parameters.insert(signature_parameters.end(),{20510.,double(domains.minimum.size())});
     }
     for(const auto& r:f.regions) signature_parameters.insert(signature_parameters.end(),{double(r.first),r.second.density,r.second.viscosity});
     if(bdf2) signature_parameters.insert(signature_parameters.end(),{20501.,2.});
@@ -767,13 +774,18 @@ FluidResult solve_fluid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
         }
         accepted=result.nonlinear.values;
         if(f.mean_pressure) {
-            double local[2]{},global[2]{};
-            local[1]=local_volume;
+            for(std::size_t d=0;d<shift.size();++d)local_integrals[2*d]=0;
             for(std::size_t n=0;n<moments.size();++n)
-                local[0]+=moments[n].weight*accepted[FlowNode::dof(n,FlowNode::pressure)];
-            MPI_Allreduce(local,global,2,MPI_DOUBLE,MPI_SUM,comm);
-            const double mean=global[0]/global[1];
-            for(std::size_t n=0;n<mesh.nodes.size();++n) accepted[FlowNode::dof(n,FlowNode::pressure)]-=mean;
+                local_integrals[2*domains.node[n]]+=moments[n].weight*accepted[FlowNode::dof(n,FlowNode::pressure)];
+            collective::check(comm,MPI_Allreduce(local_integrals.data(),integrals.data(),integrals.size(),MPI_DOUBLE,MPI_SUM,comm));
+            for(std::size_t d=0;d<shift.size();++d) if(!domains.open[d]) {
+                const double volume=integrals[2*d+1];
+                if(!(volume>0)||!std::isfinite(volume)||!std::isfinite(integrals[2*d]/volume))
+                    throw std::runtime_error("Invalid pressure mean in fluid domain "+std::to_string(domains.minimum[d]));
+                shift[d]=integrals[2*d]/volume;
+            }
+            for(std::size_t n=0;n<mesh.nodes.size();++n)
+                accepted[FlowNode::dof(n,FlowNode::pressure)]-=shift[domains.node[n]];
             // 压力平移也改变受约束动量行的反力：ΔR_ai = mean * ∫ grad(Na)_i。
             // 远程单元贡献先装配到 owner，再同步 ghost，使反力与输出压力基准一致。
             PetscOwner<Vec,VecDestroy> reaction;
@@ -785,7 +797,7 @@ FluidResult solve_fluid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
             EONSIM_PETSC(VecRestoreArray(reaction.get(),&values));
             for(std::size_t n=0;n<moments.size();++n)for(int c=0;c<3;++c) {
                 const auto id=layout.local_to_global[FlowNode::dof(n,c)];
-                const double delta=af*mean*moments[n].gradient[c];
+                const double delta=af*shift[domains.node[n]]*moments[n].gradient[c];
                 EONSIM_PETSC(VecSetValue(reaction.get(),id,delta,ADD_VALUES));
             }
             EONSIM_PETSC(VecAssemblyBegin(reaction.get())); EONSIM_PETSC(VecAssemblyEnd(reaction.get()));

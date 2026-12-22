@@ -530,11 +530,12 @@ int main(int argc, char* argv[])
             const bool volume_problem=!config.fixed_interface &&
                 (config.is(PhysicsModel::poisson)||config.is(PhysicsModel::fluid)||config.is(PhysicsModel::solid)||
                  config.is(PhysicsModel::motion));
+            const bool tagged_fluid=config.is(PhysicsModel::fluid)&&!config.fluid.boundaries.empty();
             const auto read_mesh=[&] {
                 if(config.dimension()==2)return eonsim::read_gmsh2d(config.mesh);
                 if(config.is(PhysicsModel::scalar3d))return eonsim::read_gmsh3d(config.mesh);
                 if(config.fixed_interface)return eonsim::read_fsi_domains(config.mesh,config.fixed_interface->domains);
-                if(volume_problem)return eonsim::read_mechanics_mesh(config.mesh);
+                if(volume_problem)return eonsim::read_mechanics_mesh(config.mesh,tagged_fluid);
                 return config.is(PhysicsModel::fsi)&&!config.fsi.domains.solid_mesh.empty()?eonsim::read_fsi_domains(config.mesh,config.fsi.domains):eonsim::read_gmsh22(config.mesh);
             };
             if (prepare) {
@@ -577,6 +578,8 @@ int main(int argc, char* argv[])
             eonsim::MeshPartition mesh;
             local_stage(PETSC_COMM_WORLD,"Mesh input",[&] {
                 mesh=partition?eonsim::read_partition(*partition,rank,size):read_mesh();
+                if(mesh.disjoint_volumes&&!tagged_fluid)
+                    throw std::runtime_error("Disjoint volume partitions require tagged standalone fluid");
                 if(mesh.topological_dimension!=config.dimension() ||
                    (!volume_problem && mesh.general3d!=config.is(PhysicsModel::scalar3d)))
                     throw std::runtime_error("Partition topology does not match selected physics");

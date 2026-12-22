@@ -279,4 +279,50 @@ for ranks in (1,2):
     if ranks>1: prefix += ['-partition',corner_parts]
     run(prefix+['-output',out])
     assert max(abs(v[c]-([.2,0,0,0][c])) for v,_ in values(out,ranks).values() for c in range(4))<2e-9
+
+# The boxes share all physical tags, but no nodes. Different cell counts put
+# the larger box on both ranks. Different lengths expose a global mean shift.
+def write_chambers(path):
+    nodes, elements = [], []
+    for n, start, width in ((1, 0, 1), (2, 2, 2)):
+        write_mesh(path, n, id_offset=101*n)
+        rows = path.read_text().splitlines()
+        for row in rows[rows.index('$Nodes')+2:rows.index('$EndNodes')]:
+            node, x, y, z = row.split()
+            nodes.append(f'{node} {start+width*float(x)} {y} {z}')
+        for row in rows[rows.index('$Elements')+2:rows.index('$EndElements')]:
+            elements.append(f'{len(elements)+1} {row.split(maxsplit=1)[1]}')
+    path.write_text('\n'.join([*rows[:rows.index('$Nodes')+1], str(len(nodes)), *nodes, '$EndNodes',
+                               '$Elements', str(len(elements)), *elements, '$EndElements', '']))
+
+chambers = a.work/'chambers.msh'
+write_chambers(chambers)
+flow = dict(mode='transient', dt=.05, steps=2, pressure_normalization='mean', boundaries=[
+    dict(tag=t, type='velocity', value=[.2, 0, 0], ramp_time=.1) for t in range(1, 7)])
+boxes = dict(mesh=str(chambers.resolve()), output=str((a.work/'chambers.vtu').resolve()), fluid=flow)
+balanced = case_file('chambers', boxes)
+# Normal velocity 5-2x on the two right faces gives incompatible +3 and -3.
+leaks = copy.deepcopy(boxes)
+leaks['fluid']['boundaries'] = [
+    dict(tag=t, type='velocity', components=[(t-1)//2], value=[0, 0, 0]) for t in range(1, 7)]
+leaks['fluid']['boundaries'][1].update(value=[5, 0, 0], gradient=[[-2, 0, 0], [0, 0, 0], [0, 0, 0]])
+unbalanced = case_file('chambers_leaks', leaks)
+point = copy.deepcopy(boxes)
+del point['fluid']['pressure_normalization']
+point['fluid']['pressure_gauge'] = dict(node=101, value=0)
+one_gauge = case_file('chambers_point', point)
+parts = a.work/'chambers_parts'
+run([a.executable, '-case', balanced, '-prepare', parts, '-parts', 2])
+for ranks in (1, 2):
+    command = [a.executable] if ranks == 1 else [a.mpiexec, '-n', 2, a.executable, '-partition', parts]
+    run(command + ['-case', unbalanced, '-inspect'], 'Incompatible prescribed net boundary flux')
+    run(command + ['-case', one_gauge, '-inspect'], 'pressure_normalization')
+    out = a.work/f'chambers{ranks}.vtu'
+    run(command + ['-case', balanced, '-output', out])
+    state = values(out, ranks)
+    assert len(state) == 35
+    # Uniform acceleration gives dp/dx = -2. Each box has its own zero mean.
+    for v, (x, _, _) in state.values():
+        center = .5 if x < 2 else 3.
+        assert max(abs(u-w) for u, w in zip(v, [.2, 0, 0, 2*(center-x)])) < 2e-9, (ranks, x, v)
 print('tagged fluid verification passed')

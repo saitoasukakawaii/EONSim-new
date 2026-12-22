@@ -69,13 +69,13 @@ MeshPartition read_gmsh22(const std::filesystem::path& path) {
     return build_tet4(read_gmsh(path));
 }
 
-MeshPartition read_mechanics_mesh(const std::filesystem::path& path) {
+MeshPartition read_mechanics_mesh(const std::filesystem::path& path,bool allow_disjoint) {
     const auto input=read_gmsh(path);
     // Retain established Tet4 ordering and checkpoint/partition fingerprints.
     const bool general=std::any_of(input.elements.begin(),input.elements.end(),[](const auto& e) {
         return cell_dimension(e.type)==3 && e.type!=CellType::tet4;
     });
-    return general?build_general3d(input):build_tet4(input);
+    return general?build_general3d(input,allow_disjoint):build_tet4(input);
 }
 
 MeshPartition read_gmsh2d(const std::filesystem::path& path) {
