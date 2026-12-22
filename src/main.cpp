@@ -401,6 +401,7 @@ int main(int argc, char* argv[])
                          "       [-log_physics] (FSI)\n"
                          "       [-diagnostics basic|full] [-block_pc] [-solver_report] [-fluid_coo|-fsi_coo]\n"
                          "       [-fluid_threads N] [-fluid_matrix_cache_mb N] [-fluid_aij_slots] [-fluid_element_report]\n"
+                         "       [-fluid_domain_report] [-fluid_boundary_history] (tagged flow)\n"
                          "       [-fsi_coo_runs true|false] [-nonlinear_krylov_predict [-nonlinear_krylov_history 1..6]]\n"
                          "       [-nonlinear_krylov_retain_on_refresh] (with adaptive PC and Krylov prediction)\n"
                          "       [-nonlinear_krylov_batched true|false] [-nonlinear_krylov_ordinals 1..4]\n"
@@ -692,7 +693,10 @@ int main(int argc, char* argv[])
                     eonsim::write_fields(config.output,mesh,fluid.fields);
                     MPI_Barrier(PETSC_COMM_WORLD);
                     if(rank==0) eonsim::write_field_index(config.output,size,fluid.fields);
-                    if(rank==0&&table) flow_summary(fluid);
+                    if(rank==0&&table) {
+                        flow_summary(fluid);
+                        eonsim::write_fluid_domain_report(std::cout,fluid.domains);
+                    }
                     const auto write_flow=[&](std::ostream& out) {
                         out << std::setprecision(16);
                         if(config.fluid.boundaries.empty()) {
@@ -708,6 +712,7 @@ int main(int argc, char* argv[])
                                     << " mean_pressure=" << b.pressure << '\n';
                             }
                             out << "net_outward_flow=" << net << " divergence_l2=" << fluid.divergence << '\n';
+                            eonsim::write_fluid_domain_report(out,fluid.domains);
                         }
                     };
                     if(rank==0&&!table) write_flow(std::cout);

@@ -10,6 +10,7 @@ struct FluidResult {
     NonlinearResult nonlinear;
     std::vector<PointField> fields;
     std::vector<BoundarySummary> boundaries;
+    std::vector<FluidDomainSummary> domains; ///< 仅 -fluid_domain_report，按最小原始节点 ID 排序。
     double inlet_flow=0,outlet_flow=0,pressure_drop=0,velocity_error=0,divergence=0;
 };
 /// collective，支持 Tet4、Pyramid5、Prism6 和 Hex8 的共形混合网格。

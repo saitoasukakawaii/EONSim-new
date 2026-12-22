@@ -310,12 +310,15 @@ FluidResult solve_fluid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
     auto* progress=config.solver.progress;
     const bool measure_elements=element_report||(progress&&progress->profiling());
     EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-fluid_coo",&coo,&coo_set));
-    PetscBool boundary_history=PETSC_FALSE;
+    PetscBool boundary_history=PETSC_FALSE,domain_report=PETSC_FALSE;
+    EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-fluid_domain_report",&domain_report,nullptr));
     EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-fluid_boundary_history",&boundary_history,nullptr));
     const bool tagged=!f.boundaries.empty();
     const bool transient=f.mode==FluidConfig::Mode::transient;
     if(!transient&&(!config.time_control.step_sizes.empty()||!config.time_control.events.empty()))
         throw std::runtime_error("Time step sizes and events require transient fluid");
+    if(domain_report&&!tagged)
+        throw std::runtime_error("-fluid_domain_report requires tagged fluid boundaries");
     if(boundary_history&&(!tagged||!transient))
         throw std::runtime_error("-fluid_boundary_history requires transient fluid with tagged boundaries");
     const auto materials=cell_materials(comm,mesh,f.regions,FluidMaterial{f.density,f.viscosity});
@@ -590,6 +593,54 @@ FluidResult solve_fluid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
         emit_problem_plan(comm,mesh,plan);
         return result;
     }
+    if(domain_report)prepare_fluid_domain_report(comm,boundary_plan);
+    const auto observe_boundaries=[&] {
+        result.boundaries=summarize_fluid_boundaries(comm,boundary_plan,f,accepted,domain_report?&result.domains:nullptr);
+    };
+    // The optional step history and the final report share the same quadrature.
+    const auto observe_volume=[&] {
+        const auto size=8+2*result.domains.size();
+        std::vector<double> metrics(size),global(size);
+        for(const auto& end:ends) {
+            metrics[end.side]+=end.weight*accepted[FlowNode::dof(end.node)];
+            metrics[2+end.side]+=end.weight*accepted[FlowNode::dof(end.node,FlowNode::pressure)];
+            metrics[4+end.side]+=end.weight;
+        }
+        cells.visit([&](auto tag,std::size_t,const auto& nodes,const auto& geometry) {
+            const auto offset=domain_report?8+2*std::size_t(domains.node[nodes[0]]):0;
+            if(domain_report)metrics[offset]+=geometry.volume;
+            const auto evaluate=[&](const auto& q) {
+                double div=0,y=0; Point u{};
+                for(std::size_t a=0;a<nodes.size();++a) {
+                    const auto n=nodes[a];
+                    for(int c=0;c<3;++c)
+                        div+=(accepted[FlowNode::dof(n,c)]-accepted[FlowNode::dof(nodes[0],c)])*q.gradient[a][c];
+                    if(tagged)continue;
+                    y+=q.value[a]*mesh.nodes[n].position[1];
+                    for(int c=0;c<3;++c)u[c]+=q.value[a]*accepted[FlowNode::dof(n,c)];
+                }
+                const double squared=q.weight*div*div;
+                metrics[7]+=squared;
+                if(domain_report)metrics[offset+1]+=squared;
+                if(tagged)return;
+                u[0]-=f.pressure_drop/(2*f.viscosity)*y*(1-y);
+                for(double v:u)metrics[6]+=q.weight*v*v;
+            };
+            if(tagged)for_each_gradient_point<decltype(tag)>(geometry,evaluate);
+            else for_each_volume_point<decltype(tag)>(geometry,evaluate);
+        });
+        collective::check(comm,MPI_Allreduce(metrics.data(),global.data(),static_cast<int>(size),MPI_DOUBLE,MPI_SUM,comm));
+        for(std::size_t d=0;d<result.domains.size();++d) {
+            auto& domain=result.domains[d];
+            domain.volume=global[8+2*d];
+            domain.divergence=std::sqrt(global[8+2*d+1]);
+            if(!(domain.volume>0)||!std::isfinite(domain.volume)||!std::isfinite(domain.divergence)||!std::isfinite(domain.flow))
+                throw std::runtime_error("Invalid fluid domain diagnostics at node "+std::to_string(domain.minimum));
+        }
+        result.inlet_flow=global[0]; result.outlet_flow=global[1];
+        if(!tagged) result.pressure_drop=global[2]/global[4]-global[3]/global[5];
+        result.velocity_error=std::sqrt(global[6]); result.divergence=std::sqrt(global[7]);
+    };
     std::vector<double> prescribed(bc.size()),load_scales(f.boundaries.size());
     console::StepTable table(config,clock,mesh.rank);
     while(clock.active(config.stop_after)) {
@@ -822,7 +873,12 @@ FluidResult solve_fluid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
             if(progress) progress->stage("observe");
         }
         if(boundary_history) {
-            result.boundaries=summarize_fluid_boundaries(comm,boundary_plan,f,accepted);
+            observe_boundaries();
+            if(domain_report) {
+                observe_volume();
+                if(mesh.rank==0)write_fluid_domain_report(std::cout,result.domains,step,clock.time);
+                if(progress&&progress->file())write_fluid_domain_report(*progress->file(),result.domains,step,clock.time);
+            }
             if(mesh.rank==0) for(const auto& b:result.boundaries)
                 std::cout << std::setprecision(17) << "fluid_boundary_step=" << step << " time=" << clock.time
                     << " tag=" << b.tag << " area=" << b.area << " outward_flow=" << b.flow
@@ -860,36 +916,8 @@ FluidResult solve_fluid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
         }
         result.fields[1].values.push_back(accepted[FlowNode::dof(n,FlowNode::pressure)]);
     }
-    double metrics[8]{},global[8]{};
-    for(const auto& end:ends) {
-        metrics[end.side]+=end.weight*accepted[FlowNode::dof(end.node)];
-        metrics[2+end.side]+=end.weight*accepted[FlowNode::dof(end.node,FlowNode::pressure)];
-        metrics[4+end.side]+=end.weight;
-    }
-    cells.visit([&](auto tag,std::size_t,const auto& nodes,const auto& geometry) {
-        const auto evaluate=[&](const auto& q) {
-            double div=0,y=0; Point u{};
-            for(std::size_t a=0;a<nodes.size();++a) {
-                const auto n=nodes[a];
-                for(int c=0;c<3;++c)
-                    div+=(accepted[FlowNode::dof(n,c)]-accepted[FlowNode::dof(nodes[0],c)])*q.gradient[a][c];
-                if(tagged)continue;
-                y+=q.value[a]*mesh.nodes[n].position[1];
-                for(int c=0;c<3;++c)u[c]+=q.value[a]*accepted[FlowNode::dof(n,c)];
-            }
-            metrics[7]+=q.weight*div*div;
-            if(tagged)return;
-            u[0]-=f.pressure_drop/(2*f.viscosity)*y*(1-y);
-            for(double v:u)metrics[6]+=q.weight*v*v;
-        };
-        if(tagged)for_each_gradient_point<decltype(tag)>(geometry,evaluate);
-        else for_each_volume_point<decltype(tag)>(geometry,evaluate);
-    });
-    MPI_Allreduce(metrics,global,8,MPI_DOUBLE,MPI_SUM,comm);
-    result.inlet_flow=global[0]; result.outlet_flow=global[1];
-    if(!tagged) result.pressure_drop=global[2]/global[4]-global[3]/global[5];
-    else if(!boundary_history) result.boundaries=summarize_fluid_boundaries(comm,boundary_plan,f,accepted);
-    result.velocity_error=std::sqrt(global[6]); result.divergence=std::sqrt(global[7]);
+    if(tagged&&!boundary_history)observe_boundaries();
+    if(!boundary_history||!domain_report)observe_volume();
     return result;
 }
 } // namespace eonsim

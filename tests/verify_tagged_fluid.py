@@ -33,6 +33,8 @@ def run(args, error=None):
     if error is None:
         status = 'status=validated' if '-inspect' in args else 'status=success'
         if r.returncode or status not in r.stdout: raise RuntimeError(r.stdout)
+        if '-fluid_domain_report' not in args:
+            assert 'fluid_domain_min_node=' not in r.stdout and 'fluid_domain_step=' not in r.stdout
     elif r.returncode == 0 or error not in r.stdout:
         raise RuntimeError(f'Expected {error}:\n{r.stdout}')
     return r.stdout
@@ -298,6 +300,32 @@ def write_chambers(path):
     path.write_text('\n'.join([*rows[:rows.index('$Nodes')+1], str(len(nodes)), *nodes, '$EndNodes',
                                '$Elements', str(len(elements)), *elements, '$EndElements', '']))
 
+def check_chamber_report(text, last, history=()):
+    # Step 0 denotes the unprefixed final report. Tag 0 denotes the domain total.
+    widths = {101: 1., 202: 2.}
+    expected = {(step, node, tag) for step in (0, *history) for node in widths for tag in range(7)}
+    for line in text.splitlines():
+        if not line.startswith(('fluid_domain_min_node=', 'fluid_domain_step=')):
+            continue
+        row = dict(item.split('=') for item in line.split())
+        step, node, tag = (int(row.get(key, 0)) for key in ('fluid_domain_step', 'fluid_domain_min_node', 'tag'))
+        expected.remove((step, node, tag))  # Also reject duplicate rows from non-root ranks.
+        if step:
+            assert abs(float(row['time'])-.05*step) < 1e-14
+        width = widths[node]
+        if tag:
+            sign = {1: -1, 2: 1}.get(tag, 0)
+            assert abs(float(row['area'])-(1 if sign else width)) < 1e-12
+            assert abs(float(row['outward_flow'])-sign*.1*(step or last)) < 2e-10
+            assert abs(float(row['mean_pressure'])+sign*width) < 2e-9
+        else:
+            assert row['closed'] == '1' and abs(float(row['volume'])-width) < 1e-12
+            assert abs(float(row['net_outward_flow'])) < 2e-10 and 0 <= float(row['divergence_l2']) < 2e-9
+    assert not expected, expected
+    tags = summary(text)
+    assert len(tags) == 6 and abs(tags[1][2]-1.5) < 2e-9
+    assert abs(float(re.search(r'^net_outward_flow=(\S+)', text, re.M)[1])) < 2e-10
+
 chambers = a.work/'chambers.msh'
 write_chambers(chambers)
 flow = dict(mode='transient', dt=.05, steps=2, pressure_normalization='mean', boundaries=[
@@ -326,7 +354,9 @@ for ranks in (1, 2):
     assert plan['fluid_domains'] == plan['closed_fluid_domains'] == 2
     assert plan['constraints'] == 3 * 34 + 2 and plan['gauge'] == 'mean'
     out = a.work/f'chambers{ranks}.vtu'
-    run(command + ['-case', balanced, '-output', out])
+    solve = command + ['-case', balanced, '-fluid_domain_report']
+    text = run(solve + ['-fluid_boundary_history', '-output', out])
+    check_chamber_report(text, 2, (1, 2))
     state = values(out, ranks, reactions=True)
     assert len(state) == 35
     # Uniform acceleration gives dp/dx = -2. Each box has its own zero mean.
@@ -338,9 +368,11 @@ for ranks in (1, 2):
         work = sum(y*v[5] for v, (x, y, _) in state.values() if (x < 2) == left)
         assert abs(work) < 2e-9, (ranks, left, work)
     saved = a.work/f'chambers-checkpoint{ranks}'
-    run(command + ['-case', balanced, '-checkpoint', saved, '-stop_after', 1, '-output', a.work/'partial.vtu'])
+    text = run(solve + ['-checkpoint', saved, '-stop_after', 1, '-output', a.work/'partial.vtu'])
+    check_chamber_report(text, 1)
     resumed = a.work/f'chambers-resumed{ranks}.vtu'
-    run(command + ['-case', balanced, '-restart', saved, '-output', resumed])
+    text = run(solve + ['-fluid_boundary_history', '-restart', saved, '-output', resumed])
+    check_chamber_report(text, 2, (2,))
     compare(state, values(resumed, ranks, reactions=True))
 
 # Only the apex x velocity is free. Its shape function is z. The side

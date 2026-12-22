@@ -4,6 +4,7 @@
 #include "eonsim/config.hpp"
 #include "eonsim/linear_system.hpp"
 #include <array>
+#include <iosfwd>
 namespace eonsim {
 // Component ordering at a global node does not depend on its incident cells.
 struct FlowNode {
@@ -34,6 +35,8 @@ struct FluidBoundaryPlan {
     std::vector<BoundaryMoment> moments;
     std::vector<PrescribedDof> constraints; // 仅 owned DoF、已合并相交面的相同条件
     std::vector<SurfaceLoad> loads; // 本 rank 面积分，由 PETSc 向行 owner 累加
+    std::vector<std::array<int,2>> domain_tags; // 可选，按域序号、边界标签排序
+    std::vector<int> moment_slots; // 每个本地面矩对应的 domain_tags 下标
 };
 /** @brief collective 准备：检查标签覆盖、交线约束相容及压力规范；缓存固定几何的面载荷。
  * 统一在几何层的 Tri3/Quad4 上积分面载荷和边界诊断权重。
@@ -52,7 +55,18 @@ double boundary_scale(double ramp_time,double t,bool transient);
 /// 将所有边界物理参数纳入重启签名；64 位规范点 ID 分为两个精确可表示的整数。
 std::vector<double> fluid_boundary_signature(const FluidConfig& config);
 struct BoundarySummary { int tag; double area,flow,pressure; }; // flow 为外向体积流量，pressure 为面积平均
-/// collective；只规约每个配置标签的面积、外向流量和压力积分，不收集全局场。
+struct FluidDomainSummary {
+    GlobalId minimum;
+    bool closed;
+    double volume=0,flow=0,divergence=0;
+    std::vector<BoundarySummary> boundaries;
+};
+/// collective；只为实际出现的域与标签组合建立索引，跨接受步复用。
+void prepare_fluid_domain_report(MPI_Comm comm,FluidBoundaryPlan& plan);
+/// collective；只规约面积、外向流量和压力积分。请求分域结果时须先建立索引。
 std::vector<BoundarySummary> summarize_fluid_boundaries(MPI_Comm comm,const FluidBoundaryPlan& plan,
-    const FluidConfig& config,const std::vector<double>& state);
+    const FluidConfig& config,const std::vector<double>& state,std::vector<FluidDomainSummary>* domains=nullptr);
+/// 由报告进程调用。step 为零时输出最终摘要，正数表示已接受步的历史。
+void write_fluid_domain_report(std::ostream& out,const std::vector<FluidDomainSummary>& domains,
+                              int step=0,double time=0);
 }

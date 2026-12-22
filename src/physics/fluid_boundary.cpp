@@ -5,12 +5,42 @@
 #include <algorithm>
 #include <cmath>
 #include <map>
+#include <iomanip>
+#include <set>
 #include <limits>
 #include <numeric>
 #include <sstream>
 #include <stdexcept>
 namespace eonsim {
 namespace {
+// Only exchange distinct local (domain, tag) or (domain, ramp) pairs.
+// Never allocate the Cartesian product of two global inventories.
+using DomainKey=std::array<int,2>;
+std::vector<DomainKey> global_keys(MPI_Comm comm,const std::vector<DomainKey>& local) {
+    static_assert(sizeof(DomainKey)==2*sizeof(int));
+    int ranks=0;
+    collective::check(comm,MPI_Comm_size(comm,&ranks));
+    if(ranks==1)return local;
+    const std::int64_t count=local.size();
+    std::vector<std::int64_t> sizes(ranks);
+    collective::check(comm,MPI_Allgather(&count,1,MPI_INT64_T,sizes.data(),1,MPI_INT64_T,comm));
+    std::vector<int> counts(ranks),offsets(ranks);
+    int total=0;
+    for(int r=0;r<ranks;++r) {
+        if(sizes[r]>std::numeric_limits<int>::max()-total)
+            throw std::runtime_error("Too many fluid domain keys for MPI");
+        offsets[r]=total;
+        counts[r]=static_cast<int>(sizes[r]);
+        total+=counts[r];
+    }
+    std::vector<DomainKey> keys(total);
+    collective::check(comm,MPI_Allgatherv(local.data(),static_cast<int>(count),MPI_2INT,
+        keys.data(),counts.data(),offsets.data(),MPI_2INT,comm));
+    std::sort(keys.begin(),keys.end());
+    keys.erase(std::unique(keys.begin(),keys.end()),keys.end());
+    return keys;
+}
+
 // Pressure is continuous across shared nodes, including material and rank
 // interfaces. Collapse local cells first, then propagate only across the halo.
 using NodeHalo=PetscOwner<PetscSF,PetscSFDestroy>;
@@ -325,27 +355,84 @@ std::vector<double> fluid_boundary_signature(const FluidConfig& config)
     }
     return values;
 }
+void prepare_fluid_domain_report(MPI_Comm comm,FluidBoundaryPlan& plan)
+{
+    const auto key=[&](const BoundaryMoment& m) { return DomainKey{plan.domains.node[m.node],m.tag}; };
+    std::set<DomainKey> local;
+    for(const auto& m:plan.moments)local.insert(key(m));
+    auto& keys=plan.domain_tags;
+    keys=global_keys(comm,{local.begin(),local.end()});
+    if(keys.size()>std::numeric_limits<int>::max()/3)
+        throw std::runtime_error("Too many fluid domain boundary tags for MPI");
+    plan.moment_slots.resize(plan.moments.size());
+    for(std::size_t i=0;i<plan.moments.size();++i)
+        plan.moment_slots[i]=std::lower_bound(keys.begin(),keys.end(),key(plan.moments[i]))-keys.begin();
+}
+
 std::vector<BoundarySummary> summarize_fluid_boundaries(MPI_Comm comm,const FluidBoundaryPlan& plan,
-    const FluidConfig& config,const std::vector<double>& state)
+    const FluidConfig& config,const std::vector<double>& state,std::vector<FluidDomainSummary>* domains)
 {
     std::map<int,std::size_t> offsets;
     for(const auto& b:config.boundaries) offsets.emplace(b.tag,3*offsets.size());
-    std::vector<double> local(3*offsets.size(),0),sum(local.size());
+    std::vector<double> local(3*(domains?plan.domain_tags.size():offsets.size()),0),sum(local.size());
     collective::local_stage(comm,"Fluid boundary diagnostics",[&] {
-        for(const auto& m:plan.moments) {
-            const auto i=offsets.at(m.tag);
+        for(std::size_t k=0;k<plan.moments.size();++k) {
+            const auto& m=plan.moments[k];
+            const auto i=domains?3*plan.moment_slots.at(k):offsets.at(m.tag);
             local[i]+=m.weight;
             for(int c=0;c<3;++c)local[i+1]+=m.outward[c]*state[FlowNode::dof(m.node,c)];
             local[i+2]+=m.weight*state[FlowNode::dof(m.node,FlowNode::pressure)];
         }
     });
-    MPI_Allreduce(local.data(),sum.data(),static_cast<int>(sum.size()),MPI_DOUBLE,MPI_SUM,comm);
-    std::vector<BoundarySummary> result;
-    for(const auto& [tag,i]:offsets) {
-        if(!(sum[i]>0)||!std::isfinite(sum[i])||!std::isfinite(sum[i+1])||!std::isfinite(sum[i+2]))
+    collective::check(comm,MPI_Allreduce(local.data(),sum.data(),static_cast<int>(sum.size()),MPI_DOUBLE,MPI_SUM,comm));
+    const auto summary=[&](int tag,std::size_t i) {
+        if(!(sum[i]>0)||!std::isfinite(sum[i])||!std::isfinite(sum[i+1])||!std::isfinite(sum[i+2]/sum[i]))
             throw std::runtime_error("Invalid boundary integral for tag "+std::to_string(tag));
-        result.push_back({tag,sum[i],sum[i+1],sum[i+2]/sum[i]});
+        return BoundarySummary{tag,sum[i],sum[i+1],sum[i+2]/sum[i]};
+    };
+    if(domains) {
+        domains->resize(plan.domains.minimum.size());
+        for(std::size_t d=0;d<domains->size();++d) {
+            auto& row=(*domains)[d];
+            row.minimum=plan.domains.minimum[d];
+            row.closed=!plan.domains.open[d];
+            row.flow=0;
+            row.boundaries.clear();
+        }
+        // Combine pressure integrals, not the means of different-sized faces.
+        std::vector<double> totals(3*offsets.size());
+        for(std::size_t j=0;j<plan.domain_tags.size();++j) {
+            const auto [d,tag]=plan.domain_tags[j];
+            auto& row=(*domains)[d];
+            row.boundaries.push_back(summary(tag,3*j));
+            row.flow+=sum[3*j+1];
+            const auto i=offsets.at(tag);
+            for(int c=0;c<3;++c)totals[i+c]+=sum[3*j+c];
+        }
+        sum.swap(totals);
     }
+    std::vector<BoundarySummary> result;
+    for(const auto& [tag,i]:offsets)result.push_back(summary(tag,i));
     return result;
+}
+
+void write_fluid_domain_report(std::ostream& out,const std::vector<FluidDomainSummary>& domains,int step,double time)
+{
+    if(domains.empty())return;
+    const auto precision=out.precision(17);
+    for(const auto& d:domains) {
+        const auto prefix=[&] {
+            if(step)out<<"fluid_domain_step="<<step<<" time="<<time<<' ';
+            out<<"fluid_domain_min_node="<<d.minimum;
+        };
+        for(const auto& b:d.boundaries) {
+            prefix();
+            out<<" tag="<<b.tag<<" area="<<b.area<<" outward_flow="<<b.flow<<" mean_pressure="<<b.pressure<<'\n';
+        }
+        prefix();
+        out<<" closed="<<int(d.closed)<<" volume="<<d.volume<<" net_outward_flow="<<d.flow
+           <<" divergence_l2="<<d.divergence<<'\n';
+    }
+    out.precision(precision);
 }
 }
