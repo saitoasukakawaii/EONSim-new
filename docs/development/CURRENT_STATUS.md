@@ -1,5 +1,9 @@
 # EONSim-new 当前实现、验证与开发边界
 
+## 2026-12-22 | 三维独立流体可选压力校正
+
+`5154235` 保留全耦合默认路径。SIMPLE 支持 Stokes、稳态及瞬态，PISO、Chorin、IPCS、RIPCS 用于瞬态。五法瞬态均可选 BE 或变步 BDF2。投影法报告分步收敛和最终原方程残量。牵引出口、压力驱动、混合网格和双进程重启的验证范围见[会话日志](CODEX_SESSION_LOG.md)及[示例](../../cases/fluid/piso.yaml)。
+
 ## 2026-12-22 | 流体输入与结果可信度
 
 `bf12493` 已接入稳态逐域刚体约束检查、二维 P2 通量核对、纯 Tet4 星形邻接检查、Prism6 对称求积和并行 VTU 写失败回滚。内置 Poiseuille 只使用统一黏度。非均匀材料请明确给出 `fluid.boundaries`。选测与剩余边界见[流体验证记录](CODEX_SESSION_LOG.md)。
