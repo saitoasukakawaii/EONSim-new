@@ -141,7 +141,7 @@ def cross(a, b):
     return [a[i-2]*b[i-1]-a[i-1]*b[i-2] for i in range(3)]
 
 
-def block_balance(cid, lengths, points, nodes, elements):
+def block_balance(cid, lengths, points, nodes, elements, model):
     """Independent rectangular-cell projection, internal force and nodal dynamics."""
     ids = range(8*cid, 8*cid+8)
     volume = math.prod(lengths)
@@ -150,13 +150,20 @@ def block_balance(cid, lengths, points, nodes, elements):
     g = {i: [offset[i][d]/(2*lengths[d]**2) for d in range(3)] for i in ids}
     mean = [sum(nodes[i][0][d] for i in ids)/8 for d in range(3)]
     h = [[sum(nodes[i][0][d]*g[i][k] for i in ids) for k in range(3)] for d in range(3)]
-    stress = [[500*(h[d][k]+h[k][d]) for k in range(3)] for d in range(3)]
     f = [[h[d][k]+(d == k) for k in range(3)] for d in range(3)]
     j = dot(f[0], cross(f[1], f[2]))
+    if model == "neo_hookean":
+        # With nu=0 the volumetric log-squared term vanishes.
+        cof = [cross(f[d-2], f[d-1]) for d in range(3)]
+        piola = [[500*(f[d][k]-cof[d][k]/j) for k in range(3)] for d in range(3)]
+        stress = [[500*(dot(a, b)-(d == k))/j for k, b in enumerate(f)] for d, a in enumerate(f)]
+        strain = 250*volume*(sum(dot(a, a) for a in f)-3-2*math.log(j))
+    else:
+        piola = stress = [[500*(h[d][k]+h[k][d]) for k in range(3)] for d in range(3)]
+        strain = .5*volume*sum(dot(a, b) for a, b in zip(h, stress))
     close(elements[cid], (j, *sum(stress, [])), f"impact cell {cid} stress")
     # On a rectangular cell the affine projector is orthogonal. Thus
     # (I-P)^T(I-P)u is simply u minus its mean and affine part.
-    strain = .5*volume*sum(dot(a, b) for a, b in zip(h, stress))
     alpha = 1000*volume**(1/3)
     kinetic = 0.
     for i in ids:
@@ -165,7 +172,7 @@ def block_balance(cid, lengths, points, nodes, elements):
         r = diff(diff(u, mean), [dot(d, offset[i]) for d in h])
         strain += .5*alpha*dot(r, r)
         kinetic += .5*(volume/4)*dot(v, v)
-        internal = [volume*dot(s, g[i])+alpha*q for s, q in zip(stress, r)]
+        internal = [volume*dot(s, g[i])+alpha*q for s, q in zip(piola, r)]
         close([fi+volume*ai/4 for fi, ai in zip(internal, a)], contact, f"impact equilibrium {i}")
     return j, strain, kinetic
 
@@ -217,7 +224,7 @@ def collision(case, rows, frames):
         require(sum(bounds) < case["contact"]["search_distance"], "impact exceeds search bound")
         measures = []
         for cid, lengths in enumerate(((2, 1.5, 1), (1, 1, 1))):
-            measures.append(block_balance(cid, lengths, points, nodes, elements))
+            measures.append(block_balance(cid, lengths, points, nodes, elements, case["model"]))
             ids = range(8*cid, 8*cid+8)
             mass = math.prod(lengths)/4
             momentum = [mass*sum(nodes[i][1][d]-previous[i][1][d] for i in ids) for d in range(3)]
@@ -301,15 +308,18 @@ def main():
             return output
 
         impact = impact_case()
-        path = work / "sliding_impact.yaml"
+        path = work / "linear_impact.yaml"
         path.write_text(json.dumps(impact))
+        shape_impact = (impact["points"], impact["cells"])
         for source, shape, steps, check, extra, dynamic in (
             (CASES / "friction.yaml", mesh(1), 4, plane, (), None),
             (CASES / "bodies.yaml", blocks(), 8, compression, (2, 4), None),
             (CASES / "self_contact.yaml", u_shape(), 4, pinch, (2,), None),
             (loaded_pinch(work / "loaded_pinch.yaml"), u_shape(), 1,
              lambda *data: pinch(*data, loaded=True), (2,), None),
-            (path, (impact["points"], impact["cells"]), impact["steps"], collision, (2,), impact),
+            (path, shape_impact, impact["steps"], collision, (2,), impact),
+            (CASES / "sliding_impact.yaml", shape_impact, impact["steps"], collision, (2,),
+             dict(impact, model="neo_hookean")),
         ):
             serial = verify(launch, source, shape, steps, check, 1, dynamic)
             for ranks in extra:
