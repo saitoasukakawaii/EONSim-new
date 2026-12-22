@@ -129,7 +129,7 @@ def main():
     # single bad rank's support displacement must fail collectively.
     if shutil.which('h5dump') or importlib.util.find_spec('h5py'):
         generation=checkpoint/(checkpoint/'current').read_text().split()[1]
-        faults=['time_metadata','displacement']+([] if a.alpha else ['previous_displacement'])
+        faults=['time_metadata','displacement','velocity']+([] if a.alpha else ['previous_displacement','previous_velocity'])
         for name in faults:
             copy=a.work/f'bad-{name}'
             shutil.copytree(generation,copy,dirs_exist_ok=True)
@@ -139,7 +139,7 @@ def main():
                 reason='Invalid alpha solid checkpoint history' if a.alpha else 'Invalid BDF2 solid checkpoint history'
             else:
                 overwrite_checkpoint_field(copy/'state_rank1.h5',name,.125)
-                reason='Standalone restart failed on rank 1: Invalid solid checkpoint support displacement'
+                reason=f'Standalone restart failed on rank 1: Invalid solid checkpoint support {name}'
             command=[a.mpiexec,'-n',2,a.executable,'-case',a.work/'near-direct.json','-partition',a.work/'parts2',
                      '-restart',copy,'-stop_after',2,'-output',a.work/f'bad-{name}.vtu']
             failed=subprocess.run(list(map(str,command)),text=True,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,timeout=30)

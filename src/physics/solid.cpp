@@ -449,16 +449,22 @@ SolidResult solve_solid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
             const bool custom=field!=config.solver.fields.end();
             const double scale=custom?field->second.constraint_scale:1.;
             const double limit=custom?field->second.constraint_tolerance:config.solver.absolute_tolerance;
-            const auto check_displacement=[&](const std::vector<double>& values) {
+            const auto check_support=[&](const char* name,bool displacement_field) {
+                const auto& values=state.fields.at(name);
                 for(std::size_t i=0;i<bc.size();++i) {
                     const auto row=bc[i]-layout.begin;
-                    if(std::abs(values.at(row)-prescribed[i])/scale>limit)
-                        throw std::runtime_error("Invalid solid checkpoint support displacement");
+                    const double expected=displacement_field?prescribed[i]:0.;
+                    if(std::abs(values.at(row)-expected)/scale>limit)
+                        throw std::runtime_error(std::string("Invalid solid checkpoint support ")+name);
                 }
             };
-            check_displacement(state.fields.at("displacement"));
-            // At step zero the previous field is still an unused zero buffer.
-            if(bdf2&&state.step>0) check_displacement(state.fields.at("previous_displacement"));
+            check_support("displacement",true);
+            check_support("velocity",false);
+            // At step zero the previous fields are unused zero buffers.
+            if(bdf2&&state.step>0) {
+                check_support("previous_displacement",true);
+                check_support("previous_velocity",false);
+            }
             return state;
         });
         if((saved.step==0)!=(saved.time==0)||saved.step==std::numeric_limits<int>::max())
