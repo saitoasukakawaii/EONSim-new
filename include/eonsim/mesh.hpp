@@ -62,6 +62,7 @@ struct MeshPartition {
     std::vector<Cell2D> cells2;
     std::vector<BoundaryEdge> edges;
     bool general3d=false; ///< New 3D storage, including a single topology and locally empty partitions.
+    bool disjoint_volumes=false; ///< Global general3d mesh has multiple face-connected domains with distinct vertices.
     std::vector<Cell3D> cells3;
     std::vector<BoundaryFace3D> faces3;
     bool reference_projection=false;
@@ -75,6 +76,7 @@ struct MeshPartition {
     std::vector<int> owners;
     std::vector<std::vector<int>> node_boundary_tags, node_cell_tags;
     std::vector<GlobalId> row_offsets, row_columns;
+    bool verified_tet4_faces=false; ///< Opposite interior orientations and face-connected stars at every Tet4 vertex.
 };
 
 /// First-order volume inventory in report order. Connectivity has already
@@ -95,7 +97,9 @@ inline auto volume_counts(const MeshPartition& mesh) {
 
 MeshPartition read_gmsh22(const std::filesystem::path& path);
 /// Keep legacy Tet4 ownership; classify other conforming first-order cells natively.
-MeshPartition read_mechanics_mesh(const std::filesystem::path& path);
+/// Only tagged standalone flow opts into disjoint general3d volumes.
+MeshPartition read_mechanics_mesh(const std::filesystem::path& path,bool allow_disjoint=false,
+                                  bool require_fluid_topology=false);
 /// Gmsh 2.2/4.1 normalized first-order XY scalar mesh; validates conforming edges.
 MeshPartition read_gmsh2d(const std::filesystem::path& path);
 /// Conforming first-order volumes with oriented Tri3/Quad4 exterior faces.

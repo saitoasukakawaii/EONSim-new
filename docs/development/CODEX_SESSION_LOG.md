@@ -1,5 +1,44 @@
 # EONSim Codex Session Log
 
+## 2026-12-22 | 流体求解审查 01–15
+
+从 `735d6a0` 出发，先交付两项高风险检查及 Prism6 对称求积，再分批修复其余项。`fd94813` 同步主分支 `85c47ee`，保留固体弧长法与流体两侧的记录。以下验证使用 GCC 15.3、Open MPI 5.0.8、PETSc 3.23.7、Release、单机 1/2/4 进程，按测试使用 OpenMP。
+
+| 编号与实现 | 原因、修复和观测 |
+| --- | --- |
+| 01、02 `915929f` | 仅检查全局存在速度标签，未排除个别域的刚体运动。全压力腔、只固定 z 分量的腔体在原算例中分别只达 0/6、3/6。大原点还会放大仿射舍入裕量。补偿求值、按域尺度限幅并逐域判秩后，原全自然、部分约束、净通量 −1 和角点冲突四例在 1/2 进程的预检及求解均拒绝。保留小数舍入合法例。 |
+| 03 `54b7c11` | 原三角形 Duffy 变换对重编号不对称。改用 16 点八阶对称规则，乘以四点轴向规则。上下三角形同步循环两位、双边还原切线，顶高 (0.1,1,1) 时固定 τ 的相对差由 2.7865% 降至 2.23×10⁻¹⁶。独立 48×48×6 积分参考下仍约有 0.523% 切线误差，不能外推全局误差。 |
+| 04、05 `bf12493` | 共节点会合并互相抵消流量的腔体，面计数会放过同侧四面体。校验顶点邻域连通和诱导面方向。已制分区可复用验证标志，缺标志时按节点归属补齐邻接。共点、共边、重叠输入失败，合法对侧输入通过。 |
+| 06 `ee61463` | 压力零空间投影前校验 P2 物理边迹净通量。两种速度基、1/2 进程拒绝 10⁻¹² 单边外流，同时保留平衡小流量。 |
+| 07 `0673595` | 原先按全程终点缩放容差，会吞掉早期事件。按下一目标截断、终点按相邻浮点值归一。10¹⁰ 长时程首步到 10⁻⁵，0.3×3 末事件被接受。 |
+| 08、09 `01ac399` | 内置剖面和误差取实际区域黏度，均匀黏度 2 的四种输入流量均为 0.0390625。库入口提前核对报告、预检和相关开关。双进程原来单边打开报告会超时，修正后两边均返回选项不一致。 |
+| 10 `b204a1a` | 旧索引可能指向两代分片。先分阶段写入临时目录，确认成功后替换，失败回滚。只读分片和只读索引的故障注入均保留原六个文件。范围为独立流体并行 VTU，未模拟掉电、强杀或并发读取窗口。 |
+| 11 `6d670d4` | 补齐非线性 ALE 网格对已接受几何、材料权重及增量的导数。零态网格 x 行列从 0 修正到 −0.2592844964892，中心差分为 −0.2592844964893。回归还检查非零变形的 12 列。 |
+| 12 `4ab377a` | 三角形先插值绝对坐标会丢失小坐标差。改在顶点求仿射牵引。平移 0、10¹²、10¹⁵ 后的零牵引压力均为 0。 |
+| 13 `9f843d6` | 预检签名原只报告 rank 0。改按 rank 顺序列出各本地签名。仅改变 rank 1 的面编号时，首项相同、第二项不同，磁盘重启格式未改。 |
+| 14、15 `8d80c77`、`039653c` | 直接、缓存和批量梯度统一使用节点差，恒速网格扰动的流体行均为零。以 hypot 合成频率，四拓扑黏度 10⁻¹⁷⁰ 与 10¹⁵⁵ 的单元探针均给出正有限 τ，驱动对无效 τ 集体报错。 |
+
+在 `bf12493` 合并后的代码上执行下列命令。两个构建目标组均成功，27 项选测通过，配置单测 6 项通过。`99e04fd` 仅新增声明阶次的三角形重心矩验证，最后两条命令另通过 1 项，未重跑无关测试。独立高阶求积和原始失败输入为本轮审查对照，仓库回归用解析压力二次型及重编号、有限差分、错误码与字段值复核。
+
+```bash
+cmake --build build/release --target eonsim verify_fsi_element verify_fsi_diagnostics verify_time_integration verify_hex_fluid_element verify_checkpoint verify_fluid_element verify_stokes2d_element -j4
+cmake --build build/release -j4 --target verify_boundary_geometry verify_stokes2d_layout
+ctest --test-dir build/release -j4 --output-on-failure -R '^((generic_|tagged_|hex_)?fluid_.*|fsi_element_jacobian|fsi_diagnostics(_mpi)?|stokes2d_.*|checkpoint_publication(_mpi)?|case_schema|time_integration|console_output|regions_verification|solid_verification|boundary_geometry|time_retry_verification)$'
+python3 tests/test_case_schema.py --source-root "$PWD"
+cmake --build build/release --target verify_quadrature -j4
+ctest --test-dir build/release -R '^quadrature_moments$' --output-on-failure
+```
+
+补充验证。远端 `e171376` 在选择测试时发现新增拓扑声明头和两个辅助测试模块没有路径映射，Release 尚未执行。`6bb6cd7` 把拓扑声明放回网格导入接口，把旧分区的 MPI 补验放到流体层，将两个测试函数并入 `tests/verify_tagged_fluid.py`。未改选测规则或断言。以下命令成功，生成 155 项候选计划，8 个 Python 检查脚本通过，针对受影响路径实际运行的 7 项 CTest 均通过。和上轮合计 31 个不同 CTest。候选计划数量不代表已运行数量。
+
+```bash
+python3 scripts/cloud/selection.py --offline --base origin/main --output ../scratch/review-plan.json
+cmake --build build/release --target eonsim verify_fsi_diagnostics -j4
+ctest --test-dir build/release -j4 -R '^(tagged_fluid_verification|fsi_diagnostics_mpi|generic_fluid_verification|fluid_verification|mesh_import_verification|domains_verification|poisson_parallel)$' --output-on-failure
+```
+
+未运行全量、Debug、历史兼容锁或多节点性能测试。正式 PR 状态以远端最新提交的检查为准。
+
 ## 2026-12-22 | 三维固体球面弧长法
 
 基线为 #218 的 `f0aba67`。`9751ec7` 将静力载荷因子加入分布式未知量，按节点均方根度量建立球面约束。`ed01100` 修正起步和弧长场验收，发布 CSV 并验证缩弧及指定位移。`87fb821` 验证峰后应力、最小体积比与 HGO 解。[算法推导与边界](../../website/drafts/solid-arc-length.md)及[用户入口](../../README.md#静力弧长法)。
@@ -35,6 +74,78 @@ python3 -B tests/test_ci_selection.py SelectionTests.test_vem3d_solid SelectionT
 两项 CTest 通过。单元值、能量梯度和切线的最大归一化误差依次为 4.50×10⁻¹⁴、1.54×10⁻⁹、2.14×10⁻⁹。集成测试包括 6 个文件、13 次正例及 8 次预期失败。Neo-Hookean 拉伸 J=1.25，StVK 压入合力 171 N，M94 五棱柱 J=1.331，振动符合 Newmark 离散解。线性冲击和无约束超弹性斜面冲击峰值分别为 127.188656 N 和 127.199443 N。斜面 30 步在 1/2/4 进程下的能量、冲量和采样场与二分参考解相符。另以 VTK 9.3.1 从六个算例的 PVTU 读回 12 帧、26 片（含 2 空片），145 个面环方向正确。输出路径格式见手册。
 
 在上述集成基线后新增四层正五棱柱，单独执行 `python3 -B /workspace/scratch/check-shaft.py` 调用 `tests/verify_vem3d.py::compressed_shaft`，使用 `mpiexec -n 4` 并启用 `-snes_monitor`。底层非正 J 触发一次共同回溯，5 次 Newton 后最小 J=0.393204686，残量 8.38×10⁻⁹。已编入同一 CTest。仅调整测试位置后再次执行的两个选测检查均通过。未运行 Debug、其他 PETSc 版本或大规模基准。
+
+## 2026-12-22 | 流体分域报告与终点检查
+
+`3cf0438` 的独立流体在 `dt=0.025`、`steps=7`、`step_sizes=[0.015]`、压降为零时，12 个接受步生成终点检查点。最后一步已按剩余时间截断，重复扣除前一步补偿却使保存时间从目标 0.17500000000000002 变成 0.17500000000000004，`-restart ... -inspect` 报时间越界。`b013eb8` 直接落到截断目标，保留普通步的补偿累加。旧文件携带正半间隔补偿，现可检查并返回准确目标时间。无补偿、负补偿、超出两个浮点间隔和普通模式的终点续算仍被拒绝。
+
+`2a75a7f` 用 `-fluid_domain_report` 为各域及实际存在的边界标签建索引。两个封闭腔体同一入口的压力分别为 1 和 2，全局标签仍给出 1.5。混合开闭 Hex8 另核对面积权重不同的同名标签。逐步历史只记录接受步，续算不重放已保存步。`3826505` 移除多域多启动时间检查的稠密组合表。第二腔出口单独延迟时，1/2 进程均定位到最小节点 202、启动时间 0.2 和净流量 −1。
+
+Linux Release，锁定 PETSc 3.23.7、Open MPI 5.0.8、GCC 15.3.0，单机 1/2/4 进程。执行的选测命令如下。
+
+```bash
+cmake --build --preset release --parallel 4 --target eonsim verify_time_integration
+ctest --preset release -j 4 -R '^(tagged_fluid_verification|generic_fluid_verification|time_integration|case_schema)$' --output-on-failure
+cmake --build --preset release --parallel 4 --target eonsim
+ctest --preset release -j 4 -R '^(tagged_fluid_verification|generic_fluid_verification|case_schema|console_output|fluid_verification|fluid_time_verification|fluid_alpha_verification|womersley_flow|solid_time_verification|ale_time_verification|fsi_time_verification)$' --output-on-failure
+d=build/release/tagged_fluid_verification
+mpiexec -n 4 build/release/eonsim -case "$d/chambers.yaml" -partition "$d/parts4" -fluid_domain_report -fluid_boundary_history -log_format table -log_file "$d/report4.log" -output "$d/report4.vtu" > "$d/report4.txt"
+```
+
+首轮 4 项、第二轮 11 项均通过，去重后 12 项。时间单测沿用首轮结果。4 进程复用上一轮的双腔分区，对照 `report4.txt` 和 `report4.log`，筛出两个时间步及最终报告的 42 行分域数据，逐行一致。未跑全量、Debug、旧版 PETSc 或多节点。
+
+单进程内存测量使用本地辅助脚本，在同一工作区的 `scratch/sparse-fluid` 中分别对两版执行 `./measure.sh before --profiles shared unique --counts 128 512 1024 --repeats 3` 和 `./measure.sh after --profiles shared unique --counts 128 512 1024 --repeats 3`。原始记录为 `before-co7hro0p/samples.csv`、`after-75e0e3ah/samples.csv` 和同目录检查日志。36 次检查均通过。1024 域独立曲线的峰值 RSS 中位数从 135280 降至 53424 KiB。见[数据、实验条件与复现脚本](../../website/drafts/fluid-sparse-ramp-check.md)。只衡量准备阶段。
+
+验证期间主分支合入固体随动压力。`5aee058` 同步 `07ceff2`，保留固体面载荷及流体域索引，仿射边界继续使用带舍入界的求值接口。随后检查共用入口，发现直接给三分量位移布局传入压力基准可能访问空的域编号。现有 YAML 入口不会产生该组合。`1bf4d0d` 在准备阶段拒绝此类调用，另拒绝同时指定点定压和均值归零。增量复核命令如下。
+
+```bash
+cmake --build --preset release --parallel 4 --target eonsim verify_time_integration verify_fsi_diagnostics
+python3 tests/test_case_schema.py
+ctest --preset release -j 4 -R '^(tagged_fluid_verification|generic_fluid_verification|case_schema|fsi_diagnostics|fsi_diagnostics_mpi|solid_verification|generic_solid_verification|solid_time_verification)$' --output-on-failure
+cmake --build --preset release --parallel 4 --target eonsim verify_fsi_diagnostics
+ctest --preset release -j 4 -R '^(fsi_diagnostics|fsi_diagnostics_mpi|tagged_fluid_verification|generic_solid_verification)$' --output-on-failure
+```
+
+合并后 8 项 CTest 和 6 项 Python Schema 单测通过。增加入口检查后重跑 4 项，涵盖单进程和双进程下拒绝固体点定压及均值归零。四轮共 16 项不同 CTest 通过。
+
+## 2026-12-22 | 独立流体多域验证
+
+基线 `5adfb62` 把两个断开腔体的 +3 和 −3 通量相抵，单个定压点也能通过检查。改用匀加速边界后，两域共用均压使最大节点压力误差在 1 和 2 进程下分别达到 0.99556、1.04441。`2ec34b2` 为各连通域分别检查、定标和校正反力。同步 `a64af82` 的固体材料更新时只在四份日志的新增记录发生冲突，`e9a1335` 保留双方记录。
+
+逐面检查仍会误判四面体上唯一自由的顶点 x 速度。两个面贡献 ±1/6，合计为零。原程序放行无基准输入，拒绝均值归零。`a32456d` 在节点 owner 汇总后判定，并检查域代表 ID。最初把四面体一分为二，METIS 将两个单元分到了同一进程，未覆盖跨进程相消。改用 16 个单元后，两个 VTU 分片各有 8 个单元。测试要求两个分片均非空。见[算法草稿](../../website/drafts/fluid-chamber-pressure.md)。
+
+沿用仓库主锁 Linux Release、PETSc 3.23.7、Open MPI 5.0.8、GCC 15.3.0。首次增量编译期间边界声明先于定义更新，出现重载歧义，统一接口后编译通过。`2ec34b2` 先通过两项流体选测。同步主分支后执行以下命令。
+
+```bash
+cmake --build --preset release --parallel 4 --target eonsim verify_scalar3d_mesh verify_fluid_element verify_fsi_element
+python3 tests/test_case_schema.py
+ctest --preset release -j 4 -R '^(case_schema|scalar3d_mesh|mesh_import_verification|scalar3d_verification|tagged_fluid_verification|generic_fluid_verification|generic_solid_verification|regions_verification|fluid_time_verification|fluid_alpha_verification|fluid_coo_verification|fluid_verification|fluid_pressure_time|fluid_element_jacobian|fsi_element_jacobian)$' --output-on-failure
+ctest --preset release -j 4 -R '^(tagged_fluid_verification|generic_fluid_verification)$' --output-on-failure
+d=build/release/tagged_fluid_verification
+build/release/eonsim -case "$d/chambers.yaml" -prepare "$d/parts4" -parts 4
+mpiexec -n 4 build/release/eonsim -case "$d/chambers.yaml" -partition "$d/parts4" -output "$d/chambers4.vtu"
+```
+
+6 项 Schema 单测和 15 项不同的 CTest 通过。细分四面体并补充 Hex8 封闭域非零点定标后，只重跑两个受影响的流体脚本，均通过。测试还核对双腔反力虚功、同分区重启和开口压力。对 `chambers{1,2,4}` 的 VTU 场另用本地 Python 脚本读取 35 个 owned 节点，逐点比较速度 (0.2,0,0) 和压力 2(x̄−x)，左右两个中心分别为 0.5、3。最大绝对误差依次为 3.16036e−11、3.16023e−11 和 3.16021e−11，ghost 与 owner 一致到 1e−10 以内。未运行全量、Debug、旧 PETSc、多节点或性能测试。
+
+## 2026-12-22 | 流体边界与均匀流
+
+在 `9e0fa40` 的边界和时间驱动上，单位立方体 8 节点只在入口规定法向速度 1e−12，原程序在净流量 −1e−12、SNES 迭代数 0 时报告成功。稳态给定 `step_sizes: [0.01]` 会在物理时间 0 重复求解五次。`64e58f4` 改为相对通量检查、拒绝稳态时间表，并让检查和求解共用离散准备。偏斜 Tet4 常量场的误差来自分别累加梯度乘积，改成先取节点差，再求梯度。
+
+追加检查发现，直接使用相对通量会把 `0.3 - 0.1 * 3` 的 −5.55e−17 舍入残差判为漏流。交线仍有 1e−12 绝对值下限，单层通道牵引出口也可能没有自由法向速度。`a2c4270` 加入仿射项尺度的舍入余量，去掉流体交线绝对下限并检查出口自由度。上述三个复现分别通过、拒绝、拒绝。见[技术草稿](../../website/drafts/fluid-flux-compatibility.md)。
+
+Linux Release，仓库主锁 PETSc 3.23.7、Open MPI 5.0.8、GCC 15.3.0，单机 1/2/4 进程。首次 micromamba 因默认用户目录不可写而中止，将 HOME 指向可写的工作区目录后用原锁恢复。下列命令在锁定环境执行，CTest 详细输出在各轮构建树的 `Testing/Temporary/LastTest.log`。
+
+```bash
+cmake --preset release -DBUILD_TESTING=ON -DEONSIM_VERIFY_LOCKED_RUNTIME=ON
+cmake --build --preset release --parallel 4 --target eonsim verify_fluid_element verify_fsi_element
+python3 tests/test_case_schema.py
+ctest --preset release -j 4 -R '^(case_schema|fsi_element_jacobian|fluid_element_jacobian|tagged_fluid_verification|generic_fluid_verification|fluid_verification|fluid_alpha_verification|fluid_time_verification|fluid_coo_verification|fluid_pressure_time)$' --output-on-failure
+cmake --build --preset release --parallel 4 --target eonsim
+ctest --preset release -j 4 -R '^(case_schema|tagged_fluid_verification|generic_fluid_verification|generic_solid_verification|fluid_coo_verification|fluid_pressure_time|fluid_time_verification|fluid_alpha_verification|fluid_verification)$' --output-on-failure
+```
+
+首轮 `64e58f4` 的 10 项 CTest 和 6 项 Schema 单测通过。第二轮 `a2c4270` 的 9 项 CTest 通过，包含共用边界准备的固体回归。两轮共 11 个不同的 CTest。两项单元雅可比测试沿用首轮结果，第二轮未改对应核。未运行全量、Debug、旧版 PETSc 或多节点验证。
 
 ## 2026-12-22 | 独立固体分级加载与随动压力
 

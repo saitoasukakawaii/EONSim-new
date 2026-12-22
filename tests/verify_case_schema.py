@@ -164,7 +164,8 @@ class Runner:
         require(snapshot(protected) == before, 'inspect published field/history output')
         if checkpoint:
             require(snapshot(checkpoint) == checkpoint_before, 'inspect wrote or changed checkpoint files')
-        require('fsi_step=' not in text and 'scalar_step=' not in text, 'inspect advanced a time step')
+        require(not any(key in text for key in ('fsi_step=', 'scalar_step=', 'fluid_step=', 'fluid_boundary_step=')),
+                'inspect advanced a time step')
         stored = copy.deepcopy(plan)
         stored['output'] = str(Path(output).relative_to(self.work))
         self.records.append(dict(name=name, passed=True, plan=stored))
@@ -192,6 +193,11 @@ def basic_cases(runner):
     gentet.write_mesh(tet / 'mesh.msh', 2, warp=True)
     poisson = dict(mesh='mesh.msh', output='solution.vtu', poisson=dict(diffusivity=1, exact_solution='affine', dirichlet_tags=[1, 2, 3, 4, 5, 6]))
     cases['poisson'] = (runner.case('case', poisson, tet), 'poisson', dict(nodes=27, cells=48, types={'Tet4': 48}, dofs={'scalar': 27}))
+    channel = dict(mesh='mesh.msh', output='solution.vtu', fluid=dict(mode='stokes'), time_control=dict(step_sizes=[], events=[]))
+    # Of the 27 nodes, 24 are on x/y walls or ends. Two more fix only z at the slip walls.
+    cases['fluid_channel'] = (runner.case('channel', channel, tet), 'fluid',
+                              dict(nodes=27, cells=48, types={'Tet4': 48}, dofs={'velocity': 81, 'pressure': 27},
+                                   constraints=24*3+2+1, gauge='point', time_scheme='steady'))
     for name, topology, degree in (('scalar2d_p1', 'tri', 1), ('scalar2d_q1', 'quad', 1), ('scalar2d_p2', 'tri', 2)):
         path = gen2.generate(runner.work / name, n=2, topology=topology, version='4.1')
         data = load_json(path.read_text())
@@ -217,9 +223,21 @@ def basic_cases(runner):
     for kind in ('hex', 'mixed'):
         name = 'scalar3d_' + kind
         directory = runner.work / name
-        gen3.write_mesh(directory / 'mesh.msh', kind=kind, subdivisions=2, version='4.1')
+        _, cells, faces, _ = gen3.write_mesh(directory / 'mesh.msh', kind=kind, subdivisions=2, version='4.1')
         cases[name] = (runner.case('case', data, directory), 'scalar3d', dict(nodes=45, cells=16 if kind == 'hex' else 24,
                       types={'Hex8': 16} if kind == 'hex' else {'Hex8': 8, 'Prism6': 16}, dofs={'scalar': 45}))
+        if kind == 'mixed':
+            # One 4x4 block per unique ordered node pair, including the diagonal.
+            pairs = {(i, j) for _, _, nodes in cells for i in nodes for j in nodes}
+            boundary_nodes = {i for _, _, nodes, _ in faces for i in nodes}
+            velocity = [dict(tag=t, type='velocity', value=[.1, 0, 0], ramp_time=.06) for t in range(1, 7)]
+            # The clipped third step must land exactly at .06 despite the previous clock correction.
+            tagged = dict(mesh='mesh.msh', output='solution.vtu', time=dict(scheme='bdf2'), time_control=dict(step_sizes=[.018, .036]),
+                          fluid=dict(mode='transient', dt=.03, steps=2, boundaries=velocity, pressure_normalization='mean'))
+            cases['fluid_tagged'] = (runner.case('tagged', tagged, directory), 'fluid',
+                                     dict(nodes=45, cells=24, types={'Hex8': 8, 'Prism6': 16}, dofs={'velocity': 135, 'pressure': 45},
+                                          constraints=3*len(boundary_nodes)+1, gauge='mean', time_scheme='bdf2',
+                                          graph_entries=16*len(pairs), boundary_facets=len(faces)))
     # 4^3 fine cubes, 2^3 coarse cubes, six tetrahedra each. One boundary
     # tetrahedron splits into three at an extra slave trace vertex.
     nodes = 5**3 + 3**3 + 1
@@ -254,8 +272,9 @@ def check_counts(plan, expected):
         require(plan['mesh']['cell_types'] == expected['types'], 'Native report lost actual cell topology')
     if 'dofs' in expected:
         require({field['name']: field['dofs'] for field in plan['fields']} == expected['dofs'], 'Native plan DoFs do not match the independent entity count')
-    if 'interface' in expected:
-        require(plan['interface'] == expected['interface'], 'Wrong interface plan')
+    for key in ('interface', 'constraints', 'graph_entries', 'boundary_facets', 'gauge', 'time_scheme'):
+        if key in expected:
+            require(plan[key] == expected[key], f'Incorrect {key}: {plan[key]} != {expected[key]}')
 
 
 def run_basic(runner, cases):
@@ -267,19 +286,34 @@ def run_basic(runner, cases):
             # bounded to the projected reference interface. It must not advance.
             runner.reject('inspect-unsupported-fsi-matching', case, 'inspect.*reference_projection|reference_projection.*inspect')
             continue
-        checkpoint = runner.work / 'inspection-checkpoints' / name if name == 'scalar2d_tables' or model == 'fsi' else None
+        checkpoint = runner.work / 'inspection-checkpoints' / name if name in ('scalar2d_tables', 'fluid_tagged') or model == 'fsi' else None
         plan = runner.inspect(name, case, model, checkpoint=checkpoint)
         check_counts(plan, counts)
-        # Projected FSI stops before NonlinearSystem and full residual/tangent
-        # evaluation; geometry, constraints, graph and restored state are ready.
-        expected_stages = 0 if model == 'fsi' else 1
+        # Fluid and projected FSI validate setup without evaluating a residual or tangent.
+        expected_stages = 0 if model in ('fsi', 'fluid') else 1
         require(plan['stages_evaluated'] == expected_stages, 'Plan misstates setup-only versus evaluated-stage scope')
+        if model == 'fluid':
+            require(plan['native_entry'] == 'solve_fluid' and plan['evaluation_time'] == 0, 'Incorrect fluid entry or start time')
+            require({f['name']: f['components'] for f in plan['fields']} == {'velocity': 3, 'pressure': 1}, 'Incorrect fluid fields')
+            require(plan['restart_supported'] == (name == 'fluid_tagged'), 'Incorrect fluid restart capability')
+            if plan['restart_supported']:
+                require(plan['restart_signature'], 'Transient fluid identity missing')
         plans[name] = plan
-        if name in mpi:
-            part = runner.prepare(name, case)
+        # Both fluid fixtures reuse meshes already partitioned by the scalar cases.
+        reuse = {'fluid_channel': 'poisson', 'fluid_tagged': 'scalar3d_mixed'}.get(name)
+        if name in mpi or reuse:
+            part = parts[reuse] if reuse else runner.prepare(name, case)
             parts[name] = part
             other = runner.inspect(name + '-mpi2', case, model, 2, part, checkpoint=checkpoint)
             compare_plans(plan, other)
+    case = cases['fluid_channel'][0]
+    traction = load_json(case.read_text())
+    traction['fluid'].update(mode='transient', outlet='traction')
+    traction.update(time=dict(scheme='generalized_alpha'), time_control=dict(events=[.01]))
+    plan = runner.inspect('dry-run-traction', runner.case('traction', traction, case.parent), 'fluid', alias=True)
+    check_counts(plan, dict(constraints=21*3+4, gauge='none', time_scheme='generalized_alpha'))
+    require(plan['events'] == [.01] and plan['evaluation_time'] == 0 and plan['stages_evaluated'] == 0,
+            'Fluid inspection advanced to the first event')
     case = cases['scalar2d_tables'][0]
     alias = runner.inspect('dry-run-alias', case, 'scalar2d', alias=True,
                            output=Path(plans['scalar2d_tables']['output']))
@@ -382,7 +416,16 @@ def run_rejections(runner, cases, parts):
     data['mesh'] = str(cases['scalar2d_q1'][0].parent / 'mesh.msh')
     path = runner.case('reject-stokes-quad', data, case.parent, True)
     runner.reject('reject-stokes-quad', path, 'Tri3|triangles|triangular')
-    for physics, value in (('fluid', {'mode': 'stokes'}), ('solid', {'mode': 'static'}), ('motion', {'mode': 'rigid'})):
+    for mode, key in (('stokes', 'events'), ('steady', 'step_sizes')):
+        reject('reject-fluid-' + key, 'fluid_channel',
+               lambda d: d.update(fluid=dict(mode=mode), time_control={key: [.01]}), 'require transient fluid')
+    reject('reject-fluid-open-gauge', 'fluid_tagged',
+           lambda d: d['fluid']['boundaries'][0].update(type='pressure', value=0),
+           'Pressure gauge conflicts with free normal boundary', True, True)
+    reject('reject-fluid-missing-field', 'fluid_channel',
+           lambda d: d.update(solver=dict(fields=dict(velocity=dict(residual_scale=1)))),
+           'Missing solver field: pressure', True)
+    for physics, value in (('solid', {'mode': 'static'}), ('motion', {'mode': 'rigid'})):
         data = dict(mesh='unused.msh', output='solution.vtu', **{physics: value})
         path = runner.case('legacy-' + physics, data, valid_schema=True)
         runner.reject('inspect-unsupported-' + physics, path, 'Native inspect currently supports')
@@ -423,6 +466,23 @@ def run_restart(runner, cases, parts):
     runner.run('reject-solve-after-final-time', command + ['-restart', checkpoint, '-output', output], 'final time already reached')
     completed = runner.inspect('inspect-completed-restart', case, 'scalar2d', 2, part, restart=checkpoint, checkpoint=checkpoint)
     require(completed['stages_evaluated'] == 0 and abs(completed['evaluation_time']-.24) < 2e-15, 'Completed restart falsely advertises a newly evaluated stage')
+
+    case = cases['fluid_tagged'][0]
+    part = parts.get('fluid_tagged') or runner.prepare('restart-fluid', case)
+    checkpoint = runner.work / 'fluid-checkpoint'
+    command = runner.prefix(case, 2, part)
+    runner.run('create-fluid-checkpoint', command + ['-checkpoint', checkpoint, '-output', output.with_name('fluid.vtu')])
+    saved = snapshot(checkpoint)
+    require(saved, 'Missing fluid checkpoint')
+    completed = runner.inspect('inspect-completed-fluid', case, 'fluid', 2, part, restart=checkpoint, checkpoint=checkpoint)
+    require(completed['stages_evaluated'] == 0 and completed['evaluation_time'] == .06,
+            'Fluid inspection ignored the accepted checkpoint time')
+    runner.run('reject-fluid-after-final-time', command + ['-restart', checkpoint, '-output', output], 'final time already reached')
+    changed = load_json(case.read_text())
+    changed['fluid']['viscosity'] = 2
+    path = runner.case('changed-viscosity', changed, case.parent)
+    runner.reject('reject-fluid-identity', path, 'Checkpoint mesh/partition/physics mismatch', 2, part, ['-restart', checkpoint])
+    require(snapshot(checkpoint) == saved, 'Fluid inspection mutated accepted state')
 
 
 def main():

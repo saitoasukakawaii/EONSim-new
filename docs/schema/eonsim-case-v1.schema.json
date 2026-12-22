@@ -304,6 +304,24 @@
     },
     {
       "if": {
+        "required": ["fluid"],
+        "properties": {
+          "fluid": {"properties": {"mode": {"enum": ["stokes", "steady"]}}}
+        }
+      },
+      "then": {
+        "properties": {
+          "time_control": {
+            "properties": {
+              "step_sizes": {"maxItems": 0},
+              "events": {"maxItems": 0}
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
         "required": [
           "time"
         ],
@@ -1924,7 +1942,7 @@
           }
         }
       ],
-      "description": "Legacy standalone fluid parser remains available. Native boundary component, gauge and mode-dependent checks are authoritative; -inspect does not currently support this entry."
+      "description": "Standalone fixed-mesh flow. Native inspection checks mesh, materials, constraints, pressure gauge, graph and restart state without evaluating a time stage. Nonempty time_control.step_sizes and time_control.events require transient flow."
     },
     "solidDirection": {
       "description": "Unit direction in the reference configuration. The native parser checks lengths and model-specific orthogonality.",

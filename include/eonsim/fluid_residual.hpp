@@ -16,6 +16,27 @@ namespace fluid_detail {
 template<class S> using Vector=std::array<S,3>;
 template<class S> using Matrix=std::array<Vector<S>,3>;
 
+template<class S> struct AffineGradients {
+    Matrix<S> velocity{};
+    Vector<S> pressure{};
+};
+
+// Sum grad(N_a) = 0. Difference before multiplying so a uniform velocity
+// or pressure contributes exactly zero, also for active geometry and state.
+template<class S>
+AffineGradients<S> affine_gradients(const SimplexGeometry<Tet4Topology,S>& g,const Tet4Flow::State<S>& x) {
+    AffineGradients<S> grad;
+    for(int a=1;a<Tet4Topology::nodes;++a) {
+        const S dp=x[Tet4Flow::dof(a,Tet4Flow::pressure)]-x[Tet4Flow::dof(0,Tet4Flow::pressure)];
+        for(int j=0;j<3;++j)add_product(grad.pressure[j],dp,g.gradients[a][j]);
+        for(int i=0;i<3;++i) {
+            const S du=x[Tet4Flow::dof(a,i)]-x[Tet4Flow::dof(0,i)];
+            for(int j=0;j<3;++j)add_product(grad.velocity[i][j],du,g.gradients[a][j]);
+        }
+    }
+    return grad;
+}
+
 // An active zero coefficient can still have nonzero d(tau)/d(history).
 inline bool use_supg(const FluidParameters& p,double tau) { return p.convection&&tau>0; }
 template<int Width> bool use_supg(const FluidParameters& p,const Dual<Width>&) { return p.convection; }
@@ -79,12 +100,7 @@ Tet4Flow::State<Scalar> fluid_residual(const SimplexGeometry<Tet4Topology,Scalar
     using Matrix=fluid_detail::Matrix<Scalar>;
     validate_fluid_coefficients(p,primal(tau),primal(grad_div));
     Tet4Flow::State<Scalar> result{};
-    Matrix grad{};
-    Vector gradp{};
-    for(int a=0;a<Tet4Topology::nodes;++a)for(int j=0;j<3;++j) {
-        add_product(gradp[j],x[Tet4Flow::dof(a,Tet4Flow::pressure)],g.gradients[a][j]);
-        for(int i=0;i<3;++i)add_product(grad[i][j],x[Tet4Flow::dof(a,i)],g.gradients[a][j]);
-    }
+    const auto [grad,gradp]=fluid_detail::affine_gradients(g,x);
     const Scalar divergence=grad[0][0]+grad[1][1]+grad[2][2];
     const double mass=p.dt>0?p.density/p.dt:0;
     constexpr double mean_shape=Tet4Topology::mean_weight;

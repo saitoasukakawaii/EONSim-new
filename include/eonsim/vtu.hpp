@@ -49,6 +49,11 @@ struct CellField {
 /// the configured communicator and writes each owned node and cell once.
 void write_fields(const std::filesystem::path& path, const MeshPartition& mesh,
                   const std::vector<PointField>& fields);
+/// Collective on comm for parallel ASCII/binary VTU. All ranks use the same
+/// output path, options and field schema. Stage and close the pieces and indices
+/// before replacing the usual filenames, rolling back on publication errors.
+void write_parallel_vtu(MPI_Comm comm,const std::filesystem::path& path,
+                        const MeshPartition& mesh,const std::vector<PointField>& fields);
 /// ASCII/binary VTU only. All ranks supply the same field names and widths,
 /// including ranks with no cells. Boundary pieces receive only point fields.
 void write_fields(const std::filesystem::path& path, const MeshPartition& mesh,
