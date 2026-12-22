@@ -77,6 +77,7 @@ void Context::prepare_preconditioner(SNES snes,Mat j,bool user_current) {
         EONSIM_PETSC(SNESSetLagPreconditioner(snes,refresh?1:-1));
     }
     if(refresh&&!user_current) refresh_user_schur(j);
+    if(pc_updates&&pc_updates->inspect) pc_updates->inspect(j);
 }
 
 void Context::apply_constraints(Vec r,Mat j) {

@@ -145,11 +145,39 @@ struct Context {
     std::vector<double> values,work;
     PetscInt threads=1;
     PetscBool tiles=PETSC_FALSE;
+    PetscBool stream=PETSC_FALSE;
     std::size_t tile_count=0;
+    std::size_t padded_columns=0;
     PetscBool report=PETSC_FALSE;
 #ifdef _OPENMP
     std::unique_ptr<Levels> levels;
 #endif
+
+    // Cover a shared tail by disjoint four-column windows. A missing entry
+    // has a zero coefficient in each of the three rows. This trades extra
+    // factor storage for eliminating the serial singleton update/dot loops.
+    // Every valid target in a window already belongs to this or a later
+    // panel. Serial scatter may touch a gap, but never another writer.
+    void pack_stream(Panel& p,const PetscInt* row,const PetscInt* col,const double* a) {
+        const auto i=p.first;
+        const auto* targets=col+row[i]+2;
+        for(PetscInt j=0;j<p.count;) {
+            const PetscInt base=targets[j];
+            columns.push_back(static_cast<std::uint16_t>(base));
+            const auto offset=values.size();
+            values.resize(offset+12,0.);
+            do {
+                const auto k=offset+(targets[j]-base);
+                values[k]=a[row[i]+2+j];
+                values[k+4]=a[row[i+1]+1+j];
+                values[k+8]=a[row[i+2]+j];
+                ++j;
+            } while(j<p.count&&targets[j]-base<4);
+            ++p.tiles;
+        }
+        padded_columns+=4*p.tiles-p.count;
+        p.count=0;
+    }
 
     // F = U^T D U. In the scalar SeqSBAIJ ICC representation, each row
     // contains -U above the diagonal followed by the reciprocal pivot.
@@ -161,6 +189,7 @@ struct Context {
 #endif
         panels.clear();
         tile_count=0;
+        padded_columns=0;
         columns.clear();
         values.clear();
         if(n<=0||n>std::numeric_limits<std::uint16_t>::max()||
@@ -170,7 +199,10 @@ struct Context {
             for(PetscInt j=row[i];j<row[i+1]-1;++j)
                 if(col[j]<=i||col[j]>=n||(j>row[i]&&col[j]<=col[j-1])) return false;
         }
-        work.resize(n);
+        // The last window may start at n-1. Keep all AVX loads/stores
+        // inside initialized storage even after a numeric resize.
+        if(stream&&threads==1) work.assign(n+3,0.);
+        else work.resize(n);
         values.reserve(row[n]-n);
         for(PetscInt i=0;i<n;) {
             const PetscInt b=row[i],end=row[i+1]-1;
@@ -183,6 +215,13 @@ struct Context {
             if(triple) {
                 p.d1=a[row[i+2]-1]; p.d2=a[row[i+3]-1];
                 p.u01=a[b]; p.u02=a[b+1]; p.u12=a[row[i+1]];
+                if(stream&&threads==1) {
+                    pack_stream(p,row,col,a);
+                    tile_count+=p.tiles;
+                    panels.push_back(p);
+                    i+=3;
+                    continue;
+                }
             }
             // Store every full tile first, followed by singleton targets.
             // Strictly sorted, matching tails prove all four target indices.
@@ -239,7 +278,26 @@ struct Context {
             if(p.tiles) {
 #ifdef __AVX2__
                 auto u0=_mm256_setzero_pd(),u1=u0,u2=u0;
-                for(int j=0;j<p.tiles;++j,a+=12) {
+                int j=0;
+                if(stream) {
+                    // Two independent sets of sums shorten the FMA chain
+                    // before the three coupled diagonal updates.
+                    auto v0=u0,v1=u0,v2=u0;
+                    for(;j+1<p.tiles;j+=2,a+=24) {
+                        const auto x=_mm256_loadu_pd(t+c[j]);
+                        const auto y1=_mm256_loadu_pd(t+c[j+1]);
+                        u0=tile_add(x,a,u0);
+                        u1=tile_add(x,a+4,u1);
+                        u2=tile_add(x,a+8,u2);
+                        v0=tile_add(y1,a+12,v0);
+                        v1=tile_add(y1,a+16,v1);
+                        v2=tile_add(y1,a+20,v2);
+                    }
+                    u0=_mm256_add_pd(u0,v0);
+                    u1=_mm256_add_pd(u1,v1);
+                    u2=_mm256_add_pd(u2,v2);
+                }
+                for(;j<p.tiles;++j,a+=12) {
                     const auto v=_mm256_loadu_pd(t+c[j]);
                     u0=tile_add(v,a,u0);
                     u1=tile_add(v,a+4,u1);
@@ -440,8 +498,9 @@ inline PetscErrorCode numeric(Mat f,Mat a,const MatFactorInfo* info) {
         }
 #endif
         PetscCall(PetscPrintf(PETSC_COMM_SELF,"eon_icc rank=%d packed=%d rows=%zu panels=%zu "
-            "threads=%" PetscInt_FMT " team=%d levels=%zu probe_relative=%.12g tiles=%zu\n",
-            rank,int(ok),ctx->order.size(),ctx->panels.size(),ctx->threads,team,depth,relative,ctx->tile_count));
+            "threads=%" PetscInt_FMT " team=%d levels=%zu probe_relative=%.12g tiles=%zu stream=%d padded=%zu\n",
+            rank,int(ok),ctx->order.size(),ctx->panels.size(),ctx->threads,team,depth,relative,ctx->tile_count,
+            int(ok&&ctx->stream&&ctx->threads==1&&ctx->tile_count),ctx->padded_columns));
     }
     PetscCall(PetscInfo(f,"eon_icc: packed=%d rows=%zu panels=%zu\n",int(ok),ctx->order.size(),ctx->panels.size()));
     return PETSC_SUCCESS;
@@ -493,6 +552,7 @@ inline PetscErrorCode create(Mat a,MatFactorType type,Mat* f) {
     if(!ctx) return PETSC_SUCCESS;
     ctx->threads=threads;
     PetscCall(PetscOptionsGetBool(nullptr,nullptr,"-eon_icc_tiles",&ctx->tiles,nullptr));
+    PetscCall(PetscOptionsGetBool(nullptr,nullptr,"-eon_icc_stream",&ctx->stream,nullptr));
     PetscCall(PetscOptionsGetBool(nullptr,nullptr,"-eon_icc_report",&ctx->report,nullptr));
     ctx->symbolic=reinterpret_cast<Symbolic>(op);
     PetscCall(PetscObjectContainerCompose(reinterpret_cast<PetscObject>(*f),key,ctx.get(),[](void** p) {

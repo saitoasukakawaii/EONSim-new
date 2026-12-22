@@ -84,10 +84,10 @@ void verify_outer_spmv(MPI_Comm comm) {
     EONSIM_PETSC(VecSetType(x.get(),size>1?VECMPI:VECSEQ));
     EONSIM_PETSC(VecDuplicate(x.get(),y.put()));
     EONSIM_PETSC(VecDuplicate(x.get(),ref.put()));
-    const auto compare=[&](Mat a,bool skip) {
-        if(!product.prepare(a,x.get(),skip,true)||product.cache_hit())
+    const auto compare=[&](Mat a,bool skip,bool stream=false) {
+        if(!product.prepare(a,x.get(),skip,true,stream)||product.cache_hit())
             throw std::runtime_error("Packed SpMV reused a changed matrix or packing mode");
-        if(!product.prepare(a,x.get(),skip,true)||!product.cache_hit())
+        if(!product.prepare(a,x.get(),skip,true,stream)||!product.cache_hit())
             throw std::runtime_error("Packed SpMV missed an unchanged matrix");
         for(int k=0;k<3;++k) {
             double* data=nullptr;
@@ -146,6 +146,32 @@ void verify_outer_spmv(MPI_Comm comm) {
         if(!product.prepare(a,x.get(),pass==0)||product.cache_hit())
             throw std::runtime_error("Packed SpMV reused values with reuse disabled");
     }
+    // Two complete 4 x 7 and 3 x 3 runs. The last groups have the right
+    // length but a gap inside a run. Shifted coefficients agree only at
+    // even refreshes, so the packed offset of every later group changes.
+    PetscOwner<Mat,MatDestroy> tiles;
+    EONSIM_PETSC(MatCreateAIJ(comm,n,n,N,N,n,nullptr,N-n,nullptr,tiles.put()));
+    for(int refresh=0;refresh<3;++refresh) {
+        Mat a=tiles.get();
+        for(PetscInt i=0;i<n-1;++i) {
+            const PetscInt count=i<4?14:i<7?6:i<10?4:i<14?7:i<17?6:1;
+            for(PetscInt j=0;j<count;++j) {
+                const PetscInt col=i<4?j+5*(j/7):i<7?j+4*(j/3):i<10?4*j+i-7:2*j;
+                const auto row=i>=7&&i<10&&refresh!=1?7:i;
+                const double value=.019*(row-2*j+refresh);
+                EONSIM_PETSC(MatSetValue(a,rank*stride+i,rank*stride+col,value,INSERT_VALUES));
+                if(rank==0&&active>1)
+                    EONSIM_PETSC(MatSetValue(a,i,stride+col,-value,INSERT_VALUES));
+            }
+        }
+        EONSIM_PETSC(MatAssemblyBegin(a,MAT_FINAL_ASSEMBLY));
+        EONSIM_PETSC(MatAssemblyEnd(a,MAT_FINAL_ASSEMBLY));
+        compare(a,false,true);
+    }
+    compare(tiles.get(),false);
+    compare(tiles.get(),false,true);
+    if(product.prepare(tiles.get(),x.get(),true,true,true))
+        throw std::runtime_error("Packed SpMV combined incompatible streaming and trimming plans");
     PetscOwner<Mat,MatDestroy> unsupported;
     EONSIM_PETSC(MatCreateShell(comm,n,n,N,N,nullptr,unsupported.put()));
     if(product.prepare(unsupported.get(),x.get()))
@@ -263,6 +289,7 @@ void verify_outer_fgmres(MPI_Comm comm) {
         set("-eon_outer_trim",choice<0?"true":"false");
         set("-eon_outer_spmv","true");
         set("-eon_outer_reuse",choice==2?"false":"true");
+        set("-eon_outer_stream",choice==4?"true":"false");
         PetscOwner<KSP,KSPDestroy> solver;
         EONSIM_PETSC(KSPCreate(comm,solver.put()));
         KSP k=solver.get();
@@ -273,6 +300,14 @@ void verify_outer_fgmres(MPI_Comm comm) {
         PC pc;
         EONSIM_PETSC(KSPGetPC(k,&pc));
         EONSIM_PETSC(PCSetType(pc,PCJACOBI));
+        if(choice==4) {
+            set("-eon_outer_trim","true");
+            bool rejected=false;
+            try { nonlinear_detail::configure_outer_fgmres(k,true); }
+            catch(const std::runtime_error&) { rejected=true; }
+            if(!rejected) throw std::runtime_error("Packed SpMV accepted both stream and trim");
+            set("-eon_outer_trim","false");
+        }
         if(q==3) {
             bool rejected=false;
             try { nonlinear_detail::configure_outer_fgmres(k,true); }
@@ -322,7 +357,7 @@ void verify_outer_fgmres(MPI_Comm comm) {
             throw std::runtime_error("Dependent Arnoldi panel lost a valid prefix or exceeded its budget");
     }
     for(const auto* name:{"-eon_outer","-eon_outer_batch","-eon_outer_spmv","-eon_outer_single",
-                          "-eon_outer_adaptive","-eon_outer_block_qr","-eon_outer_trim","-eon_outer_reuse"})
+                          "-eon_outer_adaptive","-eon_outer_block_qr","-eon_outer_trim","-eon_outer_reuse","-eon_outer_stream"})
         EONSIM_PETSC(PetscOptionsClearValue(nullptr,name));
 #endif
 }

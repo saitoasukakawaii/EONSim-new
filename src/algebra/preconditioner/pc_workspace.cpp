@@ -106,6 +106,7 @@ struct NodalSchur {
     PetscOwner<IS,ISDestroy> first_block,second_block;
     PetscOwner<Mat,MatDestroy> b,c,d,h,hb,chb,p,ch;
     bool trace_only=false;
+    PetscInt revision=0;
     TraceResponse::Handle response;
     std::unique_ptr<NodalSchur> trace;
     // The plan owns compact indices. Keep one packed private copy for
@@ -198,6 +199,7 @@ struct NodalSchur {
     void update(Mat root) {
         const bool first=!b.get();
         events.measure(first?events.build:events.refresh,[&]{update_matrix(root,first);});
+        ++revision;
     }
     void update_matrix(Mat root,bool first) {
         const MatReuse reuse=first?MAT_INITIAL_MATRIX:MAT_REUSE_MATRIX;
@@ -277,6 +279,115 @@ struct NodalSchur {
     }
 };
 
+// Diagnostic only. Compare the actual retained pressure matrix (including
+// the frozen low-rank term) to a second, current nodal Schur approximation
+// with an independently verified full structural solve. The two matrix
+// trees, auxiliary KSP and pressure RHS sample are disjoint from training.
+struct TraceAudit {
+    using Vector=TraceResponse::Vector;
+    std::shared_ptr<NodalSchur> retained;
+    NodalSchur fresh;
+    TraceResponse reference;
+    TraceRegions directions;
+    Vector target,approx,actual,delta,frozen_load,correction;
+    PetscInt correction_id=0,age=0,last_generation=0;
+
+    TraceAudit(const PcBlock& node,const std::shared_ptr<NodalSchur>& state):
+        retained(state),fresh(state->comm,node,nullptr) {
+        auto& response=*state->response;
+        reference.comm=state->comm;
+        reference.report=true;
+        reference.audit_interval=response.audit_interval;
+        reference.offsets=response.offsets;
+        EONSIM_PETSC(ISDuplicate(response.solid.get(),reference.solid.put()));
+        Mat b=state->trace->b.get();
+        directions.setup(state->comm,node,b,1,false);
+        EONSIM_PETSC(MatCreateVecs(b,response.measured_load.put(),frozen_load.put()));
+        for(auto* field:{&target,&approx,&actual,&delta,&correction})
+            EONSIM_PETSC(VecDuplicate(response.measured_load.get(),field->put()));
+    }
+
+    void sample(const char* label) {
+        auto& audit=reference;
+        const auto q=audit.probe.get();
+        const auto scale=TraceResponse::length(q);
+        if(scale<=1.e-30) return;
+        EONSIM_PETSC(VecScale(q,1./scale));
+        auto& live=*fresh.trace;
+        auto& old=*retained->trace;
+        EONSIM_PETSC(MatMult(live.b.get(),q,audit.load.get()));
+        if(TraceResponse::length(audit.load.get())<=1.e-30) return;
+        const auto [reason,rel]=audit.solve_response();
+
+        // target = (P0_now - C_now H*_now B_now) q
+        EONSIM_PETSC(MatMult(live.c.get(),audit.exact.get(),actual.get()));
+        EONSIM_PETSC(MatMult(fresh.p.get(),q,target.get()));
+        EONSIM_PETSC(MatMult(live.chb.get(),q,delta.get()));
+        EONSIM_PETSC(VecAXPY(target.get(),1.,delta.get()));
+        EONSIM_PETSC(VecAXPY(target.get(),-1.,actual.get()));
+        const double denom=std::max(TraceResponse::length(target.get()),1.e-30);
+
+        EONSIM_PETSC(MatMult(retained->p.get(),q,approx.get()));
+        EONSIM_PETSC(MatMult(old.chb.get(),q,delta.get()));
+        const auto* model=retained->response->model.get();
+        if(model&&!model->basis.empty()) {
+            EONSIM_PETSC(MatMult(old.b.get(),q,frozen_load.get()));
+            EONSIM_PETSC(VecSet(audit.error.get(),0.));
+            for(const auto& mode:model->basis) {
+                PetscScalar dot;
+                EONSIM_PETSC(VecDot(mode.u.get(),frozen_load.get(),&dot));
+                EONSIM_PETSC(VecAXPY(audit.error.get(),dot,mode.t.get()));
+            }
+            EONSIM_PETSC(MatMult(old.c.get(),audit.error.get(),correction.get()));
+            EONSIM_PETSC(VecAXPY(delta.get(),1.,correction.get()));
+            EONSIM_PETSC(VecAXPY(approx.get(),-1.,correction.get()));
+        }
+        EONSIM_PETSC(VecAXPY(delta.get(),-1.,actual.get()));
+        EONSIM_PETSC(VecAXPY(approx.get(),-1.,target.get()));
+        const double wall=TraceResponse::length(delta.get())/denom;
+        const double total=TraceResponse::length(approx.get())/denom;
+        common_check(audit.comm,std::isfinite(wall)&&std::isfinite(total),"invalid retained trace error");
+        EONSIM_PETSC(PetscPrintf(audit.comm,"trace_drift correction=%" PetscInt_FMT
+            " generation=%" PetscInt_FMT " age=%" PetscInt_FMT
+            " probe=%s rank=%d reason=%d solve_rel=%.12g interface_schur_rel=%.12g"
+            " schur_rel=%.12g reference=%.12g\n",correction_id,last_generation,age,
+            label,model?int(model->basis.size()):0,int(reason),rel,wall,total,denom));
+    }
+
+    void inspect(Mat root) {
+        auto& s=*retained->response;
+        ++correction_id;
+        age=last_generation==retained->revision?age+1:0;
+        last_generation=retained->revision;
+        // Reserve the first pressure RHS of the immediately preceding
+        // correction. Never reset the history used by production fitting.
+        s.request_load=correction_id%s.audit_interval==0;
+        if((correction_id-1)%s.audit_interval==0) {
+            fresh.update(root);
+            reference.start(root,fresh.trace->b.get());
+            Vec q=reference.probe.get();
+            directions.pressure(q,0);
+            sample("constant");
+            directions.pressure(q,13);
+            sample("holdout");
+            PetscInt begin,end;
+            PetscScalar* out=nullptr;
+            EONSIM_PETSC(VecGetOwnershipRange(q,&begin,&end));
+            EONSIM_PETSC(VecGetArrayWrite(q,&out));
+            for(PetscInt i=begin;i<end;++i) out[i-begin]=std::sin(.731*(i+1));
+            EONSIM_PETSC(VecRestoreArrayWrite(q,&out));
+            sample("independent");
+            int has=int(s.have_load),all=0;
+            EONSIM_PETSC(MPI_Allreduce(&has,&all,1,MPI_INT,MPI_MIN,s.comm));
+            if(all) {
+                EONSIM_PETSC(VecCopy(s.measured_load.get(),q));
+                sample("residual");
+            }
+        }
+        s.have_load=false;
+    }
+};
+
 Mat SchurCache::nodal_inverse(const PcBlock& node) const { return nodal.at(&node)->h.get(); }
 Mat SchurCache::nodal_backsolve(const PcBlock& node) const { return nodal.at(&node)->hb.get(); }
 Mat SchurCache::trace_load(const PcBlock& node) const { return nodal.at(&node)->trace->ch.get(); }
@@ -308,6 +419,10 @@ void SchurCache::set_preconditioner(MPI_Comm comm,PC pc,const PcBlock& node,Mat 
         if(!state) {
             state=std::make_shared<NodalSchur>(comm,node,response);
             state->update(root_matrix);
+            if(state->trace&&response&&response->audit_interval) {
+                auto audit=std::make_shared<TraceAudit>(node,state);
+                updates->inspect=[audit](Mat matrix){audit->inspect(matrix);};
+            }
             updates->refreshers.push_back([state](Mat matrix){state->update(matrix);});
         }
         EONSIM_PETSC(PCFieldSplitSetSchurPre(pc,PC_FIELDSPLIT_SCHUR_PRE_USER,state->p.get()));

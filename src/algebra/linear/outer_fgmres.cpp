@@ -21,7 +21,7 @@ namespace eonsim::nonlinear_detail {
 namespace {
 struct Options {
     int batch=1,restart=0;
-    bool single=false,packed=false,adaptive=false,report=false,block_qr=false,trim=false,reuse=false;
+    bool single=false,packed=false,adaptive=false,report=false,block_qr=false,trim=false,reuse=false,stream=false;
 };
 #ifdef EON_OUTER_KSP_AVAILABLE
 using Owner=PetscOwner<Vec,VecDestroy>;
@@ -72,7 +72,7 @@ struct State {
             for(int i=0;i<m;++i) { make(storage[i]); z[i]=storage[i].get(); }
         }
         EONSIM_PETSC(KSPGetOperators(ksp,&A,nullptr));
-        packed=opt.packed&&op.prepare(A,ksp->vec_rhs,opt.trim,opt.reuse);
+        packed=opt.packed&&op.prepare(A,ksp->vec_rhs,opt.trim,opt.reuse,opt.stream);
         extra=batches=cycles=cols=0;
     }
     void product(Vec x,Vec w) {
@@ -448,7 +448,7 @@ PetscErrorCode create(KSP ksp) {
 void configure_outer_fgmres(KSP ksp,bool eligible) {
     const auto comm=PetscObjectComm(reinterpret_cast<PetscObject>(ksp));
     PetscBool enabled=PETSC_FALSE,single=PETSC_FALSE,packed=PETSC_FALSE,adaptive=PETSC_FALSE,report=PETSC_FALSE;
-    PetscBool block_qr=PETSC_FALSE,trim=PETSC_FALSE,reuse=PETSC_FALSE;
+    PetscBool block_qr=PETSC_FALSE,trim=PETSC_FALSE,reuse=PETSC_FALSE,stream=PETSC_FALSE;
     PetscInt batch=1,restart=0;
     collective::local_stage(comm,"Outer FGMRES options",[&] {
         EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-eon_outer",&enabled,nullptr));
@@ -459,6 +459,7 @@ void configure_outer_fgmres(KSP ksp,bool eligible) {
         EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-eon_outer_block_qr",&block_qr,nullptr));
         EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-eon_outer_trim",&trim,nullptr));
         EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-eon_outer_reuse",&reuse,nullptr));
+        EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-eon_outer_stream",&stream,nullptr));
         EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-eon_outer_batch",&batch,nullptr));
     });
     KSPType type=nullptr;
@@ -471,15 +472,17 @@ void configure_outer_fgmres(KSP ksp,bool eligible) {
         EONSIM_PETSC(KSPGetDiagonalScale(ksp,&scaled));
         eligible=eligible&&side==PC_RIGHT&&!scaled;
     }
-    const PetscInt options[]={enabled,single,packed,adaptive,report,batch,restart,block_qr,trim,reuse,eligible};
+    const PetscInt options[]={enabled,single,packed,adaptive,report,batch,restart,block_qr,trim,reuse,stream,eligible};
     constexpr int count=sizeof(options)/sizeof(PetscInt);
     PetscInt lo[count]{},hi[count]{};
     collective::check(comm,MPI_Allreduce(options,lo,count,MPIU_INT,MPI_MIN,comm));
     collective::check(comm,MPI_Allreduce(options,hi,count,MPIU_INT,MPI_MAX,comm));
-    if(!std::equal(lo,lo+count-1,hi)||(!enabled&&(single||packed||adaptive||report||block_qr||trim||reuse||batch!=1)))
+    if(!std::equal(lo,lo+count-1,hi)||(!enabled&&(single||packed||adaptive||report||block_qr||trim||reuse||stream||batch!=1)))
         throw std::runtime_error("Inconsistent or missing -eon_outer option");
     if(!enabled) return;
 #ifdef EON_OUTER_KSP_AVAILABLE
+    if(stream&&(!packed||trim))
+        throw std::runtime_error("-eon_outer_stream requires -eon_outer_spmv and excludes -eon_outer_trim");
     if(((trim||reuse)&&!packed)||(block_qr&&batch==1)||(single&&batch!=1))
         throw std::runtime_error("Outer trim and reuse need packed SpMV, block QR needs batch 2 or 4, single reduction needs batch 1");
     if(!lo[count-1]||restart<2||restart>512||(batch!=1&&batch!=2&&batch!=4)||batch>restart)
@@ -489,7 +492,7 @@ void configure_outer_fgmres(KSP ksp,bool eligible) {
     EONSIM_PETSC(KSPSetPCSide(ksp,PC_RIGHT));
     EONSIM_PETSC(KSPSetNormType(ksp,KSP_NORM_UNPRECONDITIONED));
     state(ksp).opt={static_cast<int>(batch),static_cast<int>(restart),bool(single),bool(packed),
-                    bool(adaptive),bool(report),bool(block_qr),bool(trim),bool(reuse)};
+                    bool(adaptive),bool(report),bool(block_qr),bool(trim),bool(reuse),bool(stream)};
 #else
     throw std::runtime_error("Outer Arnoldi requires real double PETSc 3.23+ with solver extension headers");
 #endif
