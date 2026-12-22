@@ -4,11 +4,11 @@
 #include <petscsf.h>
 #include <algorithm>
 #include <cmath>
-#include <map>
 #include <iomanip>
-#include <set>
 #include <limits>
+#include <map>
 #include <numeric>
+#include <set>
 #include <sstream>
 #include <stdexcept>
 namespace eonsim {
@@ -214,13 +214,19 @@ FluidBoundaryPlan prepare_vector_boundaries(MPI_Comm comm,const MeshPartition& m
     std::map<int,std::vector<std::size_t>> lookup;
     for(std::size_t i=0;i<boundaries.size();++i) lookup[boundaries[i].tag].push_back(i);
     std::vector<int> seen(boundaries.size(),0),all(seen.size());
-    std::map<double,std::size_t> ramps;
+    std::map<double,int> ramps;
     if(gauge||mean_pressure) for(const auto& b:boundaries) if(b.type==FluidBoundary::Type::velocity)
-        ramps.emplace(transient?b.ramp_time:0,ramps.size());
-    // Each closed domain has its own constant pressure test function.
-    if(count&&ramps.size()>std::numeric_limits<int>::max()/3/count)
-        throw std::runtime_error("Too many fluid domains and boundary ramps");
-    std::vector<long double> local(3*count*ramps.size(),0),global(local.size());
+        ramps.emplace(transient?b.ramp_time:0,0);
+    std::vector<double> ramp_times;
+    for(auto& [time,index]:ramps) {
+        index=static_cast<int>(ramp_times.size());
+        ramp_times.push_back(time);
+    }
+    // A single domain or a single ramp already has a compact global numbering.
+    // For multiple domains with different ramps, only store actual contributions.
+    const bool sparse=count>1&&ramps.size()>1;
+    std::map<DomainKey,std::array<long double,3>> contributions;
+    std::vector<long double> local(sparse?0:3*count*ramps.size(),0);
     collective::local_stage(comm,"Vector boundary preparation",[&] {
         visit_mechanics_faces(mesh,[&](const auto& face,const auto& rule) {
             const auto matches=lookup.find(face.physical_tag);
@@ -240,11 +246,12 @@ FluidBoundaryPlan prepare_vector_boundaries(MPI_Comm comm,const MeshPartition& m
                 const auto domain=domains.node[face.nodes[a]];
                 const auto b=merged_boundary(mesh,face.nodes[a],boundaries,lookup,transient,true);
                 for(int c=0;c<3;++c) if(b.fixed[c]) {
-                    const auto offset=3*(domain*ramps.size()+ramps.at(transient?b.ramp[c]:0));
+                    const auto ramp=ramps.at(transient?b.ramp[c]:0);
+                    auto* sums=sparse?contributions[{domain,ramp}].data():local.data()+3*(domain*ramps.size()+ramp);
                     const long double weight=moment.outward[c],flux=weight*b.value[c];
-                    local[offset]+=flux;
-                    local[offset+1]+=std::abs(flux);
-                    local[offset+2]+=std::abs(weight)*b.roundoff[c];
+                    sums[0]+=flux;
+                    sums[1]+=std::abs(flux);
+                    sums[2]+=std::abs(weight)*b.roundoff[c];
                 }
             }
             for(auto index:matches->second) {
@@ -296,21 +303,34 @@ FluidBoundaryPlan prepare_vector_boundaries(MPI_Comm comm,const MeshPartition& m
     }
     if(mean_pressure&&std::all_of(domains.open.begin(),domains.open.end(),[](int v){return v!=0;}))
         throw std::runtime_error("Pressure gauge conflicts with free normal boundary");
-    if(!local.empty())
-        collective::check(comm,MPI_Allreduce(local.data(),global.data(),static_cast<int>(global.size()),MPI_LONG_DOUBLE,MPI_SUM,comm));
     for(std::size_t d=0;d<count;++d) if(!domains.open[d]) {
         if(!mean_pressure&&!point_count[d])
             throw std::runtime_error("Closed normal-velocity boundary requires pressure_gauge or pressure_normalization: mean (domain_min_node="+std::to_string(domains.minimum[d])+")");
-        for(const auto& [ramp,index]:ramps) {
-            const auto offset=3*(d*ramps.size()+index);
-            const auto net=global[offset],magnitude=global[offset+1],roundoff=global[offset+2];
-            if(!std::isfinite(net)||!std::isfinite(magnitude)||!std::isfinite(roundoff)||
-               std::abs(net)>1e-11L*magnitude+roundoff) {
-                std::ostringstream reason;
-                reason<<"Incompatible prescribed net boundary flux: ramp_time="<<ramp
-                      <<" net_flux="<<net<<" sum_abs_flux="<<magnitude<<" domain_min_node="<<domains.minimum[d];
-                throw std::runtime_error(reason.str());
-            }
+    }
+    std::vector<DomainKey> keys;
+    if(sparse) {
+        for(const auto& entry:contributions)if(!domains.open[entry.first[0]])keys.push_back(entry.first);
+        keys=global_keys(comm,keys);
+        local.resize(3*keys.size());
+        for(std::size_t k=0;k<keys.size();++k) {
+            const auto it=contributions.find(keys[k]);
+            if(it!=contributions.end())std::copy_n(it->second.data(),3,local.data()+3*k);
+        }
+    }
+    if(local.size()>std::numeric_limits<int>::max())throw std::runtime_error("Too many fluid boundary fluxes for MPI");
+    if(!local.empty())
+        collective::check(comm,MPI_Allreduce(MPI_IN_PLACE,local.data(),static_cast<int>(local.size()),MPI_LONG_DOUBLE,MPI_SUM,comm));
+    for(std::size_t k=0;k<local.size()/3;++k) {
+        const auto d=sparse?keys[k][0]:k/ramps.size();
+        const auto ramp=sparse?keys[k][1]:k%ramps.size();
+        if(domains.open[d])continue;
+        const auto net=local[3*k],magnitude=local[3*k+1],roundoff=local[3*k+2];
+        if(!std::isfinite(net)||!std::isfinite(magnitude)||!std::isfinite(roundoff)||
+           std::abs(net)>1e-11L*magnitude+roundoff) {
+            std::ostringstream reason;
+            reason<<"Incompatible prescribed net boundary flux: ramp_time="<<ramp_times[ramp]
+                  <<" net_flux="<<net<<" sum_abs_flux="<<magnitude<<" domain_min_node="<<domains.minimum[d];
+            throw std::runtime_error(reason.str());
         }
     }
     if(mean_pressure) for(std::size_t n=0;n<mesh.owned_nodes;++n) {

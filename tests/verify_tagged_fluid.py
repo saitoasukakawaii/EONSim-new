@@ -287,7 +287,7 @@ for ranks in (1,2):
 
 # The boxes share all physical tags, but no nodes. Different cell counts put
 # the larger box on both ranks. Different lengths expose a global mean shift.
-def write_chambers(path):
+def write_chambers(path, separate_tags=False):
     nodes, elements = [], []
     for n, start, width in ((1, 0, 1), (2, 2, 2)):
         write_mesh(path, n, id_offset=101*n)
@@ -296,6 +296,11 @@ def write_chambers(path):
             node, x, y, z = row.split()
             nodes.append(f'{node} {start+width*float(x)} {y} {z}')
         for row in rows[rows.index('$Elements')+2:rows.index('$EndElements')]:
+            if separate_tags and n == 2:
+                fields = row.split()
+                if fields[1] == '2':
+                    fields[3] = fields[4] = str(10+int(fields[3]))
+                    row = ' '.join(fields)
             elements.append(f'{len(elements)+1} {row.split(maxsplit=1)[1]}')
     path.write_text('\n'.join([*rows[:rows.index('$Nodes')+1], str(len(nodes)), *nodes, '$EndNodes',
                                '$Elements', str(len(elements)), *elements, '$EndElements', '']))
@@ -374,6 +379,25 @@ for ranks in (1, 2):
     text = run(solve + ['-fluid_boundary_history', '-restart', saved, '-output', resumed])
     check_chamber_report(text, 2, (2,))
     compare(state, values(resumed, ranks, reactions=True))
+
+# Distinct ramp inventories on the two boxes. In the second box alone,
+# delaying the right face breaks compatibility even though the final flux is zero.
+separate = a.work/'separate.msh'
+write_chambers(separate, separate_tags=True)
+schedule = copy.deepcopy(boxes)
+schedule['mesh'] = str(separate.resolve())
+conditions = schedule['fluid']['boundaries'] = [
+    dict(tag=offset+t, type='velocity', components=[(t-1)//2], value=[1, 0, 0], ramp_time=ramp)
+    for offset, ramp in ((0, .1), (10, .2)) for t in range(1, 7)]
+steady_ramps = case_file('separate_ramps', schedule)
+conditions[7]['ramp_time'] = .3
+delayed = case_file('separate_delayed', schedule)
+parts = a.work/'separate_parts'
+run([a.executable, '-case', steady_ramps, '-prepare', parts, '-parts', 2])
+for command in ([a.executable], [a.mpiexec, '-n', 2, a.executable, '-partition', parts]):
+    run(command + ['-case', steady_ramps, '-inspect'])
+    error = run(command + ['-case', delayed, '-inspect'], 'Incompatible prescribed net boundary flux')
+    assert 'domain_min_node=202' in error and 'ramp_time=0.2 ' in error and 'net_flux=-1 ' in error
 
 # Only the apex x velocity is free. Its shape function is z. The side
 # moments of z*n_x cancel (-1/6 against 16 times +1/96). Subdivide the edge
