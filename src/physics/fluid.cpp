@@ -574,6 +574,8 @@ FluidResult solve_fluid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
             plan.owned_graph_entries+=layout.diagonal[i]+layout.off_diagonal[i];
         if(f.mean_pressure) plan.gauge="mean";
         else if(f.pressure_gauge||(!tagged&&!f.traction_outlet)) plan.gauge="point";
+        plan.fluid_domains=tagged?domains.minimum.size():1;
+        plan.closed_fluid_domains=tagged?std::count(domains.open.begin(),domains.open.end(),0):!f.traction_outlet;
         plan.preconditioner=config.solver.pc_recipe.empty()?"LU default, PETSc options apply at solve":config.solver.pc_recipe;
         if(transient) {
             plan.time_scheme=alpha?"generalized_alpha":bdf2?"bdf2":"be";

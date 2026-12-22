@@ -13,7 +13,8 @@ namespace eonsim {
 namespace {
 // Pressure is continuous across shared nodes, including material and rank
 // interfaces. Collapse local cells first, then propagate only across the halo.
-FluidDomains fluid_domains(MPI_Comm comm,const MeshPartition& mesh) {
+using NodeHalo=PetscOwner<PetscSF,PetscSFDestroy>;
+FluidDomains fluid_domains(MPI_Comm comm,const MeshPartition& mesh,NodeHalo& halo) {
     FluidDomains result;
     auto& parent=result.node;
     parent.resize(mesh.nodes.size());
@@ -43,7 +44,6 @@ FluidDomains fluid_domains(MPI_Comm comm,const MeshPartition& mesh) {
     if(mesh.ranks>1) {
         // Keep original 64-bit IDs exact, even when PETSc uses 32-bit indices.
         PetscOwner<PetscLayout,PetscLayoutDestroy> layout;
-        PetscOwner<PetscSF,PetscSFDestroy> halo;
         EONSIM_PETSC(PetscLayoutCreateFromSizes(comm,mesh.owned_nodes,mesh.global_nodes,1,layout.put()));
         EONSIM_PETSC(PetscSFCreate(comm,halo.put()));
         std::vector<PetscInt> ghosts(mesh.algebra_ids.begin()+mesh.owned_nodes,mesh.algebra_ids.end());
@@ -79,9 +79,49 @@ FluidDomains fluid_domains(MPI_Comm comm,const MeshPartition& mesh) {
     ids.resize(offsets.back());
     collective::check(comm,MPI_Allgatherv(owned.data(),count,MPI_INT64_T,ids.data(),counts.data(),offsets.data(),MPI_INT64_T,comm));
     std::sort(ids.begin(),ids.end());
-    for(std::size_t i=0;i<labels.size();++i)
-        parent[i]=std::lower_bound(ids.begin(),ids.end(),labels[i])-ids.begin();
+    collective::local_stage(comm,"Fluid domain numbering",[&] {
+        if(std::adjacent_find(ids.begin(),ids.end())!=ids.end())
+            throw std::runtime_error("Duplicate fluid domain representative");
+        for(std::size_t i=0;i<labels.size();++i) {
+            const auto it=std::lower_bound(ids.begin(),ids.end(),labels[i]);
+            if(it==ids.end()||*it!=labels[i])throw std::runtime_error("Missing fluid domain representative");
+            parent[i]=it-ids.begin();
+        }
+    });
     return result;
+}
+
+// A constant pressure acts on a free velocity row through the assembled
+// integral of N_a n_c. Opposite contributions may cancel even across ranks.
+void classify_domains(MPI_Comm comm,const MeshPartition& mesh,PetscSF halo,
+                      const std::vector<BoundaryMoment>& moments,
+                      const std::vector<Space3::Vector<bool>>& fixed,FluidDomains& domains) {
+    std::vector<int> open(domains.minimum.size());
+    std::vector<double> projected(mesh.nodes.size()),scale(mesh.nodes.size());
+    const auto sum_on_owner=[&](std::vector<double>& values) {
+        if(!halo)return;
+        const auto* leaf=values.size()==mesh.owned_nodes?nullptr:values.data()+mesh.owned_nodes;
+        EONSIM_PETSC(PetscSFReduceBegin(halo,MPI_DOUBLE,leaf,values.data(),MPI_SUM));
+        EONSIM_PETSC(PetscSFReduceEnd(halo,MPI_DOUBLE,leaf,values.data(),MPI_SUM));
+    };
+    constexpr double tol=128*std::numeric_limits<double>::epsilon();
+    for(int c=0;c<Space3::dimension;++c) {
+        std::fill(projected.begin(),projected.end(),0.);
+        std::fill(scale.begin(),scale.end(),0.);
+        for(const auto& m:moments) {
+            // Ignore roundoff on a tangential face without masking a smaller
+            // adjacent opening at the same node.
+            if(std::abs(m.outward[c])<=tol*m.weight)continue;
+            projected[m.node]+=m.outward[c];
+            scale[m.node]+=std::abs(m.outward[c]);
+        }
+        sum_on_owner(projected);
+        sum_on_owner(scale);
+        for(std::size_t n=0;n<mesh.owned_nodes;++n)
+            if(!fixed[n][c]&&std::abs(projected[n])>tol*scale[n])open[domains.node[n]]=1;
+    }
+    domains.open.resize(open.size());
+    collective::check(comm,MPI_Allreduce(open.data(),domains.open.data(),open.size(),MPI_INT,MPI_MAX,comm));
 }
 
 Point evaluate(const FluidBoundary& b,const Point& x,Point* roundoff=nullptr) {
@@ -133,9 +173,14 @@ FluidBoundaryPlan prepare_vector_boundaries(MPI_Comm comm,const MeshPartition& m
 {
     FluidBoundaryPlan plan;
     auto& domains=plan.domains;
-    if(stride==FlowNode::components)domains=fluid_domains(comm,mesh);
+    NodeHalo halo;
+    std::vector<Space3::Vector<bool>> fixed;
+    if(stride==FlowNode::components) {
+        domains=fluid_domains(comm,mesh,halo);
+        fixed.resize(mesh.owned_nodes);
+    }
     const auto count=domains.minimum.size();
-    std::vector<int> open(count),points(count),point_count(count);
+    std::vector<int> points(count),point_count(count);
     std::map<int,std::vector<std::size_t>> lookup;
     for(std::size_t i=0;i<boundaries.size();++i) lookup[boundaries[i].tag].push_back(i);
     std::vector<int> seen(boundaries.size(),0),all(seen.size());
@@ -161,20 +206,15 @@ FluidBoundaryPlan prepare_vector_boundaries(MPI_Comm comm,const MeshPartition& m
                     for(int c=0;c<3;++c)moment.outward[c]+=w*q.normal[c];
                 }
                 plan.moments.push_back(moment);
-                if(stride!=FlowNode::components)continue;
+                if(ramps.empty())continue;
                 const auto domain=domains.node[face.nodes[a]];
                 const auto b=merged_boundary(mesh,face.nodes[a],boundaries,lookup,transient,true);
-                for(int c=0;c<3;++c) {
-                    if(!b.fixed[c]) {
-                        for(const auto& q:rule)
-                            if(std::abs(q.normal[c])>128*std::numeric_limits<double>::epsilon())open[domain]=1;
-                    } else if(gauge||mean_pressure) {
-                        const auto offset=3*(domain*ramps.size()+ramps.at(transient?b.ramp[c]:0));
-                        const long double weight=moment.outward[c],flux=weight*b.value[c];
-                        local[offset]+=flux;
-                        local[offset+1]+=std::abs(flux);
-                        local[offset+2]+=std::abs(weight)*b.roundoff[c];
-                    }
+                for(int c=0;c<3;++c) if(b.fixed[c]) {
+                    const auto offset=3*(domain*ramps.size()+ramps.at(transient?b.ramp[c]:0));
+                    const long double weight=moment.outward[c],flux=weight*b.value[c];
+                    local[offset]+=flux;
+                    local[offset+1]+=std::abs(flux);
+                    local[offset+2]+=std::abs(weight)*b.roundoff[c];
                 }
             }
             for(auto index:matches->second) {
@@ -204,6 +244,7 @@ FluidBoundaryPlan prepare_vector_boundaries(MPI_Comm comm,const MeshPartition& m
         });
         for(std::size_t n=0;n<mesh.owned_nodes;++n) {
             const auto b=merged_boundary(mesh,n,boundaries,lookup,transient,stride==FlowNode::components);
+            if(stride==FlowNode::components)fixed[n]=b.fixed;
             for(int c=0;c<Space3::dimension;++c) if(b.fixed[c])
                 plan.constraints.push_back({layout.local_to_global[stride*n+c],b.value[c],b.ramp[c]});
             if(gauge&&mesh.nodes[n].global_id==gauge->node) {
@@ -215,8 +256,7 @@ FluidBoundaryPlan prepare_vector_boundaries(MPI_Comm comm,const MeshPartition& m
     MPI_Allreduce(seen.data(),all.data(),static_cast<int>(all.size()),MPI_INT,MPI_MAX,comm);
     for(std::size_t i=0;i<all.size();++i) if(!all[i]) throw std::runtime_error("Configured boundary tag not found: "+std::to_string(boundaries[i].tag));
     if(stride!=FlowNode::components)return plan;
-    domains.open.resize(count);
-    collective::check(comm,MPI_Allreduce(open.data(),domains.open.data(),count,MPI_INT,MPI_MAX,comm));
+    classify_domains(comm,mesh,halo.get(),plan.moments,fixed,domains);
     if(gauge) {
         collective::check(comm,MPI_Allreduce(points.data(),point_count.data(),count,MPI_INT,MPI_SUM,comm));
         if(std::accumulate(point_count.begin(),point_count.end(),0)!=1)
@@ -254,7 +294,8 @@ FluidBoundaryPlan prepare_fluid_boundaries(MPI_Comm comm,const MeshPartition& me
     const AlgebraLayout& layout,const FluidConfig& config)
 {
     if(config.boundaries.empty()) {
-        if(fluid_domains(comm,mesh).minimum.size()!=1)
+        NodeHalo halo;
+        if(fluid_domains(comm,mesh,halo).minimum.size()!=1)
             throw std::runtime_error("Channel requires a single connected fluid domain");
         return {};
     }

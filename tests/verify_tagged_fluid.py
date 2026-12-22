@@ -31,7 +31,8 @@ base['fluid']['boundaries'][1] = dict(tag=TAGS[1], type='traction',
 def run(args, error=None):
     r = subprocess.run([str(x) for x in args], text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=50)
     if error is None:
-        if r.returncode or 'status=success' not in r.stdout: raise RuntimeError(r.stdout)
+        status = 'status=validated' if '-inspect' in args else 'status=success'
+        if r.returncode or status not in r.stdout: raise RuntimeError(r.stdout)
     elif r.returncode == 0 or error not in r.stdout:
         raise RuntimeError(f'Expected {error}:\n{r.stdout}')
     return r.stdout
@@ -39,7 +40,7 @@ def run(args, error=None):
 def case_file(name, config):
     path = a.work/f'{name}.yaml'; path.write_text(json.dumps(config, indent=2).replace('Infinity', '.inf')); return path
 
-def values(path, ranks):
+def values(path, ranks, reactions=False):
     owned = {}; ghosts = []
     for rank in range(ranks):
         target = path if ranks == 1 else path.with_name(f'{path.stem}_rank{rank}.vtu')
@@ -48,6 +49,8 @@ def values(path, ranks):
         coordinates = list(map(float, root.find('.//Points/DataArray').text.split()))
         for i, node in enumerate(data['mesh_node_id']):
             state = [float(v) for v in data['velocity'][3*i:3*i+3]] + [float(data['pressure'][i])]
+            if reactions:
+                state.extend(map(float, data['momentum_residual'][3*i:3*i+3]))
             item = (state, coordinates[3*i:3*i+3])
             if int(data['owner'][i]) == rank:
                 assert int(node) not in owned; owned[int(node)] = item
@@ -315,14 +318,61 @@ parts = a.work/'chambers_parts'
 run([a.executable, '-case', balanced, '-prepare', parts, '-parts', 2])
 for ranks in (1, 2):
     command = [a.executable] if ranks == 1 else [a.mpiexec, '-n', 2, a.executable, '-partition', parts]
-    run(command + ['-case', unbalanced, '-inspect'], 'Incompatible prescribed net boundary flux')
+    failure = run(command + ['-case', unbalanced, '-inspect'], 'Incompatible prescribed net boundary flux')
+    assert 'domain_min_node=101' in failure and 'net_flux=3 ' in failure
     run(command + ['-case', one_gauge, '-inspect'], 'pressure_normalization')
+    report = run(command + ['-case', balanced, '-inspect'])
+    plan = json.loads(next(line.split('=', 1)[1] for line in report.splitlines() if line.startswith('problem_plan=')))
+    assert plan['fluid_domains'] == plan['closed_fluid_domains'] == 2
+    assert plan['constraints'] == 3 * 34 + 2 and plan['gauge'] == 'mean'
     out = a.work/f'chambers{ranks}.vtu'
     run(command + ['-case', balanced, '-output', out])
-    state = values(out, ranks)
+    state = values(out, ranks, reactions=True)
     assert len(state) == 35
     # Uniform acceleration gives dp/dx = -2. Each box has its own zero mean.
     for v, (x, _, _) in state.values():
         center = .5 if x < 2 else 3.
         assert max(abs(u-w) for u, w in zip(v, [.2, 0, 0, 2*(center-x)])) < 2e-9, (ranks, x, v)
+    # For the test field (0,y,0) the reaction work equals -integral p in each box.
+    for left in (True, False):
+        work = sum(y*v[5] for v, (x, y, _) in state.values() if (x < 2) == left)
+        assert abs(work) < 2e-9, (ranks, left, work)
+    saved = a.work/f'chambers-checkpoint{ranks}'
+    run(command + ['-case', balanced, '-checkpoint', saved, '-stop_after', 1, '-output', a.work/'partial.vtu'])
+    resumed = a.work/f'chambers-resumed{ranks}.vtu'
+    run(command + ['-case', balanced, '-restart', saved, '-output', resumed])
+    compare(state, values(resumed, ranks, reactions=True))
+
+# Only the apex x velocity is free. Its shape function is z. The side
+# moments of z*n_x cancel (-1/6 against 16 times +1/96). Subdivide the edge
+# opposite the vertical axis so both ranks contribute to the same row.
+apex_mesh = a.work/'apex.msh'
+pieces = 16
+nodes = ['1 0 0 0', '2 0 0 1'] + [f'{3+i} {1-i/pieces} {i/pieces} 0' for i in range(pieces+1)]
+cells = ['2 2 2 2 1 3 2', f'2 2 2 2 {3+pieces} 1 2']
+for i in range(3, 3+pieces):
+    cells.extend([f'2 2 1 1 1 {i+1} {i}', f'2 2 2 2 {i} {i+1} 2', f'4 2 10 1 1 {i} {i+1} 2'])
+apex_mesh.write_text('\n'.join(['$MeshFormat', '2.2 0 8', '$EndMeshFormat', '$Nodes', str(len(nodes)),
+                                *nodes, '$EndNodes', '$Elements', str(len(cells)),
+                                *(f'{k} {row}' for k, row in enumerate(cells, 1)), '$EndElements', '']))
+apex_out = a.work/'apex.vtu'
+apex = dict(mesh=str(apex_mesh.resolve()), output=str(apex_out.resolve()),
+            fluid=dict(mode='stokes', boundaries=[
+                dict(tag=1, type='velocity', value=[.2, 0, 0]),
+                dict(tag=2, type='velocity', components=[1, 2], value=[0, 0, 0])]))
+missing = case_file('apex_missing_gauge', apex)
+apex['fluid']['pressure_normalization'] = 'mean'
+normalized = case_file('apex_mean', apex)
+parts = a.work/'apex-parts'
+run([a.executable, '-case', normalized, '-prepare', parts, '-parts', 2])
+for ranks in (1, 2):
+    command = [a.executable] if ranks == 1 else [a.mpiexec, '-n', 2, a.executable, '-partition', parts]
+    run(command + ['-case', missing, '-inspect'], 'Closed normal-velocity boundary requires')
+    run(command + ['-case', normalized])
+    if ranks == 2:
+        for rank in range(ranks):
+            piece = ET.parse(a.work/f'apex_rank{rank}.vtu').find('.//Piece')
+            assert int(piece.get('NumberOfCells')) > 0
+    for state, _ in values(apex_out, ranks).values():
+        assert max(abs(v-w) for v, w in zip(state, [.2, 0, 0, 0])) < 2e-9, state
 print('tagged fluid verification passed')

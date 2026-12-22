@@ -109,18 +109,21 @@ def hex_chambers(args, root):
         run([*cmd, "-inspect"], "Closed normal-velocity boundary")
         configure(pressure_gauge=dict(node=1, value=0))
         run([*cmd, "-inspect"], "Pressure gauge conflicts with free normal boundary")
-        configure(pressure_normalization="mean")
-        output = root/f"chambers-{ranks}.vtu"
-        run([*cmd, "-output", output])
-        fields = read_output(output, ranks, counts+counts, 2*len(nodes))
-        for node, row in fields.items():
-            pressure = 2. if node <= len(nodes) else 0.
-            if math.dist(row[1:5], (0., 0., 0., pressure)) > 2e-9:
-                raise AssertionError((ranks, node, row))
-        if ranks == 1:
-            reference = fields
-        else:
-            compare(fields, reference)
+    for name, datum, gauge in (("mean", 0., dict(pressure_normalization="mean")),
+                               ("point", 3., dict(pressure_gauge=dict(node=len(nodes)+1, value=3.)))):
+        configure(**gauge)
+        for ranks, cmd in ((1, base), (2, [*mpi, "-case", case])):
+            output = root/f"chambers-{name}-{ranks}.vtu"
+            run([*cmd, "-output", output])
+            fields = read_output(output, ranks, counts+counts, 2*len(nodes))
+            for node, row in fields.items():
+                pressure = 2. if node <= len(nodes) else datum
+                if math.dist(row[1:5], (0., 0., 0., pressure)) > 2e-9:
+                    raise AssertionError((ranks, node, row))
+            if ranks == 1:
+                reference = fields
+            else:
+                compare(fields, reference)
 
 
 def main():
