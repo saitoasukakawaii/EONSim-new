@@ -62,10 +62,7 @@ void verify_factored_tangent() {
                     +mu*((i==k && j==l)+(i==l && j==k));
         } else {
             if(is_split_nhk(law)) m=split_nhk_from_displacement_gradient(h,p.young,nu,law);
-            else {
-                for(int i=0;i<3;++i) h[4*i]+=1.;
-                m=neo_hookean(h,p.young,nu);
-            }
+            else m=neo_hookean_from_displacement_gradient(h,p.young,nu);
             if(e.strain_energy!=g.volume*m.energy) throw std::runtime_error("Solid energy changed");
         }
         for(int a=0;a<4;++a) for(int b=0;b<4;++b) for(int i=0;i<3;++i) for(int k=0;k<3;++k) {

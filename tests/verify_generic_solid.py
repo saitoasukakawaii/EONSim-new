@@ -156,7 +156,7 @@ def check_supports(args, work, case, parts):
         for ranks in (1, 2):
             cmd = [args.executable, "-case", trial]
             if ranks == 2:
-                cmd = [args.mpiexec, "-n", 2, *cmd, "-partition", partition]
+                cmd = [args.mpiexec, "-n", "2", *cmd, "-partition", partition]
             failed = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                     text=True, timeout=45)
             if not failed.returncode or f"rigid-body constraint rank {rank}/6" not in failed.stdout:
