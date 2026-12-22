@@ -1,5 +1,9 @@
 # EONSim Codex Development Progress
 
+## 2026-12-22 | 独立固体分级加载与随动压力
+
+在 #216 合入的 `a64af82` 上，`e6b9bc5` 和 `3b15166` 完成比例加载回退、当前面压力、四类体单元的精确切线向量积和末态单元场。17 项 Release 选测通过。见[运行入口](../../README.md#独立固体求解与应力输出)和[验证记录](CODEX_SESSION_LOG.md#2026-12-22--独立固体分级加载与随动压力)。
+
 ## 2026-12-22 | 三维被动固体材料
 
 `b6371f6`、`a09ed5b`、`3647726` 接入两种 StVK、Mooney–Rivlin、两种 HGO、Guccione 和两种 HO。独立固体、分区与弹性 FSI 共用输入。九项不同的 Release 选测通过，包含 HGO 分区重启和两进程 HGO-ma FSI。HO 的平滑导数与 svFSI 原版有差异。见[材料表](../../README.md#三维固体材料)和[验证记录](CODEX_SESSION_LOG.md#2026-12-22--三维被动固体材料)。
