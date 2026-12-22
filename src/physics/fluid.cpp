@@ -602,7 +602,14 @@ FluidResult solve_fluid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
         if(transient) {
             plan.time_scheme=alpha?"generalized_alpha":bdf2?"bdf2":"be";
             plan.restart_supported=true;
-            plan.restart_signature=std::to_string(signature);
+            // Checkpoints validate a separate signature on each rank. Report
+            // them in rank order without changing the on-disk format.
+            std::vector<std::uint64_t> signatures(mesh.rank==0?mesh.ranks:0);
+            collective::check(comm,MPI_Gather(&signature,1,MPI_UINT64_T,signatures.data(),1,MPI_UINT64_T,0,comm));
+            for(auto value:signatures) {
+                if(!plan.restart_signature.empty())plan.restart_signature+=",";
+                plan.restart_signature+=std::to_string(value);
+            }
             plan.evaluation_time=clock.time;
             plan.events=config.time_control.events;
         }

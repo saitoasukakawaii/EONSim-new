@@ -1,4 +1,5 @@
-"""Velocity uniqueness in two disconnected, translated Hex8 domains."""
+"""Velocity uniqueness and restart identity in two translated Hex8 domains."""
+import json
 
 
 def check_fluid_rigid_modes(a, run, case_file):
@@ -38,3 +39,24 @@ def check_fluid_rigid_modes(a, run, case_file):
             run(prefix + ['-case', path, '-inspect'], f'domain_min_node=9 rigid_mode_rank={rank}/6')
         for path in (anchored, inertial):
             run(prefix + ['-case', path, '-inspect'])
+
+    # Only one partition sees the changed face IDs. The transient plan
+    # must distinguish both partitions, including the non-root one.
+    def signature(parts):
+        log = run([a.mpiexec,'-n',2,a.executable,'-partition',parts,'-case',inertial,'-inspect'])
+        plan = json.loads(next(line.split('=',1)[1] for line in log.splitlines() if line.startswith('problem_plan=')))
+        values = plan['restart_signature'].split(',')
+        assert len(values) == 2 and all(v.isdecimal() for v in values)
+        return values
+    original = signature(parts)
+    changed = a.work/'renumbered.msh'
+    lines = mesh.read_text().splitlines()
+    for i in range(lines.index('$Elements')+2,lines.index('$EndElements')):
+        row = lines[i].split()
+        if row[1]=='3' and row[3]!='1':
+            row[0] = str(int(row[0])+500)
+            lines[i] = ' '.join(row)
+    changed.write_text('\n'.join(lines)+'\n')
+    alternate = a.work/'renumbered_parts'
+    run([a.executable,'-case',inertial,'-mesh',changed,'-prepare',alternate,'-parts',2])
+    assert sum(x!=y for x,y in zip(original,signature(alternate))) == 1
