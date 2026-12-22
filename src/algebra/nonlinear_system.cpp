@@ -124,6 +124,85 @@ void NonlinearSystem::set_residual_coo(const std::vector<PetscInt>& rows)
     prepare_residual_coo(residual_.get(),residual_coo_rows_,residual_coo_vectors_);
     residual_coo_enabled_=true;
 }
+NonlinearResult NonlinearSystem::solve_blocks(const SolverConfig& config,
+    const std::vector<double>& initial,const std::vector<PetscInt>& constraints,
+    const std::vector<double>& prescribed,const std::function<void(const std::vector<double>&,Vec,Mat)>& assemble,
+    const BlockIteration& iteration)
+{
+    if(solving_) throw std::runtime_error("NonlinearSystem is not reentrant");
+    solving_=true; solve_started_=true;
+    struct Scope { bool& active; ~Scope() { active=false; } } scope{solving_};
+    workspace_.reset();
+    const auto& l=layout_;
+    const auto comm=communicator_;
+    int invalid=initial.size()!=l.local_to_global.size()||constraints.size()!=prescribed.size()||
+        !iteration.advance||(iteration.project&&!l.fields.count(iteration.projected_field)),any=0;
+    if(MPI_Allreduce(&invalid,&any,1,MPI_INT,MPI_MAX,comm)!=MPI_SUCCESS||any)
+        throw std::runtime_error("Invalid block iteration or state layout");
+    FieldAcceptance acceptance(comm,l,config,constraints);
+    std::vector<double> state,direction;
+    Context context{comm,l,constraints,prescribed,assemble,acceptance,scratch_.get(),local_trial_,
+        coo_enabled_?&coo_values_:nullptr,residual_coo_enabled_?&residual_coo_rows_:nullptr,
+        residual_coo_enabled_?&residual_coo_values_:nullptr,residual_coo_vectors_,state,direction,{}};
+    context.progress=config.progress;
+    Vec x=solution_.get(),r=residual_.get();
+    Mat j=matrix_.get();
+    PetscScalar* a;
+    EONSIM_PETSC(VecGetArray(x,&a));
+    std::copy_n(initial.begin(),l.owned,a);
+    for(std::size_t i=0;i<constraints.size();++i) a[constraints[i]-l.begin]=prescribed[i];
+    EONSIM_PETSC(VecRestoreArray(x,&a));
+    NonlinearResult result;
+    for(;;) {
+        context.evaluate(x,r,j,false);
+        context.apply_constraints(r,nullptr);
+        acceptance.measure(r,result.iterations==0);
+        EONSIM_PETSC(VecNorm(r,NORM_2,&result.residual_norm));
+        if(!std::isfinite(result.residual_norm)) throw StepRejected("Nonfinite block residual");
+        if(config.progress) config.progress->iteration(result.iterations,result.residual_norm);
+        const bool ready=std::all_of(acceptance.values.begin(),acceptance.values.end(),[&](const auto& f){
+            return (iteration.project&&f.name==iteration.projected_field)||accepted(f);
+        });
+        if(ready&&!iteration.project) break;
+        // The physical lift is already in x. Every block solves for a
+        // homogeneous increment, including at off-rank constrained columns.
+        if(acceptance.has_constraints)
+            EONSIM_PETSC(MatZeroRowsColumns(j,constraints.size(),constraints.data(),1.,nullptr,nullptr));
+        if(ready) {
+            result.linear_iterations+=iteration.project(j,r,x,local_trial_);
+            acceptance.measure(r);
+            EONSIM_PETSC(VecNorm(r,NORM_2,&result.residual_norm));
+            if(!acceptance.passes()||!std::isfinite(result.residual_norm))
+                throw StepRejected("Projection equation failed field acceptance");
+            break;
+        }
+        if(result.iterations>=config.maximum_iterations) {
+            acceptance.report(std::cout);
+            throw StepRejected("Block iteration limit reached before field convergence");
+        }
+        result.linear_iterations+=iteration.advance(j,r,x,local_trial_);
+        ++result.iterations;
+    }
+    // Report actual reactions even for fractional steps, where the final
+    // unsplit residual measures the splitting defect, not solver convergence.
+    context.evaluate(x,r,nullptr,false);
+    local_values(r,result.raw_residual);
+    context.apply_constraints(r,nullptr);
+    EONSIM_PETSC(VecNorm(r,NORM_2,&result.unsplit_residual_norm));
+    if(!std::isfinite(result.unsplit_residual_norm)) throw StepRejected("Nonfinite final block residual");
+    if(!iteration.project) {
+        acceptance.measure(r);
+        if(!acceptance.passes()) throw StepRejected("Final block residual failed field acceptance");
+        result.residual_norm=result.unsplit_residual_norm;
+    }
+    if(!config.table_interval&&!config.fields.empty()) acceptance.report(std::cout);
+    if(config.progress&&config.progress->file()) acceptance.report(*config.progress->file());
+    result.field_residuals=acceptance.values;
+    result.values=context.values;
+    result.jacobian_assemblies=context.jacobian_assemblies;
+    return result;
+}
+
 NonlinearResult NonlinearSystem::solve(const SolverConfig& config,
     const std::vector<double>& initial,const std::vector<PetscInt>& constraints,
     const std::vector<double>& prescribed,const std::function<void(const std::vector<double>&,Vec,Mat)>& assemble,
