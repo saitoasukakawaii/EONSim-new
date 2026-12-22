@@ -1,5 +1,6 @@
 #pragma once
 #include "pc_internal.hpp"
+#include "trace_model.hpp"
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -11,6 +12,7 @@ namespace eonsim::pc_detail {
 struct TraceResponse {
     using Handle=std::shared_ptr<TraceResponse>;
     using Vector=PetscOwner<Vec,VecDestroy>;
+    std::unique_ptr<TraceModel> model;
     MPI_Comm comm=MPI_COMM_NULL;
     bool coarse=false,report=false,active=false,prepared=false;
     PetscReal impedance=1.;
@@ -33,12 +35,14 @@ struct TraceResponse {
         ok&=!PetscOptionsGetReal(nullptr,nullptr,"-pc_trace_impedance",&factor,&scale_set);
         ok&=!PetscOptionsGetBool(nullptr,nullptr,"-pc_trace_response_report",&report,nullptr);
         const std::string mode=supplied?name:"nodal";
-        int choice=mode=="nodal"?0:mode=="impedance"?1:mode=="coarse"?2:-1;
+        int choice=mode=="nodal"?0:mode=="impedance"?1:mode=="coarse"?2:mode=="adaptive"?3:mode=="subspace"?4:-1;
         if(!scale_set&&choice==1) factor=2.;
-        if(choice==2) ok&=!PetscOptionsGetBool(nullptr,nullptr,"-nodal_pressure_projection",&projection,nullptr);
+        TraceModel::Options config;
+        config.read(comm,choice,report);
+        if(choice==2||config.enabled) ok&=!PetscOptionsGetBool(nullptr,nullptr,"-nodal_pressure_projection",&projection,nullptr);
         ok=ok&&choice>=0&&std::isfinite(factor)&&factor>=std::numeric_limits<PetscReal>::min()&&
             (!scale_set||choice>0)&&
-            (!projection||choice!=2)&&(!(choice||supplied||report)||plan.nodal_trace);
+            (!projection||(choice!=2&&!config.enabled))&&(!(choice||supplied||report)||plan.nodal_trace);
         const double local[3]={ok?static_cast<double>(choice):-1.,ok?factor:0.,static_cast<double>(report)};
         double lo[3]{},hi[3]{};
         if(MPI_Allreduce(local,lo,3,MPI_DOUBLE,MPI_MIN,comm)!=MPI_SUCCESS||
@@ -46,7 +50,7 @@ struct TraceResponse {
             throw std::runtime_error("trace response option communication failed");
         if(lo[0]<0||lo[0]!=hi[0]||lo[1]!=hi[1]||lo[2]!=hi[2])
             throw std::runtime_error("PC plan: -pc_trace_response requires nodal_trace and unanimous nodal, "
-                "impedance or coarse, positive -pc_trace_impedance for impedance/coarse, "
+                "impedance, coarse, adaptive or subspace with positive impedance, "
                 "and no competing pressure projection for coarse");
         if(!choice&&!report) return {};
         auto s=std::make_shared<TraceResponse>();
@@ -54,7 +58,12 @@ struct TraceResponse {
         s->impedance=factor;
         s->coarse=choice==2;
         s->report=report;
-        if(!s->coarse&&!s->report) return s;
+        if(config.enabled) {
+            s->model=std::make_unique<TraceModel>();
+            s->model->opt=config;
+            s->model->setup(comm,plan.children.at(0),factor,report);
+        }
+        if(!s->coarse&&!s->report&&!s->model) return s;
         const auto& rows=plan.children.at(1).root_rows;
         bool valid=std::is_sorted(rows.begin(),rows.end())&&
             std::adjacent_find(rows.begin(),rows.end())==rows.end();
@@ -68,8 +77,7 @@ struct TraceResponse {
         return s;
     }
 
-    void refresh(Mat root,Mat b,Mat c,Mat h,Mat p) {
-        if(!coarse&&!report) return;
+    void start(Mat root,Mat b) {
         const bool first=!structure.get();
         active=prepared=false;
         local_force=0.;
@@ -103,6 +111,22 @@ struct TraceResponse {
             common_check(comm,!scaled,"the trace response requires an unscaled structural operator");
         }
         EONSIM_PETSC(KSPSetOperators(auxiliary.get(),structure.get(),structure.get()));
+    }
+    void scale(Mat root,Mat b,Mat c,Mat h) {
+        if(!model) {
+            if(impedance!=1.) EONSIM_PETSC(MatScale(h,1./impedance));
+            return;
+        }
+        if(model->retrain()||report) start(root,b);
+        model->prepare(b,c,h,probe.get(),load.get(),exact.get(),[&]{return solve_response(false);});
+    }
+    void refresh(Mat root,Mat b,Mat c,Mat h,Mat p) {
+        if(model) {
+            model->validate(b,c,h,p,probe.get(),load.get(),exact.get(),error.get(),[&]{return solve_response();});
+            return;
+        }
+        if(!coarse&&!report) return;
+        start(root,b);
         EONSIM_PETSC(VecSet(probe.get(),1.));
         sample(b,c,h,p,true);
         if(report) {
@@ -124,8 +148,7 @@ struct TraceResponse {
         if(!std::isfinite(n)) throw std::runtime_error("nonfinite trace response probe");
         return n;
     }
-    void sample(Mat b,Mat c,Mat h,Mat p,bool train) {
-        EONSIM_PETSC(MatMult(b,probe.get(),load.get()));
+    std::pair<KSPConvergedReason,double> solve_response(bool reference=true) {
         const auto size=length(load.get());
         EONSIM_PETSC(VecSet(rhs.get(),0.));
         const PetscScalar* src=nullptr;
@@ -136,7 +159,15 @@ struct TraceResponse {
         EONSIM_PETSC(VecRestoreArray(rhs.get(),&dst));
         EONSIM_PETSC(VecRestoreArrayRead(load.get(),&src));
         EONSIM_PETSC(VecSet(solution.get(),0.));
+        // The diagnostic reference must not change the production fit. Only
+        // tighten rtol for the independent check, then restore the user's KSP.
+        PetscReal tol=0.,atol=0.,dtol=0.;
+        PetscInt maxit=0;
+        EONSIM_PETSC(KSPGetTolerances(auxiliary.get(),&tol,&atol,&dtol,&maxit));
+        const bool tighten=model&&reference&&tol>1.e-9;
+        if(tighten) EONSIM_PETSC(KSPSetTolerances(auxiliary.get(),1.e-9,atol,dtol,maxit));
         EONSIM_PETSC(KSPSolve(auxiliary.get(),rhs.get(),solution.get()));
+        if(tighten) EONSIM_PETSC(KSPSetTolerances(auxiliary.get(),tol,atol,dtol,maxit));
         KSPConvergedReason reason;
         EONSIM_PETSC(KSPGetConvergedReason(auxiliary.get(),&reason));
         EONSIM_PETSC(MatMult(structure.get(),solution.get(),residual.get()));
@@ -144,9 +175,7 @@ struct TraceResponse {
         const auto relative=length(residual.get())/std::max(size,1.e-30);
         // Neither a small projected residual nor reaching the iteration limit
         // guarantees a useful structural response. Refuse unverified probes.
-        PetscReal tol=0.;
-        EONSIM_PETSC(KSPGetTolerances(auxiliary.get(),&tol,nullptr,nullptr,nullptr));
-        const auto gate=report?1.e-8:std::clamp(10.*static_cast<double>(tol),1.e-10,1.e-3);
+        const auto gate=report&&reference?1.e-8:std::clamp(10.*static_cast<double>(tol),1.e-10,1.e-3);
         common_check(comm,reason>0&&relative<=gate,
                      "inaccurate structural inverse for the interface response; check -trace_response_ settings");
         EONSIM_PETSC(VecGetArrayRead(solution.get(),&src));
@@ -154,6 +183,12 @@ struct TraceResponse {
         for(std::size_t i=0;i<offsets.size();++i) dst[i]=src[offsets[i]];
         EONSIM_PETSC(VecRestoreArrayWrite(exact.get(),&dst));
         EONSIM_PETSC(VecRestoreArrayRead(solution.get(),&src));
+        return {reason,relative};
+    }
+    void sample(Mat b,Mat c,Mat h,Mat p,bool train) {
+        EONSIM_PETSC(MatMult(b,probe.get(),load.get()));
+        const auto size=length(load.get());
+        const auto [reason,relative]=solve_response();
         EONSIM_PETSC(MatMult(h,load.get(),error.get()));
         EONSIM_PETSC(VecAYPX(error.get(),-1.,exact.get()));
         if(train&&coarse&&size>1.e-30) {
@@ -238,9 +273,16 @@ struct TraceResponse {
         result=global[0];
         PetscFunctionReturn(PETSC_SUCCESS);
     }
-    static PetscErrorCode correct(KSP pressure,Vec,Vec y,void* raw) {
+    static PetscErrorCode correct(KSP pressure,Vec rhs,Vec y,void* raw) {
         PetscFunctionBeginUser;
         auto& s=*static_cast<TraceResponse*>(raw);
+        if(s.model) {
+            PetscCall(s.model->observe(rhs));
+            PC pressure_pc=nullptr;
+            PetscCall(KSPGetPC(pressure,&pressure_pc));
+            PetscCall(s.model->wood.correct(pressure_pc,y));
+            PetscFunctionReturn(PETSC_SUCCESS);
+        }
         if(!s.active) PetscFunctionReturn(PETSC_SUCCESS);
         PC pc=nullptr;
         PetscCall(KSPGetPC(pressure,&pc));
@@ -265,7 +307,7 @@ struct TraceResponse {
         PetscFunctionReturn(PETSC_SUCCESS);
     }
     static void bind(KSP sub,const Handle& owner) {
-        if(!owner||!owner->coarse) return;
+        if(!owner||(!owner->coarse&&(!owner->model||(!owner->model->opt.keep&&!owner->model->opt.history&&!owner->report)))) return;
         PetscOwner<PetscContainer,PetscContainerDestroy> holder;
         EONSIM_PETSC(PetscContainerCreate(owner->comm,holder.put()));
         auto ref=std::make_unique<Handle>(owner);

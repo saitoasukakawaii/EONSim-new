@@ -221,6 +221,8 @@ inline PetscErrorCode apply(PC pc,Vec rhs,Vec x) {
     PetscCall(VecRestoreArrayWrite(s->wall.get(),&dst));
     PetscCall(VecRestoreArrayRead(rhs,&src));
     PetscCall(MatMult(s->coupling.get(),s->wall.get(),s->pressure.get()));
+    if(s->response&&s->response->model&&s->response->model->wood.dim)
+        PetscCall(s->response->model->wood.force(s->wall.get()));
     if(s->response&&s->response->active)
         s->response->force_status=TraceResponse::local_dot(s->response->u.get(),s->wall.get(),s->response->local_force);
     if(s->compact) {

@@ -248,8 +248,7 @@ struct NodalSchur {
         // Publish only after every rank has passed the current inverse checks.
         EONSIM_PETSC(MatSetValuesCOO(h.get(),inverse_values.data(),INSERT_VALUES));
         // Scale both the Schur contribution and the matching interface load.
-        if(trace_only&&response&&response->impedance!=1.)
-            EONSIM_PETSC(MatScale(h.get(),1./response->impedance));
+        if(trace_only&&response) response->scale(root,b.get(),c.get(),h.get());
     }
     void compose(bool first) {
         if(first) {

@@ -7,6 +7,273 @@
 #include <petscksp.h>
 #include <initializer_list>
 
+
+namespace eonsim::pc_detail {
+inline void check_trace_regions(MPI_Comm comm) {
+    int rank=0,size=0;
+    collective::check(comm,MPI_Comm_rank(comm,&rank));
+    collective::check(comm,MPI_Comm_size(comm,&size));
+    const bool first=rank==0,last=rank==size-1;
+    // At four ranks, two trace owners are empty and only one rank owns
+    // pressures. The first node has permuted active components, the second
+    // has zero traction, and node 3 has a normal along its last component.
+    const PetscInt m=(first?3:0)+(last?2:0),n=last?4:0;
+    PcBlock fluid;
+    if(first) {
+        fluid.trace_groups={{1,0},{2}};
+        fluid.trace_components={0,2,1};
+        fluid.trace_reference_coordinates={{{0.,0.,1.}},{{0.,0.,1.}},{{0.,.5,1.5}}};
+    }
+    if(last) {
+        fluid.trace_groups.push_back({3,4});
+        fluid.trace_components.insert(fluid.trace_components.end(),{1,0});
+        fluid.trace_reference_coordinates.insert(fluid.trace_reference_coordinates.end(),2,{0.,1.,3.});
+        fluid.trace_pressure_coordinates={{{0.,1.,1.}},{{0.,.5,2.}},{{0.,0.,3.}},{{0.,0.,0.}}};
+        fluid.trace_pressure_vertex={1,1,1,0};
+    }
+    PetscOwner<Mat,MatDestroy> b,h;
+    EONSIM_PETSC(MatCreateAIJ(comm,m,n,5,4,n,nullptr,4-n,nullptr,b.put()));
+    EONSIM_PETSC(MatCreateAIJ(comm,m,m,5,5,std::min<PetscInt>(m,2),nullptr,0,nullptr,h.put()));
+    if(first) {
+        EONSIM_PETSC(MatSetValue(b.get(),0,0,3.,INSERT_VALUES));
+        EONSIM_PETSC(MatSetValue(b.get(),1,1,4.,INSERT_VALUES));
+        const PetscInt rows[2]={0,1};
+        const double a[4]={1.,2.,3.,4.};
+        EONSIM_PETSC(MatSetValues(h.get(),2,rows,2,rows,a,INSERT_VALUES));
+        EONSIM_PETSC(MatSetValue(h.get(),2,2,5.,INSERT_VALUES));
+    }
+    if(last) {
+        EONSIM_PETSC(MatSetValue(b.get(),4,2,-2.,INSERT_VALUES));
+        const PetscInt rows[2]={3,4};
+        const double a[4]={6.,7.,8.,9.};
+        EONSIM_PETSC(MatSetValues(h.get(),2,rows,2,rows,a,INSERT_VALUES));
+    }
+    for(Mat mat:{b.get(),h.get()}) {
+        EONSIM_PETSC(MatAssemblyBegin(mat,MAT_FINAL_ASSEMBLY));
+        EONSIM_PETSC(MatAssemblyEnd(mat,MAT_FINAL_ASSEMBLY));
+    }
+    EONSIM_PETSC(MatSetOption(h.get(),MAT_NEW_NONZERO_LOCATION_ERR,PETSC_TRUE));
+    PetscOwner<Vec,VecDestroy> q,x,y,z,sum;
+    EONSIM_PETSC(MatCreateVecs(b.get(),q.put(),x.put()));
+    for(auto* s:{&y,&z,&sum}) EONSIM_PETSC(VecDuplicate(x.get(),s->put()));
+    auto expect=[&](Vec v,std::initializer_list<double> expected) {
+        PetscInt lo,hi;
+        EONSIM_PETSC(VecGetOwnershipRange(v,&lo,&hi));
+        const PetscScalar* a=nullptr;
+        EONSIM_PETSC(VecGetArrayRead(v,&a));
+        bool ok=hi<=static_cast<PetscInt>(expected.size());
+        for(auto i=lo;ok&&i<hi;++i) ok=std::abs(a[i-lo]-expected.begin()[i])<1.e-11;
+        EONSIM_PETSC(VecRestoreArrayRead(v,&a));
+        common_check(comm,ok,"incorrect regional or directional interface action");
+    };
+    TraceRegions r;
+    r.setup(comm,fluid,b.get(),2,true);
+    common_check(comm,r.count()==4&&r.geometric(),"missing geometric pressure modes");
+    r.pressure(q.get(),0);
+    expect(q.get(),{1,1,1,1});
+    r.pressure(q.get(),1);
+    expect(q.get(),{1,0,-1,0});
+    r.pressure(q.get(),2);
+    expect(q.get(),{-1,0,1,0});
+    r.pressure(q.get(),3);
+    expect(q.get(),{1,-1,1,0});
+    PetscInt lo,hi;
+    EONSIM_PETSC(VecGetOwnershipRange(x.get(),&lo,&hi));
+    for(auto i=lo;i<hi;++i) EONSIM_PETSC(VecSetValue(x.get(),i,i+1.,INSERT_VALUES));
+    EONSIM_PETSC(VecAssemblyBegin(x.get()));
+    EONSIM_PETSC(VecAssemblyEnd(x.get()));
+    EONSIM_PETSC(MatMult(h.get(),x.get(),y.get()));
+    EONSIM_PETSC(VecSet(sum.get(),0.));
+    const std::vector<double> gains{2.,3.,5.,7.};
+    for(int i=0;i<r.count();++i) {
+        r.component(y.get(),z.get(),i);
+        EONSIM_PETSC(VecAXPY(sum.get(),gains[i],z.get()));
+    }
+    expect(sum.get(),{7.92,23.56,45,413,385});
+    r.component(y.get(),y.get(),0);
+    expect(y.get(),{7.08,9.44,0,0,0});
+    r.apply(h.get(),gains);
+    EONSIM_PETSC(MatMult(h.get(),x.get(),z.get()));
+    expect(z.get(),{7.92,23.56,45,413,385});
+    if(first) fluid.trace_reference_coordinates.clear();
+    bool refused=false;
+    try { r.setup(comm,fluid,b.get(),2,true); }
+    catch(const std::runtime_error&) { refused=true; }
+    common_check(comm,refused,"multi-region fit accepted missing trace geometry");
+    r.setup(comm,fluid,b.get(),1,false);
+    common_check(comm,!r.geometric()&&r.count()==1,"unexpected algebra-only trace modes");
+    r.apply(h.get(),{2.});
+    EONSIM_PETSC(MatMult(h.get(),x.get(),z.get()));
+    expect(z.get(),{15.84,47.12,90,826,770});
+    if(size>1) {
+        refused=false;
+        try { r.setup(comm,fluid,b.get(),1,first); }
+        catch(const std::runtime_error&) { refused=true; }
+        common_check(comm,refused,"inconsistent directional projection accepted");
+    }
+}
+} // namespace eonsim::pc_detail
+
+inline void check_trace_spectrum(MPI_Comm comm) {
+    using namespace eonsim;
+    using pc_detail::common_check;
+    pc_detail::TraceSpectrum spectrum;
+    PetscOwner<Vec,VecDestroy> column;
+    EONSIM_PETSC(VecCreateMPI(comm,PETSC_DECIDE,2,column.put()));
+    PetscInt first,last;
+    EONSIM_PETSC(VecGetOwnershipRange(column.get(),&first,&last));
+    // X = [2 1 0; 1 2 0]. Exercise shared scratch input, split rows and
+    // owners with no entries at four ranks. Gram must use a common scale.
+    for(double scale:{1.,1.e-200,1.e200}) {
+        spectrum.clear();
+        for(int j=0;j<3;++j) {
+            PetscScalar* data=nullptr;
+            EONSIM_PETSC(VecGetArrayWrite(column.get(),&data));
+            for(PetscInt i=first;i<last;++i) data[i-first]=(j==2?0.:(i==j?2.:1.))*scale;
+            EONSIM_PETSC(VecRestoreArrayWrite(column.get(),&data));
+            spectrum.add(column.get());
+        }
+        spectrum.report(comm,1,scale==1.?"check":nullptr);
+        const auto a=spectrum.mode(0),b=spectrum.mode(1);
+        common_check(comm,spectrum.rank()==2&&std::abs(spectrum.sigma(0)/scale-3.)<1.e-12&&
+                     std::abs(spectrum.sigma(1)/scale-1.)<1.e-12&&spectrum.sigma(2)==0.&&
+                     std::abs(a[0]*a[1]-.5)<1.e-12&&std::abs(b[0]*b[1]+.5)<1.e-12&&
+                     std::abs(a[2])+std::abs(b[2])<1.e-12,"incorrect sampled trace spectrum or right modes");
+    }
+    spectrum.clear();
+    spectrum.add(column.get()); // the last column was zero
+    spectrum.report(comm,2,nullptr);
+    common_check(comm,spectrum.rank()==0&&spectrum.sigma(0)==0.,"zero trace residual retained a mode");
+    PetscScalar* data=nullptr;
+    EONSIM_PETSC(VecGetArrayWrite(column.get(),&data));
+    for(PetscInt i=first;i<last;++i) data[i-first]=i?0.:std::numeric_limits<double>::quiet_NaN();
+    EONSIM_PETSC(VecRestoreArrayWrite(column.get(),&data));
+    spectrum.add(column.get());
+    bool rejected=false;
+    try { spectrum.report(comm,3,nullptr); }
+    catch(const std::runtime_error&) { rejected=true; }
+    common_check(comm,rejected,"nonfinite trace snapshot was not rejected collectively");
+}
+
+namespace eonsim {
+inline void verify_trace_woodbury(MPI_Comm comm) {
+    using pc_detail::common_check;
+    using Matrix=PetscOwner<Mat,MatDestroy>;
+    using Vector=PetscOwner<Vec,VecDestroy>;
+    // Rectangular B and C are independent. On four ranks there are empty
+    // pressure and trace partitions, including a pressure-only owner.
+    auto matrix=[&](PetscInt m,PetscInt n,const PetscScalar* a) {
+        Matrix result;
+        EONSIM_PETSC(MatCreateAIJ(comm,PETSC_DECIDE,PETSC_DECIDE,m,n,0,nullptr,0,nullptr,result.put()));
+        EONSIM_PETSC(MatSetOption(result.get(),MAT_NEW_NONZERO_ALLOCATION_ERR,PETSC_FALSE));
+        PetscInt begin,end;
+        EONSIM_PETSC(MatGetOwnershipRange(result.get(),&begin,&end));
+        for(PetscInt i=begin;i<end;++i) for(PetscInt j=0;j<n;++j)
+            EONSIM_PETSC(MatSetValue(result.get(),i,j,a[i*n+j],INSERT_VALUES));
+        EONSIM_PETSC(MatAssemblyBegin(result.get(),MAT_FINAL_ASSEMBLY));
+        EONSIM_PETSC(MatAssemblyEnd(result.get(),MAT_FINAL_ASSEMBLY));
+        return result;
+    };
+    const PetscScalar B[]={1,-2,1, 3,4,-1},C[]={1,0, 2,1, 2,-1},P[]={2,0,0, 0,2,0, 0,0,2};
+    auto b=matrix(2,3,B),c=matrix(3,2,C),p=matrix(3,3,P);
+    Vector y,wall,u,t,expected;
+    EONSIM_PETSC(MatCreateVecs(b.get(),y.put(),wall.put()));
+    EONSIM_PETSC(VecDuplicate(wall.get(),u.put()));
+    EONSIM_PETSC(VecDuplicate(wall.get(),t.put()));
+    EONSIM_PETSC(VecDuplicate(y.get(),expected.put()));
+    auto set=[](Vec x,PetscScalar a,PetscScalar b,PetscScalar c=0.) {
+        const PetscScalar values[]={a,b,c};
+        PetscInt first,last;
+        EONSIM_PETSC(VecGetOwnershipRange(x,&first,&last));
+        PetscScalar* data=nullptr;
+        EONSIM_PETSC(VecGetArrayWrite(x,&data));
+        for(PetscInt i=first;i<last;++i) data[i-first]=values[i];
+        EONSIM_PETSC(VecRestoreArrayWrite(x,&data));
+    };
+    struct Counter {int calls=0,fail=0;} counter;
+    PetscOwner<PC,PCDestroy> pc;
+    EONSIM_PETSC(PCCreate(comm,pc.put()));
+    EONSIM_PETSC(PCSetOperators(pc.get(),p.get(),p.get()));
+    EONSIM_PETSC(PCSetType(pc.get(),PCSHELL));
+    EONSIM_PETSC(PCShellSetContext(pc.get(),&counter));
+    EONSIM_PETSC(PCShellSetApply(pc.get(),[](PC shell,Vec x,Vec z)->PetscErrorCode {
+        Counter* state=nullptr;
+        PetscCall(PCShellGetContext(shell,&state));
+        PetscCall(VecCopy(x,z));
+        PetscCall(VecScale(z,.5));
+        int rank=0;
+        PetscCallMPI(MPI_Comm_rank(PetscObjectComm(reinterpret_cast<PetscObject>(shell)),&rank));
+        ++state->calls;
+        return PCSetFailedReason(shell,!rank&&state->fail==state->calls?PC_SUBPC_ERROR:PC_NOERROR);
+    }));
+    EONSIM_PETSC(PCSetUp(pc.get()));
+
+    pc_detail::TraceWoodbury correction;
+    correction.reset(comm);
+    set(u.get(),.6,.8);
+    set(t.get(),.03,.01);
+    correction.add(b.get(),c.get(),u.get(),t.get());
+    set(u.get(),-.8,.6);
+    set(t.get(),-.02,.03);
+    correction.add(b.get(),c.get(),u.get(),t.get());
+    correction.finish();
+    EONSIM_PETSC(VecSet(u.get(),0.));
+    EONSIM_PETSC(VecSet(t.get(),0.));
+    auto check=[&] {
+        EONSIM_PETSC(correction.force(wall.get()));
+        EONSIM_PETSC(correction.correct(pc.get(),y.get()));
+        EONSIM_PETSC(VecAXPY(y.get(),-1.,expected.get()));
+        PetscReal error;
+        EONSIM_PETSC(VecNorm(y.get(),NORM_2,&error));
+        common_check(comm,error<1.e-13&&correction.prepared&&counter.calls==2,
+                     "multi-column trace correction disagrees with the coupled pressure equation");
+    };
+    // Provide Q b_base = x - 0.5 C T U^T (B x - wall) for two exact solutions x.
+    set(y.get(),.734875,-.534375,.098875);
+    set(wall.get(),1.25,-.625);
+    set(expected.get(),.75,-.5,.125);
+    check();
+    set(y.get(),.108375,.30,-1.4915);
+    set(wall.get(),-2,.25);
+    set(expected.get(),.125,.375,-1.5);
+    check();
+
+    auto expect_error=[&](PetscErrorCode expected_error) {
+        EONSIM_PETSC(PetscPushErrorHandler(PetscReturnErrorHandler,nullptr));
+        const auto error=correction.correct(pc.get(),y.get());
+        EONSIM_PETSC(PetscPopErrorHandler());
+        common_check(comm,error==expected_error,"trace correction missed a collective failure");
+    };
+    // A nonfinite input on a single owner must propagate to every peer.
+    set(wall.get(),std::numeric_limits<double>::quiet_NaN(),0.);
+    EONSIM_PETSC(correction.force(wall.get()));
+    expect_error(PETSC_ERR_FP);
+
+    correction.finish();
+    counter.fail=4;
+    expect_error(PETSC_ERR_LIB);
+    common_check(comm,!correction.prepared&&counter.calls==4,"partial trace factor was cached");
+    EONSIM_PETSC(PCSetFailedReason(pc.get(),PC_NOERROR));
+    counter.fail=0;
+
+    // With B = [I 0], C = B^T, the second pivot of I - V^T QD
+    // remains nonzero but falls well below the stability threshold.
+    const PetscScalar select[]={1,0,0, 0,1,0},inject[]={1,0, 0,1, 0,0};
+    b=matrix(2,3,select);
+    c=matrix(3,2,inject);
+    correction.reset(comm);
+    set(u.get(),1.,0.);
+    set(t.get(),.5,0.);
+    correction.add(b.get(),c.get(),u.get(),t.get());
+    set(u.get(),0.,1.);
+    set(t.get(),0.,2.-1.e-13);
+    correction.add(b.get(),c.get(),u.get(),t.get());
+    correction.finish();
+    expect_error(PETSC_ERR_MAT_LU_ZRPVT);
+    common_check(comm,!correction.prepared,"ill-conditioned pressure projection was cached");
+}
+} // namespace eonsim
+
 namespace frozen_spectral {
 // Frozen SPD block diagnostic. All numerical workspace belongs to the caller.
 struct Cycle {
@@ -2061,9 +2328,19 @@ void verify_trace_response(MPI_Comm comm,int rank,int size) {
         catch(const std::runtime_error& e) {refused=std::string(e.what()).find("-pc_trace_response")!=std::string::npos;}
         check(comm,refused,"invalid or inconsistent trace impedance accepted");
     }
-    for(int mode=0;mode<3;++mode) {
+    for(int mode=0;mode<5;++mode) {
         ScopedOptions options;
-        options.set("-pc_trace_response",mode==0?"nodal":mode==1?"impedance":"coarse");
+        options.set("-pc_trace_response",mode==0?"nodal":mode==1?"impedance":mode==2?"coarse":
+                    mode==3?"adaptive":"subspace");
+        if(mode>=3) {
+            options.set("-pc_trace_period","1");
+            options.set("-pc_trace_ridge","0");
+            options.set("-pc_trace_response_report","true");
+            options.set("-pc_trace_spectrum","3");
+            options.set("-pc_trace_samples","3");
+            options.set("-pc_trace_rough","1");
+            options.set("-trace_response_ksp_rtol","1e-4");
+        }
         if(mode) options.set("-pc_trace_impedance","2");
         if(mode==2) options.set("-pc_trace_response_report","true");
         if(mode==0) options.set("-pc_trace_solid_audit","true");
@@ -2874,6 +3151,9 @@ void run(MPI_Comm comm) {
     verify_trace_elimination(comm,rank,size,false);
     verify_trace_elimination(comm,rank,size,true);
     verify_trace_elimination(comm,rank,size,true,true);
+    eonsim::pc_detail::check_trace_regions(comm);
+    check_trace_spectrum(comm);
+    eonsim::verify_trace_woodbury(comm);
     verify_trace_response(comm,rank,size);
 #if PETSC_VERSION_GE(3,23,0) && defined(PETSC_USE_REAL_DOUBLE) && !defined(PETSC_USE_COMPLEX)
     verify_frozen_ritz(comm,rank,size,false);

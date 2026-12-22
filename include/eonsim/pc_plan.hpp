@@ -55,6 +55,10 @@ struct PcBlock {
     // Stored on the fluid Schur node. Rows index the root, groups index the compact trace.
     std::vector<PetscInt> trace_rows;
     std::vector<std::vector<PetscInt>> trace_groups;
+    // Optional owned metadata for geometric interface probes. Pressure rows
+    // use the pressure child order; a boundary pressure has no spatial point.
+    std::vector<unsigned char> trace_components,trace_pressure_vertex;
+    std::vector<std::array<double,3>> trace_reference_coordinates,trace_pressure_coordinates;
     bool nodal_upper=false; ///< Apply current H only to the independent FULL backsolve.
     bool apply_nodal_velocity_inverse=false; ///< Physics fluid Schur uses its current H for A00 solves.
     bool requires_unscaled_parent=false; ///< H is formed from the original matrix on this node's path.
