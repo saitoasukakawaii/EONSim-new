@@ -238,6 +238,18 @@ def main():
     run([*cmd, "-checkpoint", root/"checkpoint", "-stop_after", 2])
     run([*cmd, "-restart", root/"checkpoint"])
     compare(full, read_output(out, 2, counts))
+    # Exercise the consistent projection mass and viscous divergence on
+    # all four shapes, including off-process contributions and reactions.
+    pulse = json.loads(case.read_text())
+    for method in ("chorin", "ipcs", "ripcs"):
+        pulse["fluid"]["coupling"] = method
+        case.write_text(json.dumps(pulse))
+        run(base)
+        reference = read_output(out, 1, counts)
+        log = run(cmd)
+        if log.count("pressure_solves=1 ") != 4:
+            raise AssertionError(log)
+        compare(reference, read_output(out, 2, counts))
     # Unsupported second-order geometry must not be silently linearized.
     bad = mesh.read_text().splitlines()
     start = bad.index("$Elements")+2
