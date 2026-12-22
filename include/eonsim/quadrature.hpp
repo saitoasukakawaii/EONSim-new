@@ -25,7 +25,7 @@ template<class Element> struct QuadraturePoint {
     typename Element::template Nodal<double> shape{}; // 重心坐标，也是 P1 形函数值
     double weight=0;
 };
-/// 对称单纯形积分：当前提供 Tet4 的四点二阶精确规则。
+/// Symmetric simplex rules with unit total weight.
 template<class Element,int Points> struct SimplexGauss;
 template<> struct SimplexGauss<Tri3Topology,3> {
     using Element=Tri3Topology;
@@ -36,6 +36,28 @@ template<> struct SimplexGauss<Tri3Topology,3> {
             for(int a=0;a<Element::nodes;++a) rule[q].shape[a]=a==q?2./3:1./6;
             rule[q].weight=1.0/size;
         }
+        return rule;
+    }();
+};
+/// Dunavant (1985), degree 8. All points are interior and weights positive.
+template<> struct SimplexGauss<Tri3Topology,16> {
+    using Element=Tri3Topology;
+    static constexpr int size=16, exact_degree=8;
+    inline static constexpr auto points=[] {
+        std::array<QuadraturePoint<Element>,size> rule{};
+        int q=0;
+        rule[q++]={{1./3,1./3,1./3},.14431560767778717};
+        const auto cyclic=[&](double a,double b,double weight) {
+            const double c=1-(a+b);
+            rule[q++]={{a,b,c},weight};
+            rule[q++]={{c,a,b},weight};
+            rule[q++]={{b,c,a},weight};
+        };
+        cyclic(.45929258829272316,.45929258829272316,.09509163426728462);
+        cyclic(.17056930775176021,.17056930775176021,.10321737053471825);
+        cyclic(.05054722831703098,.05054722831703098,.03245849762319808);
+        cyclic(.00839477740995761,.26311282963463811,.02723031417443499);
+        cyclic(.26311282963463811,.00839477740995761,.02723031417443499);
         return rule;
     }();
 };

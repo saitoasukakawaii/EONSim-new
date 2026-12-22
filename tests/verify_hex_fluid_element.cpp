@@ -48,21 +48,9 @@ void check_patch(const HexFluidGeometry& g) {
     }
 }
 
-void check_prism_numbering() {
+void check_prism_permutations(const std::array<Point,6>& xyz,double volume,double first_moment) {
     using T=Prism6Topology;
     using F=FluidLayout<T>;
-    const double h=std::sqrt(3.)/2;
-    const std::array<Point,6> regular{{{0,0,0},{1,0,0},{.5,h,0},
-                                       {0,0,2},{1,0,2},{.5,h,2}}};
-    const auto unit=make_volume_geometry<T>(regular);
-    check(unit.metric[0][0]+unit.metric[1][1],2,"equilateral in-plane trace");
-    for(int i=0;i<3;++i)for(int j=0;j<3;++j)
-        check(unit.metric[i][j],i==j?(i==2?.25:1.):0.,"equilateral prism metric");
-
-    // Nonaffine shear x=r+b*s*t, y=s, z=t. The unit determinant and
-    // polynomial inverse let the volume rule integrate these moments exactly.
-    constexpr double b=.4;
-    const std::array<Point,6> xyz{{{0,0,0},{1,0,0},{0,1,0},{0,0,1},{1,0,1},{b,1,1}}};
     const auto ref=make_volume_geometry<T>(xyz);
     const auto rate=[](const auto& g) {
         return volume_inverse_time<T>(g,{.7,-.1,.3},1.1,.21,true);
@@ -85,10 +73,10 @@ void check_prism_numbering() {
         auto reordered=xyz;
         for(int a=0;a<6;++a)reordered[a]=xyz[node(a)];
         const auto g=make_volume_geometry<T>(reordered);
-        check(g.volume,.5,"cyclic prism volume");
+        check(g.volume,volume,"cyclic prism volume");
         double moment=0;
         for_each_volume_point<T>(g,[&](const auto& q){moment+=q.weight*q.position[0];});
-        check(moment,1./6+b/12,"cyclic prism first moment");
+        check(moment,first_moment,"cyclic prism first moment");
         for(int i=0;i<3;++i)for(int j=0;j<3;++j)
             check(g.metric[i][j],ref.metric[i][j],"cyclic prism metric");
         check(rate(g),rate(ref),"cyclic prism stabilization");
@@ -100,6 +88,35 @@ void check_prism_numbering() {
                       "cyclic prism tangent");
         }
     }
+}
+
+void check_prism_numbering() {
+    using T=Prism6Topology;
+    using F=FluidLayout<T>;
+    const double h=std::sqrt(3.)/2;
+    const std::array<Point,6> regular{{{0,0,0},{1,0,0},{.5,h,0},
+                                       {0,0,2},{1,0,2},{.5,h,2}}};
+    const auto unit=make_volume_geometry<T>(regular);
+    check(unit.metric[0][0]+unit.metric[1][1],2,"equilateral in-plane trace");
+    for(int i=0;i<3;++i)for(int j=0;j<3;++j)
+        check(unit.metric[i][j],i==j?(i==2?.25:1.):0.,"equilateral prism metric");
+
+    // Nonaffine shear x=r+b*s*t, y=s, z=t has a unit determinant.
+    constexpr double b=.4;
+    check_prism_permutations({{{0,0,0},{1,0,0},{0,1,0},{0,0,1},{1,0,1},{b,1,1}}},.5,1./6+b/12);
+
+    // Taper z=t*(a+c*(r+s)) gives rational integrands. For p=t and tau=1,
+    // p^T Kpp p = integral |grad(t)|^2 dV. Integrate in t and then r+s.
+    constexpr double a=.1,c=1-a;
+    const std::array<Point,6> tapered{{{0,0,0},{1,0,0},{0,1,0},{0,0,a},{1,0,1},{0,1,1}}};
+    check_prism_permutations(tapered,a/2+c/3,a/6+c/8);
+    const auto g=make_volume_geometry<T>(tapered);
+    const auto e=volume_fluid_element<T>(g,{1,1,0,1,false},{},{},{});
+    double energy=0.;
+    for(int i=3;i<6;++i)for(int j=3;j<6;++j)
+        energy+=e.tangent[F::matrix(F::dof(i,F::pressure),F::dof(j,F::pressure))];
+    const double exact=(1+2*c*c/3)*(1/c+a*std::log(a)/(c*c));
+    check(energy/exact-1,0,"tapered prism PSPG relative error",6.e-4);
 }
 
 void check_stabilization(const HexFluidGeometry& cube) {

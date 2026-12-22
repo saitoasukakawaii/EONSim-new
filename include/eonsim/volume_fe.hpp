@@ -34,24 +34,29 @@ template<class T> const auto& reference_rule() {
         std::array<ReferencePoint,64> points{};
         const auto& corners=cell_topology3d(T::nodes).reference;
         using Line=GaussLegendre<4>;
-        int index=0;
-        for(int i=0;i<4;++i)for(int j=0;j<4;++j)for(int k=0;k<4;++k) {
-            Point xi{Line::points[i],Line::points[j],Line::points[k]};
-            auto& q=points[index++];
-            q.weight=Line::weights[i]*Line::weights[j]*Line::weights[k];
+        for(int i=0;i<16;++i)for(int k=0;k<4;++k) {
+            Point xi;
+            auto& q=points[4*i+k];
             if constexpr(T::nodes==6) {
-                // Duffy map only affects the quadrature location and measure.
-                xi[1]*=1-xi[0]; q.weight*=1-xi[0];
+                // Symmetric orbits keep even rational integrands invariant under
+                // triangle renumbering. The reference triangle has area 1/2.
+                const auto& tri=SimplexGauss<Tri3Topology,16>::points[i];
+                xi={tri.shape[1],tri.shape[2],Line::points[k]};
+                q.weight=.5*tri.weight*Line::weights[k];
                 q.mixed[0]={1,0,-1,-1,0,1};
                 q.mixed[1]={1,-1,0,-1,1,0};
-            } else if constexpr(T::nodes==5) {
+            } else {
+                xi={Line::points[i/4],Line::points[i%4],Line::points[k]};
+                q.weight=Line::weights[i/4]*Line::weights[i%4]*Line::weights[k];
+            }
+            if constexpr(T::nodes==5) {
                 // On the collapsed cube the first four basis functions are
                 // the bottom Hex traces. The apex function is exactly t.
                 const double r=xi[0],s=xi[1],z=1-xi[2];
                 q.mixed[0]={1-r,r,-r,r-1,0};
                 q.mixed[1]={1-s,s-1,-s,s,0};
                 q.mixed[2]={z,-z,z,-z,0};
-            } else {
+            } else if constexpr(T::nodes==8) {
                 for(int t=0;t<3;++t)for(int a=0;a<8;++a) {
                     const auto& c=corners[a];
                     const double sign=c[(t+1)%3]==c[(t+2)%3]?1.:-1.;
