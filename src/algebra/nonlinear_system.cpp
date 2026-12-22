@@ -197,10 +197,11 @@ NonlinearResult NonlinearSystem::solve_blocks(const SolverConfig& config,
         acceptance.measure(r,result.iterations==0);
         EONSIM_PETSC(VecNorm(r,NORM_2,&result.residual_norm));
         if(!std::isfinite(result.residual_norm)) throw StepRejected("Nonfinite block residual");
-        if(config.progress) config.progress->iteration(result.iterations,result.residual_norm);
         const bool ready=std::all_of(acceptance.values.begin(),acceptance.values.end(),[&](const auto& f){
             return (iteration.project&&f.name==iteration.projected_field)||accepted(f);
         });
+        if(config.progress&&!(ready&&iteration.project))
+            config.progress->iteration(result.iterations,result.residual_norm);
         if(ready&&!iteration.project) break;
         // The physical lift is already in x. Every block solves for a
         // homogeneous increment, including at off-rank constrained columns.
@@ -212,6 +213,7 @@ NonlinearResult NonlinearSystem::solve_blocks(const SolverConfig& config,
             EONSIM_PETSC(VecNorm(r,NORM_2,&result.residual_norm));
             if(!acceptance.passes()||!std::isfinite(result.residual_norm))
                 throw StepRejected("Projection equation failed field acceptance");
+            if(config.progress) config.progress->iteration(result.iterations,result.residual_norm);
             break;
         }
         if(result.iterations>=config.maximum_iterations) {

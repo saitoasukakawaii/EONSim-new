@@ -76,6 +76,8 @@ def verify_coupling():
                 if method in ('piso','simple'):
                     passes=options.get('piso_correctors',2) if method=='piso' else 1
                     assert pressure==passes*momentum and unsplit==stage,line
+                    if '-fluid_anderson_depth' in extra:
+                        assert metric(line,'anderson_depth')==0,line
                 else:
                     assert pressure==1 and 1e-6<unsplit<1.,line
         state=values(out,ranks)
@@ -108,6 +110,9 @@ def verify_coupling():
     be=solve('be','monolithic')
     converged('simple-be',solve('simple-be','simple',pressure_relaxation=.65),be)
     converged('piso-be',solve('piso-be','piso',ranks=2),be)
+    for method in ('simple','piso'):
+        label=method+'-no-mixing'
+        converged(label,solve(label,method,extra=('-fluid_anderson_depth',0)),be)
     projections={}; startup={}
     for method in ('chorin','ipcs','ripcs'):
         startup[method]=solve(method+'-first',method,steps=(1,),extra=('-stop_after',1))
@@ -123,6 +128,10 @@ def verify_coupling():
     assert max(difference(startup['chorin'],startup['ipcs']))<1e-10
     du,dp=difference(startup['ripcs'],startup['ipcs'])
     assert du<1e-10 and dp>1e-6,(du,dp)
+    table=run([a.executable,'-case',root/'ipcs.json','-output',root/'table.vtu','-stop_after',1,
+               '-log_format','table','-log_phases','-log_convergence'])
+    assert re.search(r'Step\s+Time\s+dt\s+Block\s+KSP\s+Residual\s+Unsplit\s+Wall',table),table
+    assert 'Block final/initial' in table and 'SNES' not in table,table
 
     bdf=solve('bdf2','monolithic',scheme='bdf2')
     converged('piso-bdf2',solve('piso-bdf2','piso',scheme='bdf2',piso_correctors=3),bdf)
@@ -135,6 +144,11 @@ def verify_coupling():
     converged('ripcs-bdf2-restart',resumed,full)
     solve('changed','ipcs',scheme='bdf2',ranks=2,extra=restart,reject='Checkpoint mesh/partition/physics mismatch')
     solve('failed','piso',iterations=1,reject='Block iteration limit reached before field convergence')
+    # PREONLY with the identity PC can report a successful pressure solve
+    # even though the returned correction violates its equation.
+    solve('bad-pressure','ipcs',extra=('-fluid_pressure_pc_type','none'),
+          reject='fluid_pressure_ subsolve failed true residual check')
+    solve('bad-schur','simple',extra=('-schur_pc',),reject='-schur_pc requires monolithic fluid')
 
 
 coarse=None

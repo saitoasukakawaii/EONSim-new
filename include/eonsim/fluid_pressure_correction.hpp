@@ -33,21 +33,23 @@ class BlockSolver {
     Mat matrix_;
     std::string prefix_;
 public:
-    BlockSolver(MPI_Comm comm,Mat matrix,const char* prefix):matrix_(matrix),prefix_(prefix) {
+    BlockSolver(MPI_Comm comm,Mat matrix,const char* prefix,Mat preconditioner=nullptr):matrix_(matrix),prefix_(prefix) {
         EONSIM_PETSC(KSPCreate(comm,ksp_.put()));
         auto ksp=ksp_.get();
         EONSIM_PETSC(KSPSetOptionsPrefix(ksp,prefix));
-        EONSIM_PETSC(KSPSetOperators(ksp,matrix,matrix));
-        EONSIM_PETSC(KSPSetType(ksp,KSPPREONLY));
+        Mat pc_matrix=preconditioner?preconditioner:matrix;
+        EONSIM_PETSC(KSPSetOperators(ksp,matrix,pc_matrix));
+        EONSIM_PETSC(KSPSetType(ksp,preconditioner?KSPFGMRES:KSPPREONLY));
         PC pc;
         EONSIM_PETSC(KSPGetPC(ksp,&pc));
         EONSIM_PETSC(PCSetType(pc,PCLU));
         PetscBool mumps=PETSC_FALSE;
-        EONSIM_PETSC(MatGetFactorAvailable(matrix,MATSOLVERMUMPS,MAT_FACTOR_LU,&mumps));
+        EONSIM_PETSC(MatGetFactorAvailable(pc_matrix,MATSOLVERMUMPS,MAT_FACTOR_LU,&mumps));
         if(mumps) EONSIM_PETSC(PCFactorSetMatSolverType(pc,MATSOLVERMUMPS));
-        EONSIM_PETSC(KSPSetTolerances(ksp,1e-11,1e-14,PETSC_DEFAULT,PETSC_DEFAULT));
+        EONSIM_PETSC(KSPSetTolerances(ksp,preconditioner?1e-13:1e-11,preconditioner?1e-16:1e-14,PETSC_DEFAULT,PETSC_DEFAULT));
         EONSIM_PETSC(KSPSetFromOptions(ksp));
     }
+    KSP get() const {return ksp_.get();}
     PetscInt solve(Vec rhs,Vec delta) const {
         auto ksp=ksp_.get();
         EONSIM_PETSC(VecZeroEntries(delta));
@@ -207,10 +209,9 @@ public:
         mix(dp.get(),x);
         return count;
     }
-    /// Frozen stabilized FE projection. H is the inverse lumped transient
-    /// mass, independent of diffusion, convection and diagonal relaxation.
-    /// The projected pressure equation is the discrete Poisson operator
-    /// C - B H G, retaining the equal-order pressure stabilization.
+    /// Frozen stabilized FE projection. Match the consistent time mass in
+    /// the predictor. Apply C - B M^{-1} G without forming a dense inverse.
+    /// The lumped operator is only a sparse pressure preconditioner.
     template<class Weights>
     PetscInt project(Mat j,Vec r,Vec x,const Weights& weights) {
         auto g=block(j,u_.get(),p_.get()),b=block(j,p_.get(),u_.get()),c=block(j,p_.get(),p_.get());
@@ -218,18 +219,27 @@ public:
         BlockVector h,rotation;
         EONSIM_PETSC(MatCreateVecs(g.get(),nullptr,h.put()));
         if(config_.coupling==Coupling::ripcs) rotation=duplicate(rhs.get());
-        weights(h.get(),rotation.get());
-        Correction correction(g.get(),b.get(),c.get(),h.get());
+        auto mass=block(j,u_.get(),u_.get());
+        EONSIM_PETSC(MatZeroEntries(mass.get()));
+        weights(mass.get(),h.get(),rotation.get());
+        BlockSolver inverse(comm_,mass.get(),"fluid_mass_");
+        BlockMatrix poisson;
+        EONSIM_PETSC(MatCreateSchurComplement(mass.get(),mass.get(),g.get(),b.get(),c.get(),poisson.put()));
+        EONSIM_PETSC(MatSchurComplementSetKSP(poisson.get(),inverse.get()));
+        Correction lumped(g.get(),b.get(),c.get(),h.get());
         EONSIM_PETSC(VecScale(rhs.get(),-1.));
-        BlockSolver pressure(comm_,correction.s.get(),"fluid_pressure_");
-        const auto count=pressure.solve(rhs.get(),phi.get());
+        BlockSolver pressure(comm_,poisson.get(),"fluid_pressure_",lumped.s.get());
+        auto count=pressure.solve(rhs.get(),phi.get());
         ++pressure_solves;
-        // Save the actual equation residual before changing the pressure.
-        EONSIM_PETSC(MatMult(correction.s.get(),phi.get(),applied.get()));
-        add(r,p_.get(),applied.get());
-        auto du=duplicate(h.get());
-        EONSIM_PETSC(MatMult(correction.hg.get(),phi.get(),du.get()));
+        auto gradient=duplicate(h.get()),du=duplicate(h.get());
+        EONSIM_PETSC(MatMult(g.get(),phi.get(),gradient.get()));
+        count+=inverse.solve(gradient.get(),du.get());
         add(x,u_.get(),du.get(),-1.);
+        // Measure the pressure equation with the actual velocity update.
+        EONSIM_PETSC(MatMult(c.get(),phi.get(),applied.get()));
+        EONSIM_PETSC(MatMult(b.get(),du.get(),rhs.get()));
+        EONSIM_PETSC(VecAXPY(applied.get(),-1.,rhs.get()));
+        add(r,p_.get(),applied.get());
         // Only phi corrects velocity. RIPCS also removes the nodal projection
         // of mu div(u*) from the final physical pressure.
         if(rotation.get()) EONSIM_PETSC(VecAXPY(phi.get(),-1.,rotation.get()));

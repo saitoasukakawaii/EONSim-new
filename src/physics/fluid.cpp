@@ -952,8 +952,8 @@ FluidResult solve_fluid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
                 if(!iterated) {
                     iteration.projected_field="pressure";
                     iteration.project=[&](Mat j,Vec r,Vec x,const auto& predictor) {
-                        return correction.project(j,r,x,[&](Vec h,Vec rotation) {
-                            fluid_detail::projection_weights(comm,layout,cells,parameters,predictor,h,rotation);
+                        return correction.project(j,r,x,[&](Mat mass,Vec h,Vec rotation) {
+                            fluid_detail::projection_weights(comm,layout,cells,parameters,predictor,bc,mass,h,rotation);
                             if(rotation) {
                                 PetscScalar* values;
                                 EONSIM_PETSC(VecGetArray(rotation,&values));

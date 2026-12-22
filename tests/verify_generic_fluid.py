@@ -52,7 +52,8 @@ def read_output(output, ranks, counts, node_count=None):
                 ghosts.append((node, values))
     if node_count is None:
         node_count = 125+counts[7]//6
-    if seen != expected or boundary != ({5, 9} if counts[6] else {9}) or len(fields) != node_count:
+    expected_boundary = {5} if set(counts) == {4} else {5, 9} if counts[6] else {9}
+    if seen != expected or boundary != expected_boundary or len(fields) != node_count:
         raise AssertionError((seen, expected, boundary, len(fields)))
     for node, ghost in ghosts:
         if math.dist(fields[node][1:], ghost) > 1e-10:
@@ -65,6 +66,39 @@ def compare(actual, expected):
     if error > 2e-9:
         raise AssertionError(f"Serial/MPI field mismatch {error}")
     print("max nodal difference", error, flush=True)
+
+
+def traction_outlet(args, root):
+    # The unaccelerated PISO iteration diverged at this resolution. The inlet
+    # is one third of its final value, while the outlet velocity is unknown.
+    n = 8
+    flux = (1-1/n**2)/36
+    for kind in ("tet", "hybrid"):
+        mesh = root/f"open-{kind}.msh"
+        counts = write_mesh(mesh, kind, n)
+        for method in ("monolithic", "piso", "simple"):
+            label = f"open-{kind}-{method}"
+            case, output = root/f"{label}.json", root/f"{label}.vtu"
+            case.write_text(json.dumps(dict(mesh=str(mesh), output=str(output),
+                fluid=dict(coupling=method, mode="transient", dt=.05, steps=1, ramp_time=.15, outlet="traction"),
+                solver=dict(maximum_iterations=30))))
+            log = run([args.executable, "-case", case])
+            (root/f"{label}.log").write_text(log)
+            data = dict(re.findall(r"\b(\w+)=(\S+)", log))
+            if not all(abs(float(data[key])-flux) < 1e-10 for key in ("inlet_flow", "outlet_flow")):
+                raise AssertionError(log)
+            field = read_output(output, 1, counts, (n+1)**3+counts[7]//6)
+            if method == "monolithic":
+                reference = field
+                continue
+            iterations = int(data["block_iterations"])
+            if data["method"] != method or int(data["anderson_depth"]) <= 0 or not 0 < iterations <= 30:
+                raise AssertionError(log)
+            du = max(math.dist(row[1:4], reference[node][1:4]) for node, row in field.items())
+            dp = max(abs(row[4]-reference[node][4]) for node, row in field.items())
+            print(label, "iterations", iterations, "velocity_max_error", du, "pressure_max_error", dp, flush=True)
+            if du > 2e-9 or dp > 2e-8:
+                raise AssertionError(log)
 
 
 def hex_chambers(args, root):
@@ -157,6 +191,7 @@ def main():
     root = args.work.resolve()
     root.mkdir(exist_ok=True, parents=True)
     hex_chambers(args, root)
+    traction_outlet(args, root)
     for kind in ("prism", "mixed", "pyramid", "hybrid"):
         mesh = root/f"{kind}.msh"
         counts = write_mesh(mesh, kind, 4)

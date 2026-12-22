@@ -10,15 +10,16 @@
 
 namespace eonsim::fluid_detail {
 /** Collective on comm. Cells are owned once, parameters follow their original
- * indices. Write 1 / integral(N_i rho/dt_eff) to each owned velocity component.
+ * indices. Assemble the consistent time mass on free velocity DOFs and
+ * write 1 / integral(N_i rho/dt_eff) to each owned velocity component.
  * For RIPCS, predictor is interleaved with synchronized ghosts and rotation
  * receives the lumped projection of mu div(u*) in owned pressure order.
- * Pass nullptr for rotation to skip that field. The caller applies constraints.
+ * Pass nullptr for rotation to skip that field. The caller sets the pressure datum.
  */
 template<class Cells>
 void projection_weights(MPI_Comm comm,const AlgebraLayout& layout,const Cells& cells,
                         const std::vector<FluidParameters>& parameters,const std::vector<double>& predictor,
-                        Vec inverse_mass,Vec rotation) {
+                        const std::vector<PetscInt>& bc,Mat mass,Vec inverse_mass,Vec rotation) {
     constexpr int width=FlowNode::components,dim=Space3::dimension;
     const PetscInt owned=layout.owned/width;
     // No rank may enter assembly or publish output while another rank failed
@@ -56,6 +57,7 @@ void projection_weights(MPI_Comm comm,const AlgebraLayout& layout,const Cells& c
                 throw std::runtime_error("Invalid fluid projection material or effective time step");
             const double inertia=p.density/p.dt;
             std::array<double,T::nodes> volume{},divergence{};
+            std::array<double,T::nodes*T::nodes> element{};
             for_each_volume_point<T>(geometry,[&](const auto& q) {
                 double div=0.;
                 if(rotation)for(int a=1;a<T::nodes;++a)for(int c=0;c<dim;++c)
@@ -63,9 +65,16 @@ void projection_weights(MPI_Comm comm,const AlgebraLayout& layout,const Cells& c
                 for(int a=0;a<T::nodes;++a) {
                     const double weight=q.weight*q.value[a];
                     volume[a]+=weight;
+                    for(int b=0;b<T::nodes;++b)element[a*T::nodes+b]+=inertia*weight*q.value[b];
                     if(rotation)divergence[a]+=weight*div;
                 }
             });
+            for(int c=0;c<dim;++c) {
+                std::array<PetscInt,T::nodes> ids;
+                for(int a=0;a<T::nodes;++a)
+                    ids[a]=dim*(layout.local_to_global[FlowNode::dof(nodes[a])]/width)+c;
+                EONSIM_PETSC(MatSetValues(mass,T::nodes,ids.data(),T::nodes,ids.data(),element.data(),ADD_VALUES));
+            }
             for(int a=0;a<T::nodes;++a) {
                 const auto i=FlowNode::dof(nodes[a]);
                 moments[i]+=inertia*volume[a];
@@ -78,6 +87,11 @@ void projection_weights(MPI_Comm comm,const AlgebraLayout& layout,const Cells& c
         if(!moments.empty())EONSIM_PETSC(VecSetValues(totals.get(),static_cast<PetscInt>(moments.size()),
                                                      layout.local_to_global.data(),moments.data(),ADD_VALUES));
     });
+    EONSIM_PETSC(MatAssemblyBegin(mass,MAT_FINAL_ASSEMBLY));
+    EONSIM_PETSC(MatAssemblyEnd(mass,MAT_FINAL_ASSEMBLY));
+    std::vector<PetscInt> fixed;
+    for(auto id:bc)if(id%width<dim)fixed.push_back(dim*(id/width)+id%width);
+    EONSIM_PETSC(MatZeroRowsColumns(mass,fixed.size(),fixed.data(),1.,nullptr,nullptr));
     EONSIM_PETSC(VecAssemblyBegin(totals.get()));
     EONSIM_PETSC(VecAssemblyEnd(totals.get()));
     local_stage([&] {
