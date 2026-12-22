@@ -501,13 +501,6 @@ class SelectionTests(unittest.TestCase):
         self.assertEqual(got['tests'],[])
         self.assertEqual(got['python'],['tests/test_benchmark_layout.py','tests/test_script_entrypoints.py'])
 
-    def test_vem3d_solid(self):
-        for path in ('src/mesh/vem3d_partition.cpp', 'src/physics/vem3d.cpp',
-                     'apps/vem3d_main.cpp', 'cases/vem3d/impact.yaml'):
-            self.assertIn('vem3d_solid', s.classify([path], POLICY)['tests'])
-        self.assertEqual(set(s.classify(['src/physics/vem3d_element.cpp'], POLICY)['tests']),
-                         {'vem3d_element', 'vem3d_solid'})
-
     def test_declared_targets_and_ranks(self):
         self.assertEqual(s.targets_for(['poisson_verification'],POLICY['tests']),['eonsim'])
         self.assertEqual(s.targets_for(['pc_plan_mpi1','pc_plan_mpi2'],POLICY['tests']),['verify_pc_plan'])
@@ -531,6 +524,13 @@ class SelectionTests(unittest.TestCase):
             with self.subTest(names=names), self.assertRaises(ValueError):
                 s.checked_names(names,POLICY['tests'])
         self.assertEqual(s.test_filter(['a','b']),['-R','^(a|b)$'])
+
+    def test_vem3d_solid(self):
+        for path in ('src/mesh/vem3d_partition.cpp', 'src/physics/vem3d.cpp',
+                     'apps/vem3d_main.cpp', 'cases/vem3d/impact.yaml'):
+            self.assertIn('vem3d_solid', s.classify([path], POLICY)['tests'])
+        self.assertEqual(set(s.classify(['src/physics/vem3d_element.cpp'], POLICY)['tests']),
+                         {'vem3d_element', 'vem3d_solid'})
 
     def test_inventory_drift_and_missing_selected_name(self):
         catalog={'a':{},'b':{}}
