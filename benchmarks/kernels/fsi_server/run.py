@@ -61,7 +61,9 @@ def run():
     parser.add_argument('--history', type=int, choices=range(7), default=0)
     parser.add_argument('--retain', action='store_true', help='keep verified directions during numeric PC refresh')
     parser.add_argument('--growth', type=float, default=1.5)
-    parser.add_argument('--ranks', type=int, choices=(32, 64, 128))
+    parser.add_argument('--ranks', type=int, choices=(16, 32, 64, 128))
+    parser.add_argument('--sample-pss', action='store_true',
+                        help='sample smaps_rollup every 20 polls (diagnostic runs only)')
     parser.add_argument('--placement', choices=('default','local','compact','spread'), default='default',
                         help='dual NUMA node profiles; local sets first-touch, compact/spread also change rank order')
     parser.add_argument('--overlap', type=int, choices=range(4))
@@ -192,23 +194,30 @@ def run():
                 job=env.get('SLURM_JOB_ID'), host=os.uname().nodename, size=args.size, steps=args.steps,
                 screen_only=args.screen_only)
     (out/'run.json').write_text(json.dumps(meta, indent=1))
-    peak = samples = max_ranks = 0
+    peak = peak_rank = peak_pss = samples = max_ranks = 0
     guard = False
     start = time.monotonic()
     with (out/'run.log').open('wb') as log:
         p = subprocess.Popen(cmd, stdout=log, stderr=subprocess.STDOUT, env=env, start_new_session=True)
         while p.poll() is None:
-            rss = ranks = 0
+            rss = ranks = pss = pss_ranks = 0
             for status in Path('/proc').glob('[0-9]*/status'):
                 try:
                     if os.readlink(str(status.parent/'exe')) != str(exe):
                         continue
-                    rss += int(status.read_text().split('VmRSS:')[1].split()[0])
+                    resident = int(status.read_text().split('VmRSS:')[1].split()[0])
+                    peak_rank = max(peak_rank, resident)
+                    rss += resident
                     ranks += 1
+                    if args.sample_pss and samples % 20 == 0:
+                        pss += int((status.parent/'smaps_rollup').read_text().split('Pss:')[1].split()[0])
+                        pss_ranks += 1
                 except (OSError, IndexError):
                     continue
             max_ranks = max(max_ranks, ranks)
             peak = max(peak, rss)
+            if pss_ranks == np:
+                peak_pss = max(peak_pss, pss)
             samples += 1
             avail = int(Path('/proc/meminfo').read_text().split('MemAvailable:')[1].split()[0])
             if avail < 8 * 1024**2 or shutil.disk_usage(str(out)).free < 5 * 1024**3:
@@ -221,7 +230,8 @@ def run():
                 pass
         rc = p.wait()
     meta.update(process_seconds=time.monotonic()-start, sampled_peak_kib=peak, samples=samples,
-                max_ranks=max_ranks, resource_guard=guard, exit=rc)
+                max_ranks=max_ranks, resource_guard=guard, exit=rc,
+                rank_peak_kib=peak_rank, sampled_pss_kib=peak_pss or None)
     (out/'run.json').write_text(json.dumps(meta, indent=1))
     log = (out/'run.log').read_text(errors='replace').splitlines()
     totals = [line for line in log if line.startswith('phase_total ')]
