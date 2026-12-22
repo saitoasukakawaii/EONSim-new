@@ -1,5 +1,9 @@
 # EONSim Codex Development Progress
 
+## 2026-12-22 | 自适应阻抗和多向量界面校正
+
+新增按区域与方向有界拟合、快照谱、冻结多列压力校正、压力载荷历史和独立参考解验证。156 轮独立百步计算中，34 万网格沿用固定倍率 0.04 和复用 12，均值 32.647 s。257 万网格采用 H4、三分区法切向 20% 混合和复用 240，均值 274.082 s。固定 0.1 和复用 48 为 274.379 s。保持原默认值。见[完整记录](../../website/drafts/fsi-adaptive-trace.md)和[复现说明](../../benchmarks/kernels/fsi_server/README.md)。
+
 ## 2026-12-21 | FSI 分层计时、结构求解与界面响应
 
 在 `4a5c608`、`5a1ecaa` 加入 ALE 层诊断、三角分块、切线复用、紧凑传递、界面阻抗与秩一校正。`ae62a31` 增加结构独立基准。53 轮百步对照中，关闭跟踪的三轮均值在 34 万由 34.621 s 降到 32.614 s，在 257 万由 341.533 s 降到 280.770 s。推荐使用分区对应的 `34-interface.opts` 和 `257-interface.opts`。见[完整记录](../../website/drafts/fsi-ale-interface.md)和[复现说明](../../benchmarks/kernels/fsi_server/README.md)。

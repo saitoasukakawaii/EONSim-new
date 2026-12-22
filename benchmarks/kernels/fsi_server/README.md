@@ -259,6 +259,47 @@ mpirun -np 128 --map-by core --bind-to core build/solid_cost -matrix solid.petsc
 
 `solid_cost` 测量原结构块 S 的 ASM 和对称正定代理 P 上的两种 PC。独立重复同一个确定性右端的单次校正。需同时检查 P 对 S 的偏差、局部正定性修补、在 S 上的残差、建立和应用成本。该程序未接入 FSI 求解循环。详细结果见[试验记录](../../../website/drafts/fsi-ale-interface.md)。
 
+## 自适应界面响应和冻结校正
+
+以当前目录中的 `34-interface.opts` 和 `257-interface.opts` 为固定阻抗基线。新路径仅在物理分块的 nodal_trace 模式下启用，使用同一物理 FSI 方程。每个算例需要原始网格、初值和对应分区，输出使用独立目录。下列示例复现 257 万单元温和分区试验。34 万改用 64 秩、重叠 2 和 `34-adaptive.opts`，该文件采用混频训练。两个文件的倍率都是拟合前的先验。
+
+```bash
+d=benchmarks/kernels/fsi_server
+s=257
+n=128
+overlap=1
+args=("$s" "$NEW_EXE" "build/$s/metric.json" "build/$s/parts$n")
+flags=(--ranks "$n" --history 4 --retain --overlap "$overlap" --steps 100 --reuse 12)
+opts="$d/$s-adaptive.opts"
+python3 "$d/run.py" "${args[@]}" "build/$s-fit" "${flags[@]}" --tuning "$opts"
+
+# Use a separate output directory for pressure reference solves.
+cp "$opts" "build/$s-sample.opts"
+printf '\n-pc_trace_response_report true\n-pc_trace_spectrum 8\n' >> "build/$s-sample.opts"
+python3 "$d/run.py" "${args[@]}" "build/$s-sample" "${flags[@]}" --block-trace --tuning "build/$s-sample.opts"
+python3 "$d/trace_samples.py" "build/$s-sample/run.log" "build/$s-diagnostics"
+```
+
+以下命令对应百步生产复测中各网格的最低均值，以及 257 万单元内存较低的近似同速配置。沿用前面的 `d` 和 `NEW_EXE`，另将 `BASE_EXE` 设为 #212 基线可执行文件，按各自网格绑定 MPI 秩。两套旧程序基线均使用对应的 `*-interface.opts` 和复用上限 12。
+
+```bash
+python3 "$d/run.py" 34 "$BASE_EXE" build/34/metric.json build/34/parts64 build/34-fixed12 \
+  --ranks 64 --history 4 --retain --overlap 2 --steps 100 --reuse 12 --tuning "$d/34-interface.opts"
+python3 "$d/run.py" 257 "$NEW_EXE" build/257/metric.json build/257/parts128 build/257-fit240 \
+  --ranks 128 --history 4 --retain --overlap 1 --steps 100 --reuse 240 --tuning "$d/257-adaptive.opts"
+python3 "$d/run.py" 257 "$NEW_EXE" build/257/metric.json build/257/parts128 build/257-fixed48 \
+  --ranks 128 --history 4 --retain --overlap 1 --steps 100 --reuse 48 --tuning "$d/257-interface.opts"
+```
+
+- `--reuse` 同时控制 PC 最大复用次数和探测间隔，默认 12。更长复用只是上限，实际重建还取决于自适应判断。与界面模型的重训代数分开。使用 `--history 0` 并去掉 `--retain` 可作无 H4 对照。
+- `-pc_trace_response adaptive` 启用有界拟合。`-pc_trace_response subspace` 启用多向量 Woodbury 更新。附加 `-pc_trace_fit true` 同时训练阻抗。两套 `*-trace-pod.opts` 演示三分区、法切向和四列取秩二的组合。
+- `-pc_trace_samples` 为 1 至 12 的训练列数。`-pc_trace_rank` 为子空间保留列数，至多为样本数，秩亏时自动截断。`-pc_trace_rough` 指末尾几列改用确定性高频正弦载荷，至少保留常量方向。固定分区做对照，不能假设压力编号在重分区后不变。
+- `-pc_trace_regions` 为 1 至 4，按界面最长参考轴等分。多分区需要有效参考坐标。`-pc_trace_directional true` 按常量压力诱导的近似法向和切向对响应分量分开处理。编号 2r 和 2r+1 分别对应区域 r 的法向和切向。它们不代表材料分区。
+- `-pc_trace_blend` 是拟合增益相对先验的混合权重，范围 0 至 1。`-pc_trace_ridge` 为正则化比例，默认 0.01。`-pc_trace_bound` 为相对先验的增益倍率上下界参数，默认 4。
+- `-pc_trace_period 0` 在首次拟合后冻结。正数表示每隔指定次数的 PC 数值刷新重训。`-pc_trace_history true` 要求正周期、至少两列且不使用高频训练，保留上代第一个压力右端用于核验，后续右端供训练。每次刷新均按当前矩阵重新建立压力投影。
+- 对照固定倍率时，在 `*-interface.opts` 副本中追加与拟合配置相同的 `-trace_response_*` 结构求解选项，再追加上述报告选项。`-pc_trace_spectrum 1` 用于低成本跟踪，8 用于采样谱。参考解通过独立真残差门槛，训练解仍用显式设置的容差。完整误差轮不进入生产排名。
+- 逐步计时使用本节以外的独立输出目录，按前文开启 `--block-trace`、`-pc_outer_trace true` 和 `-eon_outer_report true`。生产计时关闭全部诊断。使用 `blocks.py`、`compare_fields.py` 和 `summarize.py` 做同分区对照。见[结果及适用范围](../../../website/drafts/fsi-adaptive-trace.md)。
+
 ## 多步内层和冻结谐 Ritz 子空间
 
 以 `34.opts` 叠加 `34-blocks.opts`、`257.opts` 叠加 `257-blocks.opts` 为本轮 H4 对照。下例仅指定新子块选项，仍由右预条件外层 FGMRES 和原方程真残差决定是否接受修正。每次启动写到新目录。两套固定分区均使用单线程计算。
