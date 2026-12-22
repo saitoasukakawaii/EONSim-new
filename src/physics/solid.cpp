@@ -441,22 +441,43 @@ SolidResult solve_solid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
         if(bdf2) { sizes["previous_displacement"]=displacement.size(); sizes["previous_velocity"]=velocity.size(); sizes["time_metadata"]=1; }
         if(alpha) sizes["time_metadata"]=1;
         const auto saved=read_standalone_checkpoint(comm,config.time_integration.scheme,true,[&] {
-            return read_checkpoint(config.restart,mesh,signature,sizes);
+            auto state=read_checkpoint(config.restart,mesh,signature,sizes);
+            // Only velocity is prescribed during unloading. A corrupt support
+            // displacement would otherwise persist through every later step.
+            // Validate owned rows inside the collective restart error boundary.
+            const auto field=config.solver.fields.find("structure");
+            const bool custom=field!=config.solver.fields.end();
+            const double scale=custom?field->second.constraint_scale:1.;
+            const double limit=custom?field->second.constraint_tolerance:config.solver.absolute_tolerance;
+            const auto check_displacement=[&](const std::vector<double>& values) {
+                for(std::size_t i=0;i<bc.size();++i) {
+                    const auto row=bc[i]-layout.begin;
+                    if(std::abs(values.at(row)-prescribed[i])/scale>limit)
+                        throw std::runtime_error("Invalid solid checkpoint support displacement");
+                }
+            };
+            check_displacement(state.fields.at("displacement"));
+            // At step zero the previous field is still an unused zero buffer.
+            if(bdf2&&state.step>0) check_displacement(state.fields.at("previous_displacement"));
+            return state;
         });
+        if((saved.step==0)!=(saved.time==0)||saved.step==std::numeric_limits<int>::max())
+            throw std::runtime_error("Invalid solid checkpoint step/time");
         displacement=saved.fields.at("displacement"); velocity=saved.fields.at("velocity");
         acceleration=saved.fields.at("acceleration"); previous_energy=saved.fields.at("energy")[0]; first=saved.step+1;
         clock.restore(saved.step,saved.time,saved.next_dt,false,saved.time_correction);
+        const bool needs_startup=saved.step==0||clock.at_event();
         if(bdf2) {
             displacement_history.previous=saved.fields.at("previous_displacement");
             velocity_history.previous=saved.fields.at("previous_velocity");
             const double previous_dt=saved.fields.at("time_metadata")[0];
-            if(previous_dt<0||previous_dt>saved.time||(previous_dt==0&&saved.step>0&&!clock.at_event()))
+            if(previous_dt<0||previous_dt>saved.time||(previous_dt==0)!=needs_startup)
                 throw std::runtime_error("Invalid BDF2 solid checkpoint history step");
             displacement_history.previous_dt=velocity_history.previous_dt=previous_dt;
         }
         if(alpha) {
             const double ready=saved.fields.at("time_metadata")[0];
-            if((ready!=0&&ready!=1)||(ready==0&&saved.step>0&&!clock.at_event())) throw std::runtime_error("Invalid alpha solid checkpoint history");
+            if(ready!=(needs_startup?0.:1.)) throw std::runtime_error("Invalid alpha solid checkpoint history");
             alpha_ready=ready==1;
         }
         if(!clock.active(config.stop_after)) throw std::runtime_error("Restart must precede requested final step");
