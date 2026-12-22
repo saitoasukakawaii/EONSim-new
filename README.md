@@ -370,10 +370,13 @@ FSI、给定运动 ALE 和其它物理入口会明确拒绝。装配方式不改
 MPI 运行复用 P1 的 `-prepare` / `-partition`。速度/压力节点交错，
 SNES + SuperLU_DIST 为当前小算例基线，PETSc `-snes_*`、`-ksp_*`、`-pc_*` 可覆盖默认值。
 
+可先运行 `./build/release/eonsim -case cases/fluid/transient.yaml -inspect`。程序检查网格、材料、边界、压力定标、字段容差和重启状态，输出[原生执行计划](docs/schema/README.md#独立三维流体)，不迭代或写场文件。
+`stokes` 和 `steady` 模式不接受非空的 `time_control.step_sizes` 或 `time_control.events`。
+
 单位立方体的平面 Poiseuille 基准：x 方向流动、y 无滑移、z 对称。
 默认两端给定抛物线速度并在原点固定压力；`outlet: traction` 改用出口解析牵引并取消压力点约束。
 参考解 `u_x=pressure_drop*y*(1-y)/(2*viscosity)`。
-四点 Tet4 积分用于 SUPG/PSPG 残量与解析切线；tau 由上一步 accepted 速度与当前 dt 冻结，
+仿射 Tet4 的 SUPG/PSPG 残量与解析切线采用解析矩积分。默认 tau 由上一步已接受速度与当前有效时间步长确定，
 整个 Newton 求解中保持不变，稳态初值为零。BE 每步收敛后才提交速度历史。
 
 VTU 包含 velocity、pressure 和约束替换前的 momentum_residual；后者为离散节点动量残量，
@@ -558,7 +561,7 @@ B1 固定网格流体现在可使用任意正 physical tag 配置边界；不需
 `pressure_drop/outlet/ramp_time` 顶层参数；省略 `boundaries` 时继续运行原有通道基准。
 法向速度封闭时需要 `fluid.pressure_gauge: {node: 原始网格ID, value: 压力}` 或零均压策略；
 压力规范与存在自由法向速度的边界并用会报错。
-重复/缺失/多余标签、矛盾速度约束和不相容的全速度边界净通量在求解前失败。
+法向速度封闭时，程序按 `ramp_time` 分组检查边界通量。若出现 `Incompatible prescribed net boundary flux`，可对照报错中的启动时间、净通量和各分量通量绝对值之和，检查进出口的法向、速度和启动时间。
 
 每个标签输出 `area`、`outward_flow` 和 `mean_pressure`，另输出整体 `net_outward_flow` 与 `divergence_l2`。
 通用边界模式没有预设解析解，因此不打印旧通道的速度误差。`tagged_fluid_verification` 验证旋转通道

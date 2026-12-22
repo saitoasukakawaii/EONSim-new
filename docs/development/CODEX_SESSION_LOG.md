@@ -1,5 +1,24 @@
 # EONSim Codex Session Log
 
+## 2026-12-22 | 流体边界与均匀流
+
+在 `9e0fa40` 的边界和时间驱动上，单位立方体 8 节点只在入口规定法向速度 1e−12，原程序在净流量 −1e−12、SNES 迭代数 0 时报告成功。稳态给定 `step_sizes: [0.01]` 会在物理时间 0 重复求解五次。`64e58f4` 改为相对通量检查、拒绝稳态时间表，并让检查和求解共用离散准备。偏斜 Tet4 常量场的误差来自分别累加梯度乘积，改成先取节点差，再求梯度。
+
+追加检查发现，直接使用相对通量会把 `0.3 - 0.1 * 3` 的 −5.55e−17 舍入残差判为漏流。交线仍有 1e−12 绝对值下限，单层通道牵引出口也可能没有自由法向速度。`a2c4270` 加入仿射项尺度的舍入余量，去掉流体交线绝对下限并检查出口自由度。上述三个复现分别通过、拒绝、拒绝。见[技术草稿](../../website/drafts/fluid-flux-compatibility.md)。
+
+Linux Release，仓库主锁 PETSc 3.23.7、Open MPI 5.0.8、GCC 15.3.0，单机 1/2/4 进程。首次 micromamba 因默认用户目录不可写而中止，将 HOME 指向可写的工作区目录后用原锁恢复。下列命令在锁定环境执行，CTest 详细输出在各轮构建树的 `Testing/Temporary/LastTest.log`。
+
+```bash
+cmake --preset release -DBUILD_TESTING=ON -DEONSIM_VERIFY_LOCKED_RUNTIME=ON
+cmake --build --preset release --parallel 4 --target eonsim verify_fluid_element verify_fsi_element
+python3 tests/test_case_schema.py
+ctest --preset release -j 4 -R '^(case_schema|fsi_element_jacobian|fluid_element_jacobian|tagged_fluid_verification|generic_fluid_verification|fluid_verification|fluid_alpha_verification|fluid_time_verification|fluid_coo_verification|fluid_pressure_time)$' --output-on-failure
+cmake --build --preset release --parallel 4 --target eonsim
+ctest --preset release -j 4 -R '^(case_schema|tagged_fluid_verification|generic_fluid_verification|generic_solid_verification|fluid_coo_verification|fluid_pressure_time|fluid_time_verification|fluid_alpha_verification|fluid_verification)$' --output-on-failure
+```
+
+首轮 `64e58f4` 的 10 项 CTest 和 6 项 Schema 单测通过。第二轮 `a2c4270` 的 9 项 CTest 通过，包含共用边界准备的固体回归。两轮共 11 个不同的 CTest。两项单元雅可比测试沿用首轮结果，第二轮未改对应核。未运行全量、Debug、旧版 PETSc 或多节点验证。
+
 ## 2026-12-22 | FSI 界面响应采样与 H4 联合试验
 
 在 #212 基线上新增可选界面响应模型。复测 1、2、4 秩 PC 计划和 12 项 Python 测试。原服务器完成 134 轮短测、90 轮百步诊断和 66 轮百步生产复测。核验 41,048 次修正的原切线真残差、四出口时程、末场与各层计时。257 万网格的均值收益主要来自复用，低秩联合方案未进入速度首选。见[完整记录](../../website/drafts/fsi-adaptive-trace.md)和[复现说明](../../benchmarks/kernels/fsi_server/README.md)。
