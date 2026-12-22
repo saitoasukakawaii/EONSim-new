@@ -65,7 +65,10 @@ void emit_problem_plan(MPI_Comm comm,const MeshPartition& mesh,const ProblemPlan
      <<",\"interface\":"<<quote(mesh.reference_projection?"reference_projection":"matching")<<",\"physical_names\":[";
     first=true;for(const auto& name:mesh.physical_names){if(!first)s<<',';first=false;
         s<<"{\"dimension\":"<<name.first.first<<",\"tag\":"<<name.first.second<<",\"name\":"<<quote(name.second)<<'}';}
-    s<<"],\"operator\":"<<quote(plan.operator_kind)<<",\"preconditioner\":"<<quote(plan.preconditioner)
+    s<<']';
+    if(plan.fluid_domains)
+        s<<",\"fluid_domains\":"<<plan.fluid_domains<<",\"closed_fluid_domains\":"<<plan.closed_fluid_domains;
+    s<<",\"operator\":"<<quote(plan.operator_kind)<<",\"preconditioner\":"<<quote(plan.preconditioner)
      <<",\"gauge\":"<<quote(plan.gauge)<<",\"time_scheme\":"<<quote(plan.time_scheme)
      <<",\"evaluation_time\":"<<plan.evaluation_time<<",\"events\":[";
     for(std::size_t i=0;i<plan.events.size();++i){if(i)s<<',';s<<plan.events[i];}
