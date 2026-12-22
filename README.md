@@ -603,6 +603,11 @@ B1 固定网格流体现在可使用任意正 physical tag 配置边界；不需
 程序对每个封闭域按 `ramp_time` 分组检查净通量。出现 `Incompatible prescribed net boundary flux` 时，`domain_min_node` 是出错域的最小原始节点 ID。可结合启动时间、净通量和各分量通量绝对值之和检查边界数据。
 
 每个标签输出 `area`、`outward_flow` 和 `mean_pressure`，另输出整体 `net_outward_flow` 与 `divergence_l2`。
+当不同腔体复用同一标签时，加 `-fluid_domain_report` 可分别查看各域的边界量、体积 `volume`、封闭状态 `closed`、净流量和散度 L2 范数。
+域标识 `fluid_domain_min_node` 取该域最小原始节点 ID。流量以向外为正，压力按面积平均。原全局汇总保留。
+瞬态可同时加 `-fluid_boundary_history`，逐个接受步输出带 `fluid_domain_step` 和 `time` 的记录。重启后只报告新增步，最后仍打印不带步号的最终摘要。
+这两个开关适用于显式标签边界。检查模式不生成流场报告。
+
 通用边界模式没有预设解析解，因此不打印旧通道的速度误差。`tagged_fluid_verification` 验证旋转通道
 的三种边界配置、仿射牵引、1/2 rank、瞬态 ramp、同分区重启和错误输入。
 
@@ -631,7 +636,7 @@ solid:
 旧 `tip_displacement/reaction_x` 摘要仅在省略标签边界的单位块基准中输出。
 
 `fluid.pressure_normalization: mean` 在每个封闭域分别临时点定标，再减去各自的体积平均压力，同时修正约束反力。开放域保留原压力基准。
-该选项与 `pressure_gauge` 互斥。边界摘要仍按物理标签合计，需要逐域输出时请用不同标签。旧版多域流场需要重新生成检查点。
+该选项与 `pressure_gauge` 互斥。旧版多域流场需要重新生成检查点。
 双材料精确杆、平移/旋转标签观测、重叠约束反力、混合分量流体及压力归一化见 `tests/verify_regions.py`。
 
 两层 Couette 案例使黏度跳跃直接参与速度梯度和界面牵引：下/上层黏度为 1/4 Pa·s，

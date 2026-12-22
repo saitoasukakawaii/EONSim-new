@@ -1,5 +1,26 @@
 # EONSim Codex Session Log
 
+## 2026-12-22 | 流体分域报告与终点检查
+
+`3cf0438` 的独立流体在 `dt=0.025`、`steps=7`、`step_sizes=[0.015]`、压降为零时，12 个接受步生成终点检查点。最后一步已按剩余时间截断，重复扣除前一步补偿却使保存时间从目标 0.17500000000000002 变成 0.17500000000000004，`-restart ... -inspect` 报时间越界。`b013eb8` 直接落到截断目标，保留普通步的补偿累加。旧文件携带正半间隔补偿，现可检查并返回准确目标时间。无补偿、负补偿、超出两个浮点间隔和普通模式的终点续算仍被拒绝。
+
+`2a75a7f` 用 `-fluid_domain_report` 为各域及实际存在的边界标签建索引。两个封闭腔体同一入口的压力分别为 1 和 2，全局标签仍给出 1.5。混合开闭 Hex8 另核对面积权重不同的同名标签。逐步历史只记录接受步，续算不重放已保存步。`3826505` 移除多域多启动时间检查的稠密组合表。第二腔出口单独延迟时，1/2 进程均定位到最小节点 202、启动时间 0.2 和净流量 −1。
+
+Linux Release，锁定 PETSc 3.23.7、Open MPI 5.0.8、GCC 15.3.0，单机 1/2/4 进程。执行的选测命令如下。
+
+```bash
+cmake --build --preset release --parallel 4 --target eonsim verify_time_integration
+ctest --preset release -j 4 -R '^(tagged_fluid_verification|generic_fluid_verification|time_integration|case_schema)$' --output-on-failure
+cmake --build --preset release --parallel 4 --target eonsim
+ctest --preset release -j 4 -R '^(tagged_fluid_verification|generic_fluid_verification|case_schema|console_output|fluid_verification|fluid_time_verification|fluid_alpha_verification|womersley_flow|solid_time_verification|ale_time_verification|fsi_time_verification)$' --output-on-failure
+d=build/release/tagged_fluid_verification
+mpiexec -n 4 build/release/eonsim -case "$d/chambers.yaml" -partition "$d/parts4" -fluid_domain_report -fluid_boundary_history -log_format table -log_file "$d/report4.log" -output "$d/report4.vtu" > "$d/report4.txt"
+```
+
+首轮 4 项、第二轮 11 项均通过，去重后 12 项。时间单测沿用首轮结果。4 进程复用上一轮的双腔分区，对照 `report4.txt` 和 `report4.log`，筛出两个时间步及最终报告的 42 行分域数据，逐行一致。未跑全量、Debug、旧版 PETSc 或多节点。
+
+单进程内存测量使用本地辅助脚本，在同一工作区的 `scratch/sparse-fluid` 中分别对两版执行 `./measure.sh before --profiles shared unique --counts 128 512 1024 --repeats 3` 和 `./measure.sh after --profiles shared unique --counts 128 512 1024 --repeats 3`。原始记录为 `before-co7hro0p/samples.csv`、`after-75e0e3ah/samples.csv` 和同目录检查日志。36 次检查均通过。1024 域独立曲线的峰值 RSS 中位数从 135280 降至 53424 KiB。见[数据、实验条件与复现脚本](../../website/drafts/fluid-sparse-ramp-check.md)。只衡量准备阶段。
+
 ## 2026-12-22 | 独立流体多域验证
 
 基线 `5adfb62` 把两个断开腔体的 +3 和 −3 通量相抵，单个定压点也能通过检查。改用匀加速边界后，两域共用均压使最大节点压力误差在 1 和 2 进程下分别达到 0.99556、1.04441。`2ec34b2` 为各连通域分别检查、定标和校正反力。同步 `a64af82` 的固体材料更新时只在四份日志的新增记录发生冲突，`e9a1335` 保留双方记录。
