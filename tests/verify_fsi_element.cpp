@@ -761,6 +761,29 @@ void verify_hyperelastic_mesh_block() {
                 throw std::runtime_error("Nonlinear FSI mesh action mismatch");
     }
     if(!(std::sqrt(error/norm)<2e-7))throw std::runtime_error("Nonlinear FSI full tangent FD mismatch");
+
+    // Perturb only accepted geometry, holding the trial and ALE time reference
+    // fixed. Rebuild the volume-dependent stiffness for every perturbation.
+    const auto history=fsi_element_history(cell,x);
+    const auto perturb=[&](int j,double delta) {
+        auto old=accepted;
+        old[j]+=delta;
+        FsiStepMeshHyperelastic changed(reference,old,.23,.4,.001);
+        auto test=cell;
+        test.step_mesh_hyperelastic=&changed;
+        return fsi_element_residual(test,x);
+    };
+    constexpr double h=1.e-6;
+    for(int j=0;j<12;++j) {
+        const auto plus=perturb(j,h),minus=perturb(j,-h);
+        const int col=Tet4Ale::dof(j/3,Tet4Ale::mesh_offset+j%3);
+        for(int i=0;i<Tet4Ale::dofs;++i) {
+            const double expected=(plus[i]-minus[i])/(2*h);
+            const double actual=history.accepted_mesh[Tet4Ale::matrix(i,col)];
+            if(!(std::abs(actual-expected)<2e-9*(1+std::abs(expected))))
+                throw std::runtime_error("Nonlinear FSI mesh history derivative mismatch");
+        }
+    }
 }
 void verify_tensor_mesh_diffusion() {
     const Tet4Topology::Nodal<Point> reference{{{0,0,0},{1,0,0},{0,1,0},{0,0,1}}};

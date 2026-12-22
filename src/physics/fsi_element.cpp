@@ -49,7 +49,7 @@ FsiStepMeshElasticity::FsiStepMeshElasticity(const Tet4Topology::Nodal<Point>& r
 }
 FsiStepMeshHyperelastic::FsiStepMeshHyperelastic(const Tet4Topology::Nodal<Point>& reference,
     const Tet4Vector::State<double>& accepted,double poisson,double power,double floor)
-    :accepted_displacement(accepted) {
+    :accepted_displacement(accepted),weight_power(power) {
     if(!(poisson>=0&&poisson<.49)||!(power>=0&&power<=2)||!(floor>0&&floor<=1))
         throw std::invalid_argument("Invalid FSI nonlinear mesh material");
     auto current=reference;
@@ -494,6 +494,25 @@ FsiElementHistory fsi_element_history(const FsiElementData& data,const Tet4Ale::
             const int lane=3*a+c;
             out.reference[Tet4Ale::matrix(row,Tet4Ale::dof(a,c))]=residual[i].derivative[lane];
             out.reference[Tet4Ale::matrix(row,Tet4Ale::dof(a,Tet4Ale::mesh_offset+c))]=residual[i].derivative[12+lane];
+        }
+    }
+    if(const auto* step=data.step_mesh_hyperelastic) {
+        if(data.step_mesh_elasticity)throw std::runtime_error("Conflicting FSI mesh laws");
+        const auto& G=step->accepted_geometry.gradients;
+        const auto d=mesh_increment(*step,x);
+        const auto e=meshopt::ale_hyperelastic_element(step->accepted_geometry,d,step->material);
+        Space3::Tensor<double> F{{1,0,0,0,1,0,0,0,1}};
+        for(int a=1;a<4;++a)for(int i=0;i<3;++i)for(int k=0;k<3;++k)
+            F[3*i+k]+=(d[3*a+i]-d[i])*G[a][k];
+        // R_a = V E P_unit(F) G_a. Vary the accepted coordinate (b,k)
+        // at fixed trial position: d log(V E)=(1-power) G_bk,
+        // dG_a=-G_ak G_b and dF=-F[:,k] tensor G_b. The last term uses
+        // the trial tangent for a displacement -F[:,k] at node b.
+        for(int row=0;row<12;++row)for(int b=0;b<4;++b)for(int k=0;k<3;++k) {
+            double derivative=(1-step->weight_power)*G[b][k]*e.residual[row]
+                              -G[row/3][k]*e.residual[3*b+row%3];
+            for(int i=0;i<3;++i)derivative-=e.tangent[Tet4Vector::matrix(row,3*b+i)]*F[3*i+k];
+            out.accepted_mesh[Tet4Ale::matrix(mesh_dof(row),mesh_dof(3*b+k))]=derivative;
         }
     }
     // Accepted-geometry mesh elasticity: derivative of K(X+d_n)(d-d_n).
