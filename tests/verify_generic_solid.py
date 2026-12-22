@@ -148,6 +148,38 @@ def check(path, ranks, text, x, cells):
     return owned
 
 
+def check_translated_traction(args, work):
+    # x is exactly x_max on the loaded face. Only the tangential slope in y
+    # can contribute, giving integral(t_x)=1. A large normal derivative exposes
+    # roundoff if the absolute quadrature position is interpolated first.
+    for kind in ("tet", "hex"):
+        fields = []
+        for shift in (0, 1_000_000):
+            stem = f"affine-{kind}-{shift}"
+            mesh, case, output = (work/f"{stem}.{ext}" for ext in ("msh", "json", "vtu"))
+            write_mesh(mesh, kind, n=2)
+            lines = mesh.read_text().splitlines()
+            for i in range(lines.index("$Nodes")+2, lines.index("$EndNodes")):
+                node, x, y, z = lines[i].split()
+                lines[i] = f"{node} {float(x)+shift} {float(y)+shift} {z}"
+            mesh.write_text("\n".join(lines)+"\n")
+            boundaries = [dict(tag=2*i+1, type="displacement", components=[i],
+                               value=[0, 0, 0], ramp_time=0) for i in range(3)]
+            boundaries += [dict(tag=2, type="traction", value=[0, 0, 0], origin=[shift+1, shift, 0],
+                                gradient=[[1.e9, 2, 0], [0, 0, 0], [0, 0, 0]], ramp_time=0),
+                           dict(tag=4, type="pressure", value=.25, ramp_time=0),
+                           dict(tag=6, type="traction", value=[0, 0, 0])]
+            case.write_text(json.dumps(dict(mesh=str(mesh), output=str(output),
+                                            solid=dict(mode="static", boundaries=boundaries))))
+            text = run([args.executable, "-case", case])
+            check_metric(text, "support_reaction_x", -1.)
+            check_metric(text, "support_reaction_y", .25)
+            data = ET.parse(output).find('.//PointData/DataArray[@Name="displacement"]')
+            fields.append(list(map(float, data.text.split())))
+        if not math.dist(*fields) < 1.e-10:
+            raise AssertionError(f"{kind} affine traction changed under translation")
+
+
 def check_supports(args, work, case, parts):
     def reject(name, config, rank, partition):
         trial = work/f"{name}.json"
@@ -209,6 +241,7 @@ def main():
     args = parse_work_args(parser)
     work = args.work.resolve()
     work.mkdir(parents=True, exist_ok=True)
+    check_translated_traction(args, work)
     boundaries = []
     for i in range(3):
         boundaries.append(dict(tag=2*i+1, type="displacement", components=[i], value=[0, 0, 0]))

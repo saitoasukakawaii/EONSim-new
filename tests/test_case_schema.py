@@ -118,7 +118,7 @@ class SchemaStructure(unittest.TestCase):
         allowed = {'$schema', '$ref', '$defs', 'title', 'description', 'type', 'properties',
                    'additionalProperties', 'required', 'enum', 'const', 'default', 'oneOf', 'anyOf',
                    'allOf', 'not', 'if', 'then', 'else', 'minimum', 'maximum', 'exclusiveMinimum',
-                   'exclusiveMaximum', 'minLength', 'pattern', 'items', 'prefixItems', 'minItems',
+                   'exclusiveMaximum', 'minLength', 'pattern', 'items', 'prefixItems', 'contains', 'minItems',
                    'maxItems', 'uniqueItems', 'minProperties'}
         for path, item in walk(self.schema):
             if isinstance(item, str):

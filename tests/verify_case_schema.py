@@ -330,6 +330,12 @@ def qualify_solid_options(runner):
                                    growth=1, reduction=.5, max_retries=0, max_increments=4))
     runner.qualify('solid-options', dict(case, solid=solid))
     runner.qualify('solid-preload-defaults', dict(case, solid=dict(mode='unload', load_control={})))
+    reference = [dict(fixed, ramp_time=0), dict(pressure, type='pressure', ramp_time=0, components=[0]),
+                 dict(type='traction', tag=3, value=[1, 0, 0], ramp_time=0)]
+    runner.qualify('solid-reference-loads', dict(case, solid=dict(solid, boundaries=reference)))
+    periodic = dict(pressure, type='pressure', pressure_time=dict(period=1, amplitude=1))
+    runner.qualify('fluid-periodic-pressure', dict(case, fluid=dict(mode='transient',
+                   boundaries=[dict(fixed, type='velocity'), periodic])))
     fluid = dict(mode='steady', boundaries=[dict(fixed, type='velocity'), pressure])
     runner.qualify('fluid-no-follower', dict(case, fluid=fluid), False)
     for key, value in (('cell_fields', 1), ('matrix_free', 'false')):
@@ -386,6 +392,17 @@ def run_rejections(runner, cases, parts):
         data = dict(mesh='unused.msh', output='solution.vtu', **{physics: value})
         path = runner.case('legacy-' + physics, data, valid_schema=True)
         runner.reject('inspect-unsupported-' + physics, path, 'Native inspect currently supports')
+    fixed = dict(type='displacement', tag=1, value=[0, 0, 0])
+    pressure = dict(type='pressure', tag=2, value=1)
+    for name, settings, reason in (
+            ('solid-duplicate-load', dict(traction=0, boundaries=[fixed, pressure]), r'solid\.traction and solid\.boundaries'),
+            ('solid-velocity', dict(boundaries=[fixed, dict(fixed, tag=2, type='velocity')]), 'Solid boundary type'),
+            ('solid-no-support', dict(boundaries=[pressure]), 'At least one displacement boundary'),
+            ('solid-ramp', dict(boundaries=[fixed, dict(pressure, ramp_time=1)]), 'constant-in-time'),
+            ('solid-periodic', dict(boundaries=[fixed, dict(pressure, pressure_time=dict(period=1, amplitude=1))]),
+             'pressure_time requires transient fluid')):
+        data = dict(mesh='unused.msh', output='solution.vtu', solid=dict(mode='static', **settings))
+        runner.reject(name, runner.case(name, data, valid_schema=False), reason)
     # The parser checks radius ordering after applying defaults, before it
     # reaches the unsupported solid inspection path.
     for name, settings, valid_schema in (
