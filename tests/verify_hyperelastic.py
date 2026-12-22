@@ -1,5 +1,5 @@
 """Finite-strain independent solid and same monolithic FSI route."""
-import argparse, math, re, subprocess, sys
+import argparse, json, math, re, subprocess, sys
 from pathlib import Path
 import xml.etree.ElementTree as ET
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'cases/poisson'))
@@ -55,6 +55,75 @@ assert abs(hm[-1]['position']-hs[-1]['position'])<.03*max(s['position'] for s in
 checked=run([a.executable,'-case',case,'-output',a.work/'jacobian.vtu','-snes_test_jacobian'])
 ratios=list(map(float,re.findall(r'\|\|J - Jfd\|\|_F/\|\|J\|\|_F = ([\deE+.-]+)',checked)))
 assert ratios and max(ratios)<2e-6
+
+# Exercise the native YAML reader, not only calls to the constitutive kernel.
+def reject(case, message, *extra):
+    result = subprocess.run([a.executable, '-case', case, '-output', a.work/'invalid.vtu', *extra],
+                            text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=60)
+    assert result.returncode and message in result.stdout, result.stdout
+
+def check_passive_solid():
+    sample = a.root/'cases/solid/hgo.yaml'
+    path = a.work/'hgo.vtu'
+    report = run([a.executable, '-case', sample, '-output', path])
+    assert 'displacement_max_error=' not in report
+    assert abs(float(re.search(r'reaction_x=(\S+)', report)[1])+120) < 1e-8
+    # The built-in cube has one volume tag. A region with identical
+    # coefficients must reproduce the global response at every node.
+    params = dict(volume='st91', fiber=[.8,.6,0], sheet=[.8,-.6,0], a4=60, b4=3, a6=60, b6=3, kappa=.15)
+    region = dict(tag=10, young=1200, poisson=.25, density=1000, material='hgo', material_parameters=params)
+    config = dict(mesh=str((a.root/'cases/poisson/cube.msh').resolve()), output=str(a.work/'regional.vtu'),
+                  solid=dict(mode='unload', traction=120, regions=[region], dt=.01, steps=3))
+    case = a.work/'regional.json'
+    checkpoint = a.work/'regional-cp'
+    case.write_text(json.dumps(config))
+    run([a.executable, '-case', case, '-checkpoint', checkpoint, '-stop_after', 1])
+    run([a.executable, '-case', case, '-restart', checkpoint, '-output', a.work/'resumed.vtu'])
+    run([a.executable, '-case', case])
+    def compare(left, right):
+        x,y = field(left,'displacement'),field(right,'displacement')
+        assert len(x)==len(y) and max(abs(i-j) for i,j in zip(x,y)) < 1.e-11
+    compare(a.work/'regional.vtu',a.work/'resumed.vtu')
+    params['a4'] = 61
+    case.write_text(json.dumps(config))
+    reject(case, 'physics mismatch', '-restart', checkpoint)
+    params['a4'] = 60
+    config['solid']['mode'] = 'static'
+    case.write_text(json.dumps(config))
+    run([a.executable, '-case', case])
+    compare(path, a.work/'regional.vtu')
+    params['sheet'] = [0,0,0]
+    case.write_text(json.dumps(config))
+    reject(case, 'unit directions')
+    region.update(material='mooney_rivlin', material_parameters=dict(c1=180))
+    case.write_text(json.dumps(config))
+    reject(case, 'material_parameters.c2')
+
+def check_passive_fsi():
+    # Compare a two-rank frozen action with the assembled one-rank wall.
+    # An isotropic run distinguishes a silently dropped fiber term.
+    case = a.work/'wall.yaml'
+    wall = base.replace('steps: 10','steps: 2')
+    case.write_text(wall.replace('material: neo_hookean','material: nhk_st91'))
+    isotropic = histories(run([a.executable,'-case',case,'-output',a.work/'matrix.vtu']))
+    params = dict(fiber=[.8,.6,0], sheet=[.8,-.6,0], a4=60, b4=3, a6=60, b6=3, kappa=.05)
+    case.write_text(wall.replace('material: neo_hookean',
+                               'material: hgo_ma\n  material_parameters: '+json.dumps(params)))
+    assembled = histories(run([a.executable,'-case',case,'-output',a.work/'wall.vtu']))
+    log = run([a.mpiexec,'-n',2,a.executable,'-case',case,'-partition',partition,
+               '-output',a.work/'wall2.vtu','-ksp_type','fgmres','-ksp_rtol','1e-10','-ksp_atol','1e-14',
+               '-pc_recipe','physics','-pc_plan_schur_approx','nodal','-fsi_matrix_free',
+               '-fsi_partial_assembly','-fsi_matrix_free_simd','-solver_report'])
+    action = histories(log)
+    assert re.search(r'\bmatrix_free_actions=[1-9]\d*',log)
+    assert len(isotropic)==len(assembled)==len(action)==2
+    assert abs(isotropic[-1]['position']-assembled[-1]['position']) > 1e-8
+    for r,s in zip(assembled,action):
+        assert abs(r['position']-s['position']) < 2e-9 and abs(s['body_balance']) < 2e-8
+    print('HGO-ma FSI final displacement assembled/action', assembled[-1]['position'], action[-1]['position'])
+
+check_passive_solid()
+check_passive_fsi()
 print('uniaxial stretches',axial,lateral)
 print('FSI final displacements baseline/dt-half/mesh-fine/linear',hs[-1]['position'],ht[-1]['position'],hm[-1]['position'],hl[-1]['position'])
 print('hyperelastic verification passed')

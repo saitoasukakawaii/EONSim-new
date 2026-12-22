@@ -120,6 +120,7 @@ FsiExecutionOptions read_fsi_execution(MPI_Comm comm,const MeshPartition& mesh,c
     }
     const auto& control=config.time_control;
     std::vector<double> time{f.dt,control.minimum_dt,control.reduction,config.time_integration.rho_infinity};
+    append_solid_coefficients(time,f.solid_law,f.solid_coefficients);
     if(f.mesh_hyperelastic){const auto& m=*f.mesh_hyperelastic;time.insert(time.end(),{m.poisson,m.weight_power,m.min_relative_volume,m.min_mean_ratio,
         double(m.linear_path_guard),m.soft_min_mean_ratio,m.quality_step_reduction});}
     if(f.mesh_diffusion_power)time.push_back(*f.mesh_diffusion_power);
@@ -132,7 +133,7 @@ FsiExecutionOptions read_fsi_execution(MPI_Comm comm,const MeshPartition& mesh,c
     MPI_Bcast(reference.data(),static_cast<int>(reference.size()),MPI_DOUBLE,0,comm);
     int differ=reference!=time;
     MPI_Allreduce(MPI_IN_PLACE,&differ,1,MPI_INT,MPI_MAX,comm);
-    if(differ) throw std::runtime_error("FSI time controls differ between ranks");
+    if(differ) throw std::runtime_error("FSI time controls differ between ranks or solid coefficients differ");
     if(o.power_audit_step< -1)
         throw std::runtime_error("-fsi_power_audit_step must agree on all ranks (-1 all, 0 off, positive accepted step)");
     if(o.power_audit_step&&(!f.elastic||mesh.reference_projection))

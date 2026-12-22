@@ -42,6 +42,8 @@ mpiexec -n 2 eonsim -case run/case.json -partition run/parts -inspect
 
 `-prepare` 单独执行；不能把它与 `-inspect` 合并为一个会写分区的检查调用。检查过程只规约计数和小型元数据，不收集全局场或完整稀疏图。
 
+三维独立固体、各材料区域与弹性 FSI 共用 [材料名、参数表与方向约定](../../README.md#三维固体材料)。原生解析额外检查方向的单位长度和模型要求的正交性。
+
 ## 版本 1 能力边界
 
 顶层必须有 `mesh`、以 `.vtu` 结尾的 `output` 和恰好一个 physics 块。`layout` 仅支持既有 `semantic_order: entity_first` 与 `storage_order: owner_node`，不把存储重排声明为已实现。
